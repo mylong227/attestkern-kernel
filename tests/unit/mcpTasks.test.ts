@@ -58,7 +58,7 @@ const taskPort = (): McpTaskPort => {
 };
 
 const request = (id: number, method: string, params: Record<string, unknown> = {}): RpcMessage =>
-  ({ jsonrpc: '2.0', id, method, params }) as RpcMessage;
+  ({ jsonrpc: '2.0', id, method, params: { _meta: { [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION_V2, [McpProtocol.META_CLIENT_CAPABILITIES]: { extensions: { [McpProtocol.EXTENSION_TASKS]: {} } } }, ...params } }) as RpcMessage;
 
 const lastResult = (transport: CaptureTransport): Record<string, unknown> => {
   const last = transport.messages.at(-1) as { result?: Record<string, unknown> } | undefined;
@@ -95,10 +95,15 @@ test('MCP Tasks：异步工具返回 task；get/update/cancel 闭环；能力声
     }),
   );
   const updated = lastResult(transport);
-  assert.equal(updated['status'], 'completed');
-  assert.deepEqual(updated['result'], { inputResponses: { q1: 'yes' } });
+  assert.equal(updated['resultType'], 'complete');
+  assert.equal(updated['status'], undefined, 'update 只返回确认，状态从 get 查询');
+  await server.handle(request(30, McpProtocol.METHOD_TASKS_GET, { taskId: 't1' }));
+  assert.equal(lastResult(transport)['status'], 'completed');
+  assert.deepEqual(lastResult(transport)['result'], { inputResponses: { q1: 'yes' } });
 
   await server.handle(request(4, McpProtocol.METHOD_TASKS_CANCEL, { taskId: 't1' }));
+  assert.equal(lastResult(transport)['resultType'], 'complete');
+  await server.handle(request(40, McpProtocol.METHOD_TASKS_GET, { taskId: 't1' }));
   assert.equal(lastResult(transport)['status'], 'cancelled');
 
   await server.handle(request(5, McpProtocol.METHOD_SERVER_DISCOVER));
@@ -152,7 +157,7 @@ test('MCP Tasks + CTA：异步任务创建透传 _meta.ctxIsolation', async () =
       arguments: {},
       _meta: {
         'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-        'io.modelcontextprotocol/clientCapabilities': {},
+        'io.modelcontextprotocol/clientCapabilities': { extensions: { [McpProtocol.EXTENSION_TASKS]: {} } },
         [McpProtocol.META_CTX_ISOLATION]: { ctaVersion: '1.0' },
       },
     }),

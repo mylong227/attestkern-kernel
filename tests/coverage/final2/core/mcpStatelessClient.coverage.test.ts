@@ -118,12 +118,12 @@ test('getPrompt：messages 缺失 / 首条无 content 时返回空串', async ()
   assert.equal(await noContent, '');
 });
 
-test('callTool：普通结果缺 content 时返回空内容', async () => {
+test('callTool：普通结果缺 content 时明确拒绝', async () => {
   const transport = new FakeTransport();
   const client = clientOf(transport);
   const pending = client.callTool('t', {});
   transport.respond(await nextId(transport, undefined), {});
-  assert.deepEqual(await pending, { content: [], isError: false });
+  await assert.rejects(pending, /最终工具结果非法/);
 });
 
 test('callTool：task 结果的字段守卫（缺 status / 合法）', async () => {
@@ -132,7 +132,7 @@ test('callTool：task 结果的字段守卫（缺 status / 合法）', async () 
 
   const missingStatus = client.callTool('t', {});
   transport.respond(await nextId(transport, undefined), { resultType: 'task', taskId: 't1' });
-  assert.deepEqual(await missingStatus, { content: [], isError: false });
+  await assert.rejects(missingStatus, /延迟任务快照非法/);
 
   const beforeValid = transport.lastId();
   const valid = client.callTool('t', {});
@@ -165,7 +165,7 @@ test('callTool：MRTR 带 inputRequests 时由回答器产生 inputResponses（�
   const client = clientOf(transport, true);
   const pending = client.callTool('t', {});
   const firstId = await nextId(transport, undefined);
-  transport.respond(firstId, { resultType: 'input_required', inputRequests: [{ id: 'q1', prompt: '确认？' }] });
+  transport.respond(firstId, { resultType: 'input_required', inputRequests: { q1: { method: 'elicitation/create', params: { prompt: '确认？' } } } });
   const retryId = await nextId(transport, firstId);
   const retry = transport.sent.find((message) => 'id' in message && message.id === retryId);
   const params = (retry as { params?: Record<string, unknown> }).params ?? {};

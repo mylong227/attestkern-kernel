@@ -28,7 +28,7 @@ const specs: readonly ZeroModuleSpec[] = [
   {
     modulePath: 'src/protocols-public.ts',
     namespace: msrc_protocols_public_ts,
-    runtimeExports: ['AcpServer', 'ACP_PROTOCOL_VERSION', 'McpServer', 'McpClient', 'McpConnector'],
+    runtimeExports: ['AcpServer', 'ACP_PROTOCOL_VERSION', 'McpServer', 'McpStatelessClient', 'McpConnector'],
   },
 ];
 

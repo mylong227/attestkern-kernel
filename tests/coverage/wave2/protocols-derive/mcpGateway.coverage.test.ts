@@ -182,12 +182,10 @@ describe('McpGateway 桥接与调用', () => {
     client.callResult = {
       content: [{ type: 'text', text: 'remote-failed' }],
       isError: true,
-      task: { taskId: 't1', status: 'completed' },
     };
     const failed = await handler(call, context);
     assert.equal(failed.ok, false);
     assert.match(String(failed.error), /remote-failed/u);
-    assert.match(String(failed.error), /taskId/u);
 
     client.callError = Object.assign(new Error('remote json-rpc'), { code: McpProtocol.CODE_JSONRPC_ERROR });
     const jsonRpcFailed = await handler(call, context);

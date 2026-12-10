@@ -1,91 +1,49 @@
-/**
- * A2A v1.0 对齐契约测试（R6）：方法名映射 / 版本协商 / 租户路由 / AgentCard JWS 验签。
- *
- * 全部确定性：Ed25519 现场生成、时间不参与断言；无网络（jose 本地验签）。
- * 机检判据（RESEARCH-A §3 R6）：JWS 验签正反用例；旧方法名映射测试。
- */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { exportSPKI, generateKeyPair, SignJWT } from 'jose';
+import { exportSPKI, generateKeyPair, FlattenedSign } from 'jose';
+import { A2aProtocol, A2aCardVerifier } from '../../src/protocols-public.ts';
+import type { A2aAgentCard } from '../../src/protocols-public.ts';
+import { Jcs } from '../../src/receipts.ts';
 
-import { A2aProtocol } from '../../src/protocols-public.ts';
-import { A2aCardVerifier } from '../../src/protocols-public.ts';
-import { ErrorCode, OmniError } from '../../src/contracts/public.ts';
-
-const cardOf = (): Record<string, unknown> => ({
-  protocolVersion: '1.0',
-  name: 'eval-agent',
-  url: 'https://agent.example/a2a',
-  capabilities: { streaming: true },
-  defaultInputModes: ['text'],
-  defaultOutputModes: ['text'],
+const cardOf = (): A2aAgentCard => ({
+  name: 'eval-agent', description: 'Evaluation agent', version: '1.0.0',
+  supportedInterfaces: [{ url: 'https://agent.example/a2a', protocolBinding: 'JSONRPC', protocolVersion: '1.0' }],
+  capabilities: { streaming: false }, defaultInputModes: ['text/plain'], defaultOutputModes: ['text/plain'],
+  skills: [{ id: 'echo', name: 'Echo', description: 'Echoes text', tags: ['text'] }],
 });
-
-const signedCardOf = async (payload: Record<string, unknown>): Promise<{ jws: string; spki: string }> => {
-  const pair = await generateKeyPair('EdDSA', { extractable: true });
-  const jws = await new SignJWT(payload)
-    .setProtectedHeader({ alg: 'EdDSA', typ: 'JWT' })
-    .sign(pair.privateKey);
-  return { jws, spki: await exportSPKI(pair.publicKey) };
+const sign = async (card: A2aAgentCard, alg = 'ES256'): Promise<{ card: A2aAgentCard; key: string }> => {
+  const pair = await generateKeyPair(alg, { extractable: true });
+  const signature = await new FlattenedSign(Buffer.from(Jcs.serialize(card))).setProtectedHeader({ alg, kid: 'test-key', typ: 'JOSE' }).sign(pair.privateKey);
+  return { card: { ...card, signatures: [{ protected: signature.protected!, signature: signature.signature }] }, key: await exportSPKI(pair.publicKey) };
 };
 
-test('R6 方法名映射：tasks/send → message/send；未知方法 undefined（fail-closed）', () => {
-  assert.equal(A2aProtocol.normalizeMethod('tasks/send'), 'message/send');
-  assert.equal(A2aProtocol.normalizeMethod('message/send'), 'message/send');
-  assert.equal(A2aProtocol.normalizeMethod('tasks/get'), 'tasks/get');
-  assert.equal(A2aProtocol.normalizeMethod('message/unknown'), undefined);
-  assert.equal(A2aProtocol.normalizeMethod('agent/unknown'), undefined);
-});
-
-test('R6 版本协商：A2A-Version 缺省 1.0；越界版本拒（fail-closed）', () => {
-  assert.equal(A2aProtocol.negotiateVersion(undefined), '1.0');
-  assert.equal(A2aProtocol.negotiateVersion(''), '1.0');
-  assert.equal(A2aProtocol.negotiateVersion('1.0'), '1.0');
+test('A2A 1.0 标准方法全部放行；旧方法及缺失版本一律拒绝', () => {
+  for (const method of ['SendMessage', 'SendStreamingMessage', 'GetTask', 'ListTasks', 'CancelTask', 'SubscribeToTask', 'CreateTaskPushNotificationConfig', 'GetTaskPushNotificationConfig', 'ListTaskPushNotificationConfigs', 'DeleteTaskPushNotificationConfig', 'GetExtendedAgentCard']) assert.equal(A2aProtocol.normalizeMethod(method), method);
+  for (const method of ['tasks/send', 'message/send', 'tasks/get', 'agent/authenticatedExtendedCard', 'unknown']) assert.equal(A2aProtocol.normalizeMethod(method), undefined);
+  for (const version of [undefined, '', '0.3', '2.0', '1.0.0']) assert.equal(A2aProtocol.negotiateVersion(version), undefined);
   assert.equal(A2aProtocol.negotiateVersion(' 1.0 '), '1.0');
-  assert.equal(A2aProtocol.negotiateVersion('0.3'), undefined, 'v0.3 线格式已退役，必须拒');
-  assert.equal(A2aProtocol.negotiateVersion('2.0'), undefined);
-});
-
-test('R6 租户路由：未配置清单只收缺省租户；配置后越权租户拒（fail-closed）', () => {
   assert.equal(A2aProtocol.routeTenant(undefined, undefined), 'default');
-  assert.equal(A2aProtocol.routeTenant('acme', undefined), undefined, '单租户部署拒绝声明租户');
-  assert.equal(A2aProtocol.routeTenant(undefined, ['acme']), undefined, '配置多租户后缺省租户不再放行');
-  assert.equal(A2aProtocol.routeTenant('acme', ['acme', 'beta']), 'acme');
-  assert.equal(A2aProtocol.routeTenant('evil', ['acme']), undefined);
-  assert.equal(A2aProtocol.routeTenant(' acme ', ['acme']), 'acme', '空白归一化后命中');
+  assert.equal(A2aProtocol.routeTenant('a', undefined), undefined);
+  assert.equal(A2aProtocol.routeTenant('a', ['a']), 'a');
 });
 
-test('R6 AgentCard JWS 验签：正例通过；错钥/篡改 payload/版本越界各 fail-closed', async () => {
-  const { jws, spki } = await signedCardOf(cardOf());
-  const card = await A2aCardVerifier.verify(jws, spki);
-  assert.equal(card.protocolVersion, '1.0');
-  assert.equal(card.name, 'eval-agent');
-  assert.equal(card.url, 'https://agent.example/a2a');
+test('标准 signatures 验签；篡改、错钥、未签名及旧卡片失败', async () => {
+  const signed = await sign(cardOf());
+  assert.equal((await A2aCardVerifier.verify(signed.card, signed.key)).name, 'eval-agent');
+  await assert.rejects(A2aCardVerifier.verify({ ...signed.card, name: 'modified' }, signed.key), { code: 'VERIFICATION_FAILED' });
+  const other = await sign(cardOf());
+  await assert.rejects(A2aCardVerifier.verify(signed.card, other.key), { code: 'VERIFICATION_FAILED' });
+  await assert.rejects(A2aCardVerifier.verify(cardOf(), signed.key), { code: 'VERIFICATION_FAILED' });
+  await assert.rejects(A2aCardVerifier.verify('header.payload.signature', signed.key), { code: 'INVALID_ARGUMENT' });
+  await assert.rejects(A2aCardVerifier.verify({ protocolVersion: '1.0', name: 'old', url: 'https://old' }, signed.key), { code: 'INVALID_ARGUMENT' });
+  await assert.rejects(A2aCardVerifier.verify({ ...signed.card, supportedInterfaces: [{ url: 'https://old', protocolBinding: 'JSONRPC', protocolVersion: '0.3' }] }, signed.key), { code: 'INVALID_ARGUMENT' });
+});
 
-  const wrong = await generateKeyPair('EdDSA', { extractable: true });
-  await assert.rejects(
-    A2aCardVerifier.verify(jws, await exportSPKI(wrong.publicKey)),
-    (error: unknown) => error instanceof OmniError && error.code === ErrorCode.VERIFICATION_FAILED,
-    '错钥验签必须失败',
-  );
-
-  const tampered = await signedCardOf({ ...cardOf(), name: 'spoofed' });
-  await assert.rejects(
-    A2aCardVerifier.verify(tampered.jws, spki),
-    (error: unknown) => error instanceof OmniError && error.code === ErrorCode.VERIFICATION_FAILED,
-    'payload 与签名不匹配必须失败',
-  );
-
-  const oldVersion = await signedCardOf({ ...cardOf(), protocolVersion: '0.3' });
-  await assert.rejects(
-    A2aCardVerifier.verify(oldVersion.jws, oldVersion.spki),
-    (error: unknown) => error instanceof OmniError && error.code === ErrorCode.INVALID_ARGUMENT,
-    'v0.3 卡即使验签通过也必须按版本越界拒绝',
-  );
-
-  await assert.rejects(
-    A2aCardVerifier.verify(jws, 'not-a-pem'),
-    (error: unknown) => error instanceof OmniError && error.code === ErrorCode.INVALID_ARGUMENT,
-    '公钥不可导入按参数错误拒',
-  );
+test('显式 optional false 参与签名，空重复字段省略；多签名至少一条可信', async () => {
+  const signed = await sign(cardOf(), 'EdDSA');
+  const card = { ...signed.card, capabilities: { streaming: false, extensions: [] } };
+  assert.equal((await A2aCardVerifier.verify(card, signed.key)).capabilities['streaming'], false);
+  const invalid = { protected: Buffer.from(JSON.stringify({ alg: 'ES256', kid: 'unknown' })).toString('base64url'), signature: 'invalid' };
+  assert.equal((await A2aCardVerifier.verify({ ...card, signatures: [invalid, ...card.signatures!] }, signed.key)).name, card.name);
+  await assert.rejects(A2aCardVerifier.verify(card, 'not-a-key'), { code: 'VERIFICATION_FAILED' });
 });

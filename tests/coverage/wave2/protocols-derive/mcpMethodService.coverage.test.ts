@@ -39,7 +39,7 @@ const context = { sessionId: 'mcp-methods', workspaceRoot: '.' };
 
 const modernMeta = (): Record<string, unknown> => ({
   [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION_V2,
-  [McpProtocol.META_CLIENT_CAPABILITIES]: {},
+  [McpProtocol.META_CLIENT_CAPABILITIES]: { extensions: { [McpProtocol.EXTENSION_TASKS]: {} } },
 });
 
 /** 覆盖 init 前绑定 server 的夹具（构造顺序：server 需要 transport）。 */
@@ -67,13 +67,13 @@ class ServerFixture {
   public async call(
     method: string,
     params: Record<string, unknown> = {},
-    modern = false,
+    modern = true,
   ): Promise<Record<string, unknown>> {
     await this.server.handle({
       jsonrpc: '2.0',
       id: 1,
       method,
-      params: modern ? { ...params, _meta: modernMeta() } : params,
+      params: modern ? { _meta: modernMeta(), ...params } : params,
     } as RpcMessage);
     return (this.transport.last() ?? {}) as Record<string, unknown>;
   }
@@ -100,7 +100,8 @@ describe('McpMethodService：握手与工具', () => {
       tasks,
       extensions: { 'x/ext': { version: '2' } },
     });
-    const initialized = await fixture.call(McpProtocol.METHOD_INITIALIZE);
+    assert.equal(fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_INITIALIZE)), McpProtocol.ERROR_METHOD_NOT_FOUND);
+    const initialized = await fixture.call(McpProtocol.METHOD_SERVER_DISCOVER);
     const result = initialized['result'] as {
       capabilities: { resources?: unknown; prompts?: unknown; extensions: Record<string, unknown> };
     };
@@ -114,7 +115,7 @@ describe('McpMethodService：握手与工具', () => {
     assert.deepEqual(discoverResult.supportedVersions, [...McpProtocol.SUPPORTED_VERSIONS]);
     assert.equal(typeof discoverResult.ttlMs, 'number');
     const bare = new ServerFixture();
-    const bareInit = await bare.call(McpProtocol.METHOD_INITIALIZE);
+    const bareInit = await bare.call(McpProtocol.METHOD_SERVER_DISCOVER);
     const bareCapabilities = (bareInit['result'] as { capabilities: Record<string, unknown> }).capabilities;
     assert.equal(bareCapabilities['resources'], undefined);
     assert.equal(bareCapabilities['prompts'], undefined);
@@ -123,10 +124,10 @@ describe('McpMethodService：握手与工具', () => {
     assert.equal(fixture.errorCodeOf(unknown), McpProtocol.ERROR_METHOD_NOT_FOUND);
   });
 
-  test('ping：legacy 应答，现代请求 -32601', async () => {
+  test('ping：最新版不提供旧心跳方法', async () => {
     const fixture = new ServerFixture();
     const legacyReply = await fixture.call(McpProtocol.METHOD_PING);
-    assert.equal((legacyReply['result'] as { resultType: string }).resultType, 'complete');
+    assert.equal(fixture.errorCodeOf(legacyReply), McpProtocol.ERROR_METHOD_NOT_FOUND);
     const modern = await fixture.call(McpProtocol.METHOD_PING, {}, true);
     assert.equal(fixture.errorCodeOf(modern), McpProtocol.ERROR_METHOD_NOT_FOUND);
   });
@@ -289,10 +290,10 @@ describe('McpMethodService：异步任务与 MRTR', () => {
     assert.equal(fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_TASKS_GET, {})), McpProtocol.ERROR_INVALID_PARAMS);
     assert.equal(fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_TASKS_GET, { taskId: 'missing' })), McpProtocol.ERROR_INVALID_PARAMS);
     const updated = await fixture.call(McpProtocol.METHOD_TASKS_UPDATE, { taskId: 'task-1', inputResponses: {} });
-    assert.equal((updated['result'] as { taskId: string }).taskId, 'task-1');
+    assert.equal((updated['result'] as { resultType: string }).resultType, 'complete');
     assert.equal(fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_TASKS_UPDATE, { taskId: 'missing' })), McpProtocol.ERROR_INVALID_PARAMS);
     const cancelled = await fixture.call(McpProtocol.METHOD_TASKS_CANCEL, { taskId: 'task-1' });
-    assert.equal((cancelled['result'] as { taskId: string }).taskId, 'task-1');
+    assert.equal((cancelled['result'] as { resultType: string }).resultType, 'complete');
     assert.equal(fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_TASKS_CANCEL, {})), McpProtocol.ERROR_INVALID_PARAMS);
     assert.equal(
       fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_TASKS_CANCEL, { taskId: 'missing' })),
@@ -329,8 +330,8 @@ describe('McpMethodService：异步任务与 MRTR', () => {
       state: { tool: 'a-first' },
       reason: '需要确认',
     };
-    const legacyInput = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} });
-    assert.equal((legacyInput['result'] as { isError: boolean }).isError, true);
+    const legacyInput = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} }, false);
+    assert.equal(fixture.errorCodeOf(legacyInput), McpProtocol.ERROR_INVALID_PARAMS);
     const modernNoCapability = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} }, true);
     assert.equal(fixture.errorCodeOf(modernNoCapability), McpProtocol.ERROR_MISSING_CLIENT_CAPABILITY);
   });
@@ -442,7 +443,7 @@ describe('McpServer 薄壳：通知发布、公开清单与错误收敛', () => 
       jsonrpc: '2.0',
       id: 2,
       method: 'tools/call',
-      params: { name: 'throwing', arguments: {} },
+      params: { name: 'throwing', arguments: {}, _meta: modernMeta() },
     } as RpcMessage);
     const toolError = transport.last() as { error?: { code: number; message: string } };
     assert.equal(toolError.error?.code, McpProtocol.ERROR_INTERNAL);

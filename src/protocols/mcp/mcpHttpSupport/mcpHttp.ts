@@ -11,6 +11,12 @@ import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** MCP Streamable HTTP 协议辅助（纯静态领域类：配置归一化/信封归一化/头校验/CORS 的唯一实现）。 */
 export class McpHttp {
+  private static readonly nameFields = new Map<string, string>([
+    [McpProtocol.METHOD_TOOLS_CALL, 'name'],
+    [McpProtocol.METHOD_TASKS_GET, 'taskId'],
+    [McpProtocol.METHOD_TASKS_UPDATE, 'taskId'],
+    [McpProtocol.METHOD_TASKS_CANCEL, 'taskId'],
+  ]);
   // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
   /* v8 ignore next 1 */
   private constructor() {}
@@ -252,27 +258,28 @@ export class McpHttp {
           message: `现代请求必须携带 Mcp-Method 头（method=${String(message.method)}）`,
         };
       }
-      if (message.method !== McpProtocol.METHOD_TOOLS_CALL) {
+      const nameField = McpHttp.nameFields.get(message.method);
+      if (nameField === undefined) {
         if (nameHeader !== undefined) {
           return {
             code: McpProtocol.ERROR_HEADER_MISMATCH,
-            message: `Mcp-Name 头只能用于 tools/call（method=${String(message.method)}）`,
+            message: `该方法不接受 Mcp-Name 头（method=${String(message.method)}）`,
           };
         }
         continue;
       }
       const params = message.params;
-      const name = McpHttp.isRecord(params) ? params['name'] : undefined;
+      const name = McpHttp.isRecord(params) ? params[nameField] : undefined;
       if (nameHeader !== undefined && nameHeader !== name) {
         return {
           code: McpProtocol.ERROR_HEADER_MISMATCH,
-          message: `Mcp-Name 头与 tools/call 的 name 不一致：头=${String(nameHeader)}，name=${String(name)}`,
+          message: `Mcp-Name 头与 ${String(message.method)} 的 ${nameField} 不一致：头=${String(nameHeader)}，name=${String(name)}`,
         };
       }
       if (modern && !batch && nameHeader === undefined) {
         return {
           code: McpProtocol.ERROR_HEADER_MISMATCH,
-          message: `现代 tools/call 请求必须携带 Mcp-Name 头`,
+          message: `现代 ${String(message.method)} 请求必须携带 Mcp-Name 头`,
         };
       }
     }

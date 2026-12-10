@@ -200,13 +200,13 @@ describe('McpHttpServer 路由与错误口径', () => {
     }
   });
 
-  test('POST：legacy 工具调用 / 通知 202 / 批量响应 / 未知方法 200 错误', async () => {
+  test('POST：现代工具清单 / 旧请求拒绝 / 通知忽略 / 未知方法错误', async () => {
     const harness = await new Harness().start();
     try {
       const list = await fetch(`${harness.base}/mcp`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 11, method: 'tools/list', params: {} }),
+        headers: modernHeaders('tools/list'),
+        body: JSON.stringify(modern(11, 'tools/list')),
       });
       assert.equal(list.status, 200);
       const listBody = (await list.json()) as { id: number; result: { tools: { name: string }[] } };
@@ -227,12 +227,13 @@ describe('McpHttpServer 路由与错误口径', () => {
         ]),
       });
       assert.equal(batch.status, 200);
-      const batchBody = (await batch.json()) as { id: number }[];
+      const batchBody = (await batch.json()) as { id: number; error: { code: number } }[];
       assert.deepEqual(batchBody.map((message) => message.id), [12]);
+      assert.equal(batchBody[0]?.error.code, -32602, '旧请求不会执行工具');
       const unknown = await fetch(`${harness.base}/mcp`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 13, method: 'no/such', params: {} }),
+        headers: modernHeaders('no/such'),
+        body: JSON.stringify(modern(13, 'no/such')),
       });
       assert.equal(unknown.status, 200);
       assert.equal(((await unknown.json()) as { error: { code: number } }).error.code, -32601);

@@ -57,26 +57,24 @@ test('m6-mcp-server-wired：装配器起真实 HTTP 端点，initialize + tools/
     });
     const address = await server.listen();
     try {
-      // initialize 握手（2026-07-28：无 initialize 会话，但客户端仍声明协议版本与能力）
+      // 最新版按请求发现，不建立旧 initialize 会话。
       const initResponse = await fetch(`http://127.0.0.1:${String(address.port)}/mcp`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        headers: { 'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'server/discover' },
         body: JSON.stringify({
           jsonrpc: '2.0',
           id: 1,
-          method: 'initialize',
+          method: 'server/discover',
           params: {
-            protocolVersion: '2026-07-28',
-            capabilities: {},
-            clientInfo: { name: 'omni-test', version: '0' },
+            _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} },
           },
         }),
       });
       assert.equal(initResponse.status, 200);
       const initBody = (await initResponse.json()) as {
-        result?: { protocolVersion?: string; capabilities?: Record<string, unknown> };
+        result?: { supportedVersions?: string[]; capabilities?: Record<string, unknown> };
       };
-      assert.ok(initBody.result?.protocolVersion, 'initialize 必须回报协议版本');
+      assert.deepEqual(initBody.result?.supportedVersions, ['2026-07-28']);
       // capability 诚实：resources 未注入 ⇒ 不得出现 resources（更不得出现 subscribe）
       assert.equal(
         initBody.result?.capabilities?.['resources'],
@@ -86,8 +84,8 @@ test('m6-mcp-server-wired：装配器起真实 HTTP 端点，initialize + tools/
       // tools/list 必须含注入的工具
       const listResponse = await fetch(`http://127.0.0.1:${String(address.port)}/mcp`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
+        headers: { 'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/list' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} } } }),
       });
       const listBody = (await listResponse.json()) as {
         result?: { tools?: readonly { name?: string }[] };

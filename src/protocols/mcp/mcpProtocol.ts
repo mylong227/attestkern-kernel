@@ -32,7 +32,6 @@ import {
   type McpCacheableResult,
   type McpCallToolResult,
   type McpCapabilities,
-  type McpInitializeResult,
   type McpServerInfo,
   type McpTextContent,
 } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
@@ -55,23 +54,6 @@ export class McpProtocol {
     return error === undefined
       ? { content: [this.text(output ?? '')], isError: false }
       : { content: [this.text(error)], isError: true };
-  }
-
-  /**
-   * 构造 initialize 结果（legacy 握手；能力与 v2 共用同一份声明）。
-   * @param serverInfo 服务端信息。
-   * @param capabilities 能力声明（缺省 tools/resources/prompts 空能力）。
-   * @returns initialize 结果。
-   */
-  public initializeResult(
-    serverInfo: McpServerInfo,
-    capabilities: McpCapabilities = { tools: {}, resources: {}, prompts: {} },
-  ): McpInitializeResult {
-    return {
-      protocolVersion: McpProtocol.PROTOCOL_VERSION,
-      capabilities,
-      serverInfo,
-    };
   }
 
   /**
@@ -116,7 +98,7 @@ export namespace McpProtocol {
   /** 最新无状态修订（2026-07-28，INT-01/02）：双栈中的 v2 版本锚。 */
   export const PROTOCOL_VERSION_V2 = '2026-07-28';
   /** 本服务端实际支持的全部版本（含 legacy）。 */
-  export const SUPPORTED_VERSIONS: readonly string[] = [PROTOCOL_VERSION_V2, PROTOCOL_VERSION];
+  export const SUPPORTED_VERSIONS: readonly string[] = [PROTOCOL_VERSION_V2];
   /** 方法名：服务端能力发现（v2 无状态握手替代 initialize）。 */
   export const METHOD_SERVER_DISCOVER = 'server/discover';
   /** 方法名：握手（legacy；现代请求不调用）。 */

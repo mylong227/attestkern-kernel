@@ -1,16 +1,8 @@
 /**
  * MCP 客户端端口：连接**单个**外部 MCP 服务器后的可用操作面。
  *
- * ## 为什么现在才抽（2026-10-02）
- *
- * 此前 `McpClient` 是 src/mcp 里的**具体类**，MCP 网关（mcpGateway）直接吃它——
- * 官方 SDK 的协议协商（2025-11-25 + 五版本向后兼容）、Streamable HTTP 远端连接因此
- * 无法接入：适配器层造得出等价实现，却塞不进一个要求具体类形参的接口。
- * 抽出本端口后，手写 `McpClient` 与官方 SDK 适配器是平级的两个实现，
- * 生产路径按「择优依赖」走 SDK，手写实现降级为纯回退资产。
- *
- * 方法面与手写实现的公开面一一对应（initialize/listTools/callTool/…/close），
- * 语义契约见 `src/protocols/mcp/mcpClient.ts` 的既有 JSDoc，本端口只收口、不改语义。
+ * SDK 与原生无状态客户端共用此端口，固定最新版协议。
+ * initialize 表示完成 server/discover，不发送旧握手；异步任务和输入恢复由内核驱动。
  */
 import type { TaintAttestation } from '../security/contextTaint.ts';
 import type { McpTaskRecord } from './mcpTaskPort.ts';
@@ -71,6 +63,8 @@ export interface McpClientPort {
   updateTask?(taskId: string, inputResponses: unknown): Promise<McpTaskRecord | undefined>;
   /** 取消异步任务（可选）。 */
   cancelTask?(taskId: string): Promise<McpTaskRecord | undefined>;
+  /** 校验工具的最终结构化输出；延迟任务恢复后仍使用同一 outputSchema。 */
+  validateToolResult?(name: string, result: unknown): void;
   /** 列举技能（MCP Skills；不支持该扩展的实现可省略）。 */
   listSkills?(): Promise<readonly McpSkillDescriptor[]>;
   /** 获取技能（含 instructions；可选）。 */

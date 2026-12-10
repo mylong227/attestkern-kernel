@@ -25,13 +25,14 @@ const handle = (message) => {
     return;
   }
   if (message.method === 'server/discover') {
-    if (mode === 'v2') {
+    if (mode === 'v2' || mode === 'exit-after-discover') {
       reply(message.id, {
         protocolVersion: '2026-07-28',
         supportedVersions: ['2026-07-28'],
         capabilities: { tools: {} },
         serverInfo,
       });
+      if (mode === 'exit-after-discover') setTimeout(() => process.exit(0), 40);
     } else {
       fail(message.id, -32601, 'discover unsupported');
     }

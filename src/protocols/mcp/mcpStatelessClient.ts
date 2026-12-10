@@ -1,5 +1,5 @@
+import { McpToolConversation } from './mcp-tool-conversation.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
-import { McpMrtrResumeBridge } from './mcpMrtrResumeBridge.ts';
 import type {
 McpCallToolResult,
 McpInitializeResult,
@@ -115,71 +115,9 @@ export class McpStatelessClient implements McpClientPort {
   }
 
   /** 调用远端工具；恢复时携原 requestState 与回答重试，后续输入轮次可再次挂起。 */
-  public async callTool(
-    name: string,
-    args: Record<string, unknown>,
-    ctxIsolation?: TaintAttestation,
-  ): Promise<McpCallToolResult> {
-    const extraMeta =
-      ctxIsolation === undefined
-        ? undefined
-        : { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation };
-    let result = (await this.request(
-      McpProtocol.METHOD_TOOLS_CALL,
-      {
-        name,
-        arguments: args,
-        ...McpMrtrResumeBridge.resume(),
-      },
-      extraMeta,
-    )) as McpCallToolResult & {
-      resultType?: string;
-      inputRequests?: unknown;
-      requestState?: string;
-    };
-    for (let round = 0; round < 3 && result.resultType === 'input_required'; round += 1) {
-      const requests = McpMrtrAnswers.requestsOf(result.inputRequests);
-      if (requests.length === 0 && result.requestState === undefined) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
-          'MCP_INPUT_REQUIRED: ' + `resultType=input_required 但没有 inputRequests/requestState`,
-        );
-      }
-      const responses = await this.answers.responsesFor(requests, { requestState: result.requestState });
-      const retry: Record<string, unknown> = {
-        name,
-        arguments: args,
-        ...(responses !== undefined ? { inputResponses: responses } : {}),
-        ...(result.requestState !== undefined ? { requestState: result.requestState } : {}),
-      };
-      result = (await this.request(
-        McpProtocol.METHOD_TOOLS_CALL,
-        retry,
-        extraMeta,
-      )) as McpCallToolResult & {
-        resultType?: string;
-        inputRequests?: unknown;
-        requestState?: string;
-      };
-    }
-    if (result.resultType === 'input_required') {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP_INPUT_REQUIRED: ' + `MRTR 重试 3 轮后 server 仍要求输入`);
-    }
-    if (result.resultType === 'task') {
-      return {
-        content: [],
-        isError: false,
-        ...(McpStatelessClient.taskOf(result) !== undefined
-          ? { task: McpStatelessClient.taskOf(result) }
-          : {}),
-      };
-    }
-    return {
-      content: result.content ?? [],
-      isError: result.isError === true,
-      ...(result.structuredContent !== undefined
-        ? { structuredContent: result.structuredContent }
-        : {}),
-    };
+  public async callTool(name: string, args: Record<string, unknown>, ctxIsolation?: TaintAttestation): Promise<McpCallToolResult> {
+    const meta = ctxIsolation === undefined ? undefined : { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation };
+    return McpToolConversation.call((params) => this.request(McpProtocol.METHOD_TOOLS_CALL, params, meta), { name, args }, this.answers);
   }
 
   /**
@@ -188,7 +126,7 @@ export class McpStatelessClient implements McpClientPort {
    * @returns 任务快照；不存在/形状非法为 undefined。
    */
   public async getTask(taskId: string): Promise<McpTaskRecord | undefined> {
-    return McpStatelessClient.taskOf(
+    return McpTaskLoop.recordOf(
       await this.request(McpProtocol.METHOD_TASKS_GET, { taskId }),
     );
   }
@@ -203,7 +141,7 @@ export class McpStatelessClient implements McpClientPort {
     taskId: string,
     inputResponses: unknown,
   ): Promise<McpTaskRecord | undefined> {
-    return McpStatelessClient.taskOf(
+    return McpTaskLoop.recordOf(
       await this.request(McpProtocol.METHOD_TASKS_UPDATE, { taskId, inputResponses }),
     );
   }
@@ -214,7 +152,7 @@ export class McpStatelessClient implements McpClientPort {
    * @returns 任务快照；不存在/形状非法为 undefined。
    */
   public async cancelTask(taskId: string): Promise<McpTaskRecord | undefined> {
-    return McpStatelessClient.taskOf(
+    return McpTaskLoop.recordOf(
       await this.request(McpProtocol.METHOD_TASKS_CANCEL, { taskId }),
     );
   }
@@ -269,34 +207,6 @@ export class McpStatelessClient implements McpClientPort {
       taskId,
       options,
     );
-  }
-
-  private static taskOf(value: unknown): McpTaskRecord | undefined {
-    // 唯一调用方传 `result`（JSON-RPC 响应对象，恒为普通对象）⇒ 非对象/空/数组分支不可达，
-    // 这里只为类型收口与未来直接调用保留守卫。
-    /* v8 ignore next 1 */
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-    const record = value as Record<string, unknown>;
-    if (typeof record['taskId'] !== 'string' || record['taskId'] === '') return undefined;
-    if (typeof record['status'] !== 'string') return undefined;
-    return {
-      taskId: record['taskId'],
-      status: record['status'] as McpTaskRecord['status'],
-      ...(typeof record['statusMessage'] === 'string'
-        ? { statusMessage: record['statusMessage'] }
-        : {}),
-      ...(typeof record['ttlMs'] === 'number' ? { ttlMs: record['ttlMs'] } : {}),
-      ...(typeof record['pollIntervalMs'] === 'number'
-        ? { pollIntervalMs: record['pollIntervalMs'] }
-        : {}),
-      ...(record['result'] !== undefined ? { result: record['result'] } : {}),
-      ...(typeof record['error'] === 'object' && record['error'] !== null
-        ? { error: record['error'] as { code: number; message: string } }
-        : {}),
-      ...(typeof record['inputRequests'] === 'object' && record['inputRequests'] !== null
-        ? { inputRequests: record['inputRequests'] as Readonly<Record<string, unknown>> }
-        : {}),
-    };
   }
 
   /**

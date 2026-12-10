@@ -1,3 +1,7 @@
+import { McpToolConversation } from '../../../protocols/mcp/mcp-tool-conversation.ts';
+import { McpMrtrAnswers } from '../../../protocols/mcp/mcpMrtrAnswers.ts';
+import { McpMrtrResumeBridge } from '../../../protocols/mcp/mcpMrtrResumeBridge.ts';
+import { Shape } from '../../util/shapeGuard/shape.ts';
 /**
  * 官方 SDK MCP 客户端适配器（真实实现）：用 @modelcontextprotocol/server + @modelcontextprotocol/client 的 `Client`
  * 实现 {@link McpClientPort}。
@@ -6,13 +10,13 @@
  *
  * 手写 `src/protocols/mcp/*` 客户端停留在 2025-06-18 握手式协议：与按新版协议协商的服务器互通时
  * 只能靠服务器向下兼容，且完全不支持 Streamable HTTP/SSE 远端连接。
- * 官方 SDK 的协议协商（最新版 + 五版本向后兼容）、长任务、重连语义即生态标准，
+ * 官方 SDK 固定到最新版协议；长任务和重连通过内核端口接入，
  * 自研追平的边际成本不可接受（allowlist @modelcontextprotocol/server + @modelcontextprotocol/client 条目 ②）。
  *
  * ## 铁律合规
  *
  *  - 本文件位于 src/kernel/adapters/mcp/**，第三方只在此出现；对外仅暴露 McpClientPort。
- *  - 手写 `McpClient`（src/mcp）完整保留为回退路径（偏好连接器在 SDK 失败时回落）。
+ *  - SDK 和原生连接均固定最新版，连接失败直接拒绝。
  *  - SDK 返回形状经 `unknown` 收窄映射为本仓端口类型，**不把 SDK 类型泄漏给调用方**；
  *    `any` 全程禁用。
  */
@@ -22,10 +26,12 @@ ServerCapabilities,
 Transport,
 } from '@modelcontextprotocol/client';
 import { Client } from '@modelcontextprotocol/client';
+import { z } from 'zod';
+import type { McpTaskRecord } from '../../../contracts/ports/mcp/mcpTaskPort.ts';
+import { McpTaskLoop } from '../../../protocols/mcp/mcpTaskLoop.ts';
 import type { McpClientPort } from '../../../contracts/ports/mcp/mcpClientPort.ts';
 import type {
 McpCallToolResult,
-McpContentBlock,
 McpInitializeResult,
 McpInputSchema,
 McpPromptDescriptor,
@@ -47,6 +53,7 @@ export type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOpti
  * 官方 SDK MCP 客户端适配器：连接单个外部 MCP 服务器（stdio 或远端传输由调用方注入）。
  */
 export class SdkMcpClientAdapter implements McpClientPort {
+  private readonly outputSchemas = new Map<string, ReturnType<typeof z.fromJSONSchema>>();
   /** SDK 客户端实例。 */
   private readonly client: Client;
   /** 请求超时（毫秒）；undefined 交由 SDK 缺省。 */
@@ -95,9 +102,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
   /**
    * 建立连接：创建 SDK 客户端 → 挂传输 → 完成协议协商。
    *
-   * v2 起协议协商由 SDK 的 `versionNegotiation: { mode: 'auto' }` 托管：
-   * 先探 `server/discover`，现代服务器走 2026-07-28 无状态语义，旧服务器回落
-   * legacy `initialize`——不再由本适配器旁路记录版本。
+   * SDK pin 到 2026-07-28；发现失败直接拒绝，不回退旧握手。
    *
    * @param transport SDK 传输（stdio / Streamable HTTP / SSE 由连接器决定）。
    * @param options 客户端选项。
@@ -109,7 +114,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
   ): Promise<SdkMcpClientAdapter> {
     const client = new Client(
       { name: options.clientName, version: options.clientVersion },
-      { capabilities: {}, versionNegotiation: { mode: 'auto' } },
+      { capabilities: { elicitation: { form: {} } }, extensions: [{ id: McpProtocol.EXTENSION_TASKS, setup: (context) => { context.acceptResultType(McpProtocol.METHOD_TOOLS_CALL, 'task'); } }], versionNegotiation: { mode: { pin: McpProtocol.PROTOCOL_VERSION_V2 } }, inputRequired: { autoFulfill: false } },
     );
     await client.connect(transport);
     return new SdkMcpClientAdapter(client, options);
@@ -141,6 +146,12 @@ export class SdkMcpClientAdapter implements McpClientPort {
       readonly tools?: readonly unknown[];
     };
     const tools = result.tools ?? [];
+    const schemas = new Map<string, ReturnType<typeof z.fromJSONSchema>>();
+    for (const tool of tools) {
+      if (Shape.objectOf({ name: Shape.isString, outputSchema: Shape.isObject })(tool)) schemas.set(tool.name, z.fromJSONSchema(tool.outputSchema));
+    }
+    this.outputSchemas.clear();
+    for (const [name, schema] of schemas) this.outputSchemas.set(name, schema);
     return tools.map((entry) => SdkMcpClientAdapter.toolOf(entry));
   }
 
@@ -152,33 +163,38 @@ export class SdkMcpClientAdapter implements McpClientPort {
    * @param ctxIsolation CTA 信封（可选；写入 `_meta.ctxIsolation`）。
    * @returns 调用结果（isError=true 表示远端工具自身报告失败）。
    */
-  public async callTool(
-    name: string,
-    args: Record<string, unknown>,
-    ctxIsolation?: TaintAttestation,
-  ): Promise<McpCallToolResult> {
-    const result = (await CtaRequestContext.run(ctxIsolation, () =>
-      this.request(() =>
-        this.client.callTool(
-          {
-            name,
-            arguments: args,
-            ...(ctxIsolation !== undefined
-              ? { _meta: { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation } }
-              : {}),
-          },
-          this.requestOptions(),
-        ),
-      ),
-    )) as { readonly content?: readonly unknown[]; readonly isError?: unknown };
-    const content = (result.content ?? []).map((entry) => SdkMcpClientAdapter.contentOf(entry));
-    const structured = (result as { readonly structuredContent?: unknown }).structuredContent;
-    return {
-      content,
-      isError: result.isError === true,
-      // G10/T3：结构化输出此前被**直接丢弃**；现在原样透出，由网关渲染进工具结果文本。
-      ...(structured !== undefined ? { structuredContent: structured } : {}),
-    };
+  public async callTool(name: string, args: Record<string, unknown>, ctxIsolation?: TaintAttestation): Promise<McpCallToolResult> {
+    const answers = new McpMrtrAnswers(new McpMrtrResumeBridge(undefined));
+    const tasks = Object.hasOwn(this.client.getServerCapabilities()?.extensions ?? {}, McpProtocol.EXTENSION_TASKS);
+    const result = await CtaRequestContext.run(ctxIsolation, () => McpToolConversation.call((params) => this.request(() => {
+      const input = { ...params, name, ...(ctxIsolation === undefined ? {} : { _meta: { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation } }) };
+      const options = { ...this.requestOptions(), allowInputRequired: true };
+      return tasks ? this.client.request({ method: McpProtocol.METHOD_TOOLS_CALL, params: input }, McpToolConversation.resultSchema, options) : this.client.callTool(input as Parameters<Client['callTool']>[0], options);
+    }), { name, args }, answers));
+    if (result.task === undefined) this.validateToolResult(name, result);
+    return result;
+  }
+
+  /** @param taskId 任务。@returns 远端任务快照。 */
+  public async getTask(taskId: string): Promise<McpTaskRecord | undefined> {
+    return McpTaskLoop.recordOf(await this.request(() => this.client.request({ method: McpProtocol.METHOD_TASKS_GET, params: { taskId } }, z.unknown(), this.requestOptions())));
+  }
+
+  /** @param taskId 任务。@param inputResponses 外部回答。@returns 更新后的快照。 */
+  public async updateTask(taskId: string, inputResponses: unknown): Promise<McpTaskRecord | undefined> {
+    return McpTaskLoop.recordOf(await this.request(() => this.client.request({ method: McpProtocol.METHOD_TASKS_UPDATE, params: { taskId, inputResponses } }, z.unknown(), this.requestOptions())));
+  }
+
+  /** @param taskId 任务。@returns 取消后的快照。 */
+  public async cancelTask(taskId: string): Promise<McpTaskRecord | undefined> {
+    return McpTaskLoop.recordOf(await this.request(() => this.client.request({ method: McpProtocol.METHOD_TASKS_CANCEL, params: { taskId } }, z.unknown(), this.requestOptions())));
+  }
+
+  /** @param name 远端工具。@param result 完成结果。@returns 校验失败抛机读错误。 */
+  public validateToolResult(name: string, result: unknown): void {
+    const schema = this.outputSchemas.get(name);
+    if (schema === undefined || (Shape.objectOf({ isError: Shape.literal(true) })(result))) return;
+    if (!Shape.objectOf({ structuredContent: Shape.isObject })(result) || !schema.safeParse(result.structuredContent).success) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP 结构化输出不符合 outputSchema');
   }
 
   /**
@@ -211,7 +227,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
     return {
       uri: typeof record.uri === 'string' ? record.uri : uri,
       ...(typeof record.mimeType === 'string' ? { mimeType: record.mimeType } : {}),
-      text: SdkMcpClientAdapter.contentOf(first).text,
+      text: McpContentBlocks.normalize(first).text,
     };
   }
 
@@ -255,7 +271,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
     if (typeof content !== 'object' || content === null) {
       return '';
     }
-    return SdkMcpClientAdapter.contentOf(content).text;
+    return McpContentBlocks.normalize(content).text;
   }
 
   /**
@@ -295,6 +311,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
       return;
     }
     this.closed = true;
+    this.outputSchemas.clear();
     void this.client.close().catch(() => log.debug('mcp.sdk.close', { reason }));
   }
 
@@ -487,17 +504,4 @@ export class SdkMcpClientAdapter implements McpClientPort {
     };
   }
 
-  /**
-   * SDK 内容块 → 本仓内容块：委托给**共用归一化**（{@link McpContentBlocks}）。
-   *
-   * 为什么不在本类里自己映射（G10/T3，2026-10-03 第十五轮）：本仓有**两个** MCP 客户端实现
-   * （本适配器 + 手写回退 `src/protocols/mcp/mcpClient`），而"非文本块怎么转述"此前在两处**各写一半**——
-   * 适配器把非文本块塌成空文本、手写实现原样透传（网关只读 `.text` ⇒ 结果里同样是空段）。
-   * 两份映射一旦漂移，同一条远端响应会在两条路径下给出不同文本且不报错，故收成一份。
-   * @param entry SDK 内容块（未知形状）。
-   * @returns 本仓内容块（文本或保真转述）。
-   */
-  private static contentOf(entry: unknown): McpContentBlock {
-    return McpContentBlocks.normalize(entry);
-  }
 }

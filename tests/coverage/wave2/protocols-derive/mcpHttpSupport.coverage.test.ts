@@ -178,6 +178,11 @@ describe('McpHttp 配置归一化与头解析', () => {
       return McpHttp.headerMismatchOf(request, messages, batch)?.code;
     };
     assert.equal(mismatch({}, [modernMessage('tools/list')]), McpProtocol.ERROR_HEADER_MISMATCH);
+    for (const method of ['tasks/get', 'tasks/update', 'tasks/cancel']) {
+      const headers = { 'mcp-protocol-version': McpProtocol.PROTOCOL_VERSION_V2, 'mcp-method': method, 'mcp-name': 'task-1' };
+      assert.equal(mismatch(headers, [modernMessage(method, { taskId: 'task-1' })]), undefined);
+      assert.equal(mismatch(headers, [modernMessage(method, { taskId: 'task-2' })]), McpProtocol.ERROR_HEADER_MISMATCH);
+    }
     assert.equal(
       mismatch({ 'mcp-protocol-version': McpProtocol.PROTOCOL_VERSION }, [modernMessage('tools/list')]),
       McpProtocol.ERROR_HEADER_MISMATCH,
@@ -446,7 +451,7 @@ describe('McpHttpBodyReader', () => {
 
 describe('McpRequestContext', () => {
   test('legacy / modern / 非法 meta / 版本 / 能力 / clientInfo / trace', () => {
-    assert.deepEqual(McpRequestContext.parse({}), { modern: false, clientCapabilities: {} });
+    assert.throws(() => McpRequestContext.parse({}), /缺少最新版协议必需的 _meta/);
     assert.throws(
       () => McpRequestContext.parse({ _meta: [] }),
       /_meta 必须是对象/u,
@@ -463,7 +468,7 @@ describe('McpRequestContext', () => {
     assert.equal(codeOf({ _meta: { [McpProtocol.META_PROTOCOL_VERSION]: 5 } }), McpProtocol.ERROR_INVALID_PARAMS);
     assert.equal(codeOf({ _meta: { [McpProtocol.META_PROTOCOL_VERSION]: '  ' } }), McpProtocol.ERROR_INVALID_PARAMS);
     assert.equal(codeOf({ _meta: { [McpProtocol.META_PROTOCOL_VERSION]: '1999-01-01' } }), McpProtocol.ERROR_UNSUPPORTED_PROTOCOL_VERSION);
-    assert.equal(codeOf({ _meta: { [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION } }), McpProtocol.ERROR_INVALID_PARAMS);
+    assert.equal(codeOf({ _meta: { [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION } }), McpProtocol.ERROR_UNSUPPORTED_PROTOCOL_VERSION);
     const modern = McpRequestContext.parse({
       _meta: {
         [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION_V2,

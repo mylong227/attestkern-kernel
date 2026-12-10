@@ -27,7 +27,7 @@ export class MemoryDirectoryTool {
     name: TOOL_NAMES.memoryDirectory,
     description:
       '持久记忆目录（/memories）：跨会话存活。view/create/str_replace/insert/delete/rename 六命令；' +
-      '路径相对 /memories 根（如 /notes/plan.md）。重要事实、决策、教训写这里。',
+      '路径必须位于 /memories（如 /memories/notes/plan.md）。重要事实、决策、教训写这里。',
     parameters: {
       type: 'object',
       properties: {
@@ -36,8 +36,9 @@ export class MemoryDirectoryTool {
           enum: ['view', 'create', 'str_replace', 'insert', 'delete', 'rename'],
           description: '记忆操作命令',
         },
-        path: { type: 'string', description: '记忆文件路径（相对 /memories，如 /notes/todo.md）' },
-        view: { type: 'string', enum: ['text'], description: 'view 命令的形态（当前仅 text）' },
+        path: { type: 'string', description: '/memories 或其下的绝对路径' },
+        old_path: { type: 'string', description: 'rename 的原路径' },
+        view_range: { type: 'array', items: { type: 'integer' }, minItems: 2, maxItems: 2, description: 'view 行范围：[起始行,结束行]，-1 表示文件末尾' },
         file_text: { type: 'string', description: 'create 的完整文件内容' },
         old_str: { type: 'string', description: 'str_replace 的被替换文本（必须唯一命中）' },
         new_str: { type: 'string', description: 'str_replace / insert 的新文本' },
@@ -45,7 +46,7 @@ export class MemoryDirectoryTool {
         insert_text: { type: 'string', description: 'insert 的文本' },
         new_path: { type: 'string', description: 'rename 的目标路径' },
       },
-      required: ['command', 'path'],
+      required: ['command'],
     },
   };
 
@@ -91,13 +92,14 @@ export class MemoryDirectoryTool {
    */
   public async handle(call: ToolCall, context?: ToolContext): Promise<ToolResult> {
     const command = call.arguments['command'];
-    const path = call.arguments['path'];
+    const path = call.arguments[command === 'rename' ? 'old_path' : 'path'];
     if (typeof path !== 'string' || path === '') {
       return { callId: call.id, ok: false, error: `path 必填（相对 /memories 的路径）` };
     }
     let target: string;
     try {
       target = this.resolveWithin(path);
+      if (target === this.root && command !== 'view') throw new OmniError(ErrorCode.PERMISSION_DENIED, '记忆根目录仅支持 view');
     } catch (error) {
       return { callId: call.id, ok: false, error: ErrorMessageText.of(error) };
     }
@@ -136,10 +138,11 @@ export class MemoryDirectoryTool {
 
   /** 路径解析：必须落在记忆根内（fail-closed）。 */
   private resolveWithin(path: string): string {
-    const normalized = path.startsWith('/') ? path.slice(1) : path;
+    if (path !== '/memories' && !path.startsWith('/memories/')) throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `记忆路径必须位于 /memories: ${path}`);
+    const normalized = path.slice('/memories'.length).replace(/^\//, '');
     const target = resolve(this.root, normalized);
     const rel = relative(this.root, target);
-    if (rel === '' || rel.startsWith('..') || resolve(this.root, rel) !== target) {
+    if (rel.startsWith('..') || resolve(this.root, rel) !== target) {
       throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `记忆路径越界: ${path}`);
     }
     return target;
@@ -147,6 +150,7 @@ export class MemoryDirectoryTool {
 
   /** view：目录列清单 / 文件回原文（不存在 fail-closed）。 */
   private view(call: ToolCall, target: string): ToolResult {
+    if (target === this.root && !existsSync(target)) return { callId: call.id, ok: true, output: '（空目录）' };
     if (!existsSync(target)) {
       return { callId: call.id, ok: false, error: `记忆路径不存在: ${call.arguments['path'] as string}` };
     }
@@ -161,7 +165,12 @@ export class MemoryDirectoryTool {
         });
       return { callId: call.id, ok: true, output: lines.length === 0 ? '（空目录）' : lines.join('\n') };
     }
-    return { callId: call.id, ok: true, output: readFileSync(target, 'utf8') };
+    const text = readFileSync(target, 'utf8');
+    const range = call.arguments['view_range'];
+    if (range === undefined) return { callId: call.id, ok: true, output: text };
+    if (!Shape.arrayOf(Shape.isInteger)(range) || range.length !== 2 || range[0]! < 1 || (range[1] !== -1 && range[1]! < range[0]!)) return { callId: call.id, ok: false, error: 'view_range 必须为 [起始行,结束行]，结束行可为 -1' };
+    const lines = text.split('\n');
+    return { callId: call.id, ok: true, output: lines.slice(range[0]! - 1, range[1] === -1 ? undefined : range[1]).join('\n') };
   }
 
   /** create：新文件（已存在即拒，不静默覆盖）；写窗口持排他锁（D6）。 */
@@ -310,6 +319,7 @@ export class MemoryDirectoryTool {
     let dest: string;
     try {
       dest = this.resolveWithin(newPath);
+      if (dest === this.root) throw new OmniError(ErrorCode.PERMISSION_DENIED, '不能覆盖记忆根目录');
     } catch (error) {
       return { callId: call.id, ok: false, error: ErrorMessageText.of(error) };
     }

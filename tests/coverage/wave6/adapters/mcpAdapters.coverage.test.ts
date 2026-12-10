@@ -181,8 +181,8 @@ test('McpServeRunner：SDK 启动抛错 ⇒ fallback 并带原因；support 列�
 
   const unknown = harnessOf(probeOf({ supportedProtocolVersions: [] }), { protocol: 'sdk' });
   await start(unknown);
-  assert.equal(unknown.selected[0]?.mode, 'sdk');
-  assert.deepEqual(unknown.selected[0]?.protocolVersions, ['unknown']);
+  assert.equal(unknown.selected[0]?.mode, 'custom-v2');
+  assert.deepEqual(unknown.selected[0]?.protocolVersions, ['2026-07-28']);
 });
 
 test('McpServeRunner：OMNI_MCP_SERVE_PROTOCOL=v2 环境覆盖（选项缺省）', async () => {

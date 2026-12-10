@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, test } from 'vitest';
 
 import { McpConnector } from '../../../../src/protocols/mcp/mcpConnector.ts';
-import { McpClient } from '../../../../src/protocols/mcp/mcpClient.ts';
 import { McpStatelessClient } from '../../../../src/protocols/mcp/mcpStatelessClient.ts';
 
 const fixture = fileURLToPath(new URL('./fixtures/fake-mcp-server.mjs', import.meta.url));
@@ -51,19 +50,8 @@ describe('McpConnector 真实 stdio', () => {
     await assert.rejects(connector.connect({ name: 'empty' }), /既无 command 也无 url/u);
   });
 
-  test('auto：v2 discover 失败后回退 legacy，握手成功且工具可见', async () => {
-    const connector = new McpConnector();
-    const connection = await connector.connect(serverOf('fake-legacy', 'legacy'), 5_000);
-    try {
-      assert.ok(connection.client instanceof McpClient);
-      assert.equal(connection.info.serverInfo.name, 'fake-legacy');
-      const tools = await connection.client.listTools();
-      assert.deepEqual(tools.map((tool) => tool.name), ['echo']);
-      const called = await connection.client.callTool('echo', { text: 'hi' });
-      assert.equal(called.isError, false);
-    } finally {
-      connection.close();
-    }
+  test('旧服务器 discover 失败后拒绝，不发送 initialize', async () => {
+    await assert.rejects(new McpConnector().connect(serverOf('old', 'legacy'), 5000), /discover unsupported/u);
   });
 
   test('显式 v2：discover 成功走 McpStatelessClient', async () => {
@@ -89,7 +77,7 @@ describe('McpConnector 真实 stdio', () => {
     try {
       await assert.rejects(
         new McpConnector().connect(serverOf('fake-reject', 'reject-init'), 5_000),
-        /MCP 错误/u,
+        /不再支持/u,
       );
     } finally {
       if (previous === undefined) delete process.env['OMNI_MCP_PROTOCOL'];
@@ -121,7 +109,7 @@ describe('McpConnector 真实 stdio', () => {
   });
 
   test('onExit：子进程在握手后退出时通知监听者', async () => {
-    const connection = await new McpConnector().connect(serverOf('fake-watch', 'exit-after-init'), 5_000);
+    const connection = await new McpConnector().connect(serverOf('fake-watch', 'exit-after-discover'), 5_000);
     const seen: string[] = [];
     connection.onExit?.(() => {
       seen.push('exit');

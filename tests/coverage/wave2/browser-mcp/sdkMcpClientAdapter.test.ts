@@ -184,9 +184,13 @@ test('connect / initialize：握手结果按 SDK 值收窄映射', async () => {
     serverInfo: { name: 'remote', version: '1.2.3' },
   });
   assert.deepEqual(latest().clientInfo, { name: 'test-client', version: '9.9.9' });
-  assert.deepEqual(latest().clientOptions, {
-    capabilities: {},
-    versionNegotiation: { mode: 'auto' },
+  const options = latest().clientOptions as { extensions: readonly { id: string; setup: unknown }[] };
+  assert.equal(typeof options.extensions[0]?.setup, 'function');
+  assert.deepEqual({ ...options, extensions: options.extensions.map((extension) => extension.id) }, {
+    capabilities: { elicitation: { form: {} } },
+    extensions: ['io.modelcontextprotocol/tasks'],
+    versionNegotiation: { mode: { pin: '2026-07-28' } },
+    inputRequired: { autoFulfill: false },
   });
   assert.equal(latest().transportArgs[0], transport);
   assert.equal(
@@ -301,16 +305,13 @@ test('callTool：内容块归一 / isError / structuredContent / CTA 信封', as
   assert.equal(request.params.name, 'echo');
   assert.deepEqual(request.params.arguments, { message: 'hi' });
   assert.equal(request.params._meta?.[McpProtocol.META_CTX_ISOLATION], attestation);
-  assert.deepEqual(request.options, { timeout: 500 });
+  assert.deepEqual(request.options, { timeout: 500, allowInputRequired: true });
 });
 
-test('callTool：无 content / 无 structuredContent / isError 非 true 时按协议缺省', async () => {
+test('callTool：缺少必填 content 的响应明确拒绝', async () => {
   fake.FakeClient.nextCallTool = {};
   const adapter = await connectOf();
-  const result = await adapter.callTool('noop', {});
-  assert.deepEqual(result.content, []);
-  assert.equal(result.isError, false);
-  assert.equal('structuredContent' in result, false);
+  await assert.rejects(adapter.callTool('noop', {}), /最终工具结果非法/u);
   const request = latest().callArgs[0] as { readonly params: Record<string, unknown> };
   assert.equal('_meta' in request.params, false);
 });

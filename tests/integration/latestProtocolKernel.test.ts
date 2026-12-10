@@ -1,0 +1,138 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { OmniKernel } from '../../src/index.ts';
+import type { ModelPort, ModelOutput, ModelRequest, PendingRequest } from '../../src/contracts/public.ts';
+import { PassthroughSandbox, AutoApproval } from '../../src/adapters-public.ts';
+import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
+import { MemoryStorage } from '../../src/adapters-public.ts';
+import type { A2aHttpServer, A2aAgentCard } from '../../src/protocols-public.ts';
+import { SafePort } from '../../src/kernel/protocolsSupport.ts';
+
+const roots: string[] = []; const kernels: OmniKernel[] = [];
+const modelOf = (outputs: readonly ModelOutput[]): ModelPort => {
+  let cursor = 0;
+  return { name: 'wired-model', generate: async () => outputs[cursor++] ?? { text: 'done' } };
+};
+const create = async (model: ModelPort, config: Parameters<typeof OmniKernel.create>[0] = {}): Promise<OmniKernel> => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-latest-')); roots.push(workspaceRoot);
+  const kernel = await OmniKernel.create({ workspaceRoot, model, sandbox: new PassthroughSandbox(), approvals: new AutoApproval(), receipts: false, maxSteps: 8, ...config });
+  kernels.push(kernel); return kernel;
+};
+const rpc = async (server: A2aHttpServer, method: string, params: Record<string, unknown> = {}, version: string | null = '1.0'): Promise<Record<string, unknown>> => {
+  const response = await fetch(server.url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(version === null ? {} : { 'A2A-Version': version }) }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+  return await response.json() as Record<string, unknown>;
+};
+const messageOf = (text: string): Record<string, unknown> => ({ messageId: 'user-1', role: 'ROLE_USER', parts: [{ text }] });
+afterEach(async () => { vi.useRealTimers(); for (const kernel of kernels.splice(0)) await kernel.close(); for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
+
+describe('官方协议到真实内核的接线', () => {
+  it('内核在 A2A 绑定端口期间关闭，不遗留监听', async () => {
+    const kernel = await create(modelOf([]));
+    const port = await SafePort.acquire('127.0.0.1');
+    const opening = kernel.serveA2a({ port });
+    const rejected = expect(opening).rejects.toThrow(/关闭/);
+    await kernel.close();
+    await rejected;
+    await expect(fetch(`http://127.0.0.1:${String(port)}/a2a`)).rejects.toThrow();
+  });
+  it('remember.validAt 真正影响当前召回，未来时点可显式查询', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'omni-future-')); roots.push(root);
+    const memory = new FileLongTermMemory(join(root, 'facts.jsonl'));
+    const kernel = await create(modelOf([
+      { toolCalls: [{ id: 'future-write', name: 'remember', arguments: { fact: 'project uses future-tool', validAt: '2099-01-01T00:00:00Z' } }] },
+      { toolCalls: [{ id: 'current-time', name: 'recall', arguments: { query: 'project' } }] },
+      { toolCalls: [{ id: 'future-time', name: 'recall', arguments: { query: 'project', asOf: '2100-01-01T00:00:00Z', knownAt: '2099-02-01T00:00:00Z' } }] },
+      { text: 'done' },
+    ]), { config: { longTermMemory: memory } });
+    const result = await kernel.runTask('记录未来事实并分别查询');
+    const outputs = result.events.filter((event) => event.type === 'tool_result').map((event) => event.payload as { callId: string; ok: boolean; output: string });
+    expect(JSON.parse(outputs.find((event) => event.callId === 'current-time')!.output)).toMatchObject({ count: 0 });
+    expect(outputs.find((event) => event.callId === 'future-time')?.output).toContain('project uses future-tool');
+  });
+  it('发现卡片 → SendMessage → 真实 memory 写入 → GetTask/ListTasks → 内核关闭释放 HTTP', async () => {
+    const kernel = await create(modelOf([
+      { toolCalls: [{ id: 'memory-root', name: 'memory', arguments: { command: 'view', path: '/memories' } }] },
+      { toolCalls: [{ id: 'memory-write', name: 'memory', arguments: { command: 'create', path: '/memories/wired.md', file_text: 'project uses pnpm' } }] },
+      { text: '记忆已写入' },
+    ]));
+    const server = await kernel.serveA2a(); const url = server.url;
+    const card = await (await fetch(new URL('/.well-known/agent-card.json', url))).json() as A2aAgentCard;
+    expect(card.supportedInterfaces).toEqual([{ url, protocolBinding: 'JSONRPC', protocolVersion: '1.0' }]);
+    const result = await rpc(server, 'SendMessage', { message: messageOf('remember project') });
+    const task = (result['result'] as { task: { id: string; status: { state: string } } }).task;
+    expect(task.status.state).toBe('TASK_STATE_COMPLETED');
+    expect(readFileSync(join(kernel.workspaceRoot, '.omniharness/longterm/memories/wired.md'), 'utf8')).toBe('project uses pnpm');
+    const fetched = await rpc(server, 'GetTask', { id: task.id, historyLength: 0 });
+    expect((fetched['result'] as { history: unknown[] }).history).toEqual([]);
+    expect((await kernel.agent.eventsOf(task.id)).some((event) => event.type === 'tool_result')).toBe(true);
+    expect(((await rpc(server, 'ListTasks'))['result'] as { totalSize: number }).totalSize).toBe(1);
+    expect((await rpc(server, 'message/send'))['error']).toMatchObject({ code: -32601 });
+    expect((await rpc(server, 'SendMessage', {}, null))['error']).toMatchObject({ code: -32009 });
+    expect((await rpc(server, 'SubscribeToTask', { id: task.id }))['error']).toMatchObject({ code: -32004 });
+    await kernel.close(); await expect(fetch(url)).rejects.toThrow();
+  });
+
+  it('异步任务实际运行，取消只停止对应内核会话', async () => {
+    const generate = vi.fn(async (request: ModelRequest): Promise<ModelOutput> => new Promise((_resolve, reject) => {
+      request.signal?.addEventListener('abort', () => reject(new Error('model cancelled')), { once: true });
+    }));
+    const kernel = await create({ name: 'waiting', generate }); const server = await kernel.serveA2a();
+    const sent = await rpc(server, 'SendMessage', { message: messageOf('wait'), configuration: { returnImmediately: true } });
+    const task = (sent['result'] as { task: { id: string } }).task;
+    await vi.waitFor(() => expect(generate).toHaveBeenCalled());
+    expect(((await rpc(server, 'CancelTask', { id: task.id }))['result'] as { status: { state: string } }).status.state).toBe('TASK_STATE_CANCELED');
+    await vi.waitFor(() => expect(kernel.agent.runningSessionIds()).toHaveLength(0));
+  });
+
+  it('审批挂起经标准任务返回，再以 data.resumeCommands 走真实恢复门禁', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const decide = vi.fn((): Promise<'allow' | 'deny'> => new Promise(() => {}));
+      const kernel = await create(modelOf([
+        { toolCalls: [{ id: 'pending-memory', name: 'memory', arguments: { command: 'create', path: '/memories/approved.md', file_text: 'project uses npm' } }] },
+        { text: 'done' },
+      ]), { approvals: { name: 'ask', decide }, config: { approvalSuspend: true } });
+      const server = await kernel.serveA2a();
+      const sent = await rpc(server, 'SendMessage', { message: messageOf('approval'), configuration: { returnImmediately: true } });
+      const id = (sent['result'] as { task: { id: string } }).task.id;
+      await vi.waitFor(() => expect(decide).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(300_001);
+      vi.useRealTimers();
+      const first = { result: { task: (await rpc(server, 'GetTask', { id }))['result'] } };
+      const task = (first['result'] as { task: { id: string; status: { state: string }; metadata: { pendingRequests: PendingRequest[] } } }).task;
+      expect(task.status.state).toBe('TASK_STATE_INPUT_REQUIRED');
+      const pending = task.metadata.pendingRequests[0]!;
+      const resumed = await rpc(server, 'SendMessage', { message: { ...messageOf(''), taskId: task.id, parts: [{ data: { resumeCommands: [{ requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'approve' }] } }] } });
+      expect((resumed['result'] as { task: { status: { state: string } } }).task.status.state).toBe('TASK_STATE_COMPLETED');
+      expect(readFileSync(join(kernel.workspaceRoot, '.omniharness/longterm/memories/approved.md'), 'utf8')).toBe('project uses npm');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('R10 从模型 recall 工具查历史，固化及持久存储重载后答案一致', async () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'omni-temporal-')); roots.push(workspace);
+    const path = join(workspace, 'facts.jsonl'); const memory = new FileLongTermMemory(path);
+    const base = { importance: 3, sessionId: 'source', source: 'tool' as const };
+    memory.remember({ ...base, id: 'old', text: 'project uses npm', createdAt: '2026-01-01T00:00:00Z', validAt: '2026-01-01T00:00:00Z', recordedAt: '2026-01-01T00:00:00Z' });
+    memory.remember({ ...base, id: 'new', text: 'project uses pnpm', createdAt: '2026-04-01T00:00:00Z', validAt: '2026-02-01T00:00:00Z', recordedAt: '2026-04-01T00:00:00Z' });
+    memory.consolidate(Date.parse('2026-05-01T00:00:00Z'));
+    const restored = new FileLongTermMemory(path);
+    const kernel = await create(modelOf([{ toolCalls: [{ id: 'historical-recall', name: 'recall', arguments: { query: 'project', asOf: '2026-03-01T00:00:00Z' } }] }, { text: 'recalled' }]), { config: { longTermMemory: restored } });
+    const result = await kernel.runTask('历史查询');
+    const event = result.events.find((entry) => entry.type === 'tool_result' && (entry.payload as Record<string, unknown>)['callId'] === 'historical-recall');
+    expect(event?.payload).toMatchObject({ ok: true });
+    expect(String((event?.payload as Record<string, unknown>)['output'])).toContain('project uses npm');
+    expect(String((event?.payload as Record<string, unknown>)['output'])).not.toContain('project uses pnpm');
+  });
+
+  it('R9 索引淘汰后仍从存档上下文前缀检索到工具结果', async () => {
+    const storage = new MemoryStorage();
+    const first = await create(modelOf([{ toolCalls: [{ id: 'indexed-call', name: 'memory', arguments: { command: 'view', path: '/memories' } }] }, { text: 'done' }]), { storage });
+    const session = await first.runTask('produce result'); await first.close();
+    const second = await create(modelOf([{ toolCalls: [{ id: 'archive-search', name: 'memory_search', arguments: { query: 'tool:memory', session: session.sessionId } }] }, { text: 'found' }]), { storage });
+    const result = await second.runTask('search archive');
+    const event = result.events.find((entry) => entry.type === 'tool_result' && (entry.payload as Record<string, unknown>)['callId'] === 'archive-search');
+    expect(String((event?.payload as Record<string, unknown>)['output'])).toContain('[tool:memory]');
+  });
+});

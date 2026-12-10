@@ -85,7 +85,7 @@ test('remember：工具定义取自单一来源，fact 必填', () => {
   const tool = new RememberTool(new StubMemory());
   assert.equal(tool.definition.name, TOOL_NAMES.remember);
   assert.deepEqual(tool.definition.parameters.required, ['fact']);
-  assert.deepEqual(Object.keys(tool.definition.parameters.properties), ['fact', 'topic', 'importance']);
+  assert.deepEqual(Object.keys(tool.definition.parameters.properties), ['fact', 'topic', 'importance', 'validAt']);
 });
 
 test('remember：fact 缺失 / 空串 / 纯空白 ⇒ ok:false', async () => {

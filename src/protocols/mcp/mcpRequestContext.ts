@@ -5,7 +5,7 @@
  *  - `_meta["io.modelcontextprotocol/protocolVersion"]` 必需；不支持时返回 `-32022`；
  *  - `_meta["io.modelcontextprotocol/clientCapabilities"]` 必需；
  *  - `clientInfo` 可选（仅展示/诊断，不用于安全决策）；
- *  - 完全没有 `_meta` 的请求按 **legacy**（2025-06-18 握手栈）处理，保留旧 stdio 兼容。
+ *  - 缺少 `_meta` 的旧握手请求明确拒绝，不再回退旧协议。
  */
 import type { McpClientCapabilities } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import { McpError } from './mcpError.ts';
@@ -27,7 +27,7 @@ export class McpRequestContext {
   public static parse(params: Record<string, unknown>): ParsedMcpRequestContext {
     const rawMeta = params['_meta'];
     if (rawMeta === undefined) {
-      return { modern: false, clientCapabilities: {} };
+      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, '请求缺少最新版协议必需的 _meta');
     }
     if (typeof rawMeta !== 'object' || rawMeta === null || Array.isArray(rawMeta)) {
       throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, `请求 _meta 必须是对象`);

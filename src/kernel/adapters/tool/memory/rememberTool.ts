@@ -9,6 +9,7 @@ import type {
 import type { LongTermMemoryPort } from '../../../../contracts/ports/memory/longTermMemory.ts';
 import { MemoryValueSlot } from '../../memory/memoryValueSlot.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { Shape } from '../../../util/shapeGuard/shape.ts';
 
 /**
  * 长期记忆写入工具（#S28）：模型显式沉淀一条跨会话持久的 durable fact
@@ -36,6 +37,7 @@ export class RememberTool {
           description: ToolTexts.parameter(TOOL_NAMES.remember, 'topic'),
         },
         importance: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.remember, 'importance') },
+        validAt: { type: 'string', description: '事实开始生效的 ISO 时间；记录时间由内核填写' },
       },
       required: ['fact'],
     },
@@ -58,6 +60,8 @@ export class RememberTool {
     }
     const topic =
       typeof call.arguments['topic'] === 'string' ? (call.arguments['topic'] as string) : undefined;
+    const validAt = call.arguments['validAt'];
+    if (!Shape.optional(Shape.isString)(validAt) || (validAt !== undefined && !Number.isFinite(Date.parse(validAt)))) return { callId: call.id, ok: false, error: 'validAt 必须为有效 ISO 时间' };
     const rawImportance =
       typeof call.arguments['importance'] === 'number' &&
       !Number.isNaN(call.arguments['importance'] as number)
@@ -106,6 +110,8 @@ export class RememberTool {
       createdAt: nowIso,
       sessionId: context.sessionId,
       source: 'tool' as const,
+      recordedAt: nowIso,
+      ...(validAt === undefined ? {} : { validAt }),
     };
     this.memory.remember(fact);
     return {

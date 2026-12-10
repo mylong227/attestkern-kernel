@@ -27,10 +27,14 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 
 两份机检分工：`boundary:check` 查**源码文本**（import 写法、契约纯度、apps 引用），
 `arch:check` 查**图结构**（Tarjan SCC 找运行时环、跨层边是否落在声明例外、`import type` 不计运行时边）。
+单文件单类型检查同时识别现有同名文件与 AGENTS.md 规定的 kebab-case 文件名；错误名称和多类型仍拒绝。
 典型绕过都已被堵：靠子串匹配混过支撑面（改精确路径匹配）、`export * as` 的命名空间导出按成员展开计数、
 注释里的示例 `from '...'` 先剥注释再扫。
 
 ## 2. 当前边界事实
+
+A2A 生命周期由 `kernel/composition/a2a-host.ts` 装配；协议层经单一支撑面复用 `Jcs`
+与 `builtinDefaults`，不复制签名规范化和默认值读取实现。
 
 | 事实 | 怎么验 |
 | ---- | ------ |

@@ -186,7 +186,7 @@ test('connectTransport：注入官方传输后由调用方客户端直连', asyn
   const adapter = adapterOf(port);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await adapter.connectTransport(serverTransport);
-  const client = new Client({ name: 'external', version: '9.9.9' });
+  const client = new Client({ name: 'external', version: '9.9.9' }, { versionNegotiation: { mode: { pin: '2026-07-28' } } });
   await client.connect(clientTransport);
   try {
     const { tools } = await client.listTools();

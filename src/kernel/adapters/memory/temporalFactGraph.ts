@@ -25,13 +25,12 @@ import type { TemporalConsolidationReport } from "./temporalFactGraph/temporalCo
  *
  * ## 时间有效性（有效区间）
  *
- * - `validFrom` 取事实 `createdAt`（解析失败时用 ingest 时刻）——**不用墙钟**，这样
+ * - `validFrom` 取事实 `validAt`，缺省回落 `createdAt`（解析失败时用 ingest 时刻），这样
  *   「进程重启后从 facts 重建」与「增量 ingest」得到同一张图（可复现，`CODE_STANDARD` §12.1-5）。
  * - 同一 `subject + predicate` 的**新**事实把**旧**边（`validFrom` 不晚于新事实者）的
  *   `validTo` 置为新事实的 `validFrom`；`validTo <= now` 的边不再参与召回。
  * - `expiresAt` 到点的事实同样不再参与召回（与 `TimeDecay.isExpired` 的 `<=` 口径一致）。
- * - 召回过滤只看 `validTo` / `expiresAt`；`validFrom` 仅用于**时间定位与取代裁决**，不做
- *   「未来事实」裁剪（注入了早于事实 `createdAt` 的时钟时，不应让整批事实凭空消失）。
+ * - 召回按 `validFrom` 与 `recordedAt` 重建查询时点已生效、已知的版本；未来事实不会提前暴露。
  *
  * ## 已知边界（如实登记，别当成语义图）
  *
@@ -40,11 +39,13 @@ import type { TemporalConsolidationReport } from "./temporalFactGraph/temporalCo
  * - 同一 subject+predicate 视为**单值**：`user prefers dark` 与 `user prefers vim` 会互相取代
  *   （多值谓词需要模型判定，规则层不臆断）。
  * - `update` 改写事实文本后按该事实的 `createdAt` 重新定位时间（而非编辑墙钟），以保持重建可复现。
- * - `delete` 只摘除该事实的卡；它曾取代的旧边不会因此复活（图是派生索引，不承载历史回滚）。
+ * - `delete` 摘除该事实的历史卡；剩余事实重新裁决版本，与仅用剩余事实重建的结果一致。
  */
 export class TemporalFactGraph {
   /** 事实 id → 事实卡（Map 插入序即 ingest 序，巩固的同刻裁决依赖它保持确定性）。 */
   private readonly byFact = new Map<string, TemporalFactCard>();
+  /** 全量历史索引；当前视图剪枝不删除历史时点查询需要的事实。 */
+  private readonly historyByFact = new Map<string, TemporalFactCard>();
   /** 三元组解析器（确定性规则抽取，无模型）。 */
   private readonly parser = new TemporalTripleParser();
   /** 事实卡生命周期策略（有效性与重复组保留裁决）。 */
@@ -62,6 +63,7 @@ export class TemporalFactGraph {
    */
   public ingest(fact: MemoryFact, nowMs: number = Date.now()): void {
     this.byFact.delete(fact.id);
+    this.historyByFact.delete(fact.id);
     const triple = this.parser.extract(fact.text);
     if (triple === undefined) {
       return;
@@ -82,6 +84,7 @@ export class TemporalFactGraph {
     };
     this.closeSuperseded(card);
     this.byFact.set(fact.id, card);
+    this.historyByFact.set(fact.id, card);
   }
 
   /**
@@ -95,6 +98,7 @@ export class TemporalFactGraph {
    */
   public rebuild(facts: readonly MemoryFact[], nowMs: number = Date.now()): void {
     this.byFact.clear();
+    this.historyByFact.clear();
     for (const fact of facts) {
       this.ingest(fact, nowMs);
     }
@@ -106,46 +110,26 @@ export class TemporalFactGraph {
    * @returns 确实摘除了卡返回 true；该事实本来没有卡返回 false。
    */
   public remove(factId: string): boolean {
-    return this.byFact.delete(factId);
+    const historical = this.historyByFact.delete(factId);
+    return this.byFact.delete(factId) || historical;
   }
 
   /**
-   * 按查询 token 与 s/p/o 的重合度召回**当前有效**的边（口径与 R10 前逐位一致）。
+   * 按查询 token 与 s/p/o 的重合度召回当前已知且生效的边。
    *
    * 打分（确定性，0..1）：`0.4 × 主语重合 + 0.3 × 谓词重合 + 0.3 × 宾语重合`，
    * 其中「重合」用 Dice 系数 `2|Q∩E| / (|Q|+|E|)`（`Q` 为查询 token 集，`E` 为该槽位 token 集）。
-   * 过滤：`validTo <= now` 或 `expiresAt <= now` 的卡不参与召回；`validFrom` **晚于**时钟的
-   * 卡也照常召回（历史口径：不做「未来事实」裁剪，见既有判据「时间定位」）。
+   * 当前查询与历史查询共用双时态裁决；未来生效或尚未记录的事实不提前进入模型上下文。
    * @param query 自然语言查询（空串或纯标点返回空数组）。
    * @param nowMs 当前时刻（毫秒）。
    * @returns 命中列表：图得分降序；同分按 `factId` 字典序（确定性）。
    */
   public recall(query: string, nowMs: number): readonly TemporalFactHit[] {
-    const queryTokens = new Set(this.scorer.tokensOf(query));
-    if (queryTokens.size === 0) {
-      return [];
-    }
-    const hits: TemporalFactHit[] = [];
-    for (const card of this.byFact.values()) {
-      if (!this.lifecycle.isActive(card, nowMs)) {
-        continue;
-      }
-      const score = this.scorer.score(queryTokens, card);
-      if (score <= 0) {
-        continue;
-      }
-      hits.push({ factId: card.factId, score, card });
-    }
-    hits.sort(
-      (left, right) =>
-        right.score - left.score || this.scorer.compareIds(left.factId, right.factId),
-    );
-    return hits;
+    return this.recallAt(query, nowMs, nowMs);
   }
 
   /**
-   * 时点召回（R10 双时态）：回答「**在 `asOfMs` 时刻，内核已知什么为真**」——**只有本方法**
-   * 应用「未来事实不穿越」语义；`recall(now)` 保持历史口径（不裁剪未来生效时刻）。
+   * 时点召回：按有效时间与认知时间构建当时的事实版本；当前查询也使用同一裁决。
    *
    * 与 `recall(now)` 的分工：`asOfMs` 早于生效时刻的查询（回填历史 / 审计重建）会被
    * `validFrom > asOf` 过滤（当时尚不为真）；`recordedAt > knowledgeMs` 的卡不入选——
@@ -156,16 +140,34 @@ export class TemporalFactGraph {
    * @returns 命中列表（排序同 `recall`）。
    */
   public recallAt(query: string, asOfMs: number, knowledgeMs: number = asOfMs): readonly TemporalFactHit[] {
+    return this.hitsOf(this.cardsAt(asOfMs, knowledgeMs), query, asOfMs);
+  }
+
+  private cardsAt(asOfMs: number, knowledgeMs: number): readonly TemporalFactCard[] {
+    const known = [...this.historyByFact.values()]
+      .filter((card) => card.recordedAt <= knowledgeMs)
+      .sort((left, right) => left.validFrom - right.validFrom || left.recordedAt - right.recordedAt);
+    const versions = new Map<string, TemporalFactCard>();
+    for (const card of known) {
+      const key = `${card.subject}\0${card.predicate}`;
+      const previous = versions.get(key);
+      if (card.validFrom > asOfMs) {
+        if (previous !== undefined && previous.validTo === undefined) versions.set(key, { ...previous, validTo: card.validFrom });
+        continue;
+      }
+      versions.set(key, { ...card, validTo: undefined });
+    }
+    return [...versions.values()];
+  }
+
+  private hitsOf(cards: Iterable<TemporalFactCard>, query: string, atMs: number): readonly TemporalFactHit[] {
     const queryTokens = new Set(this.scorer.tokensOf(query));
     if (queryTokens.size === 0) {
       return [];
     }
     const hits: TemporalFactHit[] = [];
-    for (const card of this.byFact.values()) {
-      if (!this.lifecycle.isActive(card, asOfMs)) {
-        continue;
-      }
-      if (card.validFrom > asOfMs || card.recordedAt > knowledgeMs) {
+    for (const card of cards) {
+      if (!this.lifecycle.isActive(card, atMs)) {
         continue;
       }
       const score = this.scorer.score(queryTokens, card);
@@ -191,7 +193,7 @@ export class TemporalFactGraph {
    *    其余关闭并计 `merged`（已因 ingest 取代而关闭的历史重复边也计入，统计口径是「同三元组冗余边」）；
    * 3. 默认剪除所有已关闭/过期边（计 `pruned`；`keepClosed: true` 时保留，仍不参与召回）。
    *
-   * 剪除是安全的：图是派生索引，重启后由 `rebuild` 从事实重新构建；剪除只丢弃**派生冗余**。
+   * 剪除只影响当前视图；historyByFact 保留原始时间信息，recallAt 不受剪枝影响。
    * @param nowMs 当前时刻（毫秒）。
    * @param options 巩固选项（默认剪除关闭边）。
    * @returns 巩固统计（before/after/merged/expired/pruned/active）。
@@ -248,7 +250,7 @@ export class TemporalFactGraph {
    */
   public activeSize(nowMs: number): number {
     let active = 0;
-    for (const card of this.byFact.values()) {
+    for (const card of this.cardsAt(nowMs, nowMs)) {
       if (this.lifecycle.isActive(card, nowMs)) {
         active += 1;
       }

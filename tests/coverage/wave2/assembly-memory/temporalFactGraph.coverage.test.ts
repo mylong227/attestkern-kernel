@@ -124,12 +124,11 @@ test('recall：空查询 / 纯符号返回空；无重合度不命中', () => {
 
 test('recall：按命中分降序，同分按 factId 字典序（确定性）', () => {
   const graph = new TemporalFactGraph();
-  // 同三元组、不同 factId：先 ingest validFrom 更晚的 b，再 ingest 更早的 a ——
-  // closeSuperseded 只关闭「validFrom 不晚于新卡」的边，故两条都保持打开 ⇒ 同分。
-  graph.ingest(factOf('b', 'user uses pnpm', { createdAt: '2026-02-01T00:00:00.000Z' }), T0);
+  // 不同主语的两条同分事实：不依赖未来事实提前可见或被取代版本同时活跃。
+  graph.ingest(factOf('b', 'team uses pnpm', { createdAt: '2026-01-01T00:00:00.000Z' }), T0);
   graph.ingest(factOf('a', 'user uses pnpm', { createdAt: '2026-01-01T00:00:00.000Z' }), T0);
   graph.ingest(factOf('c', 'user is admin', { createdAt: '2026-01-01T00:00:00.000Z' }), T0);
-  const hits = graph.recall('user uses pnpm', T0);
+  const hits = graph.recall('uses pnpm', T0);
   assert.deepEqual(hits.slice(0, 2).map((hit) => hit.factId), ['a', 'b'], '同分按 factId 字典序');
   assert.ok(hits.every((hit, index) => index === 0 || (hits[index - 1]?.score ?? 0) >= hit.score));
 });
@@ -203,18 +202,19 @@ test('size / activeSize / cards / cardOf：快照与计数口径', () => {
   graph.ingest(factOf('f1', 'user uses pnpm', { createdAt: '2026-01-01T00:00:00.000Z' }), T0);
   graph.ingest(factOf('f2', 'user is admin', { createdAt: '2026-03-01T00:00:00.000Z' }), T0);
   assert.equal(graph.size(), 2);
-  assert.equal(graph.activeSize(T0), 2);
+  assert.equal(graph.activeSize(T0), 1);
   assert.equal(graph.cards().length, 2);
   assert.equal(graph.cardOf('missing'), undefined);
   graph.ingest(factOf('f3', 'user uses vim', { createdAt: '2026-02-01T00:00:00.000Z' }), T0);
   assert.equal(graph.activeSize(T2), 2, '被 f3 取代的 f1 不再活跃（f2/f3 仍活跃）');
 });
 
-test('时间定位：validFrom 只看 createdAt，不做「未来事实」裁剪', () => {
+test('时间定位：当前召回不得提前暴露未来事实', () => {
   const graph = new TemporalFactGraph();
   graph.ingest(factOf('future', 'user is admin', { createdAt: '2026-03-01T00:00:00.000Z' }), T0);
   assert.equal(graph.cardOf('future')?.validFrom, T2);
-  assert.equal(graph.recall('user', T0).length, 1, '早于 createdAt 的时钟不应让整批事实消失');
+  assert.equal(graph.recall('user', T0).length, 0, '尚未生效或记录的事实不能进入当前上下文');
+  assert.equal(graph.recall('user', T2).length, 1);
 });
 
 test('R10 双时态：validAt 定生效时刻（回落 createdAt），recordedAt 独立记录得知时刻', () => {
@@ -229,6 +229,20 @@ test('R10 双时态：validAt 定生效时刻（回落 createdAt），recordedAt
   assert.ok(card !== undefined);
   assert.equal(card.validFrom, T2, '生效时刻取 validAt');
   assert.equal(card.recordedAt, Date.parse('2026-04-01T00:00:00.000Z'), '得知时刻取 recordedAt');
+});
+
+test('迟到更正不得改写当时认知，固化剪枝和重建均保留历史答案', () => {
+  const graph = new TemporalFactGraph();
+  const old = factOf('old', 'project uses npm', { createdAt: '2026-01-01T00:00:00Z', validAt: '2026-01-01T00:00:00Z', recordedAt: '2026-01-01T00:00:00Z' });
+  const next = factOf('next', 'project uses pnpm', { createdAt: '2026-04-01T00:00:00Z', validAt: '2026-02-01T00:00:00Z', recordedAt: '2026-04-01T00:00:00Z' });
+  graph.ingest(old); graph.ingest(next);
+  const march = Date.parse('2026-03-01T00:00:00Z'); const may = Date.parse('2026-05-01T00:00:00Z');
+  assert.deepEqual(graph.recallAt('project', march, march).map((hit) => hit.factId), ['old']);
+  assert.deepEqual(graph.recallAt('project', march, may).map((hit) => hit.factId), ['next']);
+  graph.consolidate(may);
+  assert.deepEqual(graph.recallAt('project', march, march).map((hit) => hit.factId), ['old']);
+  graph.rebuild([old, next]);
+  assert.deepEqual(graph.recallAt('project', march, march).map((hit) => hit.factId), ['old']);
 });
 
 test('R10 时点召回：recallAt 过滤「当时未生效」与「内核当时未知」两类穿越', () => {

@@ -23,13 +23,13 @@ import type { McpDecorationDeps } from "./mcpServer/mcpDecorationDeps.ts";
  * @beta
  * MCP 服务端：把 OmniHarness 工具集暴露给任意 MCP 客户端。
  *
- * 2026-07-28 双栈实现（legacy 握手栈 + 现代无状态栈共存）：
+ * 2026-07-28 无状态实现：
  *  - 每个请求的 `_meta` 携带协议版本 / 客户端能力 / 客户端信息，服务端逐请求校验版本；
  *  - 每个结果带 `resultType` 与 `_meta.serverInfo`；可缓存方法带 `ttlMs`/`cacheScope`；
  *  - `server/discover`、`subscriptions/listen`（长生命周期流）、MRTR `input_required`；
  *  - `extensions` 能力协商位；OTel trace 上下文在 `_meta` 中传播。
  *
- * 没有 `_meta` 的请求按 legacy 处理（保留旧 stdio 客户端行为）。
+ * 没有 `_meta` 或版本不匹配的请求明确拒绝，不再兼容旧握手。
  *
  * 本类只保留「消息入口 + `_meta` 解析 + 结果/错误装饰」这一层薄壳：
  *  - 订阅生命周期与通知发布 → {@link McpSubscriptionService}；

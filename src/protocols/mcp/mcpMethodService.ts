@@ -72,6 +72,7 @@ export class McpMethodService {
     if (handler === undefined) {
       throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `方法不存在: ${String(method)}`);
     }
+    if (method.startsWith('tasks/')) McpMethodService.assertTaskCapability(context);
     return await handler(params, context);
   }
 
@@ -80,9 +81,7 @@ export class McpMethodService {
    * @returns 无返回值。
    */
   private registerHandlers(): void {
-    this.handlers.set(McpProtocol.METHOD_INITIALIZE, async () => this.initialize());
     this.handlers.set(McpProtocol.METHOD_SERVER_DISCOVER, async () => this.discover());
-    this.handlers.set(McpProtocol.METHOD_PING, async (_params, context) => this.ping(context));
     this.handlers.set(McpProtocol.METHOD_TOOLS_LIST, async () => this.listTools());
     this.handlers.set(McpProtocol.METHOD_TOOLS_CALL, (params, context) =>
       this.callTool(params, context),
@@ -106,14 +105,6 @@ export class McpMethodService {
   }
 
   /**
-   * legacy 握手：返回协议版本与能力声明。
-   * @returns initialize 结果。
-   */
-  private initialize(): unknown {
-    return mcpProtocol.initializeResult(this.serverInfo, McpMethodService.capabilitiesOf(this.options));
-  }
-
-  /**
    * 2026-07-28 无状态发现（不要求 initialize 握手）。
    * @returns DiscoverResult（含缓存字段）。
    */
@@ -123,18 +114,6 @@ export class McpMethodService {
       supportedVersions: McpProtocol.SUPPORTED_VERSIONS,
       cache: this.cache.fieldsFor(McpProtocol.METHOD_SERVER_DISCOVER),
     });
-  }
-
-  /**
-   * 心跳：2026-07-28 已移除，仅 legacy 请求应答。
-   * @param context 请求上下文。
-   * @returns 空结果。
-   */
-  private ping(context: ParsedMcpRequestContext): unknown {
-    if (context.modern) {
-      throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `2026-07-28 已移除 ping`);
-    }
-    return {};
   }
 
   /**
@@ -186,6 +165,7 @@ export class McpMethodService {
       }
     }
     if (this.options.tasks?.accepts(name) === true) {
+      McpMethodService.assertTaskCapability(context);
       return await this.createTask(call, attestation);
     }
     const decision = await this.input.decide(call, params, context);
@@ -345,7 +325,7 @@ export class McpMethodService {
         `任务不存在：${taskId}`,
       );
     }
-    return McpMethodService.taskResult(task);
+    return { ...McpMethodService.taskResult(task), resultType: 'complete' };
   }
 
   /**
@@ -362,7 +342,7 @@ export class McpMethodService {
         `任务不存在或不可更新：${taskId}`,
       );
     }
-    return McpMethodService.taskResult(task);
+    return { resultType: 'complete' };
   }
 
   /**
@@ -379,7 +359,13 @@ export class McpMethodService {
         `任务不存在或不可取消：${taskId}`,
       );
     }
-    return McpMethodService.taskResult(task);
+    return { resultType: 'complete' };
+  }
+
+  private static assertTaskCapability(context: ParsedMcpRequestContext): void {
+    const extensions = context.clientCapabilities.extensions;
+    if (extensions !== undefined && Object.hasOwn(extensions, McpProtocol.EXTENSION_TASKS)) return;
+    throw new McpError(McpProtocol.ERROR_MISSING_CLIENT_CAPABILITY, '任务操作需要 Tasks 扩展能力', { requiredCapabilities: { extensions: { [McpProtocol.EXTENSION_TASKS]: {} } } });
   }
 
   private static taskIdOf(params: Record<string, unknown>): string {

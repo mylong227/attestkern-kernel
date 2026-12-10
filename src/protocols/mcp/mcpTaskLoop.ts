@@ -1,6 +1,6 @@
 import type { McpTaskRecord, McpTaskStatus } from '../../contracts/ports/mcp/mcpTaskPort.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
-import { PendingRequestFactory, StepCancellation } from '../../kernel/protocolsSupport.ts';
+import { PendingRequestFactory, StepCancellation, Shape, CancelledError } from '../../kernel/protocolsSupport.ts';
 import type { McpTaskLoopOptions } from "./mcpTaskLoop/mcpTaskLoopOptions.ts";
 export type { McpTaskLoopOptions } from "./mcpTaskLoop/mcpTaskLoopOptions.ts";
 
@@ -40,6 +40,24 @@ export class McpTaskLoop {
     options: McpTaskLoopOptions = {},
   ): Promise<McpTaskRecord> {
     const maxWaitMs = options.maxWaitMs ?? McpTaskLoop.DEFAULT_MAX_WAIT_MS;
+    if (!Number.isFinite(maxWaitMs) || maxWaitMs < 0 || maxWaitMs > 2_147_483_647) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP maxWaitMs 超出计时器范围');
+    const timeout = new AbortController();
+    const signal = AbortSignal.any([timeout.signal, ...(options.signal === undefined ? [] : [options.signal])]);
+    const timer = setTimeout(() => timeout.abort(new OmniError(ErrorCode.TIMEOUT, `MCP 任务等待超限（taskId=${taskId}）`)), maxWaitMs);
+    try {
+      return await McpTaskLoop.poll(primitives, taskId, { ...options, signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** 轮询状态；所有异步边界共用调用方取消与最大等待信号。 */
+  private static async poll(
+    primitives: Parameters<typeof McpTaskLoop.waitForTerminal>[0],
+    taskId: string,
+    options: McpTaskLoopOptions,
+  ): Promise<McpTaskRecord> {
+    const maxWaitMs = options.maxWaitMs ?? McpTaskLoop.DEFAULT_MAX_WAIT_MS;
     const minPollMs = options.minPollMs ?? McpTaskLoop.DEFAULT_MIN_POLL_MS;
     const deadline = Date.now() + maxWaitMs;
     // Web 规范：无参 abort() 的 reason 是 AbortError DOMException（恒非 undefined），
@@ -48,18 +66,18 @@ export class McpTaskLoop {
       options.signal !== undefined && options.signal.aborted
         ? String(options.signal.reason)
         : undefined;
-    const cancelled = (where: string): OmniError =>
-      new OmniError(ErrorCode.UNKNOWN, `MCP 任务轮询被取消（${where}）: ${String(abortedNow())}`);
+    const cancelled = (where: string): Error => McpTaskLoop.cancellation(options.signal, where);
     const wait = <T>(pending: Promise<T>): Promise<T> => StepCancellation.wait(pending, options.signal, () => cancelled('await'));
     if (abortedNow() !== undefined) throw cancelled('entry');
+    const answered = new Set<string>();
     let task = await wait(McpTaskLoop.require(primitives.get, taskId));
     while (!McpTaskLoop.isTerminal(task.status)) {
       if (abortedNow() !== undefined) throw cancelled('poll');
       if (Date.now() > deadline) {
         throw new OmniError(ErrorCode.TIMEOUT, `MCP 任务等待超限（taskId=${taskId}，maxWaitMs=${String(maxWaitMs)}）`);
       }
-      if (task.status === 'input_required' && primitives.update !== undefined && (primitives.onInputRequired !== undefined || options.onPendingRequest !== undefined)) {
-        const requests = task.inputRequests ?? {};
+      const requests = Object.fromEntries(Object.entries(task.inputRequests ?? {}).filter(([key]) => !answered.has(key)));
+      if (task.status === 'input_required' && primitives.update !== undefined && (primitives.onInputRequired !== undefined || options.onPendingRequest !== undefined) && (answered.size === 0 || Object.keys(requests).length > 0)) {
         const pending = PendingRequestFactory.approval({ requestId: taskId, toolName: 'tasks/update', target: taskId, args: requests, kind: 'task_input' });
         const command = await wait(Promise.resolve(options.onPendingRequest?.(pending)));
         if (options.onPendingRequest !== undefined && command === undefined) throw new OmniError(ErrorCode.RESUME_INVALID, 'task_input 缺少恢复命令');
@@ -70,12 +88,13 @@ export class McpTaskLoop {
         }
         const responses = command?.overrideArgs ?? await wait(Promise.resolve(primitives.onInputRequired?.(requests)));
         const updated = await wait(primitives.update(taskId, responses));
-        // update 返回 undefined（快照非法/任务瞬失）时保留上一次快照继续轮询；
-        // get 侧推进由 require() 拉取最新快照承担——这里补一次轮询拉新，防死循环。
+        if (Shape.isObject(responses)) for (const key of Object.keys(responses)) answered.add(key);
+        // 官方 update 可只返回空确认；继续按轮询间隔取状态，不重复提交已回答的键。
         if (updated !== undefined) {
           task = updated;
         } else {
-          await McpTaskLoop.sleep(Math.max(deadline - Date.now(), 1), options.signal);
+          const pollMs = Math.max(task.pollIntervalMs ?? minPollMs, minPollMs);
+          await McpTaskLoop.sleep(Math.min(pollMs, Math.max(deadline - Date.now(), 1)), options.signal);
           task = await wait(McpTaskLoop.require(primitives.get, taskId));
         }
       } else {
@@ -92,6 +111,12 @@ export class McpTaskLoop {
     return status === 'completed' || status === 'failed' || status === 'cancelled';
   }
 
+  /** @param value 远端任务快照。@returns 校验后的记录；非法状态不进入轮询。 */
+  public static recordOf(value: unknown): McpTaskRecord | undefined {
+    const shape = Shape.objectOf({ taskId: Shape.matching(/\S/), status: Shape.literal('working', 'input_required', 'completed', 'failed', 'cancelled'), statusMessage: Shape.optional(Shape.isString), ttlMs: Shape.optional(Shape.isNonNegativeInt), pollIntervalMs: Shape.optional(Shape.isNonNegativeInt), error: Shape.optional(Shape.objectOf({ code: Shape.isNumber, message: Shape.isString })), inputRequests: Shape.optional(Shape.isObject) });
+    return shape(value) ? value : undefined;
+  }
+
   /** 睡眠（abort 即抛）。 */
   private static sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -102,10 +127,14 @@ export class McpTaskLoop {
       const onAbort = (): void => {
         clearTimeout(timer);
         // reason 恒有值（DOMException 或用户传入）——见 waitForTerminal 注记。
-        reject(new OmniError(ErrorCode.UNKNOWN, `MCP 任务轮询被取消: ${String(signal?.reason)}`));
+        reject(McpTaskLoop.cancellation(signal, 'sleep'));
       };
       signal?.addEventListener('abort', onAbort, { once: true });
     });
+  }
+
+  private static cancellation(signal: AbortSignal | undefined, where: string): Error {
+    return signal?.reason instanceof OmniError ? signal.reason : new CancelledError(signal === undefined ? { custom: where } : CancelledError.reasonOf(signal));
   }
 
   /** 单次 get，任务缺失即 fail-closed。 */

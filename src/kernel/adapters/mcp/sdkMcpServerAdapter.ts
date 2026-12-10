@@ -1,17 +1,15 @@
 /**
  * MCP 官方 SDK 服务端适配器（A1 · 协议兼容性差距闭合）。
  *
- * 背景：`src/protocols/mcp/*` 的手写实现停留在 2025-06-18 握手式协议；主流 MCP 客户端生态已由
- * 官方 SDK v2 托管协议协商（2026-07-28 最新 + legacy 向后兼容）、Streamable HTTP 传输与
- * OAuth 2.1 资源服务器语义——自研追平的边际成本远高于引入官方实现（D10 择优依赖）。
+ * 通过官方 SDK 2.5 的现代服务入口提供 2026-07-28，明确拒绝旧版。
  *
  * 本适配器把 harness 的 `ToolPort` 工具集桥接为官方 SDK 的 `McpServer`：
  * - 工具发现：`ToolPort.list()` → SDK `registerTool`（inputSchema 用 JSON Schema 原样透传）；
  * - 工具执行：SDK 回调 → `ToolPort.execute()`，结果映射为 MCP content（text）；
- * - 传输：内存（InMemoryTransport，测试/嵌入用）与 Streamable HTTP（部署用）由调用方选择。
+ * - 传输：进程内 HTTP 使用 createMcpHandler.fetch；stdio 使用 serveStdio 选择并固定现代协议。
  *
  * 分层纪律：`@modelcontextprotocol/server + @modelcontextprotocol/client` 只出现在 `src/kernel/adapters/mcp/**`（D10 准入，
- * 见 dependency-allowlist.json）；既有手写 `src/protocols/mcp/*` 保留为旧版并行兼容路径。
+ * 见 dependency-allowlist.json）；内置实现用于需要 Tasks/CTA/MRTR 注入的最新版服务。
  *
  * @maturity L1 — 协议协商与工具往返由官方 SDK 双端实测；Streamable HTTP 部署形态待跨机验证
  * @maturityEvidence tests/unit/mcpSdkAdapter.test.ts
@@ -20,12 +18,12 @@
 import type { Transport } from '@modelcontextprotocol/client';
 import {
 Client,
-InMemoryTransport,
-LATEST_PROTOCOL_VERSION,
-SUPPORTED_PROTOCOL_VERSIONS,
+StreamableHTTPClientTransport,
 } from '@modelcontextprotocol/client';
-import { McpServer } from '@modelcontextprotocol/server';
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
+import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
 import type {
 ToolCall,
 ToolContext,
@@ -44,19 +42,17 @@ import type { InMemoryPair } from "./sdkMcpServerAdapter/inMemoryPair.ts";
  * 每次 `createMcpServer()` 生成一个独立的 SDK server 实例（工具清单在创建时快照注册）。
  */
 export class SdkMcpServerAdapter {
-  /** SDK 实际对外服务的协议版本（取 SDK 的 `LATEST_PROTOCOL_VERSION`，不在本仓硬编码日期）。 */
-  public static readonly PROTOCOL_VERSION = LATEST_PROTOCOL_VERSION;
-  /** SDK 支持的全部协议版本（用于诚实声明/回落判断）。 */
+  /** 本适配器通过官方现代服务入口实际开放的协议版本。 */
+  public static readonly PROTOCOL_VERSION = McpProtocol.PROTOCOL_VERSION_V2;
+  /** 本适配器实际开放的协议版本。 */
   public static readonly SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [
-    ...SUPPORTED_PROTOCOL_VERSIONS,
+    McpProtocol.PROTOCOL_VERSION_V2,
   ];
 
   /**
    * SDK 是否原生支持 2026-07-28。
    *
-   * 以 SDK 实际导出的版本表为准：当前依赖 `@modelcontextprotocol/client@2.4.0` 的
-   * `LATEST_PROTOCOL_VERSION` 是 2025-11-25，因此本方法返回 false——装配层应据此走
-   * 非 SDK 路径/降级语义，而不是假设「v2.4 就支持 2026-07-28」。
+   * 客户端与服务端均固定 SDK 2.5.0；本适配器仅开放最新版，不协商旧协议。
    * @returns 支持为 true。
    */
   public static supportsProtocol20260728(): boolean {
@@ -90,7 +86,7 @@ export class SdkMcpServerAdapter {
    * @returns SDK McpServer 实例（尚未连接任何传输）
    */
   public createMcpServer(): McpServer {
-    const server = new McpServer({ name: this.info.name, version: this.info.version });
+    const server = new McpServer({ name: this.info.name, version: this.info.version }, { supportedProtocolVersions: [McpProtocol.PROTOCOL_VERSION_V2] });
     for (const def of this.tools.list()) {
       server.registerTool(
         def.name,
@@ -105,19 +101,19 @@ export class SdkMcpServerAdapter {
   }
 
   /**
-   * 建立内存往返连接（测试/嵌入形态）：SDK server 与 SDK client 经 InMemoryTransport 直连。
+   * 建立进程内往返连接：SDK client 经 HTTP fetch 直连官方现代 handler，不打开套接字。
    * @returns 已连接的客户端与断开器
    */
   public async connectInMemory(): Promise<InMemoryPair> {
-    const server = this.createMcpServer();
-    const client = new Client({ name: `${this.info.name}-client`, version: this.info.version });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    const handler = createMcpHandler(() => this.createMcpServer(), { legacy: 'reject' });
+    const client = new Client({ name: `${this.info.name}-client`, version: this.info.version }, { versionNegotiation: { mode: { pin: McpProtocol.PROTOCOL_VERSION_V2 } } });
+    const transport = new StreamableHTTPClientTransport(new URL('http://localhost/mcp'), { fetch: (url, init) => handler.fetch(new Request(url, init)) });
+    await client.connect(transport);
     return {
       client,
       close: async () => {
         await client.close();
-        await server.close();
+        await handler.close();
       },
     };
   }
@@ -129,7 +125,7 @@ export class SdkMcpServerAdapter {
    * @returns 连接就绪后 resolve（协议协商由官方 SDK 接管），无载荷
    */
   public async connectTransport(transport: Transport): Promise<void> {
-    await this.createMcpServer().connect(transport);
+    serveStdio(() => this.createMcpServer(), { transport, legacy: 'reject' });
   }
 
   /**

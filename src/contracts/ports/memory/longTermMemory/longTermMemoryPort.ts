@@ -14,6 +14,8 @@ export interface LongTermMemoryPort {
   remember(fact: MemoryFact): void;
   /** 按自然语言召回 top-k 事实（BM25，跨全部会话）。 */
   recall(query: string, k: number): readonly MemoryFact[];
+  /** 按事实有效时刻及内核认知时刻召回；历史查询不得退化成当前查询。 */
+  recallAt?(query: string, k: number, point: { readonly asOfMs: number; readonly knowledgeMs?: number }): readonly MemoryFact[];
   /** 全部事实（导出/调试）。 */
   all(): readonly MemoryFact[];
   /** 事实总数。 */

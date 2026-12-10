@@ -5,6 +5,31 @@ import type { McpTaskRecord, McpInputRequest } from '../../src/contracts/public.
 
 /** R4'：Tasks 驱动循环 + MRTR↔R1 桥契约。 */
 describe('McpTaskLoop', () => {
+  it('更新只确认且旧输入快照暂未消失时，同一回答只提交一次', async () => {
+    let gets = 0; let updates = 0; let prompts = 0;
+    const result = await McpTaskLoop.waitForTerminal({
+      get: async () => ++gets < 3 ? { taskId: 'ack', status: 'input_required', inputRequests: { answer: {} } } : { taskId: 'ack', status: 'completed' },
+      onInputRequired: async () => { prompts += 1; return { answer: 'yes' }; },
+      update: async () => { updates += 1; return undefined; },
+    }, 'ack', { minPollMs: 1, maxWaitMs: 2000 });
+    expect(result.status).toBe('completed'); expect(prompts).toBe(1); expect(updates).toBe(1); expect(gets).toBe(3);
+  });
+  it.each(['get', 'input', 'update'] as const)('maxWaitMs 覆盖悬挂的 %s，不能等到外部取消才退出', async (phase) => {
+    const never = (): Promise<never> => new Promise(() => {});
+    await expect(McpTaskLoop.waitForTerminal({
+      get: () => phase === 'get' ? never() : Promise.resolve({ taskId: 'deadline', status: 'input_required' }),
+      onInputRequired: () => phase === 'input' ? never() : Promise.resolve({}),
+      update: () => never(),
+    }, 'deadline', { maxWaitMs: 20 })).rejects.toMatchObject({ code: 'TIMEOUT' });
+  });
+  it('空更新快照按轮询间隔重查，不能睡到整个 deadline', async () => {
+    let gets = 0;
+    const task = await McpTaskLoop.waitForTerminal({
+      get: async () => ({ taskId: 'refresh', status: ++gets === 1 ? 'input_required' : 'completed' }),
+      onInputRequired: async () => ({}), update: async () => undefined,
+    }, 'refresh', { minPollMs: 1, maxWaitMs: 1000 });
+    expect(task.status).toBe('completed'); expect(gets).toBe(2);
+  });
   it('回答期间取消后不得发送 tasks/update 或返回 completed', async () => {
     const controller = new AbortController(); let updates = 0;
     await expect(McpTaskLoop.waitForTerminal({
@@ -111,7 +136,7 @@ describe('McpTaskLoop', () => {
         't1',
         { minPollMs: 1, signal: controller.signal },
       ),
-    ).rejects.toThrow(OmniError);
+    ).rejects.toThrow(/取消/);
   });
 
   it('failed/cancelled 也是终态', () => {
@@ -121,7 +146,7 @@ describe('McpTaskLoop', () => {
     expect(McpTaskLoop.isTerminal('input_required')).toBe(false);
   });
 
-  it('sleep 中的 abort 即抛 OmniError（非原生 AbortError）', async () => {
+  it('sleep 中的 abort 沿内核取消类型传播', async () => {
     const controller = new AbortController();
     const pending = McpTaskLoop.waitForTerminal(
       { get: async () => record('working', 5_000) },
@@ -130,7 +155,7 @@ describe('McpTaskLoop', () => {
     );
     await new Promise((r) => setTimeout(r, 20));
     controller.abort();
-    await expect(pending).rejects.toThrow(OmniError);
+    await expect(pending).rejects.toMatchObject({ name: 'CancelledError' });
   });
 
   it('input_required 但未注入 update/onInputRequired：按普通轮询继续到超限', async () => {
@@ -181,7 +206,7 @@ describe('McpTaskLoop', () => {
     expect(task.status).toBe('completed');
   });
 
-  it('无 reason 的 abort 也走 OmniError（reason ?? "aborted" 双分支）', async () => {
+  it('有无 reason 的 abort 均沿内核取消类型传播', async () => {
     const controller = new AbortController();
     controller.abort(); // 无 reason
     await expect(
@@ -190,8 +215,8 @@ describe('McpTaskLoop', () => {
         't1',
         { minPollMs: 1, signal: controller.signal },
       ),
-    ).rejects.toThrow(OmniError);
-    // 有 reason 的 abort（?? else 侧）
+    ).rejects.toMatchObject({ name: 'CancelledError' });
+    // 显式 reason 同样保留取消语义。
     const controller2 = new AbortController();
     controller2.abort('宿主主动取消');
     await expect(
@@ -200,7 +225,7 @@ describe('McpTaskLoop', () => {
         't1',
         { minPollMs: 1, signal: controller2.signal },
       ),
-    ).rejects.toThrow(OmniError);
+    ).rejects.toMatchObject({ name: 'CancelledError' });
   });
 
   it('signal 存在且 sleep 自然到期（removeEventListener 分支）', async () => {
@@ -228,7 +253,7 @@ describe('McpTaskLoop', () => {
     expect(calls).toBeGreaterThanOrEqual(2);
   });
 
-  it('onInputRequired 期间 abort → 下一轮 poll 边界抛 cancelled(poll)', async () => {
+  it('onInputRequired 期间 abort 立即传播取消', async () => {
     const controller = new AbortController();
     const states: McpTaskRecord[] = [
       record('working', 1),
@@ -249,7 +274,7 @@ describe('McpTaskLoop', () => {
         't1',
         { minPollMs: 1, maxWaitMs: 5_000, signal: controller.signal },
       ),
-    ).rejects.toThrow(OmniError);
+    ).rejects.toMatchObject({ name: 'CancelledError' });
   });
 
   it('input_required 快照缺 inputRequests 字段（?? {} else 分支）', async () => {

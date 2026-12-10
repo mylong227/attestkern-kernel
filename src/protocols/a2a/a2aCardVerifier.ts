@@ -1,55 +1,80 @@
-import { compactVerify, importSPKI } from 'jose';
-import type { webcrypto } from 'node:crypto';
+import { decodeProtectedHeader, flattenedVerify, importSPKI } from 'jose';
+import type { A2aAgentCard } from '../../contracts/ports/a2a-agent-card.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
-import type { A2aAgentCard } from './a2aAgentCard.ts';
-import { A2aProtocol } from './a2aProtocol.ts';
+import { Jcs, Shape } from '../../kernel/protocolsSupport.ts';
 
-/**
- * A2A v1.0 AgentCard **JWS 验签器**（RESEARCH-A 次线 R6）。
- *
- * v1.0 的信任锚是**公钥**而非卡内自声明：卡以 EdDSA 紧凑 JWS 承载，复核方用发布方
- * 登记的公钥验签，`protocolVersion` 必须命中白名单。与 2026-11 已删树的差别：这里
- * **只验不签**（签发属服务端运维面，宿主用既有 JoseReceiptSigner 即可产出卡签名）。
- *
- * 输入形态（v1.0 `GET /card` 的 `application/jwt` 响应体）：紧凑 JWS 三段式，
- * payload 为 {@link A2aAgentCard}。
- */
+/** 以宿主信任公钥复核 A2A 1.0 AgentCard 的至少一条签名。 */
 export class A2aCardVerifier {
+  private static readonly strings = Shape.arrayOf(Shape.isString);
+  private static readonly shape = Shape.objectOf({
+    name: Shape.isString, description: Shape.isString, version: Shape.isString,
+    supportedInterfaces: Shape.arrayOf(Shape.objectOf({
+      url: Shape.isString, protocolBinding: Shape.isString, protocolVersion: Shape.literal('1.0'),
+      tenant: Shape.optional(Shape.isString),
+    })),
+    capabilities: Shape.objectOf({
+      streaming: Shape.optional(Shape.isBoolean), pushNotifications: Shape.optional(Shape.isBoolean),
+      extendedAgentCard: Shape.optional(Shape.isBoolean),
+      extensions: Shape.optional(Shape.arrayOf(Shape.objectOf({ uri: Shape.isString }))),
+    }),
+    defaultInputModes: A2aCardVerifier.strings, defaultOutputModes: A2aCardVerifier.strings,
+    skills: Shape.arrayOf(Shape.objectOf({
+      id: Shape.isString, name: Shape.isString, description: Shape.isString, tags: A2aCardVerifier.strings,
+    })),
+    signatures: Shape.optional(Shape.arrayOf(Shape.objectOf({
+      protected: Shape.isString, signature: Shape.isString, header: Shape.optional(Shape.isObject),
+    }))),
+  });
+  private static readonly headerShape = Shape.objectOf({
+    alg: Shape.literal('ES256', 'ES384', 'ES512', 'RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'EdDSA', 'Ed25519'),
+    kid: Shape.matching(/\S/),
+  });
+
   private constructor() {}
 
-  /**
-   * 验签并解析 AgentCard。
-   * @param compactJws 紧凑 JWS（`header.payload.signature`）。
-   * @param spkiPem 发布方公钥（SPKI PEM；信任根按 kid/指纹登记）。
-   * @returns 验签通过的卡（版本已复核）。
-   * @throws OmniError VERIFICATION_FAILED（签名不符） / INVALID_ARGUMENT（版本越界/形状不符）。
-   */
-  public static async verify(compactJws: string, spkiPem: string): Promise<A2aAgentCard> {
-    let publicKey: webcrypto.CryptoKey | Uint8Array;
+  /** @param value 标准 JSON 卡片。@param spkiPem 宿主信任公钥。@returns 验签后的卡片快照。 */
+  public static async verify(value: unknown, spkiPem: string): Promise<A2aAgentCard> {
+    const card = A2aCardVerifier.snapshot(value);
+    const payload = Buffer.from(A2aCardVerifier.payloadOf(card)).toString('base64url');
+    for (const signature of card.signatures ?? []) {
+      try {
+        const header = decodeProtectedHeader(signature);
+        if (!A2aCardVerifier.headerShape(header)) continue;
+        const key = await importSPKI(spkiPem, header.alg);
+        await flattenedVerify({ protected: signature.protected, signature: signature.signature, payload, ...(signature.header === undefined ? {} : { header: signature.header }) }, key, { algorithms: [header.alg] });
+        return card;
+      } catch {
+        // 单个签名不匹配，不妨碍同一卡片的另一条可信签名。
+      }
+    }
+    throw new OmniError(ErrorCode.VERIFICATION_FAILED, 'A2A 卡没有匹配信任公钥的有效签名');
+  }
+
+  private static snapshot(value: unknown): A2aAgentCard {
     try {
-      publicKey = await importSPKI(spkiPem, 'EdDSA');
-    } catch (error) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `A2A 卡公钥不可导入：${error instanceof Error ? error.message : String(error)}`);
+      const copy: unknown = JSON.parse(Jcs.serialize(value));
+      if (A2aCardVerifier.shape(copy) && copy.supportedInterfaces.length > 0) return copy;
+    } catch {
+      // 非 JSON 值、环及非法形状统一按边界输入错误处理。
     }
-    let payloadBytes: Uint8Array;
-    try {
-      const result = await compactVerify(compactJws.replace(/\s+/g, ''), publicKey, { algorithms: ['EdDSA'] });
-      payloadBytes = result.payload;
-    } catch (error) {
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `A2A 卡验签失败：${error instanceof Error ? error.message : String(error)}`);
+    throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'A2A 卡必须符合 1.0 AgentCard 形状');
+  }
+
+  /** JCS 前排除签名和未设值的重复字段；显式 optional false 保留。 */
+  private static payloadOf(card: A2aAgentCard): string {
+    const payload = A2aCardVerifier.withoutEmptyLists(card, ['securityRequirements']);
+    delete payload['signatures'];
+    payload['capabilities'] = A2aCardVerifier.withoutEmptyLists(card.capabilities, ['extensions']);
+    payload['skills'] = card.skills.map((skill) => A2aCardVerifier.withoutEmptyLists(skill, ['examples', 'inputModes', 'outputModes', 'securityRequirements']));
+    return Jcs.serialize(payload);
+  }
+
+  private static withoutEmptyLists(value: Readonly<Record<string, unknown>>, fields: readonly string[]): Record<string, unknown> {
+    const result = { ...value };
+    for (const field of fields) {
+      const entry = result[field];
+      if (Shape.isArray(entry) && entry.length === 0) delete result[field];
     }
-    let card: A2aAgentCard;
-    try {
-      card = JSON.parse(new TextDecoder().decode(payloadBytes)) as A2aAgentCard;
-    } catch (error) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `A2A 卡 payload 非法 JSON：${error instanceof Error ? error.message : String(error)}`);
-    }
-    if (card.protocolVersion === undefined || !A2aProtocol.SUPPORTED_VERSIONS.includes(card.protocolVersion)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `A2A 卡 protocolVersion 越界：${String(card.protocolVersion)}`);
-    }
-    if (typeof card.name !== 'string' || typeof card.url !== 'string') {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'A2A 卡缺少 name/url');
-    }
-    return card;
+    return result;
   }
 }

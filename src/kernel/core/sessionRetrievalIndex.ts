@@ -39,19 +39,35 @@ export class SessionRetrievalIndex {
    */
   public index(event: SessionEvent): void {
     if (this.retrieval === undefined) return;
+    const doc = SessionRetrievalIndex.contextualEvent(event, this.seq, this.toolNamesByCall);
+    if (doc === undefined) return;
+    this.seq += 1;
+    this.retrieval.index(doc);
+  }
+
+  /** 存档重建与在线索引共用上下文前缀，避免索引淘汰后丢失检索语境。 */
+  public static documentsOf(events: readonly SessionEvent[]): readonly RetrievalDoc[] {
+    const calls = new Map<string, string>(); const docs: RetrievalDoc[] = [];
+    for (const event of events) {
+      const doc = SessionRetrievalIndex.contextualEvent(event, docs.length, calls);
+      if (doc !== undefined) docs.push(doc);
+    }
+    return docs;
+  }
+
+  private static contextualEvent(event: SessionEvent, seq: number, calls: Map<string, string>): RetrievalDoc | undefined {
     if (event.type === 'tool_call') {
       const payload = event.payload as Record<string, unknown>;
       const callId = payload['callId'];
       const name = payload['name'];
       if (typeof callId === 'string' && typeof name === 'string') {
-        this.toolNamesByCall.set(callId, name);
+        calls.set(callId, name);
       }
       return;
     }
-    const doc = SessionRetrievalIndex.docOfEvent(event, this.seq);
+    const doc = SessionRetrievalIndex.docOfEvent(event, seq);
     if (doc === undefined) return;
-    this.seq += 1;
-    this.retrieval.index(SessionRetrievalIndex.contextualDocOf(doc, event, this.toolNamesByCall));
+    return SessionRetrievalIndex.contextualDocOf(doc, event, calls);
   }
 
   /**
@@ -60,6 +76,8 @@ export class SessionRetrievalIndex {
    */
   public resetTo(events: readonly SessionEvent[]): void {
     this.seq = SessionRetrievalIndex.countIndexable(events);
+    this.toolNamesByCall.clear();
+    for (const event of events) SessionRetrievalIndex.contextualEvent(event, 0, this.toolNamesByCall);
   }
 
   /**

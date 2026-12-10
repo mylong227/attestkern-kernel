@@ -300,6 +300,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     const items: ScoredFact[] = [];
     for (const fact of this.facts) {
       if (fact.tombstonedAt !== undefined) continue;
+      if (Date.parse(fact.validAt ?? fact.createdAt) > nowMs || Date.parse(fact.recordedAt ?? fact.createdAt) > nowMs) continue;
       const score = scores.get(fact.id);
       if (score !== undefined) {
         items.push({ fact, score });
@@ -573,6 +574,13 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    */
   public temporalRecall(query: string, nowMs: number): readonly TemporalFactHit[] {
     return this.graph?.recall(query.trim(), nowMs) ?? [];
+  }
+
+  /** @param query 查询。@param k 条数。@param point 有效时间与认知时间。@returns 历史事实。 */
+  public recallAt(query: string, k: number, point: { readonly asOfMs: number; readonly knowledgeMs?: number }): readonly MemoryFact[] {
+    if (this.graph === undefined) throw new OmniError(ErrorCode.NOT_SUPPORTED, '时点召回需要时间图');
+    const ids = this.graph.recallAt(query, point.asOfMs, point.knowledgeMs).map((hit) => hit.factId);
+    return ids.flatMap((id) => { const fact = this.facts.find((entry) => entry.id === id); return fact === undefined || (fact.tombstonedAt !== undefined && Date.parse(fact.tombstonedAt) <= point.asOfMs) ? [] : [fact]; }).slice(0, Math.max(0, k));
   }
 
   /**

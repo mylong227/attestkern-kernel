@@ -1,3 +1,14 @@
+## Unreleased
+
+### Changed
+- A2A 采用官方 1.0 方法、AgentCard 和 signatures；MCP 客户端和服务端固定 2026-07-28，SDK 均固定 2.5.0，移除旧版回退；memory 使用官方 `/memories` 和 `old_path/new_path` 输入。
+- `OmniKernel.serveA2a` 接入真实 Agent 任务执行、挂起恢复、取消与关闭；自定义发布卡片须经信任公钥验签。
+- 移除旧握手 `McpClient` 及其导出，改用 `McpStatelessClient` 或 SDK 连接；旧 initialize/ping 请求明确拒绝。
+
+### Fixed
+- 修复全部七项 CR 问题：标准协议互通、memory 根目录、双时态历史一致性，以及 MCP 全程等待上限和空快照轮询。
+- 补齐 SDK/原生 MCP 异步任务及 MRTR 的内核执行、落盘恢复；在线/存档检索共享上下文前缀，历史记忆查询进入模型工具链。
+
 ## 0.1.0-alpha.61 — 2026-12-09
 
 ### Added

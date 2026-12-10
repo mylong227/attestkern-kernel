@@ -8,6 +8,7 @@ import type {
 import type { LongTermMemoryPort } from '../../../../contracts/ports/memory/longTermMemory.ts';
 import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { Shape } from '../../../util/shapeGuard/shape.ts';
 
 /** 默认召回条数。 */
 const DEFAULT_RECALL_LIMIT = 5;
@@ -17,6 +18,7 @@ const DEFAULT_RECALL_LIMIT = 5;
  * 使模型在新会话里"想起"此前的偏好/约定/决策/坑。
  */
 export class RecallTool {
+  private static readonly pointShape = Shape.objectOf({ asOf: Shape.optional(Shape.isString), knownAt: Shape.optional(Shape.isString) });
   /**
    * 工具定义：recall 工具的名称、描述与参数 schema。
    * 从长期记忆（跨会话持久事实）按自然语言召回条目，用于新会话对齐既有约定。
@@ -33,6 +35,8 @@ export class RecallTool {
             ToolTexts.parameter(TOOL_NAMES.recall, 'query'),
         },
         limit: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.recall, 'limit') },
+        asOf: { type: 'string', description: '事实有效时点（ISO 时间）；省略时查询当前记忆' },
+        knownAt: { type: 'string', description: '内核认知时点（ISO 时间）；默认与 asOf 相同' },
       },
       required: ['query'],
     },
@@ -54,7 +58,11 @@ export class RecallTool {
       return { callId: call.id, ok: false, error: `query 不能为空` };
     }
     const limit = RetrievalLimits.clampK(call.arguments['limit'], DEFAULT_RECALL_LIMIT);
-    const hits = this.memory.recall(query, limit);
+    if (!RecallTool.pointShape(call.arguments)) return { callId: call.id, ok: false, error: 'asOf/knownAt 必须为 ISO 时间字符串' };
+    const { asOf, knownAt } = call.arguments;
+    if ((asOf !== undefined && !Number.isFinite(Date.parse(asOf))) || (knownAt !== undefined && !Number.isFinite(Date.parse(knownAt))) || (knownAt !== undefined && asOf === undefined)) return { callId: call.id, ok: false, error: 'asOf/knownAt 必须为有效 ISO 时间，knownAt 需要 asOf' };
+    if (asOf !== undefined && this.memory.recallAt === undefined) return { callId: call.id, ok: false, error: '长期记忆端口不支持时点查询' };
+    const hits = asOf === undefined ? this.memory.recall(query, limit) : this.memory.recallAt?.(query, limit, { asOfMs: Date.parse(asOf), knowledgeMs: Date.parse(knownAt ?? asOf) }) ?? [];
     const payload = hits.map((fact) => ({
       topic: fact.topic,
       text: fact.text,

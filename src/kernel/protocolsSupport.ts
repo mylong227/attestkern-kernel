@@ -61,3 +61,6 @@ export { StepCancellation } from './core/loop/stepCancellation.ts';
 export { AgentResumeGate } from './core/agent/agentResumeGate.ts';
 export { ApprovalSuspendedError } from './core/approvalSuspendedError.ts';
 export { Shape } from './util/shapeGuard/shape.ts';
+export { Jcs } from './receipts/jcs.ts';
+export { builtinDefaults } from './util/builtinDefaults.ts';
+export { CancelledError } from './core/loop/cancelledError.ts';

@@ -9,7 +9,6 @@ import { afterEach, test, vi } from 'vitest';
 
 import { McpConnector } from '../../../../src/protocols/mcp/mcpConnector.ts';
 import { mcpStdioTransport } from '../../../../src/protocols/mcp/mcpStdioTransport.ts';
-import { McpClient } from '../../../../src/protocols/mcp/mcpClient.ts';
 import { McpStatelessClient } from '../../../../src/protocols/mcp/mcpStatelessClient.ts';
 import { McpProtocolNegotiator } from '../../../../src/protocols/mcp/mcpProtocolNegotiator.ts';
 import type { McpInitializeResult } from '../../../../src/contracts/ports/mcp/mcpProtocolTypes.ts';
@@ -32,7 +31,7 @@ const deferredOf = <T>(): Deferred<T> => {
 };
 
 const INFO: McpInitializeResult = {
-  protocolVersion: '2025-06-18',
+  protocolVersion: '2026-07-28',
   capabilities: { tools: {} },
   serverInfo: { name: 'stub', version: '1.0.0' },
 };
@@ -104,7 +103,7 @@ test('connect：auto 首试 stateless-v2 成功，并透传启动参数', async 
     2_000,
   );
 
-  assert.equal(connection.info.protocolVersion, '2025-06-18');
+  assert.equal(connection.info.protocolVersion, '2026-07-28');
   assert.deepEqual(launch.mock.calls[0]?.[0], {
     command: 'node',
     args: ['server.js'],
@@ -120,34 +119,18 @@ test('connect：auto 首试 stateless-v2 成功，并透传启动参数', async 
   assert.equal(handle.closes, 1);
 });
 
-test('connect：auto 首试失败回退 legacy，并关闭 v2 客户端', async () => {
-  const handle = new FakeHandle();
-  stubLaunch(handle);
-  vi.spyOn(McpStatelessClient.prototype, 'initialize').mockRejectedValue(
-    new Error('discover-unsupported'),
-  );
-  const statelessClose = vi.spyOn(McpStatelessClient.prototype, 'close').mockImplementation(() => undefined);
-  const legacyInit = vi.spyOn(McpClient.prototype, 'initialize').mockResolvedValue(INFO);
-
-  const connection = await new McpConnector().connect({ name: 'legacy', command: 'node' });
-  assert.equal(connection.info.serverInfo.name, 'stub');
-  assert.equal(statelessClose.mock.calls.length, 1);
-  assert.equal(legacyInit.mock.calls.length, 1);
-
-  connection.close();
-  assert.equal(handle.closes, 1);
+test('connect：发现失败拒绝连接，不回退旧版 initialize', async () => {
+  const handle = new FakeHandle(); stubLaunch(handle);
+  const discovery = vi.spyOn(McpStatelessClient.prototype, 'initialize').mockRejectedValue(new Error('discover-unsupported'));
+  await assert.rejects(new McpConnector().connect({ name: 'old', command: 'node' }), /discover-unsupported/u);
+  assert.equal(discovery.mock.calls.length, 1); assert.equal(handle.closes, 1);
 });
 
-test('connect：auto 首试以非 Error 值失败时日志仍可读并回退', async () => {
-  const handle = new FakeHandle();
-  stubLaunch(handle);
-  vi.spyOn(McpStatelessClient.prototype, 'initialize').mockRejectedValue('raw-failure');
-  vi.spyOn(McpStatelessClient.prototype, 'close').mockImplementation(() => undefined);
-  vi.spyOn(McpClient.prototype, 'initialize').mockResolvedValue(INFO);
-
-  const connection = await new McpConnector().connect({ name: 'raw', command: 'node' });
-  assert.equal(connection.info.serverInfo.name, 'stub');
-  connection.close();
+test('connect：非 Error 的发现失败同样拒绝，不触发旧协议', async () => {
+  const handle = new FakeHandle(); stubLaunch(handle);
+  const discovery = vi.spyOn(McpStatelessClient.prototype, 'initialize').mockRejectedValue('raw-failure');
+  await assert.rejects(new McpConnector().connect({ name: 'raw', command: 'node' }), (error) => error === 'raw-failure');
+  assert.equal(discovery.mock.calls.length, 1); assert.equal(handle.closes, 1);
 });
 
 test('connect：握手彻底失败时关闭传输并抛出', async () => {
@@ -155,7 +138,6 @@ test('connect：握手彻底失败时关闭传输并抛出', async () => {
   stubLaunch(handle);
   const failure = new Error('all-stacks-failed');
   vi.spyOn(McpStatelessClient.prototype, 'initialize').mockRejectedValue(failure);
-  vi.spyOn(McpClient.prototype, 'initialize').mockRejectedValue(failure);
 
   await assert.rejects(
     new McpConnector().connect({ name: 'bad', command: 'node' }),
@@ -167,24 +149,13 @@ test('connect：握手彻底失败时关闭传输并抛出', async () => {
   assert.equal(handle.closes, 1);
 });
 
-test('connect：显式 stateless-v2 / legacy 不经过 auto 回退', async () => {
-  const handle = new FakeHandle();
-  stubLaunch(handle);
-  const statelessInit = vi
-    .spyOn(McpStatelessClient.prototype, 'initialize')
-    .mockResolvedValue(INFO);
-  const legacyInit = vi.spyOn(McpClient.prototype, 'initialize').mockResolvedValue(INFO);
-
+test('connect：显式最新版可用，legacy 配置在启动前拒绝', async () => {
+  const handle = new FakeHandle(); stubLaunch(handle);
+  vi.spyOn(McpStatelessClient.prototype, 'initialize').mockResolvedValue(INFO);
   vi.stubEnv('OMNI_MCP_PROTOCOL', '2026-07-28');
-  const v2 = await new McpConnector().connect({ name: 'v2', command: 'node' });
-  assert.equal(v2.info.protocolVersion, '2025-06-18');
-  assert.equal(statelessInit.mock.calls.length, 1);
-  assert.equal(legacyInit.mock.calls.length, 0);
-
+  const connection = await new McpConnector().connect({ name: 'new', command: 'node' }); connection.close();
   vi.stubEnv('OMNI_MCP_PROTOCOL', 'legacy');
-  const legacy = await new McpConnector().connect({ name: 'legacy', command: 'node' });
-  assert.equal(legacy.info.serverInfo.version, '1.0.0');
-  assert.equal(legacyInit.mock.calls.length, 1);
+  await assert.rejects(new McpConnector().connect({ name: 'old', command: 'node' }), /不再支持/u);
 });
 
 test('connect：onExit 在传输失败时通知监听者', async () => {
@@ -209,7 +180,6 @@ test('connect：进程失败先于握手时按失败处理并关闭传输', asyn
   const handle = new FakeHandle();
   stubLaunch(handle);
   vi.spyOn(McpStatelessClient.prototype, 'initialize').mockReturnValue(new Promise<never>(() => undefined));
-  vi.spyOn(McpClient.prototype, 'initialize').mockReturnValue(new Promise<never>(() => undefined));
 
   const pending = new McpConnector().connect({ name: 'die', command: 'node' });
   handle.failureDeferred.reject(new Error('spawn-error'));
@@ -217,26 +187,10 @@ test('connect：进程失败先于握手时按失败处理并关闭传输', asyn
   assert.equal(handle.closes, 1);
 });
 
-test('协议协商：select 的环境取值与 supports 白名单', () => {
-  assert.equal(McpProtocolNegotiator.select({} as NodeJS.ProcessEnv), 'auto');
-  assert.equal(
-    McpProtocolNegotiator.select({ OMNI_MCP_PROTOCOL: '  ' } as NodeJS.ProcessEnv),
-    'auto',
-  );
-  assert.equal(
-    McpProtocolNegotiator.select({ OMNI_MCP_PROTOCOL: 'auto' } as NodeJS.ProcessEnv),
-    'auto',
-  );
-  assert.equal(
-    McpProtocolNegotiator.select({ OMNI_MCP_PROTOCOL: '2026-07-28' } as NodeJS.ProcessEnv),
-    'stateless-v2',
-  );
-  assert.equal(
-    McpProtocolNegotiator.select({ OMNI_MCP_PROTOCOL: 'legacy' } as NodeJS.ProcessEnv),
-    'legacy',
-  );
-  assert.equal(McpProtocolNegotiator.supports('2025-06-18'), true);
+test('协议准入：仅最新版，auto/legacy/未知配置与旧服务版本均拒绝', () => {
+  for (const value of [undefined, '', '2026-07-28']) assert.equal(McpProtocolNegotiator.select(value === undefined ? {} : { OMNI_MCP_PROTOCOL: value }), 'stateless-v2');
+  for (const value of ['legacy', 'auto', 'unknown']) assert.throws(() => McpProtocolNegotiator.select({ OMNI_MCP_PROTOCOL: value }), /不再支持/u);
+  assert.equal(McpProtocolNegotiator.supports('2025-06-18'), false);
   assert.equal(McpProtocolNegotiator.supports('2026-07-28'), true);
   assert.equal(McpProtocolNegotiator.supports('1999-01-01'), false);
-  assert.equal(McpProtocolNegotiator.V2, '2026-07-28');
 });

@@ -127,7 +127,7 @@ test('McpStatelessClient：task 结果形状不全 ⇒ 不挂 task；完整形�
   const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });
   const badTask = client.callTool('slow', {});
   transport.respond(transport.lastId(), { resultType: 'task', status: 'working' });
-  assert.deepEqual(await badTask, { content: [], isError: false });
+  await assert.rejects(badTask, /延迟任务快照非法/);
 
   const get = client.getTask('t1');
   transport.respond(transport.lastId(), {

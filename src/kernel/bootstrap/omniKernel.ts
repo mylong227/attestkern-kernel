@@ -47,9 +47,18 @@ import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
 import { log } from '../util/logger.ts';
+import { A2aHost } from '../composition/a2a-host.ts';
+import type { A2aServerOptions } from '../../contracts/ports/a2a-server-options.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 export class OmniKernel {
+  private readonly a2aHost: A2aHost;
+
+  /** 显式启动 A2A 1.0 HTTP 服务；绑定本内核 Agent 并纳入 close 生命周期。 */
+  public serveA2a(options: Omit<A2aServerOptions, 'agent'> = {}): ReturnType<A2aHost['open']> {
+    if (this.closed !== undefined) throw new OmniError(ErrorCode.NOT_READY, '内核已关闭');
+    return this.a2aHost.open(options);
+  }
   /** 工作区根（工具 / 沙箱 / 存储的根）。 */
   public readonly workspaceRoot: string;
   /** 已解析配置（全部端口已装配）。 */
@@ -89,6 +98,7 @@ export class OmniKernel {
     this.config = parts.config;
     this.runtime = parts.runtime;
     this.agent = parts.agent;
+    this.a2aHost = new A2aHost(this.agent);
     this.model = parts.model;
     this.storage = parts.storage;
     this.events = parts.events;
@@ -588,7 +598,7 @@ export class OmniKernel {
    * @returns 全部资源释放完成。
    */
   public close(options: OmniKernelCloseOptions = {}): Promise<void> {
-    this.closed ??= this.closeOnce(options);
+    this.closed ??= Promise.all([this.closeOnce(options), this.a2aHost.close()]).then(() => undefined);
     return this.closed;
   }
 

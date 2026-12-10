@@ -83,13 +83,13 @@ const traced = (id: number, method: string): RpcMessage => {
 };
 
 describe('McpServer：params 缺省与 notification 缺省', () => {
-  test('无 params 的 legacy 请求按空对象分发', async () => {
+  test('无 params 的旧请求明确拒绝', async () => {
     const transport = new CaptureTransport();
     const server = new McpServer(optionsOf(transport));
     await server.handle({ jsonrpc: '2.0', id: 1, method: McpProtocol.METHOD_TOOLS_LIST } as RpcMessage);
-    const response = transport.messages.at(-1) as { id?: unknown; result?: { tools?: unknown[] } };
+    const response = transport.messages.at(-1) as { id?: unknown; error?: { code: number } };
     assert.equal(response.id, 1);
-    assert.equal(Array.isArray(response.result?.tools), true);
+    assert.equal(response.error?.code, McpProtocol.ERROR_INVALID_PARAMS);
   });
 
   test('无 params 的 subscriptions/listen 走 legacy 判定：回 -32602 而不是崩溃', async () => {
@@ -126,24 +126,20 @@ describe('McpServer：params 缺省与 notification 缺省', () => {
 });
 
 describe('McpServer：结果装饰', () => {
-  test('legacy initialize：结果带对象 _meta，装饰时合并而非替换', async () => {
+  test('旧 initialize 缺少现代信封时明确拒绝', async () => {
     const transport = new CaptureTransport();
     const server = new McpServer(optionsOf(transport));
     await server.handle({ jsonrpc: '2.0', id: 6, method: McpProtocol.METHOD_INITIALIZE } as RpcMessage);
     const response = transport.messages.at(-1) as {
-      result?: { _meta?: Record<string, unknown> };
+      error?: { code: number };
     };
-    assert.equal(response.result?._meta?.[McpProtocol.META_SERVER_INFO] !== undefined, true);
+    assert.equal(response.error?.code, McpProtocol.ERROR_INVALID_PARAMS);
   });
 
   test('server/discover：结果自带 _meta 对象，装饰保留原字段并注入 serverInfo', async () => {
     const transport = new CaptureTransport();
     const server = new McpServer(optionsOf(transport));
-    await server.handle({
-      jsonrpc: '2.0',
-      id: 10,
-      method: McpProtocol.METHOD_SERVER_DISCOVER,
-    } as RpcMessage);
+    await server.handle(modern(10, McpProtocol.METHOD_SERVER_DISCOVER));
     const response = transport.messages.at(-1) as {
       result?: { _meta?: Record<string, unknown>; resultType?: string };
     };

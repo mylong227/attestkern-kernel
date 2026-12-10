@@ -1,0 +1,49 @@
+import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
+import type { McpCallToolResult } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { AgentResumeGate, ApprovalSuspendedError, PendingRequestFactory, Shape } from '../../kernel/protocolsSupport.ts';
+import { McpTaskLoop } from './mcpTaskLoop.ts';
+import { McpContentBlocks } from './mcpContentBlocks.ts';
+
+/** 将延迟 MCP 工具结果驱动到终态，输入挂起沿用内核恢复协议。 */
+export class McpTaskDriver {
+  private constructor() {}
+
+  /** @param client 远端端口。@param request 工具调用。@param context 内核执行现场。@returns 最终结果。 */
+  public static async call(client: McpClientPort, request: { name: string; args: Record<string, unknown> }, context: ToolContext): Promise<McpCallToolResult> {
+    const tool = AgentResumeGate.currentTool(); const continuation = tool?.resume?.continuation;
+    const restored = Shape.objectOf({ protocol: Shape.literal('mcp-task'), taskId: Shape.isString, inputDigest: Shape.isString })(continuation) ? continuation : undefined;
+    const result = restored === undefined ? await client.callTool(request.name, request.args, context.ctxIsolation) : { content: [], isError: false, task: { taskId: restored.taskId, status: 'working' as const } };
+    if (result.task === undefined) return result;
+    const get = client.getTask; const update = client.updateTask;
+    if (get === undefined) throw new OmniError(ErrorCode.NOT_SUPPORTED, 'MCP task 结果缺少 tasks/get 执行端口');
+    const taskId = result.task.taskId; let consumed = false;
+    try {
+      const terminal = await McpTaskLoop.waitForTerminal({
+        get: (id) => get.call(client, id),
+        ...(update === undefined ? {} : { update: (id: string, input: unknown) => update.call(client, id, input) }),
+        onInputRequired: async (input) => {
+          if (restored !== undefined && !consumed) {
+            consumed = true;
+            const responses = tool?.resume?.overrideArgs?.['inputResponses'];
+            if (PendingRequestFactory.digestOf(input) !== restored.inputDigest || !Shape.isObject(responses)) throw new OmniError(ErrorCode.RESUME_INVALID, 'MCP task 输入已漂移或缺少 inputResponses');
+            return responses;
+          }
+          if (tool === undefined) throw new OmniError(ErrorCode.NOT_CONFIGURED, 'MCP task 输入需要内核工具上下文');
+          throw new ApprovalSuspendedError(PendingRequestFactory.approval({ requestId: tool.call.id, toolName: tool.call.name, args: tool.call.arguments, kind: 'task_input', target: taskId,
+            continuation: { protocol: 'mcp-task', taskId, inputDigest: PendingRequestFactory.digestOf(input), inputRequests: input },
+          }));
+        },
+      }, taskId, { signal: context.signal });
+      if (terminal.status !== 'completed') return { content: [{ type: 'text', text: terminal.error?.message ?? `MCP task ${terminal.status}` }], isError: true };
+      const shape = Shape.objectOf({ content: Shape.isArray, isError: Shape.optional(Shape.isBoolean) });
+      if (!shape(terminal.result)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP task 最终工具结果非法');
+      client.validateToolResult?.(request.name, terminal.result);
+      return { ...terminal.result, content: McpContentBlocks.normalizeAll(terminal.result.content), isError: terminal.result.isError === true };
+    } catch (error) {
+      if (context.signal?.aborted === true || (error instanceof OmniError && error.code === ErrorCode.TIMEOUT)) void client.cancelTask?.(taskId).catch(() => undefined);
+      throw error;
+    }
+  }
+}

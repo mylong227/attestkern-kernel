@@ -44,6 +44,18 @@ try {
 
 ### 1.2 手动接线：`ConfigFactory` + `Runtime` + `Agent`
 
+`await kernel.serveA2a({ token: 'host-issued-token' })` 显式启动 A2A 1.0 JSON-RPC 服务，
+句柄的 `url` 为实际端点；`kernel.close()` 取消任务并释放监听。请求携带
+`Authorization: Bearer ...` 和 `A2A-Version: 1.0`，仅接受标准方法。
+发现路径为 `/.well-known/agent-card.json`；自定义卡片通过 `card.value/card.trustedSpki`
+验签并复核端点。未声明 streaming/push/extended-card，相关调用返回标准不支持错误。
+协议任务索引属于监听实例；Agent 会话经 `StoragePort` 落盘。挂起返回
+`metadata.pendingRequests`，后续 `SendMessage` 用 `data.resumeCommands` 注入裁决。
+
+`memory` 统一使用 `/memories` 前缀，支持首次根目录查询及 `view_range`；
+`rename` 仅接受 `old_path/new_path`。`remember.validAt` 指定生效时间，
+`recall.asOf/knownAt` 指定有效/认知时点；未提供时点能力的端口拒绝历史查询。
+
 ```js
 import {
   Agent, AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox,

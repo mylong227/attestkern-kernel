@@ -14,6 +14,7 @@ import { existsSync,readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname,join } from 'node:path';
 import { ErrorMessage } from '../../util/errorMessage.ts';
+import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
 import type { McpSdkModuleResult } from "./mcpSdkProbe/mcpSdkModuleResult.ts";
 
 /** 服务端包（McpServer / StdioServerTransport）。 */
@@ -56,6 +57,10 @@ export class McpSdkProbe {
    */
   private static async protocolOf(): Promise<ProtocolProbe> {
     try {
+      // 官方现代服务入口才决定实际可服务的版本；SDK 的旧握手版本常量不包含现代协议。
+      const server = await import(SERVER_PACKAGE) as Record<string, unknown>;
+      const stdio = await import(`${SERVER_PACKAGE}/stdio`) as Record<string, unknown>;
+      if (typeof server['createMcpHandler'] === 'function' && typeof stdio['serveStdio'] === 'function') return { current: McpProtocol.PROTOCOL_VERSION_V2, supported: [McpProtocol.PROTOCOL_VERSION_V2] };
       const types = (await import(CLIENT_PACKAGE)) as {
         readonly LATEST_PROTOCOL_VERSION?: unknown;
         readonly SUPPORTED_PROTOCOL_VERSIONS?: unknown;

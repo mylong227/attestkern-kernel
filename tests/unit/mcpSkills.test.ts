@@ -50,7 +50,7 @@ const registry = (): SkillRegistry => {
 };
 
 const request = (id: number, method: string, params: Record<string, unknown> = {}): RpcMessage =>
-  ({ jsonrpc: '2.0', id, method, params }) as RpcMessage;
+  ({ jsonrpc: '2.0', id, method, params: { _meta: { [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION_V2, [McpProtocol.META_CLIENT_CAPABILITIES]: {} }, ...params } }) as RpcMessage;
 
 const resultOf = (transport: CaptureTransport): Record<string, unknown> => {
   const last = transport.messages.at(-1) as { result?: Record<string, unknown> } | undefined;

@@ -82,7 +82,7 @@ class ServerFixture {
   }
 
   public async call(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
-    await this.server.handle({ jsonrpc: '2.0', id: 1, method, params } as RpcMessage);
+    await this.server.handle({ jsonrpc: '2.0', id: 1, method, params: { _meta: { [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION_V2, [McpProtocol.META_CLIENT_CAPABILITIES]: {} }, ...params } } as RpcMessage);
     return (this.transport.last() ?? {}) as Record<string, unknown>;
   }
 

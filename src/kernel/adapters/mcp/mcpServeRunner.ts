@@ -6,11 +6,10 @@
  * 却没有任何生产接线点——`mcp serve` 一直只用手写 `src/protocols/mcp/*`，官方 SDK 的协议协商能力从未上线。
  *
  * 2026-07-28 的选择纪律（**绝不静默**）：
- *   1. 官方 SDK 1.32 只支持到 `2025-11-25`，**原生不支持** 2026-07-28；
- *   2. `auto`（默认）：SDK 支持 2026-07-28 才走 SDK，否则走**内置 custom-v2**（手写双栈实现），
+ *   1. 官方 SDK 2.5 通过 serveStdio 提供现代协议，不能直接连接旧传输入口；
+ *   2. `auto`（默认）：SDK 支持 2026-07-28 才走 SDK，否则走内置最新版实现，
  *      并把「SDK 实际版本 + 回落原因」打到 stderr；
- *   3. 显式 `OMNI_MCP_SERVE_PROTOCOL=sdk`：允许走 SDK，但横幅/结果**如实声明** SDK 实际协议版本
- *      （降级为 2025-11-25 语义，不声称 2026-07-28）；
+ *   3. 显式 `OMNI_MCP_SERVE_PROTOCOL=sdk` 仍要求现代服务能力，旧 SDK 由内置最新版实现接管；
  *   4. 显式 `v2`：强制内置实现（即使 SDK 将来支持）；
  *   5. SDK 不可用/起不来：回落内置实现，并打印原因（fail-soft，但不静默）。
  *
@@ -44,7 +43,7 @@ import type { McpServeResult } from "./mcpServeRunner/mcpServeResult.ts";
 export class McpServeRunner {
   /** 缺省元数据（未提供时与手写实现的历史缺省一致）。 */
   private static readonly DEFAULT_INFO: SdkServerInfo = { name: 'omniharness', version: '0.1.0' };
-  /** 内置实现实际支持的协议版本（现代 + legacy 双栈）。 */
+  /** 内置实现仅开放最新版。 */
   private static readonly CUSTOM_V2_VERSIONS: readonly string[] = [
     ...McpProtocol.SUPPORTED_VERSIONS,
   ];
@@ -88,7 +87,7 @@ export class McpServeRunner {
     const requiresCustom = McpServeRunner.requiresCustomV2(options);
     if (
       choice === 'v2' ||
-      (choice === 'auto' && !McpServeRunner.supportsModern(probe)) ||
+      !McpServeRunner.supportsModern(probe) ||
       requiresCustom
     ) {
       return this.runCustomV2(options, probe, onSelect);
@@ -122,7 +121,7 @@ export class McpServeRunner {
   }
 
   /**
-   * 内置 custom-v2 路径：手写双栈服务器（2026-07-28 + legacy），并打印回落到它的**原因**。
+   * 内置 custom-v2 路径：最新版服务器，并打印选择原因。
    * @param options serve 选项
    * @param probe SDK 探测结果（用于说明 SDK 实际版本）
    * @param onSelect 模式上报
@@ -134,9 +133,9 @@ export class McpServeRunner {
     onSelect: (result: McpServeResult) => void,
   ): Promise<number> {
     const sdkVersion = probe.protocolVersion ?? probe.version ?? `未知版本`;
-    const detail =
-      `官方 SDK ${String(probe.version ?? `未知版本`)} 实际协议 ${String(sdkVersion)}，原生不含 2026-07-28；` +
-      `改用内置 2026-07-28 双栈实现`;
+    const detail = McpServeRunner.supportsModern(probe)
+      ? '按功能配置选择内置 2026-07-28 实现'
+      : `官方 SDK ${String(probe.version ?? `未知版本`)} 实际协议 ${String(sdkVersion)}，原生不含 2026-07-28；改用内置最新版实现`;
     onSelect({
       mode: 'custom-v2',
       detail,
@@ -268,7 +267,7 @@ export class McpServeRunner {
       probe.supportedProtocolVersions !== undefined &&
       probe.supportedProtocolVersions.length > 0
     ) {
-      return [...probe.supportedProtocolVersions];
+      return probe.supportedProtocolVersions.filter((version) => version === McpProtocol.PROTOCOL_VERSION_V2);
     }
     return [probe.protocolVersion ?? 'unknown'];
   }

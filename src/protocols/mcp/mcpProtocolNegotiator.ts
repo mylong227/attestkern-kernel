@@ -1,15 +1,11 @@
 import { ENV,KernelEnv } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 import type { McpProtocolChoice } from "./mcpProtocolNegotiator/mcpProtocolChoice.ts";
 export type { McpProtocolChoice } from "./mcpProtocolNegotiator/mcpProtocolChoice.ts";
 
 /**
- * MCP 协议选择器（INT-01，2026-10-20；2026-10-21 默认改为 auto）。
- *
- * 默认 `auto`（未设/空/`auto`）：先尝试 2026-07-28 无状态发现，失败再回退
- * 2025-06-18 + initialize——这样新 server 开箱可接，旧 server 也不会被破坏。
- * 显式 `2026-07-28` 只走 v2（失败即报错，不再回退）；显式 `legacy` 只走旧栈。
- * **不猜版本**：v2 先试、失败回退是显式写在连接器里的，不是把未知值当 legacy。
+ * MCP 2026-07-28 协议准入：缺省即最新版，旧配置及旧服务端明确拒绝。
  */
 export class McpProtocolNegotiator {
   /** v2 选择值（与 `McpProtocol.PROTOCOL_VERSION_V2` 同源）。 */
@@ -18,13 +14,12 @@ export class McpProtocolNegotiator {
   /**
    * 从环境变量选择协议栈。
    * @param env 环境变量（测试可注入）。
-   * @returns 协议选择（缺省 auto）。
+   * @returns 唯一的无状态协议选择。
    */
   public static select(env: NodeJS.ProcessEnv = KernelEnv.current()): McpProtocolChoice {
     const raw = env[ENV.mcpProtocol]?.trim();
-    if (raw === McpProtocolNegotiator.V2) return 'stateless-v2';
-    if (raw === 'legacy') return 'legacy';
-    return 'auto';
+    if (raw === undefined || raw === '' || raw === McpProtocolNegotiator.V2) return 'stateless-v2';
+    throw new OmniError(ErrorCode.CONFIG_ERROR, 'OMNI_MCP_PROTOCOL 仅支持 2026-07-28，不再支持旧协议回退');
   }
 
   /**
@@ -33,6 +28,6 @@ export class McpProtocolNegotiator {
    * @returns 支持时为 true。
    */
   public static supports(version: string): boolean {
-    return version === McpProtocol.PROTOCOL_VERSION || version === McpProtocol.PROTOCOL_VERSION_V2;
+    return version === McpProtocol.PROTOCOL_VERSION_V2;
   }
 }

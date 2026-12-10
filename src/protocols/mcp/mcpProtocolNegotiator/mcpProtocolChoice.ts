@@ -1,3 +1,3 @@
 
-/** 协商结果：显式 legacy / 显式 stateless-v2 / 默认自动探测。 */
-export type McpProtocolChoice = 'legacy' | 'stateless-v2' | 'auto';
+/** 唯一生产协议选择；不包含旧版或自动回退模式。 */
+export type McpProtocolChoice = 'stateless-v2';

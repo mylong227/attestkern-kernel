@@ -9,6 +9,7 @@ import type { McpCallToolResult,McpToolDescriptor } from './mcpProtocol.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpToolIntegrity } from './mcpToolIntegrity.ts';
 import { mcpToolMapper } from './mcpToolMapper.ts';
+import { McpTaskDriver } from './mcp-task-driver.ts';
 
 export type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 export type { McpBridgeResult } from "./mcpGateway/mcpBridgeResult.ts";
@@ -318,7 +319,7 @@ export class McpGateway {
       return { callId, ok: false, error: `MCP 服务器未连接: ${String(server.name)}` };
     }
     try {
-      const result = await client.callTool(remoteName, args, context.ctxIsolation);
+      const result = await McpTaskDriver.call(client, { name: remoteName, args }, context);
       return McpGateway.toToolResult(callId, result);
     } catch (error) {
       if (ApprovalSuspendedError.is(error) || CancellationClassifier.isCancelled(error)) throw error;
@@ -351,6 +352,7 @@ export class McpGateway {
    * @returns 属于传输失败为 true。
    */
   private static isTransportFailure(error: unknown): boolean {
+    if (error instanceof OmniError && [ErrorCode.TIMEOUT, ErrorCode.INVALID_ARGUMENT, ErrorCode.RESUME_INVALID, ErrorCode.NOT_SUPPORTED].some((code) => error.code === code)) return false;
     const code = (error as { code?: unknown }).code;
     if (typeof code === 'number') return false;
     if (code === McpProtocol.CODE_JSONRPC_ERROR || code === McpProtocol.CODE_TIMEOUT) return false;

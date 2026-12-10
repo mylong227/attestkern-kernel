@@ -535,12 +535,12 @@ test('m9-polish-mcp-assembly-uses-runtime-gate：装配器使用 runtime.gate（
     try {
       const response = await fetch(`http://127.0.0.1:${String(address.port)}/mcp`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        headers: { 'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/call', 'mcp-name': 'probe_tool' },
         body: JSON.stringify({
           jsonrpc: '2.0',
           id: 1,
           method: 'tools/call',
-          params: { name: 'probe_tool', arguments: {} },
+          params: { name: 'probe_tool', arguments: {}, _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} } },
         }),
       });
       assert.equal(response.status, 200);

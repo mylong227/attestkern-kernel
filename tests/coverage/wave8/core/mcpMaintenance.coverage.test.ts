@@ -197,7 +197,7 @@ test('McpServeRunner：SDK 可用但不支持现代协议 ⇒ auto 回落 custom
   await settle();
   assert.ok(selections[0]?.startsWith('custom-v2:'));
   assert.ok(selections[0]?.includes('未知版本'));
-  assert.ok(written.some((text) => text.includes('内置 2026-07-28 双栈实现')));
+  assert.ok(written.some((text) => text.includes('改用内置最新版实现')));
   void running;
 });
 

@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   boom: false,
   resolved: '',
 }));
+vi.mock('@modelcontextprotocol/server', () => ({ createMcpHandler: undefined }));
 
 vi.mock('@modelcontextprotocol/client', () => {
   const client: Record<string, unknown> = { SUPPORTED_PROTOCOL_VERSIONS: 'not-an-array' };

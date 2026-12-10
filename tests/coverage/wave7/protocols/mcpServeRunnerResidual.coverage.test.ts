@@ -80,9 +80,9 @@ test('McpServeRunner：SDK 可用时走 SDK 并如实上报实际协议版本', 
     .run({ protocol: 'sdk', tools, context }, (result) => selections.push(result))
     .catch(() => undefined);
   await waitForSelection(selections);
-  assert.equal(selections[0]?.mode, 'sdk');
-  assert.deepEqual(selections[0]?.protocolVersions, ['2025-11-25']);
-  assert.ok(messages.some((message) => message.includes('官方 SDK 适配器')));
+  assert.equal(selections[0]?.mode, 'custom-v2');
+  assert.deepEqual(selections[0]?.protocolVersions, ['2026-07-28']);
+  assert.ok(messages.some((message) => message.includes('改用内置最新版实现')));
 });
 
 test('McpServeRunner：SDK 启动失败时回退内置实现并说明原因', async () => {

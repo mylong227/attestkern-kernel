@@ -82,7 +82,7 @@ export class ResumeCommandResolver {
         throw new OmniError(ErrorCode.RESUME_INVALID, `override 缺 overrideArgs（requestId=${command.requestId}）`);
       }
       const newCallId = `${command.requestId}:override`;
-      recorder.toolCall(newCallId, original.name, command.kind === 'question' ? original.args : { ...original.args, ...command.overrideArgs });
+      recorder.toolCall(newCallId, original.name, command.kind === 'question' || command.kind === 'task_input' ? original.args : { ...original.args, ...command.overrideArgs });
       return { action: 'override', newCallId };
     }
     return { action: 'deny' };

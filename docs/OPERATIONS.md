@@ -2,6 +2,12 @@
 
 运维与嵌入方手册：起、配、存、看、修、收。事实以源码为准。
 
+MCP 生产连接固定到官方 `2026-07-28`，发现失败直接拒绝；`OMNI_MCP_PROTOCOL`
+只接受该版本或省略，旧版与 `auto/legacy` 配置不再回退。SDK 和原生客户端共享
+工具对话与异步任务驱动，task 输入随会话存档恢复，不会重复提交原工具请求。
+服务端也只开放 2026-07-28。SDK 2.5 必须经 `serveStdio` 或 `createMcpHandler`
+启用现代协议，并设置 `legacy: 'reject'`。
+
 ## 1 运行要求
 
 - Node ≥ 22.14。选用 SQLite 时加载 `node:sqlite`，缺模块会报错。可选件缺失时，`capabilities()` 报告降级状态。
