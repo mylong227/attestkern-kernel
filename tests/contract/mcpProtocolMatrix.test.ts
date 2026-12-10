@@ -11,11 +11,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { McpProtocol } from '../../src/protocols/mcp/mcpProtocol.ts';
-import { McpProtocolNegotiator } from '../../src/protocols/mcp/mcpProtocolNegotiator.ts';
-import { McpRequestContext } from '../../src/protocols/mcp/mcpRequestContext.ts';
-import { McpStatelessRequestMeta } from '../../src/protocols/mcp/mcpStatelessRequestMeta.ts';
-import type { McpStatelessMetaOptions } from '../../src/protocols/mcp/mcpStatelessRequestMeta/mcpStatelessMetaOptions.ts';
+import {
+  McpProtocol,
+  McpProtocolNegotiator,
+  McpRequestContext,
+  McpStatelessRequestMeta,
+  type McpStatelessMetaOptions,
+} from '../../src/mcp.ts';
 
 test('矩阵 ①：SUPPORTED_VERSIONS 单一真源 = [2026-07-28]，legacy 不在内', () => {
   assert.deepEqual([...McpProtocol.SUPPORTED_VERSIONS], [McpProtocol.PROTOCOL_VERSION_V2]);

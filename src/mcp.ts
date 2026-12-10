@@ -61,3 +61,8 @@ export type { McpBridgeResult } from './protocols/mcp/mcpGateway.ts';
 export { McpTaskLoop } from './protocols/mcp/mcpTaskLoop.ts';
 export type { McpTaskLoopOptions } from './protocols/mcp/mcpTaskLoop.ts';
 export { McpMrtrResumeBridge } from './protocols/mcp/mcpMrtrResumeBridge.ts';
+export { McpProtocol } from './protocols/mcp/mcpProtocol.ts';
+export { McpProtocolNegotiator } from './protocols/mcp/mcpProtocolNegotiator.ts';
+export { McpRequestContext } from './protocols/mcp/mcpRequestContext.ts';
+export { McpStatelessRequestMeta } from './protocols/mcp/mcpStatelessRequestMeta.ts';
+export type { McpStatelessMetaOptions } from './protocols/mcp/mcpStatelessRequestMeta/mcpStatelessMetaOptions.ts';
