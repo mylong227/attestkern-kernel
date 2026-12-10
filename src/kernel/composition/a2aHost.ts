@@ -1,7 +1,7 @@
 import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
-import type { A2aServerOptions } from '../../contracts/ports/a2a-server-options.ts';
+import type { A2aServerOptions } from '../../contracts/ports/a2aServerOptions.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
-import { A2aHttpServer } from '../../protocols/a2a/a2a-http-server.ts';
+import { A2aHttpServer } from '../../protocols/a2a/a2aHttpServer.ts';
 
 /** 组合层拥有 A2A 协议服务，将其生命周期绑定到宿主 Agent。 */
 export class A2aHost {

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename,join } from 'node:path';
 import { promisify } from 'node:util';
 import { log } from '../util/logger.ts';
+import { CancelledError } from '../core/loop/cancelledError.ts';
 import type { Worktree } from "./worktreeOps/worktree.ts";
 import type { WorktreeChanges } from "./worktreeOps/worktreeChanges.ts";
 
@@ -44,7 +45,7 @@ export class WorktreeOps {
    * `.git/index.lock` 争用、Windows Defender 扫描等都会让命令阻塞不返回；而调用点位于
    * 子代理并发闸门**内部**，且 `subagent` 在调度器里是串行屏障，一个挂住的 worktree
    * 创建会把整个回合永久黑洞。故每条 git 命令一律带 {@link GIT_TIMEOUT_MS} 上界，
-   * 并透传会话取消信号（中止 ⇒ 命令即杀，走目录拷贝降级路径）。
+   * 并透传会话取消信号（中止即拒绝，不启动或降级为目录拷贝）。
    *
    * @param repoRoot string
    * @param name string
@@ -59,8 +60,8 @@ export class WorktreeOps {
     const safe = WorktreeOps.sanitizeName(name);
     const wtPath = join(repoRoot, WORKTREE_DIR, safe);
     const branch = `omni-sub-${safe}`;
-
     try {
+      signal?.throwIfAborted();
       await execFileAsync('git', ['worktree', 'add', '-b', branch, wtPath], {
         cwd: repoRoot,
         timeout: GIT_TIMEOUT_MS,
@@ -103,7 +104,7 @@ export class WorktreeOps {
       // 取消与超时都不降级为整目录拷贝：目录拷贝是重 IO（大仓可到 GB 级），取消后再拷
       // 等于把「用户喊停」变成「更久地不停」；直接向上抛，由调用方转为失败结果。
       if (signal?.aborted === true) {
-        throw error instanceof Error ? error : new Error(String(error));
+        throw new CancelledError(CancelledError.reasonOf(signal));
       }
       // fail-closed：目录拷贝隔离，明确非 worktree 隔离。
       // 隔离区放在 repoRoot 之外（os.tmpdir），避免把目录拷进自身子目录而触发

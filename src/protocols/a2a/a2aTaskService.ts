@@ -1,9 +1,9 @@
 import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
-import type { A2aTask } from '../../contracts/ports/a2a-task.ts';
+import type { A2aTask } from '../../contracts/ports/a2aTask.ts';
 import { Id, Shape } from '../../kernel/protocolsSupport.ts';
-import { A2aRpcError } from './a2a-rpc-error.ts';
+import { A2aRpcError } from './a2aRpcError.ts';
 
 /** 将 A2A 任务状态机连接到真实 AgentPort；所有工具执行仍由内核门禁负责。 */
 export class A2aTaskService {
@@ -58,6 +58,11 @@ export class A2aTaskService {
     const previous = message.taskId === undefined ? undefined : this.entry(message.taskId, tenant);
     if (previous !== undefined && previous.task.status.state !== 'TASK_STATE_INPUT_REQUIRED') throw new A2aRpcError(-32004, '仅等待输入的任务可续跑');
     if (previous !== undefined && message.contextId !== undefined && message.contextId !== previous.task.contextId) throw new A2aRpcError(-32602, 'contextId 与任务不匹配');
+    const text = message.parts.flatMap((part) => part.text === undefined ? [] : [part.text]).join('\n');
+    const data = message.parts.find((part) => part.data !== undefined)?.data;
+    const commands = data?.['resumeCommands'];
+    if (previous !== undefined && !A2aTaskService.resumeShape(commands)) throw new A2aRpcError(-32602, '等待输入的任务需要 data.resumeCommands');
+    if (previous === undefined && (text.trim() === '' || data !== undefined)) throw new A2aRpcError(-32005, '新任务需要 text，data 仅用于恢复裁决');
     if (previous === undefined && this.tasks.size >= this.maxTasks) {
       // 容量自愈：终态任务仅供查询，不占运行容量；先摘除最早入表的终态任务再判定。
       const terminal = [...this.tasks.entries()].find(([, entry]) => A2aTaskService.isTerminal(entry.task.status.state));
@@ -70,22 +75,14 @@ export class A2aTaskService {
       status: A2aTaskService.status('TASK_STATE_WORKING'), history: [...(previous?.task.history ?? []), message],
     };
     const entry: { task: A2aTask; tenant: string; run?: Promise<void> } = { task, tenant };
-    const text = message.parts.flatMap((part) => part.text === undefined ? [] : [part.text]).join('\n');
-    const data = message.parts.find((part) => part.data !== undefined)?.data;
-    const commands = data?.['resumeCommands'];
-    if (previous !== undefined && !A2aTaskService.resumeShape(commands)) throw new A2aRpcError(-32602, '等待输入的任务需要 data.resumeCommands');
-    if (previous === undefined && (text.trim() === '' || data !== undefined)) throw new A2aRpcError(-32005, '新任务需要 text，data 仅用于恢复裁决');
     this.tasks.set(id, entry);
     const run = previous === undefined ? this.agent.runTask(text, undefined, undefined, id) : this.agent.resumeSuspended(id, commands as ResumeCommand[]);
     entry.run = run.then((result) => { if (entry.task.status.state !== 'TASK_STATE_CANCELED') entry.task = this.finished(entry.task, result); }, (error: unknown) => {
-      if (previous !== undefined) {
-        // 恢复失败回滚到挂起现场：错误写回 map 持有的 previous，保证 GetTask 可见 resumeError。
-        const reverted: { task: A2aTask; tenant: string; run?: Promise<void> } = { task: { ...previous.task, status: A2aTaskService.status('TASK_STATE_INPUT_REQUIRED'), metadata: { ...previous.task.metadata, resumeError: String(error) } }, tenant: previous.tenant };
-        this.tasks.set(id, reverted);
-        entry.task = reverted.task;
-        return;
-      }
-      if (entry.task.status.state !== 'TASK_STATE_CANCELED') entry.task = { ...entry.task, status: A2aTaskService.status('TASK_STATE_FAILED', String(error)) };
+      if (this.closed || this.tasks.get(id) !== entry || entry.task.status.state === 'TASK_STATE_CANCELED') return;
+      // 只回滚仍归本次恢复持有的现场；取消、关闭及回收后的迟到结果不能重建任务。
+      entry.task = previous === undefined
+        ? { ...entry.task, status: A2aTaskService.status('TASK_STATE_FAILED', String(error)) }
+        : { ...previous.task, status: A2aTaskService.status('TASK_STATE_INPUT_REQUIRED'), metadata: { ...previous.task.metadata, resumeError: String(error) } };
     }).finally(() => { delete entry.run; });
     if (configuration?.returnImmediately !== true) await entry.run;
     return { task: this.snapshot(entry.task, configuration?.['historyLength']) };

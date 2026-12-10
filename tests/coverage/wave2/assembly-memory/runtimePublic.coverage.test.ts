@@ -1,5 +1,5 @@
 /**
- * 覆盖补测：`src/runtime-public.ts`（`@omniharness/kernel/runtime` 再导出桶）。
+ * 覆盖补测：`src/runtimePublic.ts`（`@omniharness/kernel/runtime` 再导出桶）。
  *
  * 该文件零逻辑，只有 112 条 `export * from`。它对覆盖率的唯一贡献是「被 import 时把每条
  * 再导出都执行一遍」——因此本判据的价值在于**钉住桶的可加载性与关键符号可达性**：
@@ -8,9 +8,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import * as runtime from '../../../../src/runtime-public.ts';
+import * as runtime from '../../../../src/runtimePublic.ts';
 
-test('runtime-public：整桶可加载，且导出面不是空壳', () => {
+test('runtimePublic：整桶可加载，且导出面不是空壳', () => {
   // 113 条 re-export 合起来必须产生足够宽的运行时导出面；只有少数类型再导出时这里才会掉。
   assert.ok(Object.keys(runtime).length > 80, `再导出面过窄：${Object.keys(runtime).length}`);
 
@@ -31,7 +31,7 @@ test('runtime-public：整桶可加载，且导出面不是空壳', () => {
   assert.ok(runtime.LocalDay !== undefined, 'util/localDay 必须可达');
 });
 
-test('runtime-public：再导出的纯工具可直接调用（不是仅类型导出）', () => {
+test('runtimePublic：再导出的纯工具可直接调用（不是仅类型导出）', () => {
   assert.equal(runtime.ArrayAt.at([1, 2, 3], 1), 2);
   assert.equal(new runtime.LocalDay(new Date('2026-01-02T03:04:05.000Z')).key.length, 10);
   assert.equal(

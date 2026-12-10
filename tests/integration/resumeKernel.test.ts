@@ -9,7 +9,7 @@ import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.t
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { CachedApproval } from '../../src/kernel/adapters/approval/cachedApproval.ts';
 import { AskUserTool } from '../../src/kernel/adapters/tool/plan/askUserTool.ts';
-import { EventFactory, PendingRequestFactory, ResumeCommandResolver, ToolCallPairs, ToolGate, TurnRunner } from '../../src/runtime-public.ts';
+import { EventFactory, PendingRequestFactory, ResumeCommandResolver, ToolCallPairs, ToolGate, TurnRunner } from '../../src/runtimePublic.ts';
 import type { ApprovalDecision, ApprovalPort, ToolCall, ToolPort } from '../../src/contracts/public.ts';
 
 const cache = process.platform === 'win32' ? 'D:/CodexData/.codex/project-temp-cache/omniharness-kernel' : tmpdir();

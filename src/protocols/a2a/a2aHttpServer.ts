@@ -1,12 +1,12 @@
 import http from 'node:http';
-import type { A2aAgentCard } from '../../contracts/ports/a2a-agent-card.ts';
-import type { A2aServerOptions } from '../../contracts/ports/a2a-server-options.ts';
+import type { A2aAgentCard } from '../../contracts/ports/a2aAgentCard.ts';
+import type { A2aServerOptions } from '../../contracts/ports/a2aServerOptions.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 import { builtinDefaults, SafePort, ServerAuthGuard, Shape } from '../../kernel/protocolsSupport.ts';
 import { A2aProtocol } from './a2aProtocol.ts';
 import { A2aCardVerifier } from './a2aCardVerifier.ts';
-import { A2aTaskService } from './a2a-task-service.ts';
-import { A2aRpcError } from './a2a-rpc-error.ts';
+import { A2aTaskService } from './a2aTaskService.ts';
+import { A2aRpcError } from './a2aRpcError.ts';
 
 /** A2A 1.0 JSON-RPC HTTP 入口：发现卡片、鉴权、租户隔离与真实内核任务生命周期。 */
 export class A2aHttpServer {

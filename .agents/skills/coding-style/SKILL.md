@@ -13,7 +13,7 @@ description: 通用编程标准 + 本仓附加铁律——凡是写代码、改�
 
 ```ts
 /** 有状态类：依赖注入 + 实例方法，一句话说清单一职责。 */
-export class Ledger {                              // 文件名 = 类名的 kebab-case
+export class Ledger {                              // 文件名 = 类名首字母小写的 camelCase，禁止连字符
   private readonly sink: Sink;                     // 状态私有，readonly 能加尽加
 
   /** @param sink 构造注入——禁止在方法体内 new 具体实现。 */

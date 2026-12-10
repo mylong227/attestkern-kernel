@@ -7,7 +7,7 @@ import {
   ResumeCommandResolver,
   SessionEventValidator,
   ToolCallPairs,
-} from '../../src/runtime-public.ts';
+} from '../../src/runtimePublic.ts';
 import { ErrorCode, OmniError } from '../../src/contracts/public.ts';
 import type { SessionEvent, ResumeCommand, ApprovalPort, ApprovalRequest, ApprovalDecision } from '../../src/contracts/public.ts';
 

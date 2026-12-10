@@ -3,11 +3,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OmniKernel } from '../../src/index.ts';
-import type { ModelPort, ModelOutput, ModelRequest, PendingRequest } from '../../src/contracts/public.ts';
-import { PassthroughSandbox, AutoApproval } from '../../src/adapters-public.ts';
+import type { AgentResult, ModelPort, ModelOutput, ModelRequest, PendingRequest } from '../../src/contracts/public.ts';
+import { PassthroughSandbox, AutoApproval } from '../../src/adaptersPublic.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
-import { MemoryStorage } from '../../src/adapters-public.ts';
-import type { A2aHttpServer, A2aAgentCard } from '../../src/protocols-public.ts';
+import { MemoryStorage } from '../../src/adaptersPublic.ts';
+import type { A2aHttpServer, A2aAgentCard } from '../../src/protocolsPublic.ts';
 import { SafePort } from '../../src/kernel/protocolsSupport.ts';
 
 const roots: string[] = []; const kernels: OmniKernel[] = [];
@@ -185,5 +185,34 @@ describe('官方协议到真实内核的接线', () => {
     expect((third['error'] as { code: number } | undefined)?.code).toBeUndefined();
     expect(((third['result'] as { task: { status: { state: string } } }).task.status.state)).toBe('TASK_STATE_COMPLETED');
     expect(((await rpc(server, 'ListTasks'))['result'] as { totalSize: number }).totalSize).toBe(2);
+  });
+
+  it.each([false, true])('恢复取消后拒绝，终态及容量回收保持有效（回收=$0）', async (reclaim) => {
+    const kernel = await create(modelOf([]));
+    vi.spyOn(kernel.agent, 'runTask').mockImplementation(async (_prompt, _images, _files, sessionId) => ({ sessionId: sessionId!, steps: 0, events: [], interrupted: true }));
+    const deferred: { reject?: (error: Error) => void } = {};
+    vi.spyOn(kernel.agent, 'resumeSuspended').mockReturnValue(new Promise<AgentResult>((_resolve, reject) => { deferred.reject = reject; }));
+    const server = await kernel.serveA2a({ maxTasks: 1 });
+    const sent = await rpc(server, 'SendMessage', { message: messageOf('start') });
+    const id = (sent['result'] as { task: { id: string } }).task.id;
+    const resumed = await rpc(server, 'SendMessage', { message: { ...messageOf(''), taskId: id, parts: [{ data: { resumeCommands: [{ requestId: 'request', resumeToken: 'token', action: 'approve' }] } }] }, configuration: { returnImmediately: true } });
+    expect((resumed['result'] as { task: { status: { state: string } } }).task.status.state).toBe('TASK_STATE_WORKING');
+    expect(((await rpc(server, 'CancelTask', { id }))['result'] as { status: { state: string } }).status.state).toBe('TASK_STATE_CANCELED');
+    if (reclaim) expect((await rpc(server, 'SendMessage', { message: messageOf('replacement') }))['error']).toBeUndefined();
+    deferred.reject!(new Error('resume aborted'));
+    const fetched = await rpc(server, 'GetTask', { id });
+    if (reclaim) expect(fetched['error']).toMatchObject({ code: -32001 });
+    else expect(fetched['result']).toMatchObject({ status: { state: 'TASK_STATE_CANCELED' } });
+    expect((await rpc(server, 'ListTasks'))['result']).toMatchObject({ totalSize: 1 });
+  });
+
+  it.each([[{ text: ' ' }], [{ data: { resumeCommands: [] } }]])('无效新任务不回收已完成任务：%j', async (parts) => {
+    const kernel = await create(modelOf([{ text: 'done' }]));
+    const server = await kernel.serveA2a({ maxTasks: 1 });
+    const sent = await rpc(server, 'SendMessage', { message: messageOf('valid') });
+    const id = (sent['result'] as { task: { id: string } }).task.id;
+    expect((await rpc(server, 'SendMessage', { message: { ...messageOf(''), parts: [parts] } }))['error']).toMatchObject({ code: -32005 });
+    expect((await rpc(server, 'GetTask', { id }))['result']).toMatchObject({ id, status: { state: 'TASK_STATE_COMPLETED' } });
+    expect((await rpc(server, 'ListTasks'))['result']).toMatchObject({ totalSize: 1 });
   });
 });

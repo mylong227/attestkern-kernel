@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { SessionProjector } from '../../src/workbench-view.ts';
+import { SessionProjector } from '../../src/workbenchView.ts';
 import type { SessionEvent } from '../../src/index.ts';
 
 test('workbench-view 在 Node 侧功能完好（同构口径）：投影 + 合并可直接调用', () => {

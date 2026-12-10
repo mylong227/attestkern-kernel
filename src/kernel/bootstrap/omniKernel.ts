@@ -47,8 +47,8 @@ import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
 import { log } from '../util/logger.ts';
-import { A2aHost } from '../composition/a2a-host.ts';
-import type { A2aServerOptions } from '../../contracts/ports/a2a-server-options.ts';
+import { A2aHost } from '../composition/a2aHost.ts';
+import type { A2aServerOptions } from '../../contracts/ports/a2aServerOptions.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 export class OmniKernel {

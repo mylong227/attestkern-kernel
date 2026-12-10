@@ -1,4 +1,4 @@
-import { McpToolConversation } from '../../../protocols/mcp/mcp-tool-conversation.ts';
+import { McpToolConversation } from '../../../protocols/mcp/mcpToolConversation.ts';
 import { McpMrtrAnswers } from '../../../protocols/mcp/mcpMrtrAnswers.ts';
 import { McpMrtrResumeBridge } from '../../../protocols/mcp/mcpMrtrResumeBridge.ts';
 import { Shape } from '../../util/shapeGuard/shape.ts';

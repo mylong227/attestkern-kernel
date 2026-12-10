@@ -1,5 +1,5 @@
 import type { AgentPort } from './runtime/agent/agentPort.ts';
-import type { A2aAgentCard } from './a2a-agent-card.ts';
+import type { A2aAgentCard } from './a2aAgentCard.ts';
 
 /** A2A 1.0 JSON-RPC 服务；监听及任务容量来自 defaults/a2a.json。 */
 export interface A2aServerOptions {

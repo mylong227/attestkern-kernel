@@ -300,10 +300,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     const items: ScoredFact[] = [];
     for (const fact of this.facts) {
       if (fact.tombstonedAt !== undefined) continue;
-      // fail-closed：validAt/recordedAt 畸形（NaN）时按不可判定排除，不当作「非未来」放行。
-      const validMs = Date.parse(fact.validAt ?? fact.createdAt);
-      const recordedMs = Date.parse(fact.recordedAt ?? fact.createdAt);
-      if (Number.isNaN(validMs) || Number.isNaN(recordedMs) || validMs > nowMs || recordedMs > nowMs) continue;
+      if (!FileLongTermMemory.isVisibleAt(fact, nowMs)) continue;
       const score = scores.get(fact.id);
       if (score !== undefined) {
         items.push({ fact, score });
@@ -583,7 +580,12 @@ export class FileLongTermMemory implements LongTermMemoryPort {
   public recallAt(query: string, k: number, point: { readonly asOfMs: number; readonly knowledgeMs?: number }): readonly MemoryFact[] {
     if (this.graph === undefined) throw new OmniError(ErrorCode.NOT_SUPPORTED, '时点召回需要时间图');
     const ids = this.graph.recallAt(query, point.asOfMs, point.knowledgeMs).map((hit) => hit.factId);
-    return ids.flatMap((id) => { const fact = this.facts.find((entry) => entry.id === id); return fact === undefined || (fact.tombstonedAt !== undefined && Date.parse(fact.tombstonedAt) <= point.asOfMs) ? [] : [fact]; }).slice(0, Math.max(0, k));
+    return ids.flatMap((id) => { const fact = this.facts.find((entry) => entry.id === id); return fact === undefined || !FileLongTermMemory.isVisibleAt(fact, point.asOfMs, point.knowledgeMs) || (fact.tombstonedAt !== undefined && Date.parse(fact.tombstonedAt) <= point.asOfMs) ? [] : [fact]; }).slice(0, Math.max(0, k));
+  }
+
+  /** 时间不可解析时比较为 false；缺省时间沿用 createdAt，认知时间缺省沿用有效时点。 */
+  private static isVisibleAt(fact: MemoryFact, asOfMs: number, knowledgeMs: number = asOfMs): boolean {
+    return Date.parse(fact.validAt ?? fact.createdAt) <= asOfMs && Date.parse(fact.recordedAt ?? fact.createdAt) <= knowledgeMs;
   }
 
   /**

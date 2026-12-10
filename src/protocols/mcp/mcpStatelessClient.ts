@@ -1,4 +1,4 @@
-import { McpToolConversation } from './mcp-tool-conversation.ts';
+import { McpToolConversation } from './mcpToolConversation.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
 import type {
 McpCallToolResult,

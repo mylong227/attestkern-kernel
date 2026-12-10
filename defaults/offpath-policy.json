@@ -279,7 +279,7 @@
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "file": "src/runtime-public.ts",
+      "file": "src/runtimePublic.ts",
       "reason": "公开入口（runtime 子路径）"
     },
     {
@@ -403,7 +403,7 @@
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "file": "src/adapters-public.ts",
+      "file": "src/adaptersPublic.ts",
       "reason": "公开入口（adapters 子路径）"
     },
     {
@@ -791,7 +791,7 @@
       "reason": "插件体系（显式启用 plugin 配置后才装配）"
     },
     {
-      "file": "src/workbench-view.ts",
+      "file": "src/workbenchView.ts",
       "reason": "公开入口（workbench-view 子路径）"
     },
     {
@@ -863,7 +863,7 @@
       "reason": "维护/GC 命令，由 maintenance 入口显式调用"
     },
     {
-      "file": "src/protocols-public.ts",
+      "file": "src/protocolsPublic.ts",
       "reason": "公开入口（adapters 子路径）"
     },
     {

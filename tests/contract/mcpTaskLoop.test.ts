@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { McpMrtrResumeBridge, McpTaskLoop } from '../../src/protocols-public.ts';
+import { McpMrtrResumeBridge, McpTaskLoop } from '../../src/protocolsPublic.ts';
 import { OmniError } from '../../src/contracts/public.ts';
 import type { McpTaskRecord, McpInputRequest } from '../../src/contracts/public.ts';
 

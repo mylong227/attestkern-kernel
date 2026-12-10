@@ -22,13 +22,20 @@ import { computePublicSymbols } from '../../scripts/publicSurface.ts';
 import { SourceTypeBoundary } from '../../scripts/lib/sourceTypeBoundary.ts';
 
 test.each([
-  ['a2a-http-server.ts', 'A2aHttpServer'],
   ['a2aHttpServer.ts', 'A2aHttpServer'],
-  ['http-client.ts', 'HTTPClient'],
-  ['a2a-server-options.ts', 'A2aServerOptions'],
-])('规则 9 同名约束接受规定与现有命名：%s', (file, name) => {
+  ['httpClient.ts', 'HTTPClient'],
+  ['a2aServerOptions.ts', 'A2aServerOptions'],
+])('规则 9 同名约束接受 camelCase：%s', (file, name) => {
   assert.deepEqual(SourceTypeBoundary.violations(file, `export interface ${name} {}`), []);
-  assert.equal(SourceTypeBoundary.violations(`wrong-${file}`, `export interface ${name} {}`).length, 1);
+  assert.equal(SourceTypeBoundary.violations(`wrong${file}`, `export interface ${name} {}`).length, 1);
+});
+
+test.each([
+  ['a2a-http-server.ts', 'export class A2aHttpServer {}'],
+  ['runtime-public.ts', 'export { Runtime } from "./runtime.ts";'],
+  ['workbench-view.ts', 'export type { Workbench } from "./workbench.ts";'],
+])('规则 9 拒绝业务及再导出入口的连字符文件名：%s', (file, text) => {
+  assert.match(SourceTypeBoundary.violations(file, text)[0]!, /filename must use camelCase/);
 });
 
 const REPO = process.cwd();

@@ -33,7 +33,7 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 
 ## 2. 当前边界事实
 
-A2A 生命周期由 `kernel/composition/a2a-host.ts` 装配；协议层经单一支撑面复用 `Jcs`
+A2A 生命周期由 `kernel/composition/a2aHost.ts` 装配；协议层经单一支撑面复用 `Jcs`
 与 `builtinDefaults`，不复制签名规范化和默认值读取实现。
 
 | 事实 | 怎么验 |

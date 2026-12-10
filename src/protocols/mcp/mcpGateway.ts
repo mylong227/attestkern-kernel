@@ -9,7 +9,7 @@ import type { McpCallToolResult,McpToolDescriptor } from './mcpProtocol.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpToolIntegrity } from './mcpToolIntegrity.ts';
 import { mcpToolMapper } from './mcpToolMapper.ts';
-import { McpTaskDriver } from './mcp-task-driver.ts';
+import { McpTaskDriver } from './mcpTaskDriver.ts';
 
 export type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 export type { McpBridgeResult } from "./mcpGateway/mcpBridgeResult.ts";

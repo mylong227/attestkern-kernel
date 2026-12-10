@@ -94,12 +94,12 @@ R1–R5 的执行路径与边界：
   CONNECT 不终止 TLS；绝对 URI 转发才可注入主机凭证。OS 强制路由未实施，详见 OPERATIONS。
 - **R3**：`memoryDirectoryTool.ts` 提供目录记忆；`TurnRunner` 收尾等待 `memoryConsolidator.ts`
   经 EffectExecutor 固化并审计，单批最多 500 事件、游标持久化。固化结果不注入模型上下文。
-- **R4**：`mcp-task-driver.ts` 将远端 task 接入真实工具执行，`mcpTaskLoop.ts` 统一轮询/超时/取消。
-  SDK 与无状态客户端共用 `mcp-tool-conversation.ts`；MRTR 和任务输入均可经 R1 落盘恢复。
+- **R4**：`mcpTaskDriver.ts` 将远端 task 接入真实工具执行，`mcpTaskLoop.ts` 统一轮询/超时/取消。
+  SDK 与无状态客户端共用 `mcpToolConversation.ts`；MRTR 和任务输入均可经 R1 落盘恢复。
   `mcpStatelessClient.ts` 承接发现，`mcpSubscriptionHub.ts` 管订阅，`mcpTraceContext.ts` 传追踪上下文。
 - **R5**：长任务入口将实际 run 送入 `timeHorizonMeter.ts`，结果进入 `reliabilityReport.timeHorizon`，
   行为基线按 tier 分桶；真实基线与配对报告保存在 bench/。humanMinutes 尚未标注，时间窗可靠率未验收。
-- **R6**：`OmniKernel.serveA2a` → `a2a-host.ts` → `a2a-http-server.ts` → `a2a-task-service.ts`
+- **R6**：`OmniKernel.serveA2a` → `a2aHost.ts` → `a2aHttpServer.ts` → `a2aTaskService.ts`
   → `AgentPort`；标准卡片验签、任务执行、挂起恢复、取消及关闭形成完整链路。
 - **R9/R10**：在线与存档回退共用检索前缀；模型工具经长期记忆端口查询历史，历史索引不随当前视图剪枝丢失。
 
@@ -167,12 +167,12 @@ R1–R5 的执行路径与边界：
 | -- | ---- | -- | ----- | ------ |
 | entry | 17 | 860 | 1 | 281 |
 | contracts | 698 | 14,415 | 93 | 0 |
-| kernel | 1861 | 151,765 | 2132 | 320 |
-| protocols | 218 | 13,333 | 129 | 67 |
+| kernel | 1861 | 151,768 | 2133 | 320 |
+| protocols | 218 | 13,330 | 129 | 67 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
-- 公开入口/根文件（`src/*.ts`，17 个）：`src/adapters-public.ts` · `src/agui.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/omniError.ts` · `src/protocols-public.ts` · `src/receipts.ts` · `src/runtime-public.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench-view.ts` · `src/workbench.ts`
+- 公开入口/根文件（`src/*.ts`，17 个）：`src/adaptersPublic.ts` · `src/agui.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/omniError.ts` · `src/protocolsPublic.ts` · `src/receipts.ts` · `src/runtimePublic.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench.ts` · `src/workbenchView.ts`
 
 ### 高扇入模块 Top 10
 

@@ -2,7 +2,7 @@ import { CommentStripper } from './lib/commentStripper.ts';
 /**
  * 构建产物门禁：`@omniharness/kernel/workbench-view` 必须保持**浏览器安全**。
  *
- * 从 dist/workbench-view.js 出发递归跟随运行时依赖，断言：
+ * 从 dist/workbenchView.js 出发递归跟随运行时依赖，断言：
  *
  *   1. 图里没有 Node 内建（浏览器打包器会直接失败）；
  *   2. 图里没有 `workbenchHub` / `workbenchServer`（服务端设施留在宿主进程）；
@@ -25,8 +25,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SourceGraph } from './lib/sourceGraph.ts';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const entry = resolve(root, 'dist/workbench-view.js');
-const declaration = resolve(root, 'dist/workbench-view.d.ts');
+const entry = resolve(root, 'dist/workbenchView.js');
+const declaration = resolve(root, 'dist/workbenchView.d.ts');
 const problems = [];
 
 /** 浏览器安全的外部依赖 allowlist（当前为空：视图子路径承诺零第三方运行时依赖）。 */
@@ -38,11 +38,11 @@ const NODE_BUILTINS = new Set(
 );
 
 if (!existsSync(entry)) {
-  console.error('[view:check] 缺 dist/workbench-view.js——先 npm run build');
+  console.error('[view:check] 缺 dist/workbenchView.js——先 npm run build');
   process.exit(1);
 }
 if (!existsSync(declaration)) {
-  problems.push('缺 dist/workbench-view.d.ts（子路径的类型入口）');
+  problems.push('缺 dist/workbenchView.d.ts（子路径的类型入口）');
 }
 
 const visited = new Set();
@@ -88,11 +88,11 @@ let module;
 try {
   module = await import(pathToFileURL(entry).href);
 } catch (error) {
-  problems.push(`dist/workbench-view.js 无法加载：${error instanceof Error ? error.message : String(error)}`);
+  problems.push(`dist/workbenchView.js 无法加载：${error instanceof Error ? error.message : String(error)}`);
 }
 if (module !== undefined) {
   if (typeof module.SessionProjector.project !== 'function' || typeof module.SessionProjector.mergeEvents !== 'function') {
-    problems.push('dist/workbench-view.js 未导出 SessionProjector');
+    problems.push('dist/workbenchView.js 未导出 SessionProjector');
   } else {
     const events = [
       {

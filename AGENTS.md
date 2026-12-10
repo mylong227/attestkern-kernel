@@ -5,7 +5,7 @@
 ## 格式：标准 OOP（逻辑一律收进类，模块 = 类 + 类型，不写自由函数）
 
 ```ts
-export class Xxx {                          // 文件名 = 类名的 kebab-case
+export class Xxx {                          // 文件名 = 类名首字母小写的 camelCase，禁止连字符
   private constructor() {}                 // 纯静态类：禁止实例化
   public static build(input: Input): Xxx { ... }    // 对外能力：public 显式写出
   private static normalize(v: unknown): V { ... }   // 内部步骤：private 显式写出

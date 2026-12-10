@@ -5,6 +5,7 @@
  * 环境自动跳过依赖 git 的判据。
  */
 import assert from 'node:assert/strict';
+import { createHook } from 'node:async_hooks';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -125,16 +126,21 @@ test('createWorktreeUnsafe：非 git 目录降级为目录拷贝（排除运行�
   }
 });
 
-test('createWorktreeUnsafe：已取消信号 + git 失败 → 直接抛错（不降级为拷贝）', async () => {
+test.each([undefined, 'shutdown'] as const)('createWorktreeUnsafe：已取消信号不启动 git，保留原因 %s 且可立即清理', async (reason) => {
   const root = tempRoot();
+  let spawned = 0;
+  const hook = createHook({ init: (_id, type) => { if (type === 'PROCESSWRAP') spawned += 1; } });
   try {
     const controller = new AbortController();
-    controller.abort();
+    controller.abort(reason);
+    hook.enable();
     await assert.rejects(
       () => WorktreeOps.createWorktreeUnsafe(root, 'cancelled', controller.signal),
-      (error: unknown) => error instanceof Error,
+      { name: 'CancelledError', reason: reason ?? 'user' },
     );
+    assert.equal(spawned, 0, '已取消的请求不能创建子进程');
   } finally {
+    hook.disable();
     rmSync(root, { recursive: true, force: true });
   }
 });

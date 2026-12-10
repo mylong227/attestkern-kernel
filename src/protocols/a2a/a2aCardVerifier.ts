@@ -1,5 +1,5 @@
 import { decodeProtectedHeader, flattenedVerify, importSPKI } from 'jose';
-import type { A2aAgentCard } from '../../contracts/ports/a2a-agent-card.ts';
+import type { A2aAgentCard } from '../../contracts/ports/a2aAgentCard.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 import { Jcs, Shape } from '../../kernel/protocolsSupport.ts';
 

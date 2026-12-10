@@ -404,6 +404,27 @@ test('默认 codec：不传 codec 时恒等编解码被真实调用', () => {
   assert.equal(reloaded.count, 1);
 });
 
+test.each(['validAt', 'recordedAt', 'createdAt'] as const)('当前及历史召回都排除非法 %s，重载后保持一致', (field) => {
+  const memory = memoryOf();
+  memory.remember(factOf('invalid-time', 'project uses pnpm', { [field]: 'not-a-date' }));
+  const point = { asOfMs: at('2026-06-01T00:00:00Z') };
+  assert.deepEqual(memory.recall('project', 5), []);
+  assert.deepEqual(memory.recallAt('project', 5, point), []);
+  const restored = memoryOf();
+  assert.deepEqual(restored.recall('project', 5), []);
+  assert.deepEqual(restored.recallAt('project', 5, point), []);
+});
+
+test('历史召回保留缺省时间回退，并区分有效时点和认知时点', () => {
+  const memory = memoryOf();
+  memory.remember(factOf('baseline', 'project uses npm'));
+  memory.remember(factOf('correction', 'project uses pnpm', { validAt: '2026-02-01T00:00:00Z', recordedAt: '2026-04-01T00:00:00Z' }));
+  const asOfMs = at('2026-03-01T00:00:00Z');
+  assert.deepEqual(memory.recallAt('project', 5, { asOfMs }).map((fact) => fact.id), ['baseline']);
+  assert.deepEqual(memory.recallAt('project', 5, { asOfMs, knowledgeMs: at('2026-05-01T00:00:00Z') }).map((fact) => fact.id), ['correction']);
+  assert.deepEqual(memory.recallAt('project', 5, { asOfMs: at('2025-12-31T00:00:00Z') }), []);
+});
+
 test('容量淘汰：重要度与创建时间同刻时按 id 字典序确定淘汰', () => {
   const path = join(root, 'capacity-tie.jsonl');
   const memory = memoryOf({ path, maxFacts: 2 });
