@@ -90,6 +90,8 @@ export class McpTaskLoop {
         const updated = await wait(primitives.update(taskId, responses));
         if (Shape.isObject(responses)) for (const key of Object.keys(responses)) answered.add(key);
         // 官方 update 可只返回空确认；继续按轮询间隔取状态，不重复提交已回答的键。
+        // 边界：服务端对同一 key 重发「内容变化」的输入请求也会被压制（防重复提交优先），
+        // 此类任务只能等到 TIMEOUT——server 改输入内容应换 requestId。
         if (updated !== undefined) {
           task = updated;
         } else {

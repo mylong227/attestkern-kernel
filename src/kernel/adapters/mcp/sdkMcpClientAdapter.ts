@@ -148,7 +148,13 @@ export class SdkMcpClientAdapter implements McpClientPort {
     const tools = result.tools ?? [];
     const schemas = new Map<string, ReturnType<typeof z.fromJSONSchema>>();
     for (const tool of tools) {
-      if (Shape.objectOf({ name: Shape.isString, outputSchema: Shape.isObject })(tool)) schemas.set(tool.name, z.fromJSONSchema(tool.outputSchema));
+      // 单个畸形 outputSchema 只剥夺该工具的结构化校验，不让整个工具清单失败。
+      if (!Shape.objectOf({ name: Shape.isString, outputSchema: Shape.isObject })(tool)) continue;
+      try {
+        schemas.set(tool.name, z.fromJSONSchema(tool.outputSchema));
+      } catch {
+        log.debug('mcp.sdk.outputSchema.invalid', { tool: tool.name });
+      }
     }
     this.outputSchemas.clear();
     for (const [name, schema] of schemas) this.outputSchemas.set(name, schema);

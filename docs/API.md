@@ -47,10 +47,12 @@ try {
 `await kernel.serveA2a({ token: 'host-issued-token' })` 显式启动 A2A 1.0 JSON-RPC 服务，
 句柄的 `url` 为实际端点；`kernel.close()` 取消任务并释放监听。请求携带
 `Authorization: Bearer ...` 和 `A2A-Version: 1.0`，仅接受标准方法。
-发现路径为 `/.well-known/agent-card.json`；自定义卡片通过 `card.value/card.trustedSpki`
+发现路径 `/.well-known/agent-card.json` 免鉴权（客户端凭卡片得知鉴权方式与端点），
+其余方法一律校验 Bearer；自定义卡片通过 `card.value/card.trustedSpki`
 验签并复核端点。未声明 streaming/push/extended-card，相关调用返回标准不支持错误。
 协议任务索引属于监听实例；Agent 会话经 `StoragePort` 落盘。挂起返回
-`metadata.pendingRequests`，后续 `SendMessage` 用 `data.resumeCommands` 注入裁决。
+`metadata.pendingRequests`，后续 `SendMessage` 用 `data.resumeCommands` 注入裁决；
+恢复失败回滚到挂起现场，`metadata.resumeError` 记录原因。
 
 `memory` 统一使用 `/memories` 前缀，支持首次根目录查询及 `view_range`；
 `rename` 仅接受 `old_path/new_path`。`remember.validAt` 指定生效时间，

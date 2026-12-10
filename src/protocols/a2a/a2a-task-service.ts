@@ -58,7 +58,12 @@ export class A2aTaskService {
     const previous = message.taskId === undefined ? undefined : this.entry(message.taskId, tenant);
     if (previous !== undefined && previous.task.status.state !== 'TASK_STATE_INPUT_REQUIRED') throw new A2aRpcError(-32004, '仅等待输入的任务可续跑');
     if (previous !== undefined && message.contextId !== undefined && message.contextId !== previous.task.contextId) throw new A2aRpcError(-32602, 'contextId 与任务不匹配');
-    if (previous === undefined && this.tasks.size >= this.maxTasks) throw new A2aRpcError(-32603, 'A2A 任务容量已满');
+    if (previous === undefined && this.tasks.size >= this.maxTasks) {
+      // 容量自愈：终态任务仅供查询，不占运行容量；先摘除最早入表的终态任务再判定。
+      const terminal = [...this.tasks.entries()].find(([, entry]) => A2aTaskService.isTerminal(entry.task.status.state));
+      if (terminal !== undefined) this.tasks.delete(terminal[0]);
+      if (this.tasks.size >= this.maxTasks) throw new A2aRpcError(-32603, 'A2A 任务容量已满');
+    }
     const id = previous?.task.id ?? Id.id('a2a');
     const task: A2aTask = {
       id, contextId: previous?.task.contextId ?? message.contextId ?? Id.id('ctx'),
@@ -74,8 +79,10 @@ export class A2aTaskService {
     const run = previous === undefined ? this.agent.runTask(text, undefined, undefined, id) : this.agent.resumeSuspended(id, commands as ResumeCommand[]);
     entry.run = run.then((result) => { if (entry.task.status.state !== 'TASK_STATE_CANCELED') entry.task = this.finished(entry.task, result); }, (error: unknown) => {
       if (previous !== undefined) {
-        this.tasks.set(id, previous);
-        entry.task = { ...previous.task, metadata: { ...previous.task.metadata, resumeError: String(error) } };
+        // 恢复失败回滚到挂起现场：错误写回 map 持有的 previous，保证 GetTask 可见 resumeError。
+        const reverted: { task: A2aTask; tenant: string; run?: Promise<void> } = { task: { ...previous.task, status: A2aTaskService.status('TASK_STATE_INPUT_REQUIRED'), metadata: { ...previous.task.metadata, resumeError: String(error) } }, tenant: previous.tenant };
+        this.tasks.set(id, reverted);
+        entry.task = reverted.task;
         return;
       }
       if (entry.task.status.state !== 'TASK_STATE_CANCELED') entry.task = { ...entry.task, status: A2aTaskService.status('TASK_STATE_FAILED', String(error)) };
@@ -114,5 +121,10 @@ export class A2aTaskService {
 
   private static status(state: string, text?: string): A2aTask['status'] {
     return { state, timestamp: new Date().toISOString(), ...(text === undefined ? {} : { message: { messageId: Id.id('msg'), role: 'ROLE_AGENT', parts: [{ text }] } }) };
+  }
+
+  /** 终态判定：完成/失败/取消的任务不再运行，可被容量回收。 */
+  private static isTerminal(state: string): boolean {
+    return state === 'TASK_STATE_COMPLETED' || state === 'TASK_STATE_FAILED' || state === 'TASK_STATE_CANCELED';
   }
 }

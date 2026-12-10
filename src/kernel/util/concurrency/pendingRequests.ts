@@ -3,7 +3,7 @@
  *
  * ## 背景（为什么会有这个模块）
  *
- * 审计 §3.5 记「JSON-RPC pending/超时/id 关联重复 6 处且 `mcpClient.ts` 无 reject 通道」。
+ * 审计 §3.5 记「JSON-RPC pending/超时/id 关联重复 6 处且旧 `mcpClient`（已移除）无 reject 通道」。
  * 具体缺陷（传输关闭时挂起请求永不被拒）已在 §20.18 单独修掉；剩下的**重复**才是本模块要收的口：
  * 实测七个站点各写一份几乎相同的簿记（登记 resolver/rejector + 超时定时器 + 命中后 delete/clearTimeout），
  * 差异只在细枝末节，于是「一处想到了清理定时器、另一处忘了」「一处有 reject 通道、另一处只有 resolve」

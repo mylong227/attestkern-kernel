@@ -300,7 +300,10 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     const items: ScoredFact[] = [];
     for (const fact of this.facts) {
       if (fact.tombstonedAt !== undefined) continue;
-      if (Date.parse(fact.validAt ?? fact.createdAt) > nowMs || Date.parse(fact.recordedAt ?? fact.createdAt) > nowMs) continue;
+      // fail-closed：validAt/recordedAt 畸形（NaN）时按不可判定排除，不当作「非未来」放行。
+      const validMs = Date.parse(fact.validAt ?? fact.createdAt);
+      const recordedMs = Date.parse(fact.recordedAt ?? fact.createdAt);
+      if (Number.isNaN(validMs) || Number.isNaN(recordedMs) || validMs > nowMs || recordedMs > nowMs) continue;
       const score = scores.get(fact.id);
       if (score !== undefined) {
         items.push({ fact, score });

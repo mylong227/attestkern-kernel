@@ -343,9 +343,9 @@ export class McpGateway {
    * 调用异常是否属于传输层失败（连接已死，须标记失效并重连）。
    *
    * 分类依据（2026-11-12 审计 M50，机读标记而非本地化文案）：
-   * - JSON-RPC error 响应：本仓 `McpClient.CODE_JSONRPC_ERROR`、SDK `McpError` 的
+   * - JSON-RPC error 响应：`McpProtocol.CODE_JSONRPC_ERROR`、SDK `McpError` 的
    *   `code: number` ⇒ 应用层错误，连接健康；
-   * - 单次超时：`McpClient.CODE_TIMEOUT` ⇒ 连接可能健康（工具慢）；
+   * - 单次超时：`McpProtocol.CODE_TIMEOUT` ⇒ 连接可能健康（工具慢）；
    * - 其余（传输 send 抛错 / 挂起请求被 close 拒绝 / EOF）⇒ 保守视为传输失败
    *   （fail-closed：误杀只损失一次重连，误留死连接让后续调用全部超时）。
    * @param error callTool 抛出的异常。

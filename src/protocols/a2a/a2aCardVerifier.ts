@@ -26,7 +26,7 @@ export class A2aCardVerifier {
     }))),
   });
   private static readonly headerShape = Shape.objectOf({
-    alg: Shape.literal('ES256', 'ES384', 'ES512', 'RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'EdDSA', 'Ed25519'),
+    alg: Shape.literal('ES256', 'ES384', 'ES512', 'RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'EdDSA'),
     kid: Shape.matching(/\S/),
   });
 

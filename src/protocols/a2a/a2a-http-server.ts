@@ -85,8 +85,9 @@ export class A2aHttpServer {
 
   private async handle(request: http.IncomingMessage, response: http.ServerResponse): Promise<void> {
     if (this.card === undefined || this.closing !== undefined) { this.json(response, 503, { error: 'not-ready' }); return; }
-    if (!this.guard.verify(request, false)) { this.json(response, 401, { error: 'unauthorized' }); return; }
+    // 卡片发现先于鉴权：A2A 1.0 客户端凭 /.well-known 卡片得知鉴权方式与端点，鉴权后置是引导前提。
     if (request.method === 'GET' && request.url === '/.well-known/agent-card.json') { this.json(response, 200, this.card); return; }
+    if (!this.guard.verify(request, false)) { this.json(response, 401, { error: 'unauthorized' }); return; }
     if (request.method !== 'POST' || request.url !== '/a2a') { this.json(response, 404, { error: 'not-found' }); return; }
     let id: string | number | null = null;
     try {

@@ -125,6 +125,8 @@ export class SdkMcpServerAdapter {
    * @returns 连接就绪后 resolve（协议协商由官方 SDK 接管），无载荷
    */
   public async connectTransport(transport: Transport): Promise<void> {
+    // 句柄由 SDK 托管：stdio 服务端契约（宿主关 stdin ⇒ 连接与进程结束）由 serveStdio 承担，
+    // 不做手写路径的 EOF 额外接线；句柄无对外消费方，丢弃不构成泄漏。
     serveStdio(() => this.createMcpServer(), { transport, legacy: 'reject' });
   }
 

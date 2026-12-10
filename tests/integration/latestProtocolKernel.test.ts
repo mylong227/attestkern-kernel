@@ -135,4 +135,55 @@ describe('官方协议到真实内核的接线', () => {
     const event = result.events.find((entry) => entry.type === 'tool_result' && (entry.payload as Record<string, unknown>)['callId'] === 'archive-search');
     expect(String((event?.payload as Record<string, unknown>)['output'])).toContain('[tool:memory]');
   });
+
+  it('配置 token 后卡片发现仍免鉴权，其余方法 401', async () => {
+    const kernel = await create(modelOf([]));
+    const server = await kernel.serveA2a({ token: 'host-token' });
+    const card = await fetch(new URL('/.well-known/agent-card.json', server.url));
+    expect(card.status).toBe(200);
+    expect(((await card.json()) as A2aAgentCard).name).toBe('OmniKernel');
+    const denied = await fetch(server.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'A2A-Version': '1.0' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ListTasks', params: {} }) });
+    expect(denied.status).toBe(401);
+    const allowed = await fetch(server.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'A2A-Version': '1.0', Authorization: 'Bearer host-token' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ListTasks', params: {} }) });
+    expect(allowed.status).toBe(200);
+  });
+
+  it('恢复失败回滚到挂起现场，resumeError 经 GetTask 可见', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const decide = vi.fn((): Promise<'allow' | 'deny'> => new Promise(() => {}));
+      const kernel = await create(modelOf([
+        { toolCalls: [{ id: 'pending', name: 'memory', arguments: { command: 'create', path: '/memories/x.md', file_text: 'x' } }] },
+        { text: 'done' },
+      ]), { approvals: { name: 'ask', decide }, config: { approvalSuspend: true } });
+      (kernel.agent as unknown as { resumeSuspended: (sessionId: string, commands: readonly unknown[]) => Promise<never> }).resumeSuspended = async () => { throw new Error('resume exploded'); };
+      const server = await kernel.serveA2a();
+      const sent = await rpc(server, 'SendMessage', { message: messageOf('approval'), configuration: { returnImmediately: true } });
+      const id = (sent['result'] as { task: { id: string } }).task.id;
+      await vi.waitFor(() => expect(decide).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(300_001);
+      vi.useRealTimers();
+      const getBefore = (await rpc(server, 'GetTask', { id }))['result'] as { status: { state: string }; metadata: { resumeError?: string } };
+      expect(getBefore.status.state).toBe('TASK_STATE_INPUT_REQUIRED');
+      const resumed = await rpc(server, 'SendMessage', { message: { ...messageOf(''), taskId: id, parts: [{ data: { resumeCommands: [{ requestId: 'missing', resumeToken: 'missing', action: 'approve' }] } }] } });
+      expect((resumed['result'] as { task: { status: { state: string }; metadata: { resumeError: string } } }).task.status.state).toBe('TASK_STATE_INPUT_REQUIRED');
+      expect((resumed['result'] as { task: { metadata: { resumeError: string } } }).task.metadata.resumeError).toContain('resume exploded');
+      const refetched = (await rpc(server, 'GetTask', { id }))['result'] as { status: { state: string }; metadata: { resumeError?: string } };
+      expect(refetched.status.state).toBe('TASK_STATE_INPUT_REQUIRED');
+      expect(refetched.metadata?.resumeError).toContain('resume exploded');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('终态任务不占容量：写满后新建任务回收最早终态项', async () => {
+    const kernel = await create(modelOf([{ text: 'done' }]));
+    const server = await kernel.serveA2a({ maxTasks: 2 });
+    const first = await rpc(server, 'SendMessage', { message: messageOf('one') });
+    const second = await rpc(server, 'SendMessage', { message: messageOf('two') });
+    expect(((first['result'] as { task: { status: { state: string } } }).task.status.state)).toBe('TASK_STATE_COMPLETED');
+    expect(((second['result'] as { task: { status: { state: string } } }).task.status.state)).toBe('TASK_STATE_COMPLETED');
+    const third = await rpc(server, 'SendMessage', { message: messageOf('three') });
+    expect((third['error'] as { code: number } | undefined)?.code).toBeUndefined();
+    expect(((third['result'] as { task: { status: { state: string } } }).task.status.state)).toBe('TASK_STATE_COMPLETED');
+    expect(((await rpc(server, 'ListTasks'))['result'] as { totalSize: number }).totalSize).toBe(2);
+  });
 });
