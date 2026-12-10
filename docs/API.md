@@ -189,20 +189,118 @@ console.log(result.finalText);
 未知键 / 类型越界 → `CONFIG_ERROR` 启动即失败；一次接入另开三档审计默认
 `auditRecords: true`、`effectJournal: true`、`ctaMode: 'shadow'`（可显式关）。
 
-常用字段（35 个键；全量见 `src/contracts/ports/config/omniHarnessConfig.ts`）：
+<!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->
+**全量配置字段（106 个；生成自 `src/contracts/ports/config/omniHarnessConfig.ts`，此表由脚本生成勿手改）：**
 
-| 组 | 字段 |
-| --- | --- |
-| 模型 | `model`、`fallbackModel`、`reasoning`、`modelRouter`、`modelRetry`、`costBudgetUsd` |
-| 存储 | `storage`、`spillAdapter`、`toolCache` |
-| 审批 | `approvals`、`escalation`、`elevatedSandbox`、`approvalCache`、`rbac` |
-| 沙箱 | `sandbox`、`promptInjectionGuard`、`capflow` |
-| 上下文 | `maxSteps`、`toolCallTimeoutMs`、`compactionMaxTokens`、`compactionKeepRecent`、`deferredTools` |
-| 记忆 | `longTermMemory`、`memoryConsolidate`、`semanticRecall` |
-| 协议 | `mcpServers`、`agentIdentity`、`delegation` |
-| 回执 | `auditRecords`、`auditPrincipal`、`effectJournal`、`ctaMode` |
-| 遥测 | `runtimeTelemetry` |
-| 插件 | `plugin`、`capability` |
+| 字段 | 必选 | 类型 |
+| --- | --- | --- |
+| `agentIdentity` | 可选 | `AgentIdentityConfig \| undefined` |
+| `allowWorkspaceSkills` | 可选 | `boolean \| undefined` |
+| `approvalCache` | 可选 | `boolean \| undefined` |
+| `approvalCacheMaxEntries` | 可选 | `number \| undefined` |
+| `approvals` | 可选 | `ApprovalPort \| undefined` |
+| `approvalSuspend` | 可选 | `boolean \| undefined` |
+| `auditPrincipal` | 可选 | `string \| undefined` |
+| `auditRecords` | 可选 | `boolean \| undefined` |
+| `calibratedAutonomy` | 可选 | `CalibratedAutonomyConfig \| undefined` |
+| `capability` | 可选 | `CapabilityConfig \| undefined` |
+| `capflow` | 可选 | `CapFlowConfig \| undefined` |
+| `compactionDeterministicShrink` | 可选 | `boolean \| undefined` |
+| `compactionKeepRecent` | 可选 | `number \| undefined` |
+| `compactionMaxTokens` | 可选 | `number \| undefined` |
+| `contextPolicy` | 可选 | `ContextPolicyConfig \| undefined` |
+| `costBudgetOnExceed` | 可选 | `'fail' \| 'warn' \| undefined` |
+| `costBudgetSoftRatio` | 可选 | `number \| undefined` |
+| `costBudgetUsd` | 可选 | `number \| undefined` |
+| `ctaMode` | 可选 | `CtaMode \| undefined` |
+| `ctaStepUp` | 可选 | `StepUpPort \| undefined` |
+| `decisionEngine` | 可选 | `DecisionEngineConfig \| undefined` |
+| `decisionEnginePort` | 可选 | `DecisionEngine \| undefined` |
+| `deferredTools` | 可选 | `readonly string[] \| undefined` |
+| `delegation` | 可选 | `DelegationToken \| undefined` |
+| `delegationPrincipal` | 可选 | `string \| undefined` |
+| `delegationRevocations` | 可选 | `DelegationRevocationPort \| undefined` |
+| `delegationSigner` | 可选 | `AgentIdentityPort \| undefined` |
+| `delegationTrust` | 可选 | `DelegationTrustStore \| undefined` |
+| `delegationUsage` | 可选 | `DelegationUsage \| undefined` |
+| `effectJournal` | 可选 | `boolean \| undefined` |
+| `elevatedSandbox` | 可选 | `SandboxPort \| undefined` |
+| `escalation` | 可选 | `EscalationPort \| undefined` |
+| `events` | 可选 | `EventPort \| undefined` |
+| `evolution` | 可选 | `EvolutionController \| undefined` |
+| `evolutionRlvr` | 可选 | `EvolutionRlvrConfig \| undefined` |
+| `extraTools` | 可选 | `readonly ExtraTool[] \| undefined` |
+| `fallbackModel` | 可选 | `ModelPort \| undefined` |
+| `fragments` | 可选 | `readonly string[] \| undefined` |
+| `goalMaxIterations` | 可选 | `number \| undefined` |
+| `interjection` | 可选 | `InterjectionConfig \| undefined` |
+| `limits` | 可选 | `RuntimeLimitsConfig \| undefined` |
+| `live` | 可选 | `ToolInputSink \| undefined` |
+| `longTermMemory` | 可选 | `LongTermMemoryPort \| undefined` |
+| `longTermMemoryEncryption` | 可选 | `boolean \| undefined` |
+| `longTermMemoryGovernance` | 可选 | `boolean \| undefined` |
+| `longTermMemoryKeyFile` | 可选 | `string \| undefined` |
+| `longTermMemoryPath` | 可选 | `string \| undefined` |
+| `lspServer` | 可选 | `LspServerConfig \| undefined` |
+| `maxSteps` | 必填 | `number` |
+| `mcpCta` | 可选 | `McpCtaPort \| undefined` |
+| `mcpServers` | 可选 | `readonly McpServerConfig[] \| undefined` |
+| `mcpTasks` | 可选 | `McpTaskPort \| undefined` |
+| `media` | 可选 | `MediaAnalysisConfig \| undefined` |
+| `memoryConsolidate` | 可选 | `boolean \| undefined` |
+| `memoryConsolidateMaxFacts` | 可选 | `number \| undefined` |
+| `memoryIncludeToolOutput` | 可选 | `boolean \| undefined` |
+| `model` | 必填 | `ModelPort` |
+| `modelCircuitBreaker` | 可选 | `boolean \| undefined` |
+| `modelCircuitBreakerOpenMs` | 可选 | `number \| undefined` |
+| `modelCircuitBreakerThreshold` | 可选 | `number \| undefined` |
+| `modelRetry` | 可选 | `boolean \| undefined` |
+| `modelRetryBaseDelayMs` | 可选 | `number \| undefined` |
+| `modelRetryMaxAttempts` | 可选 | `number \| undefined` |
+| `modelRouter` | 可选 | `ModelRouterConfig \| undefined` |
+| `native` | 可选 | `boolean \| undefined` |
+| `nativeTokenAccounting` | 可选 | `boolean \| undefined` |
+| `plan` | 可选 | `PlanPort \| undefined` |
+| `planMode` | 可选 | `boolean \| undefined` |
+| `plugin` | 可选 | `PluginConfig \| undefined` |
+| `promptInjectionGuard` | 可选 | `boolean \| EnforcementMode \| undefined` |
+| `promptInjectionGuardThresholds` | 可选 | `Partial<Record<ContentTrustTier, number>> \| undefined` |
+| `promptInjectionGuardWeakPolicy` | 可选 | `'block' \| 'observe' \| undefined` |
+| `rbac` | 可选 | `RbacConfig \| undefined` |
+| `reasoning` | 可选 | `ReasoningEffort \| undefined` |
+| `retrieval` | 可选 | `RetrievalPort \| undefined` |
+| `retrievalContext` | 可选 | `RetrievalContextConfig \| undefined` |
+| `riskAcknowledgement` | 可选 | `'unsafe-adapter-combination' \| undefined` |
+| `routePricing` | 可选 | `Record<string, RoutePrice> \| undefined` |
+| `runtimeTelemetry` | 可选 | `RuntimeTelemetryPort \| undefined` |
+| `sandbox` | 可选 | `SandboxPort \| undefined` |
+| `selfVerify` | 可选 | `SelfVerifyConfig \| undefined` |
+| `semanticRecall` | 可选 | `SemanticRecallConfig \| undefined` |
+| `skills` | 可选 | `readonly Skill[] \| undefined` |
+| `spill` | 可选 | `SpillPort \| undefined` |
+| `spillAdapter` | 可选 | `'memory' \| 'file' \| undefined` |
+| `spillDir` | 可选 | `string \| undefined` |
+| `spillMaxFiles` | 可选 | `number \| undefined` |
+| `spillMaxInlineBytes` | 可选 | `number \| undefined` |
+| `spillPreviewBytes` | 可选 | `number \| undefined` |
+| `ssrfPolicy` | 可选 | `SsrfPolicyConfig \| undefined` |
+| `storage` | 必填 | `StoragePort` |
+| `subagentConcurrency` | 可选 | `number \| undefined` |
+| `subagentMaxDepth` | 可选 | `number \| undefined` |
+| `subagentMaxSteps` | 可选 | `number \| undefined` |
+| `subagentTree` | 可选 | `SubagentTreePort \| undefined` |
+| `todo` | 可选 | `TodoPort \| undefined` |
+| `toolCache` | 可选 | `ToolCacheConfig \| undefined` |
+| `toolCallTimeoutMs` | 可选 | `number \| undefined` |
+| `tools` | 可选 | `ToolPort \| undefined` |
+| `turnCostEnvelopeUsd` | 可选 | `number \| undefined` |
+| `turnDiff` | 可选 | `boolean \| undefined` |
+| `turnTokenBudget` | 可选 | `number \| undefined` |
+| `unconfiguredModel` | 可选 | `((info: UnconfiguredModelInfo) => ModelPort) \| undefined` |
+| `userResponder` | 可选 | `UserResponder \| undefined` |
+| `workers` | 可选 | `WorkerRegistryPort \| undefined` |
+| `workspaceRoot` | 必填 | `string` |
+<!-- config-table:end -->
 
 ## 5. 端口契约速查
 
