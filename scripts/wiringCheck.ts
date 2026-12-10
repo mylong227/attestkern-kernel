@@ -84,10 +84,32 @@ if (!existsSync(join(ROOT, wiringDocPath))) {
   notes.push(`零入边处置表引用 ${String(referenced.size)} 个源码路径，全部存在`);
 }
 
+// 文档命令不悬空：README 里写的每个 `npm run X` 必须在 package.json scripts 里真实存在
+// （2026-12-10 审计：README 引用已删除的 cross:check，新用户第一步即撞 missing script）。
+const readmePath = 'README.md';
+if (!existsSync(join(ROOT, readmePath))) {
+  problems.push(`缺少 ${readmePath}`);
+} else {
+  const pkgScripts = new Set(
+    Object.keys(
+      (pkg as { scripts?: Readonly<Record<string, string>> }).scripts ?? {},
+    ),
+  );
+  const readme = read(readmePath);
+  const commands = new Set(readme.match(/npm run ([\w:-]+)/g) ?? []);
+  for (const raw of commands) {
+    const script = raw.slice('npm run '.length);
+    if (!pkgScripts.has(script)) {
+      problems.push(`${readmePath} 引用了不存在的 npm script：${script}（package.json scripts 无此项）`);
+    }
+  }
+  notes.push(`README 引用 ${String(commands.size)} 个 npm script，全部存在`);
+}
+
 if (problems.length > 0) {
   console.error(`wiring:check 失败 —— ${String(problems.length)} 处声明/接线缺口：`);
   for (const problem of problems) console.error(`  - ${problem}`);
   process.exit(1);
 }
 for (const note of notes) console.log(`[wiring:check] ${note}`);
-console.log('[wiring:check] OK —— 公开入口完整、零入边全部落账、文档路径不悬空');
+console.log('[wiring:check] OK —— 公开入口完整、零入边全部落账、文档路径与 npm script 不悬空');

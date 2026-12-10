@@ -12,8 +12,8 @@
 ## 2. 发布前
 
 1. `npm run verify` —— 全量门禁绿灯（typecheck×2 / boundary / arch / style / god / maturity /
-   wiring / offpath / test-hygiene / drift / build / coverage / stress / api / view / cross 等
-   6 段 18 项叶子检查；以 `npm run verify` 实际串联为准）。
+   wiring / offpath / test-hygiene / drift / build / coverage / stress / api / view 等
+   6 段叶子检查；以 `npm run verify` 实际串联为准）。
 2. `npm run clean:tsc` —— 干净检出编译（HEAD 快照；只在发布前跑，不进日常 verify）。
 3. `npm run publish:check` —— 必须转绿：
    - npm token 有效；

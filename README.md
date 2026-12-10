@@ -122,7 +122,8 @@ npm run api:check       # 顶层公开面 60 + golden 快照
 npm test                # 单元 / 契约 / 属性测试
 npm run stress          # 压力套件（独立配置）
 npm run coverage        # v8 覆盖率地板
-npm run cross:check     # 跨仓契约（Rust 真源 + 应用消费闭包）
+npm run native:parity   # 原生-TS 工具差分矩阵（Rust 真源对等）
+npm run native:check    # 原生契约检查（omni_napi ABI）
 npm run clean:tsc # 干净检出编译（发布前跑）
 npm run sandbox:canary  # 真实沙箱 canary（无 docker 时明确 SKIP）
 ```
