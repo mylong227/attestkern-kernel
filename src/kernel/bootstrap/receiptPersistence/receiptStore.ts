@@ -90,7 +90,7 @@ export class ReceiptStore {
           );
         }
         if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-          throw new OmniError(ErrorCode.UNKNOWN, `回执存档损坏: ${String(path)} 第 ${String(lineNo)} 行不是回执对象`);
+          throw new OmniError(ErrorCode.STORAGE_CORRUPT, `回执存档损坏: ${String(path)} 第 ${String(lineNo)} 行不是回执对象`);
         }
         onReceipt(parsed as ActionReceipt);
       });

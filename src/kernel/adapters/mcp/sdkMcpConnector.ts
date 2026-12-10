@@ -135,14 +135,14 @@ export class SdkMcpConnector implements McpConnectorPort {
     // connect() 仅在 url !== undefined 时进入远端形态，故 `url ?? ''` / `url ?? 缺失` 的兜底不可达。
     /* v8 ignore next 4 */
     if (!/^https?:\/\//i.test(url ?? '')) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         `MCP 服务器 "${String(server.name)}" 的 url 必须是 http/https（实际: ${String(url ?? `缺失`)}）`,
       );
     }
     const target = new URL(url as string);
     // CR P2：URL 内嵌凭据会进 SDK 传输日志/错误消息；密钥应走 headers。
     if (target.username !== '' || target.password !== '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP 服务器 "${String(server.name)}" 的 url 不得内嵌凭据（请走 headers 配置）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `MCP 服务器 "${String(server.name)}" 的 url 不得内嵌凭据（请走 headers 配置）`);
     }
     const createHttp = deps.createStreamableHttpTransport;
     const createSse = deps.createSseTransport;

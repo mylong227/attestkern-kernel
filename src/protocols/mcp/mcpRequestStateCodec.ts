@@ -36,7 +36,7 @@ export class McpRequestStateCodec {
     now: () => number = Date.now,
   ) {
     if (secret.trim() === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP requestState secret 不得为空（fail-closed）`);
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, `MCP requestState secret 不得为空（fail-closed）`);
     }
     this.now = now;
   }

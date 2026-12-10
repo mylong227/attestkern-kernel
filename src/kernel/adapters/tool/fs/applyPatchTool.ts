@@ -486,7 +486,7 @@ export class ApplyPatchTool {
       const lease = leases.get(resolve(root, output.targetFile));
       // pending 的路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
       /* v8 ignore next 1 */
-      if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `补丁目标未持锁: ${String(output.targetFile)}`);
+      if (lease === undefined) throw new OmniError(ErrorCode.CONFLICT, `补丁目标未持锁: ${String(output.targetFile)}`);
       await lease.backup();
     }
   }
@@ -517,7 +517,7 @@ export class ApplyPatchTool {
       try {
         // written 的路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
         /* v8 ignore next 1 */
-        if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `补丁目标未持锁: ${String(target)}`);
+        if (lease === undefined) throw new OmniError(ErrorCode.CONFLICT, `补丁目标未持锁: ${String(target)}`);
         if (existing.has(target)) {
           // target 来自 originals 建键的 pending；?? 只为类型收口。
           /* v8 ignore next 1 */

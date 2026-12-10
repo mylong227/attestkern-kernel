@@ -129,7 +129,7 @@ export class CryptoVault implements VaultPort {
     /* v8 ignore next 5 */
     // 竞态：`close()` 可能与 in-flight 的 getSecret 交错；此处 fail-closed（拒绝用半解析密钥）。
     if (primary === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `主密钥尚未解析`);
+      throw new OmniError(ErrorCode.NOT_READY, `主密钥尚未解析`);
     }
     return this.legacyKey === undefined ? [primary] : [primary, this.legacyKey];
   }

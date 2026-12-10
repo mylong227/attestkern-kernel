@@ -44,7 +44,7 @@ export class WorkflowIsolation {
       });
     } catch (error) {
       rmSync(temp, { recursive: true, force: true });
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         `workflow 隔离需要可用的 git 仓库（${String(repoRoot)}）：${String(ErrorMessage.of(error))}`,
       );
     }

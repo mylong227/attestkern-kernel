@@ -27,7 +27,7 @@ export class ModelEndpointGuard {
     }
     if (parsed.username !== '' || parsed.password !== '') {
       throw new OmniError(
-        ErrorCode.UNKNOWN,
+        ErrorCode.NETWORK_ERROR,
         '模型端点 URL 不得内嵌凭据（请把密钥放到 apiKey 配置，而不是 baseUrl 的 user:pass@）',
       );
     }

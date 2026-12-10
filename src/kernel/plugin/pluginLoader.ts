@@ -132,7 +132,7 @@ export class PluginLoader {
         // 直接拒绝会把「本地开发插件」一并打死（2026-10-21 口径修正）。
         const trusted = manifest.source === 'bundled' || manifest.source === 'local';
         if (manifest.source === 'remote' && !remoteAllowed) {
-          throw new OmniError(ErrorCode.UNKNOWN, 
+          throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
             `远程插件默认不加载（需 Worker 进程隔离）；如确需加载请设 OMNI_ALLOW_REMOTE_PLUGINS=1`,
           );
         }

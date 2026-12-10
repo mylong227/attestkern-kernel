@@ -55,7 +55,7 @@ export class WorkerCapabilityBroker {
       return this.store(call.method, call.params);
     }
     if (call.capability !== 'fs') {
-      throw new OmniError(ErrorCode.UNKNOWN, `UNAUTHORIZED_CAPABILITY: ${call.capability}.${call.method}`);
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: ${call.capability}.${call.method}`);
     }
     if (call.method === 'read') {
       return this.read(call.params);
@@ -63,7 +63,7 @@ export class WorkerCapabilityBroker {
     if (call.method === 'write') {
       return this.write(call.params);
     }
-    throw new OmniError(ErrorCode.UNKNOWN, `UNAUTHORIZED_CAPABILITY: fs.${call.method}`);
+    throw new OmniError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: fs.${call.method}`);
   }
 
   /**
@@ -87,7 +87,7 @@ export class WorkerCapabilityBroker {
       result = { ok: false, error: ErrorMessage.of(error) };
     }
     if (!result.ok) {
-      throw new OmniError(ErrorCode.UNKNOWN, `UNAUTHORIZED_CAPABILITY: ${result.error}`);
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: ${result.error}`);
     }
     return { path, text: result.buffer.toString('utf8') };
   }
@@ -146,7 +146,7 @@ export class WorkerCapabilityBroker {
       throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'INVALID_FRAME: ' + `fs.write 缺少 text 字符串`);
     }
     if (Buffer.byteLength(text, 'utf8') > PluginWorkerLimits.CAPABILITY_WRITE_MAX_BYTES) {
-      throw new OmniError(ErrorCode.UNKNOWN, 'UNAUTHORIZED_CAPABILITY: ' + `fs.write 超过单次写入上限`);
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 'UNAUTHORIZED_CAPABILITY: ' + `fs.write 超过单次写入上限`);
     }
     const target = new WorkspaceGuard(this.workspaceRoot).resolveSafe(path);
     mkdirSync(dirname(target), { recursive: true });
@@ -185,7 +185,7 @@ export class WorkerCapabilityBroker {
       }
       const text = JSON.stringify(value);
       if (Buffer.byteLength(text, 'utf8') > PluginWorkerLimits.CAPABILITY_STORE_MAX_BYTES) {
-        throw new OmniError(ErrorCode.UNKNOWN, 'UNAUTHORIZED_CAPABILITY: ' + `store.set 超过单值上限`);
+        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 'UNAUTHORIZED_CAPABILITY: ' + `store.set 超过单值上限`);
       }
       mkdirSync(this.storeDir, { recursive: true });
       writeFileSync(join(this.storeDir, `${key}.json`), text, 'utf8');
@@ -197,7 +197,7 @@ export class WorkerCapabilityBroker {
       rmSync(join(this.storeDir, `${key}.json`), { force: true });
       return { key, deleted: true };
     }
-    throw new OmniError(ErrorCode.UNKNOWN, `UNAUTHORIZED_CAPABILITY: store.${method}`);
+    throw new OmniError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: store.${method}`);
   }
 
   /**
@@ -221,7 +221,7 @@ export class WorkerCapabilityBroker {
    */
   private assertPermission(permission: PluginPermission): void {
     if (!this.permissions.includes(permission)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 'UNAUTHORIZED_CAPABILITY: ' + `插件未声明 ${String(permission)}`);
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, 'UNAUTHORIZED_CAPABILITY: ' + `插件未声明 ${String(permission)}`);
     }
   }
 

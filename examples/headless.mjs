@@ -27,6 +27,7 @@ const config = ConfigFactory.build({
   events: new SilentEventPort(),
   approvals: new AutoApproval(),
   sandbox: new PassthroughSandbox(),
+  riskAcknowledgement: 'unsafe-adapter-combination', // 演示受控环境显式承认组合风险（S1）
 });
 const runtime = await Runtime.createRuntime(config);
 try {

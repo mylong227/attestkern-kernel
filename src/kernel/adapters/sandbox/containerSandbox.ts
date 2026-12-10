@@ -199,7 +199,7 @@ export class ContainerSandbox implements SandboxPort {
       const segments = target.split('/').filter((segment) => segment !== '');
       const traversal = segments.some((segment) => segment === '.' || segment === '..');
       if (/[,\r\n]/u.test(source) || !/^\/[a-z0-9_./-]+$/iu.test(target) || target.endsWith('/') || traversal || target === '/workspace') {
-        throw new OmniError(ErrorCode.UNKNOWN, '容器只读文件挂载路径不合法');
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, '容器只读文件挂载路径不合法');
       }
       args.push('--mount', `type=bind,source=${resolve(source)},target=${target},readonly`);
     }
@@ -238,7 +238,7 @@ export class ContainerSandbox implements SandboxPort {
     const root = resolve(workspaceRoot);
     const resolved = resolve(root, cwd);
     if (!ContainerSandbox.isInsideWorkspace(root, resolved)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, 
         `容器沙箱拒绝 cwd：${String(cwd)} 不在 workspace（${String(root)}）内。` +
           `容器只挂载 workspace，越界目录在容器内不可用（fail-closed）`,
       );

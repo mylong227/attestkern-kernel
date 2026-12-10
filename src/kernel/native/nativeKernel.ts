@@ -83,7 +83,7 @@ export class NativeKernel {
   public call(method: string, params?: Record<string, unknown>): Record<string, unknown> {
     const parsed = this.rawCall(method, params);
     if (parsed.ok !== true) {
-      throw new OmniError(ErrorCode.UNKNOWN, String(parsed.error ?? `原生内核调用失败`));
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, String(parsed.error ?? `原生内核调用失败`));
     }
     return parsed;
   }

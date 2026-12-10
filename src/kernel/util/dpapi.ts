@@ -127,7 +127,7 @@ export class Dpapi {
    */
   private static run(script: string, input: string): string {
     if (!Dpapi.available()) {
-      throw new OmniError(ErrorCode.UNKNOWN, `DPAPI 仅在 Windows 可用`);
+      throw new OmniError(ErrorCode.NOT_SUPPORTED, `DPAPI 仅在 Windows 可用`);
     }
     const source = KernelEnv.current();
     // Windows 环境变量名大小写不敏感：进程里实际键名可能是 `PSMODULEPATH`。
@@ -153,7 +153,7 @@ export class Dpapi {
       throw new OmniError(ErrorCode.INTERNAL_ERROR, `DPAPI PowerShell 启动失败: ${String(result.error.message)}`);
     }
     if (result.status !== 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NOT_SUPPORTED, 
         `DPAPI PowerShell 退出码 ${String(result.status)}${String(result.stderr ? `: ${result.stderr.trim()}` : '')}`,
       );
     }

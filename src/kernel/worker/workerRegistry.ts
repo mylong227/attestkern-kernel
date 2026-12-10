@@ -31,7 +31,7 @@ export class WorkerRegistry {
   public get(name: string): Worker {
     const worker = this.workers.get(name);
     if (worker === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `未知 worker: ${String(name)}`);
+      throw new OmniError(ErrorCode.NOT_FOUND, `未知 worker: ${String(name)}`);
     }
     return worker;
   }

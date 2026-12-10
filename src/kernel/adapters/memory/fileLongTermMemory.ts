@@ -156,7 +156,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     }
     this.dirty = true;
     if (migrated) {
-      if (failures > 0) throw new OmniError(ErrorCode.UNKNOWN, '旧记忆存在损坏记录，拒绝覆盖原文件');
+      if (failures > 0) throw new OmniError(ErrorCode.STORAGE_CORRUPT, '旧记忆存在损坏记录，拒绝覆盖原文件');
       this.persistAll(true);
     }
     // 图不单独落盘：进程重启后从 JSONL 读回的事实**重放**而来，保证派生索引与事实同源。

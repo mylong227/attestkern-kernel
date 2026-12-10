@@ -49,7 +49,7 @@ export class Sandbox {
     }
     const transformed = code.replace(/export\s+default\s+/, 'return ');
     if (!transformed.includes('return ')) {
-      throw new OmniError(ErrorCode.UNKNOWN, `沙箱插件须用 \`export default\` 导出插件对象`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `沙箱插件须用 \`export default\` 导出插件对象`);
     }
 
     const sandbox: Record<string, unknown> = {
@@ -77,7 +77,7 @@ export class Sandbox {
         timeout: applyTimeoutMs,
       }) as Plugin;
     } catch (error) {
-      throw new OmniError(ErrorCode.UNKNOWN, Sandbox.describeLoadFailure(error, applyTimeoutMs));
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, Sandbox.describeLoadFailure(error, applyTimeoutMs));
     }
 
     if (
@@ -102,7 +102,7 @@ export class Sandbox {
         try {
           pending = invokeApply.runInContext(context, { timeout: applyTimeoutMs });
         } catch (error) {
-          throw new OmniError(ErrorCode.UNKNOWN, Sandbox.describeApplyFailure(error, applyTimeoutMs));
+          throw new OmniError(ErrorCode.INVALID_ARGUMENT, Sandbox.describeApplyFailure(error, applyTimeoutMs));
         }
         // M90：race 落定即清定时器——旧实现成功路径的 loser timer 挂满 applyTimeoutMs
         // 才自然到点（对已 settle 的 promise reject 是 no-op，只是句柄驻留 + 拖住进程退出）。

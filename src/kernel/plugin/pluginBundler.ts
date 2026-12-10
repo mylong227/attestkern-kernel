@@ -237,7 +237,7 @@ export class PluginBundler {
       if (trusted !== undefined) {
         publisherAnchored = trusted.some((key) => key.trim() === publicKey.trim());
         if (!publisherAnchored) {
-          throw new OmniError(ErrorCode.UNKNOWN, `bundle 发布者公钥不在信任清单内（来源未受信，拒绝解包）`);
+          throw new OmniError(ErrorCode.VERIFICATION_FAILED, `bundle 发布者公钥不在信任清单内（来源未受信，拒绝解包）`);
         }
       }
     }
@@ -255,12 +255,12 @@ export class PluginBundler {
       // zip-slip：`plugins/../../x` 会写出 pluginsDir 之外。条目名来自外部 zip，
       // 必须按相对路径白名单校验（拒绝绝对路径、`..`、`.` 与反斜杠变体）。
       if (!PluginBundler.isSafeRelative(rest)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
+        throw new OmniError(ErrorCode.VERIFICATION_FAILED, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
       }
       const root = resolve(options.pluginsDir);
       const dest = resolve(root, rest);
       if (dest !== root && !dest.startsWith(root + sep)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
+        throw new OmniError(ErrorCode.VERIFICATION_FAILED, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
       }
       const sepIndex = rest.indexOf('/');
       const pluginName = sepIndex === -1 ? rest : rest.slice(0, sepIndex);

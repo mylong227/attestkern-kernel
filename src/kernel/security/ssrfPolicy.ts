@@ -111,7 +111,7 @@ export class SsrfPolicy {
         throw new OmniError(ErrorCode.INVALID_ARGUMENT, `ssrfPolicy.ipv4Blocks 含非法网段地址：${String(JSON.stringify(entry))}`);
       }
       if (typeof bits !== 'number' || !Number.isInteger(bits) || bits < 0 || bits > 32) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.CONFIG_ERROR, 
           `ssrfPolicy.ipv4Blocks 的前缀长度须为 0–32 的整数：${String(JSON.stringify(entry))}`,
         );
       }

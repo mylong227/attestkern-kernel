@@ -227,7 +227,7 @@ export class CdpClient {
     try {
       const response = await fetch(probeUrl, { signal: controller.signal });
       if (!response.ok) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.NETWORK_ERROR, 
           `CDP ${String(endpointDefaults.urlOf('cdpVersionPath'))} 返回 ${String(response.status)}`,
         );
       }

@@ -48,7 +48,7 @@ export class ReceiptAssembler {
     workspaceRoot: string,
   ): Promise<ReceiptsBundle> {
     if (options.sign === false && options.signer !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, 
         `OmniKernel: receipts.sign=false 与 receipts.signer 互斥——要么不签名（signature:null），` +
           `要么注入签名器；两条同时给会让「回执到底签没签」取决于实现顺序，不做静默取舍。`,
       );
@@ -56,7 +56,7 @@ export class ReceiptAssembler {
     const issuerId = options.issuerId ?? 'omnikernel';
     const sign = options.sign !== false;
     if (!sign && options.certificates !== undefined && options.certificates !== false) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, 
         `OmniKernel: receipts.certificates 与 receipts.sign=false 互斥——` +
           `未签名证书无法证明来源，不产出「看起来像证明」的文件。`,
       );
@@ -78,7 +78,7 @@ export class ReceiptAssembler {
     // 未持久化时 `history` 恒为 `{count:0,hasSigned:false}` ⇒ 此处 paths 必已定义，
     // 直接读路径（不再保留「(内存)」占位分支——那是结构上不可达的兜底）。
     if (!sign && paths !== undefined && hasSignedHistory) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, 
         `回执存档含签名回执（${paths.receiptsPath}），但本次 receipts.sign=false：` +
           `拒绝在已签名链上追加未签名回执（审计语义会静默降级）。`,
       );

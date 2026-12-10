@@ -34,7 +34,7 @@ export class McpAuthFlow {
       if (McpCimd.isCimd(options.clientId)) {
         const metadata = await McpCimd.resolve(options.clientId, options.fetchImpl ?? fetch);
         if (!metadata.redirectUris.includes(redirectUri)) {
-          throw new OmniError(ErrorCode.UNKNOWN, `CIMD 未登记回调地址: ${String(redirectUri)}`);
+          throw new OmniError(ErrorCode.VERIFICATION_FAILED, `CIMD 未登记回调地址: ${String(redirectUri)}`);
         }
       }
       const authorizeUrl = McpOAuthPkce.authorizationUrl({
@@ -98,7 +98,7 @@ export class McpAuthFlow {
     });
     const address = server.address();
     if (address === null || typeof address === 'string') {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP auth 回环服务器没有端口`);
+      throw new OmniError(ErrorCode.NOT_READY, `MCP auth 回环服务器没有端口`);
     }
     return address.port;
   }

@@ -48,10 +48,10 @@ export class BootstrapTexts {
     try {
       parsed = JSON.parse(readFileSync(FILE, 'utf8'));
     } catch (error) {
-      throw new OmniError(ErrorCode.UNKNOWN, `bootstrap-texts unreadable: ${FILE} (${String(error)})`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `bootstrap-texts unreadable: ${FILE} (${String(error)})`);
     }
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `bootstrap-texts malformed: ${FILE}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `bootstrap-texts malformed: ${FILE}`);
     }
     const table: Record<string, string> = {};
     for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {

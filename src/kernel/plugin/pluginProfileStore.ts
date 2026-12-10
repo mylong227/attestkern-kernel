@@ -80,10 +80,10 @@ export class PluginProfileStore {
   /** 保存/更新 profile；返回归一化 id。缺 name/plugins 即抛错（fail-closed）。 */
   public save(profile: PluginProfile): string {
     if (typeof profile.name !== 'string' || profile.name.trim() === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `profile 必须包含 name`);
+      throw new OmniError(ErrorCode.CONFIG_ERROR, `profile 必须包含 name`);
     }
     if (!Array.isArray(profile.plugins)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `profile 必须包含 plugins 数组`);
+      throw new OmniError(ErrorCode.CONFIG_ERROR, `profile 必须包含 plugins 数组`);
     }
     const id = PluginProfileStore.sanitizeProfileName(profile.name);
     const dir = this.dir();

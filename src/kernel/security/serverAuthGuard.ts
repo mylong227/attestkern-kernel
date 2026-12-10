@@ -135,7 +135,7 @@ export class ServerAuthGuard {
     if (ServerAuthGuard.isLoopback(host) || (token ?? '').trim() !== '') {
       return;
     }
-    throw new OmniError(ErrorCode.UNKNOWN, 
+    throw new OmniError(ErrorCode.PERMISSION_DENIED, 
       `拒绝以 ${String(host)} 启动：非回环绑定必须配令牌（否则等于把可执行任意工具的 RPC 暴露到网络）。` +
         `请设 ${String(ServerAuthGuard.TOKEN_ENV)}=<随机串> 后重试；仅本机使用请保持默认 ${String(ServerAuthGuard.DEFAULT_HOST)}。`,
     );

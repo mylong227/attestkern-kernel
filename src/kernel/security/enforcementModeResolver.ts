@@ -46,7 +46,7 @@ export class EnforcementModeResolver {
     if (value === true) return 'enforce';
     if (value === false || value === undefined) return 'off';
     if (value === 'off' || value === 'shadow' || value === 'enforce') return value;
-    throw new OmniError(ErrorCode.UNKNOWN, 
+    throw new OmniError(ErrorCode.CONFIG_ERROR, 
       `未知的生效模式: '${String(value)}'（合法值：${String(EnforcementModeResolver.MODES.join(' | '))}）`,
     );
   }

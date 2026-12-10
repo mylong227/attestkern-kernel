@@ -54,7 +54,7 @@ export class ModelShortcutResolver {
   private static targetOf(shortcut: string, overrides?: readonly ProviderPresetConfig[]): ShortcutTarget {
     const normalized = shortcut.trim();
     if (normalized === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `model 快捷串为空——格式：'厂商id' 或 '厂商id:模型名'（如 'deepseek' / 'deepseek:deepseek-v4-flash'）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `model 快捷串为空——格式：'厂商id' 或 '厂商id:模型名'（如 'deepseek' / 'deepseek:deepseek-v4-flash'）`);
     }
     const sep = normalized.indexOf(':');
     const providerId = sep === -1 ? normalized : normalized.slice(0, sep);
@@ -81,7 +81,7 @@ export class ModelShortcutResolver {
     const envName = `${preset.id.toUpperCase()}_API_KEY`;
     const value = KernelEnv.current()[envName];
     if (typeof value !== 'string' || value === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `厂商「${preset.id}」需要 API 密钥——设置环境变量 ${envName} 后重试（自定义凭据请直接构造 ModelPort 传入 model）`);
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, `厂商「${preset.id}」需要 API 密钥——设置环境变量 ${envName} 后重试（自定义凭据请直接构造 ModelPort 传入 model）`);
     }
     return value;
   }

@@ -66,7 +66,7 @@ export class ShellTestCommandRunner implements TestCommandRunner {
   ): Promise<string> {
     signal?.throwIfAborted();
     if (this.sandbox.wrapCommand === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, '自动验证需要能实际隔离命令的沙箱');
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, '自动验证需要能实际隔离命令的沙箱');
     }
     const denied = await this.gate.gate({
       id: Id.id('verify'),
@@ -79,7 +79,7 @@ export class ShellTestCommandRunner implements TestCommandRunner {
     const decision = await this.sandbox.check({ kind: 'command', target: command });
     if (!decision.allowed) {
       // `SandboxDecision` 是判别联合：`allowed:false` 必然携带 `reason`，无需兜底文案。
-      throw new OmniError(ErrorCode.UNKNOWN, decision.reason);
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, decision.reason);
     }
     return this.sandbox.wrapCommand(command, cwd);
   }

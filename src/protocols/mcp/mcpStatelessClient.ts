@@ -332,7 +332,7 @@ export class McpStatelessClient implements McpClientPort {
       } satisfies RpcMessage);
     });
     if (response.error !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP v2 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
+      throw new OmniError(ErrorCode.NETWORK_ERROR, `MCP v2 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
     }
     return response.result;
   }

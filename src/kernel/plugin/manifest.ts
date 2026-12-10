@@ -15,7 +15,7 @@ export class Manifest {
     const perms: PluginPermission[] = [];
     for (const raw of manifest.permissions ?? []) {
       if (!Permission.isPluginPermission(raw)) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.CONFIG_ERROR, 
           `插件 "${String(manifest.name)}" 声明了未知权限: ${String(raw)}（合法项见 ALL_PERMISSIONS）`,
         );
       }

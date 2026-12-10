@@ -111,7 +111,7 @@ export class PluginRegistry {
       descriptor.source === 'remote' &&
       (typeof signature !== 'string' || signature === '')
     ) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, 
         `远程插件 "${String(descriptor.manifest.name)}" 未带 Ed25519 签名，已拒绝安装` +
           `（OMNI_PLUGIN_REQUIRE_SIGNATURE=1 强制签名档）`,
       );
@@ -169,11 +169,11 @@ export class PluginRegistry {
    */
   public async remove(name: string, isLoaded?: (name: string) => boolean): Promise<void> {
     if (isLoaded?.(name) === true) {
-      throw new OmniError(ErrorCode.UNKNOWN, `插件 "${String(name)}" 当前已加载，请先卸载再移除`);
+      throw new OmniError(ErrorCode.CONFLICT, `插件 "${String(name)}" 当前已加载，请先卸载再移除`);
     }
     const target = join(this.options.pluginsDir, PluginRegistry.safeName(name));
     if (!existsSync(target)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `未安装插件: ${String(name)}`);
+      throw new OmniError(ErrorCode.NOT_FOUND, `未安装插件: ${String(name)}`);
     }
     rmSync(target, { recursive: true, force: true });
   }

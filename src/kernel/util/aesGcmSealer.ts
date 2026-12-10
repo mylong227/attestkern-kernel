@@ -78,7 +78,7 @@ export class AesGcmSealer {
   public static open(payload: string, keys: readonly Buffer[]): string {
     const [ivB64, cipherB64, tagB64] = payload.split(':');
     if (ivB64 === undefined || cipherB64 === undefined || tagB64 === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `密文格式损坏（期望 iv:cipher:tag 三段）`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `密文格式损坏（期望 iv:cipher:tag 三段）`);
     }
     if (keys.length === 0) {
       throw new OmniError(ErrorCode.INTERNAL_ERROR, `密文解密失败：没有可用主密钥`);

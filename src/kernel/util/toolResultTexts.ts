@@ -36,7 +36,7 @@ export class ToolResultTexts {
   public static get(tool: string, key: string, values: Record<string, string> = {}): string {
     const text = ToolResultTexts.load()[`${tool}.${key}`];
     if (text === undefined || text.trim() === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         BootstrapTexts.get('toolResultTexts.missingKey', { key: `${tool}.${key}` }),
       );
     }

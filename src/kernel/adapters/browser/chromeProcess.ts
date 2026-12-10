@@ -276,7 +276,7 @@ export class ChromeProcess {
           if (grace !== null) {
             return grace;
           }
-          throw new OmniError(ErrorCode.UNKNOWN, 
+          throw new OmniError(ErrorCode.NOT_READY, 
             `浏览器进程提前退出（code=${String(exitCode)}）。stderr 尾部：${String(ChromeProcess.tailOf(this.stderrTail))}`,
           );
         }

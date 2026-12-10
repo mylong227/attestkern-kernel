@@ -147,7 +147,7 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
       const preset = opts.preset ?? DEFAULT_EMBEDDING_PRESET;
       const found = MODEL_PRESETS[preset];
       if (found === undefined) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.NETWORK_ERROR, 
           `未知嵌入预设 "${String(preset)}"；可选：${String(TransformersEmbeddingAdapter.listModelPresets().join(', '))}`,
         );
       }

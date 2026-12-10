@@ -114,7 +114,7 @@ export class Bm25Index {
    */
   public setDocument(slot: number, tokens: readonly string[]): void {
     if (!Number.isInteger(slot) || slot < 0 || slot > this.documents.length) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `BM25 槽位越界：${String(slot)}（合法范围 0..${String(this.documents.length)}）`,
       );
     }

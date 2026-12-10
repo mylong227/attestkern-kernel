@@ -79,6 +79,8 @@ export class WebDemoHost {
       userResponder: this.workbench.hub,
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      // 演示宿主是受控环境：显式承认 AutoApproval × PassthroughSandbox 组合风险（S1 组合裁决）。
+      riskAcknowledgement: 'unsafe-adapter-combination',
     });
     this.runtime = await Runtime.createRuntime(config);
     this.agent = new Agent(this.runtime);

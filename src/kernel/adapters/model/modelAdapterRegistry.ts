@@ -46,10 +46,10 @@ export class ModelAdapterRegistry {
     const map = new Map<string, ModelAdapterSpec>();
     for (const spec of specs) {
       if (spec.id.trim() === '') {
-        throw new OmniError(ErrorCode.UNKNOWN, `模型适配器注册表存在空 id`);
+        throw new OmniError(ErrorCode.CONFIG_ERROR, `模型适配器注册表存在空 id`);
       }
       if (map.has(spec.id)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `模型适配器注册表存在重复 id：${String(spec.id)}`);
+        throw new OmniError(ErrorCode.CONFIG_ERROR, `模型适配器注册表存在重复 id：${String(spec.id)}`);
       }
       map.set(spec.id, spec);
     }

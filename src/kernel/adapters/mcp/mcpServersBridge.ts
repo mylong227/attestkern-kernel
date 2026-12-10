@@ -98,7 +98,7 @@ export class McpServersBridge {
   if (servers === undefined || servers.length === 0) return undefined;
   const registry = runtime.tools as Partial<ToolRegistryPort>;
   if (typeof registry.register !== 'function' || typeof registry.unregister !== 'function') {
-    throw new OmniError(ErrorCode.UNKNOWN, 
+    throw new OmniError(ErrorCode.NOT_CONFIGURED, 
       `McpServersBridge.startFromRuntime 需要 runtime.tools 实现 ToolRegistryPort（register/unregister）；` +
         `请使用 ConfigFactory 的默认工具面，或把 MCP 服务器接到自己的注册表`,
     );

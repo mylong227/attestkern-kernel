@@ -16,7 +16,7 @@ export class Ucb1Bandit {
    * @param armCount 臂数（≥1）。
    */
   public constructor(private readonly armCount: number) {
-    if (!Number.isInteger(armCount) || armCount < 1) throw new OmniError(ErrorCode.UNKNOWN, `armCount 必须 ≥1`);
+    if (!Number.isInteger(armCount) || armCount < 1) throw new OmniError(ErrorCode.INVALID_ARGUMENT, `armCount 必须 ≥1`);
     this.pulls = Array.from({ length: armCount }, () => 0);
     this.rewards = Array.from({ length: armCount }, () => 0);
   }

@@ -70,7 +70,7 @@ export class McpCachePolicy {
   public fieldsFor(method: string): CacheFields {
     const fields = this.methods.get(method);
     if (fields === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP 方法 ${String(method)} 不是 CacheableResult 方法`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `MCP 方法 ${String(method)} 不是 CacheableResult 方法`);
     }
     return { ...fields };
   }

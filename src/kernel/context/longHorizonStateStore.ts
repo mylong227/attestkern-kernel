@@ -180,7 +180,7 @@ export class LongHorizonStateStore {
   public writeFeatures(data: FeaturesFile): void {
     const path = LongHorizonStateStore.taskPath(this.directory, this.valid, FEATURES_FILE);
     if (path === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `features.json 路径越界（fail-closed）`);
+      throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `features.json 路径越界（fail-closed）`);
     }
     AtomicFileWriter.writeSync(path, `${JSON.stringify(data, null, 2)}\n`);
   }

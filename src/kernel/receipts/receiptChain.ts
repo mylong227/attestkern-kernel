@@ -67,7 +67,7 @@ export class ReceiptChain implements ReceiptChainPort {
 
   public constructor(private readonly options: ReceiptChainOptions) {
     if (options.issuerId.trim() === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `ReceiptChain 需要非空 issuerId（单 issuer 线性链的身份）`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `ReceiptChain 需要非空 issuerId（单 issuer 线性链的身份）`);
     }
     this.persistPath = options.persistPath;
     this.appender = options.persistPath !== undefined ? new DurableJsonlAppender(options.persistPath) : undefined;
@@ -205,7 +205,7 @@ export class ReceiptChain implements ReceiptChainPort {
       .split(/\r?\n/u)
       .filter((line) => line.trim() !== '' && !DurableJsonlAppender.isTombstone(line));
     if (lines.length < this.count) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, 
         `回执存档条数（${String(lines.length)}）少于内存记账（${String(this.count)}）：拒绝在残缺链上续写`,
       );
     }

@@ -170,7 +170,7 @@ export class WebFetchTool {
     const signal = AbortSignal.timeout(timeoutMs);
     for (let redirect = 0; redirect <= 3; redirect += 1) {
       const verdict = await EgressPolicy.resolve(current, this.egressOptions());
-      if (verdict.blocked) throw new OmniError(ErrorCode.UNKNOWN, `egress 拦截: ${String(verdict.reason)}`);
+      if (verdict.blocked) throw new OmniError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: ${String(verdict.reason)}`);
       signal.throwIfAborted();
       response = await PinnedFetch.run(current, {
         headers: { accept: 'text/html,application/json,text/plain,*/*' },
@@ -184,7 +184,7 @@ export class WebFetchTool {
     }
     // 结构不可达：do/while 至少执行一轮并赋值 response（失败在循环内抛错）。
     /* v8 ignore next 1 */
-    if (response === undefined) throw new OmniError(ErrorCode.UNKNOWN, `egress 拦截: 无响应`);
+    if (response === undefined) throw new OmniError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: 无响应`);
     const contentType = response.headers.get('content-type') ?? '';
     const read = await WebFetchTool.readBounded(response, maxBytes);
     const lower = contentType.toLowerCase();

@@ -246,7 +246,7 @@ export class DangerousCommands {
       (rule) => rule.all.length === 0 || rule.all.some((group) => group.length === 0),
     );
     if (hasEmptyGroup) {
-      throw new OmniError(ErrorCode.UNKNOWN, `危险命令表的 flagSets 存在空旗标组（fail-closed，拒绝加载）：${String(jsonPath)}`);
+      throw new OmniError(ErrorCode.CONFIG_ERROR, `危险命令表的 flagSets 存在空旗标组（fail-closed，拒绝加载）：${String(jsonPath)}`);
     }
     return parsed;
   }

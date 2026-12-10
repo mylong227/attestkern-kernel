@@ -79,7 +79,7 @@ export class SdkClient {
       }
     });
     if (response.error !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `RPC 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
+      throw new OmniError(ErrorCode.NETWORK_ERROR, `RPC 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
     }
     return response.result as T;
   }

@@ -88,7 +88,7 @@ export class ConfigFileCodec {
         const allowed = new Set<string>(CONFIG_FILE_GROUPS[key as ConfigFileGroup]);
         for (const [field, fieldValue] of Object.entries(value as Record<string, unknown>)) {
           if (!allowed.has(field)) {
-            throw new OmniError(ErrorCode.UNKNOWN, `${source}: 配置段 "${key}" 含未知键 "${field}"`);
+            throw new OmniError(ErrorCode.CONFIG_ERROR, `${source}: 配置段 "${key}" 含未知键 "${field}"`);
           }
           flat[field] = fieldValue;
         }
@@ -100,9 +100,9 @@ export class ConfigFileCodec {
         continue;
       }
       if (GROUP_NAMES.has(key)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `${source}: 配置段 "${key}" 必须是对象`);
+        throw new OmniError(ErrorCode.CONFIG_ERROR, `${source}: 配置段 "${key}" 必须是对象`);
       }
-      throw new OmniError(ErrorCode.UNKNOWN, `${source}: 未知配置键 "${key}"（旧扁平键或拼写错误）`);
+      throw new OmniError(ErrorCode.CONFIG_ERROR, `${source}: 未知配置键 "${key}"（旧扁平键或拼写错误）`);
     }
     if (hasFlat && hasGroup) {
       throw new OmniError(ErrorCode.INTERNAL_ERROR, `${source}: 不能混用旧扁平键与嵌套配置段；请统一为嵌套写法`);

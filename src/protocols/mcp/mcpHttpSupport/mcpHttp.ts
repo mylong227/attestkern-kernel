@@ -64,12 +64,12 @@ export class McpHttp {
    * @throws Error host/port/path/上限非法时抛出。
    */
   public static normalizeHttpConfig(config: McpHttpServerConfig): NormalizedHttpConfig {
-    if (config.host.trim() === '') throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer 需要非空 host`);
+    if (config.host.trim() === '') throw new OmniError(ErrorCode.INVALID_ARGUMENT, `McpHttpServer 需要非空 host`);
     if (!Number.isInteger(config.port) || config.port < 0 || config.port > 65535) {
-      throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer 端口必须是 0..65535 的整数（当前 ${String(config.port)}）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `McpHttpServer 端口必须是 0..65535 的整数（当前 ${String(config.port)}）`);
     }
     const path = config.path ?? McpHttp.DEFAULT_PATH;
-    if (!path.startsWith('/')) throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer 路径必须以 / 开头（当前 ${String(path)}）`);
+    if (!path.startsWith('/')) throw new OmniError(ErrorCode.INVALID_ARGUMENT, `McpHttpServer 路径必须以 / 开头（当前 ${String(path)}）`);
     const bodyLimitBytes = config.bodyLimitBytes ?? McpHttp.DEFAULT_BODY_LIMIT_BYTES;
     if (!Number.isInteger(bodyLimitBytes) || bodyLimitBytes < 1) {
       throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `McpHttpServer bodyLimitBytes 必须是正整数`);
@@ -392,7 +392,7 @@ export class McpHttp {
   public static listenAddressOf(server: Server, host: string): McpHttpListenAddress {
     const address = server.address();
     if (address === null || typeof address === 'string') {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP HTTP 服务器未监听 TCP 端口（address 为空或为 pipe 路径）`);
+      throw new OmniError(ErrorCode.NOT_READY, `MCP HTTP 服务器未监听 TCP 端口（address 为空或为 pipe 路径）`);
     }
     return { host, port: address.port };
   }

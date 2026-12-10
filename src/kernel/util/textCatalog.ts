@@ -43,7 +43,7 @@ export class TextCatalog {
     }
     const raw = builtinDefaults.json(name);
     if (!shape(raw)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         BootstrapTexts.get('textCatalog.shapeMismatch', { name, hint }),
       );
     }

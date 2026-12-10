@@ -17,7 +17,7 @@ export class LongTaskVerify {
     verifierPath?: string | undefined,
   ): Promise<LongTaskVerifyResult> {
     if (verifierPath !== undefined && spec.verifyCommand.trim() !== 'node verify.mjs') {
-      throw new OmniError(ErrorCode.UNKNOWN, '独立评分文件需要任务声明 node verify.mjs');
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, '独立评分文件需要任务声明 node verify.mjs');
     }
     const outcome = await VerifyCommandRunner.run(
       verifierPath === undefined ? spec.verifyCommand : process.execPath,

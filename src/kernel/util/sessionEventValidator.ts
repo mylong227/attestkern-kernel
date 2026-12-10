@@ -25,12 +25,12 @@ export class SessionEventValidator {
     const ids = new Set<string>();
     const sequences = new Map<string, number>();
     for (const event of events) {
-      if (ids.has(event.id)) throw new OmniError(ErrorCode.UNKNOWN, '会话存档含重复事件标识');
+      if (ids.has(event.id)) throw new OmniError(ErrorCode.STORAGE_CORRUPT, '会话存档含重复事件标识');
       ids.add(event.id);
       if (event.seq === undefined) continue;
       const previous = sequences.get(event.sessionId);
       if (previous !== undefined && event.seq !== previous + 1) {
-        throw new OmniError(ErrorCode.UNKNOWN, '会话存档事件序号不连续');
+        throw new OmniError(ErrorCode.STORAGE_CORRUPT, '会话存档事件序号不连续');
       }
       sequences.set(event.sessionId, event.seq);
     }

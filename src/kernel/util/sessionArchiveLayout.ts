@@ -203,7 +203,7 @@ export class SessionArchiveLayout {
       return; // 个别平台/网络盘不支持 statfs ⇒ 不阻断（真正的校验在复制之后）
     }
     if (Number.isFinite(free) && free < size) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
         `跨分区搬运用空间不足：目标分区剩余 ${String(free)} 字节 < 需要 ${String(size)} 字节（源文件保留，可先清理归档目录）`,
       );
     }

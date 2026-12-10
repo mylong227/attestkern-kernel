@@ -177,7 +177,7 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
     }
     const name = CapabilityRegistry.nameOf(record.asset);
     if (this.records.has(name)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `资产重复入册: ${String(name)}`);
+      throw new OmniError(ErrorCode.CONFLICT, `资产重复入册: ${String(name)}`);
     }
     if (record.schemaKind === 'skill' && this.skills.get(name) === undefined) {
       this.skills.register(record.asset as Skill);
@@ -238,7 +238,7 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
     }
     const next = CapabilityRegistry.applyPatch(current, patch);
     if (this.ledger === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `治理变更被拒（无台账不生效）: ${String(name)}`);
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, `治理变更被拒（无台账不生效）: ${String(name)}`);
     }
     const seq = this.ledger.append({
       name,

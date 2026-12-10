@@ -109,7 +109,7 @@ export class ModelResponseFormats {
    */
   private static assertOpenAiName(name: string): void {
     if (!OPENAI_FORMAT_NAME.test(name)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         `结构化输出的 name 不合规: ${String(JSON.stringify(name))}（OpenAI 要求 ^[a-zA-Z0-9_-]{1,64}$）`,
       );
     }

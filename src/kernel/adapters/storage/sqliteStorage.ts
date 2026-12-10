@@ -215,7 +215,7 @@ export class SqliteStorage implements StoragePort {
       }
       return mod.DatabaseSync;
     } catch {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.STORAGE_CORRUPT, 
         `SqliteStorage 需要 node:sqlite 内置模块（Node 22+）。` +
           `当前 Node 版本不可用；请改用 --storage jsonl 或升级 Node。`,
       );

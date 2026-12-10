@@ -456,7 +456,7 @@ export class PatchCandidatesTool {
     for (const [target, content] of deps.candidate.originals) {
       const lease = deps.leases.get(resolve(deps.root, target));
       try {
-        if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `目标未持锁: ${String(target)}`);
+        if (lease === undefined) throw new OmniError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);
         const archive = await this.archiveIfTouched(deps.root, deps.candidate, { name: target, lease });
         if (archive !== undefined) archived.push(archive);
         if (content === undefined) await lease.remove(); else await lease.write(content);
@@ -533,9 +533,9 @@ export class PatchCandidatesTool {
             const lease = leases.get(resolve(root, target));
             // 路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
             /* v8 ignore next 1 */
-            if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `目标未持锁: ${String(target)}`);
+            if (lease === undefined) throw new OmniError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);
             if (!PatchCandidatesTool.isOriginal(chosen, target, await lease.read())) {
-              throw new OmniError(ErrorCode.UNKNOWN, `目标 ${String(target)} 在候选验证期间被其他会话修改，已放弃写回`);
+              throw new OmniError(ErrorCode.CONFLICT, `目标 ${String(target)} 在候选验证期间被其他会话修改，已放弃写回`);
             }
           }
           try {
@@ -543,7 +543,7 @@ export class PatchCandidatesTool {
               const lease = leases.get(resolve(root, target));
               // 路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
               /* v8 ignore next 1 */
-              if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `目标未持锁: ${String(target)}`);
+              if (lease === undefined) throw new OmniError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);
               await lease.backup();
               await lease.write(content);
             }

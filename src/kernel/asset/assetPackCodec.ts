@@ -200,7 +200,7 @@ export class AssetPackCodec {
    */
   private static asManifest(value: unknown): AssetPackManifest {
     if (typeof value !== 'object' || value === null) {
-      throw new OmniError(ErrorCode.UNKNOWN, `资产包清单必须是对象`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `资产包清单必须是对象`);
     }
     const record = value as Partial<AssetPackManifest>;
     if (record.format !== FORMAT) {

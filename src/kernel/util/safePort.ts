@@ -50,7 +50,7 @@ export class SafePort {
       const port = await SafePort.probe(host);
       if (port > 0 && !SafePort.isBlocked(port)) return port;
     }
-    throw new OmniError(ErrorCode.UNKNOWN, 'SAFE_PORT_UNAVAILABLE');
+    throw new OmniError(ErrorCode.NOT_READY, 'SAFE_PORT_UNAVAILABLE');
   }
 
   /**

@@ -221,7 +221,7 @@ export class PluginManager {
       // 白名单缺省拒绝）；方法名与宿主保留集/其他插件冲突即抛错（插件加载失败，宿主不受影响）。
       registerRpc: (method, handler) => {
         if (!(plugin.meta.permissions ?? []).includes('rpc.register')) {
-          throw new OmniError(ErrorCode.UNKNOWN, 
+          throw new OmniError(ErrorCode.CONFLICT, 
             `插件 "${String(plugin.meta.name)}" 调用了 registerRpc("${String(method)}") 但未声明 'rpc.register' 权限`,
           );
         }
@@ -231,7 +231,7 @@ export class PluginManager {
         }
         const existing = this.pluginRpc.get(method);
         if (existing !== undefined) {
-          throw new OmniError(ErrorCode.UNKNOWN, 
+          throw new OmniError(ErrorCode.CONFLICT, 
             `插件 "${String(plugin.meta.name)}" 的 RPC 方法 "${String(method)}" 已被插件 "${String(existing.plugin)}" 注册`,
           );
         }

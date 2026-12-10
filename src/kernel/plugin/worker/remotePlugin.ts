@@ -77,7 +77,7 @@ export class RemotePlugin implements Plugin {
     const requireSandbox =
       this.options.requireOsSandbox ?? KernelEnv.raw(ENV.pluginRequireOsSandbox) !== '0';
     if (requireSandbox && sandbox?.wrapArgv === undefined && sandbox?.wrapCommand === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         'SANDBOX_UNAVAILABLE: ' + `远程插件必须配置 OS 沙箱（wrapArgv/wrapCommand）；` +
           `请选择 wsl-bwrap / container 沙箱，或显式设置 OMNI_PLUGIN_REQUIRE_OS_SANDBOX=0。`,
       );
@@ -230,7 +230,7 @@ export class RemotePlugin implements Plugin {
    */
   private async ensureRestarted(): Promise<void> {
     if (this.stopping) {
-      throw new OmniError(ErrorCode.UNKNOWN, `插件正在停机，拒绝重启`);
+      throw new OmniError(ErrorCode.CONFLICT, `插件正在停机，拒绝重启`);
     }
     if (this.restarting !== undefined) {
       return this.restarting;

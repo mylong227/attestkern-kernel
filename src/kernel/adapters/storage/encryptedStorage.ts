@@ -44,7 +44,7 @@ export class EncryptedStorage implements StoragePort {
   public async append(sessionId: string, events: readonly SessionEvent[], fromCount: number): Promise<void> {
     const runLocked = this.withSessionLock;
     if (!this.atomicAppend || this.storage.append === undefined || runLocked === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, '加密存储追加需要原子追加和会话独占锁');
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, '加密存储追加需要原子追加和会话独占锁');
     }
     await runLocked(sessionId, async () => {
       const prefix = await this.storage.load(sessionId);
@@ -75,7 +75,7 @@ export class EncryptedStorage implements StoragePort {
     if (event.sessionId !== sessionId) throw new OmniError(ErrorCode.INTERNAL_ERROR, "加密事件会话归属不符");
     if (!EncryptedStorage.envelope(event.payload)) {
       if (this.allowLegacyPlaintext) return event;
-      throw new OmniError(ErrorCode.UNKNOWN, '加密存储遇到明文事件，需要显式启用旧数据迁移');
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, '加密存储遇到明文事件，需要显式启用旧数据迁移');
     }
     const decoded: unknown = JSON.parse(this.codec.decode(event.payload.ciphertext));
     if (!SessionEventValidator.isEvent(decoded) || decoded.id !== event.id ||

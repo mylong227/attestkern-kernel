@@ -119,7 +119,7 @@ export class McpHttpServer {
    */
   public async listen(): Promise<McpHttpListenAddress> {
     if (!ServerAuthGuard.isLoopback(this.config.host) && this.authorize === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, '非回环 MCP 服务需要配置 authorize');
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, '非回环 MCP 服务需要配置 authorize');
     }
     ServerAuthGuard.assertBindSafe(this.config.host, this.config.token || undefined);
     if (this.http.listening) {

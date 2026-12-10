@@ -86,7 +86,7 @@ export class GeminiModel implements ModelPort {
     );
     const apiKey = (config.apiKey ?? '').trim() || envKey || '';
     if (apiKey === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NETWORK_ERROR, 
         `Gemini 适配器需要 API Key：请设置 GEMINI_API_KEY 或 GOOGLE_API_KEY 环境变量，` +
           `或通过 --api-key / omniharness.json 的 apiKey 传入（fail-closed，不会发出无凭据请求）`,
       );

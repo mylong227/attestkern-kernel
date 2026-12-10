@@ -106,7 +106,7 @@ export class GraphStore {
       throw new OmniError(ErrorCode.INVALID_ARGUMENT, `图定义缺少 name（保存的图必须有可读名）`);
     }
     if (!Array.isArray(def.steps) || def.steps.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `图定义至少需要一个步骤`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `图定义至少需要一个步骤`);
     }
     // 结构性预检（2026-09-26 审计 F17）：原先只校验 name 与「steps 非空」，环 / 悬空依赖 /
     // 重复 id 都能存盘，直到 `graph.run` 才以「存在环」这类误导性错误爆出——而那一刻用户已经
@@ -114,7 +114,7 @@ export class GraphStore {
     WorkflowRunner.computeLevels(def.steps);
     const id = GraphStore.sanitize(def.name);
     if (id.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `name 归一化后为空，请使用字母/数字/下划线/连字符`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `name 归一化后为空，请使用字母/数字/下划线/连字符`);
     }
     writeFileSync(join(this.dir(), `${id}.json`), JSON.stringify(def, null, 2) + '\n', 'utf8');
     return id;

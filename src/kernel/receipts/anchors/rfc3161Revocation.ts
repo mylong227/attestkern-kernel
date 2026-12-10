@@ -88,7 +88,7 @@ export class Rfc3161Revocation {
       const der = Rfc3161Revocation.decode(value);
       const list = DerElement.parseSingle(der, 'CertificateList');
       DerElement.expect(list, 0x30, 'CertificateList');
-      if (list.children.length < 3) throw new OmniError(ErrorCode.UNKNOWN, `CertificateList 字段不足`);
+      if (list.children.length < 3) throw new OmniError(ErrorCode.VERIFICATION_FAILED, `CertificateList 字段不足`);
       const tbs = DerElement.expect(list.children[0], 0x30, 'tbsCertList');
       const signatureAlgorithm = DerElement.expect(
         list.children[1],
@@ -274,7 +274,7 @@ export class Rfc3161Revocation {
    */
   private static bitStringOf(element: DerElement): Buffer {
     if (element.content.length < 2) {
-      throw new OmniError(ErrorCode.UNKNOWN, `期望非空 BIT STRING`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `期望非空 BIT STRING`);
     }
     return element.content.subarray(1);
   }
@@ -316,7 +316,7 @@ export class Rfc3161Revocation {
     const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.(\d{1,3}))?Z$/u.exec(text);
     // element.time() 已按同一形态校验（UTCTime 归一 / GeneralizedTime 原样），此处恒命中。
     /* v8 ignore next 1 */
-    if (match === null) throw new OmniError(ErrorCode.UNKNOWN, `TIME 格式不受支持：${String(text)}`);
+    if (match === null) throw new OmniError(ErrorCode.VERIFICATION_FAILED, `TIME 格式不受支持：${String(text)}`);
     const millis = match[7] === undefined ? 0 : Number(match[7].padEnd(3, '0'));
     return new Date(
       Date.UTC(

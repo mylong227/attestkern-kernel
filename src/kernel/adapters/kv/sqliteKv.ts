@@ -64,7 +64,7 @@ export class SqliteKv implements KvPort {
       }
       return mod.DatabaseSync;
     } catch {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.STORAGE_CORRUPT, 
         `SqliteKv 需要 node:sqlite 内置模块（Node 22+）。` +
           `当前 Node 版本不可用；请改用 json-file 后端或升级 Node。`,
       );

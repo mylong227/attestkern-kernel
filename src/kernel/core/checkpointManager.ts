@@ -116,7 +116,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     const target = resolve(join(base, sessionId, `${label}.files.json`));
     // 双保险：即便白名单未来被放宽，也断言最终路径仍在 base 之内（防「词法在内、真实在外」）。
     if (target !== base && !target.startsWith(base + sep)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `检查点路径越界：${String(target)}`);
+      throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `检查点路径越界：${String(target)}`);
     }
     return target;
   }
@@ -321,7 +321,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     }
     const index = await this.loadIndex(sessionId);
     if (index.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `无可用检查点`);
+      throw new OmniError(ErrorCode.NOT_FOUND, `无可用检查点`);
     }
     let target: CheckpointMeta;
     if (label === undefined) {
@@ -329,7 +329,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     } else {
       const found = index.find((m) => m.label === label);
       if (found === undefined) {
-        throw new OmniError(ErrorCode.UNKNOWN, `无可用检查点: ${String(label)}`);
+        throw new OmniError(ErrorCode.NOT_FOUND, `无可用检查点: ${String(label)}`);
       }
       target = found;
     }

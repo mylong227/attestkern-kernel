@@ -90,7 +90,7 @@ export class ConfigFile {
       const raw = TextBom.strip(readFileSync(filePath, 'utf8'));
       const parsed: unknown = JSON.parse(raw);
       if (typeof parsed !== 'object' || parsed === null) {
-        throw new OmniError(ErrorCode.UNKNOWN, '顶层应为对象');
+        throw new OmniError(ErrorCode.CONFIG_ERROR, '顶层应为对象');
       }
       const flat = ConfigFileCodec.flatten(parsed as Record<string, unknown>, String(filePath));
       return DpapiConfig.open(flat);

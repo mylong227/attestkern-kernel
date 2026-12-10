@@ -36,7 +36,7 @@ export class OAuthEndpointGuard {
     if (url.protocol === 'http:' && OAuthEndpointGuard.isLoopback(url.hostname)) {
       return;
     }
-    throw new OmniError(ErrorCode.UNKNOWN, 
+    throw new OmniError(ErrorCode.EGRESS_BLOCKED, 
       `${String(label)} 必须使用 https（凭据/授权码不得明文出网）: ${String(url.origin)}`,
     );
   }

@@ -57,7 +57,7 @@ export class OmniCliLocator {
   public static locate(): string {
     const found = OmniCliLocator.tryLocate();
     if (found !== undefined) return found;
-    throw new OmniError(ErrorCode.UNKNOWN, 
+    throw new OmniError(ErrorCode.NOT_CONFIGURED, 
       `windows-native 需要 omni-cli 二进制（原生写隔离启动器）：` +
         `请运行 npm run native:build，` +
         `或设置 OMNI_CLI_BIN 指向已安装的 omni-cli`,

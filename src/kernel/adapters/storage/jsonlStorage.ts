@@ -140,7 +140,7 @@ export class JsonlStorage implements StoragePort {
           // 平台/竞态边界，单测无法稳定构造，故在此显式标注为不可覆盖的完整性兜底。
           /* v8 ignore next 3 */
           if (result.bytesWritten !== Buffer.byteLength(text, 'utf8')) {
-            throw new OmniError(ErrorCode.UNKNOWN, 'JSONL 事件未完整写入');
+            throw new OmniError(ErrorCode.STORAGE_CORRUPT, 'JSONL 事件未完整写入');
           }
           await handle.datasync();
         }

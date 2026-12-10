@@ -41,7 +41,7 @@ export class CapabilitySchemaRegistry implements CapabilitySchemaRegistryPort {
   public schemaOf(kind: string): CapabilitySchema {
     const schema = this.schemas.get(kind);
     if (schema === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `资产类型未注册: ${String(kind)}（先 register 类型描述符，再入库该类型资产）`);
+      throw new OmniError(ErrorCode.NOT_FOUND, `资产类型未注册: ${String(kind)}（先 register 类型描述符，再入库该类型资产）`);
     }
     return schema;
   }

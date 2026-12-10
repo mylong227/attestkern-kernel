@@ -51,7 +51,7 @@ export class SkillMdCodec {
     const name = (fields.get('name') ?? fallbackName ?? '').trim();
     const description = (fields.get('description') ?? '').trim();
     if (name === '' || description === '' || body === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `SKILL.md 需要非空 name/description 与正文 instructions`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `SKILL.md 需要非空 name/description 与正文 instructions`);
     }
     const tags = SkillMdCodec.tagsOf(fields.get('tags'));
     const resources = SkillMdCodec.tagsOf(fields.get('resources'));

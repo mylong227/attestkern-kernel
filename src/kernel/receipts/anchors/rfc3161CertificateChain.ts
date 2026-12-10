@@ -210,7 +210,7 @@ export class Rfc3161CertificateChain {
    * @returns 解析结果。
    */
   private static parsePem(pem: string, label: string): ParsedCertificate {
-    if (pem.trim() === '') throw new OmniError(ErrorCode.UNKNOWN, `${String(label)} PEM 为空`);
+    if (pem.trim() === '') throw new OmniError(ErrorCode.VERIFICATION_FAILED, `${String(label)} PEM 为空`);
     const certificate = new X509Certificate(pem);
     const der = certificate.raw;
     return {

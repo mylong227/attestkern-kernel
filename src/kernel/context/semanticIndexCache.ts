@@ -123,7 +123,7 @@ export class SemanticIndexCache {
     this.evictIfNeeded();
     const built = await promise;
     if (built === null) {
-      throw new OmniError(ErrorCode.UNKNOWN, 'semantic index build failed');
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 'semantic index build failed');
     }
     return built;
   }

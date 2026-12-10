@@ -136,7 +136,7 @@ export class CorpusWalker {
       );
     }
     if (!rootStat.isDirectory()) {
-      throw new OmniError(ErrorCode.UNKNOWN, `语料根不是目录：${String(root)}`);
+      throw new OmniError(ErrorCode.NOT_FOUND, `语料根不是目录：${String(root)}`);
     }
   }
 

@@ -63,7 +63,7 @@ export class AcpQuestionUplink {
       const prefix = answers.length > 0
         ? `已收到前 ${String(answers.length)} 题回答：${JSON.stringify(answers)}；`
         : '';
-      throw new OmniError(ErrorCode.UNKNOWN, `${prefix}${error instanceof Error ? error.message : String(error)}`);
+      throw new OmniError(ErrorCode.NETWORK_ERROR, `${prefix}${error instanceof Error ? error.message : String(error)}`);
     }
     return answers;
   }

@@ -160,12 +160,12 @@ export class SsrfGuard {
       throw new OmniError(ErrorCode.INVALID_ARGUMENT, `SSRF 拦截: 非法 URL（${String(rawUrl)}）`);
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      throw new OmniError(ErrorCode.UNKNOWN, `SSRF 拦截: 非 HTTP(S) 协议（${String(url.protocol)}）`);
+      throw new OmniError(ErrorCode.EGRESS_BLOCKED, `SSRF 拦截: 非 HTTP(S) 协议（${String(url.protocol)}）`);
     }
 
     const verdict = this.inspectHost(url.hostname, options);
     if (verdict.blocked) {
-      throw new OmniError(ErrorCode.UNKNOWN, `SSRF 拦截: ${String(verdict.reason)}`);
+      throw new OmniError(ErrorCode.EGRESS_BLOCKED, `SSRF 拦截: ${String(verdict.reason)}`);
     }
 
     if (options.resolveDns === true && isIP(url.hostname) === 0) {
@@ -174,7 +174,7 @@ export class SsrfGuard {
         for (const entry of resolved) {
           const hostVerdict = this.inspectHost(entry.address, options);
           if (hostVerdict.blocked) {
-            throw new OmniError(ErrorCode.UNKNOWN, 
+            throw new OmniError(ErrorCode.EGRESS_BLOCKED, 
               `SSRF 拦截: ${String(url.hostname)} 解析到 ${String(entry.address)}（${String(hostVerdict.reason)}）`,
             );
           }

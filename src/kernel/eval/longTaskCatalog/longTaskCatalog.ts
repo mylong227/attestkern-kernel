@@ -105,7 +105,7 @@ export class LongTaskCatalog {
       .filter((name) => name.endsWith('.json'))
       .sort();
     if (files.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `任务目录没有 JSON：${String(dir)}`);
+      throw new OmniError(ErrorCode.NOT_FOUND, `任务目录没有 JSON：${String(dir)}`);
     }
     const specs: LongTaskSpec[] = [];
     const errors: string[] = [];
