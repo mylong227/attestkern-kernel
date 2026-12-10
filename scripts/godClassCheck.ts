@@ -17,12 +17,15 @@ interface ClassRow {
   readonly name: string;
   readonly lines: number;
   readonly methods: number;
+  /** 类内最长单方法行数（B4：`assemble`/`run` 203/176 行的超长方法棘轮口径）。 */
+  readonly maxMethodLines: number;
 }
 
 /** 基线。 */
 interface Budget {
   readonly maxLines: number;
   readonly maxMethods: number;
+  readonly maxMethodLines: number;
 }
 
 /** 上帝类门禁（纯静态类）。 */
@@ -41,13 +44,19 @@ export class GodClassCheck {
         if (ts.isClassDeclaration(node) && node.name !== undefined) {
           const start = source.getLineAndCharacterOfPosition(node.getStart(source)).line;
           const end = source.getLineAndCharacterOfPosition(node.getEnd()).line;
+          const methodLines = node.members
+            .filter((member) => ts.isMethodDeclaration(member) || ts.isConstructorDeclaration(member))
+            .map((member) => {
+              const mStart = source.getLineAndCharacterOfPosition(member.getStart(source)).line;
+              const mEnd = source.getLineAndCharacterOfPosition(member.getEnd()).line;
+              return mEnd - mStart + 1;
+            });
           rows.push({
             file: relative(resolve(root), absolute).split('\\').join('/'),
             name: node.name.text,
             lines: end - start + 1,
-            methods: node.members.filter(
-              (member) => ts.isMethodDeclaration(member) || ts.isConstructorDeclaration(member),
-            ).length,
+            methods: methodLines.length,
+            maxMethodLines: methodLines.length > 0 ? Math.max(...methodLines) : 0,
           });
         }
         ts.forEachChild(node, visit);
@@ -62,10 +71,11 @@ export class GodClassCheck {
     const path = join(resolve(root), GodClassCheck.BUDGET_PATH);
     if (!existsSync(path)) throw new Error(`缺少 ${GodClassCheck.BUDGET_PATH}`);
     const raw = JSON.parse(readFileSync(path, 'utf8')) as Partial<Budget>;
-    if (typeof raw.maxLines !== 'number' || typeof raw.maxMethods !== 'number') {
-      throw new Error(`${GodClassCheck.BUDGET_PATH} 需要 maxLines / maxMethods`);
+    if (typeof raw.maxLines !== 'number' || typeof raw.maxMethods !== 'number' ||
+        typeof raw.maxMethodLines !== 'number') {
+      throw new Error(`${GodClassCheck.BUDGET_PATH} 需要 maxLines / maxMethods / maxMethodLines`);
     }
-    return { maxLines: raw.maxLines, maxMethods: raw.maxMethods };
+    return { maxLines: raw.maxLines, maxMethods: raw.maxMethods, maxMethodLines: raw.maxMethodLines };
   }
 
   /** CLI：超基线即 exit 1；`--update` 只用实测下调基线。 */
@@ -81,34 +91,39 @@ export class GodClassCheck {
       const current = GodClassCheck.budgetOf(root);
       const actualLines = Math.max(...rows.map((row) => row.lines));
       const actualMethods = Math.max(...rows.map((row) => row.methods));
-      if (actualLines > current.maxLines || actualMethods > current.maxMethods) {
+      const actualMethodLines = Math.max(...rows.map((row) => row.maxMethodLines));
+      if (actualLines > current.maxLines || actualMethods > current.maxMethods ||
+          actualMethodLines > current.maxMethodLines) {
         console.error(
           `[god:check] 基线只降不升：实测 ${String(actualLines)} 行 / ${String(actualMethods)} 方法` +
-            ` 高于基线 ${String(current.maxLines)} / ${String(current.maxMethods)}（先拆类，不能用 --update 抬高）`,
+            ` / 最长方法 ${String(actualMethodLines)} 行` +
+            ` 高于基线 ${String(current.maxLines)} / ${String(current.maxMethods)} / ${String(current.maxMethodLines)}（先拆类/拆方法，不能用 --update 抬高）`,
         );
         return 1;
       }
       writeFileSync(
         join(root, GodClassCheck.BUDGET_PATH),
-        `${JSON.stringify({ maxLines: actualLines, maxMethods: actualMethods }, null, 2)}\n`,
+        `${JSON.stringify({ maxLines: actualLines, maxMethods: actualMethods, maxMethodLines: actualMethodLines }, null, 2)}\n`,
       );
       console.log(
-        `[god:check] 基线已下调：maxLines=${String(actualLines)} maxMethods=${String(actualMethods)}`,
+        `[god:check] 基线已下调：maxLines=${String(actualLines)} maxMethods=${String(actualMethods)} maxMethodLines=${String(actualMethodLines)}`,
       );
       return 0;
     }
     const budget = GodClassCheck.budgetOf(root);
-    const hits = rows.filter((row) => row.lines > budget.maxLines || row.methods > budget.maxMethods);
+    const hits = rows.filter(
+      (row) => row.lines > budget.maxLines || row.methods > budget.maxMethods || row.maxMethodLines > budget.maxMethodLines,
+    );
     for (const row of hits.slice(0, 10)) {
-      console.error(`  - ${row.file} ${row.name}: ${String(row.lines)} 行 / ${String(row.methods)} 方法`);
+      console.error(`  - ${row.file} ${row.name}: ${String(row.lines)} 行 / ${String(row.methods)} 方法 / 最长方法 ${String(row.maxMethodLines)} 行`);
     }
     if (hits.length > 0) {
-      console.error(`[god:check] 失败 —— ${String(hits.length)} 个类超基线（拆类后跑 --update 下调）`);
+      console.error(`[god:check] 失败 —— ${String(hits.length)} 个类超基线（拆类/拆方法后跑 --update 下调）`);
       return 1;
     }
     console.log(
       `[god:check] OK —— ${String(rows.length)} 个类，最大 ${String(rows[0]?.lines ?? 0)} 行 / ` +
-        `${String(Math.max(...rows.map((row) => row.methods)))} 方法（基线只降不升）`,
+        `${String(Math.max(...rows.map((row) => row.methods)))} 方法 / 最长方法 ${String(Math.max(...rows.map((row) => row.maxMethodLines)))} 行（基线只降不升）`,
     );
     return 0;
   }

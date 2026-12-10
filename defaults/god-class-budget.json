@@ -1,4 +1,5 @@
 {
-  "maxLines": 701,
-  "maxMethods": 24
+  "maxLines": 700,
+  "maxMethods": 24,
+  "maxMethodLines": 189
 }

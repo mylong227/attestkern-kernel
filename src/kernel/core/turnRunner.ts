@@ -318,13 +318,38 @@ export class TurnRunner {
       const outcome = await this.closeSuspended(context.sessionId, steps, claim.verificationState, takeSuspension()!.pendingRequest);
       await this.captureWorkflow(workflow.task, workflow.start, outcome);
       return outcome;
-    }
+    }    return this.finalizeTurn({
+      sessionId: context.sessionId,
+      steps,
+      converged,
+      aborted,
+      claim,
+      stopReason,
+      workflow,
+    });
+  }
+
+  /**
+   * 回合收尾（B4 类内收敛，自 run 尾段抽出）：兜底总结 → 引用补检 → closer.close → workflow 沉淀。
+   * 挂起路径不走这里（closeSuspended 直接收尾——不生成兜底总结、不判引用）。
+   * @param input 回合收尾输入（会话/步数/收敛与中止标记/判定状态/停止原因/workflow 锚点）。
+   * @returns 回合结果。
+   */
+  private async finalizeTurn(input: {
+    readonly sessionId: string;
+    readonly steps: number;
+    readonly converged: boolean;
+    readonly aborted: boolean;
+    readonly claim: CompletionClaim;
+    readonly stopReason: string | undefined;
+    readonly workflow: { readonly task?: string; readonly start: number };
+  }): Promise<TurnOutcome> {
     // while 条件失败退出（无 break）= 显式步数上限耗尽（P3：与预算/失控/空转同属结构化停止原因）。
-    stopReason ??= TurnStopReason.maxSteps;
+    const stopReason = input.stopReason ?? TurnStopReason.maxSteps;
     // 中断后生成交接；自然收敛时复用结论，不增加模型调用。
     let finalText: string | undefined;
     try {
-      finalText = await this.finalTextOf(converged);
+      finalText = await this.finalTextOf(input.converged);
     } finally {
       // M92 二轮 P2-1：finalize 兜底请求（含两段式回退）的读数经闸门补捕获——
       // finalize 完成后已写 lastContext/lastUsage/gap（completedRequests 推进）；
@@ -334,30 +359,30 @@ export class TurnRunner {
     // R10/A2（review P1）：兜底总结（步数耗尽 / 空转 / 失控）不经过
     // `CompletionJudge.handleClaim`，引用检查要在这里补一次：有文件写类成功 + 文本零引用
     // ⇒ unverified。只从 `not-run` 升级，不覆盖既有的 failed/gated 结论。
-    if (finalText !== undefined && finalText.trim() !== '' && claim.verificationState === 'not-run') {
+    if (finalText !== undefined && finalText.trim() !== '' && input.claim.verificationState === 'not-run') {
       const verdict = EvidenceLedger.citationVerdictOf(
         this.recorder.eventsSinceTurnStart(),
         finalText,
-        { workspaceChanged: (this.turnDiff?.changedCount(context.sessionId) ?? 0) > 0 },
+        { workspaceChanged: (this.turnDiff?.changedCount(input.sessionId) ?? 0) > 0 },
       );
       if (!verdict.ok) {
-        claim.verificationState = 'unverified';
+        input.claim.verificationState = 'unverified';
         log.warn('turn.citation.missing', { reason: verdict.reason ?? 'no-citation' });
       }
     }
     const outcome = await this.closer.close({
-      sessionId: context.sessionId,
-      steps,
+      sessionId: input.sessionId,
+      steps: input.steps,
       usageTokens: this.spentTokens,
-      aborted,
+      aborted: input.aborted,
       // 未自然收敛（预算/失控/空转/步数上限任一）都要如实上报"没做完"。
-      truncated: !converged,
+      truncated: !input.converged,
       finalText,
-      verificationState: claim.verificationState,
+      verificationState: input.claim.verificationState,
       // P3 可观测性：结构化停止原因（评测回执归因 agent-stopped 不再解析文本）。
       stopReason,
     });
-    await this.captureWorkflow(workflow.task, workflow.start, outcome);
+    await this.captureWorkflow(input.workflow.task, input.workflow.start, outcome);
     return outcome;
   }
 

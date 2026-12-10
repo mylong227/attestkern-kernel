@@ -197,22 +197,7 @@ export class AgentStepAssembler {
       ...(effectJournal !== undefined ? { effectJournal } : {}),
       ...(authorizationLedger !== undefined ? { authorizationLedger } : {}),
     });
-    const turnCostEnvelope =
-      sections.model.turnCostEnvelopeUsd !== undefined &&
-      sections.model.turnCostEnvelopeUsd > 0 &&
-      deps.runtime.budgetDegrade !== undefined
-        ? new TurnCostEnvelope(
-            deps.runtime.budgetDegrade,
-            sections.model.turnCostEnvelopeUsd,
-          )
-        : undefined;
-    const policy = TurnPolicy.of({
-      maxSteps: sections.tools.maxSteps,
-      tokenBudget: AgentLimits.tokenBudget(sections.model.turnTokenBudget),
-      softTokenBudget: AgentLimits.softTokenBudget(sections.model.turnTokenBudget),
-      loopGuard: LoopGuard.fromEnv(),
-      ...(turnCostEnvelope !== undefined ? { turnCostEnvelope } : {}),
-    });
+    const policy = AgentStepAssembler.buildPolicy(sections, deps);
     const services: TurnServices = {
       persister,
       ...(deps.runtime.turnDiff !== undefined ? { turnDiff: deps.runtime.turnDiff } : {}),
@@ -245,6 +230,35 @@ export class AgentStepAssembler {
       services,
       completion,
       steering: () => deps.steering.take(recorder.sessionId()),
+    });
+  }
+
+  /**
+   * 组装回合策略（B4 类内收敛，自 assemble 抽出）：成本信封解析 + TurnPolicy 构造。
+   * 纯数据推导，无副作用；抽出后 assemble 只做编排。
+   * @param sections 配置七分区视图。
+   * @param deps 装配依赖束（读 budgetDegrade）。
+   * @returns 生效的回合策略。
+   */
+  private static buildPolicy(
+    sections: ReturnType<typeof ConfigSections.view>,
+    deps: AgentStepAssemblerDeps,
+  ): TurnPolicy {
+    const turnCostEnvelope =
+      sections.model.turnCostEnvelopeUsd !== undefined &&
+      sections.model.turnCostEnvelopeUsd > 0 &&
+      deps.runtime.budgetDegrade !== undefined
+        ? new TurnCostEnvelope(
+            deps.runtime.budgetDegrade,
+            sections.model.turnCostEnvelopeUsd,
+          )
+        : undefined;
+    return TurnPolicy.of({
+      maxSteps: sections.tools.maxSteps,
+      tokenBudget: AgentLimits.tokenBudget(sections.model.turnTokenBudget),
+      softTokenBudget: AgentLimits.softTokenBudget(sections.model.turnTokenBudget),
+      loopGuard: LoopGuard.fromEnv(),
+      ...(turnCostEnvelope !== undefined ? { turnCostEnvelope } : {}),
     });
   }
 

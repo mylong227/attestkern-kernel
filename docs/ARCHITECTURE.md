@@ -165,9 +165,9 @@ R1–R5 的执行路径与边界：
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 17 | 861 | 1 | 282 |
+| entry | 17 | 866 | 1 | 286 |
 | contracts | 698 | 14,422 | 93 | 0 |
-| kernel | 1862 | 151,861 | 2134 | 321 |
+| kernel | 1862 | 151,900 | 2134 | 321 |
 | protocols | 218 | 13,330 | 129 | 67 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -187,5 +187,5 @@ R1–R5 的执行路径与边界：
 | `src/kernel/util/harnessTexts.ts` | 44 |
 | `src/kernel/protocolsSupport.ts` | 31 |
 | `src/kernel/receipts/jcs.ts` | 29 |
-| `src/protocols/mcp/mcpProtocol.ts` | 24 |
+| `src/protocols/mcp/mcpProtocol.ts` | 25 |
 <!-- arch:report:end -->
