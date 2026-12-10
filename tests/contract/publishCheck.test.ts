@@ -282,8 +282,7 @@ test('PublishCheck：HEAD 必须是 chore(release) 提交（R4 判据一：alpha
   }
 });
 
-test('PublishCheck：drift 棘轮必须绿（R4 判据二：带病发布兜底）', async () => {
-  const check = await loadCheck();
+test('PublishCheck：drift 棘轮必须绿（R4 判据二：带病发布兜底）', async () => {  const check = await loadCheck();
   const sha = 'a'.repeat(40);
   const fetchOk = fakeFetch(
     { status: 200, json: async () => ({ username: 'mylong227' }) },
@@ -337,5 +336,78 @@ test('PublishCheck：drift 棘轮必须绿（R4 判据二：带病发布兜底�
     assert.equal(result.facts.driftOk, null);
   } finally {
     rmSync(packaged, { recursive: true, force: true });
+  }
+});
+
+test('PublishCheck：dist-tag 一致性（S2：alpha tag 必须钉在当前 major.minor 线）', async () => {
+  const check = await loadCheck();
+  const sha = 'a'.repeat(40);
+  const fetchOk = fakeFetch(
+    { status: 200, json: async () => ({ username: 'mylong227' }) },
+    { status: 404, json: async () => ({}) },
+  );
+
+  // registry 文档带 dist-tags：声明 tag 指向当前版本线 ⇒ 绿。
+  const aligned = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(aligned, {
+      auth: AUTH,
+      fetchImpl: fakeFetch(
+        { status: 200, json: async () => ({ username: 'mylong227' }) },
+        {
+          status: 200,
+          json: async () => ({ versions: {}, 'dist-tags': { alpha: '0.1.0-alpha.18' } }),
+        },
+      ),
+    });
+    assert.equal(result.ok, true, `应通过：${result.problems.join(' / ')}`);
+    assert.deepEqual(result.facts.distTags, { alpha: '0.1.0-alpha.18' });
+  } finally {
+    rmSync(aligned, { recursive: true, force: true });
+  }
+
+  // tag 被挪到别的 major.minor 线 ⇒ 红（安装方按 tag 装到旧线）。
+  const driftedTag = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(driftedTag, {
+      auth: AUTH,
+      fetchImpl: fakeFetch(
+        { status: 200, json: async () => ({ username: 'mylong227' }) },
+        {
+          status: 200,
+          json: async () => ({ versions: {}, 'dist-tags': { alpha: '3.2.1' } }),
+        },
+      ),
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('dist-tags.alpha') && problem.includes('不在同一条')));
+  } finally {
+    rmSync(driftedTag, { recursive: true, force: true });
+  }
+
+  // tag 缺失 ⇒ 红。
+  const missingTag = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(missingTag, {
+      auth: AUTH,
+      fetchImpl: fakeFetch(
+        { status: 200, json: async () => ({ username: 'mylong227' }) },
+        { status: 200, json: async () => ({ versions: {}, 'dist-tags': { latest: '0.1.0-alpha.18' } }) },
+      ),
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('dist-tags 缺少')));
+  } finally {
+    rmSync(missingTag, { recursive: true, force: true });
+  }
+
+  // registry 404（首发布）/ offline ⇒ 跳过不红。
+  const firstPublish = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(firstPublish, { auth: AUTH, fetchImpl: fetchOk, git: gitAt(sha, sha) });
+    assert.equal(result.ok, true, `应通过：${result.problems.join(' / ')}`);
+    assert.equal(result.facts.distTags, null);
+  } finally {
+    rmSync(firstPublish, { recursive: true, force: true });
   }
 });

@@ -26,7 +26,7 @@ export class PublishCheck {
    * @param {FetchLike} [options.fetchImpl] 覆盖 fetch。
    * @param {(args: readonly string[]) => string} [options.git] 覆盖 git 执行（测试注入）。
    * @param {() => {ok: boolean, output: string}} [options.drift] 覆盖 drift 棘轮执行（测试注入）。
-   * @returns {Promise<{ok: boolean, problems: string[], facts: {name: string, version: string, whoami: string | null, published: string | null, head: string | null, tagCommit: string | null, headSubject: string | null, driftOk: boolean | null}}>} 结论。
+   * @returns {Promise<{ok: boolean, problems: string[], facts: {name: string, version: string, whoami: string | null, published: string | null, distTags: Record<string, string | {tag?: string, version?: string}> | null, head: string | null, tagCommit: string | null, headSubject: string | null, driftOk: boolean | null}}>} 结论。
    */
   static async evaluate(
     root: string,
@@ -131,21 +131,47 @@ export class PublishCheck {
     }
 
     let published = null;
+    let distTags = null;
     try {
       const encoded = encodeURIComponent(String(pkg.name)).replace('%40', '@');
       const response = await fetchImpl(`${auth.registry}/${encoded}`);
       if (response.status === 200) {
-        const body = (await response.json()) as { versions?: Record<string, unknown> };
+        const body = (await response.json()) as {
+          versions?: Record<string, unknown>;
+          'dist-tags'?: Record<string, string | { tag?: string; version?: string }>;
+        };
         const versions = body?.versions ?? {};
         if (Object.prototype.hasOwnProperty.call(versions, String(pkg.version))) {
           published = String(pkg.version);
         }
+        distTags = body?.['dist-tags'] ?? null;
       }
     } catch {
       // 离线只影响「是否已发布」的提示，不改变凭据结论。
     }
     if (published !== null) {
       problems.push(`registry 已存在 ${String(pkg.name)}@${String(pkg.version)}：再发布会冲突`);
+    }
+
+    // S2 dist-tag 一致性：publishConfig.tag 声明的 tag 在 registry 上必须指向本包的
+    // 当前主版本线（同 major.minor 前缀），否则「--tag alpha 发出去却有人装到旧 major」
+    // 或「tag 被手动挪走」两类漂移都查不到。registry 不可达/首发布时跳过（无事实可查）。
+    if (distTags !== null) {
+      const declaredTag = String(publishConfig.tag ?? 'alpha');
+      const entry = distTags[declaredTag];
+      const taggedVersion = typeof entry === 'string' ? entry : typeof entry?.version === 'string' ? entry.version : null;
+      if (taggedVersion === null) {
+        problems.push(`registry dist-tags 缺少「${declaredTag}」：安装方按 tag 装不到版本（检查发布命令是否带 --tag ${declaredTag}）`);
+      } else {
+        const versionLine = String(pkg.version).split('.').slice(0, 2).join('.');
+        const taggedLine = taggedVersion.replace(/^v/u, '').split('.').slice(0, 2).join('.');
+        if (taggedLine !== versionLine) {
+          problems.push(
+            `dist-tags.${declaredTag}（${taggedVersion}）与包版本 ${String(pkg.version)} 不在同一条 major.minor 线：` +
+              `先 npm dist-tag rm ${String(pkg.name)} ${declaredTag} 或把 tag 挪到当前版本线`,
+          );
+        }
+      }
     }
 
     return {
@@ -156,6 +182,7 @@ export class PublishCheck {
         version: String(pkg.version),
         whoami,
         published,
+        distTags,
         head,
         tagCommit,
         headSubject,
@@ -260,6 +287,11 @@ export class PublishCheck {
       console.log(`package：${result.facts.name}@${result.facts.version}`);
       console.log(`npm 身份：${result.facts.whoami ?? '（未认证）'}`);
       console.log(`registry 上该版本：${result.facts.published ?? '不存在（首发布）'}`);
+      const tags = result.facts.distTags;
+      if (tags !== null) {
+        const declaredTag = String((JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')).publishConfig ?? {}).tag ?? 'alpha');
+        console.log(`dist-tags.${declaredTag}：${String(tags[declaredTag] ?? '缺失')}`);
+      }
       if (result.facts.head !== null) {
         const head = String(result.facts.head).slice(0, 7);
         const tag = result.facts.tagCommit === null ? '缺失' : String(result.facts.tagCommit).slice(0, 7);
