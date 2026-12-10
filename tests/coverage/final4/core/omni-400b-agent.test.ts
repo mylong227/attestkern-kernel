@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { MockModel } from '../../../../src/kernel/adapters/model/mockModel.ts';
@@ -35,6 +36,7 @@ const agentOf = async (workspaceRoot: string, extra: Partial<OmniHarnessConfig> 
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     events: new SilentEventPort(),
     ...extra,
   });
@@ -119,6 +121,7 @@ test('持久化失败：persisted=false 且带回 persistenceError（不谎报�
       storage,
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       events: new SilentEventPort(),
     });
     const agent = new Agent(await Runtime.createRuntime(config));

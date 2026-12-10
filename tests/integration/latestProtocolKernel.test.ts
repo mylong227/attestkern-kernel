@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { OmniKernel } from '../../src/index.ts';
 import type { AgentResult, ModelPort, ModelOutput, ModelRequest, PendingRequest } from '../../src/contracts/public.ts';
 import { PassthroughSandbox, AutoApproval } from '../../src/adaptersPublic.ts';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
 import { MemoryStorage } from '../../src/adaptersPublic.ts';
 import type { A2aHttpServer, A2aAgentCard } from '../../src/protocolsPublic.ts';
@@ -17,7 +18,7 @@ const modelOf = (outputs: readonly ModelOutput[]): ModelPort => {
 };
 const create = async (model: ModelPort, config: Parameters<typeof OmniKernel.create>[0] = {}): Promise<OmniKernel> => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-latest-')); roots.push(workspaceRoot);
-  const kernel = await OmniKernel.create({ workspaceRoot, model, sandbox: new PassthroughSandbox(), approvals: new AutoApproval(), receipts: false, maxSteps: 8, ...config });
+  const kernel = await OmniKernel.create({ workspaceRoot, model, sandbox: new PassthroughSandbox(), approvals: new AutoApproval(), riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE, receipts: false, maxSteps: 8, ...config });
   kernels.push(kernel); return kernel;
 };
 const rpc = async (server: A2aHttpServer, method: string, params: Record<string, unknown> = {}, version: string | null = '1.0'): Promise<Record<string, unknown>> => {

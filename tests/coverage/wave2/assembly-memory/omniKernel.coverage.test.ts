@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { OmniKernel } from '../../../../src/kernel/bootstrap/omniKernel.ts';
 import type { OmniKernelParts } from '../../../../src/kernel/bootstrap/omniKernelTypes.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
@@ -115,6 +116,7 @@ const partsOf = (
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     tools: emptyTools,
   });
   const handles = overrides.handles ?? {};
@@ -456,6 +458,7 @@ test('真实装配：导出 AAT 与带 timeline 的审计包（成功路径）',
       storage: new MemoryStorage(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       workbench: false,
       receipts: { issuerId: 'h-omni-kernel' },
       maxSteps: 2,

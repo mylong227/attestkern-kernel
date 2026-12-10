@@ -85,6 +85,13 @@ export interface OmniHarnessConfig {
   readonly storage: StoragePort;
   readonly approvals?: ApprovalPort | undefined;
   /**
+   * 风险承认口令（S1，2026-12-10 审计；可选）：`AutoApproval` × `passthrough/policy` 沙箱的
+   * 组合会在装配期被 `AdapterCombinationGuard` 拒绝（组合后 shell/写文件类工具的实质门禁
+   * 同时消失）；确为受控环境的宿主显式传 `'unsafe-adapter-combination'` 承认风险后放行，
+   * 并落一条启动期审计日志。取值是固定字符串而非布尔——防止「顺手 true」式逃生门。
+   */
+  readonly riskAcknowledgement?: 'unsafe-adapter-combination' | undefined;
+  /**
    * 推理强度（#B6，可选）：none / minimal / low / medium / high / xhigh / max，透传为模型 reasoning_effort。
    *
    * 7 档与配置文件校验器 `ENUM_VALUES.reasoning`、厂商预设清单一致（原 5 档类型与之不符，见 `configFile.ts` 同名字段）。

@@ -36,8 +36,8 @@ import {
   type ModelPort,
   type ToolPort,
 } from '../../src/index.ts';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { WorkbenchHub } from '../../src/workbench.ts';
-
 /** 轮询直到条件成立（带 deadline，避免固定 sleep 的 flake）。 */
 const until = async (condition: () => boolean, timeoutMs: number): Promise<void> => {
   const deadline = Date.now() + timeoutMs;
@@ -61,6 +61,7 @@ const runtimeOf = async (
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     ...(tools !== undefined ? { tools } : {}),
     ...(extra.userResponder !== undefined ? { userResponder: extra.userResponder } : {}),
   });

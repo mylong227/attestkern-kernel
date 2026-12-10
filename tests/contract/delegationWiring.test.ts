@@ -15,9 +15,9 @@ import {
   type ModelPort,
   type ModelRequest,
 } from '../../src/index.ts';
-import { OmniKernel } from '../../src/embed.ts';
 import { DelegationChain } from '../../src/receipts.ts';
 import { Ed25519AgentIdentity } from '../../src/adaptersPublic.ts';
+import { AdapterCombinationGuard, OmniKernel } from '../../src/embed.ts';
 
 class ShellScriptModel implements ModelPort {
   public readonly name = 'delegation-script';
@@ -76,6 +76,7 @@ test('delegation-wiring：maxCalls 在运行时扣减，超预算拒绝', async 
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: false,
     config: { delegation, delegationSigner: identity, auditRecords: false },
@@ -110,6 +111,7 @@ test('delegation-wiring：scope 外的工具在委托运行时被拒', async () 
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: false,
     config: { delegation, auditRecords: true },

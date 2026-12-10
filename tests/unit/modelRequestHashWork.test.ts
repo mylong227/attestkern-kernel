@@ -26,10 +26,10 @@ import {
   type ModelRequest,
   type ToolPort,
 } from '../../src/index.ts';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Canonical } from '../../src/kernel/context/canonical.ts';
 import { ModelRequestHash } from '../../src/kernel/core/modelRequestHash.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/modelMessage.ts';
-
 /** 数 `Canonical.canonicalize` 落在被观察对象上的次数（用完必须 `restore()`）。 */
 class CanonicalCounter {
   private calls = 0;
@@ -196,6 +196,7 @@ test('真实回合：相邻两步发给模型的请求共享消息对象，请�
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     });
     await new Agent(await Runtime.createRuntime(config)).runTask('走三步', undefined, undefined, 'hash-work-session');
     assert.equal(requests.length, 3, '两次工具调用 + 一次收尾文本');

@@ -15,6 +15,7 @@
  * ```
  */
 export { OmniKernel } from './kernel/bootstrap/omniKernel.ts';
+export { AdapterCombinationGuard } from './kernel/security/adapterCombinationGuard.ts';
 export type {
   OmniKernelCapabilities,
   OmniKernelAuditBundle,

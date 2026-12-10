@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { AutoApproval, ConfigFactory, PassthroughSandbox } from '../../src/index.ts';
 import { SubagentOrchestrator } from '../../src/kernel/subagent/subagentOrchestrator.ts';
 import { subagentRuntimeFactory } from '../../src/kernel/subagent/subagentRuntimeFactory.ts';
@@ -30,6 +31,7 @@ test('m100-capflow-delegation: 装配点单点构造——capflow 配置 ⇒ con
     maxSteps: 8,
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     events: new SilentEventPort(),
     storage: new MemoryStorage(),
     model: stubModel([]),
@@ -143,6 +145,7 @@ const minimalPorts = (assessor: CapFlowPolicy, model: ModelPort): Parameters<typ
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     escalation: undefined,
     elevatedSandbox: undefined,
     storage: new MemoryStorage(),

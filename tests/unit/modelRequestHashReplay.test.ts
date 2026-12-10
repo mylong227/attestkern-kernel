@@ -49,6 +49,7 @@ import {
   Runtime,
   SilentEventPort,
 } from '../../src/index.ts';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
 import { GitWorkspaceSnapshot } from '../../src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts';
 
@@ -72,7 +73,6 @@ import { LongHorizonCoordinator } from '../../src/kernel/core/longHorizonCoordin
 import { SteeringQueue } from '../../src/kernel/core/steering/steeringQueue.ts';
 import { TokenEstimatorCalibrator } from '../../src/kernel/context/tokenEstimatorCalibrator.ts';
 import { CalibrationUnitsJournal } from '../../src/kernel/security/calibrationUnitsJournal.ts';
-
 /** 确定性回放域：这些开关只影响注入面，必须在构造任何装配前钉死（进程级，afterAll 还原）。 */
 const PINNED_ENV: Readonly<Record<string, string>> = {
   // repo-map 会读工作区文件树；回放判据只关心「事件 → prompt」这一段。
@@ -313,6 +313,7 @@ test.skipIf(!gitAvailable)('回滚到检查点后重跑同一步：新 requestHa
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools: new ProbeToolPort(),
     });
     const runtime = await Runtime.createRuntime(config);

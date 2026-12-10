@@ -1,3 +1,4 @@
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 // Agent loop 审计回归测试（2026-09-08）。
 //
@@ -56,6 +57,7 @@ const buildAgent = async (
     storage,
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     events: new SilentEventPort(),
     ...configExtra,
   });

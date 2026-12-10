@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { AutoApproval, MemoryStorage, MockModel, OmniKernel, PassthroughSandbox } from '../../src/index.ts';
-
 test('缺省不启动工作台（opt-in）', async () => {
   const kernel = await OmniKernel.create({
     workspaceRoot: await mkdtemp(join(tmpdir(), 'omni-wb-off-')),
@@ -17,6 +17,7 @@ test('缺省不启动工作台（opt-in）', async () => {
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     receipts: false,
   });
   try {

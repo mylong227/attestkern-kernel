@@ -20,13 +20,13 @@ import {
   SilentEventPort,
   type ModelPort,
 } from '../../src/index.ts';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { McpServersBridge, type McpServerConfig } from '../../src/mcp.ts';
 import type {
   McpConnectionHandle,
   McpConnectorPort,
 } from '../../src/mcp.ts';
 import type { McpClientPort } from '../../src/mcp.ts';
-
 /** 最小模型（本测试不驱动回合）。 */
 const model: ModelPort = {
   name: 'noop',
@@ -103,6 +103,7 @@ test('m10-mcp-servers-wiring：config.mcpServers 透传 + 连接 + 工具注册/
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     mcpServers: servers,
   });
   assert.deepEqual(config.mcpServers, servers, 'mcpServers 必须透传到 ResolvedConfig');
@@ -136,6 +137,7 @@ test('m10-mcp-servers-empty：未配置服务器时零构造、零连接', async
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
   });
   const runtime = await Runtime.createRuntime(config);
   let connects = 0;

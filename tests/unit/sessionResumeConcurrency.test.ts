@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Agent } from '../../src/kernel/core/agent.ts';
 import { Runtime } from '../../src/kernel/composition/runtime.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
@@ -82,6 +83,7 @@ const buildAgent = async (storage: StoragePort, model: ModelPort): Promise<Agent
     storage,
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     events: new SilentEventPort(),
   });
   return new Agent(await Runtime.createRuntime(config));

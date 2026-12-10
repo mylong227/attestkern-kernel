@@ -3,6 +3,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
 import { CompositeLiveView } from '../../src/kernel/adapters/live/compositeLiveView.ts';
 import type { ModelOutput, ModelPort, ModelRequest, StreamCallbacks, ToolInputDelta } from '../../src/contracts/ports/model/model.ts';
@@ -39,7 +40,7 @@ test('并发真实 Agent 的文本和工具增量经组合视图保留执行会�
   const recorder = new ScopeRecorder();
   const runtime = await Runtime.createRuntime(ConfigFactory.build({
     workspaceRoot: root, model: new ConcurrentStreamModel(), maxSteps: 1,
-    storage: new MemoryStorage(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+    storage: new MemoryStorage(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(), riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     events: new SilentEventPort(), live: new CompositeLiveView([recorder]),
   }));
   try {

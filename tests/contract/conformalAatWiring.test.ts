@@ -21,8 +21,8 @@ import {
   type ModelPort,
   type ModelRequest,
 } from '../../src/index.ts';
-import { OmniKernel } from '../../src/embed.ts';
 import { AatExporter, ConformalAatVerifier, type AuditEventPayload } from '../../src/receipts.ts';
+import { AdapterCombinationGuard, OmniKernel } from '../../src/embed.ts';
 
 /** 先喂一个高广度只读单元，再发一次低分只读调用。 */
 class WarmupThenRelaxModel implements ModelPort {
@@ -52,6 +52,7 @@ test('m47-wiring：共形放行进入 AAT，导出包可离线重算', async () 
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: false,
     maxSteps: 5,

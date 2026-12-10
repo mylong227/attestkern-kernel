@@ -3,10 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { AgUiHttpServer, type AgUiAgentRunner } from '../../src/agui.ts';
-import {
-  ConfigFactory, Runtime, MemoryStorage, MockModel, SilentEventPort, AutoApproval, PassthroughSandbox,
-} from '../../src/index.ts';
+import { ConfigFactory, Runtime, MemoryStorage, MockModel, SilentEventPort, AutoApproval, PassthroughSandbox } from '../../src/index.ts';
 import { McpHttpAssembly } from '../../src/mcp.ts';
 
 test('AG-UI authorizes the caller and thread before invoking its runner', async () => {
@@ -46,7 +45,7 @@ test('MCP rejects an entire unauthorized batch before dispatch through the assem
   const directory = await mkdtemp(join(tmpdir(), 'omni-mcp-authorization-'));
   const runtime = await Runtime.createRuntime(ConfigFactory.build({
     workspaceRoot: directory, maxSteps: 2, model: new MockModel(), storage: new MemoryStorage(),
-    events: new SilentEventPort(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+    events: new SilentEventPort(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(), riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
   }));
   let decisions = 0;
   const server = McpHttpAssembly.create(runtime, {

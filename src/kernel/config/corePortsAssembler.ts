@@ -1,4 +1,5 @@
 import { DenyEscalation } from '../adapters/escalation/denyEscalation.ts';
+import { AdapterCombinationGuard } from '../security/adapterCombinationGuard.ts';
 import { ConsoleEventPort } from '../adapters/event/consoleEventPort.ts';
 import { MemoryPlan } from '../adapters/plan/memoryPlan.ts';
 import { Bm25MemoryIndex } from '../adapters/retrieval/bm25MemoryIndex.ts';
@@ -57,6 +58,9 @@ export class CorePortsAssembler {
     // 需要黑名单口径的调用方显式传 `new PolicySandbox({ workspaceRoot })`。
     const sandbox = partial.sandbox ?? CorePortsAssembler.probeDefaultSandbox(partial.workspaceRoot);
     const approvals = configBuilder.buildApprovals(partial, sandbox);
+    // S1 安全组合裁决（2026-12-10 审计）：放权审批 × 非隔离沙箱的组合在装配期拒绝——
+    // 组合语义冲突必须单点裁决（AdapterCombinationGuard 类注释含完整规则与修正方式）。
+    AdapterCombinationGuard.verify(approvals, sandbox, partial.riskAcknowledgement, 'CorePortsAssembler');
     // M45 校准自主性：enabled ⇒ 审批端口包一层共形放行装饰器（**唯一统计放权点**）。
     // 缺省 off（放权是风险面，显式开启）；off/校准不足/超阈全部逐字节透传内层端口。
     // 绝对面（沙箱/计划/污点/委托/规则 deny）在 ToolGate 其他门禁层，本层永不放松。

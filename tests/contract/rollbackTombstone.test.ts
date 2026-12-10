@@ -22,17 +22,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import type { ModelMessage, ModelOutput, ModelPort, SessionEvent } from '../../src/index.ts';
-import {
-  Agent,
-  AutoApproval,
-  ConfigFactory,
-  MemoryStorage,
-  PassthroughSandbox,
-  Runtime,
-  SilentEventPort,
-} from '../../src/index.ts';
-
+import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
 // 门禁接线与断言无关；repo-map 在临时目录上又慢又不稳定，关闭。
 process.env.OMNI_REPO_MAP = '0';
 
@@ -80,6 +72,7 @@ const runRollbackScenario = async (): Promise<{
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     });
     const result = await new Agent(await Runtime.createRuntime(config)).runTask('演练检查点回滚');
     return { events: await storage.load(result.sessionId) };

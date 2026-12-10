@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Agent } from '../../src/kernel/core/agent.ts';
 import { Runtime } from '../../src/kernel/composition/runtime.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
@@ -57,6 +58,7 @@ test('flush 失败时 runTask 仍返回 AgentResult（观测旁路不得吃掉�
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     events,
   });
 

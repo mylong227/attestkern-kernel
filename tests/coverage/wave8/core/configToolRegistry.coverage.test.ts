@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
 import { ConfigToolRegistry } from '../../../../src/kernel/config/configToolRegistry.ts';
 import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
@@ -54,6 +55,7 @@ const configOf = (workspaceRoot: string): ResolvedConfig =>
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools: emptyTools,
     }),
   );

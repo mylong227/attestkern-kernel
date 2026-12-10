@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { MockModel } from '../../../../src/kernel/adapters/model/mockModel.ts';
@@ -99,6 +100,7 @@ const configOf = (workspaceRoot: string, overrides: Partial<ResolvedConfig> = {}
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     tools: { name: 'empty', list: () => [], execute: async (call) => ({ callId: call.id, ok: true }) },
   });
   return { ...built, ...overrides } as ResolvedConfig;

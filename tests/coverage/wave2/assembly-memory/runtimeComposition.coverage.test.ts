@@ -22,12 +22,12 @@ import {
   type ResolvedConfig,
   type ToolPort,
 } from '../../../../src/index.ts';
+import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import type { EvolutionController, SkillRestorePlan } from '../../../../src/contracts/ports/runtime/evolution.ts';
 import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
 import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
 import type { SupervisorPort } from '../../../../src/contracts/ports/runtime/supervisor.ts';
-
 const stubModel: ModelPort = {
   name: 'stub',
   generate: async () => ({ text: 'ok' }),
@@ -58,6 +58,7 @@ const configOf = (workspaceRoot: string, overrides: Partial<ResolvedConfig> = {}
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     tools: emptyTools,
   });
   return { ...built, ...overrides } as ResolvedConfig;

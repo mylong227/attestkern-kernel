@@ -22,7 +22,7 @@ import {
   type ModelPort,
   type ModelRequest,
 } from '../../src/index.ts';
-import { OmniKernel } from '../../src/embed.ts';
+import { OmniKernel, AdapterCombinationGuard } from '../../src/embed.ts';
 import { AatExporter, type AuditEventPayload } from '../../src/receipts.ts';
 import { ReliabilityReports } from '../../src/eval.ts';
 
@@ -61,6 +61,7 @@ test('audit-wiring：执行前决策记录 + AAT 导出复核', async () => {
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: false,
     config: { auditRecords: true, auditPrincipal: 'user:test' },
@@ -203,6 +204,7 @@ test('cta-enforce：读文件后执行 shell，无 step-up 回执即拒', async 
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: false,
     maxSteps: 5,

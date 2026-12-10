@@ -45,9 +45,9 @@ import {
   type AuditPack,
   type AuditPackExpectation,
 } from '../../src/receipts.ts';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { McpHttpAssembly, McpServeRunner, type McpServeOptions } from '../../src/mcp.ts';
 import { WorkbenchServer } from '../../src/workbench.ts';
-
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
@@ -363,6 +363,7 @@ test('m9-polish-mcp-preflight-and-cors：预检免鉴权；显式 corsOrigin 对
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
     });
     const runtime = await Runtime.createRuntime(config);
@@ -514,6 +515,7 @@ test('m9-polish-mcp-assembly-uses-runtime-gate：装配器使用 runtime.gate（
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
     });
     const runtime = await Runtime.createRuntime(config);

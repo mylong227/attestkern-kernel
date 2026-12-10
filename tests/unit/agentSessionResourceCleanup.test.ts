@@ -12,18 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import {
-  Agent,
-  AutoApproval,
-  ConfigFactory,
-  MemoryStorage,
-  PassthroughSandbox,
-  Runtime,
-  SilentEventPort,
-  type ModelPort,
-  type ToolPort,
-} from '../../src/index.ts';
-
+import { AdapterCombinationGuard } from '../../src/embed.ts';
+import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort, type ModelPort, type ToolPort } from '../../src/index.ts';
 /** 最小模型：总是回一句文本。 */
 const model: ModelPort = {
   name: 'stub',
@@ -48,6 +38,7 @@ test('completionGateFactory 抛错后：在跑登记释放，同一会话可再�
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
     });
     const runtime = await Runtime.createRuntime(config);

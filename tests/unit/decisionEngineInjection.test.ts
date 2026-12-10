@@ -14,17 +14,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import type { DecisionEngine } from '../../src/contracts/ports/decision/decisionEngine.ts';
 import type { OmniHarnessConfig } from '../../src/contracts/ports/config/omniHarnessConfig.ts';
-import {
-  AutoApproval,
-  ConfigFactory,
-  MemoryStorage,
-  MockModel,
-  PassthroughSandbox,
-  SilentEventPort,
-} from '../../src/index.ts';
-
+import { AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox, SilentEventPort } from '../../src/index.ts';
 /** 最小决策引擎替身：始终「不可用」，让调用方回落（fail-open 语义）。 */
 const stubEngine: DecisionEngine = {
   name: 'stub',
@@ -45,6 +38,7 @@ const buildWith = (extra: Partial<OmniHarnessConfig>): void => {
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     } satisfies OmniHarnessConfig;
     ConfigFactory.build({ ...base, ...extra });
   } finally {

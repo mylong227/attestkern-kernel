@@ -16,17 +16,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import type { ModelOutput, ModelPort, SessionEvent, ToolCall, ToolPort } from '../../src/index.ts';
-import {
-  Agent,
-  AutoApproval,
-  ConfigFactory,
-  MemoryStorage,
-  PassthroughSandbox,
-  Runtime,
-  SilentEventPort,
-} from '../../src/index.ts';
-
+import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
 process.env.OMNI_REPO_MAP = '0';
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -79,6 +71,7 @@ const runOnce = async (delays: readonly [number, number, number]): Promise<strin
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
     });
     const result = await new Agent(await Runtime.createRuntime(config)).runTask('重放确定性演练');

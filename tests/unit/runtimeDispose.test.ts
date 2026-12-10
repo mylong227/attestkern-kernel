@@ -10,17 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import {
-  AutoApproval,
-  ConfigFactory,
-  MemoryStorage,
-  PassthroughSandbox,
-  Runtime,
-  SilentEventPort,
-  type ModelPort,
-  type ToolPort,
-} from '../../src/index.ts';
-
+import { AdapterCombinationGuard } from '../../src/embed.ts';
+import { AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort, type ModelPort, type ToolPort } from '../../src/index.ts';
 test('runtime.dispose：关闭 LSP 且幂等；无 LSP 时安全空操作', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-runtime-dispose-'));
   try {
@@ -38,6 +29,7 @@ test('runtime.dispose：关闭 LSP 且幂等；无 LSP 时安全空操作', asyn
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
     });
     const runtime = await Runtime.createRuntime(config);

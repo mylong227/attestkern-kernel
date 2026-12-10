@@ -15,17 +15,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import type { EventPort, SessionEvent } from '../../src/index.ts';
-import {
-  Agent,
-  AutoApproval,
-  ConfigFactory,
-  MemoryStorage,
-  MockModel,
-  PassthroughSandbox,
-  Runtime,
-} from '../../src/index.ts';
-
+import { Agent, AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox, Runtime } from '../../src/index.ts';
 // 只审计主循环控制流：关掉 repo-map（慢且与断言无关）。vitest forks 每文件独立进程，不外溢。
 process.env.OMNI_REPO_MAP = '0';
 
@@ -58,6 +50,7 @@ const runOnce = async (task: string): Promise<RunOutcome> => {
       events,
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     });
     const result = await new Agent(await Runtime.createRuntime(config)).runTask(task);
     return { sessionId: result.sessionId, recorded: events.events, storage };

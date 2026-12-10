@@ -3,6 +3,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
 import { RetryingModel } from '../../src/kernel/adapters/model/retryingModel.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
@@ -21,7 +22,7 @@ test('real Agent reserves finalization tokens and reports its usage', async () =
   } };
   const runtime = await Runtime.createRuntime(ConfigFactory.build({
     workspaceRoot: root, model, maxSteps: 1, turnTokenBudget: 100_000,
-    storage: new MemoryStorage(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(), events: new SilentEventPort(),
+    storage: new MemoryStorage(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(), riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE, events: new SilentEventPort(),
   }));
   try {
     const result = await new Agent(runtime).runTask('read data.txt');
@@ -41,7 +42,8 @@ test('real Agent does not multiply exhausted model retries at the turn layer', a
   } }, { maxAttempts: 3, baseDelayMs: 0, maxDelayMs: 0, jitter: 0 });
   const runtime = await Runtime.createRuntime(ConfigFactory.build({
     workspaceRoot: root, model, maxSteps: 1, storage: new MemoryStorage(), approvals: new AutoApproval(),
-    sandbox: new PassthroughSandbox(), events: new SilentEventPort(),
+    sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE, events: new SilentEventPort(),
   }));
   try {
     await assert.rejects(new Agent(runtime).runTask('respond'));

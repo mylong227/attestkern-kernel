@@ -17,16 +17,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import type { ToolPort } from '../../src/index.ts';
-import {
-  AutoApproval,
-  ConfigFactory,
-  MemoryStorage,
-  MockModel,
-  PassthroughSandbox,
-  Runtime,
-  SilentEventPort,
-} from '../../src/index.ts';
+import { AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
 import {
   McpAskUserInputHandler,
   McpCompositeInputHandler,
@@ -94,6 +87,7 @@ test('m9-wiring-mcp-mrtr：input_required 往返经公开装配面闭环', async
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
     });
     const runtime = await Runtime.createRuntime(config);
@@ -159,6 +153,7 @@ test('m9-wiring-mcp-mrtr-default：未注入 inputRequired 时保持旧行为（
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
     });
     const runtime = await Runtime.createRuntime(config);
@@ -201,6 +196,7 @@ test('m43-cta-header：mcp-ctx-isolation HTTP 头注入 _meta 并参与服务端
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
     });
     const runtime = await Runtime.createRuntime(config);

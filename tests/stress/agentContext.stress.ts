@@ -9,19 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import {
-  Agent,
-  AutoApproval,
-  ConfigFactory,
-  JsonlStorage,
-  MemoryStorage,
-  PassthroughSandbox,
-  Runtime,
-  SilentEventPort,
-  type ModelPort,
-  type ToolPort,
-} from '../../src/index.ts';
-
+import { AdapterCombinationGuard } from '../../src/embed.ts';
+import { Agent, AutoApproval, ConfigFactory, JsonlStorage, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort, type ModelPort, type ToolPort } from '../../src/index.ts';
 /** 每步返回一个工具调用、第 `steps+1` 次返回文本的脚本模型。 */
 const scriptedModel = (steps: number, parallelCalls = 1): ModelPort => {
   let calls = 0;
@@ -71,6 +60,7 @@ const runtimeOf = async (workspaceRoot: string, model: ModelPort, tools: ToolPor
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     tools,
   });
   return await Runtime.createRuntime(config);

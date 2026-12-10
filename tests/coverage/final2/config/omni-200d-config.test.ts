@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { MockModel } from '../../../../src/kernel/adapters/model/mockModel.ts';
 import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
@@ -170,6 +171,7 @@ test('BudgetModelAssembler：审查模型指向不存在的路由条目时告警
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools: emptyTools,
     });
     assert.equal(config.reviewerModel, undefined);
@@ -187,6 +189,7 @@ test('BudgetModelAssembler：有路由条目但未命中审查模型 ⇒ 告警�
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools: emptyTools,
       modelRouter: { strategy: 'least-cost', entries: [{ model: 'real-model', adapter: 'mock' }] },
     });
@@ -209,6 +212,7 @@ test('ConfigFactory.build：selfVerify 全选项 + 决策引擎 trace 开关都�
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     tools: emptyTools,
     selfVerify: {
       enabled: true,
@@ -274,6 +278,7 @@ test('ToolStackAssembler：decisionEngine 非 off 但未注入实现 ⇒ 装配�
         events: new SilentEventPort(),
         approvals: new AutoApproval(),
         sandbox: new PassthroughSandbox(),
+        riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
         decisionEngine: { mode: 'shadow' },
       } as never),
     /decisionEnginePort/u,
@@ -295,6 +300,7 @@ test('ToolStackAssembler：无宿主工具时自装工具栈——决策引擎�
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     selfVerify: {
       enabled: true,
       command: 'node -v',
@@ -317,6 +323,7 @@ test('ToolStackAssembler：无宿主工具时自装工具栈——决策引擎�
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     selfVerify: { enabled: true },
   } as never);
   assert.equal(noOptions.selfVerify?.enabled, true);
@@ -336,6 +343,7 @@ test('ToolStackAssembler：插件启用 / 决策引擎 off 与 trace=false 的�
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     plugin: { enabled: true, dir: join(root, 'plugins') },
   } as never);
   assert.equal(pluginOn.pluginStack !== undefined, true, '插件启用 ⇒ 装配插件切片');
@@ -348,6 +356,7 @@ test('ToolStackAssembler：插件启用 / 决策引擎 off 与 trace=false 的�
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     decisionEngine: { mode: 'off' },
     decisionEnginePort: engine,
   } as never);
@@ -361,6 +370,7 @@ test('ToolStackAssembler：插件启用 / 决策引擎 off 与 trace=false 的�
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     decisionEngine: { mode: 'shadow', trace: false },
     decisionEnginePort: engine,
   } as never);
@@ -378,6 +388,7 @@ test('ConfigFactory.build：审查模型命中路由条目 ⇒ reviewerModel 装
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       modelRouter: { strategy: 'least-cost', entries: [{ model: 'real-model', adapter: 'mock' }] },
     } as never);
     assert.equal(config.reviewerModel !== undefined, true, '命中条目 ⇒ 独立审查模型在位');
@@ -481,6 +492,7 @@ test('ConfigFactory.build：capflow plain 模式 + jsonl 存储 location ⇒ 附
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     tools: emptyTools,
     capflow: { mode: 'shadow' },
   });

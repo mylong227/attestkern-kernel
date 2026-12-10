@@ -28,7 +28,6 @@ import {
   type ModelPort,
   type SessionEvent,
 } from '../../src/index.ts';
-import { OmniKernel } from '../../src/embed.ts';
 import {
   AuditBundles,
   DisclosurePacks,
@@ -43,6 +42,7 @@ import type {
 } from '../../src/mcp.ts';
 import type { McpClientPort } from '../../src/mcp.ts';
 import type { McpServerConfig } from '../../src/mcp.ts';
+import { AdapterCombinationGuard, OmniKernel } from '../../src/embed.ts';
 
 /** 临时工作区（不污染仓库）。 */
 const workspace = async (): Promise<string> => {
@@ -115,6 +115,7 @@ test('m11-embed-one-call：一次调用装配主循环 + 工作台 + 回执，�
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: true,
     maxSteps: 4,
   });
@@ -182,6 +183,7 @@ test('m11-embed-mcp-serve：mcpServe 发布服务端（GET 健康）且 close �
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: false,
     mcpServe: true,
@@ -212,6 +214,7 @@ test('m11-embed-mcp：配置 mcpServers 即连接并注册远端工具，close �
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: false,
     mcpServers: servers,
@@ -247,6 +250,7 @@ test('m11-embed-events-fanout：显式 events 与工作台 hub 都收到同一�
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: true,
     receipts: false,
     config: { events: collector, maxSteps: 4 },
@@ -272,6 +276,7 @@ test('m11-embed-receipts-off：未签名回执如实 signature:null，signSummar
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: { sign: false, issuerId: 'unsigned-demo' },
   });
@@ -424,6 +429,7 @@ test('m11-embed-workbench-restart：文件型存储的会话在重启后仍出�
     model: new MockModel(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     receipts: false,
   };
   const first = await OmniKernel.create({ ...baseInput, workbench: false });
@@ -457,6 +463,7 @@ test('m11-embed-receipts-persist：回执跨重启续链，密钥与信任根不
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: { persist: true, issuerId: 'persist-demo' },
   } as const;
@@ -513,6 +520,7 @@ test('m11-embed-receipts-persist-tamper：存档被改后拒绝启动（fail-clo
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: { persist: true, issuerId: 'tamper-demo' },
   } as const;
@@ -559,6 +567,7 @@ test('m11-embed-receipts-persist-keyloss：有签名历史但密钥丢失拒绝�
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: { persist: true, issuerId: 'keyloss-demo' },
   } as const;
@@ -586,6 +595,7 @@ test('m11-embed-execution-certificate：运行级证书自动落盘并可离线�
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: { persist: true, certificates: true, issuerId: 'cert-demo' },
   });
@@ -637,6 +647,7 @@ test('m11-embed-full-audit-bundle：单文件审计包（事件+证书+回执）
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: { issuerId: 'full-bundle-demo' },
   });
@@ -673,6 +684,7 @@ test('m11-embed-full-audit-bundle-multi：多会话共享 issuer 链时证书绑
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: { issuerId: 'multi-bundle-demo' },
   });
@@ -699,6 +711,7 @@ test('m11-embed-disclosure-pack：只披露子集事件仍可离线复核，未�
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: { issuerId: 'disclosure-demo' },
   });
@@ -750,6 +763,7 @@ test('m11-embed-audit-bundle：导出 pack/trust/summary 三件套并可离线�
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: { issuerId: 'bundle-demo' },
   });
@@ -778,6 +792,7 @@ test('m20-embed-audit-delivery：exportAuditBundle 交付模式（gzip+口令+�
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     workbench: false,
     receipts: { issuerId: 'delivery-embed-demo' },
   });

@@ -22,18 +22,8 @@ import type {
   ToolPort,
   ToolResult,
 } from '../../src/index.ts';
-import {
-  Agent,
-  AutoApproval,
-  ConfigFactory,
-  DenyApproval,
-  MemoryStorage,
-  PassthroughSandbox,
-  PolicySandbox,
-  Runtime,
-  SilentEventPort,
-} from '../../src/index.ts';
-
+import { AdapterCombinationGuard } from '../../src/embed.ts';
+import { Agent, AutoApproval, ConfigFactory, DenyApproval, MemoryStorage, PassthroughSandbox, PolicySandbox, Runtime, SilentEventPort } from '../../src/index.ts';
 // 只审计门禁接线：关掉 repo-map（慢且与断言无关）。vitest forks 每文件独立进程，不外溢。
 process.env.OMNI_REPO_MAP = '0';
 
@@ -57,6 +47,8 @@ const runScenario = async (spec: {
   readonly approvals?: ApprovalPort | undefined;
   readonly sandbox: (workspaceRoot: string) => SandboxPort;
   readonly command: string;
+  /** S1：放权审批 × 非隔离沙箱组合的显式风险承认（组合根裁决逃生门）。 */
+  readonly riskAcknowledgement?: 'unsafe-adapter-combination' | undefined;
 }): Promise<ScenarioResult> => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-gate-'));
   let executed = 0;
@@ -90,6 +82,7 @@ const runScenario = async (spec: {
       events: new SilentEventPort(),
       approvals: spec.approvals,
       sandbox: spec.sandbox(workspaceRoot),
+      ...(spec.riskAcknowledgement === undefined ? {} : { riskAcknowledgement: spec.riskAcknowledgement }),
       tools,
     });
     const result = await new Agent(await Runtime.createRuntime(config)).runTask('跑一条命令');
@@ -152,6 +145,7 @@ test('审批放行 + 沙箱放行 ⇒ 工具恰好执行一次（对照组）', 
   const outcome = await runScenario({
     approvals: new AutoApproval(),
     sandbox: () => new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     command: 'echo hi',
   });
   assert.equal(outcome.executed, 1);
@@ -163,6 +157,7 @@ test('沙箱拦截危险命令 ⇒ 工具不执行（即使审批放行）', asy
   const outcome = await runScenario({
     approvals: new AutoApproval(),
     sandbox: (workspaceRoot) => new PolicySandbox({ workspaceRoot }),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     command: 'rm -rf /',
   });
   assert.equal(outcome.executed, 0, '沙箱拒绝后命令仍被执行 = 沙箱没接进主循环');
@@ -173,6 +168,7 @@ test('沙箱放行普通命令 ⇒ 工具照常执行（防误杀）', async () 
   const outcome = await runScenario({
     approvals: new AutoApproval(),
     sandbox: (workspaceRoot) => new PolicySandbox({ workspaceRoot }),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     command: 'echo hi',
   });
   assert.equal(outcome.executed, 1);

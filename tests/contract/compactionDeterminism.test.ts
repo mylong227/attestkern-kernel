@@ -20,17 +20,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import type { ModelOutput, ModelPort, ToolPort } from '../../src/index.ts';
-import {
-  Agent,
-  AutoApproval,
-  ConfigFactory,
-  MemoryStorage,
-  PassthroughSandbox,
-  Runtime,
-  SilentEventPort,
-} from '../../src/index.ts';
-
+import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
 process.env.OMNI_REPO_MAP = '0';
 
 const MAGIC = '魔法数字 42731';
@@ -102,6 +94,7 @@ const runOnce = async (): Promise<RunOutcome> => {
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
       compactionMaxTokens: 2000,
       compactionKeepRecent: 2,

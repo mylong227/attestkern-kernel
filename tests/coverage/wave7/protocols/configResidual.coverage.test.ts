@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import type { OmniHarnessConfig } from '../../../../src/contracts/ports/config/omniHarnessConfig.ts';
 import type { ToolCall, ToolContext, ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
@@ -38,6 +39,7 @@ const buildConfig = (workspaceRoot: string, overrides: Partial<OmniHarnessConfig
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     tools,
     ...overrides,
   });
@@ -101,6 +103,7 @@ test('ToolStackAssembler：无宿主工具端口时装配带装饰器/缓存/自
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       capability: { enabled: true },
       extraTools: [
         {
@@ -145,6 +148,7 @@ test('ToolStackAssembler：toolCache 开启但未给 maxEntries 时用默认上�
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       capability: { enabled: true },
       toolCache: { enabled: true },
     });

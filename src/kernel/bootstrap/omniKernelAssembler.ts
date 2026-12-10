@@ -135,6 +135,8 @@ export class OmniKernelAssembler {
       ...(mcpServers === undefined ? {} : { mcpServers }),
       ...(input.approvals === undefined ? {} : { approvals: input.approvals }),
       ...(input.sandbox === undefined ? {} : { sandbox: input.sandbox }),
+      // S1 风险承认口令透传（组合裁决消费；顶层快捷字段与 config 同义时顶层优先）。
+      riskAcknowledgement: input.riskAcknowledgement ?? configPart.riskAcknowledgement,
       // 显式 undefined 也要写回：`telemetry:false` 必须能压过 `config.runtimeTelemetry`。
       runtimeTelemetry: telemetry,
     });

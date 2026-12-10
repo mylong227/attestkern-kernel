@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, vi } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { MockModel } from '../../../../src/kernel/adapters/model/mockModel.ts';
@@ -42,6 +43,7 @@ test('Runtime：进化台账 verify 通过 ⇒ 三元真臂装配（Kernel 持�
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools: {
         name: 'empty',
         list: () => [],

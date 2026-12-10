@@ -36,6 +36,12 @@ export interface OmniKernelInput {
   readonly storage?: StoragePort | undefined;
   /** 审批端口（缺省 `DenyApproval`，fail-closed）。 */
   readonly approvals?: ApprovalPort | undefined;
+  /**
+   * 风险承认口令（S1，2026-12-10 审计）：`AutoApproval` × `passthrough/policy` 沙箱的组合
+   * 会被装配期组合裁决（`AdapterCombinationGuard`）拒绝；受控环境显式传
+   * `AdapterCombinationGuard.ACK_UNSAFE` 承认风险后放行。装配层透传给 `ConfigFactory`。
+   */
+  readonly riskAcknowledgement?: 'unsafe-adapter-combination' | undefined;
   /** 沙箱端口（缺省探测 OS 级隔离，探测不到落 PolicySandbox + warn）。 */
   readonly sandbox?: SandboxPort | undefined;
   /** 单任务步数上限（缺省 0 = 不限）。 */

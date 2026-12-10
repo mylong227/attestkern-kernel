@@ -22,6 +22,7 @@ import {
   InterjectionLexicon,
   defaultInterjectionLexicon,
 } from '../../src/kernel/core/steering/interjectionLexicon.ts';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { InterjectionClassifier } from '../../src/kernel/core/steering/interjectionClassifier.ts';
 import { ConfigError } from '../../src/kernel/config/configError.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
@@ -278,6 +279,7 @@ test('④ 消费点确实读配置：注入词表后判定改变 + configFactory
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     events: new SilentEventPort(),
     interjection: section,
   });

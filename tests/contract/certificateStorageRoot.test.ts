@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { AutoApproval, JsonlStorage, MockModel, OmniKernel, PassthroughSandbox } from '../../src/index.ts';
 import { EventMerkle } from '../../src/receipts.ts';
 
@@ -23,6 +24,7 @@ test('证书 eventRoot 与落盘事件重算的 Merkle 根一致', async () => {
     storage,
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     receipts: true,
   });
   try {

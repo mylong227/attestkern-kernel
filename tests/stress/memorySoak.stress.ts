@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Bm25MemoryIndex } from '../../src/kernel/adapters/retrieval/bm25MemoryIndex.ts';
 import { EffectJournal } from '../../src/kernel/core/effectJournal.ts';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
@@ -242,6 +243,7 @@ test('stress.concurrent-sessions：8 并发会话各跑满 20 步，登记/缓�
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
     });
     const runtime = await Runtime.createRuntime(config);
@@ -291,6 +293,7 @@ test('stress.multi-session-soak：60 会话串行运行，堆增长有界且历�
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
     });
     const runtime = await Runtime.createRuntime(config);

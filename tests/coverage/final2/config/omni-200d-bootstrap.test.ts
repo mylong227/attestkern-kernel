@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { MockModel } from '../../../../src/kernel/adapters/model/mockModel.ts';
 import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
@@ -91,6 +92,7 @@ const partsOf = (options: PartsOptions): OmniKernelParts => {
     events: new SilentEventPort(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     tools: emptyTools,
   });
   const config = { ...built, ...options.config };

@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { MockModel } from '../../../../src/kernel/adapters/model/mockModel.ts';
@@ -38,6 +39,7 @@ const agentOf = async (workspaceRoot: string, extra: Partial<OmniHarnessConfig> 
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     events: new SilentEventPort(),
     ...extra,
   });
@@ -97,6 +99,7 @@ test('Agent：capflow assessor 缺席但配置了 mode ⇒ 自建策略实例（
       storage: new MemoryStorage(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       events: new SilentEventPort(),
       capflow: { mode: 'shadow' },
     });
@@ -186,6 +189,7 @@ test('Agent：resume 悬空工具调用 ⇒ 崩溃对账回调（effectJournal.e
       storage,
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       events: new SilentEventPort(),
       effectJournal: true,
     });

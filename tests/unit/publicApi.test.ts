@@ -9,18 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import {
-  Agent,
-  API_VERSION,
-  AutoApproval,
-  ConfigFactory,
-  MemoryStorage,
-  MockModel,
-  PassthroughSandbox,
-  Runtime,
-  SilentEventPort,
-} from '../../src/index.ts';
-
+import { AdapterCombinationGuard } from '../../src/embed.ts';
+import { Agent, API_VERSION, AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
 test('公开入口可独立完成一次 headless 回合', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-public-'));
   try {
@@ -32,6 +22,7 @@ test('公开入口可独立完成一次 headless 回合', async () => {
       events: new SilentEventPort(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     });
     const result = await new Agent(await Runtime.createRuntime(config)).runTask('用一句话介绍自己');
     assert.equal(result.finalText, '任务完成（模拟模型适配器输出）');
