@@ -1,4 +1,4 @@
-import type { SessionEvent } from "../../../../contracts/ports/runtime/event.ts";
+import type { SessionEvent } from '../../../../contracts/ports/runtime/event/sessionEvent.ts';
 
 /**
  * 会话事件源（会话 id → 事件流）。

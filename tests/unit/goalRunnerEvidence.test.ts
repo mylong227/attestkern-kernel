@@ -17,8 +17,8 @@ import { GoalChecker } from '../../src/kernel/autonomy/goalChecker.ts';
 import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../../src/kernel/subagent/subagentTypes.ts';
 import type { AgentPort } from '../../src/contracts/ports/runtime/agent/agentPort.ts';
-import type { AgentResult } from '../../src/contracts/ports/runtime/agent.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { AgentResult } from '../../src/contracts/ports/runtime/agent/agentResult.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ModelOutput } from '../../src/contracts/ports/model/model.ts';
 import type { ModelPort } from '../../src/contracts/ports/model/model.ts';
 

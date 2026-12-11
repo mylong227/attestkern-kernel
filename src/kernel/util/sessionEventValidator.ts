@@ -1,5 +1,5 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import { Shape } from './shapeGuard.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import { Shape } from './shapeGuard/shape.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** Validates stored events without interpreting their domain payloads. */

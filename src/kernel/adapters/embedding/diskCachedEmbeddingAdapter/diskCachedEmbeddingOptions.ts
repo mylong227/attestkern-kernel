@@ -1,4 +1,4 @@
-import type { EmbeddingPort } from "../../../../contracts/ports/model/embedding.ts";
+import type { EmbeddingPort } from '../../../../contracts/ports/model/embedding/embeddingPort.ts';
 
 /** 构造选项。 */
 export interface DiskCachedEmbeddingOptions {

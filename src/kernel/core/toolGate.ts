@@ -1,18 +1,18 @@
-import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
-import type { ApprovalDecision, ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
+import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalDecision } from '../../contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalRequest } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
 import { log } from '../util/logger.ts';
-import type { EscalationPort } from '../../contracts/ports/runtime/escalation.ts';
-import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
-import type {
-SandboxAction,
-SandboxDecision,
-SandboxPort,
-} from '../../contracts/ports/runtime/sandbox.ts';
-import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
+import type { EscalationPort } from '../../contracts/ports/runtime/escalation/escalationPort.ts';
+import type { PlanPort } from '../../contracts/ports/runtime/plan/planPort.ts';
+import type { SandboxAction } from '../../contracts/ports/runtime/sandbox/sandboxAction.ts';
+import type { SandboxDecision } from '../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
+import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
+import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor/supervisorPort.ts';
 import type { ToolApprovalEvent, ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
-import type { RolePolicyPort } from '../../contracts/ports/security/rolePolicy.ts';
+import type { RolePolicyPort } from '../../contracts/ports/security/rolePolicy/rolePolicyPort.ts';
 import type { SkillPreapprovalPort } from '../../contracts/ports/security/skillPreapprovalPort.ts';
-import type { ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { PendingRequestFactory } from './pendingRequestFactory.ts';

@@ -2,16 +2,16 @@ import type { ActionReceipt } from "../../../contracts/ports/receipts/actionRece
 import type { AuditBundle, AuditBundleProblem, AuditBundleProblemCode, AuditBundleSession, AuditBundleVerdict, SignedAuditBundle } from "../../../contracts/ports/receipts/auditBundle.ts";
 import type { AuditPack } from "../../../contracts/ports/receipts/auditPack.ts";
 import type { ExecutionCertificate, SignedExecutionCertificate } from "../../../contracts/ports/receipts/executionCertificate.ts";
-import { Shape } from "../../util/shapeGuard.ts";
+import { Shape } from '../../util/shapeGuard/shape.ts';
 import type { Rfc3161TrustInput } from "../anchors/rfc3161Verifier.ts";
 import type { AuditBundleExpectation } from "../auditBundle/auditBundleExpectation.ts";
 import type { BuildAuditBundleOptions } from "../auditBundle/buildAuditBundleOptions.ts";
 import type { VerifyAuditBundleOptions } from "../auditBundle/verifyAuditBundleOptions.ts";
-import type { TrustStore } from "../auditPack.ts";
-import { AuditPacks } from "../auditPack.ts";
+import type { TrustStore } from '../auditPack/trustStore.ts';
+import { AuditPacks } from '../auditPack/auditPacks.ts';
 import { EnvelopeSignature } from "../envelopeSignature.ts";
-import { ExecutionCertificates } from "../executionCertificate.ts";
-import { ExecutionGraphs } from "../executionGraph.ts";
+import { ExecutionCertificates } from '../executionCertificate/executionCertificates.ts';
+import { ExecutionGraphs } from '../executionGraph/executionGraphs.ts';
 import { ReceiptChain, type ReceiptSigner } from "../receiptChain.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 

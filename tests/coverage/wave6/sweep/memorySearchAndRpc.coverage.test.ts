@@ -12,11 +12,13 @@ import { test } from 'vitest';
 
 import { MemorySearchTool } from '../../../../src/kernel/adapters/tool/memory/memorySearchTool.ts';
 import { SdkClient } from '../../../../src/kernel/rpc/sdkClient.ts';
-import type { RetrievalHit, RetrievalPort } from '../../../../src/contracts/ports/retrieval.ts';
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { RetrievalHit } from '../../../../src/contracts/ports/retrieval/retrievalHit.ts';
+import type { RetrievalPort } from '../../../../src/contracts/ports/retrieval/retrievalPort.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { SdkSocket } from '../../../../src/contracts/ports/server/sdkSocket.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 /** 工具调用。 */
 const callOf = (args: Record<string, unknown>): ToolCall => ({

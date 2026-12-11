@@ -1,5 +1,5 @@
 import type { ExecutionCertificateReceiptBinding } from "../../../contracts/ports/receipts/executionCertificate.ts";
-import type { TrustStore } from "../auditPack.ts";
+import type { TrustStore } from '../auditPack/trustStore.ts';
 
 /** 复核选项。 */
 export interface VerifyExecutionCertificateOptions {

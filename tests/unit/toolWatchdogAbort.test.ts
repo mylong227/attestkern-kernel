@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import { ToolExecutionGuard } from '../../src/kernel/core/loop/toolExecutionGuard.ts';
 
 test('看门狗超时会 abort 工具调用的 signal', async () => {

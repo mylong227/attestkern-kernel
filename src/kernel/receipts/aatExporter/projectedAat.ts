@@ -1,4 +1,6 @@
-import type { AatActionType, AatOutcome, AatRecordPhase } from "../../../contracts/ports/receipts/aat.ts";
+import type { AatActionType } from '../../../contracts/ports/receipts/aat/aatActionType.ts';
+import type { AatOutcome } from '../../../contracts/ports/receipts/aat/aatOutcome.ts';
+import type { AatRecordPhase } from '../../../contracts/ports/receipts/aat/aatRecordPhase.ts';
 
 /** 单条事件的 AAT 投影（尚未分配 recordId / 链字段）。 */
 export interface ProjectedAat {

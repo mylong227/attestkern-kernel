@@ -16,15 +16,15 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
-import type { ApprovalDecision, ApprovalPort } from '../../src/contracts/ports/runtime/approval.ts';
-import type { SandboxAction, SandboxPort } from '../../src/contracts/ports/runtime/sandbox.ts';
+import type { ApprovalDecision } from '../../src/contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { SandboxAction } from '../../src/contracts/ports/runtime/sandbox/sandboxAction.ts';
+import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
-import type {
-  ToolCall,
-  ToolDefinition,
-  ToolPort,
-  ToolResult,
-} from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import {
   Agent,
   ConfigFactory,

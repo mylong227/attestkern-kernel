@@ -6,13 +6,13 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 
-import type { ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
-import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
+import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
 import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
 import type { StepRunner } from '../../../../src/kernel/core/stepRunner.ts';
-import type { StepOutcome } from '../../../../src/kernel/core/stepTypes.ts';
+import type { StepOutcome } from '../../../../src/kernel/core/stepTypes/stepOutcome.ts';
 import { BudgetExceededError } from '../../../../src/contracts/errors/budgetExceededError.ts';
 import { ModelCallError } from '../../../../src/contracts/errors/modelCallError.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';

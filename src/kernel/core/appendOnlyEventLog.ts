@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 追加型事件日志：只能追加，不可修改（模型所见即所记）。 */

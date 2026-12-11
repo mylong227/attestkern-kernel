@@ -16,11 +16,9 @@ import { CachedApproval } from '../../../../src/kernel/adapters/approval/cachedA
 import { GuardianApproval } from '../../../../src/kernel/adapters/approval/guardianApproval.ts';
 import { RuleApproval } from '../../../../src/kernel/adapters/approval/ruleApproval.ts';
 import { SessionEventReader } from '../../../../src/kernel/adapters/telemetry/sessionEventReader.ts';
-import type {
-  ApprovalDecision,
-  ApprovalPort,
-  ApprovalRequest,
-} from '../../../../src/contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision } from '../../../../src/contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval/approvalRequest.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/model.ts';
 
 const tempDirs: string[] = [];

@@ -9,7 +9,7 @@ import { test } from 'vitest';
 
 import { MemoryGovernance } from '../../src/governance.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
-import type { MemoryFact } from '../../src/contracts/ports/memory/longTermMemory.ts';
+import type { MemoryFact } from '../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
 
 const fact = (id: string, text: string, importance = 3): MemoryFact => ({
   id,

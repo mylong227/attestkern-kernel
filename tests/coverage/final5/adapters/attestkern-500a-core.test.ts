@@ -8,9 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
 import { CancellationToken } from '../../../../src/kernel/core/loop/cancellationToken.ts';
 import { EffectJournal } from '../../../../src/kernel/core/effectJournal.ts';

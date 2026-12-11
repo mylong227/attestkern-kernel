@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { AskAnswer } from '../../../../src/contracts/ports/runtime/userResponder.ts';
-import type { UserResponder } from '../../../../src/contracts/ports/runtime/userResponder.ts';
+import type { AskAnswer } from '../../../../src/contracts/ports/runtime/userResponder/askAnswer.ts';
+import type { UserResponder } from '../../../../src/contracts/ports/runtime/userResponder/userResponder.ts';
 import { ResponderCancellation } from '../../../../src/kernel/adapters/user/responderCancellation.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
 

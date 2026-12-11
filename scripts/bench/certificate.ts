@@ -7,9 +7,9 @@
 import { performance } from 'node:perf_hooks';
 
 import { EventMerkle } from '../../dist/kernel/receipts/eventMerkle.js';
-import { ExecutionCertificates } from '../../dist/kernel/receipts/executionCertificate.js';
+import { ExecutionCertificates } from '../../dist/kernel/receipts/executionCertificate/executionCertificates.js';
 import type { ExecutionCertificateVerdict } from '../../dist/contracts/ports/receipts/executionCertificate.js';
-import type { SessionEvent } from '../../dist/contracts/ports/runtime/event.js';
+import type { SessionEvent } from '../../dist/contracts/ports/runtime/event/sessionEvent.js';
 
 const COUNT = Math.max(1, Number(process.argv[2] ?? 10_000));
 

@@ -15,8 +15,10 @@ import { join, resolve } from 'node:path';
 import { afterAll, test } from 'vitest';
 
 import { LspWorkspaceSymbolsTool } from '../../../../src/kernel/adapters/tool/lsp/lspWorkspaceSymbolsTool.ts';
-import type { LspPort, LspWorkspaceSymbol } from '../../../../src/contracts/ports/tool/lsp.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { LspPort } from '../../../../src/contracts/ports/tool/lsp/lspPort.ts';
+import type { LspWorkspaceSymbol } from '../../../../src/contracts/ports/tool/lsp/lspWorkspaceSymbol.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-k-lsp-'));
 afterAll(() => {

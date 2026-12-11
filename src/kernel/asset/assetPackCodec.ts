@@ -22,7 +22,8 @@
  * @maturityEvidence tests/unit/adapterCompletions.test.ts
  */
 import { verify as cryptoVerify, type KeyObject } from 'node:crypto';
-import type { AssetPackManifest, PackPublisher } from '../../contracts/ports/asset/assetPack.ts';
+import type { AssetPackManifest } from '../../contracts/ports/asset/assetPack/assetPackManifest.ts';
+import type { PackPublisher } from '../../contracts/ports/asset/assetPack/packPublisher.ts';
 import { Zip, type ZipEntry } from '../plugin/zip.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';

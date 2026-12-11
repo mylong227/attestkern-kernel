@@ -1,4 +1,4 @@
-import type { SourceCapability } from '../../contracts/ports/security/capflow.ts';
+import type { SourceCapability } from '../../contracts/ports/security/capflow/sourceCapability.ts';
 import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
 import { ToolOutputTrust } from './toolOutputTrust.ts';
 

@@ -6,7 +6,7 @@ import { GoalChecker } from '../../src/kernel/autonomy/goalChecker.ts';
 import type { ModelOutput } from '../../src/contracts/ports/model/modelOutput.ts';
 import type { ModelPort } from '../../src/contracts/ports/model/modelPort.ts';
 import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.ts';
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 
 test('parseAchieved：只认以 YES 开头的回答（理由里出现 YES 不算）', () => {
   assert.equal(GoalChecker.parseAchieved('YES，测试全绿'), true);

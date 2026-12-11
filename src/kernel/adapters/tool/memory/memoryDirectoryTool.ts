@@ -1,7 +1,10 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync, readdirSync, statSync, openSync, closeSync, unlinkSync, writeSync } from 'node:fs';
 import { join, resolve, relative, dirname } from 'node:path';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import type { ToolCall, ToolContext, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 import { MemoryGovernance } from '../../memory/memoryGovernance.ts';
 import { builtinDefaults } from '../../../util/builtinDefaults.ts';
@@ -19,7 +22,7 @@ export class MemoryDirectoryTool {
 
   /** 记忆根目录（绝对路径）。 */
   private readonly root: string;
-  private readonly ledger = new Map<string, import('../../../../contracts/ports/memory/longTermMemory.ts').MemoryFact>();
+  private readonly ledger = new Map<string, import('../../../../contracts/ports/memory/longTermMemory/memoryFact.ts').MemoryFact>();
   private static readonly ledgerShape = Shape.arrayOf(Shape.objectOf({ id: Shape.isString, text: Shape.isString, importance: Shape.isNumber, createdAt: Shape.isString, sessionId: Shape.isString, source: Shape.literal('tool', 'consolidated'), tombstonedAt: Shape.optional(Shape.isString), tombstoneReason: Shape.optional(Shape.isString), provenance: Shape.optional(Shape.objectOf({ sourceEventIds: Shape.arrayOf(Shape.isString), contentHash: Shape.isString, sourceTrust: Shape.literal('user', 'tool', 'consolidated') })) }));
 
   /** 工具定义（形状对齐 Anthropic memory tool）。 */

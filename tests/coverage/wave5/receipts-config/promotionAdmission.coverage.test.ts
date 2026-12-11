@@ -18,7 +18,7 @@ import { PromotionAdmission } from '../../../../src/kernel/evolution/promotionAd
 import { AnnealedAcceptance } from '../../../../src/kernel/evolution/annealedAcceptance.ts';
 import { DiversityGuard } from '../../../../src/kernel/evolution/diversityGuard.ts';
 import type { Candidate, PromotionVerdict } from '../../../../src/contracts/ports/runtime/evolution.ts';
-import type { Skill } from '../../../../src/kernel/skill/skill.ts';
+import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
 
 /** 造技能（instructions 决定多样性指纹）。 */
 const skillOf = (name: string, instructions = `ins-${name}`, tags: readonly string[] = []): Skill => ({

@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
-import type { TaintLevel, ToolEffectClass } from "../../../contracts/ports/security/contextTaint.ts";
-import type { ToolCall } from "../../../contracts/ports/tool/tool.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { TaintLevel } from '../../../contracts/ports/security/contextTaint/taintLevel.ts';
+import type { ToolEffectClass } from '../../../contracts/ports/security/contextTaint/toolEffectClass.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import { EventMerkle } from "../../receipts/eventMerkle.ts";
 import { Jcs } from "../../receipts/jcs.ts";
 import { ToolIntentPolicy } from "../toolIntentPolicy.ts";

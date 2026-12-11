@@ -30,7 +30,7 @@ WorkspaceTrustDecision,
 WorkspaceTrustIgnoredKey,
 WorkspaceTrustSource,
 } from '../../contracts/ports/config/workspaceTrust.ts';
-import { ReportTexts } from '../util/reportTexts.ts';
+import { ReportTexts } from '../util/reportTexts/reportTexts.ts';
 import { TextBom } from '../util/textBom.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { DpapiConfig } from './dpapiConfig.ts';

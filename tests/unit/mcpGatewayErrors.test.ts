@@ -11,9 +11,10 @@ import { McpGateway } from '../../src/protocols/mcp/mcpGateway.ts';
 import { McpProtocol } from '../../src/protocols/mcp/mcpProtocol.ts';
 import type { McpClientPort } from '../../src/contracts/ports/mcp/mcpClientPort.ts';
 import type { McpConnectionHandle, McpConnectorPort } from '../../src/contracts/ports/mcp/mcpConnectorPort.ts';
-import type { ToolContext, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { ToolRegistryPort } from '../../src/contracts/ports/tool/toolRegistryPort.ts';
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const context: ToolContext = { sessionId: 'sess-gateway' } as ToolContext;
 

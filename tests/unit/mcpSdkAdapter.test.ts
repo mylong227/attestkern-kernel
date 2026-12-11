@@ -8,13 +8,11 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 
 import { SdkMcpServerAdapter } from '../../src/kernel/adapters/mcp/sdkMcpServerAdapter.ts';
-import type {
-  ToolPort,
-  ToolDefinition,
-  ToolCall,
-  ToolResult,
-  ToolContext,
-} from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 
 /**
  * 测试用内存工具端口桩：记录调用、支持注入失败工具（失败映射验收）。

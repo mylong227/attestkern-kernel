@@ -15,7 +15,7 @@ import { ContextAssembler } from '../../src/kernel/context/contextAssembler.ts';
 import { SessionAttachmentSpiller } from '../../src/kernel/adapters/storage/sessionAttachmentSpiller.ts';
 import type { FileAttachment } from '../../src/contracts/ports/model/fileAttachment.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/modelMessage.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const userEvent = (files: readonly FileAttachment[]): SessionEvent => ({
   id: 'u1',

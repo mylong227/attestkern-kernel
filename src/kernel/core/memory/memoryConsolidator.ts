@@ -1,5 +1,5 @@
-import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memoryExtractor.ts';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memoryExtractor/memoryExtractorPort.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { log } from '../../util/logger.ts';
 import { EffectExecutor } from '../effects/effectExecutor.ts';
 

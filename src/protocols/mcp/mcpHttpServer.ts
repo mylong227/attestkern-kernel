@@ -30,12 +30,10 @@ import type { RequestId } from '../../contracts/ports/server/requestId.ts';
 import type { RpcMessage, RpcRequest } from '../../kernel/protocolsSupport.ts';
 import { jsonRpc, KernelEnv, log, runtimeLimits, SafePort, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
 import type { McpHttpServerOptions } from "./mcpHttpServer/mcpHttpServerOptions.ts";
-import {
-McpHttp,
-type McpHttpListenAddress,
-type McpHttpServerConfig,
-type NormalizedHttpConfig,
-} from './mcpHttpSupport.ts';
+import { McpHttp } from './mcpHttpSupport/mcpHttp.ts';
+import type { McpHttpListenAddress } from './mcpHttpSupport/mcpHttpListenAddress.ts';
+import type { McpHttpServerConfig } from './mcpHttpSupport/mcpHttpServerConfig.ts';
+import type { NormalizedHttpConfig } from './mcpHttpSupport/normalizedHttpConfig.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpServer } from './mcpServer.ts';
 import { McpSseResponseTransport } from './mcpSseResponseTransport.ts';
@@ -43,7 +41,8 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { McpHttpServerOptions } from "./mcpHttpServer/mcpHttpServerOptions.ts";
 
 // 配置/监听地址契约在支撑层定义，这里再导出以维持「从 McpHttpServer 模块取类型」的 API 面。
-export type { McpHttpListenAddress,McpHttpServerConfig } from './mcpHttpSupport.ts';
+export type { McpHttpListenAddress } from './mcpHttpSupport/mcpHttpListenAddress.ts';
+export type { McpHttpServerConfig } from './mcpHttpSupport/mcpHttpServerConfig.ts';
 
 /**
  * @beta

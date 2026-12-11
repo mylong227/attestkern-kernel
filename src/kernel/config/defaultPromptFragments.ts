@@ -1,5 +1,5 @@
 import { ShellInvocation } from '../adapters/tool/shell/shellInvocation.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import type { PromptEnvironment } from "./defaultPromptFragments/promptEnvironment.ts";
 export type { PromptEnvironment } from "./defaultPromptFragments/promptEnvironment.ts";
 

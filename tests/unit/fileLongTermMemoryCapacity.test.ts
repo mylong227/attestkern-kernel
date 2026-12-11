@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
-import type { MemoryFact } from '../../src/contracts/ports/memory/longTermMemory.ts';
+import type { MemoryFact } from '../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
 
 const dirs: string[] = [];
 

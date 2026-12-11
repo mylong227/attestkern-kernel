@@ -1,14 +1,12 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
-import type { PlanPort } from '../../../../contracts/ports/runtime/plan.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
+import type { PlanPort } from '../../../../contracts/ports/runtime/plan/planPort.ts';
 import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts';
-import type { UserResponder } from '../../../../contracts/ports/runtime/userResponder.ts';
-import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory.ts';
+import type { UserResponder } from '../../../../contracts/ports/runtime/userResponder/userResponder.ts';
+import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { ToolResultTexts } from '../../../util/toolResultTexts.ts';
 import { ResponderCancellation } from '../../user/responderCancellation.ts';

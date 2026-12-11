@@ -17,7 +17,8 @@ import { RegistryToolPort } from '../../src/kernel/adapters/tool/registryToolPor
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 import type { Plugin } from '../../src/contracts/ports/plugin/plugin.ts';
-import type { ToolCall, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 
 const makePlugin = (name: string, apply?: Plugin['apply']): Plugin => ({
   meta: { name },

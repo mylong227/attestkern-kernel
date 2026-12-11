@@ -17,7 +17,7 @@ import { afterEach, test } from 'vitest';
 
 import type { RpcMessage } from '../../../../src/kernel/protocolsSupport.ts';
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import { McpServer } from '../../../../src/protocols/mcp/mcpServer.ts';
 import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';
 import { McpAuthFlow } from '../../../../src/protocols/mcp/mcpAuthFlow.ts';
@@ -27,10 +27,10 @@ import { GraphStore } from '../../../../src/kernel/autonomy/graphStore.ts';
 import { PortablePath } from '../../../../src/kernel/util/portablePath.ts';
 import { EvolutionSignalCollector } from '../../../../src/kernel/evolution/evolutionSignalCollector.ts';
 import { BucketedCoverageMeter } from '../../../../src/kernel/evolution/bucketedCoverageMeter.ts';
-import type { RuntimeObservation } from '../../../../src/contracts/ports/runtime/runtimeTelemetry.ts';
-import type { WorkflowStep } from '../../../../src/kernel/autonomy/workflowTypes.ts';
+import type { RuntimeObservation } from '../../../../src/contracts/ports/runtime/runtimeTelemetry/runtimeObservation.ts';
+import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/workflowStep.ts';
 import type { WorkflowStepStatus } from '../../../../src/contracts/ports/autonomy/workflowStepStatus.ts';
-import type { WorkflowStepResult } from '../../../../src/kernel/autonomy/workflowTypes.ts';
+import type { WorkflowStepResult } from '../../../../src/kernel/autonomy/workflowTypes/workflowStepResult.ts';
 
 const tempDirs: string[] = [];
 

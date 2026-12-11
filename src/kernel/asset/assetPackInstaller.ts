@@ -22,24 +22,20 @@
  * @maturity L1 — J9 三类全拒 + 整包原子 + 档位只收紧 + 无台账拒装 判据钉死
  * @maturityEvidence tests/unit/adapterCompletions.test.ts
  */
-import type {
-AssetPackInstallRequest,
-AssetPackManifest,
-AssetPackPort,
-InstallReport,
-PackAssetEntry,
-RegistryMetadata,
-} from '../../contracts/ports/asset/assetPack.ts';
+import type { AssetPackInstallRequest } from '../../contracts/ports/asset/assetPack/assetPackInstallRequest.ts';
+import type { AssetPackManifest } from '../../contracts/ports/asset/assetPack/assetPackManifest.ts';
+import type { AssetPackPort } from '../../contracts/ports/asset/assetPack/assetPackPort.ts';
+import type { InstallReport } from '../../contracts/ports/asset/assetPack/installReport.ts';
+import type { PackAssetEntry } from '../../contracts/ports/asset/assetPack/packAssetEntry.ts';
+import type { RegistryMetadata } from '../../contracts/ports/asset/assetPack/registryMetadata.ts';
 import type { CapabilityRecord } from '../../contracts/ports/capability/capabilityRecord.ts';
 import type { CapabilityRegistryPort } from '../../contracts/ports/capability/capabilityRegistryPort.ts';
 import type { CapabilitySchemaRegistryPort } from '../../contracts/ports/capability/capabilitySchemaRegistryPort.ts';
 import { ISOLATION_LEVEL_ORDER, type IsolationLevel } from '../../contracts/ports/capability/isolationLevel.ts';
 import { TRUST_TIER_ORDER, type TrustTier } from '../../contracts/ports/capability/trustTier.ts';
-import type { PromotionLedgerPort } from '../../contracts/ports/runtime/evolution/promotionLedger.ts';
-import type {
-IsolationPayload,
-IsolationPort,
-} from '../../contracts/ports/runtime/isolation.ts';
+import type { PromotionLedgerPort } from '../../contracts/ports/runtime/evolution/promotionLedger/promotionLedgerPort.ts';
+import type { IsolationPayload } from '../../contracts/ports/runtime/isolation/isolationPayload.ts';
+import type { IsolationPort } from '../../contracts/ports/runtime/isolation/isolationPort.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { AssetPackCodec, type PublisherTrust } from './assetPackCodec.ts';
 import type { AssetPackInstallerOptions } from "./assetPackInstaller/assetPackInstallerOptions.ts";

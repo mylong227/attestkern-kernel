@@ -1,5 +1,5 @@
-import type { AgentPort } from '../../contracts/ports/runtime/agent.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { AcpRunResult } from "./agentAcpSession/acpRunResult.ts";
 export type { AcpRunResult } from "./agentAcpSession/acpRunResult.ts";
 export type { AcpSessionFactory } from "./agentAcpSession/acpSessionFactory.ts";

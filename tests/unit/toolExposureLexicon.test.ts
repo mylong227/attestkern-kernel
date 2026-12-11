@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import { ToolExposureLexicon } from '../../src/kernel/core/toolExposureLexicon.ts';
+import { ToolExposureLexicon } from '../../src/kernel/core/toolExposureLexicon/toolExposureLexicon.ts';
 
 test('tool-exposure：类别 id 稳定且每个类别有提示语与关键词', () => {
   const data = ToolExposureLexicon.load();

@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { ContextAssembler } from '../../src/kernel/context/contextAssembler.ts';
 
 /** 黄金投影（在改造前的 HEAD 实现上实测生成；顺序、字段与字节都不许变）。 */

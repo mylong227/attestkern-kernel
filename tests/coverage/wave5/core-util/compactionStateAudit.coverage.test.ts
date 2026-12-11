@@ -10,7 +10,7 @@ import { test } from 'vitest';
 
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
 import { CompactionStateAudit } from '../../../../src/kernel/context/compactionStateAudit.ts';
-import { HarnessTexts } from '../../../../src/kernel/util/harnessTexts.ts';
+import { HarnessTexts } from '../../../../src/kernel/util/harnessTexts/harnessTexts.ts';
 
 /** 目标段标记（与重建器同一文案源）。 */
 const goalLabel = (): string =>

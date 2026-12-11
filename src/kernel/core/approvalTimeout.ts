@@ -1,5 +1,5 @@
-import type { PendingRequestKind } from '../../contracts/ports/runtime/agent.ts';
-import type { ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
+import type { PendingRequestKind } from '../../contracts/ports/runtime/agent/pendingRequestKind.ts';
+import type { ApprovalRequest } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
 import { PendingRequestFactory } from './pendingRequestFactory.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 

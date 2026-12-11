@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { WorkflowStepResults } from '../../src/kernel/autonomy/workflowStepResults.ts';
-import type { AgentResult } from '../../src/contracts/ports/runtime/agent.ts';
+import type { AgentResult } from '../../src/contracts/ports/runtime/agent/agentResult.ts';
 import type { WorkflowStep } from '../../src/contracts/ports/autonomy/workflowStep.ts';
 
 const step: WorkflowStep = { id: 'step-a', prompt: '产出结论' };

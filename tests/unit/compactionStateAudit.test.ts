@@ -14,7 +14,7 @@ import { test } from 'vitest';
 
 import { CompactionStateAudit } from '../../src/kernel/context/compactionStateAudit.ts';
 import { CompactionReconstructor } from '../../src/kernel/context/compactionReconstructor.ts';
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
 
 /** 目标段标记（与重建器同一文案源；占位符留空即可取出标签行）。 */

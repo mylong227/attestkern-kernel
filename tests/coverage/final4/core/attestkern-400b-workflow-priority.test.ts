@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { WorkflowPriority } from '../../../../src/kernel/autonomy/workflowPriority.ts';
-import type { WorkflowStep } from '../../../../src/kernel/autonomy/workflowTypes.ts';
+import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/workflowStep.ts';
 
 /** 造步骤。 */
 const step = (id: string, dependsOn?: string[]): WorkflowStep => ({

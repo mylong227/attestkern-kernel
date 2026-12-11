@@ -1,5 +1,6 @@
-import type { AgentIdentityPort } from "../../../../contracts/ports/runtime/agentIdentity.ts";
-import type { CtaMode, StepUpPort } from "../../../../contracts/ports/security/contextTaint.ts";
+import type { AgentIdentityPort } from '../../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
+import type { CtaMode } from '../../../../contracts/ports/security/contextTaint/ctaMode.ts';
+import type { StepUpPort } from '../../../../contracts/ports/security/contextTaint/stepUpPort.ts';
 import { AuditRecorder } from "../../../receipts/auditRecorder.ts";
 
 /** 构造 CTA 执行器的依赖（全部由 StepToolExecutor 注入）。 */

@@ -19,7 +19,7 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
 import { TokenEstimator } from '../../src/kernel/context/tokenEstimator.ts';
 import { TokenBudgetExceededError } from '../../src/kernel/core/turn/tokenBudgetExceededError.ts';
@@ -29,7 +29,11 @@ import { TurnDiffTracker } from '../../src/kernel/core/turnDiffTracker.ts';
 import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
-import type { ToolCall, ToolContext, ToolDefinition, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 
 /** 兜底交接指令（判别「兜底请求 vs 主步请求」的唯一锚点：末条消息内容）。 */
 const HANDOFF = HarnessTexts.runtime('finalizeHandoffPrompt');

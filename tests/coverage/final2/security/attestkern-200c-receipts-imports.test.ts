@@ -10,7 +10,6 @@ import * as mod6 from '../../../../src/kernel/receipts/anchors/derElement.ts';
 import * as mod7 from '../../../../src/kernel/receipts/anchors/derElement/derParseBudget.ts';
 import * as mod8 from '../../../../src/kernel/receipts/anchors/derElement/derParseResult.ts';
 import * as mod9 from '../../../../src/kernel/receipts/anchors/derError.ts';
-import * as mod10 from '../../../../src/kernel/receipts/anchors/joseSigner.ts';
 import * as mod11 from '../../../../src/kernel/receipts/anchors/joseSigner/joseReceiptSigner.ts';
 import * as mod12 from '../../../../src/kernel/receipts/anchors/joseSigner/joseReceiptSignerOptions.ts';
 import * as mod13 from '../../../../src/kernel/receipts/anchors/rfc3161Anchor.ts';
@@ -45,13 +44,11 @@ import * as mod41 from '../../../../src/kernel/receipts/anchors/rfc3161Verifier/
 import * as mod42 from '../../../../src/kernel/receipts/anchors/rfc3161Verifier/signatureFacts.ts';
 import * as mod43 from '../../../../src/kernel/receipts/anchors/rfc3161Verifier/verdictBase.ts';
 import * as mod44 from '../../../../src/kernel/receipts/anchors/rfc3161Verifier/verdictDraft.ts';
-import * as mod45 from '../../../../src/kernel/receipts/auditBundle.ts';
 import * as mod46 from '../../../../src/kernel/receipts/auditBundle/auditBundleExpectation.ts';
 import * as mod47 from '../../../../src/kernel/receipts/auditBundle/auditBundleRun.ts';
 import * as mod48 from '../../../../src/kernel/receipts/auditBundle/auditBundles.ts';
 import * as mod49 from '../../../../src/kernel/receipts/auditBundle/buildAuditBundleOptions.ts';
 import * as mod50 from '../../../../src/kernel/receipts/auditBundle/verifyAuditBundleOptions.ts';
-import * as mod51 from '../../../../src/kernel/receipts/auditDelivery.ts';
 import * as mod52 from '../../../../src/kernel/receipts/auditDelivery/auditDeliveries.ts';
 import * as mod53 from '../../../../src/kernel/receipts/auditDelivery/auditDeliveryArtifact.ts';
 import * as mod54 from '../../../../src/kernel/receipts/auditDelivery/auditDeliveryDecodeOptions.ts';
@@ -60,7 +57,6 @@ import * as mod56 from '../../../../src/kernel/receipts/auditDelivery/auditDeliv
 import * as mod57 from '../../../../src/kernel/receipts/auditDelivery/auditDeliveryPart.ts';
 import * as mod58 from '../../../../src/kernel/receipts/auditDelivery/auditDeliveryPayload.ts';
 import * as mod59 from '../../../../src/kernel/receipts/auditDelivery/auditDeliveryValues.ts';
-import * as mod60 from '../../../../src/kernel/receipts/auditPack.ts';
 import * as mod61 from '../../../../src/kernel/receipts/auditPack/anchorOutcome.ts';
 import * as mod62 from '../../../../src/kernel/receipts/auditPack/auditArchiveVerdict.ts';
 import * as mod63 from '../../../../src/kernel/receipts/auditPack/auditPacks.ts';
@@ -77,7 +73,6 @@ import * as mod73 from '../../../../src/kernel/receipts/conformalAatVerifier.ts'
 import * as mod74 from '../../../../src/kernel/receipts/conformalAatVerifier/snapshotMeta.ts';
 import * as mod75 from '../../../../src/kernel/receipts/conformalAatVerifier/verifiedSnapshot.ts';
 import * as mod76 from '../../../../src/kernel/receipts/conformalAatVerifier/verifyBudget.ts';
-import * as mod77 from '../../../../src/kernel/receipts/disclosurePack.ts';
 import * as mod78 from '../../../../src/kernel/receipts/disclosurePack/buildDisclosurePackOptions.ts';
 import * as mod79 from '../../../../src/kernel/receipts/disclosurePack/disclosurePackRun.ts';
 import * as mod80 from '../../../../src/kernel/receipts/disclosurePack/disclosurePacks.ts';
@@ -85,11 +80,9 @@ import * as mod81 from '../../../../src/kernel/receipts/disclosurePack/verifyDis
 import * as mod82 from '../../../../src/kernel/receipts/envelopeSignature.ts';
 import * as mod83 from '../../../../src/kernel/receipts/envelopeSignature/envelopeSignatureVerdict.ts';
 import * as mod84 from '../../../../src/kernel/receipts/eventMerkle.ts';
-import * as mod85 from '../../../../src/kernel/receipts/executionCertificate.ts';
 import * as mod86 from '../../../../src/kernel/receipts/executionCertificate/buildExecutionCertificateOptions.ts';
 import * as mod87 from '../../../../src/kernel/receipts/executionCertificate/executionCertificates.ts';
 import * as mod88 from '../../../../src/kernel/receipts/executionCertificate/verifyExecutionCertificateOptions.ts';
-import * as mod89 from '../../../../src/kernel/receipts/executionGraph.ts';
 import * as mod90 from '../../../../src/kernel/receipts/executionGraph/buildExecutionGraphOptions.ts';
 import * as mod91 from '../../../../src/kernel/receipts/executionGraph/executionGraphRun.ts';
 import * as mod92 from '../../../../src/kernel/receipts/executionGraph/executionGraphs.ts';
@@ -119,7 +112,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['receipts/anchors/derElement/derParseBudget.ts', mod7],
   ['receipts/anchors/derElement/derParseResult.ts', mod8],
   ['receipts/anchors/derError.ts', mod9],
-  ['receipts/anchors/joseSigner.ts', mod10],
   ['receipts/anchors/joseSigner/joseReceiptSigner.ts', mod11],
   ['receipts/anchors/joseSigner/joseReceiptSignerOptions.ts', mod12],
   ['receipts/anchors/rfc3161Anchor.ts', mod13],
@@ -154,13 +146,11 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['receipts/anchors/rfc3161Verifier/signatureFacts.ts', mod42],
   ['receipts/anchors/rfc3161Verifier/verdictBase.ts', mod43],
   ['receipts/anchors/rfc3161Verifier/verdictDraft.ts', mod44],
-  ['receipts/auditBundle.ts', mod45],
   ['receipts/auditBundle/auditBundleExpectation.ts', mod46],
   ['receipts/auditBundle/auditBundleRun.ts', mod47],
   ['receipts/auditBundle/auditBundles.ts', mod48],
   ['receipts/auditBundle/buildAuditBundleOptions.ts', mod49],
   ['receipts/auditBundle/verifyAuditBundleOptions.ts', mod50],
-  ['receipts/auditDelivery.ts', mod51],
   ['receipts/auditDelivery/auditDeliveries.ts', mod52],
   ['receipts/auditDelivery/auditDeliveryArtifact.ts', mod53],
   ['receipts/auditDelivery/auditDeliveryDecodeOptions.ts', mod54],
@@ -169,7 +159,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['receipts/auditDelivery/auditDeliveryPart.ts', mod57],
   ['receipts/auditDelivery/auditDeliveryPayload.ts', mod58],
   ['receipts/auditDelivery/auditDeliveryValues.ts', mod59],
-  ['receipts/auditPack.ts', mod60],
   ['receipts/auditPack/anchorOutcome.ts', mod61],
   ['receipts/auditPack/auditArchiveVerdict.ts', mod62],
   ['receipts/auditPack/auditPacks.ts', mod63],
@@ -186,7 +175,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['receipts/conformalAatVerifier/snapshotMeta.ts', mod74],
   ['receipts/conformalAatVerifier/verifiedSnapshot.ts', mod75],
   ['receipts/conformalAatVerifier/verifyBudget.ts', mod76],
-  ['receipts/disclosurePack.ts', mod77],
   ['receipts/disclosurePack/buildDisclosurePackOptions.ts', mod78],
   ['receipts/disclosurePack/disclosurePackRun.ts', mod79],
   ['receipts/disclosurePack/disclosurePacks.ts', mod80],
@@ -194,11 +182,9 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['receipts/envelopeSignature.ts', mod82],
   ['receipts/envelopeSignature/envelopeSignatureVerdict.ts', mod83],
   ['receipts/eventMerkle.ts', mod84],
-  ['receipts/executionCertificate.ts', mod85],
   ['receipts/executionCertificate/buildExecutionCertificateOptions.ts', mod86],
   ['receipts/executionCertificate/executionCertificates.ts', mod87],
   ['receipts/executionCertificate/verifyExecutionCertificateOptions.ts', mod88],
-  ['receipts/executionGraph.ts', mod89],
   ['receipts/executionGraph/buildExecutionGraphOptions.ts', mod90],
   ['receipts/executionGraph/executionGraphRun.ts', mod91],
   ['receipts/executionGraph/executionGraphs.ts', mod92],
@@ -216,7 +202,7 @@ const MODULES: readonly (readonly [string, object])[] = [
 
 describe('attestkern-200c receipts import harness', () => {
   it('loads every module in the domain', () => {
-    expect(MODULES.length).toBe(103);
+    expect(MODULES.length).toBe(96);
     for (const [name, mod] of MODULES) {
       expect(typeof name).toBe('string');
       expect(mod).toBeTypeOf('object');

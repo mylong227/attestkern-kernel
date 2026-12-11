@@ -12,7 +12,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GrepTool } from '../../src/kernel/adapters/tool/fs/grepTool.ts';
-import type { ToolCall, ToolContext } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const ctxOf = (root: string): ToolContext => ({ sessionId: 's1', workspaceRoot: root });
 

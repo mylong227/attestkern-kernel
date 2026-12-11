@@ -11,12 +11,10 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, test, vi } from 'vitest';
 
-import type {
-  FrameExtractionRequest,
-  MediaFrameExtractor,
-} from '../../../src/contracts/ports/media/frameExtractor.ts';
-import type { MediaProbeInfo } from '../../../src/contracts/ports/media/mediaTypes.ts';
-import type { MediaProbePort } from '../../../src/contracts/ports/media/mediaProbe.ts';
+import type { FrameExtractionRequest } from '../../../src/contracts/ports/media/frameExtractor/frameExtractionRequest.ts';
+import type { MediaFrameExtractor } from '../../../src/contracts/ports/media/frameExtractor/mediaFrameExtractor.ts';
+import type { MediaProbeInfo } from '../../../src/contracts/ports/media/mediaTypes/mediaProbeInfo.ts';
+import type { MediaProbePort } from '../../../src/contracts/ports/media/mediaProbe/mediaProbePort.ts';
 import { FrameEncoder } from '../../../src/kernel/media/frameEncoder.ts';
 import { PngEncoder } from '../../../src/kernel/media/pngEncoder.ts';
 import { BoundedMediaProcessRunner } from '../../../src/kernel/adapters/media/boundedMediaProcessRunner.ts';

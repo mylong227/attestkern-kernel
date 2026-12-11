@@ -1,4 +1,5 @@
-import { MODEL_ADAPTER_IDS, type ModelAdapterId } from '../../../contracts/ports/model/modelAdapterId.ts';
+import { MODEL_ADAPTER_IDS } from '../../../contracts/ports/model/modelAdapterId/modelAdapterIds.ts';
+import type { ModelAdapterId } from '../../../contracts/ports/model/modelAdapterId/modelAdapterId.ts';
 import { AnthropicModel } from './anthropicModel.ts';
 import { GeminiModel } from './geminiModel.ts';
 import { LlamaCppModel } from './llamaCppModel.ts';

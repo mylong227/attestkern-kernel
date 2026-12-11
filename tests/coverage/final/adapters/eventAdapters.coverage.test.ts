@@ -10,7 +10,7 @@ import { afterEach, test, vi } from 'vitest';
 import { CompositeEventPort } from '../../../../src/kernel/adapters/event/compositeEventPort.ts';
 import { ConsoleEventPort } from '../../../../src/kernel/adapters/event/consoleEventPort.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
 
 const sampleEvent: SessionEvent = {

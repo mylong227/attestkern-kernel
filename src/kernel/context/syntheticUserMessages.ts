@@ -1,4 +1,4 @@
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 
 /**
  * 合成 user 消息的**唯一标记口径**（2026-11-08 审计 P1）。

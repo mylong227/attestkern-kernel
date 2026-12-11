@@ -18,7 +18,7 @@ import type { ModelOutput } from '../../src/contracts/ports/model/modelOutput.ts
 import type { ModelPort } from '../../src/contracts/ports/model/modelPort.ts';
 import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.ts';
 import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 
 /** 记录最后一次请求的模型桩：返回一条可入库的事实。 */
 class CapturingModel implements ModelPort {

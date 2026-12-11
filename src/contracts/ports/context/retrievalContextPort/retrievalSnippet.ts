@@ -1,4 +1,4 @@
-import type { SourceCapability } from "../../security/capflow.ts";
+import type { SourceCapability } from '../../security/capflow/sourceCapability.ts';
 
 /** 一条检索供给片段（注入上下文前已完成来源标记与注入扫描）。 */
 export interface RetrievalSnippet {

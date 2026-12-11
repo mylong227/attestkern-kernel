@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TemporalFactGraph } from '../../../../src/kernel/adapters/memory/temporalFactGraph.ts';
-import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
+import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
 
 const T0 = Date.parse('2026-01-01T00:00:00.000Z');
 const T1 = Date.parse('2026-02-01T00:00:00.000Z');

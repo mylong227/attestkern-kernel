@@ -1,4 +1,4 @@
-import type { AatReliabilitySummary } from "../../../contracts/ports/receipts/aat.ts";
+import type { AatReliabilitySummary } from '../../../contracts/ports/receipts/aat/aatReliabilitySummary.ts';
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
 import type { ExecutionGraph } from "../../../contracts/ports/receipts/executionGraph.ts";
 import type { AuditBundleRun } from "./auditBundleRun.ts";

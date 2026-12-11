@@ -12,7 +12,8 @@ import { RetryingModel } from '../../src/kernel/adapters/model/retryingModel.ts'
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
 import type { LoopObservation } from '../../src/kernel/core/loop/loopGuard.ts';
-import type { ToolCall, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { ModelOutput, ModelRequest, StreamCallbacks } from '../../src/contracts/ports/model/model.ts';
 
 const obs = (name: string, args: Record<string, unknown> = {}): LoopObservation => ({

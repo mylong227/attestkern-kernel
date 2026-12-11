@@ -1,6 +1,6 @@
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
 import type { ExecutionCertificate } from "../../../contracts/ports/receipts/executionCertificate.ts";
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 单个会话输入（构建包用）。 */
 export interface AuditBundleRun {

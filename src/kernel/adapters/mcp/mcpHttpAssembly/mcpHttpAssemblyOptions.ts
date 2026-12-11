@@ -3,7 +3,7 @@ import type { McpCtaPort } from "../../../../contracts/ports/mcp/mcpCtaPort.ts";
 import type { McpInputRequiredPort } from "../../../../contracts/ports/mcp/mcpInputRequiredPort.ts";
 import type { McpTaskPort } from "../../../../contracts/ports/mcp/mcpTaskPort.ts";
 import type { SkillRegistryPort } from "../../../../contracts/ports/skill/skillRegistryPort.ts";
-import type { McpHttpServerConfig } from "../../../../protocols/mcp/mcpHttpSupport.ts";
+import type { McpHttpServerConfig } from '../../../../protocols/mcp/mcpHttpSupport/mcpHttpServerConfig.ts';
 
 /** 装配选项。 */
 export interface McpHttpAssemblyOptions {

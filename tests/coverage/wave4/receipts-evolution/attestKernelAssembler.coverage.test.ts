@@ -19,11 +19,9 @@ import { join } from 'node:path';
 import { AttestKernelAssembler } from '../../../../src/kernel/bootstrap/attestKernelAssembler.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
-import { JoseReceiptSigner } from '../../../../src/kernel/receipts/anchors/joseSigner.ts';
-import type {
-  AttestKernelParts,
-} from '../../../../src/kernel/bootstrap/attestKernelTypes.ts';
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
+import { JoseReceiptSigner } from '../../../../src/kernel/receipts/anchors/joseSigner/joseReceiptSigner.ts';
+import type { AttestKernelParts } from '../../../../src/kernel/bootstrap/attestKernelTypes/attestKernelParts.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
 import type { AttestKernelInput } from '../../../../src/kernel/bootstrap/attestKernelTypes/attestKernelInput.ts';
 
 /** 临时工作区（afterAll 统一清理）。 */

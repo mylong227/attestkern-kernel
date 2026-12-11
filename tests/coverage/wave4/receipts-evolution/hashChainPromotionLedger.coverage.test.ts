@@ -27,7 +27,7 @@ import { HashChain } from '../../../../src/kernel/util/hashChain.ts';
 import type {
   PromotionLedgerEntry,
 } from '../../../../src/contracts/ports/runtime/evolution.ts';
-import type { Skill } from '../../../../src/kernel/skill/skill.ts';
+import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
 
 const FIXED_NOW = '2026-12-06T00:00:00.000Z';
 

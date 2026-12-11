@@ -1,4 +1,4 @@
-import type { TrustStore } from "../auditPack.ts";
+import type { TrustStore } from '../auditPack/trustStore.ts';
 
 /** 复核选项。 */
 export interface VerifyDisclosurePackOptions {

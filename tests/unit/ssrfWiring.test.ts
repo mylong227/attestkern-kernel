@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 import { SsrfPolicy, DEFAULT_SSRF_POLICY } from '../../src/kernel/security/ssrfPolicy.ts';
 import { WebFetchTool } from '../../src/kernel/adapters/tool/web/webFetchTool.ts';
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const call = (url: string): ToolCall => ({
   id: 'c1',

@@ -11,7 +11,7 @@
  * @maturity L1 — 指纹与配额是显式规则；「N 轮适应度改善且多样性不塌缩」由测试断言
  * @maturityEvidence tests/unit/diversityGuard.test.ts
  */
-import type { Skill } from '../skill/skill.ts';
+import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import type { DiversityGuardOptions } from "./diversityGuard/diversityGuardOptions.ts";
 export type { DiversityGuardOptions } from "./diversityGuard/diversityGuardOptions.ts";
 export type { DiversityVerdict } from "./diversityGuard/diversityVerdict.ts";

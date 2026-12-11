@@ -16,16 +16,20 @@ import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
-import { CalibratedApprovalPort } from '../../src/kernel/core/loop/stepCalibratedApproval.ts';
+import { CalibratedApprovalPort } from '../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
 import { AutonomyCalibrator } from '../../src/kernel/security/autonomyCalibrator.ts';
 import { ConformalEvidenceBuilder } from '../../src/kernel/security/conformalEvidenceBuilder.ts';
 import { CalibrationUnitsJournal } from '../../src/kernel/security/calibrationUnitsJournal.ts';
 import { AatExporter } from '../../src/kernel/receipts/aatExporter.ts';
 import { ConformalAatVerifier } from '../../src/kernel/receipts/conformalAatVerifier.ts';
-import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../src/contracts/ports/runtime/approval.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
-import type { ToolCall, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
-import type { AatRecord } from '../../src/contracts/ports/receipts/aat.ts';
+import type { ApprovalDecision } from '../../src/contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval/approvalRequest.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
+import type { AatRecord } from '../../src/contracts/ports/receipts/aat/aatRecord.ts';
 import type { AuditEventPayload } from '../../src/contracts/ports/receipts/auditRecord.ts';
 
 /** 记录调用次数的内层审批（共形放行时不应被咨询）。 */

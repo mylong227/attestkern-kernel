@@ -1,4 +1,4 @@
-import { HarnessTexts } from "../../../util/harnessTexts.ts";
+import { HarnessTexts } from '../../../util/harnessTexts/harnessTexts.ts';
 import { RuntimeFlags } from "../../runtimeFlags.ts";
 import type { TaskComplexity } from "./taskComplexity.ts";
 

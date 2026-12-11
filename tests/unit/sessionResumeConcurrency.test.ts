@@ -24,9 +24,9 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import type { ModelPort, ModelOutput } from '../../src/contracts/ports/model/model.ts';
-import type { StoragePort } from '../../src/contracts/ports/memory/storage.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
-import type { AgentResult } from '../../src/contracts/ports/runtime/agent.ts';
+import type { StoragePort } from '../../src/contracts/ports/memory/storage/storagePort.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { AgentResult } from '../../src/contracts/ports/runtime/agent/agentResult.ts';
 
 // 本文件只审计并发控制流：关掉 repo-map 注入（避免索引整个仓库，慢且无关）。
 process.env.ATTESTKERN_REPO_MAP = '0';

@@ -15,7 +15,7 @@ import { test } from 'vitest';
 import { MediaFormatError } from '../../../../src/contracts/errors/mediaFormatError.ts';
 import { GifDecoder } from '../../../../src/kernel/media/gifDecoder.ts';
 import { GifLimitExceededError } from '../../../../src/kernel/media/gifDecoder/gifLimitExceededError.ts';
-import type { GifDecodedFrame } from '../../../../src/kernel/media/gifTypes.ts';
+import type { GifDecodedFrame } from '../../../../src/contracts/ports/media/gifDecodedFrame.ts';
 import { GifBytesBuilder, PALETTE } from './gifBytes.ts';
 
 /** 取像素。 */

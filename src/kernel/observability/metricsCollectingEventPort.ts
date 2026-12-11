@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
 import type { MetricsCollectingEventPortOptions } from "./metricsCollectingEventPort/metricsCollectingEventPortOptions.ts";

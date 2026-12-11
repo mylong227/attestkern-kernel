@@ -18,9 +18,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { ContextTaint } from '../../src/kernel/security/contextTaint.ts';
+import { ContextTaint } from '../../src/kernel/security/contextTaint/contextTaint.ts';
 import { ToolOutputLeak } from '../../src/kernel/core/loop/toolOutputLeak.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 /** mulberry32（与 tests/property/harness 同族的确定性 RNG）。 */
 const rngOf = (seed: number): (() => number) => {

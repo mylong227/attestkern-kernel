@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import * as mod0 from '../../../../src/kernel/skill/moireComposer.ts';
 import * as mod1 from '../../../../src/kernel/skill/moireComposer/resolved.ts';
-import * as mod2 from '../../../../src/kernel/skill/skill.ts';
 import * as mod3 from '../../../../src/kernel/skill/skillActivationPlanner.ts';
 import * as mod4 from '../../../../src/kernel/skill/skillActivationPlanner/skillActivationCandidate.ts';
 import * as mod5 from '../../../../src/kernel/skill/skillActivationPlanner/skillActivationPlan.ts';
@@ -28,7 +27,6 @@ import * as mod19 from '../../../../src/kernel/skill/skillSparsifier/sparseResul
 const MODULES: readonly (readonly [string, object])[] = [
   ['skill/moireComposer.ts', mod0],
   ['skill/moireComposer/resolved.ts', mod1],
-  ['skill/skill.ts', mod2],
   ['skill/skillActivationPlanner.ts', mod3],
   ['skill/skillActivationPlanner/skillActivationCandidate.ts', mod4],
   ['skill/skillActivationPlanner/skillActivationPlan.ts', mod5],
@@ -50,7 +48,7 @@ const MODULES: readonly (readonly [string, object])[] = [
 
 describe('attestkern-200c skill import harness', () => {
   it('loads every module in the domain', () => {
-    expect(MODULES.length).toBe(20);
+    expect(MODULES.length).toBe(19);
     for (const [name, mod] of MODULES) {
       expect(typeof name).toBe('string');
       expect(mod).toBeTypeOf('object');

@@ -1,7 +1,8 @@
-import type { AgentResult } from '../../contracts/ports/runtime/agent.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import type { WorkflowNodeUpdate } from "./workflowStepResults/workflowNodeUpdate.ts";
-import type { WorkflowStep, WorkflowStepResult } from './workflowTypes.ts';
+import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
+import type { WorkflowStepResult } from './workflowTypes/workflowStepResult.ts';
 export type { WorkflowNodeUpdate } from "./workflowStepResults/workflowNodeUpdate.ts";
 
 /**

@@ -12,7 +12,7 @@ import { test } from 'vitest';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
 import { TokenEstimator, type TokenAccountableMessage } from '../../src/kernel/context/tokenEstimator.ts';
 import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -20,7 +20,7 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 import type { ModelRequest } from '../../src/contracts/ports/model/model.ts';
-import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 
 /** 数调用次数的估算器：只加计数，口径沿用父类。 */
 class CountingEstimator extends TokenEstimator {

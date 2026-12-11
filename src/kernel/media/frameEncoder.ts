@@ -1,7 +1,7 @@
 import type { FrameEncodeOutcome } from "./frameEncoder/frameEncodeOutcome.ts";
 import { PngEncoder } from './pngEncoder.ts';
 import { RasterScaler } from './rasterScaler.ts';
-import type { RasterImage } from './rasterTypes.ts';
+import type { RasterImage } from './rasterTypes/rasterImage.ts';
 
 /** 单帧缩放的最小长边：再小就已经看不清内容，宁可丢弃并如实告知。 */
 const MIN_DIMENSION = 96;

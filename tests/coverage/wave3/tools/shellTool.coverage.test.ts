@@ -16,7 +16,8 @@ import type { BackgroundJobRegistry } from '../../../../src/kernel/adapters/tool
 import type { FileContentLedger } from '../../../../src/kernel/adapters/tool/fs/fileContentLedger.ts';
 import type { ShellRunOptions } from '../../../../src/kernel/adapters/tool/shell/shellProcessRunner/shellRunOptions.ts';
 import type { ShellRunOutcome } from '../../../../src/kernel/adapters/tool/shell/shellProcessRunner/shellRunOutcome.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const okOutcome = (overrides: Partial<ShellRunOutcome> = {}): ShellRunOutcome => ({
   stdout: Buffer.from('ok'),

@@ -31,7 +31,7 @@ PromotionLedgerPort,
 PromotionVerdict,
 SkillRestorePlan
 } from '../../contracts/ports/runtime/evolution.ts';
-import type { Skill } from '../skill/skill.ts';
+import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { log } from '../util/logger.ts';
 import type { ArchiveUpdateOutcome } from './archiveCurator.ts';
 import { ArchiveCurator } from './archiveCurator.ts';

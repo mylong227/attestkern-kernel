@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { RetrievalHit } from '../../src/contracts/ports/retrieval/retrievalHit.ts';
-import type { RetrievalPort } from '../../src/contracts/ports/retrieval.ts';
-import type { BudgetDegradeSignal } from '../../src/contracts/ports/model/budgetDegrade.ts';
+import type { RetrievalPort } from '../../src/contracts/ports/retrieval/retrievalPort.ts';
+import type { BudgetDegradeSignal } from '../../src/contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
 import type { ModelPort } from '../../src/index.ts';
 import { ModelReranker } from '../../src/kernel/context/modelReranker.ts';
 import {

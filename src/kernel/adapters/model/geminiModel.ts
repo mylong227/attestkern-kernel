@@ -13,15 +13,13 @@ import { KernelEnv } from '../../config/kernelEnv.ts';
 import { endpointDefaults } from '../../util/endpointDefaults.ts';
 import { ToolRoundSanitizer } from '../../util/toolRoundSanitizer.ts';
 import type { GeminiModelConfig } from "./geminiModel/geminiModelConfig.ts";
-import type {
-GeminiContent,
-GeminiResponse,
-GeminiRole,
-GeminiStreamFrame,
-GeminiStreamState,
-GeminiWirePart,
-MessageWithAttachments,
-} from './geminiTypes.ts';
+import type { GeminiContent } from './geminiTypes/geminiContent.ts';
+import type { GeminiResponse } from './geminiTypes/geminiResponse.ts';
+import type { GeminiRole } from './geminiTypes/geminiRole.ts';
+import type { GeminiStreamFrame } from './geminiTypes/geminiStreamFrame.ts';
+import type { GeminiStreamState } from './geminiTypes/geminiStreamState.ts';
+import type { GeminiWirePart } from './geminiTypes/geminiWirePart.ts';
+import type { MessageWithAttachments } from './geminiTypes/messageWithAttachments.ts';
 import { GeminiWire } from './geminiWire.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelRequestGuard } from './modelRequestGuard.ts';

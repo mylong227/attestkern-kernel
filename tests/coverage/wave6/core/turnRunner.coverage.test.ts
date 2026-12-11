@@ -15,9 +15,9 @@ import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts'
 import { TurnPolicy } from '../../../../src/kernel/core/turn/turnPolicy.ts';
 import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
-import type { CheckpointManagerPort } from '../../../../src/contracts/ports/runtime/checkpointManager.ts';
-import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
-import type { MemoryExtractorPort } from '../../../../src/contracts/ports/memory/memoryExtractor.ts';
+import type { CheckpointManagerPort } from '../../../../src/contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
+import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
+import type { MemoryExtractorPort } from '../../../../src/contracts/ports/memory/memoryExtractor/memoryExtractorPort.ts';
 import type { StepOutcome, StepRunner } from '../../../../src/kernel/core/stepRunner.ts';
 
 const SESSION = 's-wave6-turn';

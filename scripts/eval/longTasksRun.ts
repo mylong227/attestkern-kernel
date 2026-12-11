@@ -38,12 +38,10 @@ import type {
   LongTaskAgentReport,
   LongTaskAgentRunnerOptions,
 } from '../../dist/kernel/eval/longTaskAgentRunner.js';
-import type {
-  LongTaskAggregate,
-  LongTaskFailureBreakdown,
-  LongTaskRun,
-  LongTaskSpec,
-} from '../../dist/kernel/eval/longTaskCatalog.js';
+import type { LongTaskAggregate } from '../../dist/kernel/eval/longTaskCatalog/longTaskAggregate.js';
+import type { LongTaskFailureBreakdown } from '../../dist/kernel/eval/longTaskCatalog/longTaskFailureBreakdown.js';
+import type { LongTaskRun } from '../../dist/kernel/eval/longTaskCatalog/longTaskRun.js';
+import type { LongTaskSpec } from '../../dist/kernel/eval/longTaskCatalog/longTaskSpec.js';
 import type { AbSummary } from '../../dist/kernel/eval/abMetrics.js';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -421,7 +419,7 @@ export class LongTaskRunCli {
     process.env.ATTESTKERN_LONG_HORIZON = '0'; // 单回合短任务：跨回合状态件不参与评测（实测占 20-30% 预算）。
     const kernel = await importDist<KernelModule>('index.js');
     const { LongTaskCatalog } = await importDist<{ readonly LongTaskCatalog: LongTaskCatalogSurface }>(
-      'kernel/eval/longTaskCatalog.js',
+      'kernel/eval/longTaskCatalog/longTaskCatalog.js',
     );
     const { LongTaskAgentRunner } = await importDist<{
       readonly LongTaskAgentRunner: LongTaskAgentRunnerSurface;

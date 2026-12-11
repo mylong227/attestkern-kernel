@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { RetrievalDoc } from '../../../../src/contracts/ports/retrieval.ts';
+import type { RetrievalDoc } from '../../../../src/contracts/ports/retrieval/retrievalDoc.ts';
 import { Bm25MemoryIndex } from '../../../../src/kernel/adapters/retrieval/bm25MemoryIndex.ts';
 
 const docOf = (id: string, sessionId: string, text: string): RetrievalDoc => ({

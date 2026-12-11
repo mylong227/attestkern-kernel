@@ -1,5 +1,5 @@
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
-import type { DelegationVerifierPort } from '../../contracts/ports/runtime/delegation.ts';
+import type { DelegationVerifierPort } from '../../contracts/ports/runtime/delegation/delegationVerifierPort.ts';
 
 /**
  * 仅公钥的委托验签身份（用于信任根快照加载；无私钥）。

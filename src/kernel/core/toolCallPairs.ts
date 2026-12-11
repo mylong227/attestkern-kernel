@@ -30,7 +30,7 @@
  * `rollback` 墓碑事件（类型为 `rollback`）**不参与配对**（契约见 `EventType.rollback`）：
  * 它既不是 `tool_call` 也不是 `tool_result`，本类只按事件类型索引，故墓碑永远不会伪造成结果。
  */
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ToolCallEntry } from "./toolCallPairs/toolCallEntry.ts";
 export type { ToolCallEntry } from "./toolCallPairs/toolCallEntry.ts";
 export type { ToolCallPair } from "./toolCallPairs/toolCallPair.ts";

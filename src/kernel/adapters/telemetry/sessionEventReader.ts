@@ -14,7 +14,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { SessionArchiveLayout } from '../../util/sessionArchiveLayout.ts';
 import type { SessionEventReaderPort } from "./sessionEventReader/sessionEventReaderPort.ts";
 

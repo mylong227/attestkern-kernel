@@ -13,7 +13,7 @@
  * 未闭合的调用（有 call 无 result，例如进程被杀）**不产出 span**：宁可少一条，也不伪造结束时间。
  */
 import { randomBytes } from 'node:crypto';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import { GEN_AI_KEYS, GEN_AI_OPERATIONS, LEGACY_KEYS } from './genAiSemconv.ts';
 import type { OtlpAttributeValue, Span } from './otlpTraceExporter.ts';

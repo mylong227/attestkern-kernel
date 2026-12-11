@@ -13,8 +13,8 @@ import { test } from 'vitest';
 import { ContextTaint, TaintAttestationBuilder } from '../../src/receipts.ts';
 import { StepCtaEnforcer } from '../../src/kernel/core/loop/stepCtaEnforcer.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const at = '2026-11-09T00:00:00.000Z';
 

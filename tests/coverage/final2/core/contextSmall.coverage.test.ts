@@ -22,7 +22,8 @@ import { FileRerankIndex } from '../../../../src/kernel/context/fileRerankIndex.
 import { FileReranker } from '../../../../src/kernel/context/fileReranker.ts';
 import { PerFileSymbolView } from '../../../../src/kernel/context/queryStages/perFileSymbolView.ts';
 import type { SymbolNode } from '../../../../src/kernel/context/repoMap/repoMap.ts';
-import type { Embedding, EmbeddingPort } from '../../../../src/contracts/ports/model/embedding.ts';
+import type { Embedding } from '../../../../src/contracts/ports/model/embedding/embedding.ts';
+import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedding/embeddingPort.ts';
 import type { ModelMessage } from '../../../../src/contracts/ports/model/modelMessage.ts';
 
 /** 确定性伪嵌入端口（维度 2）。 */

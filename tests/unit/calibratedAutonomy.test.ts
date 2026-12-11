@@ -4,13 +4,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { CalibratedApprovalPort } from '../../src/kernel/core/loop/stepCalibratedApproval.ts';
+import { CalibratedApprovalPort } from '../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
 import { AutonomyCalibrator } from '../../src/kernel/security/autonomyCalibrator.ts';
 import { ToolRiskScorer } from '../../src/kernel/security/toolRiskScorer.ts';
 import { CalibratedAutonomyConfigValidator } from '../../src/kernel/config/calibratedAutonomyConfigValidator.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
-import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../src/contracts/ports/runtime/approval.ts';
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
+import type { ApprovalDecision } from '../../src/contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval/approvalRequest.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 
 /** 可编程内层审批端口（记录调用次数与返回值）。 */

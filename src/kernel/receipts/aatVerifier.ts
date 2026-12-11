@@ -1,11 +1,9 @@
-import type {
-AatActionType,
-AatOutcome,
-AatProblem,
-AatRecord,
-AatTrustLevel,
-AatVerdict,
-} from '../../contracts/ports/receipts/aat.ts';
+import type { AatActionType } from '../../contracts/ports/receipts/aat/aatActionType.ts';
+import type { AatOutcome } from '../../contracts/ports/receipts/aat/aatOutcome.ts';
+import type { AatProblem } from '../../contracts/ports/receipts/aat/aatProblem.ts';
+import type { AatRecord } from '../../contracts/ports/receipts/aat/aatRecord.ts';
+import type { AatTrustLevel } from '../../contracts/ports/receipts/aat/aatTrustLevel.ts';
+import type { AatVerdict } from '../../contracts/ports/receipts/aat/aatVerdict.ts';
 import { AatHashing } from './aatHashing.ts';
 import type { AatVerifyOptions } from "./aatVerifier/aatVerifyOptions.ts";
 export type { AatVerifyOptions } from "./aatVerifier/aatVerifyOptions.ts";

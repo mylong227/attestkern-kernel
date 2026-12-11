@@ -1,6 +1,6 @@
-import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
-import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
+import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';

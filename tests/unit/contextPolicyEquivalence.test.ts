@@ -9,10 +9,10 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { StepContextBuilder } from '../../src/kernel/core/stepContextBuilder.ts';
 import { ContextShapers } from '../../src/kernel/context/contextShapers.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ResolvedContextPolicy } from '../../src/kernel/config/contextPolicyConfigValidator.ts';
-import type { BudgetDegradeSignal } from '../../src/contracts/ports/model/budgetDegrade.ts';
+import type { BudgetDegradeSignal } from '../../src/contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 
 const userEvent = (content: string): SessionEvent =>

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { BrowserActionRequest } from '../../../../src/contracts/ports/tool/browserAction.ts';
+import type { BrowserActionRequest } from '../../../../src/contracts/ports/tool/browserAction/browserActionRequest.ts';
 import { BrowserAvailability } from '../../../../src/kernel/adapters/browser/browserAvailability.ts';
 import { BrowserNavigationGuard } from '../../../../src/kernel/adapters/browser/browserNavigationGuard.ts';
 import { BrowserObservations } from '../../../../src/kernel/adapters/browser/browserObservations.ts';

@@ -1,4 +1,4 @@
-import type { RoleName } from "../../../contracts/ports/security/rolePolicy.ts";
+import type { RoleName } from '../../../contracts/ports/security/rolePolicy/roleName.ts';
 import type { RoleSpec } from "./roleSpec.ts";
 
 /** 策略装配项。 */

@@ -1,5 +1,5 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import type { InterruptedToolCall } from "./interruptedToolCalls/interruptedToolCall.ts";
 import { ToolCallPairs } from './toolCallPairs.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
@@ -80,7 +80,7 @@ export class InterruptedToolCalls {
   /** 从最新挂起事件恢复未消费请求及协议现场，turn_resumed 消耗对应请求。 */
   public static suspendedRequestsOf(
     events: readonly SessionEvent[],
-  ): (Pick<import('../../contracts/ports/runtime/agent.ts').PendingRequest, 'requestId' | 'resumeToken' | 'payloadDigest' | 'continuation'> & { kind?: import('../../contracts/ports/runtime/agent.ts').PendingRequestKind })[] {
+  ): (Pick<import('../../contracts/ports/runtime/agent/pendingRequest.ts').PendingRequest, 'requestId' | 'resumeToken' | 'payloadDigest' | 'continuation'> & { kind?: import('../../contracts/ports/runtime/agent/pendingRequestKind.ts').PendingRequestKind })[] {
     const check = Shape.objectOf({ requestId: Shape.isString, resumeToken: Shape.isString, payloadDigest: Shape.optional(Shape.isString), kind: Shape.optional(Shape.isString), continuation: Shape.optional(Shape.isObject) });
     let latest: ReturnType<typeof InterruptedToolCalls.suspendedRequestsOf> = [];
     for (const event of events) {
@@ -96,7 +96,7 @@ export class InterruptedToolCalls {
         .filter(check)
         .map((entry) => ({
           requestId: entry['requestId'] as string,
-          kind: (entry['kind'] ?? 'approval') as import('../../contracts/ports/runtime/agent.ts').PendingRequestKind,
+          kind: (entry['kind'] ?? 'approval') as import('../../contracts/ports/runtime/agent/pendingRequestKind.ts').PendingRequestKind,
           resumeToken: entry['resumeToken'] as string,
           payloadDigest: typeof entry['payloadDigest'] === 'string' ? entry['payloadDigest'] : '',
           ...(entry.continuation === undefined ? {} : { continuation: entry.continuation }),

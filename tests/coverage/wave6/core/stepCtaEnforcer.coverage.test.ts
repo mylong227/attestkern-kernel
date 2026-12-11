@@ -13,10 +13,10 @@ import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts'
 import { StepCtaEnforcer } from '../../../../src/kernel/core/loop/stepCtaEnforcer.ts';
 import { AuditRecorder } from '../../../../src/kernel/receipts/auditRecorder.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
-import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { StepUpReceipt } from '../../../../src/contracts/ports/security/contextTaint.ts';
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { StepUpReceipt } from '../../../../src/contracts/ports/security/contextTaint/stepUpReceipt.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const SESSION = 's-cta';
 

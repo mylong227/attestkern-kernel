@@ -1,4 +1,4 @@
-import type { PackPublisher } from "../../../contracts/ports/asset/assetPack.ts";
+import type { PackPublisher } from '../../../contracts/ports/asset/assetPack/packPublisher.ts';
 
 /** 验签结论（fail-closed：失败必带可行动原因）。 */
 export type PackVerification =

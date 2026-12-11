@@ -1,4 +1,4 @@
-import type { ToolContext } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import { CancelledError } from './cancelledError.ts';
 
 /** 会话取消信号注入、边界断言与异步等待竞速的统一入口。 */

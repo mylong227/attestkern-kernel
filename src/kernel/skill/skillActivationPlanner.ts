@@ -10,7 +10,7 @@
  * 纯逻辑、确定性排序（相关性 → 名称），可在 node:test 直接跑。
  */
 import { BudgetedKnapsack } from '../util/budgetedKnapsack.ts';
-import type { Skill } from './skill.ts';
+import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import type { SkillActivationCandidate } from "./skillActivationPlanner/skillActivationCandidate.ts";
 export type { SkillActivationCandidate } from "./skillActivationPlanner/skillActivationCandidate.ts";
 export type { SkillActivationPlan } from "./skillActivationPlanner/skillActivationPlan.ts";

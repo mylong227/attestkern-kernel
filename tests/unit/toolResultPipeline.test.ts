@@ -9,11 +9,11 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ToolResultPipeline } from '../../src/kernel/core/loop/toolResultPipeline.ts';
-import type { ToolResult } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { FileAttachment } from '../../src/contracts/ports/model/model.ts';
 import type { ToolResultSpillerPort } from '../../src/contracts/ports/context/toolResultSpillerPort.ts';
 import type { AttachmentSpillPort } from '../../src/contracts/ports/context/attachmentSpillPort.ts';
-import type { SupervisorPort } from '../../src/contracts/ports/runtime/supervisor.ts';
+import type { SupervisorPort } from '../../src/contracts/ports/runtime/supervisor/supervisorPort.ts';
 import type { HealthSnapshot } from '../../src/contracts/ports/runtime/supervisor/healthSnapshot.ts';
 import type { SafeMode } from '../../src/contracts/ports/runtime/supervisor/safeMode.ts';
 

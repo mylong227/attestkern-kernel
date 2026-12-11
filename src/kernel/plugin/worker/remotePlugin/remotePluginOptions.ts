@@ -1,4 +1,4 @@
-import type { SandboxPort } from "../../../../contracts/ports/runtime/sandbox.ts";
+import type { SandboxPort } from '../../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { RemotePluginRestartPolicy } from "./remotePluginRestartPolicy.ts";
 
 /** 远程插件构造选项。 */

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import * as mod0 from '../../../../src/kernel/workbench/projectSession.ts';
 import * as mod1 from '../../../../src/kernel/workbench/projectSession/projectSessionLabels.ts';
 import * as mod2 from '../../../../src/kernel/workbench/projectSession/projectSessionValues.ts';
 import * as mod3 from '../../../../src/kernel/workbench/projectSession/sessionProjector.ts';
@@ -23,7 +22,6 @@ import * as mod16 from '../../../../src/kernel/workbench/workbenchSessionAuthori
  * 仅用于缺口定位；缺口补齐后该探针仍保留为「域内模块全部可加载」的守卫。
  */
 const MODULES: readonly (readonly [string, object])[] = [
-  ['workbench/projectSession.ts', mod0],
   ['workbench/projectSession/projectSessionLabels.ts', mod1],
   ['workbench/projectSession/projectSessionValues.ts', mod2],
   ['workbench/projectSession/sessionProjector.ts', mod3],
@@ -44,7 +42,7 @@ const MODULES: readonly (readonly [string, object])[] = [
 
 describe('attestkern-200c workbench import harness', () => {
   it('loads every module in the domain', () => {
-    expect(MODULES.length).toBe(17);
+    expect(MODULES.length).toBe(16);
     for (const [name, mod] of MODULES) {
       expect(typeof name).toBe('string');
       expect(mod).toBeTypeOf('object');

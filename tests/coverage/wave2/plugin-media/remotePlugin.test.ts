@@ -9,7 +9,9 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import type { PluginApplyContext } from '../../../../src/contracts/ports/plugin/pluginApplyContext.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
-import type { ToolCall, ToolDefinition, ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolHandler } from '../../../../src/contracts/ports/tool/toolHandler.ts';
 
 interface InvokeRecord {

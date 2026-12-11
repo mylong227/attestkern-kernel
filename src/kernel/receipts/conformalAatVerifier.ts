@@ -28,14 +28,12 @@
  * 形状不合法、快照/单元缺失、摘要/阈值/风险分/模型摘要不符、风险分越界、
  * 单元超限都报机读问题码；任何一条问题都使 `ok=false`，绝不静默通过。
  */
-import type { AatRecord } from '../../contracts/ports/receipts/aat.ts';
-import type { CalibrationUnitsByClass } from '../../contracts/ports/receipts/calibrationUnits.ts';
-import type {
-ConformalAatProblem,
-ConformalAatVerdict,
-} from '../../contracts/ports/receipts/conformalAat.ts';
+import type { AatRecord } from '../../contracts/ports/receipts/aat/aatRecord.ts';
+import type { CalibrationUnitsByClass } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsByClass.ts';
+import type { ConformalAatProblem } from '../../contracts/ports/receipts/conformalAat/conformalAatProblem.ts';
+import type { ConformalAatVerdict } from '../../contracts/ports/receipts/conformalAat/conformalAatVerdict.ts';
 import type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
-import type { ToolEffectClass } from '../../contracts/ports/security/contextTaint.ts';
+import type { ToolEffectClass } from '../../contracts/ports/security/contextTaint/toolEffectClass.ts';
 import type { RiskFeatures } from '../../contracts/ports/security/toolIntent.ts';
 import {
 TOOL_INTENT_KINDS,
@@ -48,7 +46,7 @@ DEFAULT_MAX_UNITS_PER_CLASS,
 import { ConformalEvidenceBuilder } from '../security/conformalEvidenceBuilder.ts';
 import { ConformalRiskCalibrator } from '../security/conformalRiskCalibrator.ts';
 import { ToolRiskScorer } from '../security/toolRiskScorer.ts';
-import { Shape } from '../util/shapeGuard.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 import type { SnapshotMeta } from "./conformalAatVerifier/snapshotMeta.ts";
 import type { VerifyBudget } from "./conformalAatVerifier/verifyBudget.ts";
 

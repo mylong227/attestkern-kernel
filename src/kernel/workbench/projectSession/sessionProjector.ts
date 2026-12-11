@@ -1,6 +1,6 @@
 import { COMPACTION_MARKER } from "../../../contracts/ports/context/compactionMarker.ts";
 import { RETRIEVAL_SUPPLY_MARKER } from "../../../contracts/ports/context/retrievalContextPort.ts";
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ProjectSessionLabels } from "../projectSession/projectSessionLabels.ts";
 import type { WorkbenchMessage } from "../projectSession/workbenchMessage.ts";
 import type { WorkbenchState } from "../projectSession/workbenchState.ts";

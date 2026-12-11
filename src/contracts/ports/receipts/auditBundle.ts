@@ -16,7 +16,7 @@
 import type { ActionReceipt } from './actionReceipt.ts';
 import type { ExecutionGraph } from './executionGraph.ts';
 
-import type { AatReliabilitySummary } from './aat.ts';
+import type { AatReliabilitySummary } from './aat/aatReliabilitySummary.ts';
 import type { AuditBundleSession } from "./auditBundle/auditBundleSession.ts";
 export type { AuditBundleProblem } from "./auditBundle/auditBundleProblem.ts";
 export type { AuditBundleProblemCode } from "./auditBundle/auditBundleProblemCode.ts";

@@ -18,7 +18,7 @@ import {
 import { ConformalEvidenceBuilder } from '../../src/kernel/security/conformalEvidenceBuilder.ts';
 import { ToolRiskScorer } from '../../src/kernel/security/toolRiskScorer.ts';
 import { ConformalAatVerifier } from '../../src/kernel/receipts/conformalAatVerifier.ts';
-import type { AatRecord } from '../../src/contracts/ports/receipts/aat.ts';
+import type { AatRecord } from '../../src/contracts/ports/receipts/aat/aatRecord.ts';
 import { property, type Random } from './harness.ts';
 
 /** 造 sidecar + 快照 + 决策三条 AAT 记录（链字段留空——复核器不做链校验）。 */

@@ -11,7 +11,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Duplex } from 'node:stream';
 
-import { WsConnection } from '../../src/kernel/transport/wsConnection.ts';
+import { WsConnection } from '../../src/kernel/transport/wsConnection/wsConnection.ts';
 
 /** 背压假 socket：写回调被扣住（模拟内核缓冲已满），由 `release` 放行。 */
 class BackpressureSocket extends Duplex {

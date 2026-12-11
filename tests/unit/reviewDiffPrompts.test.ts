@@ -17,7 +17,7 @@ import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 
 /** 按预设文本作答的审查模型桩。 */
 class CapturingModel implements ModelPort {

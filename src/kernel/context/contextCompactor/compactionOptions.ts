@@ -1,5 +1,5 @@
-import type { ScratchpadPort } from "../../../contracts/ports/memory/scratchpad.ts";
-import type { SpillPort } from "../../../contracts/ports/memory/spill.ts";
+import type { ScratchpadPort } from '../../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
+import type { SpillPort } from '../../../contracts/ports/memory/spill/spillPort.ts';
 import type { TokenEstimatorCalibrator } from "../tokenEstimatorCalibrator.ts";
 
 /** 上下文压缩选项。 */

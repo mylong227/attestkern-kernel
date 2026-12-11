@@ -10,7 +10,8 @@ import { test } from 'vitest';
 import { ShellJobTool } from '../../../../src/kernel/adapters/tool/shell/shellJobTool.ts';
 import type { BackgroundJob } from '../../../../src/kernel/adapters/tool/shell/backgroundJobRegistry.ts';
 import type { BackgroundJobRegistry } from '../../../../src/kernel/adapters/tool/shell/backgroundJobRegistry.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const context: ToolContext = { sessionId: 'sess-jobs', workspaceRoot: process.cwd() };
 

@@ -1,6 +1,6 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { WorkflowMemoryPort } from '../../contracts/ports/memory/workflowMemory.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { WorkflowMemoryPort } from '../../contracts/ports/memory/workflowMemory/workflowMemoryPort.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 
 /**
  * Workflow Memory 自动沉淀/召回（P4）。

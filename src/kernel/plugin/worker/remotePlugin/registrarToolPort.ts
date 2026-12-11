@@ -1,4 +1,4 @@
-import type { ToolPort } from "../../../../contracts/ports/tool/tool.ts";
+import type { ToolPort } from '../../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolDefinition } from "../../../../contracts/ports/tool/tool/toolDefinition.ts";
 import type { ToolHandler } from "../../../../contracts/ports/tool/toolHandler.ts";
 

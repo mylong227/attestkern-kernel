@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
 import { FileDecisionTraceAdapter } from '../../../../src/kernel/adapters/decision/fileDecisionTraceAdapter.ts';
-import type { DecisionTrace } from '../../../../src/contracts/ports/decision/decisionTrace.ts';
+import type { DecisionTrace } from '../../../../src/contracts/ports/decision/decisionTrace/decisionTrace.ts';
 
 const tempDirs: string[] = [];
 

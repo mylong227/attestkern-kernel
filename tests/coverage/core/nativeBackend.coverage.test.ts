@@ -45,7 +45,7 @@ vi.mock('node:module', async (importOriginal) => {
 
 import { FileContentLedger as RealFileContentLedger } from '../../../src/kernel/adapters/tool/fs/fileContentLedger.ts';
 import { NativeBackend } from '../../../src/kernel/native/nativeBackend.ts';
-import type { ToolCall } from '../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../src/contracts/ports/tool/tool/toolCall.ts';
 
 /** 假 N-API 模块。 */
 class StubNativeModule {

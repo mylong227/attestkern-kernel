@@ -1,4 +1,4 @@
-import type { ToolDefinition } from "../../../contracts/ports/tool/tool.ts";
+import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
 
 /**
  * 每请求的**固定开销**（不随消息增删变化，但确实占用同一 token 预算）。

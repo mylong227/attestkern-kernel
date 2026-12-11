@@ -35,7 +35,7 @@ vi.mock('node:module', async (importOriginal) => {
 });
 
 import { NativeBackend } from '../../../../src/kernel/native/nativeBackend.ts';
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 
 /** 可编程 N-API 桩。 */
 class StubNativeModule {

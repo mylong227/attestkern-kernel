@@ -1,10 +1,10 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 
-import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
+import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import { Container } from '../core/container.ts';
 import { ServiceKeys } from '../composition/serviceKeys.ts';
 import { ToolGate } from '../core/toolGate.ts';

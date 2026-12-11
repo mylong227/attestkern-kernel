@@ -1,4 +1,6 @@
-import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision } from '../../contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { API_VERSION } from '../../contracts/version.ts';

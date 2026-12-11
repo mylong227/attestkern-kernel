@@ -1,4 +1,4 @@
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
 
 /**

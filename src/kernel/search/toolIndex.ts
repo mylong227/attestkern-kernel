@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import { Bm25Index } from './bm25Index.ts';
 
 /**

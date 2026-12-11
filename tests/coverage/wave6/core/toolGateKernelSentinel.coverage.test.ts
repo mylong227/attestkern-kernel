@@ -13,8 +13,8 @@ import { test } from 'vitest';
 
 import { KernelSentinel } from '../../../../src/kernel/bootstrap/kernelSentinel.ts';
 import { ToolGate } from '../../../../src/kernel/core/toolGate.ts';
-import type { ApprovalDecision } from '../../../../src/contracts/ports/runtime/approval.ts';
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ApprovalDecision } from '../../../../src/contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 
 /** 造一条工具调用。 */

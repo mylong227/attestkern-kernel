@@ -21,15 +21,13 @@
  *
  * @beta 属 P0 内核升级子系统，接口仍可能微调。
  */
-import {
-SAFE_MODES,
-type AuditSinkLike,
-type HealthEntry,
-type HealthSnapshot,
-type SafeMode,
-type SupervisorOptions,
-type SupervisorPort,
-} from '../../contracts/ports/runtime/supervisor.ts';
+import { SAFE_MODES } from '../../contracts/ports/runtime/supervisor/safeMode.ts';
+import type { AuditSinkLike } from '../../contracts/ports/runtime/supervisor/auditSinkLike.ts';
+import type { HealthEntry } from '../../contracts/ports/runtime/supervisor/healthEntry.ts';
+import type { HealthSnapshot } from '../../contracts/ports/runtime/supervisor/healthSnapshot.ts';
+import type { SafeMode } from '../../contracts/ports/runtime/supervisor/safeMode.ts';
+import type { SupervisorOptions } from '../../contracts/ports/runtime/supervisor/supervisorOptions.ts';
+import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor/supervisorPort.ts';
 import { log } from '../util/logger.ts';
 import type { ToolStat } from "./supervisorKernel/toolStat.ts";
 

@@ -1,5 +1,5 @@
 import type { AttestRuntime } from "../../../contracts/ports/composition/attestRuntime.ts";
-import type { AttestKernelMcpOptions } from "../attestKernelTypes.ts";
+import type { AttestKernelMcpOptions } from '../attestKernelTypes/attestKernelMcpOptions.ts';
 import type { StartedResources } from "./startedResources.ts";
 
 /** MCP 客户端启动入参。 */

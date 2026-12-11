@@ -1,5 +1,5 @@
 import type { FileAttachment, ImageContent } from "../../../contracts/ports/model/model.ts";
-import type { ResumeCommand } from "../../../contracts/ports/runtime/agent.ts";
+import type { ResumeCommand } from '../../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { AppendOnlyEventLog } from "../appendOnlyEventLog.ts";
 import type { SessionRecorder } from "../sessionRecorder.ts";
 

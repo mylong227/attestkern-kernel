@@ -1,4 +1,4 @@
-import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import type { StagedRecord } from "./toolCallStager/stagedRecord.ts";
 export type { StagedRecord } from "./toolCallStager/stagedRecord.ts";

@@ -1,4 +1,7 @@
-import type { ToolCall, ToolContext, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';

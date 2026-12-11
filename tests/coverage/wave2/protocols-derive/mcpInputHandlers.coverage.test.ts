@@ -6,8 +6,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval/approvalPort.ts';
 import type { McpInputRequiredContext } from '../../../../src/contracts/ports/mcp/mcpInputRequiredPort.ts';
 import { McpApprovalInputHandler } from '../../../../src/protocols/mcp/mcpApprovalInputHandler.ts';
 import { McpAskUserInputHandler } from '../../../../src/protocols/mcp/mcpAskUserInputHandler.ts';

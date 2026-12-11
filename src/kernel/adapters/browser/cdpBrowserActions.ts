@@ -8,7 +8,8 @@
  * 这是 `browser_act` 在 Playwright 不可用/启动失败时的回退路径：语义弱于 Playwright
  * （没有 actionability 自动等待、iframe 穿透），但九个动作齐全，保证 optional 依赖缺失时仍可用。
  */
-import type { BrowserActionRequest, BrowserActionResult } from '../../../contracts/ports/tool/browserAction.ts';
+import type { BrowserActionRequest } from '../../../contracts/ports/tool/browserAction/browserActionRequest.ts';
+import type { BrowserActionResult } from '../../../contracts/ports/tool/browserAction/browserActionResult.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 
 import type { CdpBrowserActionsOptions } from "./cdpBrowserActions/cdpBrowserActionsOptions.ts";

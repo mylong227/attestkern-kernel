@@ -26,7 +26,6 @@ import '../../../../src/kernel/util/commandCanonicalizer/shellWord.ts';
 import '../../../../src/kernel/util/asyncChildProcess/runProcessOptions.ts';
 
 const TYPE_ONLY_MODULES = [
-  '../../../../src/kernel/adapters/tool/verify/verdictTypes.ts',
   '../../../../src/kernel/adapters/tool/verify/verdictTypes/verdictObservation.ts',
   '../../../../src/kernel/adapters/tool/verify/verdictTypes/verdictObserver.ts',
   '../../../../src/kernel/adapters/tool/verify/postWriteDiagnosticsPort/postWriteDiagnosticsWiring.ts',
@@ -50,8 +49,16 @@ const TYPE_ONLY_MODULES = [
 ] as const;
 
 const BARREL_MODULES = [
-  '../../../../src/kernel/adapters/tool/memory/longTermMemoryTools.ts',
-  '../../../../src/kernel/adapters/tool/lsp/lspTools.ts',
+  ['../../../../src/kernel/adapters/tool/memory/rememberTool.ts', ['RememberTool']],
+  ['../../../../src/kernel/adapters/tool/memory/recallTool.ts', ['RecallTool']],
+  ['../../../../src/kernel/adapters/tool/lsp/lspGoToDefinitionTool.ts', ['LspGoToDefinitionTool']],
+  ['../../../../src/kernel/adapters/tool/lsp/lspFindReferencesTool.ts', ['LspFindReferencesTool']],
+  ['../../../../src/kernel/adapters/tool/lsp/lspHoverTool.ts', ['LspHoverTool']],
+  ['../../../../src/kernel/adapters/tool/lsp/lspStatusTool.ts', ['LspStatusTool']],
+  ['../../../../src/kernel/adapters/tool/lsp/lspDiagnosticsTool.ts', ['LspDiagnosticsTool']],
+  ['../../../../src/kernel/adapters/tool/lsp/lspDocumentSymbolsTool.ts', ['LspDocumentSymbolsTool']],
+  ['../../../../src/kernel/adapters/tool/lsp/lspCodeActionTool.ts', ['LspCodeActionTool']],
+  ['../../../../src/kernel/adapters/tool/lsp/lspWorkspaceSymbolsTool.ts', ['LspWorkspaceSymbolsTool']],
 ] as const;
 
 test('0 覆盖小文件：纯类型模块可被运行时加载，且运行时导出为空', async () => {
@@ -62,13 +69,11 @@ test('0 覆盖小文件：纯类型模块可被运行时加载，且运行时导
   }
 });
 
-test('0 覆盖小文件：聚合桶加载后能取到类构造器', async () => {
-  const memoryBarrel: object = await import(BARREL_MODULES[0]);
-  assert.deepEqual(Object.keys(memoryBarrel).sort(), ['RecallTool', 'RememberTool']);
-  const lspBarrel: object = await import(BARREL_MODULES[1]);
-  assert.equal(Object.keys(lspBarrel).length, 8);
-  for (const [name, value] of Object.entries(lspBarrel)) {
-    assert.ok(value instanceof Function, name);
+test('0 覆盖小文件：聚合桶对应的真实模块都能取到类构造器', async () => {
+  for (const [path, expected] of BARREL_MODULES) {
+    const loaded: Record<string, unknown> = await import(path);
+    assert.deepEqual(Object.keys(loaded).sort(), [...expected].sort(), path);
+    for (const name of expected) assert.equal(typeof loaded[name], 'function', name);
   }
 });
 

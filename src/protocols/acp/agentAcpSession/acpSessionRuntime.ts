@@ -1,4 +1,4 @@
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { AcpRunResult } from "./acpRunResult.ts";
 
 /** 会话运行时的最小契约（服务端只依赖它，测试可注入替身）。 */

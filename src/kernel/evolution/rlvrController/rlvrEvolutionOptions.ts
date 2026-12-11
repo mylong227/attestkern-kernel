@@ -1,6 +1,7 @@
 import type { ModelPort } from "../../../contracts/ports/model/model.ts";
 import type { Candidate, DiscoveryEngine } from "../../../contracts/ports/runtime/evolution.ts";
-import type { MoireOptions, Skill } from "../../skill/skill.ts";
+import type { MoireOptions } from '../../../contracts/ports/skill/moireOptions.ts';
+import type { Skill } from '../../../contracts/ports/skill/skill.ts';
 import type { BenchmarkFn } from "../failClosedEvolutionGate.ts";
 import { PromotionAdmission } from "../promotionAdmission.ts";
 

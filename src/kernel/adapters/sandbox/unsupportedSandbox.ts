@@ -1,4 +1,6 @@
-import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
+import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 
 /**
  * 不支持的 OS 级沙箱后端占位（G4）：本平台无对应内核 API 时注册，

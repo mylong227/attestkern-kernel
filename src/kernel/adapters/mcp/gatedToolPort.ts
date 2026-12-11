@@ -10,13 +10,11 @@
  * 参数」把外部 MCP 客户端的所有审批/沙箱一次关掉。现在缺省直通的分支已被删除：没有门禁就
  * 不构造本包装层（调用方 `McpServeRunner` 在入口以 CONFIG_ERROR 拒绝起服务）。
  */
-import type {
-ToolCall,
-ToolContext,
-ToolDefinition,
-ToolPort,
-ToolResult,
-} from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolGateLike } from "./gatedToolPort/toolGateLike.ts";
 export type { ToolGateLike } from "./gatedToolPort/toolGateLike.ts";
 

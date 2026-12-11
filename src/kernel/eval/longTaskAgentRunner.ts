@@ -2,15 +2,13 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
-import {
-LongTaskFailureBreakdownCounter,
-LongTaskMetrics,
-LongTaskSandbox,
-LongTaskVerify,
-type LongTaskAggregate,
-type LongTaskRun,
-type LongTaskSpec
-} from './longTaskCatalog.ts';
+import { LongTaskFailureBreakdownCounter } from './longTaskCatalog/longTaskFailureBreakdownCounter.ts';
+import { LongTaskMetrics } from './longTaskCatalog/longTaskMetrics.ts';
+import { LongTaskSandbox } from './longTaskCatalog/longTaskSandbox.ts';
+import { LongTaskVerify } from './longTaskCatalog/longTaskVerify.ts';
+import type { LongTaskAggregate } from './longTaskCatalog/longTaskAggregate.ts';
+import type { LongTaskRun } from './longTaskCatalog/longTaskRun.ts';
+import type { LongTaskSpec } from './longTaskCatalog/longTaskSpec.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 export type { LongTaskAgent } from "./longTaskAgentRunner/longTaskAgent.ts";
 export type { LongTaskAgentInput } from "./longTaskAgentRunner/longTaskAgentInput.ts";

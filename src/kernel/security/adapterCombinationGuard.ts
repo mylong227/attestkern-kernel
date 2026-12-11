@@ -1,4 +1,4 @@
-import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
+import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 

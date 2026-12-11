@@ -16,13 +16,12 @@ import { LspGoToDefinitionTool } from '../../../../src/kernel/adapters/tool/lsp/
 import { LspFindReferencesTool } from '../../../../src/kernel/adapters/tool/lsp/lspFindReferencesTool.ts';
 import { LspHoverTool } from '../../../../src/kernel/adapters/tool/lsp/lspHoverTool.ts';
 import { LspStatusTool } from '../../../../src/kernel/adapters/tool/lsp/lspStatusTool.ts';
-import type {
-  LspDiagnostic,
-  LspDiagnosticReport,
-  LspLocation,
-  LspPort,
-} from '../../../../src/contracts/ports/tool/lsp.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { LspDiagnostic } from '../../../../src/contracts/ports/tool/lsp/lspDiagnostic.ts';
+import type { LspDiagnosticReport } from '../../../../src/contracts/ports/tool/lsp/lspDiagnosticReport.ts';
+import type { LspLocation } from '../../../../src/contracts/ports/tool/lsp/lspLocation.ts';
+import type { LspPort } from '../../../../src/contracts/ports/tool/lsp/lspPort.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {

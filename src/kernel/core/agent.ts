@@ -1,11 +1,13 @@
 import type { FileAttachment, ImageContent } from '../../contracts/ports/model/model.ts';
-import type { DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { DelegationUsage } from '../../contracts/ports/runtime/delegation/delegationUsage.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
-import type { AgentPort, AgentResult, ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
-import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
-import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
+import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
+import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
+import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
+import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
+import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlowPort.ts';
 import { ConfigSections, type ConfigView } from '../config/configSections.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';

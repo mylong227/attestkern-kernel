@@ -7,9 +7,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
-import type { CheckpointManagerPort } from '../../src/contracts/ports/runtime/checkpointManager.ts';
-import type { StoragePort } from '../../src/contracts/ports/memory/storage.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { CheckpointManagerPort } from '../../src/contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
+import type { StoragePort } from '../../src/contracts/ports/memory/storage/storagePort.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AgentSessionRuntime } from '../../src/kernel/core/agentSessionRuntime.ts';

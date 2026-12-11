@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 
 test('runtime：预算/重试/续写模板渲染逐字且无残留占位符', () => {
   assert.equal(HarnessTexts.runtime('budgetExceededNotice'), '【预算熔断】模型调用成本已达硬预算上限，本回合停止步进。');

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 import type { McpServeResult } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolGateLike } from '../../../../src/kernel/adapters/mcp/gatedToolPort/toolGateLike.ts';
 import { McpServeRunner } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';
 

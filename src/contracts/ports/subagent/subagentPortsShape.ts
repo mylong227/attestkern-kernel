@@ -1,23 +1,26 @@
-import type { ApprovalPort } from '../runtime/approval.ts';
+import type { ApprovalPort } from '../runtime/approval/approvalPort.ts';
 import type { EventPort } from '../runtime/eventPort.ts';
 import type { ModelPort } from '../model/model.ts';
-import type { SandboxPort } from '../runtime/sandbox.ts';
-import type { StoragePort } from '../memory/storage.ts';
-import type { SpillPort } from '../memory/spill.ts';
-import type { ToolPort } from '../tool/tool.ts';
-import type { EscalationPort } from '../runtime/escalation.ts';
+import type { SandboxPort } from '../runtime/sandbox/sandboxPort.ts';
+import type { StoragePort } from '../memory/storage/storagePort.ts';
+import type { SpillPort } from '../memory/spill/spillPort.ts';
+import type { ToolPort } from '../tool/tool/toolPort.ts';
+import type { EscalationPort } from '../runtime/escalation/escalationPort.ts';
 import type { NativeToolRunner } from '../native/nativeToolRunner.ts';
 import type { ToolResultSpillerPort } from '../context/toolResultSpillerPort.ts';
-import type { LongTermMemoryPort } from '../memory/longTermMemory.ts';
-import type { PlanPort } from '../runtime/plan.ts';
-import type { SupervisorPort } from '../runtime/supervisor.ts';
-import type { CapFlowPort } from '../security/capflow.ts';
+import type { LongTermMemoryPort } from '../memory/longTermMemory/longTermMemoryPort.ts';
+import type { PlanPort } from '../runtime/plan/planPort.ts';
+import type { SupervisorPort } from '../runtime/supervisor/supervisorPort.ts';
+import type { CapFlowPort } from '../security/capflow/capFlowPort.ts';
 import type { ToolResourceGatePort } from '../runtime/toolResourceGatePort.ts';
-import type { TodoPort } from '../runtime/todo.ts';
-import type { UserResponder } from '../runtime/userResponder.ts';
-import type { DelegationToken, DelegationTrustStore, DelegationRevocationPort, DelegationUsage } from '../runtime/delegation.ts';
-import type { AgentIdentityPort } from '../runtime/agentIdentity.ts';
-import type { RolePolicyPort } from '../security/rolePolicy.ts';
+import type { TodoPort } from '../runtime/todo/todoPort.ts';
+import type { UserResponder } from '../runtime/userResponder/userResponder.ts';
+import type { DelegationToken } from '../runtime/delegation/delegationToken.ts';
+import type { DelegationTrustStore } from '../runtime/delegation/delegationTrustStore.ts';
+import type { DelegationRevocationPort } from '../runtime/delegation/delegationRevocationPort.ts';
+import type { DelegationUsage } from '../runtime/delegation/delegationUsage.ts';
+import type { AgentIdentityPort } from '../runtime/agentIdentity/agentIdentityPort.ts';
+import type { RolePolicyPort } from '../security/rolePolicy/rolePolicyPort.ts';
 
 /**
  * @beta

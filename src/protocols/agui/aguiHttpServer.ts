@@ -1,12 +1,10 @@
 import http from 'node:http';
 import { Id, KernelEnv, runtimeLimits, SafePort, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
 import { AgUiEventStream } from './aguiEventStream.ts';
-import type {
-AgUiAgentRunner,
-AgUiEvent,
-AgUiHttpServerOptions,
-AgUiRunInput,
-} from './aguiProtocol.ts';
+import type { AgUiAgentRunner } from './aguiProtocol/agUiAgentRunner.ts';
+import type { AgUiEvent } from './aguiProtocol/agUiEvent.ts';
+import type { AgUiHttpServerOptions } from './aguiProtocol/agUiHttpServerOptions.ts';
+import type { AgUiRunInput } from './aguiProtocol/agUiRunInput.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 默认请求体上限（1 MiB）。 */

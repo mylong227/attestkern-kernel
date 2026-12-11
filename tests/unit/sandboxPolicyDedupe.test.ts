@@ -15,7 +15,8 @@ import { test } from 'vitest';
 
 import { PolicySandbox } from '../../src/kernel/adapters/sandbox/policySandbox.ts';
 import { RestrictedSandbox } from '../../src/kernel/adapters/sandbox/restrictedSandbox.ts';
-import type { SandboxAction, SandboxDecision } from '../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction } from '../../src/contracts/ports/runtime/sandbox/sandboxAction.ts';
+import type { SandboxDecision } from '../../src/contracts/ports/runtime/sandbox/sandboxDecision.ts';
 
 /** 期望决策（与 `SandboxDecision` 的判别联合同形：放行不带 reason/category）。 */
 interface ExpectedDecision {

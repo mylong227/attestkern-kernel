@@ -17,9 +17,9 @@ import { PluginManager } from '../plugin/pluginManager.ts';
 import { PermissionGate } from '../plugin/permissionGate.ts';
 import type { PluginPermission } from '../../contracts/ports/plugin/pluginPermission.ts';
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
-import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack.ts';
+import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack/pluginStackHandle.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
-import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
 
 export class PluginStackAssembler {
   // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。

@@ -8,8 +8,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { CompactionState } from '../../../../src/contracts/ports/context/compactionState.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes.ts';
-import type { ToolDefinition, ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolDiscoveryPort } from '../../../../src/contracts/ports/tool/toolDiscoveryPort.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';

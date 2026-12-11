@@ -12,7 +12,7 @@ import { test } from 'vitest';
 import { GitWorkspaceSnapshot } from '../../src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 跑一条 git 命令（固定身份/禁签名/禁 hooks，避免依赖全局配置）。 */
 const git = (cwd: string, args: readonly string[]): void => {

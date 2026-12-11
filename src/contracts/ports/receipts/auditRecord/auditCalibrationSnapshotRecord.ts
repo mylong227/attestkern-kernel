@@ -1,4 +1,4 @@
-import type { ToolEffectClass } from "../../security/contextTaint.ts";
+import type { ToolEffectClass } from '../../security/contextTaint/toolEffectClass.ts';
 
 /**
  * 校准快照记录（M47）：只放**小元数据**，单元本体在 `calibration_units` 会话事件里。

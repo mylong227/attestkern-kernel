@@ -1,5 +1,6 @@
-import type { ToolResult } from '../../contracts/ports/tool/tool.ts';
-import type { ToolHookContext, ToolHooks } from '../../contracts/ports/tool/toolHook.ts';
+import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
+import type { ToolHookContext } from '../../contracts/ports/tool/toolHook/toolHookContext.ts';
+import type { ToolHooks } from '../../contracts/ports/tool/toolHook/toolHooks.ts';
 import type { ToolHookRunnerPort } from '../../contracts/ports/tool/toolHookRunnerPort.ts';
 
 /** 工具钩子运行器：pre 依序、post 逆序（策略插件可拦截/改写/记录，权限即插件）。 */

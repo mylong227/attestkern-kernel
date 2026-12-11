@@ -10,7 +10,7 @@ import { test } from 'vitest';
 
 import { SafePolicyEvaluator } from '../../../../src/kernel/adapters/policy/safePolicyEvaluator.ts';
 import type { Ast } from '../../../../src/kernel/adapters/policy/safePolicyEvaluator/ast.ts';
-import type { PolicyRule } from '../../../../src/contracts/ports/runtime/policy.ts';
+import type { PolicyRule } from '../../../../src/contracts/ports/runtime/policy/policyRule.ts';
 
 const evaluator = new SafePolicyEvaluator();
 

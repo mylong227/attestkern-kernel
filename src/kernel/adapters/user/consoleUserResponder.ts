@@ -1,5 +1,7 @@
 import * as readline from 'node:readline';
-import type { AskAnswer, AskQuestion, UserResponder } from '../../../contracts/ports/runtime/userResponder.ts';
+import type { AskAnswer } from '../../../contracts/ports/runtime/userResponder/askAnswer.ts';
+import type { AskQuestion } from '../../../contracts/ports/runtime/userResponder/askQuestion.ts';
+import type { UserResponder } from '../../../contracts/ports/runtime/userResponder/userResponder.ts';
 
 /**
  * 交互式控制台回答器：通过 stdin/stdout 向真人提问。

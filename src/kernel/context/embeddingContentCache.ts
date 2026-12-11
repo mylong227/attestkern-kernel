@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Embedding } from '../../contracts/ports/model/embedding.ts';
+import type { Embedding } from '../../contracts/ports/model/embedding/embedding.ts';
 import type { EmbeddingCacheStats } from "./embeddingContentCache/embeddingCacheStats.ts";
 export type { EmbeddingCacheOptions } from "./embeddingContentCache/embeddingCacheOptions.ts";
 export type { EmbeddingCacheStats } from "./embeddingContentCache/embeddingCacheStats.ts";

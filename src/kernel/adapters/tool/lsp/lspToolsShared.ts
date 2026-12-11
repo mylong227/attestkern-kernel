@@ -1,5 +1,5 @@
-import type { ToolCall } from '../../../../contracts/ports/tool/tool.ts';
-import type { LspLocation } from '../../../../contracts/ports/tool/lsp.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { LspLocation } from '../../../../contracts/ports/tool/lsp/lspLocation.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 
 /**

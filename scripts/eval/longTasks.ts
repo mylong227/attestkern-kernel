@@ -22,7 +22,9 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { LongTaskCatalog, LongTaskRunPlan, LongTaskSelfCheck } from '../../dist/kernel/eval/longTaskCatalog.js';
+import { LongTaskCatalog } from '../../dist/kernel/eval/longTaskCatalog/longTaskCatalog.js';
+import { LongTaskRunPlan } from '../../dist/kernel/eval/longTaskCatalog/longTaskRunPlan.js';
+import { LongTaskSelfCheck } from '../../dist/kernel/eval/longTaskCatalog/longTaskSelfCheck.js';
 
 const main = async () => {
   const argv = process.argv.slice(2);

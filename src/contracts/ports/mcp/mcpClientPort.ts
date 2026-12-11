@@ -4,7 +4,7 @@
  * SDK 与原生无状态客户端共用此端口，固定最新版协议。
  * initialize 表示完成 server/discover，不发送旧握手；异步任务和输入恢复由内核驱动。
  */
-import type { TaintAttestation } from '../security/contextTaint.ts';
+import type { TaintAttestation } from '../security/contextTaint/taintAttestation.ts';
 import type { McpTaskRecord } from './mcpTaskPort.ts';
 import type { McpSkillDescriptor } from './mcpProtocolTypes.ts';
 import type {

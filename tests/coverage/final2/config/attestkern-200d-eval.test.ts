@@ -36,8 +36,8 @@ import type { LongTaskSpec } from '../../../../src/kernel/eval/longTaskCatalog/l
 import type { RerankPort } from '../../../../src/contracts/ports/context/rerankPort.ts';
 import type { QueryRewriterPort } from '../../../../src/contracts/ports/context/queryRewriterPort.ts';
 import type { QueryRewriteResult } from '../../../../src/contracts/ports/context/queryRewriterPort/queryRewriteResult.ts';
-import type { RetrievalHit } from '../../../../src/contracts/ports/retrieval.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { RetrievalHit } from '../../../../src/contracts/ports/retrieval/retrievalHit.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 临时根清单（测试结束统一清理）。 */
 const roots: string[] = [];

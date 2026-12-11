@@ -1,4 +1,4 @@
-import type { Worker } from './worker.ts';
+import type { Worker } from '../../contracts/ports/worker/worker.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**

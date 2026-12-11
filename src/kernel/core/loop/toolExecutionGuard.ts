@@ -1,9 +1,12 @@
-import type { ToolCall, ToolContext, ToolPort, ToolResult } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import { CancelledError } from './cancelledError.ts';
 import { StepCancellation } from './stepCancellation.ts';
 import { log } from '../../util/logger.ts';
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 
 /** 工具执行护栏：只读瞬态重试、看门狗墙钟（到点 abort 调用）、取消竞速。 */
 export class ToolExecutionGuard {

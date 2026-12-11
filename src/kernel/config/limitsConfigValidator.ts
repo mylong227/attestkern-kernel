@@ -23,7 +23,7 @@
  */
 
 import { RuntimeLimits } from '../util/runtimeLimits.ts';
-import type { RuntimeLimitsConfig } from '../../contracts/ports/config/runtimeLimits.ts';
+import type { RuntimeLimitsConfig } from '../../contracts/ports/config/runtimeLimits/runtimeLimitsConfig.ts';
 
 /** `limits` 段校验器（无状态，可并发复用）。 */
 export class LimitsConfigValidator {

@@ -1,4 +1,4 @@
-import type { EmbeddingPort } from '../model/embedding.ts';
+import type { EmbeddingPort } from '../model/embedding/embeddingPort.ts';
 import type { RepoMapContextOptions } from './repoMapContextOptions.ts';
 
 /**

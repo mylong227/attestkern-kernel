@@ -15,8 +15,8 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import type { EnforcementMode } from '../../src/contracts/ports/security/enforcementMode.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
-import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
-import type { StoragePort } from '../../src/contracts/ports/memory/storage.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { StoragePort } from '../../src/contracts/ports/memory/storage/storagePort.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
 

@@ -1,4 +1,4 @@
-import type { TaintLevel } from "../contextTaint.ts";
+import type { TaintLevel } from './taintLevel.ts';
 import type { TaintSignature } from "./taintSignature.ts";
 import type { ToolEffectClass } from "./toolEffectClass.ts";
 

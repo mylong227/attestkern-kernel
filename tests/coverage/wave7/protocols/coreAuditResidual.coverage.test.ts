@@ -10,15 +10,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes.ts';
+import type { ApprovalDecision } from '../../../../src/contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval/approvalRequest.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
+import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { CheckpointRollbackJournal } from '../../../../src/kernel/core/checkpointRollbackJournal.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { ToolCallAuditTrail } from '../../../../src/kernel/core/loop/toolCallAuditTrail.ts';
-import { CalibratedApprovalPort } from '../../../../src/kernel/core/loop/stepCalibratedApproval.ts';
+import { CalibratedApprovalPort } from '../../../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
 import { AutonomyCalibrator } from '../../../../src/kernel/security/autonomyCalibrator.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 

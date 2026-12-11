@@ -17,7 +17,8 @@ import { ShellInteractiveTool } from '../../src/kernel/adapters/tool/shell/shell
 import { ShellTool } from '../../src/kernel/adapters/tool/shell/shellTool.ts';
 import { ShellCommandPolicy } from '../../src/kernel/adapters/tool/shell/shellCommandPolicy.ts';
 import type { ShellRunOutcome } from '../../src/kernel/adapters/tool/shell/shellProcessRunner.ts';
-import type { ToolCall, ToolContext } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 
 /** 成功执行的最小 outcome。 */
 const okOutcome = (): ShellRunOutcome => ({

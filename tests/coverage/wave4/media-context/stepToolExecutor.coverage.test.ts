@@ -20,17 +20,20 @@ import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/pass
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
 import { LockError } from '../../../../src/kernel/util/concurrency/lockError.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes.ts';
-import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation.ts';
-import type { ToolCall, ToolContext, ToolPort, ToolResult } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { ToolGatePort } from '../../../../src/contracts/ports/runtime/toolGatePort.ts';
 import type { ToolResourceGatePort } from '../../../../src/contracts/ports/runtime/toolResourceGatePort.ts';
 import type { ToolHookRunnerPort } from '../../../../src/contracts/ports/tool/toolHookRunnerPort.ts';
 import type { NativeToolRunner } from '../../../../src/kernel/native/nativeBackend.ts';
 import type { PathSuggestionPort } from '../../../../src/contracts/ports/tool/pathSuggestionPort.ts';
-import type { CapFlowPort } from '../../../../src/contracts/ports/security/capflow.ts';
+import type { CapFlowPort } from '../../../../src/contracts/ports/security/capflow/capFlowPort.ts';
 import type { AuthorizationLedger } from '../../../../src/kernel/receipts/authorizationLedger.ts';
-import type { SupervisorPort } from '../../../../src/contracts/ports/runtime/supervisor.ts';
+import type { SupervisorPort } from '../../../../src/contracts/ports/runtime/supervisor/supervisorPort.ts';
 import type { CalibrationFeed } from '../../../../src/contracts/ports/security/calibrationFeed.ts';
 
 type ToolOutcome = ToolResult | Error;

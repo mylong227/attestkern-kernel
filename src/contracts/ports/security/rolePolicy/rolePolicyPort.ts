@@ -1,5 +1,5 @@
-import type { ToolCall } from "../../tool/tool.ts";
-import type { RoleName } from "../rolePolicy.ts";
+import type { ToolCall } from '../../tool/tool/toolCall.ts';
+import type { RoleName } from './roleName.ts';
 import type { RoleDecision } from "./roleDecision.ts";
 
 /** 角色策略端口。 */

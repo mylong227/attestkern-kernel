@@ -3,7 +3,9 @@ import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:
 import type { Dirent } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
+import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
 

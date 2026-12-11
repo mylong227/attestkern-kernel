@@ -16,7 +16,7 @@ import { describe, test } from 'vitest';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../../../src/contracts/ports/model/model.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/workflowStep.ts';
-import type { WorkflowDef } from '../../../../src/kernel/autonomy/workflowTypes.ts';
+import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowStepGuard } from '../../../../src/contracts/ports/autonomy/workflowStepGuard.ts';
 import type { WorkflowStepStatus } from '../../../../src/contracts/ports/autonomy/workflowStepStatus.ts';
 import { WorkflowGuard } from '../../../../src/kernel/autonomy/workflowGuard.ts';

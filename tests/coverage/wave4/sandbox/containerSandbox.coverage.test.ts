@@ -21,7 +21,7 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...actual, spawnSync: child.spawnSync };
 });
 
-import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox/sandboxAction.ts';
 import { ContainerSandbox } from '../../../../src/kernel/adapters/sandbox/containerSandbox.ts';
 import { EnvOverrides, ProcessPlatform, TempWorkspace } from './sandboxTestKit.ts';
 

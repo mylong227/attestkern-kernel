@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { WorkbenchHub } from '../../../../src/kernel/workbench/workbenchHub.ts';
 import { WorkbenchServer } from '../../../../src/kernel/workbench/workbenchServer.ts';

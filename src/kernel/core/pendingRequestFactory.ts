@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
-import type { PendingRequest, ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
+import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
+import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 
 /** 统一构造 approval/question/escalation/task_input 的摘要、令牌与恢复校验。 */
 export class PendingRequestFactory {
@@ -28,7 +29,7 @@ export class PendingRequestFactory {
     readonly toolName: string;
     readonly target: string;
     readonly args: Record<string, unknown> | undefined;
-    readonly kind?: import('../../contracts/ports/runtime/agent.ts').PendingRequestKind;
+    readonly kind?: import('../../contracts/ports/runtime/agent/pendingRequestKind.ts').PendingRequestKind;
     readonly continuation?: Readonly<Record<string, unknown>>;
   }): PendingRequest {
     return {

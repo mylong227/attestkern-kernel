@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
 import { ProcessRewardStore } from '../../../../src/kernel/adapters/memory/processRewardStore.ts';
-import type { StepRewardSample } from '../../../../src/contracts/ports/memory/processReward.ts';
+import type { StepRewardSample } from '../../../../src/contracts/ports/memory/processReward/stepRewardSample.ts';
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {

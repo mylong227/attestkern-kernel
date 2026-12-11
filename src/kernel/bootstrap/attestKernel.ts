@@ -3,42 +3,42 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { KernelSentinel } from './kernelSentinel.ts';
 import { AttestAuditBundleWriter } from './attestAuditBundleWriter.ts';
-import type { AuditBundleExportOptions, AttestKernelCloseOptions } from './attestKernelTypes.ts';
+import type { AuditBundleExportOptions } from './attestKernelTypes/auditBundleExportOptions.ts';
+import type { AttestKernelCloseOptions } from './attestKernelTypes/attestKernelCloseOptions.ts';
 import type { InterjectionDecision } from '../core/steering/interjectionClassifier.ts';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
-import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
+import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
-import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
-import type { KernelHealthReport } from '../../contracts/ports/composition/kernelHealth.ts';
-import type {
-  AttestKernelAuditBundle,
-  AttestKernelAatBundle,
-  AttestKernelCapabilities,
-  AttestKernelDisclosurePack,
-  AttestKernelDisclosureSelection,
-  AttestKernelInput,
-  AttestKernelMcpHandle,
-  AttestKernelMcpServeHandle,
-  AttestKernelParts,
-  AttestKernelReceiptsHandle,
-  AttestKernelWorkbenchHandle,
-} from './attestKernelTypes.ts';
-import type { AgentResult, ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
+import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
+import type { KernelHealthReport } from '../../contracts/ports/composition/kernelHealth/kernelHealthReport.ts';
+import type { AttestKernelAuditBundle } from './attestKernelTypes/attestKernelAuditBundle.ts';
+import type { AttestKernelAatBundle } from './attestKernelTypes/attestKernelAatBundle.ts';
+import type { AttestKernelCapabilities } from './attestKernelTypes/attestKernelCapabilities.ts';
+import type { AttestKernelDisclosurePack } from './attestKernelTypes/attestKernelDisclosurePack.ts';
+import type { AttestKernelDisclosureSelection } from './attestKernelTypes/attestKernelDisclosureSelection.ts';
+import type { AttestKernelInput } from './attestKernelTypes/attestKernelInput.ts';
+import type { AttestKernelMcpHandle } from './attestKernelTypes/attestKernelMcpHandle.ts';
+import type { AttestKernelMcpServeHandle } from './attestKernelTypes/attestKernelMcpServeHandle.ts';
+import type { AttestKernelParts } from './attestKernelTypes/attestKernelParts.ts';
+import type { AttestKernelReceiptsHandle } from './attestKernelTypes/attestKernelReceiptsHandle.ts';
+import type { AttestKernelWorkbenchHandle } from './attestKernelTypes/attestKernelWorkbenchHandle.ts';
+import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
+import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { Agent } from '../core/agent.ts';
-import { ExecutionCertificates } from '../receipts/executionCertificate.ts';
+import { ExecutionCertificates } from '../receipts/executionCertificate/executionCertificates.ts';
 import { AatExporter } from '../receipts/aatExporter.ts';
 import { ConformalAatVerifier } from '../receipts/conformalAatVerifier.ts';
 import { ReliabilityReports, type ReliabilityReport } from '../eval/reliabilityReport.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import { API_VERSION } from '../../contracts/version.ts';
-import type { AuditDeliveryOptions } from '../receipts/auditDelivery.ts';
-import { DisclosurePacks } from '../receipts/disclosurePack.ts';
+import type { AuditDeliveryOptions } from '../receipts/auditDelivery/auditDeliveryOptions.ts';
+import { DisclosurePacks } from '../receipts/disclosurePack/disclosurePacks.ts';
 import { AttestKernelAssembler } from './attestKernelAssembler.ts';
 import { AttestKernelSupport } from './attestKernelSupport.ts';
 import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
@@ -696,22 +696,20 @@ export class AttestKernel {
 
 // 稳定导入路径（原 `createAttestKernel.ts` barrel 已收编进本文件——M119 文档账实清偿：
 // 旧入口名 `createAttestKernel` 全链退役，句柄类与全部选项/句柄类型由本模块一并再导出）：
-export type {
-  AttestKernelAuditBundle,
-  AttestKernelAatBundle,
-  AttestKernelCapabilities,
-  AttestKernelDisclosurePack,
-  AttestKernelDisclosureSelection,
-  AttestKernelInput,
-  AttestKernelMcpHandle,
-  AttestKernelMcpOptions,
-  AttestKernelMcpServeHandle,
-  AttestKernelMcpServeOptions,
-  AttestKernelReceiptBundle,
-  AttestKernelReceiptOptions,
-  AttestKernelReceiptsHandle,
-  AttestKernelTelemetryOptions,
-  AttestKernelWorkbenchHandle,
-  AttestKernelWorkbenchOptions,
-  ReceiptPersistOptions,
-} from './attestKernelTypes.ts';
+export type { AttestKernelAuditBundle } from './attestKernelTypes/attestKernelAuditBundle.ts';
+export type { AttestKernelAatBundle } from './attestKernelTypes/attestKernelAatBundle.ts';
+export type { AttestKernelCapabilities } from './attestKernelTypes/attestKernelCapabilities.ts';
+export type { AttestKernelDisclosurePack } from './attestKernelTypes/attestKernelDisclosurePack.ts';
+export type { AttestKernelDisclosureSelection } from './attestKernelTypes/attestKernelDisclosureSelection.ts';
+export type { AttestKernelInput } from './attestKernelTypes/attestKernelInput.ts';
+export type { AttestKernelMcpHandle } from './attestKernelTypes/attestKernelMcpHandle.ts';
+export type { AttestKernelMcpOptions } from './attestKernelTypes/attestKernelMcpOptions.ts';
+export type { AttestKernelMcpServeHandle } from './attestKernelTypes/attestKernelMcpServeHandle.ts';
+export type { AttestKernelMcpServeOptions } from './attestKernelTypes/attestKernelMcpServeOptions.ts';
+export type { AttestKernelReceiptBundle } from './attestKernelTypes/attestKernelReceiptBundle.ts';
+export type { AttestKernelReceiptOptions } from './attestKernelTypes/attestKernelReceiptOptions.ts';
+export type { AttestKernelReceiptsHandle } from './attestKernelTypes/attestKernelReceiptsHandle.ts';
+export type { AttestKernelTelemetryOptions } from './attestKernelTypes/attestKernelTelemetryOptions.ts';
+export type { AttestKernelWorkbenchHandle } from './attestKernelTypes/attestKernelWorkbenchHandle.ts';
+export type { AttestKernelWorkbenchOptions } from './attestKernelTypes/attestKernelWorkbenchOptions.ts';
+export type { ReceiptPersistOptions } from './receiptPersistence/receiptPersistOptions.ts';

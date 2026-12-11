@@ -1,6 +1,6 @@
 import { RECURSION_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { realpathSync } from 'node:fs';
-import type { AgentResult } from '../../contracts/ports/runtime/agent.ts';
+import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import type { WorkflowStepBinding } from '../../contracts/ports/autonomy/workflowStepBinding.ts';
 export type { WorkflowStepBinding } from '../../contracts/ports/autonomy/workflowStepBinding.ts';
 import { WorkflowCycleError } from './workflowCycleError.ts';
@@ -18,19 +18,17 @@ import { subagentRuntimeFactory } from '../subagent/subagentRuntimeFactory.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
 import { ToolSubset } from '../subagent/toolSubset.ts';
 import { ConcurrencyLimiter } from '../util/concurrency/concurrencyLimiter.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { WorkflowLayerPolicy } from './workflowLayerPolicy.ts';
 import { WorkflowPriority } from './workflowPriority.ts';
 import { WorkflowReadyScheduler } from './workflowReadyScheduler.ts';
 import type { WorkflowRunReplay } from './workflowRunLog.ts';
 import { WorkflowStepResults } from './workflowStepResults.ts';
-import type {
-WorkflowDef,
-WorkflowResult,
-WorkflowStep,
-WorkflowStepResult,
-} from './workflowTypes.ts';
+import type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts';
+import type { WorkflowResult } from './workflowTypes/workflowResult.ts';
+import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
+import type { WorkflowStepResult } from './workflowTypes/workflowStepResult.ts';
 import { WorkflowWriteSnapshot } from './workflowWriteSnapshot.ts';
 
 /**

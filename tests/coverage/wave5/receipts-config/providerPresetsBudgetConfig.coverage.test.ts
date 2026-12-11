@@ -34,13 +34,13 @@ import { CostBudgetDegradeAdapter } from '../../../../src/kernel/adapters/model/
 import type { ProviderPresetConfig } from '../../../../src/contracts/ports/config/providerPresetConfig.ts';
 import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
 import type { ModelRouterConfig } from '../../../../src/contracts/ports/config/modelRouterConfig.ts';
-import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox.ts';
-import type { SpillPort } from '../../../../src/contracts/ports/memory/spill.ts';
-import type { TurnDiffTrackerPort } from '../../../../src/contracts/ports/runtime/turnDiffTracker.ts';
+import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
+import type { SpillPort } from '../../../../src/contracts/ports/memory/spill/spillPort.ts';
+import type { TurnDiffTrackerPort } from '../../../../src/contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
-import type { EscalationPort } from '../../../../src/contracts/ports/runtime/escalation.ts';
-import type { PlanPort } from '../../../../src/contracts/ports/runtime/plan.ts';
-import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
+import type { EscalationPort } from '../../../../src/contracts/ports/runtime/escalation/escalationPort.ts';
+import type { PlanPort } from '../../../../src/contracts/ports/runtime/plan/planPort.ts';
+import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { ToolResultSpillerPort } from '../../../../src/contracts/ports/context/toolResultSpillerPort.ts';
 
 /** 临时目录（afterAll 统一清理）。 */

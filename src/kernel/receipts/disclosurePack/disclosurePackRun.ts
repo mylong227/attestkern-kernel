@@ -1,5 +1,5 @@
 import type { ExecutionCertificate } from "../../../contracts/ports/receipts/executionCertificate.ts";
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 单个会话输入：全量事件流（证明源，**不**整体出包）+ 披露下标。 */
 export interface DisclosurePackRun {

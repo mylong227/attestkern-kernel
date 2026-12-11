@@ -7,7 +7,7 @@ import { afterEach, test } from 'vitest';
 
 import type { FileConfig } from '../../src/kernel/config/configFile.ts';
 import type { AttestKernel } from '../../src/index.ts';
-import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth.ts';
+import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth/kernelHealthSection.ts';
 import { SemanticRecallConfigValidator } from '../../src/kernel/config/semanticRecallConfigValidator.ts';
 import { EmbeddingStackAssembly } from '../../src/kernel/config/embeddingStackAssembly.ts';
 import { KernelSentinel } from '../../src/kernel/bootstrap/kernelSentinel.ts';

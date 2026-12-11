@@ -1,4 +1,4 @@
-import type { Worker, WorkerRequest, WorkerResult } from './worker.ts';
+import type { Worker, WorkerRequest, WorkerResult } from '../../contracts/ports/worker/worker.ts';
 
 /**
  * @beta

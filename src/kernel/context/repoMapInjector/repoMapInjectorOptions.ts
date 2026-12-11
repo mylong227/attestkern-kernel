@@ -1,6 +1,6 @@
 import type { RepoMapContextEnginePort } from "../../../contracts/ports/context/repoMapContextEnginePort.ts";
-import type { BudgetDegradeSignal } from "../../../contracts/ports/model/budgetDegrade.ts";
-import type { EmbeddingPort } from "../../../contracts/ports/model/embedding.ts";
+import type { BudgetDegradeSignal } from '../../../contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
+import type { EmbeddingPort } from '../../../contracts/ports/model/embedding/embeddingPort.ts';
 
 /** repo-map 注入器装配项。 */
 export interface RepoMapInjectorOptions {

@@ -22,8 +22,8 @@ import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
-import type { StoragePort } from '../../src/contracts/ports/memory/storage.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { StoragePort } from '../../src/contracts/ports/memory/storage/storagePort.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { StepRunner } from '../../src/kernel/core/stepRunner.ts';
 
 const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-checkpoint-'));

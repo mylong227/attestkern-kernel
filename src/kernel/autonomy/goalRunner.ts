@@ -1,7 +1,8 @@
-import type { AgentPort, AgentResult } from '../../contracts/ports/runtime/agent.ts';
+import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
+import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import { EvidenceLedger } from '../core/evidenceLedger.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { GoalChecker } from './goalChecker.ts';
 
 /**

@@ -1,4 +1,4 @@
-import type { ToolCall } from "../../../contracts/ports/tool/tool.ts";
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 
 /** 审批 MRTR handler 选项。 */
 export interface McpApprovalInputHandlerOptions {

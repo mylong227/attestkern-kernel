@@ -6,25 +6,22 @@
  */
 export { AttestError, ErrorCode } from './errors/attestError.ts';
 
-export type { AgentPort, AgentResult } from './ports/runtime/agent.ts';
-export type {
-  ApprovalDecision,
-  ApprovalPort,
-  ApprovalRequest,
-} from './ports/runtime/approval.ts';
-export type { EscalationPort } from './ports/runtime/escalation.ts';
-export type { SandboxPort } from './ports/runtime/sandbox.ts';
+export type { AgentPort } from './ports/runtime/agent/agentPort.ts';
+export type { AgentResult } from './ports/runtime/agent/agentResult.ts';
+export type { ApprovalDecision } from './ports/runtime/approval/approvalDecision.ts';
+export type { ApprovalPort } from './ports/runtime/approval/approvalPort.ts';
+export type { ApprovalRequest } from './ports/runtime/approval/approvalRequest.ts';
+export type { EscalationPort } from './ports/runtime/escalation/escalationPort.ts';
+export type { SandboxPort } from './ports/runtime/sandbox/sandboxPort.ts';
 export type { EventPort } from './ports/runtime/eventPort.ts';
-export type { SessionEvent } from './ports/runtime/event.ts';
-export type { StoragePort } from './ports/memory/storage.ts';
-export type { KvPort } from './ports/memory/kv.ts';
-export type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolPort,
-  ToolResult,
-} from './ports/tool/tool.ts';
+export type { SessionEvent } from './ports/runtime/event/sessionEvent.ts';
+export type { StoragePort } from './ports/memory/storage/storagePort.ts';
+export type { KvPort } from './ports/memory/kv/kvPort.ts';
+export type { ToolCall } from './ports/tool/tool/toolCall.ts';
+export type { ToolContext } from './ports/tool/tool/toolContext.ts';
+export type { ToolDefinition } from './ports/tool/tool/toolDefinition.ts';
+export type { ToolPort } from './ports/tool/tool/toolPort.ts';
+export type { ToolResult } from './ports/tool/tool/toolResult.ts';
 export type { ToolInputSink } from './ports/tool/toolInputSink.ts';
 export type {
   ModelMessage,
@@ -36,5 +33,5 @@ export type {
 export { BudgetExceededError, ModelCallError } from './ports/model/model.ts';
 export type { AttestConfig } from './ports/config/attestConfig.ts';
 export type { ResolvedConfig } from './ports/config/resolvedConfig.ts';
-export type { RuntimeLimitsConfig } from './ports/config/runtimeLimits.ts';
+export type { RuntimeLimitsConfig } from './ports/config/runtimeLimits/runtimeLimitsConfig.ts';
 export type { AttestRuntime } from './ports/composition/attestRuntime.ts';

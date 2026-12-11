@@ -15,7 +15,7 @@ import { test } from 'vitest';
 
 import { ReceiptAssembler } from '../../../../src/kernel/bootstrap/attestKernelReceipts/receiptAssembler.ts';
 import type { AnchorPort } from '../../../../src/contracts/ports/receipts/anchorPort.ts';
-import type { AttestKernelReceiptBundle } from '../../../../src/kernel/bootstrap/attestKernelTypes.ts';
+import type { AttestKernelReceiptBundle } from '../../../../src/kernel/bootstrap/attestKernelTypes/attestKernelReceiptBundle.ts';
 
 test('ReceiptAssembler：anchor 注入 + 已签名句柄全函数面（含 summary.json 导出）', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-final-a-receipts-'));

@@ -12,7 +12,7 @@
  *
  * 未配置端点时不该构造本类：装配层（{@link TraceExporterAssembly}）会保持原端口不变。
  */
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { TraceExporterPort } from './otlpTraceExporter.ts';
 import type { TraceCollectingOptions } from "./traceCollectingEventPort/traceCollectingOptions.ts";

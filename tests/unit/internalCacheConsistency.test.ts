@@ -15,7 +15,8 @@ import { CorpusWatchRegistry } from '../../src/kernel/context/corpusWatchRegistr
 import { SemanticIndexCache } from '../../src/kernel/context/semanticIndexCache.ts';
 import { RecallKnobs } from '../../src/kernel/context/recallKnobs.ts';
 import type { IndexedCorpus } from '../../src/kernel/context/contextEngine.ts';
-import type { Embedding, EmbeddingPort } from '../../src/contracts/ports/model/embedding.ts';
+import type { Embedding } from '../../src/contracts/ports/model/embedding/embedding.ts';
+import type { EmbeddingPort } from '../../src/contracts/ports/model/embedding/embeddingPort.ts';
 
 /** 最小可索引语料（一个符号即够构建语义索引）。 */
 const buildRoot = (tag: string): string => {

@@ -1,6 +1,8 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import type { ToolCall, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
-import type { ScratchpadPort } from '../../../../contracts/ports/memory/scratchpad.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
+import type { ScratchpadPort } from '../../../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** read 动作缺省取的条数（与 ScratchpadPort.recent 的端口缺省一致）。 */

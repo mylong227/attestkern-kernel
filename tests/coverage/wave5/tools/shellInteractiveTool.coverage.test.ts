@@ -12,7 +12,8 @@ import { ShellCommandPolicy } from '../../../../src/kernel/adapters/tool/shell/s
 import type { ShellInteractiveToolOptions } from '../../../../src/kernel/adapters/tool/shell/shellInteractiveTool/shellInteractiveToolOptions.ts';
 import type { InteractiveRunOptions } from '../../../../src/kernel/adapters/tool/shell/shellInteractiveExecutor/interactiveRunOptions.ts';
 import type { InteractiveRunOutcome } from '../../../../src/kernel/adapters/tool/shell/shellInteractiveExecutor/interactiveRunOutcome.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 class StubExecutor {
   public readonly runs: {

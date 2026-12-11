@@ -8,9 +8,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, vi } from 'vitest';
 
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
 import type { FileAttachment } from '../../../../src/contracts/ports/model/fileAttachment.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { EncryptedStorage } from '../../../../src/kernel/adapters/storage/encryptedStorage.ts';
 import { JsonlStorage } from '../../../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';

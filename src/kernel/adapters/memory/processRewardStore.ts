@@ -1,9 +1,7 @@
 import { join } from 'node:path';
-import type {
-ProcessRewardPort,
-StepRewardSample,
-StepRewardStats,
-} from '../../../contracts/ports/memory/processReward.ts';
+import type { ProcessRewardPort } from '../../../contracts/ports/memory/processReward/processRewardPort.ts';
+import type { StepRewardSample } from '../../../contracts/ports/memory/processReward/stepRewardSample.ts';
+import type { StepRewardStats } from '../../../contracts/ports/memory/processReward/stepRewardStats.ts';
 import { JsonlBoundedLog } from '../../util/jsonlBoundedLog.ts';
 import type { ProcessRewardStoreOptions } from "./processRewardStore/processRewardStoreOptions.ts";
 export type { ProcessRewardStoreOptions } from "./processRewardStore/processRewardStoreOptions.ts";

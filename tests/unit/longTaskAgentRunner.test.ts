@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { LongTaskAgentRunner } from '../../src/kernel/eval/longTaskAgentRunner.ts';
-import type { LongTaskSpec } from '../../src/kernel/eval/longTaskCatalog.ts';
+import type { LongTaskSpec } from '../../src/kernel/eval/longTaskCatalog/longTaskSpec.ts';
 
 /** 夹具：一个 fixture 仓库 + 一个验证器（检查 out/ok.txt）。 */
 const fixtureRoot = (): { root: string; tasksDir: string; spec: LongTaskSpec } => {

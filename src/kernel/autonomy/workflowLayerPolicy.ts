@@ -1,5 +1,5 @@
 import { MUTATING_TOOLS } from '../core/toolGate.ts';
-import type { WorkflowStep } from './workflowTypes.ts';
+import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
 
 /**
  * @beta

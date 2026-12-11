@@ -1,8 +1,10 @@
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
-import type { ResumeCommand, PendingRequestKind, PendingRequest } from '../../../contracts/ports/runtime/agent.ts';
-import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
+import type { ResumeCommand } from '../../../contracts/ports/runtime/agent/resumeCommand.ts';
+import type { PendingRequestKind } from '../../../contracts/ports/runtime/agent/pendingRequestKind.ts';
+import type { PendingRequest } from '../../../contracts/ports/runtime/agent/pendingRequest.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import { ResumeCommandResolver } from '../resumeCommandResolver.ts';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { InterruptedToolCalls } from '../interruptedToolCalls.ts';
 import { PendingRequestFactory } from '../pendingRequestFactory.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -38,14 +40,14 @@ export class AgentResumeGate {
   }
 
   /** 待执行恢复调用只属于当前异步上下文。 */
-  public static schedule(call: import('../../../contracts/ports/tool/tool.ts').ToolCall): void {
+  public static schedule(call: import('../../../contracts/ports/tool/tool/toolCall.ts').ToolCall): void {
     const scope = AgentResumeGate.scope.getStore();
     if (scope === undefined) throw new AttestError(ErrorCode.RESUME_INVALID, '恢复调用缺少会话上下文');
     scope.calls.push(call);
   }
 
   /** 本回合取走已验证调用，随后仍经完整执行器。 */
-  public static takeCalls(sessionId: string): readonly import('../../../contracts/ports/tool/tool.ts').ToolCall[] {
+  public static takeCalls(sessionId: string): readonly import('../../../contracts/ports/tool/tool/toolCall.ts').ToolCall[] {
     const scope = AgentResumeGate.scope.getStore();
     return scope?.sessionId === sessionId ? scope.calls.splice(0) : [];
   }

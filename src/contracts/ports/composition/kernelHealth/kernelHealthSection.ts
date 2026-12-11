@@ -1,4 +1,4 @@
-import type { KernelHealthStatus } from "../kernelHealth.ts";
+import type { KernelHealthStatus } from './kernelHealthStatus.ts';
 import type { KernelHealthProblem } from "./kernelHealthProblem.ts";
 
 /** 单分区报告。 */

@@ -18,8 +18,8 @@ import { RepoMapMemo } from '../../../../src/kernel/context/repoMap/repoMapMemo.
 import { ServiceKey } from '../../../../src/kernel/core/serviceKey.ts';
 import { SessionRunTable } from '../../../../src/kernel/core/sessionRunTable.ts';
 import type { SessionRunEntry } from '../../../../src/kernel/core/sessionRunTable.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { AskQuestion } from '../../../../src/contracts/ports/runtime/userResponder.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { AskQuestion } from '../../../../src/contracts/ports/runtime/userResponder/askQuestion.ts';
 import type { ToolInputDelta } from '../../../../src/contracts/ports/model/model.ts';
 import type { ToolInputSink } from '../../../../src/contracts/ports/tool/toolInputSink.ts';
 

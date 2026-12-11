@@ -8,16 +8,15 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
-import type {
-  WorkflowDef,
-  WorkflowResult,
-} from '../../../../src/kernel/autonomy/workflowTypes.ts';
+import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
+import type { WorkflowResult } from '../../../../src/kernel/autonomy/workflowTypes/workflowResult.ts';
 import type { WorkflowRunReplay } from '../../../../src/kernel/autonomy/workflowRunLog.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { CapFlowDecision } from '../../../../src/contracts/ports/security/capflow/capFlowDecision.ts';
 import type { CapFlowInstructionInput } from '../../../../src/contracts/ports/security/capflow/capFlowInstructionInput.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import { RUN_WORKFLOW_TOOL_NAME } from '../../../../src/kernel/autonomy/workflowToolNames.ts';
 
 interface RunnerInvocation {

@@ -16,8 +16,9 @@ import net from 'node:net';
 import { test } from 'vitest';
 
 import { AgUiHttpServer } from '../../../../src/protocols/agui/aguiHttpServer.ts';
-import type { AgUiAgentRunner, AgUiEvent } from '../../../../src/protocols/agui/aguiProtocol.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { AgUiAgentRunner } from '../../../../src/protocols/agui/aguiProtocol/agUiAgentRunner.ts';
+import type { AgUiEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiEvent.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const FIXED_TS = '2026-12-06T00:00:00.000Z';
 const TOKEN = 'agui-secret';

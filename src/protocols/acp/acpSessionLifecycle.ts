@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { Id } from '../../kernel/protocolsSupport.ts';
 import type { AcpAuthentication } from './acpAuthentication.ts';
 import type { AcpSessionUpdate } from './acpProtocol.ts';

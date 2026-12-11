@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path';
 import { JsonFileKv } from '../adapters/kv/jsonFileKv.ts';
 import { WorkspaceGuard } from '../util/workspaceGuard.ts';
 
-import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
+import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';

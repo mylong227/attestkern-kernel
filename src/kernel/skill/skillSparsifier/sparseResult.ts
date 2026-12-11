@@ -1,4 +1,4 @@
-import type { Skill } from "../skill.ts";
+import type { Skill } from '../../../contracts/ports/skill/skill.ts';
 
 /** 稀疏化结果（审计/回归对照用）。 */
 export interface SparseResult {

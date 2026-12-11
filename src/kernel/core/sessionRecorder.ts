@@ -1,10 +1,10 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord.ts';
-import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits.ts';
+import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
+import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPort.ts';
 import type {
   ImageContent,
   FileAttachment,

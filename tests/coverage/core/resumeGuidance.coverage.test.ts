@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { SessionEvent } from '../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { ResumeGuidance } from '../../../src/kernel/core/resumeGuidance.ts';
 
 /** 造一条会话事件（只填 ResumeGuidance 会读的字段）。 */

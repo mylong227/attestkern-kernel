@@ -18,10 +18,10 @@ import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventL
 import { LiveSessionRewindRegistry } from '../../../../src/kernel/core/liveSessionRewindRegistry.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
-import type { CheckpointManagerPort } from '../../../../src/contracts/ports/runtime/checkpointManager.ts';
+import type { CheckpointManagerPort } from '../../../../src/contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
 
 /** 造一条会话事件。 */
 const eventOf = (id: string): SessionEvent => ({

@@ -12,14 +12,12 @@ import { join } from 'node:path';
 import { AbMetrics, type AbRun } from '../../src/kernel/eval/abMetrics.ts';
 import { LongMemEval } from '../../src/kernel/eval/longMemEval.ts';
 import { TracePatchPlanner } from '../../src/kernel/eval/tracePatchPlanner.ts';
-import {
-  LongTaskCatalog,
-  LongTaskFailureBreakdownCounter,
-  LongTaskRunPlan,
-  LongTaskSandbox,
-  LongTaskSelfCheck,
-  LongTaskSessionUsage,
-} from '../../src/kernel/eval/longTaskCatalog.ts';
+import { LongTaskCatalog } from '../../src/kernel/eval/longTaskCatalog/longTaskCatalog.ts';
+import { LongTaskFailureBreakdownCounter } from '../../src/kernel/eval/longTaskCatalog/longTaskFailureBreakdownCounter.ts';
+import { LongTaskRunPlan } from '../../src/kernel/eval/longTaskCatalog/longTaskRunPlan.ts';
+import { LongTaskSandbox } from '../../src/kernel/eval/longTaskCatalog/longTaskSandbox.ts';
+import { LongTaskSelfCheck } from '../../src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts';
+import { LongTaskSessionUsage } from '../../src/kernel/eval/longTaskCatalog/longTaskSessionUsage.ts';
 
 const run = (ok: boolean, tokens = 100, wallMs = 1_000): AbRun => ({ ok, tokens, wallMs });
 

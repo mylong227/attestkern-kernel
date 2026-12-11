@@ -1,7 +1,7 @@
-import type { SessionEvent } from '../event.ts';
+import type { SessionEvent } from '../event/sessionEvent.ts';
 import type { RunManifest } from '../runManifest.ts';
 import type { TodoSnapshotEntry } from './todoSnapshotEntry.ts';
-import type { CalibrationUnitsEvidence } from '../../receipts/calibrationUnits.ts';
+import type { CalibrationUnitsEvidence } from '../../receipts/calibrationUnits/calibrationUnitsEvidence.ts';
 import type {
   ImageContent,
   FileAttachment,

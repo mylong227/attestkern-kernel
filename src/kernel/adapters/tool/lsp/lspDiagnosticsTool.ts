@@ -1,11 +1,9 @@
 import { ErrorMessage } from '../../../util/errorMessage.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
-import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
+import type { LspPort } from '../../../../contracts/ports/tool/lsp/lspPort.ts';
 import { LSP_DIAGNOSTICS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspToolsShared } from './lspToolsShared.ts';
 import { LspDiagnosticsRenderer } from './lspDiagnosticsRenderer.ts';

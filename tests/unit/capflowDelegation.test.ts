@@ -18,8 +18,8 @@ import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.t
 import { CapFlowPolicy } from '../../src/kernel/security/capflowPolicy.ts';
 import { CapabilityLedger } from '../../src/kernel/security/capabilityLedger.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
-import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
 

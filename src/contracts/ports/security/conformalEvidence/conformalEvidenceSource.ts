@@ -1,4 +1,4 @@
-import type { ConformalDecisionEvidence } from "../conformalEvidence.ts";
+import type { ConformalDecisionEvidence } from './conformalDecisionEvidence.ts';
 
 /**
  * 共形证据源：执行层在门禁返回后按调用取走证据。

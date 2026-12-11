@@ -1,12 +1,10 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { join, resolve } from 'node:path';
 import { stat } from 'node:fs/promises';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { GlobMatcher } from '../../../util/globMatcher.ts';
 import { WorkspaceFileWalker } from '../../../util/workspaceFileWalker.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';

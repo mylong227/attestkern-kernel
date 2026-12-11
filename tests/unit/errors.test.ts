@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { AttestError, ErrorCode } from '../../src/attestError.ts';
+import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { ConfigError } from '../../src/kernel/config/configError.ts';
 import { ModelCallError } from '../../src/contracts/ports/model/model.ts';
 import { EgressBlockedError } from '../../src/kernel/adapters/sandbox/networkEgressGuard.ts';

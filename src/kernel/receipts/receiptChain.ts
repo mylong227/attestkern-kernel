@@ -11,10 +11,8 @@ ReceiptAppendRequest,
 ReceiptChainPort,
 } from '../../contracts/ports/receipts/receiptChainPort.ts';
 import type { ReceiptAction, ReceiptPayload } from '../../contracts/ports/receipts/receiptPayload.ts';
-import type {
-ReceiptChainSummary,
-SignedReceiptSummary,
-} from '../../contracts/ports/receipts/receiptSummary.ts';
+import type { ReceiptChainSummary } from '../../contracts/ports/receipts/receiptSummary/receiptChainSummary.ts';
+import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
 import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
 import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
 import { HashChain } from '../util/hashChain.ts';

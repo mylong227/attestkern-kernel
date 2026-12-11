@@ -1,4 +1,4 @@
-import type { GeminiRole } from "../geminiTypes.ts";
+import type { GeminiRole } from './geminiRole.ts';
 import type { GeminiWirePart } from "./geminiWirePart.ts";
 
 /** 单条 Gemini 消息内容。 */

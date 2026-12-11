@@ -1,4 +1,4 @@
-import type { DecisionEngine } from "../../../../../contracts/ports/decision/decisionEngine.ts";
+import type { DecisionEngine } from '../../../../../contracts/ports/decision/decisionEngine/decisionEngine.ts';
 import type { TestCommandRunner } from "../../../../../contracts/ports/runtime/testCommandRunner.ts";
 import { SelfVerifyPolicy } from "../../verify/selfVerifyPolicy.ts";
 

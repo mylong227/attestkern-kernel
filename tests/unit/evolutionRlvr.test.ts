@@ -6,7 +6,7 @@ import { RlvrLoop, InMemoryReplayBuffer } from '../../src/kernel/evolution/rlvrL
 import type { CodeCandidate } from '../../src/kernel/evolution/rlvrLoop.ts';
 import { RlvrController } from '../../src/kernel/evolution/rlvrController.ts';
 import type { Candidate } from '../../src/contracts/ports/runtime/evolution.ts';
-import type { Skill } from '../../src/kernel/skill/skill.ts';
+import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 import type { ModelPort } from '../../src/contracts/ports/model/model.ts';
 
 const skill: Skill = { name: 's', description: 'd', instructions: 'do it' };

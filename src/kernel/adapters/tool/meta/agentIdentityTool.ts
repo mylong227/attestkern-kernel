@@ -4,14 +4,12 @@
  * 用途：工具结果、事件快照等关键产物可附 Ed25519 签名，下游凭公钥验证「确由本 runtime 出具」。
  * 无第三方依赖：仅依赖注入的 `AgentIdentityPort`。
  */
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
-import type { AgentIdentityPort } from '../../../../contracts/ports/runtime/agentIdentity.ts';
+import type { AgentIdentityPort } from '../../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 

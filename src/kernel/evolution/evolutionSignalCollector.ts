@@ -21,10 +21,8 @@
  * @maturityEvidence tests/unit/evolutionSignalRouting.test.ts
  */
 import type { EvolutionSignal, EvolutionSignalSourcePort } from '../../contracts/ports/runtime/evolution.ts';
-import type {
-RuntimeObservation,
-RuntimeTelemetryPort,
-} from '../../contracts/ports/runtime/runtimeTelemetry.ts';
+import type { RuntimeObservation } from '../../contracts/ports/runtime/runtimeTelemetry/runtimeObservation.ts';
+import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 import type { EvolutionSignalCollectorOptions } from "./evolutionSignalCollector/evolutionSignalCollectorOptions.ts";
 export type { EvolutionSignalCollectorOptions } from "./evolutionSignalCollector/evolutionSignalCollectorOptions.ts";
 

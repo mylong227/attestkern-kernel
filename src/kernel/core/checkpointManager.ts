@@ -1,13 +1,11 @@
 import { rm, stat } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
-import {
-type CheckpointManagerPort,
-type CheckpointMeta,
-} from '../../contracts/ports/runtime/checkpointManager.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
+import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
+import type { CheckpointMeta } from '../../contracts/ports/runtime/checkpointManager/checkpointMeta.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSessionRewindPort.ts';
-import type { WorkspaceSnapshotPort } from '../../contracts/ports/tool/workspaceSnapshot.ts';
+import type { WorkspaceSnapshotPort } from '../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";

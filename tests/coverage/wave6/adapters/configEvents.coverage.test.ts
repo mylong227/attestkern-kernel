@@ -17,10 +17,10 @@ import { Dpapi } from '../../../../src/kernel/util/dpapi.ts';
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
 import type { ReceiptAppendRequest } from '../../../../src/contracts/ports/receipts/receiptChainPort.ts';
 import type { ReceiptChain } from '../../../../src/kernel/receipts/receiptChain.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
 import type { FileConfig } from '../../../../src/contracts/ports/config/fileConfig.ts';
-import type { VaultPort } from '../../../../src/contracts/ports/memory/vault.ts';
+import type { VaultPort } from '../../../../src/contracts/ports/memory/vault/vaultPort.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();

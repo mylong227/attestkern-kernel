@@ -1,5 +1,5 @@
 import type { CalibrationUnit } from "../../../contracts/ports/security/calibrationUnit.ts";
-import type { ToolEffectClass } from "../../../contracts/ports/security/contextTaint.ts";
+import type { ToolEffectClass } from '../../../contracts/ports/security/contextTaint/toolEffectClass.ts';
 
 /** 快照 id 的输入形状（字段顺序由 JCS 规范化，与书写顺序无关）。 */
 export interface ConformalSnapshotInput {

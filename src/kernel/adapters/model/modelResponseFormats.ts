@@ -1,5 +1,5 @@
 import type { ModelResponseFormat } from '../../../contracts/ports/model/modelResponseFormat.ts';
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**

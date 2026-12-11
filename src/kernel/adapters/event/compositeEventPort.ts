@@ -1,5 +1,5 @@
 import { ErrorMessage } from '../../util/errorMessage.ts';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../../contracts/ports/runtime/eventPort.ts';
 import { log } from '../../util/logger.ts';
 

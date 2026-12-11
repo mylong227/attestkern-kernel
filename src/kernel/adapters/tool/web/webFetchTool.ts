@@ -15,12 +15,10 @@
  * - `timeout_ms` 默认 30s 且有上限，避免挂在一个不回的服务器上；
  * - 非 HTML 内容（JSON / 纯文本）原样返回，不做转换。
  */
-import type {
-ToolCall,
-ToolContext,
-ToolDefinition,
-ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { EgressPolicy, type EgressPolicyOptions } from '../../../security/egressPolicy.ts';
 import { PinnedFetch } from '../../../security/pinnedFetch.ts';

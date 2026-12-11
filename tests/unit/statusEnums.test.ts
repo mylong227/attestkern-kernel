@@ -6,10 +6,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { TODO_STATUSES } from '../../src/contracts/ports/runtime/todo.ts';
-import { SAFE_MODES } from '../../src/contracts/ports/runtime/supervisor.ts';
-import { VERIFICATION_STATES } from '../../src/contracts/ports/runtime/completionGate.ts';
-import { TOOL_ERROR_CODES } from '../../src/contracts/ports/tool/tool.ts';
+import { TODO_STATUSES } from '../../src/contracts/ports/runtime/todo/todoStatus.ts';
+import { SAFE_MODES } from '../../src/contracts/ports/runtime/supervisor/safeMode.ts';
+import { VERIFICATION_STATES } from '../../src/contracts/ports/runtime/completionGate/verificationState.ts';
+import { TOOL_ERROR_CODES } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import { GRAPH_NODE_STATUSES } from '../../src/contracts/ports/autonomy/graphNodeStatus.ts';
 import { ISOLATION_LEVEL_ORDER } from '../../src/contracts/ports/capability.ts';
 import { TRUST_TIER_ORDER } from '../../src/contracts/ports/capability.ts';

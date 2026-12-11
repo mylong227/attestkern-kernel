@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import { test } from 'vitest';
 
-import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import { ToolExecutionGuard } from '../../src/kernel/core/loop/toolExecutionGuard.ts';
 
 test('看门狗超时后 abort 监听器被移除（0 个残留）', async () => {

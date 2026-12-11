@@ -1,4 +1,4 @@
-import type { WorkflowStepResult } from "../workflowTypes.ts";
+import type { WorkflowStepResult } from './workflowStepResult.ts';
 
 /**
  * @beta

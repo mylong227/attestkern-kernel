@@ -1,5 +1,5 @@
 import type { FileAttachment } from "../../../../contracts/ports/model/model.ts";
-import type { ToolResult } from "../../../../contracts/ports/tool/tool.ts";
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 
 /** 经脱敏/外溢/注入隔离/附件外置处理后的结果。 */
 export interface PreparedToolResult {

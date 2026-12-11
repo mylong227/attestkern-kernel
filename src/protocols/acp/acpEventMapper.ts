@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { AcpMapOptions } from "./acpEventMapper/acpMapOptions.ts";
 import type {

@@ -12,10 +12,10 @@ import { join } from 'node:path';
 import { describe, test } from 'vitest';
 
 import type { ModelOutput, ModelPort } from '../../../../src/contracts/ports/model/model.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { SubagentTreePort } from '../../../../src/contracts/ports/subagent/subagentTreePort.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import { SubagentOrchestrator } from '../../../../src/kernel/subagent/subagentOrchestrator.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../../../../src/kernel/subagent/subagentTypes.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';

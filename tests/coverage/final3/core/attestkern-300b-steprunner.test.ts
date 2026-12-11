@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ModelOutput, ModelPort, ModelRequest } from '../../../../src/contracts/ports/model/model.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import { ModelCallError } from '../../../../src/contracts/errors/modelCallError.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
@@ -17,7 +17,7 @@ import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/pass
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { StepRunner } from '../../../../src/kernel/core/stepRunner.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes.ts';
+import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import { TokenBudgetExceededError } from '../../../../src/kernel/core/turn/tokenBudgetExceededError.ts';
 import { ContextCompactor } from '../../../../src/kernel/context/contextCompactor.ts';
 import { RepoMapContextEngine } from '../../../../src/kernel/context/repoMap/repoMapContextEngine.ts';

@@ -17,10 +17,12 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import type { AuditEventPayload } from '../../src/contracts/ports/receipts/auditRecord.ts';
-import type { ToolCall, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 只回成功结果的工具端口（审批在门禁层发生）。 */
 class EchoTools implements ToolPort {

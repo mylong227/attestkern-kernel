@@ -1,4 +1,5 @@
-import type { MediaFrame, MediaProbeInfo } from '../mediaTypes.ts';
+import type { MediaFrame } from '../mediaTypes/mediaFrame.ts';
+import type { MediaProbeInfo } from '../mediaTypes/mediaProbeInfo.ts';
 
 /** 帧提取结果。 */
 export interface FrameExtractionResult {

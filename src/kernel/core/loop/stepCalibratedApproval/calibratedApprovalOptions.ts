@@ -1,4 +1,4 @@
-import type { ConformalDecisionEvidence } from "../../../../contracts/ports/security/conformalEvidence.ts";
+import type { ConformalDecisionEvidence } from '../../../../contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
 import { AutonomyCalibrator } from "../../../security/autonomyCalibrator.ts";
 
 /** 校准放行端口装配项。 */

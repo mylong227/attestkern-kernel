@@ -15,7 +15,7 @@
  */
 import { builtinDefaults } from './builtinDefaults.ts';
 import { BootstrapTexts } from './bootstrapTexts.ts';
-import type { ShapeCheck } from './shapeGuard.ts';
+import type { ShapeCheck } from './shapeGuard/shapeCheck.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 文案目录：无状态（仅进程内缓存），纯静态。 */

@@ -1,5 +1,5 @@
-import type { VerificationState } from '../../../contracts/ports/runtime/completionGate.ts';
-import type { PendingRequest } from '../../../contracts/ports/runtime/agent.ts';
+import type { VerificationState } from '../../../contracts/ports/runtime/completionGate/verificationState.ts';
+import type { PendingRequest } from '../../../contracts/ports/runtime/agent/pendingRequest.ts';
 import type { TurnOutcome } from './turnOutcome.ts';
 import { log } from '../../util/logger.ts';
 

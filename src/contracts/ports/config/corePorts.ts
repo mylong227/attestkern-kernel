@@ -1,16 +1,16 @@
-import type { ApprovalPort } from '../runtime/approval.ts';
+import type { ApprovalPort } from '../runtime/approval/approvalPort.ts';
 import type { EventPort } from '../runtime/eventPort.ts';
-import type { SandboxPort } from '../runtime/sandbox.ts';
-import type { SpillPort } from '../memory/spill.ts';
-import type { RetrievalPort } from '../retrieval.ts';
-import type { EscalationPort } from '../runtime/escalation.ts';
-import type { TodoPort } from '../runtime/todo.ts';
-import type { PlanPort } from '../runtime/plan.ts';
-import type { UserResponder } from '../runtime/userResponder.ts';
+import type { SandboxPort } from '../runtime/sandbox/sandboxPort.ts';
+import type { SpillPort } from '../memory/spill/spillPort.ts';
+import type { RetrievalPort } from '../retrieval/retrievalPort.ts';
+import type { EscalationPort } from '../runtime/escalation/escalationPort.ts';
+import type { TodoPort } from '../runtime/todo/todoPort.ts';
+import type { PlanPort } from '../runtime/plan/planPort.ts';
+import type { UserResponder } from '../runtime/userResponder/userResponder.ts';
 import type { ToolHookRunnerPort } from '../tool/toolHookRunnerPort.ts';
 import type { ToolDiscoveryPort } from '../tool/toolDiscoveryPort.ts';
 import type { ToolResultSpillerPort } from '../context/toolResultSpillerPort.ts';
-import type { TurnDiffTrackerPort } from '../runtime/turnDiffTracker.ts';
+import type { TurnDiffTrackerPort } from '../runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 
 /**
  * 基础设施端口切片（G25 收尾，2026-10-04 第三十轮搬入 ports）。

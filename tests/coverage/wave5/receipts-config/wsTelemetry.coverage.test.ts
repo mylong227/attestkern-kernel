@@ -23,7 +23,7 @@ import { WsConnection } from '../../../../src/kernel/transport/wsConnection/wsCo
 import { JsonlRuntimeTelemetry } from '../../../../src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
 import { DurableJsonlAppender } from '../../../../src/kernel/util/durableJsonlAppender.ts';
 import { HashChain } from '../../../../src/kernel/util/hashChain.ts';
-import type { RuntimeTelemetryInput } from '../../../../src/contracts/ports/runtime/runtimeTelemetry.ts';
+import type { RuntimeTelemetryInput } from '../../../../src/contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryInput.ts';
 
 /** 临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];

@@ -12,7 +12,7 @@
  * `McpServer` 只保留一行委托。
  */
 import { randomBytes } from 'node:crypto';
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { McpInputResponses, McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpInputRequiredDecision } from '../../contracts/ports/mcp/mcpInputRequiredPort.ts';
 import type { McpServerOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';

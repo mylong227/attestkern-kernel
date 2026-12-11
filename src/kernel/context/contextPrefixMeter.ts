@@ -1,5 +1,5 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
-import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import { PrefixStability } from './prefixStability.ts';
 import { log } from '../util/logger.ts';
 

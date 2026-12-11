@@ -28,10 +28,15 @@ import { RepoMapContextEngine } from '../../../../src/kernel/context/repoMap/rep
 import { CheckpointRollbackJournal } from '../../../../src/kernel/core/checkpointRollbackJournal.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../../../src/contracts/ports/model/model.ts';
-import type { ToolCall, ToolDefinition, ToolPort, ToolResult } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { StepRunnerDeps, StepOutcome } from '../../../../src/kernel/core/stepTypes.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { FileSnapshot, WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
+import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { StepOutcome } from '../../../../src/kernel/core/stepTypes/stepOutcome.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { FileSnapshot } from '../../../../src/contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
+import type { WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 
 const roots: string[] = [];
 

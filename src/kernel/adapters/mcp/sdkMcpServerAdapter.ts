@@ -24,13 +24,11 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
-import type {
-ToolCall,
-ToolContext,
-ToolDefinition,
-ToolPort,
-ToolResult,
-} from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { SdkServerInfo } from "./sdkMcpServerAdapter/sdkServerInfo.ts";
 export type { InMemoryPair } from "./sdkMcpServerAdapter/inMemoryPair.ts";
 export type { SdkServerInfo } from "./sdkMcpServerAdapter/sdkServerInfo.ts";

@@ -1,5 +1,5 @@
 import type { ToolHookContext } from './toolHookContext.ts';
-import type { ToolResult } from '../tool.ts';
+import type { ToolResult } from '../tool/toolResult.ts';
 
 /**
  * 工具钩子端口（P1 解耦）。

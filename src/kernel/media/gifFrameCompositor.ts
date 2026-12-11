@@ -1,5 +1,7 @@
 import { MediaFormatError } from '../../contracts/errors/mediaFormatError.ts';
-import type { GifColorTableRef, GifDisposalMethod, GifImageSpec } from './gifTypes.ts';
+import type { GifColorTableRef } from './gifTypes/gifColorTableRef.ts';
+import type { GifDisposalMethod } from './gifTypes/gifDisposalMethod.ts';
+import type { GifImageSpec } from './gifTypes/gifImageSpec.ts';
 import { GifLimits } from './gifLimits.ts';
 
 /** 隔行的 4 遍行序（起始行 + 步长）——GIF 规范 附录 的固定顺序。 */

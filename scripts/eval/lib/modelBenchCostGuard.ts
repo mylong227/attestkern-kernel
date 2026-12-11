@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { CostBudget } from '../../../dist/kernel/adapters/model/costBudget.js';
-import { Shape } from '../../../dist/kernel/util/shapeGuard.js';
+import { Shape } from '../../../dist/kernel/util/shapeGuard/shape.js';
 
 /** Opt-in CI cost reservations; the ledger records upper estimates, never an invoice. */
 class ModelBenchCostGuard {

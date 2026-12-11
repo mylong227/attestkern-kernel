@@ -1,4 +1,4 @@
-import type { StepRewardSample } from "../processReward.ts";
+import type { StepRewardSample } from './stepRewardSample.ts';
 import type { StepRewardStats } from "./stepRewardStats.ts";
 
 /** 过程奖励端口。 */

@@ -1,8 +1,8 @@
 import type { QueryRewriterPort } from "../../../contracts/ports/context/queryRewriterPort.ts";
 import type { RerankPort } from "../../../contracts/ports/context/rerankPort.ts";
 import type { RetrievalContextPolicy } from "../../../contracts/ports/context/retrievalContextPort.ts";
-import type { BudgetDegradeSignal } from "../../../contracts/ports/model/budgetDegrade.ts";
-import type { RetrievalPort } from "../../../contracts/ports/retrieval.ts";
+import type { BudgetDegradeSignal } from '../../../contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
+import type { RetrievalPort } from '../../../contracts/ports/retrieval/retrievalPort.ts';
 import type { ContentTrustTier } from "../../../contracts/ports/security/trustTier.ts";
 import type { RetrievalSupplyReport } from "./retrievalSupplyReport.ts";
 

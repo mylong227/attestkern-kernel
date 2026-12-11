@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import type { SkillEntry } from './skill.ts';
+import type { SkillEntry } from '../../contracts/ports/skill/skillEntry.ts';
 import type { YamlParse } from "./skillMdCodec/yamlParse.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 

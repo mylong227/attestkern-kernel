@@ -1,10 +1,10 @@
 import { readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
+import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
-import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
+import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
+import type { UserResponder } from '../../contracts/ports/runtime/userResponder/userResponder.ts';
 import { SilentEventPort } from '../adapters/event/silentEventPort.ts';
 import { McpHttpAssembly } from '../adapters/mcp/mcpHttpAssembly.ts';
 import { McpServersBridge } from '../adapters/mcp/mcpServersBridge.ts';
@@ -18,22 +18,18 @@ import { Agent } from '../core/agent.ts';
 import { log } from '../util/logger.ts';
 import { WorkbenchHub } from '../workbench/workbenchHub.ts';
 import { WorkbenchServer } from '../workbench/workbenchServer.ts';
-import { ModelShortcutResolver } from './modelShortcut.ts';
+import { ModelShortcutResolver } from './modelShortcut/modelShortcutResolver.ts';
 import type { StartedResources } from "./attestKernelAssembler/startedResources.ts";
-import {
-ReceiptObservingEventPort,
-TeeEventPort,
-} from './attestKernelEventPorts.ts';
-import { ReceiptAssembler } from './attestKernelReceipts.ts';
-import type {
-AttestKernelInput,
-AttestKernelMcpHandle,
-AttestKernelMcpServeHandle,
-AttestKernelMcpServeOptions,
-AttestKernelParts,
-AttestKernelWorkbenchHandle,
-AttestKernelWorkbenchOptions
-} from './attestKernelTypes.ts';
+import { ReceiptObservingEventPort } from './attestKernelEventPorts/receiptObservingEventPort.ts';
+import { TeeEventPort } from './attestKernelEventPorts/teeEventPort.ts';
+import { ReceiptAssembler } from './attestKernelReceipts/receiptAssembler.ts';
+import type { AttestKernelInput } from './attestKernelTypes/attestKernelInput.ts';
+import type { AttestKernelMcpHandle } from './attestKernelTypes/attestKernelMcpHandle.ts';
+import type { AttestKernelMcpServeHandle } from './attestKernelTypes/attestKernelMcpServeHandle.ts';
+import type { AttestKernelMcpServeOptions } from './attestKernelTypes/attestKernelMcpServeOptions.ts';
+import type { AttestKernelParts } from './attestKernelTypes/attestKernelParts.ts';
+import type { AttestKernelWorkbenchHandle } from './attestKernelTypes/attestKernelWorkbenchHandle.ts';
+import type { AttestKernelWorkbenchOptions } from './attestKernelTypes/attestKernelWorkbenchOptions.ts';
 
 import type { WorkbenchStartInput } from "./attestKernelAssembler/workbenchStartInput.ts";
 

@@ -22,7 +22,7 @@
  * - 非法条目（坏 CIDR、空字符串、含空白的域名）⇒ **抛错**（fail-closed），不静默丢弃——
  *   静默丢弃会让人以为「配上了」，实际护栏比预期更松。
  */
-import type { ResolvedSsrfPolicy } from '../../contracts/ports/security/ssrfPolicy.ts';
+import type { ResolvedSsrfPolicy } from '../../contracts/ports/security/ssrfPolicy/resolvedSsrfPolicy.ts';
 import type { SsrfPolicyConfig } from '../../contracts/ports/security/ssrfPolicyConfig.ts';
 import { builtinDefaults } from '../util/builtinDefaults.ts';
 import { IpAddress } from '../util/ipAddress.ts';
@@ -124,7 +124,7 @@ export class SsrfPolicy {
  * 配置文件中 `ssrfPolicy` 段的形状（原始 JSON 值，未校验）。
  * 三个字段均可缺省（缺省即回落默认表）。
  */
-export type { ResolvedSsrfPolicy } from '../../contracts/ports/security/ssrfPolicy.ts';
+export type { ResolvedSsrfPolicy } from '../../contracts/ports/security/ssrfPolicy/resolvedSsrfPolicy.ts';
 export type { SsrfPolicyConfig } from '../../contracts/ports/security/ssrfPolicyConfig.ts';
 
 /**

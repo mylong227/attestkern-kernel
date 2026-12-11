@@ -22,9 +22,9 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { MemorySpill } from '../../src/kernel/adapters/spill/memorySpill.ts';
 import type { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
-import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 
 /** 恒抛错的模型（模拟上游 500 / 适配器崩溃）。 */
 class FailingModel implements ModelPort {

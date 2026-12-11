@@ -4,13 +4,11 @@
  * 「规则 → 决策」的安全子集，但以安全子集实现：表达式只允许
  * 标识符/字面量/比较/布尔组合，解析失败或未知标识符一律视为 false（绝不让规则「意外通过」）。
  */
-import type {
-PolicyDecision,
-PolicyEffect,
-PolicyFacts,
-PolicyPort,
-PolicyRule,
-} from '../../../contracts/ports/runtime/policy.ts';
+import type { PolicyDecision } from '../../../contracts/ports/runtime/policy/policyDecision.ts';
+import type { PolicyEffect } from '../../../contracts/ports/runtime/policy/policyEffect.ts';
+import type { PolicyFacts } from '../../../contracts/ports/runtime/policy/policyFacts.ts';
+import type { PolicyPort } from '../../../contracts/ports/runtime/policy/policyPort.ts';
+import type { PolicyRule } from '../../../contracts/ports/runtime/policy/policyRule.ts';
 
 import type { Ast } from "./safePolicyEvaluator/ast.ts";
 

@@ -1,4 +1,6 @@
-import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
+import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 
 /** 直通沙箱适配器：默认放行一切（M0 兜底，生产环境请替换为 OS 级沙箱）。 */
 export class PassthroughSandbox implements SandboxPort {

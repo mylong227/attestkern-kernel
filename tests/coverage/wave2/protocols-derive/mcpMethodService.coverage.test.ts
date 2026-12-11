@@ -8,7 +8,7 @@ import { describe, test } from 'vitest';
 
 import type { RpcMessage } from '../../../../src/kernel/protocolsSupport.ts';
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { McpTaskPort } from '../../../../src/contracts/ports/mcp/mcpTaskPort.ts';
 import type { McpTaskRecord } from '../../../../src/contracts/ports/mcp/mcpTaskPort.ts';
 import type { ResourcePort } from '../../../../src/contracts/ports/mcp/mcpServerOptions.ts';

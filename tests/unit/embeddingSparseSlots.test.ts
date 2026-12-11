@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { DiskCachedEmbeddingAdapter } from '../../src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts';
-import type { EmbeddingPort } from '../../src/contracts/ports/model/embedding.ts';
+import type { EmbeddingPort } from '../../src/contracts/ports/model/embedding/embeddingPort.ts';
 
 const innerOf = (returned: number): EmbeddingPort => ({
   dim: 3,

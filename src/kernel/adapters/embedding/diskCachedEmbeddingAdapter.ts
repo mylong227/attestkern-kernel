@@ -45,7 +45,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { Embedding, EmbeddingPort } from '../../../contracts/ports/model/embedding.ts';
+import type { Embedding } from '../../../contracts/ports/model/embedding/embedding.ts';
+import type { EmbeddingPort } from '../../../contracts/ports/model/embedding/embeddingPort.ts';
 import type { EmbedOptions } from '../../../contracts/ports/model/embedding/embedOptions.ts';
 import type { EmbeddingPreloadOutcome } from '../../../contracts/ports/model/embedding/embeddingPreloadOutcome.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';

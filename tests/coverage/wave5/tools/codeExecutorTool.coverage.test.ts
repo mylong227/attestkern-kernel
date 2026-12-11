@@ -9,7 +9,10 @@ import { test, vi } from 'vitest';
 
 import type { CodeInterpreterDeps } from '../../../../src/kernel/adapters/tool/code/codeInterpreter/codeInterpreterDeps.ts';
 import type { CodeRunResult } from '../../../../src/kernel/adapters/tool/code/codeInterpreter/codeRunResult.ts';
-import type { ToolCall, ToolContext, ToolPort, ToolResult } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 
 interface RunInvocation {

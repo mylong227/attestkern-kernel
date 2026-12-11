@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
 import { ToolIndex } from '../../src/kernel/search/toolIndex.ts';
-import type { ToolDefinition } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
 
 const browserScreenshot: ToolDefinition = {
   name: 'browser_screenshot',

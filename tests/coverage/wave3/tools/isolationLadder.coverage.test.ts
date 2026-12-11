@@ -15,7 +15,8 @@ import { test } from 'vitest';
 
 import { IsolationLadder } from '../../../../src/kernel/adapters/isolation/isolationLadder.ts';
 import type { CapabilityRecord, IsolationLevel } from '../../../../src/contracts/ports/capability.ts';
-import type { IsolationRequest, IsolationResult } from '../../../../src/contracts/ports/runtime/isolation.ts';
+import type { IsolationRequest } from '../../../../src/contracts/ports/runtime/isolation/isolationRequest.ts';
+import type { IsolationResult } from '../../../../src/contracts/ports/runtime/isolation/isolationResult.ts';
 import type { WasmRunner } from '../../../../src/kernel/adapters/isolation/isolationLadder.ts';
 
 const assetAt = (isolation: IsolationLevel): CapabilityRecord => ({

@@ -13,7 +13,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRunner.ts';
-import type { ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { FileContentLedger } from '../adapters/tool/fs/fileContentLedger.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';

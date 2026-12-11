@@ -7,18 +7,16 @@
  *     （诊断器不能成为第二个故障源，但绝不吞错——问题码必在）；
  *  3. **只读**：哨兵不取消会话、不写账本、不改状态——纯观测。
  */
-import type {
-BudgetHealthDetail,
-ContextHealthDetail,
-KernelHealthReport,
-KernelHealthSection,
-PluginsHealthDetail,
-ReceiptsHealthDetail,
-SandboxHealthDetail,
-SessionsHealthDetail,
-TelemetryHealthDetail
-} from '../../contracts/ports/composition/kernelHealth.ts';
-import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
+import type { BudgetHealthDetail } from '../../contracts/ports/composition/kernelHealth/budgetHealthDetail.ts';
+import type { ContextHealthDetail } from '../../contracts/ports/composition/kernelHealth/contextHealthDetail.ts';
+import type { KernelHealthReport } from '../../contracts/ports/composition/kernelHealth/kernelHealthReport.ts';
+import type { KernelHealthSection } from '../../contracts/ports/composition/kernelHealth/kernelHealthSection.ts';
+import type { PluginsHealthDetail } from '../../contracts/ports/composition/kernelHealth/pluginsHealthDetail.ts';
+import type { ReceiptsHealthDetail } from '../../contracts/ports/composition/kernelHealth/receiptsHealthDetail.ts';
+import type { SandboxHealthDetail } from '../../contracts/ports/composition/kernelHealth/sandboxHealthDetail.ts';
+import type { SessionsHealthDetail } from '../../contracts/ports/composition/kernelHealth/sessionsHealthDetail.ts';
+import type { TelemetryHealthDetail } from '../../contracts/ports/composition/kernelHealth/telemetryHealthDetail.ts';
+import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
 import type { KernelSentinelInput } from "./kernelSentinel/kernelSentinelInput.ts";

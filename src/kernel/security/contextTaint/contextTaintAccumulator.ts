@@ -1,4 +1,4 @@
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { ToolOutputTrust } from "../toolOutputTrust.ts";
 import type { ContextTaint } from "./contextTaint.ts";
 

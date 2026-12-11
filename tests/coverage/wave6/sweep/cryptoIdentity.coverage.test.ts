@@ -19,7 +19,7 @@ import { afterAll, test } from 'vitest';
 import { Ed25519AgentIdentity } from '../../../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
 import { Ed25519PublicKey } from '../../../../src/kernel/util/ed25519PublicKey.ts';
 import { CryptoVault } from '../../../../src/kernel/adapters/vault/cryptoVault.ts';
-import type { KvPort } from '../../../../src/contracts/ports/memory/kv.ts';
+import type { KvPort } from '../../../../src/contracts/ports/memory/kv/kvPort.ts';
 
 const roots: string[] = [];
 

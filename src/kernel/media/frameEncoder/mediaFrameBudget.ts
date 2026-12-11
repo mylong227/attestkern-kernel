@@ -1,4 +1,4 @@
-import type { MediaFrame } from "../../../contracts/ports/media/mediaTypes.ts";
+import type { MediaFrame } from '../../../contracts/ports/media/mediaTypes/mediaFrame.ts';
 import type { FrameBudgetOutcome } from "./frameBudgetOutcome.ts";
 
 /**

@@ -33,14 +33,14 @@
  * 相关度判据是**词法启发式**（英文按词边界、中文按子串），是**粗略代理**而非语义理解；
  * 其价值由 `evals/tool-exposure-ab.mjs` 的 token 对照数字度量，**不宣称能力提升**。
  */
-import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
-import type { ToolCategory } from './toolExposureLexicon.ts';
-import { ToolExposureLexicon } from './toolExposureLexicon.ts';
+import type { ToolCategory } from './toolExposureLexicon/toolCategory.ts';
+import { ToolExposureLexicon } from './toolExposureLexicon/toolExposureLexicon.ts';
 import type { ToolExposureInput } from "./toolExposurePlanner/toolExposureInput.ts";
 
-export type { ToolCategory } from './toolExposureLexicon.ts';
+export type { ToolCategory } from './toolExposureLexicon/toolCategory.ts';
 export type { ToolExposureInput } from "./toolExposurePlanner/toolExposureInput.ts";
 export type { ToolExposureMode } from "./toolExposurePlanner/toolExposureMode.ts";
 export type { ToolExposurePlan } from "./toolExposurePlanner/toolExposurePlan.ts";

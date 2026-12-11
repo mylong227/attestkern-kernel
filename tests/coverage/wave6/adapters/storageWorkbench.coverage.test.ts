@@ -13,8 +13,8 @@ import { afterEach, test } from 'vitest';
 import { JsonlStorage } from '../../../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { WorkbenchHub } from '../../../../src/kernel/workbench/workbenchHub.ts';
 import { WorkbenchServer } from '../../../../src/kernel/workbench/workbenchServer.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
 
 const tempDirs: string[] = [];
 

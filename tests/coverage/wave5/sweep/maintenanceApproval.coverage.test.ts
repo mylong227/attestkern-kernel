@@ -12,11 +12,9 @@ import { test } from 'vitest';
 
 import { CachedApproval } from '../../../../src/kernel/adapters/approval/cachedApproval.ts';
 import { TmpSweep } from '../../../../src/kernel/maintenance/tmpSweep.ts';
-import type {
-  ApprovalDecision,
-  ApprovalPort,
-  ApprovalRequest,
-} from '../../../../src/contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision } from '../../../../src/contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval/approvalRequest.ts';
 import type { TmpEntry } from '../../../../src/kernel/maintenance/tmpSweep.ts';
 
 /** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */

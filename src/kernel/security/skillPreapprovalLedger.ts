@@ -1,5 +1,5 @@
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import { TOOL_TARGET_ARGUMENTS } from '../../contracts/ports/tool/toolTargetArguments.ts';
 import type {
   SkillPreapprovalGrant,

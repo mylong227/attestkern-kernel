@@ -7,10 +7,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AgUiJsonPatch } from '../../../../src/protocols/agui/aguiJsonPatch.ts';
-import type {
-  AgUiStateDeltaEvent,
-  AgUiStateSnapshotEvent,
-} from '../../../../src/protocols/agui/aguiProtocol.ts';
+import type { AgUiStateDeltaEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiStateDeltaEvent.ts';
+import type { AgUiStateSnapshotEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiStateSnapshotEvent.ts';
 import { AgUiStateMapper } from '../../../../src/protocols/agui/aguiStateMapper.ts';
 
 test('首个变化发 STATE_SNAPSHOT，之后发 STATE_DELTA', () => {

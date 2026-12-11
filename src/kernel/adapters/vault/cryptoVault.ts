@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import type { KvPort } from '../../../contracts/ports/memory/kv.ts';
-import type { VaultPort } from '../../../contracts/ports/memory/vault.ts';
+import type { KvPort } from '../../../contracts/ports/memory/kv/kvPort.ts';
+import type { VaultPort } from '../../../contracts/ports/memory/vault/vaultPort.ts';
 import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
 import { log } from '../../util/logger.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';

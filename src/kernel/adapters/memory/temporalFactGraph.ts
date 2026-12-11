@@ -1,4 +1,4 @@
-import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory.ts';
+import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import { TemporalCardLifecycle } from './temporalCardLifecycle.ts';
 import type { TemporalFactCard } from './temporalFactCard.ts';
 import type { TemporalFactHit } from "./temporalFactGraph/temporalFactHit.ts";

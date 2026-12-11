@@ -1,8 +1,6 @@
-import type {
-  EscalationDecision,
-  EscalationPort,
-  EscalationRequest,
-} from '../../../contracts/ports/runtime/escalation.ts';
+import type { EscalationDecision } from '../../../contracts/ports/runtime/escalation/escalationDecision.ts';
+import type { EscalationPort } from '../../../contracts/ports/runtime/escalation/escalationPort.ts';
+import type { EscalationRequest } from '../../../contracts/ports/runtime/escalation/escalationRequest.ts';
 
 /** 永不升级适配器：fail-closed 默认端口，被拒即终止（保持既有安全行为，无第三方依赖）。 */
 export class DenyEscalation implements EscalationPort {

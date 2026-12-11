@@ -16,11 +16,9 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type {
-BrowserActionPort,
-BrowserActionRequest,
-BrowserActionResult,
-} from '../../../contracts/ports/tool/browserAction.ts';
+import type { BrowserActionPort } from '../../../contracts/ports/tool/browserAction/browserActionPort.ts';
+import type { BrowserActionRequest } from '../../../contracts/ports/tool/browserAction/browserActionRequest.ts';
+import type { BrowserActionResult } from '../../../contracts/ports/tool/browserAction/browserActionResult.ts';
 import { ImageProbe } from '../../util/imageProbe.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { BrowserNavigationGuard } from './browserNavigationGuard.ts';

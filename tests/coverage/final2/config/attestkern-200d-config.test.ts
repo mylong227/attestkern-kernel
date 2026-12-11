@@ -36,8 +36,8 @@ import { PluginStackAssembler } from '../../../../src/kernel/config/pluginStackA
 import { SkillStackAssembler } from '../../../../src/kernel/config/skillStackAssembler.ts';
 import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/model.ts';
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 
 const roots: string[] = [];
 

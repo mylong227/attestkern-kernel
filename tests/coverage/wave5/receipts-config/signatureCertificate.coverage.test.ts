@@ -10,11 +10,11 @@ import { generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
 import { test } from 'vitest';
 
 import { EnvelopeSignature } from '../../../../src/kernel/receipts/envelopeSignature.ts';
-import { ExecutionCertificates } from '../../../../src/kernel/receipts/executionCertificate.ts';
+import { ExecutionCertificates } from '../../../../src/kernel/receipts/executionCertificate/executionCertificates.ts';
 import { EventMerkle } from '../../../../src/kernel/receipts/eventMerkle.ts';
 import { AuditBundles } from '../../../../src/kernel/receipts/auditBundle/auditBundles.ts';
 import { AuditRecorder, AuditChainError } from '../../../../src/kernel/receipts/auditRecorder.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { AuditEventPayload, AuditEventSink } from '../../../../src/contracts/ports/receipts/auditRecord.ts';
 
 /** 造会话事件。 */

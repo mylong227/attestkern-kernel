@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import type { CompletionGate } from '../../../src/contracts/ports/runtime/completionGate.ts';
+import type { CompletionGate } from '../../../src/contracts/ports/runtime/completionGate/completionGate.ts';
 import type { TestCommandRunner } from '../../../src/contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../src/contracts/ports/runtime/testRunOutcome.ts';
 import { LongHorizonProtocol } from '../../../src/kernel/context/longHorizonProtocol.ts';

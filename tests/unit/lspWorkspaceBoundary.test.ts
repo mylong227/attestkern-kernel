@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import { LspToolsShared } from '../../src/kernel/adapters/tool/lsp/lspToolsShared.ts';
 import { join } from 'node:path';
 

@@ -27,13 +27,14 @@ import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { ToolHookRunner } from '../../src/kernel/core/toolHookRunner.ts';
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import type { ModelPort, ModelOutput, ModelRequest } from '../../src/contracts/ports/model/model.ts';
-import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval.ts';
-import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox.ts';
-import type { ToolCall, ToolPort } from '../../src/contracts/ports/tool/tool.ts';
-import type { StoragePort } from '../../src/contracts/ports/memory/storage.ts';
+import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { StoragePort } from '../../src/contracts/ports/memory/storage/storagePort.ts';
 
 // 关掉 repo-map 注入：本文件只审计主循环控制流，不希望索引整个仓库（慢且与断言无关）。
 // node:test 每个测试文件独立进程，此处设置不会污染其它套件。

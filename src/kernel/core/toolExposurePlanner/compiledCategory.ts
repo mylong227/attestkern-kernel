@@ -1,4 +1,4 @@
-import type { ToolCategory } from "../toolExposureLexicon.ts";
+import type { ToolCategory } from '../toolExposureLexicon/toolCategory.ts';
 
 /**
  * 预编译后的类别（避免在**热路径**上重复构造正则）。

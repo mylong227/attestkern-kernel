@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { JoseReceiptSigner } from '../../src/kernel/receipts/anchors/joseSigner.ts';
-import { AuditPacks } from '../../src/kernel/receipts/auditPack.ts';
+import { JoseReceiptSigner } from '../../src/kernel/receipts/anchors/joseSigner/joseReceiptSigner.ts';
+import { AuditPacks } from '../../src/kernel/receipts/auditPack/auditPacks.ts';
 import { ReceiptChain } from '../../src/kernel/receipts/receiptChain.ts';
 
 test('verifyFile：流式复核链+签名通过，篡改中间条判红', async () => {

@@ -13,7 +13,8 @@ import { test } from 'vitest';
 
 import { BuiltinWasmRunner, DEFAULT_MAX_MODULE_BYTES } from '../../src/kernel/adapters/isolation/builtinWasmRunner.ts';
 import type { CapabilityRecord } from '../../src/contracts/ports/capability.ts';
-import type { IsolationPayload, IsolationRequest } from '../../src/contracts/ports/runtime/isolation.ts';
+import type { IsolationPayload } from '../../src/contracts/ports/runtime/isolation/isolationPayload.ts';
+import type { IsolationRequest } from '../../src/contracts/ports/runtime/isolation/isolationRequest.ts';
 
 /** 执行器不读 asset（只读 payload），用最小占位。 */
 const ASSET = { asset: {}, schemaKind: 'wasm-skill' } as unknown as CapabilityRecord;

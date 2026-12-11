@@ -1,5 +1,5 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { FileSnapshot } from '../../contracts/ports/tool/workspaceSnapshot.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { FileSnapshot } from '../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
 
 export interface CheckpointRollbackState {
   readonly version: 1;

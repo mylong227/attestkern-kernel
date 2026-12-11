@@ -16,7 +16,7 @@ import { GuardianApproval } from '../../../../src/kernel/adapters/approval/guard
 import { guardianPrompt } from '../../../../src/kernel/adapters/approval/guardianPrompt.ts';
 import { PLAN_ALLOWED_TOOLS, PlanApproval } from '../../../../src/kernel/adapters/approval/planApproval.ts';
 import { RuleApproval } from '../../../../src/kernel/adapters/approval/ruleApproval.ts';
-import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval.ts';
+import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval/approvalRequest.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 import type { ModelOutput } from '../../../../src/contracts/ports/model/modelOutput.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/modelPort.ts';

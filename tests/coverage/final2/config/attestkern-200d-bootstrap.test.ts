@@ -28,14 +28,14 @@ import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEve
 import { KernelSentinel } from '../../../../src/kernel/bootstrap/kernelSentinel.ts';
 import { ModelShortcutResolver } from '../../../../src/kernel/bootstrap/modelShortcut/modelShortcutResolver.ts';
 import { AttestKernel } from '../../../../src/kernel/bootstrap/attestKernel.ts';
-import type { AttestKernelParts } from '../../../../src/kernel/bootstrap/attestKernelTypes.ts';
+import type { AttestKernelParts } from '../../../../src/kernel/bootstrap/attestKernelTypes/attestKernelParts.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/model.ts';
 import type { AttestKernel as AttestKernelType } from '../../../../src/kernel/bootstrap/attestKernel.ts';
 import type { ReceiptSigner } from '../../../../src/kernel/receipts/receiptChain.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 
 const roots: string[] = [];
 

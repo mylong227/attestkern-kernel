@@ -7,7 +7,7 @@ import { test } from 'vitest';
 
 import { AuditTimelineHtml } from '../../src/kernel/receipts/auditTimelineHtml.ts';
 import type { SignedAuditBundle } from '../../src/contracts/ports/receipts/auditBundle.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const event = (seq: number, type: SessionEvent['type'], payload: unknown): SessionEvent =>
   ({ id: `e${String(seq)}`, type, sessionId: 'sess-1', timestamp: '2026-11-13T00:00:00.000Z', seq, payload }) as SessionEvent;

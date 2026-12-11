@@ -1,4 +1,5 @@
-import type { ToolCall, ToolResult } from '../tool/tool.ts';
+import type { ToolCall } from '../tool/tool/toolCall.ts';
+import type { ToolResult } from '../tool/tool/toolResult.ts';
 
 /**
  * @beta

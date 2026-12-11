@@ -6,13 +6,13 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { AskAnswer } from '../../../../src/contracts/ports/runtime/userResponder.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { AskAnswer } from '../../../../src/contracts/ports/runtime/userResponder/askAnswer.ts';
 import { MemoryStorage } from '../../../../src/index.ts';
 import { WorkbenchHub, WorkbenchServer } from '../../../../src/workbench.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
-import { SessionProjector } from '../../../../src/kernel/workbench/projectSession.ts';
+import { SessionProjector } from '../../../../src/kernel/workbench/projectSession/sessionProjector.ts';
 import { COMPACTION_MARKER } from '../../../../src/contracts/ports/context/compactionMarker.ts';
 import { RETRIEVAL_SUPPLY_MARKER } from '../../../../src/contracts/ports/context/retrievalContextPort.ts';
 

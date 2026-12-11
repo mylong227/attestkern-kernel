@@ -10,9 +10,10 @@ import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
 import { COMPACTION_MARKER } from '../../../../src/contracts/ports/context/compactionMarker.ts';
-import type { Embedding, EmbeddingPort } from '../../../../src/contracts/ports/model/embedding.ts';
+import type { Embedding } from '../../../../src/contracts/ports/model/embedding/embedding.ts';
+import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedding/embeddingPort.ts';
 import type { FileAttachment } from '../../../../src/contracts/ports/model/fileAttachment.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { CachedEmbeddingPort } from '../../../../src/kernel/context/cachedEmbeddingPort.ts';
 import { ContextAssembler } from '../../../../src/kernel/context/contextAssembler.ts';
 import { EmbeddingContentCache } from '../../../../src/kernel/context/embeddingContentCache.ts';

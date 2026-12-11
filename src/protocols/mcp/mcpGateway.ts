@@ -1,7 +1,8 @@
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
 import type { McpConnectionHandle, McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
-import type { ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { ENV, KernelEnv, log, ApprovalSuspendedError, CancellationClassifier } from '../../kernel/protocolsSupport.ts';
 import { mcpConnector } from './mcpConnector.ts';
 import type { McpBridgeResult } from "./mcpGateway/mcpBridgeResult.ts";

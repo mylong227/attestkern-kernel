@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from 'vitest';
 
-import { Shape } from '../../src/kernel/util/shapeGuard.ts';
+import { Shape } from '../../src/kernel/util/shapeGuard/shape.ts';
 
 describe('Shape 叶子组合子', () => {
   it('isObject 收窄普通对象，排除 null 与数组', () => {

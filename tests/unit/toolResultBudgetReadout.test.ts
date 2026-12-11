@@ -12,10 +12,10 @@ import { ToolResultPipeline } from '../../src/kernel/core/loop/toolResultPipelin
 import { ToolResultSpiller } from '../../src/kernel/context/toolResultSpiller.ts';
 import { SpillPolicy } from '../../src/kernel/context/spillPolicy.ts';
 import { KernelSentinel } from '../../src/kernel/bootstrap/kernelSentinel.ts';
-import type { ToolResult } from '../../src/contracts/ports/tool/tool.ts';
-import type { SpillPort } from '../../src/contracts/ports/memory/spill.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
+import type { SpillPort } from '../../src/contracts/ports/memory/spill/spillPort.ts';
 import type { AttestKernel } from '../../src/index.ts';
-import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth.ts';
+import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth/kernelHealthSection.ts';
 
 /** 哨兵替身内核：context 分区探测所需只读面。 */
 const fakeKernel = (): AttestKernel =>

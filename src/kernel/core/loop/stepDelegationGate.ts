@@ -1,11 +1,9 @@
 import { createHash } from 'node:crypto';
-import type {
-  DelegationRevocationPort,
-  DelegationToken,
-  DelegationTrustStore,
-  DelegationUsage,
-} from '../../../contracts/ports/runtime/delegation.ts';
-import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity.ts';
+import type { DelegationRevocationPort } from '../../../contracts/ports/runtime/delegation/delegationRevocationPort.ts';
+import type { DelegationToken } from '../../../contracts/ports/runtime/delegation/delegationToken.ts';
+import type { DelegationTrustStore } from '../../../contracts/ports/runtime/delegation/delegationTrustStore.ts';
+import type { DelegationUsage } from '../../../contracts/ports/runtime/delegation/delegationUsage.ts';
+import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { AuditDelegationRecord } from '../../../contracts/ports/receipts/auditRecord.ts';
 import { DelegationChain } from '../../security/delegationChain.ts';
 import { Jcs } from '../../receipts/jcs.ts';

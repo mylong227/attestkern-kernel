@@ -1,21 +1,21 @@
 import { ErrorMessage } from '../../../util/errorMessage.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { SubagentPortsShape } from '../../../../contracts/ports/subagent/subagentPortsShape.ts';
-import type { TodoItem, TodoPort } from '../../../../contracts/ports/runtime/todo.ts';
+import type { TodoItem } from '../../../../contracts/ports/runtime/todo/todoItem.ts';
+import type { TodoPort } from '../../../../contracts/ports/runtime/todo/todoPort.ts';
 import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts';
-import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory.ts';
+import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
 import {
   WorkflowRunner,
   DEFAULT_WORKFLOW_CONCURRENCY,
   WorkflowCycleError,
   WorkflowSpecError,
 } from '../../../autonomy/workflowRunner.ts';
-import type { WorkflowDef, WorkflowResult } from '../../../autonomy/workflowTypes.ts';
+import type { WorkflowDef } from '../../../../contracts/ports/autonomy/workflowDef.ts';
+import type { WorkflowResult } from '../../../autonomy/workflowTypes/workflowResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 

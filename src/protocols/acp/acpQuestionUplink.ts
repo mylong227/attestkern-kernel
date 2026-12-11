@@ -1,10 +1,8 @@
-import type {
-AskAnswer,
-AskContext,
-AskOption,
-AskQuestion,
-UserResponder,
-} from '../../contracts/ports/runtime/userResponder.ts';
+import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askAnswer.ts';
+import type { AskContext } from '../../contracts/ports/runtime/userResponder/askContext.ts';
+import type { AskOption } from '../../contracts/ports/runtime/userResponder/askOption.ts';
+import type { AskQuestion } from '../../contracts/ports/runtime/userResponder/askQuestion.ts';
+import type { UserResponder } from '../../contracts/ports/runtime/userResponder/userResponder.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type {
 AcpElicitationRequest,

@@ -11,7 +11,7 @@ import { describe, test } from 'vitest';
 import type { McpInputRequiredDecision } from '../../../../src/contracts/ports/mcp/mcpInputRequiredPort.ts';
 import type { McpServerOptions } from '../../../../src/contracts/ports/mcp/mcpServerOptions.ts';
 import type { ParsedMcpRequestContext } from '../../../../src/protocols/mcp/mcpRequestContext/parsedMcpRequestContext.ts';
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { RpcMessage } from '../../../../src/contracts/ports/server/rpcMessage.ts';
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
 import { McpInputRequiredService } from '../../../../src/protocols/mcp/mcpInputRequiredService.ts';

@@ -8,7 +8,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { RegistryToolPort } from '../../../../src/kernel/adapters/tool/registryToolPort.ts';
-import type { ToolCall, ToolContext, ToolDefinition, ToolResult } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 
 const context: ToolContext = { sessionId: 'sess', workspaceRoot: process.cwd() };
 const call = (name: string, args: Record<string, unknown>): ToolCall => ({ id: 'call-1', name, arguments: args });

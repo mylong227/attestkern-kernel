@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { Bm25MemoryIndex } from '../../src/kernel/adapters/retrieval/bm25MemoryIndex.ts';
-import type { RetrievalDoc } from '../../src/contracts/ports/retrieval.ts';
+import type { RetrievalDoc } from '../../src/contracts/ports/retrieval/retrievalDoc.ts';
 
 /** 造一条会话文档。 */
 const docOf = (id: string, text: string, sessionId = 'sess-bounds'): RetrievalDoc => ({

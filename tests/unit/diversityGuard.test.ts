@@ -8,7 +8,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 
 import { DiversityGuard } from '../../src/kernel/evolution/diversityGuard.ts';
-import type { Skill } from '../../src/kernel/skill/skill.ts';
+import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 
 const skill = (name: string, instructions: string, tags?: readonly string[]): Skill => {
   return { name, instructions, ...(tags ? { tags } : {}) } as Skill;

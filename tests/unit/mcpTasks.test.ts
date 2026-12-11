@@ -8,7 +8,7 @@ import { McpServer } from '../../src/protocols/mcp/mcpServer.ts';
 import { McpProtocol } from '../../src/protocols/mcp/mcpProtocol.ts';
 import type { Transport } from '../../src/contracts/ports/server/transport.ts';
 import type { RpcMessage } from '../../src/contracts/ports/server/rpcMessage.ts';
-import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import type {
   McpTaskPort,
   McpTaskRecord,

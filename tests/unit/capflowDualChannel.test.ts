@@ -22,8 +22,8 @@ import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { ToolOutputLeak } from '../../src/kernel/core/loop/toolOutputLeak.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
 

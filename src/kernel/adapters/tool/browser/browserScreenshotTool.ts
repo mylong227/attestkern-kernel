@@ -22,16 +22,14 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import type { FileAttachment } from '../../../../contracts/ports/model/model.ts';
-import type {
-ToolCall,
-ToolContext,
-ToolDefinition,
-ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import type { ImageResizerPort } from "./browserScreenshotTool/imageResizerPort.ts";
-import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
+import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits/browserLimits.ts';
 import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
 import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
 import { log } from '../../../util/logger.ts';

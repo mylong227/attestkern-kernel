@@ -1,5 +1,5 @@
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
-import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade.ts';
+import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import { CostBudget, DEFAULT_SOFT_RATIO } from '../adapters/model/costBudget.ts';
 import { CostBudgetDegradeAdapter } from '../adapters/model/costBudgetDegradeAdapter.ts';

@@ -68,7 +68,6 @@ import * as mod64 from '../../../../src/kernel/util/errorMessage.ts';
 import * as mod65 from '../../../../src/kernel/util/fileErrorCode.ts';
 import * as mod66 from '../../../../src/kernel/util/fileReadLimit.ts';
 import * as mod67 from '../../../../src/kernel/util/globMatcher.ts';
-import * as mod68 from '../../../../src/kernel/util/harnessTexts.ts';
 import * as mod69 from '../../../../src/kernel/util/harnessTexts/checklistTextKey.ts';
 import * as mod70 from '../../../../src/kernel/util/harnessTexts/compactionTextKey.ts';
 import * as mod71 from '../../../../src/kernel/util/harnessTexts/completionTextKey.ts';
@@ -119,7 +118,6 @@ import * as mod115 from '../../../../src/kernel/util/quantileSketch.ts';
 import * as mod116 from '../../../../src/kernel/util/quantileSketch/quantileTuple.ts';
 import * as mod117 from '../../../../src/kernel/util/reDoSScreen.ts';
 import * as mod118 from '../../../../src/kernel/util/reasoningBudget.ts';
-import * as mod119 from '../../../../src/kernel/util/reportTexts.ts';
 import * as mod120 from '../../../../src/kernel/util/reportTexts/inferShape.ts';
 import * as mod121 from '../../../../src/kernel/util/reportTexts/modelProbeTextKey.ts';
 import * as mod122 from '../../../../src/kernel/util/reportTexts/reportTexts.ts';
@@ -145,7 +143,6 @@ import * as mod141 from '../../../../src/kernel/util/sessionSummaryBuilder/summa
 import * as mod142 from '../../../../src/kernel/util/sessionSummarySidecar.ts';
 import * as mod143 from '../../../../src/kernel/util/sessionSummarySidecar/storedSessionSummary.ts';
 import * as mod144 from '../../../../src/kernel/util/sessionSummarySidecar/summaryPayload.ts';
-import * as mod145 from '../../../../src/kernel/util/shapeGuard.ts';
 import * as mod146 from '../../../../src/kernel/util/shapeGuard/infer.ts';
 import * as mod147 from '../../../../src/kernel/util/shapeGuard/shape.ts';
 import * as mod148 from '../../../../src/kernel/util/shapeGuard/shapeCheck.ts';
@@ -251,7 +248,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/fileErrorCode.ts', mod65],
   ['util/fileReadLimit.ts', mod66],
   ['util/globMatcher.ts', mod67],
-  ['util/harnessTexts.ts', mod68],
   ['util/harnessTexts/checklistTextKey.ts', mod69],
   ['util/harnessTexts/compactionTextKey.ts', mod70],
   ['util/harnessTexts/completionTextKey.ts', mod71],
@@ -302,7 +298,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/quantileSketch/quantileTuple.ts', mod116],
   ['util/reDoSScreen.ts', mod117],
   ['util/reasoningBudget.ts', mod118],
-  ['util/reportTexts.ts', mod119],
   ['util/reportTexts/inferShape.ts', mod120],
   ['util/reportTexts/modelProbeTextKey.ts', mod121],
   ['util/reportTexts/reportTexts.ts', mod122],
@@ -328,7 +323,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/sessionSummarySidecar.ts', mod142],
   ['util/sessionSummarySidecar/storedSessionSummary.ts', mod143],
   ['util/sessionSummarySidecar/summaryPayload.ts', mod144],
-  ['util/shapeGuard.ts', mod145],
   ['util/shapeGuard/infer.ts', mod146],
   ['util/shapeGuard/shape.ts', mod147],
   ['util/shapeGuard/shapeCheck.ts', mod148],
@@ -364,7 +358,7 @@ const MODULES: readonly (readonly [string, object])[] = [
 
 describe('attestkern-200c util import harness', () => {
   it('loads every module in the domain', () => {
-    expect(MODULES.length).toBe(177);
+    expect(MODULES.length).toBe(174);
     for (const [name, mod] of MODULES) {
       expect(typeof name).toBe('string');
       expect(mod).toBeTypeOf('object');

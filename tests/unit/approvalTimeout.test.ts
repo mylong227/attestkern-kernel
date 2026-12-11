@@ -9,10 +9,10 @@ import { test } from 'vitest';
 
 import { ApprovalTimeout } from '../../src/kernel/core/approvalTimeout.ts';
 import { ToolGate } from '../../src/kernel/core/toolGate.ts';
-import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval.ts';
-import type { EscalationPort } from '../../src/contracts/ports/runtime/escalation.ts';
-import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox.ts';
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
+import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { EscalationPort } from '../../src/contracts/ports/runtime/escalation/escalationPort.ts';
+import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 
 test('ApprovalTimeout.decision：先到者胜；超时返回 fallback', async () => {
   assert.equal(await ApprovalTimeout.decision(Promise.resolve('allow'), 50, 'deny'), 'allow');

@@ -18,10 +18,10 @@ import { log } from '../util/logger.ts';
 import { ConfigError } from './configError.ts';
 
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
-import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
+import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { CalibratedApprovalPort } from '../core/loop/stepCalibratedApproval.ts';
+import { CalibratedApprovalPort } from '../core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
 import { AutonomyCalibrator } from '../security/autonomyCalibrator.ts';
 import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
 import { configBuilder } from './configBuilder.ts';

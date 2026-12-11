@@ -1,5 +1,5 @@
 import type { ModelMessage } from '../../contracts/ports/model/modelMessage.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 
 /**
  * 压缩摘要的**确定性工具台账**（2026-10-30 从 `ContextCompactor` 拆出；该文件长期贴行数上限）。

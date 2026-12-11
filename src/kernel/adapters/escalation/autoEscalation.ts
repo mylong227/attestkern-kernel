@@ -1,8 +1,6 @@
-import type {
-EscalationDecision,
-EscalationPort,
-EscalationRequest,
-} from '../../../contracts/ports/runtime/escalation.ts';
+import type { EscalationDecision } from '../../../contracts/ports/runtime/escalation/escalationDecision.ts';
+import type { EscalationPort } from '../../../contracts/ports/runtime/escalation/escalationPort.ts';
+import type { EscalationRequest } from '../../../contracts/ports/runtime/escalation/escalationRequest.ts';
 import type { AutoEscalationOptions } from "./autoEscalation/autoEscalationOptions.ts";
 export type { AutoEscalationOptions } from "./autoEscalation/autoEscalationOptions.ts";
 

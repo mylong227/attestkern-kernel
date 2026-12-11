@@ -21,7 +21,7 @@ import type { SandboxCapabilityEntry } from '../../../contracts/ports/runtime/sa
 import type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sandboxProfile.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';
 import { AttestCliLocator } from '../../native/attestCliLocator.ts';
-import { ReportTexts } from '../../util/reportTexts.ts';
+import { ReportTexts } from '../../util/reportTexts/reportTexts.ts';
 import type { LandlockProbeReport } from './linuxLandlockSandbox.ts';
 import { LinuxLandlockSandbox } from './linuxLandlockSandbox.ts';
 import type { SandboxCapabilityInput } from "./sandboxCapabilityTable/sandboxCapabilityInput.ts";

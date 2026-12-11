@@ -1,4 +1,4 @@
-import type { ResolvedSsrfPolicy } from './ssrfPolicy.ts';
+import type { ResolvedSsrfPolicy } from './ssrfPolicy/resolvedSsrfPolicy.ts';
 
 /** SSRF 校验选项。 */
 export interface SsrfOptions {

@@ -1,4 +1,4 @@
-import type { CalibrationUnitsByClass } from "../calibrationUnits.ts";
+import type { CalibrationUnitsByClass } from './calibrationUnitsByClass.ts';
 
 /** 后续快照：只携带相对 `baseSnapshotId` 的追加单元（按类）。 */
 export interface CalibrationUnitsDeltaEvidence {

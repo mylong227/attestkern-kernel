@@ -1,4 +1,4 @@
-import type { PackAssetEntry } from "../../../contracts/ports/asset/assetPack.ts";
+import type { PackAssetEntry } from '../../../contracts/ports/asset/assetPack/packAssetEntry.ts';
 import { type IsolationLevel } from "../../../contracts/ports/capability/isolationLevel.ts";
 import { type TrustTier } from "../../../contracts/ports/capability/trustTier.ts";
 

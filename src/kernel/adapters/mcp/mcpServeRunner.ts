@@ -17,7 +17,7 @@
  */
 import { createInterface } from 'node:readline';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
-import type { ToolPort } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
 import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
 import { McpServer } from '../../../protocols/mcp/mcpServer.ts';
 import { ENV, KernelEnv } from '../../config/kernelEnv.ts';

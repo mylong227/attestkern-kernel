@@ -6,9 +6,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity.ts';
-import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation.ts';
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
+import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import { EgressPolicy } from '../../../../src/kernel/security/egressPolicy.ts';
 import { PromptInjectionGuard } from '../../../../src/kernel/security/promptInjectionGuard.ts';
 import { SsrfPolicy } from '../../../../src/kernel/security/ssrfPolicy.ts';

@@ -19,7 +19,7 @@ import { PathBoundary } from '../../src/kernel/util/pathBoundary.ts';
 import { ContainerSandbox } from '../../src/kernel/adapters/sandbox/containerSandbox.ts';
 import { LinuxBwrapSandbox } from '../../src/kernel/adapters/sandbox/linuxBwrapSandbox.ts';
 import { LinuxUnshareSandbox } from '../../src/kernel/adapters/sandbox/linuxUnshareSandbox.ts';
-import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 
 /** 逃逸夹具：工作区内一个指向「工作区外目录」的软链（Windows 用 junction，免管理员权限）。 */
 interface EscapeFixture {

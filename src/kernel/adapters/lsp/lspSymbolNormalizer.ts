@@ -17,12 +17,10 @@
  * 2. **优先 `selectionRange`**：`range` 覆盖整段（含文档注释与花括号），
  *    跳过去往往落在注释上；`selectionRange` 才是符号本体。二者都缺才丢掉该符号。
  */
-import type {
-  LspRange,
-  LspSymbol,
-  LspSymbolKind,
-  LspWorkspaceSymbol,
-} from '../../../contracts/ports/tool/lsp.ts';
+import type { LspRange } from '../../../contracts/ports/tool/lsp/lspRange.ts';
+import type { LspSymbol } from '../../../contracts/ports/tool/lsp/lspSymbol.ts';
+import type { LspSymbolKind } from '../../../contracts/ports/tool/lsp/lspSymbolKind.ts';
+import type { LspWorkspaceSymbol } from '../../../contracts/ports/tool/lsp/lspWorkspaceSymbol.ts';
 import { LspUri } from './lspUri.ts';
 import { LspPosition } from './lspPosition.ts';
 

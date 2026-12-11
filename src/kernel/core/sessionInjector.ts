@@ -1,10 +1,11 @@
-import type { LongTermMemoryPort, MemoryFact } from '../../contracts/ports/memory/longTermMemory.ts';
+import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
+import type { MemoryFact } from '../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import type { SkillPreapprovalPort } from '../../contracts/ports/security/skillPreapprovalPort.ts';
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { SkillActivationPlanner } from '../skill/skillActivationPlanner.ts';
 import { SkillSparsifier } from '../skill/skillSparsifier.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log as logger } from '../util/logger.ts';
 import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';

@@ -8,7 +8,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { SpillHandle, SpillPort } from '../../src/contracts/ports/memory/spill.ts';
+import type { SpillHandle } from '../../src/contracts/ports/memory/spill/spillHandle.ts';
+import type { SpillPort } from '../../src/contracts/ports/memory/spill/spillPort.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
 

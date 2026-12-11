@@ -6,7 +6,7 @@ import { BuiltinDefaults } from '../util/builtinDefaults.ts';
 import { SemanticRecallConfigValidator } from './semanticRecallConfigValidator.ts';
 import { TransformersEmbeddingAdapter } from '../adapters/embedding/transformersEmbeddingAdapter.ts';
 import { DiskCachedEmbeddingAdapter } from '../adapters/embedding/diskCachedEmbeddingAdapter.ts';
-import type { EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
+import type { EmbeddingPort } from '../../contracts/ports/model/embedding/embeddingPort.ts';
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';

@@ -6,7 +6,7 @@ import { ConfigSections } from '../config/configSections.ts';
 import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import type { AgentSessionFinish, AgentSessionOpen, AgentSessionRuntime } from './agentSessionRuntime.ts';
 import type { TurnFinalizeResult } from "./agentTurnFinalizer/turnFinalizeResult.ts";

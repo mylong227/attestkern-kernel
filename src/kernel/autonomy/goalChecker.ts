@@ -1,5 +1,5 @@
 import type { ModelMessage, ModelPort } from '../../contracts/ports/model/model.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { ReasoningBudget } from '../util/reasoningBudget.ts';
 import type { GoalCheck } from "./goalChecker/goalCheck.ts";
 export type { GoalCheck } from "./goalChecker/goalCheck.ts";

@@ -16,7 +16,7 @@
  */
 import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type { SignedAuditBundle } from '../../contracts/ports/receipts/auditBundle.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 事件行的摘要截断上限（时间线是索引不是全文；全文在 JSON 包里）。 */
 const SUMMARY_MAX_CHARS = 160;

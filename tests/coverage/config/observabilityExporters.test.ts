@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { EventPort } from '../../../src/contracts/ports/runtime/eventPort.ts';
-import type { SessionEvent } from '../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { CacheHitRateCollector } from '../../../src/kernel/observability/cacheHitRateCollector.ts';
 import { MetricsCollectingEventPort } from '../../../src/kernel/observability/metricsCollectingEventPort.ts';
 import { NoopTraceExporter } from '../../../src/kernel/observability/otlpTraceExporter.ts';

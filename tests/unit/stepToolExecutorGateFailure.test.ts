@@ -14,7 +14,7 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 
 test('门禁抛异常：仍补录 tool_call + tool_result（不得零痕迹消失）', async () => {
   const recorder = new SessionRecorder(

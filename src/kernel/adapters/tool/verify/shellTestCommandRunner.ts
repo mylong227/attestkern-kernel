@@ -6,7 +6,7 @@
  */
 import { ShellProcessRunner } from '../shell/shellProcessRunner.ts';
 import { KernelEnv } from '../../../config/kernelEnv.ts';
-import type { SandboxPort } from '../../../../contracts/ports/runtime/sandbox.ts';
+import type { SandboxPort } from '../../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../../contracts/ports/runtime/testRunOutcome.ts';
 import type { ToolGatePort } from '../../../../contracts/ports/runtime/toolGatePort.ts';

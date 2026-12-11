@@ -7,7 +7,7 @@ import { RETRIEVAL_SUPPLY_MARKER } from '../../contracts/ports/context/retrieval
 import type { RetrievalHit } from '../../contracts/ports/retrieval/retrievalHit.ts';
 import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
 import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import type { RetrievalSupplyReport } from "./retrievalContextSupply/retrievalSupplyReport.ts";
 import { TaskQueryDeriver } from './taskQueryDeriver.ts';

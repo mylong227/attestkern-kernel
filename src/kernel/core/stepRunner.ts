@@ -2,8 +2,10 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 import { MemoryConsolidator } from './memory/memoryConsolidator.ts';
 import { EffectExecutor } from './effects/effectExecutor.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
-import type { ToolContext, ToolCall, ToolDefinition } from '../../contracts/ports/tool/tool.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import type {
   ModelContextSnapshot,
   ModelMessage,
@@ -21,7 +23,8 @@ import { StepContextBuilder } from './stepContextBuilder.ts';
 import { TurnTokenBudget, type TurnCallKind } from './turn/turnTokenBudget.ts';
 import { TokenBudgetExceededError } from './turn/tokenBudgetExceededError.ts';
 import { StepToolExecutor } from './stepToolExecutor.ts';
-import type { StepRunnerDeps, StepOutcome } from './stepTypes.ts';
+import type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
+import type { StepOutcome } from './stepTypes/stepOutcome.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { LoopResultObservation } from './loop/loopGuard.ts';
 import { CancelledError } from './loop/cancelledError.ts';
@@ -31,10 +34,10 @@ import { log } from '../util/logger.ts';
 import { TokenCount } from '../util/tokenCount.ts';
 
 /** 单步运行依赖（全部来自端口）。定义已迁至 `stepTypes.ts`，此处再导出以稳定公共 API。 */
-export type { StepRunnerDeps } from './stepTypes.ts';
+export type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
 
 /** 单步结果类型：产出了文本 / 发起了工具调用 / 空响应。 */
-export type { StepOutcome } from './stepTypes.ts';
+export type { StepOutcome } from './stepTypes/stepOutcome.ts';
 
 /**
  * 单步执行器：一次模型请求 + 经 审批→沙箱→执行 链路的工具调用。
@@ -48,7 +51,7 @@ export type { StepOutcome } from './stepTypes.ts';
  */
 export class StepRunner {
   /** 通过当前回合的沙箱与事件记录器执行空闲固化。 */
-  public async consolidateMemory(extractor: import('../../contracts/ports/memory/memoryExtractor.ts').MemoryExtractorPort): Promise<void> {
+  public async consolidateMemory(extractor: import('../../contracts/ports/memory/memoryExtractor/memoryExtractorPort.ts').MemoryExtractorPort): Promise<void> {
     const consolidator = new MemoryConsolidator(extractor, {
       effects: new EffectExecutor({ sandbox: this.deps.sandbox }),
       onEvent: (record) => this.deps.recorder.audit({ effect: record }),

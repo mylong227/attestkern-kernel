@@ -1,9 +1,12 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import type { DecisionEngine } from '../../../../contracts/ports/decision/decisionEngine.ts';
+import type { DecisionEngine } from '../../../../contracts/ports/decision/decisionEngine/decisionEngine.ts';
 import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
-import type { ToolCall, ToolContext, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { AtomicFileWriter } from '../../../util/concurrency/atomicFileWriter.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';

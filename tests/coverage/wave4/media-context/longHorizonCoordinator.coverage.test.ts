@@ -18,8 +18,8 @@ import {
   type LongHorizonCoordinatorOptions,
 } from '../../../../src/kernel/core/longHorizonCoordinator.ts';
 import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../../../src/contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../../src/contracts/ports/runtime/testRunOutcome.ts';
 import { PreCompletionChecklist } from '../../../../src/kernel/core/preCompletionChecklist.ts';

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { AuditEvent } from '../../../src/contracts/ports/server/auditEvent.ts';
-import type { AuditSinkLike } from '../../../src/contracts/ports/runtime/supervisor.ts';
+import type { AuditSinkLike } from '../../../src/contracts/ports/runtime/supervisor/auditSinkLike.ts';
 import { SupervisorKernel } from '../../../src/kernel/supervisor/supervisorKernel.ts';
 
 /** 记录写入的审计 sink（验证健康向量入链）。 */

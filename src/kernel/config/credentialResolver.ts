@@ -1,4 +1,4 @@
-import type { VaultPort } from '../../contracts/ports/memory/vault.ts';
+import type { VaultPort } from '../../contracts/ports/memory/vault/vaultPort.ts';
 import { KernelEnv } from './kernelEnv.ts';
 
 /**

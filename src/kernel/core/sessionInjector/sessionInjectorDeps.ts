@@ -1,4 +1,4 @@
-import type { LongTermMemoryPort } from "../../../contracts/ports/memory/longTermMemory.ts";
+import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { SkillRegistryPort } from "../../../contracts/ports/skill/skillRegistryPort.ts";
 import type { SkillPreapprovalPort } from "../../../contracts/ports/security/skillPreapprovalPort.ts";
 

@@ -1,5 +1,6 @@
-import type { ToolResult } from './tool.ts';
-import type { ToolHookContext, ToolHooks } from './toolHook.ts';
+import type { ToolResult } from './tool/toolResult.ts';
+import type { ToolHookContext } from './toolHook/toolHookContext.ts';
+import type { ToolHooks } from './toolHook/toolHooks.ts';
 
 /**
  * @beta

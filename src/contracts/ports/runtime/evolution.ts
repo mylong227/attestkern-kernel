@@ -26,15 +26,15 @@ export type {
   EvolutionSignalKind,
   EvolutionSignalSourcePort,
 } from './evolution/signalSource.ts';
-export type { CandidateArchivePort, ArchivedCandidate } from './evolution/candidateArchive.ts';
-export type {
-  PromotionLedgerPort,
-  PromotionLedgerEntry,
-  PromotionLedgerAction,
-  PromotionLedgerVerifyReport,
-  PromotionRecord,
-  SkillRestorePlan,
-} from './evolution/promotionLedger.ts';
+export type { CandidateArchivePort } from './evolution/candidateArchive/candidateArchivePort.ts';
+export type { ArchivedCandidate } from './evolution/candidateArchive/archivedCandidate.ts';
+export type { PromotionLedgerPort } from './evolution/promotionLedger/promotionLedgerPort.ts';
+export type { PromotionLedgerEntry } from './evolution/promotionLedger/promotionLedgerEntry.ts';
+export type { PromotionLedgerAction } from './evolution/promotionLedger/promotionLedgerAction.ts';
+export type { PromotionLedgerVerifyReport } from './evolution/promotionLedger/promotionLedgerVerifyReport.ts';
+export type { PromotionRecord } from './evolution/promotionLedger/promotionRecord.ts';
+export type { SkillRestorePlan } from './evolution/promotionLedger/skillRestorePlan.ts';
 export type { RewardVerdict } from './evolution/rewardVerdict.ts';
-export type { OperatorPort, EvolutionContext } from './evolution/operator.ts';
-export type { EvaluatorPort } from './evolution/evaluator.ts';
+export type { OperatorPort } from './evolution/operator/operatorPort.ts';
+export type { EvolutionContext } from './evolution/operator/evolutionContext.ts';
+export type { EvaluatorPort } from './evolution/evaluator/evaluatorPort.ts';

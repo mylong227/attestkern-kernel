@@ -1,4 +1,4 @@
-import type { VerificationState } from "../../../../contracts/ports/runtime/completionGate.ts";
+import type { VerificationState } from '../../../../contracts/ports/runtime/completionGate/verificationState.ts';
 
 /** 本回合的完成判定状态（就地更新，供闸门/reviewer/待办共用）。 */
 export interface CompletionClaim {

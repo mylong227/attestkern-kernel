@@ -23,7 +23,7 @@ import type {
   EvalContext,
   SchemaValidation,
 } from '../../../contracts/ports/capability.ts';
-import type { Skill } from '../../skill/skill.ts';
+import type { Skill } from '../../../contracts/ports/skill/skill.ts';
 
 /** 技能能力场边长（与门禁默认基准同口径：见 `RlvrController.DEFAULT_MOIRE_FIELD_SIZE` 的实测依据）。 */
 const SKILL_FIELD_SIZE = 64;

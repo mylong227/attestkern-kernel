@@ -11,7 +11,7 @@ import { test } from 'vitest';
 import { MetricsCollectingEventPort } from '../../src/kernel/observability/metricsCollectingEventPort.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import type { OtlpMetricsExporter } from '../../src/kernel/observability/otlpMetricsExporter.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 记账导出器（只收集指标名，不做 OTLP 序列化）。 */
 class RecordingExporter {

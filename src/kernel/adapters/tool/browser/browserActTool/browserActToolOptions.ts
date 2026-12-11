@@ -1,6 +1,6 @@
-import type { BrowserLimits } from "../../../../../contracts/ports/config/runtimeLimits.ts";
+import type { BrowserLimits } from '../../../../../contracts/ports/config/runtimeLimits/browserLimits.ts';
 import type { SsrfOptions } from "../../../../../contracts/ports/security/ssrfOptions.ts";
-import type { BrowserActionPort } from "../../../../../contracts/ports/tool/browserAction.ts";
+import type { BrowserActionPort } from '../../../../../contracts/ports/tool/browserAction/browserActionPort.ts';
 import { BrowserSession } from "../../../browser/browserSession.ts";
 
 /** 动作工具选项。 */

@@ -46,7 +46,7 @@ vi.mock('../../../../src/kernel/media/gifDecoder.ts', () => ({
 
 import { GifFrameExtractor } from '../../../../src/kernel/adapters/media/gifFrameExtractor.ts';
 import { FrameEncoder } from '../../../../src/kernel/media/frameEncoder.ts';
-import type { FrameExtractionRequest } from '../../../../src/contracts/ports/media/frameExtractor.ts';
+import type { FrameExtractionRequest } from '../../../../src/contracts/ports/media/frameExtractor/frameExtractionRequest.ts';
 
 const roots: string[] = [];
 

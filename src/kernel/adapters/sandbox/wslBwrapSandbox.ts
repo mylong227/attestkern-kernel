@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
+import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
 import { HostCommandBuilder } from './hostCommandBuilder.ts';
 

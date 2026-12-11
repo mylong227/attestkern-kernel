@@ -16,7 +16,8 @@ import { afterEach, test, vi } from 'vitest';
 import { RepoMapContextEngine } from '../../../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 import { ContextEngine } from '../../../../src/kernel/context/contextEngine.ts';
 import type { IndexedCorpus } from '../../../../src/kernel/context/contextEngine.ts';
-import type { Embedding, EmbeddingPort } from '../../../../src/contracts/ports/model/embedding.ts';
+import type { Embedding } from '../../../../src/contracts/ports/model/embedding/embedding.ts';
+import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedding/embeddingPort.ts';
 
 const roots: string[] = [];
 

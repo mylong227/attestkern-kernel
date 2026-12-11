@@ -17,7 +17,7 @@ import { PinnedFetch } from '../../../../src/kernel/security/pinnedFetch.ts';
 import { PublicKeyDelegationVerifier } from '../../../../src/kernel/security/publicKeyDelegationVerifier.ts';
 import { TaintAttestationBuilder } from '../../../../src/kernel/security/taintAttestationBuilder.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
-import type { TaintAttestation } from '../../../../src/contracts/ports/security/contextTaint.ts';
+import type { TaintAttestation } from '../../../../src/contracts/ports/security/contextTaint/taintAttestation.ts';
 
 test('ConformalRiskCalibrator：minCalibration 非法时 invalid-input 且不放行', () => {
   const result = ConformalRiskCalibrator.threshold([], 0.1, 0);

@@ -1,4 +1,4 @@
-import type { ToolPort } from '../../tool/tool.ts';
+import type { ToolPort } from '../../tool/tool/toolPort.ts';
 import type { CompletionGateSelfVerifyConfig } from './completionGateSelfVerifyConfig.ts';
 
 /**

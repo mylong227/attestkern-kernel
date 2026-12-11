@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ReportTexts } from '../../src/kernel/util/reportTexts.ts';
+import { ReportTexts } from '../../src/kernel/util/reportTexts/reportTexts.ts';
 
 
 test('report-texts：三段齐全且模板渲染逐字', () => {

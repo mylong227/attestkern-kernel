@@ -1,4 +1,4 @@
-import type { SandboxPort } from "../../../../contracts/ports/runtime/sandbox.ts";
+import type { SandboxPort } from '../../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 
 /** Worker 启动参数构造选项。 */
 export interface WorkerSpawnSpecOptions {

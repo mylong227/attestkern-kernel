@@ -1,10 +1,8 @@
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type {
-LongTermMemoryPort,
-MemoryFact,
-MemoryFactPatch,
-} from '../../../contracts/ports/memory/longTermMemory.ts';
+import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
+import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
+import type { MemoryFactPatch } from '../../../contracts/ports/memory/longTermMemory/memoryFactPatch.ts';
 import { ENV, KernelEnv } from '../../config/kernelEnv.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';

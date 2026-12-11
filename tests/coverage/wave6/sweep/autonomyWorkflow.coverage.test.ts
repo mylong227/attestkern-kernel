@@ -25,7 +25,7 @@ import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/work
 import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowRunnerOptions } from '../../../../src/kernel/autonomy/workflowRunner.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
-import type { WorkflowResult } from '../../../../src/kernel/autonomy/workflowTypes.ts';
+import type { WorkflowResult } from '../../../../src/kernel/autonomy/workflowTypes/workflowResult.ts';
 
 const roots: string[] = [];
 

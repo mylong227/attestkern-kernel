@@ -23,12 +23,13 @@ import {
   WasmSkillSchema,
 } from '../../../../src/kernel/capability/schemas/wasmSkillSchema.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
-import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
+import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
 import type { RetrievalDoc } from '../../../../src/contracts/ports/retrieval/retrievalDoc.ts';
-import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { ToolResult } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 
 const roots: string[] = [];
 

@@ -1,4 +1,5 @@
-import type { KernelHealthProblem, KernelHealthStatus } from "../../../contracts/ports/composition/kernelHealth.ts";
+import type { KernelHealthProblem } from '../../../contracts/ports/composition/kernelHealth/kernelHealthProblem.ts';
+import type { KernelHealthStatus } from '../../../contracts/ports/composition/kernelHealth/kernelHealthStatus.ts';
 
 /** 单分区探测结论（内部形状）。 */
 export interface SectionResult {

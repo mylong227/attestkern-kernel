@@ -75,7 +75,7 @@ const EVENT_COUNT = Number(process.argv[2] ?? 8_000);
 const BATCH = Number(process.argv[3] ?? 100);
 
 const { ContextTaint } = await importDist<{ readonly ContextTaint: ContextTaintSurface }>(
-  'kernel/security/contextTaint.js',
+  'kernel/security/contextTaint/contextTaint.js',
 );
 const { ToolOutputLeak } = await importDist<{ readonly ToolOutputLeak: ToolOutputLeakSurface }>(
   'kernel/core/loop/toolOutputLeak.js',

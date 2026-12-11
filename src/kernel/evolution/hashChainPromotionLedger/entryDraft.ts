@@ -1,5 +1,5 @@
 import type { PromotionLedgerEntry } from "../../../contracts/ports/runtime/evolution.ts";
-import type { Skill } from "../../skill/skill.ts";
+import type { Skill } from '../../../contracts/ports/skill/skill.ts';
 
 /** 待入链条目草稿（链字段由台账计算）。 */
 export interface EntryDraft {

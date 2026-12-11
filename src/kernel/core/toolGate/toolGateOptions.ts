@@ -1,9 +1,9 @@
-import type { ApprovalPort } from "../../../contracts/ports/runtime/approval.ts";
-import type { EscalationPort } from "../../../contracts/ports/runtime/escalation.ts";
-import type { PlanPort } from "../../../contracts/ports/runtime/plan.ts";
-import type { SandboxPort } from "../../../contracts/ports/runtime/sandbox.ts";
-import type { SupervisorPort } from "../../../contracts/ports/runtime/supervisor.ts";
-import type { RolePolicyPort } from "../../../contracts/ports/security/rolePolicy.ts";
+import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/approvalPort.ts';
+import type { EscalationPort } from '../../../contracts/ports/runtime/escalation/escalationPort.ts';
+import type { PlanPort } from '../../../contracts/ports/runtime/plan/planPort.ts';
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
+import type { SupervisorPort } from '../../../contracts/ports/runtime/supervisor/supervisorPort.ts';
+import type { RolePolicyPort } from '../../../contracts/ports/security/rolePolicy/rolePolicyPort.ts';
 import type { SkillPreapprovalPort } from "../../../contracts/ports/security/skillPreapprovalPort.ts";
 
 /** 工具门禁装配项（显式命名，杜绝布尔位/位置参数错位）。 */

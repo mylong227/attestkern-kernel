@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 
 import { RbacPolicy } from '../../src/kernel/security/rbacPolicy.ts';
 import { TOOL_NAMES, MUTATING_TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 
 /**
  * 造一个工具调用。

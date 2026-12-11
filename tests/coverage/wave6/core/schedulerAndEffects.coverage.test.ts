@@ -12,7 +12,8 @@ import { ToolScheduler } from '../../../../src/kernel/core/loop/toolScheduler.ts
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
 import { EffectExecutor } from '../../../../src/kernel/core/effects/effectExecutor.ts';
 import { EffectDeniedError } from '../../../../src/kernel/core/effects/effectExecutor.ts';
-import type { ToolCall, ToolResult } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { EffectDecisionRecord } from '../../../../src/kernel/core/effects/effectExecutor.ts';
 
 const callOf = (id: string, name: string): ToolCall => ({ id, name, arguments: {} });

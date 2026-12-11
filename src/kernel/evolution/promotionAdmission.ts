@@ -18,7 +18,7 @@
  * 候选改写成晋升（门禁/RLVR 的安全语义不可被准入层绕过）。
  */
 import type { Candidate, PromotionVerdict } from '../../contracts/ports/runtime/evolution.ts';
-import type { Skill } from '../skill/skill.ts';
+import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { AnnealedAcceptance } from './annealedAcceptance.ts';
 import { DiversityGuard } from './diversityGuard.ts';
 import type { FailureRecord } from './failurePatternMiner.ts';

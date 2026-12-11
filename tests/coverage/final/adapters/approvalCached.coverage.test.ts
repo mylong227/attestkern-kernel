@@ -7,7 +7,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { CachedApproval } from '../../../../src/kernel/adapters/approval/cachedApproval.ts';
-import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision } from '../../../../src/contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval/approvalRequest.ts';
 
 const request = (overrides: Partial<ApprovalRequest> = {}): ApprovalRequest => ({
   sessionId: 'sess-1',

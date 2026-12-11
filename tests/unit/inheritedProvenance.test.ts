@@ -18,7 +18,7 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
 

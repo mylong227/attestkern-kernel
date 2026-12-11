@@ -1,18 +1,14 @@
 import { open, stat } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
-import type {
-FrameSelectionPolicy,
-FrameStrategy,
-MediaFrame,
-MediaProbeInfo,
-} from '../../../../contracts/ports/media/mediaTypes.ts';
+import type { FrameSelectionPolicy } from '../../../../contracts/ports/media/mediaTypes/frameSelectionPolicy.ts';
+import type { FrameStrategy } from '../../../../contracts/ports/media/mediaTypes/frameStrategy.ts';
+import type { MediaFrame } from '../../../../contracts/ports/media/mediaTypes/mediaFrame.ts';
+import type { MediaProbeInfo } from '../../../../contracts/ports/media/mediaTypes/mediaProbeInfo.ts';
 import type { FileAttachment } from '../../../../contracts/ports/model/model.ts';
-import type {
-ToolCall,
-ToolContext,
-ToolDefinition,
-ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { MediaSniffer } from '../../../media/mediaSniffer.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';

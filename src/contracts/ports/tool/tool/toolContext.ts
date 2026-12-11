@@ -1,6 +1,9 @@
-import type { DelegationToken, DelegationUsage, DelegationTrustStore, DelegationRevocationPort } from '../../runtime/delegation.ts';
-import type { AgentIdentityPort } from '../../runtime/agentIdentity.ts';
-import type { TaintAttestation } from '../../security/contextTaint.ts';
+import type { DelegationToken } from '../../runtime/delegation/delegationToken.ts';
+import type { DelegationUsage } from '../../runtime/delegation/delegationUsage.ts';
+import type { DelegationTrustStore } from '../../runtime/delegation/delegationTrustStore.ts';
+import type { DelegationRevocationPort } from '../../runtime/delegation/delegationRevocationPort.ts';
+import type { AgentIdentityPort } from '../../runtime/agentIdentity/agentIdentityPort.ts';
+import type { TaintAttestation } from '../../security/contextTaint/taintAttestation.ts';
 import type { ModelInvoker } from '../../model/modelInvoker.ts';
 
 /** 工具执行上下文。 */

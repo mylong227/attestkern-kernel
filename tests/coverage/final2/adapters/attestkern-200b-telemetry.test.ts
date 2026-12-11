@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { ReadonlyTraceReader } from '../../../../src/kernel/adapters/telemetry/readonlyTraceReader.ts';
 import { SessionEventReader } from '../../../../src/kernel/adapters/telemetry/sessionEventReader.ts';
 

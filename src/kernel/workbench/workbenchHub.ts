@@ -18,9 +18,9 @@
  * 新提问到达时旧 pending 以空回答放行并告警——绝不静默吞掉）；回答来自 HTTP
  * 调用方（它就是用户的 UI），鉴权由 server 层负责。
  */
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
+import type { UserResponder } from '../../contracts/ports/runtime/userResponder/userResponder.ts';
 import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askAnswer.ts';
 import type { AskContext } from '../../contracts/ports/runtime/userResponder/askContext.ts';
 import type { AskQuestion } from '../../contracts/ports/runtime/userResponder/askQuestion.ts';

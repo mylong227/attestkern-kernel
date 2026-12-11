@@ -7,19 +7,17 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import type { EventType } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { EventType } from '../../../../src/contracts/ports/runtime/event/eventType.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { AgUiEventMapper } from '../../../../src/protocols/agui/aguiEventMapper.ts';
-import type {
-  AgUiCustomEvent,
-  AgUiRunErrorEvent,
-  AgUiRunFinishedEvent,
-  AgUiRunStartedEvent,
-  AgUiStateSnapshotEvent,
-  AgUiStepFinishedEvent,
-  AgUiStepStartedEvent,
-  AgUiToolCallResultEvent,
-} from '../../../../src/protocols/agui/aguiProtocol.ts';
+import type { AgUiCustomEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiCustomEvent.ts';
+import type { AgUiRunErrorEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiRunErrorEvent.ts';
+import type { AgUiRunFinishedEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiRunFinishedEvent.ts';
+import type { AgUiRunStartedEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiRunStartedEvent.ts';
+import type { AgUiStateSnapshotEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiStateSnapshotEvent.ts';
+import type { AgUiStepFinishedEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiStepFinishedEvent.ts';
+import type { AgUiStepStartedEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiStepStartedEvent.ts';
+import type { AgUiToolCallResultEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiToolCallResultEvent.ts';
 
 /** 造一条会话事件。 */
 const event = (type: EventType, payload: unknown, id = 'evt-1'): SessionEvent => ({

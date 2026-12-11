@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
-import type { KvPort } from '../../../contracts/ports/memory/kv.ts';
+import type { KvPort } from '../../../contracts/ports/memory/kv/kvPort.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** SQLite KV 适配器（node:sqlite）：kv 表持久化，可替换 JSON 文件。 */

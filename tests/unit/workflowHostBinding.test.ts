@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { expect, test } from 'vitest';
 import { WorkflowRunner } from '../../src/kernel/autonomy/workflowRunner.ts';
 import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
-import type { AgentResult } from '../../src/contracts/ports/runtime/agent.ts';
+import type { AgentResult } from '../../src/contracts/ports/runtime/agent/agentResult.ts';
 
 const ports = (workspaceRoot: string): SubagentPortsShape => ({ workspaceRoot, maxSteps: 2 } as SubagentPortsShape);
 const outcome = (): AgentResult => ({ sessionId: 'host', finalText: 'done', steps: 1, events: [] });

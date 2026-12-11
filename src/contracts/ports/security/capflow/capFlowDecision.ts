@@ -1,4 +1,4 @@
-import type { SourceCapability } from "../capflow.ts";
+import type { SourceCapability } from './sourceCapability.ts';
 import type { CapFlowAction } from "./capFlowAction.ts";
 
 /** 一次评估的结论（机读；拒绝时 detail 含规则 id 与来源集）。 */

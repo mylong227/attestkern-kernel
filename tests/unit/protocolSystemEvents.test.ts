@@ -4,7 +4,7 @@ import { test } from 'vitest';
 
 import { AcpEventMapper } from '../../src/protocols/acp/acpEventMapper.ts';
 import { AgUiEventMapper } from '../../src/protocols/agui/aguiEventMapper.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const systemEvent = (content: string): SessionEvent => ({
   id: 'e-system',

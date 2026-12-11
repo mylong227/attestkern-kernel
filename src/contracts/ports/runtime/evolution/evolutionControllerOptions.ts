@@ -1,7 +1,7 @@
 import type { DiscoveryEngine } from './discoveryEngine.ts';
 import type { EvolutionGate } from './evolutionGate.ts';
 import type { Candidate } from './candidate.ts';
-import type { AuditSinkLike } from '../supervisor.ts';
+import type { AuditSinkLike } from '../supervisor/auditSinkLike.ts';
 import type { RlvrLoopPort } from './rlvrLoopPort.ts';
 
 /** 进化控制器选项。 */

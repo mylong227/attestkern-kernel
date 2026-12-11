@@ -1,7 +1,7 @@
 import type { RerankPort, RerankRequest } from '../../contracts/ports/context/rerankPort.ts';
 import type { RetrievalHit } from '../../contracts/ports/retrieval/retrievalHit.ts';
 import type { ModelPort } from '../../contracts/ports/model/modelPort.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 
 /** 精排输入的候选文本上限（每条；超长截断——精排只需相关性信号，不需全文）。 */

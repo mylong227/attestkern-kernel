@@ -4,13 +4,13 @@
  * 用于把沙箱命令审批、工具调用审批等决策「策略化、可审计、可解释」，而非硬编码。
  * 无第三方依赖：仅依赖注入的 `PolicyPort`（默认 `SafePolicyEvaluator`）。
  */
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
-import type { PolicyEffect, PolicyPort, PolicyRule } from '../../../../contracts/ports/runtime/policy.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
+import type { PolicyEffect } from '../../../../contracts/ports/runtime/policy/policyEffect.ts';
+import type { PolicyPort } from '../../../../contracts/ports/runtime/policy/policyPort.ts';
+import type { PolicyRule } from '../../../../contracts/ports/runtime/policy/policyRule.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { SafePolicyEvaluator } from '../../policy/safePolicyEvaluator.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';

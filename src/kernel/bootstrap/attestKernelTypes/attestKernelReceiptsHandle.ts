@@ -1,5 +1,5 @@
 import type { AuditPack } from "../../../contracts/ports/receipts/auditPack.ts";
-import type { SignedReceiptSummary } from "../../../contracts/ports/receipts/receiptSummary.ts";
+import type { SignedReceiptSummary } from '../../../contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
 import type { ReceiptChain } from "../../receipts/receiptChain.ts";
 import type { AttestKernelReceiptBundle } from "./attestKernelReceiptBundle.ts";
 

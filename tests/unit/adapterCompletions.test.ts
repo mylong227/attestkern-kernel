@@ -48,12 +48,12 @@ import type { CapabilityRecord } from '../../src/contracts/ports/capability/capa
 import type { CapabilitySchema } from '../../src/contracts/ports/capability/capabilitySchema.ts';
 import type { CapabilitySchemaRegistryPort } from '../../src/contracts/ports/capability/capabilitySchemaRegistryPort.ts';
 import type { CapabilityRegistryPort } from '../../src/contracts/ports/capability/capabilityRegistryPort.ts';
-import type { PromotionLedgerPort } from '../../src/contracts/ports/runtime/evolution/promotionLedger.ts';
+import type { PromotionLedgerPort } from '../../src/contracts/ports/runtime/evolution/promotionLedger/promotionLedgerPort.ts';
 import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import type { ResolvedConfig } from '../../src/contracts/ports/config/resolvedConfig.ts';
-import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval/approvalRequest.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../src/contracts/ports/runtime/eventPort.ts';
 import type { ModelPort } from '../../src/contracts/ports/model/model.ts';
 

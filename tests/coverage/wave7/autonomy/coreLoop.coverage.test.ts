@@ -19,12 +19,12 @@ import { ToolCallAuditTrail } from '../../../../src/kernel/core/loop/toolCallAud
 import { CalibratedApprovalPort } from '../../../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
 import { ToolExecutionGuard } from '../../../../src/kernel/core/loop/toolExecutionGuard.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
-import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval.ts';
+import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval/approvalPort.ts';
 import type { AutonomyCalibrator } from '../../../../src/kernel/security/autonomyCalibrator.ts';
-import type { ConformalDecisionEvidence } from '../../../../src/contracts/ports/security/conformalEvidence.ts';
-import type { ConformalEvidenceSource } from '../../../../src/contracts/ports/security/conformalEvidence.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes.ts';
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ConformalDecisionEvidence } from '../../../../src/contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
+import type { ConformalEvidenceSource } from '../../../../src/contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
+import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const SESSION = 's-core-loop';
 

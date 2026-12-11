@@ -9,9 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test, vi } from 'vitest';
 
-import type {
-  BrowserActionKind,
-} from '../../../src/contracts/ports/tool/browserAction.ts';
+import type { BrowserActionKind } from '../../../src/contracts/ports/tool/browserAction/browserActionKind.ts';
 import { BrowserAvailability } from '../../../src/kernel/adapters/browser/browserAvailability.ts';
 import { BrowserNavigationGuard } from '../../../src/kernel/adapters/browser/browserNavigationGuard.ts';
 import { BrowserObservations } from '../../../src/kernel/adapters/browser/browserObservations.ts';

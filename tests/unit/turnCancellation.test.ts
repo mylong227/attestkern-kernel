@@ -16,10 +16,10 @@ import { Agent, AutoApproval, ConfigFactory, PassthroughSandbox, Runtime } from 
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
 import type { ModelPort, ModelOutput, ModelRequest } from '../../src/contracts/ports/model/model.ts';
-import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval.ts';
-import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox.ts';
-import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
-import type { StoragePort } from '../../src/contracts/ports/memory/storage.ts';
+import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { StoragePort } from '../../src/contracts/ports/memory/storage/storagePort.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
 

@@ -1,10 +1,8 @@
 import { ErrorMessage } from '../../../util/errorMessage.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 
 import {
   WorkflowRunner,
@@ -13,14 +11,15 @@ import {
   WorkflowSpecError,
 } from '../../../autonomy/workflowRunner.ts';
 import { WorkflowRunLog } from '../../../autonomy/workflowRunLog.ts';
-import { WorkflowStepStatuses } from '../../../autonomy/workflowTypes.ts';
-import type { WorkflowDef, WorkflowResult } from '../../../autonomy/workflowTypes.ts';
+import { WorkflowStepStatuses } from '../../../autonomy/workflowStepStatuses.ts';
+import type { WorkflowDef } from '../../../../contracts/ports/autonomy/workflowDef.ts';
+import type { WorkflowResult } from '../../../autonomy/workflowTypes/workflowResult.ts';
 import { RUN_WORKFLOW_TOOL_NAME } from '../../../autonomy/workflowToolNames.ts';
 import { WorkflowIsolatedRun } from '../../../autonomy/workflowIsolatedRun.ts';
 import type { SubagentPortsShape } from '../../../../contracts/ports/subagent/subagentPortsShape.ts';
 import { ToolOutputLeak } from '../../../core/loop/toolOutputLeak.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { HarnessTexts } from '../../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../../util/harnessTexts/harnessTexts.ts';
 import { log } from '../../../util/logger.ts';
 
 /** 模型面 run_workflow 工具：派生一次进程内 DAG 工作流（多步依赖编排 + 受控条件 + 断点续跑）。 */

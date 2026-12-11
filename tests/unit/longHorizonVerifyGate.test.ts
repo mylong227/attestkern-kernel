@@ -9,11 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import type {
-  SandboxAction,
-  SandboxDecision,
-  SandboxPort,
-} from '../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction } from '../../src/contracts/ports/runtime/sandbox/sandboxAction.ts';
+import type { SandboxDecision } from '../../src/contracts/ports/runtime/sandbox/sandboxDecision.ts';
+import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { LongHorizonProtocol } from '../../src/kernel/context/longHorizonProtocol.ts';
 
 /** 记录裁决动作并恒拒的沙箱。 */

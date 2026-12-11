@@ -6,12 +6,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 
-import type {
-  BrowserActionRequest,
-  BrowserActionResult,
-} from '../../../../src/contracts/ports/tool/browserAction.ts';
-import type { BrowserLimits } from '../../../../src/contracts/ports/config/runtimeLimits.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { BrowserActionRequest } from '../../../../src/contracts/ports/tool/browserAction/browserActionRequest.ts';
+import type { BrowserActionResult } from '../../../../src/contracts/ports/tool/browserAction/browserActionResult.ts';
+import type { BrowserLimits } from '../../../../src/contracts/ports/config/runtimeLimits/browserLimits.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import { BrowserActTool } from '../../../../src/kernel/adapters/tool/browser/browserActTool.ts';
 import { BrowserSession } from '../../../../src/kernel/adapters/browser/browserSession.ts';
 import { PlaywrightBrowserSession } from '../../../../src/kernel/adapters/browser/playwrightBrowserSession.ts';

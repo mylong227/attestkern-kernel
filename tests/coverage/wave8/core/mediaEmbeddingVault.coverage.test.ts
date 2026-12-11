@@ -17,7 +17,8 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import { DiskCachedEmbeddingAdapter } from '../../../../src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts';
 import { MemoryKv } from '../../../../src/kernel/adapters/kv/memoryKv.ts';
 import { CryptoVault } from '../../../../src/kernel/adapters/vault/cryptoVault.ts';
-import type { Embedding, EmbeddingPort } from '../../../../src/contracts/ports/model/embedding.ts';
+import type { Embedding } from '../../../../src/contracts/ports/model/embedding/embedding.ts';
+import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedding/embeddingPort.ts';
 
 let root: string;
 

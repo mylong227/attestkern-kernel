@@ -1,4 +1,4 @@
-import type { ToolDefinition } from './tool.ts';
+import type { ToolDefinition } from './tool/toolDefinition.ts';
 import type { ToolHandler } from './toolHandler.ts';
 
 /**

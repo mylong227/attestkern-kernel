@@ -17,10 +17,11 @@ import { Bm25MemoryIndex } from '../../src/kernel/adapters/retrieval/bm25MemoryI
 import { EffectJournal } from '../../src/kernel/core/effectJournal.ts';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
 import { WorkbenchHub } from '../../src/kernel/workbench/workbenchHub.ts';
-import type { SpillHandle, SpillPort } from '../../src/contracts/ports/memory/spill.ts';
-import type { RetrievalDoc } from '../../src/contracts/ports/retrieval.ts';
+import type { SpillHandle } from '../../src/contracts/ports/memory/spill/spillHandle.ts';
+import type { SpillPort } from '../../src/contracts/ports/memory/spill/spillPort.ts';
+import type { RetrievalDoc } from '../../src/contracts/ports/retrieval/retrievalDoc.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import {
   Agent,

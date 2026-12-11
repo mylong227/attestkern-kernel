@@ -22,7 +22,7 @@ import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroug
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
 

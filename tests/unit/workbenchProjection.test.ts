@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import { SessionProjector } from '../../src/kernel/workbench/projectSession.ts';
+import { SessionProjector } from '../../src/kernel/workbench/projectSession/sessionProjector.ts';
 import { WorkbenchHub } from '../../src/kernel/workbench/workbenchHub.ts';
 import type { SessionEvent } from '../../src/index.ts';
 

@@ -30,13 +30,11 @@
  * @maturity L1 — 三角色矩阵 / 未知角色与未登记工具 fail-closed / 拒绝优先 / 原因可读 判据钉死
  * @maturityEvidence tests/unit/rbacPolicy.test.ts
  */
-import type {
-RoleDecision,
-RoleDenialCode,
-RoleName,
-RolePolicyPort,
-} from '../../contracts/ports/security/rolePolicy.ts';
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import type { RoleDecision } from '../../contracts/ports/security/rolePolicy/roleDecision.ts';
+import type { RoleDenialCode } from '../../contracts/ports/security/rolePolicy/roleDenialCode.ts';
+import type { RoleName } from '../../contracts/ports/security/rolePolicy/roleName.ts';
+import type { RolePolicyPort } from '../../contracts/ports/security/rolePolicy/rolePolicyPort.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import { MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { log } from '../util/logger.ts';
 import type { RoleSpec } from "./rbacPolicy/roleSpec.ts";

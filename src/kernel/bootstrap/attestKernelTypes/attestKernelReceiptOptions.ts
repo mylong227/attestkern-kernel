@@ -1,6 +1,6 @@
 import type { AnchorPort } from "../../../contracts/ports/receipts/anchorPort.ts";
 import type { ReceiptSigner } from "../../receipts/receiptChain.ts";
-import type { ReceiptPersistOptions } from "../receiptPersistence.ts";
+import type { ReceiptPersistOptions } from '../receiptPersistence/receiptPersistOptions.ts';
 
 /** 回执选项。 */
 export interface AttestKernelReceiptOptions {

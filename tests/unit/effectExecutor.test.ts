@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { SandboxDecision, SandboxPort } from '../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxDecision } from '../../src/contracts/ports/runtime/sandbox/sandboxDecision.ts';
+import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import {
   EffectDeniedError,
   EffectExecutor,

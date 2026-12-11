@@ -10,10 +10,10 @@ import { PassThrough } from 'node:stream';
 import { describe, test } from 'vitest';
 
 import type { RpcMessage } from '../../../../src/kernel/protocolsSupport.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { AgentPort } from '../../../../src/contracts/ports/runtime/agent.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { AgentPort } from '../../../../src/contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentCancelReason } from '../../../../src/contracts/ports/runtime/agent/agentPort.ts';
-import type { AgentResult } from '../../../../src/contracts/ports/runtime/agent.ts';
+import type { AgentResult } from '../../../../src/contracts/ports/runtime/agent/agentResult.ts';
 import type { AcpPermissionOutcome, AcpPermissionRequest } from '../../../../src/protocols/acp/acpProtocol.ts';
 import type { AcpElicitationRequest, AcpElicitationResponse } from '../../../../src/protocols/acp/acpProtocol.ts';
 import type { AcpSessionRuntime } from '../../../../src/protocols/acp/agentAcpSession.ts';

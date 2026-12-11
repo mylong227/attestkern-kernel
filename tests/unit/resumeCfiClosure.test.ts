@@ -20,9 +20,9 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { WorkflowDef } from '../../src/contracts/ports/autonomy/workflowDef.ts';
-import type { ToolContext } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
 

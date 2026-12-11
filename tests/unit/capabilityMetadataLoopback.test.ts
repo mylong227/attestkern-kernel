@@ -25,13 +25,11 @@ import { CapabilityStackAssembler } from '../../src/kernel/config/capabilityStac
 import { TOOL_NAMES, MUTATING_TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { SkillRegistry } from '../../src/kernel/skill/skillRegistry.ts';
 import type { CapabilityStack } from '../../src/contracts/ports/config/capabilityStack.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolPort,
-  ToolResult,
-} from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 
 /**
  * 把「一个只读工具」包成真实 `ToolPort`（`SdkMcpServerAdapter` 的入参形状）。

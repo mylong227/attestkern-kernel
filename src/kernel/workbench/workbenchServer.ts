@@ -21,18 +21,19 @@
  * 不结束 SSE 服务器永远关不掉）；请求体 1 MiB 上限（413）；坏 JSON 400（不落 500）。
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
+import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import type { AuditPack, AuditPackVerdict } from '../../contracts/ports/receipts/auditPack.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askAnswer.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
-import { AuditPacks } from '../receipts/auditPack.ts';
+import { AuditPacks } from '../receipts/auditPack/auditPacks.ts';
 import { ServerAuthGuard } from '../security/serverAuthGuard.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import { SafePort } from '../util/safePort.ts';
-import { Shape } from '../util/shapeGuard.ts';
-import { SessionProjector, type ProjectSessionLabels } from './projectSession.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
+import { SessionProjector } from './projectSession/sessionProjector.ts';
+import type { ProjectSessionLabels } from './projectSession/projectSessionLabels.ts';
 import { WorkbenchHub } from './workbenchHub.ts';
 import type { WorkbenchServerOptions } from "./workbenchServer/workbenchServerOptions.ts";
 import type { WorkbenchSessionAuthorizer } from './workbenchSessionAuthorizer.ts';

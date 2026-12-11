@@ -16,7 +16,7 @@ import { PluginLoader } from '../../../../src/kernel/plugin/pluginLoader.ts';
 import { Zip } from '../../../../src/kernel/plugin/zip.ts';
 import { SimpleWorker } from '../../../../src/kernel/worker/simpleWorker.ts';
 import type { PluginManager } from '../../../../src/kernel/plugin/pluginManager.ts';
-import type { WorkerRequest } from '../../../../src/kernel/worker/worker.ts';
+import type { WorkerRequest } from '../../../../src/contracts/ports/worker/worker.ts';
 
 const tempDirs: string[] = [];
 

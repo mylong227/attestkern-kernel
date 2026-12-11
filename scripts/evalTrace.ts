@@ -313,8 +313,15 @@ class EvalTraceCli {
       console.error(`[eval:trace] 参数错误：${error instanceof Error ? error.message : String(error)}`);
       return 2;
     }
-    const { TraceFold, TrajectoryRules, TraceMatch } =
-      await importDist<TrajectoryScorerModule>('kernel/eval/trajectoryScorer.js');
+    const { TraceFold } = await importDist<Pick<TrajectoryScorerModule, 'TraceFold'>>(
+      'kernel/eval/trajectoryScorer/traceFold.js',
+    );
+    const { TrajectoryRules } = await importDist<Pick<TrajectoryScorerModule, 'TrajectoryRules'>>(
+      'kernel/eval/trajectoryScorer/trajectoryRules.js',
+    );
+    const { TraceMatch } = await importDist<Pick<TrajectoryScorerModule, 'TraceMatch'>>(
+      'kernel/eval/trajectoryScorer/traceMatch.js',
+    );
     const events =
       args.demo === true ? EvalTraceCli.demoEvents() : EvalTraceCli.loadEvents(EvalTraceCli.logPathOf(args));
     const trajectory = TraceFold.fold(events);

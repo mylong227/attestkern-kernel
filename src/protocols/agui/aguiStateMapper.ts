@@ -1,5 +1,5 @@
 import { AgUiJsonPatch } from './aguiJsonPatch.ts';
-import type { AgUiEvent } from './aguiProtocol.ts';
+import type { AgUiEvent } from './aguiProtocol/agUiEvent.ts';
 
 /**
  * 会话状态 → AG-UI 状态事件（首个变化发 STATE_SNAPSHOT，后续发 STATE_DELTA）。

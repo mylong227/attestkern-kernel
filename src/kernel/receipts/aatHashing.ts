@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Jcs } from './jcs.ts';
-import type { AatRecord } from '../../contracts/ports/receipts/aat.ts';
+import type { AatRecord } from '../../contracts/ports/receipts/aat/aatRecord.ts';
 
 /**
  * AAT 链哈希单一真源（从 `AatExporter` 抽出，控制类行数预算）。

@@ -1,4 +1,5 @@
-import type { IsolationRequest, IsolationResult } from "../../../../contracts/ports/runtime/isolation.ts";
+import type { IsolationRequest } from '../../../../contracts/ports/runtime/isolation/isolationRequest.ts';
+import type { IsolationResult } from '../../../../contracts/ports/runtime/isolation/isolationResult.ts';
 
 /**
  * `wasm` 档执行器签名（注入即该档可达；零依赖实现见 `BuiltinWasmRunner`）。

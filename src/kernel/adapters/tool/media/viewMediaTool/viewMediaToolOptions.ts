@@ -1,4 +1,4 @@
-import type { MediaFrameExtractor } from "../../../../../contracts/ports/media/frameExtractor.ts";
+import type { MediaFrameExtractor } from '../../../../../contracts/ports/media/frameExtractor/mediaFrameExtractor.ts';
 import type { ResolvedMediaOptions } from "../../../../config/mediaConfigResolver.ts";
 
 /** 构造参数。 */

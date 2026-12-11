@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../../contracts/ports/runtime/eventPort.ts';
 
 /** 静默事件端口：丢弃事件（CLI 默认用，避免与结构化输出混流）。 */

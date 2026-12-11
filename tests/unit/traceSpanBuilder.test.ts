@@ -14,7 +14,7 @@ import {
   GEN_AI_OPERATIONS,
   LEGACY_KEYS,
 } from '../../src/kernel/observability/genAiSemconv.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-01-01T00:00:01.000Z';

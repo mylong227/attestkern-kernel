@@ -1,5 +1,5 @@
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ReceiptChain } from "../../receipts/receiptChain.ts";
 import { log } from "../../util/logger.ts";
 import { AttestKernelSupport } from "../attestKernelSupport.ts";

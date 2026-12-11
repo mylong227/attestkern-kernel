@@ -8,7 +8,8 @@
  */
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { DecisionTrace, DecisionTracePort } from '../../../contracts/ports/decision/decisionTrace.ts';
+import type { DecisionTrace } from '../../../contracts/ports/decision/decisionTrace/decisionTrace.ts';
+import type { DecisionTracePort } from '../../../contracts/ports/decision/decisionTrace/decisionTracePort.ts';
 
 /** 默认 trace 根目录名（相对 workspaceRoot，位于 .attestkern 下，通常被 gitignore）。 */
 const TRACE_DIR_NAME = '.attestkern/decision-traces';

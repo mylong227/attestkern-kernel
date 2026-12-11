@@ -1,4 +1,4 @@
-import type { SessionEvent } from './event.ts';
+import type { SessionEvent } from './event/sessionEvent.ts';
 
 /** 事件端口：观测/审计/轨迹系统的统一插口。 */
 export interface EventPort {

@@ -8,12 +8,13 @@ import { test } from 'vitest';
 
 import { RecallTool } from '../../../../src/kernel/adapters/tool/memory/recallTool.ts';
 import { DelegateTool } from '../../../../src/kernel/adapters/tool/workflow/delegateTool.ts';
-import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
-import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
+import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
+import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
 import type { MemoryFactPatch } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFactPatch.ts';
 import type { WorkerOrchestrator } from '../../../../src/kernel/worker/workerOrchestrator.ts';
 import type { WorkerResult } from '../../../../src/contracts/ports/worker/worker.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 class StubMemory implements LongTermMemoryPort {
   public readonly name = 'stub-memory';

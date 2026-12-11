@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path';
-import type { ApprovalDecision } from '../../contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision } from '../../contracts/ports/runtime/approval/approvalDecision.ts';
 import { AcpRequestError } from './acpRequestError.ts';
 import type { AcpPermissionOutcome, AcpStopReason } from './acpProtocol.ts';
 import type { AcpRunResult } from './agentAcpSession.ts';

@@ -25,7 +25,7 @@ import { CorePortsAssembler } from '../../src/kernel/config/corePortsAssembler.t
 import { ConfigError } from '../../src/kernel/config/configError.ts';
 import { ToolGate } from '../../src/kernel/core/toolGate.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 import { MockModel, MemoryStorage } from '../../src/index.ts';
 

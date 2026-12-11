@@ -1,8 +1,6 @@
-import type {
-ApprovalDecision,
-ApprovalPort,
-ApprovalRequest,
-} from '../../../contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision } from '../../../contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../../contracts/ports/runtime/approval/approvalRequest.ts';
 import { ReasoningBudget } from '../../util/reasoningBudget.ts';
 import type { GuardianApprovalOptions } from "./guardianApproval/guardianApprovalOptions.ts";
 import { guardianPrompt } from './guardianPrompt.ts';

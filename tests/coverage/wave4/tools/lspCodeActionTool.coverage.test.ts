@@ -14,8 +14,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
-import type { LspCodeAction, LspPort, LspRange } from '../../../../src/contracts/ports/tool/lsp.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { LspCodeAction } from '../../../../src/contracts/ports/tool/lsp/lspCodeAction.ts';
+import type { LspPort } from '../../../../src/contracts/ports/tool/lsp/lspPort.ts';
+import type { LspRange } from '../../../../src/contracts/ports/tool/lsp/lspRange.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import { LspCodeActionTool } from '../../../../src/kernel/adapters/tool/lsp/lspCodeActionTool.ts';
 
 const MAX_RENDERED_TEXT = 400;

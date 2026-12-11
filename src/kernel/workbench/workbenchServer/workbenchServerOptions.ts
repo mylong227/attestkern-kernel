@@ -1,4 +1,4 @@
-import type { StoragePort } from "../../../contracts/ports/memory/storage.ts";
+import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import { WorkbenchHub } from "../workbenchHub.ts";
 import type { WorkbenchSessionAuthorizer } from "../workbenchSessionAuthorizer.ts";
 

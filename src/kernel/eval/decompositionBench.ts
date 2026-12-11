@@ -22,7 +22,7 @@
  *
  * 纯逻辑、无 IO：夹具加载与表格打印在 `scripts/eval/decompositionBench.mjs`。
  */
-import { Shape } from '../util/shapeGuard.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 export type { DecompositionDetails } from "./decompositionBench/decompositionDetails.ts";
 export type { DecompositionIssue } from "./decompositionBench/decompositionIssue.ts";
 export type { DecompositionIssueCode } from "./decompositionBench/decompositionIssueCode.ts";

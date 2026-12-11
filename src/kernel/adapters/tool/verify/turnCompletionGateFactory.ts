@@ -14,10 +14,8 @@
  * 不 import 本模块（否则一次接线就会同时踩出 core→adapters 与 adapters→core 两条违规）。
  */
 
-import type {
-  CompletionGate,
-  CompletionGateContext,
-} from '../../../../contracts/ports/runtime/completionGate.ts';
+import type { CompletionGate } from '../../../../contracts/ports/runtime/completionGate/completionGate.ts';
+import type { CompletionGateContext } from '../../../../contracts/ports/runtime/completionGate/completionGateContext.ts';
 import { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
 import { TurnEndCompletionGate } from './turnEndCompletionGate.ts';
 import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';

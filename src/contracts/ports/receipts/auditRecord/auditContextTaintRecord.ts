@@ -1,4 +1,5 @@
-import type { TaintLevel, ToolEffectClass } from "../../security/contextTaint.ts";
+import type { TaintLevel } from '../../security/contextTaint/taintLevel.ts';
+import type { ToolEffectClass } from '../../security/contextTaint/toolEffectClass.ts';
 
 /** 上下文污点记录（CTA）：执行前记录本次调用的污点级 / 效果类 / 数据面 Merkle 根。 */
 export interface AuditContextTaintRecord {

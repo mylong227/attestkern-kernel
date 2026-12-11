@@ -11,7 +11,7 @@ import { MediaFormatError } from '../../../../src/contracts/errors/mediaFormatEr
 import { GifColorTable } from '../../../../src/kernel/media/gifColorTable.ts';
 import { GifFrameCompositor } from '../../../../src/kernel/media/gifFrameCompositor.ts';
 import { GifLimits } from '../../../../src/kernel/media/gifLimits.ts';
-import type { GifImageSpec } from '../../../../src/kernel/media/gifTypes.ts';
+import type { GifImageSpec } from '../../../../src/kernel/media/gifTypes/gifImageSpec.ts';
 
 /** 红 / 绿 / 蓝 / 白 四色表。 */
 const TABLE = new GifColorTable(

@@ -1,12 +1,14 @@
 import { mkdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
-import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { FileSnapshot, FileSnapshotEntry, WorkspaceSnapshotPort } from '../../contracts/ports/tool/workspaceSnapshot.ts';
+import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { FileSnapshot } from '../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
+import type { FileSnapshotEntry } from '../../contracts/ports/tool/workspaceSnapshot/fileSnapshotEntry.ts';
+import type { WorkspaceSnapshotPort } from '../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { SessionEventValidator } from '../util/sessionEventValidator.ts';
-import { Shape } from '../util/shapeGuard.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 import type { CheckpointRollbackState } from './checkpointRollbackState.ts';
 import { SnapshotFileIo } from './snapshotFileIo.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

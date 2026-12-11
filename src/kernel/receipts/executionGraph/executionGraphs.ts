@@ -1,9 +1,9 @@
 import type { ExecutionGraph, ExecutionGraphNode, ExecutionGraphProblem, ExecutionGraphVerdict, SignedExecutionGraph } from "../../../contracts/ports/receipts/executionGraph.ts";
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
-import { Shape } from "../../util/shapeGuard.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
+import { Shape } from '../../util/shapeGuard/shape.ts';
 import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { EventMerkle } from "../eventMerkle.ts";
-import { ExecutionCertificates } from "../executionCertificate.ts";
+import { ExecutionCertificates } from '../executionCertificate/executionCertificates.ts';
 import type { BuildExecutionGraphOptions } from "../executionGraph/buildExecutionGraphOptions.ts";
 import type { VerifyExecutionGraphOptions } from "../executionGraph/verifyExecutionGraphOptions.ts";
 import { Jcs } from "../jcs.ts";

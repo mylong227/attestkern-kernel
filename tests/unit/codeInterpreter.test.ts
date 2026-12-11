@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
-import type { ToolResult } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import { CodeInterpreter } from '../../src/kernel/adapters/tool/code/codeInterpreter.ts';
 import { WorkerEntryUrl } from '../../src/kernel/util/concurrency/workerEntryUrl.ts';
 

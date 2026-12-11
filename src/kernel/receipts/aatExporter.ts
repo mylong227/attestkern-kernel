@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type {
-AatOutcome,
-AatRecord,
-AatTrustLevel,
-AatVerdict,
-BuildAatOptions,
-BuildAatResult
-} from '../../contracts/ports/receipts/aat.ts';
+import type { AatOutcome } from '../../contracts/ports/receipts/aat/aatOutcome.ts';
+import type { AatRecord } from '../../contracts/ports/receipts/aat/aatRecord.ts';
+import type { AatTrustLevel } from '../../contracts/ports/receipts/aat/aatTrustLevel.ts';
+import type { AatVerdict } from '../../contracts/ports/receipts/aat/aatVerdict.ts';
+import type { BuildAatOptions } from '../../contracts/ports/receipts/aat/buildAatOptions.ts';
+import type { BuildAatResult } from '../../contracts/ports/receipts/aat/buildAatResult.ts';
 import type {
 AuditApprovalRecord,
 AuditCalibrationSnapshotRecord,
@@ -15,8 +13,8 @@ AuditDelegationRecord,
 AuditEventPayload,
 AuditPolicySnapshotRecord,
 } from '../../contracts/ports/receipts/auditRecord.ts';
-import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import type { ProjectedAat } from "./aatExporter/projectedAat.ts";
 import { AatHashing } from './aatHashing.ts';

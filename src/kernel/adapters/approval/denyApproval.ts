@@ -1,8 +1,6 @@
-import type {
-  ApprovalDecision,
-  ApprovalPort,
-  ApprovalRequest,
-} from '../../../contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision } from '../../../contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../../contracts/ports/runtime/approval/approvalRequest.ts';
 
 /** 拒绝型审批适配器：拒绝一切工具调用（演示 fail-closed 策略）。 */
 export class DenyApproval implements ApprovalPort {

@@ -1,4 +1,4 @@
-import type { GifDisposalMethod } from "../gifTypes.ts";
+import type { GifDisposalMethod } from './gifDisposalMethod.ts';
 import type { GifColorTableRef } from "./gifColorTableRef.ts";
 
 /**

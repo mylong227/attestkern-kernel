@@ -12,7 +12,7 @@ import { afterEach, test } from 'vitest';
 
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
 import type { AuditPack } from '../../../../src/contracts/ports/receipts/auditPack.ts';
-import type { SignedReceiptSummary } from '../../../../src/contracts/ports/receipts/receiptSummary.ts';
+import type { SignedReceiptSummary } from '../../../../src/contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
 import { AuditPacks } from '../../../../src/kernel/receipts/auditPack/auditPacks.ts';
 import { DerElement } from '../../../../src/kernel/receipts/anchors/derElement.ts';
 import { DerError } from '../../../../src/kernel/receipts/anchors/derError.ts';

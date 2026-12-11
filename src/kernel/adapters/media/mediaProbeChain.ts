@@ -1,5 +1,5 @@
-import type { MediaProbePort } from '../../../contracts/ports/media/mediaProbe.ts';
-import type { MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
+import type { MediaProbePort } from '../../../contracts/ports/media/mediaProbe/mediaProbePort.ts';
+import type { MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes/mediaProbeInfo.ts';
 
 /**
  * 探测链：按顺序尝试多个探测实现，取**第一个能给出关键信息的**结果。

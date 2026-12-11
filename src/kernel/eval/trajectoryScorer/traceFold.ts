@@ -1,4 +1,4 @@
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AatHashing } from "../../receipts/aatHashing.ts";
 import type { Trajectory } from "../trajectoryScorer/trajectory.ts";
 import type { TrajectoryCall } from "../trajectoryScorer/trajectoryCall.ts";

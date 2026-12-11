@@ -6,7 +6,7 @@ import { test } from 'vitest';
 
 import type { SubagentOrchestrator } from '../../src/kernel/subagent/subagentOrchestrator.ts';
 import type { SubagentResult } from '../../src/kernel/subagent/subagentTypes.ts';
-import type { ToolContext } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 import { SubagentTool } from '../../src/kernel/adapters/tool/workflow/subagentTool.ts';
 import { TokenEstimator } from '../../src/kernel/context/tokenEstimator.ts';
 import { TurnTokenBudget } from '../../src/kernel/core/turn/turnTokenBudget.ts';

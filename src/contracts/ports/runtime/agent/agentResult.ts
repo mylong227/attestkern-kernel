@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../event.ts';
+import type { SessionEvent } from '../event/sessionEvent.ts';
 import type { VerificationState } from '../completionGate/verificationState.ts';
 import type { PendingRequest } from './pendingRequest.ts';
 

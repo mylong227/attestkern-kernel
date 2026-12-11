@@ -2,7 +2,7 @@ import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import type { StreamCallbacks } from '../../../contracts/ports/model/model.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import type { ResponsesStreamToolInput } from "./responsesStreamAccumulator/responsesStreamToolInput.ts";
-import type { ResponsesResponse } from './responsesTypes.ts';
+import type { ResponsesResponse } from './responsesTypes/responsesResponse.ts';
 import { SseFrames } from './sseFrames.ts';
 import type { SseEvent } from './sseParser.ts';
 

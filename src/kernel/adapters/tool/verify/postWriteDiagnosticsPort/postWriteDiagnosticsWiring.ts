@@ -1,4 +1,4 @@
-import type { LspDiagnosticReport } from "../../../../../contracts/ports/tool/lsp.ts";
+import type { LspDiagnosticReport } from '../../../../../contracts/ports/tool/lsp/lspDiagnosticReport.ts';
 
 /** 装饰器装配项（全部由组合根注入）。 */
 export interface PostWriteDiagnosticsWiring {

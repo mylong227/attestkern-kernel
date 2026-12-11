@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { InterjectionLexicon } from './interjectionLexicon.ts';
 import { defaultInterjectionLexicon } from './interjectionLexicon.ts';
 export type { InterjectionDecision } from "./interjectionClassifier/interjectionDecision.ts";

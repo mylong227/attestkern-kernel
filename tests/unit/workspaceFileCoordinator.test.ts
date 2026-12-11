@@ -23,7 +23,7 @@ import { LockError } from '../../src/kernel/util/concurrency/lockError.ts';
 import { ReadFileTool } from '../../src/kernel/adapters/tool/fs/readFileTool.ts';
 import { WriteFileTool } from '../../src/kernel/adapters/tool/fs/writeFileTool.ts';
 import { EditFileTool } from '../../src/kernel/adapters/tool/fs/editFileTool.ts';
-import type { ToolContext } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 
 /** 工具上下文（sessionId 决定版本基线归属）。 */
 const ctxOf = (root: string, sessionId = 's1'): ToolContext => ({ sessionId, workspaceRoot: root });

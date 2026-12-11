@@ -8,13 +8,11 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolPort,
-  ToolResult,
-} from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 import { SdkMcpServerAdapter } from '../../../../src/kernel/adapters/mcp/sdkMcpServerAdapter.ts';
 
 class FakeToolPort implements ToolPort {

@@ -27,5 +27,6 @@ export type {
   SessionInfo,
   SessionListener,
 } from './kernel/workbench/workbenchHub.ts';
-export { SessionProjector } from './kernel/workbench/projectSession.ts';
-export type { WorkbenchMessage, WorkbenchState } from './kernel/workbench/projectSession.ts';
+export { SessionProjector } from './kernel/workbench/projectSession/sessionProjector.ts';
+export type { WorkbenchMessage } from './kernel/workbench/projectSession/workbenchMessage.ts';
+export type { WorkbenchState } from './kernel/workbench/projectSession/workbenchState.ts';

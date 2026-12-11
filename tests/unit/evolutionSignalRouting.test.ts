@@ -16,10 +16,8 @@ import { EvolutionSignalCollector } from '../../src/kernel/evolution/evolutionSi
 import { SignalIngestor } from '../../src/kernel/evolution/signalIngestor.ts';
 import { SuccessPatternDistiller } from '../../src/kernel/evolution/successPatternDistiller.ts';
 import type { EvolutionSignal } from '../../src/contracts/ports/runtime/evolution.ts';
-import type {
-  RuntimeObservation,
-  RuntimeTelemetryPort,
-} from '../../src/contracts/ports/runtime/runtimeTelemetry.ts';
+import type { RuntimeObservation } from '../../src/contracts/ports/runtime/runtimeTelemetry/runtimeObservation.ts';
+import type { RuntimeTelemetryPort } from '../../src/contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 import type { TelemetryProvenance } from '../../src/contracts/ports/runtime/runtimeTelemetry/telemetryProvenance.ts';
 
 /** 造一条观测行。 */

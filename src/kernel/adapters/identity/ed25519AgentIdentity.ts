@@ -14,12 +14,9 @@ generateKeyPairSync,
 randomBytes,
 type KeyObject,
 } from 'node:crypto';
-import type {
-AgentAssertionVerifyOptions,
-AgentIdentityClaims,
-AgentIdentityConfig,
-AgentIdentityPort,
-} from '../../../contracts/ports/runtime/agentIdentity.ts';
+import type { AgentAssertionVerifyOptions, AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
+import type { AgentIdentityClaims } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityClaims.ts';
+import type { AgentIdentityConfig } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityConfig.ts';
 import type { AgentAssertionEnvelope } from "./ed25519AgentIdentity/agentAssertionEnvelope.ts";
 
 /** 密钥派生上下文（参考 Rust `AGENT_IDENTITY_KEY_DERIVATION_CONTEXT`）。 */

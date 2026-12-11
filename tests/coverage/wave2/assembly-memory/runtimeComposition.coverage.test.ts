@@ -27,7 +27,7 @@ import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import type { EvolutionController, SkillRestorePlan } from '../../../../src/contracts/ports/runtime/evolution.ts';
 import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
 import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
-import type { SupervisorPort } from '../../../../src/contracts/ports/runtime/supervisor.ts';
+import type { SupervisorPort } from '../../../../src/contracts/ports/runtime/supervisor/supervisorPort.ts';
 const stubModel: ModelPort = {
   name: 'stub',
   generate: async () => ({ text: 'ok' }),

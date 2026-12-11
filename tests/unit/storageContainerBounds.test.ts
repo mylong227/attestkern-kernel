@@ -10,7 +10,7 @@ import { MemoryKv } from '../../src/kernel/adapters/kv/memoryKv.ts';
 import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { SqliteStorage } from '../../src/kernel/adapters/storage/sqliteStorage.ts';
 import { Zip } from '../../src/kernel/plugin/zip.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 test('JsonFileKv：__proto__ 是普通键，不污染原型；keys 字典序', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-jsonkv-'));

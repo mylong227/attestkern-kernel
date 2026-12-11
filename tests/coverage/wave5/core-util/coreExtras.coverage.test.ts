@@ -9,8 +9,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import { EventFactory } from '../../../../src/kernel/core/eventFactory.ts';
 import { InterruptedToolCalls } from '../../../../src/kernel/core/interruptedToolCalls.ts';
 import { EventPersister } from '../../../../src/kernel/core/loop/eventPersister.ts';

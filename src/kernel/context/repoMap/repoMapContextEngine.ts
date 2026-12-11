@@ -59,7 +59,7 @@
 
 import type { RepoMapContextEnginePort } from '../../../contracts/ports/context/repoMapContextEnginePort.ts';
 import type { RepoMapContextOptions } from '../../../contracts/ports/context/repoMapContextOptions.ts';
-import type { EmbeddingPort } from '../../../contracts/ports/model/embedding.ts';
+import type { EmbeddingPort } from '../../../contracts/ports/model/embedding/embeddingPort.ts';
 import {
 CacheHitRateCollector,
 type CacheHitStats,

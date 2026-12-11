@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
-import type { CapFlowAction, CapFlowDecision, CapFlowInstructionInput, SourceCapability } from '../../contracts/ports/security/capflow.ts';
+import type { CapFlowAction } from '../../contracts/ports/security/capflow/capFlowAction.ts';
+import type { CapFlowDecision } from '../../contracts/ports/security/capflow/capFlowDecision.ts';
+import type { CapFlowInstructionInput } from '../../contracts/ports/security/capflow/capFlowInstructionInput.ts';
+import type { SourceCapability } from '../../contracts/ports/security/capflow/sourceCapability.ts';
 import type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
 import { ToolOutputLeak } from '../core/loop/toolOutputLeak.ts';
-import { Shape } from '../util/shapeGuard.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 import type { LoadedRule } from "./capflowPolicy/loadedRule.ts";
 import { EnforcementModeResolver } from './enforcementModeResolver.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

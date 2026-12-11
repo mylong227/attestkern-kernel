@@ -1,4 +1,4 @@
-import type { SandboxDenialCategory } from "../../../../contracts/ports/runtime/sandbox.ts";
+import type { SandboxDenialCategory } from '../../../../contracts/ports/runtime/sandbox/sandboxDenialCategory.ts';
 import type { EffectRequest } from "./effectRequest.ts";
 
 /** 裁决审计记录。 */

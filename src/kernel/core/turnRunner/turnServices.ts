@@ -1,8 +1,8 @@
-import type { LongTermMemoryPort } from "../../../contracts/ports/memory/longTermMemory.ts";
-import type { MemoryExtractorPort } from "../../../contracts/ports/memory/memoryExtractor.ts";
-import type { WorkflowMemoryPort } from "../../../contracts/ports/memory/workflowMemory.ts";
-import type { CheckpointManagerPort } from "../../../contracts/ports/runtime/checkpointManager.ts";
-import type { TurnDiffTrackerPort } from "../../../contracts/ports/runtime/turnDiffTracker.ts";
+import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
+import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memoryExtractor/memoryExtractorPort.ts';
+import type { WorkflowMemoryPort } from '../../../contracts/ports/memory/workflowMemory/workflowMemoryPort.ts';
+import type { CheckpointManagerPort } from '../../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
+import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import type { EventPersister } from "../loop/eventPersister.ts";
 
 /** 本回合可用的协作对象（持久化 / 变更 / 检查点 / 记忆）。 */

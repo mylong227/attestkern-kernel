@@ -5,8 +5,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { TraceFold, TrajectoryRules } from '../../src/kernel/eval/trajectoryScorer.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import { TraceFold } from '../../src/kernel/eval/trajectoryScorer/traceFold.ts';
+import { TrajectoryRules } from '../../src/kernel/eval/trajectoryScorer/trajectoryRules.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const event = (seq: number, type: SessionEvent['type'], payload: unknown): SessionEvent => ({
   id: `evt-${String(seq)}`,

@@ -19,7 +19,7 @@ import { SqliteKv } from '../../src/kernel/adapters/kv/sqliteKv.ts';
 import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { SqliteStorage } from '../../src/kernel/adapters/storage/sqliteStorage.ts';
 import { JsonlBoundedLog } from '../../src/kernel/util/jsonlBoundedLog.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const eventOf = (id: string, content: string): SessionEvent => ({
   id,

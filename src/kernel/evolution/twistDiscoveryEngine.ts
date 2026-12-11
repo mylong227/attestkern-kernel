@@ -17,7 +17,8 @@ DiscoveryEngine,
 EvolutionContext,
 OperatorPort,
 } from '../../contracts/ports/runtime/evolution.ts';
-import type { MoireOptions, Skill } from '../skill/skill.ts';
+import type { MoireOptions } from '../../contracts/ports/skill/moireOptions.ts';
+import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
 import type { TwistDiscoveryOptions } from "./twistDiscoveryEngine/twistDiscoveryOptions.ts";
 export type { TwistDiscoveryOptions } from "./twistDiscoveryEngine/twistDiscoveryOptions.ts";

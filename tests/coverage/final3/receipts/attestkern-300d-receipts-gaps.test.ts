@@ -10,7 +10,7 @@ import { Jcs } from '../../../../src/kernel/receipts/jcs.ts';
 import { ReceiptPolicy } from '../../../../src/kernel/receipts/receiptPolicy.ts';
 import { SelectiveReceiptProofs } from '../../../../src/kernel/receipts/selectiveReceiptProofs.ts';
 import type { AuditPack } from '../../../../src/contracts/ports/receipts/auditPack.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const eventOf = (
   sessionId: string,

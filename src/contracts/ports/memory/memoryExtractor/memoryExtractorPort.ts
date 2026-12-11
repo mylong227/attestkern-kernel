@@ -1,4 +1,4 @@
-import type { SessionEvent } from "../../runtime/event.ts";
+import type { SessionEvent } from '../../runtime/event/sessionEvent.ts';
 
 /**
  * @beta

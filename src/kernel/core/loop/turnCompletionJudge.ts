@@ -1,9 +1,9 @@
-import type { CompletionGate } from '../../../contracts/ports/runtime/completionGate.ts';
-import type { TodoPort } from '../../../contracts/ports/runtime/todo.ts';
-import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker.ts';
+import type { CompletionGate } from '../../../contracts/ports/runtime/completionGate/completionGate.ts';
+import type { TodoPort } from '../../../contracts/ports/runtime/todo/todoPort.ts';
+import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import type { ReviewPort } from '../../../contracts/ports/tool/review.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
 import { StepCancellation } from './stepCancellation.ts';
 import { CancelledError } from './cancelledError.ts';

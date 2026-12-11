@@ -9,8 +9,9 @@ import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.t
 import { CostBudget } from '../../src/kernel/adapters/model/costBudget.ts';
 import { CheckpointRollbackJournal } from '../../src/kernel/core/checkpointRollbackJournal.ts';
 import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
-import type { WorkspaceSnapshotPort, FileSnapshot } from '../../src/contracts/ports/tool/workspaceSnapshot.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { WorkspaceSnapshotPort } from '../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
+import type { FileSnapshot } from '../../src/contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
 
 const event = (id: string, seq: number): SessionEvent => ({
   id, seq, type: 'user', sessionId: 'session', timestamp: '2026-11-25T00:00:00Z', payload: { text: id },

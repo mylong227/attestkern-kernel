@@ -9,7 +9,7 @@
  *
  * 纯函数、无第三方依赖、确定性、可单测。EvolutionGate 默认即注入此基准。
  */
-import type { Skill } from '../skill/skill.ts';
+import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { MoireComposer } from '../skill/moireComposer.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
 

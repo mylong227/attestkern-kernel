@@ -9,8 +9,12 @@ import { test } from 'vitest';
 
 import { PolicyEvalTool } from '../../../../src/kernel/adapters/tool/meta/policyEvalTool.ts';
 import { SafePolicyEvaluator } from '../../../../src/kernel/adapters/policy/safePolicyEvaluator.ts';
-import type { PolicyEffect, PolicyFacts, PolicyPort, PolicyRule } from '../../../../src/contracts/ports/runtime/policy.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { PolicyEffect } from '../../../../src/contracts/ports/runtime/policy/policyEffect.ts';
+import type { PolicyFacts } from '../../../../src/contracts/ports/runtime/policy/policyFacts.ts';
+import type { PolicyPort } from '../../../../src/contracts/ports/runtime/policy/policyPort.ts';
+import type { PolicyRule } from '../../../../src/contracts/ports/runtime/policy/policyRule.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 class RecordingPolicy implements PolicyPort {
   public readonly evaluations: {

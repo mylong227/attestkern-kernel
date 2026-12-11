@@ -1,14 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import type {
-LspCodeAction,
-LspDiagnosticReport,
-LspLocation,
-LspPort,
-LspRange,
-LspServerConfig,
-LspSymbol,
-LspWorkspaceSymbol,
-} from '../../../contracts/ports/tool/lsp.ts';
+import type { LspCodeAction } from '../../../contracts/ports/tool/lsp/lspCodeAction.ts';
+import type { LspDiagnosticReport } from '../../../contracts/ports/tool/lsp/lspDiagnosticReport.ts';
+import type { LspLocation } from '../../../contracts/ports/tool/lsp/lspLocation.ts';
+import type { LspPort } from '../../../contracts/ports/tool/lsp/lspPort.ts';
+import type { LspRange } from '../../../contracts/ports/tool/lsp/lspRange.ts';
+import type { LspServerConfig } from '../../../contracts/ports/tool/lsp/lspServerConfig.ts';
+import type { LspSymbol } from '../../../contracts/ports/tool/lsp/lspSymbol.ts';
+import type { LspWorkspaceSymbol } from '../../../contracts/ports/tool/lsp/lspWorkspaceSymbol.ts';
 import { FileReadLimit } from '../../util/fileReadLimit.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { LspCodeActionNormalizer } from './lspCodeActionNormalizer.ts';

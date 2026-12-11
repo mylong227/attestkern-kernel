@@ -11,7 +11,7 @@
  * @maturity L1 — 命中强度评分是显式规则（可逐项复算）；「噪声下降且强命中保留」由测试断言
  * @maturityEvidence tests/unit/skillSparsifier.test.ts
  */
-import type { Skill } from './skill.ts';
+import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import type { SkillSparseOptions } from "./skillSparsifier/skillSparseOptions.ts";
 export type { SkillSparseOptions } from "./skillSparsifier/skillSparseOptions.ts";
 export type { SparseResult } from "./skillSparsifier/sparseResult.ts";

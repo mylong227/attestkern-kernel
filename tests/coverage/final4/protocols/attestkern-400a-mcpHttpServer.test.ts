@@ -12,9 +12,9 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { describe, test } from 'vitest';
 
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { McpHttpServerOptions } from '../../../../src/protocols/mcp/mcpHttpServer.ts';
-import type { McpHttpServerConfig } from '../../../../src/protocols/mcp/mcpHttpSupport.ts';
+import type { McpHttpServerConfig } from '../../../../src/protocols/mcp/mcpHttpSupport/mcpHttpServerConfig.ts';
 import { McpHttpServer } from '../../../../src/protocols/mcp/mcpHttpServer.ts';
 import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';
 

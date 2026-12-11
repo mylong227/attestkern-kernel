@@ -17,8 +17,8 @@
  * 退出码非 0 / 超时 ⇒ 视为未通过并注入一次提示（这正是本类要拦截的「过早宣布完成」）。
  */
 
-import type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import type { CompletionGate } from '../../contracts/ports/runtime/completionGate/completionGate.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import type { PreCompletionChecklistDeps } from "./preCompletionChecklist/preCompletionChecklistDeps.ts";
 export type { PreCompletionChecklistDeps } from "./preCompletionChecklist/preCompletionChecklistDeps.ts";
 

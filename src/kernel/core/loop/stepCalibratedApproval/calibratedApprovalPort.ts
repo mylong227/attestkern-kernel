@@ -1,9 +1,12 @@
-import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from "../../../../contracts/ports/runtime/approval.ts";
+import type { ApprovalDecision } from '../../../../contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../../../contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../../../contracts/ports/runtime/approval/approvalRequest.ts';
 import type { CalibrationFeed } from "../../../../contracts/ports/security/calibrationFeed.ts";
-import type { ConformalDecisionEvidence, ConformalEvidenceSource } from "../../../../contracts/ports/security/conformalEvidence.ts";
-import type { ToolCall } from "../../../../contracts/ports/tool/tool.ts";
+import type { ConformalDecisionEvidence } from '../../../../contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
+import type { ConformalEvidenceSource } from '../../../../contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
 import { AutonomyCalibrator, type CalibrationEffectClass } from "../../../security/autonomyCalibrator.ts";
-import { ContextTaint } from "../../../security/contextTaint.ts";
+import { ContextTaint } from '../../../security/contextTaint/contextTaint.ts';
 import { ToolRiskScorer } from "../../../security/toolRiskScorer.ts";
 import { log } from "../../../util/logger.ts";
 import type { CalibratedApprovalOptions } from "../stepCalibratedApproval/calibratedApprovalOptions.ts";

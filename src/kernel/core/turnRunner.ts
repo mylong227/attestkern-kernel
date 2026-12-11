@@ -2,16 +2,16 @@ import { ModelCallError } from '../../contracts/errors/modelCallError.ts';
 import { TokenBudgetExceededError } from './turn/tokenBudgetExceededError.ts';
 import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
-import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
-import type { MemoryExtractorPort } from '../../contracts/ports/memory/memoryExtractor.ts';
+import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
+import type { MemoryExtractorPort } from '../../contracts/ports/memory/memoryExtractor/memoryExtractorPort.ts';
 import { BudgetExceededError } from '../../contracts/ports/model/model.ts';
-import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
-import type { VerificationState } from '../../contracts/ports/runtime/completionGate.ts';
-import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker.ts';
-import type { ToolContext } from '../../contracts/ports/tool/tool.ts';
-import type { PendingRequest } from '../../contracts/ports/runtime/agent.ts';
+import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
+import type { VerificationState } from '../../contracts/ports/runtime/completionGate/verificationState.ts';
+import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
+import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { EvidenceLedger } from './evidenceLedger.ts';
@@ -33,7 +33,7 @@ import { WorkflowMemoryRecorder } from './workflowMemoryRecorder.ts';
 
 // 完成闸门契约已下沉到 `ports/runtime/completionGate.ts`（2026-09-27，修架构违规：契约留在 core
 // 会逼适配器 import core）。此处原路径**继续导出**，保持既有公共 API 面不变。
-export type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
+export type { CompletionGate } from '../../contracts/ports/runtime/completionGate/completionGate.ts';
 export type { TurnCompletionServices } from "./turnRunner/turnCompletionServices.ts";
 export type { TurnOutcome } from "./turnRunner/turnOutcome.ts";
 export { TurnStopReason } from "./turnRunner/turnOutcome.ts";

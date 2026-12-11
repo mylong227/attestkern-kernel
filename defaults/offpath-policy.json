@@ -487,20 +487,12 @@
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "file": "src/kernel/eval/longTaskCatalog.ts",
-      "reason": "离线评测与长任务跑批，不进入默认运行时"
-    },
-    {
       "file": "src/kernel/security/publicKeyDelegationVerifier.ts",
       "reason": "安全策略支撑（由工具门禁/适配器组合）"
     },
     {
       "file": "src/kernel/eval/injectionSnapshotAggregator/snapshotReport.ts",
       "reason": "离线评测与长任务跑批，不进入默认运行时"
-    },
-    {
-      "file": "src/protocols/agui/aguiProtocol.ts",
-      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
       "file": "src/kernel/adapters/escalation/autoEscalation.ts",
@@ -803,10 +795,6 @@
       "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
     },
     {
-      "file": "src/contracts/ports/telemetry/traceIntrospection.ts",
-      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
-    },
-    {
       "file": "src/kernel/eval/injectionSnapshotAggregator/caseOutcome.ts",
       "reason": "离线评测与长任务跑批，不进入默认运行时"
     },
@@ -964,10 +952,6 @@
     },
     {
       "file": "src/kernel/eval/longTaskCatalog/longTaskSelfCheckReport.ts",
-      "reason": "离线评测与长任务跑批，不进入默认运行时"
-    },
-    {
-      "file": "src/kernel/eval/trajectoryScorer.ts",
       "reason": "离线评测与长任务跑批，不进入默认运行时"
     },
     {
@@ -1483,10 +1467,6 @@
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "file": "src/contracts/ports/runtime/isolation.ts",
-      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
-    },
-    {
       "file": "src/kernel/adapters/escalation/askEscalation/askEscalationOptions.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
@@ -1687,8 +1667,20 @@
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "file": "src/contracts/ports/memory/vault.ts",
-      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+      "file": "src/contracts/ports/runtime/delegation/delegationTrustSnapshot.ts",
+      "reason": "委托信任快照类型：经 delegation 端口按需引用，默认入口不导出"
+    },
+    {
+      "file": "src/kernel/transport/wsConnection/wsServer.ts",
+      "reason": "WebSocket 服务端实现：由宿主按需装配，默认入口不导出"
+    },
+    {
+      "file": "src/kernel/bootstrap/receiptPersistence/receiptAppender.ts",
+      "reason": "回执落盘实现：由 receiptPersistence 组合根按需装配"
+    },
+    {
+      "file": "src/contracts/ports/security/capflow/capFlowRule.ts",
+      "reason": "CapFlow 规则类型：经 capflow 端口按需引用"
     }
   ]
 }

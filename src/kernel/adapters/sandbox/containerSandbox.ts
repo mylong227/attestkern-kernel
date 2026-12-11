@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, join, relative, resolve, sep } from 'node:path';
-import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
 import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
 import { ENV, KernelEnv } from '../../config/kernelEnv.ts';

@@ -16,7 +16,7 @@
  * 与 P4 之前的行为**逐字等价**（既有调用方零行为变更）。
  */
 
-import type { ToolResult } from '../../contracts/ports/tool/tool.ts';
+import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import type { EnforcementMode } from './enforcementModeResolver.ts';
 import { ToolOutputTrust, type ContentTrustTier } from './toolOutputTrust.ts';
 

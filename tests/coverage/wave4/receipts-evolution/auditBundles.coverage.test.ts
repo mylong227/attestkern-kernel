@@ -11,11 +11,11 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AuditBundles } from '../../../../src/kernel/receipts/auditBundle/auditBundles.ts';
-import { ExecutionCertificates } from '../../../../src/kernel/receipts/executionCertificate.ts';
+import { ExecutionCertificates } from '../../../../src/kernel/receipts/executionCertificate/executionCertificates.ts';
 import { ReceiptChain } from '../../../../src/kernel/receipts/receiptChain.ts';
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
 import type { AuditBundle, AuditBundleSession } from '../../../../src/contracts/ports/receipts/auditBundle.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const EXPORTED_AT = '2026-12-06T00:00:00.000Z';
 

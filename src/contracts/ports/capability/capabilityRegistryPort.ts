@@ -12,7 +12,7 @@
  * 档位纪律：`patch` 只允许把信任档/隔离档**朝更严方向**移动（全序见 `TRUST_TIER_ORDER` /
  * `ISOLATION_LEVEL_ORDER`）；放宽请求抛错而非静默忽略。
  */
-import type { SkillPort } from '../runtime/skill.ts';
+import type { SkillPort } from '../runtime/skill/skillPort.ts';
 import type { CapabilityRecord } from './capabilityRecord.ts';
 import type { GovernancePatch } from "./capabilityRegistryPort/governancePatch.ts";
 export type { GovernancePatch } from "./capabilityRegistryPort/governancePatch.ts";

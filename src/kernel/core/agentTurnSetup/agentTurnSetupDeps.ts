@@ -1,4 +1,4 @@
-import type { ApprovalPort } from "../../../contracts/ports/runtime/approval.ts";
+import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { AppendOnlyEventLog } from "../appendOnlyEventLog.ts";
 import type { SessionRecorder } from "../sessionRecorder.ts";
 

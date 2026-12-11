@@ -14,7 +14,7 @@
  */
 import { createHash } from 'node:crypto';
 
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { MerkleInclusionProof } from '../../contracts/ports/receipts/executionCertificate.ts';
 import { HashChain } from '../util/hashChain.ts';
 import { Jcs } from './jcs.ts';

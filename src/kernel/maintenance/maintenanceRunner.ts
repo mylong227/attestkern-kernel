@@ -28,7 +28,7 @@
  */
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { MaintenanceLimits } from '../../contracts/ports/config/runtimeLimits.ts';
+import type { MaintenanceLimits } from '../../contracts/ports/config/runtimeLimits/maintenanceLimits.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { AttestHome } from '../util/attestHome.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';

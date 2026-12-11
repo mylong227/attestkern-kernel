@@ -20,8 +20,8 @@ import { PrefixStability } from '../../../../src/kernel/context/prefixStability.
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
 import { EvidenceLedger } from '../../../../src/kernel/core/evidenceLedger.ts';
 import { AesGcmSealer } from '../../../../src/kernel/util/aesGcmSealer.ts';
-import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const tempDirs: string[] = [];
 

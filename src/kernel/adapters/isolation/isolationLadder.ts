@@ -20,12 +20,10 @@
 import { Script, createContext } from 'node:vm';
 import type { IsolationLevel } from '../../../contracts/ports/capability.ts';
 import { ISOLATION_LEVEL_ORDER } from '../../../contracts/ports/capability.ts';
-import type {
-IsolationDenial,
-IsolationPort,
-IsolationRequest,
-IsolationResult,
-} from '../../../contracts/ports/runtime/isolation.ts';
+import type { IsolationDenial } from '../../../contracts/ports/runtime/isolation/isolationDenial.ts';
+import type { IsolationPort } from '../../../contracts/ports/runtime/isolation/isolationPort.ts';
+import type { IsolationRequest } from '../../../contracts/ports/runtime/isolation/isolationRequest.ts';
+import type { IsolationResult } from '../../../contracts/ports/runtime/isolation/isolationResult.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { OsSandboxRunner } from "./isolationLadder/osSandboxRunner.ts";
 

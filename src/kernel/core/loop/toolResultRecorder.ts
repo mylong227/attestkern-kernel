@@ -1,8 +1,9 @@
-import type { ToolCall, ToolResult } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
-import type { StepRunnerDeps } from '../stepTypes.ts';
+import type { StepRunnerDeps } from '../stepTypes/stepRunnerDeps.ts';
 import { REPO_MAP_INVALIDATING_TOOLS } from '../toolGate.ts';
 import type { ToolCallPairing } from './toolCallPairing.ts';
 import type { ToolResultPipeline } from './toolResultPipeline.ts';

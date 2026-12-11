@@ -20,9 +20,12 @@ import { StackFrameParser } from '../../../../src/kernel/adapters/tool/verify/st
 import { VerdictTracer } from '../../../../src/kernel/adapters/tool/verify/verdictTracer.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import type { AsyncFileLock } from '../../../../src/kernel/util/concurrency/asyncFileLock.ts';
-import type { DecisionEngine, DecisionRequest, DecisionResponse } from '../../../../src/contracts/ports/decision/decisionEngine.ts';
-import type { DecisionTrace } from '../../../../src/contracts/ports/decision/decisionTrace.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { DecisionEngine } from '../../../../src/contracts/ports/decision/decisionEngine/decisionEngine.ts';
+import type { DecisionRequest } from '../../../../src/contracts/ports/decision/decisionEngine/decisionRequest.ts';
+import type { DecisionResponse } from '../../../../src/contracts/ports/decision/decisionEngine/decisionResponse.ts';
+import type { DecisionTrace } from '../../../../src/contracts/ports/decision/decisionTrace/decisionTrace.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const tempDirs: string[] = [];
 

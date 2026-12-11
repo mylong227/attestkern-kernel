@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { RasterScaler } from '../../../../src/kernel/media/rasterScaler.ts';
-import type { RasterImage } from '../../../../src/kernel/media/rasterTypes.ts';
+import type { RasterImage } from '../../../../src/kernel/media/rasterTypes/rasterImage.ts';
 
 /** 全像素同色的栅格。 */
 const solid = (width: number, height: number, rgba: readonly number[]): RasterImage => {

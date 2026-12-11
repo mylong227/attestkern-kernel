@@ -18,8 +18,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { CheckpointManager } from '../../../../src/kernel/core/checkpointManager.ts';
 

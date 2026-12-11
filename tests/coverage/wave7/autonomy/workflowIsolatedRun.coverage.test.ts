@@ -55,7 +55,7 @@ vi.mock('../../../../src/kernel/autonomy/workflowRunner.ts', () => ({
 
 import { WorkflowIsolatedRun } from '../../../../src/kernel/autonomy/workflowIsolatedRun.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
-import type { WorkflowDef } from '../../../../src/kernel/autonomy/workflowTypes.ts';
+import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 
 /** 端口桩：只提供外壳与守卫用到的字段。 */
 const portsOf = (workspaceRoot: string, rescope: boolean): SubagentPortsShape => {

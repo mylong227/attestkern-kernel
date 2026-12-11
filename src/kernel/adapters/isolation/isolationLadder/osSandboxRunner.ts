@@ -1,4 +1,4 @@
-import type { IsolationRequest } from "../../../../contracts/ports/runtime/isolation.ts";
+import type { IsolationRequest } from '../../../../contracts/ports/runtime/isolation/isolationRequest.ts';
 
 /**
  * 档位原生执行器（`os-sandbox` 由组合根注入；缺省 = 该档不可达）。

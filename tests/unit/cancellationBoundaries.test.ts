@@ -22,13 +22,15 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 import { ToolExecutionGuard } from '../../src/kernel/core/loop/toolExecutionGuard.ts';
 import { ToolScheduler } from '../../src/kernel/core/loop/toolScheduler.ts';
 import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
-import type { ToolCall, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 
 /** 记账工具端口：记录被真正启动的调用。 */
 class RecordingTools implements ToolPort {

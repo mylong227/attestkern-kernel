@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
-import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 import { ContextPrefixMeter } from '../../../../src/kernel/context/contextPrefixMeter.ts';
 
 const userMessage = (content: string): ModelMessage => ({ role: 'user', content });

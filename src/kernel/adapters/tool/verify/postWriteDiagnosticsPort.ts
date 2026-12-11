@@ -16,14 +16,12 @@
  * - **fail-open**：诊断抛错/超时一律不影响原工具结果（这是质量信号，不是安全边界）。
  */
 import { resolve } from 'node:path';
-import type { LspDiagnosticReport } from '../../../../contracts/ports/tool/lsp.ts';
-import type {
-ToolCall,
-ToolContext,
-ToolDefinition,
-ToolPort,
-ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { LspDiagnosticReport } from '../../../../contracts/ports/tool/lsp/lspDiagnosticReport.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { LspDiagnosticsRenderer } from '../lsp/lspDiagnosticsRenderer.ts';
 import { MutationTargets } from './mutationTargets.ts';
 import type { PostWriteDiagnosticsWiring } from "./postWriteDiagnosticsPort/postWriteDiagnosticsWiring.ts";

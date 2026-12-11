@@ -1,4 +1,5 @@
-import type { TodoItem, TodoPort } from '../../../contracts/ports/runtime/todo.ts';
+import type { TodoItem } from '../../../contracts/ports/runtime/todo/todoItem.ts';
+import type { TodoPort } from '../../../contracts/ports/runtime/todo/todoPort.ts';
 
 /**
  * 内存待办端口：**按会话分桶**的整表快照，last-write-wins。

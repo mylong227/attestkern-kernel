@@ -122,7 +122,7 @@ export class ModelPortFactory {
    * @throws {ModelSpecError} 文件不可读 / JSON 非法 / 形状不合法时抛 MODEL_CONFIG_INVALID。
    */
   public static async loadProviders(configPath: string = DEFAULT_MODEL_CONFIG): Promise<ProviderTable> {
-    const { Shape } = await import(distUrl('kernel/util/shapeGuard.js'));
+    const { Shape } = await import(distUrl('kernel/util/shapeGuard/shape.js'));
     const providerShape = Shape.objectOf({
       adapter: Shape.literal('openai', 'anthropic', 'responses'),
       baseUrl: Shape.isString,
@@ -278,3 +278,4 @@ export class ModelPortFactory {
     };
   }
 }
+

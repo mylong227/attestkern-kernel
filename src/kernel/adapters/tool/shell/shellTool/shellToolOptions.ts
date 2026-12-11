@@ -1,5 +1,5 @@
 import type { EgressProxyEndpoint } from '../../../../../contracts/ports/runtime/sandbox/egressProxyEndpoint.ts';
-import type { ToolContext } from "../../../../../contracts/ports/tool/tool.ts";
+import type { ToolContext } from '../../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { FairSessionScheduler } from "../../../../util/concurrency/fairSessionScheduler.ts";
 import type { FileContentLedger } from "../../fs/fileContentLedger.ts";
 import type { BackgroundJobRegistry } from "../backgroundJobRegistry.ts";

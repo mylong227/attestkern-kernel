@@ -7,7 +7,7 @@
  *
  * 所有阈值可经环境变量覆盖；默认值集中在本类，避免散落在调用点。
  */
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { RuntimeFlags } from '../runtimeFlags.ts';
 import { ENV } from '../../config/kernelEnv.ts';
 import type { TaskComplexity } from "./taskComplexityClassifier/taskComplexity.ts";

@@ -21,7 +21,7 @@
  */
 import type { AttestRuntime } from '../../../contracts/ports/composition/attestRuntime.ts';
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
-import type { ToolContext } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
 import { McpGateway, type McpBridgeResult } from '../../../protocols/mcp/mcpGateway.ts';
 import type { McpServersBridgeOptions } from "./mcpServersBridge/mcpServersBridgeOptions.ts";

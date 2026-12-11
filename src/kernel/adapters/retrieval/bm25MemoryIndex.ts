@@ -1,8 +1,6 @@
-import type {
-RetrievalDoc,
-RetrievalHit,
-RetrievalPort,
-} from '../../../contracts/ports/retrieval.ts';
+import type { RetrievalDoc } from '../../../contracts/ports/retrieval/retrievalDoc.ts';
+import type { RetrievalHit } from '../../../contracts/ports/retrieval/retrievalHit.ts';
+import type { RetrievalPort } from '../../../contracts/ports/retrieval/retrievalPort.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
 import type { Bm25MemoryIndexOptions } from "./bm25MemoryIndex/bm25MemoryIndexOptions.ts";
 export type { Bm25MemoryIndexOptions } from "./bm25MemoryIndex/bm25MemoryIndexOptions.ts";

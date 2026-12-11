@@ -12,7 +12,9 @@ import { test } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
-import type { ToolCall, ToolContext, ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { MockModel } from '../../../../src/kernel/adapters/model/mockModel.ts';

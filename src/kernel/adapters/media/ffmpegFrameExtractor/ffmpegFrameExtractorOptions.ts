@@ -1,4 +1,4 @@
-import type { MediaProbePort } from "../../../../contracts/ports/media/mediaProbe.ts";
+import type { MediaProbePort } from '../../../../contracts/ports/media/mediaProbe/mediaProbePort.ts';
 import type { VideoFrameFormat } from "../../../../contracts/ports/media/mediaTypes/videoFrameFormat.ts";
 import type { FfmpegLocator } from "../ffmpegLocator.ts";
 import type { MediaProcessRunner } from "../mediaProcessRunner.ts";

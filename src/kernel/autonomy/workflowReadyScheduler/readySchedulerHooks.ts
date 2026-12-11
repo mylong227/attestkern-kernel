@@ -1,4 +1,4 @@
-import type { WorkflowStepResult } from "../workflowTypes.ts";
+import type { WorkflowStepResult } from '../workflowTypes/workflowStepResult.ts';
 import type { ReadyVerdict } from "./readyVerdict.ts";
 
 /** 调度器钩子（由 WorkflowRunner 提供执行/记账）。 */

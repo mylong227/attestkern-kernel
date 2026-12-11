@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { afterEach, test, vi } from 'vitest';
 
 import { ErrorCode } from '../../../../src/contracts/errors/attestError.ts';
-import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox/sandboxAction.ts';
 import type { LandlockProbeReport } from '../../../../src/kernel/adapters/sandbox/linuxLandlockSandbox.ts';
 import { LinuxLandlockSandbox } from '../../../../src/kernel/adapters/sandbox/linuxLandlockSandbox.ts';
 import { EnvOverrides, TempWorkspace } from './sandboxTestKit.ts';

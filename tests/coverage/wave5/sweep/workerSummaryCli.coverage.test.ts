@@ -14,7 +14,7 @@ import { SessionSummaryBuilder } from '../../../../src/kernel/util/sessionSummar
 import { WorkerOrchestrator } from '../../../../src/kernel/worker/workerOrchestrator.ts';
 import type { SummaryEvent } from '../../../../src/kernel/util/sessionSummaryBuilder.ts';
 import type { WorkerRegistryPort } from '../../../../src/contracts/ports/worker/workerRegistryPort.ts';
-import type { Worker, WorkerResult } from '../../../../src/kernel/worker/worker.ts';
+import type { Worker, WorkerResult } from '../../../../src/contracts/ports/worker/worker.ts';
 
 /** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */
 class TempDir {

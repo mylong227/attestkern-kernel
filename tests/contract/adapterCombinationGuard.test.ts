@@ -16,7 +16,7 @@ import {
   PassthroughSandbox,
   SilentEventPort,
 } from '../../src/index.ts';
-import type { AttestError } from '../../src/attestError.ts';
+import type { AttestError } from '../../src/contracts/public.ts';
 
 const roots: string[] = [];
 afterEach(() => {

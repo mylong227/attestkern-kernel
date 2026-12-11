@@ -9,10 +9,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ToolExposurePlanner } from '../../../../src/kernel/core/toolExposurePlanner.ts';
-import { ToolExposureLexicon } from '../../../../src/kernel/core/toolExposureLexicon.ts';
+import { ToolExposureLexicon } from '../../../../src/kernel/core/toolExposureLexicon/toolExposureLexicon.ts';
 import { ENV } from '../../../../src/kernel/config/kernelEnv.ts';
-import type { ToolCategory } from '../../../../src/kernel/core/toolExposureLexicon.ts';
-import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCategory } from '../../../../src/kernel/core/toolExposureLexicon/toolCategory.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 
 /** 造工具定义。 */
 const toolOf = (name: string, description = ''): ToolDefinition => ({

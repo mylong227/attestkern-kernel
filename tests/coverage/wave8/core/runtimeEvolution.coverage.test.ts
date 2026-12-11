@@ -28,7 +28,7 @@ import type { ResolvedConfig } from '../../../../src/contracts/ports/config/reso
 import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
 import type { RlvrEvolutionOptions } from '../../../../src/kernel/evolution/rlvrController/rlvrEvolutionOptions.ts';
 import type { Candidate, SkillRestorePlan } from '../../../../src/contracts/ports/runtime/evolution.ts';
-import type { Skill } from '../../../../src/kernel/skill/skill.ts';
+import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
 process.env.ATTESTKERN_REVIEW = 'off';

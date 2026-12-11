@@ -19,12 +19,15 @@ import { StackFrameParser } from '../../../../src/kernel/adapters/tool/verify/st
 import { TurnCompletionGateFactory } from '../../../../src/kernel/adapters/tool/verify/turnCompletionGateFactory.ts';
 import { PostWriteDiagnosticsPort } from '../../../../src/kernel/adapters/tool/verify/postWriteDiagnosticsPort.ts';
 import { RegistryToolPort } from '../../../../src/kernel/adapters/tool/registryToolPort.ts';
-import type { CheckpointManagerPort } from '../../../../src/contracts/ports/runtime/checkpointManager.ts';
-import type { CompletionGateContext } from '../../../../src/contracts/ports/runtime/completionGate.ts';
+import type { CheckpointManagerPort } from '../../../../src/contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
+import type { CompletionGateContext } from '../../../../src/contracts/ports/runtime/completionGate/completionGateContext.ts';
 import type { TestCommandRunner } from '../../../../src/contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../../src/contracts/ports/runtime/testRunOutcome.ts';
-import type { LspDiagnosticReport } from '../../../../src/contracts/ports/tool/lsp.ts';
-import type { ToolCall, ToolContext, ToolDefinition, ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { LspDiagnosticReport } from '../../../../src/contracts/ports/tool/lsp/lspDiagnosticReport.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 
 const context: ToolContext = { sessionId: 'sess-misc', workspaceRoot: process.cwd() };

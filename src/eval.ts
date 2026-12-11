@@ -22,24 +22,24 @@ export type {
   ReliabilityReport,
   SignedReliabilityReport,
 } from './kernel/eval/reliabilityReport.ts';
-export { TraceFold, TrajectoryRules, TraceMatch } from './kernel/eval/trajectoryScorer.ts';
+export { TraceFold } from './kernel/eval/trajectoryScorer/traceFold.ts';
+export { TrajectoryRules } from './kernel/eval/trajectoryScorer/trajectoryRules.ts';
+export { TraceMatch } from './kernel/eval/trajectoryScorer/traceMatch.ts';
 export { TimeHorizonMeter } from './kernel/eval/longTaskCatalog/timeHorizonMeter.ts';
 export type { LongTaskSpec } from './kernel/eval/longTaskCatalog/longTaskSpec.ts';
 export type { TimeHorizonBucket } from './kernel/eval/longTaskCatalog/timeHorizonBucket.ts';
 export type { TimeHorizonReport } from './kernel/eval/longTaskCatalog/timeHorizonReport.ts';
 export type { TimeHorizonSample } from './kernel/eval/longTaskCatalog/timeHorizonSample.ts';
-export type {
-  Trajectory,
-  TrajectoryCall,
-  TrajectoryFinding,
-  TrajectoryRulesOptions,
-  TrajectoryVerdict,
-  TraceMatchMode,
-  TraceArgsMatchMode,
-  ExpectedCall,
-  ExpectedTrajectory,
-  TraceMatchOptions,
-} from './kernel/eval/trajectoryScorer.ts';
+export type { Trajectory } from './kernel/eval/trajectoryScorer/trajectory.ts';
+export type { TrajectoryCall } from './kernel/eval/trajectoryScorer/trajectoryCall.ts';
+export type { TrajectoryFinding } from './kernel/eval/trajectoryScorer/trajectoryFinding.ts';
+export type { TrajectoryRulesOptions } from './kernel/eval/trajectoryScorer/trajectoryRulesOptions.ts';
+export type { TrajectoryVerdict } from './kernel/eval/trajectoryScorer/trajectoryVerdict.ts';
+export type { TraceMatchMode } from './kernel/eval/trajectoryScorer/traceMatchMode.ts';
+export type { TraceArgsMatchMode } from './kernel/eval/trajectoryScorer/traceArgsMatchMode.ts';
+export type { ExpectedCall } from './kernel/eval/trajectoryScorer/expectedCall.ts';
+export type { ExpectedTrajectory } from './kernel/eval/trajectoryScorer/expectedTrajectory.ts';
+export type { TraceMatchOptions } from './kernel/eval/trajectoryScorer/traceMatchOptions.ts';
 export { InjectionSnapshotAggregator } from './kernel/eval/injectionSnapshotAggregator.ts';
 export type {
   CaseOutcome,

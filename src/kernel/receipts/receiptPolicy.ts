@@ -17,10 +17,10 @@ AuditPackVerdict,
 ReceiptProblem,
 ReceiptProblemCode,
 } from '../../contracts/ports/receipts/auditPack.ts';
-import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary.ts';
+import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
 import { Rfc3161Verifier } from './anchors/rfc3161Verifier.ts';
-import type { TrustStore } from './auditPack.ts';
-import { AuditPacks } from './auditPack.ts';
+import type { TrustStore } from './auditPack/trustStore.ts';
+import { AuditPacks } from './auditPack/auditPacks.ts';
 import { Jcs } from './jcs.ts';
 export type { ReceiptPolicyOptions } from "./receiptPolicy/receiptPolicyOptions.ts";
 export type { ReceiptWitnessQuorum } from "./receiptPolicy/receiptWitnessQuorum.ts";

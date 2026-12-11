@@ -1,5 +1,5 @@
 import type { CalibrationUnit } from "../calibrationUnit.ts";
-import type { ToolEffectClass } from "../contextTaint.ts";
+import type { ToolEffectClass } from '../contextTaint/toolEffectClass.ts';
 import type { RiskFeatures } from "../toolIntent.ts";
 
 /** 一次共形放行的完整证据（决策字段 + 可重算阈值所需的单元）。 */

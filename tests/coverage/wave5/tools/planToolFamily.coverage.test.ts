@@ -11,14 +11,19 @@ import { TodoReadTool } from '../../../../src/kernel/adapters/tool/plan/todoRead
 import { PlanPresentTool } from '../../../../src/kernel/adapters/tool/plan/planPresentTool.ts';
 import { AskUserTool } from '../../../../src/kernel/adapters/tool/plan/askUserTool.ts';
 import { SpillReadTool } from '../../../../src/kernel/adapters/tool/meta/spillReadTool.ts';
-import type { PlanPort, PlanState } from '../../../../src/contracts/ports/runtime/plan.ts';
-import type { TodoItem, TodoPort } from '../../../../src/contracts/ports/runtime/todo.ts';
-import type { AskAnswer, AskQuestion, UserResponder } from '../../../../src/contracts/ports/runtime/userResponder.ts';
-import type { EventFactoryPort } from '../../../../src/contracts/ports/runtime/eventFactory.ts';
+import type { PlanPort } from '../../../../src/contracts/ports/runtime/plan/planPort.ts';
+import type { PlanState } from '../../../../src/contracts/ports/runtime/plan/planState.ts';
+import type { TodoItem } from '../../../../src/contracts/ports/runtime/todo/todoItem.ts';
+import type { TodoPort } from '../../../../src/contracts/ports/runtime/todo/todoPort.ts';
+import type { AskAnswer } from '../../../../src/contracts/ports/runtime/userResponder/askAnswer.ts';
+import type { AskQuestion } from '../../../../src/contracts/ports/runtime/userResponder/askQuestion.ts';
+import type { UserResponder } from '../../../../src/contracts/ports/runtime/userResponder/userResponder.ts';
+import type { EventFactoryPort } from '../../../../src/contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { SpillPort } from '../../../../src/contracts/ports/memory/spill.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { SpillPort } from '../../../../src/contracts/ports/memory/spill/spillPort.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 class PlanSpy implements PlanPort {
   public readonly name = 'spy-plan';

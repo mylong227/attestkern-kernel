@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 
 test('harness-texts：19 段齐全（新增段可被形状守卫加载）', () => {
   const data = HarnessTexts.load();

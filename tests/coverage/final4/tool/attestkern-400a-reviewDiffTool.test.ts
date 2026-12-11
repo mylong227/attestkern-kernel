@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
 import type { ModelOutput, ModelPort } from '../../../../src/contracts/ports/model/model.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import { ReviewDiffTool } from '../../../../src/kernel/adapters/tool/verify/reviewDiffTool.ts';
 
 const contextOf = (invokeModel?: ToolContext['invokeModel']): ToolContext =>

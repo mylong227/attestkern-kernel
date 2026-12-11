@@ -1,4 +1,4 @@
-import type { SessionEvent } from "../../runtime/event.ts";
+import type { SessionEvent } from '../../runtime/event/sessionEvent.ts';
 import type { MerkleInclusionProof } from "../executionCertificate.ts";
 
 /** 单条披露事件：事件本体 + 它在证书 Merkle 树中的包含证明。 */

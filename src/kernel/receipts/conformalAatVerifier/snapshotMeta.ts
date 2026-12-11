@@ -1,4 +1,4 @@
-import type { ToolEffectClass } from "../../../contracts/ports/security/contextTaint.ts";
+import type { ToolEffectClass } from '../../../contracts/ports/security/contextTaint/toolEffectClass.ts';
 
 /** 解析后的快照元数据。 */
 export interface SnapshotMeta {

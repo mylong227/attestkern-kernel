@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
-import type { Embedding, EmbeddingPort } from '../../src/contracts/ports/model/embedding.ts';
+import type { Embedding } from '../../src/contracts/ports/model/embedding/embedding.ts';
+import type { EmbeddingPort } from '../../src/contracts/ports/model/embedding/embeddingPort.ts';
 
 /** 确定性嵌入桩（长度铺满维度）。 */
 class FakeEmbedding implements EmbeddingPort {

@@ -1,4 +1,4 @@
-import type { PackAssetEntry } from "../assetPack.ts";
+import type { PackAssetEntry } from './packAssetEntry.ts';
 import type { PackPublisher } from "./packPublisher.ts";
 
 /**

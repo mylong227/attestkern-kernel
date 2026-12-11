@@ -1,4 +1,4 @@
-import type { TaintLevel } from "../contextTaint.ts";
+import type { TaintLevel } from './taintLevel.ts';
 import type { ToolEffectClass } from "./toolEffectClass.ts";
 
 /** step-up 请求（由 CTA 在执行前发起；宿主接审批/策略引擎）。 */

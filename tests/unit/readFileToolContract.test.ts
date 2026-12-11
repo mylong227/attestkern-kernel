@@ -14,7 +14,8 @@ import { ReadFileTool } from '../../src/kernel/adapters/tool/fs/readFileTool.ts'
 import { FileContentLedger } from '../../src/kernel/adapters/tool/fs/fileContentLedger.ts';
 import { FileLineWindow } from '../../src/kernel/adapters/tool/fs/fileLineWindow.ts';
 import { WorkspaceFileCoordinator } from '../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
-import type { ToolCall, ToolContext } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const ctxOf = (root: string, sessionId = 's1'): ToolContext => ({ sessionId, workspaceRoot: root });
 

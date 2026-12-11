@@ -12,7 +12,7 @@ import type { SubagentPortsShape } from '../subagent/subagentPortsShape.ts';
 import type { SubagentOptions } from '../subagent/subagentOptions.ts';
 import type { MediaStack } from '../media/mediaStack.ts';
 import type { SsrfOptions } from '../security/ssrfOptions.ts';
-import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
+import type { RuntimeLimitsConfig } from './runtimeLimits/runtimeLimitsConfig.ts';
 import type { SubagentTreePort } from '../subagent/subagentTreePort.ts';
 
 /** 子智能体端口种子（缺 tools，待注册表构造完成后回填）。 */

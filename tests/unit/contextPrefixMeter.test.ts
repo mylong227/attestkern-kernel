@@ -9,7 +9,7 @@ import { test } from 'vitest';
 
 import { ContextPrefixMeter } from '../../src/kernel/context/contextPrefixMeter.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
-import type { ToolDefinition } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
 
 /** 每次新对象（模拟投影层逐步重建消息列表）。 */
 const messageOf = (content: string): ModelMessage[] => [{ role: 'user', content }];

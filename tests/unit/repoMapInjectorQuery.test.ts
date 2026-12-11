@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { RepoMapInjector } from '../../src/kernel/context/repoMapInjector.ts';
 import { TaskQueryDeriver } from '../../src/kernel/context/taskQueryDeriver.ts';
 

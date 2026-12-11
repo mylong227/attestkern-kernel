@@ -1,4 +1,4 @@
-import type { ConformalAatProblemCode } from "../conformalAat.ts";
+import type { ConformalAatProblemCode } from './conformalAatProblemCode.ts';
 
 /** 单条共形证据问题。 */
 export interface ConformalAatProblem {

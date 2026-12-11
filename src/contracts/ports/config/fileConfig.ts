@@ -1,4 +1,4 @@
-import type { ModelAdapterId } from '../model/modelAdapterId.ts';
+import type { ModelAdapterId } from '../model/modelAdapterId/modelAdapterId.ts';
 import type { ReasoningEffort } from '../model/reasoningEffort.ts';
 import type { MediaAnalysisConfig } from '../media/mediaAnalysisConfig.ts';
 import type { PluginConfig } from './pluginConfig.ts';
@@ -12,7 +12,7 @@ import type { ModelRouterConfig } from './modelRouterConfig.ts';
 import type { EvolutionRlvrConfig } from './evolutionRlvrConfig.ts';
 import type { CapabilityConfig } from './capabilityConfig.ts';
 import type { DecisionEngineConfig } from './decisionEngineConfig.ts';
-import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
+import type { RuntimeLimitsConfig } from './runtimeLimits/runtimeLimitsConfig.ts';
 import type { InterjectionConfig } from './interjectionConfig.ts';
 import type { CalibratedAutonomyConfig } from './calibratedAutonomyConfig.ts';
 import type { RetrievalContextConfig } from './retrievalContextConfig.ts';

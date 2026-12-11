@@ -17,9 +17,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AttestKernel } from '../../src/kernel/bootstrap/attestKernel.ts';
-import type { AttestKernelCloseOptions } from '../../src/kernel/bootstrap/attestKernelTypes.ts';
+import type { AttestKernelCloseOptions } from '../../src/kernel/bootstrap/attestKernelTypes/attestKernelCloseOptions.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type {
   ModelOutput,
   ModelPort,

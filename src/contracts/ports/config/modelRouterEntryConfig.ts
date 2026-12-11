@@ -11,7 +11,7 @@ import type { LegacyEntryPricing } from "./modelRouterEntryConfig/legacyEntryPri
 export interface ModelRouterEntryConfig {
   readonly model: string;
   /** 底层适配器类型（缺省 mock）；构造时复用既有的模型适配器逻辑。 */
-  readonly adapter?: import('../model/modelAdapterId.ts').ModelAdapterId;
+  readonly adapter?: import('../model/modelAdapterId/modelAdapterId.ts').ModelAdapterId;
   /**
    * 厂商预设 id（如 `deepseek`）：给出时用预设补全 `adapter` 与 `baseUrl` 的缺省值。
    *

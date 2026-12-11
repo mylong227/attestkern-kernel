@@ -1,8 +1,5 @@
 import { createHash } from 'node:crypto';
-import type {
-MemoryFact,
-MemoryProvenance,
-} from '../../../contracts/ports/memory/longTermMemory.ts';
+import type { MemoryFact, MemoryProvenance } from '../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import { PromptInjectionGuard } from '../../security/promptInjectionGuard.ts';
 import type { MemoryAdmission } from "./memoryGovernance/memoryAdmission.ts";
 export type { MemoryAdmission } from "./memoryGovernance/memoryAdmission.ts";

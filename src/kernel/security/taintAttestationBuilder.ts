@@ -1,10 +1,8 @@
-import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
-import type {
-TaintAttestation,
-TaintProblem,
-TaintSignature,
-TaintVerdict
-} from '../../contracts/ports/security/contextTaint.ts';
+import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
+import type { TaintAttestation } from '../../contracts/ports/security/contextTaint/taintAttestation.ts';
+import type { TaintProblem } from '../../contracts/ports/security/contextTaint/taintProblem.ts';
+import type { TaintSignature } from '../../contracts/ports/security/contextTaint/taintSignature.ts';
+import type { TaintVerdict } from '../../contracts/ports/security/contextTaint/taintVerdict.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import type { BuildTaintAttestationInput } from "./taintAttestationBuilder/buildTaintAttestationInput.ts";
 export type { BuildTaintAttestationInput } from "./taintAttestationBuilder/buildTaintAttestationInput.ts";

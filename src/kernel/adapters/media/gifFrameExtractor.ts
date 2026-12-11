@@ -1,14 +1,15 @@
 import { readFile, stat } from 'node:fs/promises';
-import type {
-FrameExtractionRequest,
-FrameExtractionResult,
-MediaFrameExtractor,
-} from '../../../contracts/ports/media/frameExtractor.ts';
-import type { MediaFrame, MediaKind, MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
+import type { FrameExtractionRequest } from '../../../contracts/ports/media/frameExtractor/frameExtractionRequest.ts';
+import type { FrameExtractionResult } from '../../../contracts/ports/media/frameExtractor/frameExtractionResult.ts';
+import type { MediaFrameExtractor } from '../../../contracts/ports/media/frameExtractor/mediaFrameExtractor.ts';
+import type { MediaFrame } from '../../../contracts/ports/media/mediaTypes/mediaFrame.ts';
+import type { MediaKind } from '../../../contracts/ports/media/mediaTypes/mediaKind.ts';
+import type { MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes/mediaProbeInfo.ts';
 import { FrameEncoder, MediaFrameBudget } from '../../media/frameEncoder.ts';
 import { FrameSceneSelector } from '../../media/frameSceneSelector.ts';
 import { GifDecoder } from '../../media/gifDecoder.ts';
-import type { GifAnimation, GifFrameTiming } from '../../media/gifTypes.ts';
+import type { GifAnimation } from '../../../contracts/ports/media/gifAnimation.ts';
+import type { GifFrameTiming } from '../../../contracts/ports/media/gifFrameTiming.ts';
 import { MediaFrameSampler } from '../../media/mediaFrameSampler.ts';
 import type { EncodableFrame } from "./gifFrameExtractor/encodableFrame.ts";
 

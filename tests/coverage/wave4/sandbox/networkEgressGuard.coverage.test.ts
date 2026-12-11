@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { ResolvedSsrfPolicy } from '../../../../src/contracts/ports/security/ssrfPolicy.ts';
+import type { ResolvedSsrfPolicy } from '../../../../src/contracts/ports/security/ssrfPolicy/resolvedSsrfPolicy.ts';
 import { EgressBlockedError } from '../../../../src/kernel/adapters/sandbox/egressBlockedError.ts';
 import { NetworkEgressGuard } from '../../../../src/kernel/adapters/sandbox/networkEgressGuard.ts';
 import { DEFAULT_SSRF_POLICY } from '../../../../src/kernel/security/ssrfPolicy.ts';

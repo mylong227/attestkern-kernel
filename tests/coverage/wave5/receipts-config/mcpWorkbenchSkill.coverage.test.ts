@@ -19,8 +19,8 @@ import { WorkbenchHub } from '../../../../src/kernel/workbench/workbenchHub.ts';
 import { MemoryStorage } from '../../../../src/index.ts';
 import { SkillMdCodec } from '../../../../src/kernel/skill/skillMdCodec.ts';
 import type { McpHttpServerOptions } from '../../../../src/protocols/mcp/mcpHttpServer.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { AskAnswer } from '../../../../src/contracts/ports/runtime/userResponder/askAnswer.ts';
 
 /** 裸 socket 发一条请求行（复现代理合法的绝对形式目标），返回响应文本。 */

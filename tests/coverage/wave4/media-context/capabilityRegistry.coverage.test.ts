@@ -18,10 +18,10 @@ import type {
   GovernancePatch,
   SchemaValidation,
 } from '../../../../src/contracts/ports/capability.ts';
-import type { PromotionLedgerPort } from '../../../../src/contracts/ports/runtime/evolution/promotionLedger.ts';
+import type { PromotionLedgerPort } from '../../../../src/contracts/ports/runtime/evolution/promotionLedger/promotionLedgerPort.ts';
 import type { PromotionRecord } from '../../../../src/contracts/ports/runtime/evolution/promotionLedger/promotionRecord.ts';
 import { SkillRegistry } from '../../../../src/kernel/skill/skillRegistry.ts';
-import type { Skill } from '../../../../src/kernel/skill/skill.ts';
+import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
 
 /** 任意类型描述符：校验恒过（用于覆盖注册表自身的名称 / 记录校验分支）。 */
 class AnySchema implements CapabilitySchema {

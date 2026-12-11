@@ -12,7 +12,7 @@ import { Agent, AutoApproval, ConfigFactory, PassthroughSandbox, Runtime } from 
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
-import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
 

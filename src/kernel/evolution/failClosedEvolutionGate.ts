@@ -10,7 +10,7 @@
  * 门禁提供不可绕过的默认拒绝语义。
  */
 import type { Candidate, EvolutionGate, PromotionVerdict } from '../../contracts/ports/runtime/evolution.ts';
-import type { AuditSinkLike } from '../../contracts/ports/runtime/supervisor.ts';
+import type { AuditSinkLike } from '../../contracts/ports/runtime/supervisor/auditSinkLike.ts';
 import type { BenchmarkFn } from "./failClosedEvolutionGate/benchmarkFn.ts";
 export type { BenchmarkFn } from "./failClosedEvolutionGate/benchmarkFn.ts";
 export type { FailClosedEvolutionGateOptions } from "./failClosedEvolutionGate/failClosedEvolutionGateOptions.ts";

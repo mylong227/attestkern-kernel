@@ -19,10 +19,8 @@ import { LspJsonRpcConnection } from '../../../../src/kernel/adapters/lsp/lspJso
 import { LspProcessAdapter } from '../../../../src/kernel/adapters/lsp/lspProcessAdapter.ts';
 import { LspUri } from '../../../../src/kernel/adapters/lsp/lspUri.ts';
 import type { CapabilityRecord, IsolationLevel } from '../../../../src/contracts/ports/capability.ts';
-import type {
-  IsolationRequest,
-  IsolationResult,
-} from '../../../../src/contracts/ports/runtime/isolation.ts';
+import type { IsolationRequest } from '../../../../src/contracts/ports/runtime/isolation/isolationRequest.ts';
+import type { IsolationResult } from '../../../../src/contracts/ports/runtime/isolation/isolationResult.ts';
 
 const tempDirs: string[] = [];
 

@@ -1,4 +1,4 @@
-import type { SandboxPort } from "../../../contracts/ports/runtime/sandbox.ts";
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from "../../../contracts/ports/runtime/testCommandRunner.ts";
 
 /** 协调器构造参数。 */

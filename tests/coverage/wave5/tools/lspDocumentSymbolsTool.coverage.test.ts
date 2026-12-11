@@ -10,8 +10,10 @@ import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
 import { LspDocumentSymbolsTool } from '../../../../src/kernel/adapters/tool/lsp/lspDocumentSymbolsTool.ts';
-import type { LspPort, LspSymbol } from '../../../../src/contracts/ports/tool/lsp.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { LspPort } from '../../../../src/contracts/ports/tool/lsp/lspPort.ts';
+import type { LspSymbol } from '../../../../src/contracts/ports/tool/lsp/lspSymbol.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {

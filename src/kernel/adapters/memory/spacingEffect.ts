@@ -27,7 +27,7 @@
  *   对照（`ATTESTKERN_MEMORY_FORGETTING=1` vs 关），两关显著才允许默认开启（当前**默认关**）。
  * - 未做： FSRS 的完整参数拟合（w 系数向量）、按难度分级的多级间隔、失败召回的稳定度回退。
  */
-import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory.ts';
+import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import type { Reinforcement } from "./spacingEffect/reinforcement.ts";
 import { TimeDecay } from './timeDecay.ts';
 

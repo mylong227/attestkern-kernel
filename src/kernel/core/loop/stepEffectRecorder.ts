@@ -1,5 +1,5 @@
 import { EffectJournal } from '../effectJournal.ts';
-import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 
 /**
  * 单步效果日志记录器：把 `EffectJournal` 的 begin/finish 细节从 `StepToolExecutor` 抽出。

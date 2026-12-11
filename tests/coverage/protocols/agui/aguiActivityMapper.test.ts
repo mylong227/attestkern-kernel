@@ -6,11 +6,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { EventType } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { EventType } from '../../../../src/contracts/ports/runtime/event/eventType.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 import { AgUiActivityMapper } from '../../../../src/protocols/agui/aguiActivityMapper.ts';
-import type { AgUiActivityDeltaEvent, AgUiActivitySnapshotEvent } from '../../../../src/protocols/agui/aguiProtocol.ts';
+import type { AgUiActivityDeltaEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiActivityDeltaEvent.ts';
+import type { AgUiActivitySnapshotEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiActivitySnapshotEvent.ts';
 
 /** 造一条会话事件。 */
 const event = (type: EventType, payload: unknown): SessionEvent => ({

@@ -10,7 +10,7 @@
  * 诚实边界：**verbatim 子集**——paraphrase 洗白（改写复述）、非连续拼接漏检；完整
  * 消除需解释器级 provenance 追踪（本仓无 PLLM/QLLM 双解释器，R15+ 评估）。
  */
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 
 export class ToolOutputLeak {
   /** verbatim 窗口长度（字符）。 */

@@ -9,7 +9,7 @@ import { test } from 'vitest';
 
 import { HashChain } from '../../src/kernel/util/hashChain.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { property } from './harness.ts';
 
 const eventOf = (seq: number): SessionEvent => {

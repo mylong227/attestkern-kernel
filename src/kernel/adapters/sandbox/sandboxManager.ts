@@ -1,4 +1,4 @@
-import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sandboxProfile.ts';
 import { PassthroughSandbox } from './passthroughSandbox.ts';
 import { PolicySandbox } from './policySandbox.ts';

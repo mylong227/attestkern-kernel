@@ -14,8 +14,8 @@ import { test } from 'vitest';
 
 import { EffectJournal } from '../../../../src/kernel/core/effectJournal.ts';
 import { TurnFailureLedger } from '../../../../src/kernel/core/turnFailureLedger.ts';
-import type { EffectIntent } from '../../../../src/contracts/ports/runtime/effectJournal.ts';
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { EffectIntent } from '../../../../src/contracts/ports/runtime/effectJournal/effectIntent.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const intentOf = (effectId: string, overrides: Partial<EffectIntent> = {}): EffectIntent => ({
   effectId,

@@ -39,6 +39,14 @@
 | `src/kernel/plugin/sandbox.ts` | **内部保留（宿主驱动库面）** | node:vm 自包含插件沙箱；`PluginLoader` 远程路径按需调用 |
 | `src/kernel/core/memory/memoryConsolidator.ts` | **已接线（R3 回合间固化）** | TurnRunner 收尾 → StepRunner → 同一 MemoryExtractor；经 EffectExecutor，增量至多 500 条，效果事件进入存档与 AAT，等待固化后完成持久化；判据 `tests/contract/memoryDirectoryTool.test.ts` |
 | `src/contracts/ports/context/vectorStorePort.ts` | **端口契约** | 外部向量库对齐面；内核只认端口，不内置实现 |
+| `src/kernel/eval/longTaskCatalog/longTaskCatalog.ts` | **内部保留（评测目录）** | 长任务目录聚合，由 `scripts/eval/longTasksRun.ts` 经 dist 消费 |
+| `src/kernel/eval/longTaskCatalog/longTaskRunPlan.ts` | **内部保留（评测执行）** | 长任务运行计划，评测脚本经 dist 消费 |
+| `src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts` | **内部保留（评测自检）** | 参考解自检，评测脚本经 dist 消费 |
+| `src/kernel/eval/longTaskCatalog/longTaskSessionUsage.ts` | **内部保留（评测计量）** | token/费用计量投影，评测脚本经 dist 消费 |
+| `src/kernel/eval/longTaskCatalog/longTaskTranscripts.ts` | **内部保留（评测转录）** | 转录归一，评测脚本经 dist 消费 |
+| `src/kernel/eval/longTaskCatalog/longTaskTaskSummary.ts` | **内部保留（评测摘要）** | 任务摘要投影，评测脚本经 dist 消费 |
+| `src/kernel/bootstrap/receiptPersistence/receiptAppender.ts` | **内部保留（回执落盘实现）** | 由 `receiptPersistence` 组合根按需装配；默认入口只暴露句柄 |
+| `src/contracts/ports/security/capflow/capFlowRule.ts` | **端口契约（细分类型）** | CapFlow 规则类型，经 `capflow` 端口按需引用 |
 
 其余零入边都是公开入口本身（`src/index.ts`、`src/embed.ts`、`src/tools.ts` 等）——
 入口没有导入者是正常形态，不是孤儿。

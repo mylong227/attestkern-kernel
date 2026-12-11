@@ -1,5 +1,5 @@
-import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AsyncOperationQueue } from '../../util/concurrency/asyncOperationQueue.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 

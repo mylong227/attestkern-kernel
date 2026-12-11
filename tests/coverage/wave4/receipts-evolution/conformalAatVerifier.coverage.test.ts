@@ -19,7 +19,7 @@ import { ConformalEvidenceBuilder } from '../../../../src/kernel/security/confor
 import { ConformalRiskCalibrator } from '../../../../src/kernel/security/conformalRiskCalibrator.ts';
 import { ToolRiskScorer } from '../../../../src/kernel/security/toolRiskScorer.ts';
 import { CALIBRATION_CLASSES } from '../../../../src/kernel/security/autonomyCalibrator.ts';
-import type { AatRecord } from '../../../../src/contracts/ports/receipts/aat.ts';
+import type { AatRecord } from '../../../../src/contracts/ports/receipts/aat/aatRecord.ts';
 import type { CalibrationUnit } from '../../../../src/contracts/ports/security/calibrationUnit.ts';
 
 /** 单类单元硬上限的 16 倍余量（与复核器内部的 MAX_EVIDENCE_UNITS 同源推导）。 */

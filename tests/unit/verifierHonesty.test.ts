@@ -6,9 +6,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TaintAttestationBuilder } from '../../src/kernel/security/taintAttestationBuilder.ts';
-import { DisclosurePacks } from '../../src/kernel/receipts/disclosurePack.ts';
+import { DisclosurePacks } from '../../src/kernel/receipts/disclosurePack/disclosurePacks.ts';
 import { EnvelopeSignature } from '../../src/kernel/receipts/envelopeSignature.ts';
-import type { TaintAttestation, TaintProblemCode } from '../../src/contracts/ports/security/contextTaint.ts';
+import type { TaintAttestation } from '../../src/contracts/ports/security/contextTaint/taintAttestation.ts';
+import type { TaintProblemCode } from '../../src/contracts/ports/security/contextTaint/taintProblemCode.ts';
 import type { DisclosurePack } from '../../src/contracts/ports/receipts/disclosurePack.ts';
 import type { ReceiptSignature } from '../../src/contracts/ports/receipts/actionReceipt.ts';
 

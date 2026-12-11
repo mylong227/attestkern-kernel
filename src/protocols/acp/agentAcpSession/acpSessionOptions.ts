@@ -1,6 +1,6 @@
-import type { ApprovalPort } from "../../../contracts/ports/runtime/approval.ts";
+import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { EventPort } from "../../../contracts/ports/runtime/eventPort.ts";
-import type { UserResponder } from "../../../contracts/ports/runtime/userResponder.ts";
+import type { UserResponder } from '../../../contracts/ports/runtime/userResponder/userResponder.ts';
 import type { AcpAuthIdentity } from "../acpProtocol.ts";
 
 /** 创建会话运行时所需的外部依赖。 */

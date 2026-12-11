@@ -1,10 +1,8 @@
-import type {
-ToolCall,
-ToolContext,
-ToolDefinition,
-ToolPort,
-ToolResult,
-} from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolHandler } from '../../../contracts/ports/tool/toolHandler.ts';
 import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
 import { ApprovalSuspendedError } from '../../core/approvalSuspendedError.ts';

@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 
 import { SkillSchema } from '../../src/kernel/capability/schemas/skillSchema.ts';
 import { Benchmark } from '../../src/kernel/evolution/benchmark.ts';
-import type { Skill } from '../../src/kernel/skill/skill.ts';
+import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 
 /**
  * 造一个最小合法技能。

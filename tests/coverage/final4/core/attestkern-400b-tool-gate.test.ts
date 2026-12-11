@@ -7,10 +7,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { RolePolicyPort } from '../../../../src/contracts/ports/security/rolePolicy.ts';
-import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval.ts';
-import type { SandboxAction, SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox.ts';
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { RolePolicyPort } from '../../../../src/contracts/ports/security/rolePolicy/rolePolicyPort.ts';
+import type { ApprovalDecision } from '../../../../src/contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval/approvalRequest.ts';
+import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox/sandboxAction.ts';
+import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import { ToolGate } from '../../../../src/kernel/core/toolGate.ts';
 
 const callOf = (name: string, args: Record<string, unknown> = {}): ToolCall => ({

@@ -1,6 +1,6 @@
 import { MediaFormatError } from '../../contracts/errors/mediaFormatError.ts';
 import { GifLimits } from './gifLimits.ts';
-import type { GifLzwResult } from './gifTypes.ts';
+import type { GifLzwResult } from './gifTypes/gifLzwResult.ts';
 
 /** LZW 码表上限（GIF 规范固定 12 位码）。 */
 const MAX_CODE = 4096;

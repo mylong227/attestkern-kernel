@@ -1,7 +1,8 @@
-import type { CapFlowDecision, CapFlowPort } from '../../contracts/ports/security/capflow.ts';
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import type { CapFlowDecision } from '../../contracts/ports/security/capflow/capFlowDecision.ts';
+import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlowPort.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import { IN_PROCESS_DERIVED_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
@@ -10,7 +11,7 @@ import { ApprovalSuspendPolicy } from './approvalSuspendPolicy.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import { ToolCallPairing } from './loop/toolCallPairing.ts';
 import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
-import type { StepRunnerDeps } from './stepTypes.ts';
+import type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
 import { ToolTargets } from './toolTargets.ts';
 
 export class StepToolCapflow {

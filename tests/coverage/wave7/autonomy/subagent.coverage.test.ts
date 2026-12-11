@@ -60,7 +60,7 @@ import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/pass
 import { MemorySpill } from '../../../../src/kernel/adapters/spill/memorySpill.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { SubagentRequest, SubagentResult } from '../../../../src/kernel/subagent/subagentTypes.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 
 const roots: string[] = [];
 

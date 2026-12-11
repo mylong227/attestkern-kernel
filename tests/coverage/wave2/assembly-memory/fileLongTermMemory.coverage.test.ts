@@ -17,7 +17,7 @@ import { afterEach, beforeEach, test } from 'vitest';
 import { FileLongTermMemory } from '../../../../src/kernel/adapters/memory/fileLongTermMemory.ts';
 import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import type { TextCodec } from '../../../../src/kernel/adapters/memory/aesGcmTextCodec.ts';
-import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
+import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
 
 let root: string;
 

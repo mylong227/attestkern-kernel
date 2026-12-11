@@ -24,7 +24,7 @@ import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memorySto
 import { Runtime } from '../../../../src/kernel/composition/runtime.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
 import { Agent } from '../../../../src/kernel/core/agent.ts';
-import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation.ts';
+import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';
 import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';

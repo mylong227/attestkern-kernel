@@ -8,8 +8,8 @@ ImageContent,
 ModelMessage,
 ModelToolCallRef,
 } from '../../contracts/ports/model/model.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { AttachmentContentAddress } from './attachmentContentAddress.ts';
 import type { ProjectionCache } from "./contextAssembler/projectionCache.ts";

@@ -23,8 +23,8 @@ import type {
   EvolutionController,
   PromotionVerdict,
 } from '../../../../src/contracts/ports/runtime/evolution.ts';
-import type { ArchivedCandidate } from '../../../../src/contracts/ports/runtime/evolution/candidateArchive.ts';
-import type { Skill } from '../../../../src/kernel/skill/skill.ts';
+import type { ArchivedCandidate } from '../../../../src/contracts/ports/runtime/evolution/candidateArchive/archivedCandidate.ts';
+import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
 import type { CodeCandidate } from '../../../../src/contracts/ports/runtime/evolution/codeCandidate.ts';
 import type { CoverageMeter } from '../../../../src/kernel/evolution/rewardCoverageMeter.ts';
 import type { CoverageSnapshot } from '../../../../src/kernel/evolution/rewardCoverageMeter/coverageSnapshot.ts';

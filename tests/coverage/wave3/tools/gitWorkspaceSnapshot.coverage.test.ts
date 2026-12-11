@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, test, vi } from 'vitest';
 
-import type { FileSnapshot } from '../../../../src/contracts/ports/tool/workspaceSnapshot.ts';
+import type { FileSnapshot } from '../../../../src/contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
 
 const cp = vi.hoisted(() => ({ execFile: vi.fn() }));
 

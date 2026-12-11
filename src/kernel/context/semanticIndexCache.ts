@@ -11,7 +11,7 @@
  */
 
 import { ErrorMessage } from '../util/errorMessage.ts';
-import type { EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
+import type { EmbeddingPort } from '../../contracts/ports/model/embedding/embeddingPort.ts';
 import type { IndexedCorpus } from './contextEngine.ts';
 import { SemanticIndex, type RecallItem } from './semanticIndex.ts';
 import { EmbeddingContentCache, type EmbeddingCacheStats } from './embeddingContentCache.ts';

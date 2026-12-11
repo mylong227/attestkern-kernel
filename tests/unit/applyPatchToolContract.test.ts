@@ -20,7 +20,8 @@ import {
   WorkspaceFileCoordinator,
   type FileWriteLease,
 } from '../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
-import type { ToolCall, ToolContext } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 
 /** 工具上下文（sessionId 决定会话基线归属）。 */
 const ctxOf = (root: string, sessionId = 's1'): ToolContext => ({ sessionId, workspaceRoot: root });

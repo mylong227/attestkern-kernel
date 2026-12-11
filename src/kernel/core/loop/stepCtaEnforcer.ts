@@ -1,17 +1,17 @@
 import { createHash } from 'node:crypto';
-import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity.ts';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
-import type {
-CtaMode,
-StepUpPort,
-StepUpReceipt,
-TaintAttestation,
-ToolEffectClass,
-} from '../../../contracts/ports/security/contextTaint.ts';
-import type { ToolCall, ToolContext, ToolResult } from '../../../contracts/ports/tool/tool.ts';
+import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { CtaMode } from '../../../contracts/ports/security/contextTaint/ctaMode.ts';
+import type { StepUpPort } from '../../../contracts/ports/security/contextTaint/stepUpPort.ts';
+import type { StepUpReceipt } from '../../../contracts/ports/security/contextTaint/stepUpReceipt.ts';
+import type { TaintAttestation } from '../../../contracts/ports/security/contextTaint/taintAttestation.ts';
+import type { ToolEffectClass } from '../../../contracts/ports/security/contextTaint/toolEffectClass.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { AuditRecorder } from '../../receipts/auditRecorder.ts';
 import { Jcs } from '../../receipts/jcs.ts';
-import { ContextTaint } from '../../security/contextTaint.ts';
+import { ContextTaint } from '../../security/contextTaint/contextTaint.ts';
 import { TaintAttestationBuilder } from '../../security/taintAttestationBuilder.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';

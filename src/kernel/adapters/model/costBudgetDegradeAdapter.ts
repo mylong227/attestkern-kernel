@@ -1,5 +1,5 @@
 import type { CostBudget } from './costBudget.ts';
-import type { BudgetDegradeSignal } from '../../../contracts/ports/model/budgetDegrade.ts';
+import type { BudgetDegradeSignal } from '../../../contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
 
 /**
  * `CostBudget` → `BudgetDegradeSignal` 的薄桥接适配器（P5 自动降档）。

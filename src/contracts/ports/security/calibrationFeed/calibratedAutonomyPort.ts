@@ -1,5 +1,5 @@
 import type { CalibrationFeed } from "../calibrationFeed.ts";
-import type { ConformalEvidenceSource } from "../conformalEvidence.ts";
+import type { ConformalEvidenceSource } from '../conformalEvidence/conformalEvidenceSource.ts';
 
 /**
  * 校准自主性组合端口（M45 观测 + M47 证据）：组合根只暴露一个对象，

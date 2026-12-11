@@ -15,7 +15,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
-import type { ApprovalPort, ApprovalRequest } from '../../src/contracts/ports/runtime/approval.ts';
+import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval/approvalRequest.ts';
 import type { ResolvedConfig } from '../../src/contracts/ports/config/resolvedConfig.ts';
 import {
   AutoApproval,

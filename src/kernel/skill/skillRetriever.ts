@@ -34,7 +34,7 @@
  */
 import type { SkillRetrieveHit } from '../../contracts/ports/skill/skillRetrieveHit.ts';
 import { Bm25Index } from '../search/bm25Index.ts';
-import type { Skill } from './skill.ts';
+import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import type { SkillRetrieveOptions } from "./skillRetriever/skillRetrieveOptions.ts";
 
 // 2026-10-11：检索结果类型已外迁 `ports/skill/skillRetrieveHit.ts`（端口契约要用它表达

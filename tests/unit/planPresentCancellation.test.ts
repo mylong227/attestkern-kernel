@@ -7,16 +7,15 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import type { ToolCall, ToolContext } from '../../src/contracts/ports/tool/tool.ts';
-import type { EventFactoryPort } from '../../src/contracts/ports/runtime/eventFactory.ts';
-import type { PlanPort } from '../../src/contracts/ports/runtime/plan.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { EventFactoryPort } from '../../src/contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
+import type { PlanPort } from '../../src/contracts/ports/runtime/plan/planPort.ts';
 import type { PlanState } from '../../src/contracts/ports/runtime/plan/planState.ts';
 import type { PlanStatus } from '../../src/contracts/ports/runtime/plan/planStatus.ts';
-import type {
-  AskAnswer,
-  AskQuestion,
-  UserResponder,
-} from '../../src/contracts/ports/runtime/userResponder.ts';
+import type { AskAnswer } from '../../src/contracts/ports/runtime/userResponder/askAnswer.ts';
+import type { AskQuestion } from '../../src/contracts/ports/runtime/userResponder/askQuestion.ts';
+import type { UserResponder } from '../../src/contracts/ports/runtime/userResponder/userResponder.ts';
 import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
 import { PlanPresentTool } from '../../src/kernel/adapters/tool/plan/planPresentTool.ts';
 

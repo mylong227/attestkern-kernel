@@ -1,4 +1,7 @@
-import type { PlanDraft, PlanPort, PlanState, PlanStep } from '../../../contracts/ports/runtime/plan.ts';
+import type { PlanDraft } from '../../../contracts/ports/runtime/plan/planDraft.ts';
+import type { PlanPort } from '../../../contracts/ports/runtime/plan/planPort.ts';
+import type { PlanState } from '../../../contracts/ports/runtime/plan/planState.ts';
+import type { PlanStep } from '../../../contracts/ports/runtime/plan/planStep.ts';
 
 /** 内存计划端口：会话级计划态，生命周期 drafting→presented→approved/rejected。 */
 export class MemoryPlan implements PlanPort {

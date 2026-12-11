@@ -1,4 +1,4 @@
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 
 /**
  * 毒工具连败跟踪（M19-d）：同一工具连续失败达阈值后，下一步上下文动态尾段给出

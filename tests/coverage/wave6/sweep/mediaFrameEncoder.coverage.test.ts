@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { FrameEncoder } from '../../../../src/kernel/media/frameEncoder.ts';
-import type { RasterImage } from '../../../../src/kernel/media/rasterTypes.ts';
+import type { RasterImage } from '../../../../src/kernel/media/rasterTypes/rasterImage.ts';
 
 /** 随机 RGBA 帧（噪声最难压缩，确保超预算）。 */
 const noisyRasterOf = (width: number, height: number): RasterImage => {

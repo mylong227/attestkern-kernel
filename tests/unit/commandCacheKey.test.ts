@@ -21,11 +21,9 @@ import {
   commandCanonicalizer,
 } from '../../src/kernel/util/commandCanonicalizer.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import type {
-  ApprovalDecision,
-  ApprovalPort,
-  ApprovalRequest,
-} from '../../src/contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision } from '../../src/contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval/approvalRequest.ts';
 
 /** 记录型审批端口替身：按调用序返回预设裁决（用尽后 deny）。 */
 class RecordingApproval implements ApprovalPort {

@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll,test } from 'vitest';
 
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { AutonomyCalibrator } from '../../../../src/kernel/security/autonomyCalibrator.ts';
 import { ContextTaint } from '../../../../src/kernel/security/contextTaint/contextTaint.ts';
 import { DelegationTrustRegistry } from '../../../../src/kernel/security/delegationTrustRegistry.ts';

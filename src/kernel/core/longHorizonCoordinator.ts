@@ -14,9 +14,9 @@
  * 边界：本类只做「读状态 → 写一行进度」，不做压缩、不摘要历史；verify 失败只记录，不改变
  * 回合成功/失败判定（判定仍归 `TurnRunner` 的完成闸门与 `truncated` 语义）。
  */
-import type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
+import type { CompletionGate } from '../../contracts/ports/runtime/completionGate/completionGate.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../contracts/ports/runtime/testCommandRunner.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { LongHorizonProtocol, type LongHorizonFeature } from '../context/longHorizonProtocol.ts';

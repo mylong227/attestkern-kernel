@@ -1,4 +1,4 @@
-import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import { log } from '../../util/logger.ts';
 import type { SessionRecorder } from '../sessionRecorder.ts';
 import type { RecordableToolResult } from "./toolCallPairing/recordableToolResult.ts";

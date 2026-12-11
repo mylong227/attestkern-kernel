@@ -1,12 +1,10 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import type { CheckpointManagerPort } from '../../../../contracts/ports/runtime/checkpointManager.ts';
+import type { CheckpointManagerPort } from '../../../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { RegistryToolPort } from '../registryToolPort.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolHandler } from '../../../../contracts/ports/tool/toolHandler.ts';
 import { rollbackDefinition, RollbackTool } from './rollbackTool.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';

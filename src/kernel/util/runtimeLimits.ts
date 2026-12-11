@@ -1,14 +1,12 @@
-import type {
-BrowserLimits,
-HttpLimits,
-LspLimits,
-MaintenanceLimits,
-MediaLimits,
-PreviewLimits,
-ResolvedRuntimeLimits,
-RuntimeLimitsConfig,
-ToolsLimits,
-} from '../../contracts/ports/config/runtimeLimits.ts';
+import type { BrowserLimits } from '../../contracts/ports/config/runtimeLimits/browserLimits.ts';
+import type { HttpLimits } from '../../contracts/ports/config/runtimeLimits/httpLimits.ts';
+import type { LspLimits } from '../../contracts/ports/config/runtimeLimits/lspLimits.ts';
+import type { MaintenanceLimits } from '../../contracts/ports/config/runtimeLimits/maintenanceLimits.ts';
+import type { MediaLimits } from '../../contracts/ports/config/runtimeLimits/mediaLimits.ts';
+import type { PreviewLimits } from '../../contracts/ports/config/runtimeLimits/previewLimits.ts';
+import type { ResolvedRuntimeLimits } from '../../contracts/ports/config/runtimeLimits/resolvedRuntimeLimits.ts';
+import type { RuntimeLimitsConfig } from '../../contracts/ports/config/runtimeLimits/runtimeLimitsConfig.ts';
+import type { ToolsLimits } from '../../contracts/ports/config/runtimeLimits/toolsLimits.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { builtinDefaults } from './builtinDefaults.ts';
 import type { LimitEntry } from "./runtimeLimits/limitEntry.ts";

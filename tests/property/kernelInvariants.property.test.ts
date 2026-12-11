@@ -21,7 +21,7 @@ import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { ToolArgumentParser } from '../../src/kernel/adapters/model/toolArgumentParser.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 样本量（CI 缺省 50；深度用 PROPERTY_CASES=500）；非法值 fail-closed。 */
 const rawCases = Number(process.env['PROPERTY_CASES'] ?? '50');

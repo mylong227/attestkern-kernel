@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 import type { ContainerPort } from '../../../../src/contracts/ports/runtime/containerPort.ts';
-import type { ToolDefinition, ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import { PluginServiceContainer } from '../../../../src/kernel/plugin/pluginServiceContainer.ts';
 
 interface ToolRegistrarPort extends ToolPort {

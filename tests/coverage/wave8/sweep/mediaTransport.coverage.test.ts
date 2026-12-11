@@ -22,7 +22,7 @@ import { MediaSniffer } from '../../../../src/kernel/media/mediaSniffer.ts';
 import { PngEncoder } from '../../../../src/kernel/media/pngEncoder.ts';
 import { WebSocketSdkSocket } from '../../../../src/kernel/transport/webSocketSdkSocket.ts';
 import { WsFrameCodec } from '../../../../src/kernel/transport/wsFrameCodec.ts';
-import type { MediaFrame } from '../../../../src/contracts/ports/media/mediaTypes.ts';
+import type { MediaFrame } from '../../../../src/contracts/ports/media/mediaTypes/mediaFrame.ts';
 import type { MinimalWebSocket } from '../../../../src/kernel/transport/webSocketSdkSocket.ts';
 import type { MediaProcessRequest } from '../../../../src/kernel/adapters/media/mediaProcessRunner/mediaProcessRequest.ts';
 import type { PathBinaryResolver } from '../../../../src/kernel/adapters/media/pathBinaryResolver.ts';

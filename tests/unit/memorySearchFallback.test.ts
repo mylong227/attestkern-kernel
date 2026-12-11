@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { Bm25MemoryIndex } from '../../src/kernel/adapters/retrieval/bm25MemoryIndex.ts';
 import { MemorySearchTool } from '../../src/kernel/adapters/tool/memory/memorySearchTool.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';

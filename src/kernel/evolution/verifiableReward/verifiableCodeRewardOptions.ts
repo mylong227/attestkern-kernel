@@ -1,4 +1,4 @@
-import type { SandboxPort } from "../../../contracts/ports/runtime/sandbox.ts";
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { CodeCandidate } from "../rlvrLoop.ts";
 
 /** 代码级可验证奖励的公共选项（`verifiableRewardForCode` / `verifiableVerdictForCode` 共用）。 */

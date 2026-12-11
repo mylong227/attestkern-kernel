@@ -19,7 +19,7 @@ McpInputRequestSpec,
 McpInputRequests,
 McpInputResponses,
 } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { AskQuestionSpec } from "./mcpAskUserInputHandler/askQuestionSpec.ts";
 import { McpElicitation } from './mcpElicitation.ts';

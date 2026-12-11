@@ -21,7 +21,8 @@ import { VerifiableReward } from '../../../../src/kernel/evolution/verifiableRew
 import { Bootstrap, DEFAULT_BOOTSTRAP_SEED } from '../../../../src/kernel/evolution/bootstrap.ts';
 import type { Candidate } from '../../../../src/contracts/ports/runtime/evolution.ts';
 import type { CodeCandidate } from '../../../../src/kernel/evolution/rlvrLoop.ts';
-import type { SandboxDecision, SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxDecision } from '../../../../src/contracts/ports/runtime/sandbox/sandboxDecision.ts';
+import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 
 const candidateOf = (source: string, meta: Readonly<Record<string, unknown>> = {}): Candidate => ({
   skill: { name: `s-${source}`, description: 'stub', instructions: 'ins' },

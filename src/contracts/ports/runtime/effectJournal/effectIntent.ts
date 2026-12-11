@@ -1,4 +1,4 @@
-import type { EffectClass } from "../effectJournal.ts";
+import type { EffectClass } from './effectClass.ts';
 
 /** 执行前写的意图。 */
 export interface EffectIntent {

@@ -9,7 +9,7 @@ import { ContextCacheReadoutLedger } from '../../src/kernel/observability/contex
 import { CacheHitRateWatch } from '../../src/kernel/observability/cacheHitRateWatch.ts';
 import { KernelSentinel } from '../../src/kernel/bootstrap/kernelSentinel.ts';
 import type { AttestKernel } from '../../src/index.ts';
-import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth.ts';
+import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth/kernelHealthSection.ts';
 
 /** 哨兵替身内核：context 分区探测所需只读面（无语义召回、有/无缓存读数两态）。 */
 const fakeKernel = (): AttestKernel =>

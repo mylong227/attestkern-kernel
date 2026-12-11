@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ToolCallStager } from '../../src/kernel/core/loop/toolCallStager.ts';
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const call = (id: string, name: string): ToolCall => ({ id, name, arguments: {} });
 

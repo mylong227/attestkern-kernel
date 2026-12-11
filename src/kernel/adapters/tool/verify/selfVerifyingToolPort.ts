@@ -15,13 +15,11 @@
  *  - **fail-open**：命令未能执行、探测抛错等一律不改变原工具结果，绝不因自验证本身
  *    破坏主流程（与护栏的 fail-closed 取向不同——这里不是安全边界，是质量信号）。
  */
-import type {
-ToolCall,
-ToolContext,
-ToolDefinition,
-ToolPort,
-ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { MutationTargets } from './mutationTargets.ts';
 import { StackFrameParser } from './stackFrameParser.ts';
@@ -29,7 +27,8 @@ import { TestFailureDigest } from './testFailureDigest.ts';
 import { VerdictTracer } from './verdictTracer.ts';
 
 import type { RunTestResult } from "./selfVerifyingToolPort/runTestResult.ts";
-import type { VerdictObservation, VerdictObserver } from './verdictTypes.ts';
+import type { VerdictObservation } from './verdictTypes/verdictObservation.ts';
+import type { VerdictObserver } from './verdictTypes/verdictObserver.ts';
 // verdict 观测类型已抽至 `./verdictTypes.ts`（中性模块），以打断
 // `selfVerifyingToolPort ↔ verdictTracer` 循环依赖（架构门禁 [5]）。
 export type { VerdictObservation,VerdictObserver };

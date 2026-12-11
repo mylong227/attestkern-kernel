@@ -15,8 +15,8 @@ import { MemorySpill } from '../../../../src/kernel/adapters/spill/memorySpill.t
 import { JsonlRuntimeTelemetry } from '../../../../src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
 import { MemoryTodo } from '../../../../src/kernel/adapters/todo/memoryTodo.ts';
 import { TemporalGraphScorer } from '../../../../src/kernel/adapters/memory/temporalGraphScorer.ts';
-import type { DecisionTrace } from '../../../../src/contracts/ports/decision/decisionTrace.ts';
-import type { TodoItem } from '../../../../src/contracts/ports/runtime/todo.ts';
+import type { DecisionTrace } from '../../../../src/contracts/ports/decision/decisionTrace/decisionTrace.ts';
+import type { TodoItem } from '../../../../src/contracts/ports/runtime/todo/todoItem.ts';
 import type { TemporalFactCard } from '../../../../src/kernel/adapters/memory/temporalFactCard.ts';
 
 /** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */

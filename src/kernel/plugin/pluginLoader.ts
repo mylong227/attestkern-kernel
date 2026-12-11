@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { Plugin } from './plugin.ts';
+import type { Plugin } from '../../contracts/ports/plugin/plugin.ts';
 import type { PluginManifest } from './manifest.ts';
 import type { PluginManager } from './pluginManager.ts';
 import { RemotePlugin } from './worker/remotePlugin.ts';

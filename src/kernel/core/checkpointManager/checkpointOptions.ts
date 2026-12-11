@@ -1,5 +1,5 @@
 import type { LiveSessionRewindPort } from "../../../contracts/ports/runtime/liveSessionRewindPort.ts";
-import type { WorkspaceSnapshotPort } from "../../../contracts/ports/tool/workspaceSnapshot.ts";
+import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 
 /** 检查点管理器选项。 */
 export interface CheckpointOptions {

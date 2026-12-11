@@ -1,5 +1,5 @@
 import type { FileAttachment, ImageContent } from '../../model/model.ts';
-import type { SessionEvent } from '../event.ts';
+import type { SessionEvent } from '../event/sessionEvent.ts';
 import type { AgentCancelReason } from "./agentPort/agentCancelReason.ts";
 import type { AgentResult } from './agentResult.ts';
 import type { ResumeCommand } from './resumeCommand.ts';

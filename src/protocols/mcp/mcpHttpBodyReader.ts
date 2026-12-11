@@ -2,10 +2,8 @@ import { type IncomingMessage, type ServerResponse } from 'node:http';
 import { ErrorMessage } from '../../kernel/protocolsSupport.ts';
 import { McpHttpBodyError } from "./mcpHttpServer/mcpHttpBodyError.ts";
 import type { ParsedHttpBody } from "./mcpHttpServer/parsedHttpBody.ts";
-import {
-McpHttp,
-type NormalizedHttpConfig
-} from './mcpHttpSupport.ts';
+import { McpHttp } from './mcpHttpSupport/mcpHttp.ts';
+import type { NormalizedHttpConfig } from './mcpHttpSupport/normalizedHttpConfig.ts';
 
 export class McpHttpBodyReader {
   public constructor(

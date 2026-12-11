@@ -16,7 +16,7 @@ import { ActionReceiptRecorder } from '../../../../src/kernel/bootstrap/attestKe
 import { ReceiptObservingEventPort } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/receiptObservingEventPort.ts';
 import { TeeEventPort } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/teeEventPort.ts';
 import { AttestKernelSupport } from '../../../../src/kernel/bootstrap/attestKernelSupport.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
 import type { ReceiptAppendRequest } from '../../../../src/contracts/ports/receipts/receiptChainPort.ts';
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';

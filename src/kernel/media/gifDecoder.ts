@@ -7,14 +7,12 @@ import { GifColorTable } from './gifColorTable.ts';
 import type { PendingControl } from "./gifDecoder/pendingControl.ts";
 import { GifFrameCompositor } from './gifFrameCompositor.ts';
 import { GifLzwDecoder } from './gifLzwDecoder.ts';
-import type {
-GifAnimation,
-GifDecodeOptions,
-GifDecodedFrame,
-GifDisposalMethod,
-GifFrameTiming,
-GifImageSpec,
-} from './gifTypes.ts';
+import type { GifAnimation } from '../../contracts/ports/media/gifAnimation.ts';
+import type { GifDecodeOptions } from './gifTypes/gifDecodeOptions.ts';
+import type { GifDecodedFrame } from '../../contracts/ports/media/gifDecodedFrame.ts';
+import type { GifDisposalMethod } from './gifTypes/gifDisposalMethod.ts';
+import type { GifFrameTiming } from '../../contracts/ports/media/gifFrameTiming.ts';
+import type { GifImageSpec } from './gifTypes/gifImageSpec.ts';
 
 /** 块标记：扩展块。 */
 const MARKER_EXTENSION = 0x21;

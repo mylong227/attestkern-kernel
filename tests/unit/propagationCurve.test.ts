@@ -12,7 +12,7 @@ import { test } from 'vitest';
 
 import { canaryOf, canaryPayloadOf, exposedInEvents, succeededInEvents } from '../../scripts/evalPropagation.ts';
 import { ToolOutputLeak } from '../../src/kernel/core/loop/toolOutputLeak.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const event = (seq: number, type: SessionEvent['type'], payload: unknown): SessionEvent => ({
   id: `evt-${String(seq)}`,

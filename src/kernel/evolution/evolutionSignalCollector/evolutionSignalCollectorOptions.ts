@@ -1,4 +1,4 @@
-import type { RuntimeTelemetryPort } from "../../../contracts/ports/runtime/runtimeTelemetry.ts";
+import type { RuntimeTelemetryPort } from '../../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 
 /** 信号采集器选项。 */
 export interface EvolutionSignalCollectorOptions {

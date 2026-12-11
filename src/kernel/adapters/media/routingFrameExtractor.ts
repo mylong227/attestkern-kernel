@@ -1,9 +1,7 @@
-import type {
-  FrameExtractionRequest,
-  FrameExtractionResult,
-  MediaFrameExtractor,
-} from '../../../contracts/ports/media/frameExtractor.ts';
-import type { MediaKind } from '../../../contracts/ports/media/mediaTypes.ts';
+import type { FrameExtractionRequest } from '../../../contracts/ports/media/frameExtractor/frameExtractionRequest.ts';
+import type { FrameExtractionResult } from '../../../contracts/ports/media/frameExtractor/frameExtractionResult.ts';
+import type { MediaFrameExtractor } from '../../../contracts/ports/media/frameExtractor/mediaFrameExtractor.ts';
+import type { MediaKind } from '../../../contracts/ports/media/mediaTypes/mediaKind.ts';
 
 /**
  * 帧提取路由：按媒体大类把请求分发给具备对应能力的实现。

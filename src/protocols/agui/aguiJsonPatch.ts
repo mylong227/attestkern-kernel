@@ -1,4 +1,4 @@
-import type { AgUiJsonPatchOperation } from './aguiProtocol.ts';
+import type { AgUiJsonPatchOperation } from './aguiProtocol/agUiJsonPatchOperation.ts';
 
 /**
  * RFC 6902 JSON Patch 最小生成器（只做「两份 JSON 值的差异 → 补丁」）。

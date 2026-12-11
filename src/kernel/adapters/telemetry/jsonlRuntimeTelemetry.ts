@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type {
-RuntimeObservation,
-RuntimeTelemetryInput,
-RuntimeTelemetryPort,
-TelemetryChainReport,
-} from '../../../contracts/ports/runtime/runtimeTelemetry.ts';
+import type { RuntimeObservation } from '../../../contracts/ports/runtime/runtimeTelemetry/runtimeObservation.ts';
+import type { RuntimeTelemetryInput } from '../../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryInput.ts';
+import type { RuntimeTelemetryPort } from '../../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
+import type { TelemetryChainReport } from '../../../contracts/ports/runtime/runtimeTelemetry/telemetryChainReport.ts';
 import { DigestEquals } from '../../util/digestEquals.ts';
 import { DurableJsonlAppender } from '../../util/durableJsonlAppender.ts';
 import { HashChain } from '../../util/hashChain.ts';

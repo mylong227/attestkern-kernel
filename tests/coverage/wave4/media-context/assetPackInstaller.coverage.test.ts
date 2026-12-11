@@ -13,15 +13,16 @@ import { test } from 'vitest';
 import { AssetPackCodec } from '../../../../src/kernel/asset/assetPackCodec.ts';
 import { AssetPackInstaller } from '../../../../src/kernel/asset/assetPackInstaller.ts';
 import { Ed25519AgentIdentity } from '../../../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
-import type { AssetPackManifest, PackAssetEntry } from '../../../../src/contracts/ports/asset/assetPack.ts';
+import type { AssetPackManifest } from '../../../../src/contracts/ports/asset/assetPack/assetPackManifest.ts';
+import type { PackAssetEntry } from '../../../../src/contracts/ports/asset/assetPack/packAssetEntry.ts';
 import type {
   CapabilityRecord,
   CapabilitySchema,
 } from '../../../../src/contracts/ports/capability.ts';
 import type { CapabilityRegistryPort } from '../../../../src/contracts/ports/capability/capabilityRegistryPort.ts';
 import type { CapabilitySchemaRegistryPort } from '../../../../src/contracts/ports/capability/capabilitySchemaRegistryPort.ts';
-import type { PromotionLedgerPort } from '../../../../src/contracts/ports/runtime/evolution/promotionLedger.ts';
-import type { IsolationPort } from '../../../../src/contracts/ports/runtime/isolation.ts';
+import type { PromotionLedgerPort } from '../../../../src/contracts/ports/runtime/evolution/promotionLedger/promotionLedgerPort.ts';
+import type { IsolationPort } from '../../../../src/contracts/ports/runtime/isolation/isolationPort.ts';
 import type { IsolationLevel } from '../../../../src/contracts/ports/capability/isolationLevel.ts';
 import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
 

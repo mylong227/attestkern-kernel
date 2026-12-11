@@ -1,5 +1,5 @@
-import type { VerificationState } from "../../../contracts/ports/runtime/completionGate.ts";
-import type { PendingRequest } from "../../../contracts/ports/runtime/agent.ts";
+import type { VerificationState } from '../../../contracts/ports/runtime/completionGate/verificationState.ts';
+import type { PendingRequest } from '../../../contracts/ports/runtime/agent/pendingRequest.ts';
 
 /** 回合运行结果。 */
 export interface TurnOutcome {

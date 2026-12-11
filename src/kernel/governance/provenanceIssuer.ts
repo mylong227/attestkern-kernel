@@ -25,7 +25,7 @@ import { HashChainPromotionLedger } from '../evolution/hashChainPromotionLedger.
 import { Jcs } from '../receipts/jcs.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { log } from '../util/logger.ts';
-import { Shape } from '../util/shapeGuard.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 export type { ProvenanceAsset } from "./provenanceIssuer/provenanceAsset.ts";
 export type { ProvenanceBuildRequest } from "./provenanceIssuer/provenanceBuildRequest.ts";
 export type { ProvenanceCertificate } from "./provenanceIssuer/provenanceCertificate.ts";

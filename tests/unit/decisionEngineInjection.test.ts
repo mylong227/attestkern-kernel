@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../src/embed.ts';
-import type { DecisionEngine } from '../../src/contracts/ports/decision/decisionEngine.ts';
+import type { DecisionEngine } from '../../src/contracts/ports/decision/decisionEngine/decisionEngine.ts';
 import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 import { AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox, SilentEventPort } from '../../src/index.ts';
 /** 最小决策引擎替身：始终「不可用」，让调用方回落（fail-open 语义）。 */

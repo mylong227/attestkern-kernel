@@ -11,8 +11,9 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { test } from 'vitest';
 
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
-import type { FileSnapshot, WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
+import type { FileSnapshot } from '../../../../src/contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
+import type { WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import { CheckpointRollbackJournal } from '../../../../src/kernel/core/checkpointRollbackJournal.ts';
 import { AsyncFileLock } from '../../../../src/kernel/util/concurrency/asyncFileLock.ts';
 

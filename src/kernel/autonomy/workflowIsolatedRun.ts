@@ -4,7 +4,8 @@ import { EffectExecutor } from '../core/effects/effectExecutor.ts';
 import type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
 import { WorkflowIsolation } from './workflowIsolation.ts';
 import { WorkflowRunner, type WorkflowRunnerOptions } from './workflowRunner.ts';
-import type { WorkflowDef, WorkflowResult } from './workflowTypes.ts';
+import type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts';
+import type { WorkflowResult } from './workflowTypes/workflowResult.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
 

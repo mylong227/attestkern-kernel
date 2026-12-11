@@ -1,4 +1,4 @@
-import type { AatActionType } from "../aat.ts";
+import type { AatActionType } from './aatActionType.ts';
 import type { AatOutcome } from "./aatOutcome.ts";
 import type { AatRecordPhase } from "./aatRecordPhase.ts";
 import type { AatSignature } from "./aatSignature.ts";

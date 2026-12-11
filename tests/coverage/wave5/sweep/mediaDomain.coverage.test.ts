@@ -11,7 +11,7 @@ import { FrameSceneSelector } from '../../../../src/kernel/media/frameSceneSelec
 import { FfprobeJsonParser } from '../../../../src/kernel/media/ffprobeJsonParser.ts';
 import type { GifDecodedFrame } from '../../../../src/contracts/ports/media/gifDecodedFrame.ts';
 import type { SpawnedMediaChild } from '../../../../src/kernel/adapters/media/spawnMediaProcessRunner/spawnedMediaChild.ts';
-import type { ImageResizeRequest } from '../../../../src/contracts/ports/media/imageResizer.ts';
+import type { ImageResizeRequest } from '../../../../src/contracts/ports/media/imageResizer/imageResizeRequest.ts';
 
 /** sharp 管线替身：可编排 metadata / 多次 toBuffer 输出。 */
 class FakePipeline {

@@ -39,7 +39,7 @@ McpResourceContent,
 McpResourceDescriptor,
 McpToolDescriptor,
 } from '../../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import type { TaintAttestation } from '../../../contracts/ports/security/contextTaint.ts';
+import type { TaintAttestation } from '../../../contracts/ports/security/contextTaint/taintAttestation.ts';
 import { McpContentBlocks } from '../../../protocols/mcp/mcpContentBlocks.ts';
 import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
 import { CtaRequestContext } from '../../security/ctaRequestContext.ts';

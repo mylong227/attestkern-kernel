@@ -25,7 +25,7 @@ import {
   LEGACY_KEYS,
   SEMCONV_VERSION,
 } from '../../src/kernel/observability/genAiSemconv.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 上游版本锚：升级 semconv 必须同时改这里与 `genAiSemconv.ts`（双向复核）。 */
 const PINNED_SEMCONV_VERSION = '1.44.0';

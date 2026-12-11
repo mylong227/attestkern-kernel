@@ -1,14 +1,12 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type {
-EffectClass,
-EffectEntry,
-EffectIntent,
-EffectReconciliation,
-EffectResult,
-} from '../../contracts/ports/runtime/effectJournal.ts';
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import type { EffectClass } from '../../contracts/ports/runtime/effectJournal/effectClass.ts';
+import type { EffectEntry } from '../../contracts/ports/runtime/effectJournal/effectEntry.ts';
+import type { EffectIntent } from '../../contracts/ports/runtime/effectJournal/effectIntent.ts';
+import type { EffectReconciliation } from '../../contracts/ports/runtime/effectJournal/effectReconciliation.ts';
+import type { EffectResult } from '../../contracts/ports/runtime/effectJournal/effectResult.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';

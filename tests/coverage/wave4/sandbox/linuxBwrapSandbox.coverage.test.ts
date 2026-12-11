@@ -16,7 +16,7 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...actual, execFileSync: child.execFileSync };
 });
 
-import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox/sandboxAction.ts';
 import { LinuxBwrapSandbox } from '../../../../src/kernel/adapters/sandbox/linuxBwrapSandbox.ts';
 import { TempWorkspace } from './sandboxTestKit.ts';
 

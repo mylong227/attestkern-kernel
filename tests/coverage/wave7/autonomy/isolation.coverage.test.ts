@@ -33,7 +33,8 @@ vi.mock('node:worker_threads', () => ({
 
 import { BuiltinWasmRunner } from '../../../../src/kernel/adapters/isolation/builtinWasmRunner.ts';
 import type { CapabilityRecord } from '../../../../src/contracts/ports/capability.ts';
-import type { IsolationPayload, IsolationRequest } from '../../../../src/contracts/ports/runtime/isolation.ts';
+import type { IsolationPayload } from '../../../../src/contracts/ports/runtime/isolation/isolationPayload.ts';
+import type { IsolationRequest } from '../../../../src/contracts/ports/runtime/isolation/isolationRequest.ts';
 
 const ASSET = { asset: {}, schemaKind: 'wasm-skill' } as unknown as CapabilityRecord;
 

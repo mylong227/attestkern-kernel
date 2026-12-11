@@ -3,12 +3,13 @@ import { join, resolve } from 'node:path';
 import type { AttestKernelAuditBundle } from './attestKernelTypes/attestKernelAuditBundle.ts';
 import type { AuditBundleExportOptions } from './attestKernelTypes/auditBundleExportOptions.ts';
 import { AuditTimelineHtml } from '../receipts/auditTimelineHtml.ts';
-import { AuditBundles } from '../receipts/auditBundle.ts';
-import { AuditDeliveries, type AuditDeliveryOptions } from '../receipts/auditDelivery.ts';
+import { AuditBundles } from '../receipts/auditBundle/auditBundles.ts';
+import { AuditDeliveries } from '../receipts/auditDelivery/auditDeliveries.ts';
+import type { AuditDeliveryOptions } from '../receipts/auditDelivery/auditDeliveryOptions.ts';
 import type { ReliabilityReport } from '../eval/reliabilityReport.ts';
 import { ReliabilityReports } from '../eval/reliabilityReport.ts';
 import { AttestKernelSupport } from './attestKernelSupport.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
 
 /**

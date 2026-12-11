@@ -1,6 +1,6 @@
 import type { ExecutionCertificateReceiptBinding } from "../../../contracts/ports/receipts/executionCertificate.ts";
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
-import type { ToolDefinition } from "../../../contracts/ports/tool/tool.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
 
 /** 构造选项。 */
 export interface BuildExecutionCertificateOptions {

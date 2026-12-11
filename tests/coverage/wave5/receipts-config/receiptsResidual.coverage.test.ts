@@ -21,7 +21,7 @@ import { AuthorizationLedgerError } from '../../../../src/kernel/receipts/author
 import { CorePortsAssembler } from '../../../../src/kernel/config/corePortsAssembler.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { ConfigError } from '../../../../src/kernel/config/configError.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
 import type { ReceiptPayload } from '../../../../src/contracts/ports/receipts/receiptPayload.ts';
 import type { AuditPack } from '../../../../src/contracts/ports/receipts/auditPack.ts';

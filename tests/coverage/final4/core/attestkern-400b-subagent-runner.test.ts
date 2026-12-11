@@ -21,10 +21,10 @@ import { MemorySpill } from '../../../../src/kernel/adapters/spill/memorySpill.t
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { DelegationChain } from '../../../../src/kernel/security/delegationChain.ts';
 import { SubagentRunner } from '../../../../src/kernel/subagent/subagentRunner.ts';
-import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity.ts';
+import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { ModelOutput, ModelPort } from '../../../../src/contracts/ports/model/model.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 
 const hoisted = vi.hoisted(() => ({ outcome: undefined as unknown }));
 

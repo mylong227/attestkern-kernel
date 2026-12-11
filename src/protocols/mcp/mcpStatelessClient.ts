@@ -11,7 +11,7 @@ McpSubscriptionFilter,
 McpToolDescriptor
 } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
-import type { TaintAttestation } from '../../contracts/ports/security/contextTaint.ts';
+import type { TaintAttestation } from '../../contracts/ports/security/contextTaint/taintAttestation.ts';
 import type { RpcMessage, RpcNotification, RpcResponse } from '../../kernel/protocolsSupport.ts';
 import { jsonRpc, PendingRequests } from '../../kernel/protocolsSupport.ts';
 import { McpMrtrAnswers } from './mcpMrtrAnswers.ts';

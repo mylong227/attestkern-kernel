@@ -15,8 +15,8 @@
  *  - dispose() 停止定时器（回合结束时调用，防止定时器泄漏）。
  */
 
-import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
 import type { EventPersisterOptions } from "./eventPersister/eventPersisterOptions.ts";

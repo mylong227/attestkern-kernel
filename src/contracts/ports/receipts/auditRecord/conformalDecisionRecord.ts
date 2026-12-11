@@ -1,4 +1,4 @@
-import type { ToolEffectClass } from "../../security/contextTaint.ts";
+import type { ToolEffectClass } from '../../security/contextTaint/toolEffectClass.ts';
 import type { RiskFeatures } from "../../security/toolIntent.ts";
 
 /**

@@ -1,5 +1,5 @@
 import type { Candidate } from "../candidate.ts";
-import type { ArchivedCandidate } from "../candidateArchive.ts";
+import type { ArchivedCandidate } from './archivedCandidate.ts';
 
 /**
  * 候选档案端口（GEE Kernel ② expand 环）：按工况桶保留精英、冻结不删除、同工况复活。

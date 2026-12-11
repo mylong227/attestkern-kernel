@@ -20,7 +20,7 @@ import { AgentFactory } from '../../src/kernel/config/agentFactory.ts';
 import { IN_PROCESS_DERIVED_TOOL_NAMES, RECURSION_TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
 

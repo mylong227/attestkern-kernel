@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Candidate } from '../../src/contracts/ports/runtime/evolution.ts';
-import type { Skill } from '../../src/kernel/skill/skill.ts';
+import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 import { VerifiableReward } from '../../src/kernel/evolution/verifiableReward.ts';
 import {
   RlvrLoop,

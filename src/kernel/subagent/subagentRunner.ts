@@ -1,4 +1,4 @@
-import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
 import type { AgentResult } from '../core/agent.ts';
 import { Agent } from '../core/agent.ts';
 import { SubagentEventBridge } from './subagentEventBridge.ts';
@@ -11,7 +11,7 @@ import { Id } from '../util/id.ts';
 
 import type { SubagentRequest, SubagentResult } from './subagentTypes.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
-import type { DelegationToken } from '../../contracts/ports/runtime/delegation.ts';
+import type { DelegationToken } from '../../contracts/ports/runtime/delegation/delegationToken.ts';
 import { DelegationChain } from '../security/delegationChain.ts';
 
 /**

@@ -1,9 +1,9 @@
 import type { AttestRuntime } from "../../../contracts/ports/composition/attestRuntime.ts";
 import type { ResolvedConfig } from "../../../contracts/ports/config/resolvedConfig.ts";
-import type { StoragePort } from "../../../contracts/ports/memory/storage.ts";
+import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { ModelPort } from "../../../contracts/ports/model/model.ts";
 import type { EventPort } from "../../../contracts/ports/runtime/eventPort.ts";
-import type { RuntimeTelemetryPort } from "../../../contracts/ports/runtime/runtimeTelemetry.ts";
+import type { RuntimeTelemetryPort } from '../../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 import type { Agent } from "../../core/agent.ts";
 import type { ReceiptSigner } from "../../receipts/receiptChain.ts";
 import type { AttestKernelMcpHandle } from "./attestKernelMcpHandle.ts";

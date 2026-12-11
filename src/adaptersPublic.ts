@@ -3,7 +3,8 @@
  *
  * 仅再导出公开的 adapters 模块，内部实现细节不构成承诺。
  */
-export * from './kernel/adapters/approval/approvalRule.ts';
+export type { ApprovalRuleDecision } from './contracts/ports/approval/approvalRuleDecision.ts';
+export type { ApprovalRule } from './contracts/ports/approval/approvalRule.ts';
 export * from './kernel/adapters/approval/askApproval.ts';
 export * from './kernel/adapters/approval/autoApproval.ts';
 export * from './kernel/adapters/approval/builtinApprovalRules.ts';

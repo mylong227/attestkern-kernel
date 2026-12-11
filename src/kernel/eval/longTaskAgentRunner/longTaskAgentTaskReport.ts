@@ -1,5 +1,5 @@
 import type { AbSummary } from "../abMetrics.ts";
-import { type LongTaskRun } from "../longTaskCatalog.ts";
+import type { LongTaskRun } from '../longTaskCatalog/longTaskRun.ts';
 
 /** 单任务报告。 */
 export interface LongTaskAgentTaskReport {

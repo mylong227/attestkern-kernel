@@ -19,8 +19,10 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
-import type { ToolCall, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 
 /** 第一个调用成功（模拟 write_file 已落盘），第二个调用在执行中抛取消。 */
 class TwoCallToolPort implements ToolPort {

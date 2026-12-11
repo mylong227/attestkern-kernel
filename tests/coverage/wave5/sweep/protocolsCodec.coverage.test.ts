@@ -10,8 +10,8 @@ import { McpMrtrAnswers } from '../../../../src/protocols/mcp/mcpMrtrAnswers.ts'
 import { McpRequestStateCodec } from '../../../../src/protocols/mcp/mcpRequestStateCodec.ts';
 import { AgUiEventStream } from '../../../../src/protocols/agui/aguiEventStream.ts';
 import type { McpInputHandler, McpInputResponse } from '../../../../src/contracts/ports/mcp/mcpInputHandler.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { AgUiEvent } from '../../../../src/protocols/agui/aguiProtocol.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { AgUiEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiEvent.ts';
 
 const base64url = (text: string): string =>
   Buffer.from(text, 'utf8').toString('base64url');

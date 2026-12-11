@@ -20,7 +20,7 @@ import {
 import { SqliteStorage } from '../../../../src/kernel/adapters/storage/sqliteStorage.ts';
 import { SessionArchiveLayout } from '../../../../src/kernel/util/sessionArchiveLayout.ts';
 import type { FileAttachment } from '../../../../src/contracts/ports/model/fileAttachment.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */
 class TempDir {

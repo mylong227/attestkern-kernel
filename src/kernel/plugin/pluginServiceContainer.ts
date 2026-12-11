@@ -1,6 +1,7 @@
 import type { ContainerPort } from '../../contracts/ports/runtime/containerPort.ts';
 import type { ServiceKeyLike } from '../../contracts/ports/runtime/serviceKeyLike.ts';
-import type { ToolDefinition, ToolPort } from '../../contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolHandler } from '../../contracts/ports/tool/toolHandler.ts';
 import type { RegistrarToolPort } from "./pluginServiceContainer/registrarToolPort.ts";
 

@@ -1,6 +1,6 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import type { CompactionStateAuditResult } from "./compactionStateAudit/compactionStateAuditResult.ts";
 

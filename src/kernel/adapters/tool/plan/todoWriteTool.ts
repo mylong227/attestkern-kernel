@@ -1,13 +1,13 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts';
-import type { TodoItem, TodoPort, TodoStatus } from '../../../../contracts/ports/runtime/todo.ts';
-import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory.ts';
+import type { TodoItem } from '../../../../contracts/ports/runtime/todo/todoItem.ts';
+import type { TodoPort } from '../../../../contracts/ports/runtime/todo/todoPort.ts';
+import type { TodoStatus } from '../../../../contracts/ports/runtime/todo/todoStatus.ts';
+import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 
 const STATUSES: readonly TodoStatus[] = ['pending', 'in_progress', 'completed'];

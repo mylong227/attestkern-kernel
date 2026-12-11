@@ -1,4 +1,4 @@
-import type { KvPort } from '../../../contracts/ports/memory/kv.ts';
+import type { KvPort } from '../../../contracts/ports/memory/kv/kvPort.ts';
 
 /** 内存 KV 适配器：进程内 Map，不持久化（测试 / 默认）。 */
 export class MemoryKv implements KvPort {

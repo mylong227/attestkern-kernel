@@ -1,4 +1,4 @@
-import type { MaintenanceLimits } from "../../../contracts/ports/config/runtimeLimits.ts";
+import type { MaintenanceLimits } from '../../../contracts/ports/config/runtimeLimits/maintenanceLimits.ts';
 
 /** 巡检选项（全部可注入；缺省值见各类常量）。 */
 export interface MaintenanceOptions {

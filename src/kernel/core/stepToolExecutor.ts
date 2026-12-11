@@ -1,8 +1,10 @@
 import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
-import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
-import type { ToolCall, ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
+import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlowPort.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { EnforcementModeResolver, type EnforcementMode } from '../security/enforcementModeResolver.ts';
 import { ProvenanceTracker } from '../security/provenanceTracker.ts';
@@ -12,7 +14,7 @@ import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { ApprovalSuspendPolicy } from './approvalSuspendPolicy.ts';
 import { LockError } from '../util/concurrency/lockError.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { CancelledError } from './loop/cancelledError.ts';
 import { PoisonToolTracker } from './loop/poisonToolTracker.ts';
@@ -30,7 +32,7 @@ import { ToolResultRecorder, type ToolHookContext } from './loop/toolResultRecor
 import { ToolScheduler } from './loop/toolScheduler.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
 import { StepToolCapflow } from './stepToolCapflow.ts';
-import type { StepRunnerDeps } from './stepTypes.ts';
+import type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
 import { MUTATING_TOOLS, ToolGate } from './toolGate.ts';
 import { ToolResourceGate } from './toolResourceGate.ts';
 

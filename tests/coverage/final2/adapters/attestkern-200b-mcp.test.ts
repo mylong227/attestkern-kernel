@@ -8,8 +8,8 @@ import type { McpConnectionHandle } from '../../../../src/contracts/ports/mcp/mc
 import type { McpClientPort } from '../../../../src/contracts/ports/mcp/mcpClientPort.ts';
 import type { McpServerConfig } from '../../../../src/contracts/ports/mcp/mcpServerConfig.ts';
 import type { AttestRuntime } from '../../../../src/contracts/ports/composition/attestRuntime.ts';
-import type { ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 import { McpHttpAssembly } from '../../../../src/kernel/adapters/mcp/mcpHttpAssembly.ts';
 import { McpServersBridge } from '../../../../src/kernel/adapters/mcp/mcpServersBridge.ts';
 import { McpServeRunner } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';

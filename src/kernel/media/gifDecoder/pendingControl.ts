@@ -1,4 +1,4 @@
-import type { GifDisposalMethod } from "../gifTypes.ts";
+import type { GifDisposalMethod } from '../gifTypes/gifDisposalMethod.ts';
 
 /** 图形控制扩展携带的、作用于**下一个**图像块的帧属性。 */
 export interface PendingControl {

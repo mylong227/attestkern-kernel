@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { RetrievalHit } from '../../src/contracts/ports/retrieval/retrievalHit.ts';
-import type { RetrievalPort } from '../../src/contracts/ports/retrieval.ts';
-import type { BudgetDegradeSignal } from '../../src/contracts/ports/model/budgetDegrade.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { RetrievalPort } from '../../src/contracts/ports/retrieval/retrievalPort.ts';
+import type { BudgetDegradeSignal } from '../../src/contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { RETRIEVAL_SUPPLY_MARKER } from '../../src/contracts/ports/context/retrievalContextPort.ts';
 import {
   RetrievalContextSupply,

@@ -23,13 +23,13 @@ import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/pass
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { SelfVerifyPolicy } from '../../../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/model.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { SubagentPortSeed } from '../../../../src/contracts/ports/config/subagentPortSeed.ts';
 import type { ExtraTool } from '../../../../src/contracts/ports/tool/extraTool.ts';
-import type { LspPort } from '../../../../src/contracts/ports/tool/lsp.ts';
+import type { LspPort } from '../../../../src/contracts/ports/tool/lsp/lspPort.ts';
 import type { ToolDiscoveryPort } from '../../../../src/contracts/ports/tool/toolDiscoveryPort.ts';
-import type { RetrievalPort } from '../../../../src/contracts/ports/retrieval.ts';
-import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity.ts';
+import type { RetrievalPort } from '../../../../src/contracts/ports/retrieval/retrievalPort.ts';
+import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { ResolvedConfig } from '../../../../src/contracts/ports/config/resolvedConfig.ts';
 
 let root: string;

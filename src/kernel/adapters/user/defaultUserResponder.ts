@@ -1,4 +1,6 @@
-import type { AskAnswer, AskQuestion, UserResponder } from '../../../contracts/ports/runtime/userResponder.ts';
+import type { AskAnswer } from '../../../contracts/ports/runtime/userResponder/askAnswer.ts';
+import type { AskQuestion } from '../../../contracts/ports/runtime/userResponder/askQuestion.ts';
+import type { UserResponder } from '../../../contracts/ports/runtime/userResponder/userResponder.ts';
 
 /**
  * 无人值守/非交互式默认回答器（fail-soft）。

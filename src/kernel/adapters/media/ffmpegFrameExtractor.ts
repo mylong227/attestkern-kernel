@@ -1,9 +1,9 @@
-import type {
-FrameExtractionRequest,
-FrameExtractionResult,
-MediaFrameExtractor,
-} from '../../../contracts/ports/media/frameExtractor.ts';
-import type { MediaFrame, MediaKind, MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
+import type { FrameExtractionRequest } from '../../../contracts/ports/media/frameExtractor/frameExtractionRequest.ts';
+import type { FrameExtractionResult } from '../../../contracts/ports/media/frameExtractor/frameExtractionResult.ts';
+import type { MediaFrameExtractor } from '../../../contracts/ports/media/frameExtractor/mediaFrameExtractor.ts';
+import type { MediaFrame } from '../../../contracts/ports/media/mediaTypes/mediaFrame.ts';
+import type { MediaKind } from '../../../contracts/ports/media/mediaTypes/mediaKind.ts';
+import type { MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes/mediaProbeInfo.ts';
 import type { VideoFrameFormat } from '../../../contracts/ports/media/mediaTypes/videoFrameFormat.ts';
 import { MediaFrameBudget } from '../../media/frameEncoder.ts';
 import { ImageStreamSplitter } from '../../media/imageStreamSplitter.ts';

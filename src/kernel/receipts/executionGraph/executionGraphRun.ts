@@ -1,4 +1,4 @@
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 单个运行输入（构建图用）。 */
 export interface ExecutionGraphRun {

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { AgUiEventMapper } from '../../src/protocols/agui/aguiEventMapper.ts';
 
 const mapper = (): AgUiEventMapper => new AgUiEventMapper({ threadId: 't', runId: 'r' });

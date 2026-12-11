@@ -1,6 +1,6 @@
-import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
-import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad.ts';
-import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
+import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
+import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
+import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPort.ts';
 import type { ToolDiscoveryPort } from '../../contracts/ports/tool/toolDiscoveryPort.ts';
 import { CostBudget } from '../adapters/model/costBudget.ts';
 import { BrowserActTool } from '../adapters/tool/browser/browserActTool.ts';
@@ -14,7 +14,8 @@ import { ReadFileTool } from '../adapters/tool/fs/readFileTool.ts';
 import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
 import { WriteFileTool } from '../adapters/tool/fs/writeFileTool.ts';
 import { CheckpointTool } from '../adapters/tool/git/checkpointTool.ts';
-import { RecallTool, RememberTool } from '../adapters/tool/memory/longTermMemoryTools.ts';
+import { RecallTool } from '../adapters/tool/memory/recallTool.ts';
+import { RememberTool } from '../adapters/tool/memory/rememberTool.ts';
 import { MemoryDirectoryTool } from '../adapters/tool/memory/memoryDirectoryTool.ts';
 import { MemorySearchTool } from '../adapters/tool/memory/memorySearchTool.ts';
 import { ScratchpadTool } from '../adapters/tool/memory/scratchpadTool.ts';
@@ -23,8 +24,11 @@ import { SketchWriteTool } from '../adapters/tool/meta/sketchWriteTool.ts';
 import { SpillReadTool } from '../adapters/tool/meta/spillReadTool.ts';
 import { ToolSearchTool } from '../adapters/tool/meta/toolSearchTool.ts';
 import { AskUserTool } from '../adapters/tool/plan/askUserTool.ts';
-import { PlanPresentTool, PlanReadTool, PlanWriteTool } from '../adapters/tool/plan/planTool.ts';
-import { TodoReadTool, TodoWriteTool } from '../adapters/tool/plan/todoTool.ts';
+import { PlanPresentTool } from '../adapters/tool/plan/planPresentTool.ts';
+import { PlanReadTool } from '../adapters/tool/plan/planReadTool.ts';
+import { PlanWriteTool } from '../adapters/tool/plan/planWriteTool.ts';
+import { TodoReadTool } from '../adapters/tool/plan/todoReadTool.ts';
+import { TodoWriteTool } from '../adapters/tool/plan/todoWriteTool.ts';
 import { RegistryToolPort } from '../adapters/tool/registryToolPort.ts';
 import { BackgroundJobRegistry } from '../adapters/tool/shell/backgroundJobRegistry.ts';
 import { ShellCommandPolicy } from '../adapters/tool/shell/shellCommandPolicy.ts';
@@ -33,7 +37,7 @@ import { ShellJobTool } from '../adapters/tool/shell/shellJobTool.ts';
 import { ShellTool } from '../adapters/tool/shell/shellTool.ts';
 import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
 import { WebFetchTool } from '../adapters/tool/web/webFetchTool.ts';
-import { WebSearchProviders } from '../adapters/tool/web/webSearchProviders.ts';
+import { WebSearchProviders } from '../adapters/tool/web/webSearchProviders/webSearchProviders.ts';
 import { GitWorkspaceSnapshot } from '../adapters/workspace/gitWorkspaceSnapshot.ts';
 import { CheckpointManager } from '../core/checkpointManager.ts';
 import { eventFactory } from '../core/eventFactory.ts';
@@ -43,32 +47,30 @@ import { FairSessionScheduler } from '../util/concurrency/fairSessionScheduler.t
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 // web_search 仅当通过 extraTools 注入 search 实现时才注册，默认不暴露未配置的搜索工具，避免模型反复调用导致批量失败。
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
-import type { DecisionEngine } from '../../contracts/ports/decision/decisionEngine.ts';
-import type { DecisionTracePort } from '../../contracts/ports/decision/decisionTrace.ts';
-import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
-import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
+import type { DecisionEngine } from '../../contracts/ports/decision/decisionEngine/decisionEngine.ts';
+import type { DecisionTracePort } from '../../contracts/ports/decision/decisionTrace/decisionTracePort.ts';
+import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
+import type { PlanPort } from '../../contracts/ports/runtime/plan/planPort.ts';
 import type { TestCommandRunner } from '../../contracts/ports/runtime/testCommandRunner.ts';
-import type { TodoPort } from '../../contracts/ports/runtime/todo.ts';
-import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
+import type { TodoPort } from '../../contracts/ports/runtime/todo/todoPort.ts';
+import type { UserResponder } from '../../contracts/ports/runtime/userResponder/userResponder.ts';
 import type { ExtraTool } from '../../contracts/ports/tool/extraTool.ts';
-import type { LspPort } from '../../contracts/ports/tool/lsp.ts';
-import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
+import type { LspPort } from '../../contracts/ports/tool/lsp/lspPort.ts';
+import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
 import type { WorkerRegistryPort } from '../../contracts/ports/worker/workerRegistryPort.ts';
 import { FailureReflectionStore } from '../adapters/memory/failureReflectionStore.ts';
 import { ProcessRewardStore } from '../adapters/memory/processRewardStore.ts';
 import { WorkflowMemoryStore } from '../adapters/memory/workflowMemoryStore.ts';
 import { CodeExecutorTool } from '../adapters/tool/code/codeExecutorTool.ts';
 import { PatchCandidatesTool } from '../adapters/tool/fs/patchCandidatesTool.ts';
-import {
-LspCodeActionTool,
-LspDiagnosticsTool,
-LspDocumentSymbolsTool,
-LspFindReferencesTool,
-LspGoToDefinitionTool,
-LspHoverTool,
-LspStatusTool,
-LspWorkspaceSymbolsTool,
-} from '../adapters/tool/lsp/lspTools.ts';
+import { LspCodeActionTool } from '../adapters/tool/lsp/lspCodeActionTool.ts';
+import { LspDiagnosticsTool } from '../adapters/tool/lsp/lspDiagnosticsTool.ts';
+import { LspDocumentSymbolsTool } from '../adapters/tool/lsp/lspDocumentSymbolsTool.ts';
+import { LspFindReferencesTool } from '../adapters/tool/lsp/lspFindReferencesTool.ts';
+import { LspGoToDefinitionTool } from '../adapters/tool/lsp/lspGoToDefinitionTool.ts';
+import { LspHoverTool } from '../adapters/tool/lsp/lspHoverTool.ts';
+import { LspStatusTool } from '../adapters/tool/lsp/lspStatusTool.ts';
+import { LspWorkspaceSymbolsTool } from '../adapters/tool/lsp/lspWorkspaceSymbolsTool.ts';
 import { ViewImageTool } from '../adapters/tool/media/viewImageTool.ts';
 import { ViewMediaTool } from '../adapters/tool/media/viewMediaTool.ts';
 import { WorkflowMemoryTool } from '../adapters/tool/memory/workflowMemoryTool.ts';

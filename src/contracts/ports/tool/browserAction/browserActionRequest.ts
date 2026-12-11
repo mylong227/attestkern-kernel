@@ -1,4 +1,4 @@
-import type { BrowserActionKind } from "../browserAction.ts";
+import type { BrowserActionKind } from './browserActionKind.ts';
 
 /** 一次浏览器动作请求（参数由工具层校验/夹紧）。 */
 export interface BrowserActionRequest {

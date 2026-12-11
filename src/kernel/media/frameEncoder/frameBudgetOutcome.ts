@@ -1,4 +1,4 @@
-import type { MediaFrame } from "../../../contracts/ports/media/mediaTypes.ts";
+import type { MediaFrame } from '../../../contracts/ports/media/mediaTypes/mediaFrame.ts';
 
 /** 总字节预算裁剪的结果。 */
 export interface FrameBudgetOutcome {

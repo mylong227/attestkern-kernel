@@ -16,13 +16,16 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval.ts';
+import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
 import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
-import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { EventPort } from '../../src/contracts/ports/runtime/eventPort.ts';
 import type { RepoMapContextEnginePort } from '../../src/contracts/ports/context/repoMapContextEnginePort.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
-import type { ToolCall, ToolDefinition, ToolResult, ToolPort } from '../../src/contracts/ports/tool/tool.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { StepRunner } from '../../src/kernel/core/stepRunner.ts';

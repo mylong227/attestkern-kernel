@@ -1,6 +1,6 @@
 import type { CapabilityRecord } from "../../capability/capabilityRecord.ts";
 import type { IsolationLevel } from "../../capability/isolationLevel.ts";
-import type { IsolationPayload } from "../isolation.ts";
+import type { IsolationPayload } from './isolationPayload.ts';
 
 /** 隔离执行请求。 */
 export interface IsolationRequest<T> {

@@ -1,4 +1,4 @@
-import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory.ts';
+import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import type { ScoredFact } from "./timeDecay/scoredFact.ts";
 
 /**

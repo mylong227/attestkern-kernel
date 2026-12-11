@@ -20,12 +20,10 @@
  * （Xenova 镜像无 ONNX 权重，404），见底部说明。
  */
 import type { FeatureExtractionPipeline } from '@huggingface/transformers';
-import type {
-Embedding,
-EmbeddingPort,
-EmbeddingPreloadOutcome,
-EmbedOptions,
-} from '../../../contracts/ports/model/embedding.ts';
+import type { Embedding } from '../../../contracts/ports/model/embedding/embedding.ts';
+import type { EmbeddingPort } from '../../../contracts/ports/model/embedding/embeddingPort.ts';
+import type { EmbeddingPreloadOutcome } from '../../../contracts/ports/model/embedding/embeddingPreloadOutcome.ts';
+import type { EmbedOptions } from '../../../contracts/ports/model/embedding/embedOptions.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';

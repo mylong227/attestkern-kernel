@@ -1,5 +1,5 @@
 import { CheckpointRollbackJournal } from '../../src/kernel/core/checkpointRollbackJournal.ts';
-import type { WorkspaceSnapshotPort } from '../../src/contracts/ports/tool/workspaceSnapshot.ts';
+import type { WorkspaceSnapshotPort } from '../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -10,7 +10,7 @@ import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts'
 import { EncryptedStorage } from '../../src/kernel/adapters/storage/encryptedStorage.ts';
 import { AesGcmTextCodec } from '../../src/kernel/adapters/memory/aesGcmTextCodec.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const event = (id: string, seq: number): SessionEvent => ({
   id, seq, sessionId: 'private', timestamp: '2026-11-25T00:00:00Z',

@@ -1,9 +1,7 @@
 import { createRequire } from 'node:module';
-import type {
-BrowserActionPort,
-BrowserActionRequest,
-BrowserActionResult,
-} from '../../../contracts/ports/tool/browserAction.ts';
+import type { BrowserActionPort } from '../../../contracts/ports/tool/browserAction/browserActionPort.ts';
+import type { BrowserActionRequest } from '../../../contracts/ports/tool/browserAction/browserActionRequest.ts';
+import type { BrowserActionResult } from '../../../contracts/ports/tool/browserAction/browserActionResult.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { ImageProbe } from '../../util/imageProbe.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';

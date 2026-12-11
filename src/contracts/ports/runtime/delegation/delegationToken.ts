@@ -1,4 +1,4 @@
-import type { DelegationAuthority } from "../delegation.ts";
+import type { DelegationAuthority } from './delegationAuthority.ts';
 import type { DelegationSignature } from "./delegationSignature.ts";
 
 /** 一条委托令牌。 */

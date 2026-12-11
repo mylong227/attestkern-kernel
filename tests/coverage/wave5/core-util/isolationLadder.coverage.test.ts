@@ -18,7 +18,7 @@ import { test } from 'vitest';
 
 import { IsolationLadder } from '../../../../src/kernel/adapters/isolation/isolationLadder.ts';
 import type { CapabilityRecord, IsolationLevel } from '../../../../src/contracts/ports/capability.ts';
-import type { IsolationResult } from '../../../../src/contracts/ports/runtime/isolation.ts';
+import type { IsolationResult } from '../../../../src/contracts/ports/runtime/isolation/isolationResult.ts';
 
 /** 造一条资产记录（隔离档可指定）。 */
 const assetAt = (isolation: IsolationLevel): CapabilityRecord => ({

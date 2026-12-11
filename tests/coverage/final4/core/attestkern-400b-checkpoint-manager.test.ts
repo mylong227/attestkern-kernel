@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test, vi } from 'vitest';
 
-import type { WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot.ts';
+import type { WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { CheckpointManager } from '../../../../src/kernel/core/checkpointManager.ts';
 

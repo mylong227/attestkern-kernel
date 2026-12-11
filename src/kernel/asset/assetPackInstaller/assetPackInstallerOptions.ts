@@ -3,8 +3,9 @@ import type { CapabilityRegistryPort } from "../../../contracts/ports/capability
 import type { CapabilitySchemaRegistryPort } from "../../../contracts/ports/capability/capabilitySchemaRegistryPort.ts";
 import { type IsolationLevel } from "../../../contracts/ports/capability/isolationLevel.ts";
 import { type TrustTier } from "../../../contracts/ports/capability/trustTier.ts";
-import type { PromotionLedgerPort } from "../../../contracts/ports/runtime/evolution/promotionLedger.ts";
-import type { IsolationPayload, IsolationPort } from "../../../contracts/ports/runtime/isolation.ts";
+import type { PromotionLedgerPort } from '../../../contracts/ports/runtime/evolution/promotionLedger/promotionLedgerPort.ts';
+import type { IsolationPayload } from '../../../contracts/ports/runtime/isolation/isolationPayload.ts';
+import type { IsolationPort } from '../../../contracts/ports/runtime/isolation/isolationPort.ts';
 import { type PublisherTrust } from "../assetPackCodec.ts";
 
 /** 装配项。 */

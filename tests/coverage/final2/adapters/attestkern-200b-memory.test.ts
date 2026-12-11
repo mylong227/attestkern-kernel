@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, vi } from 'vitest';
 
-import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
+import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { AesGcmTextCodec } from '../../../../src/kernel/adapters/memory/aesGcmTextCodec.ts';
 import { FailureReflectionStore } from '../../../../src/kernel/adapters/memory/failureReflectionStore.ts';

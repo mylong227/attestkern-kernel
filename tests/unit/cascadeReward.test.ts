@@ -23,7 +23,7 @@ import {
 import type { RewardVerdict } from '../../src/kernel/evolution/rewardCoverageMeter.ts';
 import type { CodeCandidate } from '../../src/kernel/evolution/rlvrLoop.ts';
 import type { ModelPort } from '../../src/contracts/ports/model/model.ts';
-import type { Skill } from '../../src/kernel/skill/skill.ts';
+import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 import { MoireComposer } from '../../src/kernel/skill/moireComposer.ts';
 
 /** 语法合法的候选代码（`node --check` 必绿）。 */

@@ -9,7 +9,7 @@ import { test } from 'vitest';
 
 import { ToolTargets } from '../../src/kernel/core/toolTargets.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const callOf = (name: string, args: Record<string, unknown>): ToolCall => ({
   id: 'c1',

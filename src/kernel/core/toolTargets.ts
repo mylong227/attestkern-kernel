@@ -1,6 +1,6 @@
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { TOOL_TARGET_ARGUMENTS } from '../../contracts/ports/tool/toolTargetArguments.ts';
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import { UnifiedDiffTargets } from '../util/unifiedDiffTargets.ts';
 
 /**

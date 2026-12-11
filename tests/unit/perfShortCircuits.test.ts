@@ -14,7 +14,7 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { StepContextBuilder } from '../../src/kernel/core/stepContextBuilder.ts';
 import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import type { SessionEvent } from '../../src/index.ts';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
 import { CompactionStateCodec } from '../../src/kernel/context/compactionStateCodec.ts';

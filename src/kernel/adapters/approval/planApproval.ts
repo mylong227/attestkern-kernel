@@ -1,8 +1,6 @@
-import type {
-ApprovalDecision,
-ApprovalPort,
-ApprovalRequest,
-} from '../../../contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision } from '../../../contracts/ports/runtime/approval/approvalDecision.ts';
+import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../../contracts/ports/runtime/approval/approvalRequest.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import type { PlanApprovalOptions } from "./planApproval/planApprovalOptions.ts";
 

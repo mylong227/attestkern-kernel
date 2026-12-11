@@ -1,5 +1,5 @@
 import type { TextCodec } from '../textCodec.ts';
-import type { SessionEvent } from "../../runtime/event.ts";
+import type { SessionEvent } from '../../runtime/event/sessionEvent.ts';
 
 /**
  * 存储端口：会话事件持久化的统一插口（可换后端：内存/文件/SQLite/云）。

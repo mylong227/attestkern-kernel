@@ -1,12 +1,12 @@
 import type { AttestConfig } from "../../../contracts/ports/config/attestConfig.ts";
 import type { ProviderPresetConfig } from "../../../contracts/ports/config/providerPresetConfig.ts";
 import type { McpServerConfig } from "../../../contracts/ports/mcp/mcpServerConfig.ts";
-import type { StoragePort } from "../../../contracts/ports/memory/storage.ts";
+import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { ModelPort } from "../../../contracts/ports/model/model.ts";
-import type { ApprovalPort } from "../../../contracts/ports/runtime/approval.ts";
-import type { RuntimeTelemetryPort } from "../../../contracts/ports/runtime/runtimeTelemetry.ts";
-import type { SandboxPort } from "../../../contracts/ports/runtime/sandbox.ts";
-import type { AttestKernelWorkbenchOptions } from "../attestKernelTypes.ts";
+import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/approvalPort.ts';
+import type { RuntimeTelemetryPort } from '../../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
+import type { AttestKernelWorkbenchOptions } from './attestKernelWorkbenchOptions.ts';
 import type { AttestKernelMcpOptions } from "./attestKernelMcpOptions.ts";
 import type { AttestKernelMcpServeOptions } from "./attestKernelMcpServeOptions.ts";
 import type { AttestKernelReceiptOptions } from "./attestKernelReceiptOptions.ts";

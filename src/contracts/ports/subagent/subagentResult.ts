@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../runtime/event.ts';
+import type { SessionEvent } from '../runtime/event/sessionEvent.ts';
 import type { VerificationState } from '../runtime/completionGate/verificationState.ts';
 
 /**

@@ -13,12 +13,12 @@ import { afterAll, test } from 'vitest';
 
 import { McpSecretGuard } from '../../../../src/protocols/mcp/mcpSecretGuard.ts';
 import { ExecutionGraphs } from '../../../../src/kernel/receipts/executionGraph/executionGraphs.ts';
-import { ExecutionCertificates } from '../../../../src/kernel/receipts/executionCertificate.ts';
+import { ExecutionCertificates } from '../../../../src/kernel/receipts/executionCertificate/executionCertificates.ts';
 import { DisclosurePacks } from '../../../../src/kernel/receipts/disclosurePack/disclosurePacks.ts';
 import { EventMerkle } from '../../../../src/kernel/receipts/eventMerkle.ts';
 import { WorkbenchServer } from '../../../../src/kernel/workbench/workbenchServer.ts';
 import { MemoryStorage } from '../../../../src/index.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ExecutionGraph } from '../../../../src/contracts/ports/receipts/executionGraph.ts';
 import type { DisclosurePack } from '../../../../src/contracts/ports/receipts/disclosurePack.ts';
 import type { ExecutionCertificate } from '../../../../src/contracts/ports/receipts/executionCertificate.ts';

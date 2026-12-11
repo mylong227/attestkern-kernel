@@ -13,8 +13,8 @@ McpInputRequiredDecision,
 McpInputRequiredPort,
 } from '../../contracts/ports/mcp/mcpInputRequiredPort.ts';
 import type { McpInputRequests } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { McpApprovalInputHandlerOptions } from "./mcpApprovalInputHandler/mcpApprovalInputHandlerOptions.ts";
 import { McpElicitation } from './mcpElicitation.ts';
 export type { McpApprovalInputHandlerOptions } from "./mcpApprovalInputHandler/mcpApprovalInputHandlerOptions.ts";

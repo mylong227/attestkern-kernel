@@ -1,7 +1,7 @@
 import type { ModelPort, ModelToolSpec } from '../../../contracts/ports/model/model.ts';
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
-import { ReportTexts } from '../../util/reportTexts.ts';
+import { ReportTexts } from '../../util/reportTexts/reportTexts.ts';
 import type { ModelProbeOutcome } from "./modelCapabilityProbe/modelProbeOutcome.ts";
 
 /**

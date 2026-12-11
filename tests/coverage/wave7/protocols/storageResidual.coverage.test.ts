@@ -7,8 +7,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
 import type { TextCodec } from '../../../../src/contracts/ports/memory/textCodec.ts';
 import { EncryptedStorage } from '../../../../src/kernel/adapters/storage/encryptedStorage.ts';
 import { SqliteStorage } from '../../../../src/kernel/adapters/storage/sqliteStorage.ts';

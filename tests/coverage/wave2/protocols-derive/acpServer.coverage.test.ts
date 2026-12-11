@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
 import type { RpcMessage, RpcRequest, RpcResponse } from '../../../../src/kernel/protocolsSupport.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { AcpSessionOptions, AcpSessionRuntime } from '../../../../src/protocols/acp/agentAcpSession.ts';
 import type { AcpRunResult } from '../../../../src/protocols/acp/agentAcpSession.ts';
 import type { AcpAuthIdentity, AcpAuthMethod } from '../../../../src/protocols/acp/acpProtocol.ts';

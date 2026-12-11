@@ -19,7 +19,7 @@ import { afterEach, test } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ModelShortcutResolver } from '../../src/kernel/bootstrap/modelShortcut.ts';
+import { ModelShortcutResolver } from '../../src/kernel/bootstrap/modelShortcut/modelShortcutResolver.ts';
 import { providerPresets } from '../../src/kernel/config/providerPresets.ts';
 import { OpenAiCompatibleModel } from '../../src/kernel/adapters/model/openAiCompatibleModel.ts';
 import { AnthropicModel } from '../../src/kernel/adapters/model/anthropicModel.ts';

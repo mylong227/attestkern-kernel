@@ -36,12 +36,12 @@ import { WorkflowRunLog } from '../../../../src/kernel/autonomy/workflowRunLog.t
 import { CANCELLED_BY_PARENT_MESSAGE } from '../../../../src/kernel/subagent/subagentTypes.ts';
 import { eventFactory } from '../../../../src/kernel/core/eventFactory.ts';
 import type { AgentPort } from '../../../../src/contracts/ports/runtime/agent/agentPort.ts';
-import type { AgentResult } from '../../../../src/contracts/ports/runtime/agent.ts';
+import type { AgentResult } from '../../../../src/contracts/ports/runtime/agent/agentResult.ts';
 import type { GoalChecker } from '../../../../src/kernel/autonomy/goalChecker.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/workflowStep.ts';
 import type { WorkflowStepBinding } from '../../../../src/contracts/ports/autonomy/workflowStepBinding.ts';
-import type { WorkflowDef } from '../../../../src/kernel/autonomy/workflowTypes.ts';
+import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 import type { RunContext } from '../../../../src/kernel/autonomy/workflowRunner/runContext.ts';
 import type { WorkflowRunReplay } from '../../../../src/kernel/autonomy/workflowRunLog.ts';
 

@@ -26,7 +26,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import type { SandboxPort } from '../../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxPort } from '../../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../../src/contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../src/contracts/ports/runtime/testRunOutcome.ts';
 import { LongHorizonProtocol } from '../../../src/kernel/context/longHorizonProtocol.ts';

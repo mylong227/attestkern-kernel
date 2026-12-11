@@ -1,4 +1,4 @@
-import type { SourceCapability } from "../capflow.ts";
+import type { SourceCapability } from './sourceCapability.ts';
 import type { CapFlowAction } from "./capFlowAction.ts";
 
 /** 一条声明式规则：来源能力命中 + sink 工具命中 ⇒ 动作。 */

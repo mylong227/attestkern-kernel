@@ -7,8 +7,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import type { EventType } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { EventType } from '../../../../src/contracts/ports/runtime/event/eventType.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 import { AcpEventMapper } from '../../../../src/protocols/acp/acpEventMapper.ts';
 

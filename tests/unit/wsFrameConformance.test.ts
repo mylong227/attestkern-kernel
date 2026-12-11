@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { Duplex } from 'node:stream';
 import { randomBytes } from 'node:crypto';
 
-import { WsConnection } from '../../src/kernel/transport/wsConnection.ts';
+import { WsConnection } from '../../src/kernel/transport/wsConnection/wsConnection.ts';
 import { WsFrameCodec } from '../../src/kernel/transport/wsFrameCodec.ts';
 
 /** 假 socket：`inbound` 喂原始字节（可读侧），`written` 收集本端写出的字节（可写侧）。 */

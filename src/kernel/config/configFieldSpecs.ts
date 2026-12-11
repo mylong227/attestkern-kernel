@@ -1,4 +1,4 @@
-import { MODEL_ADAPTER_IDS } from '../../contracts/ports/model/modelAdapterId.ts';
+import { MODEL_ADAPTER_IDS } from '../../contracts/ports/model/modelAdapterId/modelAdapterIds.ts';
 import { REASONING_EFFORTS } from '../../contracts/ports/model/reasoningEffort.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
 

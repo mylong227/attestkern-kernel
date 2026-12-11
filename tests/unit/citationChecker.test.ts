@@ -21,7 +21,7 @@ import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import type { TurnOutcome } from '../../src/kernel/core/turnRunner.ts';
 import type { StepRunner } from '../../src/kernel/core/stepRunner.ts';
-import type { StepOutcome } from '../../src/kernel/core/stepTypes.ts';
+import type { StepOutcome } from '../../src/kernel/core/stepTypes/stepOutcome.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { TOOL_NAMES, FILE_WRITE_TOOL_NAMES, MUTATING_TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 

@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { WebSearchTool } from '../../../../src/kernel/adapters/tool/web/webSearchTool.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import type { WebSearchProvider, WebSearchResult } from '../../../../src/contracts/ports/tool/webSearchProvider.ts';
 
 const context: ToolContext = { sessionId: 'sess-search', workspaceRoot: process.cwd() };

@@ -10,7 +10,7 @@ import { createServer, request as httpRequest, type IncomingMessage, type Server
 import { test } from 'vitest';
 
 import type { ParsedHttpBody } from '../../../../src/protocols/mcp/mcpHttpServer/parsedHttpBody.ts';
-import type { NormalizedHttpConfig } from '../../../../src/protocols/mcp/mcpHttpSupport.ts';
+import type { NormalizedHttpConfig } from '../../../../src/protocols/mcp/mcpHttpSupport/normalizedHttpConfig.ts';
 import { McpHttpBodyReader } from '../../../../src/protocols/mcp/mcpHttpBodyReader.ts';
 
 /** 捕获到的错误响应。 */

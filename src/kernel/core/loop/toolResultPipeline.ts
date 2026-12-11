@@ -1,8 +1,8 @@
 import type { AttachmentSpillPort } from '../../../contracts/ports/context/attachmentSpillPort.ts';
 import type { ToolResultSpillerPort } from '../../../contracts/ports/context/toolResultSpillerPort.ts';
 import type { FileAttachment } from '../../../contracts/ports/model/model.ts';
-import type { SupervisorPort } from '../../../contracts/ports/runtime/supervisor.ts';
-import type { ToolResult } from '../../../contracts/ports/tool/tool.ts';
+import type { SupervisorPort } from '../../../contracts/ports/runtime/supervisor/supervisorPort.ts';
+import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolResultBudgetMeter } from '../../observability/toolResultBudgetMeter.ts';
 import {
 EnforcementModeResolver,
@@ -14,7 +14,7 @@ import type { ContentTrustTier } from '../../security/toolOutputTrust.ts';
 import { ToolOutputTrust } from '../../security/toolOutputTrust.ts';
 import { SupervisorHealthSignal } from '../../supervisor/supervisorHealthSignal.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
 import { SecretRedactor } from '../../util/secretRedactor.ts';
 import type { ToolResultPipelineOptions } from "./toolResultPipeline/toolResultPipelineOptions.ts";

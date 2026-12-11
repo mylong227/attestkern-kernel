@@ -1,27 +1,25 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { SecretRedactor } from '../../kernel/protocolsSupport.ts';
 import { AgUiActivityMapper } from './aguiActivityMapper.ts';
 import type { AgUiEventMapperOptions } from "./aguiEventMapper/agUiEventMapperOptions.ts";
 import { AgUiJsonPatch } from './aguiJsonPatch.ts';
-import type {
-AgUiEvent,
-AgUiMessagesSnapshotEvent,
-AgUiReasoningContentEvent,
-AgUiReasoningEndEvent,
-AgUiReasoningStartEvent,
-AgUiRunErrorEvent,
-AgUiRunFinishedEvent,
-AgUiRunStartedEvent,
-AgUiStepFinishedEvent,
-AgUiStepStartedEvent,
-AgUiTextMessageContentEvent,
-AgUiTextMessageEndEvent,
-AgUiTextMessageStartEvent,
-AgUiToolCallArgsEvent,
-AgUiToolCallEndEvent,
-AgUiToolCallResultEvent,
-AgUiToolCallStartEvent,
-} from './aguiProtocol.ts';
+import type { AgUiEvent } from './aguiProtocol/agUiEvent.ts';
+import type { AgUiMessagesSnapshotEvent } from './aguiProtocol/agUiMessagesSnapshotEvent.ts';
+import type { AgUiReasoningContentEvent } from './aguiProtocol/agUiReasoningContentEvent.ts';
+import type { AgUiReasoningEndEvent } from './aguiProtocol/agUiReasoningEndEvent.ts';
+import type { AgUiReasoningStartEvent } from './aguiProtocol/agUiReasoningStartEvent.ts';
+import type { AgUiRunErrorEvent } from './aguiProtocol/agUiRunErrorEvent.ts';
+import type { AgUiRunFinishedEvent } from './aguiProtocol/agUiRunFinishedEvent.ts';
+import type { AgUiRunStartedEvent } from './aguiProtocol/agUiRunStartedEvent.ts';
+import type { AgUiStepFinishedEvent } from './aguiProtocol/agUiStepFinishedEvent.ts';
+import type { AgUiStepStartedEvent } from './aguiProtocol/agUiStepStartedEvent.ts';
+import type { AgUiTextMessageContentEvent } from './aguiProtocol/agUiTextMessageContentEvent.ts';
+import type { AgUiTextMessageEndEvent } from './aguiProtocol/agUiTextMessageEndEvent.ts';
+import type { AgUiTextMessageStartEvent } from './aguiProtocol/agUiTextMessageStartEvent.ts';
+import type { AgUiToolCallArgsEvent } from './aguiProtocol/agUiToolCallArgsEvent.ts';
+import type { AgUiToolCallEndEvent } from './aguiProtocol/agUiToolCallEndEvent.ts';
+import type { AgUiToolCallResultEvent } from './aguiProtocol/agUiToolCallResultEvent.ts';
+import type { AgUiToolCallStartEvent } from './aguiProtocol/agUiToolCallStartEvent.ts';
 import { AgUiStateMapper } from './aguiStateMapper.ts';
 export type { AgUiEventMapperOptions } from "./aguiEventMapper/agUiEventMapperOptions.ts";
 

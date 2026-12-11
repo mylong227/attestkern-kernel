@@ -10,13 +10,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import type {
-  FrameExtractionRequest,
-  FrameExtractionResult,
-  MediaFrameExtractor,
-} from '../../../../src/contracts/ports/media/frameExtractor.ts';
-import type { MediaFrame } from '../../../../src/contracts/ports/media/mediaTypes.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { FrameExtractionRequest } from '../../../../src/contracts/ports/media/frameExtractor/frameExtractionRequest.ts';
+import type { FrameExtractionResult } from '../../../../src/contracts/ports/media/frameExtractor/frameExtractionResult.ts';
+import type { MediaFrameExtractor } from '../../../../src/contracts/ports/media/frameExtractor/mediaFrameExtractor.ts';
+import type { MediaFrame } from '../../../../src/contracts/ports/media/mediaTypes/mediaFrame.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import { ViewMediaTool } from '../../../../src/kernel/adapters/tool/media/viewMediaTool.ts';
 import { MediaConfigResolver } from '../../../../src/kernel/config/mediaConfigResolver.ts';
 import { PngEncoder } from '../../../../src/kernel/media/pngEncoder.ts';

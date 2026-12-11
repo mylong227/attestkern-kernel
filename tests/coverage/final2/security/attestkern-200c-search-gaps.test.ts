@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 import { Bm25Index } from '../../../../src/kernel/search/bm25Index.ts';
 import { ToolIndex } from '../../../../src/kernel/search/toolIndex.ts';
-import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 
 /** 造一个最小工具定义。 */
 const toolOf = (name: string, description: string, properties: Record<string, unknown>): ToolDefinition => {

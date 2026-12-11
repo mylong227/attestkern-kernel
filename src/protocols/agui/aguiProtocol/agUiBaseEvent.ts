@@ -1,4 +1,4 @@
-import type { AgUiEventType } from "../aguiProtocol.ts";
+import type { AgUiEventType } from './agUiEventType.ts';
 
 /** 所有事件的公共字段。 */
 export interface AgUiBaseEvent {

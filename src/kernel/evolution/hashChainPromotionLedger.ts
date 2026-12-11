@@ -34,7 +34,7 @@ PromotionLedgerVerifyReport,
 PromotionRecord,
 SkillRestorePlan,
 } from '../../contracts/ports/runtime/evolution.ts';
-import type { Skill } from '../skill/skill.ts';
+import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { DigestEquals } from '../util/digestEquals.ts';
 import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
 import { HashChain } from '../util/hashChain.ts';

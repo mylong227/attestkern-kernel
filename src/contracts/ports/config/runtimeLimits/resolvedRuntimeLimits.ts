@@ -1,4 +1,4 @@
-import type { HttpLimits } from "../runtimeLimits.ts";
+import type { HttpLimits } from './httpLimits.ts';
 import type { BrowserLimits } from "./browserLimits.ts";
 import type { LspLimits } from "./lspLimits.ts";
 import type { MaintenanceLimits } from "./maintenanceLimits.ts";

@@ -1,16 +1,18 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { AuditPack } from "../../../contracts/ports/receipts/auditPack.ts";
-import type { SignedReceiptSummary } from "../../../contracts/ports/receipts/receiptSummary.ts";
-import { JoseReceiptSigner } from "../../receipts/anchors/joseSigner.ts";
-import { AuditPacks } from "../../receipts/auditPack.ts";
+import type { SignedReceiptSummary } from '../../../contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
+import { JoseReceiptSigner } from '../../receipts/anchors/joseSigner/joseReceiptSigner.ts';
+import { AuditPacks } from '../../receipts/auditPack/auditPacks.ts';
 import type { ReceiptSigner } from "../../receipts/receiptChain.ts";
 import { ReceiptChain } from "../../receipts/receiptChain.ts";
-import { ActionReceiptRecorder } from "../attestKernelEventPorts.ts";
+import { ActionReceiptRecorder } from '../attestKernelEventPorts/actionReceiptRecorder.ts';
 import type { ReceiptsBundle } from "../attestKernelReceipts/receiptsBundle.ts";
 import { AttestKernelSupport } from "../attestKernelSupport.ts";
-import type { AttestKernelReceiptBundle, AttestKernelReceiptOptions, AttestKernelReceiptsHandle } from "../attestKernelTypes.ts";
-import { ReceiptStore } from "../receiptPersistence.ts";
+import type { AttestKernelReceiptBundle } from '../attestKernelTypes/attestKernelReceiptBundle.ts';
+import type { AttestKernelReceiptOptions } from '../attestKernelTypes/attestKernelReceiptOptions.ts';
+import type { AttestKernelReceiptsHandle } from '../attestKernelTypes/attestKernelReceiptsHandle.ts';
+import { ReceiptStore } from '../receiptPersistence/receiptStore.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**

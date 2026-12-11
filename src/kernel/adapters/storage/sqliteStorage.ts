@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import type { DatabaseSync } from 'node:sqlite';
-import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AsyncFileLock } from '../../util/concurrency/asyncFileLock.ts';
 import { AsyncOperationQueue } from '../../util/concurrency/asyncOperationQueue.ts';
 import { log } from '../../util/logger.ts';

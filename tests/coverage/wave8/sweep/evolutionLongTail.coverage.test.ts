@@ -26,8 +26,8 @@ import type {
 } from '../../../../src/contracts/ports/runtime/evolution.ts';
 import type { CoverageMeter, CoverageSnapshot } from '../../../../src/kernel/evolution/rewardCoverageMeter.ts';
 import type { CoverageReportSurface } from '../../../../src/kernel/evolution/rewardCoverageMeter/coverageReportSurface.ts';
-import type { CandidateArchivePort } from '../../../../src/contracts/ports/runtime/evolution/candidateArchive.ts';
-import type { ArchivedCandidate } from '../../../../src/contracts/ports/runtime/evolution/candidateArchive.ts';
+import type { CandidateArchivePort } from '../../../../src/contracts/ports/runtime/evolution/candidateArchive/candidateArchivePort.ts';
+import type { ArchivedCandidate } from '../../../../src/contracts/ports/runtime/evolution/candidateArchive/archivedCandidate.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/model.ts';
 
 /** 造最小候选。 */

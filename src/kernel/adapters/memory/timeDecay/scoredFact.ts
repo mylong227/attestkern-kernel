@@ -1,4 +1,4 @@
-import type { MemoryFact } from "../../../../contracts/ports/memory/longTermMemory.ts";
+import type { MemoryFact } from '../../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 
 /** 带原始相关性分值的记忆事实（时间衰减前）。 */
 export interface ScoredFact {

@@ -14,7 +14,8 @@ import { SubagentTool } from '../../../../src/kernel/adapters/tool/workflow/suba
 import type { SubagentOrchestrator } from '../../../../src/kernel/subagent/subagentOrchestrator.ts';
 import type { SubagentRequest } from '../../../../src/kernel/subagent/subagentTypes.ts';
 import type { SubagentResult } from '../../../../src/contracts/ports/subagent/subagentResult.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 /** 记录请求并回放预置结果的编排器桩。 */
 class FakeOrchestrator {

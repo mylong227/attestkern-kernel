@@ -4,7 +4,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 
-import type { Skill } from '../../src/kernel/skill/skill.ts';
+import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 import { MoireComposer } from '../../src/kernel/skill/moireComposer.ts';
 import { TwistDiscoveryEngine } from '../../src/kernel/evolution/twistDiscoveryEngine.ts';
 import type { Candidate } from '../../src/contracts/ports/runtime/evolution.ts';

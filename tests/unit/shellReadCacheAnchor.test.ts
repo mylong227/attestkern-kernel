@@ -17,7 +17,8 @@ import type { ShellCommandPolicy } from '../../src/kernel/adapters/tool/shell/sh
 import type { ShellRunOptions } from '../../src/kernel/adapters/tool/shell/shellProcessRunner/shellRunOptions.ts';
 import type { ShellRunOutcome } from '../../src/kernel/adapters/tool/shell/shellProcessRunner/shellRunOutcome.ts';
 import type { BackgroundJob, BackgroundJobRegistry } from '../../src/kernel/adapters/tool/shell/backgroundJobRegistry.ts';
-import type { ToolCall, ToolContext } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 
 /** 固定工作区根（真实路径只为让 of() 归一化一致）。 */
 const root = process.cwd();

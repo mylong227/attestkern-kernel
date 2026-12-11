@@ -1,5 +1,5 @@
 import type { Candidate } from "../../../contracts/ports/runtime/evolution.ts";
-import type { AuditSinkLike } from "../../../contracts/ports/runtime/supervisor.ts";
+import type { AuditSinkLike } from '../../../contracts/ports/runtime/supervisor/auditSinkLike.ts';
 import type { BenchmarkFn } from "./benchmarkFn.ts";
 import type { SafetyCheck } from "./safetyCheck.ts";
 

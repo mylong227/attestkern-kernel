@@ -6,15 +6,14 @@
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolPort,
-} from '../../../../src/contracts/ports/tool/tool.ts';
-import type { RetrievalHit, RetrievalPort } from '../../../../src/contracts/ports/retrieval.ts';
-import type { StoragePort } from '../../../../src/contracts/ports/memory/storage.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { RetrievalHit } from '../../../../src/contracts/ports/retrieval/retrievalHit.ts';
+import type { RetrievalPort } from '../../../../src/contracts/ports/retrieval/retrievalPort.ts';
+import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { BudgetStatusTool } from '../../../../src/kernel/adapters/tool/meta/budgetStatusTool.ts';
 import { ToolSearchTool } from '../../../../src/kernel/adapters/tool/meta/toolSearchTool.ts';

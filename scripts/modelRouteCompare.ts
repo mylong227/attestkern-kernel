@@ -632,7 +632,7 @@ class RouteCompareCli {
   public static async loadRealProfiles(
     configPath: string,
   ): Promise<{ profiles: MeteredModel[]; descriptions: RouteModelDescription[] }> {
-    const { Shape } = await importDist<{ Shape: DistShapeGuard }>('kernel/util/shapeGuard.js');
+    const { Shape } = await importDist<{ Shape: DistShapeGuard }>('kernel/util/shapeGuard/shape.js');
     const pricingShape = Shape.objectOf({
       inputPer1M: Shape.isNumber,
       outputPer1M: Shape.isNumber,

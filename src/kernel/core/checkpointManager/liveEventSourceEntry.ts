@@ -1,4 +1,4 @@
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 进程级在跑事件源条目：`owner` 是登记它的管理器实例（身份一致反注册用）。 */
 export interface LiveEventSourceEntry {

@@ -4,7 +4,7 @@ AuditEventPayload,
 AuditEventSink,
 AuditRecord,
 } from '../../contracts/ports/receipts/auditRecord.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AuditChainError } from "./auditRecorder/auditChainError.ts";
 import { Jcs } from './jcs.ts';
 export { AuditChainError } from "./auditRecorder/auditChainError.ts";

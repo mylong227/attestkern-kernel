@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { log } from '../util/logger.ts';
 import type { RepoMapInjectorOptions } from "./repoMapInjector/repoMapInjectorOptions.ts";
 import { TaskQueryDeriver } from './taskQueryDeriver.ts';

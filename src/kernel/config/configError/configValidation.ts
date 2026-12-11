@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { SkillEntry } from "../../skill/skill.ts";
+import type { SkillEntry } from '../../../contracts/ports/skill/skillEntry.ts';
 import { ErrorMessage } from "../../util/errorMessage.ts";
 import { TextBom } from "../../util/textBom.ts";
 import { CalibratedAutonomyConfigValidator } from "../calibratedAutonomyConfigValidator.ts";

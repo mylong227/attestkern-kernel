@@ -16,8 +16,8 @@ import { FrameEncoder } from '../../../../src/kernel/media/frameEncoder.ts';
 import { GifFrameExtractor } from '../../../../src/kernel/adapters/media/gifFrameExtractor.ts';
 import { SharpImageResizer } from '../../../../src/kernel/adapters/media/sharpImageResizer.ts';
 import { GifBytesBuilder, PALETTE } from '../../wave4/media-context/gifBytes.ts';
-import type { FrameExtractionRequest } from '../../../../src/contracts/ports/media/frameExtractor.ts';
-import type { MediaProbeInfo } from '../../../../src/contracts/ports/media/mediaTypes.ts';
+import type { FrameExtractionRequest } from '../../../../src/contracts/ports/media/frameExtractor/frameExtractionRequest.ts';
+import type { MediaProbeInfo } from '../../../../src/contracts/ports/media/mediaTypes/mediaProbeInfo.ts';
 
 const roots: string[] = [];
 

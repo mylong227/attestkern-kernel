@@ -11,12 +11,10 @@ import { log } from '../../util/logger.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ToolArgumentParser, type ParsedToolArguments } from './toolArgumentParser.ts';
-import type {
-  GeminiErrorPayload,
-  GeminiFunctionCall,
-  GeminiInlineData,
-  GeminiUsageMetadata,
-} from './geminiTypes.ts';
+import type { GeminiErrorPayload } from './geminiTypes/geminiErrorPayload.ts';
+import type { GeminiFunctionCall } from './geminiTypes/geminiFunctionCall.ts';
+import type { GeminiInlineData } from './geminiTypes/geminiInlineData.ts';
+import type { GeminiUsageMetadata } from './geminiTypes/geminiUsageMetadata.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 推理档位 → Gemini `thinkingConfig.thinkingBudget`（与 Anthropic 同组单调递增预算）。 */

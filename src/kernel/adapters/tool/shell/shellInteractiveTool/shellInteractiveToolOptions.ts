@@ -1,5 +1,5 @@
 import type { EgressProxyEndpoint } from '../../../../../contracts/ports/runtime/sandbox/egressProxyEndpoint.ts';
-import type { ToolContext } from "../../../../../contracts/ports/tool/tool.ts";
+import type { ToolContext } from '../../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { PtyProbe } from "../ptyCapability.ts";
 import { ShellCommandPolicy } from "../shellCommandPolicy.ts";
 import { ShellInteractiveExecutor } from "../shellInteractiveExecutor.ts";

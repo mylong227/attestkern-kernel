@@ -28,7 +28,7 @@
  */
 import type { SkillPreapprovalGrant } from './skillPreapprovalPort/skillPreapprovalGrant.ts';
 import type { Skill } from '../skill/skill.ts';
-import type { ToolCall } from '../tool/tool.ts';
+import type { ToolCall } from '../tool/tool/toolCall.ts';
 
 export type { SkillPreapprovalGrant } from "./skillPreapprovalPort/skillPreapprovalGrant.ts";
 

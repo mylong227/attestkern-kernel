@@ -16,7 +16,7 @@ import { test } from 'vitest';
 import { JoseReceiptSigner, ReceiptChain } from '../../src/index.ts';
 import { AuditBundles, AuditPacks, ExecutionCertificates } from '../../src/receipts.ts';
 import type { ActionReceipt } from '../../src/receipts.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { AuditBundle, AuditBundleSession } from '../../src/contracts/ports/receipts/auditBundle.ts';
 
 const eventOf = (sessionId: string, seq: number): SessionEvent => ({

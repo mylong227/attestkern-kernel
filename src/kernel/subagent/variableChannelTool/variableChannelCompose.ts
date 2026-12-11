@@ -1,4 +1,4 @@
-import type { ToolPort } from "../../../contracts/ports/tool/tool.ts";
+import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
 
 /** 双端口并列组合（M103：既有工具视图 + get_variable 信道；零依赖组合器）。 */
 export class VariableChannelCompose {

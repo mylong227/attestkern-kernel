@@ -17,9 +17,10 @@ import { ToolCallAuditTrail } from '../../../../src/kernel/core/loop/toolCallAud
 import { ToolCallPairing } from '../../../../src/kernel/core/loop/toolCallPairing.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
-import type { CapFlowDecision, CapFlowPort } from '../../../../src/contracts/ports/security/capflow.ts';
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes.ts';
+import type { CapFlowDecision } from '../../../../src/contracts/ports/security/capflow/capFlowDecision.ts';
+import type { CapFlowPort } from '../../../../src/contracts/ports/security/capflow/capFlowPort.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 
 const SESSION = 's-capflow';
 

@@ -15,11 +15,12 @@ import { ASSET_PACK_ENTRY, AssetPackCodec } from '../../../../src/kernel/asset/a
 import { Zip } from '../../../../src/kernel/plugin/zip.ts';
 import { Bm25Index } from '../../../../src/kernel/search/bm25Index.ts';
 import { ToolIndex } from '../../../../src/kernel/search/toolIndex.ts';
-import type { AssetPackManifest } from '../../../../src/contracts/ports/asset/assetPack.ts';
-import type { Embedding, EmbeddingPort } from '../../../../src/contracts/ports/model/embedding.ts';
+import type { AssetPackManifest } from '../../../../src/contracts/ports/asset/assetPack/assetPackManifest.ts';
+import type { Embedding } from '../../../../src/contracts/ports/model/embedding/embedding.ts';
+import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedding/embeddingPort.ts';
 import type { EmbedOptions } from '../../../../src/contracts/ports/model/embedding/embedOptions.ts';
 import type { EmbeddingPreloadOutcome } from '../../../../src/contracts/ports/model/embedding/embeddingPreloadOutcome.ts';
-import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 
 const tempDirs: string[] = [];
 

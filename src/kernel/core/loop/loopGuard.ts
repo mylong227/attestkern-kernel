@@ -1,6 +1,6 @@
 import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { RuntimeFlags } from '../runtimeFlags.ts';
 import type { LoopViolationKind } from "./loopGuard/loopViolationKind.ts";
 export type { LoopDecision } from "./loopGuard/loopDecision.ts";

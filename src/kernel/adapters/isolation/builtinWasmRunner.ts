@@ -31,11 +31,9 @@
  * @maturityEvidence tests/unit/builtinWasmRunner.test.ts
  */
 import { Worker } from 'node:worker_threads';
-import type {
-IsolationDenial,
-IsolationRequest,
-IsolationResult,
-} from '../../../contracts/ports/runtime/isolation.ts';
+import type { IsolationDenial } from '../../../contracts/ports/runtime/isolation/isolationDenial.ts';
+import type { IsolationRequest } from '../../../contracts/ports/runtime/isolation/isolationRequest.ts';
+import type { IsolationResult } from '../../../contracts/ports/runtime/isolation/isolationResult.ts';
 import { WorkerEntryUrl } from '../../util/concurrency/workerEntryUrl.ts';
 import { log } from '../../util/logger.ts';
 import type { BuiltinWasmRunnerOptions } from "./builtinWasmRunner/builtinWasmRunnerOptions.ts";

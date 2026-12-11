@@ -9,9 +9,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { ToolGatePort } from '../../../../src/contracts/ports/runtime/toolGatePort.ts';
-import type { ToolResult } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { ShellProcessRunner } from '../../../../src/kernel/adapters/tool/shell/shellProcessRunner.ts';
 import { ShellTestCommandRunner } from '../../../../src/kernel/adapters/tool/verify/shellTestCommandRunner.ts';
 

@@ -1,7 +1,8 @@
 import type { ToolGatePort } from '../runtime/toolGatePort.ts';
 import type { Transport } from '../server/transport.ts';
 import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
-import type { ToolContext, ToolPort } from '../tool/tool.ts';
+import type { ToolContext } from '../tool/tool/toolContext.ts';
+import type { ToolPort } from '../tool/tool/toolPort.ts';
 import type { McpCtaPort } from './mcpCtaPort.ts';
 import type { McpInputRequiredPort } from './mcpInputRequiredPort.ts';
 import type {

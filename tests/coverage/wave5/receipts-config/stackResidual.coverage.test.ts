@@ -29,17 +29,15 @@ import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memorySto
 import { MockModel } from '../../../../src/kernel/adapters/model/mockModel.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolPort,
-  ToolResult,
-} from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { CapabilityStack } from '../../../../src/contracts/ports/config/capabilityStack.ts';
-import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
+import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
-import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 
 /** 临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];

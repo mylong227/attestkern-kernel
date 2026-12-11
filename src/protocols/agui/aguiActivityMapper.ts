@@ -1,7 +1,8 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { AgUiActiveActivity } from "./aguiActivityMapper/agUiActiveActivity.ts";
-import type { AgUiEvent, AgUiJsonPatchOperation } from './aguiProtocol.ts';
+import type { AgUiEvent } from './aguiProtocol/agUiEvent.ts';
+import type { AgUiJsonPatchOperation } from './aguiProtocol/agUiJsonPatchOperation.ts';
 
 /**
  * 工具/子代理执行进展 → AG-UI `ACTIVITY_*` 事件。

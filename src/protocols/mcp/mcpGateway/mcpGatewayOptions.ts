@@ -1,6 +1,6 @@
 import type { McpConnectorPort } from "../../../contracts/ports/mcp/mcpConnectorPort.ts";
 import type { McpServerConfig } from "../../../contracts/ports/mcp/mcpServerConfig.ts";
-import type { ToolContext } from "../../../contracts/ports/tool/tool.ts";
+import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolRegistryPort } from "../../../contracts/ports/tool/toolRegistryPort.ts";
 
 /**

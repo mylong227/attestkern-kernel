@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'vitest';
 
-import type { AgentResult } from '../../../../src/contracts/ports/runtime/agent.ts';
+import type { AgentResult } from '../../../../src/contracts/ports/runtime/agent/agentResult.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/workflowStep.ts';
 import type { WorkflowStepBinding } from '../../../../src/contracts/ports/autonomy/workflowStepBinding.ts';
@@ -20,7 +20,7 @@ import {
   WorkflowSpecError,
 } from '../../../../src/kernel/autonomy/workflowRunner.ts';
 import { WorkflowRunLog } from '../../../../src/kernel/autonomy/workflowRunLog.ts';
-import type { WorkflowDef } from '../../../../src/kernel/autonomy/workflowTypes.ts';
+import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 
 const portsOf = (workspaceRoot: string): SubagentPortsShape =>
   ({

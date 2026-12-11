@@ -1,4 +1,4 @@
-import type { CompletionGate } from "../../../contracts/ports/runtime/completionGate.ts";
+import type { CompletionGate } from '../../../contracts/ports/runtime/completionGate/completionGate.ts';
 import type { LongHorizonProtocol } from "../../context/longHorizonProtocol.ts";
 
 /** 构造依赖。 */

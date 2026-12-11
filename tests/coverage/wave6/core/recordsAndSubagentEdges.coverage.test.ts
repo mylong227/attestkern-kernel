@@ -20,8 +20,8 @@ import { ToolSubset } from '../../../../src/kernel/subagent/toolSubset.ts';
 // import removed '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import type { AuthorizationLedger } from '../../../../src/kernel/receipts/authorizationLedger.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 
 const SESSION = 's-wave6-records';
 

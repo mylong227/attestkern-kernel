@@ -1,6 +1,7 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { Script, createContext } from 'node:vm';
-import type { Plugin, PluginApplyContext } from './plugin.ts';
+import type { Plugin } from '../../contracts/ports/plugin/plugin.ts';
+import type { PluginApplyContext } from '../../contracts/ports/plugin/pluginApplyContext.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**

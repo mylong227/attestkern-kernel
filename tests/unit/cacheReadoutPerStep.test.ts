@@ -24,7 +24,7 @@ import type {
   ModelContextSnapshot,
   ModelUsage,
 } from '../../src/contracts/ports/model/model.ts';
-import type { StepOutcome } from '../../src/kernel/core/stepTypes.ts';
+import type { StepOutcome } from '../../src/kernel/core/stepTypes/stepOutcome.ts';
 
 /** 本文件会话 id。 */
 const SESSION = 's-cache-readout-per-step';

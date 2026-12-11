@@ -14,7 +14,7 @@ import { MediaStackAssembler } from '../../src/kernel/config/mediaStackAssembler
 import { ConfigToolRegistry } from '../../src/kernel/config/configToolRegistry.ts';
 import type { RegistryToolPort } from '../../src/kernel/adapters/tool/registryToolPort.ts';
 import type { SubagentPortSeed } from '../../src/contracts/ports/config/subagentPortSeed.ts';
-import type { ToolDefinition } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
 
 /** 经典 1×1 透明 GIF87a（43 字节，自带 LZW 最小码流）。 */
 const GIF_1X1 = Buffer.from(

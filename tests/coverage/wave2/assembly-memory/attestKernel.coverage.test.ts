@@ -16,7 +16,7 @@ import { afterEach, beforeEach, test } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { AttestKernel } from '../../../../src/kernel/bootstrap/attestKernel.ts';
-import type { AttestKernelParts } from '../../../../src/kernel/bootstrap/attestKernelTypes.ts';
+import type { AttestKernelParts } from '../../../../src/kernel/bootstrap/attestKernelTypes/attestKernelParts.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
 import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
@@ -24,9 +24,9 @@ import { MockModel } from '../../../../src/kernel/adapters/model/mockModel.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/model.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 
 let root: string;
 

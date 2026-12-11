@@ -1,5 +1,5 @@
 import type { WorkflowStepStatus } from "../../../contracts/ports/autonomy/workflowStepStatus.ts";
-import type { VerificationState } from "../../../contracts/ports/runtime/completionGate.ts";
+import type { VerificationState } from '../../../contracts/ports/runtime/completionGate/verificationState.ts';
 
 /**
  * @beta

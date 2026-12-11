@@ -19,14 +19,13 @@ import {
 } from '../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
 import { log } from '../../src/kernel/util/logger.ts';
 import { SelfVerifyPolicy } from '../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';
-import type {
-  DecisionEngine,
-  DecisionRequest,
-  DecisionResponse,
-} from '../../src/contracts/ports/decision/decisionEngine.ts';
+import type { DecisionEngine } from '../../src/contracts/ports/decision/decisionEngine/decisionEngine.ts';
+import type { DecisionRequest } from '../../src/contracts/ports/decision/decisionEngine/decisionRequest.ts';
+import type { DecisionResponse } from '../../src/contracts/ports/decision/decisionEngine/decisionResponse.ts';
 import type { TestCommandRunner } from '../../src/contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../src/contracts/ports/runtime/testRunOutcome.ts';
-import type { ToolCall, ToolContext } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const ctxOf = (root: string, sessionId = 's1'): ToolContext => ({ sessionId, workspaceRoot: root });
 

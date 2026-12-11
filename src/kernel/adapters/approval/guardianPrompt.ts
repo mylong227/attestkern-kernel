@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
-import type { ApprovalRequest } from '../../../contracts/ports/runtime/approval.ts';
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import type { ApprovalRequest } from '../../../contracts/ports/runtime/approval/approvalRequest.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 
 /**
  * Guardian 审查提示构建器：把审批请求转成 LLM 可判的提示词。

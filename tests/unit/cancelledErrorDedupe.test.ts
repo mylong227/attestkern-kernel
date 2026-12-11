@@ -11,7 +11,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { ToolCall, ToolContext, ToolResult, ToolPort } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
 import { ToolExecutionGuard } from '../../src/kernel/core/loop/toolExecutionGuard.ts';
 import { ToolScheduler } from '../../src/kernel/core/loop/toolScheduler.ts';

@@ -22,7 +22,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
+import type { ApprovalRequest } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
 import type {
 RiskFeatures
 } from '../../contracts/ports/security/toolIntent.ts';

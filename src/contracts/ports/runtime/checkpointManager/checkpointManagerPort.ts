@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../event.ts';
+import type { SessionEvent } from '../event/sessionEvent.ts';
 import type { CheckpointMeta } from './checkpointMeta.ts';
 
 /**

@@ -13,7 +13,8 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 import { WebFetchTool } from '../../../../src/kernel/adapters/tool/web/webFetchTool.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const dnsState = vi.hoisted(() => ({ lookup: vi.fn() }));
 

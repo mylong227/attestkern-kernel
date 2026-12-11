@@ -4,19 +4,17 @@ import { Jcs } from '../../receipts/jcs.ts';
 import { AuditRecorder } from '../../receipts/auditRecorder.ts';
 import { ConformalEvidenceBuilder } from '../../security/conformalEvidenceBuilder.ts';
 import type { CalibrationUnitsJournal } from '../../security/calibrationUnitsJournal.ts';
-import type {
-  ConformalDecisionEvidence,
-  ConformalEvidenceSource,
-} from '../../../contracts/ports/security/conformalEvidence.ts';
-import type { CalibrationUnitsEvidence } from '../../../contracts/ports/receipts/calibrationUnits.ts';
+import type { ConformalDecisionEvidence } from '../../../contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
+import type { ConformalEvidenceSource } from '../../../contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
+import type { CalibrationUnitsEvidence } from '../../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
 import type {
   AuditCalibrationSnapshotRecord,
   AuditDecisionResult,
 } from '../../../contracts/ports/receipts/auditRecord.ts';
 import type { AuthorizationToken } from '../../../contracts/ports/receipts/authorizationToken.ts';
 import type { ToolApprovalEvent } from '../../../contracts/ports/runtime/toolGatePort.ts';
-import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
-import type { StepRunnerDeps } from '../stepTypes.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
+import type { StepRunnerDeps } from '../stepTypes/stepRunnerDeps.ts';
 import { StepApprovalAuditor } from './stepApprovalAuditor.ts';
 
 /** 快照 id 去重窗口（只需覆盖「同一批无新观测的连续放行」；超限 FIFO 淘汰防内存滞留）。 */

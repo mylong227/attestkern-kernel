@@ -17,10 +17,10 @@ import { ToolExecutionGuard } from '../../../../src/kernel/core/loop/toolExecuti
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { DelegationChain } from '../../../../src/kernel/security/delegationChain.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
-import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity.ts';
-import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes.ts';
+import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
+import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 
 /** 确定性身份桩。 */
 const identityOf = (id: string): AgentIdentityPort => {

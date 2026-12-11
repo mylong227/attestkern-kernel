@@ -1,5 +1,5 @@
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
-import type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
+import type { CompletionGate } from '../../contracts/ports/runtime/completionGate/completionGate.ts';
 import { ConfigSections } from '../config/configSections.ts';
 import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';

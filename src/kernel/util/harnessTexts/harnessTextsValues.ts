@@ -1,4 +1,4 @@
-import { Shape } from "../shapeGuard.ts";
+import { Shape } from '../shapeGuard/shape.ts';
 
 export const linesShape = Shape.arrayOf(Shape.isString);
 export const harnessTextsShape = Shape.objectOf({

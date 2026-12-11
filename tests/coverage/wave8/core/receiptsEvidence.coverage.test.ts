@@ -23,7 +23,7 @@ import { ReceiptAssembler } from '../../../../src/kernel/bootstrap/attestKernelR
 import { TestX509, type TestCert } from '../../../unit/rfc3161CertificateFixture.ts';
 import { TestDer } from '../../../unit/rfc3161Fixture.ts';
 import type { ProvenanceCertificate } from '../../../../src/kernel/governance/provenanceIssuer.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 时间戳 EKU（id-kp-timeStamping）。 */
 const EKU_TIME_STAMPING = '1.3.6.1.5.5.7.3.8';

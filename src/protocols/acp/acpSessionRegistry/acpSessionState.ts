@@ -1,4 +1,4 @@
-import type { ApprovalDecision } from "../../../contracts/ports/runtime/approval.ts";
+import type { ApprovalDecision } from '../../../contracts/ports/runtime/approval/approvalDecision.ts';
 import { AcpEventMapper } from "../acpEventMapper.ts";
 import type { AcpAuthIdentity } from "../acpProtocol.ts";
 import type { AcpSessionRuntime } from "../agentAcpSession.ts";

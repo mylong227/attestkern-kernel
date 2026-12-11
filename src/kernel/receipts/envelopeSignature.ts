@@ -11,7 +11,7 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 
 import type { ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
-import type { TrustStore } from './auditPack.ts';
+import type { TrustStore } from './auditPack/trustStore.ts';
 import type { EnvelopeSignatureVerdict } from "./envelopeSignature/envelopeSignatureVerdict.ts";
 import { Jcs } from './jcs.ts';
 import type { ReceiptSigner } from './receiptChain.ts';

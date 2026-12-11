@@ -148,7 +148,7 @@ vi.mock('@modelcontextprotocol/client', () => ({ Client: fake.FakeClient }));
 import type { Transport } from '@modelcontextprotocol/client';
 import { SdkMcpClientAdapter } from '../../../../src/kernel/adapters/mcp/sdkMcpClientAdapter.ts';
 import type { SdkMcpClientOptions } from '../../../../src/kernel/adapters/mcp/sdkMcpClientAdapter/sdkMcpClientOptions.ts';
-import type { TaintAttestation } from '../../../../src/contracts/ports/security/contextTaint.ts';
+import type { TaintAttestation } from '../../../../src/contracts/ports/security/contextTaint/taintAttestation.ts';
 import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';
 
 const transport = { close: async (): Promise<void> => undefined } as unknown as Transport;

@@ -12,11 +12,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { CompletionGate } from '../../../src/contracts/ports/runtime/completionGate.ts';
+import type { CompletionGate } from '../../../src/contracts/ports/runtime/completionGate/completionGate.ts';
 import type { ReviewPort } from '../../../src/contracts/ports/tool/review.ts';
 import type { ReviewReport } from '../../../src/contracts/ports/tool/review.ts';
-import type { TodoItem, TodoPort } from '../../../src/contracts/ports/runtime/todo.ts';
-import type { TurnDiffTrackerPort } from '../../../src/contracts/ports/runtime/turnDiffTracker.ts';
+import type { TodoItem } from '../../../src/contracts/ports/runtime/todo/todoItem.ts';
+import type { TodoPort } from '../../../src/contracts/ports/runtime/todo/todoPort.ts';
+import type { TurnDiffTrackerPort } from '../../../src/contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import { AppendOnlyEventLog } from '../../../src/kernel/core/appendOnlyEventLog.ts';
 import { CancelledError } from '../../../src/kernel/core/loop/cancelledError.ts';
 import { TurnCompletionJudge } from '../../../src/kernel/core/loop/turnCompletionJudge.ts';

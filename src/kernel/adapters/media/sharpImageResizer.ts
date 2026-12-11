@@ -18,11 +18,9 @@
  * 边际成本不可接受；sharp 已在依赖树（HF 链路 + overrides 锁版本），故按
  * 「择优依赖」政策以 optional 依赖接入，手搓媒体栈保持回退资产地位不变。
  */
-import type {
-ImageResizeOutcome,
-ImageResizeRequest,
-ImageResizerPort,
-} from '../../../contracts/ports/media/imageResizer.ts';
+import type { ImageResizeOutcome } from '../../../contracts/ports/media/imageResizer/imageResizeOutcome.ts';
+import type { ImageResizeRequest } from '../../../contracts/ports/media/imageResizer/imageResizeRequest.ts';
+import type { ImageResizerPort } from '../../../contracts/ports/media/imageResizer/imageResizerPort.ts';
 import type { SharpFactory } from "./sharpImageResizer/sharpFactory.ts";
 
 /** 缩放重试上限：每次乘 {@link SHRINK_RATIO}，与 FrameEncoder 的逐步缩小同口径。 */

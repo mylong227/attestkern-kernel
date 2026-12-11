@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { EffectJournal, EffectJournalError } from '../../src/kernel/core/effectJournal.ts';
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'attestkern-effect-'));
 

@@ -11,8 +11,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedding.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedding/embeddingPort.ts';
 import { Canonical } from '../../../../src/kernel/context/canonical.ts';
 import { CompactionComposer } from '../../../../src/kernel/context/compactionComposer.ts';
 import { CompactionStateCodec } from '../../../../src/kernel/context/compactionStateCodec.ts';
@@ -24,7 +24,7 @@ import { RetrievalContextSupply } from '../../../../src/kernel/context/retrieval
 import { SemanticIndex } from '../../../../src/kernel/context/semanticIndex.ts';
 import { TokenEstimator } from '../../../../src/kernel/context/tokenEstimator.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
-import { HarnessTexts } from '../../../../src/kernel/util/harnessTexts.ts';
+import { HarnessTexts } from '../../../../src/kernel/util/harnessTexts/harnessTexts.ts';
 
 /** 造一条 user 事件。 */
 const userEventOf = (text: string): SessionEvent => ({

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { MemoryTodo } from '../../../../src/kernel/adapters/todo/memoryTodo.ts';
-import type { TodoItem } from '../../../../src/contracts/ports/runtime/todo.ts';
+import type { TodoItem } from '../../../../src/contracts/ports/runtime/todo/todoItem.ts';
 
 const item = (content: string): TodoItem => ({ content, status: 'pending' });
 

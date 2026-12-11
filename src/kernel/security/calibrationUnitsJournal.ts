@@ -13,12 +13,10 @@
  * 并发：同一会话一批工具可能并行，但 `plan`/`commit` 是同步方法，调用方在
  * `recordDecision` 的无 await 区内完成，不会交错。
  */
-import type {
-CalibrationUnitsByClass,
-CalibrationUnitsEvidence,
-} from '../../contracts/ports/receipts/calibrationUnits.ts';
+import type { CalibrationUnitsByClass } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsByClass.ts';
+import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
 import type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
-import type { ToolEffectClass } from '../../contracts/ports/security/contextTaint.ts';
+import type { ToolEffectClass } from '../../contracts/ports/security/contextTaint/toolEffectClass.ts';
 import { CALIBRATION_CLASSES } from './autonomyCalibrator.ts';
 import type { JournalState } from "./calibrationUnitsJournal/journalState.ts";
 

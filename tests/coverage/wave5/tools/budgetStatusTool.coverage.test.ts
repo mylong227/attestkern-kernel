@@ -9,7 +9,8 @@ import { test } from 'vitest';
 import { BudgetStatusTool } from '../../../../src/kernel/adapters/tool/meta/budgetStatusTool.ts';
 import type { CostBudget } from '../../../../src/kernel/adapters/model/costBudget.ts';
 import type { BudgetSnapshot } from '../../../../src/contracts/ports/model/budgetSnapshot.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const context: ToolContext = { sessionId: 'sess-budget', workspaceRoot: process.cwd() };
 const call: ToolCall = { id: 'call-budget', name: 'budget_status', arguments: {} };

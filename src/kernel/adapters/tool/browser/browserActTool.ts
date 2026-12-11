@@ -1,15 +1,11 @@
-import type {
-BrowserActionKind,
-BrowserActionPort,
-BrowserActionRequest,
-BrowserActionResult,
-} from '../../../../contracts/ports/tool/browserAction.ts';
-import type {
-ToolCall,
-ToolContext,
-ToolDefinition,
-ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { BrowserActionKind } from '../../../../contracts/ports/tool/browserAction/browserActionKind.ts';
+import type { BrowserActionPort } from '../../../../contracts/ports/tool/browserAction/browserActionPort.ts';
+import type { BrowserActionRequest } from '../../../../contracts/ports/tool/browserAction/browserActionRequest.ts';
+import type { BrowserActionResult } from '../../../../contracts/ports/tool/browserAction/browserActionResult.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';

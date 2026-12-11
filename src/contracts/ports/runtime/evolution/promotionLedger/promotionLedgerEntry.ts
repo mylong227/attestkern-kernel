@@ -1,5 +1,5 @@
 import type { Skill } from "../../../skill/skill.ts";
-import type { PromotionLedgerAction } from "../promotionLedger.ts";
+import type { PromotionLedgerAction } from './promotionLedgerAction.ts';
 
 /**
  * 晋升台账条目（哈希链一环）。

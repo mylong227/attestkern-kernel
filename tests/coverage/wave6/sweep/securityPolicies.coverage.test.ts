@@ -22,10 +22,10 @@ import { CapFlowPolicy } from '../../../../src/kernel/security/capflowPolicy.ts'
 import { RbacPolicy } from '../../../../src/kernel/security/rbacPolicy.ts';
 import { ServerAuthGuard } from '../../../../src/kernel/security/serverAuthGuard.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
-import type { SourceCapability } from '../../../../src/contracts/ports/security/capflow.ts';
-import type { RoleName } from '../../../../src/contracts/ports/security/rolePolicy.ts';
+import type { SourceCapability } from '../../../../src/contracts/ports/security/capflow/sourceCapability.ts';
+import type { RoleName } from '../../../../src/contracts/ports/security/rolePolicy/roleName.ts';
 import type { RoleSpec } from '../../../../src/kernel/security/rbacPolicy/roleSpec.ts';
-import type { ToolCall } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const roots: string[] = [];
 

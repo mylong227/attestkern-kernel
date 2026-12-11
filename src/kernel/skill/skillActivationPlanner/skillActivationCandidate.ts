@@ -1,4 +1,4 @@
-import type { Skill } from "../skill.ts";
+import type { Skill } from '../../../contracts/ports/skill/skill.ts';
 
 /** 规划输入。 */
 export interface SkillActivationCandidate {

@@ -7,7 +7,7 @@
  * 契约层只声明形状；实现住 kernel（`CalibratedApprovalPort`），组合根把它经
  * `ResolvedConfig.calibratedApproval` 下发给执行层。
  */
-import type { ToolCall } from '../tool/tool.ts';
+import type { ToolCall } from '../tool/tool/toolCall.ts';
 
 export interface CalibrationFeed {
   /**

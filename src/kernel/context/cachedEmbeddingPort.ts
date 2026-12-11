@@ -1,9 +1,7 @@
-import type {
-  Embedding,
-  EmbedOptions,
-  EmbeddingPort,
-  EmbeddingPreloadOutcome,
-} from '../../contracts/ports/model/embedding.ts';
+import type { Embedding } from '../../contracts/ports/model/embedding/embedding.ts';
+import type { EmbedOptions } from '../../contracts/ports/model/embedding/embedOptions.ts';
+import type { EmbeddingPort } from '../../contracts/ports/model/embedding/embeddingPort.ts';
+import type { EmbeddingPreloadOutcome } from '../../contracts/ports/model/embedding/embeddingPreloadOutcome.ts';
 import type { EmbeddingContentCache } from './embeddingContentCache.ts';
 
 /**

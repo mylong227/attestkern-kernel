@@ -165,14 +165,14 @@ R1–R5 的执行路径与边界：
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 17 | 866 | 1 | 286 |
-| contracts | 701 | 14,637 | 94 | 0 |
-| kernel | 1866 | 153,156 | 2148 | 325 |
-| protocols | 218 | 13,330 | 129 | 67 |
+| entry | 16 | 864 | 0 | 301 |
+| contracts | 638 | 14,074 | 68 | 0 |
+| kernel | 1826 | 152,608 | 2091 | 325 |
+| protocols | 216 | 13,271 | 128 | 68 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
-- 公开入口/根文件（`src/*.ts`，17 个）：`src/adaptersPublic.ts` · `src/agui.ts` · `src/attestError.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/protocolsPublic.ts` · `src/receipts.ts` · `src/runtimePublic.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench.ts` · `src/workbenchView.ts`
+- 公开入口/根文件（`src/*.ts`，16 个）：`src/adaptersPublic.ts` · `src/agui.ts` · `src/attestError.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/protocolsPublic.ts` · `src/receipts.ts` · `src/runtimePublic.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/workbench.ts` · `src/workbenchView.ts`
 
 ### 高扇入模块 Top 10
 
@@ -184,8 +184,8 @@ R1–R5 的执行路径与边界：
 | `src/contracts/ports/tool/toolNames.ts` | 86 |
 | `src/kernel/config/kernelEnv.ts` | 76 |
 | `src/kernel/util/toolTexts.ts` | 52 |
-| `src/kernel/util/harnessTexts.ts` | 44 |
+| `src/kernel/util/harnessTexts/harnessTexts.ts` | 44 |
+| `src/kernel/util/shapeGuard/shape.ts` | 34 |
 | `src/kernel/protocolsSupport.ts` | 31 |
 | `src/kernel/receipts/jcs.ts` | 29 |
-| `src/protocols/mcp/mcpProtocol.ts` | 25 |
 <!-- arch:report:end -->

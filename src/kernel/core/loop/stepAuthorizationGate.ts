@@ -1,5 +1,5 @@
 import type { AuditDecisionResult } from '../../../contracts/ports/receipts/auditRecord.ts';
-import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { AuthorizationLedger } from '../../receipts/authorizationLedger.ts';
 import type { StepAuthorizationResult } from "./stepAuthorizationGate/stepAuthorizationResult.ts";
 export type { StepAuthorizationResult } from "./stepAuthorizationGate/stepAuthorizationResult.ts";

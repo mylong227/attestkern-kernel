@@ -10,12 +10,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import type {
-  ImageResizeOutcome,
-  ImageResizeRequest,
-  ImageResizerPort,
-} from '../../../../src/contracts/ports/media/imageResizer.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ImageResizeOutcome } from '../../../../src/contracts/ports/media/imageResizer/imageResizeOutcome.ts';
+import type { ImageResizeRequest } from '../../../../src/contracts/ports/media/imageResizer/imageResizeRequest.ts';
+import type { ImageResizerPort } from '../../../../src/contracts/ports/media/imageResizer/imageResizerPort.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import { ViewImageTool } from '../../../../src/kernel/adapters/tool/media/viewImageTool.ts';
 import { PngEncoder } from '../../../../src/kernel/media/pngEncoder.ts';
 

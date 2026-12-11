@@ -1,4 +1,4 @@
-import type { ImageResizeRequest } from "../imageResizer.ts";
+import type { ImageResizeRequest } from './imageResizeRequest.ts';
 import type { ImageResizeOutcome } from "./imageResizeOutcome.ts";
 
 /**

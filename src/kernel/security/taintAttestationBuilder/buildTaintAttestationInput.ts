@@ -1,6 +1,6 @@
-import type { AgentIdentityPort } from "../../../contracts/ports/runtime/agentIdentity.ts";
-import type { ToolEffectClass } from "../../../contracts/ports/security/contextTaint.ts";
-import type { ContextTaint } from "../contextTaint.ts";
+import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
+import type { ToolEffectClass } from '../../../contracts/ports/security/contextTaint/toolEffectClass.ts';
+import type { ContextTaint } from '../contextTaint/contextTaint.ts';
 
 /** 构建 CTA 信封的输入。 */
 export interface BuildTaintAttestationInput {

@@ -8,12 +8,14 @@ import { test } from 'vitest';
 
 import { PlanWriteTool } from '../../../../src/kernel/adapters/tool/plan/planWriteTool.ts';
 import { MemoryPlan } from '../../../../src/kernel/adapters/plan/memoryPlan.ts';
-import type { PlanDraft, PlanState } from '../../../../src/contracts/ports/runtime/plan.ts';
-import type { PlanPort } from '../../../../src/contracts/ports/runtime/plan.ts';
-import type { EventFactoryPort } from '../../../../src/contracts/ports/runtime/eventFactory.ts';
+import type { PlanDraft } from '../../../../src/contracts/ports/runtime/plan/planDraft.ts';
+import type { PlanState } from '../../../../src/contracts/ports/runtime/plan/planState.ts';
+import type { PlanPort } from '../../../../src/contracts/ports/runtime/plan/planPort.ts';
+import type { EventFactoryPort } from '../../../../src/contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 class StubPlan implements PlanPort {
   public readonly name = 'stub-plan';

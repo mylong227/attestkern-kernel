@@ -12,7 +12,7 @@ import { describe, test } from 'vitest';
 
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
 import type { RpcMessage } from '../../../../src/contracts/ports/server/rpcMessage.ts';
-import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { McpServerOptions } from '../../../../src/contracts/ports/mcp/mcpServerOptions.ts';
 import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';
 import { McpServer } from '../../../../src/protocols/mcp/mcpServer.ts';

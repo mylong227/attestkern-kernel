@@ -11,7 +11,8 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { Duplex } from 'node:stream';
 
 import { WsFrameCodec } from '../../../../src/kernel/transport/wsFrameCodec.ts';
-import { WsServer, WsConnection } from '../../../../src/kernel/transport/wsConnection.ts';
+import { WsServer } from '../../../../src/kernel/transport/wsConnection/wsServer.ts';
+import { WsConnection } from '../../../../src/kernel/transport/wsConnection/wsConnection.ts';
 import { WebSocketSdkSocket } from '../../../../src/kernel/transport/webSocketSdkSocket.ts';
 import { LineTransport } from '../../../../src/kernel/transport/lineTransport.ts';
 import type { MinimalWebSocket } from '../../../../src/kernel/transport/webSocketSdkSocket.ts';

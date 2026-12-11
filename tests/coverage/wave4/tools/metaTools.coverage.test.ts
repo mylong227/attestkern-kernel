@@ -13,11 +13,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
-import type {
-  AgentIdentityClaims,
-  AgentIdentityPort,
-} from '../../../../src/contracts/ports/runtime/agentIdentity.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { AgentIdentityClaims } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityClaims.ts';
+import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 import { AgentIdentityTool } from '../../../../src/kernel/adapters/tool/meta/agentIdentityTool.ts';
 import { SketchWriteTool } from '../../../../src/kernel/adapters/tool/meta/sketchWriteTool.ts';

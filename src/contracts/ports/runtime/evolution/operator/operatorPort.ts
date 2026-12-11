@@ -1,5 +1,5 @@
 import type { Candidate } from "../candidate.ts";
-import type { EvolutionContext } from "../operator.ts";
+import type { EvolutionContext } from './evolutionContext.ts';
 
 /** 算子端口：给定上下文产出候选（有界、确定性、带 lineage）。 */
 export interface OperatorPort {

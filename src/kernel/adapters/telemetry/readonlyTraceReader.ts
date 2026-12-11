@@ -8,11 +8,9 @@
  * - **fail-soft**：provider 抛错（存储瞬断等）回空快照，不阻断自省调用方。
  * - 事件源以 getter 注入（`() => readonly SessionEvent[]`）：跟随 recorder 的实时视图。
  */
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
-import type {
-TraceEntry,
-TraceIntrospectionPort,
-} from '../../../contracts/ports/telemetry/traceIntrospection.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { TraceEntry } from '../../../contracts/ports/telemetry/traceIntrospection/traceEntry.ts';
+import type { TraceIntrospectionPort } from '../../../contracts/ports/telemetry/traceIntrospection/traceIntrospectionPort.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
 import type { IndexedEvent } from "./readonlyTraceReader/indexedEvent.ts";
 

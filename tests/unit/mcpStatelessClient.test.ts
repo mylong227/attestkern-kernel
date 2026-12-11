@@ -14,7 +14,7 @@ import type { McpInputHandler } from '../../src/contracts/ports/mcp/mcpInputHand
 import type { Transport } from '../../src/contracts/ports/server/transport.ts';
 import { McpProtocol } from '../../src/protocols/mcp/mcpProtocol.ts';
 import { McpStatelessClient } from '../../src/protocols/mcp/mcpStatelessClient.ts';
-import type { TaintAttestation } from '../../src/contracts/ports/security/contextTaint.ts';
+import type { TaintAttestation } from '../../src/contracts/ports/security/contextTaint/taintAttestation.ts';
 
 /** 一条出站请求（测试断言用）。 */
 interface SentRequest {

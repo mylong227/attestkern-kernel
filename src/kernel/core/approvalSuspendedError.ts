@@ -1,4 +1,4 @@
-import type { PendingRequest } from '../../contracts/ports/runtime/agent.ts';
+import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** onApprovalTimeout:suspend 的控制流异常；执行器透传，TurnRunner 记录挂起项。 */

@@ -10,7 +10,9 @@
  */
 import { ArrayAt } from '../util/arrayAt.ts';
 import type { Resolved } from "./moireComposer/resolved.ts";
-import type { MoireMeta, MoireOptions, Skill } from './skill.ts';
+import type { MoireMeta } from '../../contracts/ports/skill/moireMeta.ts';
+import type { MoireOptions } from '../../contracts/ports/skill/moireOptions.ts';
+import type { Skill } from '../../contracts/ports/skill/skill.ts';
 
 /**
  * 莫尔组合算子。

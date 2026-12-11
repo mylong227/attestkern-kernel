@@ -1,5 +1,5 @@
-import type { LongTermMemoryPort } from "../../../contracts/ports/memory/longTermMemory.ts";
-import type { ScratchpadPort } from "../../../contracts/ports/memory/scratchpad.ts";
+import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
+import type { ScratchpadPort } from '../../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
 import { MemoryExtractor } from "../../adapters/memory/memoryExtractor.ts";
 import type { RepoMapContextEngine } from "../../context/repoMap/repoMapContextEngine.ts";
 

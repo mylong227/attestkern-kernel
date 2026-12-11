@@ -16,9 +16,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
-import type { WorkflowMemoryEntry } from '../../../../src/contracts/ports/memory/workflowMemory.ts';
-import type { WorkflowMemoryPort } from '../../../../src/contracts/ports/memory/workflowMemory.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { WorkflowMemoryEntry } from '../../../../src/contracts/ports/memory/workflowMemory/workflowMemoryEntry.ts';
+import type { WorkflowMemoryPort } from '../../../../src/contracts/ports/memory/workflowMemory/workflowMemoryPort.ts';
 import type { TestCommandRunner } from '../../../../src/contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../../src/contracts/ports/runtime/testRunOutcome.ts';
 import { LongHorizonProtocol } from '../../../../src/kernel/context/longHorizonProtocol.ts';

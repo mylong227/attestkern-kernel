@@ -1,4 +1,4 @@
-import type { SandboxPort } from "../../../../contracts/ports/runtime/sandbox.ts";
+import type { SandboxPort } from '../../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { EffectDecisionRecord } from "./effectDecisionRecord.ts";
 
 /** 构造选项。 */

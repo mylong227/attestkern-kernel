@@ -23,7 +23,7 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...actual, execFileSync: child.execFileSync };
 });
 
-import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox/sandboxAction.ts';
 import { MacOsSeatbeltSandbox } from '../../../../src/kernel/adapters/sandbox/macosSeatbeltSandbox.ts';
 import { ProcessPlatform, TempWorkspace } from './sandboxTestKit.ts';
 

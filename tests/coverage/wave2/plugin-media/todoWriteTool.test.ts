@@ -8,9 +8,11 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
-import type { EventFactoryPort } from '../../../../src/contracts/ports/runtime/eventFactory.ts';
-import type { TodoItem, TodoPort } from '../../../../src/contracts/ports/runtime/todo.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { EventFactoryPort } from '../../../../src/contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
+import type { TodoItem } from '../../../../src/contracts/ports/runtime/todo/todoItem.ts';
+import type { TodoPort } from '../../../../src/contracts/ports/runtime/todo/todoPort.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import { TodoWriteTool } from '../../../../src/kernel/adapters/tool/plan/todoWriteTool.ts';
 
 interface SnapshotCall {

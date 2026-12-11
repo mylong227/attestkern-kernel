@@ -8,9 +8,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { SessionEvent } from '../../../src/contracts/ports/runtime/event.ts';
-import type { WorkflowMemoryEntry } from '../../../src/contracts/ports/memory/workflowMemory.ts';
-import type { WorkflowMemoryPort } from '../../../src/contracts/ports/memory/workflowMemory.ts';
+import type { SessionEvent } from '../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import type { WorkflowMemoryEntry } from '../../../src/contracts/ports/memory/workflowMemory/workflowMemoryEntry.ts';
+import type { WorkflowMemoryPort } from '../../../src/contracts/ports/memory/workflowMemory/workflowMemoryPort.ts';
 import { WorkflowMemoryRecorder } from '../../../src/kernel/core/workflowMemoryRecorder.ts';
 
 /** 可编程的 workflow memory 桩。 */

@@ -1,4 +1,4 @@
-import type { WorkflowMemoryEntry } from "../workflowMemory.ts";
+import type { WorkflowMemoryEntry } from './workflowMemoryEntry.ts';
 
 /** Workflow memory 端口。 */
 export interface WorkflowMemoryPort {

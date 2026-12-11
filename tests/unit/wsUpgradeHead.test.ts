@@ -17,7 +17,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { Duplex } from 'node:stream';
 
 import { WsFrameCodec } from '../../src/kernel/transport/wsFrameCodec.ts';
-import { WsServer } from '../../src/kernel/transport/wsConnection.ts';
+import { WsServer } from '../../src/kernel/transport/wsConnection/wsServer.ts';
 
 /** 假 socket：可写侧收集本端写出的字节，可读侧由测试主动推入对端字节。 */
 class FakeSocket extends Duplex {

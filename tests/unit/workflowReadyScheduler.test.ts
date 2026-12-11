@@ -14,8 +14,8 @@ import { test } from 'vitest';
 import { WorkflowReadyScheduler, type ReadyVerdict } from '../../src/kernel/autonomy/workflowReadyScheduler.ts';
 import { WorkflowStepStatuses } from '../../src/kernel/autonomy/workflowStepStatuses.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../../src/kernel/subagent/subagentTypes.ts';
-import type { WorkflowStep } from '../../src/kernel/autonomy/workflowTypes.ts';
-import type { WorkflowStepResult } from '../../src/kernel/autonomy/workflowTypes.ts';
+import type { WorkflowStep } from '../../src/contracts/ports/autonomy/workflowStep.ts';
+import type { WorkflowStepResult } from '../../src/kernel/autonomy/workflowTypes/workflowStepResult.ts';
 import type { WorkflowStepStatus } from '../../src/contracts/ports/autonomy/workflowStepStatus.ts';
 
 /** 造一个步骤。 */

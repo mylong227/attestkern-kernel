@@ -1,4 +1,4 @@
-import type { SessionEvent } from "../../runtime/event.ts";
+import type { SessionEvent } from '../../runtime/event/sessionEvent.ts';
 
 /**
  * 查询改写端口（M66）：把多轮会话中的「接着改」「刚才那个文件」类查询重写为

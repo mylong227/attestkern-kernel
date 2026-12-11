@@ -9,7 +9,7 @@ import { McpProtocol } from '../../src/protocols/mcp/mcpProtocol.ts';
 import { SkillRegistry } from '../../src/kernel/skill/skillRegistry.ts';
 import type { Transport } from '../../src/contracts/ports/server/transport.ts';
 import type { RpcMessage } from '../../src/contracts/ports/server/rpcMessage.ts';
-import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 
 class CaptureTransport implements Transport {
   public readonly messages: RpcMessage[] = [];

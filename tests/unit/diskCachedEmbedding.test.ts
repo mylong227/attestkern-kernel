@@ -4,7 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { DiskCachedEmbeddingAdapter } from '../../src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts';
-import type { Embedding, EmbeddingPort } from '../../src/contracts/ports/model/embedding.ts';
+import type { Embedding } from '../../src/contracts/ports/model/embedding/embedding.ts';
+import type { EmbeddingPort } from '../../src/contracts/ports/model/embedding/embeddingPort.ts';
 import type { EmbedOptions } from '../../src/contracts/ports/model/embedding/embedOptions.ts';
 
 /** 确定性假嵌入端口：向量 = 文本长度铺满维度，并记录调用次数（用于断言「有没有回源」）。 */

@@ -1,4 +1,5 @@
-import type { FrameSelectionPolicy, MediaProbeInfo } from '../mediaTypes.ts';
+import type { FrameSelectionPolicy } from '../mediaTypes/frameSelectionPolicy.ts';
+import type { MediaProbeInfo } from '../mediaTypes/mediaProbeInfo.ts';
 
 /** 帧提取请求。 */
 export interface FrameExtractionRequest {

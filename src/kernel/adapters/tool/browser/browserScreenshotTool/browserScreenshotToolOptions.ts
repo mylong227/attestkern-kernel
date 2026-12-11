@@ -1,4 +1,4 @@
-import type { BrowserLimits } from "../../../../../contracts/ports/config/runtimeLimits.ts";
+import type { BrowserLimits } from '../../../../../contracts/ports/config/runtimeLimits/browserLimits.ts';
 import type { SsrfOptions } from "../../../../../contracts/ports/security/ssrfOptions.ts";
 import type { ImageResizerPort } from "./imageResizerPort.ts";
 import type { ScreenshotSessionFactory } from "./screenshotSessionFactory.ts";

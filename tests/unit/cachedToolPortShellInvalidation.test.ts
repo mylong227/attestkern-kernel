@@ -19,12 +19,10 @@ import { CachedToolPort } from '../../src/kernel/adapters/tool/cachedToolPort.ts
 import { ApplyPatchTool } from '../../src/kernel/adapters/tool/fs/applyPatchTool.ts';
 import { WorkspaceFileCoordinator } from '../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
 import { ShellTool } from '../../src/kernel/adapters/tool/shell/shellTool.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolPort,
-  ToolResult,
-} from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 
 const dirs: string[] = [];
 

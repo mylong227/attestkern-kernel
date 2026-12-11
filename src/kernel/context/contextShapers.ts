@@ -1,5 +1,5 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
+import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 import type { ContextShaperOptions } from "./contextShapers/contextShaperOptions.ts";
 import { HeadTailTrimmer } from './headTailTrimmer.ts';

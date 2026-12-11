@@ -19,7 +19,8 @@ import type {
   McpToolDescriptor,
 } from '../../../../src/contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpServerConfig } from '../../../../src/contracts/ports/mcp/mcpServerConfig.ts';
-import type { ToolContext, ToolDefinition } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolHandler } from '../../../../src/contracts/ports/tool/toolHandler.ts';
 import type { ToolRegistryPort } from '../../../../src/contracts/ports/tool/toolRegistryPort.ts';
 import { McpGateway } from '../../../../src/protocols/mcp/mcpGateway.ts';

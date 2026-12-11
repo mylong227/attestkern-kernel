@@ -24,7 +24,7 @@ import { TestX509 } from '../../../unit/rfc3161CertificateFixture.ts';
 import type { TestCert } from '../../../unit/rfc3161CertificateFixture.ts';
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
 import type { ExecutionCertificate } from '../../../../src/contracts/ports/receipts/executionCertificate.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const RSA_SHA256 = Rfc3161Oids.RSA_SHA256;
 const GEN_TIME = new Date('2026-11-08T12:00:00.000Z');

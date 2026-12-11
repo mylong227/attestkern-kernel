@@ -1,6 +1,6 @@
-import type { DecisionEngine } from "../../../../../contracts/ports/decision/decisionEngine.ts";
-import type { DecisionTracePort } from "../../../../../contracts/ports/decision/decisionTrace.ts";
-import type { VerdictObserver } from "../verdictTypes.ts";
+import type { DecisionEngine } from '../../../../../contracts/ports/decision/decisionEngine/decisionEngine.ts';
+import type { DecisionTracePort } from '../../../../../contracts/ports/decision/decisionTrace/decisionTracePort.ts';
+import type { VerdictObserver } from '../verdictTypes/verdictObserver.ts';
 
 /** verdict 采集装配项（全部由组合根经自验证装饰器透传）。 */
 export interface VerdictTracerWiring {

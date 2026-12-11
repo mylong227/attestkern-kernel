@@ -23,7 +23,7 @@
  * @maturity L2 — 真实 DAG 底位级计算；未使用步骤耗时估计（单位权重）与抢占
  * @maturityEvidence tests/unit/workflowPriority.test.ts
  */
-import type { WorkflowStep } from './workflowTypes.ts';
+import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
 
 /** 关键路径优先级。 */
 export class WorkflowPriority {

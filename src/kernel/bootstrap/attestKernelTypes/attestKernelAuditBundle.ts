@@ -1,4 +1,4 @@
-import type { SignedAuditBundle } from "../../receipts/auditBundle.ts";
+import type { SignedAuditBundle } from '../../../contracts/ports/receipts/auditBundle.ts';
 
 /** 单文件审计包导出结果（M16：事件 + 证书 + 回执 + 整包签名）。 */
 export interface AttestKernelAuditBundle {

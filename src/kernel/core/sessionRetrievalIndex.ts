@@ -1,5 +1,7 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { RetrievalDoc, RetrievalPort, RetrievalRole } from '../../contracts/ports/retrieval.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { RetrievalDoc } from '../../contracts/ports/retrieval/retrievalDoc.ts';
+import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPort.ts';
+import type { RetrievalRole } from '../../contracts/ports/retrieval/retrievalRole.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 

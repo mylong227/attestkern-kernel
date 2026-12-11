@@ -1,15 +1,15 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type {
   ImageContent,
   FileAttachment,
   ModelContextSnapshot,
   ModelUsage,
 } from '../../contracts/ports/model/model.ts';
-import type { EventFactoryPort } from '../../contracts/ports/runtime/eventFactory.ts';
+import type { EventFactoryPort } from '../../contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
-import type { TodoStatus } from '../../contracts/ports/runtime/todo.ts';
+import type { TodoStatus } from '../../contracts/ports/runtime/todo/todoStatus.ts';
 import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord.ts';
-import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits.ts';
+import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
 import { Id } from '../util/id.ts';
 
 /**

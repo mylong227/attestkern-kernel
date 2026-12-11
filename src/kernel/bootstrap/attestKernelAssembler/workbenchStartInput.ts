@@ -1,7 +1,7 @@
-import type { StoragePort } from "../../../contracts/ports/memory/storage.ts";
-import type { PluginStackHandle } from "../../../contracts/ports/plugin/pluginStack.ts";
+import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
+import type { PluginStackHandle } from '../../../contracts/ports/plugin/pluginStack/pluginStackHandle.ts';
 import { WorkbenchHub } from "../../workbench/workbenchHub.ts";
-import type { AttestKernelWorkbenchOptions } from "../attestKernelTypes.ts";
+import type { AttestKernelWorkbenchOptions } from '../attestKernelTypes/attestKernelWorkbenchOptions.ts';
 
 /** 工作台启动入参。 */
 export interface WorkbenchStartInput {

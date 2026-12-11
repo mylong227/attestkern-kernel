@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import type { TurnDiffTrackerPort } from '../../../../src/contracts/ports/runtime/turnDiffTracker.ts';
-import type { ToolResult } from '../../../../src/contracts/ports/tool/tool.ts';
-import type { ToolHookContext } from '../../../../src/contracts/ports/tool/toolHook.ts';
+import type { TurnDiffTrackerPort } from '../../../../src/contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
+import type { ToolHookContext } from '../../../../src/contracts/ports/tool/toolHook/toolHookContext.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 import { TurnDiffHooks } from '../../../../src/kernel/adapters/diff/turnDiffHooks.ts';
 

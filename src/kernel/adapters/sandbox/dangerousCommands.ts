@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Shape } from '../../util/shapeGuard.ts';
+import { Shape } from '../../util/shapeGuard/shape.ts';
 import type { FlagSetRule } from "./dangerousCommands/flagSetRule.ts";
 import type { DangerousRules } from "./dangerousCommands/dangerousRules.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';

@@ -9,8 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test, vi } from 'vitest';
 
-import type { BrowserLimits } from '../../../../src/contracts/ports/config/runtimeLimits.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { BrowserLimits } from '../../../../src/contracts/ports/config/runtimeLimits/browserLimits.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import { BrowserScreenshotTool } from '../../../../src/kernel/adapters/tool/browser/browserScreenshotTool.ts';
 import type {
   ScreenshotSession,

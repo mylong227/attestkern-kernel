@@ -1,5 +1,5 @@
 import type { Rfc3161TrustInput } from "../anchors/rfc3161Verifier.ts";
-import type { TrustStore } from "../auditPack.ts";
+import type { TrustStore } from '../auditPack/trustStore.ts';
 import type { AuditBundleExpectation } from "./auditBundleExpectation.ts";
 
 /** 复核选项。 */

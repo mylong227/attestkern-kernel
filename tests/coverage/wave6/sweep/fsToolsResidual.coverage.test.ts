@@ -25,7 +25,8 @@ import { EditFileTool } from '../../../../src/kernel/adapters/tool/fs/editFileTo
 import { ApplyPatchTool } from '../../../../src/kernel/adapters/tool/fs/applyPatchTool.ts';
 import { ReviewDiffTool } from '../../../../src/kernel/adapters/tool/verify/reviewDiffTool.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/model.ts';
-import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
 const roots: string[] = [];
 

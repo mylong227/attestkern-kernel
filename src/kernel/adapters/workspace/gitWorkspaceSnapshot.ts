@@ -3,11 +3,9 @@ import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { KernelEnv } from '../../config/kernelEnv.ts';
-import type {
-FileSnapshot,
-FileSnapshotEntry,
-WorkspaceSnapshotPort,
-} from '../../../contracts/ports/tool/workspaceSnapshot.ts';
+import type { FileSnapshot } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
+import type { FileSnapshotEntry } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshotEntry.ts';
+import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import type { GitWorkspaceSnapshotOptions } from "./gitWorkspaceSnapshot/gitWorkspaceSnapshotOptions.ts";
 export type { GitWorkspaceSnapshotOptions } from "./gitWorkspaceSnapshot/gitWorkspaceSnapshotOptions.ts";
 

@@ -1,13 +1,12 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
-import type { RetrievalPort, RetrievalHit } from '../../../../contracts/ports/retrieval.ts';
-import type { StoragePort } from '../../../../contracts/ports/memory/storage.ts';
-import type { SessionEvent } from '../../../../contracts/ports/runtime/event.ts';
+import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
+import type { RetrievalPort } from '../../../../contracts/ports/retrieval/retrievalPort.ts';
+import type { RetrievalHit } from '../../../../contracts/ports/retrieval/retrievalHit.ts';
+import type { StoragePort } from '../../../../contracts/ports/memory/storage/storagePort.ts';
+import type { SessionEvent } from '../../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { SessionRetrievalIndex } from '../../../core/sessionRetrievalIndex.ts';
 import { Bm25Index } from '../../../search/bm25Index.ts';
 import { log } from '../../../util/logger.ts';

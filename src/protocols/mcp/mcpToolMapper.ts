@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { McpInputSchema, McpToolDescriptor } from './mcpProtocol.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 

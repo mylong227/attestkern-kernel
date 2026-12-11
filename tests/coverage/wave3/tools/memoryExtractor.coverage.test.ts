@@ -18,7 +18,7 @@ import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTerm
 import type { ModelOutput } from '../../../../src/contracts/ports/model/modelOutput.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/modelPort.ts';
 import type { ModelRequest } from '../../../../src/contracts/ports/model/modelRequest.ts';
-import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 class SequenceModel implements ModelPort {
   public readonly name = 'sequence-model';

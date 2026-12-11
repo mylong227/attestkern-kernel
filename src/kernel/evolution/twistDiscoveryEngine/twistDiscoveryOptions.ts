@@ -1,4 +1,5 @@
-import type { MoireOptions, Skill } from "../../skill/skill.ts";
+import type { MoireOptions } from '../../../contracts/ports/skill/moireOptions.ts';
+import type { Skill } from '../../../contracts/ports/skill/skill.ts';
 
 /** TwistDiscoveryEngine 选项。 */
 export interface TwistDiscoveryOptions {

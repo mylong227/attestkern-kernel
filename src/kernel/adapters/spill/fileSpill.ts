@@ -1,6 +1,7 @@
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import type { SpillHandle, SpillPort } from '../../../contracts/ports/memory/spill.ts';
+import type { SpillHandle } from '../../../contracts/ports/memory/spill/spillHandle.ts';
+import type { SpillPort } from '../../../contracts/ports/memory/spill/spillPort.ts';
 import { Id } from '../../util/id.ts';
 import { log } from '../../util/logger.ts';
 import type { FileSpillOptions } from "./fileSpill/fileSpillOptions.ts";

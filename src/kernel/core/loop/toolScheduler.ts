@@ -12,7 +12,8 @@
  *  - 单个工具抛异常被捕获并转为 failed ToolResult，绝不连累同批其他工具
  *    （与 StepRunner 既有行为对齐）。
  */
-import type { ToolCall, ToolResult } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { MUTATING_TOOLS } from '../toolGate.ts';

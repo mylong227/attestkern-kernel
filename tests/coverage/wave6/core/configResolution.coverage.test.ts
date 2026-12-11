@@ -12,7 +12,7 @@ import { CredentialResolver } from '../../../../src/kernel/config/credentialReso
 import { ModelShortcutResolver } from '../../../../src/kernel/bootstrap/modelShortcut/modelShortcutResolver.ts';
 import { SemanticRecallConfigValidator } from '../../../../src/kernel/config/semanticRecallConfigValidator.ts';
 import { TaskComplexityClassifier } from '../../../../src/kernel/core/planning/taskComplexityClassifier.ts';
-import type { VaultPort } from '../../../../src/contracts/ports/memory/vault.ts';
+import type { VaultPort } from '../../../../src/contracts/ports/memory/vault/vaultPort.ts';
 
 test('CredentialResolver：无 vault 退化为纯环境；环境优先；保险库回退与只填未设置项', async () => {
   const bare = new CredentialResolver(undefined);

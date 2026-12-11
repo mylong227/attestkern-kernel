@@ -1,4 +1,4 @@
-import type { AgentIdentityPort } from "../../../contracts/ports/runtime/agentIdentity.ts";
+import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 
 /** 根令牌签发输入。 */
 export interface IssueRootDelegationInput {

@@ -27,8 +27,6 @@ import * as mod23 from '../../../../src/kernel/plugin/permission.ts';
 import * as mod24 from '../../../../src/kernel/plugin/permissionDeniedError.ts';
 import * as mod25 from '../../../../src/kernel/plugin/permissionGate.ts';
 import * as mod26 from '../../../../src/kernel/plugin/permissionGate/permissionDecision.ts';
-import * as mod27 from '../../../../src/kernel/plugin/plugin.ts';
-import * as mod28 from '../../../../src/kernel/plugin/pluginApplyContext.ts';
 import * as mod29 from '../../../../src/kernel/plugin/pluginBundler.ts';
 import * as mod30 from '../../../../src/kernel/plugin/pluginBundler/bundleManifest.ts';
 import * as mod31 from '../../../../src/kernel/plugin/pluginBundler/bundlePatch.ts';
@@ -114,8 +112,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['plugin/permissionDeniedError.ts', mod24],
   ['plugin/permissionGate.ts', mod25],
   ['plugin/permissionGate/permissionDecision.ts', mod26],
-  ['plugin/plugin.ts', mod27],
-  ['plugin/pluginApplyContext.ts', mod28],
   ['plugin/pluginBundler.ts', mod29],
   ['plugin/pluginBundler/bundleManifest.ts', mod30],
   ['plugin/pluginBundler/bundlePatch.ts', mod31],
@@ -172,7 +168,7 @@ const MODULES: readonly (readonly [string, object])[] = [
 
 describe('attestkern-200c plugin import harness', () => {
   it('loads every module in the domain', () => {
-    expect(MODULES.length).toBe(81);
+    expect(MODULES.length).toBe(79);
     for (const [name, mod] of MODULES) {
       expect(typeof name).toBe('string');
       expect(mod).toBeTypeOf('object');

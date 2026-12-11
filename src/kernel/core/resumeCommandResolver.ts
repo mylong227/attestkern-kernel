@@ -2,9 +2,11 @@ import { Shape } from '../util/shapeGuard/shape.ts';
 import { InterruptedToolCalls } from './interruptedToolCalls.ts';
 import { ToolTargets } from './toolTargets.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
-import type { ApprovalPort, ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
-import type { ResumeCommand, ResumeAction } from '../../contracts/ports/runtime/agent.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
+import type { ApprovalRequest } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
+import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
+import type { ResumeAction } from '../../contracts/ports/runtime/agent/resumeAction.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { ToolCallPairs } from './toolCallPairs.ts';
 import { PendingRequestFactory } from './pendingRequestFactory.ts';
 
@@ -38,7 +40,7 @@ export class ResumeCommandResolver {
     },
     approvals: ApprovalPort | undefined,
     events: readonly SessionEvent[],
-    command: ResumeCommand & { readonly kind?: import('../../contracts/ports/runtime/agent.ts').PendingRequestKind },
+    command: ResumeCommand & { readonly kind?: import('../../contracts/ports/runtime/agent/pendingRequestKind.ts').PendingRequestKind },
     digestOfPending: string,
   ): Promise<{ readonly action: ResumeAction; readonly newCallId?: string }> {
     const original = ResumeCommandResolver.originalCallOf(events, command.requestId);

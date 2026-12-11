@@ -14,7 +14,7 @@ import { test } from 'vitest';
 
 import { AatVerifier } from '../../../../src/kernel/receipts/aatVerifier.ts';
 import { AatHashing } from '../../../../src/kernel/receipts/aatHashing.ts';
-import type { AatRecord } from '../../../../src/contracts/ports/receipts/aat.ts';
+import type { AatRecord } from '../../../../src/contracts/ports/receipts/aat/aatRecord.ts';
 
 const T0 = '2026-12-06T00:00:00.000Z';
 const T1 = '2026-12-06T00:00:01.000Z';

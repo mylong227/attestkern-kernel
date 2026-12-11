@@ -14,31 +14,26 @@ import {
   SelfVerifyPolicy,
   type SelfVerifyPolicyOptions,
 } from '../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';
-import type {
-  DecisionEngine,
-  DecisionRequest,
-  DecisionResponse,
-} from '../../src/contracts/ports/decision/decisionEngine.ts';
-import type { DecisionTrace, DecisionTracePort } from '../../src/contracts/ports/decision/decisionTrace.ts';
+import type { DecisionEngine } from '../../src/contracts/ports/decision/decisionEngine/decisionEngine.ts';
+import type { DecisionRequest } from '../../src/contracts/ports/decision/decisionEngine/decisionRequest.ts';
+import type { DecisionResponse } from '../../src/contracts/ports/decision/decisionEngine/decisionResponse.ts';
+import type { DecisionTrace } from '../../src/contracts/ports/decision/decisionTrace/decisionTrace.ts';
+import type { DecisionTracePort } from '../../src/contracts/ports/decision/decisionTrace/decisionTracePort.ts';
 import type {
   FailureReflection,
   FailureReflectionPort,
 } from '../../src/contracts/ports/memory/failureReflection.ts';
-import type {
-  ProcessRewardPort,
-  StepRewardSample,
-  StepRewardStats,
-} from '../../src/contracts/ports/memory/processReward.ts';
+import type { ProcessRewardPort } from '../../src/contracts/ports/memory/processReward/processRewardPort.ts';
+import type { StepRewardSample } from '../../src/contracts/ports/memory/processReward/stepRewardSample.ts';
+import type { StepRewardStats } from '../../src/contracts/ports/memory/processReward/stepRewardStats.ts';
 import type { TestCommandRunner } from '../../src/contracts/ports/runtime/testCommandRunner.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolPort,
-  ToolResult,
-} from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { SelfVerifyWiring } from '../../src/kernel/adapters/tool/verify/selfVerifyingToolPort/selfVerifyWiring.ts';
-import type { VerdictObservation } from '../../src/kernel/adapters/tool/verify/verdictTypes.ts';
+import type { VerdictObservation } from '../../src/kernel/adapters/tool/verify/verdictTypes/verdictObservation.ts';
 
 /** 假工作区根（只作为测试命令的 cwd 透传，不触盘）。 */
 const ROOT = '/ws/demo';

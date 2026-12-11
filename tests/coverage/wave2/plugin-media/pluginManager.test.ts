@@ -12,7 +12,8 @@ import { Container as RealContainer } from '../../../../src/kernel/core/containe
 import { PermissionGate } from '../../../../src/kernel/plugin/permissionGate.ts';
 import { PluginManager } from '../../../../src/kernel/plugin/pluginManager.ts';
 import { RegistryToolPort } from '../../../../src/kernel/adapters/tool/registryToolPort.ts';
-import type { ToolDefinition, ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 
 const definitionOf = (name: string): ToolDefinition => ({
   name,

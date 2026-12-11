@@ -5,7 +5,7 @@ import { SourceGraph } from './sourceGraph.ts';
 /** Checks the complete local dependency closure of the offline verification entry points. */
 export class OfflineVerifierBoundary {
   public static violations(root: string): string[] {
-    const pending = ['src/kernel/receipts/auditPack.ts', 'scripts/verifyReceipts.ts']
+    const pending = ['src/kernel/receipts/auditPack/auditPacks.ts', 'scripts/verifyReceipts.ts']
       .map((file) => resolve(root, file));
     const visited = new Set<string>();
     const violations: string[] = [];

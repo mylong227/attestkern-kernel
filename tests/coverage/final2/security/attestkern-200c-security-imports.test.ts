@@ -13,7 +13,6 @@ import * as mod9 from '../../../../src/kernel/security/conformalEvidenceBuilder.
 import * as mod10 from '../../../../src/kernel/security/conformalEvidenceBuilder/conformalSnapshotInput.ts';
 import * as mod11 from '../../../../src/kernel/security/conformalRiskCalibrator.ts';
 import * as mod12 from '../../../../src/kernel/security/conformalRiskCalibrator/calibrationResult.ts';
-import * as mod13 from '../../../../src/kernel/security/contextTaint.ts';
 import * as mod14 from '../../../../src/kernel/security/contextTaint/contextTaint.ts';
 import * as mod15 from '../../../../src/kernel/security/contextTaint/contextTaintAccumulator.ts';
 import * as mod16 from '../../../../src/kernel/security/ctaRequestContext.ts';
@@ -69,7 +68,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['security/conformalEvidenceBuilder/conformalSnapshotInput.ts', mod10],
   ['security/conformalRiskCalibrator.ts', mod11],
   ['security/conformalRiskCalibrator/calibrationResult.ts', mod12],
-  ['security/contextTaint.ts', mod13],
   ['security/contextTaint/contextTaint.ts', mod14],
   ['security/contextTaint/contextTaintAccumulator.ts', mod15],
   ['security/ctaRequestContext.ts', mod16],
@@ -110,7 +108,7 @@ const MODULES: readonly (readonly [string, object])[] = [
 
 describe('attestkern-200c security import harness', () => {
   it('loads every module in the domain', () => {
-    expect(MODULES.length).toBe(50);
+    expect(MODULES.length).toBe(49);
     for (const [name, mod] of MODULES) {
       expect(typeof name).toBe('string');
       expect(mod).toBeTypeOf('object');

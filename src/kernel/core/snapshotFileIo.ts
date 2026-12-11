@@ -1,7 +1,7 @@
 import { mkdir, readFile, stat as statFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import type { FileSnapshot } from '../../contracts/ports/tool/workspaceSnapshot.ts';
-import { Shape } from '../util/shapeGuard.ts';
+import type { FileSnapshot } from '../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**

@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { LongTermMemoryPort, MemoryFact } from '../../../contracts/ports/memory/longTermMemory.ts';
-import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memoryExtractor.ts';
+import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
+import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
+import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memoryExtractor/memoryExtractorPort.ts';
 import type { ModelPort, ModelRequest } from '../../../contracts/ports/model/model.ts';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
-import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
 import { ReasoningBudget } from '../../util/reasoningBudget.ts';
 import { StepCancellation } from '../../core/loop/stepCancellation.ts';

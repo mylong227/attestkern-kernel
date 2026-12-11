@@ -10,9 +10,9 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test, vi } from 'vitest';
 
-import type { FrameExtractionRequest } from '../../../../src/contracts/ports/media/frameExtractor.ts';
-import type { MediaProbePort } from '../../../../src/contracts/ports/media/mediaProbe.ts';
-import type { MediaProbeInfo } from '../../../../src/contracts/ports/media/mediaTypes.ts';
+import type { FrameExtractionRequest } from '../../../../src/contracts/ports/media/frameExtractor/frameExtractionRequest.ts';
+import type { MediaProbePort } from '../../../../src/contracts/ports/media/mediaProbe/mediaProbePort.ts';
+import type { MediaProbeInfo } from '../../../../src/contracts/ports/media/mediaTypes/mediaProbeInfo.ts';
 import { FfmpegStderrParser } from '../../../../src/kernel/media/ffmpegStderrParser.ts';
 import { FfmpegFrameExtractor } from '../../../../src/kernel/adapters/media/ffmpegFrameExtractor.ts';
 import { FfmpegLocator } from '../../../../src/kernel/adapters/media/ffmpegLocator.ts';

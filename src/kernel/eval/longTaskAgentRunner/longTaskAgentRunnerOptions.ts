@@ -1,4 +1,4 @@
-import { type LongTaskSpec } from "../longTaskCatalog.ts";
+import type { LongTaskSpec } from '../longTaskCatalog/longTaskSpec.ts';
 import type { LongTaskAgent } from "./longTaskAgent.ts";
 
 /** runner 选项。 */

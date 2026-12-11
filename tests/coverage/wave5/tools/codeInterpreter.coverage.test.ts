@@ -28,7 +28,8 @@ vi.mock('node:worker_threads', async () => {
 });
 
 const { CodeInterpreter } = await import('../../../../src/kernel/adapters/tool/code/codeInterpreter.ts');
-import type { ToolCall, ToolResult } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 
 interface FakeWorkerLike extends EventEmitter {
   readonly postMessage: ReturnType<typeof vi.fn>;

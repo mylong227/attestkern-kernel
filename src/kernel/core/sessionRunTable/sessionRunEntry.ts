@@ -1,4 +1,4 @@
-import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { CancellationToken } from "../loop/cancellationToken.ts";
 import type { EventPersister } from "../loop/eventPersister.ts";
 import type { Session } from "../session/session.ts";
