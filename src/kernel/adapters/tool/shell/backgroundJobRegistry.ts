@@ -14,7 +14,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { closeSync,fstatSync,mkdirSync,openSync,readSync } from 'node:fs';
+import { closeSync,fstatSync,mkdirSync,openSync,readSync,unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { log } from '../../../util/logger.ts';
 import type { BackgroundJob } from "./backgroundJobRegistry/backgroundJob.ts";
@@ -179,11 +179,12 @@ export class BackgroundJobRegistry {
    * shell 外壳，真正的载荷树继续跑——而状态已被置为 `killed`，等于谎报。
    *
    * @param id 作业 id。
-   * @returns 找到并发出终止信号时为 true；作业不存在或 pid 未知时为 false。
+   * @returns 找到运行中的作业并发出终止信号时为 true；不存在、pid 未知或已结束时为 false。
    */
   public kill(id: string): boolean {
     const job = this.jobs.get(id);
-    if (job === undefined || job.pid === undefined) {
+    // 已结束的作业不得再声称「已 kill」（2026-12-11 CR：状态翻转会让模型误判进程仍在跑）。
+    if (job === undefined || job.pid === undefined || job.status !== 'running') {
       return false;
     }
     ProcessTreeKiller.killPid(job.pid);
@@ -213,6 +214,13 @@ export class BackgroundJobRegistry {
     for (const [id, job] of this.jobs) {
       if (job.status !== 'running') {
         this.jobs.delete(id);
+        // 日志文件必须随条目一起回收（2026-12-11 CR）：只删 Map 条目会让
+        // `.attestkern/jobs/*.log` 在长驻 serve 进程里无界增长。
+        try {
+          unlinkSync(job.logFile);
+        } catch (error) {
+          log.warn('shell.bgjob.logDeleteFailed', { id, error: String(error) });
+        }
         return;
       }
     }

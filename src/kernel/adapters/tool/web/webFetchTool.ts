@@ -88,10 +88,10 @@ export class WebFetchTool {
    * 执行抓取。
    *
    * @param call 工具调用（含 url，可选 max_bytes / timeout_ms）。
-   * @param _context 工具上下文（本工具不依赖，保留签名兼容）。
+   * @param context 工具上下文：`signal` 与自身超时合并后传给 fetch（取消可中止网络读）。
    * @returns 成功时返回 `状态行 + 正文`；URL 非法 / 非 http(s) / 网络失败时返回 ok:false。
    */
-  public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
+  public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const url = String(call.arguments['url'] ?? '').trim();
     if (!WebFetchTool.isHttpUrl(url)) {
       return {
@@ -111,7 +111,7 @@ export class WebFetchTool {
       MAX_TIMEOUT_MS,
     );
     try {
-      const fetched = await this.fetch(url, maxBytes, timeoutMs);
+      const fetched = await this.fetch(url, maxBytes, timeoutMs, context.signal);
       return { callId: call.id, ok: true, output: WebFetchTool.render(url, fetched) };
     } catch (error) {
       return {
@@ -138,7 +138,7 @@ export class WebFetchTool {
     return this.options.ssrf === undefined ? {} : { ssrf: this.options.ssrf };
   }
 
-  private fetch(url: string, maxBytes: number, timeoutMs: number): Promise<FetchedDocument> {
+  private fetch(url: string, maxBytes: number, timeoutMs: number, abort?: AbortSignal): Promise<FetchedDocument> {
     const verdict = EgressPolicy.check(url, this.egressOptions());
     if (verdict.blocked) {
       return Promise.reject(new Error(`egress 拦截: ${String(verdict.reason)}`));
@@ -149,7 +149,7 @@ export class WebFetchTool {
     }
     return injected !== undefined
       ? injected(url, maxBytes, timeoutMs)
-      : this.fetchWithBuiltin(url, maxBytes, timeoutMs);
+      : this.fetchWithBuiltin(url, maxBytes, timeoutMs, abort);
   }
 
   /**
@@ -164,10 +164,13 @@ export class WebFetchTool {
     url: string,
     maxBytes: number,
     timeoutMs: number,
+    abort?: AbortSignal,
   ): Promise<FetchedDocument> {
     let current = url;
     let response: Response | undefined;
-    const signal = AbortSignal.timeout(timeoutMs);
+    // 会话取消（Stop/看门狗）必须能中止网络读：自身超时与调用方 signal 任一触发即取消。
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal = abort === undefined ? timeoutSignal : AbortSignal.any([timeoutSignal, abort]);
     for (let redirect = 0; redirect <= 3; redirect += 1) {
       const verdict = await EgressPolicy.resolve(current, this.egressOptions());
       if (verdict.blocked) throw new AttestError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: ${String(verdict.reason)}`);

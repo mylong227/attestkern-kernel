@@ -21,6 +21,7 @@ import { HashChain } from '../util/hashChain.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
 import { Jcs } from './jcs.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 import type { ReceiptChainOptions } from "./receiptChain/receiptChainOptions.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { ReceiptChainOptions } from "./receiptChain/receiptChainOptions.ts";
@@ -30,6 +31,27 @@ export type { ReceiptSigner } from "./receiptChain/receiptSigner.ts";
 export class ReceiptChain implements ReceiptChainPort {
   /** 全零创世哈希（对齐 draft-marques-asqav-compliance-receipts 的创世定义；与 HashChain 同源）。 */
   public static readonly GENESIS: string = HashChain.GENESIS;
+
+  /**
+   * 回执信封形状（落盘/读盘的**结构守卫**）。
+   *
+   * 为什么必须有它（2026-12-11 CR）：此前三处都写 `JSON.parse(...) as ActionReceipt`，
+   * 合法 JSON 但缺 `payload` 的残行会以裸 `TypeError` 穿出（违反「问题码机读」），
+   * 而坏链恰恰是攻击者最容易构造的输入。结构不合即 STORAGE_CORRUPT，拒绝续写。
+   */
+  private static readonly RECEIPT_SHAPE = Shape.objectOf({
+    payload: Shape.objectOf({
+      receiptId: Shape.isString,
+      issuerId: Shape.isString,
+      sessionId: Shape.isString,
+      seq: Shape.isNonNegativeInt,
+      timestamp: Shape.isString,
+      previousReceiptHash: Shape.isString,
+      action: Shape.isObject,
+    }),
+    signature: Shape.nullable(Shape.isObject),
+    anchors: Shape.arrayOf(Shape.isObject),
+  });
 
   /** 计算回执载荷哈希（全链的链接字节；收证方用同一函数重算）。 */
   public static hashOf(payload: ReceiptPayload): string {
@@ -92,12 +114,7 @@ export class ReceiptChain implements ReceiptChainPort {
       if (raw.trim() === '') return;
       // 撕裂尾行自愈标记（DurableJsonlAppender 落的 tombstone）：如实跳过，不当业务回执解析。
       if (DurableJsonlAppender.isTombstone(raw)) return;
-      let receipt: ActionReceipt;
-      try {
-        receipt = JSON.parse(raw) as ActionReceipt;
-      } catch {
-        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `ReceiptChain 存档第 ${String(index + 1)} 行不是合法 JSON`);
-      }
+      const receipt = ReceiptChain.parseReceipt(raw, `存档第 ${String(index + 1)} 行`);
       index += 1;
       previousHash = this.adoptOne(receipt, index, previousHash, seen);
     });
@@ -215,7 +232,7 @@ export class ReceiptChain implements ReceiptChainPort {
     for (let index = 0; index < lines.length; index += 1) {
       // 结构不可达：index < lines.length ⇒ 下标必有值；`?? ''` 只为满足 noUncheckedIndexedAccess。
       /* v8 ignore next */
-      const receipt = JSON.parse(lines[index] ?? '') as ActionReceipt;
+      const receipt = ReceiptChain.parseReceipt(lines[index] ?? '', `存档第 ${String(index + 1)} 行`);
       if (index < this.count) {
         seen.add(receipt.payload.receiptId);
         previousHash = ReceiptChain.hashOf(receipt.payload);
@@ -254,7 +271,7 @@ export class ReceiptChain implements ReceiptChainPort {
       if (line.trim() === '') continue;
       // tombstone（撕裂尾行自愈标记）不是业务回执：跳过且不计入条数校验。
       if (DurableJsonlAppender.isTombstone(line)) continue;
-      all.push(JSON.parse(line) as ActionReceipt);
+      all.push(ReceiptChain.parseReceipt(line, `存档第 ${String(all.length + 1)} 行`));
     }
     // 竞态兜底：`reconcileWithDisk()` 刚把内存对齐到存档；只有「对齐之后、重读之前」
     // 另一个进程恰好截断存档才会走到这里。fail-closed 拒绝导出残缺审计包。
@@ -269,6 +286,33 @@ export class ReceiptChain implements ReceiptChainPort {
       throw new AttestError(ErrorCode.INTERNAL_ERROR, `回执存档链尾哈希与内存链尾不一致：拒绝导出被截断/改写的审计包`);
     }
     return all;
+  }
+
+  /**
+   * 解析并校验一条落盘回执。
+   *
+   * @param raw 存档中的一行（不含换行）。
+   * @param where 位置描述（错误归因用）。
+   * @returns 通过结构守卫的回执信封。
+   * @throws AttestError 非法 JSON（INVALID_ARGUMENT）或形状非法（STORAGE_CORRUPT）。
+   */
+  private static parseReceipt(raw: string, where: string): ActionReceipt {
+    let value: unknown;
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `ReceiptChain ${where} 不是合法 JSON`);
+    }
+    if (!ReceiptChain.RECEIPT_SHAPE(value)) {
+      throw new AttestError(
+        ErrorCode.STORAGE_CORRUPT,
+        `ReceiptChain ${where} 形状非法（缺 payload/seq/anchors 等字段）：拒绝在坏链上续写`,
+      );
+    }
+    // 结构守卫已核过 payload/signature/anchors 的骨架；action 的**语义**由回执构造侧与本链
+    // 哈希复核保证（这里只拒绝「缺字段」的残行）。双重断言是 TypeScript 对判别联合的收口，
+    // 不是运行时逃逸——守卫在上面已执行。
+    return value as unknown as ActionReceipt;
   }
 
   /** 当前链尾 payloadHash（创世时为全零）。 */

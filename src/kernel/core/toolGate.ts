@@ -91,7 +91,7 @@ export class ToolGate implements ToolGatePort {
    */
   private readonly skillPreapproval: SkillPreapprovalPort | undefined;
   /** 审批等待上限缺省值：5 分钟（人机交互的合理上界，超时按 fail-closed 拒绝）。 */
-  private static readonly DEFAULT_APPROVAL_TIMEOUT_MS = 300_000;
+  private static readonly DEFAULT_APPROVAL_TIMEOUT_MS = ApprovalTimeout.DEFAULT_MS;
   /**
    * 审批观测器（AAT approval 记录生产者；**按会话**分桶）。
    *

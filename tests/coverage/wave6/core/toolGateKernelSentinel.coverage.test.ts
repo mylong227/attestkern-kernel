@@ -163,7 +163,7 @@ test('ToolGate：web_fetch/view_image 归读、浏览器截图归写、多文件
   const gate = new ToolGate({ approvals: allowAll(), sandbox: spySandbox });
   assert.equal(await gate.gate(callOf(TOOL_NAMES.webFetch, { url: 'https://example.invalid/x' }), 's-9'), undefined);
   assert.equal(
-    await gate.gate(callOf(TOOL_NAMES.browserScreenshot, { path: 'shot.png' }), 's-10'),
+    await gate.gate(callOf(TOOL_NAMES.browserScreenshot, { url: 'https://example.invalid/page', output_path: 'shot.png' }), 's-10'),
     undefined,
   );
   const patch = ['--- a/one.ts', '+++ b/one.ts', '--- a/two.ts', '+++ b/two.ts'].join('\n');

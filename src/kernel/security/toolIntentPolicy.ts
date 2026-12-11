@@ -86,11 +86,17 @@ export class ToolIntentPolicy {
     const reasons: string[] = [];
     let kind: ToolIntentKind = 'unknown';
     let risk: ToolIntentRisk = 'low';
-    if (/^(read_file|list_dir|glob|grep|lsp_|recall|memory_search)/u.test(name)) {
+    if (/^(read_file|list_dir|glob|grep|lsp_|recall|memory_search|view_image|view_media|todo_read|plan_read)/u.test(name)) {
       kind = 'read';
-    } else if (/^(write_file|edit_file|apply_patch|patch_candidates)/u.test(name)) {
+    } else if (/^(write_file|edit|apply_patch|patch_candidates|workflow_memory|sketch_write|scratchpad)/u.test(name)) {
       kind = 'write';
       risk = 'medium';
+    } else if (/^(subagent|delegate|run_goal|run_workflow|run_plan)$/u.test(name)) {
+      // 派生/编排工具本身不直接写盘，但每一步都会起真 Agent 回合（可再写盘、再跑命令）。
+      // 2026-12-11 CR：此前它们落到 unknown/low，enforce 档对最强的放大入口完全失效。
+      kind = 'write';
+      risk = 'high';
+      reasons.push(`可派生后续写类回合`);
     } else if (/^(rollback|checkpoint|delete_file)/u.test(name)) {
       kind = 'delete';
       risk = 'high';

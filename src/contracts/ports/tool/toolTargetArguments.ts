@@ -42,7 +42,8 @@ export const TOOL_TARGET_ARGUMENTS: Readonly<Record<string, readonly string[]>> 
   [TOOL_NAMES.runCode]: ['code'],
   [TOOL_NAMES.webFetch]: ['url'],
   [TOOL_NAMES.webSearch]: ['query'],
-  [TOOL_NAMES.browserScreenshot]: ['url', 'output_path'],
+  // 落盘目标是 output_path（写类沙箱裁决看它）；url 只作审批展示的第二目标。
+  [TOOL_NAMES.browserScreenshot]: ['output_path', 'url'],
   [TOOL_NAMES.browserAct]: ['action', 'url'],
   // ---- 记忆族：`memory` 的 `command` 是**操作名**（view/create/...），目标在 path ----
   [TOOL_NAMES.memoryDirectory]: ['path'],
