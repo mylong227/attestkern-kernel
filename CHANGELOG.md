@@ -9,6 +9,17 @@
 ### Fixed
 - 修复全部七项 CR 问题：标准协议互通、memory 根目录、双时态历史一致性，以及 MCP 全程等待上限和空快照轮询。
 - 补齐 SDK/原生 MCP 异步任务及 MRTR 的内核执行、落盘恢复；在线/存档检索共享上下文前缀，历史记忆查询进入模型工具链。
+- `TimeHorizonMeter` 对「从未达到目标成功率」的档位返回 `undefined` 而不是伪造成 `0` 分钟（0 是合法的瞬时任务读数，混同会让 L3 这类低成功率档位被读成「时间窗 = 0」）。
+- `scripts/eval/longTasksCompare.ts` 对改名前的 `omni-long-task-run/v1` 历史回执做**只读兼容**并逐条告警：`bench/` 下三份真实跑分证据由 `github-run.json` 的 SHA-256 锚定，重写即破坏可复核性。
+- `NativeWindowsCheck` 的进程树隔离判据改确定性时序（先落启动标记、晚写留 5s 余量）：旧实现 1200ms 超时与孙进程冷启动竞速，Node 24 下偶发假红。
+- `ConfigSections` 清除分区内与跨分区的重复字段（`contextPolicy` / `capflow` / `capflowAssessor` / `skillRegistry` / `repoMapContext` / `calibratedApproval`），并新增「同字段只归属一个分区」的机检。
+
+### Added
+- **R7 技能预授权（SEP-2640 `allowed-tools`）**：`SkillPreapprovalPort` + `SkillPreapprovalLedger`；受信技能（`bundled` 或未标注）声明的工具免人工审批，工作区技能（`trust:'workspace'`）的声明一律忽略。预授权只替代审批这一道——角色 / 计划态 / 沙箱裁决照常执行，且每次放行都产生带技能名的 `approval` 审计事件（`preapproved-by-skill:<name>`）。
+- `tests/unit/genAiSemconvConformance.test.ts`：钉住 `SEMCONV_VERSION`、`GEN_AI_KEYS`、`GEN_AI_OPERATIONS`、`LEGACY_KEYS` 与本地键命名空间，并断言 `TraceSpanBuilder` 实际发出的键必须双向一致（登记未发 / 发未登记都红）——此前 `genAiSemconv.ts` 注释承诺的「上游一变即红」并无对应测试。
+
+### Notes
+- `drift:check` 六项预算上调（`src.lines` 180777 / `src.files` 2797 / `src.exportClasses` 884 / `docs.bytes` 113453 / `scripts.lines` 13197 / `reach` 23088），理由逐条写入 `defaults/convergence-budget.json` 的 `note`：R7 预授权是需求本体、R5 时间窗与 native 判据是缺陷修复、文档增量是漂移纠正。
 
 ## 0.1.0-alpha.61 — 2026-12-09
 

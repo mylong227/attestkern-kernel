@@ -332,6 +332,11 @@ interface SandboxPort {
   wrapArgv?(argv: readonly string[], cwd: string): { readonly bin: string; readonly args: string[] };
 }
 interface ApprovalPort { readonly name: string; decide(request: ApprovalRequest): Promise<ApprovalDecision>; }
+interface SkillPreapprovalPort { // R7 / SEP-2640 allowed-tools
+  register(sessionId: string, skills: readonly Skill[]): void;
+  allows(sessionId: string, toolName: string): boolean;
+  attributionOf(sessionId: string, toolName: string): string | undefined;
+}
 interface EscalationPort { readonly name: string; decide(request: EscalationRequest): Promise<EscalationDecision>; }
 interface EventPort { readonly name: string; emit(event: SessionEvent): void; flush?(): Promise<void>; }
 interface UserResponder { // @beta

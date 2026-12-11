@@ -32,7 +32,7 @@
 | 公开面 | `pkg.subpaths` | 18 条语义入口（2 根 + 16 curated），不是顶层 60 符号也不是深路径 |
 | 配置 | `config.envNames` / `config.envSites` / `config.bareReads` / `config.fields` | 配置面宽度、env 单入口与分区视图外的裸读点 |
 | 回合 | `core.turnWiringFields` / `core.turnLedgerWriters` | 回合装配字段宽度；回合账本之外的用量累加语句必须为 0 |
-| 错误 | `errors.bareThrows` / `errors.unknownSites` | 裸抛已锁 0；未分类 UNKNOWN 错误码只降不升（语义分类逐批迁移中） |
+| 错误 | `errors.bareThrows` / `errors.unknownSites` | 裸抛已锁 0；未分类 UNKNOWN 错误码已清零（棘轮锁 0，新代码禁用） |
 | 测试 | `tests.sourceText` | 用 lint 冒充测试的文件数 |
 | 过程 | `scripts.lines` / `verify.gates` / `verify.checks` | 门禁不得反超产品代码 |
 | 死代码 | `reach.indexUnreachableLines` | 子路径导出洗白不了的不可达行 |
@@ -57,7 +57,7 @@
 | 8 | 行为基准 | ✅ | 40 fixture 摘要 + 参考解自检（`bench/behavior-baseline.json`，CI 跑）；真实模型基线 `bench/longtask-model-baseline.json` |
 | 9 | 默认路径外代码 | ✅ | 索引不可达文件（数量以 `offpath:check` 输出为准）由 `offpath-policy.json` 逐文件登记；未登记即红 |
 | 10 | 裸 throw 清零 | ✅ | 512 → 0（`AttestError`）；`errors.bareThrows` 棘轮锁 0 |
-| 11 | 语义错误码 | 🔄 进行中 | 五批已迁；`errors.unknownSites` 265 处 UNKNOWN 待分类（棘轮只降不升） |
+| 11 | 语义错误码 | ✅ | 五批迁移完成，`errors.unknownSites` 已清零并棘轮锁 0（`ErrorCode.UNKNOWN` 新代码禁用） |
 
 **残余**：配置删减需产品决定；真实模型跑分需凭据（CI 不复跑以免产生费用）。
 
