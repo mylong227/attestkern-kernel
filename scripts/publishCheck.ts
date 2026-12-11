@@ -56,6 +56,23 @@ export class PublishCheck {
       // 没有 CHANGELOG.md：不阻断（打包/夹具场景）。
     }
 
+    // 原生 crate 版本必须与包版本一致（2026-12-11 CR P1-8）：随包发布的
+    // `native/*/attestkern-cli.exe --version` 打印的是 Cargo 版本，曾长期停在 alpha.47
+    // 而包已是 alpha.61 —— 装包用户拿到的版本自述与包版本不可信。
+    const cargoPath = resolve(root, 'rust', 'Cargo.toml');
+    if (existsSync(cargoPath)) {
+      const cargo = readFileSync(cargoPath, 'utf8');
+      const declared = /\[workspace\.package\][\s\S]*?^\s*version\s*=\s*"([^"]+)"/mu.exec(cargo)?.[1];
+      if (declared === undefined) {
+        problems.push('rust/Cargo.toml 缺少 [workspace.package] version');
+      } else if (declared !== pkg.version) {
+        problems.push(
+          `rust/Cargo.toml 版本 (${declared}) 与 package.json (${String(pkg.version)}) 不一致：` +
+            `随包原生二进制会自述旧版本（RELEASE.md §3 版本收尾必须两处同改）`,
+        );
+      }
+    }
+
     // 发布基线：HEAD 必须与 `v<version>` tag 一致（tag 冻结在宿主实际消费的提交）。
     const git = options.git ?? ((args: string[]) => PublishCheck.runGit(root, args));
     const tagName = `v${String(pkg.version)}`;

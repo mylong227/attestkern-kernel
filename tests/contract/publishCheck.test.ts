@@ -131,8 +131,7 @@ test('PublishCheck：HEAD 必须与 v<version> tag 一致（否则发布产物�
   }
 });
 
-test('PublishCheck：CHANGELOG 必须有本版本段（发布记录守卫）', async () => {
-  const check = await loadCheck();
+test('PublishCheck：CHANGELOG 必须有本版本段（发布记录守卫）', async () => {  const check = await loadCheck();
   const sha = 'a'.repeat(40);
   const fetchOk = fakeFetch(
     { status: 200, json: async () => ({ username: 'mylong227' }) },
@@ -411,5 +410,40 @@ test('PublishCheck：dist-tag 一致性（S2：alpha tag 必须钉在当前 majo
     assert.equal(result.facts.distTags, null);
   } finally {
     rmSync(firstPublish, { recursive: true, force: true });
+  }
+});
+
+test('PublishCheck：rust/Cargo.toml 版本必须与 package.json 一致（原生二进制自述版本）', async () => {
+  const check = await loadCheck();
+  const sha = 'a'.repeat(40);
+  const fetchOk = fakeFetch(
+    { status: 200, json: async () => ({ username: 'mylong227' }) },
+    { status: 404, json: async () => ({}) },
+  );
+  const withCargo = (version: string): string => {
+    const root = fixture(GOOD_PKG);
+    mkdirSync(join(root, 'rust'), { recursive: true });
+    writeFileSync(
+      join(root, 'rust', 'Cargo.toml'),
+      `[workspace]\nmembers = []\n\n[workspace.package]\nversion = "${version}"\n`,
+    );
+    return root;
+  };
+
+  const matched = withCargo(String(GOOD_PKG.version));
+  try {
+    const result = await check.evaluate(matched, { auth: AUTH, fetchImpl: fetchOk, git: gitAt(sha, sha) });
+    assert.equal(result.ok, true, `应通过：${result.problems.join(' / ')}`);
+  } finally {
+    rmSync(matched, { recursive: true, force: true });
+  }
+
+  const drifted = withCargo('0.1.0-alpha.47');
+  try {
+    const result = await check.evaluate(drifted, { auth: AUTH, fetchImpl: fetchOk, git: gitAt(sha, sha) });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('rust/Cargo.toml 版本')));
+  } finally {
+    rmSync(drifted, { recursive: true, force: true });
   }
 });

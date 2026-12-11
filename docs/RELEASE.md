@@ -21,7 +21,9 @@
    - 版本未在 registry 存在；
    - HEAD 与 `v<version>` tag 一致（tag 冻结在宿主实际消费的提交）；
    - HEAD 是 `chore(release)` 收尾提交（防 fix/feat 直接打 tag）；
-   - `drift:check` 绿（仓内结账场景执行；打包/安装场景跳过）。
+   - `drift:check` 绿（仓内结账场景执行；打包/安装场景跳过）；
+   - `rust/Cargo.toml` 的 `[workspace.package] version` 与 `package.json` 一致（随包原生二进制
+     的 `--version` 自述取 Cargo 版本，不一致即拒绝）。
 4. 打包冒烟由 CI 在空目录安装 tarball 后执行。手工复查：
 
    ```bash
@@ -33,7 +35,7 @@
 
 ## 3. 版本收尾
 
-1. `package.json` / `package-lock.json` 版本号 +1；
+1. `package.json` / `package-lock.json` / `rust/Cargo.toml`（`[workspace.package]`）版本号 +1；
 2. `CHANGELOG.md` 顶部加同版本段（只写已发生的事；不写计划）；
 3. `git commit -m "chore(release): 0.1.0-alpha.N"`；
 4. `git tag -a v0.1.0-alpha.N -m "..."`。
