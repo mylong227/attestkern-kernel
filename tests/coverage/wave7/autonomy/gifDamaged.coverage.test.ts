@@ -81,7 +81,7 @@ const requestOf = (absolutePath: string): FrameExtractionRequest => ({
 });
 
 test('GifFrameExtractor：解码器上报损坏帧时写进 notes（源内损坏不静默）', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
   roots.push(root);
   const file = join(root, 'damaged.gif');
   writeFileSync(file, Buffer.from('GIF89a'));

@@ -6,7 +6,7 @@
  * 工具结果里的图片附件原先以 base64 内联在 `tool_result.files[].data`，随 JSONL 一起落盘：
  * 单会话 7 张截图 = 6.28 MiB，占本机全部会话存档的 80%，列表扫描每次都可能整读它。
  * 本适配器在**落盘时**把超过阈值的附件写到
- * `.omniharness/sessions/attachments/<sha256>.<ext>`，事件里只留
+ * `.attestkern/sessions/attachments/<sha256>.<ext>`，事件里只留
  * `{name, mediaType, path}`；读回时由 `ContextAssembler` 按路径**水合**成 base64 再送模型。
  *
  * ## 边界

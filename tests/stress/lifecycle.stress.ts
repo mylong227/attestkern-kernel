@@ -11,7 +11,7 @@ import { test } from 'vitest';
 import { DurableJsonlAppender } from '../../src/kernel/util/durableJsonlAppender.ts';
 import { AuthorizationLedger } from '../../src/kernel/receipts/authorizationLedger.ts';
 
-const workspace = await mkdtemp(join(tmpdir(), 'omni-lifecycle-'));
+const workspace = await mkdtemp(join(tmpdir(), 'attestkern-lifecycle-'));
 
 test('压力：账本 append/重读循环 ×50——行数单调、读回完整（无 fd 泄漏导致的写失败）', async () => {
   const path = join(workspace, 'cycle.jsonl');

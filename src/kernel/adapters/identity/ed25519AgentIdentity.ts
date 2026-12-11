@@ -23,7 +23,7 @@ AgentIdentityPort,
 import type { AgentAssertionEnvelope } from "./ed25519AgentIdentity/agentAssertionEnvelope.ts";
 
 /** 密钥派生上下文（参考 Rust `AGENT_IDENTITY_KEY_DERIVATION_CONTEXT`）。 */
-const KEY_DERIVATION_CONTEXT = 'omniharness-agent-identity-ed25519-v1';
+const KEY_DERIVATION_CONTEXT = 'attestkern-agent-identity-ed25519-v1';
 
 /** Ed25519 公钥原始字节长度。 */
 const ED25519_PUBLIC_BYTES = 32;
@@ -35,7 +35,7 @@ const AgentAssertionDefaultMaxAgeMs = 5 * 60 * 1000;
  * @beta
  */
 export class Ed25519AgentIdentity implements AgentIdentityPort {
-  /** 运行时身份 id（显式配置或自动生成的 `omni-<hex>`）。 */
+  /** 运行时身份 id（显式配置或自动生成的 `attestkern-<hex>`）。 */
   private readonly runtime: string;
   /** Ed25519 私钥（来自配置导入或现场生成）。 */
   private readonly privateKey: KeyObject;
@@ -47,7 +47,7 @@ export class Ed25519AgentIdentity implements AgentIdentityPort {
    * @param config 可选配置（agentRuntimeId 与 privateKeyPkcs8Base64）。
    */
   public constructor(config?: AgentIdentityConfig) {
-    this.runtime = config?.agentRuntimeId ?? `omni-${Ed25519AgentIdentity.randomSuffix()}`;
+    this.runtime = config?.agentRuntimeId ?? `attestkern-${Ed25519AgentIdentity.randomSuffix()}`;
     if (config?.privateKeyPkcs8Base64 !== undefined && config.privateKeyPkcs8Base64.length > 0) {
       this.privateKey = createPrivateKey({
         key: Buffer.from(config.privateKeyPkcs8Base64, 'base64'),
@@ -60,7 +60,7 @@ export class Ed25519AgentIdentity implements AgentIdentityPort {
     this.publicKey = createPublicKey(this.privateKey);
   }
 
-  /** 运行时身份 id：显式配置的 agentRuntimeId，或自动生成的 `omni-<随机 hex>`（跨多次运行复用）。
+  /** 运行时身份 id：显式配置的 agentRuntimeId，或自动生成的 `attestkern-<随机 hex>`（跨多次运行复用）。
    * @returns 身份 id 字符串。
    */
   public runtimeId(): string {

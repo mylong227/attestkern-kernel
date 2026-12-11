@@ -28,7 +28,7 @@ import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
 import type {
-  OmniHarnessRuntime,
+  AttestRuntime,
   ModelOutput,
   ModelPort,
   ModelRequest,
@@ -76,14 +76,14 @@ import { CalibrationUnitsJournal } from '../../src/kernel/security/calibrationUn
 /** 确定性回放域：这些开关只影响注入面，必须在构造任何装配前钉死（进程级，afterAll 还原）。 */
 const PINNED_ENV: Readonly<Record<string, string>> = {
   // repo-map 会读工作区文件树；回放判据只关心「事件 → prompt」这一段。
-  OMNI_REPO_MAP: '0',
+  ATTESTKERN_REPO_MAP: '0',
   // 工具暴露规划会按任务文本裁剪可见集；关掉它让两步的 tools 数组逐字一致。
-  OMNI_TOOL_EXPOSURE: 'off',
+  ATTESTKERN_TOOL_EXPOSURE: 'off',
   // 独立审查会额外发一次模型请求；本判据只认主循环的两步。
-  OMNI_REVIEW: 'off',
+  ATTESTKERN_REVIEW: 'off',
   // 规划指令 / 长时程状态件都是与本判据无关的注入面。
-  OMNI_PLANNING_GUARD: '0',
-  OMNI_LONG_HORIZON: '0',
+  ATTESTKERN_PLANNING_GUARD: '0',
+  ATTESTKERN_LONG_HORIZON: '0',
 };
 
 const previousEnv = new Map<string, string | undefined>();
@@ -228,7 +228,7 @@ const requestHashesOf = (events: readonly SessionEvent[]): string[] => {
  * @returns 无返回值；重放发出的请求由注入的 `ProbeModel` 记录。
  */
 const replayRolledBackStep = async (
-  runtime: OmniHarnessRuntime,
+  runtime: AttestRuntime,
   storage: MemoryStorage,
   workspaceRoot: string,
 ): Promise<void> => {
@@ -267,14 +267,14 @@ const replayRolledBackStep = async (
 
 // 条件跳过：本机无 git 时无法回滚到检查点。
 test.skipIf(!gitAvailable)('回滚到检查点后重跑同一步：新 requestHash 与历史逐字节等价（R10/D1）', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-request-hash-'));
-  const checkpointState = mkdtempSync(join(tmpdir(), 'omni-request-hash-state-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-request-hash-'));
+  const checkpointState = mkdtempSync(join(tmpdir(), 'attestkern-request-hash-state-'));
   try {
     // R11/B3 双等价：同一回滚里文件与请求都要恢复，因此工作区必须是 git 仓库。
     const git = (args: readonly string[]): void => {
       execFileSync(
         'git',
-        ['-c', 'user.email=test@omni.local', '-c', 'user.name=omni-test', '-c', 'commit.gpgsign=false', ...args],
+        ['-c', 'user.email=test@attestkern.local', '-c', 'user.name=attestkern-test', '-c', 'commit.gpgsign=false', ...args],
         {
           cwd: workspaceRoot,
           stdio: 'ignore',

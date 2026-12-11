@@ -6,13 +6,13 @@ import type { ShellToolOptions } from '../../src/kernel/adapters/tool/shell/shel
 
 test('host-owned shell environment is scoped to one foreground call and preserves the default path', async () => {
   const environments: (NodeJS.ProcessEnv | undefined)[] = [];
-  const original = process.env['OMNI_TASK_PORT'];
+  const original = process.env['ATTESTKERN_TASK_PORT'];
   const tool = new ShellTool({ runner: { run: async (_command, options) => { environments.push(options.env); return { stdout: Buffer.from('ok'), stderr: Buffer.alloc(0), exitCode: 0, signal: null, timedOut: false, overflowed: false, aborted: false }; } } });
   const call = { id: 'env', name: 'shell', arguments: { command: 'echo task' } };
-  assert.equal((await tool.handle(call, { sessionId: 'a', workspaceRoot: process.cwd(), environment: { OMNI_TASK_PORT: '42001', TMPDIR: '/task-a' } })).ok, true);
+  assert.equal((await tool.handle(call, { sessionId: 'a', workspaceRoot: process.cwd(), environment: { ATTESTKERN_TASK_PORT: '42001', TMPDIR: '/task-a' } })).ok, true);
   assert.equal((await tool.handle(call, { sessionId: 'b', workspaceRoot: process.cwd() })).ok, true);
-  assert.equal(environments[0]?.['OMNI_TASK_PORT'], '42001'); assert.equal(environments[0]?.['TMPDIR'], '/task-a');
-  assert.equal(environments[1]?.['OMNI_TASK_PORT'], original); assert.equal(process.env['OMNI_TASK_PORT'], original);
+  assert.equal(environments[0]?.['ATTESTKERN_TASK_PORT'], '42001'); assert.equal(environments[0]?.['TMPDIR'], '/task-a');
+  assert.equal(environments[1]?.['ATTESTKERN_TASK_PORT'], original); assert.equal(process.env['ATTESTKERN_TASK_PORT'], original);
 });
 
 test('background shell calls receive the same host environment without changing job ownership', async () => {

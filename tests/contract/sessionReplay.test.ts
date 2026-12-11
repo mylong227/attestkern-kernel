@@ -15,10 +15,10 @@ import { test } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Agent, AutoApproval, ConfigFactory, JsonlStorage, MockModel, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
 test('会话落盘可跨实例回放并续跑', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-replay-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-replay-'));
   const storageRoot = join(workspaceRoot, 'sessions');
   try {
     const buildAgent = async (storage: JsonlStorage): Promise<Agent> => {

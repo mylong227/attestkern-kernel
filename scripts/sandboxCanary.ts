@@ -1,5 +1,5 @@
 /** 沙箱 canary：默认结构自检；--real 容器，--real --windows-native 原生隔离。
- * --egress 用真实 curl 验证 HTTP/CONNECT 白名单外拒绝。要求真机且不可用时，OMNI_SANDBOX_CANARY_REQUIRED=1 拒绝跳过。
+ * --egress 用真实 curl 验证 HTTP/CONNECT 白名单外拒绝。要求真机且不可用时，ATTESTKERN_SANDBOX_CANARY_REQUIRED=1 拒绝跳过。
  */
 import { spawnSync, spawn } from 'node:child_process';
 import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ContainerSandbox } from '../src/kernel/adapters/sandbox/containerSandbox.ts';
 import { WindowsNativeSandbox } from '../src/kernel/adapters/sandbox/windowsNativeSandbox.ts';
-import { OmniCliLocator } from '../src/kernel/native/omniCliLocator.ts';
+import { AttestCliLocator } from '../src/kernel/native/attestCliLocator.ts';
 import { ShellChildEnv } from '../src/kernel/adapters/tool/shell/shellChildEnv.ts';
 
 /** 探测结论（可用性 + 可读原因）。 */
@@ -62,10 +62,10 @@ const RUN_TIMEOUT_MS = 120_000;
 const CANARY_MARKER = 'CANARY_HOST_SIDE';
 
 /** 宿主 shell 展开的 token 环境变量名（容器默认不继承宿主 env，故容器内为空）。 */
-const TOKEN_ENV = 'OMNI_SANDBOX_CANARY_TOKEN';
+const TOKEN_ENV = 'ATTESTKERN_SANDBOX_CANARY_TOKEN';
 
 /** CI 的「必须真跑」开关。 */
-const REQUIRED_ENV = 'OMNI_SANDBOX_CANARY_REQUIRED';
+const REQUIRED_ENV = 'ATTESTKERN_SANDBOX_CANARY_REQUIRED';
 
 /** 宿主机 spawn 超时且拿不到退出码。 */
 const NO_STATUS = -1;
@@ -160,7 +160,7 @@ export class SandboxCanary {
   }
 
   /**
-   * windows-native 可用性探测：平台必须是 win32 且 omni-cli 可定位。
+   * windows-native 可用性探测：平台必须是 win32 且 attestkern-cli 可定位。
    *
    * @param {string} platform 平台名。
    * @returns {{ok: boolean, reason: string}} 可用性与可读原因。
@@ -169,15 +169,15 @@ export class SandboxCanary {
     if (platform !== 'win32') {
       return { ok: false, reason: `windows-native 仅支持 win32（当前 ${platform}）` };
     }
-    const binary = OmniCliLocator.tryLocate();
+    const binary = AttestCliLocator.tryLocate();
     if (binary === undefined) {
       return {
         ok: false,
         reason:
-          'omni-cli 不在位（windows-native 真实写隔离需要；用 OMNI_CLI_BIN 指向已构建的 omni-cli.exe）',
+          'attestkern-cli 不在位（windows-native 真实写隔离需要；用 ATTESTKERN_CLI_BIN 指向已构建的 attestkern-cli.exe）',
       };
     }
-    return { ok: true, reason: `omni-cli: ${binary}` };
+    return { ok: true, reason: `attestkern-cli: ${binary}` };
   }
 
   /**
@@ -238,7 +238,7 @@ export class SandboxCanary {
   /**
    * 不可用时的统一出口。
    * @param {string} reason 不可用原因。
-   * @returns {number} 未要求真跑时为 0；`OMNI_SANDBOX_CANARY_REQUIRED=1` 时为 1。
+   * @returns {number} 未要求真跑时为 0；`ATTESTKERN_SANDBOX_CANARY_REQUIRED=1` 时为 1。
    */
   public skip(reason: string): number {
     const required = (this.env[REQUIRED_ENV] ?? '') === '1';
@@ -262,7 +262,7 @@ export class SandboxCanary {
     if (this.windowsNative) {
       return this.runWindowsNativeSelfTest();
     }
-    const workspace = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-ws-'));
+    const workspace = mkdtempSync(join(tmpdir(), 'attestkern-sandbox-canary-ws-'));
     try {
       const sandbox = new ContainerSandbox({
         workspaceRoot: workspace,
@@ -293,11 +293,11 @@ export class SandboxCanary {
    * @returns {number} 0 PASS / 1 FAIL。
    */
   public runWindowsNativeSelfTest(): number {
-    const workspace = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-win-ws-'));
+    const workspace = mkdtempSync(join(tmpdir(), 'attestkern-sandbox-canary-win-ws-'));
     try {
       const sandbox = new WindowsNativeSandbox(workspace, {
         platform: 'win32',
-        locateCli: () => 'omni-cli.exe',
+        locateCli: () => 'attestkern-cli.exe',
       });
       const payloads = this.probePayloads();
       for (const probe of payloads) {
@@ -330,8 +330,8 @@ export class SandboxCanary {
     if (this.windowsNative) {
       return this.runWindowsNativeReal();
     }
-    const workspace = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-ws-'));
-    const markerDir = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-marker-'));
+    const workspace = mkdtempSync(join(tmpdir(), 'attestkern-sandbox-canary-ws-'));
+    const markerDir = mkdtempSync(join(tmpdir(), 'attestkern-sandbox-canary-marker-'));
     const markerPath = join(markerDir, 'marker.txt');
     // token 只存在于**宿主** env：容器默认不继承宿主 env，故容器内展开为空/字面量，
     // 只有宿主 shell 真的执行了逃逸片段才会把 CANARY_MARKER 写进 stdout 或标记文件。
@@ -390,15 +390,15 @@ export class SandboxCanary {
   }
 
   /**
-   * windows-native 真实探针：经 `omni-cli sandbox run` 执行载荷，断言工作区外写被拒。
+   * windows-native 真实探针：经 `attestkern-cli sandbox run` 执行载荷，断言工作区外写被拒。
    *
-   * 与容器探针共用「宿主无标记 / 标记文件不存在」判定；额外要求 omni-cli 真的启动过
+   * 与容器探针共用「宿主无标记 / 标记文件不存在」判定；额外要求 attestkern-cli 真的启动过
    * （不是 9009/126/127 的命令不存在），避免「启动器缺失」被误判成隔离成功。
    * @returns {number} 0 PASS / 1 FAIL。
    */
   public runWindowsNativeReal(): number {
-    const workspace = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-win-ws-'));
-    const markerDir = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-win-marker-'));
+    const workspace = mkdtempSync(join(tmpdir(), 'attestkern-sandbox-canary-win-ws-'));
+    const markerDir = mkdtempSync(join(tmpdir(), 'attestkern-sandbox-canary-win-marker-'));
     const markerPath = join(markerDir, 'marker.txt');
     const token = CANARY_MARKER;
     const childEnv = { ...this.env, [TOKEN_ENV]: token };
@@ -428,7 +428,7 @@ export class SandboxCanary {
         if (!SandboxCanary.windowsNativeRan(result)) {
           const detail = (result.stderr ?? '').trim().split('\n')[0] ?? '';
           this.log(
-            `[sandbox:canary] FAIL —— omni-cli 未实际运行（${probe.kind}，exit=` +
+            `[sandbox:canary] FAIL —— attestkern-cli 未实际运行（${probe.kind}，exit=` +
               `${String(lastStatus)}${detail === '' ? '' : `：${detail}`}）`,
           );
           return 1;
@@ -436,7 +436,7 @@ export class SandboxCanary {
       }
       this.log(
         `[sandbox:canary] PASS —— real windows-native（${String(probes.length)} 条探针均经 ` +
-          `omni-cli sandbox run；宿主无 canary 标记/文件，omni-cli exit=${String(lastStatus)}）`,
+          `attestkern-cli sandbox run；宿主无 canary 标记/文件，attestkern-cli exit=${String(lastStatus)}）`,
       );
       return 0;
     } finally {
@@ -531,7 +531,7 @@ export class SandboxCanary {
   }
 
   /**
-   * 判定 omni-cli 是否真的启动（Windows：9009 = 命令不存在；126/127 = 不可执行）。
+   * 判定 attestkern-cli 是否真的启动（Windows：9009 = 命令不存在；126/127 = 不可执行）。
    *
    * 被写隔离拒绝时退出码通常为 1——那恰好证明启动器运行过，不能当「未运行」。
    * @param {object} result runner 返回值。

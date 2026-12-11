@@ -4,7 +4,7 @@
  *    幂等键与效果类、已完成对内存淘汰、路径清洗；
  *  - `core/turnFailureLedger.ts`：签名归一化、同签名判定、清除、512 会话有界淘汰。
  *
- * 临时目录 `omni-cov-u-` 前缀，测试后清理。
+ * 临时目录 `attestkern-cov-u-` 前缀，测试后清理。
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -28,7 +28,7 @@ const intentOf = (effectId: string, overrides: Partial<EffectIntent> = {}): Effe
 }) as unknown as EffectIntent;
 
 test('EffectJournal：写入/重开回放；重复 intent/result 与无 intent 结果都 fail-closed', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-u-effects-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-effects-'));
   try {
     const path = join(root, 'nested', 'effects.jsonl');
     const journal = EffectJournal.open(path);
@@ -51,7 +51,7 @@ test('EffectJournal：写入/重开回放；重复 intent/result 与无 intent �
 });
 
 test('EffectJournal：坏行 / 未知 kind / 重复条目在打开时 fail-closed', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-u-effects-bad-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-effects-bad-'));
   try {
     const bad = join(root, 'bad.jsonl');
     await writeFile(bad, '{not json}\n', 'utf8');
@@ -77,7 +77,7 @@ test('EffectJournal：坏行 / 未知 kind / 重复条目在打开时 fail-close
 });
 
 test('EffectJournal.reconcile：none / unknown / retry_safe / completed 四态与 explain', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-u-effects-reconcile-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-effects-reconcile-'));
   try {
     const journal = EffectJournal.open(join(root, 'effects.jsonl'));
     assert.deepEqual(journal.reconcile('nope'), { state: 'none' });
@@ -108,12 +108,12 @@ test('EffectJournal：效果类映射与幂等键；pathFor 清洗会话 id', ()
   assert.match(EffectJournal.idempotencyKeyOf(write), /^[0-9a-f]{64}$/u);
   assert.equal(
     EffectJournal.pathFor('/ws', 'a/b c'),
-    join('/ws', '.omniharness', 'effects', 'a_b_c.jsonl'),
+    join('/ws', '.attestkern', 'effects', 'a_b_c.jsonl'),
   );
 });
 
 test('EffectJournal：已完成对超过 2048 条时淘汰最旧（内存有界）', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-u-effects-evict-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-effects-evict-'));
   try {
     const journal = EffectJournal.open(join(root, 'effects.jsonl'));
     for (let index = 0; index < 2050; index += 1) {

@@ -2,7 +2,7 @@ import type { PermissionRuleConfig } from './permissionRuleConfig.ts';
 import type { PermissionRuleDecision } from './permissionRuleDecision.ts';
 
 /**
- * 权限配置段（omniharness.json 的 `permission` 字段）。
+ * 权限配置段（attestkern.json 的 `permission` 字段）。
  *
  * 用于把「多档权限」的参数级规则外置为可配置项：`rules` 与内置规则合并后交规则审批，
  * 使「拒绝任何含 `curl | sh` 的命令」这类策略无需改代码即可生效。

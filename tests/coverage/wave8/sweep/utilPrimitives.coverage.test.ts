@@ -1,5 +1,5 @@
 /**
- * wave8 / cov-ab 清扫 · util 长尾一批（临时目录 `omni-cov-ab-`，全部注入桩）：
+ * wave8 / cov-ab 清扫 · util 长尾一批（临时目录 `attestkern-cov-ab-`，全部注入桩）：
  *
  * - `ArrayAt`：越界抛 RangeError（不把 undefined 静默下传）；
  * - `CanonicalOrder`：相等短路返回 0；
@@ -37,7 +37,7 @@ import { WorkspaceFileWalker } from '../../../../src/kernel/util/workspaceFileWa
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-ab-util-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-ab-util-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -60,7 +60,7 @@ test('CanonicalOrder：相等返回 0，不等按代码单元序', () => {
 });
 
 test('PortablePath：home 缺省时走 os.homedir，非家目录路径原样返回', () => {
-  const compacted = PortablePath.compact(join(tmpdir(), 'omni-cov-ab-elsewhere', 'x.txt'));
+  const compacted = PortablePath.compact(join(tmpdir(), 'attestkern-cov-ab-elsewhere', 'x.txt'));
   assert.ok(compacted.length > 0);
   assert.equal(PortablePath.compact('~/x', '/home/u'), '~/x');
 });

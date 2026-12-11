@@ -47,7 +47,7 @@ const packOf = async (tamper: boolean): Promise<{ pack: AuditPack; path: string;
     exportedAt: '2026-12-05T00:00:00Z',
     receipts: tampered,
   };
-  const dir = await mkdtemp(join(tmpdir(), 'omni-indep-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-indep-'));
   const path = join(dir, 'pack.json');
   await writeFile(path, `${JSON.stringify(pack)}\n`, 'utf8');
   return { pack, path, dir };

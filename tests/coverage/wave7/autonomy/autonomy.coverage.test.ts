@@ -8,7 +8,7 @@
  * - `WorkflowRunLock`：非 EEXIST 的磁盘错误必须暴露、锁文件在两次 stat 之间消失、
  *   锁信息不可解析（半截锁）。
  *
- * 全部临时目录以 `omni-cov-y-` 为前缀；不起 git / 子进程。
+ * 全部临时目录以 `attestkern-cov-y-` 为前缀；不起 git / 子进程。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -49,7 +49,7 @@ const roots: string[] = [];
 
 /** 新建独立临时根。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
   roots.push(root);
   return root;
 };
@@ -512,7 +512,7 @@ test('WorkflowRunLock：锁信息不可解析（半截锁）时给出「未知�
   const root = rootOf();
   const lock = new WorkflowRunLock(root);
   const path = lock.pathOf('half');
-  mkdirSync(join(root, '.omniharness', 'graph-runs'), { recursive: true });
+  mkdirSync(join(root, '.attestkern', 'graph-runs'), { recursive: true });
   writeFileSync(path, '{半截');
   const internals = lock as unknown as {
     readHolder(runId: string): unknown;

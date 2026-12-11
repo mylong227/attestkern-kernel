@@ -61,7 +61,7 @@ export class SdkPreferredMcpConnector implements McpConnectorPort {
         // 远端形态手写实现不支持：回落必然失败，只会把真错误埋进假错误里。
         throw error;
       }
-      this.write(`[omniharness] MCP SDK 连接 "${String(server.name)}" 失败（${String(reason)}），回落手写实现\n`);
+      this.write(`[attestkern] MCP SDK 连接 "${String(server.name)}" 失败（${String(reason)}），回落手写实现\n`);
       return await this.fallback.connect(server, timeoutMs);
     }
   }

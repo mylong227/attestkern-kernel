@@ -52,7 +52,7 @@ export class ShellProcessRunner {
    * 子进程的典型死法。Node 在 Windows 上把退出码作为**有符号** 32 位回传（`-1073741502`），
    * 但不同 Node 版本/调用方也可能拿到无符号形态，故两种都认。
    *
-   * 依据（2026-10-07 用户报「我的 agent 一条命令都跑不了」）：他把 `omniharness serve` 起在
+   * 依据（2026-10-07 用户报「我的 agent 一条命令都跑不了」）：他把 `attestkern serve` 起在
    * **受限令牌写隔离沙箱**里，而该沙箱的文档明写
    * 「CREATE_NO_WINDOW / CREATE_NEW_CONSOLE children die with STATUS_DLL_INIT_FAILED under the
    * restriction —— console isolation is unavailable」，其进程创建器为此**刻意不加**这两个

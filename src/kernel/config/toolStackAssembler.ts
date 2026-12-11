@@ -1,5 +1,5 @@
 import type { CapabilityStack } from '../../contracts/ports/config/capabilityStack.ts';
-import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
 import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad.ts';
@@ -23,11 +23,11 @@ import { CorePortsAssembler } from './corePortsAssembler.ts';
 import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { PluginStackAssembler } from './pluginStackAssembler.ts';
 import { SkillStackAssembler } from './skillStackAssembler.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 export class ToolStackAssembler {
 private static buildCapabilityStack(
-    partial: OmniHarnessConfig,
+    partial: AttestConfig,
     skillRegistry: SkillRegistry,
   ): { readonly capabilityStack: CapabilityStack | undefined } {
     return {
@@ -39,7 +39,7 @@ private static buildCapabilityStack(
   }
 
 public static assemble(
-    partial: OmniHarnessConfig,
+    partial: AttestConfig,
     seed: SubagentPortSeed,
     core: ReturnType<typeof CorePortsAssembler.assembleCorePorts>,
     memory: ReturnType<typeof MemoryStackAssembler.assembleMemoryStack>,
@@ -70,13 +70,13 @@ public static assemble(
     return { tools: wired.tools, capabilityStack, pluginStack: wired.pluginStack };
   }
 
-private static assertDecisionEngineWired(partial: OmniHarnessConfig): void {
+private static assertDecisionEngineWired(partial: AttestConfig): void {
     if (
       partial.decisionEnginePort === undefined &&
       partial.decisionEngine !== undefined &&
       partial.decisionEngine.mode !== 'off'
     ) {
-      throw new OmniError(ErrorCode.NOT_CONFIGURED, 
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, 
         `decisionEngine.mode 非 off，但未注入 decisionEnginePort：内核不内置决策引擎实现，` +
           `请注入实现（例如应用仓库里的 LayaDecisionEngine），或把 mode 设为 off。`,
       );
@@ -84,7 +84,7 @@ private static assertDecisionEngineWired(partial: OmniHarnessConfig): void {
   }
 
 private static resolveTools(
-    partial: OmniHarnessConfig,
+    partial: AttestConfig,
     seed: SubagentPortSeed,
     ports: CorePorts,
     longTermMemory: LongTermMemoryPort,
@@ -192,7 +192,7 @@ private static resolveTools(
     return { tools, registry: wired.registry, pluginStack };
   }
 
-private static resolveSelfVerify(partial: OmniHarnessConfig): SelfVerifyPolicy | undefined {
+private static resolveSelfVerify(partial: AttestConfig): SelfVerifyPolicy | undefined {
     const cfg = partial.selfVerify;
     if (cfg === undefined || cfg.enabled !== true || typeof partial.workspaceRoot !== 'string') {
       return undefined;

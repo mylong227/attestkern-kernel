@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import { EffectJournal, EffectJournalError } from '../../src/kernel/core/effectJournal.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
 
-const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'omni-effect-'));
+const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'attestkern-effect-'));
 
 const call = (name: string, args: Record<string, unknown>): ToolCall => ({
   id: `call-${name}`,
@@ -129,7 +129,7 @@ test('大日志流式重放：不因体积拒绝 resume，内存只保留未完�
       at: '2026-11-09T00:00:02.000Z',
     }),
   );
-  await mkdir(join(root, '.omniharness', 'effects'), { recursive: true });
+  await mkdir(join(root, '.attestkern', 'effects'), { recursive: true });
   await writeFile(path, `${lines.join('\n')}\n`, 'utf8');
 
   const reloaded = EffectJournal.open(path);

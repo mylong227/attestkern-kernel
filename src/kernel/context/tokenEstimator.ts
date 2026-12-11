@@ -179,7 +179,7 @@ export class TokenEstimator {
    * 估算消息列表 token 数（每条含全部 wire 载荷与角色开销）。
    *
    * 注入原生估算器时整体下沉到 Rust（**契约：两侧逐位一致**，见
-   * `crates/omni-napi/src/handler.rs::handle_context_estimate`）；否则走
+   * `crates/attestkern-napi/src/handler.rs::handle_context_estimate`）；否则走
    * {@link TokenEstimator.estimateMessage} 的本地规则——两条路径必须同源，
    * 否则「原生开 / 关」会给出不同的压缩时机。
    * @param messages 消息列表。

@@ -1,7 +1,7 @@
 /**
  * 硬预算的缺省输出上界判据（2026-12-05 CR P1）。
  *
- * 旧行为：启用 `costBudgetUsd` 但没配 `OMNI_MAX_OUTPUT_TOKENS` / 回合 token 预算时，
+ * 旧行为：启用 `costBudgetUsd` 但没配 `ATTESTKERN_MAX_OUTPUT_TOKENS` / 回合 token 预算时，
  * 请求不带 `maxOutputTokens`，`CostBudget` 无法给出费用上界而拒绝**每一次**调用。
  * 新行为：`BudgetedModel` 用缺省 cap 预占，显式请求值优先，且不改写调用方的请求对象。
  */

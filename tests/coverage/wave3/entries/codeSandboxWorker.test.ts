@@ -6,7 +6,7 @@
  * 程序体在真实 `node:vm` 隔离上下文里执行（不是 mock），因此越权逃逸、日志截断、
  * 实参归整都按生产路径走。
  *
- * 临时目录本档不需要（程序体全在内存里跑）；如需落盘沿用 `omni-cov-i-` 前缀。
+ * 临时目录本档不需要（程序体全在内存里跑）；如需落盘沿用 `attestkern-cov-i-` 前缀。
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';

@@ -32,9 +32,9 @@ const LIMITS = {
 
 /** 环境变量名。 */
 const ENV = {
-  maxFrames: 'OMNI_MEDIA_MAX_FRAMES',
-  maxDimension: 'OMNI_MEDIA_MAX_DIMENSION',
-  timeoutMs: 'OMNI_MEDIA_TIMEOUT_MS',
+  maxFrames: 'ATTESTKERN_MEDIA_MAX_FRAMES',
+  maxDimension: 'ATTESTKERN_MEDIA_MAX_DIMENSION',
+  timeoutMs: 'ATTESTKERN_MEDIA_TIMEOUT_MS',
 } as const;
 
 /**

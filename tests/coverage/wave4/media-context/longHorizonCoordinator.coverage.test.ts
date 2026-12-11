@@ -5,7 +5,7 @@
  * 收尾的三条进度分支（未配置验证命令 / 回合取消 / 真实验证通过、失败、超时、执行器异常）、
  * 完成闸门包装、功能清单读取、显式 slug 合法与非法两种来源。
  *
- * 协议本体用真实实现写到临时目录（前缀 `omni-cov-o-`），不带任何网络或子进程。
+ * 协议本体用真实实现写到临时目录（前缀 `attestkern-cov-o-`），不带任何网络或子进程。
  */
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ import { PreCompletionChecklist } from '../../../../src/kernel/core/preCompletio
 const roots: string[] = [];
 
 const tempDir = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-o-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-o-'));
   roots.push(root);
   return root;
 };
@@ -96,11 +96,11 @@ const recorderOf = (fake: FakeRecorder): SessionRecorder => fake as unknown as S
 
 /** 读某任务目录下的进度文件。 */
 const progressOf = (root: string, slug: string): string =>
-  readFileSync(join(root, '.omniharness', 'tasks', slug, 'progress.md'), 'utf8');
+  readFileSync(join(root, '.attestkern', 'tasks', slug, 'progress.md'), 'utf8');
 
 test('enabled：显式 1 / 0 优先，未设置时按任务复杂度判定', () => {
-  assert.equal(LongHorizonCoordinator.enabled('简单问题', envOf({ OMNI_LONG_HORIZON: '1' })), true);
-  assert.equal(LongHorizonCoordinator.enabled('多步任务', envOf({ OMNI_LONG_HORIZON: '0' })), false);
+  assert.equal(LongHorizonCoordinator.enabled('简单问题', envOf({ ATTESTKERN_LONG_HORIZON: '1' })), true);
+  assert.equal(LongHorizonCoordinator.enabled('多步任务', envOf({ ATTESTKERN_LONG_HORIZON: '0' })), false);
   assert.equal(LongHorizonCoordinator.enabled('简单问题', envOf({})), false);
   const complex = ['请实现以下功能：', '- 修改 a.ts', '- 修改 b.ts', '- 最后跑测试'].join('\n');
   assert.equal(LongHorizonCoordinator.enabled(complex, envOf({})), true);
@@ -111,9 +111,9 @@ test('begin：显式开启时 ensure 状态件并注入 primer，同会话复用
   const coordinator = coordinatorOf({
     root,
     env: {
-      OMNI_LONG_HORIZON: '1',
-      OMNI_LONG_HORIZON_TASK: 'explicit-task',
-      OMNI_LONG_HORIZON_VERIFY: 'npm test',
+      ATTESTKERN_LONG_HORIZON: '1',
+      ATTESTKERN_LONG_HORIZON_TASK: 'explicit-task',
+      ATTESTKERN_LONG_HORIZON_VERIFY: 'npm test',
     },
   });
   const recorder = new FakeRecorder();
@@ -121,7 +121,7 @@ test('begin：显式开启时 ensure 状态件并注入 primer，同会话复用
   assert.equal(recorder.systems.length, 1);
   assert.match(recorder.systems[0] ?? '', /explicit-task/u);
   assert.match(recorder.systems[0] ?? '', /npm test/u);
-  assert.ok(existsSync(join(root, '.omniharness', 'tasks', 'explicit-task', 'features.json')));
+  assert.ok(existsSync(join(root, '.attestkern', 'tasks', 'explicit-task', 'features.json')));
   assert.ok(coordinator.featuresOf('sess-1').length >= 2);
 
   assert.equal(coordinator.begin('再次进入', recorderOf(recorder), 'sess-1'), true);
@@ -130,14 +130,14 @@ test('begin：显式开启时 ensure 状态件并注入 primer，同会话复用
 
 test('begin：未启用 / ensure 失败都返回 false 且不注入 primer', () => {
   const root = tempDir();
-  const disabled = coordinatorOf({ root, env: { OMNI_LONG_HORIZON: '0' } });
+  const disabled = coordinatorOf({ root, env: { ATTESTKERN_LONG_HORIZON: '0' } });
   const recorder = new FakeRecorder();
   assert.equal(disabled.begin('简单问题', recorderOf(recorder), 'sess-2'), false);
   assert.equal(recorder.systems.length, 0);
 
   const brokenRoot = join(root, 'not-a-dir');
   writeFileSync(brokenRoot, 'x');
-  const broken = coordinatorOf({ root: brokenRoot, env: { OMNI_LONG_HORIZON: '1' } });
+  const broken = coordinatorOf({ root: brokenRoot, env: { ATTESTKERN_LONG_HORIZON: '1' } });
   assert.equal(broken.begin('请实现功能', recorderOf(recorder), 'sess-3'), false);
   assert.equal(recorder.systems.length, 0);
 });
@@ -146,11 +146,11 @@ test('begin：非法显式 slug 回落会话派生 slug，非法 slug 只用派�
   const root = tempDir();
   const coordinator = coordinatorOf({
     root,
-    env: { OMNI_LONG_HORIZON: '1', OMNI_LONG_HORIZON_TASK: 'BAD SLUG', OMNI_LONG_HORIZON_VERIFY: '  ' },
+    env: { ATTESTKERN_LONG_HORIZON: '1', ATTESTKERN_LONG_HORIZON_TASK: 'BAD SLUG', ATTESTKERN_LONG_HORIZON_VERIFY: '  ' },
   });
   const recorder = new FakeRecorder();
   assert.equal(coordinator.begin('任务', recorderOf(recorder), 'Sess_x'), true);
-  assert.ok(existsSync(join(root, '.omniharness', 'tasks', 'sess-sess-x', 'features.json')));
+  assert.ok(existsSync(join(root, '.attestkern', 'tasks', 'sess-sess-x', 'features.json')));
   assert.match(recorder.systems[0] ?? '', /验证: 未配置/u);
 });
 
@@ -158,7 +158,7 @@ test('finish：未配置验证命令 ⇒ 记录 skipped 与本回合工具失败
   const root = tempDir();
   const coordinator = coordinatorOf({
     root,
-    env: { OMNI_LONG_HORIZON: '1', OMNI_LONG_HORIZON_TASK: 'finish-task' },
+    env: { ATTESTKERN_LONG_HORIZON: '1', ATTESTKERN_LONG_HORIZON_TASK: 'finish-task' },
   });
   const recorder = new FakeRecorder();
   coordinator.begin('请实现并测试\n- 改代码', recorderOf(recorder), 'sess-finish');
@@ -182,9 +182,9 @@ test('finish：回合被取消 ⇒ 进度注明取消，不执行验证', async 
   const coordinator = coordinatorOf({
     root,
     env: {
-      OMNI_LONG_HORIZON: '1',
-      OMNI_LONG_HORIZON_TASK: 'cancel-task',
-      OMNI_LONG_HORIZON_VERIFY: 'npm test',
+      ATTESTKERN_LONG_HORIZON: '1',
+      ATTESTKERN_LONG_HORIZON_TASK: 'cancel-task',
+      ATTESTKERN_LONG_HORIZON_VERIFY: 'npm test',
     },
     runner,
   });
@@ -203,9 +203,9 @@ test('finish：验证通过 / 失败 / 超时三种结论都如实写入进度',
   const coordinator = coordinatorOf({
     root,
     env: {
-      OMNI_LONG_HORIZON: '1',
-      OMNI_LONG_HORIZON_TASK: 'verify-task',
-      OMNI_LONG_HORIZON_VERIFY: 'npm test',
+      ATTESTKERN_LONG_HORIZON: '1',
+      ATTESTKERN_LONG_HORIZON_TASK: 'verify-task',
+      ATTESTKERN_LONG_HORIZON_VERIFY: 'npm test',
     },
     runner,
   });
@@ -234,9 +234,9 @@ test('finish：验证执行器异常 / 沙箱拒绝 ⇒ 记录 skipped 与可读
   const coordinator = coordinatorOf({
     root,
     env: {
-      OMNI_LONG_HORIZON: '1',
-      OMNI_LONG_HORIZON_TASK: 'error-task',
-      OMNI_LONG_HORIZON_VERIFY: 'npm test',
+      ATTESTKERN_LONG_HORIZON: '1',
+      ATTESTKERN_LONG_HORIZON_TASK: 'error-task',
+      ATTESTKERN_LONG_HORIZON_VERIFY: 'npm test',
     },
     runner,
   });
@@ -249,9 +249,9 @@ test('finish：验证执行器异常 / 沙箱拒绝 ⇒ 记录 skipped 与可读
   const denied = coordinatorOf({
     root: deniedRoot,
     env: {
-      OMNI_LONG_HORIZON: '1',
-      OMNI_LONG_HORIZON_TASK: 'denied-task',
-      OMNI_LONG_HORIZON_VERIFY: 'npm test',
+      ATTESTKERN_LONG_HORIZON: '1',
+      ATTESTKERN_LONG_HORIZON_TASK: 'denied-task',
+      ATTESTKERN_LONG_HORIZON_VERIFY: 'npm test',
     },
     runner,
     sandbox: {
@@ -269,7 +269,7 @@ test('finish：进度写盘/读取异常被吞掉（进度是增强，不掩盖�
   const root = tempDir();
   const coordinator = coordinatorOf({
     root,
-    env: { OMNI_LONG_HORIZON: '1', OMNI_LONG_HORIZON_TASK: 'swallow-task' },
+    env: { ATTESTKERN_LONG_HORIZON: '1', ATTESTKERN_LONG_HORIZON_TASK: 'swallow-task' },
   });
   const recorder = new FakeRecorder();
   coordinator.begin('任务', recorderOf(recorder), 'sess-swallow');
@@ -280,10 +280,10 @@ test('finish：进度写盘/读取异常被吞掉（进度是增强，不掩盖�
 
 test('未注入 env / now 时走进程环境与挂钟缺省；exitCode=null 的验证结论按 exit=null 记录', async () => {
   const root = tempDir();
-  const previous = process.env.OMNI_LONG_HORIZON;
-  const previousVerify = process.env.OMNI_LONG_HORIZON_VERIFY;
-  process.env.OMNI_LONG_HORIZON = '1';
-  process.env.OMNI_LONG_HORIZON_VERIFY = 'npm test';
+  const previous = process.env.ATTESTKERN_LONG_HORIZON;
+  const previousVerify = process.env.ATTESTKERN_LONG_HORIZON_VERIFY;
+  process.env.ATTESTKERN_LONG_HORIZON = '1';
+  process.env.ATTESTKERN_LONG_HORIZON_VERIFY = 'npm test';
   try {
     const runner = new FakeRunner();
     runner.outcome = { exitCode: null, output: '', timedOut: false };
@@ -296,10 +296,10 @@ test('未注入 env / now 时走进程环境与挂钟缺省；exitCode=null 的�
     await coordinator.finish('sess-defaults', recorderOf(recorder));
     assert.match(progressOf(root, 'sess-sess-defaults'), /验证: failed（exit=null）/u);
   } finally {
-    if (previous === undefined) delete process.env.OMNI_LONG_HORIZON;
-    else process.env.OMNI_LONG_HORIZON = previous;
-    if (previousVerify === undefined) delete process.env.OMNI_LONG_HORIZON_VERIFY;
-    else process.env.OMNI_LONG_HORIZON_VERIFY = previousVerify;
+    if (previous === undefined) delete process.env.ATTESTKERN_LONG_HORIZON;
+    else process.env.ATTESTKERN_LONG_HORIZON = previous;
+    if (previousVerify === undefined) delete process.env.ATTESTKERN_LONG_HORIZON_VERIFY;
+    else process.env.ATTESTKERN_LONG_HORIZON_VERIFY = previousVerify;
   }
 });
 
@@ -307,7 +307,7 @@ test('checklistFor：未启用原样返回，启用后包一层完成闸门', as
   const root = tempDir();
   const coordinator = coordinatorOf({
     root,
-    env: { OMNI_LONG_HORIZON: '1', OMNI_LONG_HORIZON_TASK: 'gate-task' },
+    env: { ATTESTKERN_LONG_HORIZON: '1', ATTESTKERN_LONG_HORIZON_TASK: 'gate-task' },
   });
   assert.equal(coordinator.checklistFor('sess-none'), undefined);
   const recorder = new FakeRecorder();

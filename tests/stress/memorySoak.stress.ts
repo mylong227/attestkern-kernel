@@ -169,9 +169,9 @@ test('stress.compaction-spill：120 轮压缩内联有界，用户目标沿 spil
 });
 
 test('stress.effect-journal：>8 MiB 日志可流式重放，内存条目有界且未完成意图保留', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-stress-effect-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-stress-effect-'));
   try {
-    const effectsDir = join(root, '.omniharness', 'effects');
+    const effectsDir = join(root, '.attestkern', 'effects');
     await mkdir(effectsDir, { recursive: true });
     const path = join(effectsDir, 'soak.jsonl');
     const lines: string[] = [];
@@ -218,7 +218,7 @@ test('stress.effect-journal：>8 MiB 日志可流式重放，内存条目有界�
 });
 
 test('stress.concurrent-sessions：8 并发会话各跑满 20 步，登记/缓冲全部释放', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'omni-stress-concurrent-'));
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'attestkern-stress-concurrent-'));
   try {
     let seq = 0;
     const model: ModelPort = {
@@ -274,7 +274,7 @@ test('stress.concurrent-sessions：8 并发会话各跑满 20 步，登记/缓�
 });
 
 test('stress.multi-session-soak：60 会话串行运行，堆增长有界且历史仍可读', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'omni-stress-sessions-'));
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'attestkern-stress-sessions-'));
   try {
     const model: ModelPort = {
       name: 'soak-model',

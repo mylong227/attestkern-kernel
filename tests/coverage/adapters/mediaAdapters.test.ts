@@ -39,7 +39,7 @@ import type { SpawnedMediaChild } from '../../../src/kernel/adapters/media/spawn
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-a-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-a-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -519,7 +519,7 @@ test('FfmpegLocator：配置错误不静默回落；PATH 与环境变量依次�
   const envProbe = await new FfmpegLocator(
     locatorOptions({
       configuredFfmpegPath: '/opt/bin/ffmpeg',
-      env: { OMNI_FFPROBE_PATH: '/opt/bin/ffprobe' },
+      env: { ATTESTKERN_FFPROBE_PATH: '/opt/bin/ffprobe' },
     }),
   ).locate();
   assert.equal(envProbe.ffprobePath, '/opt/bin/ffprobe');

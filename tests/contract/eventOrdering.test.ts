@@ -19,7 +19,7 @@ import { AdapterCombinationGuard } from '../../src/embed.ts';
 import type { EventPort, SessionEvent } from '../../src/index.ts';
 import { Agent, AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox, Runtime } from '../../src/index.ts';
 // 只审计主循环控制流：关掉 repo-map（慢且与断言无关）。vitest forks 每文件独立进程，不外溢。
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
 /** 录制端口：把 SessionEvent 原样收进数组（与 SilentEventPort 同形的零逻辑实现）。 */
 class RecordingEventPort implements EventPort {
@@ -38,7 +38,7 @@ interface RunOutcome {
 
 /** 跑一次 headless 任务并收回事件流（公开入口装配，MockModel 两步收敛）。 */
 const runOnce = async (task: string): Promise<RunOutcome> => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-order-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-order-'));
   const events = new RecordingEventPort();
   const storage = new MemoryStorage();
   try {

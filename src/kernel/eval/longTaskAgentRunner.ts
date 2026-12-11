@@ -32,7 +32,7 @@ const TRANSCRIPT_LIMIT = 100_000;
  * 长任务 **agent 端到端跑批器**（2026-11-15，R9/M77）。
  *
  * 为什么需要：`LongTaskCatalog` 只有定义/沙箱/验收/聚合，缺的是「谁来执行 agent 回合」——
- * 原 `scripts/eval/longTasks.mjs` 因此只能打印命令并 skip（本仓无 omniharness CLI）。
+ * 原 `scripts/eval/longTasks.mjs` 因此只能打印命令并 skip（本仓无 attestkern CLI）。
  * 本类把「物化隔离仓 → 跑注入的 agent → 机械验收 → 聚合 pass@1/pass@k + 失败拆解」收成
  * 一条可判据的链路；**不绑定模型/传输**（agent 是注入函数），因此测试可用假 runner 钉住
  * 编排语义，生产可接内核 `Agent` 或任意外部 harness。

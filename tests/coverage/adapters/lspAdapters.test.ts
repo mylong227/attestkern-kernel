@@ -1,7 +1,7 @@
 /**
  * 域 A / LSP 适配器补测：坐标与结果归一化、诊断收集器、JSON-RPC 分帧与进程级适配器。
  *
- * 进程级用例只 spawn **本机 Node 跑临时脚本**（前缀 `omni-cov-a-`），不依赖任何语言服务器。
+ * 进程级用例只 spawn **本机 Node 跑临时脚本**（前缀 `attestkern-cov-a-`），不依赖任何语言服务器。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ import { LspUri } from '../../../src/kernel/adapters/lsp/lspUri.ts';
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-a-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-a-'));
   tempDirs.push(dir);
   return dir;
 };

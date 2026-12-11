@@ -3,7 +3,7 @@
  *
  * 用桩 `node:fs` 强制 stat/read/unlink/rename 失败，验证「读永远不抛、写失败有界降级」：
  *  - `progressBytes` stat 失败 ⇒ 0；
- *  - `writeFeatures` 非法 slug ⇒ OmniError（fail-closed）；
+ *  - `writeFeatures` 非法 slug ⇒ AttestError（fail-closed）；
  *  - `backupCorrupt` 的 unlink/rename 失败 ⇒ 不阻断 ensure 修复；
  *  - `trimProgressIfNeeded` 的 stat/read 失败 ⇒ 原样保留（不把「追加成功」改判失败）。
  */
@@ -55,8 +55,8 @@ import { LongHorizonStateStore } from '../../../src/kernel/context/longHorizonSt
 const withStore = async (
   run: (store: LongHorizonStateStore, directory: string) => Promise<void>,
 ): Promise<void> => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-d-'));
-  const directory = join(root, '.omniharness', 'tasks', 'sess-store');
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
+  const directory = join(root, '.attestkern', 'tasks', 'sess-store');
   mkdirSync(directory, { recursive: true });
   const store = new LongHorizonStateStore({
     directory,
@@ -85,7 +85,7 @@ test('progressBytes：stat 失败收敛为 0（不抛）', async () => {
   });
 });
 
-test('writeFeatures：非法 slug 的路径越界 fail-closed 抛 OmniError', () => {
+test('writeFeatures：非法 slug 的路径越界 fail-closed 抛 AttestError', () => {
   const invalid = new LongHorizonStateStore({
     directory: '',
     valid: false,

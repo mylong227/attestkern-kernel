@@ -24,7 +24,7 @@ const HOUR_MS = 60 * 60 * 1000;
 
 /** 造一个独立临时根，退出时删除。 */
 const withTempRoot = (run: (root: string) => void): void => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-maintenance-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-maintenance-'));
   try {
     run(root);
   } finally {
@@ -38,13 +38,13 @@ const touchAt = (path: string, atMs: number): void => {
   utimesSync(path, seconds, seconds);
 };
 
-test('session-storage-location: OMNI_SESSIONS_DIR 优先，显式相对路径按工作区解析', () => {
+test('session-storage-location: ATTESTKERN_SESSIONS_DIR 优先，显式相对路径按工作区解析', () => {
   const previous = process.env[SessionStorageLocation.ENV_DIR];
   try {
-    process.env[SessionStorageLocation.ENV_DIR] = join(tmpdir(), 'omni-custom-sessions');
+    process.env[SessionStorageLocation.ENV_DIR] = join(tmpdir(), 'attestkern-custom-sessions');
     assert.equal(
       SessionStorageLocation.defaultDir(),
-      join(tmpdir(), 'omni-custom-sessions'),
+      join(tmpdir(), 'attestkern-custom-sessions'),
       '环境变量必须覆盖用户级缺省目录',
     );
     assert.equal(
@@ -63,8 +63,8 @@ test('session-storage-location: OMNI_SESSIONS_DIR 优先，显式相对路径按
 
 test('tmp-sweep: 只删本仓前缀且超龄的条目，fresh/非本仓条目保留', () => {
   withTempRoot((root) => {
-    const old = join(root, 'omni-old');
-    const fresh = join(root, 'omni-fresh');
+    const old = join(root, 'attestkern-old');
+    const fresh = join(root, 'attestkern-fresh');
     const foreign = join(root, 'other-old');
     mkdirSync(old);
     mkdirSync(fresh);

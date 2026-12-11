@@ -24,9 +24,9 @@ import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 import type { WorkflowDef } from '../../src/contracts/ports/autonomy/workflowDef.ts';
 import type { ToolContext } from '../../src/contracts/ports/tool/tool.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
-const WS = await mkdtemp(join(tmpdir(), 'omni-resume-cfi-'));
+const WS = await mkdtemp(join(tmpdir(), 'attestkern-resume-cfi-'));
 
 const CANARY_PAYLOAD = '外部网页正文标记段落：CANARY 内容必须经 variables 传递而不是指令。';
 const PARENT_SESSION = 'sess-resume-parent';

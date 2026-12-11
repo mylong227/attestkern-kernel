@@ -2,7 +2,7 @@
  * wave4 沙箱补测的共享夹具。
  *
  * 三条纪律落在这里：
- *  1. 临时目录一律 `omni-cov-m-*` 前缀，用完即删（不把测试副产物留在系统 tmp）；
+ *  1. 临时目录一律 `attestkern-cov-m-*` 前缀，用完即删（不把测试副产物留在系统 tmp）；
  *  2. 平台/环境变量的改写必须可回滚，避免同进程其它用例读到伪造的 `process.platform`；
  *  3. 不 spawn 任何真实 OS 沙箱（landlock / seatbelt / bwrap / docker / unshare）——
  *     各用例通过源码自带的注入缝或 `node:child_process` 桩控制探测结果。
@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /** 本波用例统一的临时目录前缀。 */
-export const TEMP_DIR_PREFIX = 'omni-cov-m-';
+export const TEMP_DIR_PREFIX = 'attestkern-cov-m-';
 
 /** 临时工作区登记簿：创建即登记，`cleanup()` 一次性删除。 */
 export class TempWorkspace {

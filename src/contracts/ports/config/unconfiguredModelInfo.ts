@@ -1,5 +1,5 @@
 /**
- * 「路由条目缺凭据」时交给宿主的描述信息（`OmniHarnessConfig.unconfiguredModel` 的入参）。
+ * 「路由条目缺凭据」时交给宿主的描述信息（`AttestConfig.unconfiguredModel` 的入参）。
  *
  * ## 为什么需要（2026-11-27 真机故障）
  *

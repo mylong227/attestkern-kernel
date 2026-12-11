@@ -22,7 +22,7 @@ import { KernelEnv } from '../../config/kernelEnv.ts';
 export const DEFAULT_REQUEST_TIMEOUT_MS = 300_000;
 
 /** 覆盖库级默认空闲超时的环境变量名（取值须为有限数字；`0` 或负数表示关闭空闲超时）。 */
-export const REQUEST_TIMEOUT_ENV_KEY = 'OMNI_MODEL_REQUEST_TIMEOUT_MS';
+export const REQUEST_TIMEOUT_ENV_KEY = 'ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS';
 
 /**
  * 单次模型请求的守卫装配器（无状态判定 + 每请求一个新守卫）。

@@ -3,7 +3,7 @@
  *
  * 把"经验 → 发现(DiscoveryEngine) → 评估(EvolutionGate) → 晋升"串成
  * fail-closed 的进化门禁：任何候选能力都必须过「真实基准评估 + 安全检查」才晋升，
- * 默认拒绝。这是 13_方案代码对账 判定的"决定性短板"——OmniHarness 此前完全没有
+ * 默认拒绝。这是 13_方案代码对账 判定的"决定性短板"——AttestKernel 此前完全没有
  * "把实验产出变成可复用、可评估、可晋升能力"的闭环管线。
  *
  * 本端口无第三方依赖、零运行时负担：DiscoveryEngine 受 discoveryBudget 硬上限约束，

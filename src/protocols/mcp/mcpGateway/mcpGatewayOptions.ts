@@ -16,7 +16,7 @@ export interface McpGatewayOptions {
   /**
    * 允许连接的服务器白名单（fail-closed）。
    * 非空时只连接白名单内的 server，其余一律拒绝（不发起连接）。
-   * 缺省时读 process.env.OMNI_MCP_ALLOWLIST（逗号分隔）。为空=全部允许。
+   * 缺省时读 process.env.ATTESTKERN_MCP_ALLOWLIST（逗号分隔）。为空=全部允许。
    */
   readonly allowedServers?: readonly string[];
   /**

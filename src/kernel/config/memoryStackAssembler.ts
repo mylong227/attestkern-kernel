@@ -5,7 +5,7 @@ import { WorkspaceGuard } from '../util/workspaceGuard.ts';
 import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 
-import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import { AesGcmTextCodec } from '../adapters/memory/aesGcmTextCodec.ts';
 import { FileLongTermMemory } from '../adapters/memory/fileLongTermMemory.ts';
 import { FileScratchpad } from '../adapters/memory/fileScratchpad.ts';
@@ -29,13 +29,13 @@ export class MemoryStackAssembler {
    * @returns 记忆栈切片。
    */
   public static assembleMemoryStack(
-    partial: OmniHarnessConfig,
+    partial: AttestConfig,
     model: ModelPort | undefined,
   ): MemoryStack {
     const guard = new WorkspaceGuard(partial.workspaceRoot ?? process.cwd());
-    const memoryPath = guard.resolveSafe(partial.longTermMemoryPath ?? '.omniharness/longterm/memory.jsonl');
+    const memoryPath = guard.resolveSafe(partial.longTermMemoryPath ?? '.attestkern/longterm/memory.jsonl');
     const encrypted = partial.longTermMemoryEncryption !== false && partial.longTermMemoryPath !== undefined;
-    const keyFile = encrypted ? guard.resolveSafe(partial.longTermMemoryKeyFile ?? '.omniharness/longterm/memory.key') : undefined;
+    const keyFile = encrypted ? guard.resolveSafe(partial.longTermMemoryKeyFile ?? '.attestkern/longterm/memory.key') : undefined;
     const cursorPath = partial.longTermMemoryPath === undefined ? undefined : guard.resolveSafe(join(dirname(memoryPath), 'consolidation-cursors.json'));
     const longTermMemory: LongTermMemoryPort =
       partial.longTermMemory ??

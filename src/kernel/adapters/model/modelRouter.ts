@@ -10,7 +10,7 @@ import { ArrayAt } from '../../util/arrayAt.ts';
 import type { ModelRouterOptions } from '../../../contracts/ports/model/modelRouterOptions.ts';
 import { Ucb1Bandit } from '../../util/concurrency/ucb1Bandit.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 export type { RouterEntry } from '../../../contracts/ports/model/routerEntry.ts';
 export type { RouterStrategy } from '../../../contracts/ports/model/routerStrategy.ts';
@@ -45,7 +45,7 @@ export class ModelRouter implements ModelPort {
     private readonly options: ModelRouterOptions,
   ) {
     if (options.entries.length === 0) {
-      throw new OmniError(ErrorCode.CONFIG_ERROR, `ModelRouter 需要至少一个 entry（fail-closed）`);
+      throw new AttestError(ErrorCode.CONFIG_ERROR, `ModelRouter 需要至少一个 entry（fail-closed）`);
     }
     this.bandit = new Ucb1Bandit(options.entries.length);
   }
@@ -86,7 +86,7 @@ export class ModelRouter implements ModelPort {
     const entry = ArrayAt.at(this.options.entries, index);
     const adapter = entry.adapter;
     if (adapter.stream === undefined) {
-      throw new OmniError(ErrorCode.NOT_SUPPORTED, `ModelRouter 选中的 adapter "${String(entry.model)}" 不支持 stream（fail-closed）`);
+      throw new AttestError(ErrorCode.NOT_SUPPORTED, `ModelRouter 选中的 adapter "${String(entry.model)}" 不支持 stream（fail-closed）`);
     }
     const started = Date.now();
     return adapter.stream(request, callbacks).then(
@@ -253,7 +253,7 @@ export class ModelRouter implements ModelPort {
     const index = this.options.entries.findIndex((entry) => entry.model === requested);
     if (index < 0) {
       // requested 有值即说明 role 有值（requested 只可能来自 roles[role]），无需再兜底 role。
-      throw new OmniError(ErrorCode.CONFIG_ERROR, 
+      throw new AttestError(ErrorCode.CONFIG_ERROR, 
         `ModelRouter by-role: role "${String(role)}" 映射到未知模型 "${String(requested)}"（fail-closed）`,
       );
     }
@@ -319,7 +319,7 @@ export class ModelRouter implements ModelPort {
       // 2026-11-07 审计 P1-41：单 entry 配置下 `return 1` 会取到 undefined（随后 TypeError）。
       // 这是**配置错误**，必须显式报错而不是靠越界崩掉。
       if (this.options.entries.length < 2) {
-        throw new OmniError(ErrorCode.CONFIG_ERROR, 
+        throw new AttestError(ErrorCode.CONFIG_ERROR, 
           `modelRouter by-task 命中「推理」类但只配置了 1 个 entry：请在 entries 里提供第 2 个模型，或改用 single/by-context 策略`,
         );
       }

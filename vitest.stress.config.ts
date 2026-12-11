@@ -10,7 +10,7 @@ import { join } from 'node:path';
  * 所以它们仍是门禁的一部分；只是用独立配置把它们与快速反馈循环分开。
  */
 export default defineConfig({
-  cacheDir: join(tmpdir(), '.vitest-stress-omniharness-kernel'),
+  cacheDir: join(tmpdir(), '.vitest-stress-attestkern-kernel'),
   test: {
     include: ['tests/stress/**/*.stress.ts'],
     testTimeout: 30_000,

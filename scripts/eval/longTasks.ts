@@ -3,7 +3,7 @@
  * 长任务评测执行入口（M22 从原项目迁回；原 runner 未随档幸存，本文件按
  * `LongTaskRunPlan` 的语义重建——dry-run / self-check / 计划三模式）。
  *
- * 诚实边界：**完整跑分自动化暂缺**——原 runner 调用的 `omniharness` CLI 不在本仓
+ * 诚实边界：**完整跑分自动化暂缺**——原 runner 调用的 `attestkern` CLI 不在本仓
  * （应用层），本入口在缺 CLI 时退化为「逐任务打印确切执行命令 + skip 理由」，
  * 由评测者带到有 CLI 的环境执行；绝不 mock 冒充真实跑分。
  *
@@ -70,14 +70,14 @@ const main = async () => {
   const skip = LongTaskRunPlan.skipReason();
   const lines = [
     `任务 ${String(specs.length)} 项 · k=${String(options.k)} · model=${options.model ?? '(CLI 缺省)'} · timeoutScale=${String(options.timeoutScale)}`,
-    skip === undefined ? '凭据在位；但本仓无 omniharness CLI——完整跑分请在应用仓执行以下命令：' : `skip：${skip}`,
+    skip === undefined ? '凭据在位；但本仓无 attestkern CLI——完整跑分请在应用仓执行以下命令：' : `skip：${skip}`,
     '',
   ];
   for (const spec of specs) {
     for (let runIndex = 0; runIndex < options.k; runIndex += 1) {
       lines.push(
         `# ${spec.id} run${String(runIndex + 1)}：`,
-        `  OMNI_LONG_HORIZON=1 omniharness exec --model ${options.model ?? '<model>'} \\`,
+        `  ATTESTKERN_LONG_HORIZON=1 attestkern exec --model ${options.model ?? '<model>'} \\`,
         `    --turn-token-budget ${String(spec.maxTokens)} \\`,
         `    --session-dir <dir> "$(cat scripts/eval/long-tasks/tasks/${spec.id}.json | node -e 'process.stdout.write(JSON.parse(require(\'node:fs\').readFileSync(0,\'utf8\')).prompt)')"`,
       );

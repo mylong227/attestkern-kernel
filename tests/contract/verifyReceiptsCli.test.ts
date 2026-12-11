@@ -45,7 +45,7 @@ test('verifyReceipts.ts：--tsa-trust 走真实 CMS 验签 ⇒ anchored:true（�
       },
     ],
   };
-  const dir = mkdtempSync(join(tmpdir(), 'omni-verify-receipts-tsa-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-verify-receipts-tsa-'));
   try {
     const packPath = join(dir, 'audit-pack.json');
     const trustPath = join(dir, 'tsa.pem');
@@ -97,7 +97,7 @@ test('verifyReceipts.ts：非空审计包离线复核通过（P0 回归：Jcs is
       },
     ],
   };
-  const dir = mkdtempSync(join(tmpdir(), 'omni-verify-receipts-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-verify-receipts-'));
   try {
     const packPath = join(dir, 'audit-pack.json');
     writeFileSync(packPath, `${JSON.stringify(pack, null, 2)}\n`, 'utf8');

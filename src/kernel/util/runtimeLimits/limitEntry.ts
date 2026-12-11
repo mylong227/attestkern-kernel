@@ -9,12 +9,12 @@
  * 慢网络要放宽收头时限、被扫要收紧连接数、大附件要抬请求体上限——改一次就得改代码重发，
  * 或者去翻哪个模块里写死了哪个数。
  *
- * 现收成一条链：`defaults/limits.json`（出厂默认 + 环境变量名）→ `omniharness.json` 的 `limits` 段
+ * 现收成一条链：`defaults/limits.json`（出厂默认 + 环境变量名）→ `attestkern.json` 的 `limits` 段
  * → 环境变量 → 消费者。**改数据不改代码**，用户侧另有配置文件与环境变量两档覆盖。
  *
  * ## 优先级（与 `endpoints.json` 同口径）
  *
- * **`omniharness.json` 的 `limits` 段 > 数据里 `env` 字段声明的环境变量 > 数据里的 `value`**。
+ * **`attestkern.json` 的 `limits` 段 > 数据里 `env` 字段声明的环境变量 > 数据里的 `value`**。
  *
  * ## fail-closed（绝不静默回落到"更宽松"的口径）
  *

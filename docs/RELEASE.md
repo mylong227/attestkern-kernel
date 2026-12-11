@@ -51,14 +51,14 @@ npm publish --tag alpha
 发布后立即回读：
 
 ```bash
-npm view @omniharness/kernel@alpha version dist-tags
+npm view @attestkern/kernel@alpha version dist-tags
 ```
 
 把版本与回读结果写入 `CHANGELOG.md`（不写进其它文档：会过期的数字不落文档）。
 
 ## 5. 发布后验证
 
-- 空目录 `npm install @omniharness/kernel@alpha`，跑 `OmniKernel.create()` + `runTask()`；
+- 空目录 `npm install @attestkern/kernel@alpha`，跑 `AttestKernel.create()` + `runTask()`；
 - 跑 `node examples/headless.mjs`；
 - 任一步失败：先修内核，再发下一个 alpha；不原地覆盖已发布版本。
 

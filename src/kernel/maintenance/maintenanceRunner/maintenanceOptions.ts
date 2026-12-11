@@ -2,7 +2,7 @@ import type { MaintenanceLimits } from "../../../contracts/ports/config/runtimeL
 
 /** 巡检选项（全部可注入；缺省值见各类常量）。 */
 export interface MaintenanceOptions {
-  /** 扫描的临时根列表（缺省 `[OmniHome.tmpRoot(), os.tmpdir()]`）。 */
+  /** 扫描的临时根列表（缺省 `[AttestHome.tmpRoot(), os.tmpdir()]`）。 */
   readonly tmpRoots?: readonly string[] | undefined;
   /** 会话主目录（缺省 `SessionStorageLocation.defaultDir()`）。 */
   readonly sessionsDir?: string | undefined;
@@ -25,7 +25,7 @@ export interface MaintenanceOptions {
   /** 判活注入（测试；缺省真探活）。 */
   readonly aliveFn?: ((pid: number) => boolean) | undefined;
   /**
-   * 运维限制段（`omniharness.json` 的 `limits.maintenance`，2026-10-30 数据化）。
+   * 运维限制段（`attestkern.json` 的 `limits.maintenance`，2026-10-30 数据化）。
    *
    * 层级：**显式选项 > 本段 > 环境变量 > `defaults/limits.json`**。env 仍由本类按旧语义解释
    * （写错忽略并回落——维护不许因一个坏环境变量停摆），见 {@link MaintenanceRunner.run}。

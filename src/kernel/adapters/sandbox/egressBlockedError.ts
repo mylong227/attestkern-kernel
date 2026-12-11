@@ -1,6 +1,6 @@
-import { OmniError, ErrorCode } from '../../../contracts/errors/omniError.ts';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 
-export class EgressBlockedError extends OmniError {
+export class EgressBlockedError extends AttestError {
   /** 被拒绝的 URL。 */
   public readonly url: string;
 

@@ -16,7 +16,7 @@ export class NativeContractCheck {
     assert.deepEqual(native.ping(), { ok: true, pong: true, native: true });
     NativeContractCheck.policy(native);
     NativeContractCheck.tokens(native);
-    const root = mkdtempSync(join(tmpdir(), 'omni native 合同-'));
+    const root = mkdtempSync(join(tmpdir(), 'attestkern native 合同-'));
     try {
       NativeContractCheck.files(native, root);
       if (process.platform === 'win32') await NativeWindowsCheck.run(root);

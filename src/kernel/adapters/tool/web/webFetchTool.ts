@@ -41,7 +41,7 @@ export type { FetchedDocument } from "./webFetchTool/fetchedDocument.ts";
 export type { WebFetchToolOptions } from "./webFetchTool/webFetchToolOptions.ts";
 
 import type { WebFetchToolOptions } from "./webFetchTool/webFetchToolOptions.ts";
-import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 
 /**
  * 网页抓取工具（默认注册；内置实现无第三方依赖、零密钥）。
@@ -170,7 +170,7 @@ export class WebFetchTool {
     const signal = AbortSignal.timeout(timeoutMs);
     for (let redirect = 0; redirect <= 3; redirect += 1) {
       const verdict = await EgressPolicy.resolve(current, this.egressOptions());
-      if (verdict.blocked) throw new OmniError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: ${String(verdict.reason)}`);
+      if (verdict.blocked) throw new AttestError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: ${String(verdict.reason)}`);
       signal.throwIfAborted();
       response = await PinnedFetch.run(current, {
         headers: { accept: 'text/html,application/json,text/plain,*/*' },
@@ -180,11 +180,11 @@ export class WebFetchTool {
       if (response.status < 300 || response.status >= 400 || location === null) break;
       await response.body?.cancel();
       current = new URL(location, current).href;
-      if (redirect === 3) throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `egress 拦截: 重定向超过 3 跳`);
+      if (redirect === 3) throw new AttestError(ErrorCode.LIMIT_EXCEEDED, `egress 拦截: 重定向超过 3 跳`);
     }
     // 结构不可达：do/while 至少执行一轮并赋值 response（失败在循环内抛错）。
     /* v8 ignore next 1 */
-    if (response === undefined) throw new OmniError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: 无响应`);
+    if (response === undefined) throw new AttestError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: 无响应`);
     const contentType = response.headers.get('content-type') ?? '';
     const read = await WebFetchTool.readBounded(response, maxBytes);
     const lower = contentType.toLowerCase();

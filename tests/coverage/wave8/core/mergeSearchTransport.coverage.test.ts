@@ -2,7 +2,7 @@
  * wave8 / core：`TextThreeWayMerge`、`BudgetedKnapsack`、`CompactionComposer`、
  * `Bm25Index`、`LineTransport` 的残余盲区。
  *
- * 纪律：纯内存用例（临时目录前缀 `omni-cov-aa-`），不启动子进程 / 网络 / 媒体；
+ * 纪律：纯内存用例（临时目录前缀 `attestkern-cov-aa-`），不启动子进程 / 网络 / 媒体；
  * 需要外部能力的路径一律以注入桩或纯构造覆盖（见逐条注释）。
  */
 import assert from 'node:assert/strict';
@@ -22,7 +22,7 @@ import type { RpcMessage } from '../../../../src/contracts/ports/server/rpcMessa
 
 /** 临时目录（统一前缀，收尾强制清理）。 */
 const withTempDir = <T>(run: (dir: string) => T): T => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-aa-merge-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-aa-merge-'));
   try {
     return run(dir);
   } finally {
@@ -258,8 +258,8 @@ test('LineTransport：超长帧断开后不再解析后续行', () => {
   assert.equal(fired, 1);
 });
 
-test('临时目录前缀约定：本套用例不产生 omni-cov-aa- 之外的残留', () => {
+test('临时目录前缀约定：本套用例不产生 attestkern-cov-aa- 之外的残留', () => {
   withTempDir((dir) => {
-    assert.ok(dir.includes('omni-cov-aa-'));
+    assert.ok(dir.includes('attestkern-cov-aa-'));
   });
 });

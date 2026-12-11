@@ -6,7 +6,7 @@
  * ② 过期接管：`rename` 锁目录（只有一个接管者成功）+ fencing token 单调递增；
  * ③ 被抢锁后必须能察觉：`guard()` 抛 `LockCompromisedError`，`release()` 不得删别人的锁。
  *
- * 隔离：锁目录都在 `omni-cov-b-` 临时根下；等待/租约参数全部显式注入（不依赖真实 5s 租约）。
+ * 隔离：锁目录都在 `attestkern-cov-b-` 临时根下；等待/租约参数全部显式注入（不依赖真实 5s 租约）。
  */
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
@@ -17,11 +17,11 @@ import { afterEach, beforeEach, test } from 'vitest';
 import { FileLock } from '../../../src/kernel/util/concurrency/fileLock.ts';
 import { LockCompromisedError } from '../../../src/kernel/util/concurrency/lockCompromisedError.ts';
 
-/** 每个用例独立的临时根（`omni-cov-b-` 前缀）。 */
+/** 每个用例独立的临时根（`attestkern-cov-b-` 前缀）。 */
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-b-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-b-'));
 });
 
 afterEach(() => {

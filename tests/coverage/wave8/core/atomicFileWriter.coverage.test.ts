@@ -4,7 +4,7 @@
  * 平台面：用 `process.platform` 桩把 POSIX 分支拉到本机（Windows）执行——这些分支在
  * 生产 Windows 上确实不跑，但代码可达性必须由判据钉住，不能靠「平台不同所以不测」。
  * `node:fs` / `node:fs/promises` 以默认透传 + 指定调用抛错的桩替换（只在本文件生效）。
- * 临时目录前缀 `omni-cov-aa-`。
+ * 临时目录前缀 `attestkern-cov-aa-`。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -64,7 +64,7 @@ let root: string;
 let platformSpy: ReturnType<typeof vi.spyOn> | undefined;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-aa-atomic-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-aa-atomic-'));
   hooks.asyncStatError = undefined;
   hooks.syncStatError = undefined;
   hooks.asyncChmodThrows = false;

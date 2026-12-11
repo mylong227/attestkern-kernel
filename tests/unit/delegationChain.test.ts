@@ -253,7 +253,7 @@ test('DelegationTrustRegistry：save/load 快照跨进程复核（公钥）', ()
     now: new Date(),
     signer: root,
   });
-  const root_ = mkdtempSync(join(tmpdir(), 'omni-delegation-trust-'));
+  const root_ = mkdtempSync(join(tmpdir(), 'attestkern-delegation-trust-'));
   const path = join(root_, 'trust.json');
   try {
     const registry = new DelegationTrustRegistry();

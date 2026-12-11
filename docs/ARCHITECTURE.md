@@ -1,4 +1,4 @@
-# 架构（OmniKernel）
+# 架构（AttestKernel）
 
 > 可嵌入的 agent 内核：四层单向依赖、一个组合根、可替换端口；模型与宿主均通过端口接入。
 >
@@ -47,19 +47,19 @@ contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）�
 
 ```text
 宿主
- └─ OmniKernel.create(input)（kernel/bootstrap/omniKernel.ts）
-     ├─ OmniKernelAssembler.assemble
+ └─ AttestKernel.create(input)（kernel/bootstrap/attestKernel.ts）
+     ├─ AttestKernelAssembler.assemble
      │   ├─ 回执链 / 工作台 hub / 事件扇出（events、userResponder 指向它们）
      │   ├─ ConfigFactory.build(partial) → ResolvedConfig
-     │   ├─ Runtime.createRuntime(config) → OmniHarnessRuntime
+     │   ├─ Runtime.createRuntime(config) → AttestRuntime
      │   ├─ new Agent(runtime) → 主循环
      │   └─ 插件 / MCP 客户端与服务端（可选，失败即整体失败）
-     └─ new OmniKernel(parts)：runTask / resume / fork / cancel / close
+     └─ new AttestKernel(parts)：runTask / resume / fork / cancel / close
 ```
 
 - `ConfigFactory.build` 是 `ResolvedConfig` 唯一构造者，接收宿主局部配置并填充、装配、校验。
   `Runtime.createRuntime` 将 model/tools/storage/events/sandbox/approvals 登记进 `Container`，
-  构造 `ToolGate`、`SupervisorKernel` 和台账；`runtime.config` 为只读事实源，`OmniKernel.config` 原样转发。
+  构造 `ToolGate`、`SupervisorKernel` 和台账；`runtime.config` 为只读事实源，`AttestKernel.config` 原样转发。
 - 仅组合根可同时依赖端口与适配器；core/context 只认端口。分步接入见 `examples/headless.mjs`：
   `ConfigFactory.build` → `Runtime.createRuntime` → `new Agent(runtime)`，runtime 同时开放端口访问。
 - 缺省 fail-closed：`MockModel` 不读凭据，`DenyApproval` 拒绝审批，沙箱探测 OS 隔离，
@@ -89,7 +89,7 @@ Agent.runTask(prompt) → continueSession（同 sessionId 单飞 → hydrate →
 R1–R5 的执行路径与边界：
 
 - **R1**：`agentResumeGate.ts` 校验挂起令牌；`resumeCommandResolver.ts` 还原命令，
-  `OmniKernel.resumeSuspended` 以新 callId 重走工具门禁。跨进程恢复依赖持久 `StoragePort`。
+  `AttestKernel.resumeSuspended` 以新 callId 重走工具门禁。跨进程恢复依赖持久 `StoragePort`。
 - **R2**：`egressProxyLauncher.ts` 装配 `egressProxy.ts`，`ShellChildEnv.withEgressProxy` 注入代理。
   CONNECT 不终止 TLS；绝对 URI 转发才可注入主机凭证。OS 强制路由未实施，详见 OPERATIONS。
 - **R3**：`memoryDirectoryTool.ts` 提供目录记忆；`TurnRunner` 收尾等待 `memoryConsolidator.ts`
@@ -99,7 +99,7 @@ R1–R5 的执行路径与边界：
   `mcpStatelessClient.ts` 承接发现，`mcpSubscriptionHub.ts` 管订阅，`mcpTraceContext.ts` 传追踪上下文。
 - **R5**：长任务入口将实际 run 送入 `timeHorizonMeter.ts`，结果进入 `reliabilityReport.timeHorizon`，
   行为基线按 tier 分桶；真实基线与配对报告保存在 bench/。humanMinutes 尚未标注，时间窗可靠率未验收。
-- **R6**：`OmniKernel.serveA2a` → `a2aHost.ts` → `a2aHttpServer.ts` → `a2aTaskService.ts`
+- **R6**：`AttestKernel.serveA2a` → `a2aHost.ts` → `a2aHttpServer.ts` → `a2aTaskService.ts`
   → `AgentPort`；标准卡片验签、任务执行、挂起恢复、取消及关闭形成完整链路。
 - **R9/R10**：在线与存档回退共用检索前缀；模型工具经长期记忆端口查询历史，历史索引不随当前视图剪枝丢失。
 
@@ -122,14 +122,14 @@ R1–R5 的执行路径与边界：
 
 | 想扩展 | 端口（契约） | 注入点 |
 | ------ | ------------ | ------ |
-| 模型厂商 | `ModelPort`（`src/contracts/ports/model/model.ts`） | `ConfigFactory.build({ model })`；`OmniKernel.create({ model })`（字符串快捷经 `defaults/providers.json` 预设） |
+| 模型厂商 | `ModelPort`（`src/contracts/ports/model/model.ts`） | `ConfigFactory.build({ model })`；`AttestKernel.create({ model })`（字符串快捷经 `defaults/providers.json` 预设） |
 | 工具 | `ToolPort` / `ExtraTool` | `build({ tools, extraTools })` |
-| 存储 | `StoragePort` | `build({ storage })`；`OmniKernel.create({ storage })` |
+| 存储 | `StoragePort` | `build({ storage })`；`AttestKernel.create({ storage })` |
 | 审批 / 提权 | `ApprovalPort` / `EscalationPort` | `build({ approvals, escalation })`；`create({ approvals })` |
 | 沙箱 | `SandboxPort` | `build({ sandbox })`；`create({ sandbox })` |
 | 事件 / UI | `EventPort` / `UserResponder` | `build({ events, userResponder })`；`create({ workbench })` 时再扇出一路 |
 | 检索 | `RetrievalPort` / `EmbeddingPort` | `build({ retrieval, embedding })` |
-| MCP | `McpConnectorPort` / `McpServerConfig` | `OmniKernel.create({ mcp: { connector }, mcpServers, mcpServe })` |
+| MCP | `McpConnectorPort` / `McpServerConfig` | `AttestKernel.create({ mcp: { connector }, mcpServers, mcpServe })` |
 
 纪律：先定端口（`src/contracts/ports/`），再写实现（`src/kernel/` 或 `src/protocols/`）；新增公开符号
 先进子路径，顶层只留稳定面（`npm run api:check` 锁 60）；新增能力必须同时有判据与接线落账。
@@ -153,7 +153,7 @@ R1–R5 的执行路径与边界：
 | `src/kernel/adapters` | 模型 / 存储 / 审批 / 沙箱 / 工具 / MCP / 记忆等端口实现 |
 | `src/kernel/composition` | 组合根：`Runtime.createRuntime`（端口登记、`ToolGate`、监督内核）与 `ServiceKeys` |
 | `src/kernel/config` | `ConfigFactory`（`ResolvedConfig` 唯一构造者）、配置校验、各栈装配 |
-| `src/kernel/bootstrap` | `OmniKernel.create`、装配器与句柄类型（一次接入） |
+| `src/kernel/bootstrap` | `AttestKernel.create`、装配器与句柄类型（一次接入） |
 | `src/kernel/receipts` | JCS 规范化、回执链、执行证书 / 审计包、锚定 |
 | `src/protocols` | MCP / ACP / AG-UI 协议实现（只经 `kernel/protocolsSupport.ts` 取内核能力） |
 | `src/*.ts` | 公开子路径入口；`src/index.ts` 是唯一稳定面 |
@@ -172,13 +172,13 @@ R1–R5 的执行路径与边界：
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
-- 公开入口/根文件（`src/*.ts`，17 个）：`src/adaptersPublic.ts` · `src/agui.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/omniError.ts` · `src/protocolsPublic.ts` · `src/receipts.ts` · `src/runtimePublic.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench.ts` · `src/workbenchView.ts`
+- 公开入口/根文件（`src/*.ts`，17 个）：`src/adaptersPublic.ts` · `src/agui.ts` · `src/attestError.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/protocolsPublic.ts` · `src/receipts.ts` · `src/runtimePublic.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench.ts` · `src/workbenchView.ts`
 
 ### 高扇入模块 Top 10
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/omniError.ts` | 192 |
+| `src/contracts/errors/attestError.ts` | 192 |
 | `src/kernel/util/errorMessage.ts` | 124 |
 | `src/kernel/util/logger.ts` | 117 |
 | `src/contracts/ports/tool/toolNames.ts` | 85 |

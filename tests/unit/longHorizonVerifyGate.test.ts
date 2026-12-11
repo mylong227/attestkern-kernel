@@ -28,7 +28,7 @@ class DenyingSandbox implements SandboxPort {
 }
 
 test('long-horizon verify：沙箱拒绝 ⇒ 不执行命令，如实回报 ran:false', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-lh-verify-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-lh-verify-'));
   const sandbox = new DenyingSandbox();
   try {
     const protocol = new LongHorizonProtocol({

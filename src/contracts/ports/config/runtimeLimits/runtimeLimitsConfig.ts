@@ -6,7 +6,7 @@ import type { MediaLimits } from "./mediaLimits.ts";
 import type { PreviewLimits } from "./previewLimits.ts";
 import type { ToolsLimits } from "./toolsLimits.ts";
 
-/** `omniharness.json` 的 `limits` 段（逐项可选：写了哪项就覆盖哪项）。 */
+/** `attestkern.json` 的 `limits` 段（逐项可选：写了哪项就覆盖哪项）。 */
 export interface RuntimeLimitsConfig {
   readonly http?: Partial<HttpLimits> | undefined;
   readonly preview?: Partial<PreviewLimits> | undefined;

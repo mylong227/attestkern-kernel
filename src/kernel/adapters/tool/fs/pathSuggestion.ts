@@ -33,7 +33,7 @@ export class PathSuggestion implements PathSuggestionPort {
   private static readonly MAX_SUGGESTIONS = 3;
   /** 跳过的目录名（依赖/产物目录，全是噪声）。 */
   private static readonly SKIP_DIRS: ReadonlySet<string> = new Set([
-    'node_modules', '.git', 'dist', 'build', 'out', 'target', '.omniharness', 'coverage',
+    'node_modules', '.git', 'dist', 'build', 'out', 'target', '.attestkern', 'coverage',
   ]);
 
   /**

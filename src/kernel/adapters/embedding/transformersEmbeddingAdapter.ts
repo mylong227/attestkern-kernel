@@ -88,7 +88,7 @@ import type { TransformersModuleLoader } from "./transformersEmbeddingAdapter/tr
 import type { TransformersEmbeddingOptions } from "./transformersEmbeddingAdapter/transformersEmbeddingOptions.ts";
 import type { HFTensor } from "./transformersEmbeddingAdapter/hFTensor.ts";
 import type { DType } from "./transformersEmbeddingAdapter/dType.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** e5 前缀常量。 */
 const E5_QUERY_PREFIX = 'query: ';
@@ -147,7 +147,7 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
       const preset = opts.preset ?? DEFAULT_EMBEDDING_PRESET;
       const found = MODEL_PRESETS[preset];
       if (found === undefined) {
-        throw new OmniError(ErrorCode.NETWORK_ERROR, 
+        throw new AttestError(ErrorCode.NETWORK_ERROR, 
           `未知嵌入预设 "${String(preset)}"；可选：${String(TransformersEmbeddingAdapter.listModelPresets().join(', '))}`,
         );
       }
@@ -188,7 +188,7 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
           mod.env.remoteHost = this.remoteHost;
         }
         // 缓存目录**同样必须在创建 pipeline 之前**写进 `env.cacheDir`，且不能只靠管道选项
-        // `cache_dir`——2026-09-27 在 e5-small-v2 权重**已就位**（`D:/deepseek/.omni-model-cache`，
+        // `cache_dir`——2026-09-27 在 e5-small-v2 权重**已就位**（`D:/deepseek/.attestkern-model-cache`，
         // 含 config/tokenizer/tokenizer_config/onnx/model_quantized.onnx）时逐配置实测：
         //   ① 默认 env.cacheDir + 只传 `cache_dir` + `local_files_only:true`
         //      ⇒ 仍去 huggingface.co 取 tokenizer_config.json（网络不可达，11.0s 后失败），
@@ -331,7 +331,7 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
   /**
    * 从环境变量解析模型下载源（纯函数、可注入 env 以便单测）。
    *
-   * 约定：`OMNI_HF_ENDPOINT` 优先（本项目命名空间），回落 `HF_ENDPOINT`（业界通行约定，
+   * 约定：`ATTESTKERN_HF_ENDPOINT` 优先（本项目命名空间），回落 `HF_ENDPOINT`（业界通行约定，
    * 便于复用既有的镜像部署脚本）。两者皆空 ⇒ `undefined`（沿用库默认 huggingface.co）。
    *
    * @param env 环境变量视图（默认 `process.env`；单测可注入）。
@@ -341,14 +341,14 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
     env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
   ): string | undefined {
     return TransformersEmbeddingAdapter.normalizeRemoteHost(
-      env.OMNI_HF_ENDPOINT ?? env.HF_ENDPOINT,
+      env.ATTESTKERN_HF_ENDPOINT ?? env.HF_ENDPOINT,
     );
   }
 
   /**
-   * 是否在装配期预热嵌入管线（`OMNI_EMBED_PRELOAD=1`，**默认关**）。
+   * 是否在装配期预热嵌入管线（`ATTESTKERN_EMBED_PRELOAD=1`，**默认关**）。
    *
-   * 与 `OMNI_SEMANTIC_RECALL` 同一惯例：默认关 ⇒ 零行为变更。开启后装配层会在**后台**触发
+   * 与 `ATTESTKERN_SEMANTIC_RECALL` 同一惯例：默认关 ⇒ 零行为变更。开启后装配层会在**后台**触发
    * 一次 `preload()`（不阻塞装配、不改变可用性判断），把冷启动成本从「首个用户查询」提前到
    * 「启动后、接流量前」，并把耗时落成可读数字（L5）。
    *
@@ -358,6 +358,6 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
   public static shouldPreloadEmbedding(
     env: Record<string, string | undefined> = KernelEnv.current(),
   ): boolean {
-    return env.OMNI_EMBED_PRELOAD === '1';
+    return env.ATTESTKERN_EMBED_PRELOAD === '1';
   }
 }

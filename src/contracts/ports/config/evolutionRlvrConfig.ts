@@ -1,7 +1,7 @@
 /**
  * RLVR 进化闭环配置（**单一形状**）。
  *
- * 2026-11-07 审计 P2：`FileConfig` 与 `OmniHarnessConfig` 各手写一份内联对象类型，
+ * 2026-11-07 审计 P2：`FileConfig` 与 `AttestConfig` 各手写一份内联对象类型，
  * 已经漂移（前者缺 `verifyCodeFileExtension`）。收成一处后，配置文件面与运行配置面
  * 不可能再出现「同名配置少一个旋钮」的静默缺口。
  */
@@ -24,7 +24,7 @@ export interface EvolutionRlvrConfig {
   readonly autoRun?: boolean | undefined;
   /** 启用 `EvolutionKernel` 七环编排（缺省 false = 现状路径；ADR-0008）。 */
   readonly kernel?: boolean | undefined;
-  /** （Kernel 路径）晋升台账落盘目录（默认 `.omniharness/evolution`）。 */
+  /** （Kernel 路径）晋升台账落盘目录（默认 `.attestkern/evolution`）。 */
   readonly ledgerDir?: string | undefined;
   /** （Kernel 路径）候选档案每工况桶保留精英上限（默认 4）。 */
   readonly archiveMaxPerBucket?: number | undefined;

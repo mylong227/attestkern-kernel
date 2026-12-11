@@ -15,7 +15,7 @@ vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   return {
     ...actual,
-    existsSync: (path: string) => (path.endsWith('omni_napi.node') ? true : actual.existsSync(path)),
+    existsSync: (path: string) => (path.endsWith('attestkern_napi.node') ? true : actual.existsSync(path)),
   };
 });
 

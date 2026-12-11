@@ -395,7 +395,7 @@ export class ConfigValidation {
     // 归一化同时丢弃莫尔/固化等运行时字段（见 `SkillEntry`），避免配置伪造涌现/固化来源。
     (cfg as Record<string, unknown>).skills = ConfigValidation.normalizeSkillEntries(
       skills,
-      'omniharness.json',
+      'attestkern.json',
     );
   }
 
@@ -418,7 +418,7 @@ export class ConfigValidation {
    *
    * 有界的原因：键表有数十项，塞进一行启动告警会淹掉真正有用的那句。故只列前
    * {@link LEGAL_KEY_HINT_LIMIT} 项 + 总数 + 一个**真能跑**的出口（M118：机读清单
-   * `ConfigValidation.knownConfigKeys()`——内核仓并无 omniharness.json.example，旧文案指鹿为马）。
+   * `ConfigValidation.knownConfigKeys()`——内核仓并无 attestkern.json.example，旧文案指鹿为马）。
    * @returns 单行提示（形如 `可用：a / b / …（共 N 项，机读完整清单：ConfigValidation.knownConfigKeys()）`）。
    */
   private static legalKeysHint(): string {
@@ -506,7 +506,7 @@ export class ConfigValidation {
    * 遇重名会抛「技能重复注册」，那是**装配期**的错，报错点离配置文件很远。
    *
    * @param raw 原始值（来自 JSON：数组或 `{ skills: [...] }`）。
-   * @param source 诊断用的来源标识（如 `omniharness.json` 或 `--skills <path>`）。
+   * @param source 诊断用的来源标识（如 `attestkern.json` 或 `--skills <path>`）。
    * @returns 规范化后的技能子集（`tags` 缺省不写入；未声明的运行时字段一律丢弃）。
    * @throws ConfigError 结构/字段/重名任一不合法（fail-closed，绝不半途放行）
    */
@@ -578,14 +578,14 @@ export class ConfigValidation {
     return [...KNOWN_KEYS].sort();
   }
 
-  /** 从环境变量读取配置层（OMNIHARNESS_* 映射为标准 key，数字字段做 coerce）。 */
+  /** 从环境变量读取配置层（ATTESTKERN_* 映射为标准 key，数字字段做 coerce）。 */
   public static readEnvConfig(): Partial<FileConfig> {
     const coerced: Record<string, unknown> = {};
     for (const [envKey, stdKey] of Object.entries(ENV_MAP)) {
       const rawValue = KernelEnv.current()[envKey];
       if (rawValue === undefined) continue;
       // 2026-11-11 审计 P2：空白值必须按「未设置」处理。旧实现只判 `!== ''`，
-      // `OMNIHARNESS_MAX_STEPS=" "` 会走 `Number(' ') === 0`，而 `maxSteps=0` 的语义是
+      // `ATTESTKERN_MAX_STEPS=" "` 会走 `Number(' ') === 0`，而 `maxSteps=0` 的语义是
       // 「不限步数」——一个引号写歪的变量就把步数上限静默关掉了（env 还是最高层）。
       const value = rawValue.trim();
       if (value === '') continue;
@@ -677,14 +677,14 @@ export class ConfigValidation {
   }
 
   /**
-   * 读取工作区 bundle 补丁层目录（`.omniharness/bundle-patches/*.json`），合并为单一 config 覆盖层。
+   * 读取工作区 bundle 补丁层目录（`.attestkern/bundle-patches/*.json`），合并为单一 config 覆盖层。
    *
    * 由 `bundle unpack` 写出（G-E 5.2/5.3），使「用户覆盖层叠在 base 之上」在运行时真正生效：
    * 在 `loadLayered` 中插入于 profile 层之后、环境变量层之前（权限：> profile，< 显式 env）。
    * 每个补丁按标准 key 严格校验——未知 key / 类型 / 枚举越界一律跳过并告警，绝不 brick 整个配置。
    */
   public static loadBundlePatchLayer(workspaceDir: string): Partial<FileConfig> {
-    const dir = join(workspaceDir, '.omniharness', 'bundle-patches');
+    const dir = join(workspaceDir, '.attestkern', 'bundle-patches');
     if (!existsSync(dir)) {
       return {};
     }
@@ -693,7 +693,7 @@ export class ConfigValidation {
     try {
       names = readdirSync(dir).sort();
     } catch (error) {
-      process.stderr.write(`[omniharness] 无法读取 bundle 补丁层目录: ${String(dir)}（${String(ErrorMessage.of(error))}，已跳过）\n`);
+      process.stderr.write(`[attestkern] 无法读取 bundle 补丁层目录: ${String(dir)}（${String(ErrorMessage.of(error))}，已跳过）\n`);
       return {};
     }
     for (const file of names) {
@@ -704,7 +704,7 @@ export class ConfigValidation {
       try {
         data = JSON.parse(TextBom.strip(readFileSync(join(dir, file), 'utf8'))) as typeof data;
       } catch {
-        process.stderr.write(`[omniharness] 无法解析 bundle 补丁层: ${String(file)}（已跳过）\n`);
+        process.stderr.write(`[attestkern] 无法解析 bundle 补丁层: ${String(file)}（已跳过）\n`);
         continue;
       }
       for (const patch of data.patches ?? []) {
@@ -720,7 +720,7 @@ export class ConfigValidation {
         } catch (error) {
           const reason = ErrorMessage.of(error);
           process.stderr.write(
-            `[omniharness] bundle 补丁层忽略非法配置项: ${String(patch.key)}（来自 ${String(file)}）；原因：${String(reason)}\n`,
+            `[attestkern] bundle 补丁层忽略非法配置项: ${String(patch.key)}（来自 ${String(file)}）；原因：${String(reason)}\n`,
           );
         }
       }

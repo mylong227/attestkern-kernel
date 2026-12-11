@@ -1,5 +1,5 @@
 /**
- * MCP 服务端子路径（`@omniharness/kernel/mcp`，M6.2 通电；M9 接线审计补齐 MRTR 输入回路）。
+ * MCP 服务端子路径（`@attestkern/kernel/mcp`，M6.2 通电；M9 接线审计补齐 MRTR 输入回路）。
  *
  * 2026-07-28 无状态服务端（MRTR / subscriptions/listen / server/discover）的
  * HTTP 装配面与 stdio serve runner。协议实现本体经 `dist/protocols/mcp/*` 子路径；

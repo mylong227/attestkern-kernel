@@ -38,13 +38,13 @@ import type {
 } from '../../../../src/contracts/ports/tool/tool.ts';
 import type { CapabilityStack } from '../../../../src/contracts/ports/config/capabilityStack.ts';
 import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory.ts';
-import type { OmniHarnessConfig } from '../../../../src/contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
 import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox.ts';
 
 /** 临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];
 const workspace = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-s-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-s-'));
   dirs.push(dir);
   return dir;
 };
@@ -363,7 +363,7 @@ test('WsServer：Upgrade/版本/鉴权失败分别回 400 / 426 / 401', () => {
 
 test('SkillStackAssembler：配置技能池 + 工作区发现（显式同名优先、可整体关闭）', () => {
   const root = workspace();
-  const skillDir = join(root, '.omniharness', 'skills', 'alpha');
+  const skillDir = join(root, '.attestkern', 'skills', 'alpha');
   mkdirSync(skillDir, { recursive: true });
   writeFileSync(
     join(skillDir, 'SKILL.md'),
@@ -381,7 +381,7 @@ test('SkillStackAssembler：配置技能池 + 工作区发现（显式同名优�
     model: new MockModel(),
     storage: new MemoryStorage(),
     skills: [explicit, { name: 'beta', description: 'b', instructions: 'i' }],
-  } as unknown as OmniHarnessConfig;
+  } as unknown as AttestConfig;
 
   const stack = SkillStackAssembler.assembleSkillStack(config);
   assert.deepEqual(stack.skillRegistry.list().map((skill) => skill.name).sort(), ['alpha', 'beta']);
@@ -390,13 +390,13 @@ test('SkillStackAssembler：配置技能池 + 工作区发现（显式同名优�
   const withoutWorkspace = SkillStackAssembler.assembleSkillStack({
     ...config,
     allowWorkspaceSkills: false,
-  } as OmniHarnessConfig);
+  } as AttestConfig);
   assert.deepEqual(withoutWorkspace.skillRegistry.list().map((skill) => skill.name).sort(), ['alpha', 'beta']);
 
   const discovered = SkillStackAssembler.assembleSkillStack({
     ...config,
     skills: undefined,
-  } as unknown as OmniHarnessConfig);
+  } as unknown as AttestConfig);
   assert.deepEqual(discovered.skillRegistry.list().map((skill) => skill.name), ['alpha']);
 });
 
@@ -407,7 +407,7 @@ test('MemoryStackAssembler：缺省文件记忆、注入优先、加密路径与
     maxSteps: 1,
     model: new MockModel(),
     storage: new MemoryStorage(),
-  } as unknown as OmniHarnessConfig;
+  } as unknown as AttestConfig;
 
   const defaults = MemoryStackAssembler.assembleMemoryStack(base, undefined);
   assert.equal(defaults.memoryExtractor, undefined);
@@ -427,18 +427,18 @@ test('MemoryStackAssembler：缺省文件记忆、注入优先、加密路径与
       ...base,
       longTermMemoryPath: join(root, 'ltm', 'memory.jsonl'),
       longTermMemoryKeyFile: join(root, 'ltm', 'memory.key'),
-    } as unknown as OmniHarnessConfig,
+    } as unknown as AttestConfig,
     new MockModel(),
   );
   assert.ok(encrypted.longTermMemory !== undefined);
 
   const consolidated = MemoryStackAssembler.assembleMemoryStack(
-    { ...base, memoryConsolidate: true, memoryIncludeToolOutput: true } as unknown as OmniHarnessConfig,
+    { ...base, memoryConsolidate: true, memoryIncludeToolOutput: true } as unknown as AttestConfig,
     new MockModel(),
   );
   assert.ok(consolidated.memoryExtractor !== undefined);
   const noModel = MemoryStackAssembler.assembleMemoryStack(
-    { ...base, memoryConsolidate: true } as unknown as OmniHarnessConfig,
+    { ...base, memoryConsolidate: true } as unknown as AttestConfig,
     undefined,
   );
   assert.equal(noModel.memoryExtractor, undefined, '无模型时不装配蒸馏器');
@@ -449,7 +449,7 @@ const sandboxStub = (): SandboxPort =>
   ({ name: 'policy', check: async () => ({ allowed: true }) }) as unknown as SandboxPort;
 
 /** 最小 CorePorts 装配配置。 */
-const coreConfigOf = (root: string, overrides: Record<string, unknown> = {}): OmniHarnessConfig =>
+const coreConfigOf = (root: string, overrides: Record<string, unknown> = {}): AttestConfig =>
   ({
     workspaceRoot: root,
     maxSteps: 1,
@@ -457,7 +457,7 @@ const coreConfigOf = (root: string, overrides: Record<string, unknown> = {}): Om
     storage: new MemoryStorage(),
     sandbox: sandboxStub(),
     ...overrides,
-  }) as unknown as OmniHarnessConfig;
+  }) as unknown as AttestConfig;
 
 test('CorePortsAssembler：缺省端口切片与变更追踪钩子', () => {
   const root = workspace();

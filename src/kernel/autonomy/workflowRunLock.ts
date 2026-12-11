@@ -14,7 +14,7 @@ import type { WorkflowRunLockInfo } from "./workflowRunLock/workflowRunLockInfo.
 import { WorkflowSpecError } from './workflowSpecError.ts';
 
 /** 运行目录（与运行日志同目录，锁文件与 `<runId>.jsonl` 并排）。 */
-const RUN_DIR = '.omniharness/graph-runs';
+const RUN_DIR = '.attestkern/graph-runs';
 
 /**
  * 视为「陈旧锁」的年龄上限（毫秒）。
@@ -28,7 +28,7 @@ export type { WorkflowRunLockInfo } from "./workflowRunLock/workflowRunLockInfo.
 
 /**
  * @beta
- * 工作流运行的**跨进程互斥锁**（`<workspace>/.omniharness/graph-runs/<runId>.lock`）。
+ * 工作流运行的**跨进程互斥锁**（`<workspace>/.attestkern/graph-runs/<runId>.lock`）。
  *
  * ## 为什么需要它（先有闸门，后有此锁）
  *

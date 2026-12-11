@@ -2,7 +2,7 @@
  * wave5 sweep：内存/文件小适配器——spill（LRU 字节上界）、todo（会话分桶）、
  * 时序图打分、决策 trace（fail-open 落盘）、运行时遥测（哈希链 + 篡改检出）。
  *
- * 落盘一律在 `omni-cov-t-` 临时目录；不触网、不起子进程。
+ * 落盘一律在 `attestkern-cov-t-` 临时目录；不触网、不起子进程。
  */
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ import type { DecisionTrace } from '../../../../src/contracts/ports/decision/dec
 import type { TodoItem } from '../../../../src/contracts/ports/runtime/todo.ts';
 import type { TemporalFactCard } from '../../../../src/kernel/adapters/memory/temporalFactCard.ts';
 
-/** 临时目录夹具（前缀 `omni-cov-t-`）。 */
+/** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */
 class TempDir {
   public readonly path: string;
 
@@ -28,7 +28,7 @@ class TempDir {
   }
 
   public static create(): TempDir {
-    return new TempDir(mkdtempSync(join(tmpdir(), 'omni-cov-t-')));
+    return new TempDir(mkdtempSync(join(tmpdir(), 'attestkern-cov-t-')));
   }
 
   public dispose(): void {
@@ -156,13 +156,13 @@ test('fileDecisionTrace：追加当日 JSONL；目录不可写时静默失败', 
     const trace = { sessionId: 's1', verdict: 'pass' } as unknown as DecisionTrace;
     adapter.record(trace);
     const day = new Date().toISOString().slice(0, 10);
-    const file = join(temp.path, '.omniharness', 'decision-traces', `${day}.jsonl`);
+    const file = join(temp.path, '.attestkern', 'decision-traces', `${day}.jsonl`);
     assert.equal(existsSync(file), true);
     assert.deepEqual(JSON.parse(readFileSync(file, 'utf8').trim()), trace);
 
     const blockedRoot = join(temp.path, 'blocked');
     mkdirSync(blockedRoot);
-    writeFileSync(join(blockedRoot, '.omniharness'), 'not-a-dir', 'utf8');
+    writeFileSync(join(blockedRoot, '.attestkern'), 'not-a-dir', 'utf8');
     const blocked = new FileDecisionTraceAdapter(blockedRoot);
     assert.doesNotThrow(() => blocked.record(trace));
 

@@ -22,7 +22,7 @@ const roots: string[] = [];
 
 /** 建临时工作区。 */
 const workspaceOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-o-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-o-'));
   roots.push(root);
   const files: Record<string, string> = {
     'src/alpha.ts': [

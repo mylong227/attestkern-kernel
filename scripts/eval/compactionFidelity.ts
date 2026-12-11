@@ -127,7 +127,7 @@ class CompactionFidelityCli {
     const joined = summaryText;
     const kept = (items) => items.filter((item) => joined.includes(item)).length;
     const receipt = {
-      schema: 'omni-compaction-fidelity/v1',
+      schema: 'attestkern-compaction-fidelity/v1',
       meta: {
         generatedAt: new Date().toISOString(),
         maxTokens: options.maxTokens,

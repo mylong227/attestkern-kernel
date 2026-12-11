@@ -28,7 +28,7 @@ export class McpStatelessRequestMeta {
     const meta: Record<string, unknown> = {
       [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION_V2,
       [McpProtocol.META_CLIENT_INFO]: {
-        name: this.options.clientName ?? 'omniharness',
+        name: this.options.clientName ?? 'attestkern',
         version: this.options.clientVersion ?? '0.2.0',
       },
       [McpProtocol.META_CLIENT_CAPABILITIES]: this.capabilitiesOf(),

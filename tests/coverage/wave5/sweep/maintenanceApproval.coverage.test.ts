@@ -2,7 +2,7 @@
  * wave5 sweep：临时目录清扫（前缀 + 年龄 + dry-run）与审批缓存装饰器
  * （键维度 / LRU / deny 策略 / capflow 旁路 / 迟到裁决不回写）。
  *
- * 全部在 `omni-cov-t-` 临时目录；审批内层为内存桩。
+ * 全部在 `attestkern-cov-t-` 临时目录；审批内层为内存桩。
  */
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ import type {
 } from '../../../../src/contracts/ports/runtime/approval.ts';
 import type { TmpEntry } from '../../../../src/kernel/maintenance/tmpSweep.ts';
 
-/** 临时目录夹具（前缀 `omni-cov-t-`）。 */
+/** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */
 class TempDir {
   public readonly path: string;
 
@@ -28,7 +28,7 @@ class TempDir {
   }
 
   public static create(): TempDir {
-    return new TempDir(mkdtempSync(join(tmpdir(), 'omni-cov-t-')));
+    return new TempDir(mkdtempSync(join(tmpdir(), 'attestkern-cov-t-')));
   }
 
   public dispose(): void {
@@ -46,17 +46,17 @@ const entryOf = (name: string, mtimeMs: number, directory = false): TmpEntry => 
 test('tmpSweep：select 只看前缀与年龄（含年龄边界）', () => {
   const now = 100_000;
   const entries = [
-    entryOf('omni-old', 0),
-    entryOf('omniharness-old', 0),
+    entryOf('attestkern-old', 0),
+    entryOf('attestkern-old', 0),
     entryOf('laya-req-old', 0),
     entryOf('other-old', 0),
-    entryOf('omni-fresh', now - 1),
-    entryOf('omni-boundary', now - 10_000),
+    entryOf('attestkern-fresh', now - 1),
+    entryOf('attestkern-boundary', now - 10_000),
   ];
   const selected = TmpSweep.select(entries, now, 10_000);
   assert.deepEqual(
     selected.map((entry) => entry.name),
-    ['omni-old', 'omniharness-old', 'laya-req-old', 'omni-boundary'],
+    ['attestkern-old', 'attestkern-old', 'laya-req-old', 'attestkern-boundary'],
   );
   assert.deepEqual(
     TmpSweep.select(entries, now, 10_000, ['other-']).map((entry) => entry.name),
@@ -67,9 +67,9 @@ test('tmpSweep：select 只看前缀与年龄（含年龄边界）', () => {
 test('tmpSweep：run 删除超龄命中项、保留新项与非前缀项（含 dry-run）', () => {
   const temp = TempDir.create();
   try {
-    const oldDir = join(temp.path, 'omni-old-dir');
-    const oldFile = join(temp.path, 'omni-old.log');
-    const fresh = join(temp.path, 'omni-fresh.log');
+    const oldDir = join(temp.path, 'attestkern-old-dir');
+    const oldFile = join(temp.path, 'attestkern-old.log');
+    const fresh = join(temp.path, 'attestkern-fresh.log');
     const other = join(temp.path, 'keep.log');
     mkdirSync(oldDir);
     writeFileSync(oldFile, 'x', 'utf8');
@@ -104,12 +104,12 @@ test('tmpSweep：目录不可读 ⇒ 返回错误报告；符号链接跳过', (
     assert.equal(missing.errors.length, 1);
 
     const target = join(temp.path, 'target');
-    const link = join(temp.path, 'omni-link');
+    const link = join(temp.path, 'attestkern-link');
     mkdirSync(target);
     writeFileSync(join(target, 'x'), 'x', 'utf8');
     try {
       symlinkSync(target, link, 'junction');
-      const report = TmpSweep.run({ tmpDir: temp.path, olderThanMs: 0, prefixes: ['omni-'] });
+      const report = TmpSweep.run({ tmpDir: temp.path, olderThanMs: 0, prefixes: ['attestkern-'] });
       assert.ok(report.skipped.includes(link));
       assert.equal(existsSync(link), true);
     } catch {

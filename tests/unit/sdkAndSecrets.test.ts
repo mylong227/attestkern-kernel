@@ -219,7 +219,7 @@ test('SecretRedactor：递归打码 / env·headers 只遮凭据名 / auth 整遮
     model: 'gpt-x',
     apiKey: 'sk-abc123',
     nested: { Authorization: 'Bearer x', keep: 1 },
-    env: { PATH: '/usr/bin', OMNI_TOKEN: 'leak-me', HOME: '/home/a' },
+    env: { PATH: '/usr/bin', ATTESTKERN_TOKEN: 'leak-me', HOME: '/home/a' },
     headers: { 'X-Trace': 't1', Secret: 's' },
     auth: { type: 'oauth', anything: 'goes' },
     list: [{ password: 'p' }, { plain: 2 }],
@@ -227,7 +227,7 @@ test('SecretRedactor：递归打码 / env·headers 只遮凭据名 / auth 整遮
   const out = SecretRedactor.redact(original) as Record<string, unknown>;
   assert.equal(out['apiKey'], '<redacted>');
   assert.deepEqual(out['nested'], { Authorization: '<redacted>', keep: 1 });
-  assert.deepEqual(out['env'], { PATH: '/usr/bin', OMNI_TOKEN: '<redacted>', HOME: '/home/a' });
+  assert.deepEqual(out['env'], { PATH: '/usr/bin', ATTESTKERN_TOKEN: '<redacted>', HOME: '/home/a' });
   assert.deepEqual(out['headers'], { 'X-Trace': 't1', Secret: '<redacted>' });
   assert.equal(out['auth'], '<redacted>'); // 整块遮
   assert.deepEqual(out['list'], [{ password: '<redacted>' }, { plain: 2 }]);

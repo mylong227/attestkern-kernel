@@ -40,13 +40,13 @@ export type { ScreenshotResult } from "./browserSession/screenshotResult.ts";
 import type { ScreenshotRequest } from "./browserSession/screenshotRequest.ts";
 import type { ScreenshotResult } from "./browserSession/screenshotResult.ts";
 import type { BrowserSessionOptions } from "./browserSession/browserSessionOptions.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * 可复用的 headless Chromium 会话（CDP）。
  *
  * **默认引擎已是 Playwright**（`PlaywrightBrowserSession`）；本类降级为：
- * ① `OMNI_BROWSER_ENGINE=cdp` 的显式回退；② Playwright 不可用/启动失败时的自动回退。
+ * ① `ATTESTKERN_BROWSER_ENGINE=cdp` 的显式回退；② Playwright 不可用/启动失败时的自动回退。
  * 保留它是因为 CDP 零依赖、启动路径短，且已有成熟判据；新功能优先加在 Playwright 引擎。
  */
 export class BrowserSession implements BrowserActionPort {
@@ -179,7 +179,7 @@ export class BrowserSession implements BrowserActionPort {
    */
   private async ensureSession(): Promise<void> {
     if (this.closed) {
-      throw new OmniError(ErrorCode.NOT_READY, `浏览器会话已关闭`);
+      throw new AttestError(ErrorCode.NOT_READY, `浏览器会话已关闭`);
     }
     if (this.client !== undefined && this.pageSessionId !== undefined) {
       return;
@@ -205,12 +205,12 @@ export class BrowserSession implements BrowserActionPort {
     const locate = this.options.locate ?? ChromeLocator.locate;
     const lookup = locate({ explicit: this.options.chromePath });
     if (lookup.executable === null) {
-      throw new OmniError(ErrorCode.NOT_FOUND, 
+      throw new AttestError(ErrorCode.NOT_FOUND, 
         `未找到 Chrome/Edge 可执行文件。可用 CHROME_PATH 环境变量指定绝对路径后重试。` +
           `已尝试：${String(lookup.searched.slice(0, 8).join(' / '))}${String(lookup.searched.length > 8 ? ' …' : '')}`,
       );
     }
-    const userDataDir = this.options.userDataDir ?? mkdtempSync(join(tmpdir(), 'omni-chrome-'));
+    const userDataDir = this.options.userDataDir ?? mkdtempSync(join(tmpdir(), 'attestkern-chrome-'));
     if (this.options.userDataDir === undefined) {
       this.ownedUserDataDir = userDataDir;
     }
@@ -235,14 +235,14 @@ export class BrowserSession implements BrowserActionPort {
       };
       const targetId = target.targetId;
       if (typeof targetId !== 'string') {
-        throw new OmniError(ErrorCode.INTERNAL_ERROR, `CDP Target.createTarget 未返回 targetId`);
+        throw new AttestError(ErrorCode.INTERNAL_ERROR, `CDP Target.createTarget 未返回 targetId`);
       }
       const attached = (await client.send('Target.attachToTarget', {
         targetId,
         flatten: true,
       })) as { sessionId?: unknown };
       if (typeof attached.sessionId !== 'string') {
-        throw new OmniError(ErrorCode.INTERNAL_ERROR, `CDP Target.attachToTarget 未返回 sessionId`);
+        throw new AttestError(ErrorCode.INTERNAL_ERROR, `CDP Target.attachToTarget 未返回 sessionId`);
       }
       this.pageSessionId = attached.sessionId;
       // ACT-01：console/network 观测。启用域失败不应让整个会话启动失败（老浏览器/裁剪版），
@@ -318,7 +318,7 @@ export class BrowserSession implements BrowserActionPort {
     // 浏览器是 fetch 之外的第二条读通道，不能只靠协议字面量。
     const denied = await this.navigation.denyReasonOf(url);
     if (denied !== undefined) {
-      throw new OmniError(ErrorCode.PERMISSION_DENIED, denied);
+      throw new AttestError(ErrorCode.PERMISSION_DENIED, denied);
     }
     let loaded = false;
     const off = client.on('Page.loadEventFired', () => {
@@ -355,7 +355,7 @@ export class BrowserSession implements BrowserActionPort {
       session,
     )) as { data?: unknown };
     if (typeof result.data !== 'string' || result.data === '') {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `CDP Page.captureScreenshot 未返回图像数据`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `CDP Page.captureScreenshot 未返回图像数据`);
     }
     return Buffer.from(result.data, 'base64');
   }
@@ -400,7 +400,7 @@ export class BrowserSession implements BrowserActionPort {
    */
   private requireClient(): CdpClient {
     if (this.client === undefined) {
-      throw new OmniError(ErrorCode.NOT_READY, `浏览器会话尚未建立`);
+      throw new AttestError(ErrorCode.NOT_READY, `浏览器会话尚未建立`);
     }
     return this.client;
   }
@@ -412,7 +412,7 @@ export class BrowserSession implements BrowserActionPort {
    */
   private requireSession(): string {
     if (this.pageSessionId === undefined) {
-      throw new OmniError(ErrorCode.NOT_READY, `浏览器页面会话尚未建立`);
+      throw new AttestError(ErrorCode.NOT_READY, `浏览器页面会话尚未建立`);
     }
     return this.pageSessionId;
   }

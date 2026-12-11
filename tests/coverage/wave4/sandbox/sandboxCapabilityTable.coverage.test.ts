@@ -3,7 +3,7 @@
  *
  * 能力表**不 spawn 进程**：平台、命令存在性、Landlock 探测报告全部注入。这里把
  * 「平台 × 二进制 × 提权 × Landlock」的组合逐条钉住，并验证 `format()` 的两种提示行。
- * `OmniCliLocator.tryLocate` 用 spy 固定返回值，避免依赖本机是否构建过 omni-cli。
+ * `AttestCliLocator.tryLocate` 用 spy 固定返回值，避免依赖本机是否构建过 attestkern-cli。
  */
 import assert from 'node:assert/strict';
 import { delimiter } from 'node:path';
@@ -12,7 +12,7 @@ import { afterEach, test, vi } from 'vitest';
 import type { SandboxCapabilityEntry } from '../../../../src/kernel/adapters/sandbox/sandboxCapabilityTable.ts';
 import { SandboxCapabilityTable } from '../../../../src/kernel/adapters/sandbox/sandboxCapabilityTable.ts';
 import type { LandlockProbeReport } from '../../../../src/kernel/adapters/sandbox/linuxLandlockSandbox.ts';
-import { OmniCliLocator } from '../../../../src/kernel/native/omniCliLocator.ts';
+import { AttestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
 import { EnvOverrides, TempWorkspace } from './sandboxTestKit.ts';
 
 const workspaces = new TempWorkspace();
@@ -91,7 +91,7 @@ test('policyEntries：passthrough/policy/restricted 在所有平台真机可达�
   assert.notEqual(entryOf(elevated, 'restricted').basis, entryOf(plain, 'restricted').basis);
 });
 
-test('windowsNativeEntry：非 Windows 恒不可达；Windows 按 omni-cli 定位结果二分', () => {
+test('windowsNativeEntry：非 Windows 恒不可达；Windows 按 attestkern-cli 定位结果二分', () => {
   const otherPlatform = SandboxCapabilityTable.describe('/ws', {
     platform: 'darwin',
     commandExists: () => false,
@@ -101,7 +101,7 @@ test('windowsNativeEntry：非 Windows 恒不可达；Windows 按 omni-cli 定�
   assert.equal(missingPlatform.real, false);
   assert.notEqual(missingPlatform.actionable, '');
 
-  const locate = vi.spyOn(OmniCliLocator, 'tryLocate').mockReturnValue(undefined);
+  const locate = vi.spyOn(AttestCliLocator, 'tryLocate').mockReturnValue(undefined);
   const missingBinary = entryOf(
     SandboxCapabilityTable.describe('/ws', {
       platform: 'win32',
@@ -111,10 +111,10 @@ test('windowsNativeEntry：非 Windows 恒不可达；Windows 按 omni-cli 定�
     'windows-native',
   );
   assert.equal(missingBinary.real, false);
-  assert.match(missingBinary.basis, /omni-cli/u);
+  assert.match(missingBinary.basis, /attestkern-cli/u);
   assert.notEqual(missingBinary.actionable, '');
 
-  locate.mockReturnValue('C:\\native\\omni-cli.exe');
+  locate.mockReturnValue('C:\\native\\attestkern-cli.exe');
   const ready = entryOf(
     SandboxCapabilityTable.describe('/ws', {
       platform: 'win32',
@@ -124,7 +124,7 @@ test('windowsNativeEntry：非 Windows 恒不可达；Windows 按 omni-cli 定�
     'windows-native',
   );
   assert.equal(ready.real, true);
-  assert.match(ready.basis, /omni-cli\.exe/u);
+  assert.match(ready.basis, /attestkern-cli\.exe/u);
   assert.equal(ready.actionable, '');
 });
 

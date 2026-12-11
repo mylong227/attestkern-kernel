@@ -29,7 +29,7 @@ const callOf = (id: string, args: Record<string, unknown>): ToolCall => ({
 const roots: string[] = [];
 
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-n-lsp-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-n-lsp-'));
   roots.push(root);
   return root;
 };

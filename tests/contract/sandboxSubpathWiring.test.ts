@@ -3,7 +3,7 @@
  *
  * `IsolationLadder` 是 `IsolationPort` 的实现、有 16 条单元判据，但 2026-11-06
  * 的接线审计发现它**零入边**——`docs/API.md` 的 sandbox 行却把它的测试当成该子路径的
- * 用例位置（声明与接线不一致）。本文件只经 `@omniharness/kernel/sandbox` 导入，
+ * 用例位置（声明与接线不一致）。本文件只经 `@attestkern/kernel/sandbox` 导入，
  * 钉死「可发现、可构造、可执行」。
  */
 import assert from 'node:assert/strict';

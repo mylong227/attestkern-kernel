@@ -2,7 +2,7 @@
  * wave8 / core：`FileLock` 的接管 / 抢占 / 水位写失败等窄路径。
  *
  * `node:fs` 以「默认透传 + 指定调用抛错」的桩替换（只在本文件生效），
- * 不真实竞争进程、不 sleep 长窗口；临时目录前缀 `omni-cov-aa-`。
+ * 不真实竞争进程、不 sleep 长窗口；临时目录前缀 `attestkern-cov-aa-`。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
@@ -50,7 +50,7 @@ import { LockCompromisedError } from '../../../../src/kernel/util/concurrency/lo
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-aa-lock-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-aa-lock-'));
   hooks.renameThrows = false;
   hooks.mkdirThrowsOnSecond = false;
   hooks.statThrows = false;

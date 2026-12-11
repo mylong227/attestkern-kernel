@@ -19,7 +19,7 @@
  * bridge?.close();
  * ```
  */
-import type { OmniHarnessRuntime } from '../../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { AttestRuntime } from '../../../contracts/ports/composition/attestRuntime.ts';
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool.ts';
 import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
@@ -30,7 +30,7 @@ export type { McpServersBridgeOptions } from "./mcpServersBridge/mcpServersBridg
 export type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridgeReport.ts";
 
 import type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridgeReport.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * MCP 服务器桥句柄：`close()` 关闭全部连接并反注册工具。
@@ -91,14 +91,14 @@ export class McpServersBridge {
  * @throws Error `runtime.tools` 未实现动态注册面（无法把远端工具接进工具面）。
  */
   public static async startFromRuntime(
-  runtime: OmniHarnessRuntime,
+  runtime: AttestRuntime,
   options: McpServersBridgeOptions = {},
 ): Promise<McpServersBridge | undefined> {
   const servers = runtime.config.mcpServers;
   if (servers === undefined || servers.length === 0) return undefined;
   const registry = runtime.tools as Partial<ToolRegistryPort>;
   if (typeof registry.register !== 'function' || typeof registry.unregister !== 'function') {
-    throw new OmniError(ErrorCode.NOT_CONFIGURED, 
+    throw new AttestError(ErrorCode.NOT_CONFIGURED, 
       `McpServersBridge.startFromRuntime 需要 runtime.tools 实现 ToolRegistryPort（register/unregister）；` +
         `请使用 ConfigFactory 的默认工具面，或把 MCP 服务器接到自己的注册表`,
     );

@@ -45,7 +45,7 @@ test('AesGcmTextCodec：无持久密钥源 ⇒ fail-closed（拒绝随机密钥�
 });
 
 test('AesGcmTextCodec：密钥文件自动生成后可跨实例解密（roundtrip）', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-memory-codec-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-memory-codec-'));
   const keyFile = join(dir, 'memory.key');
   try {
     const writer = new AesGcmTextCodec({ envVar: 'M26_TEST_MEMORY_KEY_FILE', keyFile });

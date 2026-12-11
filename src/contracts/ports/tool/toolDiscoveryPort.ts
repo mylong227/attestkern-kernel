@@ -3,7 +3,7 @@ import type { ToolDefinition } from './tool.ts';
 /**
  * 工具发现寄存器端口（G25 收尾，2026-10-04 第三十轮）。
  *
- * 原 `CorePorts.discovery` / `ResolvedConfig.discovery` / `OmniHarnessRuntime.discovery` 绑定在
+ * 原 `CorePorts.discovery` / `ResolvedConfig.discovery` / `AttestRuntime.discovery` 绑定在
  * search 层实现类 `ToolDiscovery` 上——端口契约被绑死在具体类型，构成 ports→search 的隐性实现
  * 依赖（门禁 [3.5] 当时只覆盖 core/adapters/config/composition，`context/`/`search/` 是漏网层）。
  * 抽到端口后，`ports/config/**`、`ports/composition/**`、`core/stepTypes` 仅依赖本接口；

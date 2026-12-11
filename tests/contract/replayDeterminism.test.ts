@@ -19,7 +19,7 @@ import { test } from 'vitest';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import type { ModelOutput, ModelPort, SessionEvent, ToolCall, ToolPort } from '../../src/index.ts';
 import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -28,7 +28,7 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
  * （三次运行的延迟不同 ⇒ 完成序不同），返回事件流的确定投影。
  */
 const runOnce = async (delays: readonly [number, number, number]): Promise<string[]> => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-replay-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-replay-'));
   const storage = new MemoryStorage();
   const toolNames = ['probe_a', 'probe_b', 'probe_c'];
   const tools: ToolPort = {

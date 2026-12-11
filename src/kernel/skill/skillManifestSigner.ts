@@ -3,7 +3,7 @@
  *
  * 签名对象是**声明式技能子集**的规范化 JSON（name/description/instructions/tags，按 name 排序）；
  * 使用 Ed25519（Node 内置 crypto）。分发方用私钥签名；使用方在 `--skills` 加载时用
- * `OMNI_SKILL_TRUSTED_KEY` 指向的可信公钥验签，未配置可信公钥的签名包一律拒绝。
+ * `ATTESTKERN_SKILL_TRUSTED_KEY` 指向的可信公钥验签，未配置可信公钥的签名包一律拒绝。
  */
 import { createPrivateKey,createPublicKey,sign,verify } from 'node:crypto';
 import type { SkillEntry } from '../../contracts/ports/skill/skillEntry.ts';

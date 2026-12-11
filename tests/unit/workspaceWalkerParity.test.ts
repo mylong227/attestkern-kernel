@@ -1,6 +1,6 @@
 /**
  * 工作区文件遍历差分等价（R36 文件调研底座）：
- * JS `WorkspaceFileWalker` vs Rust `fs.walk_files`（omni_napi call ABI）在确定性 fixture 树上
+ * JS `WorkspaceFileWalker` vs Rust `fs.walk_files`（attestkern_napi call ABI）在确定性 fixture 树上
  * 逐字节一致（含截断子集、忽略目录、隐藏项、深度上限）。原生件不可用时 SKIP（fail-soft，
  * 与 mergeParity 同口径：CI 双平台与装有原生件的机器执行）。
  */

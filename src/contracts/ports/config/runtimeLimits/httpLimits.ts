@@ -4,7 +4,7 @@
  *
  * 只声明数据形状；解析 / 校验 / fail-closed 语义在 `kernel/util/runtimeLimits.ts`
  * （`RuntimeLimits.resolve`：配置 > 环境变量 > `defaults/limits.json` 出厂值）。
- * 放进 contracts 的原因：`OmniHarnessConfig.limits` 是公开配置面的一部分，
+ * 放进 contracts 的原因：`AttestConfig.limits` 是公开配置面的一部分，
  * 契约层不得反向引用内核（依赖规则 1）。
  */
 

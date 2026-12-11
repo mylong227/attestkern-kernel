@@ -50,34 +50,34 @@ test('egress-check-sync：非法 URL/内嵌凭据/SSRF/主机清单/端口清单
   assert.equal(allowed.blocked, false);
 
   const hostMiss = EgressPolicy.check('https://example.com', {
-    env: env({ OMNI_EGRESS_ALLOW_HOSTS: 'other.com,.internal' }),
+    env: env({ ATTESTKERN_EGRESS_ALLOW_HOSTS: 'other.com,.internal' }),
   });
   assert.equal(hostMiss.blocked, true);
   assert.match(hostMiss.reason ?? '', /主机不在/u);
   const hostExact = EgressPolicy.check('https://other.com', {
-    env: env({ OMNI_EGRESS_ALLOW_HOSTS: 'other.com' }),
+    env: env({ ATTESTKERN_EGRESS_ALLOW_HOSTS: 'other.com' }),
   });
   assert.equal(hostExact.blocked, false);
   const hostSuffix = EgressPolicy.check('https://api.example', {
-    env: env({ OMNI_EGRESS_ALLOW_HOSTS: '.example' }),
+    env: env({ ATTESTKERN_EGRESS_ALLOW_HOSTS: '.example' }),
   });
   assert.equal(hostSuffix.blocked, false);
   const hostSuffixApex = EgressPolicy.check('https://example', {
-    env: env({ OMNI_EGRESS_ALLOW_HOSTS: '.example' }),
+    env: env({ ATTESTKERN_EGRESS_ALLOW_HOSTS: '.example' }),
   });
   assert.equal(hostSuffixApex.blocked, false);
 
   const portMiss = EgressPolicy.check('http://example.com:8080', {
-    env: env({ OMNI_EGRESS_ALLOW_PORTS: '443' }),
+    env: env({ ATTESTKERN_EGRESS_ALLOW_PORTS: '443' }),
   });
   assert.equal(portMiss.blocked, true);
   assert.match(portMiss.reason ?? '', /端口不在/u);
   const portDefault = EgressPolicy.check('https://example.com', {
-    env: env({ OMNI_EGRESS_ALLOW_PORTS: '443' }),
+    env: env({ ATTESTKERN_EGRESS_ALLOW_PORTS: '443' }),
   });
   assert.equal(portDefault.blocked, false);
   const portDefault80 = EgressPolicy.check('http://example.com', {
-    env: env({ OMNI_EGRESS_ALLOW_PORTS: '80' }),
+    env: env({ ATTESTKERN_EGRESS_ALLOW_PORTS: '80' }),
   });
   assert.equal(portDefault80.blocked, false);
 });
@@ -252,13 +252,13 @@ test('tool-intent：模式 off/shadow/enforce 与各分类分支', () => {
     assert.equal(ToolIntentPolicy.classify(callOf('shell', { command })).risk, 'high', command);
   }
   assert.equal(ToolIntentPolicy.classify(callOf('shell', { command: 'ls -la' })).risk, 'medium');
-  const old = process.env.OMNI_INTENT_POLICY;
-  process.env.OMNI_INTENT_POLICY = 'bogus';
+  const old = process.env.ATTESTKERN_INTENT_POLICY;
+  process.env.ATTESTKERN_INTENT_POLICY = 'bogus';
   assert.equal(ToolIntentPolicy.modeFromEnv(), 'shadow');
-  process.env.OMNI_INTENT_POLICY = 'enforce';
+  process.env.ATTESTKERN_INTENT_POLICY = 'enforce';
   assert.equal(ToolIntentPolicy.modeFromEnv(), 'enforce');
-  if (old === undefined) delete process.env.OMNI_INTENT_POLICY;
-  else process.env.OMNI_INTENT_POLICY = old;
+  if (old === undefined) delete process.env.ATTESTKERN_INTENT_POLICY;
+  else process.env.ATTESTKERN_INTENT_POLICY = old;
 });
 
 test('tool-risk-scorer：特征抽取/分数夹取/未知档回落/模型摘要稳定', () => {

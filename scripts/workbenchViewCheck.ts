@@ -1,6 +1,6 @@
 import { CommentStripper } from './lib/commentStripper.ts';
 /**
- * 构建产物门禁：`@omniharness/kernel/workbench-view` 必须保持**浏览器安全**。
+ * 构建产物门禁：`@attestkern/kernel/workbench-view` 必须保持**浏览器安全**。
  *
  * 从 dist/workbenchView.js 出发递归跟随运行时依赖，断言：
  *

@@ -16,7 +16,7 @@ export type { OAuthRefreshRequest } from "./mcpOAuthTokenClient/oAuthRefreshRequ
 import type { OAuthAuthorizationCodeRequest } from "./mcpOAuthTokenClient/oAuthAuthorizationCodeRequest.ts";
 import type { OAuthRefreshRequest } from "./mcpOAuthTokenClient/oAuthRefreshRequest.ts";
 import type { OAuthAccessToken } from "./mcpOAuthTokenClient/oAuthAccessToken.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * OAuth 令牌客户端（纯逻辑 + 可注入 fetch）。
@@ -138,23 +138,23 @@ export class McpOAuthTokenClient {
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
-      throw new OmniError(ErrorCode.NETWORK_ERROR, `MCP_OAUTH_TOKEN_FAILED: token endpoint HTTP ${String(response.status)}`);
+      throw new AttestError(ErrorCode.NETWORK_ERROR, `MCP_OAUTH_TOKEN_FAILED: token endpoint HTTP ${String(response.status)}`);
     }
     let raw: unknown;
     try {
       raw = await response.json();
     } catch {
       // 端点已回话但响应体不可解析：协议违规（VERIFICATION_FAILED），不是网络故障。
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, 'MCP_OAUTH_TOKEN_FAILED: ' + `token endpoint 返回非 JSON`);
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, 'MCP_OAUTH_TOKEN_FAILED: ' + `token endpoint 返回非 JSON`);
     }
     if (typeof raw !== 'object' || raw === null) {
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, 'MCP_OAUTH_TOKEN_FAILED: ' + `token 响应必须是对象`);
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, 'MCP_OAUTH_TOKEN_FAILED: ' + `token 响应必须是对象`);
     }
     const record = raw as Record<string, unknown>;
     const accessTokenRaw = record['access_token'];
     const accessToken = typeof accessTokenRaw === 'string' ? accessTokenRaw.trim() : '';
     if (accessToken === '') {
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, 'MCP_OAUTH_TOKEN_FAILED: ' + `token 响应缺少 access_token`);
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, 'MCP_OAUTH_TOKEN_FAILED: ' + `token 响应缺少 access_token`);
     }
     const expiresIn = record['expires_in'];
     const ttl =

@@ -14,7 +14,7 @@ RegistrySourcesShared,
 RemoteHttpSource,
 type RegistrySource
 } from './registrySources.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 export type { PluginRegistryOptions } from "./pluginRegistry/pluginRegistryOptions.ts";
 export * from './registrySources.ts';
@@ -35,7 +35,7 @@ export class PluginRegistry {
     // registryUrl 缺省时落回「env 覆盖后的默认值」：env > DEFAULT_REGISTRY_URL。
     // 固化回 options，便于调用方与测试核对解析结果（接口字段为 readonly，此处做一次规范化赋值）。
     // R18（PLAN-2026-11-M E8）：缺省 registryUrl 为空 ⇒ **仅本地源**（占位域名不可达，
-    // 缺省不再构造必死的 RemoteHttpSource）；显式 registryUrl / OMNI_REGISTRY_URL 才启用远程。
+    // 缺省不再构造必死的 RemoteHttpSource）；显式 registryUrl / ATTESTKERN_REGISTRY_URL 才启用远程。
     const resolvedRegistryUrl =
       options.registryUrl ?? KernelEnv.raw(ENV.registryUrl) ?? DEFAULT_REGISTRY_URL;
     (options as { registryUrl: string }).registryUrl = resolvedRegistryUrl;
@@ -93,12 +93,12 @@ export class PluginRegistry {
 
   /**
    * 安装插件：复制（本地/打包）或下载（远程）到 pluginsDir/<name>，
-   * 并落盘权威清单 omni.plugin.json。权限非法直接抛错，不落盘半成品。
+   * 并落盘权威清单 attestkern.plugin.json。权限非法直接抛错，不落盘半成品。
    */
   public async install(name: string): Promise<PluginManifest> {
     const descriptor = await this.get(name);
     if (descriptor === undefined) {
-      throw new OmniError(ErrorCode.NOT_FOUND, `未找到插件: ${String(name)}（用 plugin search 查看可用项）`);
+      throw new AttestError(ErrorCode.NOT_FOUND, `未找到插件: ${String(name)}（用 plugin search 查看可用项）`);
     }
     // 先校验权限，非法即中止（fail-closed），避免落盘半成品。
     Manifest.validateManifestPermissions(descriptor.manifest);
@@ -111,9 +111,9 @@ export class PluginRegistry {
       descriptor.source === 'remote' &&
       (typeof signature !== 'string' || signature === '')
     ) {
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, 
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
         `远程插件 "${String(descriptor.manifest.name)}" 未带 Ed25519 签名，已拒绝安装` +
-          `（OMNI_PLUGIN_REQUIRE_SIGNATURE=1 强制签名档）`,
+          `（ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE=1 强制签名档）`,
       );
     }
 
@@ -124,7 +124,7 @@ export class PluginRegistry {
     if (descriptor.installFrom.kind === 'path') {
       const source = descriptor.installFrom.path;
       if (!existsSync(source)) {
-        throw new OmniError(ErrorCode.NOT_FOUND, `插件源目录不存在: ${String(source)}`);
+        throw new AttestError(ErrorCode.NOT_FOUND, `插件源目录不存在: ${String(source)}`);
       }
       PluginRegistry.copyDirRecursive(source, target);
     } else {
@@ -137,7 +137,7 @@ export class PluginRegistry {
       writeFileSync(entryPath, buffer);
     }
     writeFileSync(
-      join(target, 'omni.plugin.json'),
+      join(target, 'attestkern.plugin.json'),
       // 来源必须以**安装器判定**为准写进权威清单：运行期加载器据此决定是否进 VM 沙箱。
       // 若沿用清单自带字段，远程包只要不写 source 就能被当成本地可信插件（审查 P1-1）。
       JSON.stringify({ ...descriptor.manifest, source: descriptor.source }, null, 2),
@@ -169,11 +169,11 @@ export class PluginRegistry {
    */
   public async remove(name: string, isLoaded?: (name: string) => boolean): Promise<void> {
     if (isLoaded?.(name) === true) {
-      throw new OmniError(ErrorCode.CONFLICT, `插件 "${String(name)}" 当前已加载，请先卸载再移除`);
+      throw new AttestError(ErrorCode.CONFLICT, `插件 "${String(name)}" 当前已加载，请先卸载再移除`);
     }
     const target = join(this.options.pluginsDir, PluginRegistry.safeName(name));
     if (!existsSync(target)) {
-      throw new OmniError(ErrorCode.NOT_FOUND, `未安装插件: ${String(name)}`);
+      throw new AttestError(ErrorCode.NOT_FOUND, `未安装插件: ${String(name)}`);
     }
     rmSync(target, { recursive: true, force: true });
   }
@@ -185,7 +185,7 @@ export class PluginRegistry {
    */
   private static safeName(name: string): string {
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(name)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `插件名非法（拒绝路径穿越）: ${String(JSON.stringify(name))}`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `插件名非法（拒绝路径穿越）: ${String(JSON.stringify(name))}`);
     }
     return name;
   }
@@ -210,11 +210,11 @@ export class PluginRegistry {
    */
   private static safeEntry(entry: string): string {
     if (entry === '' || isAbsolute(entry) || entry.includes('\\')) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `插件入口非法（拒绝路径穿越）: ${String(JSON.stringify(entry))}`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `插件入口非法（拒绝路径穿越）: ${String(JSON.stringify(entry))}`);
     }
     const parts = entry.split('/');
     if (parts.some((part) => part === '' || part === '.' || part === '..')) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `插件入口非法（拒绝路径穿越）: ${String(JSON.stringify(entry))}`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `插件入口非法（拒绝路径穿越）: ${String(JSON.stringify(entry))}`);
     }
     return parts.join('/');
   }

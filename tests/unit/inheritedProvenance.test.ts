@@ -20,7 +20,7 @@ import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroug
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
 const stubTools = (): { name: string; list: () => unknown[]; execute: (c: { id: string; name: string }) => Promise<{ callId: string; ok: boolean; output: string }> } => ({
   name: 'm105-stub',
@@ -56,7 +56,7 @@ test('m105-inherited-provenance: off 档零操作', () => {
 });
 
 test('m105-inherited-provenance: 声明式规则第四来源——inherited-untrusted step-up 墙命中 + 干净会话不命中', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-inherited-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-inherited-'));
   const policyPath = join(dir, 'capflow-policy.json');
   await writeFile(
     policyPath,

@@ -34,7 +34,7 @@ const skillOf = (name: string): Skill => {
 /** 新建临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];
 const workspace = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-ledger-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-ledger-'));
   dirs.push(dir);
   return dir;
 }

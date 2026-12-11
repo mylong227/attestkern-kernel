@@ -184,7 +184,7 @@ export class ConfigToolRegistry {
     });
     ConfigToolRegistry.registerWorkerDelegate(registry, workers);
     const spillReader = new SpillReadTool(seed.spill);
-    // 绘图（草图）：把 Mermaid / SVG / 文本草图落成 .omniharness/sketches/ 下的文件，
+    // 绘图（草图）：把 Mermaid / SVG / 文本草图落成 .attestkern/sketches/ 下的文件，
     // 与 UI 的「+ → 绘图」入口配套——入口负责把模型切到「先画后写」的回合指令，本工具负责产物落地。
     const sketcher = new SketchWriteTool(seed.workspaceRoot);
     registry.register(shell.definition, (call, ctx) => shell.handle(call, ctx));
@@ -232,7 +232,7 @@ export class ConfigToolRegistry {
     readonly globber: GlobTool;
   } {
     // A3：shell 命令策略在**组合根**显式装配（不在工具内部自建），模式默认 audit
-    // （解析 + 记录，零行为变更），`OMNI_SHELL_POLICY=enforce` 或后续 A2 权限档驱动为强制拒绝。
+    // （解析 + 记录，零行为变更），`ATTESTKERN_SHELL_POLICY=enforce` 或后续 A2 权限档驱动为强制拒绝。
     // S1 内容账本：读记本会话基线、写前比对——读写工具必须共用**同一实例**才有意义。
     // 2026-10-25：账本挂在工作区级 `WorkspaceFileCoordinator` 上，跨 Runtime 重建/跨会话共享，
     // 否则 `config.update` 触发 Agent 重建后账本清空，陈旧读保护会静默失效。
@@ -246,13 +246,13 @@ export class ConfigToolRegistry {
     const shellGovernor = FairSessionScheduler.shared(`shell:${coordinator.root}`, {
       limit:
         shellConfigured?.shellConcurrency ??
-        RuntimeFlags.intEnv('OMNI_SHELL_CONCURRENCY', shellDefaults.shellConcurrency),
+        RuntimeFlags.intEnv('ATTESTKERN_SHELL_CONCURRENCY', shellDefaults.shellConcurrency),
       maxQueuePerSession:
         shellConfigured?.shellQueuePerSession ??
-        RuntimeFlags.intEnv('OMNI_SHELL_QUEUE_PER_SESSION', shellDefaults.shellQueuePerSession),
+        RuntimeFlags.intEnv('ATTESTKERN_SHELL_QUEUE_PER_SESSION', shellDefaults.shellQueuePerSession),
       maxQueueTotal:
         shellConfigured?.shellQueueTotal ??
-        RuntimeFlags.intEnv('OMNI_SHELL_QUEUE_TOTAL', shellDefaults.shellQueueTotal),
+        RuntimeFlags.intEnv('ATTESTKERN_SHELL_QUEUE_TOTAL', shellDefaults.shellQueueTotal),
     });
     // 工具族共用同一策略实例：shell / shell_interactive 的裁决口径不漂移。
     const shellPolicy = new ShellCommandPolicy();

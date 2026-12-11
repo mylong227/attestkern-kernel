@@ -1,7 +1,7 @@
 /**
  * 覆盖补测：`adapters/memory/workflowMemoryStore.ts`（有界 JSONL workflow memory）。
  *
- * 用真实临时目录（前缀 `omni-cov-k-`）：归一化裁剪、去重、词重叠召回、CJK 2-gram、
+ * 用真实临时目录（前缀 `attestkern-cov-k-`）：归一化裁剪、去重、词重叠召回、CJK 2-gram、
  * 上限钳制、坏行跳过、形状守卫逐字段拒绝。
  */
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { WorkflowMemoryStore } from '../../../../src/kernel/adapters/memory/work
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-k-wfmem-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-k-wfmem-'));
   roots.push(root);
   return root;
 };

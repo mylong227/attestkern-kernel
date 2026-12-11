@@ -6,7 +6,7 @@ import type { AgUiEvent } from './aguiProtocol.ts';
 export type { AgUiEventStreamOptions } from "./aguiEventStream/agUiEventStreamOptions.ts";
 
 /**
- * 把 OmniHarness 会话事件流包装为**完整 AG-UI 事件流**（RUN_STARTED → … → RUN_FINISHED / RUN_ERROR）。
+ * 把 AttestKernel 会话事件流包装为**完整 AG-UI 事件流**（RUN_STARTED → … → RUN_FINISHED / RUN_ERROR）。
  *
  * 顺序约定：RUN_STARTED 之后先发可选的 `MESSAGES_SNAPSHOT`（仅当调用方提供非空历史消息），
  * 再逐条发映射事件；工具/子代理事件额外产出 `ACTIVITY_*`（与 `map` 分离，不改既有序列）。

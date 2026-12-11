@@ -23,7 +23,7 @@ afterEach(() => {
 
 /** 开一个新临时 home（隔离各用例）。 */
 const newHome = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-k-serve-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-k-serve-'));
   homes.push(dir);
   return dir;
 }
@@ -115,8 +115,8 @@ test('sweepAll：只认 serve-*.pid 命名；dry-run 只报告不删；死记录
   ServeInstance.announce(record(1, 101), ServeInstance.pathFor(1, dir));
   ServeInstance.announce(record(2, 102), ServeInstance.pathFor(2, dir));
   ServeInstance.announce(record(3, 103), ServeInstance.pathFor(3, dir));
-  writeFileSync(join(dir, '.omniharness', 'daemon.pid'), 'x', 'utf8');
-  writeFileSync(join(dir, '.omniharness', 'serve-broken.pid'), 'x', 'utf8');
+  writeFileSync(join(dir, '.attestkern', 'daemon.pid'), 'x', 'utf8');
+  writeFileSync(join(dir, '.attestkern', 'serve-broken.pid'), 'x', 'utf8');
   const dry = ServeInstance.sweepAll(dir, (pid) => pid !== 101, true);
   assert.equal(dry.length, 1, 'dry-run 报告死记录但不删');
   assert.equal(ServeInstance.read(ServeInstance.pathFor(1, dir))?.pid, 101);
@@ -127,7 +127,7 @@ test('sweepAll：只认 serve-*.pid 命名；dry-run 只报告不删；死记录
   assert.equal(ServeInstance.read(ServeInstance.pathFor(2, dir))?.pid, 102, '活的保留');
   // 脏的 serve-broken.pid 也被清（本仓产物且已无意义），daemon.pid 不碰。
   assert.equal(ServeInstance.read(join(dir, 'serve-broken.pid')), null);
-  assert.equal(readFileSync(join(dir, '.omniharness', 'daemon.pid'), 'utf8'), 'x');
+  assert.equal(readFileSync(join(dir, '.attestkern', 'daemon.pid'), 'utf8'), 'x');
 });
 
 test('describe：不含猜测，只报已知事实', () => {

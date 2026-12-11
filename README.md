@@ -1,9 +1,9 @@
-# OmniKernel
+# AttestKernel
 
 > **可嵌入的 agent 内核：可审计、fail-closed、模型中立。**
 > 模型是大脑，内核是中枢神经系统，应用只是壳。
 
-OmniKernel 是一个不依赖 CLI / Web / TUI 的 agent 内核。宿主把 `ModelPort` 与工作区交给它，
+AttestKernel 是一个不依赖 CLI / Web / TUI 的 agent 内核。宿主把 `ModelPort` 与工作区交给它，
 就能得到一条可回放、可拦截、可复核的 agent 主循环。
 
 ## 四个不变量
@@ -13,12 +13,12 @@ OmniKernel 是一个不依赖 CLI / Web / TUI 的 agent 内核。宿主把 `Mode
 | **可审计** | 会话事件 append-only、按 `seq` 回放；动作级签名回执链（JCS + SHA-256 + 可选 RFC3161 锚定 + 独立复核器）；执行证书绑定事件 Merkle 根 |
 | **fail-closed** | 审批和提权缺省拒绝。沙箱探测失败时继续执行工作区路径策略并禁用命令。自动验证须获授权且实际使用系统沙箱包装 |
 | **模型中立** | 只认 `ModelPort`；OpenAI 兼容 / Anthropic / llama.cpp / 自写适配器同权 |
-| **可嵌入** | 无 CLI 依赖；`OmniKernel.create()` 一次装配，或 `ConfigFactory + Runtime + Agent` 手动接线 |
+| **可嵌入** | 无 CLI 依赖；`AttestKernel.create()` 一次装配，或 `ConfigFactory + Runtime + Agent` 手动接线 |
 
 ## 安装
 
 ```bash
-npm i @omniharness/kernel@alpha
+npm i @attestkern/kernel@alpha
 ```
 
 要求 Node.js ≥ 22.14（使用 `node:sqlite`）。
@@ -26,9 +26,9 @@ npm i @omniharness/kernel@alpha
 ## 快速开始
 
 ```js
-import { OmniKernel } from '@omniharness/kernel';
+import { AttestKernel } from '@attestkern/kernel';
 
-const kernel = await OmniKernel.create({
+const kernel = await AttestKernel.create({
   workspaceRoot: process.cwd(),
   model, // 任意 ModelPort；缺省 MockModel（零凭据）
   receipts: { persist: true }, // 可选：回执链落盘，重启续写
@@ -75,8 +75,8 @@ Agent.runTask
 
 ## 公开 API
 
-顶层唯一稳定入口是 `@omniharness/kernel`（`src/index.ts`），当前 **60 / 60** 个符号，
-按职责分为：组合根（`OmniKernel` / `Runtime` / `ConfigFactory`）、主循环（`Agent`）、
+顶层唯一稳定入口是 `@attestkern/kernel`（`src/index.ts`），当前 **60 / 60** 个符号，
+按职责分为：组合根（`AttestKernel` / `Runtime` / `ConfigFactory`）、主循环（`Agent`）、
 端口（`ModelPort` / `ToolPort` / `StoragePort` / `ApprovalPort` / `SandboxPort` …）、
 默认适配器（`MockModel` / `OpenAiCompatibleModel` / `AnthropicModel` / `MemoryStorage` /
 `JsonlStorage` / `AutoApproval` / `DenyApproval` / `RuleApproval` / `PolicySandbox` …）、
@@ -85,22 +85,22 @@ Agent.runTask
 语义子路径（curated）：
 
 ```text
-@omniharness/kernel/contracts       端口 / 配置 / 事件等类型契约桶
-@omniharness/kernel/adapters        模型/沙箱/存储/审批/事件/遥测适配器
-@omniharness/kernel/runtime         内核运行时（core/context/config/…）
-@omniharness/kernel/protocols       MCP / ACP / AG-UI 协议桶
-@omniharness/kernel/embed            OmniKernel 与选项/句柄类型
-@omniharness/kernel/tools            内置工具实现
-@omniharness/kernel/receipts         回执链 / JCS / 审计包完整面
-@omniharness/kernel/sandbox          沙箱实现与隔离阶梯
-@omniharness/kernel/governance       出处出证 / 策略快照 / 记忆治理 / 长期运行遥测
-@omniharness/kernel/mcp              MCP 客户端/服务端装配
-@omniharness/kernel/agui             AG-UI HTTP/SSE 适配
-@omniharness/kernel/workbench        工作台 HTTP/SSE 桥
-@omniharness/kernel/workbench-view   浏览器端状态投影（零 node:）
-@omniharness/kernel/maintenance      会话保留 / 临时产物清扫
-@omniharness/kernel/eval             评测口径库
-@omniharness/kernel/omniError.js     错误目录兼容入口
+@attestkern/kernel/contracts       端口 / 配置 / 事件等类型契约桶
+@attestkern/kernel/adapters        模型/沙箱/存储/审批/事件/遥测适配器
+@attestkern/kernel/runtime         内核运行时（core/context/config/…）
+@attestkern/kernel/protocols       MCP / ACP / AG-UI 协议桶
+@attestkern/kernel/embed            AttestKernel 与选项/句柄类型
+@attestkern/kernel/tools            内置工具实现
+@attestkern/kernel/receipts         回执链 / JCS / 审计包完整面
+@attestkern/kernel/sandbox          沙箱实现与隔离阶梯
+@attestkern/kernel/governance       出处出证 / 策略快照 / 记忆治理 / 长期运行遥测
+@attestkern/kernel/mcp              MCP 客户端/服务端装配
+@attestkern/kernel/agui             AG-UI HTTP/SSE 适配
+@attestkern/kernel/workbench        工作台 HTTP/SSE 桥
+@attestkern/kernel/workbench-view   浏览器端状态投影（零 node:）
+@attestkern/kernel/maintenance      会话保留 / 临时产物清扫
+@attestkern/kernel/eval             评测口径库
+@attestkern/kernel/attestError.js     错误目录兼容入口
 ```
 
 完整签名、配置字段与错误码见 [docs/API.md](docs/API.md)；安全边界见 [docs/SECURITY.md](docs/SECURITY.md)；
@@ -123,7 +123,7 @@ npm test                # 单元 / 契约 / 属性测试
 npm run stress          # 压力套件（独立配置）
 npm run coverage        # v8 覆盖率地板
 npm run native:parity   # 原生-TS 工具差分矩阵（Rust 真源对等）
-npm run native:check    # 原生契约检查（omni_napi ABI）
+npm run native:check    # 原生契约检查（attestkern_napi ABI）
 npm run clean:tsc # 干净检出编译（发布前跑）
 npm run sandbox:canary  # 真实沙箱 canary（无 docker 时明确 SKIP）
 ```
@@ -144,14 +144,14 @@ npm run sandbox:canary  # 真实沙箱 canary（无 docker 时明确 SKIP）
 | [CONVERGENCE](docs/CONVERGENCE.md) | 防漂移预算、结构规则、迁移顺序 |
 | [RELEASE](docs/RELEASE.md) | 版本与发布流程 |
 
-## 与 OmniHarness 的关系
+## 与宿主应用的关系
 
 ```text
-OmniHarness（应用）──依赖──▶ OmniKernel（本仓）
-     CLI / Web / Desktop          contracts + kernel + protocols
+宿主应用（CLI / Web / Desktop）──依赖──▶ AttestKernel（本仓）
+                                        contracts + kernel + protocols
 ```
 
-依赖方向只有 app → kernel → contracts。内核独立 semver；应用钉版本并在升级时跑全量回归。
+依赖方向只有 app → kernel → contracts；内核独立 semver，宿主钉版本跑回归。
 
 ## License
 

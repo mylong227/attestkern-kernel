@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { McpMrtrResumeBridge, McpTaskLoop } from '../../src/protocolsPublic.ts';
-import { OmniError } from '../../src/contracts/public.ts';
+import { AttestError } from '../../src/contracts/public.ts';
 import type { McpTaskRecord, McpInputRequest } from '../../src/contracts/public.ts';
 
 /** R4'：Tasks 驱动循环 + MRTR↔R1 桥契约。 */
@@ -117,7 +117,7 @@ describe('McpTaskLoop', () => {
   it('任务消失 fail-closed（NOT_FOUND）', async () => {
     await expect(
       McpTaskLoop.waitForTerminal({ get: async () => undefined }, 'gone', { minPollMs: 1 }),
-    ).rejects.toThrow(OmniError);
+    ).rejects.toThrow(AttestError);
   });
 
   it('超限抛 TIMEOUT；abort 即止', async () => {
@@ -127,7 +127,7 @@ describe('McpTaskLoop', () => {
         't1',
         { minPollMs: 1, maxWaitMs: 30 },
       ),
-    ).rejects.toThrow(OmniError);
+    ).rejects.toThrow(AttestError);
     const controller = new AbortController();
     controller.abort();
     await expect(
@@ -316,7 +316,7 @@ describe('McpMrtrResumeBridge', () => {
 
   it('无回答器 fail-closed（NOT_CONFIGURED）', async () => {
     const bridge = new McpMrtrResumeBridge(undefined);
-    await expect(bridge.resolve([request('q1')])).rejects.toThrow(OmniError);
+    await expect(bridge.resolve([request('q1')])).rejects.toThrow(AttestError);
   });
 
   it('普通回答原样透传；pendingRequest 随 raw 下发（含 token）', async () => {
@@ -380,7 +380,7 @@ describe('McpMrtrResumeBridge', () => {
     const forged = new McpMrtrResumeBridge({
       resolve: async (requests) => [{ id: requests[0]!.id, value: { action: 'approve', resumeToken: 'forged' } }],
     });
-    await expect(forged.resolve([request('q1')])).rejects.toThrow(OmniError);
+    await expect(forged.resolve([request('q1')])).rejects.toThrow(AttestError);
   });
 
   it('无 prompt 请求：target 回落 request.id（?? else 分支）', async () => {

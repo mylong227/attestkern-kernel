@@ -33,7 +33,7 @@ afterAll(() => {
 });
 
 test('PluginBundler：chmod 失败时仍返回可用 HMAC 密钥（权限设置不致命）', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
   roots.push(root);
   const keyFile = join(root, 'hmac.key');
   chmodState.fail = true;

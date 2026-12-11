@@ -19,7 +19,7 @@ import { FileContentLedger } from './fileContentLedger.ts';
 import { WorkspaceFileCoordinator,type FileWriteLease } from './workspaceFileCoordinator.ts';
 import type { CandidateRun } from "./patchCandidatesTool/candidateRun.ts";
 import type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
-import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 export type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
 
 /** 单次多候选验证的总测试预算（毫秒）：最多 3 候选，防止串联测试把回合拖死。 */
@@ -31,7 +31,7 @@ const MAX_TOTAL_TEST_MS = 600_000;
  * 模型一次提交 2–3 份 unified diff；本工具：
  * 1. **先全部解析/试算**，非法候选在写盘前淘汰；
  * 2. 逐候选临时写入工作区 → 跑真实测试 → `finally` 恢复原文件（测试运行期间目标被改动的，
- *    恢复前的内容留档到 `.omniharness/patch-candidates/`，并在结果里指明路径）；
+ *    恢复前的内容留档到 `.attestkern/patch-candidates/`，并在结果里指明路径）；
  * 3. 只把**最优候选**真正写回工作区（测试通过 > LaYa noul > 改动体量）；
  * 4. 全部失败 ⇒ 候选一个字节都不落盘，并返回每候选的失败摘要。
  *
@@ -40,7 +40,7 @@ const MAX_TOTAL_TEST_MS = 600_000;
  */
 export class PatchCandidatesTool {
   /** 留档目录（工作区内、通常被 gitignore；文件名 = 目标 + 候选序号 + 内容摘要；不自动回收）。 */
-  private static readonly ARCHIVE_DIR = '.omniharness/patch-candidates/';
+  private static readonly ARCHIVE_DIR = '.attestkern/patch-candidates/';
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.patchCandidates,
@@ -442,7 +442,7 @@ export class PatchCandidatesTool {
    *
    * 测试窗口内目标被别人改过时（测试自身的副作用，或绕过锁的外部写入者），恢复前把窗口内的
    * 内容留档并记一条告警：恢复是契约，但任何改动都不该被静默覆盖。留档落在
-   * `.omniharness/patch-candidates/` 下、按「目标 + 候选序号 + 内容摘要」命名——不占用 `<file>.bak`
+   * `.attestkern/patch-candidates/` 下、按「目标 + 候选序号 + 内容摘要」命名——不占用 `<file>.bak`
    * （那是写回/编辑工具的备份位，会被随后的写回覆盖），候选之间、多次调用之间也互不覆盖。
    * @param deps 工作区根 / 候选 / 目标绝对路径 → 写租约。
    * @returns 留档路径（相对工作区根；窗口内没有改动时为空）。
@@ -456,7 +456,7 @@ export class PatchCandidatesTool {
     for (const [target, content] of deps.candidate.originals) {
       const lease = deps.leases.get(resolve(deps.root, target));
       try {
-        if (lease === undefined) throw new OmniError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);
+        if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);
         const archive = await this.archiveIfTouched(deps.root, deps.candidate, { name: target, lease });
         if (archive !== undefined) archived.push(archive);
         if (content === undefined) await lease.remove(); else await lease.write(content);
@@ -533,9 +533,9 @@ export class PatchCandidatesTool {
             const lease = leases.get(resolve(root, target));
             // 路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
             /* v8 ignore next 1 */
-            if (lease === undefined) throw new OmniError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);
+            if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);
             if (!PatchCandidatesTool.isOriginal(chosen, target, await lease.read())) {
-              throw new OmniError(ErrorCode.CONFLICT, `目标 ${String(target)} 在候选验证期间被其他会话修改，已放弃写回`);
+              throw new AttestError(ErrorCode.CONFLICT, `目标 ${String(target)} 在候选验证期间被其他会话修改，已放弃写回`);
             }
           }
           try {
@@ -543,7 +543,7 @@ export class PatchCandidatesTool {
               const lease = leases.get(resolve(root, target));
               // 路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
               /* v8 ignore next 1 */
-              if (lease === undefined) throw new OmniError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);
+              if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);
               await lease.backup();
               await lease.write(content);
             }

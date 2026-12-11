@@ -41,7 +41,7 @@ import { PathLock, PathLockHeldError } from '../../../../src/kernel/util/pathLoc
 const roots: string[] = [];
 
 const tempRoot = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-n-pathlock-race-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-n-pathlock-race-'));
   roots.push(root);
   return root;
 };

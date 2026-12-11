@@ -61,7 +61,7 @@ for (const name of ['read_file', 'grep', 'write_file']) {
 const pack = { issuerId: 'demo-issuer', exportedAt: new Date().toISOString(), receipts: chain.export() };
 
 // ---- 2) 独立复核通过 ----
-const dir = mkdtempSync(join(tmpdir(), 'omni-audit-pack-'));
+const dir = mkdtempSync(join(tmpdir(), 'attestkern-audit-pack-'));
 const packPath = join(dir, 'pack.json');
 const trustPath = join(dir, 'trust.json');
 writeFileSync(packPath, JSON.stringify(pack, null, 2));

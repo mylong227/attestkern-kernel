@@ -20,7 +20,7 @@ import { WindowsShim } from '../../../../src/kernel/worker/windowsShim.ts';
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-final-d-worker-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-final-d-worker-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -58,7 +58,7 @@ test.skipIf(process.platform !== 'win32')('CliWorker：shell:true + 无法安全
 
 test('CliWorker：shell:true + 定位不到的命令 ⇒ 直接 spawn，错误如实回报', async () => {
   const dir = makeTempDir();
-  const worker = workerOf('omni-final-missing-cli-xyz', { shell: true });
+  const worker = workerOf('attestkern-final-missing-cli-xyz', { shell: true });
   const result = await worker.run({ task: 'x', workspaceRoot: dir });
   assert.equal(result.ok, false);
   assert.ok(result.output.length > 0);
@@ -82,7 +82,7 @@ test('CliWorker：已中止信号立即失败，随后子进程 error 不重复�
   const dir = makeTempDir();
   const controller = new AbortController();
   controller.abort();
-  const worker = workerOf('omni-final-missing-cli-xyz');
+  const worker = workerOf('attestkern-final-missing-cli-xyz');
   const result = await worker.run({ task: 'x', workspaceRoot: dir, signal: controller.signal });
   assert.equal(result.ok, false);
   // 结算文案两种合法形态：常规「已被取消」；或中止路径先杀进程树时 kill 的系统错误
@@ -103,7 +103,7 @@ test.skipIf(process.platform !== 'win32')('WindowsShim：未知扩展名不解�
   // PATH 里只登记一个 `.cmd`（where 结果没有 .exe）⇒ 覆盖 `files.find(...) ?? files[0]` 的兜底分支。
   // 注意：where.exe 输出按系统 ANSI 编码解码，路径必须纯 ASCII（工作区 .tmp 下建目录）。
   mkdirSync(join(process.cwd(), '.tmp'), { recursive: true });
-  const pathDir = mkdtempSync(join(process.cwd(), '.tmp', 'omni-final-d-shim-'));
+  const pathDir = mkdtempSync(join(process.cwd(), '.tmp', 'attestkern-final-d-shim-'));
   tempDirs.push(pathDir);
   const entry = join(pathDir, 'cli.js');
   writeFileSync(entry, 'process.exit(0);\n', 'utf8');

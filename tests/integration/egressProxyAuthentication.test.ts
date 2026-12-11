@@ -15,7 +15,7 @@ const listen = async (server: Server): Promise<number> => {
   cleanup.push(() => new Promise<void>(resolve => server.close(() => resolve())));
   return (server.address() as { port: number }).port;
 };
-const authorization = (token: string): string => `Basic ${Buffer.from(`omniharness:${token}`).toString('base64')}`;
+const authorization = (token: string): string => `Basic ${Buffer.from(`attestkern:${token}`).toString('base64')}`;
 const send = async (proxy: EgressProxy, payload: string): Promise<string> => new Promise((resolve, reject) => {
   let result = ''; const socket = connect(proxy.port, '127.0.0.1', () => socket.write(payload));
   socket.on('data', (chunk: Buffer) => { result += chunk.toString(); });
@@ -99,7 +99,7 @@ it('P2 OS 强制路由：受限令牌子进程环境白名单放行代理变量�
   for (const key of ['HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy']) {
     expect(injected[key], `注入 env 含 ${key}`).toBeDefined();
   }
-  // 白名单过滤（模拟受限令牌链路 omni-cli 侧 ChildEnvironment 的判定）后代理变量存活：
+  // 白名单过滤（模拟受限令牌链路 attestkern-cli 侧 ChildEnvironment 的判定）后代理变量存活：
   const whitelist: ReadonlySet<string> = new Set(
     JSON.parse(await import('node:fs/promises').then((fs) => fs.readFile(new URL('../../defaults/child-process-environment.json', import.meta.url), 'utf8'))) as readonly string[],
   );

@@ -18,9 +18,9 @@ import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/p
 import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
 import type { StoragePort } from '../../src/contracts/ports/memory/storage.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
-const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-capflow-'));
+const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-capflow-'));
 
 interface ScriptedModelOptions {
   readonly calls: { name: string; args: Record<string, unknown> }[];

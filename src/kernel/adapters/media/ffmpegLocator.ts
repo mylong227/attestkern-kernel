@@ -6,8 +6,8 @@ export type { FfmpegLocatorOptions } from "./ffmpegLocator/ffmpegLocatorOptions.
 import type { FfmpegLocatorOptions } from "./ffmpegLocator/ffmpegLocatorOptions.ts";
 
 /** 环境变量名（与配置项并存：配置优先，环境变量次之）。 */
-const ENV_FFMPEG_PATH = 'OMNI_FFMPEG_PATH';
-const ENV_FFPROBE_PATH = 'OMNI_FFPROBE_PATH';
+const ENV_FFMPEG_PATH = 'ATTESTKERN_FFMPEG_PATH';
+const ENV_FFPROBE_PATH = 'ATTESTKERN_FFPROBE_PATH';
 
 /** 版本号提取。 */
 const FFMPEG_VERSION = /ffmpeg version\s+(\S+)/;
@@ -28,7 +28,7 @@ const FFPROBE_VERSION = /ffprobe version\s+(\S+)/;
  *
  * 1. 显式配置（`media.ffmpegPath`）——**配错即报错**：若它不可执行，直接判定不可用，
  *    绝不静默改用 PATH 里的另一个版本（否则「我明明指向了自建版本」会被无声推翻）。
- * 2. 环境变量（`OMNI_FFMPEG_PATH`）。
+ * 2. 环境变量（`ATTESTKERN_FFMPEG_PATH`）。
  * 3. PATH + 附加搜索目录。
  * 4. ffprobe 额外尝试「与 ffmpeg 同目录」——两者通常成套安装。
  *

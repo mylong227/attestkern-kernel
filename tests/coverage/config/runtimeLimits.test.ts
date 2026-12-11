@@ -52,7 +52,7 @@ test('RuntimeLimits：defaults() 给出每段每项都有值的完整表', () =>
 test('RuntimeLimits：resolve 优先级＝配置 > 环境变量 > 数据默认值', () => {
   const defaults = runtimeLimits.defaults();
   const key = 'http.headersTimeoutMs';
-  const envName = 'OMNI_HTTP_HEADERS_TIMEOUT_MS';
+  const envName = 'ATTESTKERN_HTTP_HEADERS_TIMEOUT_MS';
 
   const fromDefaults = runtimeLimits.resolve({}, {});
   assert.equal(fromDefaults.http.headersTimeoutMs, defaults.http.headersTimeoutMs);
@@ -71,21 +71,21 @@ test('RuntimeLimits：resolve 优先级＝配置 > 环境变量 > 数据默认�
 
 test('RuntimeLimits：空白环境变量按未设置处理（不把 0 当成显式值）', () => {
   const defaults = runtimeLimits.defaults();
-  const resolved = runtimeLimits.resolve({}, { OMNI_HTTP_MAX_CONNECTIONS: '   ' });
+  const resolved = runtimeLimits.resolve({}, { ATTESTKERN_HTTP_MAX_CONNECTIONS: '   ' });
   assert.equal(resolved.http.maxConnections, defaults.http.maxConnections);
 });
 
 test('RuntimeLimits：环境变量非整数 / 越界一律点名报错（不静默回落）', () => {
   assertThrowsWith(
-    () => runtimeLimits.resolve({}, { OMNI_HTTP_MAX_CONNECTIONS: 'many' }),
-    '环境变量 OMNI_HTTP_MAX_CONNECTIONS 应为整数',
+    () => runtimeLimits.resolve({}, { ATTESTKERN_HTTP_MAX_CONNECTIONS: 'many' }),
+    '环境变量 ATTESTKERN_HTTP_MAX_CONNECTIONS 应为整数',
   );
   assertThrowsWith(
-    () => runtimeLimits.resolve({}, { OMNI_HTTP_MAX_CONNECTIONS: '1.5' }),
+    () => runtimeLimits.resolve({}, { ATTESTKERN_HTTP_MAX_CONNECTIONS: '1.5' }),
     '应为整数',
   );
   assertThrowsWith(
-    () => runtimeLimits.resolve({}, { OMNI_HTTP_MAX_CONNECTIONS: '0' }),
+    () => runtimeLimits.resolve({}, { ATTESTKERN_HTTP_MAX_CONNECTIONS: '0' }),
     '应在',
   );
 });
@@ -103,7 +103,7 @@ test('RuntimeLimits：配置值非整数 / 越界在解析期同样抛错（配�
 
 test('RuntimeLimits：maintenance 段不登记 env（维护不许因一个坏环境变量停摆）', () => {
   const defaults = runtimeLimits.defaults();
-  const resolved = runtimeLimits.resolve({}, { OMNI_GC_KEEP: 'not-a-number' });
+  const resolved = runtimeLimits.resolve({}, { ATTESTKERN_GC_KEEP: 'not-a-number' });
   assert.equal(resolved.maintenance.keepNewest, defaults.maintenance.keepNewest);
 });
 
@@ -177,11 +177,11 @@ test('RuntimeLimits 构造：值越界 / 非整数 一律抛错', () => {
 test('RuntimeLimits 构造：env 名非法 / 重复 / notes 非法 一律抛错', () => {
   const badEnv = rawDefaults();
   badEnv['http']!['maxConnections'] = { value: 8, env: 'bad name' };
-  assertThrowsWith(() => new RuntimeLimits(badEnv), '应为形如 OMNI_XXX 的环境变量名');
+  assertThrowsWith(() => new RuntimeLimits(badEnv), '应为形如 ATTESTKERN_XXX 的环境变量名');
 
   const duplicate = rawDefaults();
-  duplicate['http']!['maxConnections'] = { value: 8, env: 'OMNI_SAME_ENV' };
-  duplicate['http']!['maxBodyBytes'] = { value: 4096, env: 'OMNI_SAME_ENV' };
+  duplicate['http']!['maxConnections'] = { value: 8, env: 'ATTESTKERN_SAME_ENV' };
+  duplicate['http']!['maxBodyBytes'] = { value: 4096, env: 'ATTESTKERN_SAME_ENV' };
   assertThrowsWith(() => new RuntimeLimits(duplicate), '重复使用环境变量');
 
   const badNotes = rawDefaults();
@@ -197,10 +197,10 @@ test('RuntimeLimits 构造：缺整段 一律抛错（数据文件必须给全�
 
 test('RuntimeLimits 构造：合法数据可解析，且 env 未配置时取数据值', () => {
   const custom = rawDefaults();
-  custom['http']!['maxConnections'] = { value: 8, env: 'OMNI_TEST_MAX_CONNECTIONS', notes: '测试' };
+  custom['http']!['maxConnections'] = { value: 8, env: 'ATTESTKERN_TEST_MAX_CONNECTIONS', notes: '测试' };
   const limits = new RuntimeLimits(custom);
   assert.equal(limits.resolve({}, {}).http.maxConnections, 8);
-  assert.equal(limits.resolve({}, { OMNI_TEST_MAX_CONNECTIONS: '16' }).http.maxConnections, 16);
+  assert.equal(limits.resolve({}, { ATTESTKERN_TEST_MAX_CONNECTIONS: '16' }).http.maxConnections, 16);
 });
 
 test('RuntimeLimits：每段每键的显式配置都生效（配置层优先于数据默认值）', () => {

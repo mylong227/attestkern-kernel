@@ -5,7 +5,7 @@
  * （`flush` / `pack` / `signSummary` / `trustStore` / `exportBundle`）都真实执行一次，
  * 并验证已签名导出的三件套含 `summary.json`。
  *
- * 临时目录前缀 `omni-final-a-`，用例结束即清理。
+ * 临时目录前缀 `attestkern-final-a-`，用例结束即清理。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -13,12 +13,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { ReceiptAssembler } from '../../../../src/kernel/bootstrap/omniKernelReceipts/receiptAssembler.ts';
+import { ReceiptAssembler } from '../../../../src/kernel/bootstrap/attestKernelReceipts/receiptAssembler.ts';
 import type { AnchorPort } from '../../../../src/contracts/ports/receipts/anchorPort.ts';
-import type { OmniKernelReceiptBundle } from '../../../../src/kernel/bootstrap/omniKernelTypes.ts';
+import type { AttestKernelReceiptBundle } from '../../../../src/kernel/bootstrap/attestKernelTypes.ts';
 
 test('ReceiptAssembler：anchor 注入 + 已签名句柄全函数面（含 summary.json 导出）', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-final-a-receipts-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-final-a-receipts-'));
   try {
     const anchor: AnchorPort = {
       anchor: async (_payloadHash: string) => [],
@@ -42,7 +42,7 @@ test('ReceiptAssembler：anchor 注入 + 已签名句柄全函数面（含 summa
     assert.equal(summary.summary.receiptCount, 0);
     assert.ok(summary.signature.value.length > 0);
 
-    const bundle: OmniKernelReceiptBundle = await built.handle.exportBundle(
+    const bundle: AttestKernelReceiptBundle = await built.handle.exportBundle(
       join(root, 'audit-out'),
     );
     assert.ok(bundle.summaryPath !== undefined, '已签名导出必须带 summary.json');

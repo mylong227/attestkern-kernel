@@ -22,7 +22,7 @@
   "browser_act.url": "goto 的目标地址（http/https/data）。",
   "browser_screenshot.full_page": "是否截取整个可滚动区域（默认 false，只截视口）。",
   "browser_screenshot.height": "视口高（{min}-{max}，默认 {default}）。",
-  "browser_screenshot.output_path": "PNG 落盘的相对路径（相对工作区）；缺省写到 .omniharness/screenshots/ 下的时间戳文件。",
+  "browser_screenshot.output_path": "PNG 落盘的相对路径（相对工作区）；缺省写到 .attestkern/screenshots/ 下的时间戳文件。",
   "browser_screenshot.url": "要截图的地址（http://、https:// 或 data:）。",
   "browser_screenshot.wait_ms": "加载完成后的额外等待毫秒数（默认 {default}，上限 {max}），给动画/异步渲染留时间。",
   "browser_screenshot.width": "视口宽（{min}-{max}，默认 {default}）。",

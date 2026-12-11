@@ -2,7 +2,7 @@
  * 进化控制器（Evolvix 闭环编排，P1 首发块核心）。
  *
  * 把「发现(DiscoveryEngine) → 评估(EvolutionGate) → 晋升(onPromote)」串成一轮闭环。
- * 设计为可注入 OmniHarnessRuntime（可选、默认 undefined、零破坏）：Agent 在任务完成后
+ * 设计为可注入 AttestRuntime（可选、默认 undefined、零破坏）：Agent 在任务完成后
  * 若 `autoRun` 开启则跑一轮 `cycle()`，使燧-1/燧-2 等发明层原语真正进入真实循环做 A/B
  * （验证"市面唯一"的实打实增益），且每一次晋升都受 fail-closed 门禁与审计链约束。
  *

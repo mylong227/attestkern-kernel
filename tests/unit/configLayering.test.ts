@@ -3,10 +3,10 @@
  *
  * 三条：
  *  1. **profile 的用户级查找跟随注入 home**：否则隔离实例（测试/宿主指定 userHomedir）
- *     会被真实 `~/.omniharness` 的机器级 profile 静默污染；
+ *     会被真实 `~/.attestkern` 的机器级 profile 静默污染；
  *  2. **bundle 补丁的别名键落规范键**：旧实现校验后按原键回写 ⇒ `base_url` 取回 undefined，
  *     补丁被静默丢弃（文件与启动日志都像已应用）；
- *  3. **空白数值 env 不是 0**：`OMNIHARNESS_MAX_STEPS=" "` 曾走 `Number(' ') === 0`，而
+ *  3. **空白数值 env 不是 0**：`ATTESTKERN_MAX_STEPS=" "` 曾走 `Number(' ') === 0`，而
  *     `maxSteps=0` 的语义是「不限步数」——引号写歪就把步数上限关掉（env 是最高层）。
  */
 import assert from 'node:assert/strict';
@@ -17,13 +17,13 @@ import { afterEach, test } from 'vitest';
 
 import { ConfigError } from '../../src/kernel/config/configError.ts';
 import { ProfileLoader } from '../../src/kernel/config/profileLoader.ts';
-import { OmniHome } from '../../src/kernel/util/omniHome.ts';
+import { AttestHome } from '../../src/kernel/util/attestHome.ts';
 
 const dirs: string[] = [];
 
 /** 造一个临时目录（afterEach 清理）。 */
 const tempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-config-layer-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-config-layer-'));
   dirs.push(dir);
   return dir;
 };
@@ -34,11 +34,11 @@ afterEach(() => {
   }
 });
 
-test('ProfileLoader：用户级 profile 只读注入的 home（不再回落到真实 ~/.omniharness）', () => {
+test('ProfileLoader：用户级 profile 只读注入的 home（不再回落到真实 ~/.attestkern）', () => {
   const projectDir = tempDir();
   const homeA = tempDir();
   const homeB = tempDir();
-  const userHomeA = OmniHome.dir(homeA);
+  const userHomeA = AttestHome.dir(homeA);
   mkdirSync(join(userHomeA, 'profiles'), { recursive: true });
   writeFileSync(join(userHomeA, 'profiles', 'dev.json'), '{"maxSteps": 7}\n', 'utf8');
 
@@ -57,7 +57,7 @@ test('ProfileLoader：用户级 profile 只读注入的 home（不再回落到�
 
 test('bundle 补丁：别名键（base_url）按规范键落盘，不得静默丢弃', () => {
   const workspace = tempDir();
-  const patches = join(workspace, '.omniharness', 'bundle-patches');
+  const patches = join(workspace, '.attestkern', 'bundle-patches');
   mkdirSync(patches, { recursive: true });
   writeFileSync(
     join(patches, 'x.json'),
@@ -74,22 +74,22 @@ test('bundle 补丁：别名键（base_url）按规范键落盘，不得静默�
 });
 
 test('env 数值项：空白按未设置处理；非法十进制字面量 fail-closed', () => {
-  const saved = process.env['OMNIHARNESS_MAX_STEPS'];
+  const saved = process.env['ATTESTKERN_MAX_STEPS'];
   try {
-    process.env['OMNIHARNESS_MAX_STEPS'] = '   ';
+    process.env['ATTESTKERN_MAX_STEPS'] = '   ';
     assert.deepEqual(ConfigError.readEnvConfig(), {}, '空白 env 不是 0（0 = 不限步数，等于关掉上限）');
 
-    process.env['OMNIHARNESS_MAX_STEPS'] = '0x20';
+    process.env['ATTESTKERN_MAX_STEPS'] = '0x20';
     assert.throws(
       () => ConfigError.readEnvConfig(),
-      /OMNIHARNESS_MAX_STEPS/u,
+      /ATTESTKERN_MAX_STEPS/u,
       '十六进制/Infinity 之类不是十进制字面量，必须启动即报错',
     );
 
-    process.env['OMNIHARNESS_MAX_STEPS'] = ' 12 ';
+    process.env['ATTESTKERN_MAX_STEPS'] = ' 12 ';
     assert.deepEqual(ConfigError.readEnvConfig(), { maxSteps: 12 }, '两侧空白应被 trim 后正常解析');
   } finally {
-    if (saved === undefined) delete process.env['OMNIHARNESS_MAX_STEPS'];
-    else process.env['OMNIHARNESS_MAX_STEPS'] = saved;
+    if (saved === undefined) delete process.env['ATTESTKERN_MAX_STEPS'];
+    else process.env['ATTESTKERN_MAX_STEPS'] = saved;
   }
 });

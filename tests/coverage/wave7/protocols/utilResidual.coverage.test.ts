@@ -12,7 +12,7 @@ import { SessionFileCodec } from '../../../../src/kernel/util/sessionFileCodec.t
 const NODE = process.execPath;
 
 test('AsyncChildProcess.spawnSyncAsync：启动失败走 error 事件并带回已收集输出', async () => {
-  const result = await AsyncChildProcess.spawnSyncAsync('omni-cov-x-no-such-binary-7f3a', ['--probe']);
+  const result = await AsyncChildProcess.spawnSyncAsync('attestkern-cov-x-no-such-binary-7f3a', ['--probe']);
   assert.notEqual(result.error, undefined);
   assert.equal(result.status, null);
   assert.equal(result.signal, null);
@@ -22,13 +22,13 @@ test('AsyncChildProcess.spawnSyncAsync：启动失败走 error 事件并带回�
 test('AsyncChildProcess.spawnSyncAsync：Buffer 编码下按字节合并分片', async () => {
   const result = await AsyncChildProcess.spawnSyncAsync(
     NODE,
-    ['-e', "process.stdout.write('omni-cov-x'); process.stderr.write('err')"],
+    ['-e', "process.stdout.write('attestkern-cov-x'); process.stderr.write('err')"],
     { encoding: 'buffer' },
   );
   assert.equal(result.status, 0);
   assert.ok(Buffer.isBuffer(result.stdout));
   assert.ok(Buffer.isBuffer(result.stderr));
-  assert.equal(result.stdout.toString('utf8'), 'omni-cov-x');
+  assert.equal(result.stdout.toString('utf8'), 'attestkern-cov-x');
   assert.equal(result.stderr.toString('utf8'), 'err');
 });
 

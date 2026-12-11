@@ -1,7 +1,7 @@
 import type { EnforcementMode } from '../security/enforcementMode.ts';
 
 /**
- * 能力数据流防火墙配置（M59）：`omniharness.json` / `OmniHarnessConfig.capflow` 共用。
+ * 能力数据流防火墙配置（M59）：`attestkern.json` / `AttestConfig.capflow` 共用。
  *
  * 语义：`mode` 缺省 off（零行为）；shadow 留证放行；enforce 拒绝命中。
  * `policyPath` 缺省使用随包 `defaults/capflow-policy.json`（external/injected →

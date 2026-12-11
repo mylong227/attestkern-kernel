@@ -11,7 +11,7 @@ export interface AnthropicModelConfig {
   readonly maxTokens?: number;
   /**
    * 单次请求的**空闲**超时（毫秒，可选）：连续静默超过该值即中止并抛可重试错误。
-   * 优先级 本字段 > 环境变量 `OMNI_MODEL_REQUEST_TIMEOUT_MS` > 库级默认；`<=0` 关闭空闲超时
+   * 优先级 本字段 > 环境变量 `ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS` > 库级默认；`<=0` 关闭空闲超时
    * （此时仅在调用方给了 `ModelRequest.signal` 时才开守卫）。语义与 OpenAI 兼容适配器同一口径。
    */
   readonly requestTimeoutMs?: number | undefined;

@@ -35,7 +35,7 @@ export class ToolIntentPolicy {
   private readonly mode: ToolIntentMode;
 
   /**
-   * @param mode 策略模式（缺省读 `OMNI_INTENT_POLICY`，未设为 shadow）。
+   * @param mode 策略模式（缺省读 `ATTESTKERN_INTENT_POLICY`，未设为 shadow）。
    */
   public constructor(mode: ToolIntentMode = ToolIntentPolicy.modeFromEnv()) {
     this.mode = mode;

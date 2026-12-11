@@ -1,4 +1,4 @@
-import { OmniError, ErrorCode } from './omniError.ts';
+import { AttestError, ErrorCode } from './attestError.ts';
 
 /**
  * 下游故障熔断开路错误（F3）：某条依赖连续失败达阈值后进入开路冷却期，
@@ -9,7 +9,7 @@ import { OmniError, ErrorCode } from './omniError.ts';
  *  - 本类保护的是「下游已经不可用，别再打」（连续失败后短路，冷却到期自动半开恢复）。
  * 二者可同时存在——一次调用先过预算门禁，再过故障熔断门禁。
  */
-export class CircuitOpenError extends OmniError {
+export class CircuitOpenError extends AttestError {
   /** 熔断器名（如 `model`），用于定位是哪条依赖被熔断。 */
   public readonly breaker: string;
   /** 开路起点毫秒时间戳（冷却期以此为基准计算）。 */
@@ -18,7 +18,7 @@ export class CircuitOpenError extends OmniError {
   public readonly retryAfterMs: number;
 
   /**
-   * @param message 错误信息（透传给 `OmniError`）。
+   * @param message 错误信息（透传给 `AttestError`）。
    * @param info 熔断快照：熔断器名、开路时刻、剩余冷却毫秒。
    */
   public constructor(

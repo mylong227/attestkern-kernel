@@ -40,7 +40,7 @@ const exitCodes: (number | undefined)[] = [];
 const flush = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 20));
 
 process.argv[1] = MODULE_PATH;
-delete process.env['OMNI_PLUGIN_WORKER_MAX_FRAME_BYTES'];
+delete process.env['ATTESTKERN_PLUGIN_WORKER_MAX_FRAME_BYTES'];
 Object.defineProperty(process, 'stdin', { configurable: true, get: () => fakeStdin });
 vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
   exitCodes.push(code);

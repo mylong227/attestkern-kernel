@@ -12,7 +12,7 @@ import { createHmac,timingSafeEqual } from 'node:crypto';
 import type { RequestStatePayload } from "./mcpRequestStateCodec/requestStatePayload.ts";
 
 import type { RequestStateOpen } from "./mcpRequestStateCodec/requestStateOpen.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { RequestStateOpen } from "./mcpRequestStateCodec/requestStateOpen.ts";
 
 /**
@@ -36,7 +36,7 @@ export class McpRequestStateCodec {
     now: () => number = Date.now,
   ) {
     if (secret.trim() === '') {
-      throw new OmniError(ErrorCode.NOT_CONFIGURED, `MCP requestState secret 不得为空（fail-closed）`);
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, `MCP requestState secret 不得为空（fail-closed）`);
     }
     this.now = now;
   }

@@ -7,7 +7,7 @@ export interface CheckpointOptions {
   readonly snapshotter?: WorkspaceSnapshotPort;
   /** 工作区根（供文件快照定位）。 */
   readonly workspaceRoot?: string;
-  /** 文件快照持久化目录（默认 `<workspaceRoot>/.omni-checkpoints`）。 */
+  /** 文件快照持久化目录（默认 `<workspaceRoot>/.attestkern-checkpoints`）。 */
   readonly stateDir?: string;
   /**
    * 每会话保留的文件快照个数（缺省 {@link CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOTS}）。

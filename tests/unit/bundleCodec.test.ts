@@ -18,7 +18,7 @@ import { Zip } from '../../src/kernel/plugin/zip.ts';
 
 /** 在临时目录里写一个包并执行回调。 */
 const withBundle = (entries: readonly { name: string; data: Buffer }[], run: (path: string) => void): void => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-bundle-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-bundle-'));
   const path = join(dir, 'skill.ohb');
   try {
     writeFileSync(path, Zip.zipStore(entries));
@@ -71,7 +71,7 @@ test('清单非法 JSON：可读拒绝', () => {
 });
 
 test('非 zip / 空包：不得"成功返回空包"', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-bundle-bad-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-bundle-bad-'));
   try {
     const garbage = join(dir, 'garbage.ohb');
     writeFileSync(garbage, Buffer.from('this is not a zip file at all', 'utf8'));
@@ -89,7 +89,7 @@ test('非 zip / 空包：不得"成功返回空包"', () => {
 });
 
 test('读不到的路径：可读原因（不抛裸异常）', () => {
-  const read = BundleCodec.readFiles(join(tmpdir(), 'omni-does-not-exist', 'x.ohb'));
+  const read = BundleCodec.readFiles(join(tmpdir(), 'attestkern-does-not-exist', 'x.ohb'));
   assert.equal(read.ok, false);
   assert.match(read.ok ? '' : read.reason, /无法读取/u);
 });

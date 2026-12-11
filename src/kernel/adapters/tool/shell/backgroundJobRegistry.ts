@@ -7,7 +7,7 @@
  *
  * 实现要点：
  * - `detached: true` + `unref()` ⇒ 子进程不随宿主退出而终止（这正是「长时」的意义）；
- * - stdout/stderr 直接重定向到 `<workdir>/.omniharness/jobs/<id>.log`（无内存累积，
+ * - stdout/stderr 直接重定向到 `<workdir>/.attestkern/jobs/<id>.log`（无内存累积，
  *   输出多大都不会撑爆进程内存）；
  * - 退出码靠 `exit` 事件尽力记录 —— 宿主若先退出就观察不到，此时 `status` 显示 `running`，
  *   调用方以**日志内容**为准（本仓不假装知道未知的事）。
@@ -24,7 +24,7 @@ import { ShellProcessRunner } from './shellProcessRunner.ts';
 export type { BackgroundJob } from "./backgroundJobRegistry/backgroundJob.ts";
 
 import type { MutableJob } from "./backgroundJobRegistry/mutableJob.ts";
-import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 
 /**
  * 后台作业注册表（进程内）。
@@ -33,7 +33,7 @@ export class BackgroundJobRegistry {
   /** 同时保留的作业上限（超出时淘汰最早的**已结束**作业）。 */
   public static readonly MAX_JOBS = 20;
 
-  /** 日志文件所在目录（`.omniharness/jobs`，已在 .gitignore 内）。 */
+  /** 日志文件所在目录（`.attestkern/jobs`，已在 .gitignore 内）。 */
   private readonly logDir: string;
   /** 全部作业（保持插入顺序，便于按时间淘汰）。 */
   private readonly jobs = new Map<string, MutableJob>();
@@ -41,10 +41,10 @@ export class BackgroundJobRegistry {
   private seq = 0;
 
   /**
-   * @param workRoot 工作区根（日志落在其下 `.omniharness/jobs/`）。
+   * @param workRoot 工作区根（日志落在其下 `.attestkern/jobs/`）。
    */
   public constructor(private readonly workRoot: string) {
-    this.logDir = join(workRoot, '.omniharness', 'jobs');
+    this.logDir = join(workRoot, '.attestkern', 'jobs');
   }
 
   /**
@@ -216,7 +216,7 @@ export class BackgroundJobRegistry {
         return;
       }
     }
-    throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
+    throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
       `后台作业数已达上限 ${String(BackgroundJobRegistry.MAX_JOBS)}，且无已结束作业可回收。` +
         `请先 kill 或等待现有作业结束。`,
     );

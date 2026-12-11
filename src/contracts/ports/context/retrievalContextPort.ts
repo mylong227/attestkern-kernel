@@ -7,7 +7,7 @@ import type { RetrievalSnippet } from "./retrievalContextPort/retrievalSnippet.t
  * 「内部记账、不进模型」——与 `COMPACTION_MARKER` 同型纪律。住在 contracts 是因为写入方
  * （kernel/context）与剔除方（contextAssembler / workbench 投影）分属两层。
  */
-export const RETRIEVAL_SUPPLY_MARKER = 'OMNI_RETRIEVAL_V1';
+export const RETRIEVAL_SUPPLY_MARKER = 'ATTESTKERN_RETRIEVAL_V1';
 export type { RetrievalContextPolicy } from "./retrievalContextPort/retrievalContextPolicy.ts";
 export type { RetrievalContextRequest } from "./retrievalContextPort/retrievalContextRequest.ts";
 export type { RetrievalSnippet } from "./retrievalContextPort/retrievalSnippet.ts";

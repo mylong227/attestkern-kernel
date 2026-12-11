@@ -48,7 +48,7 @@ const openSqliteDirect = (path: string): SqliteTestDatabase => {
 
 describe('AtomicFileWriter（2026-11-08 审计 P1/P2）', () => {
   test('rename 一次性失败后按退避重试并成功（异步）', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-atomic-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-atomic-'));
     try {
       const target = join(dir, 'state.json');
       let attempts = 0;
@@ -71,7 +71,7 @@ describe('AtomicFileWriter（2026-11-08 审计 P1/P2）', () => {
   });
 
   test('同步写入器同样带 rename 重试，且唯一临时名不残留', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-atomic-sync-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-atomic-sync-'));
     try {
       const target = join(dir, 'features.json');
       let attempts = 0;
@@ -93,7 +93,7 @@ describe('AtomicFileWriter（2026-11-08 审计 P1/P2）', () => {
   });
 
   test('并发写同一目标：最终文件是其中一份完整内容，不是撕裂拼接', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-atomic-race-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-atomic-race-'));
     try {
       const target = join(dir, 'same.txt');
       const payloads = ['A'.repeat(200_000), 'B'.repeat(200_000), 'C'.repeat(200_000)];
@@ -108,7 +108,7 @@ describe('AtomicFileWriter（2026-11-08 审计 P1/P2）', () => {
 
 describe('JsonlStorage（2026-11-08 审计 P1/P3）', () => {
   test('并发 save 同一会话：落盘文件可解析且等于某一次完整保存', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-jsonl-race-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-jsonl-race-'));
     try {
       const storage = new JsonlStorage(dir);
       const first = [eventOf('a1', '甲'), eventOf('a2', '乙')];
@@ -136,7 +136,7 @@ describe('JsonlStorage（2026-11-08 审计 P1/P3）', () => {
   });
 
   test('BOM 前缀不再吞掉第一条事件', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-jsonl-bom-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-jsonl-bom-'));
     try {
       const storage = new JsonlStorage(dir);
       const events = [eventOf('first', '第一条'), eventOf('second', '第二条')];
@@ -156,7 +156,7 @@ describe('JsonlStorage（2026-11-08 审计 P1/P3）', () => {
 
 describe('SqliteStorage（2026-11-08 审计 P2）', () => {
   test('损坏行使读取显式失败，保留原存档供恢复', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-sqlite-bad-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-sqlite-bad-'));
     const dbPath = join(dir, 'events.db');
     const storage = new SqliteStorage(dbPath);
     try {
@@ -190,7 +190,7 @@ describe('SqliteStorage（2026-11-08 审计 P2）', () => {
 
 describe('KV 前缀语义（2026-11-08 审计 P3）', () => {
   test('_ 与 % 按字面匹配：三后端 list 结果一致', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-kv-prefix-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-kv-prefix-'));
     try {
       const backends = [
         new MemoryKv(),
@@ -227,7 +227,7 @@ describe('KV 前缀语义（2026-11-08 审计 P3）', () => {
 
 describe('JsonlBoundedLog（2026-11-08 审计 P1）', () => {
   test('并发写同一文件：结果仍逐行可解析（固定 tmp 名会互相截断）', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-jsonlog-race-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-jsonlog-race-'));
     try {
       const isRow = (value: unknown): value is { n: number } =>
         typeof value === 'object' &&

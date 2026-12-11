@@ -50,7 +50,7 @@ test('stress.eventlog：20k 事件追加 / 全量读 / 快照 / 回卷 / 水合'
 });
 
 test('stress.jsonl：40 会话 × 25 事件往返 + 损坏尾行拒绝读取并保留原文件', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-stress-jsonl-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-stress-jsonl-'));
   try {
     const storage = new JsonlStorage(dir);
     const started = Date.now();

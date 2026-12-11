@@ -11,7 +11,7 @@
  * | `~/work/proj` | `<家目录>/work/proj` | 项目在家目录下（最可移植） |
  * | `$HOME/work/proj`、`${HOME}/work/proj` | 同上 | shell 风格写法 |
  * | `%USERPROFILE%\work\proj`、`%HOME%` | 同上 | Windows 环境变量写法 |
- * | `$OMNI_PROJECTS/proj`、`%OMNI_PROJECTS%` | 该环境变量的值 + 后缀 | 团队用环境变量统一指路 |
+ * | `$ATTESTKERN_PROJECTS/proj`、`%ATTESTKERN_PROJECTS%` | 该环境变量的值 + 后缀 | 团队用环境变量统一指路 |
  * | `work/proj`（相对） | `<家目录>/work/proj` | 相对家目录（配置在用户级，基准即家目录） |
  * | `D:\work\proj`（绝对） | 原样 | 固定磁盘布局 |
  *

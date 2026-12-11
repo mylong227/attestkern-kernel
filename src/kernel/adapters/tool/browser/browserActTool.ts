@@ -160,7 +160,7 @@ export class BrowserActTool {
    * @returns 动作结果。
    */
   private async run(request: BrowserActionRequest): Promise<BrowserActionResult> {
-    // 显式降级：`OMNI_BROWSER_ENGINE=cdp` 直接在 CDP 上跑，不先尝试 Playwright。
+    // 显式降级：`ATTESTKERN_BROWSER_ENGINE=cdp` 直接在 CDP 上跑，不先尝试 Playwright。
     if (this.options.session === undefined && KernelEnv.raw(ENV.browserEngine) === 'cdp') {
       this.usingCdp = true;
     }

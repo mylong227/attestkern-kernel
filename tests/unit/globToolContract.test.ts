@@ -30,7 +30,7 @@ const seed = async (dir: string): Promise<void> => {
 };
 
 const withTemp = async <T>(fn: (dir: string) => Promise<T>): Promise<T> => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-glob-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-glob-'));
   try {
     await seed(dir);
     return await fn(dir);
@@ -187,7 +187,7 @@ test('⑨ 确定性：同一工作区两次调用逐字相同（字典序）', a
 });
 
 test('⑩ 工作区根：context.workspaceRoot 优先，空串回落到装配根', async () => {
-  const other = await mkdtemp(join(tmpdir(), 'omni-glob-other-'));
+  const other = await mkdtemp(join(tmpdir(), 'attestkern-glob-other-'));
   try {
     await withTemp(async (dir) => {
       const tool = new GlobTool(other);

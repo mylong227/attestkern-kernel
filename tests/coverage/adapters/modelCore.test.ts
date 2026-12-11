@@ -572,13 +572,13 @@ test('RequestStallGuard：空闲超时 / touch 续期 / dispose 与外部信号'
 
 test('ModelRequestGuard：阈值解析 / open 语义 / 超时归类', async () => {
   assert.equal(ModelRequestGuard.resolveTimeoutMs(123), 123);
-  await KernelEnv.withSnapshot({ OMNI_MODEL_REQUEST_TIMEOUT_MS: '456' }, () => {
+  await KernelEnv.withSnapshot({ ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS: '456' }, () => {
     assert.equal(ModelRequestGuard.resolveTimeoutMs(), 456);
   });
-  await KernelEnv.withSnapshot({ OMNI_MODEL_REQUEST_TIMEOUT_MS: 'not-a-number' }, () => {
+  await KernelEnv.withSnapshot({ ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS: 'not-a-number' }, () => {
     assert.equal(ModelRequestGuard.resolveTimeoutMs(), 300_000);
   });
-  await KernelEnv.withSnapshot({ OMNI_MODEL_REQUEST_TIMEOUT_MS: '   ' }, () => {
+  await KernelEnv.withSnapshot({ ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS: '   ' }, () => {
     assert.equal(ModelRequestGuard.resolveTimeoutMs(), 300_000);
   });
 

@@ -1,0 +1,30 @@
+import type { AttestRuntime } from "../../../contracts/ports/composition/attestRuntime.ts";
+import type { ResolvedConfig } from "../../../contracts/ports/config/resolvedConfig.ts";
+import type { StoragePort } from "../../../contracts/ports/memory/storage.ts";
+import type { ModelPort } from "../../../contracts/ports/model/model.ts";
+import type { EventPort } from "../../../contracts/ports/runtime/eventPort.ts";
+import type { RuntimeTelemetryPort } from "../../../contracts/ports/runtime/runtimeTelemetry.ts";
+import type { Agent } from "../../core/agent.ts";
+import type { ReceiptSigner } from "../../receipts/receiptChain.ts";
+import type { AttestKernelMcpHandle } from "./attestKernelMcpHandle.ts";
+import type { AttestKernelMcpServeHandle } from "./attestKernelMcpServeHandle.ts";
+import type { AttestKernelReceiptsHandle } from "./attestKernelReceiptsHandle.ts";
+import type { AttestKernelWorkbenchHandle } from "./attestKernelWorkbenchHandle.ts";
+
+/** 构造已装配句柄所需的部件（由装配器交给构造函数，避免类反向依赖装配器）。 */
+export interface AttestKernelParts {
+  readonly workspaceRoot: string;
+  readonly config: ResolvedConfig;
+  readonly runtime: AttestRuntime;
+  readonly agent: Agent;
+  readonly model: ModelPort;
+  readonly storage: StoragePort;
+  readonly events: EventPort;
+  readonly workbench?: AttestKernelWorkbenchHandle | undefined;
+  readonly mcp?: AttestKernelMcpHandle | undefined;
+  readonly mcpServe?: AttestKernelMcpServeHandle | undefined;
+  readonly receipts?: AttestKernelReceiptsHandle | undefined;
+  readonly certificatesDir?: string | undefined;
+  readonly certificateSigner?: ReceiptSigner | undefined;
+  readonly telemetry?: RuntimeTelemetryPort | undefined;
+}

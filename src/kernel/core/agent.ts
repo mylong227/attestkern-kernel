@@ -2,7 +2,7 @@ import type { FileAttachment,ImageContent } from '../../contracts/ports/model/mo
 import type { DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 
-import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { AgentPort,AgentResult,ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
@@ -56,10 +56,10 @@ import { TurnRunner } from './turnRunner.ts';
 /**
  * 回合时限默认值：30 分钟软提醒 + 8 小时硬熔断（LR-05，2026-10-20 从 1 小时提高）。
  *
- * 为什么要有默认（2026-10-20）：`maxSteps=0`（不设步数上限）且 `OMNI_LOOP_MAX_MS` 默认关闭时，
+ * 为什么要有默认（2026-10-20）：`maxSteps=0`（不设步数上限）且 `ATTESTKERN_LOOP_MAX_MS` 默认关闭时，
  * 一个回合唯一的刹车是「模型自己愿意收尾」。实测 20 分钟级任务已经出现，长会话需要一个
  * **可预期的最坏情况**。软提醒只注入一条「开始收尾」消息，不打断；硬熔断才终止。
- * 可用 `OMNI_LOOP_SOFT_MS=0` / `OMNI_LOOP_MAX_MS=0` 分别关闭。
+ * 可用 `ATTESTKERN_LOOP_SOFT_MS=0` / `ATTESTKERN_LOOP_MAX_MS=0` 分别关闭。
  */
 
 // AgentResult 契约已上移至 ports/agent.ts（端口契约），此处 re-export 以保公开 API 稳定。
@@ -73,7 +73,7 @@ import type { SessionTurnFinish } from "./agent/sessionTurnFinish.ts";
  */
 export class Agent implements AgentPort {
   private readonly environment = Object.freeze({ ...KernelEnv.current() });
-  /** 核心运维开关（`OMNI_*` 唯一解析处）。 */
+  /** 核心运维开关（`ATTESTKERN_*` 唯一解析处）。 */
   private readonly flags = RuntimeFlags.fromProcess();
   /** 配置分区视图（首次读取构造，随后复用；避免每次读配置都重算 Pick）。 */
   private configView: ConfigView | undefined;
@@ -114,7 +114,7 @@ export class Agent implements AgentPort {
   private readonly calibrationUnitsJournal = new CalibrationUnitsJournal();
   /**
    * 长时程协议协调器（P0-2/P1-2，2026-10-24）：复杂任务开场 ensure 状态件并注入极简 primer，
-   * 回合末把进度追加到 `.omniharness/tasks/<slug>/progress.md`，完成闸门外层补一道收尾检查清单。
+   * 回合末把进度追加到 `.attestkern/tasks/<slug>/progress.md`，完成闸门外层补一道收尾检查清单。
    * 每会话记录在回合结束即释放（不跨回合持有状态）。
    */
   private readonly longHorizon: LongHorizonCoordinator;
@@ -130,14 +130,14 @@ export class Agent implements AgentPort {
   /** 回合收尾协作者（R7 上帝类收口）：缓存读数/守卫、落盘反登记、进化闭环、失败留痕。 */
   private readonly finalizer: AgentTurnFinalizer;
   /**
-   * 插话判定词表（M117 配置孤儿清偿）：`omniharness.json` 的 interjection 段首次有运行时
+   * 插话判定词表（M117 配置孤儿清偿）：`attestkern.json` 的 interjection 段首次有运行时
    * 消费者——出厂词表（defaults/interjection.json）+ 配置逐键覆盖解析成唯一实例。
    */
   private readonly interjectionLexicon: InterjectionLexicon;
 
   public constructor(
     /** 运行时组合根：提供模型、工具、审批、沙箱、存储、事件总线等全部依赖。 */
-    private readonly runtime: OmniHarnessRuntime,
+    private readonly runtime: AttestRuntime,
     /** 可选技能注册表：会话启动时按 prompt 匹配命中技能，渲染为 system 事件注入。 */
     skills?: SkillRegistry,
   ) {
@@ -231,7 +231,7 @@ export class Agent implements AgentPort {
   /**
    * 插话相关性判定（M117 配置孤儿清偿）：一条新消息与某会话当前话题是否相关。
    *
-   * 词表 = 构造期从 `ResolvedConfig.interjection` 解析的唯一实例（出厂词表 + `omniharness.json`
+   * 词表 = 构造期从 `ResolvedConfig.interjection` 解析的唯一实例（出厂词表 + `attestkern.json`
    * 逐键覆盖）；话题上下文 = 该会话事件流的最近对话文本。宿主拿判定结果自决
    * 「并入当前任务（steering 入队） vs 新任务（另起会话）」——内核只提供判定能力，
    * 不在主循环里自动改道（编排语义属宿主，RESEARCH-S §4 诚实边界）。
@@ -332,7 +332,7 @@ export class Agent implements AgentPort {
   }
 
   /**
-   * 复杂任务在用户消息前注入回合级规划要求（`OMNI_PLANNING_GUARD=0` 可关）。
+   * 复杂任务在用户消息前注入回合级规划要求（`ATTESTKERN_PLANNING_GUARD=0` 可关）。
    * @param prompt 本轮任务文本。
    * @param recorder 会话记录器。
    * @returns 无返回值。

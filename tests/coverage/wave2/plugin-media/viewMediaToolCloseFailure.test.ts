@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 test('readHead：句柄 close 抛错被吞掉，嗅探结果仍交付', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-e-viewmedia-close-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-e-viewmedia-close-'));
   tempDirs.push(root);
   const { writeFileSync } = await import('node:fs');
   writeFileSync(join(root, 'a.gif'), Buffer.from('GIF89a'));

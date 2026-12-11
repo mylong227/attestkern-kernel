@@ -3,7 +3,7 @@
  *
  * ## 为什么必须有它（实测数据）
  *
- * 会话存档在 `~/.omniharness/sessions`（归属根见 `OmniHome`）**只增不减**：本机 879 个会话、
+ * 会话存档在 `~/.attestkern/sessions`（归属根见 `AttestHome`）**只增不减**：本机 879 个会话、
  * 13 MB 只是当前值——每张截图附件外置成 `attachments/<sha256>.png`（几十 KB～几 MB），
  * 长会话 JSONL 动辄几 MB，没有保留策略的目录只有两个结局：被用户手删（历史丢了）或撑爆盘
  * （本轮 C 盘爆炸的会话侧形态）。
@@ -56,7 +56,7 @@ export class SessionGc {
    * 缺省 keepNewest（`defaults/limits.json` 的 `maintenance.keepNewest`，出厂 50）。
    *
    * 2026-10-30 起不再写死在代码里：保留策略属**运维旋钮**（`limits.maintenance` 可覆盖；
-   * `OMNI_GC_KEEP` 仍按旧语义生效）。
+   * `ATTESTKERN_GC_KEEP` 仍按旧语义生效）。
    */
   public static readonly DEFAULT_KEEP_NEWEST = runtimeLimits.defaults().maintenance.keepNewest;
   /** 缺省年龄阈值（`maintenance.maxAgeDays`，出厂 90 天）。 */

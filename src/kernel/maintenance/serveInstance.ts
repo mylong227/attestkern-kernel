@@ -32,7 +32,7 @@ rmSync,
 writeFileSync,
 } from 'node:fs';
 import { dirname,join } from 'node:path';
-import { OmniHome } from '../util/omniHome.ts';
+import { AttestHome } from '../util/attestHome.ts';
 import type { ServeInstanceRecord } from "./serveInstance/serveInstanceRecord.ts";
 export type { ServeInstanceRecord } from "./serveInstance/serveInstanceRecord.ts";
 
@@ -43,12 +43,12 @@ export class ServeInstance {
   private constructor() {}
 
   /**
-   * 记录目录（用户级：与 `daemon.pid` / 会话存档同一层，归属根由 `OmniHome` 裁决）。
+   * 记录目录（用户级：与 `daemon.pid` / 会话存档同一层，归属根由 `AttestHome` 裁决）。
    * @param home 家目录（缺省按归属根解析；判据注入临时目录以保持离线与 hermetic）。
    * @returns 记录目录绝对路径。
    */
   public static dirOf(home?: string): string {
-    return OmniHome.dir(home);
+    return AttestHome.dir(home);
   }
 
   /**

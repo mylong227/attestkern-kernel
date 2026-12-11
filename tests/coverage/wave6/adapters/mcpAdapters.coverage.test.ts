@@ -22,7 +22,7 @@ import type { ToolGateLike } from '../../../../src/kernel/adapters/mcp/gatedTool
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-v-mcp-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-v-mcp-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -185,7 +185,7 @@ test('McpServeRunner：SDK 启动抛错 ⇒ fallback 并带原因；support 列�
   assert.deepEqual(unknown.selected[0]?.protocolVersions, ['2026-07-28']);
 });
 
-test('McpServeRunner：OMNI_MCP_SERVE_PROTOCOL=v2 环境覆盖（选项缺省）', async () => {
+test('McpServeRunner：ATTESTKERN_MCP_SERVE_PROTOCOL=v2 环境覆盖（选项缺省）', async () => {
   const harness = harnessOf(probeOf({ supports20260728: true }));
   await KernelEnv.withSnapshot(
     { ...KernelEnv.current(), [ENV.mcpServeProtocol]: 'v2' },
@@ -220,9 +220,9 @@ test('McpSdkProbe：真实探测可用；私有辅助对缺包/坏 JSON 的 fail
   return McpSdkProbe.check().then(async (result) => {
     assert.equal(result.available, true);
     assert.ok(typeof result.version === 'string');
-    const missingModule = await priv.load('omni-cov-v-package-that-does-not-exist');
+    const missingModule = await priv.load('attestkern-cov-v-package-that-does-not-exist');
     assert.equal(missingModule.ok, false);
-    assert.equal(priv.versionOfPackage('omni-cov-v-package-that-does-not-exist'), undefined);
+    assert.equal(priv.versionOfPackage('attestkern-cov-v-package-that-does-not-exist'), undefined);
     assert.equal(priv.nameOf(brokenJson), undefined);
     assert.equal(priv.versionOf(brokenJson), undefined);
     assert.equal(priv.versionOf(noVersion), undefined);

@@ -6,7 +6,7 @@
  * `ssrfGuard` 曾把 `METADATA_HOSTS` / `INTERNAL_SUFFIXES` / `IPV4_BLOCKS` 三张表写死在类里：
  * 想加一个自建元数据端点、或把某个内网域从黑名单里放出来，都必须改代码重新发布；
  * 而这类表**本身就是策略数据**，与企业网络拓扑/云厂商清单强相关，属「随环境变化」的部分。
- * 现下沉为配置字段 `ssrfPolicy`（`omniharness.json` 可写），实现里只保留 **默认档**
+ * 现下沉为配置字段 `ssrfPolicy`（`attestkern.json` 可写），实现里只保留 **默认档**
  * （缺失字段回落默认，保证零配置开箱即用、行为与历史一致）。
  *
  * 默认档本身也已**移出代码**（用户指令，2026-09-22 第二轮）：三张表改由随包发布的
@@ -26,7 +26,7 @@ import type { ResolvedSsrfPolicy } from '../../contracts/ports/security/ssrfPoli
 import type { SsrfPolicyConfig } from '../../contracts/ports/security/ssrfPolicyConfig.ts';
 import { builtinDefaults } from '../util/builtinDefaults.ts';
 import { IpAddress } from '../util/ipAddress.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * SsrfPolicy —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -64,7 +64,7 @@ export class SsrfPolicy {
     }
     return hosts.map((host) => {
       if (typeof host !== 'string' || host.trim() === '' || /\s/.test(host)) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `ssrfPolicy.metadataHosts 含非法主机：${String(JSON.stringify(host))}`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `ssrfPolicy.metadataHosts 含非法主机：${String(JSON.stringify(host))}`);
       }
       return host.toLowerCase();
     });
@@ -82,11 +82,11 @@ export class SsrfPolicy {
     }
     return suffixes.map((suffix) => {
       if (typeof suffix !== 'string' || suffix.trim() === '' || /\s/.test(suffix)) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `ssrfPolicy.internalSuffixes 含非法后缀：${String(JSON.stringify(suffix))}`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `ssrfPolicy.internalSuffixes 含非法后缀：${String(JSON.stringify(suffix))}`);
       }
       const lowered = suffix.toLowerCase();
       if (!lowered.startsWith('.')) {
-        throw new OmniError(ErrorCode.INTERNAL_ERROR, `ssrfPolicy.internalSuffixes 必须以 "." 开头：${String(suffix)}`);
+        throw new AttestError(ErrorCode.INTERNAL_ERROR, `ssrfPolicy.internalSuffixes 必须以 "." 开头：${String(suffix)}`);
       }
       return lowered;
     });
@@ -108,10 +108,10 @@ export class SsrfPolicy {
       const base = Array.isArray(entry) ? entry[0] : undefined;
       const bits = Array.isArray(entry) ? entry[1] : undefined;
       if (typeof base !== 'string' || IpAddress.ipv4ToInt(base) === null) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `ssrfPolicy.ipv4Blocks 含非法网段地址：${String(JSON.stringify(entry))}`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `ssrfPolicy.ipv4Blocks 含非法网段地址：${String(JSON.stringify(entry))}`);
       }
       if (typeof bits !== 'number' || !Number.isInteger(bits) || bits < 0 || bits > 32) {
-        throw new OmniError(ErrorCode.CONFIG_ERROR, 
+        throw new AttestError(ErrorCode.CONFIG_ERROR, 
           `ssrfPolicy.ipv4Blocks 的前缀长度须为 0–32 的整数：${String(JSON.stringify(entry))}`,
         );
       }
@@ -137,14 +137,14 @@ if (
   RAW_SSRF_DEFAULTS === null ||
   Array.isArray(RAW_SSRF_DEFAULTS)
 ) {
-  throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+  throw new AttestError(ErrorCode.INTERNAL_ERROR, 
     `defaults/ssrf.json 顶层应为对象：{ metadataHosts, internalSuffixes, ipv4Blocks }`,
   );
 }
 const BUILTIN_SSRF_DEFAULTS = RAW_SSRF_DEFAULTS as SsrfPolicyConfig;
 for (const field of ['metadataHosts', 'internalSuffixes', 'ipv4Blocks'] as const) {
   if (!Array.isArray(BUILTIN_SSRF_DEFAULTS[field])) {
-    throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+    throw new AttestError(ErrorCode.INTERNAL_ERROR, 
       `defaults/ssrf.json 必须同时给出 metadataHosts / internalSuffixes / ipv4Blocks 三个数组，` +
         `当前 ${String(field)} 缺失或不是数组 —— 任一段残缺都会让 SSRF 护栏静默变松，故按 fail-closed 当场拒绝。`,
     );

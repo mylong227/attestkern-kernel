@@ -56,7 +56,7 @@ const requestOf = (absolutePath: string, overrides: Partial<FrameExtractionReque
 
 /** 写一个 4×4 两帧 GIF（大画布用于触发等比缩小）。 */
 const largeGifOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
   roots.push(root);
   const file = join(root, 'large.gif');
   const indices = new Array<number>(16).fill(0).map((_value, index) => index % PALETTE.length);

@@ -33,7 +33,7 @@ import { chmod,mkdir,open,rename,stat,unlink,writeFile } from 'node:fs/promises'
 import { basename,dirname,join } from 'node:path';
 import { ErrorMessage } from '../errorMessage.ts';
 import type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.ts";
 
 /** 原子文件写入器（无状态）。 */
@@ -233,7 +233,7 @@ export class AtomicFileWriter {
    */
   private static tempPathOf(target: string): string {
     const suffix = randomBytes(6).toString('hex');
-    return join(dirname(target), `.${basename(target)}.omni-${String(process.pid)}-${suffix}.tmp`);
+    return join(dirname(target), `.${basename(target)}.attestkern-${String(process.pid)}-${suffix}.tmp`);
   }
 
   /**
@@ -302,7 +302,7 @@ export class AtomicFileWriter {
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
-    throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+    throw new AttestError(ErrorCode.INTERNAL_ERROR, 
       `原子替换失败（${String(AtomicFileWriter.MAX_RENAME_ATTEMPTS)} 次重试后目标仍被占用或不可写）: ${String(to)}` +
         `；原因：${String(ErrorMessage.of(last))}`,
       { cause: last },
@@ -335,7 +335,7 @@ export class AtomicFileWriter {
         AtomicFileWriter.sleepSync(delay);
       }
     }
-    throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+    throw new AttestError(ErrorCode.INTERNAL_ERROR, 
       `原子替换失败（${String(AtomicFileWriter.MAX_RENAME_ATTEMPTS)} 次重试后目标仍被占用或不可写）: ${String(to)}` +
         `；原因：${String(ErrorMessage.of(last))}`,
       { cause: last },

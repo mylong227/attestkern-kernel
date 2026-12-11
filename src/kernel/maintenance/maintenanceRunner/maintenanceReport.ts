@@ -4,7 +4,7 @@ import { type TmpSweepReport } from "../tmpSweep.ts";
 
 /** 巡检报告（各子步骤的账目汇总）。 */
 export interface MaintenanceReport {
-  /** 是否实际执行（`OMNI_MAINTENANCE=off` 时为 false，其余字段为空账）。 */
+  /** 是否实际执行（`ATTESTKERN_MAINTENANCE=off` 时为 false，其余字段为空账）。 */
   readonly enabled: boolean;
   /** 本轮是否 dry-run（各子步骤只报告不删除）。 */
   readonly dryRun: boolean;

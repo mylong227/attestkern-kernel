@@ -72,7 +72,7 @@ const assertSameRetrieval = (left: IndexedCorpus, right: IndexedCorpus): void =>
 
 describe('corpus 增量 ≡ 全量（2026-11-08 审计）', () => {
   test('改一个文件后的增量语料与全量重建逐位一致', () => {
-    const root = mkdtempSync(join(tmpdir(), 'omni-corpus-inc-'));
+    const root = mkdtempSync(join(tmpdir(), 'attestkern-corpus-inc-'));
     try {
       mkdirSync(join(root, 'src'), { recursive: true });
       writeFileSync(join(root, 'src', 'alpha.ts'), ALPHA, 'utf8');

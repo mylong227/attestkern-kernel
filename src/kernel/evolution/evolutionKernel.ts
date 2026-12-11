@@ -14,7 +14,7 @@
  *   ⑦ observe  `evolution.kernel.*` 观测行 + 体检报告。
  *
  * 关键边界：
- * - **实现既有 `EvolutionController` 端口**——`core/agent.ts` 触发点与 `OmniHarnessRuntime`
+ * - **实现既有 `EvolutionController` 端口**——`core/agent.ts` 触发点与 `AttestRuntime`
  *   契约零改动；关掉（`evolutionRlvr.kernel` 缺省 false）即回现状路径。
  * - **晋升裁决权在内层**：本类绝不把未通过门禁/准入的候选改成晋升——本类只对内层
  *   已放行的裁决补齐「快照 → 晋升 → 档案退役」的治理尾巴。
@@ -46,7 +46,7 @@ export type { EvolutionKernelReport } from "./evolutionKernel/evolutionKernelRep
 import type { EvolutionKernelOptions } from "./evolutionKernel/evolutionKernelOptions.ts";
 
 import type { ArchiveFacet } from "./evolutionKernel/archiveFacet.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 零实现档案面（未注入档案端口时的降级路径）。 */
 const noopArchiveFacet: ArchiveFacet = {
@@ -248,7 +248,7 @@ export class EvolutionKernel implements EvolutionController {
    */
   public rollback(seq: number): SkillRestorePlan {
     if (this.ledger === undefined) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `晋升台账缺失：无法回滚（Kernel 路径必须装配台账）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `晋升台账缺失：无法回滚（Kernel 路径必须装配台账）`);
     }
     const plan = this.ledger.rollback(seq);
     this.applyRestore?.(plan);

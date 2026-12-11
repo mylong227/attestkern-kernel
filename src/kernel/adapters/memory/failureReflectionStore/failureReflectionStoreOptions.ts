@@ -5,6 +5,6 @@ export interface FailureReflectionStoreOptions {
   readonly maxEntries?: number;
   /** 可注入时钟（测试用）。 */
   readonly now?: (() => Date) | undefined;
-  /** 可注入文件路径（缺省 `<workspace>/.omniharness/failure-reflections.jsonl`）。 */
+  /** 可注入文件路径（缺省 `<workspace>/.attestkern/failure-reflections.jsonl`）。 */
   readonly path?: string | undefined;
 }

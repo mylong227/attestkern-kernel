@@ -48,7 +48,7 @@ const loadReachability = async (): Promise<ReachabilityModule['ReachabilityAudit
 
 /** 搭一个最小项目：入口 → kernel/a → kernel/b；orphan 谁都不 import。 */
 const fixture = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-reachability-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-reachability-'));
   mkdirSync(join(root, 'src', 'kernel'), { recursive: true });
   writeFileSync(
     join(root, 'package.json'),
@@ -96,7 +96,7 @@ test('ReachabilityAudit：两套口径 / 入口映射 / 缺失 exports 目标 / 
 
 test('ReachabilityAudit：缺 package.json / src 时 fail-closed（抛错而非空报告）', async () => {
   const audit = await loadReachability();
-  const root = mkdtempSync(join(tmpdir(), 'omni-reachability-empty-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-reachability-empty-'));
   try {
     assert.throws(() => audit.build(root), /package\.json/u);
   } finally {

@@ -27,7 +27,7 @@
  */
 
 import type { ReasoningLevel } from "./modelReasoningEfforts/reasoningLevel.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { ReasoningLevel } from "./modelReasoningEfforts/reasoningLevel.ts";
 
 /** 各通路的线体片段工厂。 */
@@ -140,7 +140,7 @@ export class ModelReasoningEfforts {
       effort
     ];
     if (budget === undefined) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
         `Anthropic 无法把 reasoningEffort=${String(JSON.stringify(effort))} 映射成思考预算；` +
           `可接受取值：none | ${String(Object.keys(ModelReasoningEfforts.ANTHROPIC_BUDGETS).join(' | '))}` +
           `（Anthropic 必须换算成具体 token 预算，猜一个数字等于静默降级）`,

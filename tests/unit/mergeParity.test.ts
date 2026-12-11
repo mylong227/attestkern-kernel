@@ -1,6 +1,6 @@
 /**
  * 三方合并差分等价（R35 快准收敛调研唯一越线者的验收面）：
- * JS `TextThreeWayMerge` vs Rust `merge.three_way`（omni_napi call ABI）在随机化
+ * JS `TextThreeWayMerge` vs Rust `merge.three_way`（attestkern_napi call ABI）在随机化
  * 输入空间（行级变更 + 字符级变更 + CRLF + 空文件 + 大文件）上逐字节一致。
  * 原生件不可用时 SKIP（fail-soft：CI 双平台与装有原生件的机器执行）。
  */

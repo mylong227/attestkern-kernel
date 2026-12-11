@@ -57,7 +57,7 @@ class ScriptedRunner implements TestCommandRunner {
 
 /** 每个用例一个临时工作区，用完清理。 */
 const withRoot = async (run: (root: string) => Promise<void>): Promise<void> => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-d-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
   try {
     await run(root);
   } finally {
@@ -67,7 +67,7 @@ const withRoot = async (run: (root: string) => Promise<void>): Promise<void> => 
 
 /** 任务目录里某文件的绝对路径。 */
 const taskFile = (root: string, slug: string, name: string): string =>
-  join(root, '.omniharness', 'tasks', slug, name);
+  join(root, '.attestkern', 'tasks', slug, name);
 
 test('静态派生：slug 校验/派生、标题、种子功能与单行化', () => {
   assert.equal(LongHorizonProtocol.isValidSlug('sess-abc-1'), true);
@@ -150,7 +150,7 @@ test('ensure：损坏的 features.json 备份后重建（坏 JSON / 形状不符
       seedFeatures: [],
       now: () => Date.parse('2026-12-06T00:00:00.000Z'),
     });
-    const dir = join(root, '.omniharness', 'tasks', 'sess-corrupt');
+    const dir = join(root, '.attestkern', 'tasks', 'sess-corrupt');
     mkdirSync(dir, { recursive: true });
     writeFileSync(taskFile(root, 'sess-corrupt', 'features.json'), '{not json', 'utf8');
     const repaired = protocol.ensure();
@@ -255,7 +255,7 @@ test.skipIf(process.platform !== 'linux')(
       // 目标文件自身的只读位拦不住替换（0o444 文件在 CI 上 rename 照样成功 ⇒ 假绿）。
       // 故把任务目录置 0o555：临时文件创建与 rename 都被内核拒绝 ⇒ 结构化 reason（不抛）。
       // 仅 POSIX 可靠：win32 的只读位/ACL 对目录列举不构成同语义阻断，该口径由 POSIX 钉。
-      const taskDir = join(root, '.omniharness', 'tasks', 'sess-mark');
+      const taskDir = join(root, '.attestkern', 'tasks', 'sess-mark');
       chmodSync(taskDir, 0o555);
       try {
         const failed = protocol.markFeature('F1', true);
@@ -390,7 +390,7 @@ test('verify：未配置/沙箱拒绝/无执行器/成功/失败/超时/截断/�
 
 test('StateStore：路径越界/形状校验/损坏读取/UTF-8 尾部切片/损坏备份只留 5 份', async () => {
   await withRoot(async (root) => {
-    const directory = join(root, '.omniharness', 'tasks', 'sess-store');
+    const directory = join(root, '.attestkern', 'tasks', 'sess-store');
     mkdirSync(directory, { recursive: true });
     const store = new LongHorizonStateStore({
       directory,

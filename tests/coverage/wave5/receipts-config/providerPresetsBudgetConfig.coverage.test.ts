@@ -32,7 +32,7 @@ import { MemorySpill } from '../../../../src/kernel/adapters/spill/memorySpill.t
 import { CostBudget } from '../../../../src/kernel/adapters/model/costBudget.ts';
 import { CostBudgetDegradeAdapter } from '../../../../src/kernel/adapters/model/costBudgetDegradeAdapter.ts';
 import type { ProviderPresetConfig } from '../../../../src/contracts/ports/config/providerPresetConfig.ts';
-import type { OmniHarnessConfig } from '../../../../src/contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
 import type { ModelRouterConfig } from '../../../../src/contracts/ports/config/modelRouterConfig.ts';
 import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox.ts';
 import type { SpillPort } from '../../../../src/contracts/ports/memory/spill.ts';
@@ -46,7 +46,7 @@ import type { ToolResultSpillerPort } from '../../../../src/contracts/ports/cont
 /** 临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];
 const workspace = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-s-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-s-'));
   dirs.push(dir);
   return dir;
 };
@@ -194,7 +194,7 @@ test('ProviderPresets.byId / forAdapter：命中与未命中、cliAdapters 缺�
 });
 
 /** 配置装配所需的最小 partial。 */
-const configOf = (overrides: Partial<OmniHarnessConfig> = {}): OmniHarnessConfig => ({
+const configOf = (overrides: Partial<AttestConfig> = {}): AttestConfig => ({
   workspaceRoot: workspace(),
   maxSteps: 4,
   model: new MockModel(),
@@ -397,26 +397,26 @@ test('ConfigBuilder.buildRouterAdapter：凭据优先级（条目 apiKey > 环�
       builder.buildRouterAdapter({
         model: 'm',
         adapter: 'openai',
-        apiKeyEnv: 'OMNI_COV_S_PROBE_KEY',
+        apiKeyEnv: 'ATTESTKERN_COV_S_PROBE_KEY',
       }),
     /缺少凭据/u,
   );
   assert.throws(
     () =>
-      KernelEnv.withSnapshot({ OMNI_COV_S_PROBE_KEY: '   ' }, () =>
+      KernelEnv.withSnapshot({ ATTESTKERN_COV_S_PROBE_KEY: '   ' }, () =>
         builder.buildRouterAdapter({
           model: 'm',
           adapter: 'openai',
-          apiKeyEnv: 'OMNI_COV_S_PROBE_KEY',
+          apiKeyEnv: 'ATTESTKERN_COV_S_PROBE_KEY',
         }),
       ),
     /缺少凭据/u,
   );
-  const fromEnv = KernelEnv.withSnapshot({ OMNI_COV_S_PROBE_KEY: ' sk-env ' }, () =>
+  const fromEnv = KernelEnv.withSnapshot({ ATTESTKERN_COV_S_PROBE_KEY: ' sk-env ' }, () =>
     builder.buildRouterAdapter({
       model: 'm',
       adapter: 'openai',
-      apiKeyEnv: 'OMNI_COV_S_PROBE_KEY',
+      apiKeyEnv: 'ATTESTKERN_COV_S_PROBE_KEY',
     }),
   );
   assert.equal(fromEnv.name, 'm');
@@ -427,14 +427,14 @@ test('ConfigBuilder.buildRouterAdapter：缺凭据 fail-soft 交给占位工厂'
   const placeholder = new MockModel();
   let seen: unknown;
   const model = builder.buildRouterAdapter(
-    { model: 'm', adapter: 'openai', apiKeyEnv: 'OMNI_COV_S_ABSENT_KEY' },
+    { model: 'm', adapter: 'openai', apiKeyEnv: 'ATTESTKERN_COV_S_ABSENT_KEY' },
     (info) => {
       seen = info;
       return placeholder;
     },
   );
   assert.equal(model, placeholder);
-  assert.deepEqual(seen, { adapter: 'openai', model: 'm', apiKeyEnv: 'OMNI_COV_S_ABSENT_KEY' });
+  assert.deepEqual(seen, { adapter: 'openai', model: 'm', apiKeyEnv: 'ATTESTKERN_COV_S_ABSENT_KEY' });
 });
 
 test('ConfigBuilder.buildLsp / buildIdentity / autoUserResponder', () => {
@@ -578,18 +578,18 @@ test('BudgetModelAssembler：独立审查模型 —— 未配置 / 空白 / 未�
   });
   assert.equal(BudgetModelAssembler.assemble(partial).reviewerModel, undefined);
   assert.equal(
-    KernelEnv.withSnapshot({ OMNI_REVIEW_MODEL: '   ' }, () =>
+    KernelEnv.withSnapshot({ ATTESTKERN_REVIEW_MODEL: '   ' }, () =>
       BudgetModelAssembler.assemble(partial),
     ).reviewerModel,
     undefined,
   );
   assert.equal(
-    KernelEnv.withSnapshot({ OMNI_REVIEW_MODEL: 'not-listed' }, () =>
+    KernelEnv.withSnapshot({ ATTESTKERN_REVIEW_MODEL: 'not-listed' }, () =>
       BudgetModelAssembler.assemble(partial),
     ).reviewerModel,
     undefined,
   );
-  const reviewer = KernelEnv.withSnapshot({ OMNI_REVIEW_MODEL: 'review-model' }, () =>
+  const reviewer = KernelEnv.withSnapshot({ ATTESTKERN_REVIEW_MODEL: 'review-model' }, () =>
     BudgetModelAssembler.assemble(partial),
   ).reviewerModel;
   assert.ok(reviewer !== undefined);

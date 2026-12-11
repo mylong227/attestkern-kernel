@@ -34,7 +34,7 @@ const PAYLOAD = Buffer.from('wave3-payload');
 const tempDirs: string[] = [];
 
 const tempDir = (tag: string): string => {
-  const dir = mkdtempSync(join(tmpdir(), `omni-cov-l-${tag}-`));
+  const dir = mkdtempSync(join(tmpdir(), `attestkern-cov-l-${tag}-`));
   tempDirs.push(dir);
   return dir;
 };
@@ -105,12 +105,12 @@ const edSigner = () => {
 };
 
 const rootCa = (): TestCert =>
-  TestX509.selfSigned({ commonName: 'Omni Wave3 Root', extensions: [TestX509.extensionCa(true)] });
+  TestX509.selfSigned({ commonName: 'AttestKernel Wave3 Root', extensions: [TestX509.extensionCa(true)] });
 
 const tsaLeaf = (root: TestCert): TestCert =>
   TestX509.issued(
     {
-      commonName: 'Omni Wave3 TSA',
+      commonName: 'AttestKernel Wave3 TSA',
       extensions: [
         TestX509.extensionEku(['1.3.6.1.5.5.7.3.8'], true),
         TestX509.extensionKeyUsage({ digitalSignature: true }, true),

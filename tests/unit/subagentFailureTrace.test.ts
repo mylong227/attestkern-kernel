@@ -63,7 +63,7 @@ const emptyTools: ToolPort = {
 };
 
 test('子代理失败仍保留轨迹与真实 sessionId，并进父子树', async () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-subagent-fail-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-subagent-fail-'));
   try {
     const storage = new RecordingStorage();
     const ports = {

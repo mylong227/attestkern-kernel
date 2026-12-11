@@ -10,7 +10,7 @@ writeFileSync,
 import { dirname,isAbsolute,join,relative,resolve,sep } from 'node:path';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicy.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { OmniHome } from '../util/omniHome.ts';
+import { AttestHome } from '../util/attestHome.ts';
 import { TextBom } from '../util/textBom.ts';
 import { ConfigError } from './configError.ts';
 import { ConfigFileCodec } from './configFileCodec.ts';
@@ -43,12 +43,12 @@ export type { LayeredOptions } from "./configFile/layeredOptions.ts";
 export type { WorkspaceTrustOptions } from "./configFile/workspaceTrustOptions.ts";
 
 import type { LayeredOptions } from "./configFile/layeredOptions.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
-/** 配置文件加载器：omniharness.json，向上逐级查找（无隐式状态，默认实例见文件末尾）。 */
+/** 配置文件加载器：attestkern.json，向上逐级查找（无隐式状态，默认实例见文件末尾）。 */
 export class ConfigFile {
   /** 配置文件固定名。 */
-  public readonly FILE_NAME = 'omniharness.json';
+  public readonly FILE_NAME = 'attestkern.json';
 
   /** 从目录向上查找配置文件。 */
   public find(startDir: string): string | undefined {
@@ -90,7 +90,7 @@ export class ConfigFile {
       const raw = TextBom.strip(readFileSync(filePath, 'utf8'));
       const parsed: unknown = JSON.parse(raw);
       if (typeof parsed !== 'object' || parsed === null) {
-        throw new OmniError(ErrorCode.CONFIG_ERROR, '顶层应为对象');
+        throw new AttestError(ErrorCode.CONFIG_ERROR, '顶层应为对象');
       }
       const flat = ConfigFileCodec.flatten(parsed as Record<string, unknown>, String(filePath));
       return DpapiConfig.open(flat);
@@ -130,16 +130,16 @@ export class ConfigFile {
 
   /**
    * 分层加载并严格合并配置（#G6）：
-   *   用户级 ~/.omniharness/omniharness.json → 项目级 omniharness.json → profile → 环境变量
+   *   用户级 ~/.attestkern/attestkern.json → 项目级 attestkern.json → profile → 环境变量
    * 各层（除环境变量层，它天然只含已知 key）经 normalizeConfig 严格校验，未知 key / 枚举越界 / 类型错误
    * 一律 fail-closed 抛 ConfigError。合并语义为「非零值覆盖」，CLI 参数在更上层（parseArgs）继续覆盖。
    */
   public loadLayered(opts: LayeredOptions): FileConfig {
     const layers: Partial<FileConfig>[] = [];
 
-    // 用户级：固定路径 <归属根>/omniharness.json（若存在；userHomedir 供测试隔离注入，
-    // 显式注入压过 OMNI_HOME——见 OmniHome 的优先级说明）。
-    const userPath = join(OmniHome.dir(opts.userHomedir), this.FILE_NAME);
+    // 用户级：固定路径 <归属根>/attestkern.json（若存在；userHomedir 供测试隔离注入，
+    // 显式注入压过 ATTESTKERN_HOME——见 AttestHome 的优先级说明）。
+    const userPath = join(AttestHome.dir(opts.userHomedir), this.FILE_NAME);
     if (existsSync(userPath)) {
       layers.push(this.readStrict(userPath));
     }
@@ -156,12 +156,12 @@ export class ConfigFile {
     const profilePath =
       opts.profile === undefined
         ? undefined
-        : // 2026-11-11 审计 P2：profile 的用户级查找必须与 `omniharness.json` 用同一个注入 home，
+        : // 2026-11-11 审计 P2：profile 的用户级查找必须与 `attestkern.json` 用同一个注入 home，
           // 否则隔离实例（测试/宿主指定 userHomedir）会被机器级 profile 静默污染。
           profileLoader.find(opts.workspace, opts.profile, opts.userHomedir);
     if (opts.profile !== undefined && profilePath === undefined) {
       throw new ConfigError(
-        `未找到 profile "${String(opts.profile)}"（查找 ./profiles/<name>.json 与 ~/.omniharness/profiles/<name>.json）`,
+        `未找到 profile "${String(opts.profile)}"（查找 ./profiles/<name>.json 与 ~/.attestkern/profiles/<name>.json）`,
       );
     }
     const profileInWorkspace =
@@ -238,12 +238,12 @@ export class ConfigFile {
   }
 
   /**
-   * 列出 bundle 补丁文件（`.omniharness/bundle-patches/*.json`，排序保证指纹稳定）。
+   * 列出 bundle 补丁文件（`.attestkern/bundle-patches/*.json`，排序保证指纹稳定）。
    * @param workspaceDir 工作区根。
    * @returns 绝对路径数组；目录不存在为空。
    */
   private static bundlePatchFiles(workspaceDir: string): readonly string[] {
-    const dir = join(workspaceDir, '.omniharness', 'bundle-patches');
+    const dir = join(workspaceDir, '.attestkern', 'bundle-patches');
     if (!existsSync(dir)) {
       return [];
     }

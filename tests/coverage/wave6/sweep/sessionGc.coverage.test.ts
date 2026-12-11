@@ -5,7 +5,7 @@
  * 归档优先/最老优先删除、keepNewest 负数归零、目录不可读/被文件占据、附件候选是目录、
  * 超大会话日志（>64 MiB）保守视为「引用了全部附件」、多份日志引用同一附件。
  *
- * 全部在 `tmpdir()/omni-cov-w-` 独立目录内完成，受控时钟，不触网、不起子进程。
+ * 全部在 `tmpdir()/attestkern-cov-w-` 独立目录内完成，受控时钟，不触网、不起子进程。
  */
 import assert from 'node:assert/strict';
 import {
@@ -31,7 +31,7 @@ const roots: string[] = [];
 
 /** 新建独立临时根（afterAll 统一清理）。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-w-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-w-'));
   roots.push(root);
   return root;
 };

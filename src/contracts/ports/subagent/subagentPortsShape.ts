@@ -23,7 +23,7 @@ import type { RolePolicyPort } from '../security/rolePolicy.ts';
  * @beta
  * 子智能体所需的最小端口集合。
  * 存在的意义：`ConfigFactory.defaultTools` 需要在运行时装配完成之前就注册 subagent 工具，
- * 而编排器又依赖工具端口——直接依赖 `OmniHarnessRuntime` 会形成循环依赖，故投影为最小集。
+ * 而编排器又依赖工具端口——直接依赖 `AttestRuntime` 会形成循环依赖，故投影为最小集。
  */
 export interface SubagentPortsShape {
   readonly model: ModelPort;

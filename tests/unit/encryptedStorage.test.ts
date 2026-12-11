@@ -18,7 +18,7 @@ const event = (id: string, seq: number): SessionEvent => ({
 });
 
 test('encrypted JSONL preserves ciphertext prefixes across append and restart', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'omni-encrypted-storage-'));
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-encrypted-storage-'));
   try {
     const codec = new AesGcmTextCodec({ keyFile: join(directory, 'key') });
     const events = [event('one', 1), event('two', 2), event('three', 3)];
@@ -37,7 +37,7 @@ test('encrypted JSONL preserves ciphertext prefixes across append and restart', 
 });
 
 test('ephemeral memory creates no fact file', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'omni-ephemeral-memory-'));
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-ephemeral-memory-'));
   try {
     const file = join(directory, 'facts.jsonl');
     const memory = new FileLongTermMemory(file, undefined, 90, Date.now, 0.5, false, { persist: false });
@@ -54,7 +54,7 @@ test('ephemeral memory creates no fact file', async () => {
 });
 
 test('explicit plaintext migration encrypts complete facts and refuses to overwrite damaged input', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'omni-memory-migration-'));
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-memory-migration-'));
   try {
     const file = join(directory, 'facts.jsonl');
     const original = new FileLongTermMemory(file, undefined, 90, Date.now, 0.5, false, { governance: false });
@@ -83,7 +83,7 @@ test('the encryption wrapper preserves an absent backend session-lock capability
 });
 
 test('encrypted payloads bind metadata and cannot be copied into another session', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'omni-encrypted-binding-'));
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-encrypted-binding-'));
   try {
     const backend = new MemoryStorage();
     const storage = new EncryptedStorage(backend, new AesGcmTextCodec({ keyFile: join(directory, 'key') }));
@@ -103,7 +103,7 @@ test('encrypted payloads bind metadata and cannot be copied into another session
 });
 
 test('rollback journals protect encrypted sessions and recover with the same codec', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'omni-encrypted-journal-'));
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-encrypted-journal-'));
   try {
     const codec = new AesGcmTextCodec({ keyFile: join(directory, 'key') });
     const storage = new EncryptedStorage(new JsonlStorage(join(directory, 'sessions')), codec);

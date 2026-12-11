@@ -11,21 +11,21 @@ import { join } from 'node:path';
 import type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts';
 import { WorkflowRunner } from './workflowRunner.ts';
 
-/** 图存储目录名（位于工作区 .omniharness 下）。 */
-const GRAPH_DIR = '.omniharness/graphs';
+/** 图存储目录名（位于工作区 .attestkern 下）。 */
+const GRAPH_DIR = '.attestkern/graphs';
 
 /** 单图文件体积上限：超此大小的图文件拒绝整文件读入内存（fail-closed，避免病态大文件 OOM）。 */
 const MAX_GRAPH_BYTES = 4 * 1024 * 1024;
 
 import type { GraphSummary } from '../../contracts/ports/autonomy/graphSummary.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 export type { GraphSummary } from '../../contracts/ports/autonomy/graphSummary.ts';
 
 /**
  * @beta
  * 图定义持久化存储：
- * 把命名 {@link WorkflowDef} 存到 `<workspace>/.omniharness/graphs/<id>.json`。
+ * 把命名 {@link WorkflowDef} 存到 `<workspace>/.attestkern/graphs/<id>.json`。
  *
  * 设计要点（fail-closed + 无第三方依赖）：
  * - 解析失败的旧文件在 list 中被跳过（不阻断其余），get 时抛错而非回退脏数据。
@@ -89,7 +89,7 @@ export class GraphStore {
   private static readBounded(path: string): WorkflowDef {
     const size = statSync(path).size;
     if (size > MAX_GRAPH_BYTES) {
-      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
         `图文件过大（${String(size)} 字节 > 上限 ${String(MAX_GRAPH_BYTES)}），拒绝整文件读入内存`,
       );
     }
@@ -103,10 +103,10 @@ export class GraphStore {
    */
   public save(def: WorkflowDef): string {
     if (typeof def.name !== 'string' || def.name.trim().length === 0) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `图定义缺少 name（保存的图必须有可读名）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `图定义缺少 name（保存的图必须有可读名）`);
     }
     if (!Array.isArray(def.steps) || def.steps.length === 0) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `图定义至少需要一个步骤`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `图定义至少需要一个步骤`);
     }
     // 结构性预检（2026-09-26 审计 F17）：原先只校验 name 与「steps 非空」，环 / 悬空依赖 /
     // 重复 id 都能存盘，直到 `graph.run` 才以「存在环」这类误导性错误爆出——而那一刻用户已经
@@ -114,7 +114,7 @@ export class GraphStore {
     WorkflowRunner.computeLevels(def.steps);
     const id = GraphStore.sanitize(def.name);
     if (id.length === 0) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `name 归一化后为空，请使用字母/数字/下划线/连字符`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `name 归一化后为空，请使用字母/数字/下划线/连字符`);
     }
     writeFileSync(join(this.dir(), `${id}.json`), JSON.stringify(def, null, 2) + '\n', 'utf8');
     return id;

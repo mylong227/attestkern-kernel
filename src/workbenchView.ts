@@ -1,5 +1,5 @@
 /**
- * 工作台视图子路径（`@omniharness/kernel/workbench-view`，浏览器安全）。
+ * 工作台视图子路径（`@attestkern/kernel/workbench-view`，浏览器安全）。
  *
  * 只含**纯投影函数**（`SessionProjector.project` / `mergeEvents`）与视图类型——零 `node:` 内建、
  * 零 I/O，可被前端打包器（Vite/webpack/esbuild）直接打包。UI 拿到 SSE 事件帧后在

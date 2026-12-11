@@ -1,6 +1,6 @@
 /**
  * 配置段文件面判据（alpha.21）：`toolCache` / `capflow` 从「仅编程入口」补齐到
- * `omniharness.json`——合法值通过、未知键/类型/枚举 fail-closed、缺省零行为。
+ * `attestkern.json`——合法值通过、未知键/类型/枚举 fail-closed、缺省零行为。
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

@@ -5,7 +5,7 @@
  * ledger 挂进 EvolutionKernel）在缺省临时目录下会因为台账目录不存在而走 catch，
  * 因此这里显式桩出 `verify().ok === true` 把真臂执行一次。
  *
- * 临时目录前缀 `omni-final-a-`，用例结束即清理。
+ * 临时目录前缀 `attestkern-final-a-`，用例结束即清理。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -25,11 +25,11 @@ import { EvolutionKernel } from '../../../../src/kernel/evolution/evolutionKerne
 import { HashChainPromotionLedger } from '../../../../src/kernel/evolution/hashChainPromotionLedger.ts';
 import type { ResolvedConfig } from '../../../../src/contracts/ports/config/resolvedConfig.ts';
 
-process.env.OMNI_REPO_MAP = '0';
-process.env.OMNI_REVIEW = 'off';
+process.env.ATTESTKERN_REPO_MAP = '0';
+process.env.ATTESTKERN_REVIEW = 'off';
 
 test('Runtime：进化台账 verify 通过 ⇒ 三元真臂装配（Kernel 持有可用 ledger）', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-final-a-runtime-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-final-a-runtime-'));
   const verify = vi.spyOn(HashChainPromotionLedger.prototype, 'verify').mockReturnValue({
     ok: true,
     count: 0,

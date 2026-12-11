@@ -2,7 +2,7 @@
  * wave5 sweep：`util/` 四个无状态工具（glob / 背包 / unified diff / IP 分类）与
  * `builtinDefaults` 的 fail-closed 读取。
  *
- * 全部纯内存 + 临时目录（`omni-cov-t-` 前缀），不触网、不启子进程。
+ * 全部纯内存 + 临时目录（`attestkern-cov-t-` 前缀），不触网、不启子进程。
  */
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ import { GlobMatcher } from '../../../../src/kernel/util/globMatcher.ts';
 import { IpAddress } from '../../../../src/kernel/util/ipAddress.ts';
 import { DEFAULT_CONTEXT_LINES, UnifiedDiff } from '../../../../src/kernel/util/unifiedDiff.ts';
 
-/** 临时目录夹具：前缀固定 `omni-cov-t-`，用例结束统一删除。 */
+/** 临时目录夹具：前缀固定 `attestkern-cov-t-`，用例结束统一删除。 */
 class TempDir {
   public readonly path: string;
 
@@ -25,7 +25,7 @@ class TempDir {
   }
 
   public static create(): TempDir {
-    return new TempDir(mkdtempSync(join(tmpdir(), 'omni-cov-t-')));
+    return new TempDir(mkdtempSync(join(tmpdir(), 'attestkern-cov-t-')));
   }
 
   public file(name: string, content: string): string {

@@ -30,18 +30,18 @@ export class EmbeddingStackAssembly {
    *
    * 模型权重缓存缺省收编进包根下 `third-party/model-cache`（2026-10-02 盘点：
    * 权重属第三方资产，按功能归位；原先未设 env 时落到 HF 家目录默认，
-   * 换机/清理即失效且位置不可预测）。可用 `OMNI_EMBEDDING_CACHE_DIR` 指回任意位置
+   * 换机/清理即失效且位置不可预测）。可用 `ATTESTKERN_EMBEDDING_CACHE_DIR` 指回任意位置
    * （如 HF 家目录缓存）。包根定位失败时退回 `undefined`（HF 库默认），不让缓存
    * 位置问题阻断能力本身。
    *
    * ## 向量落盘（2026-10 收尾项：语义索引落盘）
    *
    * 返回的端口再包一层 {@link DiskCachedEmbeddingAdapter}，把**按文本粒度**的向量持久化到
-   * 包根 `third-party/vec-cache`（`OMNI_VEC_CACHE` 可覆盖）。语义索引本身在本进程内是懒建的，
+   * 包根 `third-party/vec-cache`（`ATTESTKERN_VEC_CACHE` 可覆盖）。语义索引本身在本进程内是懒建的，
    * 而它最贵的部分就是嵌入编码；把向量落盘后，进程重启、换旋钮都不会重付整份编码成本
    * （符号文本逐字不变 ⇒ 直接命中）。缓存不可写时降级为纯内存，**绝不让缓存问题变成功能故障**。
    *
-   * @param config 语义召回段（M61）：显式 `mode` 恒优先；段缺省时 env `OMNI_SEMANTIC_RECALL=1`
+   * @param config 语义召回段（M61）：显式 `mode` 恒优先；段缺省时 env `ATTESTKERN_SEMANTIC_RECALL=1`
    *   为兼容别名；判定单一真源在 `SemanticRecallConfigValidator.requested`。
    * @returns 嵌入端口；未请求时为 `undefined`（纯 BM25、零开销）。
    */
@@ -54,7 +54,7 @@ export class EmbeddingStackAssembly {
       adapter = new TransformersEmbeddingAdapter({
         cacheDir: KernelEnv.raw(ENV.embeddingCacheDir) ?? EmbeddingStackAssembly.defaultModelCacheDir(),
         localFilesOnly: KernelEnv.raw(ENV.embeddingOffline) === '1',
-        // 模型下载源：`OMNI_HF_ENDPOINT` 优先、回落 `HF_ENDPOINT`（见 resolveRemoteHostFromEnv）。
+        // 模型下载源：`ATTESTKERN_HF_ENDPOINT` 优先、回落 `HF_ENDPOINT`（见 resolveRemoteHostFromEnv）。
         // 此前**只有评测脚本**（evals/recall-*-real.mjs）自行设 `env.remoteHost`，生产装配路径
         // 没有任何旋钮 ⇒ 无法直连 huggingface.co 的网络上语义检索**必然不可达**——典型的
         // 「基准脚本绕过装配层给假绿灯」（缺陷形态④）。此处补齐生产入口，使该能力可真正部署。
@@ -107,7 +107,7 @@ export class EmbeddingStackAssembly {
    *
    * 与模型权重分开：权重是「下载来的第三方资产」，向量是「我们算出来的派生数据」，
    * 二者生命周期与清理策略都不同（前者删了要重新下载，后者删了只需重算）。
-   * `OMNI_VEC_CACHE` 可覆盖到任意可写位置。
+   * `ATTESTKERN_VEC_CACHE` 可覆盖到任意可写位置。
    *
    * @returns 目录绝对路径；包根不可定位时为 `undefined`（调用方退化为纯内存缓存）。
    */
@@ -137,7 +137,7 @@ export class EmbeddingStackAssembly {
   }
 
   /**
-   * 解析向量缓存目录（`OMNI_VEC_CACHE` 覆盖 > 包根 `third-party/vec-cache`）。
+   * 解析向量缓存目录（`ATTESTKERN_VEC_CACHE` 覆盖 > 包根 `third-party/vec-cache`）。
    * @returns 可写目录绝对路径；两者都不可用时为 `undefined`（退化为纯内存缓存）。
    */
   private static resolveVectorCacheDir(): string | undefined {

@@ -22,7 +22,7 @@ import { CorpusIndexCache } from '../../../src/kernel/context/corpusIndexCache.t
 
 /** 建一个稳定小语料（两条文件）。 */
 const buildRoot = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-d-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
   const files: Readonly<Record<string, string>> = {
     'src/alpha.ts': 'export class Alpha { public run(): number { return 1; } }\n',
     'src/beta.ts': 'export const BETA = 2;\n',

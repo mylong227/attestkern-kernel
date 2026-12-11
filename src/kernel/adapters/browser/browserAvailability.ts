@@ -10,7 +10,7 @@
  *
  * 三类失败必须分得开，因为补救动作完全不同：
  * - `chrome-missing`：没有浏览器 ⇒ 装浏览器或给 `CHROME_PATH`；
- * - `cdp-unreachable`：外部端点连不上 ⇒ 检查端点/删除 `OMNI_CDP_ENDPOINT` 走自启；
+ * - `cdp-unreachable`：外部端点连不上 ⇒ 检查端点/删除 `ATTESTKERN_CDP_ENDPOINT` 走自启；
  * - `cdp-timeout`：端点探不通 ⇒ 查防火墙/走自启。
  *
  * 探测输入全部可注入（定位函数、端点自检函数、环境变量表），故单测**不需要真浏览器、
@@ -30,14 +30,14 @@ export type { BrowserUnavailableKind } from "./browserAvailability/browserUnavai
 import type { BrowserAvailabilityReport } from "./browserAvailability/browserAvailabilityReport.ts";
 
 import type { BrowserAvailabilityInput } from "./browserAvailability/browserAvailabilityInput.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * 浏览器截图能力探测器（无状态，纯静态）。
  */
 export class BrowserAvailability {
   /** 外部 CDP 端点环境变量名（设置了就优先用它，不再自启浏览器）。 */
-  public static readonly ENDPOINT_ENV = 'OMNI_CDP_ENDPOINT';
+  public static readonly ENDPOINT_ENV = 'ATTESTKERN_CDP_ENDPOINT';
 
   /** 端点自检默认超时（`defaults/limits.json` 的 `browser.probeTimeoutMs`）。 */
   public static readonly DEFAULT_PROBE_TIMEOUT_MS = runtimeLimits.defaults().browser.probeTimeoutMs;
@@ -91,7 +91,7 @@ export class BrowserAvailability {
   public static classifyError(error: unknown): BrowserUnavailableKind {
     const detail = BrowserAvailability.detailOf(error);
     const name = error instanceof Error ? error.name : '';
-    if (/未找到 Chrome\/Edge|CHROME_PATH|OMNI_CHROME_PATH/.test(detail)) {
+    if (/未找到 Chrome\/Edge|CHROME_PATH|ATTESTKERN_CHROME_PATH/.test(detail)) {
       return 'chrome-missing';
     }
     if (name === 'AbortError' || /超时|未在[^。]*内|timed?\s?out/i.test(detail)) {
@@ -114,7 +114,7 @@ export class BrowserAvailability {
       case 'chrome-missing':
         return (
           `未找到 Chrome/Edge 可执行文件。可执行：1) 安装 Google Chrome 或 Microsoft Edge；` +
-          `2) 或设置 CHROME_PATH（本仓优先 OMNI_CHROME_PATH）指向浏览器可执行文件的绝对路径后重启会话。`
+          `2) 或设置 CHROME_PATH（本仓优先 ATTESTKERN_CHROME_PATH）指向浏览器可执行文件的绝对路径后重启会话。`
         );
       case 'cdp-unreachable':
         return (
@@ -223,7 +223,7 @@ export class BrowserAvailability {
         signal: controller.signal,
       });
       if (!response.ok) {
-        throw new OmniError(ErrorCode.NETWORK_ERROR, `CDP 端点自检返回 HTTP ${String(response.status)}`);
+        throw new AttestError(ErrorCode.NETWORK_ERROR, `CDP 端点自检返回 HTTP ${String(response.status)}`);
       }
     } finally {
       clearTimeout(timer);

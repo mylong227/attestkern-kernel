@@ -157,7 +157,7 @@ test('m20-delivery-unsigned：裸包（未签名）同样可编码交付并还�
 test('m20-delivery-cli：manifest+分片（口令）与 .gz 单文件两种形态零出网复核', async () => {
   const { signed, signer } = await buildSigned();
   const trustStore = { 'delivery-kid': signer.publicSpki() };
-  const dir = await mkdtemp(join(tmpdir(), 'omni-delivery-cli-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-delivery-cli-'));
   try {
     // 形态一：加密 + 分片交付（manifest + parts + trust）。
     const encrypted = AuditDeliveries.encode(signed as unknown as Record<string, unknown>, {

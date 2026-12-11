@@ -242,17 +242,17 @@ test('镜像与运行时解析：环境变量优先，其次 PATH 上的 docker 
   const workspace = workspaces.create('container-resolve');
   const restorePlatform = ProcessPlatform.override('linux');
   try {
-    env.set('OMNI_CONTAINER_IMAGE', '  custom:1  ');
+    env.set('ATTESTKERN_CONTAINER_IMAGE', '  custom:1  ');
     const custom = new ContainerSandbox({ workspaceRoot: workspace, available: true });
     assert.ok(custom.wrapCommand('ls', workspace, 'linux').includes('  custom:1  '));
 
-    env.set('OMNI_CONTAINER_IMAGE', '   ');
+    env.set('ATTESTKERN_CONTAINER_IMAGE', '   ');
     const fallbackImage = new ContainerSandbox({ workspaceRoot: workspace, available: true });
     assert.ok(fallbackImage.wrapCommand('ls', workspace, 'linux').includes('node:22-alpine'));
 
     const binDir = workspaces.create('container-path');
     env.set('PATH', binDir);
-    env.set('OMNI_CONTAINER_BIN', '  ');
+    env.set('ATTESTKERN_CONTAINER_BIN', '  ');
     const none = new ContainerSandbox({ workspaceRoot: workspace, available: true });
     assert.ok(none.wrapCommand('ls', workspace, 'linux').includes('docker run'));
 
@@ -264,11 +264,11 @@ test('镜像与运行时解析：环境变量优先，其次 PATH 上的 docker 
     const docker = new ContainerSandbox({ workspaceRoot: workspace, available: true });
     assert.ok(docker.wrapCommand('ls', workspace, 'linux').includes('docker run'));
 
-    env.set('OMNI_CONTAINER_BIN', 'nerdctl');
+    env.set('ATTESTKERN_CONTAINER_BIN', 'nerdctl');
     const configured = new ContainerSandbox({ workspaceRoot: workspace, available: true });
     assert.ok(configured.wrapCommand('ls', workspace, 'linux').includes('nerdctl run'));
 
-    env.set('OMNI_CONTAINER_BIN', undefined);
+    env.set('ATTESTKERN_CONTAINER_BIN', undefined);
     env.set('PATH', `${binDir}${process.platform === 'win32' ? ';' : ':'}`);
     const trailingSeparator = new ContainerSandbox({ workspaceRoot: workspace, available: true });
     assert.ok(trailingSeparator.wrapCommand('ls', workspace, 'linux').includes('docker run'));
@@ -280,7 +280,7 @@ test('镜像与运行时解析：环境变量优先，其次 PATH 上的 docker 
 test('运行时解析：PATH 缺失时按空目录表处理，兜底 docker', () => {
   const workspace = workspaces.create('container-no-path');
   env.set('PATH', undefined);
-  env.set('OMNI_CONTAINER_BIN', undefined);
+  env.set('ATTESTKERN_CONTAINER_BIN', undefined);
   const sandbox = new ContainerSandbox({ workspaceRoot: workspace, available: true });
   assert.ok(sandbox.wrapCommand('ls', workspace, 'linux').includes('docker run'));
 });
@@ -290,7 +290,7 @@ test('运行时解析：Windows 后缀表能命中 podman.cmd，不回落 docker
   const binDir = workspaces.create('container-win-bin');
   writeFileSync(join(binDir, 'podman.cmd'), '');
   env.set('PATH', binDir);
-  env.set('OMNI_CONTAINER_BIN', undefined);
+  env.set('ATTESTKERN_CONTAINER_BIN', undefined);
   const restorePlatform = ProcessPlatform.override('win32');
   try {
     const sandbox = new ContainerSandbox({ workspaceRoot: workspace, available: true });

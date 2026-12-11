@@ -129,7 +129,7 @@ export class LongTaskRunCli {
       console.error('[long-tasks] --timeout-scale 需要正数');
       return 2;
     }
-    process.env.OMNI_LONG_HORIZON = '0'; // 单回合短任务：跨回合状态件不参与评测（实测占 20-30% 预算）。
+    process.env.ATTESTKERN_LONG_HORIZON = '0'; // 单回合短任务：跨回合状态件不参与评测（实测占 20-30% 预算）。
     const kernel = await importDist('index.js');
     const { LongTaskCatalog } = await importDist('kernel/eval/longTaskCatalog.js');
     const { LongTaskAgentRunner } = await importDist('kernel/eval/longTaskAgentRunner.js');
@@ -172,7 +172,7 @@ export class LongTaskRunCli {
       console.error('[long-tasks] 真实模型评测需要 Linux 和可用的 Docker/Podman 隔离');
       return 2;
     }
-    const rootDir = mkdtempSync(join(tmpdir(), 'omni-long-task-run-'));
+    const rootDir = mkdtempSync(join(tmpdir(), 'attestkern-long-task-run-'));
     const started = performance.now();
     try {
       const report = await LongTaskAgentRunner.run({
@@ -205,7 +205,7 @@ export class LongTaskRunCli {
           )
         : undefined;
       const receipt = {
-        schema: 'omni-long-task-run/v1',
+        schema: 'attestkern-long-task-run/v1',
         meta: {
           generatedAt: new Date().toISOString(),
           provider: spec.provider,

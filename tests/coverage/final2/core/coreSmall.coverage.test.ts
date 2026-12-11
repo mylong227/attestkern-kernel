@@ -84,7 +84,7 @@ test('WorkflowMemoryRecorder.capture：缺 name 的 tool_call 跳过，步骤不
 });
 
 test('PreCompletionChecklist：exitCode 为 null 时回灌 exit=null 文案', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-200a-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-200a-'));
   try {
     const protocol = new LongHorizonProtocol({
       workspaceRoot: root,

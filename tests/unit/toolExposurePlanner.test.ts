@@ -86,8 +86,8 @@ test('ToolExposurePlanner：BM25 检索把类别未覆盖的工具捞回可见�
   assert.deepEqual(again.visible, plan.visible);
 });
 
-test('ToolExposurePlanner：OMNI_TOOL_EXPOSURE 只认显式 off', () => {
+test('ToolExposurePlanner：ATTESTKERN_TOOL_EXPOSURE 只认显式 off', () => {
   assert.equal(ToolExposurePlanner.modeFromEnv({}), 'plan');
-  assert.equal(ToolExposurePlanner.modeFromEnv({ OMNI_TOOL_EXPOSURE: ' OFF ' }), 'off');
-  assert.equal(ToolExposurePlanner.modeFromEnv({ OMNI_TOOL_EXPOSURE: 'plan' }), 'plan');
+  assert.equal(ToolExposurePlanner.modeFromEnv({ ATTESTKERN_TOOL_EXPOSURE: ' OFF ' }), 'off');
+  assert.equal(ToolExposurePlanner.modeFromEnv({ ATTESTKERN_TOOL_EXPOSURE: 'plan' }), 'plan');
 });

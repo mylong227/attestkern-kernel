@@ -45,7 +45,7 @@ const makeLedger = (): {
   readonly ledger: HashChainPromotionLedger;
   readonly service: PromotionHistoryService;
 } => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-gov-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-gov-'));
   const ledger = new HashChainPromotionLedger({
     dir,
     now: () => '2026-10-04T00:00:00.000Z',

@@ -2,7 +2,7 @@ import type { Worker } from './worker.ts';
 
 /**
  * @beta
- * worker 注册表端口：配置面（`ports/config/omniHarnessConfig.ts`）只需"能登记/取用/点名 worker"，
+ * worker 注册表端口：配置面（`ports/config/attestConfig.ts`）只需"能登记/取用/点名 worker"，
  * 不需要实现类。
  *
  * 2026-10-11：原先配置面字段直接用实现类 `WorkerRegistry`（`ports→实现层` 禁边）。本接口列的是

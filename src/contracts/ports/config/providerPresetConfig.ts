@@ -4,7 +4,7 @@ import type { ProviderAdapterId } from '../model/modelAdapterId.ts';
  * 单个大模型厂商预设（配置文件形态，与随包发布的 `defaults/providers.json` 记录**同形**）。
  *
  * 为什么放进配置层：该结构既是**内建目录的数据形状**（由 `defaults/providers.json` 供给），
- * 也是**用户覆盖的形状**（`omniharness.json` 的 `providerPresets`），二者必须同源，
+ * 也是**用户覆盖的形状**（`attestkern.json` 的 `providerPresets`），二者必须同源，
  * 否则「改数据」与「改配置」会出现两套字段口径。
  *
  * 已从 `config/configFile.ts` 外迁到 ports/config：原文件退化为纯再导出桶，调用点零改动。

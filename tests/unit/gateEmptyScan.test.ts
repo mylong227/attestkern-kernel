@@ -22,7 +22,7 @@ afterEach(() => {
 
 /** 建一个最小项目根（空 src + 可选目录）。 */
 const fixture = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-gate-empty-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-gate-empty-'));
   dirs.push(dir);
   mkdirSync(join(dir, 'src'), { recursive: true });
   mkdirSync(join(dir, 'scripts'), { recursive: true });

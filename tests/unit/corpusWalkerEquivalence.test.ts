@@ -54,7 +54,7 @@ interface Fixture {
  * @returns 根目录与链接创建结果。
  */
 const buildTree = (): Fixture => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-walk-equiv-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-walk-equiv-'));
   for (const [rel, text] of Object.entries(FILES)) {
     const absolute = join(root, rel);
     mkdirSync(dirname(absolute), { recursive: true });

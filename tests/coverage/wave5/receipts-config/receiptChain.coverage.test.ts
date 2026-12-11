@@ -11,7 +11,7 @@
  *  - 导出：内存克隆、空链、存档条数一致、链尾哈希被改写即拒导出；
  *  - 摘要与签名摘要（未注入 signer 时 fail-closed）。
  *
- * 临时目录前缀 `omni-cov-s-`。
+ * 临时目录前缀 `attestkern-cov-s-`。
  */
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
@@ -31,7 +31,7 @@ const FIXED_NOW = '2026-12-06T00:00:00.000Z';
 /** 临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];
 const workspace = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-s-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-s-'));
   dirs.push(dir);
   return dir;
 };

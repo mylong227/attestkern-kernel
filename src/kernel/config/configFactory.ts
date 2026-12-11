@@ -1,4 +1,4 @@
-import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import { CompositeLiveView } from '../adapters/live/compositeLiveView.ts';
 import { ConsoleLiveView } from '../adapters/live/consoleLiveView.ts';
 import { SessionAttachmentSpiller } from '../adapters/storage/sessionAttachmentSpiller.ts';
@@ -24,7 +24,7 @@ import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { SkillStackAssembler } from './skillStackAssembler.ts';
 
 export type { DecisionEngineConfig } from '../../contracts/ports/config/decisionEngineConfig.ts';
-export type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+export type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 export type { SelfVerifyConfig } from '../../contracts/ports/config/selfVerifyConfig.ts';
 export type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 export type { ResolvedConfig };
@@ -45,7 +45,7 @@ export class ConfigFactory {
    * @param partial 未解析的运行配置（用户注入优先，缺省落内置实现）。
    * @returns 全部端口已填默认实现的 `ResolvedConfig`。
    */
-  public static build(partial: OmniHarnessConfig): ResolvedConfig {
+  public static build(partial: AttestConfig): ResolvedConfig {
     if (partial.ssrfPolicy?.networkEgress !== undefined || KernelEnv.raw(ENV.egressProxy) === '1') {
       partial = { ...partial, ssrfPolicy: { ...partial.ssrfPolicy, networkEgress: { allowedHosts: EgressPolicy.list(KernelEnv.raw(ENV.egressAllowHosts)), ...partial.ssrfPolicy?.networkEgress } } };
     }
@@ -142,8 +142,8 @@ export class ConfigFactory {
       // 这些段此前各自被漏透传过（`media` / `a2a` / `decisionEngine` 都真出过事），故显式成组。
       ...ConfigFactory.passthroughSections(partial),
       tools: toolStack.tools,
-      // (P4) 提示注入护栏开关：此前该字段只在 `OmniHarnessConfig` 上**声明**却**未被本
-      // 装配字面量透传**；而 `ResolvedConfig extends OmniHarnessConfig` 且该字段可选 ⇒ TS 不报错、
+      // (P4) 提示注入护栏开关：此前该字段只在 `AttestConfig` 上**声明**却**未被本
+      // 装配字面量透传**；而 `ResolvedConfig extends AttestConfig` 且该字段可选 ⇒ TS 不报错、
       // 值被静默丢弃 ⇒ 护栏在生产路径上**永不可达**（第九处「声明未接线」）。
       // (D1/D2) 生效模式三态：布尔**原样透传**；**字符串必须过白名单校验**：未知取值在此抛错，
       // 而不是静默回落成 off——与「安全相关枚举必须显式校验」同一纪律。
@@ -190,7 +190,7 @@ export class ConfigFactory {
    * @param partial 未解析配置。
    * @returns 可展开进 ResolvedConfig 的分段 partial。
    */
-  private static contextFlags(partial: OmniHarnessConfig): Partial<ResolvedConfig> {
+  private static contextFlags(partial: AttestConfig): Partial<ResolvedConfig> {
     return {
       compactionMaxTokens: partial.compactionMaxTokens,
       compactionKeepRecent: partial.compactionKeepRecent,
@@ -204,7 +204,7 @@ export class ConfigFactory {
       // 语义嵌入端口：semanticRecall 段（或 env 别名）请求才构造（见 buildEmbeddingPort；L5 预热默认关）。
       embedding: EmbeddingStackAssembly.buildEmbeddingPort(partial.semanticRecall),
       evolution: partial.evolution,
-      // (U4) RLVR 进化闭环：该字段曾被本装配字面量**漏透传**（只在 `OmniHarnessConfig` 上声明），
+      // (U4) RLVR 进化闭环：该字段曾被本装配字面量**漏透传**（只在 `AttestConfig` 上声明），
       // 调用方设了 `evolutionRlvr` 也被静默丢弃 ⇒「默认关、端到端未开」的机械根因；此处显式透传。
       evolutionRlvr: partial.evolutionRlvr,
       ssrfPolicy: partial.ssrfPolicy, // 配置化 SSRF 策略表（消费方：组合根 A2A / CLI 出站守卫）
@@ -216,7 +216,7 @@ export class ConfigFactory {
    *
    * ## 为什么必须在装配字面量里出现
    *
-   * `build` 返回的是**逐字段列举**的字面量，而 `ResolvedConfig extends OmniHarnessConfig`
+   * `build` 返回的是**逐字段列举**的字面量，而 `ResolvedConfig extends AttestConfig`
    * 且这些字段都是**可选**的 ⇒ 漏写不报错、值被静默丢弃，消费方读到的恒为 `undefined`。
    * 本仓已有多次同型事故：`a2a`（`runtime` 的 `a2a?.enabled` 恒不可达）、`evolutionRlvr`、
    * `promptInjectionGuard`，以及 2026-10 的 `decisionEngine`（见
@@ -237,11 +237,11 @@ export class ConfigFactory {
    * @param partial 未解析的运行配置。
    * @returns 需原样透传的段（缺省即 `undefined`，不构造任何运行时件 = 零行为变更）。
    */
-  private static passthroughSections(partial: OmniHarnessConfig): Partial<OmniHarnessConfig> {
+  private static passthroughSections(partial: AttestConfig): Partial<AttestConfig> {
     return {
       // (F3 RBAC-lite) 角色门禁：显式透传（漏了即「配置写了却没人读」——本片判据抓到的就是它）。
       rbac: partial.rbac,
-      // (U6 A2A) 此前该字段只在 `OmniHarnessConfig` 上声明、未被装配字面量透传，导致 `runtime` 的
+      // (U6 A2A) 此前该字段只在 `AttestConfig` 上声明、未被装配字面量透传，导致 `runtime` 的
       // `if (config.a2a?.enabled === true)` 恒不可达 ⇒ A2A 生产路径整体不可用（U6 回环实测脚本直接
       // import a2a 模块、绕过了装配层，故长期未暴露）。
       // （Laya 战略线）决策引擎：2026-10 实测的原始缺陷之一就是「引擎恒不构造且无告警」。
@@ -284,13 +284,13 @@ export class ConfigFactory {
    * @returns 注入护栏相关配置片段（展开到 `build` 返回字面量）。
    */
   private static buildInjectionGuard(
-    partial: OmniHarnessConfig,
+    partial: AttestConfig,
   ): Pick<
-    OmniHarnessConfig,
+    AttestConfig,
     'promptInjectionGuard' | 'promptInjectionGuardWeakPolicy' | 'promptInjectionGuardThresholds'
   > {
     return {
-      // (P4) 提示注入护栏开关：此前该字段只在 `OmniHarnessConfig` 上**声明**却**未被本装配字面量透传**，
+      // (P4) 提示注入护栏开关：此前该字段只在 `AttestConfig` 上**声明**却**未被本装配字面量透传**，
       // 导致 `agent` 读到的恒为 `undefined`（第九处「声明未接线」）。此处显式透传；缺省 `undefined` = 默认关。
       promptInjectionGuard:
         typeof partial.promptInjectionGuard === 'string'
@@ -309,7 +309,7 @@ export class ConfigFactory {
    * @returns 外置器；非 JSONL 存储或没有 location 时为 undefined。
    */
   private static buildAttachmentSpiller(
-    partial: OmniHarnessConfig,
+    partial: AttestConfig,
   ): SessionAttachmentSpiller | undefined {
     if (partial.storage?.name !== 'jsonl' || partial.storage.location === undefined) {
       return undefined;

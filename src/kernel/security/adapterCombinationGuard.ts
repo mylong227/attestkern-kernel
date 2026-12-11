@@ -1,6 +1,6 @@
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * 装配期裁决「放权审批 × 非隔离沙箱」：该组合下 shell/写文件类工具的实质门禁同时消失，
@@ -43,7 +43,7 @@ export class AdapterCombinationGuard {
       return;
     }
     const permissive = AdapterCombinationGuard.permissiveNameOf(approvals, 0, source) ?? approvals.name;
-    throw new OmniError(
+    throw new AttestError(
       ErrorCode.CONFIG_ERROR,
       `安全组合拒绝（${source}）：approvals='${permissive}' 对一切请求放行` +
         `（端口名 '${approvals.name}'${permissive === approvals.name ? '' : ' 是包装层，内层放行'}），` +
@@ -88,7 +88,7 @@ export class AdapterCombinationGuard {
       return approvals.name;
     }
     if (depth >= AdapterCombinationGuard.MAX_DECORATOR_DEPTH) {
-      throw new OmniError(
+      throw new AttestError(
         ErrorCode.CONFIG_ERROR,
         `审批端口装饰链超过 ${String(AdapterCombinationGuard.MAX_DECORATOR_DEPTH)} 层（${source}）：` +
           `无法判定内层是否为放权审批，按 fail-closed 拒绝装配——请减少审批包装层数（缓存/校准最多两层）`,

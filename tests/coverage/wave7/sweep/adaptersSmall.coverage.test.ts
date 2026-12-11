@@ -1,5 +1,5 @@
 /**
- * wave7 清扫 · 适配器小件一批（全部注入桩，只在 omni-cov-z- 临时目录里落盘）：
+ * wave7 清扫 · 适配器小件一批（全部注入桩，只在 attestkern-cov-z- 临时目录里落盘）：
  *
  * - `CommandGlob`：`*` / `?` 通配与正则元字符转义、空模式 fail-closed；
  * - `ShellChildEnv`：`NODE_OPTIONS` 代理 shim 清理（含悬空 `--require` 连坐）与子进程白名单继承；
@@ -27,7 +27,7 @@ import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-z-small-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-z-small-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -71,14 +71,14 @@ test('ShellChildEnv：剔除代理 shim 模块，连坐悬空 --require，白名
     {
       PATH: 'C:\\bin',
       TEMP: 'C:\\temp',
-      OMNI_API_KEY: 'secret-should-not-leak',
+      ATTESTKERN_API_KEY: 'secret-should-not-leak',
       NODE_OPTIONS: '--max-old-space-size=512 --require node-language-shim.cjs -r node-safe-delete --enable-source-maps',
     },
     () => ShellChildEnv.clean(),
   );
   assert.equal(env.PATH, 'C:\\bin', '白名单变量保留');
   assert.equal(env.TEMP, 'C:\\temp');
-  assert.equal(env.OMNI_API_KEY, undefined, '宿主密钥不进子进程');
+  assert.equal(env.ATTESTKERN_API_KEY, undefined, '宿主密钥不进子进程');
   assert.equal(env.NODE_OPTIONS, '--max-old-space-size=512 --enable-source-maps', 'shim 与悬空 require 都被剔除');
 
   const inline = KernelEnv.withSnapshot(

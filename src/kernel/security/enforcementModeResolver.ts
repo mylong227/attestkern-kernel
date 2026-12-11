@@ -22,7 +22,7 @@
  */
 
 import type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 export type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
 
@@ -46,7 +46,7 @@ export class EnforcementModeResolver {
     if (value === true) return 'enforce';
     if (value === false || value === undefined) return 'off';
     if (value === 'off' || value === 'shadow' || value === 'enforce') return value;
-    throw new OmniError(ErrorCode.CONFIG_ERROR, 
+    throw new AttestError(ErrorCode.CONFIG_ERROR, 
       `未知的生效模式: '${String(value)}'（合法值：${String(EnforcementModeResolver.MODES.join(' | '))}）`,
     );
   }

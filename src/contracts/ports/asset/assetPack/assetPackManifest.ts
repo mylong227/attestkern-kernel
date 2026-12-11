@@ -8,8 +8,8 @@ import type { PackPublisher } from "./packPublisher.ts";
  * 两者容器同为 zip，读取方按清单名分派（`assetPackCodec` 对缺清单/错清单显式报错，不猜）。
  */
 export interface AssetPackManifest {
-  /** 格式标识（恒 `omniharness-asset-pack`）。 */
-  readonly format: 'omniharness-asset-pack';
+  /** 格式标识（恒 `attestkern-asset-pack`）。 */
+  readonly format: 'attestkern-asset-pack';
   /** 清单版本（当前唯一合法值 1）。 */
   readonly version: 1;
   /** 包名（人类可读；进台账与报告）。 */

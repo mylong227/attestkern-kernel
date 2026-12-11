@@ -25,9 +25,9 @@ import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/p
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
-const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-dual-channel-'));
+const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-dual-channel-'));
 
 const stubModel = (calls: readonly { id: string; name: string; arguments: Record<string, unknown> }[]): ModelPort => {
   let count = 0;

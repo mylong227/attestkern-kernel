@@ -209,7 +209,7 @@ class RouteTaskPool {
   public static build(): RouteTask[] {
     const definitions: Array<Omit<RouteTask, 'id'>> = [
       { category: 'code', role: 'coder', prompt: '用一行 Python 表达式求 2 的 10 次方，只输出十进制结果。', expect: '1024' },
-      { category: 'code', role: 'coder', prompt: "Python 表达式 len('omniharness') 的值是多少？只输出数字。", expect: '11' },
+      { category: 'code', role: 'coder', prompt: "Python 表达式 len('attestkern') 的值是多少？只输出数字。", expect: '11' },
       { category: 'code', role: 'coder', prompt: 'SQL 表 t 恰有三行，SELECT COUNT(*) FROM t 的结果是多少？只输出数字。', expect: '3' },
       { category: 'code', role: 'coder', prompt: 'JS 表达式 [1,2,3].reduce((a,b)=>a+b,0) 的结果是多少？只输出数字。', expect: '6' },
       { category: 'reason', role: 'reasoner', prompt: 'A 比 B 多 5 元，B 比 C 多 3 元，A 比 C 多多少元？只输出数字。', expect: '8' },
@@ -568,7 +568,7 @@ class RouteCompareCli {
     const bench = new RouteBench({ tasks, profiles });
     const rows = await bench.runAll();
     const receipt: RouteReceipt = {
-      schema: 'omni-route-compare/v1',
+      schema: 'attestkern-route-compare/v1',
       meta: {
         generatedAt: new Date().toISOString(),
         runMode: args.realConfig === undefined ? 'mock' : 'real',

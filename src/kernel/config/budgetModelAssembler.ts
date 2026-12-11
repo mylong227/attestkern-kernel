@@ -1,4 +1,4 @@
-import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import { CostBudget,DEFAULT_SOFT_RATIO } from '../adapters/model/costBudget.ts';
@@ -10,7 +10,7 @@ import { configBuilder } from './configBuilder.ts';
 import { ENV,KernelEnv } from './kernelEnv.ts';
 
 export class BudgetModelAssembler {
-public static assemble(partial: OmniHarnessConfig): {
+public static assemble(partial: AttestConfig): {
     readonly costBudget: CostBudget | undefined;
     readonly budgetDegrade: BudgetDegradeSignal | undefined;
     readonly model: ModelPort;
@@ -22,14 +22,14 @@ public static assemble(partial: OmniHarnessConfig): {
     const budgetDegrade: BudgetDegradeSignal | undefined =
       costBudget !== undefined ? new CostBudgetDegradeAdapter(costBudget) : undefined;
     const model = configBuilder.buildModel(partial, costBudget);
-    // VER-06：独立审查模型（2026-10-21）。`OMNI_REVIEW_MODEL` 命中 modelRouter entry 时
+    // VER-06：独立审查模型（2026-10-21）。`ATTESTKERN_REVIEW_MODEL` 命中 modelRouter entry 时
     // 单独构造一个 ModelPort，让 reviewer 与主模型**不同源**；未配置/未命中则返回 undefined，
     // Runtime 回退到主模型（仍保持干净上下文，只是不独立）。
     const reviewerModel = BudgetModelAssembler.buildReviewerModel(partial);
     return { costBudget, budgetDegrade, model, reviewerModel };
   }
 
-private static buildCostBudget(partial: OmniHarnessConfig): CostBudget | undefined {
+private static buildCostBudget(partial: AttestConfig): CostBudget | undefined {
     if (partial.costBudgetUsd === undefined || partial.costBudgetUsd <= 0) {
       return undefined;
     }
@@ -58,7 +58,7 @@ private static buildCostBudget(partial: OmniHarnessConfig): CostBudget | undefin
     );
   }
 
-private static buildReviewerModel(partial: OmniHarnessConfig): ModelPort | undefined {
+private static buildReviewerModel(partial: AttestConfig): ModelPort | undefined {
     const requested = KernelEnv.raw(ENV.reviewModel)?.trim();
     if (requested === undefined || requested === '') return undefined;
     const entry = partial.modelRouter?.entries.find((candidate) => candidate.model === requested);

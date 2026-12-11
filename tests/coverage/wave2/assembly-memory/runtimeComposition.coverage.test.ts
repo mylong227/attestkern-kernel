@@ -1,8 +1,8 @@
 /**
  * 覆盖补测：`composition/runtime.ts`（组合根：容器/门禁/进化/审查/释放器装配）。
  *
- * 用真实的 `ConfigFactory.build` 产出 ResolvedConfig（临时 `omni-cov-h-` 工作区 +
- * `KernelEnv.withSnapshot` 注入 `OMNI_HOME`），再按用例覆盖各条件装配分支。
+ * 用真实的 `ConfigFactory.build` 产出 ResolvedConfig（临时 `attestkern-cov-h-` 工作区 +
+ * `KernelEnv.withSnapshot` 注入 `ATTESTKERN_HOME`），再按用例覆盖各条件装配分支。
  * 不启动网络/子进程；进化路径只构造控制器，不跑训练循环。
  */
 import assert from 'node:assert/strict';
@@ -40,10 +40,10 @@ const emptyTools: ToolPort = {
 };
 
 const withTempWorkspace = <T>(run: (workspaceRoot: string) => T): T => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-cov-h-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-cov-h-'));
   try {
-    const omniHome = join(workspaceRoot, 'omni-home');
-    return KernelEnv.withSnapshot({ [ENV.home]: omniHome }, () => run(workspaceRoot));
+    const attestHome = join(workspaceRoot, 'attestkern-home');
+    return KernelEnv.withSnapshot({ [ENV.home]: attestHome }, () => run(workspaceRoot));
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
@@ -119,14 +119,14 @@ test('createRuntime：显式 supervisor / selfVerify / attachmentSpiller / nativ
   });
 });
 
-test('createRuntime：OMNI_REVIEW=off / 0 时关闭独立审查器', async () => {
+test('createRuntime：ATTESTKERN_REVIEW=off / 0 时关闭独立审查器', async () => {
   withTempWorkspace(async (workspaceRoot) => {
     const config = configOf(workspaceRoot);
     for (const value of ['off', '0']) {
       const runtime = await KernelEnv.withSnapshot({ [ENV.review]: value }, async () =>
         await Runtime.createRuntime(config),
       );
-      assert.equal(runtime.reviewer, undefined, `OMNI_REVIEW=${value} 应关闭审查器`);
+      assert.equal(runtime.reviewer, undefined, `ATTESTKERN_REVIEW=${value} 应关闭审查器`);
     }
   });
 });

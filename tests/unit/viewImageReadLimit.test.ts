@@ -13,7 +13,7 @@ import { test } from 'vitest';
 import { ViewImageTool } from '../../src/kernel/adapters/tool/media/viewImageTool.ts';
 
 test('超过读前上限的文件在 readFile 之前被拒绝', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-view-image-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-view-image-'));
   try {
     const target = join(root, 'huge.png');
     writeFileSync(target, '');

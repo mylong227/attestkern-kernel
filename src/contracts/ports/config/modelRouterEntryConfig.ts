@@ -27,7 +27,7 @@ export interface ModelRouterEntryConfig {
    * 显式密钥（最高优先于环境变量）。
    *
    * **不要写进可提交的配置文件**：宿主应在装配期从 `providerKeys` / 凭据保险库物化后
-   * 通过 `OmniHarnessConfig.modelRouter` 传入内存对象即可。
+   * 通过 `AttestConfig.modelRouter` 传入内存对象即可。
    */
   readonly apiKey?: string;
   /** 指定密钥环境变量名（缺省取适配器兜底在 `defaults/endpoints.json` 里声明的变量名）。 */

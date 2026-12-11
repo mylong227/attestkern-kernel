@@ -15,7 +15,7 @@ const MAX_READ_K = 50;
  *
  * 三个动作：
  *  - `write`：追加交接便签（进行到哪 / 下一步 / 已确认约束），落盘
- *    `<workspace>/.omniharness/scratchpad.json`，保留最近 50 条；
+ *    `<workspace>/.attestkern/scratchpad.json`，保留最近 50 条；
  *  - `read`：取最近 k 条（新在前）——上下文压缩 / 中断 / 换会话续跑后先读再干；
  *  - `clear`：清空开新任务。
  *

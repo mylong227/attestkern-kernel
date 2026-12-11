@@ -64,16 +64,16 @@ const stubLaunch = (handle: FakeHandle) =>
 
 test('isAllowed：未配置 = 放行；逗号白名单精确匹配；空项忽略', () => {
   assert.equal(McpConnector.isAllowed('a', {}), true);
-  assert.equal(McpConnector.isAllowed('a', { OMNI_MCP_ALLOWLIST: '   ' }), true);
-  assert.equal(McpConnector.isAllowed('a', { OMNI_MCP_ALLOWLIST: 'a, b ,,c' }), true);
-  assert.equal(McpConnector.isAllowed('b', { OMNI_MCP_ALLOWLIST: 'a, b ,,c' }), true);
-  assert.equal(McpConnector.isAllowed('z', { OMNI_MCP_ALLOWLIST: 'a,b' }), false);
+  assert.equal(McpConnector.isAllowed('a', { ATTESTKERN_MCP_ALLOWLIST: '   ' }), true);
+  assert.equal(McpConnector.isAllowed('a', { ATTESTKERN_MCP_ALLOWLIST: 'a, b ,,c' }), true);
+  assert.equal(McpConnector.isAllowed('b', { ATTESTKERN_MCP_ALLOWLIST: 'a, b ,,c' }), true);
+  assert.equal(McpConnector.isAllowed('z', { ATTESTKERN_MCP_ALLOWLIST: 'a,b' }), false);
 });
 
 test('connect：白名单拒绝 / 远端 url 拒绝 / 缺 command 拒绝', async () => {
   const launch = vi.spyOn(mcpStdioTransport, 'launch');
   const connector = new McpConnector();
-  vi.stubEnv('OMNI_MCP_ALLOWLIST', 'allowed');
+  vi.stubEnv('ATTESTKERN_MCP_ALLOWLIST', 'allowed');
   await assert.rejects(connector.connect({ name: 'other', command: 'node' }), /白名单/u);
   vi.unstubAllEnvs();
 
@@ -152,9 +152,9 @@ test('connect：握手彻底失败时关闭传输并抛出', async () => {
 test('connect：显式最新版可用，legacy 配置在启动前拒绝', async () => {
   const handle = new FakeHandle(); stubLaunch(handle);
   vi.spyOn(McpStatelessClient.prototype, 'initialize').mockResolvedValue(INFO);
-  vi.stubEnv('OMNI_MCP_PROTOCOL', '2026-07-28');
+  vi.stubEnv('ATTESTKERN_MCP_PROTOCOL', '2026-07-28');
   const connection = await new McpConnector().connect({ name: 'new', command: 'node' }); connection.close();
-  vi.stubEnv('OMNI_MCP_PROTOCOL', 'legacy');
+  vi.stubEnv('ATTESTKERN_MCP_PROTOCOL', 'legacy');
   await assert.rejects(new McpConnector().connect({ name: 'old', command: 'node' }), /不再支持/u);
 });
 
@@ -188,8 +188,8 @@ test('connect：进程失败先于握手时按失败处理并关闭传输', asyn
 });
 
 test('协议准入：仅最新版，auto/legacy/未知配置与旧服务版本均拒绝', () => {
-  for (const value of [undefined, '', '2026-07-28']) assert.equal(McpProtocolNegotiator.select(value === undefined ? {} : { OMNI_MCP_PROTOCOL: value }), 'stateless-v2');
-  for (const value of ['legacy', 'auto', 'unknown']) assert.throws(() => McpProtocolNegotiator.select({ OMNI_MCP_PROTOCOL: value }), /不再支持/u);
+  for (const value of [undefined, '', '2026-07-28']) assert.equal(McpProtocolNegotiator.select(value === undefined ? {} : { ATTESTKERN_MCP_PROTOCOL: value }), 'stateless-v2');
+  for (const value of ['legacy', 'auto', 'unknown']) assert.throws(() => McpProtocolNegotiator.select({ ATTESTKERN_MCP_PROTOCOL: value }), /不再支持/u);
   assert.equal(McpProtocolNegotiator.supports('2025-06-18'), false);
   assert.equal(McpProtocolNegotiator.supports('2026-07-28'), true);
   assert.equal(McpProtocolNegotiator.supports('1999-01-01'), false);

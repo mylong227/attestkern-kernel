@@ -1,5 +1,5 @@
 /**
- * OmniKernel 公开入口（唯一稳定面）。
+ * AttestKernel 公开入口（唯一稳定面）。
  *
  * 一句话：**可嵌入的 agent 内核：可审计、fail-closed、模型中立。**
  *
@@ -15,11 +15,11 @@ export * from './contracts/index.ts';
 export * from './kernel/index.ts';
 
 // M11 一次接入（2026-11-06）：宿主只 import 一个符号就能装配全部宿主侧能力。
-// 类型与更细的句柄经 `@omniharness/kernel/embed` 导出（顶层为省出符号位只放函数）。
-export { OmniKernel } from './kernel/bootstrap/omniKernel.ts';
+// 类型与更细的句柄经 `@attestkern/kernel/embed` 导出（顶层为省出符号位只放函数）。
+export { AttestKernel } from './kernel/bootstrap/attestKernel.ts';
 
-// M5 立信（回执链）：顶层只放最小运行时核心 + 核心类型（含 M11 `OmniKernel.create` 共 60/60）；
-// 完整面经 @omniharness/kernel/receipts。
+// M5 立信（回执链）：顶层只放最小运行时核心 + 核心类型（含 M11 `AttestKernel.create` 共 60/60）；
+// 完整面经 @attestkern/kernel/receipts。
 export { ReceiptChain } from './kernel/receipts/receiptChain.ts';
 export { AuditPacks } from './kernel/receipts/auditPack.ts';
 export { JoseReceiptSigner } from './kernel/receipts/anchors/joseSigner.ts';

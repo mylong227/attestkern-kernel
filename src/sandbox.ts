@@ -1,5 +1,5 @@
 /**
- * 沙箱子路径（`@omniharness/kernel/sandbox`，M6.3 通电——盘点 §7.1）。
+ * 沙箱子路径（`@attestkern/kernel/sandbox`，M6.3 通电——盘点 §7.1）。
  *
  * 为什么提升：OS 级隔离实现（内核写隔离 / Landlock / 容器 / unshare 等）此前
  * **不可达**（公开面只有 passthrough/policy），嵌入者拿不到；盘点判它们「能用、
@@ -7,7 +7,7 @@
  *
  * 承诺边界（如实，不越声称）：
  *  - `WindowsNativeSandbox`：写隔离由内核在 OS 层强制（工作区可写、越界写被拒），
- *    不依赖 shell 包装；需要 omni-cli 内核二进制。
+ *    不依赖 shell 包装；需要 attestkern-cli 内核二进制。
  *  - `LinuxLandlockSandbox`：进程级内核强制；probe() 四条件全过才可用。
  *  - `LinuxBwrapSandbox` / `LinuxUnshareSandbox` / `ContainerSandbox` 等命令包装类：
  *    裁决可用，且 **`shell` / `shell_interactive` 两条执行路径都经 `wrapCommand` 接线**

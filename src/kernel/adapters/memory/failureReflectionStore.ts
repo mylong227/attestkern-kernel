@@ -31,7 +31,7 @@ export class FailureReflectionStore implements FailureReflectionPort {
   public constructor(workspaceRoot: string, options: FailureReflectionStoreOptions = {}) {
     this.maxEntries = Math.max(1, Math.floor(options.maxEntries ?? 50));
     this.now = options.now ?? (() => new Date());
-    this.path = options.path ?? join(workspaceRoot, '.omniharness', 'failure-reflections.jsonl');
+    this.path = options.path ?? join(workspaceRoot, '.attestkern', 'failure-reflections.jsonl');
     this.log = new JsonlBoundedLog(this.path, this.maxEntries, FailureReflectionStore.isEntry);
   }
 

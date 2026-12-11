@@ -8,14 +8,14 @@
  * Node 运行时没有系统调用直通（不引依赖的前提下），`src/kernel/native/**` 的 N-API 内核也只暴露
  * JSON-RPC（`ping` / `tools.list` / `tool_call` 等），Rust 侧 `crates/**` 里**没有** landlock 实现。
  * 故唯一的「真机可达」路径是**外部 helper**：一个自己调 landlock 后 `exec` 目标命令的可执行文件，
- * 由 `OMNI_LANDLOCK_HELPER` 指向它。
+ * 由 `ATTESTKERN_LANDLOCK_HELPER` 指向它。
  *
  * ## 探测口径（缺一即 fail-closed，且原因必须可执行）
  *
  * 1. 平台必须是 Linux（其它平台无此 LSM）；
  * 2. 内核版本 ≥ 5.13（Landlock ABI 1 起）——据此推导支持的 ABI 等级；
  * 3. `/sys/kernel/security/landlock` 可读（说明 LSM 真的被启用）；
- * 4. `OMNI_LANDLOCK_HELPER` 指向一个**可执行**文件（否则我们没有任何执行路径）。
+ * 4. `ATTESTKERN_LANDLOCK_HELPER` 指向一个**可执行**文件（否则我们没有任何执行路径）。
  *
  * 前三条是「能力自述」的依据（进 {@link SandboxCapabilityTable}），第四条是「本后端是否可用」的判据。
  * 因此**内核支持但没有 helper 时，本后端依然 fail-closed**——承认做不到，比假装隔离安全得多。
@@ -33,7 +33,7 @@ export type { LandlockProbeReport } from "./linuxLandlockSandbox/landlockProbeRe
 import type { LandlockProbeInput } from "./linuxLandlockSandbox/landlockProbeInput.ts";
 
 import type { LandlockProbeParts } from "./linuxLandlockSandbox/landlockProbeParts.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * Linux Landlock 后端（严格探测；探测不过即 fail-closed，不冒充 bwrap/unshare）。
@@ -43,7 +43,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
   public static readonly SECURITY_FS_PATH = '/sys/kernel/security/landlock';
 
   /** helper 环境变量名。 */
-  public static readonly HELPER_ENV = 'OMNI_LANDLOCK_HELPER';
+  public static readonly HELPER_ENV = 'ATTESTKERN_LANDLOCK_HELPER';
 
   /** Landlock 最低内核版本（5.13 引入 ABI 1）。 */
   public static readonly MIN_KERNEL_MAJOR = 5;
@@ -160,7 +160,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
   public wrapCommand(command: string, cwd: string): string {
     const argv = this.dryRun('/bin/sh', ['-c', command], cwd);
     if (argv.length === 0) {
-      throw new OmniError(ErrorCode.NOT_READY, `landlock helper 不可用，拒绝执行（fail-closed）`);
+      throw new AttestError(ErrorCode.NOT_READY, `landlock helper 不可用，拒绝执行（fail-closed）`);
     }
     return PosixShell.command(argv);
   }
@@ -268,7 +268,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
   }
 
   /**
-   * 默认 helper 路径：读 `OMNI_LANDLOCK_HELPER`（空串视为未配置）。
+   * 默认 helper 路径：读 `ATTESTKERN_LANDLOCK_HELPER`（空串视为未配置）。
    *
    * @returns 绝对路径或 null。
    */

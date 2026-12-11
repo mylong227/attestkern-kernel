@@ -8,11 +8,11 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { KernelSentinel } from '../../src/kernel/bootstrap/kernelSentinel.ts';
-import { OmniKernel } from '../../src/index.ts';
+import { AttestKernel } from '../../src/index.ts';
 
 test('KernelSentinel：未配置能力如实 absent（receipts/telemetry/plugins），sandbox/sessions 恒 ok', async () => {
-  const kernel = await OmniKernel.create({
-    workspaceRoot: await mkdtemp(join(tmpdir(), 'omni-sentinel-')),
+  const kernel = await AttestKernel.create({
+    workspaceRoot: await mkdtemp(join(tmpdir(), 'attestkern-sentinel-')),
     receipts: false,
   });
   try {
@@ -32,7 +32,7 @@ test('KernelSentinel：未配置能力如实 absent（receipts/telemetry/plugins
 });
 
 test('KernelSentinel：遥测链破损 ⇒ degraded + TELEMETRY_CHAIN_BROKEN（不静默）', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-sentinel-telemetry-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-sentinel-telemetry-'));
   const logPath = join(root, 'runtime-telemetry.log');
   // 写两条带链记录，然后撕掉最后两字节（模拟掉电半截写入——哨兵验证必须报 degraded）。
   const { JsonlRuntimeTelemetry } = await import('../../src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts');
@@ -43,7 +43,7 @@ test('KernelSentinel：遥测链破损 ⇒ degraded + TELEMETRY_CHAIN_BROKEN（�
   await writeFile(logPath, raw.slice(0, -2), 'utf8');
   // 直接构造哨兵：注入一个 verify 会红的遥测端口。
   const brokenTelemetry = new JsonlRuntimeTelemetry({ path: logPath });
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: root,
     config: { runtimeTelemetry: brokenTelemetry } as never,
   });

@@ -28,7 +28,7 @@ export class ContextAssembler {
 
   /**
    * 待 flush 的 assistant 工具调用（跨事件累积）。
-   * OmniHarness 把「模型返回 tool_calls」与「工具执行结果」记录为分离事件，
+   * AttestKernel 把「模型返回 tool_calls」与「工具执行结果」记录为分离事件，
    * 但 OpenAI 多轮要求二者合并为 assistant(tool_calls) + tool(tool_call_id) 的配对序列，
    * 故在投影时累积 tool_call 事件，遇 tool_result 时 flush 出配对消息。
    */
@@ -175,9 +175,9 @@ export class ContextAssembler {
         const content = this.contentOf(event);
         // 压缩游标是**内部记账**（供 `StepContextBuilder.restoreCompactionState` 崩溃恢复），
         // 不是给模型的内容：投影时剔除。不剔除的实害有两层——模型每步多读一份与摘要正文
-        // 重复的副本（游标正文就是全文摘要），并读到 `OMNI_COMPACTION_V1 upTo=… hash=…`
+        // 重复的副本（游标正文就是全文摘要），并读到 `ATTESTKERN_COMPACTION_V1 upTo=… hash=…`
         // 这类内部标记（纯噪声 + 暴露内部实现）。事件本身仍留在日志里，恢复逻辑不受影响。
-        // 检索供给审计（M60 `OMNI_RETRIEVAL_V1`）同理：机读留证，不进模型上下文。
+        // 检索供给审计（M60 `ATTESTKERN_RETRIEVAL_V1`）同理：机读留证，不进模型上下文。
         if (!content.startsWith(COMPACTION_MARKER) && !content.startsWith(RETRIEVAL_SUPPLY_MARKER)) {
           messages.push({ role: 'system', content });
         }

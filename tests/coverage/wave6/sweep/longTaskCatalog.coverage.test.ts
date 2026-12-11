@@ -9,7 +9,7 @@
  *  - `LongTaskSessionUsage`：坏行/非 model 行/非数值 usage 跳过，缺失文件与目录读回 0；
  *  - `LongTaskTranscripts`：目录创建与 1 基运行序号文件名。
  *
- * 仅使用 `omni-cov-w-` 临时目录，不调模型、不触网。
+ * 仅使用 `attestkern-cov-w-` 临时目录，不调模型、不触网。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ const roots: string[] = [];
 
 /** 新建独立临时根。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-w-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-w-'));
   roots.push(root);
   return root;
 };
@@ -239,9 +239,9 @@ test('LongTaskRunPlan.parseArgs：未知旗标 / 缺值 / 范围与 only 空项�
 });
 
 test('LongTaskRunPlan.skipReason / dryRunReport：无 key 显式 skip，有 key 放行', () => {
-  assert.match(LongTaskRunPlan.skipReason({}) ?? '', /OMNIHARNESS_API_KEY 未设置/u);
-  assert.match(LongTaskRunPlan.skipReason({ OMNIHARNESS_API_KEY: '   ' }) ?? '', /未设置/u);
-  assert.equal(LongTaskRunPlan.skipReason({ OMNIHARNESS_API_KEY: 'sk-x' }), undefined);
+  assert.match(LongTaskRunPlan.skipReason({}) ?? '', /ATTESTKERN_API_KEY 未设置/u);
+  assert.match(LongTaskRunPlan.skipReason({ ATTESTKERN_API_KEY: '   ' }) ?? '', /未设置/u);
+  assert.equal(LongTaskRunPlan.skipReason({ ATTESTKERN_API_KEY: 'sk-x' }), undefined);
 
   const withoutModel = LongTaskRunPlan.dryRunReport(
     LongTaskRunPlan.parseArgs(['--dry-run'], { tasksDir: 'd' }),

@@ -39,7 +39,7 @@ const runCli = (args: readonly string[]): { code: number; stderr: string; stdout
 };
 
 test('verifyBundle CLI：合法审计包 exit 0；路径穿越分片 exit 2；坏 JSON exit 2', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-verify-bundle-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-verify-bundle-'));
   try {
     const chain = new ReceiptChain({ issuerId: 'cli-issuer' });
     const events: SessionEvent[] = [

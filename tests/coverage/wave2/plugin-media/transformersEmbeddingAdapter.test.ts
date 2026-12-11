@@ -201,10 +201,10 @@ test('normalizeRemoteHost：空/空白 → undefined；缺尾斜杠补齐；已�
   );
 });
 
-test('resolveRemoteHostFromEnv：OMNI 优先、HF 回落、皆空 undefined', () => {
+test('resolveRemoteHostFromEnv：ATTESTKERN 优先、HF 回落、皆空 undefined', () => {
   assert.equal(
     TransformersEmbeddingAdapter.resolveRemoteHostFromEnv({
-      OMNI_HF_ENDPOINT: 'https://a.example',
+      ATTESTKERN_HF_ENDPOINT: 'https://a.example',
       HF_ENDPOINT: 'https://b.example',
     }),
     'https://a.example/',
@@ -217,8 +217,8 @@ test('resolveRemoteHostFromEnv：OMNI 优先、HF 回落、皆空 undefined', ()
 });
 
 test('shouldPreloadEmbedding：仅显式 "1" 为 true', () => {
-  assert.equal(TransformersEmbeddingAdapter.shouldPreloadEmbedding({ OMNI_EMBED_PRELOAD: '1' }), true);
-  assert.equal(TransformersEmbeddingAdapter.shouldPreloadEmbedding({ OMNI_EMBED_PRELOAD: '0' }), false);
+  assert.equal(TransformersEmbeddingAdapter.shouldPreloadEmbedding({ ATTESTKERN_EMBED_PRELOAD: '1' }), true);
+  assert.equal(TransformersEmbeddingAdapter.shouldPreloadEmbedding({ ATTESTKERN_EMBED_PRELOAD: '0' }), false);
   assert.equal(TransformersEmbeddingAdapter.shouldPreloadEmbedding({}), false);
 });
 

@@ -34,11 +34,11 @@
 | # | 门禁 | 拒绝条件 | 缺省与配置开关 | 实现 |
 | --- | --- | --- | --- | --- |
 | 1 | 监督否决 | `supervisor.intercept(name)` 返回理由 | 组合根缺省构造 `SupervisorKernel({ hazardousTools: MUTATING_TOOLS })`；`nominal` / `degraded` 不拦，`safe` 拦危险工具，`locked` 全拦；可用 `supervisor` 端口替换 | `src/kernel/core/toolGate.ts`、`src/kernel/supervisor/supervisorKernel.ts` |
-| 2 | 意图策略 | `intent.allow === false` | 缺省 `shadow`：只记录高风险，不改变行为；`OMNI_INTENT_POLICY=enforce` 才拒绝；未知取值回落 `shadow`，不回落 `enforce` | `src/kernel/security/toolIntentPolicy.ts` |
+| 2 | 意图策略 | `intent.allow === false` | 缺省 `shadow`：只记录高风险，不改变行为；`ATTESTKERN_INTENT_POLICY=enforce` 才拒绝；未知取值回落 `shadow`，不回落 `enforce` | `src/kernel/security/toolIntentPolicy.ts` |
 | 3 | 角色 | 未知角色、未登记工具、显式 deny、写类被禁、不在 allowlist | 缺省不启用（`rolePolicy` 与 `role` 任一缺失即跳过）；`rbac.enabled` 时注入 `RbacPolicy`；拒绝时审批端口零调用 | `src/kernel/security/rbacPolicy.ts` |
 | 4 | 计划 | `planMode && MUTATING_TOOLS.has(name)` 且计划端口缺失、无计划、状态非 `approved` | 缺省 `planMode=false`；**计划模式但未接计划端口时写类工具一律拒绝** | `src/kernel/core/toolGate.ts` |
 | 5 | 审批 | 审批端口返回 `deny` | 缺省 `DenyApproval`（全拒）；策略拒绝**不升级** | `src/kernel/config/configBuilder.ts`、`src/kernel/adapters/approval/*` |
-| 6 | 沙箱 | 任一目标动作的 `sandbox.check()` 返回不允许 | 缺省由 `probeDefaultSandbox()` 探测；探测失败回落 `PolicySandbox` 并告警，`OMNI_SANDBOX_STRICT=1` 时改为启动失败 | `src/kernel/config/corePortsAssembler.ts`、`src/kernel/adapters/sandbox/*` |
+| 6 | 沙箱 | 任一目标动作的 `sandbox.check()` 返回不允许 | 缺省由 `probeDefaultSandbox()` 探测；探测失败回落 `PolicySandbox` 并告警，`ATTESTKERN_SANDBOX_STRICT=1` 时改为启动失败 | `src/kernel/config/corePortsAssembler.ts`、`src/kernel/adapters/sandbox/*` |
 | 7 | 提权复核 | 升级裁决不为 `escalate`，或提权沙箱仍拒绝 | 缺省 `DenyEscalation` + `FAIL_CLOSED_ELEVATED_SANDBOX`（恒拒）；只在**沙箱拒绝**后咨询，审批拒绝不进入本步 | `src/kernel/adapters/escalation/denyEscalation.ts`、`src/kernel/core/toolGate.ts` |
 
 补充语义：
@@ -82,22 +82,22 @@
 | `policy` / `PolicySandbox` | 进程内危险命令黑名单 + 工作区路径白名单 | **不是隔离**；绕过黑名单的命令仍可在宿主执行 |
 | `restricted` / `RestrictedSandbox` | 在 `policy` 上增加网络外联、提权、持久化、权限篡改、资源破坏规则 | 仍是策略层；命中规则才拒绝 |
 | `passthrough` | 全部允许 | 只用于演示/测试；生产禁用 |
-| `landlock` / `LinuxLandlockSandbox` | Linux 内核 LSM 路径 ACL，经 `OMNI_LANDLOCK_HELPER` 指向的外部 helper 施加；`check` 对写路径限工作区 | 探测四条件缺一即整后端拒绝：Linux、内核 ≥ 5.13（ABI 推导）、`/sys/kernel/security/landlock` 可读、helper 可执行；不做命令黑名单，网络约束不由它承诺 |
+| `landlock` / `LinuxLandlockSandbox` | Linux 内核 LSM 路径 ACL，经 `ATTESTKERN_LANDLOCK_HELPER` 指向的外部 helper 施加；`check` 对写路径限工作区 | 探测四条件缺一即整后端拒绝：Linux、内核 ≥ 5.13（ABI 推导）、`/sys/kernel/security/landlock` 可读、helper 可执行；不做命令黑名单，网络约束不由它承诺 |
 | `seatbelt` / `MacOsSeatbeltSandbox` | macOS `sandbox-exec` + 每命令唯一 SBPL profile：`deny default`、读全盘、读写限工作区、禁出站（仅本地回环放行） | 非 macOS 或 `sandbox-exec` 不可用即拒绝；profile 写在 OS 临时目录（0600），不写工作区 |
 | `bwrap` / `LinuxBwrapSandbox` | bubblewrap：根只读 bind、工作区可写 bind、`--unshare-net`、`--die-with-parent` | 探测不到 `bwrap` 即拒绝；不静默回退策略档 |
-| `windows-native` / `WindowsNativeSandbox` | 裁决面同 `restricted`；执行面经 `omni-cli sandbox run --workspace`，以 `WRITE_RESTRICTED` + 工作区 SID 限制写边界；命令文件随机名 + `wx` 独占创建，Rust 侧读后校验 `--command-sha256` 才执行 | **只限制写**；读、网络、进程可见性不受限。缺 `omni-cli` 或非 Windows 时包装抛错（fail-closed），但 `check()` 本身不探测二进制 |
+| `windows-native` / `WindowsNativeSandbox` | 裁决面同 `restricted`；执行面经 `attestkern-cli sandbox run --workspace`，以 `WRITE_RESTRICTED` + 工作区 SID 限制写边界；命令文件随机名 + `wx` 独占创建，Rust 侧读后校验 `--command-sha256` 才执行 | **只限制写**；读、网络、进程可见性不受限。缺 `attestkern-cli` 或非 Windows 时包装抛错（fail-closed），但 `check()` 本身不探测二进制 |
 | `container` / `ContainerSandbox` | Docker/Podman：`--network none`、只读根、`--cap-drop ALL`、`no-new-privileges`、workspace rw 挂载、memory/pids 上限、`--rm` | 共享宿主内核，**不是 microVM**；workspace 是 rw，容器内仍可删改工作区；运行时/守护进程不可用即由 `check` 拒绝，镜像缺失则容器启动失败，均不回退宿主 |
 
 `unshare` / `wsl-bwrap` 同属 OS 级 profile，经同一 `SandboxManager` 注册；语义与
 `bwrap` 一样是命名空间隔离，探测不到即拒绝，不冒充其他后端。未知 profile 返回
 `UnsupportedSandbox`（一律拒绝），**绝不回退 `PassthroughSandbox`**。
 
-### 4.2 `OMNI_SANDBOX_STRICT` 与缺省探测
+### 4.2 `ATTESTKERN_SANDBOX_STRICT` 与缺省探测
 `probeDefaultSandbox()` 的探测顺序是：Linux Landlock → Windows 原生写隔离 →
 macOS seatbelt。全部不可用时：
 
-- 未设 `OMNI_SANDBOX_STRICT=1`：使用 `PolicySandbox` 检查路径，禁用宿主命令并告警；
-- 设了 `OMNI_SANDBOX_STRICT=1`：抛 `ConfigError`，宁可不起跑，不静默降级。
+- 未设 `ATTESTKERN_SANDBOX_STRICT=1`：使用 `PolicySandbox` 检查路径，禁用宿主命令并告警；
+- 设了 `ATTESTKERN_SANDBOX_STRICT=1`：抛 `ConfigError`，宁可不起跑，不静默降级。
 
 该变量只作用于**缺省探测**。显式选择 `--sandbox policy` 是使用者的自主决定；
 显式 OS profile 仍由各后端自己的探测与 `check()` fail-closed。
@@ -111,7 +111,7 @@ macOS seatbelt。全部不可用时：
 `SandboxCapabilityTable.describe()` 只做文件系统/环境判定，**不 spawn 任何进程**：
 
 - `passthrough` / `policy` / `restricted` 恒 `real:true`（纯 TS 可达）；
-- `windows-native` 看平台与 `OmniCliLocator` 能否定位二进制；
+- `windows-native` 看平台与 `AttestCliLocator` 能否定位二进制；
 - `landlock` 复用后端 `probe()` 的四条件报告；
 - `seatbelt` / `bwrap` / `unshare` / `wsl-bwrap` 看平台 + PATH 上的命令；
 - `container` 只看 PATH 上是否有 `docker` / `podman`，**不证明守护进程可连**；
@@ -120,7 +120,7 @@ macOS seatbelt。全部不可用时：
 因此：**探测不到 ≠ 已隔离**（探测失败意味着不可宣称隔离，后端必须拒绝）；**探测到 ≠ 已隔离**
 （能力表只证明“本机具备入口/证据”，真正执行仍以 `check()` / 包装成功为准）；
 `SandboxManager.EXECUTION_UNWIRED` 为空集只表示“执行包装已接线”，不表示“本机可用”。
-宿主启动检查与 `omniharness doctor` 应把能力表原样展示给用户。
+宿主启动检查与 `attestkern doctor` 应把能力表原样展示给用户。
 
 ## 5. 副作用单出口与旁路收口
 **模型可见的副作用入口只有一个：`StepToolExecutor`（Executor）。** shell、文件读写/补丁、
@@ -210,14 +210,14 @@ TSA 信任输入。
   核对默认策略的 sink 名与本机注册工具名是否一致，不能假定默认表覆盖所有执行工具。
 - **SSRF 守卫**：`SsrfGuard` 拦截云元数据地址（默认永远拒绝，含 IPv6 内嵌 IPv4）、
   非法字面量与内网域名；`SsrfGuard.defaultOptions()` 默认放行私网（本地 A2A/Ollama 场景），
-  `OMNI_SSRF_STRICT=1` 时拦私网；`web_fetch` 的 `EgressPolicy` 默认拒绝私网，需
-  `OMNI_EGRESS_ALLOW_PRIVATE=1` 才放行。DNS 二次判定默认开启：解析失败按拦截、
+  `ATTESTKERN_SSRF_STRICT=1` 时拦私网；`web_fetch` 的 `EgressPolicy` 默认拒绝私网，需
+  `ATTESTKERN_EGRESS_ALLOW_PRIVATE=1` 才放行。DNS 二次判定默认开启：解析失败按拦截、
   解析到危险 IP 也拦截；重定向逐跳复检（最多 3 跳），防公网 302 进内网。
 - **出口代理档（R2，opt-in）**：`config.ssrfPolicy.networkEgress` 复用网络安全策略入口。
-  `proxy` 需有效 `proxyPort` 和 `proxyToken`；`OMNI_EGRESS_PROXY=1` 可启动受管代理并回填端口与随机令牌。
+  `proxy` 需有效 `proxyPort` 和 `proxyToken`；`ATTESTKERN_EGRESS_PROXY=1` 可启动受管代理并回填端口与随机令牌。
   支持透明 CONNECT 与绝对 URI HTTP/HTTPS；白名单外返回 403。
   HTTP 与 CONNECT 在 DNS/连接前校验 `Proxy-Authorization`，缺失或错误返回 407。
-  每次启动生成独立随机令牌，通过含 `omniharness:<token>@` 的标准代理 URL 注入获准子进程；
+  每次启动生成独立随机令牌，通过含 `attestkern:<token>@` 的标准代理 URL 注入获准子进程；
   客户端使用 Basic 代理认证。令牌持有者可以使用代理；同用户或管理员若能读取这些子进程环境，也在此信任范围内。
   服务凭据与客户端令牌不进入代理审计，上游不接收 `Proxy-Authorization`。
   socket 空闲超时由 `idleTimeoutMs` 配置，默认 15000 毫秒（`defaults/egress-proxy.json`），0 禁用；
@@ -227,7 +227,7 @@ TSA 信任输入。
   `capabilities().egress` 返回 `proxy/blocked/none`；shell 注入大小写代理变量并清空 NO_PROXY。
   覆盖配置为使用代理的客户端；`blocked` 拒绝受管通道。OS 级强制路由的覆盖面（2026-12-09）：
   - **Windows 原生（windows-native）**：受限令牌子进程环境白名单（`defaults/child-process-environment.json`，
-    TS 与 Rust `ChildEnvironment` 编译期共用）已放行代理变量——经 `omni-cli sandbox run` 的
+    TS 与 Rust `ChildEnvironment` 编译期共用）已放行代理变量——经 `attestkern-cli sandbox run` 的
     受限子进程拿到 HTTPS_PROXY 指向本地代理；遵守代理环境变量的客户端（curl / PowerShell
     Web 请求 / git 等）被强制路由，**不遵守环境变量的原生 socket 直连仍未被内核封锁**（受限于
     Win32 无用户态 netns），如实降档。
@@ -259,7 +259,7 @@ TSA 信任输入。
   是宿主职责**。内核不自带授权服务器，也未实现完整 OAuth/WIMSE 的 `par_hash`、DPoP。
 
 ## 9. 记忆与持久化
-- `OmniKernel.create()` 默认使用进程内会话存储；长期记忆未显式指定路径时也不落盘。
+- `AttestKernel.create()` 默认使用进程内会话存储；长期记忆未显式指定路径时也不落盘。
   需要持久化时由宿主注入存储。`EncryptedStorage` + `AesGcmTextCodec` 加密事件 payload，
   解密时核对 ID、会话、类型、时间和序号的认证绑定。外层元数据仍是明文；附件、快照、回执、spill 与备份须另行保护。
   显式配置 `longTermMemoryPath` 时默认加密；`longTermMemoryEncryption:false` 显式选择明文。
@@ -268,12 +268,12 @@ TSA 信任输入。
   旧明文迁移需 `migratePlaintext:true`，存在损坏行时拒绝覆盖。密钥应和数据分开备份。
 - **AES-GCM vault**：`CryptoVault` 以 AES-256-GCM 加密凭据，载荷 `iv:cipher:tag`，每次
   写入随机 12 字节 IV；`AesGcmSealer` 用 scrypt 派生密钥（旧 SHA-256 派生仅用于解密历史
-  密文）。密钥来源：`OMNIHARNESS_VAULT_KEY` → 密钥文件（0600）→ 无文件时进程内临时密钥
+  密文）。密钥来源：`ATTESTKERN_VAULT_KEY` → 密钥文件（0600）→ 无文件时进程内临时密钥
   并**告警**（重启后不可解）。`AesGcmTextCodec` 对长期记忆逐行独立加密，密钥来源为
-  `OMNIHARNESS_MEMORY_KEY` 或密钥文件；**无持久密钥源时直接抛错**，不静默丢记忆。
+  `ATTESTKERN_MEMORY_KEY` 或密钥文件；**无持久密钥源时直接抛错**，不静默丢记忆。
 - **记忆治理与保留**：`MemoryGovernance` 写入时补 provenance（内容 SHA-256、来源事件、
   信任档），准入拒绝空文本、非法重要度、重复内容与注入片段；默认开启（可用
-  `governance:false` / `OMNI_MEMORY_GOVERNANCE=0` 关闭）。墓碑只让 `recall` 不再命中，
+  `governance:false` / `ATTESTKERN_MEMORY_GOVERNANCE=0` 关闭）。墓碑只让 `recall` 不再命中，
   事实本体仍保留供审计，**不是物理擦除**；`maxFacts` 超限按重要度/新旧淘汰，
   `expiresAt` 与时间衰减控制召回。会话存档另由 `SessionGc` 回收，删除失败逐组跳过。
 - **会话存档完整性**：`JsonlStorage.save()` 用唯一临时文件 + `rename` 原子替换；

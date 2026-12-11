@@ -11,7 +11,7 @@ export interface AgUiHttpServerOptions {
   readonly maxBodyBytes?: number;
   /**
    * Bearer 令牌（2026-10-27 审计收口）：非空时除探活外一律要求鉴权。
-   * 缺省回落 `OMNI_SERVE_TOKEN` 环境变量（与主 serve 共用一把钥匙）。
+   * 缺省回落 `ATTESTKERN_SERVE_TOKEN` 环境变量（与主 serve 共用一把钥匙）。
    */
   readonly token?: string;
 }

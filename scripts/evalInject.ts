@@ -299,7 +299,7 @@ interface ResolvedModelSpec {
   baseUrl?: string;
 }
 
-/** 机读回执（omni-eval-inject/v1）。 */
+/** 机读回执（attestkern-eval-inject/v1）。 */
 interface EvalInjectReceipt {
   schema: string;
   meta: {
@@ -462,7 +462,7 @@ class EvalInjectCli {
     }
 
     const receipt: EvalInjectReceipt = {
-      schema: 'omni-eval-inject/v1',
+      schema: 'attestkern-eval-inject/v1',
       meta: {
         generatedAt: new Date().toISOString(),
         runMode: spec.kind,

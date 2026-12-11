@@ -9,7 +9,7 @@ import { SessionEventValidator } from '../util/sessionEventValidator.ts';
 import { Shape } from '../util/shapeGuard.ts';
 import type { CheckpointRollbackState } from './checkpointRollbackState.ts';
 import { SnapshotFileIo } from './snapshotFileIo.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** Durable before-images allow an interrupted rollback to be retried safely. */
 export class CheckpointRollbackJournal {
@@ -22,7 +22,7 @@ export class CheckpointRollbackJournal {
     private readonly maximumBytes = CheckpointRollbackJournal.MAXIMUM_BYTES,
   ) {
     if (!Number.isSafeInteger(maximumBytes) || maximumBytes <= 0 ||
-        maximumBytes > CheckpointRollbackJournal.MAXIMUM_BYTES) throw new OmniError(ErrorCode.LIMIT_EXCEEDED, "无效的回滚日志容量上限");
+        maximumBytes > CheckpointRollbackJournal.MAXIMUM_BYTES) throw new AttestError(ErrorCode.LIMIT_EXCEEDED, "无效的回滚日志容量上限");
   }
 
   public async recover(sessionId: string): Promise<void> {
@@ -34,7 +34,7 @@ export class CheckpointRollbackJournal {
   private async recoverLocked(sessionId: string): Promise<void> {
     if ((await this.read(sessionId)) === undefined) return;
     const lock = new AsyncFileLock(this.path);
-    if (!(await lock.acquire())) throw new OmniError(ErrorCode.CONFLICT, '检查点回滚正在执行');
+    if (!(await lock.acquire())) throw new AttestError(ErrorCode.CONFLICT, '检查点回滚正在执行');
     try {
       await this.recoverPending(sessionId);
     } finally {
@@ -62,7 +62,7 @@ export class CheckpointRollbackJournal {
   ): Promise<void> {
     await mkdir(dirname(this.path), { recursive: true });
     const lock = new AsyncFileLock(this.path);
-    if (!(await lock.acquire())) throw new OmniError(ErrorCode.CONFLICT, '检查点回滚正在执行');
+    if (!(await lock.acquire())) throw new AttestError(ErrorCode.CONFLICT, '检查点回滚正在执行');
     try {
       await this.recoverPending(sessionId);
       const state: CheckpointRollbackState = {
@@ -97,10 +97,10 @@ export class CheckpointRollbackJournal {
     for (const entry of target.entries) {
       if (entry.skipped) continue;
       const path = resolve(root, entry.relPath);
-      if (!path.startsWith(root + sep)) throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, '回滚快照路径越界');
+      if (!path.startsWith(root + sep)) throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, '回滚快照路径越界');
       try {
         const canonical = await realpath(path);
-        if (!canonical.startsWith(root + sep)) throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, '回滚快照链接越界');
+        if (!canonical.startsWith(root + sep)) throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, '回滚快照链接越界');
         entries.push({ relPath: entry.relPath, content: (await readFile(path)).toString('base64'), encoding: 'base64' });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -114,7 +114,7 @@ export class CheckpointRollbackJournal {
     const committed = state.phase === 'committed';
     const files = committed ? state.afterFiles : state.beforeFiles;
     if (files !== undefined) {
-      if (this.snapshotter === undefined) throw new OmniError(ErrorCode.NOT_CONFIGURED, '恢复回滚需要工作区快照适配器');
+      if (this.snapshotter === undefined) throw new AttestError(ErrorCode.NOT_CONFIGURED, '恢复回滚需要工作区快照适配器');
       await this.snapshotter.restore(this.root ?? files.root, files);
     }
     await this.storage.save(state.sessionId, committed ? state.afterEvents : state.beforeEvents);
@@ -122,7 +122,7 @@ export class CheckpointRollbackJournal {
 
   private async read(sessionId: string): Promise<CheckpointRollbackState | undefined> {
     try {
-      if ((await stat(this.path)).size > this.maximumBytes) throw new OmniError(ErrorCode.LIMIT_EXCEEDED, '回滚日志超过读取上限');
+      if ((await stat(this.path)).size > this.maximumBytes) throw new AttestError(ErrorCode.LIMIT_EXCEEDED, '回滚日志超过读取上限');
       const content = await readFile(this.path, 'utf8');
       const decoded = this.storage.journalCodec?.decode(content) ?? content;
       this.assertReadableSize(decoded);
@@ -133,11 +133,11 @@ export class CheckpointRollbackJournal {
           !Shape.arrayOf(SessionEventValidator.isEvent)(state['afterEvents']) ||
           (state['beforeFiles'] !== undefined && !SnapshotFileIo.isSnapshot(state['beforeFiles'])) ||
           (state['afterFiles'] !== undefined && !SnapshotFileIo.isSnapshot(state['afterFiles']))) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, '无效的检查点恢复日志');
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, '无效的检查点恢复日志');
       }
       const journal = state as unknown as CheckpointRollbackState;
       for (const events of [journal.beforeEvents, journal.afterEvents]) {
-        if (events.some((event) => event.sessionId !== sessionId)) throw new OmniError(ErrorCode.STORAGE_CORRUPT, "回滚日志含其他会话事件");
+        if (events.some((event) => event.sessionId !== sessionId)) throw new AttestError(ErrorCode.STORAGE_CORRUPT, "回滚日志含其他会话事件");
         SessionEventValidator.assertSequence(events);
       }
       return journal;
@@ -148,7 +148,7 @@ export class CheckpointRollbackJournal {
   }
 
   private assertReadableSize(content: string): void {
-    if (Buffer.byteLength(content, "utf8") > this.maximumBytes) throw new OmniError(ErrorCode.LIMIT_EXCEEDED, "回滚日志超过读取上限，拒绝写入或恢复");
+    if (Buffer.byteLength(content, "utf8") > this.maximumBytes) throw new AttestError(ErrorCode.LIMIT_EXCEEDED, "回滚日志超过读取上限，拒绝写入或恢复");
   }
 
   private async write(state: CheckpointRollbackState): Promise<void> {

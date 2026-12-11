@@ -1,4 +1,4 @@
-import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 
 /**
@@ -12,7 +12,7 @@ import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig
  *
  * 本类把「以旧配置为基线重基」变回默认行为，并显式声明**必须丢弃**的字段及其判据：
  * 凡「装配期就把某个工作区路径烘进对象内部」的端口（工具端口持有 `workspaceRoot`、
- * 外溢端口持有 `<workspace>/.omniharness/spill`、长期记忆端口持有 memory.jsonl 路径），
+ * 外溢端口持有 `<workspace>/.attestkern/spill`、长期记忆端口持有 memory.jsonl 路径），
  * 一律不得跨工作区复用，必须由装配层按新根重造。
  *
  * 判据可复核：凡以 `partial.X` 为输入、把根路径烘进返回对象的字段
@@ -25,8 +25,8 @@ export class ConfigRebase {
    * 因「捕获了具体工作区」而必须丢弃、交由装配层按新根重造的字段。
    *
    * - `tools`：`defaultTools(seed.workspaceRoot, …)` 把根烘进 read/write/edit/list/patch/grep/glob 等工具；
-   * - `spill`：默认文件外溢后端落在 `<workspace>/.omniharness/spill`；
-   * - `longTermMemory`：默认长期记忆落在 `<workspace>/.omniharness/longterm/memory.jsonl`。
+   * - `spill`：默认文件外溢后端落在 `<workspace>/.attestkern/spill`；
+   * - `longTermMemory`：默认长期记忆落在 `<workspace>/.attestkern/longterm/memory.jsonl`。
    */
   public static readonly WORKSPACE_COUPLED: readonly string[] = [
     'tools',
@@ -41,11 +41,11 @@ export class ConfigRebase {
    * @param workspaceRoot 新的工作区根目录。
    * @returns 可直接交给 `ConfigFactory.build` 的未解析配置（工作区耦合端口已剔除）。
    */
-  public static forWorkspace(config: ResolvedConfig, workspaceRoot: string): OmniHarnessConfig {
+  public static forWorkspace(config: ResolvedConfig, workspaceRoot: string): AttestConfig {
     const base: Record<string, unknown> = { ...config };
     for (const key of ConfigRebase.WORKSPACE_COUPLED) {
       delete base[key];
     }
-    return { ...(base as unknown as OmniHarnessConfig), workspaceRoot };
+    return { ...(base as unknown as AttestConfig), workspaceRoot };
   }
 }

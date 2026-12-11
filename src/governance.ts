@@ -1,5 +1,5 @@
 /**
- * 治理子路径（`@omniharness/kernel/governance`，M6.1 通电；M9 接线审计补齐数据面）。
+ * 治理子路径（`@attestkern/kernel/governance`，M6.1 通电；M9 接线审计补齐数据面）。
  *
  * 三块能力都对应 README「可审计」的公开声明，且此前只有实现、没有出口：
  *

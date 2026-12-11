@@ -2,7 +2,7 @@
  * 覆盖率补测（wave2 / protocols-derive）：`WorkflowRunner` 调度/重试/超时/回滚/断点续跑。
  *
  * 步骤执行由 `bindStep` 注入（宿主工作区契约），不启动真实 Agent、不出网；
- * 持久化落在临时工作区 `.omniharness/graph-runs`。
+ * 持久化落在临时工作区 `.attestkern/graph-runs`。
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -64,7 +64,7 @@ class Bindings {
 
 describe('WorkflowRunner 调度', () => {
   test('levels：依赖注入、节点事件、并行/串行判据', async () => {
-    const workspace = await workspaceOf('omni-cov-g-wf-levels-');
+    const workspace = await workspaceOf('attestkern-cov-g-wf-levels-');
     try {
       const bindings = new Bindings(workspace);
       bindings.behavior = async (step) =>
@@ -100,7 +100,7 @@ describe('WorkflowRunner 调度', () => {
   });
 
   test('levels：同层写集冲突退化为串行', async () => {
-    const workspace = await workspaceOf('omni-cov-g-wf-serial-');
+    const workspace = await workspaceOf('attestkern-cov-g-wf-serial-');
     try {
       const bindings = new Bindings(workspace);
       let active = 0;
@@ -128,7 +128,7 @@ describe('WorkflowRunner 调度', () => {
   });
 
   test('ready：全只读工作流去层屏障，依赖一完成即启动', async () => {
-    const workspace = await workspaceOf('omni-cov-g-wf-ready-');
+    const workspace = await workspaceOf('attestkern-cov-g-wf-ready-');
     try {
       const bindings = new Bindings(workspace);
       bindings.behavior = async (step) =>
@@ -155,7 +155,7 @@ describe('WorkflowRunner 调度', () => {
   });
 
   test('父取消：未启动步骤记 cancelled，且不再执行', async () => {
-    const workspace = await workspaceOf('omni-cov-g-wf-cancel-');
+    const workspace = await workspaceOf('attestkern-cov-g-wf-cancel-');
     try {
       const bindings = new Bindings(workspace);
       const controller = new AbortController();
@@ -183,7 +183,7 @@ describe('WorkflowRunner 调度', () => {
 
 describe('WorkflowRunner 执行细节', () => {
   test('重试：未达上限继续重跑，达上限后失败', async () => {
-    const workspace = await workspaceOf('omni-cov-g-wf-retry-');
+    const workspace = await workspaceOf('attestkern-cov-g-wf-retry-');
     try {
       const bindings = new Bindings(workspace);
       bindings.behavior = async (step, _prompt, _signal, attempt) => {
@@ -210,7 +210,7 @@ describe('WorkflowRunner 执行细节', () => {
   });
 
   test('超时：中止在飞执行并记失败；回滚按声明恢复文件', async () => {
-    const workspace = await workspaceOf('omni-cov-g-wf-timeout-');
+    const workspace = await workspaceOf('attestkern-cov-g-wf-timeout-');
     try {
       const bindings = new Bindings(workspace);
       let aborted = false;
@@ -249,7 +249,7 @@ describe('WorkflowRunner 执行细节', () => {
   });
 
   test('上游失败传播：下游 blocked 并写运行日志；非 Error 抛出 / 超时后返回均记失败', async () => {
-    const workspace = await workspaceOf('omni-cov-g-wf-blocked-');
+    const workspace = await workspaceOf('attestkern-cov-g-wf-blocked-');
     try {
       const bindings = new Bindings(workspace);
       bindings.behavior = async (step) => {
@@ -299,7 +299,7 @@ describe('WorkflowRunner 执行细节', () => {
   });
 
   test('提示注入：上游产出疑似指令时整段隔离', async () => {
-    const workspace = await workspaceOf('omni-cov-g-wf-inject-');
+    const workspace = await workspaceOf('attestkern-cov-g-wf-inject-');
     try {
       const bindings = new Bindings(workspace);
       bindings.behavior = async (step) =>
@@ -324,7 +324,7 @@ describe('WorkflowRunner 执行细节', () => {
 
 describe('WorkflowRunner 持久化与续跑', () => {
   test('persist + resume：done 复用、失败重跑；规格/哈希不一致拒绝', async () => {
-    const workspace = await workspaceOf('omni-cov-g-wf-resume-');
+    const workspace = await workspaceOf('attestkern-cov-g-wf-resume-');
     try {
       const bindings = new Bindings(workspace);
       const runId = 'wf-cov-resume';
@@ -355,7 +355,7 @@ describe('WorkflowRunner 持久化与续跑', () => {
       assert.deepEqual(resumed.resumed, ['a']);
       assert.equal(bindings.attempts.get('a'), 1, 'done 步骤不重跑');
       assert.equal(bindings.attempts.get('b'), 2, '失败步骤重跑');
-      assert.equal(await readFile(join(workspace, '.omniharness', 'graph-runs', `${runId}.jsonl`), 'utf8').then((text) => text.length > 0), true);
+      assert.equal(await readFile(join(workspace, '.attestkern', 'graph-runs', `${runId}.jsonl`), 'utf8').then((text) => text.length > 0), true);
 
       const expected = await runner.resume(runId, def);
       assert.equal(expected.ok, true);
@@ -371,7 +371,7 @@ describe('WorkflowRunner 持久化与续跑', () => {
   });
 
   test('非法并发上限 fail-closed', async () => {
-    const workspace = await workspaceOf('omni-cov-g-wf-spec-');
+    const workspace = await workspaceOf('attestkern-cov-g-wf-spec-');
     try {
       const bindings = new Bindings(workspace);
       assert.throws(() => new WorkflowRunner(portsOf(workspace), { bindStep: bindings.bind, maxConcurrency: 0 }), WorkflowSpecError);
@@ -420,7 +420,7 @@ describe('WorkflowRunner.computeLevels', () => {
 
 describe('WorkflowRunner 派生用量', () => {
   test('步骤 usageTokens 聚合进 WorkflowResult（派生成本回灌依据）', async () => {
-    const workspace = await workspaceOf('omni-cov-g-wf-usage-');
+    const workspace = await workspaceOf('attestkern-cov-g-wf-usage-');
     try {
       const bindings = new Bindings(workspace);
       bindings.behavior = async (step) =>

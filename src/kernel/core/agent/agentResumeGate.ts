@@ -1,4 +1,4 @@
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 import type { ResumeCommand, PendingRequestKind, PendingRequest } from '../../../contracts/ports/runtime/agent.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
 import { ResumeCommandResolver } from '../resumeCommandResolver.ts';
@@ -40,7 +40,7 @@ export class AgentResumeGate {
   /** 待执行恢复调用只属于当前异步上下文。 */
   public static schedule(call: import('../../../contracts/ports/tool/tool.ts').ToolCall): void {
     const scope = AgentResumeGate.scope.getStore();
-    if (scope === undefined) throw new OmniError(ErrorCode.RESUME_INVALID, '恢复调用缺少会话上下文');
+    if (scope === undefined) throw new AttestError(ErrorCode.RESUME_INVALID, '恢复调用缺少会话上下文');
     scope.calls.push(call);
   }
 
@@ -79,15 +79,15 @@ export class AgentResumeGate {
     // 命令先全部校验，再一次性登记——校验失败不会留下半套待落命令。
     const seen = new Set<string>();
     for (const command of commands) {
-      if (seen.has(command.requestId)) throw new OmniError(ErrorCode.RESUME_INVALID, `重复恢复命令：${command.requestId}`);
+      if (seen.has(command.requestId)) throw new AttestError(ErrorCode.RESUME_INVALID, `重复恢复命令：${command.requestId}`);
       seen.add(command.requestId);
       const pending = byId.get(command.requestId);
       if (pending === undefined) {
-        throw new OmniError(ErrorCode.RESUME_INVALID, `requestId 无对应挂起项：${command.requestId}`);
+        throw new AttestError(ErrorCode.RESUME_INVALID, `requestId 无对应挂起项：${command.requestId}`);
       }
       const original = ResumeCommandResolver.originalCallOf(events, command.requestId);
       if (original === undefined || PendingRequestFactory.digestOf(original.args) !== pending.payloadDigest) {
-        throw new OmniError(ErrorCode.RESUME_INVALID, `挂起现场已漂移：${command.requestId}`);
+        throw new AttestError(ErrorCode.RESUME_INVALID, `挂起现场已漂移：${command.requestId}`);
       }
       PendingRequestFactory.assertResumeMatches(pending, command);
     }

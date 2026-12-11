@@ -6,7 +6,7 @@
  * defaults 读取的三种失败、`**` 与未闭合 `{` / `[` 的字面量退化、文案缺失 fail-closed、
  * 推理分层开关、GBK 回退、工作区身份归一（分隔符/大小写/自动化产物目录折叠）。
  *
- * 临时目录以 `omni-cov-r-` 前缀创建，用例结束即删。
+ * 临时目录以 `attestkern-cov-r-` 前缀创建，用例结束即删。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,7 +26,7 @@ const roots: string[] = [];
 
 /** 建一个临时目录。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-r-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-r-'));
   roots.push(root);
   return root;
 };
@@ -120,18 +120,18 @@ test('ToolTexts：已知工具描述可取；缺失工具 / 缺失参数 fail-cl
 });
 
 test('ReasoningBudget：balanced 缺省（复杂高/简单低/显式优先）与 off 逃生口', () => {
-  const on = { OMNI_REASONING_POLICY: 'balanced' };
+  const on = { ATTESTKERN_REASONING_POLICY: 'balanced' };
   assert.equal(ReasoningBudget.enabled(on), true);
   assert.equal(ReasoningBudget.executor(undefined, true, on), 'high');
   assert.equal(ReasoningBudget.executor(undefined, false, on), 'low');
   assert.equal(ReasoningBudget.executor('medium', false, on), 'medium');
-  assert.equal(ReasoningBudget.enabled({ OMNI_REASONING_POLICY: ' OFF ' }), false);
-  assert.equal(ReasoningBudget.executor(undefined, true, { OMNI_REASONING_POLICY: 'off' }), undefined);
-  assert.equal(ReasoningBudget.executor('high', true, { OMNI_REASONING_POLICY: 'off' }), 'high');
+  assert.equal(ReasoningBudget.enabled({ ATTESTKERN_REASONING_POLICY: ' OFF ' }), false);
+  assert.equal(ReasoningBudget.executor(undefined, true, { ATTESTKERN_REASONING_POLICY: 'off' }), undefined);
+  assert.equal(ReasoningBudget.executor('high', true, { ATTESTKERN_REASONING_POLICY: 'off' }), 'high');
   assert.equal(ReasoningBudget.auxiliary('reviewer', undefined, on), 'low');
   assert.equal(ReasoningBudget.auxiliary('reviewer', 'minimal', on), 'minimal');
   assert.equal(ReasoningBudget.auxiliary('reviewer', 'high', on), 'low');
-  assert.equal(ReasoningBudget.auxiliary('reviewer', 'medium', { OMNI_REASONING_POLICY: 'off' }), 'medium');
+  assert.equal(ReasoningBudget.auxiliary('reviewer', 'medium', { ATTESTKERN_REASONING_POLICY: 'off' }), 'medium');
 });
 
 test('OutputDecoder：合法 UTF-8 原样；非法序列回退 GBK（或退回 UTF-8 文本）', () => {
@@ -156,11 +156,11 @@ test('WorkspaceIdentity：空/空白归一为空串；相对路径解析为绝�
 
 test('WorkspaceIdentity：自动化产物目录折叠到宿主项目', () => {
   const host = `${sep}repo${sep}proj`;
-  const inTestRun = `${host}${sep}.omniharness${sep}model-test-runs${sep}run-1`;
+  const inTestRun = `${host}${sep}.attestkern${sep}model-test-runs${sep}run-1`;
   assert.equal(WorkspaceIdentity.normalize(inTestRun), WorkspaceIdentity.normalize(host));
-  const inProbe = `${host}${sep}.omniharness${sep}probe-3`;
+  const inProbe = `${host}${sep}.attestkern${sep}probe-3`;
   assert.equal(WorkspaceIdentity.normalize(inProbe), WorkspaceIdentity.normalize(host));
-  const inDiag = `${host}${sep}.omniharness${sep}diag-x`;
+  const inDiag = `${host}${sep}.attestkern${sep}diag-x`;
   assert.equal(WorkspaceIdentity.normalize(inDiag), WorkspaceIdentity.normalize(host));
 });
 

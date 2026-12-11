@@ -321,7 +321,7 @@ export class ShellTool {
         reason:
           `CREATE_NO_WINDOW 子进程在受限令牌下 DLL 初始化失败（0xC0000142），已改用继承控制台启动`,
       });
-      output = `${String(output)}\n[omniharness] 首次启动在 DLL 初始化阶段失败（0xC0000142），已改用继承控制台的方式重新执行`;
+      output = `${String(output)}\n[attestkern] 首次启动在 DLL 初始化阶段失败（0xC0000142），已改用继承控制台的方式重新执行`;
     }
     if (outcome.aborted) {
       return this.exitFailure(callId, `命令被会话取消（已终止整棵进程树）`, output);

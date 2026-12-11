@@ -27,7 +27,7 @@ import type { RequiredConfig } from "./resolvedConfig/requiredConfig.ts";
  * 以便 `ports` 层不再隐式耦合 `core`/`adapters` 的具体实现类型。字段类型已统一为端口契约
  * （`TurnDiffTrackerPort` / `ToolHookRunnerPort` / `CostBudgetPort` / 各仿生引擎端口 / `ToolGatePort` 等），
  * 仅保留 `context` / `search` / `skill` / `spark` 等非禁域类型（`ResolvedConfig` 的 `extends`
- * 源 `OmniHarnessConfig` 同样位于 `ports/config`，故无 `ports→config` 反向依赖）。
+ * 源 `AttestConfig` 同样位于 `ports/config`，故无 `ports→config` 反向依赖）。
  */
 export interface ResolvedConfig extends RequiredConfig {
   /**
@@ -57,7 +57,7 @@ export interface ResolvedConfig extends RequiredConfig {
   readonly attachmentSpiller?: AttachmentSpillPort | undefined;
   /** 工具发现寄存器（#M1）：tool_search 命中后登记，使延迟加载工具后续回合对模型可见。 */
   readonly discovery: ToolDiscoveryPort;
-  /** 回合级变更追踪器（#M5）：关闭时为 undefined，不追踪也不产事件。与 `OmniHarnessConfig.turnDiff`（布尔开关）区分命名，避免类型冲突。 */
+  /** 回合级变更追踪器（#M5）：关闭时为 undefined，不追踪也不产事件。与 `AttestConfig.turnDiff`（布尔开关）区分命名，避免类型冲突。 */
   readonly turnDiffTracker?: TurnDiffTrackerPort | undefined;
   /** 工具钩子运行器（#M5）：变更追踪钩子注册于此；无追踪需求时为 undefined。 */
   readonly hooks?: ToolHookRunnerPort | undefined;
@@ -78,11 +78,11 @@ export interface ResolvedConfig extends RequiredConfig {
   /** Agent 密码学身份端口（#S33，可选）：配置了 agentIdentity 时构造 Ed25519AgentIdentity，否则 undefined（agent_identity 工具不注册）。 */
   readonly identity?: AgentIdentityPort | undefined;
   /**
-   * 独立审查模型（VER-06，可选，2026-10-21）：`OMNI_REVIEW_MODEL` 命中 `modelRouter.entries`
+   * 独立审查模型（VER-06，可选，2026-10-21）：`ATTESTKERN_REVIEW_MODEL` 命中 `modelRouter.entries`
    * 的模型名时，按该 entry 的 adapter 单独构造；缺省 undefined ⇒ 复用主模型（仅上下文独立）。
    */
   readonly reviewerModel?: ModelPort | undefined;
-  /** 语义嵌入端口（U3 混合检索，可选）：env OMNI_SEMANTIC_RECALL=1 时由 ConfigFactory 构造并注入本地 ONNX 嵌入适配器；默认 undefined（纯 BM25、零开销）。 */
+  /** 语义嵌入端口（U3 混合检索，可选）：env ATTESTKERN_SEMANTIC_RECALL=1 时由 ConfigFactory 构造并注入本地 ONNX 嵌入适配器；默认 undefined（纯 BM25、零开销）。 */
   readonly embedding?: EmbeddingPort | undefined;
   /** (P2, I-P2-4/5) 受种技能注册表；同时可注入 Agent 增强技能匹配。 */
   readonly skillRegistry: SkillRegistryPort;

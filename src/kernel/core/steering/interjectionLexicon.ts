@@ -1,16 +1,16 @@
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { InterjectionConfig } from '../../../contracts/ports/config/interjectionConfig.ts';
 import { builtinDefaults } from '../../util/builtinDefaults.ts';
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
- * 插话词表的读取、校验与合并（`defaults/interjection.json` + `omniharness.json` 的 `interjection` 段）。
+ * 插话词表的读取、校验与合并（`defaults/interjection.json` + `attestkern.json` 的 `interjection` 段）。
  *
  * ## 为什么（用户指令：把词表/旋钮从实现里挪出去，全部配置化）
  *
  * `InterjectionClassifier` 此前把打断词、关联词、确认句正则、停用词与三个判定旋钮写死在
  * 类常量里——调一条词、换一个阈值都要改代码重发。现收成一条链：
- * `defaults/interjection.json`（出厂词表）→ `omniharness.json` 的 `interjection` 段（逐键覆盖）
+ * `defaults/interjection.json`（出厂词表）→ `attestkern.json` 的 `interjection` 段（逐键覆盖）
  * → 消费者。**改数据不改代码**。
  *
  * ## fail-closed（词表残缺比启动失败更难查）
@@ -28,7 +28,7 @@ import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
  * ## 为什么没有 env 层
  *
  * 词表是**多行文案数据**，环境变量（单行字符串）既装不下也读不了；覆盖入口只有
- * `omniharness.json` 的 `interjection` 段。`ackPattern` 存**正则源串**，编译旗标固定 `i`
+ * `attestkern.json` 的 `interjection` 段。`ackPattern` 存**正则源串**，编译旗标固定 `i`
  * （中英混排下英文确认词大小写不敏感；旗标是代码口径，不是数据——写进 JSON 会诱导
  * 用户写出 `g` 这类带状态的旗标，`test()` 语义随之漂移）。
  */
@@ -77,16 +77,16 @@ export class InterjectionLexicon {
    */
   public constructor(raw: unknown) {
     if (!InterjectionLexicon.isRecord(raw)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection 应为对象（七键：${String([...LEXICON_KEYS].join(' / '))}）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `interjection 应为对象（七键：${String([...LEXICON_KEYS].join(' / '))}）`);
     }
     for (const key of Object.keys(raw)) {
       if (!LEXICON_KEYS.has(key)) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection 含未知 key '${String(key)}'（允许：${String([...LEXICON_KEYS].join(' / '))}）`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `interjection 含未知 key '${String(key)}'（允许：${String([...LEXICON_KEYS].join(' / '))}）`);
       }
     }
     for (const key of LEXICON_KEYS) {
       if (raw[key] === undefined) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 缺失（词表必须给全七键，缺一项即「默认词表悄悄变了」）`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 缺失（词表必须给全七键，缺一项即「默认词表悄悄变了」）`);
       }
     }
     this.interruptMarkers = InterjectionLexicon.parseList(raw['interruptMarkers'], 'interruptMarkers');
@@ -101,7 +101,7 @@ export class InterjectionLexicon {
 
   /**
    * 解析**生效**词表：配置覆盖（逐键替换）> 数据文件出厂值。
-   * @param config `omniharness.json` 的 `interjection` 段（缺省 = 未配置，纯出厂词表）。
+   * @param config `attestkern.json` 的 `interjection` 段（缺省 = 未配置，纯出厂词表）。
    * @returns 全七键就绪的词表。
    * @throws Error 配置段非法时抛出（消息点名 `interjection.<key>`，与出厂档同一口径）
    */
@@ -111,12 +111,12 @@ export class InterjectionLexicon {
       return new InterjectionLexicon(builtin);
     }
     if (!InterjectionLexicon.isRecord(config)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection 应为对象（形如 {"relatedMarkers":["接着","补充"]}）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `interjection 应为对象（形如 {"relatedMarkers":["接着","补充"]}）`);
     }
     const merged: Record<string, unknown> = { ...builtin };
     for (const key of Object.keys(config)) {
       if (!LEXICON_KEYS.has(key)) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection 含未知 key '${String(key)}'（允许：${String([...LEXICON_KEYS].join(' / '))}）`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `interjection 含未知 key '${String(key)}'（允许：${String([...LEXICON_KEYS].join(' / '))}）`);
       }
       // 显式 undefined = 未配置（与校验器口径一致），回落出厂值而非当作「清空」。
       const value = config[key];
@@ -143,18 +143,18 @@ export class InterjectionLexicon {
    */
   private static parseList(raw: unknown, key: string): readonly string[] {
     if (!Array.isArray(raw)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 应为字符串数组（收到 ${String(JSON.stringify(raw))}）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 应为字符串数组（收到 ${String(JSON.stringify(raw))}）`);
     }
     const out: string[] = [];
     const seen = new Set<string>();
     for (const item of raw) {
       if (typeof item !== 'string' || item.trim() === '') {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
           `interjection.${String(key)} 含非法条目：${String(JSON.stringify(item))}（须为非空字符串）`,
         );
       }
       if (seen.has(item)) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 含重复条目：'${String(item)}'`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 含重复条目：'${String(item)}'`);
       }
       seen.add(item);
       out.push(item);
@@ -170,13 +170,13 @@ export class InterjectionLexicon {
    */
   private static parseAckPattern(raw: unknown): RegExp {
     if (typeof raw !== 'string' || raw.trim() === '') {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.ackPattern 应为非空字符串（正则源串）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `interjection.ackPattern 应为非空字符串（正则源串）`);
     }
     try {
       return new RegExp(raw, 'i');
     } catch (error) {
       const reason = ErrorMessage.of(error);
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.ackPattern 不是可编译的正则：${String(reason)}`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `interjection.ackPattern 不是可编译的正则：${String(reason)}`);
     }
   }
 
@@ -191,13 +191,13 @@ export class InterjectionLexicon {
     for (const [key, bounds] of Object.entries(NUMBER_BOUNDS)) {
       const value = raw[key];
       if (typeof value !== 'number' || Number.isNaN(value)) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 应为数字（收到 ${String(JSON.stringify(value))}）`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 应为数字（收到 ${String(JSON.stringify(value))}）`);
       }
       if (bounds.integer && !Number.isInteger(value)) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 应为整数（收到 ${String(value)}）`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 应为整数（收到 ${String(value)}）`);
       }
       if (value < bounds.min || value > bounds.max) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
           `interjection.${String(key)} 应在 ${String(bounds.min)}–${String(bounds.max)} 之间（收到 ${String(value)}）`,
         );
       }

@@ -11,13 +11,13 @@
  *   DEEPSEEK_API_KEY=sk-... node examples/model-shortcut.mjs
  *   （或 ollama：本地端点免 Key，`node examples/model-shortcut.mjs ollama`）
  */
-import { OmniKernel } from '@omniharness/kernel';
+import { AttestKernel } from '@attestkern/kernel';
 
 // 命令行第 1 参可覆盖快捷串；缺省 ollama（本地免 Key，任何环境都能跑通）。
 // 换真实厂商：`node examples/model-shortcut.mjs deepseek` 并设好 DEEPSEEK_API_KEY。
 const shortcut = process.argv[2] ?? 'ollama';
 
-const kernel = await OmniKernel.create({
+const kernel = await AttestKernel.create({
   workspaceRoot: process.cwd(),
   model: shortcut, // ← 一键接线：'deepseek' / 'deepseek:deepseek-v4-flash' / 'ollama:qwen3:8b' …
 });

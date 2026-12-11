@@ -5,7 +5,7 @@
  *   全部经注入的 `AgentIdentityPort` 桩（不生成真密钥、不签名真负载）。
  * - `sketchWriteTool`：格式白名单（含原型链键必须被拒）、空 name/content、slug 清洗与截断、
  *   时间戳前缀、context.workspaceRoot 优先、WorkspaceGuard 复核、写盘失败兜底。
- *   落盘走真实临时目录（前缀 `omni-cov-n-`）。
+ *   落盘走真实临时目录（前缀 `attestkern-cov-n-`）。
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -189,7 +189,7 @@ test('agent_identity：端口抛错 ⇒ ok:false（fail-closed，不谎报成功
 const roots: string[] = [];
 
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-n-sketch-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-n-sketch-'));
   roots.push(root);
   return root;
 };
@@ -198,7 +198,7 @@ afterAll(async () => {
   await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
-const sketchDirOf = (root: string): string => join(root, '.omniharness', 'sketches');
+const sketchDirOf = (root: string): string => join(root, '.attestkern', 'sketches');
 
 const filesOf = async (root: string): Promise<readonly string[]> => readdir(sketchDirOf(root));
 
@@ -259,7 +259,7 @@ test('sketch_write：mermaid 缺省格式落盘，文件名含时间戳与清洗
   );
   assert.equal(result.ok, true);
   const relative = savedRelativeOf(result.output);
-  assert.match(relative, /[\\/]?\.omniharness[\\/]sketches[\\/]\d{8}-\d{6}-my-sketch\.mmd$/u);
+  assert.match(relative, /[\\/]?\.attestkern[\\/]sketches[\\/]\d{8}-\d{6}-my-sketch\.mmd$/u);
   assert.match(result.output ?? '', new RegExp(`（${content.length} 字符，格式 mermaid）`, 'u'));
   assert.equal(await readFile(join(root, relative), 'utf8'), content);
   assert.deepEqual(await filesOf(root), [relative.split(/[\\/]/u).at(-1)]);

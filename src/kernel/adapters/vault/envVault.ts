@@ -5,7 +5,7 @@ import { KernelEnv } from '../../config/kernelEnv.ts';
  * 环境变量凭据适配器：直接读进程环境变量，写操作记录到内存（不落盘）。
  *
  * 用作未配置加密密钥时的免落盘回退：读取为真实环境变量源（例如
- * `OMNIHARNESS_CRED_<NAME>`），写/删仅作用于进程内映射，便于临时覆盖与测试。
+ * `ATTESTKERN_CRED_<NAME>`），写/删仅作用于进程内映射，便于临时覆盖与测试。
  */
 export class EnvVault implements VaultPort {
   /** 端口名：环境变量后端标识，与 VaultPort 契约的适配器命名空间一致。 */
@@ -19,10 +19,10 @@ export class EnvVault implements VaultPort {
   private readonly removed = new Set<string>();
 
   /**
-   * @param options 适配器选项（环境变量前缀，默认 `OMNIHARNESS_CRED_`）。
+   * @param options 适配器选项（环境变量前缀，默认 `ATTESTKERN_CRED_`）。
    */
   public constructor(options: { envPrefix?: string } = {}) {
-    this.prefix = options.envPrefix ?? 'OMNIHARNESS_CRED_';
+    this.prefix = options.envPrefix ?? 'ATTESTKERN_CRED_';
   }
 
   /** 由凭据名推导环境变量键（前缀 + 大写名）。

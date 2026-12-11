@@ -7,7 +7,7 @@
  *  - `Ed25519PublicKey`：ssh blob 结构非法、DER/PEM 双路径、验签失败；
  *  - `CryptoVault`：密钥文件读取失败 fail-closed、257 条密文缓存淘汰、增删查列。
  *
- * 全部使用 `omni-cov-w-` 临时目录与内存 KV 桩，不触网、不起子进程。
+ * 全部使用 `attestkern-cov-w-` 临时目录与内存 KV 桩，不触网、不起子进程。
  */
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
@@ -25,7 +25,7 @@ const roots: string[] = [];
 
 /** 新建独立临时根。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-w-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-w-'));
   roots.push(root);
   return root;
 };
@@ -87,7 +87,7 @@ test('Ed25519AgentIdentity：导入 PKCS#8 私钥复用同一身份；签名/验
   assert.match(identity.authorizationHeader('task-1'), /^AgentAssertion /u);
 
   const generated = new Ed25519AgentIdentity();
-  assert.match(generated.runtimeId(), /^omni-[0-9a-f]{16}$/u);
+  assert.match(generated.runtimeId(), /^attestkern-[0-9a-f]{16}$/u);
 });
 
 test('Ed25519AgentIdentity.verifyAssertion：字段缺失/验签失败/超窗/坏 JSON 全 fail-closed', () => {

@@ -46,7 +46,7 @@ import { CtaRequestContext } from '../../security/ctaRequestContext.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
 import type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOptions.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOptions.ts";
 
 /**
@@ -129,7 +129,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
     // 私有构造器在握手成功后才产出实例（handshake 必已赋值）；该 throw 是防御性出口。
     /* v8 ignore next 3 */
     if (this.handshake === undefined) {
-      throw new OmniError(ErrorCode.NOT_READY, `SDK MCP 客户端尚未握手`);
+      throw new AttestError(ErrorCode.NOT_READY, `SDK MCP 客户端尚未握手`);
     }
     return this.handshake;
   }
@@ -200,7 +200,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
   public validateToolResult(name: string, result: unknown): void {
     const schema = this.outputSchemas.get(name);
     if (schema === undefined || (Shape.objectOf({ isError: Shape.literal(true) })(result))) return;
-    if (!Shape.objectOf({ structuredContent: Shape.isObject })(result) || !schema.safeParse(result.structuredContent).success) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP 结构化输出不符合 outputSchema');
+    if (!Shape.objectOf({ structuredContent: Shape.isObject })(result) || !schema.safeParse(result.structuredContent).success) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MCP 结构化输出不符合 outputSchema');
   }
 
   /**
@@ -329,7 +329,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
    */
   private async request<T>(call: () => Promise<T>): Promise<T> {
     if (this.closed) {
-      throw new OmniError(ErrorCode.NOT_READY, `MCP 客户端已关闭`);
+      throw new AttestError(ErrorCode.NOT_READY, `MCP 客户端已关闭`);
     }
     try {
       return await call();

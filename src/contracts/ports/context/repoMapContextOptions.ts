@@ -1,6 +1,6 @@
 /** repo-map 生产接入选项（原 repoMapContext.ts 的公开接口，迁移至此以消除循环依赖）。 */
 export interface RepoMapContextOptions {
-  /** 是否启用；默认开。env OMNI_REPO_MAP=0 由调用方显式传 enabled:false。 */
+  /** 是否启用；默认开。env ATTESTKERN_REPO_MAP=0 由调用方显式传 enabled:false。 */
   readonly enabled?: boolean;
   /**
    * 注入的系统碎片里最多几个文件（默认 **30**）。

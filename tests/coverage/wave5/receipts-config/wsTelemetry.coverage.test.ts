@@ -9,7 +9,7 @@
  *  - 背压队列（入队、drain 冲刷、超上限即断）、关闭幂等、`end()` 抛错回落 `destroy()`。
  *
  * 遥测面覆盖 no-op 旁路、`path`/`dir` 目标、跨重启续链，以及 `verify` 的每条断链分支。
- * 临时目录前缀 `omni-cov-s-`。
+ * 临时目录前缀 `attestkern-cov-s-`。
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -28,7 +28,7 @@ import type { RuntimeTelemetryInput } from '../../../../src/contracts/ports/runt
 /** 临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];
 const workspace = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-s-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-s-'));
   dirs.push(dir);
   return dir;
 };

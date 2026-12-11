@@ -6,7 +6,7 @@ export interface CorpusIndexCacheOptions {
   readonly maxBytes?: number;
   /** 空闲淘汰时长（毫秒）；缺省 10 分钟，`0` = 关闭空闲淘汰。 */
   readonly idleMs?: number;
-  /** TTL 覆盖（毫秒；缺省 env `OMNI_REPO_MAP_TTL_MS` → 30s；测试用）。 */
+  /** TTL 覆盖（毫秒；缺省 env `ATTESTKERN_REPO_MAP_TTL_MS` → 30s；测试用）。 */
   readonly ttlMs?: number;
   /** 是否启用 `fs.watch` 变更信号（缺省 true；不支持递归 watch 的平台自动回落全量哈希）。 */
   readonly watch?: boolean;

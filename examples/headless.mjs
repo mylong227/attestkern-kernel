@@ -2,7 +2,7 @@
  * 20 行 headless 示例：不依赖 CLI / Web / TUI，直接把内核嵌进进程。
  *
  * 运行（仓库内，先 `npm run build`）：`node examples/headless.mjs`
- * 安装后（`npm i @omniharness/kernel`）：同样一条命令。
+ * 安装后（`npm i @attestkern/kernel`）：同样一条命令。
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,9 +16,9 @@ import {
   PassthroughSandbox,
   Runtime,
   SilentEventPort,
-} from '@omniharness/kernel';
+} from '@attestkern/kernel';
 
-const workspaceRoot = await mkdtemp(join(tmpdir(), 'omni-kernel-example-'));
+const workspaceRoot = await mkdtemp(join(tmpdir(), 'attestkern-kernel-example-'));
 const config = ConfigFactory.build({
   workspaceRoot,
   maxSteps: 4,

@@ -5,7 +5,7 @@
  * 产出的端口做种子；两轮装配分别覆盖「最小面」与「全开面」（workers / longTerm / budget /
  * LSP 全能力 / identity / extraTools / deferredTools / selfVerify）。
  *
- * 隔离：临时 `omni-cov-h-` 工作区；不执行任何工具（只装配），因此无子进程/网络。
+ * 隔离：临时 `attestkern-cov-h-` 工作区；不执行任何工具（只装配），因此无子进程/网络。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -35,7 +35,7 @@ import type { ResolvedConfig } from '../../../../src/contracts/ports/config/reso
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-h-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-h-'));
 });
 
 afterEach(() => {
@@ -51,7 +51,7 @@ const emptyTools: ToolPort = {
 };
 
 const configOf = (workspaceRoot: string): ResolvedConfig =>
-  KernelEnv.withSnapshot({ [ENV.home]: join(workspaceRoot, 'omni-home') }, () =>
+  KernelEnv.withSnapshot({ [ENV.home]: join(workspaceRoot, 'attestkern-home') }, () =>
     ConfigFactory.build({
       workspaceRoot,
       maxSteps: 1,
@@ -188,7 +188,7 @@ test('defaultTools：全开面（workers / budget / LSP 全能力 / identity / e
     usdOf: () => 0,
   } as never;
   const result = KernelEnv.withSnapshot(
-    { [ENV.home]: join(workspaceRoot, 'omni-home'), BRAVE_API_KEY: 'brave-key-h' },
+    { [ENV.home]: join(workspaceRoot, 'attestkern-home'), BRAVE_API_KEY: 'brave-key-h' },
     () =>
       ConfigToolRegistry.defaultTools(
         seed,

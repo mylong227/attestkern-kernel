@@ -118,7 +118,7 @@ test('[mcp-stateless] discover 是首个请求，且每请求 _meta 声明 2026-
   assert.equal(request?.method, McpProtocol.METHOD_SERVER_DISCOVER);
   const meta = request?.params?.['_meta'] as Record<string, unknown> | undefined;
   assert.equal(meta?.[McpProtocol.META_PROTOCOL_VERSION], McpProtocol.PROTOCOL_VERSION_V2);
-  assert.deepEqual(meta?.[McpProtocol.META_CLIENT_INFO], { name: 'omniharness', version: '0.2.0' });
+  assert.deepEqual(meta?.[McpProtocol.META_CLIENT_INFO], { name: 'attestkern', version: '0.2.0' });
   transport.respond(request?.id ?? 1, {
     protocolVersion: '2026-07-28',
     supportedVersions: ['2026-07-28'],

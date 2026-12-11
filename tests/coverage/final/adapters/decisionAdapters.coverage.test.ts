@@ -1,7 +1,7 @@
 /**
  * final 收口 · `src/kernel/adapters/decision/**`：JSONL 追加、UTC 按日分片、fail-open 三条路径。
  *
- * 只在 `omni-final-b-decision-` 临时目录里落盘；不触网络/子进程。
+ * 只在 `attestkern-final-b-decision-` 临时目录里落盘；不触网络/子进程。
  */
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ import type { DecisionTrace } from '../../../../src/contracts/ports/decision/dec
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-final-b-decision-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-final-b-decision-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -46,7 +46,7 @@ test('FileDecisionTraceAdapter：追加一行 JSON 到 UTC 当日文件', () => 
   adapter.record(trace);
   adapter.record(trace);
 
-  const traceDir = join(workspace, '.omniharness', 'decision-traces');
+  const traceDir = join(workspace, '.attestkern', 'decision-traces');
   const files = readdirSync(traceDir);
   assert.deepEqual(files, [`${new Date().toISOString().slice(0, 10)}.jsonl`]);
   const content = readFileSync(join(traceDir, files[0] ?? ''), 'utf8');
@@ -55,8 +55,8 @@ test('FileDecisionTraceAdapter：追加一行 JSON 到 UTC 当日文件', () => 
 
 test('FileDecisionTraceAdapter：目录不可建时 fail-open 静默吞掉', () => {
   const workspace = makeTempDir();
-  const traceDir = join(workspace, '.omniharness', 'decision-traces');
-  mkdirSync(join(workspace, '.omniharness'), { recursive: true });
+  const traceDir = join(workspace, '.attestkern', 'decision-traces');
+  mkdirSync(join(workspace, '.attestkern'), { recursive: true });
   writeFileSync(traceDir, 'not-a-directory');
   const adapter = new FileDecisionTraceAdapter(workspace);
   assert.doesNotThrow(() => {
@@ -72,5 +72,5 @@ test('FileDecisionTraceAdapter：不可序列化样本跳过且不落盘', () =>
   assert.doesNotThrow(() => {
     adapter.record(circular as unknown as DecisionTrace);
   });
-  assert.equal(existsSync(join(workspace, '.omniharness', 'decision-traces')), false, '序列化失败不建目录');
+  assert.equal(existsSync(join(workspace, '.attestkern', 'decision-traces')), false, '序列化失败不建目录');
 });

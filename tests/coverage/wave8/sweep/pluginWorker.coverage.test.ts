@@ -1,5 +1,5 @@
 /**
- * wave8 / cov-ab 清扫 · 插件与 worker 小件（临时目录 `omni-cov-ab-`）：
+ * wave8 / cov-ab 清扫 · 插件与 worker 小件（临时目录 `attestkern-cov-ab-`）：
  *
  * - `SimpleWorker`：固定输出与任务回显两条口径；
  * - `BundleCodec.readFiles`：非 zip 头可读拒绝、zip-store 多条目往返；
@@ -21,7 +21,7 @@ import type { WorkerRequest } from '../../../../src/kernel/worker/worker.ts';
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-ab-plugin-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-ab-plugin-'));
   tempDirs.push(dir);
   return dir;
 };

@@ -32,7 +32,7 @@ import type { PackVerification } from "./assetPackCodec/packVerification.ts";
 export const ASSET_PACK_ENTRY = 'asset-pack.json';
 
 /** 格式标识（写包与读包都校验它，防误读）。 */
-const FORMAT = 'omniharness-asset-pack';
+const FORMAT = 'attestkern-asset-pack';
 export type { PackSigningIdentity } from "./assetPackCodec/packSigningIdentity.ts";
 export type { PackVerification } from "./assetPackCodec/packVerification.ts";
 export type { PublisherTrust } from "./assetPackCodec/publisherTrust.ts";
@@ -40,7 +40,7 @@ export type { PublisherTrust } from "./assetPackCodec/publisherTrust.ts";
 import type { PublisherTrust } from "./assetPackCodec/publisherTrust.ts";
 
 import type { PackSigningIdentity } from "./assetPackCodec/packSigningIdentity.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 资产包编解码器（纯静态：无状态、确定性、不读 IO）。 */
 export class AssetPackCodec {
@@ -179,7 +179,7 @@ export class AssetPackCodec {
     const entry = entries.find((e: ZipEntry) => e.name === ASSET_PACK_ENTRY);
     if (entry === undefined) {
       const names = entries.map((e: ZipEntry) => e.name).join(', ');
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         `不是资产包：缺少 ${String(ASSET_PACK_ENTRY)}（包内条目：${String(names === '' ? `（空）` : names)}）`,
       );
     }
@@ -187,7 +187,7 @@ export class AssetPackCodec {
     try {
       parsed = JSON.parse(entry.data.toString('utf8'));
     } catch (err) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包清单 JSON 非法：${String(ErrorMessage.of(err))}`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `资产包清单 JSON 非法：${String(ErrorMessage.of(err))}`);
     }
     return AssetPackCodec.asManifest(parsed);
   }
@@ -200,17 +200,17 @@ export class AssetPackCodec {
    */
   private static asManifest(value: unknown): AssetPackManifest {
     if (typeof value !== 'object' || value === null) {
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `资产包清单必须是对象`);
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, `资产包清单必须是对象`);
     }
     const record = value as Partial<AssetPackManifest>;
     if (record.format !== FORMAT) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包 format 非法："${String(record.format)}"（应为 ${String(FORMAT)}）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `资产包 format 非法："${String(record.format)}"（应为 ${String(FORMAT)}）`);
     }
     if (record.version !== 1) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包 version 非法："${String(record.version)}"（当前只支持 1）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `资产包 version 非法："${String(record.version)}"（当前只支持 1）`);
     }
     if (typeof record.name !== 'string' || record.name.trim() === '') {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包缺 name`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `资产包缺 name`);
     }
     if (
       typeof record.publisher !== 'object' ||
@@ -218,13 +218,13 @@ export class AssetPackCodec {
       typeof record.publisher.publicKeySsh !== 'string' ||
       typeof record.publisher.runtimeId !== 'string'
     ) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包缺 publisher（runtimeId + publicKeySsh）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `资产包缺 publisher（runtimeId + publicKeySsh）`);
     }
     if (typeof record.issuedAt !== 'string') {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包缺 issuedAt`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `资产包缺 issuedAt`);
     }
     if (!Array.isArray(record.assets)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包缺 assets 数组`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `资产包缺 assets 数组`);
     }
     return record as AssetPackManifest;
   }

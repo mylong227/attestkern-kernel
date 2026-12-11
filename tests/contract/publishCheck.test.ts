@@ -55,10 +55,10 @@ const loadCheck = async (): Promise<PublishCheckLike> => {
 
 /** 夹具：一个 publishConfig 齐全的项目根。 */
 const fixture = (pkg: Record<string, unknown>): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-publish-check-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-publish-check-'));
   writeFileSync(join(root, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
   mkdirSync(join(root, 'native'), { recursive: true });
-  writeFileSync(join(root, 'native', 'omni_napi.node'), '');
+  writeFileSync(join(root, 'native', 'attestkern_napi.node'), '');
   return root;
 };
 
@@ -71,7 +71,7 @@ const fakeFetch =
     url.endsWith('/-/whoami') ? whoami : pkg;
 
 const GOOD_PKG = {
-  name: '@omniharness/kernel',
+  name: '@attestkern/kernel',
   version: '0.1.0-alpha.19',
   files: ['dist', 'native'],
   publishConfig: { access: 'public', tag: 'alpha' },
@@ -202,7 +202,7 @@ test('PublishCheck：token 有效 + 未发布 ⇒ 绿；401 / 配置缺失 / 版
   }
 
   const configless = fixture({
-    name: '@omniharness/kernel',
+    name: '@attestkern/kernel',
     version: '0.1.0-alpha.19',
     scripts: { prepack: 'npm run build' },
   });

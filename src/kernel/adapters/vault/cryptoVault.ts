@@ -6,11 +6,11 @@ import type { VaultPort } from '../../../contracts/ports/memory/vault.ts';
 import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
 import { log } from '../../util/logger.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * 加密凭据适配器：AES-256-GCM 加密后写入底层 KV，主密钥按级联解析：
- *   1. 环境变量 `OMNIHARNESS_VAULT_KEY`（推荐，不落盘）
+ *   1. 环境变量 `ATTESTKERN_VAULT_KEY`（推荐，不落盘）
  *   2. 密钥文件（`--vault-key-file`，权限 0600）
  *   3. 自动生成随机密钥并持久化到密钥文件（首次使用）
  * 满足「node:crypto 加密存储 + 环境变量回退」，可复用任意 {@link KvPort} 后端。
@@ -44,13 +44,13 @@ export class CryptoVault implements VaultPort {
   public constructor(options: {
     /** 底层键值存储端口：密文实际落盘位置。 */
     kv: KvPort;
-    /** 主密钥来源优先级 1（默认 `OMNIHARNESS_VAULT_KEY`）。 */
+    /** 主密钥来源优先级 1（默认 `ATTESTKERN_VAULT_KEY`）。 */
     envVar?: string;
     /** 主密钥来源优先级 2/3 的密钥文件（省略则无文件回退）。 */
     keyFile?: string | undefined;
   }) {
     this.kv = options.kv;
-    this.envVar = options.envVar ?? 'OMNIHARNESS_VAULT_KEY';
+    this.envVar = options.envVar ?? 'ATTESTKERN_VAULT_KEY';
     this.keyFile = options.keyFile;
   }
 
@@ -129,7 +129,7 @@ export class CryptoVault implements VaultPort {
     /* v8 ignore next 5 */
     // 竞态：`close()` 可能与 in-flight 的 getSecret 交错；此处 fail-closed（拒绝用半解析密钥）。
     if (primary === undefined) {
-      throw new OmniError(ErrorCode.NOT_READY, `主密钥尚未解析`);
+      throw new AttestError(ErrorCode.NOT_READY, `主密钥尚未解析`);
     }
     return this.legacyKey === undefined ? [primary] : [primary, this.legacyKey];
   }

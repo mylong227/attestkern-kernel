@@ -7,7 +7,7 @@ export interface FfmpegLocatorOptions {
   readonly configuredFfmpegPath: string | undefined;
   /** 显式配置的 ffprobe 路径。 */
   readonly configuredFfprobePath: string | undefined;
-  /** 环境变量表（读 `OMNI_FFMPEG_PATH` / `OMNI_FFPROBE_PATH`）。 */
+  /** 环境变量表（读 `ATTESTKERN_FFMPEG_PATH` / `ATTESTKERN_FFPROBE_PATH`）。 */
   readonly env: Readonly<Record<string, string | undefined>>;
   /** 二进制解析器（PATH + 附加目录）。 */
   readonly resolver: PathBinaryResolver;

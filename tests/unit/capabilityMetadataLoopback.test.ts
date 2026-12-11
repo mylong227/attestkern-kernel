@@ -116,7 +116,7 @@ test('D 判据 loopback：MCP 客户端经 in-memory 传输 listTools 可见并 
   const stack = stackWithAssets();
   const tool = new CapabilityMetadataTool(() => stack);
   const port = new SingleToolPort(tool.definition, (call, ctx) => tool.handle(call, ctx));
-  const adapter = new SdkMcpServerAdapter(port, { name: 'omniharness', version: '0.1.0' });
+  const adapter = new SdkMcpServerAdapter(port, { name: 'attestkern', version: '0.1.0' });
   const pair = await adapter.connectInMemory();
   try {
     // ① 可达 + schema 透传。

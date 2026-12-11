@@ -49,9 +49,9 @@ export type IsolationPayload<T> =
       /**
        * 传给入口的**字符串入参**（缺省 = 无参调用）。
        *
-       * 有它时走 **C-ABI 宿主协议**：模块须导出 `omni_alloc(len) -> ptr`、
-       * 入口 `(ptr, len) -> i64`（低 32 位 ptr、高 32 位 len）与 `omni_dealloc(ptr, len)`；
-       * 宿主负责写内存 → 调用 → 读回 → 释放（协议见 `crates/omni-wasm` 的模块注释，
+       * 有它时走 **C-ABI 宿主协议**：模块须导出 `attestkern_alloc(len) -> ptr`、
+       * 入口 `(ptr, len) -> i64`（低 32 位 ptr、高 32 位 len）与 `attestkern_dealloc(ptr, len)`；
+       * 宿主负责写内存 → 调用 → 读回 → 释放（协议见 `crates/attestkern-wasm` 的模块注释，
        * 那是本仓 wasm 内核的**既有 ABI**）。
        *
        * 为什么写进契约而不是让调用方自己拼内存：`wasm-module` 的唯一现实用途就是跑本仓

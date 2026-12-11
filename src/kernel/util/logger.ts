@@ -3,7 +3,7 @@
  *
  * 设计约束：仅用 node: 内置（async_hooks），不引入任何运行时依赖。
  * - 日志以 JSON 行写入 stderr，保证 stdout 仅承载「最终答案」（CLI 契约）。
- * - 级别：debug < info < warn < error，受 `OMNI_LOG_LEVEL` 环境变量控制（默认 info）。
+ * - 级别：debug < info < warn < error，受 `ATTESTKERN_LOG_LEVEL` 环境变量控制（默认 info）。
  * - traceId：通过 AsyncLocalStorage 在当前异步上下文自动传播，无需逐层透传形参；
  *   也可由 `X-Trace-Id` 请求头注入，便于跨服务串联。
  */

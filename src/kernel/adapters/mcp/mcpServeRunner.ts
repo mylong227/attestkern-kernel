@@ -1,5 +1,5 @@
 /**
- * MCP serve 装配器（McpServeRunner）——让 `omniharness mcp serve` 在**不假装支持**的前提下
+ * MCP serve 装配器（McpServeRunner）——让 `attestkern mcp serve` 在**不假装支持**的前提下
  * 选择实际能服务 2026-07-28 的实现。
  *
  * 事故口径（2026-09-19 入口可达性审计）：`src/kernel/adapters/mcp/sdkMcpServerAdapter.ts` 写了、有单测，
@@ -9,7 +9,7 @@
  *   1. 官方 SDK 2.5 通过 serveStdio 提供现代协议，不能直接连接旧传输入口；
  *   2. `auto`（默认）：SDK 支持 2026-07-28 才走 SDK，否则走内置最新版实现，
  *      并把「SDK 实际版本 + 回落原因」打到 stderr；
- *   3. 显式 `OMNI_MCP_SERVE_PROTOCOL=sdk` 仍要求现代服务能力，旧 SDK 由内置最新版实现接管；
+ *   3. 显式 `ATTESTKERN_MCP_SERVE_PROTOCOL=sdk` 仍要求现代服务能力，旧 SDK 由内置最新版实现接管；
  *   4. 显式 `v2`：强制内置实现（即使 SDK 将来支持）；
  *   5. SDK 不可用/起不来：回落内置实现，并打印原因（fail-soft，但不静默）。
  *
@@ -42,7 +42,7 @@ import type { McpServeResult } from "./mcpServeRunner/mcpServeResult.ts";
  */
 export class McpServeRunner {
   /** 缺省元数据（未提供时与手写实现的历史缺省一致）。 */
-  private static readonly DEFAULT_INFO: SdkServerInfo = { name: 'omniharness', version: '0.1.0' };
+  private static readonly DEFAULT_INFO: SdkServerInfo = { name: 'attestkern', version: '0.1.0' };
   /** 内置实现仅开放最新版。 */
   private static readonly CUSTOM_V2_VERSIONS: readonly string[] = [
     ...McpProtocol.SUPPORTED_VERSIONS,
@@ -79,7 +79,7 @@ export class McpServeRunner {
         protocolVersions: McpServeRunner.CUSTOM_V2_VERSIONS,
       });
       this.write(
-        `[omniharness] MCP SDK 不可用（${String(probe.reason ?? `未知原因`)}），` +
+        `[attestkern] MCP SDK 不可用（${String(probe.reason ?? `未知原因`)}），` +
           `回落内置实现（协议 ${String(McpServeRunner.versionList())}）\n`,
       );
       return this.runFallback(options);
@@ -102,7 +102,7 @@ export class McpServeRunner {
         protocolVersions: McpServeRunner.CUSTOM_V2_VERSIONS,
       });
       this.write(
-        `[omniharness] MCP SDK 启动失败（${String(reason)}），回落内置实现` +
+        `[attestkern] MCP SDK 启动失败（${String(reason)}），回落内置实现` +
           `（协议 ${String(McpServeRunner.versionList())}）\n`,
       );
       return this.runFallback(options);
@@ -114,7 +114,7 @@ export class McpServeRunner {
       protocolVersions: actual,
     });
     this.write(
-      `[omniharness] MCP 服务器使用官方 SDK 适配器（${String(probe.version ?? `未知版本`)}），` +
+      `[attestkern] MCP 服务器使用官方 SDK 适配器（${String(probe.version ?? `未知版本`)}），` +
         `实际协议版本：${String(actual.join(', '))}；stdio 传输\n`,
     );
     return new Promise(() => undefined);
@@ -142,7 +142,7 @@ export class McpServeRunner {
       protocolVersions: McpServeRunner.CUSTOM_V2_VERSIONS,
     });
     this.write(
-      `[omniharness] ${String(detail)}（实际协议 ${String(McpServeRunner.versionList())}）；` +
+      `[attestkern] ${String(detail)}（实际协议 ${String(McpServeRunner.versionList())}）；` +
         `未声称 SDK 提供 2026-07-28\n`,
     );
     return this.runFallback(options);
@@ -220,7 +220,7 @@ export class McpServeRunner {
   }
 
   /**
-   * 协议偏好：选项优先，其次 `OMNI_MCP_SERVE_PROTOCOL`，缺省 auto。
+   * 协议偏好：选项优先，其次 `ATTESTKERN_MCP_SERVE_PROTOCOL`，缺省 auto。
    * @param explicit 选项值。
    * @returns 协议选择。
    */

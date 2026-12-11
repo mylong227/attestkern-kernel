@@ -74,7 +74,7 @@ class LongMemRun {
     }
     const { FileLongTermMemory } = await importDist('kernel/adapters/memory/fileLongTermMemory.js');
     const { LongMemEval } = await importDist('kernel/eval/longMemEval.js');
-    const root = mkdtempSync(join(tmpdir(), 'omni-longmem-'));
+    const root = mkdtempSync(join(tmpdir(), 'attestkern-longmem-'));
     try {
       const storePath = join(root, 'ltm.jsonl');
       // 会话 1：写入事实（sessionId 区分来源会话）。

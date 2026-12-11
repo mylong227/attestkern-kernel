@@ -39,7 +39,7 @@ test('Tavily：POST 请求体含 api_key/query/上限与基础搜索深度；结
   );
   const provider = new TavilyWebSearch('tvly-key', fetchImpl);
   assert.equal(provider.name, 'tavily');
-  const results = await provider.search('omniharness');
+  const results = await provider.search('attestkern');
   assert.deepEqual(results, [
     { title: '标题', url: 'https://a.example', snippet: '摘要' },
     { title: '(无标题)', url: 'https://b.example' },
@@ -51,7 +51,7 @@ test('Tavily：POST 请求体含 api_key/query/上限与基础搜索深度；结
   assert.deepEqual(first.init?.headers, { 'Content-Type': 'application/json' });
   assert.deepEqual(JSON.parse(String(first.init?.body)), {
     api_key: 'tvly-key',
-    query: 'omniharness',
+    query: 'attestkern',
     max_results: MAX_RESULTS,
     search_depth: 'basic',
   });
@@ -72,7 +72,7 @@ test('Tavily：results 缺省 ⇒ 空数组；超过上限截断到 MAX_RESULTS'
   assert.equal(results[0]?.title, 't0');
 });
 
-test('Tavily：HTTP 非 2xx ⇒ 抛出带状态码的 OmniError', async () => {
+test('Tavily：HTTP 非 2xx ⇒ 抛出带状态码的 AttestError', async () => {
   const provider = new TavilyWebSearch('k', fetchOf(jsonResponse({}, false, 429)).fetchImpl);
   await assert.rejects(provider.search('q'), /Tavily 搜索失败：HTTP 429/);
 });
@@ -91,7 +91,7 @@ test('Brave：GET URL 带 q/count 与订阅头；结果映射与缺省字段', a
   );
   const provider = new BraveWebSearch('brave-key', fetchImpl);
   assert.equal(provider.name, 'brave');
-  const results = await provider.search('omni kernel');
+  const results = await provider.search('attestkern kernel');
   assert.deepEqual(results, [
     { title: '标题', url: 'https://a.example', snippet: '描述' },
     { title: '(无标题)', url: 'https://b.example' },
@@ -101,7 +101,7 @@ test('Brave：GET URL 带 q/count 与订阅头；结果映射与缺省字段', a
   const call = calls[0];
   assert.ok(call !== undefined);
   const url = call.input as URL;
-  assert.equal(url.searchParams.get('q'), 'omni kernel');
+  assert.equal(url.searchParams.get('q'), 'attestkern kernel');
   assert.equal(url.searchParams.get('count'), String(MAX_RESULTS));
   assert.deepEqual(call.init?.headers, {
     Accept: 'application/json',

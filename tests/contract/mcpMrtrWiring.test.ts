@@ -5,7 +5,7 @@
  * 早已实现，但 `McpHttpAssembly` 没有 `inputRequired` 注入点，公开面里的服务端
  * **永远不会**发出 `input_required`——「声明了 MRTR 但没接线」的典型形态。
  *
- * 本文件只经 `@omniharness/kernel/mcp` 子路径装配，钉死两条：
+ * 本文件只经 `@attestkern/kernel/mcp` 子路径装配，钉死两条：
  *  1. 注入 `McpCompositeInputHandler([McpAskUserInputHandler])` 后：
  *     首次 tools/call 返回 `input_required` + `requestState`，带 `inputResponses` 重试
  *     即拿到答案（handler 直接 respond，不再执行原工具）；
@@ -31,7 +31,7 @@ const PROTOCOL = '2026-07-28';
 const META = {
   'io.modelcontextprotocol/protocolVersion': PROTOCOL,
   'io.modelcontextprotocol/clientCapabilities': { elicitation: {} },
-  'io.modelcontextprotocol/clientInfo': { name: 'omni-mrtr-test', version: '0' },
+  'io.modelcontextprotocol/clientInfo': { name: 'attestkern-mrtr-test', version: '0' },
 };
 const HEADERS = {
   'content-type': 'application/json',
@@ -76,7 +76,7 @@ const post = async (
 }
 
 test('m9-wiring-mcp-mrtr：input_required 往返经公开装配面闭环', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-mcp-mrtr-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-mcp-mrtr-'));
   const { tools, executions } = probeTools();
   try {
     const config = ConfigFactory.build({
@@ -142,7 +142,7 @@ test('m9-wiring-mcp-mrtr：input_required 往返经公开装配面闭环', async
 });
 
 test('m9-wiring-mcp-mrtr-default：未注入 inputRequired 时保持旧行为（直接执行工具）', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-mcp-mrtr-off-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-mcp-mrtr-off-'));
   const { tools, executions } = probeTools();
   try {
     const config = ConfigFactory.build({
@@ -184,7 +184,7 @@ test('m9-wiring-mcp-mrtr-default：未注入 inputRequired 时保持旧行为（
 });
 
 test('m43-cta-header：mcp-ctx-isolation HTTP 头注入 _meta 并参与服务端校验', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-mcp-cta-header-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-mcp-cta-header-'));
   const { tools, executions } = probeTools();
   let captured: unknown;
   try {

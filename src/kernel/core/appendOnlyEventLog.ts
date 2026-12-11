@@ -1,5 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 追加型事件日志：只能追加，不可修改（模型所见即所记）。 */
 export class AppendOnlyEventLog {
@@ -59,7 +59,7 @@ export class AppendOnlyEventLog {
    */
   public rewindTo(size: number): number {
     if (!Number.isInteger(size) || size < 0 || size > this.events.length) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         `事件日志回卷长度非法：${String(size)}（合法范围 0..${String(this.events.length)} 的整数）`,
       );
     }

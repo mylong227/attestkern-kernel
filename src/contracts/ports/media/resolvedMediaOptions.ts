@@ -26,6 +26,6 @@ export interface ResolvedMediaOptions {
   readonly jpegQuality: number;
   /** 追加的二进制搜索目录。 */
   readonly extraSearchPaths: readonly string[];
-  /** 环境变量表（供二进制定位器读取 `OMNI_FFMPEG_PATH` 等）。 */
+  /** 环境变量表（供二进制定位器读取 `ATTESTKERN_FFMPEG_PATH` 等）。 */
   readonly env: Readonly<Record<string, string | undefined>>;
 }

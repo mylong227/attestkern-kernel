@@ -160,8 +160,8 @@ const e2eConfig = (events, steps = E2E_STEPS) => {
  * 在受控 env 下运行一个 e2e 会话并返回耗时。
  *
  * 归因矩阵的原理：内核的三个重子系统各有公开旋钮（运维口径，非测试后门）——
- * `OMNI_REPO_MAP=0` 关 repo-map、`OMNI_TOOL_EXPOSURE=off` 关工具暴露规划、
- * `OMNI_CONTEXT_WINDOW` 调大后压缩不再触发。逐项关闭后的耗时差即该子系统的每步贡献。
+ * `ATTESTKERN_REPO_MAP=0` 关 repo-map、`ATTESTKERN_TOOL_EXPOSURE=off` 关工具暴露规划、
+ * `ATTESTKERN_CONTEXT_WINDOW` 调大后压缩不再触发。逐项关闭后的耗时差即该子系统的每步贡献。
  * @param overrides env 覆盖（键值为 null 时删除该变量）。
  * @returns 总耗时与步数。
  */
@@ -299,13 +299,13 @@ const probeSchemaStringify = () => {
 const probeE2ePerStep = async () => {
   const variants = {
     // 全开基线：小窗口让压缩在会话中段启动。
-    full: { OMNI_CONTEXT_WINDOW: '8192' },
+    full: { ATTESTKERN_CONTEXT_WINDOW: '8192' },
     // 关 repo-map：差值 = 每步查询派生 + 语料检索的成本。
-    noRepoMap: { OMNI_CONTEXT_WINDOW: '8192', OMNI_REPO_MAP: '0' },
+    noRepoMap: { ATTESTKERN_CONTEXT_WINDOW: '8192', ATTESTKERN_REPO_MAP: '0' },
     // 关工具暴露规划（BM25 检索 + schema 预算）：差值 = 每步工具集规划的成本。
-    noPlan: { OMNI_CONTEXT_WINDOW: '8192', OMNI_TOOL_EXPOSURE: 'off' },
+    noPlan: { ATTESTKERN_CONTEXT_WINDOW: '8192', ATTESTKERN_TOOL_EXPOSURE: 'off' },
     // 默认大窗口（压缩不触发）：差值 = 压缩 + 指纹 + 前缀复用的成本。
-    noCompaction: { OMNI_CONTEXT_WINDOW: null },
+    noCompaction: { ATTESTKERN_CONTEXT_WINDOW: null },
   };
   // CorpusIndexCache 是模块级单例（TTL 10min）：第一个会话付一次全仓冷索引，
   // 之后全部热缓存。每个变体跑两轮、报 cold/warm——冷启动与稳态每步各自可比，
@@ -347,7 +347,7 @@ const probeE2eRetention = async () => {
       if (count % 200 === 0) samples.push({ events: count, heapMb: stableHeapMb() });
     },
   };
-  process.env.OMNI_CONTEXT_WINDOW = '8192';
+  process.env.ATTESTKERN_CONTEXT_WINDOW = '8192';
   const runs = [];
   try {
     for (let run = 0; run < RETENTION_RUNS + 1; run++) {
@@ -382,7 +382,7 @@ const probeE2eRetention = async () => {
       if (run > 0) runs.push(record);
     }
   } finally {
-    delete process.env.OMNI_CONTEXT_WINDOW;
+    delete process.env.ATTESTKERN_CONTEXT_WINDOW;
   }
   // 中位数：按会话中段滞留比排序取中位，抗单次运行漂移。
   const byRatio = [...runs].sort((a, b) => (a.midSessionRatio ?? 0) - (b.midSessionRatio ?? 0));
@@ -452,7 +452,7 @@ const report = {
     node: process.version,
     platform: `${process.platform}-${process.arch}`,
     date: new Date().toISOString(),
-    contextWindowEnv: process.env.OMNI_CONTEXT_WINDOW ?? null,
+    contextWindowEnv: process.env.ATTESTKERN_CONTEXT_WINDOW ?? null,
   },
   probes: {},
 };

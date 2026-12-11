@@ -1,5 +1,5 @@
 import type { McpTaskRecord, McpTaskStatus } from '../../contracts/ports/mcp/mcpTaskPort.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { PendingRequestFactory, StepCancellation, Shape, CancelledError } from '../../kernel/protocolsSupport.ts';
 import type { McpTaskLoopOptions } from "./mcpTaskLoop/mcpTaskLoopOptions.ts";
 export type { McpTaskLoopOptions } from "./mcpTaskLoop/mcpTaskLoopOptions.ts";
@@ -28,7 +28,7 @@ export class McpTaskLoop {
    * @param taskId 任务 id。
    * @param options 节奏/上限/取消。
    * @returns 终态任务快照。
-   * @throws OmniError(MCP_TIMEOUT) 超过 maxWaitMs；abort 时带原因拒。
+   * @throws AttestError(MCP_TIMEOUT) 超过 maxWaitMs；abort 时带原因拒。
    */
   public static async waitForTerminal(
     primitives: {
@@ -40,10 +40,10 @@ export class McpTaskLoop {
     options: McpTaskLoopOptions = {},
   ): Promise<McpTaskRecord> {
     const maxWaitMs = options.maxWaitMs ?? McpTaskLoop.DEFAULT_MAX_WAIT_MS;
-    if (!Number.isFinite(maxWaitMs) || maxWaitMs < 0 || maxWaitMs > 2_147_483_647) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP maxWaitMs 超出计时器范围');
+    if (!Number.isFinite(maxWaitMs) || maxWaitMs < 0 || maxWaitMs > 2_147_483_647) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MCP maxWaitMs 超出计时器范围');
     const timeout = new AbortController();
     const signal = AbortSignal.any([timeout.signal, ...(options.signal === undefined ? [] : [options.signal])]);
-    const timer = setTimeout(() => timeout.abort(new OmniError(ErrorCode.TIMEOUT, `MCP 任务等待超限（taskId=${taskId}）`)), maxWaitMs);
+    const timer = setTimeout(() => timeout.abort(new AttestError(ErrorCode.TIMEOUT, `MCP 任务等待超限（taskId=${taskId}）`)), maxWaitMs);
     try {
       return await McpTaskLoop.poll(primitives, taskId, { ...options, signal });
     } finally {
@@ -74,17 +74,17 @@ export class McpTaskLoop {
     while (!McpTaskLoop.isTerminal(task.status)) {
       if (abortedNow() !== undefined) throw cancelled('poll');
       if (Date.now() > deadline) {
-        throw new OmniError(ErrorCode.TIMEOUT, `MCP 任务等待超限（taskId=${taskId}，maxWaitMs=${String(maxWaitMs)}）`);
+        throw new AttestError(ErrorCode.TIMEOUT, `MCP 任务等待超限（taskId=${taskId}，maxWaitMs=${String(maxWaitMs)}）`);
       }
       const requests = Object.fromEntries(Object.entries(task.inputRequests ?? {}).filter(([key]) => !answered.has(key)));
       if (task.status === 'input_required' && primitives.update !== undefined && (primitives.onInputRequired !== undefined || options.onPendingRequest !== undefined) && (answered.size === 0 || Object.keys(requests).length > 0)) {
         const pending = PendingRequestFactory.approval({ requestId: taskId, toolName: 'tasks/update', target: taskId, args: requests, kind: 'task_input' });
         const command = await wait(Promise.resolve(options.onPendingRequest?.(pending)));
-        if (options.onPendingRequest !== undefined && command === undefined) throw new OmniError(ErrorCode.RESUME_INVALID, 'task_input 缺少恢复命令');
+        if (options.onPendingRequest !== undefined && command === undefined) throw new AttestError(ErrorCode.RESUME_INVALID, 'task_input 缺少恢复命令');
         if (command !== undefined) {
-          if (command.requestId !== pending.requestId) throw new OmniError(ErrorCode.RESUME_INVALID, 'task_input requestId 不匹配');
+          if (command.requestId !== pending.requestId) throw new AttestError(ErrorCode.RESUME_INVALID, 'task_input requestId 不匹配');
           PendingRequestFactory.assertResumeMatches(pending, command);
-          if (command.action !== 'override') throw new OmniError(ErrorCode.RESUME_INVALID, 'task_input 必须以 overrideArgs 提交响应');
+          if (command.action !== 'override') throw new AttestError(ErrorCode.RESUME_INVALID, 'task_input 必须以 overrideArgs 提交响应');
         }
         const responses = command?.overrideArgs ?? await wait(Promise.resolve(primitives.onInputRequired?.(requests)));
         const updated = await wait(primitives.update(taskId, responses));
@@ -136,7 +136,7 @@ export class McpTaskLoop {
   }
 
   private static cancellation(signal: AbortSignal | undefined, where: string): Error {
-    return signal?.reason instanceof OmniError ? signal.reason : new CancelledError(signal === undefined ? { custom: where } : CancelledError.reasonOf(signal));
+    return signal?.reason instanceof AttestError ? signal.reason : new CancelledError(signal === undefined ? { custom: where } : CancelledError.reasonOf(signal));
   }
 
   /** 单次 get，任务缺失即 fail-closed。 */
@@ -146,7 +146,7 @@ export class McpTaskLoop {
   ): Promise<McpTaskRecord> {
     const task = await get(taskId);
     if (task === undefined) {
-      throw new OmniError(ErrorCode.NOT_FOUND, `MCP 任务不存在或快照非法（taskId=${taskId}）`);
+      throw new AttestError(ErrorCode.NOT_FOUND, `MCP 任务不存在或快照非法（taskId=${taskId}）`);
     }
     return task;
   }

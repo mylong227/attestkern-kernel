@@ -45,7 +45,7 @@ import type { CompactionResult } from "./contextCompactor/compactionResult.ts";
  */
 
 /** 压缩事件标记前缀（写回事件日志供崩溃恢复解析）。 */
-export const COMPACTION_MARKER = 'OMNI_COMPACTION_V1';
+export const COMPACTION_MARKER = 'ATTESTKERN_COMPACTION_V1';
 
 /** 上下文压缩器：超预算时把较早历史折叠为摘要，保留最近消息（无模型则退化为截断）。 */
 export class ContextCompactor {
@@ -535,7 +535,7 @@ export class ContextCompactor {
 
   /**
    * 把压缩时的 shadow 证据挂到写回游标上（alpha.21）：状态审计与触发信号随
-   * `OMNI_COMPACTION_V1` 事件持久化，上下文面板无需重算即可如实呈现。
+   * `ATTESTKERN_COMPACTION_V1` 事件持久化，上下文面板无需重算即可如实呈现。
    *
    * shadow 语义不变——证据只存不改，压缩产物/时机零变化。审计/信号缺省时原样返回。
    * @param state 新游标
@@ -578,7 +578,7 @@ export class ContextCompactor {
    *
    * 「head 只剩 system」这一支是 2026-10-07 用户实测补的：真机会话（新项目 sess_muxj2kcl_1）
    * 首次压缩的边界恰好落在 1，拿**光秃秃的 system 提示**去调摘要模型，模型如实答
-   * 「任务目标：无（历史为空…）」——这份零信息摘要随后被写成 OMNI_COMPACTION_V1 游标并
+   * 「任务目标：无（历史为空…）」——这份零信息摘要随后被写成 ATTESTKERN_COMPACTION_V1 游标并
    * 注入后续每一步请求，模型据此认为自己「完全完成不了这样的任务」。没有对话可折叠就
    * 如实走丢弃兜底，**兜底作用在全部消息上**——head 里的 system 提示不能因为"所在段
    * 不可折叠"而被丢出上下文（它本该一直保留）。
@@ -647,7 +647,7 @@ export class ContextCompactor {
    * 消息里图片附件的**保守 token 估算**（每张 {@link ContextImageBudget.IMAGE_TOKEN_ESTIMATE}）。
    *
    * 为什么不改 `TokenEstimator`：它的记账口径被 Rust 原生实现逐位镜像
-   *（`crates/omni-napi/src/handler.rs::accountable_text`），单边改动会让「原生开/关」给出
+   *（`crates/attestkern-napi/src/handler.rs::accountable_text`），单边改动会让「原生开/关」给出
    * 不同的压缩时机。这里只在**压缩预算**上扣减，不改变对外记账口径。
    *
    * @param messages 待压缩消息。

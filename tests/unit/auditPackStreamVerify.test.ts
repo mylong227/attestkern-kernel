@@ -15,7 +15,7 @@ import { AuditPacks } from '../../src/kernel/receipts/auditPack.ts';
 import { ReceiptChain } from '../../src/kernel/receipts/receiptChain.ts';
 
 test('verifyFile：流式复核链+签名通过，篡改中间条判红', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-audit-stream-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-audit-stream-'));
   const path = join(root, 'receipts.jsonl');
   try {
     const signer = await JoseReceiptSigner.create({ kid: 'stream-kid' });

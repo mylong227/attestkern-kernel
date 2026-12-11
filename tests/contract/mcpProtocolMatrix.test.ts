@@ -28,9 +28,9 @@ test('矩阵 ①：SUPPORTED_VERSIONS 单一真源 = [2026-07-28]，legacy 不�
 
 test('矩阵 ②：协商器缺省/显式 v2 放行；legacy/auto/未知值 fail-closed 拒绝', () => {
   assert.equal(McpProtocolNegotiator.select({}), 'stateless-v2');
-  assert.equal(McpProtocolNegotiator.select({ OMNI_MCP_PROTOCOL: '2026-07-28' }), 'stateless-v2');
+  assert.equal(McpProtocolNegotiator.select({ ATTESTKERN_MCP_PROTOCOL: '2026-07-28' }), 'stateless-v2');
   for (const bad of ['legacy', 'auto', '2025-06-18', 'unknown']) {
-    assert.throws(() => McpProtocolNegotiator.select({ OMNI_MCP_PROTOCOL: bad }), /仅支持 2026-07-28/u);
+    assert.throws(() => McpProtocolNegotiator.select({ ATTESTKERN_MCP_PROTOCOL: bad }), /仅支持 2026-07-28/u);
   }
   assert.equal(McpProtocolNegotiator.supports(McpProtocol.PROTOCOL_VERSION_V2), true);
   assert.equal(McpProtocolNegotiator.supports(McpProtocol.PROTOCOL_VERSION), false);

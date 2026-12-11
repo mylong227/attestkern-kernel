@@ -1,7 +1,7 @@
 # 边界（依赖规则 · 公开面 · 发布）
 
 > 本仓是独立内核：`contracts` + `kernel` + `protocols`。应用层（CLI / Web / Desktop）不在本仓，
-> 只从 `@omniharness/kernel` 依赖。分层与主循环见 [ARCHITECTURE.md](ARCHITECTURE.md)；
+> 只从 `@attestkern/kernel` 依赖。分层与主循环见 [ARCHITECTURE.md](ARCHITECTURE.md)；
 > 本文件只记**机器可判**的边界事实——会随代码变化的数字必然过期，一律以机检输出为准。
 
 ## 1. 九条边界规则
@@ -49,7 +49,7 @@ A2A 生命周期由 `kernel/composition/a2aHost.ts` 装配；协议层经单一�
 ## 3. 公开面契约
 
 **顶层 60 符号 = 唯一稳定承诺面。** `src/index.ts` 只做再导出：`contracts` 与 `kernel` 两个桶，
-外加 `OmniKernel.create`、`ReceiptChain` / `AuditPacks` / `JoseReceiptSigner` 与回执相关的四个类型
+外加 `AttestKernel.create`、`ReceiptChain` / `AuditPacks` / `JoseReceiptSigner` 与回执相关的四个类型
 （`ActionReceipt` / `ReceiptPayload` / `AuditPack` / `AuditPackVerdict`）。
 `npm run api:check` 用 TypeScript AST 统计 `export *` 展开后的**真实符号数**（`export * as` 按展开成员计），
 并与 `scripts/api-golden.json` 做 golden 比对：**删除、改名、新增都变红**，必须显式
@@ -60,7 +60,7 @@ A2A 生命周期由 `kernel/composition/a2aHost.ts` 装配；协议层经单一�
 | 类别 | 数量 | 说明 |
 | ---- | ---- | ---- |
 | `.` 与 `./package.json` | 2 | 包根与元数据 |
-| curated 能力子路径 | 16 | `embed` / `tools` / `receipts` / `sandbox` / `governance` / `mcp` / `agui` / `workbench` / `workbench-view` / `maintenance` / `eval` / `omniError` / `contracts` / `adapters` / `runtime` / `protocols`——稳定入口（再导出桶，桶内承诺的符号同属交付面） |
+| curated 能力子路径 | 16 | `embed` / `tools` / `receipts` / `sandbox` / `governance` / `mcp` / `agui` / `workbench` / `workbench-view` / `maintenance` / `eval` / `attestError` / `contracts` / `adapters` / `runtime` / `protocols`——稳定入口（再导出桶，桶内承诺的符号同属交付面） |
 | 深路径闭包 | 0 | `contracts/*` / `kernel/*` / `protocols/*` 下的实现文件，逐条显式列出（无通配） |
 
 **深路径闭包已清零。** `exports` 只剩 2 根 + 16 curated；`scripts/exportsClosure.ts`

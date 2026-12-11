@@ -13,7 +13,7 @@ import { test } from 'vitest';
 import { ProjectInstructions } from '../../src/kernel/context/projectInstructions.ts';
 
 test('小指令文件正常纳入；超过总预算的文件在读取前被跳过', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-instr-bound-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-instr-bound-'));
   const home = join(root, 'home');
   const work = join(root, 'work');
   try {

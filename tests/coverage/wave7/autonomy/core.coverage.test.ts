@@ -8,7 +8,7 @@
  *   损坏日志（形状/他人会话事件/日志路径为目录）、双写失败聚合错误；
  * - `AgentStepAssembler`：检索供给的 estimator/audit 回调（另文件以桩驱动）。
  *
- * 全部内存桩；不触网、不落盘（临时目录用 `omni-cov-y-` 前缀）。
+ * 全部内存桩；不触网、不落盘（临时目录用 `attestkern-cov-y-` 前缀）。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -36,7 +36,7 @@ import type { FileSnapshot, WorkspaceSnapshotPort } from '../../../../src/contra
 const roots: string[] = [];
 
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
   roots.push(root);
   return root;
 };

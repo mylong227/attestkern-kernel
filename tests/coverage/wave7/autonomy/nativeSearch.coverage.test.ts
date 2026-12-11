@@ -1,7 +1,7 @@
 /**
  * wave7 补测 · 原生启动器定位 + BM25 索引。
  *
- * - `OmniCliLocator`：环境变量显式覆盖、仓内产物候选、PATH 扫描、找不到时 fail-closed；
+ * - `AttestCliLocator`：环境变量显式覆盖、仓内产物候选、PATH 扫描、找不到时 fail-closed；
  *   为覆盖「仓内没有构建产物 / 仓根判据找不到 package.json」这两条分支，本文件把
  *   `node:fs.existsSync` 换成可编程桩（不删任何真实文件、不启动进程）。
  * - `Bm25Index`：空文档（平均长度 0）的打分口径、重复摘除词项（df 已删/postings 已删）
@@ -23,7 +23,7 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...actual, existsSync: (path: string): boolean => fsState.exists(path) };
 });
 
-import { OmniCliLocator } from '../../../../src/kernel/native/omniCliLocator.ts';
+import { AttestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
 import { Bm25Index } from '../../../../src/kernel/search/bm25Index.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 
@@ -32,19 +32,19 @@ const onlyTheseExist = (allowed: readonly string[]): void => {
   fsState.exists = (path) => allowed.includes(path);
 };
 
-test('OmniCliLocator：PATH 首段为空时跳过；命中 PATH 目录即返回', () => {
+test('AttestCliLocator：PATH 首段为空时跳过；命中 PATH 目录即返回', () => {
   // 用**真实临时目录**而非 'C:' 假目录：POSIX 上 `C:` 只是普通目录名，`;;C:/…` 的
   // 空段跳过语义与 win32 相同，但假盘符路径让「PATH 命中」的判定依赖 mock 与
   // join/normalize 的形态巧合（Linux CI 实测 undefined）。真实目录两平台等价。
-  const binDir = mkdtempSync(join(tmpdir(), 'omni-cov-y-bin-'));
-  const binName = process.platform === 'win32' ? 'omni-cli.exe' : 'omni-cli';
+  const binDir = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-bin-'));
+  const binName = process.platform === 'win32' ? 'attestkern-cli.exe' : 'attestkern-cli';
   const fakeBin = join(binDir, binName);
   writeFileSync(fakeBin, '', 'utf8');
   onlyTheseExist([fakeBin]);
   try {
     const found = KernelEnv.withSnapshot(
-      { OMNI_CLI_BIN: '', PATH: `${delimiter}${delimiter}${binDir}` },
-      () => OmniCliLocator.tryLocate(),
+      { ATTESTKERN_CLI_BIN: '', PATH: `${delimiter}${delimiter}${binDir}` },
+      () => AttestCliLocator.tryLocate(),
     );
     assert.equal(found, fakeBin);
   } finally {
@@ -52,22 +52,22 @@ test('OmniCliLocator：PATH 首段为空时跳过；命中 PATH 目录即返回'
   }
 });
 
-test('OmniCliLocator：PATH 无候选且仓内无产物时 tryLocate=undefined、locate 抛可执行提示', () => {
+test('AttestCliLocator：PATH 无候选且仓内无产物时 tryLocate=undefined、locate 抛可执行提示', () => {
   onlyTheseExist([]);
-  const environment = { OMNI_CLI_BIN: '', PATH: '' };
-  assert.equal(KernelEnv.withSnapshot(environment, () => OmniCliLocator.tryLocate()), undefined);
+  const environment = { ATTESTKERN_CLI_BIN: '', PATH: '' };
+  assert.equal(KernelEnv.withSnapshot(environment, () => AttestCliLocator.tryLocate()), undefined);
   assert.throws(
-    () => KernelEnv.withSnapshot(environment, () => OmniCliLocator.locate()),
+    () => KernelEnv.withSnapshot(environment, () => AttestCliLocator.locate()),
     /npm run native:build/u,
   );
 });
 
-test('OmniCliLocator：PATH 目录存在但没有同名可执行文件时继续扫描', () => {
-  const other = join('C:', 'omni-cov-y-empty');
-  onlyTheseExist([join(other, 'not-omni')]);
+test('AttestCliLocator：PATH 目录存在但没有同名可执行文件时继续扫描', () => {
+  const other = join('C:', 'attestkern-cov-y-empty');
+  onlyTheseExist([join(other, 'not-attestkern')]);
   const found = KernelEnv.withSnapshot(
-    { OMNI_CLI_BIN: '', PATH: `${other}${delimiter}${other}` },
-    () => OmniCliLocator.tryLocate(),
+    { ATTESTKERN_CLI_BIN: '', PATH: `${other}${delimiter}${other}` },
+    () => AttestCliLocator.tryLocate(),
   );
   assert.equal(found, undefined);
 });
@@ -112,20 +112,20 @@ test('Bm25Index：未收录词、limit<=0、空索引与越界替换的边界', 
   assert.equal(index.slotCount, 2);
 });
 
-test('OmniCliLocator：源码仓内产物默认不信任；OMNI_ALLOW_LOCAL_NATIVE=1 才使用', async () => {
+test('AttestCliLocator：源码仓内产物默认不信任；ATTESTKERN_ALLOW_LOCAL_NATIVE=1 才使用', async () => {
   const { fileURLToPath } = await import('node:url');
   const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
-  const name = process.platform === 'win32' ? 'omni-cli.exe' : 'omni-cli';
+  const name = process.platform === 'win32' ? 'attestkern-cli.exe' : 'attestkern-cli';
   const local = join(repoRoot, 'native', `${process.platform}-${process.arch}`, name);
   onlyTheseExist([local, join(repoRoot, 'package.json')]);
   assert.equal(
-    KernelEnv.withSnapshot({ OMNI_CLI_BIN: '', PATH: '', OMNI_ALLOW_LOCAL_NATIVE: '1' }, () =>
-      OmniCliLocator.tryLocate(),
+    KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: '', PATH: '', ATTESTKERN_ALLOW_LOCAL_NATIVE: '1' }, () =>
+      AttestCliLocator.tryLocate(),
     ),
     local,
   );
   assert.equal(
-    KernelEnv.withSnapshot({ OMNI_CLI_BIN: '', PATH: '' }, () => OmniCliLocator.tryLocate()),
+    KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: '', PATH: '' }, () => AttestCliLocator.tryLocate()),
     undefined,
   );
 });

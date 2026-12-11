@@ -7,7 +7,7 @@
  *
  * 两条实现都真实存在且有单元判据，但 2026-11-06 的接线审计发现它们**零入边**——
  * 外部消费者拿不到，等于声明未接线。本文件只经公开子路径
- * `@omniharness/kernel/governance` 导入，钉死「声明 → 可用」：
+ * `@attestkern/kernel/governance` 导入，钉死「声明 → 可用」：
  *   - `JsonlRuntimeTelemetry`：写入 → 跨实例续链 → verify 绿 → 篡改被检出；
  *   - `PromotionHistoryService` + `HashChainPromotionLedger`：逐行独立复核 → 篡改被检出。
  */
@@ -24,7 +24,7 @@ import {
 } from '../../src/governance.ts';
 
 test('m9-wiring-governance-telemetry：遥测链经公开子路径可写/可续/可复核，篡改被检出', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-gov-tel-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-gov-tel-'));
   const sink = new JsonlRuntimeTelemetry({ dir });
   const first = sink.record({
     id: 'obs-1',
@@ -82,7 +82,7 @@ test('m9-wiring-governance-telemetry：遥测链经公开子路径可写/可续/
 });
 
 test('m9-wiring-governance-promotion：晋升台账经公开子路径可建/可逐行复核，篡改被检出', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-gov-ledger-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-gov-ledger-'));
   const skill = (name: string): { name: string; description: string; instructions: string } => ({
     name,
     description: `${name} 描述`,

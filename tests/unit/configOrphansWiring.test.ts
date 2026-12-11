@@ -32,17 +32,17 @@ import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.t
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
-import { OmniKernel } from '../../src/kernel/bootstrap/omniKernel.ts';
+import { AttestKernel } from '../../src/kernel/bootstrap/attestKernel.ts';
 import type { FileConfig } from '../../src/contracts/ports/config/fileConfig.ts';
 
-const WS_ROOT = mkdtempSync(join(tmpdir(), 'omni-orphans-'));
+const WS_ROOT = mkdtempSync(join(tmpdir(), 'attestkern-orphans-'));
 const cleanups: Array<() => void> = [];
 afterEach(() => {
   for (const clean of cleanups) clean();
   cleanups.length = 0;
 });
 
-/** 构造 Agent（内存存储 + MockModel；`configExtra` 透传任意 OmniHarnessConfig 字段）。 */
+/** 构造 Agent（内存存储 + MockModel；`configExtra` 透传任意 AttestConfig 字段）。 */
 const buildAgent = async (configExtra: Record<string, unknown> = {}): Promise<Agent> => {
   const config = ConfigFactory.build({
     workspaceRoot: WS_ROOT,
@@ -81,9 +81,9 @@ test('m117-config-orphans: 无事件会话返回 undefined（无话题上下文�
 });
 
 test('m117-config-orphans: embed 句柄透出 classifyInterjection（判定链端到端）', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-orphans-embed-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-orphans-embed-'));
   cleanups.push(() => rmSync(workspaceRoot, { recursive: true, force: true }));
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot,
     model: new MockModel(),
     workbench: false,

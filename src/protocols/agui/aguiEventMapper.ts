@@ -26,7 +26,7 @@ import { AgUiStateMapper } from './aguiStateMapper.ts';
 export type { AgUiEventMapperOptions } from "./aguiEventMapper/agUiEventMapperOptions.ts";
 
 /**
- * OmniHarness 会话事件 → AG-UI 事件的映射器（单 run 实例）。
+ * AttestKernel 会话事件 → AG-UI 事件的映射器（单 run 实例）。
  *
  * 只做「事件翻译」：正文 → `TEXT_MESSAGE_*`，工具 → `TOOL_CALL_*`，计划/待办 → `STATE_SNAPSHOT`
  * （首个）或 `STATE_DELTA`（后续 JSON Patch），其余（提问 / 回合 diff / 用量）→ `CUSTOM`。

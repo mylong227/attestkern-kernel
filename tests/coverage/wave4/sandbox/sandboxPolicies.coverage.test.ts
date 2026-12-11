@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import { ErrorCode } from '../../../../src/contracts/errors/omniError.ts';
+import { ErrorCode } from '../../../../src/contracts/errors/attestError.ts';
 import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox.ts';
 import type { SandboxProfile } from '../../../../src/contracts/ports/runtime/sandbox/sandboxProfile.ts';
 import { CommandPolicy } from '../../../../src/kernel/adapters/sandbox/commandPolicy.ts';

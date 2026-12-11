@@ -24,7 +24,7 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   'skills',
   'capability',
   // decisionEngine 段（Laya 战略线）：本地 System-1 类型化决策。此前该 key **不在白名单**，
-  // 也没有 `FileConfig` 字段 ⇒ 写进 omniharness.json 会被「未知配置项」直接拒绝（无用户面入口），
+  // 也没有 `FileConfig` 字段 ⇒ 写进 attestkern.json 会被「未知配置项」直接拒绝（无用户面入口），
   // 只能编程注入；而编程注入的部署里 mode 从没被打开过 ⇒ 引擎恒不构造。这一段补齐配置面。
   'decisionEngine',
   // media 段（M22 迁回）：ffmpeg/ffprobe 显式路径等（`MediaAnalysisConfig`）。
@@ -64,17 +64,17 @@ export const SANDBOX_STRENGTH: Readonly<Record<string, number>> = {
   container: 3,
 };
 export const ENV_MAP: Readonly<Record<string, string>> = {
-  OMNIHARNESS_MODEL_ADAPTER: 'modelAdapter',
-  OMNIHARNESS_BASE_URL: 'baseUrl',
-  OMNIHARNESS_API_KEY: 'apiKey',
-  OMNIHARNESS_MODEL: 'model',
-  OMNIHARNESS_STORAGE_ADAPTER: 'storageAdapter',
-  OMNIHARNESS_STORAGE_DIR: 'storageDir',
-  OMNIHARNESS_APPROVAL: 'approval',
-  OMNIHARNESS_REASONING: 'reasoning',
-  OMNIHARNESS_SANDBOX: 'sandbox',
-  OMNIHARNESS_ESCALATION: 'escalation',
-  OMNIHARNESS_ELEVATED_SANDBOX: 'elevatedSandbox',
-  OMNIHARNESS_WORKSPACE: 'workspace',
-  OMNIHARNESS_MAX_STEPS: 'maxSteps',
+  ATTESTKERN_MODEL_ADAPTER: 'modelAdapter',
+  ATTESTKERN_BASE_URL: 'baseUrl',
+  ATTESTKERN_API_KEY: 'apiKey',
+  ATTESTKERN_MODEL: 'model',
+  ATTESTKERN_STORAGE_ADAPTER: 'storageAdapter',
+  ATTESTKERN_STORAGE_DIR: 'storageDir',
+  ATTESTKERN_APPROVAL: 'approval',
+  ATTESTKERN_REASONING: 'reasoning',
+  ATTESTKERN_SANDBOX: 'sandbox',
+  ATTESTKERN_ESCALATION: 'escalation',
+  ATTESTKERN_ELEVATED_SANDBOX: 'elevatedSandbox',
+  ATTESTKERN_WORKSPACE: 'workspace',
+  ATTESTKERN_MAX_STEPS: 'maxSteps',
 };

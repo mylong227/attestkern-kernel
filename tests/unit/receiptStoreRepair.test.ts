@@ -37,7 +37,7 @@ const receiptLine = (seq: number): string =>
   });
 
 test('tombstone 行被跳过：不计数、不当业务回执解析', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-receipt-repair-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-receipt-repair-'));
   dirs.push(dir);
   const path = join(dir, 'receipts.jsonl');
   writeFileSync(
@@ -54,7 +54,7 @@ test('tombstone 行被跳过：不计数、不当业务回执解析', () => {
 });
 
 test('repair 自愈半截尾行：读取前把存档修成「行完整 + tombstone」', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-receipt-repair-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-receipt-repair-'));
   dirs.push(dir);
   const path = join(dir, 'receipts.jsonl');
   writeFileSync(path, `${receiptLine(1)}\n{"payload":`, 'utf8');

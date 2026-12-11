@@ -1,7 +1,7 @@
 /**
  * 覆盖补测：`adapters/tool/verify/selfVerifyCommandDetector.ts`（由证据文件推断测试命令）。
  *
- * 全部用真实临时目录（前缀 `omni-cov-q-`）造仓库特征：不 mock fs、不执行任何测试命令。
+ * 全部用真实临时目录（前缀 `attestkern-cov-q-`）造仓库特征：不 mock fs、不执行任何测试命令。
  */
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -13,7 +13,7 @@ import { SelfVerifyCommandDetector } from '../../../../src/kernel/adapters/tool/
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-q-detect-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-q-detect-'));
   roots.push(root);
   return root;
 };
@@ -30,7 +30,7 @@ const writeAt = async (root: string, rel: string, content = ''): Promise<void> =
 test('空串 / 不存在的工作区根 ⇒ 不启用（undefined）', async () => {
   assert.equal(SelfVerifyCommandDetector.detect(''), undefined);
   assert.equal(SelfVerifyCommandDetector.detect('   '), undefined);
-  assert.equal(SelfVerifyCommandDetector.detect(join(tmpdir(), 'omni-cov-q-never-exists')), undefined);
+  assert.equal(SelfVerifyCommandDetector.detect(join(tmpdir(), 'attestkern-cov-q-never-exists')), undefined);
   // 根是普通文件：existsSync 为 true，但所有读取/列目录失败都被吞掉。
   const root = await tempRoot();
   const file = join(root, 'plain.txt');

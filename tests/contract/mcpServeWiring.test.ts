@@ -26,7 +26,7 @@ import {
 } from '../../src/index.ts';
 import { McpHttpAssembly } from '../../src/mcp.ts';
 test('m6-mcp-server-wired：装配器起真实 HTTP 端点，initialize + tools/list 端到端', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-mcp-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-mcp-'));
   try {
     const tools: ToolPort = {
       name: 'probe-toolset',
@@ -102,7 +102,7 @@ test('m6-mcp-server-wired：装配器起真实 HTTP 端点，initialize + tools/
 });
 
 test('m6-mcp-capability-honest：注入 ResourcePort 时声明 listChanged 而非指向不存在的 subscribe', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-mcp-res-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-mcp-res-'));
   try {
     const tools: ToolPort = {
       name: 't',
@@ -170,7 +170,7 @@ test('m6-mcp-capability-honest：注入 ResourcePort 时声明 listChanged 而�
 });
 
 test('m6-mcp-server-origin-guard：未配置令牌也不得跳过 Host/Origin（DNS rebinding / 跨站页面）', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-mcp-guard-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-mcp-guard-'));
   try {
     const tools: ToolPort = {
       name: 'guard-probe',

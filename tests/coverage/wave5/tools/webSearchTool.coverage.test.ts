@@ -11,7 +11,7 @@ import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool
 import type { WebSearchProvider, WebSearchResult } from '../../../../src/contracts/ports/tool/webSearchProvider.ts';
 
 const context: ToolContext = { sessionId: 'sess-search', workspaceRoot: process.cwd() };
-const call = (args: Record<string, unknown> = { query: 'omniharness' }): ToolCall => ({
+const call = (args: Record<string, unknown> = { query: 'attestkern' }): ToolCall => ({
   id: 'call-search',
   name: 'web_search',
   arguments: args,

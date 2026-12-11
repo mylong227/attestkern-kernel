@@ -11,7 +11,7 @@ import { ApprovalSuspendedError } from '../../core/approvalSuspendedError.ts';
 import { CancellationClassifier } from '../../util/cancellationClassifier.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { RegisteredTool } from "./registryToolPort/registeredTool.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 工具聚合适配器：把多个工具定义+处理器组装成一个 ToolPort（可注册/替换/扩展）。 */
 export class RegistryToolPort implements ToolPort, ToolRegistryPort {
@@ -31,7 +31,7 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
    */
   public register(definition: ToolDefinition, handler: ToolHandler): void {
     if (this.tools.has(definition.name)) {
-      throw new OmniError(ErrorCode.ALREADY_EXISTS, `工具重复注册: ${String(definition.name)}`);
+      throw new AttestError(ErrorCode.ALREADY_EXISTS, `工具重复注册: ${String(definition.name)}`);
     }
     this.tools.set(definition.name, { definition, handler });
   }

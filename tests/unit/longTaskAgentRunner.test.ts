@@ -15,7 +15,7 @@ import type { LongTaskSpec } from '../../src/kernel/eval/longTaskCatalog.ts';
 
 /** 夹具：一个 fixture 仓库 + 一个验证器（检查 out/ok.txt）。 */
 const fixtureRoot = (): { root: string; tasksDir: string; spec: LongTaskSpec } => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-longtask-agent-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-longtask-agent-'));
   const tasksDir = join(root, 'tasks');
   const repoDir = join(tasksDir, 'fixtures', 'r');
   const verifierDir = join(tasksDir, 'verifiers');

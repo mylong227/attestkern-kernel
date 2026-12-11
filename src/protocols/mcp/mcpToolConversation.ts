@@ -1,5 +1,5 @@
 import type { McpCallToolResult } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { Shape } from '../../kernel/protocolsSupport.ts';
 import { McpMrtrResumeBridge } from './mcpMrtrResumeBridge.ts';
 import { McpMrtrAnswers } from './mcpMrtrAnswers.ts';
@@ -20,19 +20,19 @@ export class McpToolConversation {
     let result = await send({ name: request.name, arguments: request.args, ...McpMrtrResumeBridge.resume() });
     for (let round = 0; round < 3; round += 1) {
       if (!Shape.objectOf({ resultType: Shape.literal('input_required') })(result)) break;
-      if (!McpToolConversation.required(result)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP_INPUT_REQUIRED: inputRequests/requestState 非法');
-      if (result.inputRequests === undefined && result.requestState === undefined) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP_INPUT_REQUIRED: 没有 inputRequests/requestState');
+      if (!McpToolConversation.required(result)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MCP_INPUT_REQUIRED: inputRequests/requestState 非法');
+      if (result.inputRequests === undefined && result.requestState === undefined) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MCP_INPUT_REQUIRED: 没有 inputRequests/requestState');
       const responses = await answers.responsesFor(McpMrtrAnswers.requestsOf(result.inputRequests), { requestState: result.requestState });
       result = await send({ name: request.name, arguments: request.args, ...(responses === undefined ? {} : { inputResponses: responses }), ...(result.requestState === undefined ? {} : { requestState: result.requestState }) });
     }
-    if (Shape.objectOf({ resultType: Shape.literal('input_required') })(result)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP_INPUT_REQUIRED: MRTR 重试 3 轮后仍要求输入');
+    if (Shape.objectOf({ resultType: Shape.literal('input_required') })(result)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MCP_INPUT_REQUIRED: MRTR 重试 3 轮后仍要求输入');
     if (Shape.objectOf({ resultType: Shape.literal('task') })(result)) {
       const task = McpTaskLoop.recordOf(result);
-      if (task === undefined) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP 延迟任务快照非法');
+      if (task === undefined) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MCP 延迟任务快照非法');
       return { content: [], isError: false, task };
     }
-    if (Shape.objectOf({ resultType: Shape.isString })(result) && result.resultType !== 'complete') throw new OmniError(ErrorCode.NOT_SUPPORTED, 'MCP 未知结果类型');
-    if (!McpToolConversation.complete(result)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP 最终工具结果非法');
+    if (Shape.objectOf({ resultType: Shape.isString })(result) && result.resultType !== 'complete') throw new AttestError(ErrorCode.NOT_SUPPORTED, 'MCP 未知结果类型');
+    if (!McpToolConversation.complete(result)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MCP 最终工具结果非法');
     const structured = result.structuredContent;
     return { content: McpContentBlocks.normalizeAll(result.content), isError: result.isError === true, ...(structured === undefined ? {} : { structuredContent: structured }) };
   }

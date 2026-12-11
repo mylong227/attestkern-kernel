@@ -65,7 +65,7 @@ const withSource = (
   run: (sourceDir: string) => Promise<void> | void,
   options: { readonly maxBundles?: number; readonly maxBundleBytes?: number } = {},
 ): Promise<void> | void => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-skill-source-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-skill-source-'));
   const sourceDir = join(dir, 'source');
   mkdirSync(sourceDir, { recursive: true });
   for (const [name, bytes] of Object.entries(packages)) writeFileSync(join(sourceDir, name), bytes);
@@ -206,7 +206,7 @@ test('超包数上限 ⇒ 抛错（不得静默返回空源）', async () => {
 });
 
 test('源目录不存在 ⇒ 空源（新团队不是错误）', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-skill-empty-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-skill-empty-'));
   try {
     const source = new PrivateSkillSource({
       sourceDir: join(dir, 'missing'),

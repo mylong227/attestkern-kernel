@@ -11,9 +11,9 @@ npm run native:check
 cargo test --locked --manifest-path rust/Cargo.toml --workspace
 ```
 
-The three crates provide the shared runtime (omni-core), a Node-API addon exporting only call (omni-napi), and the existing command-file sandbox CLI (omni-cli). Platform artifacts go to native/<platform>-<arch>/. Node-API symbols are resolved from the hosting Node process; no libnode DLL or third-party FFI runtime is required. GNU Windows builds need dlltool; MSVC builds need the Windows build tools.
+The three crates provide the shared runtime (attestkern-core), a Node-API addon exporting only call (attestkern-napi), and the existing command-file sandbox CLI (attestkern-cli). Platform artifacts go to native/<platform>-<arch>/. Node-API symbols are resolved from the hosting Node process; no libnode DLL or third-party FFI runtime is required. GNU Windows builds need dlltool; MSVC builds need the Windows build tools.
 
-The build compiles dangerous-commands.json and defaults/child-process-environment.json from this checkout. OMNI_KERNEL_SRC can point to an explicit kernel checkout. build.info returns the hashes of both sources, checked against the actual addon during native:check. Token tests compare 256 rich UTF-16 payloads with the TypeScript estimator, including escaped surrogates and tool arguments.
+The build compiles dangerous-commands.json and defaults/child-process-environment.json from this checkout. ATTESTKERN_KERNEL_SRC can point to an explicit kernel checkout. build.info returns the hashes of both sources, checked against the actual addon during native:check. Token tests compare 256 rich UTF-16 payloads with the TypeScript estimator, including escaped surrogates and tool arguments.
 
 File tools use directory capabilities, reject parent traversal and external symlinks, and bound file sizes. Unix replacement uses an atomic sibling rename. Existing Windows files are overwritten in place to preserve their ACL; this is not crash-atomic. Session state is process-local, bounded and reset when the workspace changes.
 

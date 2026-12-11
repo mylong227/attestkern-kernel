@@ -1,5 +1,5 @@
 /**
- * 评测/诊断子路径（`@omniharness/kernel/eval`）。
+ * 评测/诊断子路径（`@attestkern/kernel/eval`）。
  *
  * 收录不参与主循环装配、但宿主诊断与离线评测需要的纯逻辑：
  *  - `ModelCapabilityProbe`：对 `ModelPort` 跑受控小请求，产出端点真实能力卡；

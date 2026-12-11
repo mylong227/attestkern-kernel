@@ -4,7 +4,7 @@
  *  - `ActionReceiptRecorder`：call/result 配对、缺字段/无配对跳过、待配对上限淘汰、
  *    追加失败与持久化失败经 flush 如实上报；toolCalls 关闭时零观察；
  *  - `ReceiptObservingEventPort`：观察异常不阻断转发；flush 先回执后内层；
- *  - `OmniKernelSupport`：摘要/文件名/时间戳与未签名证书 fail-closed。
+ *  - `AttestKernelSupport`：摘要/文件名/时间戳与未签名证书 fail-closed。
  *
  * 回执链用真实内存 ReceiptChain（无签名器），不落盘、不起进程。
  */
@@ -12,10 +12,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ReceiptChain } from '../../../../src/kernel/receipts/receiptChain.ts';
-import { ActionReceiptRecorder } from '../../../../src/kernel/bootstrap/omniKernelEventPorts/actionReceiptRecorder.ts';
-import { ReceiptObservingEventPort } from '../../../../src/kernel/bootstrap/omniKernelEventPorts/receiptObservingEventPort.ts';
-import { TeeEventPort } from '../../../../src/kernel/bootstrap/omniKernelEventPorts/teeEventPort.ts';
-import { OmniKernelSupport } from '../../../../src/kernel/bootstrap/omniKernelSupport.ts';
+import { ActionReceiptRecorder } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/actionReceiptRecorder.ts';
+import { ReceiptObservingEventPort } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/receiptObservingEventPort.ts';
+import { TeeEventPort } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/teeEventPort.ts';
+import { AttestKernelSupport } from '../../../../src/kernel/bootstrap/attestKernelSupport.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
 import type { ReceiptAppendRequest } from '../../../../src/contracts/ports/receipts/receiptChainPort.ts';
@@ -137,24 +137,24 @@ test('ReceiptObservingEventPort：观察异常不阻断转发；flush 先等回�
   assert.deepEqual(order, ['emit', 'receipt', 'inner-flush']);
 });
 
-test('OmniKernelSupport：摘要/文件名/时间戳边界；未签名证书 fail-closed', async () => {
-  assert.deepEqual(OmniKernelSupport.asRecord([1, 2]), {});
-  assert.deepEqual(OmniKernelSupport.asRecord(null), {});
-  assert.deepEqual(OmniKernelSupport.asRecord({ a: 1 }), { a: 1 });
-  assert.equal(OmniKernelSupport.stringOf(''), undefined);
-  assert.equal(OmniKernelSupport.stringOf('x'), 'x');
+test('AttestKernelSupport：摘要/文件名/时间戳边界；未签名证书 fail-closed', async () => {
+  assert.deepEqual(AttestKernelSupport.asRecord([1, 2]), {});
+  assert.deepEqual(AttestKernelSupport.asRecord(null), {});
+  assert.deepEqual(AttestKernelSupport.asRecord({ a: 1 }), { a: 1 });
+  assert.equal(AttestKernelSupport.stringOf(''), undefined);
+  assert.equal(AttestKernelSupport.stringOf('x'), 'x');
 
   const circular: Record<string, unknown> = {};
   circular['self'] = circular;
-  assert.match(OmniKernelSupport.digestOf(circular), /^[0-9a-f]{64}$/u);
+  assert.match(AttestKernelSupport.digestOf(circular), /^[0-9a-f]{64}$/u);
 
-  assert.equal(OmniKernelSupport.safeFilePart('..\\weird name'), 'weird_name');
-  assert.equal(OmniKernelSupport.safeFilePart('---'), 'session');
-  assert.equal(OmniKernelSupport.stamp(new Date('2026-01-02T03:04:05.006Z')), '2026-01-02T03-04-05-006Z');
-  assert.match(OmniKernelSupport.messageOf(new Error('boom')), /boom/u);
+  assert.equal(AttestKernelSupport.safeFilePart('..\\weird name'), 'weird_name');
+  assert.equal(AttestKernelSupport.safeFilePart('---'), 'session');
+  assert.equal(AttestKernelSupport.stamp(new Date('2026-01-02T03:04:05.006Z')), '2026-01-02T03-04-05-006Z');
+  assert.match(AttestKernelSupport.messageOf(new Error('boom')), /boom/u);
 
   await assert.rejects(
-    OmniKernelSupport.signCertificate([], 's', undefined, undefined, []),
+    AttestKernelSupport.signCertificate([], 's', undefined, undefined, []),
     /执行证书需要回执签名器/u,
   );
 });

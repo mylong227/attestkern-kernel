@@ -712,12 +712,12 @@ test('MimeType：已知扩展名 / 大小写不敏感 / 未知与无扩展名 fa
 
 test('PortablePath：~/$VAR/${VAR}/%VAR% 展开、相对路径以家目录为基、compact 可逆', () => {
   const home = '/home/alice';
-  const env = { OMNI_PROJECTS: '/srv/projects', UNSET_VAR_X: undefined };
+  const env = { ATTESTKERN_PROJECTS: '/srv/projects', UNSET_VAR_X: undefined };
   assert.equal(PortablePath.expand('~/work/proj', home, env), '/home/alice/work/proj');
   assert.equal(PortablePath.expand('~', home, env), '/home/alice');
-  assert.equal(PortablePath.expand('$OMNI_PROJECTS/proj', home, env), '/srv/projects/proj');
-  assert.equal(PortablePath.expand('${OMNI_PROJECTS}/proj', home, env), '/srv/projects/proj');
-  assert.equal(PortablePath.expand('%OMNI_PROJECTS%\\proj', home, env), '/srv/projects/proj');
+  assert.equal(PortablePath.expand('$ATTESTKERN_PROJECTS/proj', home, env), '/srv/projects/proj');
+  assert.equal(PortablePath.expand('${ATTESTKERN_PROJECTS}/proj', home, env), '/srv/projects/proj');
+  assert.equal(PortablePath.expand('%ATTESTKERN_PROJECTS%\\proj', home, env), '/srv/projects/proj');
   // 未定义变量保持字面量（绝不猜）。
   assert.equal(PortablePath.expand('$NOPE_X/p', home, env), '/home/alice/$NOPE_X/p');
   // 相对路径 → 家目录基准；绝对路径原样。
@@ -821,7 +821,7 @@ test('SkillManifestSigner：canonical 确定性（按 name 排序 + tags 排序�
 test('AssetPackCodec：encode→decode roundtrip + 验签三分类（ok/tampered/unsigned）+ 容器误读显式报错', () => {
   const identity = new Ed25519AgentIdentity();
   const manifest = {
-    format: 'omniharness-asset-pack' as const,
+    format: 'attestkern-asset-pack' as const,
     version: 1 as const,
     name: 'demo-pack',
     publisher: { runtimeId: 'pending', publicKeySsh: '' },
@@ -967,7 +967,7 @@ class FakeLedger {
 /** 构造一份已签名、含单个资产的包字节。 */
 const signedPackBytes = (identity: Ed25519AgentIdentity, assetName: string, governance?: Record<string, unknown>): Buffer => {
   const manifest = {
-    format: 'omniharness-asset-pack' as const,
+    format: 'attestkern-asset-pack' as const,
     version: 1 as const,
     name: 'pack',
     publisher: { runtimeId: 'pending', publicKeySsh: '' },
@@ -1023,7 +1023,7 @@ test('AssetPackInstaller：无签名严格拒 / 无台账拒 / 重名拒 / 档�
 
   // 未签名包 + requireSignature（缺省 true）⇒ 拒。
   const unsignedManifest = {
-    format: 'omniharness-asset-pack' as const,
+    format: 'attestkern-asset-pack' as const,
     version: 1 as const,
     name: 'p',
     publisher: { runtimeId: publisher.runtimeId(), publicKeySsh: publisher.publicKeySsh() },
@@ -1212,7 +1212,7 @@ test('CacheHitRateWatch：判定边界（分母/样本数/阈值/无读数）+ e
   assert.equal(watch.evaluate({ ...base, hitRate: Number.NaN }), undefined);
 
   // env 阈值：未配置=50；空串=50；非法=50；合法值生效。
-  const key = 'OMNI_CACHE_HIT_WARN';
+  const key = 'ATTESTKERN_CACHE_HIT_WARN';
   const saved = process.env[key];
   try {
     delete process.env[key];

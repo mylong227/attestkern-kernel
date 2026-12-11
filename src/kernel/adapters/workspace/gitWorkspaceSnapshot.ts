@@ -20,7 +20,7 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
   /** 禁 fsmonitor/钩子 + 不读系统配置：工作区里的 .git 配置不得变成宿主命令执行面。 */
   private static readonly HARDENING: readonly string[] = [
     '-c', 'core.fsmonitor=false',
-    '-c', `core.hooksPath=${join(tmpdir(), 'omniharness-no-hooks')}`,
+    '-c', `core.hooksPath=${join(tmpdir(), 'attestkern-no-hooks')}`,
   ];
 
   /** git 子进程环境：只带系统变量，不继承宿主密钥。 */

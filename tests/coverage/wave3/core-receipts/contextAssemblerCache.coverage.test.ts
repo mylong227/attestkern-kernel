@@ -24,7 +24,7 @@ import type { IndexedCorpus } from '../../../../src/kernel/context/contextEngine
 
 const dirs: string[] = [];
 const tempDir = (tag: string): string => {
-  const dir = mkdtempSync(join(tmpdir(), `omni-cov-l-${tag}-`));
+  const dir = mkdtempSync(join(tmpdir(), `attestkern-cov-l-${tag}-`));
   dirs.push(dir);
   return dir;
 };
@@ -364,7 +364,7 @@ test('assembler-system-markers：压缩游标与检索供给审计不进模型�
   const assembler = new ContextAssembler();
   const messages = assembler.build([
     eventOf('system', { content: `${COMPACTION_MARKER} x` }),
-    eventOf('system', { content: 'OMNI_RETRIEVAL_V1 x' }),
+    eventOf('system', { content: 'ATTESTKERN_RETRIEVAL_V1 x' }),
     eventOf('system', { content: 'visible' }),
     eventOf('system', {}, 's-empty'),
   ]);

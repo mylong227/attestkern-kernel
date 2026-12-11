@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * omniharness.json 扁平 → 嵌套 schema 迁移（`npm run config:migrate`）。
+ * attestkern.json 扁平 → 嵌套 schema 迁移（`npm run config:migrate`）。
  *
  * 用法：
  *   node scripts/migrateConfig.ts [path] [--dry-run]
  *
- * 缺省迁移用户级 `<OMNI_HOME>/omniharness.json`；写前自动备份
+ * 缺省迁移用户级 `<ATTESTKERN_HOME>/attestkern.json`；写前自动备份
  * `<path>.bak-before-nested-<timestamp>`。嵌套文件保持不变（幂等）。
  */
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ConfigFileCodec } from '../src/kernel/config/configFileCodec.ts';
-import { OmniHome } from '../src/kernel/util/omniHome.ts';
+import { AttestHome } from '../src/kernel/util/attestHome.ts';
 
 /** 迁移器。 */
 class ConfigMigrator {
@@ -26,7 +26,7 @@ class ConfigMigrator {
   public static run(argv: readonly string[]): number {
     const dryRun = argv.includes('--dry-run');
     const positional = argv.find((argument) => !argument.startsWith('--'));
-    const path = positional ?? join(OmniHome.dir(), 'omniharness.json');
+    const path = positional ?? join(AttestHome.dir(), 'attestkern.json');
     if (!existsSync(path)) {
       console.log(`[config:migrate] SKIP —— 文件不存在：${path}`);
       return 0;

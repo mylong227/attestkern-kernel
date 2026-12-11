@@ -24,7 +24,7 @@
  * 工具名常量表：键为语义名（camelCase），值为**注册用的工具标识**（模型看到的字符串）。
  *
  * 改动纪律：值是**对外契约**（模型据此调用、配置/审批规则据此匹配、评测集据此断言），
- * 改名属破坏性变更，须同时看顾 `omniharness.json` 里的 `permission.rules[].toolName`、
+ * 改名属破坏性变更，须同时看顾 `attestkern.json` 里的 `permission.rules[].toolName`、
  * `--defer-tools` 列表与 `docs/` 中的工具清单。
  */
 export const TOOL_NAMES = {
@@ -166,7 +166,7 @@ export const MUTATING_TOOL_NAMES: ReadonlySet<ToolName> = new Set<ToolName>([
   TOOL_NAMES.applyPatch,
   // 多候选补丁：会临时改盘、跑任意测试命令、最终写回文件 ⇒ 与 apply_patch/shell 同级。
   TOOL_NAMES.patchCandidates,
-  // workflow 记忆会写工作区状态（.omniharness/workflows.jsonl），与 apply_patch 同级串行。
+  // workflow 记忆会写工作区状态（.attestkern/workflows.jsonl），与 apply_patch 同级串行。
   TOOL_NAMES.workflowMemory,
   TOOL_NAMES.delegate,
   TOOL_NAMES.subagent,
@@ -192,10 +192,10 @@ export const MUTATING_TOOL_NAMES: ReadonlySet<ToolName> = new Set<ToolName>([
   TOOL_NAMES.remember,
   // /memories 目录式记忆（create/str_replace/insert/delete/rename 落盘；R3）⇒ 写类同级。
   TOOL_NAMES.memoryDirectory,
-  // 工作便签落盘 `.omniharness/scratchpad.json` ⇒ 写工作区状态（write/clear 动作）。
+  // 工作便签落盘 `.attestkern/scratchpad.json` ⇒ 写工作区状态（write/clear 动作）。
   // 工具级粒度与 run_code 同型：混合动作按最危险动作归类，read 一并被串行/plan 拦。
   TOOL_NAMES.scratchpad,
-  // 草图落盘 `.omniharness/sketches/*` ⇒ 写工作区文件（2026-11-07 审计 P0：此前漏收，
+  // 草图落盘 `.attestkern/sketches/*` ⇒ 写工作区文件（2026-11-07 审计 P0：此前漏收，
   // 导致 plan 模式只读承诺、监督 safe/locked 否决、调度器串行屏障对它同时静默失效）。
   TOOL_NAMES.sketchWrite,
 ]);

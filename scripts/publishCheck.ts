@@ -44,7 +44,7 @@ export class PublishCheck {
     if (typeof pkg.scripts?.prepack !== 'string' || pkg.scripts.prepack.trim() === '') {
       problems.push('package.json 缺少 prepack（发布包必须先构建并跑 exports 闭包）');
     }
-    if (!(Array.isArray(pkg.files) && pkg.files.includes('native')) || !(existsSync(join(root, 'native', `${process.platform}-${process.arch}`, 'omni_napi.node')) || existsSync(join(root, 'native', 'omni_napi.node')))) problems.push('package.json files 必须含 native 且 对应平台原生模块在位（npm run native:build）');
+    if (!(Array.isArray(pkg.files) && pkg.files.includes('native')) || !(existsSync(join(root, 'native', `${process.platform}-${process.arch}`, 'attestkern_napi.node')) || existsSync(join(root, 'native', 'attestkern_napi.node')))) problems.push('package.json files 必须含 native 且 对应平台原生模块在位（npm run native:build）');
     // 发布记录守卫：CHANGELOG 必须有本版本段——否则「发了包却查不到改了什么」。
     // 无 CHANGELOG 的测试夹具不强制（只在文件存在时校验）。
     try {

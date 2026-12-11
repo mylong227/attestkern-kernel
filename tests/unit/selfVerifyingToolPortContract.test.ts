@@ -58,7 +58,7 @@ const ctxOf = (sessionId: string, signal?: AbortSignal): ToolContext => ({
 
 /** 失败输出：失败标题行 + 断言错误 + 指向源码的帧。 */
 const FAILING_OUTPUT = [
-  '> omni@1.0.0 test',
+  '> attestkern@1.0.0 test',
   '',
   ' FAIL  src/calc.test.ts > add',
   'AssertionError: expected 3 to be 2',

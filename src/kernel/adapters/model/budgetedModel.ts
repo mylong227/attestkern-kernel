@@ -26,7 +26,7 @@ export class BudgetedModel implements ModelPort {
   /**
    * 缺省输出 token 上界（仅用于硬预算的**预占估算**）。
    *
-   * 启用 `costBudgetUsd` 但既没配 `OMNI_MAX_OUTPUT_TOKENS` 也没配回合 token 预算时，
+   * 启用 `costBudgetUsd` 但既没配 `ATTESTKERN_MAX_OUTPUT_TOKENS` 也没配回合 token 预算时，
    * 请求上没有 `maxOutputTokens` ⇒ `CostBudget` 无法给出费用上界而拒绝**每一次**调用。
    * 缺省按 4096 预占（常见模型单次输出量级），实际花费仍按端点 usage 事后入账；
    * 显式请求值优先。

@@ -1,5 +1,5 @@
 /**
- * wave8 / cov-ab 清扫 · 配置长尾一批（临时目录 `omni-cov-ab-`，IO 故障用模块级注入）：
+ * wave8 / cov-ab 清扫 · 配置长尾一批（临时目录 `attestkern-cov-ab-`，IO 故障用模块级注入）：
  *
  * - `ConfigFileCodec.flatten`：段必须是对象 / 未知键 / 新旧写法混用三类 fail-closed；
  * - `MediaConfigResolver`：配置缺省时读环境变量并收敛区间（非法值回落默认）；
@@ -20,7 +20,7 @@ import { MediaConfigResolver } from '../../../../src/kernel/config/mediaConfigRe
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-ab-config-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-ab-config-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -49,9 +49,9 @@ test('ConfigFileCodec：未知段内键同样 fail-closed', () => {
 
 test('MediaConfigResolver：配置缺省时读环境变量，非法值回落默认并收敛区间', () => {
   const resolved = MediaConfigResolver.resolve(undefined, {
-    OMNI_MEDIA_MAX_FRAMES: '4',
-    OMNI_MEDIA_MAX_DIMENSION: 'not-a-number',
-    OMNI_MEDIA_TIMEOUT_MS: '5000000',
+    ATTESTKERN_MEDIA_MAX_FRAMES: '4',
+    ATTESTKERN_MEDIA_MAX_DIMENSION: 'not-a-number',
+    ATTESTKERN_MEDIA_TIMEOUT_MS: '5000000',
   });
   assert.equal(resolved.maxFrames, 4);
   assert.equal(resolved.maxDimension, 1024, '非法环境变量回落默认');
@@ -62,7 +62,7 @@ test('MediaConfigResolver：配置缺省时读环境变量，非法值回落默�
 test('MediaConfigResolver：显式配置优先于环境变量', () => {
   const resolved = MediaConfigResolver.resolve(
     { maxFrames: 6 },
-    { OMNI_MEDIA_MAX_FRAMES: '4' },
+    { ATTESTKERN_MEDIA_MAX_FRAMES: '4' },
   );
   assert.equal(resolved.maxFrames, 6);
 });
@@ -117,7 +117,7 @@ test('ConfigFile：chmod / realpath / 补丁目录读失败三条降级路径', 
     const workspace = makeTempDir();
     mkdirSync(join(workspace, 'profiles'), { recursive: true });
     writeFileSync(join(workspace, 'profiles', 'p.json'), '{}', 'utf8');
-    mkdirSync(join(workspace, '.omniharness', 'bundle-patches'), { recursive: true });
+    mkdirSync(join(workspace, '.attestkern', 'bundle-patches'), { recursive: true });
     const loader = new module.ConfigFile();
     const layered = loader.loadLayered({
       workspace,

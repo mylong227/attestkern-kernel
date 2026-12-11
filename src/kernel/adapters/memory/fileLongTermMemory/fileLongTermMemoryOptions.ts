@@ -12,6 +12,6 @@ export interface FileLongTermMemoryOptions {
   readonly maxFacts?: number | undefined;
   /** 单次召回注入的 token 软预算（默认 4000；≤0 表示不限制，按 `字符数/4` 粗估）。 */
   readonly maxRecallTokens?: number | undefined;
-  /** 是否启用自动准入/provenance（默认开；`governance:false` 或 `OMNI_MEMORY_GOVERNANCE=0` 关）。 */
+  /** 是否启用自动准入/provenance（默认开；`governance:false` 或 `ATTESTKERN_MEMORY_GOVERNANCE=0` 关）。 */
   readonly governance?: boolean | undefined;
 }

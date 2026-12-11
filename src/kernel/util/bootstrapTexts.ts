@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** `defaults/bootstrap-texts.json` 的包内路径（src 与 dist 同为三层深，向上三级即包根）。 */
 const FILE = fileURLToPath(new URL('../../../defaults/bootstrap-texts.json', import.meta.url));
@@ -48,10 +48,10 @@ export class BootstrapTexts {
     try {
       parsed = JSON.parse(readFileSync(FILE, 'utf8'));
     } catch (error) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `bootstrap-texts unreadable: ${FILE} (${String(error)})`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `bootstrap-texts unreadable: ${FILE} (${String(error)})`);
     }
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `bootstrap-texts malformed: ${FILE}`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `bootstrap-texts malformed: ${FILE}`);
     }
     const table: Record<string, string> = {};
     for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {

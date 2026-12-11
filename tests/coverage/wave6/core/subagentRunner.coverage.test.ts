@@ -26,8 +26,8 @@ import type { ModelOutput, ModelPort } from '../../../../src/contracts/ports/mod
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
 
-process.env.OMNI_REPO_MAP = '0';
-process.env.OMNI_REVIEW = 'off';
+process.env.ATTESTKERN_REPO_MAP = '0';
+process.env.ATTESTKERN_REVIEW = 'off';
 
 /** 确定性身份桩：sign/verify 同源（只验证实现接线，不声称密码学强度）。 */
 const identityOf = (id: string): AgentIdentityPort => {
@@ -81,7 +81,7 @@ const portsOf = (workspaceRoot: string, overrides: Partial<SubagentPortsShape>):
   }) as unknown as SubagentPortsShape;
 
 test('SubagentRunner：有父令牌 + parentSigner ⇒ 衰减出子令牌；无父令牌 ⇒ 签发根令牌', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-subagent-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-subagent-'));
   try {
     const childSigner = identityOf('child');
     // 生产语义：父令牌由**同一运行时身份**签发（delegationSigner），子令牌再由它衰减签名。
@@ -116,7 +116,7 @@ test('SubagentRunner：有父令牌 + parentSigner ⇒ 衰减出子令牌；无�
 });
 
 test('SubagentRunner：parentTrust + revocations 校验源可用时同样衰减成功', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-subagent-trust-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-subagent-trust-'));
   try {
     const parentSigner = identityOf('parent-trust');
     const childSigner = identityOf('child-trust');
@@ -144,7 +144,7 @@ test('SubagentRunner：parentTrust + revocations 校验源可用时同样衰减�
 });
 
 test('SubagentRunner：variables 数据信道并列注入 get_variable；trust 无吊销表也可衰减', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-subagent-vars-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-subagent-vars-'));
   try {
     const parentSigner = identityOf('parent-vars');
     const childSigner = identityOf('child-vars');
@@ -176,7 +176,7 @@ test('SubagentRunner：variables 数据信道并列注入 get_variable；trust �
 });
 
 test('SubagentRunner：request.delegation 优先、delegationUsage 透传；无签名身份不伪造令牌', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-subagent-explicit-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-subagent-explicit-'));
   try {
     const signer = identityOf('parent-explicit');
     const explicit: DelegationToken = DelegationChain.issueRoot({

@@ -63,8 +63,8 @@ test('ToolGate：监督内核确定性否决优先于审批/沙箱（审批零�
 });
 
 test('ToolGate：意图策略 enforce 时高风险动作直接拒绝（审批零调用）', async () => {
-  const previous = process.env.OMNI_INTENT_POLICY;
-  process.env.OMNI_INTENT_POLICY = 'enforce';
+  const previous = process.env.ATTESTKERN_INTENT_POLICY;
+  process.env.ATTESTKERN_INTENT_POLICY = 'enforce';
   try {
     const approvals = allowAll();
     const gate = new ToolGate({ approvals, sandbox: allowSandbox });
@@ -73,8 +73,8 @@ test('ToolGate：意图策略 enforce 时高风险动作直接拒绝（审批零
     assert.match(String(denial?.error), /意图策略拒绝高风险动作/u);
     assert.equal(approvals.calls, 0);
   } finally {
-    if (previous === undefined) delete process.env.OMNI_INTENT_POLICY;
-    else process.env.OMNI_INTENT_POLICY = previous;
+    if (previous === undefined) delete process.env.ATTESTKERN_INTENT_POLICY;
+    else process.env.ATTESTKERN_INTENT_POLICY = previous;
   }
 });
 
@@ -192,7 +192,7 @@ test('ToolGate：写类工具映射 file_write（write_file/edit/apply_patch/wor
   assert.deepEqual(seen, [
     'file_write:write_file.ts',
     'file_write:edit.ts',
-    'file_write:.omniharness/workflows.jsonl',
+    'file_write:.attestkern/workflows.jsonl',
   ]);
 });
 

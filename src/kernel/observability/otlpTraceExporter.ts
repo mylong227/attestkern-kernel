@@ -40,7 +40,7 @@ export class OtlpTraceExporter implements TraceExporterPort {
 
   public constructor(options: OtlpExporterOptions) {
     this.endpoint = options.endpoint;
-    this.serviceName = options.serviceName ?? 'omniharness';
+    this.serviceName = options.serviceName ?? 'attestkern';
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.maxBatch = options.maxBatch ?? 64;
   }

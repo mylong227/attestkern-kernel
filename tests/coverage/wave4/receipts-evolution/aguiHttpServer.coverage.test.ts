@@ -364,9 +364,9 @@ test('慢客户端 SSE 积压超上限：abort 并截断流（不发 RUN_FINISHE
   }
 });
 
-test('令牌取用：options.token 缺省回落 OMNI_SERVE_TOKEN（与主 serve 共用一把钥匙）', async () => {
-  const previous = process.env['OMNI_SERVE_TOKEN'];
-  process.env['OMNI_SERVE_TOKEN'] = 'env-token';
+test('令牌取用：options.token 缺省回落 ATTESTKERN_SERVE_TOKEN（与主 serve 共用一把钥匙）', async () => {
+  const previous = process.env['ATTESTKERN_SERVE_TOKEN'];
+  process.env['ATTESTKERN_SERVE_TOKEN'] = 'env-token';
   try {
     await withServer({ run: runnerOf([]) }, async (port) => {
       const denied = await postRun(port, JSON.stringify({ threadId: 't' }));
@@ -381,16 +381,16 @@ test('令牌取用：options.token 缺省回落 OMNI_SERVE_TOKEN（与主 serve 
     });
   } finally {
     if (previous === undefined) {
-      delete process.env['OMNI_SERVE_TOKEN'];
+      delete process.env['ATTESTKERN_SERVE_TOKEN'];
     } else {
-      process.env['OMNI_SERVE_TOKEN'] = previous;
+      process.env['ATTESTKERN_SERVE_TOKEN'] = previous;
     }
   }
 });
 
 test('非回环 + 有 authorize 但无令牌：listen 仍 fail-closed 拒绝绑定', async () => {
-  const previous = process.env['OMNI_SERVE_TOKEN'];
-  delete process.env['OMNI_SERVE_TOKEN'];
+  const previous = process.env['ATTESTKERN_SERVE_TOKEN'];
+  delete process.env['ATTESTKERN_SERVE_TOKEN'];
   try {
     const server = new AgUiHttpServer({
       run: runnerOf([]),
@@ -401,7 +401,7 @@ test('非回环 + 有 authorize 但无令牌：listen 仍 fail-closed 拒绝绑�
     server.close();
   } finally {
     if (previous !== undefined) {
-      process.env['OMNI_SERVE_TOKEN'] = previous;
+      process.env['ATTESTKERN_SERVE_TOKEN'] = previous;
     }
   }
 });

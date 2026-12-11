@@ -1,5 +1,5 @@
 /**
- * 确定性读缓存配置（M56）：`omniharness.json` / `OmniHarnessConfig.toolCache` 共用。
+ * 确定性读缓存配置（M56）：`attestkern.json` / `AttestConfig.toolCache` 共用。
  *
  * 语义：只有 `enabled === true` 才在装配处包装 `CachedToolPort`（白名单纯读工具，
  * 按「工具 + 入参 + 工作区写代次」记忆；任何写提交全量失效）。`maxEntries` 是 LRU 上限。

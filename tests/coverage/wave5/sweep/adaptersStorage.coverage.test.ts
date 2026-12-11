@@ -2,7 +2,7 @@
  * wave5 sweep：存储三件套——JSONL（原子写 / 追加前缀 / 归档回落 / 坏行严格性）、
  * 附件外置（内容寻址 + 阈值 + 缓存）、SQLite（事务 / 前缀 / 坏行）。
  *
- * 全部在 `omni-cov-t-` 临时目录或 `:memory:` 上跑；不触网、不起子进程。
+ * 全部在 `attestkern-cov-t-` 临时目录或 `:memory:` 上跑；不触网、不起子进程。
  */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -22,7 +22,7 @@ import { SessionArchiveLayout } from '../../../../src/kernel/util/sessionArchive
 import type { FileAttachment } from '../../../../src/contracts/ports/model/fileAttachment.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
 
-/** 临时目录夹具（前缀 `omni-cov-t-`）。 */
+/** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */
 class TempDir {
   public readonly path: string;
 
@@ -31,7 +31,7 @@ class TempDir {
   }
 
   public static create(): TempDir {
-    return new TempDir(mkdtempSync(join(tmpdir(), 'omni-cov-t-')));
+    return new TempDir(mkdtempSync(join(tmpdir(), 'attestkern-cov-t-')));
   }
 
   public dispose(): void {

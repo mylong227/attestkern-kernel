@@ -94,7 +94,7 @@ export class EgressProxy {
   private async forward(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!this.authenticated(req)) {
       this.audit('', 'deny', { sentBytes: 0, receivedBytes: 0 });
-      res.writeHead(407, { 'Proxy-Authenticate': 'Basic realm="omniharness"', Connection: 'close' }).end();
+      res.writeHead(407, { 'Proxy-Authenticate': 'Basic realm="attestkern"', Connection: 'close' }).end();
       return;
     }
     let url: URL; let address: string; let host = '';
@@ -131,7 +131,7 @@ export class EgressProxy {
   private async tunnel(req: IncomingMessage, client: Duplex, head: Buffer): Promise<void> {
     if (!this.authenticated(req)) {
       this.audit('', 'deny', { sentBytes: 0, receivedBytes: 0 });
-      client.end('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="omniharness"\r\nConnection: close\r\n\r\n');
+      client.end('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="attestkern"\r\nConnection: close\r\n\r\n');
       return;
     }
     let url: URL; let address: string; let host = '';
@@ -165,7 +165,7 @@ export class EgressProxy {
   }
 
   private authenticated(req: IncomingMessage): boolean {
-    const expected = Buffer.from(`Basic ${Buffer.from(`omniharness:${this.clientToken}`).toString('base64')}`);
+    const expected = Buffer.from(`Basic ${Buffer.from(`attestkern:${this.clientToken}`).toString('base64')}`);
     const actual = Buffer.from(req.headers['proxy-authorization'] ?? '');
     return this.clientToken !== '' && actual.length === expected.length && timingSafeEqual(actual, expected);
   }

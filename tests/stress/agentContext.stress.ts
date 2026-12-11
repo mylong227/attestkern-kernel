@@ -67,7 +67,7 @@ const runtimeOf = async (workspaceRoot: string, model: ModelPort, tools: ToolPor
 }
 
 test('stress.agent-200-steps：200 步会话完成且事件数线性（<15s）', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-stress-agent-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-stress-agent-'));
   try {
     const tool = nopTools();
     const runtime = await runtimeOf(workspaceRoot, scriptedModel(200), tool, 300);
@@ -84,7 +84,7 @@ test('stress.agent-200-steps：200 步会话完成且事件数线性（<15s）',
 });
 
 test('stress.agent-parallel-tools：单步 8 个工具调用全部落到事件流', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-stress-parallel-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-stress-parallel-'));
   try {
     const tool = nopTools(5);
     const runtime = await runtimeOf(workspaceRoot, scriptedModel(1, 8), tool, 10);
@@ -100,7 +100,7 @@ test('stress.agent-parallel-tools：单步 8 个工具调用全部落到事件�
 });
 
 test('stress.jsonl-10mb：10 MiB 字符串精确往返且内存有界', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-stress-big-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-stress-big-'));
   try {
     const storage = new JsonlStorage(dir);
     const big = 'x'.repeat(10 * 1024 * 1024);

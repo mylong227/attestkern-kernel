@@ -1,6 +1,6 @@
 
 import type { Ucb1ArmStats } from "./ucb1Bandit/ucb1ArmStats.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { Ucb1ArmStats } from "./ucb1Bandit/ucb1ArmStats.ts";
 
 /** UCB1 选择器。 */
@@ -16,7 +16,7 @@ export class Ucb1Bandit {
    * @param armCount 臂数（≥1）。
    */
   public constructor(private readonly armCount: number) {
-    if (!Number.isInteger(armCount) || armCount < 1) throw new OmniError(ErrorCode.INVALID_ARGUMENT, `armCount 必须 ≥1`);
+    if (!Number.isInteger(armCount) || armCount < 1) throw new AttestError(ErrorCode.INVALID_ARGUMENT, `armCount 必须 ≥1`);
     this.pulls = Array.from({ length: armCount }, () => 0);
     this.rewards = Array.from({ length: armCount }, () => 0);
   }

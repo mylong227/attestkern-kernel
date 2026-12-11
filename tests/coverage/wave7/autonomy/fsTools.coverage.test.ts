@@ -10,7 +10,7 @@
  * - `PatchApplier`：行不存在的比较分支；
  * - `PatchCandidatesTool`：混合「无效候选 + 全部未通过」时补写盘前淘汰说明、restore 未持锁告警。
  *
- * 全部临时目录 `omni-cov-y-` 前缀；不跑真实测试命令（注入执行器桩）、不起子进程。
+ * 全部临时目录 `attestkern-cov-y-` 前缀；不跑真实测试命令（注入执行器桩）、不起子进程。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -34,7 +34,7 @@ import type { FileWriteLease } from '../../../../src/kernel/adapters/tool/fs/wor
 const roots: string[] = [];
 
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
   roots.push(root);
   return root;
 };

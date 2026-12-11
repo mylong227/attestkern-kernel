@@ -1,5 +1,5 @@
 /**
- * M93 工具暴露稳定杠杆（`OMNI_TOOL_EXPOSURE=monotonic`）判据。
+ * M93 工具暴露稳定杠杆（`ATTESTKERN_TOOL_EXPOSURE=monotonic`）判据。
  *
  * 背景：provider 前缀以 tools 开头——tools 数组任何字节变化都会让其后的 system+全部
  * 历史失去缓存复用。plan 模式下意图乒乓（A→B→A）每回合双向改集；monotonic 把变化
@@ -20,11 +20,11 @@ import { SessionStateStore } from '../../src/kernel/core/session/sessionStateSto
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import type { ToolCall, ToolDefinition, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
 
-const ENV_KEY = 'OMNI_TOOL_EXPOSURE';
+const ENV_KEY = 'ATTESTKERN_TOOL_EXPOSURE';
 
 afterEach(() => {
   delete process.env[ENV_KEY];
-  delete process.env.OMNI_REPO_MAP;
+  delete process.env.ATTESTKERN_REPO_MAP;
 });
 
 test('m93-monotonic: modeFromEnv 第三模式——显式 monotonic 才启用，缺省仍 plan', () => {
@@ -135,7 +135,7 @@ class CatalogTools implements ToolPort {
 
 test('m93-monotonic: 端到端乒乓——跨回合只增不反转，集合稳定后字节不变', async () => {
   process.env[ENV_KEY] = 'monotonic';
-  process.env.OMNI_REPO_MAP = '0';
+  process.env.ATTESTKERN_REPO_MAP = '0';
   const sessionStates = new SessionStateStore();
   const SESSION = 's-m93-pingpong';
   /** 每回合首个主请求收到的工具名序列（主循环节拍：工具步 → 文本步收敛）。 */

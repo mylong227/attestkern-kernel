@@ -12,7 +12,7 @@ import {
   AuthorizationLedgerError,
 } from '../../src/kernel/receipts/authorizationLedger.ts';
 
-const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'omni-auth-'));
+const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'attestkern-auth-'));
 
 const request = {
   decisionId: 'dec:call-1',

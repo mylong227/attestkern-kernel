@@ -19,7 +19,7 @@ describe('MemoryDirectoryTool', () => {
   });
   const roots: string[] = [];
   const makeTool = (): { tool: MemoryDirectoryTool; root: string } => {
-    const ws = mkdtempSync(join(tmpdir(), 'omni-mem-'));
+    const ws = mkdtempSync(join(tmpdir(), 'attestkern-mem-'));
     roots.push(ws);
     return { tool: new MemoryDirectoryTool(ws), root: ws };
   };
@@ -42,10 +42,10 @@ describe('MemoryDirectoryTool', () => {
     expect(replaced.ok).toBe(true);
     const inserted = await tool.handle(call({ command: 'insert', path: '/memories/notes/plan.md', insert_line: 0, insert_text: 'TOP' }));
     expect(inserted.ok).toBe(true);
-    expect(readFileSync(join(root, '.omniharness', 'longterm', 'memories', 'notes', 'plan.md'), 'utf8')).toBe('TOP\nALPHA\nbeta\n');
+    expect(readFileSync(join(root, '.attestkern', 'longterm', 'memories', 'notes', 'plan.md'), 'utf8')).toBe('TOP\nALPHA\nbeta\n');
     const renamed = await tool.handle(call({ command: 'rename', old_path: '/memories/notes/plan.md', new_path: '/memories/notes/plan2.md' }));
     expect(renamed.ok).toBe(true);
-    expect(existsSync(join(root, '.omniharness', 'longterm', 'memories', 'notes', 'plan.md'))).toBe(false);
+    expect(existsSync(join(root, '.attestkern', 'longterm', 'memories', 'notes', 'plan.md'))).toBe(false);
     const deleted = await tool.handle(call({ command: 'delete', path: '/memories/notes/plan2.md' }));
     expect(deleted.ok).toBe(true);
   });
@@ -66,7 +66,7 @@ describe('MemoryDirectoryTool', () => {
     expect((await tool.handle(call({ command: 'create', path: '/memories/kept.md', file_text: 'project uses pnpm' }), { sessionId: 'source-session', workspaceRoot: root })).ok).toBe(true);
     const restarted = new MemoryDirectoryTool(root);
     expect((await restarted.handle(call({ command: 'delete', path: '/memories/kept.md' }))).ok).toBe(true);
-    const ledger = JSON.parse(readFileSync(join(root, '.omniharness', 'longterm', 'directory-ledger.json'), 'utf8')) as { sessionId: string; provenance: { contentHash: string }; tombstonedAt: string }[];
+    const ledger = JSON.parse(readFileSync(join(root, '.attestkern', 'longterm', 'directory-ledger.json'), 'utf8')) as { sessionId: string; provenance: { contentHash: string }; tombstonedAt: string }[];
     expect(ledger[0]?.sessionId).toBe('source-session'); expect(ledger[0]?.provenance.contentHash).toMatch(/^[0-9a-f]{64}$/); expect(ledger[0]?.tombstonedAt).toBeDefined();
     expect((await new MemoryDirectoryTool(root).handle(call({ command: 'create', path: '/memories/again.md', file_text: 'project uses pnpm' }))).ok).toBe(true);
   });
@@ -135,7 +135,7 @@ describe('MemoryDirectoryTool', () => {
     expect((await tool.handle(call({ command: 'rename', old_path: '/memories/ghost.md', new_path: '/memories/n.md' }))).ok).toBe(false);
     await tool.handle(call({ command: 'create', path: '/memories/r.md', file_text: 'r' }));
     expect((await tool.handle(call({ command: 'rename', old_path: '/memories/r.md' }))).ok).toBe(false);      // 缺 new_path
-    expect((await tool.handle(call({ command: 'rename', old_path: '/memories/r.md', new_path: '/memories/../evil' }))).ok).toBe(false); // 越界（OmniError → ErrorMessageText.of 的 instanceof 分支）
+    expect((await tool.handle(call({ command: 'rename', old_path: '/memories/r.md', new_path: '/memories/../evil' }))).ok).toBe(false); // 越界（AttestError → ErrorMessageText.of 的 instanceof 分支）
     expect((await tool.handle(call({ command: 'rename', old_path: '/memories/r.md', new_path: '/memories/out/x.md' }))).ok).toBe(true); // 目标目录自动建
   });
 
@@ -143,7 +143,7 @@ describe('MemoryDirectoryTool', () => {
     const { tool, root } = makeTool();
     await tool.handle(call({ command: 'create', path: '/memories/l.md', file_text: 'v1' }));
     // 模拟并发持锁者：手放一个新鲜锁
-    const lockPath = join(root, '.omniharness', 'longterm', 'memories', 'l.md.lock');
+    const lockPath = join(root, '.attestkern', 'longterm', 'memories', 'l.md.lock');
     writeFileSync(lockPath, 'pid=999');
     const fresh = await tool.handle(call({ command: 'str_replace', path: '/memories/l.md', old_str: 'v1', new_str: 'v2' }));
     expect(fresh.ok).toBe(false);

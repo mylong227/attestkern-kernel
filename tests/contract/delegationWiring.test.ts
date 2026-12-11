@@ -17,7 +17,7 @@ import {
 } from '../../src/index.ts';
 import { DelegationChain } from '../../src/receipts.ts';
 import { Ed25519AgentIdentity } from '../../src/adaptersPublic.ts';
-import { AdapterCombinationGuard, OmniKernel } from '../../src/embed.ts';
+import { AdapterCombinationGuard, AttestKernel } from '../../src/embed.ts';
 
 class ShellScriptModel implements ModelPort {
   public readonly name = 'delegation-script';
@@ -58,7 +58,7 @@ class ReadTwiceModel implements ModelPort {
 }
 
 test('delegation-wiring：maxCalls 在运行时扣减，超预算拒绝', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-delegation-max-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-delegation-max-'));
   await writeFile(join(root, 'a.txt'), 'hello', 'utf8');
   const identity = new Ed25519AgentIdentity({ agentRuntimeId: 'agent-root' });
   const delegation = DelegationChain.issueRoot({
@@ -70,7 +70,7 @@ test('delegation-wiring：maxCalls 在运行时扣减，超预算拒绝', async 
     now: new Date(),
     signer: identity,
   });
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: root,
     model: new ReadTwiceModel(),
     storage: new MemoryStorage(),
@@ -94,7 +94,7 @@ test('delegation-wiring：maxCalls 在运行时扣减，超预算拒绝', async 
 });
 
 test('delegation-wiring：scope 外的工具在委托运行时被拒', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-delegation-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-delegation-'));
   await writeFile(join(root, 'a.txt'), 'hello', 'utf8');
   const identity = new Ed25519AgentIdentity({ agentRuntimeId: 'agent-root' });
   const delegation = DelegationChain.issueRoot({
@@ -105,7 +105,7 @@ test('delegation-wiring：scope 外的工具在委托运行时被拒', async () 
     now: new Date('2026-11-09T00:00:00.000Z'),
     signer: identity,
   });
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: root,
     model: new ShellScriptModel(),
     storage: new MemoryStorage(),

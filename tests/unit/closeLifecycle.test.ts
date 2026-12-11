@@ -16,8 +16,8 @@ import { afterEach, test } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OmniKernel } from '../../src/kernel/bootstrap/omniKernel.ts';
-import type { OmniKernelCloseOptions } from '../../src/kernel/bootstrap/omniKernelTypes.ts';
+import { AttestKernel } from '../../src/kernel/bootstrap/attestKernel.ts';
+import type { AttestKernelCloseOptions } from '../../src/kernel/bootstrap/attestKernelTypes.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 import type {
@@ -80,9 +80,9 @@ class SlowLoadStorage extends MemoryStorage {
 const buildKernel = async (
   model: ModelPort,
   storage?: InstanceType<typeof MemoryStorage>,
-): Promise<{ kernel: OmniKernel; workspaceRoot: string }> => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-close-'));
-  const kernel = await OmniKernel.create({
+): Promise<{ kernel: AttestKernel; workspaceRoot: string }> => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-close-'));
+  const kernel = await AttestKernel.create({
     workspaceRoot,
     model,
     workbench: false,
@@ -100,7 +100,7 @@ afterEach(() => {
 });
 
 /** 在飞判据：drain 契约的语义面——close 解析时刻，running 与 reserve 两表必须都空。 */
-const inFlightNow = (kernel: OmniKernel): number =>
+const inFlightNow = (kernel: AttestKernel): number =>
   kernel.agent.runningSessionIds().length + kernel.agent.reservedSessionIds().length;
 
 test('m116-close-drain: close 等在跑回合收尾（契约钉板：close 解析时在飞表必空）', async () => {
@@ -158,7 +158,7 @@ test('m116-close-drain: drain 有界等待——超限落 warn 继续收口，�
     .catch(() => undefined)
     .finally(() => { settled = true; });
   await until(() => model.entered);
-  const options: OmniKernelCloseOptions = { drainTimeoutMs: 50 };
+  const options: AttestKernelCloseOptions = { drainTimeoutMs: 50 };
   await kernel.close(options);
   assert.equal(settled, false, '超时放弃收口后回合不应已完成');
   // close 已返回（超时放弃），回合还挂起——放行后照常以取消收尾（无泄漏）。

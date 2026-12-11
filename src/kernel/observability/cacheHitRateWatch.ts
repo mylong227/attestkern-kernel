@@ -14,7 +14,7 @@
  *  3. `hitRate` 缺省（无上报调用）或 `promptTokens` 为 0 时静默：没有可比的分母就无可判定。
  *  4. **只告警不阻断**：绝不因命中率低而抛错、拒绝模型调用或改变业务结果。
  *
- * 阈值 `OMNI_CACHE_HIT_WARN`（百分比 0–100）：
+ * 阈值 `ATTESTKERN_CACHE_HIT_WARN`（百分比 0–100）：
  *  默认 **50**。依据——缓存命中的**唯一直接收益是成本**。当前定价表里各模型的缓存输入价约为
  *  原价的 1/3（见 `routePricing.ts`），故命中率 p 的成本相对无缓存为 `(1-p) + p/3`；p=50% 时
  *  约为原价的 67%（省 33%）。**低于 50% 意味着连「打折三分之一」这个基本盘都没拿到**，
@@ -34,7 +34,7 @@ export const MIN_CALLS_FOR_JUDGEMENT = 5;
 export const DEFAULT_LOW_HIT_RATE_THRESHOLD = 50;
 
 /** 阈值环境变量名（可覆盖默认值，非法值回落默认值）。 */
-export const LOW_HIT_RATE_ENV_KEY = 'OMNI_CACHE_HIT_WARN';
+export const LOW_HIT_RATE_ENV_KEY = 'ATTESTKERN_CACHE_HIT_WARN';
 
 /** 命中率坍塌观测事件名（结构化日志字段 `msg`）。 */
 export const LOW_HIT_RATE_EVENT = 'model.cache.lowHitRate';
@@ -48,7 +48,7 @@ import type { CacheHitRateBreach } from "./cacheHitRateWatch/cacheHitRateBreach.
  */
 export class CacheHitRateWatch {
   /**
-   * @param threshold 生效阈值（0–100，百分比）。缺省取 `OMNI_CACHE_HIT_WARN`，再缺省 50。
+   * @param threshold 生效阈值（0–100，百分比）。缺省取 `ATTESTKERN_CACHE_HIT_WARN`，再缺省 50。
    */
   public constructor(private readonly threshold: number = CacheHitRateWatch.thresholdFromEnv()) {}
 

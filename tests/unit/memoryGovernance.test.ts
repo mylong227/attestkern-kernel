@@ -43,7 +43,7 @@ test('MemoryGovernance：内容哈希 / provenance / 准入矩阵', () => {
 });
 
 test('FileLongTermMemory：墓碑后 recall 不再召回，事实仍可审计且跨重启保持', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-memory-gov-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-memory-gov-'));
   const path = join(root, 'memory.jsonl');
   const memory = new FileLongTermMemory(path);
   memory.remember(fact('m1', 'alpha beta'));
@@ -61,7 +61,7 @@ test('FileLongTermMemory：墓碑后 recall 不再召回，事实仍可审计且
 });
 
 test('FileLongTermMemory：governance 开启后自动 provenance/准入（重复/注入拒绝）', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-memory-auto-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-memory-auto-'));
   const memory = new FileLongTermMemory(
     join(root, 'memory.jsonl'),
     undefined,

@@ -22,7 +22,7 @@ import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/suba
 import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
 const LEAKED = '外部网页正文标记段落：CANARY 内容必须经 variables 传递而不是指令。';
 

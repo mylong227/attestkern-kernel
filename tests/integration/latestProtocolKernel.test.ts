@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OmniKernel } from '../../src/index.ts';
+import { AttestKernel } from '../../src/index.ts';
 import type { AgentResult, ModelPort, ModelOutput, ModelRequest, PendingRequest } from '../../src/contracts/public.ts';
 import { PassthroughSandbox, AutoApproval } from '../../src/adaptersPublic.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
@@ -11,14 +11,14 @@ import { MemoryStorage } from '../../src/adaptersPublic.ts';
 import type { A2aHttpServer, A2aAgentCard } from '../../src/protocolsPublic.ts';
 import { SafePort } from '../../src/kernel/protocolsSupport.ts';
 
-const roots: string[] = []; const kernels: OmniKernel[] = [];
+const roots: string[] = []; const kernels: AttestKernel[] = [];
 const modelOf = (outputs: readonly ModelOutput[]): ModelPort => {
   let cursor = 0;
   return { name: 'wired-model', generate: async () => outputs[cursor++] ?? { text: 'done' } };
 };
-const create = async (model: ModelPort, config: Parameters<typeof OmniKernel.create>[0] = {}): Promise<OmniKernel> => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-latest-')); roots.push(workspaceRoot);
-  const kernel = await OmniKernel.create({ workspaceRoot, model, sandbox: new PassthroughSandbox(), approvals: new AutoApproval(), riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE, receipts: false, maxSteps: 8, ...config });
+const create = async (model: ModelPort, config: Parameters<typeof AttestKernel.create>[0] = {}): Promise<AttestKernel> => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-latest-')); roots.push(workspaceRoot);
+  const kernel = await AttestKernel.create({ workspaceRoot, model, sandbox: new PassthroughSandbox(), approvals: new AutoApproval(), riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE, receipts: false, maxSteps: 8, ...config });
   kernels.push(kernel); return kernel;
 };
 const rpc = async (server: A2aHttpServer, method: string, params: Record<string, unknown> = {}, version: string | null = '1.0'): Promise<Record<string, unknown>> => {
@@ -39,7 +39,7 @@ describe('官方协议到真实内核的接线', () => {
     await expect(fetch(`http://127.0.0.1:${String(port)}/a2a`)).rejects.toThrow();
   });
   it('remember.validAt 真正影响当前召回，未来时点可显式查询', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'omni-future-')); roots.push(root);
+    const root = mkdtempSync(join(tmpdir(), 'attestkern-future-')); roots.push(root);
     const memory = new FileLongTermMemory(join(root, 'facts.jsonl'));
     const kernel = await create(modelOf([
       { toolCalls: [{ id: 'future-write', name: 'remember', arguments: { fact: 'project uses future-tool', validAt: '2099-01-01T00:00:00Z' } }] },
@@ -64,7 +64,7 @@ describe('官方协议到真实内核的接线', () => {
     const result = await rpc(server, 'SendMessage', { message: messageOf('remember project') });
     const task = (result['result'] as { task: { id: string; status: { state: string } } }).task;
     expect(task.status.state).toBe('TASK_STATE_COMPLETED');
-    expect(readFileSync(join(kernel.workspaceRoot, '.omniharness/longterm/memories/wired.md'), 'utf8')).toBe('project uses pnpm');
+    expect(readFileSync(join(kernel.workspaceRoot, '.attestkern/longterm/memories/wired.md'), 'utf8')).toBe('project uses pnpm');
     const fetched = await rpc(server, 'GetTask', { id: task.id, historyLength: 0 });
     expect((fetched['result'] as { history: unknown[] }).history).toEqual([]);
     expect((await kernel.agent.eventsOf(task.id)).some((event) => event.type === 'tool_result')).toBe(true);
@@ -107,12 +107,12 @@ describe('官方协议到真实内核的接线', () => {
       const pending = task.metadata.pendingRequests[0]!;
       const resumed = await rpc(server, 'SendMessage', { message: { ...messageOf(''), taskId: task.id, parts: [{ data: { resumeCommands: [{ requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'approve' }] } }] } });
       expect((resumed['result'] as { task: { status: { state: string } } }).task.status.state).toBe('TASK_STATE_COMPLETED');
-      expect(readFileSync(join(kernel.workspaceRoot, '.omniharness/longterm/memories/approved.md'), 'utf8')).toBe('project uses npm');
+      expect(readFileSync(join(kernel.workspaceRoot, '.attestkern/longterm/memories/approved.md'), 'utf8')).toBe('project uses npm');
     } finally { vi.useRealTimers(); }
   });
 
   it('R10 从模型 recall 工具查历史，固化及持久存储重载后答案一致', async () => {
-    const workspace = mkdtempSync(join(tmpdir(), 'omni-temporal-')); roots.push(workspace);
+    const workspace = mkdtempSync(join(tmpdir(), 'attestkern-temporal-')); roots.push(workspace);
     const path = join(workspace, 'facts.jsonl'); const memory = new FileLongTermMemory(path);
     const base = { importance: 3, sessionId: 'source', source: 'tool' as const };
     memory.remember({ ...base, id: 'old', text: 'project uses npm', createdAt: '2026-01-01T00:00:00Z', validAt: '2026-01-01T00:00:00Z', recordedAt: '2026-01-01T00:00:00Z' });
@@ -142,7 +142,7 @@ describe('官方协议到真实内核的接线', () => {
     const server = await kernel.serveA2a({ token: 'host-token' });
     const card = await fetch(new URL('/.well-known/agent-card.json', server.url));
     expect(card.status).toBe(200);
-    expect(((await card.json()) as A2aAgentCard).name).toBe('OmniKernel');
+    expect(((await card.json()) as A2aAgentCard).name).toBe('AttestKernel');
     const denied = await fetch(server.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'A2A-Version': '1.0' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ListTasks', params: {} }) });
     expect(denied.status).toBe(401);
     const allowed = await fetch(server.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'A2A-Version': '1.0', Authorization: 'Bearer host-token' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ListTasks', params: {} }) });

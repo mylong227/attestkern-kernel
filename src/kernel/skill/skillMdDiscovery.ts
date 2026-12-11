@@ -12,12 +12,12 @@ export type { SkillMetadata } from "./skillMdDiscovery/skillMetadata.ts";
  * `SKILL.md` 工作区发现（INT-04，2026-10-21）。
  *
  * 此前技能只能经配置文件内联或 CLI `--skills <file>` 进入，工作区里放好的
- * `.omniharness/skills/<name>/SKILL.md`（以及外部工具兼容的 `.claude/skills`）
+ * `.attestkern/skills/<name>/SKILL.md`（以及外部工具兼容的 `.claude/skills`）
  * 永远不会被读到——「SKILL.md 可移植」只完成了导入通道，没完成自动发现。
  *
  * 2026-10-22 起支持 `.agents/skills`（跨工具 Agent Skills 约定），但**默认关闭**：
- * 工作区技能会注入系统提示，`.agents` 是新增攻击面；需显式 `OMNI_AGENTS_SKILLS=1` 才扫描。
- * 扫描优先级 `.omniharness` > `.claude` > `.agents`，同名只保留先扫到的。
+ * 工作区技能会注入系统提示，`.agents` 是新增攻击面；需显式 `ATTESTKERN_AGENTS_SKILLS=1` 才扫描。
+ * 扫描优先级 `.attestkern` > `.claude` > `.agents`，同名只保留先扫到的。
  *
  * 口径：
  *  - 只扫**直接子目录**，每个子目录读 `SKILL.md`；文件不存在/解析失败**跳过并告警**，不阻断启动；
@@ -26,7 +26,7 @@ export type { SkillMetadata } from "./skillMdDiscovery/skillMetadata.ts";
  */
 export class SkillMdDiscovery {
   /** 扫描目录（相对工作区根；按顺序扫描，后面的同名技能不覆盖前面的）。 */
-  private static readonly DIRS = [join('.omniharness', 'skills'), join('.claude', 'skills')];
+  private static readonly DIRS = [join('.attestkern', 'skills'), join('.claude', 'skills')];
 
   /** 跨工具约定目录（opt-in，避免默认扩大工作区提示注入面）。 */
   private static readonly AGENTS_DIR = join('.agents', 'skills');

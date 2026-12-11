@@ -3,7 +3,7 @@ import { ErrorMessage } from './errorMessage.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 向上查找包根的级数上限（随包布局 `dist/src/util` 需 3 级；留 1 级余量）。 */
 const MAX_UPWARD_LEVELS = 6;
@@ -17,7 +17,7 @@ const MAX_UPWARD_LEVELS = 6;
  * 云元数据地址、内网域名后缀、私有网段、厂商端点与模型清单都是**随环境/厂商变化的数据**，
  * 不是逻辑。原先改一条要么改实现代码重新发布，要么在多个文件里手工同步（`argParser.ts`
  * 的 `ADAPTER_PRESETS` 就是 `providerPresets.ts` 的手工副本 ⇒ 加一家厂商要改两处）。
- * 现统一从 `defaults/` 读：**改数据不改代码**，用户侧另有 `omniharness.json` 覆盖。
+ * 现统一从 `defaults/` 读：**改数据不改代码**，用户侧另有 `attestkern.json` 覆盖。
  *
  * ## 缺文件为什么必须抛错（fail-closed，不静默降级）
  *
@@ -79,7 +79,7 @@ export class BuiltinDefaults {
       }
       dir = parent;
     }
-    throw new OmniError(ErrorCode.NOT_FOUND, 
+    throw new AttestError(ErrorCode.NOT_FOUND, 
       BootstrapTexts.get('builtinDefaults.locateRoot', {
         start,
         levels: String(MAX_UPWARD_LEVELS),
@@ -100,13 +100,13 @@ export class BuiltinDefaults {
     }
     const file = join(this.dir, `${name}.json`);
     if (!existsSync(file)) {
-      throw new OmniError(ErrorCode.NOT_FOUND, BootstrapTexts.get('builtinDefaults.missing', { file }));
+      throw new AttestError(ErrorCode.NOT_FOUND, BootstrapTexts.get('builtinDefaults.missing', { file }));
     }
     let raw: string;
     try {
       raw = readFileSync(file, 'utf8');
     } catch (error) {
-      throw new OmniError(ErrorCode.NOT_FOUND, 
+      throw new AttestError(ErrorCode.NOT_FOUND, 
         BootstrapTexts.get('builtinDefaults.unreadable', {
           file,
           reason: ErrorMessage.of(error),
@@ -117,7 +117,7 @@ export class BuiltinDefaults {
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      throw new OmniError(ErrorCode.NOT_FOUND, 
+      throw new AttestError(ErrorCode.NOT_FOUND, 
         BootstrapTexts.get('builtinDefaults.invalidJson', {
           file,
           reason: ErrorMessage.of(error),

@@ -1,5 +1,5 @@
 /**
- * 检索供给配置段（M60）——`omniharness.json` / `OmniHarnessConfig.retrievalContext`。
+ * 检索供给配置段（M60）——`attestkern.json` / `AttestConfig.retrievalContext`。
  *
  * 缺省 `mode:'off'`（推入式检索是新增注意力面，显式开启）；开启后每步上下文组装时
  * 按预算注入会话历史检索片段。出厂值在 `defaults/kernel/retrieval-context.json`，

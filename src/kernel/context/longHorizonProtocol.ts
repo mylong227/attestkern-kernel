@@ -6,9 +6,9 @@
  * 也无法阻止模型「过早宣布完成」或「重复做已经做完的部分」。
  *
  * 这里管理的是**磁盘上的三件套**（Anthropic 长时程 harness 的同一取向）：
- *  - `.omniharness/tasks/<slug>/features.json`：功能清单，每项带 `passes` 布尔（机械可勾选）；
- *  - `.omniharness/tasks/<slug>/progress.md`：append-only 进度（回合末写，不写回上下文）；
- *  - `.omniharness/tasks/<slug>/init.sh`（Windows 另有 `init.cmd`）：启动/验证入口。
+ *  - `.attestkern/tasks/<slug>/features.json`：功能清单，每项带 `passes` 布尔（机械可勾选）；
+ *  - `.attestkern/tasks/<slug>/progress.md`：append-only 进度（回合末写，不写回上下文）；
+ *  - `.attestkern/tasks/<slug>/init.sh`（Windows 另有 `init.cmd`）：启动/验证入口。
  *
  * 三条硬约束：
  *  1. **路径越界 fail-closed**：slug 只允许 `^[a-z0-9][a-z0-9-]{0,63}$`；任何解析后落在任务目录
@@ -47,7 +47,7 @@ import type { LongHorizonProgressInput } from "./longHorizonProtocol/longHorizon
 import type { LongHorizonProtocolOptions } from "./longHorizonProtocol/longHorizonProtocolOptions.ts";
 
 /** 任务目录名（相对工作区）。 */
-const TASKS_DIR = join('.omniharness', 'tasks');
+const TASKS_DIR = join('.attestkern', 'tasks');
 /** POSIX 启动脚本文件名。 */
 const INIT_SH = 'init.sh';
 /** Windows 启动脚本文件名。 */

@@ -48,7 +48,7 @@ export type { AssetPackInstallerOptions } from "./assetPackInstaller/assetPackIn
 import type { PreparedAsset } from "./assetPackInstaller/preparedAsset.ts";
 
 import type { TierOutcome } from "./assetPackInstaller/tierOutcome.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 资产包安装器：验签 → 预检 → 入册 → 入账 → 报告。 */
 export class AssetPackInstaller implements AssetPackPort {
@@ -339,7 +339,7 @@ export class AssetPackInstaller implements AssetPackPort {
             failedRemovals.push(`${done}: ${ErrorMessage.of(removeErr)}`);
           }
         }
-        throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+        throw new AttestError(ErrorCode.INTERNAL_ERROR, 
           `入账失败（${String(name)}）：${String(ErrorMessage.of(err)) +
               (failedRemovals.length > 0
                 ? `；补偿撤销失败：${failedRemovals.join('；')}`

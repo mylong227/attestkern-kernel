@@ -1,6 +1,6 @@
 import { ErrorMessage } from './errorMessage.ts';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * AES-256-GCM 密封器（**单一密码学实现**）。
@@ -22,7 +22,7 @@ import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
  */
 export class AesGcmSealer {
   /** 应用级 KDF 盐（固定值；见类注释的诚实边界）。 */
-  private static readonly APP_SALT = 'omniharness-aes-256-gcm-v2';
+  private static readonly APP_SALT = 'attestkern-aes-256-gcm-v2';
 
   // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
   /* v8 ignore next */
@@ -78,10 +78,10 @@ export class AesGcmSealer {
   public static open(payload: string, keys: readonly Buffer[]): string {
     const [ivB64, cipherB64, tagB64] = payload.split(':');
     if (ivB64 === undefined || cipherB64 === undefined || tagB64 === undefined) {
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `密文格式损坏（期望 iv:cipher:tag 三段）`);
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, `密文格式损坏（期望 iv:cipher:tag 三段）`);
     }
     if (keys.length === 0) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `密文解密失败：没有可用主密钥`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `密文解密失败：没有可用主密钥`);
     }
     let lastError: unknown;
     for (const key of keys) {
@@ -97,7 +97,7 @@ export class AesGcmSealer {
         lastError = error;
       }
     }
-    throw new OmniError(ErrorCode.VERIFICATION_FAILED, 
+    throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
       `密文认证失败（主密钥不匹配或载荷被篡改）: ${String(ErrorMessage.of(lastError))}`,
     );
   }

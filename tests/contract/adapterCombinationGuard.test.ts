@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import { AdapterCombinationGuard, OmniKernel } from '../../src/embed.ts';
+import { AdapterCombinationGuard, AttestKernel } from '../../src/embed.ts';
 import type { ApprovalDecision, ApprovalPort } from '../../src/contracts/public.ts';
 import {
   AutoApproval,
@@ -16,7 +16,7 @@ import {
   PassthroughSandbox,
   SilentEventPort,
 } from '../../src/index.ts';
-import type { OmniError } from '../../src/omniError.ts';
+import type { AttestError } from '../../src/attestError.ts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 const workspace = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-combo-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-combo-'));
   roots.push(root);
   return root;
 };
@@ -47,7 +47,7 @@ test('S1-1：AutoApproval × PassthroughSandbox 经 ConfigFactory 构造期即�
         sandbox: new PassthroughSandbox(),
       }),
     (error: unknown) =>
-      (error as OmniError).code === 'CONFIG_ERROR' &&
+      (error as AttestError).code === 'CONFIG_ERROR' &&
       /安全组合拒绝/.test((error as Error).message) &&
       /approvals='auto'/.test((error as Error).message) &&
       /sandbox='passthrough'/.test((error as Error).message),
@@ -57,7 +57,7 @@ test('S1-1：AutoApproval × PassthroughSandbox 经 ConfigFactory 构造期即�
 
 test('S1-2：显式 ACK 口令放行同一组合（逃生门是固定字符串而非布尔）', async () => {
   const root = workspace();
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     ...baseInput(root),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
@@ -179,7 +179,7 @@ test('S1-8：装饰链超过穿透上限时 fail-closed 拒绝（无法判定内
   assert.throws(
     () => ConfigFactory.build({ ...baseInput(root), approvals: chain, sandbox: new PassthroughSandbox() }),
     (error: unknown) =>
-      (error as OmniError).code === 'CONFIG_ERROR' && /装饰链超过/u.test((error as Error).message),
+      (error as AttestError).code === 'CONFIG_ERROR' && /装饰链超过/u.test((error as Error).message),
   );
 });
 

@@ -58,7 +58,7 @@ test('m8-serialization-shortcircuit: 游标复用（同一 state 对象）零编
       (e) =>
         e.type === 'system' &&
         typeof (e.payload as { content?: string }).content === 'string' &&
-        (e.payload as { content: string }).content.startsWith('OMNI_COMPACTION_V1'),
+        (e.payload as { content: string }).content.startsWith('ATTESTKERN_COMPACTION_V1'),
     );
   assert.equal(cursors.length, 1); // 只写回一次，不逐步骤增
 });

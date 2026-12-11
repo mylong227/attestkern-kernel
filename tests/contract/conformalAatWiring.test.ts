@@ -1,5 +1,5 @@
 /**
- * 契约判据：M47 共形证据在一次接入（OmniKernel.create）下真的进入 AAT。
+ * 契约判据：M47 共形证据在一次接入（AttestKernel.create）下真的进入 AAT。
  *
  * 场景：第一回合用「16 参数键的只读调用」喂一个 benign 校准单元（分数 0.2），
  * 第二回合用普通只读调用（分数 0.1）触发共形放行。断言：
@@ -22,7 +22,7 @@ import {
   type ModelRequest,
 } from '../../src/index.ts';
 import { AatExporter, ConformalAatVerifier, type AuditEventPayload } from '../../src/receipts.ts';
-import { AdapterCombinationGuard, OmniKernel } from '../../src/embed.ts';
+import { AdapterCombinationGuard, AttestKernel } from '../../src/embed.ts';
 
 /** 先喂一个高广度只读单元，再发一次低分只读调用。 */
 class WarmupThenRelaxModel implements ModelPort {
@@ -44,9 +44,9 @@ class WarmupThenRelaxModel implements ModelPort {
 }
 
 test('m47-wiring：共形放行进入 AAT，导出包可离线重算', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-m47-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-m47-'));
   await writeFile(join(root, 'note.txt'), 'note body\n', 'utf8');
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: root,
     model: new WarmupThenRelaxModel(),
     storage: new MemoryStorage(),

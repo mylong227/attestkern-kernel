@@ -1,8 +1,8 @@
 /**
- * 维护子路径（`@omniharness/kernel/maintenance`）。
+ * 维护子路径（`@attestkern/kernel/maintenance`）。
  *
  * 暴露**会话存档保留策略、临时产物清扫、serve 实例记录与统一巡检编排**这些通用维护能力：
- *  - `SessionStorageLocation`：会话落盘位置的单一事实源（用户级缺省 + `OMNI_SESSIONS_DIR`）；
+ *  - `SessionStorageLocation`：会话落盘位置的单一事实源（用户级缺省 + `ATTESTKERN_SESSIONS_DIR`）；
  *  - `SessionGc`：keepNewest / 年龄 / 总量封顶 + 孤儿附件回收；
  *  - `TmpSweep`：按本仓命名空间前缀 + 超龄清理临时目录（符号链接一律跳过）；
  *  - `ServeInstance`：serve 实例记录（写/读/清扫/退役——pid 判活 + fail-closed 脏记录口径）；

@@ -1,8 +1,9 @@
 ## Unreleased
 
 ### Changed
+- **BREAKING**：项目改名 `@omniharness/kernel` → `@attestkern/kernel`。公开符号 `OmniKernel`/`OmniError`/`OmniHarnessConfig`/`OmniHarnessRuntime`/`OmniHome`/`OmniCliLocator`/`OmniAuditBundleWriter` 依次改为 `AttestKernel`/`AttestError`/`AttestConfig`/`AttestRuntime`/`AttestHome`/`AttestCliLocator`/`AttestAuditBundleWriter`；子路径 `./omniError.js` → `./attestError.js`；环境变量前缀 `OMNI_*`/`OMNIHARNESS_*` 统一为 `ATTESTKERN_*`；用户目录 `~/.omniharness` → `~/.attestkern`，配置文件名 `omniharness.json` → `attestkern.json`，插件清单 `omni.plugin.json` → `attestkern.plugin.json`；原生模块与 CLI 改为 `attestkern_napi.node`/`attestkern-cli`，Rust crate 改为 `attestkern-core`/`attestkern-napi`/`attestkern-cli`。不保留别名 shim：宿主须按新名改导入与配置。
 - A2A 采用官方 1.0 方法、AgentCard 和 signatures；MCP 客户端和服务端固定 2026-07-28，SDK 均固定 2.5.0，移除旧版回退；memory 使用官方 `/memories` 和 `old_path/new_path` 输入。
-- `OmniKernel.serveA2a` 接入真实 Agent 任务执行、挂起恢复、取消与关闭；自定义发布卡片须经信任公钥验签。
+- `AttestKernel.serveA2a` 接入真实 Agent 任务执行、挂起恢复、取消与关闭；自定义发布卡片须经信任公钥验签。
 - 移除旧握手 `McpClient` 及其导出，改用 `McpStatelessClient` 或 SDK 连接；旧 initialize/ping 请求明确拒绝。
 
 ### Fixed

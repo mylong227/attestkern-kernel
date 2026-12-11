@@ -22,8 +22,8 @@ import { Runtime } from '../../../../src/kernel/composition/runtime.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
 import type { ResolvedConfig } from '../../../../src/contracts/ports/config/resolvedConfig.ts';
 
-process.env.OMNI_REPO_MAP = '0';
-process.env.OMNI_REVIEW = 'off';
+process.env.ATTESTKERN_REPO_MAP = '0';
+process.env.ATTESTKERN_REVIEW = 'off';
 
 /** ConfigFactory 产出的最小配置（临时工作区）。 */
 const configOf = (workspaceRoot: string, overrides: Partial<ResolvedConfig> = {}): ResolvedConfig => {
@@ -42,7 +42,7 @@ const configOf = (workspaceRoot: string, overrides: Partial<ResolvedConfig> = {}
 };
 
 test('Runtime.completionGateFactory：selfVerify 关闭 ⇒ 返回 undefined（端口接线可达）', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-runtime-gate-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-runtime-gate-'));
   try {
     const runtime = await Runtime.createRuntime(configOf(workspace));
     const gate = (runtime.completionGateFactory as (input: unknown) => unknown)({
@@ -58,7 +58,7 @@ test('Runtime.completionGateFactory：selfVerify 关闭 ⇒ 返回 undefined（�
 });
 
 test('Runtime.createRuntime：台账路径非法（含 NUL）⇒ 构造抛错被捕获，按无台账降级', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-runtime-ledger-nul-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-runtime-ledger-nul-'));
   try {
     const config = configOf(workspace, {
       evolutionRlvr: { enabled: true, kernel: true, ledgerDir: 'bad\u0000dir' },
@@ -75,13 +75,13 @@ test('Runtime.createRuntime：台账路径非法（含 NUL）⇒ 构造抛错被
 });
 
 test('Runtime.createRuntime：进化台账路径被文件占位 ⇒ 捕获后降级（不阻断启动）', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-runtime-ledger-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-runtime-ledger-'));
   try {
-    // 让 `<ws>/.omniharness/evolution` 是文件而非目录：台账构造器 mkdir 失败 ⇒ 走 catch。
-    await mkdir(join(workspace, '.omniharness'), { recursive: true });
-    await writeFile(join(workspace, '.omniharness', 'evolution'), 'not-a-dir', 'utf8');
+    // 让 `<ws>/.attestkern/evolution` 是文件而非目录：台账构造器 mkdir 失败 ⇒ 走 catch。
+    await mkdir(join(workspace, '.attestkern'), { recursive: true });
+    await writeFile(join(workspace, '.attestkern', 'evolution'), 'not-a-dir', 'utf8');
     const config = configOf(workspace, {
-      evolutionRlvr: { enabled: true, kernel: true, ledgerDir: '.omniharness/evolution' },
+      evolutionRlvr: { enabled: true, kernel: true, ledgerDir: '.attestkern/evolution' },
     });
     const runtime = await Runtime.createRuntime(config);
     try {

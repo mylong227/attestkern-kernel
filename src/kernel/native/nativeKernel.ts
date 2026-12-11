@@ -8,7 +8,7 @@ import type { NativeModule } from "./nativeKernel/nativeModule.ts";
 import { NativeKernelUnavailableError } from './nativeKernelUnavailableError.ts';
 
 import type { NativeDecision } from "./nativeKernel/nativeDecision.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { NativeDecision } from "./nativeKernel/nativeDecision.ts";
 export { NativeKernelUnavailableError };
 
@@ -23,15 +23,15 @@ export class NativeKernel {
   private readonly mod: NativeModule | undefined;
   private readonly loadFailure: string | undefined;
 
-  /** 构造：加载 native/omni_napi.node；失败不抛错，available() 返回 false。 */
+  /** 构造：加载 native/attestkern_napi.node；失败不抛错，available() 返回 false。 */
   public constructor() {
     // 源码位 src/kernel/native 与产物位 dist/kernel/native 均向上 3 级到包根。
     const here = dirname(fileURLToPath(import.meta.url));
     const platform = `${process.platform}-${process.arch}`;
     const nativeRoot = join(here, '..', '..', '..', 'native');
-    const platformPath = join(nativeRoot, platform, 'omni_napi.node');
-    const candidates = [platformPath, join(nativeRoot, 'omni_napi.node'),
-      join(here, '..', '..', 'native', 'omni_napi.node')];
+    const platformPath = join(nativeRoot, platform, 'attestkern_napi.node');
+    const candidates = [platformPath, join(nativeRoot, 'attestkern_napi.node'),
+      join(here, '..', '..', 'native', 'attestkern_napi.node')];
     this.pluginPath = candidates.find((candidate) => existsSync(candidate)) ?? platformPath;
     let mod: NativeModule | undefined;
     let failure: string | undefined;
@@ -68,7 +68,7 @@ export class NativeKernel {
 
   /**
    * 插件文件路径（未加载时也是给出构建指引的依据）。
-   * @returns 解析出的 omni_napi.node 绝对路径。
+   * @returns 解析出的 attestkern_napi.node 绝对路径。
    */
   public modulePath(): string {
     return this.pluginPath;
@@ -83,7 +83,7 @@ export class NativeKernel {
   public call(method: string, params?: Record<string, unknown>): Record<string, unknown> {
     const parsed = this.rawCall(method, params);
     if (parsed.ok !== true) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, String(parsed.error ?? `原生内核调用失败`));
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, String(parsed.error ?? `原生内核调用失败`));
     }
     return parsed;
   }

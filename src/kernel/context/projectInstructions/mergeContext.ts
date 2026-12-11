@@ -4,7 +4,7 @@ import type { InstructionReader } from "./instructionReader.ts";
  * 加载仓库常驻指令（AGENTS.md / CLAUDE.md / llms.txt），按业界约定分层合并。
  *
  * 层级（优先级从低到高）：
- * 1. 用户级：`~/.omniharness/`、`~/.claude/` 下的同名文件；
+ * 1. 用户级：`~/.attestkern/`、`~/.claude/` 下的同名文件；
  * 2. 项目级：工作区根目录下的 `AGENTS.md`（存在 `AGENTS.override.md` 时整体取代）、`CLAUDE.md`、`CLAUDE.local.md`；
  * 3. 子目录级：从工作区根到 `cwd` 的每一级同名文件（越靠近 cwd 越优先）。
  *

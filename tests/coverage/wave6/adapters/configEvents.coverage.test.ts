@@ -6,9 +6,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 
-import { ActionReceiptRecorder } from '../../../../src/kernel/bootstrap/omniKernelEventPorts/actionReceiptRecorder.ts';
-import { ReceiptObservingEventPort } from '../../../../src/kernel/bootstrap/omniKernelEventPorts/receiptObservingEventPort.ts';
-import { TeeEventPort } from '../../../../src/kernel/bootstrap/omniKernelEventPorts/teeEventPort.ts';
+import { ActionReceiptRecorder } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/actionReceiptRecorder.ts';
+import { ReceiptObservingEventPort } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/receiptObservingEventPort.ts';
+import { TeeEventPort } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/teeEventPort.ts';
 import { CredentialResolver } from '../../../../src/kernel/config/credentialResolver.ts';
 import { DefaultPromptFragments } from '../../../../src/kernel/config/defaultPromptFragments.ts';
 import { DpapiConfig } from '../../../../src/kernel/config/dpapiConfig.ts';
@@ -271,24 +271,24 @@ test('ActionReceiptRecorder：待配对表超上限时有界淘汰并留下告�
 
 test('CredentialResolver：无 vault 时退化为纯环境；环境优先于 vault', async () => {
   const noVault = new CredentialResolver(undefined);
-  assert.deepEqual(await noVault.hydrateEnv(['OMNI_COV_V_KEY']), []);
+  assert.deepEqual(await noVault.hydrateEnv(['ATTESTKERN_COV_V_KEY']), []);
   assert.equal(noVault.hasVault, false);
-  assert.equal(await noVault.resolve('OMNI_COV_V_KEY'), undefined);
+  assert.equal(await noVault.resolve('ATTESTKERN_COV_V_KEY'), undefined);
 
-  const secrets = new Map([['OMNI_COV_V_KEY', 'from-vault']]);
+  const secrets = new Map([['ATTESTKERN_COV_V_KEY', 'from-vault']]);
   const vault = {
     getSecret: async (name: string) => secrets.get(name),
   } as unknown as VaultPort;
   const resolver = new CredentialResolver(vault);
   assert.equal(resolver.hasVault, true);
   await KernelEnv.withSnapshot({}, async () => {
-    assert.equal(await resolver.resolve('OMNI_COV_V_KEY'), 'from-vault');
-    assert.deepEqual(await resolver.hydrateEnv(['OMNI_COV_V_KEY']), ['OMNI_COV_V_KEY']);
-    assert.equal(KernelEnv.current()['OMNI_COV_V_KEY'], 'from-vault');
+    assert.equal(await resolver.resolve('ATTESTKERN_COV_V_KEY'), 'from-vault');
+    assert.deepEqual(await resolver.hydrateEnv(['ATTESTKERN_COV_V_KEY']), ['ATTESTKERN_COV_V_KEY']);
+    assert.equal(KernelEnv.current()['ATTESTKERN_COV_V_KEY'], 'from-vault');
   });
-  await KernelEnv.withSnapshot({ OMNI_COV_V_KEY: 'from-env' }, async () => {
-    assert.equal(await resolver.resolve('OMNI_COV_V_KEY'), 'from-env');
-    assert.deepEqual(await resolver.hydrateEnv(['OMNI_COV_V_KEY']), []);
+  await KernelEnv.withSnapshot({ ATTESTKERN_COV_V_KEY: 'from-env' }, async () => {
+    assert.equal(await resolver.resolve('ATTESTKERN_COV_V_KEY'), 'from-env');
+    assert.deepEqual(await resolver.hydrateEnv(['ATTESTKERN_COV_V_KEY']), []);
   });
 });
 

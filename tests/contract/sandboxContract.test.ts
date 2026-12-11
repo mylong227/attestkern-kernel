@@ -18,7 +18,7 @@ import { LinuxUnshareSandbox } from '../../src/sandbox.ts';
 
 /** 每个用例独立工作区，避免依赖进程 cwd。 */
 const withSandbox = (run: (sandbox: PolicySandbox, workspaceRoot: string) => Promise<void>): Promise<void> => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-sandbox-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-sandbox-'));
   try {
     return run(new PolicySandbox({ workspaceRoot }), workspaceRoot);
   } finally {
@@ -69,7 +69,7 @@ test('PolicySandbox 放行工作区内路径', async () => {
 });
 
 test('PolicySandbox 的 extraPatterns 叠加在默认黑名单之上', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-sandbox-extra-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-sandbox-extra-'));
   try {
     const sandbox = new PolicySandbox({ workspaceRoot, extraPatterns: [/curl\s+http:\/\//u] });
     const blocked = await sandbox.check({ kind: 'command', target: 'curl http://example.com' });

@@ -1,5 +1,5 @@
 /**
- * wave8 / cov-ab 清扫 · 记忆与附件外置小件（临时目录 `omni-cov-ab-`）：
+ * wave8 / cov-ab 清扫 · 记忆与附件外置小件（临时目录 `attestkern-cov-ab-`）：
  *
  * - `TemporalTripleParser`：requires/prefers/owns 三个谓词族归一；
  * - `TemporalGraphScorer.tokensOf`：CJK 单字 + 双字 gram 与拉丁词；
@@ -21,7 +21,7 @@ import type { FileAttachment } from '../../../../src/contracts/ports/model/fileA
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-ab-memory-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-ab-memory-'));
   tempDirs.push(dir);
   return dir;
 };

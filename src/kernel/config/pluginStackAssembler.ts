@@ -16,7 +16,7 @@ import { PluginLoader } from '../plugin/pluginLoader.ts';
 import { PluginManager } from '../plugin/pluginManager.ts';
 import { PermissionGate } from '../plugin/permissionGate.ts';
 import type { PluginPermission } from '../../contracts/ports/plugin/pluginPermission.ts';
-import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
@@ -34,7 +34,7 @@ export class PluginStackAssembler {
    * @returns 切片；未开启时 undefined。
    */
   public static assemble(
-    partial: OmniHarnessConfig,
+    partial: AttestConfig,
     tools: ToolPort,
     sandbox: SandboxPort,
   ): PluginStackHandle | undefined {
@@ -54,7 +54,7 @@ export class PluginStackAssembler {
     );
     const manager = new PluginManager(container, PermissionGate.fromList(requested));
     const pluginsDir = resolve(
-      plugin.dir ?? join(partial.workspaceRoot, '.omniharness', 'plugins'),
+      plugin.dir ?? join(partial.workspaceRoot, '.attestkern', 'plugins'),
     );
     const only = plugin.only;
     return {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { OmniKernel } from '../../src/index.ts';
+import { AttestKernel } from '../../src/index.ts';
 import { McpMrtrResumeBridge } from '../../src/mcp.ts';
 import { McpGateway } from '../../src/protocols/mcp/mcpGateway.ts';
 import { McpStatelessClient } from '../../src/protocols/mcp/mcpStatelessClient.ts';
@@ -44,7 +44,7 @@ class ReviewMcpTransport implements Transport {
   }
 }
 
-const cache = process.platform === 'win32' ? 'D:/CodexData/.codex/project-temp-cache/omniharness-kernel' : tmpdir();
+const cache = process.platform === 'win32' ? 'D:/CodexData/.codex/project-temp-cache/attestkern-kernel' : tmpdir();
 mkdirSync(cache, { recursive: true });
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -63,7 +63,7 @@ describe('真实 MRTR 挂起与磁盘恢复', () => {
       await gateway.connectAll();
       const name = gateway.bridgedTools()[0]!;
       const model = { name: 'mrtr-model', generate: async () => ++generations === 1 ? { toolCalls: [{ id: 'mrtr-live-call', name, arguments: { value: 'original' } }] } : { text: 'done' } };
-      const kernel = await KernelEnv.withSnapshot({ [ENV.home]: join(root, 'home') }, () => OmniKernel.create({ workspaceRoot: root, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] }, storage: new JsonlStorage(join(root, 'sessions')), model, approvals: { name: 'allow', decide: async () => 'allow' }, sandbox: new PassthroughSandbox(), workbench: false, maxSteps: 3 }));
+      const kernel = await KernelEnv.withSnapshot({ [ENV.home]: join(root, 'home') }, () => AttestKernel.create({ workspaceRoot: root, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] }, storage: new JsonlStorage(join(root, 'sessions')), model, approvals: { name: 'allow', decide: async () => 'allow' }, sandbox: new PassthroughSandbox(), workbench: false, maxSteps: 3 }));
       return { kernel, gateway, transport };
     };
     const first = await create();

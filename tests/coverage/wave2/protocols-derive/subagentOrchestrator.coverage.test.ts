@@ -207,7 +207,7 @@ const initGitRepo = (root: string): void => {
 
 describe('SubagentOrchestrator', () => {
   test('深度上限 / 父已取消：不建工作树直接失败', async () => {
-    const workspace = await workspaceOf('omni-cov-g-sub-depth-');
+    const workspace = await workspaceOf('attestkern-cov-g-sub-depth-');
     try {
       const ports = new PortsFixture(workspace);
       const orchestrator = new SubagentOrchestrator(ports.build(), { maxDepth: 1, maxSteps: 3, maxConcurrency: 2 });
@@ -237,7 +237,7 @@ describe('SubagentOrchestrator', () => {
   });
 
   test('排队期间父取消：拿到槽位后直接失败，不进模型', async () => {
-    const workspace = await workspaceOf('omni-cov-g-sub-queue-');
+    const workspace = await workspaceOf('attestkern-cov-g-sub-queue-');
     try {
       const ports = new PortsFixture(workspace);
       const blocking = new BlockingModel();
@@ -265,7 +265,7 @@ describe('SubagentOrchestrator', () => {
   });
 
   test('copy 隔离成功路径：写入被禁止、结果进父子树、轨迹落父存储', async () => {
-    const workspace = await workspaceOf('omni-cov-g-sub-ok-');
+    const workspace = await workspaceOf('attestkern-cov-g-sub-ok-');
     try {
       const ports = new PortsFixture(workspace);
       ports.model = new AnsweringModel();
@@ -290,7 +290,7 @@ describe('SubagentOrchestrator', () => {
   });
 
   test('轨迹持久化失败只告警；失败子代仍进父子树', async () => {
-    const workspace = await workspaceOf('omni-cov-g-sub-fail-');
+    const workspace = await workspaceOf('attestkern-cov-g-sub-fail-');
     try {
       const ports = new PortsFixture(workspace);
       ports.model = new FailingModel();
@@ -305,7 +305,7 @@ describe('SubagentOrchestrator', () => {
     }
   });
 
-  test('runAll：批量执行共享并发闸门并保序返回', async () => {    const workspace = await workspaceOf('omni-cov-g-sub-all-');
+  test('runAll：批量执行共享并发闸门并保序返回', async () => {    const workspace = await workspaceOf('attestkern-cov-g-sub-all-');
     try {
       const ports = new PortsFixture(workspace);
       ports.model = new AnsweringModel();
@@ -324,7 +324,7 @@ describe('SubagentOrchestrator', () => {
   });
 
   test('worktree 隔离：改动采集为 patch 并回传文件清单', async () => {
-    const repo = await workspaceOf('omni-cov-g-sub-worktree-');
+    const repo = await workspaceOf('attestkern-cov-g-sub-worktree-');
     try {
       initGitRepo(repo);
       const ports = new PortsFixture(repo);
@@ -345,7 +345,7 @@ describe('SubagentOrchestrator', () => {
   });
 
   test('worktree 改动采集失败：显式标记 writesUnrecoverable', async () => {
-    const repo = await workspaceOf('omni-cov-g-sub-writes-');
+    const repo = await workspaceOf('attestkern-cov-g-sub-writes-');
     try {
       initGitRepo(repo);
       const ports = new PortsFixture(repo);

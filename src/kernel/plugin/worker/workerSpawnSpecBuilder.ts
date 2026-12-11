@@ -30,10 +30,10 @@ export class WorkerSpawnSpecBuilder {
           ];
     const args = [...permissionArgs, options.workerEntry, '--plugin-worker'];
     const env: NodeJS.ProcessEnv = {
-      OMNI_PLUGIN_WORKER_SESSION: options.session,
-      OMNI_PLUGIN_ENTRY: options.entryPath,
-      OMNI_PLUGIN_NAME: options.pluginName,
-      OMNI_PLUGIN_WORKER_MAX_FRAME_BYTES: String(PluginWorkerLimits.MAX_FRAME_BYTES),
+      ATTESTKERN_PLUGIN_WORKER_SESSION: options.session,
+      ATTESTKERN_PLUGIN_ENTRY: options.entryPath,
+      ATTESTKERN_PLUGIN_NAME: options.pluginName,
+      ATTESTKERN_PLUGIN_WORKER_MAX_FRAME_BYTES: String(PluginWorkerLimits.MAX_FRAME_BYTES),
       SYSTEMROOT: KernelEnv.current()['SystemRoot'] ?? '',
       TEMP: KernelEnv.current()['TEMP'] ?? '',
       TMP: KernelEnv.current()['TMP'] ?? '',

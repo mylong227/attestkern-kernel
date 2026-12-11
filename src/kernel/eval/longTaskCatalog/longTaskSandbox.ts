@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync,existsSync,mkdirSync,mkdtempSync,statSync } from "node:fs";
 import { join } from "node:path";
 import type { LongTaskSandboxOptions } from "./longTaskSandboxOptions.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * 隔离沙箱：把 fixture 复制进临时目录并初始化 git（每任务每次运行一个独立仓库）。
@@ -30,7 +30,7 @@ export class LongTaskSandbox {
   public static materialize(options: LongTaskSandboxOptions): LongTaskSandbox {
     const fixture = join(options.fixturesRoot, options.spec.repo);
     if (!existsSync(fixture) || !statSync(fixture).isDirectory()) {
-      throw new OmniError(ErrorCode.NOT_FOUND, `fixture 不存在：${String(fixture)}`);
+      throw new AttestError(ErrorCode.NOT_FOUND, `fixture 不存在：${String(fixture)}`);
     }
     mkdirSync(options.rootDir, { recursive: true });
     const dir = mkdtempSync(join(options.rootDir, `${options.spec.id}-`));
@@ -57,16 +57,16 @@ export class LongTaskSandbox {
       });
       if (result.status !== 0) {
         const detail = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
-        throw new OmniError(ErrorCode.INTERNAL_ERROR, `git ${String(args.join(' '))} 失败（隔离仓库没建起来）：${String(detail)}`);
+        throw new AttestError(ErrorCode.INTERNAL_ERROR, `git ${String(args.join(' '))} 失败（隔离仓库没建起来）：${String(detail)}`);
       }
     };
     run(['init', '-q']);
     run(['add', '-A']);
     run([
       '-c',
-      'user.email=eval@omniharness.local',
+      'user.email=eval@attestkern.local',
       '-c',
-      'user.name=omniharness-eval',
+      'user.name=attestkern-eval',
       'commit',
       '-q',
       '-m',

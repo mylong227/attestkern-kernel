@@ -12,7 +12,7 @@ import type { ModelOutput, ModelRequest } from '../../src/contracts/ports/model/
 import { MemoryConsolidator } from '../../src/tools.ts';
 import { EffectExecutor } from '../../src/kernel/core/effects/effectExecutor.ts';
 
-const cache = process.platform === 'win32' ? 'D:/CodexData/.codex/project-temp-cache/omniharness-kernel' : tmpdir();
+const cache = process.platform === 'win32' ? 'D:/CodexData/.codex/project-temp-cache/attestkern-kernel' : tmpdir();
 mkdirSync(cache, { recursive: true });
 const roots: string[] = [];
 const rootOf = (): string => { const root = mkdtempSync(join(cache, 'memory-followup-')); roots.push(root); return root; };
@@ -38,7 +38,7 @@ describe('固化取消与持久游标', () => {
     const targets: string[] = [];
     const consolidator = new MemoryConsolidator(extractor, { effects: new EffectExecutor({ sandbox: { name: 'deny-cursor', check: async request => { targets.push(request.target); return request.target.endsWith('consolidation-cursors.json') ? { allowed: false, reason: 'cursor denied', category: 'path' } : { allowed: true }; } } }) });
     expect(await consolidator.runOnce('guarded', [new EventFactory().user('guarded', 'remember')])).toBe(0);
-    expect(targets).toEqual([join(root, 'custom/facts.jsonl'), join(root, '.omniharness/longterm/memory.key'), join(root, 'custom/consolidation-cursors.json')]);
+    expect(targets).toEqual([join(root, 'custom/facts.jsonl'), join(root, '.attestkern/longterm/memory.key'), join(root, 'custom/consolidation-cursors.json')]);
     expect(calls).toBe(0); expect(existsSync(join(root, 'custom/consolidation-cursors.json'))).toBe(false);
   });
 

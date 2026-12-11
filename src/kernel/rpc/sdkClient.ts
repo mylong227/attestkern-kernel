@@ -10,7 +10,7 @@
  */
 import type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
 import { PendingRequests } from '../util/concurrency/pendingRequests.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { log } from '../util/logger.ts';
 import { jsonRpc,type RpcMessage,type RpcNotification,type RpcRequest,type RpcResponse } from './jsonRpc.ts';
 import type { SdkClientOptions } from "./sdkClient/sdkClientOptions.ts";
@@ -57,7 +57,7 @@ export class SdkClient {
   public async call<T>(method: string, params: Record<string, unknown>): Promise<T> {
     await this.opened;
     if (this.closed) {
-      throw new OmniError(ErrorCode.NOT_READY, 'SDK 连接已关闭');
+      throw new AttestError(ErrorCode.NOT_READY, 'SDK 连接已关闭');
     }
     const id = this.nextId;
     this.nextId += 1;
@@ -79,7 +79,7 @@ export class SdkClient {
       }
     });
     if (response.error !== undefined) {
-      throw new OmniError(ErrorCode.NETWORK_ERROR, `RPC 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
+      throw new AttestError(ErrorCode.NETWORK_ERROR, `RPC 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
     }
     return response.result as T;
   }

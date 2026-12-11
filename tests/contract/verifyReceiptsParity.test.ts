@@ -18,7 +18,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 /** 跑 CLI，返回退出码与解析后的 JSON 输出。 */
 const runCli = (pack: unknown): { code: number; result: { ok: boolean; problems: readonly { code: string }[] } } => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cli-parity-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cli-parity-'));
   try {
     const path = join(dir, 'pack.json');
     writeFileSync(path, JSON.stringify(pack, null, 2), 'utf8');

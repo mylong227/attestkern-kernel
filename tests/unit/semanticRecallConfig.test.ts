@@ -6,13 +6,13 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 
 import type { FileConfig } from '../../src/kernel/config/configFile.ts';
-import type { OmniKernel } from '../../src/index.ts';
+import type { AttestKernel } from '../../src/index.ts';
 import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth.ts';
 import { SemanticRecallConfigValidator } from '../../src/kernel/config/semanticRecallConfigValidator.ts';
 import { EmbeddingStackAssembly } from '../../src/kernel/config/embeddingStackAssembly.ts';
 import { KernelSentinel } from '../../src/kernel/bootstrap/kernelSentinel.ts';
 
-const ENV_KEY = 'OMNI_SEMANTIC_RECALL';
+const ENV_KEY = 'ATTESTKERN_SEMANTIC_RECALL';
 const savedEnv = process.env[ENV_KEY];
 
 afterEach(() => {
@@ -24,16 +24,16 @@ afterEach(() => {
 });
 
 /** 哨兵替身内核：只提供 context 分区探测所需的只读面（其余分区走 absent 路径）。 */
-const fakeKernel = (semanticRecall: unknown, embedding: unknown): OmniKernel =>
+const fakeKernel = (semanticRecall: unknown, embedding: unknown): AttestKernel =>
   ({
     config: semanticRecall === undefined ? {} : { semanticRecall },
     runtime: { sandbox: { name: 'fake' }, embedding },
     receipts: undefined,
     telemetry: undefined,
     agent: { runningSessionIds: () => [] as readonly string[] },
-  }) as unknown as OmniKernel;
+  }) as unknown as AttestKernel;
 
-const contextOf = (kernel: OmniKernel): KernelHealthSection =>
+const contextOf = (kernel: AttestKernel): KernelHealthSection =>
   new KernelSentinel({ kernel })
     .report()
     .sections.find((section) => section.name === 'context')!;

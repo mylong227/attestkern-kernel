@@ -5,7 +5,7 @@
  * 文本/字节/同步三条入口、durable 的 fsync 分支、rename 的可重试错误（指数退避后成功）、
  * 不可重试错误与字符串抛出的原样透传、临时文件清理、remove 的 ENOENT 容忍与非 ENOENT 重抛。
  *
- * 临时目录统一以 `omni-cov-r-` 前缀创建在 os.tmpdir() 下，用例结束即删。
+ * 临时目录统一以 `attestkern-cov-r-` 前缀创建在 os.tmpdir() 下，用例结束即删。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ const roots: string[] = [];
 
 /** 建一个临时根目录。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-r-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-r-'));
   roots.push(root);
   return root;
 };

@@ -2,12 +2,12 @@
  * trace 导出器的**装配层**：按环境把事件端口包上 OTLP 收集器。
  *
  * 为什么放在这里而不是配置 schema 里：可观测性是可选增强，端点缺失时必须**零行为变更**。
- * 本仓既有先例（`OMNI_REPO_MAP` / `OMNI_SEMANTIC_RECALL`）也是「env 驱动的
+ * 本仓既有先例（`ATTESTKERN_REPO_MAP` / `ATTESTKERN_SEMANTIC_RECALL`）也是「env 驱动的
  * 可选能力不增 config schema」，以免破坏配置的 fail-closed 校验与接线完整性门禁。
  *
  * 环境变量：
  * - `OTEL_EXPORTER_OTLP_ENDPOINT`（业界标准名）：设了才启用；例 `http://127.0.0.1:4318/v1/traces`；
- * - `OMNI_OTLP_SERVICE_NAME`：可选，`service.name` 资源属性（缺省 `omniharness`）。
+ * - `ATTESTKERN_OTLP_SERVICE_NAME`：可选，`service.name` 资源属性（缺省 `attestkern`）。
  */
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import {
@@ -27,7 +27,7 @@ export class TraceExporterAssembly {
   public static readonly ENDPOINT_ENV = 'OTEL_EXPORTER_OTLP_ENDPOINT';
 
   /** 服务名环境变量名。 */
-  public static readonly SERVICE_ENV = 'OMNI_OTLP_SERVICE_NAME';
+  public static readonly SERVICE_ENV = 'ATTESTKERN_OTLP_SERVICE_NAME';
 
   /** OTLP metrics 端点环境变量名（OBS-01）。 */
   public static readonly METRICS_ENDPOINT_ENV = 'OTEL_EXPORTER_OTLP_METRICS_ENDPOINT';

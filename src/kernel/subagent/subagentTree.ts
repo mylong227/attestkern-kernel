@@ -2,7 +2,7 @@ import type { SubagentTreePort } from '../../contracts/ports/subagent/subagentTr
 
 /**
  * 子代理父子树（alpha.21）：内核默认实现，也可由宿主直接实例化后注入
- * `OmniHarnessConfig.subagentTree`，从而在编队面查询运行中子会话。
+ * `AttestConfig.subagentTree`，从而在编队面查询运行中子会话。
  *
  * 限界策略与 `SubagentOrchestrator` 内联树一致：父会话最多保留
  * {@link SubagentTree.MAX_CHILDREN_PER_PARENT} 个子会话，超出丢最旧；

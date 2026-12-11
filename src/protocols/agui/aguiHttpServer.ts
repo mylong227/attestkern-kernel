@@ -7,7 +7,7 @@ AgUiEvent,
 AgUiHttpServerOptions,
 AgUiRunInput,
 } from './aguiProtocol.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 默认请求体上限（1 MiB）。 */
 const DEFAULT_MAX_BODY_BYTES = 1_048_576;
@@ -45,7 +45,7 @@ const HEALTH_PATH = '/agui/health';
  *  2. 除探活外一律要求 `Authorization: Bearer <token>`（或 `?token=`）；
  *  3. 带 `Origin` 的浏览器请求必须来自回环页面——任意网页都能向 127.0.0.1 发请求，
  *     CORS 通配（`*`）等于把「驱动 agent」暴露给互联网内容，已移除；仅回环 Origin 回显。
- * 令牌取 `options.token`，缺省回落 `OMNI_SERVE_TOKEN` 环境变量（与主 serve 共用一把钥匙）。
+ * 令牌取 `options.token`，缺省回落 `ATTESTKERN_SERVE_TOKEN` 环境变量（与主 serve 共用一把钥匙）。
  */
 export class AgUiHttpServer {
   private readonly authorize: AgUiHttpServerOptions['authorize'];
@@ -83,7 +83,7 @@ export class AgUiHttpServer {
    */
   public async listen(port: number): Promise<number> {
     if (!ServerAuthGuard.isLoopback(this.host) && this.authorize === undefined) {
-      throw new OmniError(ErrorCode.NOT_CONFIGURED, '非回环 AG-UI 服务需要配置 authorize');
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, '非回环 AG-UI 服务需要配置 authorize');
     }
     ServerAuthGuard.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
     // 端口 0：先取 Fetch 可连接的临时端口（避免落到 6000 等坏端口）。
@@ -186,7 +186,7 @@ export class AgUiHttpServer {
     try {
       const parsed: unknown = JSON.parse(body);
       if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `body 必须是 JSON 对象`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `body 必须是 JSON 对象`);
       }
       input = parsed as AgUiRunInput;
     } catch (error) {

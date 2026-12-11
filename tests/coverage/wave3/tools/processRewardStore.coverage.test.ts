@@ -1,7 +1,7 @@
 /**
  * 覆盖补测：`adapters/memory/processRewardStore.ts`（步骤级奖励账本 + 校准统计）。
  *
- * 用真实临时目录（前缀 `omni-cov-k-`）覆盖：写入/读取、形状守卫逐字段拒绝、
+ * 用真实临时目录（前缀 `attestkern-cov-k-`）覆盖：写入/读取、形状守卫逐字段拒绝、
  * Brier / Mann-Whitney AUC（含平局）/ lift、无 noul 与单类样本的 NaN 诚实值、
  * Laplace 平滑先验、有界上限。
  */
@@ -16,7 +16,7 @@ import type { StepRewardSample } from '../../../../src/contracts/ports/memory/pr
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-k-reward-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-k-reward-'));
   roots.push(root);
   return root;
 };
@@ -164,10 +164,10 @@ test('有界：maxEntries 非法（0）钳到 1；只保留最后一条', async 
   assert.match(raw, /"at":"second"/);
 });
 
-test('默认路径：<workspace>/.omniharness/step-rewards.jsonl', async () => {
+test('默认路径：<workspace>/.attestkern/step-rewards.jsonl', async () => {
   const root = await tempRoot();
   const store = new ProcessRewardStore(root);
   await store.record(sample());
-  const raw = await readFile(join(root, '.omniharness', 'step-rewards.jsonl'), 'utf8');
+  const raw = await readFile(join(root, '.attestkern', 'step-rewards.jsonl'), 'utf8');
   assert.match(raw, /"toolName":"shell"/);
 });

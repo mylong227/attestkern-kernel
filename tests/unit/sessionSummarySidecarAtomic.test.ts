@@ -26,7 +26,7 @@ const summaryOf = (turns: number): SessionSummary => ({
 });
 
 test('并发写旁路摘要：落盘为可解析 JSON，且无 .tmp 残留', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-sidecar-atomic-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-sidecar-atomic-'));
   try {
     const jsonl = join(dir, 'sess_atomic.jsonl');
     writeFileSync(jsonl, '{"type":"user"}\n', 'utf8');

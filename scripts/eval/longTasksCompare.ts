@@ -2,7 +2,7 @@
 /**
  * 长任务多模型对照报告（PLAN-2026-11-M R6）。
  *
- * 把若干份 `longTasksRun.ts --json --out <path>` 的 receipt（schema omni-long-task-run/v1）
+ * 把若干份 `longTasksRun.ts --json --out <path>` 的 receipt（schema attestkern-long-task-run/v1）
  * 按 model 分桶合并，产出逐模型 pass@1 / tokens / 缓存命中 / 失败拆解对照表。只做**已有实测的合并呈现**，
  * 绝不 mock 冒充跑分——receipt 缺失/形状不对即红（fail-closed）。
  *
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import type { ModelUsage } from '../../src/contracts/ports/model/modelUsage.ts';
 import { UsageCacheHit } from './lib/UsageCacheHit.ts';
 
-/** 最小 receipt 形状（omni-long-task-run/v1 的稳定字段）。 */
+/** 最小 receipt 形状（attestkern-long-task-run/v1 的稳定字段）。 */
 interface LongTaskReceipt {
   readonly schema: string;
   readonly meta: { readonly provider: string; readonly model: string; readonly tasks: number; readonly k: number };
@@ -51,8 +51,8 @@ class LongTasksCompare {
     }
     return files.map((file) => {
       const parsed = JSON.parse(readFileSync(file, 'utf8')) as LongTaskReceipt;
-      if (parsed.schema !== 'omni-long-task-run/v1') {
-        throw new Error(`${file} 不是 omni-long-task-run/v1 receipt（schema=${String(parsed.schema)}）`);
+      if (parsed.schema !== 'attestkern-long-task-run/v1') {
+        throw new Error(`${file} 不是 attestkern-long-task-run/v1 receipt（schema=${String(parsed.schema)}）`);
       }
       if (typeof parsed.meta?.model !== 'string' || typeof parsed.aggregate?.passAt1 !== 'number') {
         throw new Error(`${file} 缺少 meta.model / aggregate（不是 longTasksRun 的输出）`);
@@ -141,7 +141,7 @@ class LongTasksCompare {
     if (outPath !== undefined) {
       mkdirSync(dirname(outPath), { recursive: true });
       const report = {
-        schema: 'omni-long-task-compare/v1',
+        schema: 'attestkern-long-task-compare/v1',
         generatedAt: new Date().toISOString(),
         models: bucketed,
       };

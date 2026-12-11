@@ -1,5 +1,5 @@
 /**
- * 文件版 Scratchpad 适配器（T3.4）：便签落盘 `<workspaceRoot>/.omniharness/scratchpad.json`。
+ * 文件版 Scratchpad 适配器（T3.4）：便签落盘 `<workspaceRoot>/.attestkern/scratchpad.json`。
  *
  * - fail-soft：文件缺失/损坏/不可写一律回空态或静默丢便签，绝不抛错阻断主流程。
  * - 有界：只保留最近 `maxNotes` 条（默认 50），交接物是热数据不是档案。
@@ -13,7 +13,7 @@ import type { ScratchpadNote,ScratchpadPort } from '../../../contracts/ports/mem
 import type { FileScratchpadOptions } from "./fileScratchpad/fileScratchpadOptions.ts";
 
 const FILE = 'scratchpad.json';
-const DIR = '.omniharness';
+const DIR = '.attestkern';
 export type { FileScratchpadOptions } from "./fileScratchpad/fileScratchpadOptions.ts";
 
 /**
@@ -99,7 +99,7 @@ export class FileScratchpad implements ScratchpadPort {
 
   /**
    * 便签文件绝对路径。
-   * @returns 工作区根 × `.omniharness/scratchpad.json`
+   * @returns 工作区根 × `.attestkern/scratchpad.json`
    */
   public filePath(): string {
     return join(this.workspaceRoot(), DIR, FILE);

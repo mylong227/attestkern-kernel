@@ -1,5 +1,5 @@
 /**
- * omniharness.json 的嵌套配置编解码（2026-11-22 schema 合并）。
+ * attestkern.json 的嵌套配置编解码（2026-11-22 schema 合并）。
  *
  * 用户配置从 50 个扁平键合并为 18 个语义段：
  *   model / storage / workspace / profile / approval / sandbox / tools / context /
@@ -11,7 +11,7 @@
  */
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import type { ConfigFileGroup } from "./configFileCodec/configFileGroup.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 段名 → 该段允许的扁平字段。 */
 export const CONFIG_FILE_GROUPS = {
@@ -88,7 +88,7 @@ export class ConfigFileCodec {
         const allowed = new Set<string>(CONFIG_FILE_GROUPS[key as ConfigFileGroup]);
         for (const [field, fieldValue] of Object.entries(value as Record<string, unknown>)) {
           if (!allowed.has(field)) {
-            throw new OmniError(ErrorCode.CONFIG_ERROR, `${source}: 配置段 "${key}" 含未知键 "${field}"`);
+            throw new AttestError(ErrorCode.CONFIG_ERROR, `${source}: 配置段 "${key}" 含未知键 "${field}"`);
           }
           flat[field] = fieldValue;
         }
@@ -100,12 +100,12 @@ export class ConfigFileCodec {
         continue;
       }
       if (GROUP_NAMES.has(key)) {
-        throw new OmniError(ErrorCode.CONFIG_ERROR, `${source}: 配置段 "${key}" 必须是对象`);
+        throw new AttestError(ErrorCode.CONFIG_ERROR, `${source}: 配置段 "${key}" 必须是对象`);
       }
-      throw new OmniError(ErrorCode.CONFIG_ERROR, `${source}: 未知配置键 "${key}"（旧扁平键或拼写错误）`);
+      throw new AttestError(ErrorCode.CONFIG_ERROR, `${source}: 未知配置键 "${key}"（旧扁平键或拼写错误）`);
     }
     if (hasFlat && hasGroup) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `${source}: 不能混用旧扁平键与嵌套配置段；请统一为嵌套写法`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `${source}: 不能混用旧扁平键与嵌套配置段；请统一为嵌套写法`);
     }
     return flat as FileConfig;
   }

@@ -23,13 +23,13 @@ export type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sa
  * - `bwrap` → LinuxBwrapSandbox（真实的 bwrap 用户态命名空间后端）；
  * - `unshare` → LinuxUnshareSandbox（真实的 `unshare -rm` 内核命名空间后端）；
  * - `landlock` → LinuxLandlockSandbox（**严格探测**内核 Landlock 可见性 + 内核版本 +
- *   `OMNI_LANDLOCK_HELPER` 指向的 helper；任一不成立即 fail-closed，不冒充其它后端，也不谎称已隔离）；
+ *   `ATTESTKERN_LANDLOCK_HELPER` 指向的 helper；任一不成立即 fail-closed，不冒充其它后端，也不谎称已隔离）；
  * - `seatbelt` → MacOsSeatbeltSandbox（非 macOS 恒 fail-closed）。
  * - `container` → ContainerSandbox（P2-2 可选档：Docker/Podman + 只读根 + 默认断网 + workspace
  *   rw 挂载；运行时/镜像缺失即 fail-closed，永不回退 policy，且**不是 microVM**）。
  *
  * 「本机到底哪个后端真能跑、依据是什么」由 {@link SandboxCapabilityTable} 统一自述，
- * 并经 `omniharness doctor` 输出——实现存在但无真机证据这件事从此可见、可复现。
+ * 并经 `attestkern doctor` 输出——实现存在但无真机证据这件事从此可见、可复现。
  */
 export class SandboxManager {
   /**
@@ -55,7 +55,7 @@ export class SandboxManager {
     this.register('passthrough', () => new PassthroughSandbox());
     this.register('policy', () => new PolicySandbox({ workspaceRoot: this.workspaceRoot }));
     this.register('restricted', () => new RestrictedSandbox({ workspaceRoot: this.workspaceRoot }));
-    // 原生 Windows 写隔离：策略面同 restricted，执行面走 omni-cli + WRITE_RESTRICTED。
+    // 原生 Windows 写隔离：策略面同 restricted，执行面走 attestkern-cli + WRITE_RESTRICTED。
     this.register('windows-native', () => new WindowsNativeSandbox(this.workspaceRoot));
     this.register('landlock', () => new LinuxLandlockSandbox(this.workspaceRoot));
     this.register('bwrap', () => new LinuxBwrapSandbox(this.workspaceRoot));
@@ -64,7 +64,7 @@ export class SandboxManager {
     // SEC-01：Windows 上的 L3 路径（WSL2 + bwrap）；不可达时后端自身 fail-closed。
     this.register('wsl-bwrap', () => new WslBwrapSandbox(this.workspaceRoot));
     // P2-2：容器沙箱（可选档、非默认）。Docker/Podman 需外部安装；缺运行时/镜像由后端自身 fail-closed，
-    // 绝不回退 policy 冒充隔离。默认镜像 node:22-alpine，可用 OMNI_CONTAINER_IMAGE 覆盖。
+    // 绝不回退 policy 冒充隔离。默认镜像 node:22-alpine，可用 ATTESTKERN_CONTAINER_IMAGE 覆盖。
     this.register('container', () => new ContainerSandbox({ workspaceRoot: this.workspaceRoot }));
   }
 

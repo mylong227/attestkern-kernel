@@ -35,7 +35,7 @@ const ALL = [...LINES, ''];
 
 /** 在临时工作区内放一个十行文本文件执行，并在收尾时清掉协调器缓存。 */
 const withTemp = async <T>(fn: (dir: string, file: string) => Promise<T>): Promise<T> => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-read-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-read-'));
   try {
     await writeFile(join(dir, 'a.txt'), CONTENT, 'utf8');
     await mkdir(join(dir, 'sub'));

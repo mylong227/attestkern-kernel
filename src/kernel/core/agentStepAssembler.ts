@@ -1,4 +1,4 @@
-import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
 import { ConfigSections } from '../config/configSections.ts';
 import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
@@ -65,7 +65,7 @@ export class AgentStepAssembler {
     const compactor = AgentCompactor.build(deps.runtime, deps.calibration);
     // M60 检索供给：配置开启才构造（off ⇒ undefined ⇒ 零行为变更）。归 StepRunnerDeps
     // （与 capflow 同课：spread 透传绕过 TS 超属性检查）。审计出口接 recorder——
-    // 机读留证（docIds/分数/丢弃计数）落事件日志，投影侧按 `OMNI_RETRIEVAL_V1` 标记剔除。
+    // 机读留证（docIds/分数/丢弃计数）落事件日志，投影侧按 `ATTESTKERN_RETRIEVAL_V1` 标记剔除。
     const retrievalPolicy = RetrievalContextConfigValidator.resolve(sections.tools.retrievalContext);
     const retrievalContext =
       retrievalPolicy.mode === 'off'
@@ -165,7 +165,7 @@ export class AgentStepAssembler {
       reasoningEffort,
       // 单次输出上限（env 可选）：给长会话一个成本上界；未设则端点默认。
       maxOutputTokens: AgentLimits.maxOutputTokens(),
-      // U2：repo-map 上下文注入。默认开；env OMNI_REPO_MAP=0 关闭（不增 config schema，避免破 fail-closed 校验）。
+      // U2：repo-map 上下文注入。默认开；env ATTESTKERN_REPO_MAP=0 关闭（不增 config schema，避免破 fail-closed 校验）。
       workspaceRoot: sections.workspace.workspaceRoot,
       repoMapEnabled: deps.repoMapEnabled,
       // P2.2 单例收敛：引擎实例由组合根（memoryStackAssembler）构造，经 ResolvedConfig 注入。
@@ -176,11 +176,11 @@ export class AgentStepAssembler {
       budgetDegrade: deps.runtime.budgetDegrade,
       // V2：取消信号贯穿模型请求（cancel() → fetch 中断）。
       signal: cancel.toAbortSignal(),
-      // 上下文窗口：容量快照的百分比分母（env OMNI_CONTEXT_WINDOW 优先 → 模型名表 → 缺省）。
+      // 上下文窗口：容量快照的百分比分母（env ATTESTKERN_CONTEXT_WINDOW 优先 → 模型名表 → 缺省）。
       contextWindowTokens: AgentCompactor.resolveContextWindow(deps.runtime),
       // 外置附件根：相对 path 由 ContextAssembler 按 sessions 目录拼绝对路径水合。
       attachmentRoot: deps.runtime.storage.location,
-      // P0 AAT：执行前决策记录（库级默认关；OmniKernel.create 缺省开）。
+      // P0 AAT：执行前决策记录（库级默认关；AttestKernel.create 缺省开）。
       auditRecords: sections.workspace.auditRecords === true,
       policySnapshotHash,
       ...(sections.workspace.auditPrincipal !== undefined
@@ -270,7 +270,7 @@ export class AgentStepAssembler {
    * @returns 生效闸门；两者皆无时为 undefined。
    */
   private static buildCompletionGate(
-    runtime: OmniHarnessRuntime,
+    runtime: AttestRuntime,
     longHorizon: LongHorizonCoordinator,
     sessionId: string,
   ): CompletionGate | undefined {

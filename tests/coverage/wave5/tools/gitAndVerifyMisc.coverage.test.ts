@@ -36,7 +36,7 @@ const call = (name: string, args: Record<string, unknown> = {}): ToolCall => ({
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-q-misc-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-q-misc-'));
   roots.push(root);
   return root;
 };

@@ -4,7 +4,7 @@ import { createServer, request, type Server } from 'node:http';
 import { connect } from 'node:net';
 import { EgressProxy, NetworkEgressGuard, SandboxCapabilityTable } from '../../src/sandbox.ts';
 import { ShellChildEnv } from '../../src/kernel/adapters/tool/shell/shellChildEnv.ts';
-import { OmniKernel } from '../../src/index.ts';
+import { AttestKernel } from '../../src/index.ts';
 import { ENV, KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
@@ -33,7 +33,7 @@ describe('代理转发与证据', () => {
     const proxy = await proxyOf({ allowedHosts: ['dns-denied.invalid'], lookup: async () => { lookups += 1; return ['127.0.0.1']; }, onEgress: (record) => { records.push(record); } });
     const replies = await Promise.all(['GET http://dns-denied.invalid/ HTTP/1.1\r\nHost: dns-denied.invalid\r\nConnection: close\r\n\r\n', 'CONNECT dns-denied.invalid:443 HTTP/1.1\r\nHost: dns-denied.invalid\r\n\r\n'].map((payload) => new Promise<string>((resolve, reject) => {
       const socket = connect(proxy.port, '127.0.0.1'); let response = '';
-      socket.once('connect', () => socket.write(payload.replace('\r\n', `\r\nProxy-Authorization: Basic ${Buffer.from(`omniharness:${proxy.token}`).toString('base64')}\r\n`))); socket.on('data', (data: Buffer) => { response += data.toString(); });
+      socket.once('connect', () => socket.write(payload.replace('\r\n', `\r\nProxy-Authorization: Basic ${Buffer.from(`attestkern:${proxy.token}`).toString('base64')}\r\n`))); socket.on('data', (data: Buffer) => { response += data.toString(); });
       socket.once('end', () => resolve(response)); socket.once('error', reject);
     })));
     expect(lookups).toBe(2); expect(replies.every((reply) => reply.includes('403'))).toBe(true);
@@ -44,18 +44,18 @@ describe('代理转发与证据', () => {
     const proxy = await proxyOf({ allowedHosts: ['example.com'], onEgress: (record) => { records.push(record); } });
     const replies = await Promise.all(['GET http://user:secret@example.com/x HTTP/1.1\r\nHost: user:secret@other.invalid\r\nConnection: close\r\n\r\n', 'CONNECT user:secret@example.com:443 HTTP/1.1\r\nHost: example.com\r\n\r\n'].map((payload) => new Promise<string>((resolve, reject) => {
       const socket = connect(proxy.port, '127.0.0.1'); let response = '';
-      socket.once('connect', () => socket.write(payload.replace('\r\n', `\r\nProxy-Authorization: Basic ${Buffer.from(`omniharness:${proxy.token}`).toString('base64')}\r\n`))); socket.on('data', (data: Buffer) => { response += data.toString(); });
+      socket.once('connect', () => socket.write(payload.replace('\r\n', `\r\nProxy-Authorization: Basic ${Buffer.from(`attestkern:${proxy.token}`).toString('base64')}\r\n`))); socket.on('data', (data: Buffer) => { response += data.toString(); });
       socket.once('end', () => { socket.destroy(); resolve(response); }); socket.once('error', reject);
     })));
     expect(replies.every((reply) => reply.includes('403'))).toBe(true); expect(records).toHaveLength(2);
     expect(records.every((record) => record.host === 'example.com' && record.decision === 'deny')).toBe(true); expect(JSON.stringify(records)).not.toContain('secret');
   });
   it('真实装配后 shell 读取启动端口，代理凭证不进 shell，证据可经 AAT 导出', async () => {
-    const cache = process.platform === 'win32' ? 'D:/CodexData/.codex/project-temp-cache/omniharness-kernel' : tmpdir(); mkdirSync(cache, { recursive: true });
+    const cache = process.platform === 'win32' ? 'D:/CodexData/.codex/project-temp-cache/attestkern-kernel' : tmpdir(); mkdirSync(cache, { recursive: true });
     const root = mkdtempSync(join(cache, 'egress-root-')); cleanup.push(async () => rmSync(root, { recursive: true, force: true }));
     const server = createServer((req, res) => { res.statusCode = req.headers.authorization === 'Bearer proxy-only' ? 200 : 401; res.end('accepted'); }); const port = await listen(server);
     const storage = new MemoryStorage();
-    const kernel = await KernelEnv.withSnapshot({ [ENV.home]: join(root, 'home'), [ENV.egressProxy]: '1' }, () => OmniKernel.create({ workspaceRoot: root, storage, model: { name: 'done', generate: async () => ({ text: 'done' }) }, sandbox: new PassthroughSandbox(), workbench: false, receipts: { issuerId: 'egress-test' }, config: { ssrfPolicy: { networkEgress: { allowedHosts: ['127.0.0.1'], blockPrivateRanges: false, injectCredentials: { '127.0.0.1': { authorization: 'Bearer proxy-only' } } } } } }));
+    const kernel = await KernelEnv.withSnapshot({ [ENV.home]: join(root, 'home'), [ENV.egressProxy]: '1' }, () => AttestKernel.create({ workspaceRoot: root, storage, model: { name: 'done', generate: async () => ({ text: 'done' }) }, sandbox: new PassthroughSandbox(), workbench: false, receipts: { issuerId: 'egress-test' }, config: { ssrfPolicy: { networkEgress: { allowedHosts: ['127.0.0.1'], blockPrivateRanges: false, injectCredentials: { '127.0.0.1': { authorization: 'Bearer proxy-only' } } } } } }));
     cleanup.push(() => kernel.close());
     expect(kernel.capabilities().egress).toBe('proxy');
     const result = await kernel.runtime.tools.execute({ id: 'shell-proxy', name: 'shell', arguments: { command: `curl --silent --fail --max-time 3 http://127.0.0.1:${port}/` } }, { sessionId: 'egress-shell', workspaceRoot: root });
@@ -72,7 +72,7 @@ describe('代理转发与证据', () => {
     const records: Parameters<NonNullable<NetworkEgressOptions['onEgress']>>[0][] = [];
     const proxy = await proxyOf({ allowedHosts: ['pinned-http.invalid'], allowedPorts: [port], lookup: async () => ['127.0.0.1'], blockPrivateRanges: false, injectCredentials: { 'pinned-http.invalid': { authorization: 'Bearer proxy-only' } }, onEgress: (record) => { records.push(record); } });
     const result = await new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
-      const req = request({ host: '127.0.0.1', port: proxy.port, path: `http://pinned-http.invalid:${port}/target`, method: 'POST', headers: { 'content-length': 4, 'proxy-authorization': `Basic ${Buffer.from(`omniharness:${proxy.token}`).toString('base64')}` } }, (res) => {
+      const req = request({ host: '127.0.0.1', port: proxy.port, path: `http://pinned-http.invalid:${port}/target`, method: 'POST', headers: { 'content-length': 4, 'proxy-authorization': `Basic ${Buffer.from(`attestkern:${proxy.token}`).toString('base64')}` } }, (res) => {
         let body = ''; res.on('data', (data: Buffer) => { body += data.toString(); }); res.once('end', () => resolve({ status: res.statusCode, body }));
       }); req.once('error', reject); req.end('body');
     });
@@ -89,7 +89,7 @@ describe('代理转发与证据', () => {
     const proxy = await proxyOf({ allowedHosts: ['pinned-tunnel.invalid'], allowedPorts: [port], lookup: async () => ['127.0.0.1'], blockPrivateRanges: false });
     const text = await new Promise<string>((resolve, reject) => {
       const socket = connect(proxy.port, '127.0.0.1'); let result = ''; let established = false;
-      socket.once('connect', () => socket.write(`CONNECT pinned-tunnel.invalid:${port} HTTP/1.1\r\nProxy-Authorization: Basic ${Buffer.from(`omniharness:${proxy.token}`).toString('base64')}\r\nHost: pinned-tunnel.invalid:${port}\r\n\r\n`));
+      socket.once('connect', () => socket.write(`CONNECT pinned-tunnel.invalid:${port} HTTP/1.1\r\nProxy-Authorization: Basic ${Buffer.from(`attestkern:${proxy.token}`).toString('base64')}\r\nHost: pinned-tunnel.invalid:${port}\r\n\r\n`));
       socket.on('data', (data: Buffer) => {
         result += data.toString();
         if (!established) { established = true; socket.write('GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n'); }

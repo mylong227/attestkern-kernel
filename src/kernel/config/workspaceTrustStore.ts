@@ -1,5 +1,5 @@
 /**
- * 工作区信任存储（用户级 `~/.omniharness/trust.json`）。
+ * 工作区信任存储（用户级 `~/.attestkern/trust.json`）。
  *
  * 设计约束：
  * - **只写用户级**：信任决定不能落在工作区（否则与「未信任工作区」自相矛盾）；
@@ -25,7 +25,7 @@ writeFileSync,
 } from 'node:fs';
 import { dirname,join,resolve } from 'node:path';
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { OmniHome } from '../util/omniHome.ts';
+import { AttestHome } from '../util/attestHome.ts';
 import { ReportTexts } from '../util/reportTexts.ts';
 import { TextBom } from '../util/textBom.ts';
 import type { TrustEntry } from "./workspaceTrustStore/trustEntry.ts";
@@ -45,11 +45,11 @@ export class WorkspaceTrustStore {
   public readonly path: string;
 
   /**
-   * @param home 用户家目录（**测试隔离注入**；缺省走归属根裁决——显式注入压过 `OMNI_HOME`，
-   *   见 `OmniHome` 的优先级说明）。
+   * @param home 用户家目录（**测试隔离注入**；缺省走归属根裁决——显式注入压过 `ATTESTKERN_HOME`，
+   *   见 `AttestHome` 的优先级说明）。
    */
   public constructor(home?: string) {
-    this.path = join(OmniHome.dir(home), 'trust.json');
+    this.path = join(AttestHome.dir(home), 'trust.json');
   }
 
   /**

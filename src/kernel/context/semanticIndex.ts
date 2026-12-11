@@ -106,7 +106,7 @@ export class SemanticIndex {
     return Math.min(256, Math.max(8, scaled));
   }
 
-  /** 解析批大小：env OMNI_EMBED_BATCH（应急/调参）> 按维度推算。非法值回落推算值，不产出 NaN。 */
+  /** 解析批大小：env ATTESTKERN_EMBED_BATCH（应急/调参）> 按维度推算。非法值回落推算值，不产出 NaN。 */
   public static resolveEmbedBatchSize(dim: number): number {
     const raw = KernelEnv.raw(ENV.embedBatch);
     if (raw !== undefined && raw.trim() !== '') {

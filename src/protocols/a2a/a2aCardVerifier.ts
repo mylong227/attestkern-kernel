@@ -1,6 +1,6 @@
 import { decodeProtectedHeader, flattenedVerify, importSPKI } from 'jose';
 import type { A2aAgentCard } from '../../contracts/ports/a2aAgentCard.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { Jcs, Shape } from '../../kernel/protocolsSupport.ts';
 
 /** 以宿主信任公钥复核 A2A 1.0 AgentCard 的至少一条签名。 */
@@ -47,7 +47,7 @@ export class A2aCardVerifier {
         // 单个签名不匹配，不妨碍同一卡片的另一条可信签名。
       }
     }
-    throw new OmniError(ErrorCode.VERIFICATION_FAILED, 'A2A 卡没有匹配信任公钥的有效签名');
+    throw new AttestError(ErrorCode.VERIFICATION_FAILED, 'A2A 卡没有匹配信任公钥的有效签名');
   }
 
   private static snapshot(value: unknown): A2aAgentCard {
@@ -57,7 +57,7 @@ export class A2aCardVerifier {
     } catch {
       // 非 JSON 值、环及非法形状统一按边界输入错误处理。
     }
-    throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'A2A 卡必须符合 1.0 AgentCard 形状');
+    throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'A2A 卡必须符合 1.0 AgentCard 形状');
   }
 
   /** JCS 前排除签名和未设值的重复字段；显式 optional false 保留。 */

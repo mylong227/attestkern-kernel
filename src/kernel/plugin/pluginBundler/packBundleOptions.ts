@@ -21,6 +21,6 @@ export interface PackBundleOptions {
    */
   readonly identity?:
     { readonly publicKeySsh: () => string; readonly sign: (payload: string) => string } | undefined;
-  /** 输出目录（缺省 <workspaceDir>/.omniharness/bundles）。 */
+  /** 输出目录（缺省 <workspaceDir>/.attestkern/bundles）。 */
   readonly outDir?: string | undefined;
 }

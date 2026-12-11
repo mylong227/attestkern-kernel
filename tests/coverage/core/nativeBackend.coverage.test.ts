@@ -27,7 +27,7 @@ vi.mock('node:fs', async (importOriginal) => {
     ...actual,
     existsSync: (path: string) => {
       if (state.mode === 'missing') return false;
-      return path.endsWith('omni_napi.node') ? true : actual.existsSync(path);
+      return path.endsWith('attestkern_napi.node') ? true : actual.existsSync(path);
     },
   };
 });
@@ -89,7 +89,7 @@ const callOf = (name: string, args: Record<string, unknown>, id = 'call-1'): Too
 
 /** 每个用例一个临时工作区（best-effort 清理，Windows 句柄占用不阻断）。 */
 const withRoot = async (run: (root: string) => Promise<void>): Promise<void> => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-d-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
   try {
     await run(root);
   } finally {

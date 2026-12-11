@@ -14,9 +14,9 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
-const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-repaired-'));
+const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-repaired-'));
 
 test('repaired 的写类调用在门禁前被拒，只读调用仍可执行', async () => {
   let executed = 0;

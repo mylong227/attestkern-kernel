@@ -7,7 +7,7 @@ import { WindowsShim } from './windowsShim.ts';
 export type { CliWorkerOptions } from "./cliWorker/cliWorkerOptions.ts";
 
 import type { SpawnSpec } from "./cliWorker/spawnSpec.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * @beta
@@ -161,7 +161,7 @@ export class CliWorker implements Worker {
       };
     }
     if (WindowsShim.isBatch(this.options.command)) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
         `无法安全解析 Windows 批处理命令（拒绝把 task 交给 cmd 解析）：${this.options.command}`,
       );
     }

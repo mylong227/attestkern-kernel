@@ -1,4 +1,4 @@
-/**\n * 内核运行时语义桶（`@omniharness/kernel/runtime`）。\n *\n * 覆盖应用当前消费的 kernel 内部模块（core / context / config / plugin / evolution /\n * autonomy / util / observability / native / worker / skill / supervisor / rpc / transport…）。\n * 只做再导出；作为 `kernel/<subpath>` 深路径的迁移目标。\n */
+/**\n * 内核运行时语义桶（`@attestkern/kernel/runtime`）。\n *\n * 覆盖应用当前消费的 kernel 内部模块（core / context / config / plugin / evolution /\n * autonomy / util / observability / native / worker / skill / supervisor / rpc / transport…）。\n * 只做再导出；作为 `kernel/<subpath>` 深路径的迁移目标。\n */
 export * from './kernel/asset/assetPackCodec.ts';
 export * from './kernel/asset/assetPackInstaller.ts';
 export * from './kernel/autonomy/goalChecker.ts';
@@ -101,7 +101,7 @@ export * from './kernel/util/localDay.ts';
 export * from './kernel/util/sessionEventValidator.ts';
 export * from './kernel/util/logger.ts';
 export * from './kernel/util/mimeType.ts';
-export * from './kernel/util/omniHome.ts';
+export * from './kernel/util/attestHome.ts';
 export * from './kernel/util/outputDecoder.ts';
 export * from './kernel/util/portablePath.ts';
 export * from './kernel/util/quantileSketch.ts';

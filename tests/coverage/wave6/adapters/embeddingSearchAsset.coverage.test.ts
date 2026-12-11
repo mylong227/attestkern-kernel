@@ -1,7 +1,7 @@
 /**
  * wave6 / cov-v：嵌入磁盘缓存、BM25、工具索引、资产包编解码。
  *
- * 全部纯内存或 `omni-cov-v-` 临时目录；不触网、不起网络进程。asset 包用仓内 `Zip` 造字节。
+ * 全部纯内存或 `attestkern-cov-v-` 临时目录；不触网、不起网络进程。asset 包用仓内 `Zip` 造字节。
  */
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool.t
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-v-embed-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-v-embed-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -289,7 +289,7 @@ test('ToolIndex：size getter / 参数值非对象跳过 / 空查询与负 limit
 });
 
 const manifestOf = (identity: Ed25519AgentIdentity): AssetPackManifest => ({
-  format: 'omniharness-asset-pack',
+  format: 'attestkern-asset-pack',
   version: 1,
   name: 'pack',
   publisher: { runtimeId: identity.runtimeId(), publicKeySsh: identity.publicKeySsh() },
@@ -318,7 +318,7 @@ test('AssetPackCodec：decode 对坏 JSON / 非对象 / 各字段缺失逐项 fa
     /JSON 非法/u,
   );
   const base = {
-    format: 'omniharness-asset-pack',
+    format: 'attestkern-asset-pack',
     version: 1,
     name: 'pack',
     publisher: { runtimeId: 'r', publicKeySsh: 'ssh-ed25519 AAAA' },

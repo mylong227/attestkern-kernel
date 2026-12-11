@@ -14,7 +14,7 @@ import { AtomicFileWriter } from '../../../../src/kernel/util/concurrency/atomic
 import { FairSessionScheduler } from '../../../../src/kernel/util/concurrency/fairSessionScheduler.ts';
 import { LockError } from '../../../../src/kernel/util/concurrency/lockError.ts';
 
-/** 临时目录夹具（前缀 `omni-cov-t-`）。 */
+/** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */
 class TempDir {
   public readonly path: string;
 
@@ -23,7 +23,7 @@ class TempDir {
   }
 
   public static create(): TempDir {
-    return new TempDir(mkdtempSync(join(tmpdir(), 'omni-cov-t-')));
+    return new TempDir(mkdtempSync(join(tmpdir(), 'attestkern-cov-t-')));
   }
 
   public dispose(): void {
@@ -119,7 +119,7 @@ test('atomicWriter：可重试错误退避后成功；不可重试立即上抛',
   }
 });
 
-test('atomicWriter：同步重试一次后成功；重试耗尽抛 OmniError', async () => {
+test('atomicWriter：同步重试一次后成功；重试耗尽抛 AttestError', async () => {
   const temp = TempDir.create();
   try {
     const target = join(temp.path, 'sync-retry.txt');

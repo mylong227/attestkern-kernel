@@ -63,9 +63,9 @@ describe('SessionProjector.project', () => {
 
   test('口径：压缩游标剔除；todo/plan/turn_diff/usage 聚合；rollback 成 notice', () => {
     const state = SessionProjector.project([
-      ev('system', { content: 'OMNI_COMPACTION_V1 upTo=3 hash=abc' }, 1),
+      ev('system', { content: 'ATTESTKERN_COMPACTION_V1 upTo=3 hash=abc' }, 1),
       ev('system', { content: '环境说明' }, 2),
-      ev('system', { content: 'OMNI_RETRIEVAL_V1 {"mode":"bm25","injected":[]}' }, 3),
+      ev('system', { content: 'ATTESTKERN_RETRIEVAL_V1 {"mode":"bm25","injected":[]}' }, 3),
       ev('todo', { todos: [{ content: 'x', status: 'pending' }] }, 4),
       ev('plan', { steps: ['a'] }, 5),
       ev('turn_diff', { diff: '--- a\n+++ b' }, 6),

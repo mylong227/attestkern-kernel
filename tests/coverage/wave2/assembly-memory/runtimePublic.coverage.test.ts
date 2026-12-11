@@ -1,5 +1,5 @@
 /**
- * 覆盖补测：`src/runtimePublic.ts`（`@omniharness/kernel/runtime` 再导出桶）。
+ * 覆盖补测：`src/runtimePublic.ts`（`@attestkern/kernel/runtime` 再导出桶）。
  *
  * 该文件零逻辑，只有 112 条 `export * from`。它对覆盖率的唯一贡献是「被 import 时把每条
  * 再导出都执行一遍」——因此本判据的价值在于**钉住桶的可加载性与关键符号可达性**：

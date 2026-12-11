@@ -1,6 +1,6 @@
 import { ENV,KernelEnv } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import type { McpProtocolChoice } from "./mcpProtocolNegotiator/mcpProtocolChoice.ts";
 export type { McpProtocolChoice } from "./mcpProtocolNegotiator/mcpProtocolChoice.ts";
 
@@ -19,7 +19,7 @@ export class McpProtocolNegotiator {
   public static select(env: NodeJS.ProcessEnv = KernelEnv.current()): McpProtocolChoice {
     const raw = env[ENV.mcpProtocol]?.trim();
     if (raw === undefined || raw === '' || raw === McpProtocolNegotiator.V2) return 'stateless-v2';
-    throw new OmniError(ErrorCode.CONFIG_ERROR, 'OMNI_MCP_PROTOCOL 仅支持 2026-07-28，不再支持旧协议回退');
+    throw new AttestError(ErrorCode.CONFIG_ERROR, 'ATTESTKERN_MCP_PROTOCOL 仅支持 2026-07-28，不再支持旧协议回退');
   }
 
   /**

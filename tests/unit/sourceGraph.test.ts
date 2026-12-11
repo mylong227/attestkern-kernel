@@ -79,7 +79,7 @@ test('sourceGraph：三种 import 形态（from / 副作用 / 动态）全部可
 
 test('sourceGraph：.js → .ts / 原样 / index.ts 三种解析候选', async () => {
   const graph = await loadSourceGraph();
-  const root = mkdtempSync(join(tmpdir(), 'omni-source-graph-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-source-graph-'));
   try {
     mkdirSync(join(root, 'nested'));
     writeFileSync(join(root, 'a.ts'), 'export const a = 1;\n');
@@ -101,7 +101,7 @@ test('sourceGraph：.js → .ts / 原样 / index.ts 三种解析候选', async (
 
 test('sourceGraph：目录遍历排除 .d.ts，保留嵌套文件', async () => {
   const graph = await loadSourceGraph();
-  const root = mkdtempSync(join(tmpdir(), 'omni-source-walk-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-source-walk-'));
   try {
     mkdirSync(join(root, 'nested'));
     writeFileSync(join(root, 'a.ts'), 'export const a = 1;\n');

@@ -43,7 +43,7 @@ class FakeEmbedding implements EmbeddingPort {
 /** 造一个临时缓存目录。
  * @returns 目录绝对路径。
  */
-const cacheDir = (): string => mkdtempSync(join(tmpdir(), 'omni-veccache-'));
+const cacheDir = (): string => mkdtempSync(join(tmpdir(), 'attestkern-veccache-'));
 
 test('DiskCachedEmbeddingAdapter: 跨实例（模拟进程重启）命中磁盘缓存，不再回源编码', async () => {
   const dir = cacheDir();

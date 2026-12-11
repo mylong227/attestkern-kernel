@@ -352,7 +352,7 @@ test('m9-polish-jcs-wellformed：孤立代理项按 JSON.stringify 转义，非�
 });
 
 test('m9-polish-mcp-preflight-and-cors：预检免鉴权；显式 corsOrigin 对带令牌请求生效', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-polish-mcp-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-polish-mcp-'));
   try {
     const tools = probeTools();
     const config = ConfigFactory.build({
@@ -484,7 +484,7 @@ test('m9-polish-audit-tail-binding：带外摘要（条数+尾哈希）可检出
 });
 
 test('m9-polish-session-id-codec：空串与 "_" 不再共用文件；超长 id 报可行动错误', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-polish-codec-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-polish-codec-'));
   try {
     const storage = new JsonlStorage(dir);
     const empty = eventOf('user', 'empty-id');
@@ -504,7 +504,7 @@ test('m9-polish-session-id-codec：空串与 "_" 不再共用文件；超长 id 
 });
 
 test('m9-polish-mcp-assembly-uses-runtime-gate：装配器使用 runtime.gate（含计划态/RBAC）', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-polish-mcp2-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-polish-mcp2-'));
   try {
     const tools = probeTools();
     const config = ConfigFactory.build({

@@ -66,7 +66,7 @@ export class Jcs {
    * @returns 规范化 JSON 片段。
    * @throws JcsError 超过 {@link Jcs.MAX_DEPTH}（M29，2026-11-07 补齐：审计域外部输入
    * （转录 JSON）哈希需要防递归炸栈的 fail-closed 护栏——回执载荷是内核受控的扁平结构，
-   * 该护栏对既有 receipts 消费方零行为变更；对哈希**外部**输入的消费方（OmniHarness 审计链，
+   * 该护栏对既有 receipts 消费方零行为变更；对哈希**外部**输入的消费方（AttestKernel 审计链，
    * 自 alpha.13 起改用本类作单一真源）则是必要护栏）。
    */
   private static serializeValue(value: unknown, depth = 0): string {

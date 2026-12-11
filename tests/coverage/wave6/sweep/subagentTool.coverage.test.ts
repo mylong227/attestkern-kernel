@@ -171,12 +171,12 @@ test('SubagentTool.renderWrites：空改动不提示；<=20 文件列全；>20 �
   assert.doesNotMatch(noneOut.output ?? '', /主工作区尚未改动/u);
 
   const few = harness(
-    resultOf({ changedFiles: ['a.ts', 'b.ts'], patchPath: '.omni/patches/1.patch', patchTruncated: true }),
+    resultOf({ changedFiles: ['a.ts', 'b.ts'], patchPath: '.attestkern/patches/1.patch', patchTruncated: true }),
   );
   const fewOut = await few.tool.handle(callOf({ task: 't' }), contextOf());
   assert.match(fewOut.output ?? '', /改动了 2 个文件/u);
   assert.match(fewOut.output ?? '', /patch 已截断，清单完整/u);
-  assert.match(fewOut.output ?? '', /\.omni\/patches\/1\.patch/u);
+  assert.match(fewOut.output ?? '', /\.attestkern\/patches\/1\.patch/u);
   assert.match(fewOut.output ?? '', /改动文件：a\.ts、b\.ts/u);
 
   const manyFiles = Array.from({ length: 21 }, (_, index) => `f${String(index)}.ts`);

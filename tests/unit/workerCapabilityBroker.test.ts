@@ -11,7 +11,7 @@ import { test } from 'vitest';
 
 import { WorkerCapabilityBroker } from '../../src/kernel/plugin/worker/workerCapabilityBroker.ts';
 
-const workspace = (): string => mkdtempSync(join(tmpdir(), 'omni-broker-'));
+const workspace = (): string => mkdtempSync(join(tmpdir(), 'attestkern-broker-'));
 
 test('broker：未知 capability / 未知 method 一律 UNAUTHORIZED_CAPABILITY（白名单外即拒）', async () => {
   const root = workspace();

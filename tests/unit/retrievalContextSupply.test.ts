@@ -136,7 +136,7 @@ test('m60-retrieval-context: off 恒空且不回调审计——零行为变更�
 test('m60-retrieval-context: 查询回声/审计行排除——用户刚说的话与审计 JSON 行不挤占预算', async () => {
   const hits = [
     hit('echo', 9.0, '刚刚问过的问题'), // 与查询行逐字相同（回声）
-    hit('audit', 8.0, 'OMNI_RETRIEVAL_V1 {"mode":"bm25"}'), // 审计 JSON 行
+    hit('audit', 8.0, 'ATTESTKERN_RETRIEVAL_V1 {"mode":"bm25"}'), // 审计 JSON 行
     hit('real', 7.0, '真正的历史片段内容'),
   ];
   const supply = makeSupply(fakeRetrieval(hits));

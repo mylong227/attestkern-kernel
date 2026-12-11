@@ -2,7 +2,7 @@ import { VerifyCommandRunner } from "../../util/verifyCommandRunner.ts";
 import type { LongTaskSpec } from "../longTaskCatalog/longTaskSpec.ts";
 import type { LongTaskVerifyResult } from "../longTaskCatalog/longTaskVerifyResult.ts";
 import { VERIFY_OUTPUT_BYTES } from "./longTaskCatalogValues.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 export class LongTaskVerify {
   /**
@@ -17,7 +17,7 @@ export class LongTaskVerify {
     verifierPath?: string | undefined,
   ): Promise<LongTaskVerifyResult> {
     if (verifierPath !== undefined && spec.verifyCommand.trim() !== 'node verify.mjs') {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, '独立评分文件需要任务声明 node verify.mjs');
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, '独立评分文件需要任务声明 node verify.mjs');
     }
     const outcome = await VerifyCommandRunner.run(
       verifierPath === undefined ? spec.verifyCommand : process.execPath,

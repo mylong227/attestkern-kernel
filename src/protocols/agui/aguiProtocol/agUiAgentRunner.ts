@@ -1,7 +1,7 @@
 import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
 import type { AgUiRunInput } from "./agUiRunInput.ts";
 
-/** Agent 运行器：把一次 run 映射为 OmniHarness 会话事件流（可被 AbortSignal 中止）。 */
+/** Agent 运行器：把一次 run 映射为 AttestKernel 会话事件流（可被 AbortSignal 中止）。 */
 export type AgUiAgentRunner = (
   input: AgUiRunInput,
   signal: AbortSignal,

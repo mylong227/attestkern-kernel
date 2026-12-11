@@ -21,8 +21,8 @@ import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime } from '@omniharness/kernel';
-import { WorkbenchServer } from '@omniharness/kernel/workbench';
+import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime } from '@attestkern/kernel';
+import { WorkbenchServer } from '@attestkern/kernel/workbench';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(HERE, 'public');

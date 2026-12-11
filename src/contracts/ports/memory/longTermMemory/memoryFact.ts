@@ -32,7 +32,7 @@ export interface MemoryFact {
   /** 失效时间（ISO，可选）：到点后 `recall` 不再召回该事实（fail-closed 丢弃，不自动删除）。 */
   readonly expiresAt?: string | undefined;
   /**
-   * 上次被召回时间（ISO，可选；间隔重复/遗忘曲线用，`OMNI_MEMORY_FORGETTING=1` 时写）。
+   * 上次被召回时间（ISO，可选；间隔重复/遗忘曲线用，`ATTESTKERN_MEMORY_FORGETTING=1` 时写）。
    * 缺省时遗忘曲线以 `createdAt` 为锚（旧行为）。
    */
   readonly lastRecallAt?: string | undefined;

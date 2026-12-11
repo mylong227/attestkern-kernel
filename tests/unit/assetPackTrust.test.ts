@@ -6,7 +6,7 @@ import { AssetPackCodec } from '../../src/kernel/asset/assetPackCodec.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
 
 const manifestFor = (identity: Ed25519AgentIdentity) => ({
-  format: 'omniharness-asset-pack' as const,
+  format: 'attestkern-asset-pack' as const,
   version: 1 as const,
   name: 'pack',
   publisher: { runtimeId: identity.runtimeId(), publicKeySsh: identity.publicKeySsh() },

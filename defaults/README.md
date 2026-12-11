@@ -3,18 +3,18 @@
 这里的 JSON 是**数据**，不是代码。它们此前写死在 `.ts` 实现里，改一条网段、加一家模型厂商、
 换一个端点地址都要改代码重新发布，或在多个文件间手工同步（CLI 的 `ADAPTER_PRESETS` 就曾是
 `providerPresets.ts` 的手工副本；`https://api.openai.com/v1` 曾在 `cliBuildConfig` 与 `configBuilder`
-里各写一遍）。现在改数据即可，用户特有的差异走 `omniharness.json` 或环境变量覆盖。
+里各写一遍）。现在改数据即可，用户特有的差异走 `attestkern.json` 或环境变量覆盖。
 
 ## 文件与消费方
 
 | 文件             | 内容                                                | 单一来源实现                                          | 覆盖入口                                                         |
 | ---------------- | --------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
-| `ssrf.json`      | 云元数据主机 / 内网域名后缀 / IPv4 私有保留网段     | `src/kernel/security/ssrfPolicy.ts`（`DEFAULT_SSRF_POLICY`） | `omniharness.json` 的 `ssrfPolicy`                               |
-| `providers.json` | 大模型厂商目录（端点 / 模型 / 推理档位 / CLI 映射） | `src/kernel/config/providerPresets.ts`（`ProviderPresets`）  | `omniharness.json` 的 `providerPresets`                          |
+| `ssrf.json`      | 云元数据主机 / 内网域名后缀 / IPv4 私有保留网段     | `src/kernel/security/ssrfPolicy.ts`（`DEFAULT_SSRF_POLICY`） | `attestkern.json` 的 `ssrfPolicy`                               |
+| `providers.json` | 大模型厂商目录（端点 / 模型 / 推理档位 / CLI 映射） | `src/kernel/config/providerPresets.ts`（`ProviderPresets`）  | `attestkern.json` 的 `providerPresets`                          |
 | `endpoints.json` | 适配器兜底端点/模型/凭据 env 名 + 各服务端点地址    | `src/kernel/util/endpointDefaults.ts`（`EndpointDefaults`）  | CLI/配置文件显式值 > 该适配器的 env > 本文件（服务端点见 `env`） |
-| `limits.json`    | 运维限制（HTTP/预览源/浏览器/工具缺省限额）            | `src/kernel/util/runtimeLimits.ts`（`RuntimeLimits`）        | `omniharness.json` 的 `limits` > 数据里的 `env` > 本文件         |
-| `interjection.json` | 插话词表（打断词 / 关联词 / 确认句正则 / 停用词 / 判定旋钮） | `src/kernel/core/steering/interjectionLexicon.ts`（`InterjectionLexicon`） | `omniharness.json` 的 `interjection`（逐键替换，缺省键回落本文件） |
-| `harness-texts.json` | 模型可见固定文案（19 段：系统提示 / 纠偏 / 闸门 / 规划 / 续跑 / 收尾 / Guardian 审查 / 目标评审 / 记忆抽取 / diff 审查 / 上下文裁剪 / 运行期提示 / 工作流注入 / 压缩重建 / 长时程 primer / 合成消息前缀 / 能力探针 / RLVR 生成） | `src/kernel/util/harnessTexts.ts`（`HarnessTexts`） | 当前随包发布；后续可接 `omniharness.json` 文本覆盖段 |
+| `limits.json`    | 运维限制（HTTP/预览源/浏览器/工具缺省限额）            | `src/kernel/util/runtimeLimits.ts`（`RuntimeLimits`）        | `attestkern.json` 的 `limits` > 数据里的 `env` > 本文件         |
+| `interjection.json` | 插话词表（打断词 / 关联词 / 确认句正则 / 停用词 / 判定旋钮） | `src/kernel/core/steering/interjectionLexicon.ts`（`InterjectionLexicon`） | `attestkern.json` 的 `interjection`（逐键替换，缺省键回落本文件） |
+| `harness-texts.json` | 模型可见固定文案（19 段：系统提示 / 纠偏 / 闸门 / 规划 / 续跑 / 收尾 / Guardian 审查 / 目标评审 / 记忆抽取 / diff 审查 / 上下文裁剪 / 运行期提示 / 工作流注入 / 压缩重建 / 长时程 primer / 合成消息前缀 / 能力探针 / RLVR 生成） | `src/kernel/util/harnessTexts.ts`（`HarnessTexts`） | 当前随包发布；后续可接 `attestkern.json` 文本覆盖段 |
 | `tool-texts.json` | 工具定义描述（52 个 `TOOL_NAMES` 一一对应） | `src/kernel/util/toolTexts.ts`（`ToolTexts`） | 当前随包发布；缺条目时工具构造 fail-closed |
 | `tool-param-texts.json` | 工具参数 schema 字段说明（`tool.path` 扁平键） | `src/kernel/util/toolTexts.ts`（`ToolTexts.parameter`） | 当前随包发布；缺条目时工具构造 fail-closed |
 | `tool-exposure.json` | 工具暴露词表（9 个类别的提示语 / 关键词 / 工具名 + 判定理由） | `src/kernel/core/toolExposureLexicon.ts`（`ToolExposureLexicon`） | 当前随包发布；工具名必须已登记，否则加载 fail-closed |
@@ -55,7 +55,7 @@
 | `240.0.0.0`   | 4    | 保留（含 `255.255.255.255`）               |
 
 **变更纪律**：这里的任何改动都会改变**所有未配置用户**的拦截面，须在看板登记并写明理由。
-只想对自己环境生效，请写 `omniharness.json`：
+只想对自己环境生效，请写 `attestkern.json`：
 
 ```json
 { "ssrfPolicy": { "internalSuffixes": [".localhost", ".corp", ".mycompany"] } }
@@ -143,8 +143,8 @@
   "services": [
     {
       "id": "pluginRegistryIndex",
-      "url": "https://registry.omniharness.dev/index.json",
-      "env": "OMNI_REGISTRY_URL",
+      "url": "https://registry.attestkern.dev/index.json",
+      "env": "ATTESTKERN_REGISTRY_URL",
       "notes": "…"
     }
   ]
@@ -172,11 +172,11 @@
 | `env`           | 否   | 可覆盖该地址的环境变量名                                               |
 | `notes`         | 否   | 维护说明                                                               |
 
-现有服务端点：`pluginRegistryIndex`（插件市场索引，env `OMNI_REGISTRY_URL`）、
+现有服务端点：`pluginRegistryIndex`（插件市场索引，env `ATTESTKERN_REGISTRY_URL`）、
 `gitRemoteBase`（SWE-bench 克隆远端基址）、`githubApiBase`（GitHub Contents API，env `GITHUB_API_URL`，
 沿用 GitHub Actions 标准名，故 GHE 环境天然生效）、`cdpProbeUrl` / `cdpVersionPath`（浏览器 CDP 自检）、
 `webSearchBrave` / `webSearchTavily`（Web 搜索端点，env `BRAVE_SEARCH_URL` / `TAVILY_SEARCH_URL`）、
-`hfMirror`（HuggingFace 镜像，env `OMNI_HF_ENDPOINT`）、`geminiBase`（Gemini 原生 API 基址，env
+`hfMirror`（HuggingFace 镜像，env `ATTESTKERN_HF_ENDPOINT`）、`geminiBase`（Gemini 原生 API 基址，env
 `GEMINI_BASE_URL`；配置项 `baseUrl` 仍优先）。
 
 **别把 `endpoints.json` 与 `providers.json` 合并**：厂商预设按**厂商**组织、可被用户整体覆盖；
@@ -201,17 +201,17 @@
 ```json
 {
   "http": {
-    "headersTimeoutMs": { "value": 30000, "env": "OMNI_HTTP_HEADERS_TIMEOUT_MS", "notes": "…" },
-    "maxBodyBytes": { "value": 8388608, "env": "OMNI_HTTP_MAX_BODY_BYTES", "notes": "…" }
+    "headersTimeoutMs": { "value": 30000, "env": "ATTESTKERN_HTTP_HEADERS_TIMEOUT_MS", "notes": "…" },
+    "maxBodyBytes": { "value": 8388608, "env": "ATTESTKERN_HTTP_MAX_BODY_BYTES", "notes": "…" }
   },
   "preview": {
-    "maxConnections": { "value": 64, "env": "OMNI_PREVIEW_MAX_CONNECTIONS", "notes": "…" }
+    "maxConnections": { "value": 64, "env": "ATTESTKERN_PREVIEW_MAX_CONNECTIONS", "notes": "…" }
   },
   "a2a": {
-    "clientTimeoutMs": { "value": 60000, "env": "OMNI_A2A_CLIENT_TIMEOUT_MS", "notes": "…" },
-    "webhookTimeoutMs": { "value": 10000, "env": "OMNI_A2A_WEBHOOK_TIMEOUT_MS", "notes": "…" },
-    "pageSize": { "value": 50, "env": "OMNI_A2A_PAGE_SIZE", "notes": "…" },
-    "pageTokenTtlMs": { "value": 86400000, "env": "OMNI_A2A_PAGE_TOKEN_TTL_MS", "notes": "…" },
+    "clientTimeoutMs": { "value": 60000, "env": "ATTESTKERN_A2A_CLIENT_TIMEOUT_MS", "notes": "…" },
+    "webhookTimeoutMs": { "value": 10000, "env": "ATTESTKERN_A2A_WEBHOOK_TIMEOUT_MS", "notes": "…" },
+    "pageSize": { "value": 50, "env": "ATTESTKERN_A2A_PAGE_SIZE", "notes": "…" },
+    "pageTokenTtlMs": { "value": 86400000, "env": "ATTESTKERN_A2A_PAGE_TOKEN_TTL_MS", "notes": "…" },
     "maxPushConfigsPerTask": {
       "value": 20,
       "notes": "单任务 push 配置上限（env 仍由 LimitEnv 宽松解释）"
@@ -227,8 +227,8 @@
     "transportMaxBodyBytes": { "value": 1048576, "notes": "入站请求体上限" }
   },
   "tools": {
-    "webFetchTimeoutMs": { "value": 30000, "env": "OMNI_WEB_FETCH_TIMEOUT_MS", "notes": "…" },
-    "webFetchMaxBytes": { "value": 200000, "env": "OMNI_WEB_FETCH_MAX_BYTES", "notes": "…" },
+    "webFetchTimeoutMs": { "value": 30000, "env": "ATTESTKERN_WEB_FETCH_TIMEOUT_MS", "notes": "…" },
+    "webFetchMaxBytes": { "value": 200000, "env": "ATTESTKERN_WEB_FETCH_MAX_BYTES", "notes": "…" },
     "shellConcurrency": {
       "value": 8,
       "notes": "前台 shell 并发上限（env 仍由 LimitEnv 宽松解释）"
@@ -243,19 +243,19 @@
     }
   },
   "browser": {
-    "actionTimeoutMs": { "value": 10000, "env": "OMNI_BROWSER_ACTION_TIMEOUT_MS", "notes": "…" },
-    "loadTimeoutMs": { "value": 30000, "env": "OMNI_BROWSER_LOAD_TIMEOUT_MS", "notes": "…" },
-    "commandTimeoutMs": { "value": 20000, "env": "OMNI_BROWSER_COMMAND_TIMEOUT_MS", "notes": "…" },
-    "connectTimeoutMs": { "value": 15000, "env": "OMNI_BROWSER_CONNECT_TIMEOUT_MS", "notes": "…" },
-    "launchTimeoutMs": { "value": 30000, "env": "OMNI_BROWSER_LAUNCH_TIMEOUT_MS", "notes": "…" },
-    "probeTimeoutMs": { "value": 5000, "env": "OMNI_BROWSER_PROBE_TIMEOUT_MS", "notes": "…" },
-    "idleCloseMs": { "value": 180000, "env": "OMNI_BROWSER_IDLE_CLOSE_MS", "notes": "…" }
+    "actionTimeoutMs": { "value": 10000, "env": "ATTESTKERN_BROWSER_ACTION_TIMEOUT_MS", "notes": "…" },
+    "loadTimeoutMs": { "value": 30000, "env": "ATTESTKERN_BROWSER_LOAD_TIMEOUT_MS", "notes": "…" },
+    "commandTimeoutMs": { "value": 20000, "env": "ATTESTKERN_BROWSER_COMMAND_TIMEOUT_MS", "notes": "…" },
+    "connectTimeoutMs": { "value": 15000, "env": "ATTESTKERN_BROWSER_CONNECT_TIMEOUT_MS", "notes": "…" },
+    "launchTimeoutMs": { "value": 30000, "env": "ATTESTKERN_BROWSER_LAUNCH_TIMEOUT_MS", "notes": "…" },
+    "probeTimeoutMs": { "value": 5000, "env": "ATTESTKERN_BROWSER_PROBE_TIMEOUT_MS", "notes": "…" },
+    "idleCloseMs": { "value": 180000, "env": "ATTESTKERN_BROWSER_IDLE_CLOSE_MS", "notes": "…" }
   },
   "lsp": {
-    "requestTimeoutMs": { "value": 15000, "env": "OMNI_LSP_REQUEST_TIMEOUT_MS", "notes": "…" },
+    "requestTimeoutMs": { "value": 15000, "env": "ATTESTKERN_LSP_REQUEST_TIMEOUT_MS", "notes": "…" },
     "diagnosticsTimeoutMs": {
       "value": 5000,
-      "env": "OMNI_LSP_DIAGNOSTICS_TIMEOUT_MS",
+      "env": "ATTESTKERN_LSP_DIAGNOSTICS_TIMEOUT_MS",
       "notes": "…"
     }
   },
@@ -269,25 +269,25 @@
 }
 ```
 
-> **`maintenance` 段为什么没有 `env`**：这四个环境变量（`OMNI_GC_KEEP` / `OMNI_GC_MAX_AGE_DAYS` /
-> `OMNI_GC_MAX_BYTES` / `OMNI_MAINTENANCE_INTERVAL_HOURS`）由 `MaintenanceRunner` 按**旧语义**解释——
+> **`maintenance` 段为什么没有 `env`**：这四个环境变量（`ATTESTKERN_GC_KEEP` / `ATTESTKERN_GC_MAX_AGE_DAYS` /
+> `ATTESTKERN_GC_MAX_BYTES` / `ATTESTKERN_MAINTENANCE_INTERVAL_HOURS`）由 `MaintenanceRunner` 按**旧语义**解释——
 > 写错就忽略并回落，绝不让维护因一个坏环境变量停摆。本段只承载"出厂值 + 配置覆盖"，环境变量在
 > `MaintenanceRunner` 里叠在配置之下：**显式选项 > 配置段 > env > 本文件**。
 >
-> **`tools.shell*` 与 `media.processConcurrency` 为什么也没有 `env`**：同一条理由——`OMNI_SHELL_*` 与
-> `OMNI_MEDIA_PROCESS_CONCURRENCY` 由调用点的 `LimitEnv.int` 宽松解释（写错回落），数据只提供默认值，
+> **`tools.shell*` 与 `media.processConcurrency` 为什么也没有 `env`**：同一条理由——`ATTESTKERN_SHELL_*` 与
+> `ATTESTKERN_MEDIA_PROCESS_CONCURRENCY` 由调用点的 `LimitEnv.int` 宽松解释（写错回落），数据只提供默认值，
 > 配置段作为更高优先的严格层：**配置段 > env > 本文件**。把 env 名写进数据会绕过 `LimitEnv` 的宽松语义。
 
 | 字段    | 必填 | 说明                                                                |
 | ------- | ---- | ------------------------------------------------------------------- |
 | `value` | 是   | 出厂默认值（正整数，区间由 `RuntimeLimits` 的 `SCHEMA` 定义）       |
-| `env`   | 否   | 可覆盖该项的环境变量名（形如 `OMNI_XXX`；**全局唯一**，重名即拒绝） |
+| `env`   | 否   | 可覆盖该项的环境变量名（形如 `ATTESTKERN_XXX`；**全局唯一**，重名即拒绝） |
 | `notes` | 否   | 维护说明（为什么是这个值、何时该改）；不参与任何判定                |
 
 **必须给全每段的每个键**（缺键即抛错）：缺一项就等于「默认值悄悄改了」，比启动失败更难查。
 未知段 / 未知键 / 非整数 / 越界 / env 重名也一律在构造期抛错（fail-closed）。
 
-生效优先级：**`omniharness.json` 的 `limits` 段 > 数据里 `env` 字段声明的环境变量 > 本文件的 `value`**。
+生效优先级：**`attestkern.json` 的 `limits` 段 > 数据里 `env` 字段声明的环境变量 > 本文件的 `value`**。
 只写要覆盖的项即可（逐键覆盖，不是整段替换）：
 
 ```json
@@ -320,7 +320,7 @@
 让进程启动即失败——空打断词表意味着「算了/停止」全部失效，绝不静默退化。
 
 **变更纪律**：改本文件会改变所有未配置用户的插话分流面。只想对自己环境生效，写
-`omniharness.json`（语义是**逐键替换**，不是合并：写了哪键整体替换哪键，缺省键回落本文件；
+`attestkern.json`（语义是**逐键替换**，不是合并：写了哪键整体替换哪键，缺省键回落本文件；
 **显式空数组 = 清空该词表**——显式且危险，不静默）：
 
 ```json
@@ -341,12 +341,12 @@ npx vitest run tests/unit/endpointDefaults.test.ts tests/unit/limitEnv.test.ts
 ```
 
 `tests/unit/endpointDefaults.test.ts` 里有一条**反硬编码守卫**：它会扫描 `src/**` 的代码行（注释除外），
-若 `api.openai.com` / `api.anthropic.com` / `localhost:11434` / `registry.omniharness.dev` / `api.github.com`
+若 `api.openai.com` / `api.anthropic.com` / `localhost:11434` / `registry.attestkern.dev` / `api.github.com`
 / `github.com/` / `/json/version` 再次出现在实现里（而不是本目录的数据文件），测试直接失败。
 
 `tests/unit/hardcodeAudit.test.ts` 是上面那些「具体字面量守卫」的**一般化版本**：它调用清单脚本，
 断言**已迁移的消费者里一条 ≥1000 的运维数值字面量都没有**（不管是不是旧值），且 `src` 里没有
-`LimitEnv.int('OMNI_X', <数字>)` 这种「env 名 + 内联默认值」的老写法。行内注 `hardcode-exempt`
+`LimitEnv.int('ATTESTKERN_X', <数字>)` 这种「env 名 + 内联默认值」的老写法。行内注 `hardcode-exempt`
 可豁免（当前仅 SSE `retry:` 协议值与 PowerShell 清理探针的本地超时两条，见看板 §195）。
 
 `tests/unit/runtimeLimits.test.ts` 有同形的守卫：`httpServer.ts` 不得再出现 `30_000` / `60_000` / `2048` /

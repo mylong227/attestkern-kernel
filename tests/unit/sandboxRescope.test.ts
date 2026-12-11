@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 test('PolicySandbox.rescope：绑定新根后按新根裁决（父目录写被拒、子根写放行）', async () => {
-  const parent = mkdtempSync(join(tmpdir(), 'omni-sandbox-rescope-'));
+  const parent = mkdtempSync(join(tmpdir(), 'attestkern-sandbox-rescope-'));
   dirs.push(parent);
   const childRoot = join(parent, 'child');
   const sandbox = new PolicySandbox({ workspaceRoot: parent });
@@ -33,11 +33,11 @@ test('PolicySandbox.rescope：绑定新根后按新根裁决（父目录写被�
 
 test('WindowsNativeSandbox.rescope 不改变 profile 名（策略同源）', async () => {
   const { WindowsNativeSandbox } = await import('../../src/kernel/adapters/sandbox/windowsNativeSandbox.ts');
-  const parent = mkdtempSync(join(tmpdir(), 'omni-sandbox-rescope-'));
+  const parent = mkdtempSync(join(tmpdir(), 'attestkern-sandbox-rescope-'));
   dirs.push(parent);
   const sandbox = new WindowsNativeSandbox(parent, {
     platform: 'win32',
-    locateCli: () => 'omni-cli',
+    locateCli: () => 'attestkern-cli',
   });
   const scoped = sandbox.rescope(join(parent, 'child'));
   assert.equal(scoped.name, 'windows-native');

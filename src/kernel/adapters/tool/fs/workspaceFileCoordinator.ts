@@ -6,7 +6,7 @@
  * 1. **进程内键控读写锁**（`KeyedReadWriteLock`）：同进程多个会话共享。读读并行、写写互斥、
  *    写者优先（不让源源不断的读饿死写）。
  * 2. **跨进程租约锁**（`AsyncFileLock` → `FileLock`）：两个 `serve` / CLI 进程指向同一工作区时，
- *    仍然只有一个写者；锁目录放在 `<workspace>/.omniharness/locks/`，**不污染用户工作区**。
+ *    仍然只有一个写者；锁目录放在 `<workspace>/.attestkern/locks/`，**不污染用户工作区**。
  * 3. **版本基线**（`FileContentLedger`）：写前比对「该会话上次读到的内容」与磁盘现状；
  *    不一致即拒绝覆盖，并给出可行动文案。
  *
@@ -86,7 +86,7 @@ export class WorkspaceFileCoordinator {
   private readonly locks = new KeyedReadWriteLock();
   /** 单飞读表（绝对路径 → 在飞 Promise）。 */
   private readonly inflightReads = new Map<string, Promise<string>>();
-  /** 跨进程锁目录（`.omniharness/locks`）。 */
+  /** 跨进程锁目录（`.attestkern/locks`）。 */
   private readonly lockRoot: string;
   /** 锁目录是否已创建（Promise 缓存，避免并发 mkdir）。 */
   private lockRootReady?: Promise<void> | undefined;
@@ -109,7 +109,7 @@ export class WorkspaceFileCoordinator {
   private constructor(root: string, options: WorkspaceFileCoordinatorOptions) {
     this.root = root;
     this.ledger = new FileContentLedger();
-    this.lockRoot = resolve(root, '.omniharness', 'locks');
+    this.lockRoot = resolve(root, '.attestkern', 'locks');
     this.limits = {
       writeWaitMs: Math.max(1, options.writeWaitMs ?? DEFAULT_WRITE_WAIT_MS),
       readWaitMs: Math.max(1, options.readWaitMs ?? DEFAULT_READ_WAIT_MS),

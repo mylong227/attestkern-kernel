@@ -19,11 +19,11 @@ test('进程过滤器由 executable 派生（Edge 不得被硬编码成 chrome.e
 });
 
 test('CIM 输出解析：单对象/数组、大小写不敏感、只命中本会话 user-data-dir', () => {
-  const marker = 'C:\\Temp\\Omni\\Profile';
+  const marker = 'C:\\Temp\\AttestKernel\\Profile';
   const single = BrowserProcessQuery.pidsFrom(
     JSON.stringify({
       ProcessId: 42,
-      CommandLine: `"msedge.exe" --user-data-dir=c:\\temp\\omni\\profile --headless`,
+      CommandLine: `"msedge.exe" --user-data-dir=${marker.toLowerCase()} --headless`,
     }),
     marker,
   );

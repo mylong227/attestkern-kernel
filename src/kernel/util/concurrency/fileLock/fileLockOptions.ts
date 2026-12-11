@@ -11,7 +11,7 @@ export interface FileLockOptions {
    * 锁目录的**完整路径**（可选）。缺省用 `<targetPath>.lock`。
    *
    * 为什么需要覆盖：工具级文件锁不能把 `<file>.lock` 丢在用户工作区里（会污染 `git status`、
-   * 被 `grep/glob` 当成产物）。调用方把它指到 `<workspace>/.omniharness/locks/<hash>` 即可。
+   * 被 `grep/glob` 当成产物）。调用方把它指到 `<workspace>/.attestkern/locks/<hash>` 即可。
    */
   readonly lockDir?: string;
 }

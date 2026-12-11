@@ -1,7 +1,7 @@
 import type { PluginPermission } from './permission.ts';
-import { OmniError, ErrorCode } from '../../contracts/errors/omniError.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 
-export class PermissionDeniedError extends OmniError {
+export class PermissionDeniedError extends AttestError {
   public constructor(
     public readonly pluginName: string,
     public readonly missing: readonly PluginPermission[],

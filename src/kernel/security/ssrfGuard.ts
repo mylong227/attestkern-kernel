@@ -28,7 +28,7 @@ export type { SsrfDnsResolver } from "./ssrfGuard/ssrfDnsResolver.ts";
 export type { SsrfVerdict } from "./ssrfGuard/ssrfVerdict.ts";
 
 import type { SsrfDnsResolver } from "./ssrfGuard/ssrfDnsResolver.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * SSRF 防护引擎：云元数据/私有网段/非法字面量判定，fail-closed。
@@ -57,7 +57,7 @@ export class SsrfGuard {
    *   同样是核心场景，因此**默认放行私有网段**——否则出厂配置直接不可用，用户会关掉整个防护。
    * - 但**云元数据地址永远拦截**（`allowMetadata` 不受 `allowPrivate` 影响）：
    *   169.254.169.254 这类端点几乎不存在合法用途，是 SSRF 的首要攻击目标。
-   * - 设 `OMNI_SSRF_STRICT=1` 可开启严格模式（连私有网段一并拦截），适用于不可信输入场景。
+   * - 设 `ATTESTKERN_SSRF_STRICT=1` 可开启严格模式（连私有网段一并拦截），适用于不可信输入场景。
    * - `resolveDns: true`（2026-11-01 改判，原登记理由与改判依据见 ports/ssrfOptions）：
    *   域名目标在字面判定后再解析复核——默认档下据此拦住「域名→云元数据 IP」，
    *   严格模式下连「域名→内网 IP」一并拦住；残余的 rebinding 风险已在端口层如实登记。
@@ -157,15 +157,15 @@ export class SsrfGuard {
     try {
       url = new URL(rawUrl);
     } catch {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `SSRF 拦截: 非法 URL（${String(rawUrl)}）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `SSRF 拦截: 非法 URL（${String(rawUrl)}）`);
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      throw new OmniError(ErrorCode.EGRESS_BLOCKED, `SSRF 拦截: 非 HTTP(S) 协议（${String(url.protocol)}）`);
+      throw new AttestError(ErrorCode.EGRESS_BLOCKED, `SSRF 拦截: 非 HTTP(S) 协议（${String(url.protocol)}）`);
     }
 
     const verdict = this.inspectHost(url.hostname, options);
     if (verdict.blocked) {
-      throw new OmniError(ErrorCode.EGRESS_BLOCKED, `SSRF 拦截: ${String(verdict.reason)}`);
+      throw new AttestError(ErrorCode.EGRESS_BLOCKED, `SSRF 拦截: ${String(verdict.reason)}`);
     }
 
     if (options.resolveDns === true && isIP(url.hostname) === 0) {
@@ -174,7 +174,7 @@ export class SsrfGuard {
         for (const entry of resolved) {
           const hostVerdict = this.inspectHost(entry.address, options);
           if (hostVerdict.blocked) {
-            throw new OmniError(ErrorCode.EGRESS_BLOCKED, 
+            throw new AttestError(ErrorCode.EGRESS_BLOCKED, 
               `SSRF 拦截: ${String(url.hostname)} 解析到 ${String(entry.address)}（${String(hostVerdict.reason)}）`,
             );
           }
@@ -184,7 +184,7 @@ export class SsrfGuard {
         if (error instanceof Error && error.message.startsWith(`SSRF 拦截`)) {
           throw error;
         }
-        throw new OmniError(ErrorCode.INTERNAL_ERROR, `SSRF 拦截: DNS 解析失败（${String(url.hostname)}）`);
+        throw new AttestError(ErrorCode.INTERNAL_ERROR, `SSRF 拦截: DNS 解析失败（${String(url.hostname)}）`);
       }
     }
   }

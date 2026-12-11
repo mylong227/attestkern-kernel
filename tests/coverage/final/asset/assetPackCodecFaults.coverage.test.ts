@@ -12,7 +12,7 @@ const manifestFor = (identity: {
   runtimeId: () => string;
   publicKeySsh: () => string;
 }) => ({
-  format: 'omniharness-asset-pack' as const,
+  format: 'attestkern-asset-pack' as const,
   version: 1 as const,
   name: 'pack',
   publisher: { runtimeId: identity.runtimeId(), publicKeySsh: identity.publicKeySsh() },

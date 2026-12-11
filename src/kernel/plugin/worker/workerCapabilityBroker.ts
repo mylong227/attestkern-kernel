@@ -21,7 +21,7 @@ import type { SafeReadResult } from "./workerCapabilityBroker/safeReadResult.ts"
 const HARD_READ_CAP = 64 * 1024 * 1024;
 
 import type { WorkerCapabilityCall } from "./workerCapabilityBroker/workerCapabilityCall.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { WorkerCapabilityCall } from "./workerCapabilityBroker/workerCapabilityCall.ts";
 
 /**
@@ -41,7 +41,7 @@ export class WorkerCapabilityBroker {
   public constructor(
     private readonly workspaceRoot: string,
     private readonly permissions: readonly PluginPermission[],
-    private readonly storeDir: string = join(workspaceRoot, '.omniharness', 'plugin-store'),
+    private readonly storeDir: string = join(workspaceRoot, '.attestkern', 'plugin-store'),
   ) {}
 
   /**
@@ -55,7 +55,7 @@ export class WorkerCapabilityBroker {
       return this.store(call.method, call.params);
     }
     if (call.capability !== 'fs') {
-      throw new OmniError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: ${call.capability}.${call.method}`);
+      throw new AttestError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: ${call.capability}.${call.method}`);
     }
     if (call.method === 'read') {
       return this.read(call.params);
@@ -63,7 +63,7 @@ export class WorkerCapabilityBroker {
     if (call.method === 'write') {
       return this.write(call.params);
     }
-    throw new OmniError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: fs.${call.method}`);
+    throw new AttestError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: fs.${call.method}`);
   }
 
   /**
@@ -87,7 +87,7 @@ export class WorkerCapabilityBroker {
       result = { ok: false, error: ErrorMessage.of(error) };
     }
     if (!result.ok) {
-      throw new OmniError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: ${result.error}`);
+      throw new AttestError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: ${result.error}`);
     }
     return { path, text: result.buffer.toString('utf8') };
   }
@@ -143,10 +143,10 @@ export class WorkerCapabilityBroker {
     const path = this.pathOf(params, 'fs.write');
     const text = (params as { readonly text?: unknown } | undefined)?.text;
     if (typeof text !== 'string') {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'INVALID_FRAME: ' + `fs.write 缺少 text 字符串`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'INVALID_FRAME: ' + `fs.write 缺少 text 字符串`);
     }
     if (Buffer.byteLength(text, 'utf8') > PluginWorkerLimits.CAPABILITY_WRITE_MAX_BYTES) {
-      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 'UNAUTHORIZED_CAPABILITY: ' + `fs.write 超过单次写入上限`);
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 'UNAUTHORIZED_CAPABILITY: ' + `fs.write 超过单次写入上限`);
     }
     const target = new WorkspaceGuard(this.workspaceRoot).resolveSafe(path);
     mkdirSync(dirname(target), { recursive: true });
@@ -181,11 +181,11 @@ export class WorkerCapabilityBroker {
       const key = this.storeKey(params, method);
       const value = (params as { readonly value?: unknown } | undefined)?.value;
       if (value === undefined) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'INVALID_FRAME: ' + `store.set 缺少 value`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'INVALID_FRAME: ' + `store.set 缺少 value`);
       }
       const text = JSON.stringify(value);
       if (Buffer.byteLength(text, 'utf8') > PluginWorkerLimits.CAPABILITY_STORE_MAX_BYTES) {
-        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 'UNAUTHORIZED_CAPABILITY: ' + `store.set 超过单值上限`);
+        throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 'UNAUTHORIZED_CAPABILITY: ' + `store.set 超过单值上限`);
       }
       mkdirSync(this.storeDir, { recursive: true });
       writeFileSync(join(this.storeDir, `${key}.json`), text, 'utf8');
@@ -197,7 +197,7 @@ export class WorkerCapabilityBroker {
       rmSync(join(this.storeDir, `${key}.json`), { force: true });
       return { key, deleted: true };
     }
-    throw new OmniError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: store.${method}`);
+    throw new AttestError(ErrorCode.PERMISSION_DENIED, `UNAUTHORIZED_CAPABILITY: store.${method}`);
   }
 
   /**
@@ -209,7 +209,7 @@ export class WorkerCapabilityBroker {
   private storeKey(params: unknown, method: string): string {
     const key = (params as { readonly key?: unknown } | undefined)?.key;
     if (typeof key !== 'string' || !/^[A-Za-z0-9._-]{1,128}$/u.test(key)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'INVALID_FRAME: ' + `${String(method)} 的 key 不合法`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'INVALID_FRAME: ' + `${String(method)} 的 key 不合法`);
     }
     return key;
   }
@@ -221,7 +221,7 @@ export class WorkerCapabilityBroker {
    */
   private assertPermission(permission: PluginPermission): void {
     if (!this.permissions.includes(permission)) {
-      throw new OmniError(ErrorCode.PERMISSION_DENIED, 'UNAUTHORIZED_CAPABILITY: ' + `插件未声明 ${String(permission)}`);
+      throw new AttestError(ErrorCode.PERMISSION_DENIED, 'UNAUTHORIZED_CAPABILITY: ' + `插件未声明 ${String(permission)}`);
     }
   }
 
@@ -234,7 +234,7 @@ export class WorkerCapabilityBroker {
   private pathOf(params: unknown, method: string): string {
     const path = (params as { readonly path?: unknown } | undefined)?.path;
     if (typeof path !== 'string' || path === '') {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'INVALID_FRAME: ' + `${String(method)} 缺少 path`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'INVALID_FRAME: ' + `${String(method)} 缺少 path`);
     }
     return path;
   }

@@ -36,7 +36,7 @@ const modelOf = (): { readonly name: string; readonly generate: () => Promise<ne
 const runtimeOf = (config: Record<string, unknown>, overrides: Record<string, unknown> = {}): never =>
   ({
     config: {
-      workspaceRoot: 'C:\\omni-cov-r-ws',
+      workspaceRoot: 'C:\\attestkern-cov-r-ws',
       compactionMaxTokens: 4096,
       compactionKeepRecent: 2,
       ...config,
@@ -49,7 +49,7 @@ const runtimeOf = (config: Record<string, unknown>, overrides: Record<string, un
     toolResourceGate: {},
     supervisor: {},
     spiller: {},
-    storage: { location: 'C:\\omni-cov-r-state' },
+    storage: { location: 'C:\\attestkern-cov-r-state' },
     retrieval: {},
     ...overrides,
   }) as never;

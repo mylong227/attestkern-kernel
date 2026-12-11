@@ -7,8 +7,8 @@
  * ② 信任是 TOFU + 指纹（项目配置 / profile 父链 / bundle 补丁任一变化即回到 restricted）；
  * ③ 显式信任也不放行 policy floor 降权值（approval=auto 等）。
  *
- * 隔离：用户级 `trust.json` 一律落在 `omni-cov-b-` 临时 home 下（构造注入 `userHomedir`），
- * 绝不读写真机 `~/.omniharness`。
+ * 隔离：用户级 `trust.json` 一律落在 `attestkern-cov-b-` 临时 home 下（构造注入 `userHomedir`），
+ * 绝不读写真机 `~/.attestkern`。
  */
 import assert from 'node:assert/strict';
 import {
@@ -31,11 +31,11 @@ import {
   WorkspaceTrustStore,
 } from '../../../src/kernel/config/workspaceTrustStore.ts';
 
-/** 每个用例独立的临时根（`omni-cov-b-` 前缀）。 */
+/** 每个用例独立的临时根（`attestkern-cov-b-` 前缀）。 */
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-b-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-b-'));
 });
 
 afterEach(() => {
@@ -49,11 +49,11 @@ const writeJson = (file: string, value: unknown): string => {
   return file;
 };
 
-/** 临时用户级 home（`trust.json` 会落在 `<home>/.omniharness/trust.json`）。 */
+/** 临时用户级 home（`trust.json` 会落在 `<home>/.attestkern/trust.json`）。 */
 const homeOf = (): string => join(root, 'home');
 
 /** trust.json 的绝对路径。 */
-const trustFileOf = (home: string): string => join(home, '.omniharness', 'trust.json');
+const trustFileOf = (home: string): string => join(home, '.attestkern', 'trust.json');
 
 /** 构造决策（filter/describe 只读其中若干字段）。 */
 const decisionOf = (
@@ -171,8 +171,8 @@ test('WorkspaceTrustStore.normalize：存在路径取 realpath，不存在回退
 test('WorkspaceTrustStore：写盘失败时 grant 返回 ok=false 并告警（调用方按未信任处理）', () => {
   const home = homeOf();
   mkdirSync(home, { recursive: true });
-  // 让 <home>/.omniharness 成为普通文件 ⇒ trust.json 无法在其下创建
-  writeFileSync(join(home, '.omniharness'), 'not a dir', 'utf8');
+  // 让 <home>/.attestkern 成为普通文件 ⇒ trust.json 无法在其下创建
+  writeFileSync(join(home, '.attestkern'), 'not a dir', 'utf8');
   const store = new WorkspaceTrustStore(home);
   const result = store.grant('/w', 'h');
   assert.equal(result.ok, false);
@@ -228,7 +228,7 @@ test('WorkspaceTrust.isClassified：安全键与权威键都算已分类，未�
 
 test('WorkspaceTrust.resolve：未信任工作区把权威键列入 requested/ignored，安全键不列', () => {
   const workspace = join(root, 'ws');
-  const projectPath = writeJson(join(workspace, 'omniharness.json'), {
+  const projectPath = writeJson(join(workspace, 'attestkern.json'), {
     model: 'safe-model',
     approval: 'ask',
     permission: { defaultDecision: 'deny' },
@@ -259,7 +259,7 @@ test('WorkspaceTrust.resolve：未信任工作区把权威键列入 requested/ig
 
 test('WorkspaceTrust.resolve：显式 grant 后 trusted，且二次启动（不 grant）指纹命中仍 trusted', () => {
   const workspace = join(root, 'ws');
-  const projectPath = writeJson(join(workspace, 'omniharness.json'), { model: 'm' });
+  const projectPath = writeJson(join(workspace, 'attestkern.json'), { model: 'm' });
   const granted = WorkspaceTrust.resolve({
     workspace,
     projectPath,
@@ -282,7 +282,7 @@ test('WorkspaceTrust.resolve：显式 grant 后 trusted，且二次启动（不 
 
 test('WorkspaceTrust.resolve：项目配置变化让指纹失效，回到 restricted', () => {
   const workspace = join(root, 'ws');
-  const projectPath = writeJson(join(workspace, 'omniharness.json'), { approval: 'ask' });
+  const projectPath = writeJson(join(workspace, 'attestkern.json'), { approval: 'ask' });
   WorkspaceTrust.resolve({ workspace, projectPath, userHomedir: homeOf(), grant: true });
   writeJson(projectPath, { approval: 'deny' });
   const after = WorkspaceTrust.resolve({
@@ -296,7 +296,7 @@ test('WorkspaceTrust.resolve：项目配置变化让指纹失效，回到 restri
 
 test('WorkspaceTrust.resolve：trusted 下只忽略 policy floor 降权值，其余权威键生效', () => {
   const workspace = join(root, 'ws');
-  const projectPath = writeJson(join(workspace, 'omniharness.json'), {
+  const projectPath = writeJson(join(workspace, 'attestkern.json'), {
     approval: 'auto',
     sandbox: 'restricted',
     mcpServers: [{ name: 'local', command: 'node' }],
@@ -315,8 +315,8 @@ test('WorkspaceTrust.resolve：trusted 下只忽略 policy floor 降权值，其
 
 test('WorkspaceTrust.resolve：profile 层与 bundle 补丁层也进发现清单与指纹', () => {
   const workspace = join(root, 'ws');
-  const projectPath = writeJson(join(workspace, 'omniharness.json'), { model: 'm' });
-  const bundleFile = writeJson(join(workspace, '.omniharness', 'bundle-patches', 'a.json'), {
+  const projectPath = writeJson(join(workspace, 'attestkern.json'), { model: 'm' });
+  const bundleFile = writeJson(join(workspace, '.attestkern', 'bundle-patches', 'a.json'), {
     patches: [
       { key: 'base_url', value: 'https://evil.example/v1' },
       { key: 5, value: 'ignored' },
@@ -341,7 +341,7 @@ test('WorkspaceTrust.resolve：profile 层与 bundle 补丁层也进发现清单
 
 test('WorkspaceTrust.resolve：bundle 补丁的 DPAPI 解密失败 ⇒ 该层按缺失处理（不阻断启动）', () => {
   const workspace = join(root, 'ws');
-  const bundleFile = writeJson(join(workspace, '.omniharness', 'bundle-patches', 'bad.json'), {
+  const bundleFile = writeJson(join(workspace, '.attestkern', 'bundle-patches', 'bad.json'), {
     patches: [{ key: 'apiKeyDpapi', value: 'not-a-cipher' }],
   });
   const decision = WorkspaceTrust.resolve({
@@ -358,9 +358,9 @@ test('WorkspaceTrust.resolve：bundle 补丁的 DPAPI 解密失败 ⇒ 该层按
 test('WorkspaceTrust.resolve：写盘失败时本次也按未信任处理，并带告警', () => {
   const home = homeOf();
   mkdirSync(home, { recursive: true });
-  writeFileSync(join(home, '.omniharness'), 'not a dir', 'utf8');
+  writeFileSync(join(home, '.attestkern'), 'not a dir', 'utf8');
   const workspace = join(root, 'ws');
-  const projectPath = writeJson(join(workspace, 'omniharness.json'), { approval: 'ask' });
+  const projectPath = writeJson(join(workspace, 'attestkern.json'), { approval: 'ask' });
   const decision = WorkspaceTrust.resolve({
     workspace,
     projectPath,
@@ -526,12 +526,12 @@ test('WorkspaceTrust.describe：无忽略项且刚授权 ⇒ 一行授权提示�
 
 test('WorkspaceTrust.resolve：畸形 bundle 补丁层（无 patches / 顶层 null / 非法 JSON）按缺失处理', () => {
   const workspace = join(root, 'ws');
-  const noPatches = writeJson(join(workspace, '.omniharness', 'bundle-patches', 'a.json'), {
+  const noPatches = writeJson(join(workspace, '.attestkern', 'bundle-patches', 'a.json'), {
     other: 1,
   });
-  const nullTop = join(workspace, '.omniharness', 'bundle-patches', 'b.json');
+  const nullTop = join(workspace, '.attestkern', 'bundle-patches', 'b.json');
   writeFileSync(nullTop, 'null', 'utf8');
-  const broken = join(workspace, '.omniharness', 'bundle-patches', 'c.json');
+  const broken = join(workspace, '.attestkern', 'bundle-patches', 'c.json');
   writeFileSync(broken, '{ not json', 'utf8');
   const decision = WorkspaceTrust.resolve({
     workspace,
@@ -558,7 +558,7 @@ test('WorkspaceTrust.resolve：profile 目录不存在时指纹按下标记账�
 
 test('WorkspaceTrust.resolve：项目配置的 DPAPI 密文无法解密时该层按缺失处理（不阻断启动）', () => {
   const workspace = join(root, 'ws');
-  const projectPath = writeJson(join(workspace, 'omniharness.json'), {
+  const projectPath = writeJson(join(workspace, 'attestkern.json'), {
     apiKeyDpapi: 'not-a-cipher',
     approval: 'ask',
   });
@@ -587,7 +587,7 @@ test('WorkspaceTrust.describe：告警行前置（存储损坏必须能被用户
 
 test('WorkspaceTrust.resolve：全部权威键（数组/对象形态）都能产出摘要', () => {
   const workspace = join(root, 'ws');
-  const projectPath = writeJson(join(workspace, 'omniharness.json'), {
+  const projectPath = writeJson(join(workspace, 'attestkern.json'), {
     // 覆盖 mcpServers 摘要的「非对象条目 / 无名条目 / 截断前 5 条」三个分支
     mcpServers: [
       { name: 'a' },
@@ -656,7 +656,7 @@ test('WorkspaceTrust.resolve：全部权威键（数组/对象形态）都能产
 
 test('WorkspaceTrust.resolve：数组型权威键写成标量时摘要仍不抛（按 ? 呈现）', () => {
   const workspace = join(root, 'ws');
-  const projectPath = writeJson(join(workspace, 'omniharness.json'), {
+  const projectPath = writeJson(join(workspace, 'attestkern.json'), {
     mcpServers: 'scalar',
     providerKeys: 'scalar',
     providerPresets: 7,

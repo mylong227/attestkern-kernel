@@ -37,7 +37,7 @@ const makeTempDir = (): string => {
   // .tmp 被 gitignore，CI 全新 checkout 不存在——mkdtemp 不递归建目录，先补建。
   const base = join(process.cwd(), '.tmp');
   mkdirSync(base, { recursive: true });
-  const dir = mkdtempSync(join(base, 'omni-cov-a-'));
+  const dir = mkdtempSync(join(base, 'attestkern-cov-a-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -63,7 +63,7 @@ const writePlugin = (
   const dir = join(pluginsDir, name);
   mkdirSync(dir, { recursive: true });
   writeFileSync(
-    join(dir, 'omni.plugin.json'),
+    join(dir, 'attestkern.plugin.json'),
     JSON.stringify(manifestOf(name, manifestOverrides)),
     'utf8',
   );
@@ -147,9 +147,9 @@ test('CanonicalManifest / PluginSignature：签名口径与 Ed25519 验签', () 
   const invalidKey = { ...signed, publisherPublicKey: 'ssh-ed25519 AAAA' } as PluginManifest;
   assert.equal(PluginSignature.verify(invalidKey).ok, false);
 
-  assert.equal(PluginSignature.required({ OMNI_PLUGIN_REQUIRE_SIGNATURE: '1' }), true);
+  assert.equal(PluginSignature.required({ ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE: '1' }), true);
   assert.equal(PluginSignature.required({}), false);
-  KernelEnv.withSnapshot({ OMNI_PLUGIN_REQUIRE_SIGNATURE: '1' }, () => {
+  KernelEnv.withSnapshot({ ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE: '1' }, () => {
     assert.equal(PluginSignature.required(), true);
   });
 });
@@ -180,17 +180,17 @@ test('PluginProfileStore：CRUD / 坏文件跳过 / id 白名单 / 浅合并', (
     { id: 'my-coding', name: 'My Coding', description: 'coding set', pluginCount: 2 },
   ]);
 
-  const file = join(workspace, '.omniharness', 'pluginProfiles', 'broken.json');
+  const file = join(workspace, '.attestkern', 'pluginProfiles', 'broken.json');
   writeFileSync(file, 'not-json', 'utf8');
-  const wrongShape = join(workspace, '.omniharness', 'pluginProfiles', 'wrong.json');
+  const wrongShape = join(workspace, '.attestkern', 'pluginProfiles', 'wrong.json');
   writeFileSync(wrongShape, JSON.stringify({ name: 'w', plugins: 'nope' }), 'utf8');
-  const nonStrings = join(workspace, '.omniharness', 'pluginProfiles', 'mixed.json');
+  const nonStrings = join(workspace, '.attestkern', 'pluginProfiles', 'mixed.json');
   writeFileSync(
     nonStrings,
     JSON.stringify({ name: 'mixed', plugins: ['ok', 7, null], config: 'bad' }),
     'utf8',
   );
-  writeFileSync(join(workspace, '.omniharness', 'pluginProfiles', 'ignore.txt'), 'x', 'utf8');
+  writeFileSync(join(workspace, '.attestkern', 'pluginProfiles', 'ignore.txt'), 'x', 'utf8');
   const listed = store.list();
   assert.deepEqual(listed.map((summary) => summary.id), ['mixed', 'my-coding']);
   assert.deepEqual(store.get('mixed')?.plugins, ['ok']);
@@ -278,7 +278,7 @@ test('PluginLoader：import/清单容错/远程开关/安装扫描（only、去�
   });
 
   assert.deepEqual(PluginLoader.safeReaddir(join(dir, 'nope')), []);
-  assert.equal(PluginLoader.remotePluginsAllowed({ OMNI_ALLOW_REMOTE_PLUGINS: '1' }), true);
+  assert.equal(PluginLoader.remotePluginsAllowed({ ATTESTKERN_ALLOW_REMOTE_PLUGINS: '1' }), true);
   assert.equal(PluginLoader.remotePluginsAllowed({}), false);
 
   const pluginsDir = join(dir, 'plugins');
@@ -316,7 +316,7 @@ test('PluginLoader：import/清单容错/远程开关/安装扫描（only、去�
   assert.deepEqual(errors.map((item) => item.name), ['remote-denied']);
 
   const remoteManager = managerOf([]);
-  await KernelEnv.withSnapshot({ OMNI_ALLOW_REMOTE_PLUGINS: '1' }, async () => {
+  await KernelEnv.withSnapshot({ ATTESTKERN_ALLOW_REMOTE_PLUGINS: '1' }, async () => {
     const names = await PluginLoader.loadInstalledPlugins(
       remoteManager as never,
       pluginsDir,
@@ -486,7 +486,7 @@ test('PluginRegistry：路径安装 / 清单改写 / ESM 标记 / URL 下载 / �
   await registry.install('path-plugin');
   assert.equal(existsSync(join(pluginsDir, 'path-plugin', 'index.js')), true);
   assert.deepEqual(
-    JSON.parse(readFileSync(join(pluginsDir, 'path-plugin', 'omni.plugin.json'), 'utf8')) as Record<string, unknown>,
+    JSON.parse(readFileSync(join(pluginsDir, 'path-plugin', 'attestkern.plugin.json'), 'utf8')) as Record<string, unknown>,
     { name: 'path-plugin', version: '0.1.0', source: 'local' },
   );
   assert.equal(
@@ -580,12 +580,12 @@ test('PluginRegistry：远程签名强制档 / remove / sanitizeName', async () 
   assert.equal(existsSync(join(pluginsDir, 'remote-unsigned', 'index.js')), true);
 
   const requiredRegistry = registryOfManifest(manifestOf('remote-unsigned-2'), 'remote');
-  await KernelEnv.withSnapshot({ OMNI_PLUGIN_REQUIRE_SIGNATURE: '1' }, async () => {
+  await KernelEnv.withSnapshot({ ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE: '1' }, async () => {
     await assert.rejects(requiredRegistry.install('remote-unsigned-2'), /未带 Ed25519 签名/u);
   });
 
   const signedRegistry = registryOfManifest(signed, 'remote');
-  await KernelEnv.withSnapshot({ OMNI_PLUGIN_REQUIRE_SIGNATURE: '1' }, async () => {
+  await KernelEnv.withSnapshot({ ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE: '1' }, async () => {
     await signedRegistry.install('remote-signed');
   });
   assert.equal(existsSync(join(pluginsDir, 'remote-signed', 'index.js')), true);
@@ -719,11 +719,11 @@ test('WorkerSpawnSpecBuilder：权限参数 / 沙箱包装 / 最小环境', () =
       '--plugin-worker',
     ]);
     assert.equal(spec.verbatim, false);
-    assert.equal(spec.env['OMNI_PLUGIN_NAME'], 'demo');
-    assert.equal(spec.env['OMNI_PLUGIN_WORKER_SESSION'], 'session-1');
-    assert.equal(spec.env['OMNI_PLUGIN_ENTRY'], base.entryPath);
+    assert.equal(spec.env['ATTESTKERN_PLUGIN_NAME'], 'demo');
+    assert.equal(spec.env['ATTESTKERN_PLUGIN_WORKER_SESSION'], 'session-1');
+    assert.equal(spec.env['ATTESTKERN_PLUGIN_ENTRY'], base.entryPath);
   });
-  KernelEnv.withSnapshot({ OMNI_PLUGIN_WORKER_PERMISSION: '0' }, () => {
+  KernelEnv.withSnapshot({ ATTESTKERN_PLUGIN_WORKER_PERMISSION: '0' }, () => {
     const spec = WorkerSpawnSpecBuilder.build(base);
     assert.deepEqual(spec.args, [base.workerEntry, '--plugin-worker']);
   });

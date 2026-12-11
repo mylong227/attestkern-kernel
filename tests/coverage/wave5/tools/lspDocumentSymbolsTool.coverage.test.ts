@@ -15,7 +15,7 @@ import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-q-lsp-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-q-lsp-'));
   roots.push(root);
   return root;
 };

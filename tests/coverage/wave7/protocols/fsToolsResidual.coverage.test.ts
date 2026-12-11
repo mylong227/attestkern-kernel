@@ -1,7 +1,7 @@
 /**
  * wave7 / cov-x：默认文件工具边角（PathSuggestion 缓存/读目录失败、PatchApplier 越界行比较）。
  *
- * 全部在 `omni-cov-x-` 临时目录内进行；不注入外部进程、不访问网络。
+ * 全部在 `attestkern-cov-x-` 临时目录内进行；不注入外部进程、不访问网络。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ test('PathSuggestion：缓存到上限后按插入序淘汰最旧根（有界内
   const roots: string[] = [];
   try {
     for (let index = 0; index < 9; index += 1) {
-      const root = mkdtempSync(join(tmpdir(), `omni-cov-x-ps-${String(index)}-`));
+      const root = mkdtempSync(join(tmpdir(), `attestkern-cov-x-ps-${String(index)}-`));
       roots.push(root);
       writeFileSync(join(root, `file-${String(index)}.ts`), 'export const x = 1;\n');
       assert.deepEqual(PathSuggestion.suggest(root, `file-${String(index)}.ts`, 'file'), [
@@ -30,7 +30,7 @@ test('PathSuggestion：缓存到上限后按插入序淘汰最旧根（有界内
 });
 
 test('PathSuggestion：工作区根不可读时返回空候选（不抛出）', () => {
-  const absent = join(tmpdir(), 'omni-cov-x-ps-absent-root');
+  const absent = join(tmpdir(), 'attestkern-cov-x-ps-absent-root');
   assert.deepEqual(PathSuggestion.suggest(absent, 'missing.ts', 'file'), []);
 });
 

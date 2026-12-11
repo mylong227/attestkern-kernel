@@ -64,7 +64,7 @@ const protocolOf = (options: {
 
 /** 每个用例一个临时根目录，用完清理。 */
 const withRoot = async (run: (root: string) => Promise<void>): Promise<void> => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-d-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
   try {
     await run(root);
   } finally {

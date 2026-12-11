@@ -354,10 +354,10 @@ describe('McpGateway 桥接与调用', () => {
     structuredGateway.close();
   });
 
-  test('构造期环境白名单：OMNI_MCP_ALLOWLIST 生效，空值视为全部允许', async () => {
-    const previous = process.env['OMNI_MCP_ALLOWLIST'];
+  test('构造期环境白名单：ATTESTKERN_MCP_ALLOWLIST 生效，空值视为全部允许', async () => {
+    const previous = process.env['ATTESTKERN_MCP_ALLOWLIST'];
     try {
-      process.env['OMNI_MCP_ALLOWLIST'] = 'srv';
+      process.env['ATTESTKERN_MCP_ALLOWLIST'] = 'srv';
       const connector = new FakeConnector();
       const registry = new FakeRegistry();
       const allowed = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
@@ -369,7 +369,7 @@ describe('McpGateway 桥接与调用', () => {
         servers: [serverOf('other')],
       });
       assert.match((await blocked.connectAll())[0]?.error ?? '', /白名单/u);
-      process.env['OMNI_MCP_ALLOWLIST'] = '   ';
+      process.env['ATTESTKERN_MCP_ALLOWLIST'] = '   ';
       const empty = new McpGateway({
         registry: new FakeRegistry(),
         context,
@@ -378,8 +378,8 @@ describe('McpGateway 桥接与调用', () => {
       });
       assert.deepEqual((await empty.connectAll())[0]?.tools, ['other__echo', 'other__calc']);
     } finally {
-      if (previous === undefined) delete process.env['OMNI_MCP_ALLOWLIST'];
-      else process.env['OMNI_MCP_ALLOWLIST'] = previous;
+      if (previous === undefined) delete process.env['ATTESTKERN_MCP_ALLOWLIST'];
+      else process.env['ATTESTKERN_MCP_ALLOWLIST'] = previous;
     }
   });
 });

@@ -1,5 +1,5 @@
 /**
- * 工作台接入子路径（`@omniharness/kernel/workbench`，m6-workbench-bridge）。
+ * 工作台接入子路径（`@attestkern/kernel/workbench`，m6-workbench-bridge）。
  *
  * UI 只做呈现所需的全部内核侧设施：
  *  - `WorkbenchServer`：SSE 事件直播（`Last-Event-ID`=seq 断线续传）+ 状态投影端点 +

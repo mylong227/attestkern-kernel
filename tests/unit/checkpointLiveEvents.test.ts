@@ -26,7 +26,7 @@ import type { StoragePort } from '../../src/contracts/ports/memory/storage.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 import type { StepRunner } from '../../src/kernel/core/stepRunner.ts';
 
-const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-checkpoint-'));
+const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-checkpoint-'));
 
 /** 记账存储：记录每个被 save 的 sessionId（含 `checkpoint:*` 合成键）。 */
 class SpyStorage implements StoragePort {

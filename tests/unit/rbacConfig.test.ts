@@ -36,8 +36,8 @@ import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
  * @returns 构建结果
  */
 const buildWith = (rbac: unknown): ReturnType<typeof ConfigFactory.build> => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-rbac-'));
-  const path = join(dir, 'omniharness.json');
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-rbac-'));
+  const path = join(dir, 'attestkern.json');
   writeFileSync(path, JSON.stringify({ rbac }), 'utf8');
   // 走真实入口：validateConfig 是文件配置的严格校验闸门（未知键/类型不符都在此拦下）。
   ConfigError.validateConfig(JSON.parse(JSON.stringify({ rbac })) as FileConfig);

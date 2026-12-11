@@ -27,7 +27,7 @@ let dir = '';
 let file = '';
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'omni-cov-c-tokens-'));
+  dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-c-tokens-'));
   file = join(dir, 'mcp-tokens.json');
 });
 
@@ -35,7 +35,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-test('defaultPath 落在 OmniHome 下', () => {
+test('defaultPath 落在 AttestHome 下', () => {
   assert.match(McpAuthTokenStore.defaultPath(), /mcp-tokens\.json$/u);
 });
 

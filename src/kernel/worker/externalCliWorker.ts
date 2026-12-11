@@ -1,6 +1,6 @@
 import { CliWorker } from './cliWorker.ts';
 import type { ExternalCliWorkerSpec } from "./externalCliWorker/externalCliWorkerSpec.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { ExternalCliWorkerSpec } from "./externalCliWorker/externalCliWorkerSpec.ts";
 
 /**
@@ -22,16 +22,16 @@ export class ExternalCliWorker {
   public static parse(spec: string): ExternalCliWorkerSpec {
     const at = spec.indexOf('=');
     if (at <= 0) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `--worker-external 需要 NAME=COMMAND 形式，收到：${spec}`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `--worker-external 需要 NAME=COMMAND 形式，收到：${spec}`);
     }
     const name = spec.slice(0, at).trim();
     if (!ExternalCliWorker.NAME_PATTERN.test(name)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `--worker-external 名字只能含字母/数字/下划线/连字符：${name}`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `--worker-external 名字只能含字母/数字/下划线/连字符：${name}`);
     }
     const tokens = ExternalCliWorker.tokenize(spec.slice(at + 1));
     const command = tokens[0];
     if (command === undefined || command === '') {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `--worker-external 的命令不能为空：${spec}`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `--worker-external 的命令不能为空：${spec}`);
     }
     return { name, command, args: tokens.slice(1) };
   }
@@ -112,7 +112,7 @@ export class ExternalCliWorker {
       hasToken = true;
     }
     if (quote !== undefined) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `--worker-external 命令行的引号未闭合：${input}`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `--worker-external 命令行的引号未闭合：${input}`);
     }
     if (hasToken) out.push(current);
     return out;

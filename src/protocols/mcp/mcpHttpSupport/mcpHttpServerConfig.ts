@@ -17,7 +17,7 @@ export interface McpHttpServerConfig {
   /**
    * Bearer 令牌（2026-10-27 审计收口）：非空时**所有**请求都要求
    * `Authorization: Bearer <token>`（或 `?token=`）；非回环绑定必须配令牌。
-   * 缺省由构造方回落 `OMNI_SERVE_TOKEN` 环境变量。
+   * 缺省由构造方回落 `ATTESTKERN_SERVE_TOKEN` 环境变量。
    */
   readonly token?: string | undefined;
 }

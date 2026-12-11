@@ -147,7 +147,7 @@ test('close：并发调用时只关闭一次；关闭后可继续使用注入执
 });
 
 test('run：env=cdp 时直接走 CDP 工厂，不建 Playwright 执行体', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', 'cdp');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', 'cdp');
   const cdp = new FakeActionPort();
   const playwright = new FakeActionPort();
   let playwrightBuilt = 0;
@@ -168,7 +168,7 @@ test('run：env=cdp 时直接走 CDP 工厂，不建 Playwright 执行体', asyn
 });
 
 test('run：Playwright 启动失败回退 CDP，并记住降级不再撞 Playwright', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', '');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', '');
   const playwright = new FakeActionPort();
   playwright.error = new Error('launch-crashed');
   const cdp = new FakeActionPort();
@@ -196,7 +196,7 @@ test('run：Playwright 启动失败回退 CDP，并记住降级不再撞 Playwri
 });
 
 test('run：回退后的 CDP 也失败时向上抛出并收口为失败', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', '');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', '');
   const playwright = new FakeActionPort();
   playwright.error = new Error('launch-crashed');
   const cdp = new FakeActionPort();
@@ -213,7 +213,7 @@ test('run：回退后的 CDP 也失败时向上抛出并收口为失败', async 
 });
 
 test('run：注入执行体抛错时不回退（调用方明确指定引擎）', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', '');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', '');
   const session = new FakeActionPort();
   session.error = new Error('injected-boom');
   const cdp = new FakeActionPort();
@@ -229,7 +229,7 @@ test('run：注入执行体抛错时不回退（调用方明确指定引擎）',
 });
 
 test('cdpPort：缺省 BrowserSession 按 limits/ssrf 构造（env=cdp）', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', 'cdp');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', 'cdp');
   const act = vi.spyOn(BrowserSession.prototype, 'act').mockRejectedValue(new Error('cdp-unavailable'));
   vi.spyOn(BrowserSession.prototype, 'close').mockResolvedValue(undefined);
   const tool = new BrowserActTool({
@@ -244,7 +244,7 @@ test('cdpPort：缺省 BrowserSession 按 limits/ssrf 构造（env=cdp）', asyn
 });
 
 test('cdpPort：无 limits/ssrf 时按空选项构造 BrowserSession（env=cdp）', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', 'cdp');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', 'cdp');
   const act = vi.spyOn(BrowserSession.prototype, 'act').mockRejectedValue(new Error('cdp-empty'));
   vi.spyOn(BrowserSession.prototype, 'close').mockResolvedValue(undefined);
   const tool = new BrowserActTool({});
@@ -256,7 +256,7 @@ test('cdpPort：无 limits/ssrf 时按空选项构造 BrowserSession（env=cdp�
 });
 
 test('actionPort：缺省 Playwright 执行体按 limits/ssrf 构造，启动失败回退 CDP', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', '');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', '');
   const playwrightAct = vi
     .spyOn(PlaywrightBrowserSession.prototype, 'act')
     .mockRejectedValue(new Error('launch-crashed'));
@@ -277,7 +277,7 @@ test('actionPort：缺省 Playwright 执行体按 limits/ssrf 构造，启动失
 });
 
 test('actionPort：无 limits/ssrf 时按空选项构造 Playwright，失败再由缺省 CDP 构造', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', '');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', '');
   const playwrightAct = vi
     .spyOn(PlaywrightBrowserSession.prototype, 'act')
     .mockRejectedValue(new Error('launch-crashed'));
@@ -366,7 +366,7 @@ test('空闲关闭：执行体关闭失败被记录而不产生未处理拒绝',
 });
 
 test('close：同时关闭 Playwright 与 CDP 执行体', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', '');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', '');
   const playwright = new FakeActionPort();
   playwright.error = new Error('launch-crashed');
   const cdp = new FakeActionPort();

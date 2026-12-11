@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { KernelEnv } from '../config/kernelEnv.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * Windows DPAPI 加解密封装（2026-10-21）。
@@ -127,7 +127,7 @@ export class Dpapi {
    */
   private static run(script: string, input: string): string {
     if (!Dpapi.available()) {
-      throw new OmniError(ErrorCode.NOT_SUPPORTED, `DPAPI 仅在 Windows 可用`);
+      throw new AttestError(ErrorCode.NOT_SUPPORTED, `DPAPI 仅在 Windows 可用`);
     }
     const source = KernelEnv.current();
     // Windows 环境变量名大小写不敏感：进程里实际键名可能是 `PSMODULEPATH`。
@@ -150,10 +150,10 @@ export class Dpapi {
       },
     );
     if (result.error !== undefined) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `DPAPI PowerShell 启动失败: ${String(result.error.message)}`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `DPAPI PowerShell 启动失败: ${String(result.error.message)}`);
     }
     if (result.status !== 0) {
-      throw new OmniError(ErrorCode.NOT_SUPPORTED, 
+      throw new AttestError(ErrorCode.NOT_SUPPORTED, 
         `DPAPI PowerShell 退出码 ${String(result.status)}${String(result.stderr ? `: ${result.stderr.trim()}` : '')}`,
       );
     }

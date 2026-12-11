@@ -1,5 +1,5 @@
 /**
- * 可选适配器语义桶（`@omniharness/kernel/adapters`）。
+ * 可选适配器语义桶（`@attestkern/kernel/adapters`）。
  *
  * 仅再导出公开的 adapters 模块，内部实现细节不构成承诺。
  */

@@ -14,7 +14,7 @@
  *  - `POST /api/audit/verify`             审计包离线复核（body: `{pack, trustStore?}` → `AuditPackVerdict`）。
  *
  * 鉴权：复用 `ServerAuthGuard`（Bearer / `?token=` / cookie——**EventSource 无法设头，
- * 浏览器 SSE 用 `?token=`**；令牌缺省回落 `OMNI_SERVE_TOKEN`）；非回环绑定必须配令牌。
+ * 浏览器 SSE 用 `?token=`**；令牌缺省回落 `ATTESTKERN_SERVE_TOKEN`）；非回环绑定必须配令牌。
  * CORS：默认回环 origin 回显（同 MCP 服务端口径，`corsOrigin: 'loopback'`），可显式配
  * 精确 origin 或 `'*'`；OPTIONS 预检免鉴权（浏览器预检不带凭据），实际请求仍全量鉴权。
  * 加固：`close()` 先优雅结束全部活跃 SSE 再关 socket（node:http 的 close 会等连接，
@@ -41,7 +41,7 @@ export type { WorkbenchServerOptions } from "./workbenchServer/workbenchServerOp
 
 import { HttpError } from "./workbenchServer/httpError.ts";
 import type { WorkbenchListenAddress } from "./workbenchServer/workbenchListenAddress.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 const HEARTBEAT_MS = 15_000;
 const BODY_LIMIT_BYTES = 1_048_576;
@@ -117,7 +117,7 @@ export class WorkbenchServer {
   public async listen(): Promise<WorkbenchListenAddress> {
     ServerAuthGuard.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
     if (!ServerAuthGuard.isLoopback(this.host) && this.authorizeSession === undefined) {
-      throw new OmniError(ErrorCode.NOT_CONFIGURED, '非回环工作台需要配置 authorizeSession');
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, '非回环工作台需要配置 authorizeSession');
     }
     // 端口 0：先取一个 Fetch 可连接的临时端口（避免落到 6000 等坏端口，浏览器 SSE 连不上）。
     const port = this.requestedPort === 0 ? await SafePort.acquire(this.host) : this.requestedPort;
@@ -221,7 +221,7 @@ export class WorkbenchServer {
         return;
       }
       if (path === '/health') {
-        this.json(response, 200, { ok: true, service: 'omniharness-workbench' });
+        this.json(response, 200, { ok: true, service: 'attestkern-workbench' });
         return;
       }
       if (!this.guard.verify(request, ServerAuthGuard.isLoopback(this.host))) {

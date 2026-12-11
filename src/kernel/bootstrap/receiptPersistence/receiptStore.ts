@@ -8,7 +8,7 @@ import { DurableJsonlAppender } from "../../util/durableJsonlAppender.ts";
 import type { ReceiptPaths } from "../receiptPersistence/receiptPaths.ts";
 import type { ReceiptPersistOptions } from "../receiptPersistence/receiptPersistOptions.ts";
 import { DEFAULT_DIR } from "./receiptPersistenceValues.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 export class ReceiptStore {
   // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
@@ -84,19 +84,19 @@ export class ReceiptStore {
         try {
           parsed = JSON.parse(line);
         } catch (error) {
-          throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+          throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
             `回执存档损坏: ${String(path)} 第 ${String(lineNo)} 行不是合法 JSON（${String(ErrorMessage.of(error))}）——` +
               `审计链拒绝跳过坏行`,
           );
         }
         if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-          throw new OmniError(ErrorCode.STORAGE_CORRUPT, `回执存档损坏: ${String(path)} 第 ${String(lineNo)} 行不是回执对象`);
+          throw new AttestError(ErrorCode.STORAGE_CORRUPT, `回执存档损坏: ${String(path)} 第 ${String(lineNo)} 行不是回执对象`);
         }
         onReceipt(parsed as ActionReceipt);
       });
     } catch (error) {
       if (error instanceof Error && error.message.includes(path)) throw error;
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
         `读取回执存档失败: ${String(path)}（${String(ErrorMessage.of(error))}）`,
       );
     }
@@ -142,12 +142,12 @@ export class ReceiptStore {
     pem = readFileSync(path, 'utf8');
   } catch (error) {
     if (ReceiptStore.isNotFound(error)) return undefined;
-    throw new OmniError(ErrorCode.INTERNAL_ERROR, `读取回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
+    throw new AttestError(ErrorCode.INTERNAL_ERROR, `读取回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
   }
   try {
     return createPrivateKey(pem);
   } catch (error) {
-    throw new OmniError(ErrorCode.INTERNAL_ERROR, `回执签名密钥不可解析: ${String(path)}（${String(ErrorMessage.of(error))}）`);
+    throw new AttestError(ErrorCode.INTERNAL_ERROR, `回执签名密钥不可解析: ${String(path)}（${String(ErrorMessage.of(error))}）`);
   }
   }
 
@@ -173,7 +173,7 @@ export class ReceiptStore {
       if (existing === undefined) throw error;
       return existing;
     }
-    throw new OmniError(ErrorCode.INTERNAL_ERROR, `写入回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
+    throw new AttestError(ErrorCode.INTERNAL_ERROR, `写入回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
   }
   // 平台：chmod 在 Windows 上语义有限，失败吞掉；CI 无法构造该失败
   /* v8 ignore start */

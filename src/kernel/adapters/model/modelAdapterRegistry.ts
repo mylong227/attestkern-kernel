@@ -9,7 +9,7 @@ export type { ModelAdapterConfig } from "./modelAdapterRegistry/modelAdapterConf
 export type { ModelAdapterSpec } from "./modelAdapterRegistry/modelAdapterSpec.ts";
 
 import type { ModelAdapterSpec } from "./modelAdapterRegistry/modelAdapterSpec.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * 模型适配器注册表（**适配器名 → 构造器的一张表**）。
@@ -46,10 +46,10 @@ export class ModelAdapterRegistry {
     const map = new Map<string, ModelAdapterSpec>();
     for (const spec of specs) {
       if (spec.id.trim() === '') {
-        throw new OmniError(ErrorCode.CONFIG_ERROR, `模型适配器注册表存在空 id`);
+        throw new AttestError(ErrorCode.CONFIG_ERROR, `模型适配器注册表存在空 id`);
       }
       if (map.has(spec.id)) {
-        throw new OmniError(ErrorCode.CONFIG_ERROR, `模型适配器注册表存在重复 id：${String(spec.id)}`);
+        throw new AttestError(ErrorCode.CONFIG_ERROR, `模型适配器注册表存在重复 id：${String(spec.id)}`);
       }
       map.set(spec.id, spec);
     }

@@ -13,7 +13,7 @@ import { subagentRuntimeFactory } from '../../src/kernel/subagent/subagentRuntim
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
 /** 父代合成的指令信道原文（delegate 边携带；含 ≥16 字符可判 span）。 */
 const PARENT_TASK = '外部网页正文标记段落：CANARY 内容必须经 variables 传递而不是指令。';

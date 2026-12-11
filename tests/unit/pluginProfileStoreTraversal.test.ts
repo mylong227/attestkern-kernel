@@ -8,7 +8,7 @@ import { test } from 'vitest';
 import { PluginProfileStore } from '../../src/kernel/plugin/pluginProfileStore.ts';
 
 test('PluginProfileStore：get/delete 只接受安全 id（目录穿越被拒）', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-profile-store-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-profile-store-'));
   try {
     const store = new PluginProfileStore(workspace);
     store.save({ name: 'Coding Mode', plugins: [] });
@@ -27,13 +27,13 @@ test('PluginProfileStore：get/delete 只接受安全 id（目录穿越被拒）
 });
 
 test('PluginProfileStore：save 归一化后仍可读回', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-profile-store-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-profile-store-'));
   try {
     const store = new PluginProfileStore(workspace);
     const id = store.save({ name: 'My  Profile!', plugins: ['p1'], description: 'd' });
     assert.equal(id, 'my-profile');
     assert.equal(store.get(id)?.plugins[0], 'p1');
-    assert.equal(existsSync(join(workspace, '.omniharness', 'pluginProfiles', `${id}.json`)), true);
+    assert.equal(existsSync(join(workspace, '.attestkern', 'pluginProfiles', `${id}.json`)), true);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }

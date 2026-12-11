@@ -1,5 +1,5 @@
 import { KernelEnv } from '../../../config/kernelEnv.ts';
-import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 /**
  * shell 调用形态的唯一来源：`shell` 工具与后台作业注册表**共用**同一套
  * 「用哪个解释器、怎么把命令文本传进去」的判定，避免两份实现各自漂移。
@@ -106,7 +106,7 @@ export class ShellInvocation {
     shell: string = ShellInvocation.path(),
   ): { bin: string; args: string[] } {
     if (platform === 'win32') {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
         `PTY（tty）在当前平台不可用：Windows 原生无 pseudo-terminal，需 node-pty / conpty；` +
           `请改用非交互命令（或在该命令前加 \`winpty\`）；` +
           `若父进程本身跑在真终端里，交互式 TUI 请改用 shell_interactive（以 stdio: inherit 继承该终端）`,

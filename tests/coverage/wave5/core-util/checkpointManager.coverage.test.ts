@@ -10,7 +10,7 @@
  * - 文件快照保留策略：个数上限、字节上限、「至少留最新一个」、无快照条目跳过、
  *   文件缺失（stat 失败）与删除失败（目录占位）两条容错分支。
  *
- * 全部夹具走 `MemoryStorage` + 以 `omni-cov-r-` 前缀的临时 stateDir，不碰真实 home。
+ * 全部夹具走 `MemoryStorage` + 以 `attestkern-cov-r-` 前缀的临时 stateDir，不碰真实 home。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -27,7 +27,7 @@ const roots: string[] = [];
 
 /** 建一个临时 stateDir。 */
 const stateDirOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-r-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-r-'));
   roots.push(root);
   return root;
 };
@@ -190,7 +190,7 @@ test('prune：总字节超预算 ⇒ 至少保留最新一个', async () => {
   const storage = new MemoryStorage();
   const manager = new CheckpointManager(storage, {
     stateDir: stateDirOf(),
-    workspaceRoot: 'C:\\omni-cov-r-ws',
+    workspaceRoot: 'C:\\attestkern-cov-r-ws',
     snapshotter: snapshotterOf(),
     maxFileSnapshots: 10,
     maxFileSnapshotBytes: 1,
@@ -223,7 +223,7 @@ test('prune：快照文件缺失（stat 失败）按 0 字节计入，不阻断�
   const stateDir = stateDirOf();
   const manager = new CheckpointManager(storage, {
     stateDir,
-    workspaceRoot: 'C:\\omni-cov-r-ws',
+    workspaceRoot: 'C:\\attestkern-cov-r-ws',
     snapshotter: snapshotterOf(),
     maxFileSnapshots: 2,
   });
@@ -240,7 +240,7 @@ test('prune：删除快照文件失败只告警并保留索引（不静默丢历
   const stateDir = stateDirOf();
   const manager = new CheckpointManager(storage, {
     stateDir,
-    workspaceRoot: 'C:\\omni-cov-r-ws',
+    workspaceRoot: 'C:\\attestkern-cov-r-ws',
     snapshotter: snapshotterOf(),
     maxFileSnapshots: 1,
   });
@@ -265,7 +265,7 @@ test('snapshot：文件快照写入失败 ⇒ 降级为纯事件检查点（不�
   };
   const manager = new CheckpointManager(storage, {
     stateDir,
-    workspaceRoot: 'C:\\omni-cov-r-ws',
+    workspaceRoot: 'C:\\attestkern-cov-r-ws',
     snapshotter: failing,
   });
   const meta = await manager.snapshot('s', 'cp');

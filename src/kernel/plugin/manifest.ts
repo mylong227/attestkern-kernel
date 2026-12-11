@@ -1,6 +1,6 @@
 import type { PluginManifest } from '../../contracts/ports/plugin/pluginManifest.ts';
 import { DANGEROUS_PERMISSIONS,Permission,type PluginPermission } from './permission.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * Manifest —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -15,7 +15,7 @@ export class Manifest {
     const perms: PluginPermission[] = [];
     for (const raw of manifest.permissions ?? []) {
       if (!Permission.isPluginPermission(raw)) {
-        throw new OmniError(ErrorCode.CONFIG_ERROR, 
+        throw new AttestError(ErrorCode.CONFIG_ERROR, 
           `插件 "${String(manifest.name)}" 声明了未知权限: ${String(raw)}（合法项见 ALL_PERMISSIONS）`,
         );
       }
@@ -49,7 +49,7 @@ export class Manifest {
 
 /**
  * @beta
- * 插件清单（omni.plugin.json）。
+ * 插件清单（attestkern.plugin.json）。
  *
  * 吸收本实现的插件元数据思想，但字段自研、不引入第三方运行时依赖。
  * 清单声明的权限必须在 `ALL_PERMISSIONS` 白名单内，否则安装/加载阶段 fail-closed 拒绝。

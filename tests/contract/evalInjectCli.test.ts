@@ -74,7 +74,7 @@ const runCliAsync = async (
 };
 
 test('eval:inject mock 档：四组落盘 + modelCalls 证明改写/精排被调用', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-eval-inject-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-eval-inject-'));
   try {
     const outPath = join(dir, 'receipt.json');
     const result = runCli(['--cases', '4', '--out', outPath]);
@@ -84,7 +84,7 @@ test('eval:inject mock 档：四组落盘 + modelCalls 证明改写/精排被调
       meta: { runMode: string; cases: number; model: string };
       rows: { mode: string; recallAtK: number; mrr: number; modelCalls: number }[];
     };
-    assert.equal(receipt.schema, 'omni-eval-inject/v1');
+    assert.equal(receipt.schema, 'attestkern-eval-inject/v1');
     assert.equal(receipt.meta.runMode, 'mock');
     assert.equal(receipt.meta.cases, 4);
     assert.deepEqual(
@@ -109,7 +109,7 @@ test('eval:inject mock 档：四组落盘 + modelCalls 证明改写/精排被调
 
 test('eval:inject 真实档：本地 OpenAI 兼容端点可跑通（runMode=real + 调用计数）', async () => {
   const fake = await FakeOpenAiServer.start();
-  const dir = mkdtempSync(join(tmpdir(), 'omni-eval-inject-real-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-eval-inject-real-'));
   try {
     const outPath = join(dir, 'real.json');
     const result = await runCliAsync([

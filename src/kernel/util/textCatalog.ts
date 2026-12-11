@@ -16,7 +16,7 @@
 import { builtinDefaults } from './builtinDefaults.ts';
 import { BootstrapTexts } from './bootstrapTexts.ts';
 import type { ShapeCheck } from './shapeGuard.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 文案目录：无状态（仅进程内缓存），纯静态。 */
 export class TextCatalog {
@@ -43,7 +43,7 @@ export class TextCatalog {
     }
     const raw = builtinDefaults.json(name);
     if (!shape(raw)) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
         BootstrapTexts.get('textCatalog.shapeMismatch', { name, hint }),
       );
     }

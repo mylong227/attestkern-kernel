@@ -12,7 +12,7 @@ import { test } from 'vitest';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Agent, API_VERSION, AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
 test('公开入口可独立完成一次 headless 回合', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-public-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-public-'));
   try {
     const config = ConfigFactory.build({
       workspaceRoot,

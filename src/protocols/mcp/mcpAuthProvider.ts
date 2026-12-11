@@ -16,7 +16,7 @@ import { McpAuthTokenStore } from './mcpAuthTokenStore.ts';
 import { McpSecretGuard } from './mcpSecretGuard.ts';
 import { log } from '../../kernel/protocolsSupport.ts';
 import { ENV, KernelEnv } from '../../kernel/protocolsSupport.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 认证头缺失时抛出的可行动错误前缀。 */
 export const MCP_AUTH_UNAVAILABLE = 'MCP_AUTH_UNAVAILABLE';
@@ -46,9 +46,9 @@ export class McpAuthProvider {
     }
     const token = await McpAuthProvider.tokenOf(server, env, now, fetchImpl);
     if (token === undefined) {
-      throw new OmniError(ErrorCode.NOT_CONFIGURED, 
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, 
         `${String(MCP_AUTH_UNAVAILABLE)}: 服务器 "${String(server.name)}" 配置了 ${String(server.auth.type)} 认证，但没有可用令牌；` +
-          `请设置 token/tokenEnv、先跑 \`omniharness mcp auth\`，或为 oauth 提供 tokenEndpoint + clientId + clientSecretEnv`,
+          `请设置 token/tokenEnv、先跑 \`attestkern mcp auth\`，或为 oauth 提供 tokenEndpoint + clientId + clientSecretEnv`,
       );
     }
     for (const key of Object.keys(headers)) {
@@ -91,7 +91,7 @@ export class McpAuthProvider {
       signal: AbortSignal.timeout(OAuthEndpointGuard.DISCOVERY_TIMEOUT_MS),
     });
     if (!response.ok) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `MCP 资源元数据发现失败: HTTP ${String(response.status)}`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `MCP 资源元数据发现失败: HTTP ${String(response.status)}`);
     }
     const text = await response.text();
     OAuthEndpointGuard.assertBodyWithinLimit(text, `MCP 资源元数据`);
@@ -99,10 +99,10 @@ export class McpAuthProvider {
     try {
       raw = JSON.parse(text) as unknown;
     } catch {
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `MCP 资源元数据必须是 JSON 对象`);
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, `MCP 资源元数据必须是 JSON 对象`);
     }
     if (typeof raw !== 'object' || raw === null) {
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `MCP 资源元数据必须是 JSON 对象`);
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, `MCP 资源元数据必须是 JSON 对象`);
     }
     const record = raw as Record<string, unknown>;
     const resource = record['resource'];
@@ -112,13 +112,13 @@ export class McpAuthProvider {
       !Array.isArray(servers) ||
       servers.some((entry) => typeof entry !== 'string')
     ) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `MCP 资源元数据缺少 resource / authorization_servers`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `MCP 资源元数据缺少 resource / authorization_servers`);
     }
     // RFC 9728 §3.3：resource 必须与构造元数据 URL 的标识**逐字相同**。
     // 不做 URL 规范化比较——`https://MCP.EXAMPLE:443/mcp` 与 `https://mcp.example/mcp`
     // 规范化后相等，但它们是不同的标识符；接受其一就会放过冒名/跨租户元数据。
     if (resource !== resourceUrl) {
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, 
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
         `MCP 资源元数据 resource 不匹配（期望 ${String(resourceUrl)}，实际 ${String(resource)}）；按 RFC 9728 §3.3 拒绝使用`,
       );
     }

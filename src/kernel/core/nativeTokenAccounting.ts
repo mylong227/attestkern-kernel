@@ -10,7 +10,7 @@ import { KernelEnv } from '../config/kernelEnv.ts';/**
  *
  * 于是默认值必须翻回 TS，而"什么时候还值得走原生"这件事需要一个**显式**开关：
  *  - 配置 `nativeTokenAccounting: true`（本仓配置链已透传，含 `audit:config-wiring` 覆盖）；
- *  - 或环境变量 `OMNI_NATIVE_TOKEN_ACCOUNTING=1`（逃生口 / 单次实验用，不必改配置）。
+ *  - 或环境变量 `ATTESTKERN_NATIVE_TOKEN_ACCOUNTING=1`（逃生口 / 单次实验用，不必改配置）。
  *
  * ## 为什么翻转默认是安全的
  *
@@ -19,7 +19,7 @@ import { KernelEnv } from '../config/kernelEnv.ts';/**
  */
 export class NativeTokenAccounting {
   /** 环境变量名（显式开启原生记账的逃生口）。 */
-  public static readonly ENV_FLAG = 'OMNI_NATIVE_TOKEN_ACCOUNTING';
+  public static readonly ENV_FLAG = 'ATTESTKERN_NATIVE_TOKEN_ACCOUNTING';
 
   /**
    * 是否启用原生 token 记账（配置优先，其次环境变量；两者皆无 ⇒ false ＝ 走 TS）。

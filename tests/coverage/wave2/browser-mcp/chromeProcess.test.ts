@@ -120,7 +120,7 @@ import { ProcessTreeKiller } from '../../../../src/kernel/adapters/tool/shell/pr
 const roots: string[] = [];
 
 const tempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-f-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-f-'));
   roots.push(dir);
   return dir;
 };

@@ -15,7 +15,7 @@ import type { PtyReport } from '../../../../src/kernel/adapters/tool/shell/ptyCa
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-q-pty-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-q-pty-'));
   roots.push(root);
   return root;
 };

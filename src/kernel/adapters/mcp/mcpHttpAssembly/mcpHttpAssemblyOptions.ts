@@ -1,4 +1,4 @@
-import type { OmniHarnessRuntime } from "../../../../contracts/ports/composition/omniHarnessRuntime.ts";
+import type { AttestRuntime } from "../../../../contracts/ports/composition/attestRuntime.ts";
 import type { McpCtaPort } from "../../../../contracts/ports/mcp/mcpCtaPort.ts";
 import type { McpInputRequiredPort } from "../../../../contracts/ports/mcp/mcpInputRequiredPort.ts";
 import type { McpTaskPort } from "../../../../contracts/ports/mcp/mcpTaskPort.ts";
@@ -14,7 +14,7 @@ export interface McpHttpAssemblyOptions {
   /** 工作区根（runtime 无此字段——由配置传入，工具沙箱与文件域依赖它）。 */
   readonly workspaceRoot: string;
   /** 工具面覆盖（缺省用 runtime 的 tools——注入后的工具端口）。 */
-  readonly tools?: OmniHarnessRuntime['tools'] | undefined;
+  readonly tools?: AttestRuntime['tools'] | undefined;
   /**
    * MRTR live handler（`ask_user` / 审批 / 组合器）。缺省 undefined = 不装配，
    * 服务端保持「不产生 input_required」的旧行为（显式接线才启用，不静默改语义）。

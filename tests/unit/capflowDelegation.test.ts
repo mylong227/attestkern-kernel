@@ -21,9 +21,9 @@ import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/p
 import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
-const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-capflow-deleg-'));
+const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-capflow-deleg-'));
 
 test('m100-capflow-delegation: 装配点单点构造——capflow 配置 ⇒ config.capflowAssessor 在位；off/未配置 ⇒ undefined', () => {
   const base = {
@@ -120,7 +120,7 @@ const stubTools = (): ToolPort => ({
 });
 
 const writeDenyPolicy = async (): Promise<string> => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-deleg-policy-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-deleg-policy-'));
   const path = join(dir, 'policy.json');
   await writeFile(
     path,

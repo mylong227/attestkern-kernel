@@ -45,7 +45,7 @@ describe('EgressProxy', () => {
     new Promise((resolve, reject) => {
       const socket = connect({ host: '127.0.0.1', port }, () => {
         const token = proxies.find((opened) => opened.port === port)!.token;
-        socket.write(payload.replace('\r\n', `\r\nProxy-Authorization: Basic ${Buffer.from(`omniharness:${token}`).toString('base64')}\r\n`));
+        socket.write(payload.replace('\r\n', `\r\nProxy-Authorization: Basic ${Buffer.from(`attestkern:${token}`).toString('base64')}\r\n`));
       });
       let buffer = '';
       socket.on('data', (chunk: Buffer) => {

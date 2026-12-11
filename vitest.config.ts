@@ -9,7 +9,7 @@ import { join } from 'node:path';
  * 是「删掉 apps 后内核仍能跑」的机检证据（见 `docs/BOUNDARY.md`）。
  */
 export default defineConfig({
-  cacheDir: join(tmpdir(), '.vitest-cache-omniharness-kernel'),
+  cacheDir: join(tmpdir(), '.vitest-cache-attestkern-kernel'),
   test: {
     include: ['tests/**/*.test.ts'],
     testTimeout: 30_000,
@@ -26,7 +26,7 @@ export default defineConfig({
      * 避免浮点抖动造成假红。
      */
     coverage: {
-      reportsDirectory: join(tmpdir(), '.vitest-coverage-omniharness-kernel'),
+      reportsDirectory: join(tmpdir(), '.vitest-coverage-attestkern-kernel'),
       provider: 'v8',
       include: ['src/**/*.ts', 'src/**/*.mjs'],
       exclude: ['src/**/*.d.ts'],

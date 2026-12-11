@@ -126,7 +126,7 @@ test('inherit 分级：以解释器 -c 直通，cwd/env/signal 透传；workspac
   const tool = toolOf(executor);
   const result = await tool.handle(call({ command: 'vim file.txt' }), {
     ...context,
-    environment: { OMNI_TEST_MARKER: 'yes' },
+    environment: { ATTESTKERN_TEST_MARKER: 'yes' },
     signal: controller.signal,
   });
   assert.equal(result.ok, true, result.error);
@@ -141,7 +141,7 @@ test('inherit 分级：以解释器 -c 直通，cwd/env/signal 透传；workspac
   }
   assert.equal(run.options.cwd, process.cwd());
   assert.equal(run.options.signal, controller.signal);
-  assert.equal(run.options.env['OMNI_TEST_MARKER'], 'yes');
+  assert.equal(run.options.env['ATTESTKERN_TEST_MARKER'], 'yes');
   assert.equal(run.options.timeoutMs, ShellInteractiveTool.DEFAULT_TIMEOUT_MS);
   assert.match(String(result.output), /继承的父进程终端/);
   assert.match(String(result.output), /退出码 0/);

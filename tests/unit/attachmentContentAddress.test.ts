@@ -34,7 +34,7 @@ const firstUserFiles = (messages: readonly ModelMessage[]) => {
 
 describe('SessionAttachmentSpiller + ContextAssembler 内容寻址校验（2026-11-08 审计 P2）', () => {
   test('外置写入内容地址，水合后字节与原始 base64 一致', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-attach-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-attach-'));
     try {
       const bytes = Buffer.alloc(80 * 1024, 7);
       const data = bytes.toString('base64');
@@ -65,7 +65,7 @@ describe('SessionAttachmentSpiller + ContextAssembler 内容寻址校验（2026-
   });
 
   test('内容地址摘要不符：warn + 省略该附件（不把撕裂字节送进模型）', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-attach-bad-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-attach-bad-'));
     try {
       const bytes = Buffer.alloc(80 * 1024, 3);
       const name = AttachmentContentAddress.nameOf(bytes, '.png');
@@ -85,7 +85,7 @@ describe('SessionAttachmentSpiller + ContextAssembler 内容寻址校验（2026-
   });
 
   test('非内容地址文件名（旧存档）无从校验：保持原样水合', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-attach-legacy-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-attach-legacy-'));
     try {
       const bytes = Buffer.from('legacy-bytes');
       mkdirSync(join(dir, 'attachments'), { recursive: true });

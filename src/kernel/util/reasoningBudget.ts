@@ -14,7 +14,7 @@ export type { ReasoningEffort };
  * 推理约占输出 **59%**（鹈鹕会话约 73%）。原先 `runtime.config.reasoning` 被原样传给
  * 所有步骤与所有辅助角色（压缩/记忆/目标/guardian/reviewer），简单问答也按同一档思考。
  *
- * ## 策略（`OMNI_REASONING_POLICY=balanced`，缺省）
+ * ## 策略（`ATTESTKERN_REASONING_POLICY=balanced`，缺省）
  *
  * - **executor**：用户显式配置优先；未配置时复杂任务 `high`、简单任务 `low`；
  * - **辅助角色**：用户配置为 `none/minimal/low` 时保持，否则压到 `low`（结构化任务不需要
@@ -28,7 +28,7 @@ export type { ReasoningEffort };
  */
 export class ReasoningBudget {
   /** 环境变量名：`balanced`（缺省）/ `off`。 */
-  public static readonly ENV = 'OMNI_REASONING_POLICY';
+  public static readonly ENV = 'ATTESTKERN_REASONING_POLICY';
 
   /** 低强度档集合（辅助角色可保留的档位）。 */
   private static readonly LOW_TIERS: ReadonlySet<string> = new Set(['none', 'minimal', 'low']);

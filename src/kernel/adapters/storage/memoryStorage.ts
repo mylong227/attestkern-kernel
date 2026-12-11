@@ -1,7 +1,7 @@
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import { AsyncOperationQueue } from '../../util/concurrency/asyncOperationQueue.ts';
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 内存存储适配器：会话事件仅存于进程内（不落盘）。 */
 export class MemoryStorage implements StoragePort {
@@ -74,7 +74,7 @@ export class MemoryStorage implements StoragePort {
       this.buckets.set(sessionId, bucket);
     }
     if (bucket.length !== fromCount) {
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, 
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
         `memory 追加前置校验失败：桶内条数与声明不符（桶内=${String(bucket.length)}，声明=${String(fromCount)}）`,
       );
     }

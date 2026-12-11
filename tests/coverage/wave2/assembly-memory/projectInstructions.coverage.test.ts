@@ -2,8 +2,8 @@
  * 覆盖补测：`context/projectInstructions.ts`（常驻指令分层加载 / @import 展开 / 有界缓存）。
  *
  * 隔离纪律：不读真实 home —— 用户级 home 一律显式注入（或经 `KernelEnv.withSnapshot`
- * 注入 `OMNI_HOME`），文件读取一律走注入的假 reader；只有 `boundedReader`/`defaultReader`
- * 两处需要真实 IO 的用例落在 `omni-cov-h-` 临时根内。
+ * 注入 `ATTESTKERN_HOME`），文件读取一律走注入的假 reader；只有 `boundedReader`/`defaultReader`
+ * 两处需要真实 IO 的用例落在 `attestkern-cov-h-` 临时根内。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-h-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-h-'));
   ProjectInstructions.clearProjectInstructionsCache();
 });
 
@@ -59,17 +59,17 @@ test('homeOf：显式 > 空串回落系统用户目录', () => {
   assert.ok(fallbackOfUndefined === undefined || fallbackOfUndefined.length > 0);
 });
 
-test('userLevelCandidates：显式 home 同时给出 .omniharness 与 .claude；未给时走 OmniHome', () => {
+test('userLevelCandidates：显式 home 同时给出 .attestkern 与 .claude；未给时走 AttestHome', () => {
   const home = join(root, 'home');
   const explicit = ProjectInstructions.userLevelCandidates(home);
-  assert.ok(explicit.includes(join(home, '.omniharness', 'AGENTS.md')));
+  assert.ok(explicit.includes(join(home, '.attestkern', 'AGENTS.md')));
   assert.ok(explicit.includes(join(home, '.claude', 'CLAUDE.md')));
 
-  const omniHome = join(root, 'omni-home');
-  const derived = KernelEnv.withSnapshot({ [ENV.home]: omniHome }, () =>
+  const attestHome = join(root, 'attestkern-home');
+  const derived = KernelEnv.withSnapshot({ [ENV.home]: attestHome }, () =>
     ProjectInstructions.userLevelCandidates(undefined),
   );
-  assert.ok(derived.includes(join(omniHome, 'AGENTS.md')));
+  assert.ok(derived.includes(join(attestHome, 'AGENTS.md')));
   assert.equal(derived.some((path) => path.includes('.claude')), false, '未注入 home 时不猜 .claude');
 });
 
@@ -222,8 +222,8 @@ test('loadProjectInstructions：分层合并 + llms 段落 + override 取代 + �
   const cwd = join(workspace, 'pkg');
   const home = join(root, 'home');
   const files: Record<string, string> = {
-    [join(home, '.omniharness', 'AGENTS.md')]: 'user personal rule',
-    [join(home, '.omniharness', 'CLAUDE.md')]: 'user claude rule',
+    [join(home, '.attestkern', 'AGENTS.md')]: 'user personal rule',
+    [join(home, '.attestkern', 'CLAUDE.md')]: 'user claude rule',
     [join(workspace, 'AGENTS.md')]: 'project agents rule',
     [join(workspace, 'CLAUDE.md')]: 'project claude rule',
     [join(cwd, 'CLAUDE.local.md')]: 'cwd local rule',

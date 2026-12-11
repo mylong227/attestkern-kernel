@@ -35,7 +35,7 @@ interface EscapeFixture {
 
 /** 建夹具并在用例结束后整体删除（软链先删，避免递归删除跟随到区外）。 */
 const withEscapeFixture = async (run: (fixture: EscapeFixture) => Promise<void>): Promise<void> => {
-  const base = mkdtempSync(join(tmpdir(), 'omni-pathboundary-'));
+  const base = mkdtempSync(join(tmpdir(), 'attestkern-pathboundary-'));
   const workspace = join(base, 'proj');
   const outside = join(base, 'outside');
   mkdirSync(workspace, { recursive: true });
@@ -86,7 +86,7 @@ test('PathBoundary：Windows 大小写变体判区内（仅 win32 断言）', ()
   if (process.platform !== 'win32') {
     return;
   }
-  const workspace = join(tmpdir(), 'omni-pathboundary-case', 'proj');
+  const workspace = join(tmpdir(), 'attestkern-pathboundary-case', 'proj');
   const target = join(workspace, 'sub', 'a.txt');
   assert.equal(PathBoundary.contains(workspace.toUpperCase(), target.toUpperCase()), true);
   assert.equal(PathBoundary.contains(workspace, target.toUpperCase()), true);

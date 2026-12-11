@@ -17,7 +17,7 @@ import { Bm25MemoryIndex } from '../../../../src/kernel/adapters/retrieval/bm25M
 import { CachedToolPort } from '../../../../src/kernel/adapters/tool/cachedToolPort.ts';
 import { InjectionSnapshotAggregator } from '../../../../src/kernel/eval/injectionSnapshotAggregator.ts';
 import { ShellCommandPolicy } from '../../../../src/kernel/adapters/tool/shell/shellCommandPolicy.ts';
-import { OmniCliLocator } from '../../../../src/kernel/native/omniCliLocator.ts';
+import { AttestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
 import {
   MAX_WASM_SKILL_MODULE_BYTES,
   WasmSkillSchema,
@@ -34,7 +34,7 @@ const roots: string[] = [];
 
 /** 新建独立临时根。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-w-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-w-'));
   roots.push(root);
   return root;
 };
@@ -246,18 +246,18 @@ test('ShellCommandPolicy：allowPrograms 白名单、解析失败与命令替换
   assert.equal(audit.decide('rm x'), undefined, 'audit 只记录不拒绝');
 });
 
-test('OmniCliLocator：OMNI_CLI_BIN 优先于仓内原生产物', () => {
+test('AttestCliLocator：ATTESTKERN_CLI_BIN 优先于仓内原生产物', () => {
   const root = rootOf();
-  const binary = process.platform === 'win32' ? 'omni-cli.exe' : 'omni-cli';
+  const binary = process.platform === 'win32' ? 'attestkern-cli.exe' : 'attestkern-cli';
   const explicit = join(root, binary);
   writeFileSync(explicit, 'bin');
   assert.equal(
-    KernelEnv.withSnapshot({ OMNI_CLI_BIN: explicit }, () => OmniCliLocator.tryLocate()),
+    KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: explicit }, () => AttestCliLocator.tryLocate()),
     explicit,
   );
 
   // 仓内已构建原生产物时（本仓现状），默认定位返回内置候选；PATH 扫描与 repoRoot 兜底不可达。
-  const builtin = KernelEnv.withSnapshot({ OMNI_CLI_BIN: '' }, () => OmniCliLocator.tryLocate());
+  const builtin = KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: '' }, () => AttestCliLocator.tryLocate());
   assert.ok(builtin === undefined || builtin.endsWith(binary));
 });
 

@@ -35,7 +35,7 @@ const TASKS_DIR = join('scripts', 'eval', 'long-tasks');
 
 /** 基线形状（只收稳定字段）。v2：selfCheck 增按 tier 分桶（R5；旧 v1 缺省并档读取）。 */
 interface BehaviorBaseline {
-  readonly schema: 'omni-behavior-baseline/v2';
+  readonly schema: 'attestkern-behavior-baseline/v2';
   readonly fixtures: {
     readonly count: number;
     readonly digest: string;
@@ -117,7 +117,7 @@ class BehaviorBench {
     const module = (await import(pathToFileURL(dist).href)) as LongTaskModule;
     const tasksDir = join(root, TASKS_DIR);
     const specs = module.LongTaskCatalog.load(tasksDir);
-    const temp = mkdtempSync(join(tmpdir(), 'omni-behavior-bench-'));
+    const temp = mkdtempSync(join(tmpdir(), 'attestkern-behavior-bench-'));
     try {
       const report = await module.LongTaskSelfCheck.run({ specs, tasksDir, rootDir: temp });
       // R5：按 tier 分桶（spec.tier 缺省 L1；items 与 specs 按 id 对齐——自检含缺参考解任务）。
@@ -133,7 +133,7 @@ class BehaviorBench {
         else byTier[tier].failed += 1;
       }
       return {
-        schema: 'omni-behavior-baseline/v2',
+        schema: 'attestkern-behavior-baseline/v2',
         fixtures: { count: specs.length, digest: digestOf(tasksDir) },
         selfCheck: {
           ok: report.ok,

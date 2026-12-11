@@ -22,7 +22,7 @@ import { PngEncoder } from '../../../../src/kernel/media/pngEncoder.ts';
 const tempDirs: string[] = [];
 
 const tempRoot = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-e-viewimg-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-e-viewimg-'));
   tempDirs.push(dir);
   return dir;
 };

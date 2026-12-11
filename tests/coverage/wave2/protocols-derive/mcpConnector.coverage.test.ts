@@ -32,16 +32,16 @@ const serverOf = (name: string, mode: string): { name: string; command: string; 
 describe('McpConnector 真实 stdio', () => {
   test('白名单 / 远端 url / 缺 command 均在启动前拒绝', async () => {
     const connector = new McpConnector();
-    const previous = process.env['OMNI_MCP_ALLOWLIST'];
-    process.env['OMNI_MCP_ALLOWLIST'] = 'allowed';
+    const previous = process.env['ATTESTKERN_MCP_ALLOWLIST'];
+    process.env['ATTESTKERN_MCP_ALLOWLIST'] = 'allowed';
     try {
       await assert.rejects(
         connector.connect({ name: 'blocked', command: process.execPath }),
         /白名单/u,
       );
     } finally {
-      if (previous === undefined) delete process.env['OMNI_MCP_ALLOWLIST'];
-      else process.env['OMNI_MCP_ALLOWLIST'] = previous;
+      if (previous === undefined) delete process.env['ATTESTKERN_MCP_ALLOWLIST'];
+      else process.env['ATTESTKERN_MCP_ALLOWLIST'] = previous;
     }
     await assert.rejects(
       connector.connect({ name: 'remote', url: 'http://127.0.0.1:1/mcp' }),
@@ -55,8 +55,8 @@ describe('McpConnector 真实 stdio', () => {
   });
 
   test('显式 v2：discover 成功走 McpStatelessClient', async () => {
-    const previous = process.env['OMNI_MCP_PROTOCOL'];
-    process.env['OMNI_MCP_PROTOCOL'] = '2026-07-28';
+    const previous = process.env['ATTESTKERN_MCP_PROTOCOL'];
+    process.env['ATTESTKERN_MCP_PROTOCOL'] = '2026-07-28';
     try {
       const connection = await new McpConnector().connect(serverOf('fake-v2', 'v2'), 5_000);
       try {
@@ -66,22 +66,22 @@ describe('McpConnector 真实 stdio', () => {
         connection.close();
       }
     } finally {
-      if (previous === undefined) delete process.env['OMNI_MCP_PROTOCOL'];
-      else process.env['OMNI_MCP_PROTOCOL'] = previous;
+      if (previous === undefined) delete process.env['ATTESTKERN_MCP_PROTOCOL'];
+      else process.env['ATTESTKERN_MCP_PROTOCOL'] = previous;
     }
   });
 
   test('显式 legacy：不探测 v2，initialize 拒绝时整体失败', async () => {
-    const previous = process.env['OMNI_MCP_PROTOCOL'];
-    process.env['OMNI_MCP_PROTOCOL'] = 'legacy';
+    const previous = process.env['ATTESTKERN_MCP_PROTOCOL'];
+    process.env['ATTESTKERN_MCP_PROTOCOL'] = 'legacy';
     try {
       await assert.rejects(
         new McpConnector().connect(serverOf('fake-reject', 'reject-init'), 5_000),
         /不再支持/u,
       );
     } finally {
-      if (previous === undefined) delete process.env['OMNI_MCP_PROTOCOL'];
-      else process.env['OMNI_MCP_PROTOCOL'] = previous;
+      if (previous === undefined) delete process.env['ATTESTKERN_MCP_PROTOCOL'];
+      else process.env['ATTESTKERN_MCP_PROTOCOL'] = previous;
     }
   });
 
@@ -101,7 +101,7 @@ describe('McpConnector 真实 stdio', () => {
     );
     await assert.rejects(
       new McpConnector().connect(
-        { name: 'missing', command: 'omni-definitely-missing-binary' },
+        { name: 'missing', command: 'attestkern-definitely-missing-binary' },
         5_000,
       ),
       /ENOENT|spawn|not found/iu,

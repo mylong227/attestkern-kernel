@@ -11,7 +11,7 @@ export type { McpConnection } from "./mcpConnector/mcpConnection.ts";
 export type { McpConnectorOptions } from "./mcpConnector/mcpConnectorOptions.ts";
 
 import type { McpConnectorOptions } from "./mcpConnector/mcpConnectorOptions.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * @beta
@@ -28,7 +28,7 @@ export class McpConnector implements McpConnectorPort {
   /**
    * server 是否在允许清单内（SEC-04）。
    *
-   * `OMNI_MCP_ALLOWLIST` 为空/未设 ⇒ 不启用白名单（兼容既有配置）；设置后只允许
+   * `ATTESTKERN_MCP_ALLOWLIST` 为空/未设 ⇒ 不启用白名单（兼容既有配置）；设置后只允许
    * 逗号分隔的 server 名，未登记一律拒连（fail-closed，而不是“先连上再问”）。
    * 两个环境变量名是历史分叉（连接器用前者、网关用后者）：2026-10-21 起**互为回退**，
    * 避免「只设了一个名字，另一条路径不生效」。
@@ -57,18 +57,18 @@ export class McpConnector implements McpConnectorPort {
     timeoutMs?: number | undefined,
   ): Promise<McpConnection> {
     if (!McpConnector.isAllowed(server.name)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
-        `MCP server "${String(server.name)}" 不在 OMNI_MCP_ALLOWLIST 白名单内（SEC-04 fail-closed）`,
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
+        `MCP server "${String(server.name)}" 不在 ATTESTKERN_MCP_ALLOWLIST 白名单内（SEC-04 fail-closed）`,
       );
     }
     if (server.url !== undefined) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         `手写 MCP 连接器只支持本地 stdio 服务器；"server.url=${String(server.url)}" 需要官方 SDK 连接器` +
           `（生产装配默认走 SDK，若见此报错说明被显式切回了手写实现）`,
       );
     }
     if (server.command === undefined) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         `MCP 服务器 "${String(server.name)}" 既无 command 也无 url：请在配置里给出二选一` +
           `（本地进程给 command，远端服务器给 http/https url）`,
       );
@@ -119,7 +119,7 @@ export class McpConnector implements McpConnectorPort {
     const client = new McpStatelessClient({ transport: handle.transport, timeoutMs, inputHandler: new McpMrtrResumeBridge(undefined), clientCapabilities: { elicitation: {}, extensions: { [McpProtocol.EXTENSION_TASKS]: {} } } });
     try {
       const info = await Promise.race([client.initialize(), handle.failure]);
-      if (!McpProtocolNegotiator.supports(info.protocolVersion)) throw new OmniError(ErrorCode.NOT_SUPPORTED, 'MCP 服务端未提供 2026-07-28');
+      if (!McpProtocolNegotiator.supports(info.protocolVersion)) throw new AttestError(ErrorCode.NOT_SUPPORTED, 'MCP 服务端未提供 2026-07-28');
       return { client, info };
     } catch (error) { client.close(); throw error; }
   }

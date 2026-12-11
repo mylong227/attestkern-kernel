@@ -72,7 +72,7 @@ test('m68-capflow-injection-enforce: observeInjection 授 injected-untrusted—�
 });
 
 test('CapFlowPolicy：自定义 policyPath 覆盖 + mcp_ 前缀通配', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-capflow-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-capflow-'));
   const policyPath = join(dir, 'custom-policy.json');
   writeFileSync(
     policyPath,
@@ -92,7 +92,7 @@ test('CapFlowPolicy：自定义 policyPath 覆盖 + mcp_ 前缀通配', () => {
 });
 
 test('CapFlowPolicy：畸形策略构造即抛（fail-closed，绝不静默回落宽松）', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-capflow-bad-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-capflow-bad-'));
   const cases: readonly string[] = [
     '{"version":2,"rules":[],"defaultAction":"allow"}',
     '{"version":1,"rules":[{"source":"network","sinks":["a"],"action":"deny"}],"defaultAction":"allow"}',

@@ -44,8 +44,8 @@ export class BuiltinWasmWorker {
   /**
    * C-ABI 调用：写内存 → 调入口 → 读回 → 释放（每一步的失败都回可读 `trap`）。
    *
-   * 协议（与 `crates/omni-wasm` 一致）：`omni_alloc(len) -> ptr`、
-   * 入口 `(ptr, len) -> i64`（低 32 位 ptr / 高 32 位 len）、`omni_dealloc(ptr, len)`。
+   * 协议（与 `crates/attestkern-wasm` 一致）：`attestkern_alloc(len) -> ptr`、
+   * 入口 `(ptr, len) -> i64`（低 32 位 ptr / 高 32 位 len）、`attestkern_dealloc(ptr, len)`。
    * @param exports 模块导出
    * @param data worker 入参（含 `input`）
    * @returns worker 回传消息
@@ -54,8 +54,8 @@ export class BuiltinWasmWorker {
     exports: Record<string, unknown>,
     data: BuiltinWasmWorkerData,
   ): BuiltinWasmWorkerMessage {
-    const alloc = exports['omni_alloc'];
-    const dealloc = exports['omni_dealloc'];
+    const alloc = exports['attestkern_alloc'];
+    const dealloc = exports['attestkern_dealloc'];
     const entryName = data.entry ?? 'process';
     const entry = exports[entryName];
     const memory = exports['memory'];
@@ -72,7 +72,7 @@ export class BuiltinWasmWorker {
       return {
         kind: 'trap',
         reason:
-          `C-ABI 模式要求模块导出 omni_alloc / omni_dealloc / memory 与入口（默认 process）` +
+          `C-ABI 模式要求模块导出 attestkern_alloc / attestkern_dealloc / memory 与入口（默认 process）` +
           `；实际入口 ${String(entryName)}=${String(typeof entry)}`,
       };
     }
@@ -138,7 +138,7 @@ export class BuiltinWasmWorker {
       }
       const instance = await wasm.instantiate(module, {});
       const exports = instance.exports as Record<string, unknown>;
-      // C-ABI 模式（给了入参）：走 omni_alloc/process/dealloc 协议，见 crates/omni-wasm 的 ABI 注释。
+      // C-ABI 模式（给了入参）：走 attestkern_alloc/process/dealloc 协议，见 crates/attestkern-wasm 的 ABI 注释。
       if (data.input !== undefined) {
         port.postMessage(BuiltinWasmWorker.callWithInput(exports, data));
         return;

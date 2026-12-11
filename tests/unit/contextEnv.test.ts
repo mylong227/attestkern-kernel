@@ -1,7 +1,7 @@
 /**
  * 上下文旋钮（ContextEnv）判据：出厂默认值固定、只读；显式参数优先于默认。
  *
- * 这些旋钮已不再读 `OMNI_*`（2026-11-22 收敛）：评测参数经 `RepoMapContextOptions`
+ * 这些旋钮已不再读 `ATTESTKERN_*`（2026-11-22 收敛）：评测参数经 `RepoMapContextOptions`
  * / `RecallKnobs` 显式传入，避免进程环境成为隐式全局开关。
  */
 import assert from 'node:assert/strict';

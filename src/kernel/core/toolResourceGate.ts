@@ -14,7 +14,7 @@
  * 2. **互斥**：同域写锁跨会话串行（`KeyedReadWriteLock`：读读并行/写写互斥/FIFO/写优先）；
  * 3. **接入点**：门禁**之后**、pre 钩子**之前**——等审批（可能几分钟）绝不持锁；
  * 4. **取消**：等待期响应会话 AbortSignal（LockError('aborted')），锁不泄漏；
- * 5. **开关**：`OMNI_TOOL_DOMAIN_LOCKS=0` 关闭（返回空释放函数，零行为变更）。
+ * 5. **开关**：`ATTESTKERN_TOOL_DOMAIN_LOCKS=0` 关闭（返回空释放函数，零行为变更）。
  *
  * 进程级单例由组合根持有（`ResolvedConfig.toolResourceGate`），全会话共享同一张锁表。
  */

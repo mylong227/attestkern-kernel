@@ -2,15 +2,15 @@ import { createHash,randomUUID } from 'node:crypto';
 import { mkdirSync,unlinkSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SandboxAction,SandboxDecision,SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
-import { OmniCliLocator } from '../../native/omniCliLocator.ts';
+import { AttestCliLocator } from '../../native/attestCliLocator.ts';
 import { RestrictedSandbox } from './restrictedSandbox.ts';
 import type { WindowsNativeSandboxDeps } from "./windowsNativeSandbox/windowsNativeSandboxDeps.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { WindowsNativeSandboxDeps } from "./windowsNativeSandbox/windowsNativeSandboxDeps.ts";
 
 /**
  * Windows 原生写隔离沙箱（TS 侧适配器）：裁决复用 `RestrictedSandbox`，执行交
- * `omni-cli sandbox run`（`WRITE_RESTRICTED` 令牌 + 工作区写入 SID）。命令文本落成临时文件，
+ * `attestkern-cli sandbox run`（`WRITE_RESTRICTED` 令牌 + 工作区写入 SID）。命令文本落成临时文件，
  * 以 `--command-file` + `--command-sha256` 传入：Rust 侧读后先校验摘要再执行，防文件被替换。
  * 边界：ACL 写限制；读/网络不隔离，严格隔离选 container。
  */
@@ -59,18 +59,18 @@ export class WindowsNativeSandbox implements SandboxPort {
   private readonly policy: RestrictedSandbox;
   /** 平台（可注入，便于在非 Windows 上验证包装命令）。 */
   private readonly platform: NodeJS.Platform;
-  /** omni-cli 定位器（可注入，避免判据依赖本机二进制）。 */
+  /** attestkern-cli 定位器（可注入，避免判据依赖本机二进制）。 */
   private readonly locateCli: () => string;
 
   /**
    * @param workspaceRoot 工作区根（唯一可写目录）。
-   * @param deps 平台/定位器注入缝（缺省走真实平台与 omni-cli 定位器）。
+   * @param deps 平台/定位器注入缝（缺省走真实平台与 attestkern-cli 定位器）。
    */
   public constructor(workspaceRoot: string, deps: WindowsNativeSandboxDeps = {}) {
     this.workspaceRoot = workspaceRoot;
     this.policy = new RestrictedSandbox({ workspaceRoot });
     this.platform = deps.platform ?? process.platform;
-    this.locateCli = deps.locateCli ?? (() => OmniCliLocator.locate());
+    this.locateCli = deps.locateCli ?? (() => AttestCliLocator.locate());
   }
 
   /**
@@ -96,14 +96,14 @@ export class WindowsNativeSandbox implements SandboxPort {
    * @param command 原始命令文本。
    * @param cwd 命令工作目录（保留签名；实际由外层执行器设为工作区）。
    * @returns 可交给 shell 执行器的包装命令。
-   * @throws 非 Windows 或找不到 omni-cli 时抛出（fail-closed）。
+   * @throws 非 Windows 或找不到 attestkern-cli 时抛出（fail-closed）。
    */
   public wrapCommand(command: string, cwd: string): string {
     if (this.platform !== 'win32') {
-      throw new OmniError(ErrorCode.NOT_SUPPORTED, `windows-native 仅支持 Windows；其它平台请用 bwrap/seatbelt/unshare`);
+      throw new AttestError(ErrorCode.NOT_SUPPORTED, `windows-native 仅支持 Windows；其它平台请用 bwrap/seatbelt/unshare`);
     }
     const binary = this.locateCli();
-    const sandboxDir = join(this.workspaceRoot, '.omniharness', 'sandbox');
+    const sandboxDir = join(this.workspaceRoot, '.attestkern', 'sandbox');
     mkdirSync(sandboxDir, { recursive: true, mode: 0o700 });
     const hash = createHash('sha256').update(`${cwd}\0${command}`).digest('hex').slice(0, 16);
     // 随机后缀 + `wx`：文件名不可预测，且不跟随预放置的同名链接/文件（命令目录在模型可写区内）。

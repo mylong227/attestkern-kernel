@@ -4,7 +4,7 @@ import type { ToolHookContext, ToolHooks } from './toolHook.ts';
 /**
  * @beta
  * 工具钩子运行器端口：pre 依序、post 逆序（策略插件可拦截/改写/记录，权限即插件）。
- * 由 `core/toolHookRunner.ts` 的 `ToolHookRunner` 实现；`ResolvedConfig` / `OmniHarnessRuntime`
+ * 由 `core/toolHookRunner.ts` 的 `ToolHookRunner` 实现；`ResolvedConfig` / `AttestRuntime`
  * 等仅依赖本端口契约，不再反向依赖 core 层，解除 `ports→core` 的 `[3.5]` 禁边。
  */
 export interface ToolHookRunnerPort {

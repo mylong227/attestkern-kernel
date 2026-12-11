@@ -14,7 +14,7 @@ import { test } from 'vitest';
 import { AuthorizationLedger } from '../../src/kernel/receipts/authorizationLedger.ts';
 import { ToolCallIdAllocator } from '../../src/kernel/adapters/model/toolCallIdAllocator.ts';
 
-const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'omni-toolids-'));
+const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'attestkern-toolids-'));
 
 test('台账矩阵：同一分配器跨步合成的 id 永不重复（模拟两步同工具）', async () => {
   const root = await workspace();

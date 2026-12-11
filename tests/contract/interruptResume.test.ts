@@ -8,7 +8,7 @@ import {
   SessionEventValidator,
   ToolCallPairs,
 } from '../../src/runtimePublic.ts';
-import { ErrorCode, OmniError } from '../../src/contracts/public.ts';
+import { ErrorCode, AttestError } from '../../src/contracts/public.ts';
 import type { SessionEvent, ResumeCommand, ApprovalPort, ApprovalRequest, ApprovalDecision } from '../../src/contracts/public.ts';
 
 /** R1 挂起/恢复契约：事件类型、配对排除、补录排除、恢复校验。 */
@@ -69,10 +69,10 @@ describe('interrupt/resume contract', () => {
     factory.assertResumeMatches(pending, good);
     expect(() =>
       factory.assertResumeMatches(pending, { ...good, resumeToken: 'forged' }),
-    ).toThrow(OmniError);
+    ).toThrow(AttestError);
     expect(() =>
       factory.assertResumeMatches(pending, { ...good, action: 'override' }),
-    ).toThrow(OmniError);
+    ).toThrow(AttestError);
     expect(() =>
       factory.assertResumeMatches(pending, {
         ...good,
@@ -82,7 +82,7 @@ describe('interrupt/resume contract', () => {
     ).not.toThrow();
     expect(() =>
       factory.assertResumeMatches(pending, { ...good, overrideArgs: { command: 'ls' } }),
-    ).toThrow(OmniError);
+    ).toThrow(AttestError);
   });
 
   it('digestOf 的 args 缺省与键序无关（?? {} / ?? null 双分支）', () => {
@@ -258,7 +258,7 @@ describe('interrupt/resume contract', () => {
         { requestId: pending.requestId, action: 'approve', resumeToken: pending.resumeToken },
         'deadbeef',
       ),
-    ).rejects.toThrow(OmniError);
+    ).rejects.toThrow(AttestError);
   });
 
   it('Resolver.apply 原始 tool_call 缺失 fail-closed', async () => {

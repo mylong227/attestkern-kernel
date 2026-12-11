@@ -2,7 +2,7 @@
  * wave7 / cov-x：配置装配残余分支（工具栈装饰器 / 自验证 / 审查模型构建失败）。
  *
  * 全部用 `ConfigFactory.build` 的真实装配路径（内存模型/存储/沙箱），临时工作区前缀
- * `omni-cov-x-`；审查模型失败面用「未知 adapter 类型」触发（不联网、不读凭据）。
+ * `attestkern-cov-x-`；审查模型失败面用「未知 adapter 类型」触发（不联网、不读凭据）。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../../../src/embed.ts';
-import type { OmniHarnessConfig } from '../../../../src/contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
 import type { ToolCall, ToolContext, ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
@@ -22,7 +22,7 @@ import { BudgetModelAssembler } from '../../../../src/kernel/config/budgetModelA
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 
-const workspaceOf = (): string => mkdtempSync(join(tmpdir(), 'omni-cov-x-config-'));
+const workspaceOf = (): string => mkdtempSync(join(tmpdir(), 'attestkern-cov-x-config-'));
 
 const tools: ToolPort = {
   name: 'cov-x-config-tools',
@@ -30,7 +30,7 @@ const tools: ToolPort = {
   execute: async (call) => ({ callId: call.id, ok: true, output: 'echo-ok' }),
 };
 
-const buildConfig = (workspaceRoot: string, overrides: Partial<OmniHarnessConfig> = {}) =>
+const buildConfig = (workspaceRoot: string, overrides: Partial<AttestConfig> = {}) =>
   ConfigFactory.build({
     workspaceRoot,
     maxSteps: 1,
@@ -160,19 +160,19 @@ test('ToolStackAssembler：toolCache 开启但未给 maxEntries 时用默认上�
 });
 
 test('BudgetModelAssembler：审查模型 adapter 构建失败时告警并回落主模型', () => {
-  const previous = process.env['OMNI_REVIEW_MODEL'];
-  process.env['OMNI_REVIEW_MODEL'] = 'cov-x-review-model';
+  const previous = process.env['ATTESTKERN_REVIEW_MODEL'];
+  process.env['ATTESTKERN_REVIEW_MODEL'] = 'cov-x-review-model';
   try {
     const partial = {
       modelRouter: {
         entries: [{ model: 'cov-x-review-model', adapter: 'cov-x-unknown-adapter' }],
       },
-    } as unknown as OmniHarnessConfig;
-    type ReviewerInternals = { buildReviewerModel(input: OmniHarnessConfig): unknown };
+    } as unknown as AttestConfig;
+    type ReviewerInternals = { buildReviewerModel(input: AttestConfig): unknown };
     const internals = BudgetModelAssembler as unknown as ReviewerInternals;
     assert.equal(internals.buildReviewerModel(partial), undefined);
   } finally {
-    if (previous === undefined) delete process.env['OMNI_REVIEW_MODEL'];
-    else process.env['OMNI_REVIEW_MODEL'] = previous;
+    if (previous === undefined) delete process.env['ATTESTKERN_REVIEW_MODEL'];
+    else process.env['ATTESTKERN_REVIEW_MODEL'] = previous;
   }
 });

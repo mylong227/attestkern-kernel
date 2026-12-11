@@ -12,7 +12,7 @@ import { ToolTexts } from '../../../util/toolTexts.ts';
  * Workflow Memory 工具（P4）：让模型显式记录/召回「某类任务上一次成功走完的工具序列」。
  *
  * 为什么不自动重放：工具参数与副作用不可无条件复用；这里只给参考轨迹，由模型重新判断。
- * 写入落在工作区 `.omniharness/workflows.jsonl`，有界、可手工删除。
+ * 写入落在工作区 `.attestkern/workflows.jsonl`，有界、可手工删除。
  */
 export class WorkflowMemoryTool {
   /** 工具定义。 */

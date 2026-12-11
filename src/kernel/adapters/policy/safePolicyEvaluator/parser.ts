@@ -1,6 +1,6 @@
 import type { Ast } from "./ast.ts";
 import type { Tok } from "./tok.ts";
-import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 
 /** 递归下降解析器：把策略表达式 token 序列解析为 AST（纯语法层，不涉及事实求值）。 */
 export class Parser {
@@ -30,7 +30,7 @@ export class Parser {
   public parse(): Ast {
     if (this.toks.length === 0) return { t: 'val', v: true }; // 空表达式 = 恒真
     const e = this.parseOr();
-    if (this.pos !== this.toks.length) throw new OmniError(ErrorCode.INVALID_ARGUMENT, `表达式存在多余 token`);
+    if (this.pos !== this.toks.length) throw new AttestError(ErrorCode.INVALID_ARGUMENT, `表达式存在多余 token`);
     return e;
   }
 
@@ -88,11 +88,11 @@ export class Parser {
    */
   private parseOperand(): Ast {
     const tok = this.peek();
-    if (tok === undefined) throw new OmniError(ErrorCode.INVALID_ARGUMENT, `表达式意外结束`);
+    if (tok === undefined) throw new AttestError(ErrorCode.INVALID_ARGUMENT, `表达式意外结束`);
     if (tok.k === 'lparen') {
       this.next();
       const e = this.parseOr();
-      if (this.peek()?.k !== 'rparen') throw new OmniError(ErrorCode.INVALID_ARGUMENT, `缺少右括号`);
+      if (this.peek()?.k !== 'rparen') throw new AttestError(ErrorCode.INVALID_ARGUMENT, `缺少右括号`);
       this.next();
       return e;
     }
@@ -106,7 +106,7 @@ export class Parser {
     }
     // 其余 token 种类（op / and / or / not / rparen）都是「操作数位置上的非法 token」；
     // 原实现先 if 判一组再无条件 throw，等价于这一条无条件报错（删掉重复且不可达的分支）。
-    throw new OmniError(ErrorCode.INVALID_ARGUMENT, `表达式语法错误`);
+    throw new AttestError(ErrorCode.INVALID_ARGUMENT, `表达式语法错误`);
   }
   /**
    * 词法分析：把策略表达式源码切分为 token 序列。
@@ -143,7 +143,7 @@ export class Parser {
           s += src[j];
           j++;
         }
-        if (j >= n) throw new OmniError(ErrorCode.INVALID_ARGUMENT, `字符串未闭合`);
+        if (j >= n) throw new AttestError(ErrorCode.INVALID_ARGUMENT, `字符串未闭合`);
         toks.push({ k: 'str', v: s });
         i = j + 1;
         continue;
@@ -169,7 +169,7 @@ export class Parser {
         /* v8 ignore next 1 */
         while (j < n && /[0-9.]/.test(src[j] ?? '')) j++;
         const num = Number(src.slice(i, j));
-        if (Number.isNaN(num)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, `非法数字: ${String(src.slice(i, j))}`);
+        if (Number.isNaN(num)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, `非法数字: ${String(src.slice(i, j))}`);
         toks.push({ k: 'num', v: num });
         i = j;
         continue;
@@ -190,7 +190,7 @@ export class Parser {
         i = j;
         continue;
       }
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `无法识别的字符: ${String(c)}`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `无法识别的字符: ${String(c)}`);
     }
     return toks;
   }

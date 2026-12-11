@@ -8,7 +8,7 @@ import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
 
 /** 每条命令的临时 profile 目录前缀（目录唯一 ⇒ profile 路径唯一）。 */
-const PROFILE_DIR_PREFIX = 'omni-seatbelt-';
+const PROFILE_DIR_PREFIX = 'attestkern-seatbelt-';
 
 /** 临时 profile 文件名（目录已唯一，文件名固定便于诊断）。 */
 const PROFILE_FILE_NAME = 'profile.sb';
@@ -195,7 +195,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
    * @param command 将要在沙箱内执行的命令。
    * @param args 命令参数。
    * @param _workspace 工作区根目录（保留在签名中：profile 的写入位置已与工作区解耦）。
-   * @param profilePath .sb profile 写入路径（默认 `<tmpdir>/omni-seatbelt-/profile.sb`，工作区外）。
+   * @param profilePath .sb profile 写入路径（默认 `<tmpdir>/attestkern-seatbelt-/profile.sb`，工作区外）。
    * @returns sandbox-exec 完整命令行参数数组。
    */
   public dryRun(
@@ -245,7 +245,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
   }
 
   /**
-   * 构造期 best-effort 清扫：删除 tmpdir 下超过 1 小时的 `omni-seatbelt-*` 残留目录。
+   * 构造期 best-effort 清扫：删除 tmpdir 下超过 1 小时的 `attestkern-seatbelt-*` 残留目录。
    *
    * 为什么要清扫：`wrapCommand` 层没有 spawn/close 钩子，正常路径只能在进程退出时删除；
    * 进程被强杀（或测试崩溃）会留下 profile 目录。清扫限制检查数量并吞掉所有错误——

@@ -27,11 +27,11 @@
 | 路径 | 处置 | 依据 |
 | ---- | ---- | ---- |
 | `src/protocols/mcp/mcpAuthFlow.ts` | **内部保留（交互式 OAuth 回环）** | `auth` 已由 `McpAuthProvider` 消费成 Authorization 头；浏览器授权码流需宿主显式跑 `mcp auth` |
-| `src/protocols/acp/index.ts` | **协议桶成员** | 经 `@omniharness/kernel/protocols` 语义桶导出；由编辑器宿主直接装配，内核不自动启动；判据 `tests/unit/acpServer.test.ts` |
+| `src/protocols/acp/index.ts` | **协议桶成员** | 经 `@attestkern/kernel/protocols` 语义桶导出；由编辑器宿主直接装配，内核不自动启动；判据 `tests/unit/acpServer.test.ts` |
 | `src/kernel/adapters/tool/code/codeSandboxWorker.ts` | **Worker 入口（运行时加载）** | `CodeInterpreter.run` 经 `WorkerEntryUrl` 拉起；静态图看不见 `new Worker(URL)` |
 | `src/kernel/eval/decompositionBench.ts` | **内部保留（评测基准）** | 由 `scripts/eval/decompositionBench.ts` 直接读 dist 文件（不经包 exports） |
 | `src/kernel/eval/longTaskAgentRunner.ts` | **内部保留（评测执行器）** | 由 `scripts/eval/longTasksRun.ts` 动态 import；`eval:longtasks` 的入口 |
-| `src/omniError.ts` | **公开入口（omniError 子路径）** | 应用经 `@omniharness/kernel/omniError.js` 或顶层取 `OmniError` / `ErrorCode`；实现已迁 `src/contracts/errors/omniError.ts` |
+| `src/attestError.ts` | **公开入口（attestError 子路径）** | 应用经 `@attestkern/kernel/attestError.js` 或顶层取 `AttestError` / `ErrorCode`；实现已迁 `src/contracts/errors/attestError.ts` |
 | `src/kernel/adapters/media/sharpImageResizer.ts` | **内部保留（可选适配器）** | sharp 的 `ImageResizerPort` 实现；`ViewImageTool` 构造器显式注入才生效，内核不默认装配第三方依赖 |
 | `src/kernel/eval/longMemEval.ts` | **内部保留（评测口径库）** | LongMemEval-S 检索命中代理；由评测脚本消费，不进公开面 |
 | `src/kernel/eval/tracePatchPlanner.ts` | **内部保留（评测口径库）** | trace→patch 提案器；纯逻辑，由评测脚本消费 |

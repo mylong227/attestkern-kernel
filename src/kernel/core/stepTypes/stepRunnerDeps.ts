@@ -56,7 +56,7 @@ export interface StepRunnerDeps {
   /** 审批端口。 */
   readonly approvals: ApprovalPort;
   /**
-   * R1 挂起协议开关（可选，缺省 undefined = 按环境变量 `OMNI_APPROVAL_SUSPEND` 判定）。
+   * R1 挂起协议开关（可选，缺省 undefined = 按环境变量 `ATTESTKERN_APPROVAL_SUSPEND` 判定）。
    * 由 `AgentStepAssembler` 从 `sections.security.approvalSuspend`（声明式配置）透传；
    * 判定单一出口见 `ApprovalSuspendPolicy`。
    */
@@ -154,7 +154,7 @@ export interface StepRunnerDeps {
   readonly reasoningEffort?: string | undefined;
   /**
    * 单次响应输出上限（可选，2026-10-20）：透传为 `max_tokens`。
-   * 由组合根从 env `OMNI_MAX_OUTPUT_TOKENS` 解析；缺省不设（端点默认）。
+   * 由组合根从 env `ATTESTKERN_MAX_OUTPUT_TOKENS` 解析；缺省不设（端点默认）。
    */
   readonly maxOutputTokens?: number | undefined;
   /**
@@ -174,7 +174,7 @@ export interface StepRunnerDeps {
   readonly maxOutputRecoveries?: number | undefined;
   /**
    * 工作区根路径（U2）：非空时每步从当前查询推导 repo-map 上下文注入系统消息。
-   * 配合 repoMapEnabled（默认开）使用；env OMNI_REPO_MAP=0 由装配层置 false 关闭。
+   * 配合 repoMapEnabled（默认开）使用；env ATTESTKERN_REPO_MAP=0 由装配层置 false 关闭。
    */
   readonly workspaceRoot?: string | undefined;
   /** repo-map 上下文注入开关（U2，默认开；传 false 即关）。 */
@@ -187,7 +187,7 @@ export interface StepRunnerDeps {
   /**
    * 语义嵌入端口（U3 混合检索）：非空时 repo-map 走「BM25 ∪ 语义向量 RRF」混合路径，
    * 补词法盲区。默认不传 → 纯 BM25（零开销、不加载 80MB 模型）。
-   * 仅在 env OMNI_SEMANTIC_RECALL=1 由 createRuntime 构造并注入；任何异常 fail-closed 回退 BM25。
+   * 仅在 env ATTESTKERN_SEMANTIC_RECALL=1 由 createRuntime 构造并注入；任何异常 fail-closed 回退 BM25。
    */
   readonly embedding?: EmbeddingPort | undefined;
   /**
@@ -200,7 +200,7 @@ export interface StepRunnerDeps {
   /**
    * 仓库常驻指令（AGENTS.md / CLAUDE.md / llms.txt）注入开关，默认开；传 false 即关。
    * 依赖 `workspaceRoot`：该值为空时无论开关如何都不注入。
-   * 行业约定（6 万+ 仓库，Linux Foundation 治理），env OMNI_PROJECT_INSTRUCTIONS=0 由装配层置 false。
+   * 行业约定（6 万+ 仓库，Linux Foundation 治理），env ATTESTKERN_PROJECT_INSTRUCTIONS=0 由装配层置 false。
    */
   readonly projectInstructionsEnabled?: boolean | undefined;
   /**
@@ -211,7 +211,7 @@ export interface StepRunnerDeps {
   /**
    * 上下文窗口 token 数（可选，UI 容量面板的百分比分母）。
    *
-   * 由组合根按 `ContextWindowCatalog`（env `OMNI_CONTEXT_WINDOW` → 厂商/模型表 → 缺省）
+   * 由组合根按 `ContextWindowCatalog`（env `ATTESTKERN_CONTEXT_WINDOW` → 厂商/模型表 → 缺省）
    * 解析后注入。缺省不传时快照仍产出（各类 token 数有效），仅「占窗口百分比」为未知。
    */
   readonly contextWindowTokens?: number | undefined;
@@ -221,7 +221,7 @@ export interface StepRunnerDeps {
    */
   readonly attachmentRoot?: string | undefined;
   /**
-   * 是否写执行前审计决策记录（AAT；默认关，`OmniKernel.create` 缺省开）。
+   * 是否写执行前审计决策记录（AAT；默认关，`AttestKernel.create` 缺省开）。
    * 开启后 `StepToolExecutor` 在门禁裁决后、执行前追加 `audit` 事件。
    */
   readonly auditRecords?: boolean | undefined;

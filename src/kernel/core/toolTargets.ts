@@ -27,7 +27,7 @@ export class ToolTargets {
     const direct =
       call.arguments['command'] ?? call.arguments['path'] ?? call.arguments['url'];
     if (call.name === TOOL_NAMES.workflowMemory) {
-      return ['.omniharness/workflows.jsonl'];
+      return ['.attestkern/workflows.jsonl'];
     }
     if (call.name === TOOL_NAMES.applyPatch || call.name === TOOL_NAMES.patchCandidates) {
       const targets: string[] = [];

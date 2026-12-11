@@ -61,8 +61,8 @@ const WASM_BASE64 = {
   RUN_I32: 'AGFzbQEAAAABBQFgAAF/AwIBAAcHAQNydW4AAAoGAQQAQQcL',
   /** 声明 `env.foo` import：用于「默认拒绝全部 import」。 */
   IMPORTS: 'AGFzbQEAAAABBAFgAAACCwEDZW52A2ZvbwAA',
-  /** C-ABI：导出 memory / omni_alloc / omni_dealloc / process(ptr,len)->i64。 */
-  ABI: 'AGFzbQEAAAABEQNgAX8Bf2ACf38BfmACf38AAwQDAAIBBQMBAAEHMAQGbWVtb3J5AgAKb21uaV9hbGxvYwAADG9tbmlfZGVhbGxvYwABB3Byb2Nlc3MAAgoVAwQAQQALAgALCwAgAa1CIIZCAIQL',
+  /** C-ABI：导出 memory / attestkern_alloc / attestkern_dealloc / process(ptr,len)->i64。 */
+  ABI: 'AGFzbQEAAAABEQNgAX8Bf2ACf38BfmACf38AAwQDAAECBQMBAAEHPAQQYXR0ZXN0a2Vybl9hbGxvYwAAB3Byb2Nlc3MAARJhdHRlc3RrZXJuX2RlYWxsb2MAAgZtZW1vcnkCAAoWAwQAIAALDAAgAK0gAa1CIIZ8CwIACw==',
 } as const;
 
 const moduleOf = (base64: string): Uint8Array => Buffer.from(base64, 'base64');
@@ -134,13 +134,13 @@ const abiFixture = (
     return options.packed ?? ((BigInt(output.length) << 32n) | BigInt(outPtr));
   });
   const exports: Record<string, unknown> = {
-    omni_alloc: (): number => 0,
+    attestkern_alloc: (): number => 0,
     process: entry,
     memory: options.memory ?? memory,
   };
-  if (options.omitAlloc === true) delete exports['omni_alloc'];
+  if (options.omitAlloc === true) delete exports['attestkern_alloc'];
   if (options.omitDealloc !== true) {
-    exports['omni_dealloc'] = (ptr: number, len: number): void => {
+    exports['attestkern_dealloc'] = (ptr: number, len: number): void => {
       deallocated.push([ptr, len]);
     };
   }
@@ -255,7 +255,7 @@ test('callWithInput：自定义 entry 名生效', () => {
   assert.deepEqual(message, { kind: 'ok', value: 'custom' });
 });
 
-test('callWithInput：缺 omni_alloc / 缺入口 / memory 非 wasm 内存 → trap（fail-closed）', () => {
+test('callWithInput：缺 attestkern_alloc / 缺入口 / memory 非 wasm 内存 → trap（fail-closed）', () => {
   const noAlloc = abiFixture({ omitAlloc: true });
   const noAllocMessage = callWithInput(noAlloc.exports, {
     bytesBase64: WASM_BASE64.ABI,

@@ -2,7 +2,7 @@
 /**
  * M93 monotonic 缺省 A/B 裁决架（PLAN-2026-11-M R7）。
  *
- * 问题：`OMNI_TOOL_EXPOSURE=monotonic`（可见集跨回合只增，M93 稳定杠杆）缺省未启用——
+ * 问题：`ATTESTKERN_TOOL_EXPOSURE=monotonic`（可见集跨回合只增，M93 稳定杠杆）缺省未启用——
  * 缺一次真实模型下的配对 A/B（旧基线 pass@1=1.000 无区分度，A/B 是零信息实验；
  * R5 分档基线补上后本架子才可产出有效裁决）。
  *
@@ -32,15 +32,15 @@ class MonotonicAB {
   /** 纯静态类：禁止实例化。 */
   private constructor() {}
 
-  /** 跑一次 longTasksRun（注入 OMNI_TOOL_EXPOSURE），失败即抛（fail-closed，不 mock）。 */
+  /** 跑一次 longTasksRun（注入 ATTESTKERN_TOOL_EXPOSURE），失败即抛（fail-closed，不 mock）。 */
   private static runArm(
     mode: 'plan' | 'monotonic',
     args: readonly string[],
     outPath: string,
   ): Receipt {
     const runArgs = ['scripts/eval/longTasksRun.ts', ...args, '--json', '--out', outPath];
-    const env: Record<string, string | undefined> = { ...process.env, OMNI_TOOL_EXPOSURE: mode };
-    if (mode === 'plan') delete env['OMNI_TOOL_EXPOSURE']; // plan = 缺省（显式清空，防外层污染）。
+    const env: Record<string, string | undefined> = { ...process.env, ATTESTKERN_TOOL_EXPOSURE: mode };
+    if (mode === 'plan') delete env['ATTESTKERN_TOOL_EXPOSURE']; // plan = 缺省（显式清空，防外层污染）。
     const run = spawnSync(process.execPath, runArgs, {
       cwd: resolve(SCRIPT_DIR, '..', '..'),
       env,
@@ -119,9 +119,9 @@ class MonotonicAB {
     const runArgs = parsed.rest;
     const tmpA = `${outPath}.armA.json`;
     const tmpB = `${outPath}.armB.json`;
-    console.error('[monotonic-ab] arm A：OMNI_TOOL_EXPOSURE=plan（缺省）…');
+    console.error('[monotonic-ab] arm A：ATTESTKERN_TOOL_EXPOSURE=plan（缺省）…');
     const a = MonotonicAB.runArm('plan', runArgs, tmpA);
-    console.error('[monotonic-ab] arm B：OMNI_TOOL_EXPOSURE=monotonic …');
+    console.error('[monotonic-ab] arm B：ATTESTKERN_TOOL_EXPOSURE=monotonic …');
     const b = MonotonicAB.runArm('monotonic', runArgs, tmpB);
     const paired = MonotonicAB.pair(a, b);
     // 配对汇总（成功数差与 token 比；细粒度 CI 直接复用 src 的 AbMetrics.paired 口径）。
@@ -130,7 +130,7 @@ class MonotonicAB {
     const tokenA = paired.reduce((sum, row) => sum + row.aTokens, 0);
     const tokenB = paired.reduce((sum, row) => sum + row.bTokens, 0);
     const report = {
-      schema: 'omni-monotonic-ab/v1',
+      schema: 'attestkern-monotonic-ab/v1',
       generatedAt: new Date().toISOString(),
       armA: { mode: 'plan', model: a.meta.model, passAt1: a.aggregate.passAt1, tokens: a.aggregate.tokens },
       armB: { mode: 'monotonic', model: b.meta.model, passAt1: b.aggregate.passAt1, tokens: b.aggregate.tokens },

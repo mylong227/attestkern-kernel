@@ -28,7 +28,7 @@ class FakeEmbedding implements EmbeddingPort {
 }
 
 const buildRoot = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-hybrid-degrade-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-hybrid-degrade-'));
   for (const [rel, text] of Object.entries({
     'src/alpha.ts': 'export const ALPHA = "alpha-answer";\nexport const alphaHelper = (v: string) => v;',
     'src/beta.ts': 'export const BETA = "beta-answer";',

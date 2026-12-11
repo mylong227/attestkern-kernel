@@ -7,7 +7,7 @@
  *  - fork / eventsOf / replay 三个公开入口；
  *  - 委托四字段（token / signer / trust / revocations）进入回合上下文。
  *
- * 模型用 MockModel、存储用 MemoryStorage；工作区为 `omni-cov-u-` 临时目录，测试后清理。
+ * 模型用 MockModel、存储用 MemoryStorage；工作区为 `attestkern-cov-u-` 临时目录，测试后清理。
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -25,13 +25,13 @@ import { Runtime } from '../../../../src/kernel/composition/runtime.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
 import { Agent } from '../../../../src/kernel/core/agent.ts';
 import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation.ts';
-import type { OmniHarnessConfig } from '../../../../src/contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
 
-process.env.OMNI_REPO_MAP = '0';
-process.env.OMNI_REVIEW = 'off';
+process.env.ATTESTKERN_REPO_MAP = '0';
+process.env.ATTESTKERN_REVIEW = 'off';
 
 /** 构造 Agent（ConfigFactory → Runtime）。 */
-const agentOf = async (workspaceRoot: string, extra: Partial<OmniHarnessConfig> = {}): Promise<Agent> => {
+const agentOf = async (workspaceRoot: string, extra: Partial<AttestConfig> = {}): Promise<Agent> => {
   const config = ConfigFactory.build({
     workspaceRoot,
     maxSteps: 2,
@@ -73,7 +73,7 @@ const signerOf = (): never =>
   }) as never;
 
 test('Agent：有委托无显式预算 ⇒ 派生 used=0 并继承 maxCalls；四字段进入回合上下文', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-deleg-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-agent-deleg-'));
   try {
     const agent = await agentOf(workspace, {
       delegation: tokenOf(7),
@@ -90,7 +90,7 @@ test('Agent：有委托无显式预算 ⇒ 派生 used=0 并继承 maxCalls；�
 });
 
 test('Agent：capflow assessor 缺席但配置了 mode ⇒ 自建策略实例（旧装配路径兜底）', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-capflow-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-agent-capflow-'));
   try {
     const config = ConfigFactory.build({
       workspaceRoot: workspace,
@@ -113,7 +113,7 @@ test('Agent：capflow assessor 缺席但配置了 mode ⇒ 自建策略实例（
 });
 
 test('Agent：auditRecords + effectJournal 打开 ⇒ 会话开场写审计/效果日志仍可跑完', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-audit-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-agent-audit-'));
   try {
     const agent = await agentOf(workspace, { auditRecords: true, effectJournal: true });
     const result = await agent.runTask('跑一次带审计的回合');
@@ -125,7 +125,7 @@ test('Agent：auditRecords + effectJournal 打开 ⇒ 会话开场写审计/效�
 });
 
 test('Agent：规划强制——复杂任务注入规划系统消息；空任务直接跳过', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-planning-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-agent-planning-'));
   try {
     const agent = await agentOf(workspace);
     const complex = await agent.runTask('修改 src/a.ts 与 src/b.ts 的实现');
@@ -143,7 +143,7 @@ test('Agent：规划强制——复杂任务注入规划系统消息；空任务
 });
 
 test('Agent：fork / eventsOf / replay 三个公开读入口', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-fork-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-agent-fork-'));
   try {
     const agent = await agentOf(workspace);
     const source = await agent.runTask('源会话任务');
@@ -162,7 +162,7 @@ test('Agent：fork / eventsOf / replay 三个公开读入口', async () => {
 });
 
 test('Agent：resume 悬空工具调用 ⇒ 崩溃对账回调（effectJournal.explain）被调用', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-interrupted-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-agent-interrupted-'));
   try {
     const storage = new MemoryStorage();
     const sessionId = 'sess-interrupted';
@@ -211,7 +211,7 @@ test('Agent：resume 悬空工具调用 ⇒ 崩溃对账回调（effectJournal.e
 });
 
 test('Agent：resume 续跑空存档不会误写 session_meta；eventsOf 不存在的会话为空', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-resume-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-agent-resume-'));
   try {
     const agent = await agentOf(workspace);
     const first = await agent.runTask('第一轮');

@@ -22,7 +22,7 @@ const action = (n: number): ReceiptAction => ({
 });
 
 test('同一存档的两个实例交替追加仍是一条线性链', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-receipt-xproc-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-receipt-xproc-'));
   const persistPath = join(dir, 'receipts.jsonl');
   const a = new ReceiptChain({ issuerId: 'issuer-x', persistPath });
   const b = new ReceiptChain({ issuerId: 'issuer-x', persistPath });

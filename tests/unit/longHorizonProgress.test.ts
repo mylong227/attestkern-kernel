@@ -15,7 +15,7 @@ const MAX_PROGRESS_BYTES = 256 * 1024;
 
 describe('LongHorizonProtocol progress 裁剪（2026-11-08 审计 P3）', () => {
   test('CJK 进度超过上限后按字节裁剪，结果 <= 256 KiB 且无乱码', () => {
-    const root = mkdtempSync(join(tmpdir(), 'omni-progress-'));
+    const root = mkdtempSync(join(tmpdir(), 'attestkern-progress-'));
     try {
       const protocol = new LongHorizonProtocol({ workspaceRoot: root, slug: 'cjk-progress' });
       const note = '汉'.repeat(400);
@@ -23,7 +23,7 @@ describe('LongHorizonProtocol progress 裁剪（2026-11-08 审计 P3）', () => 
       for (let index = 0; index < 250; index += 1) {
         assert.equal(protocol.appendProgress(note), true);
       }
-      const file = join(root, '.omniharness', 'tasks', 'cjk-progress', 'progress.md');
+      const file = join(root, '.attestkern', 'tasks', 'cjk-progress', 'progress.md');
       const bytes = readFileSync(file);
       assert.ok(
         bytes.length <= MAX_PROGRESS_BYTES,

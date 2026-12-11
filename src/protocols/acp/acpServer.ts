@@ -124,8 +124,8 @@ export class AcpServer {
       permissionMode: options.permissionMode ?? 'client',
       permissionTimeoutMs: options.permissionTimeoutMs ?? DEFAULT_PERMISSION_TIMEOUT_MS,
       agentInfo: options.agentInfo ?? {
-        name: 'omniharness',
-        title: 'OmniHarness',
+        name: 'attestkern',
+        title: 'AttestKernel',
         version: API_VERSION,
       },
     };

@@ -14,7 +14,7 @@ export type { McpToolIntegrityResult } from "./mcpToolIntegrity/mcpToolIntegrity
  * 本类按 server 记录 **name + description + inputSchema** 的规范化 SHA-256：
  * - 首次见到 → 记录并放行；
  * - 后续同一 server 指纹变化 → `ok:false`，调用方必须 fail-closed（不替换工具注册），
- *   直到进程重启或运维显式确认（`OMNI_MCP_ALLOW_TOOL_CHANGES=1`）；
+ *   直到进程重启或运维显式确认（`ATTESTKERN_MCP_ALLOW_TOOL_CHANGES=1`）；
  * - 只在内存中保存，不落盘（无额外凭据/路径面）；指纹是摘要，不含原始描述。
  *
  * 已知边界：这是**会话内**固定；进程重启后重新学习。要跨重启固定，宿主应把

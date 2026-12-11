@@ -17,7 +17,7 @@ import { CorpusWalker } from '../../src/kernel/context/corpusWalker.ts';
 import { Bm25Index } from '../../src/kernel/search/bm25Index.ts';
 
 const buildTree = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-walk-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-walk-'));
   const files: Readonly<Record<string, string>> = {
     'a.ts': 'export const A = 1;\n',
     'nested/b.ts': 'export class B {}\n',

@@ -1,7 +1,7 @@
 /**
  * 覆盖率补测：`WorktreeOps`（git worktree 隔离 / 目录拷贝降级 / 改动采集与落盘）。
  *
- * git 是外部进程：这里用本地临时仓库（`omni-cov-c-` 前缀）当 fake，不联网；git 不可用的
+ * git 是外部进程：这里用本地临时仓库（`attestkern-cov-c-` 前缀）当 fake，不联网；git 不可用的
  * 环境自动跳过依赖 git 的判据。
  */
 import assert from 'node:assert/strict';
@@ -20,9 +20,9 @@ const git = (cwd: string, args: readonly string[]): string =>
     'git',
     [
       '-c',
-      'user.email=test@omni.local',
+      'user.email=test@attestkern.local',
       '-c',
-      'user.name=omni-test',
+      'user.name=attestkern-test',
       '-c',
       'commit.gpgsign=false',
       ...args,
@@ -49,7 +49,7 @@ const gitAvailable = ((): boolean => {
 })();
 
 /** 造临时根目录（本地 fake，不用网络）。 */
-const tempRoot = (): string => mkdtempSync(join(tmpdir(), 'omni-cov-c-wt-'));
+const tempRoot = (): string => mkdtempSync(join(tmpdir(), 'attestkern-cov-c-wt-'));
 
 /** 造带基线提交的临时 git 仓库。 */
 const gitRepo = (): string => {
@@ -101,7 +101,7 @@ test('createWorktreeUnsafe：非 git 目录降级为目录拷贝（排除运行�
   const root = tempRoot();
   try {
     writeFileSync(join(root, 'keep.txt'), 'keep', 'utf8');
-    for (const excluded of ['.git', 'node_modules', 'dist', '.omni-worktrees', '.omni-storage']) {
+    for (const excluded of ['.git', 'node_modules', 'dist', '.attestkern-worktrees', '.attestkern-storage']) {
       mkdirSync(join(root, excluded), { recursive: true });
       writeFileSync(join(root, excluded, 'marker'), 'x', 'utf8');
     }
@@ -114,7 +114,7 @@ test('createWorktreeUnsafe：非 git 目录降级为目录拷贝（排除运行�
       assert.ok(worktree.path.startsWith(tmpdir()));
       assert.equal(readFileSync(join(worktree.path, 'keep.txt'), 'utf8'), 'keep');
       assert.equal(readFileSync(join(worktree.path, '.github', 'workflow.yml'), 'utf8'), 'on: push');
-      for (const excluded of ['.git', 'node_modules', 'dist', '.omni-worktrees', '.omni-storage']) {
+      for (const excluded of ['.git', 'node_modules', 'dist', '.attestkern-worktrees', '.attestkern-storage']) {
         assert.equal(existsSync(join(worktree.path, excluded)), false, excluded);
       }
     } finally {
@@ -150,13 +150,13 @@ test.skipIf(!gitAvailable)('createWorktree：真实 git worktree 成功路径与
   try {
     const worktree = await WorktreeOps.createWorktree(root, 'sub one');
     assert.equal(worktree.isolated, 'worktree');
-    assert.equal(worktree.path, join(root, '.omni-worktrees', 'sub-one'));
+    assert.equal(worktree.path, join(root, '.attestkern-worktrees', 'sub-one'));
     assert.equal(existsSync(join(worktree.path, 'base.txt')), true);
-    assert.match(git(root, ['branch', '--list', 'omni-sub-sub-one']), /omni-sub-sub-one/u);
+    assert.match(git(root, ['branch', '--list', 'attestkern-sub-sub-one']), /attestkern-sub-sub-one/u);
 
     await worktree.cleanup();
     assert.equal(existsSync(worktree.path), false);
-    assert.equal(git(root, ['branch', '--list', 'omni-sub-sub-one']).trim(), '');
+    assert.equal(git(root, ['branch', '--list', 'attestkern-sub-sub-one']).trim(), '');
 
     // 二次清理：worktree/branch 都不在 ⇒ 两个失败分支各自记 warn 而不抛。
     await worktree.cleanup();
@@ -202,8 +202,8 @@ test.skipIf(!gitAvailable)('collectChanges：无改动 → 空清单；未跟踪
 
     writeFileSync(join(root, 'base.txt'), 'changed', 'utf8');
     writeFileSync(join(root, 'new.txt'), 'brand new', 'utf8');
-    mkdirSync(join(root, '.omni-storage'), { recursive: true });
-    writeFileSync(join(root, '.omni-storage', 'session.jsonl'), '{}', 'utf8');
+    mkdirSync(join(root, '.attestkern-storage'), { recursive: true });
+    writeFileSync(join(root, '.attestkern-storage', 'session.jsonl'), '{}', 'utf8');
     mkdirSync(join(root, 'node_modules'), { recursive: true });
     writeFileSync(join(root, 'node_modules', 'dep.js'), 'x', 'utf8');
 
@@ -255,7 +255,7 @@ test('persistChanges：写到工作区运行目录并回报相对路径/字节�
       patch: 'diff --git a/a.txt b/a.txt',
       truncated: false,
     });
-    assert.equal(plain.relativePath, '.omniharness/subagent-patches/sess-one.patch');
+    assert.equal(plain.relativePath, '.attestkern/subagent-patches/sess-one.patch');
     const plainBody = readFileSync(join(root, plain.relativePath), 'utf8');
     assert.equal(plainBody, 'diff --git a/a.txt b/a.txt\n');
     assert.equal(plain.bytes, Buffer.byteLength(plainBody, 'utf8'));
@@ -266,7 +266,7 @@ test('persistChanges：写到工作区运行目录并回报相对路径/字节�
       truncated: true,
     });
     const truncatedBody = readFileSync(join(root, truncated.relativePath), 'utf8');
-    assert.match(truncatedBody, /^partial\n# \[omni\] patch 因超过上限被截断/u);
+    assert.match(truncatedBody, /^partial\n# \[attestkern\] patch 因超过上限被截断/u);
     assert.equal(truncated.bytes, Buffer.byteLength(truncatedBody, 'utf8'));
   } finally {
     rmSync(root, { recursive: true, force: true });

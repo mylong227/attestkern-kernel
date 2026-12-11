@@ -30,7 +30,7 @@ import { MUTATING_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import { ToolIntentPolicy } from './toolIntentPolicy.ts';
 import type { RiskScorerWeights } from "./toolRiskScorer/riskScorerWeights.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 模块级单例：同一份权重全进程只读一次（缺文件/残缺当场抛错，fail-closed）。 */
 const WEIGHTS = (() => {
@@ -44,7 +44,7 @@ const WEIGHTS = (() => {
     raw.kindWeights === undefined ||
     raw.riskAdder === undefined
   ) {
-    throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/riskScorer.json 形状非法（需要 base/mutating/argsBreadth/argsBreadthMaxKeys/kindWeights/riskAdder）`);
+    throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/riskScorer.json 形状非法（需要 base/mutating/argsBreadth/argsBreadthMaxKeys/kindWeights/riskAdder）`);
   }
   return raw;
 })();

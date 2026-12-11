@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Transport as SdkTransport } from '@modelcontextprotocol/client';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { OmniKernel } from '../../src/index.ts';
+import { AttestKernel } from '../../src/index.ts';
 import type { RpcMessage } from '../../src/contracts/ports/server/rpcMessage.ts';
 import type { McpTaskRecord } from '../../src/contracts/ports/mcp/mcpTaskPort.ts';
 import type { McpTaskPort } from '../../src/contracts/ports/mcp/mcpTaskPort.ts';
@@ -57,7 +57,7 @@ const roots: string[] = []; const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of cleanups.splice(0)) await close(); for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 it.each(['task', 'mrtr'] as const)('SDK 经真实 HTTP 驱动 %s 并挂起、回填和恢复内核', async (mode) => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-task-http-')); roots.push(root);
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-task-http-')); roots.push(root);
   let status: McpTaskRecord['status'] = 'input_required'; let creates = 0; let updates = 0;
   const snapshot = (): McpTaskRecord => ({ taskId: 'http-task', status, pollIntervalMs: 1, ...(status === 'input_required' ? { inputRequests: { answer: { method: 'elicitation/create', params: { message: 'confirm' } } } } : {}), ...(status === 'completed' ? { result: { content: [{ type: 'text', text: 'http-completed' }], isError: false } } : {}) });
   const tasks: McpTaskPort = { accepts: () => true, create: async () => { creates += 1; return snapshot(); }, get: async () => snapshot(), update: async (_id, responses) => { expect(responses).toEqual({ answer: { action: 'accept', content: { approved: true } } }); updates += 1; status = 'completed'; return snapshot(); }, cancel: async () => { status = 'cancelled'; return snapshot(); } };
@@ -73,7 +73,7 @@ it.each(['task', 'mrtr'] as const)('SDK 经真实 HTTP 驱动 %s 并挂起、回
   const gateway = new McpGateway({ registry, context: { sessionId: 'bootstrap', workspaceRoot: root }, servers: [{ name: 'wired', command: 'local-http' }], connector: { connect: async () => ({ client, info: await client.initialize(), close: () => client.close() }) } });
   expect((await gateway.connectAll())[0]?.tools).toEqual(['wired__deferred']);
   let turn = 0;
-  const kernel = await OmniKernel.create({ workspaceRoot: root, model: { name: 'scripted', generate: async () => ++turn === 1 ? { toolCalls: [{ id: 'http-call', name: 'wired__deferred', arguments: {} }] } : { text: 'done' } }, sandbox: new PassthroughSandbox(), approvals: { name: 'allow', decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
+  const kernel = await AttestKernel.create({ workspaceRoot: root, model: { name: 'scripted', generate: async () => ++turn === 1 ? { toolCalls: [{ id: 'http-call', name: 'wired__deferred', arguments: {} }] } : { text: 'done' } }, sandbox: new PassthroughSandbox(), approvals: { name: 'allow', decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
   cleanups.push(async () => { await kernel.close(); gateway.close(); });
   const first = await kernel.runTask('defer'); expect(first.interrupted, JSON.stringify(first.events.filter((event) => event.type === 'tool_result').map((event) => event.payload))).toBe(true);
   const pending = first.pendingRequests![0]!;
@@ -84,7 +84,7 @@ it.each(['task', 'mrtr'] as const)('SDK 经真实 HTTP 驱动 %s 并挂起、回
 });
 
 it('最新版 SDK 服务端 → SDK 客户端 → Gateway → 模型工具回合实际互通', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-sdk-loop-')); roots.push(root);
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-sdk-loop-')); roots.push(root);
   const seen: string[] = [];
   const remote = new SdkMcpServerAdapter({
     name: 'remote', list: () => [{ name: 'echo', description: 'Echo value', parameters: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] } }],
@@ -96,7 +96,7 @@ it('最新版 SDK 服务端 → SDK 客户端 → Gateway → 模型工具回合
   const gateway = new McpGateway({ registry, context: { sessionId: 'bootstrap', workspaceRoot: root }, servers: [{ name: 'wired', command: 'in-process-sdk' }], connector: { connect: async () => ({ client, info: await client.initialize(), close: () => client.close() }) } });
   expect((await gateway.connectAll())[0]?.tools).toEqual(['wired__echo']);
   let turn = 0;
-  const kernel = await OmniKernel.create({ workspaceRoot: root, model: { name: 'scripted', generate: async () => ++turn === 1 ? { toolCalls: [{ id: 'actual', name: 'wired__echo', arguments: { value: 'kernel' } }] } : { text: 'done' } }, sandbox: new PassthroughSandbox(), approvals: { name: 'allow', decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
+  const kernel = await AttestKernel.create({ workspaceRoot: root, model: { name: 'scripted', generate: async () => ++turn === 1 ? { toolCalls: [{ id: 'actual', name: 'wired__echo', arguments: { value: 'kernel' } }] } : { text: 'done' } }, sandbox: new PassthroughSandbox(), approvals: { name: 'allow', decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
   cleanups.push(async () => { await kernel.close(); gateway.close(); await handler.close(); });
   const result = await kernel.runTask('echo');
   expect(seen).toEqual(['kernel']);
@@ -104,7 +104,7 @@ it('最新版 SDK 服务端 → SDK 客户端 → Gateway → 模型工具回合
 });
 
 it.each([{ mode: 'task', invalid: false }, { mode: 'mrtr', invalid: false }, { mode: 'task', invalid: true }] as const)('真实 SDK $mode → 内核恢复，outputSchema 反例=$invalid', async ({ mode, invalid }) => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-sdk-task-')); roots.push(root);
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-sdk-task-')); roots.push(root);
   const transport = new TaskTransport(mode, invalid ? 42 : 'yes'); let generations = 0;
   const create = async () => {
     const client = await SdkMcpClientAdapter.connect(transport as unknown as SdkTransport, { clientName: 'kernel-test', clientVersion: '1', timeoutMs: 2000 });
@@ -113,7 +113,7 @@ it.each([{ mode: 'task', invalid: false }, { mode: 'mrtr', invalid: false }, { m
     const connected = await gateway.connectAll();
     expect(registry.list(), JSON.stringify(connected)).toHaveLength(1);
     const name = gateway.bridgedTools()[0]!;
-    const kernel = await OmniKernel.create({ workspaceRoot: root, model: { name: 'scripted', generate: async () => ++generations === 1 ? { toolCalls: [{ id: 'remote-call', name, arguments: { value: 'original' } }] } : { text: 'done' } }, storage: new JsonlStorage(join(root, 'sessions')), sandbox: new PassthroughSandbox(), approvals: { name: 'allow', decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
+    const kernel = await AttestKernel.create({ workspaceRoot: root, model: { name: 'scripted', generate: async () => ++generations === 1 ? { toolCalls: [{ id: 'remote-call', name, arguments: { value: 'original' } }] } : { text: 'done' } }, storage: new JsonlStorage(join(root, 'sessions')), sandbox: new PassthroughSandbox(), approvals: { name: 'allow', decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
     const close = async () => { await kernel.close(); gateway.close(); }; cleanups.push(close);
     return { kernel, close };
   };

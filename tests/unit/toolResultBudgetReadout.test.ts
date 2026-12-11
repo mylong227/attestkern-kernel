@@ -14,20 +14,20 @@ import { SpillPolicy } from '../../src/kernel/context/spillPolicy.ts';
 import { KernelSentinel } from '../../src/kernel/bootstrap/kernelSentinel.ts';
 import type { ToolResult } from '../../src/contracts/ports/tool/tool.ts';
 import type { SpillPort } from '../../src/contracts/ports/memory/spill.ts';
-import type { OmniKernel } from '../../src/index.ts';
+import type { AttestKernel } from '../../src/index.ts';
 import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth.ts';
 
 /** 哨兵替身内核：context 分区探测所需只读面。 */
-const fakeKernel = (): OmniKernel =>
+const fakeKernel = (): AttestKernel =>
   ({
     config: {},
     runtime: { sandbox: { name: 'fake' }, embedding: undefined },
     receipts: undefined,
     telemetry: undefined,
     agent: { runningSessionIds: () => [] as readonly string[] },
-  }) as unknown as OmniKernel;
+  }) as unknown as AttestKernel;
 
-const contextOf = (kernel: OmniKernel, input: { budgetReadout?: () => unknown } = {}): KernelHealthSection =>
+const contextOf = (kernel: AttestKernel, input: { budgetReadout?: () => unknown } = {}): KernelHealthSection =>
   new KernelSentinel({
     kernel,
     ...(input.budgetReadout !== undefined
@@ -124,7 +124,7 @@ test('m94-budget-readout: 装配期语义复核——previewBytes 超 trim 阈�
   const { mkdtempSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-spill-ceiling-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-spill-ceiling-'));
   const partial = { workspaceRoot, spillPreviewBytes: 24_001 } as never;
   const withinCeiling = { workspaceRoot, spillPreviewBytes: 24_000 } as never;
   assert.throws(

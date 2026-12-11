@@ -13,7 +13,7 @@
 
 /**
  * @beta
- * MCP 输入 schema（与 OmniHarness ToolParametersSchema 同构）。
+ * MCP 输入 schema（与 AttestKernel ToolParametersSchema 同构）。
  */
 export interface McpInputSchema {
   readonly type: 'object';

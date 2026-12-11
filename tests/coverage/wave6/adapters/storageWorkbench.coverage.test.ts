@@ -1,7 +1,7 @@
 /**
  * wave6 / cov-v：JSONL 存储边界 + 工作台 HTTP/SSE 服务端。
  *
- * 存储全部落在 `omni-cov-v-` 临时目录；工作台监听 `127.0.0.1:0` 并由本机 fetch/node:http 打，不出网。
+ * 存储全部落在 `attestkern-cov-v-` 临时目录；工作台监听 `127.0.0.1:0` 并由本机 fetch/node:http 打，不出网。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ import type { StoragePort } from '../../../../src/contracts/ports/memory/storage
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-v-wb-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-v-wb-'));
   tempDirs.push(dir);
   return dir;
 };

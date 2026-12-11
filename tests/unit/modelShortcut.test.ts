@@ -1,7 +1,7 @@
 /**
  * M115 厂商一键接线的回归（R20 好用收口轮）。
  *
- * 被改的形态：`OmniKernel.create({ model })` 只收 `ModelPort` 实例——嵌入者要自己
+ * 被改的形态：`AttestKernel.create({ model })` 只收 `ModelPort` 实例——嵌入者要自己
  * new 适配器、自己解析 baseUrl 与 env 凭据（接入摩擦 = 外部采用的瓶颈）。现接受
  * **字符串快捷**：`'厂商id'` / `'厂商id:模型名'`，解析链全部复用既有单一真源
  * （`defaults/providers.json` 预设 + `modelAdapterRegistry` 构造表 + env `<厂商id大写>_API_KEY`）。
@@ -12,7 +12,7 @@
  * ③ 需钥厂商缺 env **fail-closed 且点名环境变量**；免钥厂商（ollama）零凭据可用；
  * ④ 未知厂商报错**列出可用 id**；空串报格式指引；
  * ⑤ `providerPresets` 覆盖与配置文件同语义（同 id 整条替换）；
- * ⑥ 装配器接线：`OmniKernel.create({ model: 'ollama' })` 端到端拿到解析后的端口。
+ * ⑥ 装配器接线：`AttestKernel.create({ model: 'ollama' })` 端到端拿到解析后的端口。
  */
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
@@ -23,7 +23,7 @@ import { ModelShortcutResolver } from '../../src/kernel/bootstrap/modelShortcut.
 import { providerPresets } from '../../src/kernel/config/providerPresets.ts';
 import { OpenAiCompatibleModel } from '../../src/kernel/adapters/model/openAiCompatibleModel.ts';
 import { AnthropicModel } from '../../src/kernel/adapters/model/anthropicModel.ts';
-import { OmniKernel } from '../../src/kernel/bootstrap/omniKernel.ts';
+import { AttestKernel } from '../../src/kernel/bootstrap/attestKernel.ts';
 
 /** 保存测试改动的 env（afterEach 逐项还原，不污染并行用例）。 */
 const envBackup = new Map<string, string | undefined>();
@@ -81,7 +81,7 @@ test('m115-model-shortcut: 未知厂商列出可用 id；空串给格式指引',
   });
 });
 
-test('m115-model-shortcut: providerPresets 覆盖同 id 整条替换（与 omniharness.json 同语义）', () => {
+test('m115-model-shortcut: providerPresets 覆盖同 id 整条替换（与 attestkern.json 同语义）', () => {
   const overrides = [
     {
       id: 'openai',
@@ -98,10 +98,10 @@ test('m115-model-shortcut: providerPresets 覆盖同 id 整条替换（与 omnih
 });
 
 test('m115-model-shortcut: 装配器端到端——create({ model: "ollama" }) 拿到解析后的端口', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-shortcut-'));
-  let kernel: OmniKernel | undefined;
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-shortcut-'));
+  let kernel: AttestKernel | undefined;
   try {
-    kernel = await OmniKernel.create({
+    kernel = await AttestKernel.create({
       workspaceRoot,
       model: 'ollama',
       workbench: false,

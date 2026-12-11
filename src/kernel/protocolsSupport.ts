@@ -39,7 +39,7 @@ export { Id } from './util/id.ts';
 export { PendingRequests } from './util/concurrency/pendingRequests.ts';
 export { ConcurrencyLimiter } from './util/concurrency/concurrencyLimiter.ts';
 export { runtimeLimits } from './util/runtimeLimits.ts';
-export { OmniHome } from './util/omniHome.ts';
+export { AttestHome } from './util/attestHome.ts';
 export { SafePort } from './util/safePort.ts';
 export { Canonical } from './context/canonical.ts';
 export { ProcessTreeKiller } from './adapters/tool/shell/processTreeKiller.ts';

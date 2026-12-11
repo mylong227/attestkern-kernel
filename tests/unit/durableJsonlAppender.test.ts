@@ -9,7 +9,7 @@ import { test } from 'vitest';
 
 import { DurableJsonlAppender } from '../../src/kernel/util/durableJsonlAppender.ts';
 
-const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'omni-durable-'));
+const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'attestkern-durable-'));
 
 test('DurableJsonlAppender：追加即换行结尾；连续追加行完整', async () => {
   const root = await workspace();

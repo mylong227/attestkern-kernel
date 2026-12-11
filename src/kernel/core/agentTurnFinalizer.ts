@@ -1,5 +1,5 @@
 import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
-import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { EvolutionController } from '../../contracts/ports/runtime/evolution.ts';
 import { ConfigSections } from '../config/configSections.ts';
@@ -31,7 +31,7 @@ import type { AgentTurnFinalizerOptions } from "./agentTurnFinalizer/agentTurnFi
  */
 export class AgentTurnFinalizer {
   /** 预算降级等运行时读数（只读子集）。 */
-  private readonly runtime: OmniHarnessRuntime;
+  private readonly runtime: AttestRuntime;
   /** 长时程协议协调器。 */
   private readonly longHorizon: LongHorizonCoordinator;
   /** 会话资源运行时。 */

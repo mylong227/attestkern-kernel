@@ -5,7 +5,7 @@ import { RegistrySourcesShared, type RegistrySource } from './registrySourcesSha
 
 /**
  * @beta
- * 已安装插件源：扫描 pluginsDir 下各子目录的 omni.plugin.json。
+ * 已安装插件源：扫描 pluginsDir 下各子目录的 attestkern.plugin.json。
  */
 export class LocalDirSource implements RegistrySource {
   /** 源类型：本地已安装目录（local），扫描 pluginsDir 实时得出。 */
@@ -17,7 +17,7 @@ export class LocalDirSource implements RegistrySource {
   public constructor(private readonly dir: string) {}
 
   /**
-   * 扫描 pluginsDir 下各子目录的 omni.plugin.json 并按查询过滤；目录不存在或子目录
+   * 扫描 pluginsDir 下各子目录的 attestkern.plugin.json 并按查询过滤；目录不存在或子目录
    * 缺清单的条目直接跳过（与其他源不同：逐条读盘，结果反映当前已安装状态）。
    * @param query 查询子串（按名称/描述大小写不敏感匹配；undefined = 返回全量）
    * @returns 命中的已安装插件描述符（installFrom 为子目录本地路径）
@@ -25,7 +25,7 @@ export class LocalDirSource implements RegistrySource {
   public async search(query?: string): Promise<PluginDescriptor[]> {
     const out: PluginDescriptor[] = [];
     for (const entry of RegistrySourcesShared.safeReaddir(this.dir)) {
-      const manifestPath = join(this.dir, entry, 'omni.plugin.json');
+      const manifestPath = join(this.dir, entry, 'attestkern.plugin.json');
       if (!existsSync(manifestPath)) {
         continue;
       }

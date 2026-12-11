@@ -4,7 +4,7 @@
  * 被改的形态：`core/steering/interjectionClassifier` 把打断词 / 关联词 / 确认句正则 /
  * 停用词 / 三个判定旋钮（12 条上下文 / 2000 字截断 / 0.15 重合阈值）写死在类常量里——
  * 调一条词、换一个阈值都要改代码重发。现收成一条链：
- * `defaults/interjection.json`（出厂词表）→ `omniharness.json` 的 `interjection` 段
+ * `defaults/interjection.json`（出厂词表）→ `attestkern.json` 的 `interjection` 段
  * （逐键**替换**覆盖，configError 加载期校验）→ `InterjectionLexicon` 解析 → 判定器消费。
  *
  * 本测试钉住四件事：

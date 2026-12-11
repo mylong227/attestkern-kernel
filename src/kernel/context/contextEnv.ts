@@ -1,10 +1,10 @@
 /**
  * 检索上下文旋钮（值对象，默认值单源）。
  *
- * 2026-11-22 收敛：这些旋钮此前由 12 个 `OMNI_*` 环境变量驱动（`OMNI_RRF_K` /
- * `OMNI_SEM_WEIGHT` / `OMNI_BM25_FLOOR` / `OMNI_MERGE_SYMBOLS` / `OMNI_CHUNK_RECALL` /
- * `OMNI_FULL_FILE_DOC` / `OMNI_DOC_MODE` / `OMNI_GRAPH_SIGNAL` / `OMNI_GRAPH_WEIGHT` /
- * `OMNI_PAYLOAD` / `OMNI_RERANK` / `OMNI_RM3`）。它们是**评测参数**而非部署配置：
+ * 2026-11-22 收敛：这些旋钮此前由 12 个 `ATTESTKERN_*` 环境变量驱动（`ATTESTKERN_RRF_K` /
+ * `ATTESTKERN_SEM_WEIGHT` / `ATTESTKERN_BM25_FLOOR` / `ATTESTKERN_MERGE_SYMBOLS` / `ATTESTKERN_CHUNK_RECALL` /
+ * `ATTESTKERN_FULL_FILE_DOC` / `ATTESTKERN_DOC_MODE` / `ATTESTKERN_GRAPH_SIGNAL` / `ATTESTKERN_GRAPH_WEIGHT` /
+ * `ATTESTKERN_PAYLOAD` / `ATTESTKERN_RERANK` / `ATTESTKERN_RM3`）。它们是**评测参数**而非部署配置：
  * 默认全部固定，需要对照实验时经 `RepoMapContextOptions` / `RecallKnobs` 的显式参数传入，
  * 不再以进程环境作为隐式全局开关。这样同一进程内的评测/生产不会被 env 串味，也让
  * `drift:check` 的配置面只统计真正的运维旋钮。

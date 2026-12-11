@@ -24,7 +24,7 @@ const isSample = (value: unknown): value is Sample =>
   typeof value === 'object' && value !== null && typeof (value as Sample).n === 'number';
 
 test('压力：50 并发 appendEntry 零丢失，账实一致', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-ledger-stress-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-ledger-stress-'));
   const log = new JsonlBoundedLog<Sample>(join(root, 'samples.jsonl'), 10_000, isSample);
   await Promise.all(
     Array.from({ length: 50 }, (_, i) => log.appendEntry({ n: i })),
@@ -38,7 +38,7 @@ test('压力：50 并发 appendEntry 零丢失，账实一致', async () => {
 });
 
 test('压力：晋升台账双实例交错 emit —— 链始终可 verify，seq 连续', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-ledger-stress-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-ledger-stress-'));
   const dir = join(root, 'evolution');
   const mk = (): HashChainPromotionLedger =>
     new HashChainPromotionLedger({ dir, observer: () => undefined });
@@ -61,7 +61,7 @@ test('压力：晋升台账双实例交错 emit —— 链始终可 verify，seq
 });
 
 test('压力：撕裂尾行修复后账本行数守恒（内容不静默丢失超过残行）', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-ledger-stress-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-ledger-stress-'));
   const path = join(root, 'ledger.jsonl');
   const appender = new DurableJsonlAppender(path);
   for (let i = 0; i < 100; i += 1) {

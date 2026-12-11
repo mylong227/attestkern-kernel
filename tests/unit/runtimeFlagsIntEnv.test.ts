@@ -7,7 +7,7 @@ import { test } from 'vitest';
 
 import { RuntimeFlags } from '../../src/kernel/core/runtimeFlags.ts';
 
-const KEY = 'OMNI_TEST_LIMIT_UNIT';
+const KEY = 'ATTESTKERN_TEST_LIMIT_UNIT';
 const envOf = (value: string | undefined): NodeJS.ProcessEnv =>
   value === undefined ? {} : { [KEY]: value };
 

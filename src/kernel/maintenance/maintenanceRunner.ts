@@ -6,11 +6,11 @@
  * 仓里其实早有 `TmpSweep`（2026-10-22 写的临时目录清扫器）——但它**没有任何生产调用方**，
  * 是一段永远不跑的死代码；`ServeInstance.sweep` 只在"新 serve 起同一端口"时被调，而临时端口
  * 几乎不会被重启；会话存档则连保留策略都没有。结果就是 2026-10-26 实测的 Temp 19 GB
- * （`omni-cdp-*` ×1000 = 9.2 GB + `omni-crash-*` ×114 = 1.1 GB，两个前缀还都不在清扫名单里）。
+ * （`attestkern-cdp-*` ×1000 = 9.2 GB + `attestkern-crash-*` ×114 = 1.1 GB，两个前缀还都不在清扫名单里）。
  * 编排器把四件事拧成一个入口，serve 启动 / 周期定时 / `gc` 子命令三方共用，各扫各的账：
  *
  * 1. **临时目录清扫**（`TmpSweep`，只认本仓前缀 + 超龄）：扫**两个根**——归属根下的 `tmp/`
- *    （新归属，`OmniHome.tmpRoot()`）与 OS Temp（历史孤儿兜底）；
+ *    （新归属，`AttestHome.tmpRoot()`）与 OS Temp（历史孤儿兜底）；
  * 2. **陈旧 serve 实例记录**（`ServeInstance.sweepAll`，判活失败即删）；
  * 3. **会话保留策略**（`SessionGc`：keepNewest / 年龄 / 总量封顶 + 孤儿附件）；
  * 4. **会话目录半截临时文件**（`SessionArchiveLayout.sweepTempFiles`，跨分区搬运中断残留）。
@@ -20,17 +20,17 @@
  * 每个子步骤独立 try/catch 进报告，任何一步失败都不抛——serve 启动路径调它，
  * 维护失败绝不能挡住服务起来。
  *
- * ## 旋钮（环境变量，`OMNI_MAINTENANCE=off` 一键全关）
+ * ## 旋钮（环境变量，`ATTESTKERN_MAINTENANCE=off` 一键全关）
  *
- * - `OMNI_MAINTENANCE=off|0|false`：整体停用；
- * - `OMNI_GC_KEEP` / `OMNI_GC_MAX_AGE_DAYS` / `OMNI_GC_MAX_BYTES`：会话保留策略三参数；
- * - `OMNI_MAINTENANCE_INTERVAL_HOURS`：serve 周期巡检间隔（缺省 6 小时）。
+ * - `ATTESTKERN_MAINTENANCE=off|0|false`：整体停用；
+ * - `ATTESTKERN_GC_KEEP` / `ATTESTKERN_GC_MAX_AGE_DAYS` / `ATTESTKERN_GC_MAX_BYTES`：会话保留策略三参数；
+ * - `ATTESTKERN_MAINTENANCE_INTERVAL_HOURS`：serve 周期巡检间隔（缺省 6 小时）。
  */
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MaintenanceLimits } from '../../contracts/ports/config/runtimeLimits.ts';
 import { ENV,KernelEnv } from '../config/kernelEnv.ts';
-import { OmniHome } from '../util/omniHome.ts';
+import { AttestHome } from '../util/attestHome.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
 import type { MaintenanceOptions } from "./maintenanceRunner/maintenanceOptions.ts";
@@ -89,7 +89,7 @@ export class MaintenanceRunner {
     const empty: MaintenanceReport = {
       enabled: false,
       dryRun: options.dryRun === true,
-      reason: 'OMNI_MAINTENANCE=off',
+      reason: 'ATTESTKERN_MAINTENANCE=off',
       tmp: [],
       pidSwept: [],
       sessions: null,
@@ -98,12 +98,12 @@ export class MaintenanceRunner {
     if (disabled) return empty;
 
     const now = options.now ?? Date.now();
-    const tmpRoots = options.tmpRoots ?? [OmniHome.tmpRoot(options.home, env), tmpdir()];
-    // 显式注入 home（判据）走注入路径；生产路径走 SessionStorageLocation（它还认 OMNI_SESSIONS_DIR）。
+    const tmpRoots = options.tmpRoots ?? [AttestHome.tmpRoot(options.home, env), tmpdir()];
+    // 显式注入 home（判据）走注入路径；生产路径走 SessionStorageLocation（它还认 ATTESTKERN_SESSIONS_DIR）。
     const sessionsDir =
       options.sessionsDir ??
       (options.home !== undefined
-        ? join(OmniHome.dir(options.home, env), 'sessions')
+        ? join(AttestHome.dir(options.home, env), 'sessions')
         : SessionStorageLocation.defaultDir());
     // 保留策略的层级与生效值见 {@link MaintenanceRunner.resolveGcParams}（抽出去是为了让 run 守住 80 行红线）。
     const gcParams = MaintenanceRunner.resolveGcParams(options, env);
@@ -266,7 +266,7 @@ export class MaintenanceRunner {
    * @param stderr 进程 stderr（判据注入用；缺省 `process.stderr`）。
    * @param limits `limits.maintenance`（2026-10-30 数据化；缺省 = env + 数据默认值）。
    * @param overrides 判据注入缝（R26 收编时补，serve 生产路径零变化）：
-   *   `env` 环境变量源（`OMNI_MAINTENANCE` 停用旋钮 / 周期间隔），`home` 归属根重定向
+   *   `env` 环境变量源（`ATTESTKERN_MAINTENANCE` 停用旋钮 / 周期间隔），`home` 归属根重定向
    *   （tmp 根 / pid 记录目录 / 会话目录一并重定向 ⇒ 判据 hermetic）。缺省 = process.env。
    * @returns 无返回值。
    */
@@ -291,7 +291,7 @@ export class MaintenanceRunner {
       (maintenance.sessions?.deletedGroups.length ?? 0) +
       (maintenance.sessions?.deletedAttachments.length ?? 0);
     if (removed > 0) {
-      stderr.write(`[omniharness] ${MaintenanceRunner.summarize(maintenance)}\n`);
+      stderr.write(`[attestkern] ${MaintenanceRunner.summarize(maintenance)}\n`);
     }
     MaintenanceRunner.schedule(
       () => MaintenanceRunner.run(runOptions),
@@ -303,7 +303,7 @@ export class MaintenanceRunner {
   /**
    * 周期巡检定时器（serve 常驻期间用；`unref` 不挡进程退出）。
    * @param run 每轮执行体（通常 `() => MaintenanceRunner.run()`）。
-   * @param env 环境变量源（`OMNI_MAINTENANCE_INTERVAL_HOURS` 覆盖；测试注入）。
+   * @param env 环境变量源（`ATTESTKERN_MAINTENANCE_INTERVAL_HOURS` 覆盖；测试注入）。
    * @param intervalHours 配置段覆盖的间隔（`limits.maintenance.intervalHours`；高于 env）。
    * @returns 定时器句柄（serve 退出如需停止可 clearInterval）。
    */

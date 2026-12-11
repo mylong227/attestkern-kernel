@@ -26,7 +26,7 @@ import { AdapterCombinationGuard } from '../../src/embed.ts';
 import type { ModelMessage, ModelOutput, ModelPort, SessionEvent } from '../../src/index.ts';
 import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
 // 门禁接线与断言无关；repo-map 在临时目录上又慢又不稳定，关闭。
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
 /** 模型收到的每轮主循环投影（generate 的 messages 快照），供投影层断言。 */
 let observedRequests: readonly (readonly ModelMessage[])[] = [];
@@ -35,7 +35,7 @@ let observedRequests: readonly (readonly ModelMessage[])[] = [];
 const runRollbackScenario = async (): Promise<{
   readonly events: readonly SessionEvent[];
 }> => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-rollback-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-rollback-'));
   const storage = new MemoryStorage();
   let step = 0;
   const model: ModelPort = {

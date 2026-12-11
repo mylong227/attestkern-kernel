@@ -1,5 +1,5 @@
 import type { McpInputHandler, McpInputRequest, McpInputResponse } from '../../contracts/ports/mcp/mcpInputHandler.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { AgentResumeGate, ApprovalSuspendedError, PendingRequestFactory, Shape } from '../../kernel/protocolsSupport.ts';
 
 /** MRTR 输入桥：内核调用走 R1 持久挂起恢复，独立客户端走宿主回答器。 */
@@ -10,11 +10,11 @@ export class McpMrtrResumeBridge {
     const context = command?.continuation;
     if (context === undefined) return undefined;
     const check = Shape.objectOf({ protocol: Shape.literal('mcp'), requestState: Shape.optional(Shape.isString), requests: Shape.arrayOf(Shape.objectOf({ id: Shape.isString })) });
-    if (!check(context)) throw new OmniError(ErrorCode.RESUME_INVALID, 'MRTR 恢复现场损坏');
+    if (!check(context)) throw new AttestError(ErrorCode.RESUME_INVALID, 'MRTR 恢复现场损坏');
     const ids = new Set(context.requests.map((request) => request.id));
     const responses = command?.action === 'approve' ? Object.fromEntries([...ids].map((id) => [id, { accept: true, content: true }])) : command?.overrideArgs?.['inputResponses'];
     if (!Shape.isObject(responses) || ids.size !== context.requests.length || Object.keys(responses).length !== ids.size || [...ids].some((id) => !Object.hasOwn(responses, id))) {
-      throw new OmniError(ErrorCode.RESUME_INVALID, 'MRTR 恢复须逐项提供 inputResponses');
+      throw new AttestError(ErrorCode.RESUME_INVALID, 'MRTR 恢复须逐项提供 inputResponses');
     }
     return { inputResponses: responses, ...(context.requestState === undefined ? {} : { requestState: context.requestState }) };
   }
@@ -33,7 +33,7 @@ export class McpMrtrResumeBridge {
       }));
     }
     if (this.delegate === undefined) {
-      throw new OmniError(ErrorCode.NOT_CONFIGURED, 'MRTR 桥未注入宿主回答器：fail-closed 拒绝');
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, 'MRTR 桥未注入宿主回答器：fail-closed 拒绝');
     }
     const tokens = new Map<string, string>();
     const decorated = requests.map((request) => {
@@ -72,11 +72,11 @@ export class McpMrtrResumeBridge {
     const command = value;
     const token = tokens.get(response.id);
     if (token === undefined || command.resumeToken !== token) {
-      throw new OmniError(ErrorCode.RESUME_INVALID, `MRTR 回答 token 不符（requestId=${response.id}）`);
+      throw new AttestError(ErrorCode.RESUME_INVALID, `MRTR 回答 token 不符（requestId=${response.id}）`);
     }
-    if (!['approve', 'deny', 'override'].includes(command.action)) throw new OmniError(ErrorCode.RESUME_INVALID, 'MRTR 恢复动作无效');
+    if (!['approve', 'deny', 'override'].includes(command.action)) throw new AttestError(ErrorCode.RESUME_INVALID, 'MRTR 恢复动作无效');
     if (command.action === 'override') {
-      if (!Shape.isObject(args)) throw new OmniError(ErrorCode.RESUME_INVALID, 'MRTR override 须提供对象参数');
+      if (!Shape.isObject(args)) throw new AttestError(ErrorCode.RESUME_INVALID, 'MRTR override 须提供对象参数');
       return { id: response.id, value: args };
     }
     return { id: response.id, value: command.action === 'approve' };

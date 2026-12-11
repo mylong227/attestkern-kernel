@@ -2,14 +2,14 @@
 /**
  * 原生-TS 工具差分基座（PLAN-2026-11-M R9）——`npm run native:parity`。
  *
- * 同一 `ToolCall` 输入分别跑 JS 实现与 Rust 实现（omni_napi `call(JSON)` ABI），
+ * 同一 `ToolCall` 输入分别跑 JS 实现与 Rust 实现（attestkern_napi `call(JSON)` ABI），
  * 断言输出逐字节一致，输出**逐工具对等矩阵**。语义：
  * - `TOOL_NAME_ALIASES`（src/kernel/native/nativeBackend.ts）里放行的工具 = **已声明对等**：
  *   任何 diff 即退出码 1（放行了却行为漂移是缺陷）；
  * - 未放行的工具 = **缺口显式列出**（含首条 diff 摘要），不算红——对等推进的工作清单；
  * - `shell` / `rollback` 是禁区（R14）：永远不出现在放行矩阵，native 路径不接管。
  *
- * 用法（先 `npm run build`；Rust 侧需要 `npm run native:build` 产出的 native/omni_napi.node）：
+ * 用法（先 `npm run build`；Rust 侧需要 `npm run native:build` 产出的 native/attestkern_napi.node）：
  *   node scripts/nativeParity.ts            # 打矩阵，已声明对等工具 diff 即红
  *   node scripts/nativeParity.ts --verbose  # 追加全量 diff 明细
  */
@@ -74,7 +74,7 @@ class NativeParity {
 
   /** 物化一个确定性对比工作区（read/write/list 三工具的公共输入面）。 */
   private static sandbox(): { root: string; cleanup: () => void } {
-    const root = mkdtempSync(join(tmpdir(), 'omni-native-parity-'));
+    const root = mkdtempSync(join(tmpdir(), 'attestkern-native-parity-'));
     writeFileSync(join(root, 'readme.txt'), Array.from({ length: 20 }, (_, index) => `第 ${String(index + 1)} 行内容`).join('\n') + '\n', 'utf8');
     writeFileSync(join(root, 'empty.txt'), '', 'utf8');
     writeFileSync(join(root, 'bin.dat'), Buffer.from([0x4f, 0x4d, 0x00, 0x4e, 0x49]), null);

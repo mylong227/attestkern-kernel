@@ -39,7 +39,7 @@ const until = async (condition: () => boolean, timeoutMs = 2_000): Promise<void>
 
 /** 在临时工作区内执行并在收尾时清掉协调器缓存。 */
 const withTemp = async <T>(fn: (dir: string) => Promise<T>): Promise<T> => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-coord-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-coord-'));
   try {
     return await fn(dir);
   } finally {
@@ -342,7 +342,7 @@ process.exit(0);
     assert.deepEqual(await Promise.all([run(), run()]), [0, 0], '两个子进程都必须正常退出');
     const final = JSON.parse(await readFile(file, 'utf8')) as { n: number };
     assert.strictEqual(final.n, 10, `跨进程十次自增必须全部落地（实测 ${String(final.n)}）`);
-    const lockDir = join(dir, '.omniharness', 'locks');
+    const lockDir = join(dir, '.attestkern', 'locks');
     const leftovers = (await readdir(lockDir)).filter((name) => name.endsWith('.lock'));
     assert.deepEqual(leftovers, [], '收尾不得留下未释放的锁目录');
   });
@@ -374,14 +374,14 @@ test('⑩ 冲突文案包含版本差异与下一步动作', async () => {
   });
 });
 
-test('⑪ 锁目录在 .omniharness/locks 下，不污染工作区文件', async () => {
+test('⑪ 锁目录在 .attestkern/locks 下，不污染工作区文件', async () => {
   await withTemp(async (dir) => {
     const file = join(dir, 'a.txt');
     const coordinator = WorkspaceFileCoordinator.of(dir);
     await coordinator.withWrite(file, async (lease) => {
       await lease.write('x');
     });
-    await mkdir(join(dir, '.omniharness', 'locks'), { recursive: true });
+    await mkdir(join(dir, '.attestkern', 'locks'), { recursive: true });
     const names = await readdir(dir);
     assert.deepEqual(
       names.filter((name) => name.endsWith('.lock')),
@@ -466,7 +466,7 @@ test('⑬ 会话已取消：读锁 / 写锁 / 批量写锁一律不进入临界�
     assert.deepEqual(entered, []);
     assert.strictEqual(await readFile(file, 'utf8'), 'before');
     // 被拒得够早：连跨进程锁目录都没创建，锁表也没留残留（之后的正常写不受影响）。
-    assert.strictEqual(existsSync(join(dir, '.omniharness')), false);
+    assert.strictEqual(existsSync(join(dir, '.attestkern')), false);
     await coordinator.withWrite(file, (lease) => lease.write('after'));
     assert.strictEqual(await readFile(file, 'utf8'), 'after');
   });
@@ -478,7 +478,7 @@ test('⑭ 等跨进程锁期间被取消：报 aborted（应停），不混成�
     await writeFile(file, 'before', 'utf8');
     const coordinator = WorkspaceFileCoordinator.of(dir);
     // 直接占住协调器要用的那把跨进程锁：进程内键控锁保持空闲，逼它走到跨进程等锁。
-    const locksRoot = join(dir, '.omniharness', 'locks');
+    const locksRoot = join(dir, '.attestkern', 'locks');
     await mkdir(locksRoot, { recursive: true });
     const blocker = new AsyncFileLock(join(locksRoot, WorkspaceFilePath.hashOf(WorkspaceFilePath.keyOf(file))), {
       waitMs: 100,

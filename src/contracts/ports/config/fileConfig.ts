@@ -22,7 +22,7 @@ import type { ToolCacheConfig } from './toolCacheConfig.ts';
 import type { CapFlowConfig } from './capflowConfig.ts';
 
 /**
- * 配置文件内容（omniharness.json，端口选择）。
+ * 配置文件内容（attestkern.json，端口选择）。
  *
  * 已从 `config/configFile.ts` 外迁到 ports/config：原文件退化为纯再导出桶，调用点零改动。
  */
@@ -50,7 +50,7 @@ export interface FileConfig {
   /**
    * R1 一等 interrupt/resume：审批等待超时改为**挂起**（回合以 interrupted + pendingRequests
    * 收尾，宿主经 resumeSuspended 注入 approve/deny/override 续跑）。
-   * 缺省 false = 超时 deny（既有行为不变）。此前该开关只有环境变量 `OMNI_APPROVAL_SUSPEND=1`
+   * 缺省 false = 超时 deny（既有行为不变）。此前该开关只有环境变量 `ATTESTKERN_APPROVAL_SUSPEND=1`
    * 一个入口，配置文件写不进去——宿主无法用声明式配置启用挂起协议。
    * 优先级：本字段 > 环境变量（显式 false 不被 env=1 覆盖）。
    */
@@ -131,7 +131,7 @@ export interface FileConfig {
   readonly escalation?: 'deny' | 'ask' | 'auto';
   /**
    * 界面语言（Web UI）：zh=中文 / en=English。设置「外观」栏切换后经 config.update 落
-   * 用户级 omniharness.json（与 model/approval 同一维护口径）；浏览器端另有 localStorage
+   * 用户级 attestkern.json（与 model/approval 同一维护口径）；浏览器端另有 localStorage
    * 缓存做首帧快速恢复（挂载后以服务端配置为准回灌）。
    */
   readonly locale?: 'zh' | 'en';
@@ -142,7 +142,7 @@ export interface FileConfig {
    * - `steer`：插话模式——相关/补充/纠正内容并入当前任务上下文（步边界注入），
    *   完全无关的内容立即中断当前回合、转入新任务。
    *
-   * 与 locale 同口径：经 `config.update` 落用户级 omniharness.json，浏览器另有
+   * 与 locale 同口径：经 `config.update` 落用户级 attestkern.json，浏览器另有
    * localStorage 缓存做首帧快速恢复（挂载后以服务端配置为准回灌）。
    */
   readonly chatMode?: 'queue' | 'steer';
@@ -158,7 +158,7 @@ export interface FileConfig {
   /**
    * (P5) 成本硬预算（USD）：设正数后按路由定价累计模型花费，越上限即熔断
    * （`costBudgetOnExceed='fail'` 时 fail-closed 阻断后续调用）。0 / 不设为关闭。
-   * 此前该字段只能经编程注入（`OmniHarnessConfig.costBudgetUsd`），配置文件与 CLI 均无入口
+   * 此前该字段只能经编程注入（`AttestConfig.costBudgetUsd`），配置文件与 CLI 均无入口
    * ⇒ 默认部署下成本预算恒为关闭。本字段补齐生产入口。
    */
   readonly costBudgetUsd?: number;
@@ -183,7 +183,7 @@ export interface FileConfig {
   readonly elevatedSandbox?: 'passthrough' | 'policy' | 'restricted';
   /**
    * 受种技能池（声明式能力包，`SKILL.md` 思路）：命中技能名或 tag 时把 `instructions`
-   * 注入系统提示。此前该字段**只有编程入口**（`OmniHarnessConfig.skills`），配置文件与 CLI
+   * 注入系统提示。此前该字段**只有编程入口**（`AttestConfig.skills`），配置文件与 CLI
    * 均写不进去 ⇒ CLI 用户无法受种任何技能（属功能缺口，见 TASK_BOARD §15.4）。
    *
    * 两个输入通道，同一份校验：
@@ -198,13 +198,13 @@ export interface FileConfig {
   /**
    * 以及 `ffmpeg` / `ffprobe` 的显式路径。
    *
-   * 与 `OmniHarnessConfig.media` 共用同一份结构（`MediaAnalysisConfig`）；
+   * 与 `AttestConfig.media` 共用同一份结构（`MediaAnalysisConfig`）；
    * 逐字段校验见 `MediaConfigValidator`（未知 key / 类型不符一律拒绝启动），
    * 数值越界则由 `MediaConfigResolver` 收敛并在工具输出回显生效值。
    */
   readonly media?: MediaAnalysisConfig;
   /**
-   * 插件体系段（M22 迁回）：与 `OmniHarnessConfig.plugin` 共用同一份结构（`PluginConfig`）；
+   * 插件体系段（M22 迁回）：与 `AttestConfig.plugin` 共用同一份结构（`PluginConfig`）；
    * 逐字段校验见 `PluginConfigValidator`（未知 key / 类型 / 权限值域一律拒绝启动）。
    */
   readonly plugin?: PluginConfig;
@@ -213,26 +213,26 @@ export interface FileConfig {
    * 技能与工作流模板成为同一协议下的资产。缺省关，零行为变更。
    *
    * 校验见 `CapabilityConfigValidator`（未知子键 / 类型不符 / 档位枚举越界一律拒绝启动）；
-   * 与 `OmniHarnessConfig.capability` 共用同一份结构。
+   * 与 `AttestConfig.capability` 共用同一份结构。
    */
   readonly capability?: CapabilityConfig;
   /** 项目工作区列表（UI「添加项目」维护）：绝对路径数组，供工作区面板分组展示与快速切换。 */
   readonly workspaces?: string[];
-  /** 激活的插件集 Profile（#G-E/P5.1）：`omniharness profile use <name>` 落盘，serve 启动时默认应用。 */
+  /** 激活的插件集 Profile（#G-E/P5.1）：`attestkern profile use <name>` 落盘，serve 启动时默认应用。 */
   readonly pluginProfile?: string;
   readonly maxSteps?: number;
   /** 长期记忆落盘加密（#4.4 Vault 集成）：AES-256-GCM 逐行加密 memory.jsonl。 */
   readonly longTermMemoryEncryption?: boolean;
   /** 记忆治理（默认开；显式 false 关闭）：自动 provenance + 写入准入。 */
   readonly longTermMemoryGovernance?: boolean;
-  /** 加密密钥文件路径（#4.4）：缺省为工作区 .omniharness/longterm/memory.key。 */
+  /** 加密密钥文件路径（#4.4）：缺省为工作区 .attestkern/longterm/memory.key。 */
   readonly longTermMemoryKeyFile?: string;
   /** 智能模型路由（#B4）：按策略在多个底层模型适配器间路由，fail-closed 严格校验。 */
   readonly modelRouter?: ModelRouterConfig;
   /**
    * （Laya 战略线）决策引擎段：本地 System-1 类型化决策（noul / choice / score）。
    *
-   * **必须在此声明**：此前 `decisionEngine` 只有编程入口（`OmniHarnessConfig.decisionEngine`），
+   * **必须在此声明**：此前 `decisionEngine` 只有编程入口（`AttestConfig.decisionEngine`），
    * 配置文件与 CLI 都写不进去 ⇒ 生产部署下引擎恒不被构造，1.7GB 的 venv + 权重零调用
    * （2026-10 实测：连"打开开关"这件事本身都没有用户面入口）。CLI 侧对应
    * `--decision-engine <mode>` / `--no-decision-engine` / `--decision-engine-python <path>`，

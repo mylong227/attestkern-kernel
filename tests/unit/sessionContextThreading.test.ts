@@ -24,9 +24,9 @@ import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.t
 import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
-const WS = await mkdtemp(join(tmpdir(), 'omni-sess-ctx-'));
+const WS = await mkdtemp(join(tmpdir(), 'attestkern-sess-ctx-'));
 const PARENT_SESSION = 'sess-m112-parent';
 const CANARY_PAYLOAD = '外部网页正文标记段落：CANARY 内容必须经 variables 传递而不是指令。';
 const INHERITED_TEXT = '派生会话继承指令信道标记段落：INHERITED 内容必须经 variables 传递。';

@@ -1,7 +1,7 @@
 /**
  * 覆盖补测：`adapters/memory/fileLongTermMemory.ts`（JSONL 持久长期记忆 + 时间图 + 治理）。
  *
- * 隔离纪律：每个用例一个 `omni-cov-h-` 临时根；env 一律经 `KernelEnv.withSnapshot` 注入；
+ * 隔离纪律：每个用例一个 `attestkern-cov-h-` 临时根；env 一律经 `KernelEnv.withSnapshot` 注入；
  * 不读写真实 home。全部落盘都在临时根内，用例结束整根删除。
  *
  * 覆盖重点：载入（损坏行/形状守卫/明文迁移）、治理准入、容量淘汰、追加前补换行、
@@ -22,14 +22,14 @@ import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTerm
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-h-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-h-'));
 });
 
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const memoryPath = (): string => join(root, '.omniharness', 'longterm', 'memory.jsonl');
+const memoryPath = (): string => join(root, '.attestkern', 'longterm', 'memory.jsonl');
 
 const at = (iso: string): number => Date.parse(iso);
 
@@ -99,7 +99,7 @@ test('persist:false：不读盘、不落盘，纯内存仍可增删查', () => {
 test('load：文件不存在 ⇒ 空记忆；文件存在 ⇒ 跳过空行/损坏行/形状非法行', () => {
   assert.equal(memoryOf().count, 0);
   const path = memoryPath();
-  mkdirSync(join(root, '.omniharness', 'longterm'), { recursive: true });
+  mkdirSync(join(root, '.attestkern', 'longterm'), { recursive: true });
   const lines = [
     JSON.stringify(factOf('ok', 'alpha fact')),
     '',
@@ -126,7 +126,7 @@ test('load：codec 可解码的密文行；解码失败但可迁移的明文行�
     decode: (text) => Buffer.from(text, 'base64').toString('utf8'),
   };
   const path = memoryPath();
-  mkdirSync(join(root, '.omniharness', 'longterm'), { recursive: true });
+  mkdirSync(join(root, '.attestkern', 'longterm'), { recursive: true });
   const encoded = codec.encode(JSON.stringify(factOf('enc', 'encrypted fact')));
   writeFileSync(path, `${encoded}\n`, 'utf8');
   const memory = memoryOf({ codec, path });
@@ -298,7 +298,7 @@ test('recall：maxRecallTokens 预算截断（首条永不丢）；0 表示不�
   assert.equal(unlimited.recall('alpha', 10).length, 2);
 });
 
-test('recall：OMNI_MEMORY_FORGETTING=1 时走间隔重复并写回强化字段', () => {
+test('recall：ATTESTKERN_MEMORY_FORGETTING=1 时走间隔重复并写回强化字段', () => {
   const path = join(root, 'spacing.jsonl');
   const nowMs = at('2026-03-01T00:00:00.000Z');
   const memory = KernelEnv.withSnapshot({ [ENV.memoryForgetting]: '1' }, () =>

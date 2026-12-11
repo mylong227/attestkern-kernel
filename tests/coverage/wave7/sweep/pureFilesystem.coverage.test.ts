@@ -1,5 +1,5 @@
 /**
- * wave7 清扫 · 纯文件系统小件一批（临时目录统一 omni-cov-z- 前缀，无网络、无外部进程）：
+ * wave7 清扫 · 纯文件系统小件一批（临时目录统一 attestkern-cov-z- 前缀，无网络、无外部进程）：
  *
  * - `GuardianPrompt`：不可序列化/不可渲染入参的占位分支、有界截断与信封定界符中和；
  * - `PathSuggestion`：ENOENT 近似候选（同名/同目录/大小写）、空路径与非目录根的静默返回、
@@ -25,7 +25,7 @@ import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/ap
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-z-fs-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-z-fs-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -174,8 +174,8 @@ test('SelfVerifyPolicy：超时环境变量非法/空/合法三态，显式命�
   const withEnv = (raw: string | undefined): number =>
     KernelEnv.withSnapshot(
       raw === undefined
-        ? { ...KernelEnv.current(), OMNI_SELF_VERIFY_TIMEOUT_MS: '' }
-        : { ...KernelEnv.current(), OMNI_SELF_VERIFY_TIMEOUT_MS: raw },
+        ? { ...KernelEnv.current(), ATTESTKERN_SELF_VERIFY_TIMEOUT_MS: '' }
+        : { ...KernelEnv.current(), ATTESTKERN_SELF_VERIFY_TIMEOUT_MS: raw },
       () => SelfVerifyPolicy.resolveTimeoutMs(),
     );
   assert.equal(withEnv('9000'), 9000);

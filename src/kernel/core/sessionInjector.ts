@@ -36,7 +36,7 @@ export type { SessionInjectorDeps } from "./sessionInjector/sessionInjectorDeps.
  * 技能按**逐条渲染文本**判重（`SkillRegistry.render` 的完整产物，同技能⇒同文本），
  * 保留每回合重新匹配的能力；primer 按内容特征前缀 {@link MEMORY_PRIMER_MARKER} 判重。
  *
- * primer 默认关闭（`OMNI_MEMORY_PRIMER=1` 才启用）：它会把跨会话 fact 拼成开场 system，
+ * primer 默认关闭（`ATTESTKERN_MEMORY_PRIMER=1` 才启用）：它会把跨会话 fact 拼成开场 system，
  * 模型常在首条回复照原文复述，对终端用户造成「被系统重复念」的噪声。
  *
  * 零侵入核心循环：只往 `SessionRecorder` 追加 system 事件，不改变既有执行流。

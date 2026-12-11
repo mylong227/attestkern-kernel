@@ -1,5 +1,5 @@
 /**
- * wave7 清扫 · 散落纯逻辑一批（全部无网络、无真实外部进程；加密只用临时目录 + omni-cov-z- 前缀）：
+ * wave7 清扫 · 散落纯逻辑一批（全部无网络、无真实外部进程；加密只用临时目录 + attestkern-cov-z- 前缀）：
  *
  * - `TimeDecay`：记忆时间衰减的边界（非法时间 / 非正半衰期 / 未到年龄 / 过期过滤 / 不可信惩罚夹取）；
  * - `CancelledError`：取消异常的文案、跨 realm 识别与 `AbortSignal.reason` 还原；
@@ -26,7 +26,7 @@ import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-z-codec-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-z-codec-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -171,7 +171,7 @@ test('PrefixStability：公共前缀长度与复用率（实例/静态同口径�
 
 test('AesGcmTextCodec：环境变量密钥往返；旧格式（sha256 派生）密文仍可解', () => {
   const secret = 'cov-z-secret';
-  KernelEnv.withSnapshot({ ...KernelEnv.current(), OMNIHARNESS_MEMORY_KEY: secret }, () => {
+  KernelEnv.withSnapshot({ ...KernelEnv.current(), ATTESTKERN_MEMORY_KEY: secret }, () => {
     const codec = new AesGcmTextCodec();
     assert.equal(codec.name, 'aes-256-gcm');
     const payload = codec.encode('记忆明文');
@@ -187,7 +187,7 @@ test('AesGcmTextCodec：环境变量密钥往返；旧格式（sha256 派生）�
 test('AesGcmTextCodec：无环境变量时按 keyFile 生成 0600 密钥文件并复用；空文件回落 fail-closed', () => {
   const dir = makeTempDir();
   const keyFile = join(dir, 'nested', 'memory.key');
-  const codec = new AesGcmTextCodec({ envVar: 'OMNI_COV_Z_ABSENT_KEY', keyFile });
+  const codec = new AesGcmTextCodec({ envVar: 'ATTESTKERN_COV_Z_ABSENT_KEY', keyFile });
   const payload = codec.encode('落盘密钥');
   const written = readFileSync(keyFile, 'utf8').trim();
   assert.equal(written.length, 64, '首次使用自动生成 32 字节 hex 密钥');
@@ -195,12 +195,12 @@ test('AesGcmTextCodec：无环境变量时按 keyFile 生成 0600 密钥文件�
 
   const emptyKeyFile = join(dir, 'empty.key');
   writeFileSync(emptyKeyFile, '   \n', 'utf8');
-  const emptyCodec = new AesGcmTextCodec({ envVar: 'OMNI_COV_Z_ABSENT_KEY', keyFile: emptyKeyFile });
+  const emptyCodec = new AesGcmTextCodec({ envVar: 'ATTESTKERN_COV_Z_ABSENT_KEY', keyFile: emptyKeyFile });
   assert.throws(() => emptyCodec.encode('x'), /没有密钥源/u, '密钥文件为空不得静默生成新密钥');
 });
 
 test('AesGcmTextCodec：既无环境变量也无 keyFile ⇒ fail-closed 抛错（不退回进程内随机密钥）', () => {
-  KernelEnv.withSnapshot({ ...KernelEnv.current(), OMNIHARNESS_MEMORY_KEY: '' }, () => {
+  KernelEnv.withSnapshot({ ...KernelEnv.current(), ATTESTKERN_MEMORY_KEY: '' }, () => {
     const codec = new AesGcmTextCodec();
     assert.throws(() => codec.encode('x'), /没有密钥源/u);
   });

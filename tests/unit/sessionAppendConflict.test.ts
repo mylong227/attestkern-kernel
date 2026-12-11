@@ -13,7 +13,7 @@ const event = (id: string): SessionEvent => ({
 });
 
 test('a stale JSONL or SQLite writer does not replace a newer session history', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-append-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-append-'));
   const first = event('base');
   const written = [first, event('fresh')];
   const stale = [first, event('stale')];

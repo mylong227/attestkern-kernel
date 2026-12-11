@@ -80,13 +80,13 @@ const DEFS: ToolDefinition[] = [
 
 test('① 官方 SDK 双端握手：InMemoryTransport 直连成功且 serverInfo 正确', async () => {
   const adapter = new SdkMcpServerAdapter(new FakeToolPort(DEFS), {
-    name: 'omniharness',
+    name: 'attestkern',
     version: '0.1.0',
   });
   const pair = await adapter.connectInMemory();
   try {
     const serverInfo = await pair.client.getServerVersion();
-    assert.strictEqual(serverInfo?.name, 'omniharness');
+    assert.strictEqual(serverInfo?.name, 'attestkern');
     assert.strictEqual(serverInfo?.version, '0.1.0');
   } finally {
     await pair.close();
@@ -95,7 +95,7 @@ test('① 官方 SDK 双端握手：InMemoryTransport 直连成功且 serverInfo
 
 test('② 工具发现：listTools 可见全部工具且 inputSchema 透传一致', async () => {
   const adapter = new SdkMcpServerAdapter(new FakeToolPort(DEFS), {
-    name: 'omniharness',
+    name: 'attestkern',
     version: '0.1.0',
   });
   const pair = await adapter.connectInMemory();
@@ -117,7 +117,7 @@ test('② 工具发现：listTools 可见全部工具且 inputSchema 透传一�
 
 test('③ 工具执行往返：callTool → ToolPort.execute，成功与失败分别映射', async () => {
   const port = new FakeToolPort(DEFS, new Set(['boom']));
-  const adapter = new SdkMcpServerAdapter(port, { name: 'omniharness', version: '0.1.0' });
+  const adapter = new SdkMcpServerAdapter(port, { name: 'attestkern', version: '0.1.0' });
   const pair = await adapter.connectInMemory();
   try {
     const ok = await pair.client.callTool({ name: 'echo', arguments: { message: '你好 MCP' } });

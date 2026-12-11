@@ -4,7 +4,7 @@
  * 缺陷回顾：旧实现每个**实例**只写一个 profile 文件，并发 `wrapCommand` 共享同一路径——
  * 后一次写入会改变先一次已 spawn 进程读到的策略（跨命令改写窗口）。现在每条命令一个
  * `mkdtempSync` 唯一目录 + `profile.sb`（0600），并在 cleanup/退出时成组删除；构造期
- * best-effort 清扫超过 1 小时的 `omni-seatbelt-*` 残留目录。
+ * best-effort 清扫超过 1 小时的 `attestkern-seatbelt-*` 残留目录。
  *
  * 断言分三组：
  *  A. 两次 wrapCommand ⇒ 不同 profile 路径（目录也不同），两份文件都存在且 0600；
@@ -40,7 +40,7 @@ const profilePathOf = (
 };
 
 test('每条命令一个唯一 profile：路径不同、文件存在、POSIX 下 0600', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-seatbelt-lc-ws-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-lc-ws-'));
   const sandbox = new MacOsSeatbeltSandbox(workspace);
   try {
     const first = profilePathOf(sandbox, 'echo one', workspace);
@@ -69,7 +69,7 @@ test('每条命令一个唯一 profile：路径不同、文件存在、POSIX 下
 });
 
 test('cleanup 删除本实例创建的全部 profile（两次 wrap 都清掉）', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-seatbelt-lc-clean-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-lc-clean-'));
   const sandbox = new MacOsSeatbeltSandbox(workspace);
   try {
     const first = profilePathOf(sandbox, 'echo one', workspace);
@@ -89,10 +89,10 @@ test('cleanup 删除本实例创建的全部 profile（两次 wrap 都清掉）'
   }
 });
 
-test('构造期清扫：超过 1 小时的 omni-seatbelt-* 目录被删除，新目录保留', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-seatbelt-lc-sweep-ws-'));
-  const staleDirectory = mkdtempSync(join(tmpdir(), 'omni-seatbelt-stale-'));
-  const freshDirectory = mkdtempSync(join(tmpdir(), 'omni-seatbelt-fresh-'));
+test('构造期清扫：超过 1 小时的 attestkern-seatbelt-* 目录被删除，新目录保留', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-lc-sweep-ws-'));
+  const staleDirectory = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-stale-'));
+  const freshDirectory = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-fresh-'));
   try {
     // 模拟进程被强杀后残留的 profile 目录（含 0600 profile 文件）。
     writeFileSync(join(staleDirectory, 'profile.sb'), '(version 1)\n', { mode: 0o600 });

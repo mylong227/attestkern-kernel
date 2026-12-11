@@ -23,7 +23,7 @@ const roots: string[] = [];
 
 /** 建临时工作区并写入文件（返回根与相对路径）。 */
 const workspaceOf = (files: Readonly<Record<string, string>>): { readonly root: string; readonly rels: readonly string[] } => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-o-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-o-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     const absolute = join(root, rel);

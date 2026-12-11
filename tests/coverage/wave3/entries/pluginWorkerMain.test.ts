@@ -6,7 +6,7 @@
  * `onMessage`；`run()` 的读循环用假 `process.stdin`（PassThrough）+ stub `process.exit`
  * 覆盖。真实 spawn 出来的「主模块守卫为真」分支不在本档（见文件尾注释）。
  *
- * 临时目录前缀 `omni-cov-i-`（本波次统一）。
+ * 临时目录前缀 `attestkern-cov-i-`（本波次统一）。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -93,14 +93,14 @@ interface WorkerModule {
  * 模块顶层读取该环境变量，故必须在 import 之前设置；import 完成后立即复位，避免污染同进程其它用例。
  */
 const FRAME_LIMIT_BYTES = 4_096;
-process.env['OMNI_PLUGIN_WORKER_MAX_FRAME_BYTES'] = String(FRAME_LIMIT_BYTES);
+process.env['ATTESTKERN_PLUGIN_WORKER_MAX_FRAME_BYTES'] = String(FRAME_LIMIT_BYTES);
 const MODULE_URL = new URL(
   '../../../../src/kernel/plugin/worker/pluginWorkerMain.mjs',
   import.meta.url,
 ).href;
 const MODULE_PATH = fileURLToPath(MODULE_URL);
 const { PluginWorker } = (await import(/* @vite-ignore */ MODULE_URL)) as WorkerModule;
-delete process.env['OMNI_PLUGIN_WORKER_MAX_FRAME_BYTES'];
+delete process.env['ATTESTKERN_PLUGIN_WORKER_MAX_FRAME_BYTES'];
 
 const tempDirs: string[] = [];
 
@@ -112,7 +112,7 @@ const baselineUncaught = new Set(process.listeners('uncaughtException'));
 const baselineUnhandled = new Set(process.listeners('unhandledRejection'));
 
 /**
- * 临时插件目录：前缀固定 `omni-cov-i-`。
+ * 临时插件目录：前缀固定 `attestkern-cov-i-`。
  *
  * 落盘在仓内 `.tmp/`（已 gitignore）而非系统 tmpdir：Windows 用户目录可能含非 ASCII
  * 字符，Vite 的 SSR 动态 import 会把 `file:///.../%E8%8A%AD...` 的百分号编码当字面路径，
@@ -121,7 +121,7 @@ const baselineUnhandled = new Set(process.listeners('unhandledRejection'));
 const makeTempDir = (): string => {
   const root = join(process.cwd(), '.tmp');
   mkdirSync(root, { recursive: true });
-  const dir = mkdtempSync(join(root, 'omni-cov-i-'));
+  const dir = mkdtempSync(join(root, 'attestkern-cov-i-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -151,9 +151,9 @@ const setupWorker = (
     lines.push(String(chunk));
     return true;
   }) as never);
-  process.env['OMNI_PLUGIN_WORKER_SESSION'] = session;
+  process.env['ATTESTKERN_PLUGIN_WORKER_SESSION'] = session;
   const worker = new PluginWorker();
-  delete process.env['OMNI_PLUGIN_WORKER_SESSION'];
+  delete process.env['ATTESTKERN_PLUGIN_WORKER_SESSION'];
   return { worker, lines };
 };
 
@@ -328,35 +328,35 @@ test('contextLegacy：port.tools 放行；其余服务/注册/覆盖/onService �
   assert.equal(framesOf(lines).length, 1);
 });
 
-test('loadPlugin：缺 OMNI_PLUGIN_ENTRY / 无默认导出 / meta.name 缺失 / 无 activate|apply 都 fail-closed', async () => {
+test('loadPlugin：缺 ATTESTKERN_PLUGIN_ENTRY / 无默认导出 / meta.name 缺失 / 无 activate|apply 都 fail-closed', async () => {
   const { worker } = setupWorker();
-  delete process.env['OMNI_PLUGIN_ENTRY'];
+  delete process.env['ATTESTKERN_PLUGIN_ENTRY'];
   await assert.rejects(() => worker.loadPlugin(), /SANDBOX_UNAVAILABLE/u);
 
-  process.env['OMNI_PLUGIN_ENTRY'] = writeModule(`export const notDefault = 1;`);
+  process.env['ATTESTKERN_PLUGIN_ENTRY'] = writeModule(`export const notDefault = 1;`);
   await assert.rejects(() => worker.loadPlugin(), /INVALID_TOOL: 默认导出/u);
 
-  process.env['OMNI_PLUGIN_ENTRY'] = writeModule(`export default {};`);
+  process.env['ATTESTKERN_PLUGIN_ENTRY'] = writeModule(`export default {};`);
   await assert.rejects(() => worker.loadPlugin(), /INVALID_TOOL: 默认导出/u);
 
-  process.env['OMNI_PLUGIN_ENTRY'] = writeModule(`export default { meta: { name: 'demo' } };`);
+  process.env['ATTESTKERN_PLUGIN_ENTRY'] = writeModule(`export default { meta: { name: 'demo' } };`);
   await assert.rejects(() => worker.loadPlugin(), /INVALID_TOOL: 插件缺少/u);
 
-  process.env['OMNI_PLUGIN_ENTRY'] = writeModule(
+  process.env['ATTESTKERN_PLUGIN_ENTRY'] = writeModule(
     `export default { meta: { name: 'demo' }, activate() {} };`,
   );
   await worker.loadPlugin();
   assert.equal(worker.plugin?.meta?.name, 'demo');
-  delete process.env['OMNI_PLUGIN_ENTRY'];
+  delete process.env['ATTESTKERN_PLUGIN_ENTRY'];
 });
 
 test('loadPlugin：import 失败（入口不存在）向上抛出，不吞错', async () => {
   const { worker } = setupWorker();
-  process.env['OMNI_PLUGIN_ENTRY'] = join(makeTempDir(), 'missing.mjs');
+  process.env['ATTESTKERN_PLUGIN_ENTRY'] = join(makeTempDir(), 'missing.mjs');
   try {
     await assert.rejects(() => worker.loadPlugin());
   } finally {
-    delete process.env['OMNI_PLUGIN_ENTRY'];
+    delete process.env['ATTESTKERN_PLUGIN_ENTRY'];
   }
 });
 
@@ -516,13 +516,13 @@ test('onMessage(hello)：版本/会话不匹配抛 VERSION_MISMATCH；匹配则�
     /VERSION_MISMATCH/u,
   );
 
-  process.env['OMNI_PLUGIN_ENTRY'] = writeModule(
+  process.env['ATTESTKERN_PLUGIN_ENTRY'] = writeModule(
     `export default { meta: { name: 'hello' }, activate() {} };`,
   );
   try {
     await worker.onMessage({ kind: 'hello', v: 1, session: 'sess-hello', nonce: 'n-1' });
   } finally {
-    delete process.env['OMNI_PLUGIN_ENTRY'];
+    delete process.env['ATTESTKERN_PLUGIN_ENTRY'];
   }
   assert.equal(worker.ready, true);
   const ready = framesOf(lines).find((frame) => frame['method'] === 'ready');
@@ -705,7 +705,7 @@ test('run()：uncaughtException / unhandledRejection 都发 fault 帧后 exit(1)
 test('session：构造期读环境变量，缺省为空串', () => {
   const { worker } = setupWorker('sess-x');
   assert.equal(worker.session, 'sess-x');
-  delete process.env['OMNI_PLUGIN_WORKER_SESSION'];
+  delete process.env['ATTESTKERN_PLUGIN_WORKER_SESSION'];
   const fresh = new PluginWorker();
   assert.equal(fresh.session, '');
 });

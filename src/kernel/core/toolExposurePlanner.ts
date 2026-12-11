@@ -70,7 +70,7 @@ export class ToolExposurePlanner {
    *  - `todo_*` / `plan_*`：**任务拆解的唯一落地面**。它们已登记在 `planning` 类别，因此不属于
    *    「未登记 ⇒ 恒可见」的保护范围——任务文本里没出现「计划/待办/steps」字样时会被整体降级，
    *    于是「按需暴露」恰好把**规划工具本身**藏了起来：模型想拆解却找不到写待办的入口
-   *    （`OMNI_TOOL_EXPOSURE=plan` 下的真实退化）。规划是元能力，按定义在任何任务里都可能需要，
+   *    （`ATTESTKERN_TOOL_EXPOSURE=plan` 下的真实退化）。规划是元能力，按定义在任何任务里都可能需要，
    *    故并入恒可见。
    */
   public static readonly DEFAULT_ALWAYS_VISIBLE: readonly string[] = [
@@ -107,7 +107,7 @@ export class ToolExposurePlanner {
   }
 
   /**
-   * 解析工具暴露模式（`OMNI_TOOL_EXPOSURE`，**默认 `plan`**）。
+   * 解析工具暴露模式（`ATTESTKERN_TOOL_EXPOSURE`，**默认 `plan`**）。
    *
    * ## 默认已于 2026-10-02 由 `off` 翻为 `plan`
    *
@@ -124,7 +124,7 @@ export class ToolExposurePlanner {
    *     类别表——那曾是自证循环），37 条标注探针 × 8 类别，**37/37 完全命中**，平均可见工具
    *     33 → 14.4。
    *
-   * **回退通道（逃生口，不是「默认关」）**：`OMNI_TOOL_EXPOSURE=off` 显式关闭，逐字回到
+   * **回退通道（逃生口，不是「默认关」）**：`ATTESTKERN_TOOL_EXPOSURE=off` 显式关闭，逐字回到
    * 「全量直载」的历史行为（该路径由单测钉住零行为变更）。
    *
    * **`monotonic`（M93 稳定杠杆，缺省不启用）**：plan 语义 + 可见集跨回合**只增不减**
@@ -269,7 +269,7 @@ export class ToolExposurePlanner {
   }
 
   /**
-   * 稳定杠杆合并（M93，`OMNI_TOOL_EXPOSURE=monotonic`）：上一稳定可见序 ∪ 本回合规划，
+   * 稳定杠杆合并（M93，`ATTESTKERN_TOOL_EXPOSURE=monotonic`）：上一稳定可见序 ∪ 本回合规划，
    * **只增不减**；合并集超出 schema 预算时整组重置为本回合规划。
    *
    * ## 为什么「只增」是对的方向

@@ -200,15 +200,15 @@ test('compactionStateCodec：游标编解码往返（含审计与信号证据）
 test('compactionStateCodec：无换行 / header 不合法 / 空摘要 / 无证据 ⇒ 解码失败或跳过证据', () => {
   assert.equal(CompactionStateCodec.decode('没有换行'), undefined);
   assert.equal(CompactionStateCodec.decode('BAD HEADER\n摘要'), undefined);
-  assert.equal(CompactionStateCodec.decode('OMNI_COMPACTION_V1 upTo=1 hash=ab\n'), undefined);
-  const plain = CompactionStateCodec.decode('OMNI_COMPACTION_V1 upTo=1 hash=ab\n摘要');
+  assert.equal(CompactionStateCodec.decode('ATTESTKERN_COMPACTION_V1 upTo=1 hash=ab\n'), undefined);
+  const plain = CompactionStateCodec.decode('ATTESTKERN_COMPACTION_V1 upTo=1 hash=ab\n摘要');
   assert.equal(plain?.audit, undefined);
   assert.equal(plain?.signals, undefined);
 });
 
 test('compactionStateCodec：损坏证据只丢证据、不丢摘要游标', () => {
   const encodeEvidence = (payload: string): string =>
-    `OMNI_COMPACTION_V1 upTo=1 hash=ab evidence=${Buffer.from(payload, 'utf8').toString('base64url')}\n摘要`;
+    `ATTESTKERN_COMPACTION_V1 upTo=1 hash=ab evidence=${Buffer.from(payload, 'utf8').toString('base64url')}\n摘要`;
 
   // 非 JSON。
   assert.equal(CompactionStateCodec.decode(encodeEvidence('not-json'))?.summary, '摘要');
@@ -313,13 +313,13 @@ test('semanticIndex：空索引查询为空；查询向量缺失返回空；批�
   assert.equal(SemanticIndex.defaultEmbedBatchSize(384), 256);
   assert.equal(SemanticIndex.defaultEmbedBatchSize(100_000), 8);
   assert.equal(SemanticIndex.resolveEmbedBatchSize(384), 256);
-  KernelEnv.withSnapshot({ OMNI_EMBED_BATCH: '3.9' }, () => {
+  KernelEnv.withSnapshot({ ATTESTKERN_EMBED_BATCH: '3.9' }, () => {
     assert.equal(SemanticIndex.resolveEmbedBatchSize(384), 3);
   });
-  KernelEnv.withSnapshot({ OMNI_EMBED_BATCH: 'bad' }, () => {
+  KernelEnv.withSnapshot({ ATTESTKERN_EMBED_BATCH: 'bad' }, () => {
     assert.equal(SemanticIndex.resolveEmbedBatchSize(384), 256);
   });
-  KernelEnv.withSnapshot({ OMNI_EMBED_BATCH: '   ' }, () => {
+  KernelEnv.withSnapshot({ ATTESTKERN_EMBED_BATCH: '   ' }, () => {
     assert.equal(SemanticIndex.resolveEmbedBatchSize(384), 256);
   });
 });

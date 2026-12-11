@@ -8,20 +8,20 @@ import { test } from 'vitest';
 import { ContextCacheReadoutLedger } from '../../src/kernel/observability/contextCacheReadoutLedger.ts';
 import { CacheHitRateWatch } from '../../src/kernel/observability/cacheHitRateWatch.ts';
 import { KernelSentinel } from '../../src/kernel/bootstrap/kernelSentinel.ts';
-import type { OmniKernel } from '../../src/index.ts';
+import type { AttestKernel } from '../../src/index.ts';
 import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth.ts';
 
 /** 哨兵替身内核：context 分区探测所需只读面（无语义召回、有/无缓存读数两态）。 */
-const fakeKernel = (): OmniKernel =>
+const fakeKernel = (): AttestKernel =>
   ({
     config: {},
     runtime: { sandbox: { name: 'fake' }, embedding: undefined },
     receipts: undefined,
     telemetry: undefined,
     agent: { runningSessionIds: () => [] as readonly string[] },
-  }) as unknown as OmniKernel;
+  }) as unknown as AttestKernel;
 
-const contextOf = (kernel: OmniKernel, cacheReadout?: () => unknown): KernelHealthSection =>
+const contextOf = (kernel: AttestKernel, cacheReadout?: () => unknown): KernelHealthSection =>
   new KernelSentinel({ kernel, ...(cacheReadout !== undefined ? { cacheReadout: cacheReadout as () => undefined } : {}) })
     .report()
     .sections.find((section) => section.name === 'context')!;

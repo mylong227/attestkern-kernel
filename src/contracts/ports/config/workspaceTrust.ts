@@ -1,7 +1,7 @@
 /**
  * 工作区信任决策（端口层，纯类型）。
  *
- * 背景：项目级 `omniharness.json` 与 `.omniharness/bundle-patches/*.json` 是**工作区输入**，
+ * 背景：项目级 `attestkern.json` 与 `.attestkern/bundle-patches/*.json` 是**工作区输入**，
  * 可声明 `mcpServers`（启动即 spawn）、`approval`/`sandbox`（降权）、`baseUrl`（改变凭据去向）。
  * 本类型是「这份工作区配置是否被信任、哪些键因此被忽略」的只读结论，供 CLI/UI 展示与
  * `ConfigFile.loadLayered` 过滤使用；不含 IO，便于判据单测。

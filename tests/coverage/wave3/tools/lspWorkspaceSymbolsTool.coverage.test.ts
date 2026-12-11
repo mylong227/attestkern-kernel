@@ -18,7 +18,7 @@ import { LspWorkspaceSymbolsTool } from '../../../../src/kernel/adapters/tool/ls
 import type { LspPort, LspWorkspaceSymbol } from '../../../../src/contracts/ports/tool/lsp.ts';
 import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
 
-const root = mkdtempSync(join(tmpdir(), 'omni-cov-k-lsp-'));
+const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-k-lsp-'));
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });

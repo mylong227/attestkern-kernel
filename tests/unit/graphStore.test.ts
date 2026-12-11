@@ -2,7 +2,7 @@
  * `GraphStore` 判据（R26 自应用侧收编，2026-11-21）：图定义持久化的 fail-closed 契约。
  *
  * 钉住四条：
- *  1. save/get/list/delete 全链（工作区 `.omniharness/graphs` 布局）；
+ *  1. save/get/list/delete 全链（工作区 `.attestkern/graphs` 布局）；
  *  2. **保存期结构性预检**：环 / 悬空依赖在 save 即拒（复用 WorkflowRunner.computeLevels）；
  *  3. fail-closed：无 name / 空 steps / 非法 name / 超大文件一律拒；
  *  4. list 容错：坏文件跳过不阻断、不静默覆盖。
@@ -25,7 +25,7 @@ afterEach(() => {
 
 /** 开一个新临时工作区。 */
 const newWorkspace = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-k-graphs-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-k-graphs-'));
   roots.push(dir);
   return dir;
 }
@@ -75,7 +75,7 @@ test('list 容错：坏 JSON 文件跳过不阻断；get 不存在的图返回 u
   const ws = newWorkspace();
   const store = new GraphStore(ws);
   store.save(linearDef('good-one'));
-  writeFileSync(join(ws, '.omniharness', 'graphs', 'broken.json'), 'not-json', 'utf8');
+  writeFileSync(join(ws, '.attestkern', 'graphs', 'broken.json'), 'not-json', 'utf8');
   const list = store.list();
   assert.equal(list.length, 1, '坏文件跳过，不污染列表');
   assert.equal(list[0]?.id, 'good-one');
@@ -87,7 +87,7 @@ test('list 容错：坏 JSON 文件跳过不阻断；get 不存在的图返回 u
 test('文件体积上限：超大图文件拒整读（fail-closed，不 OOM）', () => {
   const ws = newWorkspace();
   const store = new GraphStore(ws);
-  const dir = join(ws, '.omniharness', 'graphs');
+  const dir = join(ws, '.attestkern', 'graphs');
   mkdirViaSave(dir);
   const big = join(dir, 'huge.json');
   writeFileSync(big, 'x'.repeat(5 * 1024 * 1024), 'utf8');

@@ -49,7 +49,7 @@ export class SelfVerifyPolicy {
   public static readonly DEFAULT_TIMEOUT_MS = 300_000;
 
   /** 覆盖自验证超时的环境变量名（取值须为正有限数，否则回落默认）。 */
-  public static readonly TIMEOUT_ENV_KEY = 'OMNI_SELF_VERIFY_TIMEOUT_MS';
+  public static readonly TIMEOUT_ENV_KEY = 'ATTESTKERN_SELF_VERIFY_TIMEOUT_MS';
 
   /** 默认单路输出缓冲上限（字节）：256 KiB。 */
   public static readonly DEFAULT_MAX_OUTPUT_BYTES = 262_144;

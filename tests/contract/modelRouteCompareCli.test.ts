@@ -49,7 +49,7 @@ const runCli = (
   }
 };
 
-test('route:compare mock 档：七策略 × 12 任务，质量/成本/调用分布可机读', () => {  const dir = mkdtempSync(join(tmpdir(), 'omni-route-compare-'));
+test('route:compare mock 档：七策略 × 12 任务，质量/成本/调用分布可机读', () => {  const dir = mkdtempSync(join(tmpdir(), 'attestkern-route-compare-'));
   try {
     const outPath = join(dir, 'receipt.json');
     const result = runCli(['--out', outPath]);
@@ -68,7 +68,7 @@ test('route:compare mock 档：七策略 × 12 任务，质量/成本/调用分�
         callsByModel: Record<string, number>;
       }[];
     };
-    assert.equal(receipt.schema, 'omni-route-compare/v1');
+    assert.equal(receipt.schema, 'attestkern-route-compare/v1');
     assert.equal(receipt.meta.runMode, 'mock');
     assert.equal(receipt.meta.tasks, 12);
     assert.equal(receipt.rows.length, 7);
@@ -136,7 +136,7 @@ const runCliAsync = async (
 
 test('route:compare 真实档：每条 entry 覆盖端点，七策略全跑通', async () => {
   const fake = await FakeOpenAiServer.start();
-  const dir = mkdtempSync(join(tmpdir(), 'omni-route-real-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-route-real-'));
   try {
     const configPath = join(dir, 'real.json');
     writeFileSync(
@@ -191,7 +191,7 @@ test('route:compare 真实档：每条 entry 覆盖端点，七策略全跑通',
 });
 
 test('route:compare 真实档：缺凭据 / 坏配置 fail-closed（退出码 2）', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-route-real-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-route-real-'));
   try {
     const missingKey = join(dir, 'real.json');
     writeFileSync(

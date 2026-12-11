@@ -92,7 +92,7 @@ test('stdio：完整参数透传、握手信息返回、close 同时关闭客户
     readonly clientVersion: string;
     readonly timeoutMs: number | undefined;
   };
-  assert.equal(options.clientName, 'omniharness');
+  assert.equal(options.clientName, 'attestkern');
   assert.equal(options.clientVersion, '0.1.0');
   assert.equal(options.timeoutMs, 1_500);
   assert.equal(client.initializeCalls, 1);

@@ -59,7 +59,7 @@ export class Envelope {
 
 ---
 
-# 本仓附加铁律（omniharness-kernel）
+# 本仓附加铁律（attestkern-kernel）
 
 11. **禁 `function` 关键字**（含 export/async/嵌套）：领域逻辑 → 类方法；确无领域归属的一次性闭包 → const 箭头。
 12. **声明式优先**：校验/结构/区间 = 数据 + 组合子（`Shape.objectOf` schema、`runtimeLimitsSchema.ts`）；禁止手写 typeof 链、嵌套 `.every` + 重复 cast。

@@ -5,15 +5,15 @@ import { isAbsolute, resolve, sep } from 'node:path';
  *
  * ## 为什么必须有它（2026-10-07 用户报「会话没有按所属项目归类 / 切了新项目还显示旧项目的会话」）
  *
- * 会话存档是**全局**的（`~/.omniharness/sessions/*.jsonl`），归属只靠 `session_meta.payload.workspace`
+ * 会话存档是**全局**的（`~/.attestkern/sessions/*.jsonl`），归属只靠 `session_meta.payload.workspace`
  * 这个**字符串**标记；而 `sessions.list` 的过滤是**字面量相等**比较（`parsed.workspace !== scope`）。
  * 本机实测（1249 条会话）里同一个项目被写成了多种拼写：
  *
  * | 标记 | 条数 |
  * | --- | --- |
- * | `D:\deepseek\omniharness` | 587 |
- * | `D:/deepseek/omniharness` | 155（含大小写/斜杠变体） |
- * | `D:\deepseek\omniharness\.omniharness\model-test-runs\run-…\m1-…` | 各 1（**跑测子目录被当成了项目**） |
+ * | `D:\deepseek\attestkern` | 587 |
+ * | `D:/deepseek/attestkern` | 155（含大小写/斜杠变体） |
+ * | `D:\deepseek\attestkern\.attestkern\model-test-runs\run-…\m1-…` | 各 1（**跑测子目录被当成了项目**） |
  *
  * ⇒ 按字面量归类必然归不准：一个项目裂成好几个"项目"，另一个项目下又混进别家的会话。
  *
@@ -21,8 +21,8 @@ import { isAbsolute, resolve, sep } from 'node:path';
  *
  * 1. 分隔符统一 `\`、盘符统一大写、去尾分隔符、折叠 `\\`；
  * 2. 相对路径按当前进程 cwd 解析成绝对路径（会话标记实际都是绝对路径）；
- * 3. **折叠跑测/探针子目录**：路径里出现 `\.omniharness\model-test-runs\…`（或 `.omniharness\probe…`）
- *    时取该 `.omniharness` 之前的宿主目录 —— 那些是**自动化跑测**在项目内建的工作区，
+ * 3. **折叠跑测/探针子目录**：路径里出现 `\.attestkern\model-test-runs\…`（或 `.attestkern\probe…`）
+ *    时取该 `.attestkern` 之前的宿主目录 —— 那些是**自动化跑测**在项目内建的工作区，
  *    对用户来说就是宿主项目自己的会话（否则侧栏会冒出十几个"项目"）。
  *
  * 刻意**不做**的事：不解析软链（`realpathSync` 会碰盘、且在归档读取路径上是热路径）、不改大小写
@@ -31,9 +31,9 @@ import { isAbsolute, resolve, sep } from 'node:path';
 export class WorkspaceIdentity {
   /** 自动化产物目录名（出现即折叠到其宿主项目）。 */
   private static readonly AUTOMATION_MARKERS: readonly string[] = [
-    `${sep}.omniharness${sep}model-test-runs${sep}`,
-    `${sep}.omniharness${sep}probe`,
-    `${sep}.omniharness${sep}diag-`,
+    `${sep}.attestkern${sep}model-test-runs${sep}`,
+    `${sep}.attestkern${sep}probe`,
+    `${sep}.attestkern${sep}diag-`,
   ];
 
   /**

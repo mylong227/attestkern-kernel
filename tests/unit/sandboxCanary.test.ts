@@ -4,7 +4,7 @@
  * 用注入的假 runner 证明三条判定，无需 Docker：
  *  A. 宿主 stdout 出现 canary 标记 ⇒ FAIL（隔离被穿透）；
  *  B. 干净执行 ⇒ PASS（容器确实运行 + 宿主无标记/标记文件）；
- *  C. docker 不可用 ⇒ 未要求时 SKIP 退出 0；`OMNI_SANDBOX_CANARY_REQUIRED=1` 时退出 1。
+ *  C. docker 不可用 ⇒ 未要求时 SKIP 退出 0；`ATTESTKERN_SANDBOX_CANARY_REQUIRED=1` 时退出 1。
  *
  * 另加结构性自检：注入「一旦被调用就抛错」的 runner，证明 `--self-test` 只包装、不执行。
  */
@@ -105,10 +105,10 @@ test('canary：docker 不可用且未要求 ⇒ SKIP，退出 0', () => {
   assert.match(logs.join('\n'), /\[sandbox:canary\] SKIP —— docker 未安装/u);
 });
 
-test('canary：docker 不可用但 OMNI_SANDBOX_CANARY_REQUIRED=1 ⇒ SKIP 后退出 1', () => {
+test('canary：docker 不可用但 ATTESTKERN_SANDBOX_CANARY_REQUIRED=1 ⇒ SKIP 后退出 1', () => {
   const logs: string[] = [];
   const canary = buildCanary(
-    { probe: unavailable, env: { OMNI_SANDBOX_CANARY_REQUIRED: '1' } },
+    { probe: unavailable, env: { ATTESTKERN_SANDBOX_CANARY_REQUIRED: '1' } },
     logs,
   );
   assert.equal(canary.run(['--real']), 1);
@@ -155,21 +155,21 @@ test('canary：windows-native 不可用且未要求 ⇒ SKIP', () => {
   const canary = buildCanary(
     {
       platform: 'win32',
-      probeWindowsNative: () => ({ ok: false, reason: 'omni-cli 不在位' }),
+      probeWindowsNative: () => ({ ok: false, reason: 'attestkern-cli 不在位' }),
       env: {},
     },
     logs,
   );
   assert.equal(canary.run(['--windows-native']), 0);
-  assert.match(logs.join('\n'), /SKIP —— omni-cli 不在位/u);
+  assert.match(logs.join('\n'), /SKIP —— attestkern-cli 不在位/u);
 });
 
 test('canary：windows-native 真实模式干净执行 ⇒ PASS；标记文件 ⇒ FAIL', () => {
-  const binaryDir = mkdtempSync(join(tmpdir(), 'omni-canary-fake-cli-'));
-  const binary = join(binaryDir, 'omni-cli.exe');
+  const binaryDir = mkdtempSync(join(tmpdir(), 'attestkern-canary-fake-cli-'));
+  const binary = join(binaryDir, 'attestkern-cli.exe');
   writeFileSync(binary, 'fake');
-  const previous = process.env['OMNI_CLI_BIN'];
-  process.env['OMNI_CLI_BIN'] = binary;
+  const previous = process.env['ATTESTKERN_CLI_BIN'];
+  process.env['ATTESTKERN_CLI_BIN'] = binary;
   try {
     const logs: string[] = [];
     const canary = buildCanary(
@@ -201,9 +201,9 @@ test('canary：windows-native 真实模式干净执行 ⇒ PASS；标记文件 �
     assert.match(failedLogs.join('\n'), /标记文件/u);
   } finally {
     if (previous === undefined) {
-      delete process.env['OMNI_CLI_BIN'];
+      delete process.env['ATTESTKERN_CLI_BIN'];
     } else {
-      process.env['OMNI_CLI_BIN'] = previous;
+      process.env['ATTESTKERN_CLI_BIN'] = previous;
     }
     rmSync(binaryDir, { recursive: true, force: true });
   }

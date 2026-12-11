@@ -1,4 +1,4 @@
-import type { OmniHarnessRuntime } from "../../../contracts/ports/composition/omniHarnessRuntime.ts";
+import type { AttestRuntime } from "../../../contracts/ports/composition/attestRuntime.ts";
 import type { CheckpointManagerPort } from "../../../contracts/ports/runtime/checkpointManager.ts";
 import type { CapFlowPort } from "../../../contracts/ports/security/capflow.ts";
 import type { TokenEstimatorCalibrator } from "../../context/tokenEstimatorCalibrator.ts";
@@ -9,7 +9,7 @@ import type { SteeringQueue } from "../steering/steeringQueue.ts";
 /** 装配依赖束（Agent 侧协作者单例；`this.*` 的显式形态）。 */
 export interface AgentStepAssemblerDeps {
   /** 运行时组合根（全部端口与 ResolvedConfig）。 */
-  readonly runtime: OmniHarnessRuntime;
+  readonly runtime: AttestRuntime;
   /** 能力数据流防火墙（M59；off/未配置为 undefined）。 */
   readonly capflowAssessor: CapFlowPort | undefined;
   /** 继承指令信道原文（M106，可选）：委托边显式携带的父代 task；根会话恒 undefined。 */
@@ -18,9 +18,9 @@ export interface AgentStepAssemblerDeps {
   readonly calibration: TokenEstimatorCalibrator;
   /** 校准单元 sidecar 增量状态（M47，会话级单例）。 */
   readonly calibrationUnitsJournal: CalibrationUnitsJournal;
-  /** repo-map 注入开关（env OMNI_REPO_MAP=0 由装配层置 false）。 */
+  /** repo-map 注入开关（env ATTESTKERN_REPO_MAP=0 由装配层置 false）。 */
   readonly repoMapEnabled: boolean;
-  /** reviewer 阻断开关（VER-06；OMNI_REVIEW_BLOCK=1）。 */
+  /** reviewer 阻断开关（VER-06；ATTESTKERN_REVIEW_BLOCK=1）。 */
   readonly reviewBlock: boolean;
   /** 自动检查点管理器（LR-06；每 20 步落一次事件检查点）。 */
   readonly autoCheckpoints: CheckpointManagerPort;

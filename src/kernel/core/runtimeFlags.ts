@@ -8,7 +8,7 @@ import { log } from '../util/logger.ts';
 const HOUR_MS = 60 * 60 * 1000;
 
 /**
- * 核心循环运维开关（`OMNI_*`）的唯一解析处。
+ * 核心循环运维开关（`ATTESTKERN_*`）的唯一解析处。
  *
  * 这些旋钮不进用户配置 schema（与既有先例一致），但散落在 Agent / 上下文 / 工具执行 /
  * 失控检测里各读一次会让「默认值」与「关闭语义」出现多份口径。本类把键名、默认值与
@@ -26,12 +26,12 @@ export class RuntimeFlags {
     return new RuntimeFlags(Object.freeze({ ...env }));
   }
 
-  /** 长期记忆只注入可信事实（`OMNI_MEMORY_TRUSTED_ONLY=1`）。 */
+  /** 长期记忆只注入可信事实（`ATTESTKERN_MEMORY_TRUSTED_ONLY=1`）。 */
   public get trustedMemoryOnly(): boolean {
     return this.env[ENV.memoryTrustedOnly] === '1';
   }
 
-  /** 会话开场注入长期记忆 primer（`OMNI_MEMORY_PRIMER=1`）。 */
+  /** 会话开场注入长期记忆 primer（`ATTESTKERN_MEMORY_PRIMER=1`）。 */
   public get memoryPrimerEnabled(): boolean {
     return this.env[ENV.memoryPrimer] === '1';
   }
@@ -51,27 +51,27 @@ export class RuntimeFlags {
     return RuntimeFlags.int(this.env[name], fallback);
   }
 
-  /** repo-map 注入（缺省开；`OMNI_REPO_MAP=0` 关）。 */
+  /** repo-map 注入（缺省开；`ATTESTKERN_REPO_MAP=0` 关）。 */
   public get repoMapEnabled(): boolean {
     return this.env[ENV.repoMap] !== '0';
   }
 
-  /** reviewer 阻断（缺省 advisory；`OMNI_REVIEW_BLOCK=1` 阻断）。 */
+  /** reviewer 阻断（缺省 advisory；`ATTESTKERN_REVIEW_BLOCK=1` 阻断）。 */
   public get reviewBlock(): boolean {
     return this.env[ENV.reviewBlock] === '1';
   }
 
-  /** 上下文削减（缺省开；`OMNI_CONTEXT_SHAPERS=0` 关）。 */
+  /** 上下文削减（缺省开；`ATTESTKERN_CONTEXT_SHAPERS=0` 关）。 */
   public get contextShapersEnabled(): boolean {
     return this.env[ENV.contextShapers] !== '0';
   }
 
-  /** 规划强制（缺省开；`OMNI_PLANNING_GUARD=0` 关）。 */
+  /** 规划强制（缺省开；`ATTESTKERN_PLANNING_GUARD=0` 关）。 */
   public get planningGuardEnabled(): boolean {
     return this.env[ENV.planningGuard] !== '0';
   }
 
-  /** 失控检测（缺省开；`OMNI_LOOPGUARD=0` 关）。 */
+  /** 失控检测（缺省开；`ATTESTKERN_LOOPGUARD=0` 关）。 */
   public get loopGuardEnabled(): boolean {
     return this.env[ENV.loopguard] !== '0';
   }

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/omni-core", "crates/omni-napi", "crates/omni-cli"]
+members = ["crates/attestkern-core", "crates/attestkern-napi", "crates/attestkern-cli"]
 resolver = "2"
 
 [workspace.package]

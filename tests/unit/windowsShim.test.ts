@@ -16,7 +16,7 @@ import { WindowsShim } from '../../src/kernel/worker/windowsShim.ts';
 const IS_WINDOWS = process.platform === 'win32';
 
 /** 建一个临时目录。 */
-const makeDir = (): string => mkdtempSync(join(tmpdir(), 'omni-windows-shim-'));
+const makeDir = (): string => mkdtempSync(join(tmpdir(), 'attestkern-windows-shim-'));
 
 test('WindowsShim：非 Windows 平台一律不解析', () => {
   if (!IS_WINDOWS) {
@@ -35,7 +35,7 @@ test.skipIf(!IS_WINDOWS)('WindowsShim：原生可执行文件直接返回自身�
 
 // 条件跳过：仅 Windows 具备 .cmd/.bat 垫片语义。
 test.skipIf(!IS_WINDOWS)('WindowsShim：定位不到的裸名返回 undefined，且失败结果被缓存', () => {
-  const command = 'omni-shim-not-a-real-command-xyz';
+  const command = 'attestkern-shim-not-a-real-command-xyz';
   assert.equal(WindowsShim.resolve(command), undefined);
   // 第二次命中缓存里的 null 分支（不再起 where.exe）——结果必须一致。
   assert.equal(WindowsShim.resolve(command), undefined);

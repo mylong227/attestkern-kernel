@@ -28,7 +28,7 @@ const nodeWorkerOf = (script: string, options: Partial<CliWorkerOptions> = {}): 
   });
 
 /** 建一个临时工作区。 */
-const makeWorkspace = (): string => mkdtempSync(join(tmpdir(), 'omni-cli-worker-'));
+const makeWorkspace = (): string => mkdtempSync(join(tmpdir(), 'attestkern-cli-worker-'));
 
 /**
  * 删除临时工作区（重试窗口）。
@@ -131,7 +131,7 @@ test('CliWorker：spawn 失败走 error 事件（不挂起、不伪装成功）'
   try {
     const worker = new CliWorker({
       name: 'missing',
-      command: 'omni-kernel-not-a-real-binary-xyz',
+      command: 'attestkern-kernel-not-a-real-binary-xyz',
       args: () => [],
     });
     const result = await worker.run({ task: 't', workspaceRoot: workspace });

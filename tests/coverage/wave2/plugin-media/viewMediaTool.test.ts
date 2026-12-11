@@ -24,7 +24,7 @@ import { PngEncoder } from '../../../../src/kernel/media/pngEncoder.ts';
 const tempDirs: string[] = [];
 
 const tempRoot = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-e-viewmedia-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-e-viewmedia-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -287,7 +287,7 @@ test('view_media：无帧 + 提取器 notes 非空 ⇒ 原因取自 notes（不�
         frameRate: 10,
         animated: true,
       },
-      notes: ['本机未找到 ffmpeg：请安装或配置 OMNI_FFMPEG_PATH'],
+      notes: ['本机未找到 ffmpeg：请安装或配置 ATTESTKERN_FFMPEG_PATH'],
       truncated: false,
     }),
   );
@@ -295,7 +295,7 @@ test('view_media：无帧 + 提取器 notes 非空 ⇒ 原因取自 notes（不�
   assert.equal(result.ok, false);
   assert.equal(
     result.error,
-    'a.gif 未能抽出任何帧：本机未找到 ffmpeg：请安装或配置 OMNI_FFMPEG_PATH',
+    'a.gif 未能抽出任何帧：本机未找到 ffmpeg：请安装或配置 ATTESTKERN_FFMPEG_PATH',
   );
 });
 

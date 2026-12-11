@@ -45,7 +45,7 @@ export class ShellChildEnv {
     const endpoint = typeof portSource === 'number' ? portSource : portSource();
     const proxyPort = typeof endpoint === 'number' ? endpoint : endpoint.port;
     if (!Number.isInteger(proxyPort) || proxyPort <= 0) return base;
-    const auth = typeof endpoint === 'number' || endpoint.token === '' ? '' : `omniharness:${encodeURIComponent(endpoint.token)}@`;
+    const auth = typeof endpoint === 'number' || endpoint.token === '' ? '' : `attestkern:${encodeURIComponent(endpoint.token)}@`;
     const address = `http://${auth}127.0.0.1:${String(proxyPort)}`;
     return { ...base, HTTPS_PROXY: address, HTTP_PROXY: address, NO_PROXY: '', https_proxy: address, http_proxy: address, no_proxy: '' };
   }

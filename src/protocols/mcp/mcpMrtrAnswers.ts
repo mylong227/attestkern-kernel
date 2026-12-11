@@ -11,7 +11,7 @@ import type {
   McpInputResponse,
 } from '../../contracts/ports/mcp/mcpInputHandler.ts';
 import type { McpInputResponses } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * MRTR 输入请求与回答的编解码器（组合注入宿主回答器）。
@@ -48,7 +48,7 @@ export class McpMrtrAnswers {
   ): Promise<McpInputResponses | undefined> {
     if (requests.length === 0) return undefined;
     if (this.handler === undefined) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         'MCP_INPUT_REQUIRED: ' + `server 要求补充输入（MRTR），但客户端未配置 inputHandler；` +
           `请在宿主侧注入回答器（无 UI 时 fail-closed，不自动猜测）`,
       );
@@ -57,7 +57,7 @@ export class McpMrtrAnswers {
     const answered = new Set(responses.map((response) => response.id));
     const missing = requests.filter((request) => !answered.has(request.id));
     if (missing.length > 0) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         'MCP_INPUT_REQUIRED: ' + `输入回路缺少回答：${String(missing.map((request) => request.id).join(', '))}`,
       );
     }

@@ -1,7 +1,7 @@
 /**
  * 覆盖补测（wave6 / core 小而纯的域）：复杂度分类、规划指令、服务容器、会话聚合、快照文件 IO。
  *
- * 全部纯内存/临时目录（`omni-cov-u-` 前缀），不启网络与子进程。
+ * 全部纯内存/临时目录（`attestkern-cov-u-` 前缀），不启网络与子进程。
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
@@ -35,21 +35,21 @@ test('TaskComplexityClassifier：空文本/长文本/多文件/顺序词/列表�
   assert.equal(bullets.score >= 1, true);
 });
 
-test('PlanningDirective：有理由/无理由都生成指令；enabled 随 OMNI_PLANNING_GUARD 开关', () => {
+test('PlanningDirective：有理由/无理由都生成指令；enabled 随 ATTESTKERN_PLANNING_GUARD 开关', () => {
   const text = PlanningDirective.text({ complex: true, score: 1, reasons: ['涉及多个文件'] });
   assert.match(text, /涉及多个文件/u);
   const fallback = PlanningDirective.text({ complex: true, score: 1, reasons: [] });
   assert.match(fallback, /规划要求/u);
 
-  const previous = process.env.OMNI_PLANNING_GUARD;
+  const previous = process.env.ATTESTKERN_PLANNING_GUARD;
   try {
-    delete process.env.OMNI_PLANNING_GUARD;
+    delete process.env.ATTESTKERN_PLANNING_GUARD;
     assert.equal(PlanningDirective.enabled(), true);
-    process.env.OMNI_PLANNING_GUARD = '0';
+    process.env.ATTESTKERN_PLANNING_GUARD = '0';
     assert.equal(PlanningDirective.enabled(), false);
   } finally {
-    if (previous === undefined) delete process.env.OMNI_PLANNING_GUARD;
-    else process.env.OMNI_PLANNING_GUARD = previous;
+    if (previous === undefined) delete process.env.ATTESTKERN_PLANNING_GUARD;
+    else process.env.ATTESTKERN_PLANNING_GUARD = previous;
   }
 });
 
@@ -139,7 +139,7 @@ test('AgentCompactor：原生 token 估算显式开启时挂到压缩器', () =>
 });
 
 test('SnapshotFileIo：写入/读回往返；坏形状拒绝；超上界读前拒绝', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-u-snapshot-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-snapshot-'));
   try {
     const path = join(root, 'nested', 'snapshot.json');
     const snapshot = {

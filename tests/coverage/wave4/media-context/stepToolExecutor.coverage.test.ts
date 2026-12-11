@@ -372,9 +372,9 @@ test('run：CapFlow 拒绝 / evaluator 异常 / 成功回授三种路径', async
 
 test('run：SEC-03 来源追踪——enforce 拒绝、shadow 只记录并放行', async () => {
   const secret = 'UNTRUSTED-SECRET-'.repeat(4);
-  const previous = process.env.OMNI_PROVENANCE_GUARD;
+  const previous = process.env.ATTESTKERN_PROVENANCE_GUARD;
   try {
-    process.env.OMNI_PROVENANCE_GUARD = 'enforce';
+    process.env.ATTESTKERN_PROVENANCE_GUARD = 'enforce';
     const enforce = new Fixture({ sessionId: 's-prov-enforce' });
     seedUntrustedOutput(enforce.recorder, 'w1', secret);
     await enforce.executor.run(
@@ -384,7 +384,7 @@ test('run：SEC-03 来源追踪——enforce 拒绝、shadow 只记录并放行'
     assert.equal(enforce.resultPayload('c1')?.ok, false);
     assert.deepEqual(enforce.tools.started, [], 'enforce 档不得启动工具');
 
-    process.env.OMNI_PROVENANCE_GUARD = 'shadow';
+    process.env.ATTESTKERN_PROVENANCE_GUARD = 'shadow';
     const shadow = new Fixture({ sessionId: 's-prov-shadow' });
     seedUntrustedOutput(shadow.recorder, 'w1', secret);
     await shadow.executor.run(
@@ -394,8 +394,8 @@ test('run：SEC-03 来源追踪——enforce 拒绝、shadow 只记录并放行'
     assert.deepEqual(shadow.tools.started, ['c1'], 'shadow 档只记录、不改行为');
     assert.equal(shadow.resultPayload('c1')?.ok, true);
   } finally {
-    if (previous === undefined) delete process.env.OMNI_PROVENANCE_GUARD;
-    else process.env.OMNI_PROVENANCE_GUARD = previous;
+    if (previous === undefined) delete process.env.ATTESTKERN_PROVENANCE_GUARD;
+    else process.env.ATTESTKERN_PROVENANCE_GUARD = previous;
   }
 });
 

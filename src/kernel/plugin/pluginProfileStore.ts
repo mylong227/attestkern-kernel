@@ -8,7 +8,7 @@ import type { PluginManager } from './pluginManager.ts';
 import type { ApplyProfileOptions } from "./pluginProfileStore/applyProfileOptions.ts";
 import type { PluginProfileSummary } from "./pluginProfileStore/pluginProfileSummary.ts";
 import type { PluginRegistry } from './pluginRegistry.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * @beta
@@ -30,14 +30,14 @@ export type { ApplyProfileOptions } from "./pluginProfileStore/applyProfileOptio
 
 /**
  * @beta
- * 插件集 Profile 持久化（落 `<workspace>/.omniharness/pluginProfiles/<id>.json`）。
+ * 插件集 Profile 持久化（落 `<workspace>/.attestkern/pluginProfiles/<id>.json`）。
  * 与 GraphStore 同范式：list/get/save/delete + 不可解析文件在 list 中跳过（fail-closed 不阻塞）。
  */
 export class PluginProfileStore {
   public constructor(private readonly workspaceRoot: string) {}
 
   private dir(): string {
-    return join(this.workspaceRoot, '.omniharness', 'pluginProfiles');
+    return join(this.workspaceRoot, '.attestkern', 'pluginProfiles');
   }
 
   /** 列出全部 profile 摘要（按文件名排序，坏文件跳过不阻塞）。 */
@@ -80,10 +80,10 @@ export class PluginProfileStore {
   /** 保存/更新 profile；返回归一化 id。缺 name/plugins 即抛错（fail-closed）。 */
   public save(profile: PluginProfile): string {
     if (typeof profile.name !== 'string' || profile.name.trim() === '') {
-      throw new OmniError(ErrorCode.CONFIG_ERROR, `profile 必须包含 name`);
+      throw new AttestError(ErrorCode.CONFIG_ERROR, `profile 必须包含 name`);
     }
     if (!Array.isArray(profile.plugins)) {
-      throw new OmniError(ErrorCode.CONFIG_ERROR, `profile 必须包含 plugins 数组`);
+      throw new AttestError(ErrorCode.CONFIG_ERROR, `profile 必须包含 plugins 数组`);
     }
     const id = PluginProfileStore.sanitizeProfileName(profile.name);
     const dir = this.dir();
@@ -194,7 +194,7 @@ export class PluginProfileStore {
         continue;
       }
       const dir = join(pluginsDir, name);
-      const alreadyOnDisk = existsSync(join(dir, 'omni.plugin.json'));
+      const alreadyOnDisk = existsSync(join(dir, 'attestkern.plugin.json'));
       if (!alreadyOnDisk) {
         try {
           await registry.install(name);
@@ -207,7 +207,7 @@ export class PluginProfileStore {
       }
     }
     if (missing.length > 0) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
         `无法激活 profile "${String(profile.name)}"：以下插件无法解析：${String(missing.join(', '))}`,
       );
     }

@@ -4,8 +4,8 @@
  * 覆盖：两级查找（项目级 / 用户级注入 home）、BOM、非法 JSON/顶层非对象/不可读、
  * `extends` 继承合并（子覆盖父）、父缺失、成环、过深，以及未指定 `userHome` 时的回落。
  *
- * 隔离：所有文件写在 `omni-cov-b-` 前缀的临时根下；用户级查找一律注入 `userHome`，
- * 不读真实 `~/.omniharness`。
+ * 隔离：所有文件写在 `attestkern-cov-b-` 前缀的临时根下；用户级查找一律注入 `userHome`，
+ * 不读真实 `~/.attestkern`。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,11 +16,11 @@ import { afterEach, beforeEach, test } from 'vitest';
 import { ConfigError } from '../../../src/kernel/config/configError.ts';
 import { ProfileLoader } from '../../../src/kernel/config/profileLoader.ts';
 
-/** 每个用例独立的临时根（`omni-cov-b-` 前缀）。 */
+/** 每个用例独立的临时根（`attestkern-cov-b-` 前缀）。 */
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-b-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-b-'));
 });
 
 afterEach(() => {
@@ -50,7 +50,7 @@ test('ProfileLoader.find：项目级优先于用户级，两级都查（用户�
   const loader = new ProfileLoader();
   const userHome = join(root, 'home');
   const projectDir = join(root, 'proj');
-  const userProfile = writeJson(join(userHome, '.omniharness', 'profiles', 'dev.json'), {
+  const userProfile = writeJson(join(userHome, '.attestkern', 'profiles', 'dev.json'), {
     model: 'user-dev',
   });
 

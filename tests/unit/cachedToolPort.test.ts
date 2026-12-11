@@ -53,7 +53,7 @@ test('CachedToolPort：白名单外工具永不缓存（写族每次真跑）', 
 });
 
 test('CachedToolPort：generation 变化 ⇒ 全量失效重读（写提交失效锚点）', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cache-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cache-'));
   await writeFile(join(root, 'a.txt'), 'v1', 'utf8');
   const coordinator = WorkspaceFileCoordinator.of(root);
   const inner = new CountingTools();

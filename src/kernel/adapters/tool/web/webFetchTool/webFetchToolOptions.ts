@@ -21,7 +21,7 @@ export interface WebFetchToolOptions {
    * 工具级限额（已解析的 `limits.tools`；缺省取 `defaults/limits.json`）。
    *
    * 缺省值此前写死在本文件（200_000 / 30_000），改一次要改代码重发；
-   * 现由 `omniharness.json` 的 `limits.tools` 或 `OMNI_WEB_FETCH_*` 覆盖。
+   * 现由 `attestkern.json` 的 `limits.tools` 或 `ATTESTKERN_WEB_FETCH_*` 覆盖。
    * 调用参数 `max_bytes` / `timeout_ms` 仍是逐次覆盖的最高优先。
    */
   readonly limits?: WebFetchLimits;

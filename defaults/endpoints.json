@@ -87,8 +87,8 @@
     {
       "id": "hfMirror",
       "url": "https://hf-mirror.com",
-      "env": "OMNI_HF_ENDPOINT",
-      "notes": "HuggingFace 镜像端点（Laya 决策引擎的本地模型下载）。OMNI_HF_ENDPOINT 优先，未设则用本值。"
+      "env": "ATTESTKERN_HF_ENDPOINT",
+      "notes": "HuggingFace 镜像端点（Laya 决策引擎的本地模型下载）。ATTESTKERN_HF_ENDPOINT 优先，未设则用本值。"
     },
     {
       "id": "geminiBase",

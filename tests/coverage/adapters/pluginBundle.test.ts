@@ -26,7 +26,7 @@ import { Zip } from '../../../src/kernel/plugin/zip.ts';
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-a-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-a-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -68,7 +68,7 @@ const manifestOf = (name: string, overrides: Record<string, unknown> = {}): Reco
 const writePluginDir = (root: string, name: string): string => {
   const dir = join(root, 'sources', name);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'omni.plugin.json'), JSON.stringify(manifestOf(name)), 'utf8');
+  writeFileSync(join(dir, 'attestkern.plugin.json'), JSON.stringify(manifestOf(name)), 'utf8');
   writeFileSync(join(dir, 'index.js'), 'export default {};\n', 'utf8');
   return dir;
 };

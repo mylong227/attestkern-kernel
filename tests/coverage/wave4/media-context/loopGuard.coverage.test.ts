@@ -46,8 +46,8 @@ const withEnv = (values: Record<string, string>, run: () => void): void => {
   }
 };
 
-test('fromEnv：OMNI_LOOPGUARD=0 时全量关闭（重复调用也不触发）', () => {
-  withEnv({ OMNI_LOOPGUARD: '0' }, () => {
+test('fromEnv：ATTESTKERN_LOOPGUARD=0 时全量关闭（重复调用也不触发）', () => {
+  withEnv({ ATTESTKERN_LOOPGUARD: '0' }, () => {
     const guard = LoopGuard.fromEnv();
     for (let index = 0; index < 5; index += 1) {
       assert.deepEqual(guard.observe(oneCall(TOOL_NAMES.readFile, { path: 'a.ts' })), { kind: 'allow' });
@@ -56,7 +56,7 @@ test('fromEnv：OMNI_LOOPGUARD=0 时全量关闭（重复调用也不触发）',
 });
 
 test('fromEnv：启用时读取硬 / 软时限旋钮（硬时限直接熔断）', () => {
-  withEnv({ OMNI_LOOPGUARD: '1', OMNI_LOOP_MAX_MS: '1000', OMNI_LOOP_SOFT_MS: '500' }, () => {
+  withEnv({ ATTESTKERN_LOOPGUARD: '1', ATTESTKERN_LOOP_MAX_MS: '1000', ATTESTKERN_LOOP_SOFT_MS: '500' }, () => {
     const guard = LoopGuard.fromEnv();
     assert.deepEqual(guard.observe({ toolCalls: [], ts: 0 }), { kind: 'allow' });
     const soft = guard.observe({ toolCalls: [], ts: 600 });

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 export class ConfigDocTable {
-  public static readonly CONFIG_SOURCE = 'src/contracts/ports/config/omniHarnessConfig.ts';
+  public static readonly CONFIG_SOURCE = 'src/contracts/ports/config/attestConfig.ts';
   public static readonly DOC_PATH = 'docs/API.md';
   public static readonly BEGIN_MARK = '<!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->';
   public static readonly END_MARK = '<!-- config-table:end -->';
@@ -14,7 +14,7 @@ export class ConfigDocTable {
   private constructor() {}
 
   /**
-   * 提取 `OmniHarnessConfig` 顶层字段。
+   * 提取 `AttestConfig` 顶层字段。
    * @param root 项目根。
    * @returns 字段行（按名称字母序，保证 diff 稳定）。
    */
@@ -23,7 +23,7 @@ export class ConfigDocTable {
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     const rows: { name: string; optional: boolean; type: string }[] = [];
     const visit = (node: ts.Node): void => {
-      if (ts.isInterfaceDeclaration(node) && node.name.text === 'OmniHarnessConfig') {
+      if (ts.isInterfaceDeclaration(node) && node.name.text === 'AttestConfig') {
         for (const member of node.members) {
           if (ts.isPropertySignature(member) && member.name !== undefined) {
             const rawType = member.type?.getText(source) ?? '';
@@ -39,7 +39,7 @@ export class ConfigDocTable {
     };
     visit(source);
     if (rows.length === 0) {
-      throw new Error(`未在 ${ConfigDocTable.CONFIG_SOURCE} 中找到 OmniHarnessConfig 顶层字段`);
+      throw new Error(`未在 ${ConfigDocTable.CONFIG_SOURCE} 中找到 AttestConfig 顶层字段`);
     }
     return rows.sort((left, right) => left.name.localeCompare(right.name));
   }

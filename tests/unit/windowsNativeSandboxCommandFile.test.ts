@@ -14,7 +14,7 @@ import { test } from 'vitest';
 import { WindowsNativeSandbox } from '../../src/kernel/adapters/sandbox/windowsNativeSandbox.ts';
 
 const sandboxOf = (root: string): WindowsNativeSandbox =>
-  new WindowsNativeSandbox(root, { platform: 'win32', locateCli: () => 'omni-cli' });
+  new WindowsNativeSandbox(root, { platform: 'win32', locateCli: () => 'attestkern-cli' });
 
 const scriptPathOf = (wrapped: string): string => {
   const match = /--command-file "([^"]+)"/u.exec(wrapped);
@@ -23,7 +23,7 @@ const scriptPathOf = (wrapped: string): string => {
 };
 
 test('同一命令两次包装生成不同命令文件（名字不可预测）', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-win-sandbox-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-win-sandbox-'));
   try {
     const sandbox = sandboxOf(root);
     const firstWrapped = sandbox.wrapCommand('echo hi', root);

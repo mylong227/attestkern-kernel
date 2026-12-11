@@ -38,12 +38,12 @@ const fixture = async (
   mutate?: (table: string) => string,
 ): Promise<{ root: string; docPath: string }> => {
   const table = await load();
-  const root = mkdtempSync(join(tmpdir(), 'omni-config-doc-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-config-doc-'));
   roots.push(root);
   mkdirSync(join(root, 'docs'), { recursive: true });
   mkdirSync(join(root, 'src', 'contracts', 'ports', 'config'), { recursive: true });
-  const source = readFileSync(join(REPO, 'src', 'contracts', 'ports', 'config', 'omniHarnessConfig.ts'), 'utf8');
-  writeFileSync(join(root, 'src', 'contracts', 'ports', 'config', 'omniHarnessConfig.ts'), source);
+  const source = readFileSync(join(REPO, 'src', 'contracts', 'ports', 'config', 'attestConfig.ts'), 'utf8');
+  writeFileSync(join(root, 'src', 'contracts', 'ports', 'config', 'attestConfig.ts'), source);
   const rendered = table.renderTable(table.extractFields(root));
   const body = mutate === undefined ? rendered : mutate(rendered);
   const doc = `# API\n\n${table.BEGIN_MARK}\n${body}\n${table.END_MARK}\n`;

@@ -8,7 +8,7 @@ import { expect, it } from 'vitest';
 
 it('reserves before fetch, caps output and keeps the cost bound across CLI processes', async () => {
   const calls: { max_tokens: number }[] = [];
-  const directory = mkdtempSync(join(tmpdir(), 'omni-cost-guard-'));
+  const directory = mkdtempSync(join(tmpdir(), 'attestkern-cost-guard-'));
   const ledger = join(directory, 'cost.json');
   const server = createServer(async (request, response) => {
     let body = '';

@@ -1,7 +1,7 @@
 /**
  * wave7 / cov-x：核心审计/回滚日志残余分支。
  *
- * 回滚日志用 `omni-cov-x-` 临时目录 + **无会话锁的存储桩**（覆盖锁分支两侧）；
+ * 回滚日志用 `attestkern-cov-x-` 临时目录 + **无会话锁的存储桩**（覆盖锁分支两侧）；
  * 审计轨迹只验证「共形证据工具名不匹配即丢弃」的归因防线，不落盘审计包。
  */
 import assert from 'node:assert/strict';
@@ -52,7 +52,7 @@ const lockFreeStorage: StoragePort = {
 };
 
 test('CheckpointRollbackJournal：无会话锁也执行回滚；缺失的 before 文件按「删除」记录', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-x-journal-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-x-journal-'));
   try {
     const journalPath = join(dir, 'rollback.json');
     const journal = new CheckpointRollbackJournal(journalPath, lockFreeStorage, undefined, dir);
@@ -68,7 +68,7 @@ test('CheckpointRollbackJournal：无会话锁也执行回滚；缺失的 before
 });
 
 test('CheckpointRollbackJournal：恢复日志形状非法时拒绝恢复', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-x-journal-bad-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-x-journal-bad-'));
   try {
     const journalPath = join(dir, 'rollback.json');
     writeFileSync(
@@ -89,7 +89,7 @@ test('CheckpointRollbackJournal：恢复日志形状非法时拒绝恢复', asyn
 });
 
 test('CheckpointRollbackJournal：日志不是合法 JSON 时如实抛出（不吞成「无日志」）', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-x-journal-json-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-x-journal-json-'));
   try {
     const journalPath = join(dir, 'rollback.json');
     writeFileSync(journalPath, '{broken');

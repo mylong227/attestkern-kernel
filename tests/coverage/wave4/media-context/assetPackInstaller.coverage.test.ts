@@ -30,7 +30,7 @@ const identity = new Ed25519AgentIdentity();
 
 /** 造一份未签名清单（`publisher` 用给定身份的公钥）。 */
 const manifestOf = (assets: readonly PackAssetEntry[], publisher = identity): AssetPackManifest => ({
-  format: 'omniharness-asset-pack',
+  format: 'attestkern-asset-pack',
   version: 1,
   name: 'pack',
   publisher: { runtimeId: publisher.runtimeId(), publicKeySsh: publisher.publicKeySsh() },

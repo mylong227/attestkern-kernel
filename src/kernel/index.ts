@@ -1,5 +1,5 @@
 /**
- * OmniKernel 执行内核公开入口。
+ * AttestKernel 执行内核公开入口。
  *
  * 只导出**可嵌入**的组合根、主循环与默认适配器；不导出应用层（CLI / Web / TUI），
  * 也不导出 `kernel` 内部实现细节。公开面总数由 `src/index.ts` 统一控制在 ≤60。
@@ -7,7 +7,7 @@
 export { Agent } from './core/agent.ts';
 export { Runtime } from './composition/runtime.ts';
 export { ConfigFactory } from './config/configFactory.ts';
-export { OmniHome } from './util/omniHome.ts';
+export { AttestHome } from './util/attestHome.ts';
 export { BuiltinDefaults } from './util/builtinDefaults.ts';
 
 export { MockModel } from './adapters/model/mockModel.ts';

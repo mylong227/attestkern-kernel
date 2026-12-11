@@ -2,14 +2,14 @@
  * 长时程回合接线（2026-10-24）。
  *
  * 职责：把 {@link LongHorizonProtocol}（磁盘三件套）与真实回合生命周期连起来，且**不把历史塞回上下文**：
- *  - 开场（`begin`）：复杂任务或 `OMNI_LONG_HORIZON=1` 时 ensure 状态件，注入 4 行极简 primer；
+ *  - 开场（`begin`）：复杂任务或 `ATTESTKERN_LONG_HORIZON=1` 时 ensure 状态件，注入 4 行极简 primer；
  *  - 收尾（`finish`）：把本轮「用户提示 / 工具失败 / 验证是否通过」append 进 progress.md；
  *  - 完成闸门（`checklistFor`）：给 `TurnRunner` 套一层 {@link PreCompletionChecklist}。
  *
  * 开关（显式、可审计）：
- *  - `OMNI_LONG_HORIZON=1` 强制开；`=0` 强制关（复杂任务也不开）；
+ *  - `ATTESTKERN_LONG_HORIZON=1` 强制开；`=0` 强制关（复杂任务也不开）；
  *  - 未设置时按 `TaskComplexityClassifier.complex` 自动判定；
- *  - `OMNI_LONG_HORIZON_TASK` 显式任务 slug；`OMNI_LONG_HORIZON_VERIFY` 显式验证命令。
+ *  - `ATTESTKERN_LONG_HORIZON_TASK` 显式任务 slug；`ATTESTKERN_LONG_HORIZON_VERIFY` 显式验证命令。
  *
  * 边界：本类只做「读状态 → 写一行进度」，不做压缩、不摘要历史；verify 失败只记录，不改变
  * 回合成功/失败判定（判定仍归 `TurnRunner` 的完成闸门与 `truncated` 语义）。

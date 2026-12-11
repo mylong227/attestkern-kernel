@@ -10,7 +10,7 @@
 // 截断语义）仍禁区——StepToolExecutor 显式排除 + 本表不放行，双保险。
 //
 // 零新增运行时依赖：底层 NativeKernel 经 Node 内置 require() 加载手写 N-API 插件
-// （native/omni_napi.node，GNU 工具链编译，无需 MSVC），不引入任何第三方 FFI 库。
+// （native/attestkern_napi.node，GNU 工具链编译，无需 MSVC），不引入任何第三方 FFI 库。
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -21,7 +21,7 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import type { NativeDecision } from './nativeKernel.ts';
 import { NativeKernel } from './nativeKernel.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 export type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRunner.ts';
 
@@ -124,12 +124,12 @@ export class NativeBackend implements NativeToolRunner {
         this.rootApiSupported = false;
         log.warn('native.root.unsupported', {
           error: message,
-          hint: `旧版 omni_napi.node 无 root.* 方法——请从 Rust 消费仓重建并安装对应平台的原生内核`,
+          hint: `旧版 attestkern_napi.node 无 root.* 方法——请从 Rust 消费仓重建并安装对应平台的原生内核`,
         });
         return;
       }
       log.warn('native.root.sync_failed', { expected, error: message });
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `原生内核工作区根对齐失败（回退 JS 执行）：${String(message)}`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `原生内核工作区根对齐失败（回退 JS 执行）：${String(message)}`);
     }
   }
 
@@ -165,7 +165,7 @@ export class NativeBackend implements NativeToolRunner {
     }
     const r = this.kernel.toolCall(nativeName, call.arguments, call.id);
     if (!r.ok && !r.rejected) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `原生内核执行失败: ${String(r.output)}`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `原生内核执行失败: ${String(r.output)}`);
     }
     this.recordLedger(call, r.ok, owner);
     // R34：失败面分离——error = 失败文案（Rust 侧 error 字段，缺省回落 output 兼容旧 .node），

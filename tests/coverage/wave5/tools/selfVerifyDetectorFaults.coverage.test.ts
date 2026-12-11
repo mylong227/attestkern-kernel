@@ -26,7 +26,7 @@ const { SelfVerifyCommandDetector } = await import(
 );
 
 test('单条规则抛错 ⇒ 被吞掉并继续下探（最终无证据时 undefined）', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-q-detect-fault-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-q-detect-fault-'));
   try {
     // npm 规则：package.json 不是合法 JSON ⇒ 规则不命中。
     await writeFile(join(root, 'package.json'), '{ not json', 'utf8');

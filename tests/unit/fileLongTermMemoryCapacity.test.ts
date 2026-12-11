@@ -20,7 +20,7 @@ import type { MemoryFact } from '../../src/contracts/ports/memory/longTermMemory
 const dirs: string[] = [];
 
 const tempFile = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-longterm-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-longterm-'));
   dirs.push(dir);
   return join(dir, 'longterm', 'memory.jsonl');
 };

@@ -96,7 +96,7 @@ test('m96-tool-pin: 嵌套键序重排不触发漂移——properties 内层对�
   assert.equal(verdict.changed, false, '嵌套键序重排不得判漂移');
 });
 
-test('m96-tool-pin: 运维显式放行档——OMNI_MCP_ALLOW_TOOL_CHANGES=1 时修改放行', () => {
+test('m96-tool-pin: 运维显式放行档——ATTESTKERN_MCP_ALLOW_TOOL_CHANGES=1 时修改放行', () => {
   const integrity = new McpToolIntegrity();
   const before = [tool('a', '旧描述', { type: 'object' })];
   const after = [tool('a', '新描述（运维已确认）', { type: 'object' })];

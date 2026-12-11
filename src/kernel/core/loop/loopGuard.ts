@@ -95,7 +95,7 @@ export class LoopGuard {
   private startedAt: number | undefined = undefined;
 
   /**
-   * 从环境变量构造（`OMNI_LOOPGUARD=0` 全关；`OMNI_LOOP_MAX_MS` / `OMNI_LOOP_SOFT_MS` 控时限）。
+   * 从环境变量构造（`ATTESTKERN_LOOPGUARD=0` 全关；`ATTESTKERN_LOOP_MAX_MS` / `ATTESTKERN_LOOP_SOFT_MS` 控时限）。
    * @returns LoopGuard 实例。
    */
   public static fromEnv(): LoopGuard {
@@ -172,7 +172,7 @@ export class LoopGuard {
       }
     }
     // 文件维度的失控（A5）：签名级检测看不见「改了 A 又改回 A」这类振荡，必须另看一眼。
-    // editChecks=false（`OMNI_LOOPGUARD=0`）时跳过 —— 全量关闭必须是全量，否则批量
+    // editChecks=false（`ATTESTKERN_LOOPGUARD=0`）时跳过 —— 全量关闭必须是全量，否则批量
     // codemod 会被 edit 维度误杀且用户找不到关闭开关（2026-10-01 审计）。
     if (this.editChecks) {
       const editViolation = this.observeEdits(observation.toolCalls);

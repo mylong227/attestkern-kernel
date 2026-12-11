@@ -20,7 +20,7 @@ const execute = promisify(execFile);
 test(
   'M74：Web SSE 宿主端到端冒烟（SSE 直播 + 提问桥 + 最终投影）',
   async () => {
-    const workspace = await mkdtemp(join(tmpdir(), 'omni-web-sse-'));
+    const workspace = await mkdtemp(join(tmpdir(), 'attestkern-web-sse-'));
     try {
       const { stdout } = await execute(process.execPath, [SCRIPT], {
         cwd: workspace,

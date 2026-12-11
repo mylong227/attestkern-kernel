@@ -16,7 +16,7 @@ import { test } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import type { DecisionEngine } from '../../src/contracts/ports/decision/decisionEngine.ts';
-import type { OmniHarnessConfig } from '../../src/contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 import { AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox, SilentEventPort } from '../../src/index.ts';
 /** 最小决策引擎替身：始终「不可用」，让调用方回落（fail-open 语义）。 */
 const stubEngine: DecisionEngine = {
@@ -26,8 +26,8 @@ const stubEngine: DecisionEngine = {
 };
 
 /** 造一份最小可构建配置（不触碰磁盘上的真实工程）。 */
-const buildWith = (extra: Partial<OmniHarnessConfig>): void => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-decision-'));
+const buildWith = (extra: Partial<AttestConfig>): void => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-decision-'));
   try {
     // base 含全部必填字段；extra 故意可覆盖同名字段（TS2783 的本意用法——组合后断言）。
     const base = {
@@ -39,7 +39,7 @@ const buildWith = (extra: Partial<OmniHarnessConfig>): void => {
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
       riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
-    } satisfies OmniHarnessConfig;
+    } satisfies AttestConfig;
     ConfigFactory.build({ ...base, ...extra });
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });

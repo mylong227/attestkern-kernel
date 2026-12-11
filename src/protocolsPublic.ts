@@ -1,5 +1,5 @@
 /**
- * 协议语义桶（`@omniharness/kernel/protocols`）。
+ * 协议语义桶（`@attestkern/kernel/protocols`）。
  *
  * 覆盖应用当前消费的 MCP / ACP / AG-UI 协议模块；只做再导出。
  */

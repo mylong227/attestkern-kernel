@@ -6,7 +6,7 @@ import type { WorkbenchSessionAuthorizer } from "../workbenchSessionAuthorizer.t
 export interface WorkbenchServerOptions {
   /** 会话历史事实源（SSE 回放与 state 投影用）。 */
   readonly storage: StoragePort;
-  /** 监听配置（host 必填；port 0 = 内核分配；token 缺省回落 `OMNI_SERVE_TOKEN`）。 */
+  /** 监听配置（host 必填；port 0 = 内核分配；token 缺省回落 `ATTESTKERN_SERVE_TOKEN`）。 */
   readonly http: { readonly host: string; readonly port: number; readonly token?: string | undefined };
   /** 注入既有 hub（缺省内部新建——要与 `ConfigFactory` 共用时把 `.hub` 同时注入内核配置）。 */
   readonly hub?: WorkbenchHub | undefined;

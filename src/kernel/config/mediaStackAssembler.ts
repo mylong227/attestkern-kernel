@@ -50,10 +50,10 @@ export class MediaStackAssembler {
   /**
    * 装配媒体抽帧栈。
    *
-   * @param config 媒体配置段（`OmniHarnessConfig.media`，可为 `undefined` = 全默认）。
-   * @param env 环境变量表（缺省 `process.env`；`OMNI_FFMPEG_PATH` 等由定位器读取）。
+   * @param config 媒体配置段（`AttestConfig.media`，可为 `undefined` = 全默认）。
+   * @param env 环境变量表（缺省 `process.env`；`ATTESTKERN_FFMPEG_PATH` 等由定位器读取）。
    * @param processConcurrency 配置段覆盖的 ffmpeg 并发上限（`limits.media.processConcurrency`；
-   *   未配置时由 `OMNI_MEDIA_PROCESS_CONCURRENCY`（宽松）或数据默认值决定）。
+   *   未配置时由 `ATTESTKERN_MEDIA_PROCESS_CONCURRENCY`（宽松）或数据默认值决定）。
    * @returns 已装配的媒体栈（提取路由 + 收敛后的选项）。
    */
   public static assemble(
@@ -66,7 +66,7 @@ export class MediaStackAssembler {
     const concurrency =
       processConcurrency ??
       RuntimeFlags.intEnv(
-        'OMNI_MEDIA_PROCESS_CONCURRENCY',
+        'ATTESTKERN_MEDIA_PROCESS_CONCURRENCY',
         runtimeLimits.defaults().media.processConcurrency,
       );
     // 并发闸：裸 spawn 对并发无上限，多 agent 并发抽视频会同时拉起任意多个 ffmpeg；

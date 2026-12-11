@@ -5,7 +5,7 @@
  * 回答三个问题（确定性、零模型、零凭据）：
  *  1. **tools 前缀复用率在「意图稳定」与「类别切换」下的实测差**（A1 的量化基线）：
  *     provider 序列化 prompt 中 tools 位于最前——类别切换会改 tools 数组中段 ⇒ provider
- *     前缀从 0 断裂，而消息复用率照样高。本探针用生产装配 + `OMNI_TOOL_EXPOSURE=plan`
+ *     前缀从 0 断裂，而消息复用率照样高。本探针用生产装配 + `ATTESTKERN_TOOL_EXPOSURE=plan`
  *     实测两种场景下的 `toolsPrefixReuseRatio` / `prefixReuseRatio`。
  *  2. **读数台账口径的低估因子**（M88 逐步入账的量化依据）：旧口径只记每回合最后一步，
  *     逐步入账记全部请求。对同一会话，Σ(全部请求 promptTokens) / Σ(每回合末步) 即旧口径
@@ -114,13 +114,13 @@ const nopTool = {
 /** 跑一个多回合场景并从 model 事件读测量面（二轮 P3-3：每场景独立 sessionId——静态
  * 注册表下共用 id 会让切换场景的首请求基准被稳定场景尾请求种子化，场景隔离靠巧合）。 */
 const runScenario = async (dist, prompts, workspaceRoot, sessionId, exposure = 'plan') => {
-  const savedExposure = process.env['OMNI_TOOL_EXPOSURE'];
-  process.env['OMNI_TOOL_EXPOSURE'] = exposure;
+  const savedExposure = process.env['ATTESTKERN_TOOL_EXPOSURE'];
+  process.env['ATTESTKERN_TOOL_EXPOSURE'] = exposure;
   try {
     return await runScenarioInner(dist, prompts, workspaceRoot, sessionId);
   } finally {
-    if (savedExposure === undefined) delete process.env['OMNI_TOOL_EXPOSURE'];
-    else process.env['OMNI_TOOL_EXPOSURE'] = savedExposure;
+    if (savedExposure === undefined) delete process.env['ATTESTKERN_TOOL_EXPOSURE'];
+    else process.env['ATTESTKERN_TOOL_EXPOSURE'] = savedExposure;
   }
 };
 
@@ -193,9 +193,9 @@ const summarize = (readings, turns) => {
 const main = async () => {
   const options = ProbeCli.parse(process.argv.slice(2));
   const dist = await importDist('index.js');
-  process.env['OMNI_REPO_MAP'] = '0';
-  process.env['OMNI_TOOL_EXPOSURE'] = 'plan';
-  const workspaceRoot = mkdtempSync(`${tmpdir()}/omni-prefix-probe-`);
+  process.env['ATTESTKERN_REPO_MAP'] = '0';
+  process.env['ATTESTKERN_TOOL_EXPOSURE'] = 'plan';
+  const workspaceRoot = mkdtempSync(`${tmpdir()}/attestkern-prefix-probe-`);
   try {
     // 场景 1：意图稳定（同类别 files × N 回合）。
     const stable = await runScenario(
@@ -228,9 +228,9 @@ const main = async () => {
       'probe-pingpong-monotonic',
       'monotonic',
     );
-    // M93 三轮 P2-3：升序对照（被证伪方案，判据可复现通道）——同 env 走 `OMNI_TOOL_PLAN_ORDER=asc`。
-    const savedOrder = process.env['OMNI_TOOL_PLAN_ORDER'];
-    process.env['OMNI_TOOL_PLAN_ORDER'] = 'asc';
+    // M93 三轮 P2-3：升序对照（被证伪方案，判据可复现通道）——同 env 走 `ATTESTKERN_TOOL_PLAN_ORDER=asc`。
+    const savedOrder = process.env['ATTESTKERN_TOOL_PLAN_ORDER'];
+    process.env['ATTESTKERN_TOOL_PLAN_ORDER'] = 'asc';
     let pingpongMonotonicAsc;
     try {
       pingpongMonotonicAsc = await runScenario(
@@ -241,8 +241,8 @@ const main = async () => {
         'monotonic',
       );
     } finally {
-      if (savedOrder === undefined) delete process.env['OMNI_TOOL_PLAN_ORDER'];
-      else process.env['OMNI_TOOL_PLAN_ORDER'] = savedOrder;
+      if (savedOrder === undefined) delete process.env['ATTESTKERN_TOOL_PLAN_ORDER'];
+      else process.env['ATTESTKERN_TOOL_PLAN_ORDER'] = savedOrder;
     }
     const stableSummary = summarize(stable.readings, stable.turns);
     const switchingSummary = summarize(switching.readings, switching.turns);
@@ -259,7 +259,7 @@ const main = async () => {
         pingpongPlan: { exposure: 'plan', ...summarize(pingpongPlan.readings, pingpongPlan.turns), readings: pingpongPlan.readings, sigs: pingpongPlan.toolSignatures },
         pingpongMonotonic: { exposure: 'monotonic', ...summarize(pingpongMonotonic.readings, pingpongMonotonic.turns), readings: pingpongMonotonic.readings, sigs: pingpongMonotonic.toolSignatures },
         pingpongMonotonicAsc: {
-          exposure: 'monotonic + OMNI_TOOL_PLAN_ORDER=asc',
+          exposure: 'monotonic + ATTESTKERN_TOOL_PLAN_ORDER=asc',
           ...summarize(pingpongMonotonicAsc.readings, pingpongMonotonicAsc.turns),
           readings: pingpongMonotonicAsc.readings,
           sigs: pingpongMonotonicAsc.toolSignatures,
@@ -281,8 +281,8 @@ const main = async () => {
       console.error(`已写出 ${options.outPath}`);
     }
   } finally {
-    delete process.env['OMNI_REPO_MAP'];
-    delete process.env['OMNI_TOOL_EXPOSURE'];
+    delete process.env['ATTESTKERN_REPO_MAP'];
+    delete process.env['ATTESTKERN_TOOL_EXPOSURE'];
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
 };

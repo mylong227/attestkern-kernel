@@ -1,13 +1,13 @@
 /**
  * MCP OAuth 令牌存储（2026-10-22，P0-3 第四片）。
  *
- * `mcp auth` 把授权码换来的令牌写到 `~/.omniharness/mcp-tokens.json`（0600），
+ * `mcp auth` 把授权码换来的令牌写到 `~/.attestkern/mcp-tokens.json`（0600），
  * `McpAuthProvider` 在 oauth 配置下按 resource 读取。文件里只有令牌与必要元数据，
  * 不含 client_secret；损坏/未知版本按空处理，不阻断启动。
  */
 import { chmodSync,existsSync,mkdirSync,readFileSync,renameSync,statSync,writeFileSync } from 'node:fs';
 import { dirname,join } from 'node:path';
-import { OmniHome } from '../../kernel/protocolsSupport.ts';
+import { AttestHome } from '../../kernel/protocolsSupport.ts';
 import type { McpStoredToken } from "./mcpAuthTokenStore/mcpStoredToken.ts";
 export type { McpStoredToken } from "./mcpAuthTokenStore/mcpStoredToken.ts";
 
@@ -25,7 +25,7 @@ export class McpAuthTokenStore {
    * @returns 令牌文件绝对路径。
    */
   public static defaultPath(): string {
-    return join(OmniHome.dir(), 'mcp-tokens.json');
+    return join(AttestHome.dir(), 'mcp-tokens.json');
   }
 
   /**

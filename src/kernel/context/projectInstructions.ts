@@ -1,7 +1,7 @@
 import { readFile,stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname,isAbsolute,join,relative,resolve,sep } from 'node:path';
-import { OmniHome } from '../util/omniHome.ts';
+import { AttestHome } from '../util/attestHome.ts';
 import type { InstructionReader } from "./projectInstructions/instructionReader.ts";
 
 /**
@@ -29,7 +29,7 @@ export class ProjectInstructions {
     return async (path: string): Promise<string> => {
       const info = await stat(path);
       if (info.size > maxBytes) {
-        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
+        throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
           `常驻指令文件超过读取上限：${String(path)}（${String(info.size)} > ${String(maxBytes)} 字节）`,
         );
       }
@@ -157,18 +157,18 @@ export class ProjectInstructions {
   /**
    * 收集**用户级**候选路径：每个兼容目录 × 每个指令文件名。
    *
-   * `.omniharness` 走 OmniHome（2026-11-01 收口，与 serveWorkspace 同型缺陷）：此前手写
-   * `join(home, '.omniharness')`，OMNI_HOME 搬盘后用户级指令读的是旧盘。显式 `home`
-   * 参数仍优先（测试注入；OmniHome.dir(explicit) 语义不变）；未提供时 OmniHome 自己
-   * 解析（OMNI_HOME > ~/.omniharness），用户级指令随归属根走。`.claude` 是跨工具惯例
-   * 目录，保持在用户家目录下、不随 OMNI_HOME 搬。
+   * `.attestkern` 走 AttestHome（2026-11-01 收口，与 serveWorkspace 同型缺陷）：此前手写
+   * `join(home, '.attestkern')`，ATTESTKERN_HOME 搬盘后用户级指令读的是旧盘。显式 `home`
+   * 参数仍优先（测试注入；AttestHome.dir(explicit) 语义不变）；未提供时 AttestHome 自己
+   * 解析（ATTESTKERN_HOME > ~/.attestkern），用户级指令随归属根走。`.claude` 是跨工具惯例
+   * 目录，保持在用户家目录下、不随 ATTESTKERN_HOME 搬。
    * @param {string | undefined} home - home
    * @returns {string[]} - result
    */
   public static userLevelCandidates(home: string | undefined): string[] {
     const out: string[] = [];
-    const omniDir = home !== undefined ? OmniHome.dir(home) : OmniHome.dir();
-    for (const name of INSTRUCTION_FILE_NAMES) out.push(join(omniDir, name));
+    const attestDir = home !== undefined ? AttestHome.dir(home) : AttestHome.dir();
+    for (const name of INSTRUCTION_FILE_NAMES) out.push(join(attestDir, name));
     if (home !== undefined) {
       for (const name of INSTRUCTION_FILE_NAMES) out.push(join(home, '.claude', name));
     }
@@ -398,7 +398,7 @@ export class ProjectInstructions {
    * 加载仓库常驻指令（AGENTS.md / CLAUDE.md / llms.txt），按业界约定分层合并。
    *
    * 层级（优先级从低到高）：
-   * 1. 用户级：`~/.omniharness/`、`~/.claude/` 下的同名文件；
+   * 1. 用户级：`~/.attestkern/`、`~/.claude/` 下的同名文件；
    * 2. 项目级：工作区根目录下的 `AGENTS.md`（存在 `AGENTS.override.md` 时整体取代）、`CLAUDE.md`、`CLAUDE.local.md`；
    * 3. 子目录级：从工作区根到 `cwd` 的每一级同名文件（越靠近 cwd 越优先）。
    *
@@ -488,4 +488,4 @@ export const DEFAULT_INSTRUCTIONS_TTL_MS = 30_000;
 export const MAX_INSTRUCTIONS_CACHE_KEYS = 16;
 
 import type { MergeOutcome } from "./projectInstructions/mergeOutcome.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

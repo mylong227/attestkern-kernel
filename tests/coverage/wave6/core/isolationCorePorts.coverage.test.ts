@@ -42,14 +42,14 @@ const withPlatform = async (platform: string, body: () => void | Promise<void>):
 
 /** 在指定 strict 开关下执行（结束后原样恢复）。 */
 const withStrict = async (value: string | undefined, body: () => void | Promise<void>): Promise<void> => {
-  const original = process.env.OMNI_SANDBOX_STRICT;
-  if (value === undefined) delete process.env.OMNI_SANDBOX_STRICT;
-  else process.env.OMNI_SANDBOX_STRICT = value;
+  const original = process.env.ATTESTKERN_SANDBOX_STRICT;
+  if (value === undefined) delete process.env.ATTESTKERN_SANDBOX_STRICT;
+  else process.env.ATTESTKERN_SANDBOX_STRICT = value;
   try {
     await body();
   } finally {
-    if (original === undefined) delete process.env.OMNI_SANDBOX_STRICT;
-    else process.env.OMNI_SANDBOX_STRICT = original;
+    if (original === undefined) delete process.env.ATTESTKERN_SANDBOX_STRICT;
+    else process.env.ATTESTKERN_SANDBOX_STRICT = original;
   }
 };
 
@@ -136,7 +136,7 @@ test('CorePortsAssembler：Linux 探测可用 ⇒ landlock；不可用 + strict 
     kernelRelease: '6.1.0',
     landlockAbi: 3,
     securityFsReadable: true,
-    helperPath: '/usr/local/bin/omni-landlock',
+    helperPath: '/usr/local/bin/attestkern-landlock',
     helperExecutable: true,
     securityFsPath: '/sys/kernel/security/landlock',
     reason: 'ok',
@@ -197,12 +197,12 @@ test('CorePortsAssembler：macOS seatbelt 可用 ⇒ seatbelt；不可用 + stri
   }
 });
 
-test('CorePortsAssembler：Windows 无内核 + strict ⇒ omni-cli 提示；未知平台非 strict ⇒ 策略回落', async () => {
+test('CorePortsAssembler：Windows 无内核 + strict ⇒ attestkern-cli 提示；未知平台非 strict ⇒ 策略回落', async () => {
   const describe = vi.spyOn(SandboxCapabilityTable, 'describe').mockReturnValue([]);
   try {
     await withPlatform('win32', async () => {
       await withStrict('1', () => {
-        assert.throws(() => CorePortsAssembler.probeDefaultSandbox('/tmp/ws'), /omni-cli 内核不在位/u);
+        assert.throws(() => CorePortsAssembler.probeDefaultSandbox('/tmp/ws'), /attestkern-cli 内核不在位/u);
       });
     });
   } finally {
@@ -211,7 +211,7 @@ test('CorePortsAssembler：Windows 无内核 + strict ⇒ omni-cli 提示；未�
 
   await withPlatform('freebsd', async () => {
     await withStrict('1', () => {
-      assert.throws(() => CorePortsAssembler.probeDefaultSandbox('/tmp/ws'), /omni-cli 内核不在位/u);
+      assert.throws(() => CorePortsAssembler.probeDefaultSandbox('/tmp/ws'), /attestkern-cli 内核不在位/u);
     });
     await withStrict(undefined, () => {
       const sandbox = CorePortsAssembler.probeDefaultSandbox('/tmp/ws');

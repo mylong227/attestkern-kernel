@@ -1,5 +1,5 @@
 
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 /**
  * 会话存档文件名编解码（2026-10-25，修桌面「创建检查点失败: ENOENT」）。
  *
@@ -36,7 +36,7 @@ export class SessionFileCodec {
       ? encodeURIComponent(sessionId)
       : sessionId;
     if (encoded.length > 200) {
-      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
         `sessionId 过长：编码后 ${String(encoded.length)} 字节（上限 200）；请使用短 id 或哈希后再落盘`,
       );
     }

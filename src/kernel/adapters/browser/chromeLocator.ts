@@ -19,8 +19,8 @@ import type { ChromeLocatorOptions } from "./chromeLocator/chromeLocatorOptions.
  * Chromium 可执行文件定位器（纯静态、无状态）。
  */
 export class ChromeLocator {
-  /** 环境变量名：本仓既有约定 `OMNI_CHROME_PATH` 优先，其次通用的 `CHROME_PATH`。 */
-  public static readonly ENV_KEYS = ['OMNI_CHROME_PATH', 'CHROME_PATH'] as const;
+  /** 环境变量名：本仓既有约定 `ATTESTKERN_CHROME_PATH` 优先，其次通用的 `CHROME_PATH`。 */
+  public static readonly ENV_KEYS = ['ATTESTKERN_CHROME_PATH', 'CHROME_PATH'] as const;
 
   /** POSIX 下在 `PATH` 里按名查找的命令（Windows 上不看 `PATH`——那里 Chrome 从不入 `PATH`）。 */
   public static readonly PATH_COMMANDS = [

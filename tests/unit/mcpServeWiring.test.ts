@@ -1,5 +1,5 @@
 /**
- * MCP serve 接线单测：`omniharness mcp serve` 默认走官方 SDK 适配器（A1）。
+ * MCP serve 接线单测：`attestkern mcp serve` 默认走官方 SDK 适配器（A1）。
  *
  * 事故口径（2026-09-19 入口可达性审计）：`src/kernel/adapters/mcp/sdkMcpServerAdapter.ts` 写了、
  * 有单测，却没有任何生产接线点——`mcp serve` 只用手写实现。本文件钉住接线后的行为：
@@ -101,7 +101,7 @@ const DEFS: ToolDefinition[] = [
 const OPTIONS: McpServeOptions = {
   tools: new FakeToolPort(DEFS),
   context: { sessionId: 'mcp-test', workspaceRoot: process.cwd() },
-  serverInfo: { name: 'omniharness', version: '0.1.0' },
+  serverInfo: { name: 'attestkern', version: '0.1.0' },
 };
 
 /** 探针桩：SDK 可用且原生支持 2026-07-28。 */
@@ -172,7 +172,7 @@ test('① SDK 可用：serve 走 SDK 适配器，工具端口带门禁包装并�
   assert.match(result.detail, /9\.9\.9/);
   assert.ok(handed instanceof GatedToolPort, 'SDK 路径的工具端口必须先过门禁包装');
   assert.strictEqual(handed?.name, 'fake-tools+gated');
-  assert.deepStrictEqual(handedInfo, { name: 'omniharness', version: '0.1.0' });
+  assert.deepStrictEqual(handedInfo, { name: 'attestkern', version: '0.1.0' });
   assert.strictEqual(handedSession, 'mcp-test');
   assert.strictEqual(pending instanceof Promise, true, 'serve 是常驻服务（返回未决 Promise）');
 });
@@ -270,7 +270,7 @@ test('⑤ 真探测：本机官方 SDK 的必需子路径可实载并报出版�
 
 test('⑥ 真适配器：SDK 双端 in-memory 往返暴露 harness 工具', async () => {
   const adapter = new SdkMcpServerAdapter(new FakeToolPort(DEFS), {
-    name: 'omniharness',
+    name: 'attestkern',
     version: '0.1.0',
   });
   const pair = await adapter.connectInMemory();

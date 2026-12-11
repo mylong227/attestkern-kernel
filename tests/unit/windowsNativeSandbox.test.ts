@@ -20,18 +20,18 @@ import { WindowsNativeSandbox } from '../../src/kernel/adapters/sandbox/windowsN
 const OUTSIDE = process.platform === 'win32' ? 'D:/Windows/system.ini' : '/etc/passwd';
 
 test('[windows-native] 包装命令含启动器/工作区/命令文件，且命令原文落盘', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-kernel-win-sandbox-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-kernel-win-sandbox-'));
   try {
     const sandbox = new WindowsNativeSandbox(workspace, {
       platform: 'win32',
-      locateCli: () => 'C:\\bin\\omni-cli.exe',
+      locateCli: () => 'C:\\bin\\attestkern-cli.exe',
     });
     const command = 'echo "hello & goodbye"';
     const wrapped = sandbox.wrapCommand(command, 'C:\\ws');
-    assert.match(wrapped, /^"C:\\bin\\omni-cli\.exe" sandbox run /u);
+    assert.match(wrapped, /^"C:\\bin\\attestkern-cli\.exe" sandbox run /u);
     assert.match(wrapped, /--workspace "[^"]+"/u);
     assert.match(wrapped, /--command-file "[^"]+"/u);
-    const scriptDir = join(workspace, '.omniharness', 'sandbox');
+    const scriptDir = join(workspace, '.attestkern', 'sandbox');
     const files = readdirSync(scriptDir);
     assert.equal(files.length, 1);
     assert.equal(readFileSync(join(scriptDir, files[0] ?? ''), 'utf8'), command);
@@ -41,11 +41,11 @@ test('[windows-native] 包装命令含启动器/工作区/命令文件，且命�
 });
 
 test('[windows-native] 非 Windows 平台拒绝包装（fail-closed）', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-kernel-win-sandbox-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-kernel-win-sandbox-'));
   try {
     const sandbox = new WindowsNativeSandbox(workspace, {
       platform: 'linux',
-      locateCli: () => '/usr/bin/omni-cli',
+      locateCli: () => '/usr/bin/attestkern-cli',
     });
     assert.throws(() => sandbox.wrapCommand('echo hi', '/ws'), /仅支持 Windows/u);
   } finally {
@@ -54,26 +54,26 @@ test('[windows-native] 非 Windows 平台拒绝包装（fail-closed）', () => {
 });
 
 test('[windows-native] 定位器缺失时原样抛出，不静默退回策略档', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-kernel-win-sandbox-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-kernel-win-sandbox-'));
   try {
     const sandbox = new WindowsNativeSandbox(workspace, {
       platform: 'win32',
       locateCli: () => {
-        throw new Error('omni-cli 不在位');
+        throw new Error('attestkern-cli 不在位');
       },
     });
-    assert.throws(() => sandbox.wrapCommand('echo hi', 'C:\\ws'), /omni-cli 不在位/u);
+    assert.throws(() => sandbox.wrapCommand('echo hi', 'C:\\ws'), /attestkern-cli 不在位/u);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
 });
 
 test('[windows-native] 裁决面与 restricted 同源：工作区外拒绝、工作区内放行', async () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-kernel-win-sandbox-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-kernel-win-sandbox-'));
   try {
     const sandbox = new WindowsNativeSandbox(workspace, {
       platform: 'win32',
-      locateCli: () => 'C:\\bin\\omni-cli.exe',
+      locateCli: () => 'C:\\bin\\attestkern-cli.exe',
     });
     assert.equal(sandbox.name, 'windows-native');
     const outside = await sandbox.check({ kind: 'file_read', target: OUTSIDE });

@@ -15,7 +15,7 @@ import type { LiveEventSourceEntry } from "./checkpointManager/liveEventSourceEn
 import { CheckpointRollbackJournal } from './checkpointRollbackJournal.ts';
 import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
 import { SnapshotFileIo } from './snapshotFileIo.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
 
 /** 索引键前缀：用于在该 session 下登记全部检查点 meta（StoragePort 无 list，故自管索引）。 */
@@ -57,7 +57,7 @@ export class CheckpointManager implements CheckpointManagerPort {
   private readonly snapshotter?: WorkspaceSnapshotPort | undefined;
   /** 工作区根：文件快照的捕获与还原范围。 */
   private readonly workspaceRoot?: string | undefined;
-  /** 文件快照落盘目录：缺省为 `<workspaceRoot>/.omni-checkpoints`。 */
+  /** 文件快照落盘目录：缺省为 `<workspaceRoot>/.attestkern-checkpoints`。 */
   private readonly stateDir?: string | undefined;
   /** 每会话文件快照保留个数（≥1）。 */
   private readonly maxFileSnapshots: number;
@@ -111,12 +111,12 @@ export class CheckpointManager implements CheckpointManagerPort {
     CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
     CheckpointManager.assertSafeCheckpointId(label, 'label');
     const base = resolve(
-      this.stateDir ?? join(this.workspaceRoot ?? process.cwd(), '.omni-checkpoints'),
+      this.stateDir ?? join(this.workspaceRoot ?? process.cwd(), '.attestkern-checkpoints'),
     );
     const target = resolve(join(base, sessionId, `${label}.files.json`));
     // 双保险：即便白名单未来被放宽，也断言最终路径仍在 base 之内（防「词法在内、真实在外」）。
     if (target !== base && !target.startsWith(base + sep)) {
-      throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `检查点路径越界：${String(target)}`);
+      throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `检查点路径越界：${String(target)}`);
     }
     return target;
   }
@@ -149,7 +149,7 @@ export class CheckpointManager implements CheckpointManagerPort {
       currentIndex.length >= CheckpointManager.MAX_LABELS_PER_SESSION &&
       !currentIndex.some((entry) => entry.label === label)
     ) {
-      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
         `本会话检查点数量已达上限 ${String(CheckpointManager.MAX_LABELS_PER_SESSION)}（每个新 label 都会存一份完整事件载荷）；请复用已有 label 或在新的会话里打点。`,
       );
     }
@@ -321,7 +321,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     }
     const index = await this.loadIndex(sessionId);
     if (index.length === 0) {
-      throw new OmniError(ErrorCode.NOT_FOUND, `无可用检查点`);
+      throw new AttestError(ErrorCode.NOT_FOUND, `无可用检查点`);
     }
     let target: CheckpointMeta;
     if (label === undefined) {
@@ -329,7 +329,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     } else {
       const found = index.find((m) => m.label === label);
       if (found === undefined) {
-        throw new OmniError(ErrorCode.NOT_FOUND, `无可用检查点: ${String(label)}`);
+        throw new AttestError(ErrorCode.NOT_FOUND, `无可用检查点: ${String(label)}`);
       }
       target = found;
     }
@@ -342,7 +342,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     // 判据按 meta.eventCount 分档：eventCount>0 而载得 0 条 = 载荷丢失；条数不一致 = 半截载荷。
     // eventCount===0 的纯文件快照（文件回滚用途，事件为空是合法形态）不受影响。
     if (events.length !== target.eventCount) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         `检查点载荷缺失或损坏: ${String(target.label)}（索引记录 ${String(target.eventCount)} 条事件，` +
           `实际载得 ${String(events.length)} 条，拒绝用残缺快照覆盖主会话）`,
       );
@@ -462,7 +462,7 @@ export class CheckpointManager implements CheckpointManagerPort {
    */
   public static assertSafeCheckpointId(value: string, field: string): void {
     if (!SAFE_CHECKPOINT_ID.test(value)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         `${String(field)} 非法（仅允许字母数字与 _ -，长度 1–64）：${String(value.replace(/[\r\n]/g, ' ').slice(0, 80))}`,
       );
     }

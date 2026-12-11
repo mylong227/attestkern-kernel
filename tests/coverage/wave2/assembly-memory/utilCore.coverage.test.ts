@@ -13,11 +13,11 @@ import { PdfTextExtractor } from '../../../../src/kernel/util/pdfTextExtractor.t
 
 test('EigenSpectrum.fnv1a：确定性 32 位无符号整数', () => {
   const engine = new EigenSpectrum();
-  const first = engine.fnv1a('omni-harness');
-  assert.equal(engine.fnv1a('omni-harness'), first);
+  const first = engine.fnv1a('attestkern-harness');
+  assert.equal(engine.fnv1a('attestkern-harness'), first);
   assert.equal(Number.isInteger(first), true);
   assert.ok(first >= 0 && first < 2 ** 32);
-  assert.notEqual(engine.fnv1a('omni-harness'), engine.fnv1a('omni-harness!'));
+  assert.notEqual(engine.fnv1a('attestkern-harness'), engine.fnv1a('attestkern-harness!'));
   assert.equal(engine.fnv1a(''), 2166136261);
 });
 

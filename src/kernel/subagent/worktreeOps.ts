@@ -59,7 +59,7 @@ export class WorktreeOps {
   ): Promise<Worktree> {
     const safe = WorktreeOps.sanitizeName(name);
     const wtPath = join(repoRoot, WORKTREE_DIR, safe);
-    const branch = `omni-sub-${safe}`;
+    const branch = `attestkern-sub-${safe}`;
     try {
       signal?.throwIfAborted();
       await execFileAsync('git', ['worktree', 'add', '-b', branch, wtPath], {
@@ -72,7 +72,7 @@ export class WorktreeOps {
         isolated: 'worktree',
         cleanup: async () => {
           // 2026-09-22 修（审计 P3）：清理此前**在锁外**跑、且失败被静默吞掉
-          // ⇒ 并发派生/结束时抢 git 锁会残留 `.omni-worktrees/<id>` 与 `omni-sub-*` 分支，
+          // ⇒ 并发派生/结束时抢 git 锁会残留 `.attestkern-worktrees/<id>` 与 `attestkern-sub-*` 分支，
           // 而且没有任何日志可归因。现与创建共用同一把按 repoRoot 的锁，失败一律 log.warn。
           await WorktreeOps.withWorktreeLock(repoRoot, async () => {
             await execFileAsync('git', ['worktree', 'remove', '--force', wtPath], {
@@ -108,14 +108,14 @@ export class WorktreeOps {
       }
       // fail-closed：目录拷贝隔离，明确非 worktree 隔离。
       // 隔离区放在 repoRoot 之外（os.tmpdir），避免把目录拷进自身子目录而触发
-      // ERR_FS_CP_EINVAL 自拷贝错误；同时过滤运行时/依赖目录（.git / .omni-* /
+      // ERR_FS_CP_EINVAL 自拷贝错误；同时过滤运行时/依赖目录（.git / .attestkern-* /
       // node_modules / dist），既不污染隔离区，也避免并发派生时拷到别的子智能体
-      // 仍在占用的 .omni-storage 而 EIO（Access is denied）。
+      // 仍在占用的 .attestkern-storage 而 EIO（Access is denied）。
       // 2026-11-07 审计 P2：临时目录只按名字拼——同名子智能体并发派生会互相踩同一目录。
       // 加 pid + 时间戳 + 随机段保证唯一。
       const copyPath = join(
         tmpdir(),
-        `omni-wt-${safe}-${String(process.pid)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        `attestkern-wt-${safe}-${String(process.pid)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
       );
       mkdirSync(copyPath, { recursive: true });
       cpSync(repoRoot, copyPath, {
@@ -127,7 +127,7 @@ export class WorktreeOps {
           return (
             base !== '.git' &&
             base !== WORKTREE_DIR &&
-            base !== '.omni-storage' &&
+            base !== '.attestkern-storage' &&
             base !== 'node_modules' &&
             base !== 'dist'
           );
@@ -183,18 +183,18 @@ export class WorktreeOps {
    * 采集改动时**必须排除**的运行期目录（相对隔离树根）。
    *
    * 为什么必须有它：子会话的存储被重定位到隔离工作树内（`SubagentRuntimeFactory`），
-   * 于是 `.omni-storage/<子会话>.jsonl` 天然出现在 `git status` 里。不排除的实测后果
+   * 于是 `.attestkern-storage/<子会话>.jsonl` 天然出现在 `git status` 里。不排除的实测后果
    * （2026-10-06 真实模型跑测）：两个子代理的 patch 各是 **24–32 KB 的会话日志**，
-   * 改动清单只报「`.omni-storage/sess_xxx.jsonl`」这**一个**文件——主代理收到的是
+   * 改动清单只报「`.attestkern-storage/sess_xxx.jsonl`」这**一个**文件——主代理收到的是
    * 「有改动 + 一份日志」，据此**把噪声当业务改动**，而真正的源码改动在哪一无所知。
    *
-   * 与 `.gitignore` 的分工：这**不能**只靠用户的 `.gitignore`——它未必覆盖 `.omni-storage/`
-   * （本仓 `.gitignore` 就只写了 `.omniharness/`），而采集是对**任意用户工作区**都要成立的机制。
+   * 与 `.gitignore` 的分工：这**不能**只靠用户的 `.gitignore`——它未必覆盖 `.attestkern-storage/`
+   * （本仓 `.gitignore` 就只写了 `.attestkern/`），而采集是对**任意用户工作区**都要成立的机制。
    */
   private static readonly RUNTIME_EXCLUDE: readonly string[] = [
-    '.omni-storage',
-    '.omniharness',
-    '.omni-worktrees',
+    '.attestkern-storage',
+    '.attestkern',
+    '.attestkern-worktrees',
     'node_modules',
   ];
 
@@ -216,7 +216,7 @@ export class WorktreeOps {
    *
    * 口径：
    *  - 先 `git add -A`——否则**未跟踪文件**（子代理最常产出的形态：新建文件）不会进 diff；
-   *  - **排除运行期目录**（{@link RUNTIME_EXCLUDE}）：子会话自己的会话存储（`.omni-storage/*.jsonl`）
+   *  - **排除运行期目录**（{@link RUNTIME_EXCLUDE}）：子会话自己的会话存储（`.attestkern-storage/*.jsonl`）
    *    就落在隔离树里，若不排除，patch 会变成几十 KB 的会话日志、改动清单只剩那一个文件，
    *    主代理据此**把噪声当成业务改动**（2026-10-06 真实模型跑测实测的误导性证据）；
    *  - patch 用 `git diff --cached --binary HEAD`（二进制也标记得出）；
@@ -281,7 +281,7 @@ export class WorktreeOps {
     const body =
       `${changes.patch}\n` +
       (changes.truncated
-        ? `# [omni] patch 因超过上限被截断（上方为前一段），完整改动请查子会话轨迹\n`
+        ? `# [attestkern] patch 因超过上限被截断（上方为前一段），完整改动请查子会话轨迹\n`
         : '');
     writeFileSync(abs, body, 'utf8');
     return {
@@ -304,8 +304,8 @@ const GIT_TIMEOUT_MS = 30_000;
 export type { Worktree } from "./worktreeOps/worktree.ts";
 export type { WorktreeChanges } from "./worktreeOps/worktreeChanges.ts";
 
-/** 子代理改动 patch 的落盘目录（工作区内、已被 `.gitignore` 的 `.omniharness/`）。 */
-const SUBAGENT_PATCH_DIR = '.omniharness/subagent-patches';
+/** 子代理改动 patch 的落盘目录（工作区内、已被 `.gitignore` 的 `.attestkern/`）。 */
+const SUBAGENT_PATCH_DIR = '.attestkern/subagent-patches';
 
 /** 单个 patch 的字节上限（超过即截断并标注；4 MiB 远大于正常代码改动）。 */
 const PATCH_MAX_BYTES = 4 * 1024 * 1024;
@@ -313,11 +313,11 @@ const PATCH_MAX_BYTES = 4 * 1024 * 1024;
 const STATUS_MAX_BYTES = 1024 * 1024;
 
 /** 子智能体隔离工作树根目录名。 */
-const WORKTREE_DIR = '.omni-worktrees';
+const WORKTREE_DIR = '.attestkern-worktrees';
 
 /**
  * 按 repoRoot 串行化工作树创建/清理，避免多个子智能体并发派生时
- * 对同一个 .omni-worktrees 目录的创建与拷贝竞态（Windows 下表现为 EIO/Access denied）。
+ * 对同一个 .attestkern-worktrees 目录的创建与拷贝竞态（Windows 下表现为 EIO/Access denied）。
  * 返回一条 promise 链，每次调用挂在上一次之后执行。
  */
 const worktreeLocks = new Map<string, Promise<unknown>>();

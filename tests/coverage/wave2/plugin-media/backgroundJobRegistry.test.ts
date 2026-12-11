@@ -60,7 +60,7 @@ class FakeChild extends EventEmitter {
 
 const children: FakeChild[] = [];
 
-const rootOf = (): string => mkdtempSync(join(tmpdir(), 'omni-cov-e-bgjob-'));
+const rootOf = (): string => mkdtempSync(join(tmpdir(), 'attestkern-cov-e-bgjob-'));
 
 const roots: string[] = [];
 
@@ -96,7 +96,7 @@ test('start：返回 running 快照、建日志文件、spawn 参数带 detached
   assert.equal(job.command, 'echo hi');
   assert.equal(job.status, 'running');
   assert.equal(job.exitCode, null);
-  assert.equal(job.logFile, join(root, '.omniharness', 'jobs', 'bg-1.log'));
+  assert.equal(job.logFile, join(root, '.attestkern', 'jobs', 'bg-1.log'));
   assert.equal(existsSync(job.logFile), true);
   assert.equal(readFileSync(job.logFile, 'utf8'), '');
   assert.equal(harness.spawn.mock.calls.length, 1);
@@ -160,7 +160,7 @@ test('spawn 抛错：start 向上抛且不登记半成品（fd 仍被关闭）',
   });
   const next = registry.start('b', {});
   assert.equal(next.id, 'bg-2');
-  assert.equal(next.logFile, join(root, '.omniharness', 'jobs', 'bg-2.log'));
+  assert.equal(next.logFile, join(root, '.attestkern', 'jobs', 'bg-2.log'));
 });
 
 test('kill：已知 pid 走进程树终止并置 killed；未知 id 返回 false', () => {
@@ -215,7 +215,7 @@ test('output：fstat 失败时返回空串（收尾不抛）', () => {
 
 test('容量：满 20 条且无已结束作业 ⇒ 拒绝；有已结束作业 ⇒ 淘汰最早一条', () => {
   const { registry } = registryOf();
-  mkdirSync(join(roots[0] ?? '', '.omniharness', 'jobs'), { recursive: true });
+  mkdirSync(join(roots[0] ?? '', '.attestkern', 'jobs'), { recursive: true });
   for (let index = 0; index < BackgroundJobRegistry.MAX_JOBS; index += 1) {
     registry.start(`cmd-${String(index)}`, {});
   }

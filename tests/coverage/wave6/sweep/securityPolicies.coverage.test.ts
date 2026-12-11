@@ -31,7 +31,7 @@ const roots: string[] = [];
 
 /** 新建独立临时根。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-w-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-w-'));
   roots.push(root);
   return root;
 };
@@ -427,7 +427,7 @@ test('ServerAuthGuard：绑定裁决 / Host 白名单翻译 / 令牌与 cookie �
   assert.throws(() => ServerAuthGuard.assertBindSafe('0.0.0.0', '   '), /非回环绑定必须配令牌/u);
 
   assert.equal(ServerAuthGuard.generateToken().length, 64);
-  assert.match(ServerAuthGuard.cookieHeader('abc'), /^omni_serve_token=abc; Path=\/; HttpOnly; SameSite=Strict$/u);
+  assert.match(ServerAuthGuard.cookieHeader('abc'), /^attestkern_serve_token=abc; Path=\/; HttpOnly; SameSite=Strict$/u);
   assert.equal(new ServerAuthGuard('').enabled, false);
   assert.equal(new ServerAuthGuard(' x ').enabled, true);
 });

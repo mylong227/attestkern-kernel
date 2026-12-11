@@ -14,7 +14,7 @@ import { AuthorizationLedger } from '../../src/kernel/receipts/authorizationLedg
 import { JsonlRuntimeTelemetry } from '../../src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
 import { DurableJsonlAppender } from '../../src/kernel/util/durableJsonlAppender.ts';
 
-const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'omni-torn-'));
+const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'attestkern-torn-'));
 
 test('回执链：撕裂尾行存档不再砖死 adopt/export（完好历史保留 + tombstone + 续链）', async () => {
   const root = await workspace();

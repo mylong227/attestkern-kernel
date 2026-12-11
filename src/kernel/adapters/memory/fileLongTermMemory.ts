@@ -22,12 +22,12 @@ type TemporalConsolidationReport,
 type TemporalFactHit,
 } from './temporalFactGraph.ts';
 import { TimeDecay,type ScoredFact } from './timeDecay.ts';
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { FileLongTermMemoryOptions } from "./fileLongTermMemory/fileLongTermMemoryOptions.ts";
 
 /**
  * @beta
- * 文件持久化长期记忆（#S28）：JSONL 落盘于 `<workspace>/.omniharness/longterm/memory.jsonl`，
+ * 文件持久化长期记忆（#S28）：JSONL 落盘于 `<workspace>/.attestkern/longterm/memory.jsonl`，
  * 无第三方依赖、Node 20、Windows 可用。进程重启后自动重载；召回复用无第三方依赖 BM25 内核。
  *
  * 写入采用 append-only（每条事实一行），崩溃安全；损坏行启动时跳过不致命。
@@ -57,7 +57,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
   /** 记忆时间图（默认启用；显式关闭时为 undefined，走纯 BM25 旧路径）。 */
   private readonly graph: TemporalFactGraph | undefined;
   /**
-   * 间隔重复/遗忘曲线（R&D，**默认关**）：`OMNI_MEMORY_FORGETTING=1` 开启。
+   * 间隔重复/遗忘曲线（R&D，**默认关**）：`ATTESTKERN_MEMORY_FORGETTING=1` 开启。
    * 开启后召回排序由「全局统一半衰期」升级为「每条独立稳定度 + 召回强化」
    * （机制与预注册边界见 `SpacingEffect` 类注释与 docs/NATURE_INSPIRED_RND_2026-10-27.md）；
    * 关闭时与旧行为逐位一致，且不写任何新字段。
@@ -67,7 +67,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
   private readonly maxFacts: number;
   /** 单次召回 token 预算（0 = 不限）。 */
   private readonly maxRecallTokens: number;
-  /** 是否启用自动准入/provenance（`options.governance` 或 `OMNI_MEMORY_GOVERNANCE=1`）。 */
+  /** 是否启用自动准入/provenance（`options.governance` 或 `ATTESTKERN_MEMORY_GOVERNANCE=1`）。 */
   private readonly governance: boolean;
 
   /**
@@ -156,7 +156,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     }
     this.dirty = true;
     if (migrated) {
-      if (failures > 0) throw new OmniError(ErrorCode.STORAGE_CORRUPT, '旧记忆存在损坏记录，拒绝覆盖原文件');
+      if (failures > 0) throw new AttestError(ErrorCode.STORAGE_CORRUPT, '旧记忆存在损坏记录，拒绝覆盖原文件');
       this.persistAll(true);
     }
     // 图不单独落盘：进程重启后从 JSONL 读回的事实**重放**而来，保证派生索引与事实同源。
@@ -172,7 +172,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     if (this.governance) {
       const admission = MemoryGovernance.admit(governed, this.facts);
       if (!admission.ok) {
-        throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+        throw new AttestError(ErrorCode.INTERNAL_ERROR, 
           `MEMORY_REJECTED: ${String(admission.reason ?? 'unknown')}`,
         );
       }
@@ -578,7 +578,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
 
   /** @param query 查询。@param k 条数。@param point 有效时间与认知时间。@returns 历史事实。 */
   public recallAt(query: string, k: number, point: { readonly asOfMs: number; readonly knowledgeMs?: number }): readonly MemoryFact[] {
-    if (this.graph === undefined) throw new OmniError(ErrorCode.NOT_SUPPORTED, '时点召回需要时间图');
+    if (this.graph === undefined) throw new AttestError(ErrorCode.NOT_SUPPORTED, '时点召回需要时间图');
     const ids = this.graph.recallAt(query, point.asOfMs, point.knowledgeMs).map((hit) => hit.factId);
     return ids.flatMap((id) => { const fact = this.facts.find((entry) => entry.id === id); return fact === undefined || !FileLongTermMemory.isVisibleAt(fact, point.asOfMs, point.knowledgeMs) || (fact.tombstonedAt !== undefined && Date.parse(fact.tombstonedAt) <= point.asOfMs) ? [] : [fact]; }).slice(0, Math.max(0, k));
   }

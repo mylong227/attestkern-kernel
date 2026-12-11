@@ -1,7 +1,7 @@
 /**
  * wave6 / cov-v：上下文缓存的防御分支——语料索引后台预热失败、遍历闸门、外溢策略、token 校准器。
  *
- * 纯内存 + `omni-cov-v-` 临时目录；不触网。
+ * 纯内存 + `attestkern-cov-v-` 临时目录；不触网。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -18,7 +18,7 @@ import type { WalkState } from '../../../../src/kernel/context/corpusWalker/walk
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-v-ctx-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-v-ctx-'));
   tempDirs.push(dir);
   return dir;
 };

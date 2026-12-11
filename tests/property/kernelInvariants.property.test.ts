@@ -129,8 +129,8 @@ test('P2 回滚前缀一致：随机快照点回滚后事件流严格等于快�
     );
     const prefix = events.slice(0, snapshotAt);
     const storage = new MemoryStorage();
-    const stateDir = mkdtempSync(join(tmpdir(), 'omni-prop-ckpt-'));
-    const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-prop-ws-'));
+    const stateDir = mkdtempSync(join(tmpdir(), 'attestkern-prop-ckpt-'));
+    const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-prop-ws-'));
     try {
       await storage.save('s1', prefix);
       const manager = new CheckpointManager(storage, { workspaceRoot, stateDir });

@@ -1,5 +1,5 @@
 /**
- * AG-UI 协议适配子路径（`@omniharness/kernel/agui`）。
+ * AG-UI 协议适配子路径（`@attestkern/kernel/agui`）。
  *
  * 把内核的 `SessionEvent` 流映射为 AG-UI 事件，并提供独立的 HTTP/SSE 端点
  * （`POST /agui` / `POST /agui/run`、`GET /agui/health`）。运行器由宿主注入

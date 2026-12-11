@@ -12,8 +12,8 @@ import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 
-/** 草图目录（相对工作区，与 `.omniharness/sessions` 同约定）。 */
-const SKETCH_DIR = '.omniharness/sketches';
+/** 草图目录（相对工作区，与 `.attestkern/sessions` 同约定）。 */
+const SKETCH_DIR = '.attestkern/sketches';
 
 /** 受支持的草图格式 → 文件扩展名（白名单；白名单外一律拒绝，不猜）。 */
 const FORMAT_EXTENSIONS: Readonly<Record<string, string>> = {
@@ -30,7 +30,7 @@ const MAX_SLUG_LENGTH = 48;
  *
  * 为什么是「落文件」而不是「只在对话里贴代码」：草图是**可回看的中间产物**——
  * 后续回合、下个会话、甚至另一个协作者都要能翻到它；只在消息流里贴一遍，
- * 关掉页面就散失了。落在 `.omniharness/sketches/` 下也保证它不污染用户源码树。
+ * 关掉页面就散失了。落在 `.attestkern/sketches/` 下也保证它不污染用户源码树。
  *
  * 安全边界（fail-closed）：
  *  - 路径恒由本类拼出（目录 + 时间戳 + slug + 白名单扩展名），**不接受模型传路径**，

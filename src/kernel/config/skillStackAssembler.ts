@@ -1,4 +1,4 @@
-import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import { SkillMdDiscovery } from '../skill/skillMdDiscovery.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import type { SkillStack } from "./skillStackAssembler/skillStack.ts";
@@ -16,7 +16,7 @@ export class SkillStackAssembler {
    * @param partial 未解析的运行配置。
    * @returns 技能栈切片（技能注册表恒存在）。
    */
-  public static assembleSkillStack(partial: OmniHarnessConfig): SkillStack {
+  public static assembleSkillStack(partial: AttestConfig): SkillStack {
     // 受种技能注册表：从配置技能池构造（空池亦安全）。
     const skillRegistry = new SkillRegistry();
     const seen = new Set<string>();

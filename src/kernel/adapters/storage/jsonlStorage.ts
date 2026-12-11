@@ -13,7 +13,7 @@ import { SessionFileCodec } from '../../util/sessionFileCodec.ts';
 import { SessionSummaryBuilder } from '../../util/sessionSummaryBuilder.ts';
 import { SessionSummarySidecar } from '../../util/sessionSummarySidecar.ts';
 import { SessionAttachmentSpiller } from './sessionAttachmentSpiller.ts';
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** JSONL 文件存储适配器：每个会话一个 .jsonl 文件（可观测、可回放）。 */
 export class JsonlStorage implements StoragePort {
@@ -109,7 +109,7 @@ export class JsonlStorage implements StoragePort {
       content = await readFile(file, 'utf8');
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw new OmniError(ErrorCode.INTERNAL_ERROR, '会话存档不可读取', { cause: err });
+        throw new AttestError(ErrorCode.INTERNAL_ERROR, '会话存档不可读取', { cause: err });
       }
       return [];
     }
@@ -123,7 +123,7 @@ export class JsonlStorage implements StoragePort {
     fromCount: number,
   ): Promise<void> {
     if (!Number.isSafeInteger(fromCount) || fromCount < 0 || events.length < fromCount) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'JSONL 追加的前缀条数无效');
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'JSONL 追加的前缀条数无效');
     }
     const tail = events.slice(fromCount);
     const text = tail.length === 0 ? '' : await this.serialize(sessionId, tail);
@@ -140,7 +140,7 @@ export class JsonlStorage implements StoragePort {
           // 平台/竞态边界，单测无法稳定构造，故在此显式标注为不可覆盖的完整性兜底。
           /* v8 ignore next 3 */
           if (result.bytesWritten !== Buffer.byteLength(text, 'utf8')) {
-            throw new OmniError(ErrorCode.STORAGE_CORRUPT, 'JSONL 事件未完整写入');
+            throw new AttestError(ErrorCode.STORAGE_CORRUPT, 'JSONL 事件未完整写入');
           }
           await handle.datasync();
         }
@@ -181,7 +181,7 @@ export class JsonlStorage implements StoragePort {
         if (existing.length === count && existing.at(-1)?.id === tailId) return;
       }
     }
-    throw new OmniError(ErrorCode.INTERNAL_ERROR, 'JSONL 追加前缀与已保存会话不符');
+    throw new AttestError(ErrorCode.INTERNAL_ERROR, 'JSONL 追加前缀与已保存会话不符');
   }
 
   private remember(sessionId: string, info: Stats, events: readonly SessionEvent[]): void {
@@ -240,11 +240,11 @@ export class JsonlStorage implements StoragePort {
       }
       try {
         const event: unknown = JSON.parse(line);
-        if (!SessionEventValidator.isEvent(event)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, '无效的会话事件');
+        if (!SessionEventValidator.isEvent(event)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, '无效的会话事件');
         events.push(event);
       } catch (err) {
         // fail-closed：任一行损坏即拒绝整份历史（绝不把缺了一段的历史当完整历史续跑）。
-        throw new OmniError(ErrorCode.STORAGE_CORRUPT, 'JSONL 包含损坏事件', { cause: err });
+        throw new AttestError(ErrorCode.STORAGE_CORRUPT, 'JSONL 包含损坏事件', { cause: err });
       }
     }
     SessionEventValidator.assertSequence(events);

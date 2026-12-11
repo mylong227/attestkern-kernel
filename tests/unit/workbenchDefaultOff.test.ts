@@ -1,5 +1,5 @@
 /**
- * 工作台缺省关闭：`OmniKernel.create()` 作为库不应默认监听端口。
+ * 工作台缺省关闭：`AttestKernel.create()` 作为库不应默认监听端口。
  * 需要 UI/服务端时显式 `workbench: true`（见 embedOneCall 契约）。
  */
 import assert from 'node:assert/strict';
@@ -9,10 +9,10 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../src/embed.ts';
-import { AutoApproval, MemoryStorage, MockModel, OmniKernel, PassthroughSandbox } from '../../src/index.ts';
+import { AutoApproval, MemoryStorage, MockModel, AttestKernel, PassthroughSandbox } from '../../src/index.ts';
 test('缺省不启动工作台（opt-in）', async () => {
-  const kernel = await OmniKernel.create({
-    workspaceRoot: await mkdtemp(join(tmpdir(), 'omni-wb-off-')),
+  const kernel = await AttestKernel.create({
+    workspaceRoot: await mkdtemp(join(tmpdir(), 'attestkern-wb-off-')),
     model: new MockModel(),
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),

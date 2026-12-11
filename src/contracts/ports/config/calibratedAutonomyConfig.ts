@@ -1,5 +1,5 @@
 /**
- * 校准自主性配置段（M45）——`omniharness.json` / `OmniHarnessConfig.calibratedAutonomy`。
+ * 校准自主性配置段（M45）——`attestkern.json` / `AttestConfig.calibratedAutonomy`。
  *
  * 缺省 `enabled:false`（放权是风险面，显式开启）；开启后审批端口包一层
  * 共形风险控制装饰器（`kernel/core/loop/stepCalibratedApproval`），对校准充分且

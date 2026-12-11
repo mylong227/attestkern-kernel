@@ -1,5 +1,5 @@
 /**
- * wave8 / cov-ab 清扫 · 审批与遥测长尾一批（全部注入桩，临时目录 `omni-cov-ab-`）：
+ * wave8 / cov-ab 清扫 · 审批与遥测长尾一批（全部注入桩，临时目录 `attestkern-cov-ab-`）：
  *
  * - `CachedApproval`：同键二次写入走「先删后插」以维持 LRU 顺序；
  * - `GuardianApproval`：LLM 输出无文本时 fail-closed 判 deny；
@@ -26,7 +26,7 @@ import type { ModelPort } from '../../../../src/contracts/ports/model/model.ts';
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-ab-approval-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-ab-approval-'));
   tempDirs.push(dir);
   return dir;
 };

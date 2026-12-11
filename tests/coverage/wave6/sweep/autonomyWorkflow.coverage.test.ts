@@ -31,7 +31,7 @@ const roots: string[] = [];
 
 /** 新建独立临时根。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-w-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-w-'));
   roots.push(root);
   return root;
 };
@@ -167,12 +167,12 @@ test('WorkflowWriteSnapshot：空写集快照 restore 为 0；读取失败路径
   assert.equal(existsSync(join(root, 'not-there.txt')), false);
 });
 
-test('WorkflowRunLock：非法 runId 拒绝；路径在 .omniharness/graph-runs 下', () => {
+test('WorkflowRunLock：非法 runId 拒绝；路径在 .attestkern/graph-runs 下', () => {
   const root = rootOf();
   const lock = new WorkflowRunLock(root);
   assert.throws(() => lock.pathOf('a/b'), /runId 非法/u);
   assert.throws(() => lock.pathOf('a'.repeat(81)), /runId 非法/u);
-  assert.match(lock.pathOf('run-1'), /\.omniharness[/\\]graph-runs[/\\]run-1\.lock$/u);
+  assert.match(lock.pathOf('run-1'), /\.attestkern[/\\]graph-runs[/\\]run-1\.lock$/u);
 });
 
 test('WorkflowRunLock：acquire / isHeld / release 完整生命周期，二次获取被拒', () => {
@@ -194,7 +194,7 @@ test('WorkflowRunLock：同主机死 PID 的锁可被接管；非本人锁 relea
   const root = rootOf();
   const lock = new WorkflowRunLock(root);
   const path = lock.pathOf('dead-run');
-  mkdirSync(join(root, '.omniharness', 'graph-runs'), { recursive: true });
+  mkdirSync(join(root, '.attestkern', 'graph-runs'), { recursive: true });
   writeFileSync(
     path,
     JSON.stringify({ pid: 999_999, host: hostname(), at: new Date().toISOString(), runId: 'dead-run' }),
@@ -215,7 +215,7 @@ test('WorkflowRunLock：半截锁在 5s 宽限内拒绝、超过宽限可接管'
   const root = rootOf();
   const lock = new WorkflowRunLock(root);
   const path = lock.pathOf('half');
-  mkdirSync(join(root, '.omniharness', 'graph-runs'), { recursive: true });
+  mkdirSync(join(root, '.attestkern', 'graph-runs'), { recursive: true });
   writeFileSync(path, '{半截');
   assert.equal(lock.isHeld('half'), true, '宽限内按「可能仍被占用」处理');
   assert.throws(() => lock.acquire('half'), /正被另一进程续跑/u, '宽限内不可接管');
@@ -232,7 +232,7 @@ test('WorkflowRunLock：跨主机锁不按 PID 判死（只能用 6h 年龄上�
   const root = rootOf();
   const lock = new WorkflowRunLock(root);
   const path = lock.pathOf('remote');
-  mkdirSync(join(root, '.omniharness', 'graph-runs'), { recursive: true });
+  mkdirSync(join(root, '.attestkern', 'graph-runs'), { recursive: true });
   writeFileSync(
     path,
     JSON.stringify({ pid: 1, host: 'some-other-host', at: new Date().toISOString(), runId: 'remote' }),
@@ -245,7 +245,7 @@ test('WorkflowRunLock：超过 6 小时的锁按年龄接管（不依赖 PID 探
   const root = rootOf();
   const lock = new WorkflowRunLock(root);
   const path = lock.pathOf('old');
-  mkdirSync(join(root, '.omniharness', 'graph-runs'), { recursive: true });
+  mkdirSync(join(root, '.attestkern', 'graph-runs'), { recursive: true });
   writeFileSync(
     path,
     JSON.stringify({ pid: process.pid, host: hostname(), at: new Date(0).toISOString(), runId: 'old' }),
@@ -254,7 +254,7 @@ test('WorkflowRunLock：超过 6 小时的锁按年龄接管（不依赖 PID 探
   utimesSync(path, old, old);
   const taken = lock.acquire('old');
   assert.equal(taken.pid, process.pid);
-  assert.deepEqual(readdirSync(join(root, '.omniharness', 'graph-runs')), ['old.lock']);
+  assert.deepEqual(readdirSync(join(root, '.attestkern', 'graph-runs')), ['old.lock']);
 });
 
 test('WorkflowIsolatedRun：persist 显式 fail-closed；非隔离路径把主仓根透传给运行体', async () => {

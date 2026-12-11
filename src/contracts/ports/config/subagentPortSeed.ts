@@ -22,7 +22,7 @@ export type SubagentPortSeed = Omit<SubagentPortsShape, 'tools'> & {
   /** 自主目标循环默认最大迭代次数（#S30，供 run_goal 工具读取）。 */
   readonly goalMaxIterations: number;
   /**
-   * 运维限制段（`omniharness.json` 的 `limits`，2026-10-30 数据化）。
+   * 运维限制段（`attestkern.json` 的 `limits`，2026-10-30 数据化）。
    *
    * 工具级可配限额（如 `web_fetch` 的缺省超时/字节上限）随种子交给工具装配层：
    * 配置 → 种子 → 工具，避免每个工具各自 import 配置模块（那会形成 config ↔ adapters 环）。

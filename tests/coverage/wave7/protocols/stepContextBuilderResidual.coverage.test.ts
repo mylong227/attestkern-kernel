@@ -54,8 +54,8 @@ test('StepContextBuilder：工具目录不可查时保留已发现工具（能�
 });
 
 test('StepContextBuilder：monotonic 模式遇到无真实意图的回合保持稳定集不变', () => {
-  const previous = process.env['OMNI_TOOL_EXPOSURE'];
-  process.env['OMNI_TOOL_EXPOSURE'] = 'monotonic';
+  const previous = process.env['ATTESTKERN_TOOL_EXPOSURE'];
+  process.env['ATTESTKERN_TOOL_EXPOSURE'] = 'monotonic';
   try {
     const tools = {
       name: 'monotonic-tools',
@@ -65,8 +65,8 @@ test('StepContextBuilder：monotonic 模式遇到无真实意图的回合保持�
     const builder = new StepContextBuilder(depsOf(tools));
     assert.deepEqual(builder.effectiveTools().map((tool) => tool.name), ['direct_tool']);
   } finally {
-    if (previous === undefined) delete process.env['OMNI_TOOL_EXPOSURE'];
-    else process.env['OMNI_TOOL_EXPOSURE'] = previous;
+    if (previous === undefined) delete process.env['ATTESTKERN_TOOL_EXPOSURE'];
+    else process.env['ATTESTKERN_TOOL_EXPOSURE'] = previous;
   }
 });
 

@@ -13,7 +13,7 @@ export interface LandlockProbeReport {
   readonly securityFsPath: string;
   /** 该路径是否可读（= Landlock LSM 已启用）。 */
   readonly securityFsReadable: boolean;
-  /** `OMNI_LANDLOCK_HELPER` 解析结果；未配置为 null。 */
+  /** `ATTESTKERN_LANDLOCK_HELPER` 解析结果；未配置为 null。 */
   readonly helperPath: string | null;
   /** helper 是否可执行。 */
   readonly helperExecutable: boolean;

@@ -19,7 +19,7 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { SteeringQueue } from '../../src/kernel/core/steering/steeringQueue.ts';
 import { ContextCacheReadoutLedger } from '../../src/kernel/observability/contextCacheReadoutLedger.ts';
 import { BudgetExceededError } from '../../src/contracts/errors/budgetExceededError.ts';
-import type { OmniHarnessRuntime } from '../../src/contracts/ports/composition/omniHarnessRuntime.ts';
+import type { AttestRuntime } from '../../src/contracts/ports/composition/attestRuntime.ts';
 import type {
   ModelContextSnapshot,
   ModelUsage,
@@ -142,7 +142,7 @@ test('m88-cache-readout-per-step: 失败回合已完成步骤的读数保留（�
 test('m88-cache-readout-per-step: recordCacheReadouts 批量冲账——Σ 覆盖全部读数', () => {
   const ledger = new ContextCacheReadoutLedger();
   const finalizer = new AgentTurnFinalizer({
-    runtime: { contextCacheReadout: ledger, config: {} } as unknown as OmniHarnessRuntime,
+    runtime: { contextCacheReadout: ledger, config: {} } as unknown as AttestRuntime,
     longHorizon: undefined as unknown as never,
     sessions: undefined as unknown as never,
     steering: new SteeringQueue(),

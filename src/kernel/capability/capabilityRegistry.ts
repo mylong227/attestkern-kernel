@@ -39,7 +39,7 @@ import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import type { SkillRetrieveHit } from '../skill/skillRetriever.ts';
 import type { CapabilityRegistryOptions } from "./capabilityRegistry/capabilityRegistryOptions.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { CapabilityRegistryOptions } from "./capabilityRegistry/capabilityRegistryOptions.ts";
 
 /** 统一资产注册表：`SkillPort` 超集 + 资产实例与治理面。 */
@@ -173,11 +173,11 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
     const schema = this.schemas.schemaOf(record.schemaKind);
     const verdict = schema.validate(record.asset);
     if (!verdict.ok) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `资产校验不通过（${String(record.schemaKind)}）：${String(verdict.reason)}`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `资产校验不通过（${String(record.schemaKind)}）：${String(verdict.reason)}`);
     }
     const name = CapabilityRegistry.nameOf(record.asset);
     if (this.records.has(name)) {
-      throw new OmniError(ErrorCode.CONFLICT, `资产重复入册: ${String(name)}`);
+      throw new AttestError(ErrorCode.CONFLICT, `资产重复入册: ${String(name)}`);
     }
     if (record.schemaKind === 'skill' && this.skills.get(name) === undefined) {
       this.skills.register(record.asset as Skill);
@@ -234,11 +234,11 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
   public setGovernance(name: string, patch: GovernancePatch): CapabilityRecord {
     const current = this.recordOf(name);
     if (current === undefined) {
-      throw new OmniError(ErrorCode.NOT_FOUND, `资产不存在: ${String(name)}`);
+      throw new AttestError(ErrorCode.NOT_FOUND, `资产不存在: ${String(name)}`);
     }
     const next = CapabilityRegistry.applyPatch(current, patch);
     if (this.ledger === undefined) {
-      throw new OmniError(ErrorCode.PERMISSION_DENIED, `治理变更被拒（无台账不生效）: ${String(name)}`);
+      throw new AttestError(ErrorCode.PERMISSION_DENIED, `治理变更被拒（无台账不生效）: ${String(name)}`);
     }
     const seq = this.ledger.append({
       name,
@@ -302,7 +302,7 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
   ): T {
     if (requested === undefined) return current;
     if (order.indexOf(requested) < order.indexOf(current)) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `${String(label)}只可收紧不可放宽：${String(current)} → ${String(requested)}`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `${String(label)}只可收紧不可放宽：${String(current)} → ${String(requested)}`);
     }
     return requested;
   }
@@ -315,7 +315,7 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
   private static nameOf(asset: unknown): string {
     const name = (asset as { readonly name?: unknown }).name;
     if (typeof name !== 'string' || name === '') {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产缺少可用名称（name 必须是非空字符串）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `资产缺少可用名称（name 必须是非空字符串）`);
     }
     return name;
   }

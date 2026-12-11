@@ -6,7 +6,7 @@
  * - `DiskCachedEmbeddingAdapter`：内层返回短数组（缺向量槽位）时的补零与统计口径。
  * - `CryptoVault`：未显式给 envVar 时走默认环境变量名；无文件回退时的进程内临时密钥。
  *
- * 临时目录前缀 `omni-cov-aa-`。
+ * 临时目录前缀 `attestkern-cov-aa-`。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -22,7 +22,7 @@ import type { Embedding, EmbeddingPort } from '../../../../src/contracts/ports/m
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-aa-adapters-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-aa-adapters-'));
 });
 
 afterEach(() => {
@@ -122,9 +122,9 @@ test('SharpImageResizer：工厂可用但解码失败 ⇒ resize 返回 undefine
   assert.equal(outcome, undefined);
 });
 
-test('CryptoVault：不传 envVar ⇒ 走缺省 OMNIHARNESS_VAULT_KEY，无密钥源时用进程内临时密钥', async () => {
-  const previous = process.env.OMNIHARNESS_VAULT_KEY;
-  delete process.env.OMNIHARNESS_VAULT_KEY;
+test('CryptoVault：不传 envVar ⇒ 走缺省 ATTESTKERN_VAULT_KEY，无密钥源时用进程内临时密钥', async () => {
+  const previous = process.env.ATTESTKERN_VAULT_KEY;
+  delete process.env.ATTESTKERN_VAULT_KEY;
   try {
     const vault = new CryptoVault({ kv: new MemoryKv() });
     await vault.setSecret('token', 's3cret');
@@ -135,16 +135,16 @@ test('CryptoVault：不传 envVar ⇒ 走缺省 OMNIHARNESS_VAULT_KEY，无密�
     assert.equal(await vault.deleteSecret('token'), false);
     await vault.close();
   } finally {
-    if (previous !== undefined) process.env.OMNIHARNESS_VAULT_KEY = previous;
+    if (previous !== undefined) process.env.ATTESTKERN_VAULT_KEY = previous;
   }
 });
 
 test('CryptoVault：密钥文件缺失时自动生成并可在新实例复用（跨实例解密）', async () => {
   const keyFile = join(root, 'vault.key');
   const kv = new MemoryKv();
-  const writer = new CryptoVault({ kv, keyFile, envVar: 'OMNI_COV_AA_VAULT_MISSING' });
+  const writer = new CryptoVault({ kv, keyFile, envVar: 'ATTESTKERN_COV_AA_VAULT_MISSING' });
   await writer.setSecret('k', 'v');
-  const reader = new CryptoVault({ kv, keyFile, envVar: 'OMNI_COV_AA_VAULT_MISSING' });
+  const reader = new CryptoVault({ kv, keyFile, envVar: 'ATTESTKERN_COV_AA_VAULT_MISSING' });
   assert.equal(await reader.getSecret('k'), 'v');
   await reader.close();
 });

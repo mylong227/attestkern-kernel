@@ -2,20 +2,20 @@ export type { HttpAuthorizationRequest } from './ports/security/httpAuthorizatio
 export type { HttpOperation } from './ports/security/httpOperation.ts';
 export type { HttpOperationAuthorizer } from './ports/security/httpOperationAuthorizer.ts';
 /**
- * 稳定契约桶（`@omniharness/kernel/contracts`）。
+ * 稳定契约桶（`@attestkern/kernel/contracts`）。
  *
  * 本桶把常用 contracts 归到一个稳定语义入口：
  *
  *  - 只导出 `contracts` 层的类型 / 端口 / 错误常量，零实现（与 `contracts` 纯度一致）；
  *  - 不替代 `src/index.ts` 的 60 符号顶层承诺。
  */
-export * from './errors/omniError.ts';
+export * from './errors/attestError.ts';
 
 export * from './ports/asset.ts';
 export * from './ports/capability.ts';
-export * from './ports/composition/omniHarnessRuntime.ts';
+export * from './ports/composition/attestRuntime.ts';
 export * from './ports/config/fileConfig.ts';
-export * from './ports/config/omniHarnessConfig.ts';
+export * from './ports/config/attestConfig.ts';
 export * from './ports/config/rbacConfig.ts';
 export * from './ports/config/resolvedConfig.ts';
 export * from './ports/config/runtimeLimits.ts';

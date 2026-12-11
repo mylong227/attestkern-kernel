@@ -570,7 +570,7 @@ test('BrowserRequestGuard：Playwright route 不可用 / 拒绝 / 放行', async
 // ------------------------------ BrowserAvailability ------------------------------
 
 test('BrowserAvailability：有浏览器 / 无浏览器（含候选清单截断）', async () => {
-  assert.equal(BrowserAvailability.ENDPOINT_ENV, 'OMNI_CDP_ENDPOINT');
+  assert.equal(BrowserAvailability.ENDPOINT_ENV, 'ATTESTKERN_CDP_ENDPOINT');
   const found = await BrowserAvailability.probe({
     env: {},
     locate: (): ChromeLookup => ({ executable: '/opt/chrome', searched: ['/opt/chrome'] }),
@@ -611,7 +611,7 @@ test('BrowserAvailability：外部端点探测成功 / 各类失败归类', asyn
   assert.match(ok.reason, /外部 CDP 端点可用/u);
 
   const fromEnv = await BrowserAvailability.probe({
-    env: { OMNI_CDP_ENDPOINT: 'http://127.0.0.1:9222' },
+    env: { ATTESTKERN_CDP_ENDPOINT: 'http://127.0.0.1:9222' },
     locate: lookup,
     probeEndpoint: async () => undefined,
   });
@@ -686,7 +686,7 @@ test('ChromeLocator：候选顺序 / 去重 / 平台已知路径 / PATH 扫描',
   const win = ChromeLocator.candidates({
     explicit: ' C:/explicit/chrome.exe ',
     env: {
-      OMNI_CHROME_PATH: 'C:/env/chrome.exe',
+      ATTESTKERN_CHROME_PATH: 'C:/env/chrome.exe',
       CHROME_PATH: 'C:/env2/chrome.exe',
       LOCALAPPDATA: 'C:/Users/u/AppData/Local',
       PROGRAMFILES: 'C:/PF',
@@ -988,7 +988,7 @@ test('BrowserSession：缺图数据 / 标题失败 / 加载事件缺席时超时
 
 // ------------------------------ ChromeProcess ------------------------------
 
-test('ChromeProcess：启动失败（提前退出）后回收，kill 幂等', async () => {  const userDataDir = mkdtempSync(join(tmpdir(), 'omni-cov-a-'));
+test('ChromeProcess：启动失败（提前退出）后回收，kill 幂等', async () => {  const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-cov-a-'));
   try {
     const chrome = new ChromeProcess({
       executable: process.execPath,

@@ -15,8 +15,8 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 import type { WorkflowRunHeader } from "./workflowRunLog/workflowRunHeader.ts";
 import { WorkflowSpecError } from './workflowSpecError.ts';
 
-/** 运行日志目录（位于工作区 `.omniharness` 下，与图定义目录同级）。 */
-const RUN_DIR = '.omniharness/graph-runs';
+/** 运行日志目录（位于工作区 `.attestkern` 下，与图定义目录同级）。 */
+const RUN_DIR = '.attestkern/graph-runs';
 
 /** 单个运行日志的体积上限：超此大小拒绝整文件读入（fail-closed，避免病态文件 OOM）。 */
 const MAX_RUN_BYTES = 8 * 1024 * 1024;
@@ -35,7 +35,7 @@ import type { WorkflowRunReplay } from "./workflowRunLog/workflowRunReplay.ts";
 
 /**
  * @beta
- * 工作流**运行状态日志**（append-only JSONL）：`<workspace>/.omniharness/graph-runs/<runId>.jsonl`。
+ * 工作流**运行状态日志**（append-only JSONL）：`<workspace>/.attestkern/graph-runs/<runId>.jsonl`。
  *
  * ## 为什么是「追加日志」而不是 LangGraph 式全量快照
  *

@@ -24,7 +24,7 @@ import { ContextEngine } from '../../src/kernel/context/contextEngine.ts';
 
 /** 最小语料工作区（3 文件，覆盖索引建立 + 内容变更）。 */
 const buildRoot = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-ttl-sentinel-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-ttl-sentinel-'));
   for (const [rel, text] of Object.entries({
     'src/alpha.ts': 'export const ALPHA = "alpha-answer";',
     'src/beta.ts': 'export const BETA = "beta-answer";',

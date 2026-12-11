@@ -11,7 +11,7 @@ import { CalibratedAutonomyConfigValidator } from '../../src/kernel/config/calib
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../src/contracts/ports/runtime/approval.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
-import type { OmniHarnessConfig } from '../../src/contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 
 /** 可编程内层审批端口（记录调用次数与返回值）。 */
 class StubApproval implements ApprovalPort {
@@ -134,11 +134,11 @@ test('组合根接线：enabled ⇒ ResolvedConfig 携带校准放行端口；�
     approvals: new StubApproval('allow'),
     sandbox: { name: 'stub', check: async () => ({ allowed: true }) },
     calibratedAutonomy: { enabled: true },
-  } as unknown as OmniHarnessConfig);
+  } as unknown as AttestConfig);
   assert.ok(enabled.calibratedApproval !== undefined, 'enabled ⇒ 装饰器装配');
   assert.match(enabled.approvals.name, /conformal/u, '审批链路挂上放行层');
   assert.equal(
-    ConfigFactory.build({ workspaceRoot: process.cwd(), model: 'mock' } as unknown as OmniHarnessConfig)
+    ConfigFactory.build({ workspaceRoot: process.cwd(), model: 'mock' } as unknown as AttestConfig)
       .calibratedApproval,
     undefined,
     '缺省 off 不装配',

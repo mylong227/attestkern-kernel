@@ -148,7 +148,7 @@ test('dryRun：默认 profile 在 OS 临时目录（工作区外），可显式�
   assert.deepEqual(sandbox.dryRun('/bin/ls', ['-la'], '/ws'), [
     'sandbox-exec',
     '-f',
-    join(tmpdir(), 'omni-seatbelt-', 'profile.sb'),
+    join(tmpdir(), 'attestkern-seatbelt-', 'profile.sb'),
     '/bin/ls',
     '-la',
   ]);
@@ -187,17 +187,17 @@ test('wrapCommand：每条命令独立 0600 profile，cleanup 成组删除且幂
   }
 });
 
-test('构造期清扫：删除 >1h 的 omni-seatbelt-* 目录，保留新鲜目录与非目录文件', () => {
+test('构造期清扫：删除 >1h 的 attestkern-seatbelt-* 目录，保留新鲜目录与非目录文件', () => {
   const root = tmpdir();
   const stamp = `${process.pid}-${Date.now()}`;
-  const stale = join(root, `omni-seatbelt-stale-${stamp}`);
-  const fresh = join(root, `omni-seatbelt-fresh-${stamp}`);
-  const prefixFile = join(root, `omni-seatbelt-file-${stamp}`);
-  const unrelated = join(root, `omni-cov-m-unrelated-${stamp}`);
+  const stale = join(root, `attestkern-seatbelt-stale-${stamp}`);
+  const fresh = join(root, `attestkern-seatbelt-fresh-${stamp}`);
+  const prefixFile = join(root, `attestkern-seatbelt-file-${stamp}`);
+  const unrelated = join(root, `attestkern-cov-m-unrelated-${stamp}`);
   mkdirSync(stale);
   mkdirSync(fresh);
   mkdirSync(unrelated);
-  workspaces.file(root, `omni-seatbelt-file-${stamp}`, 'x');
+  workspaces.file(root, `attestkern-seatbelt-file-${stamp}`, 'x');
   const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
   utimesSync(stale, old, old);
   try {

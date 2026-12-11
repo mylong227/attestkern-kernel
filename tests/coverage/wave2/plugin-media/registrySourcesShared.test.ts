@@ -2,7 +2,7 @@
  * Wave2 / plugin：`RegistrySourcesShared` 的远程源与本地源。
  *
  * 判据口径：`node:https.get` 换成假 request/response（EventEmitter + 可编排 data/end），
- * 响应上限通过 `OMNI_REGISTRY_MAX_RESPONSE_BYTES` 在 import 前压到 8 字节——
+ * 响应上限通过 `ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES` 在 import 前压到 8 字节——
  * **不发起任何真实网络请求**。
  */
 import assert from 'node:assert/strict';
@@ -22,11 +22,11 @@ vi.mock('node:https', async (importOriginal) => {
   };
 });
 
-process.env['OMNI_REGISTRY_MAX_RESPONSE_BYTES'] = '8';
+process.env['ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES'] = '8';
 const { RegistrySourcesShared } = await import(
   '../../../../src/kernel/plugin/registrySourcesShared.ts'
 );
-delete process.env['OMNI_REGISTRY_MAX_RESPONSE_BYTES'];
+delete process.env['ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES'];
 
 class FakeRequest extends EventEmitter {
   public destroyed = false;
@@ -82,7 +82,7 @@ const lastGetCall = (): GetCall => {
 const tempDirs: string[] = [];
 
 const tempRoot = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-e-registry-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-e-registry-'));
   tempDirs.push(dir);
   return dir;
 };

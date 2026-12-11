@@ -24,7 +24,7 @@
  *
  * - 这是**机制级**实现：判据证明数学性质与排序效果（确定性注入时钟），
  *   **不**外推为「生产增益」——增益测量需经 `tools/probes/recallHitrate` 在固定语料上
- *   对照（`OMNI_MEMORY_FORGETTING=1` vs 关），两关显著才允许默认开启（当前**默认关**）。
+ *   对照（`ATTESTKERN_MEMORY_FORGETTING=1` vs 关），两关显著才允许默认开启（当前**默认关**）。
  * - 未做： FSRS 的完整参数拟合（w 系数向量）、按难度分级的多级间隔、失败召回的稳定度回退。
  */
 import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory.ts';

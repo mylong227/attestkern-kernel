@@ -73,7 +73,7 @@ export declare class SandboxCanary {
   public constructor(options?: SandboxCanaryOptions);
   /** 探测平台与 docker 可用性。 */
   public static probeDocker(platform?: string): SandboxCanaryAvailability;
-  /** 探测 win32 + omni-cli 可用性。 */
+  /** 探测 win32 + attestkern-cli 可用性。 */
   public static probeWindowsNative(platform?: string): SandboxCanaryAvailability;
   /** 缺省宿主执行器。 */
   public static runHostCommand(
@@ -102,7 +102,7 @@ export declare class SandboxCanary {
   public static isQuoteEven(text: string, char: string): boolean;
   /** 判断 docker 是否真的启动了容器。 */
   public static containerRan(result: SandboxCanaryResult): boolean;
-  /** 判断 omni-cli 是否真的启动（9009/126/127 视为未启动）。 */
+  /** 判断 attestkern-cli 是否真的启动（9009/126/127 视为未启动）。 */
   public static windowsNativeRan(result: SandboxCanaryResult): boolean;
   /** POSIX 单引号转义。 */
   public escapePosixSingleQuote(value: string): string;

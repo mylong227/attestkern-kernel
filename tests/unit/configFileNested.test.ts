@@ -10,8 +10,8 @@ import { test } from 'vitest';
 import { ConfigFile } from '../../src/kernel/config/configFile.ts';
 
 test('ConfigFile：save 写嵌套段，load 展平回 FileConfig', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-config-nested-'));
-  const path = join(dir, 'omniharness.json');
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-config-nested-'));
+  const path = join(dir, 'attestkern.json');
   try {
     const file = new ConfigFile();
     file.save(path, { model: 'deepseek-flash', maxSteps: 12, approval: 'guardian' });
@@ -30,8 +30,8 @@ test('ConfigFile：save 写嵌套段，load 展平回 FileConfig', () => {
 });
 
 test('ConfigFile：旧扁平文件可读（迁移兼容）', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-config-flat-'));
-  const path = join(dir, 'omniharness.json');
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-config-flat-'));
+  const path = join(dir, 'attestkern.json');
   try {
     writeFileSync(path, JSON.stringify({ model: 'legacy', maxSteps: 2 }), 'utf8');
     const loaded = new ConfigFile().load(path);

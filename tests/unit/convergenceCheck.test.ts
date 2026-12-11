@@ -59,7 +59,7 @@ const load = async (): Promise<ConvergenceModule['ConvergenceCheck']> => {
 };
 
 test('活文档 UTF-8 字节数与检出的行尾格式无关', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'omni-convergence-docs-'));
+  const directory = mkdtempSync(join(tmpdir(), 'attestkern-convergence-docs-'));
   const docs = join(directory, 'docs');
   const markdown = '# 标题\n正文\n';
   try {

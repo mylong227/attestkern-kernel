@@ -1,7 +1,7 @@
 /**
  * wave7 / cov-x：上下文域残余分支（语料增量 / 索引缓存 / 外溢器 / 混合排序 / 遍历闸）。
  *
- * 语料一律建在 `omni-cov-x-` 临时目录；索引缓存用「注入缓存条目」制造
+ * 语料一律建在 `attestkern-cov-x-` 临时目录；索引缓存用「注入缓存条目」制造
  * 「内容签名过期但产物哈希一致」这一真实边界（reparsed === 0 的收敛路径）。
  */
 import assert from 'node:assert/strict';
@@ -22,9 +22,9 @@ import { CorpusWalker } from '../../../../src/kernel/context/corpusWalker.ts';
 import { HybridRanker } from '../../../../src/kernel/context/hybridRanker.ts';
 import { ToolResultSpiller } from '../../../../src/kernel/context/toolResultSpiller.ts';
 
-/** 建一个 `omni-cov-x-` 临时工作区并写入两个源文件。 */
+/** 建一个 `attestkern-cov-x-` 临时工作区并写入两个源文件。 */
 const workspaceOf = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-x-context-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-x-context-'));
   writeFileSync(join(dir, 'alpha.ts'), 'export const alpha = (value: number): number => value + 1;\n');
   writeFileSync(join(dir, 'beta.ts'), 'export const beta = (text: string): string => text.trim();\n');
   return dir;
@@ -207,7 +207,7 @@ test('HybridRanker：图信号开启但无符号 seed ⇒ 不加图路（空数�
 test('HybridRanker：第四路构建异常时 fail-closed 跳过（不崩主流程）', () => {
   const corpus = { symbols: [null] } as unknown as IndexedCorpus;
   const input = {
-    root: join(tmpdir(), 'omni-cov-x-hybrid'),
+    root: join(tmpdir(), 'attestkern-cov-x-hybrid'),
     corpus,
     knobs: {
       mergeSymbols: false,

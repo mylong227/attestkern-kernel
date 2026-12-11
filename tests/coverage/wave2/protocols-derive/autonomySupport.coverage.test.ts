@@ -116,7 +116,7 @@ describe('WorkflowGuard', () => {
 
 describe('WorkflowRunLock', () => {
   test('pathOf 校验；acquire/release/isHeld；同进程重复加锁拒绝', async () => {
-    const workspace = await workspaceOf('omni-cov-g-lock-');
+    const workspace = await workspaceOf('attestkern-cov-g-lock-');
     try {
       const lock = new WorkflowRunLock(workspace);
       assert.throws(() => lock.pathOf('../escape'), WorkflowSpecError);
@@ -137,13 +137,13 @@ describe('WorkflowRunLock', () => {
   });
 
   test('陈旧锁（持锁 PID 已死）可接管；非本人锁不越权删除', async () => {
-    const workspace = await workspaceOf('omni-cov-g-lock-stale-');
+    const workspace = await workspaceOf('attestkern-cov-g-lock-stale-');
     try {
       const lock = new WorkflowRunLock(workspace);
       const runId = 'run-stale';
       const path = lock.pathOf(runId);
       const stale = { pid: 999_999_999, host: hostname(), at: new Date().toISOString(), runId };
-      mkdirSync(join(workspace, '.omniharness', 'graph-runs'), { recursive: true });
+      mkdirSync(join(workspace, '.attestkern', 'graph-runs'), { recursive: true });
       await writeFile(path, `${JSON.stringify(stale)}\n`, 'utf8');
       const taken = lock.acquire(runId);
       assert.equal(taken.pid, process.pid);
@@ -165,7 +165,7 @@ describe('WorkflowRunLock', () => {
 
 describe('WorkflowRunLog', () => {
   test('create/append/read 折叠：done 产出、重跑作废旧终态、中断标记', async () => {
-    const workspace = await workspaceOf('omni-cov-g-runlog-');
+    const workspace = await workspaceOf('attestkern-cov-g-runlog-');
     try {
       const log = new WorkflowRunLog(workspace);
       const def: WorkflowDef = {
@@ -200,12 +200,12 @@ describe('WorkflowRunLog', () => {
   });
 
   test('read：缺 run.start / 中间行损坏 / 末行损坏容忍 / specHash 自校验失败', async () => {
-    const workspace = await workspaceOf('omni-cov-g-runlog-bad-');
+    const workspace = await workspaceOf('attestkern-cov-g-runlog-bad-');
     try {
       const log = new WorkflowRunLog(workspace);
       const runId = 'run-bad';
       const path = log.pathOf(runId);
-      mkdirSync(join(workspace, '.omniharness', 'graph-runs'), { recursive: true });
+      mkdirSync(join(workspace, '.attestkern', 'graph-runs'), { recursive: true });
       const def: WorkflowDef = { name: 'bad', steps: [{ id: 'a', prompt: 'A' }] };
       const header = { t: 'run.start', runId, specHash: WorkflowRunLog.hashSpec(def), maxConcurrency: 1, at: 'x', spec: def };
       await writeFile(path, `${JSON.stringify({ t: 'step.end', id: 'a', status: 'done', attempt: 1, steps: 0, durationMs: 0, at: 'x' })}\n`, 'utf8');
@@ -233,7 +233,7 @@ describe('WorkflowRunLog', () => {
 
 describe('WorkflowIsolation / WorkflowIsolatedRun', () => {
   test('隔离运行：成功提交回主仓、失败丢弃、门禁拒绝即丢弃', async () => {
-    const repo = await workspaceOf('omni-cov-g-iso-');
+    const repo = await workspaceOf('attestkern-cov-g-iso-');
     try {
       initGitRepo(repo);
       commitFile(repo, 'base.txt', 'base');
@@ -280,7 +280,7 @@ describe('WorkflowIsolation / WorkflowIsolatedRun', () => {
   });
 
   test('runWorkflow：persist 显式拒绝；非 git 工作区 fail-closed', async () => {
-    const workspace = await workspaceOf('omni-cov-g-isowf-');
+    const workspace = await workspaceOf('attestkern-cov-g-isowf-');
     try {
       const ports = { workspaceRoot: workspace, sandbox: new PassthroughSandbox() } as unknown as SubagentPortsShape;
       await assert.rejects(

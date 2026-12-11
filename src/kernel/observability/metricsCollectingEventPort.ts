@@ -28,10 +28,10 @@ export class MetricsCollectingEventPort implements EventPort {
    */
   public emit(event: SessionEvent): void {
     this.options.inner.emit(event);
-    this.options.exporter.record('omniharness.events', 1, { type: event.type });
+    this.options.exporter.record('attestkern.events', 1, { type: event.type });
     if (event.type === 'tool_call') {
       const name = (event.payload as { name?: string }).name ?? 'unknown';
-      this.options.exporter.record('omniharness.tool.calls', 1, { tool: name });
+      this.options.exporter.record('attestkern.tool.calls', 1, { tool: name });
     }
     if (event.type === 'tool_result') {
       const payload = event.payload as {
@@ -40,7 +40,7 @@ export class MetricsCollectingEventPort implements EventPort {
         errorCode?: string;
         exitCode?: number;
       };
-      // 2026-11-11 审计 P2：`omniharness.tool.errors` 只统计**工具健康失败**——策略拒绝
+      // 2026-11-11 审计 P2：`attestkern.tool.errors` 只统计**工具健康失败**——策略拒绝
       // （审批/沙箱/RBAC/计划）与「命令跑完但非零退出」都是预期结果（红测试、用户拒绝），
       // 按错误计入会让仪表盘在正常红测时系统性虚高。口径与监督健康信号同源（单一实现）。
       const failed = payload.ok !== true;
@@ -52,7 +52,7 @@ export class MetricsCollectingEventPort implements EventPort {
       if (failed && !policyDenial && !commandOutcome) {
         // 不把 callId 作为指标属性（2026-11-10 内存审计）：callId 每次调用都唯一，
         // 会让 counters 按调用次数无界增长；错误计数按全局聚合即可，工具维度由 tool.calls 提供。
-        this.options.exporter.record('omniharness.tool.errors', 1);
+        this.options.exporter.record('attestkern.tool.errors', 1);
       }
     }
     if (event.type === 'model') {
@@ -60,10 +60,10 @@ export class MetricsCollectingEventPort implements EventPort {
         event.payload as { usage?: { promptTokens?: number; completionTokens?: number } }
       ).usage;
       if (usage?.promptTokens !== undefined) {
-        this.options.exporter.record('omniharness.tokens.prompt', usage.promptTokens);
+        this.options.exporter.record('attestkern.tokens.prompt', usage.promptTokens);
       }
       if (usage?.completionTokens !== undefined) {
-        this.options.exporter.record('omniharness.tokens.completion', usage.completionTokens);
+        this.options.exporter.record('attestkern.tokens.completion', usage.completionTokens);
       }
     }
     this.sinceFlush += 1;

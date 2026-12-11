@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import type { TextCodec } from "../../../contracts/ports/memory/textCodec.ts";
 import { KernelEnv } from '../../config/kernelEnv.ts';
 import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { TextCodec } from "../../../contracts/ports/memory/textCodec.ts";
 
 /**
@@ -14,7 +14,7 @@ export type { TextCodec } from "../../../contracts/ports/memory/textCodec.ts";
  * 设计要点：
  * - 每条文本**独立加密**（随机 12 字节 iv），因此底层存储可逐行 append-only，
  *   加密不破坏 `FileLongTermMemory` 的崩溃安全不变量。
- * - 主密钥解析级联：环境变量 `OMNIHARNESS_MEMORY_KEY` → 密钥文件（首次使用自动生成并
+ * - 主密钥解析级联：环境变量 `ATTESTKERN_MEMORY_KEY` → 密钥文件（首次使用自动生成并
  *   0600 落盘）→ **无密钥源即 fail-closed 抛错**（2026-11-07 审计 P1-3：旧实现退回
  *   进程内随机密钥，重启后整库记忆静默不可解，等于无声蒸发）。
  * - 密码学原语复用 {@link AesGcmSealer}（scrypt 派生 + 旧 SHA-256 兼容解密）。
@@ -37,7 +37,7 @@ export class AesGcmTextCodec implements TextCodec {
    * @param options 编解码器选项（环境变量名与密钥文件路径，均有默认）。
    */
   public constructor(options?: { envVar?: string; keyFile?: string }) {
-    this.envVar = options?.envVar ?? 'OMNIHARNESS_MEMORY_KEY';
+    this.envVar = options?.envVar ?? 'ATTESTKERN_MEMORY_KEY';
     this.keyFile = options?.keyFile;
   }
 
@@ -70,7 +70,7 @@ export class AesGcmTextCodec implements TextCodec {
     }
     // fail-closed（2026-11-07 审计 P1-3）：没有持久密钥源时开加密，重启后所有行都解不开；
     // 旧实现静默用进程内随机密钥，等于「本次写入的记忆永久蒸发」。宁可启动失败。
-    throw new OmniError(ErrorCode.VERIFICATION_FAILED, 
+    throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
       `记忆加密已开启但没有密钥源：请设 ${String(this.envVar)} 或提供 keyFile（拒绝以进程内随机密钥静默丢失记忆）`,
     );
   }

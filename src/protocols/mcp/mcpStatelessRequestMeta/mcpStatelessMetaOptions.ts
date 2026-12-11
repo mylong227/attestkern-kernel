@@ -4,7 +4,7 @@ import { type McpTraceCarrier } from "../mcpTraceContext.ts";
 
 /** 每请求 `_meta` 所需的客户端声明。 */
 export interface McpStatelessMetaOptions {
-  /** 客户端名（缺省 `omniharness`）。 */
+  /** 客户端名（缺省 `attestkern`）。 */
   readonly clientName?: string | undefined;
   /** 客户端版本（缺省 `0.2.0`）。 */
   readonly clientVersion?: string | undefined;

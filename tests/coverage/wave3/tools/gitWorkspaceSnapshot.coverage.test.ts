@@ -1,7 +1,7 @@
 /**
  * 覆盖补测：`adapters/workspace/gitWorkspaceSnapshot.ts`（按 HEAD 差异的捕获/还原）。
  *
- * `execFile` 换成脚本化桩（**不跑 git**），文件系统用真实临时目录（前缀 `omni-cov-k-`）：
+ * `execFile` 换成脚本化桩（**不跑 git**），文件系统用真实临时目录（前缀 `attestkern-cov-k-`）：
  * 覆盖 porcelain 各状态（修改 / 删除 / 新增 / 重命名 / 复制）、HEAD 回退与缺失、
  * 非普通文件 / 单文件上限 / 总量预算 / 二进制 base64、restore 的写入 / 删除 / 跳过 /
  * 越界遏制，以及选项归一化与 git 失败 fail-closed。
@@ -71,7 +71,7 @@ const installGit = (fixture: GitFixture): void => {
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-k-git-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-k-git-'));
   roots.push(root);
   return root;
 };
@@ -231,11 +231,11 @@ test('restore：文本/base64 写回、content=null 删除、skipped 跳过', as
 
 test('restore：越界 relPath 被遏制（不写工作区外）', async () => {
   const root = await tempRoot();
-  const outside = resolve(root, '..', 'omni-cov-k-escape.txt');
+  const outside = resolve(root, '..', 'attestkern-cov-k-escape.txt');
   await rm(outside, { force: true });
   const snapshot: FileSnapshot = {
     root,
-    entries: [{ relPath: '../omni-cov-k-escape.txt', content: 'escaped' }],
+    entries: [{ relPath: '../attestkern-cov-k-escape.txt', content: 'escaped' }],
   };
   await new GitWorkspaceSnapshot().restore(root, snapshot);
   assert.equal(existsSync(outside), false, '快照可被篡改，restore 前必须遏制在 root 内');

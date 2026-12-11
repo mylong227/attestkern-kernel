@@ -34,7 +34,7 @@ export class MockModel implements ModelPort {
           {
             id: 'mock_call_1',
             name: TOOL_NAMES.shell,
-            arguments: { command: `echo OmniHarness运行中` },
+            arguments: { command: `echo AttestKernel运行中` },
           },
         ],
       };

@@ -3,7 +3,7 @@
  *
  * 本文件 **mock `node:fs`**：用受控的 `statfsSync` / `copyFileSync` 注入
  * 「statfs 不可用 / 空间不足 / 复制内容损坏」三种只在异常环境出现的分支；
- * 临时目录一律 `omni-cov-x-` 前缀，用例结束递归清理。
+ * 临时目录一律 `attestkern-cov-x-` 前缀，用例结束递归清理。
  */
 import assert from 'node:assert/strict';
 import {
@@ -52,8 +52,8 @@ vi.mock('node:fs', async (importOriginal) => {
   };
 });
 
-/** 建一个 `omni-cov-x-` 临时目录。 */
-const tempDirOf = (): string => mkdtempSync(join(tmpdir(), 'omni-cov-x-archive-'));
+/** 建一个 `attestkern-cov-x-` 临时目录。 */
+const tempDirOf = (): string => mkdtempSync(join(tmpdir(), 'attestkern-cov-x-archive-'));
 
 /** 首跳抛 EXDEV、后续走真实 rename 的注入实现。 */
 const crossDeviceRename = (src: string) => (from: string, to: string): void => {

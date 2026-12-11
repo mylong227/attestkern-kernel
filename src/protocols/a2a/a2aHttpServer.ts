@@ -1,7 +1,7 @@
 import http from 'node:http';
 import type { A2aAgentCard } from '../../contracts/ports/a2aAgentCard.ts';
 import type { A2aServerOptions } from '../../contracts/ports/a2aServerOptions.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { builtinDefaults, SafePort, ServerAuthGuard, Shape } from '../../kernel/protocolsSupport.ts';
 import { A2aProtocol } from './a2aProtocol.ts';
 import { A2aCardVerifier } from './a2aCardVerifier.ts';
@@ -31,7 +31,7 @@ export class A2aHttpServer {
     this.host = options.host ?? A2aHttpServer.defaults.host;
     this.maxBodyBytes = options.maxBodyBytes ?? A2aHttpServer.defaults.maxBodyBytes;
     const maxTasks = options.maxTasks ?? A2aHttpServer.defaults.maxTasks;
-    if (!Shape.isNonNegativeInt(maxTasks) || maxTasks === 0 || !Shape.isNonNegativeInt(this.maxBodyBytes) || this.maxBodyBytes === 0) throw new OmniError(ErrorCode.CONFIG_ERROR, 'A2A 容量必须为正整数');
+    if (!Shape.isNonNegativeInt(maxTasks) || maxTasks === 0 || !Shape.isNonNegativeInt(this.maxBodyBytes) || this.maxBodyBytes === 0) throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A 容量必须为正整数');
     ServerAuthGuard.assertBindSafe(this.host, options.token);
     this.guard = new ServerAuthGuard(options.token ?? '', [], ServerAuthGuard.bindHostAllowList(this.host));
     this.tasks = new A2aTaskService(options.agent, maxTasks);
@@ -39,29 +39,29 @@ export class A2aHttpServer {
 
   /** 实际 JSON-RPC 端点；未监听时拒绝返回虚构地址。 */
   public get url(): string {
-    if (this.endpoint === undefined) throw new OmniError(ErrorCode.NOT_READY, 'A2A 尚未监听');
+    if (this.endpoint === undefined) throw new AttestError(ErrorCode.NOT_READY, 'A2A 尚未监听');
     return this.endpoint;
   }
 
   /** @returns 已监听的端点；自定义卡片验签/端点复核失败会关闭监听。 */
   public async listen(): Promise<string> {
-    if (this.server !== undefined || this.closing !== undefined) throw new OmniError(ErrorCode.NOT_READY, 'A2A 服务不能重复启动');
+    if (this.server !== undefined || this.closing !== undefined) throw new AttestError(ErrorCode.NOT_READY, 'A2A 服务不能重复启动');
     const configured = this.options.port ?? A2aHttpServer.defaults.port;
-    if (!Shape.isNonNegativeInt(configured) || configured > 65535) throw new OmniError(ErrorCode.CONFIG_ERROR, 'A2A 端口非法');
+    if (!Shape.isNonNegativeInt(configured) || configured > 65535) throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A 端口非法');
     const port = configured === 0 ? await SafePort.acquire(this.host) : configured;
-    if (this.closing !== undefined) throw new OmniError(ErrorCode.NOT_READY, 'A2A 服务正在关闭');
+    if (this.closing !== undefined) throw new AttestError(ErrorCode.NOT_READY, 'A2A 服务正在关闭');
     const server = http.createServer((request, response) => { void this.handle(request, response).catch(() => response.destroy()); });
     server.requestTimeout = A2aHttpServer.defaults.requestTimeoutMs;
     this.server = server;
     try {
       this.listening = new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(port, this.host, () => { server.off('error', reject); resolve(); }); });
       await this.listening;
-      if (this.closing !== undefined) throw new OmniError(ErrorCode.NOT_READY, 'A2A 服务正在关闭');
+      if (this.closing !== undefined) throw new AttestError(ErrorCode.NOT_READY, 'A2A 服务正在关闭');
       const host = this.host.includes(':') ? `[${this.host}]` : this.host;
       this.endpoint = `http://${host}:${String(port)}/a2a`;
       this.card = this.options.card === undefined ? this.defaultCard() : await A2aCardVerifier.verify(this.options.card.value, this.options.card.trustedSpki);
-      if (!this.card.supportedInterfaces.some((entry) => entry.url === this.endpoint && entry.protocolBinding === 'JSONRPC')) throw new OmniError(ErrorCode.CONFIG_ERROR, 'A2A 卡片未声明实际 JSONRPC 端点');
-      if (this.card.capabilities['streaming'] === true || this.card.capabilities['pushNotifications'] === true || this.card.capabilities['extendedAgentCard'] === true) throw new OmniError(ErrorCode.CONFIG_ERROR, 'A2A 卡片不能声明本服务未提供的可选能力');
+      if (!this.card.supportedInterfaces.some((entry) => entry.url === this.endpoint && entry.protocolBinding === 'JSONRPC')) throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A 卡片未声明实际 JSONRPC 端点');
+      if (this.card.capabilities['streaming'] === true || this.card.capabilities['pushNotifications'] === true || this.card.capabilities['extendedAgentCard'] === true) throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A 卡片不能声明本服务未提供的可选能力');
       return this.url;
     } catch (error) {
       await this.close();
@@ -126,7 +126,7 @@ export class A2aHttpServer {
   }
 
   private defaultCard(): A2aAgentCard {
-    return { name: 'OmniKernel', description: '可审计的内核任务执行服务', version: '1.0',
+    return { name: 'AttestKernel', description: '可审计的内核任务执行服务', version: '1.0',
       supportedInterfaces: this.options.allowedTenants === undefined ? [{ url: this.url, protocolBinding: 'JSONRPC', protocolVersion: '1.0' }] : this.options.allowedTenants.map((tenant) => ({ url: this.url, protocolBinding: 'JSONRPC', protocolVersion: '1.0', tenant })),
       capabilities: { streaming: false, pushNotifications: false, extendedAgentCard: false },
       defaultInputModes: ['text/plain', 'application/json'], defaultOutputModes: ['text/plain'],
@@ -136,7 +136,7 @@ export class A2aHttpServer {
 
   private static defaultsOf(value: unknown): { host: string; port: number; maxBodyBytes: number; maxTasks: number; requestTimeoutMs: number } {
     const shape = Shape.objectOf({ host: Shape.isString, port: Shape.isNonNegativeInt, maxBodyBytes: Shape.isNonNegativeInt, maxTasks: Shape.isNonNegativeInt, requestTimeoutMs: Shape.isNonNegativeInt });
-    if (!shape(value)) throw new OmniError(ErrorCode.CONFIG_ERROR, 'A2A 默认值非法');
+    if (!shape(value)) throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A 默认值非法');
     return value;
   }
 }

@@ -38,12 +38,12 @@ import type { StoragePort } from '../../src/contracts/ports/memory/storage.ts';
 
 // 关掉 repo-map 注入：本文件只审计主循环控制流，不希望索引整个仓库（慢且与断言无关）。
 // node:test 每个测试文件独立进程，此处设置不会污染其它套件。
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
 /** 审计专用空工作区（避免 AGENTS.md / repo-map 等外部输入干扰控制流断言）。 */
-const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-audit-'));
+const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-audit-'));
 
-/** 构造 Agent（内存存储，模型可注入；`configExtra` 透传任意 OmniHarnessConfig 字段）。 */
+/** 构造 Agent（内存存储，模型可注入；`configExtra` 透传任意 AttestConfig 字段）。 */
 const buildAgent = async (
   storage: StoragePort,
   model: ModelPort,

@@ -36,7 +36,7 @@ const loadGate = async (): Promise<ExportsClosureLike> => {
 
 test('ExportsClosure.verify：通配 / 显式条目 / 缺失 dist 目标逐项报告', async () => {
   const gate = await loadGate();
-  const root = mkdtempSync(join(tmpdir(), 'omni-exports-closure-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-exports-closure-'));
   try {
     mkdirSync(join(root, 'dist'), { recursive: true });
     writeFileSync(join(root, 'dist', 'index.js'), 'export {};\n');

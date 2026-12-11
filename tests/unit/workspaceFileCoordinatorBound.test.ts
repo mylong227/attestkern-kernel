@@ -15,7 +15,7 @@ test('缓存根数量有上限；活跃实例不被淘汰', () => {
   try {
     const first = WorkspaceFileCoordinator.of(process.cwd());
     for (let i = 0; i < 100; i += 1) {
-      WorkspaceFileCoordinator.of(`C:/tmp/omni-coord-${String(i)}`);
+      WorkspaceFileCoordinator.of(`C:/tmp/attestkern-coord-${String(i)}`);
     }
     assert.ok(
       WorkspaceFileCoordinator.cachedRootCount() <= WorkspaceFileCoordinator.MAX_CACHED_ROOTS,

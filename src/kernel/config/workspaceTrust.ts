@@ -3,8 +3,8 @@
  *
  * ## 为什么需要
  *
- * 配置分层会合并**工作区输入**：项目级 `omniharness.json`、项目 `profiles/*.json`、
- * `.omniharness/bundle-patches/*.json`。这些层可以声明：
+ * 配置分层会合并**工作区输入**：项目级 `attestkern.json`、项目 `profiles/*.json`、
+ * `.attestkern/bundle-patches/*.json`。这些层可以声明：
  * - `mcpServers`：`serve` / `exec` 启动时直接 spawn 子进程；
  * - `approval` / `sandbox` / `escalation`：把审批与隔离降到最低；
  * - `baseUrl` / `providerKeys`：改变凭据去向；
@@ -374,7 +374,7 @@ export class WorkspaceTrust {
       files.add(resolve(file));
     }
     const hash = createHash('sha256');
-    hash.update('omniharness-workspace-trust-v1\0');
+    hash.update('attestkern-workspace-trust-v1\0');
     hash.update(WorkspaceTrustStore.normalize(options.workspace));
     for (const file of [...files].sort()) {
       hash.update('\0');

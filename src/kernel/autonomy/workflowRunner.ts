@@ -53,7 +53,7 @@ export type { WorkflowRunnerOptions } from "./workflowRunner/workflowRunnerOptio
 import type { WorkflowRunnerOptions } from "./workflowRunner/workflowRunnerOptions.ts";
 
 import type { RunContext } from "./workflowRunner/runContext.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * @beta
@@ -585,7 +585,7 @@ export class WorkflowRunner {
           ? await binding.execute(stepPrompt, controller.signal)
           : await this.defaultStep(step, stepPrompt, bridge, controller.signal);
         if (timedOut) {
-          throw new OmniError(ErrorCode.TIMEOUT, `步骤超时（${String(step.timeoutMs)}ms，已中止）`);
+          throw new AttestError(ErrorCode.TIMEOUT, `步骤超时（${String(step.timeoutMs)}ms，已中止）`);
         }
         return WorkflowStepResults.done(step, outcome, startedAt, this.options.onNodeUpdate);
       } catch (error) {

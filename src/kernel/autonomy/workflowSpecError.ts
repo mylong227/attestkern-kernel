@@ -1,5 +1,5 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { OmniError, ErrorCode } from '../../contracts/errors/omniError.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { ConcurrencyLimiter } from '../util/concurrency/concurrencyLimiter.ts';
 
 /**
@@ -9,7 +9,7 @@ import { ConcurrencyLimiter } from '../util/concurrency/concurrencyLimiter.ts';
  * 存在的意义：非法并发上限会让工作流的并发闸门**永不放行**（调用方永久挂起，
  * 无异常、无日志、无法收尾）。本错误把「挂死」换成「带可执行信息的立即拒绝」。
  */
-export class WorkflowSpecError extends OmniError {
+export class WorkflowSpecError extends AttestError {
   /**
    * @param message 面向调用方的可执行错误描述（应说明哪个字段非法、合法取值是什么）
    */

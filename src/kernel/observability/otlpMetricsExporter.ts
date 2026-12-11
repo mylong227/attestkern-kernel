@@ -37,13 +37,13 @@ export class OtlpMetricsExporter {
    */
   public constructor(options: OtlpMetricsExporterOptions) {
     this.endpoint = options.endpoint;
-    this.serviceName = options.serviceName ?? 'omniharness';
+    this.serviceName = options.serviceName ?? 'attestkern';
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
   /**
    * 累加一个计数。
-   * @param name 指标名（如 `omniharness.tool.calls`）。
+   * @param name 指标名（如 `attestkern.tool.calls`）。
    * @param value 增量（默认 1）。
    * @param attributes 属性（键值稳定；同一组合累加）。
    * @returns 无返回值。
@@ -102,7 +102,7 @@ export class OtlpMetricsExporter {
               resource: {
                 attributes: [{ key: 'service.name', value: { stringValue: this.serviceName } }],
               },
-              scopeMetrics: [{ scope: { name: 'omniharness' }, metrics }],
+              scopeMetrics: [{ scope: { name: 'attestkern' }, metrics }],
             },
           ],
         }),

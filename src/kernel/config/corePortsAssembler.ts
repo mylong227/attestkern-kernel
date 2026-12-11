@@ -17,7 +17,7 @@ import { ToolDiscovery } from '../search/toolDiscovery.ts';
 import { log } from '../util/logger.ts';
 import { ConfigError } from './configError.ts';
 
-import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
@@ -47,7 +47,7 @@ export class CorePortsAssembler {
    * @param partial 未解析的运行配置（用户注入优先，缺省落内置实现）。
    * @returns 端口切片 + 涡环包适配器（未启用时为 undefined）。
    */
-  public static assembleCorePorts(partial: OmniHarnessConfig): CorePortsAssembly {
+  public static assembleCorePorts(partial: AttestConfig): CorePortsAssembly {
     // 沙箱缺省 = **fail-closed 探测**（2026-11-04，盘点 BLOCKER：旧缺省 PolicySandbox 是
     // 危险命令黑名单——未列举的命令放行，不是 fail-closed；PLAN §7.1 方案 A）：
     //  1. 显式注入 sandbox ⇒ 原样（调用方自主）；
@@ -128,7 +128,7 @@ export class CorePortsAssembler {
         // #G3/G4 提权复核沙箱：**缺省不可提权**（2026-11-08 审计 P1）。
         // 旧实现缺省成 PolicySandbox（危险命令黑名单）——当基础沙箱是 RestrictedSandbox 时，
         // 「提权后」反而比基础更宽松，`escalation: auto` 只挡 5 个前缀，于是被 restricted
-        // 拒绝的 `curl http://… -o .omniharness/x.sh` 会被自动放行（fail-open）。
+        // 拒绝的 `curl http://… -o .attestkern/x.sh` 会被自动放行（fail-open）。
         // 现在缺省复用 ToolGate 的 FAIL_CLOSED_ELEVATED_SANDBOX（恒拒绝升级）：
         // 要真全权必须显式注入 elevatedSandbox（`--elevated-sandbox passthrough` 等）。
         elevatedSandbox: partial.elevatedSandbox ?? FAIL_CLOSED_ELEVATED_SANDBOX,
@@ -147,8 +147,8 @@ export class CorePortsAssembler {
    *
    * 探测顺序（第一个可用者获胜）：
    *  1. Linux Landlock（进程级内核强制——probe 四条件全过才 available）；
-   *  2. Windows 原生写隔离（omni-cli 内核在 PATH/OMNI_CLI_BIN）；
-   * 都不可用时：**strict 模式（OMNI_SANDBOX_STRICT=1）抛 ConfigError**——宁可不起跑，
+   *  2. Windows 原生写隔离（attestkern-cli 内核在 PATH/ATTESTKERN_CLI_BIN）；
+   * 都不可用时：**strict 模式（ATTESTKERN_SANDBOX_STRICT=1）抛 ConfigError**——宁可不起跑，
    * 不放行；非 strict 落回 PolicySandbox（危险命令黑名单），并以 warn **明说**这不是隔离
    * （SandboxManager 2026-10-18 审查结论：假隔离比黑名单更糟，故不假称）。
    * @param workspaceRoot 工作区根（Landlock 探测需要）。
@@ -183,12 +183,12 @@ export class CorePortsAssembler {
     }
     if (KernelEnv.raw(ENV.sandboxStrict) === '1') {
       throw new ConfigError(
-        `OMNI_SANDBOX_STRICT=1 但本机探测不到可用 OS 级隔离` +
+        `ATTESTKERN_SANDBOX_STRICT=1 但本机探测不到可用 OS 级隔离` +
           (platform === 'linux'
             ? `（Landlock 不可用）`
             : platform === 'darwin'
               ? `（sandbox-exec 不可用）`
-              : `（omni-cli 内核不在位）`) +
+              : `（attestkern-cli 内核不在位）`) +
           `——fail-closed：显式注入 SandboxPort 或关闭 strict 后再启动`,
       );
     }

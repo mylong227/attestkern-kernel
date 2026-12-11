@@ -21,7 +21,7 @@ const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** 每次运行的唯一 worktree 后缀（并发 verify 不互相踩）。 */
 const suffix = `${process.pid}-${Date.now()}`;
-const tmpRoot = mkdtempSync(join(tmpdir(), `omni-clean-${suffix}-`));
+const tmpRoot = mkdtempSync(join(tmpdir(), `attestkern-clean-${suffix}-`));
 
 /**
  * 解析 git 可执行文件绝对路径（Windows Git Bash 会话的 npm PATH 是 POSIX 格式，
@@ -29,7 +29,7 @@ const tmpRoot = mkdtempSync(join(tmpdir(), `omni-clean-${suffix}-`));
  * @returns {string} git 可执行路径。
  */
 const resolveGitBin = () => {
-  if (process.env.OMNI_GIT_BIN) return process.env.OMNI_GIT_BIN;
+  if (process.env.ATTESTKERN_GIT_BIN) return process.env.ATTESTKERN_GIT_BIN;
   if (process.platform !== 'win32') return 'git';
   const candidates = [
     join(process.env['ProgramFiles'] ?? 'C:\\Program Files', 'Git', 'cmd', 'git.exe'),

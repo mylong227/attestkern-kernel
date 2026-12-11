@@ -20,7 +20,7 @@ LIMIT_SECTIONS,
 type LimitBound,
 type LimitSection,
 } from './runtimeLimitsSchema.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 运维限制的数据化实现（构造期读数据并校验；无状态之外只持不可变表）。 */
 export class RuntimeLimits {
@@ -37,7 +37,7 @@ export class RuntimeLimits {
 
   /**
    * 解析**生效**限制表：配置 > 环境变量 > 数据默认值。
-   * @param config `omniharness.json` 的 `limits` 段（缺省表示未配置）。
+   * @param config `attestkern.json` 的 `limits` 段（缺省表示未配置）。
    * @param env 环境变量表（缺省 `process.env`；判据可注入）。
    * @returns 每段每项都有值的完整限制表。
    * @throws Error 配置项或环境变量的值不是合法整数 / 越界时抛出（绝不静默回落）
@@ -74,7 +74,7 @@ export class RuntimeLimits {
   }
 
   /**
-   * 校验 `omniharness.json` 的 `limits` 段（供配置加载期 fail-closed 使用）。
+   * 校验 `attestkern.json` 的 `limits` 段（供配置加载期 fail-closed 使用）。
    *
    * 只报**写错了**（结构 / 未知段 / 未知键 / 非整数 / 越界）；不在这里读环境变量——
    * env 的合法性由 {@link resolve} 在读取时点名报错。
@@ -216,7 +216,7 @@ export class RuntimeLimits {
   /**
    * 解析 media 段（ffmpeg/ffprobe 并发上限）。
    *
-   * **env 语义**：`OMNI_MEDIA_PROCESS_CONCURRENCY` 由调用点的 `RuntimeFlags.intEnv` 宽松解释
+   * **env 语义**：`ATTESTKERN_MEDIA_PROCESS_CONCURRENCY` 由调用点的 `RuntimeFlags.intEnv` 宽松解释
    * （写错回落默认），数据里的 env 字段只作文档声明；配置段是严格层。
    */
   private resolveMedia(
@@ -245,8 +245,8 @@ export class RuntimeLimits {
   /**
    * 解析 maintenance 段。
    *
-   * **注意**：维护旋钮的 env（`OMNI_GC_KEEP` / `OMNI_GC_MAX_AGE_DAYS` / `OMNI_GC_MAX_BYTES` /
-   * `OMNI_MAINTENANCE_INTERVAL_HOURS`）**刻意不登记在本段**——它们由 `MaintenanceRunner` 按旧语义
+   * **注意**：维护旋钮的 env（`ATTESTKERN_GC_KEEP` / `ATTESTKERN_GC_MAX_AGE_DAYS` / `ATTESTKERN_GC_MAX_BYTES` /
+   * `ATTESTKERN_MAINTENANCE_INTERVAL_HOURS`）**刻意不登记在本段**——它们由 `MaintenanceRunner` 按旧语义
    * 解释（写错忽略并回落默认，维护不许因一个坏环境变量停摆）。本方法只解析「数据默认值 + 配置覆盖」，
    * 环境变量由调用方在其上叠加（见 `maintenanceRunner.ts` 的层级注释）。
    * @param overrides 配置文件覆盖值。
@@ -287,7 +287,7 @@ export class RuntimeLimits {
     const entry = this.entries.get(`${section}.${key}`);
     if (entry === undefined) {
       // 构造期已保证完备；这里只防「表被外部改坏」的防御性分支。
-      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 缺少 ${String(section)}.${String(key)}`);
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 缺少 ${String(section)}.${String(key)}`);
     }
     if (entry.env === undefined) {
       return entry.value;
@@ -314,7 +314,7 @@ export class RuntimeLimits {
   private static envInteger(name: string, raw: string): number {
     const parsed = Number(raw);
     if (!Number.isInteger(parsed)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `环境变量 ${String(name)} 应为整数（收到 "${String(raw)}"）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `环境变量 ${String(name)} 应为整数（收到 "${String(raw)}"）`);
     }
     return parsed;
   }
@@ -337,7 +337,7 @@ export class RuntimeLimits {
     const bounds = LIMIT_SCHEMA[section][key];
     const message = RuntimeLimits.rangeMessage(origin, value, bounds);
     if (message !== undefined) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, message);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, message);
     }
     return value;
   }
@@ -374,33 +374,33 @@ export class RuntimeLimits {
    */
   private static parseData(raw: unknown): ReadonlyMap<string, LimitEntry> {
     if (!RuntimeLimits.isRecord(raw)) {
-      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 应为对象（段名 → 键 → 记录）`);
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 应为对象（段名 → 键 → 记录）`);
     }
     const out = new Map<string, LimitEntry>();
     const envNames = new Set<string>();
     for (const name of Object.keys(raw)) {
       if (!(LIMIT_SECTIONS as readonly string[]).includes(name)) {
-        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
+        throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
           `defaults/limits.json 含未知段 '${String(name)}'（允许：${String(LIMIT_SECTIONS.join(' / '))}）`,
         );
       }
       const section = name as LimitSection;
       const body = raw[section];
       if (!RuntimeLimits.isRecord(body)) {
-        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 的 ${String(section)} 段应为对象`);
+        throw new AttestError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 的 ${String(section)} 段应为对象`);
       }
       const bounds = LIMIT_SCHEMA[section];
       for (const [key, bound] of Object.entries(bounds)) {
         const where = `defaults/limits.json ${section}.${key}`;
         const record = body[key];
         if (record === undefined) {
-          throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 缺失（数据文件必须给全每段的每个键）`);
+          throw new AttestError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 缺失（数据文件必须给全每段的每个键）`);
         }
         out.set(`${section}.${key}`, RuntimeLimits.parseEntry(record, where, bound, envNames));
       }
       for (const key of Object.keys(body)) {
         if (!Object.prototype.hasOwnProperty.call(bounds, key)) {
-          throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
+          throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
             `defaults/limits.json 的 ${String(section)} 含未知键 '${String(key)}'（允许：${String(Object.keys(bounds).join(' / '))}）`,
           );
         }
@@ -408,7 +408,7 @@ export class RuntimeLimits {
     }
     for (const section of LIMIT_SECTIONS) {
       if (!Object.prototype.hasOwnProperty.call(raw, section)) {
-        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 缺少 ${String(section)} 段`);
+        throw new AttestError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 缺少 ${String(section)} 段`);
       }
     }
     return out;
@@ -430,35 +430,35 @@ export class RuntimeLimits {
     envNames: Set<string>,
   ): LimitEntry {
     if (!RuntimeLimits.isRecord(raw)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 应为对象（{ value, env?, notes? }）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 应为对象（{ value, env?, notes? }）`);
     }
     for (const key of Object.keys(raw)) {
       if (!LIMIT_ENTRY_KEYS.has(key)) {
-        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
+        throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
           `${String(where)} 含未知字段 '${String(key)}'（允许：${String([...LIMIT_ENTRY_KEYS].join(' / '))}）`,
         );
       }
     }
     const message = RuntimeLimits.rangeMessage(`${where}.value`, raw['value'], bounds);
     if (message !== undefined) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, message);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, message);
     }
     const value = raw['value'] as number;
     const env = raw['env'];
     if (env !== undefined) {
       if (typeof env !== 'string' || !LIMIT_ENV_NAME.test(env)) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
-          `${String(where)}.env 应为形如 OMNI_XXX 的环境变量名（收到 ${String(JSON.stringify(env))}）`,
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
+          `${String(where)}.env 应为形如 ATTESTKERN_XXX 的环境变量名（收到 ${String(JSON.stringify(env))}）`,
         );
       }
       if (envNames.has(env)) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)}.env 与其他限制项重复使用环境变量 ${String(env)}`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `${String(where)}.env 与其他限制项重复使用环境变量 ${String(env)}`);
       }
       envNames.add(env);
     }
     const notes = raw['notes'];
     if (notes !== undefined && (typeof notes !== 'string' || notes.trim() === '')) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)}.notes 应为非空字符串`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `${String(where)}.notes 应为非空字符串`);
     }
     return {
       value,

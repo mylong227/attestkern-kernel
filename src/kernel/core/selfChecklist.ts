@@ -5,7 +5,7 @@ export type { CriterionResult } from "./selfChecklist/criterionResult.ts";
 
 import type { ChecklistVerdict } from "./selfChecklist/checklistVerdict.ts";
 import type { Criterion } from "./selfChecklist/criterion.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 「假完成」文本标记：产物中出现即与完成声明矛盾。 */
 const PLACEHOLDER_MARKS: readonly RegExp[] = [
@@ -85,7 +85,7 @@ export class SelfChecklist {
         // 不过的判据在 evaluate 里必带 reason（false 与抛错两条路径都会写），兜底不可达。
         .map((r) => `${r.id}(${r.reason as string})`)
         .join('; ');
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `自验证清单未通过（假完成拦截）：${String(detail)}`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `自验证清单未通过（假完成拦截）：${String(detail)}`);
     }
   }
 }

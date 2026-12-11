@@ -9,7 +9,7 @@ export interface LayeredOptions {
   readonly profile?: string | undefined;
   /**
    * 用户层根目录覆盖（缺省取真实 home）。测试注入隔离 home 用——否则真实机器上的
-   * `~/.omniharness/omniharness.json` 会渗进断言（非封闭测试）。
+   * `~/.attestkern/attestkern.json` 会渗进断言（非封闭测试）。
    */
   readonly userHomedir?: string | undefined;
   /**

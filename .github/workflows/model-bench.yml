@@ -2,7 +2,7 @@ name: model-bench
 
 # 真实模型长任务跑分（会产生模型费用）：
 # - 手动 workflow_dispatch：随时可跑，可指定任务子集与 k；
-# - 定时：仅当仓库变量 OMNI_ENABLE_MODEL_BENCH=1 时生效（显式费用开关，默认关）；
+# - 定时：仅当仓库变量 ATTESTKERN_ENABLE_MODEL_BENCH=1 时生效（显式费用开关，默认关）；
 # - 缺评测密钥时告警并跳过，绝不回退 mock 冒充真实数字。
 on:
   workflow_dispatch:
@@ -53,7 +53,7 @@ concurrency:
 
 jobs:
   real-model:
-    if: github.event_name == 'workflow_dispatch' || vars.OMNI_ENABLE_MODEL_BENCH == '1'
+    if: github.event_name == 'workflow_dispatch' || vars.ATTESTKERN_ENABLE_MODEL_BENCH == '1'
     runs-on: ubuntu-latest
     permissions:
       contents: read

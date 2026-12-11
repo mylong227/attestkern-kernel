@@ -201,7 +201,7 @@ export class FileLock {
    */
   private createLockDir(): boolean {
     try {
-      // 自定义锁目录（`<workspace>/.omniharness/locks/<hash>`）的父目录可能尚未创建；
+      // 自定义锁目录（`<workspace>/.attestkern/locks/<hash>`）的父目录可能尚未创建；
       // 同步 mkdir 一次，避免首个写者因 ENOENT 被误判成「锁被占用」。
       mkdirSync(dirname(this.lockDir), { recursive: true });
       mkdirSync(this.lockDir);

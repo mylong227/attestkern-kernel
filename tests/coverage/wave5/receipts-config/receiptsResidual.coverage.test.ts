@@ -30,7 +30,7 @@ import type { SignedAuditBundle } from '../../../../src/contracts/ports/receipts
 /** 临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];
 const workspace = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-s-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-s-'));
   dirs.push(dir);
   return dir;
 };
@@ -325,7 +325,7 @@ test('CorePortsAssembler.probeDefaultSandbox：strict 拒绝或返回真实隔�
       return 'config-error';
     }
   };
-  const strictName = KernelEnv.withSnapshot({ OMNI_SANDBOX_STRICT: '1' }, strictProbe);
+  const strictName = KernelEnv.withSnapshot({ ATTESTKERN_SANDBOX_STRICT: '1' }, strictProbe);
   assert.ok(strictName === 'config-error' || strictName.length > 0);
 
   const fallback = CorePortsAssembler.probeDefaultSandbox(root);

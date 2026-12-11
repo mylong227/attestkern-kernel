@@ -18,7 +18,7 @@ import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 const git = (cwd: string, args: readonly string[]): void => {
   execFileSync(
     'git',
-    ['-c', 'user.email=test@omni.local', '-c', 'user.name=omni-test', '-c', 'commit.gpgsign=false', ...args],
+    ['-c', 'user.email=test@attestkern.local', '-c', 'user.name=attestkern-test', '-c', 'commit.gpgsign=false', ...args],
     {
       cwd,
       stdio: 'ignore',
@@ -43,7 +43,7 @@ const gitAvailable = ((): boolean => {
 
 /** 造一个临时 git 仓库 + 基线提交。 */
 const repo = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-ckpt-fs-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-ckpt-fs-'));
   git(root, ['init', '-q']);
   writeFileSync(join(root, 'a.txt'), 'base', 'utf8');
   git(root, ['add', '-A']);
@@ -54,7 +54,7 @@ const repo = (): string => {
 // 条件跳过：本机无 git 时无法构造检查点快照。
 test.skipIf(!gitAvailable)('快照内文件：回滚恢复内容（与事件回滚同一次操作）', async () => {
   const root = repo();
-  const stateDir = mkdtempSync(join(tmpdir(), 'omni-ckpt-state-'));
+  const stateDir = mkdtempSync(join(tmpdir(), 'attestkern-ckpt-state-'));
   try {
     const manager = new CheckpointManager(new MemoryStorage(), {
       workspaceRoot: root,
@@ -75,8 +75,8 @@ test.skipIf(!gitAvailable)('快照内文件：回滚恢复内容（与事件回�
 });
 
 test('无 snapshotter：只回滚事件，不改文件（诚实边界）', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-ckpt-no-fs-'));
-  const stateDir = mkdtempSync(join(tmpdir(), 'omni-ckpt-state-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-ckpt-no-fs-'));
+  const stateDir = mkdtempSync(join(tmpdir(), 'attestkern-ckpt-state-'));
   try {
     writeFileSync(join(root, 'a.txt'), 'v1', 'utf8');
     const manager = new CheckpointManager(new MemoryStorage(), { workspaceRoot: root, stateDir });
@@ -93,7 +93,7 @@ test('无 snapshotter：只回滚事件，不改文件（诚实边界）', async
 // 条件跳过：本机无 git 时无法构造检查点快照。
 test.skipIf(!gitAvailable)('快照外文件：快照时干净的文件、快照后新建的文件不恢复（已知边界）', async () => {
   const root = repo();
-  const stateDir = mkdtempSync(join(tmpdir(), 'omni-ckpt-state-'));
+  const stateDir = mkdtempSync(join(tmpdir(), 'attestkern-ckpt-state-'));
   try {
     const manager = new CheckpointManager(new MemoryStorage(), {
       workspaceRoot: root,
@@ -119,8 +119,8 @@ test.skipIf(!gitAvailable)('快照外文件：快照时干净的文件、快照�
 });
 
 test('restore 失败：事件流不被写回（不产生半回滚）', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-ckpt-fail-'));
-  const stateDir = mkdtempSync(join(tmpdir(), 'omni-ckpt-state-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-ckpt-fail-'));
+  const stateDir = mkdtempSync(join(tmpdir(), 'attestkern-ckpt-state-'));
   try {
     const storage = new MemoryStorage();
     let saves = 0;

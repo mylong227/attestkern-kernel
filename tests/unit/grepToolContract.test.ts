@@ -40,7 +40,7 @@ const seed = async (dir: string): Promise<void> => {
 };
 
 const withTemp = async <T>(fn: (dir: string) => Promise<T>): Promise<T> => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-grep-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-grep-'));
   try {
     await seed(dir);
     return await fn(dir);
@@ -277,7 +277,7 @@ test('⑭ 无命中：显式回报（无命中）与扫描数', async () => {
 });
 
 test('⑮ 遍历被截断 + 零候选：「0 命中」不可信，降级为错误；有候选时截断如实标注', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-grep-cut-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-grep-cut-'));
   try {
     for (const name of ['a.txt', 'b.txt', 'c.txt']) await writeFile(join(dir, name), 'plain\n', 'utf8');
 
@@ -302,7 +302,7 @@ test('⑮ 遍历被截断 + 零候选：「0 命中」不可信，降级为错�
 });
 
 test('⑯ 工作区根：context.workspaceRoot 优先，空串回落到装配根', async () => {
-  const other = await mkdtemp(join(tmpdir(), 'omni-grep-other-'));
+  const other = await mkdtemp(join(tmpdir(), 'attestkern-grep-other-'));
   try {
     await withTemp(async (dir) => {
       const tool = new GrepTool(other);

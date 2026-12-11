@@ -3,7 +3,7 @@
  *
  * 被改的形态（双线审计 P1-3 / P2-2 / P2-7）：
  * ① 未知键报错**没有近似键建议**——typo 用户只能对着 52 项清单人眼比对；
- * ② 合法键出口文案指向**不存在的** `omniharness.json.example`（内核仓无此文件，指鹿为马）；
+ * ② 合法键出口文案指向**不存在的** `attestkern.json.example`（内核仓无此文件，指鹿为马）；
  * ③ `VALID_STRATEGIES` 在 configBuilder 内联手写第二份（与 contracts RouterStrategy 7 值重复，
  *   「同类逻辑第二份」信号）；modelRouter 静默覆盖显式 model 无任何告警；
  * ④ `turnCostEnvelopeUsd` 程序面/白名单/信任闸三层在位、文件面契约缺字段（类型缺口）。
@@ -29,7 +29,7 @@ import { MockModel } from '../../src/kernel/adapters/model/mockModel.ts';
 import { ModelRouter } from '../../src/kernel/adapters/model/modelRouter.ts';
 
 /** 仓库外空工作区（配置装配最少依赖）。 */
-const WS_ROOT = mkdtempSync(join(tmpdir(), 'omni-selfheal-'));
+const WS_ROOT = mkdtempSync(join(tmpdir(), 'attestkern-selfheal-'));
 
 test('m118-config-selfheal: did-you-mean 给出编辑距离 ≤2 的最接近合法键', () => {
   // 'modle' → 'model'（换位 = 距离 2）。
@@ -53,7 +53,7 @@ test('m118-config-selfheal: did-you-mean 给出编辑距离 ≤2 的最接近合
 test('m118-config-selfheal: 合法键出口改指机读 knownConfigKeys()，不再指不存在的 example 文件', () => {
   assert.throws(
     () => ConfigError.normalizeConfig({ zzzzzz: 1 } as never),
-    (error: Error) => error.message.includes('knownConfigKeys()') && !error.message.includes('omniharness.json.example'),
+    (error: Error) => error.message.includes('knownConfigKeys()') && !error.message.includes('attestkern.json.example'),
   );
   // 机读出口本身在位且升序（单一真源）。
   const keys = ConfigError.knownConfigKeys();

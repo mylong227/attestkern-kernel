@@ -21,7 +21,7 @@ vi.mock('node:fs', async (importOriginal) => {
   return {
     ...actual,
     existsSync: (path: string) => {
-      return path.endsWith('omni_napi.node') ? true : actual.existsSync(path);
+      return path.endsWith('attestkern_napi.node') ? true : actual.existsSync(path);
     },
   };
 });
@@ -67,7 +67,7 @@ const callOf = (name: string, args: Record<string, unknown>, id = 'c'): ToolCall
   ({ id, name, arguments: args }) as unknown as ToolCall;
 
 const withRoot = async (run: (root: string) => Promise<void>): Promise<void> => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-final-d-native-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-final-d-native-'));
   try {
     await run(root);
   } finally {

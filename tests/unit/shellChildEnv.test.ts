@@ -22,11 +22,11 @@ test('只保留白名单系统变量（PATH/TEMP 等）', () => {
 
 test('宿主密钥不进入子进程环境', () => {
   const env = KernelEnv.withSnapshot(
-    { PATH: '/usr/bin', DEEPSEEK_API_KEY: 'sk-secret', OMNI_SERVE_TOKEN: 'token-secret' },
+    { PATH: '/usr/bin', DEEPSEEK_API_KEY: 'sk-secret', ATTESTKERN_SERVE_TOKEN: 'token-secret' },
     () => ShellChildEnv.clean(),
   );
   assert.equal(env['DEEPSEEK_API_KEY'], undefined);
-  assert.equal(env['OMNI_SERVE_TOKEN'], undefined);
+  assert.equal(env['ATTESTKERN_SERVE_TOKEN'], undefined);
 });
 
 test('NODE_OPTIONS 里的代理 shim 被剔除，其余开关保留', () => {

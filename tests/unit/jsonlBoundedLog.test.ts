@@ -8,7 +8,7 @@ import { test } from 'vitest';
 import { FailureReflectionStore } from '../../src/kernel/adapters/memory/failureReflectionStore.ts';
 
 test('JsonlBoundedLog：坏行跳过、有界保留、原子写尾换行', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-jsonlog-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-jsonlog-'));
   try {
     const path = join(dir, 'reflections.jsonl');
     const store = new FailureReflectionStore(dir, { path, maxEntries: 2 });

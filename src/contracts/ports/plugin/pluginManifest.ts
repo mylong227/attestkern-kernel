@@ -1,6 +1,6 @@
 /**
  * @beta
- * 插件清单（omni.plugin.json）。
+ * 插件清单（attestkern.plugin.json）。
  *
  * 吸收本实现的插件元数据思想，但字段自研、不引入第三方运行时依赖。
  * 清单声明的权限必须在 `ALL_PERMISSIONS` 白名单内，否则安装/加载阶段 fail-closed 拒绝。

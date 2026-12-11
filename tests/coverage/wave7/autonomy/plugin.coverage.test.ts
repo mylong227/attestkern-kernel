@@ -22,9 +22,9 @@ import type { RegistrySource } from '../../../../src/kernel/plugin/registrySourc
 
 const roots: string[] = [];
 
-/** 独立临时根（`omni-cov-y-` 前缀）。 */
+/** 独立临时根（`attestkern-cov-y-` 前缀）。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
   roots.push(root);
   return root;
 };
@@ -51,14 +51,14 @@ const registryWith = (descriptor: PluginDescriptor | undefined, extra: Record<st
     search: async () => (descriptor === undefined ? [] : [descriptor]),
     get: async (name: string) => (descriptor !== undefined && descriptor.manifest.name === name ? descriptor : undefined),
   } as unknown as RegistrySource;
-  return new PluginRegistry({ pluginsDir: join(tmpdir(), 'omni-unused-plugins'), sources: [source], ...extra });
+  return new PluginRegistry({ pluginsDir: join(tmpdir(), 'attestkern-unused-plugins'), sources: [source], ...extra });
 };
 
 /** 写一个插件源目录（可带子目录与 package.json）。 */
 const pluginDirOf = (root: string, name: string, extraFiles: Readonly<Record<string, string>> = {}): string => {
   const dir = join(root, 'src', name);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'omni.plugin.json'), JSON.stringify(manifestOf(name)), 'utf8');
+  writeFileSync(join(dir, 'attestkern.plugin.json'), JSON.stringify(manifestOf(name)), 'utf8');
   writeFileSync(join(dir, 'index.js'), 'export default {};\n', 'utf8');
   for (const [relative, content] of Object.entries(extraFiles)) {
     const target = join(dir, relative);

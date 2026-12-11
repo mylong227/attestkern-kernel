@@ -15,6 +15,6 @@ export interface SessionInjectorDeps {
   readonly longTermMemory?: LongTermMemoryPort | undefined;
   /** 只注入可信记忆（`trust:'untrusted'` 不进入 primer；缺省 false 保持旧行为）。 */
   readonly trustedOnly?: boolean | undefined;
-  /** 多技能注入总字符预算（缺省 12000，也可用 `OMNI_SKILL_BUDGET_CHARS`）。 */
+  /** 多技能注入总字符预算（缺省 12000，也可用 `ATTESTKERN_SKILL_BUDGET_CHARS`）。 */
   readonly skillBudgetChars?: number | undefined;
 }

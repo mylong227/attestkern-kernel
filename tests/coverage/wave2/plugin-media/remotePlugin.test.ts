@@ -172,7 +172,7 @@ const toolCallOf = (): ToolCall =>
 
 const toolContextOf = (): ToolContext => ({ sessionId: 's-1', workspaceRoot: workspace });
 
-const savedEnv = process.env['OMNI_PLUGIN_REQUIRE_OS_SANDBOX'];
+const savedEnv = process.env['ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX'];
 
 beforeEach(() => {
   harness.instances.splice(0);
@@ -182,14 +182,14 @@ beforeEach(() => {
   harness.invokeResults.splice(0);
   harness.stateAfterInvoke = undefined;
   harness.stopCalls = 0;
-  delete process.env['OMNI_PLUGIN_REQUIRE_OS_SANDBOX'];
+  delete process.env['ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX'];
 });
 
 afterEach(() => {
   if (savedEnv === undefined) {
-    delete process.env['OMNI_PLUGIN_REQUIRE_OS_SANDBOX'];
+    delete process.env['ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX'];
   } else {
-    process.env['OMNI_PLUGIN_REQUIRE_OS_SANDBOX'] = savedEnv;
+    process.env['ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX'] = savedEnv;
   }
 });
 
@@ -213,8 +213,8 @@ test('apply：缺省要求 OS 沙箱 ⇒ 无 wrapArgv/wrapCommand 时 fail-close
   assert.equal(harness.instances.length, 0);
 });
 
-test('apply：OMNI_PLUGIN_REQUIRE_OS_SANDBOX=0 可显式关闭沙箱要求', async () => {
-  process.env['OMNI_PLUGIN_REQUIRE_OS_SANDBOX'] = '0';
+test('apply：ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX=0 可显式关闭沙箱要求', async () => {
+  process.env['ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX'] = '0';
   const plugin = pluginOf({ requireOsSandbox: undefined });
   const tools = new ToolRegistry();
   await apply(plugin, tools);

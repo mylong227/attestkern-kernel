@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
-import type { OmniHarnessRuntime } from '../../../../src/contracts/ports/composition/omniHarnessRuntime.ts';
+import type { AttestRuntime } from '../../../../src/contracts/ports/composition/attestRuntime.ts';
 import type { ContextCacheReadout } from '../../../../src/contracts/ports/composition/contextCacheReadout.ts';
 import type { ContextCacheReadoutTotals } from '../../../../src/contracts/ports/composition/contextCacheReadout/contextCacheReadoutTotals.ts';
 import type { ToolResultBudgetReadout } from '../../../../src/contracts/ports/composition/toolResultBudgetReadout.ts';
@@ -30,20 +30,20 @@ const readoutOf = (overrides: Partial<ContextCacheReadout> = {}): ContextCacheRe
 });
 
 /** 造一个只带收尾所需字段的运行时（其余经组合根注入的端口缺省 absent）。 */
-const runtimeOf = (overrides: Partial<Record<string, unknown>> = {}): OmniHarnessRuntime =>
+const runtimeOf = (overrides: Partial<Record<string, unknown>> = {}): AttestRuntime =>
   ({
     config: { contextPolicy: { cacheGuard: {} } },
     retrieval: {},
     ...overrides,
-  }) as unknown as OmniHarnessRuntime;
+  }) as unknown as AttestRuntime;
 
 /** 造一个带缓存守卫门限的运行时。 */
-const guardedRuntimeOf = (overrides: Partial<Record<string, unknown>> = {}): OmniHarnessRuntime =>
+const guardedRuntimeOf = (overrides: Partial<Record<string, unknown>> = {}): AttestRuntime =>
   ({
     config: { contextPolicy: { cacheGuard: { hitRateFloor: 0.5 } } },
     retrieval: {},
     ...overrides,
-  }) as unknown as OmniHarnessRuntime;
+  }) as unknown as AttestRuntime;
 
 /** 造一个记录系统消息的 recorder 桩。 */
 const recorderOf = (messages: string[]): SessionRecorder =>
@@ -55,7 +55,7 @@ const recorderOf = (messages: string[]): SessionRecorder =>
 
 /** 造一个可断言的最终化协作者。 */
 const finalizerOf = (options: {
-  readonly runtime: OmniHarnessRuntime;
+  readonly runtime: AttestRuntime;
   readonly finish?: (sessionId: string, ...rest: readonly unknown[]) => Promise<unknown>;
   readonly steering?: SteeringQueue;
   readonly longHorizonFinish?: (...args: readonly unknown[]) => Promise<void>;

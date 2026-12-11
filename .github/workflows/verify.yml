@@ -50,12 +50,12 @@ jobs:
         run: node scripts/eval/LongTasksContainerCheck.ts
       - name: 构建仓内 Rust 与 Node-API 模块
         env:
-          CARGO_TARGET_DIR: ${{ runner.temp }}/omni-native-target
+          CARGO_TARGET_DIR: ${{ runner.temp }}/attestkern-native-target
         run: npm run native:build
       - name: 仓内 Rust 检查
         env:
-          CARGO_TARGET_DIR: ${{ runner.temp }}/omni-native-target
-          OMNI_KERNEL_SRC: ${{ github.workspace }}
+          CARGO_TARGET_DIR: ${{ runner.temp }}/attestkern-native-target
+          ATTESTKERN_KERNEL_SRC: ${{ github.workspace }}
         run: |
           cargo fmt --manifest-path rust/Cargo.toml --all --check
           cargo clippy --locked --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
@@ -75,14 +75,14 @@ jobs:
       - name: Windows 原生写隔离 canary
         if: runner.os == 'Windows'
         env:
-          OMNI_CLI_BIN: ${{ github.workspace }}\native\win32-x64\omni-cli.exe
-          OMNI_SANDBOX_CANARY_REQUIRED: '1'
+          ATTESTKERN_CLI_BIN: ${{ github.workspace }}\native\win32-x64\attestkern-cli.exe
+          ATTESTKERN_SANDBOX_CANARY_REQUIRED: '1'
         run: node scripts/sandboxCanary.ts --real --windows-native
       - name: 行为基准（fixture 完整性 + 参考解自检）
         run: npm run bench:behavior
       - name: 沙箱 canary（真实容器，ubuntu）
         if: runner.os == 'Linux'
-        run: OMNI_SANDBOX_CANARY_REQUIRED=1 node scripts/sandboxCanary.ts --real
+        run: ATTESTKERN_SANDBOX_CANARY_REQUIRED=1 node scripts/sandboxCanary.ts --real
       - name: headless 冒烟（只用公开入口）
         run: node examples/headless.mjs
       - name: 安装并冒烟 npm tarball
@@ -92,4 +92,4 @@ jobs:
           archive="$(npm pack --ignore-scripts --pack-destination "$pack_dir" --quiet)"
           cd "$pack_dir"
           npm install --ignore-scripts --no-audit --no-fund "./$archive"
-          node node_modules/@omniharness/kernel/examples/headless.mjs
+          node node_modules/@attestkern/kernel/examples/headless.mjs

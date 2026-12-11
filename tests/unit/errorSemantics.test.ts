@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import { ErrorCode,OmniError } from '../../src/contracts/errors/omniError.ts';
+import { ErrorCode,AttestError } from '../../src/contracts/errors/attestError.ts';
 import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { Session } from '../../src/kernel/core/session/session.ts';
 
@@ -74,7 +74,7 @@ test('会话并发附加：抛 SESSION_BUSY 而不是 UNKNOWN', () => {
 });
 
 test('存档损坏：抛 STORAGE_CORRUPT 而不是 UNKNOWN', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-error-semantics-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-error-semantics-'));
   roots.push(root);
   writeFileSync(join(root, 's1.jsonl'), '{"ok":1}\nnot-json\n', 'utf8');
   const storage = new JsonlStorage(root);
@@ -84,6 +84,6 @@ test('存档损坏：抛 STORAGE_CORRUPT 而不是 UNKNOWN', async () => {
   );
 });
 
-test('OmniError 仍可携带旧码（向后兼容）', () => {
-  assert.equal(new OmniError(ErrorCode.UNKNOWN, 'x').code, 'UNKNOWN');
+test('AttestError 仍可携带旧码（向后兼容）', () => {
+  assert.equal(new AttestError(ErrorCode.UNKNOWN, 'x').code, 'UNKNOWN');
 });

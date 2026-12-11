@@ -33,7 +33,7 @@ test('profileText：workspace 里的引号/反斜杠被 SBPL 转义，无法注�
 });
 
 test('wrapCommand：profile 落在工作区外（OS 临时目录）、0600，且可清理', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-seatbelt-ws-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-ws-'));
   const sandbox = new MacOsSeatbeltSandbox(workspace);
   try {
     const wrapped = sandbox.wrapCommand('echo hi', workspace);
@@ -48,8 +48,8 @@ test('wrapCommand：profile 落在工作区外（OS 临时目录）、0600，且
       !profilePath.startsWith(workspace),
       `profile 路径必须工作区外（沙箱内进程可写工作区）：${profilePath}`,
     );
-    // 2026-11-08 审计 §5.5：目录前缀改为 per-command 的 `omni-seatbelt-`（仍在工作区外）。
-    const expectedRoot = join(tmpdir(), 'omni-seatbelt-');
+    // 2026-11-08 审计 §5.5：目录前缀改为 per-command 的 `attestkern-seatbelt-`（仍在工作区外）。
+    const expectedRoot = join(tmpdir(), 'attestkern-seatbelt-');
     assert.ok(profilePath.startsWith(expectedRoot), `profile 应落在 OS 临时目录：${profilePath}`);
     // 文件真实存在且权限位 0600（Windows 不 enforce 模式位，只在 POSIX 上断言）。
     assert.equal(statSync(profilePath).isFile(), true);
@@ -77,7 +77,7 @@ test('wrapCommand：profile 落在工作区外（OS 临时目录）、0600，且
 
 test('dryRun：缺省 profile 路径同样在工作区外（跨平台不变）', () => {
   const sandbox = new MacOsSeatbeltSandbox('/ws');
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-seatbelt-dry-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-dry-'));
   try {
     const argv = sandbox.dryRun('/bin/sh', ['-c', 'echo hi'], workspace);
     assert.deepEqual(argv.slice(0, 2), ['sandbox-exec', '-f']);

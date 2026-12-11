@@ -10,11 +10,11 @@ import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 
 /** 单帧上限（与父进程同源：由 Supervisor 经环境变量传入）。 */
-const MAX_FRAME_BYTES = Number(process.env['OMNI_PLUGIN_WORKER_MAX_FRAME_BYTES'] ?? 1_048_576);
+const MAX_FRAME_BYTES = Number(process.env['ATTESTKERN_PLUGIN_WORKER_MAX_FRAME_BYTES'] ?? 1_048_576);
 
 class PluginWorker {
   constructor() {
-    this.session = process.env['OMNI_PLUGIN_WORKER_SESSION'] ?? '';
+    this.session = process.env['ATTESTKERN_PLUGIN_WORKER_SESSION'] ?? '';
     this.nonce = '';
     this.plugin = undefined;
     this.handlers = new Map();
@@ -140,9 +140,9 @@ class PluginWorker {
 
   /** 加载插件模块。 */
   async loadPlugin() {
-    const entry = process.env['OMNI_PLUGIN_ENTRY'] ?? '';
+    const entry = process.env['ATTESTKERN_PLUGIN_ENTRY'] ?? '';
     if (entry === '') {
-      throw new Error('SANDBOX_UNAVAILABLE: 缺少 OMNI_PLUGIN_ENTRY');
+      throw new Error('SANDBOX_UNAVAILABLE: 缺少 ATTESTKERN_PLUGIN_ENTRY');
     }
     const module = await import(`${pathToFileURL(entry).href}?worker=1`);
     const plugin = module.default;

@@ -688,19 +688,19 @@ test('ResponsesStreamAccumulator：非对象 error/非字符串 type/无工具�
 
 
 test('ModelRequestGuard/RequestStallGuard：解析/开守卫/超时归类/外部取消/释放', async () => {
-  const original = KernelEnv.current()['OMNI_MODEL_REQUEST_TIMEOUT_MS'];
+  const original = KernelEnv.current()['ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS'];
   try {
-    delete process.env['OMNI_MODEL_REQUEST_TIMEOUT_MS'];
+    delete process.env['ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS'];
     assert.equal(ModelRequestGuard.resolveTimeoutMs(), 300_000);
-    process.env['OMNI_MODEL_REQUEST_TIMEOUT_MS'] = '2500';
+    process.env['ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS'] = '2500';
     assert.equal(ModelRequestGuard.resolveTimeoutMs(), 2500);
-    process.env['OMNI_MODEL_REQUEST_TIMEOUT_MS'] = 'not-a-number';
+    process.env['ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS'] = 'not-a-number';
     assert.equal(ModelRequestGuard.resolveTimeoutMs(), 300_000);
-    process.env['OMNI_MODEL_REQUEST_TIMEOUT_MS'] = '   ';
+    process.env['ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS'] = '   ';
     assert.equal(ModelRequestGuard.resolveTimeoutMs(), 300_000);
   } finally {
-    if (original === undefined) delete process.env['OMNI_MODEL_REQUEST_TIMEOUT_MS'];
-    else process.env['OMNI_MODEL_REQUEST_TIMEOUT_MS'] = original;
+    if (original === undefined) delete process.env['ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS'];
+    else process.env['ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS'] = original;
   }
   assert.equal(ModelRequestGuard.resolveTimeoutMs(0), 0);
 

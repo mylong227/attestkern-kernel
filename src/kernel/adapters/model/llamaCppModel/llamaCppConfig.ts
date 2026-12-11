@@ -10,7 +10,7 @@
  * 默认 baseUrl = http://localhost:11434（Ollama 默认端口），无需外网、零密钥即可跑。
  *
  * **命名说明（2026-11-07 审计 P3）**：类名与适配器 id `llamacpp` 是历史命名，保留它是为了
- * `omniharness.json` / CLI 的配置兼容；本适配器说的是 **Ollama `/api/chat`**，不是 llama.cpp
+ * `attestkern.json` / CLI 的配置兼容；本适配器说的是 **Ollama `/api/chat`**，不是 llama.cpp
  * 的 `/completion`。llama.cpp server 的 OpenAI 兼容 `/v1` 端点请用 `openai` 适配器 + baseUrl。
  */
 export interface LlamaCppConfig {
@@ -22,7 +22,7 @@ export interface LlamaCppConfig {
   readonly apiKey?: string | undefined;
   /**
    * 单次请求的**空闲**超时（毫秒，可选）：连续静默超过该值即中止并抛可重试错误。
-   * 优先级 本字段 > 环境变量 `OMNI_MODEL_REQUEST_TIMEOUT_MS` > 库级默认；`<=0` 关闭空闲超时。
+   * 优先级 本字段 > 环境变量 `ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS` > 库级默认；`<=0` 关闭空闲超时。
    */
   readonly requestTimeoutMs?: number | undefined;
 }

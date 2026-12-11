@@ -60,16 +60,16 @@ describe('SSRF 防护', () => {
     }
   });
 
-  it('OMNI_SSRF_STRICT=1 时默认策略转为严格', () => {
-    const saved = process.env['OMNI_SSRF_STRICT'];
-    process.env['OMNI_SSRF_STRICT'] = '1';
+  it('ATTESTKERN_SSRF_STRICT=1 时默认策略转为严格', () => {
+    const saved = process.env['ATTESTKERN_SSRF_STRICT'];
+    process.env['ATTESTKERN_SSRF_STRICT'] = '1';
     try {
       assert.strictEqual(SsrfGuard.defaultSsrfOptions().allowPrivate, false);
     } finally {
       if (saved === undefined) {
-        delete process.env['OMNI_SSRF_STRICT'];
+        delete process.env['ATTESTKERN_SSRF_STRICT'];
       } else {
-        process.env['OMNI_SSRF_STRICT'] = saved;
+        process.env['ATTESTKERN_SSRF_STRICT'] = saved;
       }
     }
   });

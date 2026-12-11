@@ -31,7 +31,7 @@ test('mergeConfigs：跨层组合出单层不可能允许的沙箱配置 ⇒ 合
 });
 
 test('loadLayered：显式 --config 路径不存在 ⇒ 抛错（不再静默跳过）', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-cfg-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cfg-'));
   const missing = join(workspace, 'no-such-config.json');
   assert.throws(
     () => configFile.loadLayered({ workspace, configPath: missing, userHomedir: workspace }),

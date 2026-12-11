@@ -17,7 +17,7 @@ const event = (id: string, seq: number): SessionEvent => ({
 });
 
 test('JSONL refuses damaged events, duplicate IDs and broken sequence while reading legacy events', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'omni-strict-read-'));
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-strict-read-'));
   try {
     const storage = new JsonlStorage(directory);
     assert.deepEqual(await storage.load('absent'), []);
@@ -62,7 +62,7 @@ test('parallel instance environment snapshots do not share mutable settings', as
 });
 
 test('failed rollback restores clean file bytes and the previous event history', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'omni-rollback-journal-'));
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-rollback-journal-'));
   const file = join(directory, 'document.txt');
   const storage = new MemoryStorage();
   try {
@@ -98,7 +98,7 @@ test('failed rollback restores clean file bytes and the previous event history',
 });
 
 test('a restarted rollback restores the prepared image or finishes the committed image', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'omni-rollback-recovery-'));
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-rollback-recovery-'));
   try {
     const file = join(directory, 'document.txt');
     const journalFile = join(directory, 'journal.json');
@@ -134,7 +134,7 @@ test('a restarted rollback restores the prepared image or finishes the committed
 });
 
 test('a deferred callback acquires a fresh file lock after its original owner releases it', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'omni-lock-context-'));
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-lock-context-'));
   try {
     let releaseGate = (): void => undefined;
     const gate = new Promise<void>((resolve) => { releaseGate = resolve; });
@@ -154,7 +154,7 @@ test('a deferred callback acquires a fresh file lock after its original owner re
 });
 
 test('oversized rollback state is rejected before any file or event replacement', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'omni-rollback-limit-'));
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-rollback-limit-'));
   try {
     const storage = new MemoryStorage();
     const original = [{ ...event('one', 1), payload: { text: 'x'.repeat(2048) } }];

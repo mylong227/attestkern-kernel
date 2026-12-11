@@ -47,7 +47,7 @@ afterEach(() => {
 /** 在系统 tmp 下建一个带 seatbelt 前缀的目录并登记，finally 统一清理。 */
 const created: string[] = [];
 const makeDirectory = (label: string): string => {
-  const path = join(tmpdir(), `omni-seatbelt-${label}-${process.pid}-${Date.now()}`);
+  const path = join(tmpdir(), `attestkern-seatbelt-${label}-${process.pid}-${Date.now()}`);
   mkdirSync(path);
   created.push(path);
   return path;

@@ -22,7 +22,7 @@ const roots: string[] = [];
 
 /** 新建独立临时根。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-w-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-w-'));
   roots.push(root);
   return root;
 };
@@ -94,7 +94,7 @@ test('MaintenanceRunner.summarize：停用文案与会话组去重计数', () =>
   const disabled: MaintenanceReport = {
     enabled: false,
     dryRun: false,
-    reason: 'OMNI_MAINTENANCE=off',
+    reason: 'ATTESTKERN_MAINTENANCE=off',
     tmp: [],
     pidSwept: [],
     sessions: null,

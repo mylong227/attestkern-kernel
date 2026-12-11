@@ -7,7 +7,7 @@
  * ③ 上一次搬运被打断留下的重复（两边都有）按大小判定清掉多余的一份；
  * ④ 续聊已归档会话前 `ensureMain` 先把文件挪回来，避免历史被劈成两半。
  *
- * 隔离：所有存档目录都在 `omni-cov-b-` 临时根下。
+ * 隔离：所有存档目录都在 `attestkern-cov-b-` 临时根下。
  */
 import assert from 'node:assert/strict';
 import {
@@ -27,11 +27,11 @@ import { afterEach, beforeEach, test } from 'vitest';
 
 import { SessionArchiveLayout } from '../../../src/kernel/util/sessionArchiveLayout.ts';
 
-/** 每个用例独立的临时根（`omni-cov-b-` 前缀）。 */
+/** 每个用例独立的临时根（`attestkern-cov-b-` 前缀）。 */
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-b-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-b-'));
 });
 
 afterEach(() => {

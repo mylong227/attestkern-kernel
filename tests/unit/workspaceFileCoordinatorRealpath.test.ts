@@ -26,8 +26,8 @@ afterEach(() => {
 });
 
 test('父目录被替换为指向工作区外的链接 ⇒ 写入前拒绝', async () => {
-  const root = rootOf('omni-toctou-root-');
-  const outside = rootOf('omni-toctou-outside-');
+  const root = rootOf('attestkern-toctou-root-');
+  const outside = rootOf('attestkern-toctou-outside-');
   const link = join(root, 'swap');
   try {
     symlinkSync(outside, link, 'junction');
@@ -43,7 +43,7 @@ test('父目录被替换为指向工作区外的链接 ⇒ 写入前拒绝', asy
 });
 
 test('正常父目录下写入照常执行', async () => {
-  const root = rootOf('omni-toctou-ok-');
+  const root = rootOf('attestkern-toctou-ok-');
   const coordinator = WorkspaceFileCoordinator.of(root);
   const task = await coordinator.withWrite(join(root, 'ok.txt'), async () => 'ran');
   assert.equal(task, 'ran');

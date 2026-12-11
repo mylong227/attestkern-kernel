@@ -43,7 +43,7 @@ const FILES: Readonly<Record<string, string>> = {
 };
 
 const buildRoot = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-corpus-async-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-corpus-async-'));
   for (const [rel, text] of Object.entries(FILES)) {
     const absolute = join(root, rel);
     mkdirSync(dirname(absolute), { recursive: true });

@@ -1,6 +1,6 @@
 // M23 plugin 端到端通电判据——断线清偿：此前开启 plugin.enabled 只装配句柄、不装载任何插件。
 //
-// 覆盖：OmniKernel.create 启动即装载（仓库内 fixture 插件 → 工具落注册表）、坏插件逐件告警
+// 覆盖：AttestKernel.create 启动即装载（仓库内 fixture 插件 → 工具落注册表）、坏插件逐件告警
 // 不断链、capabilities() 三栈如实汇报、plugin/capability 入 passthroughSections（可读副本）。
 //
 // 为什么 fixture 放仓库内而不是临时目录：vitest（vite）会把动态 import 拦进自身模块图，
@@ -12,17 +12,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { OmniKernel } from '../../src/kernel/bootstrap/omniKernel.ts';
+import { AttestKernel } from '../../src/kernel/bootstrap/attestKernel.ts';
 import { MockModel } from '../../src/kernel/adapters/model/mockModel.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
-import type { OmniHarnessConfig } from '../../src/contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 
 const fixturesRoot = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'fixtures');
 
-test('OmniKernel.create：plugin.enabled ⇒ 启动即装载（create() 内 await pluginStack.loadInstalled()），插件工具落注册表，capabilities 如实汇报', async () => {
+test('AttestKernel.create：plugin.enabled ⇒ 启动即装载（create() 内 await pluginStack.loadInstalled()），插件工具落注册表，capabilities 如实汇报', async () => {
   const root = mkdtempSync(join(tmpdir(), 'plugin-e2e-'));
   try {
-    const kernel = await OmniKernel.create({
+    const kernel = await AttestKernel.create({
       workspaceRoot: root,
       config: { plugin: { enabled: true, permissions: ['fs.read'], dir: join(fixturesRoot, 'plugins') } },
     });
@@ -43,10 +43,10 @@ test('OmniKernel.create：plugin.enabled ⇒ 启动即装载（create() 内 awai
   }
 });
 
-test('OmniKernel.create：坏插件逐件告警不断链（内核照常启动）', async () => {
+test('AttestKernel.create：坏插件逐件告警不断链（内核照常启动）', async () => {
   const root = mkdtempSync(join(tmpdir(), 'plugin-bad-'));
   try {
-    const kernel = await OmniKernel.create({
+    const kernel = await AttestKernel.create({
       workspaceRoot: root,
       config: { plugin: { enabled: true, permissions: ['fs.read'], dir: join(fixturesRoot, 'plugins-broken') } },
     });
@@ -66,7 +66,7 @@ test('ConfigFactory：缺省关（pluginStack/capabilityStack undefined）；pas
   const base = {
     workspaceRoot: mkdtempSync(join(tmpdir(), 'pf-')),
     model: new MockModel(),
-  } as unknown as OmniHarnessConfig;
+  } as unknown as AttestConfig;
   try {
     const resolved = ConfigFactory.build(base);
     assert.equal(resolved.pluginStack, undefined);
@@ -78,7 +78,7 @@ test('ConfigFactory：缺省关（pluginStack/capabilityStack undefined）；pas
       ...base,
       plugin: { enabled: true, permissions: ['fs.read'] },
       capability: { enabled: true },
-    } as OmniHarnessConfig);
+    } as AttestConfig);
     assert.ok(enabled.pluginStack !== undefined);
     assert.ok(enabled.capabilityStack !== undefined);
     assert.equal(enabled.plugin?.enabled, true);

@@ -61,7 +61,7 @@ vi.mock('node:fs', async (importOriginal) => {
 import { CorpusWatchRegistry } from '../../../src/kernel/context/corpusWatchRegistry.ts';
 
 test('ensure/isActive/isDirty/clearDirty/close 的确定性语义', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-d-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
   state.mode = 'ok';
   const registry = new CorpusWatchRegistry(true);
   try {
@@ -93,7 +93,7 @@ test('ensure/isActive/isDirty/clearDirty/close 的确定性语义', () => {
 });
 
 test('watcher.close 抛错（平台差异）被吞掉，不影响关闭语义', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-d-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
   state.mode = 'ok';
   const registry = new CorpusWatchRegistry(true);
   try {
@@ -108,7 +108,7 @@ test('watcher.close 抛错（平台差异）被吞掉，不影响关闭语义', 
 });
 
 test('watcher 运行时 error ⇒ 关闭 watcher 并永久降级（不再重建）', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-d-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
   state.mode = 'ok';
   const registry = new CorpusWatchRegistry(true);
   try {
@@ -127,7 +127,7 @@ test('watcher 运行时 error ⇒ 关闭 watcher 并永久降级（不再重建�
 });
 
 test('watch() 抛错（平台不支持）⇒ 降级且不抛', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-d-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
   state.mode = 'throw';
   const registry = new CorpusWatchRegistry(true);
   try {
@@ -141,7 +141,7 @@ test('watch() 抛错（平台不支持）⇒ 降级且不抛', () => {
 });
 
 test('关闭开关时不建立 watcher；观测计数与 stat 签名兜底', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-d-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
   const disabled = new CorpusWatchRegistry(false);
   const callsBefore = state.watchCalls;
   try {

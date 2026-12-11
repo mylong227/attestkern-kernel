@@ -20,7 +20,7 @@ export type { RemotePluginOptions } from "./remotePlugin/remotePluginOptions.ts"
 export type { RemotePluginRestartPolicy } from "./remotePlugin/remotePluginRestartPolicy.ts";
 
 import type { RemotePluginOptions } from "./remotePlugin/remotePluginOptions.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * 远程插件适配器（ADR-0012）：把 Worker 工具桥接进宿主 `ToolPort`。
@@ -77,9 +77,9 @@ export class RemotePlugin implements Plugin {
     const requireSandbox =
       this.options.requireOsSandbox ?? KernelEnv.raw(ENV.pluginRequireOsSandbox) !== '0';
     if (requireSandbox && sandbox?.wrapArgv === undefined && sandbox?.wrapCommand === undefined) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         'SANDBOX_UNAVAILABLE: ' + `远程插件必须配置 OS 沙箱（wrapArgv/wrapCommand）；` +
-          `请选择 wsl-bwrap / container 沙箱，或显式设置 OMNI_PLUGIN_REQUIRE_OS_SANDBOX=0。`,
+          `请选择 wsl-bwrap / container 沙箱，或显式设置 ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX=0。`,
       );
     }
     this.stopping = false;
@@ -100,7 +100,7 @@ export class RemotePlugin implements Plugin {
         (this.options.permissions ?? []) as readonly PluginPermission[],
         join(
           this.options.workspaceRoot ?? process.cwd(),
-          '.omniharness',
+          '.attestkern',
           'plugin-store',
           this.options.name,
         ),
@@ -145,11 +145,11 @@ export class RemotePlugin implements Plugin {
     const supervisor = this.supervisor;
     const tools = this.toolPort as RegistrarToolPort;
     if (supervisor === undefined || tools === undefined || typeof tools.register !== 'function') {
-      throw new OmniError(ErrorCode.NOT_READY, `插件 Worker 尚未就绪（工具端口不支持注册）`);
+      throw new AttestError(ErrorCode.NOT_READY, `插件 Worker 尚未就绪（工具端口不支持注册）`);
     }
     const original = registration.definition.name;
     if (!/^[a-z][a-z0-9_-]*$/u.test(original)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'INVALID_TOOL: ' + `工具名不合法: ${String(original)}`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'INVALID_TOOL: ' + `工具名不合法: ${String(original)}`);
     }
     // 2026-11-07 审计 P1-53：旧实现 `const prefixed = original`——所谓「前缀」是空操作，
     // 插件工具以裸名进宿主表，注册顺序决定能否抢占 `shell` 等宿主名。现按插件名加前缀。
@@ -230,7 +230,7 @@ export class RemotePlugin implements Plugin {
    */
   private async ensureRestarted(): Promise<void> {
     if (this.stopping) {
-      throw new OmniError(ErrorCode.CONFLICT, `插件正在停机，拒绝重启`);
+      throw new AttestError(ErrorCode.CONFLICT, `插件正在停机，拒绝重启`);
     }
     if (this.restarting !== undefined) {
       return this.restarting;
@@ -247,7 +247,7 @@ export class RemotePlugin implements Plugin {
    */
   private async restart(): Promise<void> {
     if (this.restartAttempts >= this.restartPolicy.maxAttempts) {
-      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
         `重启次数已达上限 ${String(this.restartPolicy.maxAttempts)}；插件进入隔离态，等待人工处理`,
       );
     }
@@ -259,7 +259,7 @@ export class RemotePlugin implements Plugin {
     await new Promise<void>((resolve) => setTimeout(resolve, delay));
     const supervisor = this.supervisor;
     if (supervisor === undefined) {
-      throw new OmniError(ErrorCode.NOT_READY, `Worker 监督器未初始化`);
+      throw new AttestError(ErrorCode.NOT_READY, `Worker 监督器未初始化`);
     }
     await supervisor.stop();
     await supervisor.start((registration) => this.registerTool(registration));

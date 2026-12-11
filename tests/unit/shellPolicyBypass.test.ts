@@ -57,16 +57,16 @@ test('ShellCommandPolicy：enforce 档下单 & 后的禁用程序被拒（此前
 });
 
 test('ShellCommandPolicy：网络程序名单含宿主二进制（powershell 被 SEC-02 收口识别）', () => {
-  const original = process.env['OMNI_NETWORK_ALLOW'];
+  const original = process.env['ATTESTKERN_NETWORK_ALLOW'];
   try {
-    process.env['OMNI_NETWORK_ALLOW'] = '1';
+    process.env['ATTESTKERN_NETWORK_ALLOW'] = '1';
     const policy = new ShellCommandPolicy({ mode: 'enforce' });
-    // powershell 已入 NETWORK_PROGRAMS：OMNI_NETWORK_ALLOW 开启时被 SEC-02 判定为网络外联通道。
+    // powershell 已入 NETWORK_PROGRAMS：ATTESTKERN_NETWORK_ALLOW 开启时被 SEC-02 判定为网络外联通道。
     const verdict = policy.decide('powershell -c "Invoke-RestMethod http://x"');
     assert.notEqual(verdict, undefined, 'powershell must be recognized as a network program');
   } finally {
-    if (original === undefined) delete process.env['OMNI_NETWORK_ALLOW'];
-    else process.env['OMNI_NETWORK_ALLOW'] = original;
+    if (original === undefined) delete process.env['ATTESTKERN_NETWORK_ALLOW'];
+    else process.env['ATTESTKERN_NETWORK_ALLOW'] = original;
   }
 });
 

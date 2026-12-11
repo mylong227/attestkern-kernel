@@ -13,7 +13,7 @@ native/*.node
 /coverage/
 *.tgz
 .audit/
-.omniharness/
+.attestkern/
 .zcode/
 
 # Cargo output is kept in an external CARGO_TARGET_DIR.

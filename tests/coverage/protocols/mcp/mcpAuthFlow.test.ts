@@ -116,7 +116,7 @@ let dir = '';
 let tokenFile = '';
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'omni-cov-c-flow-'));
+  dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-c-flow-'));
   tokenFile = join(dir, 'mcp-tokens.json');
 });
 
@@ -168,10 +168,10 @@ test('完整授权：授权 URL 参数 + 回调 code/state/iss → 换令牌并�
   }
 });
 
-test('缺省 tokenStore 时写入 OMNI_MCP_TOKENS_FILE 指向的存储', async () => {
+test('缺省 tokenStore 时写入 ATTESTKERN_MCP_TOKENS_FILE 指向的存储', async () => {
   const endpoint = await TokenEndpoint.start();
-  const previous = process.env['OMNI_MCP_TOKENS_FILE'];
-  process.env['OMNI_MCP_TOKENS_FILE'] = tokenFile;
+  const previous = process.env['ATTESTKERN_MCP_TOKENS_FILE'];
+  process.env['ATTESTKERN_MCP_TOKENS_FILE'] = tokenFile;
   try {
     const stored = await McpAuthFlow.run({
       authorizeUrl: endpoint.authorizeUrl,
@@ -188,18 +188,18 @@ test('缺省 tokenStore 时写入 OMNI_MCP_TOKENS_FILE 指向的存储', async (
       'flow-token',
     );
   } finally {
-    if (previous === undefined) delete process.env['OMNI_MCP_TOKENS_FILE'];
-    else process.env['OMNI_MCP_TOKENS_FILE'] = previous;
+    if (previous === undefined) delete process.env['ATTESTKERN_MCP_TOKENS_FILE'];
+    else process.env['ATTESTKERN_MCP_TOKENS_FILE'] = previous;
     await endpoint.close();
   }
 });
 
-test('缺省 tokenStore 且无 OMNI_MCP_TOKENS_FILE：写入 OMNI_HOME 缺省路径；无 refresh 不写该字段', async () => {
+test('缺省 tokenStore 且无 ATTESTKERN_MCP_TOKENS_FILE：写入 ATTESTKERN_HOME 缺省路径；无 refresh 不写该字段', async () => {
   const endpoint = await TokenEndpoint.start(false);
-  const previousHome = process.env['OMNI_HOME'];
-  const previousFile = process.env['OMNI_MCP_TOKENS_FILE'];
-  process.env['OMNI_HOME'] = dir;
-  delete process.env['OMNI_MCP_TOKENS_FILE'];
+  const previousHome = process.env['ATTESTKERN_HOME'];
+  const previousFile = process.env['ATTESTKERN_MCP_TOKENS_FILE'];
+  process.env['ATTESTKERN_HOME'] = dir;
+  delete process.env['ATTESTKERN_MCP_TOKENS_FILE'];
   try {
     const stored = await McpAuthFlow.run({
       authorizeUrl: endpoint.authorizeUrl,
@@ -217,10 +217,10 @@ test('缺省 tokenStore 且无 OMNI_MCP_TOKENS_FILE：写入 OMNI_HOME 缺省路
     assert.equal(persisted?.accessToken, 'flow-token');
     assert.equal('refreshToken' in (persisted ?? {}), false);
   } finally {
-    if (previousHome === undefined) delete process.env['OMNI_HOME'];
-    else process.env['OMNI_HOME'] = previousHome;
-    if (previousFile === undefined) delete process.env['OMNI_MCP_TOKENS_FILE'];
-    else process.env['OMNI_MCP_TOKENS_FILE'] = previousFile;
+    if (previousHome === undefined) delete process.env['ATTESTKERN_HOME'];
+    else process.env['ATTESTKERN_HOME'] = previousHome;
+    if (previousFile === undefined) delete process.env['ATTESTKERN_MCP_TOKENS_FILE'];
+    else process.env['ATTESTKERN_MCP_TOKENS_FILE'] = previousFile;
     await endpoint.close();
   }
 });

@@ -9,14 +9,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { OmniCliLocator } from '../../../../src/kernel/native/omniCliLocator.ts';
+import { AttestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
 import { SessionSummaryBuilder } from '../../../../src/kernel/util/sessionSummaryBuilder.ts';
 import { WorkerOrchestrator } from '../../../../src/kernel/worker/workerOrchestrator.ts';
 import type { SummaryEvent } from '../../../../src/kernel/util/sessionSummaryBuilder.ts';
 import type { WorkerRegistryPort } from '../../../../src/contracts/ports/worker/workerRegistryPort.ts';
 import type { Worker, WorkerResult } from '../../../../src/kernel/worker/worker.ts';
 
-/** 临时目录夹具（前缀 `omni-cov-t-`）。 */
+/** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */
 class TempDir {
   public readonly path: string;
 
@@ -25,7 +25,7 @@ class TempDir {
   }
 
   public static create(): TempDir {
-    return new TempDir(mkdtempSync(join(tmpdir(), 'omni-cov-t-')));
+    return new TempDir(mkdtempSync(join(tmpdir(), 'attestkern-cov-t-')));
   }
 
   public dispose(): void {
@@ -164,46 +164,46 @@ test('workerOrchestrator：批量委派保持顺序，并发 >1 也同序', asyn
   );
 });
 
-test('omniCliLocator：显式 OMNI_CLI_BIN 优先；不存在则回落', () => {
+test('attestCliLocator：显式 ATTESTKERN_CLI_BIN 优先；不存在则回落', () => {
   const temp = TempDir.create();
-  const previousBin = process.env['OMNI_CLI_BIN'];
+  const previousBin = process.env['ATTESTKERN_CLI_BIN'];
   const previousPath = process.env['PATH'];
   try {
-    const explicit = join(temp.path, 'omni-cli.exe');
+    const explicit = join(temp.path, 'attestkern-cli.exe');
     writeFileSync(explicit, '', 'utf8');
-    process.env['OMNI_CLI_BIN'] = explicit;
-    assert.equal(OmniCliLocator.locate(), explicit);
+    process.env['ATTESTKERN_CLI_BIN'] = explicit;
+    assert.equal(AttestCliLocator.locate(), explicit);
 
-    process.env['OMNI_CLI_BIN'] = join(temp.path, 'missing.exe');
+    process.env['ATTESTKERN_CLI_BIN'] = join(temp.path, 'missing.exe');
     process.env['PATH'] = '';
-    // 本仓已带 `native/<platform>-<arch>/omni-cli.exe` 时，显式覆盖失效后回落仓内产物；
+    // 本仓已带 `native/<platform>-<arch>/attestkern-cli.exe` 时，显式覆盖失效后回落仓内产物；
     // 该分支（以及 locate() 的抛错分支）在没有仓内产物的部署上才可达。
-    const fallback = OmniCliLocator.tryLocate();
+    const fallback = AttestCliLocator.tryLocate();
     assert.equal(typeof fallback === 'string' || fallback === undefined, true);
   } finally {
-    if (previousBin === undefined) delete process.env['OMNI_CLI_BIN'];
-    else process.env['OMNI_CLI_BIN'] = previousBin;
+    if (previousBin === undefined) delete process.env['ATTESTKERN_CLI_BIN'];
+    else process.env['ATTESTKERN_CLI_BIN'] = previousBin;
     if (previousPath === undefined) delete process.env['PATH'];
     else process.env['PATH'] = previousPath;
     temp.dispose();
   }
 });
 
-test('omniCliLocator：仓内产物候选优先于 PATH（PATH 分支被遮蔽）', () => {
+test('attestCliLocator：仓内产物候选优先于 PATH（PATH 分支被遮蔽）', () => {
   const temp = TempDir.create();
-  const previousBin = process.env['OMNI_CLI_BIN'];
+  const previousBin = process.env['ATTESTKERN_CLI_BIN'];
   const previousPath = process.env['PATH'];
   try {
-    delete process.env['OMNI_CLI_BIN'];
-    const binaryName = process.platform === 'win32' ? 'omni-cli.exe' : 'omni-cli';
+    delete process.env['ATTESTKERN_CLI_BIN'];
+    const binaryName = process.platform === 'win32' ? 'attestkern-cli.exe' : 'attestkern-cli';
     const bin = join(temp.path, binaryName);
     writeFileSync(bin, '', 'utf8');
     process.env['PATH'] = temp.path;
-    const located = OmniCliLocator.tryLocate();
+    const located = AttestCliLocator.tryLocate();
     assert.equal(typeof located === 'string' || located === undefined, true);
   } finally {
-    if (previousBin === undefined) delete process.env['OMNI_CLI_BIN'];
-    else process.env['OMNI_CLI_BIN'] = previousBin;
+    if (previousBin === undefined) delete process.env['ATTESTKERN_CLI_BIN'];
+    else process.env['ATTESTKERN_CLI_BIN'] = previousBin;
     if (previousPath === undefined) delete process.env['PATH'];
     else process.env['PATH'] = previousPath;
     temp.dispose();

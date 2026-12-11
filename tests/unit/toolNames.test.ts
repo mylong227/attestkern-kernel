@@ -12,13 +12,13 @@ import assert from 'node:assert/strict';
 import { TOOL_NAMES, MUTATING_TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import { MockModel } from '../../src/kernel/adapters/model/mockModel.ts';
-import type { OmniHarnessConfig } from '../../src/contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 
 test('A. 已注册 ⊆ 本表：默认路径全部工具名都取自 TOOL_NAMES', () => {
   const resolved = ConfigFactory.build({
     workspaceRoot: process.cwd(),
     model: new MockModel(),
-  } as unknown as OmniHarnessConfig);
+  } as unknown as AttestConfig);
   const values = new Set<string>(Object.values(TOOL_NAMES));
   const registered = resolved.tools.list().map((definition) => definition.name);
   assert.ok(registered.length >= 30, `默认注册数异常：${String(registered.length)}`);
@@ -38,7 +38,7 @@ test('B. 本表自洽：值唯一 + 形态合法（小写 slug）', () => {
 });
 
 test('D. 写类登记：会落盘的工具必须在 MUTATING_TOOL_NAMES（审计 P0 回归）', () => {
-  // sketch_write 真实 writeFile 到 `.omniharness/sketches/`——漏登记会让 plan 模式只读
+  // sketch_write 真实 writeFile 到 `.attestkern/sketches/`——漏登记会让 plan 模式只读
   // 承诺、监督 safe/locked 否决、调度器串行屏障三处同时静默失效。
   assert.ok(
     MUTATING_TOOL_NAMES.has(TOOL_NAMES.sketchWrite),

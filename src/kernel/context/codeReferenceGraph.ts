@@ -3,7 +3,7 @@
  * Cody 代码图 SCIP）。这是把「代码库当互联图而非文档袋」的离线零重嵌税落地。
  *
  * 为什么是一张**新图**而不是复用既有 codeGraph：
- *   - 既有 buildCodeGraph 在 omniharness 语料上建出 429k 稠密边，文件召回实测 −6.1pp（负）。
+ *   - 既有 buildCodeGraph 在 attestkern 语料上建出 429k 稠密边，文件召回实测 −6.1pp（负）。
  *     **根因已由 evals/rank-veto-retro.mjs 实测更正**：并非「PageRank 收敛至近均匀」——
  *     实测稳态 KL 0.522、有效支撑率 0.593、度 Gini 0.482，分布远非均匀。
  *     真机理是**排序对查询不敏感**：33 条真实查询的 Top-14 跨查询平均重合度 **0.936**（BM25 仅 0.058），

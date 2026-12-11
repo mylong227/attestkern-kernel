@@ -7,4 +7,4 @@
  *
  * 住在 contracts 是因为消费方横跨 `context/` 与 `workbench/`（后者还要保持零 `node:` 依赖）。
  */
-export const COMPACTION_MARKER = 'OMNI_COMPACTION_V1';
+export const COMPACTION_MARKER = 'ATTESTKERN_COMPACTION_V1';

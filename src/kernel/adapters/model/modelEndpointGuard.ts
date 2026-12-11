@@ -1,4 +1,4 @@
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * 模型端点 URL 的**出口守卫**（2026-12-05 CR P2：模型调用绕过 egress/凭据校验）。
@@ -16,17 +16,17 @@ export class ModelEndpointGuard {
    * 校验并原样返回端点。
    * @param url 适配器拼好的请求 URL。
    * @returns 原 URL。
-   * @throws 非法 URL 或内嵌凭据时抛 OmniError（fail-closed）。
+   * @throws 非法 URL 或内嵌凭据时抛 AttestError（fail-closed）。
    */
   public static assert(url: string): string {
     let parsed: URL;
     try {
       parsed = new URL(url);
     } catch {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `模型端点不是合法 URL: ${String(url)}`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `模型端点不是合法 URL: ${String(url)}`);
     }
     if (parsed.username !== '' || parsed.password !== '') {
-      throw new OmniError(
+      throw new AttestError(
         ErrorCode.NETWORK_ERROR,
         '模型端点 URL 不得内嵌凭据（请把密钥放到 apiKey 配置，而不是 baseUrl 的 user:pass@）',
       );

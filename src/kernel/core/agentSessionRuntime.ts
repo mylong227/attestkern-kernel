@@ -19,7 +19,7 @@ export type { AgentSessionOpen } from "./agentSessionRuntime/agentSessionOpen.ts
 import type { AgentSessionFinish } from "./agentSessionRuntime/agentSessionFinish.ts";
 
 import type { SessionReservation } from "./agentSessionRuntime/sessionReservation.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * Agent 会话运行时：在跑会话表、取消令牌、write-behind 持久化器、回卷登记的生命周期。
@@ -111,7 +111,7 @@ export class AgentSessionRuntime {
    */
   public reserve(sessionId: string): () => void {
     if (this.has(sessionId)) {
-      throw new OmniError(ErrorCode.SESSION_BUSY, `会话 ${String(sessionId)} 已有回合在跑：不允许并发执行（事件历史会互相覆盖）`);
+      throw new AttestError(ErrorCode.SESSION_BUSY, `会话 ${String(sessionId)} 已有回合在跑：不允许并发执行（事件历史会互相覆盖）`);
     }
     const reservation: SessionReservation = { token: {}, cancel: new CancellationToken() };
     this.reservations.set(sessionId, reservation);

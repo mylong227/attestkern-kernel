@@ -708,15 +708,15 @@ test('SemanticRecallConfigValidator.requested：显式 mode 恒优先于 env 别
   assert.equal(typeof SemanticRecallConfigValidator.requested(), 'boolean');
 });
 
-test('SemanticRecallConfigValidator.requested：段缺省时 env 别名 OMNI_SEMANTIC_RECALL=1 生效', () => {
+test('SemanticRecallConfigValidator.requested：段缺省时 env 别名 ATTESTKERN_SEMANTIC_RECALL=1 生效', () => {
   assert.equal(
-    KernelEnv.withSnapshot({ OMNI_SEMANTIC_RECALL: '1' }, () =>
+    KernelEnv.withSnapshot({ ATTESTKERN_SEMANTIC_RECALL: '1' }, () =>
       SemanticRecallConfigValidator.requested(),
     ),
     true,
   );
   assert.equal(
-    KernelEnv.withSnapshot({ OMNI_SEMANTIC_RECALL: '0' }, () =>
+    KernelEnv.withSnapshot({ ATTESTKERN_SEMANTIC_RECALL: '0' }, () =>
       SemanticRecallConfigValidator.requested(),
     ),
     false,

@@ -18,7 +18,7 @@ export class PlanningDirective {
   }
 
   /**
-   * 是否启用回合级规划强制（`OMNI_PLANNING_GUARD=0` 可关闭，供测试/特殊部署）。
+   * 是否启用回合级规划强制（`ATTESTKERN_PLANNING_GUARD=0` 可关闭，供测试/特殊部署）。
    * @returns 启用时为 true。
    */
   public static enabled(): boolean {

@@ -153,7 +153,7 @@ export class VerifiableReward {
         // （跨进程并发不是被验证行为的一部分）。
         tmp = join(
           tmpdir(),
-          `omni-rlvr-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}${extension}`,
+          `attestkern-rlvr-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}${extension}`,
         );
         try {
           writeFileSync(tmp, candidate.code, 'utf8');

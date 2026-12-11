@@ -50,13 +50,13 @@ import { DefaultUserResponder } from '../adapters/user/defaultUserResponder.ts';
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 import { RbacPolicy } from '../security/rbacPolicy.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 
 /** Spill 默认目录（#74：超大工具输出外溢，避免撑爆上下文）。 */
-const DEFAULT_SPILL_DIR = '.omniharness/spill';
+const DEFAULT_SPILL_DIR = '.attestkern/spill';
 
 /**
- * 端口装配器（组合根一侧）：把 `OmniHarnessConfig` parts 收敛为具体端口实例。
+ * 端口装配器（组合根一侧）：把 `AttestConfig` parts 收敛为具体端口实例。
  * 原模块级 builder 纯函数归拢为 `ConfigBuilder` 方法族；OOP 收口（2026-09-11）改为实例方法。
  * 2026-11-07 审计 P2：删除「静态门面 → 模块单例」的别名 shim，对外只保留实例入口
  * （默认实例 {@link configBuilder}，也可自行 `new`）。
@@ -75,7 +75,7 @@ export class ConfigBuilder {
    * @param sandbox 沙箱端口（policy 档位裁决依赖）
    * @returns 审批端口（可含缓存包装层）
    */
-  public buildApprovals(partial: OmniHarnessConfig, sandbox: SandboxPort): ApprovalPort {
+  public buildApprovals(partial: AttestConfig, sandbox: SandboxPort): ApprovalPort {
     const inner = partial.approvals ?? new DenyApproval();
     if (partial.approvalCache !== true) {
       return inner;
@@ -102,10 +102,10 @@ export class ConfigBuilder {
    *   预算硬门禁优先于一切）。
    * 三者皆可选，对上层透明（名称/接口不变）。最终顺序：`Budgeted(Circuit(Retrying(inner)))`。
    */
-  public buildModel(partial: OmniHarnessConfig, budget: CostBudget | undefined): ModelPort {
+  public buildModel(partial: AttestConfig, budget: CostBudget | undefined): ModelPort {
     let inner: ModelPort;
     if (partial.modelRouter !== undefined) {
-      // modelRouter 存在时**覆盖**显式 model——可行动告警在 omniKernelAssembler（那里才知道
+      // modelRouter 存在时**覆盖**显式 model——可行动告警在 attestKernelAssembler（那里才知道
       // model 是显式传入还是装配器缺省填充；review-r20 P3：本层无法区分，warn 会误响）。
       inner = this.buildRouter(partial.modelRouter, partial.unconfiguredModel);
     } else {
@@ -318,7 +318,7 @@ export class ConfigBuilder {
    * 服务器由用户自备——这是无第三方依赖铁律下接入 LSP 的唯一合规方式；不配则端口为 undefined，LSP 工具不注册。
    * rootUri 缺省用 workspaceRoot 推导的 file:// URI。
    */
-  public buildLsp(partial: OmniHarnessConfig): LspPort | undefined {
+  public buildLsp(partial: AttestConfig): LspPort | undefined {
     if (partial.lspServer === undefined || partial.lspServer.serverCommand.trim() === '') {
       return undefined;
     }
@@ -341,7 +341,7 @@ export class ConfigBuilder {
    * 装配 Agent 密码学身份端口（#S33）：仅当配置了 `agentIdentity`（私钥或 runtimeId）时构造 `Ed25519AgentIdentity`。
    * 无第三方依赖（仅 Node 内置 node:crypto）。不配则端口为 undefined，`agent_identity` 工具不注册。
    */
-  public buildIdentity(partial: OmniHarnessConfig): AgentIdentityPort | undefined {
+  public buildIdentity(partial: AttestConfig): AgentIdentityPort | undefined {
     if (partial.agentIdentity === undefined) {
       return undefined;
     }
@@ -361,7 +361,7 @@ export class ConfigBuilder {
    * 子代工具子集需从父工具集裁剪，故此处存在构造期循环引用（运行时解引用，无害）。
    */
   public seedOf(
-    partial: OmniHarnessConfig,
+    partial: AttestConfig,
     approvals: ApprovalPort,
     sandbox: SandboxPort,
     events: EventPort,
@@ -434,7 +434,7 @@ export class ConfigBuilder {
   }
 
   /** 构建外溢端口：自定义优先，否则按 spillAdapter 选内置实现。 */
-  public buildSpill(partial: OmniHarnessConfig): SpillPort {
+  public buildSpill(partial: AttestConfig): SpillPort {
     if (partial.spill !== undefined) {
       return partial.spill;
     }

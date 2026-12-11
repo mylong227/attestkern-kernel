@@ -81,14 +81,14 @@ export class EffectJournal {
   }
 
   /**
-   * 会话效果日志的默认路径：`<workspace>/.omniharness/effects/<safe-session>.jsonl`。
+   * 会话效果日志的默认路径：`<workspace>/.attestkern/effects/<safe-session>.jsonl`。
    * @param workspaceRoot 工作区根。
    * @param sessionId 会话 ID。
    * @returns 绝对路径。
    */
   public static pathFor(workspaceRoot: string, sessionId: string): string {
     const safe = sessionId.replace(/[^a-zA-Z0-9._-]/gu, '_');
-    return join(workspaceRoot, '.omniharness', 'effects', `${safe}.jsonl`);
+    return join(workspaceRoot, '.attestkern', 'effects', `${safe}.jsonl`);
   }
 
   /**

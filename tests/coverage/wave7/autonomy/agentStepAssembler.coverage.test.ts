@@ -51,7 +51,7 @@ const depsOf = (observeInjection: () => void): never =>
   ({
     runtime: {
       config: {
-        workspaceRoot: 'C:\\omni-cov-y-ws',
+        workspaceRoot: 'C:\\attestkern-cov-y-ws',
         compactionMaxTokens: 4096,
         compactionKeepRecent: 2,
         retrievalContext: {
@@ -71,7 +71,7 @@ const depsOf = (observeInjection: () => void): never =>
       toolResourceGate: {},
       supervisor: {},
       spiller: {},
-      storage: { location: 'C:\\omni-cov-y-state' },
+      storage: { location: 'C:\\attestkern-cov-y-state' },
       retrieval: {},
       budgetDegrade: { shouldDegrade: false },
       failureAdvisor: undefined,

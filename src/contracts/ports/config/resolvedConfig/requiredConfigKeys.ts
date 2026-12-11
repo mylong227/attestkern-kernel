@@ -4,7 +4,7 @@
  *
  * 为什么用映射类型而不是在 `ResolvedConfig` 里逐字段重声明：重声明会让同一字段出现在
  * 两份契约里（配置面宽度指标因此重复计数，且两处类型容易漂移）。这里只声明
- * 「哪些键被收紧」这一个事实，字段类型仍只有 `OmniHarnessConfig` 一份来源。
+ * 「哪些键被收紧」这一个事实，字段类型仍只有 `AttestConfig` 一份来源。
  */
 export type RequiredConfigKeys =
   | 'approvals'

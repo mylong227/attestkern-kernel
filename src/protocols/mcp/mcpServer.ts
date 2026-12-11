@@ -17,11 +17,11 @@ import type { McpDecorationDeps } from "./mcpServer/mcpDecorationDeps.ts";
 
 /**
  * @beta
- * MCP 服务端：把 OmniHarness 工具集暴露给任意 MCP 客户端。
+ * MCP 服务端：把 AttestKernel 工具集暴露给任意 MCP 客户端。
 
 /**
  * @beta
- * MCP 服务端：把 OmniHarness 工具集暴露给任意 MCP 客户端。
+ * MCP 服务端：把 AttestKernel 工具集暴露给任意 MCP 客户端。
  *
  * 2026-07-28 无状态实现：
  *  - 每个请求的 `_meta` 携带协议版本 / 客户端能力 / 客户端信息，服务端逐请求校验版本；
@@ -50,7 +50,7 @@ export class McpServer {
    * @param options 传输、工具集、门禁、资源/提示后端、缓存与 MRTR live handler。
    */
   public constructor(private readonly options: McpServerOptions) {
-    this.serverInfo = options.serverInfo ?? { name: 'omniharness', version: '0.1.0' };
+    this.serverInfo = options.serverInfo ?? { name: 'attestkern', version: '0.1.0' };
     this.cache = new McpCachePolicy(options.cache);
     this.subscriptions = new McpSubscriptionService(
       options.transport,

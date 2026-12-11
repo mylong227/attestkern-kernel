@@ -122,7 +122,7 @@ export class SubagentOrchestrator {
   /**
    * 子代理轨迹持久化（VER-04）：把子代事件写进父存储的独立 session 文件。
    *
-   * 为什么必须在这里做：子代 storage 被重定位到隔离工作树 `.omni-storage`，worktree
+   * 为什么必须在这里做：子代 storage 被重定位到隔离工作树 `.attestkern-storage`，worktree
    * cleanup 会把它删掉；`SubagentEventBridge` 只在内存。清理前落一份到父存储，
    * `--session <childId>` / `trace read` 才查得到，审计链不在子代理处断掉。
    * @param result 子代理结果（含 events）。
@@ -147,7 +147,7 @@ export class SubagentOrchestrator {
    * 采集隔离工作树里的改动并挂到结果上（清理前的最后一步）。
    *
    * 为什么要有它：子代理的写入原先随工作树一起被删掉——父代理收到 `ok:true` 却拿不到任何改动，
-   * 这是"假成功 + 静默数据丢失"。现在把 patch 落到 `.omniharness/subagent-patches/`（gitignored）
+   * 这是"假成功 + 静默数据丢失"。现在把 patch 落到 `.attestkern/subagent-patches/`（gitignored）
    * 并把文件清单/路径回传，父级或用户可 `git apply` 取回。
    *
    * 全部 fail-soft + fail-closed 标记：采集/落盘异常只告警并把 `writesUnrecoverable` 置真

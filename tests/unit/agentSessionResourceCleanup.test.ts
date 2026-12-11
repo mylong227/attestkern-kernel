@@ -28,7 +28,7 @@ const tools: ToolPort = {
 };
 
 test('completionGateFactory 抛错后：在跑登记释放，同一会话可再次 resume', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-agent-cleanup-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-agent-cleanup-'));
   try {
     const config = ConfigFactory.build({
       workspaceRoot,

@@ -7,7 +7,7 @@
  * ② 显式 `--config` / `--profile` 是明确意图：路径写错必须启动失败；
  * ③ 信任闸真的作用在项目层/profile 层/bundle 层上（未信任工作区的权威键被剔除）。
  *
- * 隔离：用户级 home 一律注入 `userHomedir`（落在 `omni-cov-b-` 临时根），env 用 `KernelEnv.withSnapshot`。
+ * 隔离：用户级 home 一律注入 `userHomedir`（落在 `attestkern-cov-b-` 临时根），env 用 `KernelEnv.withSnapshot`。
  */
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,11 +20,11 @@ import { ConfigFile } from '../../../src/kernel/config/configFile.ts';
 import { ConfigError } from '../../../src/kernel/config/configError.ts';
 import { KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';
 
-/** 每个用例独立的临时根（`omni-cov-b-` 前缀）。 */
+/** 每个用例独立的临时根（`attestkern-cov-b-` 前缀）。 */
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-b-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-b-'));
 });
 
 afterEach(() => {
@@ -38,7 +38,7 @@ const writeJson = (file: string, value: unknown): string => {
   return file;
 };
 
-/** 临时用户级 home（用户配置落在 `<home>/.omniharness/omniharness.json`）。 */
+/** 临时用户级 home（用户配置落在 `<home>/.attestkern/attestkern.json`）。 */
 const homeOf = (): string => join(root, 'home');
 
 /** 断言抛出 `ConfigError` 且消息含 `needle`。 */
@@ -57,10 +57,10 @@ const assertConfigError = (run: () => unknown, needle: string): void => {
 // find / load / save
 // ---------------------------------------------------------------------------
 
-test('ConfigFile.find：从子目录向上找到最近的 omniharness.json', () => {
+test('ConfigFile.find：从子目录向上找到最近的 attestkern.json', () => {
   const loader = new ConfigFile();
   const workspace = join(root, 'proj');
-  const configPath = writeJson(join(workspace, 'omniharness.json'), { model: 'm' });
+  const configPath = writeJson(join(workspace, 'attestkern.json'), { model: 'm' });
   const deep = join(workspace, 'a', 'b', 'c');
   mkdirSync(deep, { recursive: true });
   assert.equal(loader.find(deep), configPath);
@@ -102,14 +102,14 @@ test('ConfigFile.load：非法 JSON / 顶层非对象 一律 fail-closed（不�
 test('loadLayered：项目配置读不了 / 不是 JSON / 顶层非对象 都是启动失败（readStrict 严格口径）', () => {
   const loader = new ConfigFile();
 
-  const dirAsConfig = join(root, 'ws-dir', 'omniharness.json');
+  const dirAsConfig = join(root, 'ws-dir', 'attestkern.json');
   mkdirSync(dirAsConfig, { recursive: true });
   assertConfigError(
     () => loader.loadLayered({ workspace: join(root, 'ws-dir'), userHomedir: homeOf() }),
     '无法读取配置文件',
   );
 
-  const badJson = join(root, 'ws-json', 'omniharness.json');
+  const badJson = join(root, 'ws-json', 'attestkern.json');
   mkdirSync(dirname(badJson), { recursive: true });
   writeFileSync(badJson, '{ not json', 'utf8');
   assertConfigError(
@@ -117,7 +117,7 @@ test('loadLayered：项目配置读不了 / 不是 JSON / 顶层非对象 都是
     '不是合法 JSON',
   );
 
-  const nullTop = join(root, 'ws-null', 'omniharness.json');
+  const nullTop = join(root, 'ws-null', 'attestkern.json');
   mkdirSync(dirname(nullTop), { recursive: true });
   writeFileSync(nullTop, 'null', 'utf8');
   assertConfigError(
@@ -128,7 +128,7 @@ test('loadLayered：项目配置读不了 / 不是 JSON / 顶层非对象 都是
 
 test('ConfigFile.save：写出嵌套 JSON 且可被 load 读回；未知键 fail-closed', () => {
   const loader = new ConfigFile();
-  const file = join(root, 'nested', 'omniharness.json');
+  const file = join(root, 'nested', 'attestkern.json');
   loader.save(file, {
     model: 'm',
     permission: { defaultDecision: 'ask' },
@@ -152,14 +152,14 @@ test('ConfigFile.save：写出嵌套 JSON 且可被 load 读回；未知键 fail
 test('loadLayered：用户级 → 项目级 → profile → env 的覆盖顺序', () => {
   const loader = new ConfigFile();
   const workspace = join(root, 'ws');
-  writeJson(join(homeOf(), '.omniharness', 'omniharness.json'), {
+  writeJson(join(homeOf(), '.attestkern', 'attestkern.json'), {
     model: 'user-model',
     reasoning: 'low',
   });
-  writeJson(join(workspace, 'omniharness.json'), { reasoning: 'high' });
+  writeJson(join(workspace, 'attestkern.json'), { reasoning: 'high' });
   writeJson(join(workspace, 'profiles', 'dev.json'), { maxSteps: 9 });
 
-  const merged = KernelEnv.withSnapshot({ OMNIHARNESS_MAX_STEPS: '11' }, () =>
+  const merged = KernelEnv.withSnapshot({ ATTESTKERN_MAX_STEPS: '11' }, () =>
     loader.loadLayered({
       workspace,
       profile: 'dev',
@@ -200,7 +200,7 @@ test('loadLayered：用户级 profile 不受工作区信任约束（只有工作
   const loader = new ConfigFile();
   const workspace = join(root, 'ws');
   mkdirSync(workspace, { recursive: true });
-  writeJson(join(homeOf(), '.omniharness', 'profiles', 'dev.json'), {
+  writeJson(join(homeOf(), '.attestkern', 'profiles', 'dev.json'), {
     approval: 'ask',
     model: 'user-profile',
   });
@@ -221,7 +221,7 @@ test('loadLayered：用户级 profile 不受工作区信任约束（只有工作
 test('loadLayered：未信任工作区的项目层权威键被剔除，并回调信任决策', () => {
   const loader = new ConfigFile();
   const workspace = join(root, 'ws');
-  writeJson(join(workspace, 'omniharness.json'), {
+  writeJson(join(workspace, 'attestkern.json'), {
     model: 'm',
     approval: 'auto',
     plugin: { enabled: true },
@@ -244,7 +244,7 @@ test('loadLayered：未信任工作区的项目层权威键被剔除，并回调
 test('loadLayered：显式信任后项目层权威键生效，但 policy floor 仍被拦住', () => {
   const loader = new ConfigFile();
   const workspace = join(root, 'ws');
-  writeJson(join(workspace, 'omniharness.json'), {
+  writeJson(join(workspace, 'attestkern.json'), {
     approval: 'auto',
     sandbox: 'restricted',
     mcpServers: [{ name: 'local', command: 'node' }],
@@ -284,7 +284,7 @@ test('loadLayered：bundle 补丁层叠在 profile 之上、env 之下', () => {
   const loader = new ConfigFile();
   const workspace = join(root, 'ws');
   writeJson(join(workspace, 'profiles', 'dev.json'), { reasoning: 'low', model: 'profile' });
-  writeJson(join(workspace, '.omniharness', 'bundle-patches', 'a.json'), {
+  writeJson(join(workspace, '.attestkern', 'bundle-patches', 'a.json'), {
     patches: [
       { key: 'model', value: 'bundle' },
       { key: 'base_url', value: 'https://gw.internal/v1' },
@@ -302,7 +302,7 @@ test('loadLayered：bundle 补丁层叠在 profile 之上、env 之下', () => {
 
 test('loadLayered：项目配置的 DPAPI 密文无法解密 ⇒ 启动失败并点名「凭据解密失败」', () => {
   const workspace = join(root, 'ws-dpapi');
-  writeJson(join(workspace, 'omniharness.json'), { apiKeyDpapi: 'not-a-cipher' });
+  writeJson(join(workspace, 'attestkern.json'), { apiKeyDpapi: 'not-a-cipher' });
   if (process.platform !== 'win32') {
     // 非 Windows 没有 DPAPI：密文原样保留（绝不假装解密过）
     const merged = new ConfigFile().loadLayered({ workspace, userHomedir: homeOf() }) as unknown as Record<
@@ -321,10 +321,10 @@ test('loadLayered：项目配置的 DPAPI 密文无法解密 ⇒ 启动失败并
 test('loadLayered：跨层组合出「提权弱于基础」时在合并产物上失败（M53）', () => {
   const loader = new ConfigFile();
   const workspace = join(root, 'ws');
-  writeJson(join(homeOf(), '.omniharness', 'omniharness.json'), { sandbox: 'restricted' });
+  writeJson(join(homeOf(), '.attestkern', 'attestkern.json'), { sandbox: 'restricted' });
   assertConfigError(
     () =>
-      KernelEnv.withSnapshot({ OMNIHARNESS_ELEVATED_SANDBOX: 'passthrough' }, () =>
+      KernelEnv.withSnapshot({ ATTESTKERN_ELEVATED_SANDBOX: 'passthrough' }, () =>
         loader.loadLayered({ workspace, userHomedir: homeOf() }),
       ),
     '提权后反而更宽松',

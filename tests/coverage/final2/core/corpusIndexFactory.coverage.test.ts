@@ -41,7 +41,7 @@ test('CorpusIndexFactory.ttlMs：override > env > 默认', () => {
 });
 
 test('CorpusIndexFactory.contentHashes：可读目录逐文件哈希，不可读根目录返回 null', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-200a-factory-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-200a-factory-'));
   const fileAsRoot = join(root, 'not-a-dir.txt');
   try {
     writeFileSync(join(root, 'a.ts'), 'export const A = 1;', 'utf8');
@@ -56,7 +56,7 @@ test('CorpusIndexFactory.contentHashes：可读目录逐文件哈希，不可读
 });
 
 test('CorpusIndexFactory.buildFresh / buildFreshAsync：成功路径返回语料与产物表', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-200a-factory-ok-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-200a-factory-ok-'));
   try {
     writeFileSync(join(root, 'a.ts'), 'export function alpha(): number {\n  return 1;\n}\n', 'utf8');
     const fresh = CorpusIndexFactory.buildFresh(root);
@@ -71,7 +71,7 @@ test('CorpusIndexFactory.buildFresh / buildFreshAsync：成功路径返回语料
 });
 
 test('CorpusIndexFactory.buildFresh / buildFreshAsync：不可索引根目录返回 null', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-200a-factory-b-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-200a-factory-b-'));
   const fileAsRoot = join(root, 'not-a-dir.txt');
   try {
     writeFileSync(fileAsRoot, 'x', 'utf8');

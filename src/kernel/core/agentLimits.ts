@@ -1,10 +1,10 @@
 import { RuntimeFlags } from './runtimeFlags.ts';
 
 /**
- * Agent 的运维级输出上限解析（`OMNI_MAX_OUTPUT_TOKENS`）。
+ * Agent 的运维级输出上限解析（`ATTESTKERN_MAX_OUTPUT_TOKENS`）。
  *
  * 单独成类是为了让 `Agent` 不继续膨胀（上帝类门禁）；该旋钮属**运维/成本**，
- * 不进入用户配置 schema 与 fail-closed 校验面（与 `OMNI_LOOP_SOFT_MS` 同先例）。
+ * 不进入用户配置 schema 与 fail-closed 校验面（与 `ATTESTKERN_LOOP_SOFT_MS` 同先例）。
  */
 export class AgentLimits {
   /**

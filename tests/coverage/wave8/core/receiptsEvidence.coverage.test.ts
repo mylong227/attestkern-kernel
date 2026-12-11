@@ -7,7 +7,7 @@
  * - `ProvenanceIssuer`：缺证据载荷、无快照锚点、canonical 的 null 缺省。
  * - `ReceiptAssembler`：签名→未签名混用拒绝、导出路径分支。
  *
- * 临时目录统一前缀 `omni-cov-aa-`。
+ * 临时目录统一前缀 `attestkern-cov-aa-`。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -19,7 +19,7 @@ import { Rfc3161CertificateChain } from '../../../../src/kernel/receipts/anchors
 import { AatExporter } from '../../../../src/kernel/receipts/aatExporter.ts';
 import { ProvenanceIssuer } from '../../../../src/kernel/governance/provenanceIssuer.ts';
 import { HashChainPromotionLedger } from '../../../../src/kernel/evolution/hashChainPromotionLedger.ts';
-import { ReceiptAssembler } from '../../../../src/kernel/bootstrap/omniKernelReceipts/receiptAssembler.ts';
+import { ReceiptAssembler } from '../../../../src/kernel/bootstrap/attestKernelReceipts/receiptAssembler.ts';
 import { TestX509, type TestCert } from '../../../unit/rfc3161CertificateFixture.ts';
 import { TestDer } from '../../../unit/rfc3161Fixture.ts';
 import type { ProvenanceCertificate } from '../../../../src/kernel/governance/provenanceIssuer.ts';
@@ -33,7 +33,7 @@ const OID_BASIC_CONSTRAINTS = '2.5.29.19';
 
 /** 临时目录（统一前缀）。 */
 const withTemp = (run: (dir: string) => Promise<void> | void): Promise<void> | void => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-aa-trust-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-aa-trust-'));
   const done = (): void => rmSync(dir, { recursive: true, force: true });
   try {
     const result = run(dir);
@@ -61,11 +61,11 @@ const leafOf = (
     TestX509.extensionEku([EKU_TIME_STAMPING], true),
     TestX509.extensionKeyUsage({ digitalSignature: true }, true),
   ],
-): TestCert => TestX509.issued({ commonName: 'Omni Test TSA', extensions }, root);
+): TestCert => TestX509.issued({ commonName: 'AttestKernel Test TSA', extensions }, root);
 
 /** 根 CA。 */
 const rootCa = (): TestCert =>
-  TestX509.selfSigned({ commonName: 'Omni Test Root CA', extensions: [TestX509.extensionCa(true)] });
+  TestX509.selfSigned({ commonName: 'AttestKernel Test Root CA', extensions: [TestX509.extensionCa(true)] });
 
 /** 校验时刻（落在夹具默认有效期内：2025–2035）。 */
 const AT = new Date('2026-11-08T12:00:00Z');
@@ -88,7 +88,7 @@ test('Rfc3161CertificateChain：合规叶子 + 固定根 ⇒ 通过并给出证�
 test('Rfc3161CertificateChain：中间链 ⇒ depth 3 且带 issuerCertificatePem', () => {
   const root = rootCa();
   const intermediate = TestX509.issued(
-    { commonName: 'Omni Intermediate CA', extensions: [TestX509.extensionCa(true)] },
+    { commonName: 'AttestKernel Intermediate CA', extensions: [TestX509.extensionCa(true)] },
     root,
   );
   const leaf = leafOf(intermediate);
@@ -144,7 +144,7 @@ test('Rfc3161CertificateChain：17 级链超过上限 ⇒ 拒绝（防构造超�
   const chainPem: string[] = [];
   for (let level = 0; level < 17; level += 1) {
     const next = TestX509.issued(
-      { commonName: `Omni Deep CA ${String(level)}`, extensions: [TestX509.extensionCa(true)] },
+      { commonName: `AttestKernel Deep CA ${String(level)}`, extensions: [TestX509.extensionCa(true)] },
       current,
     );
     chainPem.push(next.pem);
@@ -177,7 +177,7 @@ test('Rfc3161CertificateChain：证书已过期 ⇒ 按 genTime 时刻拒绝', (
   const leaf = leafOf(root);
   const expired = TestX509.issued(
     {
-      commonName: 'Omni Test TSA exp',
+      commonName: 'AttestKernel Test TSA exp',
       notBefore: '200101000000Z',
       notAfter: '200201000000Z',
       extensions: [
@@ -206,7 +206,7 @@ test('Rfc3161CertificateChain：证书有效期文本不可解析 ⇒ 结构化�
   const root = rootCa();
   const weird = TestX509.issued(
     {
-      commonName: 'Omni Test TSA bad-time',
+      commonName: 'AttestKernel Test TSA bad-time',
       notBefore: 'XXXXXXXXXXXXZ',
       notAfter: 'YYYYYYYYYYYYZ',
       extensions: [
@@ -471,7 +471,7 @@ test('AatExporter：decision 的 no_rule / deny / 其它 + failClosed 结果映�
 
 test('AatExporter：options 缺省（agentId/agentVersion/trustLevel/idFactory）走默认值', () => {
   const result = AatExporter.build([eventOf('tool_call', { callId: 'c', name: 'shell', args: {} })]);
-  assert.equal(result.records[0]?.agentId, 'urn:agent:omniharness');
+  assert.equal(result.records[0]?.agentId, 'urn:agent:attestkern');
   assert.equal(result.records[0]?.trustLevel, 'L0');
   assert.ok((result.records[0]?.recordId.length ?? 0) > 0);
 });
@@ -500,7 +500,7 @@ test('ProvenanceIssuer：晋升条目之前没有快照 ⇒ 裁决记录写明�
 });
 
 test('ProvenanceIssuer：全部资产 unproven ⇒ 锚点取创世值；canonical 的 null 缺省稳定', () => {
-  const ledger = ledgerOf(mkdtempSync(join(tmpdir(), 'omni-cov-aa-prov-')));
+  const ledger = ledgerOf(mkdtempSync(join(tmpdir(), 'attestkern-cov-aa-prov-')));
   const certificate = new ProvenanceIssuer(ledger).build({
     packName: 'pack-aa',
     issuedAt: '2026-11-08T12:00:00.000Z',
@@ -613,7 +613,7 @@ test('ReceiptAssembler：已签名存档 + sign:false ⇒ 拒绝静默降级', a
 test('ReceiptAssembler：内存未签名 ⇒ exportBundle 不产 summary（如实无签名）', async () => {
   const built = await ReceiptAssembler.build({ sign: false }, 'ignored-workspace');
   assert.equal(built.handle.signed, false);
-  const bundle = await built.handle.exportBundle(join(tmpdir(), 'omni-cov-aa-bundle'));
+  const bundle = await built.handle.exportBundle(join(tmpdir(), 'attestkern-cov-aa-bundle'));
   assert.equal(bundle.summaryPath, undefined);
   assert.ok(bundle.packPath.endsWith('pack.json'));
 });
@@ -639,7 +639,7 @@ test('ReceiptAssembler：证书目录三种口径（true / 字符串 / persist �
     );
     assert.equal(explicit.certificatesDir, join(dir, 'explicit-certs'));
     const workspaceDefault = await ReceiptAssembler.build({ certificates: true }, dir);
-    assert.ok(workspaceDefault.certificatesDir?.includes('.omniharness'));
+    assert.ok(workspaceDefault.certificatesDir?.includes('.attestkern'));
   });
 });
 

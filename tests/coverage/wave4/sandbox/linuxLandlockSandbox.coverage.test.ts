@@ -12,7 +12,7 @@ import { chmodSync,mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test, vi } from 'vitest';
 
-import { ErrorCode } from '../../../../src/contracts/errors/omniError.ts';
+import { ErrorCode } from '../../../../src/contracts/errors/attestError.ts';
 import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox.ts';
 import type { LandlockProbeReport } from '../../../../src/kernel/adapters/sandbox/linuxLandlockSandbox.ts';
 import { LinuxLandlockSandbox } from '../../../../src/kernel/adapters/sandbox/linuxLandlockSandbox.ts';
@@ -64,7 +64,7 @@ test('probe：四条判据全部成立时报 available，并给出 ABI 与 helpe
   assert.equal(report.helperPath, '/opt/landlock-helper');
   assert.equal(report.helperExecutable, true);
   assert.match(report.reason, /ABI 2/u);
-  assert.match(report.reason, /OMNI_LANDLOCK_HELPER=\/opt\/landlock-helper/u);
+  assert.match(report.reason, /ATTESTKERN_LANDLOCK_HELPER=\/opt\/landlock-helper/u);
 });
 
 test('probe：非 Linux 平台恒不可用，原因指向可替代 profile', () => {
@@ -148,12 +148,12 @@ test('probe：内核支持但未配置 helper ⇒ fail-closed 并解释 Node 无
   }).probe();
   assert.equal(report.available, false);
   assert.equal(report.helperPath, null);
-  assert.match(report.reason, /未配置 OMNI_LANDLOCK_HELPER/u);
+  assert.match(report.reason, /未配置 ATTESTKERN_LANDLOCK_HELPER/u);
   assert.match(report.reason, /landlock\(2\)/u);
 });
 
 test('probe：缺省输入走真实 process.platform/release，securityfs 路径按平台判定', () => {
-  env.set('OMNI_LANDLOCK_HELPER', undefined);
+  env.set('ATTESTKERN_LANDLOCK_HELPER', undefined);
   const report = new LinuxLandlockSandbox('/ws').probe();
   assert.equal(report.platform, process.platform);
   assert.equal(typeof report.kernelRelease, 'string');
@@ -215,10 +215,10 @@ test('probe：helper 可执行性缺省走 X_OK 检查（真实可执行文件 v
   assert.equal(missing.available, false);
 });
 
-test('probe：helper 路径缺省读 OMNI_LANDLOCK_HELPER（trim、空串视为未配置）', () => {
+test('probe：helper 路径缺省读 ATTESTKERN_LANDLOCK_HELPER（trim、空串视为未配置）', () => {
   const directory = workspaces.create('landlock-env');
   const helper = workspaces.file(directory, 'helper', '');
-  env.set('OMNI_LANDLOCK_HELPER', `  ${helper}  `);
+  env.set('ATTESTKERN_LANDLOCK_HELPER', `  ${helper}  `);
   const configured = new LinuxLandlockSandbox('/ws', {
     platform: 'linux',
     kernelRelease: '6.1.0',
@@ -228,7 +228,7 @@ test('probe：helper 路径缺省读 OMNI_LANDLOCK_HELPER（trim、空串视为�
   assert.equal(configured.helperPath, helper);
   assert.equal(configured.available, true);
 
-  env.set('OMNI_LANDLOCK_HELPER', '   ');
+  env.set('ATTESTKERN_LANDLOCK_HELPER', '   ');
   const blank = new LinuxLandlockSandbox('/ws', {
     platform: 'linux',
     kernelRelease: '6.1.0',
@@ -342,7 +342,7 @@ test('rescope：绑定新工作区、沿用同一探测输入', () => {
 
 test('LinuxLandlockSandbox 常量与 name 是稳定契约', () => {
   assert.equal(LinuxLandlockSandbox.SECURITY_FS_PATH, '/sys/kernel/security/landlock');
-  assert.equal(LinuxLandlockSandbox.HELPER_ENV, 'OMNI_LANDLOCK_HELPER');
+  assert.equal(LinuxLandlockSandbox.HELPER_ENV, 'ATTESTKERN_LANDLOCK_HELPER');
   assert.equal(LinuxLandlockSandbox.MIN_KERNEL_MAJOR, 5);
   assert.equal(LinuxLandlockSandbox.MIN_KERNEL_MINOR, 13);
   assert.equal(new LinuxLandlockSandbox('/ws').name, 'linux-landlock');

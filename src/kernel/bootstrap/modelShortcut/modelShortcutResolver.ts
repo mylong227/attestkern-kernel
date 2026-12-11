@@ -4,12 +4,12 @@ import { modelAdapterRegistry,type ModelAdapterSpec } from "../../adapters/model
 import { KernelEnv } from "../../config/kernelEnv.ts";
 import { providerPresets } from "../../config/providerPresets.ts";
 import type { ShortcutTarget } from "../modelShortcut/shortcutTarget.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * 厂商一键接线解析器（M115，R20 好用收口轮）。
  *
- * `OmniKernel.create({ model: 'deepseek' })` / `{ model: 'deepseek:deepseek-v4-flash' }`：
+ * `AttestKernel.create({ model: 'deepseek' })` / `{ model: 'deepseek:deepseek-v4-flash' }`：
  * 字符串快捷 = 「厂商预设 id（可选 `:模型名` 覆盖）」，解析链全部复用既有单一真源——
  * 预设数据 `defaults/providers.json`（{@link providerPresets} 单例，应用 UI/CLI 同源）、
  * 适配器构造 `modelAdapterRegistry`（唯一允许 `new` 各适配器的表）、
@@ -27,7 +27,7 @@ export class ModelShortcutResolver {
   /**
    * 把 `model` 快捷串解析为模型端口。
    * @param shortcut `'厂商id'` 或 `'厂商id:模型名'`（模型名可含冒号，如 ollama 的 `qwen3:8b`——按**第一个**冒号切分）。
-   * @param overrides 厂商预设覆盖（`omniharness.json` 的 `providerPresets` 同形；同 id 整条替换，新 id 追加）。
+   * @param overrides 厂商预设覆盖（`attestkern.json` 的 `providerPresets` 同形；同 id 整条替换，新 id 追加）。
    * @returns 就绪的模型端口（未发起任何网络请求——连通性由首次调用时判）。
    * @throws Error 未知厂商（列出可用 id）/ 需钥厂商缺 env（点名环境变量）/ 快捷串为空。
    */
@@ -54,14 +54,14 @@ export class ModelShortcutResolver {
   private static targetOf(shortcut: string, overrides?: readonly ProviderPresetConfig[]): ShortcutTarget {
     const normalized = shortcut.trim();
     if (normalized === '') {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `model 快捷串为空——格式：'厂商id' 或 '厂商id:模型名'（如 'deepseek' / 'deepseek:deepseek-v4-flash'）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `model 快捷串为空——格式：'厂商id' 或 '厂商id:模型名'（如 'deepseek' / 'deepseek:deepseek-v4-flash'）`);
     }
     const sep = normalized.indexOf(':');
     const providerId = sep === -1 ? normalized : normalized.slice(0, sep);
     const modelOverride = sep === -1 ? undefined : normalized.slice(sep + 1);
     const preset = providerPresets.byId(providerId, overrides);
     if (preset === undefined) {
-      throw new OmniError(ErrorCode.NOT_FOUND, 
+      throw new AttestError(ErrorCode.NOT_FOUND, 
         `model 快捷串的厂商「${providerId}」不存在——可用厂商：${providerPresets.resolve(overrides).map((entry) => entry.id).join(' / ')}（自定义网关请直接构造 ModelPort 传入 model）`,
       );
     }
@@ -81,7 +81,7 @@ export class ModelShortcutResolver {
     const envName = `${preset.id.toUpperCase()}_API_KEY`;
     const value = KernelEnv.current()[envName];
     if (typeof value !== 'string' || value === '') {
-      throw new OmniError(ErrorCode.NOT_CONFIGURED, `厂商「${preset.id}」需要 API 密钥——设置环境变量 ${envName} 后重试（自定义凭据请直接构造 ModelPort 传入 model）`);
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, `厂商「${preset.id}」需要 API 密钥——设置环境变量 ${envName} 后重试（自定义凭据请直接构造 ModelPort 传入 model）`);
     }
     return value;
   }

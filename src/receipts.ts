@@ -1,5 +1,5 @@
 /**
- * 回执 API 子路径（`@omniharness/kernel/receipts`，M5 立信）。
+ * 回执 API 子路径（`@attestkern/kernel/receipts`，M5 立信）。
  *
  * 分层口径：顶层公开面（≤60）只放**运行时核心**（ReceiptChain / AuditPacks /
  * JoseReceiptSigner / Rfc3161Anchor）与核心类型；完整类型面、jcs 规范化、

@@ -6,7 +6,7 @@
  * - `process.stdin` 用属性桩替换（readable + on 记录），EOF 由桩触发；
  * - `node:fs` 的 rmSync/unlinkSync 可控抛错，复现「扫描后被别人删掉/删失败」；
  * - 长任务自检的沙箱物化与验证器均用 spy 注入，**不跑子进程**。
- * 临时目录前缀 `omni-cov-aa-`。
+ * 临时目录前缀 `attestkern-cov-aa-`。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
@@ -71,7 +71,7 @@ let exitSpy: { mockRestore: () => void; readonly mock: { readonly calls: readonl
 let stdinSpy: { mockRestore: () => void } | undefined;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-aa-maint-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-aa-maint-'));
   hooks.removeCode = '';
 });
 
@@ -238,7 +238,7 @@ test('McpServeRunner：未注入 probe ⇒ 走缺省探测；回退路径把 ski
 test('TmpSweep：匹配条目在删除前被别人删掉（ENOENT）⇒ 计为已达成，不算失败', () => {
   const dir = join(root, 'tmp');
   mkdirSync(dir, { recursive: true });
-  const entry = join(dir, 'omni-cov-aa-gone');
+  const entry = join(dir, 'attestkern-cov-aa-gone');
   writeFileSync(entry, 'x');
   const old = new Date(Date.now() - 60_000);
   utimesSync(entry, old, old);
@@ -252,9 +252,9 @@ test('TmpSweep：匹配条目在删除前被别人删掉（ENOENT）⇒ 计为�
 test('TmpSweep：删除失败（非 ENOENT）⇒ 如实进 skipped + errors，不让调用方以为清干净了', () => {
   const dir = join(root, 'tmp-fail');
   mkdirSync(dir, { recursive: true });
-  const fileEntry = join(dir, 'omni-cov-aa-file');
+  const fileEntry = join(dir, 'attestkern-cov-aa-file');
   writeFileSync(fileEntry, 'x');
-  const dirEntry = join(dir, 'omni-cov-aa-dir');
+  const dirEntry = join(dir, 'attestkern-cov-aa-dir');
   mkdirSync(dirEntry);
   const old = new Date(Date.now() - 60_000);
   utimesSync(fileEntry, old, old);
@@ -277,7 +277,7 @@ test('TmpSweep：目录不存在 ⇒ 扫描 0 并带可读错误（不抛）', (
 test('TmpSweep：缺省 tmpDir/now/olderThanMs/dryRun 全部走默认值（dry-run 不删）', () => {
   const defaultTmp = join(root, 'tmp-default');
   mkdirSync(defaultTmp, { recursive: true });
-  const entry = join(defaultTmp, 'omni-cov-aa-default');
+  const entry = join(defaultTmp, 'attestkern-cov-aa-default');
   writeFileSync(entry, 'x');
   const old = new Date(Date.now() - 60_000);
   utimesSync(entry, old, old);

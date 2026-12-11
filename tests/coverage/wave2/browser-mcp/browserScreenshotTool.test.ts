@@ -1,7 +1,7 @@
 /**
  * `BrowserScreenshotTool` 覆盖率补测（wave2 / browser-mcp）。
  *
- * 全部经注入的假会话 / 假缩放端口驱动，落盘到 `omni-cov-f-` 临时目录；不启动真实浏览器。
+ * 全部经注入的假会话 / 假缩放端口驱动，落盘到 `attestkern-cov-f-` 临时目录；不启动真实浏览器。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -33,7 +33,7 @@ const PNG_1X1 = PngEncoder.encode({
 const roots: string[] = [];
 
 const tempRoot = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-f-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-f-'));
   roots.push(root);
   return root;
 };
@@ -193,7 +193,7 @@ test('handle：成功截图落盘到默认路径，附件为原始 PNG', async (
   assert.match(file?.name ?? '', /^[^/\\]+\.png$/u);
   assert.equal(file?.data, PNG_1X1.toString('base64'));
 
-  const screenshots = join(root, '.omniharness', 'screenshots');
+  const screenshots = join(root, '.attestkern', 'screenshots');
   const names = readdirSync(screenshots);
   assert.equal(names.length, 1);
   assert.deepEqual(readFileSync(join(screenshots, names[0] ?? '')), PNG_1X1);
@@ -559,7 +559,7 @@ test('availability：静态探测透传注入输入', async () => {
 });
 
 test('默认工厂：未注入 limits/ssrf 时两个会话都按空选项构造', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', '');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', '');
   const playwrightShot = vi
     .spyOn(PlaywrightBrowserSession.prototype, 'screenshot')
     .mockRejectedValue(new Error('playwright-missing'));
@@ -582,7 +582,7 @@ test('默认工厂：未注入 limits/ssrf 时两个会话都按空选项构造'
 });
 
 test('defaultSession：env=cdp 时走零依赖 BrowserSession（注入缝缺失处用原型桩证明构造）', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', 'cdp');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', 'cdp');
   const screenshot = vi
     .spyOn(BrowserSession.prototype, 'screenshot')
     .mockRejectedValue(new Error('未找到 Chrome/Edge 可执行文件'));
@@ -602,7 +602,7 @@ test('defaultSession：env=cdp 时走零依赖 BrowserSession（注入缝缺失�
 });
 
 test('defaultSession：env=cdp 且无 limits/ssrf 时按空选项构造 BrowserSession', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', 'cdp');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', 'cdp');
   const screenshot = vi
     .spyOn(BrowserSession.prototype, 'screenshot')
     .mockRejectedValue(new Error('未找到 Chrome/Edge 可执行文件'));
@@ -620,7 +620,7 @@ test('defaultSession：env=cdp 且无 limits/ssrf 时按空选项构造 BrowserS
 });
 
 test('默认工厂：未指定引擎时走 Playwright，失败再降级 CDP 会话', async () => {
-  vi.stubEnv('OMNI_BROWSER_ENGINE', '');
+  vi.stubEnv('ATTESTKERN_BROWSER_ENGINE', '');
   const playwrightShot = vi
     .spyOn(PlaywrightBrowserSession.prototype, 'screenshot')
     .mockRejectedValue(new Error('playwright-missing'));

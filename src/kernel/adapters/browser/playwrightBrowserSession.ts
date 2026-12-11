@@ -20,7 +20,7 @@ import type { PlaywrightPage } from "./playwrightBrowserSession/playwrightPage.t
 import type { PlaywrightContext } from "./playwrightBrowserSession/playwrightContext.ts";
 import type { PlaywrightBrowser } from "./playwrightBrowserSession/playwrightBrowser.ts";
 import type { PlaywrightBrowserSessionOptions } from "./playwrightBrowserSession/playwrightBrowserSessionOptions.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 默认动作超时（毫秒；`defaults/limits.json` 的 `browser.actionTimeoutMs`）。 */
 const DEFAULT_TIMEOUT_MS = runtimeLimits.defaults().browser.actionTimeoutMs;
@@ -112,7 +112,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     // 元数据读取经截图回传，正是 2026-11-07 为 goto/CDP 修掉的同一 P0 形态）。
     const denied = await this.navigation.denyReasonOf(request.url);
     if (denied !== undefined) {
-      throw new OmniError(ErrorCode.PERMISSION_DENIED, denied);
+      throw new AttestError(ErrorCode.PERMISSION_DENIED, denied);
     }
     const page = await this.ensurePage();
     await page.setViewportSize({ width: request.width, height: request.height });
@@ -152,7 +152,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     if (this.page !== undefined) return this.page;
     const chrome = ChromeLocator.locate();
     const executablePath = this.options.executablePath ?? chrome.executable;
-    if (executablePath === null) throw new OmniError(ErrorCode.NOT_FOUND, `未找到 Chrome/Edge，无法启动浏览器`);
+    if (executablePath === null) throw new AttestError(ErrorCode.NOT_FOUND, `未找到 Chrome/Edge，无法启动浏览器`);
     const require = createRequire(import.meta.url);
     const { chromium } = require('playwright-core') as {
       chromium: {

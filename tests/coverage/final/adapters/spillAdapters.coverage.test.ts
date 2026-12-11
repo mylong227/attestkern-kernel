@@ -2,7 +2,7 @@
  * final 收口 · `src/kernel/adapters/spill/**`：文件外溢的回收策略（条数/字节/至少留一份/删不掉）
  * 与内存外溢的字节预算 LRU。
  *
- * 全部在 `omni-final-b-spill-` 临时目录内操作，不触网络/子进程。
+ * 全部在 `attestkern-final-b-spill-` 临时目录内操作，不触网络/子进程。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
@@ -16,7 +16,7 @@ import { MemorySpill } from '../../../../src/kernel/adapters/spill/memorySpill.t
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-final-b-spill-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-final-b-spill-'));
   tempDirs.push(dir);
   return dir;
 };

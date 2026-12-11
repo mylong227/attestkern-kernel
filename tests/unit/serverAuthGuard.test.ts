@@ -28,11 +28,11 @@ test('verify：未启用令牌时一律放行（含带 token 查询参数的 SSE
 test('verify：启用令牌 + 首屏下发的 HttpOnly cookie 匹配放行', () => {
   const guard = new ServerAuthGuard('secret');
   assert.strictEqual(
-    guard.verify(req('/assets/index.js', undefined, undefined, 'omni_serve_token=secret')),
+    guard.verify(req('/assets/index.js', undefined, undefined, 'attestkern_serve_token=secret')),
     true,
   );
   assert.strictEqual(
-    guard.verify(req('/assets/index.js', undefined, undefined, 'omni_serve_token=wrong')),
+    guard.verify(req('/assets/index.js', undefined, undefined, 'attestkern_serve_token=wrong')),
     false,
   );
   assert.strictEqual(

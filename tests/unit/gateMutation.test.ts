@@ -42,7 +42,7 @@ const REPO = process.cwd();
 
 /** 建一个临时项目目录（含 src 结构与空副作用白名单），返回根路径。 */
 const sandbox = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-gate-mutation-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-gate-mutation-'));
   mkdirSync(join(root, 'defaults'), { recursive: true });
   writeFileSync(
     join(root, 'defaults', 'effect-allowlist.json'),

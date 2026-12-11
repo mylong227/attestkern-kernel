@@ -4,7 +4,7 @@ import { createPublicKey,sign as signSync,verify as verifySync } from "node:cryp
 import { ErrorMessage } from "../../../util/errorMessage.ts";
 import type { ReceiptSigner } from "../../receiptChain.ts";
 import type { JoseReceiptSignerOptions } from "../joseSigner/joseReceiptSignerOptions.ts";
-import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 
 export class JoseReceiptSigner implements ReceiptSigner {
   public readonly alg = 'EdDSA' as const;
@@ -41,7 +41,7 @@ export class JoseReceiptSigner implements ReceiptSigner {
       // 私钥可能是 node KeyObject 或 jose/webcrypto CryptoKey——两者 createPublicKey 都接受。
       return createPublicKey(this.privateKey as never).export({ type: 'spki', format: 'pem' }).toString();
     } catch (error) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
         `publicSpki() 无法从当前私钥形态导出公钥：${String(ErrorMessage.of(error))}`,
       );
     }

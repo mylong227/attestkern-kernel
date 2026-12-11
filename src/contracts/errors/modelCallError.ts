@@ -1,4 +1,4 @@
-import { OmniError, ErrorCode } from './omniError.ts';
+import { AttestError, ErrorCode } from './attestError.ts';
 import type { ModelUsage } from '../ports/model/modelUsage.ts';
 
 /**
@@ -7,7 +7,7 @@ import type { ModelUsage } from '../ports/model/modelUsage.ts';
  * 从 `ports/model.ts` 迁出为独立模块（P1.3 端口纯化）：`src/contracts/ports/**` 只允许接口与纯类型，
  * 不得承载 `class` 实现。原路径 `ports/model.ts` 仍以 `export` 再导出本类，调用点零改动。
  */
-export class ModelCallError extends OmniError {
+export class ModelCallError extends AttestError {
   /** Known provider usage remains chargeable when a response fails. */
   public readonly usage?: ModelUsage | undefined;
   /** HTTP 状态码（网络层错误为 undefined）。 */
@@ -25,7 +25,7 @@ export class ModelCallError extends OmniError {
   public readonly responseBody?: string | undefined;
 
   /**
-   * @param message 错误信息（透传给 `OmniError`）。
+   * @param message 错误信息（透传给 `AttestError`）。
    * @param opts 结构化元数据：HTTP 状态码、是否可重试、建议等待毫秒数、响应体摘要。
    */
   public constructor(

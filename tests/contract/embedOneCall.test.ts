@@ -1,8 +1,8 @@
 /**
- * 契约测试：一次调用接入全部宿主侧能力（`@omniharness/kernel/embed`）。
+ * 契约测试：一次调用接入全部宿主侧能力（`@attestkern/kernel/embed`）。
  *
  * 这个文件锁的是「最少代码 = 全部能力」这个承诺，而不是某个实现细节：
- *  1. **一个 import + 一次 OmniKernel.create()** 就能拿到主循环、工作台、回执、MCP 客户端；
+ *  1. **一个 import + 一次 AttestKernel.create()** 就能拿到主循环、工作台、回执、MCP 客户端；
  *  2. 每一项能力都真的通电：跑一个工具回合并从工作台 HTTP 面读到投影；
  *     每次工具调用自动入回执链，审计包可离线复核（签名被真实验证）；
  *  3. 逃生口仍在：`runtime` 暴露全部端口，`config` 可透传任意内核配置；
@@ -42,11 +42,11 @@ import type {
 } from '../../src/mcp.ts';
 import type { McpClientPort } from '../../src/mcp.ts';
 import type { McpServerConfig } from '../../src/mcp.ts';
-import { AdapterCombinationGuard, OmniKernel } from '../../src/embed.ts';
+import { AdapterCombinationGuard, AttestKernel } from '../../src/embed.ts';
 
 /** 临时工作区（不污染仓库）。 */
 const workspace = async (): Promise<string> => {
-  return mkdtemp(join(tmpdir(), 'omni-embed-'));
+  return mkdtemp(join(tmpdir(), 'attestkern-embed-'));
 }
 
 /** 读一个 HTTP JSON 路由。 */
@@ -109,7 +109,7 @@ const fakeConnector = (received: McpServerConfig[]): McpConnectorPort => {
 }
 
 test('m11-embed-one-call：一次调用装配主循环 + 工作台 + 回执，能力清单可核对', async () => {
-  const kernel: OmniKernel = await OmniKernel.create({
+  const kernel: AttestKernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -177,7 +177,7 @@ test('m11-embed-one-call：一次调用装配主循环 + 工作台 + 回执，�
 });
 
 test('m11-embed-mcp-serve：mcpServe 发布服务端（GET 健康）且 close 关端口', async () => {
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -208,7 +208,7 @@ test('m11-embed-mcp：配置 mcpServers 即连接并注册远端工具，close �
   const servers: McpServerConfig[] = [
     { name: 'demo', url: 'https://127.0.0.1:9/mcp', auth: { type: 'bearer', token: 'secret' } },
   ];
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -244,7 +244,7 @@ test('m11-embed-events-fanout：显式 events 与工作台 hub 都收到同一�
       seen.push(event);
     },
   };
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -270,7 +270,7 @@ test('m11-embed-events-fanout：显式 events 与工作台 hub 都收到同一�
 });
 
 test('m11-embed-receipts-off：未签名回执如实 signature:null，signSummary 拒绝签发', async () => {
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -302,7 +302,7 @@ test('m11-embed-receipts-off：未签名回执如实 signature:null，signSummar
     sign: async (bytes: Uint8Array) => bytes,
   };
   await assert.rejects(
-    OmniKernel.create({
+    AttestKernel.create({
       workspaceRoot: await workspace(),
       model: new MockModel(),
       storage: new MemoryStorage(),
@@ -314,7 +314,7 @@ test('m11-embed-receipts-off：未签名回执如实 signature:null，signSummar
 
   // 未签名证书不能冒充证明：sign:false + certificates 直接拒绝。
   await assert.rejects(
-    OmniKernel.create({
+    AttestKernel.create({
       workspaceRoot: await workspace(),
       model: new MockModel(),
       storage: new MemoryStorage(),
@@ -330,7 +330,7 @@ test('m11-embed-config-passthrough：config 透传真的生效（planMode / turn
     name: 'noop',
     generate: async () => ({ text: 'ok' }),
   };
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: textModel,
     storage: new MemoryStorage(),
@@ -356,7 +356,7 @@ test('m11-embed-config-passthrough：config 透传真的生效（planMode / turn
 
 test('m11-embed-mcp-serve-failclosed：非回环绑定无令牌直接拒绝', async () => {
   await assert.rejects(
-    OmniKernel.create({
+    AttestKernel.create({
       workspaceRoot: await workspace(),
       model: new MockModel(),
       storage: new MemoryStorage(),
@@ -368,7 +368,7 @@ test('m11-embed-mcp-serve-failclosed：非回环绑定无令牌直接拒绝', as
 });
 
 test('m11-embed-telemetry：telemetry:true 自动落盘哈希链，record/verify 可用', async () => {
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -404,7 +404,7 @@ test('m11-embed-telemetry：telemetry:true 自动落盘哈希链，record/verify
     read: () => [],
     verify: () => ({ ok: true, count: 0 }),
   };
-  const off = await OmniKernel.create({
+  const off = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -425,14 +425,14 @@ test('m11-embed-workbench-restart：文件型存储的会话在重启后仍出�
   const workspaceRoot = await workspace();
   const baseInput = {
     workspaceRoot,
-    storage: new JsonlStorage(join(workspaceRoot, '.omniharness', 'sessions')),
+    storage: new JsonlStorage(join(workspaceRoot, '.attestkern', 'sessions')),
     model: new MockModel(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
     riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     receipts: false,
   };
-  const first = await OmniKernel.create({ ...baseInput, workbench: false });
+  const first = await AttestKernel.create({ ...baseInput, workbench: false });
   let sessionId = '';
   try {
     sessionId = (await first.runTask('执行一条命令')).sessionId;
@@ -441,7 +441,7 @@ test('m11-embed-workbench-restart：文件型存储的会话在重启后仍出�
   }
 
   // 第二个进程（同工作区）用显式 JsonlStorage + 显式工作台：历史会话应由目录扫描发现。
-  const second = await OmniKernel.create({ ...baseInput, workbench: true });
+  const second = await AttestKernel.create({ ...baseInput, workbench: true });
   try {
     const base = `http://${second.workbench?.host ?? '127.0.0.1'}:${String(second.workbench?.port ?? 0)}`;
     const sessions = await getJson(`${base}/api/sessions`);
@@ -468,7 +468,7 @@ test('m11-embed-receipts-persist：回执跨重启续链，密钥与信任根不
     receipts: { persist: true, issuerId: 'persist-demo' },
   } as const;
 
-  const first = await OmniKernel.create(input);
+  const first = await AttestKernel.create(input);
   let count = 0;
   let trust: Readonly<Record<string, string>> = {};
   let receiptsPath: string | undefined;
@@ -491,7 +491,7 @@ test('m11-embed-receipts-persist：回执跨重启续链，密钥与信任根不
     await first.close();
   }
 
-  const second = await OmniKernel.create({
+  const second = await AttestKernel.create({
     ...input,
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -525,7 +525,7 @@ test('m11-embed-receipts-persist-tamper：存档被改后拒绝启动（fail-clo
     receipts: { persist: true, issuerId: 'tamper-demo' },
   } as const;
 
-  const first = await OmniKernel.create(input);
+  const first = await AttestKernel.create(input);
   let receiptsPath: string | undefined;
   try {
     await first.runTask('执行一条命令');
@@ -556,7 +556,7 @@ test('m11-embed-receipts-persist-tamper：存档被改后拒绝启动（fail-clo
   lines[0] = JSON.stringify(receipt);
   await writeFile(receiptsPath, `${lines.join('\n')}\n`, 'utf8');
 
-  await assert.rejects(OmniKernel.create(input), /复核失败|续链失败|签名/);
+  await assert.rejects(AttestKernel.create(input), /复核失败|续链失败|签名/);
 });
 
 test('m11-embed-receipts-persist-keyloss：有签名历史但密钥丢失拒绝启动', async () => {
@@ -572,7 +572,7 @@ test('m11-embed-receipts-persist-keyloss：有签名历史但密钥丢失拒绝�
     receipts: { persist: true, issuerId: 'keyloss-demo' },
   } as const;
 
-  const first = await OmniKernel.create(input);
+  const first = await AttestKernel.create(input);
   let keyPath: string | undefined;
   try {
     await first.runTask('执行一条命令');
@@ -584,12 +584,12 @@ test('m11-embed-receipts-persist-keyloss：有签名历史但密钥丢失拒绝�
   }
   await unlink(keyPath);
 
-  await assert.rejects(OmniKernel.create(input), /密钥缺失|拒绝新建密钥/);
+  await assert.rejects(AttestKernel.create(input), /密钥缺失|拒绝新建密钥/);
 });
 
 test('m11-embed-execution-certificate：运行级证书自动落盘并可离线复核', async () => {
   const workspaceRoot = await workspace();
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot,
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -641,7 +641,7 @@ test('m11-embed-execution-certificate：运行级证书自动落盘并可离线�
 });
 
 test('m11-embed-full-audit-bundle：单文件审计包（事件+证书+回执）可离线复核', async () => {
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -678,7 +678,7 @@ test('m11-embed-full-audit-bundle：单文件审计包（事件+证书+回执）
 });
 
 test('m11-embed-full-audit-bundle-multi：多会话共享 issuer 链时证书绑定的是全局链前缀', async () => {
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -705,7 +705,7 @@ test('m11-embed-full-audit-bundle-multi：多会话共享 issuer 链时证书绑
 });
 
 test('m11-embed-disclosure-pack：只披露子集事件仍可离线复核，未选事件不出包', async () => {
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -757,7 +757,7 @@ test('m11-embed-disclosure-pack：只披露子集事件仍可离线复核，未�
 });
 
 test('m11-embed-audit-bundle：导出 pack/trust/summary 三件套并可离线复核', async () => {
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),
@@ -786,7 +786,7 @@ test('m11-embed-audit-bundle：导出 pack/trust/summary 三件套并可离线�
 });
 
 test('m20-embed-audit-delivery：exportAuditBundle 交付模式（gzip+口令+分片）落盘且 CLI 零出网复核', async () => {
-  const kernel = await OmniKernel.create({
+  const kernel = await AttestKernel.create({
     workspaceRoot: await workspace(),
     model: new MockModel(),
     storage: new MemoryStorage(),

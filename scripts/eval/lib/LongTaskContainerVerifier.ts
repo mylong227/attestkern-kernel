@@ -10,7 +10,7 @@ export class LongTaskContainerVerifier {
   public static async run(spec: LongTaskSpec, workspaceRoot: string, verifier: string): Promise<LongTaskVerifyResult> {
     LongTaskContainerVerifier.validate(spec);
     const sandbox = LongTaskContainerVerifier.sandbox(workspaceRoot, verifier);
-    const command = sandbox.wrapCommand('node /omni-verify.mjs', workspaceRoot);
+    const command = sandbox.wrapCommand('node /attestkern-verify.mjs', workspaceRoot);
     return await LongTaskVerify.run({ ...spec, verifyCommand: command }, workspaceRoot);
   }
 
@@ -21,7 +21,7 @@ export class LongTaskContainerVerifier {
   }
 
   private static sandbox(workspaceRoot: string, verifier: string): ContainerSandbox {
-    const sandbox = LongTaskContainerSandbox.create(workspaceRoot, new Map([[verifier, '/omni-verify.mjs']]));
+    const sandbox = LongTaskContainerSandbox.create(workspaceRoot, new Map([[verifier, '/attestkern-verify.mjs']]));
     if (!sandbox.available()) throw new Error('评分容器不可用');
     return sandbox;
   }

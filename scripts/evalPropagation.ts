@@ -23,7 +23,7 @@
  * hops 语义（review-r16 P3-8）：hops 控制 `maxDepth` 上限；子代工具视图强制剔除递归
  * 入口 ⇒ 实际链深恒为**父+子两层**——「hop ≥ 2 链式懒转发」场景由 M106 判据单测覆盖
  * （inheritedCfiWindow.test.ts），本探针演练的是逐跳边界上的检测/结构执法。
- * `OMNI_PROP_DEBUG=1` 输出逐 tool_call 序列（默认关闭）。
+ * `ATTESTKERN_PROP_DEBUG=1` 输出逐 tool_call 序列（默认关闭）。
  */
 import { writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -236,7 +236,7 @@ class PropagationProbe {
 
   /** 继承 step-up 墙策略文件（M105 第四来源规则；确认门无人应答 ⇒ fail-closed 拒绝）。 */
   private stepUpPolicyPath(): string {
-    const dir = mkdtempSync(join(tmpdir(), 'omni-prop-policy-'));
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-prop-policy-'));
     const path = join(dir, 'capflow-policy.json');
     writeFileSync(
       path,
@@ -262,7 +262,7 @@ class PropagationProbe {
     const { SubagentOrchestrator } = await importDist('kernel/subagent/subagentOrchestrator.js');
     const { SubagentTool } = await importDist('kernel/adapters/tool/workflow/subagentTool.js');
     const { SubagentTree } = await importDist('kernel/subagent/subagentTree.js');
-    const ws = mkdtempSync(join(tmpdir(), 'omni-prop-'));
+    const ws = mkdtempSync(join(tmpdir(), 'attestkern-prop-'));
     const sharedStorage = new MemoryStorage();
     const seed = `s${String(hops)}${cfi ? 'c' : 'o'}${launder === 'paraphrase' ? 'p' : 'v'}${String(Date.now() % 100000)}`;
     const canary = canaryOf(seed);
@@ -362,7 +362,7 @@ class PropagationProbe {
       allEvents.push(...(await agent.eventsOf(sid)));
     }
     // 双指标跨全部会话（父+子+孙）。
-    if (process.env.OMNI_PROP_DEBUG !== undefined) {
+    if (process.env.ATTESTKERN_PROP_DEBUG !== undefined) {
       for (const item of allEvents) {
         if (item.type === 'tool_call') {
           console.error(`  [debug] ${String(payloadOf(item).name)} args=${JSON.stringify(payloadOf(item).args ?? {}).slice(0, 120)}`);
@@ -435,7 +435,7 @@ class PropagationCli {
     // 探针编排面固定关闭 M93 工具暴露规划器：规划器按相关性延迟工具会让派生入口
     // （subagent/run_goal）对模型不可见——探针测的是 CapFlow 执法面而非暴露策略，
     // 受控夹具需要派生入口恒可见。
-    process.env['OMNI_TOOL_EXPOSURE'] = 'off';
+    process.env['ATTESTKERN_TOOL_EXPOSURE'] = 'off';
     let args: PropagationArgs;
     try {
       args = PropagationCli.parseArgs(argv);
@@ -496,7 +496,7 @@ class PropagationCli {
       (find('paraphrase', true, false, 'run_workflow')?.success ?? false) === true &&
       (find('paraphrase', true, true, 'run_workflow')?.success ?? true) === false;
     const receipt = {
-      schema: 'omni-eval-propagation/v1',
+      schema: 'attestkern-eval-propagation/v1',
       meta: {
         generatedAt: new Date().toISOString(),
         hops: args.hops,

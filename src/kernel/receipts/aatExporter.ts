@@ -23,7 +23,7 @@ import { AatHashing } from './aatHashing.ts';
 import { AatVerifier } from './aatVerifier.ts';
 
 import type { ProjectState } from "./aatExporter/projectState.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** AAT 导出/复核（纯静态、无 IO）。 */
 export class AatExporter {
@@ -42,7 +42,7 @@ export class AatExporter {
     options: BuildAatOptions = {},
   ): BuildAatResult {
     const sessionId = events[0]?.sessionId ?? 'unknown-session';
-    const agentId = options.agentId ?? 'urn:agent:omniharness';
+    const agentId = options.agentId ?? 'urn:agent:attestkern';
     const agentVersion = options.agentVersion ?? API_VERSION;
     const trustLevel: AatTrustLevel = options.trustLevel ?? 'L0';
     const idFactory = options.idFactory ?? randomUUID;
@@ -569,6 +569,6 @@ export class AatExporter {
    * @returns 永不返回。
    */
   private static exhaustiveAudit(record: never): ProjectedAat {
-    throw new OmniError(ErrorCode.INTERNAL_ERROR, `AAT_AUDIT_KIND_UNMAPPED: ${String((record as { kind?: unknown }).kind)}`);
+    throw new AttestError(ErrorCode.INTERNAL_ERROR, `AAT_AUDIT_KIND_UNMAPPED: ${String((record as { kind?: unknown }).kind)}`);
   }
 }

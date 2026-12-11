@@ -4,7 +4,7 @@
  * 只测**可观察行为**：归一化/未知键自愈/技能归一化/多层合并/env 层/bundle 补丁层/
  * mcpServers 与 modelRouter 的 fail-closed 分支。不复制实现细节，不写假断言。
  *
- * 隔离：bundle 补丁层与 env 层全部在临时目录与注入 env 里跑（前缀 `omni-cov-b-`），
+ * 隔离：bundle 补丁层与 env 层全部在临时目录与注入 env 里跑（前缀 `attestkern-cov-b-`），
  * 不触碰真实 home / 真实 `process.env`。
  */
 import assert from 'node:assert/strict';
@@ -18,11 +18,11 @@ import { ConfigError } from '../../../src/kernel/config/configError.ts';
 import { ConfigValidation } from '../../../src/kernel/config/configError/configValidation.ts';
 import type { FileConfig } from '../../../src/kernel/config/configFile.ts';
 
-/** 临时根目录（每个用例独立创建，`omni-cov-b-` 前缀明确归属）。 */
+/** 临时根目录（每个用例独立创建，`attestkern-cov-b-` 前缀明确归属）。 */
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-b-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-b-'));
 });
 
 afterEach(() => {
@@ -537,17 +537,17 @@ test('readEnvConfig：空 env / 纯空白值都按未设置处理（不把 maxSt
     {},
   );
   assert.deepEqual(
-    KernelEnv.withSnapshot({ OMNIHARNESS_MAX_STEPS: '   ' }, () =>
+    KernelEnv.withSnapshot({ ATTESTKERN_MAX_STEPS: '   ' }, () =>
       ConfigValidation.readEnvConfig(),
     ),
     {},
-    'OMNIHARNESS_MAX_STEPS=" " 必须按未设置处理（旧实现会 Number(" ")=0 ⇒ 步数上限被关掉）',
+    'ATTESTKERN_MAX_STEPS=" " 必须按未设置处理（旧实现会 Number(" ")=0 ⇒ 步数上限被关掉）',
   );
 });
 
 test('readEnvConfig：数字项按十进制解析，文本项原样收下', () => {
   const layer = KernelEnv.withSnapshot(
-    { OMNIHARNESS_MAX_STEPS: '12', OMNIHARNESS_MODEL: 'mock' },
+    { ATTESTKERN_MAX_STEPS: '12', ATTESTKERN_MODEL: 'mock' },
     () => ConfigValidation.readEnvConfig(),
   ) as unknown as Record<string, unknown>;
   assert.deepEqual(layer, { maxSteps: 12, model: 'mock' });
@@ -555,7 +555,7 @@ test('readEnvConfig：数字项按十进制解析，文本项原样收下', () =
 
 test('readEnvConfig：非十进制字面量（十六进制 / Infinity）fail-closed', () => {
   const read = (value: string): Partial<FileConfig> =>
-    KernelEnv.withSnapshot({ OMNIHARNESS_MAX_STEPS: value }, () =>
+    KernelEnv.withSnapshot({ ATTESTKERN_MAX_STEPS: value }, () =>
       ConfigValidation.readEnvConfig(),
     );
   assertConfigError(() => read('0x20'), '不是合法的十进制数字');
@@ -572,7 +572,7 @@ test('loadBundlePatchLayer：目录不存在返回空层', () => {
 });
 
 test('loadBundlePatchLayer：别名键回写为规范键；非法键/非字符串键跳过并告警', () => {
-  const dir = join(root, '.omniharness', 'bundle-patches');
+  const dir = join(root, '.attestkern', 'bundle-patches');
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, 'a.json'),
@@ -598,7 +598,7 @@ test('loadBundlePatchLayer：别名键回写为规范键；非法键/非字符�
 });
 
 test('loadBundlePatchLayer：非 JSON 文件跳过并告警，不影响其它补丁', () => {
-  const dir = join(root, '.omniharness', 'bundle-patches');
+  const dir = join(root, '.attestkern', 'bundle-patches');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'broken.json'), '{ not json', 'utf8');
   writeFileSync(join(dir, 'notes.txt'), 'ignored', 'utf8');

@@ -9,7 +9,7 @@ import type { FingerprintSegment } from "./compactionStateCodec/fingerprintSegme
  * ## 为什么单独成类
  *
  * 压缩器同时管「何时压 / 摘要什么 / 状态怎么序列化」三件事，其中**状态编解码**是纯函数：
- * djb2 前缀指纹、`OMNI_COMPACTION_V1` 游标文本、toolCalls 身份缓存。它与模型调用、预算、
+ * djb2 前缀指纹、`ATTESTKERN_COMPACTION_V1` 游标文本、toolCalls 身份缓存。它与模型调用、预算、
  * 摘要重写无关，却占了压缩器约 100 行；`stepContextBuilder` 也要编码/解码游标。
  * 拆出后压缩器只留编排，编码器可被组装/恢复路径直接复用。
  *
@@ -71,7 +71,7 @@ export class CompactionStateCodec {
 
   /**
    * 序列化压缩状态为事件日志文本：标记行 + 摘要正文。
-   * 格式：`OMNI_COMPACTION_V1 upTo=<n> hash=<hex>\n<summary>`。
+   * 格式：`ATTESTKERN_COMPACTION_V1 upTo=<n> hash=<hex>\n<summary>`。
    * @param state 压缩状态。
    * @returns 事件日志文本。
    */
@@ -106,7 +106,7 @@ export class CompactionStateCodec {
       return undefined;
     }
     const header = text.slice(0, nl);
-    const m = /^OMNI_COMPACTION_V1 upTo=(\d+) hash=([0-9a-f]+)(?: evidence=(\S+))?$/u.exec(header);
+    const m = /^ATTESTKERN_COMPACTION_V1 upTo=(\d+) hash=([0-9a-f]+)(?: evidence=(\S+))?$/u.exec(header);
     if (m === null) {
       return undefined;
     }

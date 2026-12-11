@@ -1,16 +1,16 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { OmniError, ErrorCode } from '../../src/omniError.ts';
+import { AttestError, ErrorCode } from '../../src/attestError.ts';
 import { ConfigError } from '../../src/kernel/config/configError.ts';
 import { ModelCallError } from '../../src/contracts/ports/model/model.ts';
 import { EgressBlockedError } from '../../src/kernel/adapters/sandbox/networkEgressGuard.ts';
 
-test('OmniError：携带稳定错误码', () => {
-  const err = new OmniError(ErrorCode.UNKNOWN, 'boom');
+test('AttestError：携带稳定错误码', () => {
+  const err = new AttestError(ErrorCode.UNKNOWN, 'boom');
   assert.strictEqual(err.code, 'UNKNOWN');
-  assert.strictEqual(err.name, 'OmniError');
+  assert.strictEqual(err.name, 'AttestError');
   assert.ok(err instanceof Error);
-  assert.ok(err instanceof OmniError);
+  assert.ok(err instanceof AttestError);
 });
 
 test('错误子类：迁移后 code 与类名正确', () => {

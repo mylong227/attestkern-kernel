@@ -1,7 +1,7 @@
 import { Shape } from '../util/shapeGuard/shape.ts';
 import { InterruptedToolCalls } from './interruptedToolCalls.ts';
 import { ToolTargets } from './toolTargets.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import type { ApprovalPort, ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
 import type { ResumeCommand, ResumeAction } from '../../contracts/ports/runtime/agent.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
@@ -43,12 +43,12 @@ export class ResumeCommandResolver {
   ): Promise<{ readonly action: ResumeAction; readonly newCallId?: string }> {
     const original = ResumeCommandResolver.originalCallOf(events, command.requestId);
     if (original === undefined) {
-      throw new OmniError(ErrorCode.RESUME_INVALID, `挂起现场缺原始 tool_call（requestId=${command.requestId}）`);
+      throw new AttestError(ErrorCode.RESUME_INVALID, `挂起现场缺原始 tool_call（requestId=${command.requestId}）`);
     }
     // D2 修复：以现场 args 重算摘要并比对（挂起事件里的 digest 是挂起时刻的 args 指纹）。
     const digestNow = PendingRequestFactory.digestOf(original.args);
     if (digestNow !== digestOfPending) {
-      throw new OmniError(
+      throw new AttestError(
         ErrorCode.RESUME_INVALID,
         `挂起现场已漂移（payloadDigest 不符，requestId=${command.requestId}）：拒绝恢复`,
       );
@@ -79,7 +79,7 @@ export class ResumeCommandResolver {
     );
     if (command.action === 'override') {
       if (command.overrideArgs === undefined || Object.keys(command.overrideArgs).length === 0) {
-        throw new OmniError(ErrorCode.RESUME_INVALID, `override 缺 overrideArgs（requestId=${command.requestId}）`);
+        throw new AttestError(ErrorCode.RESUME_INVALID, `override 缺 overrideArgs（requestId=${command.requestId}）`);
       }
       const newCallId = `${command.requestId}:override`;
       recorder.toolCall(newCallId, original.name, command.kind === 'question' || command.kind === 'task_input' ? original.args : { ...original.args, ...command.overrideArgs });
@@ -102,7 +102,7 @@ export class ResumeCommandResolver {
     // 挂起项集合 = 最近 turn_interrupted 的 requestId 集合（可能与悬空集有交集）。
     for (const command of commands) {
       if (!known.has(command.requestId)) {
-        throw new OmniError(ErrorCode.RESUME_INVALID, `requestId 无对应挂起项：${command.requestId}`);
+        throw new AttestError(ErrorCode.RESUME_INVALID, `requestId 无对应挂起项：${command.requestId}`);
       }
     }
   }

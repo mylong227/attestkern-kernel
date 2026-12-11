@@ -4,7 +4,7 @@
  * 子代理任务。
  *
  * 2026-10-11 从 `src/kernel/worker/worker.ts` 外迁至端口层：本模块是**纯类型模块**（编译产物恒为
- * `export {};`），而 `ports/config/omniHarnessConfig.ts` 需要 `WorkerRegistry` 的契约
+ * `export {};`），而 `ports/config/attestConfig.ts` 需要 `WorkerRegistry` 的契约
  * ⇒ 类型必须住在端口层。原位置改为再导出，调用点零改动。
  */
 export interface WorkerRequest {

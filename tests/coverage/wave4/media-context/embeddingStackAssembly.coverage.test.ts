@@ -61,11 +61,11 @@ import { DiskCachedEmbeddingAdapter } from '../../../../src/kernel/adapters/embe
 
 /** 涉及的环境变量（每个用例后恢复）。 */
 const ENV_KEYS = [
-  'OMNI_SEMANTIC_RECALL',
-  'OMNI_VEC_CACHE',
-  'OMNI_EMBEDDING_CACHE_DIR',
-  'OMNI_EMBEDDING_OFFLINE',
-  'OMNI_EMBED_PRELOAD',
+  'ATTESTKERN_SEMANTIC_RECALL',
+  'ATTESTKERN_VEC_CACHE',
+  'ATTESTKERN_EMBEDDING_CACHE_DIR',
+  'ATTESTKERN_EMBEDDING_OFFLINE',
+  'ATTESTKERN_EMBED_PRELOAD',
 ] as const;
 
 const savedEnv = new Map<string, string | undefined>();
@@ -96,7 +96,7 @@ const reset = (): void => {
 afterEach(reset);
 
 /** 建临时目录。 */
-const tempDir = (): string => mkdtempSync(join(tmpdir(), 'omni-cov-o-'));
+const tempDir = (): string => mkdtempSync(join(tmpdir(), 'attestkern-cov-o-'));
 
 test('未请求语义召回 ⇒ 零构造（显式 off 与缺省两种）', () => {
   captureEnv();
@@ -109,10 +109,10 @@ test('env 别名开启：注入缓存目录 / 离线 / 远端源，并用磁盘�
   captureEnv();
   const base = tempDir();
   try {
-    process.env.OMNI_SEMANTIC_RECALL = '1';
-    process.env.OMNI_VEC_CACHE = join(base, 'vec-cache');
-    process.env.OMNI_EMBEDDING_CACHE_DIR = join(base, 'model-cache');
-    process.env.OMNI_EMBEDDING_OFFLINE = '1';
+    process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
+    process.env.ATTESTKERN_VEC_CACHE = join(base, 'vec-cache');
+    process.env.ATTESTKERN_EMBEDDING_CACHE_DIR = join(base, 'model-cache');
+    process.env.ATTESTKERN_EMBEDDING_OFFLINE = '1';
     state.remoteHost = 'https://hf-mirror.example/';
     const port = EmbeddingStackAssembly.buildEmbeddingPort();
     assert.ok(port instanceof DiskCachedEmbeddingAdapter);
@@ -141,13 +141,13 @@ test('显式 mode on 优先于 env；未配置 vec 覆盖时用包根 third-part
   }
 });
 
-test('OMNI_VEC_CACHE 为纯空白 ⇒ 视同未配置，回落包根目录', () => {
+test('ATTESTKERN_VEC_CACHE 为纯空白 ⇒ 视同未配置，回落包根目录', () => {
   captureEnv();
   const base = tempDir();
   try {
     state.packageRoot = base;
-    process.env.OMNI_SEMANTIC_RECALL = '1';
-    process.env.OMNI_VEC_CACHE = '   ';
+    process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
+    process.env.ATTESTKERN_VEC_CACHE = '   ';
     const port = EmbeddingStackAssembly.buildEmbeddingPort();
     assert.ok(port instanceof DiskCachedEmbeddingAdapter);
     assert.equal(existsSync(join(base, 'third-party', 'vec-cache')), true);
@@ -156,14 +156,14 @@ test('OMNI_VEC_CACHE 为纯空白 ⇒ 视同未配置，回落包根目录', () 
   }
 });
 
-test('OMNI_VEC_CACHE 不可创建 ⇒ 告警并退化为纯内存缓存（不阻断能力）', () => {
+test('ATTESTKERN_VEC_CACHE 不可创建 ⇒ 告警并退化为纯内存缓存（不阻断能力）', () => {
   captureEnv();
   const base = tempDir();
   try {
     const blocker = join(base, 'blocker');
     writeFileSync(blocker, 'x');
-    process.env.OMNI_SEMANTIC_RECALL = '1';
-    process.env.OMNI_VEC_CACHE = join(blocker, 'nested');
+    process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
+    process.env.ATTESTKERN_VEC_CACHE = join(blocker, 'nested');
     const port = EmbeddingStackAssembly.buildEmbeddingPort();
     assert.ok(port !== undefined);
     assert.equal(port instanceof DiskCachedEmbeddingAdapter, false, '解析不到可写目录 ⇒ 不包磁盘缓存');
@@ -175,7 +175,7 @@ test('OMNI_VEC_CACHE 不可创建 ⇒ 告警并退化为纯内存缓存（不阻
 test('包根定位失败 ⇒ 模型缓存与向量缓存都回落 undefined（纯内存、不阻断）', () => {
   captureEnv();
   state.locateThrows = true;
-  process.env.OMNI_SEMANTIC_RECALL = '1';
+  process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
   const port = EmbeddingStackAssembly.buildEmbeddingPort();
   assert.ok(port !== undefined);
   assert.equal(port instanceof DiskCachedEmbeddingAdapter, false);
@@ -186,12 +186,12 @@ test('包根定位失败 ⇒ 模型缓存与向量缓存都回落 undefined（�
   });
 });
 
-test('OMNI_EMBED_PRELOAD=1 ⇒ 装配期触发一次预热（不 await 也不阻塞装配）', async () => {
+test('ATTESTKERN_EMBED_PRELOAD=1 ⇒ 装配期触发一次预热（不 await 也不阻塞装配）', async () => {
   captureEnv();
   const base = tempDir();
   try {
-    process.env.OMNI_SEMANTIC_RECALL = '1';
-    process.env.OMNI_VEC_CACHE = join(base, 'vec');
+    process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
+    process.env.ATTESTKERN_VEC_CACHE = join(base, 'vec');
     state.preloadRequested = true;
     const port = EmbeddingStackAssembly.buildEmbeddingPort();
     assert.ok(port !== undefined);
@@ -205,7 +205,7 @@ test('OMNI_EMBED_PRELOAD=1 ⇒ 装配期触发一次预热（不 await 也不阻
 test('适配器构造失败 ⇒ 降档为 BM25-only 并返回 undefined（不抛）', () => {
   captureEnv();
   state.throwOnConstruct = true;
-  process.env.OMNI_SEMANTIC_RECALL = '1';
+  process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
   assert.equal(EmbeddingStackAssembly.buildEmbeddingPort(), undefined);
   assert.equal(state.preloadCalls, 0);
 });

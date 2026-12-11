@@ -143,7 +143,7 @@ test('BrowserSession：找不到浏览器时给出 CHROME_PATH 提示（searched
 });
 
 test('BrowserSession：注入 CDP 连接走通截图链路（尺寸回退/标题/整页参数）', async () => {
-  const userDataDir = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
   roots.push(userDataDir);
   const listeners = new ListenerBag();
   const sends: { readonly method: string; readonly params: unknown }[] = [];
@@ -210,7 +210,7 @@ test('BrowserSession：页面求值返回非字符串时地址/标题回落空�
     },
     close: () => undefined,
   } as unknown as CdpClientType;
-  const userDataDir = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
   roots.push(userDataDir);
   const session = new BrowserSession({
     locate: () => ({ executable: '/fake/chrome', searched: [] }),
@@ -224,7 +224,7 @@ test('BrowserSession：页面求值返回非字符串时地址/标题回落空�
 });
 
 test('BrowserSession：关闭期 Page.close 失败不阻断，kill/清理照常', async () => {
-  const userDataDir = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
   roots.push(userDataDir);
   const killed: string[] = [];
   let closed = 0;
@@ -265,7 +265,7 @@ test('BrowserSession：关闭期 Page.close 失败不阻断，kill/清理照常'
 test('BrowserSession：缺省 ChromeProcess/CdpClient 装配（伪造 launch/connect，不真起浏览器）', async () => {
   const launchSpy = vi.spyOn(ChromeProcess.prototype, 'launch').mockRejectedValue(new Error('启动失败'));
   try {
-    const userDataDir = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+    const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
     roots.push(userDataDir);
     const session = new BrowserSession({
       locate: () => ({ executable: '/fake/chrome', searched: [] }),
@@ -282,7 +282,7 @@ test('BrowserSession：缺省 ChromeProcess/CdpClient 装配（伪造 launch/con
   const connectSpy = vi.spyOn(CdpClient.prototype, 'connect').mockResolvedValue(undefined);
   const sendSpy = vi.spyOn(CdpClient.prototype, 'send').mockRejectedValue(new Error('命令失败'));
   try {
-    const userDataDir = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+    const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
     roots.push(userDataDir);
     const session = new BrowserSession({
       locate: () => ({ executable: '/fake/chrome', searched: [] }),
@@ -302,7 +302,7 @@ test('BrowserSession：缺省 ChromeProcess/CdpClient 装配（伪造 launch/con
   const connectSpy2 = vi.spyOn(CdpClient.prototype, 'connect').mockResolvedValue(undefined);
   const sendSpy2 = vi.spyOn(CdpClient.prototype, 'send').mockRejectedValue(new Error('命令失败'));
   try {
-    const userDataDir = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+    const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
     roots.push(userDataDir);
     const session = new BrowserSession({
       locate: () => ({ executable: '/fake/chrome', searched: [] }),

@@ -1,7 +1,7 @@
 /**
  * final 收口 · `src/kernel/adapters/kv/**`：内存 / JSON 文件 / SQLite 三后端的 KvPort 契约。
  *
- * 文件后端只在 `omni-final-b-kv-` 临时目录里落盘；SQLite 用进程内临时库文件。
+ * 文件后端只在 `attestkern-final-b-kv-` 临时目录里落盘；SQLite 用进程内临时库文件。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -16,7 +16,7 @@ import { SqliteKv } from '../../../../src/kernel/adapters/kv/sqliteKv.ts';
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-final-b-kv-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-final-b-kv-'));
   tempDirs.push(dir);
   return dir;
 };

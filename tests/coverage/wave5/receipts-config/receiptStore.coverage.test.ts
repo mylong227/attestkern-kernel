@@ -8,7 +8,7 @@
  *  - `readKey` 的缺失 / 合法 / 不可解析 / 非 ENOENT 读错四条路径；
  *  - `createKey` 的首建、并发首建 EEXIST 读回、写失败转类型化错误。
  *
- * 临时目录前缀 `omni-cov-s-`。
+ * 临时目录前缀 `attestkern-cov-s-`。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/act
 /** 临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];
 const workspace = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-s-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-s-'));
   dirs.push(dir);
   return dir;
 };
@@ -212,7 +212,7 @@ test('createKey：首次创建 0600 私钥；并发首建 EEXIST 读回同一把
 
 test('createKey：写失败转类型化错误（非 EEXIST）；已存在为目录走 EEXIST 读回失败', () => {
   const dir = workspace();
-  // 非法路径（含 NUL 字节）：mkdir 父目录成功后写文件抛非 EEXIST 错误 ⇒ 包装为 OmniError。
+  // 非法路径（含 NUL 字节）：mkdir 父目录成功后写文件抛非 EEXIST 错误 ⇒ 包装为 AttestError。
   assert.throws(
     () => ReceiptStore.createKey(join(dir, 'bad\0name.pem')),
     /写入回执签名密钥失败/u,

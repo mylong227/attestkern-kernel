@@ -6,7 +6,7 @@
  * 也不要高估（让用户以为还有余量、结果被端点截断）。
  *
  * 解析优先级（高 → 低）：
- *  1. 显式传入的覆盖值（服务端读 env `OMNI_CONTEXT_WINDOW`）；
+ *  1. 显式传入的覆盖值（服务端读 env `ATTESTKERN_CONTEXT_WINDOW`）；
  *  2. 模型名子串表（按序匹配，先精确后模糊）；
  *  3. 缺省值（{@link DEFAULT_CONTEXT_WINDOW}）。
  *
@@ -67,7 +67,7 @@ export class ContextWindowCatalog {
   private readonly explicit: number | undefined;
 
   /**
-   * @param explicit 显式覆盖窗口（通常来自 env `OMNI_CONTEXT_WINDOW`）；非法值视为未提供
+   * @param explicit 显式覆盖窗口（通常来自 env `ATTESTKERN_CONTEXT_WINDOW`）；非法值视为未提供
    */
   public constructor(explicit?: number) {
     this.explicit = this.valid(explicit);

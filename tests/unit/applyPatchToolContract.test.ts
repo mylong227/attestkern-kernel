@@ -55,7 +55,7 @@ const exists = async (path: string): Promise<boolean> =>
 
 /** 在临时工作区内执行并在收尾时清掉协调器缓存。 */
 const withTemp = async <T>(fn: (dir: string) => Promise<T>): Promise<T> => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-apply-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-apply-'));
   try {
     return await fn(dir);
   } finally {
@@ -273,7 +273,7 @@ test('⑦ path 仅覆盖单文件补丁的头；多文件补丁以头为准', as
 
 test('⑧ 路径越界：path 参数与 +++ 头两条路都拒绝，越界文件不被创建', async () => {
   await withTemp(async (dir) => {
-    const escape = `omni-apply-escape-${String(process.pid)}.txt`;
+    const escape = `attestkern-apply-escape-${String(process.pid)}.txt`;
     const tool = new ApplyPatchTool(dir);
     const viaPath = await tool.handle(callOf('c8a', replaceLine('a.txt', 1, 'one', 'ONE'), `../${escape}`), ctxOf(dir));
     assert.equal(viaPath.ok, false);

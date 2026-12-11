@@ -24,7 +24,7 @@ const callOf = (id: string, path?: string): ToolCall => ({
 const entriesOf = (output: string | undefined): readonly string[] => (output ?? '').split('\n').sort();
 
 const withTemp = async <T>(fn: (dir: string) => Promise<T>): Promise<T> => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-ls-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-ls-'));
   try {
     await writeFile(join(dir, 'file.txt'), 'x\n', 'utf8');
     await mkdir(join(dir, 'sub'));
@@ -80,7 +80,7 @@ test('③ 路径越界：词法越界与工作区外的绝对路径都拒绝', a
       ok: false,
       error: '路径越界: ../outside',
     });
-    const absolute = join(dir, '..', 'omni-ls-elsewhere');
+    const absolute = join(dir, '..', 'attestkern-ls-elsewhere');
     assert.deepEqual(await tool.handle(callOf('c2', absolute), ctxOf(dir)), {
       callId: 'c2',
       ok: false,

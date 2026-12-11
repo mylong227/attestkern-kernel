@@ -13,7 +13,7 @@ import { test } from 'vitest';
 import { ReceiptChain } from '../../src/kernel/receipts/receiptChain.ts';
 
 test('回执链：内存热窗口有界，导出从存档重放全链且链序连续', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-receipt-chain-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-receipt-chain-'));
   const path = join(root, 'receipts.jsonl');
   try {
     const chain = new ReceiptChain({ issuerId: 'bounded', persistPath: path, hotWindow: 10 });
@@ -58,7 +58,7 @@ test('回执链：内存热窗口有界，导出从存档重放全链且链序�
 });
 
 test('回执链：存档被截断时 export fail-closed（不导出残缺审计包）', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-receipt-trunc-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-receipt-trunc-'));
   const path = join(root, 'receipts.jsonl');
   try {
     const chain = new ReceiptChain({ issuerId: 'trunc', persistPath: path, hotWindow: 2 });

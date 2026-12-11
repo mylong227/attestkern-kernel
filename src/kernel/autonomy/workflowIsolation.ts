@@ -2,8 +2,8 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { OmniHome } from '../util/omniHome.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { AttestHome } from '../util/attestHome.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * 工作流 worktree 级隔离（2026-10-29，A5）。
@@ -28,9 +28,9 @@ export class WorkflowIsolation {
    * @throws Error 非 git 仓库 / worktree 创建失败。
    */
   public static create(repoRoot: string): WorkflowIsolation {
-    const tempRoot = OmniHome.tmpRoot();
+    const tempRoot = AttestHome.tmpRoot();
     mkdirSync(tempRoot, { recursive: true });
-    const temp = mkdtempSync(join(tempRoot, 'omni-wf-'));
+    const temp = mkdtempSync(join(tempRoot, 'attestkern-wf-'));
     // git worktree add 要求目标不存在或为空；mkdtemp 已建空目录，先删掉让 git 自己建。
     rmSync(temp, { recursive: true, force: true });
     try {
@@ -44,7 +44,7 @@ export class WorkflowIsolation {
       });
     } catch (error) {
       rmSync(temp, { recursive: true, force: true });
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         `workflow 隔离需要可用的 git 仓库（${String(repoRoot)}）：${String(ErrorMessage.of(error))}`,
       );
     }

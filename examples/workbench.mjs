@@ -1,7 +1,7 @@
 /**
  * 工作台接入端到端演示（m6-workbench-bridge）：**UI 只做呈现**。
  *
- * 演示五件事（全部经公开入口 / `@omniharness/kernel/workbench`）：
+ * 演示五件事（全部经公开入口 / `@attestkern/kernel/workbench`）：
  *   1. 三行接线：`events: wb.hub` + `userResponder: wb.hub` + `wb.listen()`；
  *   2. SSE 直播：一个「假浏览器」连 `/api/sessions/:id/events`，逐帧计数事件；
  *   3. 提问桥闭环：模型调 `ask_user` → state 端点出现 pendingAsk → 假 UI POST answers
@@ -11,8 +11,8 @@
  *
  * 运行（先 `npm run build`）：`node examples/workbench.mjs`
  */
-import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime } from '@omniharness/kernel';
-import { WorkbenchServer } from '@omniharness/kernel/workbench';
+import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime } from '@attestkern/kernel';
+import { WorkbenchServer } from '@attestkern/kernel/workbench';
 
 const hardStop = setTimeout(() => {
   console.error('[demo] 30s 兜底退出——有环节挂起');

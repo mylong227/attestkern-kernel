@@ -2,7 +2,7 @@
  * wave7 / cov-x：存储适配器残余分支（SqliteStorage / EncryptedStorage）。
  *
  * 全部失败面用**注入桩**：编码器/后端存储/事件体都是内存对象；SQLite 只用 `:memory:`，
- * 不碰用户目录。临时目录前缀 `omni-cov-x-`。
+ * 不碰用户目录。临时目录前缀 `attestkern-cov-x-`。
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

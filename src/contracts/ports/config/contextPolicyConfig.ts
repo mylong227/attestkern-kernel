@@ -1,8 +1,8 @@
 /**
- * 上下文工程策略段（M63）——`omniharness.json` / `OmniHarnessConfig.contextPolicy`。
+ * 上下文工程策略段（M63）——`attestkern.json` / `AttestConfig.contextPolicy`。
  *
  * 定位：**组合编排的声明式面**，不是自由旋钮面板。压缩/外溢/裁剪/检索注入/记忆蒸馏
- * 各轴已有自己的配置键（`compactionMaxTokens` / `spiller` / `OMNI_CONTEXT_SHAPERS` /
+ * 各轴已有自己的配置键（`compactionMaxTokens` / `spiller` / `ATTESTKERN_CONTEXT_SHAPERS` /
  * `retrievalContext` / `memoryConsolidate`）；本段只补缺的**降档阶梯**——软预算越档
  * （`BudgetDegradeSignal.shouldDegrade`）时各轴的**逐级收紧**由一处声明，不再散落在
  * 各消费点的隐式代码路径里：

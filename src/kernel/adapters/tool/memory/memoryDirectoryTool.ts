@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync,
 import { join, resolve, relative, dirname } from 'node:path';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { ToolCall, ToolContext, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
-import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 import { MemoryGovernance } from '../../memory/memoryGovernance.ts';
 import { builtinDefaults } from '../../../util/builtinDefaults.ts';
 import { Shape } from '../../../util/shapeGuard/shape.ts';
@@ -11,7 +11,7 @@ import { Shape } from '../../../util/shapeGuard/shape.ts';
 export class MemoryDirectoryTool {
   private static readonly maxBytes = MemoryDirectoryTool.capacityOf(builtinDefaults.json('memory-directory'));
   private static capacityOf(value: unknown): number {
-    if (!Shape.objectOf({ maxBytes: Shape.isNonNegativeInt })(value)) throw new OmniError(ErrorCode.CONFIG_ERROR, 'memory-capacity-invalid');
+    if (!Shape.objectOf({ maxBytes: Shape.isNonNegativeInt })(value)) throw new AttestError(ErrorCode.CONFIG_ERROR, 'memory-capacity-invalid');
     return value.maxBytes;
   }
   /** 写锁的陈旧接管年龄（毫秒）：持锁进程崩溃后的自动恢复窗口。 */
@@ -51,10 +51,10 @@ export class MemoryDirectoryTool {
   };
 
   /**
-   * @param workspaceRoot 工作区根（记忆目录落其下 `.omniharness/longterm/memories/`）。
+   * @param workspaceRoot 工作区根（记忆目录落其下 `.attestkern/longterm/memories/`）。
    */
   public constructor(workspaceRoot: string) {
-    this.root = resolve(workspaceRoot, '.omniharness', 'longterm', 'memories');
+    this.root = resolve(workspaceRoot, '.attestkern', 'longterm', 'memories');
     this.loadLedger();
   }
 
@@ -62,8 +62,8 @@ export class MemoryDirectoryTool {
     const path = join(dirname(this.root), 'directory-ledger.json');
     if (!existsSync(path)) return;
     let entries: unknown;
-    try { entries = JSON.parse(readFileSync(path, 'utf8')); } catch { throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'memory-ledger-invalid'); }
-    if (!MemoryDirectoryTool.ledgerShape(entries)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'memory-ledger-invalid');
+    try { entries = JSON.parse(readFileSync(path, 'utf8')); } catch { throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'memory-ledger-invalid'); }
+    if (!MemoryDirectoryTool.ledgerShape(entries)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'memory-ledger-invalid');
     this.ledger.clear();
     for (const fact of entries) this.ledger.set(fact.id, fact);
   }
@@ -73,9 +73,9 @@ export class MemoryDirectoryTool {
     const fact = { id: target, text, importance: 3, createdAt: new Date().toISOString(), sessionId, source: 'tool' as const,
       provenance: MemoryGovernance.provenanceOf({ text, sourceEventIds: [], sourceTrust: 'tool' }) };
     const decision = MemoryGovernance.admit(fact, [...this.ledger.values()].filter((entry) => entry.id !== target));
-    if (!decision.ok) throw new OmniError(ErrorCode.PERMISSION_DENIED, `memory-${decision.reason}`);
+    if (!decision.ok) throw new AttestError(ErrorCode.PERMISSION_DENIED, `memory-${decision.reason}`);
     const total = readdirSync(this.root, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && !entry.name.endsWith('.lock')).reduce((sum, entry) => { const path = join(entry.parentPath, entry.name); return sum + (path === target ? 0 : statSync(path).size); }, Buffer.byteLength(text));
-    if (total > MemoryDirectoryTool.maxBytes) throw new OmniError(ErrorCode.PERMISSION_DENIED, 'memory-capacity');
+    if (total > MemoryDirectoryTool.maxBytes) throw new AttestError(ErrorCode.PERMISSION_DENIED, 'memory-capacity');
     writeFileSync(target, text, 'utf8');
     this.ledger.set(target, fact);
     this.persistLedger();
@@ -99,7 +99,7 @@ export class MemoryDirectoryTool {
     let target: string;
     try {
       target = this.resolveWithin(path);
-      if (target === this.root && command !== 'view') throw new OmniError(ErrorCode.PERMISSION_DENIED, '记忆根目录仅支持 view');
+      if (target === this.root && command !== 'view') throw new AttestError(ErrorCode.PERMISSION_DENIED, '记忆根目录仅支持 view');
     } catch (error) {
       return { callId: call.id, ok: false, error: ErrorMessageText.of(error) };
     }
@@ -138,12 +138,12 @@ export class MemoryDirectoryTool {
 
   /** 路径解析：必须落在记忆根内（fail-closed）。 */
   private resolveWithin(path: string): string {
-    if (path !== '/memories' && !path.startsWith('/memories/')) throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `记忆路径必须位于 /memories: ${path}`);
+    if (path !== '/memories' && !path.startsWith('/memories/')) throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `记忆路径必须位于 /memories: ${path}`);
     const normalized = path.slice('/memories'.length).replace(/^\//, '');
     const target = resolve(this.root, normalized);
     const rel = relative(this.root, target);
     if (rel.startsWith('..') || resolve(this.root, rel) !== target) {
-      throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `记忆路径越界: ${path}`);
+      throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `记忆路径越界: ${path}`);
     }
     return target;
   }
@@ -319,7 +319,7 @@ export class MemoryDirectoryTool {
     let dest: string;
     try {
       dest = this.resolveWithin(newPath);
-      if (dest === this.root) throw new OmniError(ErrorCode.PERMISSION_DENIED, '不能覆盖记忆根目录');
+      if (dest === this.root) throw new AttestError(ErrorCode.PERMISSION_DENIED, '不能覆盖记忆根目录');
     } catch (error) {
       return { callId: call.id, ok: false, error: ErrorMessageText.of(error) };
     }
@@ -343,10 +343,10 @@ export class MemoryDirectoryTool {
 /** 错误文案（内部小助手；避免 import core 的 ErrorMessage——本工具住 adapters 层）。 */
 const ErrorMessageText = {
   of(error: unknown): string {
-    // 两处调用点的 catch 只接 `resolveWithin` 抛出的 OmniError；String 分支是
+    // 两处调用点的 catch 只接 `resolveWithin` 抛出的 AttestError；String 分支是
     // 防御性兜底（未来 catch 面扩大时的类型安全出口），当前不可达。
     /* v8 ignore next 2 */
-    if (error instanceof OmniError) return `${error.code}: ${error.message}`;
+    if (error instanceof AttestError) return `${error.code}: ${error.message}`;
     return String(error);
   },
 };

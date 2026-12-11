@@ -12,13 +12,13 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../src/embed.ts';
-import { AutoApproval, JsonlStorage, MockModel, OmniKernel, PassthroughSandbox } from '../../src/index.ts';
+import { AutoApproval, JsonlStorage, MockModel, AttestKernel, PassthroughSandbox } from '../../src/index.ts';
 import { EventMerkle } from '../../src/receipts.ts';
 
 test('证书 eventRoot 与落盘事件重算的 Merkle 根一致', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cert-root-'));
-  const storage = new JsonlStorage(join(root, '.omniharness', 'sessions'));
-  const kernel = await OmniKernel.create({
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cert-root-'));
+  const storage = new JsonlStorage(join(root, '.attestkern', 'sessions'));
+  const kernel = await AttestKernel.create({
     workspaceRoot: root,
     model: new MockModel(),
     storage,

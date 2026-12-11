@@ -25,7 +25,7 @@ import type {
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Agent, AutoApproval, ConfigFactory, DenyApproval, MemoryStorage, PassthroughSandbox, PolicySandbox, Runtime, SilentEventPort } from '../../src/index.ts';
 // 只审计门禁接线：关掉 repo-map（慢且与断言无关）。vitest forks 每文件独立进程，不外溢。
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
 /** `tool_result` 事件的 payload（EventFactory.toolResult 的形状）。 */
 interface ToolResultPayload {
@@ -50,7 +50,7 @@ const runScenario = async (spec: {
   /** S1：放权审批 × 非隔离沙箱组合的显式风险承认（组合根裁决逃生门）。 */
   readonly riskAcknowledgement?: 'unsafe-adapter-combination' | undefined;
 }): Promise<ScenarioResult> => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-gate-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-gate-'));
   let executed = 0;
   const tools: ToolPort = {
     name: 'spy',

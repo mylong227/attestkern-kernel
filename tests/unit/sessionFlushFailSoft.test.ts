@@ -23,9 +23,9 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
-const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-flush-failsoft-'));
+const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-flush-failsoft-'));
 
 /** 观测出口：flush 恒失败（模拟收据持久化故障），emit 照常。 */
 class FailingFlushEventPort extends SilentEventPort {

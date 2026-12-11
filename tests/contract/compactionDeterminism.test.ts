@@ -23,7 +23,7 @@ import { test } from 'vitest';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import type { ModelOutput, ModelPort, ToolPort } from '../../src/index.ts';
 import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort } from '../../src/index.ts';
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
 const MAGIC = '魔法数字 42731';
 /** 每条 ~600 字符的填充文本，保证 2~3 步内越过 2000 token 压缩阈值。 */
@@ -44,7 +44,7 @@ interface RunOutcome {
  * 确保压缩在会话中期真实触发（不是 mock 出来的压缩调用）。
  */
 const runOnce = async (): Promise<RunOutcome> => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-compaction-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-kernel-compaction-'));
   const storage = new MemoryStorage();
   const projections: string[] = [];
   let step = 0;

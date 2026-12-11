@@ -48,7 +48,7 @@ export class ConvergenceCheck {
     },
     {
       id: 'config.envNames',
-      label: '唯一 OMNI_* 名',
+      label: '唯一 ATTESTKERN_* 名',
       unit: '个',
       measure: (root) => ConvergenceCheck.envNamesOf(root).length,
     },
@@ -69,7 +69,7 @@ export class ConvergenceCheck {
       label: '配置字段（顶层+解析后）',
       unit: '个',
       measure: (root) =>
-        ConvergenceCheck.readonlyFieldsOf(root, 'src/contracts/ports/config/omniHarnessConfig.ts') +
+        ConvergenceCheck.readonlyFieldsOf(root, 'src/contracts/ports/config/attestConfig.ts') +
         ConvergenceCheck.readonlyFieldsOf(root, 'src/contracts/ports/config/resolvedConfig.ts'),
     },
     {
@@ -421,19 +421,19 @@ export class ConvergenceCheck {
     }
     return total;
   }
-  /** 唯一 `OMNI_*` 环境变量名（只统计 env 访问上下文，避免用户文案里的提及虚增）。 */
+  /** 唯一 `ATTESTKERN_*` 环境变量名（只统计 env 访问上下文，避免用户文案里的提及虚增）。 */
   private static envNamesOf(root: string): string[] {
     const names = new Set<string>();
     for (const text of ConvergenceCheck.srcTextsOf(root).texts.values()) {
       for (const line of CommentStripper.strip(text).split('\n')) {
         // 真实 env 访问：process.env / xxx.env / env[...] / env.xxx / ENV_ 常量表。
         if (!/(?:process\.env|\benv\[|\benv\.|ENV_)/.test(line)) continue;
-        for (const match of line.matchAll(/\bOMNI_[A-Z0-9_]+\b/g)) names.add(match[0]);
+        for (const match of line.matchAll(/\bATTESTKERN_[A-Z0-9_]+\b/g)) names.add(match[0]);
       }
     }
     // 登记表本身是单一来源：即使某变量暂时没有读取点，也计入配置面（新增必须显式登记）。
     const registry = readFileSync(join(root, 'src/kernel/config/kernelEnv.ts'), 'utf8');
-    for (const match of CommentStripper.strip(registry).matchAll(/\bOMNI_[A-Z0-9_]+\b/g)) {
+    for (const match of CommentStripper.strip(registry).matchAll(/\bATTESTKERN_[A-Z0-9_]+\b/g)) {
       names.add(match[0]);
     }
     return [...names].sort((left, right) => left.localeCompare(right));

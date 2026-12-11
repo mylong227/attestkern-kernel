@@ -33,7 +33,7 @@ export interface LoopGuardOptions {
   readonly resultWindow?: number;
   /** 文件维度失控检测（振荡/抖动）开关，默认开。
    *
-   * 存在理由（2026-10-01 审计）：`OMNI_LOOPGUARD=0` 只关了 `maxExactRepeats` 与
+   * 存在理由（2026-10-01 审计）：`ATTESTKERN_LOOPGUARD=0` 只关了 `maxExactRepeats` 与
    * `cycleWindow`，edit 维度检测无门控照跑 —— 文档承诺「关闭失控检测」而实际
    * `edit-oscillation` / `edit-thrash` 连续 2 次仍会熔断，批量 codemod 场景被误杀且
    * 用户找不到关闭开关。设为 false 才是真正的全量关闭。

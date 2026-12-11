@@ -1,6 +1,6 @@
 /**
  * 文件决策 trace 适配器（Laya 战略线）：把 `DecisionTrace` 以 append-only JSONL 落盘到
- * `<workspaceRoot>/.omniharness/decision-traces/<YYYY-MM-DD>.jsonl`，按日分文件便于轮换与离线聚合
+ * `<workspaceRoot>/.attestkern/decision-traces/<YYYY-MM-DD>.jsonl`，按日分文件便于轮换与离线聚合
  * （每行一条样本，后续用任意 JSONL 工具即可算「预判概率 vs 真实通过率」一致性）。
  *
  * fail-open：目录创建 / 写入失败一律静默吞掉（不写 stderr、不抛错——避免污染主流程日志），
@@ -10,8 +10,8 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DecisionTrace, DecisionTracePort } from '../../../contracts/ports/decision/decisionTrace.ts';
 
-/** 默认 trace 根目录名（相对 workspaceRoot，位于 .omniharness 下，通常被 gitignore）。 */
-const TRACE_DIR_NAME = '.omniharness/decision-traces';
+/** 默认 trace 根目录名（相对 workspaceRoot，位于 .attestkern 下，通常被 gitignore）。 */
+const TRACE_DIR_NAME = '.attestkern/decision-traces';
 
 /**
  * 文件决策 trace 适配器：每条样本追加一行 JSON 到当日文件（UTC 日期分片）。

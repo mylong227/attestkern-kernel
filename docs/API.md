@@ -1,34 +1,34 @@
 # API
 
-> 对象：把 OmniKernel 嵌进宿主进程、为它造 UI、或对它的执行做离线复核的开发者。
+> 对象：把 AttestKernel 嵌进宿主进程、为它造 UI、或对它的执行做离线复核的开发者。
 > 口径：签名与行为以本仓源码为准；顶层 60 符号由 golden 快照锁定（`npm run api:check`），子路径不承诺
 > 兼容（见 [BOUNDARY.md](BOUNDARY.md)）；端到端脚本见 [examples/embed.mjs](../examples/embed.mjs)、[examples/headless.mjs](../examples/headless.mjs)。
 
 ## 1. 安装与最小示例
 
 ```bash
-npm i @omniharness/kernel     # Node.js ≥ 22.14（engines 声明）
+npm i @attestkern/kernel     # Node.js ≥ 22.14（engines 声明）
 node examples/embed.mjs       # 一次接入全部能力
 node examples/headless.mjs    # 手动挑端口接线
 ```
 
-仓库内跑示例先 `npm run build`：示例用包名 `@omniharness/kernel` 自引用 `dist/`。
+仓库内跑示例先 `npm run build`：示例用包名 `@attestkern/kernel` 自引用 `dist/`。
 
-### 1.1 一次接入：`OmniKernel.create` 六行装配
+### 1.1 一次接入：`AttestKernel.create` 六行装配
 
 ```js
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AutoApproval, MemoryStorage, MockModel, OmniKernel, PassthroughSandbox } from '@omniharness/kernel';
+import { AutoApproval, MemoryStorage, MockModel, AttestKernel, PassthroughSandbox } from '@attestkern/kernel';
 
-const kernel = await OmniKernel.create({
-  workspaceRoot: await mkdtemp(join(tmpdir(), 'omni-embed-example-')),
+const kernel = await AttestKernel.create({
+  workspaceRoot: await mkdtemp(join(tmpdir(), 'attestkern-embed-example-')),
   model: new MockModel(),            // 生产换 OpenAiCompatibleModel / AnthropicModel / 自实现 ModelPort
   storage: new MemoryStorage(),      // 生产换 JsonlStorage(dir) 或自实现 StoragePort
   approvals: new AutoApproval(),     // 生产换 RuleApproval；不传落 DenyApproval（fail-closed）
   sandbox: new PassthroughSandbox(), // 生产不传：内核探测 OS 隔离，探测不到落 PolicySandbox 并告警
-  receipts: { persist: true },       // 回执链落盘（<workspace>/.omniharness/receipts）
+  receipts: { persist: true },       // 回执链落盘（<workspace>/.attestkern/receipts）
 });
 
 try {
@@ -62,12 +62,12 @@ try {
 import {
   Agent, AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox,
   Runtime, SilentEventPort,
-} from '@omniharness/kernel';
+} from '@attestkern/kernel';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir, join } from 'node:os';
 
 const config = ConfigFactory.build({
-  workspaceRoot: await mkdtemp(join(tmpdir(), 'omni-kernel-example-')),
+  workspaceRoot: await mkdtemp(join(tmpdir(), 'attestkern-kernel-example-')),
   maxSteps: 4,
   model: new MockModel(),
   storage: new MemoryStorage(),
@@ -93,12 +93,12 @@ console.log(result.finalText);
 清单来自 `node scripts/apiSurface.ts`，按职责分组，每符号一句话（完整签名以 golden 快照与源码为准）。
 
 **组合根（11）**
-- `OmniKernel` — 一次装配全部宿主侧能力的句柄类，`create(input)` 是唯一入口。
+- `AttestKernel` — 一次装配全部宿主侧能力的句柄类，`create(input)` 是唯一入口。
 - `Runtime` — `createRuntime(config)` 把已解析配置装配成运行时端口集合。
 - `ConfigFactory` — `build(partial)` 填默认端口 / 预算 / 模型，产出 `ResolvedConfig`（唯一配置解析点）。
-- `ResolvedConfig` — 全部端口已填默认的已解析配置（`extends OmniHarnessConfig`，用户可写配置面）。
-- `OmniHarnessRuntime` — 运行时端口集合（model / tools / storage / events / sandbox / approvals / gate …）。
-- `OmniHome` — 用户级归属根解析：显式值 > `OMNI_HOME` > `~/.omniharness`。
+- `ResolvedConfig` — 全部端口已填默认的已解析配置（`extends AttestConfig`，用户可写配置面）。
+- `AttestRuntime` — 运行时端口集合（model / tools / storage / events / sandbox / approvals / gate …）。
+- `AttestHome` — 用户级归属根解析：显式值 > `ATTESTKERN_HOME` > `~/.attestkern`。
 - `BuiltinDefaults` — `defaults/*.json` 加载器；文件缺失即抛（安全默认档不可静默变空）。
 - `RuntimeLimitsConfig` — `limits` 段：HTTP / 预览 / 工具族 / 维护的超时、并发与体积上限。
 - `API_VERSION` / `ApiVersion` — 版本常量及其字面量类型。
@@ -107,7 +107,7 @@ console.log(result.finalText);
 - `Agent` — 事件溯源回合执行器：runTask / resume / fork / **resumeSuspended**（R1 一等 interrupt/resume）/ eventsOf / cancelCurrentRun。
 - `AgentPort` — 主循环端口契约（adapters 与协议桥只依赖它）。
 - `AgentResult` — 单次结果：sessionId、steps、finalText、truncated / aborted、persisted；R1 挂起回合如实带 `interrupted:true + pendingRequests`（宿主持久化后经 `resumeSuspended(sessionId, commands)` 注入 approve/deny/override 续跑，伪造/漂移命令 fail-closed 抛 `RESUME_INVALID`）。
-- `OmniError` / `ErrorCode` — 带稳定 `code` 的基类错误与稳定错误码目录（详见 §6）。
+- `AttestError` / `ErrorCode` — 带稳定 `code` 的基类错误与稳定错误码目录（详见 §6）。
 - `ModelCallError` — 模型调用失败（status、retryable、retryAfterMs、responseBody）。
 - `BudgetExceededError` — 成本硬预算耗尽熔断（limitUsd、spentUsd、model）。
 
@@ -158,28 +158,28 @@ console.log(result.finalText);
 
 | 子路径 | 用途 | 典型导入 |
 | --- | --- | --- |
-| `@omniharness/kernel` | 稳定面：主循环、组合根、默认适配器、回执核心 | `import { OmniKernel } from '@omniharness/kernel'` |
-| `/contracts` | 常用端口与配置类型桶 | `import type { ResolvedConfig } from '@omniharness/kernel/contracts'` |
-| `/adapters` | 可选适配器桶（模型/沙箱/存储/审批/事件/遥测） | `import { OpenAiCompatibleModel } from '@omniharness/kernel/adapters'` |
-| `/runtime` | 内核运行时桶（core/context/config/plugin/evolution/autonomy/util） | `import { NativeKernel } from '@omniharness/kernel/runtime'` |
-| `/protocols` | MCP / ACP / AG-UI 协议桶 | `import { McpServer } from '@omniharness/kernel/protocols'` |
-| `/embed` | `create` 的完整选项 / 句柄**类型面** | `import type { OmniKernelInput } from '@omniharness/kernel/embed'` |
-| `/tools` | 内置工具实现（真实系统注入自己的 ToolPort） | `import { ShellTool } from '@omniharness/kernel/tools'` |
-| `/receipts` | 回执完整面：签发、锚定、JCS、执行证书 / 图 / 包 / 披露 | `import { AatExporter, Jcs } from '@omniharness/kernel/receipts'` |
-| `/sandbox` | OS 级隔离后端（Landlock / bwrap / Seatbelt / Windows）与能力表 | `import { SandboxCapabilityTable } from '@omniharness/kernel/sandbox'` |
-| `/governance` | 出处出证、策略快照、记忆治理、长期运行遥测 | `import { ProvenanceIssuer } from '@omniharness/kernel/governance'` |
-| `/mcp` | MCP 服务端 HTTP/stdio 装配 + 客户端连接桥 | `import { McpHttpAssembly } from '@omniharness/kernel/mcp'` |
-| `/agui` | AG-UI 事件映射与 HTTP/SSE 端点（runner 由宿主注入） | `import { AgUiHttpServer } from '@omniharness/kernel/agui'` |
-| `/workbench` | 工作台服务器 + 事件/提问双端口 Hub（宿主进程，依赖 `node:http`） | `import { WorkbenchServer } from '@omniharness/kernel/workbench'` |
-| `/workbench-view` | 纯投影（零 `node:`，浏览器可打包） | `import { SessionProjector } from '@omniharness/kernel/workbench-view'` |
-| `/maintenance` | 会话保留 / 临时产物清扫 / serve 实例记录 / 巡检编排 | `import { MaintenanceRunner } from '@omniharness/kernel/maintenance'` |
-| `/eval` | 模型能力探针、注入指标、可靠性报告、轨迹评分 | `import { ReliabilityReports } from '@omniharness/kernel/eval'` |
-| `/omniError.js` | 错误目录兼容入口（实现与顶层 `OmniError` 同源） | `import { OmniError } from '@omniharness/kernel/omniError.js'` |
+| `@attestkern/kernel` | 稳定面：主循环、组合根、默认适配器、回执核心 | `import { AttestKernel } from '@attestkern/kernel'` |
+| `/contracts` | 常用端口与配置类型桶 | `import type { ResolvedConfig } from '@attestkern/kernel/contracts'` |
+| `/adapters` | 可选适配器桶（模型/沙箱/存储/审批/事件/遥测） | `import { OpenAiCompatibleModel } from '@attestkern/kernel/adapters'` |
+| `/runtime` | 内核运行时桶（core/context/config/plugin/evolution/autonomy/util） | `import { NativeKernel } from '@attestkern/kernel/runtime'` |
+| `/protocols` | MCP / ACP / AG-UI 协议桶 | `import { McpServer } from '@attestkern/kernel/protocols'` |
+| `/embed` | `create` 的完整选项 / 句柄**类型面** | `import type { AttestKernelInput } from '@attestkern/kernel/embed'` |
+| `/tools` | 内置工具实现（真实系统注入自己的 ToolPort） | `import { ShellTool } from '@attestkern/kernel/tools'` |
+| `/receipts` | 回执完整面：签发、锚定、JCS、执行证书 / 图 / 包 / 披露 | `import { AatExporter, Jcs } from '@attestkern/kernel/receipts'` |
+| `/sandbox` | OS 级隔离后端（Landlock / bwrap / Seatbelt / Windows）与能力表 | `import { SandboxCapabilityTable } from '@attestkern/kernel/sandbox'` |
+| `/governance` | 出处出证、策略快照、记忆治理、长期运行遥测 | `import { ProvenanceIssuer } from '@attestkern/kernel/governance'` |
+| `/mcp` | MCP 服务端 HTTP/stdio 装配 + 客户端连接桥 | `import { McpHttpAssembly } from '@attestkern/kernel/mcp'` |
+| `/agui` | AG-UI 事件映射与 HTTP/SSE 端点（runner 由宿主注入） | `import { AgUiHttpServer } from '@attestkern/kernel/agui'` |
+| `/workbench` | 工作台服务器 + 事件/提问双端口 Hub（宿主进程，依赖 `node:http`） | `import { WorkbenchServer } from '@attestkern/kernel/workbench'` |
+| `/workbench-view` | 纯投影（零 `node:`，浏览器可打包） | `import { SessionProjector } from '@attestkern/kernel/workbench-view'` |
+| `/maintenance` | 会话保留 / 临时产物清扫 / serve 实例记录 / 巡检编排 | `import { MaintenanceRunner } from '@attestkern/kernel/maintenance'` |
+| `/eval` | 模型能力探针、注入指标、可靠性报告、轨迹评分 | `import { ReliabilityReports } from '@attestkern/kernel/eval'` |
+| `/attestError.js` | 错误目录兼容入口（实现与顶层 `AttestError` 同源） | `import { AttestError } from '@attestkern/kernel/attestError.js'` |
 
 ## 4. 配置
 
-`OmniHarnessConfig` 是唯一用户可写配置面，且**只在组合根解析一次**：`ConfigFactory.build(partial)` →
-`ResolvedConfig`（端口与默认值全部就位），此后各层只读已解析结果；`OmniKernel.create(input)` 先把顶层
+`AttestConfig` 是唯一用户可写配置面，且**只在组合根解析一次**：`ConfigFactory.build(partial)` →
+`ResolvedConfig`（端口与默认值全部就位），此后各层只读已解析结果；`AttestKernel.create(input)` 先把顶层
 旋钮（workspaceRoot / model / storage / approvals / sandbox / maxSteps）取走，再把 `input.config` 透传进同一解析器。
 默认会话与未指定路径的长期记忆只保存在内存；需要重启恢复时显式注入持久存储和记忆路径。
 `/adapters` 导出 `EncryptedStorage`，加密 payload 并保持后端追加锁语义；解密迁移需显式允许旧明文。
@@ -190,7 +190,7 @@ console.log(result.finalText);
 `auditRecords: true`、`effectJournal: true`、`ctaMode: 'shadow'`（可显式关）。
 
 <!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->
-**全量配置字段（106 个；生成自 `src/contracts/ports/config/omniHarnessConfig.ts`，此表由脚本生成勿手改）：**
+**全量配置字段（106 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）：**
 
 | 字段 | 必选 | 类型 |
 | --- | --- | --- |
@@ -345,27 +345,27 @@ interface RetrievalPort { // @beta
 }
 ```
 
-`UserResponder` 类型经 `@omniharness/kernel/contracts` 取；`RetrievalPort`
+`UserResponder` 类型经 `@attestkern/kernel/contracts` 取；`RetrievalPort`
 未开 deep export，只能按结构化对象注入 `config.retrieval`（`{ name, index, search }`）。配套类型
-（`SandboxAction` / `SandboxDecision`）在 `@omniharness/kernel/contracts`。
+（`SandboxAction` / `SandboxDecision`）在 `@attestkern/kernel/contracts`。
 
 ## 6. 错误与取消
 
 ```ts
-class OmniError extends Error { readonly code: ErrorCodeValue; }        // 基类：稳定码 + 消息
+class AttestError extends Error { readonly code: ErrorCodeValue; }        // 基类：稳定码 + 消息
 const ErrorCode = { CONFIG_ERROR, MODEL_CALL_ERROR, BUDGET_EXCEEDED, CIRCUIT_OPEN, PERMISSION_DENIED,
   WORKFLOW_CYCLE, WORKFLOW_SPEC, NATIVE_KERNEL_UNAVAILABLE, EGRESS_BLOCKED, MEDIA_FORMAT_ERROR,
   ALREADY_EXISTS, CONFLICT, NOT_CONFIGURED, INTERNAL_ERROR, NOT_SUPPORTED, VERIFICATION_FAILED,
   NETWORK_ERROR, NOT_FOUND, NOT_READY, LIMIT_EXCEEDED, INVALID_ARGUMENT, PATH_OUTSIDE_WORKSPACE,
   SESSION_BUSY, STORAGE_CORRUPT, TIMEOUT, UNKNOWN } as const;
-class ModelCallError extends OmniError { status?; retryable; retryAfterMs?; responseBody? }
-class BudgetExceededError extends OmniError { limitUsd; spentUsd; model }
+class ModelCallError extends AttestError { status?; retryable; retryAfterMs?; responseBody? }
+class BudgetExceededError extends AttestError { limitUsd; spentUsd; model }
 ```
 
-错误码语义以 `src/contracts/errors/omniError.ts` 注释为准；`UNKNOWN` 是**最后手段**——
+错误码语义以 `src/contracts/errors/attestError.ts` 注释为准；`UNKNOWN` 是**最后手段**——
 新代码必须优先选用语义码，未分类点数受 `errors.unknownSites` 棘轮约束只降不升。
 
-- `OmniError` / `ErrorCode` / 两个子类都在顶层，可 `instanceof` 与按 `code` 分支；新增错误码只追加不改值。
+- `AttestError` / `ErrorCode` / 两个子类都在顶层，可 `instanceof` 与按 `code` 分支；新增错误码只追加不改值。
 - `CancelledError`（`reason` = `'user' | 'timeout' | 'loop-guard' | 'shutdown' | 'parent' | { custom }`）由主循环
   在步边界与在飞请求中断时抛出；它**不在公开面**，catch 侧按形状识别（`instanceof` 或
   `error.name === 'CancelledError'`；`AgentResult.aborted` 是同一事实的机读出口）。
@@ -416,17 +416,17 @@ const files = await handle.exportBundle();   // pack.json + trust.json (+ summar
 console.log(files.directory, AuditPacks.verify(pack, handle.trustStore()).ok);
 ```
 
-`OmniKernel` 的三个导出方法（**落盘并返回文件路径**，缺省目录在 `<workspace>/.omniharness/`）：
+`AttestKernel` 的三个导出方法（**落盘并返回文件路径**，缺省目录在 `<workspace>/.attestkern/`）：
 
 ```ts
 exportAuditBundle(sessionIds: readonly string[], directory?: string,
   delivery?: AuditDeliveryOptions,             // 交付编码：gzip / 口令加密 / 分片（manifest + parts）
   reliability?: ReliabilityReport,             // 可选：摘要写入包级 reliability
-  options?: { timeline?: boolean }): Promise<OmniKernelAuditBundle>;
+  options?: { timeline?: boolean }): Promise<AttestKernelAuditBundle>;
 exportAat(sessionId: string, directory?: string,
-  reliability?: ReliabilityReport): Promise<OmniKernelAatBundle>;  // 先自检 AAT，结论不过即抛
+  reliability?: ReliabilityReport): Promise<AttestKernelAatBundle>;  // 先自检 AAT，结论不过即抛
 exportDisclosurePack(selections: readonly { sessionId: string; indices: readonly number[] }[],
-  directory?: string): Promise<OmniKernelDisclosurePack>;          // 只交选中事件 + 包含证明
+  directory?: string): Promise<AttestKernelDisclosurePack>;          // 只交选中事件 + 包含证明
 ```
 
 `exportAuditBundle` / `exportDisclosurePack` 需要回执签名器（`receipts` 未开或 `sign: false` 时抛出可行动

@@ -11,7 +11,7 @@ import { McpAuthTokenStore,type McpStoredToken } from './mcpAuthTokenStore.ts';
 import { McpCimd } from './mcpCimd.ts';
 import { McpOAuthPkce,type OAuthCallback } from './mcpOAuthPkce.ts';
 import { McpOAuthTokenClient } from './mcpOAuthTokenClient.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { McpAuthFlowOptions } from "./mcpAuthFlow/mcpAuthFlowOptions.ts";
 
 /**
@@ -34,7 +34,7 @@ export class McpAuthFlow {
       if (McpCimd.isCimd(options.clientId)) {
         const metadata = await McpCimd.resolve(options.clientId, options.fetchImpl ?? fetch);
         if (!metadata.redirectUris.includes(redirectUri)) {
-          throw new OmniError(ErrorCode.VERIFICATION_FAILED, `CIMD 未登记回调地址: ${String(redirectUri)}`);
+          throw new AttestError(ErrorCode.VERIFICATION_FAILED, `CIMD 未登记回调地址: ${String(redirectUri)}`);
         }
       }
       const authorizeUrl = McpOAuthPkce.authorizationUrl({
@@ -98,7 +98,7 @@ export class McpAuthFlow {
     });
     const address = server.address();
     if (address === null || typeof address === 'string') {
-      throw new OmniError(ErrorCode.NOT_READY, `MCP auth 回环服务器没有端口`);
+      throw new AttestError(ErrorCode.NOT_READY, `MCP auth 回环服务器没有端口`);
     }
     return address.port;
   }
@@ -168,14 +168,14 @@ export class McpAuthFlow {
   ): string {
     if (callback.iss === undefined) {
       if (requireIssuer) {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `MCP auth 授权响应缺少 iss（RFC 9207 严格模式拒绝）`);
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `MCP auth 授权响应缺少 iss（RFC 9207 严格模式拒绝）`);
       }
     } else if (callback.iss !== expectedIssuer) {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, `MCP auth 授权响应的 iss 与记录的 issuer 不一致（拒绝兑换授权码）`);
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `MCP auth 授权响应的 iss 与记录的 issuer 不一致（拒绝兑换授权码）`);
     }
     const code = callback.code;
     if (code === undefined || code === '') {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `MCP auth 回调缺少 code`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `MCP auth 回调缺少 code`);
     }
     return code;
   }

@@ -23,7 +23,7 @@ vi.mock('node:fs', async (importOriginal) => {
     existsSync: (path: string) => {
       if (state.mode === 'missing') return false;
       // 桩模式：让插件路径解析固定命中第一候选（不依赖本机是否构建过原生件）。
-      return path.endsWith('omni_napi.node') ? true : actual.existsSync(path);
+      return path.endsWith('attestkern_napi.node') ? true : actual.existsSync(path);
     },
   };
 });
@@ -72,7 +72,7 @@ test('`.node` 缺失：available=false、给出构建指引、所有调用抛 Na
   const kernel = new NativeKernel();
   assert.equal(kernel.available(), false);
   assert.match(kernel.failureReason() ?? '', /未安装/u);
-  assert.match(kernel.modulePath(), /omni_napi\.node$/u);
+  assert.match(kernel.modulePath(), /attestkern_napi\.node$/u);
   for (const invoke of [
     () => kernel.ping(),
     () => kernel.mergeThreeWay('a', 'b', 'c'),

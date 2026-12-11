@@ -4,7 +4,7 @@
  *
  * `node:fs/promises.stat` 用「指定路径返回伪造 size」的桩（只在本文件生效）来稳定复现
  * 「stat 之后文件已变大」的竞态分支，不依赖真实并发时序。
- * 临时目录前缀 `omni-cov-aa-`。
+ * 临时目录前缀 `attestkern-cov-aa-`。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -38,7 +38,7 @@ import { LockError } from '../../../../src/kernel/util/concurrency/lockError.ts'
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-aa-coord-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-aa-coord-'));
   hooks.fakeStatSize = undefined;
   WorkspaceFileCoordinator.forget();
 });

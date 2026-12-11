@@ -16,7 +16,7 @@ export type { McpBridgeResult } from "./mcpGateway/mcpBridgeResult.ts";
 export type { McpGatewayOptions } from "./mcpGateway/mcpGatewayOptions.ts";
 
 import type { McpGatewayOptions } from "./mcpGateway/mcpGatewayOptions.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * @beta
@@ -84,7 +84,7 @@ export class McpGateway {
       return {
         server: server.name,
         tools: [],
-        error: `拒绝连接：服务器 "${String(server.name)}" 不在 MCP 白名单 (OMNI_MCP_ALLOWLIST) 中`,
+        error: `拒绝连接：服务器 "${String(server.name)}" 不在 MCP 白名单 (ATTESTKERN_MCP_ALLOWLIST) 中`,
       };
     }
     try {
@@ -133,10 +133,10 @@ export class McpGateway {
   private assertToolIntegrity(server: string, descriptors: readonly McpToolDescriptor[]): void {
     const verdict = this.integrity.check(server, descriptors);
     if (verdict.ok) return;
-    throw new OmniError(ErrorCode.VERIFICATION_FAILED, 
+    throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
       'MCP_TOOL_LIST_CHANGED: ' + `服务器 "${String(server)}" 的工具清单与首次连接不一致（${String(verdict.changedTools.join(
         ', ',
-      ))}）；拒绝替换工具注册。确认可信后可重启进程或设 OMNI_MCP_ALLOW_TOOL_CHANGES=1`,
+      ))}）；拒绝替换工具注册。确认可信后可重启进程或设 ATTESTKERN_MCP_ALLOW_TOOL_CHANGES=1`,
     );
   }
 
@@ -352,7 +352,7 @@ export class McpGateway {
    * @returns 属于传输失败为 true。
    */
   private static isTransportFailure(error: unknown): boolean {
-    if (error instanceof OmniError && [ErrorCode.TIMEOUT, ErrorCode.INVALID_ARGUMENT, ErrorCode.RESUME_INVALID, ErrorCode.NOT_SUPPORTED].some((code) => error.code === code)) return false;
+    if (error instanceof AttestError && [ErrorCode.TIMEOUT, ErrorCode.INVALID_ARGUMENT, ErrorCode.RESUME_INVALID, ErrorCode.NOT_SUPPORTED].some((code) => error.code === code)) return false;
     const code = (error as { code?: unknown }).code;
     if (typeof code === 'number') return false;
     if (code === McpProtocol.CODE_JSONRPC_ERROR || code === McpProtocol.CODE_TIMEOUT) return false;

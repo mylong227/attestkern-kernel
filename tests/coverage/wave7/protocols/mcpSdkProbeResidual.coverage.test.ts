@@ -59,7 +59,7 @@ test('McpSdkProbe：读取客户端包声明抛错时 fail-soft 返回空', asyn
 test('McpSdkProbe：向上 8 级仍找不到同名 package.json 时返回 undefined', () => {
   state.resolved = join(
     tmpdir(),
-    'omni-cov-x-probe',
+    'attestkern-cov-x-probe',
     'a',
     'b',
     'c',

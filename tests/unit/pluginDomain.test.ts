@@ -15,7 +15,7 @@ import { pluginConfigValidator } from '../../src/kernel/config/pluginConfigValid
 import { Container } from '../../src/kernel/core/container.ts';
 import { RegistryToolPort } from '../../src/kernel/adapters/tool/registryToolPort.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
-import type { OmniHarnessConfig } from '../../src/contracts/ports/config/omniHarnessConfig.ts';
+import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 import type { Plugin } from '../../src/contracts/ports/plugin/plugin.ts';
 import type { ToolCall, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
 
@@ -136,7 +136,7 @@ test('Sandbox：VM 隔离加载自包含插件；import/require/module 拒绝；
 
 test('PackGrader：静态能力与声明不符降级（评级即门禁）', () => {
   const report = PackGrader.grade({
-    files: new Map([['omni.plugin.json', '{"name":"p","version":"1.0.0"}']]),
+    files: new Map([['attestkern.plugin.json', '{"name":"p","version":"1.0.0"}']]),
     declared: [],
     sandbox: { ran: true },
   });
@@ -178,20 +178,20 @@ test('WorkerCapabilityBroker：fs.read/write 工作区围栏 + 权限断言', as
 });
 
 test('PluginStackAssembler：缺省关（undefined）；开启时产出切片且权限白名单生效', async () => {
-  const base = { workspaceRoot: mkdtempSync(join(tmpdir(), 'stack-')) } as unknown as OmniHarnessConfig;
+  const base = { workspaceRoot: mkdtempSync(join(tmpdir(), 'stack-')) } as unknown as AttestConfig;
   try {
     assert.equal(PluginStackAssembler.assemble(base, new RegistryToolPort(), new PassthroughSandbox()), undefined);
     assert.equal(
-      PluginStackAssembler.assemble({ ...base, plugin: { enabled: false } } as OmniHarnessConfig, new RegistryToolPort(), new PassthroughSandbox()),
+      PluginStackAssembler.assemble({ ...base, plugin: { enabled: false } } as AttestConfig, new RegistryToolPort(), new PassthroughSandbox()),
       undefined,
     );
     const stack = PluginStackAssembler.assemble(
-      { ...base, plugin: { enabled: true, permissions: ['fs.read'] } } as unknown as OmniHarnessConfig,
+      { ...base, plugin: { enabled: true, permissions: ['fs.read'] } } as unknown as AttestConfig,
       new RegistryToolPort(),
       new PassthroughSandbox(),
     );
     assert.ok(stack !== undefined);
-    assert.ok(stack.pluginsDir.includes('.omniharness'));
+    assert.ok(stack.pluginsDir.includes('.attestkern'));
     assert.deepEqual(stack.names(), []);
     await stack.disposeAll();
   } finally {

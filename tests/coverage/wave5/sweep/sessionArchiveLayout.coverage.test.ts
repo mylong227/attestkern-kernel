@@ -1,7 +1,7 @@
 /**
  * wave5 sweep：`util/sessionArchiveLayout`（主目录 / archive 冷存储布局 + 搬迁保持不变量）。
  *
- * 全部落在 `omni-cov-t-` 临时目录；跨分区路径用注入的 `renameImpl` 模拟 EXDEV，
+ * 全部落在 `attestkern-cov-t-` 临时目录；跨分区路径用注入的 `renameImpl` 模拟 EXDEV，
  * 不挂载真实分区、不跑子进程。
  */
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ import {
   SessionArchiveLayout,
 } from '../../../../src/kernel/util/sessionArchiveLayout.ts';
 
-/** 临时目录夹具（前缀 `omni-cov-t-`）。 */
+/** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */
 class TempArchive {
   public readonly dir: string;
 
@@ -33,7 +33,7 @@ class TempArchive {
   }
 
   public static create(): TempArchive {
-    return new TempArchive(mkdtempSync(join(tmpdir(), 'omni-cov-t-')));
+    return new TempArchive(mkdtempSync(join(tmpdir(), 'attestkern-cov-t-')));
   }
 
   public main(sessionId: string, content: string): void {

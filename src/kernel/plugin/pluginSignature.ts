@@ -3,7 +3,7 @@ import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { PluginManifest } from './manifest.ts';
 import type { SignedPluginManifest } from "./pluginSignature/signedPluginManifest.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * 插件清单 Ed25519 验签（2026-10-21）。
@@ -47,12 +47,12 @@ export class PluginSignature {
   public static assert(manifest: PluginManifest): void {
     const result = PluginSignature.verify(manifest);
     if (!result.ok) {
-      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `插件 "${String(manifest.name)}" 验签失败：${String(result.reason)}`);
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, `插件 "${String(manifest.name)}" 验签失败：${String(result.reason)}`);
     }
   }
 
   /**
-   * 是否强制远程安装必须带 Ed25519 签名（`OMNI_PLUGIN_REQUIRE_SIGNATURE=1`）。
+   * 是否强制远程安装必须带 Ed25519 签名（`ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE=1`）。
    * @param env 环境变量（测试可注入）。
    * @returns 强制时为 true。
    */

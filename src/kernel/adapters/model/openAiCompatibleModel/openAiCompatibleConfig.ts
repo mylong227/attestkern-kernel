@@ -9,7 +9,7 @@ export interface OpenAiCompatibleConfig {
   readonly model: string;
   /**
    * 单次请求的**空闲**超时（毫秒，可选）：连续静默超过该值即中止并抛可重试错误。
-   * 优先级 本字段 > 环境变量 `OMNI_MODEL_REQUEST_TIMEOUT_MS` > `DEFAULT_REQUEST_TIMEOUT_MS`；
+   * 优先级 本字段 > 环境变量 `ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS` > `DEFAULT_REQUEST_TIMEOUT_MS`；
    * `<=0` 关闭空闲超时（仅保留调用方 `ModelRequest.signal` 的取消能力）。
    */
   readonly requestTimeoutMs?: number | undefined;

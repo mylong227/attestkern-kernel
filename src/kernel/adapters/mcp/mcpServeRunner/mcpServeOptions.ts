@@ -28,7 +28,7 @@ export interface McpServeOptions {
   readonly gate?: ToolGateLike | undefined;
   /** 对外上报的服务器元数据。 */
   readonly serverInfo?: SdkServerInfo | undefined;
-  /** 协议栈偏好（缺省 auto；也可经 `OMNI_MCP_SERVE_PROTOCOL` 覆盖）。注入 skills/tasks/cta/inputRequired 时强制内置 v2。 */
+  /** 协议栈偏好（缺省 auto；也可经 `ATTESTKERN_MCP_SERVE_PROTOCOL` 覆盖）。注入 skills/tasks/cta/inputRequired 时强制内置 v2。 */
   readonly protocol?: McpServeProtocolChoice | undefined;
   /** MRTR live handler（仅内置实现消费；SDK 不支持 2026-07-28 MRTR）。 */
   readonly inputRequired?: McpInputRequiredPort | undefined;

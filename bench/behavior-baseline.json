@@ -1,5 +1,5 @@
 {
-  "schema": "omni-behavior-baseline/v2",
+  "schema": "attestkern-behavior-baseline/v2",
   "fixtures": {
     "count": 40,
     "digest": "6c988d01ee333281b636a880b10a44b83b2554975fce568d097ff41cd77564e3"

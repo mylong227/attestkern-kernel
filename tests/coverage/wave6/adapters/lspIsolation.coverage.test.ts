@@ -2,7 +2,7 @@
  * wave6 / cov-v：LSP 进程适配器与 JSON-RPC 连接、诊断/代码操作归一化，
  * 隔离阶梯（IsolationLadder）与内置 wasm 执行器（真实 worker + 最小合法 wasm 字节）。
  *
- * LSP 全部 spawn **本机 Node 跑 `omni-cov-v-` 临时脚本**，不依赖任何语言服务器、不出网。
+ * LSP 全部 spawn **本机 Node 跑 `attestkern-cov-v-` 临时脚本**，不依赖任何语言服务器、不出网。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ import type {
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-v-lsp-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-v-lsp-'));
   tempDirs.push(dir);
   return dir;
 };

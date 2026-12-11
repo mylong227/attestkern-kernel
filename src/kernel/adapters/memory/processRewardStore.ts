@@ -28,7 +28,7 @@ export class ProcessRewardStore implements ProcessRewardPort {
    */
   public constructor(workspaceRoot: string, options: ProcessRewardStoreOptions = {}) {
     this.maxEntries = Math.max(1, Math.floor(options.maxEntries ?? 500));
-    this.path = options.path ?? join(workspaceRoot, '.omniharness', 'step-rewards.jsonl');
+    this.path = options.path ?? join(workspaceRoot, '.attestkern', 'step-rewards.jsonl');
     this.log = new JsonlBoundedLog(this.path, this.maxEntries, ProcessRewardStore.isSample);
   }
 

@@ -11,7 +11,7 @@
  *
  * 本表把判定集中到一处，并保证两件事：
  * 1. **同源**：判定逻辑与运行时后端一致（平台 + 二进制探测 + Landlock 探测报告），不另写一套；
- * 2. **可输出**：{@link SandboxCapabilityTable.format} 产出人可读表格，供 `omniharness doctor` 直接打印。
+ * 2. **可输出**：{@link SandboxCapabilityTable.format} 产出人可读表格，供 `attestkern doctor` 直接打印。
  *
  * 探测**不 spawn 任何进程**（只做文件系统/环境判定），因此该表可以在任何平台、任何权限下安全生成。
  */
@@ -20,7 +20,7 @@ import { delimiter,join } from 'node:path';
 import type { SandboxCapabilityEntry } from '../../../contracts/ports/runtime/sandbox/sandboxCapabilityEntry.ts';
 import type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sandboxProfile.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';
-import { OmniCliLocator } from '../../native/omniCliLocator.ts';
+import { AttestCliLocator } from '../../native/attestCliLocator.ts';
 import { ReportTexts } from '../../util/reportTexts.ts';
 import type { LandlockProbeReport } from './linuxLandlockSandbox.ts';
 import { LinuxLandlockSandbox } from './linuxLandlockSandbox.ts';
@@ -126,7 +126,7 @@ export class SandboxCapabilityTable {
    * @returns 能力条目。
    */
   private static windowsNativeEntry(platform: string): SandboxCapabilityEntry {
-    const binary = platform === 'win32' ? OmniCliLocator.tryLocate() : undefined;
+    const binary = platform === 'win32' ? AttestCliLocator.tryLocate() : undefined;
     const real = platform === 'win32' && binary !== undefined;
     return {
       profile: 'windows-native',

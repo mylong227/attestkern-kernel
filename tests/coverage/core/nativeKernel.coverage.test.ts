@@ -1,7 +1,7 @@
 /**
  * 覆盖率补测（域 D / native）：`NativeKernel` 的**真实原生件**路径。
  *
- * 本机 `native/win32-x64/omni_napi.node` 可用，故这里走真实 FFI：
+ * 本机 `native/win32-x64/attestkern_napi.node` 可用，故这里走真实 FFI：
  * 加载元数据、workspace 根对账、ping、工具元数据、会话提交/出站 Op、上下文渲染与
  * token 估算、审批裁决、工具执行（成功/被拒/不存在）与 fs 扫描/搜索/遍历、三方合并。
  *
@@ -18,7 +18,7 @@ import type { NativeDecision } from '../../../src/kernel/native/nativeKernel.ts'
 
 const kernel = new NativeKernel();
 const nativeReady = kernel.available();
-const workspace = mkdtempSync(join(tmpdir(), 'omni-cov-d-'));
+const workspace = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
 const cleanupWorkspace = (): void => {
   // 内核根指回仓库根后再删，避免原生侧句柄占用导致 Windows EPERM。
   try {
@@ -41,7 +41,7 @@ describe('native 真实件（不可用时 skip）', () => {
   test.skipIf(!nativeReady)('加载元数据：available/failureReason/modulePath/ping 三重验证', () => {
     assert.equal(kernel.available(), true);
     assert.equal(kernel.failureReason(), undefined);
-    assert.match(kernel.modulePath(), /omni_napi\.node$/u);
+    assert.match(kernel.modulePath(), /attestkern_napi\.node$/u);
     assert.deepEqual(kernel.ping(), { ok: true, pong: true, native: true });
   });
 

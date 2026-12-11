@@ -180,7 +180,7 @@ class EvalTraceCli {
       passed: findings.every((finding) => finding.score === 1),
     };
     const receipt = {
-      schema: 'omni-eval-trace/v1',
+      schema: 'attestkern-eval-trace/v1',
       meta: {
         generatedAt: new Date().toISOString(),
         source: args.demo === true ? 'demo' : args.logPath,

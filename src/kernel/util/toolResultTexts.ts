@@ -1,7 +1,7 @@
 import { Shape } from './shapeGuard.ts';
 import { TextCatalog } from './textCatalog.ts';
 import { BootstrapTexts } from './bootstrapTexts.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * 工具**结果/交互**文案目录（`defaults/tool-result-texts.json`）。
@@ -36,7 +36,7 @@ export class ToolResultTexts {
   public static get(tool: string, key: string, values: Record<string, string> = {}): string {
     const text = ToolResultTexts.load()[`${tool}.${key}`];
     if (text === undefined || text.trim() === '') {
-      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
         BootstrapTexts.get('toolResultTexts.missingKey', { key: `${tool}.${key}` }),
       );
     }

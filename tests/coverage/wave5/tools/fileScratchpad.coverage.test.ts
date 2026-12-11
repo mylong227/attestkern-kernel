@@ -1,7 +1,7 @@
 /**
  * 覆盖补测：`adapters/memory/fileScratchpad.ts`（文件便签）。
  *
- * 真实临时目录（前缀 `omni-cov-q-`）；覆盖落盘/读回/条数上限/损坏文件 fail-soft/
+ * 真实临时目录（前缀 `attestkern-cov-q-`）；覆盖落盘/读回/条数上限/损坏文件 fail-soft/
  * 写盘失败 fail-soft（用「根路径其实是文件」制造 ENOTDIR，不 mock fs）。
  */
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { FileScratchpad } from '../../../../src/kernel/adapters/memory/fileScrat
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-q-scratch-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-q-scratch-'));
   roots.push(root);
   return root;
 };
@@ -23,8 +23,8 @@ afterAll(async () => {
 });
 
 const seed = async (root: string, content: string): Promise<string> => {
-  const file = join(root, '.omniharness', 'scratchpad.json');
-  await mkdir(join(root, '.omniharness'), { recursive: true });
+  const file = join(root, '.attestkern', 'scratchpad.json');
+  await mkdir(join(root, '.attestkern'), { recursive: true });
   await writeFile(file, content, 'utf8');
   return file;
 };
@@ -132,7 +132,7 @@ test('filePath：工作区根 getter 运行时切换 ⇒ 落盘到新项目', as
   const pad = new FileScratchpad(() => current);
   pad.append('one');
   current = second;
-  assert.equal(pad.filePath(), join(second, '.omniharness', 'scratchpad.json'));
+  assert.equal(pad.filePath(), join(second, '.attestkern', 'scratchpad.json'));
   assert.equal(pad.latest(), undefined);
   pad.append('two');
   assert.deepEqual(pad.recent().map((note) => note.text), ['two']);

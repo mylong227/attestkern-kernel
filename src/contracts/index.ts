@@ -1,10 +1,10 @@
 /**
- * OmniKernel 契约层公开入口。
+ * AttestKernel 契约层公开入口。
  *
  * 纪律：这里只导出**类型 / 端口 / 错误**，不导出任何实现（`contracts` 零实现）。
  * 公开面由 `src/index.ts` 统一收口，应用不应直接从这里之外的内部路径导入。
  */
-export { OmniError, ErrorCode } from './errors/omniError.ts';
+export { AttestError, ErrorCode } from './errors/attestError.ts';
 
 export type { AgentPort, AgentResult } from './ports/runtime/agent.ts';
 export type {
@@ -34,7 +34,7 @@ export type {
   ModelUsage,
 } from './ports/model/model.ts';
 export { BudgetExceededError, ModelCallError } from './ports/model/model.ts';
-export type { OmniHarnessConfig } from './ports/config/omniHarnessConfig.ts';
+export type { AttestConfig } from './ports/config/attestConfig.ts';
 export type { ResolvedConfig } from './ports/config/resolvedConfig.ts';
 export type { RuntimeLimitsConfig } from './ports/config/runtimeLimits.ts';
-export type { OmniHarnessRuntime } from './ports/composition/omniHarnessRuntime.ts';
+export type { AttestRuntime } from './ports/composition/attestRuntime.ts';

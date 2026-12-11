@@ -3,7 +3,7 @@ import type { AatTrustLevel } from "./aatTrustLevel.ts";
 
 /** 构建选项。 */
 export interface BuildAatOptions {
-  /** Agent 身份 URI（缺省 `urn:agent:omniharness`）。 */
+  /** Agent 身份 URI（缺省 `urn:agent:attestkern`）。 */
   readonly agentId?: string | undefined;
   /** Agent 版本（缺省内核 API_VERSION）。 */
   readonly agentVersion?: string | undefined;

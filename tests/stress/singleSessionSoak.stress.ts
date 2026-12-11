@@ -38,7 +38,7 @@ const heapUsed = (): number => {
 const filler = (tag: string): string => `r:${tag}:${'x'.repeat(2048)}`;
 
 test('stress.single-session-soak：单会话 60 回合（含工具步），吞吐线性 + 堆驻留有界 + 终态干净', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'omni-stress-single-'));
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'attestkern-stress-single-'));
   try {
     let mainCalls = 0;
     const model: ModelPort = {

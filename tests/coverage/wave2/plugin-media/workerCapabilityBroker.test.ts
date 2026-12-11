@@ -15,7 +15,7 @@ import { WorkerCapabilityBroker } from '../../../../src/kernel/plugin/worker/wor
 const tempDirs: string[] = [];
 
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-e-broker-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-e-broker-'));
   tempDirs.push(root);
   return root;
 };
@@ -150,7 +150,7 @@ test('store.list：目录不存在 ⇒ []；存在时只列 *.json 且排序去�
   const root = rootOf();
   const broker = workspaceBroker(root);
   assert.deepEqual(await broker.call({ capability: 'store', method: 'list', params: {} }), []);
-  const storeDir = join(root, '.omniharness', 'plugin-store');
+  const storeDir = join(root, '.attestkern', 'plugin-store');
   mkdirSync(storeDir, { recursive: true });
   writeFileSync(join(storeDir, 'b.json'), '2');
   writeFileSync(join(storeDir, 'a.json'), '1');

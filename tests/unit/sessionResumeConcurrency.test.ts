@@ -29,10 +29,10 @@ import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 import type { AgentResult } from '../../src/contracts/ports/runtime/agent.ts';
 
 // 本文件只审计并发控制流：关掉 repo-map 注入（避免索引整个仓库，慢且无关）。
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
 /** 审计专用空工作区。 */
-const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-resume-race-'));
+const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-resume-race-'));
 
 /**
  * 慢加载 + 记账存储：`load` 延迟 30ms（把 TOCTOU 窗口放大到必然命中），

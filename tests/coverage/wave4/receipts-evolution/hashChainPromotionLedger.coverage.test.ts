@@ -7,7 +7,7 @@
  *  - 断链上的一切写入 fail-closed（含「另一进程追加后重放才发现断链」）；
  *  - 落盘失败转类型化错误；纯内存模式的 list/rollback/hashOf。
  *
- * 临时目录前缀 `omni-cov-p-`（与 wave4 约定一致）。
+ * 临时目录前缀 `attestkern-cov-p-`（与 wave4 约定一致）。
  */
 import assert from 'node:assert/strict';
 import { afterAll, test } from 'vitest';
@@ -42,7 +42,7 @@ const skillOf = (name: string): Skill => ({
 /** 临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];
 const workspace = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-p-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-p-'));
   dirs.push(dir);
   return dir;
 };

@@ -30,7 +30,7 @@ const exists = async (path: string): Promise<boolean> =>
 
 /** 在临时工作区内放一个三行文本文件执行，并在收尾时清掉协调器缓存。 */
 const withTemp = async <T>(fn: (dir: string, file: string) => Promise<T>, content = ORIGINAL): Promise<T> => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-edit-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-edit-'));
   try {
     await writeFile(join(dir, 'a.txt'), content, 'utf8');
     await mkdir(join(dir, 'sub'));

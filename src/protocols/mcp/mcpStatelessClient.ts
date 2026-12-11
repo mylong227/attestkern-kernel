@@ -24,7 +24,7 @@ McpStatelessSubscriptions,
 type McpSubscription,
 type McpSubscriptionHandlers,
 } from './mcpStatelessSubscriptions.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 export type { McpStatelessClientOptions } from "./mcpStatelessClient/mcpStatelessClientOptions.ts";
 export type { McpSubscription,McpSubscriptionHandlers } from './mcpStatelessSubscriptions.ts';
@@ -219,7 +219,7 @@ export class McpStatelessClient implements McpClientPort {
     filter: McpSubscriptionFilter,
     handlers: McpSubscriptionHandlers = {},
   ): Promise<McpSubscription> {
-    if (this.closed) throw new OmniError(ErrorCode.NOT_READY, `MCP v2 客户端已关闭`);
+    if (this.closed) throw new AttestError(ErrorCode.NOT_READY, `MCP v2 客户端已关闭`);
     const id = this.nextId;
     this.nextId += 1;
     return this.subscriptions.open(id, filter, handlers);
@@ -312,7 +312,7 @@ export class McpStatelessClient implements McpClientPort {
     params: Record<string, unknown>,
     extraMeta?: Readonly<Record<string, unknown>>,
   ): Promise<unknown> {
-    if (this.closed) throw new OmniError(ErrorCode.NOT_READY, `MCP v2 客户端已关闭`);
+    if (this.closed) throw new AttestError(ErrorCode.NOT_READY, `MCP v2 客户端已关闭`);
     const requestId = this.nextId;
     this.nextId += 1;
     const response = await new Promise<RpcResponse>((resolve, reject) => {
@@ -332,7 +332,7 @@ export class McpStatelessClient implements McpClientPort {
       } satisfies RpcMessage);
     });
     if (response.error !== undefined) {
-      throw new OmniError(ErrorCode.NETWORK_ERROR, `MCP v2 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
+      throw new AttestError(ErrorCode.NETWORK_ERROR, `MCP v2 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
     }
     return response.result;
   }

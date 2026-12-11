@@ -17,10 +17,10 @@ const budget = JSON.parse(readFileSync(resolve(root, 'defaults/convergence-budge
 const api = readFileSync(resolve(root, 'docs/API.md'), 'utf8');
 const readme = readFileSync(resolve(root, 'README.md'), 'utf8');
 
-/** 根入口为 `@omniharness/kernel`，其余取 `./x` → `/x` 作为文档中的可检索片段。 */
+/** 根入口为 `@attestkern/kernel`，其余取 `./x` → `/x` 作为文档中的可检索片段。 */
 const suffixes = Object.keys(pkg.exports)
   .filter((key) => key !== './package.json')
-  .map((key) => (key === '.' ? '@omniharness/kernel' : key.slice(1)));
+  .map((key) => (key === '.' ? '@attestkern/kernel' : key.slice(1)));
 
 test('公开面大一统：exports / docs/API / README / 预算四处一致', () => {
   assert.equal(Object.keys(pkg.exports).length, 18, 'exports 必须是 18 条（2 根 + 16 curated）');
@@ -28,7 +28,7 @@ test('公开面大一统：exports / docs/API / README / 预算四处一致', ()
   for (const suffix of suffixes) {
     assert.ok(api.includes(suffix), `docs/API.md 缺少子路径：${suffix}`);
   }
-  for (const suffix of suffixes.filter((item) => item !== '@omniharness/kernel')) {
-    assert.ok(readme.includes(`@omniharness/kernel${suffix}`), `README.md 缺少子路径：${suffix}`);
+  for (const suffix of suffixes.filter((item) => item !== '@attestkern/kernel')) {
+    assert.ok(readme.includes(`@attestkern/kernel${suffix}`), `README.md 缺少子路径：${suffix}`);
   }
 });

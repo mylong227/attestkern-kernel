@@ -22,13 +22,13 @@ import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../src/
 import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
 import type { StoragePort } from '../../src/contracts/ports/memory/storage.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
-const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-capflow-confirm-'));
+const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-capflow-confirm-'));
 
 /** 写一份 require-approval 策略文件（injected-untrusted/web 都不触发；untrusted-external → shell.run 需确认）。 */
 const writeConfirmPolicy = async (): Promise<string> => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-capflow-policy-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-capflow-policy-'));
   const path = join(dir, 'policy.json');
   await writeFile(
     path,

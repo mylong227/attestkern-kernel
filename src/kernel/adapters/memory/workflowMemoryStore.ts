@@ -28,7 +28,7 @@ export class WorkflowMemoryStore implements WorkflowMemoryPort {
   public constructor(workspaceRoot: string, options: WorkflowMemoryStoreOptions = {}) {
     this.maxEntries = Math.max(1, Math.floor(options.maxEntries ?? 100));
     this.now = options.now ?? (() => new Date());
-    this.path = options.path ?? join(workspaceRoot, '.omniharness', 'workflows.jsonl');
+    this.path = options.path ?? join(workspaceRoot, '.attestkern', 'workflows.jsonl');
     this.log = new JsonlBoundedLog(this.path, this.maxEntries, WorkflowMemoryStore.isEntry);
   }
 

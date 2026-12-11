@@ -10,8 +10,8 @@
  *  - `tool_call` 只登记 callId→工具名；`tool_result` 出结果时合成 tool 消息（带 ok / 文件名）；
  *  - `question` → 提示性 notice（live 的 pendingAsk 由 hub 提供，事件流里不推断）；
  *  - `todo` / `plan` / `model`(用量) / `turn_diff` / `rollback` → 各自的聚合字段；
- *  - 压缩游标（`OMNI_COMPACTION_V1` 前缀的 system）是内部记账，投影剔除——与模型面同一处理；
- *    检索供给审计（`OMNI_RETRIEVAL_V1`，M60）同型剔除。
+ *  - 压缩游标（`ATTESTKERN_COMPACTION_V1` 前缀的 system）是内部记账，投影剔除——与模型面同一处理；
+ *    检索供给审计（`ATTESTKERN_RETRIEVAL_V1`，M60）同型剔除。
  */
 export type { ProjectSessionLabels } from "./projectSession/projectSessionLabels.ts";
 export { SessionProjector } from "./projectSession/sessionProjector.ts";

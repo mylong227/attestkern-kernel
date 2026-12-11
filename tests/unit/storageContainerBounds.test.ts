@@ -13,7 +13,7 @@ import { Zip } from '../../src/kernel/plugin/zip.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 
 test('JsonFileKv：__proto__ 是普通键，不污染原型；keys 字典序', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-jsonkv-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-jsonkv-'));
   try {
     const kv = new JsonFileKv(join(dir, 'kv.json'));
     await kv.set('__proto__', 'value');
@@ -45,7 +45,7 @@ test('MemoryKv：keys/list 与 sqlite/json-file 同为字典序', async () => {
 });
 
 test('JsonlStorage/SqliteStorage：listSessions 与后端无关地列出会话（重启后恢复历史）', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-listsessions-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-listsessions-'));
   try {
     const event = (sessionId: string): SessionEvent => ({
       id: 'e1',

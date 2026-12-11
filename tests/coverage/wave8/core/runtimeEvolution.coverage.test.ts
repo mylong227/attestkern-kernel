@@ -4,7 +4,7 @@
  * 关键手法：**捕获组合根传给控制器/内核的回调**（spy 工厂后转发原实现），
  * 再手动触发 `compose` / `onPromote` / `applyRestore` / `skillsProvider`——
  * 既不跑真实 verify 子进程，也不伪造「晋升发生了」以外的任何事实。
- * 临时目录前缀 `omni-cov-aa-`。
+ * 临时目录前缀 `attestkern-cov-aa-`。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -30,13 +30,13 @@ import type { RlvrEvolutionOptions } from '../../../../src/kernel/evolution/rlvr
 import type { Candidate, SkillRestorePlan } from '../../../../src/contracts/ports/runtime/evolution.ts';
 import type { Skill } from '../../../../src/kernel/skill/skill.ts';
 
-process.env.OMNI_REPO_MAP = '0';
-process.env.OMNI_REVIEW = 'off';
+process.env.ATTESTKERN_REPO_MAP = '0';
+process.env.ATTESTKERN_REVIEW = 'off';
 
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-aa-runtime-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-aa-runtime-'));
 });
 
 afterEach(() => {
@@ -139,7 +139,7 @@ test('Runtime：Kernel 路径捕获的 compose/skillsProvider/applyRestore/onPro
   const stub = registryOf();
   const config = configOf(root, {
     skillRegistry: stub.registry,
-    evolutionRlvr: { enabled: true, kernel: true, ledgerDir: '.omniharness/evo-aa' },
+    evolutionRlvr: { enabled: true, kernel: true, ledgerDir: '.attestkern/evo-aa' },
   });
   let captured: RlvrEvolutionOptions | undefined;
   const original = RlvrController.createRlvrEvolutionController.bind(RlvrController);

@@ -5,8 +5,8 @@
  */
 import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
-import * as msrc_kernel_bootstrap_omniKernelAssembler_workbenchStartInput_ts from '../../../../../src/kernel/bootstrap/omniKernelAssembler/workbenchStartInput.ts';
-import * as msrc_kernel_bootstrap_omniKernelReceipts_receiptsBundle_ts from '../../../../../src/kernel/bootstrap/omniKernelReceipts/receiptsBundle.ts';
+import * as msrc_kernel_bootstrap_attestKernelAssembler_workbenchStartInput_ts from '../../../../../src/kernel/bootstrap/attestKernelAssembler/workbenchStartInput.ts';
+import * as msrc_kernel_bootstrap_attestKernelReceipts_receiptsBundle_ts from '../../../../../src/kernel/bootstrap/attestKernelReceipts/receiptsBundle.ts';
 import * as msrc_kernel_config_configToolRegistry_defaultToolsResult_ts from '../../../../../src/kernel/config/configToolRegistry/defaultToolsResult.ts';
 import * as msrc_kernel_config_memoryStackAssembler_memoryStack_ts from '../../../../../src/kernel/config/memoryStackAssembler/memoryStack.ts';
 import * as msrc_kernel_config_skillStackAssembler_skillStack_ts from '../../../../../src/kernel/config/skillStackAssembler/skillStack.ts';
@@ -15,13 +15,13 @@ import * as msrc_kernel_plugin_registrySourcesShared_registrySource_ts from '../
 
 const specs: readonly ZeroModuleSpec[] = [
   {
-    modulePath: 'src/kernel/bootstrap/omniKernelAssembler/workbenchStartInput.ts',
-    namespace: msrc_kernel_bootstrap_omniKernelAssembler_workbenchStartInput_ts,
+    modulePath: 'src/kernel/bootstrap/attestKernelAssembler/workbenchStartInput.ts',
+    namespace: msrc_kernel_bootstrap_attestKernelAssembler_workbenchStartInput_ts,
     runtimeExports: [],
   },
   {
-    modulePath: 'src/kernel/bootstrap/omniKernelReceipts/receiptsBundle.ts',
-    namespace: msrc_kernel_bootstrap_omniKernelReceipts_receiptsBundle_ts,
+    modulePath: 'src/kernel/bootstrap/attestKernelReceipts/receiptsBundle.ts',
+    namespace: msrc_kernel_bootstrap_attestKernelReceipts_receiptsBundle_ts,
     runtimeExports: [],
   },
   {

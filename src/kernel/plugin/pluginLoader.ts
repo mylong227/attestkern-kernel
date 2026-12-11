@@ -7,7 +7,7 @@ import type { PluginManager } from './pluginManager.ts';
 import { RemotePlugin } from './worker/remotePlugin.ts';
 import { PluginRegistry } from './pluginRegistry.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * PluginLoader — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
@@ -27,7 +27,7 @@ export class PluginLoader {
       typeof plugin.apply !== 'function' ||
       typeof plugin.meta?.name !== 'string'
     ) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `默认导出无效（需为 { meta, apply }）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `默认导出无效（需为 { meta, apply }）`);
     }
     return plugin;
   }
@@ -61,7 +61,7 @@ export class PluginLoader {
   }
 
   /**
-   * 是否允许加载**远程来源**的插件（默认禁止，需 `OMNI_ALLOW_REMOTE_PLUGINS=1` 显式放行）。
+   * 是否允许加载**远程来源**的插件（默认禁止，需 `ATTESTKERN_ALLOW_REMOTE_PLUGINS=1` 显式放行）。
    *
    * 为什么默认禁止（2026-10-21）：VM 沙箱不是安全边界（宿主端口对象的方法仍带宿主
    * `Function`），而市场安装的远程插件是不可信代码。把「加载不可信代码」变成显式选择，
@@ -79,7 +79,7 @@ export class PluginLoader {
    * 设计要点（闭环 G-B 运行时加载）：
    * - 仅加载未注册过的插件（按目录名去重），重复调用幂等，不重复注册工具。
    * - **远程源插件默认不加载**（`source==='remote'`）：VM 只是纵深防御，不是安全边界；
-   *   需 `OMNI_ALLOW_REMOTE_PLUGINS=1` 显式放行，放行后仍走受限 VM。
+   *   需 `ATTESTKERN_ALLOW_REMOTE_PLUGINS=1` 显式放行，放行后仍走受限 VM。
    * - 本地/内置源走普通动态 import（同源可信）。
    * - 单插件坏不影响其余：onError 回调上报，否则整轮抛错。
    * - 绑定到与 Agent 同一 `port.tools` 的容器时，插件 apply 内 `get('port.tools').register(...)`
@@ -110,7 +110,7 @@ export class PluginLoader {
         continue;
       }
       const dir = join(pluginsDir, entry);
-      const manifestPath = join(dir, 'omni.plugin.json');
+      const manifestPath = join(dir, 'attestkern.plugin.json');
       if (!existsSync(manifestPath)) {
         continue;
       }
@@ -122,18 +122,18 @@ export class PluginLoader {
         // 白名单：相对 POSIX 路径段，仅安全字符集（含 `..` 段拒绝）——越界一律拒绝加载。
         // 注意：校验必须在 try 内，否则一个坏 entry 会让整轮装载直接抛出、onError 收不到。
         if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*\/?[A-Za-z0-9._-]*$/u.test(entryFile) || entryFile.includes('..') || entryFile.includes('\\')) {
-          throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+          throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
             `插件 entry 非法（含路径穿越、绝对路径、反斜杠或 shell 元字符）：${String(JSON.stringify(entryFile))}`,
           );
         }
         // 只有**显式声明** bundled/local 的插件才走宿主 import（同源可信）。
-        // `remote` 默认拒绝加载（需 `OMNI_ALLOW_REMOTE_PLUGINS=1` 显式放行）；**缺失/损坏的 source** 按不可信
+        // `remote` 默认拒绝加载（需 `ATTESTKERN_ALLOW_REMOTE_PLUGINS=1` 显式放行）；**缺失/损坏的 source** 按不可信
         // 处理但仍在 Worker 中加载——手工放进 pluginsDir 的本地插件通常不写 source，
         // 直接拒绝会把「本地开发插件」一并打死（2026-10-21 口径修正）。
         const trusted = manifest.source === 'bundled' || manifest.source === 'local';
         if (manifest.source === 'remote' && !remoteAllowed) {
-          throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
-            `远程插件默认不加载（需 Worker 进程隔离）；如确需加载请设 OMNI_ALLOW_REMOTE_PLUGINS=1`,
+          throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
+            `远程插件默认不加载（需 Worker 进程隔离）；如确需加载请设 ATTESTKERN_ALLOW_REMOTE_PLUGINS=1`,
           );
         }
         const plugin: Plugin = trusted

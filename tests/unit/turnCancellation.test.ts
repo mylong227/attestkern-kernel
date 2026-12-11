@@ -21,9 +21,9 @@ import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool.ts';
 import type { StoragePort } from '../../src/contracts/ports/memory/storage.ts';
 
-process.env.OMNI_REPO_MAP = '0';
+process.env.ATTESTKERN_REPO_MAP = '0';
 
-const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-cancel-'));
+const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-cancel-'));
 
 const toolCallOutput = (): ModelOutput =>
   ({

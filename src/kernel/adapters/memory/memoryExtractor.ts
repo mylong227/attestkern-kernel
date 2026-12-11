@@ -9,7 +9,7 @@ import { log } from '../../util/logger.ts';
 import { ReasoningBudget } from '../../util/reasoningBudget.ts';
 import { StepCancellation } from '../../core/loop/stepCancellation.ts';
 import { Shape } from '../../util/shapeGuard/shape.ts';
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 import type { MemoryExtractorOptions } from "./memoryExtractor/memoryExtractorOptions.ts";
 export type { MemoryExtractorOptions } from "./memoryExtractor/memoryExtractorOptions.ts";
 
@@ -63,7 +63,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
     if (!this.cursors.has(sessionId)) {
       const raw = await this.opts.cursorStore?.get(cursorKey);
       const saved: unknown = raw === undefined ? 0 : JSON.parse(raw);
-      if (!Shape.isNonNegativeInt(saved)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, '记忆固化游标损坏');
+      if (!Shape.isNonNegativeInt(saved)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, '记忆固化游标损坏');
       this.setCursor(sessionId, saved);
     }
     StepCancellation.throwIfCancelled(options?.signal);

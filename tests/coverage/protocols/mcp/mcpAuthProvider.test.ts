@@ -1,7 +1,7 @@
 /**
  * 覆盖率补测：`McpAuthProvider`（认证头解析 / RFC 9728 发现 / 本机令牌读取与刷新 / 令牌缓存）。
  *
- * 网络全部注入 fetch fake，不触网；令牌文件写到临时目录（前缀 `omni-cov-c-`）。
+ * 网络全部注入 fetch fake，不触网；令牌文件写到临时目录（前缀 `attestkern-cov-c-`）。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -69,7 +69,7 @@ let dir = '';
 let tokenFile = '';
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'omni-cov-c-auth-'));
+  dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-c-auth-'));
   tokenFile = join(dir, 'mcp-tokens.json');
 });
 
@@ -396,9 +396,9 @@ test('oauth 无 resource 且无 server.url：令牌不可用', async () => {
   );
 });
 
-test('oauth 本机令牌：缺省路径（OMNI_HOME 下的 mcp-tokens.json）', async () => {
-  const previousHome = process.env['OMNI_HOME'];
-  process.env['OMNI_HOME'] = dir;
+test('oauth 本机令牌：缺省路径（ATTESTKERN_HOME 下的 mcp-tokens.json）', async () => {
+  const previousHome = process.env['ATTESTKERN_HOME'];
+  process.env['ATTESTKERN_HOME'] = dir;
   try {
     new McpAuthTokenStore().set(storedTokenOf());
     const headers = await McpAuthProvider.headersOf(
@@ -408,8 +408,8 @@ test('oauth 本机令牌：缺省路径（OMNI_HOME 下的 mcp-tokens.json）', 
     );
     assert.equal(headers['Authorization'], 'Bearer stored-access');
   } finally {
-    if (previousHome === undefined) delete process.env['OMNI_HOME'];
-    else process.env['OMNI_HOME'] = previousHome;
+    if (previousHome === undefined) delete process.env['ATTESTKERN_HOME'];
+    else process.env['ATTESTKERN_HOME'] = previousHome;
   }
 });
 
@@ -461,7 +461,7 @@ test('oauth 本机令牌刷新：非 Error 抛出也能脱敏记录（clientSecr
         fetchImpl,
       ),
     // 刷新失败被吞掉后仍会尝试 client credentials（同一注入 fetch 再抛同一字符串），
-    // 最终以原始抛出物收口——只断言「拒绝了」，不把字符串异常加工成 OmniError。
+    // 最终以原始抛出物收口——只断言「拒绝了」，不把字符串异常加工成 AttestError。
     (error: unknown) => typeof error === 'string' || error instanceof Error,
   );
 });

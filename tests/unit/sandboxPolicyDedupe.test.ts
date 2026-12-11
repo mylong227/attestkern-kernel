@@ -52,7 +52,7 @@ const assertDecision = (actual: SandboxDecision, expected: ExpectedDecision): vo
 
 /** 每档独立工作区，避免依赖进程 cwd。 */
 const withWorkspace = async (run: (workspaceRoot: string) => Promise<void>): Promise<void> => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-sandbox-policy-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-sandbox-policy-'));
   try {
     await run(workspaceRoot);
   } finally {

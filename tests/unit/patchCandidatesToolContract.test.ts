@@ -5,7 +5,7 @@
  * 「临时写入 → 跑测试 → 恢复原文」全程持锁、只有通过者才写回（`.bak` + 账本基线）、
  * 全部失败候选一个字节不落盘、平局裁决（体量 > noul > 序号，决策引擎 fail-open）、超时口径，
  * 以及两类并发保护：候选计算后 / 验证期间目标被外部改动时，**既不写候选、也不得拿旧原文
- * 覆盖别人的改动**（验证期间的改动留档到 `.omniharness/patch-candidates/`，不占用 `.bak`）。
+ * 覆盖别人的改动**（验证期间的改动留档到 `.attestkern/patch-candidates/`，不占用 `.bak`）。
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -70,7 +70,7 @@ const policyOf = (): SelfVerifyPolicy =>
 
 /** 在临时工作区内放一个 calc.ts 执行，并在收尾时清掉协调器缓存。 */
 const withTemp = async <T>(fn: (dir: string, file: string) => Promise<T>): Promise<T> => {
-  const dir = await mkdtemp(join(tmpdir(), 'omni-pc-'));
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-pc-'));
   try {
     await writeFile(join(dir, 'calc.ts'), BROKEN, 'utf8');
     return await fn(dir, join(dir, 'calc.ts'));
@@ -81,7 +81,7 @@ const withTemp = async <T>(fn: (dir: string, file: string) => Promise<T>): Promi
 };
 
 /** 工作区内的留档目录（测试运行期间目标被改动时，恢复前的内容落在这里）。 */
-const ARCHIVE_ROOT = (dir: string): string => join(dir, '.omniharness', 'patch-candidates');
+const ARCHIVE_ROOT = (dir: string): string => join(dir, '.attestkern', 'patch-candidates');
 
 /** 列出留档目录下的文件名（目录不存在时为空）。 */
 const listArchives = async (dir: string): Promise<string[]> =>
@@ -644,7 +644,7 @@ test('⑰ 子智能体上下文根优先；会话取消信号原样传给执行�
   });
 });
 
-test('⑱ 验证运行期间目标被绕过锁的外部写入改动 ⇒ 仍恢复原文；窗口内的改动留档到 .omniharness/patch-candidates/ 并在结果里指明', async () => {
+test('⑱ 验证运行期间目标被绕过锁的外部写入改动 ⇒ 仍恢复原文；窗口内的改动留档到 .attestkern/patch-candidates/ 并在结果里指明', async () => {
   await withTemp(async (dir, file) => {
     // 用户自己的 .bak 不能被留档占用或覆盖。
     await writeFile(`${file}.bak`, 'USER BACKUP\n', 'utf8');
@@ -674,7 +674,7 @@ test('⑱ 验证运行期间目标被绕过锁的外部写入改动 ⇒ 仍恢�
       );
       assert.deepEqual(warnings.events, ['tool.patch_candidates.restore.archived'], '留档必留一条告警');
       assert.ok(
-        result.error?.includes('恢复前的内容已留档到 .omniharness/patch-candidates/calc.ts.0.'),
+        result.error?.includes('恢复前的内容已留档到 .attestkern/patch-candidates/calc.ts.0.'),
         '失败结果里指明留档路径',
       );
       assert.equal(runner.observed[1]?.content, `${SWAPPED_LINE}\n`, '恢复之后，下一个候选照常在原文上验证');
@@ -704,7 +704,7 @@ test('⑲ 新建文件的候选在验证期间被改 ⇒ 候选照常参与裁�
     assert.equal(archives.length, 1);
     assert.match(String(archives[0]), /^fresh\.ts\.0\.[0-9a-f]{12}\.bak$/);
     assert.equal(await readFile(join(ARCHIVE_ROOT(dir), String(archives[0])), 'utf8'), external, '窗口内的内容留档');
-    assert.ok(result.output?.includes('恢复前的内容已留档到 .omniharness/patch-candidates/fresh.ts.0.'), '成功结果里指明留档路径');
+    assert.ok(result.output?.includes('恢复前的内容已留档到 .attestkern/patch-candidates/fresh.ts.0.'), '成功结果里指明留档路径');
   });
 });
 
@@ -726,7 +726,7 @@ test('⑳ 已有文件 + 候选通过：窗口内改动的留档不会被胜出�
     const archives = await listArchives(dir);
     assert.equal(archives.length, 1, '留档不与 .bak 抢位，写回之后仍在');
     assert.equal(await readFile(join(ARCHIVE_ROOT(dir), String(archives[0])), 'utf8'), EXTERNAL);
-    assert.ok(result.output?.includes('恢复前的内容已留档到 .omniharness/patch-candidates/calc.ts.0.'), '成功结果里指明留档路径');
+    assert.ok(result.output?.includes('恢复前的内容已留档到 .attestkern/patch-candidates/calc.ts.0.'), '成功结果里指明留档路径');
   });
 });
 
@@ -752,8 +752,8 @@ test('㉑ 窗口内没有改动 ⇒ 不留档、结果不带留档提示、也�
 test('㉒ 留档失败不挡恢复：留档目录写不进去时只告警，原文照常恢复，结果不谎报留档路径', async () => {
   await withTemp(async (dir, file) => {
     // 用一个同名文件占住留档目录：建目录必然失败。
-    await mkdir(join(dir, '.omniharness'), { recursive: true });
-    await writeFile(join(dir, '.omniharness', 'patch-candidates'), 'not a directory', 'utf8');
+    await mkdir(join(dir, '.attestkern'), { recursive: true });
+    await writeFile(join(dir, '.attestkern', 'patch-candidates'), 'not a directory', 'utf8');
     const runner = new FakeRunner(file, [{ exitCode: 1 }, { exitCode: 1 }]);
     runner.duringRun = () => writeFile(file, EXTERNAL, 'utf8');
     const warnings = captureWarnings();
@@ -809,7 +809,7 @@ test('㉔ 执行器改了目标之后抛错 ⇒ 留档信息跟到「未运行�
     );
     assert.match(
       result.error ?? '',
-      /^全部候选均未通过真实测试，工作区已恢复原状：#0 未运行：runner exploded；#1 失败（exit=1，truncated=false）\n注意：验证期间目标被改动，恢复前的内容已留档到 \.omniharness\/patch-candidates\/calc\.ts\.0\.[0-9a-f]{12}\.bak$/,
+      /^全部候选均未通过真实测试，工作区已恢复原状：#0 未运行：runner exploded；#1 失败（exit=1，truncated=false）\n注意：验证期间目标被改动，恢复前的内容已留档到 \.attestkern\/patch-candidates\/calc\.ts\.0\.[0-9a-f]{12}\.bak$/,
     );
     assert.equal(await readFile(file, 'utf8'), BROKEN, '执行器抛错也必须恢复原文');
     const archives = await listArchives(dir);
@@ -837,7 +837,7 @@ test('㉕ 候选窗口内留过档、随后写回被放弃 ⇒ 失败结果同�
     );
     assert.match(
       result.error ?? '',
-      /^写回候选失败: 目标 calc\.ts 在候选验证期间被其他会话修改，已放弃写回\n注意：验证期间目标被改动，恢复前的内容已留档到 \.omniharness\/patch-candidates\/calc\.ts\.0\.[0-9a-f]{12}\.bak$/,
+      /^写回候选失败: 目标 calc\.ts 在候选验证期间被其他会话修改，已放弃写回\n注意：验证期间目标被改动，恢复前的内容已留档到 \.attestkern\/patch-candidates\/calc\.ts\.0\.[0-9a-f]{12}\.bak$/,
     );
     assert.equal(await readFile(file, 'utf8'), EXTERNAL, '写回被放弃，外部改动保留');
     assert.equal((await listArchives(dir)).length, 1, '窗口内的那次改动仍留档');

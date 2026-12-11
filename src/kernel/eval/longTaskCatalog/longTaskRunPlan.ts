@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
-import { KernelEnv } from "../../config/kernelEnv.ts";
+import { ENV, KernelEnv } from "../../config/kernelEnv.ts";
 import type { LongTaskCliOptions } from "./longTaskCliOptions.ts";
 import type { LongTaskSpec } from "./longTaskSpec.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * CLI 参数解析与 skip 判定（入口脚本只做 I/O，语义在这里可测）。
@@ -34,7 +34,7 @@ export class LongTaskRunPlan {
       const value = (): string => {
         if (inline !== undefined) return inline;
         const next = argv[i + 1];
-        if (next === undefined) throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(flag)} 需要取值`);
+        if (next === undefined) throw new AttestError(ErrorCode.INVALID_ARGUMENT, `${String(flag)} 需要取值`);
         i += 1;
         return next;
       };
@@ -51,14 +51,14 @@ export class LongTaskRunPlan {
         only = value()
           .split(',')
           .map((part) => part.trim());
-      else throw new OmniError(ErrorCode.INVALID_ARGUMENT, `未知参数：${String(token)}`);
+      else throw new AttestError(ErrorCode.INVALID_ARGUMENT, `未知参数：${String(token)}`);
     }
-    if (!Number.isInteger(k) || k < 1) throw new OmniError(ErrorCode.INVALID_ARGUMENT, `--k 必须是正整数`);
+    if (!Number.isInteger(k) || k < 1) throw new AttestError(ErrorCode.INVALID_ARGUMENT, `--k 必须是正整数`);
     if (!Number.isFinite(timeoutScale) || timeoutScale <= 0 || timeoutScale > 10) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `--timeout-scale 必须是 (0, 10] 内的数`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `--timeout-scale 必须是 (0, 10] 内的数`);
     }
     if (only !== undefined && (only.length === 0 || only.some((id) => id === ''))) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `--only 必须是非空 id 列表`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `--only 必须是非空 id 列表`);
     }
     return {
       k,
@@ -80,9 +80,9 @@ export class LongTaskRunPlan {
    * @returns skip 理由；有 key 时 undefined。
    */
   public static skipReason(env: NodeJS.ProcessEnv = KernelEnv.current()): string | undefined {
-    const key = env['OMNIHARNESS_API_KEY'];
+    const key = env[ENV.apiKey];
     if (typeof key === 'string' && key.trim() !== '') return undefined;
-    return `OMNIHARNESS_API_KEY 未设置（显式 skipped，不用 mock 冒充真实长任务跑分）`;
+    return `ATTESTKERN_API_KEY 未设置（显式 skipped，不用 mock 冒充真实长任务跑分）`;
   }
 
   /**

@@ -19,7 +19,7 @@ import { LockError } from '../../../../src/kernel/util/concurrency/lockError.ts'
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-q-coord-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-q-coord-'));
   roots.push(root);
   return root;
 };
@@ -45,7 +45,7 @@ const deferred = (): { readonly promise: Promise<void>; readonly resolve: () => 
 };
 
 const lockTargetOf = (root: string, file: string): string =>
-  join(root, '.omniharness', 'locks', WorkspaceFilePath.hashOf(WorkspaceFilePath.keyOf(file)));
+  join(root, '.attestkern', 'locks', WorkspaceFilePath.hashOf(WorkspaceFilePath.keyOf(file)));
 
 test('of：同根同实例；forget(root) 只删一个；forget() 清空', async () => {
   WorkspaceFileCoordinator.forget();
@@ -67,7 +67,7 @@ test('of：同根同实例；forget(root) 只删一个；forget() 清空', async
 
 test('缓存上限 32：超限淘汰最旧空闲实例，计数不增长', () => {
   WorkspaceFileCoordinator.forget();
-  const base = join(tmpdir(), 'omni-cov-q-cache', String(Date.now()));
+  const base = join(tmpdir(), 'attestkern-cov-q-cache', String(Date.now()));
   const keys = Array.from({ length: 32 }, (_, index) => join(base, `r${String(index)}`));
   for (const key of keys) WorkspaceFileCoordinator.of(key);
   assert.equal(WorkspaceFileCoordinator.cachedRootCount(), WorkspaceFileCoordinator.MAX_CACHED_ROOTS);
@@ -93,7 +93,7 @@ test('缓存淘汰跳过活跃实例：持有读锁的协调器永不被替换�
   });
   await until(() => entered);
 
-  const base = join(tmpdir(), 'omni-cov-q-cache-active', String(Date.now()));
+  const base = join(tmpdir(), 'attestkern-cov-q-cache-active', String(Date.now()));
   for (let index = 0; index < 40; index += 1) {
     WorkspaceFileCoordinator.of(join(base, `r${String(index)}`));
     assert.equal(WorkspaceFileCoordinator.of(root), active, '活跃实例必须仍命中缓存');
@@ -274,12 +274,12 @@ test('withWriteMany：已取消信号 ⇒ 不进入临界区（锁目录都不�
     }),
     (error: unknown) => error instanceof LockError && error.code === 'aborted',
   );
-  assert.equal(existsSync(join(root, '.omniharness')), false);
+  assert.equal(existsSync(join(root, '.attestkern')), false);
 });
 
-test('锁目录创建失败（.omniharness 是文件）⇒ LockError unavailable，可恢复重试', async () => {
+test('锁目录创建失败（.attestkern 是文件）⇒ LockError unavailable，可恢复重试', async () => {
   const root = await tempRoot();
-  await writeFile(join(root, '.omniharness'), 'blocker', 'utf8');
+  await writeFile(join(root, '.attestkern'), 'blocker', 'utf8');
   const coordinator = WorkspaceFileCoordinator.of(root);
   await assert.rejects(
     coordinator.withWrite(join(root, 'a.txt'), async () => undefined),
@@ -294,7 +294,7 @@ test('跨进程 busy：持有者信息可读 / 不可读两种文案', async () 
   await writeFile(file, 'before', 'utf8');
   const coordinator = WorkspaceFileCoordinator.of(root, { processWaitMs: 0 });
   const target = lockTargetOf(root, file);
-  await mkdir(join(root, '.omniharness', 'locks'), { recursive: true });
+  await mkdir(join(root, '.attestkern', 'locks'), { recursive: true });
 
   // 锁目录存在但没有 owner.json：持有者不可读。
   await mkdir(`${target}.lock`);
@@ -329,7 +329,7 @@ test('等跨进程锁期间被取消 ⇒ aborted（该停），不混成 busy（
   await writeFile(file, 'before', 'utf8');
   const coordinator = WorkspaceFileCoordinator.of(root, { processWaitMs: 2_000 });
   const target = lockTargetOf(root, file);
-  await mkdir(join(root, '.omniharness', 'locks'), { recursive: true });
+  await mkdir(join(root, '.attestkern', 'locks'), { recursive: true });
   const blocker = new AsyncFileLock(target, { waitMs: 100, leaseMs: 30_000, sliceMs: 3 });
   assert.equal(await blocker.acquire(), true);
   try {
@@ -365,7 +365,7 @@ test('readText：文件不存在且带未取消信号 ⇒ 拒绝走 awaitAbortab
 });
 
 test('stats / codeOf：计数形状与错误码单点委托', () => {
-  const root = join(tmpdir(), 'omni-cov-q-stats', String(Date.now()));
+  const root = join(tmpdir(), 'attestkern-cov-q-stats', String(Date.now()));
   const coordinator = WorkspaceFileCoordinator.of(root);
   assert.deepEqual(coordinator.stats(), {
     locks: { keys: 0, readers: 0, writers: 0, waiters: 0, peakReaders: 0, peakWriters: 0 },

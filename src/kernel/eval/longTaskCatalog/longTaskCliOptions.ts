@@ -6,7 +6,7 @@ export interface LongTaskCliOptions {
   readonly dryRun: boolean;
   /** 自检：fixture + 参考解 + 验证器（不调模型、不需要 key）。 */
   readonly selfCheck: boolean;
-  /** 是否给 CLI 打开长时程协议（`OMNI_LONG_HORIZON=1` 等）。 */
+  /** 是否给 CLI 打开长时程协议（`ATTESTKERN_LONG_HORIZON=1` 等）。 */
   readonly longHorizon: boolean;
   /** 模型名（透传 CLI `--model`；缺省不覆盖）。 */
   readonly model: string | undefined;

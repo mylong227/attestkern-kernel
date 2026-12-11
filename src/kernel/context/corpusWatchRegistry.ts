@@ -210,7 +210,7 @@ export class CorpusWatchRegistry {
   private static watchRelevant(filename: string | Buffer | null): boolean {
     if (filename === null || filename === '') return true;
     const rel = String(filename).replace(/\\/g, '/');
-    return !/(^|\/)(?:node_modules|\.git|dist|target|\.cache|\.omni-storage|\.omni-checkpoints|\.tmp)(?:\/|$)/iu.test(
+    return !/(^|\/)(?:node_modules|\.git|dist|target|\.cache|\.attestkern-storage|\.attestkern-checkpoints|\.tmp)(?:\/|$)/iu.test(
       rel,
     );
   }

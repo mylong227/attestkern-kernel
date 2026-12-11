@@ -13,7 +13,7 @@ import { test } from 'vitest';
 import { ENV } from '../../../src/kernel/config/kernelEnv.ts';
 import { ToolResourceGate } from '../../../src/kernel/core/toolResourceGate.ts';
 
-test('闸关闭（OMNI_TOOL_DOMAIN_LOCKS=0）：空释放、零计数', async () => {
+test('闸关闭（ATTESTKERN_TOOL_DOMAIN_LOCKS=0）：空释放、零计数', async () => {
   const gate = new ToolResourceGate({ [ENV.toolDomainLocks]: '0' });
   assert.equal(gate.name, 'tool-resource-gate');
   const release = await gate.acquire('browser_act', 'sess-a');

@@ -1,7 +1,7 @@
 /**
  * 覆盖补测：`util/pathLock.ts`（跨进程互斥锁）。
  *
- * 全部在真实临时目录里跑（前缀 `omni-cov-n-`），不 mock fs：
+ * 全部在真实临时目录里跑（前缀 `attestkern-cov-n-`），不 mock fs：
  * - acquire：`wx` 独占创建、懒建目录、存活持有者拒绝（fail-closed）、
  *   年龄陈旧接管、PID 已死接管、半截写入哨兵立即接管；
  * - release：只删本机本进程的锁（他机同名 PID / 他进程都不越权）；
@@ -34,7 +34,7 @@ const PathLockHeldErrorAlias = PathLockHeldError;
 const roots: string[] = [];
 
 const tempRoot = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-n-pathlock-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-n-pathlock-'));
   roots.push(root);
   return root;
 };

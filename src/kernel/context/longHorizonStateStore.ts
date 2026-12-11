@@ -29,7 +29,7 @@ export type { LongHorizonStateStoreInput } from "./longHorizonStateStore/longHor
 import type { FeaturesRead } from "./longHorizonStateStore/featuresRead.ts";
 
 import type { LongHorizonStateStoreInput } from "./longHorizonStateStore/longHorizonStateStoreInput.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * 长时程任务**状态件存储**（从 `LongHorizonProtocol` 拆出的文件 IO 层）。
@@ -180,7 +180,7 @@ export class LongHorizonStateStore {
   public writeFeatures(data: FeaturesFile): void {
     const path = LongHorizonStateStore.taskPath(this.directory, this.valid, FEATURES_FILE);
     if (path === undefined) {
-      throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `features.json 路径越界（fail-closed）`);
+      throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `features.json 路径越界（fail-closed）`);
     }
     AtomicFileWriter.writeSync(path, `${JSON.stringify(data, null, 2)}\n`);
   }

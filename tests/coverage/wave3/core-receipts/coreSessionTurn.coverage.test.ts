@@ -119,15 +119,15 @@ test('session-injector-skills-conflict：独占资源冲突走 dropped/conflicts
   assert.equal(log.byType('system').length, 1);
 });
 
-test('session-injector-primer-disabled：未开 OMNI_MEMORY_PRIMER 时不注入记忆', () => {
-  delete process.env.OMNI_MEMORY_PRIMER;
+test('session-injector-primer-disabled：未开 ATTESTKERN_MEMORY_PRIMER 时不注入记忆', () => {
+  delete process.env.ATTESTKERN_MEMORY_PRIMER;
   const log = new AppendOnlyEventLog();
   new SessionInjector({ longTermMemory: memoryOf([factOf('a')]) }).open(recorderOf(log), log, 'q', 'session-1');
   assert.equal(log.byType('system').length, 0);
 });
 
 test('session-injector-primer：开启后过滤本会话/不可信/过期事实并按重要度回退', () => {
-  process.env.OMNI_MEMORY_PRIMER = '1';
+  process.env.ATTESTKERN_MEMORY_PRIMER = '1';
   const facts = [
     factOf('self', { sessionId: 'session-1', importance: 5 }),
     factOf('untrusted', { trust: 'untrusted', importance: 5 }),
@@ -146,7 +146,7 @@ test('session-injector-primer：开启后过滤本会话/不可信/过期事实�
 });
 
 test('session-injector-primer-dup/topic：已有 primer 标记则跳过；topic/untrusted 渲染进行', () => {
-  process.env.OMNI_MEMORY_PRIMER = '1';
+  process.env.ATTESTKERN_MEMORY_PRIMER = '1';
   const log = new AppendOnlyEventLog();
   const recorder = recorderOf(log);
   const marker = new SessionInjector({ longTermMemory: memoryOf([factOf('a')]) });
@@ -167,7 +167,7 @@ test('session-injector-primer-dup/topic：已有 primer 标记则跳过；topic/
 });
 
 test('session-injector-primer-empty/recall：无可注入事实时不写事件；recall 为空走 all 回退', () => {
-  process.env.OMNI_MEMORY_PRIMER = '1';
+  process.env.ATTESTKERN_MEMORY_PRIMER = '1';
   const emptyLog = new AppendOnlyEventLog();
   new SessionInjector({ longTermMemory: memoryOf([]) }).open(recorderOf(emptyLog), emptyLog, 'q', 'session-1');
   assert.equal(emptyLog.byType('system').length, 0);

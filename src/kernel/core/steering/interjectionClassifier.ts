@@ -10,7 +10,7 @@ import type { InterjectionDecision } from "./interjectionClassifier/interjection
  * 插话相关性判定器（纯函数，零状态）。
  *
  * 词表与判定旋钮**全部来自配置**：出厂值在 `defaults/interjection.json`
- * （见 {@link defaultInterjectionLexicon}），用户侧经 `omniharness.json` 的 `interjection`
+ * （见 {@link defaultInterjectionLexicon}），用户侧经 `attestkern.json` 的 `interjection`
  * 段逐键覆盖（`config/interjectionConfigValidator` 加载期校验）。缺省走出厂词表，
  * 需要定制时注入 {@link InterjectionLexicon}——本类不再持有任何词面常量。
  */
@@ -47,7 +47,7 @@ export class InterjectionClassifier {
    * @param text 新消息文本（空串表示纯附件补充）
    * @param context 最近对话文本（{@link InterjectionClassifier.contextOf}）
    * @param lexicon 词表与旋钮（缺省出厂词表：`defaults/interjection.json` +
-   *   `omniharness.json` 覆盖解析后的结果）
+   *   `attestkern.json` 覆盖解析后的结果）
    * @returns 判定结果（related / reason / score）
    */
   public static classify(

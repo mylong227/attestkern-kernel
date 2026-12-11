@@ -163,7 +163,7 @@ export class StepContextBuilder {
         // 游标持久化：写回事件日志（system 事件），崩溃/重启后可恢复，跨步复用摘要。
         //
         // **只在游标变化时写回**：压缩快路径每步都返回**同一个** state，无条件写回会让同一份
-        // `OMNI_COMPACTION_V1`（正文即全文摘要）在长会话里逐步骤增——实测第 4 步的请求体里
+        // `ATTESTKERN_COMPACTION_V1`（正文即全文摘要）在长会话里逐步骤增——实测第 4 步的请求体里
         // 已含 4 份摘要副本 + 3 行内部游标标记，白烧 prompt token 并稀释注意力。
         // 恢复只认**最后一条**标记（见 {@link restoreCompactionState}），少写不影响崩溃恢复。
         this.compactionState = result.state;
@@ -205,7 +205,7 @@ export class StepContextBuilder {
   }
 
   /**
-   * CTX-01 逃生口：默认开；`OMNI_CONTEXT_SHAPERS=0` 回到逐字旧行为（便于定位前缀/压缩回归）。
+   * CTX-01 逃生口：默认开；`ATTESTKERN_CONTEXT_SHAPERS=0` 回到逐字旧行为（便于定位前缀/压缩回归）。
    * @param messages 原始投影消息。
    * @returns 削减后的消息（关闭时原样返回）。
    */
@@ -313,7 +313,7 @@ export class StepContextBuilder {
    * 发给模型的工具集：直载（listDirect，剔除 deferred）∪ 经 tool_search 发现的延迟加载工具。
    * 按名去重：被发现的工具补充进上下文，使其可被模型真正调用（#M1 延迟加载闭环）。
    *
-   * **按需暴露（`OMNI_TOOL_EXPOSURE`，**默认 `plan`**，2026-10-02 起；`off` 为逃生口）**：
+   * **按需暴露（`ATTESTKERN_TOOL_EXPOSURE`，**默认 `plan`**，2026-10-02 起；`off` 为逃生口）**：
    * 先经 {@link ToolExposurePlanner}
    * 按本轮任务文本判类别相关性，把明显不相关的类别整体降为延迟加载——动机与安全方向见该模块头
    * （Laya 高基数实测：每选项 token 预算即准确率天花板）。三条不可动摇的护栏：
@@ -368,7 +368,7 @@ export class StepContextBuilder {
   }
 
   /**
-   * 按相关性裁剪直载工具（`OMNI_TOOL_EXPOSURE=off` 是显式逃生口；默认 `plan`）。
+   * 按相关性裁剪直载工具（`ATTESTKERN_TOOL_EXPOSURE=off` 是显式逃生口；默认 `plan`）。
    *
    * 任务文本复用 repo-map 的同一推导（最近至多 3 条 user 消息），**不额外读状态**，
    * 保证同一回合内 repo-map 与工具暴露看到的是同一个查询。
@@ -450,7 +450,7 @@ export class StepContextBuilder {
         continue;
       }
       const content = (e.payload as { content?: string }).content;
-      if (typeof content !== 'string' || !content.startsWith('OMNI_COMPACTION_V1')) {
+      if (typeof content !== 'string' || !content.startsWith('ATTESTKERN_COMPACTION_V1')) {
         continue;
       }
       return CompactionStateCodec.decode(content);
@@ -462,7 +462,7 @@ export class StepContextBuilder {
    * 回滚后**重新对齐**压缩游标（2026-10-03 第六轮修看板 §8.2）。
    *
    * 为什么需要：`compactionState` 是**进程内**状态，只在构造后首次 `buildMessages` 时从事件日志恢复一次
-   * （L101-104）；而 `checkpoint` 回滚会把 `OMNI_COMPACTION_V1` 游标事件从日志里**截掉** ⇒ 内存游标悬空——
+   * （L101-104）；而 `checkpoint` 回滚会把 `ATTESTKERN_COMPACTION_V1` 游标事件从日志里**截掉** ⇒ 内存游标悬空——
    * 它引用了一个日志中已不存在的折叠点。症状是"同一进程内不对、重启后对了"（重启后新实例会重新恢复），
    * 属最难查的一类。
    *

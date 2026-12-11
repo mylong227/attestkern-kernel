@@ -170,7 +170,7 @@ export class CorpusIndexFactory {
         artifacts,
       };
     } catch (error) {
-      // ContextEngine.indexCorpus 的失败路径只抛 Error（OmniError/Node fs 错误）⇒ `instanceof`
+      // ContextEngine.indexCorpus 的失败路径只抛 Error（AttestError/Node fs 错误）⇒ `instanceof`
       // 恒真、stack 恒有值；非 Error / 无 stack 的回退仅在外部替换实现时可达。
       /* v8 ignore next 1 */
       const stack = error instanceof Error ? error.stack : undefined;

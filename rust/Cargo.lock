@@ -229,15 +229,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
-name = "omni-cli"
+name = "attestkern-cli"
 version = "0.1.0-alpha.47"
 dependencies = [
- "omni-core",
+ "attestkern-core",
  "serde_json",
 ]
 
 [[package]]
-name = "omni-core"
+name = "attestkern-core"
 version = "0.1.0-alpha.47"
 dependencies = [
  "cap-std",
@@ -250,11 +250,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "omni-napi"
+name = "attestkern-napi"
 version = "0.1.0-alpha.47"
 dependencies = [
  "libc",
- "omni-core",
+ "attestkern-core",
  "windows-sys 0.61.2",
 ]
 

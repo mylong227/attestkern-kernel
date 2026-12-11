@@ -23,6 +23,6 @@ export interface RemotePluginOptions {
   readonly sandbox?: SandboxPort;
   /** 崩溃重启退避；缺省 3 次（0/`false` 关闭）。 */
   readonly restart?: RemotePluginRestartPolicy | false;
-  /** 是否强制 OS 沙箱（缺省 true；`OMNI_PLUGIN_REQUIRE_OS_SANDBOX=0` 可关）。 */
+  /** 是否强制 OS 沙箱（缺省 true；`ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX=0` 可关）。 */
   readonly requireOsSandbox?: boolean;
 }

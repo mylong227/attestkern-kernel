@@ -9,9 +9,9 @@ import { PathBoundary } from '../../util/pathBoundary.ts';
 import { PosixShell } from '../../util/posixShell.ts';
 import type { ContainerSandboxOptions } from "./containerSandbox/containerSandboxOptions.ts";
 import { HostCommandBuilder } from './hostCommandBuilder.ts';
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
-/** 默认镜像（推荐 Node 工具链齐备的 alpine 变体；可用 `OMNI_CONTAINER_IMAGE` 覆盖）。 */
+/** 默认镜像（推荐 Node 工具链齐备的 alpine 变体；可用 `ATTESTKERN_CONTAINER_IMAGE` 覆盖）。 */
 const DEFAULT_IMAGE = 'node:22-alpine';
 /** 默认内存上限（docker `--memory` 语法）。 */
 const DEFAULT_MEMORY = '512m';
@@ -93,7 +93,7 @@ export class ContainerSandbox implements SandboxPort {
     this.network = options.network ?? DEFAULT_NETWORK;
     this.availableOverride = options.available;
     if (!Number.isInteger(this.pidsLimit) || this.pidsLimit <= 0) {
-      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `container 沙箱 pidsLimit 必须为正整数（当前 ${String(this.pidsLimit)}）`);
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, `container 沙箱 pidsLimit 必须为正整数（当前 ${String(this.pidsLimit)}）`);
     }
   }
 
@@ -129,7 +129,7 @@ export class ContainerSandbox implements SandboxPort {
           `容器沙箱不可用：${String(this.dockerBin)} 未安装或守护进程未运行` +
           `（\`${String(this.dockerBin)} version --format '{{.Server.Version}}'\` 探测失败），fail-closed。` +
           `请安装 Docker Desktop（Windows 需启用 WSL2 后端）或 podman，并确认守护进程已启动；` +
-          `镜像默认 ${String(DEFAULT_IMAGE)}，可用 OMNI_CONTAINER_IMAGE 覆盖（需可拉取或已预拉取）`,
+          `镜像默认 ${String(DEFAULT_IMAGE)}，可用 ATTESTKERN_CONTAINER_IMAGE 覆盖（需可拉取或已预拉取）`,
         category: 'os',
       };
     }
@@ -190,7 +190,7 @@ export class ContainerSandbox implements SandboxPort {
   }
 
   private static validateUser(user: string | undefined): void {
-    if (user !== undefined && !/^\d{1,10}(?::\d{1,10})?$/u.test(user)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'Container user must be numeric UID[:GID]');
+    if (user !== undefined && !/^\d{1,10}(?::\d{1,10})?$/u.test(user)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'Container user must be numeric UID[:GID]');
   }
 
   private static mountArguments(files: ContainerSandboxOptions['readOnlyFiles']): string[] {
@@ -199,7 +199,7 @@ export class ContainerSandbox implements SandboxPort {
       const segments = target.split('/').filter((segment) => segment !== '');
       const traversal = segments.some((segment) => segment === '.' || segment === '..');
       if (/[,\r\n]/u.test(source) || !/^\/[a-z0-9_./-]+$/iu.test(target) || target.endsWith('/') || traversal || target === '/workspace') {
-        throw new OmniError(ErrorCode.INVALID_ARGUMENT, '容器只读文件挂载路径不合法');
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, '容器只读文件挂载路径不合法');
       }
       args.push('--mount', `type=bind,source=${resolve(source)},target=${target},readonly`);
     }
@@ -238,7 +238,7 @@ export class ContainerSandbox implements SandboxPort {
     const root = resolve(workspaceRoot);
     const resolved = resolve(root, cwd);
     if (!ContainerSandbox.isInsideWorkspace(root, resolved)) {
-      throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, 
+      throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, 
         `容器沙箱拒绝 cwd：${String(cwd)} 不在 workspace（${String(root)}）内。` +
           `容器只挂载 workspace，越界目录在容器内不可用（fail-closed）`,
       );
@@ -248,7 +248,7 @@ export class ContainerSandbox implements SandboxPort {
   }
 
   /**
-   * 解析默认镜像：`OMNI_CONTAINER_IMAGE` 非空时优先，否则 `node:22-alpine`。
+   * 解析默认镜像：`ATTESTKERN_CONTAINER_IMAGE` 非空时优先，否则 `node:22-alpine`。
    * @returns 镜像名。
    */
   private static imageFromEnv(): string {
@@ -257,7 +257,7 @@ export class ContainerSandbox implements SandboxPort {
   }
 
   /**
-   * 解析默认容器运行时：`OMNI_CONTAINER_BIN` → PATH 上的 `docker` → PATH 上的 `podman`。
+   * 解析默认容器运行时：`ATTESTKERN_CONTAINER_BIN` → PATH 上的 `docker` → PATH 上的 `podman`。
    *
    * 与能力表同源（都先看 PATH 上的二进制名），使「能力表说可达」与「SandboxManager 实际构建
    * 的后端」不会一个选 docker、一个硬编码 docker 而在 podman-only 机器上互相矛盾。

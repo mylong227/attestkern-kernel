@@ -23,7 +23,7 @@ import { SessionAttachmentSpiller } from '../adapters/storage/sessionAttachmentS
 import { SqliteStorage } from '../adapters/storage/sqliteStorage.ts';
 import { CancellableModel } from './cancellableModel.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
-import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
 
 /**
@@ -44,7 +44,7 @@ export class SubagentRuntimeFactory {
     maxSteps: number,
     signal?: AbortSignal,
     inheritedTask?: string,
-  ): OmniHarnessRuntime {
+  ): AttestRuntime {
     const storage = this.rerootStorage(ports.storage, ports.workspaceRoot);
     const attachmentSpiller = this.attachmentSpillerFor(storage);
     // 取消传播：父取消 → 在飞请求中止（未注入信号时逐字沿用原模型，零行为变更）。
@@ -164,17 +164,17 @@ export class SubagentRuntimeFactory {
   }
 
   /**
-   * 把存储根重定位到隔离工作树下 `.omni-storage` 子目录，使每个子代存储互不冲突。
+   * 把存储根重定位到隔离工作树下 `.attestkern-storage` 子目录，使每个子代存储互不冲突。
    * 内存存储等无路径后端按实例隔离，直接复用；未知后端 fail-closed 原样返回（不静默共享父存储）。
    */
   private rerootStorage(storage: StoragePort, workspaceRoot: string): StoragePort {
-    const dir = join(workspaceRoot, '.omni-storage');
+    const dir = join(workspaceRoot, '.attestkern-storage');
     mkdirSync(dir, { recursive: true });
     if (storage instanceof JsonlStorage) {
       return new JsonlStorage(dir);
     }
     if (storage instanceof SqliteStorage) {
-      // 子代自己的事件库文件名（与会话存储的 `omniharness.db` 不同名，故不并到存储工厂的缺省常量里）。
+      // 子代自己的事件库文件名（与会话存储的 `attestkern.db` 不同名，故不并到存储工厂的缺省常量里）。
       return new SqliteStorage(join(dir, 'events.db'));
     }
     return storage;

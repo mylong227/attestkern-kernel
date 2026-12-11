@@ -19,7 +19,7 @@ import type { Embedding, EmbeddingPort } from '../../src/contracts/ports/model/e
 
 /** 最小可索引语料（一个符号即够构建语义索引）。 */
 const buildRoot = (tag: string): string => {
-  const root = mkdtempSync(join(tmpdir(), `omni-m89-${tag}-`));
+  const root = mkdtempSync(join(tmpdir(), `attestkern-m89-${tag}-`));
   const absolute = join(root, 'src', 'alpha.ts');
   mkdirSync(dirname(absolute), { recursive: true });
   writeFileSync(

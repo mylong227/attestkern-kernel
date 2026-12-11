@@ -9,7 +9,7 @@ export interface LandlockProbeInput {
   readonly securityFsPath?: string | undefined;
   /** 该路径是否可读（默认真访问文件系统）。 */
   readonly securityFsReadable?: boolean | undefined;
-  /** helper 路径（默认读 `OMNI_LANDLOCK_HELPER`）。 */
+  /** helper 路径（默认读 `ATTESTKERN_LANDLOCK_HELPER`）。 */
   readonly helperPath?: string | null | undefined;
   /** helper 是否可执行（默认真做 `X_OK` 访问检查）。 */
   readonly helperExecutable?: boolean | undefined;

@@ -23,7 +23,7 @@ export interface WorkflowRunnerOptions {
    *
    * 口径与 `selfVerify` / `decisionEngine` 一致：**库级默认不产生副作用**（单测/嵌入方零写盘），
    * **生产入口**（`run_workflow` 工具）显式开启。开启后每次运行写
-   * `<workspace>/.omniharness/graph-runs/<runId>.jsonl`，并因此获得 `resume()` 能力。
+   * `<workspace>/.attestkern/graph-runs/<runId>.jsonl`，并因此获得 `resume()` 能力。
    */
   readonly persist?: boolean | undefined;
   /** 本次运行的 id（缺省自动生成；显式给出时须符合 `[A-Za-z0-9_-]{1,80}`）。 */

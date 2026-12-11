@@ -29,7 +29,7 @@ const EKU_SERVER_AUTH = '1.3.6.1.5.5.7.3.1';
 const tsaLeaf = (root: TestCert, overrides: { ekuOid?: string; ekuCritical?: boolean; keyUsage?: boolean; ca?: boolean } = {}): TestCert =>
   TestX509.issued(
     {
-      commonName: 'Omni Test TSA',
+      commonName: 'AttestKernel Test TSA',
       extensions: [
         ...(overrides.ca === true ? [TestX509.extensionCa(true)] : []),
         TestX509.extensionEku([overrides.ekuOid ?? EKU_TIME_STAMPING], overrides.ekuCritical ?? true),
@@ -53,7 +53,7 @@ const tokenFor = (leaf: TestCert, payload: Buffer, genTime?: string): Buffer => 
 
 /** 根 CA（自签、CA=true）。 */
 const rootCa = (): TestCert =>
-  TestX509.selfSigned({ commonName: 'Omni Test Root CA', extensions: [TestX509.extensionCa(true)] });
+  TestX509.selfSigned({ commonName: 'AttestKernel Test Root CA', extensions: [TestX509.extensionCa(true)] });
 
 test('rfc3161-chain-verified：固定信任根 + 叶子合规 ⇒ verified，链事实为 true', () => {
   const root = rootCa();
@@ -78,7 +78,7 @@ test('rfc3161-chain-verified：固定信任根 + 叶子合规 ⇒ verified，链
 test('rfc3161-chain-intermediate：root → intermediate → leaf 逐级验签通过（depth 3）', () => {
   const root = rootCa();
   const intermediate = TestX509.issued(
-    { commonName: 'Omni Test Intermediate CA', extensions: [TestX509.extensionCa(true)] },
+    { commonName: 'AttestKernel Test Intermediate CA', extensions: [TestX509.extensionCa(true)] },
     root,
   );
   const leaf = tsaLeaf(intermediate);

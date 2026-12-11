@@ -39,8 +39,8 @@ export class WorkspaceFileWalker {
     '.next',
     '.nuxt',
     '.cache',
-    '.omniharness',
-    '.omni-worktrees',
+    '.attestkern',
+    '.attestkern-worktrees',
     'eval-data',
     // **本仓自己的第三方资产/权重缓存目录**（`configFactory` 把模型权重与向量缓存落在
     // `third-party/model-cache`、`third-party/vec-cache`）。2026-10-06 真实 API 跑测实测：

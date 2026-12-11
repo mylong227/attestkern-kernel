@@ -25,7 +25,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..', '..');
 const FIXTURE_DIR = join(HERE, 'decomposition');
 const SPEC_FILE = join(FIXTURE_DIR, 'spec.json');
-const RECEIPT_SCHEMA = 'omni-decomposition-bench/v1';
+const RECEIPT_SCHEMA = 'attestkern-decomposition-bench/v1';
 const CRITERIA = ['coverage', 'redundancy', 'order'];
 
 /** 表格列宽（固定宽度，回执与终端输出可逐行对照）。 */

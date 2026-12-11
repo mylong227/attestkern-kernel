@@ -42,7 +42,7 @@ test('AG-UI authorizes the caller and thread before invoking its runner', async 
 });
 
 test('MCP rejects an entire unauthorized batch before dispatch through the assembly entry', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'omni-mcp-authorization-'));
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-mcp-authorization-'));
   const runtime = await Runtime.createRuntime(ConfigFactory.build({
     workspaceRoot: directory, maxSteps: 2, model: new MockModel(), storage: new MemoryStorage(),
     events: new SilentEventPort(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(), riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,

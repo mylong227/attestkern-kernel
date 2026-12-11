@@ -16,7 +16,7 @@ export type { SessionSnapshot } from "./session/sessionSnapshot.ts";
 export type { SessionTurnLease } from "./session/sessionTurnLease.ts";
 
 import type { SessionSnapshot } from "./session/sessionSnapshot.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 会话聚合：身份 + 跨回合状态 + 生命周期计数。 */
 export class Session {
@@ -88,7 +88,7 @@ export class Session {
    */
   public beginTurn(now = Date.now()): number {
     if (this.closedValue) {
-      throw new OmniError(ErrorCode.NOT_READY, `会话 ${this.id} 已关闭，不能开始新回合`);
+      throw new AttestError(ErrorCode.NOT_READY, `会话 ${this.id} 已关闭，不能开始新回合`);
     }
     this.touch(now);
     this.turnsValue += 1;
@@ -112,9 +112,9 @@ export class Session {
    * @throws Error 会话已关闭或已有回合在跑。
    */
   public attachTurn(lease: SessionTurnLease): void {
-    if (this.closedValue) throw new OmniError(ErrorCode.NOT_READY, `会话 ${this.id} 已关闭，不能附加回合`);
+    if (this.closedValue) throw new AttestError(ErrorCode.NOT_READY, `会话 ${this.id} 已关闭，不能附加回合`);
     if (this.activeLeaseValue !== undefined) {
-      throw new OmniError(ErrorCode.SESSION_BUSY, `会话 ${this.id} 已有回合在跑，不能并发附加`);
+      throw new AttestError(ErrorCode.SESSION_BUSY, `会话 ${this.id} 已有回合在跑，不能并发附加`);
     }
     this.activeLeaseValue = lease;
   }

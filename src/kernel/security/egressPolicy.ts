@@ -5,9 +5,9 @@
  * 主机/端口允许清单。它不替代 OS 防火墙，而是把「模型给出的 URL」收窄到可复核范围。
  *
  * 环境变量：
- * - `OMNI_EGRESS_ALLOW_PRIVATE=1`：允许私有网段（本机 Ollama/本地服务场景，显式开）；
- * - `OMNI_EGRESS_ALLOW_HOSTS=a.com,.b.com`：非空时只允许精确/后缀命中；
- * - `OMNI_EGRESS_ALLOW_PORTS=80,443`：非空时只允许这些端口。
+ * - `ATTESTKERN_EGRESS_ALLOW_PRIVATE=1`：允许私有网段（本机 Ollama/本地服务场景，显式开）；
+ * - `ATTESTKERN_EGRESS_ALLOW_HOSTS=a.com,.b.com`：非空时只允许精确/后缀命中；
+ * - `ATTESTKERN_EGRESS_ALLOW_PORTS=80,443`：非空时只允许这些端口。
  */
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';

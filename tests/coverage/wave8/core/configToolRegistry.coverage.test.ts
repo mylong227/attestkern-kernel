@@ -2,7 +2,7 @@
  * wave8 / core：`ConfigToolRegistry` 的条件装配分支与装饰器探针盲区。
  *
  * 只装配、不执行真实副作用工具；被调用的两个 handler 分别是「空命令的交互 shell」
- * 与「LSP 能力桩」，都不起子进程 / 不联网。临时目录前缀 `omni-cov-aa-`。
+ * 与「LSP 能力桩」，都不起子进程 / 不联网。临时目录前缀 `attestkern-cov-aa-`。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -30,7 +30,7 @@ import type { ResolvedConfig } from '../../../../src/contracts/ports/config/reso
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'omni-cov-aa-tools-'));
+  root = mkdtempSync(join(tmpdir(), 'attestkern-cov-aa-tools-'));
 });
 
 afterEach(() => {
@@ -46,7 +46,7 @@ const emptyTools: ToolPort = {
 };
 
 const configOf = (workspaceRoot: string): ResolvedConfig =>
-  KernelEnv.withSnapshot({ [ENV.home]: join(workspaceRoot, 'omni-home') }, () =>
+  KernelEnv.withSnapshot({ [ENV.home]: join(workspaceRoot, 'attestkern-home') }, () =>
     ConfigFactory.build({
       workspaceRoot,
       maxSteps: 1,

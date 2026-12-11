@@ -193,13 +193,13 @@ test('LongTaskRunPlan：参数解析 fail-closed + skip 判定 + dry-run 报告'
   assert.equal(options.timeoutScale, 2);
   assert.throws(() => LongTaskRunPlan.parseArgs(['--unknown'], { tasksDir: 'd' }), /未知参数/);
   assert.throws(() => LongTaskRunPlan.parseArgs(['--k', '0'], { tasksDir: 'd' }), /--k/);
-  const saved = process.env['OMNIHARNESS_API_KEY'];
-  delete process.env['OMNIHARNESS_API_KEY'];
+  const saved = process.env['ATTESTKERN_API_KEY'];
+  delete process.env['ATTESTKERN_API_KEY'];
   try {
     assert.ok(LongTaskRunPlan.skipReason({})?.includes('skipped'));
-    assert.equal(LongTaskRunPlan.skipReason({ OMNIHARNESS_API_KEY: 'k' }), undefined);
+    assert.equal(LongTaskRunPlan.skipReason({ ATTESTKERN_API_KEY: 'k' }), undefined);
   } finally {
-    if (saved !== undefined) process.env['OMNIHARNESS_API_KEY'] = saved;
+    if (saved !== undefined) process.env['ATTESTKERN_API_KEY'] = saved;
   }
   const report = LongTaskRunPlan.dryRunReport(options, []);
   assert.equal(report['dryRun'], true);

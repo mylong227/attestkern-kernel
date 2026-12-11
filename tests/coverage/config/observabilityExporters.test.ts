@@ -78,12 +78,12 @@ test('OtlpMetricsExporter：同一序列累加，属性区分序列；空缓冲 
   await exporter.flush();
   assert.equal(calls.length, 0, '没有指标时不得发请求');
 
-  exporter.record('omniharness.tool.calls', 1, { tool: 'shell' });
-  exporter.record('omniharness.tool.calls', 2, { tool: 'shell' });
-  exporter.record('omniharness.tool.calls', 1, { tool: 'read' });
-  exporter.record('omniharness.tokens', 5);
+  exporter.record('attestkern.tool.calls', 1, { tool: 'shell' });
+  exporter.record('attestkern.tool.calls', 2, { tool: 'shell' });
+  exporter.record('attestkern.tool.calls', 1, { tool: 'read' });
+  exporter.record('attestkern.tokens', 5);
   // 数值属性走 intValue、字符串属性走 stringValue（同一序列里两种都要覆盖）
-  exporter.record('omniharness.latency', 1, { ms: 42, tool: 'shell' });
+  exporter.record('attestkern.latency', 1, { ms: 42, tool: 'shell' });
   assert.deepEqual(exporter.stats(), { flushes: 0, dropped: 0, points: 4 });
 
   await exporter.flush();
@@ -95,7 +95,7 @@ test('OtlpMetricsExporter：同一序列累加，属性区分序列；空缓冲 
       scopeMetrics: readonly { metrics: readonly { sum: { dataPoints: readonly { asInt: string }[] } }[] }[];
     }[];
   };
-  assert.equal(body.resourceMetrics[0]?.resource.attributes[0]?.value.stringValue, 'omniharness');
+  assert.equal(body.resourceMetrics[0]?.resource.attributes[0]?.value.stringValue, 'attestkern');
   const ints = body.resourceMetrics[0]?.scopeMetrics[0]?.metrics.map(
     (metric) => metric.sum.dataPoints[0]?.asInt,
   );
@@ -252,7 +252,7 @@ test('TraceExporterAssembly：两个端点都配时 metrics 包在 trace 外层�
   const wrapped = TraceExporterAssembly.wrap(port, {
     OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector/v1/traces',
     OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: 'http://collector/v1/metrics',
-    OMNI_OTLP_SERVICE_NAME: 'kernel',
+    ATTESTKERN_OTLP_SERVICE_NAME: 'kernel',
   });
   assert.equal(wrapped.name, 'metrics');
   wrapped.emit(eventOf('model', { usage: { promptTokens: 1, completionTokens: 2 } }));
@@ -262,7 +262,7 @@ test('TraceExporterAssembly：两个端点都配时 metrics 包在 trace 外层�
 test('TraceExporterAssembly.exporterFor：空端点 → Noop；非空 → OTLP（带 service.name）', () => {
   assert.equal(TraceExporterAssembly.exporterFor('   ', {}).name, 'noop');
   const exporter = TraceExporterAssembly.exporterFor('http://collector/v1/traces', {
-    OMNI_OTLP_SERVICE_NAME: 'kernel',
+    ATTESTKERN_OTLP_SERVICE_NAME: 'kernel',
   });
   assert.equal(exporter.name, 'otlp');
 });
@@ -341,16 +341,16 @@ test('MetricsCollectingEventPort：按事件类型/token 计数，工具健康�
   port.emit(eventOf('tool_result', { ok: false, error: 'boom' }));
   port.emit(eventOf('model', { usage: { promptTokens: 3, completionTokens: 4 } }));
   assert.equal(inner.seen.length, 8, '事件原样透传');
-  assert.equal(recorded.filter((name) => name === 'omniharness.events').length, 8);
-  assert.equal(recorded.filter((name) => name === 'omniharness.tool.calls').length, 2);
+  assert.equal(recorded.filter((name) => name === 'attestkern.events').length, 8);
+  assert.equal(recorded.filter((name) => name === 'attestkern.tool.calls').length, 2);
   assert.equal(
-    recorded.filter((name) => name === 'omniharness.tool.errors').length,
+    recorded.filter((name) => name === 'attestkern.tool.errors').length,
     1,
     '策略拒绝与非零退出都不算工具健康失败（否则仪表盘在正常红测时系统性虚高）',
   );
   assert.deepEqual(
-    recorded.filter((name) => name.startsWith('omniharness.tokens')),
-    ['omniharness.tokens.prompt', 'omniharness.tokens.completion'],
+    recorded.filter((name) => name.startsWith('attestkern.tokens')),
+    ['attestkern.tokens.prompt', 'attestkern.tokens.completion'],
   );
 });
 

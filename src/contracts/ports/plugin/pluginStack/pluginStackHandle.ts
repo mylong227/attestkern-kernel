@@ -7,7 +7,7 @@
  * 不能借道执行宿主工具绕过审批/沙箱。
  */
 export interface PluginStackHandle {
-  /** 插件目录（配置 `plugin.dir` 或缺省 `<workspaceRoot>/.omniharness/plugins`）。 */
+  /** 插件目录（配置 `plugin.dir` 或缺省 `<workspaceRoot>/.attestkern/plugins`）。 */
   readonly pluginsDir: string;
   /** 装载目录下已安装插件并应用（权限门禁 → apply → 工具注册）。返回装载成功的插件名。 */
   loadInstalled(): Promise<readonly string[]>;

@@ -1,10 +1,10 @@
 /**
- * `@omniharness/kernel/contracts` 语义桶判据：值导出可用、核心类型名可从桶导入。
+ * `@attestkern/kernel/contracts` 语义桶判据：值导出可用、核心类型名可从桶导入。
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { OmniError } from '../../src/contracts/public.ts';
+import { AttestError } from '../../src/contracts/public.ts';
 import type {
   AgentPort,
   ApprovalPort,
@@ -13,8 +13,8 @@ import type {
   ToolPort,
 } from '../../src/contracts/public.ts';
 
-test('contracts 桶：OmniError 值导出可用', () => {
-  assert.equal(typeof OmniError, 'function');
+test('contracts 桶：AttestError 值导出可用', () => {
+  assert.equal(typeof AttestError, 'function');
 });
 
 test('contracts 桶：核心端口/配置类型名可导入（编译期约束）', () => {

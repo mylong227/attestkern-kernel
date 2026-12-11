@@ -12,7 +12,7 @@ import { HashChainPromotionLedger } from '../../src/kernel/evolution/hashChainPr
 import { ProcessRewardStore } from '../../src/kernel/adapters/memory/processRewardStore.ts';
 
 test('压力：8 实例并发写晋升台账——零丢失、seq 全局连续、链可 verify', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-instances-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-instances-'));
   const dir = join(workspace, 'evolution');
   const ledgers = Array.from(
     { length: 8 },
@@ -35,7 +35,7 @@ test('压力：8 实例并发写晋升台账——零丢失、seq 全局连续�
 });
 
 test('压力：奖励账本 20 写者并发 record——样本零丢失（mutate 串行队列端到端）', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'omni-instances-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-instances-'));
   const store = new ProcessRewardStore(workspace, { maxEntries: 5_000 });
   await Promise.all(
     Array.from({ length: 20 }, (_, writer) =>

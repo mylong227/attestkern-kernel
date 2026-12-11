@@ -14,7 +14,7 @@
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 回环地址集合（含 IPv6 简写与 localhost）。 */
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', '::1', 'localhost', '[::1]']);
@@ -28,13 +28,13 @@ export class ServerAuthGuard {
   public static readonly DEFAULT_HOST = '127.0.0.1';
 
   /** 令牌环境变量名。 */
-  public static readonly TOKEN_ENV = 'OMNI_SERVE_TOKEN';
+  public static readonly TOKEN_ENV = 'ATTESTKERN_SERVE_TOKEN';
 
   /** 浏览器同源静态资源/下载使用的会话 cookie 名（HttpOnly，避免把令牌暴露给 JS）。 */
-  public static readonly COOKIE_NAME = 'omni_serve_token';
+  public static readonly COOKIE_NAME = 'attestkern_serve_token';
 
   /** 绑定地址环境变量名。 */
-  public static readonly HOST_ENV = 'OMNI_SERVE_HOST';
+  public static readonly HOST_ENV = 'ATTESTKERN_SERVE_HOST';
 
   /** 期望的令牌（空串表示未启用鉴权）。 */
   private readonly token: string;
@@ -135,7 +135,7 @@ export class ServerAuthGuard {
     if (ServerAuthGuard.isLoopback(host) || (token ?? '').trim() !== '') {
       return;
     }
-    throw new OmniError(ErrorCode.PERMISSION_DENIED, 
+    throw new AttestError(ErrorCode.PERMISSION_DENIED, 
       `拒绝以 ${String(host)} 启动：非回环绑定必须配令牌（否则等于把可执行任意工具的 RPC 暴露到网络）。` +
         `请设 ${String(ServerAuthGuard.TOKEN_ENV)}=<随机串> 后重试；仅本机使用请保持默认 ${String(ServerAuthGuard.DEFAULT_HOST)}。`,
     );

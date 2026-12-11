@@ -1,7 +1,7 @@
 /**
  * 运行时统一释放（2026-11-10 生命周期收尾）。
  *
- * 直接 `await Runtime.createRuntime()` 的嵌入方没有 `OmniKernel.close()`；LSP 子进程必须在
+ * 直接 `await Runtime.createRuntime()` 的嵌入方没有 `AttestKernel.close()`；LSP 子进程必须在
  * 运行时上有一个幂等 dispose 面，否则只能等宿主退出。
  */
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { test } from 'vitest';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort, type ModelPort, type ToolPort } from '../../src/index.ts';
 test('runtime.dispose：关闭 LSP 且幂等；无 LSP 时安全空操作', async () => {
-  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-runtime-dispose-'));
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-runtime-dispose-'));
   try {
     const model: ModelPort = { name: 'stub', generate: async () => ({ text: 'ok' }) };
     const tools: ToolPort = {

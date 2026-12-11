@@ -3,7 +3,7 @@
  *
  * ## 为什么需要
  *
- * 在此之前，「看一眼自己做出来的页面」这件事在 OmniHarness 里是**做不到的**：
+ * 在此之前，「看一眼自己做出来的页面」这件事在 AttestKernel 里是**做不到的**：
  * CDP 截图只存在于 `web/test/`，是测试脚本的能力，模型既不能调用、也看不到结果。
  * 于是「改完前端 → 确认页面没崩、样式没歪」这条闭环断在最后一米。
  *
@@ -206,7 +206,7 @@ export class BrowserScreenshotTool {
   private readonly cdpFactory: ScreenshotSessionFactory;
 
   /**
-   * 默认引擎：Playwright（商用可靠性：actionability/自动等待），`OMNI_BROWSER_ENGINE=cdp` 可降级。
+   * 默认引擎：Playwright（商用可靠性：actionability/自动等待），`ATTESTKERN_BROWSER_ENGINE=cdp` 可降级。
    * @param limits 浏览器限额（决定会话的加载/动作/CDP 超时）。
    * @param ssrf SSRF 策略（导航守卫注入点，2026-11-07 审计 P0）。
    * @returns 截图会话。
@@ -481,8 +481,8 @@ export class BrowserScreenshotTool {
     if (requested === '') {
       const name = `screenshots/${String(Date.now())}.png`;
       return {
-        absolute: resolve(root, '.omniharness', name),
-        relative: `.omniharness/${name}`,
+        absolute: resolve(root, '.attestkern', name),
+        relative: `.attestkern/${name}`,
       };
     }
     if (isAbsolute(requested)) {

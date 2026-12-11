@@ -1443,8 +1443,8 @@
       "reason": "worker/外部 CLI 执行栈（显式选用）"
     },
     {
-      "file": "src/omniError.ts",
-      "reason": "公开入口（omniError 子路径）"
+      "file": "src/attestError.ts",
+      "reason": "公开入口（attestError 子路径）"
     },
     {
       "file": "src/protocols/acp/acpProtocol/acpListSessionsRequest.ts",

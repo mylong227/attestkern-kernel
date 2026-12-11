@@ -43,7 +43,7 @@ vi.mock('../../../../src/kernel/subagent/worktreeOps.ts', () => ({
     },
     persistChanges: async (_root: string, sessionId: string): Promise<unknown> => {
       state.persisted.push(sessionId);
-      return { relativePath: `.omniharness/subagent-patches/${sessionId}.patch`, bytes: 12 };
+      return { relativePath: `.attestkern/subagent-patches/${sessionId}.patch`, bytes: 12 };
     },
   },
 }));
@@ -64,9 +64,9 @@ import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
 
 const roots: string[] = [];
 
-/** 独立临时根（`omni-cov-y-` 前缀）。 */
+/** 独立临时根（`attestkern-cov-y-` 前缀）。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-y-'));
   roots.push(root);
   return root;
 };
@@ -212,7 +212,7 @@ const factoryPortsOf = (workspaceRoot: string, storage: unknown): SubagentPortsS
     fragments: 'frag',
   }) as unknown as SubagentPortsShape;
 
-test('SubagentRuntimeFactory：JSONL 存储重定位到子根 .omni-storage 并挂附件外置器', () => {
+test('SubagentRuntimeFactory：JSONL 存储重定位到子根 .attestkern-storage 并挂附件外置器', () => {
   const root = rootOf();
   mkdirSync(root, { recursive: true });
   const factory = new SubagentRuntimeFactory();
@@ -221,7 +221,7 @@ test('SubagentRuntimeFactory：JSONL 存储重定位到子根 .omni-storage 并�
     list: () => [],
     execute: async () => ({ ok: true }),
   } as unknown as ToolPort, new SilentEventPort(), 4);
-  assert.equal(runtime.config.storage.location, join(root, '.omni-storage'));
+  assert.equal(runtime.config.storage.location, join(root, '.attestkern-storage'));
   assert.notEqual(runtime.config.attachmentSpiller, undefined);
   assert.notEqual(runtime.attachmentSpiller, undefined);
   const scratchpad = runtime.config.scratchpad as unknown as { filePath(): string };
@@ -240,7 +240,7 @@ test('SubagentRuntimeFactory：SQLite 存储重定位到子根 events.db', () =>
     2,
   );
   try {
-    assert.match(String(runtime.config.storage.location), /\.omni-storage[/\\]events\.db$/u);
+    assert.match(String(runtime.config.storage.location), /\.attestkern-storage[/\\]events\.db$/u);
   } finally {
     (runtime.config.storage as SqliteStorage).close();
     parent.close();

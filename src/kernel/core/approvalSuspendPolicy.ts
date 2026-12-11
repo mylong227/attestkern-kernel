@@ -4,8 +4,8 @@ import { ENV, KernelEnv } from '../config/kernelEnv.ts';
  * R1 挂起协议开关的**唯一**判定入口（纪律 5：第二份手写即收敛）。
  *
  * 三处消费点（ToolGate `onApprovalTimeout`、CapFlow 审批、askUser 提问）此前各自直读
- * `OMNI_APPROVAL_SUSPEND`——本类把「是否挂起」收敛为单一实现，并补上声明式配置入口：
- * 优先级为 **`FileConfig.approvalSuspend`（显式 true/false）> `OMNI_APPROVAL_SUSPEND=1`**，
+ * `ATTESTKERN_APPROVAL_SUSPEND`——本类把「是否挂起」收敛为单一实现，并补上声明式配置入口：
+ * 优先级为 **`FileConfig.approvalSuspend`（显式 true/false）> `ATTESTKERN_APPROVAL_SUSPEND=1`**，
  * 显式 false 不被环境变量覆盖（声明式配置是宿主的显式意图）。
  */
 export class ApprovalSuspendPolicy {

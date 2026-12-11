@@ -3,7 +3,7 @@
  *
  * 盘点（AUDIT §7）：`mcpHttpServer.ts`（658 行，2026-07-28 无状态服务端）此前
  * **零入边**——「最好的模块没接到公开面」。本装配器把它接进组合根一侧：
- * 从 `OmniHarnessRuntime` 抽取工具面 / 会话上下文 / 门禁，构造可直接 `listen()`
+ * 从 `AttestRuntime` 抽取工具面 / 会话上下文 / 门禁，构造可直接 `listen()`
  * 的 `McpHttpServer`。adapters/mcp → protocols/mcp 是边界规则 3 的**已声明例外**
  * （MCP 桥适配器层），组合根经此装配，协议层对 core 的感知保持为零。
  *
@@ -14,7 +14,7 @@
  * `input_required`（旧行为，legacy 客户端不受影响）；宿主注入
  * `new McpCompositeInputHandler([...])` 即启用 2026-07-28 的输入往返回路。
  */
-import type { OmniHarnessRuntime } from '../../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { AttestRuntime } from '../../../contracts/ports/composition/attestRuntime.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool.ts';
 import { McpHttpServer } from '../../../protocols/mcp/mcpHttpServer.ts';
 import type { McpHttpAssemblyOptions } from "./mcpHttpAssembly/mcpHttpAssemblyOptions.ts";
@@ -28,7 +28,7 @@ export class McpHttpAssembly {
    * @returns 未监听的 McpHttpServer。
    */
   public static create(
-    runtime: OmniHarnessRuntime,
+    runtime: AttestRuntime,
     assembly: McpHttpAssemblyOptions,
   ): McpHttpServer {
     const tools = assembly.tools ?? runtime.tools;
@@ -43,7 +43,7 @@ export class McpHttpAssembly {
       {
         tools,
         context,
-        serverInfo: { name: 'omniharness', version: '0.1.0' },
+        serverInfo: { name: 'attestkern', version: '0.1.0' },
         gate: runtime.gate,
         ...(assembly.inputRequired !== undefined
           ? { inputRequired: assembly.inputRequired }

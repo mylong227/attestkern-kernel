@@ -181,7 +181,7 @@ export class BuiltinWasmRunner {
       workerData: {
         bytesBase64: Buffer.from(bytes).toString('base64'),
         ...(entry !== undefined ? { entry } : {}),
-        // 给了入参 ⇒ worker 走 C-ABI（omni_alloc → 入口(ptr,len) → 读回 → omni_dealloc）。
+        // 给了入参 ⇒ worker 走 C-ABI（attestkern_alloc → 入口(ptr,len) → 读回 → attestkern_dealloc）。
         ...(input !== undefined ? { input } : {}),
         // 返回值上限下传 worker：读回**之前**判定（否则"先分配再检查"已经吃掉了内存）。
         maxOutputBytes: this.maxOutputBytes,

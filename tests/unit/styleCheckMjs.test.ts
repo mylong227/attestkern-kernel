@@ -15,7 +15,7 @@ import { test } from 'vitest';
 const SCRIPT = fileURLToPath(new URL('../../scripts/styleCheck.ts', import.meta.url));
 
 test('src 下的 .mjs 与 .ts 同受 function 规则约束', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-style-mjs-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-style-mjs-'));
   try {
     for (const dir of ['src', 'scripts', 'tests', 'examples']) mkdirSync(join(root, dir));
     writeFileSync(join(root, 'src', 'bad.mjs'), 'function run() { return 1; }\nexport default run;\n');

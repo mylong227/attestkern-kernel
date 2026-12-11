@@ -1,5 +1,5 @@
 /**
- * wave8 / cov-ab 清扫 · 自治小件（临时目录 `omni-cov-ab-`）：
+ * wave8 / cov-ab 清扫 · 自治小件（临时目录 `attestkern-cov-ab-`）：
  *
  * - `WorkflowRunLog.read`：超过 8 MiB 的运行日志拒绝整读（避免病态文件 OOM）。
  *
@@ -17,7 +17,7 @@ import { WorkflowRunLog } from '../../../../src/kernel/autonomy/workflowRunLog.t
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-ab-misc-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-ab-misc-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -30,7 +30,7 @@ afterEach(() => {
 
 test('WorkflowRunLog.read：运行日志超过 8 MiB 拒绝整读', () => {
   const workspace = makeTempDir();
-  const dir = join(workspace, '.omniharness', 'graph-runs');
+  const dir = join(workspace, '.attestkern', 'graph-runs');
   mkdirSync(dir, { recursive: true });
   const file = join(dir, 'run1.jsonl');
   writeFileSync(file, '{"t":"run.start"}\n');

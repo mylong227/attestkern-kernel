@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { Shape } from '../../util/shapeGuard.ts';
 import type { FlagSetRule } from "./dangerousCommands/flagSetRule.ts";
 import type { DangerousRules } from "./dangerousCommands/dangerousRules.ts";
-import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * 旗标别名形状：长旗标 `--recursive`（精确匹配）或短旗标 `-r`（按字母包含匹配，
@@ -29,7 +29,7 @@ const RULES_SHAPE = Shape.objectOf({
  * 危险命令规则的单一真源加载器。
  *
  * 规则定义在仓库内唯一的 `dangerous-commands.json`（与 Rust 内核
- * `crates/omni-core/src/sandbox.rs` 经 `build.rs` 读取的是同一份文件）。本适配器在加载时读取该
+ * `crates/attestkern-core/src/sandbox.rs` 经 `build.rs` 读取的是同一份文件）。本适配器在加载时读取该
  * JSON：
  *  - `patterns`：一组「规范化后的子串短语」（大小写不敏感、空白已折叠、`|` 两侧空格已去）；
  *  - `flagSets`：结构层旗标集（集合语义，外层 AND、内层 OR）。
@@ -224,7 +224,7 @@ export class DangerousCommands {
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `危险命令表不是合法 JSON：${String(jsonPath)}（${String(error)}）`);
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `危险命令表不是合法 JSON：${String(jsonPath)}（${String(error)}）`);
     }
     return DangerousCommands.parseRules(parsed, jsonPath);
   }
@@ -238,7 +238,7 @@ export class DangerousCommands {
    */
   private static parseRules(parsed: unknown, jsonPath: string): DangerousRules {
     if (!RULES_SHAPE(parsed)) {
-      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         `危险命令表结构非法：${String(jsonPath)}（需 patterns: string[] 与 flagSets: { command, label, all: string[][] }[]）`,
       );
     }
@@ -246,7 +246,7 @@ export class DangerousCommands {
       (rule) => rule.all.length === 0 || rule.all.some((group) => group.length === 0),
     );
     if (hasEmptyGroup) {
-      throw new OmniError(ErrorCode.CONFIG_ERROR, `危险命令表的 flagSets 存在空旗标组（fail-closed，拒绝加载）：${String(jsonPath)}`);
+      throw new AttestError(ErrorCode.CONFIG_ERROR, `危险命令表的 flagSets 存在空旗标组（fail-closed，拒绝加载）：${String(jsonPath)}`);
     }
     return parsed;
   }

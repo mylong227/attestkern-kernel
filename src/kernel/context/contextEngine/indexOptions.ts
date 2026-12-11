@@ -12,7 +12,7 @@ export interface IndexOptions {
    * 真的需要 `corpus.codeGraph` / 频谱的评测脚本请显式传 `light: false`，并受
    * {@link ContextEngine.MAX_TOTAL_BYTES_FULL} 硬预算约束。
    *
-   * 2026-09-05 诚实重测：三项在 omniharness 语料上实测均零增益或净负面
+   * 2026-09-05 诚实重测：三项在 attestkern 语料上实测均零增益或净负面
    * （频谱同 corpus 隔离对照纯零效应；graph −3.6pp 确认负），故生产保持禁用。
    * LSA 路已于 G19 删除（同一批实测：召回持平、无增量）。
    */

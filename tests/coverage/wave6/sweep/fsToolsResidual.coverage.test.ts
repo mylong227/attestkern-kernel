@@ -10,7 +10,7 @@
  *  - `ApplyPatchTool`：有基线时「补丁不改变内容」的短路；
  *  - `ReviewDiffTool`：不可解析报告、对象包裹 findings、建议/行号/未知严重度归一。
  *
- * 全部在 `omni-cov-w-` 独立目录内，不触网、不起子进程。
+ * 全部在 `attestkern-cov-w-` 独立目录内，不触网、不起子进程。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -31,7 +31,7 @@ const roots: string[] = [];
 
 /** 新建独立临时根。 */
 const rootOf = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-cov-w-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-w-'));
   roots.push(root);
   return root;
 };

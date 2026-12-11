@@ -67,8 +67,8 @@ const adapterOf = (
   sessionId?: () => string,
 ): SdkMcpServerAdapter =>
   sessionId === undefined
-    ? new SdkMcpServerAdapter(port, { name: 'omniharness', version: '0.1.0' })
-    : new SdkMcpServerAdapter(port, { name: 'omniharness', version: '0.1.0' }, sessionId);
+    ? new SdkMcpServerAdapter(port, { name: 'attestkern', version: '0.1.0' })
+    : new SdkMcpServerAdapter(port, { name: 'attestkern', version: '0.1.0' }, sessionId);
 
 const textOf = (content: readonly unknown[]): string =>
   content
@@ -90,7 +90,7 @@ test('connectInMemory：工具发现 / schema 映射 / 工具执行往返', asyn
   const pair = await adapterOf(port).connectInMemory();
   try {
     const serverInfo = pair.client.getServerVersion();
-    assert.equal(serverInfo?.name, 'omniharness');
+    assert.equal(serverInfo?.name, 'attestkern');
     assert.equal(serverInfo?.version, '0.1.0');
 
     const { tools } = await pair.client.listTools();

@@ -10,7 +10,7 @@
  *    只读凭据源）。
  *
  * 契约恒第三方-free、零实现类（`arch:gate` 强制）；不进 `src/contracts/index.ts` 桶
- * （公开面 60 符号硬顶），只经深路径 `@omniharness/kernel/contracts/ports/memory/vault.js` 消费。
+ * （公开面 60 符号硬顶），只经深路径 `@attestkern/kernel/contracts/ports/memory/vault.js` 消费。
  */
 export interface VaultPort {
   readonly name: string;

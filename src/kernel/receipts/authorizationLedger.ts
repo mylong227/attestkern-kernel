@@ -99,7 +99,7 @@ export class AuthorizationLedger {
   }
 
   /**
-   * 会话授权台账默认路径：`<workspace>/.omniharness/audit/authorizations/<safe-session>.jsonl`。
+   * 会话授权台账默认路径：`<workspace>/.attestkern/audit/authorizations/<safe-session>.jsonl`。
    * @param workspaceRoot 工作区根。
    * @param sessionId 会话 ID。
    * @returns 绝对路径。
@@ -108,7 +108,7 @@ export class AuthorizationLedger {
     const safe = sessionId.replace(/[^a-zA-Z0-9._-]/gu, '_');
     return join(
       workspaceRoot,
-      '.omniharness',
+      '.attestkern',
       'audit',
       'authorizations',
       `${safe}.jsonl`,

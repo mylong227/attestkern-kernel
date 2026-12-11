@@ -165,7 +165,7 @@ test('多条请求序列交错推进时各自命中各自的槽；被淘汰的�
 });
 
 test('真实回合：相邻两步发给模型的请求共享消息对象，请求哈希只规范化新增消息', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'omni-hash-work-'));
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'attestkern-hash-work-'));
   const counter = new CanonicalCounter();
   try {
     const requests: ModelRequest[] = [];

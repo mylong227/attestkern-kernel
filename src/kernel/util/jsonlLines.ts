@@ -1,6 +1,6 @@
 import { closeSync, openSync, readSync } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
  * JSONL 同步流式行读取（单一实现，2026-11-10 信息保全）。
@@ -49,7 +49,7 @@ export class JsonlLines {
           newline = carry.indexOf('\n');
         }
         if (Buffer.byteLength(carry, 'utf8') > maxLineBytes) {
-          throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
+          throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
             `JSONL 单行超过上限 ${String(maxLineBytes)} 字节：${path}`,
           );
         }

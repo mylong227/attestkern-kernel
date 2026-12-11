@@ -39,7 +39,7 @@ type NormalizedHttpConfig,
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpServer } from './mcpServer.ts';
 import { McpSseResponseTransport } from './mcpSseResponseTransport.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { McpHttpServerOptions } from "./mcpHttpServer/mcpHttpServerOptions.ts";
 
 // 配置/监听地址契约在支撑层定义，这里再导出以维持「从 McpHttpServer 模块取类型」的 API 面。
@@ -79,7 +79,7 @@ export class McpHttpServer {
 
   /**
    * @param options MCP 服务端选项（tools/context/gate/resources/prompts/extensions/cache/inputRequired）。
-   * @param config 监听配置（host/port/path 与可选上限/令牌；令牌缺省回落 `OMNI_SERVE_TOKEN`）。
+   * @param config 监听配置（host/port/path 与可选上限/令牌；令牌缺省回落 `ATTESTKERN_SERVE_TOKEN`）。
    */
   public constructor(options: McpHttpServerOptions, config: McpHttpServerConfig) {
     this.authorize = config.authorize;
@@ -89,7 +89,7 @@ export class McpHttpServer {
       token: config.token ?? KernelEnv.current()[ServerAuthGuard.TOKEN_ENV] ?? '',
     });
     this.bodyReader = new McpHttpBodyReader(this.config, (...args) => this.respondError(...args));
-    this.info = options.serverInfo ?? { name: 'omniharness', version: '0.1.0' };
+    this.info = options.serverInfo ?? { name: 'attestkern', version: '0.1.0' };
     this.guard = new ServerAuthGuard(
       this.config.token,
       McpHttpServer.originAllowlistOf(this.config.corsOrigin),
@@ -119,7 +119,7 @@ export class McpHttpServer {
    */
   public async listen(): Promise<McpHttpListenAddress> {
     if (!ServerAuthGuard.isLoopback(this.config.host) && this.authorize === undefined) {
-      throw new OmniError(ErrorCode.NOT_CONFIGURED, '非回环 MCP 服务需要配置 authorize');
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, '非回环 MCP 服务需要配置 authorize');
     }
     ServerAuthGuard.assertBindSafe(this.config.host, this.config.token || undefined);
     if (this.http.listening) {

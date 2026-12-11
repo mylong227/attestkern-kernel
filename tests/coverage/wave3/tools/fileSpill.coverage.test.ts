@@ -1,7 +1,7 @@
 /**
  * 覆盖补测：`adapters/spill/fileSpill.ts`（文件外溢 + mtime 回收）。
  *
- * 用真实临时目录（前缀 `omni-cov-k-`），不 mock fs：落盘/读回/非法 id 防穿越/按条数与
+ * 用真实临时目录（前缀 `attestkern-cov-k-`），不 mock fs：落盘/读回/非法 id 防穿越/按条数与
  * 总字节淘汰最旧/至少保留最新一份/根不存在时 collect 不抛错。
  */
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ import { FileSpill } from '../../../../src/kernel/adapters/spill/fileSpill.ts';
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {
-  const root = await mkdtemp(join(tmpdir(), 'omni-cov-k-spill-'));
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-k-spill-'));
   roots.push(root);
   return root;
 };

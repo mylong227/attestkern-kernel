@@ -3,11 +3,11 @@
 export interface ContainerSandboxOptions {
   /** 工作区根目录：唯一挂载进容器、且唯一允许读写的工作区。 */
   readonly workspaceRoot: string;
-  /** 容器镜像（缺省取 `OMNI_CONTAINER_IMAGE`，再缺省 `node:22-alpine`）。 */
+  /** 容器镜像（缺省取 `ATTESTKERN_CONTAINER_IMAGE`，再缺省 `node:22-alpine`）。 */
   readonly image?: string | undefined;
   /** Numeric UID[:GID] for bind-mounted private files; HOME uses container scratch space. */
   readonly user?: string | undefined;
-  /** 容器运行时二进制（缺省按 `OMNI_CONTAINER_BIN` → `docker` → `podman` 的顺序解析）。 */
+  /** 容器运行时二进制（缺省按 `ATTESTKERN_CONTAINER_BIN` → `docker` → `podman` 的顺序解析）。 */
   readonly dockerBin?: string | undefined;
   /** 可用性覆写（测试注入；缺省用 `dockerBin version --format {{.Server.Version}}` 探测）。 */
   readonly available?: boolean | undefined;

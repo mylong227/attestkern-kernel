@@ -1,6 +1,6 @@
 import type { VideoFrameFormat } from './mediaTypes/videoFrameFormat.ts';
 
-/** 媒体分析配置（`OmniHarnessConfig.media`，全部可选，缺省用下表的默认值）。 */
+/** 媒体分析配置（`AttestConfig.media`，全部可选，缺省用下表的默认值）。 */
 export interface MediaAnalysisConfig {
   /** ffmpeg 可执行文件路径（最高优先级；配错即报错，不静默回落）。 */
   readonly ffmpegPath?: string | undefined;

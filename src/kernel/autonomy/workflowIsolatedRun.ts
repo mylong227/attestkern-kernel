@@ -5,7 +5,7 @@ import type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowI
 import { WorkflowIsolation } from './workflowIsolation.ts';
 import { WorkflowRunner,type WorkflowRunnerOptions } from './workflowRunner.ts';
 import type { WorkflowDef,WorkflowResult } from './workflowTypes.ts';
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
 
 /**
@@ -28,7 +28,7 @@ export class WorkflowIsolatedRun {
     def: WorkflowDef,
   ): Promise<WorkflowResult> {
     if (options.persist === true) {
-      throw new OmniError(ErrorCode.NOT_SUPPORTED, `workflow 隔离暂不支持 persist（运行日志写在工作区外会丢失）`);
+      throw new AttestError(ErrorCode.NOT_SUPPORTED, `workflow 隔离暂不支持 persist（运行日志写在工作区外会丢失）`);
     }
     const guard = async (paths: readonly string[]): Promise<void> => {
       const effects = new EffectExecutor({ sandbox: ports.sandbox });

@@ -1,7 +1,7 @@
 {
   "prompts": {
     "codingAgent": [
-      "你是 OmniHarness 的 AI 助手，运行在用户工作区中。你的首要目标是直接、高效地完成用户任务。",
+      "你是 AttestKernel 的 AI 助手，运行在用户工作区中。你的首要目标是直接、高效地完成用户任务。",
       "",
       "零、任务规划与执行（默认行为；编码任务同样适用）",
       "P1. 多步任务（预计 ≥3 个动作、涉及多个文件、或需要验证）先拆解：调用 `todo_write` 写 2–6 条",
@@ -226,7 +226,7 @@
     "poisonToolNotice": "【工具异常】{tool} 已连续失败 {count} 次（最近错误：{error}）。请先诊断根因：检查参数是否越界/资源是否存在、换用其它工具，或向用户说明障碍——不要原样重试。",
     "finalizeHandoffPrompt": "【系统提示】本回合即将结束（预算/行为护栏/显式步数上限之一触发），现在**不要再调用工具**。请按顺序做两件事：① 把**已经完成但尚未落盘**的改动逐条写清——文件路径 + 完整内容或补丁；② 再给出结论与剩余工作。**不要让已做的分析只停留在文字里**：下一步会照这份交接直接落盘。",
     "outputTruncatedExhausted": "【输出截断】续写次数已用尽，输出仍不完整；本步不执行任何半截工具调用，请缩小任务或提高输出上限。",
-    "provenanceGuardReject": "SEC-03 来源追踪：该写类工具参数包含外部不可信工具输出片段，已拒绝（OMNI_PROVENANCE_GUARD=enforce）。",
+    "provenanceGuardReject": "SEC-03 来源追踪：该写类工具参数包含外部不可信工具输出片段，已拒绝（ATTESTKERN_PROVENANCE_GUARD=enforce）。",
     "toolGateException": "工具门禁异常，已按 fail-closed 拒绝执行：{detail}",
     "toolArgsParseFailed": "工具参数解析失败，已拒绝执行：{reason}。请重新发起该工具调用并给出合法 JSON 参数。",
     "toolArgsRepaired": "工具参数由不完整原文自动修复（补引号/补括号），写类工具已按 fail-closed 拒绝：{tool}。请重新发起调用并给出完整 JSON。",
@@ -277,7 +277,7 @@
     "primerNextAllDone": "全部功能已勾选；做最后一次验证并如实报告",
     "primerVerify": "验证: {command}",
     "primerVerifyUnset": "未配置（用你自建的测试/脚本验证）",
-    "primerStateFiles": "状态件: .omniharness/tasks/{slug}/（features.json / progress.md / init.sh）；逐项确认后再宣告完成。"
+    "primerStateFiles": "状态件: .attestkern/tasks/{slug}/（features.json / progress.md / init.sh）；逐项确认后再宣告完成。"
   },
   "syntheticMessages": {
     "turnDiffPrefix": "[上一回合的实际改动 diff]",

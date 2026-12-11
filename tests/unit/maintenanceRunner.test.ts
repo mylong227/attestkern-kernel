@@ -3,7 +3,7 @@
  *
  * 全部离线可判：home / env / 判活 / 时钟均可注入。钉住四条纪律：
  *  1. **全 best-effort**：任何子步骤失败都不外抛（报告如实，serve 启动路径在调）；
- *  2. **`OMNI_MAINTENANCE=off` 一键全关**（enabled=false + 停用原因）；
+ *  2. **`ATTESTKERN_MAINTENANCE=off` 一键全关**（enabled=false + 停用原因）；
  *  3. **旋钮层级**：显式选项 > `limits` 配置段 > env > `defaults/limits.json` 数据默认值；
  *  4. **dry-run 只报告不删除**。
  */
@@ -22,11 +22,11 @@ afterEach(() => {
   homes.length = 0;
 });
 
-/** 开一个新临时 home（隔离各用例；OmniHome.dir(home) 解析为 home 下的 .omniharness）。 */
+/** 开一个新临时 home（隔离各用例；AttestHome.dir(home) 解析为 home 下的 .attestkern）。 */
 const newHome = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-k-maint-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-k-maint-'));
   homes.push(dir);
-  mkdirSync(join(dir, '.omniharness', 'tmp'), { recursive: true });
+  mkdirSync(join(dir, '.attestkern', 'tmp'), { recursive: true });
   return dir;
 }
 
@@ -35,14 +35,14 @@ const envOf = (extra: Record<string, string> = {}): NodeJS.ProcessEnv => {
   return { ...extra };
 }
 
-test('OMNI_MAINTENANCE=off/0/false 一键全关（enabled=false + 停用原因）', () => {
+test('ATTESTKERN_MAINTENANCE=off/0/false 一键全关（enabled=false + 停用原因）', () => {
   for (const value of ['off', '0', 'false', 'OFF']) {
     const report = MaintenanceRunner.run({
       home: newHome(),
-      env: envOf({ OMNI_MAINTENANCE: value }),
+      env: envOf({ ATTESTKERN_MAINTENANCE: value }),
     });
     assert.equal(report.enabled, false, value);
-    assert.equal(report.reason, 'OMNI_MAINTENANCE=off');
+    assert.equal(report.reason, 'ATTESTKERN_MAINTENANCE=off');
     assert.equal(report.pidSwept.length, 0);
   }
 });
@@ -50,7 +50,7 @@ test('OMNI_MAINTENANCE=off/0/false 一键全关（enabled=false + 停用原因�
 test('run 全 best-effort：会话目录不存在 / 坏环境变量都不外抛，报告如实', () => {
   const report = MaintenanceRunner.run({
     home: newHome(),
-    env: envOf({ OMNI_GC_KEEP: 'garbage', OMNI_GC_MAX_AGE_DAYS: '-3' }),
+    env: envOf({ ATTESTKERN_GC_KEEP: 'garbage', ATTESTKERN_GC_MAX_AGE_DAYS: '-3' }),
     aliveFn: () => true,
   });
   assert.equal(report.enabled, true);
@@ -71,8 +71,8 @@ test('dry-run：陈旧 serve 记录只报告不删除；实跑清掉', () => {
     workspace: '/tmp/ws',
     version: 'test',
   };
-  // 按 ServeInstance 的路径约定写一条死进程记录（维护编排按 OmniHome.dir(home) 整体扫）。
-  writeFileSync(join(dir, '.omniharness', 'serve-8787.pid'), JSON.stringify(record), 'utf8');
+  // 按 ServeInstance 的路径约定写一条死进程记录（维护编排按 AttestHome.dir(home) 整体扫）。
+  writeFileSync(join(dir, '.attestkern', 'serve-8787.pid'), JSON.stringify(record), 'utf8');
   const dry = MaintenanceRunner.run({ home: dir, aliveFn: () => false, dryRun: true });
   assert.equal(dry.pidSwept.length, 1, 'dry-run 报告「将会被清扫」');
   assert.equal(dry.pidSwept[0]?.pid, 424242);
@@ -84,14 +84,14 @@ test('gcParamsFromEnv：合法值生效 / 非法值忽略回落（旋钮写错�
   const base = { keepNewest: 5, maxAgeMs: 1000, maxBytes: 2000 };
   assert.deepEqual(
     MaintenanceRunner.gcParamsFromEnv(
-      { OMNI_GC_KEEP: '7', OMNI_GC_MAX_AGE_DAYS: '3', OMNI_GC_MAX_BYTES: '4096' },
+      { ATTESTKERN_GC_KEEP: '7', ATTESTKERN_GC_MAX_AGE_DAYS: '3', ATTESTKERN_GC_MAX_BYTES: '4096' },
       base,
     ),
     { keepNewest: 7, maxAgeMs: 3 * 24 * 60 * 60 * 1000, maxBytes: 4096 },
   );
   assert.deepEqual(
     MaintenanceRunner.gcParamsFromEnv(
-      { OMNI_GC_KEEP: '-1', OMNI_GC_MAX_AGE_DAYS: 'x', OMNI_GC_MAX_BYTES: '0' },
+      { ATTESTKERN_GC_KEEP: '-1', ATTESTKERN_GC_MAX_AGE_DAYS: 'x', ATTESTKERN_GC_MAX_BYTES: '0' },
       base,
     ),
     base,
@@ -102,7 +102,7 @@ test('gcParamsFromEnv：合法值生效 / 非法值忽略回落（旋钮写错�
 test('层级解析无副作用：limits 配置段与 env 同设时 run 不抛且 enabled', () => {
   const report = MaintenanceRunner.run({
     home: newHome(),
-    env: envOf({ OMNI_GC_KEEP: '1' }),
+    env: envOf({ ATTESTKERN_GC_KEEP: '1' }),
     limits: { keepNewest: 9 },
     aliveFn: () => true,
   });
@@ -118,7 +118,7 @@ test('summarize / formatBytes：一行人话（数字口径钉住）', () => {
   const off = MaintenanceRunner.summarize({
     enabled: false,
     dryRun: false,
-    reason: 'OMNI_MAINTENANCE=off',
+    reason: 'ATTESTKERN_MAINTENANCE=off',
     tmp: [],
     pidSwept: [],
     sessions: null,
@@ -139,7 +139,7 @@ test('schedule：配置段 intervalHours 高于 env / unref 不挡退出', () =>
   try {
     const timer = MaintenanceRunner.schedule(
       () => MaintenanceRunner.run({}),
-      { OMNI_MAINTENANCE_INTERVAL_HOURS: '2' },
+      { ATTESTKERN_MAINTENANCE_INTERVAL_HOURS: '2' },
       9,
     );
     assert.equal(calls[0], 9 * 60 * 60 * 1000, '配置段 intervalHours 高于 env');
@@ -149,7 +149,7 @@ test('schedule：配置段 intervalHours 高于 env / unref 不挡退出', () =>
   }
 });
 
-test('startup：真清了东西才打印一行 + 挂周期定时器；停用时不打印不挂（OMNI_HOME 注入 ⇒ hermetic）', () => {
+test('startup：真清了东西才打印一行 + 挂周期定时器；停用时不打印不挂（ATTESTKERN_HOME 注入 ⇒ hermetic）', () => {
   const writes: string[] = [];
   const stderr = { write: (chunk: string): void => {
     writes.push(chunk);
@@ -163,9 +163,9 @@ test('startup：真清了东西才打印一行 + 挂周期定时器；停用时�
     return { unref: (): void => undefined } as unknown as NodeJS.Timeout;
   }) as typeof setInterval;
   try {
-    // ① 停用（OMNI_MAINTENANCE=off）：不打印、不挂定时器。
+    // ① 停用（ATTESTKERN_MAINTENANCE=off）：不打印、不挂定时器。
     MaintenanceRunner.startup(stderr, undefined, {
-      env: envOf({ OMNI_MAINTENANCE: 'off' }),
+      env: envOf({ ATTESTKERN_MAINTENANCE: 'off' }),
       home: newHome(),
     });
     assert.equal(writes.length, 0, '停用 ⇒ 静默');
@@ -180,7 +180,7 @@ test('startup：真清了东西才打印一行 + 挂周期定时器；停用时�
       workspace: '/tmp/ws',
       version: 'test',
     };
-    writeFileSync(join(dir, '.omniharness', 'serve-8787.pid'), JSON.stringify(record), 'utf8');
+    writeFileSync(join(dir, '.attestkern', 'serve-8787.pid'), JSON.stringify(record), 'utf8');
     MaintenanceRunner.startup(stderr, undefined, { home: dir });
     assert.equal(writes.length, 1, '真清了东西才打印');
     assert.match(writes[0] ?? '', /维护巡检：/u);

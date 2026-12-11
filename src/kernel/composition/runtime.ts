@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 import type { EvolutionController,PromotionLedgerPort,SkillRestorePlan } from '../../contracts/ports/runtime/evolution.ts';
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
@@ -52,7 +52,7 @@ export class Runtime {
    */
   public static async createRuntime(
     config: ResolvedConfig & { supervisor?: SupervisorPort },
-  ): Promise<OmniHarnessRuntime> {
+  ): Promise<AttestRuntime> {
     const container = new Container();
     container.register(ServiceKeys.model, config.model);
     container.register(ServiceKeys.tools, config.tools);
@@ -75,7 +75,7 @@ export class Runtime {
       supervisor,
       rolePolicy,
       role: config.rbac?.enabled === true ? config.rbac.role : undefined,
-      // R1 一等 interrupt/resume：声明式 `approvalSuspend` 或 `OMNI_APPROVAL_SUSPEND=1` 时审批
+      // R1 一等 interrupt/resume：声明式 `approvalSuspend` 或 `ATTESTKERN_APPROVAL_SUSPEND=1` 时审批
       // 等待超时改为抛挂起（回合以 interrupted 收尾，宿主经 resumeSuspended 注入结论续跑）。
       // 缺省 deny 行为不变；判定单一出口见 ApprovalSuspendPolicy（config 显式值优先于 env）。
       onApprovalTimeout: ApprovalSuspendPolicy.enabled(config) ? 'suspend' : 'deny',
@@ -83,7 +83,7 @@ export class Runtime {
     // U4 RLVR 进化闭环：启用时构造「可验证门禁 + RLVR sample-filter-replay」控制器并赋给 runtime.evolution，
     // 取代/补充 config.evolution 注入（装配细节见 {@link evolutionOf}）。缺省关，零破坏。
     const evolutionController: EvolutionController | undefined = Runtime.evolutionOf(config);
-    // R2 出口代理档：`OMNI_EGRESS_PROXY=1` 时启动本地白名单 CONNECT 代理并回填端口——
+    // R2 出口代理档：`ATTESTKERN_EGRESS_PROXY=1` 时启动本地白名单 CONNECT 代理并回填端口——
     // shell / shell_interactive 子进程环境经 seed（egressProxyPort）注入 HTTPS_PROXY。
     // 缺省不启动（guard 档，行为不变）；启动失败 fail-closed 整体抛错（静默降档 = 假隔离）。
     const egressProxyPort = await Runtime.egressProxyPortOf(config);
@@ -91,7 +91,7 @@ export class Runtime {
       if (config.ssrfPolicy?.networkEgress !== undefined) config.ssrfPolicy.networkEgress.proxyPort = egressProxyPort;
     }
     const verificationRunner = new ShellTestCommandRunner(config.sandbox, gate);
-    const runtime: OmniHarnessRuntime = {
+    const runtime: AttestRuntime = {
       config,
       model: config.model,
       tools: config.tools,
@@ -145,7 +145,7 @@ export class Runtime {
       // A1 回合完成闸门：组合根注入实现（core 只认端口 `CompletionGateFactory`），口径见其模块头。
       completionGateFactory: (ctx) => TurnCompletionGateFactory.of(ctx, verificationRunner),
       // VER-06（2026-10-21）：reviewer 默认注入，完成声明且有 diff 时跑一次干净上下文审查。
-      // 默认 advisory；`OMNI_REVIEW_BLOCK=1` 阻断；`OMNI_REVIEW=off|0` 关闭；
+      // 默认 advisory；`ATTESTKERN_REVIEW_BLOCK=1` 阻断；`ATTESTKERN_REVIEW=off|0` 关闭；
       ...Runtime.reviewerField(config),
       // 生命周期收尾（2026-11-10）：LSP 等常驻子进程由运行时统一释放，直接
       // `await Runtime.createRuntime()` 的嵌入方也能关干净（幂等）。
@@ -156,7 +156,7 @@ export class Runtime {
       () => RepoMapEngineProvider.retain(config.repoMapContext, config.workspaceRoot),
       () => Runtime.stopEgressProxy(config),
     ),
-    } as OmniHarnessRuntime;
+    } as AttestRuntime;
     return runtime;
   }
 
@@ -236,14 +236,14 @@ export class Runtime {
   /**
    * 独立审查注入字段（VER-06，2026-10-21）。
    *
-   * 默认注入；`OMNI_REVIEW=off|0` 显式关闭；`config.reviewerModel`（由
-   * `OMNI_REVIEW_MODEL` 命中 modelRouter entry 得到）优先于主模型。
+   * 默认注入；`ATTESTKERN_REVIEW=off|0` 显式关闭；`config.reviewerModel`（由
+   * `ATTESTKERN_REVIEW_MODEL` 命中 modelRouter entry 得到）优先于主模型。
    * @param config 已解析配置。
    * @returns 含 `reviewer` 的运行时片段；关闭时为空对象。
    */
   private static reviewerField(
     config: ResolvedConfig,
-  ): Pick<OmniHarnessRuntime, 'reviewer'> | Record<string, never> {
+  ): Pick<AttestRuntime, 'reviewer'> | Record<string, never> {
     const value = KernelEnv.raw(ENV.review);
     if (value === 'off' || value === '0') return {};
     return { reviewer: new ReviewDiffTool(config.reviewerModel ?? config.model) };
@@ -276,8 +276,8 @@ export class Runtime {
   }
 
   /**
-   * R2 proxy 档端口解析：`OMNI_EGRESS_PROXY=1` 时按 env 白名单（`OMNI_EGRESS_ALLOW_HOSTS` /
-   * `OMNI_EGRESS_ALLOW_PORTS`）启动本地 CONNECT 代理并回填端口。
+   * R2 proxy 档端口解析：`ATTESTKERN_EGRESS_PROXY=1` 时按 env 白名单（`ATTESTKERN_EGRESS_ALLOW_HOSTS` /
+   * `ATTESTKERN_EGRESS_ALLOW_PORTS`）启动本地 CONNECT 代理并回填端口。
    * allowlist 取自 `EgressPolicy` 同一 env 源（一个策略源，不出现第二份白名单）。
    * @returns 代理端口（未启用 0；启动失败抛错——fail-closed，不静默降档）。
    */
@@ -372,9 +372,9 @@ export class Runtime {
       // S5 覆盖率分桶：覆盖率闸取最差工况桶（同上，只在 Kernel 路径开）。
       bucketedCoverage: true,
     });
-    // 晋升台账（ring ⑤）：落盘 `<workspace>/<ledgerDir>/ledger.jsonl`（默认 `.omniharness/evolution`）。
+    // 晋升台账（ring ⑤）：落盘 `<workspace>/<ledgerDir>/ledger.jsonl`（默认 `.attestkern/evolution`）。
     // 载入即全链验签：断链/不可用的台账视同缺失（kernel 对缺台账 fail-closed：无快照不晋升）。
-    const ledgerDir = join(config.workspaceRoot, rlvr?.ledgerDir ?? '.omniharness/evolution');
+    const ledgerDir = join(config.workspaceRoot, rlvr?.ledgerDir ?? '.attestkern/evolution');
     let ledger: PromotionLedgerPort | undefined;
     try {
       const candidate = new HashChainPromotionLedger({ dir: ledgerDir });
@@ -431,4 +431,4 @@ export class Runtime {
 // 保持既有公共 API：`ServiceKeys` 定义已下沉到 `./serviceKeys.js`（为打断组合根↔子代理的真值环），
 // 此处再导出，使 `src/index.ts` 等既有调用点零改动。
 export { ServiceKeys };
-export type { OmniHarnessRuntime };
+export type { AttestRuntime };
