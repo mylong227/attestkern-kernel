@@ -118,6 +118,88 @@ test('validateConfig：maxSteps=0 是合法语义（不限步数）', () => {
   assert.doesNotThrow(() => ConfigValidation.validateConfig(asConfig({ maxSteps: 0 })));
 });
 
+// ---------------------------------------------------------------------------
+// evolutionRlvr / longTermMemoryKeyFile（此前任意类型都能通过）
+// ---------------------------------------------------------------------------
+
+test('validateConfig：evolutionRlvr 完整合法形状通过（对象/布尔/正整数/非负数值/非空字符串）', () => {
+  assert.doesNotThrow(() =>
+    ConfigValidation.validateConfig(
+      asConfig({
+        evolutionRlvr: {
+          enabled: true,
+          maxCandidates: 12,
+          samplesPerPrompt: 8,
+          minReward: 0,
+          verifyCommand: 'node --check %CODE_FILE%',
+          verifyCodeFileExtension: '.js',
+          minGain: 0.05,
+          autoRun: false,
+          kernel: true,
+          ledgerDir: '.attestkern/evolution',
+          archiveMaxPerBucket: 4,
+        },
+      }),
+    ),
+  );
+});
+
+test('validateConfig：evolutionRlvr 非对象 / 未知键 / 类型与区间错全部 fail-closed', () => {
+  assertConfigError(
+    () => ConfigValidation.validateConfig(asConfig({ evolutionRlvr: [] })),
+    'evolutionRlvr 应为对象',
+  );
+  assertConfigError(
+    () =>
+      ConfigValidation.validateConfig(
+        asConfig({ evolutionRlvr: { enablede: true } }),
+      ),
+    'evolutionRlvr 含未知配置项 "enablede"',
+  );
+  assertConfigError(
+    () =>
+      ConfigValidation.validateConfig(
+        asConfig({ evolutionRlvr: { enabled: 'yes' } }),
+      ),
+    'evolutionRlvr.enabled 必须是布尔值',
+  );
+  assertConfigError(
+    () =>
+      ConfigValidation.validateConfig(
+        asConfig({ evolutionRlvr: { maxCandidates: 1.5 } }),
+      ),
+    'evolutionRlvr.maxCandidates 必须是正整数',
+  );
+  assertConfigError(
+    () =>
+      ConfigValidation.validateConfig(
+        asConfig({ evolutionRlvr: { minGain: -0.1 } }),
+      ),
+    'evolutionRlvr.minGain 必须是非负数值',
+  );
+  assertConfigError(
+    () =>
+      ConfigValidation.validateConfig(
+        asConfig({ evolutionRlvr: { verifyCommand: '   ' } }),
+      ),
+    'evolutionRlvr.verifyCommand 必须是非空字符串',
+  );
+});
+
+test('validateConfig：longTermMemoryKeyFile 非空字符串通过，非字符串/空串 fail-closed', () => {
+  assert.doesNotThrow(() =>
+    ConfigValidation.validateConfig(asConfig({ longTermMemoryKeyFile: '/k/memory.key' })),
+  );
+  assertConfigError(
+    () => ConfigValidation.validateConfig(asConfig({ longTermMemoryKeyFile: 42 })),
+    'longTermMemoryKeyFile',
+  );
+  assertConfigError(
+    () => ConfigValidation.validateConfig(asConfig({ longTermMemoryKeyFile: '   ' })),
+    'longTermMemoryKeyFile" 必须是非空字符串',
+  );
+});
+
 test('validateConfig：空配置通过（所有校验器都允许未声明）', () => {
   assert.doesNotThrow(() => ConfigValidation.validateConfig(asConfig({})));
 });

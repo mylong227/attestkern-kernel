@@ -1,4 +1,4 @@
-import { existsSync,readdirSync,readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SkillEntry } from "../../skill/skill.ts";
 import { ErrorMessage } from "../../util/errorMessage.ts";
@@ -25,7 +25,7 @@ import { SemanticRecallConfigValidator } from "../semanticRecallConfigValidator.
 import { ssrfPolicyValidator } from "../ssrfPolicyValidator.ts";
 import { ToolCacheConfigValidator } from "../toolCacheConfigValidator.ts";
 import { ConfigError } from "./configError.ts";
-import { ENV_MAP,isPlainObject,KNOWN_KEYS,LEGAL_KEY_HINT_LIMIT,SANDBOX_STRENGTH } from "./configErrorValues.ts";
+import { ENV_MAP, isPlainObject, KNOWN_KEYS, LEGAL_KEY_HINT_LIMIT, SANDBOX_STRENGTH } from "./configErrorValues.ts";
 import { ConfigFieldGuard } from "./configFieldGuard.ts";
 
 export class ConfigValidation {
@@ -39,7 +39,7 @@ export class ConfigValidation {
   ConfigValidation.validateWorkspaces,
   ConfigValidation.validateModelRouter,
   ConfigValidation.validateProviderKeys,
-  ConfigValidation.validateSkills,
+  ConfigValidation.validateSkills, ConfigFieldGuard.validateEvolutionRlvr, // evolutionRlvr 段（U4）：类型/未知键按 EvolutionRlvrConfig 校验
   // 跨字段：提权档不得弱于基础档（2026-11-08 审计 P1，fail-closed）。
   ConfigValidation.validateSandboxEscalation,
   // permission 段（A2）：校验逻辑在独立类内（避免本文件越「一文件一类」红线），

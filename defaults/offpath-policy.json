@@ -759,10 +759,6 @@
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "file": "src/kernel/adapters/approval/builtinApprovalRules.ts",
-      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
-    },
-    {
       "file": "src/kernel/adapters/mcp/gatedToolPort/toolGateLike.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },

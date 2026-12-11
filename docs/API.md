@@ -196,7 +196,7 @@ console.log(result.finalText);
 `auditRecords: true`、`effectJournal: true`、`ctaMode: 'shadow'`（可显式关）。
 
 <!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->
-**`AttestConfig` 顶层字段（106 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改；`ResolvedConfig` 另有派生字段与 `attestkern.json` 段结构不在本表）：**
+**用户可写 `AttestConfig` 顶层字段（107 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）。可写进 `attestkern.json` 或 `AttestKernel.create({ config })`；`ResolvedConfig` 的派生字段不在此列：**
 
 | 字段 | 必选 | 类型 |
 | --- | --- | --- |
@@ -266,6 +266,7 @@ console.log(result.finalText);
 | `modelRouter` | 可选 | `ModelRouterConfig \| undefined` |
 | `native` | 可选 | `boolean \| undefined` |
 | `nativeTokenAccounting` | 可选 | `boolean \| undefined` |
+| `permission` | 可选 | `PermissionConfig \| undefined` |
 | `plan` | 可选 | `PlanPort \| undefined` |
 | `planMode` | 可选 | `boolean \| undefined` |
 | `plugin` | 可选 | `PluginConfig \| undefined` |
@@ -306,6 +307,34 @@ console.log(result.finalText);
 | `userResponder` | 可选 | `UserResponder \| undefined` |
 | `workers` | 可选 | `WorkerRegistryPort \| undefined` |
 | `workspaceRoot` | 必填 | `string` |
+
+**`ResolvedConfig` 派生字段（21 个；生成自 `src/contracts/ports/config/resolvedConfig.ts`，此表由脚本生成勿手改）。仅组合根解析后存在、用户不可写；由 `ConfigFactory.build` 填充的端口/切片不是配置项，`extends RequiredConfig` 收紧的 `AttestConfig` 字段仍在上表，不重复计数：**
+
+| 字段 | 必选 | 类型 |
+| --- | --- | --- |
+| `attachmentSpiller` | 可选 | `AttachmentSpillPort \| undefined` |
+| `budgetDegrade` | 可选 | `BudgetDegradeSignal \| undefined` |
+| `calibratedApproval` | 可选 | `CalibratedAutonomyPort \| undefined` |
+| `capabilityStack` | 可选 | `CapabilityStack \| undefined` |
+| `capflowAssessor` | 可选 | `CapFlowPort \| undefined` |
+| `capflowInheritedTask` | 可选 | `string \| undefined` |
+| `crispr` | 可选 | `CRISPRSkillEditorPort \| undefined` |
+| `discovery` | 必填 | `ToolDiscoveryPort` |
+| `embedding` | 可选 | `EmbeddingPort \| undefined` |
+| `hooks` | 可选 | `ToolHookRunnerPort \| undefined` |
+| `identity` | 可选 | `AgentIdentityPort \| undefined` |
+| `lsp` | 可选 | `LspPort \| undefined` |
+| `mediaStack` | 可选 | `MediaStack \| undefined` |
+| `memoryExtractor` | 可选 | `MemoryExtractorPort \| undefined` |
+| `pluginStack` | 可选 | `PluginStackHandle \| undefined` |
+| `repoMapContext` | 必填 | `RepoMapContextEnginePort` |
+| `reviewerModel` | 可选 | `ModelPort \| undefined` |
+| `scratchpad` | 必填 | `ScratchpadPort` |
+| `skillRegistry` | 必填 | `SkillRegistryPort` |
+| `spiller` | 必填 | `ToolResultSpillerPort` |
+| `turnDiffTracker` | 可选 | `TurnDiffTrackerPort \| undefined` |
+
+**合计 128 个字段（107 个用户可写 + 21 个仅解析后存在）。**
 <!-- config-table:end -->
 
 ## 5. 端口契约速查
@@ -340,9 +369,11 @@ interface SandboxPort {
 interface ApprovalPort { readonly name: string; decide(request: ApprovalRequest): Promise<ApprovalDecision>; }
 interface SkillPreapprovalPort { // R7 / SEP-2640 allowed-tools
   register(sessionId: string, skills: readonly Skill[]): void;
-  allows(sessionId: string, toolName: string): boolean;
-  attributionOf(sessionId: string, toolName: string): string | undefined;
+  allows(sessionId: string, call: ToolCall): boolean;
+  attributionOf(sessionId: string, call: ToolCall): SkillPreapprovalGrant | undefined;
+  clear(sessionId: string): void;
 }
+interface SkillPreapprovalGrant { readonly skillName: string; readonly entry: string; }
 interface EscalationPort { readonly name: string; decide(request: EscalationRequest): Promise<EscalationDecision>; }
 interface EventPort { readonly name: string; emit(event: SessionEvent): void; flush?(): Promise<void>; }
 interface UserResponder { // @beta

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ENV, KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
+import { ENV_MAP } from '../../src/kernel/config/configError/configErrorValues.ts';
 
 const KEY = ENV.agentsSkills;
 
@@ -55,4 +56,11 @@ test('KernelEnv.bool：真/假词表；未知值回落默认值', () => {
   }
   withEnv('maybe', () => assert.equal(KernelEnv.bool(KEY, true), true));
   withEnv(undefined, () => assert.equal(KernelEnv.bool(KEY, false), false));
+});
+
+test('ENV_MAP 的每个环境变量名都登记在 ENV（键引用常量，不重写字面量）', () => {
+  const registered = new Set<string>(Object.values(ENV));
+  for (const name of Object.keys(ENV_MAP)) {
+    assert.ok(registered.has(name), `ENV_MAP 引用了未登记的环境变量名「${name}」`);
+  }
 });

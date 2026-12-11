@@ -1,4 +1,5 @@
-import { BOOLEAN_FIELDS,ENUM_VALUES,NUMBER_FIELDS,STRING_FIELDS } from "../configFieldSpecs.ts";
+import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS } from "../configFieldSpecs.ts";
+import { ENV } from "../kernelEnv.ts";
 
 export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -63,18 +64,25 @@ export const SANDBOX_STRENGTH: Readonly<Record<string, number>> = {
   'wsl-bwrap': 3,
   container: 3,
 };
+/**
+ * 环境变量 → 标准配置键（`readEnvConfig` 的唯一映射表）。
+ *
+ * 键一律**引用** {@link ENV} 常量而不重写字面量：变量名只有 `kernelEnv` 一处事实源，
+ * 这里再写一遍就会出现「登记表有、映射表拼错」的静默漏读（拼错的 env 变量永不生效）。
+ * 读取仍统一经 `KernelEnv.current()`（`process.env` 直读点保持 1 处）。
+ */
 export const ENV_MAP: Readonly<Record<string, string>> = {
-  ATTESTKERN_MODEL_ADAPTER: 'modelAdapter',
-  ATTESTKERN_BASE_URL: 'baseUrl',
-  ATTESTKERN_API_KEY: 'apiKey',
-  ATTESTKERN_MODEL: 'model',
-  ATTESTKERN_STORAGE_ADAPTER: 'storageAdapter',
-  ATTESTKERN_STORAGE_DIR: 'storageDir',
-  ATTESTKERN_APPROVAL: 'approval',
-  ATTESTKERN_REASONING: 'reasoning',
-  ATTESTKERN_SANDBOX: 'sandbox',
-  ATTESTKERN_ESCALATION: 'escalation',
-  ATTESTKERN_ELEVATED_SANDBOX: 'elevatedSandbox',
-  ATTESTKERN_WORKSPACE: 'workspace',
-  ATTESTKERN_MAX_STEPS: 'maxSteps',
+  [ENV.modelAdapter]: 'modelAdapter',
+  [ENV.baseUrl]: 'baseUrl',
+  [ENV.apiKey]: 'apiKey',
+  [ENV.model]: 'model',
+  [ENV.storageAdapter]: 'storageAdapter',
+  [ENV.storageDir]: 'storageDir',
+  [ENV.approval]: 'approval',
+  [ENV.reasoning]: 'reasoning',
+  [ENV.sandbox]: 'sandbox',
+  [ENV.escalation]: 'escalation',
+  [ENV.elevatedSandbox]: 'elevatedSandbox',
+  [ENV.workspace]: 'workspace',
+  [ENV.maxSteps]: 'maxSteps',
 };

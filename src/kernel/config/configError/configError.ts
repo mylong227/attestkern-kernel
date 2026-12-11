@@ -1,4 +1,4 @@
-import { ErrorCode,AttestError } from "../../../contracts/errors/attestError.ts";
+import { ErrorCode, AttestError } from "../../../contracts/errors/attestError.ts";
 
 export class ConfigError extends AttestError {
   public constructor(message: string) {

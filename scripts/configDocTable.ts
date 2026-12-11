@@ -1,29 +1,76 @@
 #!/usr/bin/env node
-/** 从配置面 AST 生成 API.md 配置表；`--check` 校验文档与配置面一致。 */
+/**
+ * 从配置面 AST 生成 API.md 的两段配置表；`--check` 同时校验两段与配置面一致。
+ *
+ * 两段的分工（与 `drift:check` 的 `config.fields` 同口径）：
+ *  - 用户可写段：`AttestConfig` 自身声明的顶层字段（可写进 attestkern.json / create 入参）；
+ *  - 解析后段：`ResolvedConfig` 自身声明的派生字段（仅 `ConfigFactory.build` 之后存在，不可写）。
+ * 两段字段数之和即 `config.fields`，防止「只登记用户面」或「只登记派生面」的半张表漂移。
+ */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
+/** 一个字段的展示行。 */
+interface ConfigFieldRow {
+  readonly name: string;
+  readonly optional: boolean;
+  readonly type: string;
+}
+
+/** 一段表的源与语义（标题文案从这里派生，保证两段各有诚实说明）。 */
+interface ConfigTableSection {
+  readonly source: string;
+  readonly interfaceName: string;
+  readonly label: string;
+  readonly semantics: string;
+}
+
+/** 生成表的段标识（`extractFields` 的入参；避免调用方拼源文件路径）。 */
+type ConfigTableWhich = 'public' | 'resolved';
+
 export class ConfigDocTable {
   public static readonly CONFIG_SOURCE = 'src/contracts/ports/config/attestConfig.ts';
+  public static readonly RESOLVED_SOURCE = 'src/contracts/ports/config/resolvedConfig.ts';
   public static readonly DOC_PATH = 'docs/API.md';
   public static readonly BEGIN_MARK = '<!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->';
   public static readonly END_MARK = '<!-- config-table:end -->';
 
+  /** 用户可写配置面：`AttestConfig` 自身声明的字段。 */
+  private static readonly PUBLIC_SECTION: ConfigTableSection = {
+    source: ConfigDocTable.CONFIG_SOURCE,
+    interfaceName: 'AttestConfig',
+    label: '用户可写 `AttestConfig` 顶层字段',
+    semantics: '可写进 `attestkern.json` 或 `AttestKernel.create({ config })`；`ResolvedConfig` 的派生字段不在此列',
+  };
+
+  /** 解析后配置面：`ResolvedConfig` 自身声明的派生字段（`extends RequiredConfig` 收紧的字段仍属上表）。 */
+  private static readonly RESOLVED_SECTION: ConfigTableSection = {
+    source: ConfigDocTable.RESOLVED_SOURCE,
+    interfaceName: 'ResolvedConfig',
+    label: '`ResolvedConfig` 派生字段',
+    semantics: '仅组合根解析后存在、用户不可写；由 `ConfigFactory.build` 填充的端口/切片不是配置项，`extends RequiredConfig` 收紧的 `AttestConfig` 字段仍在上表，不重复计数',
+  };
+
   private constructor() {}
 
   /**
-   * 提取 `AttestConfig` 顶层字段。
+   * 提取某一段的接口顶层字段。
    * @param root 项目根。
+   * @param which 段标识（`public` = AttestConfig / `resolved` = ResolvedConfig）。
    * @returns 字段行（按名称字母序，保证 diff 稳定）。
    */
-  public static extractFields(root: string): readonly { name: string; optional: boolean; type: string }[] {
-    const file = join(resolve(root), ConfigDocTable.CONFIG_SOURCE);
+  public static extractFields(
+    root: string,
+    which: ConfigTableWhich = 'public',
+  ): readonly ConfigFieldRow[] {
+    const section = ConfigDocTable.sectionOfWhich(which);
+    const file = join(resolve(root), section.source);
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-    const rows: { name: string; optional: boolean; type: string }[] = [];
+    const rows: ConfigFieldRow[] = [];
     const visit = (node: ts.Node): void => {
-      if (ts.isInterfaceDeclaration(node) && node.name.text === 'AttestConfig') {
+      if (ts.isInterfaceDeclaration(node) && node.name.text === section.interfaceName) {
         for (const member of node.members) {
           if (ts.isPropertySignature(member) && member.name !== undefined) {
             const rawType = member.type?.getText(source) ?? '';
@@ -39,31 +86,36 @@ export class ConfigDocTable {
     };
     visit(source);
     if (rows.length === 0) {
-      throw new Error(`未在 ${ConfigDocTable.CONFIG_SOURCE} 中找到 AttestConfig 顶层字段`);
+      throw new Error(`未在 ${section.source} 中找到 ${section.interfaceName} 顶层字段`);
     }
     return rows.sort((left, right) => left.name.localeCompare(right.name));
   }
 
   /**
-   * 生成 markdown 表格。
-   * @param rows 字段行。
-   * @returns 表格文本（含表头与计数说明）。
+   * 生成两段表的完整文本（含各自字段数说明与合计）。
+   * @param root 项目根。
+   * @returns 生成区正文、两段字段数与总数。
    */
-  public static renderTable(rows: readonly { name: string; optional: boolean; type: string }[]): string {
-    const lines = [
-      `**\`AttestConfig\` 顶层字段（${String(rows.length)} 个；生成自 \`${ConfigDocTable.CONFIG_SOURCE}\`，此表由脚本生成勿手改；\`ResolvedConfig\` 另有派生字段与 \`attestkern.json\` 段结构不在本表）：**`,
+  public static renderBlock(root: string): {
+    readonly text: string;
+    readonly publicCount: number;
+    readonly resolvedCount: number;
+  } {
+    const publicRows = ConfigDocTable.extractFields(root, 'public');
+    const resolvedRows = ConfigDocTable.extractFields(root, 'resolved');
+    const total = publicRows.length + resolvedRows.length;
+    const text = [
+      ConfigDocTable.renderSection(publicRows, ConfigDocTable.PUBLIC_SECTION),
       '',
-      '| 字段 | 必选 | 类型 |',
-      '| --- | --- | --- |',
-    ];
-    for (const row of rows) {
-      lines.push(`| \`${row.name}\` | ${row.optional ? '可选' : '必填'} | \`${row.type.replace(/\|/g, '\\|')}\` |`);
-    }
-    return lines.join('\n');
+      ConfigDocTable.renderSection(resolvedRows, ConfigDocTable.RESOLVED_SECTION),
+      '',
+      `**合计 ${String(total)} 个字段（${String(publicRows.length)} 个用户可写 + ${String(resolvedRows.length)} 个仅解析后存在）。**`,
+    ].join('\n');
+    return { text, publicCount: publicRows.length, resolvedCount: resolvedRows.length };
   }
 
   /**
-   * 校验生成区与配置面一致（行尾归一后再比较）。
+   * 校验生成区与配置面一致（两段一起比对；行尾归一后再比较）。
    * @param root 项目根。
    * @returns ok 与不一致原因（一致时 reason 为 undefined）。
    */
@@ -71,39 +123,54 @@ export class ConfigDocTable {
     const docPath = join(resolve(root), ConfigDocTable.DOC_PATH);
     if (!existsSync(docPath)) return { ok: false, reason: `缺少 ${ConfigDocTable.DOC_PATH}` };
     const doc = readFileSync(docPath, 'utf8').split('\r\n').join('\n');
-    const section = ConfigDocTable.sectionOf(doc);
+    const section = ConfigDocTable.findSection(doc);
     if (section === null) {
       return { ok: false, reason: `${ConfigDocTable.DOC_PATH} 缺少生成区标记（先跑 npm run docs:config 生成）` };
     }
-    const table = ConfigDocTable.renderTable(ConfigDocTable.extractFields(root));
+    const block = ConfigDocTable.renderBlock(root);
     const inner = section
       .slice(ConfigDocTable.BEGIN_MARK.length, section.length - ConfigDocTable.END_MARK.length)
       .replace(/^\n+/, '')
       .replace(/\n+$/, '');
-    if (inner === table) return { ok: true, reason: undefined };
-    return { ok: false, reason: `配置表与配置面不一致：${ConfigDocTable.firstDiffOf(inner, table)}` };
+    if (inner === block.text) return { ok: true, reason: undefined };
+    return {
+      ok: false,
+      reason:
+        `配置表与配置面不一致（用户可写 ${String(block.publicCount)} + 派生 ${String(block.resolvedCount)}）：` +
+        ConfigDocTable.firstDiffOf(inner, block.text),
+    };
   }
 
   /**
-   * 重生成配置表并写回文档（行尾沿用文档现状，避免整篇 EOL 变更）。
+   * 重生成两段配置表并写回文档（行尾沿用文档现状，避免整篇 EOL 变更）。
    * @param root 项目根。
-   * @returns 写入的完整内容与字段数。
+   * @returns 写入的完整内容与两段/总字段数。
    * @throws 文档或生成区标记缺失时。
    */
-  public static generate(root: string): { readonly content: string; readonly fieldCount: number } {
+  public static generate(root: string): {
+    readonly content: string;
+    readonly fieldCount: number;
+    readonly publicCount: number;
+    readonly resolvedCount: number;
+  } {
     const docPath = join(resolve(root), ConfigDocTable.DOC_PATH);
     if (!existsSync(docPath)) throw new Error(`缺少 ${ConfigDocTable.DOC_PATH}`);
     const raw = readFileSync(docPath, 'utf8');
     const doc = raw.split('\r\n').join('\n');
-    const section = ConfigDocTable.sectionOf(doc);
+    const section = ConfigDocTable.findSection(doc);
     if (section === null) {
       throw new Error(`${ConfigDocTable.DOC_PATH} 缺少生成区标记；请先插入 BEGIN_MARK 与 END_MARK 两行`);
     }
-    const table = ConfigDocTable.renderTable(ConfigDocTable.extractFields(root));
-    const next = doc.replace(section, `${ConfigDocTable.BEGIN_MARK}\n${table}\n${ConfigDocTable.END_MARK}`);
+    const block = ConfigDocTable.renderBlock(root);
+    const next = doc.replace(section, `${ConfigDocTable.BEGIN_MARK}\n${block.text}\n${ConfigDocTable.END_MARK}`);
     const content = raw.includes('\r\n') ? next.split('\n').join('\r\n') : next;
     writeFileSync(docPath, content);
-    return { content, fieldCount: (table.match(/^\| `/gm) ?? []).length };
+    return {
+      content,
+      fieldCount: block.publicCount + block.resolvedCount,
+      publicCount: block.publicCount,
+      resolvedCount: block.resolvedCount,
+    };
   }
 
   /**
@@ -120,14 +187,18 @@ export class ConfigDocTable {
         console.error('  跑 npm run docs:config 重新生成；确属配置面变更请一并提交新表。');
         return 1;
       }
-      const table = ConfigDocTable.renderTable(ConfigDocTable.extractFields(root));
-      console.log(`[docs:config] OK —— 配置表与配置面一致（${String((table.match(/^\| `/gm) ?? []).length)} 个字段）`);
+      const block = ConfigDocTable.renderBlock(root);
+      console.log(
+        `[docs:config] OK —— 两段配置表与配置面一致（用户可写 ${String(block.publicCount)} + 派生 ${String(block.resolvedCount)} = ${String(block.publicCount + block.resolvedCount)} 个字段）`,
+      );
       return 0;
     }
     try {
       const written = ConfigDocTable.generate(root);
       const eol = written.content.includes('\r\n') ? 'CRLF' : 'LF';
-      console.log(`[docs:config] 已重生成配置表（${String(written.fieldCount)} 个字段，行尾 ${eol}）`);
+      console.log(
+        `[docs:config] 已重生成两段配置表（用户可写 ${String(written.publicCount)} + 派生 ${String(written.resolvedCount)} = ${String(written.fieldCount)} 个字段，行尾 ${eol}）`,
+      );
       return 0;
     } catch (error) {
       console.error(`[docs:config] 失败 —— ${error instanceof Error ? error.message : String(error)}`);
@@ -136,11 +207,39 @@ export class ConfigDocTable {
   }
 
   /**
+   * 取段落源配置。
+   * @param which 段标识。
+   * @returns 段源与说明。
+   */
+  private static sectionOfWhich(which: ConfigTableWhich): ConfigTableSection {
+    return which === 'resolved' ? ConfigDocTable.RESOLVED_SECTION : ConfigDocTable.PUBLIC_SECTION;
+  }
+
+  /**
+   * 渲染一段表格（标题含段语义与字段数，避免「这两张表是什么」靠读者猜）。
+   * @param rows 字段行。
+   * @param section 段配置。
+   * @returns 表格文本。
+   */
+  private static renderSection(rows: readonly ConfigFieldRow[], section: ConfigTableSection): string {
+    const lines = [
+      `**${section.label}（${String(rows.length)} 个；生成自 \`${section.source}\`，此表由脚本生成勿手改）。${section.semantics}：**`,
+      '',
+      '| 字段 | 必选 | 类型 |',
+      '| --- | --- | --- |',
+    ];
+    for (const row of rows) {
+      lines.push(`| \`${row.name}\` | ${row.optional ? '可选' : '必填'} | \`${row.type.replace(/\|/g, '\\|')}\` |`);
+    }
+    return lines.join('\n');
+  }
+
+  /**
    * 取文档中的生成区（含两行标记）。
    * @param doc 文档全文（已归一行尾）。
    * @returns 生成区文本；标记缺失或有交集时为 null。
    */
-  private static sectionOf(doc: string): string | null {
+  private static findSection(doc: string): string | null {
     const begin = doc.indexOf(ConfigDocTable.BEGIN_MARK);
     const end = doc.indexOf(ConfigDocTable.END_MARK);
     if (begin < 0 || end < 0 || end < begin) return null;
