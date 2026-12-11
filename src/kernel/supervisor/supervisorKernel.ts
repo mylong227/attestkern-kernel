@@ -6,6 +6,9 @@
  * - Recovery：**双向**（口径已按事实更正，2026-09-26 审计 F16）——`evaluate()` 在每次上报后
  *   按当前健康向量重算模式，**既能收紧也能放松**（放松要求「窗口内无失败」且**至少有样本**）；
  *   `attemptRecovery()` 是给调用方的**显式提前量**（只回升一级，同样要求全部工具健康）。
+ *   **失败样本有有效期**（`recoveryCooldownMs`，默认 5 分钟）：被 `intercept` 拒绝的调用不产生
+ *   新样本，没有过期机制时窗口会永久停在失败上（2026-12-11 CR P1-2）；过期后旧失败不再计入
+ *   模式判定，下一次调用成为探测，探测失败立刻刷新样本重新收紧。
  *   两种途径的每次转移都入审计哈希链。
  *
  *   > 原文写「Recovery：健康恢复后 `attemptRecovery()` 逐级回升」「评估只单向收紧」，与代码
@@ -43,6 +46,8 @@ const DEFAULT_LOCK = 5;
  * 任何工具）；危险工具累计 4 次失败后仍按失败率进 safe，连续失败仍按 `lockAfter` 进 locked。
  */
 const DEFAULT_MIN_SAMPLES = 4;
+/** 失败样本有效期（默认 5 分钟）：过期后旧失败不再计入模式，下一次调用成为探测。 */
+const DEFAULT_RECOVERY_COOLDOWN_MS = 300_000;
 /** 模式转移订阅者上限：避免长期运行进程重复订阅导致 listeners 无界增长。 */
 const MAX_LISTENERS = 64;
 
@@ -61,6 +66,10 @@ export class SupervisorKernel implements SupervisorPort {
   private readonly lockAfter: number;
   /** 失败率判定的最小样本数（默认 4）：样本不足时不做失败率判定。 */
   private readonly minSamples: number;
+  /** 失败样本有效期（毫秒；0 = 永不过期）。超过即视为「旧失败」，不再计入模式。 */
+  private readonly recoveryCooldownMs: number;
+  /** 判定时钟（默认 Date.now；测试注入）。 */
+  private readonly now: () => number;
   /** 危险工具名集合：safe/locked 模式下被 intercept 直接否决。 */
   private readonly hazardous: ReadonlySet<string>;
   /** 可选审计 sink：每次模式转移把前后模式与健康向量写入审计哈希链。 */
@@ -87,6 +96,8 @@ export class SupervisorKernel implements SupervisorPort {
     this.safeThreshold = options.safeThreshold ?? DEFAULT_SAFE;
     this.lockAfter = Math.max(1, options.lockAfterConsecutiveFailures ?? DEFAULT_LOCK);
     this.minSamples = Math.max(1, options.minSamples ?? DEFAULT_MIN_SAMPLES);
+    this.recoveryCooldownMs = Math.max(0, options.recoveryCooldownMs ?? DEFAULT_RECOVERY_COOLDOWN_MS);
+    this.now = options.now ?? ((): number => Date.now());
     this.hazardous = SupervisorKernel.toSet(options.hazardousTools);
     this.audit = options.audit;
     this.sessionId = options.sessionId;
@@ -101,7 +112,7 @@ export class SupervisorKernel implements SupervisorPort {
    * @returns 无返回值（重算若触发模式转移会在内部广播）。
    */
   public report(tool: string, outcome: 'success' | 'failure', error?: string): void {
-    const stat = this.stats.get(tool) ?? { window: [], consecutiveFailures: 0 };
+    const stat = this.stats.get(tool) ?? { window: [], consecutiveFailures: 0, lastFailureAt: 0 };
     const ok = outcome === 'success';
     stat.window.push(ok);
     if (stat.window.length > this.windowSize) {
@@ -111,6 +122,7 @@ export class SupervisorKernel implements SupervisorPort {
       stat.consecutiveFailures = 0;
     } else {
       stat.consecutiveFailures += 1;
+      stat.lastFailureAt = this.now();
       if (error !== undefined) {
         stat.lastError = error;
       }
@@ -161,6 +173,10 @@ export class SupervisorKernel implements SupervisorPort {
    * @returns 拒绝理由（即否决）；undefined 表示放行，交回后续门禁裁决。
    */
   public intercept(tool: string): string | undefined {
+    // 回收（2026-12-11 CR P1-2）：被拒调用不产生新样本，窗口会永久停在失败上。
+    // 每次拦截前先按「失败样本是否已过期」重算一次：过期 ⇒ 自动回升，本次调用成为探测；
+    // 探测失败会立刻 report 刷新样本并重新收紧（fail-closed 方向不变）。
+    this.evaluate();
     if (this.currentMode === 'locked') {
       if (this.hazardous.has(tool)) {
         return `监督内核(locked)：危险工具在锁定模式下零越权拒绝`;
@@ -205,6 +221,7 @@ export class SupervisorKernel implements SupervisorPort {
     }
     // 仅当全部工具失败率未越 safe 线、且无连续失败堆积时才允许回升一级（fail-closed 偏严）。
     for (const stat of this.stats.values()) {
+      if (this.isStale(stat)) continue;
       const total = stat.window.length;
       let successes = 0;
       for (const ok of stat.window) {
@@ -250,6 +267,8 @@ export class SupervisorKernel implements SupervisorPort {
   private computeMode(): SafeMode {
     let next: SafeMode = 'nominal';
     for (const [tool, stat] of this.stats) {
+      // 失败样本过期 ⇒ 该工具不再计入模式（旧失败已不能代表当前健康度）。
+      if (this.isStale(stat)) continue;
       const total = stat.window.length;
       let successes = 0;
       for (const ok of stat.window) {
@@ -275,6 +294,24 @@ export class SupervisorKernel implements SupervisorPort {
       }
     }
     return next;
+  }
+
+  /**
+   * 该工具的失败样本是否已过期（不可再作为当前健康度的证据）。
+   *
+   * 过期条件：配置了有效期（`recoveryCooldownMs > 0`）、该工具失败过（`lastFailureAt > 0`），
+   * 且最近一次失败距今已超过有效期。过期后模式判定跳过它，使 `safe/locked` 的**永久自锁**
+   * 变成「冷却后可探测」——探测失败会刷新 `lastFailureAt` 并立刻重新收紧。
+   *
+   * @param stat 单工具统计。
+   * @returns 失败样本已过期时为 true。
+   */
+  private isStale(stat: ToolStat): boolean {
+    return (
+      this.recoveryCooldownMs > 0 &&
+      stat.lastFailureAt > 0 &&
+      this.now() - stat.lastFailureAt > this.recoveryCooldownMs
+    );
   }
 
   /**

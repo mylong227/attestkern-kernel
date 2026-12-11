@@ -18,6 +18,18 @@ export interface SupervisorOptions {
   readonly minSamples?: number;
   /** 危险工具名（进入 safe/locked 后一律拒绝）。可传数组或集合。 */
   readonly hazardousTools?: ReadonlySet<string> | ReadonlyArray<string>;
+  /**
+   * 失败样本的**有效期**（毫秒，默认 300000 = 5 分钟，0 = 不过期）。
+   *
+   * 为什么需要过期：进入 safe/locked 后危险工具被 `intercept` 直接拒绝，被拒调用**不产生
+   * 新样本**，窗口会永远停在失败上——没有过期机制时一次长构建超时就能把进程永久锁死
+   * `safe/locked`（2026-12-11 CR P1-2 实测：4 次 shell 失败后所有写类工具永久被拒）。
+   * 过期后该工具的旧失败不再计入模式判定，下一次调用即成为一次**探测**；探测失败会立刻
+   * 刷新样本并重新收紧（fail-closed 方向不变）。
+   */
+  readonly recoveryCooldownMs?: number;
+  /** 判定时钟（默认 `Date.now`；测试注入以获得确定性）。 */
+  readonly now?: () => number;
   /** 审计 sink（可选）：模式切换时把健康快照写入哈希链。 */
   readonly audit?: AuditSinkLike;
   /** 会话标识（写入审计 detail 用）。 */
