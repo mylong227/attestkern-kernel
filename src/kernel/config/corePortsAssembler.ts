@@ -26,6 +26,7 @@ import { AutonomyCalibrator } from '../security/autonomyCalibrator.ts';
 import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
 import { configBuilder } from './configBuilder.ts';
 import type { CorePortsAssembly } from "./corePortsAssembler/corePortsAssembly.ts";
+import type { SandboxProbeInput } from "./corePortsAssembler/sandboxProbeInput.ts";
 import { ENV,KernelEnv } from './kernelEnv.ts';
 
 /** 原 `CorePorts` 声明已搬入 `ports/config/corePorts.ts`（G25 收尾，契约归 ports）；此处桶再导出保持公共 API 面不变。 */
@@ -152,22 +153,24 @@ export class CorePortsAssembler {
    * 不放行；非 strict 落回 PolicySandbox（危险命令黑名单），并以 warn **明说**这不是隔离
    * （SandboxManager 2026-10-18 审查结论：假隔离比黑名单更糟，故不假称）。
    * @param workspaceRoot 工作区根（Landlock 探测需要）。
+   * @param probe 探测注入（缺省全走真实探测；测试用确定性输入覆盖「有/无隔离」两种机器）。
    * @returns 探测到的沙箱端口。
    */
-  public static probeDefaultSandbox(workspaceRoot: string): SandboxPort {
-    const platform = process.platform;
+  public static probeDefaultSandbox(workspaceRoot: string, probe: SandboxProbeInput = {}): SandboxPort {
+    const platform = probe.platform ?? process.platform;
     if (platform === 'linux') {
-      const report = new LinuxLandlockSandbox(workspaceRoot).probe();
-      if (report.available) {
-        log.info('sandbox.default.landlock', { abi: report.landlockAbi });
-        return new LinuxLandlockSandbox(workspaceRoot);
+      const landlock = new LinuxLandlockSandbox(workspaceRoot);
+      const available = probe.landlockAvailable ?? landlock.probe().available;
+      if (available) {
+        log.info('sandbox.default.landlock', {});
+        return landlock;
       }
     }
     if (platform === 'win32') {
-      const table = SandboxCapabilityTable.describe(workspaceRoot).find(
-        (entry) => entry.profile === 'windows-native',
-      );
-      if (table?.real === true) {
+      const available =
+        probe.windowsNativeAvailable ??
+        SandboxCapabilityTable.describe(workspaceRoot).find((entry) => entry.profile === 'windows-native')?.real === true;
+      if (available) {
         log.info('sandbox.default.windows_native', {});
         return new WindowsNativeSandbox(workspaceRoot);
       }
@@ -176,7 +179,7 @@ export class CorePortsAssembler {
     // 零配置拿不到 OS 级隔离。与 landlock / windows-native 同口径：可用即用。
     if (platform === 'darwin') {
       const seatbelt = new MacOsSeatbeltSandbox(workspaceRoot);
-      if (seatbelt.isAvailable()) {
+      if (probe.seatbeltAvailable ?? seatbelt.isAvailable()) {
         log.info('sandbox.default.seatbelt', {});
         return seatbelt;
       }
