@@ -61,16 +61,23 @@ describe('TimeHorizonMeter', () => {
     expect(report.overall.samples).toBe(2);
   });
 
-  it('首个未达标时长不计入能力窗口；从未达标返回零', () => {
+  it('首个未达标时长不计入能力窗口；从未达标返回 undefined（0 分钟是合法读数，不冒用）', () => {
     const report = TimeHorizonMeter.measure([sample('a', 10, true), sample('b', 20, false), sample('c', 30, false)]);
     expect(report.overall).toEqual({ samples: 3, p50: 20, p80: 10 });
-    expect(TimeHorizonMeter.measure([sample('none', 10, false)]).overall).toEqual({ samples: 1, p50: 0, p80: 0 });
+    // 从未达标：没有可用时间窗 ⇒ undefined，而不是伪造 0 分钟。
+    expect(TimeHorizonMeter.measure([sample('none', 10, false)]).overall).toEqual({
+      samples: 1,
+      p50: undefined,
+      p80: undefined,
+    });
   });
 
   it('同一时长先合并，排列不影响结果', () => {
     const entries = [sample('fail', 10, false), sample('pass', 10, true), sample('long', 20, true)];
     expect(TimeHorizonMeter.measure(entries)).toEqual(TimeHorizonMeter.measure([...entries].reverse()));
-    expect(TimeHorizonMeter.measure(entries).overall).toEqual({ samples: 3, p50: 20, p80: 0 });
+    // p50：10 分钟处 0.5 ≥ 0.5 达标，20 分钟处 0.667 ≥ 0.5 ⇒ 上界 20。
+    // p80：10 分钟处 0.5 < 0.8 即跌破，从未达标 ⇒ undefined。
+    expect(TimeHorizonMeter.measure(entries).overall).toEqual({ samples: 3, p50: 20, p80: undefined });
   });
 
   it('同输入两次统计逐字段一致（确定性）', () => {

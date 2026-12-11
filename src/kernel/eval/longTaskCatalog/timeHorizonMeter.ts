@@ -40,12 +40,16 @@ export class TimeHorizonMeter {
   }
 
   /**
-   * 同时长样本合并后累计成功率，返回首次跌破前的最后达标时长；从未达标则为 0。
+   * 同时长样本合并后累计成功率，返回首次跌破前的最后达标时长。
+   *
+   * **从未达标返回 `undefined`**（不是 0）：0 分钟是合法的「瞬时任务」读数，把它与
+   * 「没有任何时长达到该成功率」混同，会让报告把 L3 这类整体低成功率的档位读成
+   * 「时间窗 = 0 分钟」，与真实含义（该档位不存在可用时间窗）相反。
    */
   private static threshold(
     labeled: readonly { minutes: number; success: boolean }[],
     ratio: number,
-  ): number {
+  ): number | undefined {
     const buckets = new Map<number, { count: number; successes: number }>();
     for (const entry of labeled) {
       const bucket = buckets.get(entry.minutes) ?? { count: 0, successes: 0 };
@@ -53,7 +57,7 @@ export class TimeHorizonMeter {
       bucket.successes += Number(entry.success);
       buckets.set(entry.minutes, bucket);
     }
-    let successes = 0; let count = 0; let boundary = 0;
+    let successes = 0; let count = 0; let boundary: number | undefined;
     for (const [minutes, bucket] of buckets) {
       successes += bucket.successes;
       count += bucket.count;
