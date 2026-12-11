@@ -34,11 +34,23 @@ export class NativeWindowsCheck {
     finally { if (existsSync(outside)) rmSync(outside); }
     const environment = NativeWindowsCheck.cli(root, 'console.log(process.env.ATTESTKERN_NATIVE_SECRET_CANARY === undefined ? "ENV_OK" : "LEAK")');
     assert.equal(environment.status, 0, environment.stderr + environment.stdout);assert.match(environment.stdout, /ENV_OK/u);
-    const late = join(root, 'late.txt');
-    const child = 'console.log("CHILD_READY");setTimeout(()=>require("node:fs").writeFileSync(' + JSON.stringify(late) + ',"bad"),2500);setInterval(()=>{},1000)';
-    const tree = NativeWindowsCheck.cli(root, 'require("node:child_process").spawn(process.execPath,["-e",' + JSON.stringify(child) + '],{stdio:"inherit"});setInterval(()=>{},1000)', 1200);
-    assert.equal(tree.status, 124, tree.stderr + tree.stdout);assert.match(tree.stdout, /CHILD_READY/u);
-    await delay(1800);assert.equal(existsSync(late), false, 'descendant survived timeout');
+    // 进程树隔离：超时必须杀掉**孙进程**，且孙进程经继承 stdio 的输出要被捕获。
+    // 时序口径（防冷启动假红）：旧实现只给 1200ms，孙进程 Node 冷启动在负载下可能超过它，
+    // 于是「打印 CHILD_READY」与「沙箱超时」竞速，偶发假红。这里把超时抬到 6000ms 覆盖
+    // 冷启动，并让晚写落在 `timeout + 5000`ms——超时后必有 5 秒余量，再等 6000ms 复核，
+    // 「超时后 late 不存在」是确定性判据，不依赖启动抖动。
+    const timeoutMs = 6000;
+    const lateDelayMs = timeoutMs + 5000;
+    const started = join(root, 'descendant-started.txt');
+    const late = join(root, 'descendant-late.txt');
+    const child = 'require("node:fs").writeFileSync(' + JSON.stringify(started) + ',"started");'
+      + 'console.log("CHILD_READY");'
+      + 'setTimeout(()=>require("node:fs").writeFileSync(' + JSON.stringify(late) + ',"bad"),' + String(lateDelayMs) + ');setInterval(()=>{},1000)';
+    const tree = NativeWindowsCheck.cli(root, 'require("node:child_process").spawn(process.execPath,["-e",' + JSON.stringify(child) + '],{stdio:"inherit"});setInterval(()=>{},1000)', timeoutMs);
+    assert.equal(tree.status, 124, tree.stderr + tree.stdout);
+    assert.equal(existsSync(started), true, 'descendant never started: ' + tree.stderr + tree.stdout);
+    assert.match(tree.stdout, /CHILD_READY/u);
+    await delay(6000);assert.equal(existsSync(late), false, 'descendant survived timeout');
     const flood = NativeWindowsCheck.cli(root, 'process.stdout.write("x".repeat(2*1024*1024))');
     assert.equal(flood.status, 125, flood.stderr);assert.ok(flood.stdout.length <= 1024 * 1024);
   }
