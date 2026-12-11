@@ -54,3 +54,25 @@ test('ConfigSections：端口引用原样透传（不复制/不包装）', () =>
   const security = ConfigSections.of(config, 'security');
   assert.equal(security.sandbox, config.sandbox);
 });
+
+test('ConfigSections：每个分区内字段不重复（「同一事实两份登记」的机检）', () => {
+  // 重复键运行时因对象赋值幂等而无害，但它是「第二份手写」的典型信号，
+  // 且会让分区视图的键序与「白名单」直觉不一致。此处钉住零重复。
+  for (const [section, keys] of Object.entries(CONFIG_SECTION_KEYS) as [string, readonly string[]][]) {
+    const duplicated = keys.filter((key, index) => keys.indexOf(key) !== index);
+    assert.deepEqual([...new Set(duplicated)], [], `分区 ${section} 存在重复字段：${duplicated.join(', ')}`);
+  }
+});
+
+test('ConfigSections：字段只归属一个分区（跨分区重复同样拒绝）', () => {
+  const owner = new Map<string, string>();
+  const duplicates: string[] = [];
+  for (const [section, keys] of Object.entries(CONFIG_SECTION_KEYS) as [string, readonly string[]][]) {
+    for (const key of keys) {
+      const previous = owner.get(key);
+      if (previous !== undefined) duplicates.push(`${key}（${previous} / ${section}）`);
+      else owner.set(key, section);
+    }
+  }
+  assert.deepEqual(duplicates, [], `字段跨分区重复登记：${duplicates.join(', ')}`);
+});

@@ -40,7 +40,6 @@ export const CONFIG_SECTION_KEYS = {
     'promptInjectionGuardThresholds',
     'selfVerify',
     'semanticRecall',
-    'contextPolicy',
     'compactionMaxTokens',
   ],
   security: [
@@ -59,8 +58,6 @@ export const CONFIG_SECTION_KEYS = {
     'sandbox',
     'elevatedSandbox',
     'rbac',
-    'capflow',
-    'capflowAssessor',
     'ctaStepUp',
     'ctaMode',
   ],
@@ -69,7 +66,6 @@ export const CONFIG_SECTION_KEYS = {
     'scratchpad',
     'memoryExtractor',
     'retrieval',
-    'repoMapContext',
   ],
   platform: [
     'pluginStack',
@@ -79,8 +75,6 @@ export const CONFIG_SECTION_KEYS = {
     'mcpTasks',
     'mcpCta',
     'fragments',
-    'calibratedApproval',
-    'skillRegistry',
     'mediaStack',
   ],
 } as const satisfies Record<string, readonly (keyof ResolvedConfig)[]>;
