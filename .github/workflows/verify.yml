@@ -1,8 +1,11 @@
 name: verify
 
 # 唯一门禁：与 `npm run verify` 同一条命令，本地绿 = CI 绿（不含平台特有事）。
-# 两个平台都跑，是因为内核面向「任意 Node 进程」：路径 / 符号链接 / 行尾差异
-# 必须在这里暴露，而不是等下游装包时才发现。
+# 三个平台都跑，是因为内核面向「任意 Node 进程」：路径 / 符号链接 / 行尾差异
+# 必须在这里暴露，而不是等下游装包时才发现。macos-latest 同时把 macOS seatbelt
+# 后端纳入真机覆盖（此前只有 Linux/Windows 两条 runner，seatbelt 分支零 CI 覆盖）。
+# 平台专属步骤一律用 `if: runner.os == '<平台>'` 精确收窄（见下方各步注释）；
+# 没有「在某个平台整段跳过 verify」的例外——verify 本体三平台全量执行。
 on:
   push:
     branches: [master]
@@ -22,7 +25,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # linux = bwrap/unshare/容器；windows = 原生写隔离；macos = seatbelt。
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     # 45 分钟：windows runner 负载波动下完整链（npm ci + rust 构建 + 955 文件 coverage +
     # stress + surface + 冒烟）实测可顶到 30 分钟上限（48337200277 在最后一个冒烟步骤被砍，
@@ -43,6 +47,8 @@ jobs:
         run: npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org
       - name: 依赖签名完整性（signatures）
         run: npm audit signatures --registry=https://registry.npmjs.org
+      # 容器评分参考解自检依赖 Linux 容器运行时：macOS runner 无 Docker daemon
+      # （也无法起嵌套容器）⇒ 仅 Linux 执行；verify 本体不受影响，三平台照常全量跑。
       - name: 容器评分参考解自检（无模型费用）
         if: runner.os == 'Linux'
         env:
@@ -61,7 +67,13 @@ jobs:
           cargo clippy --locked --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
           cargo test --locked --manifest-path rust/Cargo.toml --workspace
       - run: npm run native:check
-      # 全量 verify 跑在两个平台。不做 --shard 分片：覆盖率阈值对全量 map 求值，
+      # 原生-TS 工具对等矩阵（R9）：脚本按 package.json 定义**自带** `npm run build`
+      # （先把 dist 构建出来再逐工具对拍），故无需额外构建步骤；已声明对等的工具出现
+      # 行为漂移即红（未放行的工具只显式列缺口，不 enforce）。三平台均可行：native:build
+      # 在 win32/darwin/linux 分别产出 .dll/.dylib/.so。
+      - name: 原生-TS 工具对等矩阵（native:parity）
+        run: npm run native:parity
+      # 全量 verify 跑在三个平台。不做 --shard 分片：覆盖率阈值对全量 map 求值，
       # 单片只跑 1/N 测试会按 0% 计其余文件而必红；且分片后 Windows 会丢掉整套测试执行。
       - name: verify（全量）
         shell: bash
@@ -72,6 +84,8 @@ jobs:
           echo "verify (${{ matrix.os }}): $((end - start))s" >> "$GITHUB_STEP_SUMMARY"
       - name: 冷 import 预算断言（B1：dist 产物 ≤4000ms，只拦数量级退化）
         run: node scripts/bench/coldImport.ts --check 4000
+      # Windows 原生写隔离（受限令牌）只有 win32 有对应内核原语；macOS/Linux 各自走
+      # seatbelt / landlock 分支（Linux 容器 canary 见下一步）。
       - name: Windows 原生写隔离 canary
         if: runner.os == 'Windows'
         env:
@@ -80,6 +94,8 @@ jobs:
         run: node scripts/sandboxCanary.ts --real --windows-native
       - name: 行为基准（fixture 完整性 + 参考解自检）
         run: npm run bench:behavior
+      # 真实容器逃逸探针同样要求 Linux 容器运行时（macOS 无 Docker daemon；
+      # macOS 的 seatbelt 是进程级策略，不是容器，不适用该探针）。
       - name: 沙箱 canary（真实容器，ubuntu）
         if: runner.os == 'Linux'
         run: ATTESTKERN_SANDBOX_CANARY_REQUIRED=1 node scripts/sandboxCanary.ts --real
