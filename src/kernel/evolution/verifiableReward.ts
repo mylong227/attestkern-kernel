@@ -9,7 +9,7 @@
  * @maturity L1 — 可验证奖励结构在；势函数覆盖率未知（T5 待体检）
  * @maturityEvidence tests/unit/rlvr.test.ts
  */
-import { unlinkSync,writeFileSync } from 'node:fs';
+import { unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Candidate } from '../../contracts/ports/runtime/evolution.ts';

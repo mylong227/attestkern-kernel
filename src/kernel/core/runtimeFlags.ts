@@ -1,4 +1,4 @@
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import {
 EnforcementModeResolver,
 type EnforcementMode,

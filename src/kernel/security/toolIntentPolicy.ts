@@ -3,7 +3,7 @@ ToolIntentKind,
 ToolIntentRisk,
 } from '../../contracts/ports/security/toolIntent.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { log } from '../util/logger.ts';
 import type { ToolIntent } from "./toolIntentPolicy/toolIntent.ts";
 

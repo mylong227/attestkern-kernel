@@ -1,4 +1,4 @@
-import type { McpResourceContent,McpResourceDescriptor,McpResourceTemplate } from "../mcpProtocolTypes.ts";
+import type { McpResourceContent, McpResourceDescriptor, McpResourceTemplate } from "../mcpProtocolTypes.ts";
 
 /**
  * @beta

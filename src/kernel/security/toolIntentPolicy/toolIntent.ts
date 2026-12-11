@@ -1,4 +1,4 @@
-import type { ToolIntentKind,ToolIntentRisk } from "../../../contracts/ports/security/toolIntent.ts";
+import type { ToolIntentKind, ToolIntentRisk } from "../../../contracts/ports/security/toolIntent.ts";
 
 /** 一次工具的意图判定。 */
 export interface ToolIntent {

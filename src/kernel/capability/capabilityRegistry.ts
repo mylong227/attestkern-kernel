@@ -31,7 +31,7 @@ CapabilityRegistryPort,
 CapabilitySchemaRegistryPort,
 GovernancePatch,
 } from '../../contracts/ports/capability.ts';
-import { ISOLATION_LEVEL_ORDER,TRUST_TIER_ORDER } from '../../contracts/ports/capability.ts';
+import { ISOLATION_LEVEL_ORDER, TRUST_TIER_ORDER } from '../../contracts/ports/capability.ts';
 import type { PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
 import type { MoireMeta } from '../../contracts/ports/skill/moireMeta.ts';
 import type { MoireOptions } from '../../contracts/ports/skill/moireOptions.ts';

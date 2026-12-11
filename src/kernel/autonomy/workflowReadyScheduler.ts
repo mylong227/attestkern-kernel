@@ -13,7 +13,7 @@ import { WorkflowGuard } from './workflowGuard.ts';
 import { WorkflowPriority } from './workflowPriority.ts';
 import type { ReadyVerdict } from "./workflowReadyScheduler/readyVerdict.ts";
 import { WorkflowStepStatuses } from './workflowStepStatuses.ts';
-import type { WorkflowStep,WorkflowStepResult } from './workflowTypes.ts';
+import type { WorkflowStep, WorkflowStepResult } from './workflowTypes.ts';
 export type { ReadySchedulerHooks } from "./workflowReadyScheduler/readySchedulerHooks.ts";
 export type { ReadyVerdict } from "./workflowReadyScheduler/readyVerdict.ts";
 

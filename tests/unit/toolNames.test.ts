@@ -1,6 +1,5 @@
 // 工具名单一来源判据（M23 断线清偿：toolNames.ts 头注承诺的本文件此前不存在——
 // 「单一来源」长期零回归保护，消费侧 9 处字面量漂移正是它本该拦的）。
-//
 // 三条断言：
 //  A. 已注册 ⊆ 本表：ConfigFactory.build 默认路径（即 ConfigToolRegistry.defaultTools 全条件
 //     分支的恒开子集）注册出的每个工具名都取自 TOOL_NAMES 值；

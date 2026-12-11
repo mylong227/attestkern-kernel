@@ -5,7 +5,7 @@
  * 以保持普通请求与订阅共用单调序列。transport 与每请求 `_meta` 构造器由构造注入。
  */
 import type { McpSubscriptionFilter } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import type { RpcMessage,RpcNotification,RpcResponse,Transport } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage, RpcNotification, RpcResponse, Transport } from '../../kernel/protocolsSupport.ts';
 import { jsonRpc } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { McpStatelessRequestMeta } from './mcpStatelessRequestMeta.ts';

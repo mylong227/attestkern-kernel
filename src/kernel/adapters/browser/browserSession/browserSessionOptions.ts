@@ -1,6 +1,6 @@
 import type { SsrfOptions } from "../../../../contracts/ports/security/ssrfOptions.ts";
 import { CdpClient } from "../cdpClient.ts";
-import type { ChromeLocatorOptions,ChromeLookup } from "../chromeLocator.ts";
+import type { ChromeLocatorOptions, ChromeLookup } from "../chromeLocator.ts";
 import type { ChromeProcessOptions } from "../chromeProcess.ts";
 import type { ChromeProcessLike } from "./chromeProcessLike.ts";
 

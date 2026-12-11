@@ -4,7 +4,7 @@
  * 只做**纯协议**：生成 verifier/challenge/state、拼授权 URL、解析回调。
  * 浏览器打开与本地回调服务器仍由后续 `mcp auth` 命令接线；本类不触网、不落盘。
  */
-import { createHash,randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { PkcePair } from "./mcpOAuthPkce/pkcePair.ts";
 import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
 export type { AuthorizationUrlOptions } from "./mcpOAuthPkce/authorizationUrlOptions.ts";

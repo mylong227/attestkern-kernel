@@ -1,4 +1,4 @@
-import { ENV,KernelEnv } from '../../kernel/protocolsSupport.ts';
+import { ENV, KernelEnv } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import type { McpProtocolChoice } from "./mcpProtocolNegotiator/mcpProtocolChoice.ts";

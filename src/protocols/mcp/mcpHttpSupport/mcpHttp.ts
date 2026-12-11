@@ -1,4 +1,4 @@
-import type { IncomingMessage,Server } from "node:http";
+import type { IncomingMessage, Server } from "node:http";
 import type { RpcRequest } from "../../../contracts/ports/server/rpcRequest.ts";
 import type { RpcMessage } from "../../../kernel/protocolsSupport.ts";
 import { ServerAuthGuard } from "../../../kernel/protocolsSupport.ts";

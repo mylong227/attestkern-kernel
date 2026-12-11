@@ -27,8 +27,8 @@
  * 混进 `BrowserSession` 会让那个类既管 CDP 又管进程，也更容易漏掉清理路径
  * ——「泄漏一个浏览器进程」是这类功能最典型的线上事故。
  */
-import { execFileSync,spawn } from 'node:child_process';
-import { existsSync,readFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KernelEnv } from '../../config/kernelEnv.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';

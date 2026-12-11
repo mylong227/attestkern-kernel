@@ -1,5 +1,5 @@
 import type { AgentIdentityPort } from "../../../contracts/ports/runtime/agentIdentity.ts";
-import type { DelegationRevocationPort,DelegationTrustStore } from "../../../contracts/ports/runtime/delegation.ts";
+import type { DelegationRevocationPort, DelegationTrustStore } from "../../../contracts/ports/runtime/delegation.ts";
 
 /** 子令牌衰减输入。 */
 export interface AttenuateDelegationInput {

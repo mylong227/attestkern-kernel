@@ -1,8 +1,8 @@
-import { copyFileSync,existsSync,mkdirSync,readdirSync,rmSync,writeFileSync } from 'node:fs';
-import { dirname,isAbsolute,join } from 'node:path';
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { BUNDLED_PLUGINS } from './bundledRegistry.ts';
-import { Manifest,type PluginDescriptor,type PluginManifest } from './manifest.ts';
+import { Manifest, type PluginDescriptor, type PluginManifest } from './manifest.ts';
 import type { PluginRegistryOptions } from "./pluginRegistry/pluginRegistryOptions.ts";
 import { PluginSignature } from './pluginSignature.ts';
 import {
@@ -238,12 +238,3 @@ export class PluginRegistry {
     }
   }
 }
-
-/**
- * 递归复制目录。
- *
- * 不用 node:fs 的 cpSync：它在 Windows 上走 `\\?\` 扩展长度前缀，
- * 遇到含非 ASCII 字符的临时目录会抛 EIO "Access is denied"（本机实测），
- * 且与是否预建目标目录无关。此处以 readdir + copyFileSync 自行递归。
- * copyFileSync 对符号链接取内容复制，插件分发场景等价于普通文件。
- */

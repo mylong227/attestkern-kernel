@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { delimiter,isAbsolute,join } from 'node:path';
+import { delimiter, isAbsolute, join } from 'node:path';
 import type { PathBinaryResolverOptions } from "./pathBinaryResolver/pathBinaryResolverOptions.ts";
 export type { PathBinaryResolverOptions } from "./pathBinaryResolver/pathBinaryResolverOptions.ts";
 

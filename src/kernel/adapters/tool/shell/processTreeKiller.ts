@@ -17,7 +17,7 @@
  */
 
 import type { ChildProcess } from 'node:child_process';
-import { execFileSync,spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { log } from '../../../util/logger.ts';
 import type { ProcessTreeKillerOptions } from "./processTreeKiller/processTreeKillerOptions.ts";
 export type { ProcessTreeKillerOptions } from "./processTreeKiller/processTreeKillerOptions.ts";

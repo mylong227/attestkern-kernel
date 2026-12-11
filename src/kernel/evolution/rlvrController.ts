@@ -35,10 +35,10 @@ import { PromotionAdmission } from './promotionAdmission.ts';
 import type {
 CoverageMeter
 } from './rewardCoverageMeter.ts';
-import { COVERAGE_THRESHOLD,RewardCoverageMeter } from './rewardCoverageMeter.ts';
+import { COVERAGE_THRESHOLD, RewardCoverageMeter } from './rewardCoverageMeter.ts';
 import type { RlvrEvolutionOptions } from "./rlvrController/rlvrEvolutionOptions.ts";
-import type { CodeCandidate,ReplayBuffer,RlvrSampleContext,RlvrSampler } from './rlvrLoop.ts';
-import { InMemoryReplayBuffer,RlvrLoop } from './rlvrLoop.ts';
+import type { CodeCandidate, ReplayBuffer, RlvrSampleContext, RlvrSampler } from './rlvrLoop.ts';
+import { InMemoryReplayBuffer, RlvrLoop } from './rlvrLoop.ts';
 import { TwistDiscoveryEngine } from './twistDiscoveryEngine.ts';
 import { VerifiableReward } from './verifiableReward.ts';
 

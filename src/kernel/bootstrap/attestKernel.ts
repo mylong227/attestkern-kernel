@@ -29,7 +29,7 @@ import type {
   AttestKernelReceiptsHandle,
   AttestKernelWorkbenchHandle,
 } from './attestKernelTypes.ts';
-import type { AgentResult,ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
+import type { AgentResult, ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
 import type { Agent } from '../core/agent.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate.ts';
 import { AatExporter } from '../receipts/aatExporter.ts';

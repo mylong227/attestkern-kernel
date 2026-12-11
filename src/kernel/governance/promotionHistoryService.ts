@@ -25,7 +25,7 @@
  * @maturity L1 — 逐行独立重算（篡改/断链/删行三类可检出）+ 快照锚点列表 判据钉死
  * @maturityEvidence tests/unit/promotionHistoryService.test.ts
  */
-import type { PromotionLedgerEntry,PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
+import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
 import { HashChain } from '../util/hashChain.ts';
 import type { PromotionHistoryRow } from "./promotionHistoryService/promotionHistoryRow.ts";
 export type { PromotionHistoryRow } from "./promotionHistoryService/promotionHistoryRow.ts";

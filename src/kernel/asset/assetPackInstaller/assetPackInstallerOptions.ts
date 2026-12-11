@@ -4,7 +4,7 @@ import type { CapabilitySchemaRegistryPort } from "../../../contracts/ports/capa
 import { type IsolationLevel } from "../../../contracts/ports/capability/isolationLevel.ts";
 import { type TrustTier } from "../../../contracts/ports/capability/trustTier.ts";
 import type { PromotionLedgerPort } from "../../../contracts/ports/runtime/evolution/promotionLedger.ts";
-import type { IsolationPayload,IsolationPort } from "../../../contracts/ports/runtime/isolation.ts";
+import type { IsolationPayload, IsolationPort } from "../../../contracts/ports/runtime/isolation.ts";
 import { type PublisherTrust } from "../assetPackCodec.ts";
 
 /** 装配项。 */

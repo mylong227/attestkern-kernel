@@ -1,4 +1,4 @@
-import type { McpClientCapabilities,McpServerInfo } from "../../../contracts/ports/mcp/mcpProtocolTypes.ts";
+import type { McpClientCapabilities, McpServerInfo } from "../../../contracts/ports/mcp/mcpProtocolTypes.ts";
 import { type McpTraceCarrier } from "../mcpTraceContext.ts";
 
 /** 解析后的请求上下文。 */

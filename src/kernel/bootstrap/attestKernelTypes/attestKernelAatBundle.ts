@@ -1,4 +1,4 @@
-import type { AatRecord,AatVerdict } from "../../../contracts/ports/receipts/aat.ts";
+import type { AatRecord, AatVerdict } from "../../../contracts/ports/receipts/aat.ts";
 
 /** AAT 导出结果（单会话离线审计证据）。 */
 export interface AttestKernelAatBundle {

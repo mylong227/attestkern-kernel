@@ -1,5 +1,5 @@
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
-import type { DisclosedEvent,DisclosurePack,DisclosurePackProblem,DisclosurePackSession,DisclosurePackVerdict,SignedDisclosurePack } from "../../../contracts/ports/receipts/disclosurePack.ts";
+import type { DisclosedEvent, DisclosurePack, DisclosurePackProblem, DisclosurePackSession, DisclosurePackVerdict, SignedDisclosurePack } from "../../../contracts/ports/receipts/disclosurePack.ts";
 import { Shape } from "../../util/shapeGuard.ts";
 import type { TrustStore } from "../auditPack.ts";
 import { AuditPacks } from "../auditPack.ts";
@@ -8,7 +8,7 @@ import type { VerifyDisclosurePackOptions } from "../disclosurePack/verifyDisclo
 import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { EventMerkle } from "../eventMerkle.ts";
 import { ExecutionCertificates } from "../executionCertificate.ts";
-import { ReceiptChain,type ReceiptSigner } from "../receiptChain.ts";
+import { ReceiptChain, type ReceiptSigner } from "../receiptChain.ts";
 import { SelectiveReceiptProofs } from "../selectiveReceiptProofs.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 

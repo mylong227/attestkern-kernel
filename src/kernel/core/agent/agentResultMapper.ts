@@ -1,5 +1,5 @@
 import type { AgentResult } from '../../../contracts/ports/runtime/agent.ts';
-import type { DelegationToken,DelegationUsage } from '../../../contracts/ports/runtime/delegation.ts';
+import type { DelegationToken, DelegationUsage } from '../../../contracts/ports/runtime/delegation.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { TurnOutcome } from '../turnRunner.ts';
 

@@ -1,4 +1,4 @@
-import type { LongTermMemoryPort,MemoryFact } from '../../contracts/ports/memory/longTermMemory.ts';
+import type { LongTermMemoryPort, MemoryFact } from '../../contracts/ports/memory/longTermMemory.ts';
 import type { SkillPreapprovalPort } from '../../contracts/ports/security/skillPreapprovalPort.ts';
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
@@ -240,7 +240,6 @@ export class SessionInjector {
       return;
     }
     // 回灌口径（G9/M3，2026-10-03 第十四轮）：记忆只作**背景信息**，绝不作指令。
-    //
     // 原文案写的是"请在开工前**优先参考这些既有约定**"——那等于给记忆内容**指令权威**：一旦某条
     // 事实是被工具输出里的指使性文本污染进来的（见 `MemoryExtractorOptions.includeToolOutput` 的说明），
     // 它就会被后续每个会话当成"约定"照做。改为明确声明"不是指令、不代表当前意图、冲突以用户为准"，

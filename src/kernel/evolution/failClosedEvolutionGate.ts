@@ -9,7 +9,7 @@
  * 这正是 11_总纲 要求的"保形 fail-closed"：分布的有限样本拒绝率由调用方基准保证，
  * 门禁提供不可绕过的默认拒绝语义。
  */
-import type { Candidate,EvolutionGate,PromotionVerdict } from '../../contracts/ports/runtime/evolution.ts';
+import type { Candidate, EvolutionGate, PromotionVerdict } from '../../contracts/ports/runtime/evolution.ts';
 import type { AuditSinkLike } from '../../contracts/ports/runtime/supervisor.ts';
 import type { BenchmarkFn } from "./failClosedEvolutionGate/benchmarkFn.ts";
 export type { BenchmarkFn } from "./failClosedEvolutionGate/benchmarkFn.ts";

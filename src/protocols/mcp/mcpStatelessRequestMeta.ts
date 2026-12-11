@@ -8,7 +8,7 @@ import type { McpClientCapabilities } from '../../contracts/ports/mcp/mcpProtoco
 import { Logger } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { McpStatelessMetaOptions } from "./mcpStatelessRequestMeta/mcpStatelessMetaOptions.ts";
-import { McpTraceContext,type McpTraceCarrier } from './mcpTraceContext.ts';
+import { McpTraceContext, type McpTraceCarrier } from './mcpTraceContext.ts';
 export type { McpStatelessMetaOptions } from "./mcpStatelessRequestMeta/mcpStatelessMetaOptions.ts";
 
 /**

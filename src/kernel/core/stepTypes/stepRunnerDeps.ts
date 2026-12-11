@@ -15,7 +15,7 @@ import type { ToolResourceGatePort } from "../../../contracts/ports/runtime/tool
 import type { CalibrationFeed } from "../../../contracts/ports/security/calibrationFeed.ts";
 import type { CapFlowPort } from "../../../contracts/ports/security/capflow.ts";
 import type { ConformalEvidenceSource } from "../../../contracts/ports/security/conformalEvidence.ts";
-import type { CtaMode,StepUpPort } from "../../../contracts/ports/security/contextTaint.ts";
+import type { CtaMode, StepUpPort } from "../../../contracts/ports/security/contextTaint.ts";
 import type { ToolPort } from "../../../contracts/ports/tool/tool.ts";
 import type { ToolDiscoveryPort } from "../../../contracts/ports/tool/toolDiscoveryPort.ts";
 import type { ToolHookRunnerPort } from "../../../contracts/ports/tool/toolHookRunnerPort.ts";

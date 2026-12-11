@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { delimiter, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 定位平台原生产物或显式安装的启动器；缺失即报错。 */

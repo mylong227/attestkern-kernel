@@ -1,4 +1,4 @@
-import type { ApprovalDecision,ApprovalRequest } from "../../../../contracts/ports/runtime/approval.ts";
+import type { ApprovalDecision, ApprovalRequest } from "../../../../contracts/ports/runtime/approval.ts";
 
 /** 请求批准档审批选项。 */
 export interface AskApprovalOptions {

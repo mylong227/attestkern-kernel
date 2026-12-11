@@ -1,6 +1,6 @@
 import type { McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
-import { ENV,KernelEnv } from '../../kernel/protocolsSupport.ts';
+import { ENV, KernelEnv } from '../../kernel/protocolsSupport.ts';
 import type { McpConnection } from "./mcpConnector/mcpConnection.ts";
 import { McpProtocolNegotiator } from './mcpProtocolNegotiator.ts';
 import { McpProtocol } from './mcpProtocol.ts';

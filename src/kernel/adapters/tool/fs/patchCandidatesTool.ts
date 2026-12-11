@@ -16,7 +16,7 @@ import { SelfVerifyPolicy } from '../verify/selfVerifyPolicy.ts';
 import { PatchApplier } from './patchApplier.ts';
 import type { Candidate } from "./patchCandidatesTool/candidate.ts";
 import { FileContentLedger } from './fileContentLedger.ts';
-import { WorkspaceFileCoordinator,type FileWriteLease } from './workspaceFileCoordinator.ts';
+import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
 import type { CandidateRun } from "./patchCandidatesTool/candidateRun.ts";
 import type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';

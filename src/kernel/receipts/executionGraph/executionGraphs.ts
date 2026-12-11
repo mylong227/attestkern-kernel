@@ -1,4 +1,4 @@
-import type { ExecutionGraph,ExecutionGraphNode,ExecutionGraphProblem,ExecutionGraphVerdict,SignedExecutionGraph } from "../../../contracts/ports/receipts/executionGraph.ts";
+import type { ExecutionGraph, ExecutionGraphNode, ExecutionGraphProblem, ExecutionGraphVerdict, SignedExecutionGraph } from "../../../contracts/ports/receipts/executionGraph.ts";
 import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
 import { Shape } from "../../util/shapeGuard.ts";
 import { EnvelopeSignature } from "../envelopeSignature.ts";

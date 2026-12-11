@@ -1,4 +1,4 @@
-import type { ToolCall,ToolPort,ToolResult } from "../../../../../contracts/ports/tool/tool.ts";
+import type { ToolCall, ToolPort, ToolResult } from "../../../../../contracts/ports/tool/tool.ts";
 
 /**
  * @beta

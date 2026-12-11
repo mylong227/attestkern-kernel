@@ -1,21 +1,19 @@
 // 原生后端（FFI 接入真实 agent 循环 #66）：把**语义等价**的工具执行（含审批→沙箱→执行
 // 全链）路由到 Rust 内核 in-process，TS 侧 recorder 仍为事件源。内核不可用或内部失败时，
 // 调用方（StepRunner）自动回退 JS 路径——fail-closed，绝不静默丢弃工具调用。
-//
 // 2026-11-28（PLAN-2026-11-M R10-R12）：fs 三工具已达成**逐字节对等**——差分基座
 // `npm run native:parity` 14 条用例（含错误文案、行号脚注、[d]/[f] 行格式、.bak/无变化
 // 跳写）全部 PARITY，据此放行；差分用例进入放行 enforce（声明对等的工具行为漂移即红）。
 // `write_file` 的会话基线冲突保护由 runTool 写前预检补齐（native 路径无 TS 会话态，用
 // 全局账本口径）。`shell`（沙箱后端等价性未定）与 `rollback`（会话侧 CheckpointManager
 // 截断语义）仍禁区——StepToolExecutor 显式排除 + 本表不放行，双保险。
-//
 // 零新增运行时依赖：底层 NativeKernel 经 Node 内置 require() 加载手写 N-API 插件
 // （native/attestkern_napi.node，GNU 工具链编译，无需 MSVC），不引入任何第三方 FFI 库。
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRunner.ts';
-import type { ToolCall,ToolResult } from '../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { FileContentLedger } from '../adapters/tool/fs/fileContentLedger.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';

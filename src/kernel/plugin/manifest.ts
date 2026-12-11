@@ -1,5 +1,5 @@
 import type { PluginManifest } from '../../contracts/ports/plugin/pluginManifest.ts';
-import { DANGEROUS_PERMISSIONS,Permission,type PluginPermission } from './permission.ts';
+import { DANGEROUS_PERMISSIONS, Permission, type PluginPermission } from './permission.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**

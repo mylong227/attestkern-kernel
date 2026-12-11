@@ -16,7 +16,7 @@ import { log } from '../util/logger.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { EvidenceLedger } from './evidenceLedger.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
-import { LoopGuard,type LoopDecision } from './loop/loopGuard.ts';
+import { LoopGuard, type LoopDecision } from './loop/loopGuard.ts';
 import { StepCancellation } from './loop/stepCancellation.ts';
 import {
 TurnCompletionJudge,
@@ -25,7 +25,7 @@ type CompletionClaim,
 import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
 import type { SessionRecorder } from './sessionRecorder.ts';
 import type { SteeringItem } from './steering/steeringQueue.ts';
-import type { StepOutcome,StepRunner } from './stepRunner.ts';
+import type { StepOutcome, StepRunner } from './stepRunner.ts';
 import type { TurnOutcome } from "./turnRunner/turnOutcome.ts";
 import { TurnStopReason } from "./turnRunner/turnOutcome.ts";
 import { TurnCloser } from "./turnRunner/turnCloser.ts";

@@ -1,6 +1,6 @@
 import type { ProviderPresetConfig } from "../../../contracts/ports/config/providerPresetConfig.ts";
 import type { ModelPort } from "../../../contracts/ports/model/model.ts";
-import { modelAdapterRegistry,type ModelAdapterSpec } from "../../adapters/model/modelAdapterRegistry.ts";
+import { modelAdapterRegistry, type ModelAdapterSpec } from "../../adapters/model/modelAdapterRegistry.ts";
 import { KernelEnv } from "../../config/kernelEnv.ts";
 import { providerPresets } from "../../config/providerPresets.ts";
 import type { ShortcutTarget } from "../modelShortcut/shortcutTarget.ts";

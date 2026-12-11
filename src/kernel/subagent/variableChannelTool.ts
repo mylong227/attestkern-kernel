@@ -1,4 +1,4 @@
-import type { ToolCall,ToolContext,ToolDefinition,ToolPort,ToolResult } from '../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolContext, ToolDefinition, ToolPort, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 
 /**

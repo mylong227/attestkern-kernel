@@ -3,14 +3,14 @@
  * 每条 `previousReceiptHash` = 追加时刻链尾（创世 = 64 个 '0'）。进程内并发由 promise 队列
  * 序列化，跨进程由文件锁 + 追加前与存档对齐；signer/anchor 未注入时如实为 null/空数组。
  */
-import { createHash,randomUUID } from 'node:crypto';
-import { existsSync,readFileSync } from 'node:fs';
-import type { ActionReceipt,ReceiptAnchor,ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import type { ActionReceipt, ReceiptAnchor, ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type {
 ReceiptAppendRequest,
 ReceiptChainPort,
 } from '../../contracts/ports/receipts/receiptChainPort.ts';
-import type { ReceiptAction,ReceiptPayload } from '../../contracts/ports/receipts/receiptPayload.ts';
+import type { ReceiptAction, ReceiptPayload } from '../../contracts/ports/receipts/receiptPayload.ts';
 import type {
 ReceiptChainSummary,
 SignedReceiptSummary,

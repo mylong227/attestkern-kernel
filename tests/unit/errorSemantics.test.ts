@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import { ErrorCode,AttestError } from '../../src/contracts/errors/attestError.ts';
+import { ErrorCode, AttestError } from '../../src/contracts/errors/attestError.ts';
 import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { Session } from '../../src/kernel/core/session/session.ts';
 

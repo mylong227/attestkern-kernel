@@ -24,11 +24,11 @@ import { McpHttpBodyReader } from './mcpHttpBodyReader.ts';
  *  - `408`：读取请求体超时；
  *  - `200`：服务端已分发的 JSON-RPC 错误（如 `-32602` / `-32601` / 工具 `isError`）。
  */
-import { createServer,type IncomingMessage,type Server,type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
-import type { RpcMessage,RpcRequest } from '../../kernel/protocolsSupport.ts';
-import { jsonRpc,KernelEnv,log,runtimeLimits,SafePort,ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage, RpcRequest } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc, KernelEnv, log, runtimeLimits, SafePort, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
 import type { McpHttpServerOptions } from "./mcpHttpServer/mcpHttpServerOptions.ts";
 import {
 McpHttp,

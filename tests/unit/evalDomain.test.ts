@@ -1,5 +1,4 @@
 // eval 域迁回判据（M22）——口径库四模块的行为锁定。
-//
 // 覆盖：AbMetrics（pass@k / pass^k / tokensPerSolved / 配对 bootstrap 可复算）、
 // LongMemEval（recall@k / MRR / trust 过滤）、TracePatchPlanner（失败信号 → 四步计划）、
 // LongTaskCatalog（fail-closed 校验/加载/过滤）、LongTaskRunPlan（参数解析 / skip 判定）、

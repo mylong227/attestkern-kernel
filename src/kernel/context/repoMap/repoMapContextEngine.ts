@@ -68,17 +68,17 @@ import { Bm25Index } from '../../search/bm25Index.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
 import { CodeReferenceGraph } from '../codeReferenceGraph.ts';
-import { ContextEngine,type IndexedCorpus } from '../contextEngine.ts';
+import { ContextEngine, type IndexedCorpus } from '../contextEngine.ts';
 import { ContextEnv } from '../contextEnv.ts';
 import { CorpusIndexCache } from '../corpusIndexCache.ts';
 import { FileReranker } from '../fileReranker.ts';
-import { HybridRanker,type RankedRepoMap } from '../hybridRanker.ts';
+import { HybridRanker, type RankedRepoMap } from '../hybridRanker.ts';
 import { RecallKnobs } from '../recallKnobs.ts';
 import type { RecallItem } from '../semanticIndex.ts';
 import { SemanticIndexCache } from '../semanticIndexCache.ts';
 import type { ResolvedRepoMapKnobs } from "./repoMapContextEngine/resolvedRepoMapKnobs.ts";
 import { RepoMapMemo } from './repoMapMemo.ts';
-import { RepoMapPayload,type RepoMapPayloadPlan } from './repoMapPayload.ts';
+import { RepoMapPayload, type RepoMapPayloadPlan } from './repoMapPayload.ts';
 
 // 公开符号再导出（保持原 `repoMapContext.ts` 的对外 API 表面不变）。
 export type { RepoMapContextOptions } from '../../../contracts/ports/context/repoMapContextOptions.ts';

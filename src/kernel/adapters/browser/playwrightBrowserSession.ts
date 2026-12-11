@@ -12,7 +12,7 @@ import {
 BrowserRequestGuard,
 type PlaywrightRouteCapablePage,
 } from './browserRequestGuard.ts';
-import type { ScreenshotRequest,ScreenshotResult } from './browserSession.ts';
+import type { ScreenshotRequest, ScreenshotResult } from './browserSession.ts';
 import { ChromeLocator } from './chromeLocator.ts';
 import type { PlaywrightConsoleMessage } from "./playwrightBrowserSession/playwrightConsoleMessage.ts";
 import type { PlaywrightResponse } from "./playwrightBrowserSession/playwrightResponse.ts";

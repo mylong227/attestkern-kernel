@@ -20,7 +20,7 @@
  * @maturity L1 — 逐条可重算 / 篡改可检出 / 未证来源如实标注 / 链断即无效 / 无信任根不谎报 判据钉死
  * @maturityEvidence tests/unit/provenanceCertificate.test.ts
  */
-import type { PromotionLedgerEntry,PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
+import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
 import { HashChainPromotionLedger } from '../evolution/hashChainPromotionLedger.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';

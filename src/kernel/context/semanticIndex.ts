@@ -10,8 +10,8 @@
  *  - 全程 fail-closed：嵌入失败 → 调用方据此回退 BM25-only，绝不崩主流程。
  */
 
-import type { Embedding,EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import type { Embedding, EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
 import type { RecallItem } from "./semanticIndex/recallItem.ts";
 export type { RecallHit } from "./semanticIndex/recallHit.ts";

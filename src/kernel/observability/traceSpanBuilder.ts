@@ -15,8 +15,8 @@
 import { randomBytes } from 'node:crypto';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
-import { GEN_AI_KEYS,GEN_AI_OPERATIONS,LEGACY_KEYS } from './genAiSemconv.ts';
-import type { OtlpAttributeValue,Span } from './otlpTraceExporter.ts';
+import { GEN_AI_KEYS, GEN_AI_OPERATIONS, LEGACY_KEYS } from './genAiSemconv.ts';
+import type { OtlpAttributeValue, Span } from './otlpTraceExporter.ts';
 import type { TraceSpanBuilderOptions } from "./traceSpanBuilder/traceSpanBuilderOptions.ts";
 export type { TraceSpanBuilderOptions } from "./traceSpanBuilder/traceSpanBuilderOptions.ts";
 

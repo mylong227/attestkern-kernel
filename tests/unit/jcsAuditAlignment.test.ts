@@ -1,11 +1,9 @@
 // M29 审计域 canonical 合并判据——内核 Jcs 成为审计哈希的**单一序列化真源**。
-//
 // 背景（M26 遗留闭环项）：应用侧 AuditCanonical 是「RFC 8785 子集 + 宽松改写」的第二实现
 // （NaN→null、Date→{}、数组 undefined→null 静默改写），内核 Jcs 是全量 RFC 8785 且 fail-closed。
 // 逐字节对齐结论：**JSON 合法值域内两侧输出恒同**（键序同为 UTF-16 码元 sort、字符串转义同为
 // JSON.stringify 语义、数字同为 Number::toString 含 -0→"0"）；差异只出现在 JSON 非法值上——
 // 宽松改写会让哈希盖住被篡改的值，fail-closed 才是审计信任面的正确语义。
-//
 // 覆盖：① 历史逐字 golden（JSON 合法边缘矩阵，期望值 = 历史 AuditCanonical 语义的产物）；
 // ② 深度护栏（M29 补齐，口径 = 历史实现 MAX_DEPTH=64）；③ fail-closed 矩阵（宽松改写路径
 // 全部转为显式抛错）；④ audit 链头哈希稳定性（同一条 golden 记录，链头哈希迁移前后不变）。

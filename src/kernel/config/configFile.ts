@@ -7,7 +7,7 @@ readdirSync,
 realpathSync,
 writeFileSync,
 } from 'node:fs';
-import { dirname,isAbsolute,join,relative,resolve,sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicy.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { AttestHome } from '../util/attestHome.ts';

@@ -14,7 +14,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { closeSync,fstatSync,mkdirSync,openSync,readSync,unlinkSync } from 'node:fs';
+import { closeSync, fstatSync, mkdirSync, openSync, readSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { log } from '../../../util/logger.ts';
 import type { BackgroundJob } from "./backgroundJobRegistry/backgroundJob.ts";

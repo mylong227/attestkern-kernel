@@ -9,7 +9,7 @@
  * 有界等待一旦 unref，一旦「除该计时器外无其他句柄」事件循环就提前排空，到点也不触发 ⇒
  * 守卫在被需要的那一刻静默失效。这里靠 `clear()` / 超时路径显式清理，不靠 unref。
  */
-import type { LspDiagnostic,LspDiagnosticSeverity } from '../../../contracts/ports/tool/lsp.ts';
+import type { LspDiagnostic, LspDiagnosticSeverity } from '../../../contracts/ports/tool/lsp.ts';
 import { LspUri } from './lspUri.ts';
 export type { DiagnosticsTimerHandle } from "./lspDiagnosticsCollector/diagnosticsTimerHandle.ts";
 export type { DiagnosticsTimers } from "./lspDiagnosticsCollector/diagnosticsTimers.ts";

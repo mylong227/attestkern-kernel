@@ -1,4 +1,4 @@
-import type { ScreenshotRequest,ScreenshotResult } from "../../../browser/browserSession.ts";
+import type { ScreenshotRequest, ScreenshotResult } from "../../../browser/browserSession.ts";
 
 /** 会话接缝：只暴露本工具要用的两个方法，便于测试注入假实现（不真起浏览器）。 */
 export interface ScreenshotSession {

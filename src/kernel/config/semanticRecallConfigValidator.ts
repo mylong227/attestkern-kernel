@@ -7,12 +7,12 @@
  * 共用同一判定，杜绝「装配开、诊断报 off」的双口径。
  */
 
-import { existsSync,readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
 import type { FileConfig } from './configFile.ts';
-import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
-import { ENV,KernelEnv } from './kernelEnv.ts';
+import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
+import { ENV, KernelEnv } from './kernelEnv.ts';
 import type { FactoryDefaults } from "./semanticRecallConfigValidator/factoryDefaults.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 

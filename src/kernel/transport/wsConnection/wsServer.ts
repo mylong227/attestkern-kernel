@@ -1,4 +1,4 @@
-import type { IncomingMessage,Server } from "node:http";
+import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { WsConnection } from "./wsConnection.ts";
 

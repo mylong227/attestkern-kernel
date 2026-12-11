@@ -19,8 +19,8 @@
  * @maturity L1 — 未开启零行为 / 三类型注册与共享注册表 / 档位只收紧不放宽
  * @maturityEvidence tests/unit/capabilityStackAssembler.test.ts
  */
-import type { IsolationLevel,TrustTier } from '../../contracts/ports/capability.ts';
-import { ISOLATION_LEVEL_ORDER,TRUST_TIER_ORDER } from '../../contracts/ports/capability.ts';
+import type { IsolationLevel, TrustTier } from '../../contracts/ports/capability.ts';
+import { ISOLATION_LEVEL_ORDER, TRUST_TIER_ORDER } from '../../contracts/ports/capability.ts';
 import type { CapabilityConfig } from '../../contracts/ports/config/capabilityConfig.ts';
 import type { CapabilityStack } from '../../contracts/ports/config/capabilityStack.ts';
 import { CapabilityEvaluator } from '../capability/capabilityEvaluator.ts';

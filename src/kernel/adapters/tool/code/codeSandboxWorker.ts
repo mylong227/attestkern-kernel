@@ -5,8 +5,8 @@
  * 原型链，因此 `call.constructor('return process')()` 拿不到宿主权限。日志与输出有界；
  * 资源边界仍由 worker 线程 + 硬超时 terminate 兜底（vm 不是强安全边界）。
  */
-import { createContext,runInContext } from 'node:vm';
-import { parentPort,workerData,type MessagePort } from 'node:worker_threads';
+import { createContext, runInContext } from 'node:vm';
+import { parentPort, workerData, type MessagePort } from 'node:worker_threads';
 import type { SandboxToHost } from "./codeSandboxWorker/sandboxToHost.ts";
 import type { HostReply } from "./codeSandboxWorker/hostReply.ts";
 import type { SandboxWorkerData } from "./codeSandboxWorker/sandboxWorkerData.ts";

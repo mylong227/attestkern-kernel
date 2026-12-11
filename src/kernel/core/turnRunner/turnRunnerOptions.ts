@@ -10,7 +10,7 @@ import type { TurnServices } from "./turnServices.ts";
  *
  * 2026-11-22 收敛：旧接口有 19 个可选协作者，回合行为是它们的笛卡尔积。
  * 现在按「策略 / 服务 / 完成判定」分组，新增能力优先进组内端口或中间件，
- * 不再往顶层加字段（`drift:check` 的 `core.turnRunnerOptions` 锁定上限）。
+ * 不再往顶层加字段（`drift:check` 的 `core.turnWiringFields` 锁定上限）。
  */
 export interface TurnRunnerOptions {
   /** 单步执行器（模型请求 + 工具执行的编排入口）。 */

@@ -41,7 +41,7 @@
  *
  * 所有解析都有深度/节点/字节上限；`verify` 不向外抛裸异常，畸形输入一律转成结构化问题。
  */
-import { createHash,timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import {
 Rfc3161CertificateChain
@@ -58,7 +58,7 @@ Rfc3161TokenParser,
 type ParsedSignedData,
 type ParsedTstInfo,
 } from './rfc3161TokenParser.ts';
-import { Rfc3161TrustResolver,type TrustMaterial } from './rfc3161TrustResolver.ts';
+import { Rfc3161TrustResolver, type TrustMaterial } from './rfc3161TrustResolver.ts';
 export type { Rfc3161Problem } from "./rfc3161Verifier/rfc3161Problem.ts";
 export type { Rfc3161ProblemCode } from "./rfc3161Verifier/rfc3161ProblemCode.ts";
 export type { Rfc3161TrustInput } from "./rfc3161Verifier/rfc3161TrustInput.ts";

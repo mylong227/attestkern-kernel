@@ -11,9 +11,9 @@
  */
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import type { EgressVerdict } from "./egressPolicy/egressVerdict.ts";
-import { SsrfGuard,type SsrfOptions } from './ssrfGuard.ts';
+import { SsrfGuard, type SsrfOptions } from './ssrfGuard.ts';
 export type { EgressPolicyOptions } from "./egressPolicy/egressPolicyOptions.ts";
 export type { EgressVerdict } from "./egressPolicy/egressVerdict.ts";
 

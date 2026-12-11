@@ -8,7 +8,7 @@
  * 行为契约（拆分前不变）：未知方法 → `-32601`；缺参数 → `-32602`；工具调用先过 MRTR
  * live handler，再过门禁，最后才执行；`tools/list` 保持名字升序的确定性排序。
  */
-import type { McpCapabilities,McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
+import type { McpCapabilities, McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpServerOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
 import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
@@ -17,7 +17,7 @@ import { McpCachePolicy } from './mcpCachePolicy.ts';
 import { McpError } from './mcpError.ts';
 import { McpInputRequiredService } from './mcpInputRequiredService.ts';
 import type { McpRequestHandler } from "./mcpMethodService/mcpRequestHandler.ts";
-import { McpProtocol,mcpProtocol } from './mcpProtocol.ts';
+import { McpProtocol, mcpProtocol } from './mcpProtocol.ts';
 import type { ParsedMcpRequestContext } from './mcpRequestContext.ts';
 import { McpSkillService } from './mcpSkillService.ts';
 import { mcpToolMapper } from './mcpToolMapper.ts';

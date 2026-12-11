@@ -3,7 +3,7 @@ import { TextCatalog } from "../../util/textCatalog.ts";
 import type { ToolCategory } from "../toolExposureLexicon/toolCategory.ts";
 import type { ToolExposureReasonKey } from "../toolExposureLexicon/toolExposureReasonKey.ts";
 import type { ToolExposureLexiconData } from "./toolExposureLexiconData.ts";
-import { REGISTERED_TOOL_NAMES,toolExposureShape } from "./toolExposureLexiconValues.ts";
+import { REGISTERED_TOOL_NAMES, toolExposureShape } from "./toolExposureLexiconValues.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 export class ToolExposureLexicon {

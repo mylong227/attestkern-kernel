@@ -1,6 +1,7 @@
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
 import { ContextCompactor } from '../context/contextCompactor.ts';
+import { ConfigSections } from '../config/configSections.ts';
 import { ContextWindowCatalog } from '../context/contextWindowCatalog.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
 import { NativeTokenAccounting } from './nativeTokenAccounting.ts';
@@ -32,25 +33,26 @@ export class AgentCompactor {
     runtime: AttestRuntime,
     calibration: TokenEstimatorCalibrator,
   ): ContextCompactor {
+    const sections = ConfigSections.view(runtime.config);
     const compactor = new ContextCompactor({
-      maxTokens: runtime.config.compactionMaxTokens ?? DEFAULT_MAX_TOKENS,
-      keepRecent: runtime.config.compactionKeepRecent ?? DEFAULT_KEEP_RECENT,
+      maxTokens: sections.tools.compactionMaxTokens ?? DEFAULT_MAX_TOKENS,
+      keepRecent: sections.tools.compactionKeepRecent ?? DEFAULT_KEEP_RECENT,
       // P2（打磨）：确定性无损收缩显式透传（配置缺省即 true），杜绝「声明未接线」死旋钮。
-      deterministicShrink: runtime.config.compactionDeterministicShrink ?? true,
+      deterministicShrink: sections.tools.compactionDeterministicShrink ?? true,
       // CTX-02：共享同一校准器实例，样本 ≥5 时自动修正 0.8×window 阈值。
       calibrator: calibration,
       // T3.4 交接便签（2026-11-01）：压缩即重置——折叠摘要自动并入最新便签，
       // 与 scratchpad 工具（模型写入）构成完整的写入/读回闭环。
-      scratchpad: runtime.config.scratchpad,
+      scratchpad: sections.memory.scratchpad,
       // 信息保全（2026-11-10）：上一代摘要超内联预算时全文外溢，内联只留 spill_read 句柄。
-      spill: runtime.config.spill,
+      spill: sections.memory.spill,
       // 显式 `compactionMaxTokens` = 钉死预算 ⇒ 不传窗口；未配置时挂真实窗口（恒为正）。
-      ...(runtime.config.compactionMaxTokens === undefined
+      ...(sections.tools.compactionMaxTokens === undefined
         ? { contextWindowTokens: AgentCompactor.resolveContextWindow(runtime) }
         : {}),
     });
     // G8（2026-10-03）：token 记账**默认走 TS**，原生下沉改为显式开启（本机实测原生慢 4.5–6.7×）。
-    if (NativeTokenAccounting.enabled(runtime.config.nativeTokenAccounting)) {
+    if (NativeTokenAccounting.enabled(sections.tools.nativeTokenAccounting)) {
       const kernel = runtime.native;
       if (kernel?.estimateTokens !== undefined) {
         compactor.setNativeEstimator((m) => kernel.estimateTokens!(m));

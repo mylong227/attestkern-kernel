@@ -1,6 +1,6 @@
 import type { AcpAuthentication } from "../acpAuthentication.ts";
 import type { AcpSessionUpdate } from "../acpProtocol.ts";
-import type { AcpSessionRegistry,AcpSessionState } from "../acpSessionRegistry.ts";
+import type { AcpSessionRegistry, AcpSessionState } from "../acpSessionRegistry.ts";
 
 /** 会话生命周期处理器依赖。 */
 export interface AcpSessionLifecycleOptions {

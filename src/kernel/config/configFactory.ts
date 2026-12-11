@@ -322,7 +322,6 @@ export type { ExtraTool } from '../../contracts/ports/tool/extraTool.ts';
 
 // 成本预算（#S29）：设正数硬预算时构造单例，`BudgetedModel` 与 `budget_status` 工具共享
 // （含子代同一实例）。非正数 / 未设置即关闭。
-//
 // 注（2026-09-21）：本段原为 JSDoc 却**没有任何声明跟随其后**（悬空注释）。悬空 JSDoc 会被
 // **下一个**声明吸收——文档工具/编辑器会把这段说明挂到别的头上，是实打实的误挂隐患。
 // 故降级为普通注释，内容一字未删。

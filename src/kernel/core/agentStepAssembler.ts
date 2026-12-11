@@ -22,7 +22,7 @@ import { SessionScopedState } from './session/sessionScopedState.ts';
 import type { SessionRecorder } from './sessionRecorder.ts';
 import { StepRunner } from './stepRunner.ts';
 import { TurnPolicy } from './turn/turnPolicy.ts';
-import { TurnRunner,type TurnCompletionServices,type TurnServices } from './turnRunner.ts';
+import { TurnRunner, type TurnCompletionServices, type TurnServices } from './turnRunner.ts';
 export type { AgentStepAssemblerDeps } from "./agentStepAssembler/agentStepAssemblerDeps.ts";
 
 /**
@@ -274,10 +274,11 @@ export class AgentStepAssembler {
     longHorizon: LongHorizonCoordinator,
     sessionId: string,
   ): CompletionGate | undefined {
+    const sections = ConfigSections.view(runtime.config);
     const inner = runtime.completionGateFactory?.({
       tools: runtime.tools,
-      selfVerify: runtime.config.selfVerify,
-      workspaceRoot: runtime.config.workspaceRoot,
+      selfVerify: sections.tools.selfVerify,
+      workspaceRoot: sections.workspace.workspaceRoot,
     });
     const lastFailure = runtime.tools.lastFailure?.bind(runtime.tools);
     return longHorizon.checklistFor(sessionId, inner, lastFailure);

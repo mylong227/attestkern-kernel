@@ -1,5 +1,4 @@
 // media 域迁回判据（M22）——解码栈 / 嗅探 / PNG 编码 / 装配缝 / 工具注册。
-//
 // 覆盖：MediaSniffer（魔数判定）、GifDecoder（1×1 GIF 解码链）、PngEncoder（签名与 IHDR）、
 // MediaStackAssembler（恒装配产物形状）、registerAuxiliaryTools（view_image / view_media 注册）。
 import { test } from 'vitest';

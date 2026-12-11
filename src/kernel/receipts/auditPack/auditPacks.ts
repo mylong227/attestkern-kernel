@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { HashChain } from "../../util/hashChain.ts";
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
-import type { AnchorVerificationStatus,AuditPack,AuditPackExpectation,AuditPackVerdict,ReceiptProblem,ReceiptProblemCode,ReceiptVerdict } from "../../../contracts/ports/receipts/auditPack.ts";
+import type { AnchorVerificationStatus, AuditPack, AuditPackExpectation, AuditPackVerdict, ReceiptProblem, ReceiptProblemCode, ReceiptVerdict } from "../../../contracts/ports/receipts/auditPack.ts";
 import type { SignedReceiptSummary } from "../../../contracts/ports/receipts/receiptSummary.ts";
 import { Ed25519PublicKey } from "../../util/ed25519PublicKey.ts";
 import { ErrorMessage } from "../../util/errorMessage.ts";

@@ -1,5 +1,4 @@
 // 独立复核器 CLI 的可执行性判据（M5 立信交付物 4）。
-//
 // 2026-11-07 审计 P0：`scripts/verifyReceipts.ts` 定义的是 `const jcs = ser`，却调用
 // `Jcs.serialize` ⇒ 任何**非空**审计包都会抛 `Jcs is not defined`。空包侥幸通过，
 // 而既有测试只做文本 grep、从不真正执行它，于是门禁全绿。本文件 spawn 真脚本，

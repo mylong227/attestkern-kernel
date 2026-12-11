@@ -18,7 +18,7 @@
 
 import type { ToolResult } from '../../contracts/ports/tool/tool.ts';
 import type { EnforcementMode } from './enforcementModeResolver.ts';
-import { ToolOutputTrust,type ContentTrustTier } from './toolOutputTrust.ts';
+import { ToolOutputTrust, type ContentTrustTier } from './toolOutputTrust.ts';
 
 /**
  * PromptInjectionGuard —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。

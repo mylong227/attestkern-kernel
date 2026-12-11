@@ -23,7 +23,7 @@ statSync,
 unlinkSync,
 writeFileSync,
 } from 'node:fs';
-import { dirname,join,resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { AttestHome } from '../util/attestHome.ts';
 import { ReportTexts } from '../util/reportTexts.ts';

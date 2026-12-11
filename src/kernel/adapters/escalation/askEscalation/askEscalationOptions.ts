@@ -1,4 +1,4 @@
-import type { EscalationDecision,EscalationRequest } from "../../../../contracts/ports/runtime/escalation.ts";
+import type { EscalationDecision, EscalationRequest } from "../../../../contracts/ports/runtime/escalation.ts";
 
 /** 询问式升级审批选项。 */
 export interface AskEscalationOptions {

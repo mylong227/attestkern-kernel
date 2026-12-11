@@ -10,7 +10,7 @@ import { CancelledError } from './cancelledError.ts';
 import { TokenBudgetExceededError } from '../turn/tokenBudgetExceededError.ts';
 import { EvidenceLedger } from '../evidenceLedger.ts';
 import type { SessionRecorder } from '../sessionRecorder.ts';
-import { TurnFailureLedger,sharedTurnFailureLedger } from '../turnFailureLedger.ts';
+import { TurnFailureLedger, sharedTurnFailureLedger } from '../turnFailureLedger.ts';
 import type { CompletionClaim } from "./turnCompletionJudge/completionClaim.ts";
 export type { CompletionAction } from "./turnCompletionJudge/completionAction.ts";
 export type { CompletionClaim } from "./turnCompletionJudge/completionClaim.ts";

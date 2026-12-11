@@ -1,5 +1,5 @@
-import { createCipheriv,createDecipheriv,createHash,randomBytes,scryptSync } from "node:crypto";
-import { gunzipSync,gzipSync } from "node:zlib";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from "node:crypto";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { ErrorMessage } from "../../util/errorMessage.ts";
 import type { AuditDeliveryArtifact } from "../auditDelivery/auditDeliveryArtifact.ts";
 import type { AuditDeliveryDecodeOptions } from "../auditDelivery/auditDeliveryDecodeOptions.ts";
@@ -8,7 +8,7 @@ import type { AuditDeliveryOptions } from "../auditDelivery/auditDeliveryOptions
 import type { AuditDeliveryPart } from "../auditDelivery/auditDeliveryPart.ts";
 import type { AuditDeliveryPayload } from "../auditDelivery/auditDeliveryPayload.ts";
 import { Jcs } from "../jcs.ts";
-import { AUTH_TAG_BYTES,IV_BYTES,KDF_MAXMEM,KDF_N,KDF_P,KDF_R,KEY_BYTES,PART_PAD,SALT_BYTES } from "./auditDeliveryValues.ts";
+import { AUTH_TAG_BYTES, IV_BYTES, KDF_MAXMEM, KDF_N, KDF_P, KDF_R, KEY_BYTES, PART_PAD, SALT_BYTES } from "./auditDeliveryValues.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 export class AuditDeliveries {

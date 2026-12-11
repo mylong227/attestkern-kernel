@@ -1,13 +1,13 @@
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
-import { CostBudget,DEFAULT_SOFT_RATIO } from '../adapters/model/costBudget.ts';
+import { CostBudget, DEFAULT_SOFT_RATIO } from '../adapters/model/costBudget.ts';
 import { CostBudgetDegradeAdapter } from '../adapters/model/costBudgetDegradeAdapter.ts';
-import { DEFAULT_FALLBACK_PRICE,RoutePricing } from '../adapters/model/routePricing.ts';
+import { DEFAULT_FALLBACK_PRICE, RoutePricing } from '../adapters/model/routePricing.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import { configBuilder } from './configBuilder.ts';
-import { ENV,KernelEnv } from './kernelEnv.ts';
+import { ENV, KernelEnv } from './kernelEnv.ts';
 
 export class BudgetModelAssembler {
 public static assemble(partial: AttestConfig): {

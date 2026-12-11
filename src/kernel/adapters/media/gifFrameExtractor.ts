@@ -1,14 +1,14 @@
-import { readFile,stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import type {
 FrameExtractionRequest,
 FrameExtractionResult,
 MediaFrameExtractor,
 } from '../../../contracts/ports/media/frameExtractor.ts';
-import type { MediaFrame,MediaKind,MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
-import { FrameEncoder,MediaFrameBudget } from '../../media/frameEncoder.ts';
+import type { MediaFrame, MediaKind, MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
+import { FrameEncoder, MediaFrameBudget } from '../../media/frameEncoder.ts';
 import { FrameSceneSelector } from '../../media/frameSceneSelector.ts';
 import { GifDecoder } from '../../media/gifDecoder.ts';
-import type { GifAnimation,GifFrameTiming } from '../../media/gifTypes.ts';
+import type { GifAnimation, GifFrameTiming } from '../../media/gifTypes.ts';
 import { MediaFrameSampler } from '../../media/mediaFrameSampler.ts';
 import type { EncodableFrame } from "./gifFrameExtractor/encodableFrame.ts";
 

@@ -4,12 +4,12 @@
  * 只监听 `127.0.0.1` 随机端口；打印授权 URL 由调用方决定（CLI 打印/打开浏览器），
  * 回调校验 state、换令牌、写 `McpAuthTokenStore`。不自动打开浏览器（无隐藏副作用）。
  */
-import { createServer,type Server } from 'node:http';
-import { ENV,KernelEnv,SafePort } from '../../kernel/protocolsSupport.ts';
+import { createServer, type Server } from 'node:http';
+import { ENV, KernelEnv, SafePort } from '../../kernel/protocolsSupport.ts';
 import type { McpAuthFlowOptions } from "./mcpAuthFlow/mcpAuthFlowOptions.ts";
-import { McpAuthTokenStore,type McpStoredToken } from './mcpAuthTokenStore.ts';
+import { McpAuthTokenStore, type McpStoredToken } from './mcpAuthTokenStore.ts';
 import { McpCimd } from './mcpCimd.ts';
-import { McpOAuthPkce,type OAuthCallback } from './mcpOAuthPkce.ts';
+import { McpOAuthPkce, type OAuthCallback } from './mcpOAuthPkce.ts';
 import { McpOAuthTokenClient } from './mcpOAuthTokenClient.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { McpAuthFlowOptions } from "./mcpAuthFlow/mcpAuthFlowOptions.ts";

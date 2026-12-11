@@ -1,4 +1,4 @@
-import type { ToolCall,ToolResult } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolResult } from '../../../contracts/ports/tool/tool.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';

@@ -22,7 +22,7 @@ CoverageMeter,
 CoverageSnapshot,
 RewardVerdict
 } from './rewardCoverageMeter.ts';
-import { RewardCoverageMeter,RewardCoverageReport } from './rewardCoverageMeter.ts';
+import { RewardCoverageMeter, RewardCoverageReport } from './rewardCoverageMeter.ts';
 export type { BucketCoverageEntry } from "./bucketedCoverageMeter/bucketCoverageEntry.ts";
 export type { BucketedCoverageMeterOptions } from "./bucketedCoverageMeter/bucketedCoverageMeterOptions.ts";
 export { BucketedCoverageReport } from "./bucketedCoverageMeter/bucketedCoverageReport.ts";

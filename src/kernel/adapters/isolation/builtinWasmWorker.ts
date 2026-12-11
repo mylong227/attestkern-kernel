@@ -21,7 +21,7 @@
  * `{ kind:'entry-missing', entry }`。值一律转字符串（`i64` 是 bigint，结构化克隆到主线程后仍可用，
  * 但字符串更省事且不影响判据口径：本档证的是"跑没跑成"，不是"值是什么类型"）。
  */
-import { parentPort,workerData } from 'node:worker_threads';
+import { parentPort, workerData } from 'node:worker_threads';
 import type { WasmModuleFace } from "./builtinWasmWorker/wasmModuleFace.ts";
 import type { WasmMemoryFace } from "./builtinWasmWorker/wasmMemoryFace.ts";
 import type { BuiltinWasmWorkerData } from "./builtinWasmWorker/builtinWasmWorkerData.ts";

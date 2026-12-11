@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import type { WorkflowMemoryEntry,WorkflowMemoryPort } from '../../../contracts/ports/memory/workflowMemory.ts';
+import type { WorkflowMemoryEntry, WorkflowMemoryPort } from '../../../contracts/ports/memory/workflowMemory.ts';
 import { JsonlBoundedLog } from '../../util/jsonlBoundedLog.ts';
 import type { WorkflowMemoryStoreOptions } from "./workflowMemoryStore/workflowMemoryStoreOptions.ts";
 export type { WorkflowMemoryStoreOptions } from "./workflowMemoryStore/workflowMemoryStoreOptions.ts";

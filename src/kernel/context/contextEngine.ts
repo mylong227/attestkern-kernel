@@ -9,10 +9,10 @@
 import type { Spectrum } from '../../contracts/ports/util/spectrum.ts';
 import { Bm25Index } from '../search/bm25Index.ts';
 import { EventLoopYield } from '../util/async/eventLoopYield.ts';
-import { eigenSpectrum,RESONANCE_BINS } from '../util/eigenspectrum.ts';
+import { eigenSpectrum, RESONANCE_BINS } from '../util/eigenspectrum.ts';
 import { log } from '../util/logger.ts';
-import { CodeGraphIndex,type CodeGraph } from './codeGraphIndex.ts';
-import { CorpusCollector,type CollectedCorpus } from './corpusCollector.ts';
+import { CodeGraphIndex, type CodeGraph } from './codeGraphIndex.ts';
+import { CorpusCollector, type CollectedCorpus } from './corpusCollector.ts';
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
 import { CorpusFileParser } from './corpusFileParser.ts';
 import { FileReranker } from './fileReranker.ts';
@@ -20,7 +20,7 @@ import { CandidateSearch } from './queryStages/candidateSearch.ts';
 import { PerFileSymbolView } from './queryStages/perFileSymbolView.ts';
 import { SeedFusion } from './queryStages/seedFusion.ts';
 import { SymbolFileFusion } from './queryStages/symbolFileFusion.ts';
-import { RepoMap,type SymbolNode } from './repoMap/repoMap.ts';
+import { RepoMap, type SymbolNode } from './repoMap/repoMap.ts';
 
 export type { IndexedCorpus } from "./contextEngine/indexedCorpus.ts";
 export type { IndexOptions } from "./contextEngine/indexOptions.ts";
@@ -28,7 +28,7 @@ export type { QueryResult } from "./contextEngine/queryResult.ts";
 export type { WalkLimits,WalkOutcome } from './corpusWalker.ts';
 
 import type { IndexedCorpus } from "./contextEngine/indexedCorpus.ts";
-import type { WalkLimits,WalkOutcome } from './corpusWalker.ts';
+import type { WalkLimits, WalkOutcome } from './corpusWalker.ts';
 import { CorpusWalker } from './corpusWalker.ts';
 
 /**

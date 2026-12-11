@@ -13,7 +13,7 @@
  *
  * 探测顺序即优先级：JS/TS 最常见，其次 Python，再按生态铺开。同仓多生态时取首个命中。
  */
-import { existsSync,readFileSync,readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestSymptomRule } from "./selfVerifyCommandDetector/testSymptomRule.ts";
 

@@ -22,7 +22,7 @@ ToolDefinition,
 ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { EgressPolicy,type EgressPolicyOptions } from '../../../security/egressPolicy.ts';
+import { EgressPolicy, type EgressPolicyOptions } from '../../../security/egressPolicy.ts';
 import { PinnedFetch } from '../../../security/pinnedFetch.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { HtmlToText } from '../../../util/htmlToText.ts';

@@ -1,4 +1,4 @@
-import { createHash,randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
 import type {
 DelegationProblem,

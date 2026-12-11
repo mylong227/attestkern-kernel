@@ -1,8 +1,8 @@
-import type { MoireOptions,SkillPort } from '../../contracts/ports/runtime/skill.ts';
+import type { MoireOptions, SkillPort } from '../../contracts/ports/runtime/skill.ts';
 import { MoireComposer } from './moireComposer.ts';
-import type { MoireMeta,Skill,SkillEntry } from './skill.ts';
+import type { MoireMeta, Skill, SkillEntry } from './skill.ts';
 import type { SkillSelectOptions } from "./skillRegistry/skillSelectOptions.ts";
-import { SkillRetriever,type SkillRetrieveHit } from './skillRetriever.ts';
+import { SkillRetriever, type SkillRetrieveHit } from './skillRetriever.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { SkillSelectOptions } from "./skillRegistry/skillSelectOptions.ts";
 

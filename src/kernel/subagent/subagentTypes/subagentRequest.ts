@@ -1,4 +1,4 @@
-import type { DelegationToken,DelegationUsage } from "../../../contracts/ports/runtime/delegation.ts";
+import type { DelegationToken, DelegationUsage } from "../../../contracts/ports/runtime/delegation.ts";
 
 /**
  * @beta

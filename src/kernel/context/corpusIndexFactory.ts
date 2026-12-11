@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { join,sep } from 'node:path';
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { join, sep } from 'node:path';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
-import { ContextEngine,type IndexedCorpus } from './contextEngine.ts';
+import { ContextEngine, type IndexedCorpus } from './contextEngine.ts';
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
 import { CorpusFileParser } from './corpusFileParser.ts';
 import type { CacheEntry } from "./corpusIndexFactory/cacheEntry.ts";

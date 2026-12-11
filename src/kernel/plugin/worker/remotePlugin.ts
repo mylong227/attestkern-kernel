@@ -4,12 +4,12 @@ import type { PluginApplyContext } from '../../../contracts/ports/plugin/pluginA
 import type { PluginMeta } from '../../../contracts/ports/plugin/pluginMeta.ts';
 import type { PluginPermission } from '../../../contracts/ports/plugin/pluginPermission.ts';
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
-import type { ToolCall,ToolPort } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolPort } from '../../../contracts/ports/tool/tool.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolParametersSchema } from '../../../contracts/ports/tool/tool/toolParametersSchema.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
-import { ENV,KernelEnv } from '../../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../../config/kernelEnv.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { PluginWorkerSupervisor } from './pluginWorkerSupervisor.ts';
 import type { RegistrarToolPort } from "./remotePlugin/registrarToolPort.ts";

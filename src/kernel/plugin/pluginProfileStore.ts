@@ -1,4 +1,4 @@
-import { existsSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ApplyProfileResult } from '../../contracts/ports/plugin/applyProfileResult.ts';
 import type { PluginProfile } from '../../contracts/ports/plugin/pluginProfile.ts';

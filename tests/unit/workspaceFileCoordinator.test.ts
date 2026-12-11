@@ -312,7 +312,7 @@ test('⑨ 真·跨进程：两个 Node 进程各做 5 次读—改—写，10 �
       ),
     ).href;
     const script = `
-import { WorkspaceFileCoordinator } from ${JSON.stringify(url)};
+import { WorkspaceFileCoordinator } from ${JSON.stringify(url) };
 const root = ${JSON.stringify(dir)};
 const file = ${JSON.stringify(file)};
 const coordinator = WorkspaceFileCoordinator.of(root, {

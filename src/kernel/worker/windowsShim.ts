@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync,readFileSync } from 'node:fs';
-import { dirname,extname,isAbsolute,resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, extname, isAbsolute, resolve } from 'node:path';
 import type { WindowsShimCommand } from "./windowsShim/windowsShimCommand.ts";
 export type { WindowsShimCommand } from "./windowsShim/windowsShimCommand.ts";
 

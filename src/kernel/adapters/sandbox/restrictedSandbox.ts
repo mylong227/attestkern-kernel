@@ -1,4 +1,4 @@
-import type { SandboxAction,SandboxDecision,SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { CommandPolicy } from './commandPolicy.ts';
 import type { RestrictedSandboxOptions } from "./restrictedSandbox/restrictedSandboxOptions.ts";
 export type { RestrictedSandboxOptions } from "./restrictedSandbox/restrictedSandboxOptions.ts";

@@ -16,7 +16,7 @@
  * 探测**不 spawn 任何进程**（只做文件系统/环境判定），因此该表可以在任何平台、任何权限下安全生成。
  */
 import { existsSync } from 'node:fs';
-import { delimiter,join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import type { SandboxCapabilityEntry } from '../../../contracts/ports/runtime/sandbox/sandboxCapabilityEntry.ts';
 import type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sandboxProfile.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';

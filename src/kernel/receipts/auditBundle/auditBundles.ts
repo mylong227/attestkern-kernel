@@ -1,7 +1,7 @@
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
-import type { AuditBundle,AuditBundleProblem,AuditBundleProblemCode,AuditBundleSession,AuditBundleVerdict,SignedAuditBundle } from "../../../contracts/ports/receipts/auditBundle.ts";
+import type { AuditBundle, AuditBundleProblem, AuditBundleProblemCode, AuditBundleSession, AuditBundleVerdict, SignedAuditBundle } from "../../../contracts/ports/receipts/auditBundle.ts";
 import type { AuditPack } from "../../../contracts/ports/receipts/auditPack.ts";
-import type { ExecutionCertificate,SignedExecutionCertificate } from "../../../contracts/ports/receipts/executionCertificate.ts";
+import type { ExecutionCertificate, SignedExecutionCertificate } from "../../../contracts/ports/receipts/executionCertificate.ts";
 import { Shape } from "../../util/shapeGuard.ts";
 import type { Rfc3161TrustInput } from "../anchors/rfc3161Verifier.ts";
 import type { AuditBundleExpectation } from "../auditBundle/auditBundleExpectation.ts";
@@ -12,7 +12,7 @@ import { AuditPacks } from "../auditPack.ts";
 import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { ExecutionCertificates } from "../executionCertificate.ts";
 import { ExecutionGraphs } from "../executionGraph.ts";
-import { ReceiptChain,type ReceiptSigner } from "../receiptChain.ts";
+import { ReceiptChain, type ReceiptSigner } from "../receiptChain.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 审计包领域类（纯静态：构建/签名/摘要/四层一次复核的唯一实现）。 */

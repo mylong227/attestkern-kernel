@@ -20,7 +20,7 @@
  * @maturity L1 — production 纪律 / verdict 映射 / 游标去重 / maxBatch 有界 / 遥测缺失与抛错空流
  * @maturityEvidence tests/unit/evolutionSignalRouting.test.ts
  */
-import type { EvolutionSignal,EvolutionSignalSourcePort } from '../../contracts/ports/runtime/evolution.ts';
+import type { EvolutionSignal, EvolutionSignalSourcePort } from '../../contracts/ports/runtime/evolution.ts';
 import type {
 RuntimeObservation,
 RuntimeTelemetryPort,

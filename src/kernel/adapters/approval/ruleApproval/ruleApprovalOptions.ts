@@ -1,5 +1,5 @@
-import type { ApprovalDecision,ApprovalRequest } from "../../../../contracts/ports/runtime/approval.ts";
-import type { ApprovalRule,ApprovalRuleDecision } from "../approvalRule.ts";
+import type { ApprovalDecision, ApprovalRequest } from "../../../../contracts/ports/runtime/approval.ts";
+import type { ApprovalRule, ApprovalRuleDecision } from "../approvalRule.ts";
 import { type CommandGlob } from "../commandGlob.ts";
 
 /** 规则审批选项。 */

@@ -1,4 +1,4 @@
-import { AbMetrics,type AbRun,type AbSummary } from "../abMetrics.ts";
+import { AbMetrics, type AbRun, type AbSummary } from "../abMetrics.ts";
 import type { LongTaskAggregate } from "./longTaskAggregate.ts";
 
 /**

@@ -31,7 +31,7 @@ renameSync,
 rmSync,
 writeFileSync,
 } from 'node:fs';
-import { dirname,join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { AttestHome } from '../util/attestHome.ts';
 import type { ServeInstanceRecord } from "./serveInstance/serveInstanceRecord.ts";
 export type { ServeInstanceRecord } from "./serveInstance/serveInstanceRecord.ts";

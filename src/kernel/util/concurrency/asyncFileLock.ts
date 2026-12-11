@@ -10,7 +10,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { resolve } from 'node:path';
-import { FileLock,type FileLockOwner } from './fileLock.ts';
+import { FileLock, type FileLockOwner } from './fileLock.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 异步文件锁（同一 target 的跨进程互斥）。 */

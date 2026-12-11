@@ -22,8 +22,8 @@
  *   显式旗标是可脚本化的 fail-closed。
  */
 import { createHash } from 'node:crypto';
-import { existsSync,readFileSync,readdirSync } from 'node:fs';
-import { dirname,join,resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import type {
 WorkspaceTrustDecision,

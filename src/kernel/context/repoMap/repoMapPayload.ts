@@ -45,7 +45,7 @@
 import { Bm25Index } from '../../search/bm25Index.ts';
 import { ContentStopWords } from '../contentStopWords.ts';
 import type { IndexedCorpus } from '../contextEngine.ts';
-import { RepoMap,type SymbolNode } from './repoMap.ts';
+import { RepoMap, type SymbolNode } from './repoMap.ts';
 import type { RepoMapPayloadPlan } from "./repoMapPayload/repoMapPayloadPlan.ts";
 
 /** 每档最多给几个「命中符号名」（防止单文件符号过多把尾部档也撑大）。 */

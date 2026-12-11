@@ -1,6 +1,6 @@
-import { readFile,stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname,isAbsolute,join,relative,resolve,sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { AttestHome } from '../util/attestHome.ts';
 import type { InstructionReader } from "./projectInstructions/instructionReader.ts";
 

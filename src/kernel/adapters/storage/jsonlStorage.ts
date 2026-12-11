@@ -1,5 +1,5 @@
 import type { Stats } from 'node:fs';
-import { mkdir,open,readdir,readFile,stat } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';

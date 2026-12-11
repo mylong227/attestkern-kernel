@@ -1,4 +1,4 @@
-import type { ToolCall,ToolResult } from '../tool/tool.ts';
+import type { ToolCall, ToolResult } from '../tool/tool.ts';
 import type { ToolApprovalEvent } from "./toolGatePort/toolApprovalEvent.ts";
 export type { ToolApprovalEvent } from "./toolGatePort/toolApprovalEvent.ts";
 

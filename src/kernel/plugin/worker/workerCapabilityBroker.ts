@@ -10,7 +10,7 @@ rmSync,
 statSync,
 writeFileSync,
 } from 'node:fs';
-import { dirname,join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { PluginPermission } from '../../../contracts/ports/plugin/pluginPermission.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { WorkspaceGuard } from '../../util/workspaceGuard.ts';

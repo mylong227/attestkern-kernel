@@ -9,7 +9,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import type { LogLevel } from "./logger/logLevel.ts";
 import type { LogSink } from "./logger/logSink.ts";
 export type { LogLevel } from "./logger/logLevel.ts";

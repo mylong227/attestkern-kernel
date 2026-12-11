@@ -20,7 +20,7 @@
  * 子进程权限/超时问题引入探测路径）。
  */
 import { existsSync } from 'node:fs';
-import { delimiter,join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { KernelEnv } from '../../../config/kernelEnv.ts';
 import { ShellInvocation } from './shellInvocation.ts';
 export type { PtyMode } from "./ptyCapability/ptyMode.ts";

@@ -12,7 +12,7 @@
  * @maturity L1 — 重入 FIFO 优先 / 每轮上限 / 超限丢最新 / 内层预算透传
  * @maturityEvidence tests/unit/evolutionCandidateFlow.test.ts
  */
-import type { Candidate,DiscoveryEngine } from '../../contracts/ports/runtime/evolution.ts';
+import type { Candidate, DiscoveryEngine } from '../../contracts/ports/runtime/evolution.ts';
 import type { EliteReentryDiscoveryOptions } from "./eliteReentryDiscovery/eliteReentryDiscoveryOptions.ts";
 export type { EliteReentryDiscoveryOptions } from "./eliteReentryDiscovery/eliteReentryDiscoveryOptions.ts";
 

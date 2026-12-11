@@ -40,7 +40,7 @@ import { WorkerEntryUrl } from '../../util/concurrency/workerEntryUrl.ts';
 import { log } from '../../util/logger.ts';
 import type { BuiltinWasmRunnerOptions } from "./builtinWasmRunner/builtinWasmRunnerOptions.ts";
 import type { BuiltinWasmWorkerMessage } from './builtinWasmWorker.ts';
-import { WASM_PAGE_BYTES,WasmMemoryLimits } from './wasmMemoryLimits.ts';
+import { WASM_PAGE_BYTES, WasmMemoryLimits } from './wasmMemoryLimits.ts';
 export type { BuiltinWasmRunnerOptions } from "./builtinWasmRunner/builtinWasmRunnerOptions.ts";
 
 /** 判定为"无预算"的 `fuel` 取值（`0` 按端口契约即"不计量"，本档**不接受**不计量执行）。 */

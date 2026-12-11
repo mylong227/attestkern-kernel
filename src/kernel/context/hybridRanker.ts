@@ -19,7 +19,7 @@ import { CodeReferenceGraph } from './codeReferenceGraph.ts';
 import type { IndexedCorpus } from './contextEngine.ts';
 import type { RankedRepoMap } from "./hybridRanker/rankedRepoMap.ts";
 import type { SymbolNode } from './repoMap/repoMap.ts';
-import { SemanticIndex,type RecallHit } from './semanticIndex.ts';
+import { SemanticIndex, type RecallHit } from './semanticIndex.ts';
 export type { HybridRankInput } from "./hybridRanker/hybridRankInput.ts";
 export type { RankedRepoMap } from "./hybridRanker/rankedRepoMap.ts";
 

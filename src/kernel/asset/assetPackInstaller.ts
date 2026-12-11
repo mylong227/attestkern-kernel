@@ -33,15 +33,15 @@ RegistryMetadata,
 import type { CapabilityRecord } from '../../contracts/ports/capability/capabilityRecord.ts';
 import type { CapabilityRegistryPort } from '../../contracts/ports/capability/capabilityRegistryPort.ts';
 import type { CapabilitySchemaRegistryPort } from '../../contracts/ports/capability/capabilitySchemaRegistryPort.ts';
-import { ISOLATION_LEVEL_ORDER,type IsolationLevel } from '../../contracts/ports/capability/isolationLevel.ts';
-import { TRUST_TIER_ORDER,type TrustTier } from '../../contracts/ports/capability/trustTier.ts';
+import { ISOLATION_LEVEL_ORDER, type IsolationLevel } from '../../contracts/ports/capability/isolationLevel.ts';
+import { TRUST_TIER_ORDER, type TrustTier } from '../../contracts/ports/capability/trustTier.ts';
 import type { PromotionLedgerPort } from '../../contracts/ports/runtime/evolution/promotionLedger.ts';
 import type {
 IsolationPayload,
 IsolationPort,
 } from '../../contracts/ports/runtime/isolation.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { AssetPackCodec,type PublisherTrust } from './assetPackCodec.ts';
+import { AssetPackCodec, type PublisherTrust } from './assetPackCodec.ts';
 import type { AssetPackInstallerOptions } from "./assetPackInstaller/assetPackInstallerOptions.ts";
 export type { AssetPackInstallerOptions } from "./assetPackInstaller/assetPackInstallerOptions.ts";
 

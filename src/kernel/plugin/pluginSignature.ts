@@ -1,4 +1,4 @@
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { PluginManifest } from './manifest.ts';

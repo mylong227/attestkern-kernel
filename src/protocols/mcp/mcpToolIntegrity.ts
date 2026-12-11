@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Canonical,ENV,KernelEnv,log } from '../../kernel/protocolsSupport.ts';
+import { Canonical, ENV, KernelEnv, log } from '../../kernel/protocolsSupport.ts';
 import type { McpToolDescriptor } from './mcpProtocol.ts';
 import type { McpToolIntegrityResult } from "./mcpToolIntegrity/mcpToolIntegrityResult.ts";
 export type { McpToolIntegrityResult } from "./mcpToolIntegrity/mcpToolIntegrityResult.ts";

@@ -1,5 +1,5 @@
 import { dirname } from 'node:path';
-import { ENV,KernelEnv } from '../../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../../config/kernelEnv.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
 import type { WorkerSpawnSpec } from "./workerSpawnSpecBuilder/workerSpawnSpec.ts";
 export type { WorkerSpawnSpec } from "./workerSpawnSpecBuilder/workerSpawnSpec.ts";

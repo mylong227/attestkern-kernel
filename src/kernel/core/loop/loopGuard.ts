@@ -1,4 +1,4 @@
-import { FILE_WRITE_TOOL_NAMES,TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
+import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { RuntimeFlags } from '../runtimeFlags.ts';

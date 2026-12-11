@@ -1,4 +1,4 @@
-import type { ModelPort,ModelToolSpec } from '../../../contracts/ports/model/model.ts';
+import type { ModelPort, ModelToolSpec } from '../../../contracts/ports/model/model.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
 import { ReportTexts } from '../../util/reportTexts.ts';

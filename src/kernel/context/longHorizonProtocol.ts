@@ -26,11 +26,11 @@ existsSync,
 mkdirSync,
 writeFileSync,
 } from 'node:fs';
-import { join,resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { VerifyCommandRunner } from '../util/verifyCommandRunner.ts';
-import { LongHorizonStateStore,PROGRESS_FILE } from './longHorizonStateStore.ts';
+import { LongHorizonStateStore, PROGRESS_FILE } from './longHorizonStateStore.ts';
 export type { LongHorizonEnsureResult } from "./longHorizonProtocol/longHorizonEnsureResult.ts";
 export type { LongHorizonFeature } from "./longHorizonProtocol/longHorizonFeature.ts";
 export type { LongHorizonFeatureResult } from "./longHorizonProtocol/longHorizonFeatureResult.ts";

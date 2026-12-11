@@ -1,5 +1,5 @@
 /**
- * 内核哨兵（M55）：`kernel.diagnostics()` 的探测器——六分区 fail-soft 健康报告。
+ * 内核哨兵（M55）：`kernel.diagnostics()` 的探测器——七分区 fail-soft 健康报告。
  *
  * 三条纪律：
  *  1. **absent ≠ degraded**：能力未配置如实报 absent（不是病）；探测到的异常才 degraded；
@@ -36,7 +36,7 @@ export class KernelSentinel {
   public constructor(private readonly input: KernelSentinelInput) {}
 
   /**
-   * 产出健康报告（六分区固定序；任何分区异常不阻断其它分区）。
+   * 产出健康报告（七分区固定序；任何分区异常不阻断其它分区）。
    * @returns 机读报告（含人读 summary）。
    */
   public report(): KernelHealthReport {

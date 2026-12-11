@@ -11,7 +11,7 @@ import { CancellationToken } from './loop/cancellationToken.ts';
 import { EventPersister } from './loop/eventPersister.ts';
 import type { Session } from './session/session.ts';
 import { SessionRecorder } from './sessionRecorder.ts';
-import { SessionRunTable,type SessionRunEntry } from './sessionRunTable.ts';
+import { SessionRunTable, type SessionRunEntry } from './sessionRunTable.ts';
 import type { TurnRunner } from './turnRunner.ts';
 export type { AgentSessionFinish } from "./agentSessionRuntime/agentSessionFinish.ts";
 export type { AgentSessionOpen } from "./agentSessionRuntime/agentSessionOpen.ts";

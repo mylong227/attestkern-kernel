@@ -1,4 +1,4 @@
-import type { ChromeLocatorOptions,ChromeLookup } from "../chromeLocator.ts";
+import type { ChromeLocatorOptions, ChromeLookup } from "../chromeLocator.ts";
 
 /** 探测输入（全部可注入，便于测试脱离本机环境）。 */
 export interface BrowserAvailabilityInput {

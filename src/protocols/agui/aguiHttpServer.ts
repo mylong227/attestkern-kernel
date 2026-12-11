@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { Id,KernelEnv,runtimeLimits,SafePort,ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
+import { Id, KernelEnv, runtimeLimits, SafePort, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
 import { AgUiEventStream } from './aguiEventStream.ts';
 import type {
 AgUiAgentRunner,

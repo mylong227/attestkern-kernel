@@ -1,4 +1,4 @@
-import type { Candidate,CandidateArchivePort,EvolutionController,EvolutionSignalSourcePort,PromotionLedgerPort,SkillRestorePlan } from "../../../contracts/ports/runtime/evolution.ts";
+import type { Candidate, CandidateArchivePort, EvolutionController, EvolutionSignalSourcePort, PromotionLedgerPort, SkillRestorePlan } from "../../../contracts/ports/runtime/evolution.ts";
 import type { Skill } from "../../skill/skill.ts";
 import type { EliteReentryDiscovery } from "../eliteReentryDiscovery.ts";
 import { SuccessPatternDistiller } from "../successPatternDistiller.ts";

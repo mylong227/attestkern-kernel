@@ -8,7 +8,7 @@
  *
  * 客户端**必须**原样回传，不得解析；本类只在服务端使用。
  */
-import { createHmac,timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { RequestStatePayload } from "./mcpRequestStateCodec/requestStatePayload.ts";
 
 import type { RequestStateOpen } from "./mcpRequestStateCodec/requestStateOpen.ts";

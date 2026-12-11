@@ -15,7 +15,7 @@
  * 增量 CRL / delta CRL。调用方给什么证据就验什么；给不出就 `checked:false`。
  */
 import type { KeyObject } from 'node:crypto';
-import { createHash,verify as cryptoVerify,X509Certificate } from 'node:crypto';
+import { createHash, verify as cryptoVerify, X509Certificate } from 'node:crypto';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { DerElement } from './derElement.ts';
 import { Rfc3161Oids } from './rfc3161Oids.ts';

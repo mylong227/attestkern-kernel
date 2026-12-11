@@ -29,7 +29,7 @@ import { TestFailureDigest } from './testFailureDigest.ts';
 import { VerdictTracer } from './verdictTracer.ts';
 
 import type { RunTestResult } from "./selfVerifyingToolPort/runTestResult.ts";
-import type { VerdictObservation,VerdictObserver } from './verdictTypes.ts';
+import type { VerdictObservation, VerdictObserver } from './verdictTypes.ts';
 // verdict 观测类型已抽至 `./verdictTypes.ts`（中性模块），以打断
 // `selfVerifyingToolPort ↔ verdictTracer` 循环依赖（架构门禁 [5]）。
 export type { VerdictObservation,VerdictObserver };

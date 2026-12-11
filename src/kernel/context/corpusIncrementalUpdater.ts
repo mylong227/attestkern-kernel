@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Bm25Index } from '../search/bm25Index.ts';
 import { log } from '../util/logger.ts';
-import type { IndexedCorpus,IndexOptions } from './contextEngine.ts';
+import type { IndexedCorpus, IndexOptions } from './contextEngine.ts';
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
 import { CorpusFileArtifactCodec } from './corpusFileArtifactCodec.ts';
 import { CorpusFileParser } from './corpusFileParser.ts';

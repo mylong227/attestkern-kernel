@@ -1,5 +1,5 @@
 import { type BundledPlugin } from "../bundledRegistry.ts";
-import { type RegistrySource,type RemoteDownloader } from "../registrySources.ts";
+import { type RegistrySource, type RemoteDownloader } from "../registrySources.ts";
 
 /**
  * @beta

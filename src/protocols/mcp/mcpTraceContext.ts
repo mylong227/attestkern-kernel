@@ -7,7 +7,7 @@
  * 二者用 trace id 关联；非 32-hex 的既有 id 会被散列成 32-hex，保持同一链路可追溯。
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createHash,randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { McpTraceCarrier } from "./mcpTraceContext/mcpTraceCarrier.ts";
 export type { McpTraceCarrier } from "./mcpTraceContext/mcpTraceCarrier.ts";

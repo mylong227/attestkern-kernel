@@ -19,8 +19,8 @@
  * 本工具**写文件**（PNG 落盘），故归 `file_write`：进 `MUTATING_TOOLS`、
  * **不**进 `planApproval` 只读白名单——plan 模式下应当被拦，这与其他写类工具一致。
  */
-import { mkdir,writeFile } from 'node:fs/promises';
-import { dirname,isAbsolute,relative,resolve } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import type { FileAttachment } from '../../../../contracts/ports/model/model.ts';
 import type {
 ToolCall,
@@ -33,7 +33,7 @@ import { ErrorMessage } from '../../../util/errorMessage.ts';
 import type { ImageResizerPort } from "./browserScreenshotTool/imageResizerPort.ts";
 import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
 import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
-import { ENV,KernelEnv } from '../../../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
 import { log } from '../../../util/logger.ts';
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
@@ -44,7 +44,7 @@ BrowserAvailabilityInput,
 BrowserAvailabilityReport,
 } from '../../browser/browserAvailability.ts';
 import { BrowserAvailability } from '../../browser/browserAvailability.ts';
-import type { ScreenshotRequest,ScreenshotResult } from '../../browser/browserSession.ts';
+import type { ScreenshotRequest, ScreenshotResult } from '../../browser/browserSession.ts';
 import { BrowserSession } from '../../browser/browserSession.ts';
 import { PlaywrightBrowserSession } from '../../browser/playwrightBrowserSession.ts';
 import type { ScreenshotSession } from "./browserScreenshotTool/screenshotSession.ts";

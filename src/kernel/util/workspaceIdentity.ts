@@ -50,7 +50,6 @@ export class WorkspaceIdentity {
     }
     // 折叠重复分隔符 + 去尾分隔符（根目录除外）。用 split/filter 而不是正则：
     // Windows 分隔符是 `\`，塞进 `new RegExp` 会变成转义符（首版就踩了这个坑，判据当场抓红）。
-    //
     // **必须保留前导分隔符**：POSIX 的 `/home/a` 若按 split/filter/join 折叠会变成
     // `home/a`（绝对路径退化成相对路径），从而与同名相对路径撞同一身份——Windows 上
     // 永远看不到这条缺陷（盘符在 parts[0]，join 回来恰好正确）。

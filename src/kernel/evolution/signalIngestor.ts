@@ -14,7 +14,7 @@
  * @maturityEvidence tests/unit/evolutionSignalRouting.test.ts
  */
 import type { EvolutionSignal } from '../../contracts/ports/runtime/evolution.ts';
-import type { FailureRecord,ImprovementProposal } from './failurePatternMiner.ts';
+import type { FailureRecord, ImprovementProposal } from './failurePatternMiner.ts';
 import { FailurePatternMiner } from './failurePatternMiner.ts';
 import type { SignalRouteOutcome } from "./signalIngestor/signalRouteOutcome.ts";
 import type { WorkflowTemplateCandidate } from './successPatternDistiller.ts';

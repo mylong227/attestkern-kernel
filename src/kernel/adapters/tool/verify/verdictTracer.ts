@@ -6,9 +6,9 @@
  * fail-open 取向：预判引擎不可用 / 抛错、trace 落盘失败，一律静默跳过，绝不阻断主流程
  * （与护栏 fail-closed 取向不同——这里是质量信号、非安全边界）。
  */
-import type { DecisionEngine,DecisionResponse } from '../../../../contracts/ports/decision/decisionEngine.ts';
+import type { DecisionEngine, DecisionResponse } from '../../../../contracts/ports/decision/decisionEngine.ts';
 import type { DecisionTracePort } from '../../../../contracts/ports/decision/decisionTrace.ts';
-import type { ToolCall,ToolContext } from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolContext } from '../../../../contracts/ports/tool/tool.ts';
 import type { VerdictTracerWiring } from "./verdictTracer/verdictTracerWiring.ts";
 import type { VerdictObserver } from './verdictTypes.ts';
 export type { VerdictTracerWiring } from "./verdictTracer/verdictTracerWiring.ts";

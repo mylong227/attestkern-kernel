@@ -4,7 +4,7 @@ ModelPort,
 ModelRequest,
 StreamCallbacks,
 } from '../../contracts/ports/model/model.ts';
-import { CancelledError,type CancelReason } from '../core/loop/cancelledError.ts';
+import { CancelledError, type CancelReason } from '../core/loop/cancelledError.ts';
 import type { LinkedSignal } from "./cancellableModel/linkedSignal.ts";
 
 /**

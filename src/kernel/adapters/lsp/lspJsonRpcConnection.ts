@@ -1,9 +1,9 @@
-import { spawn,type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { KernelEnv } from '../../config/kernelEnv.ts';
 import { PendingRequests } from '../../util/concurrency/pendingRequests.ts';
 import { log } from '../../util/logger.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
-import { LspFramingError,type LspFramingErrorCode } from './lspFramingError.ts';
+import { LspFramingError, type LspFramingErrorCode } from './lspFramingError.ts';
 import type { JsonRpcMessage } from "./lspJsonRpcConnection/jsonRpcMessage.ts";
 
 import type { LspJsonRpcConnectionOptions } from "./lspJsonRpcConnection/lspJsonRpcConnectionOptions.ts";

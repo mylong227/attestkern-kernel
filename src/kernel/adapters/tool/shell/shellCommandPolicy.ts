@@ -11,7 +11,7 @@
  * - `enforce`：命中即拒（fail-closed），错误文案带「策略拒绝」前缀便于上层辨识。
  */
 
-import { ENV,KernelEnv } from '../../../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
 import { log } from '../../../util/logger.ts';
 import type { ShellCommandPlan } from './shellCommandParser.ts';
 import { ShellCommandParser } from './shellCommandParser.ts';

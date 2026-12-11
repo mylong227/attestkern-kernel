@@ -1,5 +1,5 @@
-import { rm,stat } from 'node:fs/promises';
-import { join,resolve,sep } from 'node:path';
+import { rm, stat } from 'node:fs/promises';
+import { join, resolve, sep } from 'node:path';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
 import {
 type CheckpointManagerPort,

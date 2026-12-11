@@ -1,4 +1,4 @@
-import type { ToolDefinition,ToolPort } from "../../../contracts/ports/tool/tool.ts";
+import type { ToolDefinition, ToolPort } from "../../../contracts/ports/tool/tool.ts";
 import type { ToolHandler } from "../../../contracts/ports/tool/toolHandler.ts";
 
 /** 带注册能力的工具端口（`RegistryToolPort` 的结构子集）。 */

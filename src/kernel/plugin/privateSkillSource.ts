@@ -29,7 +29,7 @@
  * @maturity L1 — 验签与信任根两道 / 篡改拒 / 无签名严格档拒、宽松档标 community / 体积与包数上限 fail-closed
  * @maturityEvidence tests/unit/privateSkillSource.test.ts
  */
-import { readdirSync,statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';

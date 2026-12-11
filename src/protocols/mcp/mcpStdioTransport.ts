@@ -1,6 +1,6 @@
-import { spawn,type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { LineTransport,ProcessTreeKiller,log } from '../../kernel/protocolsSupport.ts';
+import { LineTransport, ProcessTreeKiller, log } from '../../kernel/protocolsSupport.ts';
 
 import type { McpStdioServerOptions } from '../../contracts/ports/mcp/mcpStdioServerOptions.ts';
 import { KernelEnv } from '../../kernel/protocolsSupport.ts';

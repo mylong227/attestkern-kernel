@@ -17,7 +17,7 @@
  * @maturity L1 — 四档行为与三条 fail-closed（不可达拒 / 只可收紧 / 逃逸即拒）判据钉死
  * @maturityEvidence tests/unit/isolationLadder.test.ts
  */
-import { Script,createContext } from 'node:vm';
+import { Script, createContext } from 'node:vm';
 import type { IsolationLevel } from '../../../contracts/ports/capability.ts';
 import { ISOLATION_LEVEL_ORDER } from '../../../contracts/ports/capability.ts';
 import type {
@@ -208,7 +208,6 @@ export class IsolationLadder implements IsolationPort {
     const sandbox: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     // 动态 import 没有注入回调时会在**返回 Promise 之后**以宿主级错误崩掉进程（审查 P1）。
     // vm 档的载荷是自求值同步代码，直接拒绝这一类语法，比事后处理未处理 rejection 可靠。
-    //
     // 2026-11-07 审计 P1-13：旧正则 `\bimport\s*\(` 漏掉 `import/*注释*/(`——注释不是空白，
     // 于是「注释夹在关键字与括号之间」的写法直接绕过闸门。此处把空白与两种注释都纳入间隔。
     if (/\bimport(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*(?:\n|$))*\(/u.test(payload.code)) {

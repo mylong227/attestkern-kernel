@@ -64,8 +64,8 @@
  * @maturityEvidence tests/unit/layeredCodeGraph.test.ts
  */
 import { Bm25Index } from '../search/bm25Index.ts';
-import type { CodeGraph,GraphSource } from './codeGraphIndex.ts';
-import { CodeGraphIndex,NOISE_NAMES } from './codeGraphIndex.ts';
+import type { CodeGraph, GraphSource } from './codeGraphIndex.ts';
+import { CodeGraphIndex, NOISE_NAMES } from './codeGraphIndex.ts';
 import type { NodeLayer } from "./layeredCodeGraph/nodeLayer.ts";
 import type { SymbolNode } from './repoMap/repoMap.ts';
 

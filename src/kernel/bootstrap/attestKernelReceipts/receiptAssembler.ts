@@ -1,5 +1,5 @@
-import { mkdir,writeFile } from "node:fs/promises";
-import { dirname,join,resolve } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import type { AuditPack } from "../../../contracts/ports/receipts/auditPack.ts";
 import type { SignedReceiptSummary } from "../../../contracts/ports/receipts/receiptSummary.ts";
 import { JoseReceiptSigner } from "../../receipts/anchors/joseSigner.ts";
@@ -9,7 +9,7 @@ import { ReceiptChain } from "../../receipts/receiptChain.ts";
 import { ActionReceiptRecorder } from "../attestKernelEventPorts.ts";
 import type { ReceiptsBundle } from "../attestKernelReceipts/receiptsBundle.ts";
 import { AttestKernelSupport } from "../attestKernelSupport.ts";
-import type { AttestKernelReceiptBundle,AttestKernelReceiptOptions,AttestKernelReceiptsHandle } from "../attestKernelTypes.ts";
+import type { AttestKernelReceiptBundle, AttestKernelReceiptOptions, AttestKernelReceiptsHandle } from "../attestKernelTypes.ts";
 import { ReceiptStore } from "../receiptPersistence.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 

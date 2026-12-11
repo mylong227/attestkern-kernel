@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { LongTermMemoryPort,MemoryFact } from '../../../contracts/ports/memory/longTermMemory.ts';
+import type { LongTermMemoryPort, MemoryFact } from '../../../contracts/ports/memory/longTermMemory.ts';
 import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memoryExtractor.ts';
-import type { ModelPort,ModelRequest } from '../../../contracts/ports/model/model.ts';
+import type { ModelPort, ModelRequest } from '../../../contracts/ports/model/model.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';

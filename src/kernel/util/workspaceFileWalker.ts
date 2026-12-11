@@ -10,7 +10,7 @@
  * - **确定性排序**（字典序），保证同一工作区两次遍历产出逐字相同 ⇒ 工具输出可断言、可复现。
  */
 import { readdir } from 'node:fs/promises';
-import { join,relative,sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import type { WorkspaceWalkOptions } from "./workspaceFileWalker/workspaceWalkOptions.ts";
 export type { WorkspaceWalkOptions } from "./workspaceFileWalker/workspaceWalkOptions.ts";
 export type { WorkspaceWalkResult } from "./workspaceFileWalker/workspaceWalkResult.ts";

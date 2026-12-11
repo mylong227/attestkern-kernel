@@ -17,7 +17,7 @@
  * fail-closed 边界：本器**只做减法**——只可能把已晋升裁决改写为未晋升，绝不把未通过的
  * 候选改写成晋升（门禁/RLVR 的安全语义不可被准入层绕过）。
  */
-import type { Candidate,PromotionVerdict } from '../../contracts/ports/runtime/evolution.ts';
+import type { Candidate, PromotionVerdict } from '../../contracts/ports/runtime/evolution.ts';
 import type { Skill } from '../skill/skill.ts';
 import { AnnealedAcceptance } from './annealedAcceptance.ts';
 import { DiversityGuard } from './diversityGuard.ts';

@@ -1,5 +1,4 @@
 // M26 应用侧终盘收编判据——适配器补全族 / vault 族 / trace 自省族 / util 补全族 / skill+asset。
-//
 // 覆盖（随批次扩展）：
 // - 批次 B：AskApproval（白名单派生不变量 + fail-closed）/ PlanApproval（只读白名单 +
 //   LSP 全族回归）/ BUILTIN_APPROVAL_RULES（rm/del 拦截单一真源）/ GuardianApproval

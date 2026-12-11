@@ -1,5 +1,4 @@
 // M27 兼容层清零判据——SDK 客户端族重审迁入 + 凭据打码单一事实源。
-//
 // 覆盖：SdkClient（call roundtrip / RPC error / 超时 / 通知订阅与退订 / close 失败传播 /
 // 就绪前关闭 S14 形态 / 坏帧忽略）、WebSocketSdkSocket（事件映射 / 工厂注入 / 全局缺失
 // fail-closed）、SecretRedactor（递归打码 / 容器过滤 / auth 整遮 / maskKey 口径 / 原对象不动）。

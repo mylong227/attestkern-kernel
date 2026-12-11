@@ -21,9 +21,9 @@
  * @maturity L1 — 三类验签失败（无签名/坏签名/篡改）与容器误读判据钉死（含变异自证）
  * @maturityEvidence tests/unit/adapterCompletions.test.ts
  */
-import { verify as cryptoVerify,type KeyObject } from 'node:crypto';
-import type { AssetPackManifest,PackPublisher } from '../../contracts/ports/asset/assetPack.ts';
-import { Zip,type ZipEntry } from '../plugin/zip.ts';
+import { verify as cryptoVerify, type KeyObject } from 'node:crypto';
+import type { AssetPackManifest, PackPublisher } from '../../contracts/ports/asset/assetPack.ts';
+import { Zip, type ZipEntry } from '../plugin/zip.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import type { PackVerification } from "./assetPackCodec/packVerification.ts";

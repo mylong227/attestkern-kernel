@@ -12,7 +12,7 @@
  */
 
 import type { ChildProcess } from 'node:child_process';
-import { spawn,spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { ErrorMessage } from './errorMessage.ts';
 import type { VerifyCommandOutcome } from "./verifyCommandRunner/verifyCommandOutcome.ts";

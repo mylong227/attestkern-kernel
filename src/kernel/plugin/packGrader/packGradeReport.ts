@@ -1,4 +1,4 @@
-import type { PackCapability,PackFinding } from "../packStaticScanner.ts";
+import type { PackCapability, PackFinding } from "../packStaticScanner.ts";
 import type { PackGradeCode } from "./packGradeCode.ts";
 import type { PackRating } from "./packRating.ts";
 import type { SandboxLegVerdict } from "./sandboxLegVerdict.ts";

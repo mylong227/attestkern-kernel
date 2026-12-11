@@ -1,6 +1,6 @@
-import type { CapFlowDecision,CapFlowPort } from '../../contracts/ports/security/capflow.ts';
+import type { CapFlowDecision, CapFlowPort } from '../../contracts/ports/security/capflow.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
-import { IN_PROCESS_DERIVED_TOOL_NAMES,TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { IN_PROCESS_DERIVED_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';

@@ -1,4 +1,4 @@
-import { appendFile,mkdir } from "node:fs/promises";
+import { appendFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
 

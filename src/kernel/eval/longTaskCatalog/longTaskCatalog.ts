@@ -1,9 +1,9 @@
-import { existsSync,readFileSync,readdirSync,statSync } from "node:fs";
-import { join,resolve } from "node:path";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import type { LongTaskSpec } from "../longTaskCatalog/longTaskSpec.ts";
 import type { LongTaskTier } from "../longTaskCatalog/longTaskTier.ts";
 import type { LongTaskValidation } from "../longTaskCatalog/longTaskValidation.ts";
-import { ID_PATTERN,MAX_MAX_TOKENS,MAX_TIMEOUT_MS,MIN_MAX_TOKENS,MIN_TIMEOUT_MS } from "./longTaskCatalogValues.ts";
+import { ID_PATTERN, MAX_MAX_TOKENS, MAX_TIMEOUT_MS, MIN_MAX_TOKENS, MIN_TIMEOUT_MS } from "./longTaskCatalogValues.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 

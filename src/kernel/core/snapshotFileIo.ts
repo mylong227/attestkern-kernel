@@ -1,4 +1,4 @@
-import { mkdir,readFile,stat as statFile,writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat as statFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { FileSnapshot } from '../../contracts/ports/tool/workspaceSnapshot.ts';
 import { Shape } from '../util/shapeGuard.ts';
@@ -49,11 +49,3 @@ export class SnapshotFileIo {
     await writeFile(path, JSON.stringify(snapshot), 'utf8');
   }
 }
-
-/**
- * 快照文件 IO（core 自有，零适配器依赖）。
- *
- * 从 `adapters/workspace/gitWorkspaceSnapshot.ts` 迁回 core：这两个纯函数只做
- * JSON 文件的读写，与 git 捕获/还原逻辑无关，却被 `CheckpointManager`（core）跨层
- * import，构成 core→adapters 违规。迁回后该依赖方向消除（P1 解耦）。
- */

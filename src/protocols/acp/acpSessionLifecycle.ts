@@ -5,7 +5,7 @@ import type { AcpSessionUpdate } from './acpProtocol.ts';
 import { ACP_ERROR_INVALID_PARAMS } from './acpProtocol.ts';
 import { AcpRequestError } from './acpRequestError.ts';
 import type { AcpSessionLifecycleOptions } from "./acpSessionLifecycle/acpSessionLifecycleOptions.ts";
-import type { AcpSessionRegistry,AcpSessionState } from './acpSessionRegistry.ts';
+import type { AcpSessionRegistry, AcpSessionState } from './acpSessionRegistry.ts';
 import { AcpValidation } from './acpValidation.ts';
 export type { AcpSessionLifecycleOptions } from "./acpSessionLifecycle/acpSessionLifecycleOptions.ts";
 

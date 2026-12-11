@@ -53,7 +53,6 @@ export class TextThreeWayMerge {
     // 行尾归一（2026-10-30 研究 EDIT_CONCURRENCY_RESEARCH 的必修项）：行切分用 `\n`，CRLF 的 `\r`
     // 留在行内容里；两侧都动了同一区域时会走字符级细化，而字符级 LCS 把 `\r` 当可丢弃差异匹配掉
     // ⇒ 整个文件被静默改写成 LF（探针 F/F2 实测）。
-    //
     // 口径刻意保守：只有 base 的行尾**统一**、且某一侧也**统一**为另一种风格时才归一（视为"非编辑"），
     // 结果沿用 base 的风格；base 本身混行尾 ⇒ 一律不动（宁可冲突，也不替用户改写形状）。
     const baseEol = TextThreeWayMerge.eolOf(base);

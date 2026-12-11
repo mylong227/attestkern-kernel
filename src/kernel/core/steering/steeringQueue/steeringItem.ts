@@ -1,4 +1,4 @@
-import type { FileAttachment,ImageContent } from "../../../../contracts/ports/model/model.ts";
+import type { FileAttachment, ImageContent } from "../../../../contracts/ports/model/model.ts";
 
 /** 一条待注入的插话（与 `turns.run` 的 prompt/images/files 同构）。 */
 export interface SteeringItem {

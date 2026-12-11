@@ -8,7 +8,7 @@
  * - 不碰 fresher than threshold（可能是另一个正在运行的进程）；
  * - 符号链接一律跳过（避免 rmSync 跟随到工作区外）。
  */
-import { lstatSync,readdirSync,rmSync,unlinkSync } from 'node:fs';
+import { lstatSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runtimeLimits } from '../util/runtimeLimits.ts';

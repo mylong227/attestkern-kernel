@@ -1,7 +1,6 @@
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 // Agent loop 审计回归测试（2026-09-08）。
-//
 // 背景：连续多轮「模型 400 / 无结果 / 疑似死循环」的表象修复后，对主循环做一次
 // 结构性体检。本文件把审计发现的缺陷逐个做成**可执行断言**（先红后绿）：
 //  A. resume 会话本轮无输出时，finalText 串到上一轮历史答案（静默错误答案）；

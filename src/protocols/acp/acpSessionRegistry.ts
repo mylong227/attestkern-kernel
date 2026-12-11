@@ -1,4 +1,4 @@
-import type { AcpAuthIdentity,AcpSessionInfo } from './acpProtocol.ts';
+import type { AcpAuthIdentity, AcpSessionInfo } from './acpProtocol.ts';
 import { ACP_ERROR_INVALID_PARAMS } from './acpProtocol.ts';
 import { AcpRequestError } from './acpRequestError.ts';
 import type { AcpSessionState } from "./acpSessionRegistry/acpSessionState.ts";

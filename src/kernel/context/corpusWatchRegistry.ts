@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { statSync,watch,type FSWatcher } from 'node:fs';
-import { join,sep } from 'node:path';
+import { statSync, watch, type FSWatcher } from 'node:fs';
+import { join, sep } from 'node:path';
 import { ContextEngine } from './contextEngine.ts';
 import type { CorpusWatchStats } from "./corpusWatchRegistry/corpusWatchStats.ts";
 export type { CorpusWatchStats } from "./corpusWatchRegistry/corpusWatchStats.ts";

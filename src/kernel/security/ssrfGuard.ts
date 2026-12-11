@@ -1,10 +1,10 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import type { SsrfOptions } from '../../contracts/ports/security/ssrfOptions.ts';
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { IpAddress } from '../util/ipAddress.ts';
 import type { SsrfVerdict } from "./ssrfGuard/ssrfVerdict.ts";
-import { DEFAULT_SSRF_POLICY,type SsrfPolicy } from './ssrfPolicy.ts';
+import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from './ssrfPolicy.ts';
 
 /**
  * SSRF 防护：拦截私有/保留网段与云元数据端点的访问。

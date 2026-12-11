@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
-import { cpSync,promises as fsp,mkdirSync,writeFileSync } from 'node:fs';
+import { cpSync, promises as fsp, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename,join } from 'node:path';
+import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 import { log } from '../util/logger.ts';
 import { CancelledError } from '../core/loop/cancelledError.ts';

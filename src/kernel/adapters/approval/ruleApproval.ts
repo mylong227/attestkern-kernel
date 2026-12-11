@@ -3,8 +3,8 @@ ApprovalDecision,
 ApprovalPort,
 ApprovalRequest,
 } from '../../../contracts/ports/runtime/approval.ts';
-import type { ApprovalRule,ApprovalRuleDecision } from './approvalRule.ts';
-import { commandGlob,type CommandGlob } from './commandGlob.ts';
+import type { ApprovalRule, ApprovalRuleDecision } from './approvalRule.ts';
+import { commandGlob, type CommandGlob } from './commandGlob.ts';
 import type { RuleApprovalOptions } from "./ruleApproval/ruleApprovalOptions.ts";
 export type { RuleApprovalOptions } from "./ruleApproval/ruleApprovalOptions.ts";
 

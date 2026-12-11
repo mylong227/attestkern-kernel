@@ -8,7 +8,7 @@ StepUpReceipt,
 TaintAttestation,
 ToolEffectClass,
 } from '../../../contracts/ports/security/contextTaint.ts';
-import type { ToolCall,ToolContext,ToolResult } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolContext, ToolResult } from '../../../contracts/ports/tool/tool.ts';
 import { AuditRecorder } from '../../receipts/auditRecorder.ts';
 import { Jcs } from '../../receipts/jcs.ts';
 import { ContextTaint } from '../../security/contextTaint.ts';

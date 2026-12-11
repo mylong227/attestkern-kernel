@@ -77,7 +77,6 @@ export class ConformalRiskCalibrator {
     const grid = [...new Set(units.map((unit) => unit.score))].sort((a, b) => a - b);
     // 预算点单调：L̂(τ) 随 τ 不减 ⇒ 条件满足集是网格的**上段**，
     // 最大满足点 = 从最大网格点向下扫到的第一个满足点。
-    //
     // 复杂度：先把单元按分数排序，再对每个网格点滚动累计「严格低于 τ 的不利数」，
     // 从 O(n·grid) 降到 O(n log n + n)。adverse 是整数，累计无浮点漂移，
     // 结果与逐点 reduce 的暴力实现逐位一致（属性判据对拍）。

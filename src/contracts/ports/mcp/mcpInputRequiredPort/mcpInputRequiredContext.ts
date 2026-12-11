@@ -1,5 +1,5 @@
 import type { ToolCall } from "../../tool/tool.ts";
-import type { McpClientCapabilities,McpInputResponses } from "../mcpProtocolTypes.ts";
+import type { McpClientCapabilities, McpInputResponses } from "../mcpProtocolTypes.ts";
 
 /**
  * @beta

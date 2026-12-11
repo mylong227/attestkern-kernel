@@ -1,5 +1,5 @@
-import { lstatSync,readdirSync } from "node:fs";
-import { join,relative,sep } from "node:path";
+import { lstatSync, readdirSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 import { WorkspaceFileWalker } from "../../util/workspaceFileWalker.ts";
 import type { CorpusWalkDecision } from "./corpusWalkDecision.ts";
 import type { WalkState } from "./walkState.ts";

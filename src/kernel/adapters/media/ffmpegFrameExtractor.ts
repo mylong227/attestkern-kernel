@@ -3,7 +3,7 @@ FrameExtractionRequest,
 FrameExtractionResult,
 MediaFrameExtractor,
 } from '../../../contracts/ports/media/frameExtractor.ts';
-import type { MediaFrame,MediaKind,MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
+import type { MediaFrame, MediaKind, MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
 import type { VideoFrameFormat } from '../../../contracts/ports/media/mediaTypes/videoFrameFormat.ts';
 import { MediaFrameBudget } from '../../media/frameEncoder.ts';
 import { ImageStreamSplitter } from '../../media/imageStreamSplitter.ts';

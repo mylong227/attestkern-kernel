@@ -1,4 +1,4 @@
-import { dirname,join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { FfmpegLocation } from "./ffmpegLocator/ffmpegLocation.ts";
 export type { FfmpegLocation } from "./ffmpegLocator/ffmpegLocation.ts";
 export type { FfmpegLocatorOptions } from "./ffmpegLocator/ffmpegLocatorOptions.ts";

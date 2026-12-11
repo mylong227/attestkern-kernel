@@ -1,4 +1,4 @@
-import { type LongTaskAggregate,type LongTaskFailureBreakdown } from "../longTaskCatalog.ts";
+import { type LongTaskAggregate, type LongTaskFailureBreakdown } from "../longTaskCatalog.ts";
 import type { LongTaskAgentTaskReport } from "./longTaskAgentTaskReport.ts";
 
 /** 整体报告。 */

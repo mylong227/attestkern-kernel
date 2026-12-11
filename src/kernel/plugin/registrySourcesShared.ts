@@ -1,4 +1,4 @@
-import { existsSync,readFileSync,readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { get } from 'node:https';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';

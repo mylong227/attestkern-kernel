@@ -3,8 +3,8 @@ import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagent
 import { EffectExecutor } from '../core/effects/effectExecutor.ts';
 import type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
 import { WorkflowIsolation } from './workflowIsolation.ts';
-import { WorkflowRunner,type WorkflowRunnerOptions } from './workflowRunner.ts';
-import type { WorkflowDef,WorkflowResult } from './workflowTypes.ts';
+import { WorkflowRunner, type WorkflowRunnerOptions } from './workflowRunner.ts';
+import type { WorkflowDef, WorkflowResult } from './workflowTypes.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
 

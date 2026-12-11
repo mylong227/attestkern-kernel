@@ -14,7 +14,7 @@
  * @maturity L1 — 桶内排序与容量淘汰 / 冻结复活与 promoted 永久退役 / 同键重入档
  * @maturityEvidence tests/unit/evolutionCandidateFlow.test.ts
  */
-import type { ArchivedCandidate,Candidate,CandidateArchivePort } from '../../contracts/ports/runtime/evolution.ts';
+import type { ArchivedCandidate, Candidate, CandidateArchivePort } from '../../contracts/ports/runtime/evolution.ts';
 import type { BucketedCandidateArchiveOptions } from "./bucketedCandidateArchive/bucketedCandidateArchiveOptions.ts";
 
 /** 永久退役冻结 reason（约定值：reviveFor 不复活，见模块注释）。 */

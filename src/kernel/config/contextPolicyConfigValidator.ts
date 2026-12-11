@@ -6,11 +6,11 @@
  * `resolve`（校验与解析同源：缺省两级全关 = 当前行为显式快照）。
  */
 
-import { existsSync,readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { ContextPolicyConfig } from '../../contracts/ports/config/contextPolicyConfig.ts';
 import type { FileConfig } from './configFile.ts';
-import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
+import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import type { FactoryDefaults } from "./contextPolicyConfigValidator/factoryDefaults.ts";
 import type { ResolvedContextPolicy } from "./contextPolicyConfigValidator/resolvedContextPolicy.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

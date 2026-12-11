@@ -1,9 +1,9 @@
-import type { ApprovalDecision,ApprovalPort,ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import type { RpcMessage } from '../../kernel/protocolsSupport.ts';
-import { jsonRpc,PendingRequests } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc, PendingRequests } from '../../kernel/protocolsSupport.ts';
 import { AcpAuthentication } from './acpAuthentication.ts';
 import { AcpEventMapper } from './acpEventMapper.ts';
 import type {

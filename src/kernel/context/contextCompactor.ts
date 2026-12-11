@@ -15,7 +15,7 @@ import { CompactionTriggerSignals } from './compactionTriggerSignals.ts';
 import type { RequestOverhead } from "./contextCompactor/requestOverhead.ts";
 import { ContextImageBudget } from './contextImageBudget.ts';
 import { DeterministicCompressor } from './deterministicCompressor.ts';
-import { TokenEstimator,type TokenAccountableMessage } from './tokenEstimator.ts';
+import { TokenEstimator, type TokenAccountableMessage } from './tokenEstimator.ts';
 export type { CompactionOptions } from "./contextCompactor/compactionOptions.ts";
 export type { RequestOverhead } from "./contextCompactor/requestOverhead.ts";
 export type { ShrinkReport } from "./contextCompactor/shrinkReport.ts";
@@ -271,7 +271,6 @@ export class ContextCompactor {
       // **不能在这里静默丢**（2026-10-21 修）：游标快路径原先会从 tail 头部逐条丢弃，
       // 但既不更新摘要、也不前移游标、也不记日志 ⇒ 长会话第一次压缩后，中段历史
       // 以「滑窗淘汰」方式无痕消失，模型只看到旧摘要 + 最新几条，且事后无法从日志发现。
-      //
       // 能重新折叠就交给主路径：真实 boundary 还能前移时，把旧 tail 纳入新 head，
       // 生成覆盖更长的摘要并写回游标。用 roundAlignedBoundary 而不是裸下标，
       // 否则「边界被工具轮对齐左移」会让同一 boundary 反复触发重折叠。

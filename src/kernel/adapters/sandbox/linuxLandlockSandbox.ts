@@ -20,9 +20,9 @@
  * 前三条是「能力自述」的依据（进 {@link SandboxCapabilityTable}），第四条是「本后端是否可用」的判据。
  * 因此**内核支持但没有 helper 时，本后端依然 fail-closed**——承认做不到，比假装隔离安全得多。
  */
-import { accessSync,constants } from 'node:fs';
+import { accessSync, constants } from 'node:fs';
 import { release } from 'node:os';
-import type { SandboxAction,SandboxDecision,SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
 import { PosixShell } from '../../util/posixShell.ts';

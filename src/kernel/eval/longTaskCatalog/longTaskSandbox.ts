@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync,existsSync,mkdirSync,mkdtempSync,statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { LongTaskSandboxOptions } from "./longTaskSandboxOptions.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';

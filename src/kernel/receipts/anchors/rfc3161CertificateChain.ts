@@ -30,7 +30,7 @@
  * 失败一律转成 `{ok:false, detail}` 供上层落 `ANCHOR_UNTRUSTED`。
  */
 import type { KeyObject } from 'node:crypto';
-import { createHash,X509Certificate } from 'node:crypto';
+import { createHash, X509Certificate } from 'node:crypto';
 import { DerElement } from './derElement.ts';
 import { DerError } from './derError.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';

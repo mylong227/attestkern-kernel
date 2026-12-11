@@ -27,7 +27,7 @@ import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigVal
 import { configBuilder } from './configBuilder.ts';
 import type { CorePortsAssembly } from "./corePortsAssembler/corePortsAssembly.ts";
 import type { SandboxProbeInput } from "./corePortsAssembler/sandboxProbeInput.ts";
-import { ENV,KernelEnv } from './kernelEnv.ts';
+import { ENV, KernelEnv } from './kernelEnv.ts';
 
 /** 原 `CorePorts` 声明已搬入 `ports/config/corePorts.ts`（G25 收尾，契约归 ports）；此处桶再导出保持公共 API 面不变。 */
 export type { CorePorts } from '../../contracts/ports/config/corePorts.ts';

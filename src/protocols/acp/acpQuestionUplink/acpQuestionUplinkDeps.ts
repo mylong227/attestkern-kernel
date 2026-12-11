@@ -1,4 +1,4 @@
-import type { AcpElicitationRequest,AcpElicitationResponse,AcpPermissionOutcome,AcpPermissionRequest } from "../acpProtocol.ts";
+import type { AcpElicitationRequest, AcpElicitationResponse, AcpPermissionOutcome, AcpPermissionRequest } from "../acpProtocol.ts";
 
 /**
  * ACP 提问上行（2026-11-01 接线收口；2026-11-02 补 elicitation）。

@@ -6,12 +6,12 @@
  * 运行时必须同样合法）。
  */
 
-import { existsSync,readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { RetrievalContextConfig } from '../../contracts/ports/config/retrievalContextConfig.ts';
 import type { RetrievalContextPolicy } from '../../contracts/ports/context/retrievalContextPort.ts';
 import type { FileConfig } from './configFile.ts';
-import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
+import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import type { FactoryDefaults } from "./retrievalContextConfigValidator/factoryDefaults.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 

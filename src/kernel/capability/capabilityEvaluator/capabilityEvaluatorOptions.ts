@@ -1,4 +1,4 @@
-import type { CapabilitySchemaRegistryPort,EvalContext } from "../../../contracts/ports/capability.ts";
+import type { CapabilitySchemaRegistryPort, EvalContext } from "../../../contracts/ports/capability.ts";
 
 /** 评估器选项。 */
 export interface CapabilityEvaluatorOptions {

@@ -1,4 +1,4 @@
-import type { SpillHandle,SpillPort } from '../../../contracts/ports/memory/spill.ts';
+import type { SpillHandle, SpillPort } from '../../../contracts/ports/memory/spill.ts';
 import { Id } from '../../util/id.ts';
 import type { MemorySpillOptions } from "./memorySpill/memorySpillOptions.ts";
 

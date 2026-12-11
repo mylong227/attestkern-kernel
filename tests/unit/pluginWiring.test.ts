@@ -1,8 +1,6 @@
 // M23 plugin 端到端通电判据——断线清偿：此前开启 plugin.enabled 只装配句柄、不装载任何插件。
-//
 // 覆盖：AttestKernel.create 启动即装载（仓库内 fixture 插件 → 工具落注册表）、坏插件逐件告警
 // 不断链、capabilities() 三栈如实汇报、plugin/capability 入 passthroughSections（可读副本）。
-//
 // 为什么 fixture 放仓库内而不是临时目录：vitest（vite）会把动态 import 拦进自身模块图，
 // 项目外路径（%TEMP%）解析必败；生产 node 无此限制（dist 冒烟已验证全链）。
 import { test } from 'vitest';

@@ -5,7 +5,7 @@
  * 使用 Ed25519（Node 内置 crypto）。分发方用私钥签名；使用方在 `--skills` 加载时用
  * `ATTESTKERN_SKILL_TRUSTED_KEY` 指向的可信公钥验签，未配置可信公钥的签名包一律拒绝。
  */
-import { createPrivateKey,createPublicKey,sign,verify } from 'node:crypto';
+import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import type { SkillEntry } from '../../contracts/ports/skill/skillEntry.ts';
 import { CanonicalOrder } from '../util/canonicalOrder.ts';
 import type { SignedSkillManifest } from "./skillManifestSigner/signedSkillManifest.ts";

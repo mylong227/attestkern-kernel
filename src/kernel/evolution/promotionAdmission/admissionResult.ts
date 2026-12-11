@@ -1,4 +1,4 @@
-import type { Candidate,PromotionVerdict } from "../../../contracts/ports/runtime/evolution.ts";
+import type { Candidate, PromotionVerdict } from "../../../contracts/ports/runtime/evolution.ts";
 import type { ImprovementProposal } from "../failurePatternMiner.ts";
 import type { AdmissionRejection } from "./admissionRejection.ts";
 

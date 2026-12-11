@@ -1,8 +1,8 @@
-import { mkdir,readFile,realpath,rm,stat } from 'node:fs/promises';
-import { dirname,resolve,sep } from 'node:path';
+import { mkdir, readFile, realpath, rm, stat } from 'node:fs/promises';
+import { dirname, resolve, sep } from 'node:path';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { FileSnapshot,FileSnapshotEntry,WorkspaceSnapshotPort } from '../../contracts/ports/tool/workspaceSnapshot.ts';
+import type { FileSnapshot, FileSnapshotEntry, WorkspaceSnapshotPort } from '../../contracts/ports/tool/workspaceSnapshot.ts';
 import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { SessionEventValidator } from '../util/sessionEventValidator.ts';

@@ -1,12 +1,12 @@
-import type { FileAttachment,ImageContent } from '../../contracts/ports/model/model.ts';
+import type { FileAttachment, ImageContent } from '../../contracts/ports/model/model.ts';
 import type { DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
-import type { AgentPort,AgentResult,ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
+import type { AgentPort, AgentResult, ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
-import { ConfigSections,type ConfigView } from '../config/configSections.ts';
+import { ConfigSections, type ConfigView } from '../config/configSections.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
@@ -19,7 +19,7 @@ import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts'
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import { Id } from '../util/id.ts';
-import { log,Logger } from '../util/logger.ts';
+import { log, Logger } from '../util/logger.ts';
 import type { ReasoningEffort } from '../util/reasoningBudget.ts';
 import { WorkspaceIdentity } from '../util/workspaceIdentity.ts';
 import type { SessionTurnInput } from "./agent/sessionTurnInput.ts";
@@ -46,7 +46,7 @@ import type { SessionScopedState } from './session/sessionScopedState.ts';
 import { SessionStateStore } from './session/sessionStateStore.ts';
 import { SessionInjector } from './sessionInjector.ts';
 import { SessionRecorder } from './sessionRecorder.ts';
-import { InterjectionClassifier,type InterjectionDecision } from './steering/interjectionClassifier.ts';
+import { InterjectionClassifier, type InterjectionDecision } from './steering/interjectionClassifier.ts';
 import { InterjectionLexicon } from './steering/interjectionLexicon.ts';
 import { SteeringQueue } from './steering/steeringQueue.ts';
 import { ToolExposurePlanner } from './toolExposurePlanner.ts';
@@ -142,7 +142,6 @@ export class Agent implements AgentPort {
     skills?: SkillRegistry,
   ) {
     // 缺省取**运行时组合根里那一份**（`ResolvedConfig.skillRegistry`，由 `assembleSkillStack` 装配）。
-    //
     // 为什么必须在这里兜底，而不是要求每个调用点显式传：实测 11 个 `new Agent(runtime)` 调用点里
     // **只有 1 个**（server 的 agentRuntimeHost）传了技能注册表 ⇒ 配置文件/CLI 受种的技能在
     // CLI、子代理、工作流、eval 等全部路径上**从不注入**（声明支持、全链路静默失效）。

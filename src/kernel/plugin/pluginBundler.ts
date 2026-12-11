@@ -1,4 +1,4 @@
-import { createHmac,randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import {
 chmodSync,
 copyFileSync,
@@ -9,13 +9,13 @@ readFileSync,
 rmSync,
 writeFileSync,
 } from 'node:fs';
-import { isAbsolute,join,resolve,sep } from 'node:path';
+import { isAbsolute, join, resolve, sep } from 'node:path';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { DigestEquals } from '../util/digestEquals.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { BundlePluginRef } from "./pluginBundler/bundlePluginRef.ts";
-import { Zip,type ZipEntry } from './zip.ts';
+import { Zip, type ZipEntry } from './zip.ts';
 export type { BundleManifest } from "./pluginBundler/bundleManifest.ts";
 export type { BundlePatch } from "./pluginBundler/bundlePatch.ts";
 export type { BundlePluginRef } from "./pluginBundler/bundlePluginRef.ts";

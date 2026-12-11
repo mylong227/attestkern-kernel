@@ -1,5 +1,5 @@
 import { readdir } from 'node:fs/promises';
-import { join,resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';

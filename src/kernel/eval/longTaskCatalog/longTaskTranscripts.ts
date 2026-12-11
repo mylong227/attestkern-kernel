@@ -1,5 +1,5 @@
-import { mkdirSync,writeFileSync } from "node:fs";
-import { join,resolve } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 /**
  * transcript 落盘（每次运行一个文件；报告里回传绝对路径）。

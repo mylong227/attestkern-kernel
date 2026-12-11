@@ -1,6 +1,5 @@
 // M23 ssrfPolicy 接线判据——断线清偿：策略表从「声明/校验/透传三层齐全但运行时不喂」
 // 修为「组合根解析 → seed → web_fetch 出站校验」全链。
-//
 // 覆盖：resolveSsrfPolicy 语义（缺省回落 / 归一化 / fail-closed）、WebFetchTool 注入策略后
 // 自定义元数据主机被拦、未注入时行为不变（env 判定 + 默认档）、注入后正常域名照常抓取。
 import { test } from 'vitest';

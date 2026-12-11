@@ -1,22 +1,16 @@
 // 会话存档的**文件布局**：主目录 + `archive/` 子目录（归档 = 冷存储）。
-//
 // ## 为什么归档要真的挪文件（2026-09-27 用户要求「把归档冷存储也做完」）
-//
 // 只把归档会话从列表里过滤掉，磁盘上它们与活跃会话**毫无区别**：任何按目录扫描 / 按 id 拼路径的读取
 // 都会照旧命中它们（检索、统计、回放都可能带进来）。归档要成为一件**真事**，就得让「归档会话不在
 // 主目录里」这条不变量成立：挪进 `archive/` 子目录，**恢复时挪回来**。
-//
 // 挪动是本类唯一的写操作，且一律用 `rename`（同分区原子）：任何时刻文件要么在主目录、要么在归档目录，
 // 不存在「两边都没有」或「两边都有（半截）」的中间态。
-//
 // ## 谁必须知道这件事（这就是本类存在的意义：**只有一处**定义路径规则）
-//
 // - 会话服务（列表 / 改名 / 删除 / 分叉 / 归档）：读写侧车与挪文件；
 // - 事件存储（`JsonlStorage` 的 load/save）与遥测读取（`sessionEventReader`）：**读不到主目录时要回落
 //   归档目录**，否则「打开归档会话看历史」会得到空历史（比报错更糟：看起来像历史丢了）；
 // - 写入前 `ensureMain`：续聊一个已归档的会话时**先把文件挪回来**，避免「主目录新建一个只有新事件的
 //   文件」把历史劈成两半。
-//
 // 纯路径规则 + 同步 fs，无 React/无业务状态，可单测（见 tests/unit/sessionArchiveLayout.test.ts）。
 
 import { createHash } from 'node:crypto';
@@ -32,7 +26,7 @@ statSync,
 statfsSync,
 unlinkSync,
 } from 'node:fs';
-import { dirname,join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { ArchiveMoveResult } from "./sessionArchiveLayout/archiveMoveResult.ts";
 import { SessionFileCodec } from './sessionFileCodec.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

@@ -196,7 +196,6 @@ export class StepContextBuilder {
       );
       if (result.state !== undefined && statePersistence === 'persist') {
         // 游标持久化：写回事件日志（system 事件），崩溃/重启后可恢复，跨步复用摘要。
-        //
         // **只在游标变化时写回**：压缩快路径每步都返回**同一个** state，无条件写回会让同一份
         // `ATTESTKERN_COMPACTION_V1`（正文即全文摘要）在长会话里逐步骤增——实测第 4 步的请求体里
         // 已含 4 份摘要副本 + 3 行内部游标标记，白烧 prompt token 并稀释注意力。

@@ -32,8 +32,8 @@
  * Windows 下 serve 正持有的会话文件删除会 EBUSY/EPERM——**逐组 try/catch 进 skipped**，
  * 绝不让 GC 让 serve 起不来；被锁的组下一次 GC 再试。dry-run 全程不删，报告里给"将会删除"清单。
  */
-import { existsSync,readdirSync,readFileSync,rmSync,statSync } from 'node:fs';
-import { basename,join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
 import type { SessionGcOptions } from "./sessionGc/sessionGcOptions.ts";

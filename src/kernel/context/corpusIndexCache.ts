@@ -20,15 +20,15 @@
  *    只有真正走到 `indexRoot` 才算未命中。索引失败（返回 null）**不计入样本**——它不是缓存语义，
  *    混入会低估命中率。
  */
-import { readFileSync,statSync } from 'node:fs';
-import { join,sep } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
-import { ContextEngine,type IndexedCorpus } from './contextEngine.ts';
+import { ContextEngine, type IndexedCorpus } from './contextEngine.ts';
 import { CorpusFileParser } from './corpusFileParser.ts';
 import { CorpusIncrementalUpdater } from './corpusIncrementalUpdater.ts';
 import type { CorpusIndexCacheOptions } from "./corpusIndexCache/corpusIndexCacheOptions.ts";
-import { CorpusIndexFactory,type CacheEntry } from './corpusIndexFactory.ts';
+import { CorpusIndexFactory, type CacheEntry } from './corpusIndexFactory.ts';
 import { CorpusWatchRegistry } from './corpusWatchRegistry.ts';
 
 /** 缓存条目：语料 + 索引时间戳 + 文件内容签名（用于 TTL 失效与内容增量复用）。 */

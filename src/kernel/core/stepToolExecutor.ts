@@ -2,9 +2,9 @@ import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
-import type { ToolCall,ToolContext,ToolResult } from '../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { EnforcementModeResolver,type EnforcementMode } from '../security/enforcementModeResolver.ts';
+import { EnforcementModeResolver, type EnforcementMode } from '../security/enforcementModeResolver.ts';
 import { ProvenanceTracker } from '../security/provenanceTracker.ts';
 import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
 import { CancellationClassifier } from '../util/cancellationClassifier.ts';
@@ -26,12 +26,12 @@ import { ToolCallPairing } from './loop/toolCallPairing.ts';
 import { ToolExecutionGuard } from './loop/toolExecutionGuard.ts';
 import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
 import { ToolResultPipeline } from './loop/toolResultPipeline.ts';
-import { ToolResultRecorder,type ToolHookContext } from './loop/toolResultRecorder.ts';
+import { ToolResultRecorder, type ToolHookContext } from './loop/toolResultRecorder.ts';
 import { ToolScheduler } from './loop/toolScheduler.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
 import { StepToolCapflow } from './stepToolCapflow.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
-import { MUTATING_TOOLS,ToolGate } from './toolGate.ts';
+import { MUTATING_TOOLS, ToolGate } from './toolGate.ts';
 import { ToolResourceGate } from './toolResourceGate.ts';
 
 /**
@@ -360,7 +360,6 @@ export class StepToolExecutor {
     if (context.delegation !== undefined) this.auditTrail.appendDelegation(StepDelegationGate.recordOf(context.delegation, call.id));
     // 审批 + 沙箱门禁（用户配置策略层）：native 与 JS 路径共用同一道门禁，
     // 保证 --approval / --sandbox 在两种后端下行为一致（修复 #66 旁路缺陷）。
-    //
     // 2026-11-07 审计 P0：门禁端口自身抛异常时，旧实现让它穿到 ToolScheduler.safeExecute，
     // 转成失败结果后被调用点丢弃——staged 为空 ⇒ 事件流**既无 tool_call 也无 tool_result**，
     // 模型看到的是自己从未调用过。此处把异常收敛为「带原因的拒绝结果」，与正常拒绝共用

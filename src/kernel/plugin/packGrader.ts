@@ -29,7 +29,7 @@
  */
 import { log } from '../util/logger.ts';
 import type { PackGradeCode } from "./packGrader/packGradeCode.ts";
-import type { PackCapability,PackScanReport } from './packStaticScanner.ts';
+import type { PackCapability, PackScanReport } from './packStaticScanner.ts';
 import { PackStaticScanner } from './packStaticScanner.ts';
 export type { PackGradeCode } from "./packGrader/packGradeCode.ts";
 export type { PackGradeInput } from "./packGrader/packGradeInput.ts";

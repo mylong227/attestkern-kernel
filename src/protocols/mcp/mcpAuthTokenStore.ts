@@ -5,8 +5,8 @@
  * `McpAuthProvider` 在 oauth 配置下按 resource 读取。文件里只有令牌与必要元数据，
  * 不含 client_secret；损坏/未知版本按空处理，不阻断启动。
  */
-import { chmodSync,existsSync,mkdirSync,readFileSync,renameSync,statSync,writeFileSync } from 'node:fs';
-import { dirname,join } from 'node:path';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { AttestHome } from '../../kernel/protocolsSupport.ts';
 import type { McpStoredToken } from "./mcpAuthTokenStore/mcpStoredToken.ts";
 export type { McpStoredToken } from "./mcpAuthTokenStore/mcpStoredToken.ts";

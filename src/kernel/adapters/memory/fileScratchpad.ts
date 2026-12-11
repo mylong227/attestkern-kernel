@@ -5,11 +5,11 @@
  * - 有界：只保留最近 `maxNotes` 条（默认 50），交接物是热数据不是档案。
  * - workspaceRoot 以 getter 注入：支持运行时 `workspace.switch` 后写到正确的项目。
  */
-import { existsSync,mkdirSync,readFileSync } from 'node:fs';
-import { dirname,join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
 
-import type { ScratchpadNote,ScratchpadPort } from '../../../contracts/ports/memory/scratchpad.ts';
+import type { ScratchpadNote, ScratchpadPort } from '../../../contracts/ports/memory/scratchpad.ts';
 import type { FileScratchpadOptions } from "./fileScratchpad/fileScratchpadOptions.ts";
 
 const FILE = 'scratchpad.json';

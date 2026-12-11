@@ -1,6 +1,6 @@
-import type { WebSearchProvider,WebSearchResult } from "../../../../../contracts/ports/tool/webSearchProvider.ts";
+import type { WebSearchProvider, WebSearchResult } from "../../../../../contracts/ports/tool/webSearchProvider.ts";
 import { endpointDefaults } from "../../../../util/endpointDefaults.ts";
-import { MAX_RESULTS,SEARCH_TIMEOUT_MS } from "./webSearchProvidersValues.ts";
+import { MAX_RESULTS, SEARCH_TIMEOUT_MS } from "./webSearchProvidersValues.ts";
 import { ErrorCode, AttestError } from '../../../../../contracts/errors/attestError.ts';
 
 export class TavilyWebSearch implements WebSearchProvider {

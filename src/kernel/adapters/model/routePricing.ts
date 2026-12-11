@@ -211,7 +211,6 @@ export const UNPRICED_DEFAULT_FAMILIES: Readonly<Record<string, string>> = {
   // 2026-10-11：原先登记 8 个族，本轮把**查得到公开价目**的都填进了 DEFAULT_ROUTE_PRICING
   // （deepseek-v4 / moonshot-v1 / glm-4.5 / gemini-2.5 / claude-3-5-haiku / gpt-4.1 /
   // qwen 云端明确档位）。剩下这几个仍**不给数字**，理由更新为「实际查过什么」：
-  //
   // 2026-10-15 复核：原 `kimi-k2` 登记项**已删除**——厂商模型列表页明文写着 k2 系列
   // （含 kimi-k2-turbo-preview / kimi-k2-0905-preview）已于 2026-05-25 下线、moonshot-v1 系列
   // 已于 2026-08-31 下线 ⇒ 它们**不再出货**（`defaults/providers.json` 的 moonshot 预设已迁移到

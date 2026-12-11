@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import type { Worker,WorkerRequest,WorkerResult } from '../../contracts/ports/worker/worker.ts';
+import type { Worker, WorkerRequest, WorkerResult } from '../../contracts/ports/worker/worker.ts';
 import { ProcessTreeKiller } from '../adapters/tool/shell/processTreeKiller.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import type { CliWorkerOptions } from "./cliWorker/cliWorkerOptions.ts";

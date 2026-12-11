@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
-import type { TaintLevel,ToolEffectClass } from "../../../contracts/ports/security/contextTaint.ts";
+import type { TaintLevel, ToolEffectClass } from "../../../contracts/ports/security/contextTaint.ts";
 import type { ToolCall } from "../../../contracts/ports/tool/tool.ts";
 import { EventMerkle } from "../../receipts/eventMerkle.ts";
 import { Jcs } from "../../receipts/jcs.ts";

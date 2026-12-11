@@ -11,7 +11,7 @@ ToolDefinition,
 ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { ENV,KernelEnv } from '../../../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { log } from '../../../util/logger.ts';
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';

@@ -7,7 +7,7 @@
  * 且把候选清单做成**可注入**的——测试不该依赖本机恰好装了 Chrome。
  */
 import { existsSync } from 'node:fs';
-import { delimiter,join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { KernelEnv } from '../../config/kernelEnv.ts';
 import type { ChromeLookup } from "./chromeLocator/chromeLookup.ts";
 export type { ChromeLocatorOptions } from "./chromeLocator/chromeLocatorOptions.ts";

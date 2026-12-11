@@ -1,4 +1,4 @@
-import type { AnchorVerificationStatus,ReceiptProblem } from "../../../contracts/ports/receipts/auditPack.ts";
+import type { AnchorVerificationStatus, ReceiptProblem } from "../../../contracts/ports/receipts/auditPack.ts";
 
 /** 单条回执内所有 anchor 的合并结论（私有，不进入契约面）。 */
 export interface AnchorOutcome {

@@ -29,15 +29,15 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MaintenanceLimits } from '../../contracts/ports/config/runtimeLimits.ts';
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { AttestHome } from '../util/attestHome.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
 import type { MaintenanceOptions } from "./maintenanceRunner/maintenanceOptions.ts";
-import { ServeInstance,type ServeInstanceRecord } from './serveInstance.ts';
-import { SessionGc,type SessionGcOptions,type SessionGcReport } from './sessionGc.ts';
+import { ServeInstance, type ServeInstanceRecord } from './serveInstance.ts';
+import { SessionGc, type SessionGcOptions, type SessionGcReport } from './sessionGc.ts';
 import { SessionStorageLocation } from './sessionStorageLocation.ts';
-import { TmpSweep,type TmpSweepReport } from './tmpSweep.ts';
+import { TmpSweep, type TmpSweepReport } from './tmpSweep.ts';
 
 /** 一天的毫秒数（数据里按"天"表达保留年龄，运行时按毫秒计算）。 */
 const DAY_MS = 24 * 60 * 60 * 1000;

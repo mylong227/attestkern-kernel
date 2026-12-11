@@ -463,7 +463,6 @@ export class WorkflowRunner {
     // 失败才阻塞下游；**成功但无产出**（finalText 为 undefined）只是「没有内容可注入下游」，
     // 若把它并入失败集合，下游会被 fail-closed 跳过、整体 ok 变 false——等于把
     // 「这一步没吐文本」误判成「这一步失败了」，并把假故障一路传染给全部下游。
-    //
     // 注入值的「未完成标注」口径统一在 `WorkflowStepResults.blackboardValueOf`（2026-11-08
     // 审计 P2）：截断/熔断之外，**验证失败 / 未验证**也必须标注——子代理带着
     // `verificationState:'failed'|'unverified'` 收尾时，它的文本不得被下游读作已确认事实。

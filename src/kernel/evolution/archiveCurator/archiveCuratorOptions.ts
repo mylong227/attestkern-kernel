@@ -1,4 +1,4 @@
-import type { Candidate,CandidateArchivePort } from "../../../contracts/ports/runtime/evolution.ts";
+import type { Candidate, CandidateArchivePort } from "../../../contracts/ports/runtime/evolution.ts";
 import type { EliteReentryDiscovery } from "../eliteReentryDiscovery.ts";
 
 /** 档案管理员选项。 */

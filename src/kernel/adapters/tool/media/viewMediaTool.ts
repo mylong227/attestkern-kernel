@@ -1,5 +1,5 @@
-import { open,stat } from 'node:fs/promises';
-import { basename,extname } from 'node:path';
+import { open, stat } from 'node:fs/promises';
+import { basename, extname } from 'node:path';
 import type {
 FrameSelectionPolicy,
 FrameStrategy,

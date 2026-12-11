@@ -1,7 +1,7 @@
 /**
  * attestkern.json 的嵌套配置编解码（2026-11-22 schema 合并）。
  *
- * 用户配置从 50 个扁平键合并为 18 个语义段：
+ * 用户配置从 50 个扁平键合并为 19 个语义段：
  *   model / storage / workspace / profile / approval / sandbox / tools / context /
  *   memory / cost / mcp / plugins / skills / media / evolution / decision / capflow / ui / agent
  *

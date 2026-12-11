@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { CapFlowAction,CapFlowDecision,CapFlowInstructionInput,SourceCapability } from '../../contracts/ports/security/capflow.ts';
+import type { CapFlowAction, CapFlowDecision, CapFlowInstructionInput, SourceCapability } from '../../contracts/ports/security/capflow.ts';
 import type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
 import { ToolOutputLeak } from '../core/loop/toolOutputLeak.ts';
 import { Shape } from '../util/shapeGuard.ts';

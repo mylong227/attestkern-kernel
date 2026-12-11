@@ -6,13 +6,13 @@
  * `resolve`（校验与运行时解析**同源**：配置层说合法、运行时必须同样合法）。
  */
 
-import { existsSync,readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { CalibratedAutonomyConfig } from '../../contracts/ports/config/calibratedAutonomyConfig.ts';
 import type { FactoryDefaults } from "./calibratedAutonomyConfigValidator/factoryDefaults.ts";
 import type { ResolvedCalibratedAutonomy } from "./calibratedAutonomyConfigValidator/resolvedCalibratedAutonomy.ts";
 import type { FileConfig } from './configFile.ts';
-import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
+import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */

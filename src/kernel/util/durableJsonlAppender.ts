@@ -1,4 +1,4 @@
-import { appendFileSync,closeSync,existsSync,mkdirSync,openSync,readFileSync,readSync,statSync,truncateSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, truncateSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { TornTailReport } from "./durableJsonlAppender/tornTailReport.ts";
 export type { DurableAppendOptions } from "./durableJsonlAppender/durableAppendOptions.ts";

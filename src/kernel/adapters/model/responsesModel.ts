@@ -20,7 +20,7 @@ import { RequestStallGuard } from './requestStallGuard.ts';
 import { ResponsesInput } from './responsesInput.ts';
 import type { ResponsesConfig } from "./responsesModel/responsesConfig.ts";
 import { ResponsesStreamAccumulator } from './responsesStreamAccumulator.ts';
-import type { ResponsesOutputItem,ResponsesResponse } from './responsesTypes.ts';
+import type { ResponsesOutputItem, ResponsesResponse } from './responsesTypes.ts';
 import { sseParser } from './sseParser.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';

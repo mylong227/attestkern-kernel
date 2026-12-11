@@ -1,7 +1,7 @@
 /**
  * 配置分区视图（`ResolvedConfig` 的语义读面）。
  *
- * `ResolvedConfig` 是组合根的统一注入契约（140 个字段：端口 + 开关 + 数值），
+ * `ResolvedConfig` 是组合根的统一注入契约（127 个字段：端口 + 开关 + 数值），
  * 调用方直接 `runtime.config.xxx` 时看不出字段属于哪个域，也无法在 review 时
  * 判断“这个模块该碰哪些配置”。本类提供**只读分区**：
  *
@@ -41,6 +41,9 @@ export const CONFIG_SECTION_KEYS = {
     'selfVerify',
     'semanticRecall',
     'compactionMaxTokens',
+    'compactionKeepRecent',
+    'compactionDeterministicShrink',
+    'nativeTokenAccounting',
   ],
   security: [
     'approvals',
@@ -66,6 +69,7 @@ export const CONFIG_SECTION_KEYS = {
     'scratchpad',
     'memoryExtractor',
     'retrieval',
+    'spill',
   ],
   platform: [
     'pluginStack',

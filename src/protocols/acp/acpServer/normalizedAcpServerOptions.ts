@@ -1,4 +1,4 @@
-import type { AcpImplementation,AcpPermissionMode } from "../acpProtocol.ts";
+import type { AcpImplementation, AcpPermissionMode } from "../acpProtocol.ts";
 import type { AcpTransport } from "../acpStdioTransport.ts";
 import type { AcpSessionFactory } from "../agentAcpSession.ts";
 

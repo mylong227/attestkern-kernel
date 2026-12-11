@@ -13,7 +13,7 @@
  *    启动中途失败也要把已 spawn 的子进程收掉。
  * 3. **不能污染宿主**：用户数据目录是本进程独占的临时目录，用完删除。
  */
-import { mkdtempSync,rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type {

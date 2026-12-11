@@ -1,8 +1,6 @@
 // **跨进程租约锁**：给「读—改—写」这类不能交错的小文件操作一个互斥区，并按商用做法处理
 // 「持有者崩了」「锁被抢走」这两件必然会发生的事。
-//
 // ## 为什么不是「mkdir 一下就完事」（调研结论）
-//
 // 参考实现里的成熟做法是 **lockfile + mtime/租约 + 心跳 + 被抢占回调**（proper-lockfile 系列，
 // 见 https://git.dei.uc.pt/pcaseiro/ES-team-zig/.../proper-lockfile/README.md ）：
 // 单纯 `mkdir` 只在「拿到锁」这一半是对的，另外两半必须显式处理：
@@ -11,16 +9,13 @@
 // 2. **锁被别人抢走后自己还在写** ⇒ 必须能察觉并**放弃写入**，否则两个进程同时写同一份文件。
 //    这正是「省掉 onCompromised ⇒ 被偷锁后从 fs 回调里抛错把进程打死」那个已知坑
 //    （见 https://github.com/PrimeIntellect-ai/prime-agent/discussions/1556 ）。
-//
 // ## 本实现的口径（三条不变量）
-//
 // - **原子获取**：`mkdir` 失败即已被占用（Windows/POSIX 都保证原子）；
 // - **接管也是原子的**：接管不直接删锁再建（那会让**两个**接管者同时成功），而是
 //   `rename(lockDir → lockDir.stale.<pid>)`（原子，只有一个赢家）再 `mkdir`；
 // - **fencing token**：每次获取把 `token` 自增并写进 `owner.json`；临界区里写盘前调 `guard()`
 //   核对「磁盘上的 token 还是不是我的」——**不是就抛 `LockCompromisedError` 并放弃写入**
 //   （宁可这次改动不落地，也不覆盖别人的写入）。
-//
 // 纯 fs、无第三方依赖；同步 API（调用方是同步的读—改—写）。可单测（见 tests/unit/fileLock.test.ts）。
 import {
 existsSync,
