@@ -16,16 +16,17 @@
  * 门禁不因换实现而丢失：SDK 路径的工具端口先经 {@link GatedToolPort} 包装，审批 + 沙箱语义与手写一致。
  */
 import { createInterface } from 'node:readline';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 import type { ToolPort } from '../../../contracts/ports/tool/tool.ts';
 import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
 import { McpServer } from '../../../protocols/mcp/mcpServer.ts';
-import { ENV,KernelEnv } from '../../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../../config/kernelEnv.ts';
 import { LineTransport } from '../../transport/lineTransport.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
-import { GatedToolPort } from './gatedToolPort.ts';
-import { McpSdkProbe,type McpSdkProbeResult } from './mcpSdkProbe.ts';
-import { SdkMcpServerAdapter,type SdkServerInfo } from './sdkMcpServerAdapter.ts';
+import { GatedToolPort, type ToolGateLike } from './gatedToolPort.ts';
+import { McpSdkProbe, type McpSdkProbeResult } from './mcpSdkProbe.ts';
+import { SdkMcpServerAdapter, type SdkServerInfo } from './sdkMcpServerAdapter.ts';
 import type { McpServeProtocolChoice } from "./mcpServeRunner/mcpServeProtocolChoice.ts";
 export type { McpServeDeps } from "./mcpServeRunner/mcpServeDeps.ts";
 export type { McpServeOptions } from "./mcpServeRunner/mcpServeOptions.ts";
@@ -70,6 +71,9 @@ export class McpServeRunner {
     options: McpServeOptions,
     onSelect: (result: McpServeResult) => void,
   ): Promise<number> {
+    // fail-closed（2026-12-11）：门禁是必填项，运行期缺失一律拒绝起服务——绝不静默直通。
+    // 类型层已不可表达缺省，这里挡住 JS 调用方 / `as` 强转绕过类型的情况。
+    McpServeRunner.requireGate(options);
     const choice = McpServeRunner.choiceOf(options.protocol);
     const probe = await (this.deps.probe ?? McpSdkProbe.check)();
     if (!probe.available) {
@@ -154,8 +158,8 @@ export class McpServeRunner {
    * @returns 连接就绪后 resolve（常驻由调用方的永不 resolve Promise 保证）
    */
   private async serveSdk(options: McpServeOptions): Promise<void> {
-    const tools: ToolPort =
-      options.gate === undefined ? options.tools : new GatedToolPort(options.tools, options.gate);
+    // 门禁必填：外部 MCP 客户端的每次工具调用都必须先过同一条审批 + 沙箱链。
+    const tools: ToolPort = new GatedToolPort(options.tools, options.gate);
     const info = options.serverInfo ?? McpServeRunner.DEFAULT_INFO;
     const starter = this.deps.createSdkServer;
     if (starter !== undefined) {
@@ -176,10 +180,10 @@ export class McpServeRunner {
   private runFallback(options: McpServeOptions): Promise<number> {
     // 门禁不因实现切换而丢失（MCP-1）：调用方通常只传 `gate`（给 SDK 路径用），
     // 回退路径若只读 `fallbackGate` 就会把审批/沙箱整个丢掉。缺省把 `gate` 提为回退门禁。
-    const normalized: McpServeOptions =
-      options.fallbackGate === undefined && options.gate !== undefined
-        ? { ...options, fallbackGate: options.gate }
-        : options;
+    const normalized: McpServeOptions = {
+      ...options,
+      fallbackGate: options.fallbackGate ?? options.gate,
+    };
     const factory = this.deps.createFallbackServer;
     if (factory !== undefined) {
       factory(normalized);
@@ -217,6 +221,27 @@ export class McpServeRunner {
       ...(normalized.cta !== undefined ? { cta: normalized.cta } : {}),
     });
     return new Promise(() => undefined);
+  }
+
+  /**
+   * 校验 serve 选项里的门禁存在（运行期 fail-closed 兜底）。
+   *
+   * 类型上 `McpServeOptions.gate` 已是必填；本方法只挡「JS 调用方 / 显式 `as` 绕过类型」这条
+   * 运行期缺口。缺门禁绝不降级为直通——外部 MCP 客户端会整条绕过审批 + 沙箱。
+   * @param options serve 选项。
+   * @returns 已确认存在的门禁。
+   * @throws AttestError(`CONFIG_ERROR`) 未提供门禁时。
+   */
+  private static requireGate(options: McpServeOptions): ToolGateLike {
+    const gate: ToolGateLike | undefined = options.gate;
+    if (gate === undefined) {
+      throw new AttestError(
+        ErrorCode.CONFIG_ERROR,
+        `mcp serve 缺少门禁（gate）：拒绝以直通模式发布工具端口——外部 MCP 客户端的调用会绕过` +
+          `审批/沙箱/计划态。修正方式：把 runtime.gate（或等价 ToolGatePort 实现）传给 McpServeRunner.run 的 gate 选项`,
+      );
+    }
+    return gate;
   }
 
   /**

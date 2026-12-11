@@ -30,6 +30,8 @@ import { join } from 'node:path';
 import type { SpillPort } from '../../contracts/ports/memory/spill.ts';
 import { DenyApproval } from '../adapters/approval/denyApproval.ts';
 import { CachedApproval } from '../adapters/approval/cachedApproval.ts';
+import { BUILTIN_APPROVAL_RULES } from '../adapters/approval/builtinApprovalRules.ts';
+import { RuleApproval } from '../adapters/approval/ruleApproval.ts';
 import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker.ts';
 import { TurnDiffHooks } from '../adapters/diff/turnDiffHooks.ts';
 import { ToolHookRunner } from '../core/toolHookRunner.ts';
@@ -71,12 +73,17 @@ export class ConfigBuilder {
    * `DenyApproval`（全拒绝），不再落到 `AutoApproval`（全放行）——审批端口从未被拒绝过的
    * 执行记录没有审计价值。需要自动放行必须显式注入 `AutoApproval`。
    * BREAKING（0.1.0-alpha.5）：依赖缺省放行的调用方必须改为显式注入。
-   * @param partial 用户配置（approvals / approvalCache）
+   *
+   * **权限规则接线（A2，2026-12-11）**：`permission` 段（`attestkern.json`）此前只被校验、
+   * 没有任何消费者。现在本方法把三态收敛为单一裁决点（详见 {@link approvalPortOf}）：
+   * 只给 `permission` ⇒ `RuleApproval`（内置规则 + 用户规则，缺省 deny）；同时给 `approvals`
+   * 端口与 `permission` ⇒ CONFIG_ERROR；都给不出 ⇒ 现状 `DenyApproval`。
+   * @param partial 用户配置（approvals / approvalCache / permission）
    * @param sandbox 沙箱端口（policy 档位裁决依赖）
    * @returns 审批端口（可含缓存包装层）
    */
   public buildApprovals(partial: AttestConfig, sandbox: SandboxPort): ApprovalPort {
-    const inner = partial.approvals ?? new DenyApproval();
+    const inner = this.approvalPortOf(partial);
     if (partial.approvalCache !== true) {
       return inner;
     }
@@ -84,6 +91,41 @@ export class ConfigBuilder {
       cwd: partial.workspaceRoot,
       policyFingerprint: `${inner.name}|${sandbox.name}`,
       maxEntries: partial.approvalCacheMaxEntries,
+    });
+  }
+
+  /**
+   * 选择审批策略内核（`buildApprovals` 的决策段，与缓存包装分离）。
+   *
+   * 三态（互斥且穷尽）：
+   *  1. 无 `permission` ⇒ `approvals` 端口原样，缺省 `DenyApproval`（现状零行为变更）；
+   *  2. 有 `permission`、无 `approvals` ⇒ `RuleApproval`，规则 = 内置基线 + 用户规则
+   *     （聚合语义 deny 优先），未命中按 `permission.defaultDecision`（缺省 deny）；
+   *  3. 两者同时存在 ⇒ **抛 CONFIG_ERROR**：两种来源都会独立给出 allow/deny，
+   *     静默选一边等于让另一边「配了但没生效」——本仓反复出现的同型缺陷。
+   *
+   * @param partial 用户配置（approvals / permission）。
+   * @returns 审批端口内核（不含缓存装饰）。
+   * @throws ConfigError 同时注入 `approvals` 与 `permission` 时（附两种修法）。
+   */
+  private approvalPortOf(partial: AttestConfig): ApprovalPort {
+    const permission = partial.permission;
+    if (permission === undefined) {
+      return partial.approvals ?? new DenyApproval();
+    }
+    if (partial.approvals !== undefined) {
+      throw new ConfigError(
+        `approvals 与 permission 同时存在：审批策略必须二选一，拒绝静默覆盖（` +
+          `否则有一侧「配了但从不生效」）。两种修法：` +
+          `① 删除 permission 段，把规则直接并入 approvals 端口所代表的策略；` +
+          `② 删除编程注入的 approvals，让 permission.rules 与内置 BUILTIN_APPROVAL_RULES 合并后交给 RuleApproval`,
+      );
+    }
+    return new RuleApproval({
+      // 内置基线（默认档 rm/del 拦截的单一真源）+ 用户参数级规则；聚合语义 deny 优先。
+      rules: [...BUILTIN_APPROVAL_RULES, ...(permission.rules ?? [])],
+      // 缺省 deny：放行未命中请求等于把白名单审批变成黑名单审批（安全方向相反）。
+      defaultDecision: permission.defaultDecision ?? 'deny',
     });
   }
 

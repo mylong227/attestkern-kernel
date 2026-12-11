@@ -9,6 +9,7 @@ import { test, vi } from 'vitest';
 
 import type { McpServeResult } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { ToolGateLike } from '../../../../src/kernel/adapters/mcp/gatedToolPort/toolGateLike.ts';
 import { McpServeRunner } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';
 
 vi.mock('@modelcontextprotocol/server/stdio', () => ({
@@ -55,6 +56,9 @@ const tools: ToolPort = {
 
 const context = { sessionId: 'cov-x-serve', workspaceRoot: '.' };
 
+/** 放行门禁桩（`McpServeOptions.gate` 现在必填）。 */
+const allowGate: ToolGateLike = { gate: async () => undefined };
+
 const waitForSelection = async (selections: McpServeResult[]): Promise<void> => {
   for (let index = 0; index < 100; index += 1) {
     if (selections.length > 0) return;
@@ -77,7 +81,7 @@ test('McpServeRunner：SDK 可用时走 SDK 并如实上报实际协议版本', 
     write: (text: string) => messages.push(text),
   });
   void runner
-    .run({ protocol: 'sdk', tools, context }, (result) => selections.push(result))
+    .run({ protocol: 'sdk', tools, context, gate: allowGate }, (result) => selections.push(result))
     .catch(() => undefined);
   await waitForSelection(selections);
   assert.equal(selections[0]?.mode, 'custom-v2');
@@ -95,7 +99,7 @@ test('McpServeRunner：SDK 启动失败时回退内置实现并说明原因', as
     write: () => undefined,
   });
   void runner
-    .run({ protocol: 'auto', tools, context }, (result) => selections.push(result))
+    .run({ protocol: 'auto', tools, context, gate: allowGate }, (result) => selections.push(result))
     .catch(() => undefined);
   await waitForSelection(selections);
   assert.equal(selections[0]?.mode, 'fallback');
@@ -110,7 +114,7 @@ test('McpServeRunner：SDK 不可用时回落内置 stdio 实现并打印原因'
     write: (text: string) => messages.push(text),
   });
   void runner
-    .run({ protocol: 'auto', tools, context }, (result) => selections.push(result))
+    .run({ protocol: 'auto', tools, context, gate: allowGate }, (result) => selections.push(result))
     .catch(() => undefined);
   await waitForSelection(selections);
   assert.equal(selections[0]?.mode, 'fallback');

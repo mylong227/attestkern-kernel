@@ -23,7 +23,7 @@ import type { AttestRuntime } from '../../../contracts/ports/composition/attestR
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool.ts';
 import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
-import { McpGateway,type McpBridgeResult } from '../../../protocols/mcp/mcpGateway.ts';
+import { McpGateway, type McpBridgeResult } from '../../../protocols/mcp/mcpGateway.ts';
 import type { McpServersBridgeOptions } from "./mcpServersBridge/mcpServersBridgeOptions.ts";
 import { SdkPreferredMcpConnector } from './sdkPreferredMcpConnector.ts';
 export type { McpServersBridgeOptions } from "./mcpServersBridge/mcpServersBridgeOptions.ts";
@@ -31,6 +31,7 @@ export type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridge
 
 import type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridgeReport.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
+import { ConfigSections } from '../../config/configSections.ts';
 
 /**
  * MCP 服务器桥句柄：`close()` 关闭全部连接并反注册工具。
@@ -94,7 +95,8 @@ export class McpServersBridge {
   runtime: AttestRuntime,
   options: McpServersBridgeOptions = {},
 ): Promise<McpServersBridge | undefined> {
-  const servers = runtime.config.mcpServers;
+  const sections = ConfigSections.view(runtime.config);
+  const servers = sections.platform.mcpServers;
   if (servers === undefined || servers.length === 0) return undefined;
   const registry = runtime.tools as Partial<ToolRegistryPort>;
   if (typeof registry.register !== 'function' || typeof registry.unregister !== 'function') {
@@ -106,7 +108,7 @@ export class McpServersBridge {
   const context: ToolContext =
     options.context ?? {
       sessionId: 'mcp-servers',
-      workspaceRoot: runtime.config.workspaceRoot,
+      workspaceRoot: sections.workspace.workspaceRoot,
     };
   return McpServersBridge.start(servers, registry as ToolRegistryPort, context, {
     ...(options.connector !== undefined ? { connector: options.connector } : {}),

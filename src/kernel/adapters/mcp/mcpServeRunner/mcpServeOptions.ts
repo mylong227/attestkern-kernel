@@ -2,7 +2,7 @@ import type { McpCtaPort } from "../../../../contracts/ports/mcp/mcpCtaPort.ts";
 import type { McpInputRequiredPort } from "../../../../contracts/ports/mcp/mcpInputRequiredPort.ts";
 import type { McpTaskPort } from "../../../../contracts/ports/mcp/mcpTaskPort.ts";
 import type { SkillRegistryPort } from "../../../../contracts/ports/skill/skillRegistryPort.ts";
-import type { ToolContext,ToolPort } from "../../../../contracts/ports/tool/tool.ts";
+import type { ToolContext, ToolPort } from "../../../../contracts/ports/tool/tool.ts";
 import { type ToolGateLike } from "../gatedToolPort.ts";
 import { type SdkServerInfo } from "../sdkMcpServerAdapter.ts";
 import type { FallbackGate } from "./fallbackGate.ts";
@@ -24,8 +24,13 @@ export interface McpServeOptions {
   readonly fallbackGate?: FallbackGate;
   /** 工具执行上下文（会话 id 与工作区根）。 */
   readonly context: ToolContext;
-  /** 审批 + 沙箱门禁（SDK 路径据此包装工具端口；回退路径由手写实现消费）。 */
-  readonly gate?: ToolGateLike | undefined;
+  /**
+   * 审批 + 沙箱门禁（**必填**）：SDK 路径据此包装工具端口，回退路径由手写实现消费。
+   *
+   * 2026-12-11 收口：旧类型允许缺省，缺省即「不设门禁的直通」——外部 MCP 客户端因此可
+   * 绕过审批/沙箱。现在缺省不可表达；运行期缺失由 `McpServeRunner` 以 CONFIG_ERROR 拒绝起服务。
+   */
+  readonly gate: ToolGateLike;
   /** 对外上报的服务器元数据。 */
   readonly serverInfo?: SdkServerInfo | undefined;
   /** 协议栈偏好（缺省 auto；也可经 `ATTESTKERN_MCP_SERVE_PROTOCOL` 覆盖）。注入 skills/tasks/cta/inputRequired 时强制内置 v2。 */

@@ -60,6 +60,10 @@ import { LongTaskSandbox } from '../../../../src/kernel/eval/longTaskCatalog/lon
 import { LongTaskVerify } from '../../../../src/kernel/eval/longTaskCatalog/longTaskVerify.ts';
 import type { LongTaskSpec } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSpec.ts';
 import type { McpServeOptions } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';
+import type { ToolGateLike } from '../../../../src/kernel/adapters/mcp/gatedToolPort/toolGateLike.ts';
+
+/** 放行门禁桩（`McpServeOptions.gate` 现在必填）。 */
+const allowGate: ToolGateLike = { gate: async () => undefined };
 
 /** 等待异步装配链（probe → serveSdk → onSelect）走完。 */
 const settle = async (): Promise<void> => {
@@ -102,6 +106,7 @@ test('McpServeRunner：SDK 不可用且未注入 fallback 工厂 ⇒ 走 stdio �
     {
       tools: { name: 'empty', list: () => [], execute: async (call) => ({ callId: call.id, ok: true }) },
       context: { sessionId: 'sess-aa' } as never,
+      gate: allowGate,
       protocol: 'v2',
     },
     (result) => selections.push(`${result.mode}:${result.detail}`),
@@ -128,6 +133,7 @@ test('McpServeRunner：probe 无 reason / 无 version ⇒ 文案用占位符（�
     {
       tools: { name: 'empty', list: () => [], execute: async (call) => ({ callId: call.id, ok: true }) },
       context: { sessionId: 'sess-aa' } as never,
+      gate: allowGate,
     },
     (result) => selections.push(result.detail),
   );
@@ -147,6 +153,7 @@ test('McpServeRunner：v2 显式 + probe 无协议版本 ⇒ custom-v2 详情用
     {
       tools: { name: 'empty', list: () => [], execute: async (call) => ({ callId: call.id, ok: true }) },
       context: { sessionId: 'sess-aa' } as never,
+      gate: allowGate,
       protocol: 'v2',
     },
     (result) => selections.push(`${result.mode}:${result.detail}`),
@@ -169,6 +176,7 @@ test('McpServeRunner：SDK 原生支持现代协议 ⇒ 走 SDK 并如实上报�
     {
       tools: { name: 'empty', list: () => [], execute: async (call) => ({ callId: call.id, ok: true }) },
       context: { sessionId: 'sess-aa' } as never,
+      gate: allowGate,
     },
     (result) => selections.push(`${result.mode}:${result.protocolVersions.join(',')}:${result.detail}`),
   );
@@ -191,6 +199,7 @@ test('McpServeRunner：SDK 可用但不支持现代协议 ⇒ auto 回落 custom
     {
       tools: { name: 'empty', list: () => [], execute: async (call) => ({ callId: call.id, ok: true }) },
       context: { sessionId: 'sess-aa' } as never,
+      gate: allowGate,
     },
     (result) => selections.push(`${result.mode}:${result.detail}`),
   );
@@ -215,6 +224,7 @@ test('McpServeRunner：未注入 probe ⇒ 走缺省探测；回退路径把 ski
       {
         tools: { name: 'empty', list: () => [], execute: async (call) => ({ callId: call.id, ok: true }) },
         context: { sessionId: 'sess-aa' } as never,
+        gate: allowGate,
         inputRequired: { ask: async () => undefined } as never,
         skills: [] as never,
         tasks: [] as never,

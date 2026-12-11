@@ -15,7 +15,7 @@
 - `ConfigSections` 清除分区内与跨分区的重复字段（`contextPolicy` / `capflow` / `capflowAssessor` / `skillRegistry` / `repoMapContext` / `calibratedApproval`），并新增「同字段只归属一个分区」的机检。
 
 ### Added
-- **R7 技能预授权（SEP-2640 `allowed-tools`）**：`SkillPreapprovalPort` + `SkillPreapprovalLedger`；受信技能（`bundled` 或未标注）声明的工具免人工审批，工作区技能（`trust:'workspace'`）的声明一律忽略。预授权只替代审批这一道——角色 / 计划态 / 沙箱裁决照常执行，且每次放行都产生带技能名的 `approval` 审计事件（`preapproved-by-skill:<name>`）。
+- **R7 技能预授权（SEP-2640 `allowed-tools`）**：`SkillPreapprovalPort` + `SkillPreapprovalLedger`；只有 `trust: 'bundled'` 的技能声明生效（缺省/未知档一律不授信；工作区技能的声明忽略），工作区技能（`trust:'workspace'`）的声明一律忽略。预授权只替代审批这一道——角色 / 计划态 / 沙箱裁决照常执行，且每次放行都产生带技能名的 `approval` 审计事件（`preapproved-by-skill:<name>`）。
 - `tests/unit/genAiSemconvConformance.test.ts`：钉住 `SEMCONV_VERSION`、`GEN_AI_KEYS`、`GEN_AI_OPERATIONS`、`LEGACY_KEYS` 与本地键命名空间，并断言 `TraceSpanBuilder` 实际发出的键必须双向一致（登记未发 / 发未登记都红）——此前 `genAiSemconv.ts` 注释承诺的「上游一变即红」并无对应测试。
 
 ### Notes

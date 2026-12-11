@@ -1,4 +1,4 @@
-import type { ToolCall,ToolResult } from "../../../../contracts/ports/tool/tool.ts";
+import type { ToolCall, ToolResult } from "../../../../contracts/ports/tool/tool.ts";
 
 /**
  * 门禁的最窄结构契约（= `ToolGate.gate` 的形状）。

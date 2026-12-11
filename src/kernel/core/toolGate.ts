@@ -1,5 +1,5 @@
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
-import type { ApprovalDecision,ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision, ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
 import { log } from '../util/logger.ts';
 import type { EscalationPort } from '../../contracts/ports/runtime/escalation.ts';
 import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
@@ -9,15 +9,15 @@ SandboxDecision,
 SandboxPort,
 } from '../../contracts/ports/runtime/sandbox.ts';
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
-import type { ToolApprovalEvent,ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
+import type { ToolApprovalEvent, ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
 import type { RolePolicyPort } from '../../contracts/ports/security/rolePolicy.ts';
 import type { SkillPreapprovalPort } from '../../contracts/ports/security/skillPreapprovalPort.ts';
-import type { ToolCall,ToolResult } from '../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { PendingRequestFactory } from './pendingRequestFactory.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
-import { MUTATING_TOOL_NAMES,TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 
 export { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
@@ -255,8 +255,10 @@ export class ToolGate implements ToolGatePort {
     // R7 技能预授权（SEP-2640 `allowed-tools`）：受信技能声明的工具**免人工审批**。
     // 位置在角色/计划门禁之后、审批之前——角色与计划态是能力边界（不受技能影响），
     // 沙箱裁决在审批之后照常执行（预授权不放宽 OS 层隔离）。
-    const preapprovedBy = this.skillPreapproval?.attributionOf(sessionId, call.name);
-    if (preapprovedBy !== undefined) {
+    // 入参是**完整调用**（而非仅工具名）：参数级条目（`tool:glob`）要看到本次的目标文本；
+    // 归因带命中的条目原文，审计才能回答「凭哪一条放行的」。
+    const preapproval = this.skillPreapproval?.attributionOf(sessionId, call);
+    if (preapproval !== undefined) {
       this.notifyApproval({
         phase: 'answer',
         sessionId,
@@ -264,7 +266,7 @@ export class ToolGate implements ToolGatePort {
         toolName: call.name,
         target,
         approved: true,
-        reason: `preapproved-by-skill:${preapprovedBy}`,
+        reason: `preapproved-by-skill:${preapproval.skillName}:${preapproval.entry}`,
       });
       return this.sandboxDenialReason(call, sessionId);
     }

@@ -5,6 +5,10 @@
  * `ToolPort.execute`，会绕过既有手写 `McpServer` 里的 `ToolGate` 门禁——外部 MCP 客户端就能
  * 不经审批/沙箱直接驱动写文件、跑 shell。本适配器把门禁补回工具端口层：**任何经 SDK 到达
  * 工具集的调用都先过 `ToolGate`**，语义与手写实现逐字一致（拒绝时返回 ok:false + error）。
+ *
+ * 门禁是**必填**（2026-12-11 收口）：旧构造允许 `gate` 缺省，缺省即直通——那等于让「少传一个
+ * 参数」把外部 MCP 客户端的所有审批/沙箱一次关掉。现在缺省直通的分支已被删除：没有门禁就
+ * 不构造本包装层（调用方 `McpServeRunner` 在入口以 CONFIG_ERROR 拒绝起服务）。
  */
 import type {
 ToolCall,
@@ -24,14 +28,14 @@ export class GatedToolPort implements ToolPort {
   public readonly name: string;
   /** 内层工具端口（真实执行者）。 */
   private readonly inner: ToolPort;
-  /** 审批 + 沙箱门禁（undefined = 不设门禁，等价直通）。 */
-  private readonly gate: ToolGateLike | undefined;
+  /** 审批 + 沙箱门禁（必填：不存在「不设门禁」的直通形态）。 */
+  private readonly gate: ToolGateLike;
 
   /**
    * @param inner 内层工具端口（工具清单与真实执行）
-   * @param gate 门禁（缺省不设门禁）
+   * @param gate 门禁（必填；每次执行前裁决，拒绝即不触达内层）
    */
-  public constructor(inner: ToolPort, gate?: ToolGateLike) {
+  public constructor(inner: ToolPort, gate: ToolGateLike) {
     this.inner = inner;
     this.gate = gate;
     this.name = `${inner.name}+gated`;
@@ -69,8 +73,7 @@ export class GatedToolPort implements ToolPort {
    * @returns 工具执行结果（门禁拒绝或内层执行结果）
    */
   public async execute(call: ToolCall, context: ToolContext): Promise<ToolResult> {
-    const denied =
-      this.gate === undefined ? undefined : await this.gate.gate(call, context.sessionId);
+    const denied = await this.gate.gate(call, context.sessionId);
     if (denied !== undefined) {
       return denied;
     }

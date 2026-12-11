@@ -12,16 +12,16 @@
  * 客户端方向迁官方 SDK 的能力增量（allowlist @modelcontextprotocol/server + @modelcontextprotocol/client 条目 ②）。
  */
 import type { Transport } from '@modelcontextprotocol/client';
-import { SSEClientTransport,StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { SSEClientTransport, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { StdioServerParameters } from '@modelcontextprotocol/client/stdio';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import type { McpConnectionHandle,McpConnectorPort } from '../../../contracts/ports/mcp/mcpConnectorPort.ts';
+import type { McpConnectionHandle, McpConnectorPort } from '../../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
 import { McpAuthProvider } from '../../../protocols/mcp/mcpAuthProvider.ts';
 import { CtaRequestContext } from '../../security/ctaRequestContext.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
-import { SdkMcpClientAdapter,type SdkMcpClientOptions } from './sdkMcpClientAdapter.ts';
+import { SdkMcpClientAdapter, type SdkMcpClientOptions } from './sdkMcpClientAdapter.ts';
 import type { SdkMcpConnectorOptions } from "./sdkMcpConnector/sdkMcpConnectorOptions.ts";
 export type { SdkMcpConnectorDeps } from "./sdkMcpConnector/sdkMcpConnectorDeps.ts";
 export type { SdkMcpConnectorOptions } from "./sdkMcpConnector/sdkMcpConnectorOptions.ts";

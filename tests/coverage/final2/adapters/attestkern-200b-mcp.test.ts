@@ -158,6 +158,7 @@ test('McpServeRunner：SDK 不可用时走内置回退，且 skills/tasks/cta/in
     {
       tools: tools as never,
       context: { sessionId: 's', workspaceRoot: '/w' },
+      gate: { gate: async () => undefined },
       inputRequired: { name: 'input' } as never,
       skills: { name: 'skills' } as never,
       tasks: { name: 'tasks' } as never,

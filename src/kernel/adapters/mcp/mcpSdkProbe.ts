@@ -10,9 +10,9 @@
  * 逐条实载：server 根（`McpServer`）、server `/stdio`（stdio 部署）、client 根（`Client` +
  * `InMemoryTransport` + 传输类）、client `/stdio`（stdio 连接器）。任一缺失即回退并报原因。
  */
-import { existsSync,readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname,join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
 import type { McpSdkModuleResult } from "./mcpSdkProbe/mcpSdkModuleResult.ts";

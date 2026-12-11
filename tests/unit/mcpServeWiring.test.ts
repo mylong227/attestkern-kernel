@@ -24,7 +24,7 @@ import type {
   ToolPort,
   ToolResult,
 } from '../../src/contracts/ports/tool/tool.ts';
-import type { ToolGate } from '../../src/kernel/core/toolGate.ts';
+import type { ToolGateLike } from '../../src/kernel/adapters/mcp/gatedToolPort/toolGateLike.ts';
 
 /** 测试用工具端口：记录调用，供断言「SDK 工具集真到 ToolPort」。 */
 class FakeToolPort implements ToolPort {
@@ -97,10 +97,14 @@ const DEFS: ToolDefinition[] = [
   },
 ];
 
+/** 门禁桩：放行一切（serve 装配本身不关心裁决内容）。 */
+const ALLOWING_GATE: ToolGateLike = { gate: async () => undefined };
+
 /** serve 选项样本。 */
 const OPTIONS: McpServeOptions = {
   tools: new FakeToolPort(DEFS),
   context: { sessionId: 'mcp-test', workspaceRoot: process.cwd() },
+  gate: ALLOWING_GATE,
   serverInfo: { name: 'attestkern', version: '0.1.0' },
 };
 
@@ -147,7 +151,7 @@ const selection = (): {
 
 test('① SDK 可用：serve 走 SDK 适配器，工具端口带门禁包装并交给 SDK 工厂', async () => {
   const gate = new FakeGate('deny');
-  const options: McpServeOptions = { ...OPTIONS, gate: gate as unknown as ToolGate };
+  const options: McpServeOptions = { ...OPTIONS, gate };
   const select = selection();
   let handed: ToolPort | undefined;
   let handedInfo: SdkServerInfo | undefined;
@@ -183,7 +187,7 @@ test('② 门禁语义不因换实现丢失：SDK 路径的调用先过 ToolGate
   const options: McpServeOptions = {
     tools: inner,
     context: { sessionId: 'mcp-test', workspaceRoot: process.cwd() },
-    gate: gate as unknown as ToolGate,
+    gate,
   };
   const select = selection();
   let handed: ToolPort | undefined;
@@ -282,7 +286,44 @@ test('⑥ 真适配器：SDK 双端 in-memory 往返暴露 harness 工具', asyn
   }
 });
 
-test('⑦ 注入 Skills/Tasks/CTA/MRTR 时强制内置 v2，不静默走 SDK 丢功能', async () => {
+test('⑦ 缺 gate ⇒ CONFIG_ERROR（拒绝静默直通，不探测也不起服务）', async () => {
+  let probed = 0;
+  let sdkCalls = 0;
+  let fallbackCalls = 0;
+  const runner = new McpServeRunner({
+    probe: async () => {
+      probed += 1;
+      return SDK_OK;
+    },
+    createSdkServer: async () => {
+      sdkCalls += 1;
+    },
+    createFallbackServer: () => {
+      fallbackCalls += 1;
+    },
+    write: () => undefined,
+  });
+  // 模拟 JS 调用方 / 显式 `as` 绕过类型：运行期缺 gate 必须 fail-closed。
+  const missingGate = {
+    tools: new FakeToolPort(DEFS),
+    context: { sessionId: 'mcp-test', workspaceRoot: process.cwd() },
+  } as unknown as McpServeOptions;
+  await assert.rejects(
+    async () => {
+      await runner.run(missingGate, () => undefined);
+    },
+    (error: unknown) =>
+      (error as { code?: string }).code === 'CONFIG_ERROR' &&
+      /缺少门禁/u.test((error as Error).message) &&
+      /拒绝以直通模式/u.test((error as Error).message),
+    '缺 gate 必须以 CONFIG_ERROR 拒绝起服务（不得静默直通）',
+  );
+  assert.equal(probed, 0, '缺 gate 时不得先探测再降级');
+  assert.equal(sdkCalls, 0);
+  assert.equal(fallbackCalls, 0);
+});
+
+test('⑧ 注入 Skills/Tasks/CTA/MRTR 时强制内置 v2，不静默走 SDK 丢功能', async () => {
   const select = selection();
   let sdkCalls = 0;
   let fallbackCalls = 0;

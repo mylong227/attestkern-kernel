@@ -8,7 +8,7 @@ import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { log } from '../util/logger.ts';
-import type { AgentSessionFinish,AgentSessionOpen,AgentSessionRuntime } from './agentSessionRuntime.ts';
+import type { AgentSessionFinish, AgentSessionOpen, AgentSessionRuntime } from './agentSessionRuntime.ts';
 import type { TurnFinalizeResult } from "./agentTurnFinalizer/turnFinalizeResult.ts";
 import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import type { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
@@ -114,6 +114,9 @@ export class AgentTurnFinalizer {
   /**
    * 回合收尾（`continueSession` 的 finally 主体）：失败留痕由调用方 catch 负责，
    * 本方法只做「无论成败都要做」的横切收尾。
+   *
+   * 技能预授权（R7）的清空点就在这里：一轮结束即 `skillPreapproval.clear(sessionId)`，
+   * 避免长会话里旧技能声明持续免审批（判据见 `tests/unit/skillPreapproval.test.ts`）。
    * @param args 收尾输入（会话 id、记录器、事件日志、登记项）。
    * @returns 落盘结果（open 抛错未登记时 undefined）。
    */
@@ -143,6 +146,10 @@ export class AgentTurnFinalizer {
     }
     // 回合结束：本会话文档重新进入检索索引的可淘汰集合。
     this.runtime.retrieval.releaseSession?.(sessionId);
+    // 回合结束：技能预授权（R7）**一轮即失效**——`SessionInjector` 已按本回合 prompt 重新登记，
+    // 不清就会让某回合注入过的技能在整个会话里持续免审批（任务早已转向，旧授权还挂着）。
+    // 放在 finally 收尾的公共路径上：成功、失败、挂起三种回合出口都会走到这里。
+    this.runtime.skillPreapproval?.clear(sessionId);
     return finished;
   }
 

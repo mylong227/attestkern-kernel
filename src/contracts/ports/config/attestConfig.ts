@@ -39,6 +39,7 @@ import type { Skill } from '../skill/skill.ts';
 import type { LspServerConfig } from '../tool/lsp.ts';
 import type { ModelRouterConfig } from './modelRouterConfig.ts';
 import type { UnconfiguredModelInfo } from './unconfiguredModelInfo.ts';
+import type { PermissionConfig } from './permissionConfig.ts';
 
 export type { UnconfiguredModelInfo } from './unconfiguredModelInfo.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
@@ -183,6 +184,22 @@ export interface AttestConfig {
   readonly approvalCache?: boolean | undefined;
   /** 审批缓存上限（#M4，默认 256）：超出按 LRU 淘汰。 */
   readonly approvalCacheMaxEntries?: number | undefined;
+  /**
+   * 权限规则段（`attestkern.json` 的 `permission`，A2）：与 `FileConfig.permission` **同一份结构**
+   * （`ports/config/permissionConfig.ts` 单一真源），由宿主经既有合并路径（FileConfig → 本配置）
+   * 透传，再由 `ConfigBuilder.buildApprovals` 装配成 `RuleApproval`。
+   *
+   * 装配口径（2026-12-11 接线）：
+   * - 只给本段（无 `approvals` 端口）⇒ `RuleApproval`，规则 = `BUILTIN_APPROVAL_RULES` + 用户
+   *   `rules`，`defaultDecision` 缺省 **deny**；
+   * - 同时给 `approvals` 端口与本段 ⇒ `CONFIG_ERROR`（拒绝静默覆盖，见 buildApprovals 的两种修法）；
+   * - 都不给 ⇒ 现状 `DenyApproval`（fail-closed，行为不变）。
+   *
+   * **刻意不进 `ResolvedConfig`**：本段是**装配期输入**，装配产物已是 `config.approvals` 端口。
+   * 若把它原样带到已解析配置上，工作区重基（`ConfigRebase.forWorkspace` 保留 `approvals`）
+   * 再装配时会同时看到「已装配端口 + 本段」⇒ 命中上一条冲突而误判为配置错误。
+   */
+  readonly permission?: PermissionConfig | undefined;
   /**
    * R1 一等 interrupt/resume（声明式开关）：true 时审批等待超时**挂起**（回合以
    * interrupted + pendingRequests 收尾，宿主经 resumeSuspended 注入结论续跑）；

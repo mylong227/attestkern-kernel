@@ -74,6 +74,9 @@ const context: ToolContext = { sessionId: 'cov-v-gated', workspaceRoot: '.' };
 
 const callOf = (): ToolCall => ({ id: 'c1', name: 'echo', arguments: {} });
 
+/** 放行门禁桩（GatedToolPort / serve 选项现在都必须显式给门禁）。 */
+const allowGate: ToolGateLike = { gate: async () => undefined };
+
 const probeOf = (extra: Partial<McpSdkProbeResult> = {}): McpSdkProbeResult => ({
   available: true,
   modules: [],
@@ -118,7 +121,7 @@ const harnessOf = (probe: McpSdkProbeResult, options: Partial<McpServeOptions> =
     sdkCalls,
     writes,
     deps,
-    options: { tools: new MinimalTools(), context, ...options },
+    options: { tools: new MinimalTools(), context, gate: allowGate, ...options },
   };
 };
 
@@ -259,7 +262,7 @@ test('McpSdkProbe：真实探测可用；私有辅助对缺包/坏 JSON 的 fail
 
 test('GatedToolPort：透传可选成员与门禁拒绝/放行', async () => {
   const minimal = new MinimalTools();
-  const minimalGated = new GatedToolPort(minimal);
+  const minimalGated = new GatedToolPort(minimal, allowGate);
   assert.equal(minimalGated.name, 'minimal+gated');
   assert.equal(minimalGated.list().length, 1);
   assert.equal(minimalGated.listDirect().length, 1, '内层无 listDirect ⇒ 回落 list');
@@ -267,7 +270,7 @@ test('GatedToolPort：透传可选成员与门禁拒绝/放行', async () => {
   assert.equal((await minimalGated.execute(callOf(), context)).output, 'inner');
 
   const full = new FullTools();
-  const allowed = new GatedToolPort(full);
+  const allowed = new GatedToolPort(full, allowGate);
   assert.equal(allowed.listDirect().length, 1);
   assert.equal(full.directCalls, 1);
   assert.equal(allowed.unregister('echo'), true);
