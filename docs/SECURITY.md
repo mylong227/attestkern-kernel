@@ -60,7 +60,7 @@
 | --- | --- | --- |
 | `DenyApproval` | 恒 `deny` | 未显式配置审批时的缺省；fail-closed 基线 |
 | `AutoApproval` | 恒 `allow` | 只用于演示/测试/明确自担风险的场景；生产不应作为缺省 |
-| `RuleApproval` | 有序规则求值；聚合优先级 `deny > ask > allow`；未命中走 `defaultDecision`（缺省 `deny`） | 需要稳定、可复核的命令/工具策略时。规则可按工具名、命令前缀、命令 glob 匹配；`ask` 无回调时按 `deny` |
+| `RuleApproval` | 有序规则求值；聚合优先级 `deny > ask > allow`；未命中走 `defaultDecision`（缺省 `deny`） | 需要稳定、可复核的命令/工具策略时。规则可按工具名、命令前缀、命令 glob 匹配；命令比较前统一规范化（去首尾空白、折叠空白、小写），前缀按 token 边界匹配（`rm` 不匹配 `rmdir`），复合命令由内置 `*rm -rf*` glob 规则覆盖；`ask` 无回调时按 `deny` |
 | `AskApproval` | 本地只读工具自动放行，其余请求交给 `askHandler`；无回调即 `deny` | 交互式“请求批准”档。白名单来自计划模式只读集合并去掉联网工具，`web_search` / `web_fetch` 一律询问 |
 | `PlanApproval` | 只放行 `PLAN_ALLOWED_TOOLS`（可加 `extraAllowedTools`），其余 `deny` | 比计划门禁更严：连未列出的只读工具也拒；但 `extraAllowedTools` **不能**绕过 `ToolGate` 对写类工具的拦截 |
 | `GuardianApproval` | 预检 deny 子串/正则命中即拒，预 allow 正则命中即放；否则送 LLM 审查 | 无人值守但要 LLM 预审的场景。提示用每请求随机 nonce 把目标与入参包成不可信数据；解析器拒绝语义优先，只有独立 `allow` 且无拒绝词才放行；模型异常/空输出一律 `deny` |

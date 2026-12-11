@@ -170,12 +170,12 @@ test('PlanApproval：只读白名单放行、写类/派生拒绝、extraAllowedT
   assert.equal(PLAN_ALLOWED_TOOLS.has('my_custom_readonly'), false);
 });
 
-test('BUILTIN_APPROVAL_RULES：rm/del 前缀 deny + readFile allow（默认档单一真源）', () => {
-  assert.equal(BUILTIN_APPROVAL_RULES.length, 3);
+test('BUILTIN_APPROVAL_RULES：rm/del 前缀 + rm 复合 glob deny + readFile allow（默认档单一真源）', () => {
+  assert.equal(BUILTIN_APPROVAL_RULES.length, 5);
   const byTool = BUILTIN_APPROVAL_RULES.filter((rule) => rule.toolName === TOOL_NAMES.shell);
   assert.deepEqual(
-    byTool.map((rule) => rule.commandPrefix),
-    ['rm ', 'del '],
+    byTool.map((rule) => rule.commandPrefix ?? rule.commandGlob),
+    ['rm ', 'del ', '*rm -rf*', '*rm -fr*'],
   );
   for (const rule of byTool) assert.equal(rule.decision, 'deny');
   const readRule = BUILTIN_APPROVAL_RULES.find((rule) => rule.toolName === TOOL_NAMES.readFile);

@@ -15,4 +15,8 @@ export const BUILTIN_APPROVAL_RULES: readonly ApprovalRule[] = [
   { toolName: TOOL_NAMES.readFile, decision: 'allow' },
   { toolName: TOOL_NAMES.shell, commandPrefix: 'rm ', decision: 'deny' },
   { toolName: TOOL_NAMES.shell, commandPrefix: 'del ', decision: 'deny' },
+  // 复合命令兜底（2026-12-11 CR P1-5）：前缀规则只约束命令**开头**，`echo x && rm -rf /`
+  // 这类复合形态只能靠 glob 覆盖。匹配前命令已被规范化（去空白/小写），故一条即覆盖大小写变体。
+  { toolName: TOOL_NAMES.shell, commandGlob: '*rm -rf*', decision: 'deny' },
+  { toolName: TOOL_NAMES.shell, commandGlob: '*rm -fr*', decision: 'deny' },
 ];

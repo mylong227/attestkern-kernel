@@ -72,7 +72,13 @@ export class RuleApproval implements ApprovalPort {
       .map((rule) => rule.decision);
   }
 
-  /** 规则是否匹配请求。
+  /**
+   * 规则是否匹配请求。
+   *
+   * 命令类约束（`commandPrefix` / `commandGlob`）按**规范化**后的命令比较：去首尾空白、
+   * 折叠连续空白、统一小写；前缀还要求 token 边界（`rm` 不匹配 `rmdir`）。2026-12-11 CR
+   * P1-5：此前裸 `startsWith` 让 `RM -rf /`、` rm -rf /`、`rm\t-rf /` 全部绕过内置 deny 规则。
+   *
    * @param rule 待检验的审批规则。
    * @param request 审批请求。
    * @returns 工具名、命令前缀与命令 glob 条件均满足（未声明的条件跳过）为 true。
@@ -81,13 +87,28 @@ export class RuleApproval implements ApprovalPort {
     if (rule.toolName !== undefined && rule.toolName !== request.toolName) {
       return false;
     }
-    if (rule.commandPrefix !== undefined && !request.target.startsWith(rule.commandPrefix)) {
-      return false;
+    const commandRule = rule.commandPrefix !== undefined || rule.commandGlob !== undefined;
+    const target = commandRule ? RuleApproval.normalizeCommand(request.target) : request.target;
+    if (rule.commandPrefix !== undefined) {
+      const prefix = RuleApproval.normalizeCommand(rule.commandPrefix);
+      if (target !== prefix && !target.startsWith(`${prefix} `)) {
+        return false;
+      }
     }
-    if (rule.commandGlob !== undefined && !this.glob.matches(rule.commandGlob, request.target)) {
+    if (rule.commandGlob !== undefined && !this.glob.matches(RuleApproval.normalizeCommand(rule.commandGlob), target)) {
       return false;
     }
     return true;
+  }
+
+  /**
+   * 命令规范化（匹配专用，不改变执行文本）。
+   *
+   * @param value 原始命令或规则模式。
+   * @returns 去首尾空白、空白折叠、小写化后的文本。
+   */
+  private static normalizeCommand(value: string): string {
+    return value.trim().replace(/\s+/gu, ' ').toLowerCase();
   }
 
   /** ask 裁决：有回调走回调，无回调默认拒绝（安全）。
