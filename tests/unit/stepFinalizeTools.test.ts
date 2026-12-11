@@ -371,6 +371,12 @@ test('预算拒绝后仅压缩一次历史，能放入剩余额度才调用模�
       const request = requests[0]!;
       const estimator = new TokenEstimator();
       assert.ok(estimator.estimateMessages(request.messages) + estimator.estimate(JSON.stringify(request.tools)) + request.maxOutputTokens! <= 2000);
+      // 2026-12-11 CR P1-3：预算触发的压缩是**一次性**的，不得把压缩游标写进事件日志
+      // （否则下一回合 restoreCompactionState 会复用这次折叠，历史永久丢失）。
+      const compacted = recorder.allEvents().some((event) =>
+        JSON.stringify(event.payload).includes('ATTESTKERN_COMPACTION_V1'),
+      );
+      assert.equal(compacted, false, '预算触发的压缩不得持久化游标');
     }
   }
 });

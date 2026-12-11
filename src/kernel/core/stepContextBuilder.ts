@@ -108,6 +108,41 @@ export class StepContextBuilder {
     forceCompaction = false,
     notices: readonly string[] = [],
   ): Promise<readonly ModelMessage[]> {
+    return this.compose(overhead, forceCompaction, notices, 'persist');
+  }
+
+  /**
+   * 构造**一次性**消息（压缩只看本次请求，不落压缩游标）。
+   *
+   * 为什么需要它（2026-12-11 CR P1-3）：回合 token 预算耗尽时，`StepRunner` 会「先压缩再重试」，
+   * 但那次压缩的成因是**本回合额度**（下一回合会重置），不是上下文窗口超长。若沿用持久化路径，
+   * 压缩游标会被写进事件日志并在后续回合被 `restoreCompactionState` 复用 ⇒ 历史被永久折叠。
+   * 本入口强制压缩、**不写任何游标**，也不改动本实例的跨步压缩状态。
+   *
+   * @param overhead 请求固定开销（工具 schema / 尾段预算）。
+   * @returns 压缩后发给模型的消息列表（跨步不残留）。
+   */
+  public async buildEphemeralMessages(
+    overhead?: RequestOverhead,
+  ): Promise<readonly ModelMessage[]> {
+    return this.compose(overhead, true, [], 'ephemeral');
+  }
+
+  /**
+   * 组装消息（持久化与一次性两条路径的唯一实现）。
+   *
+   * @param overhead 请求固定开销。
+   * @param forceCompaction 是否强制压缩。
+   * @param notices 需要附加到动态尾段的提示。
+   * @param statePersistence `'persist'` 写回压缩游标；`'ephemeral'` 不写。
+   * @returns 发给模型的消息列表。
+   */
+  private async compose(
+    overhead: RequestOverhead | undefined,
+    forceCompaction: boolean,
+    notices: readonly string[],
+    statePersistence: 'persist' | 'ephemeral',
+  ): Promise<readonly ModelMessage[]> {
     const events = this.deps.recorder.allEvents();
     // 常驻指令（静态）放头部，构成稳定前缀缓存锚点；读取失败 fail-closed（返回空）。
     const frontFragments = await this.projectInstructionFragments();
@@ -159,7 +194,7 @@ export class StepContextBuilder {
         compactForce,
         this.deps.sessionId,
       );
-      if (result.state !== undefined) {
+      if (result.state !== undefined && statePersistence === 'persist') {
         // 游标持久化：写回事件日志（system 事件），崩溃/重启后可恢复，跨步复用摘要。
         //
         // **只在游标变化时写回**：压缩快路径每步都返回**同一个** state，无条件写回会让同一份
@@ -179,7 +214,7 @@ export class StepContextBuilder {
             this.deps.recorder.system(encoded);
           }
         }
-      } else if (result.compacted && previous === undefined && !this.compactionNoticeEmitted) {
+      } else if (statePersistence === 'persist' && result.compacted && previous === undefined && !this.compactionNoticeEmitted) {
         // 无游标路径（head 为空的退化压缩）：只提示一次。
         // 旧判据 `previous === undefined` 恒真（该路径不返回 state）⇒ 每步重复写 system 事件，
         // 进而推高上下文、触发更多压缩，形成自增强回路。

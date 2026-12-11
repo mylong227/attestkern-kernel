@@ -422,11 +422,20 @@ export class StepRunner {
       return await this.invoke(this.deps.model, messages, tools);
     } catch (error) {
       const budgetBlocked = error instanceof TokenBudgetExceededError;
-      if ((StepRunner.isPromptTooLong(error) || budgetBlocked) && this.deps.compactor !== undefined) {
+      if (StepRunner.isPromptTooLong(error) && this.deps.compactor !== undefined) {
         log.warn('model.context_overflow.recovering', { messageCount: messages.length });
-        if (!budgetBlocked) this.deps.recorder.system(HarnessTexts.runtime('contextOverflowNotice'));
-        const maxTokens = budgetBlocked ? this.tokenBudget.contextLimit(this.deps.maxOutputTokens) : undefined;
-        const forced = await this.contextBuilder.buildMessages({ tools, maxTokens }, true);
+        this.deps.recorder.system(HarnessTexts.runtime('contextOverflowNotice'));
+        const forced = await this.contextBuilder.buildMessages({ tools }, true);
+        return await this.invoke(this.deps.model, forced, tools);
+      }
+      // 回合预算耗尽（2026-12-11 CR P1-3）：仍允许「压缩一次再试」，但这次压缩的成因是**本回合
+      // 额度**（下一回合重置），不是上下文窗口超长 ⇒ 必须走**一次性**压缩，绝不写回压缩游标，
+      // 否则历史会被永久折叠。额度余量不足（<=0）时压缩毫无收益，直接按预算失败上抛。
+      if (budgetBlocked && this.deps.compactor !== undefined) {
+        const maxTokens = this.tokenBudget.contextLimit(this.deps.maxOutputTokens);
+        if (maxTokens === undefined || maxTokens <= 0) throw error;
+        log.warn('model.budget_exhausted.recovering', { messageCount: messages.length, maxTokens });
+        const forced = await this.contextBuilder.buildEphemeralMessages({ tools, maxTokens });
         return await this.invoke(this.deps.model, forced, tools);
       }
       if (StepRunner.isOverload(error) && this.deps.fallbackModel !== undefined) {
