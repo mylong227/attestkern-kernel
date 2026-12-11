@@ -11,12 +11,13 @@ import { log } from '../../../util/logger.ts';
 import { OutputDecoder } from '../../../util/outputDecoder.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { StackFrameParser } from '../verify/stackFrameParser.ts';
+import { WorkspaceFileCoordinator } from '../fs/workspaceFileCoordinator.ts';
 import type { BackgroundJobRegistry } from './backgroundJobRegistry.ts';
 import { ShellChildEnv } from './shellChildEnv.ts';
 import { ShellCommandPolicy } from './shellCommandPolicy.ts';
 import type { ShellRunOutcome } from './shellProcessRunner.ts';
 import { ShellProcessRunner } from './shellProcessRunner.ts';
-import { SHELL_DEFAULT_MAX_TIMEOUT_MS,SHELL_MIN_TIMEOUT_MS } from './shellTimeouts.ts';
+import { SHELL_DEFAULT_MAX_TIMEOUT_MS, SHELL_MIN_TIMEOUT_MS } from './shellTimeouts.ts';
 import type { ShellToolOptions } from "./shellTool/shellToolOptions.ts";
 export type { ShellToolOptions } from "./shellTool/shellToolOptions.ts";
 
@@ -37,6 +38,9 @@ export type { ShellToolOptions } from "./shellTool/shellToolOptions.ts";
  *   又保留单次调用的最坏耗时上界；
  * - **失败可定位**（P1-⑩）：非零退出时从输出抽堆栈帧，把 `文件:行` 作为位置候选附在错误文案后；
  * - **可转后台**（P2-⑫）：`background=true` 交给 `BackgroundJobRegistry`，用 `shell_job` 取输出；
+ * - **读缓存锚点同步**（2026-12-11）：命令**实际派发**后推进 `WorkspaceFileCoordinator.generation`
+ *   —— `toolCache` 开启时 `read_file → shell 覆写 → read_file` 不会命中旧值（详见
+ *   `WorkspaceFileCoordinator.invalidateReadCache` 的失效口径）；
  * - 若 `workspaceRoot` 为空（调用方未注入），退回进程 cwd 并告警——已知宽松路径，
  *   收紧它属行为变更，需调用方显式确认后再开启。
  */
@@ -209,7 +213,13 @@ export class ShellTool {
       // 后台命令同样可能改文件（`npm install` / 代码生成器）；账本一并失效，
       // 否则紧接着的 write_file 会把它的改动静默抹掉（见 `ledger` 字段注释）。
       this.invalidateLedger(command, context.workspaceRoot);
-      return this.startBackground(call.id, executable, context.environment);
+      const started = this.startBackground(call.id, executable, context.environment);
+      // M56 读缓存：命令已实际派发（后台立即返回）⇒ 工作区可能从此被改，推进失效锚点。
+      // 启动失败（未注入注册表 / spawn 抛错）没有副作用，不推进。
+      if (started.ok) {
+        WorkspaceFileCoordinator.invalidateReadCacheOf(context.workspaceRoot);
+      }
+      return started;
     }
 
     const usePty = call.arguments['tty'] === true;
@@ -225,6 +235,10 @@ export class ShellTool {
         // （最长 10 分钟）且只杀直接子进程。透传后由执行器终止整棵树并回 `aborted`。
         signal: context.signal,
       });
+      // M56 读缓存（2026-12-11 修「shell 写盘后读缓存仍返回旧值」）：命令已经真实执行，
+      // 无论退出码/超时/取消都可能已改盘（shell 是黑盒，无法枚举目标文件）⇒ 推进代次。
+      // 顺序在 `toResult` 之前：失败结果同样要如实反映「工作区可能已变」。
+      WorkspaceFileCoordinator.invalidateReadCacheOf(context.workspaceRoot);
       this.invalidateLedger(command, context.workspaceRoot);
       return this.toResult(call.id, outcome, timeoutMs);
     } catch (error) {

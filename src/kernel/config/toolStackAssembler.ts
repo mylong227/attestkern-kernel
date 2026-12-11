@@ -6,7 +6,7 @@ import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad.ts'
 import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack.ts';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
 import type { LspPort } from '../../contracts/ports/tool/lsp.ts';
-import type { ToolCall,ToolContext,ToolPort,ToolResult } from '../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolContext, ToolPort, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { FileDecisionTraceAdapter } from '../adapters/decision/fileDecisionTraceAdapter.ts';
 import { CostBudget } from '../adapters/model/costBudget.ts';
 import { CachedToolPort } from '../adapters/tool/cachedToolPort.ts';
@@ -105,7 +105,6 @@ private static resolveTools(
     if (partial.tools !== undefined) {
       // 宿主自备工具端口时不装配插件切片：插件工具的注册落点必须是内核裸注册表，
       // 宿主托管端口上的插件装载由宿主自行组合（PluginStackAssembler 仍可直接调用）。
-      //
       // 2026-11-07 审计 P1-46：capability_metadata 仍要有模型入口——用一个只读装饰器把
       // 「宿主清单 + 元数据工具」合成同一端口（宿主已注册同名工具则以宿主为准）。
       const metadataTool =
@@ -177,6 +176,11 @@ private static resolveTools(
     const pluginStack = PluginStackAssembler.assemble(partial, wired.registry, ports.sandbox);
     // M56 确定性读缓存：toolCache.enabled 才包装饰器（失效锚点 = 协调器写代次；
     // 白名单默认读族，审批语义不变——缓存层在审批门之后的注册表出口）。
+    // 2026-12-11：锚点必须与**写侧**同源——fs 写工具经 `withWrite`/`withWriteMany` 推进代次，
+    // shell / shell_interactive 不经过写租约，由工具自身在命令实际派发后调用
+    // `WorkspaceFileCoordinator.invalidateReadCacheOf(context.workspaceRoot)` 推进**同一个**
+    // 进程级协调器（`WorkspaceFileCoordinator.of` 按根单例）。故这里读 `of(workspaceRoot)`
+    // 与工具侧写的是同一实例；改动任一侧的根口径都必须同步另一侧，否则缓存会读到旧值。
     let tools: ToolPort = wired.port;
     if (partial.toolCache?.enabled === true && typeof partial.workspaceRoot === 'string') {
       tools = new CachedToolPort(

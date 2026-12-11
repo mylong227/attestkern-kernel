@@ -329,6 +329,14 @@ test('CorePortsAssembler.probeDefaultSandbox：strict 拒绝或返回真实隔�
   assert.ok(strictName === 'config-error' || strictName.length > 0);
 
   const fallback = CorePortsAssembler.probeDefaultSandbox(root);
-  assert.ok(['policy', 'windows-native', 'landlock', 'seatbelt'].includes(fallback.name));
+  // 2026-12-11（macos-latest 进 CI 矩阵）：这里走**真实平台探测**，名字必须是各平台真实
+  // 后端名（`linux-landlock` / `macos-seatbelt` / `windows-native`）或非 strict 回落的
+  // `policy`。旧的 'landlock'/'seatbelt' 简写从不是任何实现的 name——Linux/Windows 因为
+  // 探测不到隔离而回落 policy，才让这条断言一直假绿；macOS 的 sandbox-exec 在位即红。
+  assert.ok(
+    ['policy', 'windows-native', 'linux-landlock', 'macos-seatbelt'].includes(fallback.name),
+    `非 strict 必须回落 policy 或用真实 OS 隔离后端，实际：${fallback.name}`,
+  );
+
 });
 

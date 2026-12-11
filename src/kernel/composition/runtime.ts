@@ -1,7 +1,8 @@
 import { join } from 'node:path';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
-import type { EvolutionController,PromotionLedgerPort,SkillRestorePlan } from '../../contracts/ports/runtime/evolution.ts';
+import type { EvolutionController, PromotionLedgerPort, SkillRestorePlan } from '../../contracts/ports/runtime/evolution.ts';
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
@@ -10,10 +11,10 @@ import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
 import { ShellTestCommandRunner } from '../adapters/tool/verify/shellTestCommandRunner.ts';
 import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletionGateFactory.ts';
 import { ApprovalSuspendPolicy } from '../core/approvalSuspendPolicy.ts';
-import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
 import { Container } from '../core/container.ts';
-import { MUTATING_TOOLS,ToolGate } from '../core/toolGate.ts';
+import { MUTATING_TOOLS, ToolGate } from '../core/toolGate.ts';
 import { ToolResourceGate } from '../core/toolResourceGate.ts';
 import { BucketedCandidateArchive } from '../evolution/bucketedCandidateArchive.ts';
 import { EliteReentryDiscovery } from '../evolution/eliteReentryDiscovery.ts';
@@ -34,7 +35,7 @@ import { EgressProxy } from '../adapters/sandbox/egressProxy.ts';
 import { EgressProxyLauncher } from '../adapters/sandbox/egressProxyLauncher.ts';
 import { NetworkEgressGuard } from '../adapters/sandbox/networkEgressGuard.ts';
 import { MoireComposer } from '../skill/moireComposer.ts';
-import type { MoireOptions,Skill } from '../skill/skill.ts';
+import type { MoireOptions, Skill } from '../skill/skill.ts';
 import { SupervisorKernel } from '../supervisor/supervisorKernel.ts';
 import { log } from '../util/logger.ts';
 import { ServiceKeys } from './serviceKeys.ts';
@@ -160,9 +161,10 @@ export class Runtime {
     dispose: Runtime.onceDisposer(
       () => config.lsp,
       () => RepoMapEngineProvider.retain(config.repoMapContext, config.workspaceRoot),
-      () => Runtime.stopEgressProxy(config),
+      () => Runtime.stopEgress(config),
     ),
     } as AttestRuntime;
+    Runtime.installFetchGuard(config);
     return runtime;
   }
 
@@ -318,6 +320,68 @@ export class Runtime {
     Runtime.egressProxies.set(config, { proxy, flush: () => pending.writes });
     if (configured !== undefined) configured.proxyToken = proxy.token;
     return proxy.port;
+  }
+
+  /**
+   * guard 档：本进程安装的 fetch 包装（close 链还原；同一进程只允许一个）。
+   *
+   * 为什么必须安装（2026-12-11 CR）：此前 `mode='guard'` 只构造守卫做校验就返回，
+   * `wrapFetch` 全仓无调用点 ⇒ 「进程内 fetch 受白名单/私网约束」是一句空承诺。
+   * 现在装配期真正替换 `globalThis.fetch`，dispose 时**仅当当前 fetch 仍是本包装**才还原
+   * （不覆盖后来者的补丁）。
+   */
+  private static readonly fetchGuards = new Map<ResolvedConfig, { readonly restore: () => void }>();
+
+  /**
+   * 安装 guard 档 fetch 包装（幂等；同进程第二个 guard 运行时 fail-closed 拒绝）。
+   *
+   * @param config 已解析配置（读 `ssrfPolicy.networkEgress`）。
+   * @returns 无返回值。
+   * @throws AttestError 同进程已有另一个 guard 运行时（无法保证还原顺序）。
+   */
+  private static installFetchGuard(config: ResolvedConfig): void {
+    const options = config.ssrfPolicy?.networkEgress;
+    if (options?.mode !== 'guard' || Runtime.fetchGuards.has(config)) return;
+    if (Runtime.fetchGuards.size > 0) {
+      throw new AttestError(
+        ErrorCode.CONFIG_ERROR,
+        `同一进程只允许一个 networkEgress=guard 运行时：已有 guard 安装中，` +
+          `请先 dispose 旧运行时再创建（嵌套安装无法保证 fetch 还原顺序）`,
+      );
+    }
+    const original = globalThis.fetch;
+    const wrapped = new NetworkEgressGuard(options).wrapFetch(original);
+    globalThis.fetch = wrapped;
+    Runtime.fetchGuards.set(config, {
+      restore: (): void => {
+        if (globalThis.fetch === wrapped) globalThis.fetch = original;
+        Runtime.fetchGuards.delete(config);
+      },
+    });
+  }
+
+  /**
+   * 还原 guard 档 fetch 包装（幂等；未启用为 no-op）。
+   *
+   * @param config 目标运行时配置；缺省还原全部。
+   * @returns 无返回值。
+   */
+  public static stopFetchGuard(config?: ResolvedConfig): void {
+    const entries = config === undefined
+      ? [...Runtime.fetchGuards.entries()]
+      : [...Runtime.fetchGuards.entries()].filter(([key]) => key === config);
+    for (const [, entry] of entries) entry.restore();
+  }
+
+  /**
+   * R2/guard 档统一收尾：先还原 fetch 包装，再停止出口代理（幂等）。
+   *
+   * @param config 目标运行时配置。
+   * @returns 无返回值。
+   */
+  public static async stopEgress(config: ResolvedConfig): Promise<void> {
+    Runtime.stopFetchGuard(config);
+    await Runtime.stopEgressProxy(config);
   }
 
   /** R2：本进程启动的出口代理（proxy 档；close 链统一 stop）。 */

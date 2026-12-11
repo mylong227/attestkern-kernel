@@ -26,10 +26,6 @@ import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sand
 
 export type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
 
-/** 主机是否命中私有/链路本地网段（SSRF 高危）。 */
-
-/** 把任意主机串规整为小写「主机」：去协议、去路径、去端口。 */
-
 /** 网络外联策略门。 */
 export class NetworkEgressGuard {
   /** 重定向逐跳复检的跳数上限（防重定向环）。 */
@@ -239,9 +235,9 @@ export class NetworkEgressGuard {
     return typeof url === 'string' ? url : url.href;
   }
   /**
-   * isPrivateHost (internal helper hoisted into NetworkEgressGuard).
-   * @param {string} host
-   * @returns {boolean}
+   * 主机是否命中私有/链路本地网段（SSRF 高危）。
+   * @param host 主机名或 IP 字面量。
+   * @returns 命中私有/链路本地网段时为 true。
    */
   private isPrivateHost(host: string): boolean {
     const h = host.toLowerCase();
@@ -270,9 +266,9 @@ export class NetworkEgressGuard {
   }
 
   /**
-   * toHost (internal helper hoisted into NetworkEgressGuard).
-   * @param {string} raw
-   * @returns {string}
+   * 把任意主机串规整为小写「主机」：去协议、去路径、去端口。
+   * @param raw 原始主机串。
+   * @returns 规整后的主机名。
    */
   private static toHost(raw: string): string {
     let host = raw.trim().toLowerCase().replace(/^https?:\/\//, '');

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { basename,isAbsolute,resolve,sep } from 'node:path';
+import { basename, isAbsolute, resolve, sep } from 'node:path';
 import { COMPACTION_MARKER } from '../../contracts/ports/context/compactionMarker.ts';
 import { RETRIEVAL_SUPPLY_MARKER } from '../../contracts/ports/context/retrievalContextPort.ts';
 import type {
@@ -93,12 +93,15 @@ export class ContextAssembler {
     if (cached !== undefined) {
       // 复用已投影前缀：只追加 cache 之后的新事件。事件日志只追加（回卷会让长度变小/
       // 前缀对象变化 ⇒ reusable 判否），所以「前缀同一批事件对象」是安全判据。
+      // 2026-12-11 去拷贝：事件数组按**只读引用**进缓存（recorder 的 snapshot 已冻结），
+      // 不再每步 `[...events]` 整份浅拷贝。这里唯一的物化是 messages 工作副本——它必须
+      // 是独立数组，否则追加新消息会改写上一次返回给调用方的结果。
       messages = [...cached.messages];
       this.pendingToolCalls = [...cached.pendingToolCalls];
       this.pendingReasoning = cached.pendingReasoning;
       this.reasoningSeen = cached.reasoningSeen;
       this.pendingAttachments = [...cached.pendingAttachments];
-      start = cached.events.length;
+      start = cached.eventCount;
     } else {
       this.pendingToolCalls = [];
       this.pendingReasoning = undefined;
@@ -125,9 +128,12 @@ export class ContextAssembler {
     // 更安全（后者发给模型会触发 HTTP 400）。
     this.flushPendingAttachments(messages);
     ContextImageBudget.retainRecent(messages, this.windowTokens);
+    // 2026-12-11 去拷贝：messages 直接入缓存（不再 `[...messages]`）。返回数组与缓存同一
+    // 引用，投影语义/顺序不变；下一轮复用时会先浅拷贝再追加，故返回数组不会被后续步骤改写。
     this.projectionCache = {
-      events: [...events],
-      messages: [...messages],
+      events,
+      eventCount: events.length,
+      messages,
       extra: [...extraSystemFragments],
       pendingToolCalls: [...this.pendingToolCalls],
       pendingReasoning: this.pendingReasoning,
@@ -155,8 +161,14 @@ export class ContextAssembler {
     }
     // 只在**确实追加了新事件**时复用：同长度重建虽然更慢，但能看见头部事件被原地改写
     // （测试会这样构造前缀漂移；生产事件虽是只追加，也不该把契约押在「对象不会被原地改」上）。
-    if (events.length <= cached.events.length) return undefined;
-    for (let i = 0; i < cached.events.length; i += 1) {
+    // 起点用 `eventCount` 而不是 `cached.events.length`：`eventCount` 记的是**上一次投影
+    // 真正覆盖的条数**；即使缓存里的数组引用事后被调用方改动了长度，起点也不受影响。
+    // 同一数组对象被再次传入（只有可变数组调用方才会这样；recorder 的冻结快照在 append/
+    // rewindTo 后是**新数组**）⇒ 不复用：在不复制事件引用的前提下，无法分辨「原地回卷后
+    // 重新追加」与「纯追加」，保守重建成整份投影（正确性优先于省一次重建）。
+    if (events === cached.events) return undefined;
+    if (events.length <= cached.eventCount) return undefined;
+    for (let i = 0; i < cached.eventCount; i += 1) {
       if (events[i] !== cached.events[i]) return undefined;
     }
     return cached;
@@ -236,7 +248,6 @@ export class ContextAssembler {
       case 'turn_diff': {
         // 模型**必须看到自己改了什么**（2026-09-26 审计 A7）：`turn_diff` 原先只广播给 UI，
         // 投影时被 default 分支丢弃 ⇒ 模型无法复核本回合的实际改动，只能凭记忆断言「已改好」。 这里以 user 消息回灌（带总量上限，避免大 diff 撑爆上下文）。
-        //
         // 2026-10-03 修：字段必须是 `payload.diff`——`EventFactory.turnDiff` 落地的 payload 形状
         // 就是 `{ diff }`，此前读 `contentOf`（`payload.content`）恒得空串，`appendTurnDiff`
         // 的空串卫语句直接返回 ⇒ A7 声称的修复实际一条 diff 都没到过模型（单测用错误形状

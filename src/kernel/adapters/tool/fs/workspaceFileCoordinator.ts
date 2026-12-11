@@ -23,8 +23,8 @@
  * @maturity L1 — 结构同构（多读者/单写者 + 跨进程 fencing）；活性与互斥由判据覆盖，未形式化验证
  * @maturityEvidence tests/unit/workspaceFileCoordinator.test.ts
  */
-import { mkdir,readFile,realpath,stat } from 'node:fs/promises';
-import { dirname,resolve,sep } from 'node:path';
+import { mkdir, readFile, realpath, stat } from 'node:fs/promises';
+import { dirname, resolve, sep } from 'node:path';
 import { AsyncFileLock } from '../../../util/concurrency/asyncFileLock.ts';
 import {
 KeyedReadWriteLock,
@@ -34,8 +34,8 @@ import { LockError } from '../../../util/concurrency/lockError.ts';
 import { FileErrorCode } from '../../../util/fileErrorCode.ts';
 import { log } from '../../../util/logger.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
-import { FileReadLeaseHandle,type FileReadLease } from './fileReadLeaseHandle.ts';
-import { FileWriteLeaseHandle,type FileWriteLease } from './fileWriteLeaseHandle.ts';
+import { FileReadLeaseHandle, type FileReadLease } from './fileReadLeaseHandle.ts';
+import { FileWriteLeaseHandle, type FileWriteLease } from './fileWriteLeaseHandle.ts';
 import type { WorkspaceFileCoordinatorStats } from "./workspaceFileCoordinator/workspaceFileCoordinatorStats.ts";
 import { WorkspaceFilePath } from './workspaceFilePath.ts';
 
@@ -369,6 +369,33 @@ export class WorkspaceFileCoordinator {
    */
   public get generation(): number {
     return this.generationCounter;
+  }
+
+  /**
+   * 推进读缓存失效锚点（M56，2026-12-11）：**外部写者**成功改盘后调用。
+   *
+   * 为什么需要显式入口：`CachedToolPort` 的缓存键只绑定 {@link generation} 这一个锚点，
+   * 而 shell / shell_interactive 是黑盒命令，无法纳入 `withWrite` 写租约——不推进代次就会
+   * 出现 `read_file → shell 覆写 → read_file` 读到旧值（缓存命中被当成工作区事实）。
+   *
+   * 口径：只推进内存计数器，不触盘、不取锁、不抛错；调用方（工具层）无需 try/catch。
+   * 保守方向：命令是否真的改了工作区无法预判，故**命令实际派发过**即可推进——宁可多失效
+   * （只损失一次缓存命中），不可漏失效（把陈旧内容喂给模型）。
+   */
+  public invalidateReadCache(): void {
+    this.generationCounter += 1;
+  }
+
+  /**
+   * 按工作区根推进读缓存失效锚点（工具层的单一调用口）。
+   * @param root 工作区根（空串 = 未注入工作区：没有可失效的锚点，静默跳过）。
+   * @returns 无返回值。
+   */
+  public static invalidateReadCacheOf(root: string): void {
+    if (root === '') {
+      return;
+    }
+    WorkspaceFileCoordinator.of(root).invalidateReadCache();
   }
 
   public stats(): WorkspaceFileCoordinatorStats {

@@ -29,7 +29,8 @@ import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { log } from '../../../util/logger.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import type { PtyProbe,PtyReport } from './ptyCapability.ts';
+import { WorkspaceFileCoordinator } from '../fs/workspaceFileCoordinator.ts';
+import type { PtyProbe, PtyReport } from './ptyCapability.ts';
 import { PtyCapability } from './ptyCapability.ts';
 import { ShellChildEnv } from './shellChildEnv.ts';
 import { ShellCommandPolicy } from './shellCommandPolicy.ts';
@@ -172,6 +173,9 @@ export class ShellInteractiveTool {
         // 交互式这条支路漏了 ⇒ 撤销回合也停不下来，命令最长跑到 1 小时上限。
         ...(context.signal !== undefined ? { signal: context.signal } : {}),
       });
+      // M56 读缓存（2026-12-11）：交互式命令已经真实执行（无论退出码/超时/取消）都可能
+      // 改盘，推进读缓存失效锚点——口径与 `ShellTool` 同锚点（见 `invalidateReadCache`）。
+      WorkspaceFileCoordinator.invalidateReadCacheOf(context.workspaceRoot);
       return this.toResult(call.id, report, outcome, timeoutMs);
     } catch (error) {
       return this.failure(call.id, error);
