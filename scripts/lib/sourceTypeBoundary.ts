@@ -6,7 +6,9 @@ export class SourceTypeBoundary {
   private constructor() {}
 
   public static violations(file: string, text: string): string[] {
-    const filename = basename(file, '.ts');
+    // 后缀归一（2026-12-11 CR P1-4）：此前固定剥 `.ts`，`*.mjs` 会把后缀当成名字的一部分，
+    // 使任何 `.mjs` 都恒判「文件名与类型不匹配」——扫描面一扩大就变成假红。
+    const filename = basename(file).replace(/\.[cm]?[jt]s$/u, '');
     if (filename.includes('-')) return [file + ': filename must use camelCase (规则 9)'];
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const types = source.statements.filter((node) => ts.isClassDeclaration(node) ||

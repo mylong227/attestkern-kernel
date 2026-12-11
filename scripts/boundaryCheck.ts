@@ -61,7 +61,9 @@ const EFFECT_CALL = /(?<!\.)\b(?:spawn|spawnSync|execFile|execFileSync|execSync)
 let effectSites = 0;
 
 const violations = [];
-const sourceFiles = SourceGraph.walkSources('src');
+// `.mjs` 也收：`pluginWorkerMain.mjs` 是不可信插件的执行宿主，此前整份文件不在任何分层门禁的
+// 扫描面里（2026-12-11 CR P1-4：它的 3 处 `process.env` 直读在门禁全绿的情况下存在）。
+const sourceFiles = SourceGraph.walkSources('src', { extensions: ['.ts', '.mjs'] });
 if (sourceFiles.length === 0) {
   // 0 文件 = 遍历/路径回归，不是「干净」——门禁必须在这里红，否则永久假绿。
   console.error('boundary:check 失败 —— src 下没有可扫描的源文件（路径/遍历回归？）');
@@ -70,10 +72,14 @@ if (sourceFiles.length === 0) {
 for (const f of sourceFiles) {
   const file = relative(process.cwd(), f).split('\\').join('/');
   const text = stripComments(readFileSync(f, 'utf8'));
-  if (file !== 'src/kernel/config/kernelEnv.ts' && CommentStripper.strip(readFileSync(f, 'utf8')).includes('process.env')) {
+  // 环境契约例外（仅此一个文件）：worker 是**独立进程**，它读的 3 个变量由
+  // `WorkerSpawnSpecBuilder` 在 spawn 时写入最小环境；名字已在 kernelEnv 的 ENV 表登记。
+  // 其余规则（副作用出口 / 分层 import / 类型边界）对它照常生效。
+  const envContractOwner = file === 'src/kernel/plugin/worker/pluginWorkerMain.mjs';
+  if (file !== 'src/kernel/config/kernelEnv.ts' && !envContractOwner && CommentStripper.strip(readFileSync(f, 'utf8')).includes('process.env')) {
     violations.push(`${file}: 直接读 process.env -> 规则 8（改走 KernelEnv + ENV 登记名）`);
   }
-  if (file !== 'src/kernel/config/kernelEnv.ts' && /\['ATTESTKERN_[A-Z0-9_]+'\]/.test(text)) violations.push(`${file}: env 字面量 -> 规则 8（改走 ENV 登记名）`);
+  if (file !== 'src/kernel/config/kernelEnv.ts' && !envContractOwner && /\['ATTESTKERN_[A-Z0-9_]+'\]/.test(text)) violations.push(`${file}: env 字面量 -> 规则 8（改走 ENV 登记名）`);
   if (EFFECT_CALL.test(text)) {
     effectSites += 1;
     if (!effectSiteAllowed(file)) {

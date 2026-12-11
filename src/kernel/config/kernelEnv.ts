@@ -72,6 +72,11 @@ export const ENV = {
   pluginRequireOsSandbox: 'ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX',
   pluginRequireSignature: 'ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE',
   pluginWorkerPermission: 'ATTESTKERN_PLUGIN_WORKER_PERMISSION',
+  /** Worker 进程环境契约（由 `WorkerSpawnSpecBuilder` 写入；worker 入口是独立进程，读同一组名字）。 */
+  pluginWorkerSession: 'ATTESTKERN_PLUGIN_WORKER_SESSION',
+  pluginEntry: 'ATTESTKERN_PLUGIN_ENTRY',
+  pluginName: 'ATTESTKERN_PLUGIN_NAME',
+  pluginWorkerMaxFrameBytes: 'ATTESTKERN_PLUGIN_WORKER_MAX_FRAME_BYTES',
   provenanceGuard: 'ATTESTKERN_PROVENANCE_GUARD',
   registryUrl: 'ATTESTKERN_REGISTRY_URL',
   repoMap: 'ATTESTKERN_REPO_MAP',

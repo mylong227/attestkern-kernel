@@ -12,7 +12,7 @@ import { createInterface } from 'node:readline';
 /** 单帧上限（与父进程同源：由 Supervisor 经环境变量传入）。 */
 const MAX_FRAME_BYTES = Number(process.env['ATTESTKERN_PLUGIN_WORKER_MAX_FRAME_BYTES'] ?? 1_048_576);
 
-class PluginWorker {
+class PluginWorkerMain {
   constructor() {
     this.session = process.env['ATTESTKERN_PLUGIN_WORKER_SESSION'] ?? '';
     this.nonce = '';
@@ -303,9 +303,9 @@ class PluginWorker {
   }
 }
 
-export { PluginWorker };
+export { PluginWorkerMain };
 
 // 仅在作为主模块执行时启动读循环；被 import 时只导出类，不产生进程级副作用。
-if (PluginWorker.isMainModule()) {
-  new PluginWorker().run();
+if (PluginWorkerMain.isMainModule()) {
+  new PluginWorkerMain().run();
 }

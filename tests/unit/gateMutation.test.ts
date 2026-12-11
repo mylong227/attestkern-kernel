@@ -160,3 +160,26 @@ test('规则 9 rejects multiple top-level types and mismatched filenames', () =>
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('规则 9：.mjs 后缀不参与文件名比对（2026-12-11 CR P1-4 扫描面扩大后的假红）', () => {
+  assert.deepEqual(
+    SourceTypeBoundary.violations('pluginWorkerMain.mjs', 'export class PluginWorkerMain {}'),
+    [],
+  );
+  assert.equal(
+    SourceTypeBoundary.violations('pluginWorkerMain.mjs', 'export class Other {}').length,
+    1,
+  );
+});
+
+test('绕过#8 变异：.mjs 里直读 process.env ⇒ boundary:check 红（规则 8）', () => {
+  // hygiene-ok: 断言在 expectBoundaryRed 帮助函数内（本文件顶部）。
+  const root = sandbox();
+  try {
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(join(root, 'src', 'sneaky.mjs'), 'export class Sneaky {}\nconst x = process.env["HOME"];\n');
+    expectBoundaryRed(root, '规则 8');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -29,6 +29,7 @@
 | `src/protocols/mcp/mcpAuthFlow.ts` | **内部保留（交互式 OAuth 回环）** | `auth` 已由 `McpAuthProvider` 消费成 Authorization 头；浏览器授权码流需宿主显式跑 `mcp auth` |
 | `src/protocols/acp/index.ts` | **协议桶成员** | 经 `@attestkern/kernel/protocols` 语义桶导出；由编辑器宿主直接装配，内核不自动启动；判据 `tests/unit/acpServer.test.ts` |
 | `src/kernel/adapters/tool/code/codeSandboxWorker.ts` | **Worker 入口（运行时加载）** | `CodeInterpreter.run` 经 `WorkerEntryUrl` 拉起；静态图看不见 `new Worker(URL)` |
+| `src/kernel/plugin/worker/pluginWorkerMain.mjs` | **子进程入口（运行时 spawn）** | 不可信插件的唯一执行宿主：`PluginWorkerSupervisor` 经 `WorkerSpawnSpecBuilder` spawn；静态图看不见子进程边界 |
 | `src/kernel/eval/decompositionBench.ts` | **内部保留（评测基准）** | 由 `scripts/eval/decompositionBench.ts` 直接读 dist 文件（不经包 exports） |
 | `src/kernel/eval/longTaskAgentRunner.ts` | **内部保留（评测执行器）** | 由 `scripts/eval/longTasksRun.ts` 动态 import；`eval:longtasks` 的入口 |
 | `src/attestError.ts` | **公开入口（attestError 子路径）** | 应用经 `@attestkern/kernel/attestError.js` 或顶层取 `AttestError` / `ErrorCode`；实现已迁 `src/contracts/errors/attestError.ts` |

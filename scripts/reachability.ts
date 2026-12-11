@@ -50,7 +50,9 @@ export class ReachabilityAudit {
     if (!existsSync(srcDir)) throw new Error(`缺少 ${srcDir}`);
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
 
-    const files = SourceGraph.walkSources(srcDir);
+    // `.mjs` 也收（2026-12-11 CR P1-4）：worker 入口没有静态导入者，但它是真实运行路径，
+    // 必须进入可达性图（零入边由 WIRING.md 逐条落账，而不是靠「不被扫描」消失）。
+    const files = SourceGraph.walkSources(srcDir, { extensions: ['.ts', '.mjs'] });
     const byPath = new Set(files);
     const edges = new Map(); // file -> Set<resolved>
     const unresolved = [];

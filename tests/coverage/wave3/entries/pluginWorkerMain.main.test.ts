@@ -1,7 +1,7 @@
 /**
  * Wave3 / entries：`pluginWorkerMain.mjs` 的**主模块守卫为真**分支。
  *
- * 只有 `process.argv[1]` 恰等于本模块 URL 时，入口末尾的 `new PluginWorker().run()` 才执行。
+ * 只有 `process.argv[1]` 恰等于本模块 URL 时，入口末尾的 `new PluginWorkerMain().run()` 才执行。
  * 这个分支只发生在父进程 spawn 出来的入口进程里，本档用「import 前把 argv[1] 指向入口 +
  * 把 `process.stdin` 换成 PassThrough + stub `process.exit`」在进程内复现，避免真 spawn：
  * - import 时守卫为真 → `run()` 装上读循环；
@@ -17,7 +17,7 @@ import { afterAll, test, vi } from 'vitest';
 
 /** 入口模块面。 */
 interface WorkerModule {
-  readonly PluginWorker: {
+  readonly PluginWorkerMain: {
     new (): { readonly session: string; send(message: unknown): void };
     isMainModule(): boolean;
   };
@@ -47,7 +47,7 @@ vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
   return undefined as never;
 }) as never);
 
-const { PluginWorker } = (await import(/* @vite-ignore */ MODULE_URL)) as WorkerModule;
+const { PluginWorkerMain } = (await import(/* @vite-ignore */ MODULE_URL)) as WorkerModule;
 
 // `run()` 的 installConsole 会改写 console：import 后立即还原，避免污染测试报告。
 console.log = savedConsole.log;
@@ -68,7 +68,7 @@ afterAll(() => {
 });
 
 test('主模块守卫：argv[1] 指向入口时 import 即启动 run()，stdin 关闭后 exit(0)', async () => {
-  assert.equal(PluginWorker.isMainModule(), true);
+  assert.equal(PluginWorkerMain.isMainModule(), true);
   fakeStdin.end();
   await flush();
   assert.deepEqual(exitCodes, [0]);
@@ -81,7 +81,7 @@ test('send：未配置环境变量时帧上限取生产默认 1 MiB', () => {
     return true;
   }) as never);
   try {
-    const worker = new PluginWorker();
+    const worker = new PluginWorkerMain();
     worker.send({ payload: 'x'.repeat(1_100_000) });
     assert.deepEqual(lines, []);
     worker.send({ ok: true });

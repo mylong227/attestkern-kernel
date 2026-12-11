@@ -85,7 +85,7 @@ interface WorkerInstance {
 
 /** 入口模块面。 */
 interface WorkerModule {
-  readonly PluginWorker: { new (): WorkerInstance; isMainModule(): boolean };
+  readonly PluginWorkerMain: { new (): WorkerInstance; isMainModule(): boolean };
 }
 
 /**
@@ -99,7 +99,7 @@ const MODULE_URL = new URL(
   import.meta.url,
 ).href;
 const MODULE_PATH = fileURLToPath(MODULE_URL);
-const { PluginWorker } = (await import(/* @vite-ignore */ MODULE_URL)) as WorkerModule;
+const { PluginWorkerMain } = (await import(/* @vite-ignore */ MODULE_URL)) as WorkerModule;
 delete process.env['ATTESTKERN_PLUGIN_WORKER_MAX_FRAME_BYTES'];
 
 const tempDirs: string[] = [];
@@ -152,7 +152,7 @@ const setupWorker = (
     return true;
   }) as never);
   process.env['ATTESTKERN_PLUGIN_WORKER_SESSION'] = session;
-  const worker = new PluginWorker();
+  const worker = new PluginWorkerMain();
   delete process.env['ATTESTKERN_PLUGIN_WORKER_SESSION'];
   return { worker, lines };
 };
@@ -173,13 +173,13 @@ afterEach(() => {
 test('isMainModule：被 import 时为 false；argv[1] 指向本模块时为 true；空/非字符串为 false', () => {
   const originalArgv1 = process.argv[1];
   try {
-    assert.equal(PluginWorker.isMainModule(), false);
+    assert.equal(PluginWorkerMain.isMainModule(), false);
     process.argv[1] = MODULE_PATH;
-    assert.equal(PluginWorker.isMainModule(), true);
+    assert.equal(PluginWorkerMain.isMainModule(), true);
     process.argv[1] = '';
-    assert.equal(PluginWorker.isMainModule(), false);
+    assert.equal(PluginWorkerMain.isMainModule(), false);
     process.argv[1] = undefined as unknown as string;
-    assert.equal(PluginWorker.isMainModule(), false);
+    assert.equal(PluginWorkerMain.isMainModule(), false);
   } finally {
     if (originalArgv1 === undefined) process.argv.splice(1, 1);
     else process.argv[1] = originalArgv1;
@@ -706,7 +706,7 @@ test('session：构造期读环境变量，缺省为空串', () => {
   const { worker } = setupWorker('sess-x');
   assert.equal(worker.session, 'sess-x');
   delete process.env['ATTESTKERN_PLUGIN_WORKER_SESSION'];
-  const fresh = new PluginWorker();
+  const fresh = new PluginWorkerMain();
   assert.equal(fresh.session, '');
 });
 

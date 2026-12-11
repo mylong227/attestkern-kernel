@@ -38,7 +38,9 @@ const END = '<!-- arch:report:end -->';
  */
 const normalizeEol = (text) => text.replace(/\r\n/g, '\n');
 
-const files = SourceGraph.walkSources(SRC);
+// `.mjs` 也收（2026-12-11 CR P1-4）：worker 入口是独立进程宿主，但它的依赖边与行数
+// 仍属仓库事实；漏扫会让「新增 .mjs 即可逃出依赖图」成为后门。
+const files = SourceGraph.walkSources(SRC, { extensions: ['.ts', '.mjs'] });
 if (files.length === 0) {
   // 空图会写出「零环零违规」的自洽快照，之后 arch:check 永远绿——必须在入口失败。
   console.error('arch:check 失败 —— src 下没有可扫描的源文件（路径/遍历回归？）');

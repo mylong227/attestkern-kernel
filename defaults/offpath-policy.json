@@ -3,6 +3,10 @@
   "note": "索引不可达文件的逐文件登记（2026-12-05 由 prefix 改为 file：大前缀会把任何新不可达文件自动放行）。新增可选文件必须显式登记理由，否则 offpath:check 红。",
   "allowed": [
     {
+      "file": "src/kernel/plugin/worker/pluginWorkerMain.mjs",
+      "reason": "插件 Worker 独立进程入口：由 WorkerSpawnSpecBuilder 以子进程方式拉起（静态图看不到 spawn），不属任何公开入口闭包"
+    },
+    {
       "file": "src/kernel/eval/longTaskCatalog/timeHorizonMeter.ts",
       "reason": "R5 时间窗计量（eval 子路径导出的纯函数）"
     },
