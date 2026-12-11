@@ -16,15 +16,53 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
+import { ThrownError } from '../lib/thrownError.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-const importDist = async (relPath) => {
+/** 探针合成事件的最小结构面（dist 侧只按这些字段消费）。 */
+interface ProbeEvent {
+  /** 事件 id。 */
+  readonly id: string;
+  /** 事件类型。 */
+  readonly type: string;
+  /** 会话 id。 */
+  readonly sessionId: string;
+  /** 时间戳（探针只要求同形字符串）。 */
+  readonly timestamp: string;
+  /** 事件载荷。 */
+  readonly payload: Record<string, unknown>;
+}
+
+/** dist `ContextTaint` 的最小调用面（探针只测全史重建与增量累积器）。 */
+interface ContextTaintSurface {
+  /** 全史重建（旧形态）。 */
+  fromEvents(events: readonly ProbeEvent[]): unknown;
+  /** 会话级增量累积器。 */
+  accumulator(): { apply(events: readonly ProbeEvent[]): void };
+}
+
+/** dist `ToolOutputLeak` 的最小调用面。 */
+interface ToolOutputLeakSurface {
+  /** 逆序早停读取最近工具输出。 */
+  recentOutputsOf(events: readonly ProbeEvent[]): unknown;
+}
+
+/** dist `ToolCallPairs` 的最小调用面。 */
+interface ToolCallPairsSurface {
+  /** 全量索引。 */
+  of(events: readonly ProbeEvent[]): { results(): unknown };
+}
+
+/** 动态加载 dist 产物（脚本在 `npm run build` 之后执行），调用点按最小结构面收窄。 */
+const importDist = async <T>(relPath: string): Promise<T> => {
   const url = new URL(`file:///${repoRoot.replace(/\\/g, '/')}/dist/${relPath}`);
   try {
-    return await import(url.href);
+    return (await import(url.href)) as T;
   } catch (error) {
-    throw new Error(`无法加载 dist/${relPath}（${error.code ?? error.message}）。先执行 npm run build。`);
+    throw new Error(
+      `无法加载 dist/${relPath}（${ThrownError.codeOrMessageOf(error)}）。先执行 npm run build。`,
+    );
   }
 };
 
@@ -36,16 +74,22 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
 const EVENT_COUNT = Number(process.argv[2] ?? 8_000);
 const BATCH = Number(process.argv[3] ?? 100);
 
-const { ContextTaint } = await importDist('kernel/security/contextTaint.js');
-const { ToolOutputLeak } = await importDist('kernel/core/loop/toolOutputLeak.js');
-const { ToolCallPairs } = await importDist('kernel/core/toolCallPairs.js');
+const { ContextTaint } = await importDist<{ readonly ContextTaint: ContextTaintSurface }>(
+  'kernel/security/contextTaint.js',
+);
+const { ToolOutputLeak } = await importDist<{ readonly ToolOutputLeak: ToolOutputLeakSurface }>(
+  'kernel/core/loop/toolOutputLeak.js',
+);
+const { ToolCallPairs } = await importDist<{ readonly ToolCallPairs: ToolCallPairsSurface }>(
+  'kernel/core/toolCallPairs.js',
+);
 
 /** 确定性合成事件流：每 3 个事件一组（tool_call → tool_result ok → system），工具名轮换 trust 级。 */
-const buildEvents = (count) => {
-  const events = [];
+const buildEvents = (count: number): ProbeEvent[] => {
+  const events: ProbeEvent[] = [];
   const names = ['read_file', 'web_fetch', 'shell', 'memory_search', 'view_image'];
   let seq = 0;
-  const nextId = () => `call-${(seq += 1)}`;
+  const nextId = (): string => `call-${(seq += 1)}`;
   while (events.length < count) {
     const name = names[seq % names.length];
     const callId = nextId();
@@ -65,7 +109,7 @@ const buildEvents = (count) => {
   return events.slice(0, count);
 };
 
-const timeUs = (fn, runs = 20) => {
+const timeUs = (fn: () => unknown, runs = 20): number => {
   fn(); // 预热（快照/缓存路径）
   const t0 = performance.now();
   for (let i = 0; i < runs; i += 1) fn();
@@ -92,7 +136,7 @@ report.ctaFromEventsFullUs = timeUs(() => ContextTaint.fromEvents(events), 5);
 
 // ②b CTA 新形态：会话级累积器按步喂增量。前缀数组预生成（排除分配噪声——真实路径
 //   allEvents() 走 AppendOnlyEventLog 快照缓存，返回同一引用零拷贝）；状态有 ⇒ 只计一次。
-const prefixes = [];
+const prefixes: ProbeEvent[][] = [];
 for (let end = BATCH; end <= events.length; end += BATCH) prefixes.push(events.slice(0, end));
 const acc = ContextTaint.accumulator();
 acc.apply([]);

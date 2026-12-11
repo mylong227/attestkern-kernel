@@ -25,12 +25,115 @@
 import { readFileSync } from 'node:fs';
 import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import { TsaVerifier } from './tsaVerifier.ts';
+import type { TsaVerdict } from './tsaVerifier.ts';
 
 // ---- 最小 JCS（RFC 8785）：与 src/kernel/receipts/jcs.ts 独立同义 ----
 
-const ESCAPES = { '"': '\\"', '\\': '\\\\', '\b': '\\b', '\f': '\\f', '\n': '\\n', '\r': '\\r', '\t': '\\t' };
+/** JSON 字符串转义表（RFC 8785 §3.2.2.2 的必转字符）。 */
+const ESCAPES: Readonly<Record<string, string>> = { '"': '\\"', '\\': '\\\\', '\b': '\\b', '\f': '\\f', '\n': '\\n', '\r': '\\r', '\t': '\\t' };
 
-const str = (value) => {
+/** 回执签名信封里本脚本消费的字段（v2 才有 version/alg/kid）。 */
+interface ReceiptSignature {
+  /** 信封版本（2 = 覆盖信封头）。 */
+  readonly version?: number;
+  /** 算法标签。 */
+  readonly alg?: string;
+  /** 信任根 key id。 */
+  readonly kid?: string;
+  /** 签名值（base64url）。 */
+  readonly value?: string;
+}
+
+/** 回执载荷（不透明 JSON 值；脚本只按字段名读取）。 */
+interface ReceiptPayload {
+  /** 单调序号。 */
+  readonly seq?: unknown;
+  /** 上一条回执哈希。 */
+  readonly previousReceiptHash?: unknown;
+  /** 回执签发方。 */
+  readonly issuerId?: unknown;
+  /** 回执 id。 */
+  readonly receiptId?: unknown;
+}
+
+/** 回执锚定令牌（`kind` 目前只支持 rfc3161）。 */
+interface ReceiptAnchor {
+  /** 锚类型。 */
+  readonly kind?: string;
+  /** 令牌（base64）。 */
+  readonly token?: string;
+}
+
+/** 一条回执（形状守卫通过后）。 */
+interface ReceiptLike {
+  /** 载荷。 */
+  readonly payload: ReceiptPayload;
+  /** 签名信封（未签名为 null）。 */
+  readonly signature: ReceiptSignature | null;
+  /** 锚定令牌。 */
+  readonly anchors?: readonly ReceiptAnchor[];
+}
+
+/** 审计包容器里本脚本消费的字段。 */
+interface AuditPackLike {
+  /** 包签发方。 */
+  readonly issuerId?: unknown;
+  /** 回执数组（形状由守卫逐条收窄）。 */
+  readonly receipts?: unknown;
+}
+
+/** 一条机读问题。 */
+interface ReceiptProblem {
+  /** 问题码。 */
+  readonly code: string;
+  /** 回执序号（原样透传）。 */
+  readonly seq: unknown;
+  /** 人读说明。 */
+  readonly detail: string;
+}
+
+/** 一条机读警告（结构同上）。 */
+type ReceiptWarning = ReceiptProblem;
+
+/** 单条回执的复核结论。 */
+interface ReceiptVerdictRow {
+  /** 回执序号。 */
+  readonly seq: unknown;
+  /** 回执 id。 */
+  readonly receiptId: unknown;
+  /** 是否做了验签。 */
+  readonly signatureChecked: boolean;
+  /** 验签结论（未验证为 null）。 */
+  readonly signatureValid: boolean | null;
+  /** 锚定是否全部 verified。 */
+  readonly anchored: boolean;
+  /** 锚定状态串（未验签时缺省）。 */
+  readonly anchorStatus?: string;
+  /** 是否带锚定令牌。 */
+  readonly anchorTokenPresent: boolean;
+  /** 令牌字节里是否出现载荷摘要（形态 sanity，非合规依据）。 */
+  readonly anchorTokenContainsDigest: boolean;
+}
+
+/** 最终回执（stdout JSON）。 */
+interface ReceiptResult {
+  /** 结构/链复核是否通过。 */
+  readonly ok: boolean;
+  /** 合规档（验签 + 锚定齐备）。 */
+  readonly compliant: boolean;
+  /** 回执数。 */
+  readonly receiptCount: number;
+  /** 是否全部做过验签。 */
+  readonly signatureChecked: boolean;
+  /** 问题。 */
+  readonly problems: readonly ReceiptProblem[];
+  /** 警告。 */
+  readonly warnings: readonly ReceiptWarning[];
+  /** 逐回执结论。 */
+  readonly verdicts: readonly ReceiptVerdictRow[];
+}
+
+const str = (value: string): string => {
   let out = '"';
   for (const ch of value) {
     const esc = ESCAPES[ch];
@@ -42,12 +145,12 @@ const str = (value) => {
   return `${out}"`;
 }
 
-const num = (value) => {
+const num = (value: number): string => {
   if (Number.isNaN(value) || !Number.isFinite(value)) throw new Error(`非法数字 ${String(value)}`);
   return JSON.stringify(value);
 }
 
-const ser = (value) => {
+const ser = (value: unknown): string => {
   if (value === null) return 'null';
   switch (typeof value) {
     case 'boolean': return value ? 'true' : 'false';
@@ -55,11 +158,12 @@ const ser = (value) => {
     case 'number': return num(value);
     case 'object': {
       if (Array.isArray(value)) return `[${value.map(ser).join(',')}]`;
-      const keys = Object.keys(value).sort();
-      const parts = [];
-      for (const k of keys) {
-        if (value[k] === undefined) continue;
-        parts.push(`${str(k)}:${ser(value[k])}`);
+      const entries = Object.entries(value).sort((left, right) =>
+        left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0);
+      const parts: string[] = [];
+      for (const [k, v] of entries) {
+        if (v === undefined) continue;
+        parts.push(`${str(k)}:${ser(v)}`);
       }
       return `{${parts.join(',')}}`;
     }
@@ -68,28 +172,50 @@ const ser = (value) => {
 }
 
 const jcs = ser;
-const sha256Hex = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const payloadBytes = (payload) => Buffer.from(jcs(payload), 'utf8');
-const hashOf = (payload) => sha256Hex(payloadBytes(payload));
+const sha256Hex = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
+const payloadBytes = (payload: unknown): Buffer => Buffer.from(jcs(payload), 'utf8');
+const hashOf = (payload: unknown): string => sha256Hex(payloadBytes(payload));
 /**
  * 签名输入：v2 覆盖 `{v,alg,kid,payload}`（信封头也在签名内），v1（无 version）只覆盖 payload。
  * 与内核 `EnvelopeSignature.signedBytesOf` 同一语义（独立实现，不共享代码）。
  */
-const signedBytesOf = (payload, signature) =>
+const signedBytesOf = (payload: unknown, signature: ReceiptSignature): Buffer =>
   Buffer.from(
-    signature !== null && signature.version === 2
+    signature.version === 2
       ? jcs({ v: 2, alg: signature.alg, kid: signature.kid, payload })
       : jcs(payload),
     'utf8',
   );
 
+/** 回执形状守卫（缺 payload / signature 形态非法 ⇒ MALFORMED_PACK，不裸解引用）。 */
+const isReceiptLike = (value: unknown): value is ReceiptLike => {
+  if (typeof value !== 'object' || value === null) return false;
+  if (!('payload' in value) || !('signature' in value)) return false;
+  const payload = value.payload;
+  if (typeof payload !== 'object' || payload === null) return false;
+  const signature = value.signature;
+  return signature === null || (typeof signature === 'object' && signature !== null);
+};
+
 const GENESIS = '0'.repeat(64);
 
 // ---- 复核 ----
 
+/** TSA 选项（`--tsa-*`）。 */
+interface TsaOptions {
+  /** 信任材料路径。 */
+  tsaTrust: string | undefined;
+  /** 吊销签发者 PEM 路径。 */
+  tsaIssuer: string | undefined;
+  /** CRL 路径。 */
+  tsaCrl: string | undefined;
+  /** OCSP 响应路径。 */
+  tsaOcsp: string | undefined;
+}
+
 const rawArgs = process.argv.slice(2);
-const options = { tsaTrust: undefined, tsaIssuer: undefined, tsaCrl: undefined, tsaOcsp: undefined };
-const positional = [];
+const options: TsaOptions = { tsaTrust: undefined, tsaIssuer: undefined, tsaCrl: undefined, tsaOcsp: undefined };
+const positional: string[] = [];
 for (let index = 0; index < rawArgs.length; index += 1) {
   const arg = rawArgs[index];
   const value = rawArgs[index + 1];
@@ -123,19 +249,19 @@ if (packPath === undefined) {
   );
   process.exit(2);
 }
-const pack = JSON.parse(readFileSync(packPath, 'utf8'));
-const trust = trustPath === undefined ? {} : JSON.parse(readFileSync(trustPath, 'utf8'));
+const pack: AuditPackLike = JSON.parse(readFileSync(packPath, 'utf8'));
+const trust: Record<string, unknown> = trustPath === undefined ? {} : JSON.parse(readFileSync(trustPath, 'utf8'));
 
 /**
  * 读取 TSA 信任材料：PEM 证书 / PEM 公钥 / `{kind:'chain',...}` JSON。
- * @param {string} path 信任材料路径。
- * @returns {object} Rfc3161Verifier 的 trust 输入。
+ * @param path 信任材料路径。
+ * @returns Rfc3161Verifier 的 trust 输入。
  */
-const loadTsaTrust = (path) => {
+const loadTsaTrust = (path: string): unknown => {
   const text = readFileSync(path, 'utf8');
   const trimmed = text.trim();
   if (trimmed.startsWith('{')) {
-    const parsed = JSON.parse(trimmed);
+    const parsed: unknown = JSON.parse(trimmed);
     if (parsed === null || typeof parsed !== 'object') {
       throw new Error('--tsa-trust JSON 必须是对象');
     }
@@ -150,10 +276,18 @@ const loadTsaTrust = (path) => {
   throw new Error('--tsa-trust 只接受 PEM 证书/公钥或 {kind:"chain",...} JSON');
 };
 
-let tsaTrust;
-let tsaVerifier;
-let tsaRevocation;
-let tsaIssuerPem;
+/** 吊销证据（独立复核器暂不校验，只透传给 TSA 复核器）。 */
+interface TsaRevocationInput {
+  /** CRL PEM/DER 文本。 */
+  readonly crls?: readonly string[];
+  /** OCSP 响应文本。 */
+  readonly ocspResponses?: readonly string[];
+}
+
+let tsaTrust: unknown;
+let tsaVerifier: typeof TsaVerifier | undefined;
+let tsaRevocation: TsaRevocationInput | undefined;
+let tsaIssuerPem: string | undefined;
 if (options.tsaTrust !== undefined) {
   try {
     tsaTrust = loadTsaTrust(options.tsaTrust);
@@ -210,14 +344,7 @@ if (receipts.length === 0) {
 const malformed =
   typeof pack.issuerId !== 'string' ||
   pack.issuerId === '' ||
-  receipts.some((receipt) =>
-    receipt === null ||
-    typeof receipt !== 'object' ||
-    typeof receipt.payload !== 'object' ||
-    receipt.payload === null ||
-    (receipt.signature !== null &&
-      (typeof receipt.signature !== 'object' || receipt.signature === null)),
-  );
+  !receipts.every(isReceiptLike);
 if (malformed) {
   console.log(
     JSON.stringify(
@@ -241,11 +368,13 @@ if (malformed) {
   process.exit(1);
 }
 
-const problems = [];
-const warnings = [];
-const verdicts = [];
+const problems: ReceiptProblem[] = [];
+const warnings: ReceiptWarning[] = [];
+const verdicts: ReceiptVerdictRow[] = [];
 let previous = GENESIS;
-receipts.forEach((receipt, index) => {
+/** 形状守卫已通过 ⇒ 每条都是回执形态（filter 收窄，不复制语义）。 */
+const receiptList = receipts.filter(isReceiptLike);
+receiptList.forEach((receipt, index) => {
   const expected = index + 1;
   const seq = receipt.payload.seq;
   if (seq !== expected) {
@@ -270,7 +399,7 @@ receipts.forEach((receipt, index) => {
   previous = hashOf(receipt.payload);
 
   let signatureChecked = false;
-  let signatureValid = null;
+  let signatureValid: boolean | null = null;
   if (receipt.signature !== null) {
     if (receipt.signature.alg !== 'EdDSA') {
       // 算法标签不是 EdDSA ⇒ 不可信（本 CLI 只实现 Ed25519），不得继续「照 Ed25519 验」。
@@ -282,44 +411,48 @@ receipts.forEach((receipt, index) => {
         detail: `签名算法标签 ${String(receipt.signature.alg)} 不是 EdDSA`,
       });
     } else {
-      const pem = trust[receipt.signature.kid];
+      // 信任根按 kid 查表（kid 缺失时 JS 属性访问会落到 'undefined' 键，String 保持同一口径）。
+      const pem = trust[String(receipt.signature.kid)];
       if (typeof pem === 'string') {
         signatureChecked = true;
         try {
-          signatureValid = cryptoVerify(null, signedBytesOf(receipt.payload, receipt.signature), createPublicKey(pem), Buffer.from(receipt.signature.value, 'base64url'));
-          if (!signatureValid) problems.push({ code: 'SIGNATURE_INVALID', seq, detail: `kid=${receipt.signature.kid}` });
+          const signatureValue = receipt.signature.value;
+          if (typeof signatureValue !== 'string') throw new Error('签名值不是字符串');
+          signatureValid = cryptoVerify(null, signedBytesOf(receipt.payload, receipt.signature), createPublicKey(pem), Buffer.from(signatureValue, 'base64url'));
+          if (!signatureValid) problems.push({ code: 'SIGNATURE_INVALID', seq, detail: `kid=${String(receipt.signature.kid)}` });
         } catch (e) {
           signatureValid = false;
           problems.push({ code: 'SIGNATURE_INVALID', seq, detail: String(e).split('\n')[0] });
         }
       } else {
-        warnings.push({ code: 'UNPROVEN_ORIGIN', seq, detail: `信任根缺 kid=${receipt.signature.kid}` });
+        warnings.push({ code: 'UNPROVEN_ORIGIN', seq, detail: `信任根缺 kid=${String(receipt.signature.kid)}` });
       }
     }
   }
   // 锚定诚实化：未传 --tsa-trust 时本 CLI **绝不把「有令牌」当「已锚定」**；
   // 传了才走内核 Rfc3161Verifier 做 imprint + CMS 签名验证。anchorTokenContainsDigest
   // 始终只是形态 sanity（令牌字节里出现载荷哈希），不作为合规依据。
-  const anchorTokenPresent = Array.isArray(receipt.anchors) && receipt.anchors.length > 0;
+  const anchors: readonly ReceiptAnchor[] = Array.isArray(receipt.anchors) ? receipt.anchors : [];
+  const anchorTokenPresent = anchors.length > 0;
   const digestBytes = Buffer.from(hashOf(receipt.payload), 'hex');
   const anchorTokenContainsDigest =
     anchorTokenPresent &&
-    receipt.anchors.some((anchor) => {
+    anchors.some((anchor) => {
       if (typeof anchor?.token !== 'string') return false;
       return Buffer.from(anchor.token, 'base64').includes(digestBytes);
     });
   let anchored = false;
-  let anchorStatus;
+  let anchorStatus: string | undefined;
   if (!anchorTokenPresent) {
     warnings.push({ code: 'NOT_ANCHORED', seq, detail: '无锚定（合规档必填）' });
   } else if (tsaVerifier !== undefined) {
-    const verdictsForAnchors = [];
-    for (const anchor of receipt.anchors) {
-      if (anchor?.kind !== 'rfc3161' || typeof anchor.token !== 'string') {
+    const verdictsForAnchors: TsaVerdict[] = [];
+    for (const anchor of anchors) {
+      if (anchor.kind !== 'rfc3161' || typeof anchor.token !== 'string') {
         warnings.push({
           code: 'ANCHOR_UNSUPPORTED_HASH',
           seq,
-          detail: `不支持的锚类型：${String(anchor?.kind)}`,
+          detail: `不支持的锚类型：${String(anchor.kind)}`,
         });
         continue;
       }
@@ -364,7 +497,7 @@ receipts.forEach((receipt, index) => {
 const receiptCount = receipts.length;
 const ok = problems.length === 0;
 const compliant = ok && receiptCount > 0 && verdicts.every((v) => v.anchored && v.signatureChecked && v.signatureValid === true);
-const result = {
+const result: ReceiptResult = {
   ok,
   compliant,
   receiptCount,

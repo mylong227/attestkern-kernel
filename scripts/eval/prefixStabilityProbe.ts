@@ -18,20 +18,169 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.ts';
+import type { ModelUsage } from '../../src/contracts/ports/model/modelUsage.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const importDist = async (relativePath) => {
+const importDist = async <T>(relativePath: string): Promise<T> => {
   const base = REPO_ROOT.replace(/\\/g, '/');
-  return import(`file:///${base}/dist/${relativePath}`);
+  return (await import(`file:///${base}/dist/${relativePath}`)) as T;
 };
 
+/** 意图类别（与 `defaults/tool-exposure.json` 的类别表同键）。 */
+type IntentKind = 'files' | 'web' | 'exec';
+
 /** 三类强关键词意图（类别表见 defaults/tool-exposure.json：files / web / exec）。 */
-const INTENTS = {
+const INTENTS: Readonly<Record<IntentKind, string>> = {
   files: '帮我读取 src/alpha.ts 文件内容，然后把总结写入 summary.md 文件。',
   web: '抓取 https://example.com 网页正文并给出摘要。',
   exec: '运行 shell 命令列出当前目录的文件数量。',
 };
-const INTENT_ORDER = ['files', 'web', 'exec'];
+const INTENT_ORDER: readonly IntentKind[] = ['files', 'web', 'exec'];
+
+/** CLI 选项。 */
+interface ProbeOptions {
+  /** 回合数。 */
+  readonly turns: number;
+  /** JSON 落盘路径。 */
+  readonly outPath: string | undefined;
+}
+
+/** 探针模型的输出（文本步或工具步）。 */
+type ProbeModelOutput =
+  | { readonly text: string; readonly usage: ModelUsage }
+  | {
+      readonly toolCalls: readonly {
+        readonly id: string;
+        readonly name: string;
+        readonly arguments: Record<string, unknown>;
+      }[];
+      readonly usage: ModelUsage;
+    };
+
+/** 探针侧事件（脚本只读 model 事件的复用率与 usage）。 */
+interface ProbeEvent {
+  /** 事件类型。 */
+  readonly type: string;
+  /** 事件载荷。 */
+  readonly payload?: {
+    readonly context?: {
+      readonly toolsPrefixReuseRatio?: number;
+      readonly prefixReuseRatio?: number;
+    };
+    readonly usage?: { readonly promptTokens?: number };
+  };
+}
+
+/** 一条 model 事件的读数（缺值 = null，不参与均值）。 */
+interface ProbeReading {
+  /** tools 前缀复用率。 */
+  readonly toolsReuse: number | null;
+  /** 消息前缀复用率。 */
+  readonly msgReuse: number | null;
+  /** prompt token。 */
+  readonly promptTokens: number | null;
+}
+
+/** 一个场景的原始结果。 */
+interface ProbeScenarioResult {
+  /** model 事件读数。 */
+  readonly readings: ProbeReading[];
+  /** 最后一回合步数。 */
+  readonly lastSteps: number;
+  /** 回合数。 */
+  readonly turns: number;
+  /** 实际收到的工具名签名（去重）。 */
+  readonly toolSignatures: string[];
+  /** 每次请求收到的工具数。 */
+  readonly toolCountsPerRequest: number[];
+}
+
+/** 读数聚合结果。 */
+interface ProbeSummary {
+  /** 请求数。 */
+  readonly requests: number;
+  /** tools 复用率均值。 */
+  readonly toolsReuseAvg: number | null;
+  /** 消息复用率均值。 */
+  readonly msgReuseAvg: number | null;
+  /** 台账口径。 */
+  readonly ledger: {
+    /** Σ(全部请求 promptTokens)。 */
+    readonly sumAllPromptTokens: number;
+    /** Σ(每回合末步 promptTokens)。 */
+    readonly sumLastStepPromptTokens: number;
+    /** 低估倍数（末步为 0 时为 null）。 */
+    readonly understatementFactor: number | null;
+  };
+}
+
+/** `extraTools` 元素的最小结构面（definition + handler）。 */
+interface ProbeToolSpec {
+  /** 工具定义。 */
+  readonly definition: {
+    readonly name: string;
+    readonly description: string;
+    readonly parameters: Record<string, unknown>;
+  };
+  /** 工具 handler。 */
+  handler(call: { readonly id: string }): Promise<{ callId: string; ok: boolean; output: string }>;
+}
+
+/** `ConfigFactory.build` 接受的选项面（脚本只填这些字段）。 */
+interface ProbeConfigOptions {
+  /** 工作区根。 */
+  readonly workspaceRoot: string;
+  /** 步数上限。 */
+  readonly maxSteps: number;
+  /** 探针模型。 */
+  readonly model: ProbeModel;
+  /** 存储端口。 */
+  readonly storage: unknown;
+  /** 事件端口。 */
+  readonly events: unknown;
+  /** 审批端口。 */
+  readonly approvals: unknown;
+  /** 沙箱端口。 */
+  readonly sandbox: unknown;
+  /** 额外工具。 */
+  readonly extraTools: readonly ProbeToolSpec[];
+  /** 危险适配器组合的显式风险承认（探针刻意跑最坏形态）。 */
+  readonly riskAcknowledgement: string;
+}
+
+/** kernel `Agent` 的最小面（探针只跑回合并读事件）。 */
+interface ProbeAgent {
+  /** 跑一个新会话回合。 */
+  runTask(
+    prompt: string,
+    images?: readonly unknown[],
+    files?: readonly unknown[],
+    sessionId?: string,
+  ): Promise<{ readonly steps?: number }>;
+  /** 续跑既有会话。 */
+  resume(sessionId: string, prompt: string): Promise<{ readonly steps?: number }>;
+  /** 读会话事件。 */
+  eventsOf(sessionId: string): Promise<readonly ProbeEvent[]>;
+}
+
+/** dist `index.js` 的最小面。 */
+interface ProbeDistModule {
+  /** 配置装配器。 */
+  readonly ConfigFactory: { build(options: ProbeConfigOptions): unknown };
+  /** 内存存储。 */
+  readonly MemoryStorage: new () => unknown;
+  /** 静默事件端口。 */
+  readonly SilentEventPort: new () => unknown;
+  /** 自动审批。 */
+  readonly AutoApproval: new () => unknown;
+  /** 直通沙箱。 */
+  readonly PassthroughSandbox: new () => unknown;
+  /** agent 主体。 */
+  readonly Agent: new (runtime: unknown) => ProbeAgent;
+  /** 运行时工厂。 */
+  readonly Runtime: { createRuntime(config: unknown): Promise<unknown> };
+}
 
 /** 解析 CLI（与 compactionFidelity 同型）。 */
 class ProbeCli {
@@ -41,11 +190,11 @@ class ProbeCli {
   }
 
   /**
-   * @param {readonly string[]} argv 参数。
-   * @returns {{turns: number, outPath: string | undefined}} 选项。
+   * @param argv 参数。
+   * @returns 选项。
    */
-  static parse(argv) {
-    const values = new Map();
+  static parse(argv: readonly string[]): ProbeOptions {
+    const values = new Map<string, string>();
     for (let i = 0; i < argv.length; i += 1) {
       const token = argv[i];
       if (!token.startsWith('--')) continue;
@@ -74,13 +223,13 @@ class ProbeModel {
   mainCalls = 0;
 
   /** 每个主请求实际收到的工具名签名（验证暴露计划是否随类别切换）。 */
-  toolSignatures = [];
+  toolSignatures: string[] = [];
 
   /**
-   * @param {object} request 模型请求。
+   * @param request 模型请求。
    * @returns 输出：奇数主请求发起工具调用，偶数主请求产文本。
    */
-  async generate(request) {
+  async generate(request: ModelRequest): Promise<ProbeModelOutput> {
     if (request.role !== undefined && request.role !== 'executor') {
       return { text: 'ok', usage: { promptTokens: 100, completionTokens: 10, totalTokens: 110 } };
     }
@@ -102,7 +251,7 @@ class ProbeModel {
 }
 
 /** 纯进程内 nop 工具（extraTools 形状：definition + handler）。 */
-const nopTool = {
+const nopTool: ProbeToolSpec = {
   definition: {
     name: 'nop',
     description: '探针空转工具。',
@@ -113,7 +262,13 @@ const nopTool = {
 
 /** 跑一个多回合场景并从 model 事件读测量面（二轮 P3-3：每场景独立 sessionId——静态
  * 注册表下共用 id 会让切换场景的首请求基准被稳定场景尾请求种子化，场景隔离靠巧合）。 */
-const runScenario = async (dist, prompts, workspaceRoot, sessionId, exposure = 'plan') => {
+const runScenario = async (
+  dist: ProbeDistModule,
+  prompts: readonly string[],
+  workspaceRoot: string,
+  sessionId: string,
+  exposure = 'plan',
+): Promise<ProbeScenarioResult> => {
   const savedExposure = process.env['ATTESTKERN_TOOL_EXPOSURE'];
   process.env['ATTESTKERN_TOOL_EXPOSURE'] = exposure;
   try {
@@ -124,7 +279,12 @@ const runScenario = async (dist, prompts, workspaceRoot, sessionId, exposure = '
   }
 };
 
-const runScenarioInner = async (dist, prompts, workspaceRoot, sessionId) => {
+const runScenarioInner = async (
+  dist: ProbeDistModule,
+  prompts: readonly string[],
+  workspaceRoot: string,
+  sessionId: string,
+): Promise<ProbeScenarioResult> => {
   const model = new ProbeModel();
   const config = dist.ConfigFactory.build({
     workspaceRoot,
@@ -134,6 +294,8 @@ const runScenarioInner = async (dist, prompts, workspaceRoot, sessionId) => {
     events: new dist.SilentEventPort(),
     approvals: new dist.AutoApproval(),
     sandbox: new dist.PassthroughSandbox(),
+    // 探针刻意测最坏组合（放权审批 × 非隔离沙箱）；组合裁决要求显式承认风险。
+    riskAcknowledgement: 'unsafe-adapter-combination',
     extraTools: [nopTool],
   });
   const agent = new dist.Agent(await dist.Runtime.createRuntime(config));
@@ -165,10 +327,14 @@ const runScenarioInner = async (dist, prompts, workspaceRoot, sessionId) => {
 };
 
 /** 读数聚合：均值 + 逐步入账 Σ vs 每回合末步 Σ。 */
-const summarize = (readings, turns) => {
-  const withTools = readings.filter((r) => r.toolsReuse !== null);
-  const withMsg = readings.filter((r) => r.msgReuse !== null);
-  const avg = (values) =>
+const summarize = (readings: readonly ProbeReading[], turns: number): ProbeSummary => {
+  const withTools = readings.filter(
+    (r): r is ProbeReading & { readonly toolsReuse: number } => r.toolsReuse !== null,
+  );
+  const withMsg = readings.filter(
+    (r): r is ProbeReading & { readonly msgReuse: number } => r.msgReuse !== null,
+  );
+  const avg = (values: readonly number[]): number | null =>
     values.length === 0
       ? null
       : Math.round((values.reduce((s, v) => s + v, 0) / values.length) * 10000) / 10000;
@@ -190,9 +356,9 @@ const summarize = (readings, turns) => {
 };
 
 /** 主入口。 */
-const main = async () => {
+const main = async (): Promise<void> => {
   const options = ProbeCli.parse(process.argv.slice(2));
-  const dist = await importDist('index.js');
+  const dist = await importDist<ProbeDistModule>('index.js');
   process.env['ATTESTKERN_REPO_MAP'] = '0';
   process.env['ATTESTKERN_TOOL_EXPOSURE'] = 'plan';
   const workspaceRoot = mkdtempSync(`${tmpdir()}/attestkern-prefix-probe-`);

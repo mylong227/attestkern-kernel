@@ -26,6 +26,25 @@ import { LongTaskContainerVerifier } from './lib/LongTaskContainerVerifier.ts';
 import { UsageCacheHit } from './lib/UsageCacheHit.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { ModelPortFactory, ModelSpecError } from '../lib/modelPortFactory.ts';
+import { ThrownError } from '../lib/thrownError.ts';
+import type { ResolvedModelSpec } from '../lib/modelPortFactory.ts';
+import type { ModelOutput } from '../../src/contracts/ports/model/modelOutput.ts';
+import type { ModelPort } from '../../src/contracts/ports/model/modelPort.ts';
+import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.ts';
+import type { ModelUsage } from '../../src/contracts/ports/model/modelUsage.ts';
+import type { StreamCallbacks } from '../../src/contracts/ports/model/streamCallbacks.ts';
+import type {
+  LongTaskAgent,
+  LongTaskAgentReport,
+  LongTaskAgentRunnerOptions,
+} from '../../dist/kernel/eval/longTaskAgentRunner.js';
+import type {
+  LongTaskAggregate,
+  LongTaskFailureBreakdown,
+  LongTaskRun,
+  LongTaskSpec,
+} from '../../dist/kernel/eval/longTaskCatalog.js';
+import type { AbSummary } from '../../dist/kernel/eval/abMetrics.js';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EVAL_TOOLS: ReadonlySet<string> = new Set([
@@ -35,14 +54,282 @@ const EVAL_TOOLS: ReadonlySet<string> = new Set([
   TOOL_NAMES.toolSearch,
 ]);
 
-/** 动态加载 dist 产物（脚本在 `npm run build` 之后执行）。 */
-const importDist = async (relativePath) => {
+/** 内核 `tools` 注册表的最小面（脚本只列举并用 unregister 关掉评测外工具）。 */
+interface KernelToolRegistry {
+  /** 全部已注册工具。 */
+  list(): readonly { readonly name: string }[];
+  /** 关闭一个工具（返回是否真的关掉）。 */
+  unregister?(name: string): boolean;
+}
+
+/** 已装配配置的最小面（脚本只用 tools 注册表）。 */
+interface KernelConfig {
+  /** 工具注册表。 */
+  readonly tools: KernelToolRegistry;
+}
+
+/** 审批请求的最小面。 */
+interface KernelApprovalRequest {
+  /** 工具名。 */
+  readonly toolName: string;
+  /** 工具入参。 */
+  readonly args?: Record<string, unknown>;
+}
+
+/** 审批端口的最小面。 */
+interface KernelApprovalPort {
+  /** 端口名。 */
+  readonly name: string;
+  /** 逐次决策。 */
+  decide(request: KernelApprovalRequest): Promise<'allow' | 'deny'>;
+}
+
+/** `ConfigFactory.build` 接受的选项面（脚本只填这些字段）。 */
+interface KernelConfigOptions {
+  /** 工作区根。 */
+  readonly workspaceRoot: string;
+  /** 回合步数上限。 */
+  readonly maxSteps: number;
+  /** 回合 token 预算。 */
+  readonly turnTokenBudget: number;
+  /** 系统提示片段。 */
+  readonly fragments: readonly string[];
+  /** 计量后的模型端口。 */
+  readonly model: ModelPort;
+  /** 存储端口。 */
+  readonly storage: unknown;
+  /** 事件端口。 */
+  readonly events: unknown;
+  /** 审批端口。 */
+  readonly approvals: KernelApprovalPort;
+  /** 沙箱端口。 */
+  readonly sandbox: unknown;
+  /** 自验证开关。 */
+  readonly selfVerify: { readonly enabled: boolean };
+  /** 是否做记忆合并。 */
+  readonly memoryConsolidate: boolean;
+}
+
+/** kernel `AgentResult` 里本脚本消费的字段。 */
+interface KernelAgentResult {
+  /** 是否被长度截断。 */
+  readonly truncated?: boolean;
+  /** 是否被中止。 */
+  readonly aborted?: boolean;
+  /** 内核自记的 token 总量。 */
+  readonly usageTokens?: number;
+  /** 步数。 */
+  readonly steps?: number;
+  /** 结构化停止原因。 */
+  readonly stopReason?: string;
+  /** 最终文本。 */
+  readonly finalText?: string;
+  /** 验证状态。 */
+  readonly verificationState?: string;
+}
+
+/** kernel `Agent` 的最小面。 */
+interface KernelAgent {
+  /** 跑一个回合。 */
+  runTask(prompt: string): Promise<KernelAgentResult>;
+  /** 取消当前回合。 */
+  cancelCurrentRun(reason: string): void;
+}
+
+/** dist `index.js` 里本脚本消费的最小面。 */
+interface KernelModule {
+  /** 模型调用异常（带 usage 时逐项记账后重抛）。 */
+  readonly ModelCallError: new (message?: string) => Error & { readonly usage?: ModelUsage };
+  /** 配置装配器。 */
+  readonly ConfigFactory: { build(options: KernelConfigOptions): KernelConfig };
+  /** 内存存储。 */
+  readonly MemoryStorage: new () => unknown;
+  /** 静默事件端口。 */
+  readonly SilentEventPort: new () => unknown;
+  /** agent 主体。 */
+  readonly Agent: new (runtime: unknown) => KernelAgent;
+  /** 运行时工厂。 */
+  readonly Runtime: { createRuntime(config: KernelConfig): Promise<unknown> };
+}
+
+/** CLI 解析结果。 */
+interface LongTaskRunArgs {
+  /** 显示帮助。 */
+  readonly help: boolean;
+  /** provider 标识。 */
+  readonly provider: string;
+  /** 模型配置路径覆盖。 */
+  readonly configPath: string | undefined;
+  /** 任务目录。 */
+  readonly tasksDir: string;
+  /** 只跑这些任务 id。 */
+  readonly only: string[];
+  /** 每任务运行次数。 */
+  readonly k: number;
+  /** 模型名覆盖。 */
+  readonly model: string | undefined;
+  /** 端点覆盖。 */
+  readonly baseUrl: string | undefined;
+  /** 凭据环境变量名覆盖。 */
+  readonly apiKeyEnv: string | undefined;
+  /** 回合步数上限。 */
+  readonly maxSteps: number;
+  /** 回合 token 预算覆盖。 */
+  readonly budget: number | undefined;
+  /** 高预算跑批。 */
+  readonly pilot: boolean;
+  /** 超时倍率。 */
+  readonly timeoutScale: number;
+  /** 保留隔离仓。 */
+  readonly keepSandboxes: boolean;
+  /** 输出机读 JSON。 */
+  readonly json: boolean;
+  /** JSON 落盘路径。 */
+  readonly outPath: string | undefined;
+}
+
+/** 预算建议行（无成功样本时为 null）。 */
+type BudgetSuggestion = { readonly p95: number; readonly budget: number; readonly samples: number } | null;
+
+/** 回执里一次运行的行。 */
+interface LongTaskRunReceiptRow {
+  /** 是否通过验收。 */
+  readonly ok: boolean;
+  /** 步数（未上报为 null）。 */
+  readonly steps: number | null;
+  /** token 总量。 */
+  readonly tokens: number;
+  /** 用量拆分。 */
+  readonly usage: ModelUsage | undefined;
+  /** 墙钟毫秒。 */
+  readonly wallMs: number;
+  /** 退出码。 */
+  readonly exitCode: number | null;
+  /** 是否超时。 */
+  readonly timedOut: boolean;
+  /** 验收命令是否通过。 */
+  readonly verifyOk: boolean;
+  /** 验收诊断（含 `[verify ` 段时截取）。 */
+  readonly verifyDiagnostic: string | undefined;
+  /** 缺失的 expectedFiles。 */
+  readonly missingFiles: readonly string[];
+  /** 是否超预算完成。 */
+  readonly completedOverBudget: boolean;
+  /** 终止原因（timeout / completed / agent-stopped）。 */
+  readonly terminationReason: string;
+  /** 内核结构化停止原因。 */
+  readonly stopReason: string | undefined;
+}
+
+/** 回执里一个任务的行。 */
+interface LongTaskRunReceiptTask {
+  /** 任务 id。 */
+  readonly id: string;
+  /** 生效的回合 token 预算（未声明为 null）。 */
+  readonly effectiveMaxTokens: number | null;
+  /** 任务级结算。 */
+  readonly summary: AbSummary;
+  /** 逐次运行。 */
+  readonly runs: readonly LongTaskRunReceiptRow[];
+}
+
+/** 机读回执（attestkern-long-task-run/v1）。 */
+interface LongTaskRunReceipt {
+  /** schema 版本。 */
+  readonly schema: string;
+  /** 元信息。 */
+  readonly meta: {
+    /** 生成时间。 */
+    readonly generatedAt: string;
+    /** provider 标识。 */
+    readonly provider: string;
+    /** 模型名。 */
+    readonly model: string;
+    /** 端点。 */
+    readonly baseUrl: string;
+    /** 任务数。 */
+    readonly tasks: number;
+    /** 每任务运行次数。 */
+    readonly k: number;
+    /** 回合步数上限。 */
+    readonly maxSteps: number;
+    /** 超时倍率。 */
+    readonly timeoutScale: number;
+    /** 预算覆盖（未覆盖为 null）。 */
+    readonly budgetOverride: number | null;
+    /** 是否高预算跑批。 */
+    readonly pilot: boolean;
+    /** 总墙钟毫秒。 */
+    readonly wallMs: number;
+    /** node 版本。 */
+    readonly node: string;
+    /** 平台。 */
+    readonly platform: string;
+  };
+  /** 任务集汇总。 */
+  readonly aggregate: LongTaskAggregate;
+  /** 可靠性报告。 */
+  readonly reliability: unknown;
+  /** 预算口径汇总。 */
+  readonly budget: unknown;
+  /** 难度分档聚合。 */
+  readonly tiers: Partial<Record<'L1' | 'L2' | 'L3', LongTaskAggregate>>;
+  /** 失败模式拆解。 */
+  readonly breakdown: LongTaskFailureBreakdown;
+  /** 预算建议（仅 --pilot）。 */
+  readonly budgetSuggestions?: Readonly<Record<string, BudgetSuggestion>>;
+  /** 逐任务回执。 */
+  readonly tasks: readonly LongTaskRunReceiptTask[];
+}
+
+/** dist `LongTaskCatalog` 的最小调用面。 */
+interface LongTaskCatalogSurface {
+  /** 读任务目录。 */
+  load(tasksDir: string): readonly LongTaskSpec[];
+  /** 按 id 白名单过滤。 */
+  filter(specs: readonly LongTaskSpec[], only?: readonly string[]): readonly LongTaskSpec[];
+}
+
+/** dist `LongTaskMetrics` 的最小调用面。 */
+interface LongTaskMetricsSurface {
+  /** 预算口径汇总。 */
+  budgetSummary(tasks: readonly {
+    readonly maxTokens: number;
+    readonly runs: readonly LongTaskRun[];
+  }[]): unknown;
+}
+
+/** dist `LongTaskAgentRunner` 的最小调用面。 */
+interface LongTaskAgentRunnerSurface {
+  /** 跑一批任务。 */
+  run(options: LongTaskAgentRunnerOptions): Promise<LongTaskAgentReport>;
+}
+
+/** dist `TimeHorizonMeter` 的最小调用面。 */
+interface TimeHorizonMeterSurface {
+  /** 统计时间窗。 */
+  measure(samples: readonly {
+    readonly spec: LongTaskSpec;
+    readonly success: boolean;
+  }[]): unknown;
+}
+
+/** dist `ReliabilityReports` 的最小调用面。 */
+interface ReliabilityReportsSurface {
+  /** 构建可靠性报告。 */
+  build(input: { readonly runs: readonly LongTaskRun[]; readonly timeHorizon: unknown }): unknown;
+}
+
+/** 动态加载 dist 产物（脚本在 `npm run build` 之后执行），调用点按最小结构面收窄。 */
+const importDist = async <T>(relativePath: string): Promise<T> => {
   const base = REPO_ROOT.replace(/\\/g, '/');
   const url = new URL(`file:///${base}/dist/${relativePath}`);
   try {
-    return await import(url.href);
+    return (await import(url.href)) as T;
   } catch (error) {
-    throw new Error(`无法加载 dist/${relativePath}（${error.code ?? error.message}）。先执行 npm run build。`);
+    throw new Error(
+      `无法加载 dist/${relativePath}（${ThrownError.codeOrMessageOf(error)}）。先执行 npm run build。`,
+    );
   }
 };
 
@@ -54,11 +341,11 @@ export class LongTaskRunCli {
   }
 
   /**
-   * @param {readonly string[]} argv 参数（不含 node 与脚本路径）。
-   * @returns {object} 解析结果。
+   * @param argv 参数（不含 node 与脚本路径）。
+   * @returns 解析结果。
    */
-  static parseArgs(argv) {
-    const values = new Map();
+  static parseArgs(argv: readonly string[]): LongTaskRunArgs {
+    const values = new Map<string, string>();
     for (let i = 0; i < argv.length; i += 1) {
       const token = argv[i];
       if (!token.startsWith('--')) continue;
@@ -75,7 +362,7 @@ export class LongTaskRunCli {
         values.set(key, 'true');
       }
     }
-    const positiveInt = (key, fallback) => {
+    const positiveInt = (key: string, fallback: number): number => {
       const raw = values.get(key);
       if (raw === undefined) return fallback;
       const parsed = Number(raw);
@@ -84,10 +371,12 @@ export class LongTaskRunCli {
       }
       return parsed;
     };
+    const configValue = values.get('model-config');
+    const outValue = values.get('out');
     return {
       help: values.has('help'),
       provider: values.get('provider') ?? 'mock',
-      configPath: values.has('model-config') ? resolve(values.get('model-config')) : undefined,
+      configPath: configValue === undefined ? undefined : resolve(configValue),
       tasksDir: resolve(values.get('tasks') ?? join(REPO_ROOT, 'scripts', 'eval', 'long-tasks')),
       only: (values.get('only') ?? '').split(',').map((id) => id.trim()).filter(Boolean),
       k: positiveInt('k', 1),
@@ -104,17 +393,17 @@ export class LongTaskRunCli {
       timeoutScale: Number(values.get('timeout-scale') ?? '1'),
       keepSandboxes: values.has('keep-sandboxes'),
       json: values.has('json'),
-      outPath: values.has('out') ? resolve(values.get('out')) : undefined,
+      outPath: outValue === undefined ? undefined : resolve(outValue),
     };
   }
 
   /**
    * 跑一批。
-   * @param {readonly string[]} argv 参数。
-   * @returns {Promise<number>} 退出码。
+   * @param argv 参数。
+   * @returns 退出码。
    */
-  static async main(argv) {
-    let args;
+  static async main(argv: readonly string[]): Promise<number> {
+    let args: LongTaskRunArgs;
     try {
       args = LongTaskRunCli.parseArgs(argv);
     } catch (error) {
@@ -130,14 +419,26 @@ export class LongTaskRunCli {
       return 2;
     }
     process.env.ATTESTKERN_LONG_HORIZON = '0'; // 单回合短任务：跨回合状态件不参与评测（实测占 20-30% 预算）。
-    const kernel = await importDist('index.js');
-    const { LongTaskCatalog } = await importDist('kernel/eval/longTaskCatalog.js');
-    const { LongTaskAgentRunner } = await importDist('kernel/eval/longTaskAgentRunner.js');
-    const fragments = (await importDist('kernel/config/defaultPromptFragments.js')).DefaultPromptFragments.environmentFragment();
+    const kernel = await importDist<KernelModule>('index.js');
+    const { LongTaskCatalog } = await importDist<{ readonly LongTaskCatalog: LongTaskCatalogSurface }>(
+      'kernel/eval/longTaskCatalog.js',
+    );
+    const { LongTaskAgentRunner } = await importDist<{
+      readonly LongTaskAgentRunner: LongTaskAgentRunnerSurface;
+    }>('kernel/eval/longTaskAgentRunner.js');
+    const { DefaultPromptFragments } = await importDist<{
+      readonly DefaultPromptFragments: { environmentFragment(): readonly string[] };
+    }>('kernel/config/defaultPromptFragments.js');
+    const fragments = DefaultPromptFragments.environmentFragment();
     const { BudgetPolicy } = await import('../eval/lib/budgetPolicy.ts');
-    const { LongTaskMetrics } = await importDist('kernel/eval/longTaskCatalog/longTaskMetrics.js');
-    const { TimeHorizonMeter, ReliabilityReports } = await importDist('eval.js');
-    let specs;
+    const { LongTaskMetrics } = await importDist<{
+      readonly LongTaskMetrics: LongTaskMetricsSurface;
+    }>('kernel/eval/longTaskCatalog/longTaskMetrics.js');
+    const { TimeHorizonMeter, ReliabilityReports } = await importDist<{
+      readonly TimeHorizonMeter: TimeHorizonMeterSurface;
+      readonly ReliabilityReports: ReliabilityReportsSurface;
+    }>('eval.js');
+    let specs: readonly LongTaskSpec[];
     try {
       specs = LongTaskCatalog.filter(LongTaskCatalog.load(args.tasksDir), args.only);
     } catch (error) {
@@ -145,7 +446,7 @@ export class LongTaskRunCli {
       return 2;
     }
 
-    let spec;
+    let spec: ResolvedModelSpec;
     try {
       spec = await ModelPortFactory.resolve({
         provider: args.provider,
@@ -162,11 +463,11 @@ export class LongTaskRunCli {
       console.error(`[long-tasks] 模型配置失败：${error instanceof Error ? error.message : String(error)}`);
       return 2;
     }
-    const model = spec.kind === 'mock' ? null : await ModelPortFactory.createPort(spec);
-    if (model === null) {
+    if (spec.kind === 'mock') {
       console.error('[long-tasks] 本入口不做 mock 跑分：请用 --provider <id> 提供真实模型（缺凭据 fail-closed）');
       return 2;
     }
+    const model = await ModelPortFactory.createPort(spec);
     if (process.platform !== 'linux' ||
         !LongTaskContainerSandbox.create(REPO_ROOT).available()) {
       console.error('[long-tasks] 真实模型评测需要 Linux 和可用的 Docker/Podman 隔离');
@@ -191,7 +492,13 @@ export class LongTaskRunCli {
       });
       // R11/B1：仅在 --pilot 时给预算建议。样本只收「未被预算截断」的成功运行
       // （exitCode === 0）——被 maxTokens 截断但验收通过的 token 是删失值，会把 p95 低估。
-      const specById = new Map<string, { id: string; maxTokens?: number }>(specs.map((item) => [item.id, item]));
+      const specById = new Map<string, LongTaskSpec>(specs.map((item) => [item.id, item]));
+      /** 任务 id → 规格（报告任务必来自 specs；缺失即编排回归，fail-closed）。 */
+      const specOf = (id: string): LongTaskSpec => {
+        const found = specById.get(id);
+        if (found === undefined) throw new Error(`报告任务不在规格表：${id}`);
+        return found;
+      };
       const budgetSuggestions = args.pilot
         ? Object.fromEntries(
             report.tasks.map((task) => [
@@ -204,7 +511,7 @@ export class LongTaskRunCli {
             ]),
           )
         : undefined;
-      const receipt = {
+      const receipt: LongTaskRunReceipt = {
         schema: 'attestkern-long-task-run/v1',
         meta: {
           generatedAt: new Date().toISOString(),
@@ -224,7 +531,7 @@ export class LongTaskRunCli {
         aggregate: report.aggregate,
         reliability: ReliabilityReports.build({
           runs: report.tasks.flatMap((task) => task.runs),
-          timeHorizon: TimeHorizonMeter.measure(report.tasks.flatMap((task) => task.runs.map((run) => ({ spec: specById.get(task.id), success: run.ok })))),
+          timeHorizon: TimeHorizonMeter.measure(report.tasks.flatMap((task) => task.runs.map((run) => ({ spec: specOf(task.id), success: run.ok })))),
         }),
         budget: LongTaskMetrics.budgetSummary(report.tasks.map((task) => ({
           maxTokens: args.budget ?? specById.get(task.id)?.maxTokens ?? 0, runs: task.runs,
@@ -274,24 +581,35 @@ export class LongTaskRunCli {
 
   /**
    * 把内核 Agent 适配成 runner 注入函数。
-   * @param {object} kernel 公开入口模块（Agent / Runtime / 适配器族）。
-   * @param {object} model 真实 ModelPort。
-   * @param {number} maxSteps 回合步数上限。
-   * @param {readonly string[]} fragments 系统提示片段（与产品组合根同源）。
-   * @returns {import('../../dist/kernel/eval/longTaskAgentRunner.js').LongTaskAgent} runner。
+   * @param kernel 公开入口模块（Agent / Runtime / 适配器族）。
+   * @param model 真实 ModelPort。
+   * @param maxSteps 回合步数上限。
+   * @param fragments 系统提示片段（与产品组合根同源）。
+   * @returns runner。
    */
-  static agentRunner(kernel, model, maxSteps, fragments) {
+  static agentRunner(
+    kernel: KernelModule,
+    model: ModelPort,
+    maxSteps: number,
+    fragments: readonly string[],
+  ): LongTaskAgent {
     return async (input) => {
-      const usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
-      const record = (output) => {
+      const usage: {
+        promptTokens: number;
+        completionTokens: number;
+        totalTokens: number;
+        cachedPromptTokens?: number;
+      } = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+      const record = (output: { readonly usage?: ModelUsage }): { readonly usage?: ModelUsage } => {
         // 逐项累加；缓存命中只在端点回传时计入（缺值保持未知，不记成 0 命中）。
-        for (const key of ['promptTokens', 'completionTokens', 'totalTokens', 'cachedPromptTokens']) {
+        const keys = ['promptTokens', 'completionTokens', 'totalTokens', 'cachedPromptTokens'] as const;
+        for (const key of keys) {
           const part = output.usage?.[key];
           if (part !== undefined && Number.isFinite(part) && part >= 0) usage[key] = (usage[key] ?? 0) + part;
         }
         return output;
       };
-      const measure = async (execute) => {
+      const measure = async (execute: () => Promise<ModelOutput>): Promise<ModelOutput> => {
         try { return record(await execute()); }
         catch (error) {
           if (error instanceof kernel.ModelCallError) record({ usage: error.usage });
@@ -299,11 +617,13 @@ export class LongTaskRunCli {
         }
       };
       // Measure at the shared model boundary, including finalization and auxiliary calls.
-      const metered = {
+      const streamOf = model.stream?.bind(model);
+      const metered: ModelPort = {
         name: model.name,
-        generate: async (request) => measure(() => model.generate(request)),
-        ...(model.stream === undefined ? {} : {
-          stream: async (request, callbacks) => measure(() => model.stream(request, callbacks)),
+        generate: async (request: ModelRequest) => measure(() => model.generate(request)),
+        ...(streamOf === undefined ? {} : {
+          stream: async (request: ModelRequest, callbacks: StreamCallbacks) =>
+            measure(() => streamOf(request, callbacks)),
         }),
       };
       const config = kernel.ConfigFactory.build({
@@ -333,12 +653,12 @@ export class LongTaskRunCli {
       const started = performance.now();
       const task = agent
         .runTask(input.prompt)
-        .then((result) => ({ kind: 'result', result }))
-        .catch((error) => ({ kind: 'error', error }));
-      let timeout;
+        .then((result) => ({ kind: 'result' as const, result }))
+        .catch((error: unknown) => ({ kind: 'error' as const, error }));
+      let timeout: ReturnType<typeof setTimeout> | undefined;
       const outcome = await Promise.race([
         task,
-        new Promise((resolve) => { timeout = setTimeout(() => resolve({ kind: 'timeout' }), input.timeoutMs); }),
+        new Promise<{ readonly kind: 'timeout' }>((resolve) => { timeout = setTimeout(() => resolve({ kind: 'timeout' }), input.timeoutMs); }),
       ]).finally(() => clearTimeout(timeout));
       if (outcome.kind === 'timeout') {
         // 先取消再等它收尾（给 3s 退场窗口），避免验收命令与仍在写的回合竞态。
@@ -390,10 +710,10 @@ export class LongTaskRunCli {
 
   /**
    * 打印对照摘要。
-   * @param {object} receipt 报告。
-   * @returns {void}
+   * @param receipt 报告。
+   * @returns 无。
    */
-  static print(receipt) {
+  static print(receipt: LongTaskRunReceipt): void {
     console.log(`\n长任务 agent 跑分（${receipt.meta.provider}/${receipt.meta.model}）\n`);
     console.log('| 任务 | 结果 | 步数 | token | 缓存命中 | 墙钟 | verify | 缺失文件 |');
     console.log('| ---- | ---- | ---- | ----- | -------- | ---- | ------ | -------- |');
@@ -431,7 +751,7 @@ export class LongTaskRunCli {
       `失败拆解：failed=${String(b.failed)}  timeout=${String(b.timedOut)}  verifyFail=${String(b.verifyFailed)}  ` +
         `missingFiles=${String(b.missingFiles)}  nonzeroExit=${String(b.nonzeroExit)}`,
     );
-    const suggestions = (receipt as { budgetSuggestions?: Record<string, { p95: number; budget: number; samples: number } | null> }).budgetSuggestions ?? {};
+    const suggestions = receipt.budgetSuggestions ?? {};
     if (receipt.meta.pilot && Object.keys(suggestions).length > 0) {
       console.log('\n预算建议（成功运行 p95 × 1.2，向上取整 10K）：');
       for (const [id, suggestion] of Object.entries(suggestions)) {
@@ -445,7 +765,7 @@ export class LongTaskRunCli {
   }
 
   /** 打印用法。 */
-  static printHelp() {
+  static printHelp(): void {
     console.log(`长任务 agent 端到端跑分（R9/M77）
 
 用法：

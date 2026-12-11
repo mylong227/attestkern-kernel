@@ -27,6 +27,142 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SourceGraph } from './lib/sourceGraph.ts';
 
+/** 一个公开入口（package.json exports 的显式键）。 */
+export interface PublicEntry {
+  /** 导出子路径（`./tools` 等）。 */
+  readonly specifier: string;
+  /** dist 目标（`./dist/tools.js`）。 */
+  readonly target: string;
+  /** 对应的 src 源文件（相对项目根，正斜杠）。 */
+  readonly source: string;
+}
+
+/** exports 声明了但源码不存在的目标（接线缺口）。 */
+export interface MissingExportTarget {
+  /** 导出子路径。 */
+  readonly specifier: string;
+  /** dist 目标。 */
+  readonly target: string;
+  /** 期望的源文件（相对项目根）。 */
+  readonly source: string;
+}
+
+/** 未解析的相对 specifier（模块图不完整）。 */
+export interface UnresolvedSpecifier {
+  /** 引用方（相对项目根）。 */
+  readonly from: string;
+  /** 原始 specifier。 */
+  readonly spec: string;
+}
+
+/** 入口统计行（入口 + 可达闭包规模）。 */
+export interface EntryReachRow extends PublicEntry {
+  /** 闭包内文件数。 */
+  readonly reachableFiles: number;
+  /** 闭包内行数。 */
+  readonly reachableLines: number;
+}
+
+/** 零入边行（没有任何模块 import 它）。 */
+export interface ZeroInboundRow {
+  /** 相对项目根路径。 */
+  readonly path: string;
+  /** 行数。 */
+  readonly lines: number;
+  /** 是否从 `src/index.ts` 可达。 */
+  readonly reachable: boolean;
+  /** 是否从全部声明入口可达。 */
+  readonly reachableFromEntries: boolean;
+}
+
+/** 不可达行（路径 + 行数 + 入边数）。 */
+export interface UnreachableRow {
+  /** 相对项目根路径。 */
+  readonly path: string;
+  /** 行数。 */
+  readonly lines: number;
+  /** 入边数。 */
+  readonly inbound: number;
+}
+
+/** 扇入 Top 行（入边/出边 + 两种口径的可达性）。 */
+export interface FanInRow {
+  /** 相对项目根路径。 */
+  readonly path: string;
+  /** 行数。 */
+  readonly lines: number;
+  /** 入边数。 */
+  readonly inbound: number;
+  /** 出边数。 */
+  readonly outbound: number;
+  /** 是否从 `src/index.ts` 可达。 */
+  readonly reachable: boolean;
+  /** 是否从全部声明入口可达。 */
+  readonly reachableFromEntries: boolean;
+}
+
+/** 可达性报告（字段与历史 `.audit/reach.json` 完全一致）。 */
+export interface ReachabilityReport {
+  /** 项目根绝对路径。 */
+  readonly root: string;
+  /** 扫描文件数。 */
+  readonly totalFiles: number;
+  /** 扫描行数。 */
+  readonly totalLines: number;
+  /** 历史口径：从 `src/index.ts` 可达文件数。 */
+  readonly reachableFiles: number;
+  /** 历史口径：可达行数。 */
+  readonly reachableLines: number;
+  /** 历史口径：不可达文件数。 */
+  readonly unreachableFiles: number;
+  /** 历史口径：不可达行数。 */
+  readonly unreachableLines: number;
+  /** 全部显式公开入口。 */
+  readonly entries: readonly EntryReachRow[];
+  /** exports 声明但源码缺失的入口。 */
+  readonly missingExportTargets: readonly MissingExportTarget[];
+  /** 正确口径：全部入口可达文件数。 */
+  readonly reachableFromEntriesFiles: number;
+  /** 正确口径：可达行数。 */
+  readonly reachableFromEntriesLines: number;
+  /** 正确口径：不可达文件数。 */
+  readonly unreachableFromEntriesFiles: number;
+  /** 正确口径：不可达行数。 */
+  readonly unreachableFromEntriesLines: number;
+  /** 未解析 specifier 数。 */
+  readonly unresolvedSpecifiers: number;
+  /** 零入边文件（按行数降序）。 */
+  readonly zeroInbound: readonly ZeroInboundRow[];
+  /** 历史口径不可达 Top（按行数降序）。 */
+  readonly unreachableTop: readonly UnreachableRow[];
+  /** 正确口径不可达 Top（按行数降序）。 */
+  readonly unreachableFromEntriesTop: readonly UnreachableRow[];
+  /** 扇入 Top 25。 */
+  readonly topFanIn: readonly FanInRow[];
+}
+
+/** CLI 摘要（stdout 第一段 JSON）。 */
+export interface ReachabilitySummary {
+  /** 扫描文件数。 */
+  readonly totalFiles: number;
+  /** 扫描行数。 */
+  readonly totalLines: number;
+  /** 历史口径行数汇总。 */
+  readonly indexOnly: { readonly reachableLines: number; readonly unreachableLines: number };
+  /** 公开入口数。 */
+  readonly entries: number;
+  /** 正确口径汇总。 */
+  readonly fromEntries: {
+    readonly reachableLines: number;
+    readonly unreachableFiles: number;
+    readonly unreachableLines: number;
+  };
+  /** 未解析 specifier 数。 */
+  readonly unresolved: number;
+  /** 缺失 exports 目标数。 */
+  readonly missingExportTargets: number;
+}
+
 export class ReachabilityAudit {
   /** 审计快照路径（相对项目根）：唯一写入点 = CLI `--write`，无读者。 */
   static REPORT_PATH = join('.audit', 'reach.json');
@@ -39,29 +175,29 @@ export class ReachabilityAudit {
   /**
    * 构建可达性报告（纯计算，不写盘、不 spawn）。
    *
-   * @param {string} root 项目根（含 `package.json` 与 `src/`）。
-   * @returns {object} 报告对象；字段与历史 `.audit/reach.json` 完全一致。
+   * @param root 项目根（含 `package.json` 与 `src/`）。
+   * @returns 报告对象；字段与历史 `.audit/reach.json` 完全一致。
    */
-  static build(root) {
+  public static build(root: string): ReachabilityReport {
     const projectRoot = resolve(root);
     const pkgPath = join(projectRoot, 'package.json');
     const srcDir = join(projectRoot, 'src');
     if (!existsSync(pkgPath)) throw new Error(`缺少 ${pkgPath}`);
     if (!existsSync(srcDir)) throw new Error(`缺少 ${srcDir}`);
-    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    const pkg: unknown = JSON.parse(readFileSync(pkgPath, 'utf8'));
 
     // `.mjs` 也收（2026-12-11 CR P1-4）：worker 入口没有静态导入者，但它是真实运行路径，
     // 必须进入可达性图（零入边由 WIRING.md 逐条落账，而不是靠「不被扫描」消失）。
     const files = SourceGraph.walkSources(srcDir, { extensions: ['.ts', '.mjs'] });
     const byPath = new Set(files);
-    const edges = new Map(); // file -> Set<resolved>
-    const unresolved = [];
-    const lineCount = new Map();
+    const edges = new Map<string, Set<string>>(); // file -> Set<resolved>
+    const unresolved: UnresolvedSpecifier[] = [];
+    const lineCount = new Map<string, number>();
 
     for (const file of files) {
       const text = readFileSync(file, 'utf8');
       lineCount.set(file, text.split('\n').length);
-      const set = new Set();
+      const set = new Set<string>();
       for (const spec of SourceGraph.importSpecifiers(text)) {
         if (!spec.startsWith('.')) continue;
         const hit = SourceGraph.resolveSpecifier(file, spec, byPath);
@@ -72,15 +208,15 @@ export class ReachabilityAudit {
     }
 
     // reverse edges
-    const rev = new Map(files.map((file) => [file, new Set()]));
+    const rev = new Map<string, Set<string>>(files.map((file) => [file, new Set<string>()]));
     for (const [from, targets] of edges) {
       for (const target of targets) rev.get(target)?.add(from);
     }
 
     /** 公开入口：package.json exports 的显式键（跳过通配与 package.json），dist 目标映射回 src。 */
-    const entries = [];
-    const missingExportTargets = [];
-    for (const [specifier, value] of Object.entries(pkg.exports ?? {})) {
+    const entries: PublicEntry[] = [];
+    const missingExportTargets: MissingExportTarget[] = [];
+    for (const [specifier, value] of ReachabilityAudit.exportsEntriesOf(pkg)) {
       if (specifier === './package.json' || specifier.includes('*')) continue;
       const target =
         typeof value === 'string'
@@ -103,13 +239,14 @@ export class ReachabilityAudit {
     const fromIndex = ReachabilityAudit.reach([join(srcDir, 'index.ts')].filter((p) => byPath.has(p)), edges);
     const fromEntries = ReachabilityAudit.reach(entries.map((entry) => join(projectRoot, entry.source)), edges);
 
-    const sum = (targets) => targets.reduce((total, file) => total + (lineCount.get(file) ?? 0), 0);
-    const unreachableFrom = (seen) => files.filter((file) => !seen.has(file));
+    const sum = (targets: readonly string[]): number =>
+      targets.reduce((total, file) => total + (lineCount.get(file) ?? 0), 0);
+    const unreachableFrom = (seen: ReadonlySet<string>): string[] => files.filter((file) => !seen.has(file));
 
     const indexUnreachable = unreachableFrom(fromIndex);
     const entryUnreachable = unreachableFrom(fromEntries);
 
-    const entryInfo = entries.map((entry) => {
+    const entryInfo: EntryReachRow[] = entries.map((entry) => {
       const closure = ReachabilityAudit.reach([join(projectRoot, entry.source)], edges);
       return {
         ...entry,
@@ -140,7 +277,7 @@ export class ReachabilityAudit {
         .filter((file) => (rev.get(file)?.size ?? 0) === 0)
         .map((file) => ({
           path: relative(projectRoot, file).replace(/\\/g, '/'),
-          lines: lineCount.get(file),
+          lines: lineCount.get(file) ?? 0,
           reachable: fromIndex.has(file),
           reachableFromEntries: fromEntries.has(file),
         }))
@@ -148,14 +285,14 @@ export class ReachabilityAudit {
       unreachableTop: indexUnreachable
         .map((file) => ({
           path: relative(projectRoot, file).replace(/\\/g, '/'),
-          lines: lineCount.get(file),
+          lines: lineCount.get(file) ?? 0,
           inbound: rev.get(file)?.size ?? 0,
         }))
         .sort((a, b) => b.lines - a.lines),
       unreachableFromEntriesTop: entryUnreachable
         .map((file) => ({
           path: relative(projectRoot, file).replace(/\\/g, '/'),
-          lines: lineCount.get(file),
+          lines: lineCount.get(file) ?? 0,
           inbound: rev.get(file)?.size ?? 0,
         }))
         .sort((a, b) => b.lines - a.lines),
@@ -163,7 +300,7 @@ export class ReachabilityAudit {
       topFanIn: [...files]
         .map((file) => ({
           path: relative(projectRoot, file).replace(/\\/g, '/'),
-          lines: lineCount.get(file),
+          lines: lineCount.get(file) ?? 0,
           inbound: rev.get(file)?.size ?? 0,
           outbound: edges.get(file)?.size ?? 0,
           reachable: fromIndex.has(file),
@@ -175,17 +312,34 @@ export class ReachabilityAudit {
   }
 
   /**
+   * 读取 package.json 的 exports 条目（非对象 = 空表；形状由各分支自行收窄）。
+   *
+   * @param pkg 已解析的 package.json（不可信形状）。
+   * @returns `[specifier, value]` 列表。
+   */
+  private static exportsEntriesOf(pkg: unknown): readonly (readonly [string, unknown])[] {
+    if (typeof pkg !== 'object' || pkg === null || !('exports' in pkg)) return [];
+    const exportsField = pkg.exports;
+    if (typeof exportsField !== 'object' || exportsField === null) return [];
+    return Object.entries(exportsField);
+  }
+
+  /**
    * 从一组根求可达闭包。
    *
-   * @param {string[]} rootFiles 根文件（绝对路径）。
-   * @param {Map<string, Set<string>>} edges 模块图邻接表。
-   * @returns {Set<string>} 可达文件集合。
+   * @param rootFiles 根文件（绝对路径）。
+   * @param edges 模块图邻接表。
+   * @returns 可达文件集合。
    */
-  static reach(rootFiles, edges) {
+  public static reach(
+    rootFiles: readonly string[],
+    edges: ReadonlyMap<string, ReadonlySet<string>>,
+  ): Set<string> {
     const seen = new Set(rootFiles);
     const stack = [...seen];
     while (stack.length > 0) {
       const current = stack.pop();
+      if (current === undefined) break;
       for (const next of edges.get(current) ?? []) {
         if (!seen.has(next)) {
           seen.add(next);
@@ -199,10 +353,10 @@ export class ReachabilityAudit {
   /**
    * CLI 摘要对象（stdout 第一段 JSON，保持历史字段）。
    *
-   * @param {object} report `build` 的返回值。
-   * @returns {object} 摘要。
+   * @param report `build` 的返回值。
+   * @returns 摘要。
    */
-  static summary(report) {
+  public static summary(report: ReachabilityReport): ReachabilitySummary {
     return {
       totalFiles: report.totalFiles,
       totalLines: report.totalLines,
@@ -221,10 +375,10 @@ export class ReachabilityAudit {
   /**
    * 把报告渲染成 CLI 文本（摘要 + 入口表 + Top 不可达表）。
    *
-   * @param {object} report `build` 的返回值。
-   * @returns {string} 待打印文本。
+   * @param report `build` 的返回值。
+   * @returns 待打印文本。
    */
-  static render(report) {
+  public static render(report: ReachabilityReport): string {
     const lines = [JSON.stringify(ReachabilityAudit.summary(report), null, 2), '', '== PUBLIC ENTRIES =='];
     for (const entry of report.entries) {
       lines.push(`${String(entry.reachableLines).padStart(7)}  ${entry.specifier.padEnd(22)} ${entry.source}`);
@@ -243,11 +397,11 @@ export class ReachabilityAudit {
   /**
    * 显式写审计快照（只有 CLI `--write` 调用；门禁不再读它）。
    *
-   * @param {string} root 项目根。
-   * @param {object} report `build` 的返回值。
-   * @returns {string} 写入的绝对路径。
+   * @param root 项目根。
+   * @param report `build` 的返回值。
+   * @returns 写入的绝对路径。
    */
-  static write(root, report) {
+  public static write(root: string, report: ReachabilityReport): string {
     const target = join(resolve(root), ReachabilityAudit.REPORT_PATH);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, JSON.stringify(report, null, 2));
@@ -257,10 +411,10 @@ export class ReachabilityAudit {
   /**
    * CLI 入口。
    *
-   * @param {readonly string[]} argv 参数（不含 node 与脚本路径）。
-   * @returns {number} 退出码（0 成功 / 1 输入缺失或报告失败）。
+   * @param argv 参数（不含 node 与脚本路径）。
+   * @returns 退出码（0 成功 / 1 输入缺失或报告失败）。
    */
-  static run(argv) {
+  public static run(argv: readonly string[]): number {
     const positional = argv.find((argument) => !argument.startsWith('--'));
     const root = resolve(positional ?? '.');
     const shouldWrite = argv.includes('--write');
@@ -268,7 +422,7 @@ export class ReachabilityAudit {
       console.error(`reachability 失败 —— ${root} 不是含 package.json 与 src/ 的项目根`);
       return 1;
     }
-    let report;
+    let report: ReachabilityReport;
     try {
       report = ReachabilityAudit.build(root);
     } catch (error) {

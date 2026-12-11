@@ -23,6 +23,8 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ModelPortFactory, ModelSpecError } from './lib/modelPortFactory.ts';
+import { ThrownError } from './lib/thrownError.ts';
+import type { ModelPort } from '../src/contracts/ports/model/modelPort.ts';
 
 /** 单价口径（与 RoutePricing 同源：每 1M token 的美元单价）。 */
 type ModelPricing = {
@@ -145,17 +147,6 @@ type RouteRealConfig = {
   readonly entries: RouteRealConfigEntry[];
 };
 
-/** `ModelPortFactory.resolve` 的实模分支（createPort 只接受 kind:'real'，此后字段可读）。 */
-type RouteRealModelSpec = {
-  readonly kind: 'real';
-  readonly provider: string;
-  readonly adapter: string;
-  readonly baseUrl: string;
-  readonly model: string;
-  readonly apiKey: string;
-  readonly apiKeyEnv: string;
-};
-
 /** dist `Shape` 守卫的最小调用面（脚本只做声明式形状校验）。 */
 type DistShapeValidator = (value: unknown) => boolean;
 type DistShapeGuard = {
@@ -184,7 +175,7 @@ const importDist = async <T>(relativePath: string): Promise<T> => {
     return await import(url.href);
   } catch (error) {
     throw new Error(
-      `无法加载 dist/${relativePath}（${error.code ?? error.message}）。先执行 npm run build。`,
+      `无法加载 dist/${relativePath}（${ThrownError.codeOrMessageOf(error)}）。先执行 npm run build。`,
     );
   }
 };
@@ -317,6 +308,17 @@ class MeteredModel {
     this.completionTokens = 0;
     this.costUsd = 0;
     this.failures = 0;
+  }
+
+  /**
+   * 把 dist `ModelPort` 收窄成本脚本侧端口面：请求对象**原样透传**（不包装、不改字段），
+   * 适配器只读 messages/tools；脚本请求额外携带的 `role/taskId/expect` 是 dist ModelRouter
+   * 的运行时口径，契约类型 `ModelRequest` 不表达它，故此处只做类型面桥接。
+   * @param port 真实模型端口。
+   * @returns 脚本侧端口面。
+   */
+  public static asScriptPort(port: ModelPort): RouteModelPort {
+    return port as unknown as RouteModelPort;
   }
 
   /**
@@ -515,10 +517,12 @@ class RouteCompareCli {
         values.set(key, 'true');
       }
     }
+    const outValue = values.get('out');
+    const realConfigValue = values.get('real-config');
     return {
       help: values.has('help'),
-      ...(values.has('out') ? { outPath: resolve(values.get('out')) } : {}),
-      ...(values.has('real-config') ? { realConfig: resolve(values.get('real-config')) } : {}),
+      ...(outValue !== undefined ? { outPath: resolve(outValue) } : {}),
+      ...(realConfigValue !== undefined ? { realConfig: resolve(realConfigValue) } : {}),
     };
   }
 
@@ -668,9 +672,9 @@ class RouteCompareCli {
         baseUrl: entry.baseUrl,
         apiKeyEnv: entry.apiKeyEnv,
       });
-      const port = await ModelPortFactory.createPort(spec);
-      // createPort 只接受 kind:'real'（mock 规格在此前已抛 MODEL_SPEC_NOT_REAL），按实模规格读取字段。
-      const realSpec = spec as RouteRealModelSpec;
+      // mock 规格在此前已抛 MODEL_SPEC_NOT_REAL，此后按实模规格读取字段。
+      const realSpec = ModelPortFactory.requireReal(spec);
+      const port = await ModelPortFactory.createPort(realSpec);
       try {
         await port.generate({ messages: [{ role: 'user', content: 'Reply with: ok' }], tools: [] });
       } catch (error) {
@@ -682,7 +686,10 @@ class RouteCompareCli {
         );
       }
       const pricing = entry.pricing ?? { inputPer1M: 1, outputPer1M: 3 };
-      const profile = new MeteredModel(port, realSpec.model, pricing);
+      // 端口类型桥：`ModelPort.generate` 按契约收 `ModelRequest`（role 限 ModelRole），而本脚本
+      // 的路由请求带 `role/taskId/expect`（dist ModelRouter 的运行时口径）。请求对象**原样透传**，
+      // 适配器只读 messages/tools —— 这里只做类型面收窄，不改运行时对象。
+      const profile = new MeteredModel(MeteredModel.asScriptPort(port), realSpec.model, pricing);
       // 可选窗口随 entry 带入，供 by-context 策略使用（mock 档由 profile 自带）。
       profile.maxContextTokens = entry.maxContextTokens;
       profiles.push(profile);

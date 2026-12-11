@@ -18,10 +18,61 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const importDist = async (relativePath) => {
+const importDist = async <T>(relativePath: string): Promise<T> => {
   const base = REPO_ROOT.replace(/\\/g, '/');
-  return import(`file:///${base}/dist/${relativePath}`);
+  return (await import(`file:///${base}/dist/${relativePath}`)) as T;
 };
+
+/** 探针消息的最小面（compactor 只读 role/content）。 */
+interface FidelityMessage {
+  /** 角色。 */
+  readonly role: 'user' | 'assistant';
+  /** 正文。 */
+  readonly content: string;
+}
+
+/** 压缩结果的最小面。 */
+interface CompactionOutcome {
+  /** 摘要文本（未压缩时为 undefined）。 */
+  readonly summary?: string;
+  /** 压缩后消息。 */
+  readonly messages: readonly FidelityMessage[];
+}
+
+/** dist `ContextCompactor` 构造选项的最小面。 */
+interface ContextCompactorOptions {
+  /** 预算 token。 */
+  readonly maxTokens: number;
+  /** 保留最近消息条数。 */
+  readonly keepRecent: number;
+  /** 确定性收缩开关。 */
+  readonly deterministicShrink: boolean;
+}
+
+/** dist `ContextCompactor` 的最小调用面。 */
+interface ContextCompactorSurface {
+  /** 压缩一次。 */
+  compact(
+    messages: readonly FidelityMessage[],
+    state?: unknown,
+    overhead?: unknown,
+    force?: boolean,
+  ): Promise<CompactionOutcome>;
+}
+
+/** CLI 选项。 */
+interface FidelityOptions {
+  /** 预算 token。 */
+  readonly maxTokens: number;
+  /** 保留最近条数。 */
+  readonly keepRecent: number;
+  /** 轮数。 */
+  readonly rounds: number;
+  /** 语料档位。 */
+  readonly profile: string;
+  /** JSON 落盘路径。 */
+  readonly outPath: string | undefined;
+}
 
 /** 解析 CLI。 */
 class CompactionFidelityCli {
@@ -31,11 +82,11 @@ class CompactionFidelityCli {
   }
 
   /**
-   * @param {readonly string[]} argv 参数。
-   * @returns {{maxTokens: number, keepRecent: number, rounds: number, profile: string, outPath: string | undefined}} 选项。
+   * @param argv 参数。
+   * @returns 选项。
    */
-  static parse(argv) {
-    const values = new Map();
+  static parse(argv: readonly string[]): FidelityOptions {
+    const values = new Map<string, string>();
     for (let i = 0; i < argv.length; i += 1) {
       const token = argv[i];
       if (!token.startsWith('--')) continue;
@@ -46,7 +97,7 @@ class CompactionFidelityCli {
         i += 1;
       }
     }
-    const int = (key, fallback) => {
+    const int = (key: string, fallback: number): number => {
       const raw = values.get(key);
       if (raw === undefined) return fallback;
       const parsed = Number(raw);
@@ -55,30 +106,33 @@ class CompactionFidelityCli {
       }
       return parsed;
     };
+    const outPath = values.get('out');
     return {
       maxTokens: int('max-tokens', 3_000),
       keepRecent: int('keep-recent', 6),
       rounds: int('rounds', 60),
       profile: values.get('profile') ?? 'mixed',
-      outPath: values.has('out') ? resolve(values.get('out')) : undefined,
+      outPath: outPath === undefined ? undefined : resolve(outPath),
     };
   }
 
   /**
    * 跑探针。
-   * @param {readonly string[]} argv 参数。
-   * @returns {Promise<number>} 退出码。
+   * @param argv 参数。
+   * @returns 退出码。
    */
-  static async main(argv) {
+  static async main(argv: readonly string[]): Promise<number> {
     const options = CompactionFidelityCli.parse(argv);
     if (options.profile !== 'mixed' && options.profile !== 'long' && options.profile !== 'long-multi' && options.profile !== 'long-mid') {
       console.error(`--profile 只接受 mixed|long|long-multi|long-mid（收到 ${options.profile}）`);
       return 2;
     }
-    const { ContextCompactor } = await importDist('kernel/context/contextCompactor.js');
-    const messages = [];
-    const constraints = [];
-    const facts = [];
+    const { ContextCompactor } = await importDist<{
+      readonly ContextCompactor: new (options: ContextCompactorOptions) => ContextCompactorSurface;
+    }>('kernel/context/contextCompactor.js');
+    const messages: FidelityMessage[] = [];
+    const constraints: string[] = [];
+    const facts: string[] = [];
     for (let i = 0; i < options.rounds; i += 1) {
       if (options.profile === 'long') {
         // 长段落：600 字无标点背景 + 段尾约束句；旧扫描窗口（600 字）看不到约束。
@@ -125,7 +179,7 @@ class CompactionFidelityCli {
     const result = await compactor.compact(messages, undefined, undefined, false);
     const summaryText = String(result.summary ?? '');
     const joined = summaryText;
-    const kept = (items) => items.filter((item) => joined.includes(item)).length;
+    const kept = (items: readonly string[]): number => items.filter((item) => joined.includes(item)).length;
     const receipt = {
       schema: 'attestkern-compaction-fidelity/v1',
       meta: {

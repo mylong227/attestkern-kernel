@@ -23,6 +23,21 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAX_PUBLIC_SYMBOLS, computePublicSymbols } from './publicSurface.ts';
 
+/** golden 快照比对结果（三条列表都按符号名给出）。 */
+export interface GoldenComparison {
+  /** 问题列表（空 = 无漂移）。 */
+  readonly problems: string[];
+  /** 快照里消失的符号。 */
+  readonly removed: string[];
+  /** 相对快照新增的符号。 */
+  readonly added: string[];
+}
+
+/** 读取 golden 快照的结果：读到符号表或读到问题列表（缺失/坏 JSON/形状不对）。 */
+export type GoldenReadResult =
+  | { readonly symbols: string[] }
+  | { readonly problems: string[] };
+
 export class ApiSurfaceGate {
   /** golden 快照路径（唯一事实源；`--check` 缺失即失败）。 */
   static GOLDEN_PATH = join(dirname(fileURLToPath(import.meta.url)), 'api-golden.json');
@@ -35,10 +50,10 @@ export class ApiSurfaceGate {
   /**
    * 公开面上限检查（必须在 `--update-golden` 写盘之前调用）。
    *
-   * @param {readonly string[]} exported 当前公开符号。
-   * @returns {string[]} 问题列表（空数组 = 未超限）。
+   * @param exported 当前公开符号。
+   * @returns 问题列表（空数组 = 未超限）。
    */
-  static capProblems(exported) {
+  public static capProblems(exported: readonly string[]): string[] {
     if (exported.length <= MAX_PUBLIC_SYMBOLS) return [];
     return [
       `公开面超限：${String(exported.length)} > ${String(MAX_PUBLIC_SYMBOLS)}。` +
@@ -49,11 +64,14 @@ export class ApiSurfaceGate {
   /**
    * golden 快照漂移比对。
    *
-   * @param {readonly string[]} exported 当前公开符号。
-   * @param {readonly string[]|undefined} goldenSymbols 快照符号；undefined = 快照缺失。
-   * @returns {{problems: string[], removed: string[], added: string[]}} 比对结果。
+   * @param exported 当前公开符号。
+   * @param goldenSymbols 快照符号；undefined = 快照缺失。
+   * @returns 比对结果。
    */
-  static goldenProblems(exported, goldenSymbols) {
+  public static goldenProblems(
+    exported: readonly string[],
+    goldenSymbols: readonly string[] | undefined,
+  ): GoldenComparison {
     if (goldenSymbols === undefined) {
       return {
         problems: [
@@ -81,16 +99,16 @@ export class ApiSurfaceGate {
   /**
    * 读取 golden 快照（缺失/坏 JSON/形状不对都转成问题列表，不抛裸异常）。
    *
-   * @param {string} path 快照路径。
-   * @returns {{symbols: string[]}|{problems: string[]}} 解析结果。
+   * @param path 快照路径。
+   * @returns 解析结果（符号表或问题列表）。
    */
-  static readGolden(path) {
+  public static readGolden(path: string): GoldenReadResult {
     if (!existsSync(path)) {
       return ApiSurfaceGate.goldenProblems([], undefined);
     }
     try {
-      const parsed = JSON.parse(readFileSync(path, 'utf8'));
-      if (!Array.isArray(parsed?.symbols)) {
+      const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+      if (!ApiSurfaceGate.isGoldenPayload(parsed)) {
         return { problems: [`${path} 形状不对：缺少 symbols 数组`] };
       }
       return { symbols: parsed.symbols };
@@ -100,12 +118,24 @@ export class ApiSurfaceGate {
   }
 
   /**
+   * 判断解析结果是否带符号数组（形状守卫：`symbols` 必须是字符串数组）。
+   *
+   * @param value 已解析 JSON。
+   * @returns 是 golden 形状返回 true。
+   */
+  private static isGoldenPayload(value: unknown): value is { readonly symbols: string[] } {
+    if (typeof value !== 'object' || value === null || !('symbols' in value)) return false;
+    const symbols = value.symbols;
+    return Array.isArray(symbols) && symbols.every((symbol: unknown) => typeof symbol === 'string');
+  }
+
+  /**
    * CLI 入口。
    *
-   * @param {readonly string[]} argv 参数（不含 node 与脚本路径）。
-   * @returns {number} 退出码（0 绿 / 1 红）。
+   * @param argv 参数（不含 node 与脚本路径）。
+   * @returns 退出码（0 绿 / 1 红）。
    */
-  static run(argv) {
+  public static run(argv: readonly string[]): number {
     const exported = computePublicSymbols();
     console.log(`public symbols: ${exported.length}/${MAX_PUBLIC_SYMBOLS}`);
     console.log(exported.map((name) => `  - ${name}`).join('\n'));

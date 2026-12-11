@@ -27,10 +27,10 @@ import { SourceGraph } from './lib/sourceGraph.ts';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const entry = resolve(root, 'dist/workbenchView.js');
 const declaration = resolve(root, 'dist/workbenchView.d.ts');
-const problems = [];
+const problems: string[] = [];
 
 /** 浏览器安全的外部依赖 allowlist（当前为空：视图子路径承诺零第三方运行时依赖）。 */
-const BROWSER_SAFE_ALLOWLIST = new Set([]);
+const BROWSER_SAFE_ALLOWLIST = new Set<string>([]);
 
 /** Node 内建判定：`node:` 前缀 + `builtinModules` 成员（含 `fs/promises` 这类子路径）。 */
 const NODE_BUILTINS = new Set(
@@ -45,9 +45,9 @@ if (!existsSync(declaration)) {
   problems.push('缺 dist/workbenchView.d.ts（子路径的类型入口）');
 }
 
-const visited = new Set();
+const visited = new Set<string>();
 /** 递归跟随运行时 import（三种形态），累计问题。 */
-const walk = (file) => {
+const walk = (file: string): void => {
   if (visited.has(file)) return;
   visited.add(file);
   const text = readFileSync(file, 'utf8');

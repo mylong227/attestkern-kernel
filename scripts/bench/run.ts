@@ -19,17 +19,156 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
+import { ThrownError } from '../lib/thrownError.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** fail-closed：dist 缺失时给出可执行的修正动作，而不是深栈 SyntaxError。 */
-const importDist = async (relPath) => {
+/** 探针侧事件的最小结构面（内核按 type/payload 消费；探针只转移引用）。 */
+type BenchEvent = Record<string, unknown>;
+
+/** 线性同余伪随机源（每次调用返回 32 位无符号整数）。 */
+type Rng = () => number;
+
+/** dist `AppendOnlyEventLog` 实例的最小调用面。 */
+interface EventLogSurface {
+  /** 追加一条事件。 */
+  append(event: BenchEvent): void;
+  /** 事件条数。 */
+  size(): number;
+  /** 全量浅拷贝。 */
+  all(): BenchEvent[];
+  /** 快照（稳态 O(1) 引用返回）。 */
+  snapshot(): BenchEvent[];
+}
+
+/** dist `eventFactory` 的最小调用面。 */
+interface EventFactorySurface {
+  /** 用户消息事件。 */
+  user(sessionId: string, text: string): BenchEvent;
+  /** 工具调用事件。 */
+  toolCall(sessionId: string, callId: string, name: string, args: Record<string, unknown>): BenchEvent;
+  /** 工具结果事件。 */
+  toolResult(sessionId: string, callId: string, ok: boolean, output: string): BenchEvent;
+}
+
+/** 脚本化模型的单步输出（工具调用或最终文本）。 */
+type BenchModelOutput =
+  | {
+      readonly toolCalls: readonly {
+        readonly id: string;
+        readonly name: string;
+        readonly arguments: Record<string, unknown>;
+      }[];
+    }
+  | { readonly text: string };
+
+/** 脚本化模型的最小端口面（`ConfigFactory.build` 只按 ModelPort 消费）。 */
+interface BenchScriptedModel {
+  /** 适配器名。 */
+  readonly name: string;
+  /** 生成一次输出。 */
+  generate(): Promise<BenchModelOutput>;
+}
+
+/** 工具调用的最小结构面（工具 handler 只读 id 与入参）。 */
+interface BenchToolCall {
+  /** 调用 id。 */
+  readonly id: string;
+  /** 入参。 */
+  readonly arguments?: { readonly n?: unknown; readonly text?: unknown };
+}
+
+/** `extraTools` 元素的最小结构面。 */
+interface BenchToolSpec {
+  /** 工具定义。 */
+  readonly definition: {
+    readonly name: string;
+    readonly description: string;
+    readonly parameters: Record<string, unknown>;
+  };
+  /** 工具 handler。 */
+  handler(call: BenchToolCall): Promise<{ callId: string; ok: boolean; output: string }>;
+}
+
+/** `ConfigFactory.build` 接受的选项面（脚本只填这些字段）。 */
+interface BenchConfigOptions {
+  /** 工作区根。 */
+  readonly workspaceRoot: string;
+  /** 步数上限。 */
+  readonly maxSteps: number;
+  /** 模型端口。 */
+  readonly model: BenchScriptedModel;
+  /** 存储端口。 */
+  readonly storage: unknown;
+  /** 事件端口。 */
+  readonly events: unknown;
+  /** 审批端口。 */
+  readonly approvals: unknown;
+  /** 沙箱端口。 */
+  readonly sandbox: unknown;
+  /** 额外工具。 */
+  readonly extraTools: readonly BenchToolSpec[];
+  /** 危险适配器组合的显式风险承认（基准刻意跑最坏形态）。 */
+  readonly riskAcknowledgement: string;
+}
+
+/** 一次 e2e 会话的测量结果。 */
+interface E2eSessionResult {
+  /** 总耗时（ms，取整）。 */
+  readonly totalMs: number;
+  /** 实际步数。 */
+  readonly steps: number | null;
+  /** 每步耗时（ms）。 */
+  readonly msPerStep: number | null;
+}
+
+/** 内存滞留采样点。 */
+interface RetentionSample {
+  /** 已累计事件数。 */
+  readonly events: number;
+  /** 活跃堆（MB）。 */
+  readonly heapMb: number;
+}
+
+/** 一次长会话内存滞留记录。 */
+interface RetentionRecord {
+  /** 会话前基线堆（MB）。 */
+  readonly baselineHeapMb: number;
+  /** 会话中采样点。 */
+  readonly samples: RetentionSample[];
+  /** 转录体积（MB）。 */
+  readonly transcriptMb: number;
+  /** 会话中段相对基线的增量（MB）。 */
+  readonly midSessionGrowthMb: number | null;
+  /** 会话中段滞留比（增量 / 转录体积）。 */
+  readonly midSessionRatio: number | null;
+  /** 任务后残留（MB）。 */
+  readonly postTaskResidueMb: number;
+  /** 实际步数。 */
+  readonly steps: number | null;
+}
+
+/** 基准报告（JSON 落盘形状）。 */
+interface BenchReport {
+  /** 环境元信息。 */
+  readonly meta: {
+    readonly node: string;
+    readonly platform: string;
+    readonly date: string;
+    readonly contextWindowEnv: string | null;
+  };
+  /** 探针名 → 探针结果（诊断行，只做 JSON 序列化）。 */
+  readonly probes: Record<string, unknown>;
+}
+
+/** 动态加载 dist 产物（脚本在 `npm run build` 之后执行），调用点按最小结构面收窄。 */
+const importDist = async <T>(relPath: string): Promise<T> => {
   const url = new URL(`file:///${repoRoot.replace(/\\/g, '/')}/dist/${relPath}`);
   try {
-    return await import(url.href);
+    return (await import(url.href)) as T;
   } catch (error) {
     throw new Error(
-      `基准脚本无法加载 dist/${relPath}（${error.code ?? error.message}）。先执行 npm run build。`,
+      `基准脚本无法加载 dist/${relPath}（${ThrownError.codeOrMessageOf(error)}）。先执行 npm run build。`,
     );
   }
 }
@@ -39,13 +178,39 @@ if (typeof global.gc !== 'function') {
   process.exit(1);
 }
 
-const { AppendOnlyEventLog } = await importDist('kernel/core/appendOnlyEventLog.js');
-const { eventFactory } = await importDist('kernel/core/eventFactory.js');
-const { ContextCompactor } = await importDist('kernel/context/contextCompactor.js');
-const { CompactionStateCodec } = await importDist('kernel/context/compactionStateCodec.js');
-const { ToolExposurePlanner } = await importDist('kernel/core/toolExposurePlanner.js');
-const { Bm25MemoryIndex } = await importDist('kernel/adapters/retrieval/bm25MemoryIndex.js');
-const { RetrievalContextSupply } = await importDist('kernel/context/retrievalContextSupply.js');
+/** 强制 GC（`--expose-gc` 已由入口守卫；这里再取一次以保留窄化类型）。 */
+const forceGc = (): void => {
+  const gc = global.gc;
+  if (gc === undefined) throw new Error('基准探针需要 --expose-gc');
+  gc();
+};
+
+const { AppendOnlyEventLog } = await importDist<{ readonly AppendOnlyEventLog: new () => EventLogSurface }>(
+  'kernel/core/appendOnlyEventLog.js',
+);
+const { eventFactory } = await importDist<{ readonly eventFactory: EventFactorySurface }>(
+  'kernel/core/eventFactory.js',
+);
+// 保留与原始探针同一份 dist 模块图（该导出于本文件未使用，但加载顺序/体量属于测量环境）。
+const { ContextCompactor } = await importDist<{ readonly ContextCompactor: unknown }>(
+  'kernel/context/contextCompactor.js',
+);
+const { CompactionStateCodec } = await importDist<{
+  readonly CompactionStateCodec: { headFingerprint(messages: readonly unknown[]): unknown };
+}>('kernel/context/compactionStateCodec.js');
+const { ToolExposurePlanner } = await importDist<{
+  readonly ToolExposurePlanner: { schemaTextOf(parameters: unknown): unknown };
+}>('kernel/core/toolExposurePlanner.js');
+const { Bm25MemoryIndex } = await importDist<{
+  readonly Bm25MemoryIndex: new () => { index(doc: BenchMemoryDoc): void };
+}>('kernel/adapters/retrieval/bm25MemoryIndex.js');
+const { RetrievalContextSupply } = await importDist<{
+  readonly RetrievalContextSupply: new (options: {
+    readonly retrieval: { index(doc: BenchMemoryDoc): void };
+    readonly policy: { readonly mode: string; readonly maxSnippets: number; readonly maxTokens: number };
+    readonly estimatorOf: (text: string) => number;
+  }) => { supply(request: { readonly events: readonly BenchEvent[] }): Promise<readonly unknown[]> };
+}>('kernel/context/retrievalContextSupply.js');
 const {
   Agent,
   AutoApproval,
@@ -54,14 +219,38 @@ const {
   PassthroughSandbox,
   Runtime,
   SilentEventPort,
-} = await importDist('index.js');
+} = await importDist<{
+  readonly Agent: new (runtime: unknown) => { runTask(prompt: string): Promise<{ readonly steps?: number }> };
+  readonly AutoApproval: new () => unknown;
+  readonly ConfigFactory: { build(options: BenchConfigOptions): unknown };
+  readonly MemoryStorage: new () => unknown;
+  readonly PassthroughSandbox: new () => unknown;
+  readonly Runtime: { createRuntime(config: unknown): Promise<unknown> };
+  readonly SilentEventPort: new () => unknown;
+}>('index.js');
+
+/** 检索索引入库文档的最小结构面。 */
+interface BenchMemoryDoc {
+  /** 文档 id。 */
+  readonly id: string;
+  /** 会话 id。 */
+  readonly sessionId: string;
+  /** 会话内序号。 */
+  readonly seq: number;
+  /** 角色。 */
+  readonly role: 'user' | 'assistant';
+  /** 文档正文。 */
+  readonly text: string;
+  /** 时间戳。 */
+  readonly ts: string;
+}
 
 // ---------------------------------------------------------------------------
 // 确定性负载：线性同余伪随机（LCG），种子固定 ⇒ 文本内容逐次运行完全一致。
 // ---------------------------------------------------------------------------
 
 /** 固定种子的确定性字节流生成器（16 字节/次，字母表 a-z0-9）。 */
-const makeRng = (seed) => {
+const makeRng = (seed: number): Rng => {
   let s = seed >>> 0;
   return () => {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
@@ -70,8 +259,8 @@ const makeRng = (seed) => {
 }
 
 /** 生成约 `chars` 个字符的确定性伪随机文本（词状，非乱码，避免被当噪声裁剪）。 */
-const fill = (chars, rng) => {
-  const words = [];
+const fill = (chars: number, rng: Rng): string => {
+  const words: string[] = [];
   let n = 0;
   while (n < chars) {
     const len = 3 + (rng() % 6);
@@ -98,7 +287,7 @@ const RETENTION_STEPS = 400;
 const RETENTION_RUNS = 3;
 
 /** 脚本化模型：前 K-1 步各返回一次 `bench_echo` 工具调用（入参逐次变化，避开 LoopGuard 重复判），第 K 步返回最终文本。 */
-const scriptedModel = (steps, rng) => {
+const scriptedModel = (steps: number, rng: Rng): BenchScriptedModel => {
   let call = 0;
   return {
     name: 'bench-scripted',
@@ -121,7 +310,7 @@ const scriptedModel = (steps, rng) => {
 }
 
 /** 纯进程内回声工具：确定性输出（嵌入序号），读类语义，零外部副作用。 */
-const benchEchoTool = {
+const benchEchoTool: BenchToolSpec = {
   definition: {
     name: 'bench_echo',
     description: '基准专用回声工具：返回确定性文本（仓内性能基准，无副作用）',
@@ -132,7 +321,8 @@ const benchEchoTool = {
     },
   },
   handler: async (call) => {
-    const n = typeof call.arguments?.n === 'number' ? call.arguments.n : 0;
+    const rawN = call.arguments?.n;
+    const n = typeof rawN === 'number' ? rawN : 0;
     const rng = makeRng(0xbeef + n);
     return {
       callId: call.id,
@@ -143,7 +333,7 @@ const benchEchoTool = {
 };
 
 /** e2e 会话配置：小窗口（8192）逼出压缩路径——指纹/游标/投影复用只在长会话+压缩下高频运转。 */
-const e2eConfig = (events, steps = E2E_STEPS) => {
+const e2eConfig = (events: unknown, steps: number = E2E_STEPS): unknown => {
   return ConfigFactory.build({
     workspaceRoot: repoRoot,
     maxSteps: steps + 10,
@@ -152,6 +342,8 @@ const e2eConfig = (events, steps = E2E_STEPS) => {
     events,
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    // 基准脚本刻意用「放权审批 × 非隔离沙箱」的最坏形态；组合裁决要求显式承认风险。
+    riskAcknowledgement: 'unsafe-adapter-combination',
     extraTools: [benchEchoTool],
   });
 }
@@ -165,8 +357,8 @@ const e2eConfig = (events, steps = E2E_STEPS) => {
  * @param overrides env 覆盖（键值为 null 时删除该变量）。
  * @returns 总耗时与步数。
  */
-const runE2eSession = async (overrides: Record<string, string | null>) => {
-  const saved = new Map();
+const runE2eSession = async (overrides: Record<string, string | null>): Promise<E2eSessionResult> => {
+  const saved = new Map<string, string | undefined>();
   for (const [key, value] of Object.entries(overrides)) {
     saved.set(key, process.env[key]);
     if (value === null) delete process.env[key];
@@ -191,7 +383,7 @@ const runE2eSession = async (overrides: Record<string, string | null>) => {
 // 探针 1（micro）：AppendOnlyEventLog.all() 全量浅拷贝 —— P0 的隔离量化。
 // ---------------------------------------------------------------------------
 
-const probeEventLogAll = () => {
+const probeEventLogAll = (): object => {
   const log = new AppendOnlyEventLog();
   const rng = makeRng(7);
   for (let i = 0; i < 2000; i++) {
@@ -225,9 +417,9 @@ const probeEventLogAll = () => {
 // 探针 2（micro）：headFingerprint 稳态成本 —— P1-2（查缓存前的 toolCalls 重序列化）。
 // ---------------------------------------------------------------------------
 
-const probeHeadFingerprint = () => {
+const probeHeadFingerprint = (): object => {
   const rng = makeRng(11);
-  const messages = [];
+  const messages: unknown[] = [];
   for (let i = 0; i < 400; i++) {
     if (i % 3 === 1) {
       // ⅓ 的消息带 toolCalls（10 个调用 × ~200B 入参）：压缩前缀里 assistant 工具消息的典型密度。
@@ -259,7 +451,7 @@ const probeHeadFingerprint = () => {
 // 探针 3（micro）：工具 schema 每步双序列化 —— P1-3（exposeByRelevance + boundBySchemaBudget）。
 // ---------------------------------------------------------------------------
 
-const probeSchemaStringify = () => {
+const probeSchemaStringify = (): object => {
   const rng = makeRng(13);
   // 30 个工具 × 嵌套 schema（40 个属性 + 一层对象嵌套）：MCP/插件接入后可见集的典型规模。
   const tools = Array.from({ length: 30 }, (_, i) => ({
@@ -296,8 +488,8 @@ const probeSchemaStringify = () => {
 // （SilentEventPort，零观测噪声，不掺 GC；逐项关闭重子系统看耗时差）。
 // ---------------------------------------------------------------------------
 
-const probeE2ePerStep = async () => {
-  const variants = {
+const probeE2ePerStep = async (): Promise<object> => {
+  const variants: Record<string, Record<string, string | null>> = {
     // 全开基线：小窗口让压缩在会话中段启动。
     full: { ATTESTKERN_CONTEXT_WINDOW: '8192' },
     // 关 repo-map：差值 = 每步查询派生 + 语料检索的成本。
@@ -310,7 +502,7 @@ const probeE2ePerStep = async () => {
   // CorpusIndexCache 是模块级单例（TTL 10min）：第一个会话付一次全仓冷索引，
   // 之后全部热缓存。每个变体跑两轮、报 cold/warm——冷启动与稳态每步各自可比，
   // 变体间 warm 差值才是该子系统的真实每步贡献。
-  const variantsOut = {};
+  const variantsOut: Record<string, { cold: E2eSessionResult; warm: E2eSessionResult }> = {};
   for (const [name, overrides] of Object.entries(variants)) {
     const cold = await runE2eSession(overrides);
     const warm = await runE2eSession(overrides);
@@ -324,22 +516,22 @@ const probeE2ePerStep = async () => {
 // 记录「转录多副本」（serializedMessages / 投影缓存 / lastSerialized 等）的滞留增长。
 // ---------------------------------------------------------------------------
 
-const probeE2eRetention = async () => {
+const probeE2eRetention = async (): Promise<object> => {
   /** 稳定的「真活跃堆」读数：连续 GC 三次取最小（首趟 GC 常漏收未失活对象）。 */
-  const stableHeapMb = () => {
+  const stableHeapMb = (): number => {
     let min = Number.POSITIVE_INFINITY;
     for (let i = 0; i < 3; i++) {
-      global.gc();
+      forceGc();
       min = Math.min(min, process.memoryUsage().heapUsed);
     }
     return +(min / 1048576).toFixed(2);
   };
-  const samples = [];
+  const samples: RetentionSample[] = [];
   let count = 0;
   let transcriptBytes = 0;
   const samplingPort = {
     name: 'bench-sampling',
-    emit(event) {
+    emit(event: BenchEvent): void {
       count += 1;
       // 转录体积：端口看到的事件与事件日志所存是同一批对象，累计 JSON 尺寸即转录总量
       // （retention 探针不计时，这里的序列化成本不影响其他探针的数字）。
@@ -348,13 +540,13 @@ const probeE2eRetention = async () => {
     },
   };
   process.env.ATTESTKERN_CONTEXT_WINDOW = '8192';
-  const runs = [];
+  const runs: RetentionRecord[] = [];
   try {
     for (let run = 0; run < RETENTION_RUNS + 1; run++) {
       count = 0;
       transcriptBytes = 0;
       samples.length = 0;
-      global.gc();
+      forceGc();
       const baselineHeapMb = stableHeapMb();
       const config = e2eConfig(samplingPort, RETENTION_STEPS);
       const agent = new Agent(await Runtime.createRuntime(config));
@@ -362,7 +554,7 @@ const probeE2eRetention = async () => {
       const finalHeapMb = stableHeapMb();
       const transcriptMb = +(transcriptBytes / 1048576).toFixed(2);
       const lastSample = samples.at(-1);
-      const record = {
+      const record: RetentionRecord = {
         baselineHeapMb,
         samples: [...samples],
         transcriptMb,
@@ -394,7 +586,7 @@ const probeE2eRetention = async () => {
 // 探针 6（M62）：检索供给端到端 —— 冷索引构建 + 供给编排稳态（派生→检索→守卫→预算裁剪）。
 // ---------------------------------------------------------------------------
 
-const probeRetrievalSupply = async () => {
+const probeRetrievalSupply = async (): Promise<object> => {
   const rng = makeRng(19);
   const docCount = 600;
   const docChars = 400;
@@ -441,13 +633,13 @@ const probeRetrievalSupply = async () => {
 // 运行器：跑全部探针 → 表格 + JSON（--out 落盘）。
 // ---------------------------------------------------------------------------
 
-const parseOut = (argv) => {
+const parseOut = (argv: readonly string[]): string | undefined => {
   const i = argv.indexOf('--out');
   return i >= 0 && argv[i + 1] ? resolve(process.cwd(), argv[i + 1]) : undefined;
 }
 
 const outPath = parseOut(process.argv);
-const report = {
+const report: BenchReport = {
   meta: {
     node: process.version,
     platform: `${process.platform}-${process.arch}`,

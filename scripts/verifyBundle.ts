@@ -20,6 +20,13 @@ import { basename, dirname, resolve, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
 import { AuditBundles, AuditDeliveries, DisclosurePacks } from '../dist/receipts.js';
+import type {
+  AuditBundle,
+  DisclosurePack,
+  SignedAuditBundle,
+  SignedDisclosurePack,
+  TrustStore,
+} from '../dist/receipts.js';
 
 /** 输入文件/解压结果的字节上限（2026-11-10 安全审计：不可信第三方包 + 压缩炸弹）。 */
 const MAX_INPUT_BYTES = 64 * 1024 * 1024;
@@ -36,7 +43,7 @@ if (bundlePath === undefined) {
   process.exit(2);
 }
 
-const readBytes = (path) => {
+const readBytes = (path: string): Buffer => {
   try {
     const size = statSync(path).size;
     if (size > MAX_INPUT_BYTES) {
@@ -56,7 +63,7 @@ const readBytes = (path) => {
  * @param rawName manifest 里的分片名（不可信）。
  * @returns 安全绝对路径。
  */
-const partPath = (directory, rawName) => {
+const partPath = (directory: string, rawName: unknown): string => {
   const name = String(rawName);
   const base = resolve(directory);
   const target = resolve(base, name);
@@ -73,7 +80,7 @@ const partPath = (directory, rawName) => {
   return target;
 };
 
-const readJson = (path) => {
+const readJson = <T>(path: string): T => {
   let bytes = readBytes(path);
   // M20：gzip 魔数（0x1f8b）透明解压——单文件 gz 交付与普通 JSON 同一条复核路径。
   if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
@@ -92,16 +99,24 @@ const readJson = (path) => {
   }
 };
 
-let parsed = readJson(bundlePath);
+/** JSON 对象守卫（非对象/数组不当作字段容器；不可信输入不抛）。 */
+const isJsonObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+let parsed: unknown = readJson<unknown>(bundlePath);
 // M20：交付编码清单——按 manifest 的分片表在同目录取回分片并解码，随后走同一条复核路径。
-if (typeof parsed === 'object' && parsed !== null && parsed['kind'] === 'audit-delivery') {
+if (isJsonObject(parsed) && parsed['kind'] === 'audit-delivery') {
   const directory = dirname(bundlePath);
-  const partList = Array.isArray(parsed['parts']) ? parsed['parts'] : [];
+  const rawParts = parsed['parts'];
+  const partList: readonly unknown[] = Array.isArray(rawParts) ? rawParts : [];
   try {
-    const parts = partList.map((part) => ({
-      name: String(part['name']),
-      bytes: new Uint8Array(readBytes(partPath(directory, part['name']))),
-    }));
+    const parts = partList.map((part) => {
+      const rawName = isJsonObject(part) ? part['name'] : undefined;
+      return {
+        name: String(rawName),
+        bytes: new Uint8Array(readBytes(partPath(directory, rawName))),
+      };
+    });
     parsed = AuditDeliveries.decode(parsed, parts, {
       ...(passphraseArg !== undefined ? { passphrase: passphraseArg.slice('--passphrase='.length) } : {}),
     });
@@ -110,16 +125,19 @@ if (typeof parsed === 'object' && parsed !== null && parsed['kind'] === 'audit-d
     process.exit(1);
   }
 }
-const trustStore = trustPath === undefined ? undefined : readJson(trustPath);
-const options = trustStore === undefined ? {} : { trustStore };
+
+const trustStore = trustPath === undefined ? undefined : readJson<TrustStore>(trustPath);
+const options: { readonly trustStore?: TrustStore } = trustStore === undefined ? {} : { trustStore };
 // 顶层可能是签名信封（{bundle|pack, signature}）或裸包；kind 永远在包体上。
-const inner =
-  typeof parsed === 'object' && parsed !== null ? (parsed['pack'] ?? parsed) : parsed;
-const isDisclosure =
-  typeof inner === 'object' && inner !== null && inner['kind'] === 'disclosure-pack';
+const inner = isJsonObject(parsed) ? (parsed['pack'] ?? parsed) : parsed;
+/** 包体 kind 判定（非对象 = false；不可信输入不抛）。 */
+const isDisclosurePack = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && 'kind' in value && value.kind === 'disclosure-pack';
+const isDisclosure = isDisclosurePack(inner);
+// 入参形状由 dist verify 自身 fail-closed 校验（问题码机读）；这里只做类型面桥接。
 const verdict = isDisclosure
-  ? DisclosurePacks.verify(parsed, options)
-  : AuditBundles.verify(parsed, options);
+  ? DisclosurePacks.verify(parsed as DisclosurePack | SignedDisclosurePack, options)
+  : AuditBundles.verify(parsed as AuditBundle | SignedAuditBundle, options);
 
 if (verdict.ok) {
   console.log(

@@ -35,7 +35,7 @@ if (tsc.status !== 0) {
 }
 
 /** 递归复制 `src` 下所有非 `.ts` 文件到 `dist`（保持目录结构）。 */
-const copyAssets = (dir) => {
+const copyAssets = (dir: string): void => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const absolute = join(dir, entry.name);
     if (entry.isDirectory()) {

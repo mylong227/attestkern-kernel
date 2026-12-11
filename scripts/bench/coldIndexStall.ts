@@ -19,17 +19,32 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
+import { ThrownError } from '../lib/thrownError.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-const importDist = async (relPath) => {
+/** dist `CorpusIndexCache` 实例的最小调用面（脚本只读取索引并释放）。 */
+interface CorpusIndexCachePort {
+  /** 取（必要时重建）索引快照。 */
+  getAsync(root: string): Promise<{ readonly files?: readonly unknown[] } | undefined>;
+  /** 释放缓存资源。 */
+  dispose(): void;
+}
+
+/** dist `CorpusIndexCache` 构造器的最小形状。 */
+type CorpusIndexCacheCtor = new (options: { readonly ttlMs: number }) => CorpusIndexCachePort;
+
+/** 动态加载 dist 产物（脚本在 `npm run build` 之后执行），调用点按最小结构面收窄。 */
+const importDist = async <T>(relPath: string): Promise<T> => {
   const url = new URL(`file:///${repoRoot.replace(/\\/g, '/')}/dist/${relPath}`);
   try {
-    return await import(url.href);
+    return (await import(url.href)) as T;
   } catch (error) {
-    throw new Error(`无法加载 dist/${relPath}（${error.code ?? error.message}）。先执行 npm run build。`);
+    throw new Error(
+      `无法加载 dist/${relPath}（${ThrownError.codeOrMessageOf(error)}）。先执行 npm run build。`,
+    );
   }
-}
+};
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('用法：node scripts/bench/coldIndexStall.ts [文件数] [每文件字符数]');
@@ -41,10 +56,12 @@ const FILE_CHARS = Number(process.argv[3] ?? 2000);
 const TTL_MS = 100;
 const SETTLE_MS = TTL_MS + 50;
 
-const { CorpusIndexCache } = await importDist('kernel/context/corpusIndexCache.js');
+const { CorpusIndexCache } = await importDist<{ readonly CorpusIndexCache: CorpusIndexCacheCtor }>(
+  'kernel/context/corpusIndexCache.js',
+);
 
 /** 构造临时工作区：FILE_COUNT 个 .ts 文件（每文件一个导出函数 + 确定性正文，进符号索引）。 */
-const makeWorkspace = () => {
+const makeWorkspace = (): string => {
   const root = mkdtempSync(join(tmpdir(), 'cold-index-stall-'));
   for (let i = 0; i < FILE_COUNT; i++) {
     const body = Array.from({ length: FILE_CHARS }, (_, k) => String.fromCharCode(97 + ((i * 31 + k) % 26))).join('');
@@ -54,7 +71,7 @@ const makeWorkspace = () => {
     );
   }
   return root;
-}
+};
 
 const root = makeWorkspace();
 const cache = new CorpusIndexCache({ ttlMs: TTL_MS });

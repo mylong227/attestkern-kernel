@@ -22,6 +22,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { ModelPortFactory, ModelSpecError } from './lib/modelPortFactory.ts';
+import { ThrownError } from './lib/thrownError.ts';
+import type { RealModelSpec } from './lib/modelPortFactory.ts';
 import type { LongMemEvalCase } from '../dist/kernel/eval/longMemEval.js';
 import type { ModelOutput, ModelPort, ModelRequest } from '../dist/contracts/ports/model/model.js';
 
@@ -35,7 +37,7 @@ const importDist = async (relativePath: string) => {
     return await import(url.href);
   } catch (error) {
     throw new Error(
-      `无法加载 dist/${relativePath}（${error.code ?? error.message}）。先执行 npm run build。`,
+      `无法加载 dist/${relativePath}（${ThrownError.codeOrMessageOf(error)}）。先执行 npm run build。`,
     );
   }
 };
@@ -290,14 +292,8 @@ interface EvalInjectArgs {
   pool: 'default' | 'discriminating';
 }
 
-/** 已解析模型规格的消费侧视图（密钥不在其中）。 */
-interface ResolvedModelSpec {
-  kind: 'mock' | 'real';
-  provider: string;
-  adapter?: string;
-  model: string;
-  baseUrl?: string;
-}
+/** 已解析模型规格的消费侧视图（真实档；密钥不在其中）。 */
+type ResolvedModelSpec = RealModelSpec;
 
 /** 机读回执（attestkern-eval-inject/v1）。 */
 interface EvalInjectReceipt {
@@ -467,9 +463,9 @@ class EvalInjectCli {
         generatedAt: new Date().toISOString(),
         runMode: spec.kind,
         provider: spec.provider,
-        adapter: spec.adapter ?? 'deterministic',
+        adapter: spec.kind === 'real' ? spec.adapter : 'deterministic',
         model: spec.model,
-        baseUrl: spec.baseUrl ?? null,
+        baseUrl: spec.kind === 'real' ? spec.baseUrl : null,
         pool: args.pool,
         cases: bundles.reduce((sum, bundle) => sum + bundle.cases.length, 0),
         budget: { maxSnippets: args.maxSnippets, maxTokens: args.maxTokens },

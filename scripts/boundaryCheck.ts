@@ -24,7 +24,7 @@ import { SourceGraph } from './lib/sourceGraph.ts';
 import { OfflineVerifierBoundary } from './lib/offlineVerifierBoundary.ts';
 
 /** 去掉块注释与行注释，避免文档示例里的 `from '...'` 误报。 */
-const stripComments = (text) =>
+const stripComments = (text: string): string =>
   text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
 /** 副作用出口白名单条目。 */
@@ -52,7 +52,7 @@ const effectAllowlist = JSON.parse(readFileSync(EFFECT_ALLOWLIST, 'utf8')) as Ef
  * @param file 相对仓库根路径（正斜杠）。
  * @returns 允许时为 true。
  */
-const effectSiteAllowed = (file) =>
+const effectSiteAllowed = (file: string): boolean =>
   effectAllowlist.prefixes.some((entry) => file.startsWith(entry.path)) ||
   effectAllowlist.files.some((entry) => entry.path === file);
 

@@ -20,16 +20,82 @@ import type { MemoryFact } from '../../src/contracts/ports/memory/longTermMemory
 
 /** 内核类带参数属性（Node 剥类型跑不了），按仓内惯例动态加载 dist 产物。 */
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const importDist = async (relativePath: string) => {
+const importDist = async <T>(relativePath: string): Promise<T> => {
   const base = REPO_ROOT.replace(/\\/g, '/');
   const url = new URL(`file:///${base}/dist/${relativePath}`);
   try {
-    return await import(url.href);
+    return (await import(url.href)) as T;
   } catch (error) {
     const code = (error as { code?: string }).code;
     throw new Error(`无法加载 dist/${relativePath}（${code ?? String(error)}）。先执行 npm run build。`);
   }
 };
+
+/** dist `FileLongTermMemory` 的最小调用面（写入 / 计数 / 召回）。 */
+interface FileLongTermMemorySurface {
+  /** 已装载事实数。 */
+  readonly count: number;
+  /** 写入一条事实。 */
+  remember(fact: MemoryFact): void;
+  /** 按查询召回 top-k。 */
+  recall(query: string, topK: number): readonly MemoryFact[];
+}
+
+/** 召回结果的评分视图（`LongMemEval.score` 只读文本与信任标注）。 */
+interface LongMemRecallFact {
+  /** 事实文本。 */
+  readonly text: string;
+  /** 信任标注。 */
+  readonly trust?: string;
+}
+
+/** 单条用例（`LongMemEvalCase` 的最小同形面）。 */
+interface LongMemCase {
+  /** 用例 id。 */
+  readonly id: string;
+  /** 问题。 */
+  readonly question: string;
+  /** 期望答案。 */
+  readonly answer: string;
+  /** 事实池。 */
+  readonly facts: readonly unknown[];
+}
+
+/** 单条用例评分结果。 */
+interface LongMemCaseResult {
+  /** 用例 id。 */
+  readonly id: string;
+  /** 是否命中。 */
+  readonly hit: boolean;
+  /** 命中名次（未命中为 null）。 */
+  readonly rank: number | null;
+  /** 召回文本。 */
+  readonly retrieved: readonly string[];
+}
+
+/** 评分报告（`LongMemEvalReport` 的最小同形面）。 */
+interface LongMemReport {
+  /** 用例数。 */
+  readonly cases: number;
+  /** 命中数。 */
+  readonly hits: number;
+  /** recall@k。 */
+  readonly recallAtK: number;
+  /** MRR。 */
+  readonly mrr: number;
+  /** 逐用例结果。 */
+  readonly results: readonly LongMemCaseResult[];
+}
+
+/** dist `LongMemEval` 的最小调用面（脚本只用 pull 式评分）。 */
+interface LongMemEvalSurface {
+  /** 评一组 case。 */
+  score(
+    cases: readonly LongMemCase[],
+    recall: (query: string, k: number) => readonly LongMemRecallFact[] | Promise<readonly LongMemRecallFact[]>,
+    k: number,
+  ): Promise<LongMemReport>;
+}
 
 /** 用例池：会话 1 注入的事实与（会话 2 提出的）问题。答案文本必须逐字出现在事实里。 */
 const CASES: readonly { readonly id: string; readonly fact: string; readonly question: string; readonly answer: string }[] = [
@@ -72,8 +138,12 @@ class LongMemRun {
       console.error('[longmem] --k 需要正整数');
       return 2;
     }
-    const { FileLongTermMemory } = await importDist('kernel/adapters/memory/fileLongTermMemory.js');
-    const { LongMemEval } = await importDist('kernel/eval/longMemEval.js');
+    const { FileLongTermMemory } = await importDist<{
+      readonly FileLongTermMemory: new (storePath: string) => FileLongTermMemorySurface;
+    }>('kernel/adapters/memory/fileLongTermMemory.js');
+    const { LongMemEval } = await importDist<{ readonly LongMemEval: LongMemEvalSurface }>(
+      'kernel/eval/longMemEval.js',
+    );
     const root = mkdtempSync(join(tmpdir(), 'attestkern-longmem-'));
     try {
       const storePath = join(root, 'ltm.jsonl');
@@ -98,7 +168,7 @@ class LongMemRun {
         console.error(`[longmem] 跨会话装载缺失：期望 ${String(CASES.length)} 条，实读 ${String(session2.count)} 条`);
         return 1;
       }
-      const recall = (query: string, topK: number) =>
+      const recall = (query: string, topK: number): readonly LongMemRecallFact[] =>
         session2.recall(query, topK).map((fact) => ({ text: fact.text, trust: fact.trust }));
       const report = await LongMemEval.score(LongMemRun.cases(), recall, k);
       if (json) {

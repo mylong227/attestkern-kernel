@@ -19,6 +19,50 @@ const FUNCTION_EXPRESSION_RULE = 'function 表达式';
 /** 内核源码里禁止的 stdout 直写。 */
 const CONSOLE_LOG_RULE = 'console.log';
 
+/** 启用的扫描规则（缺省：禁 function 声明/表达式、不查 console.log）。 */
+export interface StyleScanRules {
+  /** 是否禁函数声明/函数表达式。 */
+  readonly functionDeclaration?: boolean;
+  /** 是否禁 `console.log(`。 */
+  readonly consoleLog?: boolean;
+}
+
+/** 一条风格违规（文本级：行号 + 规则 + 片段）。 */
+export interface StyleViolation {
+  /** 1 起算的行号。 */
+  readonly line: number;
+  /** 规则名。 */
+  readonly rule: string;
+  /** 命中的源码片段（已 trim）。 */
+  readonly snippet: string;
+}
+
+/** 一条风格违规（文件级）。 */
+export interface StyleFileViolation extends StyleViolation {
+  /** 相对项目根的 POSIX 路径。 */
+  readonly file: string;
+}
+
+/** 扫描面文件数统计。 */
+export interface StyleScanSummary {
+  /** src 文件数。 */
+  readonly src: number;
+  /** scripts 文件数。 */
+  readonly scripts: number;
+  /** tests 文件数。 */
+  readonly tests: number;
+  /** examples 文件数。 */
+  readonly examples: number;
+}
+
+/** 全仓扫描结果。 */
+export interface StyleScanResult {
+  /** 违规列表。 */
+  readonly violations: StyleFileViolation[];
+  /** 扫描面统计。 */
+  readonly scanned: StyleScanSummary;
+}
+
 export class StyleCheck {
   /** 纯静态类：禁止实例化。 */
   constructor() {
@@ -28,34 +72,36 @@ export class StyleCheck {
   /**
    * 去掉注释但保持行号（块注释/行注释的每个非换行字符变成空格；字符串内容保留）。
    *
-   * @param {string} text 源码文本。
-   * @returns {string} 等长（换行位置不变）的无注释文本。
+   * @param text 源码文本。
+   * @returns 等长（换行位置不变）的无注释文本。
    */
-  static stripComments(text) {
+  public static stripComments(text: string): string {
     return CommentStripper.strip(text);
   }
 
   /**
    * 扫描一段文本。
    *
-   * @param {string} text 源码文本。
-   * @param {object} [rules] 启用的规则。
-   * @param {boolean} [rules.functionDeclaration=true] 是否禁函数声明/函数表达式。
-   * @param {boolean} [rules.consoleLog=false] 是否禁 `console.log(`。
-   * @param {import("typescript").ScriptKind} [scriptKind] TypeScript 的 ScriptKind；省略时按 TS 解析。
-   * @returns {{line: number, rule: string, snippet: string}[]} 违规列表（按源码顺序）。
+   * @param text 源码文本。
+   * @param rules 启用的规则。
+   * @param scriptKind TypeScript 的 ScriptKind；省略时按 TS 解析。
+   * @returns 违规列表（按源码顺序）。
    */
-  static scanText(text: string, rules: { functionDeclaration?: boolean; consoleLog?: boolean } = {}, scriptKind = ts.ScriptKind.TS) {
+  public static scanText(
+    text: string,
+    rules: StyleScanRules = {},
+    scriptKind: ts.ScriptKind = ts.ScriptKind.TS,
+  ): StyleViolation[] {
     const wantFunction = rules.functionDeclaration ?? true;
     const wantConsoleLog = rules.consoleLog ?? false;
     const source = ts.createSourceFile('inline.ts', text, ts.ScriptTarget.Latest, true, scriptKind);
     const lines = text.split('\n');
-    const violations = [];
-    const report = (node, rule) => {
+    const violations: StyleViolation[] = [];
+    const report = (node: ts.Node, rule: string): void => {
       const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
       violations.push({ line, rule, snippet: (lines[line - 1] ?? '').trim() });
     };
-    const visit = (node) => {
+    const visit = (node: ts.Node): void => {
       if (wantFunction) {
         if (ts.isFunctionDeclaration(node)) report(node, FUNCTION_DECLARATION_RULE);
         else if (ts.isFunctionExpression(node)) report(node, FUNCTION_EXPRESSION_RULE);
@@ -70,13 +116,14 @@ export class StyleCheck {
   /**
    * 判断节点是否是 `console.log(...)` 调用（属性访问或字符串下标两种写法）。
    *
-   * @param {import('typescript').Node} node 待判定节点。
-   * @returns {boolean} 是 `console.log` 调用返回 true。
+   * @param node 待判定节点。
+   * @returns 是 `console.log` 调用返回 true。
    */
-  static isConsoleLogCall(node) {
+  public static isConsoleLogCall(node: ts.Node): boolean {
     if (!ts.isCallExpression(node)) return false;
     const callee = node.expression;
-    const isConsole = (expression) => ts.isIdentifier(expression) && expression.text === 'console';
+    const isConsole = (expression: ts.Expression): boolean =>
+      ts.isIdentifier(expression) && expression.text === 'console';
     if (ts.isPropertyAccessExpression(callee)) {
       return callee.name.text === 'log' && isConsole(callee.expression);
     }
@@ -95,13 +142,17 @@ export class StyleCheck {
   /**
    * 扫描一组文件。
    *
-   * @param {readonly string[]} files 文件绝对路径。
-   * @param {string} projectRoot 项目根（用于相对路径）。
-   * @param {object} rules 启用的规则（同 `scanText`）。
-   * @returns {{file: string, line: number, rule: string, snippet: string}[]} 违规列表。
+   * @param files 文件绝对路径。
+   * @param projectRoot 项目根（用于相对路径）。
+   * @param rules 启用的规则（同 `scanText`）。
+   * @returns 违规列表。
    */
-  static scanFiles(files, projectRoot, rules) {
-    const violations = [];
+  public static scanFiles(
+    files: readonly string[],
+    projectRoot: string,
+    rules: StyleScanRules,
+  ): StyleFileViolation[] {
+    const violations: StyleFileViolation[] = [];
     for (const file of files) {
       const scriptKind = file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
       const text = readFileSync(file, 'utf8');
@@ -115,11 +166,10 @@ export class StyleCheck {
   /**
    * 全仓扫描。
    *
-   * @param {string} root 项目根。
-   * @returns {{violations: {file: string, line: number, rule: string, snippet: string}[],
-   *   scanned: {src: number, scripts: number, tests: number, examples: number}}} 扫描结果。
+   * @param root 项目根。
+   * @returns 扫描结果。
    */
-  static scan(root) {
+  public static scan(root: string): StyleScanResult {
     const projectRoot = resolve(root);
     // `src` 也收 `.mjs`：`pluginWorkerMain.mjs` 是不可信插件的执行宿主，此前不在任何门禁的扫描范围。
     const srcFiles = SourceGraph.walkSources(join(projectRoot, 'src'), {
@@ -167,13 +217,13 @@ export class StyleCheck {
   /**
    * CLI 入口。
    *
-   * @param {readonly string[]} argv 参数（第一个非 `--` 参数为根）。
-   * @returns {number} 退出码（0 绿 / 1 红）。
+   * @param argv 参数（第一个非 `--` 参数为根）。
+   * @returns 退出码（0 绿 / 1 红）。
    */
-  static run(argv) {
+  public static run(argv: readonly string[]): number {
     const positional = argv.find((argument) => !argument.startsWith('--'));
     const root = resolve(positional ?? '.');
-    let result;
+    let result: StyleScanResult;
     try {
       result = StyleCheck.scan(root);
     } catch (error) {
@@ -205,9 +255,9 @@ export class StyleCheck {
   /**
    * 判断本模块是否被 `node scripts/styleCheck.ts` 直接执行。
    *
-   * @returns {boolean} 直接执行返回 true；被 import 返回 false。
+   * @returns 直接执行返回 true；被 import 返回 false。
    */
-  static isMain() {
+  public static isMain(): boolean {
     if (process.argv[1] === undefined) return false;
     return resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
   }

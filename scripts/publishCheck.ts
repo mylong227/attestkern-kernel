@@ -10,7 +10,52 @@ import { fileURLToPath } from 'node:url';
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org';
 
 /** 最小可注入的 fetch 形状（测试用）。 */
-/** @typedef {(url: string, init?: {headers?: Record<string, string>}) => Promise<{status: number, json: () => Promise<unknown>}>} FetchLike */
+type FetchLike = (
+  url: string,
+  init?: { headers?: Record<string, string> },
+) => Promise<{ status: number; json: () => Promise<unknown> }>;
+
+/** dist-tags 条目（字符串或 `{tag, version}` 对象）。 */
+type DistTagEntry = string | { tag?: string; version?: string } | undefined;
+
+/** drift 棘轮执行结果。 */
+interface DriftOutcome {
+  /** 是否绿。 */
+  readonly ok: boolean;
+  /** 输出（失败时的可行动原因来源）。 */
+  readonly output: string;
+}
+
+/** 发布前置条件结论。 */
+interface PublishVerdict {
+  /** 是否全部就绪。 */
+  readonly ok: boolean;
+  /** 问题列表。 */
+  readonly problems: string[];
+  /** 事实快照（`--json` 原样输出）。 */
+  readonly facts: {
+    /** 包名。 */
+    readonly name: string;
+    /** 包版本。 */
+    readonly version: string;
+    /** 声明的发布 tag。 */
+    readonly declaredTag: string;
+    /** registry 身份（未认证为 null）。 */
+    readonly whoami: string | null;
+    /** registry 上该版本（未发布为 null）。 */
+    readonly published: string | null;
+    /** dist-tags 全表（不可达为 null）。 */
+    readonly distTags: Record<string, string | { tag?: string; version?: string }> | null;
+    /** HEAD 提交（非 git 为 null）。 */
+    readonly head: string | null;
+    /** tag 指向的提交（缺 tag 为 null）。 */
+    readonly tagCommit: string | null;
+    /** HEAD 主题（不可读为 null）。 */
+    readonly headSubject: string | null;
+    /** drift 棘轮结论（跳过为 null）。 */
+    readonly driftOk: boolean | null;
+  };
+}
 
 export class PublishCheck {
   /** 纯静态类：禁止实例化。 */
@@ -31,7 +76,7 @@ export class PublishCheck {
   static async evaluate(
     root: string,
     options: Partial<{ registry: string; auth: { registry: string; token: string | null }; fetchImpl: typeof fetch; git: (args: readonly string[]) => string; drift: () => { ok: boolean; output: string } }> = {},
-  ) {
+  ): Promise<PublishVerdict> {
     const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
     const problems = [];
     const publishConfig = pkg.publishConfig ?? {};
@@ -207,7 +252,7 @@ export class PublishCheck {
   }
 
   /** 默认 drift 棘轮执行器（`node scripts/convergenceCheck.ts`，退出码 0 为绿）。 */
-  static runDrift(root) {
+  static runDrift(root: string): DriftOutcome {
     try {
       const output = execFileSync('node', [join(root, 'scripts', 'convergenceCheck.ts')], {
         encoding: 'utf8',
@@ -216,16 +261,28 @@ export class PublishCheck {
       });
       return { ok: true, output };
     } catch (error) {
-      const withIO = /** @type {{stdout?: string, stderr?: string, message?: string}} */ (error);
-      const output = withIO.stdout !== undefined || withIO.stderr !== undefined
-        ? `${String(withIO.stdout ?? '')}\n${String(withIO.stderr ?? '')}`
-        : String(error);
-      return { ok: false, output };
+      return { ok: false, output: PublishCheck.ioOutputOf(error) };
     }
   }
 
+  /**
+   * execFileSync 失败对象的输出提取（`stdout`/`stderr` 可能只给一个；非对象抛出值按 String 兜底）。
+   *
+   * @param error `catch` 捕获的未知抛出值。
+   * @returns 可读输出文本。
+   */
+  private static ioOutputOf(error: unknown): string {
+    if (typeof error !== 'object' || error === null) return String(error);
+    const stdout = 'stdout' in error ? error.stdout : undefined;
+    const stderr = 'stderr' in error ? error.stderr : undefined;
+    if (stdout !== undefined || stderr !== undefined) {
+      return `${String(stdout ?? '')}\n${String(stderr ?? '')}`;
+    }
+    return String(error);
+  }
+
   /** 从 drift 输出提取第一行可行动问题（超预算项或失败摘要，≤200 字符）。 */
-  static firstProblemOf(output) {
+  static firstProblemOf(output: string): string {
     const lines = output.split('\n').map((line) => line.trim()).filter((line) => line !== '');
     const hit = lines.find((line) => line.startsWith('「') && line.includes('超预算'))
       ?? lines.find((line) => line.includes('[drift:check]'))
@@ -239,7 +296,7 @@ export class PublishCheck {
    * @param {readonly string[]} args git 参数。
    * @returns {string} stdout。
    */
-  static runGit(root, args) {
+  static runGit(root: string, args: readonly string[]): string {
     return execFileSync('git', ['-C', root, ...args], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -274,7 +331,7 @@ export class PublishCheck {
    * @param {string | {tag?: string, version?: string} | undefined} entry dist-tags 的单个条目。
    * @returns {string | null} 版本字符串；无法识别时为 null。
    */
-  static taggedVersionOf(entry) {
+  static taggedVersionOf(entry: DistTagEntry): string | null {
     if (typeof entry === 'string') return entry;
     if (typeof entry === 'object' && entry !== null && typeof entry.version === 'string') return entry.version;
     return null;
@@ -285,9 +342,9 @@ export class PublishCheck {
    * @param {unknown} error 异常。
    * @returns {string} 原因。
    */
-  static messageOf(error) {
-    if (typeof error === 'object' && error !== null) {
-      const message = String((/** @type {{ message?: string }} */ (error)).message ?? '');
+  static messageOf(error: unknown): string {
+    if (typeof error === 'object' && error !== null && 'message' in error) {
+      const message = String(error.message ?? '');
       if (message !== '') return message.split('\n')[0].trim();
     }
     return String(error);
@@ -298,9 +355,9 @@ export class PublishCheck {
    * @param {readonly string[]} argv 参数（不含 node 与脚本路径）。
    * @returns {Promise<number>} 退出码（0 通过 / 2 未就绪 / 1 其它）。
    */
-  static async main(argv) {
+  static async main(argv: readonly string[]): Promise<number> {
     const json = argv.includes('--json');
-    let result;
+    let result: PublishVerdict;
     try {
       result = await PublishCheck.evaluate(process.cwd());
     } catch (error) {

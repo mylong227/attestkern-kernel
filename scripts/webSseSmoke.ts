@@ -10,6 +10,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Agent, fetch, type RequestInit, type Response } from 'undici';
 import { WebDemoHost } from '../examples/web/hostServer.mjs';
+import { ThrownError } from './lib/thrownError.ts';
 import type { HostListenInfo } from "./webSseSmoke/hostListenInfo.ts";
 import type { WorkbenchConfig } from "./webSseSmoke/workbenchConfig.ts";
 import type { TaskCreated } from "./webSseSmoke/taskCreated.ts";
@@ -99,7 +100,9 @@ class WebSseSmoke {
       });
 
       const pending = await this.waitForState(config, created.sessionId, (state) => state.pendingAsk !== undefined);
-      const question = pending.pendingAsk.questions[0];
+      const pendingAsk = pending.pendingAsk;
+      if (pendingAsk === undefined) throw new Error('state 投影缺少 pendingAsk（waitForState 谓词失配）');
+      const question = pendingAsk.questions[0];
       WebSseSmoke.assert(question?.id === 'env', 'pendingAsk 未包含预期问题 env');
       await this.postJson(
         new URL(
@@ -166,7 +169,7 @@ class WebSseSmoke {
   /** 在时限内重试回环连接错误和 5xx。 */
   private async request(url: string | URL, init?: RequestInit, label: string = 'request'): Promise<Response> {
     const signal = init?.signal ?? AbortSignal.timeout(5_000);
-    let lastError;
+    let lastError: unknown;
     for (let attempt = 0; attempt < 100; attempt += 1) {
       if (signal.aborted) throw new Error(`${label} 超时或已取消`, { cause: lastError });
       try {
@@ -179,10 +182,14 @@ class WebSseSmoke {
       }
       await sleep(50);
     }
-    const cause = lastError?.cause;
+    const cause = lastError instanceof Error ? lastError.cause : undefined;
+    const causeText =
+      cause === undefined
+        ? ''
+        : String(ThrownError.codeOf(cause) ?? ThrownError.messageOf(cause) ?? cause);
     throw new Error(
       `${label} 连接失败（重试 100 次）：${lastError instanceof Error ? lastError.message : String(lastError)}` +
-        `${cause === undefined ? '' : ` / cause=${String(cause.code ?? cause.message ?? cause)}`}`,
+        `${cause === undefined ? '' : ` / cause=${causeText}`}`,
     );
   }
 

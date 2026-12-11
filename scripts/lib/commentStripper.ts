@@ -24,12 +24,12 @@ export class CommentStripper {
   /**
    * 剥掉注释，保留全部其它字符与换行位置。
    *
-   * @param {string} text 源码文本。
-   * @returns {string} 等长文本：注释字符变成空格，换行原样保留。
+   * @param text 源码文本。
+   * @returns 等长文本：注释字符变成空格，换行原样保留。
    */
-  static strip(text) {
+  static strip(text: string): string {
     const output = text.split('');
-    const blank = (index) => {
+    const blank = (index: number): void => {
       if (index < output.length && output[index] !== '\n' && output[index] !== '\r') {
         output[index] = ' ';
       }
@@ -63,7 +63,7 @@ export class CommentStripper {
       'yield',
       'await',
     ]);
-    const isWordChar = (character) => /[A-Za-z0-9_$]/.test(character);
+    const isWordChar = (character: string): boolean => /[A-Za-z0-9_$]/.test(character);
     const canStartRegex = () =>
       previousSignificant === '' ||
       '([{,;:=!&|?+-*%~^<>'.includes(previousSignificant) ||

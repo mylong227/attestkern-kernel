@@ -44,6 +44,20 @@ export interface SourceWalkOptions {
   skipDirectories?: string[];
 }
 
+/** 归一后的遍历设置（`walkSources` 把可选参数折叠成必有字段后传给 `collect`）。 */
+export interface SourceWalkSettings {
+  /** 收集的扩展名。 */
+  readonly extensions: readonly string[];
+  /** 是否跳过 .d.ts。 */
+  readonly skipDeclarationFiles: boolean;
+  /** 是否按路径排序输出。 */
+  readonly sorted: boolean;
+  /** 是否跳过点目录。 */
+  readonly skipDotDirectories: boolean;
+  /** 跳过的目录名集合。 */
+  readonly skipDirectories: ReadonlySet<string>;
+}
+
 export class SourceGraph {
   /** 纯静态类：禁止实例化。 */
   constructor() {
@@ -63,14 +77,14 @@ export class SourceGraph {
    * @returns {string[]} 文件绝对路径（按遍历顺序）。
    */
   static walkSources(root: string, options: SourceWalkOptions = {}): string[] {
-    const settings = {
+    const settings: SourceWalkSettings = {
       extensions: options.extensions ?? ['.ts'],
       skipDeclarationFiles: options.skipDeclarationFiles ?? true,
       sorted: options.sorted ?? false,
       skipDotDirectories: options.skipDotDirectories ?? false,
       skipDirectories: new Set(options.skipDirectories ?? []),
     };
-    const out = [];
+    const out: string[] = [];
     SourceGraph.collect(resolve(root), settings, out);
     return out;
   }
@@ -102,7 +116,7 @@ export class SourceGraph {
    */
   static resolveSpecifier(fromFile: string, spec: string, knownFiles?: ReadonlySet<string>): string | undefined {
     const resolved = resolve(dirname(fromFile), spec);
-    const candidates = [];
+    const candidates: string[] = [];
     if (resolved.endsWith('.js')) candidates.push(resolved.slice(0, -3) + '.ts');
     candidates.push(resolved + '.ts', resolved, join(resolved, 'index.ts'));
     if (knownFiles === undefined) {
@@ -114,13 +128,12 @@ export class SourceGraph {
   /**
    * 递归收集的内部步骤。
    *
-   * @param {string} dir 当前目录（绝对路径）。
-   * @param {{extensions: readonly string[], skipDeclarationFiles: boolean, sorted: boolean,
-   *   skipDotDirectories: boolean, skipDirectories: ReadonlySet<string>}} settings 归一后的选项。
-   * @param {string[]} out 收集结果（原地追加）。
-   * @returns {void}
+   * @param dir 当前目录（绝对路径）。
+   * @param settings 归一后的选项。
+   * @param out 收集结果（原地追加）。
+   * @returns 无。
    */
-  static collect(dir, settings, out) {
+  static collect(dir: string, settings: SourceWalkSettings, out: string[]): void {
     const entries = readdirSync(dir, { withFileTypes: true });
     if (settings.sorted) entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {

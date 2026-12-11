@@ -1,15 +1,21 @@
 /**
  * 漂移预算门禁（`npm run drift:check`）：每个指标一个预算（`defaults/convergence-budget.json`），
- * 实测 > 预算即红；`--update` 只能下调（上调须 `--force` 并写理由）。指标全部从仓库事实实测。
- * 用法：`node scripts/convergenceCheck.ts [--update [--force]]`。
+ * 实测 > 预算即红；`--update` 只能下调（上调须 `--update --force --reason "<理由>"`）。指标全部从仓库事实实测。
+ * 用法：`node scripts/convergenceCheck.ts [--update [--force --reason "<text>"]]`。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { SourceTextTestScanner } from './lib/sourceTextTestScanner.ts';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CommentStripper } from './lib/commentStripper.ts';
 import { SourceGraph } from './lib/sourceGraph.ts';
 import { ReachabilityAudit } from './reachability.ts';
+import { SourceFileCache } from './lib/sourceFileCache.ts';
+import { ProcessEnvSiteScanner } from './lib/processEnvSiteScanner.ts';
+import { RuntimeConfigReadScanner } from './lib/runtimeConfigReadScanner.ts';
+import { BareThrowScanner } from './lib/bareThrowScanner.ts';
+import { VerifyGates } from './lib/verifyGates.ts';
+import type { SourceFile } from 'typescript';
 import type { DriftMetric } from "./convergenceCheck/driftMetric.ts";
 import type { BudgetEntry } from "./convergenceCheck/budgetEntry.ts";
 import type { BudgetFile } from "./convergenceCheck/budgetFile.ts";
@@ -19,6 +25,10 @@ import type { SourceTexts } from "./convergenceCheck/sourceTexts.ts";
 export class ConvergenceCheck {
   /** 预算文件（相对仓库根；唯一事实源）。 */
   public static readonly BUDGET_PATH = 'defaults/convergence-budget.json';
+
+  /** 唯一允许直读 `process.env` 的文件（与 boundary 规则 8 同口径，不计入 envSites）。 */
+  /** `--force` 上调必须携带理由的参数名。 */
+  private static readonly REASON_FLAG = '--reason';
 
   /** 指标表（数据 + 组合子；顺序即输出顺序）。 */
   private static readonly METRICS: readonly DriftMetric[] = [
@@ -56,13 +66,13 @@ export class ConvergenceCheck {
       id: 'config.envSites',
       label: 'process.env 直读',
       unit: '处',
-      measure: (root) => ConvergenceCheck.srcMatchesOf(root, /process\.env/g, true),
+      measure: (root) => ConvergenceCheck.envSitesOf(root),
     },
     {
       id: 'config.bareReads',
       label: 'runtime.config 直读（未走分区）',
       unit: '处',
-      measure: (root) => ConvergenceCheck.srcMatchesOf(root, /\.runtime\.config\.[A-Za-z0-9_]+/g, true),
+      measure: (root) => ConvergenceCheck.bareReadsOf(root),
     },
     {
       id: 'config.fields',
@@ -88,7 +98,7 @@ export class ConvergenceCheck {
       id: 'errors.bareThrows',
       label: '裸 throw new Error（未带机读码）',
       unit: '处',
-      measure: (root) => ConvergenceCheck.srcMatchesOf(root, /throw new Error\(/g, true),
+      measure: (root) => ConvergenceCheck.bareThrowsOf(root),
     },
     {
       id: 'errors.unknownSites',
@@ -118,8 +128,7 @@ export class ConvergenceCheck {
       id: 'verify.gates',
       label: 'verify 串联门禁',
       unit: '道',
-      measure: (root) =>
-        (ConvergenceCheck.packageOf(root).scripts?.verify?.match(/npm run /g) ?? []).length,
+      measure: (root) => ConvergenceCheck.verifyGatesOf(root),
     },
     {
       id: 'verify.checks',
@@ -233,47 +242,65 @@ export class ConvergenceCheck {
     });
   }
   /**
-   * 构造下一版预算：只降不升；`--force` 才允许上调。
+   * 构造下一版预算：只降不升；`--force` 才允许上调，且必须携带 `--reason`。
+   *
+   * note 只写口径/理由（`理由：<text>`），不再把「--force 上调 old→new」编年史追加进去；
+   * 历史保留在 git。无 force 时 note 原样保留，同样不追加叙事。
    *
    * @param rows 实测行。
    * @param current 现有预算（可为空）。
    * @param force 是否允许上调。
-   * @returns 新预算与新问题列表（上调被拒时问题非空）。
+   * @param reason `--force` 的必要理由（force 为 true 时不可为空）。
+   * @returns 新预算与新问题列表（上调被拒 / 缺理由时问题非空）。
    */
   public static nextBudgetOf(
     rows: readonly DriftRow[],
     current: BudgetFile | undefined,
     force: boolean,
+    reason?: string,
   ): { budget: BudgetFile; problems: string[] } {
     const metrics: Record<string, BudgetEntry> = {};
     const problems: string[] = [];
+    const today = new Date().toISOString().slice(0, 10);
+    const normalizedReason = (reason ?? '').trim().replace(/\s+/gu, ' ');
+    if (force && normalizedReason === '') {
+      return {
+        budget: { version: 1, updatedAt: today, metrics: {} },
+        problems: [
+          '--update --force 必须带 --reason "<理由>"（简要说明为何旧预算不可达；历史留在 git）',
+        ],
+      };
+    }
     if (current === undefined && !force) {
       return {
-        budget: { version: 1, updatedAt: new Date().toISOString().slice(0, 10), metrics: {} },
-        problems: ['预算文件缺失：drift:update 拒绝从零自举（确需初始化请显式 --force 并在提交说明写理由）'],
+        budget: { version: 1, updatedAt: today, metrics: {} },
+        problems: [
+          '预算文件缺失：drift:update 拒绝从零自举（确需初始化请显式 --update --force --reason "<理由>"）',
+        ],
       };
     }
     for (const row of rows) {
       const previous = current?.metrics[row.id];
       if (previous !== undefined && row.actual > previous.max && !force) {
         problems.push(
-          `「${row.id}」上调被拒绝：${String(previous.max)} → ${String(row.actual)}（确需上调请显式 --force 并在提交说明写理由）`,
+          `「${row.id}」上调被拒绝：${String(previous.max)} → ${String(row.actual)}（确需上调请显式 --force --reason "<理由>"）`,
         );
         metrics[row.id] = previous;
         continue;
       }
       const max =
         previous === undefined || force ? row.actual : Math.min(previous.max, row.actual);
-      const raised =
-        previous !== undefined && force && row.actual > previous.max
-          ? `；${new Date().toISOString().slice(0, 10)} --force 上调 ${String(previous.max)}→${String(row.actual)}`
-          : '';
-      metrics[row.id] = { max, note: `${previous?.note ?? ''}${raised}` };
+      const needsReason =
+        force && (previous === undefined || row.actual > previous.max);
+      metrics[row.id] = {
+        max,
+        note: needsReason ? `理由：${normalizedReason}` : (previous?.note ?? ''),
+      };
     }
     return {
       budget: {
         version: 1,
-        updatedAt: new Date().toISOString().slice(0, 10),
+        updatedAt: today,
         metrics,
       },
       problems,
@@ -321,16 +348,58 @@ export class ConvergenceCheck {
     );
   }
   /**
+   * 解析 CLI 参数：位置参数是仓库根；`--reason <text>` / `--reason=<text>` 的值不得被当成根。
+   *
+   * @param argv 参数（不含 node 与脚本路径）。
+   * @returns 归一后的选项。
+   */
+  private static optionsOf(argv: readonly string[]): {
+    readonly root: string;
+    readonly update: boolean;
+    readonly force: boolean;
+    readonly reason: string | undefined;
+  } {
+    let positional: string | undefined;
+    let reason: string | undefined;
+    for (let index = 0; index < argv.length; index += 1) {
+      const argument = argv[index] ?? '';
+      if (argument === ConvergenceCheck.REASON_FLAG) {
+        const value = argv[index + 1];
+        if (value !== undefined && !value.startsWith('--')) {
+          reason = value;
+          index += 1;
+        }
+        continue;
+      }
+      if (argument.startsWith(`${ConvergenceCheck.REASON_FLAG}=`)) {
+        reason = argument.slice(ConvergenceCheck.REASON_FLAG.length + 1);
+        continue;
+      }
+      if (argument.startsWith('--')) continue;
+      if (positional === undefined) positional = argument;
+    }
+    return {
+      root: resolve(positional ?? '.'),
+      update: argv.includes('--update'),
+      force: argv.includes('--force'),
+      reason,
+    };
+  }
+  /**
    * CLI 入口。
    *
-   * @param argv 参数（不含 node 与脚本路径；`--update` / `--force` / 可选根目录）。
+   * @param argv 参数（不含 node 与脚本路径；`--update` / `--force` / `--reason <text>` / 可选根目录）。
    * @returns 退出码（0 绿 / 1 红）。
    */
   public static run(argv: readonly string[]): number {
-    const positional = argv.find((argument) => !argument.startsWith('--'));
-    const root = resolve(positional ?? '.');
-    const update = argv.includes('--update');
-    const force = argv.includes('--force');
+    const options = ConvergenceCheck.optionsOf(argv);
+    const { root, update, force, reason } = options;
+    if (update && force && (reason === undefined || reason.trim() === '')) {
+      console.error(
+        '[drift:check] 失败 —— --update --force 必须带 --reason "<理由>"（说明为何旧预算不可达）；拒绝写盘',
+      );
+      return 1;
+    }
     let current: BudgetFile | undefined;
     try {
       current = ConvergenceCheck.loadBudget(root);
@@ -347,9 +416,9 @@ export class ConvergenceCheck {
       return 1;
     }
     if (update) {
-      const next = ConvergenceCheck.nextBudgetOf(rows, current, force);
+      const next = ConvergenceCheck.nextBudgetOf(rows, current, force, reason);
       if (next.problems.length > 0) {
-        console.error('[drift:check] 预算上调被拒绝：');
+        console.error('[drift:check] 预算未更新：');
         for (const problem of next.problems) console.error(`  - ${problem}`);
         console.error(ConvergenceCheck.render(rows));
         return 1;
@@ -459,26 +528,71 @@ export class ConvergenceCheck {
     const policy = readFileSync(join(root, 'src/kernel/core/turn/turnPolicy.ts'), 'utf8');
     return total + (policy.match(/public readonly /g) ?? []).length;
   }
-  /** verify 的递归叶子检查数：沿 `npm run <script>` 展开，防止把新检查藏进嵌套脚本。 */
-  private static verifyChecksOf(root: string): number {
-    const scripts = ConvergenceCheck.packageOf(root).scripts ?? {};
-    const visited = new Set<string>();
-    const visit = (name: string): void => {
-      if (visited.has(name)) return;
-      const body = scripts[name];
-      if (body === undefined) return;
-      const refs = [...body.matchAll(/npm run ([A-Za-z0-9:_-]+)/g)].map((match) => match[1] ?? '');
-      if (refs.length === 0) {
-        visited.add(name);
-        return;
+  /**
+   * 对每个源文件做一次 AST 计数（共享 parse 缓存；可排除唯一允许的 env 入口）。
+   *
+   * @param root 仓库根。
+   * @param count 单文件计数（各扫描器提供）。
+   * @param excludedPath 需要排除的仓库相对路径（`/` 分隔）。
+   * @returns 计数总和。
+   */
+  private static astSitesOf(
+    root: string,
+    count: (source: SourceFile) => number,
+    excludedPath?: string,
+  ): number {
+    let total = 0;
+    const projectRoot = resolve(root);
+    for (const [file, text] of ConvergenceCheck.srcTextsOf(root).texts) {
+      if (excludedPath !== undefined) {
+        const relativePath = relative(projectRoot, file).split('\\').join('/');
+        if (relativePath === excludedPath) continue;
       }
-      for (const ref of refs) visit(ref);
-    };
-    visit('verify');
-    return visited.size;
+      total += count(SourceFileCache.parse(file, text, false));
+    }
+    return total;
+  }
+  /**
+   * `process.env` 直读点（AST；注释/字符串里的提及不算）。
+   *
+   * 计**全部**直读点（含 `kernelEnv.ts` 这个唯一合法入口）：合法入口应恰好贡献 1。
+   *
+   * @param root 仓库根。
+   * @returns 直读点数量。
+   */
+  public static envSitesOf(root: string): number {
+    // 计**全部**直读点（含 kernelEnv.ts 这个唯一合法入口）：指标语义是「直读点总数」，
+    // 合法入口应恰好贡献 1；排除它会得到 0，反而掩盖了「入口还在不在」。
+    return ConvergenceCheck.astSitesOf(root, (source) => ProcessEnvSiteScanner.count(source));
+  }
+  /**
+   * 以标识符 `runtime` 为根的 `runtime.config.*` 直读点（AST）。
+   *
+   * @param root 仓库根。
+   * @returns 直读点数量。
+   */
+  public static bareReadsOf(root: string): number {
+    return ConvergenceCheck.astSitesOf(root, (source) => RuntimeConfigReadScanner.count(source));
+  }
+  /**
+   * 裸 `throw new Error(...)` 数量（AST；换行书写同样计入）。
+   *
+   * @param root 仓库根。
+   * @returns 抛出点数量。
+   */
+  public static bareThrowsOf(root: string): number {
+    return ConvergenceCheck.astSitesOf(root, (source) => BareThrowScanner.count(source));
+  }
+  /** verify 串联门禁数（含 `npm run` / `node <file>` / `npx` / `npm exec` 直连）。 */
+  public static verifyGatesOf(root: string): number {
+    return VerifyGates.gateCountOf(ConvergenceCheck.packageOf(root).scripts?.verify ?? '');
+  }
+  /** verify 的递归叶子检查数：沿 `npm run <script>` 与直连命令展开，防止把新检查藏进嵌套脚本。 */
+  public static verifyChecksOf(root: string): number {
+    return VerifyGates.checksOf(ConvergenceCheck.packageOf(root).scripts ?? {});
   }
   /** 读源码文本作断言的测试文件数（反硬编码 / lint 冒充测试的体量）。 */
-  private static sourceTextTestsOf(root: string): number {
+  public static sourceTextTestsOf(root: string): number {
     return SourceTextTestScanner.count(root);
   }
   /** 活文档字节数（docs 和 README，统一按 LF 计）。 */

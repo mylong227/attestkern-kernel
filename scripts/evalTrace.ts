@@ -17,17 +17,164 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ThrownError } from './lib/thrownError.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** 动态加载 dist 产物（先 npm run build）。 */
-const importDist = async (relativePath) => {
+/** 轨迹匹配档位。 */
+type TraceMatchMode = 'strict' | 'unordered' | 'subset' | 'superset';
+
+/** 参数比对档位。 */
+type TraceArgsMatchMode = 'ignore' | 'exact';
+
+/** 事件日志行（JSONL 每行一个 SessionEvent；脚本只按 fold 需要的字段使用）。 */
+interface TraceEvent {
+  /** 事件 id。 */
+  readonly id: string;
+  /** 事件类型。 */
+  readonly type: string;
+  /** 会话 id。 */
+  readonly sessionId: string;
+  /** 时间戳。 */
+  readonly timestamp: string;
+  /** 单调序号。 */
+  readonly seq: number;
+  /** 事件载荷。 */
+  readonly payload: Record<string, unknown>;
+}
+
+/** fold 出的 run 层轨迹。 */
+interface Trajectory {
+  /** 会话 id。 */
+  readonly sessionId: string | undefined;
+  /** 有序工具调用投影。 */
+  readonly calls: readonly unknown[];
+}
+
+/** 单条检查结论。 */
+interface TrajectoryFinding {
+  /** 检查项标识。 */
+  readonly key: string;
+  /** 1 = 通过；0 = 违规。 */
+  readonly score: number;
+  /** 人读说明。 */
+  readonly comment: string;
+}
+
+/** 轨迹评测结论。 */
+interface TrajectoryVerdict {
+  /** 逐项结论。 */
+  readonly findings: readonly TrajectoryFinding[];
+  /** 全部启用项通过为 true。 */
+  readonly passed: boolean;
+  /** 工具调用总数。 */
+  readonly calls: number;
+}
+
+/** 规则四件套选项。 */
+interface TrajectoryRulesOptions {
+  /** 步数上界。 */
+  readonly maxSteps?: number;
+  /** 工具白名单。 */
+  readonly toolWhitelist?: readonly string[];
+  /** 调用指纹循环阈值。 */
+  readonly loopRepeatThreshold?: number;
+  /** 错误率上界。 */
+  readonly maxErrorRate?: number;
+}
+
+/** 参考轨迹匹配选项。 */
+interface TraceMatchOptions {
+  /** 匹配档位。 */
+  readonly mode: TraceMatchMode;
+  /** 参数比对档位。 */
+  readonly argsMatch: TraceArgsMatchMode;
+}
+
+/** dist `kernel/eval/trajectoryScorer.js` 的最小调用面。 */
+interface TrajectoryScorerModule {
+  /** 事件流 fold 成轨迹。 */
+  readonly TraceFold: { fold(events: readonly TraceEvent[]): Trajectory };
+  /** 规则四件套。 */
+  readonly TrajectoryRules: {
+    apply(trajectory: Trajectory, options: TrajectoryRulesOptions): TrajectoryVerdict;
+  };
+  /** 参考轨迹匹配。 */
+  readonly TraceMatch: {
+    evaluate(trajectory: Trajectory, expected: unknown, options: TraceMatchOptions): TrajectoryFinding;
+  };
+}
+
+/** CLI 选项。 */
+interface EvalTraceArgs {
+  /** 显示帮助。 */
+  readonly help: boolean;
+  /** 事件日志路径。 */
+  readonly logPath: string | undefined;
+  /** 使用内嵌样例。 */
+  readonly demo: boolean;
+  /** 步数上界。 */
+  readonly maxSteps: number;
+  /** 循环阈值。 */
+  readonly loopThreshold: number;
+  /** 错误率上界。 */
+  readonly maxErrorRate: number;
+  /** 工具白名单。 */
+  readonly whitelist: string[] | undefined;
+  /** 显式接受空轨迹。 */
+  readonly allowEmpty: boolean;
+  /** 参考轨迹路径。 */
+  readonly expectedPath: string | undefined;
+  /** 匹配档位。 */
+  readonly matchMode: TraceMatchMode;
+  /** 参数比对档位。 */
+  readonly argsMatch: TraceArgsMatchMode;
+  /** JSON 落盘路径。 */
+  readonly outPath: string | undefined;
+}
+
+/** 机读回执（attestkern-eval-trace/v1）。 */
+interface EvalTraceReceipt {
+  /** schema 版本。 */
+  readonly schema: string;
+  /** 元信息。 */
+  readonly meta: {
+    /** 生成时间。 */
+    readonly generatedAt: string;
+    /** 事件来源（demo / 日志路径）。 */
+    readonly source: string | undefined;
+    /** 会话 id。 */
+    readonly sessionId: string | null;
+    /** 生效规则。 */
+    readonly rules: {
+      /** 步数上界。 */
+      readonly maxSteps: number;
+      /** 循环阈值。 */
+      readonly loopThreshold: number;
+      /** 错误率上界。 */
+      readonly maxErrorRate: number;
+      /** 工具白名单。 */
+      readonly whitelist: readonly string[] | null;
+      /** 参考轨迹。 */
+      readonly expected: string | null;
+      /** 匹配档位。 */
+      readonly matchMode: string | null;
+    };
+  };
+  /** 结论。 */
+  readonly verdict: TrajectoryVerdict;
+  /** 工具调用投影。 */
+  readonly calls: readonly unknown[];
+}
+
+/** 动态加载 dist 产物（先 npm run build），调用点按最小结构面收窄。 */
+const importDist = async <T>(relativePath: string): Promise<T> => {
   const url = new URL(`file:///${REPO_ROOT.replace(/\\/g, '/')}/dist/${relativePath}`);
   try {
-    return await import(url.href);
+    return (await import(url.href)) as T;
   } catch (error) {
     throw new Error(
-      `无法加载 dist/${relativePath}（${error.code ?? error.message}）。先执行 npm run build。`,
+      `无法加载 dist/${relativePath}（${ThrownError.codeOrMessageOf(error)}）。先执行 npm run build。`,
     );
   }
 };
@@ -38,18 +185,18 @@ class EvalTraceCli {
   }
 
   /** 枚举校验（fail-closed，review-r15 P3-5：bogus 值不再静默按兜底档跑）。 */
-  static matchModeOf(raw) {
+  static matchModeOf(raw: unknown): TraceMatchMode {
     if (raw === undefined || raw === 'strict' || raw === 'unordered' || raw === 'subset' || raw === 'superset') return raw ?? 'strict';
     throw new Error(`--match-mode 只接受 strict | unordered | subset | superset，读到「${String(raw)}」`);
   }
 
-  static argsMatchOf(raw) {
+  static argsMatchOf(raw: unknown): TraceArgsMatchMode {
     if (raw === undefined || raw === 'ignore' || raw === 'exact') return raw ?? 'ignore';
     throw new Error(`--args-match 只接受 ignore | exact，读到「${String(raw)}」`);
   }
 
-  static parseArgs(argv) {
-    const values = new Map();
+  static parseArgs(argv: readonly string[]): EvalTraceArgs {
+    const values = new Map<string, string>();
     for (let i = 0; i < argv.length; i += 1) {
       const argument = argv[i];
       if (!argument.startsWith('--')) continue;
@@ -66,7 +213,7 @@ class EvalTraceCli {
         values.set(key, 'true');
       }
     }
-    const numberOr = (key, fallback) => {
+    const numberOr = (key: string, fallback: number): number => {
       const raw = values.get(key);
       if (raw === undefined) return fallback;
       const parsed = Number(raw);
@@ -80,6 +227,9 @@ class EvalTraceCli {
     if (logPath === undefined && !demo) {
       throw new Error('需要 --log <events.jsonl> 或 --demo（内嵌样例）');
     }
+    const whitelistRaw = values.get('whitelist');
+    const expectedRaw = values.get('expected');
+    const outRaw = values.get('out');
     return {
       help: values.has('help'),
       logPath: logPath === undefined ? undefined : resolve(logPath),
@@ -88,21 +238,21 @@ class EvalTraceCli {
       loopThreshold: numberOr('loop-threshold', 3),
       maxErrorRate: numberOr('max-error-rate', 1),
       whitelist:
-        values.get('whitelist') === undefined
+        whitelistRaw === undefined
           ? undefined
-          : values.get('whitelist').split(',').map((name) => name.trim()).filter(Boolean),
+          : whitelistRaw.split(',').map((name) => name.trim()).filter(Boolean),
       allowEmpty: values.get('allow-empty') === 'true',
-      expectedPath: values.get('expected') === undefined ? undefined : resolve(values.get('expected')),
+      expectedPath: expectedRaw === undefined ? undefined : resolve(expectedRaw),
       matchMode: EvalTraceCli.matchModeOf(values.get('match-mode')),
       argsMatch: EvalTraceCli.argsMatchOf(values.get('args-match')),
-      outPath: values.get('out') === undefined ? undefined : resolve(values.get('out')),
+      outPath: outRaw === undefined ? undefined : resolve(outRaw),
     };
   }
 
   /** 内嵌 mock 事件流：一段含指纹循环的会话（web → shell×4 同参数 → 收尾），零文件依赖。 */
-  static demoEvents() {
-    const at = (seq) => new Date(1_700_000_000_000 + seq * 1_000).toISOString();
-    const event = (seq, type, payload) => ({
+  static demoEvents(): TraceEvent[] {
+    const at = (seq: number): string => new Date(1_700_000_000_000 + seq * 1_000).toISOString();
+    const event = (seq: number, type: string, payload: Record<string, unknown>): TraceEvent => ({
       id: `evt-demo-${String(seq)}`,
       type,
       sessionId: 'demo-trace',
@@ -126,23 +276,33 @@ class EvalTraceCli {
     ];
   }
 
-  static loadEvents(logPath) {
+  static loadEvents(logPath: string): TraceEvent[] {
     const text = readFileSync(logPath, 'utf8');
-    const events = [];
+    const events: TraceEvent[] = [];
     for (const [index, line] of text.split(/\r?\n/).entries()) {
       const trimmed = line.trim();
       if (trimmed === '') continue;
       try {
         events.push(JSON.parse(trimmed));
       } catch (error) {
-        console.warn(`[eval:trace] 第 ${String(index + 1)} 行非 JSON，跳过（${String(error.message).slice(0, 60)}）`);
+        console.warn(
+          `[eval:trace] 第 ${String(index + 1)} 行非 JSON，跳过（${String(ThrownError.messageOf(error) ?? error).slice(0, 60)}）`,
+        );
       }
     }
     return events;
   }
 
-  static async main(argv) {
-    let args;
+  /** 日志路径（`parseArgs` 已保证非 `--demo` 档必有值；这里收窄类型，缺失即 fail-closed）。 */
+  private static logPathOf(args: EvalTraceArgs): string {
+    if (args.logPath === undefined) {
+      throw new Error('需要 --log <events.jsonl>（非 --demo 档）');
+    }
+    return args.logPath;
+  }
+
+  static async main(argv: readonly string[]): Promise<number> {
+    let args: EvalTraceArgs;
     try {
       args = EvalTraceCli.parseArgs(argv);
       if (args.help) {
@@ -153,8 +313,10 @@ class EvalTraceCli {
       console.error(`[eval:trace] 参数错误：${error instanceof Error ? error.message : String(error)}`);
       return 2;
     }
-    const { TraceFold, TrajectoryRules, TraceMatch } = await importDist('kernel/eval/trajectoryScorer.js');
-    const events = args.demo === true ? EvalTraceCli.demoEvents() : EvalTraceCli.loadEvents(args.logPath);
+    const { TraceFold, TrajectoryRules, TraceMatch } =
+      await importDist<TrajectoryScorerModule>('kernel/eval/trajectoryScorer.js');
+    const events =
+      args.demo === true ? EvalTraceCli.demoEvents() : EvalTraceCli.loadEvents(EvalTraceCli.logPathOf(args));
     const trajectory = TraceFold.fold(events);
     // P2-7：空轨迹 fail-open 收口——--log 模式解析不出任何工具调用（空文件/全畸形行/
     // 路径错行）时评测无效，退出码 2（区别于「违规=1」）；--allow-empty 显式放行。
@@ -206,7 +368,7 @@ class EvalTraceCli {
     return finalVerdict.passed ? 0 : 1;
   }
 
-  static print(receipt) {
+  static print(receipt: EvalTraceReceipt): void {
     const { meta, verdict } = receipt;
     console.log(`确定性轨迹评测（M101；session=${String(meta.sessionId)}，calls=${String(verdict.calls)}）\n`);
     console.log('| 检查项 | 结论 | 说明 |');

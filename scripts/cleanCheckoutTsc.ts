@@ -70,20 +70,20 @@ const spawnEnv = () => {
  * @param {string} label 门禁标签（失败输出用）。
  * @returns {void} 非零退出即抛错（fail-closed）。
  */
-const runTsc = (args, cwd, label) => {
+const runTsc = (args: readonly string[], cwd: string, label: string): void => {
   const tscBin = join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
   execFileSync(process.execPath, [tscBin, ...args], { cwd, stdio: ['ignore', 'inherit', 'inherit'] });
 };
 
 /** Windows 目录联接（junction）创建；POSIX 走 symlink——Node 原生 API，无外部进程依赖。 */
-const linkNodeModules = (target) => {
+const linkNodeModules = (target: string): string => {
   const linkPath = join(tmpRoot, 'node_modules');
   symlinkSync(target, linkPath, 'junction');
   return linkPath;
 };
 
 const worktreePath = tmpRoot;
-let nodeModulesLink;
+let nodeModulesLink: string | undefined;
 let exitCode = 0;
 try {
   execFileSync(gitBin, ['worktree', 'add', '--detach', worktreePath, 'HEAD'], { cwd: repoRoot, stdio: 'ignore', env: spawnEnv() });
@@ -98,7 +98,7 @@ try {
     console.log('[clean:tsc] OK —— HEAD 干净检出编译全绿（主配置 + 测试配置）');
   }
 } catch (error) {
-  console.error(`[clean:tsc] 失败 —— ${error.stack ?? String(error)}`);
+  console.error(`[clean:tsc] 失败 —— ${error instanceof Error ? (error.stack ?? String(error)) : String(error)}`);
   exitCode = 1;
 } finally {
   // junction/链接先删（只删链接本身，不动目标），再强制移除 worktree。

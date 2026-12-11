@@ -29,6 +29,24 @@ const DOC = join(ROOT, 'docs', 'ARCHITECTURE.md');
 const START = '<!-- arch:report:start -->';
 const END = '<!-- arch:report:end -->';
 
+/** 分层归属（依赖图的层枚举）。 */
+type LayerName = 'entry' | 'contracts' | 'kernel' | 'protocols';
+
+/** 每层统计行（文件数 / 行数 / 层内边 / 跨层边）。 */
+interface LayerStat {
+  /** 文件数。 */
+  files: number;
+  /** 行数。 */
+  lines: number;
+  /** 层内边数。 */
+  internal: number;
+  /** 跨层边数。 */
+  outbound: number;
+}
+
+/** 分层顺序（报告行序与统计初始化共用）。 */
+const LAYERS: readonly LayerName[] = ['entry', 'contracts', 'kernel', 'protocols'];
+
 /**
  * 统一行尾再比较/写盘。
  *
@@ -36,7 +54,7 @@ const END = '<!-- arch:report:end -->';
  * `--update` 写入的 report 是 LF ⇒ 同一份快照在 Windows CI 上判「过期」、本地却绿。
  * 行尾不是快照语义的一部分，比较与写入都必须先归一。
  */
-const normalizeEol = (text) => text.replace(/\r\n/g, '\n');
+const normalizeEol = (text: string): string => text.replace(/\r\n/g, '\n');
 
 // `.mjs` 也收（2026-12-11 CR P1-4）：worker 入口是独立进程宿主，但它的依赖边与行数
 // 仍属仓库事实；漏扫会让「新增 .mjs 即可逃出依赖图」成为后门。
@@ -51,17 +69,17 @@ const byPath = new Set(files);
 const lineCount = new Map(files.map((file) => [file, readFileSync(file, 'utf8').split('\n').length]));
 
 /** 去掉注释与 `import type` / `export type`（类型依赖不进入运行时图）。 */
-const runtimeSource = (text) => {
+const runtimeSource = (text: string): string => {
   return text
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '')
     .replace(/^\s*(?:import|export)\s+type\b[^;]*;?/gm, '');
 }
 
-const edges = new Map();
+const edges = new Map<string, Set<string>>();
 for (const file of files) {
   const text = runtimeSource(readFileSync(file, 'utf8'));
-  const targets = new Set();
+  const targets = new Set<string>();
   for (const spec of SourceGraph.importSpecifiers(text)) {
     if (!spec.startsWith('.')) continue;
     const resolved = SourceGraph.resolveSpecifier(file, spec, byPath);
@@ -71,7 +89,7 @@ for (const file of files) {
 }
 
 /** 层归属。 */
-const layerOf = (file) => {
+const layerOf = (file: string): LayerName => {
   const rel = relative(ROOT, file).replace(/\\/g, '/');
   if (rel.startsWith('src/contracts/')) return 'contracts';
   if (rel.startsWith('src/protocols/')) return 'protocols';
@@ -80,7 +98,7 @@ const layerOf = (file) => {
 }
 
 /** 跨层边是否合法（返回违规原因或 undefined）。 */
-const violationOf = (from, to) => {
+const violationOf = (from: string, to: string): string | undefined => {
   const fromLayer = layerOf(from);
   const toLayer = layerOf(to);
   if (fromLayer === 'entry' || fromLayer === toLayer) return undefined;
@@ -103,12 +121,24 @@ const violationOf = (from, to) => {
 
 // Tarjan SCC（运行时图）
 let index = 0;
-const stack = [];
-const onStack = new Set();
-const indices = new Map();
-const lows = new Map();
-const cycles = [];
-const strongConnect = (node) => {
+const stack: string[] = [];
+const onStack = new Set<string>();
+const indices = new Map<string, number>();
+const lows = new Map<string, number>();
+const cycles: string[][] = [];
+/** 读取已写入的 Tarjan 索引（未写入即图遍历回归，fail-closed）。 */
+const indexOf = (node: string): number => {
+  const value = indices.get(node);
+  if (value === undefined) throw new Error(`Tarjan index 未初始化：${node}`);
+  return value;
+};
+/** 读取已写入的 Tarjan low-link（未写入即图遍历回归，fail-closed）。 */
+const lowOf = (node: string): number => {
+  const value = lows.get(node);
+  if (value === undefined) throw new Error(`Tarjan low 未初始化：${node}`);
+  return value;
+};
+const strongConnect = (node: string): void => {
   indices.set(node, index);
   lows.set(node, index);
   index += 1;
@@ -117,25 +147,26 @@ const strongConnect = (node) => {
   for (const next of edges.get(node) ?? []) {
     if (!indices.has(next)) {
       strongConnect(next);
-      lows.set(node, Math.min(lows.get(node), lows.get(next)));
+      lows.set(node, Math.min(lowOf(node), lowOf(next)));
     } else if (onStack.has(next)) {
-      lows.set(node, Math.min(lows.get(node), indices.get(next)));
+      lows.set(node, Math.min(lowOf(node), indexOf(next)));
     }
   }
   if (lows.get(node) === indices.get(node)) {
-    const component = [];
-    let current;
+    const component: string[] = [];
+    let current: string | undefined;
     do {
       current = stack.pop();
+      if (current === undefined) throw new Error('Tarjan 栈下溢');
       onStack.delete(current);
       component.push(current);
     } while (current !== node);
     if (component.length > 1) cycles.push(component);
   }
-}
+};
 for (const file of files) if (!indices.has(file)) strongConnect(file);
 
-const violations = [];
+const violations: string[] = [];
 for (const [from, targets] of edges) {
   for (const to of targets) {
     const violation = violationOf(from, to);
@@ -147,15 +178,15 @@ for (const [from, targets] of edges) {
   }
 }
 
-const layerStats = new Map(
-  ['entry', 'contracts', 'kernel', 'protocols'].map((layer) => [
-    layer,
-    { files: 0, lines: 0, internal: 0, outbound: 0 },
-  ]),
-);
-const topFanIn = new Map(files.map((file) => [file, 0]));
+const layerStats: Record<LayerName, LayerStat> = {
+  entry: { files: 0, lines: 0, internal: 0, outbound: 0 },
+  contracts: { files: 0, lines: 0, internal: 0, outbound: 0 },
+  kernel: { files: 0, lines: 0, internal: 0, outbound: 0 },
+  protocols: { files: 0, lines: 0, internal: 0, outbound: 0 },
+};
+const topFanIn = new Map<string, number>(files.map((file) => [file, 0]));
 for (const file of files) {
-  const stat = layerStats.get(layerOf(file));
+  const stat = layerStats[layerOf(file)];
   stat.files += 1;
   stat.lines += lineCount.get(file) ?? 0;
 }
@@ -163,8 +194,8 @@ for (const [from, targets] of edges) {
   const fromLayer = layerOf(from);
   for (const to of targets) {
     topFanIn.set(to, (topFanIn.get(to) ?? 0) + 1);
-    if (fromLayer === layerOf(to)) layerStats.get(fromLayer).internal += 1;
-    else layerStats.get(fromLayer).outbound += 1;
+    if (fromLayer === layerOf(to)) layerStats[fromLayer].internal += 1;
+    else layerStats[fromLayer].outbound += 1;
   }
 }
 
@@ -186,8 +217,8 @@ const report = [
   '',
   '| 层 | 文件 | 行 | 层内边 | 跨层边 |',
   '| -- | ---- | -- | ----- | ------ |',
-  ...['entry', 'contracts', 'kernel', 'protocols'].map((layer) => {
-    const stat = layerStats.get(layer);
+  ...LAYERS.map((layer) => {
+    const stat = layerStats[layer];
     return `| ${layer} | ${String(stat.files)} | ${stat.lines.toLocaleString('en-US')} | ${String(stat.internal)} | ${String(stat.outbound)} |`;
   }),
   '',

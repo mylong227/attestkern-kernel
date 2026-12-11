@@ -31,6 +31,112 @@ const CRITERIA = ['coverage', 'redundancy', 'order'];
 /** 表格列宽（固定宽度，回执与终端输出可逐行对照）。 */
 const COLUMNS = { fixture: 26, kind: 6, metric: 11, result: 10 };
 
+/** `DecompositionBench.score` 的判定明细最小面。 */
+interface DecompositionDetails {
+  /** 是否满足全部判据。 */
+  readonly ok: boolean;
+  /** 问题列表。 */
+  readonly issues: readonly unknown[];
+  /** 覆盖到的规格键。 */
+  readonly coveredKeys: readonly unknown[];
+  /** 缺失的规格键。 */
+  readonly missingKeys: readonly unknown[];
+  /** 多余的步骤 id。 */
+  readonly excessStepIds: readonly unknown[];
+  /** 顺序违规边。 */
+  readonly orderViolationEdges: readonly unknown[];
+  /** 未满足的依赖边。 */
+  readonly unmetEdges: readonly unknown[];
+}
+
+/** `DecompositionBench.score` 的判定结果最小面。 */
+interface DecompositionVerdict {
+  /** 综合分。 */
+  readonly score: number;
+  /** 覆盖率。 */
+  readonly coverage: number;
+  /** 冗余度。 */
+  readonly redundancy: number;
+  /** 顺序违规数。 */
+  readonly orderViolations: number;
+  /** 明细。 */
+  readonly details: DecompositionDetails;
+}
+
+/** 评分器类的最小调用面。 */
+interface DecompositionBenchSurface {
+  /** 给一份计划打分。 */
+  score(plan: unknown, spec: unknown): DecompositionVerdict;
+}
+
+/** 一份计划夹具（元数据 + 计划体）。 */
+interface DecompositionFixture {
+  /** 夹具绝对路径。 */
+  readonly file: string;
+  /** 夹具 id。 */
+  readonly id: string;
+  /** 好/坏计划。 */
+  readonly kind: 'good' | 'bad';
+  /** 坏计划声明必须命中的判据。 */
+  readonly criteria: readonly string[];
+  /** 计划体。 */
+  readonly plan: unknown;
+}
+
+/** 表格一行（evaluate 的输出，同时是回执明细）。 */
+interface DecompositionRow {
+  /** 夹具 id。 */
+  readonly fixture: string;
+  /** 相对仓根的夹具路径。 */
+  readonly file: string;
+  /** 好/坏计划。 */
+  readonly kind: 'good' | 'bad';
+  /** 声明判据。 */
+  readonly criteria: readonly string[];
+  /** 实际命中的判据。 */
+  readonly criteriaHit: readonly string[];
+  /** 评分器判定 ok。 */
+  readonly ok: boolean;
+  /** 覆盖率。 */
+  readonly coverage: number;
+  /** 冗余度。 */
+  readonly redundancy: number;
+  /** 顺序违规数。 */
+  readonly orderViolations: number;
+  /** 综合分。 */
+  readonly score: number;
+  /** 是否满足全部判据。 */
+  readonly matched: boolean;
+  /** 评分明细（`ok` 已在行级单列，不重复落盘）。 */
+  readonly details: Omit<DecompositionDetails, 'ok'>;
+}
+
+/** 表格单元格（已格式化文本）。 */
+interface DecompositionCells {
+  /** 夹具列。 */
+  readonly fixture: string;
+  /** 类型列。 */
+  readonly kind: string;
+  /** 覆盖列。 */
+  readonly coverage: string;
+  /** 冗余列。 */
+  readonly redundancy: string;
+  /** 顺序列。 */
+  readonly orderViolations: string;
+  /** 分数列。 */
+  readonly score: string;
+  /** 结果列。 */
+  readonly result: string;
+}
+
+/** CLI 选项。 */
+interface DecompositionOptions {
+  /** JSON 落盘路径。 */
+  readonly outPath: string | undefined;
+  /** 外部计划文件（只评这一份）。 */
+  readonly planPath: string | undefined;
+}
+
 /** 入口 CLI（纯静态类）。 */
 class DecompositionBenchCli {
   /** 纯静态类：禁止实例化。 */
@@ -41,13 +147,13 @@ class DecompositionBenchCli {
   /**
    * 解析 CLI（未知参数即失败，避免拼错参数被静默忽略）。
    *
-   * @param {readonly string[]} argv 参数（不含 node 与脚本路径）。
-   * @returns {{outPath: string | undefined, planPath: string | undefined}} 选项。
+   * @param argv 参数（不含 node 与脚本路径）。
+   * @returns 选项。
    */
-  static parseArgs(argv) {
-    let outPath;
+  static parseArgs(argv: readonly string[]): DecompositionOptions {
+    let outPath: string | undefined;
     /** 外部计划文件（可选）：给了就只评这一份，不跑夹具。 */
-    let planPath;
+    let planPath: string | undefined;
     for (let index = 0; index < argv.length; index += 1) {
       const token = argv[index];
       if (token === '--plan') {
@@ -82,9 +188,9 @@ class DecompositionBenchCli {
   /**
    * 加载 `DecompositionBench`：优先 dist，缺失时回退到 TS 源码。
    *
-   * @returns {Promise<{score: (plan: unknown, spec: unknown) => object}>} 评分器类。
+   * @returns 评分器类。
    */
-  static async loadBench() {
+  static async loadBench(): Promise<DecompositionBenchSurface> {
     const distPath = join(REPO_ROOT, 'dist', 'kernel', 'eval', 'decompositionBench.js');
     const sourcePath = join(REPO_ROOT, 'src', 'kernel', 'eval', 'decompositionBench.ts');
     const target = existsSync(distPath) ? distPath : sourcePath;
@@ -106,65 +212,84 @@ class DecompositionBenchCli {
   /**
    * 读取一份 JSON。
    *
-   * @param {string} file 绝对路径。
-   * @returns {object} 解析结果。
+   * @param file 绝对路径。
+   * @returns 解析结果（形状由各调用点自行收窄）。
    */
-  static loadJson(file) {
+  static loadJson<T>(file: string): T {
     return JSON.parse(readFileSync(file, 'utf8'));
   }
 
   /**
    * 加载规格与全部计划夹具（按文件名排序，顺序确定）。
    *
-   * @returns {{spec: object, fixtures: object[]}} 规格与夹具。
+   * @returns 规格与夹具。
    */
-  static loadFixtures() {
+  static loadFixtures(): { readonly spec: unknown; readonly fixtures: readonly DecompositionFixture[] } {
     const files = readdirSync(FIXTURE_DIR)
       .filter((name) => name.endsWith('.json') && name !== 'spec.json')
       .sort();
     if (files.length === 0) throw new Error(`夹具目录为空：${FIXTURE_DIR}`);
     const fixtures = files.map((name) => DecompositionBenchCli.fixtureOf(join(FIXTURE_DIR, name)));
-    return { spec: DecompositionBenchCli.loadJson(SPEC_FILE), fixtures };
+    return { spec: DecompositionBenchCli.loadJson<unknown>(SPEC_FILE), fixtures };
   }
 
   /**
    * 读取并校验一份夹具的元数据（id/kind/criteria/plan）。
    *
-   * @param {string} file 夹具绝对路径。
-   * @returns {{file: string, id: string, kind: string, criteria: string[], plan: unknown}} 夹具。
+   * @param file 夹具绝对路径。
+   * @returns 夹具。
    */
-  static fixtureOf(file) {
-    const raw = DecompositionBenchCli.loadJson(file);
-    if (typeof raw.id !== 'string' || raw.id.length === 0) {
+  static fixtureOf(file: string): DecompositionFixture {
+    const raw = DecompositionBenchCli.loadJson<Record<string, unknown>>(file);
+    const id = raw.id;
+    if (typeof id !== 'string' || id.length === 0) {
       throw new Error(`${file} 缺少字符串 id`);
     }
-    if (raw.kind !== 'good' && raw.kind !== 'bad') {
+    const kind = raw.kind;
+    if (kind !== 'good' && kind !== 'bad') {
       throw new Error(`${file} 的 kind 必须是 good/bad`);
     }
-    const criteria = raw.kind === 'bad' ? raw.criteria : [];
-    if (raw.kind === 'bad' && (!Array.isArray(criteria) || criteria.length === 0)) {
+    const criteria = kind === 'bad' ? DecompositionBenchCli.criteriaOf(file, raw.criteria) : [];
+    return { file, id, kind, criteria, plan: raw.plan };
+  }
+
+  /**
+   * 校验坏计划声明的判据（未知判据 fail-closed）。
+   *
+   * @param file 夹具绝对路径（仅用于错误定位）。
+   * @param raw 夹具里的 criteria 字段（不可信）。
+   * @returns 判据列表。
+   */
+  private static criteriaOf(file: string, raw: unknown): string[] {
+    if (!Array.isArray(raw) || raw.length === 0) {
       throw new Error(`${file} 是坏计划，必须声明 criteria`);
     }
-    for (const criterion of criteria) {
-      if (!CRITERIA.includes(criterion)) {
-        throw new Error(`${file} 的判据未知：${criterion}`);
+    const criteria: string[] = [];
+    for (const criterion of raw) {
+      if (typeof criterion !== 'string' || !CRITERIA.includes(criterion)) {
+        throw new Error(`${file} 的判据未知：${String(criterion)}`);
       }
+      criteria.push(criterion);
     }
-    return { file, id: raw.id, kind: raw.kind, criteria, plan: raw.plan };
+    return criteria;
   }
 
   /**
    * 单份夹具判定。
    *
-   * @param {object} bench 评分器类。
-   * @param {unknown} spec 规格。
-   * @param {object} fixture 夹具。
-   * @returns {object} 表格行 + 回执明细。
+   * @param bench 评分器类。
+   * @param spec 规格。
+   * @param fixture 夹具。
+   * @returns 表格行 + 回执明细。
    */
-  static evaluate(bench, spec, fixture) {
+  static evaluate(
+    bench: DecompositionBenchSurface,
+    spec: unknown,
+    fixture: DecompositionFixture,
+  ): DecompositionRow {
     const verdict = bench.score(fixture.plan, spec);
     const { details } = verdict;
-    const hit = new Set();
+    const hit = new Set<string>();
     if (details.missingKeys.length > 0) hit.add('coverage');
     if (details.excessStepIds.length > 0) hit.add('redundancy');
     if (verdict.orderViolations > 0) hit.add('order');
@@ -204,11 +329,11 @@ class DecompositionBenchCli {
   /**
    * 打印固定宽度表格。
    *
-   * @param {readonly object[]} rows 判定行。
-   * @returns {void}
+   * @param rows 判定行。
+   * @returns 无。
    */
-  static printTable(rows) {
-    const line = (cells) =>
+  static printTable(rows: readonly DecompositionRow[]): void {
+    const line = (cells: DecompositionCells): string =>
       [
         cells.fixture.padEnd(COLUMNS.fixture),
         cells.kind.padEnd(COLUMNS.kind),
@@ -258,15 +383,15 @@ class DecompositionBenchCli {
   /**
    * 跑全部夹具。
    *
-   * @param {readonly string[]} argv 参数。
-   * @returns {Promise<number>} 退出码（0 = 全部符合预期）。
+   * @param argv 参数。
+   * @returns 退出码（0 = 全部符合预期）。
    */
-  static async main(argv) {
+  static async main(argv: readonly string[]): Promise<number> {
     const options = DecompositionBenchCli.parseArgs(argv);
     const bench = await DecompositionBenchCli.loadBench();
     if (options.planPath !== undefined) {
-      const plan = DecompositionBenchCli.loadJson(options.planPath);
-      const spec = DecompositionBenchCli.loadJson(SPEC_FILE);
+      const plan = DecompositionBenchCli.loadJson<unknown>(options.planPath);
+      const spec = DecompositionBenchCli.loadJson<unknown>(SPEC_FILE);
       const verdict = bench.score(plan, spec);
       console.log(JSON.stringify({ schema: RECEIPT_SCHEMA, plan: options.planPath, verdict }, null, 2));
       return verdict.details.ok ? 0 : 2;

@@ -90,9 +90,22 @@ class LongTasksCompare {
     throw new Error(`${file} 不是 ${LongTasksCompare.SCHEMA} receipt（schema=${String(schema)}）`);
   }
 
+  /**
+   * 回执的任务表。
+   *
+   * 缺失即形状回归：原实现在此处会 TypeError（由 `main` 捕获后退出 1）；这里显式 fail-closed，
+   * 保持「坏回执不许被当成空任务集放行」的口径。
+   *
+   * @param receipt 回执。
+   * @returns 任务表。
+   */
+  private static tasksOf(receipt: LongTaskReceipt): NonNullable<LongTaskReceipt['tasks']> {
+    if (receipt.tasks === undefined) throw new Error('receipt 缺少 tasks 表（形状回归）');
+    return receipt.tasks;
+  }
+
   /** 按 model 分桶（同模型多份 receipt 合并运行数；任务数 = 去重并集）。 */
-  public static bucket(items: readonly { readonly file: string; readonly receipt: LongTaskReceipt }[]) {
-    const byModel = new Map<string, { provider: string; receipts: LongTaskReceipt[] }>();
+  public static bucket(items: readonly { readonly file: string; readonly receipt: LongTaskReceipt }[]) {    const byModel = new Map<string, { provider: string; receipts: LongTaskReceipt[] }>();
     for (const { file, receipt } of items) {
       const key = `${receipt.meta.provider}/${receipt.meta.model}`;
       const bucket = byModel.get(key) ?? { provider: receipt.meta.provider, receipts: [] };
@@ -103,7 +116,7 @@ class LongTasksCompare {
       const runs = bucket.receipts.reduce((sum, receipt) => sum + receipt.aggregate.runs, 0);
       const successes = bucket.receipts.reduce((sum, receipt) => sum + receipt.aggregate.successes, 0);
       const tokens = bucket.receipts.reduce((sum, receipt) => sum + receipt.aggregate.tokens, 0);
-      const taskIds = new Set(bucket.receipts.flatMap((receipt) => receipt.tasks.map((task) => task.id)));
+      const taskIds = new Set(bucket.receipts.flatMap((receipt) => LongTasksCompare.tasksOf(receipt).map((task) => task.id)));
       return {
         model,
         tasks: taskIds.size,
@@ -150,7 +163,7 @@ class LongTasksCompare {
       console.log(`| ${row.model} | ${String(row.tasks)} | ${String(row.runs)} | ${row.passAt1.toFixed(3)} | ${String(row.tokens)} | ${row.cacheHit} | ${breakdown} |`);
     }
     // 单次 collect 复用（原实现二次读盘）；任务集差异告警（合并呈现的元数据保真）。
-    const taskSets = items.map((item) => item.receipt.tasks.map((task) => task.id).sort().join(','));
+    const taskSets = items.map((item) => LongTasksCompare.tasksOf(item.receipt).map((task) => task.id).sort().join(','));
     if (new Set(taskSets).size > 1) {
       console.error('[long-tasks-compare] 警告：各 receipt 的任务集不一致，tasks 计数为去重并集');
     }
