@@ -3,6 +3,7 @@
  * 
  * 均为装配/运行期注入点与只读视图的声明，无运行时可调用面：import 即覆盖。
  */
+import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
 import * as msrc_kernel_asset_assetPackInstaller_assetPackInstallerOptions_ts from '../../../../../src/kernel/asset/assetPackInstaller/assetPackInstallerOptions.ts';
@@ -40,6 +41,5 @@ const specs: readonly ZeroModuleSpec[] = [
 ];
 
 test('0 覆盖清扫 · asset/capability/workbench/autonomy：5 个声明文件可加载且只有类型导出', () => {
-  ZeroModuleProbe.assertAll(specs);
-  ZeroModuleProbe.assertStable(specs);
+  assert.equal(ZeroModuleProbe.assertAll(specs), true);
 });

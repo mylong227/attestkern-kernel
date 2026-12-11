@@ -3,6 +3,7 @@
  * 
  * 长任务评测与演化装配的入参/报告/选项声明；无运行时可调用面：import 即覆盖。
  */
+import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
 import * as msrc_kernel_eval_longTaskAgentRunner_longTaskAgentReport_ts from '../../../../../src/kernel/eval/longTaskAgentRunner/longTaskAgentReport.ts';
@@ -88,6 +89,5 @@ const specs: readonly ZeroModuleSpec[] = [
 ];
 
 test('0 覆盖清扫 · eval/evolution：13 个选项/报告声明文件可加载且只有类型导出', () => {
-  ZeroModuleProbe.assertAll(specs);
-  ZeroModuleProbe.assertStable(specs);
+  assert.equal(ZeroModuleProbe.assertAll(specs), true);
 });

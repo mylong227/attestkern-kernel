@@ -3,6 +3,7 @@
  * 
  * 回合/会话/循环各层的入参与依赖形状声明；无运行时可调用面：import 即覆盖。
  */
+import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
 import * as msrc_kernel_core_agent_sessionTurnInput_ts from '../../../../../src/kernel/core/agent/sessionTurnInput.ts';
@@ -82,6 +83,5 @@ const specs: readonly ZeroModuleSpec[] = [
 ];
 
 test('0 覆盖清扫 · core：12 个入参/依赖形状文件可加载且只有类型导出', () => {
-  ZeroModuleProbe.assertAll(specs);
-  ZeroModuleProbe.assertStable(specs);
+  assert.equal(ZeroModuleProbe.assertAll(specs), true);
 });

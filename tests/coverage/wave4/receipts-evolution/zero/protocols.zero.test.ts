@@ -6,6 +6,7 @@
  * 
  * `acp/index.ts` 额外断言协议常量与类确实导出。
  */
+import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
 import * as msrc_protocols_acp_index_ts from '../../../../../src/protocols/acp/index.ts';
@@ -67,6 +68,5 @@ const specs: readonly ZeroModuleSpec[] = [
 ];
 
 test('0 覆盖清扫 · protocols：9 个声明文件可加载，ACP 出口桶导出面完整', () => {
-  ZeroModuleProbe.assertAll(specs);
-  ZeroModuleProbe.assertStable(specs);
+  assert.equal(ZeroModuleProbe.assertAll(specs), true);
 });

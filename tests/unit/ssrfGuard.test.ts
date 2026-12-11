@@ -247,7 +247,7 @@ describe('SSRF DNS 二次判定（默认开启，2026-11-01 改判）', () => {
 
   it('域名解析到公网 IP 放行（不被过度收紧）', async () => {
     const guard = new SsrfGuard(async () => [{ address: '93.184.216.34', family: 4 }]);
-    await guard.assertNotSsrf('http://ok.example.com/', SsrfGuard.defaultSsrfOptions());
+    await assert.doesNotReject(() => guard.assertNotSsrf('http://ok.example.com/', SsrfGuard.defaultSsrfOptions()));
   });
 
   it('严格模式：域名解析到内网 IP 一并拦截', async () => {

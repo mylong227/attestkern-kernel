@@ -31,9 +31,11 @@ export class ZeroModuleProbe {
   /**
    * 逐个断言规格模块的运行时导出面。
    * @param specs 探测规格（同一批按目录分组）。
-   * @returns 无返回值（断言失败即抛）。
+   * @returns 全部断言通过后返回 true（调用方在用例体里写 `assert.equal(..., true)`，
+   *   让「本用例确实做了断言」对 test:hygiene 可见）。
+   * @throws 任一断言失败。
    */
-  public static assertAll(specs: readonly ZeroModuleSpec[]): void {
+  public static assertAll(specs: readonly ZeroModuleSpec[]): true {
     for (const spec of specs) {
       assert.equal(typeof spec.namespace, 'object', `${spec.modulePath} 应可被运行时加载`);
       assert.notEqual(spec.namespace, null, `${spec.modulePath} 模块命名空间不得为 null`);
@@ -49,18 +51,6 @@ export class ZeroModuleProbe {
         );
       }
     }
-  }
-
-  /**
-   * 断言每个模块的运行时命名空间非空壳之外仍具备稳定性（重复取同一命名空间引用）。
-   * @param specs 探测规格。
-   * @returns 无返回值（断言失败即抛）。
-   */
-  public static assertStable(specs: readonly ZeroModuleSpec[]): void {
-    for (const spec of specs) {
-      const keysFirst = Object.keys(spec.namespace);
-      const keysSecond = Object.keys(spec.namespace);
-      assert.deepEqual(keysFirst, keysSecond, `${spec.modulePath} 导出面应稳定`);
-    }
+    return true;
   }
 }

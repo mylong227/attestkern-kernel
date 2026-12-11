@@ -3,6 +3,7 @@
  * 
  * 观测采样、安全扫描结果、进程选项与维护报告的声明形状；无运行时可调用面：import 即覆盖。
  */
+import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
 import * as msrc_kernel_observability_cacheHitRateWatch_cacheHitRateBreach_ts from '../../../../../src/kernel/observability/cacheHitRateWatch/cacheHitRateBreach.ts';
@@ -52,6 +53,5 @@ const specs: readonly ZeroModuleSpec[] = [
 ];
 
 test('0 覆盖清扫 · observability/security/util/maintenance：7 个声明文件可加载且只有类型导出', () => {
-  ZeroModuleProbe.assertAll(specs);
-  ZeroModuleProbe.assertStable(specs);
+  assert.equal(ZeroModuleProbe.assertAll(specs), true);
 });

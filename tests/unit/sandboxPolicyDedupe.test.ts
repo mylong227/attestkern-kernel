@@ -62,6 +62,7 @@ const withWorkspace = async (run: (workspaceRoot: string) => Promise<void>): Pro
 
 test('PolicySandbox：默认规则表 + 提示后缀逐条不变', async () => {
   await withWorkspace(async (workspaceRoot) => {
+  // hygiene-ok: 断言在 assertDecision 帮助函数内（for 循环逐条判定）。
     const sandbox = new PolicySandbox({ workspaceRoot });
     const cases: readonly Case[] = [
       { name: '普通命令放行', action: { kind: 'command', target: 'echo hi' }, expected: { allowed: true } },
@@ -97,6 +98,7 @@ test('PolicySandbox：默认规则表 + 提示后缀逐条不变', async () => {
 
 test('RestrictedSandbox：强化规则表 + 网络分类逐条不变（无提示后缀）', async () => {
   await withWorkspace(async (workspaceRoot) => {
+  // hygiene-ok: 断言在 assertDecision 帮助函数内（for 循环逐条判定）。
     const sandbox = new RestrictedSandbox({ workspaceRoot });
     const cases: readonly Case[] = [
       { name: '普通命令放行', action: { kind: 'command', target: 'echo hi' }, expected: { allowed: true } },
@@ -139,6 +141,7 @@ test('RestrictedSandbox：强化规则表 + 网络分类逐条不变（无提示
 
 test('两档都拒 `rm -f -r`（结构层旗标集规则，短语表按排列枚举必然漏）', async () => {
   await withWorkspace(async (workspaceRoot) => {
+  // hygiene-ok: 断言在 assertDecision 帮助函数内（for 循环逐条判定）。
     const policy = new PolicySandbox({ workspaceRoot });
     const restricted = new RestrictedSandbox({ workspaceRoot });
     const action: SandboxAction = { kind: 'command', target: 'rm -f -r build' };

@@ -5,10 +5,13 @@
  * 1. `test(...)` / `it(...)` 块内没有任何断言（`assert.*` 或 `expect(`）；
  * 2. `test.skip` / `it.skip` / `skipIf(` 的裸跳过（不是条件平台豁免时应有注释说明并 allowlist）。
  *
- * 用法：`node scripts/testHygieneCheck.ts [--update]`；有命中时退出码 1，`--update` 只报告不失败。
+ * 用法：`node scripts/testHygieneCheck.ts`；有命中时退出码 1。
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { CommentStripper } from './lib/commentStripper.ts';
 
 /** 单条命中。 */
 interface HygieneFinding {
@@ -24,19 +27,23 @@ export class TestHygieneCheck {
   private constructor() {}
 
   private static readonly TEST_START = /^\s*(?:test|it)(?:\.each\([^)]*\))?\s*\(/u;
-  private static readonly ASSERTION = /\bassert\.\w+\(|\bexpect\(|\bassert\w+\(/u;
+  // 只认 Node 断言命名空间与 expect：此前 `\bassert\w+\(` 会把 `assertAll(...)` 这类助手调用
+  // 当成断言（2026-12-11 CR：零断言文件靠它长期假绿）。
+  private static readonly ASSERTION = /\bassert\.\w+\(|\bexpect\(/u;
   private static readonly NAKED_SKIP = /^\s*(?:test|it)\.skip\s*\(/u;
   private static readonly SKIP_IF = /skipIf\s*\(/u;
+  /** 诊断输出最多展示的条数（计数仍用全量）。 */
+  private static readonly DISPLAY_LIMIT = 40;
 
   /** 扫描根目录。 */
-  public static scan(root: string, limit = 40): HygieneFinding[] {
+  public static scan(root: string): HygieneFinding[] {
     const findings: HygieneFinding[] = [];
     for (const file of TestHygieneCheck.testFiles(root)) {
       const text = readFileSync(file, 'utf8');
       const rel = relative(root, file).replace(/\\/gu, '/');
       findings.push(...TestHygieneCheck.scanFile(rel, text));
     }
-    return findings.slice(0, limit);
+    return findings;
   }
 
   /** 列测试文件（跳过 node_modules / .tmp / coverage）。 */
@@ -78,7 +85,8 @@ export class TestHygieneCheck {
       }
       const title = /['"`]((?:[^'"`]|\\.)*)['"`]/u.exec(line)?.[1] ?? line.trim().slice(0, 60);
       const block = TestHygieneCheck.blockAt(lines, index);
-      if (!block.text.includes('hygiene-ok') && !TestHygieneCheck.ASSERTION.test(block.text)) {
+      // 注释里的 `// expect(...)` 不算断言：先剥注释再判定。
+      if (!block.text.includes('hygiene-ok') && !TestHygieneCheck.ASSERTION.test(CommentStripper.strip(block.text))) {
         findings.push({ file, line: index + 1, kind: 'zero-assertion', title });
       }
       index = block.next;
@@ -110,12 +118,21 @@ export class TestHygieneCheck {
   /** 入口：输出并返回退出码。 */
   public static run(root: string): number {
     const findings = TestHygieneCheck.scan(root);
-    for (const finding of findings) {
+    // 只截断**展示**，计数用全量（旧实现先 slice 再计数，>40 时永远打印 40）。
+    for (const finding of findings.slice(0, TestHygieneCheck.DISPLAY_LIMIT)) {
       process.stdout.write(`${finding.file}:${String(finding.line)} [${finding.kind}] ${finding.title}\n`);
     }
-    process.stdout.write(`[test:hygiene] 命中 ${String(findings.length)} 处（上限 ${String(40)} 展示）\n`);
+    process.stdout.write(`[test:hygiene] 命中 ${String(findings.length)} 处（最多展示 ${String(TestHygieneCheck.DISPLAY_LIMIT)} 处）\n`);
     return findings.length === 0 ? 0 : 1;
+  }
+
+  /** 是否被直接执行（被 import 时不产生进程级副作用）。 */
+  public static isMain(): boolean {
+    if (process.argv[1] === undefined) return false;
+    return resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
   }
 }
 
-process.exitCode = TestHygieneCheck.run(join(process.cwd(), 'tests'));
+if (TestHygieneCheck.isMain()) {
+  process.exitCode = TestHygieneCheck.run(join(process.cwd(), 'tests'));
+}

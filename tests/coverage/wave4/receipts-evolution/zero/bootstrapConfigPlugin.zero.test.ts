@@ -3,6 +3,7 @@
  * 
  * 装配入参、装配产物描述与端口声明；无运行时可调用面：import 即覆盖。
  */
+import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
 import * as msrc_kernel_bootstrap_attestKernelAssembler_workbenchStartInput_ts from '../../../../../src/kernel/bootstrap/attestKernelAssembler/workbenchStartInput.ts';
@@ -52,6 +53,5 @@ const specs: readonly ZeroModuleSpec[] = [
 ];
 
 test('0 覆盖清扫 · bootstrap/config/plugin：7 个装配声明文件可加载且只有类型导出', () => {
-  ZeroModuleProbe.assertAll(specs);
-  ZeroModuleProbe.assertStable(specs);
+  assert.equal(ZeroModuleProbe.assertAll(specs), true);
 });

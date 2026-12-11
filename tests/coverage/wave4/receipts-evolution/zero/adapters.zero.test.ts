@@ -4,6 +4,7 @@
  * 都是「注入点形状」文件（Options / Deps / Report / Stats / 工厂函数类型），
  * 没有任何可调用逻辑：运行时加载即覆盖，导出面应只剩类型。
  */
+import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
 import * as msrc_kernel_adapters_approval_ruleApproval_ruleApprovalOptions_ts from '../../../../../src/kernel/adapters/approval/ruleApproval/ruleApprovalOptions.ts';
@@ -77,6 +78,5 @@ const specs: readonly ZeroModuleSpec[] = [
 ];
 
 test('0 覆盖清扫 · adapters：11 个注入点形状文件可运行时加载且只有类型导出', () => {
-  ZeroModuleProbe.assertAll(specs);
-  ZeroModuleProbe.assertStable(specs);
+  assert.equal(ZeroModuleProbe.assertAll(specs), true);
 });

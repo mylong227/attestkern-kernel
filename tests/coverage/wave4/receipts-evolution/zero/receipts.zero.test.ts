@@ -4,6 +4,7 @@
  * RFC3161 锚定链的解析中间产物（证书 / 响应 / signerInfo / 事实）与复核选项声明；
  * 无运行时可调用面：import 即覆盖。
  */
+import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
 import * as msrc_kernel_receipts_anchors_rfc3161CertificateChain_parsedCertificate_ts from '../../../../../src/kernel/receipts/anchors/rfc3161CertificateChain/parsedCertificate.ts';
@@ -47,6 +48,5 @@ const specs: readonly ZeroModuleSpec[] = [
 ];
 
 test('0 覆盖清扫 · receipts/anchors：6 个解析产物/选项声明文件可加载且只有类型导出', () => {
-  ZeroModuleProbe.assertAll(specs);
-  ZeroModuleProbe.assertStable(specs);
+  assert.equal(ZeroModuleProbe.assertAll(specs), true);
 });

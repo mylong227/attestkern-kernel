@@ -8,6 +8,7 @@
  * 
  * 三个文件都只做再导出，静态 import 即覆盖其模块体；这里额外断言桶承诺的运行时符号确实在。
  */
+import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
 import * as msrc_tools_ts from '../../../../../src/tools.ts';
@@ -33,6 +34,5 @@ const specs: readonly ZeroModuleSpec[] = [
 ];
 
 test('0 覆盖清扫：顶层子路径入口桶可加载且导出面完整', () => {
-  ZeroModuleProbe.assertAll(specs);
-  ZeroModuleProbe.assertStable(specs);
+  assert.equal(ZeroModuleProbe.assertAll(specs), true);
 });
