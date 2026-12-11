@@ -151,6 +151,11 @@ export class Agent implements AgentPort {
       skills: skills ?? this.sections.platform.skillRegistry,
       longTermMemory: runtime.longTermMemory,
       trustedOnly: this.flags.trustedMemoryOnly,
+      // R7 技能预授权（SEP-2640 `allowed-tools`）：运行时组合根持有的台账，
+      // 每回合注入后登记受信技能的预授权；未接线时零行为变更。
+      ...(runtime.skillPreapproval !== undefined
+        ? { skillPreapproval: runtime.skillPreapproval }
+        : {}),
     });
     this.autoCheckpoints = new CheckpointManager(runtime.storage, {
       workspaceRoot: this.sections.workspace.workspaceRoot,

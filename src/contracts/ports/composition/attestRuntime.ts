@@ -30,6 +30,7 @@ import type { EvolutionController } from '../runtime/evolution.ts';
 import type { BudgetDegradeSignal } from '../model/budgetDegrade.ts';
 import type { CompletionGateFactory } from '../runtime/completionGate.ts';
 import type { ReviewPort } from '../tool/review.ts';
+import type { SkillPreapprovalPort } from '../security/skillPreapprovalPort.ts';
 
 /**
  * AttestKernel 运行时契约（端口注入版）。
@@ -60,6 +61,12 @@ export interface AttestRuntime {
   readonly elevatedSandbox: SandboxPort;
   /** 统一门禁（审批 + 沙箱 + 计划态，#77 计划门禁在此生效）：StepRunner 与 run_code 共用。 */
   readonly gate: ToolGatePort;
+  /**
+   * 技能预授权台账（R7 / SEP-2640 `allowed-tools`，可选）：受信技能声明的工具免人工审批。
+   * 由 `SessionInjector` 每回合登记本回合注入的技能，门禁在审批前查询。
+   * 缺省 undefined ⇒ 零行为变更（声明了也不会少一次弹框）。
+   */
+  readonly skillPreapproval?: SkillPreapprovalPort | undefined;
   readonly verificationRunner?: TestCommandRunner | undefined;
   /**
    * 工具级资源域闸（2026-10-28，BLOCKERS §5）：跨会话互斥浏览器等宿主资源。

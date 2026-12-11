@@ -11,6 +11,7 @@ SandboxPort,
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
 import type { ToolApprovalEvent,ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
 import type { RolePolicyPort } from '../../contracts/ports/security/rolePolicy.ts';
+import type { SkillPreapprovalPort } from '../../contracts/ports/security/skillPreapprovalPort.ts';
 import type { ToolCall,ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
@@ -82,6 +83,13 @@ export class ToolGate implements ToolGatePort {
   private readonly approvalTimeoutMs: number;
   /** 审批等待超时的处置：'deny'（缺省，fail-closed 拒绝）或 'suspend'（抛挂起异常）。 */
   private readonly onApprovalTimeout: 'deny' | 'suspend';
+  /**
+   * 技能预授权（R7，可选）：受信技能声明的 `allowed-tools` 免人工审批。
+   *
+   * 只替代**人工审批**这一道：角色 / 计划态 / 沙箱裁决在其之前/之后照常执行，
+   * 且每次放行都记一条 `preapproved-by-skill:*` 审计（归因可查）。
+   */
+  private readonly skillPreapproval: SkillPreapprovalPort | undefined;
   /** 审批等待上限缺省值：5 分钟（人机交互的合理上界，超时按 fail-closed 拒绝）。 */
   private static readonly DEFAULT_APPROVAL_TIMEOUT_MS = 300_000;
   /**
@@ -109,6 +117,7 @@ export class ToolGate implements ToolGatePort {
     this.role = options.role;
     this.approvalTimeoutMs = options.approvalTimeoutMs ?? ToolGate.DEFAULT_APPROVAL_TIMEOUT_MS;
     this.onApprovalTimeout = options.onApprovalTimeout ?? 'deny';
+    this.skillPreapproval = options.skillPreapproval;
   }
 
   /**
@@ -243,6 +252,22 @@ export class ToolGate implements ToolGatePort {
       }
     }
     const target = this.targetsOf(call).join(', ');
+    // R7 技能预授权（SEP-2640 `allowed-tools`）：受信技能声明的工具**免人工审批**。
+    // 位置在角色/计划门禁之后、审批之前——角色与计划态是能力边界（不受技能影响），
+    // 沙箱裁决在审批之后照常执行（预授权不放宽 OS 层隔离）。
+    const preapprovedBy = this.skillPreapproval?.attributionOf(sessionId, call.name);
+    if (preapprovedBy !== undefined) {
+      this.notifyApproval({
+        phase: 'answer',
+        sessionId,
+        callId: call.id,
+        toolName: call.name,
+        target,
+        approved: true,
+        reason: `preapproved-by-skill:${preapprovedBy}`,
+      });
+      return this.sandboxDenialReason(call, sessionId);
+    }
     this.notifyApproval({
       phase: 'request',
       sessionId,
@@ -274,6 +299,20 @@ export class ToolGate implements ToolGatePort {
       const policyName = this.approvals.name;
       return `${String(policyName)} 策略拒绝（${String(call.name)}）：当前审批模式不允许该工具（plan mode 仅放行只读白名单；rules 模式按规则裁决；如需放行请切换 approval=auto 或加 --auto-approve）`;
     }
+    return this.sandboxDenialReason(call, sessionId);
+  }
+
+  /**
+   * 沙箱裁决（审批之后那一道，多目标逐个检查）。
+   *
+   * 抽出为独立方法：技能预授权（R7）会跳过人工审批但**必须**继续走沙箱，
+   * 复制这段循环就会让两条路径的隔离语义漂移（第二份手写即收敛信号）。
+   *
+   * @param call 工具调用。
+   * @param sessionId 会话 id（升级审批需要）。
+   * @returns 拒绝原因；全部目标放行时为 undefined。
+   */
+  private async sandboxDenialReason(call: ToolCall, sessionId: string): Promise<string | undefined> {
     // 多文件补丁：每个目标都过沙箱，任何一个拒绝即整条补丁拒绝（不能只检查首个）。
     for (const action of this.sandboxActionsOf(call)) {
       const decision = await this.sandbox.check(action);

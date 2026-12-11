@@ -28,6 +28,7 @@ import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoord
 import { ContextCacheReadoutLedger } from '../observability/contextCacheReadoutLedger.ts';
 import { ToolResultBudgetLedger } from '../observability/toolResultBudgetLedger.ts';
 import { RbacPolicy } from '../security/rbacPolicy.ts';
+import { SkillPreapprovalLedger } from '../security/skillPreapprovalLedger.ts';
 import { EgressPolicy } from '../security/egressPolicy.ts';
 import { EgressProxy } from '../adapters/sandbox/egressProxy.ts';
 import { EgressProxyLauncher } from '../adapters/sandbox/egressProxyLauncher.ts';
@@ -65,6 +66,9 @@ export class Runtime {
     // (F3 RBAC-lite) 角色门禁（第三道门）：仅在配置显式开启时注入——缺省 undefined ⇒ 完全跳过（零行为变更）。
     // 配置校验已保证"开了必给 role"，故这里不需要再兜一层"缺角色怎么办"的隐式默认（那是静默提权的来源）。
     const rolePolicy = Runtime.rolePolicyOf(config);
+    // R7 技能预授权台账（SEP-2640 `allowed-tools`）：runtime 级单实例，按会话分桶。
+    // 受信技能声明的工具免人工审批；门禁链其余各道（角色/计划/沙箱）不变。
+    const skillPreapproval = new SkillPreapprovalLedger();
     const gate = new ToolGate({
       approvals: config.approvals,
       sandbox: config.sandbox,
@@ -75,6 +79,7 @@ export class Runtime {
       supervisor,
       rolePolicy,
       role: config.rbac?.enabled === true ? config.rbac.role : undefined,
+      skillPreapproval,
       // R1 一等 interrupt/resume：声明式 `approvalSuspend` 或 `ATTESTKERN_APPROVAL_SUSPEND=1` 时审批
       // 等待超时改为抛挂起（回合以 interrupted 收尾，宿主经 resumeSuspended 注入结论续跑）。
       // 缺省 deny 行为不变；判定单一出口见 ApprovalSuspendPolicy（config 显式值优先于 env）。
@@ -102,6 +107,7 @@ export class Runtime {
       escalation: config.escalation,
       elevatedSandbox: config.elevatedSandbox,
       gate,
+      skillPreapproval,
       verificationRunner,
       toolResourceGate: new ToolResourceGate(),
       supervisor,

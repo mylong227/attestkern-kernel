@@ -4,6 +4,7 @@ import type { PlanPort } from "../../../contracts/ports/runtime/plan.ts";
 import type { SandboxPort } from "../../../contracts/ports/runtime/sandbox.ts";
 import type { SupervisorPort } from "../../../contracts/ports/runtime/supervisor.ts";
 import type { RolePolicyPort } from "../../../contracts/ports/security/rolePolicy.ts";
+import type { SkillPreapprovalPort } from "../../../contracts/ports/security/skillPreapprovalPort.ts";
 
 /** 工具门禁装配项（显式命名，杜绝布尔位/位置参数错位）。 */
 export interface ToolGateOptions {
@@ -32,4 +33,10 @@ export interface ToolGateOptions {
   readonly approvalTimeoutMs?: number | undefined;
   /** 超时缺省 deny；显式 suspend 时通过 resumeSuspended 恢复，不改变其它门禁。 */
   readonly onApprovalTimeout?: 'deny' | 'suspend' | undefined;
+  /**
+   * 技能预授权（R7 / SEP-2640 `allowed-tools`，可选）：受信技能（`bundled`）声明的工具
+   * **免人工审批**，但角色 / 计划态 / 沙箱裁决照常执行；每次放行记 `approval-preapproved` 审计。
+   * 缺省 undefined ⇒ 零行为变更（声明了也不会少一次弹框）。
+   */
+  readonly skillPreapproval?: SkillPreapprovalPort | undefined;
 }

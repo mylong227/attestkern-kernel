@@ -1,5 +1,6 @@
 import type { LongTermMemoryPort } from "../../../contracts/ports/memory/longTermMemory.ts";
 import type { SkillRegistryPort } from "../../../contracts/ports/skill/skillRegistryPort.ts";
+import type { SkillPreapprovalPort } from "../../../contracts/ports/security/skillPreapprovalPort.ts";
 
 /** 会话注入依赖。
  *
@@ -17,4 +18,10 @@ export interface SessionInjectorDeps {
   readonly trustedOnly?: boolean | undefined;
   /** 多技能注入总字符预算（缺省 12000，也可用 `ATTESTKERN_SKILL_BUDGET_CHARS`）。 */
   readonly skillBudgetChars?: number | undefined;
+  /**
+   * 技能预授权台账（R7，可选）：本回合注入的受信技能经此登记 `allowed-tools`，
+   * 门禁据此免人工审批。缺省 undefined ⇒ 零行为变更。
+   */
+  readonly skillPreapproval?: SkillPreapprovalPort | undefined;
 }
+

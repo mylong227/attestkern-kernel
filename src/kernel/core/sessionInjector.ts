@@ -1,4 +1,6 @@
 import type { LongTermMemoryPort,MemoryFact } from '../../contracts/ports/memory/longTermMemory.ts';
+import type { SkillPreapprovalPort } from '../../contracts/ports/security/skillPreapprovalPort.ts';
+import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { SkillActivationPlanner } from '../skill/skillActivationPlanner.ts';
 import { SkillSparsifier } from '../skill/skillSparsifier.ts';
@@ -55,6 +57,8 @@ export class SessionInjector {
   });
   /** 多 skill 去重/预算/冲突规划（渲染后文本级）。 */
   private readonly planner: SkillActivationPlanner;
+  /** 技能预授权台账（R7；缺省 undefined = 不登记，零行为变更）。 */
+  private readonly skillPreapproval: SkillPreapprovalPort | undefined;
   /** 核心运维开关。 */
   private readonly flags = RuntimeFlags.fromProcess();
 
@@ -65,6 +69,7 @@ export class SessionInjector {
     this.skills = deps.skills;
     this.longTermMemory = deps.longTermMemory;
     this.trustedOnly = deps.trustedOnly === true;
+    this.skillPreapproval = deps.skillPreapproval;
     const budget = deps.skillBudgetChars ?? this.flags.skillBudgetChars;
     this.planner = new SkillActivationPlanner(budget);
   }
@@ -85,7 +90,10 @@ export class SessionInjector {
   ): void {
     // 技能：**每回合都按 prompt 重新匹配**，但逐条按渲染文本判重（见 injectSkills），
     // 故既不会重复堆同一段指令，也不会因「历史里已有技能」而漏掉本回合新命中的技能。
-    this.injectSkills(recorder, prompt, log);
+    const injected = this.injectSkills(recorder, prompt, log);
+    // R7 预授权：登记**本回合保留的技能**（判重只防重复注入，指令仍在历史里生效）。
+    // 台账未接线时零行为变更。
+    this.skillPreapproval?.register(sessionId, injected);
     if (
       this.flags.memoryPrimerEnabled &&
       !SessionInjector.hasInjection(log, HarnessTexts.memory('primerMarker'))
@@ -116,11 +124,16 @@ export class SessionInjector {
    * @param recorder 会话记录器，命中的技能文本经其写为 system 事件。
    * @param prompt 用户 prompt，作为技能匹配的输入。
    * @param log 事件日志（含 hydrate 进来的历史）：用于判断某条技能文本是否已注入过。
-   * @returns 无返回值。
+   * @returns 本回合**保留**的技能（R7 预授权据此登记：判重只防重复注入文本，
+   *   技能指令仍在历史里生效，故其 `allowed-tools` 必须继续有效）。
    */
-  private injectSkills(recorder: SessionRecorder, prompt: string, log: AppendOnlyEventLog): void {
+  private injectSkills(
+    recorder: SessionRecorder,
+    prompt: string,
+    log: AppendOnlyEventLog,
+  ): readonly Skill[] {
     if (this.skills === undefined) {
-      return;
+      return [];
     }
     const matched = this.skills.rankForPrompt(prompt);
     const skills = this.skills;
@@ -150,6 +163,10 @@ export class SessionInjector {
       if (seen.has(entry.rendered)) continue;
       recorder.system(entry.rendered);
     }
+    // 预授权登记的是**本回合保留的技能**（而非本次新写入的文本）：判重只防重复注入，
+    // 技能指令仍留在历史里生效，故其 `allowed-tools` 也必须继续生效；否则第 2 回合起
+    // 「文本已注入 ⇒ 不重复写 ⇒ 预授权消失」，声明形同虚设。
+    return plan.kept.map((entry) => entry.skill);
   }
 
   /**
