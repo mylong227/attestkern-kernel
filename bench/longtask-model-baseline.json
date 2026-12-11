@@ -1,5 +1,5 @@
 {
-  "schema": "omni-long-task-run/v1",
+  "schema": "attestkern-long-task-run/v1",
   "meta": {
     "generatedAt": "2026-12-09T10:37:54.228Z",
     "provider": "configured",
@@ -54,9 +54,7 @@
           "p80": 35
         },
         "L3": {
-          "samples": 5,
-          "p50": 0,
-          "p80": 0
+          "samples": 5
         }
       }
     }

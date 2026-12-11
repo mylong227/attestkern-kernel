@@ -15,7 +15,9 @@ B 少成功 1 题，token 比 A 少约 0.96%；本轮 `flipEligible=false`，保
 
 - A：`json-patch` 验收失败。
 - B：`json-patch`、`rollback-journal`（L3）验收失败；两项回执均为 `agent-stopped`，后者缺少 `src/journal.js`。更细的停止原因未在回执中展开。
-- 两臂的超时标记均为 false。未提供人工计时，`timeHorizon.overall.samples=0`；`humanMinutes` 保持未标注，不能据此声称人类时间窗可靠率。
+- 两臂的超时标记均为 false。回执里 `timeHorizon.overall.samples=0`（该轮跑分早于 `humanMinutes` 标注批次，任务无时长标注），故不能据此声称人类时间窗可靠率。后续 `bench/longtask-model-baseline.json` 已重算为 `samples=40`（见该文件 `reliability.timeHorizon`）。
+
+> 历史回执的 `schema` 仍是改名前的 `omni-long-task-run/v1`。它们是**已入库的真实跑分证据**（由 `github-run.json` 的 SHA-256 逐文件锚定），因此不重写；`scripts/eval/longTasksCompare.ts` 对旧 schema 做**只读兼容**并逐条告警。
 
 原始回执未修改：
 
@@ -28,4 +30,4 @@ B 少成功 1 题，token 比 A 少约 0.96%；本轮 `flipEligible=false`，保
 
 首次使用本机默认 `gpt-5.5` 的[预检运行](https://github.com/mylong227/omniharness-kernel/actions/runs/48248939153)返回 `model_not_found`，未进入任务评测；改用既有 DeepSeek 配置后完成本轮。两次运行的临时模型 Secret 均已删除并读回确认，凭据不入库。
 
-长任务回执的 `reliability.timeHorizon` 由实际任务及 run 生产；未标注 `humanMinutes` 的任务不进入时间窗统计。
+长任务回执的 `reliability.timeHorizon` 由实际任务及 run 生产；未标注 `humanMinutes` 的任务不进入时间窗统计（从未达标的档位报 `undefined`，不再伪造 `0` 分钟）。

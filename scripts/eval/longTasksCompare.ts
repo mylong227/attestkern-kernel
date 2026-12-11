@@ -31,6 +31,19 @@ interface LongTaskReceipt {
 }
 
 class LongTasksCompare {
+  /** 当前生产者写出的 schema（`longTasksRun.ts` 的同源常量语义）。 */
+  public static readonly SCHEMA = 'attestkern-long-task-run/v1';
+
+  /**
+   * 历史回执的**只读**兼容 schema。
+   *
+   * 为什么保留：`bench/` 下已入库的回执是真实模型跑分的证据，由 `github-run.json` 用
+   * SHA-256 逐文件锚定——**改一个字就破坏可复核性**。改名批次（`98a047de`）只迁移了
+   * 生产者/消费者代码，没有（也不应）重写这些产物；于是它们停在旧 schema 上。
+   * 兼容方式因此是「消费者认识旧名」，并在读取时**显式告警**，而不是静默接受。
+   */
+  public static readonly LEGACY_SCHEMA = 'omni-long-task-run/v1';
+
   /** 纯静态类：禁止实例化。 */
   private constructor() {}
 
@@ -51,14 +64,30 @@ class LongTasksCompare {
     }
     return files.map((file) => {
       const parsed = JSON.parse(readFileSync(file, 'utf8')) as LongTaskReceipt;
-      if (parsed.schema !== 'attestkern-long-task-run/v1') {
-        throw new Error(`${file} 不是 attestkern-long-task-run/v1 receipt（schema=${String(parsed.schema)}）`);
-      }
+      LongTasksCompare.assertSchema(file, parsed.schema);
       if (typeof parsed.meta?.model !== 'string' || typeof parsed.aggregate?.passAt1 !== 'number') {
         throw new Error(`${file} 缺少 meta.model / aggregate（不是 longTasksRun 的输出）`);
       }
       return { file, receipt: parsed };
     });
+  }
+
+  /**
+   * 校验回执 schema。
+   *
+   * 只接受当前 schema 与**历史只读 schema**；后者告警一次（每条回执一行），
+   * 因为它来自改名前的真实跑分、被 `github-run.json` 的 SHA-256 锚定而不可重写。
+   *
+   * @param file 回执路径（仅用于错误/告警定位）。
+   * @param schema 回执里的 schema 字段。
+   */
+  private static assertSchema(file: string, schema: unknown): void {
+    if (schema === LongTasksCompare.SCHEMA) return;
+    if (schema === LongTasksCompare.LEGACY_SCHEMA) {
+      console.error(`[long-tasks-compare] 兼容读取历史回执（${LongTasksCompare.LEGACY_SCHEMA}）：${file}`);
+      return;
+    }
+    throw new Error(`${file} 不是 ${LongTasksCompare.SCHEMA} receipt（schema=${String(schema)}）`);
   }
 
   /** 按 model 分桶（同模型多份 receipt 合并运行数；任务数 = 去重并集）。 */
