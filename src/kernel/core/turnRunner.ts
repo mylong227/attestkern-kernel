@@ -318,7 +318,8 @@ export class TurnRunner {
       const outcome = await this.closeSuspended(context.sessionId, steps, claim.verificationState, takeSuspension()!.pendingRequest);
       await this.captureWorkflow(workflow.task, workflow.start, outcome);
       return outcome;
-    }    return this.finalizeTurn({
+    }
+    return this.finalizeTurn({
       sessionId: context.sessionId,
       steps,
       converged,

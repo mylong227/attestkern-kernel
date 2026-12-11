@@ -35,6 +35,7 @@ interface PublishCheckLike {
     facts: {
       name: string;
       version: string;
+      declaredTag: string;
       whoami: string | null;
       published: string | null;
       distTags: Record<string, string | { tag?: string; version?: string }> | null;

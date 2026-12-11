@@ -40,6 +40,10 @@
 
 ## 4. 发布
 
+发布前先跑 `npm run publish:check`：它同时核对凭据、`v<version>` tag 与 HEAD 一致、
+HEAD 是 `chore(release)` 提交、drift 棘轮为绿，以及 **`dist-tags.<tag>` 是否钉在当前
+major.minor 线**（tag 被挪到旧线或缺失都会红——那种状态下 `@alpha` 装到的是旧版本）。
+
 ```bash
 npm publish --tag alpha
 ```

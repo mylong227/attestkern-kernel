@@ -191,6 +191,14 @@ test('失败路径：HTTP 非 2xx / 非 JSON / 非对象 / 缺 access_token', as
       0,
     );
   };
+  const codeOf = async (response: Response): Promise<string> => {
+    try {
+      await run(response);
+      assert.fail('必须抛出');
+    } catch (error) {
+      return String((error as { code?: unknown }).code);
+    }
+  };
   await assert.rejects(() => run(jsonResponse({}, 401)), /HTTP 401/);
   await assert.rejects(
     () => run(new Response('plain', { status: 200 })),
@@ -200,6 +208,10 @@ test('失败路径：HTTP 非 2xx / 非 JSON / 非对象 / 缺 access_token', as
   await assert.rejects(() => run(jsonResponse({ access_token: '' })), /缺少 access_token/);
   await assert.rejects(() => run(jsonResponse({ access_token: '   ' })), /缺少 access_token/);
   await assert.rejects(() => run(jsonResponse({ access_token: 42 })), /缺少 access_token/);
+  // 码必须区分「网络故障」与「响应不符合协议」：HTTP 层 → NETWORK_ERROR，响应体层 → VERIFICATION_FAILED。
+  assert.equal(await codeOf(jsonResponse({}, 500)), 'NETWORK_ERROR');
+  assert.equal(await codeOf(new Response('plain', { status: 200 })), 'VERIFICATION_FAILED');
+  assert.equal(await codeOf(jsonResponse({})), 'VERIFICATION_FAILED');
 });
 
 test('响应字段边界：过期时间非法走默认、token_type 空串回 Bearer、refresh_token 非字符串省略', async () => {

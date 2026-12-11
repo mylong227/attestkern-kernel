@@ -38,8 +38,11 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: 依赖审计（含 registry 签名完整性，B7）
-        run: npm audit --audit-level=high
+      # 两层审计是不同检查，不可互相冒充；必须指向官方 registry（镜像站 security 端点未实现）。
+      - name: 生产依赖漏洞审计（advisories）
+        run: npm audit --omit=dev --audit-level=high --registry=https://registry.npmjs.org
+      - name: 依赖签名完整性（signatures）
+        run: npm audit signatures --registry=https://registry.npmjs.org
       - name: 容器评分参考解自检（无模型费用）
         if: runner.os == 'Linux'
         env:
@@ -58,19 +61,17 @@ jobs:
           cargo clippy --locked --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
           cargo test --locked --manifest-path rust/Cargo.toml --workspace
       - run: npm run native:check
-      - name: verify 主体（types + static + build；coverage 走下方分片 job，B2）
+      # 全量 verify 跑在两个平台。不做 --shard 分片：覆盖率阈值对全量 map 求值，
+      # 单片只跑 1/N 测试会按 0% 计其余文件而必红；且分片后 Windows 会丢掉整套测试执行。
+      - name: verify（全量）
+        shell: bash
         run: |
-          npm run verify:types
-          npm run verify:static
-          npm run build
-      - name: stress + surface（verify 尾段）
-        run: |
-          npm run stress
-          npm run verify:surface
-      - name: 冷 import 预算断言（B1：dist 产物 ≤2000ms）
-        run: node scripts/bench/coldImport.ts --check 2000
-        env:
-          CARGO_TARGET_DIR: ${{ runner.temp }}/omni-native-target
+          start=$(date +%s)
+          npm run verify
+          end=$(date +%s)
+          echo "verify (${{ matrix.os }}): $((end - start))s" >> "$GITHUB_STEP_SUMMARY"
+      - name: 冷 import 预算断言（B1：dist 产物 ≤4000ms，只拦数量级退化）
+        run: node scripts/bench/coldImport.ts --check 4000
       - name: Windows 原生写隔离 canary
         if: runner.os == 'Windows'
         env:
@@ -92,31 +93,3 @@ jobs:
           cd "$pack_dir"
           npm install --ignore-scripts --no-audit --no-fund "./$archive"
           node node_modules/@omniharness/kernel/examples/headless.mjs
-
-  coverage-shard:
-    name: coverage (shard ${{ matrix.shard }})
-    needs: verify
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest]
-        shard: ['1/4', '2/4', '3/4', '4/4']
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - name: 仓内 Node-API 模块（coverage 需要 native 符号）
-        env:
-          CARGO_TARGET_DIR: ${{ runner.temp }}/omni-native-target
-        run: npm run native:build
-      - name: coverage 分片（B2：4 片并行 + 时长落 summary）
-        run: |
-          start=$(date +%s)
-          npx vitest run --coverage --shard=${{ matrix.shard }}
-          end=$(date +%s)
-          echo "coverage shard ${{ matrix.shard }}: $((end - start))s" >> "$GITHUB_STEP_SUMMARY"

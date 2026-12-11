@@ -95,3 +95,25 @@ test('god:check --update：实测高于基线 ⇒ exit 1（基线只降不升）
   assert.equal(outcome.code, 1);
   assert.match(outcome.stderr, /只降不升/u);
 });
+test('god:check：箭头函数属性与普通方法同口径计数（改写成箭头属性不得绕过棘轮）', () => {
+  const dir = fixture();
+  writeFileSync(
+    join(dir, 'src', 'Big.ts'),
+    [
+      'export class Big {',
+      '  public readonly arrow = async (): Promise<void> => {',
+      '    const a = 1;',
+      '    void a;',
+      '  };',
+      '  public method(): void {}',
+      '}',
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(dir, 'defaults', 'god-class-budget.json'),
+    JSON.stringify({ maxLines: 100, maxMethods: 1, maxMethodLines: 5 }),
+  );
+  const outcome = runGate(dir, 'godClassCheck.ts');
+  assert.equal(outcome.code, 1, '箭头属性必须计入方法数/最长方法行数');
+  assert.match(outcome.stderr, /Big/u);
+});

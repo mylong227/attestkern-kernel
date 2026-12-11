@@ -26,7 +26,7 @@ export class PublishCheck {
    * @param {FetchLike} [options.fetchImpl] 覆盖 fetch。
    * @param {(args: readonly string[]) => string} [options.git] 覆盖 git 执行（测试注入）。
    * @param {() => {ok: boolean, output: string}} [options.drift] 覆盖 drift 棘轮执行（测试注入）。
-   * @returns {Promise<{ok: boolean, problems: string[], facts: {name: string, version: string, whoami: string | null, published: string | null, distTags: Record<string, string | {tag?: string, version?: string}> | null, head: string | null, tagCommit: string | null, headSubject: string | null, driftOk: boolean | null}}>} 结论。
+   * @returns {Promise<{ok: boolean, problems: string[], facts: {name: string, version: string, declaredTag: string, whoami: string | null, published: string | null, distTags: Record<string, string | {tag?: string, version?: string}> | null, head: string | null, tagCommit: string | null, headSubject: string | null, driftOk: boolean | null}}>} 结论。
    */
   static async evaluate(
     root: string,
@@ -153,13 +153,10 @@ export class PublishCheck {
       problems.push(`registry 已存在 ${String(pkg.name)}@${String(pkg.version)}：再发布会冲突`);
     }
 
-    // S2 dist-tag 一致性：publishConfig.tag 声明的 tag 在 registry 上必须指向本包的
-    // 当前主版本线（同 major.minor 前缀），否则「--tag alpha 发出去却有人装到旧 major」
-    // 或「tag 被手动挪走」两类漂移都查不到。registry 不可达/首发布时跳过（无事实可查）。
+    const declaredTag = String(publishConfig.tag ?? 'alpha');
+    // 声明的 tag 必须钉在当前 major.minor 线；registry 不可达/首发布时跳过（无事实可查）。
     if (distTags !== null) {
-      const declaredTag = String(publishConfig.tag ?? 'alpha');
-      const entry = distTags[declaredTag];
-      const taggedVersion = typeof entry === 'string' ? entry : typeof entry?.version === 'string' ? entry.version : null;
+      const taggedVersion = PublishCheck.taggedVersionOf(distTags[declaredTag]);
       if (taggedVersion === null) {
         problems.push(`registry dist-tags 缺少「${declaredTag}」：安装方按 tag 装不到版本（检查发布命令是否带 --tag ${declaredTag}）`);
       } else {
@@ -180,6 +177,7 @@ export class PublishCheck {
       facts: {
         name: String(pkg.name),
         version: String(pkg.version),
+        declaredTag,
         whoami,
         published,
         distTags,
@@ -255,6 +253,17 @@ export class PublishCheck {
   }
 
   /**
+   * 取 dist-tags 条目的版本串（条目可能是字符串，也可能是 `{tag, version}` 对象）。
+   * @param {string | {tag?: string, version?: string} | undefined} entry dist-tags 的单个条目。
+   * @returns {string | null} 版本字符串；无法识别时为 null。
+   */
+  static taggedVersionOf(entry) {
+    if (typeof entry === 'string') return entry;
+    if (typeof entry === 'object' && entry !== null && typeof entry.version === 'string') return entry.version;
+    return null;
+  }
+
+  /**
    * 从异常里提一行可行动原因。
    * @param {unknown} error 异常。
    * @returns {string} 原因。
@@ -289,8 +298,7 @@ export class PublishCheck {
       console.log(`registry 上该版本：${result.facts.published ?? '不存在（首发布）'}`);
       const tags = result.facts.distTags;
       if (tags !== null) {
-        const declaredTag = String((JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')).publishConfig ?? {}).tag ?? 'alpha');
-        console.log(`dist-tags.${declaredTag}：${String(tags[declaredTag] ?? '缺失')}`);
+        console.log(`dist-tags.${result.facts.declaredTag}：${PublishCheck.taggedVersionOf(tags[result.facts.declaredTag]) ?? '缺失'}`);
       }
       if (result.facts.head !== null) {
         const head = String(result.facts.head).slice(0, 7);

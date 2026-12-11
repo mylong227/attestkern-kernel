@@ -1,9 +1,6 @@
 /**
- * 上帝类棘轮（2026-12-05 重新接入 verify:static）。
- *
- * 旧 `god:report` 从未接入门禁、4 个类超预算也无人拦；本次改为「当前实测即基线、只降不升」：
- * 类体行数与方法数超 `defaults/god-class-budget.json` 即红，拆类后基线随 --update 下调。
- * 口径：TypeScript AST（类节点 span，不含文件头注释）+ 方法/构造函数计数；只扫 `src/**\/*.ts`。
+ * 上帝类棘轮：类体行数 / 方法数 / 最长方法行数超 `defaults/god-class-budget.json` 即红，
+ * 基线只降不升（`--update` 只写实测下调值）。只扫 `src/**\/*.ts`。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -34,7 +31,9 @@ export class GodClassCheck {
 
   private constructor() {}
 
-  /** 扫描全部类（按行数降序）。 */
+  /**
+   * 扫描全部类（按行数降序）。「方法」口径含箭头函数属性——否则改写成箭头属性即可绕过棘轮。
+   */
   public static scan(root: string): ClassRow[] {
     const rows: ClassRow[] = [];
     for (const absolute of SourceGraph.walkSources(join(resolve(root), 'src'))) {
@@ -45,7 +44,7 @@ export class GodClassCheck {
           const start = source.getLineAndCharacterOfPosition(node.getStart(source)).line;
           const end = source.getLineAndCharacterOfPosition(node.getEnd()).line;
           const methodLines = node.members
-            .filter((member) => ts.isMethodDeclaration(member) || ts.isConstructorDeclaration(member))
+            .filter((member) => GodClassCheck.isCallableMember(member))
             .map((member) => {
               const mStart = source.getLineAndCharacterOfPosition(member.getStart(source)).line;
               const mEnd = source.getLineAndCharacterOfPosition(member.getEnd()).line;
@@ -64,6 +63,17 @@ export class GodClassCheck {
       visit(source);
     }
     return rows.sort((left, right) => right.lines - left.lines);
+  }
+
+  /**
+   * 方法 / 构造器 / 箭头函数属性 / 函数表达式属性都计入方法口径。
+   * @param member 类成员。
+   * @returns 计入方法数与最长方法行数时为 true。
+   */
+  private static isCallableMember(member: ts.ClassElement): boolean {
+    if (ts.isMethodDeclaration(member) || ts.isConstructorDeclaration(member)) return true;
+    if (!ts.isPropertyDeclaration(member) || member.initializer === undefined) return false;
+    return ts.isArrowFunction(member.initializer) || ts.isFunctionExpression(member.initializer);
   }
 
   /** 读基线；缺失即 fail-closed。 */

@@ -1,45 +1,22 @@
 #!/usr/bin/env node
-/**
- * API.md 配置表生成器（C1，2026-12-10）：把「文档配置表与配置面漂移」从叙事变成机检。
- *
- * 问题：`docs/API.md` §4 的字段表是**手工维护**的——`OmniHarnessConfig` 现有 106 个顶层
- * 字段，文档表只列 35 个键，且新字段（如 S1 的 `riskAcknowledgement`）不会自动进表。
- * 手写表注定滞后；滞后没人发现。
- *
- * 闭环：
- *  - `node scripts/configDocTable.ts`            从 `omniHarnessConfig.ts` 的 AST 提取
- *                                                顶层字段全集（名/必选性/类型摘要），生成
- *                                                **带生成标记的完整表格**，替换 API.md 中
- *                                                `config-table:begin` 与 `config-table:end`
- *                                                标记之间的内容；
- *  - `node scripts/configDocTable.ts --check`    只校验：文档中的生成区与重新生成的表格
- *                                                逐字节一致，漂移即 exit 1（CI/verify 可挂）。
- *
- * 设计约束：
- * - 不新增依赖：TypeScript 编译器 API（已在 devDependencies）。
- * - 表格按字母序稳定输出——字段顺序无关语义，字母序让 diff 最小。
- */
+/** 从配置面 AST 生成 API.md 配置表；`--check` 校验文档与配置面一致。 */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 export class ConfigDocTable {
-  /** 纯静态类：禁止实例化。 */
-  private constructor() {}
-
-  /** 配置面源文件（唯一事实源）。 */
   public static readonly CONFIG_SOURCE = 'src/contracts/ports/config/omniHarnessConfig.ts';
-  /** 文档目标。 */
   public static readonly DOC_PATH = 'docs/API.md';
-  /** 生成区标记（begin 行内含生成器名，防止手改后无出处）。 */
   public static readonly BEGIN_MARK = '<!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->';
   public static readonly END_MARK = '<!-- config-table:end -->';
 
+  private constructor() {}
+
   /**
-   * 提取 `OmniHarnessConfig` 顶层字段：名称 / 是否可选 / 类型首行摘要。
-   * @param root 仓库根。
-   * @returns 字段行数组（按名称字母序）。
+   * 提取 `OmniHarnessConfig` 顶层字段。
+   * @param root 项目根。
+   * @returns 字段行（按名称字母序，保证 diff 稳定）。
    */
   public static extractFields(root: string): readonly { name: string; optional: boolean; type: string }[] {
     const file = join(resolve(root), ConfigDocTable.CONFIG_SOURCE);
@@ -50,12 +27,10 @@ export class ConfigDocTable {
         for (const member of node.members) {
           if (ts.isPropertySignature(member) && member.name !== undefined) {
             const rawType = member.type?.getText(source) ?? '';
-            // 类型摘要：换行折叠、多空白归一——表格可读优先，语义以源文件为准。
-            const summary = rawType.split('\n').map((l) => l.trim()).join(' ').replace(/\s+/g, ' ');
             rows.push({
               name: member.name.getText(source),
               optional: member.questionToken !== undefined,
-              type: summary,
+              type: rawType.split('\n').map((line) => line.trim()).join(' ').replace(/\s+/g, ' '),
             });
           }
         }
@@ -64,15 +39,15 @@ export class ConfigDocTable {
     };
     visit(source);
     if (rows.length === 0) {
-      throw new Error(`未在 ${ConfigDocTable.CONFIG_SOURCE} 中找到 OmniHarnessConfig 顶层字段（扫描面为空不得判 OK）`);
+      throw new Error(`未在 ${ConfigDocTable.CONFIG_SOURCE} 中找到 OmniHarnessConfig 顶层字段`);
     }
     return rows.sort((left, right) => left.name.localeCompare(right.name));
   }
 
   /**
-   * 生成 markdown 表格文本（含表头与计数说明；稳定输出）。
+   * 生成 markdown 表格。
    * @param rows 字段行。
-   * @returns 表格文本（末尾无多余空行）。
+   * @returns 表格文本（含表头与计数说明）。
    */
   public static renderTable(rows: readonly { name: string; optional: boolean; type: string }[]): string {
     const lines = [
@@ -82,13 +57,89 @@ export class ConfigDocTable {
       '| --- | --- | --- |',
     ];
     for (const row of rows) {
-      const type = row.type.replace(/\|/g, '\\|');
-      lines.push(`| \`${row.name}\` | ${row.optional ? '可选' : '必填'} | \`${type}\` |`);
+      lines.push(`| \`${row.name}\` | ${row.optional ? '可选' : '必填'} | \`${row.type.replace(/\|/g, '\\|')}\` |`);
     }
     return lines.join('\n');
   }
 
-  /** 当前文档中的生成区文本（缺失返回 null）。 */
+  /**
+   * 校验生成区与配置面一致（行尾归一后再比较）。
+   * @param root 项目根。
+   * @returns ok 与不一致原因（一致时 reason 为 undefined）。
+   */
+  public static check(root: string): { readonly ok: boolean; readonly reason: string | undefined } {
+    const docPath = join(resolve(root), ConfigDocTable.DOC_PATH);
+    if (!existsSync(docPath)) return { ok: false, reason: `缺少 ${ConfigDocTable.DOC_PATH}` };
+    const doc = readFileSync(docPath, 'utf8').split('\r\n').join('\n');
+    const section = ConfigDocTable.sectionOf(doc);
+    if (section === null) {
+      return { ok: false, reason: `${ConfigDocTable.DOC_PATH} 缺少生成区标记（先跑 npm run docs:config 生成）` };
+    }
+    const table = ConfigDocTable.renderTable(ConfigDocTable.extractFields(root));
+    const inner = section
+      .slice(ConfigDocTable.BEGIN_MARK.length, section.length - ConfigDocTable.END_MARK.length)
+      .replace(/^\n+/, '')
+      .replace(/\n+$/, '');
+    if (inner === table) return { ok: true, reason: undefined };
+    return { ok: false, reason: `配置表与配置面不一致：${ConfigDocTable.firstDiffOf(inner, table)}` };
+  }
+
+  /**
+   * 重生成配置表并写回文档（行尾沿用文档现状，避免整篇 EOL 变更）。
+   * @param root 项目根。
+   * @returns 写入的完整内容与字段数。
+   * @throws 文档或生成区标记缺失时。
+   */
+  public static generate(root: string): { readonly content: string; readonly fieldCount: number } {
+    const docPath = join(resolve(root), ConfigDocTable.DOC_PATH);
+    if (!existsSync(docPath)) throw new Error(`缺少 ${ConfigDocTable.DOC_PATH}`);
+    const raw = readFileSync(docPath, 'utf8');
+    const doc = raw.split('\r\n').join('\n');
+    const section = ConfigDocTable.sectionOf(doc);
+    if (section === null) {
+      throw new Error(`${ConfigDocTable.DOC_PATH} 缺少生成区标记；请先插入 BEGIN_MARK 与 END_MARK 两行`);
+    }
+    const table = ConfigDocTable.renderTable(ConfigDocTable.extractFields(root));
+    const next = doc.replace(section, `${ConfigDocTable.BEGIN_MARK}\n${table}\n${ConfigDocTable.END_MARK}`);
+    const content = raw.includes('\r\n') ? next.split('\n').join('\r\n') : next;
+    writeFileSync(docPath, content);
+    return { content, fieldCount: (table.match(/^\| `/gm) ?? []).length };
+  }
+
+  /**
+   * CLI 入口。
+   * @param argv 参数（不含 node 与脚本路径）。
+   * @returns 退出码（0 通过 / 1 失败）。
+   */
+  public static run(argv: readonly string[]): number {
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+    if (argv.includes('--check')) {
+      const verdict = ConfigDocTable.check(root);
+      if (!verdict.ok) {
+        console.error(`[docs:config] 失败 —— ${String(verdict.reason)}`);
+        console.error('  跑 npm run docs:config 重新生成；确属配置面变更请一并提交新表。');
+        return 1;
+      }
+      const table = ConfigDocTable.renderTable(ConfigDocTable.extractFields(root));
+      console.log(`[docs:config] OK —— 配置表与配置面一致（${String((table.match(/^\| `/gm) ?? []).length)} 个字段）`);
+      return 0;
+    }
+    try {
+      const written = ConfigDocTable.generate(root);
+      const eol = written.content.includes('\r\n') ? 'CRLF' : 'LF';
+      console.log(`[docs:config] 已重生成配置表（${String(written.fieldCount)} 个字段，行尾 ${eol}）`);
+      return 0;
+    } catch (error) {
+      console.error(`[docs:config] 失败 —— ${error instanceof Error ? error.message : String(error)}`);
+      return 1;
+    }
+  }
+
+  /**
+   * 取文档中的生成区（含两行标记）。
+   * @param doc 文档全文（已归一行尾）。
+   * @returns 生成区文本；标记缺失或有交集时为 null。
+   */
   private static sectionOf(doc: string): string | null {
     const begin = doc.indexOf(ConfigDocTable.BEGIN_MARK);
     const end = doc.indexOf(ConfigDocTable.END_MARK);
@@ -96,49 +147,42 @@ export class ConfigDocTable {
     return doc.slice(begin, end + ConfigDocTable.END_MARK.length);
   }
 
-  /** CLI：`--check` 校验漂移；缺省生成并写盘。 */
-  public static run(argv: readonly string[]): number {
-    const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-    const check = argv.includes('--check');
-    const docPath = join(root, ConfigDocTable.DOC_PATH);
-    if (!existsSync(docPath)) {
-      console.error(`[docs:config] 失败 —— 缺少 ${ConfigDocTable.DOC_PATH}`);
-      return 1;
+  /**
+   * 定位首处差异（数量相同的漂移若只报「N vs N」无法定位）。
+   * @param actual 文档侧文本。
+   * @param expected 生成侧文本。
+   * @returns 一行描述（含行号与两侧内容）。
+   */
+  private static firstDiffOf(actual: string, expected: string): string {
+    const got = actual.split('\n');
+    const want = expected.split('\n');
+    const limit = Math.max(got.length, want.length);
+    for (let index = 0; index < limit; index += 1) {
+      const left = got[index];
+      const right = want[index];
+      if (left === right) continue;
+      const line = String(index + 1);
+      if (left === undefined) return `文档少了第 ${line} 行（应为 ${ConfigDocTable.clip(right)}）`;
+      if (right === undefined) return `文档多了第 ${line} 行（${ConfigDocTable.clip(left)}）`;
+      return `第 ${line} 行不一致：文档 ${ConfigDocTable.clip(left)} / 配置面 ${ConfigDocTable.clip(right)}`;
     }
-    const doc = readFileSync(docPath, 'utf8');
-    const table = ConfigDocTable.renderTable(ConfigDocTable.extractFields(root));
-    const section = ConfigDocTable.sectionOf(doc);
-    if (check) {
-      if (section === null) {
-        console.error(`[docs:config] 失败 —— ${ConfigDocTable.DOC_PATH} 缺少生成区标记（先跑 npm run docs:config 生成）`);
-        return 1;
-      }
-      // 生成区内部：标记行之间应与 renderTable 输出一致。
-      const inner = section.slice(ConfigDocTable.BEGIN_MARK.length, section.length - ConfigDocTable.END_MARK.length)
-        .replace(/^\n+/, '').replace(/\n+$/, '');
-      if (inner !== table) {
-        const wantCount = (table.match(/^\| `/gm) ?? []).length;
-        const gotCount = (inner.match(/^\| `/gm) ?? []).length;
-        console.error(
-          `[docs:config] 失败 —— 配置表漂移（文档 ${String(gotCount)} 字段行 vs 配置面 ${String(wantCount)} 字段行）。` +
-            '跑 npm run docs:config 重新生成；确属配置面变更请一并提交新表。',
-        );
-        return 1;
-      }
-      console.log(`[docs:config] OK —— 配置表与配置面一致（${String((table.match(/^\| `/gm) ?? []).length)} 个字段）`);
-      return 0;
-    }
-    if (section === null) {
-      console.error(`[docs:config] 失败 —— ${ConfigDocTable.DOC_PATH} 缺少生成区标记；请先在 §4 手工插入 ${ConfigDocTable.BEGIN_MARK} 与 ${ConfigDocTable.END_MARK} 两行`);
-      return 1;
-    }
-    const next = doc.replace(section, `${ConfigDocTable.BEGIN_MARK}\n${table}\n${ConfigDocTable.END_MARK}`);
-    writeFileSync(docPath, next);
-    console.log(`[docs:config] 已重生成配置表（${String((table.match(/^\| `/gm) ?? []).length)} 个字段）；跑 npm run docs:config:check 可复核`);
-    return 0;
+    return `文档 ${String(got.length)} 行 vs 配置面 ${String(want.length)} 行`;
   }
 
-  /** 是否由 node 直接执行。 */
+  /**
+   * 截断过长的差异行。
+   * @param text 差异行。
+   * @returns 加引号的显示串（≤90 字符）。
+   */
+  private static clip(text: string | undefined): string {
+    const value = (text ?? '').trim();
+    return value.length <= 90 ? `「${value}」` : `「${value.slice(0, 90)}…」`;
+  }
+
+  /**
+   * 是否由 node 直接执行。
+   * @returns 直接执行时为 true。
+   */
   public static isMain(): boolean {
     if (process.argv[1] === undefined) return false;
     return resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();

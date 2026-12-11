@@ -3,44 +3,32 @@ import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxP
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
- * 安全组合裁决（S1，2026-12-10 审计）：适配器两两看都合法、组合起来即「模型可无隔离执行
- * 任意命令」——本类把这条语义冲突收成**组合根的单点裁决**（先例：ServerAuthGuard 是 HTTP
- * 暴露面的唯一裁决点，本类是工具面组合的对应物）。
- *
- * ## 裁决规则
- *
- * `AutoApproval`（对一切审批请求放行）与**非隔离沙箱**（`passthrough` 直通放行一切动作；
- * `policy` 只按危险命令黑名单拦截、未列举的命令放行）组合时，shell/写文件类工具的最后一道
- * 实质门禁同时消失——缺省承诺「fail-closed」在该组合下失守。构造期直接拒绝（`ConfigError`），
- * 绝不静默起跑；宿主确实要这个组合（如受控演示环境）时，必须显式传
- * `riskAcknowledgement: 'unsafe-adapter-combination'` 承认风险，并落一条启动期审计日志。
- *
- * ## 为什么在装配点而不是 ToolGate
- *
- * ToolGate 是**逐次调用**的门禁，看不到「端口组合」这个装配期事实；而组合一旦成形，后续每次
- * 调用都带同一缺口——在装配点一次拦截，比在每次调用上重复判定更早、更便宜、且不可绕过
- * （宿主不可能在两端口间偷换组合而不重建内核）。
+ * 装配期裁决「放权审批 × 非隔离沙箱」：该组合下 shell/写文件类工具的实质门禁同时消失，
+ * 未显式传 `riskAcknowledgement: ACK_UNSAFE` 即抛 CONFIG_ERROR（fail-closed）。
+ * 审批端口可能被缓存/校准装饰，裁决穿透装饰链看真正的裁决者。
  */
 export class AdapterCombinationGuard {
-  /** 逃生门取值（显式承认风险的唯一口令；不设布尔，防止「顺手 true」）。 */
+  /** 逃生门口令（固定字符串而非布尔，防「顺手 true」）。 */
   public static readonly ACK_UNSAFE = 'unsafe-adapter-combination' as const;
-  /** 无隔离审批器名单（name 口径；`deny` 缺省安全，不列）。 */
+  /** 放行一切请求的审批器（name 口径）。 */
   private static readonly PERMISSIVE_APPROVALS: ReadonlySet<string> = new Set(['auto']);
-  /** 无 OS 隔离/仅黑名单的沙箱名单（name 口径）。 */
+  /** 无 OS 级隔离的沙箱（name 口径）。 */
   private static readonly NON_ISOLATING_SANDBOXES: ReadonlySet<string> = new Set([
     'passthrough',
     'policy',
   ]);
+  /** 装饰链穿透上限（正常装配 ≤2 层，此处只防御异常环）。 */
+  private static readonly MAX_DECORATOR_DEPTH = 8;
 
-  // 纯静态类：私有构造器，实例化路径不可达。
   private constructor() {}
 
   /**
-   * 裁决「审批 × 沙箱」组合；危险组合未获显式承认即抛 `ConfigError`。
-   * @param approvals 审批端口。
+   * 危险组合未获显式承认即抛 CONFIG_ERROR。
+   * @param approvals 审批端口（可能是装饰链）。
    * @param sandbox 沙箱端口。
-   * @param acknowledgement 宿主的风险承认口令（`OmniKernelInput.riskAcknowledgement`）。
-   * @param source 装配来源描述（错误消息与审计日志定位用）。
+   * @param acknowledgement 宿主的风险承认口令。
+   * @param source 装配来源（错误消息定位用）。
+   * @returns 无返回值（安全组合或已承认风险时静默通过）。
    */
   public static verify(
     approvals: ApprovalPort,
@@ -48,33 +36,80 @@ export class AdapterCombinationGuard {
     acknowledgement: string | undefined,
     source: string,
   ): void {
-    if (!AdapterCombinationGuard.isUnsafe(approvals, sandbox)) {
+    if (!AdapterCombinationGuard.isUnsafe(approvals, sandbox, source)) {
       return;
     }
     if (acknowledgement === AdapterCombinationGuard.ACK_UNSAFE) {
       return;
     }
+    const permissive = AdapterCombinationGuard.permissiveNameOf(approvals, 0, source) ?? approvals.name;
     throw new OmniError(
       ErrorCode.CONFIG_ERROR,
-      `安全组合拒绝（${source}）：approvals='${String(approvals.name)}' 对一切请求放行，` +
+      `安全组合拒绝（${source}）：approvals='${permissive}' 对一切请求放行` +
+        `（端口名 '${approvals.name}'${permissive === approvals.name ? '' : ' 是包装层，内层放行'}），` +
         `sandbox='${String(sandbox.name)}' 不提供 OS 级隔离（passthrough 全放行 / policy 仅危险命令黑名单）——` +
         `组合后 shell/写文件类工具的实质门禁同时消失，模型可无隔离执行任意命令。` +
         `修正方式（三选一）：① 不传 approvals（缺省 DenyApproval，fail-closed）；` +
-        `② 注入 OS 级沙箱（restricted / windows-native / landlock / seatbelt / bwrap / unshare / container）；` +
+        `② 注入 OS 级沙箱（restricted / windows-native / linux-landlock / macos-seatbelt / ` +
+        `linux-bwrap / wsl-bwrap / linux-unshare / container）；` +
         `③ 确为受控环境时显式传 riskAcknowledgement: '${AdapterCombinationGuard.ACK_UNSAFE}' 承认风险`,
     );
   }
 
   /**
-   * 组合是否危险（放权审批 × 非隔离沙箱）。
-   * @param approvals 审批端口。
+   * 沙箱非隔离且审批链上有放权端口。
+   * @param approvals 审批端口（可能是装饰链）。
    * @param sandbox 沙箱端口。
+   * @param source 装配来源（错误消息定位用）。
    * @returns 危险组合时为 true。
    */
-  private static isUnsafe(approvals: ApprovalPort, sandbox: SandboxPort): boolean {
+  private static isUnsafe(approvals: ApprovalPort, sandbox: SandboxPort, source: string): boolean {
     return (
-      AdapterCombinationGuard.PERMISSIVE_APPROVALS.has(approvals.name) &&
-      AdapterCombinationGuard.NON_ISOLATING_SANDBOXES.has(sandbox.name)
+      AdapterCombinationGuard.NON_ISOLATING_SANDBOXES.has(sandbox.name) &&
+      AdapterCombinationGuard.permissiveNameOf(approvals, 0, source) !== undefined
     );
+  }
+
+  /**
+   * 在审批装饰链上找放权端口（缓存/校准装饰会把 name 变成 cached / `<inner>+conformal`）。
+   * 穿透超过上限时 fail-closed 拒绝装配——无法判定内层即视为不安全。
+   * @param approvals 审批端口。
+   * @param depth 已穿透层数。
+   * @param source 装配来源（错误消息定位用）。
+   * @returns 放权端口名；链上无放权端口时为 undefined。
+   * @throws 装饰链超过 `MAX_DECORATOR_DEPTH` 层时。
+   */
+  private static permissiveNameOf(
+    approvals: ApprovalPort,
+    depth = 0,
+    source = 'AdapterCombinationGuard',
+  ): string | undefined {
+    if (AdapterCombinationGuard.PERMISSIVE_APPROVALS.has(approvals.name)) {
+      return approvals.name;
+    }
+    if (depth >= AdapterCombinationGuard.MAX_DECORATOR_DEPTH) {
+      throw new OmniError(
+        ErrorCode.CONFIG_ERROR,
+        `审批端口装饰链超过 ${String(AdapterCombinationGuard.MAX_DECORATOR_DEPTH)} 层（${source}）：` +
+          `无法判定内层是否为放权审批，按 fail-closed 拒绝装配——请减少审批包装层数（缓存/校准最多两层）`,
+      );
+    }
+    const inner = AdapterCombinationGuard.innerOf(approvals);
+    return inner === undefined
+      ? undefined
+      : AdapterCombinationGuard.permissiveNameOf(inner, depth + 1, source);
+  }
+
+  /**
+   * 取装饰器内层端口（只认显式暴露 `delegate` 的装饰器）。
+   * @param approvals 审批端口。
+   * @returns 内层端口；非装饰器时为 undefined。
+   */
+  private static innerOf(approvals: ApprovalPort): ApprovalPort | undefined {
+    const candidate = (approvals as { readonly delegate?: unknown }).delegate;
+    if (candidate === undefined || candidate === approvals) return undefined;
+    const shape = candidate as { readonly name?: unknown; readonly decide?: unknown };
+    if (typeof shape.name !== 'string' || typeof shape.decide !== 'function') return undefined;
+    return candidate as ApprovalPort;
   }
 }

@@ -1,14 +1,4 @@
-/**
- * 安全组合裁决契约（S1，2026-12-10 审计）。
- *
- * 判据（`AdapterCombinationGuard`）：
- * 1. `AutoApproval × PassthroughSandbox` 走 `ConfigFactory.build` / `OmniKernel.create` 必须**构造期抛错**
- *    （fail-closed：宁可不起跑，也不静默拿到「无审批 + 无隔离」的双无组合）；
- * 2. 同一组合显式传 `riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE` 即放行（逃生门是
- *    固定字符串口令，不是布尔——防止「顺手 true」）；
- * 3. 安全组合（`AutoApproval × landlock-name` / `DenyApproval × PassthroughSandbox`）零干扰放行；
- * 4. 错误消息必须点名三个修正方式之一（可操作），且带机读码 CONFIG_ERROR。
- */
+/** 安全组合裁决契约：危险组合构造期拒绝、逃生门口令、装饰链穿透、安全组合零干扰。 */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
 import { AdapterCombinationGuard, OmniKernel } from '../../src/embed.ts';
+import type { ApprovalDecision, ApprovalPort } from '../../src/contracts/public.ts';
 import {
   AutoApproval,
   ConfigFactory,
@@ -124,3 +115,84 @@ test('S1-5：错误消息包含全部三个可操作修正方式', () => {
     assert.match(message, new RegExp(AdapterCombinationGuard.ACK_UNSAFE), '修正方式 ③ 显式风险承认');
   }
 });
+
+test('S1-6：approvalCache / 校准装饰不得绕过裁决（穿透装饰链看真正的裁决者）', () => {
+  const root = workspace();
+  assert.throws(
+    () =>
+      ConfigFactory.build({
+        ...baseInput(root),
+        approvals: new AutoApproval(),
+        sandbox: new PassthroughSandbox(),
+        approvalCache: true,
+      }),
+    /安全组合拒绝/,
+    'AutoApproval + approvalCache × PassthroughSandbox 仍必须被拒',
+  );
+  assert.throws(
+    () =>
+      ConfigFactory.build({
+        ...baseInput(root),
+        approvals: new AutoApproval(),
+        sandbox: new PassthroughSandbox(),
+        approvalCache: true,
+        calibratedAutonomy: { enabled: true },
+      }),
+    /安全组合拒绝/,
+    '两层装饰叠加也不得逃过裁决',
+  );
+});
+
+test('S1-7：装饰链上的安全内层不误伤（DenyApproval + approvalCache × PassthroughSandbox 照常装配）', () => {
+  const root = workspace();
+  const config = ConfigFactory.build({
+    ...baseInput(root),
+    approvals: new DenyApproval(),
+    sandbox: new PassthroughSandbox(),
+    approvalCache: true,
+  });
+  assert.equal(config.approvals?.name, 'cached', '拒绝型审批被缓存装饰后仍应放行装配');
+});
+
+/** 最小装饰器：最外层暴露 name/decide，内层经 delegate 透出（模拟缓存/校准包装）。 */
+class NamedApproval implements ApprovalPort {
+  public constructor(
+    public readonly name: string,
+    private readonly delegatePort?: ApprovalPort,
+  ) {}
+  public async decide(): Promise<ApprovalDecision> {
+    return 'allow';
+  }
+  /** 内层端口（供装饰链穿透）。 */
+  public get delegate(): ApprovalPort | undefined {
+    return this.delegatePort;
+  }
+}
+
+test('S1-8：装饰链超过穿透上限时 fail-closed 拒绝（无法判定内层即不安全）', () => {
+  const root = workspace();
+  // 10 层包装（超过 MAX_DECORATOR_DEPTH=8），最内层才是 auto。
+  let chain: ApprovalPort = new AutoApproval();
+  for (let depth = 0; depth < 10; depth += 1) {
+    chain = new NamedApproval(`layer-${String(depth)}`, chain);
+  }
+  assert.throws(
+    () => ConfigFactory.build({ ...baseInput(root), approvals: chain, sandbox: new PassthroughSandbox() }),
+    (error: unknown) =>
+      (error as OmniError).code === 'CONFIG_ERROR' && /装饰链超过/u.test((error as Error).message),
+  );
+});
+
+test('S1-9：内层端口形状非法时不误判（delegate 指向缺 name/decide 的对象）', () => {
+  const root = workspace();
+  const broken = {
+    name: 'custom',
+    decide: async (): Promise<ApprovalDecision> => 'deny',
+    delegate: { name: 'auto' },
+  } as unknown as ApprovalPort;
+  assert.doesNotThrow(
+    () => ConfigFactory.build({ ...baseInput(root), approvals: broken, sandbox: new PassthroughSandbox() }),
+    '结构不完整的内层不应被当成审批端口',
+  );
+});
+

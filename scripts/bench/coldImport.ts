@@ -1,38 +1,28 @@
 #!/usr/bin/env node
-/**
- * 冷 import 探针（B1，2026-12-10）：把「嵌入方装好包后首次 `import('@omniharness/kernel')` 要等多久」
- * 从叙事变成可复现数字——`npm run bench:cold` 跑 5 次取中位数，`--check <budgetMs>` 超基线即红。
- *
- * 归因结论（2026-12-10 实测，Win32 NVMe）：
- * - dist/index.js 冷 import ≈ 1.63s；src/index.ts（--experimental-transform-types）≈ 2.5s；
- * - 主因是 **2369 个文件的静态模块图** + Windows fs 延迟（profile 里 internalModuleStat/lstat
- *   占绝对主导；外部包 stub 掉后几乎不变 ⇒ 不是依赖重，是图大）；node:module compile cache
- *   在此形态下无收益（TS 源走 transform，不在 V8 缓存路径上）；
- * - 内存：RSS +71MB / heapUsed +48MB。
- * - 改进路径（需拆 API 面，另行立项）：组合根（Runtime/ConfigFactory/Agent）保持 eager，
- *   OmniKernel/receipts/MCP-serve 等「宿主只偶尔用」的面 lazy 化，预估可省 ~600ms。
- *
- * 运行：`npm run bench:cold`（需先 npm run build）。
- * 门禁：`node scripts/bench/coldImport.ts --check 2000`（CI 可用；阈值放 CI 环境配置里）。
- */
+/** 冷 import 探针：独立子进程测 dist/index.js 首次 import 的中位耗时；`--check <ms>` 超预算即红。 */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { performance } from 'node:perf_hooks';
 
 export class ColdImportProbe {
-  /** 纯静态类：禁止实例化。 */
+  /** 含首跑的测量次数；首跑丢弃后取余下样本中位数。 */
+  private static readonly RUNS = 6;
+
   private constructor() {}
 
-  /** 子进程探针源码：只做一次 import 并上报毫秒（独立进程保证「冷」）。 */
+  /** 子进程只做一次 import 并回报毫秒。 */
   private static readonly CHILD_SOURCE = [
     'const start = performance.now();',
     'await import(process.argv[1]);',
     'process.stdout.write(String(performance.now() - start));',
   ].join('\n');
 
-  /** 跑一次冷 import（独立子进程，FS 已暖但模块图全新）。 */
+  /**
+   * 跑一次冷 import（独立子进程）。
+   * @param targetUrl 目标模块的 file:// URL。
+   * @returns 耗时毫秒。
+   */
   private static runOnce(targetUrl: string): number {
     const result = spawnSync(
       process.execPath,
@@ -53,44 +43,65 @@ export class ColdImportProbe {
   }
 
   /**
-   * 测量 dist/index.js 冷 import：RUNS 次（首次丢弃——子进程模板自身首跑有 JIT 预热），
-   * 取中位数并附带 min/max。
+   * 测 dist/index.js 冷 import。
    * @param root 仓库根。
-   * @param runs 测量次数（含预热；实际样本 = runs - 1）。
-   * @returns 中位数毫秒与样本。
+   * @param runs 测量次数（含首跑；至少 3 次）。
+   * @returns 中位数与参与统计的样本（不含首跑）。
    */
-  public static measure(root: string, runs = 6): { medianMs: number; samples: readonly number[] } {
+  public static measure(root: string, runs = ColdImportProbe.RUNS): { medianMs: number; samples: readonly number[] } {
+    if (!Number.isInteger(runs) || runs < 3) {
+      throw new Error(`runs=${String(runs)} 无意义：至少要 3 次`);
+    }
     const dist = join(resolve(root), 'dist', 'index.js');
     if (!existsSync(dist)) {
-      throw new Error('dist/index.js 不存在：先 npm run build（测的是发布物而非源码）');
+      throw new Error('dist/index.js 不存在：先 npm run build');
     }
     const targetUrl = `file:///${dist.split('\\').join('/')}`;
     const all: number[] = [];
-    for (let i = 0; i < runs; i++) {
+    for (let index = 0; index < runs; index += 1) {
       all.push(ColdImportProbe.runOnce(targetUrl));
     }
-    const samples = all.slice(1); // 丢首跑（loader 模板预热）
-    const sorted = [...samples].sort((a, b) => a - b);
+    const samples = all.slice(1);
+    const sorted = [...samples].sort((left, right) => left - right);
     return { medianMs: sorted[Math.floor(sorted.length / 2)], samples };
   }
 
-  /** CLI：`--check <budgetMs>` 时超基线即 exit 1。 */
+  /**
+   * 解析 `--check` 预算（缺值/非正数即抛错，门禁参数写错必须红）。
+   * @param argv 参数。
+   * @returns 预算毫秒；未提供 `--check` 时为 undefined。
+   */
+  private static budgetOf(argv: readonly string[]): number | undefined {
+    const index = argv.indexOf('--check');
+    if (index < 0) return undefined;
+    const raw = argv[index + 1];
+    const budget = Number(raw);
+    if (raw === undefined || raw.trim() === '' || !Number.isFinite(budget) || budget <= 0) {
+      throw new Error(`--check 需要一个正数毫秒预算（收到 ${String(raw)}）`);
+    }
+    return budget;
+  }
+
+  /**
+   * CLI 入口。
+   * @param argv 参数（不含 node 与脚本路径）。
+   * @returns 退出码（0 通过 / 1 失败）。
+   */
   public static run(argv: readonly string[]): number {
     const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-    const checkIndex = argv.indexOf('--check');
-    const budget = checkIndex >= 0 ? Number(argv[checkIndex + 1]) : undefined;
     try {
+      const budget = ColdImportProbe.budgetOf(argv);
       const { medianMs, samples } = ColdImportProbe.measure(root);
       console.log(
         `[bench:cold] dist/index.js 冷 import 中位数 ${String(Math.round(medianMs))}ms` +
-          `（样本 ${samples.map((s) => String(Math.round(s))).join('/')}ms；归因见脚本头注）`,
+          `（样本 ${samples.map((sample) => String(Math.round(sample))).join('/')}ms）`,
       );
       if (budget !== undefined) {
         if (medianMs > budget) {
-          console.error(`[bench:cold] 失败 —— ${String(Math.round(medianMs))}ms 超基线 ${String(budget)}ms`);
+          console.error(`[bench:cold] 失败 —— ${String(Math.round(medianMs))}ms 超预算 ${String(budget)}ms`);
           return 1;
         }
-        console.log(`[bench:cold] OK —— ≤ 基线 ${String(budget)}ms`);
+        console.log(`[bench:cold] OK —— ≤ 预算 ${String(budget)}ms`);
       }
       return 0;
     } catch (error) {
@@ -99,7 +110,10 @@ export class ColdImportProbe {
     }
   }
 
-  /** 是否由 node 直接执行。 */
+  /**
+   * 是否由 node 直接执行。
+   * @returns 直接执行时为 true。
+   */
   public static isMain(): boolean {
     if (process.argv[1] === undefined) return false;
     return resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();

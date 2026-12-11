@@ -32,6 +32,11 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
     this.onRelax = options.onRelax;
   }
 
+  /** 内层审批端口（供组合裁决穿透装饰链）。 */
+  public get delegate(): ApprovalPort {
+    return this.inner;
+  }
+
   /** {@inheritdoc ApprovalPort.decide} */
   public async decide(request: ApprovalRequest): Promise<ApprovalDecision> {
     const riskScore = ToolRiskScorer.score(request);
