@@ -187,12 +187,13 @@
 ## `limits.json`
 
 **运维限制**：HTTP 主服务的收头/请求时限、并发连接数、请求体上限、静态缓存上限；工作区网页预览源
-的同名三项；A2A 互操作的调用/投递/传输超时、缺省页大小与游标有效期、任务与推送桶上限、入站请求体上限；
-工具族缺省限额（`web_fetch` 的超时与响应体上限、shell 并发与队列上限）；媒体抽帧的 ffmpeg 并发；浏览器
+的同名三项；工具族缺省限额（`web_fetch` 的超时与响应体上限、shell 并发与队列上限）；媒体抽帧的 ffmpeg 并发；浏览器
 （CDP/Playwright）的动作/加载/CDP/建连/启动/探测/空闲关闭超时；LSP 的请求/诊断等待超时；维护巡检与
-会话保留策略（keepNewest / 年龄 / 总量、临时清扫阈值、周期间隔）。这些值此前写死在
-`HttpServer` / `PreviewServer` / `A2aClient` / `A2aPushNotifications` / `A2aTaskStore` / `A2aTaskPager` /
-`HttpA2aTransport` / `HttpA2aServerTransport` / `WebFetchTool` / `FairSessionScheduler` 装配处 /
+会话保留策略（keepNewest / 年龄 / 总量、临时清扫阈值、周期间隔）。A2A 的监听与容量在
+[`a2a.json`](#a2ajson)（**不在本段**：`RuntimeLimits` 的合法段只有
+`http` / `preview` / `media` / `tools` / `browser` / `lsp` / `maintenance`，写 `a2a` 会被启动校验拒绝）。这些值此前写死在
+`HttpServer` / `PreviewServer` /
+`WebFetchTool` / `FairSessionScheduler` 装配处 /
 `MediaStackAssembler` / `CdpClient` / `ChromeProcess` /
 `BrowserSession` / `PlaywrightBrowserSession` / `BrowserAvailability` / `BrowserScreenshotTool` /
 `BrowserActTool` / `LspProcessAdapter` / `LspJsonRpcConnection` / `SessionGc` / `TmpSweep` /
@@ -206,25 +207,6 @@
   },
   "preview": {
     "maxConnections": { "value": 64, "env": "ATTESTKERN_PREVIEW_MAX_CONNECTIONS", "notes": "…" }
-  },
-  "a2a": {
-    "clientTimeoutMs": { "value": 60000, "env": "ATTESTKERN_A2A_CLIENT_TIMEOUT_MS", "notes": "…" },
-    "webhookTimeoutMs": { "value": 10000, "env": "ATTESTKERN_A2A_WEBHOOK_TIMEOUT_MS", "notes": "…" },
-    "pageSize": { "value": 50, "env": "ATTESTKERN_A2A_PAGE_SIZE", "notes": "…" },
-    "pageTokenTtlMs": { "value": 86400000, "env": "ATTESTKERN_A2A_PAGE_TOKEN_TTL_MS", "notes": "…" },
-    "maxPushConfigsPerTask": {
-      "value": 20,
-      "notes": "单任务 push 配置上限（env 仍由 LimitEnv 宽松解释）"
-    },
-    "maxPushTasks": { "value": 500, "notes": "push 配置桶总数上限" },
-    "maxTasks": { "value": 500, "notes": "A2A 任务记录上限" },
-    "maxArtifactsPerTask": { "value": 200, "notes": "单任务产出上限" },
-    "transportSendTimeoutMs": {
-      "value": 10000,
-      "notes": "出站 send 空闲超时（env 仍由 LimitEnv 宽松解释）"
-    },
-    "transportReadTimeoutMs": { "value": 30000, "notes": "入站读超时" },
-    "transportMaxBodyBytes": { "value": 1048576, "notes": "入站请求体上限" }
   },
   "tools": {
     "webFetchTimeoutMs": { "value": 30000, "env": "ATTESTKERN_WEB_FETCH_TIMEOUT_MS", "notes": "…" },
@@ -297,6 +279,19 @@
 配置段与数据文件**同源校验**（`limitsConfigValidator` 直接调用 `RuntimeLimits.validateConfig`）：
 未知段/未知键、非整数、越界一律拒绝启动——这些值直接决定「服务会不会被慢速头拖死 / 被大请求体打爆」，
 静默回落默认值是最危险的一种"看起来配了"。
+
+## `a2a.json`
+
+A2A 1.0 JSON-RPC 服务的监听与容量出厂值（由 `A2aHttpServer` 经 `builtinDefaults.json('a2a')` 读取；
+**不属于 `limits.json`**，也不接受环境变量覆盖——需要改端口/容量时由宿主在 `serveA2a` 选项里显式传）：
+
+| 字段 | 出厂值 | 说明 |
+| ---- | ------ | ---- |
+| `host` | `127.0.0.1` | 监听地址；非回环绑定必须同时提供 Bearer 令牌（`ServerAuthGuard.assertBindSafe`） |
+| `port` | `0` | 0 = 由系统分配空闲端口（`SafePort.acquire`） |
+| `maxBodyBytes` | `1048576` | 单请求体上限（必须为正整数） |
+| `maxTasks` | `1000` | 任务记录上限（必须为正整数） |
+| `requestTimeoutMs` | `30000` | HTTP 请求时限 |
 
 ## `interjection.json`
 

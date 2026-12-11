@@ -28,6 +28,9 @@ const kernel = await AttestKernel.create({
   storage: new MemoryStorage(),      // 生产换 JsonlStorage(dir) 或自实现 StoragePort
   approvals: new AutoApproval(),     // 生产换 RuleApproval；不传落 DenyApproval（fail-closed）
   sandbox: new PassthroughSandbox(), // 生产不传：内核探测 OS 隔离，探测不到落 PolicySandbox 并告警
+  // `auto` + `passthrough` 是「放权审批 × 非隔离沙箱」的危险组合，必须显式承认风险才允许装配
+  // （缺省抛 CONFIG_ERROR；受控环境才这样写，生产请换 OS 级沙箱或 RuleApproval）。
+  riskAcknowledgement: 'unsafe-adapter-combination',
   receipts: { persist: true },       // 回执链落盘（<workspace>/.attestkern/receipts）
 });
 
@@ -74,6 +77,8 @@ const config = ConfigFactory.build({
   events: new SilentEventPort(),
   approvals: new AutoApproval(),
   sandbox: new PassthroughSandbox(),
+  // 同上：危险组合必须显式承认；生产接线请把 approvals 换成 RuleApproval 或注入 OS 级沙箱。
+  riskAcknowledgement: 'unsafe-adapter-combination',
 });
 const result = await new Agent(Runtime.createRuntime(config)).runTask('用一句话介绍自己');
 console.log(result.finalText);
@@ -96,7 +101,8 @@ console.log(result.finalText);
 - `AttestKernel` — 一次装配全部宿主侧能力的句柄类，`create(input)` 是唯一入口。
 - `Runtime` — `createRuntime(config)` 把已解析配置装配成运行时端口集合。
 - `ConfigFactory` — `build(partial)` 填默认端口 / 预算 / 模型，产出 `ResolvedConfig`（唯一配置解析点）。
-- `ResolvedConfig` — 全部端口已填默认的已解析配置（`extends AttestConfig`，用户可写配置面）。
+- `AttestConfig` — 用户可写配置面（`ResolvedConfig` 的父接口；字段表见 §4）。
+- `ResolvedConfig` — 已解析配置：端口与默认值全部就位（`extends AttestConfig`）。
 - `AttestRuntime` — 运行时端口集合（model / tools / storage / events / sandbox / approvals / gate …）。
 - `AttestHome` — 用户级归属根解析：显式值 > `ATTESTKERN_HOME` > `~/.attestkern`。
 - `BuiltinDefaults` — `defaults/*.json` 加载器；文件缺失即抛（安全默认档不可静默变空）。
@@ -190,7 +196,7 @@ console.log(result.finalText);
 `auditRecords: true`、`effectJournal: true`、`ctaMode: 'shadow'`（可显式关）。
 
 <!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->
-**全量配置字段（106 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）：**
+**`AttestConfig` 顶层字段（106 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改；`ResolvedConfig` 另有派生字段与 `attestkern.json` 段结构不在本表）：**
 
 | 字段 | 必选 | 类型 |
 | --- | --- | --- |

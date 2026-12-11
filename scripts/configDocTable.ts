@@ -51,7 +51,7 @@ export class ConfigDocTable {
    */
   public static renderTable(rows: readonly { name: string; optional: boolean; type: string }[]): string {
     const lines = [
-      `**全量配置字段（${String(rows.length)} 个；生成自 \`${ConfigDocTable.CONFIG_SOURCE}\`，此表由脚本生成勿手改）：**`,
+      `**\`AttestConfig\` 顶层字段（${String(rows.length)} 个；生成自 \`${ConfigDocTable.CONFIG_SOURCE}\`，此表由脚本生成勿手改；\`ResolvedConfig\` 另有派生字段与 \`attestkern.json\` 段结构不在本表）：**`,
       '',
       '| 字段 | 必选 | 类型 |',
       '| --- | --- | --- |',

@@ -77,7 +77,7 @@
 ## 5. 验收命令
 
 ```bash
-npm run verify           # 6 段 / 18 项叶子检查（build/coverage/stress 不是门禁）
+npm run verify           # 6 段 / 18 项叶子检查（递归口径含 build/coverage/stress）
 npm run drift:check      # 18 项结构预算（只降不升）
 npm run bench:behavior   # 40 fixture 摘要 + 参考解自检（CI 跑）
 ```

@@ -35,7 +35,7 @@ contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）�
 
 | 入口 | 类 / 位置 | 纪律 |
 | ---- | --------- | ---- |
-| 配置 | `KernelEnv` + `ENV`（`src/kernel/config/kernelEnv.ts`）；`ConfigSections`（`configSections.ts`） | 全仓唯一可读 `process.env` 的类；变量名经 `ENV` 登记表类型检查；127 字段配置按 6 个语义分区提供冻结只读视图（口径以 `drift:check` 的 `config.fields` 为准；分区内与跨分区均无重复字段，由 `tests/unit/configSections.test.ts` 钉住）；裸 `runtime.config.*` 读取为 0（boundary 规则 9；`config.bareReads` 预算 0） |
+| 配置 | `KernelEnv` + `ENV`（`src/kernel/config/kernelEnv.ts`）；`ConfigSections`（`configSections.ts`） | 全仓唯一可读 `process.env` 的类；变量名经 `ENV` 登记表类型检查；127 字段配置**其中 52 个**按 6 个语义分区提供冻结只读视图（分区口径以 `drift:check` 的 `config.fields` 与 `tests/unit/configSections.test.ts` 为准；分区内与跨分区均无重复字段）；裸 `runtime.config.*` 读取为 0（boundary 规则 9；`config.bareReads` 预算 0） |
 | 工具副作用 | `ToolExecutionGate`（`src/kernel/core/stepToolExecutor.ts`） | 审批 → 沙箱 → 授权 → CTA 一条链；`ShellTool` 不重复裁决 |
 | 非工具副作用 | `EffectExecutor`（`src/kernel/core/effects/effectExecutor.ts`） | 长时程验证 / workflow 隔离提交统一走“裁决 → 审计 → 执行”；拒绝抛 `EffectDeniedError` |
 | 会话 | `Session` + `SessionStateStore`（`src/kernel/core/session/`） | 身份 / 跨回合状态 / 回合计数 / close 生命周期 / 当前回合租约由 Agent 持有，无静态可变状态 |
