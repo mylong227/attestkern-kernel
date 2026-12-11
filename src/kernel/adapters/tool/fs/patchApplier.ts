@@ -11,6 +11,7 @@ import type { PatchApplierResult } from "./patchApplier/patchApplierResult.ts";
 import type { MultiApplyResult } from "./patchApplier/multiApplyResult.ts";
 import type { MatchLevel } from "./patchApplier/matchLevel.ts";
 import type { ApplyContext } from "./patchApplier/applyContext.ts";
+import { UnifiedDiffTargets } from '../../../util/unifiedDiffTargets.ts';
 
 /** 单文件行数上限（防超大文件把 ±偏移搜索拖成线性爆炸）。 */
 const SEARCH_WINDOW_LINES = 200;
@@ -183,11 +184,9 @@ export class PatchApplier {
    * @returns 剥掉 `a/` `b/` 前缀与时间戳后的路径；`/dev/null` 返回空串。
    */
   private static targetFileOf(line: string): string {
-    // split 结果至少一个元素；?? 只为类型收口。
-    /* v8 ignore next 1 */
-    const raw = line.slice(4).split('\t')[0] ?? '';
-    const path = raw.trim().replace(/^[ab]\//, '');
-    return path === '/dev/null' ? '' : path;
+    // 解析口径与审批/沙箱侧**同一实现**（UnifiedDiffTargets）：两份手写会让
+    // 「审批看到的目标」与「实际写盘的目标」漂移。见该类注释。
+    return UnifiedDiffTargets.pathOfHeader(line);
   }
 
   /**
