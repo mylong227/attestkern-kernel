@@ -62,17 +62,21 @@ export class TraceCollectingEventPort implements EventPort {
   }
 
   /**
-   * 冲刷：把已构造的 span 导出并等待导出器清空缓冲。
+   * 冲刷：把已构造的 span 导出并等待导出器清空缓冲；**随后冲刷内层端口**。
    *
-   * @returns 导出完成（无论成败）的 Promise。
+   * 2026-12-12 CR P1（环境暴露）：旧实现只 flush 自己，`AgentSessionRuntime.finish`
+   * 调到的 `events.flush` 若被本装饰器包住，宿主事件端口的 flush 永远不会执行——
+   * OTEL 环境变量一开，`sessionFlushFailSoft` 等判据就会看到 0 次 flush。
+   *
+   * @returns 导出与内层 flush 完成（无论成败）的 Promise。
    */
   public async flush(): Promise<void> {
     const spans = this.builder.drain();
-    if (spans.length === 0) {
-      return;
+    if (spans.length > 0) {
+      await this.exporter.export(spans);
+      await this.exporter.flush();
     }
-    await this.exporter.export(spans);
-    await this.exporter.flush();
+    await this.inner.flush?.();
   }
 
   /**

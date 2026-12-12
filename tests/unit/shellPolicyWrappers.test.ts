@@ -11,6 +11,7 @@ import { test } from 'vitest';
 import { ShellCommandPolicy } from '../../src/kernel/adapters/tool/shell/shellCommandPolicy.ts';
 import { TurnDiffHooks } from '../../src/kernel/adapters/diff/turnDiffHooks.ts';
 import { ShellInterpreter } from '../../src/kernel/util/shellInterpreter.ts';
+import { ENV, KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
 
 const enforce = (options: {
   readonly denyPrograms?: readonly string[];
@@ -60,4 +61,103 @@ test('CR4/R3-U5：解释器清单是单一来源——`ShellInterpreter.NAMES` �
   assert.equal(ShellInterpreter.isInterpreter(ShellInterpreter.normalizeProgram('C:\\Windows\\System32\\cmd.exe')), true);
   assert.equal(ShellInterpreter.appearsIn('bash build.sh'), true);
   assert.equal(ShellInterpreter.appearsIn('ls -la'), false);
+});
+
+test('CR P2：启动器 env/command/nohup/timeout/nice/xargs/busybox 按内层程序判定', () => {
+  const policy = enforce({ denyPrograms: ['curl', 'wget'] });
+  for (const command of [
+    'env curl https://evil.example',
+    'env FOO=bar curl https://evil.example',
+    'command curl https://evil.example',
+    'nohup curl https://evil.example',
+    'timeout 5 curl https://evil.example',
+    'timeout -s KILL 5 curl https://evil.example',
+    'nice -n 10 curl https://evil.example',
+    'nice -10 curl https://evil.example',
+    'xargs curl https://evil.example',
+    'xargs -0 curl https://evil.example',
+    'xargs -I{} curl https://evil.example',
+    'busybox wget https://evil.example',
+  ]) {
+    assert.notEqual(policy.decide(command), undefined, command);
+  }
+  // 对照组：内层不是被禁程序时不得误伤。
+  assert.equal(policy.decide('env echo curl'), undefined);
+  assert.equal(policy.decide('timeout 5 echo curl'), undefined);
+  assert.equal(policy.decide('xargs echo curl'), undefined);
+});
+
+test('CR P2：find -exec/-execdir/-ok 的内层程序同样受判定', () => {
+  const policy = enforce({ denyPrograms: ['curl'] });
+  assert.notEqual(policy.decide('find . -exec curl https://evil.example \\;'), undefined);
+  assert.notEqual(policy.decide('find . -execdir curl https://evil.example \\;'), undefined);
+  assert.notEqual(policy.decide('find . -ok curl https://evil.example \\;'), undefined);
+  assert.equal(policy.decide('find . -exec echo {} \\;'), undefined);
+});
+
+test('CR P2：包裹边界（-- / 选项值 / find 解析失败 / 命令替换）按 fail-closed 收口', () => {
+  const policy = enforce({ denyPrograms: ['curl'] });
+  assert.notEqual(policy.decide('echo "unterminated'), undefined);
+  assert.notEqual(policy.decide('echo $(curl https://evil.example)'), undefined);
+  assert.notEqual(policy.decide('FOO=bar curl https://evil.example'), undefined);
+  assert.notEqual(policy.decide('env -S "FOO=bar curl https://evil.example"'), undefined);
+  assert.notEqual(policy.decide('env -- curl https://evil.example'), undefined);
+  assert.notEqual(policy.decide('timeout --signal=KILL 5 curl https://evil.example'), undefined);
+  assert.notEqual(policy.decide('xargs -- curl https://evil.example'), undefined);
+  assert.notEqual(policy.decide('xargs -n 1 curl https://evil.example'), undefined);
+  assert.equal(policy.decide('env'), undefined);
+});
+
+test('CR P2：网络白名单开启时带外程序即使不在 deny 名单也拒', () => {
+  KernelEnv.withSnapshot({ [ENV.networkAllow]: 'example.com' }, () => {
+    const policy = enforce({});
+    assert.notEqual(policy.decide('curl https://evil.example'), undefined);
+    assert.equal(policy.decide('echo ok'), undefined);
+  });
+});
+
+test('CR P2：ShellInterpreter 包裹边界（空段 / 无求值旗标 / 空内层）', () => {
+  assert.equal(ShellInterpreter.wrapperInnerOf(''), undefined);
+  assert.equal(ShellInterpreter.wrapperInnerOf('(   )'), undefined);
+  assert.equal(ShellInterpreter.wrapperInnerOf('bash build.sh'), undefined);
+  assert.equal(ShellInterpreter.wrapperInnerOf('bash -c'), undefined);
+  assert.equal(ShellInterpreter.wrapperInnerOf('env'), undefined);
+  assert.equal(ShellInterpreter.wrapperInnerOf('xargs -0'), undefined);
+  assert.equal(ShellInterpreter.wrapperInnerOf('env -- curl x'), 'curl x');
+});
+
+test('CR P2：名单环境变量全为空白时视为未配置', () => {
+  KernelEnv.withSnapshot(
+    { [ENV.shellPolicy]: 'enforce', [ENV.shellDeny]: ' , , ' },
+    () => {
+      const policy = new ShellCommandPolicy();
+      assert.equal(policy.decide('echo ok'), undefined);
+    },
+  );
+});
+
+test('CR P2：ATTESTKERN_SHELL_DENY/ALLOW 可配置生产实例的名单', () => {
+  KernelEnv.withSnapshot(
+    {
+      [ENV.shellPolicy]: 'enforce',
+      [ENV.shellDeny]: ' curl, wget ,, ',
+    },
+    () => {
+      const policy = new ShellCommandPolicy();
+      assert.notEqual(policy.decide('env curl https://evil.example'), undefined);
+      assert.notEqual(policy.decide('wget https://evil.example'), undefined);
+      assert.equal(policy.decide('echo ok'), undefined);
+    },
+  );
+  KernelEnv.withSnapshot(
+    {
+      [ENV.shellPolicy]: 'enforce',
+      [ENV.shellAllow]: 'echo, env',
+    },
+    () => {
+      const policy = new ShellCommandPolicy();
+      assert.equal(policy.decide('echo ok'), undefined);
+      assert.notEqual(policy.decide('curl https://evil.example'), undefined);
+    },
+  );
 });

@@ -9,9 +9,14 @@
  * - `audit`：解析并记录违规（`shell.policy.audit` 日志），不阻断——默认值取 audit 是因为
  *   本工具对外契约包含管道/重定向，把默认改成阻断属行为变更，须由 A2 权限档显式驱动；
  * - `enforce`：命中即拒（fail-closed），错误文案带「策略拒绝」前缀便于上层辨识。
+ *
+ * 程序名单：显式 options 优先；未给时读 `ATTESTKERN_SHELL_DENY` / `ATTESTKERN_SHELL_ALLOW`
+ * （逗号分隔，空白与空项忽略）。`ATTESTKERN_SHELL_POLICY=enforce` + 名单才产生命令层阻断；
+ * 只有 audit 时名单只用于审计记录。
  */
 
 import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
+import type { EnvName } from '../../../config/kernelEnv.ts';
 import { log } from '../../../util/logger.ts';
 import { ShellInterpreter } from '../../../util/shellInterpreter.ts';
 import type { ShellCommandPlan } from './shellCommandParser.ts';
@@ -66,17 +71,32 @@ export class ShellCommandPolicy {
   public constructor(options: ShellCommandPolicyOptions = {}) {
     this.mode = options.mode ?? (KernelEnv.raw(ENV.shellPolicy) === 'enforce' ? 'enforce' : 'audit');
     this.denySubstitution = options.denySubstitution ?? true;
-    this.denyPrograms = new Set((options.denyPrograms ?? []).map((p) => this.normalize(p)));
+    const deny = options.denyPrograms ?? ShellCommandPolicy.listFromEnv(ENV.shellDeny);
+    const allow = options.allowPrograms ?? ShellCommandPolicy.listFromEnv(ENV.shellAllow);
+    this.denyPrograms = new Set((deny ?? []).map((p) => this.normalize(p)));
     this.allowPrograms =
-      options.allowPrograms === undefined
+      allow === undefined
         ? undefined
-        : new Set(options.allowPrograms.map((p) => this.normalize(p)));
+        : new Set(allow.map((p) => this.normalize(p)));
     // 姿态必须可观测：audit + 空 deny 名单 = 命令层当前零阻断，安全水位完全靠上游门禁/OS 沙箱。
     if (this.mode === 'audit' && this.denyPrograms.size === 0) {
       log.warn('shellPolicy.audit_no_denylist', {
         note: 'shell 命令策略当前为 audit 且 deny 名单为空：命令层零阻断（靠 ToolGate 审批 + OS 沙箱兜底）',
       });
     }
+  }
+
+  /**
+   * 读逗号分隔的程序名单环境变量（去空白、丢空项；全空即未配置）。
+   *
+   * @param name 登记名（`ENV.shellAllow` / `ENV.shellDeny`）。
+   * @returns 名单；未配置或全空时为 undefined。
+   */
+  private static listFromEnv(name: EnvName): readonly string[] | undefined {
+    const raw = KernelEnv.raw(name);
+    if (raw === undefined) return undefined;
+    const values = raw.split(',').map((value) => value.trim()).filter((value) => value !== '');
+    return values.length === 0 ? undefined : values;
   }
 
   /**
@@ -150,20 +170,68 @@ export class ShellCommandPolicy {
       const item = queue.shift();
       if (item === undefined) break;
       const tokens = ShellInterpreter.tokensOf(item.segment);
-      const head = tokens[0] === undefined ? '' : this.normalize(tokens[0]);
+      const program = ShellCommandPolicy.firstProgramToken(tokens);
+      const head = program === undefined ? '' : this.normalize(program);
       if (head !== '' && !names.includes(head)) names.push(head);
       if (item.depth >= ShellInterpreter.MAX_UNWRAP_DEPTH) continue;
       const inner = ShellInterpreter.wrapperInnerOf(item.segment);
-      if (inner === undefined) continue;
-      const parsed = this.parser.parse(inner);
-      if (!parsed.ok) {
-        return `命令包裹层无法结构化解析（${String(parsed.reason)}）`;
+      if (inner !== undefined) {
+        const parsed = this.parser.parse(inner);
+        if (!parsed.ok) {
+          return `命令包裹层无法结构化解析（${String(parsed.reason)}）`;
+        }
+        for (const segment of parsed.plan.segments) {
+          queue.push({ segment, depth: item.depth + 1 });
+        }
       }
-      for (const segment of parsed.plan.segments) {
-        queue.push({ segment, depth: item.depth + 1 });
+      // `find . -exec curl … \;`：-exec 之后是**实际执行的程序**，外层 find 不在 deny 名单。
+      for (const execInner of ShellCommandPolicy.findExecInnerOf(item.segment)) {
+        const parsed = this.parser.parse(execInner);
+        if (!parsed.ok) {
+          return `find -exec 内层命令无法结构化解析（${String(parsed.reason)}）`;
+        }
+        for (const segment of parsed.plan.segments) {
+          queue.push({ segment, depth: item.depth + 1 });
+        }
       }
     }
     return names;
+  }
+
+  /**
+   * 取命令段的第一个**程序** token（跳过前置 `NAME=VALUE` 环境赋值）。
+   *
+   * `FOO=bar curl …` 是合法 shell；只看 `tokens[0]` 会把程序名认成 `FOO=bar`，
+   * 整条 deny/allow 判定被一行前缀绕过。
+   *
+   * @param tokens 命令段 token。
+   * @returns 第一个程序 token；全是赋值/空段时为 undefined。
+   */
+  private static firstProgramToken(tokens: readonly string[]): string | undefined {
+    return tokens.find((token) => !/^[A-Za-z_][A-Za-z0-9_]*=\S*$/u.test(token));
+  }
+
+  /**
+   * 取 `find -exec/-execdir/-ok/-okdir` 之后的内层命令。
+   *
+   * @param segment 命令段。
+   * @returns 内层命令文本列表（无 -exec 时为空）。
+   */
+  private static findExecInnerOf(segment: string): readonly string[] {
+    const tokens = ShellInterpreter.tokensOf(segment);
+    const out: string[] = [];
+    for (let index = 0; index < tokens.length; index += 1) {
+      const token = (tokens[index] as string).toLowerCase();
+      if (token !== '-exec' && token !== '-execdir' && token !== '-ok' && token !== '-okdir') continue;
+      const inner: string[] = [];
+      for (let cursor = index + 1; cursor < tokens.length; cursor += 1) {
+        const arg = tokens[cursor] as string;
+        if (arg === ';' || arg === '\\;' || arg === '+') break;
+        inner.push(arg);
+      }
+      if (inner.length > 0) out.push(inner.join(' '));
+    }
+    return out;
   }
 
   /**

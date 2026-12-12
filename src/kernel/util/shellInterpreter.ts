@@ -12,6 +12,9 @@
  * 两处若各写一份名字表，任何一边新增解释器都会留下静默缺口（正是本仓「同类逻辑出现第二份
  * 即抽共享类」要防的形态），故名字、求值旗标与包裹拆解都收在这里。
  */
+/**
+ * shell 解释器/启动器名单与解包（命令策略与回合 diff 共用同一份名字表）。
+ */
 export class ShellInterpreter {
   /**
    * 解释器程序名（已归一化：小写、无平台扩展名）。
@@ -62,6 +65,39 @@ export class ShellInterpreter {
     '-encodedcommand',
     '-enc',
   ]);
+
+  /**
+   * 启动器解包规格（`env curl` / `timeout 5 curl` / `xargs curl` …）。
+   *
+   * 这些程序本身不执行业务动作，只把命令转交出去；只审外层名字等于把 deny/allow
+   * 名单整层绕过。表是数据，新增启动器只改这里，不在判定分支里加 if。
+   */
+  private static readonly LAUNCHERS: Readonly<Record<string, {
+    readonly valueFlags: readonly string[];
+    readonly operands: number;
+    readonly numericOperand?: boolean;
+  }>> = {
+    busybox: { valueFlags: [], operands: 0 },
+    chrt: {
+      valueFlags: ['-p', '--pid', '-T', '-D', '-P', '-R', '-F', '-B', '-E', '-I', '-S', '-O'],
+      operands: 1,
+      numericOperand: true,
+    },
+    command: { valueFlags: [], operands: 0 },
+    doas: { valueFlags: ['-u', '-C'], operands: 0 },
+    env: { valueFlags: ['-u', '--unset', '-C', '--chdir'], operands: 0 },
+    ionice: { valueFlags: ['-c', '--class', '-n', '--classdata', '-p', '--pid'], operands: 0 },
+    nice: { valueFlags: ['-n', '--adjustment'], operands: 1, numericOperand: true },
+    nohup: { valueFlags: [], operands: 0 },
+    setsid: { valueFlags: [], operands: 0 },
+    stdbuf: { valueFlags: ['-i', '-o', '-e', '--input', '--output', '--error'], operands: 0 },
+    sudo: {
+      valueFlags: ['-u', '-g', '-p', '-C', '-h', '-r', '-t', '-U', '-T'],
+      operands: 0,
+    },
+    timeout: { valueFlags: ['-s', '--signal', '-k', '--kill-after'], operands: 1 },
+    xargs: { valueFlags: [], operands: 0 },
+  };
 
   /** 解包递归深度上限（包裹可以套包裹；超过即停止，交给上层按最外层判定）。 */
   public static readonly MAX_UNWRAP_DEPTH = 3;
@@ -162,7 +198,7 @@ export class ShellInterpreter {
     const tokens = ShellInterpreter.tokensOf(trimmed);
     const head = tokens[0] === undefined ? '' : ShellInterpreter.normalizeProgram(tokens[0]);
     if (!ShellInterpreter.isInterpreter(head)) {
-      return undefined;
+      return ShellInterpreter.launcherInnerOf(tokens);
     }
     const flagIndex = tokens.findIndex(
       (token, index) => index > 0 && ShellInterpreter.EVAL_FLAGS.has(token.toLowerCase()),
@@ -171,6 +207,71 @@ export class ShellInterpreter {
       return undefined;
     }
     const inner = tokens.slice(flagIndex + 1).join(' ').trim();
+    return inner === '' ? undefined : inner;
+  }
+
+  /**
+   * 取启动器转交的内层命令（`env` / `command` / `nohup` / `timeout` / `nice` / `xargs` …）。
+   *
+   * @param tokens 已切分的命令段 token。
+   * @returns 内层命令文本；不是已知启动器或无内层命令时为 undefined。
+   */
+  private static launcherInnerOf(tokens: readonly string[]): string | undefined {
+    const head = tokens[0] === undefined ? '' : ShellInterpreter.normalizeProgram(tokens[0]);
+    if (head === 'xargs') return ShellInterpreter.xargsInnerOf(tokens);
+    const spec = ShellInterpreter.LAUNCHERS[head];
+    if (spec === undefined) return undefined;
+    let index = 1;
+    while (index < tokens.length) {
+      const token = tokens[index] as string;
+      if (token === '--') {
+        index += 1;
+        break;
+      }
+      if (token.startsWith('-') && token !== '-') {
+        const lower = token.toLowerCase();
+        const equals = lower.indexOf('=');
+        const flag = equals < 0 ? lower : lower.slice(0, equals);
+        const takesNext = spec.valueFlags.some((candidate) => candidate === flag);
+        index += takesNext && equals < 0 ? 2 : 1;
+        continue;
+      }
+      if (/^[A-Za-z_][A-Za-z0-9_]*=\S*$/u.test(token)) {
+        index += 1;
+        continue;
+      }
+      break;
+    }
+    let skipped = 0;
+    while (skipped < spec.operands && index < tokens.length) {
+      if (spec.numericOperand === true && !/^\d+$/u.test(tokens[index] as string)) break;
+      index += 1;
+      skipped += 1;
+    }
+    const inner = tokens.slice(index).join(' ').trim();
+    return inner === '' ? undefined : inner;
+  }
+
+  /**
+   * `xargs` 的内层命令：选项可带独立值（`-n 1`）或紧贴值（`-I{}`）。
+   *
+   * @param tokens 已切分的命令段 token。
+   * @returns 内层命令文本；没有显式命令时为 undefined。
+   */
+  private static xargsInnerOf(tokens: readonly string[]): string | undefined {
+    let index = 1;
+    while (index < tokens.length) {
+      const token = tokens[index] as string;
+      if (token === '--') {
+        index += 1;
+        break;
+      }
+      if (!token.startsWith('-') || token === '-') break;
+      const lower = token.toLowerCase();
+      const takesNext = token.length === 2 && ['-i', '-l', '-n', '-p', '-s', '-a', '-d', '-e'].includes(lower);
+      index += takesNext ? 2 : 1;
+    }
+    const inner = tokens.slice(index).join(' ').trim();
     return inner === '' ? undefined : inner;
   }
 }

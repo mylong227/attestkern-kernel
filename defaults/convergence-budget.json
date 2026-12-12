@@ -3,24 +3,24 @@
   "updatedAt": "2026-12-12",
   "metrics": {
     "src.lines": {
-      "max": 190749,
-      "note": "理由：2026-12-12 CR5 收口（收尾）：为满足 boundary 规则 9（单文件单类型）与 god 类上限（AuditPacks 719 行、McpMethodService 26 方法），把形状表/观察者通知器/契约类型拆成 17 个单一职责文件（+2 导出类）；旧值不可达（不拆则 boundary/god 门禁红）"
+      "max": 191076,
+      "note": "理由：2026-12-12 P2 收口：shell 策略跳过前置 NAME=VALUE 赋值（修复 FOO=bar curl 绕过），新增 firstProgramToken 与判据（+14 行）；旧预算不可达"
     },
     "src.files": {
-      "max": 2764,
-      "note": "理由：2026-12-12 CR5 收口（收尾）：为满足 boundary 规则 9（单文件单类型）与 god 类上限（AuditPacks 719 行、McpMethodService 26 方法），把形状表/观察者通知器/契约类型拆成 17 个单一职责文件（+2 导出类）；旧值不可达（不拆则 boundary/god 门禁红）"
+      "max": 2766,
+      "note": "理由：2026-12-12 P1 收口：vm 档改为独立 Worker 执行，新增 Worker 入口与两个单类型文件（150 行），用于阻断丢弃 rejected Promise / 构造器链动态 import 导致的宿主进程崩溃；旧预算不可达"
     },
     "src.exportClasses": {
       "max": 910,
-      "note": "理由：2026-12-12 CR5 收口（收尾）：为满足 boundary 规则 9（单文件单类型）与 god 类上限（AuditPacks 719 行、McpMethodService 26 方法），把形状表/观察者通知器/契约类型拆成 17 个单一职责文件（+2 导出类）；旧值不可达（不拆则 boundary/god 门禁红）"
+      "note": "理由：2026-12-12 P1 覆盖收口：导出 IsolationVmWorker 供直接判据（+1 导出类、+1 行），Worker 入口的父端口分支加 1 条 v8 ignore（只在独立线程执行）；旧预算不可达"
     },
     "pkg.subpaths": {
       "max": 18,
       "note": "exports 显式子路径数（真实公开面）。"
     },
     "config.envNames": {
-      "max": 96,
-      "note": "理由：2026-12-12 CR5 全量收口（第二批）：G/H/I 三批 41+ 项落地（遥测三态/机读字段/回执缓存、委派与配置路径遏制、组合根与工作台、模型/浏览器/媒体/闸门），新增守卫类与判据文件 30 个（其中 4 个纯静态类的私有构造豁免 +4 v8 ignore）、技能信任公钥新增 env ATTESTKERN_SKILL_TRUSTED_KEY；旧值不可达（删掉守卫类或不加豁免即回退缺陷）"
+      "max": 98,
+      "note": "理由：2026-12-12 P2 收口：shell 策略补启动器（env/command/nohup/timeout/nice/xargs/busybox）与 find -exec 展开，并支持 ATTESTKERN_SHELL_DENY/ALLOW 名单（新增 2 个 env 名、162 行）；旧预算不可达"
     },
     "config.envSites": {
       "max": 1,
@@ -55,12 +55,12 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 393,
-      "note": "理由：2026-12-12 CR5 全量收口（第二批）：G/H/I 三批 41+ 项落地（遥测三态/机读字段/回执缓存、委派与配置路径遏制、组合根与工作台、模型/浏览器/媒体/闸门），新增守卫类与判据文件 30 个（其中 4 个纯静态类的私有构造豁免 +4 v8 ignore）、技能信任公钥新增 env ATTESTKERN_SKILL_TRUSTED_KEY；旧值不可达（删掉守卫类或不加豁免即回退缺陷）"
+      "max": 394,
+      "note": "理由：2026-12-12 P1 覆盖收口：导出 IsolationVmWorker 供直接判据（+1 导出类、+1 行），Worker 入口的父端口分支加 1 条 v8 ignore（只在独立线程执行）；旧预算不可达"
     },
     "docs.bytes": {
-      "max": 118052,
-      "note": "理由：2026-12-12 CR4：AttestConfig 新增 providerPresets（自建网关覆盖下传 modelRouter），生成式配置表随之 +1 字段；docs.bytes 随正文增长，旧值不可达"
+      "max": 118133,
+      "note": "理由：2026-12-12 P1 收口：vm 档改为独立 Worker 执行，新增 Worker 入口与两个单类型文件（150 行），用于阻断丢弃 rejected Promise / 构造器链动态 import 导致的宿主进程崩溃；旧预算不可达"
     },
     "scripts.lines": {
       "max": 15990,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 24458,
-      "note": "理由：2026-12-12 CR5 全量收口（第二批）：G/H/I 三批 41+ 项落地（遥测三态/机读字段/回执缓存、委派与配置路径遏制、组合根与工作台、模型/浏览器/媒体/闸门），新增守卫类与判据文件 30 个（其中 4 个纯静态类的私有构造豁免 +4 v8 ignore）、技能信任公钥新增 env ATTESTKERN_SKILL_TRUSTED_KEY；旧值不可达（删掉守卫类或不加豁免即回退缺陷）"
+      "max": 24609,
+      "note": "理由：2026-12-12 P1 覆盖收口：导出 IsolationVmWorker 供直接判据（+1 导出类、+1 行），Worker 入口的父端口分支加 1 条 v8 ignore（只在独立线程执行）；旧预算不可达"
     }
   }
 }

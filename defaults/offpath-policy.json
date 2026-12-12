@@ -167,6 +167,18 @@
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
+      "file": "src/kernel/adapters/isolation/isolationVmWorker.ts",
+      "reason": "vm 档执行 Worker 入口：由 WorkerEntryUrl 以子进程方式拉起（静态图看不到 spawn），不属任何公开入口闭包"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/isolationVmWorker/isolationVmWorkerData.ts",
+      "reason": "vm 档执行 Worker 入参类型（规则 9 单类型拆分；编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/isolationVmWorker/isolationVmWorkerMessage.ts",
+      "reason": "vm 档执行 Worker 回传消息类型（规则 9 单类型拆分；编译期擦除，不是运行时路径）"
+    },
+    {
       "file": "src/kernel/eval/longTaskAgentRunner.ts",
       "reason": "离线评测与长任务跑批，不进入默认运行时"
     },

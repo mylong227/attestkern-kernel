@@ -333,3 +333,31 @@ test('CR5：eval 拼接构造的动态 import 不产生宿主级未处理 reject
     assert.match(result.denied.reason, /eval|Function/u);
   }
 });
+
+test('CR P1：丢弃的 rejected Promise 只终止执行线程，不得带走宿主', async () => {
+  const ladder = new IsolationLadder();
+  const result = await ladder.run({
+    asset: assetAt('vm'),
+    payload: {
+      kind: 'js-source',
+      code: '(() => { Promise.reject(new Error("discarded-rejection")); return 1; })()',
+      filename: 'discarded-rejection.js',
+    },
+  });
+  assert.strictEqual(result.ok, false, '载荷制造了未处理拒绝，不能报成功');
+  if (!result.ok) assert.match(result.denied.reason, /未处理|Promise/u);
+});
+
+test('CR P1：构造器链动态 import 只终止执行线程，不得带走宿主', async () => {
+  const ladder = new IsolationLadder();
+  const result = await ladder.run({
+    asset: assetAt('vm'),
+    payload: {
+      kind: 'js-source',
+      code: '(() => { ({}).constructor.constructor("im" + "port(\'node:fs\')")(); return 1; })()',
+      filename: 'constructor-import.js',
+    },
+  });
+  assert.strictEqual(result.ok, false, '绕过文本闸门的动态 import 必须被拒');
+  if (!result.ok) assert.match(result.denied.reason, /动态 import|ERR_VM_DYNAMIC_IMPORT/u);
+});

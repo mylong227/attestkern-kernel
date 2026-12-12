@@ -98,6 +98,9 @@ export const ENV = {
   semanticRecall: 'ATTESTKERN_SEMANTIC_RECALL',
   sessionsDir: 'ATTESTKERN_SESSIONS_DIR',
   shellPolicy: 'ATTESTKERN_SHELL_POLICY',
+  /** shell 工具层的允许/拒绝程序名单（逗号分隔；只在 `ATTESTKERN_SHELL_POLICY=enforce` 时阻断）。 */
+  shellAllow: 'ATTESTKERN_SHELL_ALLOW',
+  shellDeny: 'ATTESTKERN_SHELL_DENY',
   skillBudgetChars: 'ATTESTKERN_SKILL_BUDGET_CHARS',
   /** 技能包验签的可信公钥（PEM；签名包不带它一律拒绝，见 `SkillManifestSigner`）。 */
   skillTrustedKey: 'ATTESTKERN_SKILL_TRUSTED_KEY',

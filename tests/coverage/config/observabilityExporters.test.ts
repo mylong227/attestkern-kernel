@@ -295,11 +295,12 @@ test('TraceCollectingEventPort：事件原样透传；会话切换时先冲刷�
   assert.ok((exported[0] ?? []).some((span) => span.name.startsWith('tool.')));
 });
 
-test('TraceCollectingEventPort.flush：无 span 时不调用导出器（不制造空批次）', async () => {
+test('TraceCollectingEventPort.flush：无 span 时不调用导出器，但仍 flush 内层端口', async () => {
   let exported = 0;
   let flushed = 0;
+  const inner = new RecordingPort();
   const trace = new TraceCollectingEventPort({
-    inner: new RecordingPort(),
+    inner,
     exporter: {
       name: 'stub',
       export: async () => {
@@ -313,6 +314,7 @@ test('TraceCollectingEventPort.flush：无 span 时不调用导出器（不制�
   await trace.flush();
   assert.equal(exported, 0);
   assert.equal(flushed, 0);
+  assert.equal(inner.flushed, 1, '装饰器不得吞掉内层事件端口的 flush');
 });
 
 // ---------------------------------------------------------------------------
