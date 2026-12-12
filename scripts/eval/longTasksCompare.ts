@@ -105,7 +105,8 @@ class LongTasksCompare {
   }
 
   /** 按 model 分桶（同模型多份 receipt 合并运行数；任务数 = 去重并集）。 */
-  public static bucket(items: readonly { readonly file: string; readonly receipt: LongTaskReceipt }[]) {    const byModel = new Map<string, { provider: string; receipts: LongTaskReceipt[] }>();
+  public static bucket(items: readonly { readonly file: string; readonly receipt: LongTaskReceipt }[]) {
+    const byModel = new Map<string, { provider: string; receipts: LongTaskReceipt[] }>();
     for (const { file, receipt } of items) {
       const key = `${receipt.meta.provider}/${receipt.meta.model}`;
       const bucket = byModel.get(key) ?? { provider: receipt.meta.provider, receipts: [] };

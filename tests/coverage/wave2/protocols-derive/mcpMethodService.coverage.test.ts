@@ -336,7 +336,8 @@ describe('McpMethodService：异步任务与 MRTR', () => {
     assert.equal(fixture.errorCodeOf(modernNoCapability), McpProtocol.ERROR_MISSING_CLIENT_CAPABILITY);
   });
 
-  test('MRTR：现代 input_required → requestState 重试 → allow 执行', async () => {    const calls: unknown[] = [];
+  test('MRTR：现代 input_required → requestState 重试 → allow 执行', async () => {
+    const calls: unknown[] = [];
     let mode: McpInputRequiredDecision = {
       kind: 'input_required',
       inputRequests: { approval: { method: 'elicitation/create', params: {} } },

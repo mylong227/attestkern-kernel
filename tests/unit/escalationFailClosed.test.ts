@@ -132,3 +132,25 @@ test('配置校验：提权档弱于基础档 ⇒ 拒绝（fail-closed）', () =
   // 基础档未声明时配置层无从判断真实档位（运行时缺省已 fail-closed），不臆断拒绝。
   assert.doesNotThrow(() => ConfigError.normalizeConfig({ elevatedSandbox: 'passthrough' }));
 });
+
+test('CR3：危险动作判定先规范化——大写/制表符/前导空白不得绕过 abort', async () => {
+  const escalation = new AutoEscalation();
+  for (const target of ['RM -rf /', 'rm\t-rf /', '  rm -rf ~', 'rm -f -r /']) {
+    const decision = await escalation.decide({
+      sessionId: 's',
+      toolName: 'shell',
+      target,
+      reason: 'denied',
+      deniedBy: 'sandbox',
+    });
+    assert.equal(decision, 'abort', `危险动作不得提权：${JSON.stringify(target)}`);
+  }
+  const benign = await escalation.decide({
+    sessionId: 's',
+    toolName: 'shell',
+    target: 'rmdir build',
+    reason: 'denied',
+    deniedBy: 'sandbox',
+  });
+  assert.equal(benign, 'escalate', '词边界：rmdir 不属于 rm');
+});

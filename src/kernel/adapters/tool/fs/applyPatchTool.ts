@@ -433,7 +433,7 @@ export class ApplyPatchTool {
         await lease.write(output.content);
         written.push(output.targetFile);
       } catch (error) {
-        const rolled = await this.rollback(
+        const { rolled, failed } = await this.rollback(
           written,
           originals,
           existing,
@@ -447,7 +447,12 @@ export class ApplyPatchTool {
           ok: false,
           error:
             `补丁落盘失败: ${String(ErrorMessage.of(error))}` +
-            `（已回滚 ${String(rolled)} 个文件，工作区保持补丁前状态）`,
+            // 2026-12-12 CR3：回滚本身也可能失败（磁盘满/权限/占用/租约守卫）。只有**全部**
+            // 回滚成功才允许宣称「工作区保持补丁前状态」；否则如实报出仍是补丁后内容的目标。
+            (failed.length === 0
+              ? `（已回滚 ${String(rolled.length)} 个文件，工作区保持补丁前状态）`
+              : `（回滚 ${String(rolled.length)}/${String(written.length)} 个文件；以下目标仍是补丁后内容，需重试或手工还原：` +
+                `${String(failed.join(', '))}）`),
         };
       }
     }
@@ -497,7 +502,7 @@ export class ApplyPatchTool {
    * @param leases 绝对路径 → 写租约。
    * @param ledger 账本。
    * @param root 本次调用解析出的工作区根。
-   * @returns 成功回滚的文件数。
+   * @returns 成功回滚的路径与回滚失败的路径（失败项仍是补丁后内容，调用方须如实报出）。
    */
   private async rollback(
     written: readonly string[],
@@ -507,8 +512,9 @@ export class ApplyPatchTool {
     ledger: FileContentLedger,
     owner: string,
     root: string,
-  ): Promise<number> {
-    let rolled = 0;
+  ): Promise<{ readonly rolled: readonly string[]; readonly failed: readonly string[] }> {
+    const rolled: string[] = [];
+    const failed: string[] = [];
     for (const target of [...written].reverse()) {
       const absolute = resolve(root, target);
       const lease = leases.get(absolute);
@@ -530,15 +536,16 @@ export class ApplyPatchTool {
         } else {
           ledger.forget(absolute);
         }
-        rolled += 1;
+        rolled.push(target);
       } catch (error) {
+        failed.push(target);
         log.warn('tool.apply_patch.rollback.failed', {
           target,
           error: ErrorMessage.of(error),
         });
       }
     }
-    return rolled;
+    return { rolled, failed };
   }
 
   /**

@@ -93,3 +93,14 @@ test('Runtime.createRuntime：进化台账路径被文件占位 ⇒ 捕获后降
     await rm(workspace, { recursive: true, force: true });
   }
 });
+
+test('CR3：工作区快照端口由组合根注入（检查点文件侧恢复不再永远 NOT_CONFIGURED）', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-runtime-snapshot-'));
+  try {
+    const runtime = await Runtime.createRuntime(configOf(workspace));
+    assert.equal(typeof runtime.workspaceSnapshot?.restore, 'function', '组合根必须注入文件快照端口');
+    await runtime.dispose?.();
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+});

@@ -282,8 +282,15 @@ export class SessionGc {
             continue;
           }
           content = readFileSync(sessionFile, 'utf8');
-        } catch {
-          continue; // 读不到（被锁/被删）就当它引用了一切之外的东西——保守，不删任何候选
+        } catch (error) {
+          // 2026-12-12 CR3：读不到 ≠ 没有引用。Windows 上 serve/杀软/索引器持有句柄会让
+          // readFileSync 抛 EBUSY/EPERM，而被锁的会话日志**仍然存活**并可能引用着候选附件；
+          // 只有「文件确实已不存在」（ENOENT）才能安全地当作无引用。其余失败一律按
+          // 「引用了全部候选」处理——宁可少删，不可错删（附件是 content-addressed 的唯一副本）。
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+            for (const candidate of candidates) referenced.add(candidate.path);
+          }
+          continue;
         }
         for (const candidate of candidates) {
           if (referenced.has(candidate.path)) continue;

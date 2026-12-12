@@ -167,7 +167,9 @@ export class McpServeRunner {
       return;
     }
     const { StdioServerTransport } = await import('@modelcontextprotocol/server/stdio');
-    await new SdkMcpServerAdapter(tools, info, () => options.context.sessionId).connectTransport(
+    // 2026-12-12 CR3：整份上下文下传（旧实现只传会话 id，适配器再拿 `process.cwd()` 补
+    // workspaceRoot ⇒ 外部客户端绕过声明工作区，且委派/隔离约束静默失效）。
+    await new SdkMcpServerAdapter(tools, info, options.context).connectTransport(
       new StdioServerTransport(),
     );
   }

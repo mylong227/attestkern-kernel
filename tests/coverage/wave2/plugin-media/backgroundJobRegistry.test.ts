@@ -235,3 +235,19 @@ test('容量：满 20 条且无已结束作业 ⇒ 拒绝；有已结束作业 �
   );
 });
 
+
+test('CR3 start：cwd 按调用方会话覆盖（子代理后台命令不得落在装配根）', () => {
+  const { root, registry } = registryOf();
+  const childRoot = join(root, 'child-workspace');
+  mkdirSync(childRoot, { recursive: true });
+  registry.start('pwd', {}, childRoot);
+  const overridden = harness.spawn.mock.calls[0]?.[2] as Record<string, unknown>;
+  assert.equal(overridden['cwd'], childRoot);
+  // 未指定（或空串）仍回落装配期根：老调用方行为不变。
+  registry.start('pwd', {});
+  const fallback = harness.spawn.mock.calls[1]?.[2] as Record<string, unknown>;
+  assert.equal(fallback['cwd'], root);
+  registry.start('pwd', {}, '');
+  const empty = harness.spawn.mock.calls[2]?.[2] as Record<string, unknown>;
+  assert.equal(empty['cwd'], root);
+});

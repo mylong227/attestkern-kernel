@@ -314,3 +314,16 @@ test('post：写后读不到内容（apply_patch 删除了文件）⇒ invalidat
   assert.deepEqual(tracker.writes, []);
   assert.deepEqual(tracker.invalidated, []);
 });
+
+test('CR3：delete 目标越界（盘符 / UNC / ..）按 mutate 处理，不读区外文件', async () => {
+  for (const command of ['del C:\\Users\\x\\.ssh\\id_rsa', 'del \\\\srv\\share\\x', 'del ..\\..\\notes.txt', 'rm ../outside.txt']) {
+    assert.deepEqual(TurnDiffHooks.classifyShell(command), { kind: 'mutate' }, command);
+  }
+
+  // 基线侧第二道闸：写类工具的参数路径越界时同样不读盘（不登记基线、不 invalidate）。
+  const tracker = new RecordingTracker();
+  const workspace = workspaces.create('diff-escape');
+  const hooks = hooksOf(tracker, workspace);
+  await hooks.pre?.(contextOf('write_file', { path: '../evil.txt', content: 'x' }));
+  assert.equal(tracker.recorded.length, 0, '越界路径不得读入基线');
+});

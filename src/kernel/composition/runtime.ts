@@ -26,6 +26,7 @@ import { TwistDiscoveryEngine } from '../evolution/twistDiscoveryEngine.ts';
 import { NativeBackend } from '../native/nativeBackend.ts';
 import { PathSuggestion } from '../adapters/tool/fs/pathSuggestion.ts';
 import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
+import { GitWorkspaceSnapshot } from '../adapters/workspace/gitWorkspaceSnapshot.ts';
 import { ContextCacheReadoutLedger } from '../observability/contextCacheReadoutLedger.ts';
 import { ToolResultBudgetLedger } from '../observability/toolResultBudgetLedger.ts';
 import { RbacPolicy } from '../security/rbacPolicy.ts';
@@ -112,6 +113,10 @@ export class Runtime {
       skillPreapproval,
       verificationRunner,
       toolResourceGate: new ToolResourceGate(),
+      // 2026-12-12 CR3：检查点回滚日志的**文件侧恢复**需要快照端口。checkpoint 工具写下的
+      // 回滚日志带 beforeFiles/afterFiles；崩溃后由 `Agent.resume` 自动恢复——core 不能
+      // 反向依赖 adapters，只能由组合根把同源实现注入运行时。
+      workspaceSnapshot: new GitWorkspaceSnapshot(),
       supervisor,
       spiller: config.spiller,
       ...(config.attachmentSpiller !== undefined

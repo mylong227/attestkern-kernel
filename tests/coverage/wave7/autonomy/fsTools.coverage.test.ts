@@ -210,7 +210,7 @@ test('ApplyPatchTool：writeAll / rollback 在目标未持锁时 fail-closed', a
       ledger: FileContentLedger,
       owner: string,
       root: string,
-    ): Promise<number>;
+    ): Promise<{ readonly rolled: readonly string[]; readonly failed: readonly string[] }>;
   };
   const writeResult = await internals.writeAll(
     'c',
@@ -236,7 +236,7 @@ test('ApplyPatchTool：writeAll / rollback 在目标未持锁时 fail-closed', a
     's',
     root,
   );
-  assert.equal(rolled, 0, '回滚失败只告警不计数');
+  assert.deepEqual(rolled, { rolled: [], failed: ['a.txt'] }, '回滚失败只告警，并如实回报失败目标');
 });
 
 test('PatchApplier：行不存在时比较必为 false', () => {

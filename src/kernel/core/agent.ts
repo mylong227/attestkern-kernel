@@ -9,6 +9,7 @@ import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCo
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlowPort.ts';
 import { ConfigSections, type ConfigView } from '../config/configSections.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
@@ -160,6 +161,11 @@ export class Agent implements AgentPort {
     });
     this.autoCheckpoints = new CheckpointManager(runtime.storage, {
       workspaceRoot: this.sections.workspace.workspaceRoot,
+      // 2026-12-12 CR3：自动恢复（`resume` 里的 `autoCheckpoints.recover`）必须能重放**文件**侧
+      // 回滚。检查点回滚日志可能是带 `GitWorkspaceSnapshot` 的 checkpoint 工具写下的
+      // （beforeFiles/afterFiles 非空）；这里不注入快照端口时，`restore` 必抛 NOT_CONFIGURED，
+      // 日志永不删除 ⇒ 该会话此后每次 resume 都在开场失败（只能手工删日志）。
+      ...(runtime.workspaceSnapshot !== undefined ? { snapshotter: runtime.workspaceSnapshot } : {}),
     });
     this.sessions = new AgentSessionRuntime(runtime.storage, runtime.events, this.autoCheckpoints);
     this.longHorizon = new LongHorizonCoordinator({
@@ -496,7 +502,19 @@ export class Agent implements AgentPort {
       log.info('session.start', { sessionId, mode, sourceId });
       const eventLog = new AppendOnlyEventLog();
       if (sourceId !== undefined) {
-        await this.autoCheckpoints.recover?.(sourceId);
+        // 2026-12-12 CR3：恢复失败不得把会话永久锁死。旧实现让异常直接终结 resume：
+        // 同一份回滚日志每次都在开场抛同一错误，除手工删除 `<ws>/.attestkern-checkpoints/<sid>/`
+        // 下的 rollback-recovery 日志外无法解（eventsOf 那条路径早已是降级告警口径）。
+        // 这里保留日志（下次重试仍会尝试），并给出可执行的处置提示。
+        try {
+          await this.autoCheckpoints.recover?.(sourceId);
+        } catch (error) {
+          log.warn('session.checkpoint.recover_failed', {
+            sessionId: sourceId,
+            error: ErrorMessage.of(error),
+            hint: '检查点回滚恢复失败：工作区可能停在半回滚状态；日志已保留，删除它即放弃本次恢复',
+          });
+        }
         eventLog.hydrate(await this.runtime.storage.load(sourceId));
       }
       const persistedEventCount = mode === 'resume' ? eventLog.size() : 0;

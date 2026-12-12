@@ -211,7 +211,7 @@ export class ShellTool {
       // 后台命令同样可能改文件（`npm install` / 代码生成器）；账本一并失效，
       // 否则紧接着的 write_file 会把它的改动静默抹掉（见 `ledger` 字段注释）。
       this.invalidateLedger(command, context.workspaceRoot);
-      const started = this.startBackground(call.id, executable, context.environment);
+      const started = this.startBackground(call.id, executable, context.workspaceRoot, context.environment);
       // M56 读缓存：命令已实际派发（后台立即返回）⇒ 工作区可能从此被改，推进失效锚点。
       // 启动失败（未注入注册表 / spawn 抛错）没有副作用，不推进。
       if (started.ok) {
@@ -274,14 +274,21 @@ export class ShellTool {
    *
    * @param callId 工具调用 ID。
    * @param command 已通过校验与裁决的命令文本。
+   * @param workspaceRoot 本次调用的工作区根（子代理与父会话可不同，必须按会话透传）。
+   * @param environment 额外的环境变量覆盖。
    * @returns ok:true 并附作业 id 与取输出的用法；未注入注册表时 ok:false（不静默退化为前台）。
    */
-  private startBackground(callId: string, command: string, environment?: Readonly<Record<string, string>>): ToolResult {
+  private startBackground(
+    callId: string,
+    command: string,
+    workspaceRoot: string,
+    environment?: Readonly<Record<string, string>>,
+  ): ToolResult {
     if (this.jobs === undefined) {
       return this.failure(callId, `后台执行未启用（组合根未注入 BackgroundJobRegistry）`);
     }
     try {
-      const job = this.jobs.start(command, this.childEnv(environment));
+      const job = this.jobs.start(command, this.childEnv(environment), workspaceRoot);
       return {
         callId,
         ok: true,

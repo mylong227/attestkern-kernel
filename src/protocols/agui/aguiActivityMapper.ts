@@ -1,5 +1,6 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { SecretRedactor } from '../../kernel/protocolsSupport.ts';
 import type { AgUiActiveActivity } from "./aguiActivityMapper/agUiActiveActivity.ts";
 import type { AgUiEvent } from './aguiProtocol/agUiEvent.ts';
 import type { AgUiJsonPatchOperation } from './aguiProtocol/agUiJsonPatchOperation.ts';
@@ -79,7 +80,7 @@ export class AgUiActivityMapper {
     const patch: AgUiJsonPatchOperation[] = [
       { op: 'replace', path: '/status', value: ok ? 'completed' : 'failed' },
     ];
-    const error = this.textOf(payload, 'error');
+    const error = SecretRedactor.redactText(this.textOf(payload, 'error'));
     if (!ok && error !== '') {
       patch.push({ op: 'add', path: '/error', value: error });
     }
@@ -108,7 +109,10 @@ export class AgUiActivityMapper {
     name: string,
     payload: Readonly<Record<string, unknown>>,
   ): Readonly<Record<string, unknown>> {
-    const args = payload['args'] ?? {};
+    // 2026-12-12 CR3：AG-UI 出口的打码不能只有 `map()` 一条分支。`ACTIVITY_SNAPSHOT`
+    // 会把工具入参（webFetch 的 headers、shell 的 command、write_file 的 content）原样下发给
+    // 第三方前端；此处与 `AgUiEventMapper.payloadOf` 同口径（凭据键 + 文本形态双重打码）。
+    const args = SecretRedactor.redact(payload['args'] ?? {});
     const content: Record<string, unknown> = {
       toolCallId,
       name,

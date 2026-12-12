@@ -22,6 +22,8 @@ class FakeToolPort implements ToolPort {
   public readonly name = 'fake-tool-port';
   /** 已到达 execute 的调用记录（断言「真实到达 ToolPort」用）。 */
   public readonly seen: ToolCall[] = [];
+  /** 已到达 execute 的上下文（断言宿主声明透传用）。 */
+  public readonly contexts: ToolContext[] = [];
   /** 注册的工具定义。 */
   private readonly defs: ToolDefinition[];
   /** 注入失败的工具名集合（失败映射验收用）。 */
@@ -46,8 +48,9 @@ class FakeToolPort implements ToolPort {
    * @param _context 工具上下文（未使用）
    * @returns 执行结果
    */
-  public async execute(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
+  public async execute(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     this.seen.push(call);
+    this.contexts.push(context);
     if (this.fail.has(call.name)) {
       return { callId: call.id, ok: false, error: `工具 ${call.name} 执行失败（注入）` };
     }
@@ -151,4 +154,21 @@ test('④ 多实例隔离：两个 adapter 各自注册，互不串扰', async (
     await pa.close();
     await pb.close();
   }
+});
+
+test('⑤ CR3：工具上下文按宿主声明透传（workspaceRoot 不得被 process.cwd() 顶替）', async () => {
+  const port = new FakeToolPort(DEFS);
+  const workspaceRoot = '/declared/workspace-root';
+  const adapter = new SdkMcpServerAdapter(port, { name: 'attestkern', version: '0.1.0' }, {
+    sessionId: 'sess-ctx',
+    workspaceRoot,
+  });
+  const pair = await adapter.connectInMemory();
+  try {
+    await pair.client.callTool({ name: 'echo', arguments: { message: 'hi' } });
+  } finally {
+    await pair.close();
+  }
+  assert.equal(port.contexts.at(-1)?.workspaceRoot, workspaceRoot);
+  assert.equal(port.contexts.at(-1)?.sessionId, 'sess-ctx');
 });

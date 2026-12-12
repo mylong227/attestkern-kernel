@@ -87,7 +87,8 @@ export class PluginBundler {
   /** 递归收集目录内所有文件为 zip 条目（name 相对 base）。
    * @returns 无返回值。
    */
-  private collectEntries(dir: string, base: string, out: ZipEntry[]): void {    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  private collectEntries(dir: string, base: string, out: ZipEntry[]): void {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
       const rel = base === '' ? entry.name : `${base}/${entry.name}`;
       if (entry.isDirectory()) {
@@ -112,6 +113,39 @@ export class PluginBundler {
         copyFileSync(s, t);
       }
     }
+  }
+
+  /**
+   * 收集清单声明的载荷摘要（`plugins/<name>/...` → sha256）。
+   *
+   * 2026-12-12 CR3（H1 残留）：第二轮只做了「清单项**有** `files` 才核对」——缺 `files` 时
+   * 载荷完整性检查整体失效：拿一份合法签名的 bundled/url 包，追加
+   * `plugins/<已装插件>/index.js`，签名照样验过，安装后覆盖可信插件入口。
+   * 因此是否强制核对由**包里是否带载荷**决定（见 `unpackBundle`），不由清单自述决定。
+   * @param refs 清单里的插件引用（来自外部 JSON，形状未受信）。
+   * @returns 声明路径到摘要的映射。
+   * @throws AttestError 声明形状非法或声明路径越界时。
+   */
+  private static declaredDigestsOf(refs: readonly BundlePluginRef[]): Map<string, string> {
+    const declared = new Map<string, string>();
+    for (const ref of refs) {
+      if (ref.files === undefined) continue;
+      const rawFiles: unknown = ref.files;
+      if (!Array.isArray(rawFiles)) {
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `bundle.json 的载荷摘要形状非法（需要 {path, sha256} 数组）`);
+      }
+      for (const file of rawFiles) {
+        const record = file as { readonly path?: unknown; readonly sha256?: unknown };
+        if (typeof record.path !== 'string' || typeof record.sha256 !== 'string') {
+          throw new AttestError(ErrorCode.INVALID_ARGUMENT, `bundle.json 的载荷摘要形状非法（需要 {path, sha256} 字符串）`);
+        }
+        if (!record.path.startsWith('plugins/') || !PluginBundler.isSafeRelative(record.path.slice('plugins/'.length))) {
+          throw new AttestError(ErrorCode.INVALID_ARGUMENT, `bundle.json 的载荷声明路径越界: ${String(record.path)}`);
+        }
+        declared.set(record.path, record.sha256);
+      }
+    }
+    return declared;
   }
 
   /**
@@ -265,30 +299,72 @@ export class PluginBundler {
       }
     }
 
+    // 还原插件目录（仅 plugins/ 前缀的条目）：CR2 H1 载荷完整性、CR2 M18 staging、CR3 换入顺序，
+    // 详见 `installPayload`。
+    const installed = PluginBundler.installPayload(entries, manifest.plugins, options.pluginsDir);
+
+    // 写入补丁层（config 覆盖），供运行时合并
+    const patchDir = join(options.workspaceDir, '.attestkern', 'bundle-patches');
+    mkdirSync(patchDir, { recursive: true });
+    const patchFile = join(patchDir, `${this.sanitizeId(manifest.name)}.json`);
+    writeFileSync(
+      patchFile,
+      `${JSON.stringify({ name: manifest.name, patches: manifest.patches }, null, 2)}\n`,
+      'utf8',
+    );
+
+    return { manifest, installed, patchFile, publisherAnchored };
+  }
+
+  /**
+
+  /**
+   * 安装包内载荷：按清单摘要逐文件核对 → 写 staging → 逐插件原子换入。
+   *
+   * 2026-12-12 CR2 H1：签名只覆盖清单，必须按清单里的文件摘要逐条核对载荷；
+   * CR2 M18：先写 staging，全部校验通过后再逐个原子换入（失败不留半装目录）；
+   * CR3：完整性由「包里是否带载荷」决定（清单项可合法无 `files`，那类包也不该有 `plugins/**`）。
+   * @param entries zip 条目。
+   * @param refs 清单里的插件引用（来自外部 JSON，形状未受信）。
+   * @param pluginsDir 插件安装目录。
+   * @returns 本次安装的插件名列表。
+   */
+  private static installPayload(
+    entries: readonly ZipEntry[],
+    refs: readonly BundlePluginRef[],
+    pluginsDir: string,
+  ): string[] {
     // 还原插件目录（仅 plugins/ 前缀的条目）。
     // 2026-12-12 CR2 H1：签名只覆盖清单，必须按清单里的文件摘要逐条核对载荷；
     // CR2 M18：先写 staging，全部校验通过后再逐个原子换入（失败不留半装目录）。
-    if (!Array.isArray(manifest.plugins)) {
+    if (!Array.isArray(refs)) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, `bundle.json 缺 plugins 数组（拒绝按未声明载荷安装）`);
     }
-    const declared = new Map<string, string>();
-    let requiresIntegrity = false;
-    for (const ref of manifest.plugins) {
-      if (ref.files === undefined) continue;
-      const rawFiles: unknown = ref.files;
-      if (!Array.isArray(rawFiles)) {
-        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `bundle.json 的载荷摘要形状非法（需要 {path, sha256} 数组）`);
+    const declared = PluginBundler.declaredDigestsOf(refs);
+    const payloadEntries = entries.filter((entry) => entry.name.startsWith('plugins/') && entry.name !== 'plugins/');
+    // zip-slip 先于完整性判定：条目名来自外部 zip，越界路径必须按**文本规则**先拒，
+    // 否则「未签名载荷」与「路径越界」会互相遮蔽，诊断不了真正的问题（用例按此断言）。
+    for (const entry of payloadEntries) {
+      if (!PluginBundler.isSafeRelative(entry.name.slice('plugins/'.length))) {
+        throw new AttestError(ErrorCode.VERIFICATION_FAILED, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
       }
-      for (const file of rawFiles) {
-        const record = file as { readonly path?: unknown; readonly sha256?: unknown };
-        if (typeof record.path !== 'string' || typeof record.sha256 !== 'string') {
-          throw new AttestError(ErrorCode.INVALID_ARGUMENT, `bundle.json 的载荷摘要形状非法（需要 {path, sha256} 字符串）`);
-        }
-        declared.set(record.path, record.sha256);
-      }
-      requiresIntegrity = true;
     }
-    const stagingRoot = join(options.pluginsDir, `.staging-${randomBytes(6).toString('hex')}`);
+    // 载荷完整性由「包里是否带载荷」决定，不由清单自述决定：清单项可以合法地不带 `files`
+    // （bundled/url 源本来就没有载荷），但那类包里**也不该**出现 `plugins/**` 条目。
+    if (payloadEntries.length > 0 && declared.size === 0) {
+      throw new AttestError(
+        ErrorCode.VERIFICATION_FAILED,
+        `bundle 含 ${String(payloadEntries.length)} 个载荷文件但清单未登记任何摘要（拒绝安装未签名载荷）`,
+      );
+    }
+    const payloadPaths = new Set(payloadEntries.map((entry) => entry.name));
+    for (const declaredPath of declared.keys()) {
+      if (!payloadPaths.has(declaredPath)) {
+        throw new AttestError(ErrorCode.VERIFICATION_FAILED, `bundle 缺少已声明的载荷文件（拒绝按残缺载荷安装）: ${declaredPath}`);
+      }
+    }
+    const requiresIntegrity = declared.size > 0;
+    const stagingRoot = join(pluginsDir, `.staging-${randomBytes(6).toString('hex')}`);
     const stagingResolved = resolve(stagingRoot);
     const installed: string[] = [];
     try {
@@ -301,11 +377,7 @@ export class PluginBundler {
         if (rest === '') {
           continue;
         }
-        // zip-slip：`plugins/../../x` 会写出 pluginsDir 之外。条目名来自外部 zip，
-        // 必须按相对路径白名单校验（拒绝绝对路径、`..`、`.` 与反斜杠变体）。
-        if (!PluginBundler.isSafeRelative(rest)) {
-          throw new AttestError(ErrorCode.VERIFICATION_FAILED, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
-        }
+        // 路径安全已在上面的预检里统一拒绝（这里不再重复判一遍，避免两份规则漂移）。
         if (requiresIntegrity) {
           const expected = declared.get(entry.name);
           if (expected === undefined) {
@@ -330,25 +402,31 @@ export class PluginBundler {
       }
       for (const pluginName of installed) {
         const from = join(stagingRoot, pluginName);
-        const to = join(options.pluginsDir, pluginName);
-        rmSync(to, { recursive: true, force: true });
-        renameSync(from, to);
+        const to = join(pluginsDir, pluginName);
+        // 换入顺序：旧目录先改名让位 → 新目录就位 → 删旧目录。直接 `rm -rf` 后在原位置
+        // rename 的窗口里崩溃，会让「已装插件」整目录消失（2026-12-12 CR3：staging 只解决
+        // 了「校验失败留下半装」，没解决换入窗口）。
+        const backup = `${to}.prev-${randomBytes(4).toString('hex')}`;
+        const hadExisting = existsSync(to);
+        if (hadExisting) {
+          renameSync(to, backup);
+        }
+        try {
+          renameSync(from, to);
+        } catch (swapError) {
+          if (hadExisting) {
+            renameSync(backup, to);
+          }
+          throw swapError;
+        }
+        if (hadExisting) {
+          rmSync(backup, { recursive: true, force: true });
+        }
       }
     } finally {
       rmSync(stagingRoot, { recursive: true, force: true });
     }
-
-    // 写入补丁层（config 覆盖），供运行时合并
-    const patchDir = join(options.workspaceDir, '.attestkern', 'bundle-patches');
-    mkdirSync(patchDir, { recursive: true });
-    const patchFile = join(patchDir, `${this.sanitizeId(manifest.name)}.json`);
-    writeFileSync(
-      patchFile,
-      `${JSON.stringify({ name: manifest.name, patches: manifest.patches }, null, 2)}\n`,
-      'utf8',
-    );
-
-    return { manifest, installed, patchFile, publisherAnchored };
+    return installed;
   }
 
   /**

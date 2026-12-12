@@ -1,11 +1,11 @@
 import { statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolHookContext } from '../../../contracts/ports/tool/toolHook/toolHookContext.ts';
 import type { ToolHooks } from '../../../contracts/ports/tool/toolHook/toolHooks.ts';
 import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
+import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
 import type { ShellEffect } from "./turnDiffHooks/shellEffect.ts";
 
 /**
@@ -37,12 +37,17 @@ export const TRACKED_WRITE_TOOLS: ReadonlySet<string> = new Set<string>(
  * 依赖安装…）一律让本回合 diff 失效。宁可没有 diff，也不给一份漏掉删除/移动的差异。
  */
 export class TurnDiffHooks {
+  /** 工作区边界守卫（词法 + realpath 双重判定，拦 symlink 逃逸）。 */
+  private readonly guard: WorkspaceGuard;
+
   public constructor(
     /** 变更追踪端口：基线/写入结果经它记入回合 diff（**基线的唯一事实源**）。 */
     private readonly tracker: TurnDiffTrackerPort,
     /** 工作区根目录（相对路径拼接基准）。 */
-    private readonly workspaceRoot: string,
-  ) {}
+    workspaceRoot: string,
+  ) {
+    this.guard = new WorkspaceGuard(workspaceRoot);
+  }
 
   /** 产出可注册进 `ToolHookRunner` 的钩子组。
    * @returns pre/post 钩子对：pre 抓基线，post 抓写后内容并喂给 tracker。
@@ -63,7 +68,14 @@ export class TurnDiffHooks {
     if (context.toolName === TOOL_NAMES.shell) {
       const effect = TurnDiffHooks.classifyShell(String(context.args?.['command'] ?? ''));
       if (effect.kind === 'delete') {
-        const absolute = this.absoluteOf(effect.path);
+        // 2026-12-12 CR3：delete 目标必须先过工作区边界（含 Windows 盘符/UNC/symlink 逃逸）。
+        // 旧实现只按 `/` 前缀过滤，`del C:\Users\x\.ssh\id_rsa` 会把区外文件读进基线，
+        // 删除后再被渲染成全量删除行，经 turn_diff 回灌模型并写进会话存档。
+        const absolute = this.safeAbsoluteOf(effect.path);
+        if (absolute === undefined) {
+          this.tracker.invalidate(context.sessionId);
+          return;
+        }
         try {
           // 目录删除无法用单文件 diff 表达 ⇒ 宁可让本回合 diff 失效，也不给不完整差异。
           if (statSync(absolute).isDirectory()) {
@@ -83,7 +95,11 @@ export class TurnDiffHooks {
     if (path === undefined || this.tracker.hasBaseline(context.sessionId, path)) {
       return;
     }
-    this.tracker.recordBaseline(context.sessionId, path, await this.readText(this.absoluteOf(path)));
+    const absolute = this.safeAbsoluteOf(path);
+    if (absolute === undefined) {
+      return;
+    }
+    this.tracker.recordBaseline(context.sessionId, path, await this.readText(absolute));
   }
 
   /** 执行后：成功才记录；读不到新内容一律 invalidate（不给不完整的差异）。
@@ -104,7 +120,12 @@ export class TurnDiffHooks {
         return;
       }
       if (effect.kind === 'delete') {
-        const after = await this.readText(this.absoluteOf(effect.path));
+        const absolute = this.safeAbsoluteOf(effect.path);
+        if (absolute === undefined) {
+          this.tracker.invalidate(context.sessionId);
+          return;
+        }
+        const after = await this.readText(absolute);
         if (after === null) {
           // 文件确实不在了 ⇒ 以「写空内容」表达删除，diff 会渲染成全量删除行。
           this.tracker.noteWrite(context.sessionId, effect.path, '');
@@ -147,6 +168,13 @@ export class TurnDiffHooks {
       const tokens = [...(simpleDelete[1] as string).matchAll(/"[^"]*"|'[^']*'|\S+/gu)].map(
         (match) => match[0],
       );
+      const unsafe = tokens.some(
+        (token) => /^(?:[A-Za-z]:|[\\/]{2})/u.test(token) || token.split(/[\\/]/u).includes('..'),
+      );
+      if (unsafe) {
+        // 盘符绝对路径 / UNC / `..` 段：无法证明目标在工作区内，按不可精确追踪处理。
+        return { kind: 'mutate' };
+      }
       const targets = tokens
         .map((token) => token.replace(/^["']|["']$/gu, ''))
         .filter(
@@ -180,7 +208,8 @@ export class TurnDiffHooks {
       // 能走到这里说明 pathOf 已从 args 取到 path，故 args 必存在；content 缺失 = 写入空内容。
       return String(context.args!['content'] ?? '');
     }
-    return this.readText(this.absoluteOf(path));
+    const absolute = this.safeAbsoluteOf(path);
+    return absolute === undefined ? null : this.readText(absolute);
   }
 
   /** 提取目标路径（仅追踪参数显式带 path 的写类工具）。
@@ -195,12 +224,16 @@ export class TurnDiffHooks {
     return typeof raw === 'string' && raw !== '' ? raw : undefined;
   }
 
-  /** 相对路径转绝对（工具侧已由 WorkspaceGuard 限界，此处只做拼接）。
+  /** 相对路径转绝对（工作区边界由 `WorkspaceGuard` 判定；越界/越界链接返回 undefined）。
    * @param relative 相对工作区根的路径。
-   * @returns 以 workspaceRoot 为基准解析出的绝对路径。
+   * @returns 工作区内的绝对路径；越界时为 undefined（调用方按「无法追踪」处理）。
    */
-  private absoluteOf(relative: string): string {
-    return resolve(this.workspaceRoot, relative);
+  private safeAbsoluteOf(relative: string): string | undefined {
+    try {
+      return this.guard.resolveSafe(relative);
+    } catch {
+      return undefined;
+    }
   }
 
   /** 读文本；文件不存在或不可读返回 null。

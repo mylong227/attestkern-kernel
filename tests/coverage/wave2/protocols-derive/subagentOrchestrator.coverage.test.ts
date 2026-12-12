@@ -305,7 +305,8 @@ describe('SubagentOrchestrator', () => {
     }
   });
 
-  test('runAll：批量执行共享并发闸门并保序返回', async () => {    const workspace = await workspaceOf('attestkern-cov-g-sub-all-');
+  test('runAll：批量执行共享并发闸门并保序返回', async () => {
+    const workspace = await workspaceOf('attestkern-cov-g-sub-all-');
     try {
       const ports = new PortsFixture(workspace);
       ports.model = new AnsweringModel();

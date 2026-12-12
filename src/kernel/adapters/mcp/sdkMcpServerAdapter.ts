@@ -61,22 +61,30 @@ export class SdkMcpServerAdapter {
   private readonly tools: ToolPort;
   /** 服务器元数据（握手上报）。 */
   private readonly info: SdkServerInfo;
-  /** 会话 id 供给器（MCP 会话与 harness 会话的桥）。 */
-  private readonly sessionId: () => string;
+  /**
+   * 工具执行上下文来源。
+   *
+   * 2026-12-12 CR3：宿主必须能把**声明的** `ToolContext`（workspaceRoot/delegation/ctxIsolation…）
+   * 整个交给本适配器。旧实现只收一个会话 id 供给器，翻译成
+   * `{ sessionId, workspaceRoot: process.cwd() }`：从非工作区目录 `mcp serve` 时，
+   * 外部客户端读写的边界变成服务进程的 cwd（越过声明工作区，且丢弃委派/隔离约束）。
+   * 供 `() => sessionId` 的重载仅为旧调用方保留，语义等价于「会话 id + 进程 cwd」。
+   */
+  private readonly contextSource: ToolContext | (() => string);
 
   /**
    * @param tools 工具端口（工具清单与执行后端）
    * @param info 服务器元数据
-   * @param sessionId 工具执行上下文的会话 id 供给器（MCP 会话与 harness 会话的桥）
+   * @param context 工具执行上下文（首选的完整形态）；旧调用方可传 `() => sessionId`
    */
   public constructor(
     tools: ToolPort,
     info: SdkServerInfo,
-    sessionId: () => string = () => 'mcp-sdk',
+    context: ToolContext | (() => string) = () => 'mcp-sdk',
   ) {
     this.tools = tools;
     this.info = info;
-    this.sessionId = sessionId;
+    this.contextSource = context;
   }
 
   /**
@@ -146,13 +154,23 @@ export class SdkMcpServerAdapter {
       name,
       arguments: args,
     };
-    const context: ToolContext = { sessionId: this.sessionId(), workspaceRoot: process.cwd() };
-    const result: ToolResult = await this.tools.execute(call, context);
+    const result: ToolResult = await this.tools.execute(call, this.toolContextOf());
     const text = result.ok ? (result.output ?? '') : (result.error ?? `未知错误`);
     return {
       content: [{ type: 'text', text }],
       isError: !result.ok,
     };
+  }
+
+  /**
+   * 解析本次工具调用的上下文：宿主给了完整 `ToolContext` 就原样用（只覆盖会话 id 之外什么都不丢）。
+   * @returns 工具执行上下文
+   */
+  private toolContextOf(): ToolContext {
+    if (typeof this.contextSource === 'function') {
+      return { sessionId: this.contextSource(), workspaceRoot: process.cwd() };
+    }
+    return { ...this.contextSource };
   }
 
   /**

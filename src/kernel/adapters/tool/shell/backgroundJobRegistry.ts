@@ -50,12 +50,17 @@ export class BackgroundJobRegistry {
   /**
    * 启动一个后台作业。
    *
+   * 2026-12-12 CR3：`cwd` 必须能按**调用方会话**覆盖装配期根。注册表是装配期单例
+   * （`seed.workspaceRoot`），而子代理复用同一实例却有自己的 `context.workspaceRoot`；
+   * 不收 cwd 会让子代理的 `shell{background:true}` 在主工作区执行——改动既不进隔离树，
+   * 也不被工作区账本采集（与「同一相对路径在不同工具下指向不同树」同型）。
    * @param command 命令文本（调用方已完成策略裁决）。
    * @param env 子进程环境变量。
+   * @param cwd 工作目录（缺省回落装配期根）。
    * @returns 新作业的不可变快照。
    * @throws 作业数已达上限且无已结束作业可淘汰时抛错。
    */
-  public start(command: string, env: NodeJS.ProcessEnv): BackgroundJob {
+  public start(command: string, env: NodeJS.ProcessEnv, cwd?: string): BackgroundJob {
     this.evictIfNeeded();
     mkdirSync(this.logDir, { recursive: true });
     this.seq += 1;
@@ -66,7 +71,7 @@ export class BackgroundJobRegistry {
     try {
       const shell = ShellInvocation.path();
       const child = spawn(shell, ShellInvocation.args(shell, command), {
-        cwd: this.workRoot,
+        cwd: cwd !== undefined && cwd !== '' ? cwd : this.workRoot,
         env,
         detached: true,
         // 受限令牌沙箱下 `CREATE_NO_WINDOW` 子进程会死在 DLL 初始化（0xC0000142，见

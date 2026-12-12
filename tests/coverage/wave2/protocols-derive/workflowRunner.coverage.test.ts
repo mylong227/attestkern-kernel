@@ -86,7 +86,9 @@ describe('WorkflowRunner 调度', () => {
         ],
       };
       const result = await runner.run(def);
-      assert.equal(result.ok, true);
+      // CR3：c 被截断（步数耗尽）⇒ 整条 run 不得判 ok（未完成不是完成）。
+      assert.equal(result.ok, false);
+      assert.equal(result.steps[2]?.ok, false);
       assert.deepEqual(result.steps.map((step) => step.id), ['a', 'b', 'c']);
       assert.match(bindings.prompts.get('c') ?? '', /a-output/u);
       assert.match(bindings.prompts.get('c') ?? '', /b-output/u);
@@ -144,7 +146,9 @@ describe('WorkflowRunner 调度', () => {
           { id: 'c', prompt: 'C', dependsOn: ['a', 'b'], tools: ['read_file'] },
         ],
       });
-      assert.equal(result.ok, true);
+      // CR3：aborted + unverified ⇒ 整条 run 不得判 ok。
+      assert.equal(result.ok, false);
+      assert.equal(result.steps[2]?.ok, false);
       assert.deepEqual(result.steps.map((step) => step.id), ['a', 'b', 'c']);
       assert.equal(result.steps[2]?.aborted, true);
       assert.equal(result.steps[2]?.verificationState, 'unverified');

@@ -293,7 +293,10 @@ export class WorkflowRunner {
 
     const order = new Map(def.steps.map((step, index) => [step.id, index]));
     results.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-    const ok = results.every((entry) => WorkflowStepStatuses.countsAsSuccess(entry.status));
+    // CR3：`ok` 还要排除「截断/熔断/验证失败」——终态可算成功不等于做完了。
+    const ok = results.every(
+      (entry) => WorkflowStepStatuses.countsAsSuccess(entry.status) && !WorkflowStepResults.isIncomplete(entry),
+    );
     log?.appendRunEnd(runId, ok);
     // 派生成本：只汇总有上报的步骤；一步都没上报时保持缺省（不臆造 0）。
     const usageTokens = results.reduce((sum, result) => sum + (result.usageTokens ?? 0), 0);
@@ -349,8 +352,7 @@ export class WorkflowRunner {
   }
 
   /**
-   * 把续跑前已 `done` 的步骤投影进本次运行（产出复用，不重跑）。
-   *
+   * 把续跑前已完成且**真的做完**的步骤投影进本次运行（产出复用，不重跑）。
    * @param replay 回放状态（新跑为 undefined）。
    * @param statuses 终态表（就地写入）。
    * @param blackboard 产出黑板（就地写入）。
@@ -368,28 +370,15 @@ export class WorkflowRunner {
     if (replay === undefined) {
       return;
     }
-    for (const [id, status] of replay.statuses) {
-      if (status !== 'done') {
-        continue; // 非 done 一律重跑：续跑只复用「真的完成了」的产出。
+    for (const id of replay.statuses.keys()) {
+      // 2026-12-12 CR3：复用判据与结果构造同源（`WorkflowStepResults.reused`）——
+      // 截断/熔断/验证失败/未验证的旧终态一律重跑，不再把半截产出当已完成复用。
+      const result = WorkflowStepResults.reused(replay, id);
+      if (result === undefined) {
+        continue;
       }
-      const output = replay.outputs.get(id);
       statuses.set(id, 'done');
       resumed.push(id);
-      // 2026-12-12 CR2 H5：续跑必须保留「未完成/未验证」维度，且注入下游时复用同一前缀口径——
-      // 旧实现固定 ok:true 且黑板放原文，把半截产出来源洗成已确认事实。
-      const result: WorkflowStepResult = {
-        id,
-        ok: true,
-        status: 'done',
-        ...(output !== undefined ? { output } : {}),
-        steps: 0,
-        durationMs: 0,
-        ...(replay.truncated.has(id) ? { truncated: true } : {}),
-        ...(replay.aborted.has(id) ? { aborted: true } : {}),
-        ...(replay.verification.get(id) === undefined
-          ? {}
-          : { verificationState: replay.verification.get(id) }),
-      };
       const injected = WorkflowStepResults.blackboardValueOf(result);
       if (injected !== undefined) {
         blackboard[id] = injected;

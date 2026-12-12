@@ -1,5 +1,6 @@
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
+import type { WorkflowRunReplay } from "./workflowRunLog/workflowRunReplay.ts";
 import type { WorkflowNodeUpdate } from "./workflowStepResults/workflowNodeUpdate.ts";
 import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
 import type { WorkflowStepResult } from './workflowTypes/workflowStepResult.ts';
@@ -27,9 +28,13 @@ export class WorkflowStepResults {
   ): WorkflowStepResult {
     const durationMs = Date.now() - startedAt;
     onUpdate?.({ id: step.id, status: 'done', steps: outcome.steps, durationMs });
+    // 2026-12-12 CR3：`status:'done'` 只表示「这一步跑到了终态」，不等于「做完了」。
+    // 截断/熔断/验证失败/未验证的步骤必须 `ok:false`——契约（agentResult.ts）禁止把
+    // 未完成当作成功上报父级；旧实现固定 ok:true，导致 run 判定 ok、隔离改动集被提交回主工作区。
+    const incomplete = WorkflowStepResults.isIncomplete(outcome);
     return {
       id: step.id,
-      ok: true,
+      ok: !incomplete,
       status: 'done',
       output: outcome.finalText,
       steps: outcome.steps,
@@ -63,6 +68,56 @@ export class WorkflowStepResults {
     const durationMs = Date.now() - startedAt;
     onUpdate?.({ id: step.id, status: 'failed', error, durationMs });
     return { id: step.id, ok: false, status: 'failed', error, steps: 0, durationMs };
+  }
+
+  /**
+   * 结果是否「没做完」：截断 / 失控熔断 / 验证失败 / 未验证。
+   *
+   * 单一真源：`done()`（新跑）、`replayDone()`（续跑复用）与 `WorkflowRunner` 的
+   * `ok` 判定都读这里，避免「结果构造说未完成、汇总处说成功」的口径分裂。
+   * @param out 只带未完成维度的结果片段（新跑可直接传子代理结果，字段同名）。
+   * @returns 任一维度命中即 true。
+   */
+  public static isIncomplete(
+    out: Pick<WorkflowStepResult, 'truncated' | 'aborted' | 'verificationState'>,
+  ): boolean {
+    return out.truncated === true
+      || out.aborted === true
+      || out.verificationState === 'failed'
+      || out.verificationState === 'unverified';
+  }
+
+  /**
+   * 续跑复用：旧终态里「真的做完」的步骤投影成本次结果；不可复用（未完成/非 done）返回 undefined。
+   *
+   * 为什么收在这里：复用判据与结果构造必须同源——否则 `isIncomplete` 加一个维度，
+   * `replayDone` 就会漏改（2026-12-12 CR3 的 truncated/aborted 正是这么漏掉的）。
+   * @param replay 回放状态。
+   * @param id 步骤 id。
+   * @returns 复用的结果；该步未完成时 undefined（由调用方重跑）。
+   */
+  public static reused(replay: WorkflowRunReplay, id: string): WorkflowStepResult | undefined {
+    if (replay.statuses.get(id) !== 'done') {
+      return undefined;
+    }
+    const truncated = replay.truncated.has(id) ? true : undefined;
+    const aborted = replay.aborted.has(id) ? true : undefined;
+    const verificationState = replay.verification.get(id);
+    if (WorkflowStepResults.isIncomplete({ truncated, aborted, verificationState })) {
+      return undefined;
+    }
+    const output = replay.outputs.get(id);
+    return {
+      id,
+      ok: true,
+      status: 'done',
+      ...(output !== undefined ? { output } : {}),
+      steps: 0,
+      durationMs: 0,
+      ...(truncated === true ? { truncated } : {}),
+      ...(aborted === true ? { aborted } : {}),
+      ...(verificationState === undefined ? {} : { verificationState }),
+    };
   }
 
   /**

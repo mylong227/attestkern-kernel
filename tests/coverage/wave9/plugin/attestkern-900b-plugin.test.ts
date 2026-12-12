@@ -7,6 +7,7 @@
  * 全部走临时目录与注入桩，零出网。
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -134,14 +135,30 @@ test('PackGrader：A 档无证据时理由取「未扫出危险能力证据」�
 
 test('PluginBundler.unpackBundle：第二道 resolve 校验放行目录内路径（dest 前缀臂）', async () => {
   const workspace = tempOf('bundle');
-  const manifest = { name: 'edge2', version: '0.1.0', plugins: [], patches: [] };
+  // CR3：载荷必须与清单摘要逐一对应（无摘要的包一律拒），此处给出真实摘要以覆盖「放行臂」。
+  const indexBytes = Buffer.from('export default {};');
+  const libBytes = Buffer.from('content');
+  const sha256 = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
+  const manifest = {
+    name: 'edge2',
+    version: '0.1.0',
+    plugins: [{
+      name: 'a',
+      from: 'path',
+      files: [
+        { path: 'plugins/a/index.js', sha256: sha256(indexBytes) },
+        { path: 'plugins/a/lib.txt', sha256: sha256(libBytes) },
+      ],
+    }],
+    patches: [],
+  };
   // `.` 段被第一道拒绝（zip-slip 拒绝臂已覆盖）；两条校验的**放行臂**在此钉住：
   // 正常嵌套路径 dest !== root 且带 root 前缀，两道全放行。
   const result = await PluginBundler.unpackBundle({
     zipPath: writeBundle(workspace, 'nested.ohb', [
       { name: 'bundle.json', data: Buffer.from(JSON.stringify(manifest)) },
-      { name: 'plugins/a/index.js', data: Buffer.from('export default {};') },
-      { name: 'plugins/a/lib.txt', data: Buffer.from('content') },
+      { name: 'plugins/a/index.js', data: indexBytes },
+      { name: 'plugins/a/lib.txt', data: libBytes },
     ]),
     pluginsDir: join(workspace, 'out'),
     workspaceDir: workspace,

@@ -158,7 +158,9 @@ export class TurnCompletionJudge {
       claim.gated = true;
       claim.verificationState = 'failed';
       log.warn('turn.completion_gate.blocked', { steps, sessionId });
-      this.recorder.user(HarnessTexts.completion('gateBlocked', { digest }));
+      // 2026-12-12 CR3：闸门回灌必须标 synthetic——否则 `TaskQueryDeriver.derive`（只跳过 synthetic）
+      // 会把它当成本回合任务文本，repo-map / 工具暴露 / 检索在本回合余下步骤按「验证未通过」检索。
+      this.recorder.user(HarnessTexts.completion('gateBlocked', { digest }), undefined, undefined, true);
       return 'retry';
     }
     // 2026-11-12 审计 P1：闸门未产出失败摘要（verification 通过/未跑）⇒ 打转链条已断，
@@ -173,7 +175,7 @@ export class TurnCompletionJudge {
         if (this.reviewBlock) {
           claim.verificationState = 'failed';
           log.warn('turn.review.blocked', { steps, sessionId });
-          this.recorder.user(HarnessTexts.completion('reviewBlocked', { review }));
+          this.recorder.user(HarnessTexts.completion('reviewBlocked', { review }), undefined, undefined, true);
           return 'retry';
         }
         // advisory：不阻断、不改变验证状态，但必须留痕。

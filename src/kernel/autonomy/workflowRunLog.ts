@@ -117,6 +117,9 @@ export class WorkflowRunLog {
     };
     // 覆盖写：**同一个 runId 的新运行不得继承旧运行的状态**（serve 的台账 id 会复用，
     // 而 `read()` 取的是首个 run.start 行——不覆盖就会把两次运行折叠成一次）。
+    // 2026-12-12 CR3：轮转段 `.1` 同样是「上一次运行」的历史，必须一并清掉；否则
+    // `read()` 把 `.1` 拼在主文件之前，新运行会先读到旧 header/旧 statuses/旧 ended。
+    rmSync(`${this.pathOf(header.runId)}.1`, { force: true });
     this.append(header.runId, header, true);
     return header;
   }
@@ -210,6 +213,13 @@ export class WorkflowRunLog {
     const header = parsed.find((line) => line.t === 'run.start') as WorkflowRunHeader | undefined;
     if (header === undefined) {
       throw new WorkflowSpecError(`运行日志缺少 run.start 首行：${String(path)}`);
+    }
+    // 2026-12-12 CR3：拼接 `.1` 后必须确认首行确实属于本次请求的 runId——
+    // 目录被人复制/复用 runId 时，不能把别人的 header 当自己的规格跑。
+    if (header.runId !== runId) {
+      throw new WorkflowSpecError(
+        `运行日志首行 runId 与请求不符（${String(header.runId)} ≠ ${String(runId)}）：拒绝按别人的运行续跑`,
+      );
     }
     if (WorkflowRunLog.hashSpec(header.spec) !== header.specHash) {
       throw new WorkflowSpecError(

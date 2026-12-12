@@ -4,7 +4,7 @@
  * 序列化，跨进程由文件锁 + 追加前与存档对齐；signer/anchor 未注入时如实为 null/空数组。
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { ActionReceipt, ReceiptAnchor, ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type {
 ReceiptAppendRequest,
@@ -85,6 +85,15 @@ export class ReceiptChain implements ReceiptChainPort {
    */
   private queue: Promise<unknown> = Promise.resolve();
 
+  /**
+   * 已整体复核过的磁盘前缀签名（条数 + 字节数 + mtime）。
+   *
+   * 2026-12-12 CR3：`reconcileWithDisk` 每次 append 都会跑，逐条复算全链是 O(n²)；
+   * 但「文件没变」时又不必复算。签名一致即证明该前缀在上一次全量复核后未被改写，
+   * 只在这个前提下走快路径；文件一变（哪怕等长改写）就退回全量逐条衔接校验。
+   */
+  private verifiedPrefix: { readonly count: number; readonly size: number; readonly mtimeMs: number } | undefined;
+
   public constructor(private readonly options: ReceiptChainOptions) {
     if (options.issuerId.trim() === '') {
       throw new AttestError(ErrorCode.VERIFICATION_FAILED, `ReceiptChain 需要非空 issuerId（单 issuer 线性链的身份）`);
@@ -128,6 +137,40 @@ export class ReceiptChain implements ReceiptChainPort {
   }
 
   /**
+   * 单条回执的结构性衔接问题（issuer / seq / 前驱 / receiptId 唯一 四件套）。
+   *
+   * `adoptOne`（接新链）与 `verifyPrefix`（复核已落盘前缀）共用这一份判据——
+   * 两处各写一套正是「前缀只比链尾、内部衔接无人复核」的成因（2026-12-12 CR3）。
+   * @param payload 回执载荷。
+   * @param expectedSeq 期望的连续序号（从 1 起）。
+   * @param previousHash 上一条的 payload 哈希（创世为 {@link ReceiptChain.GENESIS}）。
+   * @param seen 已出现过的 receiptId 集合。
+   * @param issuerId 当前链的 issuer。
+   * @returns 问题描述（带 `@seq` 定位），衔接正确时 undefined。
+   */
+  private static linkProblemOf(
+    payload: ReceiptPayload,
+    expectedSeq: number,
+    previousHash: string,
+    seen: ReadonlySet<string>,
+    issuerId: string,
+  ): string | undefined {
+    if (payload.issuerId !== issuerId) {
+      return `@seq ${String(payload.seq)}：issuerId "${String(payload.issuerId)}" ≠ 当前链 "${String(issuerId)}"（单 issuer 单链，不混链）`;
+    }
+    if (payload.seq !== expectedSeq) {
+      return `：第 ${String(expectedSeq)} 条回执 seq=${String(payload.seq)}（必须从 1 连续）`;
+    }
+    if (!HashChain.equal(payload.previousReceiptHash, previousHash)) {
+      return `@seq ${String(payload.seq)}：previousReceiptHash 与上一条 payloadHash 不相接`;
+    }
+    if (seen.has(payload.receiptId)) {
+      return `@seq ${String(payload.seq)}：receiptId 重复（${String(payload.receiptId)}）`;
+    }
+    return undefined;
+  }
+
+  /**
    * 接管单条回执（`adopt`/`adoptPath`/`reconcileWithDisk` 共用同一套校验）。
    * @returns 本条 payload 哈希（下一条的前驱）。
    */
@@ -138,26 +181,9 @@ export class ReceiptChain implements ReceiptChainPort {
     seen: Set<string>,
   ): string {
     const payload = receipt.payload;
-    if (payload.issuerId !== this.options.issuerId) {
-      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
-        `ReceiptChain 续链失败 @seq ${String(payload.seq)}：issuerId "${String(payload.issuerId)}" ` +
-          `≠ 当前链 "${String(this.options.issuerId)}"（单 issuer 单链，不混链）`,
-      );
-    }
-    if (payload.seq !== expectedSeq) {
-      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
-        `ReceiptChain 续链失败：第 ${String(expectedSeq)} 条回执 seq=${String(payload.seq)}（必须从 1 连续）`,
-      );
-    }
-    if (payload.previousReceiptHash !== previousHash) {
-      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
-        `ReceiptChain 续链失败 @seq ${String(payload.seq)}：previousReceiptHash 与上一条 payloadHash 不相接`,
-      );
-    }
-    if (seen.has(payload.receiptId)) {
-      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
-        `ReceiptChain 续链失败 @seq ${String(payload.seq)}：receiptId 重复（${String(payload.receiptId)}）`,
-      );
+    const problem = ReceiptChain.linkProblemOf(payload, expectedSeq, previousHash, seen, this.options.issuerId);
+    if (problem !== undefined) {
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `ReceiptChain 续链失败${problem}`);
     }
     seen.add(payload.receiptId);
     const hash = ReceiptChain.hashOf(payload);
@@ -216,6 +242,16 @@ export class ReceiptChain implements ReceiptChainPort {
   private reconcileWithDisk(): void {
     const path = this.persistPath;
     if (path === undefined || !existsSync(path)) return;
+    const stat = statSync(path);
+    // 快路径：上一次已对本条数下的整个前缀做过全量衔接复核，且文件字节/时间都没变。
+    if (
+      this.verifiedPrefix !== undefined &&
+      this.verifiedPrefix.count === this.count &&
+      this.verifiedPrefix.size === stat.size &&
+      this.verifiedPrefix.mtimeMs === stat.mtimeMs
+    ) {
+      return;
+    }
     const lines = readFileSync(path, 'utf8')
       .split(/\r?\n/u)
       .filter((line) => line.trim() !== '' && !DurableJsonlAppender.isTombstone(line));
@@ -224,28 +260,41 @@ export class ReceiptChain implements ReceiptChainPort {
         `回执存档条数（${String(lines.length)}）少于内存记账（${String(this.count)}）：拒绝在残缺链上续写`,
       );
     }
-    if (lines.length === this.count) return;
     const seen = new Set<string>();
     let previousHash: string = ReceiptChain.GENESIS;
-    for (let index = 0; index < lines.length; index += 1) {
-      // 结构不可达：index < lines.length ⇒ 下标必有值；`?? ''` 只为满足 noUncheckedIndexedAccess。
-      /* v8 ignore next */
-      const receipt = ReceiptChain.parseReceipt(lines[index] ?? '', `存档第 ${String(index + 1)} 行`);
-      if (index < this.count) {
-        seen.add(receipt.payload.receiptId);
-        const hash = ReceiptChain.hashOf(receipt.payload);
-        // 2026-12-12 CR2 M4：内存链尾必须与磁盘同位置一致——旧实现只比条数，
-        // 前缀被整体重写 + 追加一条时会被静默接管（等长重写反而会被 export() 抓到）。
-        if (index === this.count - 1 && !HashChain.equal(hash, this.lastHash)) {
-          throw new AttestError(ErrorCode.VERIFICATION_FAILED,
-            `回执存档前 ${String(this.count)} 条的链尾与内存记账不符：拒绝在改写过前缀的链上续写`,
-          );
-        }
-        previousHash = hash;
-        continue;
+    // 第一段：已落盘前缀（内存记账覆盖的部分）逐条复核衔接，再与内存链尾对账。
+    const prefixCount = this.count;
+    for (const [index, line] of lines.slice(0, prefixCount).entries()) {
+      const receipt = ReceiptChain.parseReceipt(line, `存档第 ${String(index + 1)} 行`);
+      // 2026-12-12 CR3：前缀不能只锚链尾。改中间行、保留最后一行字节不变时，
+      // 链尾仍等于内存 lastHash，但 k+1 行的 previousReceiptHash 已经断——必须逐条复算。
+      const problem = ReceiptChain.linkProblemOf(
+        receipt.payload,
+        index + 1,
+        previousHash,
+        seen,
+        this.options.issuerId,
+      );
+      if (problem !== undefined) {
+        throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
+          `回执存档前 ${String(prefixCount)} 条的链结构不符${problem}：拒绝在改写过前缀的链上续写`,
+        );
       }
-      previousHash = this.adoptOne(receipt, index + 1, previousHash, seen);
+      seen.add(receipt.payload.receiptId);
+      previousHash = ReceiptChain.hashOf(receipt.payload);
     }
+    if (prefixCount > 0 && !HashChain.equal(previousHash, this.lastHash)) {
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
+        `回执存档前 ${String(prefixCount)} 条的链尾与内存记账不符：拒绝在改写过前缀的链上续写`,
+      );
+    }
+    // 第二段：磁盘比内存多出的部分，按同一套判据接进链尾。
+    for (const [offset, line] of lines.slice(prefixCount).entries()) {
+      const expectedSeq = prefixCount + offset + 1;
+      const receipt = ReceiptChain.parseReceipt(line, `存档第 ${String(expectedSeq)} 行`);
+      previousHash = this.adoptOne(receipt, expectedSeq, previousHash, seen);
+    }
+    this.verifiedPrefix = { count: this.count, size: stat.size, mtimeMs: stat.mtimeMs };
   }
 
   /** {@inheritdoc ReceiptChainPort.length} */

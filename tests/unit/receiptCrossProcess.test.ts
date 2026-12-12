@@ -73,3 +73,27 @@ test('CR2 M4：前缀被整体重写后再追加必须 fail-closed', async () =>
     /链尾|改写|前缀/u,
   );
 });
+
+test('CR3：等长改写前缀中间行（链尾字节不变）再追加必须 fail-closed', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-receipt-middle-'));
+  const persistPath = join(dir, 'receipts.jsonl');
+  const chain = new ReceiptChain({ issuerId: 'issuer-mid', persistPath });
+  await chain.append({ sessionId: 's', action: action(1) });
+  await chain.append({ sessionId: 's', action: action(2) });
+  await chain.append({ sessionId: 's', action: action(3) });
+  const lines = (await readFile(persistPath, 'utf8'))
+    .split(/\r?\n/u)
+    .filter((line) => line.trim() !== '');
+  // 只改第 1 行（最后一行字节完全不变 ⇒ 只锚链尾的旧实现会放行）。
+  const first = JSON.parse(lines[0] ?? '{}') as ActionReceipt;
+  const rewritten = {
+    ...first,
+    payload: { ...first.payload, action: { ...first.payload.action, argsDigest: 'evil' } },
+  };
+  lines[0] = JSON.stringify(rewritten);
+  await writeFile(persistPath, `${lines.join('\n')}\n`, 'utf8');
+  await assert.rejects(
+    () => chain.append({ sessionId: 's', action: action(4) }),
+    /链结构不符|改写过前缀/u,
+  );
+});

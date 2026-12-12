@@ -403,7 +403,8 @@ export class AuditPacks {
         signature.value,
         typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
       );
-      if (!valid) {        pushProblem({
+      if (!valid) {
+        pushProblem({
           code: 'SIGNATURE_INVALID',
           seq: 0,
           detail: `摘要签名验证失败（kid=${String(signature.kid)}）——摘要被改或签名不匹配`,

@@ -270,5 +270,7 @@ test('SessionGc：jsonl 本身删不掉（非空目录占位）时整组进 skip
     now,
   });
   assert.ok(report.skipped.length > 0, '删除失败必须可见');
-  assert.equal(exists(orphan), false, '附件清扫不受会话组删除失败影响');
+  // 2026-12-12 CR3：会话日志读不到（EISDIR/EBUSY/EPERM）不能当成「没有引用」——
+  // 该日志仍存活且可能引用着附件；只有 ENOENT 才算无引用。
+  assert.equal(exists(orphan), true, '会话日志读不到时不得把附件判成孤儿');
 });

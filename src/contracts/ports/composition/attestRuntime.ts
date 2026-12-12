@@ -14,6 +14,7 @@ import type { TestCommandRunner } from '../runtime/testCommandRunner.ts';
 import type { ToolResourceGatePort } from '../runtime/toolResourceGatePort.ts';
 import type { SupervisorPort } from '../runtime/supervisor/supervisorPort.ts';
 import type { ToolResultSpillerPort } from '../context/toolResultSpillerPort.ts';
+import type { WorkspaceSnapshotPort } from '../tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import type { AttachmentSpillPort } from '../context/attachmentSpillPort.ts';
 import type { ToolDiscoveryPort } from '../tool/toolDiscoveryPort.ts';
 import type { RetrievalPort } from '../retrieval/retrievalPort.ts';
@@ -75,6 +76,15 @@ export interface AttestRuntime {
   readonly toolResourceGate: ToolResourceGatePort;
   /** 航天级监督内核（I-P0-3）：健康监控 + Safe mode 分级降级，运行时装配注入主循环。 */
   readonly supervisor?: SupervisorPort | undefined;
+  /**
+   * 工作区文件快照端口（可选，2026-12-12 CR3）：检查点回滚日志的**文件侧恢复**要靠它。
+   *
+   * 为什么必须由组合根注入：检查点回滚日志可能由带文件快照的实例写下（checkpoint 工具），
+   * 而崩溃后的自动恢复发生在 `Agent.resume` 里——core 不能反向依赖 `adapters`，
+   * 只有组合根知道该用哪个快照实现。缺省 undefined ⇒ 纯事件检查点（行为不变），
+   * 但**带文件快照**的回滚日志会恢复失败（fail-closed 报 NOT_CONFIGURED）。
+   */
+  readonly workspaceSnapshot?: WorkspaceSnapshotPort | undefined;
   /** 工具结果外溢器（#74）：超大输出落后端，只留有界预览。 */
   readonly spiller: ToolResultSpillerPort;
   /** 附件内存外置端口（2026-10-23，可选）：记录事件前把大附件写盘，内存只留 path。 */

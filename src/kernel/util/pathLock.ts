@@ -4,10 +4,12 @@ existsSync,
 mkdirSync,
 openSync,
 readFileSync,
+renameSync,
 statSync,
 unlinkSync,
 writeSync,
 } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { dirname } from 'node:path';
 import type { PathLockInfo } from "./pathLock/pathLockInfo.ts";
@@ -60,8 +62,7 @@ export class PathLock {
       return info;
     }
     const holder = this.readHolder();
-    if (holder !== undefined && this.isStale(holder)) {
-      this.remove();
+    if (holder !== undefined && this.isStale(holder) && this.claimStale(holder)) {
       if (this.tryCreate(info)) {
         return info;
       }
@@ -134,19 +135,72 @@ export class PathLock {
   }
 
   /**
+   * 接管陈旧锁：用 `rename` 抢占（整个文件系统里只有一个进程能把它挪走），
+   * 再核对挪走的确实是刚才读到的那把锁，而不是别人刚建的新锁。
+   *
+   * 2026-12-12 CR3：旧实现 `readHolder → isStale → unlink` 是无校验的 check-then-act。
+   * 两个进程同时判陈旧时，后到者的 unlink 会删掉先到者**刚建好的活锁**，
+   * 随后两者都 `tryCreate` 成功 ⇒ 双持锁并发写共享账本（正是本锁要防的分叉）。
+   * `rename` 让「谁挪走」成为唯一裁决点；挪走后内容不符则原样放回并放弃接管。
+   * @param expected 读到的陈旧持有者信息。
+   * @returns 确认已挪走陈旧锁（调用方可以创建新锁）时为 true。
+   */
+  private claimStale(expected: PathLockInfo): boolean {
+    const claimed = `${this.lockPath}.stale-${String(process.pid)}-${randomUUID()}`;
+    try {
+      renameSync(this.lockPath, claimed);
+    } catch {
+      return false; // 已被别的进程挪走或删除：本次不接管。
+    }
+    const moved = PathLock.holderOf(claimed, this.targetPath);
+    if (!PathLock.sameHolder(moved, expected)) {
+      // 挪走的是别人刚建的新锁：放回原位并放弃，绝不吞掉活锁。
+      try {
+        renameSync(claimed, this.lockPath);
+      } catch {
+        /* 放不回（原位又被占）：保留在 claim 路径，不删别人的锁。 */
+      }
+      return false;
+    }
+    try {
+      unlinkSync(claimed);
+    } catch {
+      /* 删除失败不影响「陈旧锁已挪走」的结论。 */
+    }
+    return true;
+  }
+
+  /**
+   * 两份锁信息是否指同一次持锁（pid + host + 时刻三元组；时刻是本进程写下的 ISO 串）。
+   * @param a 其一。
+   * @param b 其二。
+   * @returns 完全相同为 true。
+   */
+  private static sameHolder(a: PathLockInfo | undefined, b: PathLockInfo): boolean {
+    return a !== undefined && a.pid === b.pid && a.host === b.host && a.at === b.at;
+  }
+
+  /**
+   * 读取任意路径的锁信息（与 {@link readHolder} 同口径的容错：不可解析按空哨兵）。
+   * @param path 锁文件路径。
+   * @param resource 资源标识（仅用于哨兵的 `resource` 字段）。
+   * @returns 锁信息；文件不存在时 undefined。
+   */
+  private static holderOf(path: string, resource: string): PathLockInfo | undefined {
+    if (!existsSync(path)) return undefined;
+    try {
+      return JSON.parse(readFileSync(path, 'utf8')) as PathLockInfo;
+    } catch {
+      return { pid: -1, host: 'unknown', at: new Date(0).toISOString(), resource };
+    }
+  }
+
+  /**
    * 读取当前锁信息（无锁或内容不可解析时返回 undefined 形态的哨兵）。
    * @returns 锁信息或 undefined（半截写入视为 1970 哨兵，交由年龄判定接管）。
    */
   private readHolder(): PathLockInfo | undefined {
-    const path = this.lockPath;
-    if (!existsSync(path)) {
-      return undefined;
-    }
-    try {
-      return JSON.parse(readFileSync(path, 'utf8')) as PathLockInfo;
-    } catch {
-      return { pid: -1, host: 'unknown', at: new Date(0).toISOString(), resource: this.targetPath };
-    }
+    return PathLock.holderOf(this.lockPath, this.targetPath);
   }
 
   /**

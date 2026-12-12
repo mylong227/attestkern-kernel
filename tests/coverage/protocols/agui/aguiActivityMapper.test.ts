@@ -154,3 +154,24 @@ test('活动结束后从进行中表移除：重复结果不再产出', () => {
   mapper.eventsFor(event('tool_result', { callId: 'c1', ok: true }));
   assert.deepEqual(mapper.eventsFor(event('tool_result', { callId: 'c1', ok: true })), []);
 });
+
+test('CR3：ACTIVITY_* 与 map 同口径打码（工具入参/错误文本里的凭据不得明文下发）', () => {
+  const mapper = new AgUiActivityMapper();
+  const started = mapper.eventsFor(
+    event('tool_call', {
+      callId: 'c-secret',
+      name: 'webFetch',
+      args: { url: 'https://x', headers: { authorization: 'Bearer sk-live-0123456789abcdef0123' } },
+    }),
+  );
+  const snapshot = started[0] as AgUiActivitySnapshotEvent;
+  const serialized = JSON.stringify(snapshot.content);
+  assert.equal(serialized.includes('sk-live-0123456789abcdef0123'), false, '凭据形态必须打码');
+  assert.equal(serialized.includes('Bearer sk-'), false, 'Bearer 文本形态必须打码');
+
+  const finished = mapper.eventsFor(
+    event('tool_result', { callId: 'c-secret', ok: false, error: 'fetch failed: Authorization: Bearer sk-live-0123456789abcdef0123' }),
+  );
+  const delta = finished[0] as AgUiActivityDeltaEvent;
+  assert.equal(JSON.stringify(delta).includes('sk-live-0123456789abcdef0123'), false);
+});

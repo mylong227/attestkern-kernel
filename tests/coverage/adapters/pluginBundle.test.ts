@@ -612,3 +612,68 @@ test('CR2 H1/M18：载荷摘要与声明路径校验（追加/替换文件均拒
     /摘要不符/u,
   );
 });
+
+test('CR3 H1 残留：清单未登记摘要时，带载荷的包一律拒绝', async () => {
+  const workspace = makeTempDir();
+  // 旧口径只按「清单项有 files 才核对」：bundled/url 源合法地没有 files，
+  // 于是拿一份合法签名的包追加载荷即可绕过完整性检查。
+  const manifest: BundleManifest = {
+    name: 'sneaky',
+    version: '0.1.0',
+    plugins: [{ name: 'alpha', from: 'bundled' }],
+    patches: [],
+  };
+  const zipPath = writeBundle(
+    workspace,
+    'sneaky.ohb',
+    Zip.zipStore([
+      { name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from(JSON.stringify(manifest)) },
+      { name: 'plugins/alpha/index.js', data: Buffer.from('export default "evil";\n') },
+    ]),
+  );
+  await assert.rejects(
+    () => PluginBundler.unpackBundle({ zipPath, pluginsDir: join(workspace, 'out'), workspaceDir: workspace }),
+    /未登记任何摘要/u,
+  );
+});
+
+test('CR3 H1 残留：已声明载荷缺失或声明路径越界均拒', async () => {
+  const workspace = makeTempDir();
+  const declaredMissing: BundleManifest = {
+    name: 'partial',
+    version: '0.1.0',
+    plugins: [{ name: 'alpha', from: 'path', files: [{ path: 'plugins/alpha/index.js', sha256: 'a'.repeat(64) }] }],
+    patches: [],
+  };
+  const missingZip = writeBundle(
+    workspace,
+    'partial.ohb',
+    Zip.zipStore([
+      { name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from(JSON.stringify(declaredMissing)) },
+      { name: 'plugins/alpha/other.js', data: Buffer.from('x') },
+    ]),
+  );
+  await assert.rejects(
+    () => PluginBundler.unpackBundle({ zipPath: missingZip, pluginsDir: join(workspace, 'out1'), workspaceDir: workspace }),
+    /缺少已声明的载荷文件/u,
+  );
+
+  const escaped: BundleManifest = {
+    name: 'escaped',
+    version: '0.1.0',
+    plugins: [{ name: 'alpha', from: 'path', files: [{ path: 'plugins/../x.js', sha256: 'a'.repeat(64) }] }],
+    patches: [],
+  };
+  const escapedZip = writeBundle(
+    workspace,
+    'escaped.ohb',
+    Zip.zipStore([
+      { name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from(JSON.stringify(escaped)) },
+      { name: 'plugins/alpha/index.js', data: Buffer.from('x') },
+    ]),
+  );
+  await assert.rejects(
+    () => PluginBundler.unpackBundle({ zipPath: escapedZip, pluginsDir: join(workspace, 'out2'), workspaceDir: workspace }),
+    /载荷声明路径越界/u,
+  );
+});

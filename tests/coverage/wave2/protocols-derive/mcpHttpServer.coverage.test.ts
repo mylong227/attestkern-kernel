@@ -357,7 +357,8 @@ describe('McpHttpServer 路由与错误口径', () => {
     }
   });
 
-  test('authorize：拒绝 403；抛错 500；放行 200', async () => {    let decision: 'allow' | 'deny' | 'throw' = 'deny';
+  test('authorize：拒绝 403；抛错 500；放行 200', async () => {
+    let decision: 'allow' | 'deny' | 'throw' = 'deny';
     const server = new McpHttpServer(optionsOf(), {
       host: '127.0.0.1',
       port: 0,

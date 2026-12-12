@@ -352,7 +352,7 @@ test('持久化导出：链尾内容被改写 ⇒ 拒绝导出', async () => {
     payload: { ...parsed.payload, action: { ...parsed.payload.action, argsDigest: 'tampered' } as never },
   };
   writeFileSync(path, `${JSON.stringify(tampered)}\n`, 'utf8');
-  assert.throws(() => chain.export(), /链尾哈希与内存链尾不一致/u);
+  assert.throws(() => chain.export(), /链尾哈希与内存链尾不一致|链尾与内存记账不符|链结构不符/u);
 });
 
 test('signSummary：未注入 signer 即拒；注入后产出 v2 摘要签名', async () => {

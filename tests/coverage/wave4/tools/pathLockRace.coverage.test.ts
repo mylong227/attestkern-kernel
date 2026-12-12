@@ -6,12 +6,12 @@
  * 故在此文件把 `statSync` 包一层可控开关，其余 fs 调用全部走真实实现。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, test, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ statThrows: false, writeThrows: false, hideLock: false }));
+const state = vi.hoisted(() => ({ statThrows: false, writeThrows: false, hideLock: false, preclaimSwap: false }));
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -33,7 +33,20 @@ vi.mock('node:fs', async (importOriginal) => {
     if (state.hideLock && String(path).endsWith('.lock')) return false;
     return actual.existsSync(path);
   };
-  return { ...actual, statSync, writeSync, existsSync };
+  // 2026-12-12 CR3：接管陈旧锁的窗口内，让「另一个进程刚建好的活锁」出现在 lockPath 上，
+  // 用来验证 rename 裁决点是否会把活锁当成陈旧锁吞掉。
+  const renameSync = ((...args: Parameters<typeof actual.renameSync>): ReturnType<typeof actual.renameSync> => {
+    if (state.preclaimSwap && String(args[0]).endsWith('.lock')) {
+      state.preclaimSwap = false;
+      actual.writeFileSync(
+        String(args[0]),
+        `${JSON.stringify({ pid: process.pid + 1, host: 'other-host', at: 'live-at', resource: 'live' })}\n`,
+        'utf8',
+      );
+    }
+    return actual.renameSync(...args);
+  }) as typeof actual.renameSync;
+  return { ...actual, statSync, writeSync, existsSync, renameSync };
 });
 
 import { PathLock, PathLockHeldError } from '../../../../src/kernel/util/pathLock.ts';
@@ -120,4 +133,30 @@ test('tryCreate：openSync 成功后 writeSync 失败 ⇒ finally 关闭 fd 并�
     state.writeThrows = false;
   }
   rmSync(`${target}.lock`, { force: true });
+});
+
+test('CR3：接管陈旧锁时 lockPath 已被别人换成活锁 ⇒ 放回并拒绝（不得双持锁）', () => {
+  const root = tempRoot();
+  const target = join(root, 'ledger.jsonl');
+  const lockPath = `${target}.lock`;
+  mkdirSync(dirname(lockPath), { recursive: true });
+  // 死者锁：同主机、pid 不存在 ⇒ isStale 为真。
+  writeFileSync(
+    lockPath,
+    `${JSON.stringify({ pid: 2147483647, host: hostname(), at: 'dead-at', resource: target })}\n`,
+    'utf8',
+  );
+  state.preclaimSwap = true;
+  try {
+    assert.throws(
+      () => new PathLock(target).acquire(),
+      (error: unknown) => error instanceof PathLockHeldError,
+      '活锁被当成陈旧锁吞掉 ⇒ 双持锁',
+    );
+  } finally {
+    state.preclaimSwap = false;
+  }
+  const restored = JSON.parse(readFileSync(lockPath, 'utf8')) as { readonly at?: string };
+  assert.equal(restored.at, 'live-at', '别人的活锁必须放回原位');
+  rmSync(root, { recursive: true, force: true });
 });

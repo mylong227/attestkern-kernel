@@ -199,6 +199,32 @@ describe('WorkflowRunLog', () => {
     }
   });
 
+  test('create：同 runId 新运行清掉轮转段 .1，且首行 runId 必须与请求一致', async () => {
+    const workspace = await workspaceOf('attestkern-cov-g-runlog-rotate-');
+    try {
+      const log = new WorkflowRunLog(workspace);
+      const runId = 'run-rotate';
+      const path = log.pathOf(runId);
+      mkdirSync(join(workspace, '.attestkern', 'graph-runs'), { recursive: true });
+      const oldDef: WorkflowDef = { name: 'old', steps: [] };
+      const oldHeader = { t: 'run.start', runId, specHash: WorkflowRunLog.hashSpec(oldDef), maxConcurrency: 1, at: 'x', spec: oldDef };
+      await writeFile(`${path}.1`, `${JSON.stringify(oldHeader)}\n${JSON.stringify({ t: 'run.end', ok: true, at: 'x' })}\n`, 'utf8');
+      const def: WorkflowDef = { name: 'rotate', steps: [{ id: 'a', prompt: 'A' }] };
+      log.create(def, runId, 1);
+      const replay = log.read(runId);
+      assert.equal(replay.header.name, 'rotate', '新运行不得继承旧轮转段的 header');
+      assert.equal(replay.ended, false, '新运行不得继承旧运行的 run.end');
+      await writeFile(
+        path,
+        `${JSON.stringify({ ...oldHeader, runId: 'someone-else' })}\n`,
+        'utf8',
+      );
+      assert.throws(() => log.read(runId), /首行 runId 与请求不符/u);
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
+  });
+
   test('read：缺 run.start / 中间行损坏 / 末行损坏容忍 / specHash 自校验失败', async () => {
     const workspace = await workspaceOf('attestkern-cov-g-runlog-bad-');
     try {
