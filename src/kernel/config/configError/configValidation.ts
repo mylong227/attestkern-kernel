@@ -12,6 +12,7 @@ import { ConfigKeyAliases } from "../configKeyAliases.ts";
 import { ContextPolicyConfigValidator } from "../contextPolicyConfigValidator.ts";
 import { decisionEngineConfigValidator } from "../decisionEngineConfigValidator.ts";
 import { interjectionConfigValidator } from "../interjectionConfigValidator.ts";
+import { ModelRouterValidation } from "./modelRouterValidation.ts";
 import { KernelEnv } from "../kernelEnv.ts";
 import { limitsConfigValidator } from "../limitsConfigValidator.ts";
 import { McpAuthConfigValidator } from "../mcpAuthConfigValidator.ts";
@@ -258,63 +259,12 @@ export class ConfigValidation {
   }
 
   /**
-   * validateModelRouter — module-level helper moved into ConfigValidation.
-   * @param {FileConfig} cfg - cfg
-   * @returns {void} - result
+   * validateModelRouter — 委托给 `ModelRouterValidation`（2026-12-12 CR4 拆类：原类到上帝类阈值）。
+   * @param cfg 配置文件视图。
+   * @returns 无返回值。
    */
   public static validateModelRouter(cfg: FileConfig): void {
-    const router = (cfg as Record<string, unknown>).modelRouter;
-    if (router === undefined) {
-      return;
-    }
-    if (
-      typeof router !== 'object' ||
-      router === null ||
-      typeof (router as Record<string, unknown>).strategy !== 'string' ||
-      !Array.isArray((router as Record<string, unknown>).entries)
-    ) {
-      throw new ConfigError(`modelRouter 需含字符串 strategy 与数组 entries`);
-    }
-    // 条目级校验（2026-11-27）：此前只校验 strategy/entries 的壳，条目里把 provider 拼错、
-    // 把 baseUrl 写成空串都要等到装配期才炸，且错误离配置文件很远。新字段（provider /
-    // baseUrl / apiKey / apiKeyEnv）一并在此挡住类型与形态错误。
-    // 上面的壳校验已保证 entries 是数组（否则已抛），此处直接按数组读取（重复的
-    // `Array.isArray` 守卫是结构上不可达的第二份判断，已删）。
-    const entries = (router as { readonly entries: readonly unknown[] }).entries;
-    entries.forEach((entry: unknown, index: number) => {
-      const where = `modelRouter.entries[${String(index)}]`;
-      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-        throw new ConfigError(`${where} 必须是对象`);
-      }
-      const record = entry as Record<string, unknown>;
-      if (typeof record['model'] !== 'string' || record['model'].trim() === '') {
-        throw new ConfigError(`${where}.model 必须是非空字符串`);
-      }
-      for (const field of ['adapter', 'provider', 'apiKey', 'apiKeyEnv'] as const) {
-        const value = record[field];
-        if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
-          throw new ConfigError(`${where}.${field} 必须是非空字符串`);
-        }
-      }
-      const baseUrl = record['baseUrl'];
-      if (
-        baseUrl !== undefined &&
-        (typeof baseUrl !== 'string' || !/^https?:\/\/\S+$/u.test(baseUrl))
-      ) {
-        throw new ConfigError(`${where}.baseUrl 必须是 http(s) 地址`);
-      }
-    });
-    const roles = (router as Record<string, unknown>).roles;
-    if (roles !== undefined) {
-      if (typeof roles !== 'object' || roles === null || Array.isArray(roles)) {
-        throw new ConfigError(`modelRouter.roles 必须是「角色 → 模型名」对象`);
-      }
-      for (const [role, model] of Object.entries(roles)) {
-        if (typeof model !== 'string' || model === '') {
-          throw new ConfigError(`modelRouter.roles["${String(role)}"] 必须是非空字符串`);
-        }
-      }
-    }
+    ModelRouterValidation.validate(cfg);
   }
 
   /**

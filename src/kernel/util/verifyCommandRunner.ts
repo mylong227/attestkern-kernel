@@ -12,9 +12,10 @@
  */
 
 import type { ChildProcess } from 'node:child_process';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { ErrorMessage } from './errorMessage.ts';
+import { AsyncChildProcess } from './asyncChildProcess.ts';
 import type { VerifyCommandOutcome } from "./verifyCommandRunner/verifyCommandOutcome.ts";
 export type { VerifyCommandOutcome } from "./verifyCommandRunner/verifyCommandOutcome.ts";
 
@@ -90,8 +91,12 @@ export class VerifyCommandRunner {
       VerifyCommandRunner.collect(child.stdout, state, cap);
       VerifyCommandRunner.collect(child.stderr, state, cap);
       deadline.handle = setTimeout(() => {
-        VerifyCommandRunner.terminate(child);
-        finish(null, true, `验证命令超时（${String(budget)}ms）`);
+        // 2026-12-12 CR4：杀树必须**等它完成**再报 timedOut。Windows 分支此前用同步
+        // `spawnSync('taskkill')`（本运行时硬拦 ⇒ EBUSY）并静默退化为 `child.kill()` 单进程语义，
+        // 而 `shell:true` 的直接子进程只是 cmd.exe，npm/node 树仍在写工作区，返回值却说已终止。
+        void VerifyCommandRunner.terminate(child).finally(() => {
+          finish(null, true, `验证命令超时（${String(budget)}ms）`);
+        });
       }, budget);
       child.on('error', (error: Error) => {
         finish(null, false, error.message);
@@ -130,11 +135,15 @@ export class VerifyCommandRunner {
   }
 
   /**
-   * 终止进程树：POSIX 杀进程组（spawn 时已 detached），Windows 用 `taskkill /T`。
+   * 终止进程树：POSIX 杀进程组（spawn 时已 detached），Windows 用 `taskkill /T /F`。
+   *
+   * 2026-12-12 CR4：Windows 分支改用异步 `AsyncChildProcess` 并 **await**——
+   * 同步 child_process 在本运行时被硬拦（EBUSY），旧实现的 catch 把这条失败静默降级成
+   * 只杀直接子进程（cmd.exe），孙进程（npm/node）继续跑；调用方却在同一刻拿到 `timedOut:true`。
    * @param child 子进程句柄。
-   * @returns 无返回值。
+   * @returns 杀树动作完成（尽力而为，不抛）。
    */
-  private static terminate(child: ChildProcess): void {
+  private static async terminate(child: ChildProcess): Promise<void> {
     const pid = child.pid;
     if (pid === undefined) {
       try {
@@ -146,7 +155,10 @@ export class VerifyCommandRunner {
     }
     if (process.platform === 'win32') {
       try {
-        spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' });
+        await AsyncChildProcess.spawnSyncAsync('taskkill', ['/pid', String(pid), '/T', '/F'], {
+          stdio: 'ignore',
+          maxBufferBytes: 64 * 1024,
+        });
       } catch {
         /* taskkill 不可用时退化为只杀直接子进程 */
       }

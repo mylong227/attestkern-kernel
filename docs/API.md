@@ -196,7 +196,7 @@ console.log(result.finalText);
 `auditRecords: true`、`effectJournal: true`、`ctaMode: 'shadow'`（可显式关）。
 
 <!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->
-**用户可写 `AttestConfig` 顶层字段（107 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）。可写进 `attestkern.json` 或 `AttestKernel.create({ config })`；`ResolvedConfig` 的派生字段不在此列：**
+**用户可写 `AttestConfig` 顶层字段（108 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）。可写进 `attestkern.json` 或 `AttestKernel.create({ config })`；`ResolvedConfig` 的派生字段不在此列：**
 
 | 字段 | 必选 | 类型 |
 | --- | --- | --- |
@@ -273,6 +273,7 @@ console.log(result.finalText);
 | `promptInjectionGuard` | 可选 | `boolean \| EnforcementMode \| undefined` |
 | `promptInjectionGuardThresholds` | 可选 | `Partial<Record<ContentTrustTier, number>> \| undefined` |
 | `promptInjectionGuardWeakPolicy` | 可选 | `'block' \| 'observe' \| undefined` |
+| `providerPresets` | 可选 | `readonly ProviderPresetConfig[] \| undefined` |
 | `rbac` | 可选 | `RbacConfig \| undefined` |
 | `reasoning` | 可选 | `ReasoningEffort \| undefined` |
 | `retrieval` | 可选 | `RetrievalPort \| undefined` |
@@ -334,7 +335,7 @@ console.log(result.finalText);
 | `spiller` | 必填 | `ToolResultSpillerPort` |
 | `turnDiffTracker` | 可选 | `TurnDiffTrackerPort \| undefined` |
 
-**合计 128 个字段（107 个用户可写 + 21 个仅解析后存在）。**
+**合计 129 个字段（108 个用户可写 + 21 个仅解析后存在）。**
 <!-- config-table:end -->
 
 ## 5. 端口契约速查

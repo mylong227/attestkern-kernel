@@ -9,4 +9,6 @@ export interface CertificateExtensions {
   readonly keyUsage: Buffer | undefined;
   /** basicConstraints.cA（无该扩展时为 false）。 */
   readonly basicConstraintsCa: boolean;
+  /** basicConstraints.pathLenConstraint（无该字段时为 undefined）。 */
+  readonly basicConstraintsPathLen: number | undefined;
 }

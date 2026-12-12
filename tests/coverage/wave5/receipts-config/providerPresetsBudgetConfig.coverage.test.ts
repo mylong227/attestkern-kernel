@@ -275,6 +275,60 @@ test('ConfigBuilder.buildModel：modelRouter 覆盖显式 model', () => {
   assert.ok(model instanceof ModelRouter);
 });
 
+test('ConfigBuilder.buildRouter：providerPresets 覆盖沿 modelRouter 生效（2026-12-12 CR4）', () => {
+  const builder = new ConfigBuilder();
+  // 内建 deepseek 预设 needsKey=true ⇒ 未传覆盖时缺凭据 fail-closed。
+  assert.throws(
+    () =>
+      builder.buildRouter({
+        strategy: 'round-robin',
+        entries: [{ model: 'm', provider: 'deepseek' }],
+      }),
+    /凭据|API_KEY|apiKeyEnv/u,
+  );
+  const overrideOf = (id: string): {
+    readonly id: string;
+    readonly label: string;
+    readonly adapter: 'openai';
+    readonly baseUrl: string;
+    readonly defaultModel: string;
+    readonly needsKey: boolean;
+    readonly models: readonly string[];
+  } => ({
+    id,
+    label: '自建网关',
+    adapter: 'openai',
+    baseUrl: 'https://gw.internal/v1',
+    defaultModel: 'm',
+    needsKey: false,
+    models: ['m'],
+  });
+  // 覆盖把 needsKey 改成 false ⇒ 不要求凭据、按 self-hosted 端点装配。
+  assert.ok(
+    builder.buildRouter(
+      { strategy: 'round-robin', entries: [{ model: 'm', provider: 'deepseek' }] },
+      undefined,
+      [overrideOf('deepseek')],
+    ) instanceof ModelRouter,
+  );
+  // 新 id：只有覆盖里存在才可用（否则报「未登记」并提示用 providerPresets 覆盖）。
+  assert.throws(
+    () =>
+      builder.buildRouter({
+        strategy: 'round-robin',
+        entries: [{ model: 'm', provider: 'lan-gw' }],
+      }),
+    /未在厂商预设目录中登记/u,
+  );
+  assert.ok(
+    builder.buildRouter(
+      { strategy: 'round-robin', entries: [{ model: 'm', provider: 'lan-gw' }] },
+      undefined,
+      [overrideOf('lan-gw')],
+    ) instanceof ModelRouter,
+  );
+});
+
 test('ConfigBuilder.buildRouter：非法策略 / 空条目 / 定价归一与路由装配', () => {
   const builder = new ConfigBuilder();
   assert.throws(

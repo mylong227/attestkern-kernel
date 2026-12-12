@@ -225,6 +225,33 @@ test('结果回写：done/skipped → completed；failed/running 保持原状；
   );
 });
 
+test('结果回写：done 但 ok:false（截断/验证失败）不得标 completed，渲染要标未完成（2026-12-12 CR4）', async () => {
+  reset(
+    workflowResult(
+      [
+        {
+          id: 'auto_1',
+          ok: false,
+          status: 'done',
+          steps: 3,
+          durationMs: 7,
+          output: '半截产出',
+          truncated: true,
+        },
+      ],
+      false,
+    ),
+  );
+  const todo = new StubTodo([{ content: 'one', status: 'pending' }]);
+  const tool = new RunPlanTool({} as never, todo, new StubEvents(), factory);
+  const result = await tool.handle(call(), context);
+  assert.equal(todo.snapshots[0]?.items[0]?.status, 'pending', '没做完的步骤必须保持 pending（下次重跑）');
+  // 整体 ok:false 时渲染文本落在 error（与既有用例同口径）。
+  const rendered = result.error ?? result.output ?? '';
+  assert.match(rendered, /- \[done\] auto_1 \(7ms\)/u);
+  assert.match(rendered, /⚠️/u, '渲染必须标出未完成，而不是只留 [done]');
+});
+
 test('整体失败 ⇒ ok:false 且 error 为同一份渲染文本（保留逐步状态）', async () => {
   reset(
     workflowResult(

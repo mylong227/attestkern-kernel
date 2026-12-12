@@ -42,6 +42,7 @@ import type { McpServerConfig } from '../mcp/mcpServerConfig.ts';
 import type { Skill } from '../skill/skill.ts';
 import type { LspServerConfig } from '../tool/lsp/lspServerConfig.ts';
 import type { ModelRouterConfig } from './modelRouterConfig.ts';
+import type { ProviderPresetConfig } from './providerPresetConfig.ts';
 import type { UnconfiguredModelInfo } from './unconfiguredModelInfo.ts';
 import type { PermissionConfig } from './permissionConfig.ts';
 
@@ -213,6 +214,15 @@ export interface AttestConfig {
   readonly approvalSuspend?: boolean | undefined;
   /** 智能模型路由（#B4，可选）：配置后以 ModelRouter 替换默认 model 适配器，按策略在 entries 间路由（fail-closed）。 */
   readonly modelRouter?: ModelRouterConfig | undefined;
+  /**
+   * 厂商预设覆盖（与 `attestkern.json` 的 `providerPresets` 同形；2026-12-12 CR4）。
+   *
+   * `modelRouter` 条目按 `provider` 取端点/适配器/`needsKey` 时**必须**用本覆盖求解，
+   * 否则用户写下的自建网关覆盖会被静默忽略：条目仍取内建公网端点，凭据被发往
+   * `api.deepseek.com` 之类主机（而报错文案还在教用户用 `providerPresets` 覆盖）。
+   * 语义与 `ModelShortcutResolver.resolve(shortcut, overrides)` 同源：同 id 整条替换、新 id 追加。
+   */
+  readonly providerPresets?: readonly ProviderPresetConfig[] | undefined;
   /** 模型调用重试（#M6 + M19，**默认开**）：对 429/5xx/网络抖动按指数退避自动重试；显式 `false` 关闭。 */
   readonly modelRetry?: boolean | undefined;
   /** 模型重试最大次数（#M6，默认 3，含首次）。 */
@@ -379,8 +389,12 @@ export interface AttestConfig {
   /** 初始技能池（可选）：受种进内置 SkillRegistry，供 CRISPR 编辑与相变固化复用。缺省空池。 */
   readonly skills?: readonly Skill[] | undefined;
   /**
-   * 是否允许自动发现工作区 `SKILL.md`（可选，缺省 true 保持库级兼容）。
-   * 生产 CLI 在**未信任工作区**下显式传 false：项目技能会注入系统提示，不能绕过 workspace trust。
+   * 是否允许自动发现工作区 `SKILL.md`（可选，**缺省 false**，需显式开启）。
+   *
+   * 2026-12-12 CR4：缺省值从 true 改为 false。项目技能正文会注入系统提示，等于让
+   * 「clone 一个仓库并启动」的仓库作者写系统提示；而此前契约说「生产 CLI 在未信任工区
+   * 显式传 false」，实际全仓无任何生产点会传——闸门空转。现在只有显式 `true` 才扫描
+   * （信任工区的宿主可自行开启）。
    */
   readonly allowWorkspaceSkills?: boolean | undefined;
   /**

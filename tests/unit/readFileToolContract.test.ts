@@ -217,6 +217,20 @@ test('⑧ 路径纪律：越界拒绝', async () => {
   });
 });
 
+test('⑧-b ctx.workspaceRoot 为空串时回落装配期根（不得退化成 process.cwd()；2026-12-12 CR4）', async () => {
+  await withTemp(async (dir) => {
+    // 空串是本仓支持的宿主形态（ToolWorkspaceRoot：为空时回落装配根）。
+    const tool = new ReadFileTool(undefined, dir);
+    const emptyCtx: ToolContext = { sessionId: 's1', workspaceRoot: '' };
+    const read = await tool.handle(callOf('c1', { path: 'a.txt' }), emptyCtx);
+    assert.equal(read.ok, true, read.error);
+    const escaped = await tool.handle(callOf('c2', { path: '../secret.txt' }), emptyCtx);
+    assert.equal(escaped.ok, false);
+    assert.match(escaped.error ?? '', /路径越界/u);
+    assert.ok((escaped.error ?? '').includes(dir), '错误文本必须给出真实工作区根');
+  });
+});
+
 // Windows 上 chmod 不改变属主的读权限，这条判据只在 POSIX 上有意义。
 test.skipIf(process.platform === 'win32')('⑨ 无权限：转成可行动的人话（不是裸透传系统错误）', async () => {
   await withTemp(async (dir) => {

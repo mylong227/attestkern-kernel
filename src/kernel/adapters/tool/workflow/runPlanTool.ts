@@ -18,6 +18,7 @@ import type { WorkflowDef } from '../../../../contracts/ports/autonomy/workflowD
 import type { WorkflowResult } from '../../../autonomy/workflowTypes/workflowResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { WorkflowStepResults } from '../../../autonomy/workflowStepResults.ts';
 
 /**
  * `run_plan`：把当前会话的 todo DAG 交给 WorkflowRunner 执行。
@@ -144,15 +145,19 @@ export class RunPlanTool {
     steps: WorkflowDef['steps'],
     result: WorkflowResult,
   ): void {
-    const statusById = new Map(result.steps.map((step) => [step.id, step.status]));
+    const resultById = new Map(result.steps.map((step) => [step.id, step]));
     const next = all.map((item, index) => {
       const pendingIndex = pending.findIndex((entry) => entry.index === index);
       if (pendingIndex < 0) return item;
       const stepId = steps[pendingIndex]?.id;
       // 结构不可达：pending 与 steps 同源且等长，pending 命中即 steps 同下标必有 id。
       /* v8 ignore next 1 */
-      const status = stepId === undefined ? undefined : statusById.get(stepId);
-      const done = status === 'done' || status === 'skipped';
+      const step = stepId === undefined ? undefined : resultById.get(stepId);
+      // 2026-12-12 CR4：`status:'done'` 只表示「跑到终态」——截断/熔断/验证失败也是 done 但
+      // `ok:false`（见 `WorkflowStepResults.done`）。旧判据只看 status，于是没做完的步骤被写成
+      // `completed`，下一次 run_plan 的 pending 过滤把它排除 ⇒ 永不重跑，UI/台账与实际不符。
+      const finished = step !== undefined && (step.status === 'done' || step.status === 'skipped');
+      const done = finished && step.ok !== false;
       return done ? { ...item, status: 'completed' as const } : item;
     });
     this.todo.snapshot(next, sessionId);
@@ -167,9 +172,12 @@ export class RunPlanTool {
   private static render(result: WorkflowResult): string {
     const lines = [`runId=${result.runId}`, result.ok ? `计划执行完成` : `计划执行有失败`];
     for (const step of result.steps) {
+      // 未完成（截断/熔断/验证失败）的产出不可读作已确认事实：与下游注入同一份文案。
+      const incomplete = step.ok === false ? WorkflowStepResults.incompletenessPrefixOf(step).trim() : '';
       lines.push(
         `- [${step.status}] ${step.id} (${String(step.durationMs)}ms)` +
-          (step.error === undefined ? '' : `：${String(step.error)}`),
+          (step.error === undefined ? '' : `：${String(step.error)}`) +
+          (incomplete === '' ? '' : ` ⚠️ ${incomplete}`),
       );
     }
     return lines.join('\n');

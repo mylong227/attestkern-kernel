@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-12",
   "metrics": {
     "src.lines": {
-      "max": 181569,
-      "note": "理由：第三轮 CR：AutoEscalation 增加 builtinTable 判定（显式 blockPrefixes 契约覆盖不得被内置结构层破坏），实现净增 8 行；旧值不可达"
+      "max": 181979,
+      "note": "理由：2026-12-12 CR4：新增/加厚守卫与判据（TSA 中间证书 CA/pathLen、回执读路径自愈、bundle 形状守卫与未锚定自述拒绝、模型路由未知键、providerPresets 下传、rebase 沙箱 rescope、create 失败 dispose、Windows 异步杀树、read_file 回落装配根、apply_patch 重复段拒绝），新类 ModelRouterValidation（拆上帝类）；旧值不可达"
     },
     "src.files": {
-      "max": 2697,
-      "note": "理由：CR2 H1：载荷摘要类型按 boundary 规则 9 拆为单类型文件（bundlePluginFileDigest.ts），不可达行 +6；旧值不可达。"
+      "max": 2698,
+      "note": "理由：2026-12-12 CR4：新增/加厚守卫与判据（TSA 中间证书 CA/pathLen、回执读路径自愈、bundle 形状守卫与未锚定自述拒绝、模型路由未知键、providerPresets 下传、rebase 沙箱 rescope、create 失败 dispose、Windows 异步杀树、read_file 回落装配根、apply_patch 重复段拒绝），新类 ModelRouterValidation（拆上帝类）；旧值不可达"
     },
     "src.exportClasses": {
-      "max": 885,
-      "note": "导出类数；防「拆类绕过体量上限」。"
+      "max": 886,
+      "note": "理由：2026-12-12 CR4：新增/加厚守卫与判据（TSA 中间证书 CA/pathLen、回执读路径自愈、bundle 形状守卫与未锚定自述拒绝、模型路由未知键、providerPresets 下传、rebase 沙箱 rescope、create 失败 dispose、Windows 异步杀树、read_file 回落装配根、apply_patch 重复段拒绝），新类 ModelRouterValidation（拆上帝类）；旧值不可达"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -31,8 +31,8 @@
       "note": "未走 ConfigSections 分区的 runtime.config 直读（AST，目标 0）。"
     },
     "config.fields": {
-      "max": 128,
-      "note": "AttestConfig + ResolvedConfig 字段总数。"
+      "max": 129,
+      "note": "理由：2026-12-12 CR4：新增/加厚守卫与判据（TSA 中间证书 CA/pathLen、回执读路径自愈、bundle 形状守卫与未锚定自述拒绝、模型路由未知键、providerPresets 下传、rebase 沙箱 rescope、create 失败 dispose、Windows 异步杀树、read_file 回落装配根、apply_patch 重复段拒绝），新类 ModelRouterValidation（拆上帝类）；旧值不可达"
     },
     "core.turnWiringFields": {
       "max": 22,
@@ -59,8 +59,8 @@
       "note": "理由：第三轮 CR 修复（插件载荷完整性、回执前缀逐条复核、会话 GC 保守判定、运行日志轮转清理、命令规范化、diff 边界、后台 cwd、MCP 上下文、AG-UI 打码、快照端口注入、工作流未完成语义）净增实现与判据，旧值不可达"
     },
     "docs.bytes": {
-      "max": 117781,
-      "note": "理由：文档同步本批次 API/门禁变更：StoragePort.close、ApprovalPort.permitsEverything、新增 19 项 drift 指标说明、定价数据文件登记、快照/组合守卫语义；docs.bytes 随正文增长，旧值不可达。"
+      "max": 118052,
+      "note": "理由：2026-12-12 CR4：AttestConfig 新增 providerPresets（自建网关覆盖下传 modelRouter），生成式配置表随之 +1 字段；docs.bytes 随正文增长，旧值不可达"
     },
     "scripts.lines": {
       "max": 15990,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 23849,
-      "note": "理由：第三轮 CR：AutoEscalation 增加 builtinTable 判定（显式 blockPrefixes 契约覆盖不得被内置结构层破坏），实现净增 8 行；旧值不可达"
+      "max": 23930,
+      "note": "理由：2026-12-12 CR4：新增/加厚守卫与判据（TSA 中间证书 CA/pathLen、回执读路径自愈、bundle 形状守卫与未锚定自述拒绝、模型路由未知键、providerPresets 下传、rebase 沙箱 rescope、create 失败 dispose、Windows 异步杀树、read_file 回落装配根、apply_patch 重复段拒绝），新类 ModelRouterValidation（拆上帝类）；旧值不可达"
     }
   }
 }

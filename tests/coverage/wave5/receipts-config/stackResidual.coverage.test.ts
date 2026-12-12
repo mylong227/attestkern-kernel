@@ -379,6 +379,8 @@ test('SkillStackAssembler：配置技能池 + 工作区发现（显式同名优�
     model: new MockModel(),
     storage: new MemoryStorage(),
     skills: [explicit, { name: 'beta', description: 'b', instructions: 'i' }],
+    // 2026-12-12 CR4：工作区技能改为显式开启（缺省关）。
+    allowWorkspaceSkills: true,
   } as unknown as AttestConfig;
 
   const stack = SkillStackAssembler.assembleSkillStack(config);
@@ -390,6 +392,14 @@ test('SkillStackAssembler：配置技能池 + 工作区发现（显式同名优�
     allowWorkspaceSkills: false,
   } as AttestConfig);
   assert.deepEqual(withoutWorkspace.skillRegistry.list().map((skill) => skill.name).sort(), ['alpha', 'beta']);
+
+  // 缺省（不传）必须**不**发现工作区技能——否则「clone 仓库即注入系统提示」。
+  const defaultOff = SkillStackAssembler.assembleSkillStack({
+    ...config,
+    allowWorkspaceSkills: undefined,
+    skills: undefined,
+  } as unknown as AttestConfig);
+  assert.deepEqual(defaultOff.skillRegistry.list().map((skill) => skill.name), []);
 
   const discovered = SkillStackAssembler.assembleSkillStack({
     ...config,

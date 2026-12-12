@@ -135,6 +135,26 @@ test('rfc3161-nonce：expectedNonce 匹配 ⇒ verified；缺失/不等 ⇒ ANCH
   assert.ok(noNonce.problems.some((problem) => problem.code === 'ANCHOR_NONCE_MISMATCH'));
 });
 
+test('rfc3161-nonce-ambiguous-hex：全数字十六进制 nonce 不被误判（2026-12-12 CR4）', () => {
+  const payload = Buffer.from('ambiguous-nonce-payload');
+  // 0x12345678901234 的十六进制写法恰好**全是十进制数字字符**：旧读端按十进制优先解释，
+  // 会算成 'b3b3a4e5d9a' 而与令牌不符——一份真实可验签的锚定被判 ANCHOR_NONCE_MISMATCH。
+  const eContent = TstFixture.tstInfo({
+    hashedMessage: TstFixture.digest('sha256', payload),
+    nonce: 0x12345678901234,
+  });
+  const signature = cryptoSign('sha256', eContent, rsaKeys.privateKey);
+  const token = TstFixture.token({ eContent, signature }).toString('base64');
+  const trust = { kind: 'spki' as const, publicKeyPem: rsaPublicKeyPem };
+  const verdict = Rfc3161Verifier.verify(token, payload, {
+    trust,
+    expectedNonce: '12345678901234',
+  });
+  assert.equal(verdict.status, 'verified');
+  assert.equal(verdict.nonce, '12345678901234');
+  assert.equal(verdict.nonceMatched, true);
+});
+
 test('rfc3161-time：未来 genTime 超偏移 / 超过 maxAge ⇒ ANCHOR_TIME_INVALID', () => {
   const payload = Buffer.from('time-payload');
   const trust = { kind: 'spki' as const, publicKeyPem: rsaPublicKeyPem };

@@ -17,6 +17,7 @@ import { ConfigError } from './configError.ts';
 import { providerPresets, type ProviderPreset } from './providerPresets.ts';
 import { KernelEnv } from './kernelEnv.ts';
 import type { UnconfiguredModelInfo } from '../../contracts/ports/config/unconfiguredModelInfo.ts';
+import type { ProviderPresetConfig } from '../../contracts/ports/config/providerPresetConfig.ts';
 import type { ModelRouterEntryConfig } from '../../contracts/ports/config/modelRouterEntryConfig.ts';
 import type { RoutePrice } from '../../contracts/ports/model/routePrice.ts';
 import { DefaultPromptFragments } from './defaultPromptFragments.ts';
@@ -149,7 +150,7 @@ export class ConfigBuilder {
     if (partial.modelRouter !== undefined) {
       // modelRouter 存在时**覆盖**显式 model——可行动告警在 attestKernelAssembler（那里才知道
       // model 是显式传入还是装配器缺省填充；review-r20 P3：本层无法区分，warn 会误响）。
-      inner = this.buildRouter(partial.modelRouter, partial.unconfiguredModel);
+      inner = this.buildRouter(partial.modelRouter, partial.unconfiguredModel, partial.providerPresets);
     } else {
       inner = partial.model;
     }
@@ -216,10 +217,18 @@ export class ConfigBuilder {
    * 装配模型路由（#B4）：按 modelRouter 配置把多个底层适配器包成单一 ModelRouter。
    * 条目可只写「模型名 + 适配器」，也可声明 `provider` / `baseUrl` / `apiKey`（端点与凭据随条目走，
    * 见 {@link ModelRouterEntryConfig}）。缺凭据时：给了宿主占位工厂则 fail-soft，否则 fail-closed。
+   *
+   * 2026-12-12 CR4：`providerPresets` 覆盖必须沿本条路径下传（此前只被
+   * `ModelShortcutResolver` 消费）——否则用户写的自建网关覆盖被静默忽略，条目仍取内建公网端点。
+   * @param cfg 路由配置。
+   * @param unconfigured 缺凭据时的占位工厂。
+   * @param providerPresetOverrides `attestkern.json` 的 `providerPresets`（同 id 整条替换/新 id 追加）。
+   * @returns 模型端口。
    */
   public buildRouter(
     cfg: ModelRouterConfig,
     unconfigured?: (info: UnconfiguredModelInfo) => ModelPort,
+    providerPresetOverrides?: readonly ProviderPresetConfig[],
   ): ModelPort {
     // M118 单源收敛：运行时清单唯一来自 contracts ROUTER_STRATEGIES（与 RouterStrategy 类型
     // 联合逐值一致，tests/unit/configSelfHeal.test.ts 双向机械核对）——此前这里内联手写
@@ -234,7 +243,7 @@ export class ConfigBuilder {
       throw new ConfigError(`modelRouter.entries 不能为空（fail-closed）`);
     }
     const entries: ModelRouterOptions['entries'] = cfg.entries.map((entry) => ({
-      adapter: this.buildRouterAdapter(entry, unconfigured),
+      adapter: this.buildRouterAdapter(entry, unconfigured, providerPresetOverrides),
       model: entry.model,
       ...(entry.pricing === undefined ? {} : { pricing: this.routePriceOf(entry.pricing) }),
       ...(entry.maxContextTokens !== undefined ? { maxContextTokens: entry.maxContextTokens } : {}),
@@ -258,14 +267,16 @@ export class ConfigBuilder {
    * 缺凭据时：宿主给了占位工厂 → 返回占位端口（fail-soft）；否则抛可行动 `ConfigError`。
    * @param entry modelRouter 的条目（模型名 + 可选适配器/厂商/端点/凭据）。
    * @param unconfigured 缺凭据时的宿主占位工厂（可选；不给则 fail-closed）。
+   * @param providerPresetOverrides `providerPresets` 覆盖（与 `attestkern.json` 同形）。
    * @returns 对应的模型端口。
    * @throws ConfigError 适配器类型未知、厂商预设不存在，或（未提供占位工厂时）必需凭据缺失。
    */
   public buildRouterAdapter(
     entry: ModelRouterConfig['entries'][number],
     unconfigured?: (info: UnconfiguredModelInfo) => ModelPort,
+    providerPresetOverrides?: readonly ProviderPresetConfig[],
   ): ModelPort {
-    const preset = this.providerPresetOf(entry);
+    const preset = this.providerPresetOf(entry, providerPresetOverrides);
     const type = entry.adapter ?? preset?.adapter ?? 'mock';
     const spec = modelAdapterRegistry.get(type);
     if (spec === undefined) {
@@ -301,16 +312,18 @@ export class ConfigBuilder {
   /**
    * 取条目声明的厂商预设。
    * @param entry 路由条目。
+   * @param overrides `providerPresets` 覆盖（同 id 整条替换；新 id 追加）。
    * @returns 预设；条目未声明 `provider` 时为 undefined。
    * @throws ConfigError 声明了 `provider` 但目录里没有该厂商（拼错必须当场可见）。
    */
   private providerPresetOf(
     entry: ModelRouterConfig['entries'][number],
+    overrides?: readonly ProviderPresetConfig[],
   ): ProviderPreset | undefined {
     if (entry.provider === undefined) {
       return undefined;
     }
-    const preset = providerPresets.byId(entry.provider);
+    const preset = providerPresets.byId(entry.provider, overrides);
     if (preset === undefined) {
       throw new ConfigError(
         `modelRouter 条目 "${entry.model}" 的 provider "${entry.provider}" 未在厂商预设目录中登记` +

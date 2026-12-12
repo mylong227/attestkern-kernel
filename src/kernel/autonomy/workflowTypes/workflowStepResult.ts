@@ -7,7 +7,14 @@ import type { VerificationState } from '../../../contracts/ports/runtime/complet
  */
 export interface WorkflowStepResult {
   readonly id: string;
-  /** 是否成功（仅 `status === 'done'` 为 true；条件跳过见 `status`）。 */
+  /**
+   * 是否成功：`status` 为 `done`/`skipped` **且**没有未完成维度
+   * （`truncated` / `aborted` / `verificationState` 为 `failed`/`unverified`）。
+   *
+   * 2026-12-12 CR4：旧注释写「仅 `status === 'done'` 为 true」，而 CR3 起 `done()` 会对
+   * 截断/熔断/验证失败的步骤返回 `{status:'done', ok:false}`；下游（`run_plan` 回写等）
+   * 按旧口径只读 status，会把没做完的步骤写成完成。
+   */
   readonly ok: boolean;
   /**
    * 步骤**终态**（2026-10-08 增补：区分「设计内跳过」与「被上游拖死」）。

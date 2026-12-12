@@ -278,6 +278,27 @@ test('verify：会话回执链与证书绑定缺失/不一致 ⇒ RECEIPT_BINDIN
   );
 });
 
+test('verify：证书绑定了回执链但包内无回执链 ⇒ RECEIPT_BINDING_MISMATCH（2026-12-12 CR4）', async () => {
+  const { bundle } = await bundleOf('s', 1, 2);
+  const session = bundle.sessions[0]!;
+  // 剥掉会话回执与包级回执，只留证书里的链尾承诺。
+  const sessionWithoutReceipts: Record<string, unknown> = { ...session };
+  delete sessionWithoutReceipts['receipts'];
+  const stripped: AuditBundle = {
+    ...bundle,
+    sessions: [sessionWithoutReceipts as unknown as AuditBundleSession],
+  };
+  delete (stripped as { receipts?: unknown }).receipts;
+  const verdict = AuditBundles.verify(stripped);
+  assert.equal(verdict.ok, false, '承诺没有可核对对象时不得判 ok');
+  assert.ok(
+    verdict.problems.some(
+      (problem) => problem.code === 'RECEIPT_BINDING_MISMATCH' && problem.detail.includes('绑定不可核对'),
+    ),
+    JSON.stringify(verdict.problems),
+  );
+});
+
 test('verify：证书链尾前缀在全局链中越界 / 空链 / 错位 ⇒ RECEIPT_BINDING_MISMATCH', async () => {
   const { bundle } = await bundleOf('s', 1, 2);
   const session = bundle.sessions[0]!;

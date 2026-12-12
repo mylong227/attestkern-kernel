@@ -78,7 +78,13 @@ test('rfc3161-chain-verified：固定信任根 + 叶子合规 ⇒ verified，链
 test('rfc3161-chain-intermediate：root → intermediate → leaf 逐级验签通过（depth 3）', () => {
   const root = rootCa();
   const intermediate = TestX509.issued(
-    { commonName: 'AttestKernel Test Intermediate CA', extensions: [TestX509.extensionCa(true)] },
+    {
+      commonName: 'AttestKernel Test Intermediate CA',
+      extensions: [
+        TestX509.extensionCa(true),
+        TestX509.extensionKeyUsage({ keyCertSign: true }, true),
+      ],
+    },
     root,
   );
   const leaf = tsaLeaf(intermediate);
@@ -199,6 +205,85 @@ test('rfc3161-chain-leaf-is-ca：叶子是 CA 证书 ⇒ untrusted', () => {
   });
   assert.equal(verdict.status, 'untrusted');
   assert.match(verdict.problems[0]?.detail ?? '', /CA/u);
+});
+
+test('rfc3161-chain-intermediate-not-ca：非 CA 证书充当签发者 ⇒ untrusted（2026-12-12 CR4）', () => {
+  const root = rootCa();
+  // 攻击者持有的普通 TLS 叶子证书（由真实中间 CA 签发、有 EKU 但 cA=false）。
+  const tlsLeaf = TestX509.issued(
+    {
+      commonName: 'attacker.example',
+      extensions: [
+        TestX509.extensionEku([EKU_SERVER_AUTH], false),
+        TestX509.extensionKeyUsage({ digitalSignature: true }, true),
+      ],
+    },
+    root,
+  );
+  // 用自己的私钥签一张「满足全部叶子判据」的假 TSA 叶子。
+  const fakeTsa = tsaLeaf(tlsLeaf);
+  const payload = Buffer.from('non-ca-issuer-payload');
+  const verdict = Rfc3161Verifier.verify(tokenFor(fakeTsa, payload).toString('base64'), payload, {
+    trust: {
+      kind: 'chain',
+      certificatePem: fakeTsa.pem,
+      chainPem: [tlsLeaf.pem],
+      trustedRoots: [root.pem],
+    },
+  });
+  assert.equal(verdict.status, 'untrusted');
+  assert.equal(verdict.chainTrusted, false);
+  assert.match(verdict.problems[0]?.detail ?? '', /不是 CA/u);
+});
+
+test('rfc3161-chain-pathlen：下级 CA 层数超过 pathLenConstraint ⇒ untrusted', () => {
+  const root = rootCa();
+  const caOne = TestX509.issued(
+    { commonName: 'AttestKernel PathLen CA', extensions: [TestX509.extensionCa(true, 0)] },
+    root,
+  );
+  const caTwo = TestX509.issued(
+    { commonName: 'AttestKernel Nested CA', extensions: [TestX509.extensionCa(true)] },
+    caOne,
+  );
+  const leaf = tsaLeaf(caTwo);
+  const payload = Buffer.from('pathlen-payload');
+  const verdict = Rfc3161Verifier.verify(tokenFor(leaf, payload).toString('base64'), payload, {
+    trust: {
+      kind: 'chain',
+      certificatePem: leaf.pem,
+      chainPem: [caTwo.pem, caOne.pem],
+      trustedRoots: [root.pem],
+    },
+  });
+  assert.equal(verdict.status, 'untrusted');
+  assert.match(verdict.problems[0]?.detail ?? '', /pathLenConstraint/u);
+});
+
+test('rfc3161-chain-issuer-keycertsign：CA 证书 keyUsage 缺 keyCertSign ⇒ untrusted', () => {
+  const root = rootCa();
+  const intermediate = TestX509.issued(
+    {
+      commonName: 'AttestKernel No KeyCertSign CA',
+      extensions: [
+        TestX509.extensionCa(true),
+        TestX509.extensionKeyUsage({ digitalSignature: true }, true),
+      ],
+    },
+    root,
+  );
+  const leaf = tsaLeaf(intermediate);
+  const payload = Buffer.from('keycertsign-payload');
+  const verdict = Rfc3161Verifier.verify(tokenFor(leaf, payload).toString('base64'), payload, {
+    trust: {
+      kind: 'chain',
+      certificatePem: leaf.pem,
+      chainPem: [intermediate.pem],
+      trustedRoots: [root.pem],
+    },
+  });
+  assert.equal(verdict.status, 'untrusted');
+  assert.match(verdict.problems[0]?.detail ?? '', /keyCertSign/u);
 });
 
 test('rfc3161-chain-signature-invalid：链通过但签名被篡改 ⇒ signature-invalid，链事实仍为 true', () => {

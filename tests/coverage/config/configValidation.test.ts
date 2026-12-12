@@ -510,6 +510,35 @@ test('validateModelRouter：条目级错误 fail-closed（model / 字符串字�
   );
 });
 
+test('validateModelRouter：条目/顶层未知键与 pricing/maxContextTokens 形态 fail-closed（2026-12-12 CR4）', () => {
+  const routerOf = (entries: unknown): FileConfig =>
+    asConfig({ modelRouter: { strategy: 'first', entries } });
+  assertConfigError(
+    () => ConfigValidation.validateModelRouter(routerOf([{ model: 'm', adaptr: 'openai' }])),
+    '含未知键 "adaptr"',
+  );
+  assertConfigError(
+    () =>
+      ConfigValidation.validateModelRouter(
+        asConfig({ modelRouter: { strategy: 'first', entries: [], entires: [] } }),
+      ),
+    'modelRouter 含未知键 "entires"',
+  );
+  assertConfigError(
+    () => ConfigValidation.validateModelRouter(routerOf([{ model: 'm', pricing: [] }])),
+    '.pricing 必须是对象',
+  );
+  assertConfigError(
+    () => ConfigValidation.validateModelRouter(routerOf([{ model: 'm', maxContextTokens: 0 }])),
+    '.maxContextTokens 必须是正整数',
+  );
+  assert.doesNotThrow(() =>
+    ConfigValidation.validateModelRouter(
+      routerOf([{ model: 'm', adapter: 'openai', pricing: { inputPer1M: 1, outputPer1M: 2 }, maxContextTokens: 128000 }]),
+    ),
+  );
+});
+
 test('validateModelRouter：roles 映射形状与空值 fail-closed', () => {
   assertConfigError(
     () =>

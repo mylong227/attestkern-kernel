@@ -177,6 +177,24 @@ test('① 解析期原子：三种非法补丁都失败、带格式示例、且�
   });
 });
 
+test('①-b 同一文件拆成两个 +++ 段 ⇒ 拒绝（否则后段覆盖前段、静默丢改动；2026-12-12 CR4）', async () => {
+  await withTemp(async (dir) => {
+    const file = join(dir, 'a.txt');
+    await writeFile(file, 'one\ntwo\nthree\n', 'utf8');
+    // 两段各改一行：段间不累积，后写者用「基于原文」的结果覆盖前者。
+    const patch = [
+      replaceLine('a.txt', 2, 'two', 'TWO').trimEnd(),
+      replaceLine('a.txt', 3, 'three', 'THREE').trimEnd(),
+      '',
+    ].join('\n');
+    const result = await new ApplyPatchTool(dir).handle(callOf('dup', patch), ctxOf(dir));
+    assert.equal(result.ok, false);
+    assert.match(result.error ?? '', /同一文件出现多个 \+\+\+ 段/u);
+    assert.equal(await readFile(file, 'utf8'), 'one\ntwo\nthree\n', '拒绝时不得落盘');
+    assert.equal(await exists(`${file}.bak`), false);
+  });
+});
+
 test('② 单文件：改写成功、生成 .bak、账本记住新基线', async () => {
   await withTemp(async (dir) => {
     const file = join(dir, 'a.txt');

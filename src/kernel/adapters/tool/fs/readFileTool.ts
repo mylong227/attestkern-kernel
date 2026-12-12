@@ -12,6 +12,7 @@ import { FileLineWindow } from './fileLineWindow.ts';
 import type { LineWindowResult } from './fileLineWindow.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 
 /** 读入内存的字节硬上限（64 MiB；2026-10-03 修，审计 T1）：此前 readFile 无任何上界，
  *  模型对巨型日志/构建产物调 read_file 可能把数 GB 灌进内存（OOM）。与 grepTool 的
@@ -29,8 +30,14 @@ const MAX_READ_FILE_BYTES = 64 * 1024 * 1024;
 export class ReadFileTool {
   /**
    * @param ledger 内容账本（S1，可选）：成功读取即记录指纹，供写类工具做冲突检测。
+   * @param workspaceRoot 装配期工作区根（2026-12-12 CR4）：`ToolContext.workspaceRoot` 为空串时
+   * 回落用它。此前只认 ctx，空串会让 `WorkspaceGuard('')` 退化成 `process.cwd()`——
+   * 同一 ctx 下「读」落进程 cwd、「写」落装配根，读侧越界不报。
    */
-  public constructor(private readonly ledger?: FileContentLedger) {}
+  public constructor(
+    private readonly ledger?: FileContentLedger,
+    private readonly workspaceRoot?: string,
+  ) {}
 
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
@@ -64,18 +71,19 @@ export class ReadFileTool {
    */
   public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const relative = String(call.arguments['path'] ?? '');
-    const guard = new WorkspaceGuard(context.workspaceRoot);
+    const root = ToolWorkspaceRoot.of(this.workspaceRoot ?? '', context);
+    const guard = new WorkspaceGuard(root);
     if (!guard.isInside(relative)) {
       return {
         callId: call.id,
         ok: false,
         error:
-          `路径越界: "${String(relative)}" 不在工作区内。工作区根目录为 ${String(context.workspaceRoot)}，` +
+          `路径越界: "${String(relative)}" 不在工作区内。工作区根目录为 ${String(root)}，` +
           `请改用相对此根目录的路径。`,
       };
     }
-    const absolute = resolve(context.workspaceRoot, relative);
-    const coordinator = WorkspaceFileCoordinator.of(context.workspaceRoot);
+    const absolute = resolve(root, relative);
+    const coordinator = WorkspaceFileCoordinator.of(root);
     const ledger = this.ledger ?? coordinator.ledger;
     try {
       return await coordinator.withRead(

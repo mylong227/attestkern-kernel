@@ -224,12 +224,20 @@ export class ReceiptChain implements ReceiptChainPort {
   }
 
   /**
-   * 持跨进程锁追加：先把别的进程已落盘、本实例还未见到的回执接进内存链尾，再追加。
+   * 持跨进程锁追加：自愈撕裂尾行 → 与存档对齐 → 追加。
+   *
+   * 2026-12-12 CR4：构造期的 `repairSync` 只覆盖启动那一刻；长驻进程里别的写者
+   * （CLI/桌面/子进程）掉电留下的半截行会让 `reconcileWithDisk` 的 `JSON.parse`
+   * 每次都抛 ⇒ 该进程此后**每一条**回执都失败（`ActionReceiptRecorder` 只 warn），
+   * 审计面无痕丢证据直到重启。自愈必须发生在读路径之前、且在 fencing 断言之后
+   * （截断同样受锁保护，接管后的陈旧持有者不得截掉新持有者的行）。
    * @param request 追加请求。
    * @param guard 锁所有权断言（租约过期/被接管时抛错，必须发生在**截断/写盘之前**）。
    * @returns 新回执。
    */
   private async appendUnderLock(request: ReceiptAppendRequest, guard: () => void): Promise<ActionReceipt> {
+    guard();
+    this.appender?.repairSync();
     this.reconcileWithDisk();
     return this.appendSync(request, guard);
   }

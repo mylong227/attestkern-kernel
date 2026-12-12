@@ -48,6 +48,28 @@ test('回执链：撕裂尾行存档不再砖死 adopt/export（完好历史保�
   assert.equal(tombstones, 1);
 });
 
+test('回执链：长驻实例遇到他进程撕裂尾行 → 下一次 append 自愈（不必重启）', async () => {
+  const root = await workspace();
+  const chainPath = join(root, 'chain-live.jsonl');
+  const live = new ReceiptChain({ issuerId: 'iss-live', persistPath: chainPath });
+  await live.append({
+    sessionId: 'sess-live',
+    action: { kind: 'tool_call', toolName: 'read_file', argsDigest: 'a'.repeat(64), ok: true },
+  });
+  const healthy = await readFile(chainPath, 'utf8');
+  // 另一进程（CLI/桌面/子进程）掉电：尾部写入半截行为。构造期自愈已过，本实例仍在运行。
+  await writeFile(chainPath, `${healthy}{"payload":{"receiptId":"half`, 'utf8');
+  const receipt = await live.append({
+    sessionId: 'sess-live',
+    action: { kind: 'tool_call', toolName: 'write_file', argsDigest: 'b'.repeat(64), ok: true },
+  });
+  assert.equal(receipt.payload.seq, 2);
+  const text = await readFile(chainPath, 'utf8');
+  assert.equal(text.split('\n').filter((line) => DurableJsonlAppender.isTombstone(line)).length, 1);
+  assert.equal(live.length(), 2);
+  assert.equal(live.export().length, 2);
+});
+
 test('授权台账：撕裂尾行重放不炸 + 完好条目语义保留 + 新签发正常', async () => {
   const root = await workspace();
   const path = join(root, 'auth.jsonl');

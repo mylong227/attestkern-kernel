@@ -118,13 +118,19 @@ export class Rfc3161Verifier {
       const tstInfo = Rfc3161TokenParser.parseTstInfo(signedData.eContent);
       const now = options.now ?? new Date();
       const genTimeAgeMs = now.getTime() - Rfc3161Verifier.instantOf(tstInfo.genTime).getTime();
-      const expectedNonce =
+      // 2026-12-12 CR4：某串既可能是「十进制写法」也可能是「十六进制写法」（`0123…` 同时合法），
+      // 两种解释都算同一个 nonce —— 见 `nonceCandidatesOf`。写入端存的是 hex（`Rfc3161Anchor`），
+      // 旧实现按十进制优先解释，约 1/1800 的诚实锚定会被判 `ANCHOR_NONCE_MISMATCH`。
+      const expectedNonces =
         options.expectedNonce === undefined
           ? undefined
-          : Rfc3161Verifier.expectedNonceOf(options.expectedNonce);
+          : Rfc3161Verifier.nonceCandidatesOf(options.expectedNonce);
       const nonceChecked = options.expectedNonce !== undefined;
       const nonceMatched =
-        nonceChecked && expectedNonce !== undefined && tstInfo.nonce === expectedNonce;
+        nonceChecked &&
+        expectedNonces !== undefined &&
+        tstInfo.nonce !== undefined &&
+        expectedNonces.includes(tstInfo.nonce);
       const base = {
         statusName: response.statusName,
         genTime: tstInfo.genTime,
@@ -523,7 +529,7 @@ export class Rfc3161Verifier {
   ): Rfc3161Verdict | undefined {
     if (!base.nonceChecked) return undefined;
     // nonceChecked 恒等于「调用方给了 expectedNonce」（构造结论时同一判据），故此处必有值。
-    const expectedNonce = Rfc3161Verifier.expectedNonceOf(options.expectedNonce!);
+    const expectedNonces = Rfc3161Verifier.nonceCandidatesOf(options.expectedNonce!);
     const reject = (detail: string): Rfc3161Verdict =>
       Rfc3161Verifier.draftOf({
         ...base,
@@ -534,7 +540,7 @@ export class Rfc3161Verifier {
         signerFingerprint: undefined,
         problems: [{ code: 'ANCHOR_NONCE_MISMATCH', detail }],
       });
-    if (expectedNonce === undefined) {
+    if (expectedNonces === undefined) {
       return reject(
         `expectedNonce 不是可解析的十进制/十六进制整数：${String(options.expectedNonce)}`,
       );
@@ -544,7 +550,7 @@ export class Rfc3161Verifier {
     }
     if (!base.nonceMatched) {
       return reject(
-        `TSTInfo.nonce（${String(tstInfo.nonce)}）≠ expectedNonce（${String(expectedNonce)}）`,
+        `TSTInfo.nonce（${String(tstInfo.nonce)}）≠ expectedNonce（${String(options.expectedNonce)}）`,
       );
     }
     return undefined;
@@ -605,19 +611,29 @@ export class Rfc3161Verifier {
   }
 
   /**
-   * 规范化调用方给出的 nonce（支持十进制或十六进制）。
+   * 规范化调用方给出的 nonce：纯十进制与纯十六进制**都算合法**，两种解释都返回。
+   *
+   * 为什么返回候选集而不是单个值（2026-12-12 CR4）：写法本身有歧义——`"0123456789012345"`
+   * 既是十进制也是十六进制。写入端（`Rfc3161Anchor`）存 hex，旧读端按十进制优先解释，
+   * 于是「16 个 nibble 全落在 0-9」的 hex nonce（概率 (10/16)^16 ≈ 5.5e-4）必然判不符，
+   * 一份真实可验签的 TSA 令牌被确定性地误判为 `ANCHOR_NONCE_MISMATCH`。
+   * 接受同一字符串的两种解释不削弱绑定（两者都是该字符串的确定性函数）。
    * @param value 期望 nonce。
-   * @returns 十六进制；非法时 undefined。
+   * @returns 候选十六进制形式（去前导零）；非法时 undefined。
    */
-  private static expectedNonceOf(value: string): string | undefined {
-    const trimmed = value.trim();
+  private static nonceCandidatesOf(value: string): readonly string[] | undefined {
+    const trimmed = value.trim().replace(/^0[xX]/u, '');
+    if (trimmed === '') return undefined;
+    const candidates: string[] = [];
     if (/^\d+$/u.test(trimmed)) {
-      return BigInt(trimmed).toString(16);
+      const decimal = BigInt(trimmed).toString(16);
+      if (decimal !== '') candidates.push(decimal);
     }
     if (/^[0-9a-fA-F]+$/u.test(trimmed)) {
-      return trimmed.toLowerCase().replace(/^0+/u, '');
+      const hex = trimmed.toLowerCase().replace(/^0+/u, '');
+      if (hex !== '' && !candidates.includes(hex)) candidates.push(hex);
     }
-    return undefined;
+    return candidates.length === 0 ? undefined : candidates;
   }
 
   /**

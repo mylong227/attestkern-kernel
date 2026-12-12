@@ -30,6 +30,7 @@ import type { AttestKernelMcpServeOptions } from './attestKernelTypes/attestKern
 import type { AttestKernelParts } from './attestKernelTypes/attestKernelParts.ts';
 import type { AttestKernelWorkbenchHandle } from './attestKernelTypes/attestKernelWorkbenchHandle.ts';
 import type { AttestKernelWorkbenchOptions } from './attestKernelTypes/attestKernelWorkbenchOptions.ts';
+import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 
 import type { WorkbenchStartInput } from "./attestKernelAssembler/workbenchStartInput.ts";
 
@@ -121,6 +122,9 @@ export class AttestKernelAssembler {
       model,
       storage,
       events: observedEvents,
+      // 2026-12-12 CR4：厂商预设覆盖沿 `modelRouter` 装配路径下传（此前只被模型快捷串消费，
+      // 用户写的自建网关覆盖会被静默忽略 ⇒ 凭据被发往内建公网端点）。
+      ...(input.providerPresets === undefined ? {} : { providerPresets: input.providerPresets }),
       // P0 AAT：一次接入缺省开启执行前审计决策记录；显式 `auditRecords:false` 可关。
       auditRecords: configPart.auditRecords ?? true,
       // P0 CTA：一次接入缺省 shadow（先攒误报证据，不改变行为）；显式 off/enforce 可覆盖。
@@ -139,6 +143,13 @@ export class AttestKernelAssembler {
     const runtime = await Runtime.createRuntime(config);
     const agent = new Agent(runtime);
 
+    // 2026-12-12 CR4：runtime 建好之后的任何一步失败都必须 dispose 它。此前失败路径只回收
+    // 自己那一步（插件/工作台/MCP），`runtime.dispose` 从未被调用：`networkEgress=blocked|proxy`
+    // 时出口代理会永久占住端口，`guard` 模式下 `globalThis.fetch` 的守卫留在进程里，
+    // 宿主**同一进程重试 create** 会直接报 CONFIG_ERROR「已有 guard 运行时」——启动失败从可恢复
+    // 变成永久。dispose 自身失败不遮蔽原始错误（保留第一现场）。
+    try {
+
     // ---- 插件装载（enabled ⇒ 启动即装载；逐件告警不断链） ----
     if (config.pluginStack !== undefined) {
       try {
@@ -155,22 +166,15 @@ export class AttestKernelAssembler {
 
     // ---- 宿主服务器（listen 失败即整体失败：不返回「看起来有 UI」的半成品） ----
     const pluginStack = config.pluginStack;
-    const workbench = await AttestKernelAssembler.startWorkbench({
-      storage,
-      hub,
-      options: workbenchOptions,
-      pluginStack,
-    });
-    const mcp = await AttestKernelAssembler.startMcpClient({
-      runtime,
-      options: input.mcp,
-      release: { workbench, pluginStack },
-    });
-    const mcpServe = await AttestKernelAssembler.publishMcpServe({
+    const { workbench, mcp, mcpServe } = await AttestKernelAssembler.startHosting({
       runtime,
       workspaceRoot,
+      storage,
+      hub,
+      workbenchOptions,
+      pluginStack,
+      mcp: input.mcp,
       mcpServe: input.mcpServe,
-      release: { mcp, workbench, pluginStack },
     });
 
     return construct({
@@ -195,6 +199,52 @@ export class AttestKernelAssembler {
           }),
       ...(telemetry === undefined ? {} : { telemetry }),
     });
+    } catch (error) {
+      await runtime.dispose?.().catch(() => undefined);
+      throw error;
+    }
+  }
+
+  /**
+   * 依次启动三类宿主面：工作台 → MCP 客户端 → MCP serve。
+   *
+   * 顺序即回收顺序的反向：后启动者失败时由各自 `release` 先回收前序资源；
+   * 本方法不吞错（listen/鉴权失败原样上抛，由 `assemble` 统一 dispose runtime）。
+   * @param input 运行时句柄与各面选项。
+   * @returns 已启动的宿主面（未启用者为 undefined）。
+   */
+  private static async startHosting(input: {
+    readonly runtime: AttestRuntime;
+    readonly workspaceRoot: string;
+    readonly storage: StoragePort;
+    readonly hub: WorkbenchHub | undefined;
+    readonly workbenchOptions: AttestKernelWorkbenchOptions;
+    readonly pluginStack: AttestKernelParts['config']['pluginStack'];
+    readonly mcp: AttestKernelInput['mcp'];
+    readonly mcpServe: AttestKernelInput['mcpServe'];
+  }): Promise<{
+    readonly workbench: AttestKernelWorkbenchHandle | undefined;
+    readonly mcp: AttestKernelMcpHandle | undefined;
+    readonly mcpServe: AttestKernelMcpServeHandle | undefined;
+  }> {
+    const workbench = await AttestKernelAssembler.startWorkbench({
+      storage: input.storage,
+      hub: input.hub,
+      options: input.workbenchOptions,
+      pluginStack: input.pluginStack,
+    });
+    const mcp = await AttestKernelAssembler.startMcpClient({
+      runtime: input.runtime,
+      options: input.mcp,
+      release: { workbench, pluginStack: input.pluginStack },
+    });
+    const mcpServe = await AttestKernelAssembler.publishMcpServe({
+      runtime: input.runtime,
+      workspaceRoot: input.workspaceRoot,
+      mcpServe: input.mcpServe,
+      release: { mcp, workbench, pluginStack: input.pluginStack },
+    });
+    return { workbench, mcp, mcpServe };
   }
 
   /**

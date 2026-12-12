@@ -780,6 +780,32 @@ test('ConfigRebase：工作区耦合字段剔除、其余声明式字段继承�
   assert.equal(record['costBudgetUsd'], 5);
 });
 
+test('ConfigRebase：沙箱按新根 rescope，不支持 rescope 的实现被剔除（2026-12-12 CR4）', () => {
+  const rescoped: string[] = [];
+  const sandbox = {
+    name: 'policy',
+    check: () => ({ allowed: true }),
+    rescope: (root: string) => {
+      rescoped.push(root);
+      return { name: 'policy', check: () => ({ allowed: true }), root };
+    },
+  };
+  // 不支持 rescope 的沙箱（如 passthrough）：只能剔除，交给装配层按新根重建。
+  const passthrough = { name: 'passthrough', check: () => ({ allowed: true }) };
+  const rebased = ConfigRebase.forWorkspace(
+    {
+      workspaceRoot: '/old/root',
+      sandbox,
+      elevatedSandbox: passthrough,
+    } as unknown as ResolvedConfig,
+    '/new/root',
+  );
+  const record = rebased as unknown as Record<string, unknown>;
+  assert.deepEqual(rescoped, ['/new/root'], '沙箱必须按新根 rescope');
+  assert.equal((record['sandbox'] as { readonly root?: string }).root, '/new/root');
+  assert.equal('elevatedSandbox' in record, false, '不支持 rescope 的沙箱不得把旧边界带过去');
+});
+
 // ---------------------------------------------------------------------------
 // Skill 签名 + Asset 编解码/安装器
 // ---------------------------------------------------------------------------

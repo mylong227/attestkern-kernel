@@ -18,13 +18,17 @@
  *  5. **KeyUsage**：叶子证书必须含 keyUsage 且 `digitalSignature` 或 `nonRepudiation` 置位
  *     （RFC 3161 §2.3）；
  *  6. **TSA policy（可选）**：调用方给 `policies` 时，TSTInfo.policy 必须在名单内；
- *  7. **叶子不得是 CA**（`basicConstraints.cA == false`）——CA 证书签时间戳同样属误用。
+ *  7. **叶子不得是 CA**（`basicConstraints.cA == false`）——CA 证书签时间戳同样属误用；
+ *  8. **签发者必须是 CA**：路径上除叶子与信任锚外的每张证书都要求 `basicConstraints.cA=true`，
+ *     `keyUsage` 存在时必须含 `keyCertSign`，并实施 `pathLenConstraint`（RFC 5280 §4.2.1.9）。
+ *     这是 2026-12-12 CR4 补的：只验签时，任何一张被真实中间 CA 签发的普通 TLS 叶子证书
+ *     都能被拿来当签发者，伪造一条「每级签名都真实」的 TSA 链。
  *
  * ## 明确**不**做（诚实边界）
  *
  *  - CRL / OCSP 吊销查询（离线复核器不发网络请求；需要吊销结论请由调用方带外提供并自行裁决）；
  *  - 证书策略链（policy mapping / policy constraints）的完整 RFC 5280 处理；
- *  - 名称约束、路径长度约束（root CA 已在 trust 输入里显式固定，风险面由调用方承担）。
+ *  - 名称约束、信任锚自身的 pathLenConstraint（锚由调用方显式固定，风险面由调用方承担）。
  *
  * 所有解析都有上限（证书数 16 / DER 节点由 {@link DerElement} 限制）；不抛裸异常，
  * 失败一律转成 `{ok:false, detail}` 供上层落 `ANCHOR_UNTRUSTED`。
@@ -132,6 +136,11 @@ export class Rfc3161CertificateChain {
       return fail(`证书链超过 ${String(MAX_CHAIN_LENGTH)} 层或未终止于信任根`);
     }
 
+    const issuerProblem = Rfc3161CertificateChain.issuerPathProblemOf(path);
+    if (issuerProblem !== undefined) {
+      return fail(issuerProblem);
+    }
+
     for (const item of path) {
       const notBefore = Date.parse(item.certificate.validFrom);
       const notAfter = Date.parse(item.certificate.validTo);
@@ -237,6 +246,55 @@ export class Rfc3161CertificateChain {
   }
 
   /**
+   * 复核「签发者是否有权签发证书」（路径上除叶子与信任锚之外）。
+   *
+   * 2026-12-12 CR4：Node 的 `X509Certificate.verify()` 只核对签名，不实施 RFC 5280 的 CA 约束；
+   * 只验签名时，任何一张被真实中间 CA 签发的普通 TLS 叶子证书都能被当作签发者使用——攻击者
+   * 拿自己网站的证书私钥签一张带 timeStamping EKU 的「假 TSA 叶子」，交出的链条每一级签名都
+   * 真实可验、都在有效期内，叶子侧判据也全部满足 ⇒ 伪造的时间戳通过链校验。
+   * 信任锚按 RFC 5280 §6.1 由调用方显式固定，不再要求 `cA`（自签 TSA 证书可直接钉为锚）。
+   * @param path 已构好的证书路径（`[叶子, 中间…, 信任锚]`）。
+   * @returns 问题描述；全部合规时 undefined。
+   */
+  private static issuerPathProblemOf(path: readonly ParsedCertificate[]): string | undefined {
+    for (const [index, issuer] of path.slice(1, -1).entries()) {
+      // path 下标（0 是叶子）；下级 CA 数 = 下标 − 1。
+      const position = index + 1;
+      let extensions: CertificateExtensions;
+      try {
+        extensions = Rfc3161CertificateChain.extensionsOf(issuer.der);
+      } catch (error) {
+        return `签发者证书扩展无法解析（subject=${String(issuer.certificate.subject)}）：${ErrorMessage.of(error)}`;
+      }
+      if (!extensions.basicConstraintsCa) {
+        return (
+          `签发者证书不是 CA（subject=${String(issuer.certificate.subject)}，basicConstraints.cA 缺失或为 false）——` +
+          `非 CA 证书不得签发证书`
+        );
+      }
+      if (extensions.keyUsage !== undefined) {
+        let usage: ReturnType<typeof Rfc3161CertificateChain.keyUsageBits>;
+        try {
+          usage = Rfc3161CertificateChain.keyUsageBits(extensions.keyUsage);
+        } catch (error) {
+          return `签发者证书 keyUsage 无法解析（subject=${String(issuer.certificate.subject)}）：${ErrorMessage.of(error)}`;
+        }
+        if (!usage.keyCertSign) {
+          return `签发者证书 keyUsage 未置 keyCertSign（subject=${String(issuer.certificate.subject)}）——不能签发证书`;
+        }
+      }
+      const pathLen = extensions.basicConstraintsPathLen;
+      if (pathLen !== undefined && position - 1 > pathLen) {
+        return (
+          `证书链超出 pathLenConstraint（subject=${String(issuer.certificate.subject)}，` +
+          `允许 ${String(pathLen)} 个下级 CA，实际 ${String(position - 1)} 个）`
+        );
+      }
+    }
+    return undefined;
+  }
+
+  /**
    * 读取叶子证书的 EKU / keyUsage 扩展。
    *
    * 为什么手写 DER：`node:crypto` 的 `X509Certificate` 不暴露 extendedKeyUsage，也不暴露
@@ -256,6 +314,7 @@ export class Rfc3161CertificateChain {
         extKeyUsageCritical: false,
         keyUsage: undefined,
         basicConstraintsCa: false,
+        basicConstraintsPathLen: undefined,
       };
     }
     const extensions = DerElement.expect(
@@ -267,6 +326,7 @@ export class Rfc3161CertificateChain {
     let extKeyUsageCritical = false;
     let keyUsage: Buffer | undefined = undefined;
     let basicConstraintsCa = false;
+    let basicConstraintsPathLen: number | undefined = undefined;
     for (const entry of extensions.children) {
       const fields = entry.children;
       const oid = DerElement.expect(fields[0], 0x06, 'Extension.extnID').oid();
@@ -287,29 +347,48 @@ export class Rfc3161CertificateChain {
       } else if (oid === OID_KEY_USAGE) {
         keyUsage = value;
       } else if (oid === OID_BASIC_CONSTRAINTS) {
-        basicConstraintsCa = Rfc3161CertificateChain.basicConstraintsCaOf(value);
+        const constraints = Rfc3161CertificateChain.basicConstraintsOf(value);
+        basicConstraintsCa = constraints.ca;
+        basicConstraintsPathLen = constraints.pathLen;
       }
     }
-    return { extKeyUsage, extKeyUsageCritical, keyUsage, basicConstraintsCa };
+    return { extKeyUsage, extKeyUsageCritical, keyUsage, basicConstraintsCa, basicConstraintsPathLen };
   }
 
   /**
-   * 解析 basicConstraints 的 cA 位。
+   * 解析 basicConstraints 的 cA 位与 pathLenConstraint。
    *
    * `BasicConstraints ::= SEQUENCE { cA BOOLEAN DEFAULT FALSE, pathLenConstraint INTEGER OPTIONAL }`
    * （RFC 5280 §4.2.1.9）。为什么不直接用 `X509Certificate.ca`：Node/OpenSSL 对
    * **非自签** CA 证书的 `ca` 判定口径不稳定（实测同一份合规 CA 证书返回 false），
-   * 而「叶子不得是 CA」是 RFC 3161 的硬要求，不能依赖不可靠的 getter。
+   * 而「叶子不得是 CA」与「签发者必须是 CA」都是硬要求，不能依赖不可靠的 getter。
    * @param value 扩展值（DER）。
-   * @returns cA 位。
+   * @returns cA 位与 pathLenConstraint（未声明/非法时为 undefined）。
    * @throws DerError 结构畸形时抛出。
    */
-  private static basicConstraintsCaOf(value: Buffer): boolean {
+  private static basicConstraintsOf(value: Buffer): {
+    readonly ca: boolean;
+    readonly pathLen: number | undefined;
+  } {
     const sequence = DerElement.parseSingle(value, 'BasicConstraints');
     DerElement.expect(sequence, 0x30, 'BasicConstraints');
+    let cursor = 0;
+    let ca = false;
     const first = sequence.children[0];
-    if (first === undefined || first.tag !== 0x01) return false;
-    return first.content.length > 0 && first.content[0] !== 0x00;
+    if (first !== undefined && first.tag === 0x01) {
+      ca = first.content.length > 0 && first.content[0] !== 0x00;
+      cursor = 1;
+    }
+    const pathLenElement = sequence.children[cursor];
+    if (pathLenElement === undefined) return { ca, pathLen: undefined };
+    // pathLenConstraint ::= INTEGER (0..MAX)：负数/超长编码一律视为非法。
+    DerElement.expect(pathLenElement, 0x02, 'BasicConstraints.pathLenConstraint');
+    if (pathLenElement.content.length === 0 || pathLenElement.content.length > 4) {
+      throw new DerError('pathLenConstraint 编码非法（应为 1–4 字节非负整数）');
+    }
+    let pathLen = 0;
+    for (const byte of pathLenElement.content) pathLen = pathLen * 256 + byte;
+    return { ca, pathLen };
   }
 
   /**
@@ -321,6 +400,7 @@ export class Rfc3161CertificateChain {
   private static keyUsageBits(bitString: Buffer): {
     readonly digitalSignature: boolean;
     readonly nonRepudiation: boolean;
+    readonly keyCertSign: boolean;
   } {
     const element = DerElement.parseSingle(bitString, 'KeyUsage');
     DerElement.expect(element, 0x03, 'KeyUsage');
@@ -329,6 +409,8 @@ export class Rfc3161CertificateChain {
     return {
       digitalSignature: (bits & 0x80) !== 0,
       nonRepudiation: (bits & 0x40) !== 0,
+      // RFC 5280 §4.2.1.3：bit 5 = keyCertSign（「签发证书」授权）。
+      keyCertSign: (bits & 0x04) !== 0,
     };
   }
 

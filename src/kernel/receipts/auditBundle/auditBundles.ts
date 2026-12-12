@@ -374,6 +374,16 @@ export class AuditBundles {
         options.anchorTrust,
         problems,
       );
+    } else if (certificate.receipt !== undefined && bundle.receipts === undefined) {
+      // 2026-12-12 CR4：证书里带着回执链尾承诺（issuerId/receiptCount/tailHash），
+      // 而会话与包级都没带任何回执链 ⇒ 这条承诺**没有被核对**。旧实现两处都跳过，
+      // 整包仍判 ok（披露包对同一形状是硬失败：`.disclosurePacks` 的「绑定不可核对」）。
+      problems.push({
+        code: 'RECEIPT_BINDING_MISMATCH',
+        detail:
+          `会话 ${String(session.sessionId)} 的证书绑定了回执链（${String(certificate.receipt.issuerId)} ` +
+          `× ${String(certificate.receipt.receiptCount)}），但包内既无会话回执也无全局回执——绑定不可核对`,
+      });
     }
     // 包级全局链：证书绑定的是「签发时的链尾前缀」，按 count 取链中回执比对。
     AuditBundles.verifyGlobalBinding(session.sessionId, certificate, bundle.receipts, problems);

@@ -70,7 +70,7 @@ private static buildReviewerModel(partial: AttestConfig): ModelPort | undefined 
       return undefined;
     }
     try {
-      return configBuilder.buildRouterAdapter(entry, partial.unconfiguredModel);
+      return configBuilder.buildRouterAdapter(entry, partial.unconfiguredModel, partial.providerPresets);
     } catch (error) {
       log.warn('review.model.build_failed', {
         requested,

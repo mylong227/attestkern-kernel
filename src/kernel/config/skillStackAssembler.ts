@@ -28,7 +28,10 @@ export class SkillStackAssembler {
     }
     // INT-04（2026-10-21）：工作区 SKILL.md 自动发现；显式配置/CLI 同名优先。
     // 2026-10-22：未信任工作区不得自动注入项目技能（否则绕过 workspace trust）。
-    if (partial.allowWorkspaceSkills !== false) {
+    // 2026-12-12 CR4：闸门改成**显式开启**（`=== true`）。此前缺省（undefined）恒扫描，而
+    // 全仓没有任何生产接线会传 false——「clone 一个仓库并启动」即可让仓库作者往系统提示
+    // 写指令。项目技能注入系统提示必须由宿主显式承认。
+    if (partial.allowWorkspaceSkills === true) {
       for (const meta of SkillMdDiscovery.list(partial.workspaceRoot)) {
         if (seen.has(meta.name)) continue;
         // A7：先只登记元数据参与检索，选中时才读正文（避免发现即加载全文）。

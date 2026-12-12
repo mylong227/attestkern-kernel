@@ -10,7 +10,7 @@
  */
 import { EventEmitter } from 'node:events';
 import type { ChildProcess } from 'node:child_process';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
@@ -52,12 +52,37 @@ class FakeChild extends EventEmitter {
 }
 
 const spawnMock = vi.mocked(spawn);
-const spawnSyncMock = vi.mocked(spawnSync);
+
+/** taskkill 的异步桩：起即关闭（`AsyncChildProcess` 收 stdout/stderr 为 null，stdin 置 null）。 */
+class FakeTaskkill extends EventEmitter {
+  public readonly pid = 1_000_001;
+  public readonly stdout = null;
+  public readonly stderr = null;
+  public readonly stdin = null;
+
+  public constructor() {
+    super();
+    setImmediate(() => this.emit('close', 0));
+  }
+}
+
+/** 让 `spawn('taskkill', …)` 抛错（模拟 taskkill 不可用）。 */
+let taskkillThrows = false;
 
 const useChild = (child: FakeChild): FakeChild => {
-  spawnMock.mockImplementation(() => child as unknown as ChildProcess);
+  spawnMock.mockImplementation((file: string) => {
+    if (file === 'taskkill') {
+      if (taskkillThrows) throw new Error('taskkill missing');
+      return new FakeTaskkill() as unknown as ChildProcess;
+    }
+    return child as unknown as ChildProcess;
+  });
   return child;
 };
+
+/** 取最近一次 taskkill 的 spawn 调用参数。 */
+const taskkillCall = (): readonly unknown[] | undefined =>
+  spawnMock.mock.calls.filter((call) => call[0] === 'taskkill').at(-1);
 
 const spawnOptionsOf = (): {
   readonly cwd?: string;
@@ -95,7 +120,6 @@ const killThrows = (code: string): void => {
 
 beforeEach(() => {
   spawnMock.mockReset();
-  spawnSyncMock.mockReset();
 });
 
 afterEach(() => {
@@ -203,28 +227,26 @@ test('run：超时且 pid 缺失 ⇒ 只对直接子进程 kill；kill 失败也
   assert.equal(second.timedOut, true);
 });
 
-test('terminate：Win32 用 taskkill /T，kill 与 taskkill 失败都不抛', async () => {
+test('terminate：Win32 用异步 taskkill /T /F（不再依赖被硬拦的同步 spawnSync），两处失败都不抛', async () => {
   await withPlatform('win32', async () => {
-    spawnSyncMock.mockImplementation(() => ({ status: 0, pid: 1, output: [] }) as never);
+    taskkillThrows = false;
     const child = useChild(new FakeChild({ pid: 777 }));
     const outcome = await VerifyCommandRunner.run('slow', 'C:/ws', 5, 1_024);
     assert.equal(outcome.timedOut, true);
-    assert.deepEqual(spawnSyncMock.mock.calls.at(-1), [
-      'taskkill',
-      ['/pid', '777', '/T', '/F'],
-      { stdio: 'ignore' },
-    ]);
+    const call = taskkillCall();
+    assert.ok(call !== undefined, 'Windows 杀树必须走 taskkill');
+    assert.deepEqual(call[1], ['/pid', '777', '/T', '/F']);
+    assert.equal((call[2] as { readonly stdio?: unknown }).stdio, 'ignore');
     assert.deepEqual(child.signals, ['SIGKILL']);
 
-    // taskkill 与 child.kill 都抛错：仍然正常返回超时结果。
-    spawnSyncMock.mockImplementation(() => {
-      throw new Error('taskkill missing');
-    });
+    // taskkill 起不来且 child.kill 也抛错：仍然正常返回超时结果。
+    taskkillThrows = true;
     const fragile = new FakeChild({ pid: 778 });
     fragile.throwOnKill = true;
     useChild(fragile);
     const second = await VerifyCommandRunner.run('slow', 'C:/ws', 5, 1_024);
     assert.equal(second.timedOut, true);
+    taskkillThrows = false;
   });
 });
 

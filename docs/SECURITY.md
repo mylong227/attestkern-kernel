@@ -169,7 +169,9 @@ checkpoint/rollback（git 状态操作通常经 `shell`，检查点/回滚是治
   payload 摘要并与 `messageImprint` 逐字节比对，再在调用方**带外**提供的 TSA 信任输入
   下验 CMS 签名。没有信任输入 ⇒ `ANCHOR_UNTRUSTED`、`anchored:false`；畸形/摘要不符/
   签名不符/算法不支持各有独立问题码。`kind:'chain'` 另做 TSA 证书链、有效期、
-  EKU/keyUsage 检查；RFC 5280 策略/名称约束/CRL 分发点/OCSP nonce 未实现。
+  EKU/keyUsage 检查，并要求路径上每张中间证书 `basicConstraints.cA=true`、
+  `keyUsage`（若存在）含 `keyCertSign`、满足 `pathLenConstraint`（信任锚自身按 RFC 5280
+  §6.1 免检）；RFC 5280 策略/名称约束/CRL 分发点/OCSP nonce 未实现。
 - **审计包与选择性披露**：审计包＝事件流 + 执行证书 + 回执链（+ 可选执行图）可整包签名，
   离线复核 `AuditBundles.verify()`；选择性披露包只出选中事件，每条附 `EventMerkle`
   包含证明锚回证书根，复核 `DisclosurePacks.verify()`。混合会话回执使用独立域叶子

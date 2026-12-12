@@ -176,7 +176,11 @@ test('PluginBundler：源目录递归打包子目录；bundle.json 非 JSON 与 
   writeFileSync(
     emptyRest,
     Zip.zipStore([
-      { name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from(JSON.stringify({ name: 'e', version: '1', plugins: [] })) },
+      // 2026-12-12 CR4：`patches` 现在由形状守卫强制（缺失即拒，避免「补丁层是否为空」无法确认）。
+      {
+        name: BUNDLE_MANIFEST_ENTRY,
+        data: Buffer.from(JSON.stringify({ name: 'e', version: '1', plugins: [], patches: [] })),
+      },
       { name: 'plugins/', data: Buffer.alloc(0) },
     ]),
   );

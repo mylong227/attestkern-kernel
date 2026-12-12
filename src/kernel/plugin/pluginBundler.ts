@@ -14,6 +14,7 @@ import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { DigestEquals } from '../util/digestEquals.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { BundlePluginRef } from "./pluginBundler/bundlePluginRef.ts";
 import { Zip, type ZipEntry } from './zip.ts';
@@ -39,6 +40,23 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * 调用点（CLI bundle 子命令）零改动。
  */
 export class PluginBundler {
+  /**
+   * `bundle.json` 的声明式形状守卫（外部 JSON，**未受信**）。
+   *
+   * 2026-12-12 CR4：此前只 `JSON.parse` 后直接当 `BundleManifest` 用——`patches` 非数组会在
+   * 安装**之后**被写进 config 补丁层，下一次配置加载在补丁层循环处抛裸 `TypeError`
+   * （该文件持久存在 ⇒ 该工作区此后每次启动都失败）；`plugins:[null]` 与 `name:123`
+   * 也分别以裸 `TypeError` 收场，且后者发生在载荷已装完之后。
+   */
+  private static readonly MANIFEST_SHAPE = Shape.objectOf({
+    name: Shape.isString,
+    version: Shape.isString,
+    plugins: Shape.arrayOf(Shape.isObject),
+    patches: Shape.arrayOf(Shape.isObject),
+    signature: Shape.optional(Shape.isString),
+    signatureEd25519: Shape.optional(Shape.isString),
+    publisherPublicKey: Shape.optional(Shape.isString),
+  });
   /**
    * 规范化的清单字符串（**排除全部签名字段**，供签名/校验）。
    *
@@ -259,8 +277,16 @@ export class PluginBundler {
     }
     let manifest: BundleManifest;
     try {
-      manifest = JSON.parse(manifestEntry.data.toString('utf8')) as BundleManifest;
+      const parsed: unknown = JSON.parse(manifestEntry.data.toString('utf8'));
+      if (!PluginBundler.MANIFEST_SHAPE(parsed)) {
+        throw new AttestError(
+          ErrorCode.INVALID_ARGUMENT,
+          `bundle.json 形状非法（需要 {name: string, version: string, plugins: object[], patches: object[]}）——拒绝安装`,
+        );
+      }
+      manifest = parsed as unknown as BundleManifest;
     } catch (error) {
+      if (error instanceof AttestError) throw error;
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, `bundle.json 不是合法 JSON：${String(ErrorMessage.of(error))}`);
     }
 
@@ -301,7 +327,7 @@ export class PluginBundler {
 
     // 还原插件目录（仅 plugins/ 前缀的条目）：CR2 H1 载荷完整性、CR2 M18 staging、CR3 换入顺序，
     // 详见 `installPayload`。
-    const installed = PluginBundler.installPayload(entries, manifest.plugins, options.pluginsDir);
+    const installed = PluginBundler.installPayload(entries, manifest.plugins, options.pluginsDir, publisherAnchored);
 
     // 写入补丁层（config 覆盖），供运行时合并
     const patchDir = join(options.workspaceDir, '.attestkern', 'bundle-patches');
@@ -317,22 +343,53 @@ export class PluginBundler {
   }
 
   /**
+   * 拒绝「未锚定载荷自述可信来源」。
+   *
+   * 载荷里的 `attestkern.plugin.json` 是外部字节，`source` 是装载期的信任开关；
+   * 未锚定的包（没有 Ed25519 签名、或公钥不在信任清单）没有任何资格声明自己是
+   * `local`/`bundled`。清单缺失/坏 JSON 由装载器按「不可信」处理，故此处只拦显式自述。
+   * @param manifestPath 载荷内插件清单路径。
+   * @returns 无返回值。
+   * @throws AttestError 载荷自述可信来源时（VERIFICATION_FAILED）。
+   */
+  private static rejectSelfDeclaredTrust(manifestPath: string): void {
+    if (!existsSync(manifestPath)) return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    } catch {
+      return; // 坏 JSON 已在装载期按不可信处理。
+    }
+    if (!Shape.isObject(parsed)) return;
+    const source = parsed.source;
+    if (source === 'local' || source === 'bundled') {
+      throw new AttestError(
+        ErrorCode.VERIFICATION_FAILED,
+        `未锚定的 bundle 载荷自述 source=${String(source)}（可信来源）：拒绝安装——` +
+          `受信发布者需用 Ed25519 签名并命中调用方的信任清单，否则载荷只能以 remote（Worker 隔离）形态安装`,
+      );
+    }
+  }
 
   /**
    * 安装包内载荷：按清单摘要逐文件核对 → 写 staging → 逐插件原子换入。
    *
    * 2026-12-12 CR2 H1：签名只覆盖清单，必须按清单里的文件摘要逐条核对载荷；
    * CR2 M18：先写 staging，全部校验通过后再逐个原子换入（失败不留半装目录）；
-   * CR3：完整性由「包里是否带载荷」决定（清单项可合法无 `files`，那类包也不该有 `plugins/**`）。
+   * CR3：完整性由「包里是否带载荷」决定（清单项可合法无 `files`，那类包也不该有 `plugins/**`）；
+   * CR4：未锚定的包不得让载荷自述「可信来源」`source: local|bundled`（装载期据此决定
+   * 走宿主 import 还是 Worker 隔离）——否则一份未签名包安装后即在宿主进程内执行。
    * @param entries zip 条目。
    * @param refs 清单里的插件引用（来自外部 JSON，形状未受信）。
    * @param pluginsDir 插件安装目录。
+   * @param publisherAnchored 发布者公钥是否命中调用方的信任清单。
    * @returns 本次安装的插件名列表。
    */
   private static installPayload(
     entries: readonly ZipEntry[],
     refs: readonly BundlePluginRef[],
     pluginsDir: string,
+    publisherAnchored: boolean,
   ): string[] {
     // 还原插件目录（仅 plugins/ 前缀的条目）。
     // 2026-12-12 CR2 H1：签名只覆盖清单，必须按清单里的文件摘要逐条核对载荷；
@@ -399,6 +456,15 @@ export class PluginBundler {
         }
         mkdirSync(dirname(dest), { recursive: true });
         writeFileSync(dest, entry.data);
+      }
+      // 2026-12-12 CR4（p05/p02）：未锚定的包不得让载荷自述可信来源。装载期只按磁盘清单的
+      // `source` 决定「宿主进程内 import」还是「Worker 隔离」，于是未签名包写一行
+      // `source:"local"` 就能在下次启动时于宿主进程内执行。锚定（Ed25519 命中信任清单）是
+      // 唯一可以把「可信来源」带进产物的凭据；未锚定时在换入之前整包拒绝。
+      if (!publisherAnchored) {
+        for (const pluginName of installed) {
+          PluginBundler.rejectSelfDeclaredTrust(join(stagingRoot, pluginName, 'attestkern.plugin.json'));
+        }
       }
       for (const pluginName of installed) {
         const from = join(stagingRoot, pluginName);

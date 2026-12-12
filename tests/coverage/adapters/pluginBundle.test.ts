@@ -2,8 +2,9 @@
  * 域 A / plugin 补测（一）：zip 与 .ohb 编解码、打包/解包（HMAC + Ed25519）、私有技能源裁决。
  */
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -676,4 +677,101 @@ test('CR3 H1 残留：已声明载荷缺失或声明路径越界均拒', async (
     () => PluginBundler.unpackBundle({ zipPath: escapedZip, pluginsDir: join(workspace, 'out2'), workspaceDir: workspace }),
     /载荷声明路径越界/u,
   );
+});
+
+/** 载荷文件摘要（与 unpackBundle 的完整性判据同口径）。 */
+const sha256Of = (data: Buffer): string => createHash('sha256').update(data).digest('hex');
+
+/** 用给定清单与载荷条目拼一个 `.ohb`（不做签名，用于未锚定路径的判据）。 */
+const bundleOf = (
+  root: string,
+  manifest: Record<string, unknown>,
+  payload: readonly { readonly name: string; readonly data: Buffer }[],
+): string =>
+  writeBundle(
+    root,
+    `b-${String(Math.random()).slice(2)}.ohb`,
+    Zip.zipStore([
+      { name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from(JSON.stringify(manifest)) },
+      ...payload.map((entry) => ({ name: entry.name, data: entry.data })),
+    ]),
+  );
+
+/** 声明载荷摘要的插件引用（仅覆盖给定条目）。 */
+const declaredFor = (name: string, payload: readonly { readonly name: string; readonly data: Buffer }[]): Record<string, unknown> => ({
+  name,
+  from: 'path',
+  files: payload.map((entry) => ({ path: entry.name, sha256: sha256Of(entry.data) })),
+});
+
+test('CR4：bundle.json 形状非法（patches 非数组 / plugins 含 null / name 非字符串）在安装前拒绝', async () => {
+  const workspace = makeTempDir();
+  const payload = [{ name: 'plugins/p/index.js', data: Buffer.from('export default {};\n') }];
+  const cases: readonly (readonly [string, Record<string, unknown>])[] = [
+    ['patches 非数组', { name: 'b', version: '0.1.0', plugins: [], patches: { a: 1 } }],
+    ['plugins 含 null', { name: 'b', version: '0.1.0', plugins: [null], patches: [] }],
+    ['name 非字符串', { name: 123, version: '0.1.0', plugins: [], patches: [] }],
+    ['patches 缺失', { name: 'b', version: '0.1.0', plugins: [] }],
+  ];
+  for (const [label, manifest] of cases) {
+    const zipPath = bundleOf(workspace, manifest, payload);
+    await assert.rejects(
+      () => PluginBundler.unpackBundle({ zipPath, pluginsDir: join(workspace, 'shape-out'), workspaceDir: workspace }),
+      (error: unknown) => {
+        assert.match(String(error), /形状非法/u, label);
+        return true;
+      },
+    );
+  }
+  // 形状校验必须在**安装之前**：任何一例都不得留下插件目录。
+  assert.equal(existsSync(join(workspace, 'shape-out', 'p')), false);
+});
+
+test('CR4：未锚定 bundle 的载荷不得自述 source=local/bundled（远程/坏清单照旧）', async () => {
+  const workspace = makeTempDir();
+  const pluginManifest = (body: string): { readonly name: string; readonly data: Buffer } => ({
+    name: 'plugins/p/attestkern.plugin.json',
+    data: Buffer.from(body),
+  });
+  const indexJs = { name: 'plugins/p/index.js', data: Buffer.from('export default {};\n') };
+
+  for (const selfDeclared of ['local', 'bundled']) {
+    const payload = [indexJs, pluginManifest(JSON.stringify({ name: 'p', source: selfDeclared }))];
+    const zipPath = bundleOf(
+      workspace,
+      { name: 'b', version: '0.1.0', plugins: [declaredFor('p', payload)], patches: [] },
+      payload,
+    );
+    const out = join(workspace, `self-${selfDeclared}`);
+    await assert.rejects(
+      () => PluginBundler.unpackBundle({ zipPath, pluginsDir: out, workspaceDir: workspace }),
+      /自述 source=/u,
+    );
+    assert.equal(existsSync(join(out, 'p')), false, '拒绝时不得留下已装载荷');
+  }
+
+  // remote 自述：合法（隔离档），正常安装。
+  const remotePayload = [indexJs, pluginManifest(JSON.stringify({ name: 'p', source: 'remote' }))];
+  const remoteZip = bundleOf(
+    workspace,
+    { name: 'b', version: '0.1.0', plugins: [declaredFor('p', remotePayload)], patches: [] },
+    remotePayload,
+  );
+  const remoteOut = join(workspace, 'remote-out');
+  const remote = await PluginBundler.unpackBundle({ zipPath: remoteZip, pluginsDir: remoteOut, workspaceDir: workspace });
+  assert.deepEqual(remote.installed, ['p']);
+  assert.equal(remote.publisherAnchored, false);
+
+  // 坏 JSON / 非对象清单：按不可信处理（不因自述拒绝），也不得抛裸异常。
+  for (const body of ['not-json', '[]']) {
+    const payload = [indexJs, pluginManifest(body)];
+    const zipPath = bundleOf(
+      workspace,
+      { name: 'b', version: '0.1.0', plugins: [declaredFor('p', payload)], patches: [] },
+      payload,
+    );
+    const out = join(workspace, `malformed-${String(body.length)}`);
+    const result = await PluginBundler.unpackBundle({ zipPath, pluginsDir: out, workspaceDir: workspace });
+    assert.deepEqual(result.installed, ['p']);
+  }
 });

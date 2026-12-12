@@ -282,7 +282,7 @@ export class ConfigToolRegistry {
         : {}),
       ...(commandWrapper !== undefined ? { commandWrapper } : {}),
     });
-    const reader = new ReadFileTool(ledger);
+    const reader = new ReadFileTool(ledger, seed.workspaceRoot);
     const writer = new WriteFileTool(seed.workspaceRoot, ledger);
     // 内容替换编辑（P0，2026-09-19）：模型不必给行号即可改代码；与 write_file/apply_patch 并列。
     const editor = new EditFileTool(seed.workspaceRoot, ledger);

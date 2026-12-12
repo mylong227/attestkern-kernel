@@ -108,6 +108,20 @@ export class ApplyPatchTool {
         error: `patch 缺少目标文件（请提供 path 参数或 +++ 头）`,
       };
     }
+    // 2026-12-12 CR4：同一文件出现多个 `+++` 段时必须拒绝。`applyMany` 对每段都从**同一份**
+    // 原文试算，段间不累积；随后逐条 `lease.write` 让后段覆盖前段——前半份改动静默丢失，
+    // 回报却是 `ok:true` +「变更 N 个文件」。模型手写多 hunk 补丁时这种拆段很常见，
+    // git 自己不会这样输出，故此前无判据。
+    const duplicated = targets.filter((target, index) => targets.indexOf(target) !== index);
+    if (duplicated.length > 0) {
+      return {
+        callId: call.id,
+        ok: false,
+        error:
+          `同一文件出现多个 +++ 段（${String([...new Set(duplicated)].join(', '))}）：` +
+          `请合并为一个段（段内多个 @@ hunk）后重发——分段会让后段覆盖前段，静默丢失改动`,
+      };
+    }
     const root = ToolWorkspaceRoot.of(this.workspaceRoot, context);
     const guard = new WorkspaceGuard(root);
     const coordinator = WorkspaceFileCoordinator.of(root);

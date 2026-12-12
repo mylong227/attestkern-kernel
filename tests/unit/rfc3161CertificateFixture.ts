@@ -129,10 +129,14 @@ export class TestX509 {
   /**
    * 构造 basicConstraints 扩展（CA 用）。
    * @param critical 是否 critical。
+   * @param pathLen 可选的 pathLenConstraint（允许的下级 CA 层数）。
    * @returns 扩展 DER。
    */
-  public static extensionCa(critical: boolean): Buffer {
-    const value = TestDer.sequence(TestDer.tlv(0x01, Buffer.from([0xff])));
+  public static extensionCa(critical: boolean, pathLen?: number): Buffer {
+    const value = TestDer.sequence(
+      TestDer.tlv(0x01, Buffer.from([0xff])),
+      ...(pathLen === undefined ? [] : [TestDer.integer(pathLen)]),
+    );
     return TestX509.extension(OID_BASIC_CONSTRAINTS, critical, value);
   }
 
