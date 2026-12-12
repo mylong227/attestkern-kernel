@@ -725,6 +725,24 @@ test('loadBundlePatchLayer：非 JSON 文件跳过并告警，不影响其它补
   }
 });
 
+test('loadBundlePatchLayer：patches 形状非法 ⇒ 跳过该文件而不是抛裸 TypeError（2026-12-12 CR5）', () => {
+  const dir = join(root, '.attestkern', 'bundle-patches');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'non-array.json'), JSON.stringify({ patches: 5 }), 'utf8');
+  writeFileSync(join(dir, 'null-entry.json'), JSON.stringify({ patches: [null, { key: 'model', value: 'm' }] }), 'utf8');
+  writeFileSync(join(dir, 'null-doc.json'), 'null', 'utf8');
+  const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+  try {
+    const layer = ConfigValidation.loadBundlePatchLayer(root) as unknown as Record<string, unknown>;
+    assert.deepEqual(layer, { model: 'm' }, '非法文件被跳过，合法条目仍生效');
+    const told = stderr.mock.calls.map((call) => String(call[0])).join('');
+    assert.ok(told.includes('patches 不是数组'), `应点名跳过原因，实际：${told}`);
+    assert.ok(told.includes('形状非法'), '非对象文档按形状非法跳过');
+  } finally {
+    stderr.mockRestore();
+  }
+});
+
 // ---------------------------------------------------------------------------
 // validateConfig 的注册表接线：每个段校验器都必须真的被接进校验链
 // ---------------------------------------------------------------------------

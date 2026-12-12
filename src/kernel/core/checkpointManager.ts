@@ -348,6 +348,21 @@ export class CheckpointManager implements CheckpointManagerPort {
     const files = target.hasFileSnapshot && this.snapshotter !== undefined
       ? await SnapshotFileIo.readSnapshotFile(this.fileSnapshotPath(sessionId, target.label))
       : undefined;
+    // 2026-12-12 CR5：回卷只能**向后截断**。目标检查点晚于当前历史时（先 checkpoint{a}（早）、
+    // 再 checkpoint{b}（晚），回滚到 a 之后又去回滚 b），旧实现会先把工作区文件与存档「前进」到
+    // b，再由 `rewind` 抛「事件日志回卷长度非法」⇒ 磁盘/工作区已是 b、内存停在 a 之后，
+    // 而回滚日志已被删除，无补偿手段。判定放在提交之前：一个字节都不写。
+    const liveSource = CheckpointManager.liveEventSources.get(sessionId)?.source;
+    if (liveSource !== undefined) {
+      const currentCount = liveSource().length;
+      if (events.length > currentCount) {
+        throw new AttestError(
+          ErrorCode.INVALID_ARGUMENT,
+          `检查点 ${String(target.label)} 晚于当前历史（${String(events.length)} > ${String(currentCount)} 条事件）：` +
+            `回滚只能回到更早的点，未做任何改动`,
+        );
+      }
+    }
     await this.rollbackJournal(sessionId).apply(sessionId, events, files);
     // 内存侧对齐（2026-10-03 修 P1）：**必须**在磁盘写回之后紧接执行，否则运行中会话的
     // write-behind 会把刚写好的回滚覆盖回全量（旧行为：用户看到「已回滚」而历史没变）。

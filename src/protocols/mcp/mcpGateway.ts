@@ -354,6 +354,9 @@ export class McpGateway {
    */
   private static isTransportFailure(error: unknown): boolean {
     if (error instanceof AttestError && [ErrorCode.TIMEOUT, ErrorCode.INVALID_ARGUMENT, ErrorCode.RESUME_INVALID, ErrorCode.NOT_SUPPORTED].some((code) => error.code === code)) return false;
+    // 2026-12-12 CR5：手写客户端的 JSON-RPC 应用层错误带 `mcpCode` 标记（`code` 仍是
+    // AttestError 的 NETWORK_ERROR，不能靠它分类）——连接健康，只失败本次调用。
+    if ((error as { readonly mcpCode?: unknown }).mcpCode === McpProtocol.CODE_JSONRPC_ERROR) return false;
     const code = (error as { code?: unknown }).code;
     if (typeof code === 'number') return false;
     if (code === McpProtocol.CODE_JSONRPC_ERROR || code === McpProtocol.CODE_TIMEOUT) return false;

@@ -36,15 +36,14 @@ export class ReDoSScreen {
         reason: `正则过长（${String(source.length)} > ${String(ReDoSScreen.MAX_PATTERN_LENGTH)} 字符）：请缩小匹配范围`,
       };
     }
-    // 量词套量词：一个分组内含 `+ * {n,}`，分组本身又被 `+ * {n,}` 量词化。
-    if (/\((?:\\.|[^()])*[+*{][^()]*\)[+*{]/u.test(source)) {
+    const nested = ReDoSScreen.nestedQuantifierProblem(source);
+    if (nested === 'quantifier') {
       return {
         safe: false,
-        reason: `检测到「量词套量词」（如 (a+)+）：可能触发灾难性回溯，请改写为不含嵌套量词的模式`,
+        reason: `检测到「量词套量词」（如 (a+)+ / (?:(a+))+）：可能触发灾难性回溯，请改写为不含嵌套量词的模式`,
       };
     }
-    // 量词化的或分支：`(a|aa)+`。
-    if (/\((?:\\.|[^()])*\|[^()]*\)[+*{]/u.test(source)) {
+    if (nested === 'alternation') {
       return {
         safe: false,
         reason: `检测到「量词化的或分支」（如 (a|aa)+）：可能触发指数回溯，请改写模式`,
@@ -58,5 +57,107 @@ export class ReDoSScreen {
       };
     }
     return { safe: true };
+  }
+
+  /**
+   * 结构扫描「量词套量词 / 量词化的或分支」（2026-12-12 CR5）。
+   *
+   * 为什么不再用单条启发式正则：旧实现要求「分组内不出现任何括号」，给内层分组套一层
+   * `(?:…)` 即绕过（`(?:(a+))+` 实测放行后挂死事件循环）。这里按括号栈扫一遍：分组被
+   * 量词化时看该分组内是否含量词/或分支，含量词的分组本身也向父层传播「已被量词化」。
+   * @param source 正则源文本。
+   * @returns 命中的形态；无命中为 undefined。
+   */
+  private static nestedQuantifierProblem(
+    source: string,
+  ): 'quantifier' | 'alternation' | undefined {
+    const frames: { hasQuantifier: boolean; hasAlternation: boolean }[] = [];
+    let index = 0;
+    while (index < source.length) {
+      const char = source[index]!;
+      if (char === '\\') {
+        index += 2;
+        continue;
+      }
+      if (char === '[') {
+        // 字符类：整体跳过（其中的 `[` `*` `(` 都是字面量）。
+        index += 1;
+        while (index < source.length && source[index] !== ']') {
+          if (source[index] === '\\') index += 1;
+          index += 1;
+        }
+        index += 1;
+        continue;
+      }
+      if (char === '(') {
+        frames.push({ hasQuantifier: false, hasAlternation: false });
+        index = ReDoSScreen.groupPrefixEnd(source, index + 1);
+        continue;
+      }
+      if (char === ')') {
+        const frame = frames.pop();
+        index += 1;
+        const quantified = ReDoSScreen.quantifierLengthAt(source, index) > 0;
+        if (quantified) {
+          index += ReDoSScreen.quantifierLengthAt(source, index);
+          if (frame?.hasQuantifier === true) return 'quantifier';
+          if (frame?.hasAlternation === true) return 'alternation';
+        }
+        const parent = frames[frames.length - 1];
+        if (parent !== undefined) {
+          if (frame?.hasQuantifier === true || quantified) parent.hasQuantifier = true;
+          if (frame?.hasAlternation === true) parent.hasAlternation = true;
+        }
+        continue;
+      }
+      if (char === '|') {
+        const frame = frames[frames.length - 1];
+        if (frame !== undefined) frame.hasAlternation = true;
+        index += 1;
+        continue;
+      }
+      const quantifierLength = ReDoSScreen.quantifierLengthAt(source, index);
+      if (quantifierLength > 0) {
+        const frame = frames[frames.length - 1];
+        if (frame !== undefined) frame.hasQuantifier = true;
+        index += quantifierLength;
+        continue;
+      }
+      index += 1;
+    }
+    return undefined;
+  }
+
+  /**
+   * 跳过分组起始处的 `(?…)` 前缀（`: / = / ! / <= / <! / <name>`）。
+   * @param source 正则源文本。
+   * @param start `(` 之后的下标。
+   * @returns 分组内容起始下标。
+   */
+  private static groupPrefixEnd(source: string, start: number): number {
+    if (source[start] !== '?') return start;
+    const marker = source[start + 1];
+    if (marker === '<') {
+      const after = source[start + 2];
+      if (after === '=' || after === '!') return start + 3;
+      const close = source.indexOf('>', start + 2);
+      return close === -1 ? start + 2 : close + 1;
+    }
+    if (marker === ':' || marker === '=' || marker === '!') return start + 2;
+    return start + 2;
+  }
+
+  /**
+   * 下标处是否为量词，返回其字节长度（非量词为 0）。
+   * @param source 正则源文本。
+   * @param at 待判定下标。
+   * @returns `*`/`+`/`{m,n}` 的长度；`?`（惰性/可选）不算回溯型量词。
+   */
+  private static quantifierLengthAt(source: string, at: number): number {
+    const char = source[at];
+    if (char === '*' || char === '+') return 1;
+    if (char !== '{') return 0;
+    const matched = /^\{\d+(?:,\d*)?\}/u.exec(source.slice(at));
+    return matched === null ? 0 : matched[0].length;
   }
 }

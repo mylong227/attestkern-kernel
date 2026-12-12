@@ -300,3 +300,31 @@ test('C1 载荷与档位匹配：宿主闭包在更严档位 ⇒ payload-unsuppo
   assert.strictEqual(wasmOnVm.ok, false);
   if (!wasmOnVm.ok) assert.strictEqual(wasmOnVm.denied.code, 'payload-unsupported');
 });
+test('CR5：thenable 的 then getter 死循环 ⇒ 由 vm timeout 中止（不得冻结宿主）', async () => {
+  const ladder = new IsolationLadder();
+  const result = await ladder.run({
+    asset: assetAt('vm'),
+    payload: {
+      kind: 'js-source',
+      code: '(() => ({ get then() { for (;;) {} } }))()',
+      filename: 'then-getter-spin.js',
+    },
+    timeoutMs: 100,
+  });
+  assert.strictEqual(result.ok, false);
+  if (!result.ok) assert.strictEqual(result.denied.code, 'payload-unsupported');
+});
+
+test('CR5：eval 拼接构造的动态 import 不产生宿主级未处理 rejection', async () => {
+  const ladder = new IsolationLadder();
+  const result = await ladder.run({
+    asset: assetAt('vm'),
+    payload: {
+      kind: 'js-source',
+      code: '(() => eval("im" + "port(\'node:fs\')"))()',
+      filename: 'eval-import.js',
+    },
+  });
+  assert.strictEqual(result.ok, false);
+  if (!result.ok) assert.strictEqual(result.denied.code, 'payload-unsupported');
+});

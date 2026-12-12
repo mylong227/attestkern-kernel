@@ -437,7 +437,7 @@ const navigationStub = (
 ): BrowserNavigationGuard =>
   ({ denyReasonForRequest: async (url: string) => verdict(url) }) as unknown as BrowserNavigationGuard;
 
-test('BrowserRequestGuard：判定缓存 / fail-closed / 缓存上限清空', async () => {
+test('BrowserRequestGuard：拒绝缓存 / 允许重判 / fail-closed / 缓存上限清空', async () => {
   let calls = 0;
   const guard = new BrowserRequestGuard(
     navigationStub((url) => {
@@ -445,10 +445,13 @@ test('BrowserRequestGuard：判定缓存 / fail-closed / 缓存上限清空', as
       return url.includes('blocked') ? 'denied' : undefined;
     }),
   );
+  // 2026-12-12 CR5：允许判定不缓存（DNS rebinding），拒绝判定缓存。
   assert.equal(await guard.verdictOf('https://ok'), undefined);
   assert.equal(await guard.verdictOf('https://ok'), undefined);
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.equal(await guard.verdictOf('https://blocked'), 'denied');
+  assert.equal(await guard.verdictOf('https://blocked'), 'denied');
+  assert.equal(calls, 3, '拒绝只判一次');
 
   const throwing = new BrowserRequestGuard(
     navigationStub(() => {

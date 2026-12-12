@@ -1,5 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
-import { SecretRedactor } from '../../kernel/protocolsSupport.ts';
+import { SecretRedactor, Shape } from '../../kernel/protocolsSupport.ts';
 import { AgUiActivityMapper } from './aguiActivityMapper.ts';
 import type { AgUiEventMapperOptions } from "./aguiEventMapper/agUiEventMapperOptions.ts";
 import { AgUiJsonPatch } from './aguiJsonPatch.ts';
@@ -32,6 +32,13 @@ export type { AgUiEventMapperOptions } from "./aguiEventMapper/agUiEventMapperOp
  * 不解析前端状态，也不改现有 SSE/RPC。
  */
 export class AgUiEventMapper {
+  /**
+   * 协议控制字段（打码白名单）：这些键的值是恢复协议的一部分，不是凭据。
+   *
+   * 2026-12-12 CR5：`resumeToken` 由宿主前端原样带回才能构造 `ResumeCommand`；按键名
+   * 当成凭据打码会让 AG-UI 面的挂起/恢复永久不可用（令牌不符 ⇒ RESUME_INVALID）。
+   */
+  private static readonly CONTROL_KEYS: ReadonlySet<string> = new Set(['resumeToken']);
   /** 会话线程 id。 */
   private readonly threadId: string;
   /** 本次 run id。 */
@@ -371,11 +378,14 @@ export class AgUiEventMapper {
       ? (event.payload as Record<string, unknown>)
       : {};
     // AG-UI 是给第三方前端的事件流：凭据键（token/apiKey/secret…）一律打码后再映射。
+    // 2026-12-12 CR5：`resumeToken` 这类**协议控制字段**不是凭据——前端必须原样带回它才能构造
+    // 恢复命令（`ResumeCommand` 令牌不符即 RESUME_INVALID）。打码器按「键名像 token」判定，
+    // 会把它一并吞掉，等于让 AG-UI 面的挂起/恢复永久不可用；故打码后按白名单恢复。
     // 循环引用载荷无法 JSON 序列化：保持原样交给下游 `jsonOf` 回落 `{}`，避免深拷贝爆栈。
     let masked: unknown = raw;
     try {
       JSON.stringify(raw);
-      masked = SecretRedactor.redact(raw);
+      masked = AgUiEventMapper.restoreControlKeys(raw, SecretRedactor.redact(raw));
     } catch {
       masked = raw;
     }
@@ -385,6 +395,28 @@ export class AgUiEventMapper {
     return typeof masked === 'object' && masked !== null && !Array.isArray(masked)
       ? (masked as Record<string, unknown>)
       : {};
+  }
+
+  /**
+   * 打码后恢复协议控制字段（这些字段是恢复协议的一部分，不是凭据）。
+   * @param raw 原始负载。
+   * @param masked 打码后的负载。
+   * @returns 控制字段取原文、其余保持打码结果。
+   */
+  private static restoreControlKeys(raw: unknown, masked: unknown): unknown {
+    if (Array.isArray(raw) && Array.isArray(masked)) {
+      return masked.map((entry, index) => AgUiEventMapper.restoreControlKeys(raw[index], entry));
+    }
+    if (!Shape.isObject(raw) || !Shape.isObject(masked)) return masked;
+    const out: Record<string, unknown> = { ...masked };
+    for (const key of Object.keys(masked)) {
+      if (AgUiEventMapper.CONTROL_KEYS.has(key) && typeof raw[key] === 'string') {
+        out[key] = raw[key];
+        continue;
+      }
+      out[key] = AgUiEventMapper.restoreControlKeys(raw[key], masked[key]);
+    }
+    return out;
   }
 
   /**

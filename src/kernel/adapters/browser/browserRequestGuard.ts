@@ -22,7 +22,8 @@
  *
  *  - 判定抛错（DNS 异常等）⇒ **拒绝**该请求（fail-closed），绝不「先放行再说」；
  *  - `Fetch.enable` 不可用（老浏览器/裁剪版）⇒ 返回 false 并如实上报，导航层守卫仍然生效；
- *  - 每个 URL 的判定结果在**单个会话内**缓存（同一页面的重复子资源不做重复 DNS），
+ *  - 每个 URL 的**拒绝**判定在单个会话内缓存（同一页面的重复子资源不做重复 DNS），
+ *    允许判定**不缓存**（DNS rebinding：先解析公网、后改到内网时缓存会把第二次请求直接放行）；
  *    缓存上限 {@link BrowserRequestGuard.MAX_CACHED_URLS}，超限清空。
  */
 import { log } from '../../util/logger.ts';
@@ -40,8 +41,8 @@ export class BrowserRequestGuard {
   /** 单会话 URL 判定缓存上限（超出即清空，避免长会话无界增长）。 */
   public static readonly MAX_CACHED_URLS = 1024;
 
-  /** 每个 URL 的判定结果（undefined = 允许）。 */
-  private readonly verdicts = new Map<string, string | undefined>();
+  /** 每个 URL 的**拒绝**判定（允许不缓存：DNS rebinding 需要每次重判）。 */
+  private readonly verdicts = new Map<string, string>();
 
   /**
    * @param navigation 导航守卫（协议白名单 + egress/SSRF 判定）。
@@ -111,7 +112,8 @@ export class BrowserRequestGuard {
    * @returns 允许返回 undefined；拒绝返回原因。
    */
   public async verdictOf(url: string): Promise<string | undefined> {
-    if (this.verdicts.has(url)) return this.verdicts.get(url);
+    const cached = this.verdicts.get(url);
+    if (cached !== undefined) return cached;
     let reason: string | undefined;
     try {
       reason = await this.navigation.denyReasonForRequest(url);
@@ -119,8 +121,12 @@ export class BrowserRequestGuard {
       // 判定自身异常一律按拒绝处理（fail-closed）：DNS 故障不能变成「放行」。
       reason = `请求守卫判定异常（fail-closed）：${String(error instanceof Error ? error.message : String(error))}`;
     }
-    if (this.verdicts.size >= BrowserRequestGuard.MAX_CACHED_URLS) this.verdicts.clear();
-    this.verdicts.set(url, reason);
+    // 2026-12-12 CR5：只缓存拒绝。允许是把「当前解析结果」投影成「永久放行」，而页面内请求
+    // 的域名可以在两次请求之间改解析（DNS rebinding，TTL=0）——缓存允许即等于关掉 egress 复核。
+    if (reason !== undefined) {
+      if (this.verdicts.size >= BrowserRequestGuard.MAX_CACHED_URLS) this.verdicts.clear();
+      this.verdicts.set(url, reason);
+    }
     return reason;
   }
 

@@ -18,7 +18,6 @@ import type { WorkflowDef } from '../../../../contracts/ports/autonomy/workflowD
 import type { WorkflowResult } from '../../../autonomy/workflowTypes/workflowResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { WorkflowStepResults } from '../../../autonomy/workflowStepResults.ts';
 
 /**
  * `run_plan`：把当前会话的 todo DAG 交给 WorkflowRunner 执行。
@@ -71,7 +70,7 @@ export class RunPlanTool {
     if (pending.length === 0) {
       return { callId: call.id, ok: false, error: `当前没有未完成的 todo 步骤` };
     }
-    const steps = RunPlanTool.buildSteps(pending);
+    const steps = RunPlanTool.buildSteps(pending, RunPlanTool.satisfiedIdsOf(all));
     const def: WorkflowDef = {
       name:
         typeof call.arguments['name'] === 'string' ? String(call.arguments['name']) : 'todo-plan',
@@ -102,27 +101,46 @@ export class RunPlanTool {
   }
 
   /**
+   * 已完成项 id 集合（这些依赖已满足，不能再出现在本次 DAG 里）。
+   * @param all 全量待办。
+   * @returns 已完成项 id。
+   */
+  private static satisfiedIdsOf(all: readonly TodoItem[]): ReadonlySet<string> {
+    const ids = new Set<string>();
+    for (const item of all) {
+      if (item.status === 'completed' && item.id !== undefined) ids.add(item.id);
+    }
+    return ids;
+  }
+
+  /**
    * 把待办映射为工作流步骤（无 id 的项按顺序串行）。
+   *
+   * 2026-12-12 CR5：本次只喂**未完成**项给 runner，因此指向已完成项的 `dependsOn` 必须剔除——
+   * 否则 `computeLevels` 会因「依赖不存在」抛错，一次部分成功之后该计划永久跑不动。
    * @param pending 未完成项及其原索引。
+   * @param satisfied 已完成项 id（这些依赖视为已满足）。
    * @returns 工作流步骤。
    */
   private static buildSteps(
     pending: readonly { readonly item: TodoItem; readonly index: number }[],
+    satisfied: ReadonlySet<string>,
   ): WorkflowDef['steps'] {
     const steps: { id: string; prompt: string; dependsOn?: readonly string[] }[] = [];
     let previous: string | undefined;
     for (const { item, index } of pending) {
       const id = item.id ?? `auto_${String(index + 1)}`;
-      const dependsOn =
+      const declared =
         item.dependsOn !== undefined
           ? item.dependsOn
           : item.id === undefined && previous !== undefined
             ? [previous]
             : undefined;
+      const dependsOn = declared?.filter((dep) => !satisfied.has(dep));
       steps.push({
         id,
         prompt: item.content,
-        ...(dependsOn !== undefined ? { dependsOn } : {}),
+        ...(dependsOn !== undefined && dependsOn.length > 0 ? { dependsOn } : {}),
       });
       previous = id;
     }
@@ -165,6 +183,22 @@ export class RunPlanTool {
   }
 
   /**
+   * 本步「没做完」的短标签。
+   *
+   * 注意不要复用 `WorkflowStepResults.incompletenessPrefixOf`：那是**下游注入**的前缀
+   * （「前序步骤未完成…以下为兜底摘要」）且自带 `⚠️【…】`，用在本步自身上语义相反、还会双写。
+   * @param step 已执行的步骤结果。
+   * @returns 短标签（无标记符号）。
+   */
+  private static incompleteReasonOf(step: WorkflowResult['steps'][number]): string {
+    if (step.truncated === true) return '达步数上限（产出可能不完整）';
+    if (step.aborted === true) return '被熔断/取消（产出可能不完整）';
+    if (step.verificationState === 'failed') return '验证失败';
+    if (step.verificationState === 'unverified') return '未验证';
+    return '未完成';
+  }
+
+  /**
    * 渲染工作流结果。
    * @param result 结果。
    * @returns 文本。
@@ -172,12 +206,16 @@ export class RunPlanTool {
   private static render(result: WorkflowResult): string {
     const lines = [`runId=${result.runId}`, result.ok ? `计划执行完成` : `计划执行有失败`];
     for (const step of result.steps) {
-      // 未完成（截断/熔断/验证失败）的产出不可读作已确认事实：与下游注入同一份文案。
-      const incomplete = step.ok === false ? WorkflowStepResults.incompletenessPrefixOf(step).trim() : '';
+      // 未完成（截断/熔断/验证失败）的产出不可读作已确认事实：本步自己标一次即可。
+      // 失败/阻塞步骤已有 error 文本，不再叠标记（避免噪声与重复）。
+      const unfinished =
+        (step.status === 'done' || step.status === 'skipped') && step.ok === false
+          ? ` ⚠️ ${RunPlanTool.incompleteReasonOf(step)}`
+          : '';
       lines.push(
         `- [${step.status}] ${step.id} (${String(step.durationMs)}ms)` +
           (step.error === undefined ? '' : `：${String(step.error)}`) +
-          (incomplete === '' ? '' : ` ⚠️ ${incomplete}`),
+          unfinished,
       );
     }
     return lines.join('\n');

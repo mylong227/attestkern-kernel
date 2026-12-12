@@ -257,3 +257,16 @@ test('compileExpression：语法错误抛错（由调用方决定 fail-closed �
   });
   assert.throws(() => SafePolicyEvaluator.compileExpression('a =='), /表达式意外结束/);
 });
+test('CR5：`~` 拒绝灾难性回溯正则（policy_eval 规则来自模型）', () => {
+  const evaluator = new SafePolicyEvaluator();
+  const decision = evaluator.evaluate(
+    [rule('redos', "x ~ '(a+)+$'", 'deny')],
+    { x: `${'a'.repeat(40)}!` },
+  );
+  assert.notEqual(decision.effect, 'deny', '危险正则不得执行，按 false 处理');
+  assert.equal(decision.matchedRule, null);
+
+  // 常规正则仍正常工作。
+  const normal = evaluator.evaluate([rule('ok', "x ~ '^a+$'", 'allow')], { x: 'aaa' });
+  assert.deepEqual(normal, { effect: 'allow', matchedRule: 'ok', warnings: [] });
+});

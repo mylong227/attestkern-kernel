@@ -196,7 +196,16 @@ test('AesGcmTextCodec：无环境变量时按 keyFile 生成 0600 密钥文件�
   const emptyKeyFile = join(dir, 'empty.key');
   writeFileSync(emptyKeyFile, '   \n', 'utf8');
   const emptyCodec = new AesGcmTextCodec({ envVar: 'ATTESTKERN_COV_Z_ABSENT_KEY', keyFile: emptyKeyFile });
-  assert.throws(() => emptyCodec.encode('x'), /没有密钥源/u, '密钥文件为空不得静默生成新密钥');
+  assert.throws(
+    () => emptyCodec.encode('x'),
+    /已存在但读不出内容/u,
+    '密钥文件为空时不得生成第二把密钥覆盖它',
+  );
+
+  // 2026-12-12 CR5：首次生成用独占创建（wx）；已存在且内容有效时**读取**而不是覆盖。
+  const second = new AesGcmTextCodec({ envVar: 'ATTESTKERN_COV_Z_ABSENT_KEY', keyFile });
+  assert.equal(second.decode(payload), '落盘密钥', '第二个实例必须复用同一把密钥');
+  assert.equal(readFileSync(keyFile, 'utf8').trim(), written, '既有密钥不得被覆盖');
 });
 
 test('AesGcmTextCodec：既无环境变量也无 keyFile ⇒ fail-closed 抛错（不退回进程内随机密钥）', () => {

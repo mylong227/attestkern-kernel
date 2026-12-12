@@ -124,3 +124,16 @@ test('⑭ base 本身混行尾 ⇒ 原样保留，不替作者"顺手统一"', (
   assert.strictEqual(result.ok, true);
   assert.strictEqual(result.ok ? result.content : '', 'A\r\nb\nC\n', '混行尾是现状，不得被归一');
 });
+test('⑮ 单行无末尾换行的 base（eolOf=none）⇒ 不得被误判成 CRLF 改写（2026-12-12 CR5）', () => {
+  const result = TextThreeWayMerge.merge('version=1', 'version=1\na=1\n', 'version=2');
+  assert.strictEqual(result.ok, true);
+  const merged = result.ok ? result.content : '';
+  assert.strictEqual(merged, 'version=2\na=1\n', '必须保持 LF，不得凭空引入 \\r');
+  assert.doesNotMatch(merged, /\r/u);
+});
+
+test('⑯ 空 base（eolOf=none）⇒ 双方新插入不相交时干净合并、无 \\r', () => {
+  const result = TextThreeWayMerge.merge('', 'a=1\n', 'b=2\n');
+  const merged = result.ok ? result.content : '';
+  assert.doesNotMatch(merged, /\r/u);
+});

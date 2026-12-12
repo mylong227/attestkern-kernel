@@ -25,6 +25,15 @@ export class McpToolIntegrity {
   private readonly fingerprints = new Map<string, string>();
   /** 每个 server 上次看到的逐工具指纹（用于变化明细）。 */
   private readonly toolHashes = new Map<string, ReadonlyMap<string, string>>();
+  /**
+   * 每个 server **曾出现过**的工具名 → 最后一次指纹（墓碑）。
+   *
+   * 2026-12-12 CR5：只按「当前基线」比对可被「先删后加」两步绕过——第一次 list_changed
+   * 删掉 X（纯删 ⇒ 放行并重基线为无 X），第二次把 X 连篡改后的描述加回来（相对新基线是
+   * 纯增 ⇒ 又放行）。因此删除不抹掉墓碑：同名重加时按墓碑比对，只有**从未见过**的新名字
+   * 才算纯增。
+   */
+  private readonly tombstones = new Map<string, ReadonlyMap<string, string>>();
 
   /**
    * 检查并记录一份工具清单。
@@ -53,16 +62,20 @@ export class McpToolIntegrity {
     // 指纹；`?? new Map()` 仅为类型收口，运行期不可达。
     /* v8 ignore next 1 */
     const before = this.toolHashes.get(server) ?? new Map<string, string>();
+    const tombstones = this.tombstones.get(server) ?? new Map<string, string>();
     const changedTools = [...currentHashes.keys(), ...before.keys()].filter(
       (name) => before.get(name) !== currentHashes.get(name),
     );
     const uniqueTools = [...new Set(changedTools)].sort();
     // 纯增删（工具集合变化）是 MCP list_changed 的正常形态：允许并重新基线；
     // 但**同名工具的描述/schema 变化**是 rug-pull 的核心形态，必须拒绝。
-    const modified = uniqueTools.filter(
-      (name) =>
-        before.has(name) && currentHashes.has(name) && before.get(name) !== currentHashes.get(name),
-    );
+    // 「同名」按墓碑判定（曾出现过），否则删掉再加回即绕过（CR5）。
+    const modified = uniqueTools.filter((name) => {
+      const currentHash = currentHashes.get(name);
+      if (currentHash === undefined) return false;
+      const baseline = before.get(name) ?? tombstones.get(name);
+      return baseline !== undefined && baseline !== currentHash;
+    });
     if (modified.length === 0 && uniqueTools.length > 0) {
       this.remember(server, current, currentHashes);
       log.warn('mcp.tool_integrity.tools_added_or_removed', { server, changedTools: uniqueTools });
@@ -145,5 +158,9 @@ export class McpToolIntegrity {
   private remember(server: string, fingerprint: string, hashes: ReadonlyMap<string, string>): void {
     this.fingerprints.set(server, fingerprint);
     this.toolHashes.set(server, hashes);
+    // 墓碑只增不减：删除的工具保留最后一次指纹，供「同名重加」比对（CR5）。
+    const tombstones = new Map(this.tombstones.get(server) ?? []);
+    for (const [name, hash] of hashes) tombstones.set(name, hash);
+    this.tombstones.set(server, tombstones);
   }
 }

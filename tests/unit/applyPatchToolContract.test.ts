@@ -195,6 +195,22 @@ test('①-b 同一文件拆成两个 +++ 段 ⇒ 拒绝（否则后段覆盖前�
   });
 });
 
+test('①-c 同一物理文件的等价写法（`./` 前缀）也按重复段拒绝（2026-12-12 CR5）', async () => {
+  await withTemp(async (dir) => {
+    const file = join(dir, 'a.ts');
+    await writeFile(file, 'one\ntwo\nthree\n', 'utf8');
+    const patch = [
+      replaceLine('a.ts', 2, 'two', 'TWO').trimEnd(),
+      replaceLine('./a.ts', 3, 'three', 'THREE').trimEnd(),
+      '',
+    ].join('\n');
+    const result = await new ApplyPatchTool(dir).handle(callOf('dup-normalized', patch), ctxOf(dir));
+    assert.equal(result.ok, false);
+    assert.match(result.error ?? '', /同一文件出现多个 \+\+\+ 段/u);
+    assert.equal(await readFile(file, 'utf8'), 'one\ntwo\nthree\n', '拒绝时不得落盘');
+  });
+});
+
 test('② 单文件：改写成功、生成 .bak、账本记住新基线', async () => {
   await withTemp(async (dir) => {
     const file = join(dir, 'a.txt');

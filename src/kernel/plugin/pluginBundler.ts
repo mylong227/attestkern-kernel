@@ -343,16 +343,17 @@ export class PluginBundler {
   }
 
   /**
-   * 拒绝「未锚定载荷自述可信来源」。
+   * 把「未锚定载荷自述可信来源」降级为 `remote`（Worker 隔离）。
    *
-   * 载荷里的 `attestkern.plugin.json` 是外部字节，`source` 是装载期的信任开关；
-   * 未锚定的包（没有 Ed25519 签名、或公钥不在信任清单）没有任何资格声明自己是
-   * `local`/`bundled`。清单缺失/坏 JSON 由装载器按「不可信」处理，故此处只拦显式自述。
+   * 载荷里的 `attestkern.plugin.json` 是外部字节，`source` 是装载期的信任开关；未锚定的包
+   * （没有 Ed25519 签名、或公钥不在信任清单）没有任何资格声明自己是 `local`/`bundled`。
+   * 2026-12-12 CR5（回归）：这里**改写**而不是拒绝——`packBundle` 会原样复制
+   * `PluginRegistry.install` 落盘的清单（恒带 `source:'local'|'bundled'`），拒绝会让正常的
+   * pack→unpack（未给信任清单）装不上。清单缺失/坏 JSON 由装载器按「不可信」处理，此处跳过。
    * @param manifestPath 载荷内插件清单路径。
    * @returns 无返回值。
-   * @throws AttestError 载荷自述可信来源时（VERIFICATION_FAILED）。
    */
-  private static rejectSelfDeclaredTrust(manifestPath: string): void {
+  private static downgradeSelfDeclaredTrust(manifestPath: string): void {
     if (!existsSync(manifestPath)) return;
     let parsed: unknown;
     try {
@@ -362,13 +363,12 @@ export class PluginBundler {
     }
     if (!Shape.isObject(parsed)) return;
     const source = parsed.source;
-    if (source === 'local' || source === 'bundled') {
-      throw new AttestError(
-        ErrorCode.VERIFICATION_FAILED,
-        `未锚定的 bundle 载荷自述 source=${String(source)}（可信来源）：拒绝安装——` +
-          `受信发布者需用 Ed25519 签名并命中调用方的信任清单，否则载荷只能以 remote（Worker 隔离）形态安装`,
-      );
-    }
+    if (source !== 'local' && source !== 'bundled') return;
+    writeFileSync(
+      manifestPath,
+      `${JSON.stringify({ ...parsed, source: 'remote' }, null, 2)}\n`,
+      'utf8',
+    );
   }
 
   /**
@@ -458,12 +458,13 @@ export class PluginBundler {
         writeFileSync(dest, entry.data);
       }
       // 2026-12-12 CR4（p05/p02）：未锚定的包不得让载荷自述可信来源。装载期只按磁盘清单的
-      // `source` 决定「宿主进程内 import」还是「Worker 隔离」，于是未签名包写一行
-      // `source:"local"` 就能在下次启动时于宿主进程内执行。锚定（Ed25519 命中信任清单）是
-      // 唯一可以把「可信来源」带进产物的凭据；未锚定时在换入之前整包拒绝。
+      // `source` 决定「宿主进程内 import」还是「Worker 隔离」，未签名包写一行 `source:"local"`
+      // 就能在下次启动时于宿主进程内执行。锚定是唯一可以把「可信来源」带进产物的凭据；
+      // 未锚定时把自述降级为 `remote`（Worker 隔离）后再换入——不拒绝安装（`packBundle`
+      // 自家产物恒带 source，拒绝会误伤正常 pack→unpack），但绝不放行进进程内执行。
       if (!publisherAnchored) {
         for (const pluginName of installed) {
-          PluginBundler.rejectSelfDeclaredTrust(join(stagingRoot, pluginName, 'attestkern.plugin.json'));
+          PluginBundler.downgradeSelfDeclaredTrust(join(stagingRoot, pluginName, 'attestkern.plugin.json'));
         }
       }
       for (const pluginName of installed) {

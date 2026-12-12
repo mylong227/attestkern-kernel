@@ -657,7 +657,14 @@ export class ConfigValidation {
         process.stderr.write(`[attestkern] 无法解析 bundle 补丁层: ${String(file)}（已跳过）\n`);
         continue;
       }
-      for (const patch of data.patches ?? []) {
+      // 2026-12-12 CR5（回归）：形状守卫必须也在**读端**。该文件在工作区内、任何一次 write_file
+      // 都能写；旧实现把 `patches` 当数组/元素当对象裸解引用，`{"patches":5}` / `[null]` 会抛
+      // 裸 TypeError 穿出配置加载 ⇒ 该工作区此后每次启动都失败（注释明确承诺「绝不 brick 配置」）。
+      const patches = ConfigValidation.bundlePatchesOf(data, file);
+      if (patches === undefined) {
+        continue;
+      }
+      for (const patch of patches) {
         if (typeof patch.key !== 'string') {
           continue;
         }
@@ -676,5 +683,37 @@ export class ConfigValidation {
       }
     }
     return out as Partial<FileConfig>;
+  }
+
+  /**
+   * 读端形状守卫：取补丁层的 `patches`（缺失按空、形状非法跳过整个文件并告警）。
+   * @param data 已解析的补丁层 JSON（未受信）。
+   * @param file 文件名（告警定位）。
+   * @returns 合法的补丁条目；整份文件不可用时 undefined。
+   */
+  private static bundlePatchesOf(
+    data: unknown,
+    file: string,
+  ): readonly { readonly key?: unknown; readonly value?: unknown }[] | undefined {
+    if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+      process.stderr.write(`[attestkern] bundle 补丁层形状非法: ${String(file)}（已跳过）\n`);
+      return undefined;
+    }
+    const raw = (data as { readonly patches?: unknown }).patches;
+    if (raw === undefined) {
+      return [];
+    }
+    if (!Array.isArray(raw)) {
+      process.stderr.write(`[attestkern] bundle 补丁层 patches 不是数组: ${String(file)}（已跳过）\n`);
+      return undefined;
+    }
+    const out: { readonly key?: unknown; readonly value?: unknown }[] = [];
+    for (const entry of raw) {
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+        continue;
+      }
+      out.push(entry as { readonly key?: unknown; readonly value?: unknown });
+    }
+    return out;
   }
 }

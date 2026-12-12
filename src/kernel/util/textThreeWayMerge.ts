@@ -58,7 +58,10 @@ export class TextThreeWayMerge {
     const baseEol = TextThreeWayMerge.eolOf(base);
     let oursText = ours;
     let theirsText = theirs;
-    if (baseEol !== 'mixed') {
+    // 2026-12-12 CR5：`eolOf` 现在区分「完全无换行」的 `none`。此前把单行无末尾换行的文本
+    // 判成 `crlf`（bareLf===0），于是 LF 风格的一侧被当成「另一种风格」整体改写成 CRLF——
+    // 干净合并在单行 base 上会静默写坏内容（version/env/一行配置是常态）并回报成功。
+    if (baseEol === 'crlf' || baseEol === 'lf') {
       if (TextThreeWayMerge.eolOf(oursText) === (baseEol === 'crlf' ? 'lf' : 'crlf')) {
         oursText = TextThreeWayMerge.withEol(oursText, baseEol);
       }
@@ -89,11 +92,13 @@ export class TextThreeWayMerge {
   /**
    * 判定文本的行尾风格（只认「整份统一」）。
    * @param text 文本
-   * @returns `crlf`（只有 \r\n）/ `lf`（只有裸 \n）/ `mixed`（两者都有）
+   * @returns `crlf`（只有 \r\n）/ `lf`（只有裸 \n）/ `mixed`（两者都有）/
+   *          `none`（一个换行都没有，**没有**风格可供继承——单行文本）
    */
-  private static eolOf(text: string): 'crlf' | 'lf' | 'mixed' {
+  private static eolOf(text: string): 'crlf' | 'lf' | 'mixed' | 'none' {
     const crlf = (text.match(/\r\n/gu) ?? []).length;
     const bareLf = (text.match(/(?<!\r)\n/gu) ?? []).length;
+    if (crlf === 0 && bareLf === 0) return 'none';
     if (bareLf === 0) return 'crlf';
     if (crlf === 0) return 'lf';
     return 'mixed';

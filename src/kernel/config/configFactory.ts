@@ -117,6 +117,9 @@ export class ConfigFactory {
       workspaceRoot: partial.workspaceRoot,
       maxSteps: partial.maxSteps ?? 0,
       allowWorkspaceSkills: partial.allowWorkspaceSkills,
+      // 2026-12-12 CR5（回归）：声明式厂商预设覆盖必须落进已解析配置——否则重基/持久化后
+      // `ConfigRebase.forWorkspace` 的 `{...config}` 丢掉它，切工作区后 modelRouter 又回内建端点。
+      providerPresets: partial.providerPresets,
       turnTokenBudget: partial.turnTokenBudget,
       // M57 回合成本信封（USD/回合）：基线差分读数来自 costBudget 计量桥端口。
       turnCostEnvelopeUsd: partial.turnCostEnvelopeUsd,

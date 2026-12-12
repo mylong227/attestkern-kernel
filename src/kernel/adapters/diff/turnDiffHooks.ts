@@ -193,6 +193,15 @@ export class TurnDiffHooks {
       /\bgit\s+(?:checkout|reset|clean|apply|stash|merge|rebase)\b/iu.test(text) ||
       /\b(?:npm|pnpm|yarn)\s+(?:install|ci|add|remove|update)\b/iu.test(text) ||
       /\b(?:pip|pip3)\s+install\b/iu.test(text) ||
+      // 2026-12-12 CR5：宿主脚本解释器与 PowerShell 写动词此前不在名单里 ⇒ `powershell -c
+      // "Remove-Item -Recurse dist"` / `bash build.sh` 被判只读，回合 diff 与完成闸门都当成
+      // 「没碰过文件」。解释器一律按 mutate 处理（无法在词法层证明它只读）。
+      /\b(?:powershell|pwsh|cmd(?:\.exe)?\s*\/c|bash|sh|zsh|ksh|fish|ruby|perl|deno|bun|java|go|cargo|make|msbuild|dotnet|cmake)\b/iu.test(
+        text,
+      ) ||
+      /\b(?:remove-item|set-content|add-content|new-item|clear-content|out-file|copy-item|move-item|rename-item|mklink|attrib|icacls|takeown)\b/iu.test(
+        text,
+      ) ||
       /\bnode\s+(?!-)/iu.test(text) ||
       /\b(?:python|py)\s+(?!-)/iu.test(text);
     return mutating ? { kind: 'mutate' } : { kind: 'readonly' };

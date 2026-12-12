@@ -93,7 +93,7 @@ test('AesGcmTextCodec：密钥文件已存在则复用；密钥文件为空且�
     writeFileSync(emptyKeyFile, '');
     assert.throws(
       () => new AesGcmTextCodec({ keyFile: emptyKeyFile }).encode('hello'),
-      /没有密钥源/u,
+      /已存在但读不出内容/u,
     );
 
     KernelEnv.withSnapshot({ ...process.env, ATTESTKERN_MEMORY_KEY: 'env-secret' }, () => {

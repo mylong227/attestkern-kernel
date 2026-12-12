@@ -123,8 +123,12 @@ export class FileLock {
    */
   public tryAcquire(): boolean {
     if (this.createLockDir()) return true;
-    if (!this.isExpired()) return false;
-    return this.takeOver();
+    // 2026-12-12 CR5：判「陈旧」与「接管」必须针对**同一份**持有者信息。此前两处各自读一次
+    // owner.json，中间可被别的进程接管：后到者的 `rename` 会把别人**刚建好的活锁**挪走再
+    // 建锁 ⇒ 双持锁（`PathLock` 在 CR3 已用同一手法修过，本类此前未同步）。
+    const observed = this.readOwner();
+    if (!this.isExpiredOf(observed)) return false;
+    return this.takeOver(observed);
   }
 
   /**
@@ -212,17 +216,32 @@ export class FileLock {
 
   /**
    * 接管过期锁：`rename` 锁目录（原子，故**只有一个**接管者成功）后再 `mkdir` 建新锁。
+   *
+   * 2026-12-12 CR5：`rename` 之后必须复核「挪走的确实是刚才判定陈旧的那把锁」。
+   * 判定与接管之间别的进程可能已接管并建了新锁——此时挪走的是**活锁**，必须原样放回并放弃，
+   * 否则两个持有者都会认为自己持锁（正是本锁要防的分叉）。
+   * @param observed 判定过期时读到的持有者信息（无 owner.json 时 undefined）。
    * @returns 接管成功返回 true
    */
-  private takeOver(): boolean {
+  private takeOver(observed: FileLockOwner | undefined): boolean {
     const graveyard = `${this.lockDir}.stale.${process.pid}.${Date.now()}`;
     try {
       renameSync(this.lockDir, graveyard); // 只有一个接管者能成功
     } catch {
       return false; // 别人已经接管 / 锁刚被释放
     }
+    const moved = FileLock.readOwnerAt(graveyard);
+    if (!FileLock.sameOwner(moved, observed)) {
+      // 挪走的是别人刚建好的活锁：放回原位并放弃接管，绝不吞掉活锁。
+      try {
+        renameSync(graveyard, this.lockDir);
+      } catch {
+        /* 放不回（原位又被占）：保留在 graveyard 路径，不删别人的锁 */
+      }
+      return false;
+    }
     const token =
-      Math.max(FileLock.readToken(graveyard), FileLock.readTokenNumber(this.watermarkPath)) + 1;
+      Math.max(moved?.token ?? 0, FileLock.readTokenNumber(this.watermarkPath)) + 1;
     rmSync(graveyard, { recursive: true, force: true });
     try {
       mkdirSync(this.lockDir);
@@ -236,11 +255,22 @@ export class FileLock {
   }
 
   /**
+   * 两份持有者信息是否指同一次持锁（token + pid + host + 刷新时刻）。
+   * @param a 其一（可能是「无 owner.json」的 undefined）。
+   * @param b 其二。
+   * @returns 完全相同为 true。
+   */
+  private static sameOwner(a: FileLockOwner | undefined, b: FileLockOwner | undefined): boolean {
+    if (a === undefined || b === undefined) return a === b;
+    return a.token === b.token && a.pid === b.pid && a.host === b.host && a.at === b.at;
+  }
+
+  /**
    * 租约是否已过期（读不到持有者信息时按「未过期」处理：保守，不抢活锁）。
+   * @param owner 判定前读到的持有者信息（undefined = 只有目录没有 owner.json）。
    * @returns 过期返回 true
    */
-  private isExpired(): boolean {
-    const owner = this.readOwner();
+  private isExpiredOf(owner: FileLockOwner | undefined): boolean {
     if (owner === undefined) {
       // 只有目录没有 owner.json（极窄的窗口：别人刚 mkdir 还没写）⇒ 用目录 mtime 兜底。
       try {

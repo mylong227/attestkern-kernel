@@ -727,7 +727,7 @@ test('CR4：bundle.json 形状非法（patches 非数组 / plugins 含 null / na
   assert.equal(existsSync(join(workspace, 'shape-out', 'p')), false);
 });
 
-test('CR4：未锚定 bundle 的载荷不得自述 source=local/bundled（远程/坏清单照旧）', async () => {
+test('CR4/CR5：未锚定 bundle 的载荷自述 source=local/bundled ⇒ 降级为 remote（可装但不得进宿主进程）', async () => {
   const workspace = makeTempDir();
   const pluginManifest = (body: string): { readonly name: string; readonly data: Buffer } => ({
     name: 'plugins/p/attestkern.plugin.json',
@@ -743,11 +743,12 @@ test('CR4：未锚定 bundle 的载荷不得自述 source=local/bundled（远程
       payload,
     );
     const out = join(workspace, `self-${selfDeclared}`);
-    await assert.rejects(
-      () => PluginBundler.unpackBundle({ zipPath, pluginsDir: out, workspaceDir: workspace }),
-      /自述 source=/u,
-    );
-    assert.equal(existsSync(join(out, 'p')), false, '拒绝时不得留下已装载荷');
+    const result = await PluginBundler.unpackBundle({ zipPath, pluginsDir: out, workspaceDir: workspace });
+    assert.deepEqual(result.installed, ['p'], '未锚定包仍可安装（packBundle 自家产物恒带 source）');
+    const installed = JSON.parse(
+      readFileSync(join(out, 'p', 'attestkern.plugin.json'), 'utf8'),
+    ) as { readonly source?: string };
+    assert.equal(installed.source, 'remote', '自述可信来源必须被降级为 remote（Worker 隔离）');
   }
 
   // remote 自述：合法（隔离档），正常安装。
@@ -774,4 +775,41 @@ test('CR4：未锚定 bundle 的载荷不得自述 source=local/bundled（远程
     const result = await PluginBundler.unpackBundle({ zipPath, pluginsDir: out, workspaceDir: workspace });
     assert.deepEqual(result.installed, ['p']);
   }
+});
+
+test('CR5：真实安装清单（恒带 source）round-trip pack→unpack 不再被误拒', async () => {
+  const workspace = makeTempDir();
+  // 模拟 PluginRegistry.install 落盘的权威清单：恒带 source。
+  const sourceDir = join(workspace, 'sources', 'installed');
+  mkdirSync(sourceDir, { recursive: true });
+  writeFileSync(
+    join(sourceDir, 'attestkern.plugin.json'),
+    JSON.stringify({ name: 'installed', version: '0.1.0', source: 'local' }),
+    'utf8',
+  );
+  writeFileSync(join(sourceDir, 'index.js'), 'export default {};\n', 'utf8');
+  const packed = await PluginBundler.packBundle({
+    workspaceDir: workspace,
+    profile: { name: 'roundtrip', plugins: ['installed'] },
+    registry: registryOf({
+      installed: {
+        manifest: manifestOf('installed') as never,
+        installFrom: { kind: 'path', path: sourceDir },
+        source: 'bundled',
+      },
+    }),
+    pluginsDir: join(workspace, 'plugins'),
+  });
+  const out = join(workspace, 'roundtrip-out');
+  const installed = await PluginBundler.unpackBundle({
+    zipPath: packed.path,
+    pluginsDir: out,
+    workspaceDir: workspace,
+  });
+  assert.deepEqual(installed.installed, ['installed']);
+  assert.equal(installed.publisherAnchored, false);
+  const rewritten = JSON.parse(
+    readFileSync(join(out, 'installed', 'attestkern.plugin.json'), 'utf8'),
+  ) as { readonly source?: string };
+  assert.equal(rewritten.source, 'remote', '无信任清单的 round-trip 必须降级为隔离档');
 });

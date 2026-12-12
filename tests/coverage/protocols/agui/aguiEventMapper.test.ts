@@ -211,6 +211,30 @@ describe('会话事件映射', () => {
     assert.ok(clearEvent !== undefined, '恢复必须清除状态树挂起键');
   });
 
+  test('CR5：turn_interrupted 的 resumeToken 是协议控制字段（不得被打码），凭据仍打码', () => {
+    const instance = mapper();
+    const payload = {
+      reason: 'approval timeout',
+      pendingRequests: [
+        { requestId: 'c1', resumeToken: 'tok-abc', authorization: 'Bearer sk-live-should-hide' },
+      ],
+    };
+    const events = instance.map(event('turn_interrupted', payload));
+    const custom = events.find((e) => e.type === 'CUSTOM') as AgUiCustomEvent | undefined;
+    const value = custom?.value as { readonly pendingRequests?: readonly Record<string, unknown>[] } | undefined;
+    assert.equal(value?.pendingRequests?.[0]?.['resumeToken'], 'tok-abc', '前端必须拿到原令牌才能恢复');
+    assert.notEqual(
+      value?.pendingRequests?.[0]?.['authorization'],
+      'Bearer sk-live-should-hide',
+      '凭据键仍必须打码',
+    );
+
+    // 旧形态：resumeToken 直接在 payload 顶层。
+    const legacy = instance.map(event('turn_interrupted', { requestId: 'c2', resumeToken: 'tok-top' }));
+    const legacyCustom = legacy.find((e) => e.type === 'CUSTOM') as AgUiCustomEvent | undefined;
+    assert.equal((legacyCustom?.value as { readonly resumeToken?: string }).resumeToken, 'tok-top');
+  });
+
   test('负载非对象（null / 原始值）→ 各分支安全回落', () => {
     assert.deepEqual(mapper().map(event('assistant', null)), []);
     assert.deepEqual(mapper().map(event('tool_call', 'raw')), []);

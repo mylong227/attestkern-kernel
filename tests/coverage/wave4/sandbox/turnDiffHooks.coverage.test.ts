@@ -95,6 +95,23 @@ test('classifyShell：空命令与只读命令', () => {
   assert.deepEqual(TurnDiffHooks.classifyShell('python -V'), { kind: 'readonly' });
 });
 
+test('classifyShell：脚本解释器与 PowerShell 写动词按 mutate 处理（2026-12-12 CR5）', () => {
+  for (const command of [
+    'powershell -NoProfile -Command "Remove-Item -Recurse -Force dist"',
+    'pwsh -c "Set-Content -Path a.txt -Value x"',
+    'bash ./scripts/build.sh',
+    'sh -c "rm -rf build"',
+    'ruby gen.rb',
+    'perl -i -pe "s/a/b/" a.txt',
+    'cargo build',
+    'make all',
+    'mklink link target',
+    'icacls a.txt /grant Everyone:F',
+  ]) {
+    assert.deepEqual(TurnDiffHooks.classifyShell(command), { kind: 'mutate' }, command);
+  }
+});
+
 test('classifyShell：单目标删除识别（含引号、flag、独立 flag 组合）', () => {
   assert.deepEqual(TurnDiffHooks.classifyShell('del foo.txt'), { kind: 'delete', path: 'foo.txt' });
   assert.deepEqual(TurnDiffHooks.classifyShell('erase "a b.txt"'), {

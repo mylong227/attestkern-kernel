@@ -13,6 +13,7 @@ import type { PolicyRule } from '../../../contracts/ports/runtime/policy/policyR
 import type { Ast } from "./safePolicyEvaluator/ast.ts";
 
 import { Parser } from "./safePolicyEvaluator/parser.ts";
+import { ReDoSScreen } from '../../util/reDoSScreen.ts';
 
 /**
  * @beta
@@ -98,6 +99,10 @@ export class SafePolicyEvaluator implements PolicyPort {
             return !SafePolicyEvaluator.looseEq(left, right);
           case '~': {
             if (typeof left !== 'string' || typeof right !== 'string') return false;
+            // 2026-12-12 CR5：`right` 是模型可写的规则文本（`policy_eval` 恒注册且只读白名单
+            // 自动放行），直接 `new RegExp(right).test(left)` 会把灾难性回溯放在宿主事件循环上
+            // 同步执行——一条 `(a+)+$` 即挂死进程。复用 grep 的同一道 ReDoS 预筛（单一真源）。
+            if (!ReDoSScreen.inspect(right).safe) return false;
             try {
               return new RegExp(right).test(left);
             } catch {

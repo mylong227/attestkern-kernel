@@ -18,3 +18,25 @@ test('ReDoSScreen：常规模式放行（不误伤）', () => {
     assert.equal(ReDoSScreen.inspect(pattern).safe, true, `应放行：${pattern}`);
   }
 });
+test('ReDoS 预筛：非捕获/嵌套分组不得绕过（2026-12-12 CR5）', () => {
+  for (const pattern of ['(?:(a+))+$', '((a+))+', '(?:(a|aa))+', '(?<g>(a+))+', '(a+)+$', '(?:a*)*b', '(a{2,}){3,}', '(a|aa)+', '(\\w+)\\1+']) {
+    assert.equal(ReDoSScreen.inspect(pattern).safe, false, `应拒绝：${pattern}`);
+  }
+});
+
+test('ReDoS 预筛：结构扫描不误伤（字符类/转义/非量词化分组/可选）', () => {
+  for (const pattern of [
+    'function\\s+\\w+',
+    'TODO|FIXME',
+    '^\\s*import\\s',
+    'a+b*c?',
+    '(ab)+',
+    '(\\d{4})-(\\d{2})',
+    '(?<year>\\d{4})-(?<month>\\d{2})',
+    '[+*{(]+',
+    '\\(a+\\)+',
+    'a+(b|c)',
+  ]) {
+    assert.equal(ReDoSScreen.inspect(pattern).safe, true, `应放行：${pattern}`);
+  }
+});

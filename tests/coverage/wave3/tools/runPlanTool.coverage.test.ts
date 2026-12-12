@@ -249,7 +249,26 @@ test('结果回写：done 但 ok:false（截断/验证失败）不得标 complet
   // 整体 ok:false 时渲染文本落在 error（与既有用例同口径）。
   const rendered = result.error ?? result.output ?? '';
   assert.match(rendered, /- \[done\] auto_1 \(7ms\)/u);
-  assert.match(rendered, /⚠️/u, '渲染必须标出未完成，而不是只留 [done]');
+  assert.match(rendered, /⚠️ 达步数上限/u, '未完成必须带本步自己的短标签');
+  assert.doesNotMatch(rendered, /⚠️ ⚠️/u, '标记不得双写');
+  assert.doesNotMatch(rendered, /前序步骤/u, '不得复用给下游注入写的「前序步骤」文案');
+});
+
+test('CR5：指向已完成项的 dependsOn 被剔除（否则依赖不存在 ⇒ 计划永久跑不动）', async () => {
+  reset(workflowResult([{ id: 'b', ok: true, status: 'done', steps: 1, durationMs: 3 }]));
+  const todo = new StubTodo([
+    { content: 'a', status: 'completed', id: 'a' },
+    { content: 'b', status: 'pending', id: 'b', dependsOn: ['a'] },
+  ]);
+  const tool = new RunPlanTool({} as never, todo, new StubEvents(), factory);
+  const result = await tool.handle(call(), context);
+  assert.equal(result.ok, true, result.error);
+  const def = runner.invocations[0]?.def;
+  assert.deepEqual(
+    def?.steps.map((step) => ({ id: step.id, dependsOn: step.dependsOn })),
+    [{ id: 'b', dependsOn: undefined }],
+    '已完成的依赖必须从本次 DAG 中剔除',
+  );
 });
 
 test('整体失败 ⇒ ok:false 且 error 为同一份渲染文本（保留逐步状态）', async () => {

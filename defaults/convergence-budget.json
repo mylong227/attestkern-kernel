@@ -3,8 +3,8 @@
   "updatedAt": "2026-12-12",
   "metrics": {
     "src.lines": {
-      "max": 181979,
-      "note": "理由：2026-12-12 CR4：新增/加厚守卫与判据（TSA 中间证书 CA/pathLen、回执读路径自愈、bundle 形状守卫与未锚定自述拒绝、模型路由未知键、providerPresets 下传、rebase 沙箱 rescope、create 失败 dispose、Windows 异步杀树、read_file 回落装配根、apply_patch 重复段拒绝），新类 ModelRouterValidation（拆上帝类）；旧值不可达"
+      "max": 182391,
+      "note": "理由：2026-12-12 CR5：同一轮再补两处守卫（turn_diff classifyShell 解释器清单、bundle 补丁层读端形状守卫），实现净增 8 行；旧值不可达"
     },
     "src.files": {
       "max": 2698,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 23930,
-      "note": "理由：2026-12-12 CR4：新增/加厚守卫与判据（TSA 中间证书 CA/pathLen、回执读路径自愈、bundle 形状守卫与未锚定自述拒绝、模型路由未知键、providerPresets 下传、rebase 沙箱 rescope、create 失败 dispose、Windows 异步杀树、read_file 回落装配根、apply_patch 重复段拒绝），新类 ModelRouterValidation（拆上帝类）；旧值不可达"
+      "max": 23985,
+      "note": "理由：2026-12-12 CR5：回归修复 + 上轮未覆盖分区落地的守卫（Web 空串回落、FileLock 接管复核、三方合并单行 EOL、ReDoS 结构扫描、路径/密钥独占创建、MCP 错误机检标记与工具墓碑、AG-UI resumeToken 白名单、apply_patch 身份判重、bundle 补丁层读端形状守卫、run_plan 依赖剔除/未完成渲染、workflow skipped 口径、vm thenable 探测）实现与判据净增；旧值不可达"
     }
   }
 }

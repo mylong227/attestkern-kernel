@@ -233,6 +233,30 @@ test('[mcp-stateless] subscriptions/listen：ack → 通知回调 → close 发 
   client.close();
 });
 
+test('[mcp-stateless] CR5：错误响应带 CODE_JSONRPC_ERROR、超时带 CODE_TIMEOUT（网关据此不杀进程）', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });
+  const pendingError = client.listTools();
+  transport.emit({
+    jsonrpc: '2.0',
+    id: transport.lastRequest()?.id ?? 1,
+    error: { code: -32603, message: 'tool failed' },
+  });
+  await assert.rejects(pendingError, (error: unknown) => {
+    assert.equal((error as { readonly mcpCode?: unknown }).mcpCode, McpProtocol.CODE_JSONRPC_ERROR);
+    assert.equal((error as { readonly jsonRpcCode?: unknown }).jsonRpcCode, -32603);
+    return true;
+  });
+
+  const slow = new McpStatelessClient({ transport: new FakeMcpTransport(), timeoutMs: 5 });
+  await assert.rejects(slow.listTools(), (error: unknown) => {
+    assert.equal((error as { readonly code?: unknown }).code, McpProtocol.CODE_TIMEOUT);
+    return true;
+  });
+  client.close();
+  slow.close();
+});
+
 test('[mcp-stateless] 关闭后拒绝新请求，并失败在途请求', async () => {
   const transport = new FakeMcpTransport();
   const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });

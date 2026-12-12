@@ -6,7 +6,7 @@
  *  1. CDP `Fetch` 拦截：命中 egress 的请求 `failRequest(BlockedByClient)`，放行的 `continueRequest`；
  *  2. Playwright `route`：拒绝用 `abort('blockedbyclient')`，放行用 `continue()`；
  *  3. 协议面：`data:`/`blob:`/`about:` 放行（不产生出站），`file:` 拒绝；
- *  4. fail-closed：判定抛错 ⇒ 拒绝；判定结果按 URL 缓存（同一 URL 只判一次）；
+ *  4. fail-closed：判定抛错 ⇒ 拒绝；拒绝判定按 URL 缓存、允许判定每次重判（DNS rebinding）；
  *  5. `Fetch` 域不可用 ⇒ 返回 false（导航层守卫仍在，不假装已拦截）。
  */
 import assert from 'node:assert/strict';
@@ -140,16 +140,41 @@ test('fail-closed：判定抛错 ⇒ 拒绝（DNS 故障不能变成放行）', 
   assert.match(reason ?? '', /判定异常|fail-closed/u);
 });
 
-test('判定缓存：同一 URL 只判一次（页面重复子资源不做重复 DNS）', async () => {
-  let calls = 0;
-  const stub = {
+test('判定缓存：拒绝只判一次；允许每次重判（DNS rebinding 防线，2026-12-12 CR5）', async () => {
+  let allowCalls = 0;
+  const permissive = {
     denyReasonForRequest: async (): Promise<string | undefined> => {
-      calls += 1;
+      allowCalls += 1;
       return undefined;
     },
   } as unknown as BrowserNavigationGuard;
-  const guard = new BrowserRequestGuard(stub);
-  assert.equal(await guard.verdictOf(PUBLIC_URL), undefined);
-  assert.equal(await guard.verdictOf(PUBLIC_URL), undefined);
-  assert.equal(calls, 1);
+  const allowing = new BrowserRequestGuard(permissive);
+  assert.equal(await allowing.verdictOf(PUBLIC_URL), undefined);
+  assert.equal(await allowing.verdictOf(PUBLIC_URL), undefined);
+  assert.equal(allowCalls, 2, '允许判定不得缓存：域名可在两次请求之间改解析');
+
+  let denyCalls = 0;
+  const denying = {
+    denyReasonForRequest: async (): Promise<string | undefined> => {
+      denyCalls += 1;
+      return 'egress 拒绝：内网地址';
+    },
+  } as unknown as BrowserNavigationGuard;
+  const blocked = new BrowserRequestGuard(denying);
+  assert.match((await blocked.verdictOf(METADATA_URL)) ?? '', /egress 拒绝/u);
+  assert.match((await blocked.verdictOf(METADATA_URL)) ?? '', /egress 拒绝/u);
+  assert.equal(denyCalls, 1, '拒绝可缓存（重复子资源不做重复 DNS）');
+});
+
+test('DNS rebinding：同一 URL 先解析公网后改内网 ⇒ 第二次必须重判并拒绝', async () => {
+  let resolved = 0;
+  const rebinding = {
+    denyReasonForRequest: async (): Promise<string | undefined> => {
+      resolved += 1;
+      return resolved === 1 ? undefined : 'egress 拒绝：解析到内网地址';
+    },
+  } as unknown as BrowserNavigationGuard;
+  const guard = new BrowserRequestGuard(rebinding);
+  assert.equal(await guard.verdictOf('http://rebind.example/x'), undefined);
+  assert.match((await guard.verdictOf('http://rebind.example/x')) ?? '', /内网/u);
 });

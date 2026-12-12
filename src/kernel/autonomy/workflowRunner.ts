@@ -414,7 +414,9 @@ export class WorkflowRunner {
       statuses.set(record.id, record.status);
       results.push({
         id: record.id,
-        ok: record.status === 'done',
+        // 2026-12-12 CR5：与 `WorkflowStepStatuses` 同一口径——设计内跳过（`skipped`）算成功。
+        // 旧实现只认 `done`，与 `countsAsSuccess` 及 `WorkflowStepResult.ok` 的注释相反。
+        ok: WorkflowStepStatuses.countsAsSuccess(record.status),
         status: record.status,
         error: record.error,
         steps: 0,

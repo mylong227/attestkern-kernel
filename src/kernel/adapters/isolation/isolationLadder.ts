@@ -239,19 +239,41 @@ export class IsolationLadder implements IsolationPort {
         };
       }
       // Promise（含跨 realm thenable）不是可交付结果：它把执行推迟到 vm timeout 之外。
-      if (
-        value !== null &&
-        (typeof value === 'object' || typeof value === 'function') &&
-        typeof (value as { then?: unknown }).then === 'function'
-      ) {
-        return {
-          ok: false,
-          denied: {
-            code: 'payload-unsupported',
-            level: 'vm',
-            reason: `vm 载荷返回了 Promise/thenable：异步执行不受 vm timeout 保护，必须返回同步值`,
-          },
-        };
+      //
+      // 2026-12-12 CR5：`typeof value.then` 这个属性读取会**同步执行 vm 内对象上的 getter**，
+      // 而此时 `runInContext` 的 timeout 已结束（`microtaskMode` 只覆盖 evaluate 期间）——
+      // 载荷 `(() => ({ get then(){ for(;;){} } }))()` 一条即可永久冻结宿主。探测必须在
+      // vm 内、带 timeout 地做；顺带在 vm 内挂一个空 rejection handler，避免 `eval("import(…)")`
+      // 造出的 rejected Promise 变成宿主级 unhandledRejection（Node 默认会终止进程）。
+      if (value !== null && (typeof value === 'object' || typeof value === 'function')) {
+        sandbox['__probe__'] = value;
+        let thenable = true;
+        try {
+          thenable = new Script(
+            `(() => {
+               const v = __probe__;
+               if (typeof v.then !== 'function') return false;
+               try { v.then(undefined, () => {}); } catch {}
+               return true;
+             })()`,
+            { filename: 'isolation-thenable-probe' },
+          ).runInContext(context, { timeout: request.timeoutMs ?? this.timeoutMs }) as boolean;
+        } catch {
+          // 探测超时/抛错：按不可交付拒绝（fail-closed）。
+          thenable = true;
+        } finally {
+          delete sandbox['__probe__'];
+        }
+        if (thenable) {
+          return {
+            ok: false,
+            denied: {
+              code: 'payload-unsupported',
+              level: 'vm',
+              reason: `vm 载荷返回了 Promise/thenable：异步执行不受 vm timeout 保护，必须返回同步值`,
+            },
+          };
+        }
       }
       return { ok: true, value: value as T, level: 'vm' };
     } catch (err) {

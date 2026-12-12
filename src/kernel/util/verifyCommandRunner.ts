@@ -29,6 +29,8 @@ export class VerifyCommandRunner {
   public static readonly DEFAULT_TIMEOUT_MS = 120_000;
   /** 缺省输出上限（字节）：验证只需要失败摘要，不需要全量日志。 */
   public static readonly DEFAULT_MAX_OUTPUT_BYTES = 64 * 1024;
+  /** 杀树等待上界（毫秒）：taskkill 自身挂住时不把「超时返回」变成永不返回。 */
+  public static readonly TERMINATE_GRACE_MS = 5_000;
 
   /**
    * 在受控预算内执行一条命令。
@@ -69,6 +71,11 @@ export class VerifyCommandRunner {
         return;
       }
       let settled = false;
+      // 2026-12-12 CR5：定时器一触发就置位。杀树改成异步 `await` 后，被杀的 `cmd.exe` 会先发
+      // `close`（winner-takes-all 的 `finish` 会被它抢先），若不看这个标记，超时会被归因成
+      // 「普通非零退出」——下游据此让模型去追一个不存在的测试失败。
+      let deadlineFired = false;
+      const timeoutMessage = (): string => `验证命令超时（${String(budget)}ms）`;
       // 用容器持有定时器：`finish` 与超时回调互相引用，容器让「先定义后赋值」不必用可重赋值的 let。
       const deadline: { handle?: ReturnType<typeof setTimeout> } = {};
       const finish = (exitCode: number | null, timedOut: boolean, error?: string): void => {
@@ -94,15 +101,17 @@ export class VerifyCommandRunner {
         // 2026-12-12 CR4：杀树必须**等它完成**再报 timedOut。Windows 分支此前用同步
         // `spawnSync('taskkill')`（本运行时硬拦 ⇒ EBUSY）并静默退化为 `child.kill()` 单进程语义，
         // 而 `shell:true` 的直接子进程只是 cmd.exe，npm/node 树仍在写工作区，返回值却说已终止。
+        deadlineFired = true;
         void VerifyCommandRunner.terminate(child).finally(() => {
-          finish(null, true, `验证命令超时（${String(budget)}ms）`);
+          finish(null, true, timeoutMessage());
         });
       }, budget);
       child.on('error', (error: Error) => {
-        finish(null, false, error.message);
+        finish(null, deadlineFired, deadlineFired ? timeoutMessage() : error.message);
       });
       child.on('close', (code: number | null) => {
-        finish(code, false);
+        // 超时窗口内被杀进程先发 close：保留「超时」归因（exitCode 如实给出）。
+        finish(code, deadlineFired, deadlineFired ? timeoutMessage() : undefined);
       });
     });
   }
@@ -155,10 +164,15 @@ export class VerifyCommandRunner {
     }
     if (process.platform === 'win32') {
       try {
-        await AsyncChildProcess.spawnSyncAsync('taskkill', ['/pid', String(pid), '/T', '/F'], {
-          stdio: 'ignore',
-          maxBufferBytes: 64 * 1024,
-        });
+        // 2026-12-12 CR5：等 taskkill 退出，但**有上界**——taskkill 自身可能挂住，
+        // 不能让它把「超时返回」变成永不返回（调用方是长任务评测的判定腿）。
+        await Promise.race([
+          AsyncChildProcess.spawnSyncAsync('taskkill', ['/pid', String(pid), '/T', '/F'], {
+            stdio: 'ignore',
+            maxBufferBytes: 64 * 1024,
+          }),
+          VerifyCommandRunner.terminateGraceOf(),
+        ]);
       } catch {
         /* taskkill 不可用时退化为只杀直接子进程 */
       }
@@ -178,6 +192,17 @@ export class VerifyCommandRunner {
         /* 已经退出 */
       }
     }
+  }
+
+  /**
+   * 杀树等待的上界（毫秒）：到点即认为「尽力而为已完成」，不再等 taskkill。
+   * @returns 到点 resolve 的 Promise（定时器 unref，不阻止进程退出）。
+   */
+  private static terminateGraceOf(): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, VerifyCommandRunner.TERMINATE_GRACE_MS);
+      timer.unref?.();
+    });
   }
 
   /**

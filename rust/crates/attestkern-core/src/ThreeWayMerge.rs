@@ -263,7 +263,7 @@ fn character_merge(base: &str, ours: &str, theirs: &str) -> Option<String> {
     Some(out.into_iter().collect())
 }
 
-/// 行尾风格判定（TS `eolOf` 镜像：只认整份统一）。
+/// 行尾风格判定（TS `eolOf` 镜像：只认整份统一；一个换行都没有 ⇒ `none`）。
 fn eol_of(text: &str) -> &'static str {
     let bytes = text.as_bytes();
     let mut crlf = 0usize;
@@ -280,7 +280,9 @@ fn eol_of(text: &str) -> &'static str {
             i += 1;
         }
     }
-    if bare_lf == 0 {
+    if crlf == 0 && bare_lf == 0 {
+        "none"
+    } else if bare_lf == 0 {
         "crlf"
     } else if crlf == 0 {
         "lf"
@@ -326,7 +328,9 @@ pub(crate) fn run(params: &Value) -> Result<Value, String> {
     let base_eol = eol_of(base);
     let mut ours_text = ours.to_string();
     let mut theirs_text = theirs.to_string();
-    if base_eol != "mixed" {
+    // 2026-12-12 CR5：只有 base 真有统一行尾时才归一；`none`（单行无换行）没有风格可继承，
+    // 否则 LF 风格的一侧会被误改写成 CRLF（干净合并静默写坏内容）。与 TS 同源。
+    if base_eol == "crlf" || base_eol == "lf" {
         let flip = if base_eol == "crlf" { "lf" } else { "crlf" };
         if eol_of(&ours_text) == flip {
             ours_text = with_eol(&ours_text, base_eol);

@@ -321,7 +321,14 @@ export class McpStatelessClient implements McpClientPort {
         { resolve, reject },
         {
           ms: this.options.timeoutMs ?? 10_000,
-          onTimeout: (handlers) => handlers.reject?.(new Error(`MCP v2 请求超时: ${String(method)}`)),
+          // 2026-12-12 CR5：超时是「工具慢」，不是连接死亡。裸 Error 没有机读标记，
+          // 网关会把它当传输失败、杀子进程并重连（连带拒掉同连接全部在途调用）。
+          onTimeout: (handlers) =>
+            handlers.reject?.(
+              Object.assign(new Error(`MCP v2 请求超时: ${String(method)}`), {
+                code: McpProtocol.CODE_TIMEOUT,
+              }),
+            ),
         },
       );
       this.options.transport.send({
@@ -332,7 +339,15 @@ export class McpStatelessClient implements McpClientPort {
       } satisfies RpcMessage);
     });
     if (response.error !== undefined) {
-      throw new AttestError(ErrorCode.NETWORK_ERROR, `MCP v2 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
+      // 2026-12-12 CR5：JSON-RPC 应用层错误同样不是传输死亡——带上机读标记，网关据此只失败
+      // 本次调用（`CODE_JSONRPC_ERROR`），不摘登记、不杀进程。
+      throw Object.assign(
+        new AttestError(
+          ErrorCode.NETWORK_ERROR,
+          `MCP v2 错误 ${String(response.error.code)}: ${String(response.error.message)}`,
+        ),
+        { mcpCode: McpProtocol.CODE_JSONRPC_ERROR, jsonRpcCode: response.error.code },
+      );
     }
     return response.result;
   }

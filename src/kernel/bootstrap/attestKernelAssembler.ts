@@ -75,16 +75,10 @@ export class AttestKernelAssembler {
         ? ModelShortcutResolver.resolve(rawModel, input.providerPresets)
         : (rawModel ?? AttestKernelAssembler.defaultModel());
     // review-r20 P3：modelRouter 覆盖显式 model 的可行动告警放**这里**——只有本层知道
-    // model 是显式传入（rawModel !== undefined）还是下面 defaultModel() 兜底填充的；
-    // 放 configBuilder 会与「使用 MockModel」缺省 warn 双响（误响）。
+    // model 是显式传入（rawModel !== undefined）还是下面 defaultModel() 兜底填充的。
+    // 2026-12-12 CR5（回归）：文案改正——`ConfigFactory` 已消费 modelRouter，实际是它**覆盖**显式 model。
     if (rawModel !== undefined && configPart.modelRouter !== undefined) {
-      // 本版本尚未把 modelRouter 接入装配（ConfigFactory 不消费它）——如实告警，
-      // 不再用「overrides_model」声称一件实际没发生的事。
-      log.warn('attestKernelAssembler.modelRouter_not_applied', {
-        strategy: configPart.modelRouter.strategy,
-        entries: configPart.modelRouter.entries.length,
-        note: '当前装配使用显式 model；modelRouter 尚未接线，需在 ConfigFactory 消费后才会生效',
-      });
+      AttestKernelAssembler.warnRouterOverridesModel(configPart.modelRouter);
     }
 
     // ---- 回执链（先建：事件观察者要挂它） ----
@@ -141,14 +135,17 @@ export class AttestKernelAssembler {
       runtimeTelemetry: telemetry,
     });
     const runtime = await Runtime.createRuntime(config);
-    const agent = new Agent(runtime);
 
     // 2026-12-12 CR4：runtime 建好之后的任何一步失败都必须 dispose 它。此前失败路径只回收
     // 自己那一步（插件/工作台/MCP），`runtime.dispose` 从未被调用：`networkEgress=blocked|proxy`
     // 时出口代理会永久占住端口，`guard` 模式下 `globalThis.fetch` 的守卫留在进程里，
     // 宿主**同一进程重试 create** 会直接报 CONFIG_ERROR「已有 guard 运行时」——启动失败从可恢复
     // 变成永久。dispose 自身失败不遮蔽原始错误（保留第一现场）。
+    // 2026-12-12 CR5（回归）：`new Agent(runtime)` 也在 try 内——Agent 构造会解析 interjection
+    // 词表（非法配置抛 INVALID_ARGUMENT）并在 try 之外时让同一个「永久化」失败形态重现。
+    let agent: Agent;
     try {
+      agent = new Agent(runtime);
 
     // ---- 插件装载（enabled ⇒ 启动即装载；逐件告警不断链） ----
     if (config.pluginStack !== undefined) {
@@ -245,6 +242,22 @@ export class AttestKernelAssembler {
       release: { mcp, workbench, pluginStack: input.pluginStack },
     });
     return { workbench, mcp, mcpServe };
+  }
+
+  /**
+   * 告警「modelRouter 覆盖显式 model」（装配期事实，放本层避免与缺省 MockModel 告警双响）。
+   * @param router 路由配置。
+   * @returns 无返回值。
+   */
+  private static warnRouterOverridesModel(router: {
+    readonly strategy: string;
+    readonly entries: readonly unknown[];
+  }): void {
+    log.warn('attestKernelAssembler.modelRouter_overrides_model', {
+      strategy: router.strategy,
+      entries: router.entries.length,
+      note: 'modelRouter 已接入装配：显式 model 被路由覆盖（按策略在 entries 间选择）',
+    });
   }
 
   /**

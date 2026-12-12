@@ -53,7 +53,7 @@ class FakeChild extends EventEmitter {
 
 const spawnMock = vi.mocked(spawn);
 
-/** taskkill 的异步桩：起即关闭（`AsyncChildProcess` 收 stdout/stderr 为 null，stdin 置 null）。 */
+/** taskkill 的异步桩：可配置延迟关闭（`AsyncChildProcess` 收 stdout/stderr 为 null，stdin 置 null）。 */
 class FakeTaskkill extends EventEmitter {
   public readonly pid = 1_000_001;
   public readonly stdout = null;
@@ -62,12 +62,16 @@ class FakeTaskkill extends EventEmitter {
 
   public constructor() {
     super();
-    setImmediate(() => this.emit('close', 0));
+    const delay = taskkillDelayMs;
+    if (delay <= 0) setImmediate(() => this.emit('close', 0));
+    else setTimeout(() => this.emit('close', 0), delay);
   }
 }
 
 /** 让 `spawn('taskkill', …)` 抛错（模拟 taskkill 不可用）。 */
 let taskkillThrows = false;
+/** taskkill 桩的关闭延迟（毫秒；0 = 下一 tick）。 */
+let taskkillDelayMs = 0;
 
 const useChild = (child: FakeChild): FakeChild => {
   spawnMock.mockImplementation((file: string) => {
@@ -225,6 +229,25 @@ test('run：超时且 pid 缺失 ⇒ 只对直接子进程 kill；kill 失败也
   useChild(fragile);
   const second = await VerifyCommandRunner.run('slow-cmd', 'C:/ws', 5, 1_024);
   assert.equal(second.timedOut, true);
+});
+
+test('CR5：超时窗口内被杀子进程先 close ⇒ 仍归因 timedOut（不得退化成普通非零退出）', async () => {
+  await withPlatform('win32', async () => {
+    taskkillThrows = false;
+    taskkillDelayMs = 40;
+    try {
+      const child = useChild(new FakeChild({ pid: 999 }));
+      const pending = VerifyCommandRunner.run('slow', 'C:/ws', 5, 1_024);
+      // 定时器 5ms 触发后 taskkill 还在跑，被杀的 cmd.exe 先发 close。
+      setTimeout(() => child.emit('close', 1), 10);
+      const outcome = await pending;
+      assert.equal(outcome.timedOut, true, '超时归因不得被子进程 close 抢先抹掉');
+      assert.match(outcome.error ?? '', /超时（5ms）/u);
+      assert.equal(outcome.ok, false);
+    } finally {
+      taskkillDelayMs = 0;
+    }
+  });
 });
 
 test('terminate：Win32 用异步 taskkill /T /F（不再依赖被硬拦的同步 spawnSync），两处失败都不抛', async () => {
