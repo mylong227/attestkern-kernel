@@ -45,7 +45,6 @@
 | `src/kernel/eval/longTaskCatalog/longTaskSessionUsage.ts` | **内部保留（评测计量）** | token/费用计量投影，评测脚本经 dist 消费 |
 | `src/kernel/eval/longTaskCatalog/longTaskTranscripts.ts` | **内部保留（评测转录）** | 转录归一，评测脚本经 dist 消费 |
 | `src/kernel/eval/longTaskCatalog/longTaskTaskSummary.ts` | **内部保留（评测摘要）** | 任务摘要投影，评测脚本经 dist 消费 |
-| `src/kernel/bootstrap/receiptPersistence/receiptAppender.ts` | **内部保留（回执落盘实现）** | 由 `receiptPersistence` 组合根按需装配；默认入口只暴露句柄 |
 | `src/contracts/ports/security/capflow/capFlowRule.ts` | **端口契约（细分类型）** | CapFlow 规则类型，经 `capflow` 端口按需引用 |
 
 其余零入边都是公开入口本身（`src/index.ts`、`src/embed.ts`、`src/tools.ts` 等）——

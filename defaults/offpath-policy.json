@@ -1674,10 +1674,7 @@
       "file": "src/kernel/transport/wsConnection/wsServer.ts",
       "reason": "WebSocket 服务端实现：由宿主按需装配，默认入口不导出"
     },
-    {
-      "file": "src/kernel/bootstrap/receiptPersistence/receiptAppender.ts",
-      "reason": "回执落盘实现：由 receiptPersistence 组合根按需装配"
-    },
+
     {
       "file": "src/contracts/ports/security/capflow/capFlowRule.ts",
       "reason": "CapFlow 规则类型：经 capflow 端口按需引用"

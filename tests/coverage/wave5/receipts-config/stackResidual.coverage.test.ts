@@ -1,7 +1,6 @@
 /**
  * 覆盖补测（同目录其余 unc>5 文件 · 第一批）：
- *  - `src/kernel/bootstrap/receiptPersistence/receiptAppender.ts`
- *  - `src/kernel/config/capabilityMetadataToolPort.ts`
+ * *  - `src/kernel/config/capabilityMetadataToolPort.ts`
  *  - `src/kernel/transport/wsConnection/wsServer.ts`
  *  - `src/kernel/config/skillStackAssembler.ts` / `memoryStackAssembler.ts` / `corePortsAssembler.ts`
  *
@@ -9,14 +8,13 @@
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import type { IncomingMessage, Server } from 'node:http';
 import { afterAll, test } from 'vitest';
 
-import { ReceiptAppender } from '../../../../src/kernel/bootstrap/receiptPersistence/receiptAppender.ts';
 import { CapabilityMetadataToolPort } from '../../../../src/kernel/config/capabilityMetadataToolPort.ts';
 import { CapabilityMetadataTool } from '../../../../src/kernel/adapters/tool/capability/capabilityMetadataTool.ts';
 import { WsServer } from '../../../../src/kernel/transport/wsConnection/wsServer.ts';
@@ -28,7 +26,6 @@ import { ConfigError } from '../../../../src/kernel/config/configError.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { MockModel } from '../../../../src/kernel/adapters/model/mockModel.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
-import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
@@ -50,34 +47,6 @@ afterAll(() => {
   for (const dir of dirs) {
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }
-});
-
-/** 一条最小回执（追加器只负责序列化落盘）。 */
-const receiptOf = (id: string): ActionReceipt =>
-  ({ payload: { receiptId: id }, signature: null, anchors: [] }) as unknown as ActionReceipt;
-
-test('ReceiptAppender：串行落盘、目录按需创建、flush 等队列', async () => {
-  const dir = workspace();
-  const path = join(dir, 'nested', 'receipts.jsonl');
-  const appender = new ReceiptAppender(path);
-  await Promise.all([appender.append(receiptOf('a')), appender.append(receiptOf('b'))]);
-  await appender.flush();
-  const lines = readFileSync(path, 'utf8').split(/\r?\n/u).filter((line) => line !== '');
-  assert.deepEqual(
-    lines.map((line) => (JSON.parse(line) as { payload: { receiptId: string } }).payload.receiptId),
-    ['a', 'b'],
-  );
-});
-
-test('ReceiptAppender：单次写失败只 reject 该次，但 flush 如实上报首个失败', async () => {
-  const dir = workspace();
-  const blocker = join(dir, 'blocker');
-  writeFileSync(blocker, 'not-a-directory', 'utf8');
-  const appender = new ReceiptAppender(join(blocker, 'receipts.jsonl'));
-  await assert.rejects(appender.append(receiptOf('a')));
-  await assert.rejects(appender.append(receiptOf('b')), '队列前移后第二次仍尝试写');
-  // R4/p08-5：写盘失败后 flush 必须 reject（旧实现吞掉第一个失败、flush 恒 resolve = 假成功）。
-  await assert.rejects(appender.flush(), /not-a-directory|ENOTDIR|EEXIST|EISDIR|ENOENT/u);
 });
 
 /** 造一个带固定元数据的资产协议切片替身。 */
