@@ -209,3 +209,11 @@ test('RuntimeLimits：未知配置段/键由 validateConfig 机读拒绝', () =>
 
 
 
+
+test('FileReadLimit：字符设备/FIFO 拒绝整读（目录仍交给 readFile 抛 EISDIR）', async () => {
+  const dir = makeTempDir();
+  // 目录不在这里拒绝：保持 write_file「读不到 ≠ 新建」的既有 EISDIR 口径。
+  await assert.doesNotReject(() => FileReadLimit.assertWithin(dir));
+  const device = process.platform === 'win32' ? '\\\\.\\NUL' : '/dev/null';
+  await assert.rejects(() => FileReadLimit.assertWithin(device), /不是常规文件/u);
+});

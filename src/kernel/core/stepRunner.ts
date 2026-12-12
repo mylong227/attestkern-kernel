@@ -260,7 +260,10 @@ export class StepRunner {
 
   public async finalize(): Promise<string | undefined> {
     try {
-      const base = await this.contextBuilder.buildMessages();
+      // 兜底请求同样带着 tools schema 发出：压缩判据必须把这份固定开销算进去，
+      // 否则消息已贴近阈值、再叠加数万 token 的 schema 会直接越过真实窗口（400）。
+      const tools = this.lastRequestTools ?? [];
+      const base = await this.contextBuilder.buildMessages({ tools });
       const messages: ModelMessage[] = [
         ...base,
         {
@@ -274,7 +277,6 @@ export class StepRunner {
       // M88 前缀缓存：tools 沿用本步主请求的同一数组（同字节 ⇒ provider 可复用
       // tools+system+全部历史的缓存前缀；`tools: []` 会让整个会话按全价重算）。
       // 交接指令已明示「不要再调用工具」；模型仍试图调工具时按原口径（无工具）回退一次。
-      const tools = this.lastRequestTools ?? [];
       // 兜底摘要同样是发给模型的请求，但它**不是本步的主请求**：把它的哈希写进同名
       // `requestHash` 会让消费方无法区分「本步请求」与「兜底摘要请求」（R10 review P1）。
       // 因此这里不留 `requestHash`；`requestHash` 的语义固定为「本步首个主请求」。

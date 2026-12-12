@@ -142,14 +142,28 @@ export class ToolScheduler {
         })(),
       );
     }
-    // allSettled 而非 all：一个取消不应留下未处理的 worker 拒绝；全部排空后再抛第一个取消。
+    // allSettled 而非 all：一个取消不应留下未处理的 worker 拒绝；全部排空后再抛。
+    // 并行批内**多个调用可能同时挂起审批**（两个并行安全工具都等到超时）：只抛第一个
+    // 会让其余挂起项的 resumeToken 永久丢失，宿主再也无法批准它们。先把全部挂起项收齐，
+    // 合并成一个带 pendingRequests 列表的挂起异常；取消优先于挂起（回合已在停止）。
     const settled = await Promise.allSettled(workers);
+    const suspensions: ApprovalSuspendedError[] = [];
     for (const entry of settled) {
-      if (entry.status === 'rejected') {
-        // safeExecute 已把非取消异常转成 failed ToolResult，worker 拒绝只可能来自取消；
-        // 两种情形都如实上抛同一个 reason，无需再分支。
+      if (entry.status !== 'rejected') continue;
+      if (!ApprovalSuspendedError.is(entry.reason)) {
         throw entry.reason;
       }
+      suspensions.push(entry.reason as ApprovalSuspendedError);
+    }
+    if (suspensions.length === 1) {
+      throw suspensions[0] as ApprovalSuspendedError;
+    }
+    if (suspensions.length > 1) {
+      const [first, ...rest] = suspensions as [ApprovalSuspendedError, ...ApprovalSuspendedError[]];
+      throw new ApprovalSuspendedError(
+        first.pendingRequest,
+        [...first.pendingRequests.slice(1), ...rest.flatMap((error) => error.pendingRequests)],
+      );
     }
   }
 

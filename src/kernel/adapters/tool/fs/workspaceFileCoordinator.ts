@@ -427,6 +427,14 @@ export class WorkspaceFileCoordinator {
     // 2026-11-07 审计 P1-27：先 stat 判上限，再读内容——旧实现先整文件读入内存才检查，
     // 「限长读」在超大文件上仍是 OOM 面。
     const info = await stat(absolutePath);
+    // 目录交给 readFile 按原语义抛 EISDIR；FIFO/设备/套接字的 size 可能为 0，
+    // 体积检查放行后 readFile 会在 libuv 线程池里**无限阻塞**，必须在这里拒绝。
+    if (!info.isFile() && !info.isDirectory()) {
+      throw new LockError(
+        'unavailable',
+        `不是常规文件: ${String(WorkspaceFilePath.displayOf(this.root, absolutePath))}；拒绝整文件读入`,
+      );
+    }
     if (info.size > maxBytes) {
       throw new LockError(
         'unavailable',

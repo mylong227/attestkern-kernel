@@ -34,6 +34,7 @@
 import { createHash } from 'node:crypto';
 import type { PathRecord } from "./fileContentLedger/pathRecord.ts";
 import { SessionBaselineStore } from './sessionBaselineStore.ts';
+import { WorkspaceFilePath } from './workspaceFilePath.ts';
 
 /** 最多追踪多少个路径（有界内存；超出淘汰最旧插入项）。 */
 const MAX_TRACKED_PATHS = 8_192;
@@ -297,9 +298,8 @@ export class FileContentLedger {
    * @returns 平台归一后的记账键（Windows 转小写；其它平台原样）。
    */
   private static keyOf(absolutePath: string): string {
-    // 平台分支：Windows 大小写不敏感 → 归一为小写。单平台覆盖率只能覆盖一侧，按平台口径忽略。
-    /* v8 ignore next 1 */
-    return process.platform === 'win32' ? absolutePath.toLowerCase() : absolutePath;
+    // 与锁键/补丁目标判重同一口径（大小写不敏感平台统一折叠），杜绝第二份平台判断。
+    return WorkspaceFilePath.foldCase(absolutePath);
   }
 
   /**

@@ -10,6 +10,8 @@ import { test } from 'vitest';
 
 import { ToolScheduler } from '../../../../src/kernel/core/loop/toolScheduler.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { ApprovalSuspendedError } from '../../../../src/kernel/core/approvalSuspendedError.ts';
+import { PendingRequestFactory } from '../../../../src/kernel/core/pendingRequestFactory.ts';
 import { EffectExecutor } from '../../../../src/kernel/core/effects/effectExecutor.ts';
 import { EffectDeniedError } from '../../../../src/kernel/core/effects/effectExecutor.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
@@ -124,4 +126,31 @@ test('EffectExecutor：无沙箱拒绝并记录；拒绝抛 EffectDeniedError；
   );
   assert.equal(writeValue, 'written');
   assert.deepEqual(ordered, ['file_write:a.ts', 'file_write:b.ts']);
+});
+
+test('ToolScheduler：并行批内多个审批同时挂起 ⇒ 合并全部 pendingRequests', async () => {
+  const scheduler = new ToolScheduler({ maxParallel: 2, parallelCapable: () => true });
+  const calls = [callOf('1', 'read_a'), callOf('2', 'read_b')];
+  await assert.rejects(
+    scheduler.run(calls, async (call) => {
+      throw new ApprovalSuspendedError(
+        PendingRequestFactory.approval({
+          requestId: call.id,
+          toolName: call.name,
+          target: call.name,
+          args: {},
+        }),
+      );
+    }),
+    (error: unknown) => {
+      assert.ok(ApprovalSuspendedError.is(error));
+      const suspended = error as ApprovalSuspendedError;
+      assert.equal(suspended.pendingRequests.length, 2, '两个挂起项的 resumeToken 都不得丢失');
+      assert.deepEqual(
+        suspended.pendingRequests.map((pending) => pending.requestId).sort(),
+        ['1', '2'],
+      );
+      return true;
+    },
+  );
 });

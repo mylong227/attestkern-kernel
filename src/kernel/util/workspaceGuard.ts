@@ -1,6 +1,7 @@
 import { PathTraversalError } from './pathTraversalError.ts';
 import { realpathSync, existsSync } from 'node:fs';
 import { resolve, sep, dirname } from 'node:path';
+import { FileErrorCode } from './fileErrorCode.ts';
 
 /** 路径越界 / 符号链接逃逸错误。 */
 
@@ -15,10 +16,20 @@ export class WorkspaceGuard {
   private readonly base: string;
   /** Windows 文件系统大小写不敏感：前缀比较须大小写归一（2026-10-03 修，审计 T4）。 */
   private readonly caseInsensitive: boolean;
+  /** 真实路径解析器（构造注入；缺省 `realpathSync`，测试可注入失败/受控实现）。 */
+  private readonly realpath: (path: string) => string;
 
-  public constructor(workspaceRoot: string) {
+  /**
+   * @param workspaceRoot 工作区根。
+   * @param realpath 真实路径解析器（缺省 `node:fs.realpathSync`）。
+   */
+  public constructor(
+    workspaceRoot: string,
+    realpath: (path: string) => string = realpathSync,
+  ) {
     this.base = resolve(workspaceRoot);
     this.caseInsensitive = process.platform === 'win32';
+    this.realpath = realpath;
   }
 
   /** 相对路径是否落在工作区内（词法 + 真实路径双重判定，拦截 symlink 逃逸）。 */
@@ -52,10 +63,23 @@ export class WorkspaceGuard {
     //    注意：不能用 `realBase === this.base` 判断是否跳过——根本身就是规范化真实路径时，
     //    realpath 会返回与之相等的字符串，必须改用 existsSync 区分「根不存在」。
     const realBase = this.rp(this.base);
-    if (realBase === this.base && !existsSync(this.base)) {
-      return lexical;
+    if (realBase === undefined) {
+      if (!existsSync(this.base)) {
+        // 根不存在（测试夹具 / 尚未初始化）：无真实逃逸面，词法判定已足够。
+        return lexical;
+      }
+      // 根存在却解析不出真实路径（EPERM/EBUSY/EACCES/超长路径）：不能退回纯词法，
+      // 否则 symlink/junction 遏制这一层会**静默消失**（fail-open）。
+      throw new PathTraversalError(
+        `无法解析工作区根的真实路径（fail-closed）：${this.base}`,
+      );
     }
     const realChild = this.realpathExisting(lexical);
+    if (realChild === undefined) {
+      throw new PathTraversalError(
+        `无法确认路径的真实落点（fail-closed）：${String(relativePath)}`,
+      );
+    }
     if (
       realChild !== realBase &&
       !WorkspaceGuard.hasPrefix(realChild, realBase, this.caseInsensitive)
@@ -88,22 +112,29 @@ export class WorkspaceGuard {
     return child.startsWith(prefix);
   }
 
-  /** realpath（libuv 版会展开 symlink / Windows junction）；失败（路径不存在 / 无权限）回退原路径。 */
-  private rp(p: string): string {
+  /** realpath；失败（路径不存在 / 无权限）返回 undefined（由调用方按 fail-closed 决定）。 */
+  private rp(p: string): string | undefined {
     try {
-      return realpathSync(p);
+      return this.realpath(p);
     } catch {
-      return p;
+      return undefined;
     }
   }
 
-  /** 解析已存在路径的 realpath；路径不存在则沿父目录上溯至首个真实存在的祖先。 */
-  private realpathExisting(p: string): string {
+  /**
+   * 解析已存在路径的 realpath；路径不存在则沿父目录上溯至首个真实存在的祖先。
+   *
+   * 只有「可证明不存在」（ENOENT/ENOTDIR）才允许上溯；权限/占用等不可判定错误返回
+   * undefined，让调用方 fail-closed——旧实现在这类错误上静默返回词法路径，等于关掉遏制。
+   */
+  private realpathExisting(p: string): string | undefined {
     try {
-      return realpathSync(p);
-    } catch {
+      return this.realpath(p);
+    } catch (error) {
+      const code = FileErrorCode.of(error);
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') return undefined;
       const parent = dirname(p);
-      if (parent === p) return p;
+      if (parent === p) return undefined;
       return this.realpathExisting(parent);
     }
   }

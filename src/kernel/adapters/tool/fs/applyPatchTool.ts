@@ -18,6 +18,7 @@ import { FileContentLedger } from './fileContentLedger.ts';
 import { PatchApplier } from './patchApplier.ts';
 import type { FilePatch } from './patchApplier.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
+import { WorkspaceFilePath } from './workspaceFilePath.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 
@@ -116,9 +117,9 @@ export class ApplyPatchTool {
     // **同一份**原文试算，段间不累积；随后逐条 `lease.write` 让后段覆盖前段——前半份改动静默
     // 丢失，回报却是 `ok:true` +「变更 N 个文件」。判重按 `resolve` 后的身份（`./a.ts` 与
     // `a.ts` 是同一条路径；Windows 上大小写也不敏感），不能只比补丁文本。
-    const identityOf = (target: string): string => {
-      const resolved = resolve(root, target);
-      return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+const identityOf = (target: string): string => {
+      // 落盘身份归一与锁键/账本同一实现：Windows 与 macOS 默认卷大小写不敏感。
+      return WorkspaceFilePath.keyOf(resolve(root, target));
     };
     const seenIdentities = new Set<string>();
     const duplicated: string[] = [];

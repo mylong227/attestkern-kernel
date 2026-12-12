@@ -99,15 +99,21 @@ export class DangerousCommands {
     const normalized = this.normalize(command);
     // shell 转义形态：cmd 的 ^ 与 POSIX 反斜杠。先还原再匹配（fail-closed：多拦不算错）。
     const deescaped = normalized.replace(/\^(?=.)/gu, '').replace(/\\(?=.)/gu, '');
-    const views = deescaped === normalized ? [normalized] : [normalized, deescaped];
+    // 引号包裹程序名（`"rm" -rf` / `'del' /s /q`）在 cmd 与 bash 里都会正常执行，
+    // 但不剥引号时短语层与命令词层都匹配不到——两个引号字符即可绕过整个黑名单。
+    // 去引号视图只用于**多拦**方向；不改变原命令的其它语义。
+    const unquoted = normalized.replace(/["']/gu, '');
+    const views = [...new Set([normalized, deescaped, unquoted])];
     for (const pattern of [...this.patterns, ...extraPatterns]) {
       if (views.some((view) => view.includes(pattern))) {
         return pattern;
       }
     }
-    const structured = this.matchFlagSets(normalized);
-    if (structured !== null || deescaped === normalized) return structured;
-    return this.matchFlagSets(deescaped);
+    for (const view of [normalized, deescaped, unquoted]) {
+      const structured = this.matchFlagSets(view);
+      if (structured !== null) return structured;
+    }
+    return null;
   }
 
   /**
@@ -138,6 +144,8 @@ export class DangerousCommands {
       const tokens = segment
         .trim()
         .split(/\s+/u)
+        // 引号不参与程序词/旗标判定：`"rm" -rf` 与 `rm -rf` 是同一命令。
+        .map((token) => token.replace(/["']/gu, ''))
         .filter((token) => token !== '');
       const commandIndex = tokens.findIndex((token) =>
         DangerousCommands.isCommandWord(token, rule.command),

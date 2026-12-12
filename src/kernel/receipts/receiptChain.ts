@@ -253,7 +253,18 @@ export class ReceiptChain implements ReceiptChainPort {
    */
   private reconcileWithDisk(): void {
     const path = this.persistPath;
-    if (path === undefined || !existsSync(path)) return;
+    if (path === undefined) return;
+    if (!existsSync(path)) {
+      // 内存已有回执而存档消失（被删除/改名/隔离，或网络盘短暂不可见）⇒ 绝不能当成
+      // 「首次写入」在新建文件里续写 seq=N+1：那样磁盘上只剩一条无法验证的孤链，
+      // 重启后 adoptPath 会因「第 1 条 seq 必须为 1」拒绝启动，审计证据静默断根。
+      if (this.count > 0) {
+        throw new AttestError(ErrorCode.VERIFICATION_FAILED,
+          `回执存档不存在，但内存记账已有 ${String(this.count)} 条：拒绝在丢失历史的文件上续写`,
+        );
+      }
+      return;
+    }
     const stat = statSync(path);
     // 快路径：上一次已对本条数下的整个前缀做过全量衔接复核，且文件字节/时间都没变。
     const signature = new ReceiptPrefixSignature(this.count, stat.size, stat.mtimeMs, stat.ctimeMs);

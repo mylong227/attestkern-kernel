@@ -9,6 +9,7 @@ import { test } from 'vitest';
 
 import { ApprovalTimeout } from '../../src/kernel/core/approvalTimeout.ts';
 import { ToolGate } from '../../src/kernel/core/toolGate.ts';
+import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
 import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
 import type { EscalationPort } from '../../src/contracts/ports/runtime/escalation/escalationPort.ts';
 import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
@@ -42,4 +43,26 @@ test('ToolGate 升级询问：端口不返回 ⇒ 超时按拒绝，不挂起整
   const call: ToolCall = { id: 'c1', name: 'read_file', arguments: { path: 'a.ts' } };
   const result = await gate.gate(call, 's-timeout');
   assert.equal(result?.ok, false);
+});
+
+test('ToolGate 主审批：取消信号打断等待并撤销挂起请求（timeout=0 也能 Stop）', async () => {
+  let discarded = 0;
+  const approvals = {
+    name: 'hang',
+    decide: () => new Promise(() => undefined),
+    discard: () => {
+      discarded += 1;
+    },
+  } as unknown as ApprovalPort;
+  const sandbox = { name: 'allow', check: async () => ({ allowed: true }) } as unknown as SandboxPort;
+  const gate = new ToolGate({ approvals, sandbox, approvalTimeoutMs: 0 });
+  const controller = new AbortController();
+  const pending = gate.gate(
+    { id: 'c-abort', name: 'read_file', arguments: { path: 'a.ts' } },
+    's-abort',
+    controller.signal,
+  );
+  controller.abort('stop');
+  await assert.rejects(pending, (error: unknown) => CancelledError.is(error));
+  assert.equal(discarded, 1, '放弃等待后必须调用 discard（迟到裁决不得写回缓存）');
 });

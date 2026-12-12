@@ -625,9 +625,17 @@ export class GeminiModel implements ModelPort {
     if (usage !== undefined) {
       state.usage = usage;
     }
-    const finishReason =
-      GeminiWire.finishReasonOf(candidate?.finishReason) ??
-      (GeminiModel.blockReasonOf(frame) === undefined ? undefined : 'content_filter');
+    // 与非流式 `responseOf` 同口径：`promptFeedback.blockReason` 是整条提示被安全策略
+    // 拦截，不是「正常的空回答」。旧实现把它折成 finishReason=content_filter 并正常返回，
+    // 上层只会看到一次空步；同一请求切非流式却抛结构化错误——安全事件被静默成空转。
+    const blockReason = GeminiModel.blockReasonOf(frame);
+    if (blockReason !== undefined) {
+      throw new ModelCallError(`Gemini 流式响应被安全策略拦截: ${String(blockReason)}`, {
+        status: 200,
+        retryable: false,
+      });
+    }
+    const finishReason = GeminiWire.finishReasonOf(candidate?.finishReason);
     if (finishReason !== undefined) {
       state.finishReason = finishReason;
     }

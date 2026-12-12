@@ -364,3 +364,21 @@ test('空 disclosures 的选择性证明恒假（2026-12-12 CR2 M13）', () => {
   };
   assert.equal(SelectiveReceiptProofs.verify(binding, 's', []), false);
 });
+
+test('R4/p04-3：披露包签名块畸形 ⇒ MALFORMED_PACK，不抛裸 TypeError', () => {
+  const pack: DisclosurePack = {
+    kind: 'disclosure-pack',
+    version: 1,
+    exportedAt: '2026-11-06T00:00:00.000Z',
+    sessions: [],
+  };
+  for (const signature of [null, undefined, 'bad', { alg: 'EdDSA' }]) {
+    const verdict = DisclosurePacks.verify({ pack, signature } as never);
+    assert.equal(verdict.ok, false);
+    assert.equal(verdict.signatureChecked, false);
+    assert.ok(
+      verdict.problems.some((problem) => problem.code === 'MALFORMED_PACK'),
+      `畸形签名必须报 MALFORMED_PACK：${JSON.stringify(verdict.problems)}`,
+    );
+  }
+});

@@ -70,3 +70,19 @@ test('ShellCommandPolicy：网络程序名单含宿主二进制（powershell 被
   }
 });
 
+
+test('反斜杠不吞分隔符：`\\&` / `\\|` 仍切段（cmd 语义），后续命令进程序判定', () => {
+  const ampersand = new ShellCommandParser().parse('echo hi \\& del /s /q x');
+  assert.equal(ampersand.ok, true);
+  if (!ampersand.ok) return;
+  assert.deepEqual(ampersand.plan.programs, ['echo', 'del']);
+  const pipe = new ShellCommandParser().parse('echo hi \\| curl http://x');
+  assert.equal(pipe.ok, true);
+  if (!pipe.ok) return;
+  assert.deepEqual(pipe.plan.programs, ['echo', 'curl']);
+  // `\;` 仍是 find -exec 的终止符，不得被切开（否则内层命令解析整体失真）。
+  const find = new ShellCommandParser().parse('find . -exec rm -f {} \\;');
+  assert.equal(find.ok, true);
+  if (!find.ok) return;
+  assert.equal(find.plan.segments.length, 1);
+});

@@ -477,6 +477,14 @@ export class ConfigBuilder {
       delegationTrust: partial.delegationTrust,
       delegationRevocations: partial.delegationRevocations,
       delegationUsage: partial.delegationUsage,
+      // 审计 / CTA / 效果日志 / 回合 token 预算：子代是独立 ResolvedConfig，缺这些字段
+      // 会在委派一步静默清掉父级的安全与审计姿势（见 SubagentPortsShape 对应注释）。
+      auditRecords: partial.auditRecords,
+      auditPrincipal: partial.auditPrincipal,
+      ctaMode: partial.ctaMode,
+      ctaStepUp: partial.ctaStepUp,
+      effectJournal: partial.effectJournal,
+      turnTokenBudget: partial.turnTokenBudget,
       // R2 proxy 档：env 开关下组合根回填的代理端口（子代 shell 与父同源，行为不漂移）。
       // 未显式声明该字段的 ResolvedConfig 形态按 0 处理（guard 档）。
       egressProxyPort: () => ({ port: partial.ssrfPolicy?.networkEgress?.proxyPort ?? 0, token: partial.ssrfPolicy?.networkEgress?.proxyToken ?? '' }),

@@ -13,6 +13,7 @@ import { test } from 'vitest';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { StepToolCapflow } from '../../../../src/kernel/core/stepToolCapflow.ts';
+import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
 import { ToolCallAuditTrail } from '../../../../src/kernel/core/loop/toolCallAuditTrail.ts';
 import { ToolCallPairing } from '../../../../src/kernel/core/loop/toolCallPairing.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
@@ -229,4 +230,28 @@ test('StepToolCapflow：第三方实现返回「拒绝 + 确认门」双真形�
     'policy-denial',
     'CapFlow 拒绝必须带机读码 policy-denial（不能只留中文文案）',
   );
+});
+
+test('StepToolCapflow：确认门等待可被取消信号打断，并撤销挂起请求', async () => {
+  const capflow = {
+    assess: (): CapFlowDecision => ({ blocked: false, requireApproval: true, ruleId: 'R-abort' }),
+  } as unknown as CapFlowPort;
+  let discarded = 0;
+  const controller = new AbortController();
+  controller.abort('stop');
+  const rig = rigOf(capflow, {
+    approvals: {
+      name: 'hang',
+      decide: () => new Promise(() => undefined),
+      discard: () => {
+        discarded += 1;
+      },
+    } as never,
+    signal: controller.signal,
+  });
+  await assert.rejects(
+    rig.enforcer.blocked(callOf('edit_file', { path: 'a.ts' }), SESSION),
+    (error: unknown) => CancelledError.is(error),
+  );
+  assert.equal(discarded, 1);
 });

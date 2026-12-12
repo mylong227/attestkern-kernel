@@ -792,3 +792,18 @@ test('validateConfig：全部段都合法时归一化路径放行（以上拒绝
     }),
   );
 });
+
+test('validateMcpServers：重名条目 fail-closed（后一条会顶替前一条的连接与工具）', () => {
+  assertConfigError(
+    () =>
+      ConfigValidation.validateMcpServers(
+        asConfig({
+          mcpServers: [
+            { name: 'fs', command: 'node' },
+            { name: 'fs', url: 'https://x/mcp' },
+          ],
+        }),
+      ),
+    '名称重复',
+  );
+});

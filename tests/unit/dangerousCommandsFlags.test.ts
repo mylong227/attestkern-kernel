@@ -62,3 +62,14 @@ test('结构层命中给出可读短语（便于拒绝理由归因）', () => {
 test('短语表命中优先于结构层（保持既有拒绝理由不变）', () => {
   assert.equal(commands.match('rm -rf /tmp/x'), 'rm -rf');
 });
+
+test('引号包裹程序名/旗标不得绕过黑名单（cmd 与 bash 都会去引号执行）', () => {
+  for (const command of [
+    '"rm" -rf /tmp/x',
+    "'rm' -f -r /tmp/x",
+    '"del" /s /q C:\\Temp',
+    'powershell "-command" "Remove-Item -Recurse x"',
+  ]) {
+    assert.notEqual(commands.match(command), null, `引号形态必须命中：${command}`);
+  }
+});

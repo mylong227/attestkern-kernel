@@ -559,7 +559,11 @@ export class OpenAiCompatibleModel implements ModelPort {
     // 注意：中间块常回传 usage:null，必须用 != null 同时排除 null/undefined。
     // 2026-11-08 审计 P0-3：计数字段经 `TokenCount.of` 收窄，畸形值记 0 而不是把 NaN 传给预算。
     if (json.usage != null) {
-      state.usage = this.usageOf(json.usage);
+      // 只有能解析出完整用量时才覆盖：部分网关会在完整 usage 帧之后再发一帧
+      // 只带 total_tokens 的 usage，`usageOf` 对缺侧返回 undefined——无条件覆盖会把
+      // 已拿到的真实 prompt/completion 抹掉，成本护栏只能按本地估算（系统性偏低）。
+      const next = this.usageOf(json.usage);
+      if (next !== undefined) state.usage = next;
     }
     const delta = json.choices?.[0]?.delta;
     const finishReason = json.choices?.[0]?.finish_reason;

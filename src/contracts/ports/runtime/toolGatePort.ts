@@ -25,9 +25,10 @@ export interface ToolGatePort {
    * 门禁检查：通过返回 undefined，否则返回带具体原因的拒绝结果。
    * @param call 待裁决的工具调用（名称 + 入参）。
    * @param sessionId 发起调用的会话 ID（审批/升级审批需要）。
+   * @param signal 可选取消信号：会话取消必须能打断审批/升级等待（实现可忽略）。
    * @returns 拒绝时为带原因的失败 ToolResult；放行时为 undefined。
    */
-  gate(call: ToolCall, sessionId: string): Promise<ToolResult | undefined>;
+  gate(call: ToolCall, sessionId: string, signal?: AbortSignal): Promise<ToolResult | undefined>;
   /**
    * 可选：注册**按会话**的审批观测器（AAT approval 记录生产者；实现可忽略）。
    *

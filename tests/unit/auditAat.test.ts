@@ -346,3 +346,42 @@ test('CR2 M5：session_end 自述的 session_hash 必须与重算值一致', () 
   assert.ok(verdict.problems.some((problem) => problem.code === 'SESSION_HASH_MISMATCH'));
   assert.notEqual(verdict.sessionHash, 'f'.repeat(64), '不得把记录自述值当结论回吐');
 });
+
+test('AAT 导出：混合会话事件流 fail-closed（不得把别的会话归到首个会话）', () => {
+  const eventOf = (sessionId: string, id: string) => ({
+    id,
+    type: 'session_meta' as const,
+    sessionId,
+    timestamp: AT,
+    payload: { workspace: '/w', model: 'mock' },
+  });
+  assert.throws(
+    () => AatExporter.build([eventOf('s-a', 'e1'), eventOf('s-b', 'e2')] as never, { now: new Date(AT) }),
+    /跨会话/u,
+  );
+});
+
+test('AAT 复核：session_end.record_count 与实际条数不符 ⇒ SESSION_HASH_MISMATCH', () => {
+  const { records } = buildRecords();
+  const lastIndex = records.length - 1;
+  const forged = records.map((record, index) =>
+    index === lastIndex
+      ? { ...record, actionDetail: { ...record.actionDetail, record_count: 999 } }
+      : record,
+  );
+  const verdict = AatExporter.verify(forged);
+  assert.equal(verdict.ok, false);
+  assert.ok(
+    verdict.problems.some((problem) => problem.code === 'SESSION_HASH_MISMATCH' && /record_count/u.test(problem.detail)),
+  );
+});
+
+test('AAT 复核：畸形外部记录（缺 actionDetail / null 项）返回问题码而不是 TypeError', () => {
+  const { records } = buildRecords();
+  const decision = records.find((record) => record.actionType === 'decision');
+  assert.ok(decision !== undefined);
+  const malformed = { ...decision, actionDetail: undefined } as unknown as AatRecord;
+  const verdict = AatExporter.verify([malformed, null as unknown as AatRecord]);
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.some((problem) => problem.code === 'MISSING_FIELD'));
+});

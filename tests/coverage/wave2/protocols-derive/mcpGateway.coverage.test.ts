@@ -383,3 +383,43 @@ describe('McpGateway 桥接与调用', () => {
     }
   });
 });
+
+  test('重建失败：连接失败不得先注销旧工具（工具面保持可用）', async () => {
+    const connector = new FakeConnector();
+    const registry = new FakeRegistry();
+    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    await gateway.connectAll();
+    const before = [...gateway.bridgedTools()];
+    assert.deepEqual(before, ['srv__echo', 'srv__calc']);
+
+    connector.failFor = 'srv';
+    const rebuilt = await gateway.connectAll();
+    assert.match(rebuilt[0]?.error ?? '', /connect failed/u);
+    assert.deepEqual(gateway.bridgedTools(), before, '重建失败必须保留旧工具注册');
+    assert.equal(registry.definitions.size, 2, '注册表不得被清空');
+  });
+
+  test('close 之后到达的连接一律拒绝登记（在飞重连不得复活网关）', async () => {
+    const connector = new FakeConnector();
+    const registry = new FakeRegistry();
+    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    await gateway.connectAll();
+    gateway.close();
+    const after = await gateway.connectAll();
+    assert.match(after[0]?.error ?? '', /网关已关闭/u);
+    assert.deepEqual(gateway.bridgedTools(), []);
+    assert.equal(registry.definitions.size, 0);
+  });
+
+  test('重建成功：新连接替换旧连接并关闭旧句柄（工具面保持成功态）', async () => {
+    const connector = new FakeConnector();
+    const registry = new FakeRegistry();
+    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    await gateway.connectAll();
+    const before = [...gateway.bridgedTools()];
+    const handlesBefore = connector.handles.length;
+    const rebuilt = await gateway.connectAll();
+    assert.match(rebuilt[0]?.error ?? '', /^$/u, '重建成功不得报错');
+    assert.deepEqual(gateway.bridgedTools(), before);
+    assert.equal(connector.handles.length, handlesBefore + 1, '重建建立了一条新连接');
+  });

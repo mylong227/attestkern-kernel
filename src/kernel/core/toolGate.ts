@@ -14,6 +14,7 @@ import type { SkillPreapprovalPort } from '../../contracts/ports/security/skillP
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
+import { StepCancellation } from './loop/stepCancellation.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { PendingRequestFactory } from './pendingRequestFactory.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
@@ -166,12 +167,21 @@ export class ToolGate implements ToolGatePort {
    * @returns 审批裁决（超时为 deny，挂起模式下不返回）。
    * @throws ApprovalSuspendedError 挂起模式且等待超时。
    */
-  private async decideApproval(request: ApprovalRequest): Promise<ApprovalDecision> {
+  private async decideApproval(request: ApprovalRequest, signal?: AbortSignal): Promise<ApprovalDecision> {
     if (AgentResumeGate.takeApproval(request.sessionId, request.callId ?? '')) return 'allow';
-    return ApprovalTimeout.decision(this.approvals.decide(request), { ms: this.approvalTimeoutMs, onTimeout: () => {
+    const pending = ApprovalTimeout.decision(this.approvals.decide(request), { ms: this.approvalTimeoutMs, onTimeout: () => {
       this.approvals.discard?.(request);
       return this.timeoutDecision(request, 'approval');
     } }, 'deny' as const);
+    try {
+      // 会话取消（Stop / 关闭）必须能打断审批等待：`approvalTimeoutMs<=0`（只等人）
+      // 时旧实现会一直等到宿主人工作答，取消令牌置位后回合仍无法收尾。
+      return await StepCancellation.wait(pending, signal);
+    } catch (error) {
+      // 放弃等待后撤销挂起裁决，迟到裁决不得写回缓存（ApprovalPort.discard 契约）。
+      if (signal?.aborted === true) this.approvals.discard?.(request);
+      throw error;
+    }
   }
 
   /** 所有外部裁决共用安全超时与挂起构造。 */
@@ -192,7 +202,7 @@ export class ToolGate implements ToolGatePort {
    * @param sessionId 发起调用的会话 ID（审批/升级审批需要）。
    * @returns 拒绝时为带原因的失败 ToolResult；放行时为 undefined。
    */
-  public async gate(call: ToolCall, sessionId: string): Promise<ToolResult | undefined> {
+  public async gate(call: ToolCall, sessionId: string, signal?: AbortSignal): Promise<ToolResult | undefined> {
     // 监督内核：确定性否决，优先级高于审批/沙箱/计划门禁（ML 层置于确定性否决之下）。
     if (this.supervisor !== undefined) {
       const verdict = this.supervisor.intercept(call.name);
@@ -206,7 +216,7 @@ export class ToolGate implements ToolGatePort {
       // enforce 模式的拒绝路径恒带 reason（`ToolIntentPolicy.evaluate` 唯一 allow:false 分支）。
       return { callId: call.id, ok: false, error: intent.reason! };
     }
-    const denialReason = await this.denialReason(call, sessionId);
+    const denialReason = await this.denialReason(call, sessionId, signal);
     if (denialReason !== undefined) {
       return { callId: call.id, ok: false, error: denialReason };
     }
@@ -234,7 +244,7 @@ export class ToolGate implements ToolGatePort {
    * @param sessionId 发起调用的会话 ID。
    * @returns 拒绝原因文本（含门禁类别）；三道门禁全部放行时为 undefined。
    */
-  private async denialReason(call: ToolCall, sessionId: string): Promise<string | undefined> {
+  private async denialReason(call: ToolCall, sessionId: string, signal?: AbortSignal): Promise<string | undefined> {
     // 角色门禁（F3 RBAC-lite）：**最先判**——角色不允许的工具，连审批都不咨询（判据断言审批零调用）。
     const roleDenial = this.roleDenialReason(call);
     if (roleDenial !== undefined) return roleDenial;
@@ -274,7 +284,7 @@ export class ToolGate implements ToolGatePort {
         approved: true,
         reason: `preapproved-by-skill:${preapproval.skillName}:${preapproval.entry}`,
       });
-      return this.sandboxDenialReason(call, sessionId);
+      return this.sandboxDenialReason(call, sessionId, signal);
     }
     this.notifyApproval({
       phase: 'request',
@@ -290,9 +300,10 @@ export class ToolGate implements ToolGatePort {
       // 多文件补丁必须把**全部**目标展示给审批；只显示首个会让用户以为只改一个文件。
       target,
       // 工具入参随审批上行（2026-11-01）：让审批弹窗能看到「到底要执行什么」，
-      // 此前只有 toolName+target，用户在盲审（前端 args 渲染分支一直是死的）。载荷由桥截断。
+      // 此前只有 toolName + target，用户在盲审（前端 ApprovalModal 的 args 渲染分支一直是死的）。
+      // 载荷由桥截断。
       args: call.arguments,
-    });
+    }, signal);
     this.notifyApproval({
       phase: 'answer',
       sessionId,
@@ -307,7 +318,7 @@ export class ToolGate implements ToolGatePort {
       const policyName = this.approvals.name;
       return `${String(policyName)} 策略拒绝（${String(call.name)}）：当前审批模式不允许该工具（plan mode 仅放行只读白名单；rules 模式按规则裁决；如需放行请切换 approval=auto 或加 --auto-approve）`;
     }
-    return this.sandboxDenialReason(call, sessionId);
+    return this.sandboxDenialReason(call, sessionId, signal);
   }
 
   /**
@@ -320,7 +331,7 @@ export class ToolGate implements ToolGatePort {
    * @param sessionId 会话 id（升级审批需要）。
    * @returns 拒绝原因；全部目标放行时为 undefined。
    */
-  private async sandboxDenialReason(call: ToolCall, sessionId: string): Promise<string | undefined> {
+  private async sandboxDenialReason(call: ToolCall, sessionId: string, signal?: AbortSignal): Promise<string | undefined> {
     // 多文件补丁：每个目标都过沙箱，任何一个拒绝即整条补丁拒绝（不能只检查首个）。
     for (const action of this.sandboxActionsOf(call)) {
       const decision = await this.sandbox.check(action);
@@ -328,7 +339,7 @@ export class ToolGate implements ToolGatePort {
         continue;
       }
       // G3/G4 核心：沙箱拒绝 → 咨询升级审批，escalate 且 elevatedSandbox 放行则放行。
-      if (await this.tryEscalate(call, sessionId, decision, action)) {
+      if (await this.tryEscalate(call, sessionId, decision, action, signal)) {
         continue;
       }
       // `SandboxDecision` 的拒绝分支保证 reason/category 同时存在（判别联合）。
@@ -351,12 +362,14 @@ export class ToolGate implements ToolGatePort {
     sessionId: string,
     decision: Extract<SandboxDecision, { readonly allowed: false }>,
     action: SandboxAction = this.sandboxActionOf(call),
+    signal?: AbortSignal,
   ): Promise<boolean> {
     if (this.escalation === undefined) {
       return false;
     }
-    const verdict = AgentResumeGate.takeApproval(sessionId, call.id, 'escalation') ? 'escalate' : await ApprovalTimeout.decision(
-      this.escalation.decide({
+    const escalation = this.escalation;
+    const pending = () => ApprovalTimeout.decision(
+      escalation.decide({
         sessionId,
         toolName: call.name,
         target: this.targetsOf(call).join(', '),
@@ -365,6 +378,10 @@ export class ToolGate implements ToolGatePort {
       }),
       { ms: this.approvalTimeoutMs, onTimeout: () => this.timeoutDecision({ sessionId, callId: call.id, toolName: call.name, target: action.target, args: call.arguments }, 'escalation') }, 'deny' as const,
     );
+    // 与主审批同一口径：取消必须能打断升级询问（超时=0 时尤其重要）。
+    const verdict = AgentResumeGate.takeApproval(sessionId, call.id, 'escalation')
+      ? 'escalate'
+      : await StepCancellation.wait(pending(), signal);
     if (verdict !== 'escalate') {
       return false;
     }

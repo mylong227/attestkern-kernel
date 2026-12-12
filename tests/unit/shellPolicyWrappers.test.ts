@@ -161,3 +161,11 @@ test('CR P2：ATTESTKERN_SHELL_DENY/ALLOW 可配置生产实例的名单', () =>
     },
   );
 });
+
+test('聚合短旗标：bash -lc 与 bash -c 同权解包（deny 名单不得被 -lc 绕过）', () => {
+  const policy = enforce({ denyPrograms: ['curl'] });
+  assert.notEqual(policy.decide('bash -lc "curl http://evil.example"'), undefined);
+  assert.notEqual(policy.decide('bash -ec "curl http://evil.example"'), undefined);
+  assert.equal(ShellInterpreter.wrapperInnerOf('bash -lc "echo hi"'), 'echo hi');
+  assert.equal(ShellInterpreter.wrapperInnerOf('bash -x "echo hi"'), undefined, '非求值旗标不得解包');
+});

@@ -119,6 +119,14 @@ export class SubagentRuntimeFactory {
       // M106 继承指令信道：委托边显式携带父代 task 原文（子代 CFI 洗白源；根会话恒
       // undefined——顶层 user 是可信主 voices 永不入源）。
       ...(inheritedTask !== undefined ? { capflowInheritedTask: inheritedTask } : {}),
+      // 审计 / CTA / 效果日志 / 回合预算：必须与父级同姿势。旧实现漏透传，子代作为独立
+      // ResolvedConfig 读到的全是 undefined（审计关闭、CTA off、预算脱钩），委派成为降档通道。
+      ...(ports.auditRecords !== undefined ? { auditRecords: ports.auditRecords } : {}),
+      ...(ports.auditPrincipal !== undefined ? { auditPrincipal: ports.auditPrincipal } : {}),
+      ...(ports.ctaMode !== undefined ? { ctaMode: ports.ctaMode } : {}),
+      ...(ports.ctaStepUp !== undefined ? { ctaStepUp: ports.ctaStepUp } : {}),
+      ...(ports.effectJournal !== undefined ? { effectJournal: ports.effectJournal } : {}),
+      ...(ports.turnTokenBudget !== undefined ? { turnTokenBudget: ports.turnTokenBudget } : {}),
     };
     return {
       config,

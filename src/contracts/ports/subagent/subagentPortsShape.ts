@@ -21,6 +21,8 @@ import type { DelegationRevocationPort } from '../runtime/delegation/delegationR
 import type { DelegationUsage } from '../runtime/delegation/delegationUsage.ts';
 import type { AgentIdentityPort } from '../runtime/agentIdentity/agentIdentityPort.ts';
 import type { RolePolicyPort } from '../security/rolePolicy/rolePolicyPort.ts';
+import type { CtaMode } from '../security/contextTaint/ctaMode.ts';
+import type { StepUpPort } from '../security/contextTaint/stepUpPort.ts';
 
 /**
  * @beta
@@ -124,4 +126,22 @@ export interface SubagentPortsShape {
   readonly delegationRevocations?: DelegationRevocationPort | undefined;
   /** 共享委托预算（父 Agent 的计数器；子代复用同一对象）。 */
   readonly delegationUsage?: DelegationUsage | undefined;
+  /**
+   * 审计记录开关（可选）：父级开启时子代必须同样开启，否则委派出去的工具调用
+   * 只有会话事件、没有 decision/AAT 记录（审计链在一步委派处断开）。
+   */
+  readonly auditRecords?: boolean | undefined;
+  /** 审计主体（与 `auditRecords` 成对透传）。 */
+  readonly auditPrincipal?: string | undefined;
+  /**
+   * CTA 生效模式（可选）：子代是独立 runtime，缺省 `undefined` 会在执行层被解析成
+   * `off`——父级 `enforce` 的污点隔离在委派一步被清零（fail-open）。
+   */
+  readonly ctaMode?: CtaMode | undefined;
+  /** CTA step-up 回执端口（enforce 档必需；与父级共享）。 */
+  readonly ctaStepUp?: StepUpPort | undefined;
+  /** 效果日志开关（resume 时区分 completed / retry_safe / unknown）。 */
+  readonly effectJournal?: boolean | undefined;
+  /** 回合 token 预算（与父级同一口径，避免子代预算脱钩）。 */
+  readonly turnTokenBudget?: number | undefined;
 }

@@ -279,9 +279,10 @@ export class StepToolExecutor {
   private async gateWithPairing(
     call: ToolCall,
     sessionId: string,
+    signal?: AbortSignal,
   ): Promise<{ readonly denial?: ToolResult | undefined; readonly decision: 'allow' | 'deny' | 'unavailable' }> {
     try {
-      const denial = await this.gate.gate(call, sessionId);
+      const denial = await this.gate.gate(call, sessionId, signal);
       return denial === undefined
         ? { decision: 'allow' }
         : { denial, decision: 'deny' };
@@ -386,7 +387,7 @@ export class StepToolExecutor {
     // 同一条配对补录路径，守住「每步配对」铁律。
     const requestDigest = this.auditTrail.digestOf(call, context.sessionId);
     this.auditTrail.rememberDigest(call.id, requestDigest);
-    const gated = await this.gateWithPairing(call, context.sessionId);
+    const gated = await this.gateWithPairing(call, context.sessionId, this.deps.signal);
     this.auditTrail.forgetDigest(call.id);
     // M47：取走共形放行证据（无论审计是否开启都取走，避免证据在端口内滞留）。
     const conformal = this.auditTrail.takeConformal(context.sessionId, call.id, call.name);

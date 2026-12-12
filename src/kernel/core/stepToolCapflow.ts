@@ -10,6 +10,8 @@ import { log } from '../util/logger.ts';
 import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
+import { CancelledError } from './loop/cancelledError.ts';
+import { StepCancellation } from './loop/stepCancellation.ts';
 import { ApprovalSuspendPolicy } from './approvalSuspendPolicy.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import { ToolCallPairing } from './loop/toolCallPairing.ts';
@@ -234,25 +236,33 @@ private async confirmCapflow(
         }
       }
       let approved: boolean;
+      const approvalRequest = {
+        sessionId,
+        callId: call.id,
+        toolName: call.name,
+        target,
+        args: call.arguments,
+        source: APPROVAL_SOURCE_CAPFLOW_CONFIRM,
+      };
       try {
-        const verdict = AgentResumeGate.takeApproval(sessionId, call.id) ? 'allow' : await ApprovalTimeout.decision(
-          this.deps.approvals.decide({
-            sessionId,
-            callId: call.id,
-            toolName: call.name,
-            target,
-            args: call.arguments,
-            source: APPROVAL_SOURCE_CAPFLOW_CONFIRM,
-          }),
-          { ms: approvalTimeoutMs, onTimeout: () => {
-            const request = { sessionId, callId: call.id, toolName: call.name, target, args: call.arguments, source: APPROVAL_SOURCE_CAPFLOW_CONFIRM };
-            this.deps.approvals.discard?.(request);
-            if (shouldSuspend) ApprovalTimeout.suspend(request, 'approval');
-            return 'deny' as const;
-          } }, 'deny' as const,
+        const verdict = AgentResumeGate.takeApproval(sessionId, call.id) ? 'allow' : await StepCancellation.wait(
+          ApprovalTimeout.decision(
+            this.deps.approvals.decide(approvalRequest),
+            { ms: approvalTimeoutMs, onTimeout: () => {
+              this.deps.approvals.discard?.(approvalRequest);
+              if (shouldSuspend) ApprovalTimeout.suspend(approvalRequest, 'approval');
+              return 'deny' as const;
+            } }, 'deny' as const,
+          ),
+          // 与门禁审批同口径：Stop 必须能打断确认门等待（只等人 / 5 分钟窗口内都要可取消）。
+          this.deps.signal,
         );
         approved = verdict === 'allow';
       } catch (error) {
+        if (error instanceof CancelledError) {
+          this.deps.approvals.discard?.(approvalRequest);
+          throw error;
+        }
         if (ApprovalSuspendedError.is(error)) {
           this.deps.recorder.toolCall(call.id, call.name, call.arguments);
           throw error;

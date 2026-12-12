@@ -85,8 +85,12 @@ export class ShellCommandParser {
         continue;
       }
       if (ch === '\\' && quote !== "'") {
+        const next = command.charAt(i + 1);
+        // `\&` / `\|`：Windows cmd 不把反斜杠当转义符（`&`/`|` 仍是分隔符）；
+        // POSIX 里 `\&` 是字面量，但按分隔符切只会**多切一段**，命令策略侧宁可多拦。
+        // `\;` 不在此列：`find … -exec … \;` 依赖它作为 exec 终止符。
         state.buffer += ch;
-        escaped = true;
+        if (next !== '&' && next !== '|') escaped = true;
         continue;
       }
       if (quote !== '') {

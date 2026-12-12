@@ -10,15 +10,40 @@ import { relative, resolve } from 'node:path';
 /** 工作区路径工具。 */
 export class WorkspaceFilePath {
   /**
-   * 规范化路径键：Windows 大小写不敏感文件系统上同一文件可能有两种写法。
+   * 默认大小写不敏感的平台。
+   *
+   * Windows 文件系统默认不敏感；macOS 的 APFS/HFS+ 默认卷同样不敏感（`README.md` 与
+   * `Readme.md` 是同一落盘身份）。只按 win32 折叠会让 macOS 上「同一文件的多个补丁段」
+   * 被判成两个目标，后写覆盖前写、静默丢改动。
+   */
+  private static readonly CASE_INSENSITIVE_PLATFORMS: ReadonlySet<string> = new Set([
+    'win32',
+    'darwin',
+  ]);
+
+  /**
+   * 规范化路径键：大小写不敏感文件系统上同一文件可能有两种写法。
    * @param path 绝对或相对路径。
-   * @returns 归一化绝对键（Windows 小写）。
+   * @returns 归一化绝对键（不敏感平台转小写）。
    */
   public static keyOf(path: string): string {
-    const absolute = resolve(path);
-    // 平台分支：Windows 大小写不敏感 → 归一为小写。单平台覆盖率只能覆盖一侧，按平台口径忽略。
+    return WorkspaceFilePath.foldCase(resolve(path));
+  }
+
+  /**
+   * 按平台折叠大小写（不解析路径）。
+   *
+   * 供「键不是路径」的场景复用同一口径（如内容账本对命令文本做大小写归一），
+   * 避免各处再写一份 `process.platform === 'win32'`。
+   * @param text 待折叠文本。
+   * @returns 不敏感平台上的小写文本；其它平台原样。
+   */
+  public static foldCase(text: string): string {
+    // 平台分支：单平台覆盖率只能覆盖一侧，按平台口径忽略。
     /* v8 ignore next 1 */
-    return process.platform === 'win32' ? absolute.toLowerCase() : absolute;
+    return WorkspaceFilePath.CASE_INSENSITIVE_PLATFORMS.has(process.platform)
+      ? text.toLowerCase()
+      : text;
   }
 
   /**

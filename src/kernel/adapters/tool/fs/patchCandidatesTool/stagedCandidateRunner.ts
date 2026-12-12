@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import type { TestCommandRunner } from '../../../../../contracts/ports/runtime/testCommandRunner.ts';
 import type { ToolContext } from '../../../../../contracts/ports/tool/tool/toolContext.ts';
 import { ErrorMessage } from '../../../../util/errorMessage.ts';
+import { TextBom } from '../../../../util/textBom.ts';
 import type { SelfVerifyPolicy } from '../../verify/selfVerifyPolicy.ts';
 import type { Candidate } from './candidate.ts';
 import type { CandidateRun } from "./candidateRun.ts";
@@ -54,7 +55,8 @@ export class StagedCandidateRunner {
     try {
       arena = await StagingWorkspace.create(root);
       await arena.apply(candidate.outputs);
-      const effectiveTimeout = Math.min(timeoutMs, remaining);
+      // 拷贝本身也吃总预算：拷贝完成后按**剩余**预算重算，绝不把负值/超预算透给执行器。
+      const effectiveTimeout = Math.max(1, Math.min(timeoutMs, deadline - Date.now()));
       const outcome = await runner.run(
         command.command,
         arena.path,
@@ -97,7 +99,11 @@ export class StagedCandidateRunner {
    */
   private static async staleTarget(root: string, candidate: Candidate): Promise<string | undefined> {
     for (const [target, original] of candidate.originals) {
-      const current = await readFile(resolve(root, target), 'utf8').catch(() => undefined);
+      // 与 `FileWriteLeaseHandle.read` / `prepareCandidate` 同一口径：读入剥掉 UTF-8 BOM。
+      // 不剥会把「带 BOM 的目标」误判成“计算后被修改”，隔离试跑对这类文件永远拒绝。
+      const current = await readFile(resolve(root, target), 'utf8')
+        .then((text) => TextBom.strip(text))
+        .catch(() => undefined);
       if (current !== original) {
         return `目标 ${target} 在候选计算后被修改，已放弃写入（请重读后重发候选）`;
       }

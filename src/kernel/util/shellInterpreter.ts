@@ -201,13 +201,29 @@ export class ShellInterpreter {
       return ShellInterpreter.launcherInnerOf(tokens);
     }
     const flagIndex = tokens.findIndex(
-      (token, index) => index > 0 && ShellInterpreter.EVAL_FLAGS.has(token.toLowerCase()),
+      (token, index) => index > 0 && ShellInterpreter.isEvalFlag(token),
     );
     if (flagIndex < 0) {
       return undefined;
     }
     const inner = tokens.slice(flagIndex + 1).join(' ').trim();
     return inner === '' ? undefined : inner;
+  }
+
+  /**
+   * 是否「后随一段命令文本」的求值旗标。
+   *
+   * 除整词表外，还要识别**聚合短旗标**：`bash -lc 'curl …'`、`bash -ec …` 是常见写法，
+   * 旧实现按整词匹配 `-c`，聚合形态一个都不命中 ⇒ 内层程序（与网络名单）整层绕过。
+   * @param token 命令段 token。
+   * @returns 是求值旗标时为 true。
+   */
+  private static isEvalFlag(token: string): boolean {
+    const lower = token.toLowerCase();
+    if (ShellInterpreter.EVAL_FLAGS.has(lower)) return true;
+    // 短旗标簇（`-lc` / `-ec` / `-xec`）：含 `c` 即按求值处理；限长避免把
+    // `-client` 之类的长选项误认成命令文本前导。
+    return /^-[a-z]{2,4}$/u.test(lower) && lower.includes('c');
   }
 
   /**

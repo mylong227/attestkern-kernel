@@ -6,7 +6,7 @@
  * 钉住「真实文件不被试跑改动 / 执行器看到候选内容 / 临时树收尾删除」三条。
  */
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -209,6 +209,47 @@ test('StagingWorkspace：node_modules 以链接挂到隔离树，cleanup 删除�
     const path = arena.path;
     await arena.cleanup();
     assert.equal(existsSync(path), false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('staging：带 UTF-8 BOM 的目标不因 BOM 差异被误判为「计算后被修改」', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-pc-stage-'));
+  try {
+    const realFile = join(root, 'calc.ts');
+    await writeFile(realFile, `\uFEFF${BROKEN}`, 'utf8');
+    const runner = new StagingRunner(realFile, [0]);
+    const result = await new PatchCandidatesTool(root, {
+      staging: true,
+      policy: SelfVerifyPolicy.from({ command: 'npm test', timeoutMs: 5_000, maxOutputBytes: 4_096 }),
+      runner,
+    }).handle(callOf('bom', [patchOf(PLUS), patchOf(SWAPPED)]), ctxOf(root));
+
+    assert.equal(result.ok, true, String(result.error ?? ''));
+    assert.equal(runner.cwds.length, 2, '带 BOM 的目标必须能进入隔离试跑');
+    const written = await readFile(realFile, 'utf8');
+    assert.equal(written.startsWith('\uFEFF'), true, '写回必须保留原文件的 BOM 形态');
+    assert.equal(written.slice(1), PLUS);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('StagingWorkspace：dist 复制而非链接，构建写入不会穿透到真实工作区', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-pc-stage-'));
+  try {
+    await mkdir(join(root, 'dist'), { recursive: true });
+    await writeFile(join(root, 'dist', 'marker.txt'), 'original', 'utf8');
+    const arena = await StagingWorkspace.create(root);
+    try {
+      const stagedDist = join(arena.path, 'dist');
+      assert.equal(lstatSync(stagedDist).isSymbolicLink(), false, 'dist 必须是真实目录，不能是链接');
+      await writeFile(join(stagedDist, 'marker.txt'), 'built', 'utf8');
+      assert.equal(await readFile(join(root, 'dist', 'marker.txt'), 'utf8'), 'original');
+    } finally {
+      await arena.cleanup();
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

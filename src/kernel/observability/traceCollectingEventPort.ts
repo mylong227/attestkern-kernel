@@ -14,6 +14,8 @@
  */
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import { log } from '../util/logger.ts';
 import type { TraceExporterPort } from './otlpTraceExporter.ts';
 import type { TraceCollectingOptions } from "./traceCollectingEventPort/traceCollectingOptions.ts";
 import { TraceSpanBuilder } from './traceSpanBuilder.ts';
@@ -55,7 +57,14 @@ export class TraceCollectingEventPort implements EventPort {
       this.currentSession !== null &&
       this.builder.hasPending()
     ) {
-      void this.flush();
+      // 后台冲刷：可观测性不得反噬业务。`flush()` 会把内层端口的失败原样上抛
+      //（回执落盘失败由 ActionReceiptRecorder 记账），裸 `void` 会变成宿主级
+      // unhandledRejection（Node 默认终止进程）——磁盘故障就会杀死 agent。
+      void this.flush().catch((error: unknown) => {
+        log.warn('observability.trace.flush_failed', {
+          error: String(ErrorMessage.of(error)),
+        });
+      });
     }
     this.currentSession = event.sessionId;
     this.builder.consume(event);

@@ -416,10 +416,18 @@ test('GeminiModel.stream：文本/思考/工具合并/用量/结束原因/提示
       JSON.stringify({ promptFeedback: { blockReason: 'SAFETY' } }),
     ]),
   );
-  const blocked = await modelOf().stream(requestOf([{ role: 'user', content: 'hi' }]), {
-    onText: () => undefined,
-  });
-  assert.equal(blocked.finishReason, 'content_filter');
+  await assert.rejects(
+    () =>
+      modelOf().stream(requestOf([{ role: 'user', content: 'hi' }]), {
+        onText: () => undefined,
+      }),
+    (error: unknown) =>
+      error instanceof ModelCallError &&
+      error.status === 200 &&
+      error.retryable === false &&
+      /安全策略拦截/u.test(error.message),
+    '流式安全拦截必须与非流式同口径抛结构化错误（不得伪装成空回答）',
+  );
 
   stubFetch(() => sseResponse([JSON.stringify({ candidates: [{}] }), '[DONE]']));
   const empty = await modelOf().stream(requestOf([{ role: 'user', content: 'hi' }]), {

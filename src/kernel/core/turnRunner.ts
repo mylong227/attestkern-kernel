@@ -314,7 +314,7 @@ export class TurnRunner {
     // 落 turn_interrupted 事件（登记全部挂起项与 token），truncated/aborted 均为 false
     //（挂起不是「没做完」，是等待外部裁决的控制流暂停）。读后即清（D7）。
     if (suspended() !== undefined) {
-      const outcome = await this.closeSuspended(context.sessionId, steps, claim.verificationState, takeSuspension()!.pendingRequest);
+      const outcome = await this.closeSuspended(context.sessionId, steps, claim.verificationState, takeSuspension()!.pendingRequests);
       await this.captureWorkflow(workflow.task, workflow.start, outcome);
       return outcome;
     }
@@ -646,16 +646,16 @@ export class TurnRunner {
    * @param sessionId 会话 id。
    * @param steps 已用步数。
    * @param verificationState 本回合验证状态。
-   * @param pending 挂起项（读后即清后的快照）。
+   * @param pending 挂起项列表（读后即清后的快照；并行批内可能有多项）。
    * @returns interrupted 回合结果。
    */
   private async closeSuspended(
     sessionId: string,
     steps: number,
     verificationState: VerificationState | undefined,
-    pending: PendingRequest,
+    pending: readonly PendingRequest[],
   ): Promise<TurnOutcome> {
-    this.recorder.turnInterrupted([pending], 'approval-suspended');
+    this.recorder.turnInterrupted(pending, 'approval-suspended');
     return this.closer.close({
       sessionId,
       steps,
@@ -665,7 +665,7 @@ export class TurnRunner {
       finalText: undefined,
       verificationState,
       interrupted: true,
-      pendingRequests: [pending],
+      pendingRequests: pending,
       stopReason: TurnStopReason.approvalSuspended,
     });
   }

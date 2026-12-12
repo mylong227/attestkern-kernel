@@ -3,8 +3,8 @@
   "updatedAt": "2026-12-12",
   "metrics": {
     "src.lines": {
-      "max": 191342,
-      "note": "理由：2026-12-12 R3-U4 文档收口：PatchCandidatesTool 类头补 staging/legacy 两条验证路径说明（+3 行）；旧预算不可达"
+      "max": 191676,
+      "note": "理由：2026-12-13 CR 全仓修复：隔离试跑 BOM/dist/异步拷贝、回执断根/事件 flush、AAT-披露校验、审批取消与多挂起合并、MCP 原子重建、危险命令引号/包装器、模型流式用量与安全拦截、子代理审计/CTA 透传等（+334 行）；旧预算不可达"
     },
     "src.files": {
       "max": 2768,
@@ -55,7 +55,7 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 402,
+      "max": 401,
       "note": "理由：2026-12-12 R3-U4 收口：patch_candidates 生产路径改为隔离拷贝试跑（新增 StagingWorkspace/StagedCandidateRunner 与判据，+263 行/2 文件/2 导出类）；防御性 IO 分支新增 8 条 v8 ignore；旧预算不可达"
     },
     "docs.bytes": {

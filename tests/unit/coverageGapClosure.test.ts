@@ -183,3 +183,21 @@ test('WorkspaceGuard：根目录本身/不存在根/大小写归一的前缀判�
     rmSync(root, { recursive: true, force: true });
   }
 });
+test('WorkspaceGuard：realpath 不可判定错误 ⇒ fail-closed（不得静默退回词法判定）', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-guard-eperm-'));
+  try {
+    const denied = (): never => {
+      const error = new Error('EPERM: operation not permitted') as Error & { code?: string };
+      error.code = 'EPERM';
+      throw error;
+    };
+    const guard = new WorkspaceGuard(root, denied);
+    assert.throws(() => guard.resolveSafe('a.txt'), /fail-closed|真实路径|真实落点/u);
+    assert.equal(guard.isInside('a.txt'), false);
+    // 根不存在时仍按词法判定（不因 realpath 失败误拒尚未初始化的根）。
+    const missing = new WorkspaceGuard(join(root, 'missing-root'), denied);
+    assert.equal(missing.isInside(join(root, 'missing-root', 'x.txt')), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

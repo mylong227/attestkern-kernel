@@ -7,10 +7,11 @@
  * 网络一律用注入的 `fetchImpl` 桩，绝不发真实请求；env 一律注入，不碰 `process.env`。
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import type { EventPort } from '../../../src/contracts/ports/runtime/eventPort.ts';
 import type { SessionEvent } from '../../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import { log } from '../../../src/kernel/util/logger.ts';
 import { CacheHitRateCollector } from '../../../src/kernel/observability/cacheHitRateCollector.ts';
 import { MetricsCollectingEventPort } from '../../../src/kernel/observability/metricsCollectingEventPort.ts';
 import { NoopTraceExporter } from '../../../src/kernel/observability/otlpTraceExporter.ts';
@@ -314,7 +315,37 @@ test('TraceCollectingEventPort.flush：无 span 时不调用导出器，但仍 f
   await trace.flush();
   assert.equal(exported, 0);
   assert.equal(flushed, 0);
-  assert.equal(inner.flushed, 1, '装饰器不得吞掉内层事件端口的 flush');
+assert.equal(inner.flushed, 1, '装饰器不得吞掉内层事件端口的 flush');
+});
+
+test('TraceCollectingEventPort：后台冲刷失败只告警，不得变成未处理拒绝', async () => {
+  const warnings: string[] = [];
+  const spy = vi.spyOn(log, 'warn').mockImplementation((message: string) => {
+    warnings.push(message);
+  });
+  try {
+    const inner: EventPort = {
+      name: 'failing',
+      emit: () => undefined,
+      flush: async () => {
+        throw new Error('receipts down');
+      },
+    };
+    const trace = new TraceCollectingEventPort({
+      inner,
+      exporter: { name: 'stub', export: async () => undefined, flush: async () => undefined },
+    });
+    trace.emit(eventOf('tool_call', { callId: 'c1', name: 'shell' }, 's1'));
+    trace.emit(eventOf('tool_result', { callId: 'c1', ok: true }, 's1'));
+    trace.emit(eventOf('session_meta', {}, 's2'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(
+      warnings.includes('observability.trace.flush_failed'),
+      `必须落一条可观测告警，实际：${warnings.join(',')}`,
+    );
+  } finally {
+    spy.mockRestore();
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -400,6 +431,6 @@ test('CacheHitRateCollector：按缓存名聚合命中率，快照按名排序',
 test('CacheHitRateCollector.reset：清空全部计数', () => {
   const collector = new CacheHitRateCollector();
   collector.record('a', true);
-  collector.reset();
+collector.reset();
   assert.deepEqual(collector.snapshot(), {});
 });

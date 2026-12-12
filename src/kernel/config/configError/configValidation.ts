@@ -170,6 +170,9 @@ export class ConfigValidation {
     if (!Array.isArray(servers)) {
       throw new ConfigError(`mcpServers 应为数组`);
     }
+    // 重名会让后一条静默顶替前一条：McpGateway 以 name 为连接键，后者会先 dispose 前者的
+    // 连接并注销其全部工具——配置里复制粘贴一个重名条目，第一台服务器的工具面就消失了。
+    const seenNames = new Map<string, number>();
     for (const [index, server] of servers.entries()) {
       if (typeof server !== 'object' || server === null) {
         throw new ConfigError(`mcpServers[${String(index)}] 需为对象`);
@@ -178,6 +181,14 @@ export class ConfigValidation {
       if (typeof record.name !== 'string') {
         throw new ConfigError(`mcpServers[${String(index)}] 需含字符串 name`);
       }
+      const previous = seenNames.get(record.name);
+      if (previous !== undefined) {
+        throw new ConfigError(
+          `mcpServers 名称重复："${record.name}" 同时出现在下标 ${String(previous)} 与 ${String(index)}；` +
+            `后一条会顶替前一条的连接与工具（fail-closed，请改成唯一名称）`,
+        );
+      }
+      seenNames.set(record.name, index);
       // M117 文件面补全：条目内未知键 fail-closed（顶层有 KNOWN_KEYS 拦截，条目内此前没有）。
       for (const key of Object.keys(record)) {
         if (!ConfigValidation.MCP_SERVER_KEYS.has(key)) {

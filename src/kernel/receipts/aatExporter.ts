@@ -39,7 +39,16 @@ export class AatExporter {
     events: readonly SessionEvent[],
     options: BuildAatOptions = {},
   ): BuildAatResult {
-    const sessionId = events[0]?.sessionId ?? 'unknown-session';
+    const first = events[0];
+    // 事件流必须单会话：旧实现把所有记录统一改写成 `events[0].sessionId`，混合流里
+    // 别的会话的决策/工具结果会被静默归到首个会话名下，且导出后复核器再也区分不出来。
+    if (first !== undefined && events.some((event) => event.sessionId !== first.sessionId)) {
+      throw new AttestError(
+        ErrorCode.VERIFICATION_FAILED,
+        `AAT 导出的事件流跨会话（首条 ${String(first.sessionId)}）：拒绝把多个会话归并成一条审计链`,
+      );
+    }
+    const sessionId = first?.sessionId ?? 'unknown-session';
     const agentId = options.agentId ?? 'urn:agent:attestkern';
     const agentVersion = options.agentVersion ?? API_VERSION;
     const trustLevel: AatTrustLevel = options.trustLevel ?? 'L0';

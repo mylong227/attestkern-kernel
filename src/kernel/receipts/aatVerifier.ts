@@ -64,7 +64,7 @@ export class AatVerifier {
     let priorTimestamp = Number.NEGATIVE_INFINITY;
     for (let index = 0; index < records.length; index += 1) {
       const record = records[index];
-      if (record === undefined) {
+      if (record === undefined || record === null) {
         problems.push({ code: 'MISSING_FIELD', detail: `record at index ${String(index)} is missing` });
         continue;
       }
@@ -172,7 +172,22 @@ export class AatVerifier {
     // 2026-12-12 CR2 M5：`session_hash` 是**记录自述**，必须与「链尾之前的记录」重算值比对；
     // 旧实现直接回吐自述值——改写 `session_end` 一行即可伪造结论（链尾之后无记录覆盖它）。
     const last = records.at(-1);
-    const detail = last?.actionDetail['session_hash'];
+    const lastDetail = AatVerifier.recordOf(last?.actionDetail);
+    const detail = lastDetail['session_hash'];
+    if (last !== undefined && last !== null && lastDetail['event'] === 'session_end') {
+      // `record_count` 是最后一条记录的自述字段，链上没有任何后继记录覆盖它——
+      // 不核对就能改大/改小而不破坏 session_hash（自述审计计数可伪造）。
+      const declaredCount = lastDetail['record_count'];
+      // `record_count` 不是历史 AAT 的必填字段：只有自述了才核对（缺失不判红，保持兼容）。
+      // 自述值必须与实际条数一致——非数字同样按「不符」处理（不可伪造的审计计数）。
+      if (declaredCount !== undefined && declaredCount !== records.length - 1) {
+        problems.push({
+          code: 'SESSION_HASH_MISMATCH',
+          recordId: last.recordId,
+          detail: `session_end.record_count=${String(declaredCount)} 与实际记录数 ${String(records.length - 1)} 不符`,
+        });
+      }
+    }
     if (typeof detail === 'string') {
       const expected = AatHashing.hashOfRecords(records.slice(0, -1));
       if (detail !== expected) {
@@ -247,7 +262,7 @@ export class AatVerifier {
     record: AatRecord,
     seen: Set<string>,
   ): AatProblem | undefined {
-    const authorizationId = record.actionDetail['authorization_id'];
+    const authorizationId = AatVerifier.recordOf(record.actionDetail)['authorization_id'];
     if (typeof authorizationId !== 'string' || authorizationId === '') return undefined;
     if (seen.has(authorizationId)) {
       return {
@@ -258,6 +273,20 @@ export class AatVerifier {
     }
     seen.add(authorizationId);
     return undefined;
+  }
+
+  /**
+   * 把外部 JSON 的 actionDetail 收敛为对象（缺字段/非对象返回空对象）。
+   *
+   * 复核器直接吃不可信输入：旧实现对 `actionDetail['…']` 裸解引用，畸形 AAT
+   * 会抛 TypeError 而不是给出机读问题码。
+   * @param value 原始 actionDetail。
+   * @returns 记录对象。
+   */
+  private static recordOf(value: unknown): Readonly<Record<string, unknown>> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
   }
 
   /**

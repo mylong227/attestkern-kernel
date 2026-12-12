@@ -75,3 +75,27 @@ test('回执链：存档被截断时 export fail-closed（不导出残缺审计�
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('回执链：存档被删除时拒绝续写（不得在丢失历史的文件上重建孤链）', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-receipt-missing-'));
+  const path = join(root, 'receipts.jsonl');
+  try {
+    const chain = new ReceiptChain({ issuerId: 'missing', persistPath: path });
+    await chain.append({
+      sessionId: 's1',
+      action: { kind: 'tool_call', toolName: 'nop', argsDigest: 'd-0', ok: true },
+    });
+    await rm(path, { force: true });
+    await assert.rejects(
+      () =>
+        chain.append({
+          sessionId: 's1',
+          action: { kind: 'tool_call', toolName: 'nop', argsDigest: 'd-1', ok: true },
+        }),
+      /存档不存在/u,
+    );
+    assert.equal(chain.length(), 1, '拒绝续写不得推进内存链');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

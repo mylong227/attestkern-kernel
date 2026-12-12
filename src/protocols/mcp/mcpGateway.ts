@@ -51,6 +51,8 @@ export class McpGateway {
   private readonly connector: McpConnectorPort;
   /** 工具清单完整性固定（防 tool poisoning / 会话内 rug-pull）。 */
   private readonly integrity = new McpToolIntegrity();
+  /** 网关是否已关闭（关闭后在飞的重连不得再登记连接/工具）。 */
+  private closed = false;
 
   public constructor(private readonly options: McpGatewayOptions) {
     // 选项优先，其次 env；为空串/未设置则回落为「全部允许」。
@@ -106,8 +108,33 @@ export class McpGateway {
    * @returns 已握手的客户端。
    */
   private async open(server: McpServerConfig): Promise<McpClientPort> {
-    this.dispose(server.name);
+    // 先建新连接、列清单、过完整性闸，全部成功后才替换登记与工具；旧实现先 dispose
+    // 再 connect：任何一步失败都会把旧工具永久注销（模型侧像「从没配过」），
+    // listTools/完整性失败还会留下一个已登记但工具从未注册的活子进程。
+    const previous = this.connections.get(server.name);
     const connection = await this.connector.connect(server, this.options.timeoutMs);
+    if (this.closed) {
+      try {
+        connection.close();
+      } catch {
+        // 关闭失败不改变「网关已关闭」的结论。
+      }
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `MCP 网关已关闭，拒绝登记新连接: ${String(server.name)}`);
+    }
+    let descriptors: readonly McpToolDescriptor[];
+    try {
+      descriptors = await connection.client.listTools();
+      this.assertToolIntegrity(server.name, descriptors);
+      this.replaceTools(server, descriptors);
+    } catch (error) {
+      // 失败分支必须回收刚建立的连接：既不留子进程，也不替换旧工具/旧登记。
+      try {
+        connection.close();
+      } catch {
+        // 关闭失败只影响资源回收，不掩盖原始错误。
+      }
+      throw error;
+    }
     this.connections.set(server.name, connection);
     this.clients.set(server.name, connection.client);
     // 身份校验：旧连接迟到的 exit 回调不得删掉刚建立的新连接。
@@ -119,9 +146,13 @@ export class McpGateway {
     connection.client.onToolsChanged?.(() => {
       void this.refresh(server);
     });
-    const descriptors = await connection.client.listTools();
-    this.assertToolIntegrity(server.name, descriptors);
-    this.replaceTools(server, descriptors);
+    if (previous !== undefined && previous !== connection) {
+      try {
+        previous.close();
+      } catch {
+        // 旧连接关闭失败不阻断新连接（其 exit 回调已被身份校验隔离）。
+      }
+    }
     return connection.client;
   }
 
@@ -143,28 +174,6 @@ export class McpGateway {
         ', ',
       ))}）；拒绝替换工具注册。确认可信后可重启进程或设 ATTESTKERN_MCP_ALLOW_TOOL_CHANGES=1`,
     );
-  }
-
-  /**
-   * 关闭并清理一台服务器的旧连接（重建前调用）。
-   * @param name 服务器名。
-   * @returns 无返回值。
-   */
-  private dispose(name: string): void {
-    const previous = this.connections.get(name);
-    if (previous === undefined) {
-      return;
-    }
-    // 先摘登记再 close：close 会触发子进程 exit，exit 回调的身份校验必须看到「已不是当前连接」，
-    // 否则一次**主动重建**会被记成 `mcp.server.exit`（噪声，且会多删一次新连接的状态）。
-    this.connections.delete(name);
-    this.clients.delete(name);
-    try {
-      previous.close();
-    } catch {
-      // 旧连接关闭失败不阻断重建。
-    }
-    this.unregisterServer(name);
   }
 
   /**
@@ -446,6 +455,7 @@ export class McpGateway {
    * @returns 无返回值。
    */
   public close(): void {
+    this.closed = true;
     for (const connection of this.connections.values()) {
       try {
         connection.close();

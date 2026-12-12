@@ -361,3 +361,18 @@ test('Anthropic：流式没有任何文本增量时省略 output.text（与 Open
     },
   );
 });
+
+test('OpenAI 流：完整 usage 之后的残缺 usage 帧不得抹掉已得用量', async () => {
+  await withFetch(async () => sseResponse([
+    'data: ' + JSON.stringify({ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } }),
+    'data: ' + JSON.stringify({ choices: [], usage: { total_tokens: 99 } }),
+    'data: [DONE]',
+  ]), async () => {
+    const model = new OpenAiCompatibleModel({ baseUrl: 'http://model.test', apiKey: '[REDACTED]', model: 'test' });
+    const output = await model.stream(request([{ role: 'user', content: 'hello' }]), { onText: () => undefined });
+    assert.equal(output.usage?.promptTokens, 10, '残缺帧不得把 promptTokens 抹成 undefined');
+    assert.equal(output.usage?.completionTokens, 2);
+    assert.equal(output.usage?.totalTokens, 12);
+  });
+});

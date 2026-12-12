@@ -40,6 +40,14 @@ export class DisclosurePacks {
     return DisclosurePacks.packShape(value);
   }
 
+  /** 签名信封形状（`version` 可选；缺 `alg`/`kid`/`value` 一律视为不可核）。 */
+  private static readonly signatureShape = Shape.objectOf({
+    alg: Shape.literal('EdDSA', 'ES256'),
+    kid: Shape.isString,
+    value: Shape.isString,
+    version: Shape.optional(Shape.literal(1, 2)),
+  });
+
   /**
    * 构建选择性披露包。
    * @param options runs/全局回执链/时间。
@@ -194,14 +202,20 @@ export class DisclosurePacks {
     DisclosurePacks.verifyReceiptPrefix(pack, options.trustStore, problems);
     let signatureChecked = false;
     if ('signature' in signed) {
-      const verdict = EnvelopeSignature.verify(pack, signed.signature, options.trustStore);
-      if (!verdict.ok) {
-        problems.push({ code: verdict.code, detail: `披露包${String(verdict.detail)}` });
+      // 外部 JSON 的签名块不可信：`signature: null` 直接传给 EnvelopeSignature.verify
+      // 会在读 `signature.alg` 时抛裸 TypeError，CLI 复核器整条栈崩溃而不是给问题码。
+      if (!DisclosurePacks.signatureShape(signed.signature)) {
+        problems.push({ code: 'MALFORMED_PACK', detail: '披露包签名块形状非法（缺 alg/kid/value）' });
       } else {
-        // 只在「签名存在且验签通过」时才如实标记 checked（2026-11-13 二轮审查：
-        // 无签名包是 m18 文档化的结构复核模式，ok 语义不变，但必须诚实标注
-        // 「本包未做包级签名验证」，不得静默零标记）。
-        signatureChecked = true;
+        const verdict = EnvelopeSignature.verify(pack, signed.signature, options.trustStore);
+        if (!verdict.ok) {
+          problems.push({ code: verdict.code, detail: `披露包${String(verdict.detail)}` });
+        } else {
+          // 只在「签名存在且验签通过」时才如实标记 checked（2026-11-13 二轮审查：
+          // 无签名包是 m18 文档化的结构复核模式，ok 语义不变，但必须诚实标注
+          // 「本包未做包级签名验证」，不得静默零标记）。
+          signatureChecked = true;
+        }
       }
     }
     return { ok: problems.length === 0, problems, signatureChecked };

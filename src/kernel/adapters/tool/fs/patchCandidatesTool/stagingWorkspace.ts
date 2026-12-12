@@ -1,5 +1,5 @@
-import { cpSync, existsSync, symlinkSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync, symlinkSync } from 'node:fs';
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { ErrorMessage } from '../../../../util/errorMessage.ts';
@@ -15,8 +15,12 @@ import { WorkspaceGuard } from '../../../../util/workspaceGuard.ts';
  *
  * ## 边界
  *
- * - 拷贝排除 `.git` / `node_modules` / `dist` 等运行时目录；`node_modules` 与 `dist` 若存在
- *   则以目录链接（Windows junction / POSIX symlink）挂回，保证依赖与构建产物可解析；
+ * - 拷贝排除 `.git` / `node_modules` / `dist` 等运行时目录；`node_modules` 以目录链接
+ *   （Windows junction / POSIX symlink）挂回，避免每个候选复制数百 MB 依赖；`dist` 则**复制**
+ *   而不是链接——测试命令常包含 `npm run build`，链接会让构建产物写回真实工作区，破坏
+ *   「试验期间一个字节都不改」的承诺；
+ * - `node_modules` 仍是链接：安装依赖或工具缓存的测试会穿透到真实目录。这是体积与隔离的
+ *   显式取舍，依赖安装类测试应关闭 staging 或改用独立工作区；
  * - 不复制 `.git`：依赖 git 元数据的测试应在调用方显式关闭 staging（或改用真实试跑模式）；
  * - 拷贝的是**调用时快照**：候选计算后目标被外部改动的，仍由 `staleTarget` 在创建拷贝前拒绝。
  */
@@ -54,12 +58,14 @@ export class StagingWorkspace {
   public static async create(root: string): Promise<StagingWorkspace> {
     const path = await mkdtemp(join(tmpdir(), 'attestkern-pc-stage-'));
     try {
-      cpSync(root, path, {
+      // 异步拷贝：同步 `cpSync` 会在事件循环上整树复制（工作区可达数百 MB），
+      // 阻塞同进程的并行工具调用、审批与取消信号。
+      await cp(root, path, {
         recursive: true,
         filter: (source: string) => !StagingWorkspace.EXCLUDED_DIRS.has(basename(source)),
       });
+      await StagingWorkspace.copyIfPresent(root, path, 'dist');
       StagingWorkspace.linkIfPresent(root, path, 'node_modules');
-      StagingWorkspace.linkIfPresent(root, path, 'dist');
       return new StagingWorkspace(path);
     /* v8 ignore start */
     } catch (error) {
@@ -102,11 +108,25 @@ export class StagingWorkspace {
   }
 
   /**
-   * 把真实工作区里的依赖/构建目录以链接方式挂到隔离树。
+   * 把真实工作区里的构建产物复制到隔离树（**不链接**：构建写入必须留在隔离树内）。
    *
    * @param root 真实工作区根。
    * @param staging 隔离工作区根。
-   * @param name 目录名（`node_modules` / `dist`）。
+   * @param name 目录名（`dist`）。
+   * @returns 无返回值。
+   */
+  private static async copyIfPresent(root: string, staging: string, name: string): Promise<void> {
+    const source = join(root, name);
+    if (!existsSync(source)) return;
+    await cp(source, join(staging, name), { recursive: true });
+  }
+
+  /**
+   * 把真实工作区里的依赖目录以链接方式挂到隔离树。
+   *
+   * @param root 真实工作区根。
+   * @param staging 隔离工作区根。
+   * @param name 目录名（`node_modules`）。
    * @returns 无返回值。
    */
   private static linkIfPresent(root: string, staging: string, name: string): void {

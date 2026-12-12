@@ -285,3 +285,27 @@ test('SubagentRuntimeFactory：内存存储无 location ⇒ 原样复用且不�
   assert.equal(runtime.config.attachmentSpiller, undefined);
   assert.equal(runtime.dispose, undefined, '宿主注入的存储不代关 ⇒ 无 dispose 钩子');
 });
+
+test('SubagentRuntimeFactory：审计 / CTA / 效果日志 / 回合预算随父级透传（委派不得降档）', () => {
+  const root = rootOf();
+  const factory = new SubagentRuntimeFactory();
+  const ports = {
+    ...factoryPortsOf(root, new MemoryStorage()),
+    auditRecords: true,
+    auditPrincipal: 'user:alice',
+    ctaMode: 'enforce' as const,
+    effectJournal: true,
+    turnTokenBudget: 12_345,
+  };
+  const runtime = factory.build(
+    ports,
+    { name: 't', list: () => [], execute: async () => ({ ok: true }) } as unknown as ToolPort,
+    new SilentEventPort(),
+    2,
+  );
+  assert.equal(runtime.config.auditRecords, true);
+  assert.equal(runtime.config.auditPrincipal, 'user:alice');
+  assert.equal(runtime.config.ctaMode, 'enforce');
+  assert.equal(runtime.config.effectJournal, true);
+  assert.equal(runtime.config.turnTokenBudget, 12_345);
+});
