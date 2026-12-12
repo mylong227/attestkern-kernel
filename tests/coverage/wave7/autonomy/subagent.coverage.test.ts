@@ -229,7 +229,7 @@ test('SubagentRuntimeFactory：JSONL 存储重定位到子根 .attestkern-storag
   assert.equal(runtime.config.workspaceRoot, root);
 });
 
-test('SubagentRuntimeFactory：SQLite 存储重定位到子根 events.db', () => {
+test('SubagentRuntimeFactory：SQLite 存储重定位到子根 events.db，句柄随 dispose 释放（幂等）', async () => {
   const root = rootOf();
   const factory = new SubagentRuntimeFactory();
   const parent = new SqliteStorage(join(root, 'parent.db'));
@@ -241,8 +241,15 @@ test('SubagentRuntimeFactory：SQLite 存储重定位到子根 events.db', () =>
   );
   try {
     assert.match(String(runtime.config.storage.location), /\.attestkern-storage[/\\]events\.db$/u);
+    // 2026-12-12 CR P1-5：自建 SQLite 的句柄由运行时 dispose 关闭（此前无人关，长驻服务漏连接）。
+    await runtime.dispose?.();
+    await runtime.dispose?.();
+    await assert.rejects(
+      runtime.config.storage.listSessions?.() ?? Promise.resolve(),
+      /not open|closed|database/iu,
+      'dispose 之后连接必须已关闭',
+    );
   } finally {
-    (runtime.config.storage as SqliteStorage).close();
     parent.close();
   }
 });
@@ -276,4 +283,5 @@ test('SubagentRuntimeFactory：内存存储无 location ⇒ 原样复用且不�
   );
   assert.equal(runtime.config.storage, memory);
   assert.equal(runtime.config.attachmentSpiller, undefined);
+  assert.equal(runtime.dispose, undefined, '宿主注入的存储不代关 ⇒ 无 dispose 钩子');
 });

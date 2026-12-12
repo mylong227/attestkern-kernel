@@ -6,38 +6,24 @@
  * `resolve`（校验与解析同源：缺省两级全关 = 当前行为显式快照）。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { ContextPolicyConfig } from '../../contracts/ports/config/contextPolicyConfig.ts';
 import type { FileConfig } from './configFile.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import type { FactoryDefaults } from "./contextPolicyConfigValidator/factoryDefaults.ts";
 import type { ResolvedContextPolicy } from "./contextPolicyConfigValidator/resolvedContextPolicy.ts";
-import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
-const FACTORY = (() => {
-  const file = fileURLToPath(new URL('../../../defaults/kernel/context-policy.json', import.meta.url));
-  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
-  /* v8 ignore start */
-  if (!existsSync(file)) {
-    throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/context-policy.json 缺失（安全默认档不允许静默降级）`);
-  }
-  /* v8 ignore stop */
-  const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
-  const ladder = raw.degradeLadder;
-  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
-  /* v8 ignore start */
-  if (
-    ladder === undefined ||
-    typeof ladder.shapersAggressive !== 'boolean' ||
-    typeof ladder.compactionForce !== 'boolean'
-  ) {
-    throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/context-policy.json 形状非法（需要 degradeLadder.shapersAggressive / compactionForce 布尔值）`);
-  }
-  /* v8 ignore stop */
-  return raw as FactoryDefaults;
-})();
+const FACTORY: FactoryDefaults = ConfigSectionGuard.loadDefaults(
+  'kernel/context-policy',
+  Shape.objectOf({
+    degradeLadder: Shape.objectOf({
+      shapersAggressive: Shape.isBoolean,
+      compactionForce: Shape.isBoolean,
+    }),
+  }),
+  '需要 degradeLadder.shapersAggressive / compactionForce 布尔值',
+);
 
 /** 段规格（声明式；嵌套段 `degradeLadder` 由组合子递归，路径 `contextPolicy.degradeLadder.*`）。 */
 const SPEC: SectionSpec = {

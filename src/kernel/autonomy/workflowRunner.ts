@@ -641,7 +641,12 @@ export class WorkflowRunner {
   private async defaultStep(step: WorkflowStep, prompt: string, bridge: SubagentEventBridge, signal: AbortSignal): Promise<AgentResult> {
     const runtime = subagentRuntimeFactory.build(this.ports, this.toolViewOf(step), bridge,
       this.ports.maxSteps, signal, prompt);
-    return new Agent(runtime).runTask(prompt);
+    try {
+      return await new Agent(runtime).runTask(prompt);
+    } finally {
+      // 2026-12-12 CR P1-5：workflow 步骤运行时的自建存储句柄随步骤结束释放。
+      await runtime.dispose?.();
+    }
   }
 
   /**

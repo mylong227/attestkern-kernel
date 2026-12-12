@@ -55,7 +55,8 @@ const GOVERNANCE_TOOLS: readonly string[] = [
 const DEFAULT_ROLES: Readonly<Record<RoleName, RoleSpec>> = {
   viewer: { allow: ['*'], deny: GOVERNANCE_TOOLS, mutating: false },
   editor: { allow: ['*'], deny: GOVERNANCE_TOOLS, mutating: true },
-  admin: { allow: ['*'] },
+  // admin 必须显式声明可写：`mutating` 省略按只读处理（fail-closed，2026-12-12 CR）。
+  admin: { allow: ['*'], mutating: true },
 };
 
 /** RBAC-lite 策略引擎。 */
@@ -135,8 +136,10 @@ export class RbacPolicy implements RolePolicyPort {
       );
     }
     // 未登记效果的工具（MCP/插件/宿主扩展）在只读角色下按写类处理（fail-closed）。
+    // 2026-12-12 CR：判定改为 `mutating !== true`——省略 `mutating` 曾落到「可写」分支，
+    // 自定义只读角色（如 `{allow:['*']}`）会静默拿到 shell/write_file。
     const effectUnknown = !Object.values(TOOL_NAMES).includes(call.name as never);
-    if (spec.mutating === false && (this.mutating.has(call.name) || effectUnknown)) {
+    if (spec.mutating !== true && (this.mutating.has(call.name) || effectUnknown)) {
       return this.refuse(
         'mutating-denied',
         role,
@@ -182,7 +185,7 @@ export class RbacPolicy implements RolePolicyPort {
     const spec = this.roles[role];
     if (spec === undefined) return { allow: [], deny: [] };
     const deny = [...(spec.deny ?? [])];
-    if (spec.mutating === false) deny.push(...[...this.mutating].sort());
+    if (spec.mutating !== true) deny.push(...[...this.mutating].sort());
     return { allow: [...spec.allow], deny: [...new Set(deny)].sort() };
   }
 

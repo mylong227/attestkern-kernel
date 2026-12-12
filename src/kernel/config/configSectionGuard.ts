@@ -1,5 +1,8 @@
 
 import type { SectionFieldType } from "./configSectionGuard/sectionFieldType.ts";
+import type { ShapeCheck } from '../util/shapeGuard/shapeCheck.ts';
+import { builtinDefaults } from '../util/builtinDefaults.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { SectionFieldType } from "./configSectionGuard/sectionFieldType.ts";
 export type { SectionSpec } from "./configSectionGuard/sectionSpec.ts";
 
@@ -10,6 +13,26 @@ export class ConfigSectionGuard {
   // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
   /* v8 ignore next */
   private constructor() {}
+
+  /**
+   * 读取出厂默认值数据文件并做形状守卫（模块加载期调用：缺失/非法即抛，安全默认档不静默降级）。
+   *
+   * 2026-12-12 CR P2-9：四个段校验器此前各写一份「existsSync + readFileSync + JSON.parse +
+   * 形状守卫 + v8 ignore」的 IIFE（第二份即收敛信号）。现在统一走 `builtinDefaults`
+   * （包根定位 + 结果缓存 + 缺失/坏 JSON 的 fail-closed 已由它保证），本方法只追加形状守卫。
+   * @param name `defaults/` 下的相对文件名（不含 `.json`，如 `kernel/context-policy`）。
+   * @param shape 形状守卫（同时充当类型收窄）。
+   * @param shapeHint 形状非法时的修复提示。
+   * @returns 已收窄的默认值对象。
+   * @throws AttestError 文件缺失、JSON 非法或形状不符时（`CONFIG_ERROR`）。
+   */
+  public static loadDefaults<T>(name: string, shape: ShapeCheck<T>, shapeHint: string): T {
+    const raw = builtinDefaults.json(name);
+    if (!shape(raw)) {
+      throw new AttestError(ErrorCode.CONFIG_ERROR, `defaults/${name}.json 形状非法（${shapeHint}）`);
+    }
+    return raw;
+  }
 
   /**
    * 校验一个段：结构（对象）→ 未知 key → 逐字段类型分派（含一层嵌套段递归）。

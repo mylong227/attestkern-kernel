@@ -460,6 +460,8 @@ test('turn-runner-cost-envelope：成本信封超限停止并写事件', async (
     turnCostEnvelope: envelope,
   }).run(contextOf());
   assert.equal(outcome.truncated, true);
+  // 2026-12-12 CR P2-2：成本信封熔断必须归因为 cost_envelope（旧实现记成 token_budget）。
+  assert.equal(outcome.stopReason, 'cost_envelope');
   assert.ok(log.byType('system').length > 0);
 });
 
@@ -524,8 +526,10 @@ test('turn-runner-services：每步写盘/变更追踪/自动检查点/记忆蒸
   const outcome = await runnerOf(runner, recorder, { maxSteps: 20, services }).run(contextOf());
   assert.equal(outcome.steps, 20);
   assert.ok(calls.scheduled >= 20);
-  assert.equal(calls.flushed, 1);
-  assert.equal(calls.disposed, 1);
+  // 2026-12-12 CR P0-1：flush/dispose 归 `AgentSessionRuntime.finish`（在 turn_diff / 记忆事件
+  // 之后统一收尾），`TurnRunner` 不再自己 flush+dispose——否则尾事件永不落盘。
+  assert.equal(calls.flushed, 0);
+  assert.equal(calls.disposed, 0);
   assert.ok(calls.snapshots >= 1);
   assert.ok(calls.resets >= 1);
   assert.equal(calls.consolidates, 1, '回合末蒸馏一次');

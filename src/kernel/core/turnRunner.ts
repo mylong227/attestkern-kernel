@@ -146,7 +146,6 @@ export class TurnRunner {
     this.extractor = services.extractor;
     this.persister = services.persister;
     this.closer = new TurnCloser({
-      persister: services.persister,
       emitTurnDiff: (sessionId) => this.emitTurnDiff(sessionId),
       consolidateMemory: () => this.consolidateMemory(),
     });
@@ -254,8 +253,8 @@ export class TurnRunner {
       steps += 1;
       const post = await this.postStep(steps, context, softBudgetNudged);
       softBudgetNudged = post.softBudgetNudged;
-      if (post.stop) {
-        stopReason = TurnStopReason.tokenBudget;
+      if (post.stopReason !== undefined) {
+        stopReason = post.stopReason;
         break;
       }
       // 2026-11-07 审计 P1-21：插话消费旧实现直接 `continue`——该步的失控检测被整体跳过。
@@ -444,13 +443,13 @@ export class TurnRunner {
    * @param steps 当前步号。
    * @param context 工具上下文（checkpoint 用 sessionId）。
    * @param softBudgetNudged 软预算提醒是否已用过。
-   * @returns 软预算提醒态与「是否硬停」。
+   * @returns 软预算提醒态与硬停原因（token 预算 / 成本信封；未停为 undefined）。
    */
   private async postStep(
     steps: number,
     context: ToolContext,
     softBudgetNudged: boolean,
-  ): Promise<{ softBudgetNudged: boolean; stop: boolean }> {
+  ): Promise<{ softBudgetNudged: boolean; stopReason?: string | undefined }> {
     await this.maybeAutoCheckpoint(steps, context.sessionId);
     // V2 增量持久化：每步安排 write-behind 落盘（崩溃最多丢一个批量窗口）。
     this.persister?.schedule();
@@ -459,7 +458,17 @@ export class TurnRunner {
     const budget = this.applyTokenBudgets(this.spentTokens, softBudgetNudged);
     // M57 回合成本信封：基线差分超限即停（硬门；事件如实留痕，不与 token 预算混算）。
     const envelopeStop = this.applyCostEnvelope();
-    return { softBudgetNudged: budget.softNudged, stop: budget.stop || envelopeStop };
+    // 2026-12-12 CR P2-2：两种硬停必须给出**不同的机读归因**——旧实现把 envelopeStop 也记成
+    // token_budget，评测回执与运维会把「USD 信封超限」误判成「token 预算配小了」。
+    const stopReason = budget.stop
+      ? TurnStopReason.tokenBudget
+      : envelopeStop
+        ? TurnStopReason.costEnvelope
+        : undefined;
+    return {
+      softBudgetNudged: budget.softNudged,
+      ...(stopReason === undefined ? {} : { stopReason }),
+    };
   }
 
   /**

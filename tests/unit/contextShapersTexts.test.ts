@@ -38,3 +38,23 @@ test('ContextShapers：超长工具结果的裁剪标记来自数据文件（头
   );
   assert.equal(result.report.trimmedToolResults, 1);
 });
+
+test('ContextShapers：纯中文会话按 token 口径剪枝（2026-12-12 CR P1-4）', () => {
+  // 8k 窗口 × 0.6 = 4800 token 阈值；8 条 1000 字中文 ≈ 8000+ token ⇒ 必须触发。
+  // 旧口径「窗口 × 4 = 字符」把阈值放大到 19200 字符 ⇒ 判定未超、一条都不剪。
+  const content = '中'.repeat(1000);
+  const messages: ModelMessage[] = Array.from({ length: 8 }, (_unused, index) => ({
+    role: 'tool' as const,
+    content,
+    toolCallId: `c${String(index)}`,
+  }));
+  const result = ContextShapers.apply(messages, {
+    aggressive: true,
+    contextWindowTokens: 8000,
+    keepRecentToolResults: 2,
+  });
+  assert.equal(result.report.snippedToolResults, 6);
+  // 剪掉的工具轮没有对应的 assistant tool_call（本用例只造 tool 消息）⇒ 兜底 sanitizer
+  // 会把孤儿 tool 消息一并清掉；此处只钉「确实削减了」。
+  assert.ok(result.messages.length < messages.length);
+});

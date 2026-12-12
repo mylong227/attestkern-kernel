@@ -1,10 +1,21 @@
 import type { RoutePrice } from '../../../contracts/ports/model/model.ts';
+import { builtinDefaults } from '../../util/builtinDefaults.ts';
+import { Shape } from '../../util/shapeGuard/shape.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { PriceResolution } from "./routePricing/priceResolution.ts";
 export type { PriceSource } from "./routePricing/priceSource.ts";
 export type { UnpricedDefault } from "./routePricing/unpricedDefault.ts";
 
 import type { PriceResolution } from "./routePricing/priceResolution.ts";
 import type { UnpricedDefault } from "./routePricing/unpricedDefault.ts";
+
+/** 单档价目形状：三个必填有限数 + 两个可选缓存价（语义复核另查非负）。 */
+const ROUTE_PRICE_SHAPE = Shape.objectOf({
+  inputPer1M: Shape.isNumber,
+  outputPer1M: Shape.isNumber,
+  cachedInputPer1M: Shape.optional(Shape.isNumber),
+  cacheWriteInputPer1M: Shape.optional(Shape.isNumber),
+});
 
 /**
  * RoutePricing —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -66,6 +77,59 @@ export class RoutePricing {
 
   /**
    * @beta
+   * 读取并校验 `defaults/pricing.json`（价目表 + 兜底价的单一来源，2026-12-12 CR P2-10）。
+   *
+   * 为什么下沉成数据：价格是**随厂商变化的策略数据**，不是逻辑；改一条单价不该改代码重发。
+   * fail-closed：文件缺失 / 顶层非法 / 任一条目形状不符或出现负价即抛错——价目表静默退化成
+   * 兜底价会让硬预算熔断过晚（本文件下方注释记录过 Anthropic 档低估 3×/5× 的实测）。
+   * @param raw `defaults/pricing.json` 的原始内容。
+   * @returns 已校验的价目表与兜底价。
+   * @throws AttestError 结构非法或存在负价时（`CONFIG_ERROR`）。
+   */
+  public static loadPricing(raw: unknown): {
+    readonly routePricing: Record<string, RoutePrice>;
+    readonly fallbackPrice: RoutePrice;
+  } {
+    if (!Shape.isObject(raw)) {
+      throw new AttestError(ErrorCode.CONFIG_ERROR, 'defaults/pricing.json 顶层应为对象');
+    }
+    const fallback = raw['fallbackPrice'];
+    if (!ROUTE_PRICE_SHAPE(fallback)) {
+      throw new AttestError(ErrorCode.CONFIG_ERROR, 'defaults/pricing.json 缺少合法的 fallbackPrice');
+    }
+    const table = raw['routePricing'];
+    if (!Shape.isObject(table)) {
+      throw new AttestError(ErrorCode.CONFIG_ERROR, 'defaults/pricing.json 缺少合法的 routePricing 表');
+    }
+    const routePricing: Record<string, RoutePrice> = {};
+    for (const [model, price] of Object.entries(table)) {
+      if (!ROUTE_PRICE_SHAPE(price)) {
+        throw new AttestError(ErrorCode.CONFIG_ERROR, `defaults/pricing.json 的 routePricing["${model}"] 形状非法`);
+      }
+      if (RoutePricing.hasNegativePrice(price)) {
+        throw new AttestError(ErrorCode.CONFIG_ERROR, `defaults/pricing.json 的 routePricing["${model}"] 含负价`);
+      }
+      routePricing[model] = price;
+    }
+    if (RoutePricing.hasNegativePrice(fallback)) {
+      throw new AttestError(ErrorCode.CONFIG_ERROR, 'defaults/pricing.json 的 fallbackPrice 含负价');
+    }
+    return { routePricing, fallbackPrice: fallback };
+  }
+
+  /**
+   * 任一计价字段为负即非法（价格是成本，负值只能来自数据错误）。
+   * @param price 已过形状守卫的价目。
+   * @returns 存在负值为 true。
+   */
+  private static hasNegativePrice(price: RoutePrice): boolean {
+    return [price.inputPer1M, price.outputPer1M, price.cachedInputPer1M, price.cacheWriteInputPer1M].some(
+      (value) => value !== undefined && value < 0,
+    );
+  }
+
+  /**
+   * @beta
    * 该模型是否命中了一条**明确的**未定价登记（出货默认族，见 {@link UNPRICED_DEFAULT_FAMILIES}）。
    *
    * 规则与价目表一致（最长前缀），故 `qwen-plus` 命中的是登记键 `qwen`。
@@ -87,108 +151,22 @@ export class RoutePricing {
 
 /**
  * @beta
- * 默认路由定价表（#S29，单位 USD / 百万 token）。
+ * 默认路由定价表（#S29，单位 USD / 百万 token）——数据在 `defaults/pricing.json`。
+ *
  * 仅供成本计量参考，非计费凭据；前缀匹配生效（如 `gpt-4o-2024-...` → `gpt-4o`）。
+ * `cachedInputPer1M`（P5）为「提示缓存命中」的输入单价；缺该项视为「无缓存价」，
+ * 命中 token 按 `inputPer1M` 计（不打折）。
  *
- * `cachedInputPer1M`（P5）为「提示缓存命中」的输入单价，取自各家公开的 cache-read 档
- * （通常为未命中输入价的 10%–50%）；价格会漂移，此处仅为**计量参考**，非计费依据。
- * 缺该项即视为「无缓存价」⇒ 命中 token 按 `inputPer1M` 计（不打折）。
- *
- * **出货默认模型必须在表内或有明确登记**（判据 `routePricingDefaults.test.ts` 会读出
- * `defaults/providers.json`、`defaults/endpoints.json` 与 CLI 缺省模型逐个核对）——
- * 理由见 §「兜底价的方向性错误」：兜底价对 Anthropic 档位**偏低**，会让硬预算熔断过晚。
+ * 改单价 = 改数据文件，不再改代码；判据 `routePricingDefaults.test.ts` 核对本表覆盖全部
+ * 出货默认模型（或落在 {@link UNPRICED_DEFAULT_FAMILIES} 登记里）。
  */
-export const DEFAULT_ROUTE_PRICING: Record<string, RoutePrice> = {
-  'gpt-4o': { inputPer1M: 2.5, outputPer1M: 10, cachedInputPer1M: 1.25 },
-  'gpt-4o-mini': { inputPer1M: 0.15, outputPer1M: 0.6, cachedInputPer1M: 0.075 },
-  'gpt-4-turbo': { inputPer1M: 10, outputPer1M: 30, cachedInputPer1M: 5 },
-  o1: { inputPer1M: 15, outputPer1M: 60, cachedInputPer1M: 7.5 },
-  o3: { inputPer1M: 10, outputPer1M: 40, cachedInputPer1M: 2.5 },
-  'deepseek-chat': { inputPer1M: 0.27, outputPer1M: 1.1, cachedInputPer1M: 0.07 },
-  'deepseek-reasoner': { inputPer1M: 0.55, outputPer1M: 2.19, cachedInputPer1M: 0.14 },
-  'claude-3-5-sonnet': {
-    inputPer1M: 3,
-    outputPer1M: 15,
-    cachedInputPer1M: 0.3,
-    cacheWriteInputPer1M: 3.75,
-  },
-  'claude-3-haiku': {
-    inputPer1M: 0.25,
-    outputPer1M: 1.25,
-    cachedInputPer1M: 0.03,
-    cacheWriteInputPer1M: 0.3125,
-  },
-  'claude-3-opus': {
-    inputPer1M: 15,
-    outputPer1M: 75,
-    cachedInputPer1M: 1.5,
-    cacheWriteInputPer1M: 18.75,
-  },
-  // 出货默认的 Anthropic 两档（`defaults/providers.json` 的 anthropic 预设 models 列表）：
-  // 与表内同档 3.x 行**同价**（同一公开价目档位），故不再单列新数字。
-  // 缺这两行时 `claude-sonnet-4-20250514` 既不精确命中也不前缀命中 ⇒ 落兜底价 1.0/3.0，
-  // 把 3/15 的真实单价低估 3×/5×（实测，2026-10-11）。
-  'claude-sonnet-4': {
-    inputPer1M: 3,
-    outputPer1M: 15,
-    cachedInputPer1M: 0.3,
-    cacheWriteInputPer1M: 3.75,
-  },
-  'claude-opus-4': {
-    inputPer1M: 15,
-    outputPer1M: 75,
-    cachedInputPer1M: 1.5,
-    cacheWriteInputPer1M: 18.75,
-  },
-  // ── 2026-10-11：出货默认族里此前"只有登记、没有价目"的批次，按**公开价目**填入真实单价 ──
-  // 来源与核对方式见 PRICE_SOURCES（固定到 blob SHA，可复核）；无来源的三个族仍留在
-  // UNPRICED_DEFAULT_FAMILIES 并写明"查过什么、为什么仍不猜"。
-  // DeepSeek 直连（v4 三档；vision-exp 与 flash 同价）
-  'deepseek-v4-flash': { inputPer1M: 0.3, outputPer1M: 1.2, cachedInputPer1M: 0.006 },
-  'deepseek-v4-flash-vision-exp': { inputPer1M: 0.3, outputPer1M: 1.2, cachedInputPer1M: 0.006 },
-  // 2026-10-20：用户配置里实际出现的是 `deepseek-flash`（不带 v4）。它不是 v4-flash 的
-  // 前缀命中对象（`deepseek-v4-flash` 才是），此前落兜底价 1.0/3.0/0.5，把 $0.20 算成 $2.06。
-  // 按同一档位补别名；若将来确实是不同型号，改这一行即可。
-  'deepseek-flash': { inputPer1M: 0.3, outputPer1M: 1.2, cachedInputPer1M: 0.006 },
-  'deepseek-v4-pro': { inputPer1M: 1.32, outputPer1M: 3.96, cachedInputPer1M: 0.044 },
-  // Moonshot v1：**按上下文长度分三档**（正是旧登记里说"模型名不足以定档"的那一族）
-  'moonshot-v1-8k': { inputPer1M: 0.2, outputPer1M: 2 },
-  'moonshot-v1-32k': { inputPer1M: 1, outputPer1M: 3 },
-  'moonshot-v1-128k': { inputPer1M: 2, outputPer1M: 5 },
-  // 智谱 GLM（zai 直连）；flash 档公开价为 0（免费档）
-  'glm-4.5': { inputPer1M: 0.6, outputPer1M: 2.2 },
-  'glm-4.5-air': { inputPer1M: 0.2, outputPer1M: 1.1 },
-  'glm-4.5-flash': { inputPer1M: 0, outputPer1M: 0 },
-  // 通义千问**云端明确档位**（dashscope）：只给明确档位定价，裸前缀仍留登记
-  // （同名模型可能跑在本地 ollama ⇒ 边际成本≈0，模型名区分不了计费方）。
-  'qwen-max': { inputPer1M: 1.6, outputPer1M: 6.4 },
-  'qwen-plus': { inputPer1M: 0.4, outputPer1M: 1.2 },
-  'qwen-turbo': { inputPer1M: 0.05, outputPer1M: 0.2 },
-  // Google Gemini 2.5（三档，均带缓存读价）
-  'gemini-2.5-pro': { inputPer1M: 1.25, outputPer1M: 10, cachedInputPer1M: 0.125 },
-  'gemini-2.5-flash': { inputPer1M: 0.3, outputPer1M: 2.5, cachedInputPer1M: 0.03 },
-  'gemini-2.5-flash-lite': { inputPer1M: 0.1, outputPer1M: 0.4, cachedInputPer1M: 0.01 },
-  // Anthropic 3.5 Haiku（与表内 claude-3-haiku **不同价**，故必须单列）
-  'claude-3-5-haiku': {
-    inputPer1M: 0.8,
-    outputPer1M: 4,
-    cachedInputPer1M: 0.08,
-    cacheWriteInputPer1M: 1.0,
-  },
-  // OpenAI GPT-4.1（与表内 gpt-4o 不同价）
-  'gpt-4.1': { inputPer1M: 2, outputPer1M: 8, cachedInputPer1M: 0.5 },
-  // ── 2026-10-15：Moonshot 出货预设迁移到**现役**型号后的定价（原 5 个型号已被厂商下线）──
-  // 来源同 PRICE_SOURCES 的第二条快照（厂商直连条目 `moonshot/*`，USD/1M）。
-  // 注：`kimi-k2.7-code` 是 `kimi-k2.7-code-highspeed` 的前缀 ⇒ 未定价的高速档会**前缀命中**这一行
-  // （0.95/4.00，而高速档真价约 1.90/8.00）：比兜底价 1.0/3.0 更接近真价，方向仍是"偏低但更小"，
-  // 已在 PRICE_SOURCES 的 note 里写明这处边界。
-  'kimi-k2.6': { inputPer1M: 0.95, outputPer1M: 4, cachedInputPer1M: 0.16 },
-  'kimi-k2.7-code': { inputPer1M: 0.95, outputPer1M: 4, cachedInputPer1M: 0.19 },
-  'kimi-k3': { inputPer1M: 3, outputPer1M: 15, cachedInputPer1M: 0.3 },
-  llama: { inputPer1M: 0, outputPer1M: 0, cachedInputPer1M: 0 },
-  local: { inputPer1M: 0, outputPer1M: 0, cachedInputPer1M: 0 },
-  llamacpp: { inputPer1M: 0, outputPer1M: 0, cachedInputPer1M: 0 },
-};
+const BUILTIN_PRICING = RoutePricing.loadPricing(builtinDefaults.json('pricing'));
+
+/** 默认路由定价表（只读视图；来源 `defaults/pricing.json`）。 */
+export const DEFAULT_ROUTE_PRICING: Readonly<Record<string, RoutePrice>> = BUILTIN_PRICING.routePricing;
+
+/** 兜底定价（未知模型；来源 `defaults/pricing.json`）。 */
+export const DEFAULT_FALLBACK_PRICE: RoutePrice = BUILTIN_PRICING.fallbackPrice;
 
 /**
  * @beta
@@ -233,6 +211,7 @@ export const UNPRICED_DEFAULT_FAMILIES: Readonly<Record<string, string>> = {
 
 /**
  * 价目来源登记（2026-10-11）：给本轮新填的单价留一条**可复核**的来源。
+ * （表本体已迁到 `defaults/pricing.json`；本登记是**数据出处**的说明，仍留在代码侧。）
  *
  * ## 为什么固定到 blob SHA
  *
@@ -288,16 +267,4 @@ export const PRICE_SOURCES: Readonly<
       `它会**前缀命中** kimi-k2.7-code 那一行（真价约 1.90/8.00，故仍属偏低但比兜底价更接近）。` +
       `**唯一例外仍是 3.5 Haiku**（旧条目已注明：库里无 anthropic 直连条目，取 bedrock 同型号档）。`,
   },
-};
-
-/**
- * @beta
- * 兜底定价（未知模型）：取中等价位，避免计费恒为 0 而漏熔断。
- *
- * ⚠️ 它不是"安全"值：对高端档位偏低（见 {@link UNPRICED_DEFAULT_FAMILIES} 的方向性说明）。
- */
-export const DEFAULT_FALLBACK_PRICE: RoutePrice = {
-  inputPer1M: 1.0,
-  outputPer1M: 3.0,
-  cachedInputPer1M: 0.5,
 };

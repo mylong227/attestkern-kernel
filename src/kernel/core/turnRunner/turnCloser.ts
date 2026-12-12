@@ -4,36 +4,37 @@ import type { TurnOutcome } from './turnOutcome.ts';
 import { log } from '../../util/logger.ts';
 
 /**
- * 回合收尾组装（P3 上帝类棘轮的拆出段）：`closeTurn` 的「落盘 flush → diff 广播 →
- * 记忆固化 → TurnOutcome 组装」从 `TurnRunner` 拆成独立有状态类。
+ * 回合收尾组装（P3 上帝类棘轮的拆出段）：`closeTurn` 的「diff 广播 → 记忆固化 →
+ * TurnOutcome 组装」从 `TurnRunner` 拆成独立有状态类。
  *
  * 拆出理由（god:check 预算）：`stopReason` 透传批次让 TurnRunner 类体越过 701 行棘轮，
- * 而收尾语义（flush/diff/固化/outcome 映射）本就是自洽的一件事——收在独立类里，
+ * 而收尾语义（diff/固化/outcome 映射）本就是自洽的一件事——收在独立类里，
  * TurnRunner 只保留编排。
+ *
+ * **落盘不属于本类**（2026-12-12 CR P0）：收尾还会 append `turn_diff` / 记忆事件，
+ * 而 write-behind 持久化器的 flush→dispose 必须覆盖这些事件。唯一权威收尾是
+ * `AgentSessionRuntime.finish`（flush → hasUnsaved → dispose），在此提前 dispose 会让
+ * 尾事件永不落盘并把成功回合误报成 `persisted:false`。
  */
 export class TurnCloser {
-  /** 回合末强落盘 + 停止 write-behind 定时器（V2）。 */
-  private readonly persister: { flush(): Promise<void>; dispose(): void } | undefined;
   /** 回合 diff 广播（有差异才记）。 */
   private readonly emitTurnDiff: (sessionId: string) => void;
   /** 有界记忆固化（回合收尾自动触发）。 */
   private readonly consolidateMemory: () => Promise<void>;
 
   public constructor(input: {
-    readonly persister?: { flush(): Promise<void>; dispose(): void } | undefined;
     readonly emitTurnDiff: (sessionId: string) => void;
     readonly consolidateMemory: () => Promise<void>;
   }) {
-    this.persister = input.persister;
     this.emitTurnDiff = input.emitTurnDiff;
     this.consolidateMemory = input.consolidateMemory;
   }
 
   /**
-   * 回合收尾（观测 → 落盘 flush → diff 广播 → 记忆蒸馏 → 组装结果）。
+   * 回合收尾（观测 → diff 广播 → 记忆蒸馏 → 组装结果）。
    *
    * 语义与原 `TurnRunner.closeTurn` 逐字保留（拆类不拆语义）：收尾集中一处，
-   * 避免以后再加退出路径时漏带状态。
+   * 避免以后再加退出路径时漏带状态。**不碰持久化器**：见类注释。
    * @param summary 本回合的收尾事实（步数 / token 用量 / 是否熔断 / 是否未自然收敛 / 最终文本）。
    * @returns 回合结果（`truncated` = 未自然收敛：预算熔断 / 失控熔断 / 空转止损 / 显式步数上限任一）。
    */
@@ -60,13 +61,9 @@ export class TurnCloser {
       hasText: summary.finalText !== undefined,
       aborted: summary.aborted,
     });
-    // V2：回合末强落盘 + 停止 write-behind 定时器（防泄漏）。
-    if (this.persister !== undefined) {
-      await this.persister.flush();
-      this.persister.dispose();
-    }
+    // 落盘由 AgentSessionRuntime.finish 统一收尾（含本回合之后 append 的 diff/记忆事件）。
     this.emitTurnDiff(summary.sessionId);
-    // 有界固化完成后再最终落盘，确保效果事件与本回合一起持久化。
+    // 有界固化完成后再由 finish 落盘，确保效果事件与本回合一起持久化。
     await this.consolidateMemory();
     return {
       steps: summary.steps,

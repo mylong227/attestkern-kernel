@@ -30,6 +30,23 @@ vi.mock('../../../../src/kernel/util/builtinDefaults.ts', () => ({
       return state.packageRoot;
     },
   },
+  // 2026-12-12 CR P2-9：段校验器改走 `ConfigSectionGuard.loadDefaults`（内部用该单例）。
+  builtinDefaults: {
+    json: (name: string): unknown => {
+      switch (name) {
+        case 'kernel/semantic-recall':
+          return { mode: 'off' };
+        case 'kernel/context-policy':
+          return { degradeLadder: { shapersAggressive: false, compactionForce: false } };
+        case 'kernel/retrieval-context':
+          return { mode: 'off', maxSnippets: 4, maxTokens: 600, rewriter: 'off', rerank: 'off' };
+        case 'kernel/calibratedAutonomy':
+          return { alpha: { READ_ONLY: 0.05 }, minCalibration: 30 };
+        default:
+          return {};
+      }
+    },
+  },
 }));
 
 vi.mock('../../../../src/kernel/adapters/embedding/transformersEmbeddingAdapter.ts', () => ({

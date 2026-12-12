@@ -45,6 +45,9 @@ import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError
  * 网页抓取工具（默认注册；内置实现无第三方依赖、零密钥）。
  */
 export class WebFetchTool {
+  /** 重定向跳数上限（逐跳复检 DNS/egress，超限即拒绝）。 */
+  private static readonly MAX_REDIRECT_HOPS = 3;
+
   /** 工具定义（构造期按生效限额生成，参数说明里的"默认值"必须与实际一致）。 */
   public readonly definition: ToolDefinition;
   /** 生效限额（构造期解析一次，全程只读）。 */
@@ -169,7 +172,7 @@ export class WebFetchTool {
     // 会话取消（Stop/看门狗）必须能中止网络读：自身超时与调用方 signal 任一触发即取消。
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
     const signal = abort === undefined ? timeoutSignal : AbortSignal.any([timeoutSignal, abort]);
-    for (let redirect = 0; redirect <= 3; redirect += 1) {
+    for (let redirect = 0; redirect <= WebFetchTool.MAX_REDIRECT_HOPS; redirect += 1) {
       const verdict = await EgressPolicy.resolve(current, this.egressOptions());
       if (verdict.blocked) throw new AttestError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: ${String(verdict.reason)}`);
       signal.throwIfAborted();
@@ -181,7 +184,9 @@ export class WebFetchTool {
       if (response.status < 300 || response.status >= 400 || location === null) break;
       await response.body?.cancel();
       current = new URL(location, current).href;
-      if (redirect === 3) throw new AttestError(ErrorCode.LIMIT_EXCEEDED, `egress 拦截: 重定向超过 3 跳`);
+      if (redirect === WebFetchTool.MAX_REDIRECT_HOPS) {
+        throw new AttestError(ErrorCode.LIMIT_EXCEEDED, `egress 拦截: 重定向超过 ${String(WebFetchTool.MAX_REDIRECT_HOPS)} 跳`);
+      }
     }
     // 结构不可达：do/while 至少执行一轮并赋值 response（失败在循环内抛错）。
     /* v8 ignore next 1 */

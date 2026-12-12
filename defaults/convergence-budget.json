@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-12",
   "metrics": {
     "src.lines": {
-      "max": 180505,
-      "note": "源码物理行数；只降不升（历次调整见 git 历史）。"
+      "max": 180734,
+      "note": "理由：2026-12-12 CR 修复批次：新增 agentStepAssembler/turnInput 类型文件与 4 个回归测试，模型/配置/安全修复净增源码行与门禁脚本行；旧值不可达。同时新增 tests.v8Ignores 指标（391）给覆盖率豁免建立只降不升棘轮。"
     },
     "src.files": {
-      "max": 2695,
-      "note": "源码文件数；与行数一起防「拆文件绕过行数上限」。"
+      "max": 2696,
+      "note": "理由：2026-12-12 CR 修复批次：新增 agentStepAssembler/turnInput 类型文件与 4 个回归测试，模型/配置/安全修复净增源码行与门禁脚本行；旧值不可达。同时新增 tests.v8Ignores 指标（391）给覆盖率豁免建立只降不升棘轮。"
     },
     "src.exportClasses": {
       "max": 885,
@@ -54,13 +54,17 @@
       "max": 0,
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
+    "tests.v8Ignores": {
+      "max": 391,
+      "note": "理由：2026-12-12 CR 修复批次：新增 agentStepAssembler/turnInput 类型文件与 4 个回归测试，模型/配置/安全修复净增源码行与门禁脚本行；旧值不可达。同时新增 tests.v8Ignores 指标（391）给覆盖率豁免建立只降不升棘轮。"
+    },
     "docs.bytes": {
-      "max": 117949,
+      "max": 116544,
       "note": "理由：facade 收口：删除 105 个纯再导出桶并把消费方改到真实源文件；docs 新增零入边落账，不可达行随删除桶重新分布（旧值不可达）"
     },
     "scripts.lines": {
-      "max": 15927,
-      "note": "理由：facade 收口的消费方修复：把 5 处 dist 桶引用改到真实模块（拆成多条 import），scripts 行数净增 8 行；旧值不可达"
+      "max": 15942,
+      "note": "理由：docs.bytes 改为排除 arch 机检生成块（随代码重算的快照不再挤占活文档预算）；convergenceCheck 相应 +6 行，旧值不可达。"
     },
     "verify.gates": {
       "max": 6,
@@ -71,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 23538,
-      "note": "理由：facade 收口：删除 105 个纯再导出桶并把消费方改到真实源文件；docs 新增零入边落账，不可达行随删除桶重新分布（旧值不可达）"
+      "max": 23551,
+      "note": "理由：2026-12-12 CR 修复批次：新增 agentStepAssembler/turnInput 类型文件与 4 个回归测试，模型/配置/安全修复净增源码行与门禁脚本行；旧值不可达。同时新增 tests.v8Ignores 指标（391）给覆盖率豁免建立只降不升棘轮。"
     }
   }
 }

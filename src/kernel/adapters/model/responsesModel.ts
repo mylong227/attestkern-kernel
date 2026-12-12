@@ -348,14 +348,16 @@ export class ResponsesModel implements ModelPort {
     }
     // #S29 用量：Responses API 返回 usage.input_tokens / output_tokens / total_tokens。
     // 另取提示缓存命中量 `input_tokens_details.cached_tokens`（缺字段为 undefined，与 0 命中区分）。
-    // 2026-11-08 审计 P0-3：计数字段经 `TokenCount.of` 收窄（缺字段/NaN 记 0），防止 NaN 污染预算。
+    // 2026-12-12 CR P1-3：判据与 OpenAI 兼容通路共用 `TokenCount.usageOf`——缺任一侧主计数
+    // 即整条 usage 不可用（此前经 `TokenCount.of` 收窄成全 0，成本账本记 $0、硬预算永不熔断）。
     if (body.usage !== undefined && body.usage !== null) {
-      output.usage = {
-        promptTokens: TokenCount.of(body.usage.input_tokens),
-        completionTokens: TokenCount.of(body.usage.output_tokens),
-        totalTokens: TokenCount.of(body.usage.total_tokens),
-        cachedPromptTokens: this.promptCache.readResponses(body.usage),
-      };
+      const usage = TokenCount.usageOf(
+        body.usage.input_tokens,
+        body.usage.output_tokens,
+        body.usage.total_tokens,
+        this.promptCache.readResponses(body.usage),
+      );
+      if (usage !== undefined) output.usage = usage;
     }
     return output;
   }

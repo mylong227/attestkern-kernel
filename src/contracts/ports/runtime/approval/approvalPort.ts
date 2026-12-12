@@ -4,6 +4,15 @@ import type { ApprovalRequest } from './approvalRequest.ts';
 /** 审批端口：人工/策略/LLM 审查的统一插口（fail-closed 由调用方保证）。 */
 export interface ApprovalPort {
   readonly name: string;
+  /**
+   * **行为自述**：本端口是否对「未被更具体规则拒绝的任意调用」放行（可选，2026-12-12 CR）。
+   *
+   * 为什么不能只看 `name`：组合守卫（`AdapterCombinationGuard`）要拦「放权审批 × 非隔离沙箱」，
+   * 而 `RuleApproval` 在 `defaultDecision: 'allow'` 时行为等价 `AutoApproval`，名字却是 `rules`——
+   * 按名字判定会把这个危险组合静默放过。实现方必须如实声明：放行语义变化时同步改这个位。
+   * 缺省 `undefined` = 不放权（fail-closed 解读）。
+   */
+  readonly permitsEverything?: boolean | undefined;
   decide(request: ApprovalRequest): Promise<ApprovalDecision>;
   /**
    * 撤销一次仍在等待的裁决（可选）。

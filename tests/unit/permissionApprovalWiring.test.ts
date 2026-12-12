@@ -18,6 +18,7 @@ import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig
 import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
 import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval/approvalRequest.ts';
 import type { ResolvedConfig } from '../../src/contracts/ports/config/resolvedConfig.ts';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import {
   AutoApproval,
   ConfigFactory,
@@ -58,13 +59,20 @@ test('只给 permission ⇒ RuleApproval：内置规则仍生效，未命中按�
   assert.equal(await config.approvals.decide(requestOf('write_file', 'README.md')), 'deny');
 });
 
-test('permission 显式 defaultDecision=allow 时未命中规则才放行（缺省仍 deny）', async () => {
-  const config = build({
-    permission: {
-      rules: [{ toolName: 'shell', commandGlob: 'npm publish*', decision: 'deny' }],
-      defaultDecision: 'allow',
-    },
-  });
+test('permission defaultDecision=allow × 非隔离沙箱 ⇒ 拒绝装配；显式承认风险后放行语义成立', async () => {
+  const permission = {
+    rules: [{ toolName: 'shell', commandGlob: 'npm publish*', decision: 'deny' as const }],
+    defaultDecision: 'allow' as const,
+  };
+  // 2026-12-12 CR P1-1：defaultDecision=allow 的 RuleApproval 行为等价 AutoApproval，
+  // 与非隔离沙箱组合必须被组合守卫拦下（此前只按端口名 'auto' 判定，'rules' 静默放过）。
+  assert.throws(
+    () => build({ permission }),
+    (error: unknown) =>
+      (error as { code?: string }).code === 'CONFIG_ERROR' &&
+      /安全组合拒绝/u.test((error as Error).message),
+  );
+  const config = build({ permission, riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE });
   assert.equal(await config.approvals.decide(requestOf('write_file', 'README.md')), 'allow');
   assert.equal(await config.approvals.decide(requestOf('shell', 'npm publish --tag alpha')), 'deny');
   // 内置 deny 规则优先于「默认放行」：黑名单不会被 defaultDecision 洗掉。

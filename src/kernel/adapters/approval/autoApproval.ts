@@ -9,6 +9,9 @@ export class AutoApproval implements ApprovalPort {
    */
   public readonly name = 'auto';
 
+  /** 行为自述：本端口对一切请求放行（组合守卫据此拒绝「放权审批 × 非隔离沙箱」）。 */
+  public readonly permitsEverything = true;
+
   /** 全部放行。
    * @param _request 审批请求（本实现不做任何检查，忽略）。
    * @returns 恒为 'allow'。

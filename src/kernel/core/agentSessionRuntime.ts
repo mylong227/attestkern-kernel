@@ -141,7 +141,15 @@ export class AgentSessionRuntime {
     if (live !== undefined) {
       return live.events();
     }
-    await this.checkpoints.recover?.(sessionId);
+    // 2026-12-12 CR P2-1：读路径**确有**受控副作用——仅当存在未完成的回滚日志时完成恢复
+    // （restore 工作区文件 + 写回存档，幂等）。目的正是「读出一致历史」，故在 `Agent.eventsOf`
+    // 的契约里如实声明；恢复失败（如另一进程仍持锁）降级为告警并返回盘上事实，
+    // 不让一次只读查询因并发恢复而失败。
+    try {
+      await this.checkpoints.recover?.(sessionId);
+    } catch (error) {
+      log.warn('session.recover.deferred', { sessionId, error: ErrorMessage.of(error) });
+    }
     return this.storage.load(sessionId);
   }
 

@@ -212,7 +212,7 @@ test('LlamaCppModel.stream：NDJSON 文本/工具合并/尾部分片/用量与�
         '{"message":{"tool_calls":[{"index":0,"function":{"name":"read","arguments":"\\"a.ts\\"}"}}]},"done":false}',
         '{"message":{"tool_calls":[{"function":{"name":"write","arguments":{"x":1}}}]},"done":false}',
         '{"message":{"tool_calls":[{"function":{"name":"write","arguments":"{\\"y\\":2}"}}]},"done":false}',
-        '{"message":{"tool_calls":[{"index":2,"function":{"name":"broken","arguments":"not-json"}}]},"done":false}',
+        '{"message":{"tool_calls":[{"index":3,"function":{"name":"broken","arguments":"not-json"}}]},"done":false}',
         '{"message":{"content":""},"done":true,"done_reason":"stop","prompt_eval_count":0,"eval_count":0}',
       ],
       '{"message":{"content":"tail"}}',
@@ -231,11 +231,14 @@ test('LlamaCppModel.stream：NDJSON 文本/工具合并/尾部分片/用量与�
   assert.equal(output.usage?.promptTokens, 10);
   assert.equal(output.usage?.completionTokens, 2);
   assert.equal(output.finishReason, 'stop');
-  assert.equal(output.toolCalls?.length, 3);
+  assert.equal(output.toolCalls?.length, 4);
   assert.deepEqual(output.toolCalls?.[0]?.arguments, { path: 'a.ts' });
-  assert.deepEqual(output.toolCalls?.[1]?.arguments, { y: 2 });
-  assert.equal(output.toolCalls?.[2]?.parseError !== undefined, true);
-  assert.equal(new Set(output.toolCalls?.map((call) => call.id)).size, 3);
+  // 2026-12-12 CR P2-8：无 index 的完整调用（对象形态）不得按函数名并进上一条同名调用。
+  assert.deepEqual(output.toolCalls?.[1]?.arguments, { x: 1 });
+  // 无 index 的未解析参数字符串没有同名「仍在累积」的槽位 ⇒ 新开一条（不再拼进第一条 write）。
+  assert.deepEqual(output.toolCalls?.[2]?.arguments, { y: 2 });
+  assert.equal(output.toolCalls?.[3]?.parseError !== undefined, true);
+  assert.equal(new Set(output.toolCalls?.map((call) => call.id)).size, 4);
   assert.equal(toolDeltas.length, 0);
 });
 

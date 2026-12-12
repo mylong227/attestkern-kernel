@@ -17,6 +17,15 @@ export interface StoragePort {
   save(sessionId: string, events: readonly SessionEvent[]): Promise<void>;
   load(sessionId: string): Promise<readonly SessionEvent[]>;
   /**
+   * 释放后端持有的句柄（可选；SQLite 等有连接的后端必须实现，且**幂等**）。
+   *
+   * 所有权口径（2026-12-12 CR P1-5）：句柄归**构造它的那一方**。宿主注入的存储端口由宿主
+   * 自己决定何时关闭（`AttestKernel` 不代关，避免共享存储被先结束的一方关掉）；内核自己
+   * 创建的实例（如子代理工厂重定位出的 SQLite）由内核在运行时 dispose 时关闭。
+   * @returns 无返回值。
+   */
+  close?(): void;
+  /**
    * **追加**会话事件（可选通道；未实现即自动回落 {@link save} 全量写）。
    *
    * ## 为什么需要它（G7，2026-10-03 第八轮）

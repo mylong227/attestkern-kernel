@@ -46,6 +46,10 @@ export class SubagentRuntimeFactory {
     inheritedTask?: string,
   ): AttestRuntime {
     const storage = this.rerootStorage(ports.storage, ports.workspaceRoot);
+    // 自建的隔离存储（JSONL/SQLite）由本工厂拥有：运行时 dispose 时关闭句柄；
+    // 宿主注入的端口原样透传时**不代关**（共享存储不能被先结束的子代理关掉）。
+    const ownsStorage = storage !== ports.storage;
+    let storageClosed = false;
     const attachmentSpiller = this.attachmentSpillerFor(storage);
     // 取消传播：父取消 → 在飞请求中止（未注入信号时逐字沿用原模型，零行为变更）。
     const model =
@@ -149,6 +153,16 @@ export class SubagentRuntimeFactory {
       // P5 自动降档：子代理不继承父运行时降级信号（隔离决策、避免子代误收敛检索预算）；
       // 恒 undefined ⇒ 子代 repo-map 保持既有口径，零行为变更。（诚实边界：降级仅作用于主循环）
       budgetDegrade: undefined,
+      // 句柄释放（2026-12-12 CR P1-5）：只关本工厂自建的隔离存储，且幂等（dispose 契约）。
+      ...(ownsStorage
+        ? {
+            dispose: async (): Promise<void> => {
+              if (storageClosed) return;
+              storageClosed = true;
+              storage.close?.();
+            },
+          }
+        : {}),
     };
   }
 

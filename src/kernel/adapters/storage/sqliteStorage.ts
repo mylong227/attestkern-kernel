@@ -87,12 +87,12 @@ export class SqliteStorage implements StoragePort {
   /**
    * 加载会话事件（不存在返回空）。
    *
-   * 2026-11-08 审计 P2：与 JSONL 后端的「逐行容错」对齐——旧实现一次 `JSON.parse` 失败
-   * 就让整个会话的 `load` 抛错（坏一行的代价是全部历史不可读）。现逐行 try/catch：
-   * 坏行 warn（带 seq）后跳过，返回幸存事件；全部行都坏时再显式 warn 一条
-   * `all_rows_corrupt`（文件级损坏信号），并返回 `[]`（不抛，保持端口契约）。
+   * 2026-12-12 CR P1-6：损坏事件**显式失败**（fail-closed）——首个坏行即抛 `STORAGE_CORRUPT`
+   * 并保留原存档供恢复，与 JSONL 后端及 `docs/SECURITY.md` §9 同一口径。旧注释声称
+   * 「坏行 warn 后跳过、返回幸存事件、不抛」，与实现和 `storageDurability` 判据相反。
    * @param sessionId 会话标识。
-   * @returns 按 seq 升序解析出的事件列表（坏行跳过）。
+   * @returns 按 seq 升序的事件列表。
+   * @throws AttestError 存档含损坏事件或序号不连续时（`STORAGE_CORRUPT`）。
    */
   public async load(sessionId: string): Promise<readonly SessionEvent[]> {
     return this.withSessionLock(sessionId, () => this.loadCommitted(sessionId));
@@ -199,8 +199,9 @@ export class SqliteStorage implements StoragePort {
     return rows.map((row) => row.id);
   }
   /**
-   * 惰性加载 node:sqlite（Node 20 兼容铁律）：顶层静态 import 会在 Node 20 上直接炸掉整个
-   * 模块加载链（ERR_UNKNOWN_BUILTIN_MODULE），连「根本不用 sqlite」的入口（如 smoke）都无法启动。
+   * 惰性加载 node:sqlite（引擎要求 Node ≥ 22.14，但**模块可用性仍按运行期判定**）：
+   * 顶层静态 import 会在不支持该内置模块的环境里炸掉整个模块加载链
+   * （ERR_UNKNOWN_BUILTIN_MODULE），连「根本不用 sqlite」的入口都无法启动。
    * @returns node:sqlite 的 DatabaseSync 类；模块不可用时抛出带修复建议的错误。
    */
   private static loadDatabaseSync(): typeof DatabaseSync {

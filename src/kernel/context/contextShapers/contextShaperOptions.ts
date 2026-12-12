@@ -1,4 +1,6 @@
 /** 分层削减选项（CTX-01）。 */
+import type { TokenEstimator } from '../tokenEstimator.ts';
+
 export interface ContextShaperOptions {
   /** 单条工具结果超过该字符数时做头尾裁剪（默认 24,000）。 */
   readonly maxToolChars?: number;
@@ -10,12 +12,19 @@ export interface ContextShaperOptions {
    * 阈值取 ~12k token：足够容纳正常长指令，又不会把窗口吃光。
    */
   readonly maxMessageChars?: number;
-  /** 何时开始剪旧工具轮：总字符 / (窗口 token × 4) 超过该比例（默认 0.6）。 */
+  /** 何时开始剪旧工具轮：估算 token / 窗口 token 超过该比例（默认 0.6）。 */
   readonly snipAtRatio?: number;
   /** 至少保留最近多少条工具结果（默认 6）。 */
   readonly keepRecentToolResults?: number;
-  /** 上下文窗口 token 数（缺省 128k，用于估算字符预算）。 */
+  /** 上下文窗口 token 数（缺省 128k；剪枝判据按同一 token 口径比较）。 */
   readonly contextWindowTokens?: number;
+  /**
+   * token 估算器（缺省用共享实例）。
+   *
+   * 2026-12-12 CR P1-4：剪枝判据必须与全仓记账同口径（CJK 1 字 = 1 token）；
+   * 旧实现按「窗口 × 4 = 字符数」比较，纯中文会话的阈值被放大 4 倍，真超窗时判定「未超」。
+   */
+  readonly tokenEstimator?: TokenEstimator;
   /**
    * 激进模式（默认 false）：为 true 时**额外**剪掉较旧的工具轮。
    *

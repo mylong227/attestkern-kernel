@@ -22,6 +22,15 @@ import type { JournalState } from "./calibrationUnitsJournal/journalState.ts";
 
 /** 校准单元增量规划器（有状态：按会话记忆上一版单元）。 */
 export class CalibrationUnitsJournal {
+  /**
+   * 会话表上限（2026-12-12 CR P2-6）。
+   *
+   * 本实例挂在 Agent 上长期驻留；表只增不减时，长驻服务跑过 N 个会话就常驻 N 份
+   * `unitsByClass` 快照（每份近似 O(全局观测数)）。与 `TurnFailureLedger` 同口径：
+   * 超限淘汰最旧会话，只影响增量规划（被淘汰的会话下次 plan 退回 full，语义仍正确）。
+   */
+  public static readonly MAX_SESSIONS = 512;
+
   /** 会话 → 最后一次快照状态（快照不可变，保存只读引用）。 */
   private readonly last = new Map<string, JournalState>();
 
@@ -74,6 +83,21 @@ export class CalibrationUnitsJournal {
     unitsByClass: CalibrationUnitsByClass,
   ): void {
     this.last.set(sessionId, { snapshotId, unitsByClass });
+    this.evictOverflow();
+  }
+
+  /**
+   * 超上限时按插入序淘汰最旧会话（Map 保序；删到上限为止）。
+   * @returns 无返回值。
+   */
+  private evictOverflow(): void {
+    let overflow = this.last.size - CalibrationUnitsJournal.MAX_SESSIONS;
+    if (overflow <= 0) return;
+    for (const oldest of this.last.keys()) {
+      if (overflow <= 0) return;
+      this.last.delete(oldest);
+      overflow -= 1;
+    }
   }
 
   /**

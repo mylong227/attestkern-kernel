@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AnthropicModel } from '../../src/kernel/adapters/model/anthropicModel.ts';
+import { GeminiModel } from '../../src/kernel/adapters/model/geminiModel.ts';
+import { LlamaCppModel } from '../../src/kernel/adapters/model/llamaCppModel.ts';
 import { OpenAiCompatibleModel } from '../../src/kernel/adapters/model/openAiCompatibleModel.ts';
 import { ResponsesModel } from '../../src/kernel/adapters/model/responsesModel.ts';
 import type { ModelRequest } from '../../src/contracts/ports/model/model.ts';
@@ -190,6 +192,122 @@ test('Responses 非流式：截断的工具参数带 parseError（执行器可 f
       assert.equal(output.toolCalls?.length, 1);
       assert.equal(output.toolCalls?.[0]?.name, 'read_file');
       assert.notEqual(output.toolCalls?.[0]?.parseError, undefined);
+    },
+  );
+});
+
+test('Responses：usage 缺主计数时必须整条缺席（不得伪造成 0 用量）', async () => {
+  await withFetch(
+    () =>
+      new Response(
+        JSON.stringify({
+          id: 'resp_1',
+          status: 'completed',
+          output: [{ type: 'function_call', call_id: 'c1', name: 'read_file', arguments: '{}' }],
+          usage: {},
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    async () => {
+      const model = new ResponsesModel({
+        baseUrl: 'http://model.test',
+        apiKey: 'k',
+        model: 'responses-test',
+      });
+      const output = await model.generate(request);
+      assert.equal(output.usage, undefined, '缺 input/output tokens 时不得产出 {0,0,0}');
+    },
+  );
+});
+
+test('Gemini 流：无服务端 id 的两条同名调用必须保持为两条（不得按名字合并）', async () => {
+  const frames = [
+    `data: ${JSON.stringify({
+      candidates: [{ content: { parts: [{ functionCall: { name: 'read_file', args: { path: 'a.ts' } } }] } }],
+    })}`,
+    `data: ${JSON.stringify({
+      candidates: [{ content: { parts: [{ functionCall: { name: 'read_file', args: { path: 'b.ts' } } }] } }],
+    })}`,
+    `data: ${JSON.stringify({ candidates: [{ finishReason: 'STOP' }] })}`,
+  ];
+  await withFetch(
+    () => sseResponse(frames),
+    async () => {
+      const model = new GeminiModel({ baseUrl: 'http://model.test', apiKey: 'k', model: 'gemini-test' });
+      const output = await model.stream(request, { onText: () => {} });
+      assert.equal(output.toolCalls?.length, 2);
+      assert.deepEqual(
+        output.toolCalls?.map((call) => call.arguments),
+        [{ path: 'a.ts' }, { path: 'b.ts' }],
+      );
+    },
+  );
+});
+
+test('Gemini 流：显式 id 的分片参数合并为同一条调用', async () => {
+  const frames = [
+    `data: ${JSON.stringify({
+      candidates: [{ content: { parts: [{ functionCall: { id: 'g1', name: 'read_file', args: { path: 'a.ts' } } }] } }],
+    })}`,
+    `data: ${JSON.stringify({
+      candidates: [{ content: { parts: [{ functionCall: { id: 'g1', name: 'read_file', args: { line: 3 } } }] } }],
+    })}`,
+    `data: ${JSON.stringify({ candidates: [{ finishReason: 'STOP' }] })}`,
+  ];
+  await withFetch(
+    () => sseResponse(frames),
+    async () => {
+      const model = new GeminiModel({ baseUrl: 'http://model.test', apiKey: 'k', model: 'gemini-test' });
+      const output = await model.stream(request, { onText: () => {} });
+      assert.equal(output.toolCalls?.length, 1);
+      assert.deepEqual(output.toolCalls?.[0]?.arguments, { path: 'a.ts', line: 3 });
+    },
+  );
+});
+
+test('llama.cpp 流：未解析参数字符串的分片续传仍累积到同一调用', async () => {
+  const lines = [
+    JSON.stringify({
+      message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'read_file', arguments: '{"path":' } }] },
+      done: false,
+    }),
+    JSON.stringify({
+      message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'read_file', arguments: '"a.ts"}' } }] },
+      done: true,
+    }),
+  ];
+  await withFetch(
+    () => new Response(lines.join('\n') + '\n', { status: 200 }),
+    async () => {
+      const model = new LlamaCppModel({ baseUrl: 'http://model.test', model: 'llama-test' });
+      const output = await model.stream(request, { onText: () => {} });
+      assert.equal(output.toolCalls?.length, 1);
+      assert.deepEqual(output.toolCalls?.[0]?.arguments, { path: 'a.ts' });
+    },
+  );
+});
+
+test('llama.cpp 流：无 index 的两条同名完整调用必须保持为两条', async () => {
+  const lines = [
+    JSON.stringify({
+      message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'read_file', arguments: { path: 'a.ts' } } }] },
+      done: false,
+    }),
+    JSON.stringify({
+      message: { role: 'assistant', content: '', tool_calls: [{ function: { name: 'read_file', arguments: { path: 'b.ts' } } }] },
+      done: true,
+    }),
+  ];
+  await withFetch(
+    () => new Response(lines.join('\n') + '\n', { status: 200 }),
+    async () => {
+      const model = new LlamaCppModel({ baseUrl: 'http://model.test', model: 'llama-test' });
+      const output = await model.stream(request, { onText: () => {} });
+      assert.equal(output.toolCalls?.length, 2);
+      assert.deepEqual(
+        output.toolCalls?.map((call) => call.arguments),
+        [{ path: 'a.ts' }, { path: 'b.ts' }],
+      );
     },
   );
 });

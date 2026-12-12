@@ -6,41 +6,25 @@
  * 运行时必须同样合法）。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { RetrievalContextConfig } from '../../contracts/ports/config/retrievalContextConfig.ts';
 import type { RetrievalContextPolicy } from '../../contracts/ports/context/retrievalContextPort.ts';
 import type { FileConfig } from './configFile.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import type { FactoryDefaults } from "./retrievalContextConfigValidator/factoryDefaults.ts";
-import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
-const FACTORY = (() => {
-  const file = fileURLToPath(new URL('../../../defaults/kernel/retrieval-context.json', import.meta.url));
-  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
-  /* v8 ignore start */
-  if (!existsSync(file)) {
-    throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/retrieval-context.json 缺失（安全默认档不允许静默降级）`);
-  }
-  /* v8 ignore stop */
-  const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
-  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
-  /* v8 ignore start */
-  if (
-    (raw.mode !== 'off' && raw.mode !== 'bm25') ||
-    typeof raw.maxSnippets !== 'number' ||
-    !Number.isInteger(raw.maxSnippets) ||
-    raw.maxSnippets < 1 ||
-    typeof raw.maxTokens !== 'number' ||
-    !Number.isInteger(raw.maxTokens) ||
-    raw.maxTokens < 1
-  ) {
-    throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/retrieval-context.json 形状非法（需要 mode/maxSnippets/maxTokens）`);
-  }
-  /* v8 ignore stop */
-  return raw as FactoryDefaults;
-})();
+const FACTORY: FactoryDefaults = ConfigSectionGuard.loadDefaults(
+  'kernel/retrieval-context',
+  Shape.objectOf({
+    mode: Shape.literal('off', 'bm25'),
+    maxSnippets: Shape.isNumber,
+    maxTokens: Shape.isNumber,
+    rewriter: Shape.literal('off', 'model'),
+    rerank: Shape.literal('off', 'model'),
+  }),
+  '需要 mode/maxSnippets/maxTokens/rewriter/rerank',
+);
 
 /** 段规格（声明式；错误文案由组合子通用模板产出，路径 `retrievalContext.*`）。 */
 const SPEC: SectionSpec = {

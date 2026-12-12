@@ -8,7 +8,7 @@
 ## 1. 四层与依赖方向
 
 ```text
-entry      src/*.ts（17 个根文件；完整清单以本文件末尾的机检快照为准）
+entry      src/*.ts（16 个根文件；完整清单以本文件末尾的机检快照为准）
    │  可依赖任意层——入口只做再导出，不承载业务
    ▼
 kernel     src/kernel（主循环 / 上下文 / 门禁 / 适配器 / 组合根 / 回执）
@@ -35,7 +35,7 @@ contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）�
 
 | 入口 | 类 / 位置 | 纪律 |
 | ---- | --------- | ---- |
-| 配置 | `KernelEnv` + `ENV`（`src/kernel/config/kernelEnv.ts`）；`ConfigSections`（`configSections.ts`） | 全仓唯一可读 `process.env` 的类；变量名经 `ENV` 登记表类型检查；127 字段配置**其中 52 个**按 6 个语义分区提供冻结只读视图（分区口径以 `drift:check` 的 `config.fields` 与 `tests/unit/configSections.test.ts` 为准；分区内与跨分区均无重复字段）；裸 `runtime.config.*` 读取为 0（boundary 规则 9；`config.bareReads` 预算 0） |
+| 配置 | `KernelEnv` + `ENV`（`src/kernel/config/kernelEnv.ts`）；`ConfigSections`（`configSections.ts`） | 全仓唯一可读 `process.env` 的类；变量名经 `ENV` 登记表类型检查；128 字段配置**其中 56 个**按 6 个语义分区提供冻结只读视图（分区口径以 `drift:check` 的 `config.fields` 与 `tests/unit/configSections.test.ts` 为准；分区内与跨分区均无重复字段）；裸 `runtime.config.*` 读取为 0（boundary 规则 9；`config.bareReads` 预算 0） |
 | 工具副作用 | `ToolExecutionGate`（`src/kernel/core/stepToolExecutor.ts`） | 审批 → 沙箱 → 授权 → CTA 一条链；`ShellTool` 不重复裁决 |
 | 非工具副作用 | `EffectExecutor`（`src/kernel/core/effects/effectExecutor.ts`） | 长时程验证 / workflow 隔离提交统一走“裁决 → 审计 → 执行”；拒绝抛 `EffectDeniedError` |
 | 会话 | `Session` + `SessionStateStore`（`src/kernel/core/session/`） | 身份 / 跨回合状态 / 回合计数 / close 生命周期 / 当前回合租约由 Agent 持有，无静态可变状态 |
@@ -166,8 +166,8 @@ R1–R5 的执行路径与边界：
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 16 | 864 | 0 | 301 |
-| contracts | 638 | 14,074 | 68 | 0 |
-| kernel | 1826 | 152,608 | 2091 | 325 |
+| contracts | 638 | 14,092 | 68 | 0 |
+| kernel | 1827 | 152,819 | 2101 | 323 |
 | protocols | 216 | 13,271 | 128 | 68 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -178,14 +178,14 @@ R1–R5 的执行路径与边界：
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/attestError.ts` | 194 |
+| `src/contracts/errors/attestError.ts` | 192 |
 | `src/kernel/util/errorMessage.ts` | 124 |
 | `src/kernel/util/logger.ts` | 117 |
 | `src/contracts/ports/tool/toolNames.ts` | 86 |
 | `src/kernel/config/kernelEnv.ts` | 76 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/util/harnessTexts/harnessTexts.ts` | 44 |
-| `src/kernel/util/shapeGuard/shape.ts` | 34 |
+| `src/kernel/util/shapeGuard/shape.ts` | 40 |
 | `src/kernel/protocolsSupport.ts` | 31 |
 | `src/kernel/receipts/jcs.ts` | 29 |
 <!-- arch:report:end -->

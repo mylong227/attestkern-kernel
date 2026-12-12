@@ -32,14 +32,14 @@ import { StreamCompleteness } from './streamCompleteness.ts';
 import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
-/** Gemini 官方 v1beta 基址（配置缺省时使用；CLI 路径由 `defaults/endpoints.json` 提供同值）。 */
-const DEFAULT_BASE_URL = endpointDefaults.urlOf('geminiBase');
+/** 适配器标识（`defaults/endpoints.json#modelAdapters` 的兜底值按它取）。 */
+const ADAPTER_ID = 'gemini';
 
-/** 兜底模型（仅在配置与 `GEMINI_MODEL` 都未给出时使用；该模型在价目表内有登记）。 */
-const DEFAULT_MODEL = 'gemini-2.5-flash';
-
-/** 读取 API Key 的环境变量名（按优先级排列）。 */
-const API_KEY_ENV_KEYS = ['GEMINI_API_KEY', 'GOOGLE_API_KEY'] as const;
+/**
+ * 历史兼容的凭据别名：数据文件声明 `GEMINI_API_KEY`，旧实现还认 `GOOGLE_API_KEY`
+ * （2026-12-12 CR P2-11：主变量名与模型标识改由数据文件提供，别再在代码里写第二份）。
+ */
+const API_KEY_ALIASES = ['GOOGLE_API_KEY'] as const;
 export type { GeminiModelConfig } from "./geminiModel/geminiModelConfig.ts";
 
 /**
@@ -79,26 +79,28 @@ export class GeminiModel implements ModelPort {
    * @throws Error API Key 缺失时抛出（消息列出两个环境变量与 `--api-key` 出口）。
    */
   public constructor(config: GeminiModelConfig) {
-    const envKey = API_KEY_ENV_KEYS.map((key) => (KernelEnv.current()[key] ?? '').trim()).find(
+    const defaults = endpointDefaults.resolveAdapter(ADAPTER_ID);
+    if (defaults === undefined) {
+      throw new AttestError(
+        ErrorCode.CONFIG_ERROR,
+        `defaults/endpoints.json 未登记 "${ADAPTER_ID}" 适配器兜底值（模型/端点/凭据 env 名的单一来源）`,
+      );
+    }
+    const aliasKey = API_KEY_ALIASES.map((key) => (KernelEnv.current()[key] ?? '').trim()).find(
       (value) => value !== '',
     );
-    const apiKey = (config.apiKey ?? '').trim() || envKey || '';
+    const apiKey = (config.apiKey ?? '').trim() || (defaults.apiKey ?? '') || aliasKey || '';
     if (apiKey === '') {
       throw new AttestError(ErrorCode.NETWORK_ERROR, 
-        `Gemini 适配器需要 API Key：请设置 GEMINI_API_KEY 或 GOOGLE_API_KEY 环境变量，` +
+        `Gemini 适配器需要 API Key：请设置 ${defaults.apiKeyEnv ?? 'GEMINI_API_KEY'} 或 GOOGLE_API_KEY 环境变量，` +
           `或通过 --api-key / attestkern.json 的 apiKey 传入（fail-closed，不会发出无凭据请求）`,
       );
     }
     this.apiKey = apiKey;
-    const rawBase =
-      (config.baseUrl ?? '').trim() ||
-      (KernelEnv.current()['GEMINI_BASE_URL'] ?? '').trim() ||
-      DEFAULT_BASE_URL;
+    const rawBase = (config.baseUrl ?? '').trim() || defaults.baseUrl;
     this.baseUrl = rawBase.replace(/\/+$/u, '');
     const configuredModel = config.model.trim();
-    const envModel = (KernelEnv.current()['GEMINI_MODEL'] ?? '').trim();
-    this.model =
-      configuredModel !== '' ? configuredModel : envModel !== '' ? envModel : DEFAULT_MODEL;
+    this.model = configuredModel !== '' ? configuredModel : defaults.model;
     this.maxOutputTokens = GeminiWire.positiveInt(config.maxOutputTokens);
     this.reasoningEffort = config.reasoningEffort;
     this.guard = new ModelRequestGuard(config.timeoutMs ?? config.requestTimeoutMs);
@@ -593,9 +595,13 @@ export class GeminiModel implements ModelPort {
       if (part.functionCall !== undefined) {
         const call = GeminiWire.toolCallOf(part.functionCall, state.toolIds);
         if (call !== undefined) {
-          const existing = state.calls.find(
-            (item) => item.id === call.id && item.name === call.name,
-          );
+          // 合并键必须是**协议层可复现**的 id：Gemini 不保证服务端 id，无 id 的调用每帧都会
+          // 拿到新合成的 id ⇒ 旧判据 `item.id === call.id` 恒不命中，合并分支是死代码
+          // （2026-12-12 CR P2-7）。只有端点显式给了 id 才按 id 合并分片参数。
+          const explicitId = (part.functionCall.id ?? '').trim() !== '';
+          const existing = explicitId
+            ? state.calls.find((item) => item.id === call.id && item.name === call.name)
+            : undefined;
           let merged = call.arguments;
           if (existing === undefined) {
             state.calls.push(call);

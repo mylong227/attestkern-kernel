@@ -9,6 +9,7 @@ import { ArrayAt } from '../../util/arrayAt.ts';
 
 import type { ModelRouterOptions } from '../../../contracts/ports/model/modelRouterOptions.ts';
 import { Ucb1Bandit } from '../../util/concurrency/ucb1Bandit.ts';
+import { TokenEstimator } from '../../context/tokenEstimator.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
@@ -39,6 +40,8 @@ export class ModelRouter implements ModelPort {
   private readonly spend: Map<string, number> = new Map();
   /** UCB1 自适应路由的臂统计（仅 ucb1 策略使用）。 */
   private readonly bandit: Ucb1Bandit;
+  /** by-context 的 token 估算器（与全仓记账同一口径）。 */
+  private readonly estimator = new TokenEstimator();
 
   public constructor(
     /** 路由配置：候选模型与选择策略（entries 为空时构造抛错）。 */
@@ -282,12 +285,16 @@ export class ModelRouter implements ModelPort {
 
   /**
    * by-context（OBS-02）：按请求估算 token 排除装不下的 entry，再取窗口最小者
-   * （窗口小通常更便宜/更快）。估算用字符数/4 的保守近似，不引 tokenizer。
+   * （窗口小通常更便宜/更快）。
+   *
+   * 2026-12-12 CR P1-4：估算改用 `TokenEstimator`（与全仓记账同一口径，CJK 按字计）。
+   * 旧实现 `JSON.stringify(...).length / 4` 把中文请求低估 4 倍 ⇒ `fits` 过滤恒通过，
+   * 请求被路由给装不下的模型。
    * @param request 模型请求。
    * @returns 选中的 entry 下标。
    */
   private selectByContext(request: ModelRequest): number {
-    const estimated = Math.ceil(JSON.stringify(request.messages).length / 4);
+    const estimated = this.estimator.estimateMessages(request.messages);
     const fits = this.options.entries
       .map((entry, index) => ({ entry, index }))
       .filter(

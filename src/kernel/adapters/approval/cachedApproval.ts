@@ -28,7 +28,7 @@ export class CachedApproval implements ApprovalPort {
 
   /** 裁决缓存表：缓存键 → 审批裁决（Map 插入序即 LRU 旧→新）。 */
   private readonly store = new Map<string, ApprovalDecision>();
-  /** 已撤销等待的键：迟到裁决只返回给原调用方，不得写回缓存。 */
+  /** 已撤销等待的调用：迟到裁决只返回给原调用方，不得写回缓存。 */
   private readonly discarded = new Set<string>();
   /** 缓存上限，超出淘汰最久未用条目。 */
   private readonly maxEntries: number;
@@ -95,9 +95,12 @@ export class CachedApproval implements ApprovalPort {
       return cached;
     }
     this.missCount += 1;
+    const waitId = CachedApproval.waitIdOf(request, key);
     const decision = await this.inner.decide(request);
     // 等待期间调用方已超时撤销：只把裁决交回原调用方，不写缓存（否则「迟到允许」被预支）。
-    if (this.discarded.delete(key)) {
+    // 2026-12-12 CR P2-3：标记按**调用身份**记（callId），不再按缓存键——同键重试曾能消费掉
+    // 真正被撤销那次的标记，使迟到的 allow 重新写回缓存。
+    if (this.discarded.delete(waitId)) {
       return decision;
     }
     if (this.shouldCache(decision)) {
@@ -115,7 +118,7 @@ export class CachedApproval implements ApprovalPort {
     this.inner.discard?.(request);
     const key = this.keyOf(request);
     this.store.delete(key);
-    this.discarded.add(key);
+    this.discarded.add(CachedApproval.waitIdOf(request, key));
     // 遍历一遍键快照，按序删到上限为止（不用 break/return，避免迭代器完成态这种不可达分支）。
     for (const oldest of [...this.discarded.keys()]) {
       if (this.discarded.size > this.maxEntries) {
@@ -168,6 +171,18 @@ export class CachedApproval implements ApprovalPort {
   private promote(key: string, decision: ApprovalDecision): void {
     this.store.delete(key);
     this.store.set(key, decision);
+  }
+
+  /**
+   * 等待身份：`callId` 存在时用「缓存键 + callId」，否则退回缓存键。
+   *
+   * 用 callId 是为了让「同键重试」与「被撤销的那次等待」互不干扰——缓存键相同不代表是同一次调用。
+   * @param request 审批请求。
+   * @param key 该请求的缓存键。
+   * @returns 撤销标记的键。
+   */
+  private static waitIdOf(request: ApprovalRequest, key: string): string {
+    return request.callId === undefined ? key : `${key}\u0000${request.callId}`;
   }
 
   /** 构造缓存键：字段顺序固定，保证序列化稳定。

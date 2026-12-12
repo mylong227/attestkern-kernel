@@ -5,17 +5,13 @@ import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValid
 import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
 import { ModelQueryRewriter } from '../context/modelQueryRewriter.ts';
 import { ModelReranker } from '../context/modelReranker.ts';
+import type { ContextCompactor } from '../context/contextCompactor.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import { ToolResultBudgetMeter } from '../observability/toolResultBudgetMeter.ts';
-import type { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
-import type { ReasoningEffort } from '../util/reasoningBudget.ts';
 import { AgentCompactor } from './agentCompactor.ts';
 import { AgentLimits } from './agentLimits.ts';
 import type { AgentStepAssemblerDeps } from "./agentStepAssembler/agentStepAssemblerDeps.ts";
-import type { EffectJournal } from './effectJournal.ts';
 import type { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
-import type { CancellationToken } from './loop/cancellationToken.ts';
-import type { EventPersister } from './loop/eventPersister.ts';
 import { LoopGuard } from './loop/loopGuard.ts';
 import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
 import { SessionScopedState } from './session/sessionScopedState.ts';
@@ -24,6 +20,7 @@ import { StepRunner } from './stepRunner.ts';
 import { TurnPolicy } from './turn/turnPolicy.ts';
 import { TurnRunner, type TurnCompletionServices, type TurnServices } from './turnRunner.ts';
 export type { AgentStepAssemblerDeps } from "./agentStepAssembler/agentStepAssemblerDeps.ts";
+import type { TurnInput } from "./agentStepAssembler/turnInput.ts";
 
 /**
  * 单步/回合装配器（R7 上帝类收口，从 `Agent.buildTurnRunner` 按职责缝整体外移）：
@@ -45,66 +42,137 @@ export class AgentStepAssembler {
    */
   public static assemble(
     deps: AgentStepAssemblerDeps,
-    turn: {
-      readonly recorder: SessionRecorder;
-      readonly cancel: CancellationToken;
-      readonly persister: EventPersister;
-      readonly reasoningEffort: ReasoningEffort | undefined;
-      readonly policySnapshotHash: string;
-      readonly effectJournal: EffectJournal | undefined;
-      readonly authorizationLedger: AuthorizationLedger | undefined;
-      /** 会话级跨回合状态（缺省自建；直接构造装配的测试形态零行为变更）。 */
-      readonly sessionState?: SessionScopedState | undefined;
-    },
+    turn: TurnInput,
   ): TurnRunner {
-    const { recorder, cancel, persister, reasoningEffort, policySnapshotHash, effectJournal, authorizationLedger } = turn;
+    const { recorder, persister } = turn;
     const sessionState = turn.sessionState ?? new SessionScopedState();
     /** 配置七分区视图（一次构造；本方法内所有读取走分区，不再裸读 runtime.config）。 */
     const sections = ConfigSections.view(deps.runtime.config);
     // 压缩器先建为局部量：M60 检索供给要共享它的 TokenEstimator（消并行缓存栈，M8-P2 纪律）。
     const compactor = AgentCompactor.build(deps.runtime, deps.calibration);
     // M60 检索供给：配置开启才构造（off ⇒ undefined ⇒ 零行为变更）。归 StepRunnerDeps
-    // （与 capflow 同课：spread 透传绕过 TS 超属性检查）。审计出口接 recorder——
-    // 机读留证（docIds/分数/丢弃计数）落事件日志，投影侧按 `ATTESTKERN_RETRIEVAL_V1` 标记剔除。
+    // （与 capflow 同课：spread 透传绕过 TS 超属性检查）。
+    const retrievalContext = AgentStepAssembler.buildRetrievalContext(deps, sections, compactor, recorder);
+    const step = AgentStepAssembler.buildStepRunner({
+      deps,
+      sections,
+      turn,
+      compactor,
+      sessionState,
+      ...(retrievalContext === undefined ? {} : { retrievalContext }),
+    });
+    const policy = AgentStepAssembler.buildPolicy(sections, deps);
+    const services: TurnServices = {
+      persister,
+      ...(deps.runtime.turnDiff !== undefined ? { turnDiff: deps.runtime.turnDiff } : {}),
+      autoCheckpoints: deps.autoCheckpoints,
+      ...(deps.runtime.longTermMemory !== undefined
+        ? { longTerm: deps.runtime.longTermMemory }
+        : {}),
+      ...(deps.runtime.memoryExtractor !== undefined
+        ? { extractor: deps.runtime.memoryExtractor }
+        : {}),
+      ...(deps.runtime.workflowMemory !== undefined
+        ? { workflowMemory: deps.runtime.workflowMemory }
+        : {}),
+    };
+    const completionGate = AgentStepAssembler.buildCompletionGate(
+      deps.runtime,
+      deps.longHorizon,
+      recorder.sessionId(),
+    );
+    const completion: TurnCompletionServices = {
+      ...(completionGate !== undefined ? { gate: completionGate } : {}),
+      ...(deps.runtime.reviewer !== undefined ? { reviewer: deps.runtime.reviewer } : {}),
+      reviewBlock: deps.reviewBlock,
+      ...(sections.tools.todo !== undefined ? { todo: sections.tools.todo } : {}),
+    };
+    return new TurnRunner({
+      stepRunner: step,
+      recorder,
+      policy,
+      services,
+      completion,
+      steering: () => deps.steering.take(recorder.sessionId()),
+    });
+  }
+
+  /**
+   * 构造检索供给（M60）：配置 `off` 时返回 undefined（零行为变更）。
+   *
+   * 从 `assemble` 抽出（2026-12-12 CR P3-1）：单方法 189 行，混了「读配置 / 构造有副作用的
+   * 协作者 / 绑 deps」三级抽象。本段只负责检索供给，审计出口接 recorder（机读留证落事件日志，
+   * 投影侧按 `ATTESTKERN_RETRIEVAL_V1` 标记剔除）。
+   * @param deps Agent 侧协作者束。
+   * @param sections 配置分区视图。
+   * @param compactor 压缩器（共享其 TokenEstimator）。
+   * @param recorder 会话记录器（审计出口）。
+   * @returns 检索供给；未启用为 undefined。
+   */
+  private static buildRetrievalContext(
+    deps: AgentStepAssemblerDeps,
+    sections: ReturnType<typeof ConfigSections.view>,
+    compactor: ContextCompactor,
+    recorder: SessionRecorder,
+  ): RetrievalContextSupply | undefined {
     const retrievalPolicy = RetrievalContextConfigValidator.resolve(sections.tools.retrievalContext);
-    const retrievalContext =
-      retrievalPolicy.mode === 'off'
-        ? undefined
-        : new RetrievalContextSupply({
-            retrieval: deps.runtime.retrieval,
-            policy: retrievalPolicy,
-            estimatorOf: (text) => compactor.estimatorOf().estimate(text),
-            ...(deps.runtime.budgetDegrade !== undefined
-              ? { budgetDegrade: deps.runtime.budgetDegrade }
-              : {}),
-            // M40/工具面同款口径：弱证据阈值覆盖透传（review-r5 P2-4），供给面不另设基线。
-            ...(sections.tools.promptInjectionGuardThresholds !== undefined
-              ? { thresholds: sections.tools.promptInjectionGuardThresholds }
-              : {}),
-            // M66 查询改写：rewriter=model 才接（off 缺省零行为）。
-            ...(retrievalPolicy.rewriter === 'model'
-              ? { rewriter: new ModelQueryRewriter(deps.runtime.model) }
-              : {}),
-            // M67 检索精排：rerank=model 才接（off 缺省零行为；降档时供给侧跳过）。
-            ...(retrievalPolicy.rerank === 'model'
-              ? { reranker: new ModelReranker(deps.runtime.model) }
-              : {}),
-            audit: (report) => {
-              recorder.system(RetrievalContextSupply.encodeReport(report));
-              // M68 注入面回授：有片段注入上下文 ⇒ 台账授予 injected-untrusted 能力
-              // （独立于工具执行来源；幂等）。丢弃/跳过不算注入（内容未进注意力）。
-              if (report.injected.length > 0) {
-                deps.capflowAssessor?.observeInjection?.();
-              }
-            },
-          });
+    if (retrievalPolicy.mode === 'off') {
+      return undefined;
+    }
+    return new RetrievalContextSupply({
+      retrieval: deps.runtime.retrieval,
+      policy: retrievalPolicy,
+      estimatorOf: (text) => compactor.estimatorOf().estimate(text),
+      ...(deps.runtime.budgetDegrade !== undefined
+        ? { budgetDegrade: deps.runtime.budgetDegrade }
+        : {}),
+      // M40/工具面同款口径：弱证据阈值覆盖透传（review-r5 P2-4），供给面不另设基线。
+      ...(sections.tools.promptInjectionGuardThresholds !== undefined
+        ? { thresholds: sections.tools.promptInjectionGuardThresholds }
+        : {}),
+      // M66 查询改写：rewriter=model 才接（off 缺省零行为）。
+      ...(retrievalPolicy.rewriter === 'model'
+        ? { rewriter: new ModelQueryRewriter(deps.runtime.model) }
+        : {}),
+      // M67 检索精排：rerank=model 才接（off 缺省零行为；降档时供给侧跳过）。
+      ...(retrievalPolicy.rerank === 'model'
+        ? { reranker: new ModelReranker(deps.runtime.model) }
+        : {}),
+      audit: (report) => {
+        recorder.system(RetrievalContextSupply.encodeReport(report));
+        // M68 注入面回授：有片段注入上下文 ⇒ 台账授予 injected-untrusted 能力
+        // （独立于工具执行来源；幂等）。丢弃/跳过不算注入（内容未进注意力）。
+        if (report.injected.length > 0) {
+          deps.capflowAssessor?.observeInjection?.();
+        }
+      },
+    });
+  }
+
+  /**
+   * 绑定 `StepRunner` 的依赖束（从 `assemble` 抽出的第二段）。
+   *
+   * 只做「端口 → StepRunnerDeps」的声明式绑定；条件字段一律用条件 spread（保持既有语义与
+   * 零行为变更承诺：字段放错对象在编译期不可见，故分组集中在一处便于复核）。
+   * @param input 装配输入（协作者束、分区视图、回合输入、压缩器、会话状态、可选检索供给）。
+   * @returns 已绑定的步骤执行器。
+   */
+  private static buildStepRunner(input: {
+    readonly deps: AgentStepAssemblerDeps;
+    readonly sections: ReturnType<typeof ConfigSections.view>;
+    readonly turn: TurnInput;
+    readonly compactor: ContextCompactor;
+    readonly sessionState: SessionScopedState;
+    readonly retrievalContext?: RetrievalContextSupply | undefined;
+  }): StepRunner {
+    const { deps, sections, turn, compactor, sessionState, retrievalContext } = input;
+    const { recorder, cancel, reasoningEffort, policySnapshotHash, effectJournal, authorizationLedger } = turn;
     // M63 上下文工程策略：解析降档阶梯（缺省两级全关 = 当前行为快照；解析与校验同源）。
     const contextPolicy = ContextPolicyConfigValidator.resolve(sections.tools.contextPolicy);
-    const step = new StepRunner({
+    return new StepRunner({
       model: deps.runtime.model,
       // M59 能力数据流防火墙：Agent 持有的 assessor（off/未配置为 undefined，零行为变更）。
-      // 归 StepRunnerDeps——执行器在审批门之前读它（放错进 TurnRunner 字面量的教训见
-      // 原 PLAN-2026-11-R4 实施记录（随 R22 文档清偿退役——git 历史可溯）：spread 透传绕过了 TS 超属性检查，机检后才暴露）。
+      // 归 StepRunnerDeps——执行器在审批门之前读它（字段放错对象曾因 spread 绕过 TS 超属性检查）。
       ...(deps.capflowAssessor !== undefined ? { capflow: deps.capflowAssessor } : {}),
       // M106 继承指令信道：委托边显式携带的父代 task（根会话 undefined = 不传，零行为）。
       ...(deps.capflowInheritedTask !== undefined
@@ -196,40 +264,6 @@ export class AgentStepAssembler {
         : {}),
       ...(effectJournal !== undefined ? { effectJournal } : {}),
       ...(authorizationLedger !== undefined ? { authorizationLedger } : {}),
-    });
-    const policy = AgentStepAssembler.buildPolicy(sections, deps);
-    const services: TurnServices = {
-      persister,
-      ...(deps.runtime.turnDiff !== undefined ? { turnDiff: deps.runtime.turnDiff } : {}),
-      autoCheckpoints: deps.autoCheckpoints,
-      ...(deps.runtime.longTermMemory !== undefined
-        ? { longTerm: deps.runtime.longTermMemory }
-        : {}),
-      ...(deps.runtime.memoryExtractor !== undefined
-        ? { extractor: deps.runtime.memoryExtractor }
-        : {}),
-      ...(deps.runtime.workflowMemory !== undefined
-        ? { workflowMemory: deps.runtime.workflowMemory }
-        : {}),
-    };
-    const completionGate = AgentStepAssembler.buildCompletionGate(
-      deps.runtime,
-      deps.longHorizon,
-      recorder.sessionId(),
-    );
-    const completion: TurnCompletionServices = {
-      ...(completionGate !== undefined ? { gate: completionGate } : {}),
-      ...(deps.runtime.reviewer !== undefined ? { reviewer: deps.runtime.reviewer } : {}),
-      reviewBlock: deps.reviewBlock,
-      ...(sections.tools.todo !== undefined ? { todo: sections.tools.todo } : {}),
-    };
-    return new TurnRunner({
-      stepRunner: step,
-      recorder,
-      policy,
-      services,
-      completion,
-      steering: () => deps.steering.take(recorder.sessionId()),
     });
   }
 

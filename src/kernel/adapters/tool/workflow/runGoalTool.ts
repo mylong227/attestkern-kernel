@@ -90,8 +90,13 @@ export class RunGoalTool {
       // 父取消后不再开启下一轮迭代（每轮都是一次完整回合，不提前收手会继续烧 token）。
       signal: context.signal,
     });
-    const result = await runner.run(goal);
-    return { callId: call.id, ok: true, output: this.render(result) };
+    try {
+      const result = await runner.run(goal);
+      return { callId: call.id, ok: true, output: this.render(result) };
+    } finally {
+      // 2026-12-12 CR P1-5：goal 运行时的自建存储句柄随目标结束释放。
+      await runtime.dispose?.();
+    }
   }
 
   /** 渲染结果为带元信息的文本（子会话 ID 可回溯完整轨迹）。

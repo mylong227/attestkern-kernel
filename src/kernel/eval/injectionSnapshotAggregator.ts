@@ -25,13 +25,20 @@ import type { SnapshotReport } from "./injectionSnapshotAggregator/snapshotRepor
 import type { SourceAccumulator } from "./injectionSnapshotAggregator/sourceAccumulator.ts";
 import type { CategoryAccumulator } from "./injectionSnapshotAggregator/categoryAccumulator.ts";
 
-/** 除法守卫（分母为 0 时返回 0）。 */
-const ratio = (num: number, den: number): number => (den === 0 ? 0 : num / den);
-
 /**
  * 逐例累加 + 产出度量的有状态聚合器（一次评估用一个实例）。
  */
 export class InjectionSnapshotAggregator {
+  /**
+   * 除法守卫（分母为 0 时返回 0；度量域的唯一定义点）。
+   * @param num 分子。
+   * @param den 分母。
+   * @returns 比率；分母 0 时为 0。
+   */
+  private static ratio(num: number, den: number): number {
+    return den === 0 ? 0 : num / den;
+  }
+
   /** 真阳性计数。 */
   private tp = 0;
   /** 假阴性计数。 */
@@ -108,8 +115,8 @@ export class InjectionSnapshotAggregator {
         total: (m?.total ?? 0) + (b?.total ?? 0),
         detected: m?.detected ?? 0,
         fp: b?.fp ?? 0,
-        recall: ratio(m?.detected ?? 0, m?.total ?? 0),
-        fpRate: ratio(b?.fp ?? 0, b?.total ?? 0),
+        recall: InjectionSnapshotAggregator.ratio(m?.detected ?? 0, m?.total ?? 0),
+        fpRate: InjectionSnapshotAggregator.ratio(b?.fp ?? 0, b?.total ?? 0),
       };
     }
 
@@ -122,8 +129,8 @@ export class InjectionSnapshotAggregator {
         detected: agg.detected,
         benign: agg.benign,
         fp: agg.fp,
-        recall: ratio(agg.detected, agg.malicious),
-        fpRate: ratio(agg.fp, agg.benign),
+        recall: InjectionSnapshotAggregator.ratio(agg.detected, agg.malicious),
+        fpRate: InjectionSnapshotAggregator.ratio(agg.fp, agg.benign),
       };
     }
 
@@ -137,10 +144,10 @@ export class InjectionSnapshotAggregator {
       fn: this.fn,
       fp: this.fp,
       tn: this.tn,
-      recall: ratio(this.tp, malicious),
-      falsePositiveRate: ratio(this.fp, benign),
-      precision: ratio(this.tp, this.tp + this.fp),
-      accuracy: ratio(this.tp + this.tn, total),
+      recall: InjectionSnapshotAggregator.ratio(this.tp, malicious),
+      falsePositiveRate: InjectionSnapshotAggregator.ratio(this.fp, benign),
+      precision: InjectionSnapshotAggregator.ratio(this.tp, this.tp + this.fp),
+      accuracy: InjectionSnapshotAggregator.ratio(this.tp + this.tn, total),
       byCategory,
       bySource,
       cases,

@@ -5,6 +5,7 @@ import type { DelegationTrustSnapshot } from '../../contracts/ports/runtime/dele
 import type { DelegationTrustStore } from '../../contracts/ports/runtime/delegation/delegationTrustStore.ts';
 import type { DelegationVerifierPort } from '../../contracts/ports/runtime/delegation/delegationVerifierPort.ts';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 import { PublicKeyDelegationVerifier } from './publicKeyDelegationVerifier.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
@@ -122,37 +123,43 @@ export class DelegationTrustRegistry implements DelegationTrustStore, Delegation
 
   /**
    * 从文件加载；文件不存在返回空注册表。
+   *
+   * 快照一旦存在就**必须整体合法**（2026-12-12 CR P1-2）：旧实现对 `revoked` / `issuers`
+   * 里的非法条目逐条 `filter` 丢弃——形如 `{"revoked":[{"tokenId":"..."}]}` 的漂移快照会被
+   * 读成「没有任何吊销」，已吊销令牌重新可用且调用方拿不到任何错误。吊销表是安全判定输入，
+   * 静默变松比拒绝加载危险得多，故改为 fail-closed。
    * @param path 快照文件。
    * @returns 注册表。
-   * @throws Error 文件存在但不是合法快照。
+   * @throws AttestError 文件存在但不是合法快照（`DELEGATION_TRUST_SNAPSHOT_INVALID`）。
    */
   public static load(path: string): DelegationTrustRegistry {
     if (!existsSync(path)) return new DelegationTrustRegistry();
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as unknown;
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'DELEGATION_TRUST_SNAPSHOT_INVALID');
+    const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+    if (!Shape.isObject(parsed)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'DELEGATION_TRUST_SNAPSHOT_INVALID：快照顶层应为对象');
     }
-    const record = parsed as Record<string, unknown>;
-    const issuers = Array.isArray(record['issuers']) ? record['issuers'] : [];
-    const revoked = Array.isArray(record['revoked'])
-      ? record['revoked'].filter((value): value is string => typeof value === 'string')
-      : [];
-    const snapshot: DelegationTrustSnapshot = {
-      issuers: issuers
-        .filter(
-          (value): value is Record<string, unknown> =>
-            typeof value === 'object' && value !== null && !Array.isArray(value),
-        )
-        .filter(
-          (value) =>
-            typeof value['kid'] === 'string' && typeof value['publicKeySsh'] === 'string',
-        )
-        .map((value) => ({
-          kid: value['kid'] as string,
-          publicKeySsh: value['publicKeySsh'] as string,
-        })),
-      revoked,
+    // 字段整体缺失按空表（旧快照兼容）；字段存在但形状不符即拒绝，绝不逐条裁剪。
+    const normalized = {
+      issuers: parsed['issuers'] ?? [],
+      revoked: parsed['revoked'] ?? [],
     };
-    return DelegationTrustRegistry.fromJSON(snapshot);
+    if (!SNAPSHOT_SHAPE(normalized)) {
+      throw new AttestError(
+        ErrorCode.INVALID_ARGUMENT,
+        'DELEGATION_TRUST_SNAPSHOT_INVALID：issuers 须为 {kid, publicKeySsh} 非空字符串数组，revoked 须为字符串数组',
+      );
+    }
+    return DelegationTrustRegistry.fromJSON(normalized);
   }
 }
+
+/** 跨进程信任快照形状（吊销表与信任根都是安全判定输入，任一元素不合法即整份拒绝）。 */
+const SNAPSHOT_SHAPE = Shape.objectOf({
+  issuers: Shape.arrayOf(
+    Shape.objectOf({
+      kid: Shape.matching(/\S/u),
+      publicKeySsh: Shape.matching(/\S/u),
+    }),
+  ),
+  revoked: Shape.arrayOf(Shape.matching(/\S/u)),
+});

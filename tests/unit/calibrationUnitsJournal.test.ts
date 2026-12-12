@@ -80,3 +80,20 @@ test('m47.journal：多类同时追加；单元不变时 delta 为空', () => {
   }
   assert.equal(journal.hasBaseline('s-missing'), false);
 });
+
+test('m47.journal：会话表有上限，超出淘汰最旧（2026-12-12 CR P2-6）', () => {
+  const journal = new CalibrationUnitsJournal();
+  const base = {
+    READ_ONLY: units(1),
+    STATE_MUTATING: [] as readonly CalibrationUnit[],
+    PRIVILEGED_ACTUATE: [] as readonly CalibrationUnit[],
+  };
+  const limit = CalibrationUnitsJournal.MAX_SESSIONS;
+  for (let index = 0; index <= limit; index += 1) {
+    journal.commit(`s-${String(index)}`, `snap-${String(index)}`, base);
+  }
+  assert.equal(journal.hasBaseline('s-0'), false, '最旧会话必须被淘汰');
+  assert.equal(journal.hasBaseline(`s-${String(limit)}`), true, '最新会话保留');
+  // 被淘汰的会话下次 plan 退回 full（增量规划语义仍正确）。
+  assert.equal(journal.plan('s-0', 'snap-x', base).mode, 'full');
+});

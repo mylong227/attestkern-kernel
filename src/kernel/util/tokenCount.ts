@@ -50,6 +50,35 @@ export class TokenCount {
   }
 
   /**
+   * 由 wire 层三计数构造用量；**任一主计数缺失即整条不可用**（返回 undefined）。
+   *
+   * 2026-12-12 CR P1-3：这是「缺字段不得伪造成 0」的**唯一**实现——OpenAI 兼容与 Responses
+   * 两条通路此前各写一份判据，Responses 那份把缺字段收窄成 0，成本账本记 $0、硬预算永不熔断。
+   * `total` 缺失时按 prompt+completion 兜底，且不得低于二者之和（端点自报更小属于畸形）。
+   * @param prompt 输入 token（wire 原值，不可信）。
+   * @param completion 输出 token（wire 原值，不可信）。
+   * @param total 总 token（wire 原值，可缺）。
+   * @param cachedPromptTokens 提示缓存命中量（未知为 undefined，不臆造 0）。
+   * @returns 可用时返回 `ModelUsage`；任一主计数不可计量时为 undefined。
+   */
+  public static usageOf(
+    prompt: unknown,
+    completion: unknown,
+    total: unknown,
+    cachedPromptTokens?: number | undefined,
+  ): ModelUsage | undefined {
+    if (!TokenCount.isCount(prompt) || !TokenCount.isCount(completion)) {
+      return undefined;
+    }
+    return {
+      promptTokens: prompt,
+      completionTokens: completion,
+      totalTokens: Math.max(TokenCount.of(total), prompt + completion),
+      cachedPromptTokens,
+    };
+  }
+
+  /**
    * 该值是否为可计量的 token 数（有限且非负）。
    *
    * 与 {@link TokenCount.of} 同一判据：调用方据此区分「本来有效」与「被收窄成 0 的畸形值」，

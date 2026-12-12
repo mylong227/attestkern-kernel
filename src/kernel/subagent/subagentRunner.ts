@@ -79,6 +79,10 @@ export class SubagentRunner {
         truncated: true,
         aborted: request.signal?.aborted === true,
       };
+    } finally {
+      // 2026-12-12 CR P1-5：子代自建存储（SQLite）的句柄必须随子代理结束释放，
+      // 否则长驻服务每跑一个子代理就漏一个连接（Windows 上还会锁住 worktree 目录）。
+      await runtime.dispose?.();
     }
   }
 

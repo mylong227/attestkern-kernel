@@ -9,7 +9,6 @@
  *
  * fail-closed：策略问题进入 `problems[]` 并压 `ok`/`compliant`，不靠调用方另读日志。
  */
-import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type {
 AuditPack,
 AuditPackExpectation,
@@ -17,6 +16,7 @@ AuditPackVerdict,
 ReceiptProblem,
 ReceiptProblemCode,
 } from '../../contracts/ports/receipts/auditPack.ts';
+import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
 import { Rfc3161Verifier } from './anchors/rfc3161Verifier.ts';
 import type { TrustStore } from './auditPack/trustStore.ts';
@@ -96,7 +96,7 @@ export class ReceiptPolicy {
         for (const anchor of anchors) {
           if (anchor?.kind !== 'rfc3161' || typeof anchor.token !== 'string') continue;
           for (const trust of quorum.trusts) {
-            const verdict = Rfc3161Verifier.verify(anchor.token, payloadOf(receipt), { trust });
+            const verdict = Rfc3161Verifier.verify(anchor.token, ReceiptPolicy.payloadOf(receipt), { trust });
             if (verdict.status === 'verified' && verdict.signerFingerprint !== undefined) {
               witnesses.add(verdict.signerFingerprint);
             }
@@ -125,17 +125,17 @@ export class ReceiptPolicy {
       problems,
     };
   }
-}
 
-/**
- * 取回执载荷的规范化字节（签名字节与 TSA imprint 的共同输入）。
- * @param receipt 回执（可能来自不可信 JSON）。
- * @returns UTF-8 规范字节；不可规范化时返回空 Buffer（由上游问题码承担）。
- */
-const payloadOf = (receipt: ActionReceipt): Buffer => {
-  try {
-    return Buffer.from(Jcs.serialize(receipt.payload), 'utf8');
-  } catch {
-    return Buffer.alloc(0);
+  /**
+   * 取回执载荷的规范化字节（签名字节与 TSA imprint 的共同输入）。
+   * @param receipt 回执（可能来自不可信 JSON）。
+   * @returns UTF-8 规范字节；不可规范化时返回空 Buffer（由上游问题码承担）。
+   */
+  private static payloadOf(receipt: ActionReceipt): Buffer {
+    try {
+      return Buffer.from(Jcs.serialize(receipt.payload), 'utf8');
+    } catch {
+      return Buffer.alloc(0);
+    }
   }
-};
+}

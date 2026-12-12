@@ -1,6 +1,7 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
+import { TokenEstimator } from './tokenEstimator.ts';
 import type { ContextShaperOptions } from "./contextShapers/contextShaperOptions.ts";
 import { HeadTailTrimmer } from './headTailTrimmer.ts';
 export type { ContextShaperOptions } from "./contextShapers/contextShaperOptions.ts";
@@ -31,6 +32,9 @@ export class ContextShapers {
   /** 默认保留最近工具结果条数。 */
   public static readonly DEFAULT_KEEP_RECENT_TOOL_RESULTS = 6;
 
+  /** 共享估算器（内部缓存有界；与全仓 token 记账同一口径，CJK 按字计）。 */
+  private static readonly ESTIMATOR = new TokenEstimator();
+
   /**
    * 应用分层削减。
    * @param messages 原始投影消息。
@@ -60,6 +64,7 @@ export class ContextShapers {
           keepRecent:
             options.keepRecentToolResults ?? ContextShapers.DEFAULT_KEEP_RECENT_TOOL_RESULTS,
           contextWindowTokens: options.contextWindowTokens ?? 128_000,
+          estimator: options.tokenEstimator ?? ContextShapers.ESTIMATOR,
         })
       : { messages: trimmed.messages, count: 0 };
     return {
@@ -153,10 +158,12 @@ export class ContextShapers {
       readonly snipAtRatio: number;
       readonly keepRecent: number;
       readonly contextWindowTokens: number;
+      readonly estimator: TokenEstimator;
     },
   ): { readonly messages: readonly ModelMessage[]; readonly count: number } {
-    const charBudget = opts.contextWindowTokens * 4;
-    if (ContextShapers.charsOf(messages) <= charBudget * opts.snipAtRatio) {
+    // 2026-12-12 CR P1-4：按 token 估算（与记账同口径）而不是「窗口 × 4 = 字符」。
+    // 旧口径对纯中文内容把阈值放大 4 倍（CJK 1 字 = 1 token），真超窗时判定「未超」。
+    if (opts.estimator.estimateMessages(messages) <= opts.contextWindowTokens * opts.snipAtRatio) {
       return { messages, count: 0 };
     }
     const toolIndexes: number[] = [];

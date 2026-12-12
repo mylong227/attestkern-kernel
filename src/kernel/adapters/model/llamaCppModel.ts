@@ -487,7 +487,7 @@ export class LlamaCppModel implements ModelPort {
     });
   }
 
-  /** 流式工具调用增量合入：有 index 按槽位分桶、无 index 按函数名合并，片段累积到流末再解析。 */
+  /** 流式工具调用增量合入：有 index 按槽位分桶；无 index 只有**未解析参数的分片续传**才复用槽位。 */
   private mergeToolCalls(target: PipelineToolCall[], calls: readonly OllamaToolCall[]): void {
     for (const call of calls) {
       // 2026-11-10 内存审计：index 被直接当数组下标，端点给巨大值时会把列表撑成稀疏长数组。
@@ -498,7 +498,7 @@ export class LlamaCppModel implements ModelPort {
         rawIndex >= 0 &&
         rawIndex < LlamaCppModel.MAX_TOOL_SLOTS
           ? rawIndex
-          : this.indexOfName(target, call.function.name);
+          : this.continuationSlotOf(target, call);
       const existing = target[slot];
       if (existing === undefined) {
         target[slot] = {
@@ -523,14 +523,23 @@ export class LlamaCppModel implements ModelPort {
     }
   }
 
-  /** 查找同名调用的已有槽位（无 index 时的回退定位）。
+  /**
+   * 无 `index` 时的槽位定位（2026-12-12 CR P2-8）。
+   *
+   * 旧实现按**函数名**合并：同一条消息里两个 `read_file` 并行调用（合法且常见）会被并成一条
+   * ——对象形态后者静默覆盖前者，字符串形态拼成 `{…}{…}` 非法 JSON。现在只有「同名槽位仍在
+   * 累积未解析文本」才视为分片续传，其余一律新开槽位。
    * @param target 已累积的调用列表。
-   * @param name 函数名。
-   * @returns 首个同名条目下标；无同名条目时返回列表长度（即新槽位）。
+   * @param call 当前增量调用。
+   * @returns 复用的续传槽位下标；新调用返回列表长度。
    */
-  private indexOfName(target: readonly PipelineToolCall[], name: string): number {
-    const index = target.findIndex((entry) => entry.name === name);
-    return index >= 0 ? index : target.length;
+  private continuationSlotOf(target: readonly PipelineToolCall[], call: OllamaToolCall): number {
+    if (typeof call.function.arguments !== 'string') return target.length;
+    for (let index = target.length - 1; index >= 0; index -= 1) {
+      const slot = target[index];
+      if (slot?.name === call.function.name && slot.partial !== undefined) return index;
+    }
+    return target.length;
   }
 
   /** 收尾：把分片累积的 arguments 解析成形（每个槽位只解析一次）。

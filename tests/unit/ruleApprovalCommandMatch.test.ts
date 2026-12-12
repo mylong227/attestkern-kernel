@@ -54,3 +54,10 @@ test('commandGlob 规范化：大小写与空白折叠后仍按 glob 语义匹�
   assert.equal(await approval.decide(request('git push origin main')), 'deny');
   assert.equal(await approval.decide(request('git status')), 'allow');
 });
+
+test('permitsEverything 自述：只有 defaultDecision=allow 才声明放权（2026-12-12 CR P1-1）', () => {
+  assert.equal(new RuleApproval({ rules: [] }).permitsEverything, false);
+  assert.equal(new RuleApproval({ rules: [], defaultDecision: 'deny' }).permitsEverything, false);
+  assert.equal(new RuleApproval({ rules: [], defaultDecision: 'ask' }).permitsEverything, false);
+  assert.equal(new RuleApproval({ rules: [], defaultDecision: 'allow' }).permitsEverything, true);
+});

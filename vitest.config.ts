@@ -23,7 +23,7 @@ export default defineConfig({
      * 全局覆盖率天然偏低；把当前实测值固定为地板，保证**只升不降**。关键路径的地板后续按目录收紧。
      * 基线（2026-11-08 闭环，243 文件 / 1180 用例，AG-UI/ACP/MCP v2/Windows/RFC3161/策略层判据补齐后复测）：
      * statements/lines 61.09%、branches 73.63%、functions 72.92%——阈值取略低于基线的整数，
-     * 避免浮点抖动造成假红。
+     * 避免浮点抖动造成假红。2026-12-12 复测：970 文件 / 6775 用例。
      */
     coverage: {
       reportsDirectory: join(tmpdir(), '.vitest-coverage-attestkern-kernel'),

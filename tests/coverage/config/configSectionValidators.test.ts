@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { CalibratedAutonomyConfigValidator } from '../../../src/kernel/config/calibratedAutonomyConfigValidator.ts';
+import { ConfigSectionGuard } from '../../../src/kernel/config/configSectionGuard.ts';
 import { KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';
 import { CapabilityConfigValidator } from '../../../src/kernel/config/capabilityConfigValidator.ts';
 import { CapFlowConfigValidator } from '../../../src/kernel/config/capflowConfigValidator.ts';
@@ -31,6 +32,7 @@ import { RetrievalContextConfigValidator } from '../../../src/kernel/config/retr
 import { SemanticRecallConfigValidator } from '../../../src/kernel/config/semanticRecallConfigValidator.ts';
 import { ssrfPolicyValidator } from '../../../src/kernel/config/ssrfPolicyValidator.ts';
 import { ToolCacheConfigValidator } from '../../../src/kernel/config/toolCacheConfigValidator.ts';
+import { Shape } from '../../../src/kernel/util/shapeGuard/shape.ts';
 
 /** 把任意字面量当作分层配置（只测运行时校验）。 */
 const asConfig = (raw: Record<string, unknown>): FileConfig => raw as unknown as FileConfig;
@@ -536,6 +538,24 @@ test('limitsConfigValidator：未声明与合法段放行；未知段/键/非整
 // ConfigSectionGuard 家族（toolCache / capflow / calibratedAutonomy /
 // retrievalContext / semanticRecall / contextPolicy）
 // ---------------------------------------------------------------------------
+
+test('ConfigSectionGuard.loadDefaults：形状不符/文件缺失 fail-closed（2026-12-12 CR P2-9）', () => {
+  assert.throws(
+    () =>
+      ConfigSectionGuard.loadDefaults(
+        'kernel/semantic-recall',
+        Shape.objectOf({ mode: Shape.literal('on') }),
+        "需要 mode: 'on'",
+      ),
+    (error: unknown) =>
+      (error as { code?: string }).code === 'CONFIG_ERROR' &&
+      /形状非法/u.test((error as Error).message),
+  );
+  assert.throws(
+    () => ConfigSectionGuard.loadDefaults('kernel/does-not-exist', Shape.isObject, 'x'),
+    (error: unknown) => (error as { code?: string }).code === 'NOT_FOUND',
+  );
+});
 
 test('ConfigSectionGuard 家族：未声明一律放行', () => {
   assert.equal(ToolCacheConfigValidator.validate(asConfig({})), undefined);

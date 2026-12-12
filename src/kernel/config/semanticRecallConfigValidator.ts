@@ -7,33 +7,19 @@
  * 共用同一判定，杜绝「装配开、诊断报 off」的双口径。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
 import type { FileConfig } from './configFile.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import { ENV, KernelEnv } from './kernelEnv.ts';
 import type { FactoryDefaults } from "./semanticRecallConfigValidator/factoryDefaults.ts";
-import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
-const FACTORY = (() => {
-  const file = fileURLToPath(new URL('../../../defaults/kernel/semantic-recall.json', import.meta.url));
-  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
-  /* v8 ignore start */
-  if (!existsSync(file)) {
-    throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/semantic-recall.json 缺失（安全默认档不允许静默降级）`);
-  }
-  /* v8 ignore stop */
-  const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
-  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
-  /* v8 ignore start */
-  if (raw.mode !== 'off' && raw.mode !== 'on') {
-    throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/semantic-recall.json 形状非法（需要 mode: 'off' | 'on'）`);
-  }
-  /* v8 ignore stop */
-  return raw as FactoryDefaults;
-})();
+const FACTORY: FactoryDefaults = ConfigSectionGuard.loadDefaults(
+  'kernel/semantic-recall',
+  Shape.objectOf({ mode: Shape.literal('off', 'on') }),
+  "需要 mode: 'off' | 'on'",
+);
 
 /** 段规格（声明式；错误文案由组合子通用模板产出，路径 `semanticRecall.*`）。 */
 const SPEC: SectionSpec = {

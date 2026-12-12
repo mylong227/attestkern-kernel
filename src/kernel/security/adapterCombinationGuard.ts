@@ -10,7 +10,7 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export class AdapterCombinationGuard {
   /** 逃生门口令（固定字符串而非布尔，防「顺手 true」）。 */
   public static readonly ACK_UNSAFE = 'unsafe-adapter-combination' as const;
-  /** 放行一切请求的审批器（name 口径）。 */
+  /** 放行一切请求的审批器（name 口径；行为自述见 `ApprovalPort.permitsEverything`）。 */
   private static readonly PERMISSIVE_APPROVALS: ReadonlySet<string> = new Set(['auto']);
   /** 无 OS 级隔离的沙箱（name 口径）。 */
   private static readonly NON_ISOLATING_SANDBOXES: ReadonlySet<string> = new Set([
@@ -84,6 +84,11 @@ export class AdapterCombinationGuard {
     depth = 0,
     source = 'AdapterCombinationGuard',
   ): string | undefined {
+    // 2026-12-12 CR：先看行为自述，再看名字——`RuleApproval(defaultDecision:'allow')`
+    // 行为等价 `AutoApproval`，只按名字判会静默放行「放权审批 × 非隔离沙箱」。
+    if (approvals.permitsEverything === true) {
+      return approvals.name;
+    }
     if (AdapterCombinationGuard.PERMISSIVE_APPROVALS.has(approvals.name)) {
       return approvals.name;
     }

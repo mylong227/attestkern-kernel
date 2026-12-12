@@ -14,6 +14,16 @@ export class RuleApproval implements ApprovalPort {
    */
   public readonly name = 'rules';
 
+  /**
+   * 行为自述（2026-12-12 CR）：`defaultDecision: 'allow'` 时，未命中任何规则的调用一律放行——
+   * 行为等价 `AutoApproval`，组合守卫必须能看见这一点（按端口名 'rules' 判定会漏放）。
+   * 规则表里存在 `deny` 项也不改变该自述：默认放行意味着**绝大多数**工具不经审批。
+   * @returns 默认裁决为 allow 时为 true。
+   */
+  public get permitsEverything(): boolean {
+    return this.defaultDecision === 'allow';
+  }
+
   /** 规则未覆盖时的默认决策（构造时解析，缺省 deny）。 */
   private readonly defaultDecision: ApprovalRuleDecision;
   /** 'ask' 命中时的交互回调；未提供则 ask 一律拒绝。 */

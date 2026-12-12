@@ -484,23 +484,14 @@ export class OpenAiCompatibleModel implements ModelPort {
   /** The total cannot be lower than the provider's known input and output counts. */
   private usageOf(usage: ChatCompletionResponse['usage']): ModelUsage | undefined {
     if (usage == null) return undefined;
-    // 「部分缺失」不得伪造成权威的全 0 用量：网关回 `{}` 时 prompt/completion/total 全缺，
-    // 交给 BudgetedModel 的本地估算兜底；否则成本账本记 $0、硬预算永不触发。
-    // 「部分缺失」不得伪造成权威计数：只要 prompt 或 completion 缺一侧，就无法区分
-    // 「真的 0」与「网关没给」，整条 usage 交给 BudgetedModel 的本地估算兜底
-    // （旧实现把缺侧记 0，成本账本按 $0 计费、硬熔断永不触发）。
-    if (
-      usage.prompt_tokens === undefined || usage.completion_tokens === undefined
-    ) {
-      return undefined;
-    }
-    const promptTokens = TokenCount.of(usage.prompt_tokens);
-    const completionTokens = TokenCount.of(usage.completion_tokens);
-    return {
-      promptTokens, completionTokens,
-      totalTokens: Math.max(TokenCount.of(usage.total_tokens), promptTokens + completionTokens),
-      cachedPromptTokens: this.promptCache.readOpenAiCompatible(usage),
-    };
+    // 判据收口在 `TokenCount.usageOf`（单一真源）：prompt 或 completion 缺一侧即整条不可用，
+    // 交给 BudgetedModel 的本地估算兜底——缺侧记 0 会让成本账本按 $0 计费、硬熔断永不触发。
+    return TokenCount.usageOf(
+      usage.prompt_tokens,
+      usage.completion_tokens,
+      usage.total_tokens,
+      this.promptCache.readOpenAiCompatible(usage),
+    );
   }
 
   /** 解析单个工具调用。

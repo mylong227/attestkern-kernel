@@ -91,11 +91,14 @@ test('DelegationTrustRegistry.load：非法快照 fail-closed、缺省字段回�
   writeFileSync(nullPath, 'null', 'utf8');
   assert.throws(() => DelegationTrustRegistry.load(nullPath), /DELEGATION_TRUST_SNAPSHOT_INVALID/u);
 
+  // 2026-12-12 CR P1-2：字段存在但形状不符一律 fail-closed（旧实现静默过滤，
+  // 漂移的吊销表会被读成「没有任何吊销」⇒ 已吊销令牌重新可用）。
   const nonArrayPath = join(dir, 'non-array.json');
   writeFileSync(nonArrayPath, JSON.stringify({ issuers: 'nope', revoked: 7 }), 'utf8');
-  const empty = DelegationTrustRegistry.load(nonArrayPath);
-  assert.deepEqual(empty.issuers(), []);
-  assert.deepEqual(empty.revokedTokens(), []);
+  assert.throws(
+    () => DelegationTrustRegistry.load(nonArrayPath),
+    /DELEGATION_TRUST_SNAPSHOT_INVALID/u,
+  );
 
   const mixedPath = join(dir, 'mixed.json');
   writeFileSync(
@@ -106,9 +109,18 @@ test('DelegationTrustRegistry.load：非法快照 fail-closed、缺省字段回�
     }),
     'utf8',
   );
-  const mixed = DelegationTrustRegistry.load(mixedPath);
-  assert.deepEqual(mixed.issuers(), [], '非法 issuer 条目被过滤');
-  assert.deepEqual(mixed.revokedTokens(), ['token-1'], '非字符串吊销项被过滤');
+  assert.throws(
+    () => DelegationTrustRegistry.load(mixedPath),
+    /DELEGATION_TRUST_SNAPSHOT_INVALID/u,
+    '非法 issuer / 非字符串吊销项不得被静默过滤',
+  );
+
+  // 字段整体缺失仍按空表兼容（旧快照）。
+  const minimalPath = join(dir, 'minimal.json');
+  writeFileSync(minimalPath, JSON.stringify({}), 'utf8');
+  const empty = DelegationTrustRegistry.load(minimalPath);
+  assert.deepEqual(empty.issuers(), []);
+  assert.deepEqual(empty.revokedTokens(), []);
 });
 
 test('ToolRiskScorer：缺省参数为空对象、未知意图/风险回落基线权重', () => {

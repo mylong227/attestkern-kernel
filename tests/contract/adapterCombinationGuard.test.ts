@@ -196,3 +196,14 @@ test('S1-9：内层端口形状非法时不误判（delegate 指向缺 name/deci
   );
 });
 
+test('S1-10：行为自述缺席时仍按端口名兜底识别放权审批（2026-12-12 CR P1-1）', () => {
+  const root = workspace();
+  // 第三方端口可能没实现 `permitsEverything`（可选字段）；名字 'auto' 的历史口径不得失效。
+  const named = new NamedApproval('auto');
+  assert.equal((named as ApprovalPort).permitsEverything, undefined);
+  assert.throws(
+    () => ConfigFactory.build({ ...baseInput(root), approvals: named, sandbox: new PassthroughSandbox() }),
+    /安全组合拒绝/u,
+  );
+});
+

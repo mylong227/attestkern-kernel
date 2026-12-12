@@ -52,7 +52,7 @@ export class DurableJsonlAppender {
    */
   public appendSync(line: string): TornTailReport {
     const report = this.repairTornTailSync();
-    mkdirIfNeeded(this.path);
+    DurableJsonlAppender.mkdirIfNeeded(this.path);
     appendFileSync(this.path, `${line}\n`, {
       encoding: 'utf8',
       mode: this.options.mode ?? DurableJsonlAppender.DEFAULT_MODE,
@@ -154,7 +154,7 @@ export class DurableJsonlAppender {
     // 再落一条 tombstone 保住「行完整」边界并如实记账。
     const keep = lastNewline + 1;
     truncateSync(this.path, keep);
-    mkdirIfNeeded(this.path);
+    DurableJsonlAppender.mkdirIfNeeded(this.path);
     appendFileSync(
       this.path,
       `${JSON.stringify({ kind: DurableJsonlAppender.TOMBSTONE_KIND, at: new Date().toISOString(), bytes: size - keep })}\n`,
@@ -162,12 +162,12 @@ export class DurableJsonlAppender {
     );
     return { repaired: true, bytesLost: size - keep };
   }
-}
 
-/** 确保目标文件父目录存在（追加前调用；重复 mkdir 幂等）。 */
-const mkdirIfNeeded = (path: string): void => {
-  const dir = dirname(path);
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
+  /** 确保目标文件父目录存在（追加前调用；重复 mkdir 幂等）。 */
+  private static mkdirIfNeeded(path: string): void {
+    const dir = dirname(path);
+    if (!existsSync(dir)) {
+      mkdirSync(dir, { recursive: true });
+    }
   }
-};
+}

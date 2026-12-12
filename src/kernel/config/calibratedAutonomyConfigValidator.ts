@@ -6,33 +6,22 @@
  * `resolve`（校验与运行时解析**同源**：配置层说合法、运行时必须同样合法）。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { CalibratedAutonomyConfig } from '../../contracts/ports/config/calibratedAutonomyConfig.ts';
 import type { FactoryDefaults } from "./calibratedAutonomyConfigValidator/factoryDefaults.ts";
 import type { ResolvedCalibratedAutonomy } from "./calibratedAutonomyConfigValidator/resolvedCalibratedAutonomy.ts";
 import type { FileConfig } from './configFile.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
-import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
-const FACTORY = (() => {
-  const file = fileURLToPath(new URL('../../../defaults/kernel/calibratedAutonomy.json', import.meta.url));
-  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
-  /* v8 ignore start */
-  if (!existsSync(file)) {
-    throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/calibratedAutonomy.json 缺失（安全默认档不允许静默降级）`);
-  }
-  /* v8 ignore stop */
-  const raw = JSON.parse(readFileSync(file, 'utf8')) as FactoryDefaults;
-  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
-  /* v8 ignore start */
-  if (raw.alpha === undefined || typeof raw.minCalibration !== 'number') {
-    throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/calibratedAutonomy.json 形状非法（需要 alpha 与 minCalibration）`);
-  }
-  /* v8 ignore stop */
-  return raw;
-})();
+const FACTORY: FactoryDefaults = ConfigSectionGuard.loadDefaults(
+  'kernel/calibratedAutonomy',
+  Shape.objectOf({
+    alpha: Shape.recordOf(Shape.isNumber),
+    minCalibration: Shape.isNumber,
+  }),
+  '需要 alpha（三类单元的数值表）与 minCalibration',
+);
 
 /** 段规格（声明式；嵌套段 `alpha` 由组合子递归，路径 `calibratedAutonomy.alpha.*`）。 */
 const SPEC: SectionSpec = {

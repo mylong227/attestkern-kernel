@@ -113,6 +113,14 @@ export class ConvergenceCheck {
       measure: (root) => ConvergenceCheck.sourceTextTestsOf(root),
     },
     {
+      // 2026-12-12 CR P3-2：覆盖率豁免必须可计量——否则「新增未测分支 → 加一行注释」永远绿灯，
+      // 而 AGENTS.md §10 要求每种漂移都必须是 drift:check 里一个可实测指标（只降不升）。
+      id: 'tests.v8Ignores',
+      label: 'v8 ignore 指令（覆盖率豁免）',
+      unit: '处',
+      measure: (root) => ConvergenceCheck.srcMatchesOf(root, /\/\*\s*v8 ignore\b/g),
+    },
+    {
       id: 'docs.bytes',
       label: '活文档体积',
       unit: '字节',
@@ -604,7 +612,14 @@ export class ConvergenceCheck {
     const readme = join(root, 'README.md');
     if (existsSync(readme)) files.push(readme);
     let bytes = 0;
-    for (const file of files) bytes += Buffer.byteLength(readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
+    for (const file of files) {
+      // 2026-12-12 CR P3-4：机检生成的快照块不计入「活文档体积」——它由 `arch:update` 随代码
+      // 重算（`arch:check` 保证一致），把它算进预算会让每次代码变更都被迫 `--force` 改文档预算。
+      const text = readFileSync(file, 'utf8')
+        .replace(/\r\n/g, '\n')
+        .replace(/<!--\s*arch:report:start\s*-->[\s\S]*?<!--\s*arch:report:end\s*-->/gu, '');
+      bytes += Buffer.byteLength(text);
+    }
     return bytes;
   }
   /** 门禁脚本物理行（scripts/**\/*.{ts,mjs}）。 */

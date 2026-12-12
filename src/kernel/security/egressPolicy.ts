@@ -38,10 +38,7 @@ export class EgressPolicy {
     }
     const ssrf = new SsrfGuard().inspectUrl(
       url.href,
-      options.ssrf ?? {
-        allowPrivate: env[ENV.egressAllowPrivate] === '1',
-        allowMetadata: false,
-      },
+      EgressPolicy.ssrfOptionsOf(options, env),
     );
     if (ssrf.blocked) return { blocked: true, reason: ssrf.reason };
     const hosts = EgressPolicy.list(env[ENV.egressAllowHosts]);
@@ -99,10 +96,10 @@ export class EgressPolicy {
     } catch {
       return { blocked: true, reason: `DNS 解析失败（fail-closed）: ${String(host)}` };
     }
-    const ssrfOptions: SsrfOptions = options.ssrf ?? {
-      allowPrivate: env[ENV.egressAllowPrivate] === '1',
-      allowMetadata: false,
-    };
+    const ssrfOptions: SsrfOptions = EgressPolicy.ssrfOptionsOf(
+      { ...options, env },
+      env,
+    );
     const guard = new SsrfGuard();
     for (const address of addresses) {
       if (isIP(address) === 0) return { blocked: true, reason: 'DNS 返回非 IP 地址' };
@@ -116,7 +113,36 @@ export class EgressPolicy {
   }
 
   /**
-   * 解析 URL。
+   * 组装 SSRF 选项：出站默认档（默认**拒绝**私网）+ 调用方显式覆盖 + 策略表。
+   *
+   * 2026-12-12 CR P2-5：旧实现是 `options.ssrf ?? 默认档` 的整体替换——组合根恒注入
+   * `{ policy }`，于是 `ATTESTKERN_EGRESS_ALLOW_PRIVATE` 与 `ATTESTKERN_SSRF_STRICT`
+   * 双双静默失效（前者让本地端点永远不可达，后者让严格档永远不生效）。
+   * 现在先铺默认档再**逐字段**合并，且 strict 恒优先；策略表统一走
+   * `SsrfGuard.ssrfOptionsFor`（不再各写一份 `{...defaults, policy}`）。
+   * @param options 调用方选项（可带 ssrf 覆盖）。
+   * @param env 环境变量表（缺省取进程环境）。
+   * @returns 供 `inspectUrl` / `inspectHost` 使用的选项。
+   */
+  private static ssrfOptionsOf(
+    options: EgressPolicyOptions,
+    env: Readonly<Record<string, string | undefined>>,
+  ): SsrfOptions {
+    const strict = env[ENV.ssrfStrict] === '1';
+    const base: SsrfOptions = {
+      allowPrivate: env[ENV.egressAllowPrivate] === '1',
+      allowMetadata: false,
+      resolveDns: true,
+    };
+    const merged: SsrfOptions = {
+      ...base,
+      ...(options.ssrf ?? {}),
+      ...(strict ? { allowPrivate: false } : {}),
+    };
+    return SsrfGuard.ssrfOptionsFor(merged.policy, merged);
+  }
+
+  /** 解析 URL。
    * @param rawUrl 原始 URL。
    * @returns 合法 http(s) URL；否则 undefined。
    */

@@ -105,6 +105,18 @@ test('F3 拒绝优先：自定义角色里 deny 覆盖 allow 通配', () => {
   assert.strictEqual(policy.decide('editor', callOf(READ_TOOL)).allow, false);
 });
 
+test('F3 自定义角色省略 mutating ⇒ 按只读处理（2026-12-12 CR P2-4）', () => {
+  const policy = new RbacPolicy({ roles: { reviewer: { allow: ['*'] } } });
+  assert.deepStrictEqual(policy.decide('reviewer', callOf(READ_TOOL)), { allow: true });
+  const verdict = policy.decide('reviewer', callOf(WRITE_TOOL));
+  assert.strictEqual(verdict.allow, false);
+  assert.equal(verdict.code, 'mutating-denied');
+  assert.ok(
+    policy.describe('reviewer').deny.includes(WRITE_TOOL),
+    '缺省只读角色的拒绝集合必须展开写类工具',
+  );
+});
+
 test('F3 不另立工具表：分类取自 MUTATING_TOOL_NAMES（新只读自动可用 / 新写类自动被 viewer 拒）', () => {
   // 用一个"假想的新工具"验证规则而非清单：把它登记进 catalog，
   // 再分别以"写类"与"只读"两种分类断言 —— 分类来源是仓库唯一的 MUTATING_TOOL_NAMES。

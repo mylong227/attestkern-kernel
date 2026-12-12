@@ -1,0 +1,186 @@
+{
+  "routePricing": {
+    "gpt-4o": {
+      "inputPer1M": 2.5,
+      "outputPer1M": 10,
+      "cachedInputPer1M": 1.25
+    },
+    "gpt-4o-mini": {
+      "inputPer1M": 0.15,
+      "outputPer1M": 0.6,
+      "cachedInputPer1M": 0.075
+    },
+    "gpt-4-turbo": {
+      "inputPer1M": 10,
+      "outputPer1M": 30,
+      "cachedInputPer1M": 5
+    },
+    "o1": {
+      "inputPer1M": 15,
+      "outputPer1M": 60,
+      "cachedInputPer1M": 7.5
+    },
+    "o3": {
+      "inputPer1M": 10,
+      "outputPer1M": 40,
+      "cachedInputPer1M": 2.5
+    },
+    "deepseek-chat": {
+      "inputPer1M": 0.27,
+      "outputPer1M": 1.1,
+      "cachedInputPer1M": 0.07
+    },
+    "deepseek-reasoner": {
+      "inputPer1M": 0.55,
+      "outputPer1M": 2.19,
+      "cachedInputPer1M": 0.14
+    },
+    "claude-3-5-sonnet": {
+      "inputPer1M": 3,
+      "outputPer1M": 15,
+      "cachedInputPer1M": 0.3,
+      "cacheWriteInputPer1M": 3.75
+    },
+    "claude-3-haiku": {
+      "inputPer1M": 0.25,
+      "outputPer1M": 1.25,
+      "cachedInputPer1M": 0.03,
+      "cacheWriteInputPer1M": 0.3125
+    },
+    "claude-3-opus": {
+      "inputPer1M": 15,
+      "outputPer1M": 75,
+      "cachedInputPer1M": 1.5,
+      "cacheWriteInputPer1M": 18.75
+    },
+    "claude-sonnet-4": {
+      "inputPer1M": 3,
+      "outputPer1M": 15,
+      "cachedInputPer1M": 0.3,
+      "cacheWriteInputPer1M": 3.75
+    },
+    "claude-opus-4": {
+      "inputPer1M": 15,
+      "outputPer1M": 75,
+      "cachedInputPer1M": 1.5,
+      "cacheWriteInputPer1M": 18.75
+    },
+    "deepseek-v4-flash": {
+      "inputPer1M": 0.3,
+      "outputPer1M": 1.2,
+      "cachedInputPer1M": 0.006
+    },
+    "deepseek-v4-flash-vision-exp": {
+      "inputPer1M": 0.3,
+      "outputPer1M": 1.2,
+      "cachedInputPer1M": 0.006
+    },
+    "deepseek-flash": {
+      "inputPer1M": 0.3,
+      "outputPer1M": 1.2,
+      "cachedInputPer1M": 0.006
+    },
+    "deepseek-v4-pro": {
+      "inputPer1M": 1.32,
+      "outputPer1M": 3.96,
+      "cachedInputPer1M": 0.044
+    },
+    "moonshot-v1-8k": {
+      "inputPer1M": 0.2,
+      "outputPer1M": 2
+    },
+    "moonshot-v1-32k": {
+      "inputPer1M": 1,
+      "outputPer1M": 3
+    },
+    "moonshot-v1-128k": {
+      "inputPer1M": 2,
+      "outputPer1M": 5
+    },
+    "glm-4.5": {
+      "inputPer1M": 0.6,
+      "outputPer1M": 2.2
+    },
+    "glm-4.5-air": {
+      "inputPer1M": 0.2,
+      "outputPer1M": 1.1
+    },
+    "glm-4.5-flash": {
+      "inputPer1M": 0,
+      "outputPer1M": 0
+    },
+    "qwen-max": {
+      "inputPer1M": 1.6,
+      "outputPer1M": 6.4
+    },
+    "qwen-plus": {
+      "inputPer1M": 0.4,
+      "outputPer1M": 1.2
+    },
+    "qwen-turbo": {
+      "inputPer1M": 0.05,
+      "outputPer1M": 0.2
+    },
+    "gemini-2.5-pro": {
+      "inputPer1M": 1.25,
+      "outputPer1M": 10,
+      "cachedInputPer1M": 0.125
+    },
+    "gemini-2.5-flash": {
+      "inputPer1M": 0.3,
+      "outputPer1M": 2.5,
+      "cachedInputPer1M": 0.03
+    },
+    "gemini-2.5-flash-lite": {
+      "inputPer1M": 0.1,
+      "outputPer1M": 0.4,
+      "cachedInputPer1M": 0.01
+    },
+    "claude-3-5-haiku": {
+      "inputPer1M": 0.8,
+      "outputPer1M": 4,
+      "cachedInputPer1M": 0.08,
+      "cacheWriteInputPer1M": 1
+    },
+    "gpt-4.1": {
+      "inputPer1M": 2,
+      "outputPer1M": 8,
+      "cachedInputPer1M": 0.5
+    },
+    "kimi-k2.6": {
+      "inputPer1M": 0.95,
+      "outputPer1M": 4,
+      "cachedInputPer1M": 0.16
+    },
+    "kimi-k2.7-code": {
+      "inputPer1M": 0.95,
+      "outputPer1M": 4,
+      "cachedInputPer1M": 0.19
+    },
+    "kimi-k3": {
+      "inputPer1M": 3,
+      "outputPer1M": 15,
+      "cachedInputPer1M": 0.3
+    },
+    "llama": {
+      "inputPer1M": 0,
+      "outputPer1M": 0,
+      "cachedInputPer1M": 0
+    },
+    "local": {
+      "inputPer1M": 0,
+      "outputPer1M": 0,
+      "cachedInputPer1M": 0
+    },
+    "llamacpp": {
+      "inputPer1M": 0,
+      "outputPer1M": 0,
+      "cachedInputPer1M": 0
+    }
+  },
+  "fallbackPrice": {
+    "inputPer1M": 1,
+    "outputPer1M": 3,
+    "cachedInputPer1M": 0.5
+  }
+}

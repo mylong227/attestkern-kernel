@@ -130,6 +130,33 @@ test('CachedApproval：discard 登记表超过 maxEntries 时淘汰最旧登记'
   assert.equal(cached.size, 1);
 });
 
+/** 多次等待、可分别结算的内层端口（用于同键并发的撤销竞态）。 */
+class MultiDeferredPort implements ApprovalPort {
+  public readonly name = 'multi-deferred';
+  public readonly resolvers: ((decision: ApprovalDecision) => void)[] = [];
+
+  public decide(_request: ApprovalRequest): Promise<ApprovalDecision> {
+    return new Promise<ApprovalDecision>((resolve) => {
+      this.resolvers.push(resolve);
+    });
+  }
+}
+
+test('CachedApproval：同键重试不得消费撤销标记（2026-12-12 CR P2-3）', async () => {
+  const inner = new MultiDeferredPort();
+  const cached = new CachedApproval(inner);
+  const abandoned = cached.decide(request({ callId: 'call-a' }));
+  cached.discard(request({ callId: 'call-a' }));
+  // 同键重试：callId 不同，不得把 A 的撤销标记消费掉。
+  const retry = cached.decide(request({ callId: 'call-b' }));
+  inner.resolvers[1]?.('deny');
+  assert.equal(await retry, 'deny');
+  // A 的迟到 allow 必须被丢弃，不得覆盖已缓存的 deny。
+  inner.resolvers[0]?.('allow');
+  assert.equal(await abandoned, 'allow', '迟到裁决仍交回原调用方');
+  assert.equal(await cached.decide(request({ callId: 'call-c' })), 'deny', '缓存仍是 deny');
+});
+
 test('CachedApproval：invalidate 清空缓存；键区分工具名/命令/参数/cwd/指纹', async () => {
   const inner = new InnerStub('allow');
   const cached = new CachedApproval(inner, { cwd: '/w', policyFingerprint: 'fp' });

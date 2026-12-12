@@ -195,17 +195,23 @@ export class SsrfGuard {
   }
 
   /**
-   * 由**策略表**构造 SSRF 选项：默认档（`allowPrivate` 保证本地端点可用、`allowMetadata=false`）
-   * ＋调用方注入的策略表。
+   * 由**策略表**构造 SSRF 选项：以 `base` 为默认档（缺省即 {@link SsrfGuard.defaultOptions}）
+   * 再叠加调用方注入的策略表。
    *
    * 为什么要有这个统一入口：配置化后每个消费点都要「默认档 + 注入策略」，各写一份
    * `{ ...defaultSsrfOptions(), policy }` 极易漏掉默认档——漏了会把本地端点（A2A 回环、
    * 本地 Ollama）误拦，2026-09-22 的 E2 装配回归正是此形态（只传 `{ policy }` ⇒ 本地端点被拦）。
+   * 2026-12-12 CR P2-5：`base` 参数让**更严的消费点**（`EgressPolicy`，默认拒私网）复用同一入口，
+   * 同时保留 `ATTESTKERN_SSRF_STRICT` 的语义。
    * @param policy 已解析的策略表（见 `security/ssrfPolicy.resolveSsrfPolicy`）；缺省用内置默认档
+   * @param base 默认档（allowPrivate / allowMetadata / resolveDns 的起点）
    * @returns SSRF 校验选项（可直接喂给 {@link inspectUrl} / {@link assertNotSsrf}）
    */
-  public static ssrfOptionsFor(policy?: SsrfPolicy): SsrfOptions {
-    return { ...ssrfGuard.defaultOptions(), policy: policy ?? DEFAULT_SSRF_POLICY };
+  public static ssrfOptionsFor(
+    policy?: SsrfPolicy,
+    base: SsrfOptions = ssrfGuard.defaultOptions(),
+  ): SsrfOptions {
+    return { ...base, policy: policy ?? DEFAULT_SSRF_POLICY };
   }
 
   /** 纯字面量判定（不发起网络请求）。 */
