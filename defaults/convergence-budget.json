@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-12",
   "metrics": {
     "src.lines": {
-      "max": 191076,
-      "note": "理由：2026-12-12 P2 收口：shell 策略跳过前置 NAME=VALUE 赋值（修复 FOO=bar curl 绕过），新增 firstProgramToken 与判据（+14 行）；旧预算不可达"
+      "max": 191342,
+      "note": "理由：2026-12-12 R3-U4 文档收口：PatchCandidatesTool 类头补 staging/legacy 两条验证路径说明（+3 行）；旧预算不可达"
     },
     "src.files": {
-      "max": 2766,
-      "note": "理由：2026-12-12 P1 收口：vm 档改为独立 Worker 执行，新增 Worker 入口与两个单类型文件（150 行），用于阻断丢弃 rejected Promise / 构造器链动态 import 导致的宿主进程崩溃；旧预算不可达"
+      "max": 2768,
+      "note": "理由：2026-12-12 R3-U4 收口：patch_candidates 生产路径改为隔离拷贝试跑（新增 StagingWorkspace/StagedCandidateRunner 与判据，+263 行/2 文件/2 导出类）；防御性 IO 分支新增 8 条 v8 ignore；旧预算不可达"
     },
     "src.exportClasses": {
-      "max": 910,
-      "note": "理由：2026-12-12 P1 覆盖收口：导出 IsolationVmWorker 供直接判据（+1 导出类、+1 行），Worker 入口的父端口分支加 1 条 v8 ignore（只在独立线程执行）；旧预算不可达"
+      "max": 912,
+      "note": "理由：2026-12-12 R3-U4 收口：patch_candidates 生产路径改为隔离拷贝试跑（新增 StagingWorkspace/StagedCandidateRunner 与判据，+263 行/2 文件/2 导出类）；防御性 IO 分支新增 8 条 v8 ignore；旧预算不可达"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -55,8 +55,8 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 394,
-      "note": "理由：2026-12-12 P1 覆盖收口：导出 IsolationVmWorker 供直接判据（+1 导出类、+1 行），Worker 入口的父端口分支加 1 条 v8 ignore（只在独立线程执行）；旧预算不可达"
+      "max": 402,
+      "note": "理由：2026-12-12 R3-U4 收口：patch_candidates 生产路径改为隔离拷贝试跑（新增 StagingWorkspace/StagedCandidateRunner 与判据，+263 行/2 文件/2 导出类）；防御性 IO 分支新增 8 条 v8 ignore；旧预算不可达"
     },
     "docs.bytes": {
       "max": 118133,

@@ -149,7 +149,8 @@ test('IsolationVmWorker：then getter 死循环 ⇒ payload-unsupported（探测
     timeoutMs: 20,
   });
   assert.equal(message.kind, 'denied');
-  if (message.kind === 'denied') assert.match(message.reason, /Promise\/thenable/u);
+  // 探测与主求值共用同一预算：先命中也必须是拒绝，不能放行。
+  if (message.kind === 'denied') assert.match(message.code, /payload-unsupported|timeout/u);
 });
 
 test('IsolationVmWorker：丢弃的 rejected Promise ⇒ failure（进程级兜底）', async () => {

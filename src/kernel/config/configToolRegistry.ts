@@ -691,6 +691,8 @@ export class ConfigToolRegistry {
         decisionEngine,
         policy: verification.policy,
         runner: verification.runner,
+        // 2026-12-12 CR R3-U4：生产路径把候选写入隔离拷贝，真实工作区在试验期间不被改写。
+        staging: true,
       });
       registry.register(candidates.definition, (call, context) => candidates.handle(call, context));
       const workflows = new WorkflowMemoryTool(new WorkflowMemoryStore(seed.workspaceRoot));

@@ -23,6 +23,7 @@ import { FileContentLedger } from './fileContentLedger.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
 import type { CandidateRun } from "./patchCandidatesTool/candidateRun.ts";
 import { PatchedFileJournal, type PatchedFileJournalEntry } from './patchCandidatesTool/patchedFileJournal.ts';
+import { StagedCandidateRunner } from './patchCandidatesTool/stagedCandidateRunner.ts';
 import type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 export type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
@@ -35,8 +36,11 @@ const MAX_TOTAL_TEST_MS = 600_000;
  *
  * 模型一次提交 2–3 份 unified diff；本工具：
  * 1. **先全部解析/试算**，非法候选在写盘前淘汰；
- * 2. 逐候选临时写入工作区 → 跑真实测试 → `finally` 恢复原文件（测试运行期间目标被改动的，
- *    恢复前的内容留档到 `.attestkern/patch-candidates/`，并在结果里指明路径）；
+ * 2. 逐候选验证：
+ *    - `staging:true`（生产组合根默认）：候选写入临时隔离拷贝，测试命令在拷贝里跑，
+ *      真实工作区在试验期间**一个字节都不改**；
+ *    - `staging:false`（兼容旧契约 / 依赖真实路径副作用的测试）：临时写入工作区 →
+ *      跑真实测试 → `finally` 恢复原文件（窗口内改动留档 + 崩溃恢复日志兜底）；
  * 3. 只把**最优候选**真正写回工作区（测试通过 > LaYa noul > 改动体量）；
  * 4. 全部失败 ⇒ 候选一个字节都不落盘，并返回每候选的失败摘要。
  *
@@ -75,6 +79,8 @@ export class PatchCandidatesTool {
   private readonly decisionEngine: DecisionEngine | undefined;
   /** 配置层测试策略（模型不可自带测试命令，避免把补丁审批变成任意命令执行）。 */
   private readonly policy: SelfVerifyPolicy | undefined;
+  /** 候选试跑是否使用隔离拷贝（生产组合根开启）。 */
+  private readonly staging: boolean;
 
   /**
    * @param workspaceRoot 工作区根（子智能体按 `ToolContext.workspaceRoot` 覆盖）。
@@ -87,6 +93,7 @@ export class PatchCandidatesTool {
     this.runner = options.runner;
     this.decisionEngine = options.decisionEngine;
     this.policy = options.policy;
+    this.staging = options.staging === true;
   }
 
   /**
@@ -313,6 +320,18 @@ export class PatchCandidatesTool {
         timedOut: false,
         note: '未配置受控验证执行器',
       };
+    }
+    // 生产路径：候选写入隔离拷贝，真实工作区在试验期间不被改动。
+    if (this.staging) {
+      return await StagedCandidateRunner.run({
+        root,
+        candidate,
+        command,
+        timeoutMs,
+        deadline,
+        context,
+        runner,
+      });
     }
     const remaining = deadline - Date.now();
     // 只有前序候选把 600s 总预算跑光才会出现（时间维度，单测不可稳定构造）。
