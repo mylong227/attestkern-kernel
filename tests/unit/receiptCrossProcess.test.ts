@@ -5,7 +5,7 @@
  * count/tailHash 追加 ⇒ 同 seq、同前驱双写，链分叉且复核报 SEQ_GAP。
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -44,4 +44,32 @@ test('同一存档的两个实例交替追加仍是一条线性链', async () =>
   }
   assert.equal(a.length(), 3);
   assert.equal(b.export().length, 3, 'export 前必须与存档对齐（别的进程已追加）');
+});
+
+test('CR2 M4：前缀被整体重写后再追加必须 fail-closed', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'attestkern-receipt-rewrite-'));
+  const persistPath = join(dir, 'receipts.jsonl');
+  const chain = new ReceiptChain({ issuerId: 'issuer-rw', persistPath });
+  await chain.append({ sessionId: 's', action: action(1) });
+  await chain.append({ sessionId: 's', action: action(2) });
+  const lines = (await readFile(persistPath, 'utf8'))
+    .split(/\r?\n/u)
+    .filter((line) => line.trim() !== '');
+  const target = JSON.parse(lines[1] ?? '{}') as ActionReceipt;
+  const rewritten = {
+    ...target,
+    payload: { ...target.payload, action: { ...target.payload.action, argsDigest: 'evil' } },
+  };
+  lines[1] = JSON.stringify(rewritten);
+  // 追加一条新行，使「磁盘比内存长」并触发前缀复核（旧实现只比条数 ⇒ 直接接管）。
+  const third = {
+    ...rewritten,
+    payload: { ...rewritten.payload, seq: 3, previousReceiptHash: ReceiptChain.hashOf(rewritten.payload) },
+  };
+  lines.push(JSON.stringify(third));
+  await writeFile(persistPath, `${lines.join('\n')}\n`, 'utf8');
+  await assert.rejects(
+    () => chain.append({ sessionId: 's', action: action(4) }),
+    /链尾|改写|前缀/u,
+  );
 });

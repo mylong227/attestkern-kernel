@@ -2,6 +2,7 @@
 /** 披露包复核问题码（机读）。 */
 export type DisclosurePackProblemCode =
   | 'MALFORMED_PACK'
+  | 'EMPTY_PACK'
   | 'DUPLICATE_SESSION'
   | 'SESSION_MISMATCH'
   | 'CERTIFICATE_INVALID'

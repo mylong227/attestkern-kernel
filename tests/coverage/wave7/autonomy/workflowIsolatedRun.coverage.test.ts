@@ -173,3 +173,14 @@ test('WorkflowIsolatedRun.runWorkflow：sandbox 不支持 rescope 时按原端�
   await WorkflowIsolatedRun.runWorkflow(ports, {}, def);
   assert.equal(checks.length, 1);
 });
+
+test('CR2 M8：零改动成功不得因空写集被判失败', async () => {
+  const previous = isolationState.changed;
+  isolationState.changed = [];
+  try {
+    const result = await WorkflowIsolatedRun.runWorkflow(portsOf('/repo6', false), {}, def);
+    assert.equal((result as { readonly ok: boolean }).ok, true, '空写集应直接放行（没有副作用可审）');
+  } finally {
+    isolationState.changed = previous;
+  }
+});

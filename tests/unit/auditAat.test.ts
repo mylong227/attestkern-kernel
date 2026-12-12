@@ -330,3 +330,17 @@ test('AatExporter：同一 authorizationId 出现在两条决策 ⇒ AUTHORIZATI
   assert.equal(verdict.ok, false);
   assert.ok(verdict.problems.some((problem) => problem.code === 'AUTHORIZATION_REUSED'));
 });
+
+test('CR2 M5：session_end 自述的 session_hash 必须与重算值一致', () => {
+  const { records } = buildRecords();
+  const lastIndex = records.length - 1;
+  const forged = records.map((record, index) =>
+    index === lastIndex
+      ? { ...record, actionDetail: { ...record.actionDetail, session_hash: 'f'.repeat(64) } }
+      : record,
+  );
+  const verdict = AatExporter.verify(forged);
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.some((problem) => problem.code === 'SESSION_HASH_MISMATCH'));
+  assert.notEqual(verdict.sessionHash, 'f'.repeat(64), '不得把记录自述值当结论回吐');
+});

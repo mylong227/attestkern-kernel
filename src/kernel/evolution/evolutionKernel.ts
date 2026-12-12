@@ -206,16 +206,31 @@ export class EvolutionKernel implements EvolutionController {
       return 0;
     }
     let promoted = 0;
+    let compensated = false;
     for (const verdict of promotees) {
       try {
         if (this.lastSnapshotSeq === undefined) {
           this.lastSnapshotSeq = this.ledger.snapshotBefore(this.skillsProvider());
         }
-        // 2026-11-07 审计 P1-55：先应用（技能表真的变了）再入账。旧顺序先 append 后
-        // onPromote，回调失败会留下「账上已晋升、技能表未变」的假记录（与 assetPackInstaller
-        // 的「先应用后记账」纪律相反）。
-        this.onPromote?.(verdict.candidate);
+        // 2026-12-12 CR2 M10：**先入账后应用**。旧顺序（先 onPromote 后 append）在 append
+        // 失败时留下「技能表已变、账上无记录」；现按 S3「无台账不生效」反过来做。
         this.ledger.append({ name: verdict.candidate.skill.name, source: verdict.candidate.source });
+        try {
+          this.onPromote?.(verdict.candidate);
+        } catch (applyError) {
+          // 应用失败：技能表未变（onPromote 抛错），但账上已有 promote ⇒ 用本轮快照回滚补偿。
+          compensated = true;
+          try {
+            this.rollback(this.lastSnapshotSeq);
+          } catch (compensationError) {
+            log.warn('evolution.kernel.promote.compensation_failed', {
+              skill: verdict.candidate.skill.name,
+              error: String(compensationError),
+              note: '台账已记录 promote 但技能未应用，且补偿回滚失败',
+            });
+          }
+          throw applyError;
+        }
         promoted++;
       } catch (err) {
         // 2026-11-12 审计 P1（M53）：S3「无台账不生效」此前只防**缺失**台账，不防
@@ -234,7 +249,20 @@ export class EvolutionKernel implements EvolutionController {
             reason: `${`${String(err)}；台账缺失：无快照不晋升（fail-closed 拒绝生效）`}`,
           };
         }
+        // 补偿回滚会把本批已应用的技能一并还原：中止本批，避免「裁决说晋升、技能已回滚」。
+        if (compensated) break;
       }
+    }
+    if (compensated) {
+      for (const [index, verdict] of verdicts.entries()) {
+        if (!verdict.promoted) continue;
+        verdicts[index] = {
+          ...verdict,
+          promoted: false,
+          reason: `${String(verdict.reason)}；本批已回滚补偿（应用失败，技能表已恢复快照）`,
+        };
+      }
+      promoted = 0;
     }
     return promoted;
   }

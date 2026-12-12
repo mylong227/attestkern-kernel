@@ -138,10 +138,13 @@ export class CliWorker implements Worker {
    * @returns spawn 参数、环境与临时资源清理函数
    */
   private spawnSpec(args: readonly string[]): SpawnSpec {
+    // 2026-12-12 CR2 H2：外部 harness 子进程只拿 `defaults/child-process-environment.json` 白名单，
+    // 与 git/chrome/mcp/shell 同口径——旧实现传 `KernelEnv.current()`，把宿主全部凭据交给子进程。
+    const env = { ...KernelEnv.childProcess(), ...this.options.env };
     const direct = (): SpawnSpec => ({
       command: this.options.command,
       args: [...args],
-      env: KernelEnv.current(),
+      env,
       shell: false,
       cleanup: (): void => undefined,
     });
@@ -155,7 +158,7 @@ export class CliWorker implements Worker {
       return {
         command: shim.command,
         args: [...shim.argsPrefix, ...args],
-        env: KernelEnv.current(),
+        env,
         shell: false,
         cleanup: (): void => undefined,
       };

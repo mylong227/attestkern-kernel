@@ -4,12 +4,15 @@ appendFileSync,
 existsSync,
 mkdirSync,
 readFileSync,
+renameSync,
+rmSync,
 statSync,
 writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
+import type { VerificationState } from '../../contracts/ports/runtime/completionGate/verificationState.ts';
 import { Canonical } from '../context/canonical.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import type { WorkflowRunHeader } from "./workflowRunLog/workflowRunHeader.ts";
@@ -20,6 +23,9 @@ const RUN_DIR = '.attestkern/graph-runs';
 
 /** 单个运行日志的体积上限：超此大小拒绝整文件读入（fail-closed，避免病态文件 OOM）。 */
 const MAX_RUN_BYTES = 8 * 1024 * 1024;
+
+/** 单条步骤产出的写入上限（超限截断并标记；保证单行一定能装进 `MAX_RUN_BYTES`）。 */
+const MAX_STEP_OUTPUT_BYTES = 1024 * 1024;
 export type { WorkflowRunEndLine } from "./workflowRunLog/workflowRunEndLine.ts";
 export type { WorkflowRunHeader } from "./workflowRunLog/workflowRunHeader.ts";
 export type { WorkflowRunLine } from "./workflowRunLog/workflowRunLine.ts";
@@ -135,7 +141,28 @@ export class WorkflowRunLog {
    * @returns 无返回值。
    */
   public appendStepEnd(runId: string, line: Omit<WorkflowStepEndLine, 't' | 'at'>): void {
-    this.append(runId, { t: 'step.end', ...line, at: new Date().toISOString() });
+    // 2026-12-12 CR2 M15：单行产出也必须封顶（否则一条 100 MB 输出就足以撑爆日志，
+    // 轮转也救不回——整行必须能装进一次读取上限）。
+    const output = line.output !== undefined && Buffer.byteLength(line.output, 'utf8') > MAX_STEP_OUTPUT_BYTES
+      ? `${WorkflowRunLog.truncateUtf8(line.output, MAX_STEP_OUTPUT_BYTES)}\n…[步骤产出超过 ${String(MAX_STEP_OUTPUT_BYTES)} 字节，日志已截断]`
+      : line.output;
+    this.append(runId, {
+      t: 'step.end',
+      ...line,
+      ...(output === undefined ? {} : { output }),
+      at: new Date().toISOString(),
+    });
+  }
+
+  /**
+   * 按 UTF-8 字节截断文本（不切断多字节序列）。
+   * @param text 原文本。
+   * @param maxBytes 字节上限。
+   * @returns 截断后的文本。
+   */
+  private static truncateUtf8(text: string, maxBytes: number): string {
+    const sliced = Buffer.from(text, 'utf8').subarray(0, maxBytes).toString('utf8');
+    return sliced.replace(/\uFFFD+$/u, '');
   }
 
   /**
@@ -161,16 +188,24 @@ export class WorkflowRunLog {
     if (!existsSync(path)) {
       throw new WorkflowSpecError(`找不到运行日志：${String(path)}（runId 是否正确？）`);
     }
-    const size = statSync(path).size;
-    if (size > MAX_RUN_BYTES) {
-      throw new WorkflowSpecError(
-        `运行日志过大（${String(Math.round(size / 1024 / 1024))}MB > ${String(MAX_RUN_BYTES / 1024 / 1024)}MB）：${String(path)}`,
+    // 2026-12-12 CR2 M15：追加端会按上限轮转出 `.1`；读取按「旧 → 新」拼接，
+    // 否则超过 8 MiB 的 run 永久无法续跑。
+    const segments = [`${path}.1`, path].filter((candidate) => existsSync(candidate));
+    const lines: string[] = [];
+    for (const segment of segments) {
+      const size = statSync(segment).size;
+      if (size > MAX_RUN_BYTES) {
+        throw new WorkflowSpecError(
+          `运行日志过大（${String(Math.round(size / 1024 / 1024))}MB > ${String(MAX_RUN_BYTES / 1024 / 1024)}MB）：${String(segment)}`,
+        );
+      }
+      lines.push(
+        ...readFileSync(segment, 'utf8')
+          .split('\n')
+          .map((entry) => entry.trim())
+          .filter((entry) => entry.length > 0),
       );
     }
-    const lines = readFileSync(path, 'utf8')
-      .split('\n')
-      .map((entry) => entry.trim())
-      .filter((entry) => entry.length > 0);
     const parsed = WorkflowRunLog.parseAll(lines, path);
     const header = parsed.find((line) => line.t === 'run.start') as WorkflowRunHeader | undefined;
     if (header === undefined) {
@@ -202,6 +237,18 @@ export class WorkflowRunLog {
     if (overwrite) {
       writeFileSync(path, text, 'utf8');
       return;
+    }
+    // 2026-12-12 CR2 M15：追加端有上限——超限即轮转出 `.1`（保留 run.start 首行在新文件，
+    // 读取端按「.1 → 主文件」拼接）。旧实现只写不查，读取端 8 MiB 硬顶会让 run 永久不可续跑。
+    const bytes = Buffer.byteLength(text, 'utf8');
+    const rotated = `${path}.1`;
+    if (existsSync(path) && statSync(path).size + bytes > MAX_RUN_BYTES) {
+      const header = readFileSync(path, 'utf8')
+        .split('\n')
+        .find((entry) => entry.trim() !== '' && entry.includes('"t":"run.start"'));
+      rmSync(rotated, { force: true });
+      renameSync(path, rotated);
+      if (header !== undefined) writeFileSync(path, `${header}\n`, 'utf8');
     }
     appendFileSync(path, text, 'utf8');
   }
@@ -245,6 +292,9 @@ export class WorkflowRunLog {
   ): WorkflowRunReplay {
     const statuses = new Map<string, WorkflowStepStatus>();
     const outputs = new Map<string, string>();
+    const truncated = new Set<string>();
+    const aborted = new Set<string>();
+    const verification = new Map<string, VerificationState>();
     const interrupted = new Set<string>();
     const attempts = new Map<string, number>();
     let ended = false;
@@ -258,6 +308,9 @@ export class WorkflowRunLog {
         // 交给本次运行重跑；可信的终态只认**最后一条** `step.end`。
         statuses.delete(line.id);
         outputs.delete(line.id);
+        truncated.delete(line.id);
+        aborted.delete(line.id);
+        verification.delete(line.id);
         continue;
       }
       if (line.t === 'step.end') {
@@ -269,13 +322,18 @@ export class WorkflowRunLog {
         } else {
           outputs.delete(line.id);
         }
+        // 2026-12-12 CR2 H5：终态为 done 不代表「完成了」——截断/熔断/验证失败必须原样回放。
+        if (line.truncated === true) truncated.add(line.id); else truncated.delete(line.id);
+        if (line.aborted === true) aborted.add(line.id); else aborted.delete(line.id);
+        if (line.verificationState === undefined) verification.delete(line.id);
+        else verification.set(line.id, line.verificationState);
         continue;
       }
       if (line.t === 'run.end') {
         ended = true;
       }
     }
-    return { header, statuses, outputs, interrupted, attempts, ended };
+    return { header, statuses, outputs, truncated, aborted, verification, interrupted, attempts, ended };
   }
 
   /**

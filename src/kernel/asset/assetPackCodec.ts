@@ -139,8 +139,11 @@ export class AssetPackCodec {
     if (trustedPublishers === undefined) {
       return { ok: true, publisher: manifest.publisher, signed: true, anchored: false };
     }
-    const expected = trustedPublishers[manifest.publisher.runtimeId];
-    if (expected === undefined) {
+    // 2026-12-12 CR2 M16：用自有属性查找 + 类型守卫——`runtimeId:"constructor"` 会命中原型链上的
+    // 函数，旧实现在 `.trim()` 抛 TypeError，逃出 `install()` 的返回值契约。
+    const runtimeId = manifest.publisher.runtimeId;
+    const expected = Object.hasOwn(trustedPublishers, runtimeId) ? trustedPublishers[runtimeId] : undefined;
+    if (typeof expected !== 'string') {
       return {
         ok: false,
         reason: `untrusted-publisher:${String(manifest.publisher.runtimeId)}（信任根未登记该发布者）`,

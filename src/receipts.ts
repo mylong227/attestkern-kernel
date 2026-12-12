@@ -184,6 +184,7 @@ export type {
   AuditBundleVerdict,
 } from './contracts/ports/receipts/auditBundle.ts';
 export { DisclosurePacks } from './kernel/receipts/disclosurePack/disclosurePacks.ts';
+export { SelectiveReceiptProofs } from './kernel/receipts/selectiveReceiptProofs.ts';
 export type { BuildDisclosurePackOptions } from './kernel/receipts/disclosurePack/buildDisclosurePackOptions.ts';
 export type { DisclosurePackRun } from './kernel/receipts/disclosurePack/disclosurePackRun.ts';
 export type { VerifyDisclosurePackOptions } from './kernel/receipts/disclosurePack/verifyDisclosurePackOptions.ts';

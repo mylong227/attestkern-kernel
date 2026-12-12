@@ -27,6 +27,8 @@ export class AcpSessionLifecycle {
   private readonly sendUpdate: (sessionId: string, update: AcpSessionUpdate) => void;
   /** 权限收尾回调。 */
   private readonly settlePermissions: (permissionIds: readonly number[]) => void;
+  /** 打开中的会话（并发 resume/load 同一 id 时复用同一 Promise，避免覆盖注册表）。 */
+  private readonly opening = new Map<string, Promise<AcpSessionState>>();
 
   /**
    * @param options 会话表、认证状态与三个协作者回调。
@@ -74,7 +76,7 @@ export class AcpSessionLifecycle {
         ACP_ERROR_INVALID_PARAMS,
       );
     }
-    const state = existing ?? (await this.openSession(sessionId, cwd));
+    const state = existing ?? (await this.openOnce(sessionId, cwd));
     try {
       const events = await state.runtime.load();
       this.registry.forgetClosed(sessionId);
@@ -149,7 +151,7 @@ export class AcpSessionLifecycle {
       this.registry.touch(existing);
       return {};
     }
-    const state = await this.openSession(sessionId, cwd);
+    const state = await this.openOnce(sessionId, cwd);
     let events: readonly SessionEvent[];
     try {
       events = await state.runtime.load();
@@ -185,6 +187,30 @@ export class AcpSessionLifecycle {
     if (state !== undefined) return {};
     if (this.registry.wasClosed(sessionId)) return {};
     throw new AcpRequestError(`未知会话: ${String(sessionId)}`, ACP_ERROR_INVALID_PARAMS);
+  }
+
+  /**
+   * 单飞打开会话：注册表已有则直接复用；同一 id 的并发打开共享同一个 Promise。
+   *
+   * 2026-12-12 CR2 M2：旧实现是 `get()` → `await openSession()` 的 check-then-act，
+   * 两条并发 resume/load 会对同一 id 各建一个 runtime，后写覆盖先写，先建的那份
+   * 永远不会被 dispose（挂在状态表外）。
+   * @param sessionId 会话 id。
+   * @param cwd 会话 cwd。
+   * @returns 会话状态。
+   */
+  private async openOnce(sessionId: string, cwd: string): Promise<AcpSessionState> {
+    const existing = this.registry.get(sessionId);
+    if (existing !== undefined) return existing;
+    const inFlight = this.opening.get(sessionId);
+    if (inFlight !== undefined) return inFlight;
+    const pending = this.openSession(sessionId, cwd);
+    this.opening.set(sessionId, pending);
+    try {
+      return await pending;
+    } finally {
+      this.opening.delete(sessionId);
+    }
   }
 
   /**

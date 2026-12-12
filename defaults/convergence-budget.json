@@ -3,12 +3,12 @@
   "updatedAt": "2026-12-12",
   "metrics": {
     "src.lines": {
-      "max": 180750,
-      "note": "理由：CR 现状复核：StoragePort.close 契约补幂等实现与加密包装转发（SqliteStorage/EncryptedStorage + 判据），src 与不可达行随之上升；旧值不可达。"
+      "max": 181187,
+      "note": "理由：CR2 M13/H4：selectiveReceiptProofs 经 receipts 子路径公开（契约测试不得深路径导入），src 行数与不可达行随之变化；旧值不可达。"
     },
     "src.files": {
-      "max": 2696,
-      "note": "理由：2026-12-12 CR 修复批次：新增 agentStepAssembler/turnInput 类型文件与 4 个回归测试，模型/配置/安全修复净增源码行与门禁脚本行；旧值不可达。同时新增 tests.v8Ignores 指标（391）给覆盖率豁免建立只降不升棘轮。"
+      "max": 2697,
+      "note": "理由：CR2 H1：载荷摘要类型按 boundary 规则 9 拆为单类型文件（bundlePluginFileDigest.ts），不可达行 +6；旧值不可达。"
     },
     "src.exportClasses": {
       "max": 885,
@@ -63,8 +63,8 @@
       "note": "理由：文档同步本批次 API/门禁变更：StoragePort.close、ApprovalPort.permitsEverything、新增 19 项 drift 指标说明、定价数据文件登记、快照/组合守卫语义；docs.bytes 随正文增长，旧值不可达。"
     },
     "scripts.lines": {
-      "max": 15942,
-      "note": "理由：docs.bytes 改为排除 arch 机检生成块（随代码重算的快照不再挤占活文档预算）；convergenceCheck 相应 +6 行，旧值不可达。"
+      "max": 15989,
+      "note": "理由：第二轮 CR 修复批次（6 High + 20 Medium + 4 Low）：新增载荷摘要/验签守卫/竞态单飞/运行日志轮转等实现与判据，源码与门禁脚本净增；旧值不可达。"
     },
     "verify.gates": {
       "max": 6,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 23562,
-      "note": "理由：CR 现状复核：StoragePort.close 契约补幂等实现与加密包装转发（SqliteStorage/EncryptedStorage + 判据），src 与不可达行随之上升；旧值不可达。"
+      "max": 23712,
+      "note": "理由：CR2 M13/H4：selectiveReceiptProofs 经 receipts 子路径公开（契约测试不得深路径导入），src 行数与不可达行随之变化；旧值不可达。"
     }
   }
 }

@@ -14,6 +14,13 @@ export interface CliWorkerOptions {
    */
   readonly shell?: boolean;
   /**
+   * 显式注入的环境变量（在子进程白名单 `KernelEnv.childProcess()` 之上叠加）。
+   *
+   * 2026-12-12 CR2：外部 harness 只拿白名单；确实需要凭据的 harness（如某 CLI 需要自己的
+   * API key）必须在这里**逐个显式**给出，禁止退回继承完整 `process.env`。
+   */
+  readonly env?: Readonly<Record<string, string>> | undefined;
+  /**
    * 单次任务的时间上限（毫秒，缺省 {@link CliWorker.DEFAULT_TIMEOUT_MS}）。
    *
    * 存在理由（2026-09-26 审计 X3/F3）：原先完全没有超时、也没有取消信号，而 `delegate` 在

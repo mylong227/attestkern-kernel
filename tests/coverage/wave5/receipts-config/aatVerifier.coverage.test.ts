@@ -85,9 +85,15 @@ test('合法三段链：decision → tool_call（授权绑定）→ session_end 
       sequenceNumber: 2,
     }),
   ]);
-  const verdict = AatVerifier.verify(records);
+  const verdictRecords = (() => {
+    // 2026-12-12 CR2 M5：session_hash 必须等于按前序记录重算的值，不能是任意自述串。
+    const committed = AatHashing.hashOfRecords(records.slice(0, -1));
+    const last = records.at(-1)!;
+    return [...records.slice(0, -1), { ...last, actionDetail: { ...last.actionDetail, session_hash: committed } }];
+  })();
+  const verdict = AatVerifier.verify(verdictRecords);
   assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
-  assert.equal(verdict.sessionHash, 'committed-hash');
+  assert.equal(verdict.sessionHash, AatHashing.hashOfRecords(verdictRecords.slice(0, -1)));
 });
 
 test('缺记录 / 必填字符串为空 ⇒ MISSING_FIELD', () => {

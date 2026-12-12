@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import {
 chmodSync,
 copyFileSync,
@@ -6,10 +6,11 @@ existsSync,
 mkdirSync,
 readdirSync,
 readFileSync,
+renameSync,
 rmSync,
 writeFileSync,
 } from 'node:fs';
-import { isAbsolute, join, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { DigestEquals } from '../util/digestEquals.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
@@ -86,8 +87,7 @@ export class PluginBundler {
   /** 递归收集目录内所有文件为 zip 条目（name 相对 base）。
    * @returns 无返回值。
    */
-  private collectEntries(dir: string, base: string, out: ZipEntry[]): void {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  private collectEntries(dir: string, base: string, out: ZipEntry[]): void {    for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
       const rel = base === '' ? entry.name : `${base}/${entry.name}`;
       if (entry.isDirectory()) {
@@ -115,6 +115,26 @@ export class PluginBundler {
   }
 
   /**
+   * 计算目录内全部文件的摘要（包内相对路径 + SHA-256），写进签名清单。
+   * @param dir 目录绝对路径。
+   * @param prefix 包内相对前缀（如 `plugins/foo`）。
+   * @returns 文件摘要列表。
+   */
+  private digestsOf(dir: string, prefix: string): { readonly path: string; readonly sha256: string }[] {
+    const out: { path: string; sha256: string }[] = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      const rel = `${prefix}/${entry.name}`;
+      if (entry.isDirectory()) {
+        out.push(...this.digestsOf(full, rel));
+      } else {
+        out.push({ path: rel, sha256: createHash('sha256').update(readFileSync(full)).digest('hex') });
+      }
+    }
+    return out;
+  }
+
+  /**
    * 打包 profile 为自包含 `.ohb` 发布单元。
    * 收集每个插件的源目录（优先 installFrom.path；仅 url 远程源则回源时再取），
    * 写入 bundle.json + plugins/，整体压缩为 zip。提供 keyFile 时附 HMAC 签名。
@@ -134,15 +154,18 @@ export class PluginBundler {
           throw new AttestError(ErrorCode.NOT_FOUND, `打包失败：未找到插件 ${String(name)}`);
         }
         let localPath: string | undefined;
+        let files: readonly { readonly path: string; readonly sha256: string }[] | undefined;
         if (descriptor.installFrom.kind === 'path') {
           const dest = join(pluginsStaging, name);
           this.copyDir(descriptor.installFrom.path, dest);
           localPath = `plugins/${name}`;
+          files = this.digestsOf(dest, localPath);
         }
         refs.push({
           name,
           from: descriptor.source === 'bundled' ? 'bundled' : 'path',
           ...(localPath !== undefined ? { localPath } : {}),
+          ...(files === undefined ? {} : { files }),
         });
       }
 
@@ -242,33 +265,77 @@ export class PluginBundler {
       }
     }
 
-    // 还原插件目录（仅 plugins/ 前缀的条目）
+    // 还原插件目录（仅 plugins/ 前缀的条目）。
+    // 2026-12-12 CR2 H1：签名只覆盖清单，必须按清单里的文件摘要逐条核对载荷；
+    // CR2 M18：先写 staging，全部校验通过后再逐个原子换入（失败不留半装目录）。
+    if (!Array.isArray(manifest.plugins)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `bundle.json 缺 plugins 数组（拒绝按未声明载荷安装）`);
+    }
+    const declared = new Map<string, string>();
+    let requiresIntegrity = false;
+    for (const ref of manifest.plugins) {
+      if (ref.files === undefined) continue;
+      const rawFiles: unknown = ref.files;
+      if (!Array.isArray(rawFiles)) {
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, `bundle.json 的载荷摘要形状非法（需要 {path, sha256} 数组）`);
+      }
+      for (const file of rawFiles) {
+        const record = file as { readonly path?: unknown; readonly sha256?: unknown };
+        if (typeof record.path !== 'string' || typeof record.sha256 !== 'string') {
+          throw new AttestError(ErrorCode.INVALID_ARGUMENT, `bundle.json 的载荷摘要形状非法（需要 {path, sha256} 字符串）`);
+        }
+        declared.set(record.path, record.sha256);
+      }
+      requiresIntegrity = true;
+    }
+    const stagingRoot = join(options.pluginsDir, `.staging-${randomBytes(6).toString('hex')}`);
+    const stagingResolved = resolve(stagingRoot);
     const installed: string[] = [];
-    for (const entry of entries) {
-      if (!entry.name.startsWith('plugins/')) {
-        continue;
+    try {
+      mkdirSync(stagingRoot, { recursive: true });
+      for (const entry of entries) {
+        if (!entry.name.startsWith('plugins/')) {
+          continue;
+        }
+        const rest = entry.name.slice('plugins/'.length);
+        if (rest === '') {
+          continue;
+        }
+        // zip-slip：`plugins/../../x` 会写出 pluginsDir 之外。条目名来自外部 zip，
+        // 必须按相对路径白名单校验（拒绝绝对路径、`..`、`.` 与反斜杠变体）。
+        if (!PluginBundler.isSafeRelative(rest)) {
+          throw new AttestError(ErrorCode.VERIFICATION_FAILED, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
+        }
+        if (requiresIntegrity) {
+          const expected = declared.get(entry.name);
+          if (expected === undefined) {
+            throw new AttestError(ErrorCode.VERIFICATION_FAILED, `bundle 含未声明载荷文件（拒绝安装）: ${String(entry.name)}`);
+          }
+          const actual = createHash('sha256').update(entry.data).digest('hex');
+          if (!DigestEquals.same(actual, expected)) {
+            throw new AttestError(ErrorCode.VERIFICATION_FAILED, `bundle 载荷摘要不符（文件被替换）: ${String(entry.name)}`);
+          }
+        }
+        const dest = resolve(stagingResolved, rest);
+        if (dest !== stagingResolved && !dest.startsWith(stagingResolved + sep)) {
+          throw new AttestError(ErrorCode.VERIFICATION_FAILED, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
+        }
+        const sepIndex = rest.indexOf('/');
+        const pluginName = sepIndex === -1 ? rest : rest.slice(0, sepIndex);
+        if (!installed.includes(pluginName)) {
+          installed.push(pluginName);
+        }
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, entry.data);
       }
-      const rest = entry.name.slice('plugins/'.length);
-      if (rest === '') {
-        continue;
+      for (const pluginName of installed) {
+        const from = join(stagingRoot, pluginName);
+        const to = join(options.pluginsDir, pluginName);
+        rmSync(to, { recursive: true, force: true });
+        renameSync(from, to);
       }
-      // zip-slip：`plugins/../../x` 会写出 pluginsDir 之外。条目名来自外部 zip，
-      // 必须按相对路径白名单校验（拒绝绝对路径、`..`、`.` 与反斜杠变体）。
-      if (!PluginBundler.isSafeRelative(rest)) {
-        throw new AttestError(ErrorCode.VERIFICATION_FAILED, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
-      }
-      const root = resolve(options.pluginsDir);
-      const dest = resolve(root, rest);
-      if (dest !== root && !dest.startsWith(root + sep)) {
-        throw new AttestError(ErrorCode.VERIFICATION_FAILED, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
-      }
-      const sepIndex = rest.indexOf('/');
-      const pluginName = sepIndex === -1 ? rest : rest.slice(0, sepIndex);
-      if (!installed.includes(pluginName)) {
-        installed.push(pluginName);
-      }
-      mkdirSync(join(options.pluginsDir, pluginName), { recursive: true });
-      writeFileSync(dest, entry.data);
+    } finally {
+      rmSync(stagingRoot, { recursive: true, force: true });
     }
 
     // 写入补丁层（config 覆盖），供运行时合并

@@ -174,3 +174,17 @@ test('m15-graph-signature：图签名可离线验，事后加节点被拒，无�
   assert.equal(forgedVerdict.ok, false);
   assert.ok(forgedVerdict.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
 });
+
+test('CR2 M11：委派事件里的子会话 id 必须**完全相等**（sess-1 不得命中 sess-10）', () => {
+  const root = [eventOf('root', 1, { note: 'sess-10' }, 'tool_result')];
+  const runs = [{ events: root }, { events: childEvents('sess-1') }];
+  const edge = {
+    parentSessionId: 'root',
+    childSessionId: 'sess-1',
+    delegationEventHash: EventMerkle.leafHash(root[0]!),
+  };
+  const graph = ExecutionGraphs.build({ runs, edges: [edge], issuedAt: '2026-11-06T00:00:00.000Z' });
+  const verdict = ExecutionGraphs.verify(graph, runs);
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.some((problem) => problem.code === 'DELEGATION_MISMATCH'));
+});

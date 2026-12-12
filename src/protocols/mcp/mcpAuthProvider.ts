@@ -93,8 +93,7 @@ export class McpAuthProvider {
     if (!response.ok) {
       throw new AttestError(ErrorCode.INTERNAL_ERROR, `MCP 资源元数据发现失败: HTTP ${String(response.status)}`);
     }
-    const text = await response.text();
-    OAuthEndpointGuard.assertBodyWithinLimit(text, `MCP 资源元数据`);
+    const text = await OAuthEndpointGuard.readText(response, `MCP 资源元数据`);
     let raw: unknown;
     try {
       raw = JSON.parse(text) as unknown;

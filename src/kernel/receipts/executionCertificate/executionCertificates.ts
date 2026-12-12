@@ -149,6 +149,13 @@ export class ExecutionCertificates {
         detail: `Merkle 根不符：证书 ${String(certificate.eventRoot.slice(0, 12))}…，实际 ${String(root.slice(0, 12))}…（篡改/删改/换序）`,
       });
     }
+    if (options.receipt !== undefined && certificate.receipt === undefined) {
+      // 2026-12-12 CR2 M12：调用方给出带外承诺，而证书侧绑定被删——期望不得被静默忽略。
+      problems.push({
+        code: 'RECEIPT_BINDING_MISMATCH',
+        detail: '调用方给出回执绑定期望，但证书未绑定任何回执链（绑定字段被删或从未写入）',
+      });
+    }
     if (certificate.receipt !== undefined && options.receipt !== undefined) {
       const expected = options.receipt;
       const actual = certificate.receipt;
@@ -204,6 +211,14 @@ export class ExecutionCertificates {
     trustStore: TrustStore | undefined,
     problems: ExecutionCertificateProblem[],
   ): void {
+    // 2026-12-12 CR2 M3：标签与实现必须一致（形状允许 ES256；此处只做 Ed25519）。
+    if (signature.alg !== 'EdDSA') {
+      problems.push({
+        code: 'SIGNATURE_INVALID',
+        detail: `证书签名算法标签非 EdDSA（${String(signature.alg)}）——算法标签不能形同虚设`,
+      });
+      return;
+    }
     const keyMaterial = trustStore?.[signature.kid];
     if (keyMaterial === undefined) {
       problems.push({

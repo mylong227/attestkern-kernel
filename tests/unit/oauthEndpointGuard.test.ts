@@ -27,3 +27,15 @@ test('assertBodyWithinLimit：超过 1 MiB 的发现响应被拒', () => {
     /响应体超过/u,
   );
 });
+
+test('readText：声明长度/流式超限都在读取阶段拒绝（CR2 M6）', async () => {
+  const declared = new Response(null, {
+    headers: { 'content-length': String(OAuthEndpointGuard.MAX_RESPONSE_BYTES + 1) },
+  });
+  await assert.rejects(() => OAuthEndpointGuard.readText(declared, '元数据'), /声明长度/u);
+
+  const oversized = new Response('x'.repeat(OAuthEndpointGuard.MAX_RESPONSE_BYTES + 1));
+  await assert.rejects(() => OAuthEndpointGuard.readText(oversized, '元数据'), /响应体超过|流式读取中止/u);
+
+  assert.equal(await OAuthEndpointGuard.readText(new Response('{"ok":true}'), '元数据'), '{"ok":true}');
+});

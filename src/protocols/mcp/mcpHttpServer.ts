@@ -25,6 +25,7 @@ import { McpHttpBodyReader } from './mcpHttpBodyReader.ts';
  *  - `200`：服务端已分发的 JSON-RPC 错误（如 `-32602` / `-32601` / 工具 `isError`）。
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import type { McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
 import type { RpcMessage, RpcRequest } from '../../kernel/protocolsSupport.ts';
@@ -73,8 +74,6 @@ export class McpHttpServer {
   private closePromise: Promise<void> | undefined;
   /** 暴露守卫（Bearer 令牌鉴权；配置了令牌时实际请求全端点生效，OPTIONS 预检免鉴权）。 */
   private readonly guard: ServerAuthGuard;
-  /** 服务端响应流唯一键序列（防客户端 id 复用导致响应串线）。 */
-  private streamSeq = 0;
 
   /**
    * @param options MCP 服务端选项（tools/context/gate/resources/prompts/extensions/cache/inputRequired）。
@@ -511,7 +510,9 @@ export class McpHttpServer {
       await this.mcp.handle(message);
       return undefined;
     }
-    const serverKey: RequestId = `@srv-${(this.streamSeq += 1)}`;
+    // 内部键不可被客户端构造：前缀域保留 + 随机 UUID（旧实现是可预测的 `@srv-<seq>`，
+    // 客户端可用同形 id 覆盖别人的流写入器 —— 2026-12-12 CR2 H6）。
+    const serverKey: RequestId = `${McpHttp.INTERNAL_STREAM_PREFIX}${randomUUID()}`;
     const replies: RpcMessage[] = [];
     this.transport.registerStream(serverKey, (frame) => {
       const parsed = jsonRpc.parse(frame.data);

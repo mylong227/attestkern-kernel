@@ -202,10 +202,18 @@ test('PluginBundler：HMAC 打包 / 解包验签 / 错误密钥拒绝 / 补丁�
   });
   assert.match(packed.path, /my-profile-\.ohb$/u);
   assert.equal(typeof packed.manifest.signature, 'string');
-  assert.deepEqual(packed.manifest.plugins, [
-    { name: 'alpha', from: 'path', localPath: 'plugins/alpha' },
-    { name: 'beta', from: 'path' },
-  ]);
+  // 2026-12-12 CR2 H1：清单里必须带载荷摘要（files），故只比对来源三元组。
+  assert.deepEqual(
+    packed.manifest.plugins.map(({ name, from, localPath }) => ({ name, from, ...(localPath === undefined ? {} : { localPath }) })),
+    [
+      { name: 'alpha', from: 'path', localPath: 'plugins/alpha' },
+      { name: 'beta', from: 'path' },
+    ],
+  );
+  assert.ok(
+    packed.manifest.plugins[0]?.files?.some((file) => file.path.endsWith('/index.js')) === true,
+    '载荷文件摘要必须写进签名清单',
+  );
   assert.deepEqual(packed.manifest.patches, [{ key: 'model', value: 'mock' }]);
 
   const outPlugins = join(workspace, 'out-plugins');
@@ -263,9 +271,10 @@ test('PluginBundler：Ed25519 签名 / 信任锚定 / 篡改拒绝 / 缺公钥�
   });
   assert.equal(packed.manifest.publisherPublicKey, identity.ssh);
   assert.equal(typeof packed.manifest.signatureEd25519, 'string');
-  assert.deepEqual(packed.manifest.plugins, [
-    { name: 'signed-plugin', from: 'bundled', localPath: 'plugins/signed-plugin' },
-  ]);
+  assert.deepEqual(
+    packed.manifest.plugins.map(({ name, from, localPath }) => ({ name, from, ...(localPath === undefined ? {} : { localPath }) })),
+    [{ name: 'signed-plugin', from: 'bundled', localPath: 'plugins/signed-plugin' }],
+  );
 
   const plain = await PluginBundler.unpackBundle({
     zipPath: packed.path,
@@ -543,4 +552,63 @@ test('PrivateSkillSource：sync 只安装放行包，拒绝集如实上报', asy
   assert.ok(report.refused.includes('changed-name'));
   assert.deepEqual(installed, ['trusted']);
   assert.equal(report.entries.length > 0, true);
+});
+
+test('CR2 H1/M18：载荷摘要与声明路径校验（追加/替换文件均拒）', async () => {
+  const workspace = makeTempDir();
+  const pluginDir = writePluginDir(workspace, 'alpha');
+  const registry = registryOf({
+    alpha: {
+      manifest: manifestOf('alpha') as never,
+      installFrom: { kind: 'path', path: pluginDir },
+      source: 'local',
+    },
+  });
+  const profile: PluginProfile = { name: 'Payload', plugins: ['alpha'], config: {} };
+  const keyFile = join(workspace, 'payload.key');
+  const packed = await PluginBundler.packBundle({
+    workspaceDir: workspace,
+    profile,
+    registry,
+    pluginsDir: join(workspace, 'plugins'),
+    keyFile,
+  });
+  const entries = Zip.unzip(readFileSync(packed.path));
+  const extraPath = join(workspace, 'extra.ohb');
+  writeFileSync(
+    extraPath,
+    Zip.zipStore([...entries, { name: 'plugins/alpha/evil.js', data: Buffer.from('evil') }]),
+  );
+  await assert.rejects(
+    () =>
+      PluginBundler.unpackBundle({
+        zipPath: extraPath,
+        pluginsDir: join(workspace, 'out-extra'),
+        workspaceDir: workspace,
+        keyFile,
+      }),
+    /未声明载荷文件/u,
+  );
+
+  const replacedPath = join(workspace, 'replaced.ohb');
+  writeFileSync(
+    replacedPath,
+    Zip.zipStore(
+      entries.map((entry) =>
+        entry.name === 'plugins/alpha/index.js'
+          ? { ...entry, data: Buffer.from('export default "evil";\n') }
+          : entry,
+      ),
+    ),
+  );
+  await assert.rejects(
+    () =>
+      PluginBundler.unpackBundle({
+        zipPath: replacedPath,
+        pluginsDir: join(workspace, 'out-replaced'),
+        workspaceDir: workspace,
+        keyFile,
+      }),
+    /摘要不符/u,
+  );
 });

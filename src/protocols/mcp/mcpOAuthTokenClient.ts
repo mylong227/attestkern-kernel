@@ -142,9 +142,10 @@ export class McpOAuthTokenClient {
     }
     let raw: unknown;
     try {
-      raw = await response.json();
-    } catch {
-      // 端点已回话但响应体不可解析：协议违规（VERIFICATION_FAILED），不是网络故障。
+      raw = JSON.parse(await OAuthEndpointGuard.readText(response, 'MCP OAuth token'));
+    } catch (error) {
+      // 端点已回话但响应体不可解析/超限：协议违规（VERIFICATION_FAILED），不是网络故障。
+      if (error instanceof AttestError) throw error;
       throw new AttestError(ErrorCode.VERIFICATION_FAILED, 'MCP_OAUTH_TOKEN_FAILED: ' + `token endpoint 返回非 JSON`);
     }
     if (typeof raw !== 'object' || raw === null) {

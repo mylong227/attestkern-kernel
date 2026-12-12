@@ -779,6 +779,10 @@
       "reason": "插件体系（显式启用 plugin 配置后才装配）"
     },
     {
+      "file": "src/kernel/plugin/pluginBundler/bundlePluginFileDigest.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
       "file": "src/kernel/plugin/pluginBundler/unpackBundleOptions.ts",
       "reason": "插件体系（显式启用 plugin 配置后才装配）"
     },

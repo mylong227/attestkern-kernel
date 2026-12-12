@@ -43,6 +43,8 @@ export class WsConnection {
    * 后有序 flush。禁止「调用 send 即无限堆积」——那是慢客户端 OOM 的经典路径。
    */
   private readonly sendQueue: Buffer[] = [];
+  /** 队列累计字节（O(1) 背压判定；旧实现每次入队全量求和，慢客户端可造成 O(n²)）。 */
+  private queuedBytes = 0;
   /** 当前是否处于背压（socket 内部写缓冲已满，需等 drain）。 */
   private paused = false;
   /** 消息回调（由外部接管）。 */
@@ -115,15 +117,12 @@ export class WsConnection {
    * @returns 无返回值。
    */
   private enqueue(frame: Buffer): void {
-    let bytes = 0;
-    for (const queued of this.sendQueue) {
-      bytes += queued.length;
-    }
-    if (bytes + frame.length > WsConnection.MAX_QUEUE_BYTES) {
+    if (this.queuedBytes + frame.length > WsConnection.MAX_QUEUE_BYTES) {
       this.close();
       return;
     }
     this.sendQueue.push(frame);
+    this.queuedBytes += frame.length;
     if (!this.paused) {
       this.drainQueue();
     }
@@ -141,6 +140,7 @@ export class WsConnection {
       if (frame === undefined) {
         break;
       }
+      this.queuedBytes = Math.max(0, this.queuedBytes - frame.length);
       this.paused = !this.socket.write(frame);
     }
   }
@@ -155,6 +155,7 @@ export class WsConnection {
     }
     this.closed = true;
     this.sendQueue.length = 0;
+    this.queuedBytes = 0;
     // `fail()` 生成的带状态码关闭帧绕过背压队列，此处与 FIN 一并写出（RFC6455 只允许一个关闭帧，
     // 故绝不补发第二个空关闭帧）；普通关闭仍回 0x88 + 空载荷。
     const finalFrame = this.pendingCloseFrame ?? Buffer.from([0x88, 0x00]);

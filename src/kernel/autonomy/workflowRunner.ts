@@ -375,17 +375,26 @@ export class WorkflowRunner {
       const output = replay.outputs.get(id);
       statuses.set(id, 'done');
       resumed.push(id);
-      if (output !== undefined) {
-        blackboard[id] = output;
-      }
-      results.push({
+      // 2026-12-12 CR2 H5：续跑必须保留「未完成/未验证」维度，且注入下游时复用同一前缀口径——
+      // 旧实现固定 ok:true 且黑板放原文，把半截产出来源洗成已确认事实。
+      const result: WorkflowStepResult = {
         id,
         ok: true,
         status: 'done',
         ...(output !== undefined ? { output } : {}),
         steps: 0,
         durationMs: 0,
-      });
+        ...(replay.truncated.has(id) ? { truncated: true } : {}),
+        ...(replay.aborted.has(id) ? { aborted: true } : {}),
+        ...(replay.verification.get(id) === undefined
+          ? {}
+          : { verificationState: replay.verification.get(id) }),
+      };
+      const injected = WorkflowStepResults.blackboardValueOf(result);
+      if (injected !== undefined) {
+        blackboard[id] = injected;
+      }
+      results.push(result);
       this.options.onNodeUpdate?.({ id, status: 'done', steps: 0, durationMs: 0 });
     }
   }
@@ -478,6 +487,7 @@ export class WorkflowRunner {
       durationMs: out.durationMs,
       ...(out.truncated === true ? { truncated: true } : {}),
       ...(out.aborted === true ? { aborted: true } : {}),
+      ...(out.verificationState === undefined ? {} : { verificationState: out.verificationState }),
     });
   }
 

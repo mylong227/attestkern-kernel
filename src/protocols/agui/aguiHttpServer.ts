@@ -314,6 +314,10 @@ export class AgUiHttpServer {
       });
       req.on('end', () => finish(Buffer.concat(chunks).toString('utf8')));
       req.on('error', () => finish(undefined));
+      // 2026-12-12 CR2 L1：客户端在读完 body 前断开时立即结算（与 MCP 孪生 reader 同口径），
+      // 否则 Promise/缓冲/30s 定时器会一直挂着。
+      req.on('aborted', () => finish(undefined));
+      req.on('close', () => finish(undefined));
     });
   }
 

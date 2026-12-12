@@ -195,10 +195,26 @@ export class McpMethodService {
     }
     const result = await this.options.tools.execute(call, this.options.context);
     // 出站体积上限：响应体先 JSON.stringify 再写 socket，超大结果没有第二道闸。
+    // 2026-12-12 CR2 M1：按**字节**截断（旧实现按 UTF-16 码元 `slice`，4 字节字符可放大到 4× 上限，
+    // 且可能切断代理对产生孤立 surrogate）。
     const output = typeof result.output === 'string' && Buffer.byteLength(result.output, 'utf8') > McpMethodService.MAX_RESULT_BYTES
-      ? `${result.output.slice(0, McpMethodService.MAX_RESULT_BYTES)}\n…[结果超过 ${String(McpMethodService.MAX_RESULT_BYTES)} 字节，已截断]`
+      ? `${McpMethodService.truncateUtf8(result.output, McpMethodService.MAX_RESULT_BYTES)}\n…[结果超过 ${String(McpMethodService.MAX_RESULT_BYTES)} 字节，已截断]`
       : result.output;
     return mcpProtocol.toolResult(output, result.error);
+  }
+
+  /**
+   * 按 UTF-8 字节截断（不切断多字节序列；孤立替换符在尾部剔除）。
+   * @param text 原文本。
+   * @param maxBytes 字节上限。
+   * @returns 截断后的文本（字节数 ≤ maxBytes）。
+   */
+  private static truncateUtf8(text: string, maxBytes: number): string {
+    const bytes = Buffer.from(text, 'utf8').subarray(0, maxBytes);
+    let sliced = bytes.toString('utf8');
+    // 截断点落在多字节序列中间时，尾部会留下 U+FFFD；逐个剔除（最多 3 个）。
+    while (sliced.endsWith('\uFFFD')) sliced = sliced.slice(0, -1);
+    return sliced;
   }
 
   /**
@@ -342,7 +358,7 @@ export class McpMethodService {
         `任务不存在或不可更新：${taskId}`,
       );
     }
-    return { resultType: 'complete' };
+    return { ...McpMethodService.taskResult(task), resultType: 'complete' };
   }
 
   /**
@@ -359,7 +375,9 @@ export class McpMethodService {
         `任务不存在或不可取消：${taskId}`,
       );
     }
-    return { resultType: 'complete' };
+    // 2026-12-12 CR2 L3：返回快照（旧实现只回 `{resultType:'complete'}`，客户端 task loop
+    // 的快照分支因此不可达，每次都要白等一轮再 tasks/get）。
+    return { ...McpMethodService.taskResult(task), resultType: 'complete' };
   }
 
   private static assertTaskCapability(context: ParsedMcpRequestContext): void {

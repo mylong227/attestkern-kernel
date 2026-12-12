@@ -388,3 +388,56 @@ describe('CancellableModel', () => {
     assert.equal(CancellableModel.reasonOf(make(undefined)), 'user');
   });
 });
+
+describe('CR2 工作流运行日志', () => {
+  test('H5：replay 保留 truncated/aborted/verificationState', async () => {
+    const workspace = await workspaceOf('attestkern-cov-g-runlog-flags-');
+    try {
+      const log = new WorkflowRunLog(workspace);
+      const def: WorkflowDef = { name: 'flags', steps: [{ id: 'a', prompt: 'A' }] };
+      log.create(def, 'run-flags', 1);
+      log.appendStepEnd('run-flags', {
+        id: 'a',
+        status: 'done',
+        attempt: 1,
+        output: 'half',
+        steps: 1,
+        durationMs: 1,
+        truncated: true,
+        aborted: true,
+        verificationState: 'unverified',
+      });
+      const replay = log.read('run-flags');
+      assert.equal(replay.truncated.has('a'), true);
+      assert.equal(replay.aborted.has('a'), true);
+      assert.equal(replay.verification.get('a'), 'unverified');
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
+  });
+
+  test('M15：单行产出封顶 + 超限轮转后仍可读', async () => {
+    const workspace = await workspaceOf('attestkern-cov-g-runlog-rotate-');
+    try {
+      const log = new WorkflowRunLog(workspace);
+      const def: WorkflowDef = { name: 'rotate', steps: [{ id: 'a', prompt: 'A' }] };
+      log.create(def, 'run-rotate', 1);
+      const big = 'x'.repeat(1_500_000);
+      for (let index = 0; index < 9; index += 1) {
+        log.appendStepEnd('run-rotate', {
+          id: `s-${String(index)}`,
+          status: 'done',
+          attempt: 1,
+          output: big,
+          steps: 1,
+          durationMs: 1,
+        });
+      }
+      const replay = log.read('run-rotate');
+      assert.equal(replay.header.runId, 'run-rotate', '轮转后 run.start 必须仍可读');
+      assert.ok(replay.statuses.size > 0);
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
+  });
+});

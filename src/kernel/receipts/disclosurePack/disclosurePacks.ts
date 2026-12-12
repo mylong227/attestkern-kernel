@@ -175,6 +175,13 @@ export class DisclosurePacks {
       return { ok: false, problems: [{ code: 'MALFORMED_PACK', detail: `披露包形状非法` }], signatureChecked: false };
     }
     const problems: DisclosurePackProblem[] = [];
+    // 2026-12-12 CR2 H4：空包不得判 ok（与 AuditPacks/AuditBundles 的 EMPTY_PACK/EMPTY_BUNDLE 同口径）。
+    if (pack.sessions.length === 0 && (pack.receipts === undefined || pack.receipts.length === 0)) {
+      problems.push({
+        code: 'EMPTY_PACK',
+        detail: '披露包没有任何可复核对象（sessions/receipts 均为空）：空真值不得判 ok',
+      });
+    }
     const seen = new Set<string>();
     for (const session of pack.sessions) {
       if (seen.has(session.sessionId)) {

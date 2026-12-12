@@ -1,4 +1,5 @@
 import type { WorkflowStepStatus } from "../../../contracts/ports/autonomy/workflowStepStatus.ts";
+import type { VerificationState } from "../../../contracts/ports/runtime/completionGate/verificationState.ts";
 
 /** 步骤终态行。 */
 export interface WorkflowStepEndLine {
@@ -22,6 +23,8 @@ export interface WorkflowStepEndLine {
   readonly truncated?: boolean | undefined;
   /** 是否被失控熔断/取消。 */
   readonly aborted?: boolean | undefined;
+  /** 子代理收尾时的验证状态（failed/unverified 不得被续跑读作已完成）。 */
+  readonly verificationState?: VerificationState | undefined;
   /** 写入时刻（ISO）。 */
   readonly at: string;
 }

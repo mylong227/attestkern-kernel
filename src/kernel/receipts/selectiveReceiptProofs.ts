@@ -27,6 +27,8 @@ export class SelectiveReceiptProofs {
     disclosures: readonly DisclosedReceipt[],
   ): boolean {
     if (binding === undefined || !/^[0-9a-f]{64}$/.test(binding.merkleRoot ?? '')) return false;
+    // 2026-12-12 CR2 M13：空 disclosures 是「零证明」，不得恒真——否则绑定与整包前缀复核同时被跳过。
+    if (disclosures.length === 0) return false;
     const seen = new Set<number>();
     try {
       for (const { receipt, proof } of disclosures) {

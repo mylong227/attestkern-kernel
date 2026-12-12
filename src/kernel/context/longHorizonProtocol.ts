@@ -54,7 +54,6 @@ const INIT_SH = 'init.sh';
 const INIT_CMD = 'init.cmd';
 /** slug 白名单（不含 `..` / 分隔符 / 绝对路径）。 */
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
-/** 验证结果复用窗口：同一回合内完成闸门与回合末记录共用一次命令执行。 */
 /** 单条用户提示写入 progress 的最大字符数。 */
 const MAX_PROMPT_CHARS = 400;
 /** 功能清单的初始条目上限。 */
@@ -124,9 +123,6 @@ export class LongHorizonProtocol {
   private readonly options: LongHorizonProtocolOptions;
   /** 状态件存储（文件 IO 与协议语义分离）。 */
   private readonly store: LongHorizonStateStore;
-  /** 副作用门面：验证命令的「裁决 → 审计 → 执行」统一入口。 */
-  /** 最近一次验证结果（回合内复用，避免同一命令跑两次）。 */
-  /** 最近一次验证的时间戳（毫秒）。 */
 
   /**
    * @param options 工作区、slug 与可选的标题/验证命令/初始功能。
@@ -313,7 +309,7 @@ export class LongHorizonProtocol {
 
   /**
    * 按当前工作区和宿主授权执行一次验证命令。
-   * @param options 取消信号；保留旧调用方的 force 选项。
+   * @param options 取消信号；`force` 仅为旧调用方兼容保留（当前实现没有结果缓存，每次都会真跑命令）。
    * @returns 验证结果。
    */
   public async verify(

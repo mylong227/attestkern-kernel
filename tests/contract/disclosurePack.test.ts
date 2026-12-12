@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { JoseReceiptSigner, ReceiptChain, type SessionEvent } from '../../src/index.ts';
+import { SelectiveReceiptProofs } from '../../src/receipts.ts';
 import {
   DisclosurePacks,
   ExecutionCertificates,
@@ -340,4 +341,26 @@ test('m18-disclosure-anchors：披露事件叶子与全流叶子一致（证明�
     pack.sessions[0]!.certificate.eventRoot,
   );
   assert.equal(EventMerkle.leafHash(disclosed.event), EventMerkle.leafHash(events[2]!));
+});
+
+test('空披露包不得判 ok（2026-12-12 CR2 H4）', () => {
+  const empty = {
+    kind: 'disclosure-pack',
+    version: 1,
+    exportedAt: '2026-11-06T00:00:00.000Z',
+    sessions: [],
+  } as unknown as DisclosurePack;
+  const verdict = DisclosurePacks.verify(empty);
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.some((problem) => problem.code === 'EMPTY_PACK'));
+});
+
+test('空 disclosures 的选择性证明恒假（2026-12-12 CR2 M13）', () => {
+  const binding = {
+    issuerId: 'issuer',
+    receiptCount: 1,
+    tailHash: '0'.repeat(64),
+    merkleRoot: 'a'.repeat(64),
+  };
+  assert.equal(SelectiveReceiptProofs.verify(binding, 's', []), false);
 });

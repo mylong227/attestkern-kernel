@@ -63,6 +63,19 @@ export class EncryptedStorage implements StoragePort {
   }
 
   /**
+   * 转发旁路摘要（2026-12-12 CR2 M20）：写入前按同一加密口径封装事件。
+   *
+   * 旧实现不转发 ⇒ 「加密 + 有摘要能力的后端」永远写不出摘要（优化静默失效）。
+   * 内层未实现时为 no-op（端口契约允许）。
+   * @param sessionId 会话标识。
+   * @param events 该会话完整事件列表。
+   * @returns 无返回值。
+   */
+  public async writeSummary(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
+    await this.storage.writeSummary?.(sessionId, events.map((event) => this.seal(event, sessionId)));
+  }
+
+  /**
    * 释放后端句柄：转发给被包装的存储（2026-12-12 CR 现状复核）。
    *
    * `StoragePort.close` 是契约的一部分；包装层不转发会让「加密 + SQLite」的句柄永远无法关闭

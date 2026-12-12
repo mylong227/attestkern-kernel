@@ -165,10 +165,10 @@ R1–R5 的执行路径与边界：
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 16 | 864 | 0 | 301 |
-| contracts | 638 | 14,092 | 68 | 0 |
-| kernel | 1827 | 152,835 | 2101 | 323 |
-| protocols | 216 | 13,271 | 128 | 68 |
+| entry | 16 | 865 | 0 | 302 |
+| contracts | 638 | 14,094 | 68 | 0 |
+| kernel | 1828 | 153,158 | 2101 | 323 |
+| protocols | 216 | 13,382 | 129 | 68 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
@@ -187,5 +187,5 @@ R1–R5 的执行路径与边界：
 | `src/kernel/util/harnessTexts/harnessTexts.ts` | 44 |
 | `src/kernel/util/shapeGuard/shape.ts` | 40 |
 | `src/kernel/protocolsSupport.ts` | 31 |
-| `src/kernel/receipts/jcs.ts` | 29 |
+| `src/kernel/receipts/jcs.ts` | 28 |
 <!-- arch:report:end -->

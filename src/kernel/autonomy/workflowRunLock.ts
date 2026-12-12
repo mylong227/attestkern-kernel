@@ -91,7 +91,8 @@ export class WorkflowRunLock {
     // 已被占用：先判是不是「死者的锁」。
     const holder = this.readHolder(runId);
     if (holder !== undefined && this.isStale(holder)) {
-      this.remove(runId);
+      // 2026-12-12 CR2 M9：接管前**复验身份**——两个进程同时判陈旧时，后到者不得删掉先到者刚建的新锁。
+      this.removeIfHeld(runId, holder);
       if (this.tryCreate(runId, info)) {
         return info;
       }
@@ -204,6 +205,21 @@ export class WorkflowRunLock {
       return false;
     }
     return !WorkflowRunLock.isAlive(holder.pid);
+  }
+
+  /**
+   * 仅当锁文件仍由**读到的那个持有者**持有时删除（接管陈旧锁的身份复验）。
+   * @param runId 运行 id。
+   * @param expected 之前读到的持有者信息。
+   * @returns 无返回值。
+   */
+  private removeIfHeld(runId: string, expected: WorkflowRunLockInfo): void {
+    const current = this.readHolder(runId);
+    if (current === undefined) return;
+    if (current.pid !== expected.pid || current.host !== expected.host || current.at !== expected.at) {
+      return; // 已被别的进程接管：不越权删除。
+    }
+    this.remove(runId);
   }
 
   /**

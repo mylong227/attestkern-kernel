@@ -1,3 +1,5 @@
+import type { BundlePluginFileDigest } from "./bundlePluginFileDigest.ts";
+export type { BundlePluginFileDigest } from "./bundlePluginFileDigest.ts";
 
 /**
  * Bundle 发布单元（G-E 5.2/5.3，可 patch 插件叠层 + 发布单元）。
@@ -15,4 +17,9 @@ export interface BundlePluginRef {
   readonly name: string;
   readonly from: 'bundled' | 'path';
   readonly localPath?: string;
+  /**
+   * 载荷文件摘要（2026-12-12 CR2 H1）：在签名覆盖的清单里，解包方据此拒绝任何
+   * 未声明或内容被替换的载荷文件——否则签名只保护清单本身，追加一个 `index.js` 即可执行代码。
+   */
+  readonly files?: readonly BundlePluginFileDigest[];
 }

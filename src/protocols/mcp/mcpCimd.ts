@@ -1,6 +1,7 @@
 
 import type { McpClientMetadata } from "./mcpCimd/mcpClientMetadata.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
 export type { McpClientMetadata } from "./mcpCimd/mcpClientMetadata.ts";
 
 /**
@@ -27,7 +28,7 @@ export class McpCimd {
     if (!response.ok) {
       throw new AttestError(ErrorCode.INTERNAL_ERROR, `CIMD 拉取失败: HTTP ${String(response.status)}`);
     }
-    const raw = (await response.json()) as unknown;
+    const raw = JSON.parse(await OAuthEndpointGuard.readText(response, 'CIMD 文档')) as unknown;
     if (typeof raw !== 'object' || raw === null) {
       throw new AttestError(ErrorCode.VERIFICATION_FAILED, `CIMD 文档必须是 JSON 对象`);
     }

@@ -56,6 +56,52 @@ export class OAuthEndpointGuard {
   }
 
   /**
+   * 有界读取响应体文本：先看 `content-length`，再流式累计；超限立即取消读取。
+   *
+   * 2026-12-12 CR2 M6：`response.text()` 会先把整块 body 读进内存，1 MiB 上限在 OOM 之后才生效；
+   * 资源元数据/令牌端点由**被连接的第三方域**提供，必须读前拒绝。
+   * @param response fetch 响应。
+   * @param label 用途标签。
+   * @returns 响应体文本（≤ {@link OAuthEndpointGuard.MAX_RESPONSE_BYTES} 字节）。
+   * @throws AttestError 声明或实际长度超限时。
+   */
+  public static async readText(response: Response, label: string): Promise<string> {
+    const declared = response.headers.get('content-length');
+    if (declared !== null) {
+      const bytes = Number(declared);
+      if (Number.isFinite(bytes) && bytes > OAuthEndpointGuard.MAX_RESPONSE_BYTES) {
+        throw new AttestError(ErrorCode.LIMIT_EXCEEDED, `${String(label)} 响应声明长度 ${String(bytes)} 超过 ${String(OAuthEndpointGuard.MAX_RESPONSE_BYTES)} 字节上限`);
+      }
+    }
+    if (response.body === null) {
+      const text = await response.text();
+      OAuthEndpointGuard.assertBodyWithinLimit(text, label);
+      return text;
+    }
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value === undefined) continue;
+      total += value.byteLength;
+      if (total > OAuthEndpointGuard.MAX_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        throw new AttestError(ErrorCode.LIMIT_EXCEEDED, `${String(label)} 响应体超过 ${String(OAuthEndpointGuard.MAX_RESPONSE_BYTES)} 字节上限（流式读取中止）`);
+      }
+      chunks.push(value);
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(merged);
+  }
+
+  /**
    * 主机名是否为本机回环（明确定义，避免各文件各写一份）。
    * @param hostname URL.hostname（可能带 IPv6 方括号）。
    * @returns 回环时为 true。

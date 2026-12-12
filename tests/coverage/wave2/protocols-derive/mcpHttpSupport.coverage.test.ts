@@ -564,3 +564,18 @@ describe('McpSubscriptionService', () => {
     assert.throws(() => tiny.listen({}, modern, 12), /上限/u);
   });
 });
+
+test('CR2 H6：客户端 id 不得占用内部流键域', () => {
+  const rejected = McpHttp.normalizeHttpMessages({
+    jsonrpc: '2.0',
+    id: `${McpHttp.INTERNAL_STREAM_PREFIX}1`,
+    method: 'tools/list',
+  });
+  assert.equal(rejected, undefined, '保留前缀域必须按非法消息拒绝');
+  const accepted = McpHttp.normalizeHttpMessages({
+    jsonrpc: '2.0',
+    id: 'client-1',
+    method: 'tools/list',
+  });
+  assert.equal(accepted?.length, 1);
+});

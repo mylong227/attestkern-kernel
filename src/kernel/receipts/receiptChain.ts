@@ -233,7 +233,15 @@ export class ReceiptChain implements ReceiptChainPort {
       const receipt = ReceiptChain.parseReceipt(lines[index] ?? '', `存档第 ${String(index + 1)} 行`);
       if (index < this.count) {
         seen.add(receipt.payload.receiptId);
-        previousHash = ReceiptChain.hashOf(receipt.payload);
+        const hash = ReceiptChain.hashOf(receipt.payload);
+        // 2026-12-12 CR2 M4：内存链尾必须与磁盘同位置一致——旧实现只比条数，
+        // 前缀被整体重写 + 追加一条时会被静默接管（等长重写反而会被 export() 抓到）。
+        if (index === this.count - 1 && !HashChain.equal(hash, this.lastHash)) {
+          throw new AttestError(ErrorCode.VERIFICATION_FAILED,
+            `回执存档前 ${String(this.count)} 条的链尾与内存记账不符：拒绝在改写过前缀的链上续写`,
+          );
+        }
+        previousHash = hash;
         continue;
       }
       previousHash = this.adoptOne(receipt, index + 1, previousHash, seen);

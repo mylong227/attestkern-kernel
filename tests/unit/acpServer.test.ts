@@ -214,3 +214,49 @@ test('[acp-server] requireAuth 时未认证的 session/new 被拒绝', async () 
   server.close();
   await running;
 });
+
+test('[acp-server] CR2 L2：带 id 的 session/cancel 必须有响应', async () => {
+  const transport = new FakeAcpTransport();
+  const server = new AcpServer({ transport, sessionFactory: async () => new FakeAcpRuntime() });
+  const running = server.run();
+  transport.emit({ jsonrpc: '2.0', id: 50, method: 'session/cancel', params: {} });
+  await waitFor(() => transport.responseOf(50) !== undefined, 'cancel 响应');
+  const response = transport.responseOf(50) as { error?: { message?: string } };
+  assert.ok(response.error !== undefined, '有 id 必须有响应（不得静默吞掉）');
+  assert.match(String(response.error?.message), /通知|sessionId|参数/u);
+  server.close();
+  await running;
+});
+
+test('[acp-server] CR2 M2：并发 session/resume 同一 id 只打开一次', async () => {
+  const transport = new FakeAcpTransport();
+  const releases: (() => void)[] = [];
+  let opened = 0;
+  class HistoricRuntime extends FakeAcpRuntime {
+    public override async load(): Promise<readonly never[]> {
+      return [{ id: 'e1', seq: 1, sessionId: 'same', timestamp: '2026-12-12T00:00:00Z', type: 'user', payload: { content: 'hi' } } as never];
+    }
+  }
+  const server = new AcpServer({
+    transport,
+    sessionFactory: async () => {
+      opened += 1;
+      await new Promise<void>((resolve) => releases.push(resolve));
+      return new HistoricRuntime();
+    },
+  });
+  const running = server.run();
+  const resume = (id: number): void => {
+    transport.emit({ jsonrpc: '2.0', id, method: 'session/resume', params: { sessionId: 'same', cwd: process.cwd() } });
+  };
+  resume(60);
+  resume(61);
+  await waitFor(() => releases.length >= 1, 'sessionFactory 被调用');
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(releases.length, 1, '同一 id 的并发打开必须共享同一个 Promise');
+  releases[0]?.();
+  await waitFor(() => transport.responseOf(60) !== undefined && transport.responseOf(61) !== undefined, '两条 resume 响应');
+  assert.equal(opened, 1, '只允许建一个 runtime（旧实现会覆盖注册表并泄漏一个）');
+  server.close();
+  await running;
+});

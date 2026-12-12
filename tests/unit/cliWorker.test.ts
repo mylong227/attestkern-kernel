@@ -14,6 +14,7 @@ import { test } from 'vitest';
 
 import { CliWorker } from '../../src/kernel/worker/cliWorker.ts';
 import type { CliWorkerOptions } from '../../src/kernel/worker/cliWorker.ts';
+import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
 
 /** 输出缓冲上限（与实现同口径：32 MiB）——超限判据要真的越过它。 */
 const OUTPUT_LIMIT_BYTES = 32 * 1024 * 1024;
@@ -237,3 +238,22 @@ test.skipIf(process.platform !== 'win32')(
     }
   },
 );
+
+test('CliWorker：子进程只拿白名单 + 显式 env（CR2 H2）', async () => {
+  const workspace = makeWorkspace();
+  try {
+    const worker = nodeWorkerOf(
+      'process.stdout.write(JSON.stringify({ secret: process.env.ATTESTKERN_TEST_SECRET ?? "absent", explicit: process.env.EXPLICIT_INJECTED ?? "absent" }))',
+      { env: { EXPLICIT_INJECTED: 'ok' } },
+    );
+    const result = await KernelEnv.withSnapshot(
+      { ...process.env, ATTESTKERN_TEST_SECRET: 'leak' },
+      () => worker.run({ task: 't', workspaceRoot: workspace }),
+    );
+    const parsed = JSON.parse(result.output) as { secret: string; explicit: string };
+    assert.equal(parsed.secret, 'absent', '宿主凭据不得继承给外部 harness');
+    assert.equal(parsed.explicit, 'ok', '显式注入的 env 必须生效');
+  } finally {
+    await removeWorkspace(workspace);
+  }
+});

@@ -66,7 +66,54 @@ if (closure.missing > 0) {
   process.exit(1);
 }
 
+// ---- 发布承诺自检：`defaults/` 必须随包发布，且代码里引用的数据文件真实存在 ----
+// 2026-12-12 CR2 M19：数据文件缺失只会在消费者启动时 fail-closed（例如新加的
+// `defaults/pricing.json`），构建应当先红。口径：扫描 `builtinDefaults.json('<name>')`。
+const DEFAULT_REF = /builtinDefaults\.json\(\s*['"]([^'"]+)['"]\s*\)/gu;
+/** 段校验器统一入口（`ConfigSectionGuard.loadDefaults('kernel/...')`）。 */
+const LOAD_DEFAULTS_REF = /loadDefaults\(\s*['"]([^'"]+)['"]/gu;
+/** 直接按路径读取（`defaults/xxx.json` 字面量）。 */
+const DEFAULT_PATH_REF = /defaults\/([A-Za-z0-9_./-]+)\.json/gu;
+const referencedDefaults = new Set<string>();
+const collectDefaultsRefs = (dir: string): void => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const absolute = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectDefaultsRefs(absolute);
+      continue;
+    }
+    if (!entry.isFile() || !entry.name.endsWith('.ts')) continue;
+    const text = readFileSync(absolute, 'utf8');
+    for (const match of text.matchAll(DEFAULT_REF)) {
+      if (match[1] !== undefined) referencedDefaults.add(match[1]);
+    }
+    for (const match of text.matchAll(LOAD_DEFAULTS_REF)) {
+      if (match[1] !== undefined) referencedDefaults.add(match[1]);
+    }
+    for (const match of text.matchAll(DEFAULT_PATH_REF)) {
+      if (match[1] !== undefined) referencedDefaults.add(match[1]);
+    }
+  }
+};
+collectDefaultsRefs(srcDir);
+const files: readonly string[] = Array.isArray(pkg.files) ? pkg.files : [];
+if (!files.includes('defaults')) {
+  console.error('[build] 失败 —— package.json#files 必须包含 defaults（安装后缺数据文件会启动即炸）');
+  process.exit(1);
+}
+const missingDefaults = [...referencedDefaults]
+  .filter((name) => !existsSync(join(root, 'defaults', `${name}.json`)))
+  .sort();
+for (const name of missingDefaults) {
+  console.error(`[build] defaults 数据缺失：defaults/${name}.json（代码已引用）`);
+}
+if (missingDefaults.length > 0) {
+  console.error(`[build] 失败 —— ${String(missingDefaults.length)} 个被引用的 defaults 数据文件不存在`);
+  process.exit(1);
+}
+
 console.log(
   `[build] tsc + assets copied；dist/index.js 在；exports 显式目标 ${String(closure.explicit)} 条全部在` +
-    `${closure.wildcards.length === 0 ? '' : `（通配 ${String(closure.wildcards.length)} 条待 exportsClosure 收窄）`}`,
+    `${closure.wildcards.length === 0 ? '' : `（通配 ${String(closure.wildcards.length)} 条待 exportsClosure 收窄）`}；` +
+    `defaults 引用 ${String(referencedDefaults.size)} 个全部在位`,
 );

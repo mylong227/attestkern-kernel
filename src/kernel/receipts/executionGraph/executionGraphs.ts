@@ -6,7 +6,6 @@ import { EventMerkle } from "../eventMerkle.ts";
 import { ExecutionCertificates } from '../executionCertificate/executionCertificates.ts';
 import type { BuildExecutionGraphOptions } from "../executionGraph/buildExecutionGraphOptions.ts";
 import type { VerifyExecutionGraphOptions } from "../executionGraph/verifyExecutionGraphOptions.ts";
-import { Jcs } from "../jcs.ts";
 import type { ReceiptSigner } from "../receiptChain.ts";
 
 /** 执行图谱系领域类（纯静态：构建/签名/结构复核的唯一实现）。 */
@@ -141,7 +140,7 @@ export class ExecutionGraphs {
             code: 'DELEGATION_MISMATCH',
             detail: `父 ${String(edge.parentSessionId)} 的事件流中没有哈希为 ${String(edge.delegationEventHash.slice(0, 12))}… 的委派事件`,
           });
-        } else if (!Jcs.serialize(hit.payload).includes(edge.childSessionId)) {
+        } else if (!ExecutionGraphs.mentionsSession(hit.payload, edge.childSessionId)) {
           problems.push({
             code: 'DELEGATION_MISMATCH',
             detail: `委派事件未提到子会话 ${String(edge.childSessionId)}`,
@@ -182,6 +181,30 @@ export class ExecutionGraphs {
       }
     }
     return { ok: problems.length === 0, problems };
+  }
+
+  /**
+   * 载荷是否**结构化地**提到了子会话：递归检查字符串值是否与 `childSessionId` 完全相等。
+   *
+   * 2026-12-12 CR2 M11：旧实现用 JCS 子串包含（`sess-1` 会命中 `sess-10`），
+   * 任意备注/路径里出现该子串就能放过一条伪造的委派边。
+   * @param value 事件载荷（可嵌套）。
+   * @param childSessionId 子会话 id。
+   * @param depth 递归深度（防病态结构）。
+   * @returns 存在完全相等的字符串值时为 true。
+   */
+  private static mentionsSession(value: unknown, childSessionId: string, depth = 0): boolean {
+    if (depth > 8) return false;
+    if (typeof value === 'string') return value === childSessionId;
+    if (Array.isArray(value)) {
+      return value.some((entry) => ExecutionGraphs.mentionsSession(entry, childSessionId, depth + 1));
+    }
+    if (value !== null && typeof value === 'object') {
+      return Object.values(value).some((entry) =>
+        ExecutionGraphs.mentionsSession(entry, childSessionId, depth + 1),
+      );
+    }
+    return false;
   }
 
   /** 图形状守卫。 */

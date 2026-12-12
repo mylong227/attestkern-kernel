@@ -93,3 +93,22 @@ test('m10-signed-summary-nosigner：未注入 signer 时拒绝签发', async () 
     tailHash: '0'.repeat(64),
   });
 });
+
+test('CR2 M3：摘要签名算法标签非 EdDSA 不得被验过', async () => {
+  const signer = await JoseReceiptSigner.create({ kid: 'kid-alg' });
+  const trustStore = { 'kid-alg': signer.publicSpki() };
+  const chain = new ReceiptChain({ issuerId: 'issuer-alg', signer });
+  await chain.append({
+    sessionId: 's',
+    action: { kind: 'checkpoint', label: 'cp', eventCount: 1 },
+  });
+  const pack: AuditPack = {
+    issuerId: 'issuer-alg',
+    exportedAt: '2026-11-06T00:00:00.000Z',
+    receipts: chain.export(),
+  };
+  const signed = await chain.signSummary();
+  const forged = { summary: signed.summary, signature: { ...signed.signature, alg: 'ES256' as const } };
+  const verdict = AuditPacks.verify(pack, trustStore, forged);
+  assert.ok(verdict.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
+});

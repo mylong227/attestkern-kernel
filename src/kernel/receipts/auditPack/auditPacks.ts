@@ -16,6 +16,7 @@ import type { VerifyOneContext } from "../auditPack/verifyOneContext.ts";
 import { Jcs } from "../jcs.ts";
 import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { ReceiptChain } from "../receiptChain.ts";
+import { DurableJsonlAppender } from "../../util/durableJsonlAppender.ts";
 
 /** 审计包复核领域类（纯静态：零出网复核器的唯一实现）。 */
 export class AuditPacks {
@@ -378,6 +379,15 @@ export class AuditPacks {
     pushProblem: (problem: ReceiptProblem) => void,
   ): { readonly checked: boolean; readonly valid: boolean } {
     const signature = signed.signature;
+    // 2026-12-12 CR2 M3：算法标签必须与验签实现一致（形状允许 ES256；本方法只做 Ed25519）。
+    if (signature.alg !== 'EdDSA') {
+      pushProblem({
+        code: 'SIGNATURE_INVALID',
+        seq: 0,
+        detail: `摘要签名算法标签非 EdDSA（${String(signature.alg)}）——算法标签不能形同虚设`,
+      });
+      return { checked: true, valid: false };
+    }
     const keyMaterial = trustStore?.[signature.kid];
     if (keyMaterial === undefined) {
       pushProblem({
@@ -393,8 +403,7 @@ export class AuditPacks {
         signature.value,
         typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
       );
-      if (!valid) {
-        pushProblem({
+      if (!valid) {        pushProblem({
           code: 'SIGNATURE_INVALID',
           seq: 0,
           detail: `摘要签名验证失败（kid=${String(signature.kid)}）——摘要被改或签名不匹配`,
@@ -579,6 +588,9 @@ export class AuditPacks {
     try {
       JsonlLines.forEach(path, (raw) => {
         if (raw.trim() === '') return;
+        // 2026-12-12 CR2 H3：撕裂行墓碑不是业务回执——repair 写墓碑后，若不跳过，
+        // 本函数会把它判 MALFORMED_PACK 并让后续每条回执 SEQ_GAP，启动永久失败。
+        if (DurableJsonlAppender.isTombstone(raw)) return;
         count += 1;
         let receipt: unknown;
         try {

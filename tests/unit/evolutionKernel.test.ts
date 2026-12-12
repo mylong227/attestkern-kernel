@@ -94,6 +94,7 @@ class FailingAppendLedger implements PromotionLedgerPort {
 
 class FakeLedger implements PromotionLedgerPort {
   public snapshots = 0;
+  public rollbacks = 0;
   public readonly appends: PromotionRecord[] = [];
 
   public snapshotBefore(_skills: readonly Skill[]): number {
@@ -107,6 +108,7 @@ class FakeLedger implements PromotionLedgerPort {
   }
 
   public rollback(seq: number): SkillRestorePlan {
+    this.rollbacks += 1;
     return { seq, skills: [{ name: 'restored', description: 'r', instructions: 'r' }] };
   }
 
@@ -284,4 +286,24 @@ test('转发：evaluate / budgetUsed / autoRun', async () => {
   assert.deepEqual(kernel.budgetUsed(), { generated: 1, maxCandidates: 5 });
   assert.equal(kernel.autoRun, true);
   assert.equal(kernel.report(), undefined, '未跑过 cycle 时无报告');
+});
+
+test('CR2 M10：onPromote 失败 ⇒ 台账回滚补偿、本批判为未晋升', async () => {
+  const inner = new FakeInner();
+  inner.batch = [verdict(candidate('a'), true), verdict(candidate('b'), true)];
+  const ledger = new FakeLedger();
+  const kernel = new EvolutionKernel({
+    inner,
+    ledger,
+    skillsProvider: () => [],
+    onPromote: (target) => {
+      if (target.skill.name === 'b') throw new Error('registry replace failed');
+    },
+  });
+  const verdicts = await kernel.cycle();
+  // a 已入账并应用，b 入账后应用失败 ⇒ 用本轮快照回滚补偿，并把本批判为未晋升。
+  assert.equal(ledger.appends.length, 2, '先入账后应用：两次 append 都已发生');
+  assert.equal(ledger.rollbacks, 1, '应用失败必须补偿回滚');
+  assert.deepEqual(verdicts.map((entry) => entry.promoted), [false, false]);
+  assert.equal(kernel.report()?.promoted, 0);
 });

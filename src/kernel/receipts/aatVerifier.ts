@@ -169,10 +169,22 @@ export class AatVerifier {
         });
       }
     }
-    const detail = records.at(-1)?.actionDetail['session_hash'];
-    const sessionHash =
-      typeof detail === 'string' ? detail : AatHashing.hashOfRecords(records);
-    return { ok: problems.length === 0, problems, sessionHash };
+    // 2026-12-12 CR2 M5：`session_hash` 是**记录自述**，必须与「链尾之前的记录」重算值比对；
+    // 旧实现直接回吐自述值——改写 `session_end` 一行即可伪造结论（链尾之后无记录覆盖它）。
+    const last = records.at(-1);
+    const detail = last?.actionDetail['session_hash'];
+    if (typeof detail === 'string') {
+      const expected = AatHashing.hashOfRecords(records.slice(0, -1));
+      if (detail !== expected) {
+        problems.push({
+          code: 'SESSION_HASH_MISMATCH',
+          recordId: last?.recordId,
+          detail: `session_hash ${detail.slice(0, 12)}… 与按记录重算的 ${expected.slice(0, 12)}… 不符`,
+        });
+      }
+      return { ok: problems.length === 0, problems, sessionHash: expected };
+    }
+    return { ok: problems.length === 0, problems, sessionHash: AatHashing.hashOfRecords(records) };
   }
 
   /**

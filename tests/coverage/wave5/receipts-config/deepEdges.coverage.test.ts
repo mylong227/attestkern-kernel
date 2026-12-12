@@ -56,13 +56,18 @@ test('McpSecretGuard：已知密钥 / 表单键值 / Bearer 三类形态脱敏',
 });
 
 /** 造会话事件。 */
-const eventOf = (sessionId: string, seq: number, content: string): SessionEvent => ({
+const eventOf = (
+  sessionId: string,
+  seq: number,
+  content: string,
+  extra: Readonly<Record<string, unknown>> = {},
+): SessionEvent => ({
   id: `${sessionId}-${String(seq)}`,
   type: 'user',
   sessionId,
   timestamp: '2026-12-06T00:00:00.000Z',
   seq,
-  payload: { content },
+  payload: { content, ...extra },
 });
 
 /** 造一张合法证书。 */
@@ -114,7 +119,7 @@ test('ExecutionGraphs：形状守卫与节点语义（重复 / 证书不符 / �
 });
 
 test('ExecutionGraphs：边语义（悬空 / 自环 / 多父 / 委派不符）与单根/环检测', () => {
-  const eventsA = [eventOf('a', 1, '委派给 b')];
+  const eventsA = [eventOf('a', 1, '委派给 b', { childSessionId: 'b' })];
   const eventsB = [eventOf('b', 1, 'x')];
   const eventsC = [eventOf('c', 1, 'y')];
   const certs = {

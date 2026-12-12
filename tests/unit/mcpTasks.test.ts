@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { McpServer } from '../../src/protocols/mcp/mcpServer.ts';
+import { McpMethodService } from '../../src/protocols/mcp/mcpMethodService.ts';
 import { McpProtocol } from '../../src/protocols/mcp/mcpProtocol.ts';
 import type { Transport } from '../../src/contracts/ports/server/transport.ts';
 import type { RpcMessage } from '../../src/contracts/ports/server/rpcMessage.ts';
@@ -96,13 +97,17 @@ test('MCP Tasks：异步工具返回 task；get/update/cancel 闭环；能力声
   );
   const updated = lastResult(transport);
   assert.equal(updated['resultType'], 'complete');
-  assert.equal(updated['status'], undefined, 'update 只返回确认，状态从 get 查询');
+  // 2026-12-12 CR2 L3：update/cancel 必须回任务快照（旧实现只回 {resultType:'complete'}，
+  // 客户端 task loop 的快照分支不可达）。
+  assert.equal(updated['taskId'], 't1');
+  assert.equal(updated['status'], 'completed');
   await server.handle(request(30, McpProtocol.METHOD_TASKS_GET, { taskId: 't1' }));
   assert.equal(lastResult(transport)['status'], 'completed');
   assert.deepEqual(lastResult(transport)['result'], { inputResponses: { q1: 'yes' } });
 
   await server.handle(request(4, McpProtocol.METHOD_TASKS_CANCEL, { taskId: 't1' }));
   assert.equal(lastResult(transport)['resultType'], 'complete');
+  assert.equal(lastResult(transport)['status'], 'cancelled');
   await server.handle(request(40, McpProtocol.METHOD_TASKS_GET, { taskId: 't1' }));
   assert.equal(lastResult(transport)['status'], 'cancelled');
 
@@ -164,4 +169,28 @@ test('MCP Tasks + CTA：异步任务创建透传 _meta.ctxIsolation', async () =
   );
   assert.deepEqual(captured, { ctaVersion: '1.0' });
   assert.equal(executed.count, 0);
+});
+
+test('CR2 M1：tools/call 出站按 UTF-8 字节截断（不放大、不切代理对）', async () => {
+  const transport = new CaptureTransport();
+  const limit = McpMethodService.MAX_RESULT_BYTES;
+  const huge = '😀'.repeat(Math.ceil(limit / 4) + 100);
+  const server = new McpServer({
+    transport,
+    tools: {
+      name: 'big-tools',
+      list: () => [{ name: 'big', description: 'b', parameters: { type: 'object', properties: {} } }],
+      execute: async (call) => ({ callId: call.id, ok: true, output: huge }),
+    },
+    context: { sessionId: 'mcp-big', workspaceRoot: '.' },
+  });
+  await server.handle(request(70, McpProtocol.METHOD_TOOLS_CALL, { name: 'big', arguments: {} }));
+  const content = lastResult(transport)['content'] as readonly { readonly text?: string }[];
+  const text = content[0]?.text ?? '';
+  assert.ok(
+    Buffer.byteLength(text, 'utf8') <= limit + 256,
+    `截断后字节数必须回到上限量级（实际 ${String(Buffer.byteLength(text, 'utf8'))}）`,
+  );
+  assert.equal(text.includes('\uFFFD'), false, '不得留下孤立 surrogate/替换符');
+  assert.match(text, /已截断/u);
 });

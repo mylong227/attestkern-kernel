@@ -48,3 +48,29 @@ test('verifyFile：流式复核链+签名通过，篡改中间条判红', async 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('verifyFile：撕裂行墓碑不算业务回执（2026-12-12 CR2 H3）', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'attestkern-audit-tombstone-'));
+  const path = join(root, 'receipts.jsonl');
+  try {
+    const signer = await JoseReceiptSigner.create({ kid: 'tomb-kid' });
+    const chain = new ReceiptChain({ issuerId: 'tomb-issuer', signer, persistPath: path });
+    for (let i = 0; i < 3; i += 1) {
+      await chain.append({
+        sessionId: 's',
+        action: { kind: 'tool_call', toolName: 'nop', argsDigest: `d-${String(i)}`, ok: true },
+      });
+    }
+    const lines = (await readFile(path, 'utf8')).split('\n').filter((line) => line !== '');
+    // 模拟掉电自愈：receipts 中间留一条撕裂行墓碑（repair 写的就是这个形状）。
+    lines.splice(1, 0, JSON.stringify({ kind: 'torn', at: '2026-12-12T00:00:00Z', bytes: 7 }));
+    await writeFile(path, `${lines.join('\n')}\n`, 'utf8');
+    const verdict = AuditPacks.verifyFile(path, 'tomb-issuer', {
+      'tomb-kid': signer.publicSpki(),
+    });
+    assert.equal(verdict.ok, true, verdict.problems.map((p) => p.code).join(','));
+    assert.equal(verdict.receiptCount, 3, '墓碑不得计数');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

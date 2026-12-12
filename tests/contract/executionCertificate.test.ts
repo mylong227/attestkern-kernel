@@ -168,3 +168,26 @@ test('m14-certificate-signatureChecked：只有「有签名且有信任根」才
     true,
   );
 });
+
+test('CR2 M3：算法标签非 EdDSA 的证书不得被验过', async () => {
+  const signer = await JoseReceiptSigner.create({ kid: 'cert-alg' });
+  const events = eventsOf(2);
+  const certificate = ExecutionCertificates.build({ events, issuedAt: '2026-11-06T00:00:00.000Z' });
+  const signed = await ExecutionCertificates.sign(certificate, signer);
+  const relabeled = { certificate, signature: { ...signed.signature, alg: 'ES256' as const } };
+  const verdict = ExecutionCertificates.verify(events, relabeled, {
+    trustStore: { 'cert-alg': signer.publicSpki() },
+  });
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
+});
+
+test('CR2 M12：调用方给出绑定期望、证书未绑定时必须判红', () => {
+  const events = eventsOf(2);
+  const certificate = ExecutionCertificates.build({ events, issuedAt: '2026-11-06T00:00:00.000Z' });
+  const verdict = ExecutionCertificates.verify(events, certificate, {
+    receipt: { issuerId: 'issuer', receiptCount: 1, tailHash: '0'.repeat(64) },
+  });
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.some((problem) => problem.code === 'RECEIPT_BINDING_MISMATCH'));
+});

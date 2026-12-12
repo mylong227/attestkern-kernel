@@ -397,6 +397,9 @@ test('WorkflowRunner：回放 done 步骤时通知宿主节点事件', () => {
       statuses: new Map([['a', 'done']]),
       outputs: new Map([['a', 'out']]),
       attempts: new Map(),
+      truncated: new Set<string>(),
+      aborted: new Set<string>(),
+      verification: new Map(),
     } as unknown as WorkflowRunReplay,
     new Map(),
     {},
@@ -465,7 +468,14 @@ test('WorkflowRunner：续跑回放「done 但无产出」与重复记账守卫�
   const results: unknown[] = [];
   const resumed: string[] = [];
   internals.replayDone(
-    { statuses: new Map([['a', 'done']]), outputs: new Map(), attempts: new Map() } as unknown as WorkflowRunReplay,
+    {
+      statuses: new Map([['a', 'done']]),
+      outputs: new Map(),
+      attempts: new Map(),
+      truncated: new Set<string>(),
+      aborted: new Set<string>(),
+      verification: new Map(),
+    } as unknown as WorkflowRunReplay,
     statuses,
     blackboard,
     results,

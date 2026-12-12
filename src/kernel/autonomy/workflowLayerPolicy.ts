@@ -1,3 +1,4 @@
+import { posix } from 'node:path';
 import { MUTATING_TOOLS } from '../core/toolGate.ts';
 import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
 
@@ -114,15 +115,24 @@ export class WorkflowLayerPolicy {
     if (x === '' || y === '') {
       return true;
     }
+    // 越界路径（`..`）无法证明不重叠：按冲突处理（fail-closed）。
+    if (x === '..' || x.startsWith('../') || y === '..' || y.startsWith('../')) {
+      return true;
+    }
     return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
   }
 
   /**
-   * 写集路径归一化：反斜杠归一为正斜杠、去尾斜杠、去首尾空白。
+   * 写集路径归一化：反斜杠归一为正斜杠、去 `./` 前缀、折叠 `.`/`..` 段、
+   * Windows 下小写化（大小写不敏感文件系统）、去尾斜杠与首尾空白。
    * @param raw 声明原文。
-   * @returns 归一化路径。
+   * @returns 归一化路径（空串/越界按冲突处理，见 `pathsConflict`）。
    */
   private static normalizeWritePath(raw: string): string {
-    return raw.replaceAll('\\', '/').replace(/\/+$/, '').trim();
+    const slashed = raw.replaceAll('\\', '/').trim();
+    if (slashed === '') return '';
+    const normalized = posix.normalize(slashed).replace(/\/+$/, '');
+    if (normalized === '.' || normalized === '') return '';
+    return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
   }
 }

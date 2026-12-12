@@ -32,6 +32,8 @@ export class WorkflowIsolatedRun {
       throw new AttestError(ErrorCode.NOT_SUPPORTED, `workflow 隔离暂不支持 persist（运行日志写在工作区外会丢失）`);
     }
     const guard = async (paths: readonly string[]): Promise<void> => {
+      // 2026-12-12 CR2 M8：只读/报告型工作流没有改动，空写集不得被判「写入目标不能为空」。
+      if (paths.length === 0) return;
       const effects = new EffectExecutor({ sandbox: ports.sandbox });
       await effects.writeFiles(
         paths.map((path) => join(ports.workspaceRoot, path)),

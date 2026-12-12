@@ -154,6 +154,14 @@ export class McpHttp {
   }
 
   /**
+   * 内部流键前缀：服务端自己登记的 SSE 流键以它开头；**客户端 id 不得占用**。
+   *
+   * 2026-12-12 CR2 H6：内部键与客户端 id 共用同一个流表，若两者可碰撞，
+   * 客户端可用可预测 id 覆盖别人的响应写入器（跨客户端响应串线）。
+   */
+  public static readonly INTERNAL_STREAM_PREFIX = '@srv-';
+
+  /**
    * 归一化单条入站消息（必须是 JSON-RPC 请求或通知）。
    * @param value 已解析的 JSON 值。
    * @returns 规范化消息；形状非法为 undefined。
@@ -171,6 +179,8 @@ export class McpHttp {
       return params === undefined ? { jsonrpc: '2.0', method } : { jsonrpc: '2.0', method, params };
     }
     if (typeof id !== 'number' && typeof id !== 'string') return undefined;
+    // 2026-12-12 CR2 H6：内部流键域保留给服务端，客户端 id 命中即按非法消息拒绝。
+    if (typeof id === 'string' && id.startsWith(McpHttp.INTERNAL_STREAM_PREFIX)) return undefined;
     return params === undefined
       ? { jsonrpc: '2.0', id, method }
       : { jsonrpc: '2.0', id, method, params };

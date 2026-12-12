@@ -55,3 +55,15 @@ test('信任根锚定后篡改正文仍被拒（签名覆盖正文）', () => {
   });
   assert.equal(verdict.ok, false);
 });
+
+test('CR2 M16：原型链键不得被当成信任根（runtimeId="constructor"）', () => {
+  const publisher = new Ed25519AgentIdentity();
+  const manifest = {
+    ...manifestFor(publisher),
+    publisher: { runtimeId: 'constructor', publicKeySsh: publisher.publicKeySsh() },
+  };
+  const signed = AssetPackCodec.sign(manifest, publisher);
+  const verdict = AssetPackCodec.verify(signed, {} as Record<string, string>);
+  assert.equal(verdict.ok, false);
+  if (!verdict.ok) assert.match(verdict.reason, /untrusted-publisher/u);
+});

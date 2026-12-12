@@ -203,6 +203,11 @@ export class AcpServer {
     try {
       if (message.method === ACP_METHOD_SESSION_CANCEL) {
         this.cancelSession(params);
+        // 2026-12-12 CR2 L2：`session/cancel` 是通知，但 JSON-RPC 侧不能从方法名区分方向；
+        // 带 id 到达时必须有响应（否则客户端挂到自己的超时），按非法参数拒绝。
+        if (id !== undefined) {
+          this.send(jsonRpc.errorResponse(id, ACP_ERROR_INVALID_PARAMS, 'session/cancel 是通知，不得携带 id'));
+        }
         return;
       }
       const result = await this.dispatch(message.method, params);
