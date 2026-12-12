@@ -58,7 +58,7 @@
 ```bash
 node scripts/reachability.ts .   # 入口/可达性摘要（不写盘）
 npm run wiring:check             # 入口完整 / 零入边落账 / 文档路径不悬空
-npm run drift:check              # 不可达行等 18 项预算（只降不升）
+npm run drift:check              # 不可达行等 19 项预算（只降不升）
 ```
 
 ---

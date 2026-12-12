@@ -21,9 +21,9 @@
 
 ---
 
-## 2. 漂移预算（18 项指标，只降不升）
+## 2. 漂移预算（19 项指标，只降不升）
 
-`npm run drift:check` 实测 18 项指标，任何一项超预算即红。完整口径见
+`npm run drift:check` 实测 19 项指标，任何一项超预算即红。完整口径见
 `defaults/convergence-budget.json` 的 `note` 字段；摘要：
 
 | 维度 | 指标 | 为什么测它 |
@@ -33,10 +33,10 @@
 | 配置 | `config.envNames` / `config.envSites` / `config.bareReads` / `config.fields` | 配置面宽度、env 单入口与分区视图外的裸读点 |
 | 回合 | `core.turnWiringFields` / `core.turnLedgerWriters` | 回合装配字段宽度；回合账本之外的用量累加语句必须为 0 |
 | 错误 | `errors.bareThrows` / `errors.unknownSites` | 裸抛已锁 0；未分类 UNKNOWN 错误码已清零（棘轮锁 0，新代码禁用） |
-| 测试 | `tests.sourceText` | 用 lint 冒充测试的文件数 |
+| 测试 | `tests.sourceText` / `tests.v8Ignores` | 用 lint 冒充测试的文件数；覆盖率豁免（`v8 ignore`）处数——否则「新增未测分支 → 加注释」永远绿灯 |
 | 过程 | `scripts.lines` / `verify.gates` / `verify.checks` | 门禁不得反超产品代码 |
 | 死代码 | `reach.indexUnreachableLines` | 子路径导出洗白不了的不可达行 |
-| 文档 | `docs.bytes` | 会过期的数字不许写进文档 |
+| 文档 | `docs.bytes` | 会过期的数字不许写进文档（**机检生成的 `arch:report` 块不计**：它由 `arch:update` 随代码重算、由 `arch:check` 校验一致性） |
 
 **上调流程**：`drift:check --update` 只下调；确需上调必须 `--force` 并在提交说明写清
 「旧值为什么不可达」。禁止再把「提额理由」写进判据标题。
@@ -78,7 +78,7 @@
 
 ```bash
 npm run verify           # 6 段 / 18 项叶子检查（递归口径含 build/coverage/stress）
-npm run drift:check      # 18 项结构预算（只降不升）
+npm run drift:check      # 19 项结构预算（只降不升）
 npm run bench:behavior   # 40 fixture 摘要 + 参考解自检（CI 跑）
 ```
 

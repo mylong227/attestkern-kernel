@@ -155,6 +155,19 @@ describe('JsonlStorage（2026-11-08 审计 P1/P3）', () => {
 });
 
 describe('SqliteStorage（2026-11-08 审计 P2）', () => {
+  test('close 幂等（CR 现状复核：端口契约要求重复调用不抛错）', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'attestkern-sqlite-close-'));
+    const storage = new SqliteStorage(join(dir, 'events.db'));
+    try {
+      await storage.save('s', [eventOf('e0', '零')]);
+      storage.close();
+      assert.doesNotThrow(() => storage.close());
+      await assert.rejects(storage.listSessions(), /not open|closed|database/iu);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('损坏行使读取显式失败，保留原存档供恢复', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'attestkern-sqlite-bad-'));
     const dbPath = join(dir, 'events.db');

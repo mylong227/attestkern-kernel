@@ -12,6 +12,7 @@
 | `ssrf.json`      | 云元数据主机 / 内网域名后缀 / IPv4 私有保留网段     | `src/kernel/security/ssrfPolicy.ts`（`DEFAULT_SSRF_POLICY`） | `attestkern.json` 的 `ssrfPolicy`                               |
 | `providers.json` | 大模型厂商目录（端点 / 模型 / 推理档位 / CLI 映射） | `src/kernel/config/providerPresets.ts`（`ProviderPresets`）  | `attestkern.json` 的 `providerPresets`                          |
 | `endpoints.json` | 适配器兜底端点/模型/凭据 env 名 + 各服务端点地址    | `src/kernel/util/endpointDefaults.ts`（`EndpointDefaults`）  | CLI/配置文件显式值 > 该适配器的 env > 本文件（服务端点见 `env`） |
+| `pricing.json`   | 出厂模型价目表 + 未命中兜底价（USD / 百万 token）   | `src/kernel/adapters/model/routePricing.ts`（`RoutePricing.loadPricing`） | `attestkern.json` 的 `routePricing`（逐模型覆盖） |
 | `limits.json`    | 运维限制（HTTP/预览源/浏览器/工具缺省限额）            | `src/kernel/util/runtimeLimits.ts`（`RuntimeLimits`）        | `attestkern.json` 的 `limits` > 数据里的 `env` > 本文件         |
 | `interjection.json` | 插话词表（打断词 / 关联词 / 确认句正则 / 停用词 / 判定旋钮） | `src/kernel/core/steering/interjectionLexicon.ts`（`InterjectionLexicon`） | `attestkern.json` 的 `interjection`（逐键替换，缺省键回落本文件） |
 | `harness-texts.json` | 模型可见固定文案（19 段：系统提示 / 纠偏 / 闸门 / 规划 / 续跑 / 收尾 / Guardian 审查 / 目标评审 / 记忆抽取 / diff 审查 / 上下文裁剪 / 运行期提示 / 工作流注入 / 压缩重建 / 长时程 primer / 合成消息前缀 / 能力探针 / RLVR 生成） | `src/kernel/util/harnessTexts.ts`（`HarnessTexts`） | 当前随包发布；后续可接 `attestkern.json` 文本覆盖段 |
@@ -22,7 +23,7 @@
 | `report-texts.json` | 人读报告固定文案（沙箱能力表 / 工作区信任 / 模型能力卡） | `src/kernel/util/reportTexts.ts`（`ReportTexts`） | 当前随包发布；缺段/缺键时加载 fail-closed |
 | `bootstrap-texts.json` | 配置加载器自举报错（`builtinDefaults` / `TextCatalog` / 各文案目录形状错误） | `src/kernel/util/bootstrapTexts.ts`（`BootstrapTexts`） | 当前随包发布；直接按模块相对路径读，文件坏时只抛机器可读错误（不递归读配置） |
 
-十二个文件都由 `src/kernel/util/builtinDefaults.ts` 按**模块相对路径**读包根下的 `defaults/`（不做 cwd 推断），
+十三个文件都由 `src/kernel/util/builtinDefaults.ts` 按**模块相对路径**读包根下的 `defaults/`（不做 cwd 推断），
 结果缓存。**文件缺失 / 不可读 / 不是合法 JSON 一律抛错**（fail-closed）：安全默认档读不到时静默退化成空表，
 等于护栏「看着还在、实际更松」。
 
@@ -183,6 +184,15 @@
 适配器兜底按**适配器**组织、是「没选厂商」时的兜底。合并会让「用户覆盖某厂商」意外改掉适配器兜底。
 最典型的例子是 Ollama：`endpoints.json` 的 `llamacpp` 兜底是 `http://localhost:11434`（原生 `/api/chat`），
 而 `providers.json` 的 `ollama` 预设是 `http://localhost:11434/v1`（OpenAI 兼容层）——**两者都对，勿统一**。
+
+## `pricing.json`
+
+**出厂价目表**：`routePricing`（按模型名前缀最长匹配；`inputPer1M` / `outputPer1M` 必填，
+`cachedInputPer1M` / `cacheWriteInputPer1M` 可选）与 `fallbackPrice`（未命中任何条目时的兜底价）。
+仅作成本计量参考，不是计费凭据；价目来源登记仍留在 `src/kernel/adapters/model/routePricing.ts` 的
+`PRICE_SOURCES`。判据 `tests/unit/routePricingDefaults.test.ts` 核对 `providers.json` / `endpoints.json`
+的出货模型必须命中价目或在 `UNPRICED_DEFAULT_FAMILIES` 登记。改价 = 改本文件；负价或形状非法在加载期
+fail-closed（静默退化会让硬预算熔断过晚）。
 
 ## `limits.json`
 

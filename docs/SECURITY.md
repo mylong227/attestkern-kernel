@@ -68,6 +68,9 @@
 - `CachedApproval` 是可选装饰层：缓存键含工具名、目标、cwd 与“审批名|沙箱名”策略指纹，
   **不持久化、无 TTL**；`source: 'capflow-confirm'` 的逐次确认请求**旁路缓存**。
   策略切换后宿主必须使其失效。
+- `RuleApproval` 在 `defaultDecision: 'allow'` 时**行为等价 `AutoApproval`**：组合守卫按
+  `permitsEverything` 行为自述把它当放权端口，与非隔离沙箱组合会在装配期被拒（除非显式承认风险）。
+  默认值缺省仍是 `deny`。
 
 ## 4. 沙箱
 `SandboxPort` 的契约是：`name`、`check(action)`，以及可选的 `wrapCommand()` /
@@ -255,8 +258,10 @@ TSA 信任输入。
 - **执行期与信任根**：`StepDelegationGate` 在每次工具调用前做验签/有效期、scope 覆盖与
   `maxCalls` 扣减；有 trust store 时按 `kid` 解析验签身份并检查吊销，查不到即 `UNTRUSTED_ISSUER`；
   父子可共享 `DelegationUsage`，预算合计受限。`DelegationTrustRegistry` 只提供进程内
-  注册/吊销与 JSON 快照 `save/load`；**谁把信任根快照分发到哪台机器、如何认证分发通道，
-  是宿主职责**。内核不自带授权服务器，也未实现完整 OAuth/WIMSE 的 `par_hash`、DPoP。
+  注册/吊销与 JSON 快照 `save/load`；快照加载 fail-closed（字段存在但形状不符即整份拒绝，
+  绝不逐条裁剪——静默丢掉吊销项会让已吊销令牌重新可用）；**谁把信任根快照分发到哪台机器、
+  如何认证分发通道，是宿主职责**。内核不自带授权服务器，也未实现完整 OAuth/WIMSE 的
+  `par_hash`、DPoP。
 
 ## 9. 记忆与持久化
 - `AttestKernel.create()` 默认使用进程内会话存储；长期记忆未显式指定路径时也不落盘。

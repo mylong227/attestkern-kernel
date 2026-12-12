@@ -129,9 +129,9 @@ console.log(result.finalText);
 - `ToolContext` — 执行上下文（sessionId、workspaceRoot、signal、environment、delegation、ctxIsolation）。
 - `ToolResult` — 执行结果（callId、ok、output / error、files、exitCode、errorCode）。
 - `ToolInputSink` — 工具参数流式观察端口（UI 实时渲染，不进事实日志）。
-- `StoragePort` — 会话事件持久化插口（save / load + 可选 append / listSessions / withSessionLock）。
+- `StoragePort` — 会话事件持久化插口（save / load + 可选 append / listSessions / withSessionLock / close）。
 - `KvPort` — 通用键值插口（get / set / delete / has / keys / list / close）。
-- `ApprovalPort` — 审批插口：`decide(request)`。
+- `ApprovalPort` — 审批插口：`decide(request)`；可选 `permitsEverything` 是**行为自述**（放权端口必须声明，组合守卫据此拒绝「放权审批 × 非隔离沙箱」，不能只靠端口名）。
 - `ApprovalRequest` — 审批请求（sessionId、toolName、target、args、source）。
 - `ApprovalDecision` — 裁决取值：`'allow' | 'deny'`。
 - `SandboxPort` — 沙箱插口：check + 可选 wrapCommand / wrapArgv。
@@ -360,13 +360,21 @@ interface StoragePort {
   append?(sessionId: string, events: readonly SessionEvent[], fromCount: number): Promise<void>;
   writeSummary?(sessionId: string, events: readonly SessionEvent[]): Promise<void>;
   listSessions?(): Promise<readonly string[]>;
+  withSessionLock?<T>(sessionId: string, operation: () => Promise<T>): Promise<T>;
+  /** 释放后端句柄（可选；SQLite 必须实现且幂等）。宿主注入的端口由宿主自己关闭。 */
+  close?(): void;
 }
 interface SandboxPort {
   readonly name: string; check(action: SandboxAction): Promise<SandboxDecision>;
   wrapCommand?(command: string, cwd: string): string;
   wrapArgv?(argv: readonly string[], cwd: string): { readonly bin: string; readonly args: string[] };
 }
-interface ApprovalPort { readonly name: string; decide(request: ApprovalRequest): Promise<ApprovalDecision>; }
+interface ApprovalPort {
+  readonly name: string;
+  /** 行为自述：是否对未被更具体规则拒绝的任意调用放行（缺省 undefined = 不放权）。 */
+  readonly permitsEverything?: boolean;
+  decide(request: ApprovalRequest): Promise<ApprovalDecision>;
+}
 interface SkillPreapprovalPort { // R7 / SEP-2640 allowed-tools
   register(sessionId: string, skills: readonly Skill[]): void;
   allows(sessionId: string, call: ToolCall): boolean;

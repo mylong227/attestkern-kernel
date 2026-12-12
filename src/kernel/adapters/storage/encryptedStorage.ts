@@ -62,6 +62,17 @@ export class EncryptedStorage implements StoragePort {
     return this.storage.listSessions?.() ?? [];
   }
 
+  /**
+   * 释放后端句柄：转发给被包装的存储（2026-12-12 CR 现状复核）。
+   *
+   * `StoragePort.close` 是契约的一部分；包装层不转发会让「加密 + SQLite」的句柄永远无法关闭
+   * （宿主按端口调用 `close` 时拿到的是 undefined）。内层无 close 时为 no-op（幂等）。
+   * @returns 无返回值。
+   */
+  public close(): void {
+    this.storage.close?.();
+  }
+
   private seal(event: SessionEvent, sessionId: string): SessionEvent {
     if (!SessionEventValidator.isEvent(event) || event.sessionId !== sessionId || event.payload === undefined) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, "加密事件形状或会话归属无效");

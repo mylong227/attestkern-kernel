@@ -33,6 +33,8 @@ export class SqliteStorage implements StoragePort {
 
   /** 底层数据库连接（events 表已就绪）。 */
   private readonly db: DatabaseSync;
+  /** 是否已关闭（`close()` 契约要求幂等）。 */
+  private closed = false;
 
   /**
    * 构造存储适配器：惰性加载 node:sqlite、打开数据库并确保 events 表存在。
@@ -181,10 +183,13 @@ export class SqliteStorage implements StoragePort {
     }
   }
 
-  /** 关闭数据库。
+  /**
+   * 关闭数据库（**幂等**：契约要求重复调用不抛错）。
    * @returns 无返回值。
    */
   public close(): void {
+    if (this.closed) return;
+    this.closed = true;
     this.db.close();
   }
 

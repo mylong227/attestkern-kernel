@@ -17,6 +17,18 @@ const event = (id: string, seq: number): SessionEvent => ({
   type: 'user', payload: { content: 'confidential-customer-source' },
 });
 
+test('encrypted storage forwards close to the wrapped backend', () => {
+  let closed = 0;
+  const inner = new MemoryStorage();
+  (inner as unknown as { close: () => void }).close = () => {
+    closed += 1;
+  };
+  const codec = { encode: (text: string): string => text, decode: (text: string): string => text };
+  new EncryptedStorage(inner, codec).close();
+  assert.equal(closed, 1, '包装层必须转发 close（否则加密+SQLite 的句柄无法关闭）');
+  assert.doesNotThrow(() => new EncryptedStorage(new MemoryStorage(), codec).close());
+});
+
 test('encrypted JSONL preserves ciphertext prefixes across append and restart', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'attestkern-encrypted-storage-'));
   try {
