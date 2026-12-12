@@ -246,8 +246,8 @@ export class TurnRunner {
         stopReason = TurnStopReason.approvalSuspended;
         break;
       }
-      if (stepped.budgetExceeded) {
-        stopReason = TurnStopReason.tokenBudget;
+      if (stepped.stopReason !== undefined) {
+        stopReason = stepped.stopReason;
         break;
       }
       steps += 1;
@@ -391,25 +391,31 @@ export class TurnRunner {
    * （异常冒泡 → 用户颗粒无收），而是记录事件、报告熔断；调用方跳出循环，交由 finalize 兜底。
    * @param context 工具上下文。
    * @param steps 当前步号（日志用）。
-   * @returns 本步产出；budgetExceeded 为 true 时调用方应止损退出。
+   * @returns 本步产出；`stopReason` 非空时调用方应止损退出（token/USD 预算分开归因）。
    */
   private async stepOnce(
     context: ToolContext,
     steps: number,
-  ): Promise<{ outcome: StepOutcome; budgetExceeded: boolean }> {
+  ): Promise<{ outcome: StepOutcome; stopReason: string | undefined }> {
     try {
-      return { outcome: await this.stepRunner.run(context), budgetExceeded: false };
+      return { outcome: await this.stepRunner.run(context), stopReason: undefined };
     } catch (err) {
       if (err instanceof BudgetExceededError || err instanceof TokenBudgetExceededError) {
         log.warn('turn.budget_exceeded', { steps, usageTokens: this.spentTokens });
         this.recorder.system(HarnessTexts.runtime('budgetExceededNotice'));
-        return { outcome: 'empty', budgetExceeded: true };
+        // R3-U1：USD 预算熔断 ≠ token 预算（旧实现一律记 token_budget，评测归因全错）。
+        return {
+          outcome: 'empty',
+          stopReason: err instanceof BudgetExceededError
+            ? TurnStopReason.usdBudget
+            : TurnStopReason.tokenBudget,
+        };
       }
       // R1 一等 interrupt/resume：审批挂起不是失败——登记挂起项并退出回合循环，
       // 由 run() 的挂起收尾路径落 turn_interrupted 事件与 interrupted outcome。
       if (err instanceof ApprovalSuspendedError) {
         this.suspension = err;
-        return { outcome: 'empty', budgetExceeded: false };
+        return { outcome: 'empty', stopReason: undefined };
       }
       // M19-b：可重试的模型错误（429/5xx/网络抖动，模型层退避已耗尽）不再杀死整个回合——
       // 步级限额重试（重建上下文 + 重新调用）；超限走既有回合失败落账（fail-closed 不变）。

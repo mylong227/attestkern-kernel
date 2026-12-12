@@ -12,6 +12,12 @@ import { ContextTaintAccumulator } from "./contextTaintAccumulator.ts";
 export class ContextTaint {
   private static readonly MAX_CHUNKS = 256;
   private static readonly MAX_CHUNK_CHARS = 4_096;
+  /** 叶子域分离字节（与 `EventMerkle` 的 0x00 叶子 / 0x01 内部节点同风格）。 */
+  private static readonly LEAF_DOMAIN = 0x00;
+  /** 累计链摘要域分离字节（每段入窗时把「历史摘要 + 本段叶子」折一次）。 */
+  private static readonly CHAIN_DOMAIN = 0x02;
+  /** 承诺叶子域分离字节（把段数/截断标志/累计摘要绑进同一个 Merkle 根）。 */
+  private static readonly COMMITMENT_DOMAIN = 0x03;
   private static readonly LEVEL_ORDER: readonly TaintLevel[] = [
     'TRUSTED_ONLY',
     'MIXED_TAINT',
@@ -22,6 +28,18 @@ export class ContextTaint {
   private levelValue: TaintLevel = 'TRUSTED_ONLY';
   private readonly chunks: string[] = [];
   private readonly systemParts: string[] = [];
+  /**
+   * 累计链摘要（单调，窗口淘汰不影响它）。
+   *
+   * R4/p06-5：只有「最后 256 段」的 Merkle 根时，两次完全不同的上下文只要尾部窗口相同就是
+   * 同一个根（不需要哈希碰撞）。逐段折链后，任何一段内容/顺序/段数差异都会改变承诺，
+   * 且内存恒定 32 字节。
+   */
+  private chainDigest: string = EventMerkle.EMPTY_ROOT;
+  /** 已摄入段数（含已被窗口淘汰的；单调递增）。 */
+  private observedChunks = 0;
+  /** 是否发生过内容截断或窗口淘汰（= 根不覆盖全部原始内容的如实标志）。 */
+  private truncated = false;
 
   private constructor() {}
 
@@ -62,6 +80,9 @@ export class ContextTaint {
 
   /**
    * 摄入一段数据面内容（按来源分级抬高污点级）。
+   *
+   * 段内容超过单段上限即截断、窗口满即淘汰最旧段——两者都会置 `dataPlaneTruncated`，
+   * 并由累计链摘要把**全部**段（含已淘汰）绑进 `merkleRoot()`（R4/p06-5）。
    * @param text 内容（空/纯空白忽略）。
    * @param tier 来源信任级。
    * @returns 无返回值。
@@ -69,8 +90,16 @@ export class ContextTaint {
   public observe(text: string, tier: ContentTrustTier): void {
     const trimmed = text.trim();
     if (trimmed === '') return;
-    this.chunks.push(trimmed.slice(0, ContextTaint.MAX_CHUNK_CHARS));
-    while (this.chunks.length > ContextTaint.MAX_CHUNKS) this.chunks.shift();
+    const body = trimmed.slice(0, ContextTaint.MAX_CHUNK_CHARS);
+    if (body.length < trimmed.length) this.truncated = true;
+    const leaf = ContextTaint.leafOf(body);
+    this.chainDigest = ContextTaint.linkOf(this.chainDigest, leaf, this.observedChunks);
+    this.observedChunks += 1;
+    this.chunks.push(body);
+    while (this.chunks.length > ContextTaint.MAX_CHUNKS) {
+      this.chunks.shift();
+      this.truncated = true;
+    }
     if (tier === 'file' || tier === 'local') {
       this.raise('MIXED_TAINT');
       return;
@@ -78,15 +107,66 @@ export class ContextTaint {
     this.raise('UNTRUSTED_INGESTED');
   }
 
-  /** 数据面 Merkle 根（无数据块时 = `EventMerkle.EMPTY_ROOT`）。 */
+  /**
+   * 已摄入段数（含已被窗口淘汰的段）。
+   *
+   * 进签名信封/审计记录，使「根相同」不再可能来自不同长度的数据面。
+   * @returns 非负整数（单调递增）。
+   */
+  public get dataPlaneChunkCount(): number {
+    return this.observedChunks;
+  }
+
+  /**
+   * 数据面是否发生过截断（单段超限或窗口淘汰）。
+   *
+   * 进签名信封/审计记录：让「根只承诺了前 4096 字符 / 最后 256 段」这件事可观测，
+   * 而不是静默的完整性缺口。
+   * @returns 发生过截断/淘汰时为 true。
+   */
+  public get dataPlaneTruncated(): boolean {
+    return this.truncated;
+  }
+
+  /**
+   * 数据面 Merkle 根。
+   *
+   * 叶子 = 窗口内各段（与旧口径一致）**外加**一枚承诺叶子：段数 + 截断标志 + 累计链摘要。
+   * 因此「不同数据面」不可能得到同一根（窗口滑动不再造成碰撞），且离线复核者可据
+   * 信封里的 `dataPlaneChunkCount` / `dataPlaneTruncated` 判断根的覆盖范围。
+   * @returns 64 位十六进制根（无数据段时也不等于空根，因为有承诺叶子）。
+   */
   public merkleRoot(): string {
-    const leaves = this.chunks.map((chunk) =>
-      createHash('sha256')
-        .update(Buffer.from([0]))
-        .update(Buffer.from(Jcs.serialize(chunk), 'utf8'))
-        .digest('hex'),
-    );
+    const leaves = this.chunks.map((chunk) => ContextTaint.leafOf(chunk));
+    leaves.push(ContextTaint.commitmentLeafOf(this.chainDigest, this.observedChunks, this.truncated));
     return EventMerkle.rootOf(leaves);
+  }
+
+  /** 单段叶子：`SHA256(0x00 ‖ JCS(text))`（域分离，避免把内部节点当叶子重放）。 */
+  private static leafOf(chunk: string): string {
+    return createHash('sha256')
+      .update(Buffer.from([ContextTaint.LEAF_DOMAIN]))
+      .update(Buffer.from(Jcs.serialize(chunk), 'utf8'))
+      .digest('hex');
+  }
+
+  /** 累计链：`SHA256(0x02 ‖ 前序摘要 ‖ 本段叶子 ‖ 段序号)`（序号参与 ⇒ 顺序/重复都改变承诺）。 */
+  private static linkOf(previousHex: string, leafHex: string, index: number): string {
+    return createHash('sha256')
+      .update(Buffer.from([ContextTaint.CHAIN_DOMAIN]))
+      .update(Buffer.from(previousHex, 'hex'))
+      .update(Buffer.from(leafHex, 'hex'))
+      .update(Buffer.from(String(index), 'utf8'))
+      .digest('hex');
+  }
+
+  /** 承诺叶子：`SHA256(0x03 ‖ 累计链摘要 ‖ 段数:截断位)`。 */
+  private static commitmentLeafOf(chainDigest: string, chunkCount: number, truncated: boolean): string {
+    return createHash('sha256')
+      .update(Buffer.from([ContextTaint.COMMITMENT_DOMAIN]))
+      .update(Buffer.from(chainDigest, 'hex'))
+      .update(Buffer.from(`${String(chunkCount)}:${truncated ? '1' : '0'}`, 'utf8'))
+      .digest('hex');
   }
 
   /** 系统提示摘要：`SHA256(JCS(systemParts))`。 */

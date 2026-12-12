@@ -11,13 +11,16 @@
  * 3. **入册**（`registry.put`）：写入期若仍意外抛错，则把本轮已入册的资产逐个撤销后整包拒
  *    ——**账上不留假记录**。
  * 4. **入账**：每个资产一条 `action: 'pack-install'` 条目（Ω-2：任何资产变更 = 链上一个条目）。
- *    台账缺失 ⇒ 整包拒（无账不生效，沿 ADR-0008/0009 的同一条纪律）。
+ *    台账缺失 ⇒ 整包拒（无账不生效，沿 ADR-0008/0009 的同一条纪律）。**入账中途失败**时必须
+ *    **账册双撤**：已入账的逐条写 `action: 'pack-uninstall'` 补偿、已入册的逐条 `remove`；
+ *   任一补偿失败即如实申报「账实可能不一致」（机读码 + 结构化告警），不宣称已一致。
  * 5. **出报告**：成功给 `installed` + `ledgerSeq`；失败给 `ok:false` + `rejectedReason`。
  *
  * ## 顺序为什么是「先入册后入账」
  *
  * 反过来的话，入册失败的资产已经在链上留了 `pack-install` 条目——账说装了、实际没装，
- * 这正是「账实不符」。当前顺序下，账上出现的每一条 `pack-install` 都对应一次真实入册。
+ * 这正是「账实不符」。当前顺序下，账上出现的每一条 `pack-install` 都对应一次真实入册；
+ * 中途失败时再用 `pack-uninstall` 逐条抵消，链上仍可读出「装了几条、撤了几条」。
  *
  * @maturity L1 — J9 三类全拒 + 整包原子 + 档位只收紧 + 无台账拒装 判据钉死
  * @maturityEvidence tests/unit/adapterCompletions.test.ts
@@ -37,6 +40,7 @@ import type { PromotionLedgerPort } from '../../contracts/ports/runtime/evolutio
 import type { IsolationPayload } from '../../contracts/ports/runtime/isolation/isolationPayload.ts';
 import type { IsolationPort } from '../../contracts/ports/runtime/isolation/isolationPort.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
+import { log } from '../util/logger.ts';
 import { AssetPackCodec, type PublisherTrust } from './assetPackCodec.ts';
 import type { AssetPackInstallerOptions } from "./assetPackInstaller/assetPackInstallerOptions.ts";
 export type { AssetPackInstallerOptions } from "./assetPackInstaller/assetPackInstallerOptions.ts";
@@ -299,6 +303,11 @@ export class AssetPackInstaller implements AssetPackPort {
   }
 
   /**
+   * 机读码：入账失败后的补偿**未完成**（链与注册表可能不一致，禁止宣称账实一致）。
+   */
+  public static readonly COMPENSATION_DEVIATED_CODE = 'asset-pack.compensation.deviated';
+
+  /**
    * 入账：逐资产一条 `pack-install`（账上出现的每一条都对应一次真实入册）。
    * 入册成功 ⇒ `prepared` 即已入册清单（`register` 要么全成功、要么整包拒），
    * 故直接按预检条目逐条入账，无需再按名字回查（回查的空分支不可达）。
@@ -306,6 +315,7 @@ export class AssetPackInstaller implements AssetPackPort {
    * @param prepared 待装条目（= 已入册条目）
    * @param installed 已入册资产名（补偿撤销用）
    * @returns 首条台账序号
+   * @throws AttestError 入账失败时（已做账册补偿；补偿本身失败则带偏离机读码）
    */
   private record(
     manifest: AssetPackManifest,
@@ -313,38 +323,95 @@ export class AssetPackInstaller implements AssetPackPort {
     installed: readonly string[],
   ): number | undefined {
     let first: number | undefined;
+    /** 已成功入账的条目（补偿时逐条写 `pack-uninstall`，顺序即入账顺序）。 */
+    const recorded: { readonly name: string; readonly source: string }[] = [];
     for (const item of prepared) {
       const name = item.entry.name;
+      const source = AssetPackInstaller.sourceOf(manifest, item);
       let seq: number | undefined;
       try {
-        seq = this.ledger?.append({
-          name,
-          source: `pack:${manifest.name}@${manifest.publisher.runtimeId}/${item.trustTier}/${item.isolation}`,
-          action: 'pack-install',
-        });
+        seq = this.ledger?.append({ name, source, action: 'pack-install' });
       } catch (err) {
-        // 2026-11-12 审计 P1（M53）：入账失败 ⇒ 补偿撤销本轮全部已入册资产——账与册
-        // 必须同生死，「装了没账」的半截状态正是 S3 要防的形态。
-        // 2026-11-13 二轮审查 P2：补偿循环自身必须守卫——remove 失败不能中断剩余补偿、
-        // 也不能吞掉原始 err；补偿失败的资产如实进错误消息（不静默丢上下文）。
-        const failedRemovals: string[] = [];
-        for (const done of installed) {
-          try {
-            this.registry.remove(done);
-          } catch (removeErr) {
-            failedRemovals.push(`${done}: ${ErrorMessage.of(removeErr)}`);
-          }
-        }
-        throw new AttestError(ErrorCode.INTERNAL_ERROR, 
-          `入账失败（${String(name)}）：${String(ErrorMessage.of(err)) +
-              (failedRemovals.length > 0
-                ? `；补偿撤销失败：${failedRemovals.join('；')}`
-                : '')}；已补偿撤销本轮全部已入册资产（账与册同生死）`,
-        );
+        throw this.compensate(recorded, installed, name, err);
       }
+      recorded.push({ name, source });
       if (seq !== undefined && first === undefined) first = seq;
     }
     return first;
+  }
+
+  /**
+   * 入账中途失败的补偿：**撤账 + 撤册**，两者缺一都会留下账实不符。
+   *
+   * 2026-12-12 CR R4/p06-1：旧实现只撤「册」不撤「账」——链上留下永不消失的幽灵
+   * `pack-install`（注册表里没有对应资产，且 `rollback(seq)` 只认 snapshot 条目，撤不掉）。
+   * 现在为每条已入账条目写一条 `pack-uninstall` 补偿；任一补偿失败即如实申报偏离
+   * （不宣称账实一致）。
+   * @param recorded 已成功入账的条目（含来源，补偿条目据此可关联）
+   * @param installed 本轮已入册资产名
+   * @param failedName 入账失败的资产名
+   * @param cause 原始入账异常
+   * @returns 待抛出的错误（成功补偿 / 偏离两种口径的可读文案）
+   */
+  private compensate(
+    recorded: readonly { readonly name: string; readonly source: string }[],
+    installed: readonly string[],
+    failedName: string,
+    cause: unknown,
+  ): AttestError {
+    const ledgerFailures: string[] = [];
+    // 反序补偿：与入账顺序相逆（先撤最后一条），链上读起来是一对一抵消。
+    for (const done of [...recorded].reverse()) {
+      try {
+        this.ledger?.append({
+          name: done.name,
+          source: `${done.source}/compensation`,
+          action: 'pack-uninstall',
+        });
+      } catch (err) {
+        ledgerFailures.push(`${done.name}: ${ErrorMessage.of(err)}`);
+      }
+    }
+    const registryFailures: string[] = [];
+    for (const done of installed) {
+      try {
+        this.registry.remove(done);
+      } catch (err) {
+        registryFailures.push(`${done}: ${ErrorMessage.of(err)}`);
+      }
+    }
+    if (ledgerFailures.length === 0 && registryFailures.length === 0) {
+      return new AttestError(ErrorCode.INTERNAL_ERROR,
+        `入账失败（${String(failedName)}）：${String(ErrorMessage.of(cause))}；` +
+          `已补偿撤销本轮全部已入册资产与已入账条目（账与册同生死）`,
+      );
+    }
+    const deviations = [
+      ...ledgerFailures.map((detail) => `补偿撤账失败：${detail}`),
+      ...registryFailures.map((detail) => `补偿撤销失败：${detail}`),
+    ];
+    log.warn('asset.pack.install.compensation_deviated', {
+      code: AssetPackInstaller.COMPENSATION_DEVIATED_CODE,
+      failed: failedName,
+      ledgerCompensated: recorded.length - ledgerFailures.length,
+      registryRolledBack: installed.length - registryFailures.length,
+      deviations,
+    });
+    return new AttestError(ErrorCode.INTERNAL_ERROR,
+      `入账失败（${String(failedName)}）：${String(ErrorMessage.of(cause))}；` +
+        `[${AssetPackInstaller.COMPENSATION_DEVIATED_CODE}] 补偿未完成，账实可能不一致（${deviations.join('；')}）；` +
+        `请人工核对：链上 pack-install 与注册表条目必须逐条对应`,
+    );
+  }
+
+  /**
+   * 资产条目的入账来源串（`pack:<包名>@<发布者>/<信任档>/<隔离档>`）。
+   * @param manifest 清单
+   * @param item 预检条目
+   * @returns 来源串
+   */
+  private static sourceOf(manifest: AssetPackManifest, item: PreparedAsset): string {
+    return `pack:${manifest.name}@${manifest.publisher.runtimeId}/${item.trustTier}/${item.isolation}`;
   }
 
   /**

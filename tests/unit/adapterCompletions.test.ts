@@ -190,7 +190,8 @@ test('GuardianApproval：预检 deny/allow 直判不送模型，未命中送 LLM
   const guardian = new GuardianApproval({
     model,
     preDenyPatterns: ['sudo', /format c:/i],
-    preAllowPatterns: [/^read /i],
+    // R5/p22-6：放行规则按工具绑定 + 显式锚定（前缀语义必须显式声明）。
+    preAllowRules: [{ toolName: TOOL_NAMES.shell, pattern: /^read /iu, match: 'prefix' }],
   });
   assert.equal(await guardian.decide(approvalRequestOf('shell', 'sudo rm -rf /')), 'deny');
   assert.equal(await guardian.decide(approvalRequestOf('shell', 'Format C: now')), 'deny');
@@ -832,12 +833,15 @@ test('SkillManifestSigner：canonical 确定性（按 name 排序 + tags 排序�
   const signed = SkillManifestSigner.sign(skillFixture, privatePem);
   assert.equal(signed.version, 1);
   assert.ok(SkillManifestSigner.isSigned(signed));
-  assert.equal(SkillManifestSigner.verify(signed), true);
+  // R4/p09-5：可信公钥必填（缺省「用包内公钥自签即通过」已删除）；只验完整性必须显式命名。
+  assert.equal(SkillManifestSigner.verifyIntegrityOnly(signed), true);
   assert.equal(SkillManifestSigner.verify(signed, publicPem), true);
   assert.equal(SkillManifestSigner.verify(signed, '-----BEGIN PUBLIC KEY-----wrong'), false);
-  // 篡改清单即验签失败。
+  assert.equal(SkillManifestSigner.verify(signed, ''), false, '空可信公钥不得放行');
+  // 篡改清单即验签失败（只验完整性同样失败）。
   const tampered = { ...signed, skills: [{ ...skillFixture[0]!, description: 'hacked' }] };
-  assert.equal(SkillManifestSigner.verify(tampered), false);
+  assert.equal(SkillManifestSigner.verify(tampered, publicPem), false);
+  assert.equal(SkillManifestSigner.verifyIntegrityOnly(tampered), false);
   // 形状判别负例。
   assert.equal(SkillManifestSigner.isSigned({ version: 1, skills: [] }), false);
   assert.equal(SkillManifestSigner.isSigned(null), false);

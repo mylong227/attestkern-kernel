@@ -13,6 +13,7 @@ import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { FileReadLimit } from '../../../util/fileReadLimit.ts';
 import { log } from '../../../util/logger.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { TextBom } from '../../../util/textBom.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { SelfVerifyPolicy } from '../verify/selfVerifyPolicy.ts';
@@ -21,6 +22,7 @@ import type { Candidate } from "./patchCandidatesTool/candidate.ts";
 import { FileContentLedger } from './fileContentLedger.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
 import type { CandidateRun } from "./patchCandidatesTool/candidateRun.ts";
+import { PatchedFileJournal, type PatchedFileJournalEntry } from './patchCandidatesTool/patchedFileJournal.ts';
 import type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 export type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
@@ -100,6 +102,12 @@ export class PatchCandidatesTool {
     }
     const root = ToolWorkspaceRoot.of(this.workspaceRoot, context);
     const guard = new WorkspaceGuard(root);
+    // R3-U4：先消费上次试跑崩溃留下的恢复日志（只还原「当前内容正是候选写入内容」的目标）。
+    const recovered = await new PatchedFileJournal(root).recover();
+    const recoveryNote =
+      recovered.length === 0
+        ? ''
+        : `\n注意：已从上次试跑崩溃留下的恢复日志还原 ${String(recovered.length)} 个文件：${recovered.join('、')}`;
     const parsed: Candidate[] = [];
     const invalid: { readonly index: number; readonly error: string }[] = [];
     for (const [index, patch] of candidates.entries()) {
@@ -114,7 +122,7 @@ export class PatchCandidatesTool {
       return {
         callId: call.id,
         ok: false,
-        error: `全部候选在写盘前被淘汰：${String(invalid.map((item) => `#${String(item.index)} ${item.error}`).join(`；`))}`,
+        error: `全部候选在写盘前被淘汰：${String(invalid.map((item) => `#${String(item.index)} ${item.error}`).join(`；`))}${recoveryNote}`,
       };
     }
     const command = this.resolveCommand(root);
@@ -128,13 +136,18 @@ export class PatchCandidatesTool {
       runs.push(await this.runCandidate(root, candidate, command, timeoutMs, deadline, context));
     }
     const chosen = await this.choose(parsed, runs);
-    const archiveNote = PatchCandidatesTool.archiveNote(runs);
+    const archiveNote = PatchCandidatesTool.archiveNote(runs) + recoveryNote;
     if (chosen === undefined) {
+      const restoreFailures = runs.flatMap((run) => run.restoreFailures ?? []);
+      const verdict =
+        restoreFailures.length === 0
+          ? `全部候选均未通过真实测试，工作区已恢复原状`
+          : `全部候选均未通过真实测试；以下目标**未能恢复**（仍是补丁后内容，需重试或手工还原）：${restoreFailures.join('、')}`;
       return {
         callId: call.id,
         ok: false,
         error:
-          `全部候选均未通过真实测试，工作区已恢复原状：${String(runs
+          `${verdict}：${String(runs
             .map((run) => `#${String(run.index)} ${run.note}`)
             .join(`；`))}` +
           (invalid.length > 0
@@ -166,10 +179,30 @@ export class PatchCandidatesTool {
     };
   }
 
-  /** 留档提示（验证期间目标被改动过的候选：恢复前的内容留在哪里）；没有留档时为空串。 */
+  /**
+   * 留档提示（验证期间目标被改动过的候选：恢复前的内容留在哪里）与恢复日志提示。
+   *
+   * @param runs 候选运行结果。
+   * @returns 追加到结果的说明（没有留档/未完成恢复时为空串）。
+   */
   private static archiveNote(runs: readonly CandidateRun[]): string {
     const archived = runs.flatMap((run) => run.archived ?? []);
-    return archived.length === 0 ? '' : `\n注意：验证期间目标被改动，恢复前的内容已留档到 ${archived.join('、')}`;
+    const journals = [
+      ...new Set(
+        runs
+          .filter((run) => (run.restoreFailures ?? []).length > 0 && run.journal !== undefined)
+          .map((run) => run.journal as string),
+      ),
+    ];
+    const archivedNote =
+      archived.length === 0
+        ? ''
+        : `\n注意：验证期间目标被改动，恢复前的内容已留档到 ${archived.join('、')}`;
+    const journalNote =
+      journals.length === 0
+        ? ''
+        : `\n注意：恢复未完成，原内容已留在 ${journals.join('、')}（下次调用 patch_candidates 会自动还原）`;
+    return archivedNote + journalNote;
   }
 
   /**
@@ -223,7 +256,7 @@ export class PatchCandidatesTool {
         if (existsSync(absolute)) {
           await FileReadLimit.assertWithin(absolute);
         }
-        originals.set(target, existsSync(absolute) ? await readFile(absolute, 'utf8') : undefined);
+        originals.set(target, existsSync(absolute) ? TextBom.strip(await readFile(absolute, 'utf8')) : undefined);
       } catch (error) {
         return `读取目标失败：${String(target)}（${String(ErrorMessage.of(error))}）`;
       }
@@ -297,6 +330,10 @@ export class PatchCandidatesTool {
     const absolutes = [...candidate.outputs.keys()].map((target) => resolve(root, target));
     // 留档路径要跟上两条出口（正常返回 / 执行器抛错），所以收在回调之外。
     const archived: string[] = [];
+    // 恢复失败的目标（R4/p18-4）：恢复不是「尽力而为」，失败必须如实进结果。
+    const restoreFailures: string[] = [];
+    const journal = new PatchedFileJournal(root);
+    let journalPath: string | undefined;
     // 候选验证**全程持有目标文件写锁**：临时写入 → 跑测试 → 恢复原文，期间别的会话
     // 不得改同一文件（否则测试结果与恢复都会建立在他人的并发修改上）。会话取消信号
     // 同样下传给等锁（已取消的会话不再占锁写候选）。
@@ -308,6 +345,18 @@ export class PatchCandidatesTool {
           const stale = await this.staleTarget(root, candidate, leases);
           if (stale !== undefined) {
             return { index: candidate.index, passed: false, exitCode: null, timedOut: false, note: stale };
+          }
+          // R3-U4：写候选之前先落恢复日志——崩溃后原内容仍可找回。建不成立刻放弃试跑
+          // （宁可不跑测试，也不制造「改了真文件却没人知道原文」的窗口）。
+          journalPath = await journal.record(PatchCandidatesTool.journalEntriesOf(candidate));
+          if (journalPath === undefined) {
+            return {
+              index: candidate.index,
+              passed: false,
+              exitCode: null,
+              timedOut: false,
+              note: '未运行：无法建立崩溃恢复日志（一个字节都未写入）',
+            };
           }
           try {
             // 每个目标都已持有租约（上方核对逐个确认过）。
@@ -332,13 +381,35 @@ export class PatchCandidatesTool {
                   : `失败（exit=${String(outcome.exitCode ?? 'null')}，truncated=${String(outcome.truncated === true)}）`,
             };
           } finally {
-            archived.push(...(await this.restore({ root, candidate, leases })));
+            const restored = await this.restore({ root, candidate, leases });
+            archived.push(...restored.archived);
+            restoreFailures.push(...restored.failed);
+            // 全部恢复成功才删日志；有失败就留着，下次调用由 recover() 接管。
+            if (restored.failed.length === 0) await journal.clear(journalPath);
           }
         },
         { ...(context.signal !== undefined ? { signal: context.signal } : {}) },
       )
       .catch((error: unknown): CandidateRun => ({ index: candidate.index, passed: false, exitCode: null, timedOut: false, note: `未运行：${String(ErrorMessage.of(error))}` }));
-    return archived.length === 0 ? run : { ...run, archived };
+    return {
+      ...run,
+      ...(archived.length === 0 ? {} : { archived }),
+      ...(restoreFailures.length === 0 ? {} : { restoreFailures }),
+      ...(journalPath === undefined ? {} : { journal: journalPath }),
+    };
+  }
+
+  /**
+   * 把候选的目标清单转成恢复日志条目（原文 + 候选内容）。
+   * @param candidate 已试算候选。
+   * @returns 日志条目（顺序即候选输出顺序）。
+   */
+  private static journalEntriesOf(candidate: Candidate): PatchedFileJournalEntry[] {
+    const entries: PatchedFileJournalEntry[] = [];
+    for (const [target, content] of candidate.outputs) {
+      entries.push({ target, original: candidate.originals.get(target) ?? null, patched: content });
+    }
+    return entries;
   }
 
   /**
@@ -447,15 +518,20 @@ export class PatchCandidatesTool {
    * 内容留档并记一条告警：恢复是契约，但任何改动都不该被静默覆盖。留档落在
    * `.attestkern/patch-candidates/` 下、按「目标 + 候选序号 + 内容摘要」命名——不占用 `<file>.bak`
    * （那是写回/编辑工具的备份位，会被随后的写回覆盖），候选之间、多次调用之间也互不覆盖。
+   *
+   * 2026-12-12 CR4（R4/p18-4）：恢复失败**不再只写日志**。失败项逐个回读核对，回报
+   * 「仍为补丁后内容」还是「未确认恢复」，由调用方如实拼进结果文案——旧实现在这里吞掉异常，
+   * 对外仍宣称「工作区已恢复原状」。
    * @param deps 工作区根 / 候选 / 目标绝对路径 → 写租约。
-   * @returns 留档路径（相对工作区根；窗口内没有改动时为空）。
+   * @returns 留档路径（相对工作区根；窗口内没有改动时为空）与恢复失败的目标说明。
    */
   private async restore(deps: {
     readonly root: string;
     readonly candidate: Candidate;
     readonly leases: ReadonlyMap<string, FileWriteLease>;
-  }): Promise<readonly string[]> {
+  }): Promise<{ readonly archived: readonly string[]; readonly failed: readonly string[] }> {
     const archived: string[] = [];
+    const failed: string[] = [];
     for (const [target, content] of deps.candidate.originals) {
       const lease = deps.leases.get(resolve(deps.root, target));
       try {
@@ -468,9 +544,38 @@ export class PatchCandidatesTool {
           target,
           error: ErrorMessage.of(error),
         });
+        failed.push(await PatchCandidatesTool.failureLabelOf(deps, target));
       }
     }
-    return archived;
+    return { archived, failed };
+  }
+
+  /**
+   * 恢复失败目标的如实标签：回读当前内容，区分「仍为补丁后内容」与「未确认恢复」。
+   * @param deps 工作区根 / 候选 / 租约表。
+   * @param target 目标相对路径。
+   * @returns 追加在结果里的说明。
+   */
+  private static async failureLabelOf(
+    deps: {
+      readonly root: string;
+      readonly candidate: Candidate;
+      readonly leases: ReadonlyMap<string, FileWriteLease>;
+    },
+    target: string,
+  ): Promise<string> {
+    const lease = deps.leases.get(resolve(deps.root, target));
+    if (lease === undefined) {
+      return `${target}（未确认恢复：目标未持锁）`;
+    }
+    try {
+      const current = await lease.read();
+      return current === deps.candidate.outputs.get(target)
+        ? `${target}（仍为补丁后内容）`
+        : `${target}（未确认恢复）`;
+    } catch {
+      return `${target}（未确认恢复：回读失败）`;
+    }
   }
 
   /**
@@ -552,8 +657,14 @@ export class PatchCandidatesTool {
             }
           } catch (error) {
             // 这里不会产生留档：上方已逐目标核对原文，窗口内只可能是原文或胜出内容。
-            await this.restore({ root, candidate: chosen, leases });
-            throw error;
+            // 回滚失败必须进错误文案（CR4/R4/p18-4 与 apply_patch 同口径）：只说「写回失败」
+            // 会让调用方以为工作区仍是原文。
+            const restored = await this.restore({ root, candidate: chosen, leases });
+            const detail =
+              restored.failed.length === 0
+                ? ''
+                : `；以下目标未回滚成功（仍是补丁后内容，需重试或手工还原）：${restored.failed.join('、')}`;
+            throw new AttestError(ErrorCode.CONFLICT, `${ErrorMessage.of(error)}${detail}`);
           }
         },
         { ...(context.signal !== undefined ? { signal: context.signal } : {}) },

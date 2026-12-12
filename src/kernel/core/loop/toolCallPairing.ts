@@ -1,4 +1,6 @@
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolErrorCode } from '../../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
+import type { ToolResultMachineFields } from '../../../contracts/ports/tool/tool/toolResultMachineFields.ts';
 import { log } from '../../util/logger.ts';
 import type { SessionRecorder } from '../sessionRecorder.ts';
 import type { RecordableToolResult } from "./toolCallPairing/recordableToolResult.ts";
@@ -38,17 +40,29 @@ export class ToolCallPairing {
    * 暂存失败 tool_result（门禁拒绝 / 解析失败 / 链路异常兜底）。
    * @param call 工具调用。
    * @param text 模型可见的失败原因。
+   * @param errorCode 失败的机读码（R4/p03-2/3：门禁拒绝与超时/异常必须可机读，
+   *   缺省 undefined ⇒ 旧调用点行为不变，下游按文案兜底）。
    * @returns 无返回值。
    */
-  public stageFailure(call: ToolCall, text: string): void {
+  public stageFailure(call: ToolCall, text: string, errorCode?: ToolErrorCode): void {
     this.stager.stage(call.id, {
       kind: 'toolResult',
-      run: () => this.recorder.toolResult(call.id, false, undefined, text),
+      run: () =>
+        this.recorder.toolResult(
+          call.id,
+          false,
+          undefined,
+          text,
+          undefined,
+          errorCode === undefined ? undefined : { errorCode },
+        ),
     });
   }
 
   /**
    * 暂存真实工具结果（已由结果管线处理过的最终形态）。
+   *
+   * R4/p03-2：`exitCode`/`errorCode` 随结果透传进事件（metrics 只读事件流）。
    * @param result 最终结果。
    * @param files 附件/文件变更（记录器透传）。
    * @returns 无返回值。
@@ -57,6 +71,10 @@ export class ToolCallPairing {
     result: RecordableToolResult,
     files?: Parameters<SessionRecorder['toolResult']>[4],
   ): void {
+    const machine: ToolResultMachineFields = {
+      ...(result.exitCode !== undefined ? { exitCode: result.exitCode } : {}),
+      ...(result.errorCode !== undefined ? { errorCode: result.errorCode } : {}),
+    };
     this.stager.stage(result.callId, {
       kind: 'toolResult',
       run: () =>
@@ -66,6 +84,7 @@ export class ToolCallPairing {
           result.output,
           result.error,
           files,
+          machine,
         ),
     });
   }
@@ -89,12 +108,13 @@ export class ToolCallPairing {
    * @param call 工具调用。
    * @param text 拒绝原因（模型可见）。
    * @param event 日志事件名。
+   * @param errorCode 拒绝的机读码（可选：门禁/委托/解析拒绝据此可机读分类）。
    * @returns 恒 false（调用方直接 return）。
    */
-  public reject(call: ToolCall, text: string, event: string): false {
+  public reject(call: ToolCall, text: string, event: string, errorCode?: ToolErrorCode): false {
     log.warn(event, { tool: call.name, callId: call.id, error: text });
     this.stageCall(call);
-    this.stageFailure(call, text);
+    this.stageFailure(call, text, errorCode);
     return false;
   }
 

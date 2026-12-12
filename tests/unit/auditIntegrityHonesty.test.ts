@@ -109,6 +109,32 @@ test('空审计包（bundle）：ok:false + EMPTY_BUNDLE', () => {
   assert.equal(verdict.commitmentChecked, false);
 });
 
+test('R4/p04-3：带外承诺（expected）畸形回 MALFORMED_PACK，不抛裸 TypeError', async () => {
+  const receipts = await receiptsOf(1, 'issuer-expected');
+  const pack = { issuerId: 'issuer-expected', exportedAt: '2026-11-08T00:00:00.000Z', receipts };
+  const verifyRaw = (expected: unknown) =>
+    AuditPacks.verify(
+      pack,
+      undefined,
+      expected as unknown as Parameters<typeof AuditPacks.verify>[2],
+    );
+
+  // 旧实现直接 `'summary' in expected` / `expectation.tailHash.slice` ⇒ null / 缺字段即 TypeError。
+  assert.ok(verifyRaw(null).problems.some((problem) => problem.code === 'MALFORMED_PACK'));
+  assert.ok(verifyRaw({ receiptCount: 1 }).problems.some((problem) => problem.code === 'MALFORMED_PACK'));
+  assert.ok(
+    verifyRaw({ summary: { issuerId: 'x' }, signature: null }).problems.some(
+      (problem) => problem.code === 'MALFORMED_PACK',
+    ),
+  );
+  // 对照：合法承诺照常参与比对（畸形拒绝没有放宽正常路径）。
+  const honest = AuditPacks.verify(pack, undefined, {
+    receiptCount: 1,
+    tailHash: ReceiptChain.hashOf(receipts[0]!.payload),
+  });
+  assert.equal(honest.ok, true, JSON.stringify(honest.problems));
+});
+
 test('伪造锚定：token=base64(digest) 不可解析为 TimeStampResp ⇒ 不得判 anchored/compliant', async () => {
   const receipts = await receiptsOf(1, 'issuer-anchor');
   const first = receipts[0]!;

@@ -84,8 +84,9 @@ test('StepToolCapflow：shadow 放行；assess 返回 undefined 放行；只读�
 });
 
 test('StepToolCapflow：requireApproval ⇒ 审批 allow 放行 / deny 拒绝 / 端口抛错按拒绝', async () => {
+  // R4/p02-3：确认门只出现在 blocked:false 的判别分支（契约层面禁止「拒绝 + 可放行」并存）。
   const capflow = {
-    assess: (): CapFlowDecision => ({ blocked: true, requireApproval: true, ruleId: 'R3' }),
+    assess: (): CapFlowDecision => ({ blocked: false, requireApproval: true, ruleId: 'R3' }),
   } as unknown as CapFlowPort;
   const approvalOf = (decide: () => Promise<'allow' | 'deny'>): Partial<StepRunnerDeps> => ({
     approvals: { name: 'stub', decide } as never,
@@ -112,7 +113,9 @@ test('StepToolCapflow：指令信道——subagent task / run_goal goal / workfl
     assess: (): CapFlowDecision => ({ blocked: false }),
     assessInstructionChannel: (request: { task: string }): CapFlowDecision => {
       seen.push(request.task);
-      return { blocked: request.task.includes('注入') };
+      return request.task.includes('注入')
+        ? { blocked: true, ruleId: 'CFI-inject' }
+        : { blocked: false };
     },
     observeInherited: () => undefined,
   } as unknown as CapFlowPort;
@@ -178,7 +181,7 @@ test('StepToolCapflow：指令信道策略抛错按拒绝；继承任务截断�
 test('StepToolCapflow：确认门的审批观测器抛错不阻断裁决；委托放行后打继承标记', async () => {
   let inherited = 0;
   const capflow = {
-    assess: (): CapFlowDecision => ({ blocked: true, requireApproval: true, ruleId: 'R4' }),
+    assess: (): CapFlowDecision => ({ blocked: false, requireApproval: true, ruleId: 'R4' }),
     observeInherited: () => {
       inherited += 1;
     },
@@ -198,4 +201,32 @@ test('StepToolCapflow：确认门的审批观测器抛错不阻断裁决；委�
   const enforcer = new StepToolCapflow(deps, new ToolCallPairing(recorder), auditTrail, 64, capflow);
   assert.equal(await enforcer.blocked(callOf(TOOL_NAMES.subagent, { task: '委托任务' }), SESSION), false);
   assert.equal(inherited, 1);
+});
+
+test('StepToolCapflow：第三方实现返回「拒绝 + 确认门」双真形状 ⇒ 拒绝优先（R4/p02-3）', async () => {
+  // 判别式联合让 TS 实现者写不出这个形状，但 CapFlowPort 是公开契约，手写 JS 实现仍可能返回它。
+  // 旧执行器先判 requireApproval：enforce 的 deny 被降级成「审批弹框 → 点 allow 即执行」。
+  let approvalAsked = 0;
+  const malformed = {
+    assess: (): CapFlowDecision =>
+      ({ blocked: true, requireApproval: true, ruleId: 'R5' }) as unknown as CapFlowDecision,
+  } as unknown as CapFlowPort;
+  const rig = rigOf(malformed, {
+    approvals: {
+      name: 'stub',
+      decide: async () => {
+        approvalAsked += 1;
+        return 'allow';
+      },
+    } as never,
+  });
+  assert.equal(await rig.enforcer.blocked(callOf('shell', { command: 'rm -rf /' }), SESSION), true, '拒绝必须优先');
+  assert.equal(approvalAsked, 0, '拒绝分支不得拉起审批（否则 deny 可被人审放行）');
+  rig.pairing.flush(callOf('shell', { command: 'rm -rf /' }), 'failure');
+  const results = rig.recorder.allEvents().filter((event) => event.type === 'tool_result');
+  assert.equal(
+    (results[0]?.payload as { errorCode?: string }).errorCode,
+    'policy-denial',
+    'CapFlow 拒绝必须带机读码 policy-denial（不能只留中文文案）',
+  );
 });

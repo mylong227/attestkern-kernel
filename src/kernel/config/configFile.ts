@@ -79,6 +79,11 @@ export class ConfigFile {
    * （PowerShell `Set-Content -Encoding UTF8`、记事本"另存为 UTF-8"、部分编辑器），实测它会让
    * 本仓**所有**入口 fail-closed（serve 直接启动失败），用户看到的是"配置明明是对的却起不来"。
    * 剥 BOM 之后**其余一切照旧严格**：真正的语法错误仍然 fail-closed 报错。
+   *
+   * **校验同口径（R4/p07-5）**：`load` 与 `readStrict`/`save` 走**同一条** `normalizeConfig`
+   * （别名归一 + 枚举/类型/跨字段校验 + 未知键拦截）。旧实现跳过它，于是 `{"model":{"base_url":…}}`
+   * 这类手写/UI 生成的配置能「读成功」但 `.baseUrl` 是 undefined——端点与步数静默不生效，
+   * 与同一文件 2026-10-06 为 BOM 对齐两个入口的理由完全同型。
    * @param filePath 配置文件路径
    * @returns 解析后的配置；文件不存在为空配置
    */
@@ -93,7 +98,9 @@ export class ConfigFile {
         throw new AttestError(ErrorCode.CONFIG_ERROR, '顶层应为对象');
       }
       const flat = ConfigFileCodec.flatten(parsed as Record<string, unknown>, String(filePath));
-      return DpapiConfig.open(flat);
+      // 与 `readStrict`/`save` 逐字同一条：别名归一 + 枚举/类型/跨字段校验 + 未知键 fail-closed。
+      const normalized = ConfigError.normalizeConfig(flat as Record<string, unknown>);
+      return DpapiConfig.open(normalized);
     } catch (error) {
       const reason = ErrorMessage.of(error);
       throw new ConfigError(`配置文件解析失败: ${String(filePath)} —— ${String(reason)}`);

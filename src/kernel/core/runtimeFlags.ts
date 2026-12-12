@@ -76,14 +76,21 @@ export class RuntimeFlags {
     return this.env[ENV.loopguard] !== '0';
   }
 
-  /** 硬时限（缺省 8h；非法/<=0 视为关闭）。 */
+  /**
+   * 硬时限（缺省 8h）。
+   *
+   * `0` = **显式关闭**（运维写 0 是明确意图）；未配置/空串 = 缺省；
+   * 非法值（非数字/负数/小数）= **fail-closed 回退缺省并告警**——写错单位（如 `8h`）
+   * 不得静默关掉这个安全阀（2026-12-12 CR R4/p13-4：同类的 `intEnv` 早已这么判，
+   * 只有安全阀落在危险一侧）。
+   */
   public get loopMaxMs(): number {
-    return RuntimeFlags.positiveOrZero(this.env[ENV.loopMaxMs], 8 * HOUR_MS);
+    return RuntimeFlags.durationOrOff(ENV.loopMaxMs, this.env[ENV.loopMaxMs], 8 * HOUR_MS);
   }
 
-  /** 软时限（缺省 30min；非法/<=0 视为关闭）。 */
+  /** 软时限（缺省 30min；语义同 {@link loopMaxMs}：0 = 显式关闭，坏值回退缺省并告警）。 */
   public get loopSoftMs(): number {
-    return RuntimeFlags.positiveOrZero(this.env[ENV.loopSoftMs], 30 * 60_000);
+    return RuntimeFlags.durationOrOff(ENV.loopSoftMs, this.env[ENV.loopSoftMs], 30 * 60_000);
   }
 
   /** 单次输出上限（未配置/非法/<=0 ⇒ undefined）。 */
@@ -172,9 +179,25 @@ export class RuntimeFlags {
     return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
   }
 
-  private static positiveOrZero(raw: string | undefined, fallback: number): number {
-    if (raw === undefined || raw === '') return fallback;
+  /**
+   * 时限类环境变量解析（安全阀专用，fail-closed）。
+   *
+   * 与 `intEnv` 同一条纪律（坏配置回退缺省并 warn），区别只在「0 = 显式关闭」这一档：
+   * 非法值**不**变成「关闭」，而是回退缺省并 warn。
+   * 为什么（2026-12-12 CR R4/p13-4）：旧实现把 `ATTESTKERN_LOOP_MAX_MS=8h` 之类的
+   * 笔误解析成 0 → 硬时限静默关闭，服务以「永不超时」的危险口径运行，且没有任何告警。
+   * @param name 环境变量名（告警用）。
+   * @param raw 原始值。
+   * @param fallback 缺省值（毫秒）。
+   * @returns 生效值：0 = 显式关闭；正数 = 时限；坏值/未配置 = fallback。
+   */
+  private static durationOrOff(name: string, raw: string | undefined, fallback: number): number {
+    if (raw === undefined || raw.trim() === '') return fallback;
     const value = Number(raw);
-    return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+    if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
+      log.warn('runtimeFlags.invalid_duration', { name, raw, fallback });
+      return fallback;
+    }
+    return value === 0 ? 0 : value;
   }
 }

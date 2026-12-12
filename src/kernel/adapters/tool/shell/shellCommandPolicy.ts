@@ -13,6 +13,7 @@
 
 import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
 import { log } from '../../../util/logger.ts';
+import { ShellInterpreter } from '../../../util/shellInterpreter.ts';
 import type { ShellCommandPlan } from './shellCommandParser.ts';
 import { ShellCommandParser } from './shellCommandParser.ts';
 import type { ShellPolicyMode } from "./shellCommandPolicy/shellPolicyMode.ts";
@@ -20,9 +21,6 @@ export type { ShellCommandPolicyOptions } from "./shellCommandPolicy/shellComman
 export type { ShellPolicyMode } from "./shellCommandPolicy/shellPolicyMode.ts";
 
 import type { ShellCommandPolicyOptions } from "./shellCommandPolicy/shellCommandPolicyOptions.ts";
-
-/** Windows 下可执行扩展名（归一化程序名时剥离）。 */
-const WIN_EXEC_EXT = /\.(exe|cmd|bat|com|ps1)$/i;
 
 /** 可发起网络外联的常见程序（SEC-02：`--network-allow` 开启时工具层也要拦）。 */
 const NETWORK_PROGRAMS: ReadonlySet<string> = new Set([
@@ -106,24 +104,66 @@ export class ShellCommandPolicy {
     if (this.denySubstitution && plan.hasSubstitution) {
       return this.violation(`命令替换（\`$(\` 或反引号）已被工具层策略禁用`);
     }
-    for (const program of plan.programs) {
-      const name = this.normalize(program);
+    const effective = this.effectivePrograms(plan);
+    if (typeof effective === 'string') {
+      return this.violation(effective);
+    }
+    for (const name of effective) {
       // SEC-02：一旦配置了网络白名单，shell 子进程的带外通道必须一起收口（不能只包 fetch）。
       if (KernelEnv.raw(ENV.networkAllow) !== undefined && NETWORK_PROGRAMS.has(name)) {
         return (
-          `命令被工具层策略拒绝：\`${String(program)}\` 属带外网络通道，不在 fetch 守卫覆盖范围内；` +
+          `命令被工具层策略拒绝：\`${String(name)}\` 属带外网络通道，不在 fetch 守卫覆盖范围内；` +
           `请在白名单内使用受管 fetch，或改用 wget/curl 之外的工具。`
         );
       }
       if (this.denyPrograms.has(name)) {
-        return this.violation(`程序 \`${String(program)}\` 在拒绝名单中`);
+        return this.violation(`程序 \`${String(name)}\` 在拒绝名单中`);
       }
       if (this.allowPrograms !== undefined && !this.allowPrograms.has(name)) {
-        return this.violation(`程序 \`${String(program)}\` 不在白名单中`);
+        return this.violation(`程序 \`${String(name)}\` 不在白名单中`);
       }
     }
     this.audit(command, plan);
     return undefined;
+  }
+
+  /**
+   * 展开**实际会执行的程序**（2026-12-12 CR4/R3-U5）。
+   *
+   * 旧实现只按 `plan.programs`（命令段的第一个词）判定：`cmd /c curl …`、
+   * `powershell -Command "Remove-Item …"`、`(del /s /q x)` 的外层程序名是宿主解释器/分组，
+   * deny/allow 名单与网络外联名单一个都命中不了——一行包裹即可绕过整层策略。
+   *
+   * 口径：外层程序名 + 被包裹的内层命令递归展开（括号分组、解释器求值旗标；深度上限
+   * {@link ShellInterpreter.MAX_UNWRAP_DEPTH}）。内层命令**无法结构化解析**时返回错误说明
+   * 而不是放行（fail-closed：看不清就不同意）。
+   *
+   * @param plan 结构化计划。
+   * @returns 归一化程序名（保序去重）；无法解析内层包裹时为错误说明。
+   */
+  private effectivePrograms(plan: ShellCommandPlan): readonly string[] | string {
+    const names: string[] = [];
+    const queue: { readonly segment: string; readonly depth: number }[] = plan.segments.map(
+      (segment) => ({ segment, depth: 0 }),
+    );
+    while (queue.length > 0) {
+      const item = queue.shift();
+      if (item === undefined) break;
+      const tokens = ShellInterpreter.tokensOf(item.segment);
+      const head = tokens[0] === undefined ? '' : this.normalize(tokens[0]);
+      if (head !== '' && !names.includes(head)) names.push(head);
+      if (item.depth >= ShellInterpreter.MAX_UNWRAP_DEPTH) continue;
+      const inner = ShellInterpreter.wrapperInnerOf(item.segment);
+      if (inner === undefined) continue;
+      const parsed = this.parser.parse(inner);
+      if (!parsed.ok) {
+        return `命令包裹层无法结构化解析（${String(parsed.reason)}）`;
+      }
+      for (const segment of parsed.plan.segments) {
+        queue.push({ segment, depth: item.depth + 1 });
+      }
+    }
+    return names;
   }
 
   /**
@@ -161,15 +201,15 @@ export class ShellCommandPolicy {
   }
 
   /**
-   * 归一化程序名：取路径末段、去 Windows 可执行扩展名、转小写。
+   * 归一化程序名：取路径末段、去 Windows 可执行扩展名、去括号/引号包裹、转小写。
+   *
+   * 委托 {@link ShellInterpreter.normalizeProgram}——与 turn_diff 的解释器清单同一来源，
+   * 避免「策略认 `cmd.exe`、回合分类认 `cmd`」这类静默分叉。
    *
    * @param program 程序名或路径。
    * @returns 归一化名称。
    */
   private normalize(program: string): string {
-    const parts = program.split(/[\\/]/);
-    // split 至少返回一段（可能为空串），末段必然存在。
-    const base = parts[parts.length - 1] as string;
-    return base.replace(WIN_EXEC_EXT, '').toLowerCase();
+    return ShellInterpreter.normalizeProgram(program);
   }
 }

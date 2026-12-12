@@ -18,4 +18,12 @@ export interface HashChainPromotionLedgerOptions {
    * 会当场判「哈希不匹配」（fail-closed），旧链应继续无 key 使用或重新建账。
    */
   readonly hmacKey?: string | undefined;
+  /**
+   * 单行字节上限（可选；缺省 `HashChainPromotionLedger.MAX_LINE_BYTES` = 32 MiB）。
+   *
+   * 为什么可配：上限的**归因**必须可实测（测试用很小的上限触发 `LIMIT_EXCEEDED`，
+   * 不必真写 32 MiB 文件）；运维也可在技能表确实更大时显式放宽。非法值 fail-closed
+   * 回退缺省（不静默关掉读侧防线）。
+   */
+  readonly maxLineBytes?: number | undefined;
 }

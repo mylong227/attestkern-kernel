@@ -2,7 +2,7 @@ import type { LspDiagnosticReport } from '../../../../../contracts/ports/tool/ls
 
 /** 装饰器装配项（全部由组合根注入）。 */
 export interface PostWriteDiagnosticsWiring {
-  /** 工作区根（把相对目标解析为绝对路径，LSP 端口按绝对路径取诊断）。 */
+  /** 装配期工作区根（**回落值**；调用期 `context.workspaceRoot` 非空时以它为准，子代理即靠此隔离）。 */
   readonly workspaceRoot: string;
   /** 诊断取值（生产为 `LspPort.diagnostics` 绑定）。 */
   readonly diagnostics: (absoluteFile: string) => Promise<LspDiagnosticReport>;

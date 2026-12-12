@@ -5,7 +5,9 @@ import { resolve } from 'node:path';
 import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
+import { TOOL_ERROR_CODE } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
+import type { ToolErrorCode } from '../../../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { FileLineWindow } from './fileLineWindow.ts';
@@ -28,6 +30,13 @@ const MAX_READ_FILE_BYTES = 64 * 1024 * 1024;
  * 让模型明确知道是否读全，而不是把「读到一半」当成「文件就这些内容」。
  */
 export class ReadFileTool {
+  /**
+   * ENOENT 族的机读码（R4/p03-3 生产者登记：值表常量而非字面量）。
+   *
+   * 执行器/失败自纠据此分类，不再匹配「文件不存在」这类中文文案。
+   */
+  public static readonly NOT_FOUND_CODE: ToolErrorCode = TOOL_ERROR_CODE.notFound;
+
   /**
    * @param ledger 内容账本（S1，可选）：成功读取即记录指纹，供写类工具做冲突检测。
    * @param workspaceRoot 装配期工作区根（2026-12-12 CR4）：`ToolContext.workspaceRoot` 为空串时
@@ -201,7 +210,7 @@ export class ReadFileTool {
       return {
         callId,
         ok: false,
-        errorCode: 'not-found',
+        errorCode: ReadFileTool.NOT_FOUND_CODE,
         error:
           `文件不存在: ${String(relative)}（工作区内没有这个文件）。` +
           `可用 list_dir 或 glob 确认实际文件名（注意大小写与扩展名）；` +

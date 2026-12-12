@@ -252,6 +252,50 @@ test('PluginBundler：HMAC 打包 / 解包验签 / 错误密钥拒绝 / 补丁�
   );
 });
 
+test('PluginBundler.packBundle：不可安装来源 / 缺失源目录 ⇒ 可行动错误（R4/p05-4）', async () => {
+  const workspace = makeTempDir();
+  // ① 来源已标记不可安装（BundledSource 的存在性探测结论）：在复制前就说清原因。
+  await assert.rejects(
+    PluginBundler.packBundle({
+      workspaceDir: workspace,
+      profile: { name: 'ghost', plugins: ['ghost'] },
+      registry: registryOf({
+        ghost: {
+          manifest: manifestOf('ghost') as never,
+          installFrom: { kind: 'path', path: join(workspace, 'sources', 'ghost') },
+          source: 'bundled',
+          available: false,
+          unavailableReason: '内置插件目录不存在: examples/plugins/ghost（发布物未随本仓库提供）',
+        },
+      }),
+      pluginsDir: join(workspace, 'plugins'),
+    }),
+    (error: unknown) =>
+      (error as { readonly code?: unknown }).code === 'NOT_FOUND' &&
+      /打包失败[\s\S]*不可用/u.test((error as Error).message) &&
+      /发布物未随本仓库提供/u.test((error as Error).message),
+  );
+
+  // ② 描述符自述可用、但目录实际不在 ⇒ copyDir 的 ENOENT 归一为 AttestError（不是裸 ENOENT）。
+  await assert.rejects(
+    PluginBundler.packBundle({
+      workspaceDir: workspace,
+      profile: { name: 'vanished', plugins: ['vanished'] },
+      registry: registryOf({
+        vanished: {
+          manifest: manifestOf('vanished') as never,
+          installFrom: { kind: 'path', path: join(workspace, 'sources', 'vanished') },
+          source: 'local',
+        },
+      }),
+      pluginsDir: join(workspace, 'plugins'),
+    }),
+    (error: unknown) =>
+      (error as { readonly code?: unknown }).code === 'NOT_FOUND' &&
+      /源目录不存在或不可读/u.test((error as Error).message),
+  );
+});
+
 test('PluginBundler：Ed25519 签名 / 信任锚定 / 篡改拒绝 / 缺公钥拒绝', async () => {
   const workspace = makeTempDir();
   const pluginDir = writePluginDir(workspace, 'signed-plugin');

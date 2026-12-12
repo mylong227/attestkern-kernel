@@ -2,6 +2,7 @@ import type { AttestRuntime } from "../../../../contracts/ports/composition/atte
 import type { McpCtaPort } from "../../../../contracts/ports/mcp/mcpCtaPort.ts";
 import type { McpInputRequiredPort } from "../../../../contracts/ports/mcp/mcpInputRequiredPort.ts";
 import type { McpTaskPort } from "../../../../contracts/ports/mcp/mcpTaskPort.ts";
+import type { McpToolObserverPort } from "../../../../contracts/ports/mcp/mcpToolObserverPort.ts";
 import type { SkillRegistryPort } from "../../../../contracts/ports/skill/skillRegistryPort.ts";
 import type { McpHttpServerConfig } from '../../../../protocols/mcp/mcpHttpSupport/mcpHttpServerConfig.ts';
 
@@ -26,4 +27,10 @@ export interface McpHttpAssemblyOptions {
   readonly tasks?: McpTaskPort | undefined;
   /** CTA 校验端口（注入后校验 `_meta.ctxIsolation`）。 */
   readonly cta?: McpCtaPort | undefined;
+  /**
+   * 裁决/结果观察者（R4/p03-4，可选）。缺省由 `McpHttpAssembly` 用 runtime 的事件端口与
+   * `auditRecords` 开关自建（外部调用因此进会话事件流 + 审计链）；显式传 `false` 可关闭
+   * 观察（回到旧的无痕行为），传端口则完全使用注入实现。
+   */
+  readonly toolObserver?: McpToolObserverPort | false | undefined;
 }

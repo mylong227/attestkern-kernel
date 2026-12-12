@@ -1,13 +1,24 @@
 /**
  * 写租约契约与实现（从 `WorkspaceFileCoordinator` 拆出；协调器已达到「上帝类」阈值，
  * 租约只封装「持锁期间可安全做的文件操作」）。
+ *
+ * ## UTF-8 BOM 口径（2026-12-12 CR4）
+ *
+ * 读入一律**剥掉**起始 BOM：BOM 是不可见字符，留着会让补丁的首个 hunk、edit 的首个
+ * 匹配锚点必然失配（「同样一份带 BOM 的文本，配置能读、补丁不能改」）。
+ * 回写**保留原文件的 BOM 策略**：写前看目标文件头三个字节，原来有 BOM 就补回一个——
+ * 否则一次补丁会把 Windows 上常见的 BOM 文件悄悄改成无 BOM 形态。
  */
-import { readFile } from 'node:fs/promises';
+import { open, readFile, type FileHandle } from 'node:fs/promises';
 import type { AsyncFileLock } from '../../../util/concurrency/asyncFileLock.ts';
 import { AtomicFileWriter } from '../../../util/concurrency/atomicFileWriter.ts';
 import { FileErrorCode } from '../../../util/fileErrorCode.ts';
+import { TextBom } from '../../../util/textBom.ts';
 import type { FileWriteLease } from "./fileWriteLeaseHandle/fileWriteLease.ts";
 export type { FileWriteLease } from "./fileWriteLeaseHandle/fileWriteLease.ts";
+
+/** UTF-8 BOM 的字节序列（EF BB BF）。 */
+const BOM_BYTES = [0xef, 0xbb, 0xbf] as const;
 
 /** 写租约实现。 */
 export class FileWriteLeaseHandle implements FileWriteLease {
@@ -26,12 +37,12 @@ export class FileWriteLeaseHandle implements FileWriteLease {
   }
 
   /**
-   * 读取当前内容。
+   * 读取当前内容（已剥起始 BOM）。
    * @returns 内容；文件不存在时 undefined。
    */
   public async read(): Promise<string | undefined> {
     try {
-      return await readFile(this.absolutePath, 'utf8');
+      return TextBom.strip(await readFile(this.absolutePath, 'utf8'));
     } catch (error) {
       if (FileErrorCode.of(error) === 'ENOENT') return undefined;
       throw error;
@@ -39,24 +50,32 @@ export class FileWriteLeaseHandle implements FileWriteLease {
   }
 
   /**
-   * 原子写入（不自动备份）。
+   * 原子写入（不自动备份）；原文件带 BOM 时按原策略补回。
    * @param content 完整内容。
    * @returns 写入完成。
    */
   public async write(content: string): Promise<void> {
     this.guard();
-    await AtomicFileWriter.write(this.absolutePath, content, { preserveMode: true });
+    const onDisk = await this.hasBomOnDisk();
+    await AtomicFileWriter.write(this.absolutePath, onDisk ? TextBom.prepend(content) : content, {
+      preserveMode: true,
+    });
   }
 
   /**
-   * 把当前内容写到 `<file>.bak`（不存在则跳过）。
+   * 把当前内容写到 `<file>.bak`（不存在则跳过；保留原 BOM 形态，备份才可原样还原）。
    * @returns 备份完成。
    */
   public async backup(): Promise<void> {
     const current = await this.read();
     if (current === undefined) return;
     this.guard();
-    await AtomicFileWriter.write(`${this.absolutePath}.bak`, current, { preserveMode: false });
+    const onDisk = await this.hasBomOnDisk();
+    await AtomicFileWriter.write(
+      `${this.absolutePath}.bak`,
+      onDisk ? TextBom.prepend(current) : current,
+      { preserveMode: false },
+    );
   }
 
   /**
@@ -75,5 +94,30 @@ export class FileWriteLeaseHandle implements FileWriteLease {
    */
   public guard(): void {
     this.lock.guard();
+  }
+
+  /**
+   * 目标文件当前是否以 UTF-8 BOM 开头（只读前三个字节，不做整文件读）。
+   * @returns 有 BOM 时为 true；文件不存在时为 false。
+   * @throws 非 ENOENT 的读取错误（fail-closed，不把「读不到」当成「无 BOM」）。
+   */
+  private async hasBomOnDisk(): Promise<boolean> {
+    let handle: FileHandle | undefined;
+    try {
+      handle = await open(this.absolutePath, 'r');
+      const head = Buffer.alloc(BOM_BYTES.length);
+      const { bytesRead } = await handle.read(head, 0, BOM_BYTES.length, 0);
+      return (
+        bytesRead === BOM_BYTES.length &&
+        head[0] === BOM_BYTES[0] &&
+        head[1] === BOM_BYTES[1] &&
+        head[2] === BOM_BYTES[2]
+      );
+    } catch (error) {
+      if (FileErrorCode.of(error) === 'ENOENT') return false;
+      throw error;
+    } finally {
+      await handle?.close();
+    }
   }
 }

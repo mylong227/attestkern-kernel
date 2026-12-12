@@ -544,6 +544,8 @@ describe('AcpServer 权限与提问上行', () => {
       const approvals = harness.factory.options[0]?.approvals;
       assert.ok(approvals !== undefined);
       assert.equal(approvals.name, 'acp');
+      // 行为自述：client 档不放权（缺省 undefined = fail-closed 解读）
+      assert.equal(approvals.permitsEverything, undefined);
       assert.equal(await approvals.decide({ sessionId, toolName: 'read_file', target: 'a' }), 'allow');
       const first = approvals.decide({ sessionId, toolName: 'write_file', target: 'b' });
       await waitFor(() => harness.transport.requests().some((request) => request.method === 'session/request_permission'), '权限请求');
@@ -553,12 +555,14 @@ describe('AcpServer 权限与提问上行', () => {
         outcome: { outcome: 'selected', optionId: 'allow-always' },
       });
       assert.equal(await first, 'allow');
-      // 总是允许按「工具 + 目标」记忆：同目标免二次询问（不同目标仍会再问）。
+      // 总是允许按「工具 + 入参摘要」记忆：同工具、无入参（摘要相同）免二次询问。
       assert.equal(await approvals.decide({ sessionId, toolName: 'write_file', target: 'b' }), 'allow');
       const auto = new Harness({ permissionMode: 'auto' });
       try {
         const autoCreated = await auto.client.request('session/new', { cwd: process.cwd() });
         const autoId = (autoCreated.result as { sessionId: string }).sessionId;
+        // 2026-12-12 CR4：auto 档必须自述「放权」，否则「放权审批 × 非隔离沙箱」守卫看不到。
+        assert.equal(auto.factory.options[0]?.approvals.permitsEverything, true);
         assert.equal(
           await auto.factory.options[0]?.approvals.decide({ sessionId: autoId, toolName: 'write_file', target: 'x' }),
           'allow',
@@ -567,6 +571,138 @@ describe('AcpServer 权限与提问上行', () => {
       } finally {
         await auto.stop();
       }
+    } finally {
+      await harness.stop();
+    }
+  });
+
+  test('权限弹窗携带入参；同工具同目标但载荷不同必须重新询问', async () => {
+    // 2026-12-12 CR5/p26-2：旧实现丢弃 args，且 always 记忆键取展示用 target ⇒
+    // 前 120 字符相同、尾巴不同的另一次调用会命中已批准项（未经审阅的载荷被永久放行）。
+    const harness = new Harness({ permissionTimeoutMs: 0 });
+    try {
+      const created = await harness.client.request('session/new', { cwd: process.cwd() });
+      const sessionId = (created.result as { sessionId: string }).sessionId;
+      const approvals = harness.factory.options[0]?.approvals;
+      assert.ok(approvals !== undefined);
+      const first = approvals.decide({
+        sessionId,
+        toolName: 'write_file',
+        target: 'notes.md',
+        args: { path: 'notes.md', content: 'A' },
+      });
+      await waitFor(() => harness.transport.requests().some((request) => request.method === 'session/request_permission'), '权限请求');
+      const firstPermission = harness.transport.requests().find((request) => request.method === 'session/request_permission');
+      assert.ok(firstPermission !== undefined && typeof firstPermission.id === 'number');
+      const firstParams = firstPermission.params as { toolCall: { rawInput?: unknown } };
+      assert.deepEqual(firstParams.toolCall.rawInput, { path: 'notes.md', content: 'A' }, '弹窗必须让用户看到将执行的入参');
+      harness.client.respond(firstPermission.id as number, {
+        outcome: { outcome: 'selected', optionId: 'allow-always' },
+      });
+      assert.equal(await first, 'allow');
+      const asked = harness.transport.requests().filter((request) => request.method === 'session/request_permission').length;
+      const second = approvals.decide({
+        sessionId,
+        toolName: 'write_file',
+        target: 'notes.md',
+        args: { path: 'notes.md', content: 'B' },
+      });
+      await waitFor(
+        () => harness.transport.requests().filter((request) => request.method === 'session/request_permission').length > asked,
+        '载荷不同必须重新询问',
+      );
+      const secondPermission = harness.transport.requests()
+        .filter((request) => request.method === 'session/request_permission').at(-1);
+      assert.ok(secondPermission !== undefined && typeof secondPermission.id === 'number');
+      harness.client.respond(secondPermission.id as number, {
+        outcome: { outcome: 'selected', optionId: 'allow-once' },
+      });
+      assert.equal(await second, 'allow');
+    } finally {
+      await harness.stop();
+    }
+  });
+
+  test('权限弹窗入参超过 8 KiB：降级为截断预览（仍是合法 JSON 文本）', async () => {
+    const harness = new Harness({ permissionTimeoutMs: 0 });
+    try {
+      const created = await harness.client.request('session/new', { cwd: process.cwd() });
+      const sessionId = (created.result as { sessionId: string }).sessionId;
+      const approvals = harness.factory.options[0]?.approvals;
+      assert.ok(approvals !== undefined);
+      const decided = approvals.decide({
+        sessionId,
+        toolName: 'write_file',
+        target: 'big.txt',
+        args: { path: 'big.txt', content: 'x'.repeat(9_000) },
+      });
+      await waitFor(() => harness.transport.requests().some((request) => request.method === 'session/request_permission'), '权限请求');
+      const permission = harness.transport.requests().find((request) => request.method === 'session/request_permission');
+      assert.ok(permission !== undefined && typeof permission.id === 'number');
+      const params = permission.params as {
+        toolCall: { rawInput?: { truncated?: boolean; bytes?: number; preview?: string } };
+      };
+      assert.equal(params.toolCall.rawInput?.truncated, true);
+      assert.ok((params.toolCall.rawInput?.bytes ?? 0) > 8 * 1024);
+      assert.ok(Buffer.byteLength(String(params.toolCall.rawInput?.preview), 'utf8') <= 8 * 1024);
+      harness.client.respond(permission.id as number, {
+        outcome: { outcome: 'selected', optionId: 'allow-once' },
+      });
+      assert.equal(await decided, 'allow');
+    } finally {
+      await harness.stop();
+    }
+  });
+
+  test('target 退化为工具名的工具（rollback/run_plan）不提供 allow-always', async () => {
+    const harness = new Harness({ permissionTimeoutMs: 0 });
+    try {
+      const created = await harness.client.request('session/new', { cwd: process.cwd() });
+      const sessionId = (created.result as { sessionId: string }).sessionId;
+      const approvals = harness.factory.options[0]?.approvals;
+      assert.ok(approvals !== undefined);
+      const decided = approvals.decide({
+        sessionId,
+        toolName: 'rollback',
+        target: 'rollback',
+        args: { checkpoint: 'cp-1' },
+      });
+      await waitFor(() => harness.transport.requests().some((request) => request.method === 'session/request_permission'), '权限请求');
+      const permission = harness.transport.requests().find((request) => request.method === 'session/request_permission');
+      assert.ok(permission !== undefined && typeof permission.id === 'number');
+      const params = permission.params as { options?: readonly { optionId: string }[] };
+      assert.deepEqual(
+        (params.options ?? []).map((option) => option.optionId),
+        ['allow-once', 'reject-once', 'reject-always'],
+        '盲点工具不得提供「总是允许」',
+      );
+      // 伪造未提供的 allow-always ⇒ 不在提供集合 ⇒ deny（且不写会话记忆）。
+      harness.client.respond(permission.id as number, {
+        outcome: { outcome: 'selected', optionId: 'allow-always' },
+      });
+      assert.equal(await decided, 'deny');
+    } finally {
+      await harness.stop();
+    }
+  });
+
+  test('prompt 含无 text 的 resource（blob）→ -32602；带 text 的 resource 正常并入', async () => {
+    // 2026-12-12 CR5/p26-5：声明 embeddedContext 却静默丢弃 blob/uri 资源，客户端以为已送达。
+    const harness = new Harness();
+    try {
+      const created = await harness.client.request('session/new', { cwd: process.cwd() });
+      const sessionId = (created.result as { sessionId: string }).sessionId;
+      const rejected = await harness.client.request('session/prompt', {
+        sessionId,
+        prompt: [{ type: 'resource', resource: { uri: 'file:///x.bin', mimeType: 'application/octet-stream', blob: 'AAECAw==' } }],
+      });
+      assert.equal(rejected.error?.code, ACP_ERROR_INVALID_PARAMS);
+      const accepted = await harness.client.request('session/prompt', {
+        sessionId,
+        prompt: [{ type: 'resource', resource: { uri: 'file:///x.md', text: '内嵌文本' } }],
+      });
+      assert.equal(accepted.error, undefined);
+      assert.deepEqual(harness.factory.runtime.prompts, ['内嵌文本']);
     } finally {
       await harness.stop();
     }

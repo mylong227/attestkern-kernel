@@ -105,7 +105,7 @@ test('jsonlStorage：append 前缀匹配 / 空尾 / 错位抛错', async () => {
   }
 });
 
-test('jsonlStorage：外部改写后版本失配走内容比对（末尾无换行 / 条数不符都抛错）', async () => {
+test('jsonlStorage：外部追加的完整行仍判前缀不符；撕裂尾行自愈（2026-12-12 CR5 语义）', async () => {
   const temp = TempDir.create();
   try {
     const storage = new JsonlStorage(temp.path);
@@ -117,9 +117,13 @@ test('jsonlStorage：外部改写后版本失配走内容比对（末尾无换�
     writeFileSync(file, `${readFileSync(file, 'utf8')}${JSON.stringify(extra)}\n`, 'utf8');
     await assert.rejects(() => storage.append('s', base, 2), /前缀与已保存会话不符/u);
 
+    // 撕裂尾行（尾部无换行）：现在在锁内自愈为 tombstone，历史保留、追加可继续。
     const truncated = readFileSync(file, 'utf8').trimEnd();
     writeFileSync(file, truncated, 'utf8');
-    await assert.rejects(() => storage.append('s', base, 2), /前缀与已保存会话不符/u);
+    await storage.append('s', base, 2);
+    const healed = await storage.load('s');
+    assert.deepEqual(healed.map((event) => event.id), ['a', 'b']);
+    assert.match(readFileSync(file, 'utf8'), /"kind":"torn"/u);
   } finally {
     temp.dispose();
   }

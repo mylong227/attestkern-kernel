@@ -5,6 +5,8 @@ import { BUNDLED_PLUGINS } from './bundledRegistry.ts';
 import { Manifest, type PluginDescriptor, type PluginManifest } from './manifest.ts';
 import type { PluginRegistryOptions } from "./pluginRegistry/pluginRegistryOptions.ts";
 import { PluginSignature } from './pluginSignature.ts';
+import { PluginTrustStore } from './pluginTrustStore.ts';
+import { log } from '../util/logger.ts';
 import {
 BundledSource,
 DEFAULT_REGISTRY_URL,
@@ -100,6 +102,14 @@ export class PluginRegistry {
     if (descriptor === undefined) {
       throw new AttestError(ErrorCode.NOT_FOUND, `未找到插件: ${String(name)}（用 plugin search 查看可用项）`);
     }
+    // R4/p05-4：来源自述可搜到但发布物缺失（内置插件目录未随本仓/本包提供）⇒ 在动手前给出
+    // 可行动原因，而不是复制到一半抛裸 ENOENT。来源实现负责把「不可安装」标在描述符上。
+    if (descriptor.available === false) {
+      throw new AttestError(
+        ErrorCode.NOT_FOUND,
+        `插件 "${String(name)}" 不可安装：${descriptor.unavailableReason ?? '发布物缺失'}`,
+      );
+    }
     // 先校验权限，非法即中止（fail-closed），避免落盘半成品。
     Manifest.validateManifestPermissions(descriptor.manifest);
     // 2026-10-21：清单带 Ed25519 签名就必须验（此前只写不验，远程包被篡改也照装）。
@@ -136,15 +146,37 @@ export class PluginRegistry {
       mkdirSync(dirname(entryPath), { recursive: true });
       writeFileSync(entryPath, buffer);
     }
-    writeFileSync(
-      join(target, 'attestkern.plugin.json'),
-      // 来源必须以**安装器判定**为准写进权威清单：运行期加载器据此决定是否进 VM 沙箱。
-      // 若沿用清单自带字段，远程包只要不写 source 就能被当成本地可信插件（审查 P1-1）。
-      JSON.stringify({ ...descriptor.manifest, source: descriptor.source }, null, 2),
-      'utf8',
-    );
+    // 来源必须以**安装器判定**为准写进权威清单：运行期加载器据此决定是否进 Worker 沙箱。
+    // 若沿用清单自带字段，远程包只要不写 source 就能被当成本地可信插件（审查 P1-1）。
+    // R4/p02-2：同一判定还必须写进**宿主侧**信任记录——磁盘清单在默认工作区目录里可被
+    // `write_file` 改写，装载期只信「记录存在且摘要一致」的来源（本方法即记录唯一写入点）。
+    const authoritativeManifest: PluginManifest = { ...descriptor.manifest, source: descriptor.source };
+    const manifestText = JSON.stringify(authoritativeManifest, null, 2);
+    writeFileSync(join(target, 'attestkern.plugin.json'), manifestText, 'utf8');
     this.ensureEsmMarker(target);
+    this.writeTrustRecord(pluginName, descriptor.source, manifestText);
     return descriptor.manifest;
+  }
+
+  /**
+   * 写宿主信任记录（name → 安装来源 + 清单摘要）。
+   *
+   * 写失败只告警不失败：安装已完成，记录缺失的后果是「下次装载按不可信（Worker）处理」——
+   * 把它报成安装失败会产生半安装，更难恢复。
+   * @param name 安装目录名。
+   * @param source 安装器判定的来源。
+   * @param manifestText 已写盘的权威清单原文。
+   * @returns 无返回值。
+   */
+  private writeTrustRecord(
+    name: string,
+    source: PluginDescriptor['source'],
+    manifestText: string,
+  ): void {
+    const result = new PluginTrustStore(this.options.home).record(name, source, manifestText);
+    for (const warning of result.warnings) {
+      log.warn('plugin.trust.record_failed', { plugin: name, warning });
+    }
   }
 
   /**

@@ -306,6 +306,13 @@ export class AatExporter {
             taint_level: record.taintLevel,
             effect_class: record.effectClass,
             data_plane_merkle_root: record.dataPlaneMerkleRoot,
+            // R4/p06-5：覆盖范围随根导出（离线复核者据此判断根承诺了多少内容）。
+            ...(record.dataPlaneChunkCount !== undefined
+              ? { data_plane_chunk_count: record.dataPlaneChunkCount }
+              : {}),
+            ...(record.dataPlaneTruncated !== undefined
+              ? { data_plane_truncated: record.dataPlaneTruncated }
+              : {}),
             system_prompt_digest: record.systemPromptDigest,
             ...(record.stepUpReceiptHash !== undefined
               ? { step_up_receipt_hash: record.stepUpReceiptHash }
@@ -487,6 +494,10 @@ export class AatExporter {
       actionType: 'delegation',
       actionDetail: {
         delegation_id: record.delegationId,
+        // R4/p06-2：令牌身份与签名 kid 必须落到导出面，否则离线复核者无法定位
+        // 「这次委派用的是哪枚被验签/被吊销的令牌」。
+        delegation_token_id: record.delegationTokenId,
+        issuer_kid: record.issuerKid,
         parent_agent_id: record.parentAgentId,
         child_agent_id: record.childAgentId,
         scope_digest: record.scopeDigest,

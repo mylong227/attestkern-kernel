@@ -402,7 +402,7 @@ test('m11-embed-telemetry：telemetry:true 自动落盘哈希链，record/verify
     name: 'fake-telemetry',
     record: () => undefined,
     read: () => [],
-    verify: () => ({ ok: true, count: 0 }),
+    verify: () => ({ state: 'verified' as const, ok: true, legacy: false, chainFieldsMissing: false, count: 0 }),
   };
   const off = await AttestKernel.create({
     workspaceRoot: await workspace(),

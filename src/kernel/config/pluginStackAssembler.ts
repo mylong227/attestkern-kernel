@@ -8,7 +8,8 @@
  */
 
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { join, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { log } from '../util/logger.ts';
 import { Container } from '../core/container.ts';
 import { ALL_PERMISSIONS } from '../plugin/permission.ts';
@@ -20,6 +21,7 @@ import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts'
 import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack/pluginStackHandle.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
+import { ConfigPathResolver } from './configPathResolver.ts';
 
 export class PluginStackAssembler {
   // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
@@ -53,14 +55,29 @@ export class PluginStackAssembler {
       (value): value is PluginPermission => (ALL_PERMISSIONS as readonly string[]).includes(value),
     );
     const manager = new PluginManager(container, PermissionGate.fromList(requested));
-    const pluginsDir = resolve(
-      plugin.dir ?? join(partial.workspaceRoot, '.attestkern', 'plugins'),
-    );
+    // R4/p07-6：`plugin.dir` 统一按工作区根解析 + 工作区遏制（显式值不再落到进程 cwd）。
+    // 缺省值走同一解析器（`<ws>/.attestkern/plugins`），「缺省 vs 显式」不再两套基准。
+    const pluginsDir =
+      plugin.dir === undefined
+        ? ConfigPathResolver.resolve(
+            'plugin.dir',
+            join('.attestkern', 'plugins'),
+            partial.workspaceRoot,
+          )
+        : ConfigPathResolver.resolve('plugin.dir', plugin.dir, partial.workspaceRoot);
     const only = plugin.only;
     return {
       pluginsDir,
-      loadInstalled: () =>
-        PluginLoader.loadInstalledPlugins(
+      loadInstalled: async () => {
+        if (!existsSync(pluginsDir)) {
+          // 目录缺失时装载结果是空（`loadInstalledPlugins` 的既有语义）：必须留一条可观测
+          // 告警——「插件配了但从不生效」的排障入口就是这一行。
+          log.warn('plugin.dir.missing', {
+            pluginsDir,
+            note: '插件目录不存在：本次装载为空（路径按工作区根解析，见 config plugin.dir）',
+          });
+        }
+        return PluginLoader.loadInstalledPlugins(
           manager,
           pluginsDir,
           // 逐件告警不断链：单个坏插件不该杀死内核启动（fail-closed 收敛到「不装载该件」）。
@@ -72,7 +89,8 @@ export class PluginStackAssembler {
           },
           only,
           partial.workspaceRoot,
-        ),
+        );
+      },
       registerService: (name, service) => manager.registerService(name, service),
       names: () => manager.names(),
       uninstall: (name) => manager.uninstall(name),

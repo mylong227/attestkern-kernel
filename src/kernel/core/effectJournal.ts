@@ -7,9 +7,12 @@ import type { EffectIntent } from '../../contracts/ports/runtime/effectJournal/e
 import type { EffectReconciliation } from '../../contracts/ports/runtime/effectJournal/effectReconciliation.ts';
 import type { EffectResult } from '../../contracts/ports/runtime/effectJournal/effectResult.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolName } from '../../contracts/ports/tool/toolNames/toolName.ts';
+import { FILE_WRITE_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
+import { log } from '../util/logger.ts';
 import { EffectJournalError } from "./effectJournal/effectJournalError.ts";
 export { EffectJournalError } from "./effectJournal/effectJournalError.ts";
 
@@ -17,7 +20,11 @@ export { EffectJournalError } from "./effectJournal/effectJournalError.ts";
  * append-only 效果日志（JSONL）。
  *
  * 每行一个 `intent` 或 `result`；构造时逐行解析并校验（坏行 fail-closed，不静默跳过）。
- * 同一 `effectId` 只允许一条 intent 与一条 result；重复写入即抛错（防重放/双写）。
+ * 同一 `effectId` 只允许一条 intent 与一条 result（**写 API** 重复调用即抛错，防重放/双写）。
+ *
+ * 重放侧对**已登记条目的重复行**宽容（跳过 + 结构化告警）：内存去重键有界
+ * （`MAX_COMPLETED_ENTRIES`），超长会话里较早的完成对会被淘汰，随后同一 effectId 的
+ * 二次 result 会被写进文件；若重放仍按 fatal 处理，会话就永久无法 resume（R4/p13-1）。
  */
 export class EffectJournal {
   /**
@@ -34,6 +41,16 @@ export class EffectJournal {
    * 未完成 intent 永远保留（resume 对账必须看到它们）。
    */
   public static readonly MAX_COMPLETED_ENTRIES = 2048;
+
+  /**
+   * 结果摘要的**写侧上限**（字符，2026-12-12 CR R4/p13-1）。
+   *
+   * 为什么必须设界：`detail` 来自工具/模型的失败文本（stderr、被拒原因……），不设界时
+   * 一条 result 行就能超过读侧 1 MiB 单行上限 ⇒ 下次 `open()`（= 每次 resume）抛
+   * `EffectJournalError`，会话永久无法恢复，唯一解法是删掉证据文件。
+   * 写侧自限是把「读侧上限可达」变成不变式的最小改动：正常条目 ≈ 8 KiB 上限的 1/10。
+   */
+  public static readonly MAX_DETAIL_CHARS = 8 * 1024;
 
   private readonly intents = new Map<string, EffectIntent>();
   private readonly results = new Map<string, EffectResult>();
@@ -61,9 +78,19 @@ export class EffectJournal {
       } catch {
         throw new EffectJournalError(`malformed effect journal line in ${path}`);
       }
-      if (entry.kind === 'intent') journal.registerIntent(entry);
-      else if (entry.kind === 'result') journal.registerResult(entry);
-      else throw new EffectJournalError(`unknown effect entry kind in ${path}`);
+      if (entry.kind === 'intent') {
+        if (journal.intents.has(entry.effectId)) {
+          EffectJournal.warnDuplicate(path, entry.effectId, 'intent');
+          return;
+        }
+        journal.registerIntent(entry);
+      } else if (entry.kind === 'result') {
+        if (journal.results.has(entry.effectId)) {
+          EffectJournal.warnDuplicate(path, entry.effectId, 'result');
+          return;
+        }
+        journal.registerResult(entry);
+      } else throw new EffectJournalError(`unknown effect entry kind in ${path}`);
     });
     return journal;
   }
@@ -87,6 +114,23 @@ export class EffectJournal {
   public static pathFor(workspaceRoot: string, sessionId: string): string {
     const safe = sessionId.replace(/[^a-zA-Z0-9._-]/gu, '_');
     return join(workspaceRoot, '.attestkern', 'effects', `${safe}.jsonl`);
+  }
+
+  /**
+   * 重放侧的重复条目告警（可机读：`code` + 路径 + effectId）。
+   * @param path 日志路径。
+   * @param effectId 重复的效果 ID。
+   * @param kind 条目种类。
+   * @returns 无返回值。
+   */
+  private static warnDuplicate(path: string, effectId: string, kind: 'intent' | 'result'): void {
+    log.warn('effect.journal.duplicate_skipped', {
+      code: 'effect.journal.duplicate_skipped',
+      path,
+      effectId,
+      kind,
+      note: '内存去重键有界（超长会话淘汰较早完成对）⇒ 磁盘可能留重复行；重放跳过而非判死',
+    });
   }
 
   /**
@@ -122,10 +166,24 @@ export class EffectJournal {
       effectId,
       ok,
       at: new Date().toISOString(),
-      ...(detail !== undefined ? { detail } : {}),
+      ...(detail !== undefined ? { detail: EffectJournal.boundedDetail(detail) } : {}),
     };
     this.registerResult(result);
     this.append({ kind: 'result', ...result });
+  }
+
+  /**
+   * 结果摘要写侧设界（超限截断 + 显式标注，不静默丢上下文）。
+   * @param detail 原始摘要。
+   * @returns 有界摘要（≤ `MAX_DETAIL_CHARS` 字符 + 标注）。
+   */
+  private static boundedDetail(detail: string): string {
+    if (detail.length <= EffectJournal.MAX_DETAIL_CHARS) return detail;
+    const head = detail.slice(0, EffectJournal.MAX_DETAIL_CHARS);
+    // 半截代理对会让 UTF-8 编码产生替换字符——退一个码元，保证行内容仍是合法文本。
+    const safe = /[\uD800-\uDBFF]$/u.test(head) ? head.slice(0, -1) : head;
+    const dropped = detail.length - safe.length;
+    return `${safe}…[effect-journal:truncated ${String(dropped)} chars]`;
   }
 
   /**
@@ -185,20 +243,17 @@ export class EffectJournal {
 
   /**
    * 工具调用的效果类（保守映射）。
+   *
+   * 落盘写类以 {@link FILE_WRITE_TOOL_NAMES} 为**单一真源**（R4/p13-2）：旧实现硬编码
+   * `'edit_file'`，而本仓真实工具名是 `'edit'`（`TOOL_NAMES.edit`）⇒ edit 被误判成
+   * `at_most_once`、intent 不带幂等键，崩溃后 reconcile 只能返回 unknown。
    * @param call 工具调用。
    * @returns 效果类。
    */
   public static effectClassOf(call: ToolCall): EffectClass {
     const intent = ToolIntentPolicy.classify(call);
     if (intent.kind === 'read') return 'pure';
-    if (
-      call.name === 'write_file' ||
-      call.name === 'edit_file' ||
-      call.name === 'apply_patch' ||
-      call.name === 'patch_candidates'
-    ) {
-      return 'idempotent';
-    }
+    if (FILE_WRITE_TOOL_NAMES.has(call.name as ToolName)) return 'idempotent';
     return 'at_most_once';
   }
 

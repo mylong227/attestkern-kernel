@@ -1,4 +1,5 @@
 import { ModelEndpointGuard } from './modelEndpointGuard.ts';
+import { CancelledModelCallError } from './cancelledModelCallError.ts';
 import type {
 ModelMessage,
 ModelOutput,
@@ -11,7 +12,6 @@ StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
-import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { ToolRoundSanitizer } from '../../util/toolRoundSanitizer.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
@@ -85,7 +85,9 @@ export class OpenAiCompatibleModel implements ModelPort {
       if (!response.ok) {
         throw await ModelHttpErrors.from(response, `模型请求失败`, request);
       }
-      const payload = await ModelResponseShape.read(response, `OpenAI 兼容`);
+      const payload = await ModelResponseShape.read(response, `OpenAI 兼容`, {
+        timedOutOf: () => guard?.timedOut === true,
+      });
       const choices = ModelResponseShape.requireArrayField(
         payload.body,
         'choices',
@@ -95,7 +97,7 @@ export class OpenAiCompatibleModel implements ModelPort {
       // 数组元素是对象还不够：`choices[0].message` 才是内容载体，缺失时旧实现会在这里
       // 抛裸 TypeError（`choice.message` 为 undefined 后继续取字段）。
       ModelResponseShape.requireObjectField(choices[0], 'message', `OpenAI 兼容`, payload.text);
-      return this.parseOutput(payload.body as ChatCompletionResponse);
+      return this.parseOutput(payload.body as ChatCompletionResponse, payload.text);
     } catch (err) {
       throw this.stallAwareError(err, guard, `模型请求`);
     // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
@@ -180,7 +182,8 @@ export class OpenAiCompatibleModel implements ModelPort {
       );
     } catch (error) {
       const failure = request.signal?.aborted === true ? error : state.error ?? error;
-      throw failure instanceof ModelCallError ? ModelCallError.withUsage(failure, state.usage) : failure;
+      // R4/p21-2：取消/失败都保留**已发生**的 usage（取消不再丢账；结构化错误原样带用量）。
+      throw CancelledModelCallError.attach(failure, request.signal, state.usage);
     }
     const text = state.chunks.length > 0 ? state.chunks.join('') : undefined;
     const reasoning = state.reasoningChunks.length > 0 ? state.reasoningChunks.join('') : undefined;
@@ -443,9 +446,10 @@ export class OpenAiCompatibleModel implements ModelPort {
 
   /** 解析响应为统一输出。
    * @param body wire 层 JSON 响应（`generate` 已保证 `choices` 非空且元素为对象）。
+   * @param text 响应体原始文本（工具调用形状畸形时的错误摘要，R4/p21-3）。
    * @returns 统一模型输出（取首个 choice 的消息内容；含提示缓存命中量）。
    */
-  private parseOutput(body: ChatCompletionResponse): ModelOutput {
+  private parseOutput(body: ChatCompletionResponse, text: string): ModelOutput {
     // `choices` 的非空与元素形状由 ModelResponseShape 在 generate 入口断言，故这里不再兜底。
     const choice = body.choices[0];
     const message = choice.message;
@@ -469,8 +473,15 @@ export class OpenAiCompatibleModel implements ModelPort {
     if (message.content !== undefined && message.content !== null && message.content !== '') {
       output.text = message.content;
     }
-    if (message.tool_calls !== undefined && message.tool_calls.length > 0) {
-      output.toolCalls = message.tool_calls.map((call) => this.parseToolCall(call));
+    // R4/p21-3：`tool_calls[]` 的元素形状先过守卫（缺 `function` / 元素非对象 ⇒ 结构化
+    // 不可重试错误），再逐条解析——旧实现在这里直接 `call.function.arguments` 抛裸 TypeError。
+    const toolCallEntries = ModelResponseShape.toolCallEntriesOf(
+      message.tool_calls,
+      `OpenAI 兼容`,
+      text,
+    );
+    if (toolCallEntries.length > 0) {
+      output.toolCalls = toolCallEntries.map((entry) => this.parseToolCall(entry, text));
     }
     // #S29 用量：OpenAI 兼容端点返回 usage.prompt_tokens / completion_tokens / total_tokens。
     // 另取提示缓存命中量（OpenAI `prompt_tokens_details.cached_tokens` 或 DeepSeek
@@ -495,16 +506,23 @@ export class OpenAiCompatibleModel implements ModelPort {
   }
 
   /** 解析单个工具调用。
-   * @param call wire 层工具调用（参数为 JSON 字符串）。
+   * @param entry wire 层工具调用元素（已由形状守卫收窄为对象）。
+   * @param text 响应体原始文本（错误摘要）。
    * @returns 统一工具调用引用（id/name/已解析参数对象）。
    */
-  private parseToolCall(call: WireToolCall): ModelToolCallRef {
-    const parsed = ToolArgumentParser.parseDetailed(call.function.arguments);
+  private parseToolCall(
+    entry: Readonly<Record<string, unknown>>,
+    text: string,
+  ): ModelToolCallRef {
+    const fn = ModelResponseShape.functionOf(entry, `OpenAI 兼容`, text);
+    // R3-U3：参数按 wire 原值统一窄化（缺省/空串 ⇒ `{}`，对象原样，字符串走解析）。
+    const parsed = ToolArgumentParser.parseWireArguments(fn.args);
+    const rawId = entry['id'];
     return {
       // 2026-11-12 审计（M51）：非流路径此前原样透传缺失 id（undefined）——流路径合成、
       // 非流路径不合成是同适配器两条路径的双标；统一走分配器。
-      id: call.id ?? this.toolIds.alloc('openai-tool'),
-      name: call.function.name,
+      id: typeof rawId === 'string' && rawId !== '' ? rawId : this.toolIds.alloc('openai-tool'),
+      name: fn.name,
       arguments: parsed.arguments,
       ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
       ...(parsed.repaired === true ? { repaired: true } : {}),
@@ -565,7 +583,10 @@ export class OpenAiCompatibleModel implements ModelPort {
     // 调用**（各自带 id/name）全塞进 0 号块，后到者覆盖 id/name、arguments 被拼成非法 JSON
     // ⇒ 两个工具调用塌成一个且不可执行。槽位判定见 `toolSlotOf`（index > id > 末块续传）。
     if (delta?.tool_calls !== undefined) {
-      for (const tc of delta.tool_calls) {
+      // R4/p21-3：流式增量的 `tool_calls[]` 元素同样先过形状守卫（非对象元素会让后面的
+      // `tc.index` / `tc.function?.name` 抛裸 TypeError，且流会以「未处理异常」形式中断）。
+      for (const entry of ModelResponseShape.toolCallEntriesOf(delta.tool_calls, `OpenAI 兼容`, data)) {
+        const tc = entry as unknown as WireStreamToolCall;
         const slot = this.toolSlotOf(state.toolBlocks, tc);
         let block = state.toolBlocks[slot];
         if (block === undefined) {
@@ -646,4 +667,3 @@ import type { ToolStreamBlock } from "./openAiCompatibleModel/toolStreamBlock.ts
 import type { ChatCompletionChunk } from "./openAiCompatibleModel/chatCompletionChunk.ts";
 import type { WireStreamToolCall } from "./openAiCompatibleModel/wireStreamToolCall.ts";
 import type { ChatCompletionResponse } from "./openAiCompatibleModel/chatCompletionResponse.ts";
-import type { WireToolCall } from "./openAiCompatibleModel/wireToolCall.ts";

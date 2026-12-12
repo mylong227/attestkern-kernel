@@ -41,7 +41,7 @@ export class PlanPresentTool {
    * @returns 批准则解除门禁；无计划或回答缺失返回 ok:false；驳回给出重新规划提示。
    */
   public async handle(call: ToolCall, ctx: ToolContext): Promise<ToolResult> {
-    const current = this.plan.get();
+    const current = this.plan.get(ctx.sessionId);
     if (current === null) {
       return {
         callId: call.id,
@@ -49,8 +49,8 @@ export class PlanPresentTool {
         error: ToolResultTexts.get(TOOL_NAMES.planPresent, 'noPlan'),
       };
     }
-    this.plan.present();
-    this.events?.emit(this.eventFactory.plan(ctx.sessionId, this.plan.get()));
+    this.plan.present(ctx.sessionId);
+    this.events?.emit(this.eventFactory.plan(ctx.sessionId, this.plan.get(ctx.sessionId)));
     const answers = await ResponderCancellation.ask(
       this.responder,
       [
@@ -99,8 +99,8 @@ export class PlanPresentTool {
     const decision: 'approve' | 'reject' = answer.selected.includes('approve')
       ? 'approve'
       : 'reject';
-    this.plan.decide(decision);
-    this.events?.emit(this.eventFactory.plan(ctx.sessionId, this.plan.get()));
+    this.plan.decide(decision, ctx.sessionId);
+    this.events?.emit(this.eventFactory.plan(ctx.sessionId, this.plan.get(ctx.sessionId)));
     return {
       callId: call.id,
       ok: true,

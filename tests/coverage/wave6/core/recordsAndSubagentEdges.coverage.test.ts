@@ -19,6 +19,7 @@ import { SubagentTree } from '../../../../src/kernel/subagent/subagentTree.ts';
 import { ToolSubset } from '../../../../src/kernel/subagent/toolSubset.ts';
 // import removed '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import type { AuthorizationLedger } from '../../../../src/kernel/receipts/authorizationLedger.ts';
+import { AuthorizationLedgerError } from '../../../../src/kernel/receipts/authorizationLedger/authorizationLedgerError.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
@@ -117,6 +118,18 @@ test('StepAuthorizationGate：台账缺失/非 allow 恒放行；签发失败/�
   assert.equal(
     new StepAuthorizationGate(consumeThrows as unknown as AuthorizationLedger).authorize(call, 'd', 'allow', 'h').denialCode,
     'LEDGER_WRITE_FAILED',
+  );
+
+  // R4/p11-2：历史 seenIds 撞车（重复签发）必须与「写失败」分开归因。
+  const duplicateIssue = {
+    issue: () => {
+      throw new AuthorizationLedgerError('duplicate authorization: auth:dec:call-1');
+    },
+    consume: () => ({ ok: true }),
+  };
+  assert.equal(
+    new StepAuthorizationGate(duplicateIssue as unknown as AuthorizationLedger).authorize(call, 'd', 'allow', 'h').denialCode,
+    'DUPLICATE_AUTHORIZATION',
   );
 });
 

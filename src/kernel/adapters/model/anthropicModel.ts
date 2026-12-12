@@ -17,7 +17,6 @@ type AnthropicWireBlock,
 type AnthropicWireMessage,
 } from './anthropicCacheBreakpoints.ts';
 import type { AnthropicModelConfig } from "./anthropicModel/anthropicModelConfig.ts";
-import { ModelCallError } from '../../../contracts/ports/model/model.ts';
 import type { AnthropicResponse } from "./anthropicModel/anthropicResponse.ts";
 import { AnthropicThinking } from './anthropicThinking.ts';
 import {
@@ -25,6 +24,7 @@ AnthropicUsage,
 type AnthropicUsageState
 } from './anthropicUsage.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
+import { CancelledModelCallError } from './cancelledModelCallError.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ModelRequestGuard } from './modelRequestGuard.ts';
 import { ModelResponseFormats } from './modelResponseFormats.ts';
@@ -70,7 +70,9 @@ export class AnthropicModel implements ModelPort {
         // 2026-10-03 修（审计 D1）：裸 `Error` 无 status/retryable 字段，429/5xx 永不重试。
         throw await ModelHttpErrors.from(response, `Anthropic 请求失败`, request);
       }
-      const payload = await ModelResponseShape.read(response, 'Anthropic');
+      const payload = await ModelResponseShape.read(response, 'Anthropic', {
+        timedOutOf: () => guard?.timedOut === true,
+      });
       ModelResponseShape.requireArrayField(payload.body, 'content', 'Anthropic', payload.text);
       return this.parseOutput(payload.body as AnthropicResponse, request.responseFormat);
     } catch (error) {
@@ -147,7 +149,8 @@ export class AnthropicModel implements ModelPort {
       // 失败路径同样入账：message_start 已给 input/cache 用量，丢弃会让成本账本偏低。
       const usage = AnthropicUsage.toModelUsage(usageState, this.promptCache.readAnthropic(usageState));
       const wrapped = this.guard.wrap(error, guard, `Anthropic 模型流式请求`);
-      throw wrapped instanceof ModelCallError ? ModelCallError.withUsage(wrapped, usage) : wrapped;
+      // R4/p21-2：取消同样保留已发生用量（旧实现把裸 AbortError 直接上抛，用量整条丢失）。
+      throw CancelledModelCallError.attach(wrapped, request.signal, usage);
     }
     const usage = AnthropicUsage.toModelUsage(
       usageState,

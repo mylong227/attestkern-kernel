@@ -1,7 +1,9 @@
 import type { SessionEvent } from '../event/sessionEvent.ts';
 import type { RunManifest } from '../runManifest.ts';
 import type { TodoSnapshotEntry } from './todoSnapshotEntry.ts';
+import type { PendingRequest } from '../agent/pendingRequest.ts';
 import type { CalibrationUnitsEvidence } from '../../receipts/calibrationUnits/calibrationUnitsEvidence.ts';
+import type { ToolResultMachineFields } from '../../tool/tool/toolResultMachineFields.ts';
 import type {
   ImageContent,
   FileAttachment,
@@ -36,13 +38,29 @@ export interface EventFactoryPort {
     name: string,
     args: Record<string, unknown>,
   ): SessionEvent;
-  /** 工具结果事件。 */
+  /**
+   * 工具结果事件。
+   *
+   * R4/p03-2：`machine` 携带工具结果的**机读字段**（`exitCode`/`errorCode`），必须原样写进
+   * payload——面板/metrics/审计只读事件流，落不到事件里等于不存在。缺省（旧调用点）不写
+   * 任何机读键，行为与旧版逐字一致。
+   * @param sessionId 事件归属会话。
+   * @param callId 对应 tool_call 的调用 id（配对键）。
+   * @param ok 工具是否执行成功。
+   * @param output 成功输出（可选）。
+   * @param error 失败文本（可选）。
+   * @param files 工具产出的附件（可选，非空才写）。
+   * @param machine 机读字段（可选；`exitCode` 仅「命令执行完成」时给）。
+   * @returns 结构完整的 `tool_result` 事件。
+   */
   toolResult(
     sessionId: string,
     callId: string,
     ok: boolean,
     output?: string,
     error?: string,
+    files?: readonly FileAttachment[],
+    machine?: ToolResultMachineFields,
   ): SessionEvent;
   /** 系统事件。 */
   system(sessionId: string, content: string): SessionEvent;
@@ -61,20 +79,20 @@ export interface EventFactoryPort {
   turnDiff(sessionId: string, diff: string): SessionEvent;
   /**
    * 回合挂起事件（R1 一等 interrupt/resume）：登记全部待裁决项与原因。
-   * pendingRequests 元素形状即 `PendingRequest`（contracts/ports/runtime/agent.ts）；
-   * 端口内联形状以免 contracts 内部互相引用扩散到实现层。
+   *
+   * R4/p01-2：`pendingRequests` 的元素类型**直接引用** {@link PendingRequest}
+   * （`contracts/ports/runtime/agent/pendingRequest.ts`）——单一真源。旧实现端口内联了一份
+   * 7 字段形状，恰好漏掉 `continuation`（协议续跑现场）：跨进程恢复只能靠实现「顺手透传」
+   * 存活，任何按端口类型重写挂起项的调用点都会静默丢掉恢复现场（`mcpMrtrResumeBridge` /
+   * `mcpTaskDriver` 随即拿不到 requestState/taskId，恢复退化成从头重跑）。
+   * @param sessionId 事件归属会话。
+   * @param pendingRequests 全部挂起项（含续跑现场与防伪造令牌）。
+   * @param reason 挂起原因（机读枚举串，如 `approval-suspended`）。
+   * @returns 结构完整的 `turn_interrupted` 事件。
    */
   turnInterrupted(
     sessionId: string,
-    pendingRequests: readonly {
-      requestId: string;
-      kind: string;
-      toolName: string;
-      target: string;
-      payloadDigest: string;
-      createdAtMs: number;
-      resumeToken: string;
-    }[],
+    pendingRequests: readonly PendingRequest[],
     reason: string,
   ): SessionEvent;
   /** 回合恢复事件（R1）：宿主 resume 命令的审计锚。 */

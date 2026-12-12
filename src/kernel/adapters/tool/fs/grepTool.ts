@@ -9,6 +9,7 @@ import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { GlobMatcher } from '../../../util/globMatcher.ts';
 import { ReDoSScreen } from '../../../util/reDoSScreen.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { TextBom } from '../../../util/textBom.ts';
 import { WorkspaceFileWalker } from '../../../util/workspaceFileWalker.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import type { OutputMode } from "./grepTool/outputMode.ts";
@@ -300,7 +301,7 @@ export class GrepTool {
         return undefined;
       }
       const buffer = await readFile(absolute);
-      return GrepTool.hasNulByte(buffer) ? undefined : buffer.toString('utf8');
+      return GrepTool.hasNulByte(buffer) ? undefined : TextBom.strip(buffer.toString('utf8'));
       // 遍历与读取之间文件被删/无权限（竞态或平台差异），按「跳过」处理。
       /* v8 ignore next 3 */
     } catch {

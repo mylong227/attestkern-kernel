@@ -28,6 +28,8 @@ import { ToolCacheConfigValidator } from "../toolCacheConfigValidator.ts";
 import { ConfigError } from "./configError.ts";
 import { ENV_MAP, isPlainObject, KNOWN_KEYS, LEGAL_KEY_HINT_LIMIT, SANDBOX_STRENGTH } from "./configErrorValues.ts";
 import { ConfigFieldGuard } from "./configFieldGuard.ts";
+import { SkillEntryNormalizer } from "./skillEntryNormalizer.ts";
+import type { SkillManifestLoad } from "./skillManifestLoad.ts";
 
 export class ConfigValidation {
   private static fieldValidators(): ReadonlyArray<(cfg: FileConfig) => void> {
@@ -197,8 +199,22 @@ export class ConfigValidation {
       if (record.cwd !== undefined && (typeof record.cwd !== 'string' || record.cwd === '')) {
         throw new ConfigError(`mcpServers[${String(index)}].cwd 必须是非空字符串`);
       }
+      // R4/p07-4：`args` 必须是非空元素数组——字符串会被连接器 `[...server.args]` 展开成
+      // 逐字符参数（静默错参数），对象/数字则在装配期抛裸 TypeError（错误距离配置文件很远）。
+      // 与本文件对 env/cwd/headers 的标准一致：写错就 fail-closed 点名。
+      if (record.args !== undefined) {
+        if (
+          !Array.isArray(record.args) ||
+          record.args.some((arg) => typeof arg !== 'string' || arg === '')
+        ) {
+          throw new ConfigError(
+            `mcpServers[${String(index)}].args 必须是字符串数组（每项非空；对象/数字/单个字符串都会被连接器按错参数处理）`,
+          );
+        }
+      }
       // 二形态 fail-closed：stdio 给 command，远端给 http/https url；二者恰好其一。
-      const hasCommand = typeof record.command === 'string';
+      // R4/p07-4：`command: ""` 不再算「有命令」——空串 spawn 只会 ENOENT。
+      const hasCommand = typeof record.command === 'string' && record.command.trim() !== '';
       const hasUrl =
         typeof record.url === 'string' && /^https?:\/\//i.test(record.url) && record.url !== '';
       if (hasCommand === hasUrl) {
@@ -212,11 +228,14 @@ export class ConfigValidation {
           `mcpServers[${String(index)}]（${String(record.name)}）的 headers/auth 仅适用于远端 url 形态`,
         );
       }
-      // review-r20 P2-5：env/cwd 仅适用于 stdio command 形态——url 形态带这两键此前被
+      // review-r20 P2-5：env/cwd/args 仅适用于 stdio command 形态——url 形态带这些键此前被
       // 静默忽略（正是 M117 自称堵掉的「声明-校验-接线」缺口在同一形态上的残留）。
-      if (!hasCommand && (record.env !== undefined || record.cwd !== undefined)) {
+      if (
+        !hasCommand &&
+        (record.env !== undefined || record.cwd !== undefined || record.args !== undefined)
+      ) {
         throw new ConfigError(
-          `mcpServers[${String(index)}]（${String(record.name)}）的 env/cwd 仅适用于本地 command 形态——远端 url 服务器没有子进程，写了也会被静默忽略，故 fail-closed`,
+          `mcpServers[${String(index)}]（${String(record.name)}）的 env/cwd 仅适用于本地 command 形态（args 同理）——远端 url 服务器没有子进程，写了也会被静默忽略，故 fail-closed`,
         );
       }
       if (record.headers !== undefined) {
@@ -450,61 +469,30 @@ export class ConfigValidation {
   /**
    * 校验并归一化「声明式技能子集」（配置文件 `skills` 与 CLI `--skills <file.json>` 共用同一份规则）。
    *
-   * 为什么必须共用：技能会**注入系统提示**（影响模型行为），所以每条技能都要求
-   * `name` / `description` / `instructions` 三件齐全且非空；只写 name 的「空技能」会静默命中
-   * 却不注入任何内容，属最难查的配置错误。同一来源内重名直接拒绝——`SkillRegistry.register`
-   * 遇重名会抛「技能重复注册」，那是**装配期**的错，报错点离配置文件很远。
-   *
+   * 实现已拆到 `SkillEntryNormalizer`（原类到上帝类阈值）；本方法只保留对外入口。
+   * 签名包在归一化**之前**强制验签（缺可信公钥即拒绝，见 `SkillManifestGuard`）。
    * @param raw 原始值（来自 JSON：数组或 `{ skills: [...] }`）。
    * @param source 诊断用的来源标识（如 `attestkern.json` 或 `--skills <path>`）。
    * @returns 规范化后的技能子集（`tags` 缺省不写入；未声明的运行时字段一律丢弃）。
-   * @throws ConfigError 结构/字段/重名任一不合法（fail-closed，绝不半途放行）
+   * @throws ConfigError 结构/字段/重名/验签任一不合法（fail-closed）。
    */
   public static normalizeSkillEntries(raw: unknown, source: string): readonly SkillEntry[] {
-    const list =
-      raw !== null && typeof raw === 'object' && !Array.isArray(raw) && 'skills' in raw
-        ? (raw as { skills?: unknown }).skills
-        : raw;
-    if (list === undefined) {
-      return [];
-    }
-    if (!Array.isArray(list)) {
-      throw new ConfigError(
-        `${String(source)}: skills 必须是数组（每项含 name/description/instructions，可选 tags）`,
-      );
-    }
-    const out: SkillEntry[] = [];
-    const seen = new Set<string>();
-    for (let i = 0; i < list.length; i += 1) {
-      const entry = list[i];
-      const where = `${source}: skills[${i}]`;
-      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
-        throw new ConfigError(`${String(where)} 必须是对象（含 name/description/instructions）`);
-      }
-      const obj = entry as Record<string, unknown>;
-      const name = ConfigFieldGuard.requiredText(obj['name'], `${where}.name`);
-      const description = ConfigFieldGuard.requiredText(obj['description'], `${where}.description`);
-      const instructions = ConfigFieldGuard.requiredText(obj['instructions'], `${where}.instructions`);
-      const tags = ConfigFieldGuard.readTags(obj['tags'], `${where}.tags`);
-      const resources = ConfigFieldGuard.readTextArray(obj['resources'], `${where}.resources`);
-      const exclusive = obj['exclusive'];
-      if (exclusive !== undefined && typeof exclusive !== 'boolean') {
-        throw new ConfigError(`${String(where)}.exclusive 必须是布尔值`);
-      }
-      if (seen.has(name)) {
-        throw new ConfigError(`${String(source)}: 技能重名 "${String(name)}"（同一来源内不允许重复定义）`);
-      }
-      seen.add(name);
-      out.push({
-        name,
-        description,
-        instructions,
-        ...(tags !== undefined ? { tags } : {}),
-        ...(resources !== undefined ? { resources } : {}),
-        ...(exclusive !== undefined ? { exclusive } : {}),
-      });
-    }
-    return out;
+    return SkillEntryNormalizer.normalizeEntries(raw, source);
+  }
+
+  /**
+   * 校验并归一化技能包，同时**如实**给出验签状态（R4/p09-5）。
+   *
+   * 与 {@link normalizeSkillEntries} 的区别：本方法把 `verified`/`unverified` 显式交给
+   * 调用方（`--skills` 加载点据此记录/呈现），未签名时留一条可观测告警——「加载成功」
+   * 不得被默认读成「已验签」。
+   * @param raw 原始值（数组 / `{skills:[...]}` / 签名包）。
+   * @param source 诊断用的来源标识。
+   * @returns 规范化技能清单 + 验签状态。
+   * @throws ConfigError 结构/字段/重名/验签任一不合法。
+   */
+  public static normalizeSkillPackage(raw: unknown, source: string): SkillManifestLoad {
+    return SkillEntryNormalizer.normalizePackage(raw, source);
   }
 
   /**

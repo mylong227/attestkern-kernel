@@ -107,7 +107,8 @@ export class McpHttpServer {
     });
     // 2026-11-07 审计 P2：limits.json 的 http.maxConnections 此前只作用于应用 HttpServer，
     // MCP 端连接数无上限。Node 原生 maxConnections 在 accept 层生效（超出直接拒绝）。
-    this.http.maxConnections = runtimeLimits.defaults().http.maxConnections;
+    // 2026-12-12 CR4：改走 `httpMaxConnections`（配置 > env > 数据默认值），不再只读出厂值。
+    this.http.maxConnections = runtimeLimits.httpMaxConnections(config.limits);
   }
 
   /**

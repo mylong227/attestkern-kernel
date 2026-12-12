@@ -52,9 +52,10 @@ export interface AgentResult {
   readonly pendingRequests?: readonly PendingRequest[] | undefined;
   /**
    * 回合**结构化停止原因**（评测回执/运维诊断的机读读面）：`converged`（模型产出结论）/
-   * `max_steps` / `token_budget` / `cost_envelope` / `loop_guard` / `empty_stall` /
-   * `approval_suspended`。挂起/取消仍以 `interrupted` / `CancelledError` 为主信号，
-   * 本字段是冗余读面——评测侧不再解析系统文本即可归因「agent-stopped」。
+   * `max_steps` / `token_budget` / `usd_budget`（全局 USD 预算熔断）/ `cost_envelope` /
+   * `loop_guard` / `empty_stall` / `approval_suspended`。挂起/取消仍以 `interrupted` /
+   * `CancelledError` 为主信号，本字段是冗余读面——评测侧不再解析系统文本即可归因
+   * 「agent-stopped」。`token_budget` 与 `usd_budget` 刻意分开（处置方向不同）。
    * 缺省 undefined ＝ 未上报（兼容既有实现与测试）。
    */
   readonly stopReason?: string | undefined;

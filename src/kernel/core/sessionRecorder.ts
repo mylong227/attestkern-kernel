@@ -4,6 +4,8 @@ import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord.ts';
 import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
+import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
+import type { ToolResultMachineFields } from '../../contracts/ports/tool/tool/toolResultMachineFields.ts';
 import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPort.ts';
 import type {
   ImageContent,
@@ -213,20 +215,15 @@ export class SessionRecorder {
 
   /**
    * 记录回合挂起（R1 一等 interrupt/resume）：回合以挂起收尾，登记全部待裁决项。
-   * @param pendingRequests 挂起项列表（含 resumeToken）。
+   *
+   * R4/p01-2：参数即 {@link PendingRequest}（单一真源），记录器不做字段挑选——挂起项的
+   * `continuation`（协议续跑现场）必须原样进入事件载荷，跨进程恢复全靠它。
+   * @param pendingRequests 挂起项列表（含 resumeToken 与续跑现场）。
    * @param reason 挂起原因。
    * @returns 落盘并广播后的 turn_interrupted 事件。
    */
   public turnInterrupted(
-    pendingRequests: readonly {
-      requestId: string;
-      kind: string;
-      toolName: string;
-      target: string;
-      payloadDigest: string;
-      createdAtMs: number;
-      resumeToken: string;
-    }[],
+    pendingRequests: readonly PendingRequest[],
     reason: string,
   ): SessionEvent {
     return this.record(eventFactory.turnInterrupted(this.sid, pendingRequests, reason));
@@ -249,11 +246,15 @@ export class SessionRecorder {
 
   /**
    * 记录工具结果。
+   *
+   * R4/p03-2：`machine` 原样透传进事件 payload——`exitCode`/`errorCode` 是面板与 metrics
+   * 判定「命令失败 ≠ 工具故障」的唯一机读依据（人读文本不参与判定）。
    * @param callId 对应 tool_call 的调用 ID（配对键）。
    * @param ok 工具是否执行成功。
    * @param output 成功时的输出文本（可选）。
    * @param error 失败时的错误文本（可选）。
    * @param files 工具产出的文件附件（可选，P2-⑬：`view_image` 把图片交给模型）。
+   * @param machine 机读字段（可选：真实退出码 / 失败机读码）。
    * @returns 落盘并广播后的 tool_result 事件。
    */
   public toolResult(
@@ -262,8 +263,11 @@ export class SessionRecorder {
     output?: string,
     error?: string,
     files?: readonly FileAttachment[],
+    machine?: ToolResultMachineFields,
   ): SessionEvent {
-    return this.record(eventFactory.toolResult(this.sid, callId, ok, output, error, files));
+    return this.record(
+      eventFactory.toolResult(this.sid, callId, ok, output, error, files, machine),
+    );
   }
 
   /**

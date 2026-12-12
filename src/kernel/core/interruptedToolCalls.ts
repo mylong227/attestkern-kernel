@@ -77,30 +77,44 @@ export class InterruptedToolCalls {
       .map((call) => ({ callId: call.callId, name: call.name ?? '?' }));
   }
 
-  /** 从最新挂起事件恢复未消费请求及协议现场，turn_resumed 消耗对应请求。 */
+  /**
+   * 从挂起事件簿恢复未消费请求及协议现场（**合并语义**，R3-U2）。
+   *
+   * 契约（2026-12-12 变更）：`turn_interrupted` 的挂起项按 `requestId` **合并**——
+   * 同一 requestId 由后出现的条目覆盖（现场以最新为准），不同 requestId 一律保留；
+   * `turn_resumed` 消费对应 requestId 后移除。旧实现 last-write-wins（整数组替换），
+   * 同一回合分多次登记/多事件时会让**前一批挂起项静默消失**（resume 后无人认领、
+   * 对应工具调用被补录成「状态未知」）。
+   * @param events 会话事件（按时间顺序）。
+   * @returns 未消费的挂起项（按首次出现顺序；同 id 原地更新不改变位置）。
+   */
   public static suspendedRequestsOf(
     events: readonly SessionEvent[],
   ): (Pick<import('../../contracts/ports/runtime/agent/pendingRequest.ts').PendingRequest, 'requestId' | 'resumeToken' | 'payloadDigest' | 'continuation'> & { kind?: import('../../contracts/ports/runtime/agent/pendingRequestKind.ts').PendingRequestKind })[] {
     const check = Shape.objectOf({ requestId: Shape.isString, resumeToken: Shape.isString, payloadDigest: Shape.optional(Shape.isString), kind: Shape.optional(Shape.isString), continuation: Shape.optional(Shape.isObject) });
-    let latest: ReturnType<typeof InterruptedToolCalls.suspendedRequestsOf> = [];
+    const latest: ReturnType<typeof InterruptedToolCalls.suspendedRequestsOf> = [];
     for (const event of events) {
       if (event.type === 'turn_resumed') {
         const id = (event.payload as { requestId?: string }).requestId;
-        latest = latest.filter((entry) => entry.requestId !== id);
+        const index = latest.findIndex((entry) => entry.requestId === id);
+        if (index >= 0) latest.splice(index, 1);
         continue;
       }
       if (event.type !== 'turn_interrupted') continue;
       const raw = (event.payload as { pendingRequests?: unknown } | undefined)?.pendingRequests;
       if (!Shape.isArray(raw)) continue;
-      latest = raw
-        .filter(check)
-        .map((entry) => ({
-          requestId: entry['requestId'] as string,
-          kind: (entry['kind'] ?? 'approval') as import('../../contracts/ports/runtime/agent/pendingRequestKind.ts').PendingRequestKind,
-          resumeToken: entry['resumeToken'] as string,
-          payloadDigest: typeof entry['payloadDigest'] === 'string' ? entry['payloadDigest'] : '',
-          ...(entry.continuation === undefined ? {} : { continuation: entry.continuation }),
-        }));
+      for (const item of raw.filter(check)) {
+        const entry = {
+          requestId: item['requestId'] as string,
+          kind: (item['kind'] ?? 'approval') as import('../../contracts/ports/runtime/agent/pendingRequestKind.ts').PendingRequestKind,
+          resumeToken: item['resumeToken'] as string,
+          payloadDigest: typeof item['payloadDigest'] === 'string' ? item['payloadDigest'] : '',
+          ...(item.continuation === undefined ? {} : { continuation: item.continuation }),
+        };
+        const index = latest.findIndex((existing) => existing.requestId === entry.requestId);
+        if (index >= 0) latest[index] = entry;
+        else latest.push(entry);
+      }
     }
     return latest;
   }

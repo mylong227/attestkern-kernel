@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import type { Dirent } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
@@ -8,6 +7,8 @@ import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/s
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
+import { SandboxWritableRoot } from './sandboxWritableRoot.ts';
+import { StaleTempSweep } from './staleTempSweep.ts';
 
 /** 每条命令的临时 profile 目录前缀（目录唯一 ⇒ profile 路径唯一）。 */
 const PROFILE_DIR_PREFIX = 'attestkern-seatbelt-';
@@ -43,6 +44,11 @@ const STALE_SWEEP_LIMIT = 256;
  *    唯一文件消除了跨命令改写窗口；残留目录由构造期 best-effort 清扫（> 1 小时）兜底。
  */
 export class MacOsSeatbeltSandbox implements SandboxPort {
+  /** 全部仍有临时 profile 的实例（静态单例 exit 钩子统一清理，2026-12-12 CR R4/p22-5）。 */
+  private static readonly live = new Set<MacOsSeatbeltSandbox>();
+  /** 是否已注册全局退出清理（**只注册一次**；早先的实现每个实例各挂一个监听）。 */
+  private static exitHookArmed = false;
+
   /** 沙箱后端标识名（SandboxPort 注册键，用于诊断）。 */
   public readonly name = 'macos-seatbelt';
 
@@ -59,8 +65,8 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
   /** 本实例创建过的临时 profile 路径集合（退出/清理时删除）。 */
   private readonly temporaryProfiles = new Set<string>();
 
-  /** 是否已挂上进程退出清理钩子（只挂一次）。 */
-  private exitHookArmed = false;
+  /** 每次 `wrapCommand` 的临时 profile 归属（键 = cwd + 命令原文，供命令结束释放）。 */
+  private readonly artifacts = new Map<string, Set<string>>();
 
   /** 仅 macOS 平台且 sandbox-exec 可用才算可用。
    * @returns 平台为 darwin 且 `which sandbox-exec` 成功时为 true。
@@ -216,19 +222,45 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
    * 为什么不能放工作区：工作区对被沙箱进程可写 ⇒ 沙箱内进程可改写并发 spawn 正在使用的
    * 策略文件（2026-11-08 审计 P2）。为什么每个**调用**一个目录：并发命令若共享同一个
    * profile 路径，后一次写入会改变先一次已 spawn 进程读到的策略（2026-11-08 审计 §5.5）。
-   * 临时文件在进程退出或 {@link cleanup} 时删除。
+   *
+   * 2026-12-12 CR R4/p22-4：`cwd` 会写进「唯一可写子路径」，故先校验它落在构造期
+   * `workspace` 内（词法 + realpath）；子代理要按自己的根执行时必须先 `rescope(子根)`。
+   * 2026-12-12 CR R4/p22-5：临时 profile 由 `releaseWrappedCommand`（命令结束后）或
+   * `cleanup()`（实例/进程收尾）删除；退出钩子收敛为静态单例，实例可被回收。
    *
    * @param command 原始 shell 命令
-   * @param cwd 工作区根（同时作为 profile 中唯一可写子路径）
+   * @param cwd 命令工作目录（须在沙箱根内；同时作为 profile 中唯一可写子路径）
    * @returns 包装后的命令文本
    */
   public wrapCommand(command: string, cwd: string): string {
+    const writable = SandboxWritableRoot.requireInside(this.workspace, cwd);
     const directory = mkdtempSync(join(tmpdir(), PROFILE_DIR_PREFIX));
     const profilePath = join(directory, PROFILE_FILE_NAME);
-    writeFileSync(profilePath, this.profileText(cwd), { encoding: 'utf8', mode: 0o600 });
+    writeFileSync(profilePath, this.profileText(writable), { encoding: 'utf8', mode: 0o600 });
     this.temporaryProfiles.add(profilePath);
-    this.armExitCleanup();
-    return PosixShell.command(this.dryRun('/bin/sh', ['-c', command], cwd, profilePath));
+    MacOsSeatbeltSandbox.trackArtifact(this.artifacts, command, cwd, profilePath);
+    MacOsSeatbeltSandbox.live.add(this);
+    MacOsSeatbeltSandbox.armExitCleanup();
+    return PosixShell.command(this.dryRun('/bin/sh', ['-c', command], writable, profilePath));
+  }
+
+  /**
+   * 命令结束即释放本次调用的临时 profile（幂等；2026-12-12 CR R4/p22-5）。
+   * @param command 传给 `wrapCommand` 的原始命令文本。
+   * @param cwd 传给 `wrapCommand` 的工作目录。
+   * @returns 无返回值。
+   */
+  public releaseWrappedCommand(command: string, cwd: string): void {
+    const key = MacOsSeatbeltSandbox.artifactKey(command, cwd);
+    const profiles = this.artifacts.get(key);
+    this.artifacts.delete(key);
+    if (profiles === undefined) {
+      return;
+    }
+    for (const profilePath of profiles) {
+      this.temporaryProfiles.delete(profilePath);
+      MacOsSeatbeltSandbox.removeDirectoryOf(profilePath);
+    }
   }
 
   /**
@@ -237,55 +269,76 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
    */
   public cleanup(): void {
     for (const profilePath of this.temporaryProfiles) {
-      try {
-        rmSync(dirname(profilePath), { recursive: true, force: true });
-      } catch {
-        // 清理失败不改变裁决语义：profile 在 OS 临时目录且 0600，不构成策略注入面。
-      }
+      MacOsSeatbeltSandbox.removeDirectoryOf(profilePath);
     }
     this.temporaryProfiles.clear();
+    this.artifacts.clear();
+    MacOsSeatbeltSandbox.live.delete(this);
+  }
+
+  /**
+   * 释放实例持有的临时工件与退出钩子登记（与 {@link cleanup} 同义，供运行时收尾链调用）。
+   * @returns 无返回值。
+   */
+  public dispose(): void {
+    this.cleanup();
+  }
+
+  /** 删除 profile 所在临时目录（失败静默：0600 临时目录不是策略注入面）。 */
+  private static removeDirectoryOf(profilePath: string): void {
+    try {
+      rmSync(dirname(profilePath), { recursive: true, force: true });
+    } catch {
+      // 清理失败不改变裁决语义：profile 在 OS 临时目录且 0600。
+    }
+  }
+
+  /** 记录某次 wrap 的 profile 归属（键 = cwd + 命令原文）。 */
+  private static trackArtifact(
+    artifacts: Map<string, Set<string>>,
+    command: string,
+    cwd: string,
+    profilePath: string,
+  ): void {
+    const key = MacOsSeatbeltSandbox.artifactKey(command, cwd);
+    const profiles = artifacts.get(key) ?? new Set<string>();
+    profiles.add(profilePath);
+    artifacts.set(key, profiles);
+  }
+
+  /** 临时工件归属键（同一命令 + 同一 cwd 可能并发多次，故值是集合）。 */
+  private static artifactKey(command: string, cwd: string): string {
+    return `${cwd}\u0000${command}`;
   }
 
   /**
    * 构造期 best-effort 清扫：删除 tmpdir 下超过 1 小时的 `attestkern-seatbelt-*` 残留目录。
    *
-   * 为什么要清扫：`wrapCommand` 层没有 spawn/close 钩子，正常路径只能在进程退出时删除；
-   * 进程被强杀（或测试崩溃）会留下 profile 目录。清扫限制检查数量并吞掉所有错误——
-   * 它是卫生措施，不是安全边界（profile 在 OS 临时目录且 0600）。
+   * 为什么要清扫：进程被强杀（或测试崩溃）会留下 profile 目录。清扫限制检查数量并吞掉
+   * 所有错误——它是卫生措施，不是安全边界（profile 在 OS 临时目录且 0600）。
    * @returns 无返回值。
    */
   private static sweepStaleProfiles(): void {
-    const root = tmpdir();
-    let entries: readonly Dirent[];
-    try {
-      entries = readdirSync(root, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    const candidates = entries
-      .filter((entry) => entry.isDirectory() && entry.name.startsWith(PROFILE_DIR_PREFIX))
-      .slice(0, STALE_SWEEP_LIMIT);
-    const now = Date.now();
-    for (const entry of candidates) {
-      const directory = join(root, entry.name);
-      try {
-        if (now - statSync(directory).mtimeMs <= STALE_PROFILE_AGE_MS) {
-          continue;
-        }
-        rmSync(directory, { recursive: true, force: true });
-      } catch {
-        // 并发实例可能已删除/仍在使用该目录：清扫失败不影响本实例的隔离语义。
-      }
-    }
+    StaleTempSweep.sweep({
+      root: tmpdir(),
+      prefix: PROFILE_DIR_PREFIX,
+      ageMs: STALE_PROFILE_AGE_MS,
+      limit: STALE_SWEEP_LIMIT,
+      kind: 'directory',
+    });
   }
 
-  /** 挂进程退出清理钩子（每个实例只挂一次）。 */
-  private armExitCleanup(): void {
-    if (this.exitHookArmed) {
+  /** 挂进程退出清理钩子（**静态单例**；每个实例不再各挂一个）。 */
+  private static armExitCleanup(): void {
+    if (MacOsSeatbeltSandbox.exitHookArmed) {
       return;
     }
-    this.exitHookArmed = true;
-    process.once('exit', () => this.cleanup());
+    MacOsSeatbeltSandbox.exitHookArmed = true;
+    process.once('exit', () => {
+      for (const sandbox of MacOsSeatbeltSandbox.live) {
+        sandbox.cleanup();
+      }
+    });
   }
 
   /** 暴露生成的 .sb profile 文本，便于测试断言隔离意图。

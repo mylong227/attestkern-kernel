@@ -101,14 +101,35 @@ export class KernelSentinel {
       return { status: 'absent', problems: [] };
     }
     const report = telemetry.verify();
-    const detail: TelemetryHealthDetail = { chainOk: report.ok, count: report.count };
-    if (report.ok === false) {
+    const detail: TelemetryHealthDetail = {
+      chainState: report.state,
+      chainOk: report.ok,
+      legacy: report.legacy,
+      chainFieldsMissing: report.chainFieldsMissing,
+      count: report.count,
+    };
+    // R4/p01-3：**只有 `verified` 才是健康**。旧实现把 `ok: null`（旧格式，或被抹掉链字段）
+    // 直接读成绿——拥有遥测写权限的角色删掉每行 seq/prev/hash 即可让篡改降级成「不可校验」。
+    // 现在 `unverifiable` 与 `broken` 都降级，只是机读码不同（不可校验不是一个可以忽略的态）。
+    if (report.state === 'broken') {
       return {
         status: 'degraded',
         problems: [
           {
             code: 'TELEMETRY_CHAIN_BROKEN',
-            detail: `brokenAt=${String(report.brokenAt ?? '?')} reason=${String(report.reason ?? '')}`,
+            detail: `state=${report.state} brokenAt=${String(report.brokenAt ?? '?')} reason=${String(report.reason ?? '')}`,
+          },
+        ],
+        detail,
+      };
+    }
+    if (report.state === 'unverifiable') {
+      return {
+        status: 'degraded',
+        problems: [
+          {
+            code: 'TELEMETRY_CHAIN_UNVERIFIABLE',
+            detail: `state=${report.state} legacy=${String(report.legacy)} count=${String(report.count)} reason=${String(report.reason ?? '')}`,
           },
         ],
         detail,

@@ -14,4 +14,12 @@ export interface AgUiHttpServerOptions {
    * 缺省回落 `ATTESTKERN_SERVE_TOKEN` 环境变量（与主 serve 共用一把钥匙）。
    */
   readonly token?: string;
+  /**
+   * 运维限额的 `limits` 段（2026-12-12 CR4）。
+   *
+   * 宿主应把已解析配置的 `limits` 传进来：连接上限按「配置 > 环境变量 > 数据默认值」
+   * 解析（`RuntimeLimits.httpMaxConnections`），而不是只读 `defaults()` —— 后者让
+   * `ATTESTKERN_HTTP_MAX_CONNECTIONS` 与 `attestkern.json` 对内核自带端点完全无效。
+   */
+  readonly limits?: import('../../../contracts/ports/config/runtimeLimits/runtimeLimitsConfig.ts').RuntimeLimitsConfig;
 }

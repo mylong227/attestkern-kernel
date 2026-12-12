@@ -1,14 +1,11 @@
-
-/** 观测保留条数上限。 */
-const MAX_OBSERVATIONS = 80;
-
-/** 单条观测的字符上限（页面脚本可 `console.log(200MB 字符串)`，条数有界不等于内存有界）。 */
-const MAX_OBSERVATION_CHARS = 2_000;
+import { BrowserObservationLimits } from './browserObservationLimits.ts';
 
 /**
  * 有界 console / 失败网络观测（2026-10-21 从 `BrowserSession` 拆出）。
  *
  * 由 `BrowserSession` 订阅 CDP 事件写入，`CdpBrowserActions` 读取并渲染给模型。
+ * 有界口径（条数 + 单条字符）收在 `BrowserObservationLimits`——Playwright 引擎共用同一份，
+ * 两套引擎不再各写一遍常量（R5/p23-4）。
  */
 export class BrowserObservations {
   /** 本页 console 输出（有界）。 */
@@ -92,11 +89,6 @@ export class BrowserObservations {
    * @returns 无返回值。
    */
   private static pushBounded(list: string[], line: string): void {
-    const bounded =
-      line.length > MAX_OBSERVATION_CHARS
-        ? `${line.slice(0, MAX_OBSERVATION_CHARS)}${`…[单条已截断]`}`
-        : line;
-    list.push(bounded);
-    if (list.length > MAX_OBSERVATIONS) list.shift();
+    BrowserObservationLimits.pushBounded(list, line);
   }
 }

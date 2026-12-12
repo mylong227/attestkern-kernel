@@ -2,7 +2,7 @@
  * 进化内核判据（`EvolutionKernel`，L0 → L1，2026-11-08）。
  *
  * Kernel 是七环编排器，最重要的性质是**治理不变式**与**降级如实申报**。本套用例钉住：
- *  1. 缺件（信号 / 档案 / 重入 / 台账）逐项进 `degraded`；
+ *  1. 缺件（信号 / 档案 / 重入 / 台账 / 晋升出口 / 还原出口）逐项进 `degraded`；
  *  2. **无快照不晋升**：缺台账时晋升裁决被 fail-closed 改写为未晋升（理由可读）；
  *  3. 正常路径：首个晋升者前落一次快照、每个晋升者一条 append、回调先应用后记账；
  *  4. 信号/蒸馏/档案/重入计数进体检报告；内层异常返回空流（不连累主任务）；
@@ -26,6 +26,7 @@ import type {
 import type { EvolutionSignal } from '../../src/contracts/ports/runtime/evolution.ts';
 import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 import type { EvolutionSignalSourcePort } from '../../src/contracts/ports/runtime/evolution.ts';
+import { ErrorCode, AttestError } from '../../src/contracts/errors/attestError.ts';
 
 /** 造候选。 */
 const candidate = (name: string): Candidate => ({
@@ -69,6 +70,12 @@ class FakeInner implements EvolutionController {
 /** 假台账。 */
 class FailingAppendLedger implements PromotionLedgerPort {
   public snapshots = 0;
+  /** 追加失败的异常（缺省 = 普通写失败；测试可注入断链以验证归因分派）。 */
+  public readonly failure: Error;
+
+  public constructor(failure: Error = new Error('台账追加失败：链已断（fail-closed）')) {
+    this.failure = failure;
+  }
 
   public snapshotBefore(_skills: readonly Skill[]): number {
     this.snapshots += 1;
@@ -76,7 +83,7 @@ class FailingAppendLedger implements PromotionLedgerPort {
   }
 
   public append(_record: PromotionRecord): number {
-    throw new Error('台账追加失败：链已断（fail-closed）');
+    throw this.failure;
   }
 
   public rollback(seq: number): SkillRestorePlan {
@@ -107,9 +114,11 @@ class FakeLedger implements PromotionLedgerPort {
     return 100 + this.appends.length;
   }
 
-  public rollback(seq: number): SkillRestorePlan {
+  public rollback(seq: number, apply?: (plan: SkillRestorePlan) => void): SkillRestorePlan {
     this.rollbacks += 1;
-    return { seq, skills: [{ name: 'restored', description: 'r', instructions: 'r' }] };
+    const plan: SkillRestorePlan = { seq, skills: [{ name: 'restored', description: 'r', instructions: 'r' }] };
+    apply?.(plan);
+    return plan;
   }
 
   public verify(): { readonly ok: boolean; readonly count: number } {
@@ -135,7 +144,7 @@ const emptyDiscovery = (): DiscoveryEngine => ({
   budgetUsed: () => ({ generated: 0, maxCandidates: 0 }),
 });
 
-test('缺件降级申报：四个环缺什么报什么', async () => {
+test('缺件降级申报：四个环 + 两个出口缺什么报什么（R4/p10-3）', async () => {
   const kernel = new EvolutionKernel({ inner: new FakeInner() });
   await kernel.cycle();
   const report = kernel.report();
@@ -145,6 +154,8 @@ test('缺件降级申报：四个环缺什么报什么', async () => {
     'candidate-archive:missing',
     'elite-reentry:missing',
     'promotion-ledger:missing',
+    'promote-hook:missing',
+    'restore-applier:missing',
   ]);
 });
 
@@ -292,6 +303,7 @@ test('CR2 M10：onPromote 失败 ⇒ 台账回滚补偿、本批判为未晋升'
   const inner = new FakeInner();
   inner.batch = [verdict(candidate('a'), true), verdict(candidate('b'), true)];
   const ledger = new FakeLedger();
+  const restored: SkillRestorePlan[] = [];
   const kernel = new EvolutionKernel({
     inner,
     ledger,
@@ -299,11 +311,85 @@ test('CR2 M10：onPromote 失败 ⇒ 台账回滚补偿、本批判为未晋升'
     onPromote: (target) => {
       if (target.skill.name === 'b') throw new Error('registry replace failed');
     },
+    applyRestore: (plan) => restored.push(plan),
   });
   const verdicts = await kernel.cycle();
   // a 已入账并应用，b 入账后应用失败 ⇒ 用本轮快照回滚补偿，并把本批判为未晋升。
   assert.equal(ledger.appends.length, 2, '先入账后应用：两次 append 都已发生');
   assert.equal(ledger.rollbacks, 1, '应用失败必须补偿回滚');
+  assert.equal(restored.length, 1, '补偿回滚必须真正执行还原（不是只记账）');
   assert.deepEqual(verdicts.map((entry) => entry.promoted), [false, false]);
   assert.equal(kernel.report()?.promoted, 0);
+  assert.match(verdicts[1]?.reason ?? '', /evolution\.promote\.apply-failed/u, '应用失败给机读码');
+  assert.match(verdicts[1]?.reason ?? '', /已恢复快照/u);
+});
+
+test('R4/p10-2：补偿回滚失败 ⇒ 记 restore-failed 机读码，绝不宣称已恢复快照', async () => {
+  const inner = new FakeInner();
+  inner.batch = [verdict(candidate('a'), true)];
+  const ledger = new FakeLedger();
+  const kernel = new EvolutionKernel({
+    inner,
+    ledger,
+    skillsProvider: () => [],
+    onPromote: () => {
+      throw new Error('registry replace failed');
+    },
+    applyRestore: () => {
+      throw new Error('restore exploded');
+    },
+  });
+  const verdicts = await kernel.cycle();
+  assert.equal(ledger.rollbacks, 1, '补偿仍必须尝试回滚');
+  assert.equal(verdicts[0]?.promoted, false);
+  assert.match(
+    verdicts[0]?.reason ?? '',
+    /evolution\.compensation\.restore-failed/u,
+    '补偿失败必须给机读码',
+  );
+  assert.match(verdicts[0]?.reason ?? '', /账实可能不一致/u);
+  assert.doesNotMatch(verdicts[0]?.reason ?? '', /已恢复快照/u, '回滚失败时不得宣称已恢复');
+  assert.equal(kernel.report()?.promoted, 0);
+});
+
+test('R4/p10-3：未装配 applyRestore 时应用失败不得宣称已恢复（补偿不可落地）', async () => {
+  const inner = new FakeInner();
+  inner.batch = [verdict(candidate('a'), true)];
+  const ledger = new FakeLedger();
+  const kernel = new EvolutionKernel({
+    inner,
+    ledger,
+    skillsProvider: () => [],
+    onPromote: () => {
+      throw new Error('registry replace failed');
+    },
+  });
+  const verdicts = await kernel.cycle();
+  assert.equal(ledger.rollbacks, 0, '没有还原执行口 ⇒ 不写「没发生的还原」记录');
+  assert.match(verdicts[0]?.reason ?? '', /evolution\.compensation\.restore-failed/u);
+  assert.doesNotMatch(verdicts[0]?.reason ?? '', /已恢复快照/u);
+  assert.ok(kernel.report()?.degraded.includes('restore-applier:missing'));
+});
+
+test('R4/p10-5：入账失败按错误类型分派机读原因（链断 ≠ 写失败 ≠ 缺配置）', async () => {
+  const run = async (ledger: PromotionLedgerPort): Promise<string> => {
+    const inner = new FakeInner();
+    inner.batch = [verdict(candidate('a'), true)];
+    const kernel = new EvolutionKernel({
+      inner,
+      ledger,
+      skillsProvider: () => [],
+      onPromote: () => undefined,
+    });
+    const verdicts = await kernel.cycle();
+    return verdicts[0]?.reason ?? '';
+  };
+  const writeFailed = await run(new FailingAppendLedger(new Error('ENOSPC: no space left')));
+  assert.match(writeFailed, /evolution\.ledger\.write-failed/u);
+  assert.doesNotMatch(writeFailed, /台账缺失/u, '不得把写失败说成缺配置');
+  const broken = await run(
+    new FailingAppendLedger(new AttestError(ErrorCode.STORAGE_CORRUPT, '台账链已断裂')),
+  );
+  assert.match(broken, /evolution\.ledger\.broken/u);
+  assert.match(broken, /verify 取证/u);
 });

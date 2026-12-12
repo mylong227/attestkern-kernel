@@ -112,6 +112,15 @@ const answerCallback = (
   }, delayMs);
 };
 
+/** 取回调地址与 state（多步回调用例自己编排时序）。 */
+const callbackPartsOf = (authorizeUrl: string): { redirectUri: string; state: string } => {
+  const url = new URL(authorizeUrl);
+  return {
+    redirectUri: url.searchParams.get('redirect_uri') ?? '',
+    state: url.searchParams.get('state') ?? '',
+  };
+};
+
 let dir = '';
 let tokenFile = '';
 
@@ -300,7 +309,7 @@ test('CIMD 客户端：回调未登记 → 拒绝（不发起授权）', async (
   }
 });
 
-test('回调 error → 授权失败', async () => {
+test('回调 error（state 正确）→ 授权失败', async () => {
   const endpoint = await TokenEndpoint.start();
   try {
     await assert.rejects(
@@ -312,7 +321,7 @@ test('回调 error → 授权失败', async () => {
           resource: 'https://mcp.test/error',
           tokenStore: new McpAuthTokenStore(tokenFile),
           onAuthorizeUrl: (url) => {
-            answerCallback(url, () => 'error=access_denied');
+            answerCallback(url, (state) => `error=access_denied&state=${state}`);
           },
         }),
       /MCP auth 授权失败: access_denied/u,
@@ -322,23 +331,62 @@ test('回调 error → 授权失败', async () => {
   }
 });
 
-test('回调 state 不匹配 → 拒绝', async () => {
+test('state 不匹配的回调被忽略：不中止登录、不写攻击者错误；随后正确回调仍完成授权', async () => {
+  // 2026-12-12 CR5/p25-6：回环端口对同机任意进程可达。旧实现 error 分支先于 state 校验，
+  // 一条 `?error=<任意文本>` 的 GET 就能中止登录并把攻击者文本写进 CLI 错误。
+  const endpoint = await TokenEndpoint.start();
+  const store = new McpAuthTokenStore(tokenFile);
+  try {
+    const statuses: number[] = [];
+    const stored = await McpAuthFlow.run({
+      authorizeUrl: endpoint.authorizeUrl,
+      tokenUrl: endpoint.tokenUrl,
+      clientId: 'plain-client',
+      resource: 'https://mcp.test/state-first',
+      tokenStore: store,
+      onAuthorizeUrl: (url) => {
+        const { redirectUri, state } = callbackPartsOf(url);
+        setTimeout(() => {
+          void fetch(`${redirectUri}?error=attacker-controlled-text&state=forged`).then((response) => {
+            statuses.push(response.status);
+          }).catch(() => undefined);
+        }, 10);
+        setTimeout(() => {
+          void fetch(`${redirectUri}?code=good-code&state=${state}`).catch(() => undefined);
+        }, 60);
+      },
+    });
+    assert.equal(stored.accessToken, 'flow-token', '伪造 state 的 error 不得中止登录');
+    assert.deepEqual(statuses, [400], '伪造 state 的回调只得到 400，不进流程');
+  } finally {
+    await endpoint.close();
+  }
+});
+
+test('非本流程请求一律拒：其它路径 404 且不影响登录', async () => {
   const endpoint = await TokenEndpoint.start();
   try {
-    await assert.rejects(
-      () =>
-        McpAuthFlow.run({
-          authorizeUrl: endpoint.authorizeUrl,
-          tokenUrl: endpoint.tokenUrl,
-          clientId: 'plain-client',
-          resource: 'https://mcp.test/state',
-          tokenStore: new McpAuthTokenStore(tokenFile),
-          onAuthorizeUrl: (url) => {
-            answerCallback(url, () => 'code=x&state=forged');
-          },
-        }),
-      /state 不匹配/u,
-    );
+    const statuses: number[] = [];
+    const stored = await McpAuthFlow.run({
+      authorizeUrl: endpoint.authorizeUrl,
+      tokenUrl: endpoint.tokenUrl,
+      clientId: 'plain-client',
+      resource: 'https://mcp.test/foreign-path',
+      tokenStore: new McpAuthTokenStore(tokenFile),
+      onAuthorizeUrl: (url) => {
+        const { redirectUri, state } = callbackPartsOf(url);
+        setTimeout(() => {
+          void fetch(new URL('/favicon.ico', redirectUri)).then((response) => {
+            statuses.push(response.status);
+          }).catch(() => undefined);
+        }, 10);
+        setTimeout(() => {
+          void fetch(`${redirectUri}?code=ok&state=${state}`).catch(() => undefined);
+        }, 60);
+      },
+    });
+    assert.equal(stored.accessToken, 'flow-token');
+    assert.deepEqual(statuses, [404]);
   } finally {
     await endpoint.close();
   }

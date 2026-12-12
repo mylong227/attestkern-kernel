@@ -9,6 +9,9 @@ export class DenyApproval implements ApprovalPort {
    */
   public readonly name = 'deny';
 
+  /** 行为自述（2026-12-12 CR R4/p01-1）：本端口从不放行未命中请求（组合守卫据此判定）。 */
+  public readonly permitsEverything = false;
+
   /** 全部拒绝。
    * @param _request 审批请求（本实现不做任何检查，忽略）。
    * @returns 恒为 'deny'（fail-closed）。

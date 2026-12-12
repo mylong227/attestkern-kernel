@@ -2,6 +2,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { AttestHome } from '../util/attestHome.ts';
+import { log } from '../util/logger.ts';
+import { WorkspaceGuard } from '../util/workspaceGuard.ts';
 import type { InstructionReader } from "./projectInstructions/instructionReader.ts";
 
 /**
@@ -46,6 +48,30 @@ export class ProjectInstructions {
   public static isInside(root: string, target: string): boolean {
     const rel = relative(resolve(root), resolve(target));
     return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+  }
+
+  /**
+   * 目标是否**经真实路径**逃出 `root`（符号链接 / junction 重定向）。
+   *
+   * 2026-12-12 CR5 P1：只做词法遏制时，工作区里一个指向区外的 `AGENTS.md` 软链就能把
+   * 区外文件读成**最高信任级**的常驻 system 指令。这里复用 {@link WorkspaceGuard} 的
+   * realpath 判定（父目录 realpath + 目标不在区外）。
+   *
+   * 只对**词法在 root 内**的目标生效：用户级候选（`~/.attestkern`、`~/.claude`）按设计在区外。
+   * @param root 工作区根。
+   * @param target 目标绝对路径。
+   * @returns 真实路径逃逸时为 true。
+   */
+  private static escapesRealPath(root: string, target: string): boolean {
+    if (!ProjectInstructions.isInside(root, target)) {
+      return false;
+    }
+    try {
+      new WorkspaceGuard(root).resolveSafe(relative(resolve(root), resolve(target)));
+      return false;
+    } catch {
+      return true;
+    }
   }
 
   /**
@@ -120,7 +146,16 @@ export class ProjectInstructions {
         continue;
       }
       const target = resolve(dirname(sourcePath), raw);
-      if (!ProjectInstructions.isInside(workspaceRoot, target)) {
+      if (
+        !ProjectInstructions.isInside(workspaceRoot, target) ||
+        ProjectInstructions.escapesRealPath(workspaceRoot, target)
+      ) {
+        // 结构化告警：越界 import 可能是「引用写错」，也可能是仓库里的软链在向区外借内容。
+        log.warn('context.project_instructions.escaped', {
+          kind: 'import',
+          target: raw,
+          workspaceRoot,
+        });
         out.push(`<!-- 已忽略越界引用: ${String(raw)} -->`);
         continue;
       }
@@ -144,9 +179,18 @@ export class ProjectInstructions {
    * 读取单个候选文件；不存在或不可读返回 null（fail-closed）。
    * @param {string} path - path
    * @param {InstructionReader} read - read
+   * @param {string | undefined} workspaceRoot - 工作区根（给出时对**区内**候选做 realpath 遏制）
    * @returns {Promise<string | null>} - result
    */
-  public static async tryRead(path: string, read: InstructionReader): Promise<string | null> {
+  public static async tryRead(
+    path: string,
+    read: InstructionReader,
+    workspaceRoot?: string,
+  ): Promise<string | null> {
+    if (workspaceRoot !== undefined && ProjectInstructions.escapesRealPath(workspaceRoot, path)) {
+      log.warn('context.project_instructions.escaped', { kind: 'read', path, workspaceRoot });
+      return null;
+    }
     try {
       return await read(path);
     } catch {
@@ -186,7 +230,11 @@ export class ProjectInstructions {
     read: InstructionReader,
   ): Promise<boolean> {
     return (
-      (await ProjectInstructions.tryRead(join(workspaceRoot, AGENTS_OVERRIDE_NAME), read)) !== null
+      (await ProjectInstructions.tryRead(
+        join(workspaceRoot, AGENTS_OVERRIDE_NAME),
+        read,
+        workspaceRoot,
+      )) !== null
     );
   }
 
@@ -322,7 +370,7 @@ export class ProjectInstructions {
    * @returns 段落文本；文件不存在/为空时为 null。
    */
   private static async renderChunk(path: string, ctx: MergeContext): Promise<string | null> {
-    const body = await ProjectInstructions.tryRead(path, ctx.read);
+    const body = await ProjectInstructions.tryRead(path, ctx.read, ctx.workspaceRoot);
     if (body === null || body.trim() === '') {
       return null;
     }
@@ -347,7 +395,7 @@ export class ProjectInstructions {
     ctx: MergeContext,
   ): Promise<MergeOutcome> {
     const path = join(ctx.workspaceRoot, 'llms.txt');
-    const body = await ProjectInstructions.tryRead(path, ctx.read);
+    const body = await ProjectInstructions.tryRead(path, ctx.read, ctx.workspaceRoot);
     if (body === null || body.trim() === '') {
       return outcome;
     }

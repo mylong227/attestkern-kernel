@@ -1,6 +1,13 @@
 import { Shape } from '../shapeGuard/shape.ts';
 
-export const linesShape = Shape.arrayOf(Shape.isString);
+/**
+ * 多行文案行的形状：**非空数组**且每行是字符串。
+ *
+ * 2026-12-12 CR4：`Shape.arrayOf(Shape.isString)` 放过 `[]`——整段常驻提示被静默清空，
+ * 而文案目录承诺失败即抛（`textCatalog.ts`）。空数组现在当场拒绝；数组内的空串是**合法的
+ * 段落分隔行**（`join('\n')` 后即空行），不在此收口。
+ */
+export const linesShape = Shape.nonEmptyArrayOf(Shape.isString);
 export const harnessTextsShape = Shape.objectOf({
   prompts: Shape.objectOf({
     codingAgent: linesShape,

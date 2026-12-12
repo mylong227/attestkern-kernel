@@ -6,6 +6,8 @@ import { ErrorMessage } from '../../util/errorMessage.ts';
 import { ImageProbe } from '../../util/imageProbe.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { BrowserNavigationGuard } from './browserNavigationGuard.ts';
+import { BrowserAbort } from './browserAbort.ts';
+import { BrowserObservationLimits } from './browserObservationLimits.ts';
 import {
 BrowserRequestGuard,
 type PlaywrightRouteCapablePage,
@@ -24,8 +26,6 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
 const DEFAULT_TIMEOUT_MS = runtimeLimits.defaults().browser.actionTimeoutMs;
 /** 默认页面加载超时（毫秒；`browser.loadTimeoutMs`）。 */
 const DEFAULT_LOAD_TIMEOUT_MS = runtimeLimits.defaults().browser.loadTimeoutMs;
-/** console/network 观测保留条数上限。 */
-const MAX_OBSERVATIONS = 100;
 export type { PlaywrightBrowserSessionOptions } from "./playwrightBrowserSession/playwrightBrowserSessionOptions.ts";
 
 /**
@@ -69,6 +69,8 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
    * @returns 动作结果（可恢复失败为 ok:false + 可读原因）。
    */
   public async act(request: BrowserActionRequest): Promise<BrowserActionResult> {
+    // R4/p20-6：已取消的会话不再启动动作（排队/前一个动作之后按 Stop 的场景）。
+    request.signal?.throwIfAborted();
     // 启动失败必须向上抛：BrowserActTool 据此回退 CDP；动作级失败仍在下面转成 ok:false。
     const page = await this.ensurePage();
     try {
@@ -86,7 +88,13 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
         case 'wait_for':
           return await this.waitFor(page, request);
         case 'aria_snapshot':
-          return { ok: true, output: await page.locator('body').ariaSnapshot() };
+          // R5/p23-4：页面可控文本不得无界常驻（与 CDP 侧同口径截断）。
+          return {
+            ok: true,
+            output: BrowserObservationLimits.clampSnapshot(
+              await page.locator('body').ariaSnapshot(),
+            ),
+          };
         case 'console':
           return { ok: true, output: this.consoleLines.join('\n') || `（无 console 输出）` };
         case 'network':
@@ -95,6 +103,8 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
           return { ok: false, output: `不支持的浏览器动作：${String(request.kind)}` };
       }
     } catch (error) {
+      // 取消不是动作失败：原样上抛，由上层取消分类收尾（R4/p20-6）。
+      BrowserAbort.rethrowIfCancellation(error);
       return { ok: false, output: ErrorMessage.of(error) };
     }
   }
@@ -164,7 +174,11 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     this.browser = (await chromium.launch({
       executablePath,
       headless: this.options.headless ?? true,
-      args: ['--no-sandbox', '--disable-dev-shm-usage'],
+      // 缺省启用 Chromium 沙箱；仅显式 chromiumSandbox:false 才降级（见选项注释）。
+      args: [
+        '--disable-dev-shm-usage',
+        ...((this.options.chromiumSandbox ?? true) ? [] : ['--no-sandbox']),
+      ],
     })) as PlaywrightBrowser;
     // 2026-11-12 审计 P2（M52）：newContext/newPage 失败必须关掉已启动的 browser——
     // 否则每次失败泄漏一个孤儿 Chromium，下一次 ensurePage 再起第二个。
@@ -210,14 +224,13 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
   }
 
   /**
-   * 保留有界观测。
+   * 保留有界观测（条数 + 单条字符；口径见 `BrowserObservationLimits`，R5/p23-4）。
    * @param lines 目标数组。
    * @param line 新行。
    * @returns 无返回值。
    */
   private push(lines: string[], line: string): void {
-    lines.push(line);
-    if (lines.length > MAX_OBSERVATIONS) lines.shift();
+    BrowserObservationLimits.pushBounded(lines, line);
   }
 
   /**
@@ -237,6 +250,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     const response = await page.goto(url, {
       waitUntil: 'domcontentloaded',
       timeout: request.timeoutMs ?? this.options.actionTimeoutMs ?? DEFAULT_TIMEOUT_MS,
+      ...(request.signal !== undefined ? { signal: request.signal } : {}),
     });
     const status = response === null ? 'no-response' : String(response.status());
     return { ok: true, output: `${page.url()} | ${await page.title()} | HTTP ${status}` };
@@ -260,6 +274,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
       .first()
       .click({
         timeout: request.timeoutMs ?? this.options.actionTimeoutMs ?? DEFAULT_TIMEOUT_MS,
+        ...(request.signal !== undefined ? { signal: request.signal } : {}),
       });
     return { ok: true, output: `clicked ${request.selector}` };
   }
@@ -282,6 +297,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
       .first()
       .fill(request.text ?? '', {
         timeout: request.timeoutMs ?? this.options.actionTimeoutMs ?? DEFAULT_TIMEOUT_MS,
+        ...(request.signal !== undefined ? { signal: request.signal } : {}),
       });
     return { ok: true, output: `typed ${String((request.text ?? '').length)} chars` };
   }
@@ -329,11 +345,25 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
   ): Promise<BrowserActionResult> {
     const timeout = request.timeoutMs ?? 5_000;
     if (request.selector !== undefined && request.selector !== '') {
-      await page.locator(request.selector).first().waitFor({ state: 'visible', timeout });
+      await page
+        .locator(request.selector)
+        .first()
+        .waitFor({
+          state: 'visible',
+          timeout,
+          ...(request.signal !== undefined ? { signal: request.signal } : {}),
+        });
       return { ok: true, output: `visible ${request.selector}` };
     }
     if (request.text !== undefined && request.text !== '') {
-      await page.getByText(request.text).first().waitFor({ state: 'visible', timeout });
+      await page
+        .getByText(request.text)
+        .first()
+        .waitFor({
+          state: 'visible',
+          timeout,
+          ...(request.signal !== undefined ? { signal: request.signal } : {}),
+        });
       return { ok: true, output: `visible text ${request.text}` };
     }
     return { ok: false, output: `wait_for 需要 selector 或 text` };

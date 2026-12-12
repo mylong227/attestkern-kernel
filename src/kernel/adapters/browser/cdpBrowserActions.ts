@@ -11,6 +11,8 @@
 import type { BrowserActionRequest } from '../../../contracts/ports/tool/browserAction/browserActionRequest.ts';
 import type { BrowserActionResult } from '../../../contracts/ports/tool/browserAction/browserActionResult.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
+import { BrowserAbort } from './browserAbort.ts';
+import { BrowserObservationLimits } from './browserObservationLimits.ts';
 
 import type { CdpBrowserActionsOptions } from "./cdpBrowserActions/cdpBrowserActionsOptions.ts";
 export type { CdpBrowserActionsOptions } from "./cdpBrowserActions/cdpBrowserActionsOptions.ts";
@@ -29,6 +31,8 @@ export class CdpBrowserActions {
    */
   public async act(request: BrowserActionRequest): Promise<BrowserActionResult> {
     try {
+      // R4/p20-6：已取消就不再派发动作（排队等锁期间按 Stop 的场景）。
+      request.signal?.throwIfAborted();
       switch (request.kind) {
         case 'goto':
           return await this.actGoto(request);
@@ -52,6 +56,8 @@ export class CdpBrowserActions {
           return { ok: false, output: `不支持的浏览器动作：${String(request.kind)}` };
       }
     } catch (error) {
+      // 取消不是动作失败：原样上抛（R4/p20-6），否则 Stop 会被渲染成「工具失败」。
+      BrowserAbort.rethrowIfCancellation(error);
       return {
         ok: false,
         output: ErrorMessage.of(error),
@@ -67,7 +73,13 @@ export class CdpBrowserActions {
   private async actGoto(request: BrowserActionRequest): Promise<BrowserActionResult> {
     const url = request.url?.trim() ?? '';
     if (url === '') return { ok: false, output: `goto 需要非空 url` };
-    const finalUrl = await this.options.navigate(url, 0);
+    // R5/p23-5：Page 域没 enable 时 `Page.loadEventFired` 永不派发 ⇒ `navigateTo` 里的事件等待
+    // 形同虚设，每次 goto 白等整个 loadTimeoutMs（30s）才继续。截图路径早已 enable；
+    // 动作路径此前漏了。失败不阻断导航（老浏览器/裁剪版），只是退回超时兜底。
+    await this.options.client
+      .send('Page.enable', {}, this.options.session)
+      .catch(() => undefined);
+    const finalUrl = await this.options.navigate(url, 0, request.signal);
     return { ok: true, output: `已打开 ${String(finalUrl)}` };
   }
 
@@ -173,6 +185,8 @@ export class CdpBrowserActions {
     const timeoutMs = Math.min(Math.max(Math.floor(request.timeoutMs ?? 5_000), 100), 30_000);
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
+      // R4/p20-6：等待循环必须响应取消（否则 wait_for 期间按 Stop 仍要空转到超时）。
+      request.signal?.throwIfAborted();
       const expression =
         selector !== ''
           ? `document.querySelector(${JSON.stringify(selector)}) ? 'FOUND' : 'NO'`
@@ -208,10 +222,16 @@ export class CdpBrowserActions {
       const role = typeof node.role?.value === 'string' ? node.role.value : '';
       const name = typeof node.name?.value === 'string' ? node.name.value : '';
       if (role === '' && name === '') continue;
-      lines.push(name === '' ? role : `${role}: ${name}`);
+      // R5/p23-4：单条按观测口径截断（页面可控 name 可长达数 MB），整体再按快照上限截断。
+      lines.push(BrowserObservationLimits.clampEntry(name === '' ? role : `${role}: ${name}`));
       if (lines.length >= 200) break;
     }
-    return { ok: true, output: lines.join('\n') || `（无可访问性节点）` };
+    return {
+      ok: true,
+      output: BrowserObservationLimits.clampSnapshot(
+        lines.join('\n') || `（无可访问性节点）`,
+      ),
+    };
   }
 
   /**

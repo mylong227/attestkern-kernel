@@ -3,6 +3,8 @@ import type { ToolResultSpillerPort } from '../../../contracts/ports/context/too
 import type { FileAttachment } from '../../../contracts/ports/model/model.ts';
 import type { SupervisorPort } from '../../../contracts/ports/runtime/supervisor/supervisorPort.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
+import { TOOL_ERROR_CODE } from '../../../contracts/ports/tool/tool/toolResult.ts';
+import type { ToolErrorCode } from '../../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
 import type { ToolResultBudgetMeter } from '../../observability/toolResultBudgetMeter.ts';
 import {
 EnforcementModeResolver,
@@ -35,6 +37,14 @@ import type { PreparedToolResult } from "./toolResultPipeline/preparedToolResult
  * 6. **监督上报**——成功/真实失败上报；策略拒绝与命令非零退出不算工具健康失败。
  */
 export class ToolResultPipeline {
+  /**
+   * 执行期沙箱拒绝的机读码（R4/p03-3 生产者登记：值表常量而非字面量）。
+   *
+   * metrics 据此把「沙箱拒绝」排除在工具健康失败之外（`isPolicyDenial` 只认机读码或
+   * 门禁文案，不认任意英文词）。
+   */
+  public static readonly SANDBOX_DENIAL_CODE: ToolErrorCode = TOOL_ERROR_CODE.sandboxDenial;
+
   /** 外溢器（可选）。 */
   private readonly spiller: ToolResultSpillerPort | undefined;
   /** 附件外置端口（可选）。 */
@@ -275,7 +285,7 @@ export class ToolResultPipeline {
       return {
         ...result,
         error: HarnessTexts.runtime('sandboxDenialPrefix', { error: result.error }),
-        errorCode: 'sandbox-denial',
+        errorCode: ToolResultPipeline.SANDBOX_DENIAL_CODE,
       };
     }
     return result;

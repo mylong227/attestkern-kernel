@@ -12,6 +12,7 @@ import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { TextDiffSummary } from '../../../util/textDiffSummary.ts';
 import { TextThreeWayMerge } from '../../../util/textThreeWayMerge.ts';
 import { TextMergeConflictMessage } from '../../../util/textMergeConflictMessage.ts';
+import { TextBom } from '../../../util/textBom.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
@@ -284,7 +285,7 @@ export class WriteFileTool {
   private async readIfExists(file: string): Promise<string | undefined> {
     try {
       await FileReadLimit.assertWithin(file);
-      return await readFile(file, 'utf8');
+      return TextBom.strip(await readFile(file, 'utf8'));
     } catch (error) {
       const code = WorkspaceFileCoordinator.codeOf(error);
       if (code === 'ENOENT' || code === 'ENOTDIR') return undefined;

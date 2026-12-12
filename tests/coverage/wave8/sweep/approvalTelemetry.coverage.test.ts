@@ -93,7 +93,7 @@ test('GuardianApproval：LLM 输出无文本时 fail-closed 判 deny', async () 
   const approval = new GuardianApproval({
     model: new TextModel(undefined) as unknown as ModelPort,
     preDenyPatterns: [],
-    preAllowPatterns: [],
+    preAllowRules: [],
   });
   assert.equal(await approval.decide(requestOf()), 'deny');
 });
@@ -109,7 +109,8 @@ test('GuardianApproval：预检 allow 命中不再调用模型', async () => {
   const approval = new GuardianApproval({
     model: model as unknown as ModelPort,
     preDenyPatterns: [],
-    preAllowPatterns: [/^ls$/u],
+    // R5/p22-6：按工具绑定 + 显式锚定（`requestOf()` 缺省工具是 shell）。
+    preAllowRules: [{ toolName: 'shell', pattern: /^ls$/u }],
   });
   assert.equal(await approval.decide(requestOf()), 'allow');
   assert.equal(generated, 0);

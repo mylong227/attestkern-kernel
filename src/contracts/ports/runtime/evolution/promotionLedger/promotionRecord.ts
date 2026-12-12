@@ -12,6 +12,9 @@ export interface PromotionRecord {
    *
    * 加这个字段而**不改链的规范化形状**：动作本就参与哈希（`canonicalOf` 的 `action`），
    * 故新动作不需要新字段，既有链的哈希空间**逐字节不变**（老文件仍可验签）。
+   *
+   * `pack-uninstall` = 资产包入账失败后的**补偿动作**（与 `pack-install` 成对）：
+   * 只撤「册」不撤「账」会让链上留下永不消失的幽灵安装记录（账实不符）。
    */
-  readonly action?: 'promote' | 'governance' | 'pack-install' | undefined;
+  readonly action?: 'promote' | 'governance' | 'pack-install' | 'pack-uninstall' | undefined;
 }

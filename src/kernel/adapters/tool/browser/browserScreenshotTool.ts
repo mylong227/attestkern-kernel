@@ -168,7 +168,7 @@ export class BrowserScreenshotTool {
     this.factory =
       options.factory ??
       ((): ScreenshotSession =>
-        BrowserScreenshotTool.defaultSession(options.limits, options.ssrf));
+        BrowserScreenshotTool.defaultSession(options.limits, options.ssrf, options.chromiumSandbox));
     this.cdpFactory =
       options.cdpSessionFactory ??
       ((): ScreenshotSession => BrowserScreenshotTool.cdpSession(options.limits, options.ssrf));
@@ -209,7 +209,7 @@ export class BrowserScreenshotTool {
    * @param ssrf SSRF 策略（导航守卫注入点，2026-11-07 审计 P0）。
    * @returns 截图会话。
    */
-  private static defaultSession(limits?: BrowserLimits, ssrf?: SsrfOptions): ScreenshotSession {
+  private static defaultSession(limits?: BrowserLimits, ssrf?: SsrfOptions, chromiumSandbox?: boolean): ScreenshotSession {
     if (KernelEnv.raw(ENV.browserEngine) === 'cdp') {
       return new BrowserSession({
         ...(limits?.commandTimeoutMs !== undefined ? { timeoutMs: limits.commandTimeoutMs } : {}),
@@ -224,6 +224,7 @@ export class BrowserScreenshotTool {
       ...(limits?.actionTimeoutMs !== undefined ? { actionTimeoutMs: limits.actionTimeoutMs } : {}),
       ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
       ...(ssrf !== undefined ? { ssrf } : {}),
+      ...(chromiumSandbox !== undefined ? { chromiumSandbox } : {}),
     });
   }
 

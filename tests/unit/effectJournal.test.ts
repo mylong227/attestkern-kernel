@@ -2,12 +2,13 @@
  * 效果日志：intent/result 追加、跨重启对账、幂等/不可幂等分类与坏行 fail-closed。
  */
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { EffectJournal, EffectJournalError } from '../../src/kernel/core/effectJournal.ts';
+import { StepEffectRecorder } from '../../src/kernel/core/loop/stepEffectRecorder.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'attestkern-effect-'));
@@ -138,4 +139,77 @@ test('大日志流式重放：不因体积拒绝 resume，内存只保留未完�
     reloaded.entries().length <= EffectJournal.MAX_COMPLETED_ENTRIES * 2 + 1,
     `内存条目必须有界（实际 ${String(reloaded.entries().length)}）`,
   );
+});
+
+test('R4/p13-1：超大 detail 在写侧截断 ⇒ 会话可 resume（不再永久失败）', async () => {
+  const root = await workspace();
+  const path = EffectJournal.pathFor(root, 'sess-huge-detail');
+  const journal = EffectJournal.open(path);
+  journal.recordIntent({
+    effectId: 'e-huge',
+    sessionId: 'sess-huge-detail',
+    toolCallId: 'call-huge',
+    toolName: 'shell',
+    effectClass: 'at_most_once',
+    at: '2026-11-09T00:00:00.000Z',
+  });
+  // 1.5 M 字符的失败文本：旧实现整段落盘 ⇒ result 行 >1 MiB ⇒ 下次 open 永久抛错。
+  journal.recordResult('e-huge', false, 'e'.repeat(1_500_000));
+  const raw = await readFile(path, 'utf8');
+  for (const line of raw.split('\n').filter((entry) => entry !== '')) {
+    assert.ok(
+      Buffer.byteLength(line, 'utf8') < EffectJournal.MAX_LINE_BYTES,
+      `单行必须低于读侧上限（实际 ${String(Buffer.byteLength(line, 'utf8'))} 字节）`,
+    );
+  }
+  const reloaded = EffectJournal.open(path);
+  assert.equal(reloaded.reconcile('call-huge').state, 'completed', '重开必须成功（resume 可达）');
+  const result = reloaded
+    .entries()
+    .find((entry) => entry.kind === 'result' && entry.effectId === 'e-huge');
+  assert.ok(result !== undefined && result.kind === 'result');
+  assert.ok(
+    (result.detail ?? '').length <= EffectJournal.MAX_DETAIL_CHARS + 64,
+    'detail 必须有界（含截断标注）',
+  );
+  assert.match(result.detail ?? '', /effect-journal:truncated/u, '截断必须显式标注，不静默丢上下文');
+});
+
+test('R4/p13-1：重放容忍重复条目（去重键有界导致的二次写入不再砖死会话）', async () => {
+  const root = await workspace();
+  const path = EffectJournal.pathFor(root, 'sess-dup');
+  await mkdir(join(root, '.attestkern', 'effects'), { recursive: true });
+  const intent = {
+    kind: 'intent',
+    effectId: 'e-dup',
+    sessionId: 'sess-dup',
+    toolCallId: 'call-dup',
+    toolName: 'shell',
+    effectClass: 'at_most_once',
+    at: '2026-11-09T00:00:00.000Z',
+  };
+  const result = { kind: 'result', effectId: 'e-dup', ok: true, at: '2026-11-09T00:00:01.000Z' };
+  await writeFile(
+    path,
+    [JSON.stringify(intent), JSON.stringify(result), JSON.stringify(result)].join('\n') + '\n',
+    'utf8',
+  );
+  const reloaded = EffectJournal.open(path);
+  assert.equal(reloaded.reconcile('call-dup').state, 'completed');
+  assert.equal(reloaded.entries().length, 2, '重复行跳过而不是判死');
+  // 写 API 的防双写语义不变：同 process 内重复 result 仍抛错。
+  assert.throws(() => reloaded.recordResult('e-dup', true), EffectJournalError);
+});
+
+test('R4/p13-2：edit 走 FILE_WRITE_TOOL_NAMES ⇒ idempotent 且 intent 带幂等键', async () => {
+  const root = await workspace();
+  const journal = EffectJournal.open(EffectJournal.pathFor(root, 'sess-edit'));
+  assert.equal(EffectJournal.effectClassOf(call('edit', { path: 'a.ts' })), 'idempotent');
+  const recorder = new StepEffectRecorder(journal);
+  const effectId = recorder.begin(call('edit', { path: 'a.ts' }), 'sess-edit');
+  assert.ok(effectId !== undefined);
+  const intent = journal.entries().find((entry) => entry.kind === 'intent' && entry.effectId === effectId);
+  assert.ok(intent !== undefined && intent.kind === 'intent');
+  assert.equal(typeof intent.idempotencyKey, 'string', 'edit 必须带幂等键（旧实现无，崩溃后只能 unknown）');
+  assert.equal(journal.reconcile('call-edit').state, 'retry_safe');
 });

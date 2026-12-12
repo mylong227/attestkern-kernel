@@ -335,15 +335,17 @@ test('turn-runner-empty-stall：连续空响应达 3 次止损，finalize 兜底
 });
 
 test('turn-runner-budget：BudgetExceeded/TokenBudgetExceeded 转结构化止损，不硬崩', async () => {
-  for (const error of [
-    new BudgetExceededError('over', { limitUsd: 1, spentUsd: 2, model: 'm' }),
-    new TokenBudgetExceededError(10, 20),
-  ]) {
+  // R3-U1：USD 预算熔断与 token 预算必须分开归因（旧实现一律记 token_budget）。
+  for (const [error, expectedStop] of [
+    [new BudgetExceededError('over', { limitUsd: 1, spentUsd: 2, model: 'm' }), 'usd_budget'],
+    [new TokenBudgetExceededError(10, 20), 'token_budget'],
+  ] as const) {
     const log = new AppendOnlyEventLog();
     const recorder = recorderOf(log);
     const { runner } = stepRunnerOf({ throwError: () => error, finalizeText: 'fallback' });
     const outcome = await runnerOf(runner, recorder, { maxSteps: 0 }).run(contextOf());
     assert.equal(outcome.truncated, true);
+    assert.equal(outcome.stopReason, expectedStop, `停止原因必须如实归因：${expectedStop}`);
     assert.ok(log.byType('system').length > 0);
   }
 });

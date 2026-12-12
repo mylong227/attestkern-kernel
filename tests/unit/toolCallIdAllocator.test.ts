@@ -22,6 +22,18 @@ test('ToolCallIdAllocator：实例级单调递增、跨调用唯一、前缀可�
   assert.ok(seq(a) < seq(b) && seq(b) < seq(c));
 });
 
+test('R4/p21-1：两个分配器（两实例 / 两个 runtime）产出的 id 域不相交', () => {
+  const first = new ToolCallIdAllocator();
+  const second = new ToolCallIdAllocator();
+  const left = new Set(Array.from({ length: 5 }, () => first.alloc('llamacpp-tool')));
+  for (let index = 0; index < 5; index += 1) {
+    const id = second.alloc('llamacpp-tool');
+    assert.equal(left.has(id), false, `两个实例的合成 id 不得相撞：${id}`);
+    // 字符集合法（字母数字与 -）：授权台账 key / HTTP 头 / URL 都能承载。
+    assert.match(id, /^[A-Za-z0-9_-]+$/u);
+  }
+});
+
 test('Gemini wire 显式要求 allocator（静态签名接线面）', () => {
   const call = GeminiWire.toolCallOf({ name: 'read_file' }, new ToolCallIdAllocator());
   assert.ok(call !== undefined);

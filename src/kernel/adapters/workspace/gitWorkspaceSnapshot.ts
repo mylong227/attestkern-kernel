@@ -1,8 +1,11 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { KernelEnv } from '../../config/kernelEnv.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
+import { log } from '../../util/logger.ts';
+import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
 import type { FileSnapshot } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
 import type { FileSnapshotEntry } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshotEntry.ts';
 import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
@@ -69,6 +72,7 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
         maxTotalBytes: this.maxTotalBytes,
         usedBytes: 0,
       },
+      guard: new WorkspaceGuard(root),
     };
     const entries = await this.parsePorcelain(porcelain, context);
     return { root: resolve(root), entries };
@@ -123,6 +127,13 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
 
   /**
    * 为一个路径生成快照条目：优先读快照时刻磁盘内容。
+   *
+   * 2026-12-12 CR5 P2（R5-p24-6）：旧实现 `resolve + stat + readFile` 全跟随链接——
+   * 工作区里一个指向区外的 symlink/junction 会把**区外内容**读进快照（数据外泄），
+   * 回滚时又把链接实体化成普通文件（改坏现场、甚至写到区外）。现在：
+   *  1. `WorkspaceGuard` 先做真实路径遏制（父目录 realpath + 目标不在区外）；
+   *  2. `lstat` 判定链接本身：符号链接/junction **明确拒绝**并告警（`skipped`，回滚保留现场）。
+   * 链接既不按链接记录（`FileSnapshotEntry` 无链接编码位），也不允许被当成普通文件实体化。
    * @param context 捕获上下文。
    * @param relPath 相对路径。
    * @param missing 磁盘读不到时的语义：`head`＝回退 HEAD 内容；`delete`＝回滚时删除（null）。
@@ -135,7 +146,22 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
   ): Promise<FileSnapshotEntry> {
     const full = resolve(context.root, relPath);
     try {
-      const info = await stat(full);
+      context.guard.resolveSafe(relPath);
+    } catch (error) {
+      log.warn('workspace.snapshot.capture.escaped', {
+        root: context.root,
+        relPath,
+        error: ErrorMessage.of(error),
+      });
+      return GitWorkspaceSnapshot.skipped(relPath, 'outside-workspace-or-symlink');
+    }
+    try {
+      // 链接（含中间目录的 junction）不按普通文件采集：既不读穿到别处，也不让回滚把链接实体化。
+      if (await GitWorkspaceSnapshot.hasLinkInPath(context.root, relPath)) {
+        log.warn('workspace.snapshot.capture.symlink_skipped', { root: context.root, relPath });
+        return GitWorkspaceSnapshot.skipped(relPath, 'symbolic-link');
+      }
+      const info = await lstat(full);
       if (!info.isFile()) {
         return GitWorkspaceSnapshot.skipped(relPath, 'not-a-regular-file');
       }
@@ -204,30 +230,43 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
     return { relPath, content: null, skipped: true, skipReason: reason };
   }
 
-  /** 将快照写回工作树。
+  /**
+   * 将快照写回工作树。
+   *
+   * 2026-12-12 CR5 P2（R5-p24-6）：快照可被持久化/篡改（`relPath: '../../x'`），且工作区里
+   * 可能有指向区外的 symlink/junction。旧实现只做词法前缀判定、`writeFile` 跟随链接 ⇒ 回滚
+   * 既能写到区外，又会把链接实体化成普通文件（改坏现场）。现在：词法 + `WorkspaceGuard`
+   * realpath 双遏制；目标本身是链接时**明确拒绝**并告警（保留现场，不跟写）。
    * @param root 工作树根目录。
    * @param snapshot 先前 {@link capture} 产出的快照（仅手术式覆盖/删除其中列出的文件）。
    *
    * @returns 无返回值。
    */
   public async restore(root: string, snapshot: FileSnapshot): Promise<void> {
-    // 2026-11-12 审计 P2（M52）：越界条目如实跳过（当前无观测出口，计数留待接入 log）。
-    let skippedRestore = 0;
-    const rootNorm = root.replace(/[\\/]+$/, '');
+    const rootNorm = resolve(root);
+    const guard = new WorkspaceGuard(rootNorm);
+    let escaped = 0;
+    let linked = 0;
     for (const entry of snapshot.entries) {
       // 跳过的条目 = 没有安全捕获，不能当成删除（那会毁掉现场）。
       if (entry.skipped === true) {
         continue;
       }
+      try {
+        guard.resolveSafe(entry.relPath);
+      } catch (error) {
+        escaped += 1;
+        log.warn('workspace.snapshot.restore.escaped', {
+          root: rootNorm,
+          relPath: entry.relPath,
+          error: ErrorMessage.of(error),
+        });
+        continue;
+      }
       const full = resolve(rootNorm, entry.relPath);
-      // 快照可被持久化/篡改（relPath: '../../x'），restore 前必须遏制在 root 内
-      // ——capture 侧天然安全不代表 replay 侧安全。
-      const contained =
-        full === rootNorm ||
-        full.startsWith(rootNorm + '/') ||
-        full.startsWith(rootNorm + '\\');
-      if (!contained) {
-        skippedRestore += 1;
+      if (await GitWorkspaceSnapshot.hasLinkInPath(rootNorm, entry.relPath)) {
+        linked += 1;
+        log.warn('workspace.snapshot.restore.symlink_skipped', { root: rootNorm, relPath: entry.relPath });
         continue;
       }
       if (entry.content === null) {
@@ -241,6 +280,35 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
           : Buffer.from(entry.content, 'utf8');
       await writeFile(full, bytes);
     }
+    if (escaped > 0 || linked > 0) {
+      log.warn('workspace.snapshot.restore.skipped', { root: rootNorm, escaped, linked });
+    }
+  }
+
+  /**
+   * 路径中（含目标本身）是否有任一链接（junction/symlink）。
+   *
+   * 为什么逐段 `lstat`：`relPath` 的**中间目录**也可能是 junction——只查目标本身时，
+   * `linkdir/note.txt` 仍是普通文件，`writeFile` 会经链接改到别处（快照的回滚位置与记录不符）。
+   * @param root 工作区根（绝对路径）。
+   * @param relPath 相对路径。
+   * @returns 任一段是链接（或不可判定）时为 true；路径尚不存在时为 false。
+   */
+  private static async hasLinkInPath(root: string, relPath: string): Promise<boolean> {
+    const segments = relPath.split(/[\\/]+/u).filter((segment) => segment !== '' && segment !== '.');
+    let current = root;
+    for (const segment of segments) {
+      current = join(current, segment);
+      try {
+        if ((await lstat(current)).isSymbolicLink()) {
+          return true;
+        }
+      } catch (error) {
+        // 首次 ENOENT 之后的段都不存在，不可能含链接；其它错误不可判定 ⇒ 保守按有链接处理。
+        return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+      }
+    }
+    return false;
   }
 
   /**

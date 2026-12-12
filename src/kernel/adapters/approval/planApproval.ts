@@ -77,6 +77,9 @@ export class PlanApproval implements ApprovalPort {
    */
   public readonly name = 'plan';
 
+  /** 行为自述（2026-12-12 CR R4/p01-1）：白名单外一律拒绝，从不无条件放行。 */
+  public readonly permitsEverything = false;
+
   /** 只读工具白名单（内置 + 用户扩展），命中才放行。 */
   private readonly allowed: Set<string>;
 

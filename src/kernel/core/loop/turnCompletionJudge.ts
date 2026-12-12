@@ -166,7 +166,13 @@ export class TurnCompletionJudge {
     // 2026-11-12 审计 P1：闸门未产出失败摘要（verification 通过/未跑）⇒ 打转链条已断，
     // 清除上一次失败签名——「连续重复失败」要求两次失败**相邻**；旧实现从不清除，
     // 隔了 N 次成功回合的两次同签名失败也会误触发 VRR-Stop。
-    this.failureLedger.clear(sessionId);
+    // 2026-12-12 CR R4/p13-3：**只有本次真的问过闸门且放行才清**。`claim.gated` 为真表示
+    // 本回合已问过闸门（回灌失败摘要或 VRR-Stop），此刻的「无摘要」只是没再核验，
+    // 不能当成「验证通过」——旧实现无条件 clear，把刚记下的同签名擦掉，
+    // 跨回合的同签名 VRR-Stop 止损几乎不生效。
+    if (!claim.gated) {
+      this.failureLedger.clear(sessionId);
+    }
     // VER-06：reviewer 存在即跑一次；reviewBlock 只决定阻断还是 advisory。
     if (!claim.gated && !claim.reviewed && this.reviewer !== undefined) {
       claim.reviewed = true;

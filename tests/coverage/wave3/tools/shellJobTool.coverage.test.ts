@@ -25,6 +25,7 @@ const job = (overrides: Partial<BackgroundJob> = {}): BackgroundJob => ({
   id: 'bg-1',
   pid: 4321,
   command: 'npm test',
+  sessionId: 'sess-jobs',
   logFile: '/tmp/jobs/bg-1.log',
   startedAt: Date.now() - 3_000,
   status: 'running',
@@ -33,7 +34,7 @@ const job = (overrides: Partial<BackgroundJob> = {}): BackgroundJob => ({
 });
 
 const registry = (overrides: Partial<BackgroundJobRegistry>): BackgroundJobRegistry =>
-  overrides as BackgroundJobRegistry;
+  ({ isForeign: () => false, ...overrides }) as BackgroundJobRegistry;
 
 test('list：无作业 ⇒ 明确说明；有作业 ⇒ 按顺序逐行描述', async () => {
   const empty = new ShellJobTool(registry({ list: () => [] }));
@@ -177,4 +178,57 @@ test('定义：action 枚举与默认/上限字节数写入 schema 说明', () =
 test('定义：动作描述里给出取输出/状态的用法（模型可自助）', () => {
   const tool = new ShellJobTool(registry({}));
   assert.match(tool.definition.description, /后台/);
+});
+
+test('会话归属：其它会话的作业 ⇒ 拒绝且带 job-not-owned 机读原因', async () => {
+  const seen: string[] = [];
+  const tool = new ShellJobTool(
+    registry({
+      isForeign: (id, sessionId) => {
+        seen.push(`${id}:${sessionId}`);
+        return id === 'bg-9';
+      },
+    }),
+  );
+  const foreign = await tool.handle(call({ action: 'kill', id: 'bg-9' }), context);
+  assert.equal(foreign.ok, false);
+  assert.equal(foreign.errorCode, 'policy-denial');
+  assert.match(String(foreign.error), /^job-not-owned:/u);
+  assert.deepEqual(seen, ['bg-9:sess-jobs'], '必须用 ctx.sessionId 判定归属');
+});
+
+test('会话归属：list/status/output/kill 都把 ctx.sessionId 传给注册表', async () => {
+  const seen: string[] = [];
+  const tool = new ShellJobTool(
+    registry({
+      list: (sessionId) => {
+        seen.push(`list:${sessionId}`);
+        return [];
+      },
+      status: (id, sessionId) => {
+        seen.push(`status:${id}:${sessionId}`);
+        return job();
+      },
+      output: (id, _maxBytes, sessionId) => {
+        seen.push(`output:${id}:${sessionId}`);
+        return '';
+      },
+      kill: (id, sessionId) => {
+        seen.push(`kill:${id}:${sessionId}`);
+        return true;
+      },
+    }),
+  );
+  await tool.handle(call({ action: 'list' }), context);
+  await tool.handle(call({ action: 'status', id: 'bg-1' }), context);
+  await tool.handle(call({ action: 'output', id: 'bg-1' }), context);
+  await tool.handle(call({ action: 'kill', id: 'bg-1' }), context);
+  assert.deepEqual(seen, [
+    'list:sess-jobs',
+    'status:bg-1:sess-jobs',
+    'output:bg-1:sess-jobs',
+    // renderOutput 需要状态头，故 output 之后再取一次 status（同一会话）。
+    'status:bg-1:sess-jobs',
+    'kill:bg-1:sess-jobs',
+  ]);
 });

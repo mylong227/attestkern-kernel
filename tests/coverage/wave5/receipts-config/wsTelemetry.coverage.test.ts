@@ -21,6 +21,7 @@ import { afterAll, test } from 'vitest';
 
 import { WsConnection } from '../../../../src/kernel/transport/wsConnection/wsConnection.ts';
 import { JsonlRuntimeTelemetry } from '../../../../src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
+import { AuditChainFieldGuard } from '../../../../src/kernel/observability/auditChainFieldGuard.ts';
 import { DurableJsonlAppender } from '../../../../src/kernel/util/durableJsonlAppender.ts';
 import { HashChain } from '../../../../src/kernel/util/hashChain.ts';
 import type { RuntimeTelemetryInput } from '../../../../src/contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryInput.ts';
@@ -397,7 +398,7 @@ test('JsonlRuntimeTelemetry：未配置目标即零破坏旁路', () => {
   assert.equal(sink.name, 'jsonl-runtime-telemetry');
   assert.equal(sink.record(observationOf()), undefined);
   assert.deepEqual(sink.read(), []);
-  assert.deepEqual(sink.verify(), { ok: true, count: 0 });
+  assert.deepEqual(sink.verify(), { state: 'verified', ok: true, legacy: false, chainFieldsMissing: false, count: 0 });
 });
 
 test('JsonlRuntimeTelemetry：path 目标写入可读、跨实例续链、缺省 id/ts 自动补齐', () => {
@@ -417,7 +418,7 @@ test('JsonlRuntimeTelemetry：path 目标写入可读、跨实例续链、缺省
   const resumed = new JsonlRuntimeTelemetry({ path });
   assert.equal(resumed.record(observationOf({ id: 'third' })), 3);
   assert.equal(resumed.read().length, 3);
-  assert.deepEqual(resumed.verify(), { ok: true, count: 3 });
+  assert.deepEqual(resumed.verify(), { state: 'verified', ok: true, legacy: false, chainFieldsMissing: false, count: 3 });
 });
 
 test('JsonlRuntimeTelemetry：dir 目标落在 runtime-telemetry.log；path 优先于 dir', () => {
@@ -443,16 +444,81 @@ test('JsonlRuntimeTelemetry.read：跳过空行、tombstone 与坏行', () => {
   assert.equal(sink.read().length, 1, '坏行跳过、不中断整次读取');
 });
 
-test('JsonlRuntimeTelemetry.verify：旧格式不可校验（ok=null）', () => {
+test('JsonlRuntimeTelemetry.verify：旧格式三态为 unverifiable（ok=false，不是健康）', () => {
   const dir = workspace();
   const path = join(dir, 'legacy.jsonl');
   const legacy = { id: 'a', ts: '2026-12-06T00:00:00.000Z', kind: 'cycle', operator: 'x' };
   writeFileSync(path, `${JSON.stringify(legacy)}\n`, 'utf8');
   const sink = new JsonlRuntimeTelemetry({ path });
   const report = sink.verify();
-  assert.equal(report.ok, null);
+  assert.equal(report.state, 'unverifiable');
+  assert.equal(report.ok, false, '不可校验不得读成健康');
+  assert.equal(report.legacy, true);
+  assert.equal(report.chainFieldsMissing, false);
   assert.equal(report.count, 1);
   assert.match(report.reason ?? '', /旧格式/u);
+});
+
+test('JsonlRuntimeTelemetry.verify：整表链字段被抹除 ⇒ unverifiable（不是健康，也不是 verified）', () => {
+  // 攻击面（R4/p01-3）：拥有遥测写权限的角色删掉每行 seq/prev/hash（内容随便改），
+  // 旧契约把这种「文件格式不可自证」的状态报成 ok:null，哨兵读成绿。
+  const dir = workspace();
+  const path = join(dir, 'stripped.jsonl');
+  const sink = new JsonlRuntimeTelemetry({ path });
+  for (const id of ['a', 'b', 'c']) sink.record(observationOf({ id }));
+
+  const stripped = readFileSync(path, 'utf8')
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => {
+      const row = JSON.parse(line) as Record<string, unknown>;
+      delete row['seq'];
+      delete row['prev'];
+      delete row['hash'];
+      return JSON.stringify(row);
+    });
+  writeFileSync(path, `${stripped.join('\n')}\n`, 'utf8');
+
+  const report = sink.verify();
+  assert.equal(report.state, 'unverifiable');
+  assert.equal(report.ok, false, '不可校验绝不能是健康（哨兵不得读绿）');
+  assert.equal(report.legacy, true, '整表无链字段 = 旧格式或被整体剥除（不可区分）');
+  assert.equal(report.chainFieldsMissing, false);
+  assert.equal(report.count, 3);
+});
+
+test('AuditChainFieldGuard：有内容必须带链字段（legacy 与部分缺失分开，均不可读成完整）', () => {
+  const complete = AuditChainFieldGuard.inspect([
+    { seq: 1, prev: '0'.repeat(64), hash: 'a'.repeat(64) },
+    { seq: 2, prev: 'a'.repeat(64), hash: 'b'.repeat(64) },
+  ]);
+  assert.equal(complete.verdict.complete, true);
+  assert.equal(complete.verdict.legacy, false);
+  assert.equal(complete.verdict.missing, false);
+  assert.equal(complete.chains[1]?.seq, 2);
+
+  const legacy = AuditChainFieldGuard.inspect([{ id: 'a' }, { id: 'b' }]);
+  assert.equal(legacy.verdict.complete, false);
+  assert.equal(legacy.verdict.legacy, true, '整表无任何链字段');
+  assert.equal(legacy.verdict.missing, false);
+  assert.deepEqual(legacy.chains, []);
+
+  const partial = AuditChainFieldGuard.inspect([{ seq: 1, prev: 'x', hash: 'y' }, { seq: 2 }]);
+  assert.equal(partial.verdict.complete, false);
+  assert.equal(partial.verdict.legacy, false);
+  assert.equal(partial.verdict.missing, true);
+  assert.equal(partial.verdict.problems[0]?.code, 'CHAIN_FIELDS_MISSING');
+  assert.equal(partial.verdict.problems[0]?.position, 2);
+
+  const mixedLegacy = AuditChainFieldGuard.inspect([{ id: 'a' }, { seq: 2, prev: 'x', hash: 'y' }]);
+  assert.equal(mixedLegacy.verdict.legacy, false, '混格式不是旧格式');
+  assert.equal(mixedLegacy.verdict.problems[0]?.code, 'CHAIN_FIELDS_ABSENT');
+
+  // 非对象条目（坏行/`null`）同样不得被当成带链字段。
+  const nonObject = AuditChainFieldGuard.inspect([null, 'garbage']);
+  assert.equal(nonObject.verdict.complete, false);
+  assert.equal(nonObject.verdict.legacy, true);
+  assert.equal(nonObject.verdict.problems.length, 2);
 });
 
 test('JsonlRuntimeTelemetry.verify：缺链字段 / seq 错位 / prev 不符 / hash 被改 四条断链分支', () => {
@@ -471,7 +537,9 @@ test('JsonlRuntimeTelemetry.verify：缺链字段 / seq 错位 / prev 不符 / h
   const missingReport = missing.sink.verify();
   assert.equal(missingReport.ok, false);
   assert.equal(missingReport.brokenAt, 2);
-  assert.match(missingReport.reason ?? '', /缺少链字段/u);
+  assert.equal(missingReport.state, 'broken');
+  assert.equal(missingReport.chainFieldsMissing, true);
+  assert.match(missingReport.reason ?? '', /链字段/u);
 
   const seq = build();
   const seqLines = readFileSync(seq.path, 'utf8').split('\n').filter((line) => line !== '');
@@ -538,7 +606,7 @@ test('JsonlRuntimeTelemetry.verify：记录缺 ts 时按空串复算哈希', () 
   });
   writeFileSync(path, `${line}\n`, 'utf8');
   const sink = new JsonlRuntimeTelemetry({ path });
-  assert.deepEqual(sink.verify(), { ok: true, count: 1 });
+  assert.deepEqual(sink.verify(), { state: 'verified', ok: true, legacy: false, chainFieldsMissing: false, count: 1 });
 });
 
 test('WsConnection：未注册 onMessage 时默认空回调仍消费帧（不抛）', () => {

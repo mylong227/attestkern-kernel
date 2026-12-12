@@ -10,7 +10,11 @@ export interface ApprovalPort {
    * 为什么不能只看 `name`：组合守卫（`AdapterCombinationGuard`）要拦「放权审批 × 非隔离沙箱」，
    * 而 `RuleApproval` 在 `defaultDecision: 'allow'` 时行为等价 `AutoApproval`，名字却是 `rules`——
    * 按名字判定会把这个危险组合静默放过。实现方必须如实声明：放行语义变化时同步改这个位。
-   * 缺省 `undefined` = 不放权（fail-closed 解读）。
+   *
+   * **守卫口径（2026-12-12 R4/p01-1）**：字段仍为可选（不破坏第三方/协议层编译），但
+   * 「无 `delegate`、名字不在仓内已知叶子集合、且未显式声明本字段」的端口会被按**保守
+   * （视为放权）**处理——与非隔离沙箱组合时装配期即抛 CONFIG_ERROR 要求显式声明。
+   * 即：`undefined` 不再等于「不放权」，而是「未自述，需要显式表态」。
    */
   readonly permitsEverything?: boolean | undefined;
   decide(request: ApprovalRequest): Promise<ApprovalDecision>;

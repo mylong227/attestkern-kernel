@@ -5,6 +5,8 @@ import type { RuntimeObservation } from '../../../contracts/ports/runtime/runtim
 import type { RuntimeTelemetryInput } from '../../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryInput.ts';
 import type { RuntimeTelemetryPort } from '../../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 import type { TelemetryChainReport } from '../../../contracts/ports/runtime/runtimeTelemetry/telemetryChainReport.ts';
+import { AuditChainFieldGuard } from '../../observability/auditChainFieldGuard.ts';
+import { ArrayAt } from '../../util/arrayAt.ts';
 import { DigestEquals } from '../../util/digestEquals.ts';
 import { DurableJsonlAppender } from '../../util/durableJsonlAppender.ts';
 import { HashChain } from '../../util/hashChain.ts';
@@ -28,7 +30,8 @@ export type { JsonlRuntimeTelemetryOptions } from "./jsonlRuntimeTelemetry/jsonl
  * 链状态在构造时从文件末尾恢复，跨进程重启可续链。
  *
  * 未配置目标（既无 `path` 也无 `dir`）时：`record` 返回 undefined（no-op）、
- * `read` 返回 []、`verify` 返回 `{ ok: true, count: 0 }`——即零破坏旁路。
+ * `read` 返回 []、`verify` 返回 `state:'verified'`（count=0）——即零破坏旁路。
+ * 有内容但不可校验时 **绝不**返回 verified（三态口径见 {@link TelemetryChainReport}）。
  */
 export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
   /** 端口名：JSONL 遥测 sink 标识，与 RuntimeTelemetryPort 契约的命名空间一致。 */
@@ -128,69 +131,98 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
   /**
    * 校验哈希链完整性：顺序、前驱指针、逐条哈希三重比对。
    * 改内容 / 删条目 / 插条目均可检出。
-   * @returns 链校验报告：ok=true 完整；ok=false 附 brokenAt 与原因；ok=null 为旧格式不可校验；
-   *          空文件视为 ok（count=0）。
+   *
+   * R4/p01-3：结论是**机读三态**而不是 `ok: null`。旧实现把「整表链字段被删掉」与「旧格式」
+   * 混成一个 `null`，哨兵读成健康——而能改遥测日志的正是哈希链要防的那个角色。现在
+   * `state:'unverifiable'` / `legacy:true` 明确表示「不可验证」，`ok` 只在 `verified` 时为
+   * true；部分缺字段归 `broken`（`chainFieldsMissing:true`）。
+   * @returns 链校验报告（`verified` / `broken` / `unverifiable` 三态之一）。
    */
   public verify(): TelemetryChainReport {
     const events = this.read();
-    if (events.length === 0) return { ok: true, count: 0 };
-    const hasChain = events.some(
-      (e) => typeof e.seq === 'number' && typeof e.hash === 'string' && typeof e.prev === 'string',
-    );
-    if (!hasChain) {
+    if (events.length === 0) {
       return {
-        ok: null,
+        state: 'verified',
+        ok: true,
+        legacy: false,
+        chainFieldsMissing: false,
+        count: 0,
+      };
+    }
+    const { verdict, chains } = AuditChainFieldGuard.inspect(events);
+    if (verdict.legacy) {
+      return {
+        state: 'unverifiable',
+        ok: false,
+        legacy: true,
+        chainFieldsMissing: false,
         count: events.length,
-        reason: `旧格式日志：未启用哈希链，无法校验（非篡改）`,
+        reason: `旧格式日志：整份文件没有链字段，无法校验（非篡改，但也**不是**完整）`,
+      };
+    }
+    if (!verdict.complete) {
+      const first = verdict.problems[0];
+      return {
+        state: 'broken',
+        ok: false,
+        legacy: false,
+        chainFieldsMissing: true,
+        count: events.length,
+        brokenAt: first?.position ?? 1,
+        reason: first?.detail ?? '链字段缺失',
       };
     }
     let prev = HashChain.GENESIS;
-    for (let i = 0; i < events.length; i += 1) {
-      const e = events[i];
-      // i < events.length，下标必命中；`continue` 只为类型收口。
-      /* v8 ignore next 1 */
-      if (e === undefined) continue;
-      const position = i + 1;
-      if (typeof e.seq !== 'number' || typeof e.hash !== 'string' || typeof e.prev !== 'string') {
+    for (const [index, fields] of chains.entries()) {
+      const position = index + 1;
+      if (fields.seq !== position) {
         return {
+          state: 'broken',
           ok: false,
+          legacy: false,
+          chainFieldsMissing: false,
           count: events.length,
-          brokenAt: position,
-          reason: `第 ${String(position)} 条缺少链字段`,
-        };
-      }
-      if (e.seq !== position) {
-        return {
-          ok: false,
-          count: events.length,
-          brokenAt: e.seq,
+          brokenAt: fields.seq,
           reason: `第 ${String(position)} 条 seq 与位置不符`,
         };
       }
-      if (!DigestEquals.same(e.prev, prev)) {
+      if (!DigestEquals.same(fields.prev, prev)) {
         return {
+          state: 'broken',
           ok: false,
+          legacy: false,
+          chainFieldsMissing: false,
           count: events.length,
-          brokenAt: e.seq,
-          reason: `第 ${String(e.seq)} 条 prev 与前一条 hash 不匹配`,
+          brokenAt: fields.seq,
+          reason: `第 ${String(fields.seq)} 条 prev 与前一条 hash 不匹配`,
         };
       }
+      const entry = ArrayAt.at(events, index);
       const expected = HashChain.hash(
         prev,
-        JsonlRuntimeTelemetry.canonicalOf(e.ts ?? '', e, e.seq),
+        JsonlRuntimeTelemetry.canonicalOf(entry.ts ?? '', entry, fields.seq),
         SEP,
       );
-      if (!DigestEquals.same(e.hash, expected)) {
+      if (!DigestEquals.same(fields.hash, expected)) {
         return {
+          state: 'broken',
           ok: false,
+          legacy: false,
+          chainFieldsMissing: false,
           count: events.length,
-          brokenAt: e.seq,
-          reason: `第 ${String(e.seq)} 条 hash 不匹配，内容被篡改`,
+          brokenAt: fields.seq,
+          reason: `第 ${String(fields.seq)} 条 hash 不匹配，内容被篡改`,
         };
       }
-      prev = e.hash;
+      prev = fields.hash;
     }
-    return { ok: true, count: events.length };
+    return {
+      state: 'verified',
+      ok: true,
+      legacy: false,
+      chainFieldsMissing: false,
+      count: events.length,
+    };
   }
 
   /** 从文件末尾恢复链状态，跨进程重启续链。

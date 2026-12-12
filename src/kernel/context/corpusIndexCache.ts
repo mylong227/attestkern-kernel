@@ -477,14 +477,19 @@ export class CorpusIndexCache {
   public clear(root?: string): void {
     // M89：硬清同步通知 onEvict（与 sweepIdle/evictIfNeeded 同口径）——硬清后旧语料的
     // 语义索引条目（键含旧 corpusId，永不可命中）若不清，会继续占语义缓存槽位直到被挤出。
+    // 2026-12-12 CR5 P2（R4-p14-4）：`hardVerifyState` 必须同清——它与 cache 同键同生命周期，
+    // 漏清会让「工作区切换/子代理工作树回收」按 root 数单调累积硬核验基线（与 sweepIdle/
+    // evictIfNeeded 的口径不一致）。
     if (root === undefined) {
       for (const cachedRoot of [...this.cache.keys()]) {
         this.onEvict?.(cachedRoot);
       }
       this.cache.clear();
+      this.hardVerifyState.clear();
       this.watch.closeAll();
     } else {
       this.cache.delete(root);
+      this.hardVerifyState.delete(root);
       this.watch.close(root);
       this.onEvict?.(root);
     }

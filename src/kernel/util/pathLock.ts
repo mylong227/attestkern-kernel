@@ -1,6 +1,7 @@
 import {
 closeSync,
 existsSync,
+linkSync,
 mkdirSync,
 openSync,
 readFileSync,
@@ -12,6 +13,7 @@ writeSync,
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { dirname } from 'node:path';
+import { log } from './logger.ts';
 import type { PathLockInfo } from "./pathLock/pathLockInfo.ts";
 
 /** 视为「陈旧锁」的年龄上限（毫秒）：跨主机共享目录下 PID 探测无效，只能靠年龄兜底。 */
@@ -155,11 +157,7 @@ export class PathLock {
     const moved = PathLock.holderOf(claimed, this.targetPath);
     if (!PathLock.sameHolder(moved, expected)) {
       // 挪走的是别人刚建的新锁：放回原位并放弃，绝不吞掉活锁。
-      try {
-        renameSync(claimed, this.lockPath);
-      } catch {
-        /* 放不回（原位又被占）：保留在 claim 路径，不删别人的锁。 */
-      }
+      PathLock.restoreClaim(claimed, this.lockPath);
       return false;
     }
     try {
@@ -168,6 +166,42 @@ export class PathLock {
       /* 删除失败不影响「陈旧锁已挪走」的结论。 */
     }
     return true;
+  }
+
+  /**
+   * 把误挪走的锁放回原位——**绝不覆盖**原位已有的活锁。
+   *
+   * 2026-12-12 CR4：旧实现直接 `rename(claimed, lockPath)`。POSIX 的 rename 会**静默覆盖**
+   * 目标：只要第三方在我们挪走旧锁之后、放回之前新建了活锁，放回就把那把活锁删掉——
+   * CR3 刚修掉的「双持锁」换了个形态又回来了（接管窗口的 check-then-act 未被消除）。
+   * 现在用 `link`（目标已存在即失败、不覆盖）建立硬链接再删 claim：
+   *  - 原位已有锁 ⇒ 保留 claim 路径并告警（不删他人的锁，也不假装恢复成功）；
+   *  - link 失败（权限/文件系统不支持）⇒ 同样保留 claim 并告警，留证据待人工处置。
+   *
+   * @param claimed 被挪走的锁文件路径。
+   * @param lockPath 原锁文件路径。
+   * @returns 无返回值。
+   */
+  private static restoreClaim(claimed: string, lockPath: string): void {
+    if (existsSync(lockPath)) {
+      log.warn('pathlock.claim.restore_conflict', {
+        claimed,
+        lockPath,
+        note: '原位已有新锁：保留 claim 文件，不覆盖他人的活锁',
+      });
+      return;
+    }
+    try {
+      linkSync(claimed, lockPath);
+      unlinkSync(claimed);
+    } catch (error) {
+      log.warn('pathlock.claim.restore_failed', {
+        claimed,
+        lockPath,
+        error: String(error),
+        note: '放回失败：保留 claim 文件（不删他人锁；需人工核对后清理）',
+      });
+    }
   }
 
   /**

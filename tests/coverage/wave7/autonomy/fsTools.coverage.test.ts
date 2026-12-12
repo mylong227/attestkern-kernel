@@ -275,9 +275,9 @@ test('PatchCandidatesTool：restore 在租约缺失时逐目标告警且不死�
       readonly root: string;
       readonly candidate: { readonly originals: ReadonlyMap<string, string | undefined>; readonly outputs: ReadonlyMap<string, string>; readonly index: number };
       readonly leases: ReadonlyMap<string, FileWriteLease>;
-    }): Promise<readonly string[]>;
+    }): Promise<{ readonly archived: readonly string[]; readonly failed: readonly string[] }>;
   };
-  const archived = await internals.restore({
+  const outcome = await internals.restore({
     root,
     candidate: {
       originals: new Map([['a.txt', 'orig']]),
@@ -286,7 +286,10 @@ test('PatchCandidatesTool：restore 在租约缺失时逐目标告警且不死�
     },
     leases: new Map(),
   });
-  assert.deepEqual(archived, []);
+  // 2026-12-12 CR5：租约缺失不再「静默成功」——如实报告哪些目标未确认恢复。
+  assert.deepEqual(outcome.archived, []);
+  assert.equal(outcome.failed.length, 1);
+  assert.match(String(outcome.failed[0]), /a\.txt.*未确认恢复/u);
 });
 
 test('ApplyPatchTool：解析成功但没有目标文件头 ⇒ 明确拒绝（applier 桩）', async () => {

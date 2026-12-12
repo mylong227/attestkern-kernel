@@ -24,16 +24,17 @@ import { SqliteStorage } from '../adapters/storage/sqliteStorage.ts';
 import { CancellableModel } from './cancellableModel.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
+import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
 
 /**
  * @beta
  * 子智能体运行时工厂：为单个子代构造隔离的 runtime 视图。
  *
- * 与父运行时共享 model/sandbox/approvals（复用连接与策略），
- * 但换掉 tools（受限子集）、events（内部桥接）、storage（重定位到隔离工作树下），
- * 并独立设置步数上限，从而使子代自动继承压缩、Spill、FFI 原生后端等全部既有能力，
- * 同时避免多个子代并发改写共享存储。
+ * 与父运行时共享 model/approvals（复用连接与策略），沙箱按子根 `rescope`
+ * （无法重建时如实沿用父根），并换掉 tools（受限子集）、events（内部桥接）、
+ * storage（重定位到隔离工作树下），独立设置步数上限，从而使子代自动继承压缩、
+ * Spill、FFI 原生后端等全部既有能力，同时避免多个子代并发改写共享存储。
  */
 export class SubagentRuntimeFactory {
   /** 构造子代 runtime 视图。 */
@@ -57,6 +58,10 @@ export class SubagentRuntimeFactory {
     // 计划门禁继承（2026-10-01）：子代与父级共用 plan/planMode，否则 --plan 可被委派绕过。
     const planMode = ports.planMode ?? false;
     const plan = ports.plan ?? new MemoryPlan();
+    // 2026-12-12 CR R4/p09-1：按子根重建的沙箱必须是**运行时唯一实例**——`runtime.sandbox`
+    // （StepRunner/EffectExecutor）、`ToolGate.sandbox`（逐工具裁决）与容器注册三处共用同一个；
+    // 此前只有 `config.sandbox` 被替换（全仓无读点），执行面仍是父根沙箱。
+    const sandbox = ports.sandbox.rescope?.(ports.workspaceRoot) ?? ports.sandbox;
     const config: ResolvedConfig = {
       workspaceRoot: ports.workspaceRoot,
       maxSteps,
@@ -66,7 +71,7 @@ export class SubagentRuntimeFactory {
       approvals: ports.approvals,
       // 子代理工作在**自己的根**（worktree/拷贝树）：沙箱必须按子根重建，
       // 否则路径裁决按父根放行/拒绝，隔离承诺与事实不符（无法重建的实现需显式降级）。
-      sandbox: ports.sandbox.rescope?.(ports.workspaceRoot) ?? ports.sandbox,
+      sandbox,
       escalation: ports.escalation,
       elevatedSandbox: ports.elevatedSandbox,
       events,
@@ -121,7 +126,7 @@ export class SubagentRuntimeFactory {
       tools,
       storage,
       events,
-      sandbox: ports.sandbox,
+      sandbox,
       approvals: ports.approvals,
       escalation: ports.escalation,
       elevatedSandbox: ports.elevatedSandbox,
@@ -134,7 +139,7 @@ export class SubagentRuntimeFactory {
       toolResourceGate: ports.toolResourceGate ?? new ToolResourceGate(),
       gate: new ToolGate({
         approvals: ports.approvals,
-        sandbox: ports.sandbox,
+        sandbox,
         plan,
         planMode,
         escalation: ports.escalation,
@@ -145,7 +150,7 @@ export class SubagentRuntimeFactory {
         rolePolicy: ports.rolePolicy,
         role: ports.role,
       }),
-      container: this.containerOf(ports, tools, events, storage, model),
+      container: this.containerOf(ports, tools, events, storage, model, sandbox),
       native: ports.native,
       longTermMemory: ports.longTermMemory,
       memoryExtractor: undefined,
@@ -201,11 +206,12 @@ export class SubagentRuntimeFactory {
     events: EventPort,
     storage: StoragePort,
     model: ModelPort,
+    sandbox: SandboxPort,
   ): Container {
     const container = new Container();
     container.register(ServiceKeys.model, model);
     container.register(ServiceKeys.storage, storage);
-    container.register(ServiceKeys.sandbox, ports.sandbox);
+    container.register(ServiceKeys.sandbox, sandbox);
     container.register(ServiceKeys.approvals, ports.approvals);
     container.register(ServiceKeys.tools, tools);
     container.register(ServiceKeys.events, events);

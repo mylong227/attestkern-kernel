@@ -48,23 +48,37 @@ export class PathBinaryResolver {
   }
 
   /**
-   * 定位可执行文件。
+   * 定位可执行文件（首个存在的候选）。
    *
    * @param name 可执行文件名（不含后缀，如 `ffmpeg`）；含路径分隔符时按绝对/相对路径直接判定。
    * @returns 可执行文件的绝对或原始路径；找不到时为 `undefined`。
    */
   public resolve(name: string): string | undefined {
+    return this.candidates(name)[0];
+  }
+
+  /**
+   * 列出**全部**存在的候选（按后缀优先级排序，R5/p24-5）。
+   *
+   * 只取第一个存在候选会让「先装坏/装的是垫片的后一个版本」挡住真正能跑的那一个：
+   * PATH 里先出现的 `.exe` 若损坏（架构不符/被杀软删了内容），后面的 `.cmd` 垫片永远轮不到。
+   * 定位器据此逐个 `-version` 验证，验证不过才看下一个。
+   * @param name 可执行文件名（不含后缀）；含路径分隔符时只返回它自己（存在才返回）。
+   * @returns 存在的候选路径（可能为空）。
+   */
+  public candidates(name: string): string[] {
     if (name.includes('/') || name.includes('\\') || isAbsolute(name)) {
-      return this.options.exists(name) ? name : undefined;
+      return this.options.exists(name) ? [name] : [];
     }
+    const out: string[] = [];
     for (const directory of this.options.directories) {
       for (const suffix of this.options.suffixes) {
         const candidate = join(directory, `${name}${suffix}`);
         if (this.options.exists(candidate)) {
-          return candidate;
+          out.push(candidate);
         }
       }
     }
-    return undefined;
+    return out;
   }
 }

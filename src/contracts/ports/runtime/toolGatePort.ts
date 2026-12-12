@@ -12,6 +12,16 @@ export type { ToolApprovalEvent } from "./toolGatePort/toolApprovalEvent.ts";
  */
 export interface ToolGatePort {
   /**
+   * 生效的**审批等待上限**（毫秒；`<=0` 表示不按时间拒绝，只等裁决）。
+   *
+   * 为什么要暴露在端口上（2026-12-12 CR5 R4/p11-4）：门禁侧的超时来自
+   * `ToolGateOptions.approvalTimeoutMs`，而 CapFlow 确认门是**另一条**等待路径
+   * （`StepToolCapflow.confirmCapflow`）。两处各自持有默认值就会漂移——嵌入方把门禁
+   * 配成 30s 或 0（关闭超时）时，确认门仍按硬编码的 5 分钟等待。把生效值放在端口上，
+   * 确认门读**同一份**配置（单一来源），第三方实现不声明时由消费方回落到库级默认。
+   */
+  readonly approvalTimeoutMs?: number | undefined;
+  /**
    * 门禁检查：通过返回 undefined，否则返回带具体原因的拒绝结果。
    * @param call 待裁决的工具调用（名称 + 入参）。
    * @param sessionId 发起调用的会话 ID（审批/升级审批需要）。

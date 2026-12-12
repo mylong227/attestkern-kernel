@@ -38,9 +38,22 @@ export class ExecutionCertificates {
     })),
   });
 
+  /** 签名块形状（`ReceiptSignature`：alg/kid/value 必填，version 可选）。 */
+  private static readonly signatureShape = Shape.objectOf({
+    alg: Shape.literal('EdDSA', 'ES256'),
+    kid: Shape.isString,
+    value: Shape.isString,
+    version: Shape.optional(Shape.literal(1, 2)),
+  });
+
   /** 证书形状守卫。 */
   public static isShape(value: unknown): value is ExecutionCertificate {
     return ExecutionCertificates.certificateShape(value);
+  }
+
+  /** 签名块形状守卫（R4/p04-3：公开 verify 不得对畸形信封裸解引用）。 */
+  private static isSignatureShape(value: unknown): boolean {
+    return ExecutionCertificates.signatureShape(value);
   }
 
   /** SHA-256 hex（本地小工具，避免把 crypto 细节散落各文件）。 */
@@ -130,6 +143,17 @@ export class ExecutionCertificates {
         problems: [{ code: 'MALFORMED_CERTIFICATE', detail: `证书形状非法（version/count/root 缺失）` }],
       };
     }
+    // R4/p04-3：信封里的 `signature` 可能为 null/缺 kid——旧实现直接读 `signature.kid` 抛
+    // 裸 TypeError（公开复核器必须回机读码）。
+    if ('signature' in signed && !ExecutionCertificates.isSignatureShape(signed.signature)) {
+      return {
+        ok: false,
+        signatureChecked: false,
+        problems: [
+          { code: 'MALFORMED_CERTIFICATE', detail: `证书签名块形状非法（alg/kid/value 缺失或类型不符）` },
+        ],
+      };
+    }
     if (events.some((event) => event.sessionId !== certificate.sessionId)) {
       problems.push({
         code: 'SESSION_MISMATCH',
@@ -175,6 +199,7 @@ export class ExecutionCertificates {
     let signatureChecked = false;
     if ('signature' in signed) {
       // 「检查过」只认「有签名且信任根含该 kid」：未签名/无信任根时 ok 只代表结构自洽。
+      // 形状已在入口守卫过，这里用的是收窄后的合法签名块。
       signatureChecked = options.trustStore?.[signed.signature.kid] !== undefined;
       ExecutionCertificates.verifyCertificateSignature(certificate, signed.signature, options.trustStore, problems);
     }

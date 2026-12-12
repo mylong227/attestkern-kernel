@@ -77,8 +77,8 @@ export class PlanWriteTool {
       typeof call.arguments['title'] === 'string'
         ? { title: call.arguments['title'] as string, steps }
         : { steps };
-    this.plan.write(draft);
-    const state = this.plan.get();
+    this.plan.write(draft, ctx.sessionId);
+    const state = this.plan.get(ctx.sessionId);
     this.events?.emit(this.eventFactory.plan(ctx.sessionId, state));
     // 如实回报**实际**状态（2026-09-26 审计 F14）：步骤集合未变时已批准的计划会保持 approved
     // （否则「汇报进度」这一步会把写类工具重新锁死），此时不该再谎称「状态 drafting」。

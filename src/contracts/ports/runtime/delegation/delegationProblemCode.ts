@@ -2,8 +2,10 @@
 /** 复核问题码。 */
 export type DelegationProblemCode =
   | 'MISSING_FIELD'
+  | 'MALFORMED_FIELD'
   | 'SIGNATURE_INVALID'
   | 'UNTRUSTED_ISSUER'
+  | 'ISSUER_MISMATCH'
   | 'REVOKED'
   | 'EXPIRED'
   | 'NOT_YET_VALID'

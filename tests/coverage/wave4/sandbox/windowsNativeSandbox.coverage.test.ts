@@ -7,7 +7,8 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
@@ -62,7 +63,12 @@ test('win32：命令落临时文件（0600/wx），返回带摘要的 sandbox ru
     const cwd = join(workspace, 'sub');
     const wrapped = sandbox.wrapCommand(command, cwd);
     const scriptPath = scriptPathOf(wrapped);
-    assert.ok(scriptPath.startsWith(join(workspace, '.attestkern', 'sandbox')), scriptPath);
+    // 2026-12-12 CR R4/p22-5：命令原文落 **OS 临时目录**（不在模型可写的仓库里）。
+    assert.ok(
+      scriptPath.startsWith(join(tmpdir(), 'attestkern-win-sandbox')),
+      `命令文件必须在 OS 临时目录：${scriptPath}`,
+    );
+    assert.equal(scriptPath.startsWith(workspace), false, scriptPath);
     assert.equal(existsSync(scriptPath), true);
     assert.equal(readFileSync(scriptPath, 'utf8'), command);
     if (process.platform !== 'win32') {
@@ -75,6 +81,9 @@ test('win32：命令落临时文件（0600/wx），返回带摘要的 sandbox ru
     assert.ok(wrapped.includes(`--workspace "${workspace.replace(/"/gu, '""')}"`), wrapped);
     assert.ok(wrapped.includes(`--command-file "${scriptPath.replace(/"/gu, '""')}"`), wrapped);
     assert.ok(wrapped.includes(`--command-sha256 "${commandSha}"`), wrapped);
+    // 命令结束即释放（2026-12-12 CR R4/p22-5）。
+    sandbox.releaseWrappedCommand(command, cwd);
+    assert.equal(existsSync(scriptPath), false, 'release 后命令文件必须立即删除');
   } finally {
     restore();
   }
@@ -91,7 +100,11 @@ test('win32：两次包装生成不同脚本文件（随机后缀，不可预测
     const first = scriptPathOf(sandbox.wrapCommand('echo one', workspace));
     const second = scriptPathOf(sandbox.wrapCommand('echo one', workspace));
     assert.notEqual(first, second);
-    assert.equal(readdirSync(join(workspace, '.attestkern', 'sandbox')).length, 2);
+    assert.equal(existsSync(first), true);
+    assert.equal(existsSync(second), true);
+    sandbox.releaseWrappedCommand('echo one', workspace);
+    assert.equal(existsSync(first), false, '同一命令的并发工件必须一并释放');
+    assert.equal(existsSync(second), false);
   } finally {
     restore();
   }
@@ -143,7 +156,11 @@ test('rescope：沿用平台与定位器注入，绑定新根', async () => {
     assert.equal((await scoped.check(actionOf('file_write', join(parent, 'x.txt')))).allowed, false);
     assert.equal((await scoped.check(actionOf('file_write', join(child, 'x.txt')))).allowed, true);
     const wrapped = (scoped as WindowsNativeSandbox).wrapCommand('echo hi', child);
-    assert.ok(scriptPathOf(wrapped).startsWith(join(child, '.attestkern', 'sandbox')));
+    assert.ok(
+      scriptPathOf(wrapped).startsWith(join(tmpdir(), 'attestkern-win-sandbox')),
+      '命令文件在 OS 临时目录（工作区外）',
+    );
+    (scoped as WindowsNativeSandbox).releaseWrappedCommand('echo hi', child);
   } finally {
     restore();
   }

@@ -1,5 +1,6 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
+import { DigestEquals } from './digestEquals.ts';
 import { log } from './logger.ts';
 
 /**
@@ -33,10 +34,18 @@ export class HashChain {
   /** 空串 key 的告警是否已发过（同进程只发一次，避免每行日志都刷）。 */
   private static emptyKeyWarned = false;
 
-  /** 常量时间比较两段等长 hex（避免按字符提前返回的时序侧信道）。 */
+  /**
+   * 常量时间比较两段摘要（单一实现：委托 {@link DigestEquals.same}）。
+   *
+   * 2026-12-12 CR4：旧实现按 UTF-8 字节直接 `timingSafeEqual`——等长的非 ASCII 输入
+   * 字节长度不同会抛裸 `RangeError`，机读问题码/结构化归因全部失效。摘要比较只应有一份
+   * 实现（本仓另一处 `digestEquals.ts` 已是常量时间 + 长度先判），这里委托它。
+   * @param left 摘要 A（hex）。
+   * @param right 摘要 B（hex）。
+   * @returns 相等时为 true；任一非十六进制（畸形输入）时为 false。
+   */
   public static equal(left: string, right: string): boolean {
-    if (left.length !== right.length) return false;
-    return timingSafeEqual(Buffer.from(left, 'utf8'), Buffer.from(right, 'utf8'));
+    return DigestEquals.same(left, right);
   }
 
   /**

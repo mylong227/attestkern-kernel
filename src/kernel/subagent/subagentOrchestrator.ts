@@ -6,6 +6,7 @@ import { Id } from '../util/id.ts';
 import { SubagentRunner } from './subagentRunner.ts';
 import { WorktreeOps, type Worktree } from './worktreeOps.ts';
 import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
+import { CancelledError } from '../core/loop/cancelledError.ts';
 
 import type { SubagentOptions, SubagentRequest, SubagentResult } from './subagentTypes.ts';
 import {
@@ -65,17 +66,22 @@ export class SubagentOrchestrator {
       if (this.cancelled(request)) {
         return this.failure(request, CANCELLED_BY_PARENT_MESSAGE);
       }
-      // 每个子智能体独立隔离文件系统（git worktree，失败降级为目录拷贝）。
-      // 取消信号透传：worktree 创建原先是「无超时 + 无取消 + 卡在并发闸门内」的组合，
-      // 一个挂住的创建会把整个回合永久黑洞（2026-10-01 审计）。
-      const worktree = await WorktreeOps.createWorktree(
-        this.ports.workspaceRoot,
-        Id.id('wt'),
-        request.signal,
-      );
+      let worktree: Worktree | undefined;
       let result: SubagentResult;
       try {
-        const isolatedPorts: SubagentPortsShape = { ...this.ports, workspaceRoot: worktree.path };
+        // 每个子智能体独立隔离文件系统（git worktree，失败降级为目录拷贝）。
+        // 取消信号透传：worktree 创建原先是「无超时 + 无取消 + 卡在并发闸门内」的组合，
+        // 一个挂住的创建会把整个回合永久黑洞（2026-10-01 审计）。
+        //
+        // 2026-12-12 CR R4/p09-6：创建也必须在 try 内——取消/拷贝失败（cpSync EACCES/ENOSPC）
+        // 原先直接 reject 整个 run（与「执行异常均转为 ok:false 结果」的契约相反），
+        // 调用方拿不到可渲染的失败结果，`runAll` 的兄弟结果也会被整体丢弃。
+        worktree = await WorktreeOps.createWorktree(
+          this.ports.workspaceRoot,
+          Id.id('wt'),
+          request.signal,
+        );
+        const isolatedPorts = this.isolatedPortsFor(worktree.path);
         // copy 模式（git 不可用/失败）：改动**无法**采集为 patch（没有 git 可比），
         // 故按 fail-closed 直接**禁止写类工具**——宁可让子代理明确说"我改不了代码"，
         // 也不要让它改完之后改动静默消失（看板 §8.1）。
@@ -92,7 +98,13 @@ export class SubagentOrchestrator {
           result = { ...result, writesForbidden: true };
         }
       } catch (error) {
-        result = this.failure(request, ErrorMessage.of(error));
+        result = CancelledError.is(error)
+          ? this.failure(request, CANCELLED_BY_PARENT_MESSAGE)
+          : this.failure(request, ErrorMessage.of(error));
+      }
+      // 创建失败（没有工作树）时直接返回失败结果：无树可采集/清理。
+      if (worktree === undefined) {
+        return result;
       }
       // 清理**之前**把改动取出来（看板 §8.1）：`cleanup()` 是 `worktree remove --force` + `branch -D`，
       // 不先采集就是静默丢弃。采集失败也必须**显式标记**（`writesUnrecoverable`），绝不静默。
@@ -117,6 +129,31 @@ export class SubagentOrchestrator {
         WorkspaceFileCoordinator.forget(worktree.path);
       }
     });
+  }
+
+  /**
+   * 子代端口视图：工作区根换到隔离树，**并按同一个根 rescope 沙箱**。
+   *
+   * 2026-12-12 CR R4/p09-1：只换 `workspaceRoot` 不换 `sandbox` 时，`ToolGate` / `StepRunner` /
+   * EffectExecutor 仍按父根裁决「子根写操作」——隔离树之外的写入可被放行，而父级被告知
+   * 「主工作区尚未改动」。这里照 `WorkflowIsolatedRun` 的样板把 sandbox 一起放进 ports；
+   * 无法 rescope 的实现显式告警（不静默假装已隔离）。
+   * @param root 隔离工作树根。
+   * @returns 子代端口视图。
+   */
+  private isolatedPortsFor(root: string): SubagentPortsShape {
+    const rescoped = this.ports.sandbox.rescope?.(root);
+    if (rescoped !== undefined) {
+      return { ...this.ports, workspaceRoot: root, sandbox: rescoped };
+    }
+    // 只有「真能包装命令」的后端才有隔离承诺可破坏；纯策略档本来就不隔离，不必刷告警。
+    if (this.ports.sandbox.wrapCommand !== undefined) {
+      log.warn('subagent.sandbox.notRescoped', {
+        root,
+        hint: `沙箱后端支持命令包装但不支持按根重建，子代沿用父根边界；隔离树之外的写入可能被父根规则放行`,
+      });
+    }
+    return { ...this.ports, workspaceRoot: root };
   }
 
   /**
@@ -205,9 +242,27 @@ export class SubagentOrchestrator {
     return request.signal?.aborted === true;
   }
 
-  /** 批量并发执行（受同一并发闸门约束，先到先服务）。 */
+  /**
+   * 批量并发执行（受同一并发闸门约束，先到先服务）。
+   *
+   * 2026-12-12 CR R4/p09-6：用 `allSettled` 归并——`Promise.all` 只 reject 第一个，
+   * 其余兄弟子代理继续在跑而结果被整体丢弃（无账本、调用方也看不到谁失败）。
+   * `run` 自身已不抛错，这里是第二道兜底：任何 reject 都转成同形的失败结果。
+   * @param requests 子任务请求。
+   * @returns 与请求同序的结果（失败项为 `ok:false` 结果，不丢失）。
+   */
   public async runAll(requests: readonly SubagentRequest[]): Promise<readonly SubagentResult[]> {
-    return Promise.all(requests.map((request) => this.run(request)));
+    const settled = await Promise.allSettled(requests.map((request) => this.run(request)));
+    return settled.map((entry, index) => {
+      if (entry.status === 'fulfilled') {
+        return entry.value;
+      }
+      const request = requests[index];
+      return this.failure(
+        request ?? { task: '', parentSessionId: '', depth: 0 },
+        ErrorMessage.of(entry.reason),
+      );
+    });
   }
 
   /** 某会话直接派生的子会话 ID（父子树，观测/审计用）。 */

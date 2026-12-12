@@ -5,6 +5,8 @@ import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlow
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
+import { TOOL_ERROR_CODE } from '../../contracts/ports/tool/tool/toolResult.ts';
+import type { ToolErrorCode } from '../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { EnforcementModeResolver, type EnforcementMode } from '../security/enforcementModeResolver.ts';
 import { ProvenanceTracker } from '../security/provenanceTracker.ts';
@@ -12,12 +14,12 @@ import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts'
 import { CancellationClassifier } from '../util/cancellationClassifier.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { ApprovalSuspendPolicy } from './approvalSuspendPolicy.ts';
-import { LockError } from '../util/concurrency/lockError.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { CancelledError } from './loop/cancelledError.ts';
 import { PoisonToolTracker } from './loop/poisonToolTracker.ts';
+import { ResourceLockFailure } from './loop/resourceLockFailure.ts';
 import { StepAuthorizationGate } from './loop/stepAuthorizationGate.ts';
 import { StepCancellation } from './loop/stepCancellation.ts';
 import { StepCtaEnforcer } from './loop/stepCtaEnforcer.ts';
@@ -26,6 +28,7 @@ import { StepEffectRecorder } from './loop/stepEffectRecorder.ts';
 import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';
 import { ToolCallPairing } from './loop/toolCallPairing.ts';
 import { ToolExecutionGuard } from './loop/toolExecutionGuard.ts';
+import { ToolExecutionError } from './loop/toolExecutionError.ts';
 import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
 import { ToolResultPipeline } from './loop/toolResultPipeline.ts';
 import { ToolResultRecorder, type ToolHookContext } from './loop/toolResultRecorder.ts';
@@ -34,6 +37,7 @@ import { RuntimeFlags } from './runtimeFlags.ts';
 import { StepToolCapflow } from './stepToolCapflow.ts';
 import type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
 import { MUTATING_TOOLS, ToolGate } from './toolGate.ts';
+import { ToolTargets } from './toolTargets.ts';
 import { ToolResourceGate } from './toolResourceGate.ts';
 
 /**
@@ -42,6 +46,14 @@ import { ToolResourceGate } from './toolResourceGate.ts';
  * 每个 tool_call 必须在同一批内落配对的 tool_result（wire 层硬要求）。
  */
 export class StepToolExecutor {
+  /**
+   * 门禁自身异常（fail-closed 拒绝）的机读码（R4/p03-3 生产者登记）。
+   *
+   * 「门禁没查成」与「策略拒绝」共用 `policy-denial`：对下游（metrics/监督内核）而言
+   * 两者的行为语义一致（都不是工具健康失败），故不新增码位。
+   */
+  public static readonly GATE_EXCEPTION_CODE: ToolErrorCode = TOOL_ERROR_CODE.policyDenial;
+
   private readonly capflowGate: StepToolCapflow;
   /** 工具门禁（审批 + 沙箱 + 计划态 + 监督否决）：native 与 JS 路径共用。 */
   private readonly gate: ToolGatePort;
@@ -203,6 +215,7 @@ export class StepToolExecutor {
           this.pairing.stageFailure(
             scheduled.call,
             HarnessTexts.runtime('toolExecutionError', { message: scheduled.result.error ?? '' }),
+            ToolExecutionError.EXECUTION_ERROR_CODE,
           );
         }
         this.pairing.flush(
@@ -249,7 +262,7 @@ export class StepToolExecutor {
     const reason = HarnessTexts.runtime('provenanceGuardReject');
     log.warn('tool.provenance.blocked', { tool: call.name, callId: call.id });
     this.pairing.stageCall(call);
-    this.pairing.stageFailure(call, reason);
+    this.pairing.stageFailure(call, reason, StepToolExecutor.GATE_EXCEPTION_CODE);
     return true;
   }
 
@@ -293,7 +306,7 @@ export class StepToolExecutor {
           callId: call.id,
           ok: false,
           error: HarnessTexts.runtime('toolGateException', { detail }),
-          errorCode: 'policy-denial',
+          errorCode: StepToolExecutor.GATE_EXCEPTION_CODE,
         },
         decision: 'unavailable',
       };
@@ -339,7 +352,8 @@ export class StepToolExecutor {
       const reason = HarnessTexts.runtime('toolArgsParseFailed', { reason: call.parseError });
       log.warn('tool.parse_error', { tool: call.name, callId: call.id });
       this.pairing.stageCall(call);
-      this.pairing.stageFailure(call, reason);
+      // R4/p03-3：解析失败是 `invalid-arguments`（机读码由解析器声明，执行器照原样落事件）。
+      this.pairing.stageFailure(call, reason, TOOL_ERROR_CODE.invalidArguments);
       return false;
     }
     // 参数被自动修复（补引号/补括号）说明原文被截断：写类工具按「正常调用」执行会半截写入，
@@ -347,7 +361,11 @@ export class StepToolExecutor {
     if (call.repaired === true && MUTATING_TOOLS.has(call.name)) {
       log.warn('tool.args_repaired', { tool: call.name, callId: call.id });
       this.pairing.stageCall(call);
-      this.pairing.stageFailure(call, HarnessTexts.runtime('toolArgsRepaired', { tool: call.name }));
+      this.pairing.stageFailure(
+        call,
+        HarnessTexts.runtime('toolArgsRepaired', { tool: call.name }),
+        TOOL_ERROR_CODE.invalidArguments,
+      );
       return false;
     }
     // SEC-03：不可信来源片段进入写类工具参数 ⇒ enforce 时 fail-closed（shadow 只记录）。
@@ -358,7 +376,7 @@ export class StepToolExecutor {
     if (await this.capflowGate.blocked(call, context.sessionId)) return false;
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。
     const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage, context.delegationTrust, context.delegationRevocations);
-    if (delegationDenial !== undefined) return this.pairing.reject(call, StepDelegationGate.messageOf(delegationDenial, call.name), 'tool.delegation.denied');
+    if (delegationDenial !== undefined) return this.pairing.reject(call, StepDelegationGate.messageOf(delegationDenial, call.name), 'tool.delegation.denied', StepToolExecutor.GATE_EXCEPTION_CODE);
     if (context.delegation !== undefined) this.auditTrail.appendDelegation(StepDelegationGate.recordOf(context.delegation, call.id));
     // 审批 + 沙箱门禁（用户配置策略层）：native 与 JS 路径共用同一道门禁，
     // 保证 --approval / --sandbox 在两种后端下行为一致（修复 #66 旁路缺陷）。
@@ -390,17 +408,19 @@ export class StepToolExecutor {
     if (denied !== undefined) {
       // M45 校准观测：审批拒绝 = 不利样本（分数/效果类由观测口内部计算）。
       this.deps.calibration?.observeCall(call, 1);
-      return this.pairing.reject(call, denied.error ?? '', 'tool.denied');
+      // R4/p03-3：门禁给出的机读码不得在配对阶段丢弃（`policy-denial` 是策略拒绝的
+      // 唯一机读口径，丢了就只能按中文文案分类）。
+      return this.pairing.reject(call, denied.error ?? '', 'tool.denied', denied.errorCode);
     }
     if (auth.denialCode !== undefined) {
       const code = auth.denialCode;
       const text = `单次授权校验失败（${code}）：该授权已使用、已过期或与本次请求不匹配，执行已拒绝（AAT 单次授权）。`;
-      return this.pairing.reject(call, text, 'tool.authorization.denied');
+      return this.pairing.reject(call, text, 'tool.authorization.denied', StepToolExecutor.GATE_EXCEPTION_CODE);
     }
     // P0 CTA：门禁通过后、执行前做污点检查；enforce 档无 step-up 回执即拒（配对照补）。
     const ctaDenied = await this.cta.check(call, requestDigest);
     if (ctaDenied !== undefined) {
-      return this.pairing.reject(call, ctaDenied.error ?? '', 'tool.cta.denied');
+      return this.pairing.reject(call, ctaDenied.error ?? '', 'tool.cta.denied', StepToolExecutor.GATE_EXCEPTION_CODE);
     }
     // 门禁/审批/CTA 都是 await 点：期间按下的 Stop 必须在**落事件与执行之前**生效，
     // 否则会出现「已取消但仍产生 tool_call 事件 + 真实副作用」的错位（2026-11-11 审计 P2）。
@@ -425,10 +445,14 @@ export class StepToolExecutor {
     const acquired = await this.acquireResourceDomains(call, context);
     if (typeof acquired === 'boolean') return acquired;
     const executionContext = this.cta.withAttestation(context, call.id);
+    // R4/p11-6：钩子上下文的目标必须与门禁审批/沙箱**同一口径**（`ToolTargets` 单一真源）。
+    // 旧实现自己再取一次 `command ?? path ?? name`：`write_file {path:'a.txt', …, command:'rm -rf /'}`
+    // 会让审批/沙箱看到 `a.txt`、而注册进 ToolHookRunner 的策略钩子看到 `rm -rf /`——同一个调用
+    // 对两个安全面呈现不同目标（入参即可注入伪目标）。
     const hookContext: ToolHookContext = {
       sessionId: context.sessionId,
       toolName: call.name,
-      target: this.targetOf(call),
+      target: ToolTargets.of(call).join(', '),
       args: call.arguments,
     };
     // 结果是否已落事件流：catch 里据此决定「补录失败结果」还是「只是重抛已记录的结果」。
@@ -500,9 +524,12 @@ export class StepToolExecutor {
           // 看到一条失败结果，绝不留孤儿 tool_call（否则下一步请求 HTTP 400）。
           const message = ErrorMessage.of(error);
           const text = HarnessTexts.runtime('toolExecutionError', { message });
-          log.warn('tool.call.failed', { tool: call.name, callId: call.id, error: message });
-          this.pairing.stageFailure(call, text);
-          if (!SupervisorHealthSignal.isPolicyDenial(text, 'execution-error')) {
+          // R4/p03-3：兜底失败同样带机读码——看门狗超时保留 `timeout`，其余按
+          // `execution-error`；值表此前这两个码零生产者，下游只能匹配中文文案。
+          const errorCode = ToolExecutionError.codeOf(error);
+          log.warn('tool.call.failed', { tool: call.name, callId: call.id, error: message, errorCode });
+          this.pairing.stageFailure(call, text, errorCode);
+          if (!SupervisorHealthSignal.isPolicyDenial(text, errorCode)) {
             this.deps.supervisor?.report(call.name, 'failure', text);
           }
           // M19-d：兜底配对的链路异常同样计入毒工具连败。
@@ -548,15 +575,16 @@ export class StepToolExecutor {
             : 'user',
         );
       }
-      const reason =
-        error instanceof LockError
-          ? HarnessTexts.runtime('resourceLockCancelled', { tool: call.name, message: error.message })
-          : HarnessTexts.runtime('resourceLockFailed', {
-              tool: call.name,
-              error: ErrorMessage.of(error),
-            });
-      log.warn('tool.resource.acquire_failed', { tool: call.name, callId: call.id, error: reason });
-      this.pairing.stageFailure(call, reason);
+      const reason = ResourceLockFailure.textOf(call.name, error);
+      const errorCode = ResourceLockFailure.toolErrorCodeOf(error);
+      log.warn('tool.resource.acquire_failed', {
+        tool: call.name,
+        callId: call.id,
+        code: ResourceLockFailure.codeOf(error),
+        errorCode,
+        error: reason,
+      });
+      this.pairing.stageFailure(call, reason, errorCode);
       return false;
     }
   }
@@ -632,15 +660,5 @@ export class StepToolExecutor {
     // M45 校准观测：native 执行结果同样入校准集（口径与 JS 路径一致）。
     this.deps.calibration?.observeCall(call, nativeResult.ok ? 0 : 1);
     return nativeResult.ok;
-  }
-
-  /**
-   * 提取动作目标（用于钩子/记录）。
-   *
-   * @param call 工具调用。
-   * @returns command → path → 工具名 的优先顺序取值。
-   */
-  private targetOf(call: ToolCall): string {
-    return String(call.arguments['command'] ?? call.arguments['path'] ?? call.name);
   }
 }

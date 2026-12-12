@@ -9,6 +9,7 @@ import { McpProtocol } from './mcpProtocol.ts';
 import { McpRequestContext, type ParsedMcpRequestContext } from './mcpRequestContext.ts';
 import { McpSecretGuard } from './mcpSecretGuard.ts';
 import type { McpErrorPayload } from "./mcpServer/mcpErrorPayload.ts";
+import type { InflightCall } from "./mcpServer/inflightCall.ts";
 import type { McpSubscriptionEvent } from './mcpSubscriptionHub.ts';
 import { McpSubscriptionService } from './mcpSubscriptionService.ts';
 import { McpTraceContext } from './mcpTraceContext.ts';
@@ -45,6 +46,8 @@ export class McpServer {
   private readonly methods: McpMethodService;
   /** 订阅服务（listen / publish / 关闭）。 */
   private readonly subscriptions: McpSubscriptionService;
+  /** 在途 `tools/call`（requestId → 归属 + 取消手段；结束即摘除）。 */
+  private readonly inflight = new Map<string, InflightCall>();
 
   /**
    * @param options 传输、工具集、门禁、资源/提示后端、缓存与 MRTR live handler。
@@ -76,10 +79,17 @@ export class McpServer {
   }
 
   /**
-   * 优雅关闭全部订阅（先发完成响应再关流）。幂等。
+   * 优雅关闭全部订阅与在途调用（先发完成响应再关流）。幂等。
+   *
+   * 在途 `tools/call` 一并标记取消后中止：停机后不再向已关闭的传输回包。
    * @returns 无返回值。
    */
   public close(): void {
+    for (const entry of this.inflight.values()) {
+      entry.cancelled = true;
+      entry.controller.abort();
+    }
+    this.inflight.clear();
     this.subscriptions.closeAll();
   }
 
@@ -156,7 +166,7 @@ export class McpServer {
   }
 
   /**
-   * 分发给业务处理器并回复（`subscriptions/listen` 不回复）。
+   * 分发给业务处理器并回复（`subscriptions/listen` 不回复；被取消的 `tools/call` 也不回复）。
    * @param request 请求。
    * @param context 请求上下文。
    * @returns 无返回值。
@@ -165,16 +175,23 @@ export class McpServer {
     request: RpcRequest,
     context: ParsedMcpRequestContext,
   ): Promise<void> {
+    // 在途 tools/call 登记：请求级信号由 `notifications/cancelled` 触发（p25-4）。
+    const inflight =
+      request.method === McpProtocol.METHOD_TOOLS_CALL ? this.beginCall(request.id, context) : undefined;
+    const callContext =
+      inflight === undefined ? context : { ...context, signal: inflight.controller.signal };
     try {
       if (request.method === McpProtocol.METHOD_SUBSCRIPTIONS_LISTEN) {
-        this.subscriptions.listen(request.params ?? {}, context, request.id);
+        this.subscriptions.listen(request.params ?? {}, callContext, request.id);
         return;
       }
-      const result = await this.methods.dispatch(request.method, request.params ?? {}, context);
+      const result = await this.methods.dispatch(request.method, request.params ?? {}, callContext);
+      // 取消语义：被取消的请求不得再回包（否则客户端会把一个已放弃的调用当成有效结果）。
+      if (inflight?.cancelled === true) return;
       this.options.transport.send(
         jsonRpc.response(
           request.id,
-          McpServer.decorateResult(request.method, result, context, {
+          McpServer.decorateResult(request.method, result, callContext, {
             cache: this.cache,
             serverInfo: this.serverInfo,
             tracePropagation: this.options.tracePropagation !== false,
@@ -182,18 +199,100 @@ export class McpServer {
         ),
       );
     } catch (error) {
+      if (inflight?.cancelled === true) return;
       this.replyError(request, error);
+    } finally {
+      // 只摘除本次登记的条目：同 id 的新调用（协议未定义并发同 id）不得被前一次的收尾误删。
+      if (inflight !== undefined && this.inflight.get(McpServer.callKeyOf(request.id)) === inflight) {
+        this.inflight.delete(McpServer.callKeyOf(request.id));
+      }
     }
   }
 
   /**
-   * 处理通知：只认 `notifications/cancelled`（用于结束订阅）。
+   * 登记一条在途 `tools/call`。
+   * @param requestId 请求 id。
+   * @param context 请求上下文（取归属签名）。
+   * @returns 在途登记（调用方负责在结束时摘除）。
+   */
+  private beginCall(requestId: string | number, context: ParsedMcpRequestContext): InflightCall {
+    const entry: InflightCall = {
+      owner: McpServer.signatureOf(context.clientInfo),
+      controller: new AbortController(),
+      cancelled: false,
+    };
+    this.inflight.set(McpServer.callKeyOf(requestId), entry);
+    return entry;
+  }
+
+  /**
+   * 按 requestId 取消一条在途 `tools/call`（归属校验通过才生效）。
+   *
+   * 2026-12-12 CR5/p25-4：旧实现只把 `notifications/cancelled` 路由到订阅，在途工具调用
+   * 结构上不可取消（长工具跑满、断连不回收），且订阅取消无归属校验（同端点内多客户端互相
+   * 干扰，且不留痕）。现在两条取消走同一入口，都要求归属一致，并留一条审计日志。
+   * @param requestId 取消请求里的目标 id（未知形状忽略）。
+   * @param owner 取消请求方的归属签名。
+   * @returns 无返回值。
+   */
+  private cancelInflight(requestId: unknown, owner: string): void {
+    if (typeof requestId !== 'number' && typeof requestId !== 'string') return;
+    const entry = this.inflight.get(McpServer.callKeyOf(requestId));
+    if (entry === undefined) return;
+    if (entry.owner !== owner) {
+      log.warn('mcp.request.cancel_foreign', { requestId: String(requestId) });
+      return;
+    }
+    entry.cancelled = true;
+    entry.controller.abort();
+    log.info('mcp.request.cancelled', { requestId: String(requestId) });
+  }
+
+  /**
+   * 客户端归属签名（`name@version`；未自述为空串）。
+   * @param info `_meta.clientInfo`。
+   * @returns 签名。
+   */
+  private static signatureOf(info: { readonly name: string; readonly version: string } | undefined): string {
+    return info === undefined ? '' : `${info.name}@${info.version}`;
+  }
+
+  /**
+   * 从取消通知的 `_meta` 取归属签名（缺 `_meta` / 非对象 ⇒ 空串 = 匿名客户端）。
+   * @param meta 通知参数里的 `_meta`。
+   * @returns 签名。
+   */
+  private static signatureOfMeta(meta: unknown): string {
+    if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) return '';
+    const info = (meta as Record<string, unknown>)[McpProtocol.META_CLIENT_INFO];
+    if (typeof info !== 'object' || info === null) return '';
+    const name = (info as Record<string, unknown>)['name'];
+    const version = (info as Record<string, unknown>)['version'];
+    return typeof name === 'string' && typeof version === 'string'
+      ? McpServer.signatureOf({ name, version })
+      : '';
+  }
+
+  /**
+   * 在途调用 Map 键（数字 id 与字符串 id 不混淆）。
+   * @param id 请求 id。
+   * @returns Map 键。
+   */
+  private static callKeyOf(id: string | number): string {
+    return `${typeof id}:${String(id)}`;
+  }
+
+  /**
+   * 处理通知：只认 `notifications/cancelled`（关订阅 + 取消在途工具调用）。
    * @param message 通知。
    * @returns 无返回值。
    */
   private handleNotification(message: RpcNotification): void {
     if (message.method !== McpProtocol.NOTIFICATION_CANCELLED) return;
-    this.subscriptions.cancel((message.params ?? {})['requestId']);
+    const params = message.params ?? {};
+    const owner = McpServer.signatureOfMeta(params['_meta']);
+    this.subscriptions.cancel(params['requestId'], owner);
+    this.cancelInflight(params['requestId'], owner);
   }
 
   /**

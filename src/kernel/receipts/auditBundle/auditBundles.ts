@@ -1,5 +1,7 @@
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
 import type { AuditBundle, AuditBundleProblem, AuditBundleProblemCode, AuditBundleSession, AuditBundleVerdict, SignedAuditBundle } from "../../../contracts/ports/receipts/auditBundle.ts";
+import type { ExecutionGraph } from "../../../contracts/ports/receipts/executionGraph.ts";
+import type { SignedExecutionGraph } from "../../../contracts/ports/receipts/executionGraph.ts";
 import type { AuditPack } from "../../../contracts/ports/receipts/auditPack.ts";
 import type { ExecutionCertificate, SignedExecutionCertificate } from "../../../contracts/ports/receipts/executionCertificate.ts";
 import { Shape } from '../../util/shapeGuard/shape.ts';
@@ -21,7 +23,27 @@ export class AuditBundles {
   /* v8 ignore next */
   private constructor() {}
 
-  /** 审计包形状（schema 即类型表；结构与判定的对齐由 M16 契约判据钉死）。 */
+  /** 回执信封形状（只核绑定用到的字段；链语义由 `AuditPacks.verify` 判）。 */
+  private static readonly receiptShape = Shape.objectOf({
+    payload: Shape.objectOf({
+      issuerId: Shape.isString,
+      seq: Shape.isInteger,
+      receiptId: Shape.isString,
+      previousReceiptHash: Shape.isString,
+    }),
+    signature: Shape.optional(Shape.nullable(Shape.isObject)),
+    anchors: Shape.optional(Shape.arrayOf(Shape.isObject)),
+  });
+
+  /**
+   * 审计包形状（schema 即类型表；结构与判定的对齐由 M16 契约判据钉死）。
+   *
+   * R4/p04-3：嵌套材料逐层守卫。旧形状只核 `{version,exportedAt,sessions}`，于是
+   * `sessions[].receipts=[{}]`（`payload` 缺失）会在 `receiptBindingOf` 抛裸 TypeError、
+   * `graph` 畸形会在 `verifyGraph` 的 `.map` 抛错——公开复核器必须回机读码，不能把客户端
+   * 输入错误变成异常（`scripts/verifyBundle.ts` 明确依赖「入参形状由 verify 自身 fail-closed」）。
+   * 深一层的语义（链结构/签名/锚定）仍由各校验器判定，这里只做**结构**。
+   */
   private static readonly bundleShape = Shape.objectOf({
     version: Shape.literal(1),
     exportedAt: Shape.isString,
@@ -30,13 +52,35 @@ export class AuditBundles {
         sessionId: Shape.isString,
         events: Shape.arrayOf(Shape.isObject),
         certificate: Shape.isObject,
+        receipts: Shape.optional(Shape.arrayOf(AuditBundles.receiptShape)),
       }),
     ),
+    graph: Shape.optional(Shape.isObject),
+    receipts: Shape.optional(Shape.arrayOf(AuditBundles.receiptShape)),
+    reliability: Shape.optional(Shape.isObject),
+  });
+
+  /** 整包签名块形状（`ReceiptSignature`：alg/kid/value 必填，version 可选）。 */
+  private static readonly envelopeShape = Shape.objectOf({
+    alg: Shape.literal('EdDSA', 'ES256'),
+    kid: Shape.isString,
+    value: Shape.isString,
+    version: Shape.optional(Shape.literal(1, 2)),
   });
 
   /** 形状守卫。 */
   private static isBundleShape(value: unknown): value is AuditBundle {
     return AuditBundles.bundleShape(value);
+  }
+
+  /** 信封形态判别（`bundle` 键存在即按已签名信封处理）。 */
+  private static hasEnvelopeShape(value: unknown): boolean {
+    return Shape.isObject(value) && Object.hasOwn(value, 'bundle');
+  }
+
+  /** 整包签名块形状守卫。 */
+  private static isEnvelopeShape(value: unknown): boolean {
+    return AuditBundles.envelopeShape(value);
   }
 
   /**
@@ -176,12 +220,23 @@ export class AuditBundles {
         commitmentChecked: false,
       };
     }
-    const bundle = 'bundle' in signed ? signed.bundle : signed;
+    // R4/p04-3：信封形态只判一次；信封里 `signature` 畸形（null/缺 kid）不得走后续
+    // `signature.kid` 裸解引用。
+    const envelope = AuditBundles.hasEnvelopeShape(signed) ? (signed as SignedAuditBundle) : undefined;
+    const bundle = envelope !== undefined ? envelope.bundle : (signed as AuditBundle);
     const problems: AuditBundleProblem[] = [];
     if (!AuditBundles.isBundleShape(bundle)) {
       return {
         ok: false,
         problems: [{ code: 'MALFORMED_BUNDLE', detail: `审计包形状非法` }],
+        signatureChecked: false,
+        commitmentChecked: false,
+      };
+    }
+    if (envelope !== undefined && !AuditBundles.isEnvelopeShape(envelope.signature)) {
+      return {
+        ok: false,
+        problems: [{ code: 'MALFORMED_BUNDLE', detail: `审计包签名块形状非法（alg/kid/value 缺失或类型不符）` }],
         signatureChecked: false,
         commitmentChecked: false,
       };
@@ -208,21 +263,23 @@ export class AuditBundles {
       certificateChecked += outcome.checked;
     }
     AuditBundles.verifyGlobalReceipts(bundle, options.trustStore, options.anchorTrust, problems);
-    AuditBundles.verifyGraph(bundle, seen, options.trustStore, problems);
+    const graph = AuditBundles.verifyGraph(bundle, seen, options.trustStore, problems);
     let envelopeClaims = 0;
     let envelopeChecked = 0;
-    if ('signature' in signed) {
+    if (envelope !== undefined) {
       envelopeClaims = 1;
-      if (options.trustStore?.[signed.signature.kid] !== undefined) {
+      if (options.trustStore?.[envelope.signature.kid] !== undefined) {
         envelopeChecked = 1;
       }
-      const verdict = EnvelopeSignature.verify(bundle, signed.signature, options.trustStore);
+      const verdict = EnvelopeSignature.verify(bundle, envelope.signature, options.trustStore);
       if (!verdict.ok) {
         problems.push({ code: verdict.code, detail: `审计包${String(verdict.detail)}` });
       }
     }
-    const claims = certificateClaims + envelopeClaims;
-    const checked = certificateChecked + envelopeChecked;
+    // R4/p02-4：图签名与包/证书签名同口径计入 `signatureChecked`——「图验过」不能被
+    // 包级汇总吞掉（否则签名图与未签名图在结论上不可区分）。
+    const claims = certificateClaims + envelopeClaims + graph.claims;
+    const checked = certificateChecked + envelopeChecked + graph.checked;
     const signatureChecked = claims > 0 && checked === claims;
     const commitmentChecked = AuditBundles.verifyCommitment(
       bundle,
@@ -503,22 +560,20 @@ export class AuditBundles {
     }
   }
 
-  /** 执行图复核：节点会话必须在包内 + 图结构/签名。 */
+  /**
+   * 执行图复核：节点会话必须在包内 + 图结构/签名。
+   *
+   * R4/p04-3：畸形图先由 `ExecutionGraphs.verify` 回 `MALFORMED_GRAPH`（不再 `.map` 裸解引用）；
+   * R4/p02-4：返回图的签名声明/实查计数，供整包 `signatureChecked` 同口径汇总。
+   * @returns 图签名的声明数与实查数。
+   */
   private static verifyGraph(
     bundle: AuditBundle,
     seen: ReadonlySet<string>,
     trustStore: TrustStore | undefined,
     problems: AuditBundleProblem[],
-  ): void {
-    if (bundle.graph === undefined) return;
-    const graphSessions = new Set(bundle.graph.nodes.map((node) => node.sessionId));
-    const missing = [...graphSessions].filter((sessionId) => !seen.has(sessionId));
-    if (missing.length > 0) {
-      problems.push({
-        code: 'GRAPH_INVALID',
-        detail: `执行图引用了审计包中不存在的会话：${String(missing.join(', '))}`,
-      });
-    }
+  ): { readonly claims: number; readonly checked: number } {
+    if (bundle.graph === undefined) return { claims: 0, checked: 0 };
     const graphVerdict = ExecutionGraphs.verify(
       bundle.graph,
       bundle.sessions.map((session) => ({ events: session.events })),
@@ -530,5 +585,35 @@ export class AuditBundles {
         detail: `执行图复核失败：${String(graphVerdict.problems.map((problem) => problem.code).join(','))}`,
       });
     }
+    if (graphVerdict.problems.some((problem) => problem.code === 'MALFORMED_GRAPH')) {
+      // 形状非法时节点集合不可读：跳过会话归属比对（不把畸形输入再解引用一次）。
+      return { claims: 0, checked: 0 };
+    }
+    const missing = [...AuditBundles.graphNodeIdsOf(bundle.graph)].filter(
+      (sessionId) => !seen.has(sessionId),
+    );
+    if (missing.length > 0) {
+      problems.push({
+        code: 'GRAPH_INVALID',
+        detail: `执行图引用了审计包中不存在的会话：${String(missing.join(', '))}`,
+      });
+    }
+    return {
+      claims: AuditBundles.hasGraphEnvelope(bundle.graph) ? 1 : 0,
+      checked: graphVerdict.signatureChecked ? 1 : 0,
+    };
+  }
+
+  /** 图节点会话 id（信封形态先解包；调用前已确认形状合法）。 */
+  private static graphNodeIdsOf(value: unknown): readonly string[] {
+    const graph = AuditBundles.hasGraphEnvelope(value)
+      ? (value as SignedExecutionGraph).graph
+      : (value as ExecutionGraph);
+    return graph.nodes.map((node) => node.sessionId);
+  }
+
+  /** 图是否是已签名信封（`{graph, signature}`）；外部嵌入方可传信封形态。 */
+  private static hasGraphEnvelope(value: unknown): boolean {
+    return Shape.isObject(value) && Object.hasOwn(value, 'graph');
   }
 }

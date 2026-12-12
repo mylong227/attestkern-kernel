@@ -22,4 +22,10 @@ export interface PluginRegistryOptions {
   readonly bundledBaseDir?: string;
   /** 远程下载器（测试可注入）。 */
   readonly downloader?: RemoteDownloader;
+  /**
+   * 宿主信任记录的归属根（缺省 `AttestHome`）：`install` 把「安装器判定的来源 + 清单摘要」
+   * 写进 `<home>/plugin-trust.json`，装载期据此决定是否允许宿主内 import（R4/p02-2）。
+   * 测试注入临时家目录，避免污染真实 `~/.attestkern`。
+   */
+  readonly home?: string;
 }

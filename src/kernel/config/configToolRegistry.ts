@@ -14,6 +14,7 @@ import { ReadFileTool } from '../adapters/tool/fs/readFileTool.ts';
 import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
 import { WriteFileTool } from '../adapters/tool/fs/writeFileTool.ts';
 import { CheckpointTool } from '../adapters/tool/git/checkpointTool.ts';
+import { SandboxCommandWrapper } from '../adapters/sandbox/sandboxCommandWrapper.ts';
 import { RecallTool } from '../adapters/tool/memory/recallTool.ts';
 import { RememberTool } from '../adapters/tool/memory/rememberTool.ts';
 import { MemoryDirectoryTool } from '../adapters/tool/memory/memoryDirectoryTool.ts';
@@ -259,7 +260,20 @@ export class ConfigToolRegistry {
     // 工具族共用同一策略实例：shell / shell_interactive 的裁决口径不漂移。
     const shellPolicy = new ShellCommandPolicy();
     // OS 级 profile（bwrap/unshare）自带命令包装；策略档没有该方法，保持原样执行。
-    const commandWrapper = seed.sandbox.wrapCommand?.bind(seed.sandbox);
+    // 2026-12-12 CR R4/p09-1：**晚绑定**到调用期根——子代理复用同一个 shell 工具实例，
+    // 但它的 `context.workspaceRoot` 是隔离工作树；装配期绑定会把子代写入按父根沙箱裁决。
+    const commandWrapper =
+      seed.sandbox.wrapCommand === undefined
+        ? undefined
+        : new SandboxCommandWrapper(seed.sandbox, seed.workspaceRoot);
+    const wrapperOptions =
+      commandWrapper === undefined
+        ? {}
+        : {
+            commandWrapper: (command: string, cwd: string): string =>
+              commandWrapper.wrap(command, cwd),
+            commandWrapperRelease: (wrapped: string): void => commandWrapper.release(wrapped),
+          };
     const shell = new ShellTool({
       policy: shellPolicy,
       jobs,
@@ -269,7 +283,7 @@ export class ConfigToolRegistry {
       ...(seed.egressProxyPort !== undefined
         ? { egressProxyPort: seed.egressProxyPort }
         : {}),
-      ...(commandWrapper !== undefined ? { commandWrapper } : {}),
+      ...wrapperOptions,
     });
     // 交互式 / 持久 PTY：TTY 环境下把终端交给命令（`stdio: 'inherit'`），非 TTY 一律 fail-closed
     // 并给出可执行原因——补齐「TUI 类命令拿不到真终端」这条腿（2026-09-19 全量收口）。
@@ -280,7 +294,7 @@ export class ConfigToolRegistry {
       ...(seed.egressProxyPort !== undefined
         ? { egressProxyPort: seed.egressProxyPort }
         : {}),
-      ...(commandWrapper !== undefined ? { commandWrapper } : {}),
+      ...wrapperOptions,
     });
     const reader = new ReadFileTool(ledger, seed.workspaceRoot);
     const writer = new WriteFileTool(seed.workspaceRoot, ledger);
@@ -301,6 +315,8 @@ export class ConfigToolRegistry {
    * @param {{ readonly todo: TodoPort; readonly plan: PlanPort; readonly userResponder: UserResponder; readonly planMode: boolean; }} planning - planning
    * @param discovery discovery - discovery
    * @param {RetrievalPort} retrieval - retrieval
+   * @param childTools 子代工具视图的内层端口（2026-12-12 CR R3-U6：传**已装饰**端口，
+   *   使子代理的写源码调用同样经过自验证/写后诊断；装饰器按 ctx 根在调用期生效）
    * @returns {ToolIndex} tool_search 背后的工具索引（调用方在 extraTools 注册完后须 reindex，
    *   否则经 --tool-files / extraTools 注入的自定义工具永远不出现在检索结果里——2026-10-03 修，审计 T6）
    */
@@ -315,6 +331,7 @@ export class ConfigToolRegistry {
     },
     discovery: ToolDiscoveryPort,
     retrieval: RetrievalPort,
+    childTools: ToolPort = registry,
   ): ToolIndex {
     const { subagent: subagentOptions, tree, ...ports } = seed;
     // 三条子代路径（subagent / run_goal / run_workflow）共用同一份子代步数预算：
@@ -324,7 +341,7 @@ export class ConfigToolRegistry {
     // 时三条路又各自为政。
     const childPorts = {
       ...ports,
-      tools: registry,
+      tools: childTools,
       maxSteps: subagentOptions.maxSteps ?? DEFAULT_SUBAGENT_MAX_STEPS,
     };
     const spawner = new SubagentTool(new SubagentOrchestrator(childPorts, subagentOptions, tree));
@@ -624,12 +641,41 @@ export class ConfigToolRegistry {
   ): DefaultToolsResult {
     const registry = new RegistryToolPort();
     ConfigToolRegistry.registerCoreTools(registry, seed, workers, planning);
+    // P1-⑦ 写后自动诊断：装配了 LSP 且适配器支持 diagnostics 时包一层（否则原样返回）。
+    const withDiagnostics =
+      lsp === undefined
+        ? registry
+        : ConfigToolRegistry.withPostWriteDiagnostics(registry, lsp, seed.workspaceRoot);
+    // 多候选补丁只在自验证开启时注册：它需要可探测/显式测试命令，否则只会多一个失败面。
+    const verification = selfVerify === undefined ? undefined : {
+      policy: selfVerify,
+      runner: new ShellTestCommandRunner(seed.sandbox, ConfigToolRegistry.codeExecutorGate(seed)),
+    };
+    // P3 自验证回环：仅在策略存在（= 仓库有测试脚本且配置开启）时包装；
+    // 缺省不包装 ⇒ 与 P3 之前逐字等价（零行为变更）。
+    //
+    // 2026-12-12 CR R3-U6：装饰器在 `registerAgentTools` **之前**包好，并把装饰后的端口作为
+    // 子代工具视图的内层端口。装饰器自身按 `context.workspaceRoot` 在调用期解析根，故子代理
+    // 在隔离树里的写同样触发自验证/写后诊断（此前子代理直接拿裸注册表，两条装饰全部旁路）。
+    const port =
+      verification === undefined
+        ? withDiagnostics
+        : ConfigToolRegistry.withSelfVerify(
+            withDiagnostics,
+            verification.policy,
+            seed.workspaceRoot,
+            verification.runner,
+            decisionEngine,
+            verdictMode,
+            verdictTrace,
+          );
     const toolIndex = ConfigToolRegistry.registerAgentTools(
       registry,
       seed,
       planning,
       discovery,
       retrieval,
+      port,
     );
     ConfigToolRegistry.registerAuxiliaryTools(
       registry,
@@ -640,11 +686,6 @@ export class ConfigToolRegistry {
       lsp,
       identity,
     );
-    // 多候选补丁只在自验证开启时注册：它需要可探测/显式测试命令，否则只会多一个失败面。
-    const verification = selfVerify === undefined ? undefined : {
-      policy: selfVerify,
-      runner: new ShellTestCommandRunner(seed.sandbox, ConfigToolRegistry.codeExecutorGate(seed)),
-    };
     if (verification !== undefined) {
       const candidates = new PatchCandidatesTool(seed.workspaceRoot, {
         decisionEngine,
@@ -672,25 +713,6 @@ export class ConfigToolRegistry {
     if (deferredTools !== undefined && deferredTools.length > 0) {
       registry.markDeferred(deferredTools);
     }
-    // P1-⑦ 写后自动诊断：装配了 LSP 且适配器支持 diagnostics 时包一层（否则原样返回）。
-    const withDiagnostics =
-      lsp === undefined
-        ? registry
-        : ConfigToolRegistry.withPostWriteDiagnostics(registry, lsp, seed.workspaceRoot);
-    // P3 自验证回环：仅在策略存在（= 仓库有测试脚本且配置开启）时包装；
-    // 缺省不包装 ⇒ 与 P3 之前逐字等价（零行为变更）。
-    const port =
-      verification === undefined
-        ? withDiagnostics
-        : ConfigToolRegistry.withSelfVerify(
-            withDiagnostics,
-            verification.policy,
-            seed.workspaceRoot,
-            verification.runner,
-            decisionEngine,
-            verdictMode,
-            verdictTrace,
-          );
     // M22 插件切片：`PluginStackAssembler` 需要**裸注册表**（装饰器不转发 register/unregister，
     // 插件工具的注册/回收必须落在原表上），故与装饰后端口一起返回。
     return { port, registry };

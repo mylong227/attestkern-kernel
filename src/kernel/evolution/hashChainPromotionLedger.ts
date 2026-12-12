@@ -55,6 +55,25 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 哈希链晋升台账：JSONL 追加 + 快照/晋升/回滚三型条目 + 篡改检出。 */
 export class HashChainPromotionLedger implements PromotionLedgerPort {
+  /**
+   * 本账本的单行字节上限（32 MiB，2026-12-12 CR R4/p10-1）。
+   *
+   * ## 为什么不是默认的 1 MiB
+   *
+   * 本账本每个 `snapshot` 条目都携带**全量技能表**（快照是回滚锚点，不能分片丢内容）。
+   * 实测：13 个组合技能的快照行 ≈ 1.10 MB，已超 `JsonlLines` 的 1 MiB 默认上限 ⇒
+   * 正常业务规模就把账本读死（写入成功、下次 load 判死，且被误归因为「文件被手改」）。
+   * 手工维护的「技能表多大才算安全」不可接受：上限必须大于**一条合法快照**的量级。
+   *
+   * ## 这个值怎么来的
+   *
+   * 32 MiB ≈ 13 技能快照（1.1 MB）的 29 倍 ≈ 400 个中等技能的全量快照；单行到这个量级
+   * 说明技能表本身已异常膨胀（应另做体积治理），而不是账本上限配小了。
+   * 超限时读路径**不再静默判死**：如实给 `LIMIT_EXCEEDED` 机读码与可行动文案
+   * （调大上限 / 分段写），与「非 JSON / 断链」的取证处置分开。
+   */
+  public static readonly MAX_LINE_BYTES = 32 * 1024 * 1024;
+
   /** 落盘路径（undefined = 纯内存链）。 */
   private readonly path: string | undefined;
   /** ISO 时间戳注入点。 */
@@ -91,6 +110,8 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
   private readonly emitLock: PathLock | undefined;
   /** 上次 load 时的文件字节数（emit 时据此检测其他进程的追加并重放）。 */
   private loadedSize = -1;
+  /** 本实例的单行上限（缺省 {@link MAX_LINE_BYTES}；非法配置 fail-closed 回退缺省）。 */
+  private readonly maxLineBytes: number;
 
   /**
    * @param opts 落盘路径 / 目录 / 时间戳注入点 / 观测回调（缺省各取保守默认）
@@ -99,6 +120,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     this.now = opts.now ?? ((): string => new Date().toISOString());
     this.observe = opts.observer ?? ((msg, fields) => log.info(msg, fields));
     this.hmacKey = opts.hmacKey;
+    this.maxLineBytes = HashChainPromotionLedger.lineLimitOf(opts.maxLineBytes);
     this.path = opts.path ?? (opts.dir !== undefined ? join(opts.dir, 'ledger.jsonl') : undefined);
     if (this.path !== undefined) {
       this.appender = new DurableJsonlAppender(this.path);
@@ -109,6 +131,23 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         this.load(this.path);
       }
     }
+  }
+
+  /**
+   * 解析单行上限：正整数才生效，其余 fail-closed 回退缺省（关掉读侧防线不是「配置」）。
+   * @param value 选项值。
+   * @returns 生效的单行字节上限。
+   */
+  private static lineLimitOf(value: number | undefined): number {
+    if (value === undefined) return HashChainPromotionLedger.MAX_LINE_BYTES;
+    if (!Number.isSafeInteger(value) || value <= 0) {
+      log.warn('evolution.ledger.max_line_bytes.invalid', {
+        value,
+        fallback: HashChainPromotionLedger.MAX_LINE_BYTES,
+      });
+      return HashChainPromotionLedger.MAX_LINE_BYTES;
+    }
+    return value;
   }
 
   /**
@@ -140,12 +179,14 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
 
   /**
    * 还原到指定快照：定位 `seq` 处（或其之前最近）的 snapshot 条目，产出还原计划
-   * （目标技能表全量深副本），并把本次回滚本身入链（治理事件不隐身）。
+   * （目标技能表全量深副本），**先执行还原**，成功后才把本次回滚本身入链
+   * （治理事件不隐身，但绝不给没发生的还原记账）。
    * @param seq 回滚目标快照的 seq
+   * @param apply 可选还原执行口（组合根注入 `applyRestore`；抛错 ⇒ 不入链并原样上抛）
    * @returns 还原计划（apply 由调用方执行：表内 replace、快照外新增者 remove）
    * @throws 链已断裂，或定位不到 snapshot（seq 非法 / 链中无快照）时抛错（fail-closed，绝不静默空还原）
    */
-  public rollback(seq: number): SkillRestorePlan {
+  public rollback(seq: number, apply?: (plan: SkillRestorePlan) => void): SkillRestorePlan {
     const snapshot =
       this.path === undefined
         ? HashChainPromotionLedger.snapshotAt(this.entries, seq)
@@ -154,13 +195,19 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
       throw new AttestError(ErrorCode.NOT_FOUND, `rollback 定位不到快照（seq=${String(seq)}，链中无 ≤seq 的 snapshot 条目）`);
     }
     const skills = structuredClone(snapshot.skills ?? []);
+    const plan: SkillRestorePlan = { seq: snapshot.seq, skills };
+    // 2026-12-12 CR R4/p10-2：**先还原后入链**。旧顺序先 emit rollback 再让调用方 apply，
+    // apply 失败时链上已有一条「回滚成功」的史实，而技能表停在半应用——审计台账记了一次
+    // 没发生的还原，verify() 依然绿。顺序反过来后：apply 失败 ⇒ 链上无记录，调用方如实
+    // 报 restore-failed。
+    apply?.(plan);
     this.emit({ ts: this.now(), action: 'rollback', rollbackTo: snapshot.seq, skills });
     this.notify('evolution.ledger.rollback', {
       seq: snapshot.seq,
       rollbackTo: snapshot.seq,
       restored: skills.length,
     });
-    return { seq: snapshot.seq, skills };
+    return plan;
   }
 
   /**
@@ -201,7 +248,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
       }
       if (entry.seq > seq) return;
       if (entry.action === 'snapshot') snapshot = entry;
-    });
+    }, this.maxLineBytes);
     return snapshot;
   }
 
@@ -244,14 +291,11 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
           return;
         }
         prev = entry.hash;
-      });
+      }, this.maxLineBytes);
     } catch (error) {
-      return {
-        ok: false,
-        count,
-        brokenAt: count,
-        reason: `台账第 ${String(count + 1)} 行非 JSON（文件被截断或手改）`,
-      };
+      // 2026-12-12 CR R4/p10-1：单行超限与「非 JSON/断链」分开归因——前者的处置是
+      // 「调大上限/分段写」，后者才是取证与回滚。混成一句话会把正常业务规模误判成篡改。
+      return this.readFailure(this.path, error, count, count);
     }
     return failure ?? { ok: true, count };
   }
@@ -297,6 +341,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         ok: false,
         count: seq,
         brokenAt: entry.seq,
+        code: ErrorCode.STORAGE_CORRUPT,
         reason: `序号不连续：第 ${String(seq)} 条记录的 seq=${String(entry.seq)}（台账被重排/改号）`,
       };
     }
@@ -305,6 +350,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         ok: false,
         count: seq,
         brokenAt: entry.seq,
+        code: ErrorCode.STORAGE_CORRUPT,
         reason: `前驱不连续：seq=${String(entry.seq)} 的 prev ≠ 上一条 hash`,
       };
     }
@@ -319,10 +365,45 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         ok: false,
         count: seq,
         brokenAt: entry.seq,
+        code: ErrorCode.VERIFICATION_FAILED,
         reason: `哈希不匹配：seq=${String(entry.seq)} 内容被篡改或 hash 字段损坏`,
       };
     }
     return undefined;
+  }
+
+  /**
+   * 把读路径异常收敛为差异化的完整性报告（`LIMIT_EXCEEDED` 与非 JSON/断链分开归因）。
+   * @param path 台账路径（报告用）。
+   * @param error 读路径抛出的异常。
+   * @param count 已成功解析的条目数。
+   * @param lastSeq 已成功解析的最后一条 seq（非 JSON 归因用）。
+   * @returns 完整性报告（绝不再把上限问题说成「文件被手改」）。
+   */
+  private readFailure(
+    path: string,
+    error: unknown,
+    count: number,
+    lastSeq: number | undefined,
+  ): PromotionLedgerVerifyReport {
+    if (error instanceof AttestError && error.code === ErrorCode.LIMIT_EXCEEDED) {
+      return {
+        ok: false,
+        count,
+        brokenAt: count,
+        code: ErrorCode.LIMIT_EXCEEDED,
+        reason:
+          `台账第 ${String(count + 1)} 行超过单行上限 ${String(this.maxLineBytes)} 字节（LIMIT_EXCEEDED）：${path}。` +
+          `这是**读侧上限**问题（不是篡改，不要删账取证）：请提高 HashChainPromotionLedger.MAX_LINE_BYTES（或构造参数 maxLineBytes），或对大快照改为分段写入。`,
+      };
+    }
+    return {
+      ok: false,
+      count,
+      brokenAt: lastSeq,
+      code: ErrorCode.STORAGE_CORRUPT,
+      reason: `台账第 ${String(count + 1)} 行非 JSON（文件被截断或手改）`,
+    };
   }
 
   /**
@@ -344,7 +425,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
       } catch {
         // 截断/手改：保留可解析前缀供取证；verify() 会红，写入已被 broken 拦截。
       }
-    });
+    }, this.maxLineBytes);
     return all;
   }
 
@@ -407,7 +488,11 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
   }
 
   /**
-   * 文件比上次 load 时增长（另一进程追加过）⇒ 重放历史链后再继续。
+   * 文件比上次已知大小增长（另一进程追加过）⇒ 重放历史链后再继续。
+   *
+   * `loadedSize` 必须同时由**本实例自己的 append** 推进（见 `flush`）：否则每次 emit 都
+   * 认为「文件变大了」而全量重放历史（n 次晋升 = O(n²) 解析量 + 每次多读一遍 fsync 过的
+   * 整文件），注释宣称的 O(1) 优化根本无效。
    * @returns 无返回值（void）
    */
   private resyncIfGrew(): void {
@@ -419,6 +504,8 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     // 锁内读路径：另一进程可能正撕裂（半截写入后崩溃）——重放前自愈。
     this.appender?.repairSync();
     this.load(this.path);
+    // 观测：全量重放是 O(n) 的可见成本，发一行让「每次 append 都重放」可被发现与计量。
+    this.notify('evolution.ledger.resynced', { size, count: this.count });
   }
 
   /**
@@ -497,6 +584,15 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
       // 未推进内存态（emit 在 flush 成功后才 push/count），无需回滚。
       throw new AttestError(ErrorCode.INTERNAL_ERROR, `台账落盘失败：${String(err)}`);
     }
+    // 2026-12-12 CR R4/p10-4：自己的 append 也要推进 loadedSize——否则 resyncIfGrew
+    // 每次都判定「文件变大」并全量重放（O(n²)），这正是 P1 超长行自砖的加速器。
+    // 取大小是**尽力而为**：失败只影响性能（下条 emit 会重放一次），绝不能把已落盘的
+    // 条目判成写失败（那会让内存链不前进，下条写出重复 seq）。
+    try {
+      this.loadedSize = statSync(this.path).size;
+    } catch {
+      this.loadedSize = -1;
+    }
   }
 
   /**
@@ -523,6 +619,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
             ok: false,
             count,
             brokenAt: this.entries.at(-1)?.seq,
+            code: ErrorCode.STORAGE_CORRUPT,
             reason: `台账第 ${String(count + 1)} 行非 JSON（文件被截断或手改）`,
           };
           return;
@@ -540,14 +637,10 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
             this.entries.shift();
           }
         }
-      });
-    } catch {
-      failure = {
-        ok: false,
-        count,
-        brokenAt: this.entries.at(-1)?.seq,
-        reason: `台账第 ${String(count + 1)} 行非 JSON（文件被截断或手改）`,
-      };
+      }, this.maxLineBytes);
+    } catch (error) {
+      // 单行超限（LIMIT_EXCEEDED）与「非 JSON/断链」分开归因（R4/p10-1）。
+      failure = this.readFailure(path, error, count, this.entries.at(-1)?.seq);
     }
     this.count = count;
     this.lastHashValue = prev;

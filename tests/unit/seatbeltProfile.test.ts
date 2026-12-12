@@ -75,6 +75,21 @@ test('wrapCommand：profile 落在工作区外（OS 临时目录）、0600，且
   }
 });
 
+test('wrapCommand：cwd 越界（不在沙箱根内）⇒ fail-closed（R4/p22-4）', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-cwd-'));
+  const sandbox = new MacOsSeatbeltSandbox(workspace);
+  try {
+    assert.throws(
+      () => sandbox.wrapCommand('echo hi', join(workspace, '..')),
+      /沙箱拒绝 cwd/u,
+      '可写子路径不能由调用参数指定',
+    );
+  } finally {
+    sandbox.cleanup();
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
 test('dryRun：缺省 profile 路径同样在工作区外（跨平台不变）', () => {
   const sandbox = new MacOsSeatbeltSandbox('/ws');
   const workspace = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-dry-'));

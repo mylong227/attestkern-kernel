@@ -7,6 +7,13 @@ export interface BackgroundJob {
   readonly pid: number | undefined;
   /** 原始命令文本。 */
   readonly command: string;
+  /**
+   * 作业归属的会话 id（2026-12-12 CR R4/p19-1）。
+   *
+   * 一个 Runtime 服务多个会话：`list/status/output/kill` 只对本会话可见/可操作；
+   * 宿主事后归因也靠这个字段（此前快照里没有任何归属信息）。
+   */
+  readonly sessionId: string;
   /** 输出日志文件绝对路径（stdout + stderr 合流）。 */
   readonly logFile: string;
   /** 启动时刻（毫秒时间戳）。 */

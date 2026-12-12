@@ -37,6 +37,9 @@ export class AskApproval implements ApprovalPort {
    */
   public readonly name = 'ask';
 
+  /** 行为自述（2026-12-12 CR R4/p01-1）：未命中只读白名单的请求一律交询问/拒绝，从不无条件放行。 */
+  public readonly permitsEverything = false;
+
   /** 询问回调；未提供则非白名单一律拒绝。 */
   private readonly askHandler?:
     ((request: ApprovalRequest) => Promise<ApprovalDecision>) | undefined;

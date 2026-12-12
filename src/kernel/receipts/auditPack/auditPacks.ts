@@ -7,6 +7,7 @@ import { Ed25519PublicKey } from "../../util/ed25519PublicKey.ts";
 import { ErrorMessage } from "../../util/errorMessage.ts";
 import { JsonlLines } from "../../util/jsonlLines.ts";
 import { Shape } from '../../util/shapeGuard/shape.ts';
+import { AuditPackShapes } from './auditPackShapes.ts';
 import type { Rfc3161TrustInput } from "../anchors/rfc3161Verifier.ts";
 import { Rfc3161Verifier } from "../anchors/rfc3161Verifier.ts";
 import type { AnchorOutcome } from "../auditPack/anchorOutcome.ts";
@@ -23,32 +24,6 @@ export class AuditPacks {
   // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
   /* v8 ignore next */
   private constructor() {}
-
-  /** 回执签名形态（kid 指向复核方信任根；value 为 base64url）。 */
-  private static readonly receiptSignatureShape = Shape.objectOf({
-    alg: Shape.literal('EdDSA', 'ES256'),
-    kid: Shape.isString,
-    value: Shape.isString,
-  });
-
-  /** 锚定令牌形态（离线校验只核内嵌 payloadHash，见 verifyOne）。 */
-  private static readonly receiptAnchorShape = Shape.objectOf({
-    kind: Shape.literal('rfc3161', 'ots'),
-    anchoredAt: Shape.isString,
-    token: Shape.isString,
-  });
-
-  /** 回执信封形状（schema 即类型表；payload 其余字段由类型与 verifyOne 的语义复核承担）。 */
-  private static readonly receiptShape = Shape.objectOf({
-    payload: Shape.objectOf({
-      seq: Shape.isInteger,
-      previousReceiptHash: Shape.isString,
-      receiptId: Shape.isString,
-    }),
-    signature: Shape.nullable(AuditPacks.receiptSignatureShape),
-    anchors: Shape.arrayOf(AuditPacks.receiptAnchorShape),
-  });
-
   /** 锚定类问题码：只压合规档（`compliant`），不翻结构层 `ok`。 */
   private static readonly ANCHOR_PROBLEM_CODES: ReadonlySet<ReceiptProblemCode> = new Set([
     'NOT_ANCHORED',
@@ -72,7 +47,7 @@ export class AuditPacks {
    * 客户端错误变成 500。形状检查只做**结构**，语义仍由 verifyOne 判定。
    */
   private static isReceiptShape(value: unknown): value is ActionReceipt {
-    return AuditPacks.receiptShape(value);
+    return AuditPackShapes.receiptShape(value);
   }
 
   /**
@@ -367,6 +342,21 @@ export class AuditPacks {
   }
 
   /**
+   * 带外承诺材料形状守卫（R4/p04-3）。
+   *
+   * 接受两种形态：裸承诺 `{receiptCount,tailHash,issuerId?}` 与已签名摘要
+   * `{summary,signature}`（后者按 `'summary'` 键判别，与 {@link verify} 同一判别式）。
+   * @param value 调用方给出的期望值。
+   * @returns 形状合法时为 true（深一层的签名有效性仍由 verifySummarySignature 判）。
+   */
+  private static isExpectationMaterial(value: unknown): boolean {
+    if (!Shape.isObject(value)) return false;
+    return Object.hasOwn(value, 'summary')
+      ? AuditPackShapes.signedSummaryShape(value)
+      : AuditPackShapes.expectationShape(value);
+  }
+
+  /**
    * 校验已签名摘要（对 `JCS(summary)` 的 Ed25519/ES256 签名）。
    * @param signed 已签名摘要。
    * @param trustStore 信任根（kid → 公钥）；缺省时签名只能标「未查」。
@@ -444,6 +434,14 @@ export class AuditPacks {
     // 公开 API 的运行时兜底：TS 调用方受类型保护，JS/HTTP 调用方不受——形状非法必须 fail-closed。
     if (!Shape.isObject(pack) || !Array.isArray(pack.receipts)) {
       return AuditPacks.malformed(`审计包必须是 {receipts: ActionReceipt[]}（收到 null/非数组）`);
+    }
+    // R4/p04-3：`expected` 同属公开入口的不可信材料——旧实现直接 `'summary' in expected`
+    // 与 `expectation.tailHash.slice`，传 null / 缺 tailHash 即抛裸 TypeError（工作台
+    // `/api/audit/verify` 会把客户端错误变成 500）。畸形统一归 MALFORMED_PACK。
+    if (expected !== undefined && !AuditPacks.isExpectationMaterial(expected)) {
+      return AuditPacks.malformed(
+        `expected 形状非法：须为 {receiptCount,tailHash,issuerId?} 或 {summary,signature}（拒绝裸解引用）`,
+      );
     }
     const expectation: AuditPackExpectation | undefined =
       expected === undefined
@@ -563,6 +561,22 @@ export class AuditPacks {
     anchorTrust?: Rfc3161TrustInput,
   ): AuditArchiveVerdict {
     const MAX_PROBLEMS = 500;
+    // R4/p04-3：与 `verify` 同一道形状守卫（畸形 expected 不得在这里裸解引用）。
+    if (expected !== undefined && !AuditPacks.isExpectationMaterial(expected)) {
+      return {
+        ok: false,
+        receiptCount: 0,
+        tailHash: ReceiptChain.GENESIS,
+        problems: [
+          {
+            code: 'MALFORMED_PACK',
+            seq: 0,
+            detail: `expected 形状非法：须为 {receiptCount,tailHash,issuerId?} 或 {summary,signature}（拒绝裸解引用）`,
+          },
+        ],
+        problemsTruncated: false,
+      };
+    }
     const expectation: AuditPackExpectation | undefined =
       expected === undefined ? undefined : 'summary' in expected ? expected.summary : expected;
     const problems: ReceiptProblem[] = [];

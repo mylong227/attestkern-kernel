@@ -53,7 +53,7 @@ export class AcpValidation {
   }
 
   /**
-   * 把 prompt 内容块拼接为纯文本（resource 内嵌文本会并入；image/audio 明确拒绝）。
+   * 把 prompt 内容块拼接为纯文本（resource 内嵌文本会并入；image/audio/无 text 的 resource 明确拒绝）。
    * @param value 原始 prompt 值。
    * @returns 拼接后的文本（非空）。
    */
@@ -76,8 +76,17 @@ export class AcpValidation {
       }
       if (type === 'resource') {
         const resource = AcpValidation.recordOf(record['resource']);
-        if (typeof resource['text'] === 'string') parts.push(resource['text']);
-        continue;
+        if (typeof resource['text'] === 'string') {
+          parts.push(resource['text']);
+          continue;
+        }
+        // 2026-12-12 CR5/p26-5：无 text 的 resource（blob/uri）此前被静默丢弃——客户端以为
+        // 二进制已送达，模型在缺上下文的情况下作答，且审计事件里只剩拼接文本（事后无法判断
+        // 模型看到了什么）。与 image/audio 同口径：未声明该能力即硬失败 -32602。
+        throw new AcpRequestError(
+          `prompt 含不支持的内容类型: resource（缺 text 载荷，能力未声明）`,
+          ACP_ERROR_INVALID_PARAMS,
+        );
       }
       if (type === 'image' || type === 'audio') {
         throw new AcpRequestError(

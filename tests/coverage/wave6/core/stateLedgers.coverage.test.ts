@@ -50,7 +50,7 @@ test('EffectJournal：写入/重开回放；重复 intent/result 与无 intent �
   }
 });
 
-test('EffectJournal：坏行 / 未知 kind / 重复条目在打开时 fail-closed', async () => {
+test('EffectJournal：坏行 / 未知 kind 在打开时 fail-closed；重复条目重放跳过（R4/p13-1 契约变更）', async () => {
   const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-effects-bad-'));
   try {
     const bad = join(root, 'bad.jsonl');
@@ -61,16 +61,22 @@ test('EffectJournal：坏行 / 未知 kind / 重复条目在打开时 fail-close
     await writeFile(unknown, `${JSON.stringify({ kind: 'bogus' })}\n`, 'utf8');
     assert.throws(() => EffectJournal.open(unknown), /unknown effect entry kind/u);
 
+    // 契约变更（R4/p13-1）：重复条目在**重放**侧跳过并告警，不再判死——内存去重键有界，
+    // 超长会话淘汰较早完成对后可能写出二次 result；重放 fatal 会让会话永久无法 resume。
     const duplicated = join(root, 'dup.jsonl');
     const line = JSON.stringify({ kind: 'intent', ...intentOf('e-dup') });
     await writeFile(duplicated, `${line}\n${line}\n`, 'utf8');
-    assert.throws(() => EffectJournal.open(duplicated), /duplicate intent in journal/u);
+    const dedupedIntent = EffectJournal.open(duplicated);
+    assert.equal(dedupedIntent.entries().length, 1, '重复 intent 跳过（会话可 resume）');
+    assert.equal(dedupedIntent.hasIntent('e-dup'), true);
 
     const duplicatedResult = join(root, 'dup-result.jsonl');
     const intentLine = JSON.stringify({ kind: 'intent', ...intentOf('e-dup-result') });
     const resultLine = JSON.stringify({ kind: 'result', effectId: 'e-dup-result', ok: true, at: '2026-01-01T00:00:00.000Z' });
     await writeFile(duplicatedResult, `${intentLine}\n${resultLine}\n${resultLine}\n`, 'utf8');
-    assert.throws(() => EffectJournal.open(duplicatedResult), /duplicate result in journal/u);
+    const dedupedResult = EffectJournal.open(duplicatedResult);
+    assert.equal(dedupedResult.entries().length, 2, '重复 result 跳过（保留一 intent 一 result）');
+    assert.equal(dedupedResult.reconcile('call-e-dup-result').state, 'completed');
   } finally {
     await rm(root, { recursive: true, force: true });
   }

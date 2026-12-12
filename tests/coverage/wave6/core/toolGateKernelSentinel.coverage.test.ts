@@ -217,7 +217,7 @@ test('KernelSentinel：遥测断链 ⇒ degraded + TELEMETRY_CHAIN_BROKEN（deta
   const sentinel = new KernelSentinel({
     kernel: kernelStub({
       telemetry: {
-        verify: () => ({ ok: false, count: 3, brokenAt: 2, reason: 'prev-mismatch' }),
+        verify: () => ({ state: 'broken' as const, ok: false, legacy: false, chainFieldsMissing: true, count: 3, brokenAt: 2, reason: 'prev-mismatch' }),
       },
     }),
   });

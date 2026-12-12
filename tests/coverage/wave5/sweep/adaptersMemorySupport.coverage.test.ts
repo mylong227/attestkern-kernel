@@ -189,7 +189,7 @@ test('runtimeTelemetry：未配置目标 ⇒ 零破坏旁路', () => {
   assert.equal(telemetry.name, 'jsonl-runtime-telemetry');
   assert.equal(telemetry.record(OBSERVATION), undefined);
   assert.deepEqual(telemetry.read(), []);
-  assert.deepEqual(telemetry.verify(), { ok: true, count: 0 });
+  assert.deepEqual(telemetry.verify(), { state: 'verified', ok: true, legacy: false, chainFieldsMissing: false, count: 0 });
 });
 
 test('runtimeTelemetry：写入 / 读取 / 链校验 / 重启续链', () => {
@@ -203,14 +203,14 @@ test('runtimeTelemetry：写入 / 读取 / 链校验 / 重启续链', () => {
     );
     const rows = telemetry.read();
     assert.equal(rows.length, 2);
-    assert.deepEqual(telemetry.verify(), { ok: true, count: 2 });
+    assert.deepEqual(telemetry.verify(), { state: 'verified', ok: true, legacy: false, chainFieldsMissing: false, count: 2 });
 
     const resumed = new JsonlRuntimeTelemetry({ path: join(temp.path, 'runtime-telemetry.log') });
     assert.equal(
       resumed.record({ ...OBSERVATION, id: 'obs-3', metrics: { latency: 4 } }),
       3,
     );
-    assert.deepEqual(resumed.verify(), { ok: true, count: 3 });
+    assert.deepEqual(resumed.verify(), { state: 'verified', ok: true, legacy: false, chainFieldsMissing: false, count: 3 });
   } finally {
     temp.dispose();
   }
@@ -249,7 +249,7 @@ test('runtimeTelemetry：篡改 / 缺链字段 / seq 错位 / prev 断链都能�
         const report = telemetry.verify();
         return report.reason ?? '';
       })(),
-      /缺少链字段/u,
+      /链字段/u,
     );
 
     const wrongSeq = rows.map((row) => ({ ...row }));
@@ -278,7 +278,7 @@ test('runtimeTelemetry：篡改 / 缺链字段 / seq 错位 / prev 断链都能�
   }
 });
 
-test('runtimeTelemetry：旧格式（无链）返回 ok:null；坏行与 tombstone 跳过', () => {
+test('runtimeTelemetry：旧格式（无链）三态为 unverifiable（不是健康）；坏行与 tombstone 跳过', () => {
   const temp = TempDir.create();
   try {
     const file = join(temp.path, 'runtime-telemetry.log');
@@ -290,12 +290,15 @@ test('runtimeTelemetry：旧格式（无链）返回 ok:null；坏行与 tombsto
     const telemetry = new JsonlRuntimeTelemetry({ path: file });
     assert.equal(telemetry.read().length, 1);
     const report = telemetry.verify();
-    assert.equal(report.ok, null);
+    assert.equal(report.state, 'unverifiable');
+    assert.equal(report.ok, false, '不可校验不是健康（旧契约的 ok:null 会把哨兵读绿）');
+    assert.equal(report.legacy, true);
+    assert.equal(report.chainFieldsMissing, false);
     assert.equal(report.count, 1);
     assert.match(report.reason ?? '', /旧格式/u);
 
     writeFileSync(file, '', 'utf8');
-    assert.deepEqual(telemetry.verify(), { ok: true, count: 0 });
+    assert.deepEqual(telemetry.verify(), { state: 'verified', ok: true, legacy: false, chainFieldsMissing: false, count: 0 });
   } finally {
     temp.dispose();
   }

@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { AuthorizationLedger } from '../../src/kernel/receipts/authorizationLedger.ts';
+import { StepAuthorizationGate } from '../../src/kernel/core/loop/stepAuthorizationGate.ts';
 import { ToolCallIdAllocator } from '../../src/kernel/adapters/model/toolCallIdAllocator.ts';
 
 const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'attestkern-toolids-'));
@@ -72,4 +73,36 @@ test('矩阵边界：跨步复现旧方案 id（模拟旧实现）在台账上�
       }),
     /duplicate authorization/,
   );
+});
+
+test('R4/p11-2：新 runtime 续跑同一会话 ⇒ 首个合成 id 不被历史 seenIds 误拒', async () => {
+  const root = await workspace();
+  const path = join(root, 'session-auth.jsonl');
+  const digest = 'a'.repeat(64);
+  const snapshot = 'b'.repeat(64);
+  // 旧 runtime：一次工具调用已签发并消费（历史 seenIds 里有旧合成 id）。
+  const previousRuntime = AuthorizationLedger.open(path);
+  const previousId = new ToolCallIdAllocator().alloc('ollama-tool');
+  const previousToken = previousRuntime.issue({
+    decisionId: `dec:${previousId}`,
+    requestDigest: digest,
+    policySnapshotHash: snapshot,
+  });
+  assert.equal(
+    previousRuntime.consume(previousToken.authorizationId, digest, snapshot).ok,
+    true,
+  );
+
+  // 新 runtime：重新打开同一会话的台账 + 全新分配器；首个合成 id 不得撞历史。
+  const resumedRuntime = AuthorizationLedger.open(path);
+  const resumedId = new ToolCallIdAllocator().alloc('ollama-tool');
+  const gate = new StepAuthorizationGate(resumedRuntime);
+  const result = gate.authorize(
+    { id: resumedId, name: 'read_file', arguments: {} },
+    digest,
+    'allow',
+    snapshot,
+  );
+  assert.notEqual(result.denialCode, 'DUPLICATE_AUTHORIZATION', '续跑首个调用不得被误拒');
+  assert.ok(result.token !== undefined, '门禁 allow 且 id 不撞历史 ⇒ 必须签发令牌');
 });

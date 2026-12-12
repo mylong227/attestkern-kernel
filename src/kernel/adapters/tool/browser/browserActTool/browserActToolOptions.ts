@@ -21,4 +21,6 @@ export interface BrowserActToolOptions {
    * SSRF 策略（可选，2026-11-07 审计 P0）：透传给两种引擎的导航守卫；缺省按 env + 内置默认档。
    */
   readonly ssrf?: SsrfOptions | undefined;
+  /** Chromium 渲染器沙箱（缺省 true；仅无 user namespace 的宿主可显式关掉）。 */
+  readonly chromiumSandbox?: boolean | undefined;
 }

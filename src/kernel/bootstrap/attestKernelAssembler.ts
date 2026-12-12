@@ -274,7 +274,11 @@ export class AttestKernelAssembler {
     if (input.hub === undefined) return undefined;
     const hub = input.hub;
     const options = input.options;
-    if ((options.token ?? '') === '') {
+    // R4/p08-4：姿态以**生效令牌**为准（显式 option > ATTESTKERN_SERVE_TOKEN > 无）。
+    // 旧实现只判 `options.token`：env-only 部署会同时得到「无令牌」的假告警与
+    // `workbenchToken: false` 的假审计（生效的鉴权被报成没生效）。
+    const effectiveToken = WorkbenchServer.effectiveTokenOf(options.token);
+    if (effectiveToken.source === 'none') {
       // 缺省无令牌：仅靠回环 Origin/Host 两道防线。姿态必须可观测，不能让人以为已鉴权。
       log.warn('workbench.no_token', {
         host: options.host ?? '127.0.0.1',
@@ -303,7 +307,9 @@ export class AttestKernelAssembler {
         host: address.host,
         port: address.port,
         url: address.url,
-        token: options.token,
+        // 句柄记录**生效**令牌（env 回落也算），否则 capabilities() 会把已生效的鉴权报成没有。
+        token: effectiveToken.source === 'none' ? undefined : effectiveToken.token,
+        tokenSource: effectiveToken.source,
       };
     } catch (error) {
       await server.close().catch(() => undefined);
@@ -343,6 +349,10 @@ export class AttestKernelAssembler {
    * 发布 MCP 服务端（缺省关；开启后外部客户端可调本内核，与本地同一道门禁）。
    *
    * listen 失败：先断 MCP 客户端、再关工作台端口、回收插件，随后原样抛出。
+   *
+   * R4/p03-4：外部客户端的工具执行经 `McpHttpAssembly` 的观察者接进 runtime 的事件端口与
+   * 审计链（`auditRecords` 缺省开）——「会话事件流无 tool_call/tool_result、审计链无 decision」
+   * 的侧门在 HTTP serve 路径上关闭。
    * @param input 运行时 / 工作区根 / 发布选项 / 失败时回收的已获资源。
    * @returns 发布句柄；未开启时为 undefined。
    * @throws listen 失败（非回环无令牌等）原样抛出。
@@ -370,6 +380,8 @@ export class AttestKernelAssembler {
         ...(options.readTimeoutMs === undefined
           ? {}
           : { readTimeoutMs: options.readTimeoutMs }),
+        // 2026-12-12 CR5：连接上限按「配置 > env > 数据默认」解析（不传则退回 defaults）。
+        limits: ConfigSections.of(input.runtime.config, 'platform').limits,
       },
       skills: ConfigSections.of(input.runtime.config, 'platform').skillRegistry,
       ...(ConfigSections.of(input.runtime.config, 'platform').mcpTasks !== undefined

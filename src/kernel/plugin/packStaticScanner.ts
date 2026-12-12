@@ -18,11 +18,14 @@ const RULES: readonly ScanRule[] = [
     stringOk: true,
   },
   // 写文件：包能改工作区就是"数据面"风险。
+  // 2026-12-12 CR（R4/p05-3）：写侧名单此前只有 writeFile/appendFile/rm/unlink/mkdir/rename，
+  // `createWriteStream` / `open` / `write` / `copyFile` / `cp` / `truncate` / `symlink` / `chmod`
+  // 这些**同一能力的另一个 API 名**全部假阴性 ⇒ 写盘包可评 A。规则按「动词 + Sync/流式变体」列全。
   {
     capability: 'fs-write',
     severity: 'high',
     pattern:
-      /\b(writeFile|writeFileSync|appendFile|appendFileSync|rmSync|unlinkSync|mkdirSync|renameSync)\b/,
+      /\b(?:writeFile|appendFile|createWriteStream|copyFile|open|write|cp|rm|truncate|symlink|chmod|chown|rmdir|unlink|mkdir|rename)(?:Sync)?\s*\(/,
     reason: `写 / 删 / 改文件系统`,
     stringOk: false,
   },

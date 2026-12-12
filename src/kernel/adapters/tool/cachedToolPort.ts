@@ -4,6 +4,7 @@ import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext
 import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
+import { MUTATING_TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import { Jcs } from '../../receipts/jcs.ts';
 import type { CacheEntry } from "./cachedToolPort/cacheEntry.ts";
 import type { ToolCacheOptions } from "./cachedToolPort/toolCacheOptions.ts";
@@ -27,6 +28,9 @@ export const DEFAULT_CACHEABLE_TOOLS: readonly string[] = [
  *    宁可慢，不可把一次真实副作用「缓存掉」；
  * 2. **generation 失效**：缓存键绑定 `WorkspaceFileCoordinator.generation`——任何写临界区
  *    任务成功都会推进代次，全部条目即刻作废（读到的永远是当前工作区事实）；
+ *    另加**写后失效**锚点（R4/p20-5）：`MUTATING_TOOL_NAMES` 里的工具执行过即清空缓存——
+ *    `rollback` / `memory` / `sketch_write` / `browser_screenshot` 等改盘路径**不经写租约**、
+ *    不推进代次，只靠 generation 时「回滚后 read_file 仍命中回滚前内容」；
  * 3. **只缓存成功**：`ok:false` 的结果不缓存（错误路径每次如实重跑，便于上游重试/留痕）；
  * 4. **审批语义不变**：装饰器装配在**审批门之后**的工具注册表出口——缓存命中跳过的是
  *    「重复执行」而不是「重复审批」；命中结果重写本次调用的 `callId`（配对键契约）。
@@ -48,6 +52,18 @@ export class CachedToolPort implements ToolPort {
   private readonly maxEntries: number;
   /** 白名单（已归一为集合）。 */
   private readonly cacheable: ReadonlySet<string>;
+
+  /**
+   * 「写后失效」锚点的工具集（R4/p20-5，单一来源 = 契约层的 `MUTATING_TOOL_NAMES`）。
+   *
+   * 为什么缓存装饰器自己也要判：缓存键只绑定 `WorkspaceFileCoordinator.generation`，而经写
+   * 租约推进代次的只有 fs 写工具与 shell/shell_interactive。`rollback`（还原工作区）、
+   * `memory`（/memories 落盘）、`sketch_write`、`browser_screenshot` 都**不经过**写租约——
+   * 它们改盘后代次不动，`read_file` 继续命中旧内容（回滚后读到的还是回滚前的文件）。
+   * 写类工具（`MUTATING_TOOL_NAMES`：宁可多收）**执行过**即让本缓存条目全量作废；
+   * 不看 ok（失败也可能已部分落盘），与 shell 工具「命令实际派发过即推进」同向。
+   */
+  private static readonly WRITE_ANCHOR_TOOLS: ReadonlySet<string> = MUTATING_TOOL_NAMES;
 
   public constructor(
     private readonly inner: ToolPort,
@@ -98,7 +114,13 @@ export class CachedToolPort implements ToolPort {
     this.invalidateIfGenerationMoved();
     if (!this.cacheable.has(call.name) || call.parseError !== undefined) {
       this.misses += 1;
-      return this.inner.execute(call, context);
+      const result = await this.inner.execute(call, context);
+      // R4/p20-5：写类工具（rollback/memory/sketch_write/browser_screenshot 等不经过写租约的
+      // 改盘路径）执行过即失效——否则后续 read_file 命中写前的内容。
+      if (CachedToolPort.WRITE_ANCHOR_TOOLS.has(call.name)) {
+        this.invalidateForWrite();
+      }
+      return result;
     }
     const key = CachedToolPort.keyOf(call);
     const cached = this.entries.get(key);
@@ -138,6 +160,12 @@ export class CachedToolPort implements ToolPort {
       this.invalidations += this.entries.size;
       this.entries.clear();
     }
+  }
+
+  /** 写类工具执行后的失效（R4/p20-5：与代次推进同向，且不依赖协调器是否被通知）。 */
+  private invalidateForWrite(): void {
+    this.invalidations += this.entries.size;
+    this.entries.clear();
   }
 
   /** 缓存键：`SHA-256(toolName + JCS(arguments))`（参数形状未知 ⇒ JCS fail-closed 路径复用）。 */

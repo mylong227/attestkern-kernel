@@ -86,7 +86,6 @@ export class StringReplaceEditor {
         `请用 read_file 复核目标片段的确切内容后重试。`,
     };
   }
-
   /**
    * 精确子串查找（非重叠、自左向右）。
    *
@@ -109,6 +108,19 @@ export class StringReplaceEditor {
 
   /**
    * 归一化后的查找，并把命中映射回原文区间。
+   *
+   * ## 边界锚（2026-12-12 CR4）
+   *
+   * 旧实现把 old_string 的首尾空白**整段丢弃**且不做任何边界断言，于是 `foo();` 的模糊
+   * 匹配会命中 `myfoo();` 内部；带缩进的 old_string（模型最常粘贴的形态）更危险——缩进被
+   * 丢掉后连「前面该有空白」都不再要求。工具契约是「匹配必须唯一，否则拒绝，绝不猜测性
+   * 改写」，改到另一个标识符内部属于「改错位置」，而回报只有一句［空白折叠匹配］，
+   * 模型无从发现。
+   *
+   * 现在按原片段的空白形态做**边界断言**（不改变缩进不敏感的容忍度）：
+   *  - 原片段以空白开头 ⇒ 命中左侧必须是空白/行首/文本开头；
+   *  - 否则左侧必须是词边界（行首、空白、标点）；
+   *  - 右侧对称（原片段以空白结尾 ⇒ 右侧必须是空白/行尾；否则词边界）。
    *
    * @param original 原文。
    * @param oldText 待查找片段。
@@ -133,6 +145,11 @@ export class StringReplaceEditor {
       if (at < 0) {
         return ranges;
       }
+      if (!StringReplaceEditor.hasWordBoundaries(haystack.text, at, needle.length)) {
+        // 命中在更长的标识符内部：不是这一处，继续向后找（不得就此改写）。
+        from = at + 1;
+        continue;
+      }
       // `normalize` 保证 map 与 text 等长，命中下标必在界内；`??` 只为类型收口。
       /* v8 ignore next 2 */
       const start = haystack.map[at] ?? 0;
@@ -140,6 +157,34 @@ export class StringReplaceEditor {
       ranges.push([start, end]);
       from = at + needle.length;
     }
+  }
+
+  /**
+   * 命中两侧是否落在词边界上（行首/行尾、空白、标点都算边界）。
+   *
+   * 这一条同时覆盖「带缩进的 old_string」：缩进在归一化里被折叠掉，但命中左侧仍要求
+   * 非词字符——`myfoo();` 里的 `y` 是词字符，于是不会把 `foo();` 认成目标。
+   *
+   * @param text 归一化后的全文。
+   * @param at 命中起点。
+   * @param length needle 长度。
+   * @returns 两侧都不是词字符（或位于文本首尾）时为 true。
+   */
+  private static hasWordBoundaries(text: string, at: number, length: number): boolean {
+    if (at > 0 && StringReplaceEditor.isWordChar(text.charAt(at - 1))) {
+      return false;
+    }
+    const end = at + length;
+    return end >= text.length || !StringReplaceEditor.isWordChar(text.charAt(end));
+  }
+
+  /**
+   * 是否词字符（Unicode 字母/数字/下划线；CJK 也算词，避免在中文标识符中间命中）。
+   * @param ch 单个字符。
+   * @returns 属词字符时为 true。
+   */
+  private static isWordChar(ch: string): boolean {
+    return /[\p{L}\p{N}_]/u.test(ch);
   }
 
   /**
@@ -257,15 +302,16 @@ export class StringReplaceEditor {
       }
       content = content.slice(0, range[0]) + inserted + content.slice(range[1]);
     }
-    const first = ranges[0];
+    // 成功路径 ranges 必非空（调用方保证）；缺省下标只为类型收口（等价于第 1 行、空片段）。
+    const [firstStart, firstEnd] = ranges[0] ?? [0, 0];
     return {
       ok: true,
       content,
       replacements: ranges.length,
       matchKind,
-      // 成功路径 ranges 必非空（调用方保证）；`1` 兜底只为类型收口。
-      /* v8 ignore next 1 */
-      line: first === undefined ? 1 : StringReplaceEditor.lineOf(original, first[0]),
+      line: StringReplaceEditor.lineOf(original, firstStart),
+      // 命中处的**原文**片段：模糊匹配时回报给模型，让它能核对「改的是不是这里」。
+      matched: original.slice(firstStart, firstEnd),
     };
   }
 

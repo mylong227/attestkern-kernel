@@ -13,11 +13,18 @@
  *    401 会让 `/readyz` 在它唯一的使用场景里失效（2026-10-27 冒烟实测）。
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import type { IncomingMessage } from 'node:http';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
-/** 回环地址集合（含 IPv6 简写与 localhost）。 */
-const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', '::1', 'localhost', '[::1]']);
+/**
+ * 回环地址集合（**裸**主机名形态）：`::1` 不带方括号。
+ *
+ * 比较前一律经 {@link ServerAuthGuard.normalizeHost} 剥括号——WHATWG URL 的 `hostname`
+ * 保留 IPv6 方括号（`new URL('http://[::1]:p').hostname === '[::1]'`），裸写集合与
+ * 带括号的取值永不相交。
+ */
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', '::1', 'localhost']);
 
 /** 无需鉴权的路径（健康探针：只回状态与 uptime，不含任何会话/工作区数据）。 */
 const PUBLIC_PATHS: ReadonlySet<string> = new Set(['/healthz', '/readyz']);
@@ -69,20 +76,53 @@ export class ServerAuthGuard {
     this.token = (token ?? '').trim();
     this.allowedOrigins = new Set(allowedOrigins.map((origin) => origin.trim()).filter(Boolean));
     this.allowedHosts = new Set(
-      allowedHosts.map((host) => host.trim().toLowerCase()).filter(Boolean),
+      allowedHosts
+        .map((host) => ServerAuthGuard.normalizeHost(host))
+        .filter((host) => host !== ''),
     );
   }
 
   /**
+   * 主机名归一：去首尾空白、小写、**剥掉一层 IPv6 方括号**。
+   *
+   * 全仓唯一口径（R4/p06-4）：比较面（白名单/回环判定/Host 头）一律用裸主机名，
+   * 加括号只发生在展示层（{@link ServerAuthGuard.bracketedHost} 生成的 URL）。
+   * `new URL('http://[fd00::5]:8080').hostname` 返回 `[fd00::5]`，而
+   * `bindHostAllowList('fd00::5')` 返回裸形态——旧实现两侧不归一，具体 IPv6 绑定下
+   * `Host` 恒不匹配，服务对所有请求 401。
+   * @param host 任意形态的主机名（裸 / 带括号 / 带空白）。
+   * @returns 归一后的裸小写主机名（空输入为空串）。
+   */
+  public static normalizeHost(host: string): string {
+    const trimmed = host.trim().toLowerCase();
+    return trimmed.startsWith('[') && trimmed.endsWith(']')
+      ? trimmed.slice(1, -1)
+      : trimmed;
+  }
+
+  /**
+   * 展示层主机名：IPv6 加方括号，其余原样。
+   *
+   * 加括号只用于拼 URL（`http://[::1]:8080/health`）或对外 `host:port` 文案；
+   * 任何**比较**都必须走 {@link ServerAuthGuard.normalizeHost}。
+   * @param host 主机名（裸或带括号皆可）。
+   * @returns 可直接嵌入 URL 的主机名。
+   */
+  public static bracketedHost(host: string): string {
+    const normalized = ServerAuthGuard.normalizeHost(host);
+    return isIP(normalized) === 6 ? `[${normalized}]` : normalized;
+  }
+
+  /**
    * 把「绑定地址」翻译成 Host 白名单：通配绑定（`0.0.0.0` / `::`）无法预知对端用哪个
-   * 主机名访问，交给 `'*'`；具体地址则精确允许该主机名。
+   * 主机名访问，交给 `'*'`；具体地址则精确允许该主机名（裸形态，见 `normalizeHost`）。
    *
    * @param bindHost 服务实际绑定的地址。
    * @returns 可直接传给构造函数的 Host 白名单。
    */
   public static bindHostAllowList(bindHost: string): readonly string[] {
-    const normalized = bindHost.trim().toLowerCase();
-    return normalized === '0.0.0.0' || normalized === '::' || normalized === '[::]'
+    const normalized = ServerAuthGuard.normalizeHost(bindHost);
+    return normalized === '0.0.0.0' || normalized === '::'
       ? ['*']
       : [normalized];
   }
@@ -120,7 +160,7 @@ export class ServerAuthGuard {
    * @returns 回环时为 true。
    */
   public static isLoopback(host: string): boolean {
-    return LOOPBACK_HOSTS.has(host.trim().toLowerCase());
+    return LOOPBACK_HOSTS.has(ServerAuthGuard.normalizeHost(host));
   }
 
   /**
@@ -223,8 +263,9 @@ export class ServerAuthGuard {
     if (typeof host !== 'string') return false;
     const hostname = ServerAuthGuard.hostnameOfHostHeader(host);
     if (hostname === undefined) return false;
-    if (ServerAuthGuard.isLoopback(hostname)) return true;
-    const normalized = hostname.toLowerCase();
+    // 比较前归一（剥 IPv6 方括号）：白名单条目也在构造期归一，两侧同一口径。
+    const normalized = ServerAuthGuard.normalizeHost(hostname);
+    if (ServerAuthGuard.isLoopback(normalized)) return true;
     return this.allowedHosts.has('*') || this.allowedHosts.has(normalized);
   }
 

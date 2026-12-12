@@ -57,6 +57,16 @@ export class CheckpointManager implements CheckpointManagerPort {
   private readonly workspaceRoot?: string | undefined;
   /** 文件快照落盘目录：缺省为 `<workspaceRoot>/.attestkern-checkpoints`。 */
   private readonly stateDir?: string | undefined;
+  /**
+   * **保留 label**：崩溃恢复日志（`<sessionId>/rollback-recovery.files.json`）的固定文件名。
+   *
+   * 2026-12-12 CR R4/p12-2：label 是模型可控参数，而恢复日志与用户检查点共用
+   * `<label>.files.json` 命名空间 ⇒ `checkpoint{label:"rollback-recovery"}` 会**覆盖**
+   * 未完成回滚的影像（beforeFiles/afterFiles + before/afterEvents 全丢），崩溃后
+   * `recover()` 再也拿不到现场。整个命名空间迁移会丢掉既有日志，故选择「保留该名并拒绝」：
+   * 保留 label 是 fail-closed 的显式拒绝，不是静默改名。
+   */
+  public static readonly RECOVERY_JOURNAL_LABEL = 'rollback-recovery';
   /** 每会话文件快照保留个数（≥1）。 */
   private readonly maxFileSnapshots: number;
   /** 每会话文件快照总字节上限（≥1）。 */
@@ -142,6 +152,14 @@ export class CheckpointManager implements CheckpointManagerPort {
     // 非法标识还会被写进 storage 的合成 key（`checkpoint:<sid>:<label>`），故此处必须拦。
     CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
     CheckpointManager.assertSafeCheckpointId(label, 'label');
+    // 保留名 fail-closed（R4/p12-2）：恢复日志就住在 `<label>.files.json` 命名空间里，
+    // 允许用同名 label 打点 = 允许覆盖未完成回滚的现场（崩溃后恢复永久不可能）。
+    if (label === CheckpointManager.RECOVERY_JOURNAL_LABEL) {
+      throw new AttestError(
+        ErrorCode.INVALID_ARGUMENT,
+        `检查点 label "${CheckpointManager.RECOVERY_JOURNAL_LABEL}" 是崩溃恢复日志的保留名（[checkpoint.label.reserved]）：请换一个 label——该名被占用会覆盖未完成回滚的恢复影像`,
+      );
+    }
     const currentIndex = await this.loadIndex(sessionId);
     if (
       currentIndex.length >= CheckpointManager.MAX_LABELS_PER_SESSION &&
@@ -385,7 +403,7 @@ export class CheckpointManager implements CheckpointManagerPort {
 
   private rollbackJournal(sessionId: string): CheckpointRollbackJournal {
     return new CheckpointRollbackJournal(
-      this.fileSnapshotPath(sessionId, 'rollback-recovery'), this.storage, this.snapshotter, this.workspaceRoot,
+      this.fileSnapshotPath(sessionId, CheckpointManager.RECOVERY_JOURNAL_LABEL), this.storage, this.snapshotter, this.workspaceRoot,
     );
   }
 

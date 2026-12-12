@@ -69,14 +69,15 @@ test('ReceiptAppender：串行落盘、目录按需创建、flush 等队列', as
   );
 });
 
-test('ReceiptAppender：单次写失败只 reject 该次，队列与 flush 继续', async () => {
+test('ReceiptAppender：单次写失败只 reject 该次，但 flush 如实上报首个失败', async () => {
   const dir = workspace();
   const blocker = join(dir, 'blocker');
   writeFileSync(blocker, 'not-a-directory', 'utf8');
   const appender = new ReceiptAppender(join(blocker, 'receipts.jsonl'));
   await assert.rejects(appender.append(receiptOf('a')));
   await assert.rejects(appender.append(receiptOf('b')), '队列前移后第二次仍尝试写');
-  await appender.flush();
+  // R4/p08-5：写盘失败后 flush 必须 reject（旧实现吞掉第一个失败、flush 恒 resolve = 假成功）。
+  await assert.rejects(appender.flush(), /not-a-directory|ENOTDIR|EEXIST|EISDIR|ENOENT/u);
 });
 
 /** 造一个带固定元数据的资产协议切片替身。 */

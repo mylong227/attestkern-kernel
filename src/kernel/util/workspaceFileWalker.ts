@@ -19,7 +19,16 @@ import type { WorkspaceWalkResult } from "./workspaceFileWalker/workspaceWalkRes
 
 /** 工作区文件遍历器（实例持有根目录与选项，可复用）。 */
 export class WorkspaceFileWalker {
-  /** 默认忽略的目录名（版本控制、依赖、构建产物、缓存、harness 运行时产物）。 */
+  /**
+   * 默认忽略的目录名：**只收与宿主无关的通用规则**（版本控制、依赖装填、语言缓存、
+   * 主流构建产物）。
+   *
+   * 2026-12-12 CR4：旧清单混进了本仓专有目录（`third-party` 权重缓存、`eval-data`、
+   * `.attestkern-worktrees`）以及 `target`——宿主把源码放在 `third-party/`（vendor）或
+   * `target/`（Cargo 工作区脚本）时会被**静默排除**，`grep`/`glob` 直接找不到，而本类的
+   * 定位是「可嵌入内核」的取文件底座。宿主确有自己的噪音目录时用 `ignoredDirs` 追加，
+   * 或用 `defaultIgnores:false` 完全接管。
+   */
   public static readonly DEFAULT_IGNORED_DIRS: ReadonlySet<string> = new Set([
     '.git',
     '.hg',
@@ -29,7 +38,6 @@ export class WorkspaceFileWalker {
     'build',
     'out',
     'coverage',
-    'target',
     '__pycache__',
     '.venv',
     'venv',
@@ -39,15 +47,8 @@ export class WorkspaceFileWalker {
     '.next',
     '.nuxt',
     '.cache',
+    // harness 自身的运行时产物目录（任何宿主工作区只要跑过本内核都会有，与源码目录同名概率极低）。
     '.attestkern',
-    '.attestkern-worktrees',
-    'eval-data',
-    // **本仓自己的第三方资产/权重缓存目录**（`configFactory` 把模型权重与向量缓存落在
-    // `third-party/model-cache`、`third-party/vec-cache`）。2026-10-06 真实 API 跑测实测：
-    // 本机该目录有 **19770 个文件**，会一次吃满 `DEFAULT_MAX_FILES = 20000` 的预算，
-    // 导致遍历**永远走不到 `src/`** ⇒ `glob src/**/*.ts` 命中 0、`grep path=src` 报"路径不存在"
-    // （而 `list_dir src` 正常）。它是与源码无关的二进制资产，和 `.cache` 同类，故一并忽略。
-    'third-party',
   ]);
 
   /** 默认文件数上限。 */
@@ -74,7 +75,7 @@ export class WorkspaceFileWalker {
   public constructor(root: string, options: WorkspaceWalkOptions = {}) {
     this.root = root;
     this.ignored = new Set([
-      ...WorkspaceFileWalker.DEFAULT_IGNORED_DIRS,
+      ...(options.defaultIgnores === false ? [] : WorkspaceFileWalker.DEFAULT_IGNORED_DIRS),
       ...(options.ignoredDirs ?? []),
     ]);
     this.maxFiles = options.maxFiles ?? WorkspaceFileWalker.DEFAULT_MAX_FILES;

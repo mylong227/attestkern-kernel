@@ -12,6 +12,7 @@ import { log } from '../../util/logger.ts';
 import type { TextCodec } from './aesGcmTextCodec.ts';
 import type { FileLongTermMemoryOptions } from "./fileLongTermMemory/fileLongTermMemoryOptions.ts";
 import { MemoryGovernance } from './memoryGovernance.ts';
+import { MemoryFactTrust } from './memoryFactTrust.ts';
 import { SpacingEffect } from './spacingEffect.ts';
 import {
 TemporalFactGraph,
@@ -135,7 +136,9 @@ export class FileLongTermMemory implements LongTermMemoryPort {
           sampleError ??= 'fact shape invalid (id/text/importance required)';
           continue;
         }
-        this.facts.push(parsed);
+        // 2026-12-12 CR5 P2（R5-p23-7）：旧存档里可能存在「provenance=tool 但 trust 缺省/trusted」的
+        // 行——载入时按唯一真源归一，避免执行档（回灌过滤/标签/召回罚分）把工具来源事实当可信。
+        this.facts.push(this.governance ? MemoryFactTrust.unify(parsed) : parsed);
       } catch (error) {
         // 损坏行跳过不阻断启动，但**必须留痕**（2026-11-07 审计 P1-3）：
         // 密钥源变化会让整库行同时解不开，旧实现静默吞掉 ⇒「重启后记忆无声蒸发」。
@@ -238,22 +241,44 @@ export class FileLongTermMemory implements LongTermMemoryPort {
   }
 
   /**
-   * 为事实补来源证据（自动治理模式；已有 provenance 不覆盖）。
+   * 为事实补来源证据（自动治理模式；已有 provenance 不覆盖），并把信任档统一到**一个字段**。
+   *
+   * 2026-12-12 CR5 P2（R5-p23-7）：治理层把来源写进 `provenance.sourceTrust`，而执行层
+   * （`sessionInjector.trustedOnly`、primer 的未验证标签、`TimeDecay` 的 untrusted 罚分）
+   * 只读 `fact.trust`。两处各自为政时，`remember` 工具写入的事实（`source:'tool'`、
+   * `provenance.sourceTrust='tool'`）在回灌侧被当可信。现在信任档**只从 provenance 派生**
+   * （旧事实回落 `trust`/`source`），再回写到 `trust`：tool 来源事实不得标可信。
    * @param fact 待写入事实。
-   * @returns 带 provenance 的事实。
+   * @returns 带 provenance 且两档一致的事实。
    */
   private governed(fact: MemoryFact): MemoryFact {
-    if (fact.provenance !== undefined) return fact;
+    const unified = MemoryFactTrust.unify(fact);
+    if (unified.provenance !== undefined) return unified;
     return {
-      ...fact,
+      ...unified,
       provenance: MemoryGovernance.provenanceOf({
-        text: fact.text,
+        text: unified.text,
         sourceEventIds: [],
-        sourceTrust:
-          fact.trust === 'untrusted' || fact.source === 'tool' ? 'tool' : 'consolidated',
+        sourceTrust: MemoryFactTrust.sourceTrustOf(unified),
       }),
     };
   }
+
+  /**
+
+  /**
+   * 单一真源的来源档：已有 provenance 时它的 `sourceTrust`；否则按旧口径从 `trust`/`source` 归一。
+   * @param fact 事实。
+   * @returns 来源档。
+   */
+
+  /**
+   * 执行档与来源档对齐：tool 来源（含 `remember` 工具写入）与显式 untrusted 一律 untrusted，
+   * 其余保持原标注（缺省 = 可信档）。
+   * @param sourceTrust 来源档。
+   * @param existing 事实原有 trust 标注。
+   * @returns 执行档。
+   */
 
   /**
    * 按自然语言召回 top-k 事实（BM25 + 时间图 + 时间衰减）。

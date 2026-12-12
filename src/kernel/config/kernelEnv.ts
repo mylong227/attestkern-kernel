@@ -99,6 +99,8 @@ export const ENV = {
   sessionsDir: 'ATTESTKERN_SESSIONS_DIR',
   shellPolicy: 'ATTESTKERN_SHELL_POLICY',
   skillBudgetChars: 'ATTESTKERN_SKILL_BUDGET_CHARS',
+  /** 技能包验签的可信公钥（PEM；签名包不带它一律拒绝，见 `SkillManifestSigner`）。 */
+  skillTrustedKey: 'ATTESTKERN_SKILL_TRUSTED_KEY',
   ssrfStrict: 'ATTESTKERN_SSRF_STRICT',
   storageAdapter: 'ATTESTKERN_STORAGE_ADAPTER',
   storageDir: 'ATTESTKERN_STORAGE_DIR',

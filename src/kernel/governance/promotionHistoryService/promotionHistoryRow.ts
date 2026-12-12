@@ -17,7 +17,11 @@ export interface PromotionHistoryRow {
   readonly hash: string;
   /** 上一条的哈希（链式连接）。 */
   readonly prev: string;
-  /** **本行独立复核**：自算哈希匹配 **且** `prev` 接上上一条。 */
+  /**
+   * **本行独立复核**：自算哈希匹配 **且** `prev` 接上上一条 **且** `seq === 行号`
+   * （与 `HashChainPromotionLedger.checkEntry` 同口径的序号连续性——`seq` 不在哈希正文里，
+   * 只比 prev/hash 会漏掉「改号」）。
+   */
   readonly verified: boolean;
   /** 复核失败原因（`verified:true` 时为 undefined）。 */
   readonly reason?: string | undefined;

@@ -90,7 +90,9 @@ export class DelegationChain {
     const now = input.now ?? new Date();
     const ttl = input.ttlSeconds ?? 300;
     const expiresAt = new Date(now.getTime() + ttl * 1000);
-    if (expiresAt.getTime() > Date.parse(parent.expiresAt)) {
+    const parentExpiry = DelegationChain.parsedTimeOf(parent.expiresAt);
+    // 父有效期不可解析 ⇒ 无法证明「子 ≤ 父」，按越权拒绝（不把 NaN 比较当通过）。
+    if (parentExpiry === undefined || expiresAt.getTime() > parentExpiry) {
       throw new AttestError(ErrorCode.PERMISSION_DENIED, 'DELEGATION_EXPIRY_ESCALATION');
     }
     const maxCalls = input.maxCalls;
@@ -177,6 +179,16 @@ export class DelegationChain {
     return { ok: problems.length === 0, problems };
   }
 
+  /**
+   * 形状 + 语义的结构复核（签名以外的一切）。
+   *
+   * 分两层（fail-closed）：先判字段存在，再判**语义**——日期可解析、`iat <= exp`、
+   * 深度为整数、issuer 与签名 kid 同一主体。语义层必须在这里拦，不能让非法值走到
+   * 「比较恒为 false」的放行分支。
+   * @param token 令牌。
+   * @param options 时钟注入。
+   * @returns 问题码列表（空 = 结构/语义合法）。
+   */
   private static structuralProblems(
     token: DelegationToken,
     options: { readonly now?: Date | undefined },
@@ -194,17 +206,55 @@ export class DelegationChain {
         problems.push({ code: 'MISSING_FIELD', detail: field });
       }
     }
-    if (token.depth < 0 || token.depth > token.maxDepth) {
+    // R4/p06-2：`issuerId` 必须是签名者本人。跨 issuer 复核按 `signature.kid` 取信任根，
+    // 两者不一致时任一受信 issuer 都能签出「issuerId: <另一 agent>」的令牌并通过复核，
+    // AAT 的 parentAgentId 就成了签发方任意填写、无法证伪的字段。
+    if (token.issuerId !== token.signature.kid) {
+      problems.push({
+        code: 'ISSUER_MISMATCH',
+        detail: `issuerId=${token.issuerId} signature.kid=${token.signature.kid}`,
+      });
+    }
+    if (!Number.isInteger(token.depth) || !Number.isInteger(token.maxDepth)) {
+      problems.push({ code: 'MALFORMED_FIELD', detail: 'depth/maxDepth must be integers' });
+    } else if (token.depth < 0 || token.depth > token.maxDepth) {
       problems.push({ code: 'DEPTH_EXCEEDED', detail: String(token.depth) });
     }
+    // R4/p06-3：日期必须先做语义复核。旧实现直接比较 `Date.parse` 的 NaN——`now < NaN` 与
+    // `now >= NaN` 都是 false，即「畸形日期 = 永久委派」（NOT_YET_VALID/EXPIRED 永不触发），
+    // 与 `structuralProblems` 自称的 fail-closed 相反。
+    const issuedAt = DelegationChain.parsedTimeOf(token.issuedAt);
+    const expiresAt = DelegationChain.parsedTimeOf(token.expiresAt);
+    if (issuedAt === undefined) {
+      problems.push({ code: 'MALFORMED_FIELD', detail: `issuedAt=${token.issuedAt}` });
+    }
+    if (expiresAt === undefined) {
+      problems.push({ code: 'MALFORMED_FIELD', detail: `expiresAt=${token.expiresAt}` });
+    }
+    if (issuedAt !== undefined && expiresAt !== undefined && issuedAt > expiresAt) {
+      problems.push({ code: 'MALFORMED_FIELD', detail: 'issuedAt is after expiresAt' });
+    }
     const now = (options.now ?? new Date()).getTime();
-    if (now < Date.parse(token.issuedAt)) {
+    if (issuedAt !== undefined && now < issuedAt) {
       problems.push({ code: 'NOT_YET_VALID', detail: token.issuedAt });
     }
-    if (now >= Date.parse(token.expiresAt)) {
+    if (expiresAt !== undefined && now >= expiresAt) {
       problems.push({ code: 'EXPIRED', detail: token.expiresAt });
     }
     return problems;
+  }
+
+  /**
+   * 解析令牌时间字段（ISO 8601 毫秒精度）。
+   *
+   * 单源：`structuralProblems` / `attenuate` / `chainLinkProblems` 都经它判定，
+   * 不再各自 `Date.parse` 后直接比较（NaN 参与比较恒为 false 是本类此前最危险的形态）。
+   * @param value 字段原文。
+   * @returns Unix 毫秒；不可解析时为 undefined（调用方按 `MALFORMED_FIELD` fail-closed）。
+   */
+  private static parsedTimeOf(value: string): number | undefined {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
   }
 
   /**
@@ -275,7 +325,11 @@ export class DelegationChain {
       }
       const parent = tokens[index - 1];
       if (parent === undefined) continue;
-      if (token.parentTokenHash !== DelegationChain.hashOf(parent)) {
+      const parentHash = DelegationChain.hashOfOrUndefined(parent);
+      if (parentHash === undefined) {
+        // 前驱不可序列化 ⇒ 无从证明 parentTokenHash 关系（fail-closed，不抛 JcsError）。
+        problems.push({ code: 'MALFORMED_FIELD', detail: token.tokenId });
+      } else if (token.parentTokenHash !== parentHash) {
         problems.push({ code: 'PARENT_HASH_MISMATCH', detail: token.tokenId });
       }
       if (token.principal !== parent.principal) {
@@ -284,7 +338,12 @@ export class DelegationChain {
       if (!DelegationChain.subsetOf(token.authority.scopes, parent.authority.scopes)) {
         problems.push({ code: 'SCOPE_ESCALATION', detail: token.tokenId });
       }
-      if (Date.parse(token.expiresAt) > Date.parse(parent.expiresAt)) {
+      const childExpiry = DelegationChain.parsedTimeOf(token.expiresAt);
+      const parentExpiry = DelegationChain.parsedTimeOf(parent.expiresAt);
+      if (childExpiry === undefined || parentExpiry === undefined) {
+        // 不可解析即无从证明「子 ≤ 父」——按畸形拒绝（NaN 比较恒 false 会静默放行）。
+        problems.push({ code: 'MALFORMED_FIELD', detail: token.tokenId });
+      } else if (childExpiry > parentExpiry) {
         problems.push({ code: 'EXPIRY_ESCALATION', detail: token.tokenId });
       }
       if (token.depth !== parent.depth + 1) {
@@ -352,6 +411,28 @@ export class DelegationChain {
 
   private static verifySignature(token: DelegationToken, signer: DelegationVerifierPort): boolean {
     if (token.signature.kid !== signer.runtimeId()) return false;
-    return signer.verify(Jcs.serialize(DelegationChain.unsigned(token)), token.signature.sig);
+    try {
+      return signer.verify(Jcs.serialize(DelegationChain.unsigned(token)), token.signature.sig);
+    } catch {
+      // 令牌里存在不可 JCS 序列化的值（NaN/Infinity/循环引用）：无法重算待验负载 ⇒
+      // fail-closed 判无效。`verify` 的契约是返回问题码，不把序列化异常抛给调用方。
+      return false;
+    }
+  }
+
+  /**
+   * 令牌内容哈希（失败回退 `undefined`）。
+   *
+   * 整链复核用：前驱令牌不可序列化时无法证明 `parentTokenHash` 关系，调用方按
+   * `MALFORMED_FIELD` fail-closed（而不是让 `JcsError` 从复核里抛出去）。
+   * @param token 令牌。
+   * @returns SHA-256(JCS(unsigned))；不可序列化时 undefined。
+   */
+  private static hashOfOrUndefined(token: DelegationToken): string | undefined {
+    try {
+      return DelegationChain.hashOf(token);
+    } catch {
+      return undefined;
+    }
   }
 }

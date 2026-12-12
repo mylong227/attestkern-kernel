@@ -55,6 +55,8 @@ export class AgUiHttpServer {
   private readonly maxBodyBytes: number;
   /** 暴露守卫（令牌鉴权 + Origin 回环校验）。 */
   private readonly guard: ServerAuthGuard;
+  /** 生效连接上限（构造期解析：配置 > env > 数据默认值，非法值当场抛错）。 */
+  private readonly maxConnections: number;
   /** 底层 HTTP 服务（listen 后才有值）。 */
   private server: http.Server | undefined;
   /** 在飞的 run 取消器（close() 时逐个 abort，保证「已关闭 ⇒ 不再烧 token」）。 */
@@ -71,6 +73,8 @@ export class AgUiHttpServer {
     const token = (options.token ?? KernelEnv.current()[ServerAuthGuard.TOKEN_ENV] ?? '').trim();
     // DNS rebinding 防线：Host 白名单跟随实际绑定地址（通配绑定交给 `'*'`）。
     this.guard = new ServerAuthGuard(token, [], ServerAuthGuard.bindHostAllowList(this.host));
+    // 2026-12-12 CR4：连接上限走统一限额入口（配置 > env > 数据默认值），构造期解析并校验。
+    this.maxConnections = runtimeLimits.httpMaxConnections(options.limits);
   }
 
   /**
@@ -107,7 +111,8 @@ export class AgUiHttpServer {
     });
     this.server = server;
     // 2026-11-07 审计 P2：AG-UI 端此前无连接数上限（与 MCP 同型）；采用统一运维限额。
-    server.maxConnections = runtimeLimits.defaults().http.maxConnections;
+    // 2026-12-12 CR4：改走 `httpMaxConnections`（配置 > env > 数据默认值），不再只读出厂值。
+    server.maxConnections = this.maxConnections;
     return await new Promise<number>((resolve, reject) => {
       const onError = (error: Error): void => {
         reject(error);

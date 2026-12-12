@@ -5,10 +5,14 @@ import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
+import type { MemoryFact } from '../../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 import { MemoryGovernance } from '../../memory/memoryGovernance.ts';
+import { AtomicFileWriter } from '../../../util/concurrency/atomicFileWriter.ts';
 import { builtinDefaults } from '../../../util/builtinDefaults.ts';
+import { log } from '../../../util/logger.ts';
 import { Shape } from '../../../util/shapeGuard/shape.ts';
+import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 
 /** /memories 六命令；路径约束、目录治理锁、目标写锁与写入准入在同一入口执行。 */
 export class MemoryDirectoryTool {
@@ -22,7 +26,15 @@ export class MemoryDirectoryTool {
 
   /** 记忆根目录（绝对路径）。 */
   private readonly root: string;
-  private readonly ledger = new Map<string, import('../../../../contracts/ports/memory/longTermMemory/memoryFact.ts').MemoryFact>();
+  /** 工作区根（路径遏制的上界：记忆根本身也可能是链接/junction）。 */
+  private readonly workspaceRoot: string;
+  /** 工作区级真实路径守卫：区外/junction 逃逸一律拒绝。 */
+  private readonly workspaceGuard: WorkspaceGuard;
+  /** 记忆区级真实路径守卫：区**内**符号链接/junction 重定向同样拒绝。 */
+  private readonly zoneGuard: WorkspaceGuard;
+  /** 治理台账是否可用（损坏且自愈失败 / 写盘失败 ⇒ false，写命令 fail-closed）。 */
+  private ledgerAvailable = true;
+  private readonly ledger = new Map<string, MemoryFact>();
   private static readonly ledgerShape = Shape.arrayOf(Shape.objectOf({ id: Shape.isString, text: Shape.isString, importance: Shape.isNumber, createdAt: Shape.isString, sessionId: Shape.isString, source: Shape.literal('tool', 'consolidated'), tombstonedAt: Shape.optional(Shape.isString), tombstoneReason: Shape.optional(Shape.isString), provenance: Shape.optional(Shape.objectOf({ sourceEventIds: Shape.arrayOf(Shape.isString), contentHash: Shape.isString, sourceTrust: Shape.literal('user', 'tool', 'consolidated') })) }));
 
   /** 工具定义（形状对齐 Anthropic memory tool）。 */
@@ -57,18 +69,147 @@ export class MemoryDirectoryTool {
    * @param workspaceRoot 工作区根（记忆目录落其下 `.attestkern/longterm/memories/`）。
    */
   public constructor(workspaceRoot: string) {
-    this.root = resolve(workspaceRoot, '.attestkern', 'longterm', 'memories');
+    this.workspaceRoot = resolve(workspaceRoot);
+    this.root = resolve(this.workspaceRoot, '.attestkern', 'longterm', 'memories');
+    this.workspaceGuard = new WorkspaceGuard(this.workspaceRoot);
+    this.zoneGuard = new WorkspaceGuard(this.root);
+    // 台账损坏/不可读**不得**让内核启动失败：降级为「台账不可用 + 结构化告警」，
+    // 并尝试从记忆文件重建（自愈）；真重建不出来时写命令 fail-closed 直到 repair()。
     this.loadLedger();
   }
 
+  /** 治理台账路径（`<root>/../directory-ledger.json`）。
+   * @returns 台账文件绝对路径。
+   */
+  private ledgerPath(): string {
+    return join(dirname(this.root), 'directory-ledger.json');
+  }
+
+  /**
+   * 读取台账（损坏时自愈重建，绝不抛错）。
+   * @returns 无返回值；可用状态落在 {@link ledgerAvailable}。
+   */
   private loadLedger(): void {
-    const path = join(dirname(this.root), 'directory-ledger.json');
-    if (!existsSync(path)) return;
-    let entries: unknown;
-    try { entries = JSON.parse(readFileSync(path, 'utf8')); } catch { throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'memory-ledger-invalid'); }
-    if (!MemoryDirectoryTool.ledgerShape(entries)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'memory-ledger-invalid');
+    const path = this.ledgerPath();
+    if (!existsSync(path)) {
+      this.ledger.clear();
+      this.ledgerAvailable = true;
+      return;
+    }
+    try {
+      const entries: unknown = JSON.parse(readFileSync(path, 'utf8'));
+      if (!MemoryDirectoryTool.ledgerShape(entries)) {
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'memory-ledger-invalid');
+      }
+      this.adoptLedger(entries);
+      this.ledgerAvailable = true;
+      return;
+    } catch (error) {
+      const cause = ErrorMessageText.of(error);
+      log.warn('memory.ledger.unavailable', {
+        path,
+        reason: 'unreadable-or-corrupt',
+        error: cause,
+        recovery: 'rebuild-from-memory-files',
+      });
+      this.rebuildLedger(path, cause);
+    }
+  }
+
+  /**
+   * 从记忆文件重建台账并原子落盘（自愈路径）。
+   * @param path 台账路径（日志字段）。
+   * @param cause 触发重建的原因（日志字段）。
+   * @returns 无返回值；失败只告警并把台账标为不可用。
+   */
+  private rebuildLedger(path: string, cause: string): void {
+    try {
+      const rebuilt = this.scanMemoryFiles();
+      this.adoptLedger(rebuilt);
+      this.persistLedger();
+      log.warn('memory.ledger.repaired', {
+        path,
+        cause,
+        entries: rebuilt.length,
+        available: this.ledgerAvailable,
+      });
+    } catch (error) {
+      this.ledger.clear();
+      this.ledgerAvailable = false;
+      log.warn('memory.ledger.unavailable', {
+        path,
+        reason: 'rebuild-failed',
+        error: ErrorMessageText.of(error),
+        recovery: 'repair() 或人工修复/删除台账文件',
+      });
+    }
+  }
+
+  /**
+   * 显式自愈入口：按记忆文件重建台账并原子落盘。
+   * @returns 重建并成功落盘（台账可用）时为 true。
+   */
+  public repair(): boolean {
+    try {
+      const path = this.ledgerPath();
+      const rebuilt = this.scanMemoryFiles();
+      this.adoptLedger(rebuilt);
+      this.persistLedger();
+      log.warn('memory.ledger.repair.completed', {
+        path,
+        entries: rebuilt.length,
+        available: this.ledgerAvailable,
+      });
+      return this.ledgerAvailable;
+    } catch (error) {
+      this.ledgerAvailable = false;
+      log.warn('memory.ledger.repair.failed', { error: ErrorMessageText.of(error) });
+      return false;
+    }
+  }
+
+  /**
+   * 用一组事实替换内存台账。
+   * @param entries 事实列表。
+   * @returns 无返回值。
+   */
+  private adoptLedger(entries: readonly MemoryFact[]): void {
     this.ledger.clear();
     for (const fact of entries) this.ledger.set(fact.id, fact);
+  }
+
+  /**
+   * 扫描记忆文件重建事实条目（台账损坏后的自愈来源）。
+   * @returns 事实列表（不可读的单个文件跳过并告警）。
+   */
+  private scanMemoryFiles(): MemoryFact[] {
+    if (!existsSync(this.root)) {
+      return [];
+    }
+    const facts: MemoryFact[] = [];
+    const entries = readdirSync(this.root, { recursive: true, withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isFile() || entry.name.endsWith('.lock')) continue;
+      const target = join(entry.parentPath, entry.name);
+      try {
+        const text = readFileSync(target, 'utf8');
+        facts.push({
+          id: target,
+          text,
+          importance: 3,
+          createdAt: statSync(target).mtime.toISOString(),
+          sessionId: '',
+          source: 'tool',
+          provenance: MemoryGovernance.provenanceOf({ text, sourceEventIds: [], sourceTrust: 'tool' }),
+        });
+      } catch (error) {
+        log.warn('memory.ledger.rebuild.file_unreadable', {
+          path: target,
+          error: ErrorMessageText.of(error),
+        });
+      }
+    }
+    return facts;
   }
 
   /** 在落盘前治理整份新内容，保留来源并限制目录总量。 */
@@ -84,8 +225,31 @@ export class MemoryDirectoryTool {
     this.persistLedger();
   }
 
+  /**
+   * 原子落盘台账（唯一临时文件 + rename，0600）。
+   *
+   * 失败**不抛**：台账是治理加速层，磁盘满/权限不足不得让一次记忆写入变成内核故障；
+   * 但必须**结构化告警**并降级为「台账不可用」（后续写命令 fail-closed，直到 repair()）。
+   * @returns 无返回值。
+   */
   private persistLedger(): void {
-    writeFileSync(join(dirname(this.root), 'directory-ledger.json'), JSON.stringify([...this.ledger.values()]), 'utf8');
+    const path = this.ledgerPath();
+    try {
+      // 目标被占成目录（人为破坏/半途创建）时直接判失败：原子写的 rename 会重试到 ~1.6s，
+      // 而这里能一眼判定「永远写不进去」，没有必要把每次写命令都拖成秒级。
+      if (existsSync(path) && statSync(path).isDirectory()) {
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'memory-ledger-target-is-directory');
+      }
+      AtomicFileWriter.writeSync(path, JSON.stringify([...this.ledger.values()]), { mode: 0o600 });
+      this.ledgerAvailable = true;
+    } catch (error) {
+      this.ledgerAvailable = false;
+      log.warn('memory.ledger.write_failed', {
+        path,
+        error: ErrorMessageText.of(error),
+        impact: '本次记忆文件已落盘，但台账无法持久化；后续写命令将 fail-closed 直到 repair()',
+      });
+    }
   }
 
   /**
@@ -112,6 +276,16 @@ export class MemoryDirectoryTool {
         release = this.withWriteLock(join(this.root, '.ledger'));
         if (typeof release === 'string') return { callId: call.id, ok: false, error: release };
         this.loadLedger();
+        // 台账不可用 ⇒ 治理（去重/容量/墓碑）无法持久化：fail-closed 并给出可行动文案。
+        if (!this.ledgerAvailable) {
+          return {
+            callId: call.id,
+            ok: false,
+            error:
+              'memory-ledger-unavailable: 治理台账损坏且重建落盘失败；请修复/删除 ' +
+              '.attestkern/longterm/directory-ledger.json 后重试（或调用 repair() 重建）',
+          };
+        }
       }
       switch (command) {
       case 'view':
@@ -139,7 +313,16 @@ export class MemoryDirectoryTool {
     }
   }
 
-  /** 路径解析：必须落在记忆根内（fail-closed）。 */
+  /**
+   * 路径解析：必须落在记忆根内（词法 + realpath 双重遏制）。
+   *
+   * 2026-12-12 CR5 P1：只做词法判定时，工作区内一个 junction/symlink（Windows `mklink /J`
+   * 无需管理员）就能把记忆写入重定向到工作区外。这里再过两道 `WorkspaceGuard`：
+   *  1. 以**工作区根**为上界（记忆根本身被换成指向区外的链接也会被拒）；
+   *  2. 以**记忆根**为区界（区内的链接重定向到工作区别处同样拒绝，保持 /memories 语义）。
+   * @param path 模型给的 `/memories/...` 路径。
+   * @returns 目标绝对路径（词法路径；真实路径已校验在区内）。
+   */
   private resolveWithin(path: string): string {
     if (path !== '/memories' && !path.startsWith('/memories/')) throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `记忆路径必须位于 /memories: ${path}`);
     const normalized = path.slice('/memories'.length).replace(/^\//, '');
@@ -148,7 +331,29 @@ export class MemoryDirectoryTool {
     if (rel.startsWith('..') || resolve(this.root, rel) !== target) {
       throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `记忆路径越界: ${path}`);
     }
+    this.assertRealPathWithin(target, path);
     return target;
+  }
+
+  /**
+   * 真实路径遏制：拒绝「词法在内、真实指向在外」的链接/junction 重定向。
+   * @param target 词法目标绝对路径。
+   * @param display 模型输入（错误文案）。
+   * @returns 无返回值。
+   * @throws AttestError 任一守卫判定越界/链接逃逸。
+   */
+  private assertRealPathWithin(target: string, display: string): void {
+    try {
+      this.workspaceGuard.resolveSafe(relative(this.workspaceRoot, target));
+      this.zoneGuard.resolveSafe(relative(this.root, target));
+    } catch (error) {
+      log.warn('memory.directory.path.escaped', {
+        path: display,
+        root: this.root,
+        error: ErrorMessageText.of(error),
+      });
+      throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `记忆路径越界或经符号链接/junction 逃逸: ${display}`);
+    }
   }
 
   /** view：目录列清单 / 文件回原文（不存在 fail-closed）。 */

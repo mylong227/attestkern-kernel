@@ -473,6 +473,8 @@ test('PluginRegistry：路径安装 / 清单改写 / ESM 标记 / URL 下载 / �
   const registry = new PluginRegistry({
     pluginsDir,
     registryUrl: '',
+    // 信任记录写临时家目录（不污染真实 ~/.attestkern；R4/p02-2）。
+    home: workspace,
     sources: [
       {
         kind: 'local',
@@ -559,6 +561,8 @@ test('PluginRegistry：远程签名强制档 / remove / sanitizeName', async () 
     new PluginRegistry({
       pluginsDir,
       registryUrl: '',
+      // 信任记录写临时家目录（不污染真实 ~/.attestkern；R4/p02-2）。
+      home: workspace,
       downloader: async () => Buffer.from('export default {};'),
       sources: [
         {
@@ -685,18 +689,75 @@ test('LocalDirSource / BundledSource / FileRegistrySource / RemoteHttpSource', a
   );
 });
 
-test('RegistrySourcesShared：清单读取 / 安全列目录 / 错误文本', () => {
+test('RegistrySourcesShared：清单容错读取 / 安全列目录 / 错误文本', () => {
   const dir = makeTempDir();
   const manifest = join(dir, 'm.json');
   writeFileSync(manifest, JSON.stringify({ name: 'x', version: '1' }), 'utf8');
   assert.deepEqual(RegistrySourcesShared.readManifest(manifest), { name: 'x', version: '1' });
-  assert.throws(() => RegistrySourcesShared.readManifest(join(dir, 'bad.json')));
   writeFileSync(join(dir, 'bad.json'), 'not-json', 'utf8');
-  assert.throws(() => RegistrySourcesShared.readManifest(join(dir, 'bad.json')));
+  // R4/p05-5：坏清单逐条容错（返回空对象），不再让整个源抛错。
+  assert.deepEqual(RegistrySourcesShared.readManifest(join(dir, 'bad.json')), {});
   assert.deepEqual(RegistrySourcesShared.safeReaddir(join(dir, 'missing')), []);
   assert.equal(RegistrySourcesShared.safeReaddir(dir).length, 2);
   assert.equal(RegistrySourcesShared.textOf(new Error('boom')), 'boom');
   assert.equal(RegistrySourcesShared.textOf('raw'), 'raw');
+});
+
+test('LocalDirSource 逐条容错：一个坏清单不影响其它条目 search/list/get（R4/p05-5）', async () => {
+  const workspace = makeTempDir();
+  const pluginsDir = join(workspace, 'plugins');
+  writePlugin(pluginsDir, 'alpha');
+  writePlugin(pluginsDir, 'omega');
+  // 坏清单三态：坏 JSON、非对象 JSON、合法 JSON 但缺可用 name。
+  mkdirSync(join(pluginsDir, 'broken-json'), { recursive: true });
+  writeFileSync(join(pluginsDir, 'broken-json', 'attestkern.plugin.json'), '{oops', 'utf8');
+  mkdirSync(join(pluginsDir, 'broken-shape'), { recursive: true });
+  writeFileSync(join(pluginsDir, 'broken-shape', 'attestkern.plugin.json'), '[1,2,3]', 'utf8');
+  mkdirSync(join(pluginsDir, 'broken-name'), { recursive: true });
+  writeFileSync(join(pluginsDir, 'broken-name', 'attestkern.plugin.json'), '{"version":"1"}', 'utf8');
+
+  const local = new LocalDirSource(pluginsDir);
+  assert.deepEqual((await local.search()).map((descriptor) => descriptor.manifest.name), ['alpha', 'omega']);
+  assert.deepEqual((await local.search('omega')).map((descriptor) => descriptor.manifest.name), ['omega']);
+  // get 内部走全量扫描：坏邻居不得把整批打死。
+  assert.equal((await local.get('alpha'))?.manifest.name, 'alpha');
+
+  const registry = new PluginRegistry({ pluginsDir, registryUrl: '', sources: [local] });
+  assert.deepEqual((await registry.list()).map((manifest) => manifest.name), ['alpha', 'omega']);
+  assert.deepEqual((await registry.search()).map((descriptor) => descriptor.manifest.name), ['alpha', 'omega']);
+  assert.equal((await registry.get('omega'))?.manifest.name, 'omega');
+});
+
+test('BundledSource：发布物缺失的条目降级为不可安装（带原因），install/pack 给可行动错误（R4/p05-4）', async () => {
+  const workspace = makeTempDir();
+  const missing = new BundledSource(
+    [{ name: 'ghost-bundled', version: '1', localPath: 'examples/plugins/ghost-bundled' }],
+    workspace,
+  );
+  const descriptor = await missing.get('ghost-bundled');
+  assert.equal(descriptor?.available, false);
+  assert.match(descriptor?.unavailableReason ?? '', /不存在/u);
+  // 仍可见（search 不凭空消失），但安装必须给可行动原因而不是裸 ENOENT。
+  assert.equal((await missing.search()).length, 1);
+  const registry = new PluginRegistry({
+    pluginsDir: join(workspace, 'plugins'),
+    registryUrl: '',
+    sources: [missing],
+    home: workspace,
+  });
+  await assert.rejects(registry.install('ghost-bundled'), /不可安装[\s\S]*不存在/u);
+
+  // 真实发布物（目录存在）不降级。
+  const present = join(workspace, 'examples', 'plugins', 'hello-tool');
+  mkdirSync(present, { recursive: true });
+  writeFileSync(join(present, 'attestkern.plugin.json'), '{"name":"hello-tool","version":"1"}', 'utf8');
+  const healthy = new BundledSource(
+    [{ name: 'hello-tool', version: '1', localPath: 'examples/plugins/hello-tool' }],
+    workspace,
+  );
+  const ok = await healthy.get('hello-tool');
+  assert.notEqual(ok?.available, false, '目录存在时不得降级');
+  assert.equal(ok?.unavailableReason, undefined);
 });
 
 // ------------------------------ WorkerSpawnSpecBuilder ------------------------------

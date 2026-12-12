@@ -295,7 +295,7 @@ test('AttestKernel.exportDisclosurePack：回执链含他会话回执 ⇒ 不绑
 test('KernelSentinel：遥测链破损且 brokenAt/reason 缺省 ⇒ 可读占位而非 undefined', () => {
   const fakeKernel = {
     receipts: undefined,
-    telemetry: { verify: () => ({ ok: false, count: 2 }) },
+    telemetry: { verify: () => ({ state: 'broken', ok: false, legacy: false, chainFieldsMissing: true, count: 2 }) },
     config: { costBudgetUsd: undefined, pluginStack: undefined, semanticRecall: undefined },
     agent: { runningSessionIds: () => [], reservedSessionIds: () => [] },
     runtime: { sandbox: { name: 'none' }, embedding: undefined },
@@ -304,7 +304,32 @@ test('KernelSentinel：遥测链破损且 brokenAt/reason 缺省 ⇒ 可读占�
   const telemetry = sentinel.report().sections.find((section) => section.name === 'telemetry');
   assert.equal(telemetry?.status, 'degraded');
   assert.equal(telemetry?.problems[0]?.code, 'TELEMETRY_CHAIN_BROKEN');
-  assert.match(telemetry?.problems[0]?.detail ?? '', /brokenAt=\? reason=$/u);
+  assert.match(telemetry?.problems[0]?.detail ?? '', /state=broken brokenAt=\? reason=$/u);
+});
+
+test('KernelSentinel：不可校验（旧格式/链字段被整体剥除）必须降级，不得读成健康', () => {
+  // R4/p01-3：旧实现把 `ok:null` 读成绿——删掉每行 seq/prev/hash 即可把篡改降级成「不可校验」。
+  const fakeKernel = {
+    receipts: undefined,
+    telemetry: {
+      verify: () => ({
+        state: 'unverifiable',
+        ok: false,
+        legacy: true,
+        chainFieldsMissing: false,
+        count: 7,
+        reason: '旧格式日志：整份文件没有链字段，无法校验（非篡改，但也**不是**完整）',
+      }),
+    },
+    config: { costBudgetUsd: undefined, pluginStack: undefined, semanticRecall: undefined },
+    agent: { runningSessionIds: () => [], reservedSessionIds: () => [] },
+    runtime: { sandbox: { name: 'none' }, embedding: undefined },
+  };
+  const sentinel = new KernelSentinel({ kernel: fakeKernel as unknown as AttestKernelType });
+  const telemetry = sentinel.report().sections.find((section) => section.name === 'telemetry');
+  assert.equal(telemetry?.status, 'degraded', '不可校验不是健康');
+  assert.equal(telemetry?.problems[0]?.code, 'TELEMETRY_CHAIN_UNVERIFIABLE');
+  assert.match(telemetry?.problems[0]?.detail ?? '', /legacy=true count=7/u);
 });
 
 test('ModelShortcutResolver：空快捷串 / 未知厂商一律 fail-closed 并列出可用厂商', () => {

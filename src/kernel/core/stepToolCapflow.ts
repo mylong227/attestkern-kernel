@@ -1,7 +1,10 @@
 import type { CapFlowDecision } from '../../contracts/ports/security/capflow/capFlowDecision.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlowPort.ts';
+import { APPROVAL_SOURCE_CAPFLOW_CONFIRM } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import { IN_PROCESS_DERIVED_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { TOOL_ERROR_CODE } from '../../contracts/ports/tool/tool/toolResult.ts';
+import type { ToolErrorCode } from '../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';
@@ -15,6 +18,14 @@ import type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
 import { ToolTargets } from './toolTargets.ts';
 
 export class StepToolCapflow {
+  /**
+   * CapFlow 拒绝（能力数据流 / 指令信道 / 确认门）的机读码。
+   *
+   * 值表常量而非字面量：`policy-denial` 是「策略拒绝不得计入工具健康失败」的机读依据，
+   * 面板/监督内核据此与真实故障分开（文案不参与判定）。
+   */
+  public static readonly POLICY_DENIAL_CODE: ToolErrorCode = TOOL_ERROR_CODE.policyDenial;
+
   public constructor(
     private readonly deps: StepRunnerDeps,
     private readonly pairing: ToolCallPairing,
@@ -30,7 +41,7 @@ if (IN_PROCESS_DERIVED_TOOL_NAMES.has(call.name)) {
         // 携带本会话工具输出 verbatim 片段 ⇒ boundary laundering，enforce 拒 / shadow
         // 留证。逐条查，首条命中即拒（可选端口方法——第三方实现省略时零行为）。
         if (this.capflow.assessInstructionChannel !== undefined) {
-          for (const text of StepToolCapflow.derivedTextsOf(call)) {
+          for (const text of this.derivedTextsOf(call)) {
             if (await this.assessInstructionChannel(call, sessionId, text)) return true;
           }
         }
@@ -52,32 +63,55 @@ private async assessCapflow(call: ToolCall, sessionId: string): Promise<boolean>
     } catch (error) {
       log.warn('tool.capflow.assess_failed', { tool: call.name, error: String(error) });
       this.pairing.stageCall(call);
-      this.pairing.stageFailure(call, '能力策略无法裁决，已拒绝工具调用');
+      this.pairing.stageFailure(
+        call,
+        '能力策略无法裁决，已拒绝工具调用',
+        StepToolCapflow.POLICY_DENIAL_CODE,
+      );
       return true;
     }
     if (decision === undefined) {
       return false;
+    }
+    // R4/p02-3：**先判 blocked**。契约已收成判别式联合（blocked 分支不含 requireApproval），
+    // 顺序仍必须如此——`CapFlowPort` 是公开契约，手写 JS 实现仍可能返回
+    // `{blocked:true, requireApproval:true}`；先判确认门会把「拒绝」降级成「人审可放行」，
+    // 审批者点 allow 即执行。拒绝优先 = fail-closed。
+    if (decision.blocked) {
+      const reason = HarnessTexts.runtime('capflowDenied', { detail: decision.detail ?? decision.ruleId ?? '' });
+      log.warn('tool.capflow.blocked', { tool: call.name, callId: call.id, rule: decision.ruleId });
+      this.pairing.stageCall(call);
+      this.pairing.stageFailure(call, reason, StepToolCapflow.POLICY_DENIAL_CODE);
+      return true;
     }
     // M99 确认门：require-approval ⇒ 审批端口裁决（裁决与执行按 callId + 请求摘要绑定，
     // 复用审批审计通道——防「批准 A、执行 B」的 TOCTOU 劫持）。
     if (decision.requireApproval === true) {
       return await this.confirmCapflow(call, sessionId, decision);
     }
-    if (!decision.blocked) {
-      if (decision.ruleId !== undefined) {
-        log.warn('tool.capflow.shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
-      }
-      return false;
+    if (decision.ruleId !== undefined) {
+      log.warn('tool.capflow.shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
     }
-    const reason = HarnessTexts.runtime('capflowDenied', { detail: decision.detail ?? decision.ruleId ?? '' });
-    log.warn('tool.capflow.blocked', { tool: call.name, callId: call.id, rule: decision.ruleId });
-    this.pairing.stageCall(call);
-    this.pairing.stageFailure(call, reason);
-    return true;
+    return false;
   }
 
-private static derivedTextsOf(call: ToolCall): readonly string[] {
+  /**
+   * 派生边的指令信道文本（与 subagent/run_goal/run_workflow 同一条 CFI 口径）。
+   *
+   * 2026-12-12 CR4：`run_plan` 此前完全遗漏——它的每步 prompt 就是 todo 的 `content`
+   * （`RunPlanTool.buildSteps` 逐字透传给 `WorkflowRunner`），而 todo 内容是模型自己经
+   * `todo_write` 写的：把不可信工具输出原文粘进 todo 再起 run_plan，子会话就把这段不可信
+   * 数据当指令执行（boundary laundering）。todo 快照随事件流落盘（每次 `todo_write` /
+   * `run_plan` 回写都会 emit），这里从最近的 `todo` 事件取未完成项内容，成本有界。
+   *
+   * @param call 工具调用。
+   * @returns 需要送 CFI 判定的派生文本列表。
+   */
+  private derivedTextsOf(call: ToolCall): readonly string[] {
     const args = call.arguments;
+    if (call.name === TOOL_NAMES.runPlan) {
+      return this.pendingTodoContentsOf();
+    }
     if (call.name === TOOL_NAMES.subagent) {
       const task = StepToolCapflow.coercedTextOf(args['task'])?.trim();
       return task === undefined || task === '' ? [] : [task];
@@ -98,6 +132,35 @@ private static derivedTextsOf(call: ToolCall): readonly string[] {
         if (prompt !== undefined && prompt !== '') texts.push(prompt);
       }
       return texts;
+    }
+    return [];
+  }
+
+  /**
+   * 最近一次 todo 快照里**未完成**项的内容（`run_plan` 实际会执行的步骤 prompt）。
+   *
+   * 口径与 `RunPlanTool.handle` 一致（`status !== 'completed'` 才入计划）；无 todo 事件
+   * 时返回空数组（此时 `run_plan` 会以「没有未完成的 todo 步骤」失败，无需判定）。
+   *
+   * @returns 未完成项内容列表（按快照顺序）。
+   */
+  private pendingTodoContentsOf(): readonly string[] {
+    const events = this.deps.recorder.allEvents();
+    for (let index = events.length - 1; index >= 0; index -= 1) {
+      const event = events[index];
+      if (event === undefined || event.type !== 'todo') continue;
+      const payload = event.payload as { todos?: unknown } | undefined;
+      const todos = payload?.todos;
+      if (!Array.isArray(todos)) return [];
+      const out: string[] = [];
+      for (const todo of todos) {
+        if (todo === null || typeof todo !== 'object') continue;
+        const item = todo as { content?: unknown; status?: unknown };
+        if (item.status === 'completed') continue;
+        const content = StepToolCapflow.coercedTextOf(item.content)?.trim();
+        if (content !== undefined && content !== '') out.push(content);
+      }
+      return out;
     }
     return [];
   }
@@ -132,12 +195,17 @@ private async assessInstructionChannel(call: ToolCall, _sessionId: string, task:
       this.pairing.stageFailure(
         call,
         HarnessTexts.runtime('capflowCfiDenied', { detail: reason }),
+        StepToolCapflow.POLICY_DENIAL_CODE,
       );
       return true;
     } catch (error) {
       log.warn('tool.capflow.cfi_assess_failed', { tool: call.name, error: String(error) });
       this.pairing.stageCall(call);
-      this.pairing.stageFailure(call, '指令来源策略无法裁决，已拒绝委托');
+      this.pairing.stageFailure(
+        call,
+        '指令来源策略无法裁决，已拒绝委托',
+        StepToolCapflow.POLICY_DENIAL_CODE,
+      );
       return true;
     }
   }
@@ -149,6 +217,11 @@ private async confirmCapflow(
   ): Promise<boolean> {
     const observer = this.auditTrail.approvalObserver();
     const shouldSuspend = ApprovalSuspendPolicy.enabled(this.deps);
+    // R4/p11-4：确认门的等待上限与门禁审批**同一份配置**（`ToolGateOptions.approvalTimeoutMs`
+    // 经 `ToolGatePort` 暴露）。此前硬编码 `ApprovalTimeout.DEFAULT_MS`，嵌入方配 0（只等人）
+    // 或 30s 时确认门仍等 5 分钟，且 discard/挂起时机与门禁侧不一致。
+    // 第三方门禁实现不声明该字段时回落库级默认（行为与改造前一致）。
+    const approvalTimeoutMs = this.deps.gate?.approvalTimeoutMs ?? ApprovalTimeout.DEFAULT_MS;
     // 真实目标（与门禁审批同一口径）——RuleApproval 命令条件规则据此正确命中。
     const target = ToolTargets.of(call).join(', ');
     this.auditTrail.rememberDigest(call.id, this.auditTrail.digestOf(call, sessionId));
@@ -169,10 +242,10 @@ private async confirmCapflow(
             toolName: call.name,
             target,
             args: call.arguments,
-            source: 'capflow-confirm',
+            source: APPROVAL_SOURCE_CAPFLOW_CONFIRM,
           }),
-          { ms: ApprovalTimeout.DEFAULT_MS, onTimeout: () => {
-            const request = { sessionId, callId: call.id, toolName: call.name, target, args: call.arguments, source: 'capflow-confirm' as const };
+          { ms: approvalTimeoutMs, onTimeout: () => {
+            const request = { sessionId, callId: call.id, toolName: call.name, target, args: call.arguments, source: APPROVAL_SOURCE_CAPFLOW_CONFIRM };
             this.deps.approvals.discard?.(request);
             if (shouldSuspend) ApprovalTimeout.suspend(request, 'approval');
             return 'deny' as const;
@@ -217,7 +290,7 @@ private async confirmCapflow(
       });
       log.warn('tool.capflow.approval_denied', { tool: call.name, callId: call.id, rule: decision.ruleId });
       this.pairing.stageCall(call);
-      this.pairing.stageFailure(call, reason);
+      this.pairing.stageFailure(call, reason, StepToolCapflow.POLICY_DENIAL_CODE);
       return true;
     } finally {
       // P2-2：摘要绑定 try/finally 配对——observer 异常不泄漏 approvalDigests 条目。

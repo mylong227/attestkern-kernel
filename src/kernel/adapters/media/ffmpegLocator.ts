@@ -4,6 +4,7 @@ export type { FfmpegLocation } from "./ffmpegLocator/ffmpegLocation.ts";
 export type { FfmpegLocatorOptions } from "./ffmpegLocator/ffmpegLocatorOptions.ts";
 
 import type { FfmpegLocatorOptions } from "./ffmpegLocator/ffmpegLocatorOptions.ts";
+import type { PathBinaryResolver } from "./pathBinaryResolver.ts";
 
 /** 环境变量名（与配置项并存：配置优先，环境变量次之）。 */
 const ENV_FFMPEG_PATH = 'ATTESTKERN_FFMPEG_PATH';
@@ -144,18 +145,40 @@ export class FfmpegLocator {
   }
 
   /**
-   * 在解析器给出的目录里搜索并验证一个候选。
+   * 在解析器给出的目录里搜索并验证候选（**逐个候选**验证，R5/p24-5）。
    *
+   * 旧实现只验证「第一个存在的候选」：PATH 里先出现的坏 `.exe`（架构不符/内容被删/被杀软
+   * 拦下）会让后面能跑的 `.cmd` 垫片永远轮不到，用户看到的是「已装 ffmpeg 但报未找到」。
    * @param name 可执行文件名。
    * @param pattern 版本号提取正则（用于确认「确实是那个工具」）。
-   * @returns 路径；未找到或验证失败时为 `undefined`。
+   * @returns 路径；未找到或全部验证失败时为 `undefined`。
    */
   private async search(name: string, pattern: RegExp): Promise<string | undefined> {
-    const candidate = this.options.resolver.resolve(name);
-    if (candidate === undefined) {
-      return undefined;
+    for (const candidate of FfmpegLocator.candidatesOf(this.options.resolver, name)) {
+      if ((await this.verify(candidate, pattern)) !== undefined) {
+        return candidate;
+      }
     }
-    return (await this.verify(candidate, pattern)) === undefined ? undefined : candidate;
+    return undefined;
+  }
+
+  /**
+   * 取候选列表：优先 `candidates`（R5/p24-5 全量候选），缺省退回单值 `resolve`。
+   *
+   * 为什么要有退路：`PathBinaryResolver` 是本仓实现，但注入点允许老/第三方实现只提供
+   * `resolve`——直接调 `candidates` 会在它们身上抛 `not a function`（把「定位不到」变成崩溃）。
+   * @param resolver 二进制解析器。
+   * @param name 可执行文件名。
+   * @returns 候选路径（可能为空）。
+   */
+  private static candidatesOf(
+    resolver: PathBinaryResolver,
+    name: string,
+  ): readonly string[] {
+    const listed = resolver.candidates?.(name);
+    if (listed !== undefined) return listed;
+    const single = resolver.resolve(name);
+    return single === undefined ? [] : [single];
   }
 
   /**

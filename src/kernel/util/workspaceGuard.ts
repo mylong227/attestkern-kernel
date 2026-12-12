@@ -67,6 +67,10 @@ export class WorkspaceGuard {
 
   /**
    * 前缀包含判定（`child === base` 或 `child` 以 `base + sep` 开头）。
+   *
+   * 2026-12-12 CR4：基准目录**本身就是根**（`/`、`C:\`、`\\server\share\`）时已以分隔符结尾，
+   * 再拼一个 `sep` 会得到 `//` / `C:\\` ⇒ 任何子路径都不满足前缀，整个工作区不可用。
+   * 故基准已带尾分隔符时直接用它做前缀。
    * @param child 子路径（已 resolve）。
    * @param base 基准目录（已 resolve）。
    * @param caseInsensitive true 时两侧统一小写后再比（Windows）。
@@ -77,7 +81,11 @@ export class WorkspaceGuard {
       child = child.toLowerCase();
       base = base.toLowerCase();
     }
-    return child === base || child.startsWith(base + sep);
+    if (child === base) {
+      return true;
+    }
+    const prefix = base.endsWith(sep) ? base : base + sep;
+    return child.startsWith(prefix);
   }
 
   /** realpath（libuv 版会展开 symlink / Windows junction）；失败（路径不存在 / 无权限）回退原路径。 */

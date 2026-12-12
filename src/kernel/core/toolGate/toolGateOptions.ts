@@ -29,7 +29,13 @@ export interface ToolGateOptions {
   readonly rolePolicy?: RolePolicyPort | undefined;
   /** 当前角色名（与 `rolePolicy` 同时给出才生效；缺省 undefined ⇒ 不判角色）。 */
   readonly role?: string | undefined;
-  /** 审批等待上限（毫秒；端口不返回按拒绝处理）。缺省 5 分钟。 */
+  /**
+   * 审批等待上限（毫秒；端口不返回按拒绝处理）。缺省 5 分钟。
+   *
+   * **单一来源**（R4/p11-4）：门禁审批、升级审批与 CapFlow 确认门都读这份配置——确认门经
+   * `ToolGatePort.approvalTimeoutMs` 取生效值，不再自持硬编码默认。`<= 0` 表示不按时间拒绝
+   * （只等裁决），三条等待路径语义一致。
+   */
   readonly approvalTimeoutMs?: number | undefined;
   /** 超时缺省 deny；显式 suspend 时通过 resumeSuspended 恢复，不改变其它门禁。 */
   readonly onApprovalTimeout?: 'deny' | 'suspend' | undefined;

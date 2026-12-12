@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { KvPort } from '../../../contracts/ports/memory/kv/kvPort.ts';
 import type { VaultPort } from '../../../contracts/ports/memory/vault/vaultPort.ts';
 import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
@@ -40,6 +41,12 @@ export class CryptoVault implements VaultPort {
    * 结构（那种不能随便淘汰）有本质区别。取 256 = 凭据数量合理上界的数倍。
    */
   private static readonly MAX_CACHED_PAYLOADS = 256;
+
+  /** 竞争创建落败后回读胜者密钥的有界重试次数（胜者可能刚创建、尚未写完字节）。 */
+  private static readonly RACE_READ_ATTEMPTS = 10;
+
+  /** 竞争回读的基础退避（毫秒；按尝试次数线性增长）。 */
+  private static readonly RACE_READ_BACKOFF_MS = 10;
 
   public constructor(options: {
     /** 底层键值存储端口：密文实际落盘位置。 */
@@ -82,31 +89,111 @@ export class CryptoVault implements VaultPort {
       return this.assignKey(fromEnv);
     }
     if (this.keyFile !== undefined) {
+      const existing = await this.readKeyFile(this.keyFile);
+      if (existing !== undefined) {
+        return this.assignKey(existing);
+      }
+      return await this.createKeyFile(this.keyFile);
+    }
+    // 无密钥源 ⇒ 进程内临时密钥：重启后既有密文**不可解**。如实告警，不静默降级。
+    const generated = randomBytes(32).toString('hex');
+    log.warn('vault.key.ephemeral', {
+      envVar: this.envVar,
+      note: `未配置环境变量与密钥文件：主密钥仅存活于本进程，重启后旧密文不可解`,
+    });
+    return this.assignKey(generated);
+  }
+
+  /**
+   * 读取并校验密钥文件（缺失返回 undefined；存在但形态非法 fail-closed）。
+   *
+   * 2026-12-12 CR5 P2（R5-p24-3）：旧实现把 `readFile(...).trim()` 直接当口令，对「空文件 /
+   * 多令牌内容」静默接受；更糟的是空文件会落进「自动生成」分支被覆盖写——已写密文永久不可解。
+   * 这里区分三种情形：不存在（首次使用）→ undefined；存在且合法 → 口令；存在但为空/多令牌 →
+   * 结构化拒绝（绝不生成第二把密钥覆盖它）。
+   * @param keyFile 密钥文件路径。
+   * @returns 合法口令；文件不存在时 undefined。
+   * @throws AttestError 文件不可读或形态非法。
+   */
+  private async readKeyFile(keyFile: string): Promise<string | undefined> {
+    let raw: string;
+    try {
+      raw = (await fs.readFile(keyFile, 'utf8')).trim();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
+        `vault 主密钥文件不可读取（${keyFile}）：${ErrorMessage.of(error)}`,
+        { cause: error },
+      );
+    }
+    if (raw.length === 0) {
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
+        `vault 主密钥文件为空（${keyFile}）：拒绝生成第二把密钥覆盖它（请恢复备份或显式删除该文件）`,
+      );
+    }
+    if (!/^\S+$/u.test(raw)) {
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
+        `vault 主密钥文件形态非法（${keyFile}）：应为单个非空白令牌（自动生成的 hex 或口令）`,
+      );
+    }
+    return raw;
+  }
+
+  /**
+   * 首次使用：**独占创建**随机密钥（`wx` + 0600），竞争落败者回读胜者的密钥。
+   *
+   * 2026-12-12 CR5 P2（R5-p24-3）：旧实现 `mkdir → writeFile` 覆盖写，两个进程同时首启会
+   * 各自生成不同密钥、后写者覆盖，先写者的密文此后永久不可解。`wx` 让「谁创建」成为唯一
+   * 裁决点；落败者绝不覆盖，回读胜者密钥（与 `AesGcmTextCodec` 本轮修法同口径）。
+   * @param keyFile 密钥文件路径。
+   * @returns 主密钥。
+   * @throws AttestError 写入失败或竞争后仍读不出内容。
+   */
+  private async createKeyFile(keyFile: string): Promise<Buffer> {
+    const generated = randomBytes(32).toString('hex');
+    await fs.mkdir(path.dirname(keyFile), { recursive: true });
+    try {
+      // mode 0o600 仅 POSIX 生效；Windows 上由 ACL 决定（Node 的 mode 是 no-op）。
+      await fs.writeFile(keyFile, generated, { mode: 0o600, flag: 'wx' });
+      return this.assignKey(generated);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+        throw new AttestError(ErrorCode.INTERNAL_ERROR, 
+          `vault 主密钥文件写入失败（${keyFile}）：${ErrorMessage.of(error)}`,
+          { cause: error },
+        );
+      }
+      // 竞争落败：另一个进程已创建密钥文件 —— 回读胜者的密钥，绝不覆盖。
+      return this.assignKey(await this.readRacedKey(keyFile));
+    }
+  }
+
+  /**
+   * 竞争落败后的有界回读（胜者可能刚创建文件、内容尚未落全）。
+   * @param keyFile 密钥文件路径。
+   * @returns 胜者的口令。
+   * @throws AttestError 重试窗口内始终读不出合法内容（拒绝生成第二把密钥覆盖）。
+   */
+  private async readRacedKey(keyFile: string): Promise<string> {
+    let last: unknown;
+    for (let attempt = 0; attempt < CryptoVault.RACE_READ_ATTEMPTS; attempt += 1) {
       try {
-        const raw = (await fs.readFile(this.keyFile, 'utf8')).trim();
-        if (raw.length > 0) {
-          return this.assignKey(raw);
+        const raced = await this.readKeyFile(keyFile);
+        if (raced !== undefined) {
+          log.info('vault.key.race_recovered', { keyFile });
+          return raced;
         }
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-          throw error;
-        }
+        last = error;
       }
-    }
-    // 自动生成并持久化随机密钥（首次使用）。
-    const generated = randomBytes(32).toString('hex');
-    if (this.keyFile !== undefined) {
-      await fs.mkdir(path.dirname(this.keyFile), { recursive: true });
-      // mode 0o600 仅 POSIX 生效；Windows 上由 ACL 决定（Node 的 mode 是 no-op）。
-      await fs.writeFile(this.keyFile, generated, { mode: 0o600 });
-    } else {
-      // 无密钥源 ⇒ 进程内临时密钥：重启后既有密文**不可解**。如实告警，不静默降级。
-      log.warn('vault.key.ephemeral', {
-        envVar: this.envVar,
-        note: `未配置环境变量与密钥文件：主密钥仅存活于本进程，重启后旧密文不可解`,
+      await new Promise((settle) => {
+        setTimeout(settle, CryptoVault.RACE_READ_BACKOFF_MS * (attempt + 1));
       });
     }
-    return this.assignKey(generated);
+    throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
+      `vault 主密钥文件已存在但读不出内容（${keyFile}）：拒绝生成第二把密钥覆盖它；原因：${ErrorMessage.of(last)}`,
+      { cause: last },
+    );
   }
 
   /**

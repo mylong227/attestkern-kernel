@@ -335,10 +335,6 @@
       "reason": "离线评测与长任务跑批，不进入默认运行时"
     },
     {
-      "file": "src/kernel/skill/skillManifestSigner.ts",
-      "reason": "技能体系支撑（显式注入）"
-    },
-    {
       "file": "src/protocols/agui/aguiStateMapper.ts",
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
@@ -963,10 +959,6 @@
       "reason": "插件体系（显式启用 plugin 配置后才装配）"
     },
     {
-      "file": "src/kernel/skill/skillManifestSigner/signedSkillManifest.ts",
-      "reason": "技能体系支撑（显式注入）"
-    },
-    {
       "file": "src/protocols/acp/acpProtocol/acpAuthRequest.ts",
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
@@ -1077,6 +1069,10 @@
     {
       "file": "src/contracts/ports/telemetry/traceIntrospection/traceEntry.ts",
       "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/adapters/approval/guardianApproval/guardianPreAllowRule.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
       "file": "src/kernel/adapters/approval/guardianApproval/guardianApprovalOptions.ts",

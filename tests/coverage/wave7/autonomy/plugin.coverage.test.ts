@@ -51,7 +51,13 @@ const registryWith = (descriptor: PluginDescriptor | undefined, extra: Record<st
     search: async () => (descriptor === undefined ? [] : [descriptor]),
     get: async (name: string) => (descriptor !== undefined && descriptor.manifest.name === name ? descriptor : undefined),
   } as unknown as RegistrySource;
-  return new PluginRegistry({ pluginsDir: join(tmpdir(), 'attestkern-unused-plugins'), sources: [source], ...extra });
+  return new PluginRegistry({
+    pluginsDir: join(tmpdir(), 'attestkern-unused-plugins'),
+    sources: [source],
+    // 信任记录写临时家目录（不污染真实 ~/.attestkern；R4/p02-2）。
+    home: rootOf(),
+    ...extra,
+  });
 };
 
 /** 写一个插件源目录（可带子目录与 package.json）。 */
@@ -78,6 +84,8 @@ test('PluginRegistry：带 registryFile 时装配文件源；安装按目录递�
   const registry = new PluginRegistry({
     pluginsDir,
     registryFile,
+    // 信任记录写临时家目录（不污染真实 ~/.attestkern；R4/p02-2）。
+    home: root,
     sources: [
       {
         name: 'stub',
@@ -132,6 +140,8 @@ test('PluginRegistry：远程安装走注入下载器；入口绝对路径 / .. 
   } as unknown as RegistrySource;
   const registry = new PluginRegistry({
     pluginsDir,
+    // 信任记录写临时家目录（不污染真实 ~/.attestkern；R4/p02-2）。
+    home: root,
     sources: [source],
     downloader: async (url) => {
       downloaded.push(url);

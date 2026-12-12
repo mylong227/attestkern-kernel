@@ -8,12 +8,24 @@ import { A2aCardVerifier } from './a2aCardVerifier.ts';
 import { A2aTaskService } from './a2aTaskService.ts';
 import { A2aRpcError } from './a2aRpcError.ts';
 
-/** A2A 1.0 JSON-RPC HTTP 入口：发现卡片、鉴权、租户隔离与真实内核任务生命周期。 */
+/**
+ * A2A 1.0 JSON-RPC HTTP 入口：发现卡片、鉴权、租户隔离与真实内核任务生命周期。
+ *
+ * 租户模型（2026-12-12 CR5/p26-4）：
+ *  - 配 `tenantTokens` 时，租户必须由**匹配的令牌**推出（请求里的 `tenant` 只做一致性校验），
+ *    令牌与会话/任务/挂起现场绑定 ⇒ 持 A 的令牌不能读写/取消 b 的任务；
+ *  - 未配置时保留旧行为：`allowedTenants` 只是**命名空间**（单令牌下客户端自述租户），
+ *    **不是鉴权隔离**——要隔离必须配 `tenantTokens`。
+ */
 export class A2aHttpServer {
   private readonly tasks: A2aTaskService;
   private readonly guard: ServerAuthGuard;
   private readonly host: string;
   private readonly maxBodyBytes: number;
+  /**
+   * 租户 → 令牌表（配置后租户由令牌推出；`undefined` = 旧行为：租户是自述命名空间）。
+   */
+  private readonly tenantTokens: Readonly<Record<string, string>> | undefined;
   private server: http.Server | undefined;
   private listening: Promise<void> | undefined;
   private endpoint: string | undefined;
@@ -26,14 +38,16 @@ export class A2aHttpServer {
     params: Shape.optional(Shape.isObject),
   });
 
-  /** @param options 真实 AgentPort、监听参数以及可选信任卡片。 */
+  /** @param options 真实 AgentPort、监听参数、租户令牌表以及可选信任卡片。 */
   public constructor(private readonly options: A2aServerOptions) {
     this.host = options.host ?? A2aHttpServer.defaults.host;
     this.maxBodyBytes = options.maxBodyBytes ?? A2aHttpServer.defaults.maxBodyBytes;
     const maxTasks = options.maxTasks ?? A2aHttpServer.defaults.maxTasks;
     if (!Shape.isNonNegativeInt(maxTasks) || maxTasks === 0 || !Shape.isNonNegativeInt(this.maxBodyBytes) || this.maxBodyBytes === 0) throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A 容量必须为正整数');
-    ServerAuthGuard.assertBindSafe(this.host, options.token);
-    this.guard = new ServerAuthGuard(options.token ?? '', [], ServerAuthGuard.bindHostAllowList(this.host));
+    this.tenantTokens = A2aHttpServer.tenantTokensOf(options.token, options.tenantTokens);
+    A2aHttpServer.assertBindSafe(this.host, options.token, this.tenantTokens);
+    // 配了租户令牌时不启用单令牌守卫：鉴权移到「每请求必须出示匹配的租户令牌」。
+    this.guard = new ServerAuthGuard(this.tenantTokens === undefined ? (options.token ?? '') : '', [], ServerAuthGuard.bindHostAllowList(this.host));
     this.tasks = new A2aTaskService(options.agent, maxTasks);
   }
 
@@ -89,6 +103,11 @@ export class A2aHttpServer {
     if (request.method === 'GET' && request.url === '/.well-known/agent-card.json') { this.json(response, 200, this.card); return; }
     if (!this.guard.verify(request, false)) { this.json(response, 401, { error: 'unauthorized' }); return; }
     if (request.method !== 'POST' || request.url !== '/a2a') { this.json(response, 404, { error: 'not-found' }); return; }
+    // 2026-12-12 CR5/p26-3：`req` 的 close 在读完 body 时就已触发，必须盯 **res** 的 close；
+    // 客户端超时/关页/断网后 run 不得继续跑满（与 AG-UI 同口径，成因注释见 aguiHttpServer）。
+    const disconnect = new AbortController();
+    response.on('close', () => { if (!response.writableEnded) disconnect.abort(); });
+    response.on('error', () => disconnect.abort());
     let id: string | number | null = null;
     try {
       if (A2aProtocol.negotiateVersion(request.headers['a2a-version'] as string | undefined) === undefined) throw new A2aRpcError(-32009, '仅支持显式 A2A-Version: 1.0');
@@ -99,13 +118,37 @@ export class A2aHttpServer {
       if (method === undefined) throw new A2aRpcError(-32601, '未知或旧版方法');
       const params = input.params ?? {};
       if (!Shape.objectOf({ tenant: Shape.optional(Shape.isString) })(params)) throw new A2aRpcError(-32602, 'tenant 非法');
-      const tenant = A2aProtocol.routeTenant(params.tenant, this.options.allowedTenants);
+      const tenant = this.tenantFor(request, params.tenant);
       if (tenant === undefined) throw new A2aRpcError(-32001, '租户不可访问');
-      const result = await this.tasks.call(method, params, tenant);
+      if (disconnect.signal.aborted) return;
+      const result = await this.tasks.call(method, params, { tenant, signal: disconnect.signal });
+      // 断连后结果无人接收：不再向已销毁的 response 写 200。
+      if (response.destroyed || response.writableEnded) return;
       this.json(response, 200, { jsonrpc: '2.0', id, result });
     } catch (error) {
+      if (response.destroyed || response.writableEnded) return;
       this.json(response, 200, { jsonrpc: '2.0', id, error: { code: error instanceof A2aRpcError ? error.rpcCode : -32603, message: error instanceof A2aRpcError ? error.message : 'Internal error' } });
     }
+  }
+
+  /**
+   * 解析本次请求的租户。
+   *
+   * 配了 `tenantTokens`：租户**只能**由匹配的令牌推出；请求字段（若有）必须与推出值一致。
+   * 未配置：旧行为（`allowedTenants` 命名空间准入，**不是**鉴权隔离）。
+   * @param request 入站请求（读取 Authorization）。
+   * @param requested 请求自述的租户。
+   * @returns 获准租户；未获准为 undefined（调用方回 -32001）。
+   */
+  private tenantFor(request: http.IncomingMessage, requested: string | undefined): string | undefined {
+    const tokens = this.tenantTokens;
+    if (tokens === undefined) return A2aProtocol.routeTenant(requested, this.options.allowedTenants);
+    const derived = A2aProtocol.tenantOfToken(A2aHttpServer.bearerOf(request), tokens);
+    if (derived === undefined) return undefined;
+    const declared = requested === undefined || requested.trim() === '' ? derived : requested.trim();
+    if (declared !== derived) return undefined;
+    const allowed = this.options.allowedTenants;
+    return allowed !== undefined && !allowed.includes(derived) ? undefined : derived;
   }
 
   private async read(request: http.IncomingMessage): Promise<unknown> {
@@ -132,6 +175,59 @@ export class A2aHttpServer {
       defaultInputModes: ['text/plain', 'application/json'], defaultOutputModes: ['text/plain'],
       skills: [{ id: 'kernel-task', name: 'Kernel task', description: '经内核门禁执行任务；挂起后以 data.resumeCommands 提交裁决', tags: ['agent', 'tools'] }],
     };
+  }
+
+  /**
+   * 规整并校验租户令牌表。
+   * @param token 单令牌（与 `tenantTokens` 互斥）。
+   * @param tenantTokens 租户 → 令牌表（缺省 = 旧行为）。
+   * @returns 校验后的表；未配置为 undefined。
+   */
+  private static tenantTokensOf(
+    token: string | undefined,
+    tenantTokens: Readonly<Record<string, string>> | undefined,
+  ): Readonly<Record<string, string>> | undefined {
+    if (tenantTokens === undefined) return undefined;
+    const shape = Shape.recordOf(Shape.matching(/\S/u));
+    if (!shape(tenantTokens) || Object.keys(tenantTokens).some((tenant) => tenant.trim() === '')) {
+      throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A tenantTokens 必须是非空 { 租户: 令牌 } 表');
+    }
+    if (Object.keys(tenantTokens).length === 0) {
+      throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A tenantTokens 不能为空表（未配置请省略该选项）');
+    }
+    if (token !== undefined && token.trim() !== '') {
+      throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A token 与 tenantTokens 互斥：tenantTokens 已按租户鉴权');
+    }
+    return tenantTokens;
+  }
+
+  /**
+   * 绑定安全裁决：非回环绑定必须配令牌。
+   * @param host 绑定地址。
+   * @param token 单令牌。
+   * @param tenantTokens 租户令牌表。
+   * @returns 无返回值（不安全时抛错）。
+   */
+  private static assertBindSafe(
+    host: string,
+    token: string | undefined,
+    tenantTokens: Readonly<Record<string, string>> | undefined,
+  ): void {
+    // 配了租户令牌时每个 POST 都必须出示匹配令牌 ⇒ 与 endpoint token 等效，满足「非回环必须鉴权」。
+    if (tenantTokens !== undefined) return;
+    ServerAuthGuard.assertBindSafe(host, token);
+  }
+
+  /**
+   * 取请求的 Bearer 令牌（缺省 / 非 Bearer 形态为 undefined）。
+   * @param request 入站请求。
+   * @returns 令牌原文。
+   */
+  private static bearerOf(request: http.IncomingMessage): string | undefined {
+    const header = request.headers['authorization'];
+    if (typeof header !== 'string') return undefined;
+    const prefix = 'Bearer ';
+    return header.startsWith(prefix) ? header.slice(prefix.length).trim() : undefined;
   }
 
   private static defaultsOf(value: unknown): { host: string; port: number; maxBodyBytes: number; maxTasks: number; requestTimeoutMs: number } {

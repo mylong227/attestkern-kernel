@@ -49,8 +49,18 @@ export interface ShellToolOptions {
   /**
    * OS 沙箱命令包装（可选）：把原始命令文本包成 `bwrap ... /bin/sh -c '<cmd>'` 等。
    * 只在策略/审批按**原始命令**裁决之后应用；未注入 = 不进行 OS 包装（纯策略档）。
+   *
+   * 装配层传的是「按 `cwd` 解析 wrapper 的函数」而不是绑定实例：子代理的 shell 端口是同一个，
+   * 但 `context.workspaceRoot` 是隔离工作树（2026-12-12 CR R4/p09-1）。
    */
   readonly commandWrapper?: ((command: string, cwd: string) => string) | undefined;
+  /**
+   * 命令结束释放 wrapper 临时工件（可选；与 {@link commandWrapper} 成对注入）。
+   *
+   * `wrapCommand` 只产出命令文本，本层是唯一知道「命令何时结束」的地方：前台在 `finally`
+   * 调用，后台作业在子进程 exit/error 时由注册表回调（2026-12-12 CR R4/p22-5）。
+   */
+  readonly commandWrapperRelease?: ((wrapped: string) => void) | undefined;
   /**
    * 会话公平的 shell 并发闸门（可选）。注入后前台命令/后台启动在**全局上限**内排队，
    * 且按会话公平分配（一个会话不能塞满队列把别的会话饿死）。

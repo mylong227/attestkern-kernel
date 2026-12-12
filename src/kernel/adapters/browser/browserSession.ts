@@ -122,13 +122,15 @@ export class BrowserSession implements BrowserActionPort {
    * @returns 动作结果（可恢复失败为 ok:false + 可读原因）。
    */
   public async act(request: BrowserActionRequest): Promise<BrowserActionResult> {
+    // R4/p20-6：已取消的会话不再启动动作。
+    request.signal?.throwIfAborted();
     await this.ensureSession();
     const client = this.requireClient();
     const session = this.requireSession();
     return await new CdpBrowserActions({
       client,
       session,
-      navigate: (url, waitMs) => this.navigateTo(client, session, url, waitMs),
+      navigate: (url, waitMs, signal) => this.navigateTo(client, session, url, waitMs, signal),
       observations: this.observations,
     }).act(request);
   }
@@ -304,6 +306,7 @@ export class BrowserSession implements BrowserActionPort {
    * @param session 页面会话 id。
    * @param url 目标地址。
    * @param waitMs 加载后再等待的毫秒数。
+   * @param signal 取消信号（可选；R4/p20-6：等待循环据此中止）。
    * @returns 导航后的最终地址。
    */
   private async navigateTo(
@@ -311,6 +314,7 @@ export class BrowserSession implements BrowserActionPort {
     session: string,
     url: string,
     waitMs: number,
+    signal?: AbortSignal | undefined,
   ): Promise<string> {
     // 出站守卫（2026-11-07 审计 P0）：先于一切 CDP 动作拒绝内网/元数据/file: 目标——
     // 浏览器是 fetch 之外的第二条读通道，不能只靠协议字面量。
@@ -323,10 +327,13 @@ export class BrowserSession implements BrowserActionPort {
       loaded = true;
     });
     try {
+      signal?.throwIfAborted();
       await client.send('Page.navigate', { url }, session);
       const timeoutMs = this.options.loadTimeoutMs ?? BrowserSession.DEFAULT_LOAD_TIMEOUT_MS;
       const deadline = Date.now() + timeoutMs;
       while (!loaded && Date.now() < deadline) {
+        // R4/p20-6：等待循环每轮都检查取消（否则导航期间按 Stop 仍要等满 loadTimeoutMs）。
+        signal?.throwIfAborted();
         await BrowserSession.sleep(50);
       }
       if (waitMs > 0) {

@@ -22,6 +22,7 @@ import type { GeminiWirePart } from './geminiTypes/geminiWirePart.ts';
 import type { MessageWithAttachments } from './geminiTypes/messageWithAttachments.ts';
 import { GeminiWire } from './geminiWire.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
+import { CancelledModelCallError } from './cancelledModelCallError.ts';
 import { ModelRequestGuard } from './modelRequestGuard.ts';
 import type { ModelResponsePayload } from './modelResponseShape.ts';
 import { ModelResponseShape } from './modelResponseShape.ts';
@@ -120,7 +121,9 @@ export class GeminiModel implements ModelPort {
       if (!response.ok) {
         throw await ModelHttpErrors.from(response, `Gemini 请求失败`);
       }
-      const payload = await ModelResponseShape.read(response, 'Gemini');
+      const payload = await ModelResponseShape.read(response, 'Gemini', {
+        timedOutOf: () => guard?.timedOut === true,
+      });
       return this.parseOutput(this.responseOf(payload));
     } catch (error) {
       throw this.guard.wrap(error, guard, `Gemini 模型请求`);
@@ -170,7 +173,8 @@ export class GeminiModel implements ModelPort {
       } catch (error) {
         // 失败路径同样入账：末帧前的用量已经真实产生，丢弃会让成本账本系统性偏低。
         const wrapped = this.guard.wrap(error, guard, `Gemini 模型流式请求`);
-        throw wrapped instanceof ModelCallError ? ModelCallError.withUsage(wrapped, state.usage) : wrapped;
+        // R4/p21-2：取消（信号已置位）同样保留已发生用量，不再丢掉整条 usage。
+        throw CancelledModelCallError.attach(wrapped, request.signal, state.usage);
       }
       const text = state.textChunks.join('');
       const reasoning = state.reasoningChunks.join('');

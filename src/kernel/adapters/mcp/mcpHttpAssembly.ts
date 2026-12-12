@@ -15,14 +15,22 @@
  * `new McpCompositeInputHandler([...])` 即启用 2026-07-28 的输入往返回路。
  */
 import type { AttestRuntime } from '../../../contracts/ports/composition/attestRuntime.ts';
+import type { McpToolObserverPort } from '../../../contracts/ports/mcp/mcpToolObserverPort.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import { McpHttpServer } from '../../../protocols/mcp/mcpHttpServer.ts';
+import { ConfigSections } from '../../config/configSections.ts';
 import type { McpHttpAssemblyOptions } from "./mcpHttpAssembly/mcpHttpAssemblyOptions.ts";
+import { McpSessionToolObserver } from "./mcpHttpAssembly/mcpSessionToolObserver.ts";
 export type { McpHttpAssemblyOptions } from "./mcpHttpAssembly/mcpHttpAssemblyOptions.ts";
 
+/** MCP HTTP 服务器装配器：从运行时抽工具面/上下文/门禁，并接上审计观察者。 */
 export class McpHttpAssembly {
   /**
    * 从运行时装配 MCP HTTP 服务器（未 listen；调用方控制生命周期）。
+   *
+   * R4/p03-4：外部客户端调用的工具执行必须与本地回合一样留痕。缺省用 runtime 的事件端口
+   * 自建伪会话观察者（`tool_call`/`tool_result` + 审计链 decision）；`toolObserver:false`
+   * 可显式关回旧的无痕行为，注入端口则完全接管。
    * @param runtime 已装配运行时（读 tools / workspaceRoot / sandbox / approvals / plan 等）。
    * @param assembly 装配选项。
    * @returns 未监听的 McpHttpServer。
@@ -32,10 +40,12 @@ export class McpHttpAssembly {
     assembly: McpHttpAssemblyOptions,
   ): McpHttpServer {
     const tools = assembly.tools ?? runtime.tools;
+    const sessionId = assembly.sessionId ?? 'mcp-serve';
     const context: ToolContext = {
-      sessionId: assembly.sessionId ?? 'mcp-serve',
+      sessionId,
       workspaceRoot: assembly.workspaceRoot,
     };
+    const toolObserver = McpHttpAssembly.toolObserverOf(runtime, sessionId, assembly.toolObserver);
     // 门禁与本地主循环**同一个实例**（MCP-2）：`runtime.gate` 已装配审批/沙箱/计划态/
     // supervisor/RBAC；旧实现重建 `new ToolGate(approvals, sandbox, …)` 会把后三者丢掉，
     // 外部 MCP 调用因而绕过 plan mode 与角色策略。
@@ -45,6 +55,7 @@ export class McpHttpAssembly {
         context,
         serverInfo: { name: 'attestkern', version: '0.1.0' },
         gate: runtime.gate,
+        ...(toolObserver !== undefined ? { toolObserver } : {}),
         ...(assembly.inputRequired !== undefined
           ? { inputRequired: assembly.inputRequired }
           : {}),
@@ -54,5 +65,30 @@ export class McpHttpAssembly {
       },
       assembly.http,
     );
+  }
+
+  /**
+   * 解析观察者：注入端口原样用；显式 `false` 关闭；缺省按 runtime 配置自建。
+   *
+   * 自建口径与「一次接入缺省开启执行前审计决策记录」一致（`auditRecords !== false` 即写
+   * 审计链）；事件始终走 `runtime.events`（面板/追踪端口据此看到外部调用）。
+   * @param runtime 运行时（取事件端口与审计开关）。
+   * @param sessionId 伪会话 id。
+   * @param injected 装配选项里的观察者。
+   * @returns 观察者；显式关闭时为 undefined。
+   */
+  private static toolObserverOf(
+    runtime: AttestRuntime,
+    sessionId: string,
+    injected: McpHttpAssemblyOptions['toolObserver'],
+  ): McpToolObserverPort | undefined {
+    if (injected === false) return undefined;
+    if (injected !== undefined) return injected;
+    return McpSessionToolObserver.create({
+      sessionId,
+      events: runtime.events,
+      // 配置里没写 `auditRecords` 时按开启处理（P0 AAT 缺省口径；显式 false 才关）。
+      auditRecords: ConfigSections.of(runtime.config, 'workspace').auditRecords !== false,
+    });
   }
 }

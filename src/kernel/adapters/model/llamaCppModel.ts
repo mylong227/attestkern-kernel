@@ -17,6 +17,7 @@ import { TokenCount } from '../../util/tokenCount.ts';
 import type { LlamaCppConfig } from "./llamaCppModel/llamaCppConfig.ts";
 import type { OllamaChatResponse } from "./llamaCppModel/ollamaChatResponse.ts";
 import { ModelHttpErrors } from './modelHttpErrors.ts';
+import { CancelledModelCallError } from './cancelledModelCallError.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ModelRequestGuard } from './modelRequestGuard.ts';
 import { ModelResponseFormats } from './modelResponseFormats.ts';
@@ -67,9 +68,11 @@ export class LlamaCppModel implements ModelPort {
       if (!response.ok) {
         throw await ModelHttpErrors.from(response, `本地模型请求失败`, request);
       }
-      const payload = await ModelResponseShape.read(response, 'Ollama');
+      const payload = await ModelResponseShape.read(response, 'Ollama', {
+        timedOutOf: () => guard?.timedOut === true,
+      });
       ModelResponseShape.requireObjectField(payload.body, 'message', 'Ollama', payload.text);
-      return this.parseOutput(payload.body as OllamaChatResponse);
+      return this.parseOutput(payload.body as OllamaChatResponse, payload.text);
     } catch (error) {
       throw this.guard.wrap(error, guard, `本地模型请求`);
     // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
@@ -95,7 +98,8 @@ export class LlamaCppModel implements ModelPort {
     } catch (error) {
       // 失败路径同样入账：已解析出的 usage 真实产生，丢弃会让成本账本偏低。
       const wrapped = this.guard.wrap(error, guard, `本地模型流式请求`);
-      throw wrapped instanceof ModelCallError ? ModelCallError.withUsage(wrapped, seen.usage) : wrapped;
+      // R4/p21-2：取消同样保留已发生用量（旧实现上抛裸 AbortError，整条 usage 丢失）。
+      throw CancelledModelCallError.attach(wrapped, request.signal, seen.usage);
     // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
     /* v8 ignore next 1 */
     } finally {
@@ -155,7 +159,13 @@ export class LlamaCppModel implements ModelPort {
           chunks.push(obj.message.content);
         }
         if (obj.message?.tool_calls !== undefined) {
-          this.mergeToolCalls(toolCalls, obj.message.tool_calls);
+          // R4/p21-3：流式增量的 `tool_calls[]` 元素先过形状守卫（畸形帧 ⇒ 结构化错误，
+          // 而不是在 `call.function.name` 上抛裸 TypeError）。
+          this.mergeToolCalls(
+            toolCalls,
+            ModelResponseShape.toolCallEntriesOf(obj.message.tool_calls, 'Ollama', line),
+            line,
+          );
         }
         usage = this.usageFromChunk(obj, usage);
         if (seen !== undefined) seen.usage = usage;
@@ -230,20 +240,25 @@ export class LlamaCppModel implements ModelPort {
     usage: ModelUsage | undefined,
   ): ModelUsage | undefined {
     if (tail === '') return usage;
+    let obj: OllamaChatStreamChunk;
     try {
-      const obj = JSON.parse(tail) as OllamaChatStreamChunk;
-      if (obj.message?.content !== undefined && obj.message.content !== '') {
-        callbacks.onText(obj.message.content);
-        chunks.push(obj.message.content);
-      }
-      if (obj.message?.tool_calls !== undefined) {
-        this.mergeToolCalls(toolCalls, obj.message.tool_calls);
-      }
-      return this.usageFromChunk(obj, usage);
+      obj = JSON.parse(tail) as OllamaChatStreamChunk;
     } catch {
-      // 截断片段忽略。
+      // 截断片段忽略（只吞 JSON 解析失败；形状守卫的拒绝必须上抛，R4/p21-3）。
       return usage;
     }
+    if (obj.message?.content !== undefined && obj.message.content !== '') {
+      callbacks.onText(obj.message.content);
+      chunks.push(obj.message.content);
+    }
+    if (obj.message?.tool_calls !== undefined) {
+      this.mergeToolCalls(
+        toolCalls,
+        ModelResponseShape.toolCallEntriesOf(obj.message.tool_calls, 'Ollama', tail),
+        tail,
+      );
+    }
+    return this.usageFromChunk(obj, usage);
   }
 
   /** 构造请求体。
@@ -412,10 +427,11 @@ export class LlamaCppModel implements ModelPort {
 
   /** 把 Ollama 响应解析为统一输出。
    * @param body wire 层 JSON 响应。
+   * @param text 响应体原始文本（工具调用形状畸形时的错误摘要，R4/p21-3）。
    * @returns 统一模型输出（文本、工具调用与用量）；用量由 prompt_eval_count / eval_count 合成，
-   *          两字段皆缺时不含 usage。
+   *          两字段任一侧未上报时不含 usage（R3-U8：不伪造 0）。
    */
-  private parseOutput(body: OllamaChatResponse): ModelOutput {
+  private parseOutput(body: OllamaChatResponse, text: string): ModelOutput {
     const output: {
       text?: string;
       toolCalls?: ModelToolCallRef[];
@@ -426,13 +442,22 @@ export class LlamaCppModel implements ModelPort {
     if (message?.content !== undefined && message.content !== '') {
       output.text = message.content;
     }
-    if (message?.tool_calls !== undefined && message.tool_calls.length > 0) {
-      output.toolCalls = this.toToolCallRefs(message.tool_calls);
+    // R4/p21-3：先守卫 `tool_calls[]` 元素形状（缺 `function`/元素非对象 ⇒ 结构化错误），
+    // 再解析——旧实现在 `toToolCallRefs` 里直接 `call.function.name`，畸形响应抛裸 TypeError。
+    const toolCallEntries = ModelResponseShape.toolCallEntriesOf(
+      message?.tool_calls,
+      'Ollama',
+      text,
+    );
+    if (toolCallEntries.length > 0) {
+      output.toolCalls = this.toToolCallRefs(toolCallEntries, text);
     }
     // Ollama 在响应末返回 prompt_eval_count / eval_count（token 用量）。
     // 2026-11-08 审计 P0-3：计数字段经 `TokenCount.of` 收窄——Ollama 旧版本/代理可能给
     // undefined / null / 字符串，直接相加会把成本预算污染成 NaN（硬熔断失效）。
-    if (body.prompt_eval_count != null || body.eval_count != null) {
+    // R3-U8（P2）：**任一侧缺失按「未上报」处理**（不伪造 0）——缺侧记 0 会让成本账本按 $0
+    // 计费、硬熔断永不触发，与 OpenAI 兼容/Responses/Gemini 的 `TokenCount.usageOf` 口径冲突。
+    if (TokenCount.isCount(body.prompt_eval_count) && TokenCount.isCount(body.eval_count)) {
       const prompt = TokenCount.of(body.prompt_eval_count);
       const completion = TokenCount.of(body.eval_count);
       output.usage = {
@@ -454,42 +479,45 @@ export class LlamaCppModel implements ModelPort {
    * 故按「函数名 + 第几次同名」合成：首个同名保持裸名（不改单调用场景的既有外观），
    * 后续同名加 `#n` 后缀。旧实现一律用函数名当 id ⇒ 同批两次 `read_file` 的调用与结果
    * 两两不可区分（2026-10-03 与流式合并同一批修复）。
-   * @param calls wire 层工具调用集合（arguments 兼容对象与 JSON 字符串两种形态）。
+   * @param entries wire 层工具调用元素（已由形状守卫收窄为对象）。
+   * @param text 响应体原始文本（错误摘要）。
    * @returns 统一工具调用引用数组（id 唯一；字符串参数经解析，非法回退空对象）。
    */
-  private toToolCallRefs(calls: readonly OllamaToolCall[]): ModelToolCallRef[] {
-    return calls.map((call) => {
-      const name = call.function.name;
-      const rawArgs = call.function.arguments;
-      const parsed =
-        typeof rawArgs === 'string' ? ToolArgumentParser.parseDetailed(rawArgs) : undefined;
+  private toToolCallRefs(
+    entries: readonly Readonly<Record<string, unknown>>[],
+    text: string,
+  ): ModelToolCallRef[] {
+    return entries.map((entry) => {
+      const fn = ModelResponseShape.functionOf(entry, 'Ollama', text);
+      // R3-U3：参数按 wire 原值统一窄化（对象原样、字符串走解析、缺失 ⇒ `{}`）。
+      const parsed = ToolArgumentParser.parseWireArguments(fn.args);
       // 2026-11-12 审计（M51）：id 改走 ToolCallIdAllocator 实例级单调分配——旧方案
       // 「首个同名保持裸名、后续 `name#n`」按**每响应**重置，第二步再用同工具必然
       // 撞会话级单次授权台账 duplicate（Ollama 原生不返回 id，这是主路径必踩）。
-      // arguments 收窄对齐 Anthropic/Gemini 的 fail-closed 口径：合法对象直落，
-      // 字符串走解析通道，null/undefined/其它形态回退空对象。
-      const narrowed: Record<string, unknown> =
-        parsed !== undefined
-          ? parsed.arguments
-          : rawArgs !== undefined &&
-              rawArgs !== null &&
-              typeof rawArgs === 'object' &&
-              !Array.isArray(rawArgs)
-            ? (rawArgs as Record<string, unknown>)
-            : {};
       return {
         id: this.toolIds.alloc('ollama-tool'),
-        name,
-        arguments: narrowed,
-        ...(parsed?.error !== undefined ? { parseError: parsed.error } : {}),
-        ...(parsed?.repaired === true ? { repaired: true } : {}),
+        name: fn.name,
+        arguments: parsed.arguments,
+        ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
+        ...(parsed.repaired === true ? { repaired: true } : {}),
       };
     });
   }
 
-  /** 流式工具调用增量合入：有 index 按槽位分桶；无 index 只有**未解析参数的分片续传**才复用槽位。 */
-  private mergeToolCalls(target: PipelineToolCall[], calls: readonly OllamaToolCall[]): void {
-    for (const call of calls) {
+  /** 流式工具调用增量合入：有 index 按槽位分桶；无 index 只有**未解析参数的分片续传**才复用槽位。
+   * @param target 已累积的调用列表（就地修改）。
+   * @param entries 已过形状守卫的 wire 元素。
+   * @param text 当前帧原文（错误摘要）。
+   * @returns 无返回值。
+   */
+  private mergeToolCalls(
+    target: PipelineToolCall[],
+    entries: readonly Readonly<Record<string, unknown>>[],
+    text: string,
+  ): void {
+    for (const entry of entries) {
+      const fn = ModelResponseShape.functionOf(entry, 'Ollama', text);
+      const call = entry as unknown as OllamaToolCall;
       // 2026-11-10 内存审计：index 被直接当数组下标，端点给巨大值时会把列表撑成稀疏长数组。
       const rawIndex = call.index;
       const slot =
@@ -498,29 +526,38 @@ export class LlamaCppModel implements ModelPort {
         rawIndex >= 0 &&
         rawIndex < LlamaCppModel.MAX_TOOL_SLOTS
           ? rawIndex
-          : this.continuationSlotOf(target, call);
+          : this.continuationSlotOf(target, fn.name, fn.args);
       const existing = target[slot];
       if (existing === undefined) {
         target[slot] = {
           // 2026-11-12 审计（M51）：id 走 ToolCallIdAllocator 实例级单调分配（旧方案
           // 同名计数在跨步场景复现同名裸 id，撞授权台账 duplicate）。
           id: this.toolIds.alloc('ollama-tool'),
-          name: call.function.name,
+          name: fn.name,
           arguments: {},
-          ...(typeof call.function.arguments === 'string'
-            ? { partial: call.function.arguments }
-            : { arguments: call.function.arguments }),
+          ...(typeof fn.args === 'string'
+            ? { partial: fn.args }
+            : { arguments: LlamaCppModel.argumentsOfWire(fn.args) }),
         };
         continue;
       }
-      existing.name = call.function.name;
-      if (typeof call.function.arguments === 'string') {
+      existing.name = fn.name;
+      if (typeof fn.args === 'string') {
         // 分片续传：累积原始文本，流结束时统一解析（逐片解析必然失败）。
-        existing.partial = `${existing.partial ?? ''}${call.function.arguments}`;
+        existing.partial = `${existing.partial ?? ''}${fn.args}`;
       } else {
-        existing.arguments = call.function.arguments;
+        existing.arguments = LlamaCppModel.argumentsOfWire(fn.args);
       }
     }
+  }
+
+  /**
+   * 非字符串 wire 参数的窄化（流式合入用）：对象原样，缺失/其它形态按空对象。
+   * @param raw wire 层参数原值。
+   * @returns 参数对象。
+   */
+  private static argumentsOfWire(raw: unknown): Record<string, unknown> {
+    return ToolArgumentParser.parseWireArguments(raw).arguments;
   }
 
   /**
@@ -533,11 +570,15 @@ export class LlamaCppModel implements ModelPort {
    * @param call 当前增量调用。
    * @returns 复用的续传槽位下标；新调用返回列表长度。
    */
-  private continuationSlotOf(target: readonly PipelineToolCall[], call: OllamaToolCall): number {
-    if (typeof call.function.arguments !== 'string') return target.length;
+  private continuationSlotOf(
+    target: readonly PipelineToolCall[],
+    name: string,
+    args: unknown,
+  ): number {
+    if (typeof args !== 'string') return target.length;
     for (let index = target.length - 1; index >= 0; index -= 1) {
       const slot = target[index];
-      if (slot?.name === call.function.name && slot.partial !== undefined) return index;
+      if (slot?.name === name && slot.partial !== undefined) return index;
     }
     return target.length;
   }
@@ -584,16 +625,16 @@ export class LlamaCppModel implements ModelPort {
       return prev;
     }
     // 显式 0 不得覆盖已累积的非零值（`??` 会把 0 当有效值）：只有正整数才采用本片段计数。
-    const prompt = TokenCount.of(
-      TokenCount.isCount(chunk.prompt_eval_count) && chunk.prompt_eval_count > 0
-        ? chunk.prompt_eval_count
-        : prev?.promptTokens,
-    );
-    const completion = TokenCount.of(
-      TokenCount.isCount(chunk.eval_count) && chunk.eval_count > 0
-        ? chunk.eval_count
-        : prev?.completionTokens,
-    );
+    // R3-U8：任一侧（本片段或已累积值）未知 ⇒ 保持 prev（未上报），不补 0 造假账。
+    const prompt = TokenCount.isCount(chunk.prompt_eval_count) && chunk.prompt_eval_count > 0
+      ? chunk.prompt_eval_count
+      : prev?.promptTokens;
+    const completion = TokenCount.isCount(chunk.eval_count) && chunk.eval_count > 0
+      ? chunk.eval_count
+      : prev?.completionTokens;
+    if (!TokenCount.isCount(prompt) || !TokenCount.isCount(completion)) {
+      return prev;
+    }
     return { promptTokens: prompt, completionTokens: completion, totalTokens: prompt + completion };
   }
 }

@@ -515,7 +515,17 @@ export class Agent implements AgentPort {
             hint: '检查点回滚恢复失败：工作区可能停在半回滚状态；日志已保留，删除它即放弃本次恢复',
           });
         }
-        eventLog.hydrate(await this.runtime.storage.load(sourceId));
+        const history = await this.runtime.storage.load(sourceId);
+        // 2026-12-12 CR R4/p12-4：fork 必须**改标事件归属**。回滚日志的完整性校验要求
+        // `event.sessionId === 本会话`（checkpointRollbackJournal.read）；旧实现把源会话事件
+        // 原样 hydrate 进新会话，于是 fork 里做一次 rollback 写下的日志必然含「其他会话事件」
+        // ⇒ 若这次回滚被中断（正该由日志兜底的场景），recover() 直接抛 STORAGE_CORRUPT，
+        // 日志永不删除、恢复永久不可能。改标后 fork 的存档与日志同属目标会话。
+        eventLog.hydrate(
+          mode === 'fork'
+            ? history.map((event) => ({ ...event, sessionId }))
+            : history,
+        );
       }
       const persistedEventCount = mode === 'resume' ? eventLog.size() : 0;
       const recorder = new SessionRecorder(

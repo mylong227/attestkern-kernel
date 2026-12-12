@@ -3,24 +3,24 @@
   "updatedAt": "2026-12-12",
   "metrics": {
     "src.lines": {
-      "max": 182391,
-      "note": "理由：2026-12-12 CR5：同一轮再补两处守卫（turn_diff classifyShell 解释器清单、bundle 补丁层读端形状守卫），实现净增 8 行；旧值不可达"
+      "max": 190749,
+      "note": "理由：2026-12-12 CR5 收口（收尾）：为满足 boundary 规则 9（单文件单类型）与 god 类上限（AuditPacks 719 行、McpMethodService 26 方法），把形状表/观察者通知器/契约类型拆成 17 个单一职责文件（+2 导出类）；旧值不可达（不拆则 boundary/god 门禁红）"
     },
     "src.files": {
-      "max": 2698,
-      "note": "理由：2026-12-12 CR4：新增/加厚守卫与判据（TSA 中间证书 CA/pathLen、回执读路径自愈、bundle 形状守卫与未锚定自述拒绝、模型路由未知键、providerPresets 下传、rebase 沙箱 rescope、create 失败 dispose、Windows 异步杀树、read_file 回落装配根、apply_patch 重复段拒绝），新类 ModelRouterValidation（拆上帝类）；旧值不可达"
+      "max": 2764,
+      "note": "理由：2026-12-12 CR5 收口（收尾）：为满足 boundary 规则 9（单文件单类型）与 god 类上限（AuditPacks 719 行、McpMethodService 26 方法），把形状表/观察者通知器/契约类型拆成 17 个单一职责文件（+2 导出类）；旧值不可达（不拆则 boundary/god 门禁红）"
     },
     "src.exportClasses": {
-      "max": 886,
-      "note": "理由：2026-12-12 CR4：新增/加厚守卫与判据（TSA 中间证书 CA/pathLen、回执读路径自愈、bundle 形状守卫与未锚定自述拒绝、模型路由未知键、providerPresets 下传、rebase 沙箱 rescope、create 失败 dispose、Windows 异步杀树、read_file 回落装配根、apply_patch 重复段拒绝），新类 ModelRouterValidation（拆上帝类）；旧值不可达"
+      "max": 910,
+      "note": "理由：2026-12-12 CR5 收口（收尾）：为满足 boundary 规则 9（单文件单类型）与 god 类上限（AuditPacks 719 行、McpMethodService 26 方法），把形状表/观察者通知器/契约类型拆成 17 个单一职责文件（+2 导出类）；旧值不可达（不拆则 boundary/god 门禁红）"
     },
     "pkg.subpaths": {
       "max": 18,
       "note": "exports 显式子路径数（真实公开面）。"
     },
     "config.envNames": {
-      "max": 95,
-      "note": "唯一 ATTESTKERN_* 环境变量名数。"
+      "max": 96,
+      "note": "理由：2026-12-12 CR5 全量收口（第二批）：G/H/I 三批 41+ 项落地（遥测三态/机读字段/回执缓存、委派与配置路径遏制、组合根与工作台、模型/浏览器/媒体/闸门），新增守卫类与判据文件 30 个（其中 4 个纯静态类的私有构造豁免 +4 v8 ignore）、技能信任公钥新增 env ATTESTKERN_SKILL_TRUSTED_KEY；旧值不可达（删掉守卫类或不加豁免即回退缺陷）"
     },
     "config.envSites": {
       "max": 1,
@@ -55,8 +55,8 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 390,
-      "note": "理由：第三轮 CR 修复（插件载荷完整性、回执前缀逐条复核、会话 GC 保守判定、运行日志轮转清理、命令规范化、diff 边界、后台 cwd、MCP 上下文、AG-UI 打码、快照端口注入、工作流未完成语义）净增实现与判据，旧值不可达"
+      "max": 393,
+      "note": "理由：2026-12-12 CR5 全量收口（第二批）：G/H/I 三批 41+ 项落地（遥测三态/机读字段/回执缓存、委派与配置路径遏制、组合根与工作台、模型/浏览器/媒体/闸门），新增守卫类与判据文件 30 个（其中 4 个纯静态类的私有构造豁免 +4 v8 ignore）、技能信任公钥新增 env ATTESTKERN_SKILL_TRUSTED_KEY；旧值不可达（删掉守卫类或不加豁免即回退缺陷）"
     },
     "docs.bytes": {
       "max": 118052,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 23985,
-      "note": "理由：2026-12-12 CR5：回归修复 + 上轮未覆盖分区落地的守卫（Web 空串回落、FileLock 接管复核、三方合并单行 EOL、ReDoS 结构扫描、路径/密钥独占创建、MCP 错误机检标记与工具墓碑、AG-UI resumeToken 白名单、apply_patch 身份判重、bundle 补丁层读端形状守卫、run_plan 依赖剔除/未完成渲染、workflow skipped 口径、vm thenable 探测）实现与判据净增；旧值不可达"
+      "max": 24458,
+      "note": "理由：2026-12-12 CR5 全量收口（第二批）：G/H/I 三批 41+ 项落地（遥测三态/机读字段/回执缓存、委派与配置路径遏制、组合根与工作台、模型/浏览器/媒体/闸门），新增守卫类与判据文件 30 个（其中 4 个纯静态类的私有构造豁免 +4 v8 ignore）、技能信任公钥新增 env ATTESTKERN_SKILL_TRUSTED_KEY；旧值不可达（删掉守卫类或不加豁免即回退缺陷）"
     }
   }
 }

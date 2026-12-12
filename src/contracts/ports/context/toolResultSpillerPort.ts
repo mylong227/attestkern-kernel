@@ -12,11 +12,14 @@ import type { ToolResult } from '../tool/tool/toolResult.ts';
 export interface ToolResultSpillerPort {
   /**
    * 未超阈值或命中豁免则原样返回；否则外溢并替换为「有界预览 + 定位符」。
+   *
+   * 字段语义（2026-12-12 CR5 P2）：被替换的字段是 `ContextAssembler` 真正渲染给模型的那个
+   * ——成功看 `output`、失败看 `error`；另一字段按契约**原样保留**（含失败结果里的 `output`，
+   * 它不参与模型投影，因此不会被输出预览覆盖，也不会被隐式丢弃）。
    * @param toolName 工具名（豁免表按名匹配，默认豁免 `spill_read` 本身）。
    * @param result 工具执行结果。
    * @param sessionId 会话 id（外溢句柄归属）。
-   * @returns 可能被替换的结果——失败结果替换 `error`、成功结果替换 `output`
-   *   （被替换的字段是 `ContextAssembler` 真正渲染给模型的那个），另一字段原样保留。
+   * @returns 可能被替换的结果（失败时 `error` 只会被它**自己的**预览替换）。
    */
   apply(toolName: string, result: ToolResult, sessionId: string): Promise<ToolResult>;
 }

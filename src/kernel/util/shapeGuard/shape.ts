@@ -58,6 +58,20 @@ export class Shape {
     return (value): value is T[] => Array.isArray(value) && value.every((entry) => item(entry));
   }
 
+  /**
+   * 非空数组且每个元素都过 `item`（2026-12-12 CR4）。
+   *
+   * 为什么需要：`arrayOf` 只查元素类型，`[]` 一样通过。文案表里一行没有的数组会让整段
+   * 提示词静默变空（`TextCatalog.render` 的 `join` 结果为空串），而文案目录的承诺是
+   * fail-closed——「提示看着还在、实际已经空了」正是本仓禁止的假绿。
+   * @param item 元素守卫。
+   * @returns 非空数组守卫。
+   */
+  public static nonEmptyArrayOf<T>(item: ShapeCheck<T>): ShapeCheck<T[]> {
+    return (value): value is T[] =>
+      Array.isArray(value) && value.length > 0 && value.every((entry) => item(entry));
+  }
+
   /** 字符串键对象且每个值都过 `item`（如文案表、名称表）。 */
   public static recordOf<T>(item: ShapeCheck<T>): ShapeCheck<Record<string, T>> {
     return (value): value is Record<string, T> =>

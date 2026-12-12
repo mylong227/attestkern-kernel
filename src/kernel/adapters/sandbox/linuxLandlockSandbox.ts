@@ -28,6 +28,7 @@ import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandb
 import { KernelEnv } from '../../config/kernelEnv.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
 import { PosixShell } from '../../util/posixShell.ts';
+import { SandboxWritableRoot } from './sandboxWritableRoot.ts';
 import type { LandlockProbeReport } from "./linuxLandlockSandbox/landlockProbeReport.ts";
 export type { LandlockProbeInput } from "./linuxLandlockSandbox/landlockProbeInput.ts";
 export type { LandlockProbeReport } from "./linuxLandlockSandbox/landlockProbeReport.ts";
@@ -155,12 +156,17 @@ export class LinuxLandlockSandbox implements SandboxPort {
   /**
    * 把 shell 命令包进 Landlock helper：`helper --workspace <ws> -- /bin/sh -c '<cmd>'`。
    * helper 不可用时抛错（调用方已由 check() fail-closed，正常路径不会走到）。
+   *
+   * `cwd` 是 helper 的**可写根**，必须落在构造期 workspace 内（2026-12-12 CR R4/p22-4）；
+   * 子代理/隔离工作流要按自己的根执行时先 `rescope(子根)`。
    * @param command 原始 shell 命令
-   * @param cwd 工作区根
+   * @param cwd 工作目录（须在沙箱根内；作为 helper 的唯一可写子路径）
    * @returns 包装后的命令文本
+   * @throws cwd 越界时 fail-closed 抛出
    */
   public wrapCommand(command: string, cwd: string): string {
-    const argv = this.dryRun('/bin/sh', ['-c', command], cwd);
+    const writable = SandboxWritableRoot.requireInside(this.workspace, cwd);
+    const argv = this.dryRun('/bin/sh', ['-c', command], writable);
     if (argv.length === 0) {
       throw new AttestError(ErrorCode.NOT_READY, `landlock helper 不可用，拒绝执行（fail-closed）`);
     }

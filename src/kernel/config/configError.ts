@@ -12,6 +12,7 @@ export const ConfigError = Object.assign(ConfigErrorBase, {
   knownConfigKeys: ConfigValidation.knownConfigKeys,
   normalizeConfig: ConfigValidation.normalizeConfig,
   normalizeSkillEntries: ConfigValidation.normalizeSkillEntries,
+  normalizeSkillPackage: ConfigValidation.normalizeSkillPackage,
   validateConfig: ConfigValidation.validateConfig,
   knownKeys: ConfigValidation.knownKeys,
   readEnvConfig: ConfigValidation.readEnvConfig,

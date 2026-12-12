@@ -44,7 +44,7 @@ describe('真实内核恢复链', () => {
     const storage = new MemoryStorage(); let modelCalls = 0; let executions = 0;
     const model = { name: 'one-tool', generate: async () => ++modelCalls === 1 ? { toolCalls: [{ id: 'live-call', name: 'cr_probe', arguments: { path: 'ok' } }] } : { text: 'done' } };
     const decide = vi.fn(() => new Promise<ApprovalDecision>(() => {}));
-    const approvals: ApprovalPort = { name: 'suspending', decide };
+    const approvals: ApprovalPort = { name: 'suspending', permitsEverything: false, decide };
     const create = () => KernelEnv.withSnapshot({ [ENV.home]: join(root, 'home'), [ENV.approvalSuspend]: '1' }, () => AttestKernel.create({ workspaceRoot: root, storage, model, approvals, sandbox: new PassthroughSandbox(), workbench: false, maxSteps: 3, config: { extraTools: [{ definition: { name: 'cr_probe', description: 'probe', parameters: { type: 'object', properties: {} } }, handler: async (call) => { executions += 1; return { callId: call.id, ok: true, output: 'executed' }; } }] } }));
     const first = await create(); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const turn = first.runTask('probe'); await vi.waitFor(() => expect(decide).toHaveBeenCalled(), { timeout: 5_000 });
@@ -59,7 +59,7 @@ describe('真实内核恢复链', () => {
     } finally { await second.close(); }
   });
   it('审批超时通过 Promise 拒绝，宿主进程不会收到 uncaughtException', async () => {
-    const gate = new ToolGate({ approvals: { name: 'waiting', decide: () => new Promise(() => {}) }, sandbox: new PassthroughSandbox(), approvalTimeoutMs: 5, onApprovalTimeout: 'suspend' });
+    const gate = new ToolGate({ approvals: { name: 'waiting', permitsEverything: false, decide: () => new Promise(() => {}) }, sandbox: new PassthroughSandbox(), approvalTimeoutMs: 5, onApprovalTimeout: 'suspend' });
     await expect(gate.gate({ id: 'c', name: 'read_file', arguments: { path: 'a' } }, 's')).rejects.toMatchObject({ code: 'TURN_SUSPENDED' });
   });
 
@@ -67,11 +67,11 @@ describe('真实内核恢复链', () => {
     const root = mkdtempSync(join(cache, 'resume-cr-')); roots.push(root);
     const storage = new MemoryStorage();
     const completed = vi.fn();
-    const approvals: ApprovalPort = new CachedApproval({ name: 'host', decide: async () => 'allow', complete: completed });
+    const approvals: ApprovalPort = new CachedApproval({ name: 'host', permitsEverything: true, decide: async () => 'allow', complete: completed });
     const calls: ToolCall[] = [];
     const tools: ToolPort = { name: 'recording', list: () => [{ name: 'cr_probe', description: 'probe', parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } }], execute: async (call) => { calls.push(call); return { callId: call.id, ok: true, output: 'file-content' }; } };
     const env = { [ENV.home]: join(root, 'home'), [ENV.approvalSuspend]: '1', ATTESTKERN_REPO_MAP: '0' };
-    const create = () => KernelEnv.withSnapshot(env, () => AttestKernel.create({ workspaceRoot: root, storage, approvals, config: { extraTools: [{ definition: tools.list()[0]!, handler: (call, ctx) => tools.execute(call, ctx) }] }, model: { name: 'done', generate: async () => ({ text: 'done' }) }, sandbox: blocked ? { name: 'blocked', check: async () => ({ allowed: false, reason: 'test-denial', category: 'os' }) } : new PassthroughSandbox(), workbench: false, maxSteps: 2 }));
+    const create = () => KernelEnv.withSnapshot(env, () => AttestKernel.create({ workspaceRoot: root, riskAcknowledgement: 'unsafe-adapter-combination', storage, approvals, config: { extraTools: [{ definition: tools.list()[0]!, handler: (call, ctx) => tools.execute(call, ctx) }] }, model: { name: 'done', generate: async () => ({ text: 'done' }) }, sandbox: blocked ? { name: 'blocked', check: async () => ({ allowed: false, reason: 'test-denial', category: 'os' }) } : new PassthroughSandbox(), workbench: false, maxSteps: 2 }));
     const original = await create();
     const pending = PendingRequestFactory.approval({ requestId: 'call-1', toolName: 'cr_probe', target: 'original', args: { path: 'original' } });
     const factory = new EventFactory();
@@ -95,7 +95,7 @@ describe('真实内核恢复链', () => {
   it('question 恢复把宿主答案交给 UserResponder，模型参数不能自行提供答案', async () => {
     const root = mkdtempSync(join(cache, 'question-cr-')); roots.push(root);
     const storage = new MemoryStorage(); const complete = vi.fn(async () => {}); const ask = vi.fn(async () => []);
-    const kernel = await KernelEnv.withSnapshot({ [ENV.home]: join(root, 'home') }, () => AttestKernel.create({ workspaceRoot: root, storage, approvals: { name: 'allow', decide: async () => 'allow' }, model: { name: 'done', generate: async () => ({ text: 'done' }) }, sandbox: new PassthroughSandbox(), workbench: false, maxSteps: 2, config: { userResponder: { name: 'human', ask, complete } } }));
+    const kernel = await KernelEnv.withSnapshot({ [ENV.home]: join(root, 'home') }, () => AttestKernel.create({ workspaceRoot: root, riskAcknowledgement: 'unsafe-adapter-combination', storage, approvals: { name: 'allow', permitsEverything: true, decide: async () => 'allow' }, model: { name: 'done', generate: async () => ({ text: 'done' }) }, sandbox: new PassthroughSandbox(), workbench: false, maxSteps: 2, config: { userResponder: { name: 'human', ask, complete } } }));
     const args = { questions: [{ id: 'q', question: 'Choose?' }] }; const factory = new EventFactory();
     const pending = PendingRequestFactory.approval({ requestId: 'question-call', toolName: 'ask_user', target: 'q', args, kind: 'question' });
     await storage.save('question', [factory.toolCall('question', pending.requestId, 'ask_user', args), factory.turnInterrupted('question', [pending], 'question-suspended')]);

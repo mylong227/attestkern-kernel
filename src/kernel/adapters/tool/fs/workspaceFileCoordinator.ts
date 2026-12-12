@@ -33,6 +33,7 @@ type LockRelease,
 import { LockError } from '../../../util/concurrency/lockError.ts';
 import { FileErrorCode } from '../../../util/fileErrorCode.ts';
 import { log } from '../../../util/logger.ts';
+import { TextBom } from '../../../util/textBom.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { FileReadLeaseHandle, type FileReadLease } from './fileReadLeaseHandle.ts';
 import { FileWriteLeaseHandle, type FileWriteLease } from './fileWriteLeaseHandle.ts';
@@ -441,7 +442,7 @@ export class WorkspaceFileCoordinator {
           `超过读取上限 ${String(maxBytes)} 字节`,
       );
     }
-    return buffer.toString('utf8');
+    return TextBom.strip(buffer.toString('utf8'));
   }
 
   /**

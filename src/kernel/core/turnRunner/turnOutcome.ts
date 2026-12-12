@@ -29,7 +29,8 @@ export interface TurnOutcome {
   readonly pendingRequests?: readonly PendingRequest[] | undefined;
   /**
    * 回合**结构化停止原因**（P3 可观测性）：`converged` / `max_steps` / `token_budget` /
-   * `cost_envelope` / `loop_guard` / `empty_stall` / `approval_suspended`。由 run 循环的
+   * `usd_budget` / `cost_envelope` / `loop_guard` / `empty_stall` / `approval_suspended`。
+   * 由 run 循环的
    * 各退出分支赋值（`TurnStopReason` 常量单一事实源），经 `AgentResult.stopReason` 透出。
    * 缺省 undefined ＝ 未上报（兼容既有实现与测试）。
    */
@@ -44,6 +45,13 @@ export const TurnStopReason = {
   maxSteps: 'max_steps',
   /** 回合 token 硬预算熔断。 */
   tokenBudget: 'token_budget',
+  /**
+   * 全局 USD 预算熔断（`BudgetExceededError`，成本熔断）。
+   *
+   * 与 `token_budget` **必须分开**（R3-U1）：前者处置是「加预算/换更便宜的模型」，
+   * 后者是「token 预算配小了」——混记会让评测回执与运维归因到错误的一侧。
+   */
+  usdBudget: 'usd_budget',
   /** 回合成本信封（USD）熔断。 */
   costEnvelope: 'cost_envelope',
   /** LoopGuard 失控熔断。 */

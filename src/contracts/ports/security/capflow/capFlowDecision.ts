@@ -1,27 +1,26 @@
-import type { SourceCapability } from './sourceCapability.ts';
-import type { CapFlowAction } from "./capFlowAction.ts";
+import type { CapFlowBlockedDecision } from "./capFlowDecision/capFlowBlockedDecision.ts";
+import type { CapFlowConfirmDecision } from "./capFlowDecision/capFlowConfirmDecision.ts";
+import type { CapFlowAllowDecision } from "./capFlowDecision/capFlowAllowDecision.ts";
+export type { CapFlowDecisionBase } from "./capFlowDecision/capFlowDecisionBase.ts";
+export type { CapFlowBlockedDecision } from "./capFlowDecision/capFlowBlockedDecision.ts";
+export type { CapFlowConfirmDecision } from "./capFlowDecision/capFlowConfirmDecision.ts";
+export type { CapFlowAllowDecision } from "./capFlowDecision/capFlowAllowDecision.ts";
 
-/** 一次评估的结论（机读；拒绝时 detail 含规则 id 与来源集）。 */
-export interface CapFlowDecision {
-  /** true = 策略要求拦截（enforce 档拒绝；shadow 档留证放行）。 */
-  readonly blocked: boolean;
-  /**
-   * 命中规则的动作（M99 review-r14 P1-3，两档都带——shadow 观测面据此可回答
-   * 「若切 enforce 会产生多少确认弹框/拦截」，容量与疲劳度信号不再丢失）。
-   */
-  readonly action?: CapFlowAction | undefined;
-  /**
-   * true = 确认门（M99）：命中 `require-approval` 规则且 enforce 档——调用方应走
-   * 审批端口（`ApprovalPort.decide`，`source: 'capflow-confirm'` 旁路缓存）取得
-   * 人工/策略确认，allow 放行 / deny 拒绝；shadow 档恒不出该字段（shadow =
-   * 只观察不改行为，确认信号经 `action` 字段承载）。与 `blocked` 互斥（同一次
-   * 评估只会命中一条规则）。
-   */
-  readonly requireApproval?: boolean | undefined;
-  /** 命中的规则 id（命中时必填）。 */
-  readonly ruleId?: string | undefined;
-  /** 命中的来源能力。 */
-  readonly source?: SourceCapability | undefined;
-  /** 人读细节（已脱敏）。 */
-  readonly detail?: string | undefined;
-}
+/**
+ * 一次评估的结论（机读；R4/p02-3 起为**判别式联合**）。
+ *
+ * ## 为什么必须是判别式联合
+ * 旧契约是一个 `blocked: boolean` + `requireApproval?: boolean` 的宽接口，于是
+ * `{ blocked: true, requireApproval: true, ruleId }` 在类型层合法。执行器先判确认门后判
+ * `blocked`，这种形状就被执行成「enforce 拒绝 → 审批弹框 → 审批者 allow 即执行」：
+ * **deny 被降级成人审可放行**。`CapFlowPort` 是公开契约（第三方可实现），类型层不能只靠
+ * 注释「两者互斥」来兜。
+ *
+ * 现在 `blocked: true` 的分支**不含** `requireApproval`（其类型为 `undefined`），
+ * `requireApproval: true` 只出现在 `blocked: false` 的确认门分支；执行器另**先判 blocked**
+ * （`StepToolCapflow`），对手写 JS 实现返回的双真形状也保持「拒绝优先」。
+ */
+export type CapFlowDecision =
+  | CapFlowBlockedDecision
+  | CapFlowConfirmDecision
+  | CapFlowAllowDecision;

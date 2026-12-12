@@ -5,6 +5,7 @@ import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.t
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import { CancelledError } from './cancelledError.ts';
 import { StepCancellation } from './stepCancellation.ts';
+import { ToolExecutionError } from './toolExecutionError.ts';
 import { log } from '../../util/logger.ts';
 import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 
@@ -73,6 +74,9 @@ export class ToolExecutionGuard {
         if (ToolExecutionGuard.isCancellation(error)) throw error;
         lastError = error;
         if (attempt >= attempts || !ToolExecutionGuard.isTransient(error)) {
+          // R4/p03-3：真实执行失败必须可机读。看门狗超时在抛出点已带 `timeout` 码
+          // （{@link ToolExecutionError}）；其余异常**原样上抛**（身份/堆栈/自定义字段不变），
+          // 由执行器用 `ToolExecutionError.codeOf` 归为 `execution-error`。
           throw error;
         }
         log.warn('tool.retry.transient', { tool: call.name, callId: call.id, attempt });
@@ -107,8 +111,10 @@ export class ToolExecutionGuard {
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         log.warn('tool.watchdog.deadline', { tool: toolName, callId, timeoutMs });
+        // R4/p03-3：看门狗超时是「真实失败」但**没有正常退出码**，必须带 `timeout` 机读码
+        // 落到 tool_result.errorCode；文案仍走 HarnessTexts（模型可见原因不变）。
         reject(
-          new Error(
+          ToolExecutionError.timeout(
             HarnessTexts.runtime('watchdogTimeout', {
               tool: toolName,
               seconds: String(Math.round(timeoutMs / 1000)),

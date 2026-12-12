@@ -1,6 +1,7 @@
 import type { ApprovalDecision } from '../../../contracts/ports/runtime/approval/approvalDecision.ts';
 import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { ApprovalRequest } from '../../../contracts/ports/runtime/approval/approvalRequest.ts';
+import { APPROVAL_SOURCE_CAPFLOW_CONFIRM } from '../../../contracts/ports/runtime/approval/approvalRequest.ts';
 import { createHash } from 'node:crypto';
 import { Jcs } from '../../receipts/jcs.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
@@ -84,7 +85,7 @@ export class CachedApproval implements ApprovalPort {
    * @returns 缓存或内层端口给出的裁决（'allow'/'deny' 等）。
    */
   public async decide(request: ApprovalRequest): Promise<ApprovalDecision> {
-    if (request.source === 'capflow-confirm') {
+    if (request.source === APPROVAL_SOURCE_CAPFLOW_CONFIRM) {
       return await this.inner.decide(request);
     }
     const key = this.keyOf(request);

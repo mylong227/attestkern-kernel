@@ -21,7 +21,7 @@
 import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 import { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
 import { StackFrameParser } from './stackFrameParser.ts';
-import { TestCountParser } from './testCountParser.ts';
+import { TestEvidenceVerdict } from './testEvidenceVerdict.ts';
 import { TestFailureDigest } from './testFailureDigest.ts';
 import type { TurnEndCompletionGateDeps } from "./turnEndCompletionGate/turnEndCompletionGateDeps.ts";
 export type { TurnEndCompletionGateDeps } from "./turnEndCompletionGate/turnEndCompletionGateDeps.ts";
@@ -96,28 +96,15 @@ export class TurnEndCompletionGate {
    * 为什么必须补这一道（2026-10-03 第五轮）：`node --test` 在 glob 一条都没匹配到时
    * 打印 `# tests 0` 并**以 0 退出**（实测），本仓 `npm test` 正是
    * `npm run build && node --test "dist/tests/unit/*.test.js"` ⇒ 一旦路径漂移或构建产物缺失，
-   * "没跑任何测试"会被原判据判成"验证通过"（假完成）。判据只认**显式零测试证据**，
-   * 拿不到汇总行（日志被截断 / 命令不是测试运行器）时**不拦**，避免把增强做成环境检测器。
+   * "没跑任何测试"会被原判据判成"验证通过"（假完成）。
+   * 2026-12-12 CR R4/p19-3：判据下沉到 {@link TestEvidenceVerdict}，与写时自验证的
+   * `lastFailure` 口径同源（父会话走 `kind:'status'` 时也受同一判据约束）。
    * @param command 实际执行的命令（用于识别运行器）。
    * @param output 合并后的输出文本。
    * @returns 拦截文本；无证据时为 undefined（放行）。
    */
   private unverifiedOf(command: string, output: string): string | undefined {
-    const counts = TestCountParser.parse(command, output);
-    if (counts.zeroEvidence) {
-      return (
-        `[完成闸门] 回合结束验证命令**一条测试都没跑**（零测试 ≠ 通过，runner=${String(counts.runner)}）：${String(command)}\n` +
-        `请确认验证命令的路径/过滤器没有落空（例如 glob 未匹配到任何测试文件、构建产物缺失），` +
-        `并在结论里如实说明"未验证"或修好路径后重试。`
-      );
-    }
-    if (counts.failed > 0) {
-      return (
-        `[完成闸门] 回合结束验证命令报告了 ${String(counts.failed)} 个失败用例，但退出码为 0：${String(command)}\n` +
-        `（解析：total=${String(counts.total)} passed=${String(counts.passed)} failed=${String(counts.failed)}）` +
-        ` 退出码与计数不一致时以**计数**为准，请先查清为何未以非零退出。`
-      );
-    }
-    return undefined;
+    const blocker = TestEvidenceVerdict.of(command, output).blocker();
+    return blocker === undefined ? undefined : `[完成闸门] ${blocker}`;
   }
 }

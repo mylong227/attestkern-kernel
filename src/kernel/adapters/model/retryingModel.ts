@@ -9,6 +9,7 @@ import { ModelCallError } from '../../../contracts/ports/model/model.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
+import { CancelledModelCallError } from './cancelledModelCallError.ts';
 import type { DelayFn } from "./retryingModel/delayFn.ts";
 import type { RetryPolicy } from "./retryingModel/retryPolicy.ts";
 export type { DelayFn } from "./retryingModel/delayFn.ts";
@@ -99,7 +100,10 @@ export class RetryingModel implements ModelPort {
           attempts: Math.max(attempt, output.attempts ?? 1) };
       } catch (err) {
         if (err instanceof ModelCallError) knownUsage = TokenCount.mergeUsage(knownUsage, err.usage);
-        signal?.throwIfAborted();
+        // R4/p21-2：取消路径**先合并用量再上抛**。旧实现直接 `signal.throwIfAborted()`，
+        // 把已合并进 knownUsage 的用量整条丢掉——每次用户按 Stop 中断一条已吐过 usage 的
+        // 流，成本账本/回合 token 预算都少记一笔（预算层只认 error.usage）。
+        RetryingModel.throwIfAborted(signal, knownUsage);
         lastError = err;
         // 已投递增量：不重试（冻结为不可重试，保留 usage 供账本入账）。
         if (delivered?.() === true) {
@@ -163,6 +167,30 @@ export class RetryingModel implements ModelPort {
       abort.name = 'AbortError';
       throw abort;
     }
+  }
+
+  /**
+   * 取消路径的统一上抛（R4/p21-2）：**先保留已发生用量**，再抛取消。
+   *
+   * 无用量时保持改造前逐字一致的 `signal.throwIfAborted()`（取消语义不变）；
+   * 有用量时上抛 {@link CancelledModelCallError}——它仍是取消（name = `CancelledError`，
+   * 熔断器不计失败），但预算层能按 `usage` 入账。
+   * @param signal 本次调用信号。
+   * @param usage 已合并的用量（可为 undefined）。
+   * @returns 无返回值。
+   * @throws AbortError 或 CancelledModelCallError（信号已置位时）。
+   */
+  private static throwIfAborted(signal: AbortSignal | undefined, usage: ModelUsage | undefined): void {
+    if (signal === undefined || !signal.aborted) return;
+    if (usage === undefined) {
+      signal.throwIfAborted();
+      return;
+    }
+    const reason: unknown = signal.reason;
+    throw new CancelledModelCallError(
+      `模型调用已被取消（已发生的用量仍需入账）：${reason === undefined ? '' : ErrorMessage.of(reason)}`,
+      usage,
+    );
   }
 
   /**

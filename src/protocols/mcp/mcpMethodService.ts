@@ -12,6 +12,7 @@ import type { McpCapabilities, McpServerInfo } from '../../contracts/ports/mcp/m
 import type { McpServerOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
 import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import { Id } from '../../kernel/protocolsSupport.ts';
 import { McpCachePolicy } from './mcpCachePolicy.ts';
 import { McpError } from './mcpError.ts';
@@ -20,6 +21,7 @@ import type { McpRequestHandler } from "./mcpMethodService/mcpRequestHandler.ts"
 import { McpProtocol, mcpProtocol } from './mcpProtocol.ts';
 import type { ParsedMcpRequestContext } from './mcpRequestContext.ts';
 import { McpSkillService } from './mcpSkillService.ts';
+import { McpToolObservationNotifier } from './mcpMethodService/mcpToolObservationNotifier.ts';
 import { mcpToolMapper } from './mcpToolMapper.ts';
 
 /**
@@ -41,6 +43,8 @@ export class McpMethodService {
   private readonly input: McpInputRequiredService;
   /** Skills 扩展处理器。 */
   private readonly skills: McpSkillService;
+  /** 工具调用裁决/执行观察者（旁路审计；未注入时零开销）。 */
+  private readonly observations: McpToolObservationNotifier;
 
   /**
    * @param options 服务端选项。
@@ -53,6 +57,7 @@ export class McpMethodService {
     this.cache = cache;
     this.input = new McpInputRequiredService(options, serverInfo);
     this.skills = new McpSkillService(options.skills);
+    this.observations = new McpToolObservationNotifier(options.toolObserver, options.context.sessionId);
     this.registerHandlers();
   }
 
@@ -171,7 +176,7 @@ export class McpMethodService {
     const decision = await this.input.decide(call, params, context);
     switch (decision.kind) {
       case 'allow':
-        return await this.execute(call);
+        return await this.execute(call, context);
       case 'deny':
         return mcpProtocol.toolResult(undefined, decision.message);
       case 'respond':
@@ -185,36 +190,52 @@ export class McpMethodService {
 
   /**
    * 执行工具（过门禁后调 ToolPort）。
+   *
+   * R4/p03-4：外部客户端的每次调用都要在**会话事件流 + 审计链**留痕（观察者可选注入；
+   * 缺省保持旧行为）。裁决先记（`allow`/`deny`/`unavailable`），执行后再记结果。
    * @param call 工具调用。
+   * @param context 请求上下文（含本次调用的取消信号）。
    * @returns MCP 工具结果。
    */
-  private async execute(call: ToolCall): Promise<unknown> {
-    const denied = await this.gateOf(call);
+  private async execute(call: ToolCall, context: ParsedMcpRequestContext): Promise<unknown> {
+    let denied: { output?: string | undefined; error?: string | undefined } | undefined;
+    try {
+      denied = await this.gateOf(call);
+    } catch (error) {
+      // 门禁自身异常 = fail-closed 拒绝（`unavailable`），与策略 deny 分开记录后原样上抛。
+      this.observations.decision(call, 'unavailable');
+      throw error;
+    }
+    this.observations.decision(call, denied === undefined ? 'allow' : 'deny');
     if (denied !== undefined) {
       return mcpProtocol.toolResult(denied.output, denied.error);
     }
-    const result = await this.options.tools.execute(call, this.options.context);
+    const result = await this.options.tools.execute(call, this.callContextOf(context));
     // 出站体积上限：响应体先 JSON.stringify 再写 socket，超大结果没有第二道闸。
     // 2026-12-12 CR2 M1：按**字节**截断（旧实现按 UTF-16 码元 `slice`，4 字节字符可放大到 4× 上限，
     // 且可能切断代理对产生孤立 surrogate）。
     const output = typeof result.output === 'string' && Buffer.byteLength(result.output, 'utf8') > McpMethodService.MAX_RESULT_BYTES
-      ? `${McpMethodService.truncateUtf8(result.output, McpMethodService.MAX_RESULT_BYTES)}\n…[结果超过 ${String(McpMethodService.MAX_RESULT_BYTES)} 字节，已截断]`
+      ? `${McpToolObservationNotifier.truncateUtf8(result.output, McpMethodService.MAX_RESULT_BYTES)}\n…[结果超过 ${String(McpMethodService.MAX_RESULT_BYTES)} 字节，已截断]`
       : result.output;
+    this.observations.execution(call, result, output);
     return mcpProtocol.toolResult(output, result.error);
   }
 
   /**
-   * 按 UTF-8 字节截断（不切断多字节序列；孤立替换符在尾部剔除）。
-   * @param text 原文本。
-   * @param maxBytes 字节上限。
-   * @returns 截断后的文本（字节数 ≤ maxBytes）。
+   * 本次调用的工具上下文：把请求级取消信号并进装配期上下文。
+   *
+   * 2026-12-12 CR5/p25-4：`notifications/cancelled` 此前只关订阅，在途 `tools/call` 结构上
+   * 不可取消（长工具跑满、断连不回收）。请求级信号由此下传；工具端口（shell/subagent 等）
+   * 尊重 `ToolContext.signal` 即真正中止（装配期信号与请求级信号任一中止即中止）。
+   * @param context 请求上下文。
+   * @returns 工具上下文（无请求级信号时零构造复用装配期上下文）。
    */
-  private static truncateUtf8(text: string, maxBytes: number): string {
-    const bytes = Buffer.from(text, 'utf8').subarray(0, maxBytes);
-    let sliced = bytes.toString('utf8');
-    // 截断点落在多字节序列中间时，尾部会留下 U+FFFD；逐个剔除（最多 3 个）。
-    while (sliced.endsWith('\uFFFD')) sliced = sliced.slice(0, -1);
-    return sliced;
+  private callContextOf(context: ParsedMcpRequestContext): ToolContext {
+    const perCall = context.signal;
+    if (perCall === undefined) return this.options.context;
+    const base = this.options.context.signal;
+    const signal = base === undefined ? perCall : AbortSignal.any([base, perCall]);
+    return { ...this.options.context, signal };
   }
 
   /**
@@ -317,6 +338,8 @@ export class McpMethodService {
       );
     }
     const denied = await this.gateOf(call);
+    // R4/p03-4：异步任务同样是「门禁裁决」（任务执行由宿主端口负责，结果不经本服务）。
+    this.observations.decision(call, denied === undefined ? 'allow' : 'deny');
     if (denied !== undefined) return mcpProtocol.toolResult(denied.output, denied.error);
     const task = await backend.create({
       toolCallId: call.id,

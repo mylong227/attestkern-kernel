@@ -13,6 +13,7 @@ import { WorkspaceFileCoordinator } from '../fs/workspaceFileCoordinator.ts';
 import type { BackgroundJobRegistry } from './backgroundJobRegistry.ts';
 import { ShellChildEnv } from './shellChildEnv.ts';
 import { ShellCommandPolicy } from './shellCommandPolicy.ts';
+import { ShellOutputComposer } from './shellOutputComposer.ts';
 import type { ShellRunOutcome } from './shellProcessRunner.ts';
 import { ShellProcessRunner } from './shellProcessRunner.ts';
 import { SHELL_DEFAULT_MAX_TIMEOUT_MS, SHELL_MIN_TIMEOUT_MS } from './shellTimeouts.ts';
@@ -85,6 +86,8 @@ export class ShellTool {
   private readonly ledger: ShellToolOptions['ledger'];
   /** OS 沙箱命令包装（未注入时为空，命令按原样执行）。 */
   private readonly commandWrapper: ShellToolOptions['commandWrapper'];
+  /** wrapper 临时工件的释放入口（命令结束后调用；与 wrapper 成对注入）。 */
+  private readonly commandWrapperRelease: ShellToolOptions['commandWrapperRelease'];
   /** R2 出口代理端口（<=0/缺省 = 不注入代理环境，行为不变）。 */
   private readonly egressProxyPort: number | (() => number | EgressProxyEndpoint);
 
@@ -109,6 +112,7 @@ export class ShellTool {
     this.jobs = options.jobs;
     this.ledger = options.ledger;
     this.commandWrapper = options.commandWrapper;
+    this.commandWrapperRelease = options.commandWrapperRelease;
     this.egressProxyPort = options.egressProxyPort ?? 0;
   }
 
@@ -205,17 +209,29 @@ export class ShellTool {
       });
     }
 
-    const executable = this.commandWrapper?.(command, cwd ?? process.cwd()) ?? command;
+    const wrapperCwd = cwd ?? process.cwd();
+    const executable = this.commandWrapper?.(command, wrapperCwd) ?? command;
+    const release = (): void => {
+      this.commandWrapperRelease?.(executable);
+    };
 
     if (call.arguments['background'] === true) {
       // 后台命令同样可能改文件（`npm install` / 代码生成器）；账本一并失效，
       // 否则紧接着的 write_file 会把它的改动静默抹掉（见 `ledger` 字段注释）。
       this.invalidateLedger(command, context.workspaceRoot);
-      const started = this.startBackground(call.id, executable, context.workspaceRoot, context.environment);
+      const started = this.startBackground(
+        call.id,
+        executable,
+        context.workspaceRoot,
+        context.sessionId,
+        context.environment,
+      );
       // M56 读缓存：命令已实际派发（后台立即返回）⇒ 工作区可能从此被改，推进失效锚点。
-      // 启动失败（未注入注册表 / spawn 抛错）没有副作用，不推进。
+      // 启动失败（未注入注册表 / spawn 抛错）没有副作用，不推进（临时工件也就地释放）。
       if (started.ok) {
         WorkspaceFileCoordinator.invalidateReadCacheOf(context.workspaceRoot);
+      } else {
+        release();
       }
       return started;
     }
@@ -241,6 +257,9 @@ export class ShellTool {
       return this.toResult(call.id, outcome, timeoutMs);
     } catch (error) {
       return this.failure(call.id, error);
+    } finally {
+      // 命令结束即释放沙箱临时工件（2026-12-12 CR R4/p22-5）；未接 wrapper 时 no-op。
+      release();
     }
   }
 
@@ -275,6 +294,7 @@ export class ShellTool {
    * @param callId 工具调用 ID。
    * @param command 已通过校验与裁决的命令文本。
    * @param workspaceRoot 本次调用的工作区根（子代理与父会话可不同，必须按会话透传）。
+   * @param sessionId 本次调用的会话 id（作业归属；跨会话不可见/不可杀，2026-12-12 CR R4/p19-1）。
    * @param environment 额外的环境变量覆盖。
    * @returns ok:true 并附作业 id 与取输出的用法；未注入注册表时 ok:false（不静默退化为前台）。
    */
@@ -282,13 +302,19 @@ export class ShellTool {
     callId: string,
     command: string,
     workspaceRoot: string,
+    sessionId: string,
     environment?: Readonly<Record<string, string>>,
   ): ToolResult {
     if (this.jobs === undefined) {
       return this.failure(callId, `后台执行未启用（组合根未注入 BackgroundJobRegistry）`);
     }
     try {
-      const job = this.jobs.start(command, this.childEnv(environment), workspaceRoot);
+      const job = this.jobs.start(command, this.childEnv(environment), {
+        cwd: workspaceRoot,
+        sessionId,
+      });
+      // 作业结束（exit/error）时释放沙箱临时工件；注册表保证回调只跑一次。
+      this.jobs.attachRelease(job.id, () => this.commandWrapperRelease?.(command));
       return {
         callId,
         ok: true,
@@ -375,14 +401,7 @@ export class ShellTool {
    * @returns 组合文本：stdout 在前，stderr 以 `[stderr]` 前缀追加。
    */
   private composeOutput(stdout: string, stderr: string): string {
-    const parts: string[] = [];
-    if (stdout !== '') {
-      parts.push(stdout);
-    }
-    if (stderr !== '') {
-      parts.push(`[stderr] ${stderr}`);
-    }
-    return parts.join('\n');
+    return ShellOutputComposer.compose(stdout, stderr);
   }
 
   /** 构造失败结果（仅错误文案，无输出）。

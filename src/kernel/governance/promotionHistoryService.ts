@@ -22,7 +22,7 @@
  * `rollbackTargets()` 列出**可回滚到的快照**（治理台据此渲染按钮）；真正的回滚仍走
  * `PromotionLedgerPort.rollback(seq)`（本服务**不**直接改盘——只提供入口与预览）。
  *
- * @maturity L1 — 逐行独立重算（篡改/断链/删行三类可检出）+ 快照锚点列表 判据钉死
+ * @maturity L1 — 逐行独立重算（篡改/断链/删行/改号四类可检出）+ 快照锚点列表 判据钉死
  * @maturityEvidence tests/unit/promotionHistoryService.test.ts
  */
 import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
@@ -61,7 +61,7 @@ export class PromotionHistoryService {
    */
   public view(): PromotionHistoryView {
     const entries = this.ledger.list();
-    const rows = entries.map((entry, index) => this.rowOf(entry, entries[index - 1]));
+    const rows = entries.map((entry, index) => this.rowOf(entry, index, entries[index - 1]));
     const firstFailure = rows.find((row) => !row.verified);
     return {
       rows,
@@ -75,27 +75,36 @@ export class PromotionHistoryService {
   }
 
   /**
-   * 逐行独立复核：**自算**该条目的哈希与链式连接（不抄台账的整链结论）。
+   * 逐行独立复核：**自算**该条目的哈希、链式连接与序号连续性（不抄台账的整链结论）。
+   *
+   * 序号判据与 `HashChainPromotionLedger.checkEntry` 同口径：`canonicalOf` 刻意不含 `seq`
+   * （它是 rollback 的定位锚点），所以**改号不会破坏哈希**——只比 `prev`/`hash` 的实现会把
+   * 「第 N 行 seq 被改小/改成重复值」判成 100% verified，而台账 `verify()` 是红的。
    * @param entry 台账条目
+   * @param index 该条目在 `list()` 中的位置（0 基）
    * @param previous 上一条（首条为 undefined）
    * @returns 展示行
    */
   private rowOf(
     entry: PromotionLedgerEntry,
+    index: number,
     previous: PromotionLedgerEntry | undefined,
   ): PromotionHistoryRow {
+    const seqOk = entry.seq === index + 1;
     const chainOk =
       previous === undefined
         ? entry.prev === PromotionHistoryService.GENESIS_PREV
         : entry.prev === previous.hash;
     const recomputed = this.hashOf(entry);
     const hashOk = recomputed === entry.hash;
-    const verified = chainOk && hashOk;
+    const verified = seqOk && chainOk && hashOk;
     const reason = verified
       ? undefined
-      : !hashOk
-        ? `第 ${String(entry.seq)} 条自算哈希与记录不符（正文被改）`
-        : `第 ${String(entry.seq)} 条 prev 未接上上一条（断链或删行）`;
+      : !seqOk
+        ? `第 ${String(index + 1)} 条记录的 seq=${String(entry.seq)} 不连续（台账被重排/改号）`
+        : !chainOk
+          ? `第 ${String(entry.seq)} 条 prev 未接上上一条（断链或删行）`
+          : `第 ${String(entry.seq)} 条自算哈希与记录不符（正文被改）`;
     return {
       seq: entry.seq,
       ts: entry.ts,

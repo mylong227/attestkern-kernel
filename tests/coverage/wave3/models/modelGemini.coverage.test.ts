@@ -334,9 +334,8 @@ test('GeminiModel.generate：解析/用量/结束原因/安全拦截/形状与 H
   const filtered = await modelOf().generate(requestOf([{ role: 'user', content: 'hi' }]));
   // 空白 blockReason 视为未拦截（与 responseOf 的 trim 口径一致），不得静默标成 content_filter。
   assert.equal(filtered.finishReason, undefined);
-  assert.equal(filtered.usage?.promptTokens, 0);
-  assert.equal(filtered.usage?.completionTokens, 9);
-  assert.equal(filtered.usage?.totalTokens, 9);
+  // R3-U8：只有 totalTokenCount、缺 prompt/candidates 两侧 ⇒ 用量按「未上报」处理（不伪造 0）。
+  assert.equal(filtered.usage, undefined);
 
   const cases: { readonly response: Response; readonly pattern: RegExp }[] = [
     { response: new Response('not-json', { status: 200 }), pattern: /不是合法 JSON/u },
@@ -513,16 +512,15 @@ test('GeminiWire：推理预算/结构化/工具参数/用量/结束原因/inlin
   const allocator = new ToolCallIdAllocator();
   assert.equal(GeminiWire.toolCallOf({ name: '   ' }, allocator), undefined);
   assert.equal(GeminiWire.toolCallOf({ name: 42 as never }, allocator), undefined);
-  assert.deepEqual(
-    GeminiWire.toolCallOf({ name: ' t ', id: '  ', args: null }, allocator),
-    { id: 'gemini-tool-0', name: 't', arguments: {} },
-  );
-  assert.deepEqual(GeminiWire.toolCallOf({ name: 'r', args: "{'a':1}" }, allocator), {
-    id: 'gemini-tool-1',
-    name: 'r',
-    arguments: { a: 1 },
-    repaired: true,
-  });
+  const synthetic = GeminiWire.toolCallOf({ name: ' t ', id: '  ', args: null }, allocator);
+  assert.ok(synthetic !== undefined);
+  // 2026-12-12 CR5：合成 id 带进程/实例随机域。
+  assert.match(synthetic.id, /^gemini-tool-[0-9a-z]+-[0-9a-f]{8}-[0-9a-f]{6}-0$/u);
+  assert.deepEqual({ ...synthetic, id: 'id' }, { id: 'id', name: 't', arguments: {} });
+  const repaired = GeminiWire.toolCallOf({ name: 'r', args: "{'a':1}" }, allocator);
+  assert.ok(repaired !== undefined);
+  assert.match(repaired.id, /^gemini-tool-[0-9a-z]+-[0-9a-f]{8}-[0-9a-f]{6}-1$/u);
+  assert.deepEqual({ ...repaired, id: 'id' }, { id: 'id', name: 'r', arguments: { a: 1 }, repaired: true });
   assert.deepEqual(GeminiWire.toolCallOf({ name: 'u', id: 'id-1', args: [1] }, allocator), {
     id: 'id-1',
     name: 'u',
@@ -544,30 +542,22 @@ test('GeminiWire：推理预算/结构化/工具参数/用量/结束原因/inlin
 
   assert.equal(GeminiWire.usageOf(undefined), undefined);
   assert.equal(GeminiWire.usageOf({}), undefined);
-  assert.deepEqual(GeminiWire.usageOf({ totalTokenCount: 9 }), {
-    promptTokens: 0,
-    completionTokens: 9,
-    totalTokens: 9,
-  });
-  assert.deepEqual(GeminiWire.usageOf({ promptTokenCount: 2 }), {
+  // R3-U8（P2）：缺侧按**未上报**处理，不伪造 0（与 OpenAI/Responses 的 usage 口径对齐）。
+  assert.equal(GeminiWire.usageOf({ totalTokenCount: 9 }), undefined, '缺 prompt 侧 ⇒ 整条不可用');
+  assert.equal(GeminiWire.usageOf({ promptTokenCount: 2 }), undefined, '缺输出侧且无 total 可反推 ⇒ 不可用');
+  assert.equal(GeminiWire.usageOf({ candidatesTokenCount: 2, thoughtsTokenCount: 1 }), undefined);
+  assert.equal(GeminiWire.usageOf({ candidatesTokenCount: 2 }), undefined);
+  assert.equal(GeminiWire.usageOf({ thoughtsTokenCount: 2 }), undefined);
+  // 两侧齐全（或可由 total 反推）才产出用量。
+  assert.deepEqual(GeminiWire.usageOf({ promptTokenCount: 2, totalTokenCount: 5 }), {
     promptTokens: 2,
-    completionTokens: 0,
-    totalTokens: 2,
-  });
-  assert.deepEqual(GeminiWire.usageOf({ candidatesTokenCount: 2, thoughtsTokenCount: 1 }), {
-    promptTokens: 0,
     completionTokens: 3,
-    totalTokens: 3,
+    totalTokens: 5,
   });
-  assert.deepEqual(GeminiWire.usageOf({ candidatesTokenCount: 2 }), {
-    promptTokens: 0,
-    completionTokens: 2,
-    totalTokens: 2,
-  });
-  assert.deepEqual(GeminiWire.usageOf({ thoughtsTokenCount: 2 }), {
-    promptTokens: 0,
-    completionTokens: 2,
-    totalTokens: 2,
+  assert.deepEqual(GeminiWire.usageOf({ promptTokenCount: 2, candidatesTokenCount: 2, thoughtsTokenCount: 1 }), {
+    promptTokens: 2,
+    completionTokens: 3,
+    totalTokens: 5,
   });
 
   assert.equal(GeminiWire.finishReasonOf(undefined), undefined);

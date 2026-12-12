@@ -149,6 +149,57 @@ describe('官方协议到真实内核的接线', () => {
     expect(allowed.status).toBe(200);
   });
 
+  it('tenantTokens：租户由匹配令牌推出；A 的令牌不得读写 b 的任务', async () => {
+    const kernel = await create(modelOf([{ text: 'done' }]));
+    const server = await kernel.serveA2a({ tenantTokens: { a: 'token-a', b: 'token-b' } });
+    const rpcAs = async (token: string | null, method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> => {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json', 'A2A-Version': '1.0' };
+      if (token !== null) headers['Authorization'] = `Bearer ${token}`;
+      const response = await fetch(server.url, { method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+      return await response.json() as Record<string, unknown>;
+    };
+    const errorCodeOf = (body: Record<string, unknown>): number | undefined =>
+      (body['error'] as { code?: number } | undefined)?.code;
+    // 无令牌 / 错误令牌：租户推不出来 ⇒ 不可访问（fail-closed）。
+    expect(errorCodeOf(await rpcAs(null, 'ListTasks'))).toBe(-32001);
+    expect(errorCodeOf(await rpcAs('token-forged', 'ListTasks'))).toBe(-32001);
+    // A 的令牌自述 tenant b（旧实现可读写 b）⇒ 一致性校验拒绝。
+    expect(errorCodeOf(await rpcAs('token-a', 'ListTasks', { tenant: 'b' }))).toBe(-32001);
+    // 自述一致、或未自述（直接按令牌推出）⇒ 放行。
+    expect(errorCodeOf(await rpcAs('token-a', 'ListTasks', { tenant: 'a' }))).toBeUndefined();
+    expect(errorCodeOf(await rpcAs('token-b', 'ListTasks'))).toBeUndefined();
+    // 任务隔离：a 的任务对 b 不可见、不可取。
+    const sent = await rpcAs('token-a', 'SendMessage', { message: messageOf('tenant-a task') });
+    const taskId = (sent['result'] as { task: { id: string } }).task.id;
+    const bList = await rpcAs('token-b', 'ListTasks');
+    expect((bList['result'] as { totalSize: number }).totalSize).toBe(0);
+    expect(errorCodeOf(await rpcAs('token-b', 'GetTask', { id: taskId }))).toBe(-32001);
+    expect(((await rpcAs('token-a', 'ListTasks'))['result'] as { totalSize: number }).totalSize).toBe(1);
+    // 单令牌与租户令牌互斥（配置错误必须显式失败，不静默忽略其一）。
+    await expect(kernel.serveA2a({ token: 'host-token', tenantTokens: { a: 'token-a' } })).rejects.toThrow(/互斥/u);
+  });
+
+  it('阻塞式 SendMessage 断连后取消内核 run（runningSessionIds 最终为空、任务转 CANCELED）', async () => {
+    const generate = vi.fn(async (request: ModelRequest): Promise<ModelOutput> => new Promise((_resolve, reject) => {
+      request.signal?.addEventListener('abort', () => reject(new Error('model cancelled')), { once: true });
+    }));
+    const kernel = await create({ name: 'waiting', generate });
+    const server = await kernel.serveA2a();
+    const controller = new AbortController();
+    const pending = fetch(server.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'A2A-Version': '1.0' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'SendMessage', params: { message: messageOf('wait forever') } }),
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(generate).toHaveBeenCalled());
+    controller.abort();
+    await expect(pending).rejects.toThrow();
+    await vi.waitFor(() => expect(kernel.agent.runningSessionIds()).toHaveLength(0));
+    const listed = (await rpc(server, 'ListTasks'))['result'] as { tasks: readonly { status: { state: string } }[] };
+    expect(listed.tasks.map((task) => task.status.state)).toEqual(['TASK_STATE_CANCELED']);
+  });
+
   it('恢复失败回滚到挂起现场，resumeError 经 GetTask 可见', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {

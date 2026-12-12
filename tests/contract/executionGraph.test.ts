@@ -188,3 +188,59 @@ test('CR2 M11：委派事件里的子会话 id 必须**完全相等**（sess-1 �
   assert.equal(verdict.ok, false);
   assert.ok(verdict.problems.some((problem) => problem.code === 'DELEGATION_MISMATCH'));
 });
+
+test('R4/p02-4：图 verdict 带 signatureChecked 轴（未签名/无信任根 = 没查过，绝不等于通过）', async () => {
+  const signer = await JoseReceiptSigner.create({ kid: 'graph-kid' });
+  const trustStore = { 'graph-kid': signer.publicSpki() };
+  const root = parentEvents(['c1']);
+  const runs = [{ events: root }, { events: childEvents('c1') }];
+  const graph = ExecutionGraphs.build({
+    runs,
+    edges: [
+      {
+        parentSessionId: 'root',
+        childSessionId: 'c1',
+        delegationEventHash: EventMerkle.leafHash(root[0]!),
+      },
+    ],
+    issuedAt: '2026-11-06T00:00:00.000Z',
+  });
+
+  const unsigned = ExecutionGraphs.verify(graph, runs);
+  assert.equal(unsigned.signatureChecked, false, '未签名图不得声称验过签');
+
+  const signed = await ExecutionGraphs.sign(graph, signer);
+  const noTrust = ExecutionGraphs.verify(signed, runs);
+  assert.equal(noTrust.signatureChecked, false, '没给信任根 = 没查过');
+  assert.equal(noTrust.ok, false, '有签名但缺信任根必须由 UNPROVEN_ORIGIN 判失败');
+
+  const checked = ExecutionGraphs.verify(signed, runs, { trustStore });
+  assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+  assert.equal(checked.signatureChecked, true, '信任根在位且签名有效才可标「查过」');
+});
+
+test('R4/p04-3：嵌套畸形（signature:null / 边字段类型不符）回机读码，不抛裸 TypeError', () => {
+  const root = parentEvents(['c1']);
+  const runs = [{ events: root }, { events: childEvents('c1') }];
+  const graph: ExecutionGraph = ExecutionGraphs.build({
+    runs,
+    edges: [{ parentSessionId: 'root', childSessionId: 'c1' }],
+    issuedAt: '2026-11-06T00:00:00.000Z',
+  });
+
+  const nullSignature = ExecutionGraphs.verify(
+    { graph, signature: null } as unknown as Parameters<typeof ExecutionGraphs.verify>[0],
+    runs,
+  );
+  assert.equal(nullSignature.ok, false);
+  assert.equal(nullSignature.signatureChecked, false);
+  assert.ok(nullSignature.problems.some((problem) => problem.code === 'MALFORMED_GRAPH'));
+
+  const badEdge = ExecutionGraphs.verify(
+    { ...graph, edges: [{ parentSessionId: 'root', childSessionId: 'c1', delegationEventHash: 42 }] } as unknown as ExecutionGraph,
+    runs,
+  );
+  assert.equal(badEdge.ok, false);
+  assert.ok(badEdge.problems.some((problem) => problem.code === 'MALFORMED_GRAPH'));
+});
+

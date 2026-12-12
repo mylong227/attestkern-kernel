@@ -68,6 +68,9 @@ export class McpStatelessSubscriptions {
 
   /**
    * 关闭一条订阅（发 `notifications/cancelled`）。
+   *
+   * 2026-12-12 CR5/p25-4：通知带 `_meta`——服务端按 `_meta.clientInfo` 做取消归属校验，
+   * 不带 `_meta` 的取消会被判为「未自述的另一个客户端」而忽略（订阅将只在连接关闭时回收）。
    * @param id subscriptionId。
    * @returns 无返回值。
    */
@@ -80,7 +83,10 @@ export class McpStatelessSubscriptions {
       subscription.closed = true;
     }
     this.transport.send(
-      jsonRpc.notify(McpProtocol.NOTIFICATION_CANCELLED, { requestId: id }),
+      jsonRpc.notify(McpProtocol.NOTIFICATION_CANCELLED, {
+        requestId: id,
+        _meta: this.meta.build(),
+      }),
     );
   }
 

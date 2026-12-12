@@ -126,3 +126,31 @@ test('approved 但原态没有 presentedAt ⇒ 不伪造该字段', () => {
   assert.equal(state?.status, 'approved');
   assert.equal(state?.presentedAt, undefined);
 });
+test('CR5：计划态按会话隔离（兄弟会话共享 approve 的洞已堵）', () => {
+  const plan = new MemoryPlan();
+  plan.write({ title: 'A 的计划', steps: [{ description: 'a1', status: 'pending' }] }, 'sess-a');
+  plan.present('sess-a');
+  plan.decide('approve', 'sess-a');
+
+  assert.equal(plan.get('sess-a')?.status, 'approved');
+  assert.equal(plan.get('sess-b'), null, 'B 会话不得看到 A 的计划');
+
+  // B 起草自己的计划不得影响 A 的 approved。
+  plan.write({ title: 'B 的计划', steps: [{ description: 'b1', status: 'pending' }] }, 'sess-b');
+  assert.equal(plan.get('sess-b')?.status, 'drafting');
+  assert.equal(plan.get('sess-a')?.status, 'approved');
+
+  // 子代理（B）把父（A）计划打回 drafting 的路径不再存在：decide/write 只作用于自己的键。
+  plan.decide('reject', 'sess-b');
+  assert.equal(plan.get('sess-a')?.status, 'approved');
+  assert.equal(plan.get('sess-b')?.status, 'rejected');
+});
+
+test('CR5：不传 sessionId 的旧调用归入 default 会话（旧行为不变）', () => {
+  const plan = new MemoryPlan();
+  plan.write({ title: 'legacy', steps: [] });
+  assert.equal(plan.get()?.title, 'legacy');
+  plan.present();
+  plan.decide('approve');
+  assert.equal(plan.get()?.status, 'approved');
+});

@@ -89,6 +89,27 @@ test('cleanup 删除本实例创建的全部 profile（两次 wrap 都清掉）'
   }
 });
 
+test('释放：releaseWrappedCommand 命令结束即删本次 profile（同命令两次一并清），dispose 幂等', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-lc-release-'));
+  const sandbox = new MacOsSeatbeltSandbox(workspace);
+  try {
+    const first = profilePathOf(sandbox, 'echo one', workspace);
+    const second = profilePathOf(sandbox, 'echo one', workspace);
+    sandbox.releaseWrappedCommand('echo one', workspace);
+    for (const profilePath of [first, second]) {
+      assert.equal(existsSync(profilePath), false, `release 必须删除 profile：${profilePath}`);
+    }
+    // 幂等：重复释放不抛；dispose 等价 cleanup。
+    assert.doesNotThrow(() => sandbox.releaseWrappedCommand('echo one', workspace));
+    const third = profilePathOf(sandbox, 'echo two', workspace);
+    sandbox.dispose();
+    assert.equal(existsSync(third), false, 'dispose 必须删除仍持有的 profile');
+  } finally {
+    sandbox.cleanup();
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
 test('构造期清扫：超过 1 小时的 attestkern-seatbelt-* 目录被删除，新目录保留', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-lc-sweep-ws-'));
   const staleDirectory = mkdtempSync(join(tmpdir(), 'attestkern-seatbelt-stale-'));

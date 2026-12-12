@@ -26,6 +26,13 @@ export class McpSubscriptionService {
   private readonly hub: McpSubscriptionHub;
   /** 传输层（用于按请求开流与共享通道回落）。 */
   private readonly transport: Transport;
+  /**
+   * 订阅归属（subscriptionId → `_meta.clientInfo` 签名；`''` = 未自述的匿名客户端）。
+   *
+   * 2026-12-12 CR5/p25-4：`notifications/cancelled` 此前没有任何归属校验，同一端点内的
+   * 另一个客户端只要猜中 requestId 就能关掉别人的订阅（对端「莫名结束且无本地错误」）。
+   */
+  private readonly owners = new Map<string, string>();
 
   /**
    * @param transport 传输层。
@@ -64,6 +71,7 @@ export class McpSubscriptionService {
         error instanceof Error ? error.message : String(error),
       );
     }
+    this.owners.set(McpSubscriptionService.keyOf(requestId), McpSubscriptionService.signatureOf(context));
   }
 
   /**
@@ -80,18 +88,49 @@ export class McpSubscriptionService {
    * @returns 关闭的订阅数。
    */
   public closeAll(): number {
-    return this.hub.closeAll();
+    const closed = this.hub.closeAll();
+    this.owners.clear();
+    return closed;
   }
 
   /**
    * 按请求 id 取消一条订阅（`notifications/cancelled`；非 id 值忽略）。
+   *
+   * 2026-12-12 CR5/p25-4：只关**归属一致**的订阅（`_meta.clientInfo` 签名）。归属不符按
+   * 「非法取消」忽略——绝不让同一端点内的另一个客户端关掉别人的订阅流。
    * @param requestId 取消请求里的目标 id（未知形状一律忽略）。
+   * @param owner 取消请求方的归属签名（未自述为空串）。
    * @returns 无返回值。
    */
-  public cancel(requestId: unknown): void {
-    if (typeof requestId === 'number' || typeof requestId === 'string') {
-      this.hub.close(requestId);
+  public cancel(requestId: unknown, owner: string): void {
+    if (typeof requestId !== 'number' && typeof requestId !== 'string') {
+      return;
     }
+    const key = McpSubscriptionService.keyOf(requestId);
+    if (this.owners.get(key) !== owner) {
+      return;
+    }
+    this.owners.delete(key);
+    this.hub.close(requestId);
+  }
+
+  /**
+   * 订阅归属签名（`_meta.clientInfo` 的 name@version；未自述为空串）。
+   * @param context 请求上下文。
+   * @returns 签名。
+   */
+  private static signatureOf(context: ParsedMcpRequestContext): string {
+    const info = context.clientInfo;
+    return info === undefined ? '' : `${info.name}@${info.version}`;
+  }
+
+  /**
+   * 订阅 Map 键（数字 id 与字符串 id 不混淆）。
+   * @param id 订阅 id。
+   * @returns Map 键。
+   */
+  private static keyOf(id: RequestId): string {
+    return `${typeof id}:${String(id)}`;
   }
 
   /**

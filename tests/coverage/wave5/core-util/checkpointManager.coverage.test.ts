@@ -13,13 +13,14 @@
  * 全部夹具走 `MemoryStorage` + 以 `attestkern-cov-r-` 前缀的临时 stateDir，不碰真实 home。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
+import { ErrorCode, AttestError } from '../../../../src/contracts/errors/attestError.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { CheckpointManager } from '../../../../src/kernel/core/checkpointManager.ts';
 
@@ -299,6 +300,71 @@ test('recover：无回滚日志时为空操作（合法形态）', async () => {
   const manager = new CheckpointManager(new MemoryStorage(), { stateDir: stateDirOf() });
   await manager.recover('s');
   await assert.rejects(manager.recover('bad/id'), /sessionId 非法/u);
+});
+
+test('R4/p12-2：保留 label rollback-recovery 被拒（不得覆盖崩溃恢复影像）', async () => {
+  const storage = new MemoryStorage();
+  const manager = new CheckpointManager(storage, { stateDir: stateDirOf() });
+  await assert.rejects(
+    () => manager.snapshot('s', CheckpointManager.RECOVERY_JOURNAL_LABEL),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      assert.match(message, /checkpoint\.label\.reserved/u, '必须给机读码');
+      assert.match(message, /保留名/u);
+      return true;
+    },
+  );
+  // 拒绝时不得落任何索引（fail-closed：一个字节都不写）。
+  assert.deepEqual(await storage.load('checkpoint_index:s'), []);
+  // 换普通 label 仍可正常打点。
+  const meta = await manager.snapshot('s', 'cp');
+  assert.equal(meta.label, 'cp');
+});
+
+test('R4/p12-3：快照文件半截 JSON ⇒ 读侧给 STORAGE_CORRUPT 机读码（不是裸 SyntaxError）', async () => {
+  const storage = new MemoryStorage();
+  await storage.save('s', [eventOf('e1', 's')]);
+  const stateDir = stateDirOf();
+  const workspaceRoot = stateDirOf();
+  const manager = new CheckpointManager(storage, {
+    stateDir,
+    workspaceRoot,
+    snapshotter: snapshotterOf(),
+  });
+  await manager.snapshot('s', 'cp');
+  const snapshotPath = join(stateDir, 's', 'cp.files.json');
+  // 模拟旧实现的撕裂写：留下半截 JSON。
+  writeFileSync(snapshotPath, '{"root":"C:\\\\ws","entries":[', 'utf8');
+  await assert.rejects(
+    () => manager.rollback('s', 'cp'),
+    (error: unknown) => {
+      assert.ok(error instanceof AttestError, '必须是可分类错误');
+      assert.equal(error.name, 'AttestError', '不得让裸 SyntaxError 冒泡');
+      assert.equal(error.code, ErrorCode.STORAGE_CORRUPT);
+      assert.match(error.message, /checkpoint\.snapshot\.corrupt/u);
+      assert.match(error.message, /检查点文件快照损坏/u, '首要信息是「快照坏了」而不是解析器报错');
+      assert.match(error.message, /事件回滚不受影响/u, '必须给出可行动结论');
+      return true;
+    },
+  );
+});
+
+test('R4/p12-3：快照写入是原子的（同目录不留半截临时文件）', async () => {
+  const storage = new MemoryStorage();
+  const stateDir = stateDirOf();
+  const workspaceRoot = stateDirOf();
+  const manager = new CheckpointManager(storage, {
+    stateDir,
+    workspaceRoot,
+    snapshotter: snapshotterOf(),
+  });
+  await manager.snapshot('s', 'cp');
+  const files = readdirSync(join(stateDir, 's'));
+  assert.deepEqual(files, ['cp.files.json'], `快照目录不得残留临时文件：${files.join(', ')}`);
+  const parsed = JSON.parse(readFileSync(join(stateDir, 's', 'cp.files.json'), 'utf8')) as {
+    readonly root: string;
+  };
+  assert.equal(typeof parsed.root, 'string', '落盘内容必须是完整 JSON');
 });
 
 test('positiveOr：非正 / 非有限选项回落默认值（构造不抛）', () => {

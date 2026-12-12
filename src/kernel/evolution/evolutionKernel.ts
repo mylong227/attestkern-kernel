@@ -46,6 +46,7 @@ export type { EvolutionKernelReport } from "./evolutionKernel/evolutionKernelRep
 import type { EvolutionKernelOptions } from "./evolutionKernel/evolutionKernelOptions.ts";
 
 import type { ArchiveFacet } from "./evolutionKernel/archiveFacet.ts";
+import type { PromotionAttemptResult } from "./evolutionKernel/promotionAttemptResult.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 零实现档案面（未注入档案端口时的降级路径）。 */
@@ -56,6 +57,18 @@ const noopArchiveFacet: ArchiveFacet = {
 
 /** 进化内核：七环编排器（实现既有 EvolutionController 端口）。 */
 export class EvolutionKernel implements EvolutionController {
+  /** 机读码：入账失败——台账链已断裂（取证/迁移，别当缺配置）。 */
+  private static readonly CODE_LEDGER_BROKEN = 'evolution.ledger.broken';
+
+  /** 机读码：入账失败——写盘/锁竞争/磁盘满（非缺配置）。 */
+  private static readonly CODE_LEDGER_WRITE_FAILED = 'evolution.ledger.write-failed';
+
+  /** 机读码：晋升已入账但应用失败，且补偿回滚**未**完成（账实可能不一致）。 */
+  private static readonly CODE_RESTORE_FAILED = 'evolution.compensation.restore-failed';
+
+  /** 机读码：晋升应用失败（补偿回滚是否成功另见 `restore-failed`）。 */
+  private static readonly CODE_APPLY_FAILED = 'evolution.promote.apply-failed';
+
   /** 任务末自动进化标志（透传内层，真实控制 Agent 是否跑本轮）。 */
   public readonly autoRun: boolean;
   /** 内层控制器（ring ③④ 的裁决权所在）。 */
@@ -114,6 +127,10 @@ export class EvolutionKernel implements EvolutionController {
     if (opts.archive === undefined) degraded.push('candidate-archive:missing');
     if (opts.reentry === undefined) degraded.push('elite-reentry:missing');
     if (opts.ledger === undefined) degraded.push('promotion-ledger:missing');
+    // 2026-12-12 CR R4/p10-3：晋升出口与还原出口缺件必须申报——否则台账记 promote、
+    // 报告计 promoted、日志称已回滚，而技能表根本没变（degraded 却声称「其他都齐」）。
+    if (opts.onPromote === undefined) degraded.push('promote-hook:missing');
+    if (opts.applyRestore === undefined) degraded.push('restore-applier:missing');
     this.degradedBaseline = degraded;
   }
 
@@ -206,60 +223,31 @@ export class EvolutionKernel implements EvolutionController {
       return 0;
     }
     let promoted = 0;
-    let compensated = false;
+    /** 本批补偿状态（只有后面真去回滚、且回滚成功才会变成 `restored`）。 */
+    let batchCompensation: 'none' | 'restored' | 'restore-failed' = 'none';
     for (const verdict of promotees) {
-      try {
-        if (this.lastSnapshotSeq === undefined) {
-          this.lastSnapshotSeq = this.ledger.snapshotBefore(this.skillsProvider());
-        }
-        // 2026-12-12 CR2 M10：**先入账后应用**。旧顺序（先 onPromote 后 append）在 append
-        // 失败时留下「技能表已变、账上无记录」；现按 S3「无台账不生效」反过来做。
-        this.ledger.append({ name: verdict.candidate.skill.name, source: verdict.candidate.source });
-        try {
-          this.onPromote?.(verdict.candidate);
-        } catch (applyError) {
-          // 应用失败：技能表未变（onPromote 抛错），但账上已有 promote ⇒ 用本轮快照回滚补偿。
-          compensated = true;
-          try {
-            this.rollback(this.lastSnapshotSeq);
-          } catch (compensationError) {
-            log.warn('evolution.kernel.promote.compensation_failed', {
-              skill: verdict.candidate.skill.name,
-              error: String(compensationError),
-              note: '台账已记录 promote 但技能未应用，且补偿回滚失败',
-            });
-          }
-          throw applyError;
-        }
+      const attempt = this.applyOne(this.ledger, this.skillsProvider, verdict);
+      if (attempt.kind === 'promoted') {
         promoted++;
-      } catch (err) {
-        // 2026-11-12 审计 P1（M53）：S3「无台账不生效」此前只防**缺失**台账，不防
-        // **追加失败**——append 在 onPromote 之后抛错（断链检出/磁盘失败）时技能表已变
-        // 而账上无记录，verdict 仍 promoted:true 与报告计数互相矛盾。如实翻转为
-        // promoted:false（与上方台账缺失路径同一裁决形状），保证 verdict 流与账一致。
-        log.warn('evolution.kernel.promote.failed', {
-          skill: verdict.candidate.skill.name,
-          error: String(err),
-        });
-        const index = verdicts.indexOf(verdict);
-        if (index >= 0) {
-          verdicts[index] = {
-            ...verdict,
-            promoted: false,
-            reason: `${`${String(err)}；台账缺失：无快照不晋升（fail-closed 拒绝生效）`}`,
-          };
-        }
-        // 补偿回滚会把本批已应用的技能一并还原：中止本批，避免「裁决说晋升、技能已回滚」。
-        if (compensated) break;
+        continue;
+      }
+      const index = verdicts.indexOf(verdict);
+      if (index >= 0) {
+        verdicts[index] = { ...verdict, promoted: false, reason: attempt.reason };
+      }
+      // 补偿回滚会把本批已应用的技能一并还原：中止本批，避免「裁决说晋升、技能已回滚」。
+      if (attempt.compensation !== 'none') {
+        batchCompensation = attempt.compensation;
+        break;
       }
     }
-    if (compensated) {
+    if (batchCompensation !== 'none') {
       for (const [index, verdict] of verdicts.entries()) {
         if (!verdict.promoted) continue;
         verdicts[index] = {
           ...verdict,
           promoted: false,
-          reason: `${String(verdict.reason)}；本批已回滚补偿（应用失败，技能表已恢复快照）`,
+          reason: `${String(verdict.reason)}；${EvolutionKernel.batchCompensationNote(batchCompensation)}`,
         };
       }
       promoted = 0;
@@ -268,18 +256,156 @@ export class EvolutionKernel implements EvolutionController {
   }
 
   /**
+   * 单个晋升者：先入账、再应用；应用失败即补偿回滚（是否成功如实进结果）。
+   *
+   * 2026-12-12 CR R4/p10-5：入账失败按错误类型分派机读原因——「锁被占/盘满/链断」与
+   * 「台账缺失」的处置完全不同，统一说成缺配置会把排障带偏。
+   * @param ledger 台账（调用方已确认非 undefined）
+   * @param skillsProvider 技能表读取口（调用方已确认非 undefined）
+   * @param verdict 待执行晋升的裁决
+   * @returns 尝试结果（成功 / 失败 + 归因 + 补偿状态）
+   */
+  private applyOne(
+    ledger: PromotionLedgerPort,
+    skillsProvider: () => readonly Skill[],
+    verdict: PromotionVerdict,
+  ): PromotionAttemptResult {
+    try {
+      if (this.lastSnapshotSeq === undefined) {
+        this.lastSnapshotSeq = ledger.snapshotBefore(skillsProvider());
+      }
+      // 2026-12-12 CR2 M10：**先入账后应用**。旧顺序（先 onPromote 后 append）在 append
+      // 失败时留下「技能表已变、账上无记录」；现按 S3「无台账不生效」反过来做。
+      ledger.append({ name: verdict.candidate.skill.name, source: verdict.candidate.source });
+    } catch (err) {
+      // 2026-11-12 审计 P1（M53）：S3「无台账不生效」此前只防**缺失**台账，不防
+      // **追加失败**——append 抛错（断链检出/磁盘失败）时技能表已变而账上无记录。
+      // 如实翻转为 promoted:false，保证 verdict 流与账一致。
+      const attribution = EvolutionKernel.attributeAppendFailure(err);
+      log.warn('evolution.kernel.promote.failed', {
+        skill: verdict.candidate.skill.name,
+        error: String(err),
+        code: attribution.code,
+      });
+      return {
+        kind: 'failed',
+        reason: `${String(err)}；[${attribution.code}] ${attribution.hint}`,
+        compensation: 'none',
+      };
+    }
+    try {
+      this.onPromote?.(verdict.candidate);
+    } catch (applyError) {
+      const compensation = this.compensate(verdict.candidate.skill.name);
+      log.warn('evolution.kernel.promote.failed', {
+        skill: verdict.candidate.skill.name,
+        error: String(applyError),
+        code: compensation === 'restored'
+          ? EvolutionKernel.CODE_APPLY_FAILED
+          : EvolutionKernel.CODE_RESTORE_FAILED,
+      });
+      return {
+        kind: 'failed',
+        reason: EvolutionKernel.applyFailureReason(applyError, compensation),
+        compensation,
+      };
+    }
+    return { kind: 'promoted' };
+  }
+
+  /**
+   * 应用失败后的补偿回滚（**只有真正还原成功才算补偿成功**）。
+   * @param skill 应用失败的技能名（观测/告警用）
+   * @returns `restored` = 回滚成功且技能表已恢复快照；`restore-failed` = 未恢复（禁止宣称账实一致）
+   */
+  private compensate(skill: string): 'restored' | 'restore-failed' {
+    const snapshotSeq = this.lastSnapshotSeq;
+    if (snapshotSeq === undefined || this.applyRestore === undefined) {
+      // 没有还原执行口 ⇒ 计划无法落地：此时宣称「已恢复」就是假史实。
+      log.warn('evolution.kernel.promote.compensation_unavailable', {
+        skill,
+        code: EvolutionKernel.CODE_RESTORE_FAILED,
+        note: '未装配 applyRestore：应用失败后无法回滚技能表（账实可能不一致）',
+      });
+      return 'restore-failed';
+    }
+    try {
+      this.rollback(snapshotSeq);
+      return 'restored';
+    } catch (compensationError) {
+      log.warn('evolution.kernel.promote.compensation_failed', {
+        skill,
+        code: EvolutionKernel.CODE_RESTORE_FAILED,
+        error: String(compensationError),
+        note: '台账已记录 promote 但技能未应用，且补偿回滚失败（账实可能不一致）',
+      });
+      return 'restore-failed';
+    }
+  }
+
+  /**
+   * 把**应用失败**分派为可读理由（含机读码；补偿是否成功两种口径不得混用）。
+   * @param err 应用异常
+   * @param compensation 补偿状态
+   * @returns 写进 verdict 的理由
+   */
+  private static applyFailureReason(
+    err: unknown,
+    compensation: 'restored' | 'restore-failed',
+  ): string {
+    return compensation === 'restored'
+      ? `${String(err)}；[${EvolutionKernel.CODE_APPLY_FAILED}] 应用失败，已按快照回滚补偿（技能表已恢复快照）`
+      : `${String(err)}；[${EvolutionKernel.CODE_RESTORE_FAILED}] 应用失败且补偿回滚未完成：技能表可能停在半应用状态（账实可能不一致，人工核对后重试）`;
+  }
+
+  /**
+   * 按错误类型分派入账失败的机读归因（缺配置 / 链断 / 写失败三类处置完全不同）。
+   * @param err 入账异常
+   * @returns 机读码与可行动提示
+   */
+  private static attributeAppendFailure(err: unknown): {
+    readonly code: string;
+    readonly hint: string;
+  } {
+    if (err instanceof AttestError && err.code === ErrorCode.STORAGE_CORRUPT) {
+      return {
+        code: EvolutionKernel.CODE_LEDGER_BROKEN,
+        hint: '台账链已断裂：先运行台账 verify 取证并修复/迁移历史，不要在断链上追加（fail-closed 拒绝生效）',
+      };
+    }
+    return {
+      code: EvolutionKernel.CODE_LEDGER_WRITE_FAILED,
+      hint: '台账写入失败（锁竞争/磁盘空间/权限，非缺配置）：排查台账目录可写性与并发锁后重试',
+    };
+  }
+
+  /**
+   * 本批补偿的收尾说明（成功/失败两种口径**不得混用**）。
+   * @param compensation 本批补偿状态
+   * @returns verdict 理由后缀
+   */
+  private static batchCompensationNote(compensation: 'restored' | 'restore-failed'): string {
+    return compensation === 'restored'
+      ? '本批已回滚补偿（技能表已恢复快照）'
+      : `[${EvolutionKernel.CODE_RESTORE_FAILED}] 本批补偿回滚失败（技能表可能停在半应用状态，账实可能不一致）`;
+  }
+
+  /**
    * 回滚到指定快照：台账产出还原计划并由 `applyRestore` 执行（技能表恢复为快照态：
-   * 表内 replace、快照外新增者 remove）。回滚事件由台账自身入链（治理事件不隐身）。
+   * 表内 replace、快照外新增者 remove）。**先还原后入链**——回滚条目只在还原成功后落账，
+   * 失败时台账不留「没发生的还原」记录。回滚事件由台账自身入链（治理事件不隐身）。
    * @param seq 回滚目标快照的 seq
    * @returns 已执行的还原计划
-   * @throws 台账缺失，或台账定位不到快照（seq 非法）时抛错（fail-closed）
+   * @throws 台账/还原执行口缺失，或台账定位不到快照（seq 非法）时抛错（fail-closed）
    */
   public rollback(seq: number): SkillRestorePlan {
     if (this.ledger === undefined) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, `晋升台账缺失：无法回滚（Kernel 路径必须装配台账）`);
     }
-    const plan = this.ledger.rollback(seq);
-    this.applyRestore?.(plan);
+    if (this.applyRestore === undefined) {
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, `还原执行口缺失：无法回滚（Kernel 路径必须装配 applyRestore）`);
+    }
+    const plan = this.ledger.rollback(seq, this.applyRestore);
     log.info('evolution.kernel.rollback', { seq: plan.seq, restored: plan.skills.length });
     return plan;
   }

@@ -121,16 +121,30 @@ test('F2 独立复核（变异自证）：改正文 / 删行 / 改哈希 三类�
   assert.strictEqual(failed?.verified, false);
   assert.match(failed?.reason ?? '', /自算哈希与记录不符/);
 
-  // ② 删行：抽掉中间一条 ⇒ 后续行 prev 接不上（断链）。
+  // ② 删行：抽掉中间一条 ⇒ 后续行 seq 不再等于「第几条」（与台账 verify 同口径的连续性判据）。
   const deleted = new PromotionHistoryService(
     tampered(ledger, (entries) => entries.filter((entry) => entry.seq !== 2)),
     (entry) => HashChainPromotionLedger.hashOf(entry),
   ).view();
-  assert.ok(deleted.summary.verified < deleted.summary.total, '删行必须被检出（断链）');
+  assert.ok(deleted.summary.verified < deleted.summary.total, '删行必须被检出（序号不连续）');
   assert.ok(
-    deleted.rows.some((row) => row.reason !== undefined && /prev 未接上上一条/.test(row.reason)),
-    '断链原因必须可读',
+    deleted.rows.some((row) => row.reason !== undefined && /不连续/u.test(row.reason)),
+    '删行原因必须可读',
   );
+  assert.ok(
+    deleted.rows.some((row) => row.seq === 3 && row.verified === false),
+    '被抽掉一行后，原第 3 条落在第 2 个位置 ⇒ 必须判红',
+  );
+
+  // ②-b 断链：只把某条的 prev 换掉（seq 连续）⇒ 链式连接判红且原因可读。
+  const prevTampered = new PromotionHistoryService(
+    tampered(ledger, (entries) =>
+      entries.map((entry) => (entry.seq === 2 ? { ...entry, prev: 'e'.repeat(64) } : entry)),
+    ),
+    (entry) => HashChainPromotionLedger.hashOf(entry),
+  ).view();
+  assert.strictEqual(prevTampered.rows.find((row) => row.seq === 2)?.verified, false);
+  assert.match(prevTampered.rows.find((row) => row.seq === 2)?.reason ?? '', /prev 未接上上一条/u);
 
   // ③ 改哈希：把某条的 hash 换成别的 ⇒ 自算不符。
   const hashTampered = new PromotionHistoryService(
@@ -141,6 +155,27 @@ test('F2 独立复核（变异自证）：改正文 / 删行 / 改哈希 三类�
   ).view();
   assert.strictEqual(hashTampered.summary.firstFailureSeq, 3);
   assert.strictEqual(hashTampered.rows.find((row) => row.seq === 3)?.verified, false);
+});
+
+test('F2 改号判据：改一行 seq（哈希与 prev 全自洽）也必须让治理台变红（与台账 verify 同口径）', () => {
+  const { ledger } = makeLedger();
+  // `canonicalOf` 刻意不含 seq ⇒ 改号后哈希/prev 仍逐条自洽，只有「第 N 条必须是 N」能检出。
+  const seqTampered = new PromotionHistoryService(
+    tampered(ledger, (entries) =>
+      entries.map((entry) => (entry.seq === 3 ? { ...entry, seq: 1 } : entry)),
+    ),
+    (entry) => HashChainPromotionLedger.hashOf(entry),
+  ).view();
+  assert.ok(
+    seqTampered.summary.verified < seqTampered.summary.total,
+    '改号必须让治理台变红（否则「治理台全绿、台账红」）',
+  );
+  assert.strictEqual(seqTampered.summary.firstFailureSeq, 1, '首个失败行指向被改的 seq');
+  const broken = seqTampered.rows.filter((row) => !row.verified);
+  assert.strictEqual(broken.length, 1, '恰好一行因改号失败');
+  assert.match(broken[0]?.reason ?? '', /不连续/u);
+  // 台账自身对同一改动也是红的（seq 是 rollback 的定位锚点）——两侧口径一致。
+  assert.strictEqual(ledger.verify().ok, true, '原台账（未改号）仍健康');
 });
 
 test('F2 回滚入口：快照锚点时间倒序 + 带 skillCount（治理台据此渲染回滚目标）', () => {

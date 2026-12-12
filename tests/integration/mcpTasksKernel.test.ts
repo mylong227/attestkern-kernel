@@ -73,7 +73,7 @@ it.each(['task', 'mrtr'] as const)('SDK 经真实 HTTP 驱动 %s 并挂起、回
   const gateway = new McpGateway({ registry, context: { sessionId: 'bootstrap', workspaceRoot: root }, servers: [{ name: 'wired', command: 'local-http' }], connector: { connect: async () => ({ client, info: await client.initialize(), close: () => client.close() }) } });
   expect((await gateway.connectAll())[0]?.tools).toEqual(['wired__deferred']);
   let turn = 0;
-  const kernel = await AttestKernel.create({ workspaceRoot: root, model: { name: 'scripted', generate: async () => ++turn === 1 ? { toolCalls: [{ id: 'http-call', name: 'wired__deferred', arguments: {} }] } : { text: 'done' } }, sandbox: new PassthroughSandbox(), approvals: { name: 'allow', decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
+  const kernel = await AttestKernel.create({ workspaceRoot: root, riskAcknowledgement: 'unsafe-adapter-combination', model: { name: 'scripted', generate: async () => ++turn === 1 ? { toolCalls: [{ id: 'http-call', name: 'wired__deferred', arguments: {} }] } : { text: 'done' } }, sandbox: new PassthroughSandbox(), approvals: { name: 'allow', permitsEverything: true, decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
   cleanups.push(async () => { await kernel.close(); gateway.close(); });
   const first = await kernel.runTask('defer'); expect(first.interrupted, JSON.stringify(first.events.filter((event) => event.type === 'tool_result').map((event) => event.payload))).toBe(true);
   const pending = first.pendingRequests![0]!;
@@ -96,7 +96,7 @@ it('最新版 SDK 服务端 → SDK 客户端 → Gateway → 模型工具回合
   const gateway = new McpGateway({ registry, context: { sessionId: 'bootstrap', workspaceRoot: root }, servers: [{ name: 'wired', command: 'in-process-sdk' }], connector: { connect: async () => ({ client, info: await client.initialize(), close: () => client.close() }) } });
   expect((await gateway.connectAll())[0]?.tools).toEqual(['wired__echo']);
   let turn = 0;
-  const kernel = await AttestKernel.create({ workspaceRoot: root, model: { name: 'scripted', generate: async () => ++turn === 1 ? { toolCalls: [{ id: 'actual', name: 'wired__echo', arguments: { value: 'kernel' } }] } : { text: 'done' } }, sandbox: new PassthroughSandbox(), approvals: { name: 'allow', decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
+  const kernel = await AttestKernel.create({ workspaceRoot: root, riskAcknowledgement: 'unsafe-adapter-combination', model: { name: 'scripted', generate: async () => ++turn === 1 ? { toolCalls: [{ id: 'actual', name: 'wired__echo', arguments: { value: 'kernel' } }] } : { text: 'done' } }, sandbox: new PassthroughSandbox(), approvals: { name: 'allow', permitsEverything: true, decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
   cleanups.push(async () => { await kernel.close(); gateway.close(); await handler.close(); });
   const result = await kernel.runTask('echo');
   expect(seen).toEqual(['kernel']);
@@ -113,7 +113,7 @@ it.each([{ mode: 'task', invalid: false }, { mode: 'mrtr', invalid: false }, { m
     const connected = await gateway.connectAll();
     expect(registry.list(), JSON.stringify(connected)).toHaveLength(1);
     const name = gateway.bridgedTools()[0]!;
-    const kernel = await AttestKernel.create({ workspaceRoot: root, model: { name: 'scripted', generate: async () => ++generations === 1 ? { toolCalls: [{ id: 'remote-call', name, arguments: { value: 'original' } }] } : { text: 'done' } }, storage: new JsonlStorage(join(root, 'sessions')), sandbox: new PassthroughSandbox(), approvals: { name: 'allow', decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
+    const kernel = await AttestKernel.create({ workspaceRoot: root, riskAcknowledgement: 'unsafe-adapter-combination', model: { name: 'scripted', generate: async () => ++generations === 1 ? { toolCalls: [{ id: 'remote-call', name, arguments: { value: 'original' } }] } : { text: 'done' } }, storage: new JsonlStorage(join(root, 'sessions')), sandbox: new PassthroughSandbox(), approvals: { name: 'allow', permitsEverything: true, decide: async () => 'allow' }, receipts: false, maxSteps: 3, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] } });
     const close = async () => { await kernel.close(); gateway.close(); }; cleanups.push(close);
     return { kernel, close };
   };

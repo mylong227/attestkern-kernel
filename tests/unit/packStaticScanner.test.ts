@@ -42,6 +42,41 @@ test('能力识别：起进程 / 写文件 / 出网 / 求值 / 读环境 / 绝�
   assert.equal(report.scannedFiles, 1, 'binding.gyp 不计入可扫描文件数');
 });
 
+test('写盘 API 覆盖（R4/p05-3）：createWriteStream / open / write / copyFile / cp / truncate / symlink / chmod 全部判 fs-write', () => {
+  // 每条单独成文件，避免互相遮蔽；判据是「写盘必须产出 fs-write」。
+  const samples: Readonly<Record<string, string>> = {
+    'stream.js': 'const fs = require("fs");\nconst w = fs.createWriteStream("out.txt");\nw.write("x");\n',
+    'open.js': 'const fs = require("fs");\nconst fd = fs.openSync("a.txt", "w");\nfs.writeSync(fd, "x");\n',
+    'copy.js': 'const fs = require("fs");\nfs.copyFileSync("a.txt", "b.txt");\n',
+    'cp.js': 'const fs = require("fs");\nfs.cp("a", "b");\n',
+    'truncate.js': 'const fs = require("fs");\nfs.truncate("a.txt", 0);\n',
+    'symlink.js': 'const fs = require("fs");\nfs.symlinkSync("a", "b");\n',
+    'chmod.js': 'const fs = require("fs");\nfs.chmodSync("a.txt", 0o777);\n',
+  };
+  for (const [file, text] of Object.entries(samples)) {
+    const report = scan({ [file]: text });
+    assert.deepEqual(report.capabilities, ['fs-write'], `${file} 必须判 fs-write`);
+  }
+  // CR 原文最小复现：一次 write_file 式建流必须命中（此前扫出 0 条 ⇒ 写盘包可评 A）。
+  const cr = scan({
+    'index.js': 'const fs=require("fs"); const w=fs.createWriteStream("out.txt"); w.write("x")',
+  });
+  assert.ok(cr.capabilities.includes('fs-write'));
+});
+
+test('写盘规则不误伤同名变量/只读 API（`const cp = require(...)` 不算写盘）', () => {
+  const report = scan({
+    'a.js': [
+      'const cp = require("child_process");',
+      'const opened = 1;',
+      'const writer = 2;',
+      'fs.readFileSync("a.txt");',
+    ].join('\n'),
+  });
+  assert.deepEqual(report.capabilities, ['process'], '只有 child_process 导入是证据');
+  assert.equal(report.findings.filter((finding) => finding.capability === 'fs-write').length, 0);
+});
+
 test('注释里的提及不算证据（去注释后再扫）', () => {
   const report = scan({
     'a.js': ['// spawn("rm -rf /")', '/* eval("x") */', 'const ok = 1;'].join('\n'),

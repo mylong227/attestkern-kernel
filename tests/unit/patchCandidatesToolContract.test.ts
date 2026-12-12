@@ -86,6 +86,13 @@ const ARCHIVE_ROOT = (dir: string): string => join(dir, '.attestkern', 'patch-ca
 const listArchives = async (dir: string): Promise<string[]> =>
   readdir(ARCHIVE_ROOT(dir)).catch(() => []);
 
+/** 试跑崩溃恢复日志目录（R3-U4）。 */
+const JOURNAL_ROOT = (dir: string): string => join(dir, '.attestkern', 'patch-candidates-journal');
+
+/** 列出恢复日志文件名（目录不存在时为空）。 */
+const listJournals = async (dir: string): Promise<string[]> =>
+  readdir(JOURNAL_ROOT(dir)).catch(() => []);
+
 /** 接管 `log.warn` 收集告警事件名（用完必须在 finally 里 `restore()`）。 */
 const captureWarnings = (): { readonly events: readonly string[]; readonly restore: () => void } => {
   const events: string[] = [];
@@ -865,5 +872,87 @@ test('㉖ 已有文件在验证期间被删除 ⇒ 没有内容可留档但记�
     } finally {
       warnings.restore();
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// CR4：试跑崩溃恢复日志（R3-U4）与恢复失败如实报告（R4/p18-4）
+// ---------------------------------------------------------------------------
+
+test('CR4/R3-U4：写候选前先落恢复日志——执行器运行期间原内容已可找回，正常收尾后删除', async () => {
+  await withTemp(async (dir, file) => {
+    const runner = new FakeRunner(file, [{ exitCode: 1 }, { exitCode: 1 }]);
+    let journalsDuringRun = 0;
+    let originalDuringRun: unknown;
+    runner.duringRun = async () => {
+      const journals = await listJournals(dir);
+      journalsDuringRun = journals.length;
+      const first = journals[0];
+      if (first !== undefined) {
+        const document = JSON.parse(await readFile(join(JOURNAL_ROOT(dir), first), 'utf8')) as {
+          readonly entries?: readonly { readonly target?: string; readonly original?: string }[];
+        };
+        originalDuringRun = document.entries?.[0]?.original;
+      }
+    };
+    const tool = new PatchCandidatesTool(dir, { policy: policyOf(), runner });
+    const result = await tool.handle(
+      callOf('c1', [patchOf(PLUS_LINE), patchOf(SWAPPED_LINE)]),
+      ctxOf(dir),
+    );
+    assert.equal(result.ok, false);
+    assert.ok(journalsDuringRun > 0, '试跑期间必须已有恢复日志（崩溃越界窗口为零）');
+    assert.equal(originalDuringRun, BROKEN, '日志里的 original 必须是试跑前的原文');
+    assert.equal(await readFile(file, 'utf8'), BROKEN, '试跑后必须恢复原文');
+    assert.deepEqual(await listJournals(dir), [], '全部恢复成功 ⇒ 日志必须删除');
+    assert.ok(result.error?.includes('工作区已恢复原状'), result.error);
+  });
+});
+
+test('CR4/R3-U4：上次崩溃留下的日志在下次调用时自动还原（只还原仍是候选内容的目标）', async () => {
+  await withTemp(async (dir, file) => {
+    // 手工造崩溃现场：文件停在候选内容，恢复日志还在（进程在「已写候选、未恢复」之间被杀）。
+    await writeFile(file, `${PLUS_LINE}\n`, 'utf8');
+    await mkdir(JOURNAL_ROOT(dir), { recursive: true });
+    await writeFile(
+      join(JOURNAL_ROOT(dir), 'crash.json'),
+      JSON.stringify({
+        version: 1,
+        entries: [{ target: 'calc.ts', original: BROKEN, patched: `${PLUS_LINE}\n` }],
+      }),
+      'utf8',
+    );
+    const runner = new FakeRunner(file, [{ exitCode: 1 }, { exitCode: 1 }]);
+    const result = await new PatchCandidatesTool(dir, { policy: policyOf(), runner }).handle(
+      callOf('c1', [patchOf(PLUS_LINE), patchOf(SWAPPED_LINE)]),
+      ctxOf(dir),
+    );
+    assert.equal(result.ok, false);
+    assert.ok(
+      result.error?.includes('已从上次试跑崩溃留下的恢复日志还原 1 个文件'),
+      result.error,
+    );
+    assert.equal(await readFile(file, 'utf8'), BROKEN, '崩溃现场必须被自动还原');
+    assert.deepEqual(await listJournals(dir), [], '消费过的日志必须删除');
+  });
+});
+
+test('CR4/p18-4：恢复失败不得宣称「已恢复原状」——如实列出未恢复目标并保留日志', async () => {
+  await withTemp(async (dir, file) => {
+    const runner = new FakeRunner(file, [{ exitCode: 1 }, { exitCode: 1 }]);
+    // 运行期把目标换成目录：恢复的原子写必然失败（磁盘满/AV 占用/租约被接管的可观测等价物）。
+    runner.duringRun = async () => {
+      await rm(file, { force: true });
+      await mkdir(file, { recursive: true });
+    };
+    const result = await new PatchCandidatesTool(dir, { policy: policyOf(), runner }).handle(
+      callOf('c1', [patchOf(PLUS_LINE), patchOf(SWAPPED_LINE)]),
+      ctxOf(dir),
+    );
+    assert.equal(result.ok, false);
+    assert.ok(result.error?.includes('未能恢复'), result.error);
+    assert.equal(result.error?.includes('工作区已恢复原状'), false, '恢复失败时不得宣称已恢复');
+    assert.ok(result.error?.includes('calc.ts'), result.error);
+    assert.ok((await listJournals(dir)).length > 0, '恢复未完成 ⇒ 日志必须保留待下次接管');
   });
 });

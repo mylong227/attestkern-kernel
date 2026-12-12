@@ -164,6 +164,13 @@ export class StepCtaEnforcer {
       taintLevel: attestation.taintLatticeLevel,
       effectClass: attestation.toolEffectClass,
       dataPlaneMerkleRoot: attestation.dataPlaneMerkleRoot,
+      // R4/p06-5：覆盖范围随根落审计（旧记录只有根，无法判断是否截断过）。
+      ...(attestation.dataPlaneChunkCount !== undefined
+        ? { dataPlaneChunkCount: attestation.dataPlaneChunkCount }
+        : {}),
+      ...(attestation.dataPlaneTruncated !== undefined
+        ? { dataPlaneTruncated: attestation.dataPlaneTruncated }
+        : {}),
       systemPromptDigest: attestation.systemPromptDigest,
       ...(stepUpReceiptHash !== undefined ? { stepUpReceiptHash } : {}),
     });

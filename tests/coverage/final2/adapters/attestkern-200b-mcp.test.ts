@@ -36,7 +36,7 @@ const handleOf = (): McpConnectionHandle => ({
 
 test('McpHttpAssembly：最小/全量选项都透传（tools/sessionId 缺省与注入两路）', () => {
   const tools = { name: 'fake', list: () => [], execute: async () => ({ ok: true }) } as never;
-  const runtime = { tools, gate: { name: 'gate' } } as unknown as AttestRuntime;
+  const runtime = { tools, gate: { name: 'gate' }, config: { auditRecords: true } } as unknown as AttestRuntime;
   const http = { host: '127.0.0.1', port: 0 };
 
   const minimal = McpHttpAssembly.create(runtime, { http, workspaceRoot: '/w' });

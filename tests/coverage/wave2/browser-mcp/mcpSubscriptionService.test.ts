@@ -166,10 +166,10 @@ test('cancel：数字 / 字符串 id 关闭对应订阅，其他形状忽略', (
   service.listen({}, contextOf(true), 'abc');
   service.listen({}, contextOf(true), 9);
 
-  service.cancel(7);
-  service.cancel('abc');
-  service.cancel({ id: 9 });
-  service.cancel(undefined);
+  service.cancel(7, '');
+  service.cancel('abc', '');
+  service.cancel({ id: 9 }, '');
+  service.cancel(undefined, '');
 
   assert.equal(split.closes, 2);
   const completions = split.messages.filter(
@@ -178,6 +178,21 @@ test('cancel：数字 / 字符串 id 关闭对应订阅，其他形状忽略', (
   assert.equal(completions.length, 2);
 
   assert.equal(service.publish({ kind: 'toolsListChanged' }), 0);
+});
+
+test('cancel：归属不符的取消被忽略（同一端点内不互相干扰）', () => {
+  // 2026-12-12 CR5/p25-4：取消必须带归属（`_meta.clientInfo` 签名），否则别的客户端
+  // 只要猜中 requestId 就能关掉这条订阅流（对端「莫名结束」且无本地错误）。
+  const transport = new FakeTransport();
+  const split = new FakeChannel();
+  transport.split = split;
+  const service = serviceOf(transport);
+  const clientA = { modern: true, clientInfo: { name: 'client-a', version: '1.0' } } as unknown as ParsedMcpRequestContext;
+  service.listen({ notifications: { toolsListChanged: true } }, clientA, 11);
+  service.cancel(11, 'client-b@1.0');
+  assert.equal(service.publish({ kind: 'toolsListChanged' }), 1, '非归属方关不掉订阅');
+  service.cancel(11, 'client-a@1.0');
+  assert.equal(service.publish({ kind: 'toolsListChanged' }), 0, '归属一致才关闭');
 });
 
 test('closeAll：关闭全部订阅并返回数量', () => {
@@ -224,7 +239,7 @@ test('通道：传输不支持按请求分流时回落共享通道', () => {
   assert.equal(notification.method, McpProtocol.NOTIFICATION_TOOLS_LIST_CHANGED);
   assert.equal(notification.params._meta[McpProtocol.META_SUBSCRIPTION_ID], 5);
 
-  service.cancel(5);
+  service.cancel(5, '');
   assert.equal(transport.sent.length, 3);
 });
 

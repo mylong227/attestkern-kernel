@@ -8,6 +8,7 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { FileReadLimit } from '../../../util/fileReadLimit.ts';
+import { TextBom } from '../../../util/textBom.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { TextDiffSummary } from '../../../util/textDiffSummary.ts';
 import { TextThreeWayMerge } from '../../../util/textThreeWayMerge.ts';
@@ -108,6 +109,8 @@ export class ApplyPatchTool {
         error: `patch 缺少目标文件（请提供 path 参数或 +++ 头）`,
       };
     }
+    // 单文件补丁的 `path` 覆盖：交给应用器结构化替换目标（不再按行前缀改 `+++` 头）。
+    const override = parsed.files.length === 1 ? targets[0] : undefined;
     const root = ToolWorkspaceRoot.of(this.workspaceRoot, context);
     // 2026-12-12 CR4/CR5：同一**落盘身份**出现多个 `+++` 段时必须拒绝。`applyMany` 对每段都从
     // **同一份**原文试算，段间不累积；随后逐条 `lease.write` 让后段覆盖前段——前半份改动静默
@@ -167,6 +170,7 @@ export class ApplyPatchTool {
             ledger,
             context.sessionId,
             root,
+            override,
           ),
         { ...(context.signal !== undefined ? { signal: context.signal } : {}) },
       );
@@ -187,6 +191,7 @@ export class ApplyPatchTool {
    * @param ledger 账本。
    * @param owner 会话 id。
    * @param root 工作区根。
+   * @param override 单文件补丁的目标覆盖（`path` 参数）；多文件时为 undefined。
    * @returns 工具结果。
    */
   private async applyWithin(
@@ -199,6 +204,7 @@ export class ApplyPatchTool {
     ledger: FileContentLedger,
     owner: string,
     root: string,
+    override: string | undefined,
   ): Promise<ToolResult> {
     const currents = new Map<string, string>();
     for (const target of targets) {
@@ -214,6 +220,7 @@ export class ApplyPatchTool {
       ledger,
       owner,
       root,
+      override,
     );
     if (threeWay !== undefined) {
       if (!threeWay.ok) return { callId: call.id, ok: false, error: threeWay.error };
@@ -230,7 +237,7 @@ export class ApplyPatchTool {
         merged || threeWay.merged,
       );
     }
-    const result = this.applier.applyMany(currents, this.rewriteHeaders(patch, targets));
+    const result = this.applier.applyMany(currents, patch, override);
     if (!result.ok) {
       if (merged) {
         const changed = targets.filter((target) => currents.get(target) !== originals.get(target));
@@ -276,6 +283,7 @@ export class ApplyPatchTool {
    * @param ledger 账本。
    * @param owner 会话 id。
    * @param root 工作区根。
+   * @param override 单文件补丁的目标覆盖（`path` 参数）；多文件时为 undefined。
    * @returns 合并产出；没有可用基线时 undefined（调用方走「在 current 上重放」的旧路径）。
    */
   private mergeWithBaselines(
@@ -286,6 +294,7 @@ export class ApplyPatchTool {
     ledger: FileContentLedger,
     owner: string,
     root: string,
+    override: string | undefined,
   ):
     | {
         readonly ok: true;
@@ -314,7 +323,7 @@ export class ApplyPatchTool {
       /* v8 ignore next 1 */
       baseMap.set(target, base ?? '');
     }
-    const baseResult = this.applier.applyMany(baseMap, this.rewriteHeaders(patch, targets));
+    const baseResult = this.applier.applyMany(baseMap, patch, override);
     if (!baseResult.ok) {
       for (const [target, base] of baselines) {
         if (currents.get(target) === base) continue;
@@ -375,24 +384,6 @@ export class ApplyPatchTool {
     }
     const targets = files.map((file) => file.targetFile).filter((target) => target !== '');
     return targets.length > 0 ? targets : undefined;
-  }
-
-  /**
-   * 把单文件补丁头里的目标改写成显式 `path`（使 `path` 覆盖语义对应用器生效）。
-   *
-   * @param patch 原始补丁文本。
-   * @param targets 生效的目标清单。
-   * @returns 原补丁（无需改写或无法安全改写时）或已改写头的补丁。
-   */
-  private rewriteHeaders(patch: string, targets: readonly string[]): string {
-    const only = targets[0];
-    if (targets.length !== 1 || only === undefined) {
-      return patch;
-    }
-    return patch
-      .split('\n')
-      .map((line) => (line.startsWith('+++ ') ? `+++ b/${only}` : line))
-      .join('\n');
   }
 
   /**
@@ -609,7 +600,7 @@ export class ApplyPatchTool {
   ): Promise<{ readonly content: string; readonly existed: boolean }> {
     try {
       await FileReadLimit.assertWithin(file);
-      return { content: await readFile(file, 'utf8'), existed: true };
+      return { content: TextBom.strip(await readFile(file, 'utf8')), existed: true };
     } catch (error) {
       if (ApplyPatchTool.isMissing(error)) {
         return { content: '', existed: false };

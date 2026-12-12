@@ -54,11 +54,12 @@ class RunnerStub {
   }
 }
 
-class JobsStub implements Pick<BackgroundJobRegistry, 'start'> {
+class JobsStub implements Pick<BackgroundJobRegistry, 'start' | 'attachRelease'> {
   public readonly job: BackgroundJob = {
     id: 'bg-anchor',
     pid: 4242,
     command: 'npm install',
+    sessionId: 'sess-anchor',
     logFile: '/tmp/bg-anchor.log',
     startedAt: 0,
     status: 'running',
@@ -67,6 +68,10 @@ class JobsStub implements Pick<BackgroundJobRegistry, 'start'> {
 
   public start(): BackgroundJob {
     return this.job;
+  }
+
+  public attachRelease(): void {
+    // 本用例只关心读缓存失效锚点；释放回调由注册表用例覆盖。
   }
 }
 

@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { basename, isAbsolute, resolve, sep } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { basename, relative, resolve } from 'node:path';
 import { COMPACTION_MARKER } from '../../contracts/ports/context/compactionMarker.ts';
 import { RETRIEVAL_SUPPLY_MARKER } from '../../contracts/ports/context/retrievalContextPort.ts';
 import type {
@@ -11,6 +11,7 @@ ModelToolCallRef,
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
+import { WorkspaceGuard } from '../util/workspaceGuard.ts';
 import { AttachmentContentAddress } from './attachmentContentAddress.ts';
 import type { ProjectionCache } from "./contextAssembler/projectionCache.ts";
 import { ContextImageBudget } from './contextImageBudget.ts';
@@ -67,16 +68,23 @@ export class ContextAssembler {
   /** 增量投影缓存：事件前缀未变时复用上一轮投影（2026-10-21）。 */
   private projectionCache: ProjectionCache | undefined;
 
+  /** 附件水合的真实路径守卫（以 `attachmentRoot` 为上界；无根时不水合）。 */
+  private readonly attachmentGuard: WorkspaceGuard | undefined;
+
   public constructor(
     private readonly fragments: readonly string[] = [],
     /**
      * 外置附件根目录（`StoragePort.location`，即 sessions 目录）。
-     * `FileAttachment.path` 为相对路径时，按它拼绝对路径水合；缺省时只认绝对路径。
+     * `FileAttachment.path` 为相对路径时，按它拼绝对路径水合；缺省时**不水合任何附件**
+     * （没有上界就没有遏制，绝对路径同样不能凭空信任）。
      */
     private readonly attachmentRoot?: string,
     /** 模型上下文窗口（可选）：图片附件张数预算按窗口 25% 自适应（2026-10-21）。 */
     private readonly windowTokens?: number,
-  ) {}
+  ) {
+    this.attachmentGuard =
+      attachmentRoot === undefined ? undefined : new WorkspaceGuard(attachmentRoot);
+  }
 
   /**
    * 组装消息（固定碎片在前，事件投影在后）。
@@ -436,7 +444,9 @@ export class ContextAssembler {
    * 落盘时大附件被 `SessionAttachmentSpiller` 移出 JSONL；回放/续跑时模型仍需要字节，
    * 故在**投影**这一步按路径读回。路径口径：
    *  - 相对路径（`attachments/<sha>.<ext>`）⇒ 用 `StoragePort.location` 拼绝对；
-   *  - 绝对路径（旧存档）⇒ 原样使用。
+   *  - 绝对路径（旧存档）⇒ **同样**必须落在 `attachmentRoot` 内（2026-12-12 CR5 P1：
+   *    旧实现原样信任绝对路径，事件载荷可把 `~/.ssh/id_rsa`、`.env` 读进模型上下文）；
+   *  - 无 `attachmentRoot` ⇒ 不水合（没有上界就没有遏制）。
    * 读失败（文件被清理/移走/跨机器）时保持原样——模型至少还能看到附件信封
    * （文件名 + MIME），不会因此让整条历史组装失败。
    *
@@ -445,32 +455,43 @@ export class ContextAssembler {
    * 不符时 warn + 返回 undefined（调用方省略该附件，fail-closed）；旧存档里的非内容
    * 地址文件名无从校验，保持原样返回（兼容）。
    *
+   * 2026-12-12 CR5 P1：8 MiB 上限改为**读前 stat 判定**（旧实现先整份读入再判，上限形同虚设、
+   * 可被大文件 OOM）；读后再判一次，兜住「stat 与实际读之间被换大」的竞态。
+   *
    * @param file 附件（可能含 path 无 data）。
-   * @returns 水合后的附件；无需水合时原样返回；摘要不符时 undefined。
+   * @returns 水合后的附件；无需水合时原样返回；越界/摘要不符时 undefined。
    */
   private hydrateAttachment(file: FileAttachment): FileAttachment | undefined {
     if (file.data !== undefined || file.path === undefined) {
       return file;
     }
-    const absolute = isAbsolute(file.path)
-      ? file.path
-      : this.attachmentRoot === undefined
-        ? undefined
-        : resolve(this.attachmentRoot, file.path);
-    if (absolute === undefined) {
+    const root = this.attachmentRoot;
+    const guard = this.attachmentGuard;
+    if (root === undefined || guard === undefined) {
       return file;
     }
-    // 2026-11-12 审计 P2（M52）：遏制断言——事件载荷里的 path 是不可信输入，`..` 段
-    // 会把任意文件读进模型上下文（摘要校验只覆盖内容寻址命名，旧档名不设防）。
-    if (
-      this.attachmentRoot !== undefined &&
-      !isAbsolute(file.path) &&
-      !(absolute === this.attachmentRoot || absolute.startsWith(this.attachmentRoot + sep))
-    ) {
-      log.warn('context.attachment.escaped', { path: file.path });
+    const absolute = resolve(root, file.path);
+    // 真实路径遏制：相对路径的 `..` 与绝对路径一律以 attachmentRoot 为上界，
+    // junction/symlink 重定向同样拒绝（事件载荷是不可信输入）。
+    try {
+      guard.resolveSafe(relative(root, absolute));
+    } catch (error) {
+      log.warn('context.attachment.escaped', { path: file.path, reason: String(error) });
       return undefined;
     }
     try {
+      const info = statSync(absolute);
+      if (!info.isFile()) {
+        return file;
+      }
+      if (info.size > ContextAssembler.MAX_HYDRATE_BYTES) {
+        log.warn('context.attachment.too_large', {
+          path: file.path,
+          bytes: info.size,
+          maxBytes: ContextAssembler.MAX_HYDRATE_BYTES,
+        });
+        return file;
+      }
       const bytes = readFileSync(absolute);
       if (bytes.byteLength > ContextAssembler.MAX_HYDRATE_BYTES) {
         return file;

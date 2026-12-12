@@ -94,113 +94,50 @@ export class PatchApplier {
    *
    * @param originals 目标路径 → 原内容 的映射（调用方负责读盘与路径校验）。
    * @param patch unified diff 补丁文本。
+   * @param overrideTarget 单文件补丁时的目标覆盖（`apply_patch` 的 `path` 参数）。
+   *   覆盖必须在这一层做**结构化**替换，而不是在调用方按行前缀改写 `+++` 头——
+   *   那样会把 hunk 里的新增行 `++ x`（补丁里正是 `+++ x`）一起改掉。
    * @returns 全部成功时给出每个目标的新内容；任一段失败则整体失败（调用方据此保证不落盘）。
    */
-  public applyMany(originals: ReadonlyMap<string, string>, patch: string): MultiApplyResult {
+  public applyMany(
+    originals: ReadonlyMap<string, string>,
+    patch: string,
+    overrideTarget?: string,
+  ): MultiApplyResult {
     const parsed = this.parseFiles(patch);
     if (!parsed.ok) {
       return { ok: false, error: parsed.error };
     }
+    const override = overrideTarget !== undefined && parsed.files.length === 1 ? overrideTarget : undefined;
     const outputs: { targetFile: string; content: string }[] = [];
     for (const file of parsed.files) {
-      const applied = this.applyHunks(originals.get(file.targetFile) ?? '', file.hunks);
+      const targetFile = override ?? file.targetFile;
+      const applied = this.applyHunks(originals.get(targetFile) ?? '', file.hunks);
       if (!applied.ok) {
         // applyHunks 的失败结果恒带 error；`??` 只为类型收口。
         /* v8 ignore next 1 */
-        return { ok: false, error: `${file.targetFile}: ${applied.error ?? `应用失败`}` };
+        return { ok: false, error: `${targetFile}: ${applied.error ?? `应用失败`}` };
       }
-      outputs.push({ targetFile: file.targetFile, content: applied.content });
+      outputs.push({ targetFile, content: applied.content });
     }
     return { ok: true, outputs };
   }
 
   /**
-   * 把补丁文本切成文件段（每个 `+++` 头开一段，hunk 归属其所在的段）。
+   * 把补丁文本切成文件段（委托 `UnifiedDiffTargets` 的 hunk 计数状态机）。
+   *
+   * 2026-12-12 CR4：旧实现按行前缀扫 `+++ `，hunk 里内容行 `++ x`（补丁里就是 `+++ x`）
+   * 会被当成新文件头 ⇒ 静默写错目标。现在解析口径与审批/展示侧**同一实现**：
+   * 只有 hunk 声明的行数用尽、且 `---`/`+++` 成对出现时才开新文件段。
    *
    * @param patch 补丁文本。
    * @returns 文件段列表（保持补丁内顺序）。
    */
   private splitFilePatches(patch: string): FilePatch[] {
-    const files: FilePatch[] = [];
-    let hunks: Hunk[] | undefined;
-    let current: Hunk | undefined;
-    const lines = patch.split('\n');
-    for (let index = 0; index < lines.length; index += 1) {
-      // 归一补丁自身的行尾：CRLF 补丁按 '\n' 切开后每行尾部留着 '\r'，会让 `+++` 头解析出
-      // 带 '\r' 的目标路径（`x\r`）、并污染 hunk 行。行尾由目标文件决定（见 ApplyContext）。
-      // 循环上界即 lines.length，下标必在界内；?? 只为类型收口。
-      /* v8 ignore next 1 */
-      const line = (lines[index] ?? '').replace(/\r$/, '');
-      // 末尾空串只是补丁文本的终止换行（git diff / 模型输出的默认形态），不是“空上下文行”。
-      // 旧实现把它当上下文（见下方 2026-10-03 的空行容忍）⇒ oldSide 凭空多一行，
-      // 于是 `@@` 落在文件中间的补丁（文件末尾不在 hunk 内）**必然**报“上下文不匹配”；
-      // 只有 hunk 恰好覆盖到文件尾（末尾那个空元素正好对上）才能成功。
-      // 2026-11-11 审计 P1 修：终止换行不代表任何行。
-      if (index === lines.length - 1 && line === '') {
-        break;
-      }
-      if (line.startsWith('+++ ')) {
-        hunks = [];
-        files.push({ targetFile: PatchApplier.targetFileOf(line), hunks });
-        current = undefined;
-        continue;
-      }
-      // 文件段边界：`--- ` 紧跟 `+++ ` 时，它是**下一段**的旧文件头，必须结束上一段的 hunk。
-      // 原实现只认 `+++ `，于是该行落进上一段 hunk，又被 `-` 开头的判据当成删除行
-      // ⇒ 旧侧上下文凭空多一行 ⇒ 多文件补丁的第一段必然「上下文不匹配」而整体失败。
-      // 越界时空缺省为空串；?? 只为类型收口。
-      /* v8 ignore next 1 */
-      if (line.startsWith('--- ') && (lines[index + 1] ?? '').startsWith('+++ ')) {
-        current = undefined;
-        continue;
-      }
-      if (hunks === undefined) {
-        continue;
-      }
-      if (line.startsWith('@@ ')) {
-        const header = PatchApplier.parseHeader(line);
-        if (header === undefined) {
-          continue;
-        }
-        current = { oldStart: header.oldStart, oldCount: header.oldCount, lines: [] };
-        hunks.push(current);
-        continue;
-      }
-      if (current !== undefined) {
-        // hunk 体内的空行按「空上下文行」处理（2026-10-03 修，审计 T3）：git 生成的 diff
-        // 空上下文行是单个空格，但模型手写/传输层剥行尾空格的 diff 里就是空串——旧实现
-        // 直接丢弃 ⇒ oldSideOf 少一行，对含真实空行的文件必然匹配不上，整份补丁被拒
-        //（多文件补丁时连无辜文件一起失败）。GNU patch 对此是容忍的。
-        current.lines.push(line === '' ? ' ' : line);
-      }
-    }
-    return files;
-  }
-
-  /**
-   * 提取 `+++` 行中的目标文件路径。
-   *
-   * @param line `+++ b/path` 形式的行。
-   * @returns 剥掉 `a/` `b/` 前缀与时间戳后的路径；`/dev/null` 返回空串。
-   */
-  private static targetFileOf(line: string): string {
-    // 解析口径与审批/沙箱侧**同一实现**（UnifiedDiffTargets）：两份手写会让
-    // 「审批看到的目标」与「实际写盘的目标」漂移。见该类注释。
-    return UnifiedDiffTargets.pathOfHeader(line);
-  }
-
-  /**
-   * 解析 hunk 头。
-   *
-   * @param line `@@ -oldStart[,oldCount] +newStart[,newCount] @@` 格式的头行。
-   * @returns 旧文件起始行与行数；格式非法为 undefined。
-   */
-  private static parseHeader(line: string): { oldStart: number; oldCount: number } | undefined {
-    const match = line.match(/^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@/);
-    if (match === null) {
-      return undefined;
-    }
-    return { oldStart: Number(match[1]), oldCount: Number(match[2] ?? 1) };
+    return UnifiedDiffTargets.filesOf(patch).map((file) => ({
+      targetFile: file.targetFile,
+      hunks: file.hunks,
+    }));
   }
 
   /**

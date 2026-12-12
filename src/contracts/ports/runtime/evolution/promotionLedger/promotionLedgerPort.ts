@@ -28,11 +28,17 @@ export interface PromotionLedgerPort {
   /**
    * 还原到指定快照：定位 `seq` 处（或其之前最近）的 snapshot 条目，产出还原计划，
    * 并把本次回滚本身作为 `rollback` 条目入链（治理事件不隐身）。
+   *
+   * **顺序契约（账实一致）**：实现必须**先**执行 `apply(plan)`（真正还原技能表），
+   * **成功之后**才把 `rollback` 条目入链；`apply` 抛错时**不得**留下回滚条目——
+   * 否则台账记了一次没发生的还原，`verify()` 依然绿，治理台会把假史实展示给运维。
    * @param seq 回滚目标快照的 seq
+   * @param apply 可选的还原执行口（由组合根注入；缺省 = 只产出计划，入链顺序由调用方负责）
    * @returns 还原计划（目标技能表全量深副本）
-   * @throws 定位不到快照（seq 非法 / 链中无 snapshot）时抛错（fail-closed，绝不静默空还原）
+   * @throws 定位不到快照（seq 非法 / 链中无 snapshot）时抛错（fail-closed，绝不静默空还原）；
+   *   `apply` 抛错时原样上抛且**不入链**
    */
-  rollback(seq: number): SkillRestorePlan;
+  rollback(seq: number, apply?: (plan: SkillRestorePlan) => void): SkillRestorePlan;
   /**
    * 链完整性校验（重算全链哈希比对）。
    * @returns 完整性报告

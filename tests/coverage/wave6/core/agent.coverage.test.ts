@@ -156,6 +156,16 @@ test('Agent：fork / eventsOf / replay 三个公开读入口', async () => {
     const forked = await agent.fork(source.sessionId, '分叉任务');
     assert.notEqual(forked.sessionId, source.sessionId);
     assert.equal(forked.persisted, true);
+    // R4/p12-4：fork 必须把历史事件重标为目标会话——否则回滚日志的
+    // 「不得含其他会话事件」校验会让 fork 会话中断后的恢复永久不可能。
+    assert.ok(
+      forked.events.every((event) => event.sessionId === forked.sessionId),
+      'fork 存档内不得残留源会话 sessionId',
+    );
+    assert.ok(
+      forked.events.length > 0 && forked.events.some((event) => event.sessionId !== source.sessionId),
+      '历史条目必须被改标（不是恰好没历史）',
+    );
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

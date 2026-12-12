@@ -4,7 +4,8 @@
  * 只监听 `127.0.0.1` 随机端口；打印授权 URL 由调用方决定（CLI 打印/打开浏览器），
  * 回调校验 state、换令牌、写 `McpAuthTokenStore`。不自动打开浏览器（无隐藏副作用）。
  */
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
 import { ENV, KernelEnv, SafePort } from '../../kernel/protocolsSupport.ts';
 import type { McpAuthFlowOptions } from "./mcpAuthFlow/mcpAuthFlowOptions.ts";
 import { McpAuthTokenStore, type McpStoredToken } from './mcpAuthTokenStore.ts';
@@ -18,6 +19,9 @@ export type { McpAuthFlowOptions } from "./mcpAuthFlow/mcpAuthFlowOptions.ts";
  * 授权码 + PKCE 回环流程。
  */
 export class McpAuthFlow {
+  /** 回调路径（`redirectUri` 的 path；其它任何请求都不属于本流程）。 */
+  private static readonly CALLBACK_PATH = '/callback';
+
   /**
    * 跑完一次授权，返回并持久化令牌。
    * @param options 端点/客户端/资源/回调。
@@ -105,6 +109,13 @@ export class McpAuthFlow {
 
   /**
    * 等回调并校验 state。
+   *
+   * 2026-12-12 CR5/p25-6：回环端口对**同机任意进程**（以及能向 127.0.0.1 发简单跨源 GET 的
+   * 页面）可达，而旧实现把任何请求都当授权响应，且 error 分支排在 state 校验之前：
+   * 一条 `?error=<任意文本>` 的 GET 就能中止登录，并把攻击者文本写进 CLI/日志（错误归因错误）。
+   * 现在：① 只受理 `/callback`（其它路径 404，不参与流程）；② **先**做 state 常量时间比对，
+   * 不匹配即回 400 并**继续等待**（不结束登录、不写错误）；③ 通过 state 校验后才分派
+   * error/授权分支。
    * @param server http server。
    * @param expectedState 期望 state。
    * @param timeoutMs 超时。
@@ -116,38 +127,69 @@ export class McpAuthFlow {
     timeoutMs: number,
   ): Promise<OAuthCallback> {
     return await new Promise<OAuthCallback>((resolve, reject) => {
+      let settled = false;
       const timer = setTimeout(() => {
-        reject(new Error(`MCP auth 等待回调超时（${String(timeoutMs)}ms）`));
+        finish(() => reject(new Error(`MCP auth 等待回调超时（${String(timeoutMs)}ms）`)));
       }, timeoutMs);
       timer.unref?.();
-      server.on('request', (request, response) => {
-        const callback = McpOAuthPkce.parseCallback(`http://127.0.0.1${request.url ?? '/'}`);
+      /** 只结算一次；此后到达的请求一律 404（端口在 close 前不再参与流程）。 */
+      const finish = (settle: () => void): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        settle();
+      };
+      const onRequest = (request: IncomingMessage, response: ServerResponse): void => {
         response.setHeader('content-type', 'text/html; charset=utf-8');
-        if (callback.error !== undefined) {
-          response.end(`<h1>授权失败</h1><p>可以关闭此页。</p>`);
-          clearTimeout(timer);
-          reject(new Error(`MCP auth 授权失败: ${String(callback.error)}`));
+        const url = request.url ?? '/';
+        if (settled || (url.split('?')[0] ?? '/') !== McpAuthFlow.CALLBACK_PATH) {
+          response.statusCode = 404;
+          response.end(`<h1>404</h1>`);
           return;
         }
-        if (callback.state !== expectedState) {
+        let callback: OAuthCallback;
+        try {
+          callback = McpOAuthPkce.parseCallback(`http://127.0.0.1${url}`);
+        } catch {
+          response.statusCode = 400;
+          response.end(`<h1>回调无法解析</h1>`);
+          return;
+        }
+        // **先**校验 state：它是防 CSRF 的唯一凭据，失败路径也不得跳过。
+        if (!McpAuthFlow.stateMatches(callback.state, expectedState)) {
           response.statusCode = 400;
           response.end(`<h1>state 不匹配</h1>`);
-          clearTimeout(timer);
-          reject(new Error(`MCP auth state 不匹配（拒绝回调）`));
+          return;
+        }
+        if (callback.error !== undefined) {
+          response.end(`<h1>授权失败</h1><p>可以关闭此页。</p>`);
+          finish(() => reject(new Error(`MCP auth 授权失败: ${String(callback.error)}`)));
           return;
         }
         if (callback.code === undefined || callback.code === '') {
           response.statusCode = 400;
           response.end(`<h1>缺少 code</h1>`);
-          clearTimeout(timer);
-          reject(new Error(`MCP auth 回调缺少 code`));
+          finish(() => reject(new Error(`MCP auth 回调缺少 code`)));
           return;
         }
         response.end(`<h1>授权成功</h1><p>可以关闭此页。</p>`);
-        clearTimeout(timer);
-        resolve(callback);
-      });
+        finish(() => resolve(callback));
+      };
+      server.on('request', onRequest);
     });
+  }
+
+  /**
+   * 常量时间比较 state（长度不同直接失败）。
+   * @param provided 回调里带回来的 state（可能缺失）。
+   * @param expected 本次流程生成的 state。
+   * @returns 一致时为 true。
+   */
+  private static stateMatches(provided: string | undefined, expected: string): boolean {
+    if (provided === undefined) return false;
+    const actual = Buffer.from(provided, 'utf8');
+    const want = Buffer.from(expected, 'utf8');
+    return actual.length === want.length && timingSafeEqual(actual, want);
   }
 
   /**

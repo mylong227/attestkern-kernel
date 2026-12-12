@@ -63,7 +63,7 @@ describe('真实 MRTR 挂起与磁盘恢复', () => {
       await gateway.connectAll();
       const name = gateway.bridgedTools()[0]!;
       const model = { name: 'mrtr-model', generate: async () => ++generations === 1 ? { toolCalls: [{ id: 'mrtr-live-call', name, arguments: { value: 'original' } }] } : { text: 'done' } };
-      const kernel = await KernelEnv.withSnapshot({ [ENV.home]: join(root, 'home') }, () => AttestKernel.create({ workspaceRoot: root, config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] }, storage: new JsonlStorage(join(root, 'sessions')), model, approvals: { name: 'allow', decide: async () => 'allow' }, sandbox: new PassthroughSandbox(), workbench: false, maxSteps: 3 }));
+      const kernel = await KernelEnv.withSnapshot({ [ENV.home]: join(root, 'home') }, () => AttestKernel.create({ workspaceRoot: root, riskAcknowledgement: 'unsafe-adapter-combination', config: { extraTools: [{ definition: registry.list()[0]!, handler: (call, context) => registry.execute(call, context) }] }, storage: new JsonlStorage(join(root, 'sessions')), model, approvals: { name: 'allow', permitsEverything: true, decide: async () => 'allow' }, sandbox: new PassthroughSandbox(), workbench: false, maxSteps: 3 }));
       return { kernel, gateway, transport };
     };
     const first = await create();

@@ -42,13 +42,15 @@
  *   该实现已在语义评测里长期使用）；且本类有本地单测覆盖命中/未命中/维度不匹配/不可写降级。
  * @maturityEvidence tests/unit/diskCachedEmbedding.test.ts
  */
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import type { Embedding } from '../../../contracts/ports/model/embedding/embedding.ts';
 import type { EmbeddingPort } from '../../../contracts/ports/model/embedding/embeddingPort.ts';
 import type { EmbedOptions } from '../../../contracts/ports/model/embedding/embedOptions.ts';
 import type { EmbeddingPreloadOutcome } from '../../../contracts/ports/model/embedding/embeddingPreloadOutcome.ts';
+import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
 import type { DiskCachedEmbeddingOptions } from "./diskCachedEmbeddingAdapter/diskCachedEmbeddingOptions.ts";
@@ -57,12 +59,29 @@ export type { DiskCachedEmbeddingStats } from "./diskCachedEmbeddingAdapter/disk
 
 import type { DiskCachedEmbeddingStats } from "./diskCachedEmbeddingAdapter/diskCachedEmbeddingStats.ts";
 
+import { Shape } from '../../util/shapeGuard/shape.ts';
+
 /**
  * 磁盘缓存嵌入适配器：包装任意 {@link EmbeddingPort}，按文本粒度持久化向量。
  */
 export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
   /** 内存镜像字节预算缺省值（256 MiB，与 `CorpusIndexCache.maxBytes` 同口径）。 */
   public static readonly DEFAULT_MAX_MEMORY_BYTES = 256 * 1024 * 1024;
+
+  /** 缓存格式标记（`<prefix>.f32` 首行）：无标记的旧文件按「无摘要」格式只做行数校验。 */
+  private static readonly CACHE_MAGIC = 'AKEMB1';
+
+  /** 当前缓存格式版本。 */
+  private static readonly CACHE_VERSION = 1;
+
+  /** 摘要头形状（声明式：结构不符即整体拒用该缓存）。 */
+  private static readonly headerShape = Shape.objectOf({
+    version: Shape.literal(1),
+    dim: Shape.isNonNegativeInt,
+    count: Shape.isNonNegativeInt,
+    keysSha256: Shape.matching(/^[0-9a-f]{64}$/u),
+    payloadBytes: Shape.isNonNegativeInt,
+  });
 
   /** 输出向量维度（透传内层，用于缓存文件的行布局与维度校验）。 */
   public readonly dim: number;
@@ -131,10 +150,14 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
   }
 
   /**
-   * 从磁盘加载既有缓存；文件不存在或不可读即空起步（不抛错）。
+   * 从磁盘加载既有缓存；文件不存在或**格式/一致性校验失败**即空起步（不抛错）。
    *
-   * 维度不匹配的处理：`<prefix>.f32` 若与当前 `dim` 不符（换模型 / 缓存被截断），
-   * 只采用**能整除**的前缀行数，多余尾部丢弃——既不崩，也不产生错位的向量。
+   * 2026-12-12 CR5 P2（R5-p23-6）：旧实现先写 keys 再写 f32（两次非原子写），撕裂/并发会留下
+   * 「keys 与向量行序不一致」的缓存；读取侧只取 `min(rows)` 前若干行 ⇒ 静默把 A 文本的向量
+   * 当成 B 文本的向量（比冷启动更贵：不报错的错答案）。现在：
+   *  - 写入是「唯一临时文件 + rename」（keys 用共享写入器、f32 带摘要头单文件原子写）；
+   *  - 读取校验**行数 + keys 摘要 + 字节数**，任一不符**整体拒用**（fail-closed 冷启动）。
+   * 无摘要头的旧格式只接受「行数严格相等」的文件，否则同样拒用。
    * @returns 无返回值。
    */
   private load(): void {
@@ -145,23 +168,23 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
       if (!existsSync(keysPath) || !existsSync(vectorsPath)) {
         return;
       }
-      const loaded = readFileSync(keysPath, 'utf8')
-        .split('\n')
-        .filter((line) => line !== '');
-      loaded.forEach((key, i) => this.index.set(key, i));
-      const raw = readFileSync(vectorsPath);
-      const rows = Math.floor(raw.byteLength / (this.dim * 4));
-      const usable = Math.min(loaded.length, rows);
-      this.data = new Float32Array(usable * this.dim);
-      for (let i = 0; i < usable * this.dim; i++) {
-        this.data[i] = raw.readFloatLE(i * 4);
+      const keysText = readFileSync(keysPath, 'utf8');
+      const loaded = keysText.split('\n').filter((line) => line !== '');
+      const decoded = DiskCachedEmbeddingAdapter.decodeVectors(
+        keysText,
+        loaded,
+        readFileSync(vectorsPath),
+        this.dim,
+      );
+      this.data = new Float32Array(decoded.count * this.dim);
+      for (let i = 0; i < decoded.count * this.dim; i++) {
+        this.data[i] = decoded.payload.readFloatLE(i * 4);
       }
-      // 截断的行要从键表里去掉：键在而向量不在 ⇒ 该键会被判为命中却读出半行垃圾。
       this.keys.length = 0;
       this.index.clear();
-      for (let i = 0; i < usable; i++) {
+      for (let i = 0; i < decoded.count; i++) {
         const key = loaded[i];
-        // `usable = min(loaded.length, rows)`，故下标必命中；`continue` 只为类型收口。
+        // `decoded.count` 已校验等于 `loaded.length`，下标必命中；`continue` 只为类型收口。
         /* v8 ignore next 3 */
         if (key === undefined) {
           continue;
@@ -169,13 +192,82 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
         this.index.set(key, i);
         this.keys.push(key);
       }
-      this.count = usable;
+      this.count = decoded.count;
     } catch (error) {
-      log.warn(`diskCachedEmbedding.loadFailed（缓存不可读，按空缓存起步）`, {
+      // fail-closed：错位复用向量比冷启动代价更高（静默错答案）；丢弃整份缓存。
+      log.warn('diskCachedEmbedding.cacheRejected（行数/摘要不符或不可读，按空缓存起步）', {
         keysPath,
         error: ErrorMessage.of(error),
       });
+      this.resetCache();
     }
+  }
+
+  /** 清空内存镜像（缓存被拒用或加载失败时回到空缓存）。
+   * @returns 无返回值。
+   */
+  private resetCache(): void {
+    this.keys.length = 0;
+    this.index.clear();
+    this.data = new Float32Array(0);
+    this.count = 0;
+  }
+
+  /**
+   * 校验并解出向量载荷（行数 + keys 摘要 + 字节数）。
+   * @param keysText keys 文件原文（摘要口径与写入一致）。
+   * @param keys 解析出的键（按行序）。
+   * @param raw vectors 文件原始字节。
+   * @param dim 当前向量维度。
+   * @returns 载荷缓冲与可用行数。
+   * @throws Error 任一校验不符（调用方按 fail-closed 拒用整份缓存）。
+   */
+  private static decodeVectors(
+    keysText: string,
+    keys: readonly string[],
+    raw: Buffer,
+    dim: number,
+  ): { readonly payload: Buffer; readonly count: number } {
+    const rowBytes = dim * 4;
+    const magic = Buffer.from(`${DiskCachedEmbeddingAdapter.CACHE_MAGIC}\n`, 'utf8');
+    if (raw.byteLength >= magic.length && raw.subarray(0, magic.length).equals(magic)) {
+      const headerEnd = raw.indexOf(0x0a, magic.length);
+      if (headerEnd < 0) {
+        throw new AttestError(ErrorCode.STORAGE_CORRUPT, '向量缓存头缺少终止符');
+      }
+      const parsed: unknown = JSON.parse(raw.subarray(magic.length, headerEnd).toString('utf8'));
+      if (!DiskCachedEmbeddingAdapter.headerShape(parsed)) {
+        throw new AttestError(ErrorCode.STORAGE_CORRUPT, '向量缓存头形状非法');
+      }
+      const payload = raw.subarray(headerEnd + 1);
+      const digest = createHash('sha256').update(keysText, 'utf8').digest('hex');
+      if (parsed.version !== DiskCachedEmbeddingAdapter.CACHE_VERSION || parsed.dim !== dim) {
+        throw new AttestError(ErrorCode.STORAGE_CORRUPT,
+          `向量缓存头不匹配（version=${String(parsed.version)}, dim=${String(parsed.dim)}，期望 dim=${String(dim)}）`,
+        );
+      }
+      if (keys.length !== parsed.count) {
+        throw new AttestError(ErrorCode.STORAGE_CORRUPT, `向量缓存 keys/rows 不一致（keys=${String(keys.length)}，header=${String(parsed.count)}）`);
+      }
+      if (payload.byteLength !== parsed.payloadBytes || payload.byteLength !== parsed.count * rowBytes) {
+        throw new AttestError(ErrorCode.STORAGE_CORRUPT,
+          `向量缓存载荷大小不匹配（payload=${String(payload.byteLength)}, header=${String(parsed.payloadBytes)}）`,
+        );
+      }
+      if (parsed.keysSha256 !== digest) {
+        throw new AttestError(ErrorCode.STORAGE_CORRUPT, '向量缓存 keys 摘要不符（与向量行序不一致）');
+      }
+      return { payload, count: parsed.count };
+    }
+    // 旧格式（无摘要头）：只能做「行数严格相等」的弱校验；不一致一律拒用（不再截取 min 行）。
+    if (raw.byteLength % rowBytes !== 0) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, `旧版向量缓存字节数 ${String(raw.byteLength)} 不是行宽 ${String(rowBytes)} 的整数倍`);
+    }
+    const rows = raw.byteLength / rowBytes;
+    if (rows !== keys.length) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, `旧版向量缓存 keys/rows 不一致（keys=${String(keys.length)}，rows=${String(rows)}）`);
+    }
+    return { payload: raw, count: rows };
   }
 
   /** 取第 i 个缓存向量（复制为普通数组，避免调用方改到内部缓冲）。
@@ -344,6 +436,10 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
   /**
    * 把内存缓存落盘（幂等；无缓存路径或非脏时为空操作）。
    *
+   * 2026-12-12 CR5 P2（R5-p23-6）：两个文件各自**原子**写（唯一临时文件 + rename），
+   * `f32` 里带「行数 + keys 摘要 + 字节数」头，把 keys 与向量行序绑成一份可校验的产物；
+   * 两次 rename 之间崩溃时，下一次读取因摘要/行数不符**整体拒用**（冷启动），绝不静默错位。
+   *
    * **失败不抛**：缓存是加速层，磁盘满 / 权限不足绝不能让嵌入调用失败或拖垮主流程。
    * @returns 是否真的写入（false = 无路径 / 无脏条目 / 写入失败）。
    */
@@ -355,10 +451,27 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
     }
     try {
       mkdirSync(dirname(keysPath), { recursive: true });
-      // 逐行 join：keys 为空时写空串（与「末尾多一个换行」的旧写法同义，省掉空/非空三元）。
-      writeFileSync(keysPath, this.keys.map((key) => `${key}\n`).join(''));
-      const view = Buffer.from(this.data.buffer, this.data.byteOffset, this.count * this.dim * 4);
-      writeFileSync(vectorsPath, view);
+      const keysText = this.keys.map((key) => `${key}\n`).join('');
+      const payload = Buffer.from(
+        this.data.buffer,
+        this.data.byteOffset,
+        this.count * this.dim * 4,
+      );
+      const header = JSON.stringify({
+        version: DiskCachedEmbeddingAdapter.CACHE_VERSION,
+        dim: this.dim,
+        count: this.count,
+        keysSha256: createHash('sha256').update(keysText, 'utf8').digest('hex'),
+        payloadBytes: payload.byteLength,
+      });
+      const vectors = Buffer.concat([
+        Buffer.from(`${DiskCachedEmbeddingAdapter.CACHE_MAGIC}\n${header}\n`, 'utf8'),
+        payload,
+      ]);
+      // 顺序：先 keys（共享写入器）、后带摘要头的 vectors（本地原子字节写）。
+      // 任一步失败都让磁盘态不一致 ⇒ 读取侧整体拒用，不存在「读到错位缓存」的窗口。
+      AtomicFileWriter.writeSync(keysPath, keysText, { mode: 0o600 });
+      DiskCachedEmbeddingAdapter.writeBytesAtomically(vectorsPath, vectors);
       this.pending = 0;
       return true;
     } catch (error) {
@@ -368,6 +481,51 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
       });
       // 不清零 pending：下次仍会尝试，避免一次瞬时失败让本进程此后永不落盘。
       return false;
+    }
+  }
+
+  /**
+   * 同步原子写字节（唯一临时文件 + rename；Windows 上占用错误有界退避重试）。
+   *
+   * 为什么不在适配器里复用 `AtomicFileWriter`：它对同步调用方只暴露**文本**写
+   * （`writeSync` 固定 utf8 编码），而向量表是原始 Float32 字节；异步的 `writeBytes`
+   * 无法在同步 `flush()` 里等待。临时名仍与共享写入器同构（同目录 + pid + 随机后缀），
+   * 语义（读者只见旧完整文件或新完整文件）逐条一致。
+   * @param target 目标路径。
+   * @param bytes 完整字节。
+   * @returns 无返回值。
+   */
+  private static writeBytesAtomically(target: string, bytes: Buffer): void {
+    const dir = dirname(target);
+    mkdirSync(dir, { recursive: true });
+    const temp = join(dir, `.${basename(target)}.attestkern-${String(process.pid)}-${randomBytes(6).toString('hex')}.tmp`);
+    let renamed = false;
+    try {
+      writeFileSync(temp, bytes, { mode: 0o600 });
+      let last: unknown;
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        try {
+          renameSync(temp, target);
+          renamed = true;
+          return;
+        } catch (error) {
+          last = error;
+          const code = (error as NodeJS.ErrnoException).code;
+          if (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY' && code !== 'EEXIST') {
+            throw error;
+          }
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(50, 2 ** attempt));
+        }
+      }
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `原子替换向量缓存失败（目标仍被占用）: ${String(last)}`);
+    } finally {
+      if (!renamed) {
+        try {
+          unlinkSync(temp);
+        } catch {
+          // 临时文件可能根本没创建；清理失败不影响原始错误。
+        }
+      }
     }
   }
 

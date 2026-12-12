@@ -10,7 +10,12 @@ export interface AuditContextTaintRecord {
   readonly toolName: string;
   readonly taintLevel: TaintLevel;
   readonly effectClass: ToolEffectClass;
+  /** 数据面承诺根（窗口叶子 + 段数/截断/累计摘要承诺叶子，见 `ContextTaint.merkleRoot`）。 */
   readonly dataPlaneMerkleRoot: string;
+  /** 数据面已摄入段数（含窗口淘汰的；R4/p06-5）。 */
+  readonly dataPlaneChunkCount?: number | undefined;
+  /** 数据面是否发生截断/窗口淘汰（R4/p06-5：覆盖范围如实可读）。 */
+  readonly dataPlaneTruncated?: boolean | undefined;
   readonly systemPromptDigest: string;
   readonly stepUpReceiptHash?: string | undefined;
 }

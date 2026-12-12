@@ -55,7 +55,7 @@ export class TraceSpanBuilder {
    */
   public consume(event: SessionEvent): void {
     const ts = TraceSpanBuilder.msOf(event.timestamp);
-    this.touch(event.sessionId, ts);
+    this.touch(event, ts);
     switch (event.type) {
       case 'tool_call':
         this.consumeToolCall(event, ts);
@@ -236,28 +236,36 @@ export class TraceSpanBuilder {
   }
 
   /**
-   * 更新当前会话统计（会话切换时重置：`session_meta` 是新会话首条事件）。
+   * 更新当前会话统计（**只有会话边界事件才切换**）。
    *
-   * @param sessionId 事件所属会话。
+   * 为什么不能按「任意 sessionId 变化」切换（2026-12-12 CR R4/p10-6）：一次经代理的
+   * HTTP 工具调用时间线是 `tool_call` → egress 审计事件（带别的 sessionId / 合成 id）→
+   * `tool_result`；旧实现把中间那条当会话切换，`openCalls.clear()` 静默丢掉在途调用，
+   * `tool_result` 从此配不上对，工具 span 永久消失（且不计入任何统计）。
+   * 会话边界由 `session_meta`（新会话首条事件）定义；其他事件即便 sessionId 不同
+   * （审计/egress 旁路）也不得清空在途 span。
+   *
+   * @param event 事件。
    * @param ts 事件时间（毫秒）。
    * @returns 无返回值。
    */
-  private touch(sessionId: string, ts: number): void {
-    if (this.stats === null || this.stats.sessionId !== sessionId) {
-      // 会话切换：上一会话的未闭合调用不能与新会话配对，清掉；汇总窗口从新会话首条事件重开。
-      this.openCalls.clear();
-      this.agentManifest = undefined;
-      this.stats = {
-        sessionId,
-        startMs: ts,
-        endMs: ts,
-        toolCalls: 0,
-        modelCalls: 0,
-        tokens: 0,
-      };
+  private touch(event: SessionEvent, ts: number): void {
+    const boundary = event.type === 'session_meta';
+    if (this.stats !== null && (!boundary || this.stats.sessionId === event.sessionId)) {
+      this.stats.endMs = Math.max(this.stats.endMs, ts);
       return;
     }
-    this.stats.endMs = Math.max(this.stats.endMs, ts);
+    // 新会话首条事件：上一会话的未闭合调用不能与新会话配对，清掉；汇总窗口从新会话重开。
+    this.openCalls.clear();
+    this.agentManifest = undefined;
+    this.stats = {
+      sessionId: event.sessionId,
+      startMs: ts,
+      endMs: ts,
+      toolCalls: 0,
+      modelCalls: 0,
+      tokens: 0,
+    };
   }
 
   /**

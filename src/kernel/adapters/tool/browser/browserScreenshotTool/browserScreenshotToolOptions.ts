@@ -15,4 +15,6 @@ export interface BrowserScreenshotToolOptions {
   readonly limits?: BrowserLimits | undefined;
   /** SSRF 策略（导航守卫注入点；缺省按 env + 内置默认档）。 */
   readonly ssrf?: SsrfOptions | undefined;
+  /** Chromium 渲染器沙箱（缺省 true；仅无 user namespace 的宿主可显式关掉）。 */
+  readonly chromiumSandbox?: boolean | undefined;
 }

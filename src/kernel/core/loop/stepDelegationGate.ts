@@ -79,6 +79,10 @@ export class StepDelegationGate {
 
   /**
    * 构造 AAT delegation 审计记录（每次委托工具调用一条）。
+   *
+   * R4/p06-2：记录必须带**令牌身份**（`tokenId`）与签名 `kid`，否则审计面无法回溯到
+   * 被验签/被吊销的那枚令牌。`delegationId` 仍是「本次调用」的定位锚（`del:<callId>`），
+   * 令牌身份另列一栏——两者语义不同，不可互相顶替。
    * @param token 委托令牌。
    * @param callId 工具调用 id。
    * @returns 审计记录。
@@ -91,6 +95,8 @@ export class StepDelegationGate {
       kind: 'delegation',
       at: new Date().toISOString(),
       delegationId: `del:${callId}`,
+      delegationTokenId: token.tokenId,
+      issuerKid: token.signature.kid,
       parentAgentId: token.issuerId,
       childAgentId: token.agentId,
       scopeDigest,

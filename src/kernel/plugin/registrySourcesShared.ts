@@ -85,9 +85,50 @@ export class RegistrySourcesShared {
     });
   }
 
-  /** 读取并解析清单文件（源实现共享）。 */
-  public static readManifest(path: string): PluginManifest {
-    return JSON.parse(readFileSync(path, 'utf8')) as PluginManifest;
+  /**
+   * 读取清单正文（不存在/不可读返回 undefined，**不抛**）。
+   *
+   * 与 {@link readManifest} 分开：装载期信任判定要比对**磁盘原文**摘要，不能只拿解析结果。
+   * @param path 清单路径。
+   * @returns 原始 UTF-8 文本；读不到为 undefined。
+   */
+  public static readManifestText(path: string): string | undefined {
+    try {
+      return readFileSync(path, 'utf8');
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * 容错解析清单：坏 JSON / 非对象 JSON（数组、标量）一律返回空对象。
+   *
+   * 与 `PluginLoader.readManifest` 同口径（同一实现，避免「读清单」两份容错语义）：
+   * 单个坏清单只让**该条目**不可用（调用方跳过并告警），不得让整个源抛错。
+   * @param text 清单正文（可为 undefined：文件不存在/不可读）。
+   * @returns 清单对象；不可解析时为空对象。
+   */
+  public static parseManifest(text: string | undefined): Partial<PluginManifest> {
+    if (text === undefined) {
+      return {};
+    }
+    try {
+      const parsed: unknown = JSON.parse(text);
+      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+        ? (parsed as Partial<PluginManifest>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /**
+   * 读取并解析清单文件（源实现共享；容错口径见 {@link parseManifest}）。
+   * @param path 清单路径。
+   * @returns 清单对象；坏 JSON/非对象/读不到时为空对象。
+   */
+  public static readManifest(path: string): Partial<PluginManifest> {
+    return RegistrySourcesShared.parseManifest(RegistrySourcesShared.readManifestText(path));
   }
 
   /** 安全列目录（不存在返回空）。 */

@@ -193,7 +193,7 @@ export class GeminiWire {
   /**
    * 合成统一用量。
    * @param raw `usageMetadata`。
-   * @returns 统一用量；一个计数字段都没有时为 undefined（不臆造 0）。
+   * @returns 统一用量；**任一侧主计数未上报**（或缺全部）时为 undefined（不臆造 0）。
    */
   public static usageOf(raw?: GeminiUsageMetadata): ModelUsage | undefined {
     if (raw === undefined) {
@@ -215,12 +215,24 @@ export class GeminiWire {
     ) {
       return undefined;
     }
-    const promptTokens = prompt ?? 0;
+    // R3-U8（P2）：缺侧按**未上报**处理，不伪造 0——与 OpenAI 兼容 / Responses 通路的
+    // 「任一主计数缺失即整条不可用」口径对齐（`TokenCount.usageOf` 同一语义）。
+    // 伪造 0 的后果是成本账本记 $0、硬预算永不熔断（本仓已修过同型缺陷）。
+    if (prompt === undefined) {
+      return undefined;
+    }
+    const promptTokens = prompt;
     // Gemini 的 totalTokenCount 含思考 token；优先用它反推输出量，保持 total = prompt + completion。
+    // total < prompt 属畸形（端点自报不可能）：按未上报处理，不夹成 0（0 会伪造「零输出」）。
     const completionTokens =
       candidates !== undefined || thoughts !== undefined
         ? (candidates ?? 0) + (thoughts ?? 0)
-        : Math.max(0, (total ?? 0) - promptTokens);
+        : total === undefined || total < promptTokens
+          ? undefined
+          : total - promptTokens;
+    if (completionTokens === undefined) {
+      return undefined;
+    }
     const totalTokens = total ?? promptTokens + completionTokens;
     const cached = count(raw.cachedContentTokenCount);
     const usage: ModelUsage = { promptTokens, completionTokens, totalTokens };

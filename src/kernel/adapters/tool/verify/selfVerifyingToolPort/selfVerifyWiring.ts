@@ -11,7 +11,7 @@ import type { FakeCompletionProbe } from "./fakeCompletionProbe.ts";
 export interface SelfVerifyWiring {
   /** 受控预算（命令 / 超时 / 输出上限 / 冷却 / 次数 / 摘要行数）。 */
   readonly policy: SelfVerifyPolicy;
-  /** 工作区根（测试命令的 cwd）。 */
+  /** 装配期工作区根（**回落值**；调用期 `context.workspaceRoot` 非空时以它为准，子代理即靠此隔离）。 */
   readonly workspaceRoot: string;
   /** 受控命令执行器（生产用 `ShellTestCommandRunner`，单测注入替身）。 */
   readonly runner: TestCommandRunner;

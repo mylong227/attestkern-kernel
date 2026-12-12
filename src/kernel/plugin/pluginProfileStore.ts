@@ -227,7 +227,14 @@ export class PluginProfileStore {
     const activated: string[] =
       toLoad.length === 0
         ? []
-        : await PluginLoader.loadInstalledPlugins(manager, pluginsDir, options?.onError, toLoad);
+        : await PluginLoader.loadInstalledPlugins(
+            manager,
+            pluginsDir,
+            options?.onError,
+            toLoad,
+            // R4/p02-2：默认工作区插件目录必须凭宿主信任记录装载（防「profile 激活」绕过）。
+            options?.workspaceRoot,
+          );
     for (const name of activated) {
       options?.onLoad?.(name);
     }

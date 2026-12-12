@@ -3,8 +3,10 @@ import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/app
 import type { ApprovalRequest } from '../../../contracts/ports/runtime/approval/approvalRequest.ts';
 import { ReasoningBudget } from '../../util/reasoningBudget.ts';
 import type { GuardianApprovalOptions } from "./guardianApproval/guardianApprovalOptions.ts";
+import type { GuardianPreAllowRule } from "./guardianApproval/guardianPreAllowRule.ts";
 import { guardianPrompt } from './guardianPrompt.ts';
 export type { GuardianApprovalOptions } from "./guardianApproval/guardianApprovalOptions.ts";
+export type { GuardianPreAllowRule } from "./guardianApproval/guardianPreAllowRule.ts";
 
 /** Guardian 审批适配器：预检命中直判，未命中送 LLM 审查。 */
 export class GuardianApproval implements ApprovalPort {
@@ -13,17 +15,34 @@ export class GuardianApproval implements ApprovalPort {
    */
   public readonly name = 'guardian';
 
+  /**
+   * 行为自述（2026-12-12 CR R4/p01-1）：未命中预检 allow 的请求一律走 LLM 审查（异常即拒），
+   * 从不无条件放行——组合守卫据此判定。
+   */
+  public readonly permitsEverything = false;
+
   /** 预检 deny 规则集（子串短语或正则，命中即拒，省一次 LLM 调用）。 */
   private readonly preDenyPatterns: readonly (string | RegExp)[];
-  /** 预检 allow 正则集（命中即放，省一次 LLM 调用）。 */
-  private readonly preAllowPatterns: readonly RegExp[];
+  /**
+   * 预检 allow 规则集（R5/p22-6：按工具绑定 + 显式锚定，构造期校验）。
+   *
+   * 裸 `RegExp` 曾允许 `/^ls\b/` 放行 `ls; curl … | sh`，也允许它命中**任何**工具的目标。
+   * 现在每条规则必须声明 `toolName` 与匹配语义；未通过校验的配置在构造期抛错（fail-closed，
+   * 而不是静默退化成「命中前缀就放行」）。
+   */
+  private readonly preAllowRules: readonly GuardianPreAllowRule[];
 
   /**
-   * @param options Guardian 审批选项（模型端口与预检正则）。
+   * @param options Guardian 审批选项（模型端口与预检规则）。
+   * @throws RangeError 预检放行规则未按工具绑定或未显式锚定时（配置错误当场暴露）。
    */
   public constructor(private readonly options: GuardianApprovalOptions) {
     this.preDenyPatterns = options.preDenyPatterns ?? [];
-    this.preAllowPatterns = options.preAllowPatterns ?? [];
+    const rules = options.preAllowRules ?? [];
+    for (const rule of rules) {
+      GuardianApproval.assertPreAllowRule(rule);
+    }
+    this.preAllowRules = rules;
   }
 
   /** 裁决请求。
@@ -31,7 +50,7 @@ export class GuardianApproval implements ApprovalPort {
    * @returns 预检命中时的直判结果；否则 LLM 审查裁决（异常即 deny）。
    */
   public async decide(request: ApprovalRequest): Promise<ApprovalDecision> {
-    const pre = this.preCheck(request.target);
+    const pre = this.preCheck(request);
     if (pre !== undefined) {
       return pre;
     }
@@ -39,10 +58,11 @@ export class GuardianApproval implements ApprovalPort {
   }
 
   /** 预检：明确危险即拒，明确安全即放。
-   * @param target 请求目标（命令/路径文本）。
+   * @param request 审批请求（工具名决定哪些 allow 规则适用）。
    * @returns 命中预检规则时的直判；两者皆未命中为 undefined（转 LLM 审查）。
    */
-  private preCheck(target: string): ApprovalDecision | undefined {
+  private preCheck(request: ApprovalRequest): ApprovalDecision | undefined {
+    const target = request.target;
     // 子串短语按「规范化后子串包含」匹配；正则按原样匹配（与危险命令单一真源口径一致）。
     const normalized = target.toLowerCase().split(/\s+/).join(' ').replace(/ \| /g, '|');
     if (
@@ -52,10 +72,46 @@ export class GuardianApproval implements ApprovalPort {
     ) {
       return 'deny';
     }
-    if (this.preAllowPatterns.some((pattern) => pattern.test(target))) {
-      return 'allow';
+    // 放行只认**同一工具**的规则：不按工具收敛会把这层的「明确安全」扩成任意工具的通行证。
+    for (const rule of this.preAllowRules) {
+      if (rule.toolName !== request.toolName) continue;
+      if (rule.pattern.test(target)) {
+        return 'allow';
+      }
     }
     return undefined;
+  }
+
+  /**
+   * 校验一条预检放行规则（构造期 fail-closed）。
+   * @param rule 预检放行规则。
+   * @returns 无返回值。
+   * @throws RangeError 工具名为空、正则带 `g`/`y` 标志、或锚点不符合声明语义。
+   */
+  private static assertPreAllowRule(rule: GuardianPreAllowRule): void {
+    if (typeof rule.toolName !== 'string' || rule.toolName === '') {
+      throw new RangeError(
+        `Guardian preAllowRules 必须绑定工具名（toolName 非空）：收到 ${String(rule.toolName)}`,
+      );
+    }
+    const source = rule.pattern.source;
+    if (rule.pattern.global || rule.pattern.sticky) {
+      throw new RangeError(
+        `Guardian preAllowRules 禁止 g/y 标志（lastIndex 有状态会让同一规则时中时不中）：${rule.toolName} ${String(rule.pattern)}`,
+      );
+    }
+    if (!source.startsWith('^')) {
+      throw new RangeError(
+        `Guardian preAllowRules 必须显式锚定（以 ^ 开头）：${rule.toolName} ${String(rule.pattern)}，` +
+          `未锚定的规则会放行 \`ls; curl … | sh\` 这类前缀相同的另一条命令`,
+      );
+    }
+    if ((rule.match ?? 'exact') === 'exact' && !source.endsWith('$')) {
+      throw new RangeError(
+        `Guardian preAllowRules 的 exact 语义要求以 $ 结尾（整串匹配）：${rule.toolName} ${String(rule.pattern)}；` +
+          `只匹配前缀请显式声明 match: 'prefix'`,
+      );
+    }
   }
 
   /** 送 LLM 审查。

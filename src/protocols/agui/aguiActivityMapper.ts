@@ -21,6 +21,22 @@ export class AgUiActivityMapper {
   private readonly active = new Map<string, AgUiActiveActivity>();
 
   /**
+   * AG-UI 出口的凭据打码（**单一实现**：事件映射器与活动映射器共用）。
+   *
+   * 2026-12-12 CR4/p16-2：`ACTIVITY_SNAPSHOT` 与 `payloadOf` 此前只做「按键名」打码，
+   * 自由文本形态的凭据（`curl -H "Authorization: Bearer sk-…"` 的 `command`、写入
+   * `content` 里的 `API_KEY=…`）键名不像凭据 ⇒ 原样进第三方 SSE。此处收敛为
+   * 「结构键名 + 文本形态」双打码：先按键名遮凭据容器，再对每个字符串叶值跑
+   * {@link SecretRedactor.redactText}（与内核工具输出出口同口径）。
+   * 放在本类而非 `AgUiEventMapper`：后者已依赖本类，反向引用会形成模块循环。
+   * @param value 待下发前端的任意载荷（通常为事件负载或工具入参）。
+   * @returns 打码后的深拷贝（原对象不被修改）。
+   */
+  public static redactPayload(value: unknown): unknown {
+    return AgUiActivityMapper.redactLeaves(SecretRedactor.redact(value));
+  }
+
+  /**
    * 把一条会话事件映射为活动事件。
    * @param event 会话事件。
    * @returns ACTIVITY_SNAPSHOT / ACTIVITY_DELTA；无活动语义时为空数组。
@@ -109,10 +125,11 @@ export class AgUiActivityMapper {
     name: string,
     payload: Readonly<Record<string, unknown>>,
   ): Readonly<Record<string, unknown>> {
-    // 2026-12-12 CR3：AG-UI 出口的打码不能只有 `map()` 一条分支。`ACTIVITY_SNAPSHOT`
-    // 会把工具入参（webFetch 的 headers、shell 的 command、write_file 的 content）原样下发给
-    // 第三方前端；此处与 `AgUiEventMapper.payloadOf` 同口径（凭据键 + 文本形态双重打码）。
-    const args = SecretRedactor.redact(payload['args'] ?? {});
+    // 2026-12-12 CR3/CR4-p16-2：AG-UI 出口的打码不能只有 `map()` 一条分支，也不能只按键名。
+    // `ACTIVITY_SNAPSHOT` 会把工具入参（webFetch 的 headers、shell 的 command、write_file 的
+    // content）原样下发给第三方前端；此处与 `AgUiEventMapper.payloadOf` 共用
+    // {@link AgUiActivityMapper.redactPayload}（凭据键 + 文本形态双重打码）。
+    const args = AgUiActivityMapper.redactPayload(payload['args'] ?? {});
     const content: Record<string, unknown> = {
       toolCallId,
       name,
@@ -131,6 +148,25 @@ export class AgUiActivityMapper {
       content['tools'] = fields['tools'];
     }
     return content;
+  }
+
+  /**
+   * 递归对字符串叶值做文本形态打码（结构键名打码已由 `SecretRedactor.redact` 完成）。
+   * @param value 已按键名打码的值。
+   * @returns 深拷贝，其中每个字符串都过 `redactText`。
+   */
+  private static redactLeaves(value: unknown): unknown {
+    if (typeof value === 'string') return SecretRedactor.redactText(value);
+    if (Array.isArray(value)) {
+      return value.map((entry) => AgUiActivityMapper.redactLeaves(entry));
+    }
+    if (typeof value !== 'object' || value === null) return value;
+    const source = value as Readonly<Record<string, unknown>>;
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(source)) {
+      out[key] = AgUiActivityMapper.redactLeaves(entry);
+    }
+    return out;
   }
 
   /**

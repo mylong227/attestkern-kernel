@@ -5,6 +5,7 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { SubagentOrchestrator } from '../../../subagent/subagentOrchestrator.ts';
 import type { SubagentResult } from '../../../subagent/subagentTypes.ts';
+import { WorkflowStepResults } from '../../../autonomy/workflowStepResults.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 主会话派生子智能体时所在的深度（第一层子智能体为 1）。 */
@@ -98,12 +99,29 @@ export class SubagentTool {
           : '';
     const head = `[子智能体 ${String(result.sessionId)}] ${String(result.steps)} 步 / ${String(result.durationMs)}ms${String(status)}`;
     const writes = this.renderWrites(result);
-    const verification =
-      result.verificationState === 'unverified'
-        ? `⚠️ 该子代理本回合以**未验证**状态收尾（验证曾失败、二次宣告完成时未再核验）：` +
-          `不要把它的"已完成"当作已验证事实。`
-        : '';
+    const verification = this.renderVerification(result);
     return [head, verification, writes, result.output].filter((part) => part !== '').join('\n');
+  }
+
+  /**
+   * 验证状态标注：`failed` 与 `unverified` **同等**不得被父级读成已验证。
+   *
+   * 2026-12-12 CR R4/p09-3：旧实现只判 `'unverified'`，子代理以「闸门判过但判定失败」
+   * 收尾时父级收到的是一行干净的 ok:true + "已完成"文本——同一次子代在工作流里是 ok:false，
+   * 在 subagent 工具里却是无标注的成功。是否属于「未完成」的判据与 `WorkflowStepResults.isIncomplete`
+   * 同源（不写第三份手写判定）。
+   * @param result 子智能体运行结果。
+   * @returns 需要标注时返回告警行；否则空串。
+   */
+  private renderVerification(result: SubagentResult): string {
+    if (!WorkflowStepResults.isIncomplete({ verificationState: result.verificationState })) {
+      return '';
+    }
+    return result.verificationState === 'failed'
+      ? `⚠️ 该子代理本回合以**验证失败**状态收尾（完成闸门判定未通过）：` +
+          `不要把它的"已完成"当作已验证事实，改动需另行验证。`
+      : `⚠️ 该子代理本回合以**未验证**状态收尾（验证曾失败、二次宣告完成时未再核验）：` +
+          `不要把它的"已完成"当作已验证事实。`;
   }
 
   /**

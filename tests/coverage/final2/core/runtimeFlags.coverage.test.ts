@@ -70,7 +70,7 @@ test('optionalPositiveInt 系列：未配置 / 空串 / 正整数 / 小数 / 零
   assert.strictEqual(flagsOf({ [ENV.turnTokenBudget]: '0' }).turnTokenBudget, 0);
 });
 
-test('int / positiveOrZero / skillBudgetChars：合法取整、非法回落、零语义', () => {
+test('int / durationOrOff / skillBudgetChars：合法取整、非法回落、零语义', () => {
   assert.strictEqual(flagsOf({}).skillBudgetChars, 12_000);
   assert.strictEqual(flagsOf({ [ENV.skillBudgetChars]: '500' }).skillBudgetChars, 500);
   assert.strictEqual(flagsOf({ [ENV.skillBudgetChars]: '0' }).skillBudgetChars, 12_000);
@@ -83,10 +83,15 @@ test('int / positiveOrZero / skillBudgetChars：合法取整、非法回落、�
 
   assert.strictEqual(flagsOf({}).loopMaxMs, 8 * 60 * 60 * 1000);
   assert.strictEqual(flagsOf({ [ENV.loopMaxMs]: '1000' }).loopMaxMs, 1000);
-  assert.strictEqual(flagsOf({ [ENV.loopMaxMs]: '0' }).loopMaxMs, 0);
-  assert.strictEqual(flagsOf({ [ENV.loopMaxMs]: 'bad' }).loopMaxMs, 0);
+  assert.strictEqual(flagsOf({ [ENV.loopMaxMs]: '0' }).loopMaxMs, 0, '0 = 显式关闭（明确意图）');
+  // R4/p13-4：非法值不得静默关掉安全阀——fail-closed 回退缺省（旧实现返回 0 = 永不超时）。
+  assert.strictEqual(flagsOf({ [ENV.loopMaxMs]: 'bad' }).loopMaxMs, 8 * 60 * 60 * 1000);
+  assert.strictEqual(flagsOf({ [ENV.loopMaxMs]: '8h' }).loopMaxMs, 8 * 60 * 60 * 1000);
+  assert.strictEqual(flagsOf({ [ENV.loopMaxMs]: '-1' }).loopMaxMs, 8 * 60 * 60 * 1000);
+  assert.strictEqual(flagsOf({ [ENV.loopMaxMs]: '1.5' }).loopMaxMs, 8 * 60 * 60 * 1000);
   assert.strictEqual(flagsOf({}).loopSoftMs, 30 * 60_000);
   assert.strictEqual(flagsOf({ [ENV.loopSoftMs]: '42' }).loopSoftMs, 42);
+  assert.strictEqual(flagsOf({ [ENV.loopSoftMs]: 'bad' }).loopSoftMs, 30 * 60_000);
 });
 
 test('provenanceGuard：未配置 / 空串 / 二值兼容 / 三态字符串', () => {

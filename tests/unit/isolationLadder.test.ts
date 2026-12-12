@@ -315,7 +315,7 @@ test('CR5：thenable 的 then getter 死循环 ⇒ 由 vm timeout 中止（不�
   if (!result.ok) assert.strictEqual(result.denied.code, 'payload-unsupported');
 });
 
-test('CR5：eval 拼接构造的动态 import 不产生宿主级未处理 rejection', async () => {
+test('CR5：eval 拼接构造的动态 import 不产生宿主级未处理 rejection（R5/p22-2 遮蔽 eval）', async () => {
   const ladder = new IsolationLadder();
   const result = await ladder.run({
     asset: assetAt('vm'),
@@ -326,5 +326,10 @@ test('CR5：eval 拼接构造的动态 import 不产生宿主级未处理 reject
     },
   });
   assert.strictEqual(result.ok, false);
-  if (!result.ok) assert.strictEqual(result.denied.code, 'payload-unsupported');
+  if (!result.ok) {
+    // R5/p22-2：`eval` / `Function` 在 vm 全局被遮蔽 ⇒ 载荷在构造代码前就以 TypeError 失败，
+    // 归因为逃逸（不再只是「语法上没被文本闸门看见」）。
+    assert.strictEqual(result.denied.code, 'escape');
+    assert.match(result.denied.reason, /eval|Function/u);
+  }
 });

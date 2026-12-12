@@ -277,7 +277,8 @@ test('ModelResponseShape.read：响应体读取层错误经 catch/finally 收敛
   });
   await assert.rejects(
     () => ModelResponseShape.read(new Response(body, { status: 200 }), 'Probe'),
-    /不是合法 JSON/u,
+    // R3-U7：读取层失败与「JSON 畸形」分开归因（读取失败 ≠ 形状非法）。
+    /响应体读取失败/u,
   );
 });
 

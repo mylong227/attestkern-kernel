@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { DiskCachedEmbeddingAdapter } from '../../src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts';
@@ -145,7 +145,7 @@ test('DiskCachedEmbeddingAdapter: 换模型（modelId 变化）⇒ 整体不命�
   }
 });
 
-test('DiskCachedEmbeddingAdapter: 缓存文件被截断（行数与向量数不符）⇒ 只采用完整行，弃掉悬空键', async () => {
+test('DiskCachedEmbeddingAdapter: 缓存文件被截断（行数与向量数不符）⇒ 整份拒用（fail-closed 冷启动）', async () => {
   const dir = cacheDir();
   try {
     // 手写一份「3 个键但只有 1 行向量」的损坏缓存（dim=2 ⇒ 每行 8 字节）。
@@ -153,12 +153,93 @@ test('DiskCachedEmbeddingAdapter: 缓存文件被截断（行数与向量数不�
     writeFileSync(join(dir, 'c1.f32'), Buffer.alloc(2 * 4));
     const inner = new FakeEmbedding(2, 'fake-model');
     const adapter = new DiskCachedEmbeddingAdapter({ inner, cacheDir: dir, cacheName: 'c1' });
-    // 只应加载出 1 条（不能把 k2/k3 当成「有向量」而在命中时读出垃圾）。
-    assert.strictEqual(adapter.stats().entries, 1);
+    // 行数不一致 ⇒ 行序不可信，整份拒用（不再「取 min 行」把 k1 的向量错配给别的键）。
+    assert.strictEqual(adapter.stats().entries, 0);
     await adapter.embed(['x'], { role: 'document' });
     // 'x' 的键与 k1/k2/k3 都不同 ⇒ 必然回源，且不抛错。
     assert.strictEqual(inner.calls, 1);
-    assert.strictEqual(adapter.stats().entries, 2);
+    assert.strictEqual(adapter.stats().entries, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('DiskCachedEmbeddingAdapter: keys 行序被改 ⇒ keys 摘要不符，整份拒用（绝不按错误行序复用）', async () => {
+  const dir = cacheDir();
+  try {
+    const writer = new DiskCachedEmbeddingAdapter({
+      inner: new FakeEmbedding(2, 'fake-model'),
+      cacheDir: dir,
+      cacheName: 'order',
+    });
+    await writer.embed(['alpha', 'beta'], { role: 'document' });
+    assert.strictEqual(writer.flush(), true);
+
+    // 篡改 keys 的行序（向量文件不动）：摘要必须失配。
+    const keysPath = join(dir, 'order.keys');
+    const rows = readFileSync(keysPath, 'utf8').split('\n').filter((line) => line !== '');
+    writeFileSync(keysPath, `${rows.reverse().join('\n')}\n`, 'utf8');
+
+    const inner = new FakeEmbedding(2, 'fake-model');
+    const reader = new DiskCachedEmbeddingAdapter({ inner, cacheDir: dir, cacheName: 'order' });
+    assert.strictEqual(reader.stats().entries, 0, '行序不一致必须整体拒用');
+    await reader.embed(['alpha'], { role: 'document' });
+    assert.strictEqual(inner.calls, 1, '拒用后回源编码');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('DiskCachedEmbeddingAdapter: f32 被撕裂（少一个字节）⇒ 载荷字节数不符，整份拒用', async () => {
+  const dir = cacheDir();
+  try {
+    const writer = new DiskCachedEmbeddingAdapter({
+      inner: new FakeEmbedding(4, 'fake-model'),
+      cacheDir: dir,
+      cacheName: 'torn',
+    });
+    await writer.embed(['alpha'], { role: 'document' });
+    assert.strictEqual(writer.flush(), true);
+
+    const vectorsPath = join(dir, 'torn.f32');
+    const bytes = readFileSync(vectorsPath);
+    writeFileSync(vectorsPath, bytes.subarray(0, bytes.byteLength - 1));
+
+    const reader = new DiskCachedEmbeddingAdapter({
+      inner: new FakeEmbedding(4, 'fake-model'),
+      cacheDir: dir,
+      cacheName: 'torn',
+    });
+    assert.strictEqual(reader.stats().entries, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('DiskCachedEmbeddingAdapter: 落盘是原子写（无 .tmp 残留），新实例可完整载入', async () => {
+  const dir = cacheDir();
+  try {
+    const writer = new DiskCachedEmbeddingAdapter({
+      inner: new FakeEmbedding(2, 'fake-model'),
+      cacheDir: dir,
+      cacheName: 'atomic',
+      flushThreshold: 1,
+    });
+    await writer.embed(['alpha', 'beta'], { role: 'document' });
+    writer.flush();
+    assert.deepEqual(
+      readdirSync(dir).filter((name) => name.endsWith('.tmp')),
+      [],
+      '写入后不得遗留临时文件',
+    );
+
+    const reader = new DiskCachedEmbeddingAdapter({
+      inner: new FakeEmbedding(2, 'fake-model'),
+      cacheDir: dir,
+      cacheName: 'atomic',
+    });
+    assert.strictEqual(reader.stats().entries, 2);
+    assert.deepEqual(await reader.embed(['alpha'], { role: 'document' }), [[5, 5]]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

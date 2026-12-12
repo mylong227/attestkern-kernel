@@ -127,18 +127,26 @@ class FakeSchemas {
   }
 }
 
-/** 台账替身：可配置入账抛错。 */
+/** 台账替身：可配置入账抛错（按第几次 append / 按动作）。 */
 class FakeLedger {
   public readonly entries: { name: string; action: string; source: string }[] = [];
   public throwOnAppend = false;
+  /** 第 N 次（0 基）append 抛错——用来模拟「多资产包中途失败」。 */
+  public failAtAppend: readonly number[] = [];
+  /** 指定动作的 append 抛错（用来模拟补偿本身失败）。 */
+  public failOnAction: string | undefined;
+  private attempts = 0;
 
   public append(promotion: { readonly name: string; readonly action?: string; readonly source: string }): number {
+    const attempt = this.attempts;
+    this.attempts += 1;
     if (this.throwOnAppend) throw new Error('ledger append exploded');
-    this.entries.push({
-      name: promotion.name,
-      action: promotion.action ?? 'promote',
-      source: promotion.source,
-    });
+    if (this.failAtAppend.includes(attempt)) throw new Error(`ledger append exploded at #${String(attempt)}`);
+    const action = promotion.action ?? 'promote';
+    if (this.failOnAction !== undefined && action === this.failOnAction) {
+      throw new Error(`ledger ${action} exploded`);
+    }
+    this.entries.push({ name: promotion.name, action, source: promotion.source });
     return this.entries.length;
   }
 }
@@ -479,5 +487,74 @@ test('install：入账失败且补偿撤销自身失败 ⇒ 错误消息如实�
   await assert.rejects(
     () => installer.install({ bytes: signedBytes([entryOf('op-compensate-fail')]) }),
     /补偿撤销失败：op-compensate-fail/u,
+  );
+});
+
+test('install：多资产包第 2 次入账失败 ⇒ 逐条写 pack-uninstall 补偿（链条目与注册表一致）', async () => {
+  const fakeLedger = new FakeLedger();
+  // 0 = op-first 的 pack-install 成功；1 = op-second 的 pack-install 失败。
+  fakeLedger.failAtAppend = [1];
+  const { installer, registry } = installerOf({
+    ledger: fakeLedger,
+    defaults: { trustTier: 'evolved', isolation: 'vm' },
+  });
+  await assert.rejects(
+    () => installer.install({ bytes: signedBytes([entryOf('op-first'), entryOf('op-second')]) }),
+    /入账失败（op-second）/u,
+  );
+  assert.deepEqual(
+    fakeLedger.entries.map((entry) => `${entry.action}:${entry.name}`),
+    ['pack-install:op-first', 'pack-uninstall:op-first'],
+    '已成功入账的资产必须逐条写补偿（链上不得留幽灵 pack-install）',
+  );
+  assert.equal(registry.records.size, 0, '注册表必须撤空');
+  assert.match(fakeLedger.entries[1]?.source ?? '', /\/compensation$/u, '补偿条目来源可关联原始安装');
+});
+
+test('install：补偿本身失败 ⇒ 申报账实偏离的机读码（不得宣称账实一致）', async () => {
+  const fakeLedger = new FakeLedger();
+  // 1 = op-second 入账失败；2 = op-first 的 pack-uninstall 补偿也失败。
+  fakeLedger.failAtAppend = [1, 2];
+  const { installer, registry } = installerOf({
+    ledger: fakeLedger,
+    defaults: { trustTier: 'evolved', isolation: 'vm' },
+  });
+  await assert.rejects(
+    () => installer.install({ bytes: signedBytes([entryOf('op-first'), entryOf('op-second')]) }),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      assert.match(message, /asset-pack\.compensation\.deviated/u, '必须给机读偏离码');
+      assert.match(message, /补偿撤账失败：op-first/u, '撤账失败必须如实上报');
+      assert.match(message, /账实可能不一致/u);
+      assert.doesNotMatch(message, /（账与册同生死）/u, '补偿失败时不得宣称账实一致');
+      return true;
+    },
+  );
+  assert.deepEqual(
+    fakeLedger.entries.map((entry) => `${entry.action}:${entry.name}`),
+    ['pack-install:op-first'],
+    '补偿失败时链上留下 pack-install（偏离已如实申报，不静默）',
+  );
+  assert.equal(registry.records.size, 0, '注册表侧仍应撤空（账与册两侧独立补偿）');
+});
+
+test('install：补偿撤册失败 ⇒ 单独标注「补偿撤销失败」仍给偏离机读码', async () => {
+  const fakeLedger = new FakeLedger();
+  fakeLedger.failAtAppend = [1];
+  const registry = new FakeRegistry();
+  registry.failRemove = true;
+  const { installer } = installerOf({
+    registry,
+    ledger: fakeLedger,
+    defaults: { trustTier: 'evolved', isolation: 'vm' },
+  });
+  await assert.rejects(
+    () => installer.install({ bytes: signedBytes([entryOf('op-first'), entryOf('op-second')]) }),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      assert.match(message, /asset-pack\.compensation\.deviated/u);
+      assert.match(message, /补偿撤销失败：op-first/u);
+      return true;
+    },
   );
 });

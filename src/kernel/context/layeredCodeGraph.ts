@@ -335,17 +335,50 @@ export class LayeredCodeGraph {
   }
 
   /**
+   * 取一行文本的缩进（有源码行时以源码为准，否则回落到签名）。
+   *
+   * 2026-12-12 CR5 P2（R4-p14-5）：`SymbolNode.signature` 是**已 trim** 的紧凑签名，直接从它
+   * 取缩进在生产口径下恒为 0（作用域层判据失效，引用被归给跨作用域的邻近符号）。
+   * @param lines 文件按行切分后的文本（可选）。
+   * @param line 1-based 符号行号。
+   * @param signature 已 trim 的签名（源码行缺失/越界时的兜底）。
+   * @returns 缩进宽度。
+   */
+  private static indentAt(
+    lines: readonly string[] | undefined,
+    line: number,
+    signature: string,
+  ): number {
+    const source = lines?.[line - 1];
+    return LayeredCodeGraph.indentOf(source ?? signature);
+  }
+
+  /**
    * 批量计算语料中每个符号的层坐标。
    *
    * @param symbols 符号节点序列（下标即符号 id）
+   * @param fileText 文件文本（给出时按**源码缩进**计算，避免已 trim 的签名把缩进抹成 0）
    * @returns 与 `symbols` 等长、下标一一对应的层坐标数组
    */
-  public static nodeLayers(symbols: readonly SymbolNode[]): NodeLayer[] {
-    return symbols.map((s) => ({
-      arity: LayeredCodeGraph.arityOf(s.signature),
-      exported: /^\s*export\b/.test(s.signature),
-      module: LayeredCodeGraph.moduleOf(s.file),
-      indent: LayeredCodeGraph.indentOf(s.signature),
+  public static nodeLayers(
+    symbols: readonly SymbolNode[],
+    fileText?: ReadonlyMap<string, string>,
+  ): NodeLayer[] {
+    const linesByFile = new Map<string, readonly string[]>();
+    if (fileText !== undefined) {
+      for (const symbol of symbols) {
+        if (linesByFile.has(symbol.file)) continue;
+        const text = fileText.get(symbol.file);
+        if (text !== undefined) {
+          linesByFile.set(symbol.file, text.split('\n'));
+        }
+      }
+    }
+    return symbols.map((symbol) => ({
+      arity: LayeredCodeGraph.arityOf(symbol.signature),
+      exported: /^\s*export\b/.test(symbol.signature),
+      module: LayeredCodeGraph.moduleOf(symbol.file),
+      indent: LayeredCodeGraph.indentAt(linesByFile.get(symbol.file), symbol.line, symbol.signature),
     }));
   }
 
@@ -388,7 +421,12 @@ export class LayeredCodeGraph {
       while (si < localSyms.length && (localSyms[si]?.line ?? 0) - 1 <= i) {
         const s = localSyms[si];
         if (s !== undefined) {
-          stack.push({ line: s.line - 1, indent: LayeredCodeGraph.indentOf(s.signature), id: si });
+          // 作用域层判据取**源码行**缩进（签名已被 trim，取它恒为 0 ⇒ 判据失效）。
+          stack.push({
+            line: s.line - 1,
+            indent: LayeredCodeGraph.indentAt(lines, s.line, s.signature),
+            id: si,
+          });
         }
         si += 1;
       }
@@ -429,7 +467,7 @@ export class LayeredCodeGraph {
     const byFile = LayeredCodeGraph.indexByFile(syms);
     const ctx: EdgeBuildContext = {
       syms,
-      layers: LayeredCodeGraph.nodeLayers(syms),
+      layers: LayeredCodeGraph.nodeLayers(syms, corpus.fileText),
       nameToIds: LayeredCodeGraph.indexByName(syms),
       byFile,
       df: LayeredCodeGraph.documentFrequency(syms, byFile),

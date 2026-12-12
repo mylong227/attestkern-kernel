@@ -147,8 +147,13 @@ test('WorkflowWriteSnapshot：捕获不存在/已存在/目录/越界路径，�
   writeFileSync(join(root, 'keep.txt'), '被步骤改掉');
   writeFileSync(join(root, 'new.txt'), '新建');
   writeFileSync(join(root, 'binary.bin'), '文本');
-  const restored = snapshot.restore();
-  assert.equal(restored, 3);
+  const report = snapshot.restore();
+  assert.equal(report.restored, 3, 'restored 只计真正写回/删除的文件');
+  assert.deepEqual(
+    report.skipped.map((item) => item.reason),
+    ['directory', 'outside-workspace'],
+    '目录与越界写集如实入 skipped（R4/p09-4），不静默跳过',
+  );
   assert.equal(readFileSync(join(root, 'keep.txt'), 'utf8'), '原始');
   assert.deepEqual(readFileSync(join(root, 'binary.bin')), Buffer.from([0, 255, 1]), '二进制按字节还原');
   assert.equal(existsSync(join(root, 'new.txt')), false, '原本不存在的文件回滚时删除');
@@ -158,12 +163,14 @@ test('WorkflowWriteSnapshot：空写集快照 restore 为 0；读取失败路径
   const root = rootOf();
   const empty = WorkflowWriteSnapshot.capture(root, []);
   assert.equal(empty.size, 0);
-  assert.equal(empty.restore(), 0);
+  assert.equal(empty.restore().restored, 0);
 
   const withMissing = WorkflowWriteSnapshot.capture(root, ['not-there.txt']);
   assert.equal(withMissing.size, 1);
+  // 原本不存在且步骤也没创建 ⇒ 什么都没做：不计 restored（旧实现虚高 +1）。
+  assert.equal(withMissing.restore().restored, 0);
   writeFileSync(join(root, 'not-there.txt'), 'x');
-  assert.equal(withMissing.restore(), 1);
+  assert.equal(withMissing.restore().restored, 1);
   assert.equal(existsSync(join(root, 'not-there.txt')), false);
 });
 

@@ -96,10 +96,21 @@ test('dryRun：只读根 + workspace 可写 bind + 断网 + 随父退出', () =>
 });
 
 test('wrapCommand：argv 还原成单引号命令文本（含特殊字符安全引用）', () => {
-  const sandbox = new LinuxBwrapSandbox('/ws');
-  const wrapped = sandbox.wrapCommand(`echo "it's ok"`, `/work space`);
+  const workspace = workspaces.create('linux-bwrap-wrap');
+  const sandbox = new LinuxBwrapSandbox(workspace);
+  const wrapped = sandbox.wrapCommand(`echo "it's ok"`, workspace);
   assert.equal(
     wrapped,
-    `'bwrap' '--ro-bind' '/' '/' '--bind' '/work space' '/work space' '--unshare-net' '--die-with-parent' '/bin/sh' '-c' 'echo "it'\\''s ok"'`,
+    `'bwrap' '--ro-bind' '/' '/' '--bind' '${workspace}' '${workspace}' '--unshare-net' '--die-with-parent' '/bin/sh' '-c' 'echo "it'\\''s ok"'`,
+  );
+});
+
+test('wrapCommand：cwd 越界（不在沙箱根内）⇒ fail-closed', () => {
+  const workspace = workspaces.create('linux-bwrap-outside');
+  const sandbox = new LinuxBwrapSandbox(workspace);
+  assert.throws(
+    () => sandbox.wrapCommand('echo hi', '/work space'),
+    /沙箱拒绝 cwd/u,
+    '可写 bind 目标必须是构造期根（R4/p22-4）',
   );
 });

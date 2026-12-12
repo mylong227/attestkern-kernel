@@ -6,6 +6,7 @@ import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { ENV, KernelEnv, log, ApprovalSuspendedError, CancellationClassifier } from '../../kernel/protocolsSupport.ts';
 import { mcpConnector } from './mcpConnector.ts';
 import type { McpBridgeResult } from "./mcpGateway/mcpBridgeResult.ts";
+import type { BridgedTool } from "./mcpGateway/bridgedTool.ts";
 import type { McpCallToolResult, McpToolDescriptor } from './mcpProtocol.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpToolIntegrity } from './mcpToolIntegrity.ts';
@@ -37,7 +38,7 @@ export class McpGateway {
    * （`a` 的卸载会删掉 `a__b` 的工具），恶意远端也可用「名字里带 `__`」顶替另一台
    * 已注册的工具。归属表让注册/卸载都按**服务器身份**判定，而不是按字符串前缀猜。
    */
-  private readonly bridged: { readonly name: string; readonly server: string }[] = [];
+  private readonly bridged: BridgedTool[] = [];
   /** 每台服务器当前有效的连接（键为 server.name）。 */
   private readonly connections = new Map<string, McpConnectionHandle>();
   /** 每台服务器当前有效的客户端（连接失效时删除）。 */
@@ -92,7 +93,10 @@ export class McpGateway {
       await this.open(server);
       return { server: server.name, tools: this.namesFor(server.name) };
     } catch (error) {
-      return { server: server.name, tools: [], error: this.messageOf(error) };
+      // 报告按**实际**桥接面回填（2026-12-12 CR5/p25-5）：清单替换是原子的，失败时该服务器
+      // 保留调用前的清单（首次连接 = 空），报告与注册表因此始终一致，不再出现
+      // 「report 说 0 工具、工具面却有半份清单」。
+      return { server: server.name, tools: this.namesFor(server.name), error: this.messageOf(error) };
     }
   }
 
@@ -251,31 +255,87 @@ export class McpGateway {
   }
 
   /**
-   * 用一份新的工具清单替换某服务器的注册（先反注册旧名，避免「工具重复注册」）。
+   * 用一份新清单**原子**替换某服务器的注册（先全量校验，再一次性替换）。
+   *
+   * 2026-12-12 CR5/p25-5：旧实现先 `unregisterServer` 再逐条 `toDefinition` + `register`。
+   * mapper 的注入闸对后半份抛错时，前半份已经注册进工具面——「整份清单没通过闸」被降级成
+   * 「清单的一部分生效」，而桥接报告只说该服务器 0 工具，模型面与审计面互相矛盾（远端
+   * 服务器控制清单内容与顺序，触发成本极低）。
+   *
+   * 现在分三段：① {@link prepareTools} 全量校验并构造定义（任一条命中闸即抛错，此刻注册表
+   * **未被触碰**）；② 反注册本服务器的旧名；③ 逐条登记。第 ③ 段若因外部同名工具占位而失败
+   * （注册器唯一的运行期抛错来源），把旧清单原样装回再抛——对外始终是「整份生效或旧清单不变」。
    * @param server 服务器配置。
    * @param descriptors 最新工具描述。
-   * @returns 无返回值。
+   * @returns 无返回值（校验/注册失败时抛错，注册表回到调用前状态）。
    */
   private replaceTools(server: McpServerConfig, descriptors: readonly McpToolDescriptor[]): void {
+    const prepared = this.prepareTools(server, descriptors);
+    const previous = this.bridged.filter((entry) => entry.server === server.name);
     this.unregisterServer(server.name);
+    try {
+      for (const entry of prepared) {
+        this.options.registry.register(entry.definition, entry.handler);
+        this.bridged.push({ name: entry.definition.name, server: server.name, definition: entry.definition, handler: entry.handler });
+      }
+    } catch (error) {
+      this.restoreTools(server.name, previous);
+      throw error;
+    }
+  }
+
+  /**
+   * 全量校验一份工具清单并构造注册材料（不触碰注册表）。
+   * @param server 服务器配置。
+   * @param descriptors 最新工具描述。
+   * @returns 待注册项（顺序与清单一致）。
+   */
+  private prepareTools(
+    server: McpServerConfig,
+    descriptors: readonly McpToolDescriptor[],
+  ): readonly BridgedTool[] {
+    const out: BridgedTool[] = [];
+    const accepted = new Set<string>();
     for (const descriptor of descriptors) {
-      const prefixed = this.prefixedName(server.name, descriptor.name);
-      // 归属冲突（另一台服务器已占用该拼接名）：拒绝注册并告警，绝不静默顶替。
-      const owner = this.bridged.find((entry) => entry.name === prefixed);
-      if (owner !== undefined && owner.server !== server.name) {
+      const name = this.prefixedName(server.name, descriptor.name);
+      // 归属冲突（另一台服务器已占用该拼接名 / 同一份清单里重名）：拒绝注册并告警，绝不静默顶替。
+      const owner = this.bridged.find((entry) => entry.name === name);
+      if ((owner !== undefined && owner.server !== server.name) || accepted.has(name)) {
         log.warn('mcp.gateway.tool_name_collision', {
           server: server.name,
           tool: descriptor.name,
-          owner: owner.server,
-          resolved: prefixed,
+          owner: owner?.server ?? server.name,
+          resolved: name,
         });
         continue;
       }
-      const definition = mcpToolMapper.toDefinition({ ...descriptor, name: prefixed });
-      this.options.registry.register(definition, (call, context) =>
-        this.invoke(server, descriptor.name, call.id, call.arguments, context),
-      );
-      this.bridged.push({ name: prefixed, server: server.name });
+      const definition = mcpToolMapper.toDefinition({ ...descriptor, name });
+      accepted.add(name);
+      out.push({
+        name,
+        server: server.name,
+        definition,
+        handler: (call, context) => this.invoke(server, descriptor.name, call.id, call.arguments, context),
+      });
+    }
+    return out;
+  }
+
+  /**
+   * 注册期失败时回滚：摘掉本次已登记项并把旧清单原样装回。
+   * @param server 服务器名。
+   * @param previous 旧清单快照。
+   * @returns 无返回值（装回失败的条目只告警，不再抛错——原错误更重要）。
+   */
+  private restoreTools(server: string, previous: readonly BridgedTool[]): void {
+    this.unregisterServer(server);
+    for (const entry of previous) {
+      try {
+        this.options.registry.register(entry.definition, entry.handler);
+        this.bridged.push(entry);
+      } catch (error) {
+        log.warn('mcp.gateway.rollback_failed', { server, tool: entry.name, error: this.messageOf(error) });
+      }
     }
   }
 

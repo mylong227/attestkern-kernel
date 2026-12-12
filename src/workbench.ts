@@ -19,6 +19,7 @@ export { WorkbenchServer } from './kernel/workbench/workbenchServer.ts';
 export type {
   WorkbenchServerOptions,
   WorkbenchListenAddress,
+  WorkbenchTokenSource,
 } from './kernel/workbench/workbenchServer.ts';
 export { WorkbenchHub } from './kernel/workbench/workbenchHub.ts';
 export type {

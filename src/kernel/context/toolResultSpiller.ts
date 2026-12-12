@@ -44,40 +44,53 @@ export class ToolResultSpiller implements ToolResultSpillerPort {
     this.toolPolicies = perTool;
   }
 
-  /** 未超阈值或命中豁免则原样返回；否则外溢并替换为预览 + 读回指引。 */
+  /**
+   * 未超阈值或命中豁免则原样返回；否则外溢**应当外溢的那个字段**并替换为预览 + 读回指引。
+   *
+   * 2026-12-12 CR5 P2（R4-p14-3）：字段选择按 `ContextAssembler.toolContentOf` 的渲染口径——
+   * 失败看 `error`、成功看 `output`。旧实现先取 `output ?? error`，失败时把 **output 的预览写进
+   * error**：失败原因被覆盖、模型看到的是「大输出的开头」；且被外溢的 output 原文仍留在结果里，
+   * 存档比外溢前更大。现在的语义：
+   *  - 渲染字段先判：失败时 `error` 原文只可能被**它自己的**预览替换，绝不被 output 预览覆盖；
+   *  - 另一字段仅在自身超阈值时外溢（否则原样保留，与端口契约「另一字段原样保留」一致）。
+   */
   public async apply(toolName: string, result: ToolResult, sessionId: string): Promise<ToolResult> {
-    const target = result.output ?? result.error;
     const policy = this.toolPolicies.get(toolName) ?? this.policy;
-    if (this.exempt.includes(toolName) || !policy.needsSpill(target)) {
+    if (this.exempt.includes(toolName)) {
       return result;
     }
-    const content = target as string;
+    const field = ToolResultSpiller.spillableFieldOf(result, policy);
+    if (field === undefined) {
+      return result;
+    }
+    const content = result[field];
+    if (content === undefined) {
+      return result;
+    }
     const handle = await this.port.spill(content, sessionId);
-    return this.replace(result, this.render(content, handle.id, handle.bytes, toolName, policy));
+    const text = this.render(content, handle.id, handle.bytes, toolName, policy);
+    return { ...result, [field]: text };
   }
 
-  /** 用替代文本替换原输出（保持另一字段原样）。
-   * @param result 原始工具结果。
-   * @param text 外溢后的「有界预览 + 读回指引」文本。
-   * @returns 替换后的结果（被替换的字段是**模型真正会读到的那个**，另一字段原样保留）。
+  /**
+   * 选出本轮要外溢的字段（渲染字段优先，另一字段兜底）。
+   * @param result 工具结果。
+   * @param policy 该工具生效的策略。
+   * @returns 字段名；都不需要外溢时为 undefined。
    */
-  private replace(result: ToolResult, text: string): ToolResult {
-    const base = { callId: result.callId, ok: result.ok };
-    // 失败结果必须替换 `error`：`ContextAssembler.toolContentOf` 对 ok=false 只渲染 error，
-    // 原实现无条件替换 output 并把 error 丢掉 ⇒ 模型只看到「工具执行失败: 未知错误」，
-    // 既丢了失败原因，也永远拿不到 spill:// 读回句柄（大输出在失败路径上必被外溢）。
-    if (!result.ok && result.error !== undefined) {
-      return {
-        ...base,
-        error: text,
-        ...(result.output !== undefined ? { output: result.output } : {}),
-      };
+  private static spillableFieldOf(
+    result: ToolResult,
+    policy: SpillPolicy,
+  ): 'output' | 'error' | undefined {
+    // 失败结果的渲染字段是 error（`ContextAssembler.toolContentOf` 的 error ?? output 口径）。
+    const order: readonly ('output' | 'error')[] = result.ok ? ['output', 'error'] : ['error', 'output'];
+    for (const field of order) {
+      const value = result[field];
+      if (value !== undefined && policy.needsSpill(value)) {
+        return field;
+      }
     }
-    return {
-      ...base,
-      output: text,
-      ...(result.error !== undefined ? { error: result.error } : {}),
-    };
+    return undefined;
   }
 
   /** 渲染给模型的替代文本：有界预览 + 省略量 + 读回指引。

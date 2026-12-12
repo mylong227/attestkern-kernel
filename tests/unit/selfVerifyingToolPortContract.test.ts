@@ -585,6 +585,35 @@ test('⑬ 配对 trace：仅当引擎启用（有模式）且接了落盘端口�
   ]);
 });
 
+test('⑮ 调用期 ctx 根优先：子代理隔离树里的写用隔离树跑测试（R4/p19-2）', async () => {
+  const { port, runner } = rigOf({ policy: { maxRunsPerSession: 5 } });
+  const childRoot = '/ws/demo/.attestkern-worktrees/wt-1';
+  await port.execute(editOf('c1'), { sessionId: 's-child', workspaceRoot: childRoot });
+  assert.equal(runner.calls[0]?.cwd, childRoot, '测试 cwd 必须取 ctx 根，而不是装配期根');
+});
+
+test('⑯ exit 0 + 零测试 ⇒ 记失败（R4/p19-3：status 闸门不再被绕过）', async () => {
+  const { port, runner } = rigOf({ policy: { maxRunsPerSession: 5 } });
+  runner.queue.push({ exitCode: 0, output: '# tests 0\n# pass 0\n' });
+  const result = await port.execute(editOf('c1'), ctxOf('s1'));
+  assert.equal(result.ok, true, '工具本身成功；验证结论只经回灌与 lastFailure 表达');
+  assert.match(String(result.output), /零测试/u);
+  assert.match(String(port.lastFailure('s1')), /零测试/u);
+});
+
+test('⑰ 预算耗尽后不再粘滞旧失败：清 lastFailure 并给中性提示（R4/p19-5）', async () => {
+  const { port, runner, clock } = rigOf({ policy: { maxRunsPerSession: 1 } });
+  runner.queue.push({ exitCode: 1, output: FAILING_OUTPUT });
+  await port.execute(editOf('c1'), ctxOf('s1'));
+  assert.match(String(port.lastFailure('s1')), /自动跑测试未通过/u);
+
+  clock.advance(1_000);
+  const next = await port.execute(editOf('c2'), ctxOf('s1'));
+  assert.equal(port.lastFailure('s1'), undefined, '预算耗尽后不得继续宣称失败');
+  assert.match(String(next.output), /预算已用尽/u);
+  assert.match(String(next.output), /未被验证/u);
+});
+
 test('⑭ 过程奖励：测试实际跑了才记样本（带 noul、真实结果与时钟）；记录抛错 ⇒ 静默', async () => {
   const rewards = new FakeProcessRewards();
   const { port, runner, clock } = rigOf({ processRewards: rewards, verdictPredictor: new FakeDecisionEngine({ noul: 0.8 }), policy: { maxRunsPerSession: 5 } });
@@ -616,7 +645,7 @@ test('⑭ 过程奖励：测试实际跑了才记样本（带 noul、真实结�
   assert.equal(runner.calls.length, 3);
 });
 
-test('⑮ 改动目标解析：apply_patch 多文件补丁 ⇒ 目标是补丁里的全部文件（反思与奖励按此归档）', async () => {
+test('⑱ 改动目标解析：apply_patch 多文件补丁 ⇒ 目标是补丁里的全部文件（反思与奖励按此归档）', async () => {
   const reflections = new FakeReflections();
   const rewards = new FakeProcessRewards();
   const patch = [

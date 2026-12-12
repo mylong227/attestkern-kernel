@@ -33,6 +33,9 @@ export class TaintAttestationBuilder {
       parentTraceRef: input.parentTraceRef,
       systemPromptDigest: input.taint.systemPromptDigest(),
       dataPlaneMerkleRoot: input.taint.merkleRoot(),
+      // R4/p06-5：覆盖范围必须随根一起声明（否则「根只承诺了前 4096 字符」是静默的）。
+      dataPlaneChunkCount: input.taint.dataPlaneChunkCount,
+      dataPlaneTruncated: input.taint.dataPlaneTruncated,
       taintLatticeLevel: input.taint.level,
       toolEffectClass: input.toolEffectClass,
       ...(input.stepUpReceiptHash !== undefined
@@ -75,6 +78,23 @@ export class TaintAttestationBuilder {
       }
     }
     const nowSeconds = Math.floor((options.now ?? new Date()).getTime() / 1000);
+    // R4/p06-5 语义复核：覆盖范围字段存在时必须是合法形状（机读码，不静默忽略）——
+    // 截断标志写错（如字符串 "true"）会让离线复核者据它误判根的覆盖范围。
+    if (
+      attestation.dataPlaneChunkCount !== undefined &&
+      (!Number.isInteger(attestation.dataPlaneChunkCount) || attestation.dataPlaneChunkCount < 0)
+    ) {
+      problems.push({
+        code: 'MISSING_FIELD',
+        detail: 'dataPlaneChunkCount must be a non-negative integer',
+      });
+    }
+    if (
+      attestation.dataPlaneTruncated !== undefined &&
+      typeof attestation.dataPlaneTruncated !== 'boolean'
+    ) {
+      problems.push({ code: 'MISSING_FIELD', detail: 'dataPlaneTruncated must be a boolean' });
+    }
     if (!Number.isFinite(attestation.iat) || !Number.isFinite(attestation.exp)) {
       problems.push({ code: 'MISSING_FIELD', detail: 'iat/exp must be finite numbers' });
     } else if (attestation.exp <= nowSeconds) {

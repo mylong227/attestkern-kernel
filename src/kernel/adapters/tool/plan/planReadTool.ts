@@ -26,11 +26,11 @@ export class PlanReadTool {
   /**
    * 执行 plan_read：返回当前计划态快照。
    * @param call 模型传入的工具调用（本工具无参数）。
-   * @param _ctx 工具执行上下文（本工具不依赖，保留签名兼容）。
+   * @param ctx 工具执行上下文（取 sessionId 隔离计划态）。
    * @returns 尚未起草返回提示文本；否则返回计划 JSON（始终 ok:true）。
    */
-  public async handle(call: ToolCall, _ctx: ToolContext): Promise<ToolResult> {
-    const state = this.plan.get();
+  public async handle(call: ToolCall, ctx: ToolContext): Promise<ToolResult> {
+    const state = this.plan.get(ctx.sessionId);
     if (state === null) {
       return { callId: call.id, ok: true, output: `(尚无计划)` };
     }

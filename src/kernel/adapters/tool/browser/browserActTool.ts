@@ -13,7 +13,9 @@ import { log } from '../../../util/logger.ts';
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { BrowserSession } from '../../browser/browserSession.ts';
+import { BrowserAbort } from '../../browser/browserAbort.ts';
 import { PlaywrightBrowserSession } from '../../browser/playwrightBrowserSession.ts';
+import { BrowserActionTimeout } from "./browserActTool/browserActionTimeout.ts";
 import type { BrowserActToolOptions } from "./browserActTool/browserActToolOptions.ts";
 
 /** 缺省空闲关闭毫秒数（`defaults/limits.json` 的 `browser.idleCloseMs`）。 */
@@ -92,11 +94,18 @@ export class BrowserActTool {
    * @param _context 工具上下文（本工具不读工作区）。
    * @returns 工具结果。
    */
-  public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
+  public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
+    // R4/p20-6：已取消就不再启动动作（取消不是工具失败，原样上抛交上层收尾）。
+    context.signal?.throwIfAborted();
     const action = String(call.arguments['action'] ?? '');
     if (!BrowserActTool.isKind(action)) {
       return { callId: call.id, ok: false, error: `未知 browser_act 动作：${String(action)}` };
     }
+    // R4/p20-6：`timeout_ms` 夹紧到 limits 区间（模型给 1 小时/0 都不得让单次动作无界等待）。
+    const timeoutMs = BrowserActionTimeout.clamp(
+      call.arguments['timeout_ms'],
+      BrowserActionTimeout.ceilingOf(action, this.options.limits),
+    );
     const request: BrowserActionRequest = {
       kind: action,
       ...(typeof call.arguments['url'] === 'string' ? { url: call.arguments['url'] } : {}),
@@ -107,9 +116,9 @@ export class BrowserActTool {
       ...(typeof call.arguments['key'] === 'string' ? { key: call.arguments['key'] } : {}),
       ...(typeof call.arguments['dx'] === 'number' ? { dx: call.arguments['dx'] } : {}),
       ...(typeof call.arguments['dy'] === 'number' ? { dy: call.arguments['dy'] } : {}),
-      ...(typeof call.arguments['timeout_ms'] === 'number'
-        ? { timeoutMs: call.arguments['timeout_ms'] }
-        : {}),
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+      // R4/p20-6：会话取消信号随请求下传（引擎据此中止在飞动作，而不是等满超时）。
+      ...(context.signal !== undefined ? { signal: context.signal } : {}),
     };
     try {
       const result = await this.run(request);
@@ -118,6 +127,8 @@ export class BrowserActTool {
         ? { callId: call.id, ok: true, output: result.output }
         : { callId: call.id, ok: false, error: result.output };
     } catch (error) {
+      // 取消不是失败：不得转成 ok:false（那会把「用户停止」伪装成工具出错）。
+      BrowserAbort.rethrowIfCancellation(error);
       this.touchIdle();
       return {
         callId: call.id,
@@ -223,6 +234,7 @@ export class BrowserActTool {
             : {}),
           ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
           ...(this.options.ssrf !== undefined ? { ssrf: this.options.ssrf } : {}),
+          ...(this.options.chromiumSandbox !== undefined ? { chromiumSandbox: this.options.chromiumSandbox } : {}),
         });
       this.lazy = this.owned;
     }

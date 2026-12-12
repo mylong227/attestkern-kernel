@@ -21,8 +21,10 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolPort } from '../../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { MutationTargets } from './mutationTargets.ts';
 import { StackFrameParser } from './stackFrameParser.ts';
+import { TestEvidenceVerdict } from './testEvidenceVerdict.ts';
 import { TestFailureDigest } from './testFailureDigest.ts';
 import { VerdictTracer } from './verdictTracer.ts';
 
@@ -59,6 +61,11 @@ export class SelfVerifyingToolPort implements ToolPort {
    * 供回合完成闸门（`TurnRunner` 的可选 `completionGate`）询问：模型声明「做完了」时，
    * 若这里仍有内容，说明它对源码的改动**验证未通过**却打算收尾 —— 闸门会把它回灌并再给一步
    * （有界，每回合至多一次）。返回 `undefined` 表示「最近一次验证通过」或「本会话没跑过」。
+   *
+   * 2026-12-12 CR R4/p19-3：`exit 0 + 一条测试都没跑` 也算失败（判据由
+   * {@link TestEvidenceVerdict} 提供，与回合末闸门同一份）。
+   * 2026-12-12 CR R4/p19-5：预算耗尽后**不再沿用**旧摘要（否则该会话余下每回合都被判 failed），
+   * 见 {@link afterSourceWrite} 的预算分支。
    * @param sessionId 会话 id。
    * @returns 失败摘要；无失败记录时为 undefined。
    */
@@ -202,6 +209,17 @@ export class SelfVerifyingToolPort implements ToolPort {
       if (result.ran && result.passed !== undefined) {
         await this.recordProcessReward(call, context.sessionId, targets, noul, result);
       }
+    } else if (this.budgetExhausted(context.sessionId)) {
+      // 2026-12-12 CR R4/p19-5：预算打满且最后一次失败时，旧摘要原先永久粘滞（该会话此后
+      // 每回合都被判 failed）。预算耗尽不是「这次改动验证失败」，故丢弃旧结论，改为中性提示；
+      // 回合完成闸门因此回落到 unverified，而不是继续宣称 failed。
+      const hadStale = this.lastFailureBySession.delete(context.sessionId);
+      if (hadStale) {
+        notes.push(
+          `[自验证] 本会话自验证次数预算已用尽（${String(this.runs.get(context.sessionId) ?? 0)}/` +
+            `${String(this.wiring.policy.maxRunsPerSession)}），本次改动**未被验证**；先前的失败结论不再沿用。`,
+        );
+      }
     }
     // 配对 trace：预判（noul）与真实结果（testRan/testPassed/testExitCode）关联落盘，
     // 供离线 RLCD 温度校准与改进清单项训练。仅当 verdict 引擎启用（verdictMode 非空）时记录，
@@ -322,11 +340,14 @@ export class SelfVerifyingToolPort implements ToolPort {
   private async runTests(context: ToolContext): Promise<RunTestResult> {
     const { sessionId, signal } = context;
     const { policy, workspaceRoot, runner } = this.wiring;
+    // 2026-12-12 CR R4/p19-2：测试 cwd 按**调用期 ctx 根**解析（子代理 = 隔离工作树），
+    // 装配期根只作回落——否则子代理的改动去父树验证，结论张冠李戴。
+    const root = ToolWorkspaceRoot.of(workspaceRoot, context);
     const command = policy.narrowedCommand(this.failingTargets.get(sessionId) ?? []);
     try {
       const outcome = await runner.run(
         command,
-        workspaceRoot,
+        root,
         policy.timeoutMs,
         policy.maxOutputBytes,
         sessionId,
@@ -349,6 +370,16 @@ export class SelfVerifyingToolPort implements ToolPort {
           exitCode: outcome.exitCode ?? undefined,
           timedOut: false,
         };
+      }
+      // 2026-12-12 CR R4/p19-3：退出码 0 不再等于通过——零测试 / 计数含失败 仍记失败，
+      // 与回合末闸门共用 `TestEvidenceVerdict`（父会话走 kind:'status' 时同样被拦）。
+      const blocker = TestEvidenceVerdict.of(command, outcome.output).blocker();
+      if (blocker !== undefined) {
+        // 零测试多半是收窄命令把用例过滤空了：丢弃收窄集，下次回到全量命令。
+        this.failingTargets.delete(sessionId);
+        const note = `[自验证回环] ${blocker}`;
+        this.lastFailureBySession.set(sessionId, note);
+        return { note, ran: true, passed: false, exitCode: 0, timedOut: false };
       }
       this.failingTargets.delete(sessionId);
       this.lastFailureBySession.delete(sessionId);
@@ -424,6 +455,19 @@ export class SelfVerifyingToolPort implements ToolPort {
     }
     const last = this.lastRunAt.get(sessionId);
     return last === undefined || this.now() - last >= this.wiring.policy.cooldownMs;
+  }
+
+  /**
+   * 本会话的自验证次数预算是否已用尽（与冷却无关）。
+   *
+   * 存在理由（2026-12-12 CR R4/p19-5）：`allowRun` 为 false 有两种原因——冷却中（同一回合
+   * 反复写同一文件，仍应保留最近一次失败结论）与预算耗尽（再也不可能产生新的成功验证，
+   * 旧结论必须作废）。区分开才能避免「预算耗尽 ⇒ 永久 failed」。
+   * @param sessionId 会话 id。
+   * @returns 已用尽时为 true。
+   */
+  private budgetExhausted(sessionId: string): boolean {
+    return (this.runs.get(sessionId) ?? 0) >= this.wiring.policy.maxRunsPerSession;
   }
 
   /**

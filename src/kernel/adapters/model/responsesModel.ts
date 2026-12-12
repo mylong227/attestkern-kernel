@@ -88,8 +88,10 @@ export class ResponsesModel implements ModelPort {
         // 2026-10-03 修（审计 D1）：裸 `Error` 无 status/retryable 字段，429/5xx 永不重试。
         throw await ModelHttpErrors.from(response, `模型请求失败`, request);
       }
-      const payload = await ModelResponseShape.read(response, 'Responses');
-      return this.parseOutput(payload.body as ResponsesResponse);
+      const payload = await ModelResponseShape.read(response, 'Responses', {
+        timedOutOf: () => guard?.timedOut === true,
+      });
+      return this.parseOutput(payload.body as ResponsesResponse, payload.text);
     } catch (error) {
       throw this.guard.wrap(error, guard, `Responses 模型请求`);
     // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
@@ -316,10 +318,24 @@ export class ResponsesModel implements ModelPort {
 
   /** 解析响应为统一输出，并记录续接锚点。
    * @param body wire 层 JSON 响应。
+   * @param rawText 端点返回的**原始响应文本**（可选）：`generate` 路径直接传 `payload.text`，
+   *   畸形错误摘要因此是端点真实字节而不是「重新序列化后的 JSON」（R4/p21-5）；
+   *   流式路径没有整份原文，缺省退回有界摘要（见 {@link ModelResponseShape.boundedSummary}）。
    * @returns 统一模型输出；副作用：以 body.id 更新 lastResponseId 供下轮续接。
    */
-  private parseOutput(body: ResponsesResponse): ModelOutput {
-    const items = ModelResponseShape.requireArrayField(body, 'output', 'Responses', JSON.stringify(body)) as readonly ResponsesOutputItem[];
+  private parseOutput(body: ResponsesResponse, rawText?: string): ModelOutput {
+    // R4/p21-5：不再对整份响应体 `JSON.stringify`——那是每步一次的无谓序列化 + 一份临时大
+    // 字符串的内存尖峰，且会丢掉端点真实字节。有原文用原文；没有才做**有界**摘要（无整份序列化）。
+    const digest =
+      rawText !== undefined && rawText !== ''
+        ? rawText
+        : ModelResponseShape.boundedSummary(body);
+    const items = ModelResponseShape.requireArrayField(
+      body,
+      'output',
+      'Responses',
+      digest,
+    ) as readonly ResponsesOutputItem[];
     this.lastResponseId = body.id;
     const output: {
       reasoning?: string;

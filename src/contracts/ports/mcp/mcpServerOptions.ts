@@ -5,6 +5,12 @@ import type { ToolContext } from '../tool/tool/toolContext.ts';
 import type { ToolPort } from '../tool/tool/toolPort.ts';
 import type { McpCtaPort } from './mcpCtaPort.ts';
 import type { McpInputRequiredPort } from './mcpInputRequiredPort.ts';
+import type { McpToolObserverPort } from './mcpToolObserverPort.ts';
+export type {
+  McpToolDecisionObservation,
+  McpToolExecutionObservation,
+  McpToolObserverPort,
+} from './mcpToolObserverPort.ts';
 import type {
 McpServerInfo
 } from './mcpProtocolTypes.ts';
@@ -52,6 +58,14 @@ export interface McpServerOptions {
    * 缺省不检查（零行为变更）。
    */
   readonly cta?: McpCtaPort | undefined;
+  /**
+   * 可选**裁决/结果观察者**（R4/p03-4）：注入后每次 `tools/call` 的门禁裁决与真实执行都会
+   * 被观察（写入会话事件流 + 审计链，由组合根用 runtime 的 recorder/audit 实现）。
+   *
+   * 缺省 undefined = **保持旧行为**：外部客户端的工具执行不落 `tool_call`/`tool_result`，
+   * 审计链也没有对应 decision 记录（这条缺口是已知侧门，装配方应显式注入观察者）。
+   */
+  readonly toolObserver?: McpToolObserverPort | undefined;
   /** 可缓存结果的 TTL/范围（缺省保守默认值）。 */
   readonly cache?: McpCacheOptions | undefined;
   /** 官方扩展协商位（缺省空对象；只声明真正实现的扩展）。 */

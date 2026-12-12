@@ -56,6 +56,26 @@ export class RuntimeLimits {
   }
 
   /**
+   * 内核自带 HTTP 端点（AG-UI / MCP / Workbench）的**生效**连接上限。
+   *
+   * 2026-12-12 CR4（R4/p17-4）：这些端点此前各读 `defaults()`——配置与环境变量对它们完全
+   * 无效（同一份 limits 在 app 侧走 `resolve`、在内核端点走「出厂值」），运维「降连接数防
+   * fd 耗尽」时表现为部分生效。现在统一走本入口（配置 > 环境变量 > 数据默认值），
+   * 让端点之间只剩**一个**口径，而不是每个端点各自写一遍 `resolve(...).http.maxConnections`。
+   *
+   * @param config `attestkern.json` 的 `limits` 段（缺省表示未配置）。
+   * @param env 环境变量表（缺省 `process.env`；判据可注入）。
+   * @returns 生效连接上限。
+   * @throws Error 配置项或环境变量不是合法整数 / 越界时抛出（绝不静默回落）
+   */
+  public httpMaxConnections(
+    config?: RuntimeLimitsConfig,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
+  ): number {
+    return this.resolveHttp(config?.http, env).maxConnections;
+  }
+
+  /**
    * 出厂默认值（不读环境变量、不读配置）。
    * @returns 数据文件里的完整限制表。
    */

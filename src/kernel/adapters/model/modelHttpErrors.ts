@@ -72,7 +72,10 @@ export class ModelHttpErrors {
     const retryAfterMs =
       retryAfter === null ? undefined : ModelHttpErrors.parseRetryAfter(retryAfter);
     // 非 2xx 时消费掉响应体：既留下可定位的真实原因，也避免连接因 body 未读而无法复用。
-    const bodyText = await response.text().catch(() => '<unreadable>');
+    // R4/p21-4：**有界**读取（64 KiB 即停并取消流）。旧实现 `response.text()` 无界整读——
+    // 坏掉/被劫持/写错的重定向端点返回 500 + 数 GB body（或正文持续推送）时进程先 OOM，
+    // 根本得不到「请求失败」这个结论。
+    const bodyText = await ModelResponseShape.drainBounded(response);
     const dump: Record<string, unknown> = {
       status,
       label,

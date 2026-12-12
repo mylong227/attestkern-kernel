@@ -378,6 +378,9 @@ export class AgUiEventMapper {
       ? (event.payload as Record<string, unknown>)
       : {};
     // AG-UI 是给第三方前端的事件流：凭据键（token/apiKey/secret…）一律打码后再映射。
+    // 2026-12-12 CR4/p16-2：打码必须与 `ACTIVITY_SNAPSHOT` 分支同口径——只按键名判定会把
+    // 自由文本形态的凭据（`Bearer sk-…`、`API_KEY=…`）原样下发。唯一实现见
+    // `AgUiActivityMapper.redactPayload`（结构键名 + 字符串叶值文本形态）。
     // 2026-12-12 CR5：`resumeToken` 这类**协议控制字段**不是凭据——前端必须原样带回它才能构造
     // 恢复命令（`ResumeCommand` 令牌不符即 RESUME_INVALID）。打码器按「键名像 token」判定，
     // 会把它一并吞掉，等于让 AG-UI 面的挂起/恢复永久不可用；故打码后按白名单恢复。
@@ -385,7 +388,7 @@ export class AgUiEventMapper {
     let masked: unknown = raw;
     try {
       JSON.stringify(raw);
-      masked = AgUiEventMapper.restoreControlKeys(raw, SecretRedactor.redact(raw));
+      masked = AgUiEventMapper.restoreControlKeys(raw, AgUiActivityMapper.redactPayload(raw));
     } catch {
       masked = raw;
     }

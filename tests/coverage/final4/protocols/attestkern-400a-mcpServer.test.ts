@@ -125,6 +125,118 @@ describe('McpServer：params 缺省与 notification 缺省', () => {
   });
 });
 
+describe('McpServer：notifications/cancelled 取消在途 tools/call（归属校验）', () => {
+  /** 取消通知（`params._meta.clientInfo` 即归属）。 */
+  const cancelOf = (requestId: number, client: string): RpcMessage => ({
+    jsonrpc: '2.0',
+    method: McpProtocol.NOTIFICATION_CANCELLED,
+    params: {
+      requestId,
+      _meta: { [McpProtocol.META_CLIENT_INFO]: { name: client, version: '1.0' } },
+    },
+  } as RpcMessage);
+
+  /** 给请求补 `_meta.clientInfo`（归属由发起方自述）。 */
+  const withClient = (message: RpcMessage, client: string): RpcMessage => {
+    const params = (message as { params?: Record<string, unknown> }).params ?? {};
+    params['_meta'] = {
+      ...(params['_meta'] as Record<string, unknown>),
+      [McpProtocol.META_CLIENT_INFO]: { name: client, version: '1.0' },
+    };
+    return message;
+  };
+
+  test('归属一致的取消：工具收到 abort，且被取消的请求不回包', async () => {
+    const transport = new CaptureTransport();
+    const started: { signal: AbortSignal | undefined } = { signal: undefined };
+    const server = new McpServer(
+      optionsOf(transport, {
+        tools: {
+          name: 'attestkern-400a-pending-tools',
+          list: () => [{ name: TOOL_NAME, description: '慢工具', parameters: { type: 'object', properties: {} } }],
+          execute: async (call, context) => {
+            started.signal = context.signal;
+            const signal = context.signal;
+            if (signal !== undefined && !signal.aborted) {
+              await new Promise<void>((resolve) => {
+                signal.addEventListener('abort', () => resolve(), { once: true });
+              });
+            }
+            return { callId: call.id, ok: true, output: 'done' };
+          },
+        },
+      }),
+    );
+    const pending = server.handle(
+      withClient(modern(11, McpProtocol.METHOD_TOOLS_CALL, { name: TOOL_NAME, arguments: {} }), 'client-a'),
+    );
+    for (let tick = 0; tick < 50 && started.signal === undefined; tick += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    assert.ok(started.signal !== undefined, '工具必须已开始执行');
+    await server.handle(cancelOf(11, 'client-a'));
+    await pending;
+    assert.equal(started.signal.aborted, true, '取消必须真正中止在途工具');
+    assert.equal(
+      transport.messages.some((message) => 'id' in message && message.id === 11),
+      false,
+      '被取消的请求不得回包',
+    );
+  });
+
+  test('归属不符的取消被忽略：另一个客户端关不掉在途调用', async () => {
+    const transport = new CaptureTransport();
+    const started: { signal: AbortSignal | undefined } = { signal: undefined };
+    const release: { resolve?: () => void } = {};
+    const server = new McpServer(
+      optionsOf(transport, {
+        tools: {
+          name: 'attestkern-400a-foreign-tools',
+          list: () => [{ name: TOOL_NAME, description: '慢工具', parameters: { type: 'object', properties: {} } }],
+          execute: async (call, context) => {
+            started.signal = context.signal;
+            await new Promise<void>((resolve) => {
+              release.resolve = resolve;
+            });
+            return { callId: call.id, ok: true, output: 'done' };
+          },
+        },
+      }),
+    );
+    const pending = server.handle(
+      withClient(modern(12, McpProtocol.METHOD_TOOLS_CALL, { name: TOOL_NAME, arguments: {} }), 'client-a'),
+    );
+    for (let tick = 0; tick < 50 && started.signal === undefined; tick += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    await server.handle(cancelOf(12, 'client-b'));
+    assert.equal(started.signal?.aborted, false, '非归属方的取消不得中止工具');
+    release.resolve?.();
+    await pending;
+    assert.equal(
+      transport.messages.some((message) => 'id' in message && message.id === 12),
+      true,
+      '未被取消的请求必须回包',
+    );
+  });
+
+  test('订阅取消同样校验归属：别人关不掉订阅流', async () => {
+    const transport = new CaptureTransport();
+    const server = new McpServer(optionsOf(transport));
+    await server.handle(
+      withClient(
+        modern(7, McpProtocol.METHOD_SUBSCRIPTIONS_LISTEN, { notifications: { toolsListChanged: true } }),
+        'client-a',
+      ),
+    );
+    assert.equal(server.notifyToolsChanged(), 1);
+    await server.handle(cancelOf(7, 'client-b'));
+    assert.equal(server.notifyToolsChanged(), 1, '归属不符的取消失效');
+    await server.handle(cancelOf(7, 'client-a'));
+    assert.equal(server.notifyToolsChanged(), 0, '归属一致的取消关闭订阅');
+  });
+});
+
 describe('McpServer：结果装饰', () => {
   test('旧 initialize 缺少现代信封时明确拒绝', async () => {
     const transport = new CaptureTransport();

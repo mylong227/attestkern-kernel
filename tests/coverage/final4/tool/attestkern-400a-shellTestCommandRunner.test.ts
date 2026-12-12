@@ -123,14 +123,20 @@ describe('ShellTestCommandRunner：fail-closed 准备阶段', () => {
 });
 
 describe('ShellTestCommandRunner：执行结果归一化', () => {
-  test('正常退出：合并 stdout+stderr，退出码与超时透传', async () => {
+  test('正常退出：stdout 与 stderr 加 `[stderr]` 分隔（与 shell 工具同源），退出码与超时透传', async () => {
     const runner = new ShellTestCommandRunner(
       new FakeSandbox(),
       gateOf(undefined),
       runnerOf({ stdout: 'out-', stderr: 'err', exitCode: 3, timedOut: true }),
     );
     const outcome = await runner.run('npm test', '.', 1_000, 1_024, 'sess');
-    assert.deepEqual(outcome, { exitCode: 3, output: 'out-err', timedOut: true, truncated: false });
+    // 2026-12-12 CR R4/p19-4：不再无分隔拼接（stdout 末行会与 stderr 首行粘连）。
+    assert.deepEqual(outcome, {
+      exitCode: 3,
+      output: 'out-\n[stderr] err',
+      timedOut: true,
+      truncated: false,
+    });
   });
 
   test('输出溢出：退出码置 null 且标记 truncated', async () => {
@@ -143,5 +149,60 @@ describe('ShellTestCommandRunner：执行结果归一化', () => {
     assert.equal(outcome.exitCode, null);
     assert.equal(outcome.truncated, true);
     assert.equal(outcome.output, 'x');
+  });
+});
+
+describe('ShellTestCommandRunner：与主 shell 同源 + 子根隔离（R4/p19-4 / p19-2 / p22-5）', () => {
+  test('环境白名单保留 NODE_OPTIONS；按 cwd rescope 并结束释放', async () => {
+    const previous = process.env.NODE_OPTIONS;
+    process.env.NODE_OPTIONS = '--max-old-space-size=2048';
+    try {
+      const seenRoots: string[] = [];
+      const released: string[] = [];
+      const scoped: SandboxPort = {
+        name: 'scoped',
+        check: async () => ({ allowed: true }),
+        wrapCommand: (command) => `wrapped ${command}`,
+        releaseWrappedCommand: (command, cwd) => released.push(`${cwd}|${command}`),
+      };
+      const sandbox: SandboxPort = {
+        name: 'parent',
+        check: async () => ({ allowed: true }),
+        wrapCommand: (command) => command,
+        rescope: (workspaceRoot: string): SandboxPort => {
+          seenRoots.push(workspaceRoot);
+          return scoped;
+        },
+      };
+      let env: NodeJS.ProcessEnv | undefined;
+      const runner = new ShellTestCommandRunner(
+        sandbox,
+        gateOf(undefined),
+        {
+          run: async (_command: string, options: { readonly env: NodeJS.ProcessEnv }) => {
+            env = options.env;
+            return {
+              stdout: Buffer.from('ok', 'utf8'),
+              stderr: Buffer.alloc(0),
+              exitCode: 0,
+              overflowed: false,
+              timedOut: false,
+            };
+          },
+        } as unknown as Pick<ShellProcessRunner, 'run'>,
+      );
+      const cwd = '/ws/parent/.attestkern-worktrees/wt-1';
+      const outcome = await runner.run('npm test', cwd, 1_000, 1_024, 'sess');
+      assert.equal(outcome.output, 'ok');
+      assert.deepEqual(seenRoots, [cwd], '自验证必须按调用期根重建沙箱（子代理隔离树）');
+      assert.equal(env?.['NODE_OPTIONS'], '--max-old-space-size=2048', '宿主构建参数不得被整段丢弃');
+      assert.deepEqual(released, [`${cwd}|npm test`], '命令结束必须释放包装临时工件');
+    } finally {
+      if (previous === undefined) {
+        delete process.env.NODE_OPTIONS;
+      } else {
+        process.env.NODE_OPTIONS = previous;
+      }
+    }
   });
 });

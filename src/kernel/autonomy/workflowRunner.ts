@@ -604,11 +604,14 @@ export class WorkflowRunner {
       }
     }
     if (snapshot !== undefined) {
-      const restored = snapshot.restore();
+      const report = snapshot.restore();
+      // R4/p09-4：`restored` 只计真正恢复的文件；跳过项（目录/通配符/越界/失败）如实入日志，
+      // 不再让「files: 0, restored: 0」这种无声回滚冒充成功。
       log.warn('workflow.step.rollback', {
         stepId: step.id,
         files: snapshot.size,
-        restored,
+        restored: report.restored,
+        skipped: report.skipped,
       });
     }
     return WorkflowStepResults.failed(step, lastError, startedAt, this.options.onNodeUpdate);

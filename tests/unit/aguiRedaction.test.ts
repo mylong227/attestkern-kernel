@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
+import { AgUiActivityMapper } from '../../src/protocols/agui/aguiActivityMapper.ts';
 import { AgUiEventMapper } from '../../src/protocols/agui/aguiEventMapper.ts';
 
 const mapper = (): AgUiEventMapper => new AgUiEventMapper({ threadId: 't', runId: 'r' });
@@ -52,4 +53,24 @@ test('model：usage 的 token 计数不被当成凭据误遮', () => {
   }));
   const usage = events.find((entry) => entry.type === 'CUSTOM');
   assert.deepEqual(usage?.value, { promptTokens: 3, completionTokens: 4, totalTokens: 7 });
+});
+
+test('ACTIVITY_SNAPSHOT：自由文本形态的凭据同样被打码（与 TOOL_CALL_ARGS 同口径）', () => {
+  // 2026-12-12 CR4/p16-2：ACTIVITY 分支此前只按键名打码——`command`/`content` 这类键名
+  // 不像凭据，里面的 `Bearer sk-…` / `API_KEY=…` 会原样进第三方 SSE。
+  const activities = new AgUiActivityMapper();
+  const events = activities.eventsFor(eventOf('tool_call', {
+    callId: 'c-redact',
+    name: 'shell',
+    args: {
+      command: 'curl -H "Authorization: Bearer abcdefgh12345678" https://x',
+      content: 'OPENAI_API_KEY=sk-live-abcdefghijklmnop',
+      headers: { authorization: 'Bearer sk-live-abcdefghijklmnop' },
+    },
+  }));
+  assert.equal(events.length, 1);
+  const serialized = JSON.stringify(events[0]);
+  assert.doesNotMatch(serialized, /sk-live-abcdefghijklmnop/u, '凭据形态必须打码');
+  assert.doesNotMatch(serialized, /Bearer abcdefgh12345678/u, '自由文本 Bearer 必须打码');
+  assert.match(serialized, /redacted/u);
 });

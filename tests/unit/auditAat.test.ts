@@ -196,6 +196,8 @@ test('AatExporter：覆盖全部审计 kind 与原生事件映射', () => {
     kind: 'delegation',
     at: AT,
     delegationId: 'del-1',
+    delegationTokenId: 'del:token-1',
+    issuerKid: 'agent-a',
     parentAgentId: 'agent-a',
     childAgentId: 'agent-b',
     scopeDigest: 'b'.repeat(64),

@@ -78,12 +78,15 @@ test('ModelReranker：重复序号去重后覆盖全量才采信（否则回退�
 });
 
 test('SkillManifestSigner.verify：公钥非法时 fail-closed 返回 false', () => {
-  const valid = SkillManifestSigner.verify({
-    version: 1,
-    skills: [],
-    publicKey: 'not-a-pem',
-    signature: 'AAAA',
-  });
+  const valid = SkillManifestSigner.verify(
+    {
+      version: 1,
+      skills: [],
+      publicKey: 'not-a-pem',
+      signature: 'AAAA',
+    },
+    'not-a-pem',
+  );
   assert.equal(valid, false);
 });
 

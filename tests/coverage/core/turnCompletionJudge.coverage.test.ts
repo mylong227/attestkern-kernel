@@ -225,6 +225,31 @@ test('闸门放行（undefined）后清除上次签名：再次同签名仍会�
   assert.equal(await blockedJudge.judge(blockedClaim, 'sess-clear', 2, false), 'retry');
 });
 
+test('R4/p13-3：同回合二次宣告不清失败签名 ⇒ 跨回合同签名仍触发 VRR-Stop', async () => {
+  const ledger = new TurnFailureLedger();
+  const gate = new StubGate('status', 'sha256:cafebabe');
+  const judge = new TurnCompletionJudge({ recorder: recorderOf(), completionGate: gate, failureLedger: ledger });
+
+  // 回合一：首次宣告 ⇒ 回灌失败签名并 retry；同回合二次宣告（claim.gated）只放行、不再核验。
+  const first = claimOf();
+  assert.equal(await judge.judge(first, 'sess-vrr-cross', 1, false), 'retry');
+  assert.equal(first.gated, true);
+  assert.equal(await judge.judge(first, 'sess-vrr-cross', 2, false), 'done');
+  assert.equal(first.verificationState, 'unverified');
+
+  // 回合二（新 claim，同一会话、同签名）：签名必须仍在 ⇒ VRR-Stop 收尾（旧实现被二次宣告清掉，误判 retry）。
+  const second = claimOf();
+  const gateAgain = new StubGate('status', 'sha256:cafebabe');
+  const judgeAgain = new TurnCompletionJudge({
+    recorder: recorderOf(),
+    completionGate: gateAgain,
+    failureLedger: ledger,
+  });
+  assert.equal(await judgeAgain.judge(second, 'sess-vrr-cross', 1, false), 'done');
+  assert.equal(second.gated, true);
+  assert.equal(second.verificationState, 'failed', '跨回合同签名必须止损并如实记 failed');
+});
+
 test('独立审查 reviewBlock：blocker/major 阻断并 retry，minor 不阻断', async () => {
   const reviewer = new StubReviewer();
   reviewer.report = {

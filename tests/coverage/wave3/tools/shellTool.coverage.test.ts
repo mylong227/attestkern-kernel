@@ -53,11 +53,17 @@ class StubLedger {
 }
 
 class StubJobs {
-  public readonly starts: { readonly command: string; readonly env: NodeJS.ProcessEnv }[] = [];
+  public readonly starts: {
+    readonly command: string;
+    readonly env: NodeJS.ProcessEnv;
+    readonly sessionId: string | undefined;
+  }[] = [];
+  public readonly releases: string[] = [];
   public job: BackgroundJob = {
     id: 'bg-7',
     pid: 987,
     command: 'npm test',
+    sessionId: 'sess-shell',
     logFile: '/tmp/jobs/bg-7.log',
     startedAt: 0,
     status: 'running',
@@ -65,10 +71,18 @@ class StubJobs {
   };
   public fail = false;
 
-  public start(command: string, env: NodeJS.ProcessEnv): BackgroundJob {
-    this.starts.push({ command, env });
+  public start(
+    command: string,
+    env: NodeJS.ProcessEnv,
+    options: { readonly cwd?: string | undefined; readonly sessionId?: string | undefined } = {},
+  ): BackgroundJob {
+    this.starts.push({ command, env, sessionId: options.sessionId });
     if (this.fail) throw new Error('spawn failed');
     return this.job;
+  }
+
+  public attachRelease(id: string, release: () => void): void {
+    this.releases.push(`${id}:${String(release !== undefined)}`);
   }
 }
 
@@ -230,6 +244,8 @@ test('后台：未注入注册表 ⇒ 明确失败；注入 ⇒ 作业信息 + �
   assert.match(String(result.output), /shell_job \{action:"output", id:"bg-7"\}/);
   assert.match(String(result.output), /日志：\/tmp\/jobs\/bg-7\.log/);
   assert.equal(jobs.starts[0]?.env['EXTRA'], '1');
+  assert.equal(jobs.starts[0]?.sessionId, 'sess-shell', '会话 id 必须随作业归属落库（R4/p19-1）');
+  assert.equal(jobs.releases.length, 1, '作业结束释放回调必须登记到注册表（R4/p22-5）');
   assert.equal(runner.runs.length, 0, '后台路径不经过前台执行器');
 
   jobs.fail = true;

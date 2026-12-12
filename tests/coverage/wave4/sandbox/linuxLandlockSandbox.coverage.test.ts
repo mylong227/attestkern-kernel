@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { chmodSync,mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, test, vi } from 'vitest';
 
 import { ErrorCode } from '../../../../src/contracts/errors/attestError.ts';
@@ -301,7 +301,7 @@ test('dryRun：available 为真但 helperPath 为 null 的防御分支返回空�
 });
 
 test('wrapCommand：helper 可用时把 shell 命令包进 helper，不可用时抛 fail-closed 错误', () => {
-  const available = new LinuxLandlockSandbox('/ws', {
+  const available = new LinuxLandlockSandbox('/work', {
     platform: 'linux',
     kernelRelease: '6.1.0',
     securityFsReadable: true,
@@ -311,10 +311,10 @@ test('wrapCommand：helper 可用时把 shell 命令包进 helper，不可用时
   const wrapped = available.wrapCommand('echo hi', '/work');
   assert.equal(
     wrapped,
-    `'/opt/helper' '--workspace' '/work' '--' '/bin/sh' '-c' 'echo hi'`,
+    `'/opt/helper' '--workspace' '${resolve('/work')}' '--' '/bin/sh' '-c' 'echo hi'`,
   );
 
-  const unavailable = new LinuxLandlockSandbox('/ws', { platform: 'win32' });
+  const unavailable = new LinuxLandlockSandbox('/work', { platform: 'win32' });
   assert.throws(
     () => unavailable.wrapCommand('echo hi', '/work'),
     (error: unknown) =>
@@ -322,6 +322,21 @@ test('wrapCommand：helper 可用时把 shell 命令包进 helper，不可用时
       'code' in error &&
       (error as { code: unknown }).code === ErrorCode.NOT_READY &&
       /fail-closed/u.test(error.message),
+  );
+});
+
+test('wrapCommand：cwd 越界（不在沙箱根内）⇒ fail-closed', () => {
+  const available = new LinuxLandlockSandbox('/work', {
+    platform: 'linux',
+    kernelRelease: '6.1.0',
+    securityFsReadable: true,
+    helperPath: '/opt/helper',
+    helperExecutable: true,
+  });
+  assert.throws(
+    () => available.wrapCommand('echo hi', '/elsewhere'),
+    /沙箱拒绝 cwd/u,
+    'helper 的唯一可写根必须是构造期根（R4/p22-4）',
   );
 });
 

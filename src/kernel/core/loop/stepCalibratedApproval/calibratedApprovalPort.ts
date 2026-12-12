@@ -1,5 +1,6 @@
 import type { ApprovalDecision } from '../../../../contracts/ports/runtime/approval/approvalDecision.ts';
 import type { ApprovalPort } from '../../../../contracts/ports/runtime/approval/approvalPort.ts';
+import { APPROVAL_SOURCE_CAPFLOW_CONFIRM } from '../../../../contracts/ports/runtime/approval/approvalRequest.ts';
 import type { ApprovalRequest } from '../../../../contracts/ports/runtime/approval/approvalRequest.ts';
 import type { CalibrationFeed } from "../../../../contracts/ports/security/calibrationFeed.ts";
 import type { ConformalDecisionEvidence } from '../../../../contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
@@ -42,6 +43,21 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
 
   /** {@inheritdoc ApprovalPort.decide} */
   public async decide(request: ApprovalRequest): Promise<ApprovalDecision> {
+    // R4/p11-3（P2）：CapFlow 确认门**不得**被统计放行装饰绕过。
+    //
+    // 为什么必须在这里拦：`ToolRiskScorer` 的特征面刻意不含污点级（见该类自述），而确认门
+    // 恰恰是为「用不可信数据拼出的、看起来平淡的调用」设的——它的风险分天然偏低，被共形
+    // 放行命中的概率反而最高。放过去之后 AAT 里留下的是带 conformal 证据的 approved 记录，
+    // 审计面看不出「本该问人却没问」。确认门的裁决只能来自真人/宿主：这里原样委托内层
+    // 审批端口（不产生证据、不消耗校准单元、不改写裁决）。
+    if (request.source === APPROVAL_SOURCE_CAPFLOW_CONFIRM) {
+      log.info('approval.conformal.skipped_capflow_confirm', {
+        sessionId: request.sessionId,
+        callId: request.callId ?? '',
+        tool: request.toolName,
+      });
+      return this.inner.decide(request);
+    }
     const riskScore = ToolRiskScorer.score(request);
     const effectClass = ContextTaint.effectClassOf({
       id: 'calibrated-approval',

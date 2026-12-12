@@ -157,7 +157,8 @@ test('Anthropic 流：tool_use 漏发 id 时合成确定性 id（不丢弃调用
       });
       const output = await model.stream(request, { onText: () => {} });
       assert.equal(output.toolCalls?.length, 1);
-      assert.equal(output.toolCalls?.[0]?.id, 'anthropic-tool-0');
+      // 2026-12-12 CR5：合成 id 带进程/实例随机域（唯一域从「实例」扩到「进程×实例」）。
+      assert.match(String(output.toolCalls?.[0]?.id), /^anthropic-tool-[0-9a-z]+-[0-9a-f]{8}-[0-9a-f]{6}-0$/u);
       assert.equal(output.toolCalls?.[0]?.name, 'read_file');
       assert.deepEqual(output.toolCalls?.[0]?.arguments, { path: 'a.ts' });
     },

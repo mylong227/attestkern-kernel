@@ -1,3 +1,12 @@
+/**
+ * CapFlow 确认门的裁决来源标注（`ApprovalRequest.source` 的**取值单一来源**）。
+ *
+ * 2026-12-12 CR5 R4/p11-3：共形放行装饰器（`CalibratedApprovalPort`）必须**跳过**
+ * 这类请求——统计放行只适用于门禁侧的常规审批；CapFlow 确认门是污点绝对面，只能由
+ * 真人/宿主裁决。来源标注此前是两处字面量（本文件注释 + 两个实现），改一处漏一处。
+ */
+export const APPROVAL_SOURCE_CAPFLOW_CONFIRM = 'capflow-confirm';
+
 /** 审批请求。 */
 export interface ApprovalRequest {
   readonly sessionId: string;

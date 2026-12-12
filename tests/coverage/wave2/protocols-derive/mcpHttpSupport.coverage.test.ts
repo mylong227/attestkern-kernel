@@ -544,10 +544,10 @@ describe('McpSubscriptionService', () => {
     assert.equal(service.publish({ kind: 'resourcesListChanged' }), 0);
     assert.equal(service.publish({ kind: 'resourceUpdated', uri: 'file:///a' }), 1);
     assert.equal(service.publish({ kind: 'resourceUpdated', uri: 'file:///b' }), 0);
-    service.cancel(1);
+    service.cancel(1, '');
     assert.equal(channel?.closes, 1);
-    service.cancel(999);
-    service.cancel({});
+    service.cancel(999, '');
+    service.cancel({}, '');
     assert.equal(service.closeAll(), 0);
   });
 

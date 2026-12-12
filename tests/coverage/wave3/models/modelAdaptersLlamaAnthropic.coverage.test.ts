@@ -171,7 +171,7 @@ test('LlamaCppModel.generate：请求体序列化（图像/工具/推理/结构�
   assert.equal(output.usage?.totalTokens, 5);
   assert.equal(output.finishReason, 'stop');
   assert.equal(output.toolCalls?.length, 5);
-  assert.equal(output.toolCalls?.[0]?.id, 'ollama-tool-0');
+  assert.match(String(output.toolCalls?.[0]?.id), /^ollama-tool-[0-9a-z]+-[0-9a-f]{8}-[0-9a-f]{6}-0$/u);
   assert.deepEqual(output.toolCalls?.[0]?.arguments, { path: 'a.ts' });
   assert.deepEqual(output.toolCalls?.[1]?.arguments, { text: 'x' });
   assert.deepEqual(output.toolCalls?.[2]?.arguments, {});
@@ -324,7 +324,8 @@ test('LlamaCppModel.stream：空行/尾部分片工具调用/非法尾部/稀疏
   );
   const badTail = await model.stream(requestOf([userMessage('hi')]), { onText: () => undefined });
   assert.equal(badTail.text, 'body');
-  assert.equal(badTail.usage?.promptTokens, 4);
+  // R3-U8：只有 prompt_eval_count、缺 eval_count ⇒ 用量按「未上报」处理（不伪造 completion=0）。
+  assert.equal(badTail.usage, undefined);
 
   stubFetch(() =>
     ndjsonResponse([
@@ -626,7 +627,9 @@ test('AnthropicModel.stream：SSE 文本/思考/工具/强制结构化/用量/�
   assert.equal(output.toolCalls?.[0]?.id, 'toolu_1');
   assert.equal(output.toolCalls?.[1]?.name, 'write');
   assert.match(output.toolCalls?.[1]?.id ?? '', /^anthropic-tool-/u);
-  assert.equal(output.toolCalls?.[1]?.parseError !== undefined, true);
+  // R3-U3：该 tool_use 块没有 input_json_delta ⇒ 参数为空串，按「无参数」窄化为 {}（不再判解析失败）。
+  assert.equal(output.toolCalls?.[1]?.parseError, undefined);
+  assert.deepEqual(output.toolCalls?.[1]?.arguments, {});
   assert.equal(output.usage?.promptTokens, 15);
   assert.equal(output.usage?.completionTokens, 7);
   assert.equal(output.usage?.cachedPromptTokens, 3);

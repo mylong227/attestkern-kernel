@@ -25,6 +25,15 @@ export interface PluginManifest {
   readonly permissions?: readonly string[];
   /** 入口文件（相对插件目录），默认 index.js。 */
   readonly entry?: string;
-  /** 来源标记，便于 UI/CLI 展示。 */
+  /**
+   * **安全相关**：装载器据此选择隔离档（`bundled`/`local` ⇒ 宿主进程内 import；
+   * `remote`/缺失 ⇒ Worker + OS 沙箱）。
+   *
+   * **磁盘上的值不可信**（R4/p02-2）：清单在 `<workspaceRoot>/.attestkern/plugins` 里、
+   * 工作区内可写，模型一次 `write_file` 就能把 `remote` 翻成 `local`。因此缺省的默认目录
+   * 必须由宿主侧安装记录（`<AttestHome>/plugin-trust.json`：安装来源 + 清单摘要）背书才
+   * 按 `bundled`/`local` 处理；记录缺失/损坏/摘要不符一律降级为不可信（Worker）。
+   * 只有运维显式指定的自定义 `plugin.dir`（非默认工作区路径）才认可自述值。
+   */
   readonly source?: 'bundled' | 'local' | 'remote';
 }

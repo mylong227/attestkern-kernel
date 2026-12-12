@@ -23,6 +23,7 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolPort } from '../../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { LspDiagnosticsRenderer } from '../lsp/lspDiagnosticsRenderer.ts';
+import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { MutationTargets } from './mutationTargets.ts';
 import type { PostWriteDiagnosticsWiring } from "./postWriteDiagnosticsPort/postWriteDiagnosticsWiring.ts";
 import { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
@@ -93,7 +94,7 @@ export class PostWriteDiagnosticsPort implements ToolPort {
     if (!result.ok || !this.wiring.shouldCheck(call.name, call.arguments)) {
       return result;
     }
-    const note = await this.collect(call);
+    const note = await this.collect(call, context);
     if (note === undefined) {
       return result;
     }
@@ -105,10 +106,12 @@ export class PostWriteDiagnosticsPort implements ToolPort {
    * 对本次改动的源码目标取诊断，拼出（仅在确有 error 时的）回灌文本。
    *
    * @param call 本次工具调用（用于解析目标路径）。
+   * @param context 工具上下文（2026-12-12 CR R4/p19-2：根按 ctx 解析，子代理 = 隔离工作树）。
    * @returns 回灌文本；无 error 级诊断或全部取数失败时为 `undefined`。
    */
-  private async collect(call: ToolCall): Promise<string | undefined> {
-    const targets = PostWriteDiagnosticsPort.targetsOf(call, this.wiring.workspaceRoot);
+  private async collect(call: ToolCall, context: ToolContext): Promise<string | undefined> {
+    const root = ToolWorkspaceRoot.of(this.wiring.workspaceRoot, context);
+    const targets = PostWriteDiagnosticsPort.targetsOf(call, root);
     const sections: string[] = [];
     for (const target of targets.slice(0, MAX_CHECKED_FILES)) {
       const report = await this.diagnose(target);

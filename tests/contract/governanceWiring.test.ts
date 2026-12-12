@@ -48,7 +48,7 @@ test('m9-wiring-governance-telemetry：遥测链经公开子路径可写/可续/
   assert.equal(second, 2);
   assert.deepEqual(
     sink.verify(),
-    { ok: true, count: 2 },
+    { state: 'verified', ok: true, legacy: false, chainFieldsMissing: false, count: 2 },
     '写入两条后链必须完整',
   );
 

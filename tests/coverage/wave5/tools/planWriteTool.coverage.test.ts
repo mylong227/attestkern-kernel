@@ -168,9 +168,10 @@ test('已批准且步骤未变 ⇒ 如实回报保持 approved（不谎称 draft
 
   // 用真实 MemoryPlan 验证 approved 保持语义与文案。
   const memory = new MemoryPlan();
-  memory.write({ steps: [{ description: 'a' }] });
-  memory.present();
-  memory.decide('approve');
+  // 2026-12-12 CR5：计划态按会话隔离——准备与调用必须用同一 sessionId。
+  memory.write({ steps: [{ description: 'a' }] }, context.sessionId);
+  memory.present(context.sessionId);
+  memory.decide('approve', context.sessionId);
   const realTool = new PlanWriteTool(memory, undefined, factory);
   const kept = await realTool.handle(call({ steps: [{ description: 'a', status: 'done' }] }), context);
   assert.equal(kept.ok, true);

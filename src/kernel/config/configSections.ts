@@ -80,6 +80,7 @@ export const CONFIG_SECTION_KEYS = {
     'mcpCta',
     'fragments',
     'mediaStack',
+    'limits',
   ],
 } as const satisfies Record<string, readonly (keyof ResolvedConfig)[]>;
 export type { ConfigSection } from "./configSections/configSection.ts";

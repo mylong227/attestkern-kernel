@@ -204,6 +204,18 @@ export class IsolationLadder implements IsolationPort {
     }
     // 受限全局：不注入 require / process / module / globalThis / fetch（与插件沙箱同口径）。
     const sandbox: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+    // R5/p22-2（P1 部分修收口）：**遮蔽 `eval` 与 `Function`**。
+    //
+    // 为什么文本闸门不够：`eval("im"+"port('fs')")` 的源码里没有 `import(` 这个字面序列，
+    // 正则闸门看不见它——载荷于是能构造出动态 import 的 Promise，且它在 vm 之外 settle，
+    // Node 22/24 默认 `--unhandled-rejections=throw` 直接终止宿主进程。文本闸门保留（挡住
+    // 明文形态），同时把这两个**能凭空造出代码**的全局置为 undefined：`eval(...)` /
+    // `Function(...)` 变成 TypeError，在载荷内同步失败并被下面的 catch 归为拒因。
+    //
+    // 诚实边界：这仍是 best-effort（`({}).constructor.constructor` 链能取回本 realm 的
+    // Function），vm 从来不是安全边界——见类头。这里做到的是「不再有零成本的一行绕过」。
+    sandbox['eval'] = undefined;
+    sandbox['Function'] = undefined;
     // 动态 import 没有注入回调时会在**返回 Promise 之后**以宿主级错误崩掉进程（审查 P1）。
     // vm 档的载荷是自求值同步代码，直接拒绝这一类语法，比事后处理未处理 rejection 可靠。
     // 2026-11-07 审计 P1-13：旧正则 `\bimport\s*\(` 漏掉 `import/*注释*/(`——注释不是空白，
@@ -372,6 +384,15 @@ export class IsolationLadder implements IsolationPort {
       /require\s+is\s+not\s+defined|process\s+is\s+not\s+defined|Cannot find module/i.test(message)
     ) {
       return { code: 'escape', level: 'vm', reason: `vm 档执行试图触达宿主能力：${String(message)}` };
+    }
+    // R5/p22-2：`eval` / `Function` 被遮蔽（见 runInVm）——载荷试图用它们凭空造代码时归为逃逸，
+    // 而不是含糊的 trap（归因可查：这不是载荷语法错误，是被挡下的代码构造尝试）。
+    if (/eval is not a function|Function is not a function/i.test(message)) {
+      return {
+        code: 'escape',
+        level: 'vm',
+        reason: `vm 档禁止 eval/Function 动态构造代码（全局已遮蔽）：${String(message)}`,
+      };
     }
     return { code: 'trap', level: 'vm', reason: `vm 档执行异常：${String(message)}` };
   }

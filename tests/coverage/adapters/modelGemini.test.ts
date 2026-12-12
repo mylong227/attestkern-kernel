@@ -558,11 +558,8 @@ test('GeminiWire：参数窄化 / 用量 / 结束原因 / inlineData / 流错误
     completionTokens: 5,
     totalTokens: 9,
   });
-  assert.deepEqual(GeminiWire.usageOf({ candidatesTokenCount: -1, thoughtsTokenCount: 3 }), {
-    promptTokens: 0,
-    completionTokens: 3,
-    totalTokens: 3,
-  });
+  // R3-U8：缺 prompt 侧 ⇒ 未上报（不伪造 0，否则成本账本记 $0、硬预算永不熔断）。
+  assert.equal(GeminiWire.usageOf({ candidatesTokenCount: -1, thoughtsTokenCount: 3 }), undefined);
 
   assert.equal(GeminiWire.finishReasonOf(undefined), undefined);
   assert.equal(GeminiWire.finishReasonOf(''), undefined);

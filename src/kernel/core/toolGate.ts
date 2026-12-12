@@ -79,8 +79,14 @@ export class ToolGate implements ToolGatePort {
   private readonly rolePolicy: RolePolicyPort | undefined;
   /** 当前角色名（可选）。 */
   private readonly role: string | undefined;
-  /** 审批等待上限（毫秒，<=0 关闭）：端口不回即按拒绝处理，避免回合永久挂起。 */
-  private readonly approvalTimeoutMs: number;
+  /**
+   * 审批等待上限（毫秒，<=0 关闭）：端口不回即按拒绝处理，避免回合永久挂起。
+   *
+   * 公开只读（R4/p11-4）：CapFlow 确认门与门禁审批必须读**同一份**配置——确认门拿着
+   * 硬编码的 5 分钟就会与嵌入方配的超时（含 0 = 只等人）漂移。经 `ToolGatePort` 暴露，
+   * 确认门按端口取值，第三方门禁实现不声明时回落库级默认。
+   */
+  public readonly approvalTimeoutMs: number;
   /** 审批等待超时的处置：'deny'（缺省，fail-closed 拒绝）或 'suspend'（抛挂起异常）。 */
   private readonly onApprovalTimeout: 'deny' | 'suspend';
   /**
@@ -243,7 +249,7 @@ export class ToolGate implements ToolGatePort {
           `（修复计划端口接线，或关闭 plan mode）`
         );
       }
-      const state = this.plan.get();
+      const state = this.plan.get(sessionId);
       if (state === null) {
         return `plan mode 未提交计划：写类工具（${String(call.name)}）需先 plan_write 提交计划并 plan_present 经用户批准后才能执行`;
       }

@@ -21,6 +21,7 @@ import { EnvelopeSignature } from './envelopeSignature.ts';
 import { Jcs } from './jcs.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
 import type { ReceiptChainOptions } from "./receiptChain/receiptChainOptions.ts";
+import { ReceiptPrefixSignature } from "./receiptChain/receiptPrefixSignature.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { ReceiptChainOptions } from "./receiptChain/receiptChainOptions.ts";
 export type { ReceiptSigner } from "./receiptChain/receiptSigner.ts";
@@ -86,13 +87,16 @@ export class ReceiptChain implements ReceiptChainPort {
   private queue: Promise<unknown> = Promise.resolve();
 
   /**
-   * 已整体复核过的磁盘前缀签名（条数 + 字节数 + mtime）。
+   * 已整体复核过的磁盘前缀签名（条数 + 字节数 + mtime + ctime）。
    *
    * 2026-12-12 CR3：`reconcileWithDisk` 每次 append 都会跑，逐条复算全链是 O(n²)；
    * 但「文件没变」时又不必复算。签名一致即证明该前缀在上一次全量复核后未被改写，
    * 只在这个前提下走快路径；文件一变（哪怕等长改写）就退回全量逐条衔接校验。
+   *
+   * R4/p04-5：追加成功后必须**推进**该签名（写后 stat），否则快路径在追加路径上永不命中
+   * （见 {@link advanceVerifiedPrefixAfterAppend}）。
    */
-  private verifiedPrefix: { readonly count: number; readonly size: number; readonly mtimeMs: number } | undefined;
+  private verifiedPrefix: ReceiptPrefixSignature | undefined;
 
   public constructor(private readonly options: ReceiptChainOptions) {
     if (options.issuerId.trim() === '') {
@@ -252,12 +256,8 @@ export class ReceiptChain implements ReceiptChainPort {
     if (path === undefined || !existsSync(path)) return;
     const stat = statSync(path);
     // 快路径：上一次已对本条数下的整个前缀做过全量衔接复核，且文件字节/时间都没变。
-    if (
-      this.verifiedPrefix !== undefined &&
-      this.verifiedPrefix.count === this.count &&
-      this.verifiedPrefix.size === stat.size &&
-      this.verifiedPrefix.mtimeMs === stat.mtimeMs
-    ) {
+    const signature = new ReceiptPrefixSignature(this.count, stat.size, stat.mtimeMs, stat.ctimeMs);
+    if (this.verifiedPrefix?.matches(signature) === true) {
       return;
     }
     const lines = readFileSync(path, 'utf8')
@@ -302,7 +302,7 @@ export class ReceiptChain implements ReceiptChainPort {
       const receipt = ReceiptChain.parseReceipt(line, `存档第 ${String(expectedSeq)} 行`);
       previousHash = this.adoptOne(receipt, expectedSeq, previousHash, seen);
     }
-    this.verifiedPrefix = { count: this.count, size: stat.size, mtimeMs: stat.mtimeMs };
+    this.verifiedPrefix = new ReceiptPrefixSignature(this.count, stat.size, stat.mtimeMs, stat.ctimeMs);
   }
 
   /** {@inheritdoc ReceiptChainPort.length} */
@@ -466,6 +466,39 @@ export class ReceiptChain implements ReceiptChainPort {
     this.count = seq;
     this.lastHash = ReceiptChain.hashOf(payload);
     this.trimHotWindow();
+    // R4/p04-5：追加成功后把「已整体复核过的前缀」推进到新条数/字节数/mtime。
+    // 旧实现只在 `reconcileWithDisk` 的全量复核后写缓存，而每次 append 前 mtime/字节数
+    // 必然已变 ⇒ 快路径在追加路径上**永不命中**，第 N 次追加要重读并重算全部 N 条
+    // （累计 O(N²)，10 万条回执后单次工具调用要多读上几十上百 MB）。
+    // 刚写入的这一条由本方法构造并接在已复核前缀之后（seq/prev 由链自身保证），
+    // 因此新前缀仍属「已复核」；stat 失败则丢弃缓存，退回保守全量复核。
+    this.advanceVerifiedPrefixAfterAppend();
     return receipt;
+  }
+
+  /**
+   * 追加成功后推进前缀签名（R4/p04-5）。
+   *
+   * 只在持久化模式生效；`statSync` 失败（文件被删/权限变化）时**丢弃**缓存而不是保留旧值：
+   * 下一次 `reconcileWithDisk` 会走全量逐条复核（fail-closed 保守方向）。
+   * @returns 无返回值。
+   */
+  private advanceVerifiedPrefixAfterAppend(): void {
+    const path = this.persistPath;
+    if (path === undefined) return;
+    try {
+      const stat = statSync(path);
+      this.verifiedPrefix = new ReceiptPrefixSignature(
+        this.count,
+        stat.size,
+        stat.mtimeMs,
+        stat.ctimeMs,
+      );
+      // 结构不可达：本条已成功写入（`appendSync` 在写失败时抛错，走不到这里），
+      // 紧随其后的 stat 只有在「刚写完就被外部删除/改名」这类竞态下才会失败。
+      /* v8 ignore next 3 */
+    } catch {
+      this.verifiedPrefix = undefined;
+    }
   }
 }

@@ -105,15 +105,38 @@ export class SecretRedactor {
    *
    * 覆盖 `API_KEY=...` / `"token": "..."` / `password: ...` 三种常见写法；
    * 值至少 8 个字符，避免把 `token: none` 这类说明误遮。
+   *
+   * 2026-12-12 CR4：补上 `*_URL` / `connection[_-]string` 这类**连接串容器**——它们的值
+   * 常内嵌口令（`DATABASE_URL=postgres://u:p@h/db`、`REDIS_URL=redis://:pw@h`），旧词表
+   * 一个都不认，于是整条连接串原样外泄。
    */
   private static readonly ASSIGNMENT_PATTERN: RegExp =
-    /\b(api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|signing[_-]?key|hmac[_-]?key|encryption[_-]?key|vault[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|credential|authorization)\b(["']?)(\s*[:=]\s*)(["']?)([^\s'"]{8,})\4/giu;
+    /\b(api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|signing[_-]?key|hmac[_-]?key|encryption[_-]?key|vault[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|credential|authorization|connection[_-]?string|(?:[a-z0-9]+[_-])+url|url)\b(["']?)(\s*[:=]\s*)(["']?)([^\s'"]{8,})\4/giu;
 
   /** `Authorization: Bearer <token>` 的令牌段。 */
   private static readonly BEARER_PATTERN: RegExp = /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gu;
 
   /**
-   * 自由文本打码：已知凭据形态 + 键值赋值 + Bearer 令牌。
+   * 其他认证方案的令牌段（`Basic` / `Token` / `Negotiate` / `Digest`）。
+   *
+   * 2026-12-12 CR4：类注释把 `authorization` 列在覆盖词表里，但值段只允许 `Bearer`，
+   * 于是 `Authorization: Basic dXNlcjpwYXNz` 里的口令原样外泄。Basic/Token 与 Bearer
+   * 是同一置信度等级（都自带方案前缀），一并打码。
+   */
+  private static readonly AUTH_SCHEME_PATTERN: RegExp =
+    /\b(Basic|Token|Negotiate|Digest)(\s+)[A-Za-z0-9._~+/=-]{8,}/gu;
+
+  /**
+   * 自由文本里的 **URL 内嵌凭据**（`scheme://user:password@host`）。
+   *
+   * 这类形态既可能出现在 `*_URL` 赋值里，也可能出现在日志/堆栈/连接错误文案里——
+   * 只按赋值键名遮会漏掉后者。保留 scheme（排障要看协议），用户信息整段替换。
+   */
+  private static readonly URL_CREDENTIAL_PATTERN: RegExp =
+    /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/giu;
+
+  /**
+   * 自由文本打码：已知凭据形态 + URL 内嵌凭据 + 键值赋值 + 各认证方案令牌。
    *
    * 用于工具输出这类**不可信自由文本**在下盘/进 SSE/进审计包之前的最后一道关口。
    * 不是完整性保障（无法识别任意熵的随机串），而是把最常见的高危形态清掉。
@@ -129,10 +152,20 @@ export class SecretRedactor {
     for (const pattern of SecretRedactor.TEXT_PATTERNS) {
       out = out.replace(pattern, SecretRedactor.MASK);
     }
+    // URL 内嵌凭据先于赋值处理：`*_URL=postgres://u:p@h` 会同时命中两条规则，
+    // 先遮用户信息再遮整值，结果一致且单条日志里的裸 URL 也被覆盖。
+    out = out.replace(
+      SecretRedactor.URL_CREDENTIAL_PATTERN,
+      (_match, scheme: string) => `${scheme}${SecretRedactor.MASK}@`,
+    );
     out = out.replace(
       SecretRedactor.ASSIGNMENT_PATTERN,
       (_match, key: string, keyQuote: string, separator: string, valueQuote: string) =>
         `${key}${keyQuote}${separator}${valueQuote}${SecretRedactor.MASK}${valueQuote}`,
+    );
+    out = out.replace(
+      SecretRedactor.AUTH_SCHEME_PATTERN,
+      (_match, scheme: string, spaces: string) => `${scheme}${spaces}${SecretRedactor.MASK}`,
     );
     return out.replace(
       SecretRedactor.BEARER_PATTERN,

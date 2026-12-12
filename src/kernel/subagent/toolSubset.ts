@@ -38,6 +38,18 @@ export class ToolSubset implements ToolPort {
     return this.inner.execute(call, context);
   }
 
+  /**
+   * 写时自验证的最近失败读取面（透明转发）。
+   *
+   * 2026-12-12 CR R3-U6：子代工具视图现在套的是**装饰后**端口，`lastFailure` 必须一并透传；
+   * 否则「子代理的写源码调用已过自验证」这一事实对完成闸门不可见（旧实现整条装饰被旁路）。
+   * @param sessionId 子会话 id。
+   * @returns 失败摘要；内层未实现该通道时为 undefined。
+   */
+  public lastFailure(sessionId: string): string | undefined {
+    return this.inner.lastFailure?.(sessionId);
+  }
+
   /** 授权的工具名集合（观测用）。 */
   public allowedNames(): readonly string[] {
     return [...this.allowed];

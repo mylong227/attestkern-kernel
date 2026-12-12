@@ -1,5 +1,7 @@
 import type { FileAttachment } from '../../model/model.ts';
 import type { ToolErrorCode } from "./toolResult/toolErrorCode.ts";
+import type { ToolResultMachineFields } from "./toolResultMachineFields.ts";
+export type { ToolResultMachineFields } from "./toolResultMachineFields.ts";
 
 /** 工具执行结果。 */
 export interface ToolResult {
@@ -23,6 +25,10 @@ export interface ToolResult {
    * `grep` 无命中、`git diff --exit-code` 等日常结果都属此类，**不是**工具健康失败；
    * 超时 / 被信号终止 / 进程起不来时子进程没有正常退出码，故**不填**此字段（仍算真实失败）。
    * 监督内核据此区分「命令结果」与「工具坏了」，避免一次红测试把会话推进 safe 自锁。
+   *
+   * R4/p03-2：本字段与 {@link errorCode} 必须由记录链透传进 `tool_result` 会话事件的
+   * payload（{@link ToolResultMachineFields}）——面板/metrics 只读事件流，落不到事件里
+   * 的机读字段等于不存在（旧实现在配对阶段整字段丢弃，红测试仍被记成工具故障）。
    */
   readonly exitCode?: number | undefined;
   /**
@@ -34,14 +40,35 @@ export interface ToolResult {
   readonly errorCode?: ToolErrorCode | undefined;
 }
 
-/** 工具失败机读码值表（唯一来源）。 */
+/**
+ * 工具失败机读码**命名常量**（值表唯一来源，R4/p03-3）。
+ *
+ * 生产者引用常量（`TOOL_ERROR_CODE.timeout` 等）而不是字面量：改名时全链编译失败，
+ * 也让「值表每个码至少一个生产者」成为可机检的登记（见
+ * `tests/unit/toolErrorCodeProducers.test.ts`）。
+ */
+export const TOOL_ERROR_CODE = {
+  /** 参数非法（解析失败/截断后被修复仍不可用）。 */
+  invalidArguments: 'invalid-arguments',
+  /** 策略拒绝（审批/计划/RBAC/委托/CTA）。 */
+  policyDenial: 'policy-denial',
+  /** OS 沙箱拒绝（执行期签名命中）。 */
+  sandboxDenial: 'sandbox-denial',
+  /** 看门狗超时（没有正常退出码 ⇒ 真实失败）。 */
+  timeout: 'timeout',
+  /** 工具执行抛错（进程起不来 / 内部错误）。 */
+  executionError: 'execution-error',
+  /** 路径不存在（ENOENT）：执行器据此做失败自纠，不再匹配中文文案。 */
+  notFound: 'not-found',
+} as const;
+
+/** 工具失败机读码值表（唯一来源；顺序即公开枚举顺序）。 */
 export const TOOL_ERROR_CODES = [
-  'invalid-arguments',
-  'policy-denial',
-  'sandbox-denial',
-  'timeout',
-  'execution-error',
-  // 路径不存在（ENOENT）：执行器据此做失败自纠，不再匹配中文文案。
-  'not-found',
+  TOOL_ERROR_CODE.invalidArguments,
+  TOOL_ERROR_CODE.policyDenial,
+  TOOL_ERROR_CODE.sandboxDenial,
+  TOOL_ERROR_CODE.timeout,
+  TOOL_ERROR_CODE.executionError,
+  TOOL_ERROR_CODE.notFound,
 ] as const;
 export type { ToolErrorCode } from "./toolResult/toolErrorCode.ts";

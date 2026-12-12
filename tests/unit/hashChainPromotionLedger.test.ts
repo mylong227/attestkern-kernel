@@ -246,8 +246,7 @@ test('HMAC 链（P1-15）：持钥可验，错钥/无钥一律判红（不静默
   assert.strictEqual(HashChainPromotionLedger.hashOf(entry, key), entry.hash);
 });
 
-test('落盘模式：内存只留热窗口，旧快照仍可 list / verify / rollback（信息不丢）', () => {
-  const dir = workspace();
+test('落盘模式：内存只留热窗口，旧快照仍可 list / verify / rollback（信息不丢）', () => {  const dir = workspace();
   const ledger = new HashChainPromotionLedger({ dir, now: FIXED_NOW });
   for (let i = 0; i < 30; i += 1) {
     ledger.snapshotBefore([skillOf(`skill-${String(i)}`)]);
@@ -267,4 +266,81 @@ test('落盘模式：内存只留热窗口，旧快照仍可 list / verify / rol
   assert.deepEqual(plan.skills.map((skill) => skill.name), ['skill-0']);
   assert.equal(reopened.verify().ok, true);
   assert.equal(reopened.list().length, 61, '回滚事件本身必须入链');
+});
+
+test('R4/p10-1：单条快照行 >1 MiB 仍可正常载入 / verify / rollback（不再永久判死）', () => {
+  const dir = workspace();
+  // 13 个技能 × 90 KB 说明 ≈ 1.17 MB/行：正是 CR 实测触发「单行 1 MiB 上限」的业务规模。
+  const bulky = (index: number): Skill => ({
+    name: `combo-${String(index)}`,
+    description: `combo-${String(index)} 描述`,
+    instructions: 'x'.repeat(90_000),
+  });
+  const table = Array.from({ length: 13 }, (_, index) => bulky(index));
+  const ledger = new HashChainPromotionLedger({ dir, now: FIXED_NOW });
+  const snapshotSeq = ledger.snapshotBefore(table);
+  // 同一实例立刻再追加：旧实现 loadedSize 不同步 ⇒ 每次 emit 全量重放（P2 / p10-4）。
+  ledger.append({ name: 'after-bulk', source: 'twist:bulk' });
+  const lines = readFileSync(join(dir, 'ledger.jsonl'), 'utf8').split('\n').filter((line) => line !== '');
+  assert.ok(
+    Buffer.byteLength(lines[0] ?? '', 'utf8') > 1024 * 1024,
+    `快照行必须 >1 MiB 才能复现该缺陷（实际 ${String(Buffer.byteLength(lines[0] ?? '', 'utf8'))} 字节）`,
+  );
+  assert.equal(ledger.verify().ok, true, '大快照写入后 verify 必须绿');
+
+  const reopened = new HashChainPromotionLedger({ dir, now: FIXED_NOW });
+  assert.equal(reopened.verify().ok, true, '重启载入大快照不得判死');
+  assert.equal(reopened.list().length, 2);
+  const plan = reopened.rollback(snapshotSeq);
+  assert.equal(plan.skills.length, 13);
+  assert.equal(plan.skills[12]?.instructions.length, 90_000, '快照内容不得被截断');
+  assert.equal(reopened.verify().ok, true);
+});
+
+test('R4/p10-1：读路径超上限 ⇒ LIMIT_EXCEEDED 机读码 + 可行动文案（不再误归因为手改）', () => {
+  const dir = workspace();
+  // 200 KB 单行（跨多个 64 KiB 读块）——只有跨块的行才会触发 JsonlLines 的 carry 上限。
+  writeFileSync(
+    join(dir, 'ledger.jsonl'),
+    `${JSON.stringify({ seq: 1, ts: FIXED_NOW(), action: 'promote', pad: 'x'.repeat(200_000) })}\n`,
+    'utf8',
+  );
+  const ledger = new HashChainPromotionLedger({ dir, now: FIXED_NOW, maxLineBytes: 512 });
+  const report = ledger.verify();
+  assert.equal(report.ok, false);
+  assert.equal(report.code, 'LIMIT_EXCEEDED', '单行超限必须与「非 JSON/断链」分开归因');
+  assert.match(report.reason ?? '', /单行上限/u);
+  assert.doesNotMatch(report.reason ?? '', /非 JSON|手改/u, '不得把正常规模/上限问题说成篡改');
+  assert.throws(
+    () => ledger.append({ name: 'x', source: 'twist:a' }),
+    /fail-closed/u,
+    '断链态仍必须拒绝写入',
+  );
+});
+
+test('R4/p10-4：自身 append 推进 loadedSize（不重放），他进程追加才重放', () => {
+  const dir = workspace();
+  const rows: { readonly msg: string }[] = [];
+  const writer = new HashChainPromotionLedger({
+    dir,
+    now: FIXED_NOW,
+    observer: (msg) => rows.push({ msg }),
+  });
+  writer.append({ name: 'a', source: 'test' });
+  writer.append({ name: 'b', source: 'test' });
+  assert.equal(
+    rows.filter((row) => row.msg === 'evolution.ledger.resynced').length,
+    0,
+    '自身连续 append 不得触发全量重放（O(n²) 性能悬崖）',
+  );
+  // 另一实例追加 ⇒ 本实例下一条 append 必须重放一次以追平（跨进程一致性不能省）。
+  const other = new HashChainPromotionLedger({ dir, now: FIXED_NOW });
+  other.append({ name: 'c', source: 'test' });
+  writer.append({ name: 'd', source: 'test' });
+  assert.equal(
+    rows.filter((row) => row.msg === 'evolution.ledger.resynced').length,
+    1,
+    '他进程追加必须重放一次',
+  );
+  assert.equal(new HashChainPromotionLedger({ dir, now: FIXED_NOW }).verify().ok, true);
 });

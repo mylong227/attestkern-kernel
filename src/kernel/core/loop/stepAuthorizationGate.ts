@@ -1,6 +1,7 @@
 import type { AuditDecisionResult } from '../../../contracts/ports/receipts/auditRecord.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { AuthorizationLedger } from '../../receipts/authorizationLedger.ts';
+import { AuthorizationLedgerError } from '../../receipts/authorizationLedger/authorizationLedgerError.ts';
 import type { StepAuthorizationResult } from "./stepAuthorizationGate/stepAuthorizationResult.ts";
 export type { StepAuthorizationResult } from "./stepAuthorizationGate/stepAuthorizationResult.ts";
 
@@ -40,8 +41,15 @@ export class StepAuthorizationGate {
         requestDigest,
         policySnapshotHash,
       });
-    } catch {
-      return { denialCode: 'LEDGER_WRITE_FAILED' };
+    } catch (err) {
+      // R4/p11-2：签发失败要分派原因。`duplicate authorization` = 该 callId 已被**历史**
+      // 签发占用（合成 id 撞车 / 同一 runtime 重放），处置是「让 id 生成域更宽」；
+      // 其余（落盘/锁）才是台账写失败。两者混成一个码会把运维带向错误方向。
+      return {
+        denialCode: err instanceof AuthorizationLedgerError && /duplicate authorization/u.test(err.message)
+          ? 'DUPLICATE_AUTHORIZATION'
+          : 'LEDGER_WRITE_FAILED',
+      };
     }
     try {
       const verdict = this.ledger.consume(

@@ -39,9 +39,11 @@ import type { WorkbenchServerOptions } from "./workbenchServer/workbenchServerOp
 import type { WorkbenchSessionAuthorizer } from './workbenchSessionAuthorizer.ts';
 export type { WorkbenchListenAddress } from "./workbenchServer/workbenchListenAddress.ts";
 export type { WorkbenchServerOptions } from "./workbenchServer/workbenchServerOptions.ts";
+export type { WorkbenchTokenSource } from "./workbenchServer/workbenchTokenSource.ts";
 
 import { HttpError } from "./workbenchServer/httpError.ts";
 import type { WorkbenchListenAddress } from "./workbenchServer/workbenchListenAddress.ts";
+import type { WorkbenchTokenSource } from "./workbenchServer/workbenchTokenSource.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 const HEARTBEAT_MS = 15_000;
@@ -98,6 +100,14 @@ export class WorkbenchServer {
       });
       void this.handle(request, response);
     });
+    // R4/p08-2：`listen()` 的 `once('error', reject)` 在成功后必须摘除，否则**首个运行期**
+    // server error（accept 期 EMFILE/ENFILE 等）会被那个已 settled 的 reject 吞掉：不落日志、
+    // 不置状态，服务静默不再接受连接而 `/health` 探针仍绿。这里注册常驻监听器把运行期错误
+    // 转成可观测告警（listen 期的错误仍由 `listen()` 自己的 once 监听器负责拒启动）。
+    this.http.on('error', (error: unknown) => {
+      if (!this.http.listening) return;
+      log.warn('workbench.server.error', { error: ErrorMessage.of(error) });
+    });
   }
 
   /**
@@ -106,13 +116,36 @@ export class WorkbenchServer {
    * @returns 服务器实例（`.hub` 供内核配置注入 `events` 与 `userResponder`）。
    */
   public static create(options: WorkbenchServerOptions): WorkbenchServer {
-    const token = options.http.token ?? KernelEnv.current()[ServerAuthGuard.TOKEN_ENV] ?? '';
+    const token = WorkbenchServer.effectiveTokenOf(options.http.token).token;
     return new WorkbenchServer(options, options.hub ?? new WorkbenchHub(), token);
   }
 
   /**
+   * 生效令牌与来源（**唯一**回落点）。
+   *
+   * 显式 option 优先；只有它 `undefined` 时才回落 `ATTESTKERN_SERVE_TOKEN`（显式空串 =
+   * 调用方明确要求无令牌，不回落 env）。装配器的安全告警、句柄 `token` 与
+   * `capabilities().securityPosture.workbenchToken` 都读这一处，不再各自实现一遍回落。
+   * @param explicit 显式配置的令牌（`undefined` = 未配置）。
+   * @returns 生效令牌（空串 = 未启用鉴权）与来源三档。
+   */
+  public static effectiveTokenOf(explicit?: string | undefined): {
+    readonly token: string;
+    readonly source: WorkbenchTokenSource;
+  } {
+    if (explicit !== undefined) {
+      const trimmed = explicit.trim();
+      return trimmed === '' ? { token: '', source: 'none' } : { token: trimmed, source: 'option' };
+    }
+    const fromEnv = (KernelEnv.current()[ServerAuthGuard.TOKEN_ENV] ?? '').trim();
+    return fromEnv === ''
+      ? { token: '', source: 'none' }
+      : { token: fromEnv, source: 'env' };
+  }
+
+  /**
    * 启动 HTTP 监听（端口 0 由内核分配）。
-   * @returns 实际监听地址。
+   * @returns 实际监听地址（IPv6 绑定时 `host`/`url` 带方括号，可直接拼 URL）。
    * @throws Error 非回环绑定且未配令牌时拒绝启动（fail-closed）；端口占用/权限问题时抛可行动消息。
    */
   public async listen(): Promise<WorkbenchListenAddress> {
@@ -120,23 +153,72 @@ export class WorkbenchServer {
     if (!ServerAuthGuard.isLoopback(this.host) && this.authorizeSession === undefined) {
       throw new AttestError(ErrorCode.NOT_CONFIGURED, '非回环工作台需要配置 authorizeSession');
     }
+    if (this.http.listening) return WorkbenchServer.listenAddressOf(this.http, this.host);
     // 端口 0：先取一个 Fetch 可连接的临时端口（避免落到 6000 等坏端口，浏览器 SSE 连不上）。
     const port = this.requestedPort === 0 ? await SafePort.acquire(this.host) : this.requestedPort;
-    return new Promise((resolve, reject) => {
-      this.http.once('error', reject);
-      this.http.listen(port, this.host, () => {
-        const address = this.http.address();
-        if (address === null || typeof address === 'string') {
-          reject(new Error(`工作台服务器监听地址异常`));
-          return;
+    return new Promise<WorkbenchListenAddress>((resolve, reject) => {
+      // R4/p08-2：与 `McpHttpServer.listen` 同口径——**两个**监听器都在 settled 后摘除，
+      // 运行期 error 交给构造器里注册的常驻告警监听器。
+      const cleanup = (): void => {
+        this.http.off('error', onError);
+        this.http.off('listening', onListening);
+      };
+      const onError = (error: unknown): void => {
+        cleanup();
+        reject(
+          new AttestError(
+            ErrorCode.NOT_READY,
+            `工作台服务器监听 ${this.host}:${String(port)} 失败：${ErrorMessage.of(error)}`,
+          ),
+        );
+      };
+      const onListening = (): void => {
+        cleanup();
+        try {
+          resolve(WorkbenchServer.listenAddressOf(this.http, this.host));
+        } catch (error) {
+          reject(error);
         }
-        resolve({
-          host: address.address,
-          port: address.port,
-          url: `http://${address.address}:${String(address.port)}/health`,
-        });
-      });
+      };
+      this.http.once('error', onError);
+      this.http.once('listening', onListening);
+      try {
+        this.http.listen(port, this.host);
+      } catch (error) {
+        cleanup();
+        onError(error);
+      }
     });
+  }
+
+  /**
+   * 监听地址归一（`host` 回填**配置**的绑定主机，而不是 Node 解析后的裸地址）。
+   *
+   * 两处理由（R4/p08-2）：
+   *  1. `address.address` 在 IPv6 下是裸 `::1`，`http://::1:<port>` 不是合法 URL
+   *     （`new URL()` 抛 ERR_INVALID_URL），宿主按 `${host}:${port}` 拼也不可用；
+   *  2. `host: 'localhost'` 时 `address.address` 会变成 `127.0.0.1`，与调用方声明不一致
+   *     （与 `McpHttp.listenAddressOf` 同口径：返回配置值）。
+   * 展示层加方括号（{@link ServerAuthGuard.bracketedHost}），比较层仍用裸主机名。
+   * @param server 已监听的 HTTP 服务器。
+   * @param host 配置的绑定主机。
+   * @returns 监听地址。
+   * @throws AttestError 底层地址为空（未监听 / 管道地址）时——绝不返回假端口。
+   */
+  private static listenAddressOf(server: Server, host: string): WorkbenchListenAddress {
+    const address = server.address();
+    if (address === null || typeof address === 'string') {
+      throw new AttestError(
+        ErrorCode.NOT_READY,
+        '工作台服务器监听地址异常（address 为空或为 pipe 路径）',
+      );
+    }
+    const displayHost = ServerAuthGuard.bracketedHost(host);
+    return {
+      host: displayHost,
+      port: address.port,
+      url: `http://${displayHost}:${String(address.port)}/health`,
+    };
   }
 
   /**

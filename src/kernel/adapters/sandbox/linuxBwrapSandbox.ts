@@ -4,6 +4,7 @@ import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/s
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
+import { SandboxWritableRoot } from './sandboxWritableRoot.ts';
 
 /**
  * Linux bubblewrap (bwrap) OS 级沙箱后端（A1）。
@@ -124,11 +125,16 @@ export class LinuxBwrapSandbox implements SandboxPort {
   /**
    * 把 shell 命令包进 bwrap：`bwrap ... -- /bin/sh -c '<command>'`。
    * 只做 argv → 命令文本的还原；策略/审批仍在外层按原命令执行。
+   *
+   * `cwd` 是 bwrap 的**可写 bind 目标**，必须落在构造期 workspace 内（2026-12-12 CR R4/p22-4）；
+   * 子代理/隔离工作流要按自己的根执行时先 `rescope(子根)`，不能把任意目录当可写根传进来。
    * @param command 原始 shell 命令
-   * @param cwd 工作区根（可写 bind 目标）
+   * @param cwd 工作目录（须在沙箱根内；作为可写 bind 目标）
    * @returns 包装后的命令文本
+   * @throws cwd 越界时 fail-closed 抛出
    */
   public wrapCommand(command: string, cwd: string): string {
-    return PosixShell.command(this.dryRun('/bin/sh', ['-c', command], cwd));
+    const writable = SandboxWritableRoot.requireInside(this.workspace, cwd);
+    return PosixShell.command(this.dryRun('/bin/sh', ['-c', command], writable));
   }
 }

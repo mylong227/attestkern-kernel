@@ -6,10 +6,12 @@ import type {
   ModelUsage,
 } from '../../contracts/ports/model/model.ts';
 import type { EventFactoryPort } from '../../contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
+import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import type { TodoStatus } from '../../contracts/ports/runtime/todo/todoStatus.ts';
 import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord.ts';
 import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
+import type { ToolResultMachineFields } from '../../contracts/ports/tool/tool/toolResultMachineFields.ts';
 import { Id } from '../util/id.ts';
 
 /**
@@ -111,12 +113,16 @@ export class EventFactory implements EventFactoryPort {
 
   /**
    * 构造一条工具结果事件（undefined 字段不写入，保证 JSON 往返一致）。
+   *
+   * R4/p03-2：`machine` 的 `exitCode`/`errorCode` 原样落 payload——metrics 依赖
+   * `payload.exitCode` 把「命令跑完但非零退出」与「工具故障」分开（{@link ToolResultMachineFields}）。
    * @param sessionId 事件归属的会话 ID。
    * @param callId 对应 tool_call 的调用 ID（配对键）。
    * @param ok 工具是否执行成功。
    * @param output 成功时的输出文本（可选，undefined 不写入 payload）。
    * @param error 失败时的错误文本（可选，undefined 不写入 payload）。
    * @param files 工具产出的文件附件（可选，非空才写入 payload；见 ToolResult.files）。
+   * @param machine 机读字段（可选：真实退出码 / 失败机读码；undefined 不写键）。
    * @returns 结构完整的 tool_result 事件。
    */
   public toolResult(
@@ -126,6 +132,7 @@ export class EventFactory implements EventFactoryPort {
     output?: string,
     error?: string,
     files?: readonly FileAttachment[],
+    machine?: ToolResultMachineFields,
   ): SessionEvent {
     const payload: Record<string, unknown> = { callId, ok };
     if (output !== undefined) {
@@ -136,6 +143,12 @@ export class EventFactory implements EventFactoryPort {
     }
     if (files !== undefined && files.length > 0) {
       payload['files'] = files;
+    }
+    if (machine?.exitCode !== undefined) {
+      payload['exitCode'] = machine.exitCode;
+    }
+    if (machine?.errorCode !== undefined) {
+      payload['errorCode'] = machine.errorCode;
     }
     return this.base(sessionId, 'tool_result', payload);
   }
@@ -213,22 +226,18 @@ export class EventFactory implements EventFactoryPort {
 
   /**
    * 构造一条回合挂起事件（R1 一等 interrupt/resume）。
+   *
+   * R4/p01-2：挂起项类型引用 {@link PendingRequest}（单一真源），**原样透传**整个对象——
+   * 旧实现端口/实现各自内联 7 字段形状，`continuation`（协议续跑现场）只能靠这一句
+   * 结构赋值「顺手」活下来；任何重排字段的改动都会静默丢恢复现场。
    * @param sessionId 事件归属的会话 ID。
-   * @param pendingRequests 全部挂起项（含 token/digest）。
+   * @param pendingRequests 全部挂起项（含 token/digest/续跑现场）。
    * @param reason 挂起原因（审批等待超时等）。
    * @returns 结构完整的 turn_interrupted 事件。
    */
   public turnInterrupted(
     sessionId: string,
-    pendingRequests: readonly {
-      requestId: string;
-      kind: string;
-      toolName: string;
-      target: string;
-      payloadDigest: string;
-      createdAtMs: number;
-      resumeToken: string;
-    }[],
+    pendingRequests: readonly PendingRequest[],
     reason: string,
   ): SessionEvent {
     return this.base(sessionId, 'turn_interrupted', { pendingRequests, reason });

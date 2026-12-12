@@ -12,6 +12,7 @@ import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { TextDiffSummary } from '../../../util/textDiffSummary.ts';
 import { TextThreeWayMerge } from '../../../util/textThreeWayMerge.ts';
 import { TextMergeConflictMessage } from '../../../util/textMergeConflictMessage.ts';
+import { TextBom } from '../../../util/textBom.ts';
 import { LockError } from '../../../util/concurrency/lockError.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { StringReplaceEditor } from './stringReplaceEditor.ts';
@@ -107,7 +108,7 @@ export class EditFileTool {
     const owner = context.sessionId;
     try {
       await FileReadLimit.assertWithin(absolute);
-    const intent = await readFile(absolute, 'utf8');
+    const intent = TextBom.strip(await readFile(absolute, 'utf8'));
       return await coordinator.withWrite(
         absolute,
         (lease) =>
@@ -369,7 +370,7 @@ export class EditFileTool {
   }
 
   /**
-   * 组织成功回报（处数 / 行号 / 模糊提示 / 新片段预览 / 自动合并提示）。
+   * 组织成功回报（处数 / 行号 / 模糊提示 / 命中原文 / 新片段预览 / 自动合并提示）。
    *
    * @param relative 目标文件相对路径。
    * @param outcome 替换结果（成功）。
@@ -394,7 +395,13 @@ export class EditFileTool {
       mergeNote +
       `${outcome.replacements === 1 ? `已替换 1 处` : `已批量替换 ${String(outcome.replacements)} 处`}` +
       `（首次命中在第 ${String(outcome.line)} 行）: ${String(relative)}${String(kind)}`;
-    return `${String(head)}\n替换后片段：\n${EditFileTool.previewOf(newText)}`;
+    // 2026-12-12 CR4：模糊匹配不是逐字符命中，必须把**命中的原文**一并回报——否则模型
+    // 无法发现「改的是另一个标识符内部」。精确匹配不加（原文就是它自己，纯噪声）。
+    const matchedNote =
+      outcome.matchKind === 'exact'
+        ? ''
+        : `\n命中原文：\n${EditFileTool.previewOf(outcome.matched)}`;
+    return `${String(head)}${matchedNote}\n替换后片段：\n${EditFileTool.previewOf(newText)}`;
   }
 
   /**

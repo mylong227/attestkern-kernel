@@ -1,15 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AppendOnlyEventLog,
   ApprovalSuspendedError,
   EventFactory,
   InterruptedToolCalls,
   PendingRequestFactory,
   ResumeCommandResolver,
   SessionEventValidator,
+  SessionRecorder,
   ToolCallPairs,
 } from '../../src/runtimePublic.ts';
+
+/** 静默事件端口：契约测试只关心记录器产物，不关心投递。 */
+class SilentEventPort implements EventPort {
+  public readonly name = 'silent';
+
+  public emit(_event: SessionEvent): void {
+    // 无投递。
+  }
+}
 import { ErrorCode, AttestError } from '../../src/contracts/public.ts';
 import type { SessionEvent, ResumeCommand, ApprovalPort, ApprovalRequest, ApprovalDecision } from '../../src/contracts/public.ts';
+import type { EventPort } from '../../src/contracts/public.ts';
 
 /** R1 挂起/恢复契约：事件类型、配对排除、补录排除、恢复校验。 */
 describe('interrupt/resume contract', () => {
@@ -60,6 +72,45 @@ describe('interrupt/resume contract', () => {
     ];
     const pairs = ToolCallPairs.of(log);
     expect(pairs.pending()).toHaveLength(0);
+  });
+
+  it('R4/p01-2：挂起项类型引用 PendingRequest，continuation 现场原样进事件并可读回', () => {
+    // 契约曾内联 7 字段形状（恰好漏 continuation）：跨进程恢复只能靠实现「顺手透传」。
+    const continuation = { requestState: 'sealed-state-xyz', taskId: 'task-42' };
+    const pending = PendingRequestFactory.approval({
+      requestId: 'call-mrtr',
+      toolName: 'mcp_task',
+      target: 'task',
+      args: { taskId: 'task-42' },
+      continuation,
+    });
+    const event = interruptedEvent(pending);
+    const payload = event.payload as { pendingRequests?: readonly { continuation?: unknown }[] };
+    expect(payload.pendingRequests?.[0]?.continuation).toEqual(continuation);
+
+    // 跨进程路径：只从事件 payload 读回（suspendedRequestsOf 不接触内存对象）。
+    const rebuilt = InterruptedToolCalls.suspendedRequestsOf([event]);
+    expect(rebuilt).toHaveLength(1);
+    expect(rebuilt[0]?.continuation).toEqual(continuation);
+  });
+
+  it('R4/p01-2：SessionRecorder 记录路径同样透传 continuation', () => {
+    const continuation = { requestState: 'sealed-2' };
+    const pending = PendingRequestFactory.approval({
+      requestId: 'call-rec',
+      toolName: 'ask_user',
+      target: 'header',
+      args: undefined,
+      continuation,
+    });
+    const recorder = new SessionRecorder(
+      new AppendOnlyEventLog(),
+      new SilentEventPort(),
+      sid,
+    );
+    const event = recorder.turnInterrupted([pending], 'question-suspended');
+    const payload = event.payload as { pendingRequests?: readonly { continuation?: unknown }[] };
+    expect(payload.pendingRequests?.[0]?.continuation).toEqual(continuation);
   });
 
   it('resumeSuspended 校验：伪造 token / 未知 requestId / override 缺参 / 非 override 带参 全拒', () => {
@@ -137,6 +188,39 @@ describe('interrupt/resume contract', () => {
     const pending = InterruptedToolCalls.suspendedRequestsOf(log);
     expect(pending).toHaveLength(1);
     expect(pending[0]?.requestId).toBe(second.requestId);
+  });
+
+  it('R3-U2 契约变更：挂起账本按 requestId 合并（同 id 覆盖、不同 id 保留）', () => {
+    const first = pendingOf();
+    const other = PendingRequestFactory.approval({
+      requestId: 'call-2',
+      toolName: 'write_file',
+      target: 'src/a.ts',
+      args: { path: 'src/a.ts' },
+    });
+    // 两个不同 requestId 先后挂起：旧实现 last-write-wins 会让 first 静默消失。
+    const merged = InterruptedToolCalls.suspendedRequestsOf([
+      interruptedEvent(first),
+      interruptedEvent(other),
+    ]);
+    expect(merged.map((entry) => entry.requestId)).toEqual(['call-1', 'call-2']);
+
+    // 同 requestId 再次登记 ⇒ 现场以最新为准（原地覆盖，不重复追加）。
+    const replaced = InterruptedToolCalls.suspendedRequestsOf([
+      interruptedEvent(first),
+      interruptedEvent(pendingOf()),
+    ]);
+    expect(replaced).toHaveLength(1);
+    expect(replaced[0]?.requestId).toBe('call-1');
+    expect(replaced[0]?.resumeToken).not.toBe(first.resumeToken);
+
+    // turn_resumed 消费后，后续不同 id 的挂起仍保留。
+    const afterResume = InterruptedToolCalls.suspendedRequestsOf([
+      interruptedEvent(first),
+      interruptedEvent(other),
+      new EventFactory().turnResumed(sid, 'call-1', 'deny'),
+    ]);
+    expect(afterResume.map((entry) => entry.requestId)).toEqual(['call-2']);
   });
 
   /** 记录 complete? 注入的假审批端口（其余成员按需抛错）。 */

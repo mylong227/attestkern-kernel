@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
 import { ReceiptChain } from '../../../../src/kernel/receipts/receiptChain.ts';
+import { ReceiptPrefixSignature } from '../../../../src/kernel/receipts/receiptChain/receiptPrefixSignature.ts';
 import { DurableJsonlAppender } from '../../../../src/kernel/util/durableJsonlAppender.ts';
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
 import type { ReceiptAppendRequest } from '../../../../src/contracts/ports/receipts/receiptChainPort.ts';
@@ -381,4 +382,43 @@ test('导出（非持久化）返回链序快照，不受后续追加影响', as
   assert.equal(snapshot.length, 1);
   assert.equal(chain.export().length, 2);
   assert.notEqual(snapshot, chain.export(), '导出必须是新数组');
+});
+
+test('R4/p04-5：已复核前缀签名四维全等才走快路径（count/size/mtime/ctime）', () => {
+  const signature = new ReceiptPrefixSignature(3, 120, 1000, 2000);
+  const same = { count: 3, size: 120, mtimeMs: 1000, ctimeMs: 2000 };
+  assert.equal(signature.matches(same), true);
+
+  // 等长改写：size 相同，但 mtime 或 ctime 变了 ⇒ 必须退回全量复核。
+  assert.equal(signature.matches({ ...same, mtimeMs: 1001 }), false);
+  assert.equal(signature.matches({ ...same, ctimeMs: 2001 }), false, 'ctime 挡住「回拨 mtime」的伪装');
+  assert.equal(signature.matches({ ...same, count: 4 }), false);
+  assert.equal(signature.matches({ ...same, size: 121 }), false);
+});
+
+test('R4/p04-5：连续追加（追加后推进前缀 ⇒ 快路径命中）仍保持线性链与正确导出', async () => {
+  const dir = workspace();
+  const path = join(dir, 'append-fast-path.jsonl');
+  const chain = new ReceiptChain({ issuerId: 'issuer-main', now: () => FIXED_NOW, persistPath: path });
+  for (let index = 0; index < 12; index += 1) {
+    await chain.append(requestOf(`digest-${String(index)}`));
+  }
+  assert.equal(chain.length(), 12);
+
+  // 链仍逐条相接（快路径只跳过复核，不改变链语义）。
+  const exported = chain.export();
+  assert.equal(exported.length, 12);
+  let prev = '0'.repeat(64);
+  for (const [index, receipt] of exported.entries()) {
+    assert.equal(receipt.payload.seq, index + 1);
+    assert.equal(receipt.payload.previousReceiptHash, prev);
+    prev = ReceiptChain.hashOf(receipt.payload);
+  }
+
+  // 另一进程追加（文件字节数变）⇒ 快路径失效、新回执被接管，链继续线性。
+  const other = new ReceiptChain({ issuerId: 'issuer-main', now: () => FIXED_NOW, persistPath: path });
+  await other.append(requestOf('foreign'));
+  const adopted = await chain.append(requestOf('after-foreign'));
+  assert.equal(adopted.payload.seq, 14);
+  assert.equal(chain.length(), 14);
 });

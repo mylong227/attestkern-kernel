@@ -134,6 +134,45 @@ export class PluginBundler {
   }
 
   /**
+   * 复制插件源目录；源目录缺失/不可读时归一为**可行动**错误（R4/p05-4）。
+   *
+   * `copyDir` 的 `readdirSync` 对不存在的目录抛裸 ENOENT（非 `AttestError`，且此时 staging
+   * 已建），调用方看不出「发布物缺文件」。这里按 ENOENT 归一，其余错误原样上抛。
+   * @param source 源目录。
+   * @param target 目标目录。
+   * @param name 插件名（错误定位用）。
+   * @returns 无返回值。
+   * @throws AttestError 源目录不存在/不可读时。
+   */
+  private copyDirInto(source: string, target: string, name: string): void {
+    try {
+      this.copyDir(source, target);
+    } catch (error) {
+      if (!PluginBundler.isEnoent(error)) {
+        throw error;
+      }
+      throw new AttestError(
+        ErrorCode.NOT_FOUND,
+        `打包失败：插件 "${name}" 的源目录不存在或不可读: ${source}` +
+          `（发布物缺文件；确认来源目录可用后重试，或用 plugin search 核对可用项）`,
+      );
+    }
+  }
+
+  /**
+   * 是否 ENOENT（缺失路径）错误。
+   * @param error 捕获值。
+   * @returns 是 ENOENT 时为 true。
+   */
+  private static isEnoent(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      (error as { readonly code?: unknown }).code === 'ENOENT'
+    );
+  }
+
+  /**
    * 收集清单声明的载荷摘要（`plugins/<name>/...` → sha256）。
    *
    * 2026-12-12 CR3（H1 残留）：第二轮只做了「清单项**有** `files` 才核对」——缺 `files` 时
@@ -208,8 +247,17 @@ export class PluginBundler {
         let localPath: string | undefined;
         let files: readonly { readonly path: string; readonly sha256: string }[] | undefined;
         if (descriptor.installFrom.kind === 'path') {
+          const source = descriptor.installFrom.path;
+          // R4/p05-4：来源自述可搜到但发布物缺失时，先把原因说清楚——否则 `copyDir` 的
+          // `readdirSync` 会抛裸 ENOENT（非 AttestError，且此时 staging 已建）。
+          if (descriptor.available === false) {
+            throw new AttestError(
+              ErrorCode.NOT_FOUND,
+              `打包失败：插件 "${name}" 不可用——${descriptor.unavailableReason ?? '发布物缺失'}`,
+            );
+          }
           const dest = join(pluginsStaging, name);
-          this.copyDir(descriptor.installFrom.path, dest);
+          this.copyDirInto(source, dest, name);
           localPath = `plugins/${name}`;
           files = this.digestsOf(dest, localPath);
         }

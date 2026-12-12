@@ -159,6 +159,7 @@ class NamedApproval implements ApprovalPort {
   public constructor(
     public readonly name: string,
     private readonly delegatePort?: ApprovalPort,
+    public readonly permitsEverything?: boolean,
   ) {}
   public async decide(): Promise<ApprovalDecision> {
     return 'allow';
@@ -183,16 +184,19 @@ test('S1-8：装饰链超过穿透上限时 fail-closed 拒绝（无法判定内
   );
 });
 
-test('S1-9：内层端口形状非法时不误判（delegate 指向缺 name/decide 的对象）', () => {
+test('S1-9：未知叶子端口（delegate 形状非法 ⇒ 不是装饰器）按保守拒绝，不再静默放行', () => {
   const root = workspace();
   const broken = {
     name: 'custom',
     decide: async (): Promise<ApprovalDecision> => 'deny',
     delegate: { name: 'auto' },
   } as unknown as ApprovalPort;
-  assert.doesNotThrow(
+  assert.throws(
     () => ConfigFactory.build({ ...baseInput(root), approvals: broken, sandbox: new PassthroughSandbox() }),
-    '结构不完整的内层不应被当成审批端口',
+    (error: unknown) =>
+      (error as AttestError).code === 'CONFIG_ERROR' &&
+      /permitsEverything/u.test((error as Error).message),
+    '形状不完整的内层不得被当成审批端口 ⇒ 外层仍是未自述的未知叶子',
   );
 });
 
@@ -205,5 +209,58 @@ test('S1-10：行为自述缺席时仍按端口名兜底识别放权审批（202
     () => ConfigFactory.build({ ...baseInput(root), approvals: named, sandbox: new PassthroughSandbox() }),
     /安全组合拒绝/u,
   );
+});
+
+test('S1-11：未知审批端口未自述 ⇒ CONFIG_ERROR 要求显式声明（R4/p01-1 保守口径）', () => {
+  const root = workspace();
+  // 行为与 AutoApproval 逐字等价，但名字叫 'web-ui'：不能靠「名字不像 auto」静默通过。
+  const permissiveLookalike = new NamedApproval('web-ui');
+  assert.equal((permissiveLookalike as ApprovalPort).permitsEverything, undefined);
+  assert.throws(
+    () =>
+      ConfigFactory.build({
+        ...baseInput(root),
+        approvals: permissiveLookalike,
+        sandbox: new PassthroughSandbox(),
+      }),
+    (error: unknown) =>
+      (error as AttestError).code === 'CONFIG_ERROR' &&
+      /web-ui/u.test((error as Error).message) &&
+      /permitsEverything/u.test((error as Error).message) &&
+      /riskAcknowledgement/u.test((error as Error).message),
+    '未自述的第三方端口必须被要求显式声明，而不是按名字判定',
+  );
+});
+
+test('S1-12：显式声明 permitsEverything:false 的第三方端口照常装配（契约保持可选、向后兼容）', () => {
+  const root = workspace();
+  const declared = new NamedApproval('web-ui', undefined, false);
+  const config = ConfigFactory.build({
+    ...baseInput(root),
+    approvals: declared,
+    sandbox: new PassthroughSandbox(),
+  });
+  assert.equal(config.approvals?.name, 'web-ui', '显式声明不放权的端口必须照常透传');
+});
+
+test('S1-13：包装层自述 false 不得掩盖内层放权（delegate 穿透优先于外层自述）', () => {
+  const root = workspace();
+  const wrapped = new NamedApproval('wrapper', new AutoApproval(), false);
+  assert.throws(
+    () => ConfigFactory.build({ ...baseInput(root), approvals: wrapped, sandbox: new PassthroughSandbox() }),
+    /安全组合拒绝/u,
+    '外层声明不放权 + 内层 auto ⇒ 仍必须拒绝',
+  );
+});
+
+test('S1-14：显式风险承认同样覆盖「未自述端口」（逃生门语义一致）', () => {
+  const root = workspace();
+  const config = ConfigFactory.build({
+    ...baseInput(root),
+    approvals: new NamedApproval('web-ui'),
+    sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
+  });
+  assert.equal(config.approvals?.name, 'web-ui', '承认风险后未自述端口不再阻断装配');
 });
 

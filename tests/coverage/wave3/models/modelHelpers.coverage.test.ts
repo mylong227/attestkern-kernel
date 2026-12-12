@@ -280,7 +280,8 @@ test('ModelResponseShape：读取/错误信封/数组与对象守卫', async () 
   });
   await assert.rejects(
     () => ModelResponseShape.read(new Response(broken, { status: 200 }), 'provider'),
-    (error: unknown) => error instanceof ModelCallError && /不是合法 JSON/u.test(error.message),
+    // R3-U7：读取层错误不再谎称「不是合法 JSON」（归因为「响应体读取失败」，不可重试）。
+    (error: unknown) => error instanceof ModelCallError && /响应体读取失败/u.test(error.message),
   );
 });
 
@@ -482,11 +483,13 @@ test('ToolArgumentParser：合法/修复/不可修复/结构层尾逗号', () =>
   assert.deepEqual(ToolArgumentParser.parseDetailed('{"a":1]'), {
     arguments: {},
     error: '工具参数不是合法 JSON（长度 7）；原始片段：{"a":1]',
+    // R4/p03-3（另一批次，同文件并发修改）：解析失败同时给机读码。
+    errorCode: 'invalid-arguments',
   });
-  assert.deepEqual(ToolArgumentParser.parseDetailed(''), {
-    arguments: {},
-    error: '工具参数不是合法 JSON（长度 0）；原始片段：',
-  });
+  // R3-U3：空参数串 = 「没有参数」，不是解析失败（旧实现把它判成 parseError，无参工具的
+  // 合法调用会被执行器 fail-closed 拒掉）。
+  assert.deepEqual(ToolArgumentParser.parseDetailed(''), { arguments: {} });
+  assert.deepEqual(ToolArgumentParser.parseDetailed('   '), { arguments: {} });
   assert.equal(ToolArgumentParser.parseDetailed('[]').arguments !== undefined, true);
   assert.equal(ToolArgumentParser.parseDetailed('42').error !== undefined, true);
   assert.equal(ToolArgumentParser.parse('not-json').name, undefined);

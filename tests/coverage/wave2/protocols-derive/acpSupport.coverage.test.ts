@@ -431,7 +431,7 @@ describe('AcpValidation', () => {
     assert.throws(() => AcpValidation.requireString({}, 'key'), AcpRequestError);
   });
 
-  test('promptTextOf：文本/资源链接/内嵌资源/拒绝图片音频/空文本', () => {
+  test('promptTextOf：文本/资源链接/内嵌资源/拒绝图片音频与无文本 resource/空文本', () => {
     assert.equal(AcpValidation.promptTextOf([{ type: 'text', text: 'hello' }]), 'hello');
     assert.equal(
       AcpValidation.promptTextOf([{ type: 'resource_link', uri: 'file:///a', name: 'a.txt' }]),
@@ -445,9 +445,15 @@ describe('AcpValidation', () => {
       AcpValidation.promptTextOf([{ type: 'resource', resource: { text: '内嵌' } }]),
       '内嵌',
     );
-    assert.equal(
-      AcpValidation.promptTextOf([{ type: 'resource', resource: {} }, { type: 'text', text: '保持' }]),
-      '保持',
+    // 2026-12-12 CR5/p26-5：无 text 的 resource（blob/uri）与 image/audio 同口径——硬失败，
+    // 不再静默丢弃（客户端以为二进制内嵌已送达，模型却在缺上下文的情况下作答）。
+    assert.throws(
+      () => AcpValidation.promptTextOf([{ type: 'resource', resource: {} }, { type: 'text', text: '保持' }]),
+      /不支持的内容类型/u,
+    );
+    assert.throws(
+      () => AcpValidation.promptTextOf([{ type: 'resource', resource: { uri: 'file:///x.bin', blob: 'AAEC' } }]),
+      /不支持的内容类型/u,
     );
     assert.throws(() => AcpValidation.promptTextOf([{ type: 'image' }]), /不支持的内容类型/u);
     assert.throws(() => AcpValidation.promptTextOf([{ type: 'audio' }]), /不支持的内容类型/u);

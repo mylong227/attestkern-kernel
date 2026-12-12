@@ -71,6 +71,8 @@ export class ShellInteractiveTool {
   private readonly executor: Pick<ShellInteractiveExecutor, 'run'>;
   /** OS 沙箱命令包装（未注入时为空，命令按原样执行）。 */
   private readonly commandWrapper: ShellInteractiveToolOptions['commandWrapper'];
+  /** wrapper 临时工件的释放入口（命令结束后调用；与 wrapper 成对注入）。 */
+  private readonly commandWrapperRelease: ShellInteractiveToolOptions['commandWrapperRelease'];
   /** R2 出口代理端口（<=0/缺省 = 不注入代理环境，行为不变）。 */
   private readonly egressProxyPort: number | (() => number | EgressProxyEndpoint);
 
@@ -89,6 +91,7 @@ export class ShellInteractiveTool {
     this.probe = options.probe;
     this.executor = options.executor ?? new ShellInteractiveExecutor();
     this.commandWrapper = options.commandWrapper;
+    this.commandWrapperRelease = options.commandWrapperRelease;
     this.egressProxyPort = options.egressProxyPort ?? 0;
   }
 
@@ -158,6 +161,7 @@ export class ShellInteractiveTool {
     const argv = PtyCapability.argvOf(executable, report);
     if (argv === null) {
       // fail-closed：无 TTY 且无 `script` ⇒ 明确失败，绝不退化成管道执行（那会让交互式命令挂死整轮）。
+      this.commandWrapperRelease?.(executable);
       return this.failure(call.id, report.reason);
     }
 
@@ -177,6 +181,9 @@ export class ShellInteractiveTool {
       return this.toResult(call.id, report, outcome, timeoutMs);
     } catch (error) {
       return this.failure(call.id, error);
+    } finally {
+      // 命令结束即释放沙箱临时工件（2026-12-12 CR R4/p22-5）；未接 wrapper 时 no-op。
+      this.commandWrapperRelease?.(executable);
     }
   }
 

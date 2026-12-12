@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { KernelEnv } from '../../config/kernelEnv.ts';
+import { MediaCommandCarrier } from './mediaCommandCarrier.ts';
 import type {
 MediaProcessOutcome,
 MediaProcessRequest,
@@ -23,12 +24,15 @@ import type { MediaChildSpawner } from "./spawnMediaProcessRunner/mediaChildSpaw
  * @param args 参数数组（**不经 shell**）。
  * @returns 已启动的子进程。
  */
-const spawnRealChild: MediaChildSpawner = (command, args) =>
+const spawnRealChild: MediaChildSpawner = (command, args, options) =>
   spawn(command, [...args], {
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
     // CR P2：媒体子进程不再继承完整宿主环境（与 shell 工具同一白名单）。
     env: KernelEnv.childProcess(),
+    // R5/p24-5：`.cmd`/`.bat` 垫片经 cmd.exe 承载时，argv 由 `ShellInvocation.args` 自行加引号，
+    // Node 不得再转义一次（与 shell 工具同一口径）。
+    ...(options?.windowsVerbatimArguments === true ? { windowsVerbatimArguments: true } : {}),
   });
 
 /**
@@ -67,6 +71,22 @@ export class SpawnMediaProcessRunner implements MediaProcessRunner {
    */
   public run(request: MediaProcessRequest): Promise<MediaProcessOutcome> {
     return new Promise<MediaProcessOutcome>((resolve) => {
+      // R5/p24-4：**已 abort 的信号必须在启动之前生效**。旧实现只在 spawn 之后挂
+      // `addEventListener('abort')`：排队等并发槽、探测（-version）之后按 Stop，或在信号
+      // 已置位后才调到这里时，ffmpeg 照跑满超时、白占一个并发槽（队列里每个请求都如此，
+      // 取消整个回合后仍要继续排完）。这里直接返回 aborted 结果，不起进程。
+      if (request.signal?.aborted === true) {
+        resolve({
+          exitCode: null,
+          stdout: Buffer.alloc(0),
+          stderr: '',
+          timedOut: false,
+          aborted: true,
+          truncated: false,
+          spawnError: undefined,
+        });
+        return;
+      }
       const chunks: Buffer[] = [];
       const stderrChunks: Buffer[] = [];
       let stdoutBytes = 0;
@@ -75,7 +95,14 @@ export class SpawnMediaProcessRunner implements MediaProcessRunner {
       let timedOut = false;
       let settled = false;
       let killTimer: NodeJS.Timeout | undefined;
-      const child = this.spawnChild(request.command, [...request.args]);
+      // R5/p24-5：`.cmd`/`.bat` 垫片不能直接 spawn（Windows 上 EINVAL）——经 cmd.exe 承载，
+      // 与 shell 工具同源（ShellInvocation 决定解释器与引号形态）。
+      const carrier = MediaCommandCarrier.carrierOf(request.command, request.args);
+      const child = this.spawnChild(
+        carrier.command,
+        [...carrier.args],
+        carrier.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : undefined,
+      );
       // 2026-11-11 审计 P1：SIGTERM 之后必须有 SIGKILL 兜底——ffmpeg 挂在不响应
       // SIGTERM 的状态（坏管道/网络输入）时 promise 永不落定，BoundedMediaProcessRunner
       // 的并发槽永不归还，4 次挂死即整支媒体栈永久死锁。与 ShellProcessRunner 的

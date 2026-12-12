@@ -18,9 +18,35 @@ export class ExecutionGraphs {
   private static readonly graphShape = Shape.objectOf({
     version: Shape.literal(1),
     nodes: Shape.arrayOf(Shape.objectOf({ sessionId: Shape.isString, certificate: Shape.isObject })),
-    edges: Shape.arrayOf(Shape.isObject),
+    // R4/p04-3：边字段**逐个**守卫（旧 `arrayOf(isObject)` 让 `delegationEventHash: 42`
+    // 走到 `.slice()` 抛裸 TypeError——公开复核器必须回问题码，不能把客户端错误变 500）。
+    edges: Shape.arrayOf(
+      Shape.objectOf({
+        parentSessionId: Shape.isString,
+        childSessionId: Shape.isString,
+        delegationEventHash: Shape.optional(Shape.isString),
+      }),
+    ),
     issuedAt: Shape.isString,
   });
+
+  /** 签名块形状（`ReceiptSignature`：alg/kid/value 必填，version 可选）。 */
+  private static readonly signatureShape = Shape.objectOf({
+    alg: Shape.literal('EdDSA', 'ES256'),
+    kid: Shape.isString,
+    value: Shape.isString,
+    version: Shape.optional(Shape.literal(1, 2)),
+  });
+
+  /** 信封形态（`{graph, signature}`）判别：`graph` 键存在即按信封处理。 */
+  private static hasEnvelopeShape(value: unknown): boolean {
+    return Shape.isObject(value) && Object.hasOwn(value, 'graph');
+  }
+
+  /** 签名块形状守卫。 */
+  private static isSignatureShape(value: unknown): boolean {
+    return ExecutionGraphs.signatureShape(value);
+  }
 
   /**
    * 构建执行图（逐 run 生成执行证书，不改动事件）。
@@ -57,6 +83,9 @@ export class ExecutionGraphs {
 
   /**
    * 离线复核执行图。
+   *
+   * R4/p02-4：结论带 `signatureChecked` 轴（与 executionCertificate/auditBundle 同口径）——
+   * 「图没验签」与「验过且有效」不再共用同一个 `ok`。
    * @param signed 已签名图（或未签名图）。
    * @param runs 每个会话的事件流（顺序不限；按 sessionId 建索引）。
    * @param options 信任根。
@@ -67,10 +96,21 @@ export class ExecutionGraphs {
     runs: readonly { readonly events: readonly SessionEvent[] }[],
     options: VerifyExecutionGraphOptions = {},
   ): ExecutionGraphVerdict {
-    const graph = 'graph' in signed ? signed.graph : signed;
+    // R4/p04-3：公开入口对「过顶层守卫但嵌套材料畸形」的输入不得抛裸 TypeError。
+    // 签名块形态先判（旧实现直接读 `signature.kid`：`signature:null` 立即 TypeError）；
+    // 图本身由 graphShape 判（边字段在内层逐个守卫）。
+    const hasEnvelope = ExecutionGraphs.hasEnvelopeShape(signed);
+    const graph = hasEnvelope ? (signed as SignedExecutionGraph).graph : (signed as ExecutionGraph);
     const problems: ExecutionGraphProblem[] = [];
     if (!ExecutionGraphs.isGraphShape(graph)) {
-      return { ok: false, problems: [{ code: 'MALFORMED_GRAPH', detail: `图形状非法` }] };
+      return { ok: false, signatureChecked: false, problems: [{ code: 'MALFORMED_GRAPH', detail: `图形状非法` }] };
+    }
+    if (hasEnvelope && !ExecutionGraphs.isSignatureShape((signed as SignedExecutionGraph).signature)) {
+      return {
+        ok: false,
+        signatureChecked: false,
+        problems: [{ code: 'MALFORMED_GRAPH', detail: `图签名块形状非法（alg/kid/value 缺失或类型不符）` }],
+      };
     }
     const eventsBySession = new Map<string, readonly SessionEvent[]>();
     for (const run of runs) {
@@ -174,13 +214,17 @@ export class ExecutionGraphs {
       problems.push({ code: 'CYCLE', detail: `执行图存在环（Kahn 拓扑排序未覆盖全部节点）` });
     }
 
-    if ('signature' in signed) {
-      const verdict = EnvelopeSignature.verify(graph, signed.signature, options.trustStore);
+    let signatureChecked = false;
+    if (hasEnvelope) {
+      const envelope = signed as SignedExecutionGraph;
+      // 「检查过」只认「有签名且信任根含该 kid」（与证书复核同口径）；没查绝不说成查过。
+      signatureChecked = options.trustStore?.[envelope.signature.kid] !== undefined;
+      const verdict = EnvelopeSignature.verify(graph, envelope.signature, options.trustStore);
       if (!verdict.ok) {
         problems.push({ code: verdict.code, detail: `图${String(verdict.detail)}` });
       }
     }
-    return { ok: problems.length === 0, problems };
+    return { ok: problems.length === 0, signatureChecked, problems };
   }
 
   /**

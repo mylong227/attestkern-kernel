@@ -132,14 +132,14 @@ test('④ 未找到：两级模糊都未命中 / 禁用模糊时要求逐字符�
 test('⑤ 模糊匹配：空白折叠、行号前缀剥离，各自如实标注', async () => {
   await withTemp(async (dir, file) => {
     const result = await new EditFileTool(dir).handle(callOf('c1', { path: 'a.txt', old_string: 'alpha   bravo', new_string: 'X' }), ctxOf(dir));
-    assert.equal(result.output, '已替换 1 处（首次命中在第 1 行）: a.txt［空白折叠匹配］\n替换后片段：\nX');
+    assert.equal(result.output, '已替换 1 处（首次命中在第 1 行）: a.txt［空白折叠匹配］\n命中原文：\nalpha\nbravo\n替换后片段：\nX');
     assert.equal(await readFile(file, 'utf8'), 'X\ncharlie\n');
   });
 
   // 另起一个工作区：上一步成功写入留下的会话基线会把「磁盘被外部改回原文」判成陈旧读。
   await withTemp(async (dir, file) => {
     const result = await new EditFileTool(dir).handle(callOf('c2', { path: 'a.txt', old_string: '1: alpha\n2: bravo', new_string: 'X' }), ctxOf(dir));
-    assert.equal(result.output, '已替换 1 处（首次命中在第 1 行）: a.txt［行号前缀剥离匹配］\n替换后片段：\nX');
+    assert.equal(result.output, '已替换 1 处（首次命中在第 1 行）: a.txt［行号前缀剥离匹配］\n命中原文：\nalpha\nbravo\n替换后片段：\nX');
     assert.equal(await readFile(file, 'utf8'), 'X\ncharlie\n');
   });
 });

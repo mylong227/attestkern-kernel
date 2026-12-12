@@ -20,4 +20,12 @@ export interface McpHttpServerConfig {
    * 缺省由构造方回落 `ATTESTKERN_SERVE_TOKEN` 环境变量。
    */
   readonly token?: string | undefined;
+  /**
+   * 运维限额的 `limits` 段（2026-12-12 CR4）。
+   *
+   * 连接上限按「配置 > 环境变量 > 数据默认值」解析（`RuntimeLimits.httpMaxConnections`）：
+   * 旧实现只读 `defaults()`，于是「降连接数防 fd 耗尽」这类运维动作对 MCP 端点完全不生效
+   * （app 侧 resolve 出 64、内核端点仍 2048）。
+   */
+  readonly limits?: import('../../../contracts/ports/config/runtimeLimits/runtimeLimitsConfig.ts').RuntimeLimitsConfig | undefined;
 }

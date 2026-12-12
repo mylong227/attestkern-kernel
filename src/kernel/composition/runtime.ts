@@ -99,6 +99,13 @@ export class Runtime {
       if (config.ssrfPolicy?.networkEgress !== undefined) config.ssrfPolicy.networkEgress.proxyPort = egressProxyPort;
     }
     const verificationRunner = new ShellTestCommandRunner(config.sandbox, gate);
+    // R4/p08-3：repo-map 的释放闭包在装配期取得一次（`retain` 语义 = 引用计数 +1），
+    // dispose 调它把计数归零（`RepoMapEngineProvider` 的 `owned.clear(root)` 才会真正发生）。
+    // 非共享引擎/未配置时 `retain` 返回 no-op，调用成本为零。
+    const releaseRepoMapContext = RepoMapEngineProvider.retain(
+      config.repoMapContext,
+      config.workspaceRoot,
+    );
     const runtime: AttestRuntime = {
       config,
       model: config.model,
@@ -161,16 +168,24 @@ export class Runtime {
       // 默认 advisory；`ATTESTKERN_REVIEW_BLOCK=1` 阻断；`ATTESTKERN_REVIEW=off|0` 关闭；
       ...Runtime.reviewerField(config),
       // 生命周期收尾（2026-11-10）：LSP 等常驻子进程由运行时统一释放，直接
-      // `await Runtime.createRuntime()` 的嵌入方也能关干净（幂等）。
-    // 生命周期收尾（2026-11-10）：LSP 等常驻子进程由运行时统一释放（幂等，onceDisposer
-    // 保证多次 dispose 只关一次）；R2 proxy 档的代理在同一个幂等闭包里一并 stop。
-    dispose: Runtime.onceDisposer(
-      () => config.lsp,
-      () => RepoMapEngineProvider.retain(config.repoMapContext, config.workspaceRoot),
-      () => Runtime.stopEgress(config),
-    ),
+      // `await Runtime.createRuntime()` 的嵌入方也能关干净（幂等，onceDisposer 保证多次
+      // dispose 只关一次）；R2 proxy 档的代理在同一个幂等闭包里一并 stop。
+      // R4/p08-3：repo-map **先 acquire 再 release**——旧实现把 `retain(...)` 当成释放动作
+      // 调完就丢：既让 `owned.clear(root)` 永不发生（最后一个用户离开时清该根语料缓存），
+      // 又让 users 表随每次 dispose +1（长驻宿主反复 create/close 时无界增长）。
+      dispose: Runtime.onceDisposer(
+        () => config.lsp,
+        releaseRepoMapContext,
+        () => Runtime.stopEgress(config),
+      ),
     } as AttestRuntime;
-    Runtime.installFetchGuard(config);
+    try {
+      Runtime.installFetchGuard(config);
+    } catch (error) {
+      // 装配尾部失败也不泄漏已取得的上下文占用（释放闭包幂等，重复调用无副作用）。
+      releaseRepoMapContext();
+      throw error;
+    }
     return runtime;
   }
 

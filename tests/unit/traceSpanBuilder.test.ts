@@ -118,6 +118,32 @@ test('TraceSpanBuilder：缺 model/usage 时不臆造（unknown + 0）', () => {
   assert.equal(attrOf(model, GEN_AI_KEYS.usageInputTokens).intValue, '0');
 });
 
+test('TraceSpanBuilder：非边界事件（egress/audit 旁路）不改会话、不清在途调用', () => {
+  const builder = builderWith();
+  builder.consume(eventOf('tool_call', { callId: 'c1', name: 'web_fetch' }, T0));
+  // 经代理的 HTTP 调用中间会插一条 egress 审计事件（sessionId 来自旁路/合成域）。
+  builder.consume({ ...eventOf('audit', { kind: 'egress', host: 'example.com' }, T0), sessionId: 'egress-1' });
+  builder.consume(eventOf('tool_result', { callId: 'c1', ok: true }, T1));
+  const spans = builder.drain();
+  const tool = spans.find((span) => span.name === 'tool.web_fetch');
+  assert.ok(tool !== undefined, `egress 事件不得清掉在途调用：${spans.map((s) => s.name).join(', ')}`);
+  const session = spans.find((span) => span.name === 'session');
+  assert.ok(session !== undefined);
+  assert.equal(attrOf(session, LEGACY_KEYS.sessionId).stringValue, 's1', '会话归属不得被旁路事件改写');
+  assert.equal(attrOf(session, LEGACY_KEYS.sessionToolCalls).intValue, '1');
+
+  // 真正的会话边界（新会话 session_meta）仍必须清空上一会话的在途调用。
+  const boundary = builderWith();
+  boundary.consume(eventOf('tool_call', { callId: 'c2', name: 'shell' }, T0));
+  boundary.consume({ ...eventOf('session_meta', {}, T1), sessionId: 's2' });
+  boundary.consume({ ...eventOf('tool_result', { callId: 'c2', ok: true }, T1), sessionId: 's2' });
+  assert.equal(
+    boundary.drain().some((span) => span.name === 'tool.shell'),
+    false,
+    '会话边界事件才允许清在途调用',
+  );
+});
+
 test('TraceSpanBuilder：session_meta manifest 三种 exposureMode 都产出 invoke_agent span（M93 校对）', () => {
   for (const exposureMode of ['off', 'plan', 'monotonic']) {
     const builder = builderWith();

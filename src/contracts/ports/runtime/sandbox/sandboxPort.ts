@@ -10,11 +10,26 @@ export interface SandboxPort {
    *
    * 只有真正接了执行包装的后端才实现；未实现 = 该 profile 只能裁决、不能隔离，
    * 调用方（CLI）必须 fail-closed，不能把“选了 bwrap”当成已隔离。
+   *
+   * `cwd` 是「本次命令的可写 bind 基准」：**把它当可写根的后端必须校验它落在构造期
+   * `workspaceRoot` 内**（词法 + realpath；越界抛错 fail-closed），忽略 cwd 的后端不受此约束
+   * （见 2026-12-12 CR R4/p22-4）。子代理/隔离工作流需要按自己的根执行时，调用方应先
+   * `rescope(子根)` 再 `wrapCommand`，而不是把任意目录当可写根传进来。
    * @param command 原始命令文本
-   * @param cwd 命令工作目录（沙箱可写 bind 的基准）
+   * @param cwd 命令工作目录（沙箱可写 bind 的基准，须在沙箱根内）
    * @returns 包装后的命令文本
    */
   wrapCommand?(command: string, cwd: string): string;
+  /**
+   * 可选：释放 `wrapCommand` 为该次调用产生的临时工件（命令结束后由执行层调用）。
+   *
+   * 存在的意义：`wrapCommand` 只返回命令文本，本层看不到 spawn/close；不提供释放入口时
+   * 临时文件（命令原文 / seatbelt profile）只能等进程退出才删，长驻 serve 下磁盘无界增长
+   * （2026-12-12 CR R4/p22-5）。实现须幂等：重复释放、未跟踪的键都只是 no-op。
+   * @param command 传给 `wrapCommand` 的原始命令文本
+   * @param cwd 传给 `wrapCommand` 的工作目录
+   */
+  releaseWrappedCommand?(command: string, cwd: string): void;
   /**
    * 可选：把 **argv** 包装成 OS 沙箱内的直接进程启动（不经过 shell）。
    *

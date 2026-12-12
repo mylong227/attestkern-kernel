@@ -8,7 +8,7 @@ export interface CdpBrowserActionsOptions {
   /** 页面会话 id。 */
   readonly session: string;
   /** 导航函数（由 BrowserSession 注入，复用其 load 等待逻辑）。 */
-  readonly navigate: (url: string, waitMs: number) => Promise<string>;
+  readonly navigate: (url: string, waitMs: number, signal?: AbortSignal) => Promise<string>;
   /** console / 网络观测。 */
   readonly observations: BrowserObservations;
 }

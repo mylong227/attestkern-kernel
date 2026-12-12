@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { afterEach, test, vi } from 'vitest';
 
 import { PlaywrightBrowserSession } from '../../../../src/kernel/adapters/browser/playwrightBrowserSession.ts';
+import { BrowserObservationLimits } from '../../../../src/kernel/adapters/browser/browserObservationLimits.ts';
 import { ChromeLocator } from '../../../../src/kernel/adapters/browser/chromeLocator.ts';
 import { PngEncoder } from '../../../../src/kernel/media/pngEncoder.ts';
 
@@ -279,6 +280,7 @@ const sessionOf = (
     readonly actionTimeoutMs?: number | undefined;
     readonly loadTimeoutMs?: number | undefined;
     readonly ssrf?: { readonly allowPrivate?: boolean; readonly allowMetadata?: boolean };
+    readonly chromiumSandbox?: boolean | undefined;
   } = {},
 ): PlaywrightBrowserSession =>
   new PlaywrightBrowserSession({
@@ -287,6 +289,7 @@ const sessionOf = (
     ...(options.actionTimeoutMs !== undefined ? { actionTimeoutMs: options.actionTimeoutMs } : {}),
     ...(options.loadTimeoutMs !== undefined ? { loadTimeoutMs: options.loadTimeoutMs } : {}),
     ...(options.ssrf !== undefined ? { ssrf: options.ssrf } : {}),
+    ...(options.chromiumSandbox !== undefined ? { chromiumSandbox: options.chromiumSandbox } : {}),
   });
 
 /* -------------------------------------------------------------------------- */
@@ -315,7 +318,9 @@ test('screenshot：视口 / 导航 / 等待 / 抓图 / PNG 探测与元数据', 
   assert.deepEqual(stub.page.screenshots, [{ fullPage: true }]);
   assert.equal(stub.page.navigations[0]?.options.timeout, 1_234);
   assert.equal(stub.page.navigations[0]?.options.waitUntil, 'load');
-  assert.deepEqual(stub.browser.launchOptions[0]?.args, ['--no-sandbox', '--disable-dev-shm-usage']);
+  // 2026-12-12 CR5（R5/p23-3）：沙箱缺省开启，仅显式 chromiumSandbox:false 才降级。
+  assert.deepEqual(stub.browser.launchOptions[0]?.args, ['--disable-dev-shm-usage']);
+  assert.ok(!stub.browser.launchOptions[0]?.args.includes('--no-sandbox'));
 
   await session.close();
   assert.equal(stub.browser.closes, 1);
@@ -568,9 +573,10 @@ test('观测有界：超过 100 条丢最早的一条', async () => {
   }
   const output = await session.act({ kind: 'console' });
   const lines = output.output.split('\n');
-  assert.equal(lines.length, 100);
-  assert.match(lines[0] ?? '', /line-5/u);
-  assert.match(lines[99] ?? '', /line-104/u);
+  // R5/p23-4：条数上限与 CDP 侧同口径（`BrowserObservationLimits.MAX_ENTRIES`，旧实现是各自 100/80）。
+  assert.equal(lines.length, BrowserObservationLimits.MAX_ENTRIES);
+  assert.match(lines[0] ?? '', /line-25/u);
+  assert.match(lines[BrowserObservationLimits.MAX_ENTRIES - 1] ?? '', /line-104/u);
   await session.close();
 });
 
@@ -644,4 +650,13 @@ test('close：未启动时安全；启动后上下文与浏览器都关闭且幂
   assert.equal(stub.browser.closes, 1);
   await session.close();
   assert.equal(stub.browser.closes, 1);
+});
+
+test('CR5/R5-p23-3：显式 chromiumSandbox:false 才追加 --no-sandbox', async () => {
+  const stub = new PlaywrightStub().install();
+  stub.page.png = PNG_2X3;
+  const session = sessionOf({ chromiumSandbox: false });
+  await session.screenshot({ url: 'data:text/html,<h1>x</h1>', width: 320, height: 200, fullPage: false, waitMs: 0 });
+  assert.ok(stub.browser.launchOptions[0]?.args.includes('--no-sandbox'));
+  await session.close();
 });

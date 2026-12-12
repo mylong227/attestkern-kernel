@@ -208,17 +208,24 @@ test('httpsBuffer：超时 / 连接错误分别拒绝', async () => {
   await assert.rejects(() => rejected, /ENOTFOUND/u);
 });
 
-test('本地源：readManifest 解析 JSON、坏 JSON 抛出；safeReaddir 缺目录返回空', () => {
+test('本地源：readManifest 容错解析（坏 JSON/非对象 ⇒ 空对象，不抛）；safeReaddir 缺目录返回空', () => {
   const root = tempRoot();
   writeFileSync(join(root, 'plugin.json'), '{"name":"x","version":"1"}');
   writeFileSync(join(root, 'bad.json'), '{oops');
+  writeFileSync(join(root, 'array.json'), '[1,2,3]');
   assert.deepEqual(RegistrySourcesShared.readManifest(join(root, 'plugin.json')), {
     name: 'x',
     version: '1',
   });
-  assert.throws(() => RegistrySourcesShared.readManifest(join(root, 'bad.json')));
+  // R4/p05-5：坏清单不再整批抛错——逐条容错（与 PluginLoader.readManifest 同口径）。
+  assert.deepEqual(RegistrySourcesShared.readManifest(join(root, 'bad.json')), {});
+  assert.deepEqual(RegistrySourcesShared.readManifest(join(root, 'array.json')), {});
+  assert.deepEqual(RegistrySourcesShared.readManifest(join(root, 'missing.json')), {});
+  assert.deepEqual(RegistrySourcesShared.readManifestText(join(root, 'bad.json')), '{oops');
+  assert.equal(RegistrySourcesShared.readManifestText(join(root, 'missing.json')), undefined);
+  assert.deepEqual(RegistrySourcesShared.parseManifest(undefined), {});
   assert.deepEqual(RegistrySourcesShared.safeReaddir(join(root, 'missing')), []);
-  assert.deepEqual(RegistrySourcesShared.safeReaddir(root).sort(), ['bad.json', 'plugin.json']);
+  assert.deepEqual(RegistrySourcesShared.safeReaddir(root).sort(), ['array.json', 'bad.json', 'plugin.json']);
   assert.equal(RegistrySourcesShared.textOf(new Error('boom')), 'boom');
   assert.equal(RegistrySourcesShared.textOf('raw'), 'raw');
 });

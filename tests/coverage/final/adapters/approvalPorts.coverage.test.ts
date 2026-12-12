@@ -147,12 +147,13 @@ test('RuleApproval：工具名/前缀/glob 未声明即跳过；注入 glob 实�
   );
 });
 
-test('GuardianApproval：预检 deny（子串短语/正则）与 allow 正则都省掉 LLM 调用', async () => {
+test('GuardianApproval：预检 deny（子串短语/正则）与 allow 规则都省掉 LLM 调用', async () => {
   const model = new ModelStub('allow');
   const approval = new GuardianApproval({
     model,
     preDenyPatterns: ['rm -rf', /format\s+c:/u],
-    preAllowPatterns: [/^ls\b/u],
+    // R5/p22-6：放行规则按工具绑定 + 显式锚定（`request()` 缺省工具是 shell）。
+    preAllowRules: [{ toolName: TOOL_NAMES.shell, pattern: /^ls\b/u, match: 'prefix' }],
   });
   assert.equal(approval.name, 'guardian');
   assert.equal(await approval.decide(request({ target: 'RM   -RF /' })), 'deny', '短语规范化后命中');

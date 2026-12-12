@@ -243,3 +243,74 @@ test('m43-audit-bundle-reliability：包级可靠性摘要可复核', () => {
   assert.deepEqual(bundle.reliability, reliability);
   assert.equal(AuditBundles.verify(bundle).ok, true);
 });
+
+test('R4/p04-3：嵌套畸形材料回 MALFORMED_* 机读码，不抛裸 TypeError', () => {
+  const events = [eventOf('s', 1)];
+  const bundle = AuditBundles.build({ runs: [{ events }], exportedAt: '2026-11-06T00:00:00.000Z' });
+  const verifyRaw = (value: unknown) =>
+    AuditBundles.verify(value as unknown as Parameters<typeof AuditBundles.verify>[0]);
+
+  // 信封签名块为 null：旧实现对 signature.kid 裸解引用 ⇒ TypeError。
+  const nullSignature = verifyRaw({ bundle, signature: null });
+  assert.equal(nullSignature.ok, false);
+  assert.equal(nullSignature.signatureChecked, false);
+  assert.ok(nullSignature.problems.some((problem) => problem.code === 'MALFORMED_BUNDLE'));
+
+  // 回执信封缺 payload：旧实现在 receiptBindingOf 里读 payload.issuerId ⇒ TypeError。
+  const badReceipts = verifyRaw({
+    ...bundle,
+    sessions: [{ ...bundle.sessions[0]!, receipts: [{}] }],
+  });
+  assert.equal(badReceipts.ok, false);
+  assert.ok(badReceipts.problems.some((problem) => problem.code === 'MALFORMED_BUNDLE'));
+
+  // 执行图畸形（nodes 不是数组）：旧实现在 verifyGraph 的 map 上 ⇒ TypeError。
+  const badGraph = verifyRaw({
+    ...bundle,
+    graph: { version: 1, exportedAt: 'x', sessions: [], nodes: 'not-an-array' },
+  });
+  assert.equal(badGraph.ok, false);
+  assert.ok(
+    badGraph.problems.some(
+      (problem) => problem.code === 'MALFORMED_BUNDLE' || problem.code === 'GRAPH_INVALID',
+    ),
+  );
+});
+
+test('R4/p02-4：包级 signatureChecked 计入图签名（图验过不能被汇总吞掉）', async () => {
+  const signer = await JoseReceiptSigner.create({ kid: 'graph-count' });
+  const trustStore = { 'graph-count': signer.publicSpki() };
+  const rootEvents = [eventOf('root', 1), eventOf('root', 2, { childSessionId: 'child' })];
+  const childEvents = [eventOf('child', 1)];
+  const graph = ExecutionGraphs.build({
+    runs: [{ events: rootEvents }, { events: childEvents }],
+    edges: [
+      {
+        parentSessionId: 'root',
+        childSessionId: 'child',
+        delegationEventHash: EventMerkle.leafHash(rootEvents[1]!),
+      },
+    ],
+    issuedAt: '2026-11-06T00:00:00.000Z',
+  });
+  const signedGraph = await ExecutionGraphs.sign(graph, signer);
+  const bundle = AuditBundles.build({
+    runs: [{ events: rootEvents }, { events: childEvents }],
+    graph: signedGraph as unknown as import('../../src/receipts.ts').ExecutionGraph,
+    exportedAt: '2026-11-06T00:00:00.000Z',
+  });
+
+  const unchecked = AuditBundles.verify(bundle);
+  assert.equal(unchecked.signatureChecked, false, '没给信任根 = 图签名没查过');
+  assert.equal(unchecked.ok, false, '图签名存在但来源未证明（UNPROVEN_ORIGIN）不得判 ok');
+  assert.ok(
+    unchecked.problems.some(
+      (problem) => problem.code === 'GRAPH_INVALID' && problem.detail.includes('UNPROVEN_ORIGIN'),
+    ),
+    JSON.stringify(unchecked.problems),
+  );
+
+  const checked = AuditBundles.verify(bundle, { trustStore });
+  assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+  assert.equal(checked.signatureChecked, true, '唯一签名材料是图签名：查过即应计为 true');
+});

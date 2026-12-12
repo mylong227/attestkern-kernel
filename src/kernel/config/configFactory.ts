@@ -16,6 +16,7 @@ import { CapFlowPolicy } from '../security/capflowPolicy.ts';
 import { SsrfPolicy } from '../security/ssrfPolicy.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { configBuilder } from './configBuilder.ts';
+import { ConfigPathResolver } from './configPathResolver.ts';
 import { CorePortsAssembler } from './corePortsAssembler.ts';
 import { KernelEnv, ENV } from './kernelEnv.ts';
 import { EgressPolicy } from '../security/egressPolicy.ts';
@@ -75,10 +76,11 @@ export class ConfigFactory {
     // M100 污点跨委托传播：CapFlow assessor 在装配点**单点构造**（含树级能力台账）——
     // 同一实例进 config（Agent 复用）与 seed（子代理工厂透传），父/子/孙共享同一台账：
     // 父能力集对子可见（injected-untrusted 跨边界传播）、子 observe 感染整树（双向）。
-    // off/未配置 ⇒ undefined（全链零行为变更）。
+    // off/未配置 ⇒ undefined（全链零行为变更）。路径解析见 {@link capflowOf}。
+    const capflow = ConfigFactory.capflowOf(partial);
     const capflowAssessor =
-      partial.capflow?.mode !== undefined && partial.capflow.mode !== 'off'
-        ? new CapFlowPolicy(partial.capflow.mode, partial.capflow.policyPath, new CapabilityLedger())
+      capflow?.mode !== undefined && capflow.mode !== 'off'
+        ? new CapFlowPolicy(capflow.mode, capflow.policyPath, new CapabilityLedger())
         : undefined;
     const seed: SubagentPortSeed = {
       ...configBuilder.seedOf(
@@ -123,8 +125,8 @@ export class ConfigFactory {
       turnTokenBudget: partial.turnTokenBudget,
       // M57 回合成本信封（USD/回合）：基线差分读数来自 costBudget 计量桥端口。
       turnCostEnvelopeUsd: partial.turnCostEnvelopeUsd,
-      // M59 能力数据流防火墙：模式与策略路径声明式透传（Agent 构造期 fail-closed 校验）。
-      capflow: partial.capflow,
+      // M59 能力数据流防火墙：模式与策略路径声明式透传（路径已在上面按工作区根解析 + 遏制）。
+      capflow,
       // M100：共享 assessor 实例（树级台账）——Agent 优先复用，不再各自重建。
       ...(capflowAssessor !== undefined ? { capflowAssessor } : {}),
       reasoning: partial.reasoning,
@@ -188,8 +190,29 @@ export class ConfigFactory {
   }
 
   /**
-   * 上下文与运行时旗标段（build 的字面量抽出）：压缩三元组 / 原生记账 / live 组合视图 /
-   * 语义嵌入端口 / 进化段 / SSRF 策略表 / 遥测。逐项保留原注释里的接线教训（漏透传史）。
+   * CapFlow 段解析（R4/p07-6）。
+   *
+   * `capflow.policyPath` 与 `plugin.dir` 同一口径：相对路径按 `workspaceRoot` 解析 + 工作区
+   * 遏制（旧实现是 cwd 基准、零遏制）。解析结果同时写回 `capflow`（进 ResolvedConfig），
+   * 使 Agent 直接构造路径读到同一绝对路径。
+   * @param partial 未解析配置。
+   * @returns 已解析的 capflow 段；未配置时原样返回 undefined。
+   * @throws ConfigError 相对策略路径越出工作区。
+   */
+  private static capflowOf(partial: AttestConfig): AttestConfig['capflow'] {
+    if (partial.capflow?.policyPath === undefined) return partial.capflow;
+    return {
+      ...partial.capflow,
+      policyPath: ConfigPathResolver.resolve(
+        'capflow.policyPath',
+        partial.capflow.policyPath,
+        partial.workspaceRoot,
+      ),
+    };
+  }
+
+  /**
+   * 上下文与运行时旗标段（压缩三元组 / 原生记账 / live / 嵌入 / 进化 / SSRF / 遥测）。
    * @param partial 未解析配置。
    * @returns 可展开进 ResolvedConfig 的分段 partial。
    */

@@ -65,13 +65,22 @@ test('stress.jsonl：40 会话 × 25 事件往返 + 损坏尾行拒绝读取并�
     }
     assert.ok(Date.now() - started < 15_000, '40×25 往返应远低于 15s');
 
-    // 损坏尾行必须拒绝整次读取，原字节保留以便备份和人工恢复。
+    // 2026-12-12 CR5：撕裂尾行（末尾无换行）自愈为 tombstone，历史保留、追加可继续。
     const file = join(dir, 's0.jsonl');
     const lines = readFileSync(file, 'utf8').trimEnd().split('\n');
     const damaged = `${lines.slice(0, -1).join('\n')}\n${lines.at(-1)?.slice(0, 10)}`;
     writeFileSync(file, damaged, 'utf8');
+    const healed = await storage.load('s0');
+    assert.equal(healed.length, 24, '撕裂尾行丢弃，前 24 条保留');
+    assert.match(readFileSync(file, 'utf8'), /"kind":"torn"/u);
+
+    // 中间行损坏仍必须拒绝整次读取（fail-closed），原字节保留以便备份和人工恢复。
+    const middle = readFileSync(file, 'utf8').split('\n');
+    const broken = [...middle];
+    broken[5] = '{broken';
+    writeFileSync(file, broken.join('\n'), 'utf8');
     await assert.rejects(storage.load('s0'), /损坏事件/);
-    assert.equal(readFileSync(file, 'utf8'), damaged);
+    assert.equal(readFileSync(file, 'utf8'), broken.join('\n'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

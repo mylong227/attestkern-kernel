@@ -162,25 +162,40 @@ export class CapFlowPolicy {
         continue;
       }
       const ruleId = this.idOf(rule);
-      // M99 确认门：require-approval 规则 enforce 档 ⇒ requireApproval:true（调用方走
-      // 审批端口确认）；shadow 档保持留证放行（shadow = 只观察）。action 两档都带
-      // （review-r14 P1-3：shadow 观测面据此回答「若切 enforce 的确认/拦截量」）。
-      const requireApproval = this.mode === 'enforce' && rule.action === 'require-approval';
-      const blocked = this.mode === 'enforce' && rule.action === 'deny';
+      const detail = `来源能力 ${rule.source} 命中规则 ${ruleId}（模式 ${String(this.mode)}）：该工具属受限 sink，来源内容不可信。`;
+      // R4/p02-3：按动作产出**判别式分支**。旧实现一次构造 `{blocked, requireApproval?}`，
+      // 于是「blocked + requireApproval 双真」在类型层合法（执行器先判确认门 ⇒ deny 降级为
+      // 人审可放行）。现在 deny 分支不带确认门，require-approval 分支恒 blocked:false。
+      // M99 确认门：require-approval 规则 enforce 档 ⇒ 确认门分支（调用方走审批端口）；
+      // shadow 档保持留证放行（shadow = 只观察）。action 两档都带（review-r14 P1-3）。
+      if (this.mode === 'enforce' && rule.action === 'deny') {
+        return { blocked: true, action: rule.action, ruleId, source: rule.source, detail };
+      }
+      if (this.mode === 'enforce' && rule.action === 'require-approval') {
+        return {
+          blocked: false,
+          requireApproval: true,
+          action: rule.action,
+          ruleId,
+          source: rule.source,
+          detail,
+        };
+      }
+      return { blocked: false, action: rule.action, ruleId, source: rule.source, detail };
+    }
+    if (this.fallback === 'deny' && this.mode === 'enforce') {
       return {
-        blocked,
-        action: rule.action,
-        ...(requireApproval ? { requireApproval: true } : {}),
-        ruleId,
-        source: rule.source,
-        detail: `来源能力 ${rule.source} 命中规则 ${ruleId}（模式 ${String(this.mode)}）：该工具属受限 sink，来源内容不可信。`,
+        blocked: true,
+        ruleId: 'default',
+        detail: `默认策略拒绝（defaultAction=deny）：当前来源能力集命中受限面。`,
       };
     }
     if (this.fallback === 'deny') {
+      // shadow/off 档：留证放行（blocked:false 但带 ruleId，观测面可回答「若切 enforce」）。
       return {
-        blocked: this.mode === 'enforce',
+        blocked: false,
         ruleId: 'default',
-        detail: `默认策略拒绝（defaultAction=deny）：当前来源能力集命中受限面。`,
+        detail: `默认策略留证放行（defaultAction=deny，模式 ${String(this.mode)}）。`,
       };
     }
     return { blocked: false };
@@ -214,11 +229,11 @@ export class CapFlowPolicy {
       return { blocked: false };
     }
     const detail = `指令信道完整性违规（模式 ${String(this.mode)}）：派生调用的指令信道文本携带本会话工具输出的 verbatim 片段「${leaked}…」——不可信数据被当作给下游代理的指令转发（boundary laundering）。请把数据改经 variables 数据信道传递，或由用户显式确认。`;
-    return {
-      blocked: this.mode === 'enforce',
-      ruleId: 'cfi-instruction-channel',
-      detail,
-    };
+    // R4/p02-3：enforce 档产出拦截分支（不带确认门），shadow 档留证放行。
+    if (this.mode === 'enforce') {
+      return { blocked: true, ruleId: 'cfi-instruction-channel', detail };
+    }
+    return { blocked: false, ruleId: 'cfi-instruction-channel', detail };
   }
 
   /**

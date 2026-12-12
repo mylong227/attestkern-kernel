@@ -102,7 +102,7 @@ test('无 permission ⇒ 行为不变：缺省 DenyApproval（fail-closed 基线
 });
 
 test('无 permission 且显式注入 approvals ⇒ 端口原样透传（零行为变更）', () => {
-  const explicit: ApprovalPort = { name: 'explicit-spy', decide: async () => 'deny' };
+  const explicit: ApprovalPort = { name: 'explicit-spy', permitsEverything: false, decide: async () => 'deny' };
   const config = build({ approvals: explicit });
   assert.equal(config.approvals, explicit, '无 permission 时不得改写调用方注入的审批端口');
   assert.equal(config.approvals.name, 'explicit-spy');
