@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13",
+  "updatedAt": "2026-12-14",
   "metrics": {
     "src.lines": {
-      "max": 191880,
-      "note": "理由：2026-12-13 CR 收尾第二批：MCP refresh 关闭竞态、Shell 包装器 e 簇解包、授权台账改用文件锁内重放（issue/consume 跨进程单赢家）、隔离拷贝 CoW、候选失败归因文案（+76 行）；旧值不可达"
+      "max": 192152,
+      "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
     },
     "src.files": {
-      "max": 2768,
-      "note": "理由：2026-12-12 R3-U4 收口：patch_candidates 生产路径改为隔离拷贝试跑（新增 StagingWorkspace/StagedCandidateRunner 与判据，+263 行/2 文件/2 导出类）；防御性 IO 分支新增 8 条 v8 ignore；旧预算不可达"
+      "max": 2773,
+      "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 按 boundary 规则 9 拆分 4 个类型文件（每个顶层类型一文件），src +14 行/+4 文件，index 单根不可达同步 +14；旧预算不可达"
     },
     "src.exportClasses": {
-      "max": 912,
-      "note": "理由：2026-12-12 R3-U4 收口：patch_candidates 生产路径改为隔离拷贝试跑（新增 StagingWorkspace/StagedCandidateRunner 与判据，+263 行/2 文件/2 导出类）；防御性 IO 分支新增 8 条 v8 ignore；旧预算不可达"
+      "max": 913,
+      "note": "理由：2026-12-14 W1-2：新增 WorkspaceSafeFs（工作区只读安全文件访问通用实现）与 4 条判据，应用侧 SafeFs 收敛到该实现；src +256 行/1 文件/1 导出类，index 单根不可达同步 +256；旧预算不可达"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -55,8 +55,8 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 401,
-      "note": "理由：2026-12-12 R3-U4 收口：patch_candidates 生产路径改为隔离拷贝试跑（新增 StagingWorkspace/StagedCandidateRunner 与判据，+263 行/2 文件/2 导出类）；防御性 IO 分支新增 8 条 v8 ignore；旧预算不可达"
+      "max": 404,
+      "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
     },
     "docs.bytes": {
       "max": 118133,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 24609,
-      "note": "理由：2026-12-12 P1 覆盖收口：导出 IsolationVmWorker 供直接判据（+1 导出类、+1 行），Worker 入口的父端口分支加 1 条 v8 ignore（只在独立线程执行）；旧预算不可达"
+      "max": 24881,
+      "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
     }
   }
 }

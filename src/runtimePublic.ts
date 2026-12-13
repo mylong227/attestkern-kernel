@@ -121,6 +121,7 @@ export * from './kernel/util/sessionArchiveLayout.ts';
 export * from './kernel/util/sessionSummaryBuilder.ts';
 export * from './kernel/util/sessionSummarySidecar.ts';
 export * from './kernel/util/workspaceGuard.ts';
+export * from './kernel/util/workspaceSafeFs.ts';
 export * from './kernel/util/workspaceIdentity.ts';
 export * from './kernel/worker/externalCliWorker.ts';
 export * from './kernel/worker/simpleWorker.ts';

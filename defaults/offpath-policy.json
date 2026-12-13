@@ -1690,6 +1690,26 @@
     {
       "file": "src/contracts/ports/security/capflow/capFlowRule.ts",
       "reason": "CapFlow 规则类型：经 capflow 端口按需引用"
+    },
+    {
+      "file": "src/kernel/util/workspaceSafeFs.ts",
+      "reason": "工作区只读安全文件访问（runtime 子路径导出，应用经 @attestkern/kernel/runtime 使用；不进顶层 index）"
+    },
+    {
+      "file": "src/kernel/util/workspaceSafeFs/workspaceSafeFsErrorCode.ts",
+      "reason": "WorkspaceSafeFs 的机读错误码类型（规则 9 单类型拆分，仅被主类类型引用）"
+    },
+    {
+      "file": "src/kernel/util/workspaceSafeFs/workspaceSafeFsOptions.ts",
+      "reason": "WorkspaceSafeFs 构造选项类型（规则 9 单类型拆分，仅被主类类型引用）"
+    },
+    {
+      "file": "src/kernel/util/workspaceSafeFs/workspaceSafeReadResult.ts",
+      "reason": "WorkspaceSafeFs 读取结果类型（规则 9 单类型拆分，仅被主类类型引用）"
+    },
+    {
+      "file": "src/kernel/util/workspaceSafeFs/workspaceSafeStatResult.ts",
+      "reason": "WorkspaceSafeFs 探测结果类型（规则 9 单类型拆分，仅被主类类型引用）"
     }
   ]
 }

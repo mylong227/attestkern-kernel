@@ -1,3 +1,13 @@
+## 0.1.0-alpha.64 — 2026-12-14
+
+### Added
+- `WorkspaceSafeFs`（`kernel/util/workspaceSafeFs.ts`）：工作区只读安全文件访问的通用实现——路径经 `WorkspaceGuard`（词法 + realpath）裁决，`stat/read/readText` 返回机读错误码（越界/缺失/非普通文件/超限/IO），`read` 采用短读循环与硬上限（缺省 64 MiB），不再整文件读入内存。应用层 `SafeFs` 将改为薄文案适配层。
+- `tests/unit/workspaceSafeFs.test.ts`：空根、文件/目录/缺失、按上限截断、硬上限、越界与 junction 逃逸判据。
+
+### Notes
+- 仅新增 `@attestkern/kernel/runtime` 子路径导出，不改变 `src/index.ts` 顶层公开面。
+- `drift:check` 预算按新增实现与判据上调（理由见 `defaults/convergence-budget.json`）。
+
 ## 0.1.0-alpha.63 — 2026-12-13
 
 ### Changed
