@@ -1,4 +1,4 @@
-## 0.1.0-alpha.62 — 2026-12-13
+## 0.1.0-alpha.63 — 2026-12-13
 
 ### Changed
 - **BREAKING**：项目改名 `@omniharness/kernel` → `@attestkern/kernel`。公开符号 `OmniKernel`/`OmniError`/`OmniHarnessConfig`/`OmniHarnessRuntime`/`OmniHome`/`OmniCliLocator`/`OmniAuditBundleWriter` 依次改为 `AttestKernel`/`AttestError`/`AttestConfig`/`AttestRuntime`/`AttestHome`/`AttestCliLocator`/`AttestAuditBundleWriter`；子路径 `./omniError.js` → `./attestError.js`；环境变量前缀 `OMNI_*`/`OMNIHARNESS_*` 统一为 `ATTESTKERN_*`；用户目录 `~/.omniharness` → `~/.attestkern`，配置文件名 `omniharness.json` → `attestkern.json`，插件清单 `omni.plugin.json` → `attestkern.plugin.json`；原生模块与 CLI 改为 `attestkern_napi.node`/`attestkern-cli`，Rust crate 改为 `attestkern-core`/`attestkern-napi`/`attestkern-cli`。不保留别名 shim：宿主须按新名改导入与配置。
@@ -24,6 +24,9 @@
 - `drift:check` 预算按 CR 修复实际增量上调（`src.lines` 191880 / `src.files` 2768 / `src.exportClasses` 912 / `docs.bytes` 118133 / `scripts.lines` 15990 / `reach` 24609），每条理由写入 `defaults/convergence-budget.json` 的 `note`；`tests.v8Ignores` 由 402 降至 401。
 - 覆盖率地板：statements 99.30% / branches 98.00% / functions 99.36% / lines 99.30%；branches 恰好压在地板，新增分支必须同时补判据。
 - 本版是首个以 `@attestkern/kernel` 包名发布的版本；`v0.1.0-alpha.61` tag 仍指向改名前的旧提交，未覆盖。
+
+## 0.1.0-alpha.62 — 未发布
+- npm 12 staged publishing：暂存版本未获批准（stage 列表无条目，版本号被 409 占死）；内容并入 `0.1.0-alpha.63`。
 
 ## 0.1.0-alpha.61 — 2026-12-09
 
