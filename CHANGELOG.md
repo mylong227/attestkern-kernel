@@ -24,7 +24,7 @@
 - `drift:check` 预算按 CR 修复实际增量上调（`src.lines` 191880 / `src.files` 2768 / `src.exportClasses` 912 / `docs.bytes` 118133 / `scripts.lines` 15990 / `reach` 24609），每条理由写入 `defaults/convergence-budget.json` 的 `note`；`tests.v8Ignores` 由 402 降至 401。
 - 覆盖率地板：statements 99.30% / branches 98.00% / functions 99.36% / lines 99.30%；branches 恰好压在地板，新增分支必须同时补判据。
 - 本版是首个以 `@attestkern/kernel` 包名发布的版本；`v0.1.0-alpha.61` tag 仍指向改名前的旧提交，未覆盖。
-- registry 回读（2026-12-13）：`alpha` → `0.1.0-alpha.63`；`latest` → `0.1.0-alpha.62`。两版内容相同：alpha.62 的 staged 版本先获批，npm 自动把它设为 `latest`；alpha.63 随后以 `alpha` tag 发布。`dist-tag` 变更需要 2FA，本版未再强改。
+- registry 回读（2026-12-13）：`alpha` 与 `latest` 均指向 `0.1.0-alpha.63`；`0.1.0-alpha.62` 也已通过 staged approval 发布（内容相同，已被 `latest` 取代）。`0.0.0-stage` 是 staged publishing 的占位版本，不是可安装发布。
 
 ## 0.1.0-alpha.62 — 2026-12-13
 - 通过 staged approval 发布；内容与 `0.1.0-alpha.63` 相同。首次批准时 npm 自动将 `latest` 指向本版。
