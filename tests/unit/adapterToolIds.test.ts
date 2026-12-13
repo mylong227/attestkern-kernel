@@ -106,3 +106,14 @@ test('R4/p11-2：新 runtime 续跑同一会话 ⇒ 首个合成 id 不被历史
   assert.notEqual(result.denialCode, 'DUPLICATE_AUTHORIZATION', '续跑首个调用不得被误拒');
   assert.ok(result.token !== undefined, '门禁 allow 且 id 不撞历史 ⇒ 必须签发令牌');
 });
+
+test('MockModel：不同实例的工具调用 id 不同（续跑会话不得撞历史授权）', async () => {
+  const { MockModel } = await import('../../src/kernel/adapters/model/mockModel.ts');
+  const first = await new MockModel().generate({ messages: [{ role: 'user', content: 'hi' }], tools: [] });
+  const second = await new MockModel().generate({ messages: [{ role: 'user', content: 'hi' }], tools: [] });
+  const firstId = first.toolCalls?.[0]?.id;
+  const secondId = second.toolCalls?.[0]?.id;
+  assert.ok(typeof firstId === 'string' && firstId.startsWith('mock_call_'), '保留 mock 前缀供会话摘要识别');
+  assert.ok(typeof secondId === 'string');
+  assert.notEqual(firstId, secondId, '第二个实例不得复用第一个实例的调用 id');
+});

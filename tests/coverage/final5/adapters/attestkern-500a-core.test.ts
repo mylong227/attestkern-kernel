@@ -351,9 +351,15 @@ test('ToolResultRecorder：横切暂存、回滚墓碑三档 note、post 钩子�
   const rollbacks: unknown[] = [];
   const reports: unknown[] = [];
   let invalidated = 0;
+  let turnDiffInvalidated = 0;
   const deps = {
     supervisor: { report: (tool: string, outcome: string, detail: string) => reports.push([tool, outcome, detail]) },
     workspaceRoot: '/ws',
+    turnDiff: {
+      invalidate: () => {
+        turnDiffInvalidated += 1;
+      },
+    },
     repoMapContext: {
       invalidate: () => {
         invalidated += 1;
@@ -381,6 +387,7 @@ test('ToolResultRecorder：横切暂存、回滚墓碑三档 note、post 钩子�
   recorder.rollbackTombstone(callOf('r3', 'rollback'), { callId: 'r3', ok: false }, 's');
   assert.equal(rollbacks.length, 3);
   assert.equal(reports.length, 3);
+  assert.equal(turnDiffInvalidated, 1, '只有成功回滚才失效回合 diff');
 
   await recorder.postHook({} as never, callOf('h'), { callId: 'h', ok: true });
   (deps as { hooks: unknown }).hooks = {

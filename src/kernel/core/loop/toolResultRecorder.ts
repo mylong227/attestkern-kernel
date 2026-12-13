@@ -52,6 +52,9 @@ export class ToolResultRecorder {
     const note =
       result.output ?? result.error ?? HarnessTexts.runtime('rollbackNote', { callId: call.id });
     this.pairing.stageRollback(call.id, result.ok, note);
+    // 成功回滚已还原工作区：此前累积的 turn_diff 快照不再代表磁盘事实，且
+    // changedCount 会驱动回合末验证/引用检查对已还原的工作区误跑。失效到本回合 reset。
+    if (result.ok) this.deps.turnDiff?.invalidate(sessionId);
     log.info('tool.rollback.tombstone', { tool: call.name, callId: call.id, sessionId });
     this.deps.supervisor?.report(call.name, result.ok ? 'success' : 'failure', note);
   }

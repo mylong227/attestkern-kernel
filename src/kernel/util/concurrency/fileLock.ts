@@ -97,7 +97,12 @@ export class FileLock {
       this.token = 0;
       return false;
     }
-    FileLock.writeText(this.leasePath(this.token), String(Date.now()) + '\n');
+    // 续租写不进去 = 无法再证明租约有效：立即放弃本地持有（guard 随即拒绝写入），
+    // 而不是继续持有一个随时可能被接管的名义锁。
+    if (!FileLock.writeText(this.leasePath(this.token), String(Date.now()) + '\n')) {
+      this.token = 0;
+      return false;
+    }
     return true;
   }
 
@@ -294,16 +299,17 @@ export class FileLock {
   }
 
   /**
-   * 尽力写一个小文本文件（续租失败不改变互斥语义：最坏情况是租约到期被接管，guard 会拒绝写入）。
+   * 尽力写一个小文本文件（续租失败必须如实回传：调用方据此放弃持有，避免名义锁）。
    * @param file 目标路径
    * @param text 内容
-   * @returns 无返回值
+   * @returns 写入成功 true；失败 false（不抛）
    */
-  private static writeText(file: string, text: string): void {
+  private static writeText(file: string, text: string): boolean {
     try {
       writeFileSync(file, text, 'utf8');
+      return true;
     } catch {
-      /* 见方法注释：续租是尽力而为 */
+      return false;
     }
   }
 

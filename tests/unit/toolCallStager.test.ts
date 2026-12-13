@@ -64,3 +64,17 @@ test('tool-call-stager: hasToolResult 只认结果；clear 后不跨批泄漏', 
   stager.flush(c, 'success');
   assert.deepEqual(order, []);
 });
+
+test('tool-call-stager: retain 只保留回滚点之后的调用（成功回滚丢弃前缀暂存）', () => {
+  const stager = new ToolCallStager();
+  const order: string[] = [];
+  const write = call('w1', 'write_file');
+  const rollback = call('r3', 'rollback');
+  stager.stage(write.id, { kind: 'toolCall', run: () => order.push('write-call') });
+  stager.stage(write.id, { kind: 'toolResult', run: () => order.push('write-result') });
+  stager.stage(rollback.id, { kind: 'rollback', run: () => order.push('tombstone') });
+  stager.retain(new Set([rollback.id]));
+  stager.flush(write, 'success');
+  stager.flush(rollback, 'success');
+  assert.deepEqual(order, ['tombstone'], '回滚点之前的写入事件必须被丢弃');
+});

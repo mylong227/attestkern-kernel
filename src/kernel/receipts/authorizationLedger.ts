@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import type {
 AuthorizationToken,
@@ -36,11 +37,36 @@ export class AuthorizationLedger {
 
   /** 持久化写入器（2026-11-12 审计：追加式账本统一 fsync + 撕裂尾行自愈；其路径即台账路径）。 */
   private readonly appender: DurableJsonlAppender;
+  /** 跨进程认领目录（原子 `mkdir` = 单赢家；防止两个进程同时签发/消费同一令牌）。 */
+  private readonly claimsRoot: string;
 
   private constructor(path: string) {
     this.appender = new DurableJsonlAppender(path);
+    this.claimsRoot = `${path}.claims`;
+    // 认领目录必须可建：建不出来就无法保证跨进程单次授权，构造即 fail-closed。
+    mkdirSync(this.claimsRoot, { recursive: true });
     // 读路径前自愈：重放先于任何 append，残行不先修会在重放处 fail-closed 抛错。
     this.appender.repairSync();
+  }
+
+  /**
+   * 原子认领一次消费（跨进程单赢家）。
+   *
+   * `mkdir` 在 Windows/POSIX 都是原子的；EEXIST 与其它错误一律视为「未认领成功」——
+   * 宁可让本次调用 fail-closed，也不放行一次可能重复的执行。
+   * 只用于 `consume`：`issue` 的重复由重放口径（seenIds）判定；把 issue 也做成永久认领
+   * 会让「撕裂尾行恢复后重新签发同一 id」永远失败（M48 判据）。
+   * @param authorizationId 令牌 ID。
+   * @returns 本进程首次认领时为 true。
+   */
+  private claimConsume(authorizationId: string): boolean {
+    const key = createHash('sha256').update(`consume\u0000${authorizationId}`).digest('hex');
+    try {
+      mkdirSync(join(this.claimsRoot, key));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -183,6 +209,10 @@ export class AuthorizationLedger {
     }
     if (token.policySnapshotHash !== policySnapshotHash) {
       return { ok: false, code: 'SNAPSHOT_MISMATCH', detail: 'policySnapshotHash' };
+    }
+    // 跨进程一次性消费：内存里的 usedAt 只覆盖本进程；原子认领让并发进程只有一个能执行。
+    if (!this.claimConsume(authorizationId)) {
+      return { ok: false, code: 'REUSED', detail: 'claimed-by-another-process' };
     }
     const usedAt = now.toISOString();
     this.append({ kind: 'consume', authorizationId, usedAt });

@@ -12,6 +12,7 @@ import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandb
 import type { SupervisorPort } from '../../../contracts/ports/runtime/supervisor/supervisorPort.ts';
 import type { ToolGatePort } from "../../../contracts/ports/runtime/toolGatePort.ts";
 import type { ToolResourceGatePort } from "../../../contracts/ports/runtime/toolResourceGatePort.ts";
+import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import type { CalibrationFeed } from "../../../contracts/ports/security/calibrationFeed.ts";
 import type { CapFlowPort } from '../../../contracts/ports/security/capflow/capFlowPort.ts';
 import type { ConformalEvidenceSource } from '../../../contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
@@ -209,6 +210,11 @@ export interface StepRunnerDeps {
    * 由 TurnRunner/Agent 层的 CancellationToken 派生并注入。
    */
   readonly signal?: AbortSignal | undefined;
+  /**
+   * 回合级变更追踪（可选）：成功 `rollback` 后必须失效——回滚已还原工作区，
+   * 旧快照继续驱动 `turn_diff`/完成闸门的 changedCount 会与磁盘事实相反。
+   */
+  readonly turnDiff?: TurnDiffTrackerPort | undefined;
   /**
    * 上下文窗口 token 数（可选，UI 容量面板的百分比分母）。
    *

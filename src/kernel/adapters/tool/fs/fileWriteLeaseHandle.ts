@@ -59,6 +59,9 @@ export class FileWriteLeaseHandle implements FileWriteLease {
     const onDisk = await this.hasBomOnDisk();
     await AtomicFileWriter.write(this.absolutePath, onDisk ? TextBom.prepend(content) : content, {
       preserveMode: true,
+      // fencing 压到 rename 前一刻：写前 guard 与真正替换之间仍可能被接管，而
+      // AtomicFileWriter 的 rename 重试窗口可达 ~1.5s（盘满/AV 占用时恰好并发）。
+      beforeRenameAttempt: () => this.guard(),
     });
   }
 
@@ -74,7 +77,7 @@ export class FileWriteLeaseHandle implements FileWriteLease {
     await AtomicFileWriter.write(
       `${this.absolutePath}.bak`,
       onDisk ? TextBom.prepend(current) : current,
-      { preserveMode: false },
+      { preserveMode: false, beforeRenameAttempt: () => this.guard() },
     );
   }
 

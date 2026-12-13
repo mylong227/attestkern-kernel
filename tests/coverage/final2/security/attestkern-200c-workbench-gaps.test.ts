@@ -204,3 +204,60 @@ test('server：SSE 回放对「存档里重复的同一条事件」按 id 去重
     await server.close();
   }
 });
+test('server：回滚后 SSE 序号回卷不得吞掉回滚墓碑与后续事件', async () => {
+  const rollback: SessionEvent = {
+    id: 's-rollback',
+    type: 'rollback',
+    sessionId: 's-rollback',
+    timestamp: '2026-12-06T00:00:01Z',
+    seq: 301,
+    payload: { callId: 'c-rb', ok: true, note: '已回滚' },
+  };
+  const after: SessionEvent = {
+    id: 's-after',
+    type: 'system',
+    sessionId: 's-rollback',
+    timestamp: '2026-12-06T00:00:02Z',
+    seq: 302,
+    payload: { content: '回滚后' },
+  };
+  const storage = {
+    load: async (): Promise<readonly SessionEvent[]> => [rollback, after],
+    list: async (): Promise<readonly { sessionId: string }[]> => [{ sessionId: 's-rollback' }],
+  } as unknown as MemoryStorage;
+  const server = WorkbenchServer.create({ storage, http: { host: '127.0.0.1', port: 0 } });
+  const address = await server.listen();
+  const controller = new AbortController();
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${String(address.port)}/api/sessions/s-rollback/events`,
+      {
+        // 模拟回卷前已看到 seq=500 的长连接/重连。
+        headers: { accept: 'text/event-stream', 'last-event-id': '500' },
+        signal: controller.signal,
+      },
+    );
+    assert.strictEqual(response.status, 200);
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    for (let round = 0; round < 4; round += 1) {
+      const chunk = await Promise.race([
+        reader.read(),
+        new Promise<{ readonly done: true; readonly value?: undefined }>((resolve) => {
+          setTimeout(() => resolve({ done: true }), 250);
+        }),
+      ]);
+      if (chunk.done) break;
+      text += decoder.decode(chunk.value, { stream: true });
+      if (text.includes('回滚后')) break;
+    }
+    void reader.cancel().catch(() => undefined);
+    assert.match(text, /event: rollback/u, '回滚墓碑必须送达（它是新历史的起点）');
+    assert.match(text, /event: system/u, '回滚后的事件必须继续送达');
+    assert.match(text, /id: 302/u);
+  } finally {
+    controller.abort();
+    await server.close();
+  }
+});

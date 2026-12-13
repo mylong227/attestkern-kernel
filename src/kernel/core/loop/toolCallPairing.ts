@@ -97,6 +97,10 @@ export class ToolCallPairing {
    * @returns 无返回值。
    */
   public stageRollback(callId: string, ok: boolean, note: string): void {
+    // 成功回滚会把事件流截断到检查点：本批在回滚点之前暂存的 tool_call/tool_result
+    // 已不属于新历史，必须丢弃（否则批末 flush 会把回滚前的写入写成回滚后的事实）。
+    // 失败回滚没有截断，普通配对照常保留。
+    if (ok) this.stager.retain(new Set([callId]));
     this.stager.stage(callId, {
       kind: 'rollback',
       run: () => this.recorder.rollback(callId, ok, note),

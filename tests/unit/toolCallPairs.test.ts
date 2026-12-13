@@ -40,6 +40,7 @@ import {
   type InterruptedToolCall,
 } from '../../src/kernel/core/interruptedToolCalls.ts';
 import { ToolCallPairs } from '../../src/kernel/core/toolCallPairs.ts';
+import { ToolCallPairing } from '../../src/kernel/core/loop/toolCallPairing.ts';
 import type { LoopResultObservation } from '../../src/kernel/core/loop/loopGuard.ts';
 
 /** 场景事件的会话 id（事件工厂要求；跨场景复用无冲突）。 */
@@ -622,4 +623,40 @@ describe('ToolCallPairs：四处配对调用点输出不变（2026-11-08 审计 
       );
     });
   }
+});
+
+test('ToolCallPairing.stageRollback：成功回滚丢弃前缀暂存，失败回滚保留配对', () => {
+  const setup = () => {
+    const log = new AppendOnlyEventLog();
+    const recorder = new SessionRecorder(log, new SilentPort(), SESSION_ID);
+    return { recorder, pairing: new ToolCallPairing(recorder) };
+  };
+  const ok = setup();
+  const write = callOf('w1', 'write_file');
+  const rollback = callOf('r1', 'rollback');
+  ok.pairing.stageCall(write);
+  ok.pairing.stageResult({ callId: write.id, ok: true, output: 'done' });
+  ok.pairing.stageRollback(rollback.id, true, '已回滚');
+  ok.pairing.flush(write, 'success');
+  ok.pairing.flush(rollback, 'success');
+  const okEvents = ok.recorder.allEvents();
+  assert.equal(
+    okEvents.some((event) => event.type === 'tool_call' && (event.payload as { callId?: string }).callId === write.id),
+    false,
+    '成功回滚后不得把回滚前的写入事件写回日志',
+  );
+  assert.equal(okEvents.filter((event) => event.type === 'rollback').length, 1);
+
+  const failed = setup();
+  failed.pairing.stageCall(write);
+  failed.pairing.stageResult({ callId: write.id, ok: true, output: 'done' });
+  failed.pairing.stageRollback(rollback.id, false, '无检查点');
+  failed.pairing.flush(write, 'success');
+  failed.pairing.flush(rollback, 'failure');
+  const failedEvents = failed.recorder.allEvents();
+  assert.equal(
+    failedEvents.some((event) => event.type === 'tool_call' && (event.payload as { callId?: string }).callId === write.id),
+    true,
+    '失败回滚没有截断，普通配对必须保留',
+  );
 });

@@ -146,18 +146,35 @@ export class ConfigBuilder {
    * 三者皆可选，对上层透明（名称/接口不变）。最终顺序：`Budgeted(Circuit(Retrying(inner)))`。
    */
   public buildModel(partial: AttestConfig, budget: CostBudget | undefined): ModelPort {
-    let inner: ModelPort;
-    if (partial.modelRouter !== undefined) {
-      // modelRouter 存在时**覆盖**显式 model——可行动告警在 attestKernelAssembler（那里才知道
-      // model 是显式传入还是装配器缺省填充；review-r20 P3：本层无法区分，warn 会误响）。
-      inner = this.buildRouter(partial.modelRouter, partial.unconfiguredModel, partial.providerPresets);
-    } else {
-      inner = partial.model;
-    }
+    const inner =
+      partial.modelRouter !== undefined
+        // modelRouter 存在时**覆盖**显式 model——可行动告警在 attestKernelAssembler（那里才知道
+        // model 是显式传入还是装配器缺省填充；review-r20 P3：本层无法区分，warn 会误响）。
+        ? this.buildRouter(partial.modelRouter, partial.unconfiguredModel, partial.providerPresets)
+        : partial.model;
+    return this.decorateModel(inner, partial, budget);
+  }
+
+  /**
+   * 给模型端口套上重试 / 熔断 / 预算装饰链（主模型与独立审查模型共用同一口径）。
+   *
+   * 顺序：`Budgeted(Circuit(Retrying(inner)))`。审查模型此前是裸适配器：审查请求既不进
+   * 成本预算、也不重试/熔断——`costBudgetUsd` 的硬门禁可被自动审查持续绕过。
+   * @param inner 底层模型端口。
+   * @param partial 配置（重试/熔断开关与参数）。
+   * @param budget 成本预算（可选）。
+   * @returns 装饰后的模型端口。
+   */
+  public decorateModel(
+    inner: ModelPort,
+    partial: AttestConfig,
+    budget: CostBudget | undefined,
+  ): ModelPort {
+    let decorated = inner;
     // M19-a：重试与熔断**默认开**（2026-11-07 修文档-行为矛盾——注释/文档一直写「默认开」，
     // 代码却是 opt-in，裸 429/超时会直接杀死整个 runTask）。显式 `false` 才关闭。
     if (partial.modelRetry !== false) {
-      inner = new RetryingModel(inner, {
+      decorated = new RetryingModel(decorated, {
         maxAttempts: partial.modelRetryMaxAttempts ?? DEFAULT_RETRY_POLICY.maxAttempts,
         baseDelayMs: partial.modelRetryBaseDelayMs ?? DEFAULT_RETRY_POLICY.baseDelayMs,
         maxDelayMs: DEFAULT_RETRY_POLICY.maxDelayMs,
@@ -165,8 +182,8 @@ export class ConfigBuilder {
       });
     }
     if (partial.modelCircuitBreaker !== false) {
-      inner = new CircuitBreakingModel(
-        inner,
+      decorated = new CircuitBreakingModel(
+        decorated,
         new CircuitBreaker('model', {
           failureThreshold: partial.modelCircuitBreakerThreshold,
           openMs: partial.modelCircuitBreakerOpenMs,
@@ -174,9 +191,9 @@ export class ConfigBuilder {
       );
     }
     if (budget !== undefined && budget.limitUsd > 0) {
-      inner = new BudgetedModel(inner, budget);
+      decorated = new BudgetedModel(decorated, budget);
     }
-    return inner;
+    return decorated;
   }
 
   /**

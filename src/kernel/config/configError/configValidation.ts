@@ -341,8 +341,22 @@ export class ConfigValidation {
     const raw = cfg as Record<string, unknown>;
     const base = raw['sandbox'];
     const elevated = raw['elevatedSandbox'];
-    if (typeof base !== 'string' || typeof elevated !== 'string') {
+    if (typeof elevated !== 'string') {
       return;
+    }
+    if (typeof base !== 'string') {
+      // 基础档未声明时，配置层无法判断提权档是否更宽松——单独声明提权档本身不臆断
+      // （运行时缺省是 fail-closed 探测）。但 `escalation: auto` 会把「基础档拒绝」直接
+      // 交给提权档复核：此时 `elevatedSandbox: passthrough` 等于把工作区隔离整层撤销。
+      // 故只在「自动提权」这个组合上要求显式声明基础档。
+      if (raw['escalation'] !== 'auto') {
+        return;
+      }
+      throw new ConfigError(
+        `escalation="auto" 且已声明 elevatedSandbox "${String(elevated)}"，但未声明 sandbox：` +
+          `自动提权会用提权档复核基础档的拒绝，配置层无法判断两者强弱（fail-closed）。` +
+          `请显式声明 sandbox，或改用 escalation=deny/ask，或删掉 elevatedSandbox`,
+      );
     }
     const baseRank = SANDBOX_STRENGTH[base];
     const elevatedRank = SANDBOX_STRENGTH[elevated];

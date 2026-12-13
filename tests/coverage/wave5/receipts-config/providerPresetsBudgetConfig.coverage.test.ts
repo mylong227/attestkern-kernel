@@ -661,3 +661,21 @@ test('BudgetModelAssembler：预算端口可被 ConfigBuilder 包成最外层模
 });
 
 
+
+test('BudgetModelAssembler：独立审查模型与主模型走同一预算/重试/熔断装饰链', () => {
+  const key = 'ATTESTKERN_REVIEW_MODEL';
+  const previous = process.env[key];
+  process.env[key] = 'review-mock';
+  try {
+    const assembled = BudgetModelAssembler.assemble(
+      configOf({
+        costBudgetUsd: 1,
+        modelRouter: { strategy: 'round-robin', entries: [{ model: 'review-mock', adapter: 'mock' }] },
+      }),
+    );
+    assert.ok(assembled.reviewerModel instanceof BudgetedModel, '审查请求必须进成本预算');
+  } finally {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  }
+});

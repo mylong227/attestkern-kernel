@@ -57,6 +57,20 @@ export class ToolCallStager {
   }
 
   /**
+   * 只保留指定调用的暂存动作（成功回滚后调用：事件流已截断到检查点）。
+   *
+   * 回滚点之前暂存的 tool_call/tool_result 已不属于新历史——批末再 flush 会把
+   * 「回滚前的写入」重新写成回滚之后的事实。回滚墓碑与回滚点之后的调用必须保留。
+   * @param callIds 需要保留的调用 id（通常为回滚调用自身及其后的调用）。
+   * @returns 无返回值。
+   */
+  public retain(callIds: ReadonlySet<string>): void {
+    for (const key of [...this.staged.keys()]) {
+      if (!callIds.has(key)) this.staged.delete(key);
+    }
+  }
+
+  /**
    * 清空全部暂存（异常出口兜底）。
    * @returns 无返回值。
    */

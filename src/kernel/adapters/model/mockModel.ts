@@ -1,4 +1,5 @@
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
+import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
 import type {
   ModelOutput,
   ModelPort,
@@ -13,6 +14,8 @@ export class MockModel implements ModelPort {
 
   /** 已收到的 generate 调用次数（决定首次是否返回工具调用）。 */
   private callCount = 0;
+  /** 工具调用 id 分配域（跨实例随机域：续跑会话不得撞上历史授权台账的 dec:<callId>）。 */
+  private readonly toolIds = new ToolCallIdAllocator();
 
   /** 生成响应。
    * @param request 模型请求（只读末条对话消息判定脚本走向，内容不参与生成）。
@@ -32,7 +35,7 @@ export class MockModel implements ModelPort {
       return {
         toolCalls: [
           {
-            id: 'mock_call_1',
+            id: this.toolIds.alloc('mock_call_'),
             name: TOOL_NAMES.shell,
             arguments: { command: `echo AttestKernel运行中` },
           },

@@ -244,6 +244,8 @@ export class AgentStepAssembler {
       budgetDegrade: deps.runtime.budgetDegrade,
       // V2：取消信号贯穿模型请求（cancel() → fetch 中断）。
       signal: cancel.toAbortSignal(),
+      // 成功回滚必须失效回合 diff（否则 turn_diff / changedCount 仍报告已还原的写入）。
+      turnDiff: deps.runtime.turnDiff,
       // 上下文窗口：容量快照的百分比分母（env ATTESTKERN_CONTEXT_WINDOW 优先 → 模型名表 → 缺省）。
       contextWindowTokens: AgentCompactor.resolveContextWindow(deps.runtime),
       // 外置附件根：相对 path 由 ContextAssembler 按 sessions 目录拼绝对路径水合。

@@ -11,9 +11,11 @@ export interface AtomicWriteOptions {
    */
   readonly mode?: number | undefined;
   /**
-   * 测试缝（2026-11-08 审计 P1）：每次 `rename` 尝试**之前**调用，参数为 0-based 次数；
-   * 抛错即模拟该次 rename 失败（错误带 `EPERM` 等可重试码时本类按正常退避重试）。
-   * 生产调用方不传；提供它是为了真实触发「一次 rename 失败后仍成功」的判据。
+   * 每次 `rename` 尝试**之前**调用，参数为 0-based 次数。
+   *
+   * 两个用途：测试缝（抛错模拟 rename 失败）；生产 fencing（写租约在替换前一刻再核一次
+   * 锁所有权，覆盖「写前 guard → 临时文件写入 → rename 重试」之间的接管窗口）。
+   * 抛错即中止本次写入（不可重试错误直接穿透）。
    */
   readonly beforeRenameAttempt?: ((attempt: number) => void) | undefined;
 }

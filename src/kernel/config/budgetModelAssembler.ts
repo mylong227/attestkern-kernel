@@ -25,7 +25,7 @@ public static assemble(partial: AttestConfig): {
     // VER-06：独立审查模型（2026-10-21）。`ATTESTKERN_REVIEW_MODEL` 命中 modelRouter entry 时
     // 单独构造一个 ModelPort，让 reviewer 与主模型**不同源**；未配置/未命中则返回 undefined，
     // Runtime 回退到主模型（仍保持干净上下文，只是不独立）。
-    const reviewerModel = BudgetModelAssembler.buildReviewerModel(partial);
+    const reviewerModel = BudgetModelAssembler.buildReviewerModel(partial, costBudget);
     return { costBudget, budgetDegrade, model, reviewerModel };
   }
 
@@ -58,7 +58,10 @@ private static buildCostBudget(partial: AttestConfig): CostBudget | undefined {
     );
   }
 
-private static buildReviewerModel(partial: AttestConfig): ModelPort | undefined {
+private static buildReviewerModel(
+    partial: AttestConfig,
+    budget: CostBudget | undefined,
+  ): ModelPort | undefined {
     const requested = KernelEnv.raw(ENV.reviewModel)?.trim();
     if (requested === undefined || requested === '') return undefined;
     const entry = partial.modelRouter?.entries.find((candidate) => candidate.model === requested);
@@ -70,7 +73,12 @@ private static buildReviewerModel(partial: AttestConfig): ModelPort | undefined 
       return undefined;
     }
     try {
-      return configBuilder.buildRouterAdapter(entry, partial.unconfiguredModel, partial.providerPresets);
+      // 与主模型同一装饰链：审查请求同样计入成本预算，并享有重试/熔断。
+      return configBuilder.decorateModel(
+        configBuilder.buildRouterAdapter(entry, partial.unconfiguredModel, partial.providerPresets),
+        partial,
+        budget,
+      );
     } catch (error) {
       log.warn('review.model.build_failed', {
         requested,

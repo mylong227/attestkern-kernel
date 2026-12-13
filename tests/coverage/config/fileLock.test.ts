@@ -226,11 +226,12 @@ test('FileLock：水位文件不可写时仍以本次 token 持锁（水位是�
   lock.release();
 });
 
-test('FileLock：续租写失败不改变互斥语义（租约文件位置被占也不抛）', () => {
+test('FileLock：续租写失败 ⇒ 立即放弃持有（guard 拒绝后续写入）', () => {
   const target = targetOf();
   const lock = new FileLock(target);
   assert.equal(lock.tryAcquire(), true);
   mkdirSync(`${target}.lock/lease.1`, { recursive: true });
-  assert.equal(lock.renew(), true, '续租是尽力而为：写不进去也不该抛');
+  assert.equal(lock.renew(), false, '续租写不进去必须如实失败，心跳据此停止');
+  assert.throws(() => lock.assertHeld(), LockCompromisedError, '无法续租即不得再写');
   lock.release();
 });

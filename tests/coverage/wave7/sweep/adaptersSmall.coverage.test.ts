@@ -8,7 +8,7 @@
  * - `VerdictTracer`：预判可用性探测与 fail-open、shadow 观测、配对 trace 落盘与异常吞掉。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
@@ -111,16 +111,16 @@ test('FileWriteLeaseHandle：读缺省 undefined、写入/备份/删除都先核
   assert.equal(lock.guards, 0, '无内容可备份时不核锁');
 
   await lease.write('v1');
-  assert.equal(lock.guards, 1);
+  assert.equal(lock.guards, 2, '写前 guard + rename 前 fencing 各一次');
   assert.equal(readFileSync(target, 'utf8'), 'v1');
   assert.equal(await lease.read(), 'v1');
 
   await lease.backup();
-  assert.equal(lock.guards, 2);
+  assert.equal(lock.guards, 4);
   assert.equal(readFileSync(`${target}.bak`, 'utf8'), 'v1');
 
   await lease.remove();
-  assert.equal(lock.guards, 3);
+  assert.equal(lock.guards, 5);
   assert.equal(await lease.read(), undefined);
   await lease.remove();
 
@@ -129,6 +129,19 @@ test('FileWriteLeaseHandle：读缺省 undefined、写入/备份/删除都先核
   };
   await assert.rejects(lease.write('v2'), /锁被接管/u, 'guard 抛错必须穿透');
   assert.equal(lease.absolutePath, target);
+
+  // fencing 必须压到 rename 前一刻：写前 guard 放行、替换前被接管 ⇒ 放弃写入。
+  const takeoverDir = makeTempDir();
+  const takeoverLock = new LockStub();
+  const takeoverTarget = join(takeoverDir, 'b.txt');
+  const takeoverLease = leaseOf(takeoverTarget, takeoverLock);
+  let guardCalls = 0;
+  takeoverLock.onGuard = () => {
+    guardCalls += 1;
+    if (guardCalls === 2) throw new Error('rename 前被接管');
+  };
+  await assert.rejects(takeoverLease.write('v2'), /rename 前被接管/u);
+  assert.equal(existsSync(takeoverTarget), false, '被接管后不得留下半写入的目标文件');
 
   const directoryAsFile = leaseOf(dir, new LockStub());
   await assert.rejects(directoryAsFile.read(), (error: unknown) => {

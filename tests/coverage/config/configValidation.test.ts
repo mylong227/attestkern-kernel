@@ -807,3 +807,21 @@ test('validateMcpServers：重名条目 fail-closed（后一条会顶替前一�
     '名称重复',
   );
 });
+
+test('validateSandboxEscalation：auto 提权 + 未声明基础档 ⇒ 拒绝（提权档可撤销隔离）', () => {
+  assertConfigError(
+    () =>
+      ConfigValidation.validateSandboxEscalation(
+        asConfig({ escalation: 'auto', elevatedSandbox: 'passthrough' }),
+      ),
+    '未声明 sandbox',
+  );
+  assert.doesNotThrow(() =>
+    ConfigValidation.validateSandboxEscalation(asConfig({ elevatedSandbox: 'passthrough' })),
+  );
+  assert.doesNotThrow(() =>
+    ConfigValidation.validateSandboxEscalation(
+      asConfig({ escalation: 'ask', elevatedSandbox: 'passthrough' }),
+    ),
+  );
+});

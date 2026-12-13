@@ -162,3 +162,20 @@ test('AuthorizationLedger：过期/清扫后同一 decisionId 永不重签（202
   const text = await readFile(path, 'utf8');
   assert.equal(text.match(/"kind":"issue"/gu)?.length, 1, '文件只应有第一条 issue 行');
 });
+
+test('AuthorizationLedger：跨进程并发消费同一令牌只有一个赢家（原子认领）', async () => {
+  const root = await workspace();
+  const path = AuthorizationLedger.pathFor(root, 'sess-race');
+  const first = AuthorizationLedger.open(path);
+  const token = first.issue(request);
+
+  const a = AuthorizationLedger.open(path);
+  const b = AuthorizationLedger.open(path);
+  assert.equal(
+    a.consume(token.authorizationId, request.requestDigest, request.policySnapshotHash).ok,
+    true,
+  );
+  const loser = b.consume(token.authorizationId, request.requestDigest, request.policySnapshotHash);
+  assert.equal(loser.ok, false, '令牌只能被一个进程消费');
+  assert.equal(loser.code, 'REUSED');
+});

@@ -504,7 +504,11 @@ export class WorkbenchServer {
     const send = (event: SessionEvent): void => {
       if (closed) return;
       const id = event.seq;
-      if (lastSent !== undefined && id !== undefined && id <= lastSent) return; // 续传去重
+      // `rollback` 之后事件序号会回卷到检查点之后（新事件从较小 seq 重新开始）。
+      // 续传去重必须放行回滚这一条，并把游标重置到它的 seq——否则该连接（以及带
+      // `Last-Event-ID=<旧高水位>` 的重连）会把回滚后的全部事件当成已发送而静默丢弃。
+      const resetsCursor = event.type === 'rollback';
+      if (!resetsCursor && lastSent !== undefined && id !== undefined && id <= lastSent) return; // 续传去重
       // 去重集只在**回放期**需要（回放与直播缓冲可能含同一条）；直播阶段每条事件 id 都不同，
       // 继续登记会让单条长连接的内存随事件数线性增长（2026-11-10 内存审计）。
       if (!replayDone && event.id !== '' && sentIds.has(event.id)) return;
