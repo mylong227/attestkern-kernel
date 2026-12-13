@@ -1,4 +1,4 @@
-## Unreleased
+## 0.1.0-alpha.62 — 2026-12-13
 
 ### Changed
 - **BREAKING**：项目改名 `@omniharness/kernel` → `@attestkern/kernel`。公开符号 `OmniKernel`/`OmniError`/`OmniHarnessConfig`/`OmniHarnessRuntime`/`OmniHome`/`OmniCliLocator`/`OmniAuditBundleWriter` 依次改为 `AttestKernel`/`AttestError`/`AttestConfig`/`AttestRuntime`/`AttestHome`/`AttestCliLocator`/`AttestAuditBundleWriter`；子路径 `./omniError.js` → `./attestError.js`；环境变量前缀 `OMNI_*`/`OMNIHARNESS_*` 统一为 `ATTESTKERN_*`；用户目录 `~/.omniharness` → `~/.attestkern`，配置文件名 `omniharness.json` → `attestkern.json`，插件清单 `omni.plugin.json` → `attestkern.plugin.json`；原生模块与 CLI 改为 `attestkern_napi.node`/`attestkern-cli`，Rust crate 改为 `attestkern-core`/`attestkern-napi`/`attestkern-cli`。不保留别名 shim：宿主须按新名改导入与配置。
@@ -7,7 +7,9 @@
 - 移除旧握手 `McpClient` 及其导出，改用 `McpStatelessClient` 或 SDK 连接；旧 initialize/ping 请求明确拒绝。
 
 ### Fixed
-- 修复全部七项 CR 问题：标准协议互通、memory 根目录、双时态历史一致性，以及 MCP 全程等待上限和空快照轮询。
+- 全仓 CR 修复（隔离/审计/门禁）：`patch_candidates` 隔离试跑正确处理 BOM、复制 `dist` 而非链接（构建不写穿真实工作区）、异步 + CoW 拷贝；回执存档被删除时拒绝续写孤链；后台 trace flush 失败只告警；AAT 拒绝跨会话归并并校验 `record_count`/畸形 `actionDetail`；披露包畸形签名块给 `MALFORMED_PACK`。
+- 全仓 CR 修复（安全/审批/协议）：危险命令识别引号包裹的程序名；`bash -lc`、`perl -pe` 等聚合旗标解包；`\&`/`\|` 仍切段；`WorkspaceGuard` realpath 不可判定即 fail-closed；FIFO/设备拒绝整读；审批/升级/CapFlow 确认等待可被 Stop 打断；并行批多个挂起项全部保留且恢复必须一次裁决；MCP 重建改为先连后换，`open`/`refresh` 与 `close` 竞态不再复活工具；配置拒绝重名 MCP 服务器。
+- 全仓 CR 修复（模型/子代理/一致性）：OpenAI 流残缺 usage 帧不覆盖已得用量；Gemini 流式安全拦截与非流式同口径抛错；子代理继承审计/CTA/效果日志/回合 token 预算；独立审查模型进入预算装饰链；`finalize` 把 tools schema 计入压缩预算；授权台账 `issue`/`consume` 改为文件锁内重放，跨进程只有一个赢家；成功 rollback 丢弃回滚点前的批级暂存并失效 turnDiff；SSE 回滚重置续传游标；租约续期失败即弃锁并在 rename 前再次 fencing。
 - 补齐 SDK/原生 MCP 异步任务及 MRTR 的内核执行、落盘恢复；在线/存档检索共享上下文前缀，历史记忆查询进入模型工具链。
 - `TimeHorizonMeter` 对「从未达到目标成功率」的档位返回 `undefined` 而不是伪造成 `0` 分钟（0 是合法的瞬时任务读数，混同会让 L3 这类低成功率档位被读成「时间窗 = 0」）。
 - `scripts/eval/longTasksCompare.ts` 对改名前的 `omni-long-task-run/v1` 历史回执做**只读兼容**并逐条告警：`bench/` 下三份真实跑分证据由 `github-run.json` 的 SHA-256 锚定，重写即破坏可复核性。
@@ -19,7 +21,9 @@
 - `tests/unit/genAiSemconvConformance.test.ts`：钉住 `SEMCONV_VERSION`、`GEN_AI_KEYS`、`GEN_AI_OPERATIONS`、`LEGACY_KEYS` 与本地键命名空间，并断言 `TraceSpanBuilder` 实际发出的键必须双向一致（登记未发 / 发未登记都红）——此前 `genAiSemconv.ts` 注释承诺的「上游一变即红」并无对应测试。
 
 ### Notes
-- `drift:check` 六项预算上调（`src.lines` 180777 / `src.files` 2797 / `src.exportClasses` 884 / `docs.bytes` 113453 / `scripts.lines` 13197 / `reach` 23088），理由逐条写入 `defaults/convergence-budget.json` 的 `note`：R7 预授权是需求本体、R5 时间窗与 native 判据是缺陷修复、文档增量是漂移纠正。
+- `drift:check` 预算按 CR 修复实际增量上调（`src.lines` 191880 / `src.files` 2768 / `src.exportClasses` 912 / `docs.bytes` 118133 / `scripts.lines` 15990 / `reach` 24609），每条理由写入 `defaults/convergence-budget.json` 的 `note`；`tests.v8Ignores` 由 402 降至 401。
+- 覆盖率地板：statements 99.30% / branches 98.00% / functions 99.36% / lines 99.30%；branches 恰好压在地板，新增分支必须同时补判据。
+- 本版是首个以 `@attestkern/kernel` 包名发布的版本；`v0.1.0-alpha.61` tag 仍指向改名前的旧提交，未覆盖。
 
 ## 0.1.0-alpha.61 — 2026-12-09
 
