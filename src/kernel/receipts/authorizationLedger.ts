@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
 AuthorizationToken,
 AuthorizationVerdict,
 } from '../../contracts/ports/receipts/authorizationToken.ts';
+import { FileLock } from '../util/concurrency/fileLock.ts';
 import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
 import { AuthorizationLedgerError } from "./authorizationLedger/authorizationLedgerError.ts";
@@ -20,6 +20,10 @@ import type { AuthorizationEntry } from "./authorizationLedger/authorizationEntr
  *
  * `issue` 在执行前签发；`consume` 在工具执行前把令牌标记为已用并落盘。
  * 构造时重放既有条目并校验（未知 consume / 重复 issue / 坏行都 fail-closed）。
+ *
+ * 跨进程：`issue` / `consume` 在**同一把文件锁**内先按磁盘签名决定是否重放，再追加。
+ * 两个进程同时签发同一 ID 或消费同一令牌时，后到者会看到前者的落盘结果并 fail-closed；
+ * 锁内重放同时保留「撕裂尾行恢复后重新签发」语义（磁盘上没有该 issue 行即可重签）。
  */
 export class AuthorizationLedger {
   private readonly tokens = new Map<string, AuthorizationToken>();
@@ -37,36 +41,25 @@ export class AuthorizationLedger {
 
   /** 持久化写入器（2026-11-12 审计：追加式账本统一 fsync + 撕裂尾行自愈；其路径即台账路径）。 */
   private readonly appender: DurableJsonlAppender;
-  /** 跨进程认领目录（原子 `mkdir` = 单赢家；防止两个进程同时签发/消费同一令牌）。 */
-  private readonly claimsRoot: string;
+  /** 台账路径（锁目标与磁盘签名都按它取）。 */
+  private readonly path: string;
+  /** 过期判定时钟（测试可注入）。 */
+  private readonly now: () => number;
+  /**
+   * 跨进程文件锁：临界区只有「重放 + 一次追加」，等待上限取短值（拿不到即 fail-closed，
+   * 不把工具执行阻塞在长自旋上）。
+   */
+  private readonly lock: FileLock;
+  /** 上一次已重放磁盘状态的签名（size:mtimeMs）；变化即重放。 */
+  private signature: string | undefined;
 
-  private constructor(path: string) {
+  private constructor(path: string, now: () => number) {
+    this.path = path;
+    this.now = now;
     this.appender = new DurableJsonlAppender(path);
-    this.claimsRoot = `${path}.claims`;
-    // 认领目录必须可建：建不出来就无法保证跨进程单次授权，构造即 fail-closed。
-    mkdirSync(this.claimsRoot, { recursive: true });
+    this.lock = new FileLock(path, { waitMs: 50, leaseMs: 5_000 });
     // 读路径前自愈：重放先于任何 append，残行不先修会在重放处 fail-closed 抛错。
     this.appender.repairSync();
-  }
-
-  /**
-   * 原子认领一次消费（跨进程单赢家）。
-   *
-   * `mkdir` 在 Windows/POSIX 都是原子的；EEXIST 与其它错误一律视为「未认领成功」——
-   * 宁可让本次调用 fail-closed，也不放行一次可能重复的执行。
-   * 只用于 `consume`：`issue` 的重复由重放口径（seenIds）判定；把 issue 也做成永久认领
-   * 会让「撕裂尾行恢复后重新签发同一 id」永远失败（M48 判据）。
-   * @param authorizationId 令牌 ID。
-   * @returns 本进程首次认领时为 true。
-   */
-  private claimConsume(authorizationId: string): boolean {
-    const key = createHash('sha256').update(`consume\u0000${authorizationId}`).digest('hex');
-    try {
-      mkdirSync(join(this.claimsRoot, key));
-      return true;
-    } catch {
-      return false;
-    }
   }
 
   /**
@@ -80,8 +73,22 @@ export class AuthorizationLedger {
     path: string,
     now: () => number = Date.now,
   ): AuthorizationLedger {
-    const ledger = new AuthorizationLedger(path);
-    if (!existsSync(path)) return ledger;
+    const ledger = new AuthorizationLedger(path, now);
+    ledger.replay();
+    return ledger;
+  }
+
+  /**
+   * 从磁盘重放全量条目（先清空内存，避免外部删除的条目仍留在缓存）。
+   * @returns 无返回值。
+   */
+  private replay(): void {
+    this.tokens.clear();
+    this.seenIds.clear();
+    // 先取签名再读：读期间别的进程若追加，下一次 reloadIfChanged 会因签名变化再重放。
+    this.signature = AuthorizationLedger.signatureOf(this.path);
+    if (!existsSync(this.path)) return;
+    const path = this.path;
     JsonlLines.forEach(path, (line) => {
       if (line.trim() === '') return;
       // 撕裂尾行自愈标记：如实跳过，不当授权条目解析。
@@ -93,17 +100,17 @@ export class AuthorizationLedger {
         throw new AuthorizationLedgerError(`malformed authorization ledger line in ${path}`);
       }
       if (entry.kind === 'issue') {
-        if (ledger.tokens.has(entry.token.authorizationId)) {
+        if (this.tokens.has(entry.token.authorizationId)) {
           throw new AuthorizationLedgerError(
             `duplicate authorization issue: ${entry.token.authorizationId}`,
           );
         }
-        ledger.tokens.set(entry.token.authorizationId, entry.token);
-        ledger.seenIds.add(entry.token.authorizationId);
+        this.tokens.set(entry.token.authorizationId, entry.token);
+        this.seenIds.add(entry.token.authorizationId);
         return;
       }
       if (entry.kind === 'consume') {
-        const token = ledger.tokens.get(entry.authorizationId);
+        const token = this.tokens.get(entry.authorizationId);
         if (token === undefined) {
           throw new AuthorizationLedgerError(
             `consume without issue: ${entry.authorizationId}`,
@@ -114,14 +121,58 @@ export class AuthorizationLedger {
             `authorization consumed twice: ${entry.authorizationId}`,
           );
         }
-        ledger.tokens.set(entry.authorizationId, { ...token, usedAt: entry.usedAt });
+        this.tokens.set(entry.authorizationId, { ...token, usedAt: entry.usedAt });
         return;
       }
       throw new AuthorizationLedgerError(`unknown authorization entry kind in ${path}`);
     });
     // 过期令牌（含已消费）不再参与任何判定：文件保留完整历史，内存只留有效期内的令牌。
-    ledger.pruneExpired(now());
-    return ledger;
+    this.pruneExpired(this.now());
+  }
+
+  /**
+   * 磁盘签名（size + mtime）；文件不存在时为 undefined。
+   * @param path 台账路径。
+   * @returns 签名字符串或 undefined。
+   */
+  private static signatureOf(path: string): string | undefined {
+    try {
+      const info = statSync(path);
+      return `${String(info.size)}:${String(info.mtimeMs)}`;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * 磁盘签名变化时重放（调用方必须已持锁）。
+   * @returns 无返回值。
+   */
+  private reloadIfChanged(): void {
+    if (AuthorizationLedger.signatureOf(this.path) === this.signature) return;
+    this.replay();
+  }
+
+  /**
+   * 在跨进程锁内执行一次台账变更：fencing → 自愈 → 按签名重放 → 任务。
+   * @param task 变更任务（读写内存状态 + 追加一行）。
+   * @returns 任务结果。
+   * @throws AuthorizationLedgerError 等锁失败（fail-closed，不静默跳过）。
+   */
+  private withLockedMutation<T>(task: () => T): T {
+    let result: T | undefined;
+    const ran = this.lock.withLock((guard) => {
+      guard();
+      this.appender.repairSync();
+      this.reloadIfChanged();
+      result = task();
+    });
+    if (!ran) {
+      throw new AuthorizationLedgerError(
+        `authorization ledger busy（另一个进程正在写）: ${this.path}`,
+      );
+    }
+    return result as T;
   }
 
   /**
@@ -149,29 +200,31 @@ export class AuthorizationLedger {
    */
   public issue(request: AuthorizationIssueRequest): AuthorizationToken {
     const authorizationId = `auth:${request.decisionId}`;
-    // 与重放口径同源：签发过的 ID 永不重签（含已过期/已消费的）——否则文件出现
-    // 第二条 issue 行，下次 open() 重放抛 duplicate，台账永久打不开。
-    if (this.seenIds.has(authorizationId)) {
-      throw new AuthorizationLedgerError(`duplicate authorization: ${authorizationId}`);
-    }
-    const now = request.now ?? new Date();
-    const token: AuthorizationToken = {
-      authorizationId,
-      decisionId: request.decisionId,
-      requestDigest: request.requestDigest,
-      policySnapshotHash: request.policySnapshotHash,
-      issuedAt: now.toISOString(),
-      validUntil: new Date(now.getTime() + (request.ttlSeconds ?? 60) * 1000).toISOString(),
-    };
-    this.append({ kind: 'issue', token });
-    this.tokens.set(authorizationId, token);
-    this.seenIds.add(authorizationId);
-    this.issueSweepCount += 1;
-    if (this.issueSweepCount % 256 === 0) {
-      // 摊还清扫：过期令牌不再能通过任何校验，删出内存不影响正确性（文件仍保留）。
-      this.pruneExpired(Date.now());
-    }
-    return token;
+    return this.withLockedMutation(() => {
+      // 与重放口径同源：签发过的 ID 永不重签（含已过期/已消费的）——否则文件出现
+      // 第二条 issue 行，下次 open() 重放抛 duplicate，台账永久打不开。
+      if (this.seenIds.has(authorizationId)) {
+        throw new AuthorizationLedgerError(`duplicate authorization: ${authorizationId}`);
+      }
+      const now = request.now ?? new Date();
+      const token: AuthorizationToken = {
+        authorizationId,
+        decisionId: request.decisionId,
+        requestDigest: request.requestDigest,
+        policySnapshotHash: request.policySnapshotHash,
+        issuedAt: now.toISOString(),
+        validUntil: new Date(now.getTime() + (request.ttlSeconds ?? 60) * 1000).toISOString(),
+      };
+      this.append({ kind: 'issue', token });
+      this.tokens.set(authorizationId, token);
+      this.seenIds.add(authorizationId);
+      this.issueSweepCount += 1;
+      if (this.issueSweepCount % 256 === 0) {
+        // 摊还清扫：过期令牌不再能通过任何校验，删出内存不影响正确性（文件仍保留）。
+        this.pruneExpired(Date.now());
+      }
+      return token;
+    });
   }
 
   /**
@@ -188,36 +241,34 @@ export class AuthorizationLedger {
     policySnapshotHash: string,
     now: Date = new Date(),
   ): AuthorizationVerdict {
-    const token = this.tokens.get(authorizationId);
-    if (token === undefined) {
-      return { ok: false, code: 'UNKNOWN', detail: authorizationId };
-    }
-    if (token.usedAt !== undefined) {
-      return { ok: false, code: 'REUSED', detail: token.usedAt };
-    }
-    const at = now.getTime();
-    if (at < Date.parse(token.issuedAt)) {
-      return { ok: false, code: 'NOT_YET_VALID', detail: token.issuedAt };
-    }
-    if (at >= Date.parse(token.validUntil)) {
-      // 过期即失去全部判定意义：从内存移除（历史仍在 JSONL 里）。
-      this.tokens.delete(authorizationId);
-      return { ok: false, code: 'EXPIRED', detail: token.validUntil };
-    }
-    if (token.requestDigest !== requestDigest) {
-      return { ok: false, code: 'REQUEST_MISMATCH', detail: 'requestDigest' };
-    }
-    if (token.policySnapshotHash !== policySnapshotHash) {
-      return { ok: false, code: 'SNAPSHOT_MISMATCH', detail: 'policySnapshotHash' };
-    }
-    // 跨进程一次性消费：内存里的 usedAt 只覆盖本进程；原子认领让并发进程只有一个能执行。
-    if (!this.claimConsume(authorizationId)) {
-      return { ok: false, code: 'REUSED', detail: 'claimed-by-another-process' };
-    }
-    const usedAt = now.toISOString();
-    this.append({ kind: 'consume', authorizationId, usedAt });
-    this.tokens.set(authorizationId, { ...token, usedAt });
-    return { ok: true };
+    return this.withLockedMutation<AuthorizationVerdict>(() => {
+      const token = this.tokens.get(authorizationId);
+      if (token === undefined) {
+        return { ok: false, code: 'UNKNOWN', detail: authorizationId };
+      }
+      if (token.usedAt !== undefined) {
+        return { ok: false, code: 'REUSED', detail: token.usedAt };
+      }
+      const at = now.getTime();
+      if (at < Date.parse(token.issuedAt)) {
+        return { ok: false, code: 'NOT_YET_VALID', detail: token.issuedAt };
+      }
+      if (at >= Date.parse(token.validUntil)) {
+        // 过期即失去全部判定意义：从内存移除（历史仍在 JSONL 里）。
+        this.tokens.delete(authorizationId);
+        return { ok: false, code: 'EXPIRED', detail: token.validUntil };
+      }
+      if (token.requestDigest !== requestDigest) {
+        return { ok: false, code: 'REQUEST_MISMATCH', detail: 'requestDigest' };
+      }
+      if (token.policySnapshotHash !== policySnapshotHash) {
+        return { ok: false, code: 'SNAPSHOT_MISMATCH', detail: 'policySnapshotHash' };
+      }
+      const usedAt = now.toISOString();
+      this.append({ kind: 'consume', authorizationId, usedAt });
+      this.tokens.set(authorizationId, { ...token, usedAt });
+      return { ok: true };
+    });
   }
 
   /**
@@ -250,7 +301,13 @@ export class AuthorizationLedger {
     return removed;
   }
 
+  /**
+   * 追加一行并推进磁盘签名。
+   * @param entry 授权条目。
+   * @returns 无返回值。
+   */
   private append(entry: AuthorizationEntry): void {
     this.appender.appendSync(JSON.stringify(entry));
+    this.signature = AuthorizationLedger.signatureOf(this.path);
   }
 }

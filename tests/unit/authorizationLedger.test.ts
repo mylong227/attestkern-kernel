@@ -11,6 +11,7 @@ import {
   AuthorizationLedger,
   AuthorizationLedgerError,
 } from '../../src/kernel/receipts/authorizationLedger.ts';
+import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 
 const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'attestkern-auth-'));
 
@@ -178,4 +179,28 @@ test('AuthorizationLedger：跨进程并发消费同一令牌只有一个赢家�
   const loser = b.consume(token.authorizationId, request.requestDigest, request.policySnapshotHash);
   assert.equal(loser.ok, false, '令牌只能被一个进程消费');
   assert.equal(loser.code, 'REUSED');
+});
+
+test('AuthorizationLedger：跨进程并发签发同一 ID 只有一个赢家（锁内重放）', async () => {
+  const root = await workspace();
+  const path = AuthorizationLedger.pathFor(root, 'sess-issue-race');
+  const first = AuthorizationLedger.open(path);
+  const second = AuthorizationLedger.open(path);
+  const token = first.issue(request);
+  assert.throws(
+    () => second.issue(request),
+    AuthorizationLedgerError,
+    '第二个进程必须在锁内重放后看到已签发的 ID',
+  );
+  assert.equal(first.token(token.authorizationId)?.authorizationId, token.authorizationId);
+});
+
+test('AuthorizationLedger：台账锁被占用时 issue fail-closed（不静默跳过）', async () => {
+  const root = await workspace();
+  const path = AuthorizationLedger.pathFor(root, 'sess-busy');
+  const ledger = AuthorizationLedger.open(path);
+  const holder = new FileLock(path, { waitMs: 0, sliceMs: 1 });
+  holder.withLock(() => {
+    assert.throws(() => ledger.issue(request), /busy|另一个进程/u);
+  });
 });

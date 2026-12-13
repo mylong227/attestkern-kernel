@@ -101,7 +101,7 @@ export class DangerousCommands {
     const deescaped = normalized.replace(/\^(?=.)/gu, '').replace(/\\(?=.)/gu, '');
     // 引号包裹程序名（`"rm" -rf` / `'del' /s /q`）在 cmd 与 bash 里都会正常执行，
     // 但不剥引号时短语层与命令词层都匹配不到——两个引号字符即可绕过整个黑名单。
-    // 去引号视图只用于**多拦**方向；不改变原命令的其它语义。
+    // 去引号视图只用于**多拦**方向；代价是参数里的危险短语也会被拦（fail-closed 取舍）。
     const unquoted = normalized.replace(/["']/gu, '');
     const views = [...new Set([normalized, deescaped, unquoted])];
     for (const pattern of [...this.patterns, ...extraPatterns]) {

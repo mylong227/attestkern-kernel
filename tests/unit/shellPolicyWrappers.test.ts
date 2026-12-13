@@ -169,3 +169,11 @@ test('聚合短旗标：bash -lc 与 bash -c 同权解包（deny 名单不得被
   assert.equal(ShellInterpreter.wrapperInnerOf('bash -lc "echo hi"'), 'echo hi');
   assert.equal(ShellInterpreter.wrapperInnerOf('bash -x "echo hi"'), undefined, '非求值旗标不得解包');
 });
+
+test('聚合短旗标：perl -pe / ruby -pe 同样解包，java -ea 不得误判', () => {
+  assert.equal(ShellInterpreter.wrapperInnerOf('perl -pe "unlink q{x}"'), 'unlink q{x}');
+  assert.equal(ShellInterpreter.wrapperInnerOf('ruby -pe "puts 1"'), 'puts 1');
+  assert.equal(ShellInterpreter.wrapperInnerOf('java -ea Main'), undefined, 'java 的 -ea 不是求值旗标');
+  assert.equal(ShellInterpreter.wrapperInnerOf('perl -pl "x"'), undefined, '不含 e 的簇不得解包');
+  assert.equal(ShellInterpreter.wrapperInnerOf('bash -'), undefined, '非旗标簇不得解包');
+});

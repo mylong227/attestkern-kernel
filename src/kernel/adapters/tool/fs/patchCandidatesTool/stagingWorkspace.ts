@@ -1,4 +1,4 @@
-import { existsSync, symlinkSync } from 'node:fs';
+import { constants, existsSync, symlinkSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -62,6 +62,9 @@ export class StagingWorkspace {
       // 阻塞同进程的并行工具调用、审批与取消信号。
       await cp(root, path, {
         recursive: true,
+        // 支持 CoW 的文件系统（btrfs/APFS/ReFS）走 reflink，拷贝成本接近 O(1)；
+        // 不支持时 FICLONE 自动回落为普通复制（不会失败）。
+        mode: constants.COPYFILE_FICLONE,
         filter: (source: string) => !StagingWorkspace.EXCLUDED_DIRS.has(basename(source)),
       });
       await StagingWorkspace.copyIfPresent(root, path, 'dist');
@@ -118,7 +121,10 @@ export class StagingWorkspace {
   private static async copyIfPresent(root: string, staging: string, name: string): Promise<void> {
     const source = join(root, name);
     if (!existsSync(source)) return;
-    await cp(source, join(staging, name), { recursive: true });
+    await cp(source, join(staging, name), {
+      recursive: true,
+      mode: constants.COPYFILE_FICLONE,
+    });
   }
 
   /**

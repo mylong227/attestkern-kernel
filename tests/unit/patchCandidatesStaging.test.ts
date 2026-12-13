@@ -193,7 +193,7 @@ test('staged runner：测试超时 / 执行器抛错都收敛为未通过，真�
       ...common,
       runner: { run: async () => { throw new Error('runner boom'); } },
     });
-    assert.match(thrown.note, /隔离试验工作区失败/u);
+    assert.match(thrown.note, /隔离试验工作区或测试执行器失败/u);
     assert.equal(await readFile(realFile, 'utf8'), BROKEN);
   } finally {
     await rm(root, { recursive: true, force: true });

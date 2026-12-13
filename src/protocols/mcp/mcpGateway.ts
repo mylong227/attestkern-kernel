@@ -263,6 +263,9 @@ export class McpGateway {
     }
     try {
       const descriptors = await client.listTools();
+      // `close()` 可能落在 listTools 的 await 期间：关闭后不得再用旧清单替换工具
+      //（close 已反注册全部工具、关闭连接；再登记会复活一个指向死连接的旧闭包）。
+      if (this.closed) return;
       this.assertToolIntegrity(server.name, descriptors);
       this.replaceTools(server, descriptors);
       log.info('mcp.tools.changed', { server: server.name, tools: descriptors.length });

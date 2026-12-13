@@ -83,7 +83,7 @@ export class StagedCandidateRunner {
         passed: false,
         exitCode: null,
         timedOut: false,
-        note: `未运行：隔离试验工作区失败（${String(ErrorMessage.of(error))}）`,
+        note: `未运行：隔离试验工作区或测试执行器失败（${String(ErrorMessage.of(error))}）`,
       };
     } finally {
       await arena?.cleanup();

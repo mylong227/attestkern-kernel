@@ -66,6 +66,14 @@ export class ShellInterpreter {
     '-enc',
   ]);
 
+  /** 聚合短旗标里 `e` 也表示「后随代码」的解释器（`perl -pe` / `ruby -pe` / `deno -ep`）。 */
+  private static readonly E_CLUSTER_INTERPRETERS: ReadonlySet<string> = new Set([
+    'perl',
+    'ruby',
+    'deno',
+    'bun',
+  ]);
+
   /**
    * 启动器解包规格（`env curl` / `timeout 5 curl` / `xargs curl` …）。
    *
@@ -201,7 +209,7 @@ export class ShellInterpreter {
       return ShellInterpreter.launcherInnerOf(tokens);
     }
     const flagIndex = tokens.findIndex(
-      (token, index) => index > 0 && ShellInterpreter.isEvalFlag(token),
+      (token, index) => index > 0 && ShellInterpreter.isEvalFlag(head, token),
     );
     if (flagIndex < 0) {
       return undefined;
@@ -213,17 +221,19 @@ export class ShellInterpreter {
   /**
    * 是否「后随一段命令文本」的求值旗标。
    *
-   * 除整词表外，还要识别**聚合短旗标**：`bash -lc 'curl …'`、`bash -ec …` 是常见写法，
-   * 旧实现按整词匹配 `-c`，聚合形态一个都不命中 ⇒ 内层程序（与网络名单）整层绕过。
+   * 除整词表外，还要识别**聚合短旗标**：`bash -lc 'curl …'`、`perl -pe '…'` 是常见写法，
+   * 旧实现按整词匹配 `-c`/`-e`，聚合形态一个都不命中 ⇒ 内层程序（与网络名单）整层绕过。
+   * `e` 只在 perl/ruby/node 等「e 表示代码」的解释器上生效，避免 `java -ea` 被误判。
+   * @param head 已归一化的解释器名。
    * @param token 命令段 token。
    * @returns 是求值旗标时为 true。
    */
-  private static isEvalFlag(token: string): boolean {
+  private static isEvalFlag(head: string, token: string): boolean {
     const lower = token.toLowerCase();
     if (ShellInterpreter.EVAL_FLAGS.has(lower)) return true;
-    // 短旗标簇（`-lc` / `-ec` / `-xec`）：含 `c` 即按求值处理；限长避免把
-    // `-client` 之类的长选项误认成命令文本前导。
-    return /^-[a-z]{2,4}$/u.test(lower) && lower.includes('c');
+    if (!/^-[a-z]{2,4}$/u.test(lower)) return false;
+    if (lower.includes('c')) return true;
+    return ShellInterpreter.E_CLUSTER_INTERPRETERS.has(head) && lower.includes('e');
   }
 
   /**

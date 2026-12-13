@@ -3,8 +3,8 @@
   "updatedAt": "2026-12-13",
   "metrics": {
     "src.lines": {
-      "max": 191804,
-      "note": "理由：2026-12-13 CR 收尾：多挂起恢复必须一次裁决全部挂起项（避免孤儿 tool_call）；MCP close 落在 listTools 等待期时撤销新工具并关闭新连接（+18 行）；旧值不可达"
+      "max": 191880,
+      "note": "理由：2026-12-13 CR 收尾第二批：MCP refresh 关闭竞态、Shell 包装器 e 簇解包、授权台账改用文件锁内重放（issue/consume 跨进程单赢家）、隔离拷贝 CoW、候选失败归因文案（+76 行）；旧值不可达"
     },
     "src.files": {
       "max": 2768,

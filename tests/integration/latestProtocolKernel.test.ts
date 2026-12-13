@@ -101,11 +101,16 @@ describe('官方协议到真实内核的接线', () => {
       await vi.waitFor(() => expect(decide).toHaveBeenCalled());
       await vi.advanceTimersByTimeAsync(300_001);
       vi.useRealTimers();
-      const first = { result: { task: (await rpc(server, 'GetTask', { id }))['result'] } };
-      const task = (first['result'] as { task: { id: string; status: { state: string }; metadata: { pendingRequests: PendingRequest[] } } }).task;
-      expect(task.status.state).toBe('TASK_STATE_INPUT_REQUIRED');
-      const pending = task.metadata.pendingRequests[0]!;
-      const resumed = await rpc(server, 'SendMessage', { message: { ...messageOf(''), taskId: task.id, parts: [{ data: { resumeCommands: [{ requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'approve' }] } }] } });
+      // 挂起状态的发布经 turn_interrupted 事件与 A2A 任务状态更新两个异步跳；
+      // 高负载下 GetTask 可能先看到 WORKING，等到 INPUT_REQUIRED 再取挂起现场。
+      let task: { id: string; status: { state: string }; metadata: { pendingRequests: PendingRequest[] } } | undefined;
+      await vi.waitFor(async () => {
+        const current = await rpc(server, 'GetTask', { id });
+        task = current['result'] as typeof task;
+        expect(task?.status.state).toBe('TASK_STATE_INPUT_REQUIRED');
+      });
+      const pending = task!.metadata.pendingRequests[0]!;
+      const resumed = await rpc(server, 'SendMessage', { message: { ...messageOf(''), taskId: task!.id, parts: [{ data: { resumeCommands: [{ requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'approve' }] } }] } });
       expect((resumed['result'] as { task: { status: { state: string } } }).task.status.state).toBe('TASK_STATE_COMPLETED');
       expect(readFileSync(join(kernel.workspaceRoot, '.attestkern/longterm/memories/approved.md'), 'utf8')).toBe('project uses npm');
     } finally { vi.useRealTimers(); }

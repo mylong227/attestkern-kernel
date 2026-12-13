@@ -455,3 +455,31 @@ describe('McpGateway 桥接与调用', () => {
     assert.equal(registry.definitions.size, 0);
     assert.equal(client.closes, 1, '竞态中建立的连接必须被关闭');
   });
+
+  test('refresh 期间 close：不得把旧清单重新登记到已关闭网关', async () => {
+    const connector = new FakeConnector();
+    const registry = new FakeRegistry();
+    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    await gateway.connectAll();
+    const client = connector.clients.get('srv');
+    assert.ok(client !== undefined);
+    assert.ok(client.changes !== undefined);
+
+    let releaseList: () => void = () => undefined;
+    let signalStarted: () => void = () => undefined;
+    const listStarted = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
+    const listGate = new Promise<void>((resolve) => {
+      releaseList = resolve;
+    });
+    client.listGate = listGate;
+    client.onListStarted = signalStarted;
+    client.changes();
+    await listStarted;
+    gateway.close();
+    releaseList();
+    await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    assert.deepEqual(gateway.bridgedTools(), [], '关闭后刷新不得复活工具');
+    assert.equal(registry.definitions.size, 0);
+  });
