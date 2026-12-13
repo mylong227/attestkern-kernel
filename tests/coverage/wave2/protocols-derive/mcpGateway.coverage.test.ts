@@ -41,6 +41,9 @@ class FakeClient {
   };
   public callError: unknown;
   public listError: unknown;
+  /** 测试缝：listTools 先发信号再等待，用于构造「close 落在 listTools 期间」的竞态。 */
+  public listGate: Promise<void> | undefined;
+  public onListStarted: (() => void) | undefined;
   public changes: (() => void) | undefined;
   public closes = 0;
   public closeThrows = false;
@@ -53,7 +56,9 @@ class FakeClient {
     return info;
   }
 
-  public async listTools(): Promise<readonly McpToolDescriptor[]> {
+public async listTools(): Promise<readonly McpToolDescriptor[]> {
+    this.onListStarted?.();
+    if (this.listGate !== undefined) await this.listGate;
     if (this.listError !== undefined) throw this.listError;
     return this.tools;
   }
@@ -422,4 +427,31 @@ describe('McpGateway 桥接与调用', () => {
     assert.match(rebuilt[0]?.error ?? '', /^$/u, '重建成功不得报错');
     assert.deepEqual(gateway.bridgedTools(), before);
     assert.equal(connector.handles.length, handlesBefore + 1, '重建建立了一条新连接');
+  });
+
+  test('close 落在 listTools 期间：新工具必须撤销、新连接必须关闭', async () => {
+    let releaseList: () => void = () => undefined;
+    let signalStarted: () => void = () => undefined;
+    const listStarted = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
+    const listGate = new Promise<void>((resolve) => {
+      releaseList = resolve;
+    });
+    const connector = new FakeConnector();
+    const client = new FakeClient();
+    client.listGate = listGate;
+    client.onListStarted = signalStarted;
+    connector.clients.set('srv', client);
+    const registry = new FakeRegistry();
+    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const connecting = gateway.connectAll();
+    await listStarted;
+    gateway.close();
+    releaseList();
+    const results = await connecting;
+    assert.match(results[0]?.error ?? '', /网关已关闭/u);
+    assert.deepEqual(gateway.bridgedTools(), [], '关闭后不得再登记工具');
+    assert.equal(registry.definitions.size, 0);
+    assert.equal(client.closes, 1, '竞态中建立的连接必须被关闭');
   });

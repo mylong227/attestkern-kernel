@@ -135,6 +135,17 @@ export class McpGateway {
       }
       throw error;
     }
+    // `close()` 可能发生在 listTools 的 await 期间（上面的首检已过）：此时新工具刚被
+    // replaceTools 登记，必须撤销并把连接关掉，否则「已关闭网关」仍会接单并留活子进程。
+    if (this.closed) {
+      this.unregisterServer(server.name);
+      try {
+        connection.close();
+      } catch {
+        // 关闭失败不改变「网关已关闭」的结论。
+      }
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `MCP 网关已关闭，拒绝登记新连接: ${String(server.name)}`);
+    }
     this.connections.set(server.name, connection);
     this.clients.set(server.name, connection.client);
     // 身份校验：旧连接迟到的 exit 回调不得删掉刚建立的新连接。

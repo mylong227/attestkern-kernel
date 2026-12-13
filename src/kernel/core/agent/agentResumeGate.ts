@@ -93,6 +93,16 @@ export class AgentResumeGate {
       }
       PendingRequestFactory.assertResumeMatches(pending, command);
     }
+    // 多挂起必须一次性全部裁决：只恢复其中一部分时，未裁决调用的 tool_call 会留在
+    // 事件流里没有配对 tool_result，下一轮投影出的 assistant(tool_calls) 会被厂商 400。
+    if (seen.size !== byId.size) {
+      const missing = [...byId.keys()].filter((id) => !seen.has(id));
+      throw new AttestError(
+        ErrorCode.RESUME_INVALID,
+        `仍有挂起项未裁决：${missing.join(', ')}；多挂起必须一次性提供全部恢复命令` +
+          `（否则未裁决调用会留下无配对的 tool_call）`,
+      );
+    }
     return commands.map((command) => ({ ...command, kind: byId.get(command.requestId)?.kind ?? 'approval', continuation: byId.get(command.requestId)?.continuation }));
   }
 }
