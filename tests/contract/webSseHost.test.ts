@@ -36,5 +36,5 @@ test(
       await rm(workspace, { recursive: true, force: true });
     }
   },
-  { timeout: 60_000 },
+  60_000,
 );

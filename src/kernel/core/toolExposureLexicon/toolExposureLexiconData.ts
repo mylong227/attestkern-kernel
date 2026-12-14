@@ -1,4 +1,4 @@
-import type { InferShape } from "../toolExposureLexicon/inferShape.ts";
+import type { Infer } from "../../util/shapeGuard/infer.ts";
 import type { toolExposureShape } from "./toolExposureLexiconValues.ts";
 
-export type ToolExposureLexiconData = InferShape<typeof toolExposureShape>;
+export type ToolExposureLexiconData = Infer<typeof toolExposureShape>;

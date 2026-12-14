@@ -78,7 +78,6 @@ import * as mod75 from '../../../../src/kernel/util/harnessTexts/guardianTextKey
 import * as mod76 from '../../../../src/kernel/util/harnessTexts/harnessTexts.ts';
 import * as mod77 from '../../../../src/kernel/util/harnessTexts/harnessTextsData.ts';
 import * as mod78 from '../../../../src/kernel/util/harnessTexts/harnessTextsValues.ts';
-import * as mod79 from '../../../../src/kernel/util/harnessTexts/inferShape.ts';
 import * as mod80 from '../../../../src/kernel/util/harnessTexts/longHorizonTextKey.ts';
 import * as mod81 from '../../../../src/kernel/util/harnessTexts/loopNudgeKey.ts';
 import * as mod82 from '../../../../src/kernel/util/harnessTexts/memoryTextKey.ts';
@@ -118,7 +117,6 @@ import * as mod115 from '../../../../src/kernel/util/quantileSketch.ts';
 import * as mod116 from '../../../../src/kernel/util/quantileSketch/quantileTuple.ts';
 import * as mod117 from '../../../../src/kernel/util/reDoSScreen.ts';
 import * as mod118 from '../../../../src/kernel/util/reasoningBudget.ts';
-import * as mod120 from '../../../../src/kernel/util/reportTexts/inferShape.ts';
 import * as mod121 from '../../../../src/kernel/util/reportTexts/modelProbeTextKey.ts';
 import * as mod122 from '../../../../src/kernel/util/reportTexts/reportTexts.ts';
 import * as mod123 from '../../../../src/kernel/util/reportTexts/reportTextsData.ts';
@@ -258,7 +256,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/harnessTexts/harnessTexts.ts', mod76],
   ['util/harnessTexts/harnessTextsData.ts', mod77],
   ['util/harnessTexts/harnessTextsValues.ts', mod78],
-  ['util/harnessTexts/inferShape.ts', mod79],
   ['util/harnessTexts/longHorizonTextKey.ts', mod80],
   ['util/harnessTexts/loopNudgeKey.ts', mod81],
   ['util/harnessTexts/memoryTextKey.ts', mod82],
@@ -298,7 +295,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/quantileSketch/quantileTuple.ts', mod116],
   ['util/reDoSScreen.ts', mod117],
   ['util/reasoningBudget.ts', mod118],
-  ['util/reportTexts/inferShape.ts', mod120],
   ['util/reportTexts/modelProbeTextKey.ts', mod121],
   ['util/reportTexts/reportTexts.ts', mod122],
   ['util/reportTexts/reportTextsData.ts', mod123],
@@ -358,7 +354,7 @@ const MODULES: readonly (readonly [string, object])[] = [
 
 describe('attestkern-200c util import harness', () => {
   it('loads every module in the domain', () => {
-    expect(MODULES.length).toBe(174);
+    expect(MODULES.length).toBe(172);
     for (const [name, mod] of MODULES) {
       expect(typeof name).toBe('string');
       expect(mod).toBeTypeOf('object');

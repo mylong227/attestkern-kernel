@@ -1,4 +1,4 @@
-import type { InferShape } from "../reportTexts/inferShape.ts";
+import type { Infer } from "../shapeGuard/infer.ts";
 import type { reportTextsShape } from "./reportTextsValues.ts";
 
-export type ReportTextsData = InferShape<typeof reportTextsShape>;
+export type ReportTextsData = Infer<typeof reportTextsShape>;
