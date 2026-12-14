@@ -141,7 +141,7 @@ export class WorkspaceSafeFs {
         let read = 0;
         // `readSync` 允许短读（接近 EOF / 网络盘）：必须循环，否则 Buffer 尾部是 0 填充。
         while (read < limit) {
-const count = readSync(fd, buffer, read, limit - read, read);
+          const count = readSync(fd, buffer, read, limit - read, read);
           /* v8 ignore next 1 */
           if (count <= 0) break;
           read += count;
@@ -153,7 +153,7 @@ const count = readSync(fd, buffer, read, limit - read, read);
           buffer: read === limit ? buffer : buffer.subarray(0, read),
           size: info.size,
         };
-} finally {
+      } finally {
         closeSync(fd);
       }
     /* v8 ignore next 4 */

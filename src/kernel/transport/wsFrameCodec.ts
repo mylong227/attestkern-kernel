@@ -128,14 +128,34 @@ export class WsFrameCodec {
   /**
    * 构造关闭帧载荷（2 字节大端状态码 + UTF-8 原因，总长 ≤125）。
    * @param code 状态码
-   * @param reason 原因文本（按字节截断到 123 以内）
+   * @param reason 原因文本（按完整 Unicode 字符截断到 123 字节以内）
    * @returns 载荷
    */
   public static closePayload(code: number, reason: string): Buffer {
-    const reasonBytes = Buffer.from(reason, 'utf8').subarray(0, 123);
+    const reasonBytes = WsFrameCodec.truncateUtf8(reason, 123);
     const head = Buffer.alloc(2);
     head.writeUInt16BE(code, 0);
     return Buffer.concat([head, reasonBytes]);
+  }
+
+  /**
+   * 按完整码点截断到字节上限：先解码再截，绝不在多字节字符中间切断。
+   * 否则 `decodeText` 的严格解码会把关闭原因误判为 1007（RFC6455 §5.5.1）。
+   * 逐码点累加字节数，只保留不超过上限的完整字符。
+   * @param text 原始文本
+   * @param maxBytes 字节上限
+   * @returns 截断后的 UTF-8 字节（保证合法）
+   */
+  private static truncateUtf8(text: string, maxBytes: number): Buffer {
+    let used = 0;
+    let end = 0;
+    for (const char of text) {
+      const size = Buffer.byteLength(char, 'utf8');
+      if (used + size > maxBytes) break;
+      used += size;
+      end += char.length;
+    }
+    return Buffer.from(text.slice(0, end), 'utf8');
   }
 
   /**

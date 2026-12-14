@@ -249,6 +249,20 @@ test('帧编解码器（单元面）：三种解析结论、扩展长度、掩�
   assert.strictEqual(payload.readUInt16BE(0), 1009);
   assert.ok(payload.length <= 125, `关闭载荷不得超过 125 字节（实际 ${String(payload.length)}）`);
 
+  // ⑤-b 多字节原因截断后必须仍是合法 UTF-8：四字节 emoji 在 123 字节边界会被旧实现切断，
+  // 对端严格解码（§8.1）将误判为 1007。这里证明按完整字符截断后严格解码通过。
+  const utf8Payload = WsFrameCodec.closePayload(1000, '😀'.repeat(40));
+  assert.ok(utf8Payload.length <= 125, `多字节原因载荷不得超过 125 字节（实际 ${String(utf8Payload.length)}）`);
+  assert.strictEqual(utf8Payload.readUInt16BE(0), 1000);
+  assert.strictEqual(
+    WsFrameCodec.decodeText(utf8Payload.subarray(2)).ok,
+    true,
+    '截断后的关闭原因必须是合法 UTF-8',
+  );
+  // 短原因：走完整保留分支，且严格解码往返一致。
+  const shortPayload = WsFrameCodec.closePayload(1000, '正常关闭');
+  assert.strictEqual(WsFrameCodec.decodeText(shortPayload.subarray(2)).ok, true);
+
   // ⑥ 构造-解析往返：客户端帧掩码、服务端帧不掩码。
   const roundTrip = WsFrameCodec.parse(
     WsFrameCodec.buildDataFrame(Buffer.from('ping'), 0x9, 'client'),
