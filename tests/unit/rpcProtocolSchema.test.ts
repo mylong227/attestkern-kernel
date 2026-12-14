@@ -149,6 +149,15 @@ test('RPC schema：生成 TypeScript 调用面与文档', () => {
   assert.match(ts, /"mode": "manual" \| "automatic"/u);
   assert.match(ts, /"workspace": string/u);
   assert.match(ts, /export type RpcMethod = keyof RpcCallMap;/u);
+  const emptyEnumTs = new RpcClientGenerator(new RpcProtocolSchema({
+    version: 1,
+    methods: [{
+      name: 'empty.enum', owner: 'test',
+      params: { value: { type: 'string', enum: [] } },
+      result: {},
+    }],
+  })).generateTs();
+  assert.match(emptyEnumTs, /"value"\?: never/u);
   const docs = generator.generateDocs();
   assert.match(docs, /# RPC Protocol v1/u);
   assert.match(docs, /\| `delivery\.create` \| `delivery` \|/u);

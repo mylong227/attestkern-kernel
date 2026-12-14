@@ -230,12 +230,12 @@ export class RoutineScheduler {
   }
 
   private async claimRuns(due: readonly Routine[], now: number, scope: string): Promise<Routine[]> {
-    const wanted = new Set(due.map((routine) => RoutineScheduler.identityOf(routine.name, scope)));
+    const wanted = new Set(due.map((routine) => RoutineStore.identityOf(routine.name, scope)));
     return AsyncFileLock.run(this.storePath, async (guard) => {
       const store = await this.store.loadAsync();
       const claimed: Routine[] = [];
       store.routines = store.routines.map((routine) => {
-        const key = RoutineScheduler.identityOf(routine.name, routine.scope ?? 'daemon');
+        const key = RoutineStore.identityOf(routine.name, routine.scope ?? 'daemon');
         if (!wanted.has(key) || !this.isClaimable(routine, now, scope)) return routine;
         const leased: Routine = { ...routine, leaseUntil: now + this.leaseMs, leaseId: randomUUID() };
         claimed.push(leased);
@@ -248,14 +248,14 @@ export class RoutineScheduler {
 
   private async renewLeases(claimed: readonly Routine[], scope: string): Promise<void> {
     const leases = new Map(claimed.filter((routine) => routine.leaseId !== undefined)
-      .map((routine) => [RoutineScheduler.identityOf(routine.name, scope), routine.leaseId!]));
+      .map((routine) => [RoutineStore.identityOf(routine.name, scope), routine.leaseId!]));
     if (leases.size === 0) return;
     await AsyncFileLock.run(this.storePath, async (guard) => {
       const store = await this.store.loadAsync();
       let changed = false;
       const until = Date.now() + this.leaseMs;
       store.routines = store.routines.map((routine) => {
-        const key = RoutineScheduler.identityOf(routine.name, routine.scope ?? 'daemon');
+        const key = RoutineStore.identityOf(routine.name, routine.scope ?? 'daemon');
         if (leases.get(key) !== routine.leaseId) return routine;
         changed = true;
         return { ...routine, leaseUntil: until };
@@ -265,12 +265,12 @@ export class RoutineScheduler {
   }
 
   private async completeRuns(results: readonly RoutineRunResult[], scope: string): Promise<void> {
-    const byKey = new Map(results.map((result) => [RoutineScheduler.identityOf(result.name, scope), result]));
+    const byKey = new Map(results.map((result) => [RoutineStore.identityOf(result.name, scope), result]));
     await AsyncFileLock.run(this.storePath, async (guard) => {
       const store = await this.store.loadAsync();
       let changed = false;
       store.routines = store.routines.map((routine) => {
-        const result = byKey.get(RoutineScheduler.identityOf(routine.name, routine.scope ?? 'daemon'));
+        const result = byKey.get(RoutineStore.identityOf(routine.name, routine.scope ?? 'daemon'));
         if (result === undefined || result.leaseId !== routine.leaseId) return routine;
         changed = true;
         return result.ok
@@ -321,10 +321,6 @@ export class RoutineScheduler {
     } catch {
       return false;
     }
-  }
-
-  private static identityOf(name: string, scope: string): string {
-    return `${name}\u0000${scope}`;
   }
 
   private static limitOf(

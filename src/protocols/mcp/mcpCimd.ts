@@ -97,13 +97,16 @@ export class McpCimd {
    */
   public static isLoopback(uri: string): boolean {
     try {
-      const url = new URL(uri);
-      // `URL.hostname` 对 IPv6 返回带方括号的 `[::1]`；裸 `::1` 比较永远不成立。
-      const host = url.hostname.replace(/^\[|\]$/gu, '');
-      return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+      return McpCimd.isLoopbackHost(new URL(uri));
     } catch {
       return false;
     }
+  }
+
+  /** loopback 主机唯一口径：URL.hostname 对 IPv6 带方括号，需剥离后再比。 */
+  private static isLoopbackHost(url: URL): boolean {
+    const host = url.hostname.replace(/^\[|\]$/gu, '');
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1';
   }
 
   /**
@@ -132,7 +135,7 @@ export class McpCimd {
     } catch {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, `client_id 不是合法 URL: ${String(clientId)}`);
     }
-    const localhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+    const localhost = McpCimd.isLoopbackHost(url);
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && localhost)) {
       throw new AttestError(ErrorCode.VERIFICATION_FAILED, `CIMD client_id 必须是 HTTPS URL（localhost 开发例外）`);
     }

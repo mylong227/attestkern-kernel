@@ -174,10 +174,12 @@ test('isLoopback：回环 + 非法 URL + 普通主机（IPv6 方括号见缺陷�
   assert.equal(McpCimd.isLoopback('not a url'), false);
 });
 
-test('isCimd：https / localhost http / 127.0.0.1 http 合法', () => {
+test('isCimd：https / localhost http / 127.0.0.1 http / IPv6 回环 http 合法', () => {
   assert.equal(McpCimd.isCimd('https://client.test/meta.json'), true);
   assert.equal(McpCimd.isCimd('http://localhost:3000/meta.json'), true);
   assert.equal(McpCimd.isCimd('http://127.0.0.1:3000/meta.json'), true);
+  // client_id 的 IPv6 回环必须与 isLoopback() 同口径，不能只认字面主机。
+  assert.equal(McpCimd.isCimd('http://[::1]:3000/meta.json'), true);
 });
 
 test('isCimd：非法 / 非 https / userinfo / 根路径 / dot-segment / fragment 全部拒绝', () => {

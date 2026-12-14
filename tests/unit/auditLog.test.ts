@@ -26,6 +26,44 @@ test('AuditLog：追加、重启续链、sidecar 与完整性校验', () => {
   }
 });
 
+test('AuditLog：陈旧实例后关闭不覆盖在写者的链头', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-close-'));
+  try {
+    const path = join(root, 'audit.log');
+    const first = new AuditLog({ path });
+    const second = new AuditLog({ path });
+    assert.equal(first.record({ type: 'first' }), 1);
+    assert.equal(second.record({ type: 'second' }), 2);
+    second.close();
+    first.close(); // 陈旧实例后关：必须在锁内重读到 seq=2
+    const head = JSON.parse(readFileSync(`${path}.head.json`, 'utf8')) as { readonly seq: number };
+    assert.equal(head.seq, 2);
+    assert.equal(new AuditLog({ path }).verify().ok, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('AuditLog：close 遇锁冲突降级告警，不覆盖他者链头', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-close-conflict-'));
+  try {
+    const path = join(root, 'audit.log');
+    const writer = new AuditLog({ path });
+    assert.equal(writer.record({ type: 'first' }), 1);
+    const stale = new AuditLog({ path });
+    const lock = new FileLock(path, { waitMs: 50, leaseMs: 10_000 });
+    let inside = false;
+    lock.withLock(() => {
+      stale.close(); // 他人持锁：withLock 抢不到，走 close_conflict 降级
+      inside = true;
+    });
+    assert.equal(inside, true);
+    assert.equal(new AuditLog({ path }).verify().ok, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('AuditLog：多实例写者在锁内重读链尾，不产生同 seq 分叉', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-lock-'));
   try {

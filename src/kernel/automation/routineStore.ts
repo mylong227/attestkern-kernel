@@ -165,7 +165,8 @@ export class RoutineStore {
     return new AttestError(ErrorCode.STORAGE_CORRUPT, `${reason}${placement}${suffix}`);
   }
 
-  private static identityOf(name: string, scope: string): string {
+  /** 跨 scope 唯一键；Scheduler 与 Store 共用同一口径，避免分隔符漂移导致租约错配。 */
+  public static identityOf(name: string, scope: string): string {
     return `${name}\u0000${scope}`;
   }
 }

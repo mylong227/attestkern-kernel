@@ -120,10 +120,10 @@ export class AuditLog {
     return sequence;
   }
 
-  /** 关闭写入并刷新 sidecar 链头。 */
+  /** 关闭写入；锁内重读链尾再刷新 sidecar，避免陈旧实例覆盖在写者的链头。 */
   public close(): void {
     if (this.closed) return;
-    if (this.target === undefined) {
+    if (this.target === undefined || this.lock === undefined) {
       this.closed = true;
       return;
     }
@@ -132,7 +132,12 @@ export class AuditLog {
       return;
     }
     try {
-      this.writeHead();
+      const completed = this.lock.withLock((guard) => {
+        guard();
+        this.syncState(); // 重读到最新链尾：退出者不得用陈旧 seq 覆盖正在写入者
+        this.writeHead(guard);
+      });
+      if (!completed) log.warn('audit.head.close_conflict', { target: this.target });
     } catch (error) {
       log.warn('audit.head.close_failed', { target: this.target, error: ErrorMessage.of(error) });
     }
@@ -331,48 +336,17 @@ export class AuditLog {
     }
   }
 
-  /** 锁内从 sidecar 或完整可验证窗口恢复链状态。 */
-  private restoreState(): void {
-    const target = this.target!;
-    if (!existsSync(target)) {
-      this.seq = 0;
-      this.prev = HashChain.GENESIS;
-      return;
-    }
-    const state = this.readHeadState();
-    const size = statSync(target).size;
-    if (state.state === 'valid' && state.size === size) {
-      this.seq = state.seq;
-      this.prev = state.prev;
-      return;
-    }
-    const window = this.readWindow();
-    if (window.malformed > 0 || window.unterminated) {
-      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志包含不可解析记录或未终结尾行');
-    }
-    if (window.events.length === 0) {
-      this.seq = 0;
-      this.prev = HashChain.GENESIS;
-      return;
-    }
-    if (window.truncated) return;
-    const inspected = AuditChainFieldGuard.inspect(window.events);
-    if (!inspected.verdict.complete) return;
-    const checked = HashChainSequenceVerifier.verify(window.events, inspected.chains, {
-      firstSeq: 1,
-      firstPrev: HashChain.GENESIS,
-      canonicalOf: (event, seq) => AuditLog.canonicalOf(event.ts ?? '', event, seq),
-      sep: AuditLog.SEP,
-      hmacKey: this.hmacKey,
-    });
-    if (!checked.ok) return;
-    const last = inspected.chains.at(-1)!;
-    this.seq = last.seq;
-    this.prev = last.hash;
-  }
+  /** 构造期容错恢复：坏链/截断时保留现状，不阻断读取。 */
+  private restoreState(): void { this.syncFromWindow(false); }
 
-  /** 锁内从 sidecar 或完整可验证窗口恢复链状态。 */
-  private syncState(): void {
+  /** 写入期 fail-closed：坏链/截断/超限一律抛错，拒绝续写。 */
+  private syncState(): void { this.syncFromWindow(true); }
+
+  /**
+   * 从 sidecar 或完整可验证窗口恢复链状态的唯一实现。
+   * @param strict true=写入期（异常抛错）；false=构造期（异常保留现状）。
+   */
+  private syncFromWindow(strict: boolean): void {
     const target = this.target!;
     if (!existsSync(target)) {
       this.seq = 0;
@@ -381,7 +355,7 @@ export class AuditLog {
     }
     const state = this.readHeadState();
     const size = statSync(target).size;
-    if (size > this.maxReadBytes) {
+    if (strict && size > this.maxReadBytes) {
       throw new AttestError(
         ErrorCode.LIMIT_EXCEEDED,
         `审计日志超过有界窗口 ${String(this.maxReadBytes)} 字节，请先轮转再追加`,
@@ -397,16 +371,18 @@ export class AuditLog {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志包含不可解析记录或未终结尾行');
     }
     if (window.events.length === 0) {
-      if (window.tombstones > 0) {
+      if (strict && window.tombstones > 0) {
         throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志仅剩撕裂标记，拒绝继续写入');
       }
       this.seq = 0;
       this.prev = HashChain.GENESIS;
       return;
     }
+    if (!strict && window.truncated) return;
     const inspected = AuditChainFieldGuard.inspect(window.events);
     if (!inspected.verdict.complete) {
-      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志链字段不完整，拒绝继续写入');
+      if (strict) throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志链字段不完整，拒绝继续写入');
+      return;
     }
     const checked = HashChainSequenceVerifier.verify(window.events, inspected.chains, {
       firstSeq: 1,
@@ -416,7 +392,8 @@ export class AuditLog {
       hmacKey: this.hmacKey,
     });
     if (!checked.ok) {
-      throw new AttestError(ErrorCode.STORAGE_CORRUPT, checked.reason);
+      if (strict) throw new AttestError(ErrorCode.STORAGE_CORRUPT, checked.reason);
+      return;
     }
     const last = inspected.chains.at(-1)!;
     this.seq = last.seq;

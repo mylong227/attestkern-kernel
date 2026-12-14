@@ -93,8 +93,11 @@ export class RpcClientGenerator {
     if (budget.nodes > this.limits.maxNodes) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, `RPC schema 节点数超过 ${String(this.limits.maxNodes)}`);
     }
-    if (field.enum !== undefined && field.enum.length > 0) {
-      return field.enum.map((value) => JSON.stringify(value)).join(' | ');
+    if (field.enum !== undefined) {
+      // 空 enum 与校验侧一致：拒绝一切取值（never），不得回落到基础类型放行。
+      return field.enum.length === 0
+        ? 'never'
+        : field.enum.map((value) => JSON.stringify(value)).join(' | ');
     }
     switch (field.type) {
       case 'string':

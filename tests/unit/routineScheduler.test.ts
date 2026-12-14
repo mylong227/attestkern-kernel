@@ -113,6 +113,12 @@ test('RoutineScheduler：cron 使用显式时区且非法时区不触发', () =>
     RoutineScheduler.matchesCron('0 9 * * *', new Date('2026-12-14T01:00:00.000Z'), 'Invalid/Zone'),
     false,
   );
+  // 步长为 1 的写法必须与字面星号同走通配分支，否则 DOM/DOW 的 OR 判定会放大窗口。
+  const mondayNine = new Date('2026-12-14T09:00:00.000Z');
+  assert.equal(
+    RoutineScheduler.matchesCron('0 9 */1 * 5', mondayNine, 'UTC'),
+    RoutineScheduler.matchesCron('0 9 * * 5', mondayNine, 'UTC'),
+  );
 });
 
 test('RoutineScheduler：损坏存储隔离且不覆盖原内容', () => {

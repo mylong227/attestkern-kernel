@@ -63,8 +63,8 @@ export class CronExpression {
       dayOfMonth,
       month,
       dayOfWeek,
-      fields[2] === '*',
-      fields[4] === '*',
+      CronExpression.isWildcard(fields[2]!),
+      CronExpression.isWildcard(fields[4]!),
     );
     CronExpression.remember(normalized, parsed);
     return parsed;
@@ -144,6 +144,18 @@ export class CronExpression {
       for (let value = low; value <= high; value += step) out.add(value);
     }
     return out;
+  }
+
+  /**
+   * 字段是否为通配：字面星号，或以星号起始、步长为 1 的步进写法（含前导零）。
+   * 二者展开集合相同，必须同走通配分支，否则 DOM/DOW 的 OR 判定会放大命中窗口。
+   */
+  private static isWildcard(field: string): boolean {
+    if (field === '*') return true;
+    const slash = field.indexOf('/');
+    if (slash < 0 || field.slice(0, slash) !== '*') return false;
+    const stepText = field.slice(slash + 1);
+    return /^\d+$/u.test(stepText) && Number(stepText) === 1;
   }
 
   /** 写入有界缓存。 */
