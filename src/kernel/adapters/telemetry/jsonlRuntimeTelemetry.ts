@@ -6,10 +6,9 @@ import type { RuntimeTelemetryInput } from '../../../contracts/ports/runtime/run
 import type { RuntimeTelemetryPort } from '../../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
 import type { TelemetryChainReport } from '../../../contracts/ports/runtime/runtimeTelemetry/telemetryChainReport.ts';
 import { AuditChainFieldGuard } from '../../observability/auditChainFieldGuard.ts';
-import { ArrayAt } from '../../util/arrayAt.ts';
-import { DigestEquals } from '../../util/digestEquals.ts';
 import { DurableJsonlAppender } from '../../util/durableJsonlAppender.ts';
 import { HashChain } from '../../util/hashChain.ts';
+import { HashChainSequenceVerifier } from '../../util/hashChainSequenceVerifier.ts';
 import type { JsonlRuntimeTelemetryOptions } from "./jsonlRuntimeTelemetry/jsonlRuntimeTelemetryOptions.ts";
 
 /**
@@ -161,60 +160,33 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
       };
     }
     if (!verdict.complete) {
-      const first = verdict.problems[0];
+      const first = verdict.problems[0]!;
       return {
         state: 'broken',
         ok: false,
         legacy: false,
         chainFieldsMissing: true,
         count: events.length,
-        brokenAt: first?.position ?? 1,
-        reason: first?.detail ?? '链字段缺失',
+        brokenAt: first.position,
+        reason: first.detail,
       };
     }
-    let prev = HashChain.GENESIS;
-    for (const [index, fields] of chains.entries()) {
-      const position = index + 1;
-      if (fields.seq !== position) {
-        return {
-          state: 'broken',
-          ok: false,
-          legacy: false,
-          chainFieldsMissing: false,
-          count: events.length,
-          brokenAt: fields.seq,
-          reason: `第 ${String(position)} 条 seq 与位置不符`,
-        };
-      }
-      if (!DigestEquals.same(fields.prev, prev)) {
-        return {
-          state: 'broken',
-          ok: false,
-          legacy: false,
-          chainFieldsMissing: false,
-          count: events.length,
-          brokenAt: fields.seq,
-          reason: `第 ${String(fields.seq)} 条 prev 与前一条 hash 不匹配`,
-        };
-      }
-      const entry = ArrayAt.at(events, index);
-      const expected = HashChain.hash(
-        prev,
-        JsonlRuntimeTelemetry.canonicalOf(entry.ts ?? '', entry, fields.seq),
-        SEP,
-      );
-      if (!DigestEquals.same(fields.hash, expected)) {
-        return {
-          state: 'broken',
-          ok: false,
-          legacy: false,
-          chainFieldsMissing: false,
-          count: events.length,
-          brokenAt: fields.seq,
-          reason: `第 ${String(fields.seq)} 条 hash 不匹配，内容被篡改`,
-        };
-      }
-      prev = fields.hash;
+    const checked = HashChainSequenceVerifier.verify(events, chains, {
+      firstSeq: 1,
+      firstPrev: HashChain.GENESIS,
+      canonicalOf: (entry, seq) => JsonlRuntimeTelemetry.canonicalOf(entry.ts ?? '', entry, seq),
+      sep: SEP,
+    });
+    if (!checked.ok) {
+      return {
+        state: 'broken',
+        ok: false,
+        legacy: false,
+        chainFieldsMissing: false,
+        count: events.length,
+        brokenAt: checked.brokenAt,
+        reason: checked.reason,
+      };
     }
     return {
       state: 'verified',

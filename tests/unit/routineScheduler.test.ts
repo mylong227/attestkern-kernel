@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
+import { CronExpression } from '../../src/kernel/automation/cronExpression.ts';
 import { RoutineScheduler } from '../../src/kernel/automation/routineScheduler.ts';
 import type { Routine } from '../../src/contracts/ports/schedule/routine.ts';
 import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
@@ -40,6 +42,7 @@ test('RoutineScheduler：interval 到期、跨 scope 隔离与持久化', () => 
       schedule: { kind: 'interval', minutes: 5 },
     });
     assert.equal(scheduler.runDue(1_000_000).length, 3);
+    scheduler.markRun('default-job', 1_000_000);
     scheduler.markRun('default-job', 1_000_000);
     assert.equal(scheduler.runDue(1_030_000).length, 2);
     assert.equal(scheduler.remove('default-job'), true);
@@ -188,7 +191,7 @@ test('RoutineScheduler：cron 端口、到期筛选、删除与标记边界', as
   }
 });
 
-test('RoutineScheduler：无目标文件、坏条目过滤与 tick 错误吞并', async () => {
+test('RoutineScheduler：无目标文件、坏条目隔离与 tick 错误吞并', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-invalid-'));
   try {
     const store = join(root, 'routines.json');
@@ -211,7 +214,17 @@ test('RoutineScheduler：无目标文件、坏条目过滤与 tick 错误吞并'
       }),
       'utf8',
     );
-    assert.deepEqual(scheduler.list().map((routine) => routine.name), ['valid']);
+    assert.throws(() => scheduler.list());
+    writeFileSync(
+      store,
+      JSON.stringify({
+        routines: [
+          { name: '', prompt: 'bad', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 } },
+        ],
+      }),
+      'utf8',
+    );
+    assert.throws(() => scheduler.list());
     writeFileSync(store, '{broken', 'utf8');
     await scheduler.tick(async () => undefined);
   } finally {
@@ -223,7 +236,8 @@ test('RoutineScheduler：cron 字段展开与非法表达式边界', () => {
   assert.deepEqual([...RoutineScheduler.expandField('*/15', 0, 59)], [0, 15, 30, 45]);
   assert.deepEqual([...RoutineScheduler.expandField('1-3', 0, 6)], [1, 2, 3]);
   assert.deepEqual([...RoutineScheduler.expandField('bad', 0, 6)], []);
-  assert.deepEqual([...RoutineScheduler.expandField('*/0', 0, 2)], [0, 1, 2]);
+  assert.deepEqual([...RoutineScheduler.expandField('*/0', 0, 2)], []);
+  assert.deepEqual([...RoutineScheduler.expandField('5/15', 0, 59)], [5, 20, 35, 50]);
   assert.deepEqual([...RoutineScheduler.expandField('1,4', 0, 6)], [1, 4]);
   assert.deepEqual([...RoutineScheduler.expandField('9-12', 0, 6)], []);
   assert.deepEqual([...RoutineScheduler.expandField('-2', 0, 6)], []);
@@ -244,6 +258,126 @@ test('RoutineScheduler：cron 字段展开与非法表达式边界', () => {
     false,
   );
   assert.equal(RoutineScheduler.matchesCron('* * *', new Date(), 'UTC'), false);
+  assert.equal(
+    RoutineScheduler.matchesCron('0 9 * * 7', new Date('2026-12-20T09:00:00.000Z'), 'UTC'),
+    true,
+  );
+});
+
+test('CronExpression：缓存、严格字段边界与非法日期', () => {
+  const first = CronExpression.parse('*/5 * * * *');
+  assert.equal(CronExpression.parse('*/5 * * * *'), first);
+  assert.equal(CronExpression.expandField('*', 1, 0), undefined);
+  assert.equal(CronExpression.expandField('*', 0.5, 2), undefined);
+  assert.equal(CronExpression.expandField('1,,2', 0, 2), undefined);
+  assert.equal(CronExpression.expandField('*/2/3', 0, 2), undefined);
+  assert.equal(CronExpression.expandField('1--2', 0, 2), undefined);
+  assert.equal(CronExpression.expandField('1-', 0, 2), undefined);
+  assert.equal(first?.matches(new Date(Number.NaN), 'UTC'), false);
+  assert.equal(
+    RoutineScheduler.matchesCron('*/5 * * * *', new Date('2026-12-14T09:05:00.000Z'), 'UTC'),
+    true,
+  );
+  for (let index = 0; index < 513; index += 1) {
+    CronExpression.parse(`${String(index % 60)} ${String(Math.floor(index / 60) % 24)} * * *`);
+  }
+  const original = CronExpression.parse('*/5 * * * *');
+  assert.ok(original !== undefined);
+  const zones = (Intl as unknown as { supportedValuesOf(key: string): string[] })
+    .supportedValuesOf('timeZone')
+    .slice(0, 65);
+  for (const zone of zones) {
+    CronExpression.parse('* * * * *')?.matches(new Date('2026-12-14T00:00:00.000Z'), zone);
+  }
+});
+
+test('RoutineScheduler：新增时严格拒绝非法 cron 并调用注入端口校验', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-cron-validation-'));
+  try {
+    const fallbackStore = join(root, 'fallback.json');
+    const fallback = new RoutineScheduler(fallbackStore);
+    assert.throws(
+      () => fallback.add({
+        name: 'bad',
+        prompt: 'run',
+        modelAdapter: 'mock',
+        schedule: { kind: 'cron', expr: '*/0 * * * *' },
+      }),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+    );
+    assert.equal(existsSync(fallbackStore), false);
+
+    const portStore = join(root, 'port.json');
+    const port = new RoutineScheduler(portStore, {
+      cron: {
+        validate: () => ({ ok: false, reason: 'bad' }),
+        nextRunAt: () => ({ ok: false, reason: 'bad' }),
+      },
+    });
+    assert.throws(
+      () => port.add({
+        name: 'bad',
+        prompt: 'run',
+        modelAdapter: 'mock',
+        schedule: { kind: 'cron', expr: '* * * * *' },
+      }),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+    );
+    assert.equal(existsSync(portStore), false);
+
+    const throwingStore = join(root, 'throwing.json');
+    const throwing = new RoutineScheduler(throwingStore, {
+      cron: {
+        validate: () => { throw new Error('bad'); },
+        nextRunAt: () => ({ ok: false, reason: 'bad' }),
+      },
+    });
+    assert.throws(
+      () => throwing.add({
+        name: 'bad',
+        prompt: 'run',
+        modelAdapter: 'mock',
+        schedule: { kind: 'cron', expr: '* * * * *' },
+      }),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('RoutineScheduler：批量 tick 只落盘一次', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-batch-'));
+  try {
+    const store = join(root, 'routines.json');
+    const scheduler = new RoutineScheduler(store);
+    for (let index = 0; index < 10; index += 1) {
+      scheduler.add({
+        name: `batch-${String(index)}`,
+        prompt: 'run',
+        modelAdapter: 'mock',
+        schedule: { kind: 'interval', minutes: 1 },
+      });
+    }
+    const prototype = RoutineScheduler.prototype as unknown as {
+      save: (store: { routines: Routine[] }, guard?: () => void) => void;
+    };
+    const original = prototype.save;
+    let saves = 0;
+    prototype.save = (store, guard) => {
+      saves += 1;
+      original.call(scheduler, store, guard);
+    };
+    try {
+      await scheduler.tick(async () => undefined);
+    } finally {
+      prototype.save = original;
+    }
+    assert.equal(saves, 1);
+    assert.equal(scheduler.list().every((routine) => typeof routine.lastRun === 'number'), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('RoutineScheduler：interval 最近执行、cron 无解/错误与 tick 单条失败', async () => {
@@ -298,12 +432,12 @@ test('RoutineScheduler：interval 最近执行、cron 无解/错误与 tick 单�
   }
 });
 
-test('RoutineScheduler：存储顶层非数组与条目字段边界', () => {
+test('RoutineScheduler：存储顶层非数组与条目字段边界均隔离', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-shape-'));
   try {
     const store = join(root, 'routines.json');
     writeFileSync(store, JSON.stringify({ routines: 'not-array' }));
-    assert.deepEqual(new RoutineScheduler(store).list(), []);
+    assert.throws(() => new RoutineScheduler(store).list());
     writeFileSync(
       store,
       JSON.stringify({
@@ -323,7 +457,44 @@ test('RoutineScheduler：存储顶层非数组与条目字段边界', () => {
         ],
       }),
     );
-    assert.deepEqual(new RoutineScheduler(store).list(), []);
+    assert.throws(() => new RoutineScheduler(store).list());
+    writeFileSync(
+      store,
+      JSON.stringify({
+        routines: [
+          { name: 'bad-cron', prompt: 'p', modelAdapter: 'mock', schedule: { kind: 'cron', expr: '*/0 * * * *' } },
+        ],
+      }),
+    );
+    assert.throws(() => new RoutineScheduler(store).list());
+    writeFileSync(
+      store,
+      JSON.stringify({
+        routines: [
+          { name: 'negative', prompt: 'p', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 }, lastRun: -1 },
+        ],
+      }),
+    );
+    assert.throws(() => new RoutineScheduler(store).list());
+    writeFileSync(
+      store,
+      JSON.stringify({
+        routines: [
+          { name: 'empty-model', prompt: 'p', modelAdapter: '', schedule: { kind: 'interval', minutes: 1 } },
+        ],
+      }),
+    );
+    assert.throws(() => new RoutineScheduler(store).list());
+    writeFileSync(
+      store,
+      JSON.stringify({
+        routines: [
+          { name: 'same', prompt: 'p', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 } },
+          { name: 'same', prompt: 'p', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 }, scope: 'server' },
+        ],
+      }),
+    );
+    assert.throws(() => new RoutineScheduler(store).list());
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -369,6 +540,24 @@ test('RoutineScheduler：tick 防重入、markRun 失败与空 store 跳过', as
 
     const empty = new RoutineScheduler(join(root, 'empty.json'));
     await empty.tick(async () => undefined, 'server');
+
+    const ghostRoutine: Routine = {
+      name: 'ghost',
+      prompt: 'run',
+      modelAdapter: 'mock',
+      schedule: { kind: 'interval', minutes: 1 },
+      scope: 'server',
+    };
+    const ghost = new (class extends RoutineScheduler {
+      public override runDue(): Routine[] {
+        return [ghostRoutine];
+      }
+    })(join(root, 'ghost.json'));
+    let ghostRuns = 0;
+    await ghost.tick(async () => {
+      ghostRuns += 1;
+    }, 'server');
+    assert.equal(ghostRuns, 0);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

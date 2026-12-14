@@ -81,9 +81,11 @@ export class RpcClientGenerator {
       case 'boolean':
         return 'boolean';
       case 'array':
-        return `readonly ${field.items === undefined ? 'unknown' : this.fieldType(field.items)}[]`;
+        return `readonly (${field.items === undefined ? 'unknown' : this.fieldType(field.items)})[]`;
       case 'object':
         return this.objectType(field.properties ?? {});
+      default:
+        return 'unknown';
     }
   }
 }

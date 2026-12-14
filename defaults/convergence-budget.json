@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-14",
   "metrics": {
     "src.lines": {
-      "max": 193258,
-      "note": "理由：2026-12-14 W1/W2：RoutineScheduler 可读错误归因改为 String(error)，净增 1 行；旧预算不可达"
+      "max": 193640,
+      "note": "理由：2026-12-14 CR 修复：审计链 fail-closed、共享哈希链校验、严格 cron、批量调度落盘与 RPC 类型校验新增 382 行；旧预算不可达"
     },
     "src.files": {
-      "max": 2791,
-      "note": "理由：2026-12-14 W1/W2：新增 RpcProtocolSchema、RpcClientGenerator、RoutineScheduler、AuditLog 及其契约/判据，旧预算不可达；公开子路径与验证门禁数量不增"
+      "max": 2794,
+      "note": "理由：2026-12-14 CR 修复：新增 CronExpression、JsonlTailScanner、HashChainSequenceVerifier 3 个源文件；旧预算不可达"
     },
     "src.exportClasses": {
-      "max": 917,
-      "note": "理由：2026-12-14 W1/W2：新增 RpcProtocolSchema、RpcClientGenerator、RoutineScheduler、AuditLog 及其契约/判据，旧预算不可达；公开子路径与验证门禁数量不增"
+      "max": 920,
+      "note": "理由：2026-12-14 CR 修复：新增 CronExpression、JsonlTailScanner、HashChainSequenceVerifier 3 个导出类；旧预算不可达"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 25987,
-      "note": "理由：2026-12-14 W1/W2：RoutineScheduler 可读错误归因改为 String(error)，净增 1 行；旧预算不可达"
+      "max": 26328,
+      "note": "理由：2026-12-14 CR 修复：新增共享 cron/哈希链/尾读实现共 341 行由子路径按需消费，默认入口不加载；旧预算不可达"
     }
   }
 }

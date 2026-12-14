@@ -3,6 +3,9 @@
 - 新增通用 `RpcProtocolSchema` 与 `RpcClientGenerator`：递归校验必填、枚举、嵌套、格式与扩展字段，并生成 TypeScript 调用面和文档表。
 - 新增 `RoutineScheduler` 内核实现：cron/interval、跨 scope 隔离、跨进程锁、原子落盘、损坏隔离与周期 tick。
 - 新增 `AuditLog` 文件审计链：JSONL、HMAC/SHA-256 续链、sidecar 恢复、窗口校验与篡改检测。
+- 修复审计链损坏与尾截断 false-green：复用 durable JSONL 自愈、共享链字段/顺序复核，并校验 sidecar 尾锚。
+- 收紧 cron 与 routine 持久化：非法步长 fail-closed、标准步进/星期别名、损坏 store 隔离，批量 tick 单次落盘。
+- 修复 RPC 数组枚举类型生成、严格 ISO 时间校验与非法 schema 的机读问题码。
 - 现有 `ContextAssembler` / `ContextCompactor` / `TokenEstimator` continue to form the kernel context service consumed by the app.
 
 ## 0.1.0-alpha.64 — 2026-12-14

@@ -7,6 +7,7 @@ import { Shape } from '../util/shapeGuard/shape.ts';
 
 /** RPC 协议 schema 的唯一校验器：递归校验参数、必填、枚举与语义格式。 */
 export class RpcProtocolSchema {
+  private static readonly ISO_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))$/u;
   private readonly methodsByName: ReadonlyMap<string, RpcMethodSchema>;
 
   /**
@@ -117,6 +118,8 @@ export class RpcProtocolSchema {
         return this.validateArray(field, value, path);
       case 'object':
         return this.validateNestedObject(field, value, path);
+      default:
+        return { path, message: `未知字段类型：${String(field.type)}` };
     }
   }
 
@@ -154,16 +157,46 @@ export class RpcProtocolSchema {
           ? null
           : { path, message: '必须是稳定 id' };
       case 'iso-time':
-        return Number.isNaN(Date.parse(value))
-          ? { path, message: '必须是 ISO 时间' }
-          : null;
+        return RpcProtocolSchema.isIsoTime(value)
+          ? null
+          : { path, message: '必须是 ISO 时间' };
       case 'sha256':
         return /^(?:sha256:)?[a-f0-9]{64}$/iu.test(value)
           ? null
           : { path, message: '必须是 SHA-256' };
       case 'url':
         return this.validateUrl(value, path);
+      default:
+        return { path, message: `未知字符串格式：${String(field.format)}` };
     }
+  }
+
+  /** 严格 ISO 8601 日期时间校验。 */
+  private static isIsoTime(value: string): boolean {
+    const match = RpcProtocolSchema.ISO_TIME.exec(value);
+    if (match === null) return false;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const hour = Number(match[4]);
+    const minute = Number(match[5]);
+    const second = Number(match[6]);
+    const millisecond = Number((match[7] ?? '').padEnd(3, '0').slice(0, 3));
+    const offsetHour = Number(match[10] ?? '0');
+    const offsetMinute = Number(match[11] ?? '0');
+    if (
+      month < 1 || month > 12 ||
+      hour > 23 || minute > 59 || second > 59 ||
+      offsetHour > 23 || offsetMinute > 59
+    ) return false;
+    const calendar = new Date(0);
+    calendar.setUTCFullYear(year, month - 1, day);
+    calendar.setUTCHours(hour, minute, second, millisecond);
+    return (
+      calendar.getUTCFullYear() === year &&
+      calendar.getUTCMonth() === month - 1 &&
+      calendar.getUTCDate() === day
+    );
   }
 
   /** 工作区相对路径校验。 */

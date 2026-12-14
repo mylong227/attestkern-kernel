@@ -1,26 +1,40 @@
-import {
-  closeSync,
-  existsSync,
-  fsyncSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { join } from 'node:path';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { CronSchedulePort } from '../../contracts/ports/schedule/cronSchedulePort.ts';
 import type { Routine } from '../../contracts/ports/schedule/routine.ts';
+import type { RoutineSchedule } from '../../contracts/ports/schedule/routineSchedule.ts';
 import type { RoutineSchedulerOptions } from '../../contracts/ports/schedule/routineSchedulerOptions.ts';
 import { AttestHome } from '../util/attestHome.ts';
+import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
+import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { FileLock } from '../util/concurrency/fileLock.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
+import { CronExpression } from './cronExpression.ts';
 
-/** 持久化 routine 调度器：cron/interval、跨进程锁、原子落盘与损坏隔离。 */
+/** 持久化 routine 调度器：严格 cron/interval、跨进程锁、原子落盘与损坏隔离。 */
 export class RoutineScheduler {
+  private static readonly STORE_SHAPE = Shape.objectOf({ routines: Shape.isArray });
+  private static readonly SCHEDULE_SHAPE = Shape.objectOf({
+    kind: Shape.literal('interval', 'cron'),
+    minutes: Shape.optional(Shape.isNumber),
+    expr: Shape.optional(Shape.isString),
+  });
+  private static readonly ROUTINE_SHAPE = Shape.objectOf({
+    name: Shape.isString,
+    prompt: Shape.isString,
+    modelAdapter: Shape.isString,
+    schedule: RoutineScheduler.SCHEDULE_SHAPE,
+    lastRun: Shape.optional(Shape.isNumber),
+    id: Shape.optional(Shape.isString),
+    enabled: Shape.optional(Shape.isBoolean),
+    scope: Shape.optional(Shape.isString),
+    createdAt: Shape.optional(Shape.isString),
+  });
+
   private readonly storePath: string;
   private readonly cron: CronSchedulePort | undefined;
   private readonly timezone: string | undefined;
@@ -40,7 +54,7 @@ export class RoutineScheduler {
     this.timezone = options.timezone;
   }
 
-  /** 是否具备显式时区 cron 能力。 */
+  /** 是否具备可注入 cron 能力。 */
   public timezoneAware(): boolean {
     return this.cron !== undefined;
   }
@@ -55,6 +69,9 @@ export class RoutineScheduler {
    * @param routine 任务定义。
    */
   public add(routine: Routine): void {
+    if (!RoutineScheduler.isRoutine(routine) || !this.isScheduleValid(routine.schedule)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `Invalid routine: ${routine.name}`);
+    }
     this.mutate((store) => {
       const scope = routine.scope ?? 'daemon';
       const index = store.routines.findIndex(
@@ -71,6 +88,7 @@ export class RoutineScheduler {
       } else {
         store.routines.push(routine);
       }
+      return true;
     });
   }
 
@@ -79,26 +97,25 @@ export class RoutineScheduler {
    * @returns 是否实际删除。
    */
   public remove(name: string, scope = 'daemon'): boolean {
-    let removed = false;
-    this.mutate((store) => {
+    return this.mutate((store) => {
       const before = store.routines.length;
       store.routines = store.routines.filter(
         (item) => !(item.name === name && (item.scope ?? 'daemon') === scope),
       );
-      removed = store.routines.length !== before;
+      return store.routines.length !== before;
     });
-    return removed;
   }
 
   /** 标记任务执行时间；不存在时无操作。 */
   public markRun(name: string, at: number, scope = 'daemon'): void {
-    if (!this.load().routines.some((item) => item.name === name && (item.scope ?? 'daemon') === scope)) {
-      return;
-    }
     this.mutate((store) => {
-      store.routines = store.routines.map((item) =>
-        item.name === name && (item.scope ?? 'daemon') === scope ? { ...item, lastRun: at } : item,
-      );
+      let updated = false;
+      store.routines = store.routines.map((item) => {
+        if (item.name !== name || (item.scope ?? 'daemon') !== scope) return item;
+        updated = item.lastRun !== at;
+        return updated ? { ...item, lastRun: at } : item;
+      });
+      return updated;
     });
   }
 
@@ -132,7 +149,7 @@ export class RoutineScheduler {
     this.timer = setInterval(() => {
       void this.tick(run, scope).catch((error: unknown) => {
         log.warn('routine.tick.failed', {
-          error: error instanceof Error ? error.message : String(error),
+          error: ErrorMessage.of(error),
         });
       });
     }, tickMs);
@@ -146,7 +163,7 @@ export class RoutineScheduler {
   }
 
   /**
-   * 执行一轮到期任务；先落 lastRun 再执行，单条失败不阻断其余任务。
+   * 执行一轮到期任务；批量落 lastRun 后执行，单条失败不阻断其余任务。
    * @param run 到期回调。
    * @param scope 驱动方归属。
    */
@@ -159,26 +176,27 @@ export class RoutineScheduler {
         due = this.runDue(Date.now(), scope);
       } catch (error) {
         log.warn('routine.tick.store_failed', {
-          error: error instanceof Error ? error.message : String(error),
+          error: ErrorMessage.of(error),
+        });
+        return;
+      }
+      let marked: ReadonlySet<string>;
+      try {
+        marked = await this.markRuns(due, Date.now(), scope);
+      } catch (error) {
+        log.warn('routine.tick.mark_failed', {
+          error: ErrorMessage.of(error),
         });
         return;
       }
       for (const routine of due) {
-        try {
-          this.markRun(routine.name, Date.now(), scope);
-        } catch (error) {
-          log.warn('routine.tick.mark_failed', {
-            name: routine.name,
-            error: error instanceof Error ? error.message : String(error),
-          });
-          continue;
-        }
+        if (!marked.has(routine.name)) continue;
         try {
           await run(routine);
         } catch (error) {
           log.warn('routine.tick.run_failed', {
             name: routine.name,
-            error: error instanceof Error ? error.message : String(error),
+            error: ErrorMessage.of(error),
           });
         }
       }
@@ -209,170 +227,134 @@ export class RoutineScheduler {
     );
   }
 
-  /** 读取存储；损坏文件隔离后 fail-closed。 */
+  /** 读取存储；任何结构或语义损坏均隔离后 fail-closed。 */
   private load(): { routines: Routine[] } {
     if (!existsSync(this.storePath)) return { routines: [] };
     let parsed: unknown;
     try {
       parsed = JSON.parse(readFileSync(this.storePath, 'utf8'));
     } catch (error) {
-      const quarantine = `${this.storePath}.corrupt-${String(Date.now())}`;
-      try {
-        renameSync(this.storePath, quarantine);
-      } catch {
-        // 保留原始文件；错误仍向上抛出。
+      return this.quarantine('Routine store is not valid JSON', error);
+    }
+    if (!RoutineScheduler.STORE_SHAPE(parsed)) {
+      return this.quarantine('Routine store does not match { routines: [] }');
+    }
+    const raw = parsed.routines;
+    const routines: Routine[] = [];
+    const identities = new Set<string>();
+    const names = new Map<string, string>();
+    for (const entry of raw) {
+      if (!RoutineScheduler.isRoutine(entry)) {
+        return this.quarantine('Routine store contains an invalid entry');
       }
-      throw new AttestError(
-        ErrorCode.STORAGE_CORRUPT,
-        `Routine store is corrupt and was isolated at ${quarantine}: ${String(error)}`,
-      );
-    }
-    if (typeof parsed !== 'object' || parsed === null || !Array.isArray((parsed as { routines?: unknown }).routines)) {
-      return { routines: [] };
-    }
-    const raw = (parsed as { routines: unknown[] }).routines;
-    const routines = raw.filter((entry): entry is Routine => RoutineScheduler.isRoutine(entry));
-    if (routines.length !== raw.length) {
-      log.warn('routine.store.invalid_entries', { skipped: raw.length - routines.length });
+      if (!this.isScheduleValid(entry.schedule)) {
+        return this.quarantine(`Routine store contains an invalid schedule: ${entry.name}`);
+      }
+      const scope = entry.scope ?? 'daemon';
+      const identity = `${entry.name}\u0000${scope}`;
+      if (identities.has(identity) || (names.has(entry.name) && names.get(entry.name) !== scope)) {
+        return this.quarantine(`Routine store contains duplicate or cross-scope name: ${entry.name}`);
+      }
+      identities.add(identity);
+      names.set(entry.name, scope);
+      routines.push(entry);
     }
     return { routines };
   }
 
-  /** 在跨进程锁内完成读—改—原子写。 */
-  private mutate(change: (store: { routines: Routine[] }) => void): void {
+  /** 在跨进程锁内完成读—改—按需原子写。 */
+  private mutate(change: (store: { routines: Routine[] }) => boolean): boolean {
     const lock = new FileLock(this.storePath, { waitMs: 2000, leaseMs: 10_000 });
+    let changed = false;
     const completed = lock.withLock((guard) => {
       const store = this.load();
-      change(store);
-      this.save(store, guard);
+      changed = change(store);
+      if (changed) this.save(store, guard);
     });
     if (!completed) {
       throw new AttestError(ErrorCode.CONFLICT, 'Routine store is locked by another writer');
     }
+    return changed;
+  }
+
+  /** 异步批量标记，避免每个到期任务重复全量读写。 */
+  private async markRuns(
+    routines: readonly Routine[],
+    at: number,
+    scope: string,
+  ): Promise<ReadonlySet<string>> {
+    if (routines.length === 0) return new Set<string>();
+    const names = new Set(routines.map((routine) => routine.name));
+    return AsyncFileLock.run(this.storePath, async (guard) => {
+      const store = this.load();
+      const marked = new Set<string>();
+      store.routines = store.routines.map((item) => {
+        if ((item.scope ?? 'daemon') !== scope || !names.has(item.name)) return item;
+        marked.add(item.name);
+        return { ...item, lastRun: at };
+      });
+      if (marked.size > 0) this.save(store, guard);
+      return marked;
+    });
   }
 
   /** 原子落盘。 */
-  private save(store: { routines: Routine[] }, guard?: () => void): void {
-    mkdirSync(dirname(this.storePath), { recursive: true });
-    const temporary = `${this.storePath}.${String(process.pid)}.${randomUUID()}.tmp`;
+  private save(store: { routines: Routine[] }, guard: () => void): void {
+    AtomicFileWriter.writeSync(this.storePath, JSON.stringify(store, null, 2), {
+      durable: true,
+      beforeRenameAttempt: () => guard(),
+    });
+  }
+
+  /** cron/interval 语义复核。 */
+  private isScheduleValid(schedule: RoutineSchedule): boolean {
+    if (schedule.kind === 'interval') {
+      return Number.isFinite(schedule.minutes) && schedule.minutes > 0;
+    }
+    if (this.cron === undefined) return CronExpression.parse(schedule.expr) !== undefined;
     try {
-      writeFileSync(temporary, JSON.stringify(store, null, 2), 'utf8');
-      const fd = openSync(temporary, 'r+');
-      try {
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
-      }
-      guard?.();
-      renameSync(temporary, this.storePath);
-    } catch (error) {
-      try {
-        unlinkSync(temporary);
-      } catch {
-        // 临时文件可能尚未创建。
-      }
-      throw error;
+      return this.cron.validate(schedule.expr).ok;
+    } catch {
+      return false;
     }
   }
 
-  /** 持久化条目的最小形状守卫。 */
+  /** 持久化条目的结构守卫。 */
   private static isRoutine(value: unknown): value is Routine {
-    if (typeof value !== 'object' || value === null) return false;
-    const routine = value as Partial<Routine>;
-    if (typeof routine.name !== 'string' || routine.name === '') return false;
-    if (typeof routine.prompt !== 'string' || typeof routine.modelAdapter !== 'string') return false;
-    if (routine.lastRun !== undefined && !Number.isFinite(routine.lastRun)) return false;
-    if (routine.scope !== undefined && typeof routine.scope !== 'string') return false;
-    const schedule = routine.schedule;
-    if (typeof schedule !== 'object' || schedule === null) return false;
-    if (schedule.kind === 'interval') return Number.isFinite(schedule.minutes) && schedule.minutes > 0;
-    if (schedule.kind === 'cron') return typeof schedule.expr === 'string' && schedule.expr.trim() !== '';
-    return false;
+    if (!RoutineScheduler.ROUTINE_SHAPE(value)) return false;
+    const routine = value as Routine;
+    if (routine.name.trim() === '' || routine.modelAdapter.trim() === '') return false;
+    if (routine.lastRun !== undefined && routine.lastRun < 0) return false;
+    if (routine.schedule.kind === 'interval') {
+      return Number.isFinite(routine.schedule.minutes) && routine.schedule.minutes > 0;
+    }
+    return routine.schedule.expr.trim() !== '';
   }
 
-  /** 展开 cron 单字段。 */
-  public static expandField(field: string, min: number, max: number): Set<number> {
-    const out = new Set<number>();
-    for (const part of field.split(',')) {
-      if (part === '*') {
-        for (let value = min; value <= max; value += 1) out.add(value);
-        continue;
-      }
-      let step = 1;
-      let range = part;
-      const slash = part.indexOf('/');
-      if (slash >= 0) {
-        step = Number.parseInt(part.slice(slash + 1), 10);
-        if (Number.isNaN(step) || step < 1) step = 1;
-        range = part.slice(0, slash);
-      }
-      let low = min;
-      let high = max;
-      const dash = range.indexOf('-');
-      if (dash >= 0) {
-        low = Number.parseInt(range.slice(0, dash), 10);
-        high = Number.parseInt(range.slice(dash + 1), 10);
-      } else if (range !== '*') {
-        low = Number.parseInt(range, 10);
-        high = low;
-      }
-      if (Number.isNaN(low) || Number.isNaN(high)) continue;
-      low = Math.max(min, low);
-      high = Math.min(max, high);
-      for (let value = low; value <= high; value += step) out.add(value);
+  /** 隔离损坏文件并抛出机读错误。 */
+  private quarantine(reason: string, cause?: unknown): never {
+    const quarantine = `${this.storePath}.corrupt-${String(Date.now())}-${randomUUID()}`;
+    let isolated = false;
+    try {
+      renameSync(this.storePath, quarantine);
+      isolated = true;
+    } catch {
+      // 保留原始文件；错误仍向上抛出。
     }
-    return out;
+    const suffix = cause === undefined ? '' : `: ${String(cause)}`;
+    throw new AttestError(
+      ErrorCode.STORAGE_CORRUPT,
+      `${reason}${isolated ? ` and isolated at ${quarantine}` : ' (isolation failed)'}${suffix}`,
+    );
+  }
+
+  /** 展开 cron 单字段；非法字段返回空集合。 */
+  public static expandField(field: string, min: number, max: number): Set<number> {
+    return CronExpression.expandField(field, min, max) ?? new Set<number>();
   }
 
   /** 判断 cron 是否命中指定时区的某一分钟。 */
   public static matchesCron(expr: string, date: Date, timezone = 'UTC'): boolean {
-    const fields = expr.trim().split(/\s+/u);
-    if (fields.length !== 5) return false;
-    const parts = RoutineScheduler.zonedParts(date, timezone);
-    if (parts === undefined) return false;
-    const minute = RoutineScheduler.expandField(fields[0]!, 0, 59);
-    const hour = RoutineScheduler.expandField(fields[1]!, 0, 23);
-    const dayOfMonth = RoutineScheduler.expandField(fields[2]!, 1, 31);
-    const month = RoutineScheduler.expandField(fields[3]!, 1, 12);
-    const dayOfWeek = RoutineScheduler.expandField(fields[4]!, 0, 6);
-    if (!minute.has(parts.minute) || !hour.has(parts.hour) || !month.has(parts.month)) return false;
-    const domWild = fields[2]?.trim() === '*';
-    const dowWild = fields[4]?.trim() === '*';
-    const domHit = dayOfMonth.has(parts.day);
-    const dowHit = dayOfWeek.has(parts.weekday);
-    if (domWild && dowWild) return true;
-    if (domWild) return dowHit;
-    if (dowWild) return domHit;
-    return domHit || dowHit;
-  }
-
-  /** 取指定时区的日历字段。 */
-  private static zonedParts(
-    date: Date,
-    timezone: string,
-  ): { readonly minute: number; readonly hour: number; readonly day: number; readonly month: number; readonly weekday: number } | undefined {
-    try {
-      const formatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: timezone,
-        hour12: false,
-        minute: '2-digit',
-        hour: '2-digit',
-        day: '2-digit',
-        month: '2-digit',
-        weekday: 'short',
-      });
-      const values = new Map(formatter.formatToParts(date).map((part) => [part.type, part.value]));
-      const minute = Number(values.get('minute'));
-      const hour = Number(values.get('hour'));
-      const day = Number(values.get('day'));
-      const month = Number(values.get('month'));
-      const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(values.get('weekday')!);
-      if (![minute, hour, day, month].every(Number.isFinite)) {
-        return undefined;
-      }
-      return { minute, hour, day, month, weekday };
-    } catch {
-      return undefined;
-    }
+    return CronExpression.parse(expr)?.matches(date, timezone) ?? false;
   }
 }

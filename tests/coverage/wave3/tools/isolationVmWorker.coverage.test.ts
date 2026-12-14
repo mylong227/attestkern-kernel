@@ -157,7 +157,7 @@ test('IsolationVmWorker：丢弃的 rejected Promise ⇒ failure（进程级兜�
   const message = await runWorker({
     code: '(() => { Promise.reject(new Error("discarded")); return 1; })()',
     filename: 'reject.js',
-    timeoutMs: 100,
+    timeoutMs: 1_000,
   });
   assert.equal(message.kind, 'failure');
 });

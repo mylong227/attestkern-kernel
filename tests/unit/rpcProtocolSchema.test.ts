@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import ts from 'typescript';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import type { RpcProtocol } from '../../src/contracts/ports/protocol/rpcProtocol.ts';
 import { RpcClientGenerator } from '../../src/kernel/protocol/rpcClientGenerator.ts';
@@ -221,6 +222,9 @@ test('RPC schema：覆盖所有字段类型、格式和对象扩展策略', () =
     [{ ...valid, nested: { ...valid.nested, path: 'C:/outside' } }, 'params.nested.path', '必须是工作区相对路径'],
     [{ ...valid, nested: { ...valid.nested, path: '/outside' } }, 'params.nested.path', '必须是工作区相对路径'],
     [{ ...valid, nested: { ...valid.nested, when: 'bad' } }, 'params.nested.when', '必须是 ISO 时间'],
+    [{ ...valid, nested: { ...valid.nested, when: '12/14/2026' } }, 'params.nested.when', '必须是 ISO 时间'],
+    [{ ...valid, nested: { ...valid.nested, when: '2026-02-30T00:00:00Z' } }, 'params.nested.when', '必须是 ISO 时间'],
+    [{ ...valid, nested: { ...valid.nested, when: '2026-12-14T08:00:00+24:00' } }, 'params.nested.when', '必须是 ISO 时间'],
     [{ ...valid, nested: { ...valid.nested, digest: 'x' } }, 'params.nested.digest', '必须是 SHA-256'],
     [{ ...valid, nested: { ...valid.nested, url: 'ftp://x' } }, 'params.nested.url', '必须是 http(s) URL'],
     [{ ...valid, ids: [1] }, 'params.ids[0]', '必须是 string'],
@@ -240,8 +244,94 @@ test('RPC schema：覆盖所有字段类型、格式和对象扩展策略', () =
   });
   assert.equal(schema.method('missing'), undefined);
   assert.deepEqual(schema.names(), ['all.fields']);
+  const noFraction = new RpcProtocolSchema({
+    version: 1,
+    methods: [{
+      name: 'time',
+      owner: 'test',
+      params: {
+        when: { type: 'string', format: 'iso-time' },
+        other: { type: 'string', format: 'unsupported' as 'url' },
+      },
+      result: {},
+    }],
+  });
+  assert.equal(noFraction.validate('time', { when: '2026-12-14T08:00:00+08:00' }), null);
+  assert.deepEqual(noFraction.validate('time', { when: '2026-12-14T08:00:00Z', other: 'x' }), {
+    path: 'params.other',
+    message: '未知字符串格式：unsupported',
+  });
   const generated = new RpcClientGenerator(schema).generateTs();
   assert.match(generated, /"count": number/u);
   assert.match(generated, /"enabled": boolean/u);
-  assert.match(generated, /"looseList"\?: readonly unknown\[\]/u);
+  assert.match(generated, /"looseList"\?: readonly \(unknown\)\[\]/u);
+});
+
+test('RPC schema：数组枚举生成合法 TypeScript 并通过编译', () => {
+  const schema = new RpcProtocolSchema({
+    version: 1,
+    methods: [{
+      name: 'enum.array',
+      owner: 'test',
+      params: {
+        values: {
+          type: 'array',
+          items: { type: 'string', enum: ['a', 'b'] },
+        },
+      },
+      result: {},
+    }],
+  });
+  const generated = new RpcClientGenerator(schema).generateTs();
+  assert.match(generated, /readonly \("a" \| "b"\)\[\]/u);
+  const fileName = 'generated.ts';
+  const options = { noEmit: true, strict: true, target: ts.ScriptTarget.ES2022 };
+  const host = ts.createCompilerHost(options);
+  const originalGetSourceFile = host.getSourceFile.bind(host);
+  host.getSourceFile = (name, languageVersion, onError, shouldCreateNewSourceFile) =>
+    name === fileName
+      ? ts.createSourceFile(name, generated, languageVersion, true)
+      : originalGetSourceFile(name, languageVersion, onError, shouldCreateNewSourceFile);
+  host.fileExists = (name) => name === fileName || ts.sys.fileExists(name);
+  host.readFile = (name) => name === fileName ? generated : ts.sys.readFile(name);
+  const program = ts.createProgram([fileName], options, host);
+  const diagnostics = ts.getPreEmitDiagnostics(program).filter((diagnostic) =>
+    diagnostic.file?.fileName === fileName);
+  assert.deepEqual(
+    diagnostics.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')),
+    [],
+  );
+});
+
+test('RPC schema：非法运行期字段类型返回问题码而非裸 TypeError', () => {
+  const schema = new RpcProtocolSchema({
+    version: 1,
+    methods: [{
+      name: 'broken',
+      owner: 'test',
+      params: { value: { type: 'strng' as 'string' } },
+      result: {},
+    }],
+  });
+  assert.deepEqual(schema.validate('broken', { value: 1 }), {
+    path: 'params.value',
+    message: '未知字段类型：strng',
+  });
+  assert.throws(
+    () => schema.assertValid('broken', { value: 1 }),
+    (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+  );
+});
+
+test('RPC 生成器：未知运行期字段类型降级为 unknown', () => {
+  const schema = new RpcProtocolSchema({
+    version: 1,
+    methods: [{
+      name: 'unknown.field',
+      owner: 'test',
+      params: { value: { type: 'unknown' as 'string' } },
+      result: {},
+    }],
+  });
+  assert.match(new RpcClientGenerator(schema).generateTs(), /"value"\?: unknown/u);
 });

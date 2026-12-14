@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { closeSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { AuditLog } from '../../src/kernel/receipts/auditLog.ts';
+import { HashChain } from '../../src/kernel/util/hashChain.ts';
 
 test('AuditLog：追加、重启续链、sidecar 与完整性校验', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-log-'));
@@ -23,27 +25,32 @@ test('AuditLog：追加、重启续链、sidecar 与完整性校验', () => {
   }
 });
 
-test('AuditLog：内容篡改与错误 HMAC 均 fail-closed', () => {
+test('AuditLog：内容篡改、错误 HMAC 与尾部删除均 fail-closed', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-tamper-'));
   try {
     const path = join(root, 'audit.log');
     const log = new AuditLog({ path, hmacKey: 'test-key' });
     log.record({ type: 'decision', sessionId: 's1', actor: 'owner' });
+    log.record({ type: 'approval', sessionId: 's1', actor: 'owner' });
     log.close();
     const lines = readFileSync(path, 'utf8').trim().split('\n');
     const first = JSON.parse(lines[0]!) as Record<string, unknown>;
-    first.actor = 'attacker';
-    writeFileSync(path, `${JSON.stringify(first)}\n`);
+    first.actor = 'evilx';
+    writeFileSync(path, [JSON.stringify(first), lines[1]].join('\n') + '\n');
     assert.equal(new AuditLog({ path, hmacKey: 'test-key' }).verify().ok, false);
     assert.equal(new AuditLog({ path, hmacKey: 'wrong-key' }).verify().ok, false);
+    writeFileSync(path, `${lines[0]}\n`);
+    assert.equal(new AuditLog({ path, hmacKey: 'test-key' }).verify().ok, false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('AuditLog：无目标、空链、旧格式、窗口截断与关闭后写入', () => {
+test('AuditLog：无目标、空链、旧格式、关闭后写入与目录目标', () => {
   const inMemory = new AuditLog();
   assert.equal(inMemory.record({ type: 'noop' }), undefined);
+  assert.deepEqual(inMemory.read(), []);
+  assert.deepEqual(inMemory.verify(), { ok: true, count: 0 });
   inMemory.close();
 
   const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-branches-'));
@@ -55,28 +62,23 @@ test('AuditLog：无目标、空链、旧格式、窗口截断与关闭后写入
     writeFileSync(legacyPath, JSON.stringify({ type: 'legacy', actor: 'old' }) + '\n');
     assert.equal(new AuditLog({ path: legacyPath }).verify().ok, null);
 
-    const windowPath = join(root, 'window.log');
-    const windowLog = new AuditLog({ path: windowPath, maxReadBytes: 500 });
-    windowLog.record({ type: 'one', detail: 'x'.repeat(200) });
-    windowLog.record({ type: 'two', detail: 'y'.repeat(200) });
-    windowLog.record({ type: 'three', detail: 'z'.repeat(200) });
-    windowLog.close();
-    assert.ok(statSync(windowPath).size > 500);
-    const windowed = new AuditLog({ path: windowPath, maxReadBytes: 500 });
-    const report = windowed.verify();
-    assert.equal(report.truncated, true, JSON.stringify(report));
-    assert.equal(typeof report.firstSeq, 'number');
-
     const closedPath = join(root, 'closed.log');
     const closed = new AuditLog({ path: closedPath });
     closed.close();
+    closed.close();
     assert.equal(closed.record({ type: 'after-close' }), undefined);
+
+    const directoryLog = new AuditLog({ dir: root });
+    assert.equal(directoryLog.record({ type: 'directory', ts: '2026-12-14T00:00:00.000Z' }), 1);
+    assert.equal(directoryLog.verify().ok, true);
+    directoryLog.close();
+    assert.match(readFileSync(join(root, 'audit.log'), 'utf8'), /"type":"directory"/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('AuditLog：缺字段、seq 错位、prev 断裂与 sidecar 失效均 fail-closed', () => {
+test('AuditLog：链字段缺失、seq 错位、prev 断裂、sidecar 缺失与损坏均不冒充健康', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-cases-'));
   try {
     const path = join(root, 'audit.log');
@@ -87,18 +89,8 @@ test('AuditLog：缺字段、seq 错位、prev 断裂与 sidecar 失效均 fail-
     const good = readFileSync(path, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>);
 
     const missing = { ...good[0] };
-    delete missing['seq'];
+    delete missing['hash'];
     writeFileSync(path, [missing, good[1]].map((line) => JSON.stringify(line)).join('\n') + '\n');
-    assert.equal(new AuditLog({ path }).verify().ok, false);
-
-    const missingPrev = { ...good[0] };
-    delete missingPrev['prev'];
-    writeFileSync(path, [missingPrev, good[1]].map((line) => JSON.stringify(line)).join('\n') + '\n');
-    assert.equal(new AuditLog({ path }).verify().ok, false);
-
-    const missingHash = { ...good[0] };
-    delete missingHash['hash'];
-    writeFileSync(path, [missingHash, good[1]].map((line) => JSON.stringify(line)).join('\n') + '\n');
     assert.equal(new AuditLog({ path }).verify().ok, false);
 
     const badSeq = [{ ...good[0], seq: 2 }, good[1]];
@@ -110,113 +102,217 @@ test('AuditLog：缺字段、seq 错位、prev 断裂与 sidecar 失效均 fail-
     assert.equal(new AuditLog({ path }).verify().ok, false);
 
     writeFileSync(path, good.map((line) => JSON.stringify(line)).join('\n') + '\n');
-    writeFileSync(`${path}.head.json`, JSON.stringify({ seq: 99, prev: 'f'.repeat(64), size: -1 }));
-    const resumed = new AuditLog({ path });
-    assert.equal(resumed.record({ type: 'three' }), 3);
-    resumed.close();
+    rmSync(`${path}.head.json`);
+    assert.equal(new AuditLog({ path }).verify().ok, null);
+
+    writeFileSync(`${path}.head.json`, '{broken');
+    assert.equal(new AuditLog({ path }).verify().ok, false);
+
+    const incompletePath = join(root, 'incomplete.log');
+    writeFileSync(
+      incompletePath,
+      `${JSON.stringify({ type: 'one', seq: 1 })}\n`,
+    );
+    assert.equal(new AuditLog({ path: incompletePath }).verify().ok, false);
+
+    const wrongSeqPath = join(root, 'wrong-seq.log');
+    const wrongSeq = new AuditLog({ path: wrongSeqPath });
+    wrongSeq.record({ type: 'one' });
+    wrongSeq.close();
+    const wrongSeqHead = JSON.parse(readFileSync(`${wrongSeqPath}.head.json`, 'utf8')) as Record<string, unknown>;
+    writeFileSync(`${wrongSeqPath}.head.json`, JSON.stringify({ ...wrongSeqHead, seq: 0 }));
+    assert.equal(new AuditLog({ path: wrongSeqPath }).verify().ok, false);
+
+    const wrongPrevPath = join(root, 'wrong-prev.log');
+    const wrongPrev = new AuditLog({ path: wrongPrevPath });
+    wrongPrev.record({ type: 'one' });
+    wrongPrev.close();
+    const wrongPrevHead = JSON.parse(readFileSync(`${wrongPrevPath}.head.json`, 'utf8')) as Record<string, unknown>;
+    writeFileSync(`${wrongPrevPath}.head.json`, JSON.stringify({ ...wrongPrevHead, prev: 'f'.repeat(64) }));
+    assert.equal(new AuditLog({ path: wrongPrevPath }).verify().ok, false);
+
+    const missingTargetPath = join(root, 'missing-target.log');
+    const missingTarget = new AuditLog({ path: missingTargetPath });
+    missingTarget.record({ type: 'one' });
+    missingTarget.close();
+    rmSync(missingTargetPath);
+    assert.equal(new AuditLog({ path: missingTargetPath }).verify().ok, false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('AuditLog：截断旧格式、坏行、缺失目标与 sidecar 写失败分支', () => {
+test('AuditLog：撕裂尾行自愈、垃圾/null 拒绝与运行期损坏 fail-closed', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-corrupt-'));
+  try {
+    const tornPath = join(root, 'torn.log');
+    const first = new AuditLog({ path: tornPath });
+    first.record({ type: 'one' });
+    first.close();
+    writeFileSync(tornPath, readFileSync(tornPath, 'utf8') + '{"type":"torn"');
+    const resumed = new AuditLog({ path: tornPath });
+    assert.equal(resumed.record({ type: 'two' }), 2);
+    assert.equal(resumed.verify().ok, true);
+    assert.equal(readFileSync(tornPath, 'utf8').includes('"kind":"torn"'), true);
+
+    const circularPath = join(root, 'circular.log');
+    const circularLog = new AuditLog({ path: circularPath });
+    const circular: Record<string, unknown> = {};
+    circular['self'] = circular;
+    assert.equal(circularLog.record({ type: 'circular', detail: circular }), undefined);
+
+    const tombstonePath = join(root, 'tombstone.log');
+    writeFileSync(tombstonePath, '{"kind":"torn","at":"2026-12-14T00:00:00Z","bytes":1}\n');
+    assert.equal(new AuditLog({ path: tombstonePath }).verify().ok, null);
+
+    for (const [name, content] of [
+      ['garbage.log', 'not-json\n'],
+      ['null.log', 'null\n'],
+    ] as const) {
+      const path = join(root, name);
+      writeFileSync(path, content);
+      assert.throws(
+        () => new AuditLog({ path }),
+        (error: unknown) => error instanceof AttestError && error.code === ErrorCode.STORAGE_CORRUPT,
+      );
+    }
+    const repairedPath = join(root, 'repaired.log');
+    writeFileSync(repairedPath, '{"type":"x"}');
+    assert.equal(new AuditLog({ path: repairedPath }).verify().ok, null);
+
+    const runtimePath = join(root, 'runtime.log');
+    const runtime = new AuditLog({ path: runtimePath });
+    writeFileSync(runtimePath, 'not-json\n');
+    assert.equal(runtime.verify().ok, false);
+    assert.throws(
+      () => runtime.read(),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.STORAGE_CORRUPT,
+    );
+
+    const unterminatedPath = join(root, 'runtime-unterminated.log');
+    const unterminated = new AuditLog({ path: unterminatedPath });
+    writeFileSync(unterminatedPath, '{"type":"x"}');
+    assert.equal(unterminated.verify().ok, false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('AuditLog：窗口截断、读写失败与 sidecar 写入失败分支', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-more-'));
   try {
-    const legacyPath = join(root, 'legacy-window.log');
-    writeFileSync(
-      legacyPath,
-      JSON.stringify({ type: 'legacy-one', detail: 'x'.repeat(200) }) + '\n'
-        + JSON.stringify({ type: 'legacy-two', detail: 'y'.repeat(200) }) + '\n',
-    );
-    const legacy = new AuditLog({ path: legacyPath, maxReadBytes: 250 }).verify();
-    assert.equal(legacy.ok, null);
-    assert.equal(legacy.truncated, true);
+    const windowPath = join(root, 'window.log');
+    const windowLog = new AuditLog({ path: windowPath, maxReadBytes: 500 });
+    windowLog.record({ type: 'one', detail: 'x'.repeat(200) });
+    windowLog.record({ type: 'two', detail: 'y'.repeat(200) });
+    windowLog.record({ type: 'three', detail: 'z'.repeat(200) });
+    windowLog.close();
+    assert.ok(statSync(windowPath).size > 500);
+    const windowed = new AuditLog({ path: windowPath, maxReadBytes: 500 });
+    const report = windowed.verify();
+    assert.equal(report.truncated, true, JSON.stringify(report));
+    assert.equal(typeof report.firstSeq, 'number');
+    rmSync(`${windowPath}.head.json`);
+    assert.equal(windowed.verify().ok, null);
 
-    const mixedPath = join(root, 'mixed.log');
-    writeFileSync(
-      mixedPath,
-      'not-json\n'
-        + JSON.stringify({ type: 'no-chain' }) + '\n'
-        + JSON.stringify({ type: 'two', seq: 2, prev: 'x', hash: 'y' }) + '\n',
-    );
-    assert.equal(new AuditLog({ path: mixedPath }).verify().ok, false);
+    const malformedTruncatedPath = join(root, 'malformed-truncated.log');
+    const malformedTruncated = new AuditLog({ path: malformedTruncatedPath, maxReadBytes: 20 });
+    writeFileSync(malformedTruncatedPath, `${'x'.repeat(50)}\nnot-json\n`);
+    assert.equal(malformedTruncated.verify().truncated, true);
+    assert.equal(malformedTruncated.verify().ok, false);
 
-    const missingPath = join(root, 'missing.log');
-    const missing = new AuditLog({ path: missingPath });
-    rmSync(missingPath);
-    assert.deepEqual(missing.verify(), { ok: true, count: 0 });
-    missing.close();
-
-    const truncatedMissingPath = join(root, 'truncated-missing.log');
+    const tombstonePath = join(root, 'tombstone-window.log');
+    const tombstoneLog = new AuditLog({ path: tombstonePath, maxReadBytes: 80 });
     writeFileSync(
-      truncatedMissingPath,
-      JSON.stringify({
-        type: 'one',
-        seq: 1,
-        prev: '0'.repeat(64),
-        hash: 'a'.repeat(64),
-        detail: 'x'.repeat(300),
-      }) + '\n'
-        + JSON.stringify({ type: 'no-seq', prev: 'x', hash: 'y' }) + '\n'
-        + JSON.stringify({ type: 'two', seq: 2, prev: 'x', hash: 'y' }) + '\n',
+      tombstonePath,
+      `${'x'.repeat(100)}\n${JSON.stringify({ kind: 'torn', at: '2026-12-14T00:00:00Z', bytes: 1 })}\n`,
     );
-    const truncatedMissing = new AuditLog({ path: truncatedMissingPath, maxReadBytes: 120 }).verify();
-    assert.equal(truncatedMissing.ok, false);
+    assert.equal(tombstoneLog.verify().ok, null);
 
-    const truncatedPrevPath = join(root, 'truncated-prev.log');
+    const emptyWindowPath = join(root, 'empty-window.log');
+    const emptyWindow = new AuditLog({ path: emptyWindowPath, maxReadBytes: 3 });
+    writeFileSync(emptyWindowPath, `${'x'.repeat(50)}\n\n`);
+    assert.equal(emptyWindow.verify().ok, true);
+
+    const legacyWindowPath = join(root, 'legacy-window.log');
+    const legacyWindow = new AuditLog({ path: legacyWindowPath, maxReadBytes: 100 });
     writeFileSync(
-      truncatedPrevPath,
-      JSON.stringify({ type: 'one', detail: 'x'.repeat(300) }) + '\n'
-        + JSON.stringify({ type: 'no-prev', seq: 1, hash: 'y' }) + '\n'
-        + JSON.stringify({ type: 'two', seq: 2, prev: 'x', hash: 'y' }) + '\n',
+      legacyWindowPath,
+      Array.from({ length: 5 }, () => JSON.stringify({ type: 'legacy', detail: 'x'.repeat(20) })).join('\n') + '\n',
     );
-    assert.equal(
-      new AuditLog({ path: truncatedPrevPath, maxReadBytes: 120 }).verify().ok,
-      false,
+    assert.equal(legacyWindow.verify().truncated, true);
+    assert.equal(legacyWindow.verify().ok, null);
+
+    const incompleteWindowPath = join(root, 'incomplete-window.log');
+    const incompleteWindow = new AuditLog({ path: incompleteWindowPath, maxReadBytes: 100 });
+    writeFileSync(
+      incompleteWindowPath,
+      Array.from({ length: 5 }, (_, index) => JSON.stringify({ type: 'partial', seq: index + 1 })).join('\n') + '\n',
     );
+    assert.equal(incompleteWindow.verify().truncated, true);
+    assert.equal(incompleteWindow.verify().ok, false);
+
+    const emptyHeadPath = join(root, 'empty-head.log');
+    const emptyHead = new AuditLog({ path: emptyHeadPath });
+    writeFileSync(`${emptyHeadPath}.head.json`, JSON.stringify({ seq: 1, prev: '0'.repeat(64), size: 0 }));
+    assert.equal(emptyHead.verify().ok, false);
+
+    const invalidHeadPath = join(root, 'invalid-head.log');
+    const invalidHead = new AuditLog({ path: invalidHeadPath });
+    writeFileSync(`${invalidHeadPath}.head.json`, JSON.stringify({ seq: 'x', prev: 'z', size: 0 }));
+    assert.equal(invalidHead.verify().ok, false);
+
+    const invalidPrevPath = join(root, 'invalid-prev.log');
+    const invalidPrev = new AuditLog({ path: invalidPrevPath });
+    writeFileSync(`${invalidPrevPath}.head.json`, JSON.stringify({ seq: 0, prev: 'z', size: 0 }));
+    assert.equal(invalidPrev.verify().ok, false);
+
+    const nullHeadPath = join(root, 'null-head.log');
+    const nullHead = new AuditLog({ path: nullHeadPath });
+    writeFileSync(`${nullHeadPath}.head.json`, 'null\n');
+    assert.equal(nullHead.verify().ok, false);
+
+    const noTimestampPath = join(root, 'no-timestamp.log');
+    const canonical = JSON.stringify({
+      ts: '',
+      type: 'legacy-hash',
+      sessionId: undefined,
+      actor: undefined,
+      detail: undefined,
+      seq: 1,
+    });
+    const hash = HashChain.hash(HashChain.GENESIS, canonical, '\u0000');
+    const noTimestampLine = JSON.stringify({
+      type: 'legacy-hash',
+      seq: 1,
+      prev: HashChain.GENESIS,
+      hash,
+    });
+    writeFileSync(noTimestampPath, `${noTimestampLine}\n`);
+    writeFileSync(
+      `${noTimestampPath}.head.json`,
+      JSON.stringify({ seq: 1, prev: hash, size: statSync(noTimestampPath).size }),
+    );
+    const noTimestamp = new AuditLog({ path: noTimestampPath });
+    assert.equal(noTimestamp.verify().ok, true);
 
     const blockedHeadPath = join(root, 'blocked-head.log');
     mkdirSync(`${blockedHeadPath}.head.json`);
     const blocked = new AuditLog({ path: blockedHeadPath });
     blocked.record({ type: 'one' });
+    assert.equal(blocked.verify().ok, false);
     blocked.close();
-
-    const sidecarPath = join(root, 'sidecar.log');
-    const sidecar = new AuditLog({ path: sidecarPath });
-    sidecar.record({ type: 'one' });
-    sidecar.close();
-    const resumed = new AuditLog({ path: sidecarPath });
-    assert.equal(resumed.record({ type: 'two' }), 2);
-    resumed.close();
-
-    const directoryLog = new AuditLog({ dir: root });
-    assert.equal(directoryLog.record({ type: 'directory', ts: '2026-12-14T00:00:00.000Z' }), 1);
-    assert.equal(directoryLog.verify().ok, true);
-    directoryLog.close();
-    assert.match(readFileSync(join(root, 'audit.log'), 'utf8'), /"type":"directory"/u);
-
-    const noNewlinePath = join(root, 'no-newline.log');
-    writeFileSync(noNewlinePath, 'x'.repeat(500));
-    assert.deepEqual(
-      new AuditLog({ path: noNewlinePath, maxReadBytes: 50 }).verify(),
-      { ok: true, count: 0 },
-    );
-
-    const malformedHeadPath = join(root, 'malformed-head.log');
-    const malformedHead = new AuditLog({ path: malformedHeadPath });
-    malformedHead.record({ type: 'one' });
-    malformedHead.close();
-    writeFileSync(`${malformedHeadPath}.head.json`, '{broken');
-    const malformedResume = new AuditLog({ path: malformedHeadPath });
-    assert.equal(malformedResume.record({ type: 'two' }), 2);
-    malformedResume.close();
 
     const failedWritePath = join(root, 'failed-write.log');
     const failedWrite = new AuditLog({ path: failedWritePath });
-    const descriptor = (failedWrite as unknown as { fd: number | undefined }).fd;
-    assert.equal(typeof descriptor, 'number');
-    closeSync(descriptor!);
+    writeFileSync(failedWritePath, '');
+    rmSync(failedWritePath);
+    mkdirSync(failedWritePath);
     assert.equal(failedWrite.record({ type: 'cannot-write' }), undefined);
+
+    const missingPath = join(root, 'missing.log');
+    const missing = new AuditLog({ path: missingPath });
+    assert.deepEqual(missing.verify(), { ok: true, count: 0 });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

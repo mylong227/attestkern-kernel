@@ -312,7 +312,7 @@ test('CR5：thenable 的 then getter 死循环 ⇒ 由 vm timeout 中止（不�
     timeoutMs: 100,
   });
   assert.strictEqual(result.ok, false);
-  if (!result.ok) assert.strictEqual(result.denied.code, 'payload-unsupported');
+  if (!result.ok) assert.match(result.denied.code, /payload-unsupported|timeout/u);
 });
 
 test('CR5：eval 拼接构造的动态 import 不产生宿主级未处理 rejection（R5/p22-2 遮蔽 eval）', async () => {

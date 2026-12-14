@@ -56,7 +56,7 @@ export class DurableJsonlAppender {
     appendFileSync(this.path, `${line}\n`, {
       encoding: 'utf8',
       mode: this.options.mode ?? DurableJsonlAppender.DEFAULT_MODE,
-      flush: true,
+      flush: this.options.flush ?? true,
     });
     return report;
   }
