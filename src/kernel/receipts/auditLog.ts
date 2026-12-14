@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, openSync, readFileSync, statSync, truncateSync } from 'node:fs';
 import { join } from 'node:path';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { AuditChainReport } from '../../contracts/ports/server/auditChainReport.ts';
@@ -6,6 +6,7 @@ import type { AuditEvent } from '../../contracts/ports/server/auditEvent.ts';
 import type { AuditLogOptions } from '../../contracts/ports/server/auditLogOptions.ts';
 import { AuditChainFieldGuard } from '../observability/auditChainFieldGuard.ts';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
+import { FileLock } from '../util/concurrency/fileLock.ts';
 import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { HashChainSequenceVerifier } from '../util/hashChainSequenceVerifier.ts';
@@ -13,11 +14,13 @@ import { HashChain } from '../util/hashChain.ts';
 import { JsonlTailScanner } from '../util/jsonlTailScanner.ts';
 import { log } from '../util/logger.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
+import type { AuditWindow } from './auditLog/auditWindow.ts';
 
-/** JSONL 文件审计链：崩溃自愈追加、sidecar 尾锚、分块读取与 fail-closed 复核。 */
+/** JSONL 文件审计链：锁内续链、sidecar 尾锚与 fail-closed 有界复核。 */
 export class AuditLog {
   private static readonly SEP = '\u0000';
-  private static readonly DEFAULT_MAX_READ_BYTES = 64 * 1024 * 1024;
+  private static readonly DEFAULT_MAX_READ_BYTES = 8 * 1024 * 1024;
+  private static readonly HASH = /^[a-f0-9]{64}$/u;
   private static readonly EVENT_SHAPE = Shape.objectOf({
     type: Shape.isString,
     ts: Shape.optional(Shape.isString),
@@ -33,6 +36,7 @@ export class AuditLog {
   private readonly durable: boolean;
   private readonly maxReadBytes: number;
   private readonly appender: DurableJsonlAppender | undefined;
+  private readonly lock: FileLock | undefined;
   private seq = 0;
   private prev = HashChain.GENESIS;
   private closed = false;
@@ -48,66 +52,90 @@ export class AuditLog {
     this.appender = this.target === undefined
       ? undefined
       : new DurableJsonlAppender(this.target, { flush: this.durable });
+    this.lock = this.target === undefined
+      ? undefined
+      : new FileLock(this.target, { waitMs: 2_000, leaseMs: 10_000 });
     if (this.appender !== undefined) {
       this.appender.repairSync();
-      this.resumeChain();
+      this.restoreState();
     }
   }
 
   /**
    * 追加一条审计事件。
    * @param entry 待入链事件。
-   * @returns 链序号；未配置目标或写失败时为 undefined。
+   * @returns 链序号；未配置目标、锁冲突或任何写入失败时为 undefined。
    */
   public record(entry: AuditEvent): number | undefined {
     if (this.target === undefined) return undefined;
-    if (this.closed || this.appender === undefined) {
+    if (this.closed || this.appender === undefined || this.lock === undefined) {
       log.warn('audit.record.closed', { target: this.target });
       return undefined;
     }
-    const ts = entry.ts ?? new Date().toISOString();
-    const seq = this.seq + 1;
-    const prev = this.prev;
-    let hash: string;
-    let line: string;
+    const target = this.target;
+    let sequence: number | undefined;
     try {
-      hash = HashChain.hash(prev, AuditLog.canonicalOf(ts, entry, seq), AuditLog.SEP, this.hmacKey);
-      line = JSON.stringify({
-        ts,
-        type: entry.type,
-        sessionId: entry.sessionId,
-        actor: entry.actor,
-        detail: entry.detail,
-        seq,
-        prev,
-        hash,
+      const completed = this.lock.withLock((guard) => {
+        guard();
+        this.appender?.repairSync();
+        this.syncState();
+        const ts = entry.ts ?? new Date().toISOString();
+        const previousSeq = this.seq;
+        const previousPrev = this.prev;
+        const beforeSize = existsSync(target) ? statSync(target).size : 0;
+        const seq = this.seq + 1;
+        const prev = this.prev;
+        const hash = HashChain.hash(prev, AuditLog.canonicalOf(ts, entry, seq), AuditLog.SEP, this.hmacKey);
+        const line = JSON.stringify({
+          ts,
+          type: entry.type,
+          sessionId: entry.sessionId,
+          actor: entry.actor,
+          detail: entry.detail,
+          seq,
+          prev,
+          hash,
+        });
+        guard();
+        this.appender?.appendSync(line);
+        this.seq = seq;
+        this.prev = hash;
+        try {
+          this.writeHead(guard);
+        } catch (error) {
+          this.seq = previousSeq;
+          this.prev = previousPrev;
+          this.rollbackAppend(target, beforeSize);
+          throw error;
+        }
+        sequence = seq;
       });
+      if (!completed) {
+        throw new AttestError(ErrorCode.CONFLICT, '审计日志正被另一个写者占用');
+      }
     } catch (error) {
-      log.warn('audit.record.serialize_failed', {
-        target: this.target,
-        error: ErrorMessage.of(error),
-      });
+      log.warn('audit.record.failed', { target: this.target, error: ErrorMessage.of(error) });
       return undefined;
     }
-    try {
-      this.appender.appendSync(line);
-    } catch (error) {
-      log.warn('audit.record.failed', {
-        target: this.target,
-        error: ErrorMessage.of(error),
-      });
-      return undefined;
-    }
-    this.seq = seq;
-    this.prev = hash;
-    this.writeHead();
-    return seq;
+    return sequence;
   }
 
   /** 关闭写入并刷新 sidecar 链头。 */
   public close(): void {
     if (this.closed) return;
-    this.writeHead();
+    if (this.target === undefined) {
+      this.closed = true;
+      return;
+    }
+    if (!existsSync(this.target)) {
+      this.closed = true;
+      return;
+    }
+    try {
+      this.writeHead();
+    } catch (error) {
+      log.warn('audit.head.close_failed', { target: this.target, error: ErrorMessage.of(error) });
+    }
     this.closed = true;
   }
 
@@ -124,7 +152,7 @@ export class AuditLog {
   }
 
   /**
-   * 校验当前窗口、链字段与 sidecar 尾锚。
+   * 校验当前可读取窗口、链字段与 sidecar 尾锚。
    * @returns 完整、不可校验或断裂报告。
    */
   public verify(): AuditChainReport {
@@ -141,19 +169,15 @@ export class AuditLog {
     const head = this.inspectHead(window.events);
     if (head.ok === false) return { ...head, count: window.events.length };
     if (window.events.length === 0) {
-      if (window.tombstones > 0) {
+      if (window.truncated || window.tombstones > 0) {
         return {
           ok: null,
           count: 0,
-          reason: '审计日志仅剩撕裂标记，原始记录已不可校验',
+          reason: '有界窗口未包含完整链段，无法验证完整审计历史',
           ...(window.truncated ? { truncated: true as const } : {}),
         };
       }
-      return {
-        ok: true,
-        count: 0,
-        ...(window.truncated ? { truncated: true as const } : {}),
-      };
+      return { ok: true, count: 0 };
     }
     const inspected = AuditChainFieldGuard.inspect(window.events);
     if (inspected.verdict.legacy) {
@@ -191,57 +215,50 @@ export class AuditLog {
         ...(window.truncated ? { truncated: true as const } : {}),
       };
     }
-    if (head.ok === null) {
+    const missingHeadReason = head.ok === null ? head.reason : undefined;
+    if (window.truncated || missingHeadReason !== undefined) {
       return {
         ok: null,
         count: window.events.length,
-        reason: head.reason,
-        ...(window.truncated ? { truncated: true as const } : {}),
+        reason: window.truncated
+          ? '仅验证了有界尾部窗口，窗口外前缀不可校验'
+          : missingHeadReason,
+        ...(window.truncated
+          ? { truncated: true as const, firstSeq: first.seq }
+          : {}),
       };
     }
-    return {
-      ok: true,
-      count: window.events.length,
-      ...(window.truncated
-        ? { truncated: true as const, firstSeq: inspected.chains[0]!.seq }
-        : {}),
-    };
+    return { ok: true, count: window.events.length };
   }
 
   /** 有界读取窗口。 */
-  private readWindow(): {
-    readonly events: AuditEvent[];
-    readonly truncated: boolean;
-    readonly malformed: number;
-    readonly tombstones: number;
-    readonly unterminated: boolean;
-  } {
+  private readWindow(): AuditWindow {
     if (this.target === undefined || !existsSync(this.target)) {
       return { events: [], truncated: false, malformed: 0, tombstones: 0, unterminated: false };
     }
-    const scanned = JsonlTailScanner.scan(this.target, this.maxReadBytes);
     const events: AuditEvent[] = [];
-    let malformed = scanned.unterminated ? 1 : 0;
+    let malformed = 0;
     let tombstones = 0;
-    for (const raw of scanned.lines) {
+    const scanned = JsonlTailScanner.scanEach(this.target, this.maxReadBytes, (raw) => {
       const line = raw.trim();
-      if (line === '') continue;
+      if (line === '') return;
       if (DurableJsonlAppender.isTombstone(line)) {
         tombstones += 1;
-        continue;
+        return;
       }
       try {
         const parsed: unknown = JSON.parse(line);
         if (!AuditLog.EVENT_SHAPE(parsed)) {
           malformed += 1;
-          continue;
+          return;
         }
         events.push(parsed as AuditEvent);
       } catch {
         malformed += 1;
       }
-    }
-    return { events, truncated: scanned.truncated, malformed, tombstones, unterminated: scanned.unterminated };
+    });
+    if (scanned.unterminated) malformed += 1;
+    return { events, ...scanned, malformed, tombstones };
   }
 
   /** 记录/校验 sidecar 链头。 */
@@ -290,39 +307,123 @@ export class AuditLog {
     return { ok: true };
   }
 
-  /** 写 sidecar 链头。 */
-  private writeHead(): void {
-    const target = this.target;
-    if (target === undefined || !existsSync(target)) return;
+  /** 写 sidecar 链头；失败必须上抛，不能把不可验证记录报告为成功。 */
+  private writeHead(guard?: () => void): void {
+    const target = this.target!;
+    if (!existsSync(target)) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志目标不存在，拒绝写链头');
+    }
+    AtomicFileWriter.writeSync(
+      `${target}.head.json`,
+      JSON.stringify({ seq: this.seq, prev: this.prev, size: statSync(target).size }),
+      { durable: this.durable, ...(guard === undefined ? {} : { beforeRenameAttempt: guard }) },
+    );
+  }
+
+  /** sidecar 失败时回滚本次主日志追加，保持返回 undefined 即未写入。 */
+  private rollbackAppend(target: string, size: number): void {
+    truncateSync(target, size);
+    const fd = openSync(target, 'r+');
     try {
-      const size = statSync(target).size;
-      const headPath = `${target}.head.json`;
-      if (existsSync(headPath) && !statSync(headPath).isFile()) {
-        throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计链 sidecar 不是普通文件');
-      }
-      AtomicFileWriter.writeSync(
-        headPath,
-        JSON.stringify({ seq: this.seq, prev: this.prev, size }),
-        { durable: this.durable },
-      );
-    } catch (error) {
-      log.debug('audit.head.write_failed', { error: ErrorMessage.of(error) });
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
     }
   }
 
-  /** 尝试从 sidecar 恢复。 */
-  private tryResumeFromHead(): boolean {
-    const target = this.target;
-    if (target === undefined) return false;
+  /** 锁内从 sidecar 或完整可验证窗口恢复链状态。 */
+  private restoreState(): void {
+    const target = this.target!;
+    if (!existsSync(target)) {
+      this.seq = 0;
+      this.prev = HashChain.GENESIS;
+      return;
+    }
     const state = this.readHeadState();
-    if (state.state !== 'valid' || !existsSync(target) || state.size !== statSync(target).size) return false;
-    const head = state;
-    this.seq = head.seq;
-    this.prev = head.prev;
-    return true;
+    const size = statSync(target).size;
+    if (state.state === 'valid' && state.size === size) {
+      this.seq = state.seq;
+      this.prev = state.prev;
+      return;
+    }
+    const window = this.readWindow();
+    if (window.malformed > 0 || window.unterminated) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志包含不可解析记录或未终结尾行');
+    }
+    if (window.events.length === 0) {
+      this.seq = 0;
+      this.prev = HashChain.GENESIS;
+      return;
+    }
+    if (window.truncated) return;
+    const inspected = AuditChainFieldGuard.inspect(window.events);
+    if (!inspected.verdict.complete) return;
+    const checked = HashChainSequenceVerifier.verify(window.events, inspected.chains, {
+      firstSeq: 1,
+      firstPrev: HashChain.GENESIS,
+      canonicalOf: (event, seq) => AuditLog.canonicalOf(event.ts ?? '', event, seq),
+      sep: AuditLog.SEP,
+      hmacKey: this.hmacKey,
+    });
+    if (!checked.ok) return;
+    const last = inspected.chains.at(-1)!;
+    this.seq = last.seq;
+    this.prev = last.hash;
   }
 
-  /** 读取并复核 sidecar 形状与当前文件大小。 */
+  /** 锁内从 sidecar 或完整可验证窗口恢复链状态。 */
+  private syncState(): void {
+    const target = this.target!;
+    if (!existsSync(target)) {
+      this.seq = 0;
+      this.prev = HashChain.GENESIS;
+      return;
+    }
+    const state = this.readHeadState();
+    const size = statSync(target).size;
+    if (size > this.maxReadBytes) {
+      throw new AttestError(
+        ErrorCode.LIMIT_EXCEEDED,
+        `审计日志超过有界窗口 ${String(this.maxReadBytes)} 字节，请先轮转再追加`,
+      );
+    }
+    if (state.state === 'valid' && state.size === size) {
+      this.seq = state.seq;
+      this.prev = state.prev;
+      return;
+    }
+    const window = this.readWindow();
+    if (window.malformed > 0 || window.unterminated) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志包含不可解析记录或未终结尾行');
+    }
+    if (window.events.length === 0) {
+      if (window.tombstones > 0) {
+        throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志仅剩撕裂标记，拒绝继续写入');
+      }
+      this.seq = 0;
+      this.prev = HashChain.GENESIS;
+      return;
+    }
+    const inspected = AuditChainFieldGuard.inspect(window.events);
+    if (!inspected.verdict.complete) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志链字段不完整，拒绝继续写入');
+    }
+    const checked = HashChainSequenceVerifier.verify(window.events, inspected.chains, {
+      firstSeq: 1,
+      firstPrev: HashChain.GENESIS,
+      canonicalOf: (event, seq) => AuditLog.canonicalOf(event.ts ?? '', event, seq),
+      sep: AuditLog.SEP,
+      hmacKey: this.hmacKey,
+    });
+    if (!checked.ok) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, checked.reason);
+    }
+    const last = inspected.chains.at(-1)!;
+    this.seq = last.seq;
+    this.prev = last.hash;
+  }
+
+  /** 读取并复核 sidecar 形状。 */
   private readHeadState(): { readonly state: 'missing' } | { readonly state: 'invalid' } | {
     readonly state: 'valid';
     readonly seq: number;
@@ -338,20 +439,10 @@ export class AuditLog {
       if (!Shape.isNonNegativeInt(raw['seq']) || !Shape.isString(raw['prev']) || !Shape.isNonNegativeInt(raw['size'])) {
         return { state: 'invalid' };
       }
-      if (!/^[a-f0-9]{64}$/u.test(raw['prev'])) return { state: 'invalid' };
+      if (!AuditLog.HASH.test(raw['prev'])) return { state: 'invalid' };
       return { state: 'valid', seq: raw['seq'], prev: raw['prev'], size: raw['size'] };
     } catch {
       return { state: 'invalid' };
-    }
-  }
-
-  /** 从日志尾部恢复链状态。 */
-  private resumeChain(): void {
-    if (this.tryResumeFromHead()) return;
-    const last = this.read().at(-1);
-    if (typeof last?.seq === 'number' && typeof last.hash === 'string') {
-      this.seq = last.seq;
-      this.prev = last.hash;
     }
   }
 

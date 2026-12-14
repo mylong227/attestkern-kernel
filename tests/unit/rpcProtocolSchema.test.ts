@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import ts from 'typescript';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
-import type { RpcProtocol } from '../../src/contracts/ports/protocol/rpcProtocol.ts';
+import type { RpcFieldSchema } from '../../src/contracts/ports/protocol/rpcFieldSchema.ts';
+import type {
+  RpcProtocol,
+  RpcValidationLimits,
+} from '../../src/contracts/ports/protocol/rpcProtocol.ts';
 import { RpcClientGenerator } from '../../src/kernel/protocol/rpcClientGenerator.ts';
 import { RpcProtocolSchema } from '../../src/kernel/protocol/rpcProtocolSchema.ts';
 
@@ -220,6 +224,7 @@ test('RPC schema：覆盖所有字段类型、格式和对象扩展策略', () =
     [{ ...valid, nested: [] }, 'params.nested', '必须是 object'],
     [{ ...valid, nested: { ...valid.nested, path: '' } }, 'params.nested.path', '必须是工作区相对路径'],
     [{ ...valid, nested: { ...valid.nested, path: 'C:/outside' } }, 'params.nested.path', '必须是工作区相对路径'],
+    [{ ...valid, nested: { ...valid.nested, path: 'C:outside' } }, 'params.nested.path', '必须是工作区相对路径'],
     [{ ...valid, nested: { ...valid.nested, path: '/outside' } }, 'params.nested.path', '必须是工作区相对路径'],
     [{ ...valid, nested: { ...valid.nested, when: 'bad' } }, 'params.nested.when', '必须是 ISO 时间'],
     [{ ...valid, nested: { ...valid.nested, when: '12/14/2026' } }, 'params.nested.when', '必须是 ISO 时间'],
@@ -334,4 +339,110 @@ test('RPC 生成器：未知运行期字段类型降级为 unknown', () => {
     }],
   });
   assert.match(new RpcClientGenerator(schema).generateTs(), /"value"\?: unknown/u);
+});
+
+test('RPC schema：深度、节点与数组长度均有硬上限', () => {
+  const schema = new RpcProtocolSchema({
+    version: 1,
+    methods: [{
+      name: 'bounded',
+      owner: 'test',
+      params: {
+        list: { type: 'array', items: { type: 'number' } },
+        nested: {
+          type: 'object',
+          properties: {
+            next: {
+              type: 'object',
+              properties: { value: { type: 'string' } },
+            },
+          },
+        },
+      },
+      result: {},
+    }],
+  }, {
+    limits: { maxDepth: 2, maxNodes: 4, maxArrayItems: 2 },
+  });
+  assert.deepEqual(schema.validate('bounded', { list: [1, 2, 3] }), {
+    path: 'params.list',
+    message: '数组长度超过 2',
+  });
+  assert.match(
+    schema.validate('bounded', { nested: { next: { value: 'x' } } })?.message ?? '',
+    /嵌套深度超过 2|节点数超过 4/u,
+  );
+  assert.throws(
+    () => new RpcProtocolSchema({ version: 1, methods: [] }, {
+      limits: { maxDepth: 0, maxNodes: 1, maxArrayItems: 1 },
+    }),
+    (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+  );
+});
+
+test('RPC 生成器：循环 schema 在深度上限处 fail-closed', () => {
+  const cyclic: Record<string, unknown> = { type: 'object', properties: {} };
+  (cyclic['properties'] as Record<string, unknown>)['self'] = cyclic;
+  const schema = new RpcProtocolSchema({
+    version: 1,
+    methods: [{
+      name: 'cyclic',
+      owner: 'test',
+      params: { value: cyclic as unknown as RpcFieldSchema },
+      result: {},
+    }],
+  }, {
+    limits: { maxDepth: 4, maxNodes: 10, maxArrayItems: 10 },
+  });
+  assert.throws(
+    () => new RpcClientGenerator(schema).generateTs(),
+    (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+  );
+});
+
+test('RPC schema：节点预算与无效上限均 fail-closed', () => {
+  const fields = new RpcProtocolSchema({
+    version: 1,
+    methods: [{
+      name: 'fields',
+      owner: 'test',
+      params: {
+        a: { type: 'string' },
+        b: { type: 'string' },
+        c: { type: 'string' },
+      },
+      result: {},
+    }],
+  }, {
+    limits: { maxDepth: 8, maxNodes: 2, maxArrayItems: 8 },
+  });
+  assert.equal(fields.validate('fields', { a: 'a', b: 'b', c: 'c' })?.path, 'params.c');
+  assert.throws(
+    () => new RpcProtocolSchema({ version: 1, methods: [] }, {
+      limits: [] as unknown as RpcValidationLimits,
+    }),
+    (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+  );
+});
+
+test('RPC 生成器：节点预算超过上限时 fail-closed', () => {
+  const schema = new RpcProtocolSchema({
+    version: 1,
+    methods: [{
+      name: 'nodes',
+      owner: 'test',
+      params: {
+        a: { type: 'string' },
+        b: { type: 'string' },
+        c: { type: 'string' },
+      },
+      result: {},
+    }],
+  }, {
+    limits: { maxDepth: 8, maxNodes: 2, maxArrayItems: 8 },
+  });
+  assert.throws(
+    () => new RpcClientGenerator(schema).generateTs(),
+    (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+  );
 });

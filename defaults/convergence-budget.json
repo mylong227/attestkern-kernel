@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-14",
   "metrics": {
     "src.lines": {
-      "max": 193640,
-      "note": "理由：2026-12-14 CR 修复：审计链 fail-closed、共享哈希链校验、严格 cron、批量调度落盘与 RPC 类型校验新增 382 行；旧预算不可达"
+      "max": 194106,
+      "note": "理由：2026-12-14 二轮 CR：审计锁内续链与回滚、调度 fencing 租约/有界并发/异步 I/O、RPC 资源预算及单类型拆分新增 466 行；生产正确性修复不可由旧预算表达"
     },
     "src.files": {
-      "max": 2794,
-      "note": "理由：2026-12-14 CR 修复：新增 CronExpression、JsonlTailScanner、HashChainSequenceVerifier 3 个源文件；旧预算不可达"
+      "max": 2801,
+      "note": "理由：2026-12-14 二轮 CR：RoutineStore 从 32 方法调度器拆出，并按一文件一主类型规则新增 6 个辅助类型文件；旧预算不可达"
     },
     "src.exportClasses": {
-      "max": 920,
-      "note": "理由：2026-12-14 CR 修复：新增 CronExpression、JsonlTailScanner、HashChainSequenceVerifier 3 个导出类；旧预算不可达"
+      "max": 921,
+      "note": "理由：2026-12-14 二轮 CR：RoutineStore 作为调度器组合依赖导出，新增 1 个导出类；主调度器方法数从 32 降至 24 以下"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -59,8 +59,8 @@
       "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
     },
     "docs.bytes": {
-      "max": 118133,
-      "note": "理由：2026-12-12 P1 收口：vm 档改为独立 Worker 执行，新增 Worker 入口与两个单类型文件（150 行），用于阻断丢弃 rejected Promise / 构造器链动态 import 导致的宿主进程崩溃；旧预算不可达"
+      "max": 118912,
+      "note": "理由：2026-12-14 二轮 CR：API 文档新增调度租约、RPC 资源预算与审计截断语义 779 字节；旧预算不可达"
     },
     "scripts.lines": {
       "max": 15990,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 26328,
-      "note": "理由：2026-12-14 CR 修复：新增共享 cron/哈希链/尾读实现共 341 行由子路径按需消费，默认入口不加载；旧预算不可达"
+      "max": 26781,
+      "note": "理由：2026-12-14 二轮 CR：RoutineStore、RPC 资源预算、审计回滚与辅助类型共 453 行仅在 runtime/receipts 子路径按需加载，默认入口不加载；旧预算不可达"
     }
   }
 }

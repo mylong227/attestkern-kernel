@@ -146,11 +146,11 @@ test('IsolationVmWorker：then getter 死循环 ⇒ payload-unsupported（探测
   const message = await runWorker({
     code: '(() => ({ get then() { for (;;) {} } }))()',
     filename: 'then-getter-spin.js',
-    timeoutMs: 20,
+    timeoutMs: 1_000,
   });
   assert.equal(message.kind, 'denied');
   // 探测与主求值共用同一预算：先命中也必须是拒绝，不能放行。
-  if (message.kind === 'denied') assert.match(message.code, /payload-unsupported|timeout/u);
+  if (message.kind === 'denied') assert.strictEqual(message.code, 'payload-unsupported');
 });
 
 test('IsolationVmWorker：丢弃的 rejected Promise ⇒ failure（进程级兜底）', async () => {

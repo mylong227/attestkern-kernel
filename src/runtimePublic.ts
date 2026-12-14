@@ -142,4 +142,8 @@ export type { RpcFieldSchema } from './contracts/ports/protocol/rpcFieldSchema.t
 export type { RpcFieldType } from './contracts/ports/protocol/rpcFieldType.ts';
 export type { RpcMethodSchema } from './contracts/ports/protocol/rpcMethodSchema.ts';
 export type { RpcProtocol } from './contracts/ports/protocol/rpcProtocol.ts';
+export type {
+  RpcProtocolSchemaOptions,
+  RpcValidationLimits,
+} from './contracts/ports/protocol/rpcProtocol.ts';
 export type { RpcValidationIssue } from './contracts/ports/protocol/rpcValidationIssue.ts';

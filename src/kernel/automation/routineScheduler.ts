@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { CronSchedulePort } from '../../contracts/ports/schedule/cronSchedulePort.ts';
@@ -7,86 +6,91 @@ import type { Routine } from '../../contracts/ports/schedule/routine.ts';
 import type { RoutineSchedule } from '../../contracts/ports/schedule/routineSchedule.ts';
 import type { RoutineSchedulerOptions } from '../../contracts/ports/schedule/routineSchedulerOptions.ts';
 import { AttestHome } from '../util/attestHome.ts';
+import { builtinDefaults } from '../util/builtinDefaults.ts';
 import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
-import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { FileLock } from '../util/concurrency/fileLock.ts';
+import { ParallelMap } from '../util/concurrency/parallelMap.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
 import { CronExpression } from './cronExpression.ts';
+import { RoutineStore } from './routineStore.ts';
+import type { RoutineRunResult } from './routineScheduler/routineRunResult.ts';
+import type { RoutineStoreData } from './routineStore/routineStoreData.ts';
 
-/** 持久化 routine 调度器：严格 cron/interval、跨进程锁、原子落盘与损坏隔离。 */
+/** 持久化 routine 调度器：租约认领、有界并发、续租与异步 I/O。 */
 export class RoutineScheduler {
-  private static readonly STORE_SHAPE = Shape.objectOf({ routines: Shape.isArray });
-  private static readonly SCHEDULE_SHAPE = Shape.objectOf({
-    kind: Shape.literal('interval', 'cron'),
-    minutes: Shape.optional(Shape.isNumber),
-    expr: Shape.optional(Shape.isString),
+  private static readonly LIMIT_SHAPE = Shape.objectOf({
+    value: Shape.isInteger, min: Shape.isInteger, max: Shape.isInteger,
   });
-  private static readonly ROUTINE_SHAPE = Shape.objectOf({
-    name: Shape.isString,
-    prompt: Shape.isString,
-    modelAdapter: Shape.isString,
-    schedule: RoutineScheduler.SCHEDULE_SHAPE,
-    lastRun: Shape.optional(Shape.isNumber),
-    id: Shape.optional(Shape.isString),
-    enabled: Shape.optional(Shape.isBoolean),
-    scope: Shape.optional(Shape.isString),
-    createdAt: Shape.optional(Shape.isString),
+  private static readonly CONFIG_SHAPE = Shape.objectOf({
+    concurrency: RoutineScheduler.LIMIT_SHAPE, leaseMs: RoutineScheduler.LIMIT_SHAPE,
   });
-
   private readonly storePath: string;
+  private readonly store: RoutineStore;
   private readonly cron: CronSchedulePort | undefined;
   private readonly timezone: string | undefined;
+  private readonly concurrency: number;
+  private readonly leaseMs: number;
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = false;
 
   /**
-   * @param storePath routines.json 路径；缺省为用户目录下 `routines.json`。
-   * @param options cron 实现与时区。
+   * @param storePath routines.json 路径。
+   * @param options cron、时区、并发与租约配置。
    */
   public constructor(
     storePath: string = join(AttestHome.dir(), 'routines.json'),
     options: RoutineSchedulerOptions = {},
   ) {
+    const raw = builtinDefaults.json('routine-scheduler');
+    if (!RoutineScheduler.CONFIG_SHAPE(raw)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'defaults/routine-scheduler.json 结构非法');
+    }
     this.storePath = storePath;
     this.cron = options.cron;
     this.timezone = options.timezone;
+    this.store = new RoutineStore(storePath, (schedule) => this.isScheduleValid(schedule));
+    this.concurrency = RoutineScheduler.limitOf(options.concurrency, raw.concurrency, 'concurrency');
+    this.leaseMs = RoutineScheduler.limitOf(options.leaseMs, raw.leaseMs, 'leaseMs');
   }
 
   /** 是否具备可注入 cron 能力。 */
-  public timezoneAware(): boolean {
-    return this.cron !== undefined;
-  }
+  public timezoneAware(): boolean { return this.cron !== undefined; }
 
   /** 全部任务快照。 */
-  public list(): Routine[] {
-    return [...this.load().routines];
-  }
+  public list(): Routine[] { return [...this.store.load().routines]; }
 
   /**
    * 新增或覆盖一个 routine；同名跨 scope 拒绝。
    * @param routine 任务定义。
    */
   public add(routine: Routine): void {
-    if (!RoutineScheduler.isRoutine(routine) || !this.isScheduleValid(routine.schedule)) {
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `Invalid routine: ${routine.name}`);
+    const candidate: unknown = routine;
+    if (!RoutineStore.isRoutine(candidate) || !this.isScheduleValid(candidate.schedule)) {
+      const name = Shape.isObject(candidate) && Shape.isString(candidate['name'])
+        ? candidate['name'] : '<invalid>';
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `Invalid routine: ${name}`);
     }
     this.mutate((store) => {
-      const scope = routine.scope ?? 'daemon';
+      const scope = candidate.scope ?? 'daemon';
       const index = store.routines.findIndex(
-        (item) => item.name === routine.name && (item.scope ?? 'daemon') === scope,
+        (item) => item.name === candidate.name && (item.scope ?? 'daemon') === scope,
       );
-      const conflict = store.routines.some(
-        (item) => item.name === routine.name && (item.scope ?? 'daemon') !== scope,
-      );
-      if (conflict) {
-        throw new AttestError(ErrorCode.ALREADY_EXISTS, `Routine name exists in another scope: ${routine.name}`);
+      if (store.routines.some((item) => item.name === candidate.name && (item.scope ?? 'daemon') !== scope)) {
+        throw new AttestError(ErrorCode.ALREADY_EXISTS, `Routine name exists in another scope: ${candidate.name}`);
       }
-      if (index >= 0) {
-        store.routines[index] = { ...routine, lastRun: store.routines[index]?.lastRun };
+      if (index < 0) {
+        store.routines.push(candidate);
       } else {
-        store.routines.push(routine);
+        const previous = store.routines[index]!;
+        store.routines[index] = {
+          ...candidate,
+          lastRun: previous.lastRun,
+          lastFailure: previous.lastFailure,
+          leaseUntil: previous.leaseUntil,
+          leaseId: previous.leaseId,
+        };
       }
       return true;
     });
@@ -106,32 +110,32 @@ export class RoutineScheduler {
     });
   }
 
-  /** 标记任务执行时间；不存在时无操作。 */
+  /** 标记任务成功执行时间；不存在时无操作。 */
   public markRun(name: string, at: number, scope = 'daemon'): void {
+    if (!Number.isFinite(at) || at < 0) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'lastRun 必须是非负有限时间戳');
+    }
     this.mutate((store) => {
       let updated = false;
       store.routines = store.routines.map((item) => {
-        if (item.name !== name || (item.scope ?? 'daemon') !== scope) return item;
-        updated = item.lastRun !== at;
-        return updated ? { ...item, lastRun: at } : item;
+        if (item.name !== name || (item.scope ?? 'daemon') !== scope || item.lastRun === at) return item;
+        updated = true;
+        return { ...item, lastRun: at, lastFailure: undefined, leaseUntil: undefined, leaseId: undefined };
       });
       return updated;
     });
   }
 
   /**
-   * 返回当前到期任务。
+   * 返回当前到期且未被租约认领的任务。
    * @param now 判定时间。
    * @param scope 驱动方归属。
    */
   public runDue(now = Date.now(), scope = 'daemon'): Routine[] {
-    const due: Routine[] = [];
-    for (const routine of this.load().routines) {
-      if (routine.enabled === false) continue;
-      if ((routine.scope ?? 'daemon') !== scope) continue;
-      if (this.isDue(routine, now)) due.push(routine);
+    if (!Number.isFinite(now) || now < 0) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'now 必须是非负有限时间戳');
     }
-    return due;
+    return this.store.load().routines.filter((routine) => this.isClaimable(routine, now, scope));
   }
 
   /**
@@ -145,12 +149,13 @@ export class RoutineScheduler {
     tickMs = 30_000,
     scope = 'daemon',
   ): void {
+    if (!Number.isFinite(tickMs) || tickMs <= 0) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'tickMs 必须是正有限数');
+    }
     if (this.timer !== null) return;
     this.timer = setInterval(() => {
       void this.tick(run, scope).catch((error: unknown) => {
-        log.warn('routine.tick.failed', {
-          error: ErrorMessage.of(error),
-        });
+        log.warn('routine.tick.failed', { error: ErrorMessage.of(error) });
       });
     }, tickMs);
     this.timer.unref?.();
@@ -163,153 +168,152 @@ export class RoutineScheduler {
   }
 
   /**
-   * 执行一轮到期任务；批量落 lastRun 后执行，单条失败不阻断其余任务。
+   * 认领并执行一轮到期任务；成功才提交 lastRun，失败保留待重试。
    * @param run 到期回调。
    * @param scope 驱动方归属。
    */
   public async tick(run: (routine: Routine) => Promise<void>, scope = 'daemon'): Promise<void> {
     if (this.running) return;
     this.running = true;
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
     try {
+      const now = Date.now();
       let due: Routine[];
       try {
-        due = this.runDue(Date.now(), scope);
+        due = await this.runDueAsync(now, scope);
       } catch (error) {
-        log.warn('routine.tick.store_failed', {
-          error: ErrorMessage.of(error),
-        });
+        log.warn('routine.tick.store_failed', { error: ErrorMessage.of(error) });
         return;
       }
-      let marked: ReadonlySet<string>;
+      if (due.length === 0) return;
+      let claimed: Routine[];
       try {
-        marked = await this.markRuns(due, Date.now(), scope);
+        claimed = await this.claimRuns(due, now, scope);
       } catch (error) {
-        log.warn('routine.tick.mark_failed', {
-          error: ErrorMessage.of(error),
-        });
+        log.warn('routine.tick.claim_failed', { error: ErrorMessage.of(error) });
         return;
       }
-      for (const routine of due) {
-        if (!marked.has(routine.name)) continue;
+      if (claimed.length === 0) return;
+      heartbeat = setInterval(() => {
+        void this.renewLeases(claimed, scope).catch((error: unknown) => {
+          log.warn('routine.tick.renew_failed', { error: ErrorMessage.of(error) });
+        });
+      }, Math.max(100, Math.floor(this.leaseMs / 3)));
+      heartbeat.unref?.();
+      const results = await new ParallelMap(this.concurrency).map(claimed, async (routine) => {
         try {
           await run(routine);
+          return { name: routine.name, leaseId: routine.leaseId!, ok: true, at: Date.now() };
         } catch (error) {
-          log.warn('routine.tick.run_failed', {
+          const failure = ErrorMessage.of(error);
+          log.warn('routine.tick.run_failed', { name: routine.name, error: failure });
+          return {
             name: routine.name,
-            error: ErrorMessage.of(error),
-          });
+            leaseId: routine.leaseId!,
+            ok: false,
+            at: Date.now(),
+            failure,
+          };
         }
-      }
+      });
+      await this.completeRuns(results, scope);
+    } catch (error) {
+      log.warn('routine.tick.failed', { error: ErrorMessage.of(error) });
     } finally {
+      if (heartbeat !== undefined) clearInterval(heartbeat);
       this.running = false;
     }
   }
 
-  /** 单个任务到期判定。 */
+  private async runDueAsync(now: number, scope: string): Promise<Routine[]> {
+    return (await this.store.loadAsync()).routines.filter((routine) => this.isClaimable(routine, now, scope));
+  }
+
+  private async claimRuns(due: readonly Routine[], now: number, scope: string): Promise<Routine[]> {
+    const wanted = new Set(due.map((routine) => RoutineScheduler.identityOf(routine.name, scope)));
+    return AsyncFileLock.run(this.storePath, async (guard) => {
+      const store = await this.store.loadAsync();
+      const claimed: Routine[] = [];
+      store.routines = store.routines.map((routine) => {
+        const key = RoutineScheduler.identityOf(routine.name, routine.scope ?? 'daemon');
+        if (!wanted.has(key) || !this.isClaimable(routine, now, scope)) return routine;
+        const leased: Routine = { ...routine, leaseUntil: now + this.leaseMs, leaseId: randomUUID() };
+        claimed.push(leased);
+        return leased;
+      });
+      if (claimed.length > 0) await this.store.saveAsync(store, guard);
+      return claimed;
+    });
+  }
+
+  private async renewLeases(claimed: readonly Routine[], scope: string): Promise<void> {
+    const leases = new Map(claimed.filter((routine) => routine.leaseId !== undefined)
+      .map((routine) => [RoutineScheduler.identityOf(routine.name, scope), routine.leaseId!]));
+    if (leases.size === 0) return;
+    await AsyncFileLock.run(this.storePath, async (guard) => {
+      const store = await this.store.loadAsync();
+      let changed = false;
+      const until = Date.now() + this.leaseMs;
+      store.routines = store.routines.map((routine) => {
+        const key = RoutineScheduler.identityOf(routine.name, routine.scope ?? 'daemon');
+        if (leases.get(key) !== routine.leaseId) return routine;
+        changed = true;
+        return { ...routine, leaseUntil: until };
+      });
+      if (changed) await this.store.saveAsync(store, guard);
+    });
+  }
+
+  private async completeRuns(results: readonly RoutineRunResult[], scope: string): Promise<void> {
+    const byKey = new Map(results.map((result) => [RoutineScheduler.identityOf(result.name, scope), result]));
+    await AsyncFileLock.run(this.storePath, async (guard) => {
+      const store = await this.store.loadAsync();
+      let changed = false;
+      store.routines = store.routines.map((routine) => {
+        const result = byKey.get(RoutineScheduler.identityOf(routine.name, routine.scope ?? 'daemon'));
+        if (result === undefined || result.leaseId !== routine.leaseId) return routine;
+        changed = true;
+        return result.ok
+          ? { ...routine, lastRun: result.at, lastFailure: undefined, leaseUntil: undefined, leaseId: undefined }
+          : { ...routine, lastFailure: result.failure, leaseUntil: undefined, leaseId: undefined };
+      });
+      if (changed) await this.store.saveAsync(store, guard);
+    });
+  }
+
+  private isClaimable(routine: Routine, now: number, scope: string): boolean {
+    if (routine.enabled === false || (routine.scope ?? 'daemon') !== scope) return false;
+    if (routine.leaseUntil !== undefined && routine.leaseUntil > now) return false;
+    return this.isDue(routine, now);
+  }
+
   private isDue(routine: Routine, now: number): boolean {
     if (routine.lastRun !== undefined && now - routine.lastRun < 60_000) return false;
     if (routine.schedule.kind === 'interval') {
-      const gap = routine.schedule.minutes * 60_000;
-      return routine.lastRun === undefined || now - routine.lastRun >= gap;
+      return routine.lastRun === undefined || now - routine.lastRun >= routine.schedule.minutes * 60_000;
     }
     if (this.cron !== undefined) {
-      const next = this.cron.nextRunAt(
-        routine.schedule.expr,
-        routine.lastRun ?? now - 60_000,
-        this.timezone,
-      );
+      const next = this.cron.nextRunAt(routine.schedule.expr, routine.lastRun ?? now - 60_000, this.timezone);
       return next.ok && next.atMs !== null && next.atMs <= now;
     }
-    return RoutineScheduler.matchesCron(
-      routine.schedule.expr,
-      new Date(now),
-      this.timezone ?? 'UTC',
-    );
+    return RoutineScheduler.matchesCron(routine.schedule.expr, new Date(now), this.timezone ?? 'UTC');
   }
 
-  /** 读取存储；任何结构或语义损坏均隔离后 fail-closed。 */
-  private load(): { routines: Routine[] } {
-    if (!existsSync(this.storePath)) return { routines: [] };
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(readFileSync(this.storePath, 'utf8'));
-    } catch (error) {
-      return this.quarantine('Routine store is not valid JSON', error);
-    }
-    if (!RoutineScheduler.STORE_SHAPE(parsed)) {
-      return this.quarantine('Routine store does not match { routines: [] }');
-    }
-    const raw = parsed.routines;
-    const routines: Routine[] = [];
-    const identities = new Set<string>();
-    const names = new Map<string, string>();
-    for (const entry of raw) {
-      if (!RoutineScheduler.isRoutine(entry)) {
-        return this.quarantine('Routine store contains an invalid entry');
-      }
-      if (!this.isScheduleValid(entry.schedule)) {
-        return this.quarantine(`Routine store contains an invalid schedule: ${entry.name}`);
-      }
-      const scope = entry.scope ?? 'daemon';
-      const identity = `${entry.name}\u0000${scope}`;
-      if (identities.has(identity) || (names.has(entry.name) && names.get(entry.name) !== scope)) {
-        return this.quarantine(`Routine store contains duplicate or cross-scope name: ${entry.name}`);
-      }
-      identities.add(identity);
-      names.set(entry.name, scope);
-      routines.push(entry);
-    }
-    return { routines };
-  }
-
-  /** 在跨进程锁内完成读—改—按需原子写。 */
-  private mutate(change: (store: { routines: Routine[] }) => boolean): boolean {
-    const lock = new FileLock(this.storePath, { waitMs: 2000, leaseMs: 10_000 });
+  private mutate(change: (store: RoutineStoreData) => boolean): boolean {
+    const lock = new FileLock(this.storePath, { waitMs: 2_000, leaseMs: 10_000 });
     let changed = false;
     const completed = lock.withLock((guard) => {
-      const store = this.load();
+      const store = this.store.load();
       changed = change(store);
-      if (changed) this.save(store, guard);
+      if (changed) this.store.save(store, guard);
     });
-    if (!completed) {
-      throw new AttestError(ErrorCode.CONFLICT, 'Routine store is locked by another writer');
-    }
+    if (!completed) throw new AttestError(ErrorCode.CONFLICT, 'Routine store is locked by another writer');
     return changed;
   }
 
-  /** 异步批量标记，避免每个到期任务重复全量读写。 */
-  private async markRuns(
-    routines: readonly Routine[],
-    at: number,
-    scope: string,
-  ): Promise<ReadonlySet<string>> {
-    if (routines.length === 0) return new Set<string>();
-    const names = new Set(routines.map((routine) => routine.name));
-    return AsyncFileLock.run(this.storePath, async (guard) => {
-      const store = this.load();
-      const marked = new Set<string>();
-      store.routines = store.routines.map((item) => {
-        if ((item.scope ?? 'daemon') !== scope || !names.has(item.name)) return item;
-        marked.add(item.name);
-        return { ...item, lastRun: at };
-      });
-      if (marked.size > 0) this.save(store, guard);
-      return marked;
-    });
-  }
-
-  /** 原子落盘。 */
-  private save(store: { routines: Routine[] }, guard: () => void): void {
-    AtomicFileWriter.writeSync(this.storePath, JSON.stringify(store, null, 2), {
-      durable: true,
-      beforeRenameAttempt: () => guard(),
-    });
-  }
-
-  /** cron/interval 语义复核。 */
   private isScheduleValid(schedule: RoutineSchedule): boolean {
     if (schedule.kind === 'interval') {
-      return Number.isFinite(schedule.minutes) && schedule.minutes > 0;
+      return Number.isFinite(schedule.minutes) && schedule.minutes >= 1;
     }
     if (this.cron === undefined) return CronExpression.parse(schedule.expr) !== undefined;
     try {
@@ -319,33 +323,23 @@ export class RoutineScheduler {
     }
   }
 
-  /** 持久化条目的结构守卫。 */
-  private static isRoutine(value: unknown): value is Routine {
-    if (!RoutineScheduler.ROUTINE_SHAPE(value)) return false;
-    const routine = value as Routine;
-    if (routine.name.trim() === '' || routine.modelAdapter.trim() === '') return false;
-    if (routine.lastRun !== undefined && routine.lastRun < 0) return false;
-    if (routine.schedule.kind === 'interval') {
-      return Number.isFinite(routine.schedule.minutes) && routine.schedule.minutes > 0;
-    }
-    return routine.schedule.expr.trim() !== '';
+  private static identityOf(name: string, scope: string): string {
+    return `${name}\u0000${scope}`;
   }
 
-  /** 隔离损坏文件并抛出机读错误。 */
-  private quarantine(reason: string, cause?: unknown): never {
-    const quarantine = `${this.storePath}.corrupt-${String(Date.now())}-${randomUUID()}`;
-    let isolated = false;
-    try {
-      renameSync(this.storePath, quarantine);
-      isolated = true;
-    } catch {
-      // 保留原始文件；错误仍向上抛出。
+  private static limitOf(
+    override: number | undefined,
+    bound: { readonly value: number; readonly min: number; readonly max: number },
+    name: string,
+  ): number {
+    const value = override ?? bound.value;
+    if (!Number.isInteger(value) || value < bound.min || value > bound.max) {
+      throw new AttestError(
+        ErrorCode.INVALID_ARGUMENT,
+        `${name} 必须是 ${String(bound.min)}～${String(bound.max)} 的整数`,
+      );
     }
-    const suffix = cause === undefined ? '' : `: ${String(cause)}`;
-    throw new AttestError(
-      ErrorCode.STORAGE_CORRUPT,
-      `${reason}${isolated ? ` and isolated at ${quarantine}` : ' (isolation failed)'}${suffix}`,
-    );
+    return value;
   }
 
   /** 展开 cron 单字段；非法字段返回空集合。 */

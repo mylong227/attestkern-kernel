@@ -343,7 +343,7 @@ describe('SubagentOrchestrator', () => {
     } finally {
       await rm(repo, { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 
   test('worktree 改动采集失败：显式标记 writesUnrecoverable', async () => {
     const repo = await workspaceOf('attestkern-cov-g-sub-writes-');

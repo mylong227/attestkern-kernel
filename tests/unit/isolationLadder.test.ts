@@ -309,10 +309,10 @@ test('CR5：thenable 的 then getter 死循环 ⇒ 由 vm timeout 中止（不�
       code: '(() => ({ get then() { for (;;) {} } }))()',
       filename: 'then-getter-spin.js',
     },
-    timeoutMs: 100,
+    timeoutMs: 1_000,
   });
   assert.strictEqual(result.ok, false);
-  if (!result.ok) assert.match(result.denied.code, /payload-unsupported|timeout/u);
+  if (!result.ok) assert.strictEqual(result.denied.code, 'payload-unsupported');
 });
 
 test('CR5：eval 拼接构造的动态 import 不产生宿主级未处理 rejection（R5/p22-2 遮蔽 eval）', async () => {

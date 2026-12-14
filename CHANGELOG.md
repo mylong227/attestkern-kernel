@@ -1,5 +1,8 @@
 ## 0.1.0-alpha.65 — 2026-12-14
 
+- 修复审计链截断窗口假绿与多实例同 seq 分叉；sidecar 写入失败不再返回成功，超窗日志拒绝续写。
+- 调度器改为 fencing 租约 + 有界并发：失败不提交 `lastRun`，长任务续租，tick 使用异步 I/O。
+- RPC 增加深度/节点/数组预算、Windows 盘符相对路径拒绝与循环 schema 生成保护。
 - 新增通用 `RpcProtocolSchema` 与 `RpcClientGenerator`：递归校验必填、枚举、嵌套、格式与扩展字段，并生成 TypeScript 调用面和文档表。
 - 新增 `RoutineScheduler` 内核实现：cron/interval、跨 scope 隔离、跨进程锁、原子落盘、损坏隔离与周期 tick。
 - 新增 `AuditLog` 文件审计链：JSONL、HMAC/SHA-256 续链、sidecar 恢复、窗口校验与篡改检测。

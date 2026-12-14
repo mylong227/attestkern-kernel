@@ -7,7 +7,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { CronExpression } from '../../src/kernel/automation/cronExpression.ts';
 import { RoutineScheduler } from '../../src/kernel/automation/routineScheduler.ts';
+import { RoutineStore } from '../../src/kernel/automation/routineStore.ts';
+import type { RoutineRunResult } from '../../src/kernel/automation/routineScheduler/routineRunResult.ts';
 import type { Routine } from '../../src/contracts/ports/schedule/routine.ts';
+import { builtinDefaults } from '../../src/kernel/util/builtinDefaults.ts';
 import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 
 test('RoutineScheduler：interval 到期、跨 scope 隔离与持久化', () => {
@@ -346,7 +349,7 @@ test('RoutineScheduler：新增时严格拒绝非法 cron 并调用注入端口�
   }
 });
 
-test('RoutineScheduler：批量 tick 只落盘一次', async () => {
+test('RoutineScheduler：批量 tick 只做认领与提交两次落盘', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-batch-'));
   try {
     const store = join(root, 'routines.json');
@@ -359,21 +362,22 @@ test('RoutineScheduler：批量 tick 只落盘一次', async () => {
         schedule: { kind: 'interval', minutes: 1 },
       });
     }
-    const prototype = RoutineScheduler.prototype as unknown as {
-      save: (store: { routines: Routine[] }, guard?: () => void) => void;
+    const prototype = RoutineStore.prototype as unknown as {
+      saveAsync: (store: { routines: Routine[] }, guard: () => void) => Promise<void>;
     };
-    const original = prototype.save;
+    const original = prototype.saveAsync;
+    const storeFile = (scheduler as unknown as { readonly store: RoutineStore }).store;
     let saves = 0;
-    prototype.save = (store, guard) => {
+    prototype.saveAsync = async (store, guard) => {
       saves += 1;
-      original.call(scheduler, store, guard);
+      await original.call(storeFile, store, guard);
     };
     try {
       await scheduler.tick(async () => undefined);
     } finally {
-      prototype.save = original;
+      prototype.saveAsync = original;
     }
-    assert.equal(saves, 1);
+    assert.equal(saves, 2);
     assert.equal(scheduler.list().every((routine) => typeof routine.lastRun === 'number'), true);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -423,6 +427,8 @@ test('RoutineScheduler：interval 最近执行、cron 无解/错误与 tick 单�
     await scheduler.tick(async (routine) => {
       throw new Error(routine.name);
     }, 'server');
+    assert.equal(scheduler.list().every((routine) => typeof routine.lastFailure === 'string'), true);
+    assert.equal(scheduler.runDue(2_100_000, 'server').length, 2);
     assert.equal(new RoutineScheduler(store).timezoneAware(), false);
     scheduler.start(async () => undefined, 60_000, 'server');
     scheduler.start(async () => undefined, 60_000, 'server');
@@ -597,14 +603,280 @@ test('RoutineScheduler：无 cron 端口回退字段匹配与 start tick 回调'
       schedule: { kind: 'interval', minutes: 1 },
       scope: 'server',
     });
+    vi.useFakeTimers();
+    const tick = vi.spyOn(scheduler, 'tick').mockResolvedValue(undefined);
+    try {
+      scheduler.start(async () => undefined, 5, 'server');
+      await vi.advanceTimersByTimeAsync(5);
+      assert.equal(tick.mock.calls.length, 1);
+    } finally {
+      scheduler.stop();
+      scheduler.stop();
+      tick.mockRestore();
+      vi.useRealTimers();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('RoutineScheduler：失败不提交 lastRun、下一轮仍可重试', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-retry-'));
+  try {
+    const store = join(root, 'routines.json');
+    const scheduler = new RoutineScheduler(store);
+    scheduler.add({
+      name: 'retry',
+      prompt: 'run',
+      modelAdapter: 'mock',
+      schedule: { kind: 'interval', minutes: 1 },
+    });
+    await scheduler.tick(async () => {
+      throw new Error('boom');
+    });
+    const failed = scheduler.list()[0];
+    assert.equal(failed?.lastRun, undefined);
+    assert.equal(failed?.lastFailure, 'boom');
+    assert.equal(scheduler.runDue(Date.now()).length, 1);
+    await scheduler.tick(async () => undefined);
+    const succeeded = scheduler.list()[0];
+    assert.equal(typeof succeeded?.lastRun, 'number');
+    assert.equal(succeeded?.lastFailure, undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('RoutineScheduler：有界并发执行且多实例只认领一次', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-concurrency-'));
+  try {
+    const store = join(root, 'routines.json');
+    const first = new RoutineScheduler(store, { concurrency: 3 });
+    for (let index = 0; index < 3; index += 1) {
+      first.add({
+        name: `parallel-${String(index)}`,
+        prompt: 'run',
+        modelAdapter: 'mock',
+        schedule: { kind: 'interval', minutes: 1 },
+      });
+    }
+    let active = 0;
+    let maxActive = 0;
+    await first.tick(async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await delay(80);
+      active -= 1;
+    });
+    assert.equal(maxActive, 3);
+
+    const second = new RoutineScheduler(store, { concurrency: 3 });
+    for (const routine of first.list()) first.markRun(routine.name, Date.now() - 120_000);
+    const firstRuns: string[] = [];
+    const secondRuns: string[] = [];
+    await Promise.all([
+      first.tick(async (routine) => {
+        firstRuns.push(routine.name);
+        await delay(40);
+      }),
+      second.tick(async (routine) => {
+        secondRuns.push(routine.name);
+        await delay(40);
+      }),
+    ]);
+    assert.equal(firstRuns.length + secondRuns.length, 3);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('RoutineScheduler：执行期续租、续租失败隔离与空租约短路', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-heartbeat-'));
+  try {
+    const store = join(root, 'routines.json');
+    const scheduler = new RoutineScheduler(store, { leaseMs: 1000 });
+    scheduler.add({
+      name: 'heartbeat',
+      prompt: 'run',
+      modelAdapter: 'mock',
+      schedule: { kind: 'interval', minutes: 1 },
+      scope: 'server',
+    });
+    const internal = scheduler as unknown as {
+      claimRuns: (due: readonly Routine[], now: number, scope: string) => Promise<Routine[]>;
+      renewLeases: (claimed: readonly Routine[], scope: string) => Promise<void>;
+    };
+    const originalRenew = internal.renewLeases;
+    let renewCalls = 0;
+    let successfulRenewals = 0;
+    internal.renewLeases = async (claimed, scope) => {
+      renewCalls += 1;
+      if (renewCalls > 1) throw 'renew-failed';
+      await originalRenew.call(scheduler, claimed, scope);
+      successfulRenewals += 1;
+    };
+    try {
+      await scheduler.tick(async () => {
+        await delay(850);
+      }, 'server');
+    } finally {
+      internal.renewLeases = originalRenew;
+    }
+    assert.ok(renewCalls >= 2);
+    assert.ok(successfulRenewals >= 1);
+    assert.equal(typeof scheduler.list()[0]?.lastRun, 'number');
+    await originalRenew.call(scheduler, [], 'server');
+
+    scheduler.markRun('heartbeat', 0, 'server');
+    const now = Date.now();
+    const claimed = await internal.claimRuns(scheduler.runDue(now, 'server'), now, 'server');
+    const leaseBefore = claimed[0]?.leaseUntil ?? 0;
+    await originalRenew.call(scheduler, claimed, 'server');
+    const leaseAfter = scheduler.list()[0]?.leaseUntil ?? 0;
+    assert.ok(leaseAfter > leaseBefore);
+    const staleLeases = claimed.map((routine) => ({ ...routine, leaseId: `stale-${routine.leaseId}` }));
+    await originalRenew.call(scheduler, staleLeases, 'server');
+    assert.equal(scheduler.list()[0]?.leaseUntil, leaseAfter);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('RoutineScheduler：无效运行期参数返回机读错误', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-runtime-input-'));
+  try {
+    const scheduler = new RoutineScheduler(join(root, 'routines.json'));
+    assert.throws(
+      () => scheduler.add(null as unknown as Routine),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+    );
+    assert.throws(
+      () => scheduler.start(async () => undefined, Number.NaN),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+    );
+    assert.throws(
+      () => scheduler.markRun('missing', Number.NaN),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+    );
+    assert.throws(
+      () => scheduler.runDue(Number.NaN),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+    );
+    assert.throws(
+      () => new RoutineScheduler(join(root, 'bad-concurrency.json'), { concurrency: 0 }),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+    );
+    assert.throws(
+      () => new RoutineScheduler(join(root, 'bad-lease.json'), { leaseMs: 0 }),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+    );
+    const defaults = vi.spyOn(builtinDefaults, 'json').mockReturnValue({});
+    try {
+      assert.throws(
+        () => new RoutineScheduler(join(root, 'bad-defaults.json')),
+        (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
+      );
+    } finally {
+      defaults.mockRestore();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('RoutineStore：异步缺失文件与不可读路径均 fail-closed', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-store-'));
+  try {
+    const missing = new RoutineStore(join(root, 'missing.json'), () => true);
+    assert.deepEqual(await missing.loadAsync(), { routines: [] });
+    const directory = join(root, 'directory.json');
+    mkdirSync(directory);
+    const unreadable = new RoutineStore(directory, () => true);
+    await assert.rejects(
+      unreadable.loadAsync(),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.STORAGE_CORRUPT,
+    );
+    const invalid = join(root, 'invalid.json');
+    writeFileSync(invalid, JSON.stringify({ routines: [null] }));
+    await assert.rejects(
+      new RoutineStore(invalid, () => true).loadAsync(),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.STORAGE_CORRUPT,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('RoutineStore：持久化条目语义边界与错误文案', async () => {
+  assert.equal(RoutineStore.isRoutine({
+    name: 'x', prompt: 'p', modelAdapter: 'mock', schedule: { kind: 'interval' },
+  }), false);
+  assert.equal(RoutineStore.isRoutine({
+    name: 'x', prompt: 'p', modelAdapter: 'mock', schedule: { kind: 'cron' },
+  }), false);
+  assert.equal(RoutineStore.isRoutine({
+    name: 'x', prompt: 'p', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 }, leaseUntil: -1,
+  }), false);
+  assert.equal(RoutineStore.isRoutine({
+    name: 'x', prompt: 'p', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 }, leaseId: '',
+  }), false);
+  const internal = RoutineStore as unknown as {
+    corruptError: (reason: string, isolatedAt?: string, cause?: unknown) => AttestError;
+  };
+  assert.match(internal.corruptError('broken').message, /isolation failed/u);
+  assert.match(internal.corruptError('broken', '/q', new Error('why')).message, /isolated at \/q: Error: why/u);
+  const bad = new RoutineStore(`${tmpdir()}\u0000bad`, () => true) as unknown as {
+    quarantine: (reason: string) => never;
+    quarantineAsync: (reason: string) => Promise<never>;
+  };
+  assert.throws(() => bad.quarantine('bad'), AttestError);
+  await assert.rejects(bad.quarantineAsync('bad'), AttestError);
+});
+
+test('RoutineScheduler：认领与收尾内部异常被隔离，不执行未认领任务', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-tick-internal-'));
+  try {
+    const store = join(root, 'routines.json');
+    const scheduler = new RoutineScheduler(store);
+    scheduler.add({
+      name: 'claim-failure',
+      prompt: 'run',
+      modelAdapter: 'mock',
+      schedule: { kind: 'interval', minutes: 1 },
+    });
+    const storeFile = (scheduler as unknown as { readonly store: RoutineStore }).store;
+    const originalLoad = storeFile.loadAsync.bind(storeFile);
+    let loads = 0;
+    const load = vi.spyOn(storeFile, 'loadAsync').mockImplementation(async () => {
+      loads += 1;
+      if (loads === 2) throw new Error('claim-load-failed');
+      return originalLoad();
+    });
     let runs = 0;
-    scheduler.start(async () => {
+    await scheduler.tick(async () => {
       runs += 1;
-    }, 5, 'server');
-    await delay(25);
-    scheduler.stop();
-    scheduler.stop();
-    assert.ok(runs >= 1);
+    });
+    load.mockRestore();
+    assert.equal(runs, 0);
+
+    const internal = scheduler as unknown as {
+      completeRuns: (results: readonly RoutineRunResult[], scope: string) => Promise<void>;
+    };
+    await internal.completeRuns([{
+      name: 'claim-failure',
+      leaseId: 'stale',
+      ok: true,
+      at: Date.now(),
+    }], 'daemon');
+    const originalComplete = internal.completeRuns;
+    internal.completeRuns = async () => {
+      throw new Error('complete-failed');
+    };
+    try {
+      await scheduler.tick(async () => undefined);
+    } finally {
+      internal.completeRuns = originalComplete;
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

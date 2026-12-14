@@ -501,3 +501,12 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调在�
 硬预算请求必须提供正的有限 `maxOutputTokens`；输入估算取现有估算与消息 UTF-8 字节数
 的较大值，再计工具 schema。供应商真实计费、隐藏 token、图片和实时价格仍须由宿主核对；
 该估算不能替代供应商账单。
+
+## 9. 自动化、RPC 与文件审计扩展
+
+- `RoutineScheduler`（`/runtime`）用持久化 fencing 租约认领任务，同一批有界并发执行；
+  只有成功回调才提交 `lastRun`，失败写入 `lastFailure` 并在下一轮重试。租约执行期间持续续租。
+- `RpcProtocolSchema` 默认限制嵌套深度、节点数与数组长度，可通过构造选项显式收紧；
+  路径格式拒绝盘符绝对/相对路径、UNC 与 NUL。`RpcClientGenerator` 使用同一上限拒绝循环 schema。
+- `AuditLog`（`/receipts`）在跨实例锁内重读链尾；sidecar 写失败不返回成功序号。超过读取窗口时
+  `verify().ok` 为 `null`，只表示窗口不可完整校验，不会把未验证前缀报告为健康；追加前必须先轮转。

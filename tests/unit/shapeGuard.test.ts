@@ -11,6 +11,11 @@ import { describe, expect, it } from 'vitest';
 import { Shape } from '../../src/kernel/util/shapeGuard/shape.ts';
 
 describe('Shape 叶子组合子', () => {
+  it('纯静态类私有构造仍可由运行期边界用例实例化', () => {
+    const DirectShape = Shape as unknown as new () => Shape;
+    expect(new DirectShape()).toBeInstanceOf(Shape);
+  });
+
   it('isObject 收窄普通对象，排除 null 与数组', () => {
     assert.equal(Shape.isObject({}), true);
     assert.equal(Shape.isObject({ a: 1 }), true);

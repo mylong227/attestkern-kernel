@@ -1,12 +1,18 @@
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { RpcFieldSchema } from '../../contracts/ports/protocol/rpcFieldSchema.ts';
+import type { RpcValidationLimits } from '../../contracts/ports/protocol/rpcProtocol.ts';
 import { RpcProtocolSchema } from './rpcProtocolSchema.ts';
 
 /** 从协议 schema 生成 TypeScript 调用类型与 Markdown 方法表。 */
 export class RpcClientGenerator {
+  private readonly limits: RpcValidationLimits;
+
   /**
    * @param schema 已校验的协议 schema。
    */
-  public constructor(private readonly schema: RpcProtocolSchema) {}
+  public constructor(private readonly schema: RpcProtocolSchema) {
+    this.limits = schema.limits();
+  }
 
   /**
    * 生成无运行时依赖的 TypeScript 调用面。
@@ -14,12 +20,13 @@ export class RpcClientGenerator {
    */
   public generateTs(): string {
     const methods = this.schema.snapshot().methods;
+    const budget = { nodes: 0 };
     const entries = methods
       .map((method) =>
         [
           `  ${JSON.stringify(method.name)}: {`,
-          `    params: ${this.objectType(method.params)};`,
-          `    result: ${this.objectType(method.result)};`,
+          `    params: ${this.objectType(method.params, 0, budget)};`,
+          `    result: ${this.objectType(method.result, 0, budget)};`,
           `  };`,
         ].join('\n'),
       )
@@ -60,16 +67,32 @@ export class RpcClientGenerator {
   }
 
   /** 将字段表生成为 TS 对象类型。 */
-  private objectType(fields: Readonly<Record<string, RpcFieldSchema>>): string {
+  private objectType(
+    fields: Readonly<Record<string, RpcFieldSchema>>,
+    depth: number,
+    budget: { nodes: number },
+  ): string {
     const entries = Object.entries(fields);
     if (entries.length === 0) return 'Record<string, unknown>';
     return `{ ${entries
-      .map(([name, field]) => `${JSON.stringify(name)}${field.required === true ? '' : '?'}: ${this.fieldType(field)}`)
+      .map(([name, field]) =>
+        `${JSON.stringify(name)}${field.required === true ? '' : '?'}: ${this.fieldType(field, depth, budget)}`)
       .join('; ')} }`;
   }
 
   /** 将字段 schema 生成为 TS 类型。 */
-  private fieldType(field: RpcFieldSchema): string {
+  private fieldType(
+    field: RpcFieldSchema,
+    depth: number,
+    budget: { nodes: number },
+  ): string {
+    budget.nodes += 1;
+    if (depth > this.limits.maxDepth) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `RPC schema 嵌套超过 ${String(this.limits.maxDepth)} 层`);
+    }
+    if (budget.nodes > this.limits.maxNodes) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `RPC schema 节点数超过 ${String(this.limits.maxNodes)}`);
+    }
     if (field.enum !== undefined && field.enum.length > 0) {
       return field.enum.map((value) => JSON.stringify(value)).join(' | ');
     }
@@ -81,9 +104,11 @@ export class RpcClientGenerator {
       case 'boolean':
         return 'boolean';
       case 'array':
-        return `readonly (${field.items === undefined ? 'unknown' : this.fieldType(field.items)})[]`;
+        return `readonly (${field.items === undefined
+          ? 'unknown'
+          : this.fieldType(field.items, depth + 1, budget)})[]`;
       case 'object':
-        return this.objectType(field.properties ?? {});
+        return this.objectType(field.properties ?? {}, depth + 1, budget);
       default:
         return 'unknown';
     }

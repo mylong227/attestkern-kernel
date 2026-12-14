@@ -1742,6 +1742,10 @@
     {
       "file": "src/kernel/util/jsonlTailScanner.ts",
       "reason": "审计日志分块尾读器：仅由 receipts 子路径的文件审计链按需使用，不进入默认入口"
+    },
+    {
+      "file": "src/kernel/receipts/auditLog/auditWindow.ts",
+      "reason": "文件审计链有界读取窗口类型：仅由 receipts 子路径按需使用，不进入默认入口"
     }
   ]
 }

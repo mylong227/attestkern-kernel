@@ -5,3 +5,6 @@ export interface RpcProtocol {
   readonly version: number;
   readonly methods: readonly RpcMethodSchema[];
 }
+
+export type { RpcProtocolSchemaOptions } from './rpcProtocol/rpcProtocolSchemaOptions.ts';
+export type { RpcValidationLimits } from './rpcProtocol/rpcValidationLimits.ts';

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { AuditLog } from '../../src/kernel/receipts/auditLog.ts';
 import { HashChain } from '../../src/kernel/util/hashChain.ts';
+import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 
 test('AuditLog：追加、重启续链、sidecar 与完整性校验', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-log-'));
@@ -20,6 +21,87 @@ test('AuditLog：追加、重启续链、sidecar 与完整性校验', () => {
     assert.equal(resumed.record({ type: 'heartbeat', sessionId: 's1' }), 3);
     resumed.close();
     assert.equal(readFileSync(`${path}.head.json`, 'utf8').includes('"seq":3'), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('AuditLog：多实例写者在锁内重读链尾，不产生同 seq 分叉', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-lock-'));
+  try {
+    const path = join(root, 'audit.log');
+    const first = new AuditLog({ path });
+    const second = new AuditLog({ path });
+    assert.equal(first.record({ type: 'first' }), 1);
+    assert.equal(second.record({ type: 'second' }), 2);
+    first.close();
+    second.close();
+    const seqs = readFileSync(path, 'utf8').trim().split('\n').map((line) =>
+      (JSON.parse(line) as { readonly seq: number }).seq);
+    assert.deepEqual(seqs, [1, 2]);
+    assert.equal(new AuditLog({ path }).verify().ok, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('AuditLog：未配置目标、目标消失与运行期同步状态均显式 fail-closed', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-internal-'));
+  try {
+    const path = join(root, 'audit.log');
+    const log = new AuditLog({ path });
+    log.record({ type: 'one' });
+    const internal = log as unknown as {
+      writeHead: () => void;
+      syncState: () => void;
+    };
+    rmSync(path);
+    rmSync(`${path}.head.json`);
+    assert.throws(
+      () => internal.writeHead(),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.STORAGE_CORRUPT,
+    );
+    internal.syncState();
+    assert.deepEqual(log.verify(), { ok: true, count: 0 });
+    log.close();
+
+    const partialPath = join(root, 'partial.log');
+    writeFileSync(partialPath, `${JSON.stringify({ type: 'partial', seq: 1 })}\n`);
+    const partial = new AuditLog({ path: partialPath });
+    assert.throws(
+      () => (partial as unknown as { syncState: () => void }).syncState(),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.STORAGE_CORRUPT,
+    );
+    assert.equal(partial.record({ type: 'append-partial' }), undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('AuditLog：锁冲突、空白行与截断缺少 sidecar 均不写入', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-branches-extra-'));
+  try {
+    const path = join(root, 'locked.log');
+    const locked = new AuditLog({ path });
+    const lock = vi.spyOn(FileLock.prototype, 'withLock').mockReturnValue(false);
+    try {
+      assert.equal(locked.record({ type: 'locked' }), undefined);
+    } finally {
+      lock.mockRestore();
+    }
+
+    const blankPath = join(root, 'blank.log');
+    const blank = new AuditLog({ path: blankPath });
+    writeFileSync(blankPath, '\n \n');
+    assert.deepEqual(blank.read(), []);
+
+    const truncatedPath = join(root, 'truncated.log');
+    const writer = new AuditLog({ path: truncatedPath, maxReadBytes: 128 });
+    writer.record({ type: 'one', detail: 'x'.repeat(300) });
+    writer.close();
+    rmSync(`${truncatedPath}.head.json`);
+    const truncated = new AuditLog({ path: truncatedPath, maxReadBytes: 128 });
+    assert.equal(truncated.record({ type: 'append' }), undefined);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -97,6 +179,11 @@ test('AuditLog：链字段缺失、seq 错位、prev 断裂、sidecar 缺失与�
     writeFileSync(path, badSeq.map((line) => JSON.stringify(line)).join('\n') + '\n');
     assert.equal(new AuditLog({ path }).verify().ok, false);
 
+    const brokenPath = join(root, 'broken-chain.log');
+    writeFileSync(brokenPath, badSeq.map((line) => JSON.stringify(line)).join('\n') + '\n');
+    const broken = new AuditLog({ path: brokenPath });
+    assert.equal(broken.record({ type: 'append-broken' }), undefined);
+
     const brokenPrev = [{ ...good[0] }, { ...good[1], prev: 'f'.repeat(64) }];
     writeFileSync(path, brokenPrev.map((line) => JSON.stringify(line)).join('\n') + '\n');
     assert.equal(new AuditLog({ path }).verify().ok, false);
@@ -136,6 +223,7 @@ test('AuditLog：链字段缺失、seq 错位、prev 断裂、sidecar 缺失与�
     missingTarget.record({ type: 'one' });
     missingTarget.close();
     rmSync(missingTargetPath);
+    assert.equal(missingTarget.record({ type: 'append-missing' }), undefined);
     assert.equal(new AuditLog({ path: missingTargetPath }).verify().ok, false);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -183,6 +271,7 @@ test('AuditLog：撕裂尾行自愈、垃圾/null 拒绝与运行期损坏 fail-
     const runtimePath = join(root, 'runtime.log');
     const runtime = new AuditLog({ path: runtimePath });
     writeFileSync(runtimePath, 'not-json\n');
+    assert.equal(runtime.record({ type: 'append-corrupt' }), undefined);
     assert.equal(runtime.verify().ok, false);
     assert.throws(
       () => runtime.read(),
@@ -193,6 +282,8 @@ test('AuditLog：撕裂尾行自愈、垃圾/null 拒绝与运行期损坏 fail-
     const unterminated = new AuditLog({ path: unterminatedPath });
     writeFileSync(unterminatedPath, '{"type":"x"}');
     assert.equal(unterminated.verify().ok, false);
+    assert.equal(unterminated.record({ type: 'append-unterminated' }), undefined);
+    assert.equal(unterminated.verify().ok, null);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -211,9 +302,33 @@ test('AuditLog：窗口截断、读写失败与 sidecar 写入失败分支', () 
     const windowed = new AuditLog({ path: windowPath, maxReadBytes: 500 });
     const report = windowed.verify();
     assert.equal(report.truncated, true, JSON.stringify(report));
+    assert.equal(report.ok, null);
     assert.equal(typeof report.firstSeq, 'number');
     rmSync(`${windowPath}.head.json`);
     assert.equal(windowed.verify().ok, null);
+
+    const prefixPath = join(root, 'prefix.log');
+    const prefixWriter = new AuditLog({ path: prefixPath });
+    prefixWriter.record({ type: 'one', detail: 'a'.repeat(250) });
+    prefixWriter.record({ type: 'two', detail: 'b'.repeat(250) });
+    prefixWriter.record({ type: 'three', detail: 'c'.repeat(250) });
+    prefixWriter.close();
+    const prefixLines = readFileSync(prefixPath, 'utf8').trimEnd().split('\n');
+    prefixLines[0] = prefixLines[0]!.replace('"one"', '"ONE"');
+    writeFileSync(prefixPath, `${prefixLines.join('\n')}\n`);
+    const prefixReport = new AuditLog({ path: prefixPath, maxReadBytes: 800 }).verify();
+    assert.equal(prefixReport.ok, null);
+    assert.equal(prefixReport.truncated, true);
+
+    const oversizedPath = join(root, 'oversized-tail.log');
+    const oversized = new AuditLog({ path: oversizedPath, maxReadBytes: 64 });
+    oversized.record({ type: 'large', detail: 'x'.repeat(500) });
+    oversized.close();
+    assert.deepEqual(new AuditLog({ path: oversizedPath, maxReadBytes: 64 }).verify().ok, null);
+    assert.equal(
+      new AuditLog({ path: oversizedPath, maxReadBytes: 64 }).record({ type: 'append' }),
+      undefined,
+    );
 
     const malformedTruncatedPath = join(root, 'malformed-truncated.log');
     const malformedTruncated = new AuditLog({ path: malformedTruncatedPath, maxReadBytes: 20 });
@@ -232,7 +347,7 @@ test('AuditLog：窗口截断、读写失败与 sidecar 写入失败分支', () 
     const emptyWindowPath = join(root, 'empty-window.log');
     const emptyWindow = new AuditLog({ path: emptyWindowPath, maxReadBytes: 3 });
     writeFileSync(emptyWindowPath, `${'x'.repeat(50)}\n\n`);
-    assert.equal(emptyWindow.verify().ok, true);
+    assert.equal(emptyWindow.verify().ok, null);
 
     const legacyWindowPath = join(root, 'legacy-window.log');
     const legacyWindow = new AuditLog({ path: legacyWindowPath, maxReadBytes: 100 });
@@ -299,7 +414,8 @@ test('AuditLog：窗口截断、读写失败与 sidecar 写入失败分支', () 
     const blockedHeadPath = join(root, 'blocked-head.log');
     mkdirSync(`${blockedHeadPath}.head.json`);
     const blocked = new AuditLog({ path: blockedHeadPath });
-    blocked.record({ type: 'one' });
+    assert.equal(blocked.record({ type: 'one' }), undefined);
+    assert.equal(statSync(blockedHeadPath).size, 0);
     assert.equal(blocked.verify().ok, false);
     blocked.close();
 

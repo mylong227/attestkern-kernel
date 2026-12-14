@@ -235,16 +235,20 @@ test('CR5：超时窗口内被杀子进程先 close ⇒ 仍归因 timedOut（不
   await withPlatform('win32', async () => {
     taskkillThrows = false;
     taskkillDelayMs = 40;
+    vi.useFakeTimers();
     try {
       const child = useChild(new FakeChild({ pid: 999 }));
       const pending = VerifyCommandRunner.run('slow', 'C:/ws', 5, 1_024);
       // 定时器 5ms 触发后 taskkill 还在跑，被杀的 cmd.exe 先发 close。
       setTimeout(() => child.emit('close', 1), 10);
+      await vi.advanceTimersByTimeAsync(10);
+      await vi.advanceTimersByTimeAsync(40);
       const outcome = await pending;
       assert.equal(outcome.timedOut, true, '超时归因不得被子进程 close 抢先抹掉');
       assert.match(outcome.error ?? '', /超时（5ms）/u);
       assert.equal(outcome.ok, false);
     } finally {
+      vi.useRealTimers();
       taskkillDelayMs = 0;
     }
   });

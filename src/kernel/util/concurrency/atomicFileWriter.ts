@@ -287,6 +287,7 @@ export class AtomicFileWriter {
     to: string,
     beforeAttempt?: ((attempt: number) => void) | undefined,
   ): Promise<void> {
+    AtomicFileWriter.assertReplaceableTarget(to);
     let last: unknown;
     for (let attempt = 0; attempt < AtomicFileWriter.MAX_RENAME_ATTEMPTS; attempt += 1) {
       try {
@@ -322,6 +323,7 @@ export class AtomicFileWriter {
     to: string,
     beforeAttempt?: ((attempt: number) => void) | undefined,
   ): void {
+    AtomicFileWriter.assertReplaceableTarget(to);
     let last: unknown;
     for (let attempt = 0; attempt < AtomicFileWriter.MAX_RENAME_ATTEMPTS; attempt += 1) {
       try {
@@ -359,6 +361,17 @@ export class AtomicFileWriter {
   private static retryable(error: unknown): boolean {
     const code = AtomicFileWriter.codeOf(error);
     return code === 'EPERM' || code === 'EACCES' || code === 'EBUSY' || code === 'EEXIST';
+  }
+
+  /** 目标必须是普通文件或不存在；目录等类型立即失败，不做无意义重试。 */
+  private static assertReplaceableTarget(target: string): void {
+    try {
+      if (statSync(target).isFile()) return;
+    } catch (error) {
+      if (AtomicFileWriter.codeOf(error) === 'ENOENT') return;
+      throw error;
+    }
+    throw new AttestError(ErrorCode.INTERNAL_ERROR, `原子替换目标不是普通文件: ${target}`);
   }
 
   /**

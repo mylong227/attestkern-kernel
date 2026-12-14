@@ -1,0 +1,5 @@
+{
+  "maxDepth": 64,
+  "maxNodes": 10000,
+  "maxArrayItems": 10000
+}

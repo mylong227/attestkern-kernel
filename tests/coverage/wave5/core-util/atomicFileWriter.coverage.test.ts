@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
+import { AttestError, ErrorCode } from '../../../../src/contracts/errors/attestError.ts';
 import { AtomicFileWriter } from '../../../../src/kernel/util/concurrency/atomicFileWriter.ts';
 
 const roots: string[] = [];
@@ -26,6 +27,44 @@ const rootOf = (): string => {
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+test('目标为目录即失败；非对象错误码读取返回 undefined', () => {
+  const root = rootOf();
+  const directory = join(root, 'target');
+  mkdirSync(directory);
+  assert.throws(
+    () => AtomicFileWriter.writeSync(directory, 'x'),
+    (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INTERNAL_ERROR,
+  );
+  const internal = AtomicFileWriter as unknown as { codeOf: (error: unknown) => string | undefined };
+  assert.equal(internal.codeOf('primitive-error'), undefined);
+});
+
+test('POSIX 模式读取目录与目录 fsync 的可选分支', async () => {
+  const root = rootOf();
+  const directory = join(root, 'directory');
+  mkdirSync(directory);
+  const file = join(root, 'file.txt');
+  writeFileSync(file, 'x');
+  const original = process.platform;
+  Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
+  const internal = AtomicFileWriter as unknown as {
+    modeOf: (target: string) => Promise<number | undefined>;
+    modeOfSync: (target: string) => number | undefined;
+    syncDirectory: (target: string) => Promise<void>;
+    assertReplaceableTarget: (target: string) => void;
+  };
+  try {
+    assert.equal(await internal.modeOf(directory), undefined);
+    assert.equal(internal.modeOfSync(directory), undefined);
+    assert.equal(typeof await internal.modeOf(file), 'number');
+    assert.equal(typeof internal.modeOfSync(file), 'number');
+    await internal.syncDirectory(file);
+    assert.throws(() => internal.assertReplaceableTarget(`${root}\u0000bad`));
+  } finally {
+    Object.defineProperty(process, 'platform', { value: original, configurable: true });
+  }
 });
 
 /** 造一个带指定 code 的错误（模拟 Windows 占用）。 */

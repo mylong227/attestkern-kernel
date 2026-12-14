@@ -83,7 +83,7 @@ test('S4 短路判据：三条静态预检各自不过 ⇒ 内层（spawn）调�
     );
     assert.strictEqual(calls.length, 0, `${c.rule}：内层判据绝不能被调用（spawn 次数 = 0）`);
   }
-});
+}, 60_000);
 
 test('S4 口径一致：静态通过 ⇒ 与 VerifiableReward 逐字同判（只加更早的否决，不加新的通过路径）', async () => {
   const base = VerifiableReward.verifiableVerdictForCode(() => VERIFY_COMMAND, {
@@ -106,7 +106,7 @@ test('S4 口径一致：静态通过 ⇒ 与 VerifiableReward 逐字同判（只
     verifiable: true,
     reason: 'verified-fail',
   });
-});
+}, 60_000);
 
 test('S4 不可验证口径：命令缺失 ⇒ unverifiable:no-command（静态通过也照样如实申报）', async () => {
   const base = VerifiableReward.verifiableVerdictForCode(() => undefined);

@@ -989,14 +989,14 @@ test('BrowserSession：缺图数据 / 标题失败 / 加载事件缺席时超时
 
 // ------------------------------ ChromeProcess ------------------------------
 
-test('ChromeProcess：启动失败（提前退出）后回收，kill 幂等', async () => {  const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-cov-a-'));
+test('ChromeProcess：启动失败（提前退出或超时）后回收，kill 幂等', async () => {  const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-cov-a-'));
   try {
     const chrome = new ChromeProcess({
       executable: process.execPath,
       userDataDir,
       launchTimeoutMs: 500,
     });
-    await assert.rejects(chrome.launch(), /浏览器进程提前退出|未能在/u);
+    await assert.rejects(chrome.launch(), /浏览器进程提前退出|浏览器未在/u);
     chrome.kill();
     chrome.kill();
     assert.equal(chrome.constructor.name, 'ChromeProcess');
