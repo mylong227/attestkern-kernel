@@ -9,6 +9,9 @@
  */
 export { ReceiptChain } from './kernel/receipts/receiptChain.ts';
 export type { ReceiptSigner } from './kernel/receipts/receiptChain.ts';
+export { AuditLog } from './kernel/receipts/auditLog.ts';
+export type { AuditChainReport } from './contracts/ports/server/auditChainReport.ts';
+export type { AuditLogOptions } from './contracts/ports/server/auditLogOptions.ts';
 export { AatExporter } from './kernel/receipts/aatExporter.ts';
 export { ConformalAatVerifier } from './kernel/receipts/conformalAatVerifier.ts';
 export type { ConformalAatProblem } from './contracts/ports/receipts/conformalAat/conformalAatProblem.ts';

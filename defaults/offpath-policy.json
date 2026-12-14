@@ -1710,6 +1710,34 @@
     {
       "file": "src/kernel/util/workspaceSafeFs/workspaceSafeStatResult.ts",
       "reason": "WorkspaceSafeFs 探测结果类型（规则 9 单类型拆分，仅被主类类型引用）"
+    },
+    {
+      "prefix": "src/kernel/protocol/",
+      "reason": "RPC 协议 schema 校验与生成器：经 runtime 子路径按需消费，顶层 index 不导出"
+    },
+    {
+      "prefix": "src/kernel/automation/",
+      "reason": "routine 调度实现：经 runtime 子路径按需消费，避免默认入口加载第三方调度依赖"
+    },
+    {
+      "file": "src/kernel/receipts/auditLog.ts",
+      "reason": "文件审计链实现：经 receipts 子路径按需消费，默认入口只保留核心回执 API"
+    },
+    {
+      "prefix": "src/contracts/ports/protocol/",
+      "reason": "RPC 协议纯类型契约：由 runtime 协议实现按需引用，默认入口不导出"
+    },
+    {
+      "prefix": "src/contracts/ports/schedule/",
+      "reason": "routine 调度纯类型契约：由 runtime 调度实现按需引用，默认入口不导出"
+    },
+    {
+      "file": "src/contracts/ports/server/auditChainReport.ts",
+      "reason": "文件审计链报告类型：经 receipts 子路径按需消费"
+    },
+    {
+      "file": "src/contracts/ports/server/auditLogOptions.ts",
+      "reason": "文件审计链选项类型：经 receipts 子路径按需消费"
     }
   ]
 }

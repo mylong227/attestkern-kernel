@@ -1,3 +1,10 @@
+## 0.1.0-alpha.65 — 2026-12-14
+
+- 新增通用 `RpcProtocolSchema` 与 `RpcClientGenerator`：递归校验必填、枚举、嵌套、格式与扩展字段，并生成 TypeScript 调用面和文档表。
+- 新增 `RoutineScheduler` 内核实现：cron/interval、跨 scope 隔离、跨进程锁、原子落盘、损坏隔离与周期 tick。
+- 新增 `AuditLog` 文件审计链：JSONL、HMAC/SHA-256 续链、sidecar 恢复、窗口校验与篡改检测。
+- 现有 `ContextAssembler` / `ContextCompactor` / `TokenEstimator` continue to form the kernel context service consumed by the app.
+
 ## 0.1.0-alpha.64 — 2026-12-14
 
 ### Added

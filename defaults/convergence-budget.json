@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-14",
   "metrics": {
     "src.lines": {
-      "max": 192152,
-      "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
+      "max": 193258,
+      "note": "理由：2026-12-14 W1/W2：RoutineScheduler 可读错误归因改为 String(error)，净增 1 行；旧预算不可达"
     },
     "src.files": {
-      "max": 2773,
-      "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 按 boundary 规则 9 拆分 4 个类型文件（每个顶层类型一文件），src +14 行/+4 文件，index 单根不可达同步 +14；旧预算不可达"
+      "max": 2791,
+      "note": "理由：2026-12-14 W1/W2：新增 RpcProtocolSchema、RpcClientGenerator、RoutineScheduler、AuditLog 及其契约/判据，旧预算不可达；公开子路径与验证门禁数量不增"
     },
     "src.exportClasses": {
-      "max": 913,
-      "note": "理由：2026-12-14 W1-2：新增 WorkspaceSafeFs（工作区只读安全文件访问通用实现）与 4 条判据，应用侧 SafeFs 收敛到该实现；src +256 行/1 文件/1 导出类，index 单根不可达同步 +256；旧预算不可达"
+      "max": 917,
+      "note": "理由：2026-12-14 W1/W2：新增 RpcProtocolSchema、RpcClientGenerator、RoutineScheduler、AuditLog 及其契约/判据，旧预算不可达；公开子路径与验证门禁数量不增"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 24881,
-      "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
+      "max": 25987,
+      "note": "理由：2026-12-14 W1/W2：RoutineScheduler 可读错误归因改为 String(error)，净增 1 行；旧预算不可达"
     }
   }
 }
