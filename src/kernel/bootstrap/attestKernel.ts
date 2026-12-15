@@ -492,6 +492,7 @@ export class AttestKernel {
       approvals: this.runtime.approvals.name,
       sandbox: this.runtime.sandbox.name,
       egress: SandboxCapabilityTable.egress(this.config.ssrfPolicy?.networkEgress),
+      networkIsolation: SandboxCapabilityTable.networkIsolation(this.config.ssrfPolicy?.networkEgress),
       workbench:
         workbench === undefined
           ? undefined

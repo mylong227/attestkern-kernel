@@ -295,3 +295,24 @@ test('format：逐条给出状态与依据，提示行按 real 区分「提示/�
   assert.equal(lines.length, 8);
 });
 
+
+test('SandboxCapabilityTable.networkIsolation：配置档位与真实隔离强度分层报告', () => {
+  const linuxHard = SandboxCapabilityTable.networkIsolation({ mode: 'blocked' }, 'linux', () => true);
+  assert.equal(linuxHard.level, 'hard-block');
+  assert.equal(linuxHard.osEnforced, true);
+
+  const windowsProxy = SandboxCapabilityTable.networkIsolation({ proxyPort: 8080 }, 'win32', () => false);
+  assert.equal(windowsProxy.level, 'proxy-enforced');
+  assert.equal(windowsProxy.osEnforced, false);
+  assert.ok(windowsProxy.limitations.some((line) => line.includes('代理环境变量')));
+
+  const advisory = SandboxCapabilityTable.networkIsolation({ mode: 'blocked' }, 'darwin', () => false);
+  assert.equal(advisory.level, 'advisory');
+  assert.equal(SandboxCapabilityTable.withCanary(advisory, false).level, 'advisory');
+  const canary = SandboxCapabilityTable.withCanary(advisory, true);
+  assert.equal(canary.level, 'hard-block');
+  assert.equal(canary.limitations.length, 0);
+
+  const none = SandboxCapabilityTable.networkIsolation({}, 'linux', () => false);
+  assert.equal(none.level, 'none');
+});

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { AuditLog } from '../../src/kernel/receipts/auditLog.ts';
+import { AuditSegmentManifestStore } from '../../src/kernel/receipts/auditLog/auditSegmentManifestStore.ts';
 import { HashChain } from '../../src/kernel/util/hashChain.ts';
 import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 
@@ -486,6 +487,76 @@ test('AuditLog：窗口截断、读写失败与 sidecar 写入失败分支', () 
     const missingPath = join(root, 'missing.log');
     const missing = new AuditLog({ path: missingPath });
     assert.deepEqual(missing.verify(), { ok: true, count: 0 });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('AuditLog：分段轮转后跨段全链可验证且不再停写', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-rotation-'));
+  try {
+    const path = join(root, 'rotating.log');
+    const log = new AuditLog({ path, hmacKey: 'test-key', maxReadBytes: 512, rotation: true });
+    const total = 40;
+    for (let i = 0; i < total; i += 1) {
+      assert.equal(log.record({ type: 'step', detail: `payload-${String(i)}-${'x'.repeat(80)}` }), i + 1);
+    }
+    log.close();
+
+    const store = new AuditSegmentManifestStore(path, false);
+    const manifest = store.read();
+    assert.ok(manifest.segments.length > 1, JSON.stringify(manifest.segments.length));
+    assert.ok(existsSync(store.segmentPath(1)));
+
+    const reader = new AuditLog({ path, hmacKey: 'test-key', maxReadBytes: 512, rotation: true });
+    const report = reader.verify();
+    assert.equal(report.ok, true, JSON.stringify(report));
+    assert.equal(report.count, total);
+    assert.equal(reader.read().length, total);
+    assert.equal(reader.record({ type: 'after-restart' }), total + 1);
+    reader.close();
+    assert.equal(new AuditLog({ path, hmacKey: 'test-key', rotation: true }).verify().ok, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('AuditLog：分段轮转中断恢复与旧段损坏可定位', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-rotation-crash-'));
+  try {
+    const path = join(root, 'crash.log');
+    const log = new AuditLog({ path, maxReadBytes: 512, rotation: true });
+    for (let i = 0; i < 6; i += 1) {
+      assert.ok(log.record({ type: 'step', detail: `p-${i}-${'x'.repeat(80)}` }) !== undefined);
+    }
+    log.close();
+
+    const store = new AuditSegmentManifestStore(path, false);
+    const firstSegment = store.segmentPath(1);
+    // 模拟 rename 完成但活动文件未建立：删除当前活动文件，构造时应按清单补建空活动文件。
+    // 模拟活动文件在封存后尚未建立的崩溃窗口：清单末段 seq 已知，活动文件中的未封存事件丢失。
+    rmSync(path);
+    const recovered = new AuditLog({ path, maxReadBytes: 512, rotation: true });
+    const surviving = recovered.verify();
+    assert.equal(surviving.ok, true, JSON.stringify(surviving));
+    // 链从清单末段续接（此处为 seq 4），不虚构已丢失的活动事件。
+    assert.equal(recovered.record({ type: 'after-crash' }), (surviving.count ?? 0) + 1);
+    recovered.close();
+    assert.equal(new AuditLog({ path, maxReadBytes: 512, rotation: true }).verify().ok, true);
+
+    // 旧段内容被替换：verify 必须变红并指出损坏位置。
+    const lines = readFileSync(firstSegment, 'utf8').trimEnd().split('\n');
+    const first = JSON.parse(lines[0]!) as Record<string, unknown>;
+    first['detail'] = 'tampered';
+    writeFileSync(firstSegment, `${JSON.stringify(first)}\n${lines.slice(1).join('\n')}\n`);
+    const broken = new AuditLog({ path, maxReadBytes: 512, rotation: true });
+    const tamperReport = broken.verify();
+    assert.equal(tamperReport.ok, false);
+    assert.equal(tamperReport.brokenAt, 1);
+    assert.match(String(tamperReport.reason), /篡改/u);
+    // 与单文件语义一致：record 信任 head 侧车续写，完整链校验由 verify() 显式承担。
+    // 篡改一旦被 verify 发现，复核方应据此拒收该审计包。
+    assert.equal(broken.read().length, surviving.count + 1);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-15",
   "metrics": {
     "src.lines": {
-      "max": 194253,
-      "note": "理由：2026-12-15 CR 修复：恢复全源覆盖率门禁、补齐 routine 退避与租约中止、审计构造锁和目录 rename 重试；旧预算无法表达这些正确性修复"
+      "max": 194959,
+      "note": "理由：2026-12-15 CR 收尾：AuditLog 分段轮转的链起点锚定、空活动文件读取、崩溃恢复与 verify 链感知修复新增代码；旧预算不可达"
     },
     "src.files": {
-      "max": 2799,
-      "note": "理由：2026-12-14 二轮 CR：RoutineStore 从 32 方法调度器拆出，并按一文件一主类型规则新增 6 个辅助类型文件；旧预算不可达"
+      "max": 2814,
+      "note": "理由：2026-12-15 CR 二轮：审计日志内置分段轮转与跨段链校验、网络隔离能力三档自述、DoctorReport 构建器、外部 WitnessPort 与三档回执验证、二项统计区间与红队语料门禁；均为可审计的正确性修复，旧预算不可达"
     },
     "src.exportClasses": {
-      "max": 921,
-      "note": "理由：2026-12-14 二轮 CR：RoutineStore 作为调度器组合依赖导出，新增 1 个导出类；主调度器方法数从 32 降至 24 以下"
+      "max": 926,
+      "note": "理由：2026-12-15 CR 二轮：审计日志内置分段轮转与跨段链校验、网络隔离能力三档自述、DoctorReport 构建器、外部 WitnessPort 与三档回执验证、二项统计区间与红队语料门禁；均为可审计的正确性修复，旧预算不可达"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -59,12 +59,12 @@
       "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
     },
     "docs.bytes": {
-      "max": 118912,
-      "note": "理由：2026-12-14 二轮 CR：API 文档新增调度租约、RPC 资源预算与审计截断语义 779 字节；旧预算不可达"
+      "max": 120673,
+      "note": "理由：2026-12-15 CR 二轮文档：API.md 增补审计分段轮转、WitnessPort 三档、网络隔离能力、DoctorReport 与统计/红队门禁说明，SECURITY.md 增补 witness 边界；旧 docs.bytes 预算不可达"
     },
     "scripts.lines": {
-      "max": 15995,
-      "note": "理由：2026-12-15 CR 修复：恢复全源覆盖率门禁、补齐 routine 退避与租约中止、审计构造锁和目录 rename 重试；旧预算无法表达这些正确性修复"
+      "max": 16124,
+      "note": "理由：2026-12-15 CR 二轮：审计分段轮转、网络隔离三档、DoctorReport、WitnessPort、统计区间与红队语料门禁；红队脚本保留型标注使旧 scripts.lines 预算不可达"
     },
     "verify.gates": {
       "max": 6,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 26896,
-      "note": "理由：2026-12-15 CR 修复：恢复全源覆盖率门禁、补齐 routine 退避与租约中止、审计构造锁和目录 rename 重试；旧预算无法表达这些正确性修复"
+      "max": 27512,
+      "note": "理由：2026-12-15 CR 收尾：AuditLog 分段轮转的链起点锚定、空活动文件读取、崩溃恢复与 verify 链感知修复新增代码；旧预算不可达"
     }
   }
 }

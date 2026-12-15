@@ -106,7 +106,9 @@
     "native:check": "node --experimental-transform-types scripts/NativeContractCheck.ts",
     "native:parity": "npm run build && node --experimental-transform-types scripts/nativeParity.ts",
     "docs:config": "node scripts/configDocTable.ts",
-    "docs:config:check": "node scripts/configDocTable.ts --check"
+    "docs:config:check": "node scripts/configDocTable.ts --check",
+    "redteam:check": "node scripts/redTeamCorpus.ts --check",
+    "redteam:update": "node scripts/redTeamCorpus.ts --update"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.5.0",

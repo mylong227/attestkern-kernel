@@ -165,9 +165,9 @@ R1–R5 的执行路径与边界：
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 16 | 890 | 0 | 307 |
-| contracts | 664 | 14,747 | 68 | 0 |
-| kernel | 1900 | 164,613 | 2271 | 341 |
+| entry | 16 | 901 | 0 | 311 |
+| contracts | 672 | 14,840 | 68 | 0 |
+| kernel | 1907 | 165,215 | 2275 | 343 |
 | protocols | 220 | 14,315 | 130 | 72 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -178,13 +178,13 @@ R1–R5 的执行路径与边界：
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/attestError.ts` | 201 |
+| `src/contracts/errors/attestError.ts` | 202 |
 | `src/kernel/util/errorMessage.ts` | 139 |
 | `src/kernel/util/logger.ts` | 134 |
 | `src/contracts/ports/tool/toolNames.ts` | 88 |
 | `src/kernel/config/kernelEnv.ts` | 76 |
 | `src/kernel/util/toolTexts.ts` | 52 |
-| `src/kernel/util/shapeGuard/shape.ts` | 49 |
+| `src/kernel/util/shapeGuard/shape.ts` | 50 |
 | `src/kernel/util/harnessTexts/harnessTexts.ts` | 45 |
 | `src/kernel/protocolsSupport.ts` | 33 |
 | `src/kernel/receipts/jcs.ts` | 28 |

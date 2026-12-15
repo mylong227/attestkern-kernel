@@ -16,7 +16,10 @@ export type { WorkflowResult } from './kernel/autonomy/workflowTypes/workflowRes
 export type { WorkflowStepResult } from './kernel/autonomy/workflowTypes/workflowStepResult.ts';
 export * from './kernel/capability/schemas/wasmSkillSchema.ts';
 export * from './kernel/composition/runtime.ts';
+export * from './kernel/composition/doctorReportBuilder.ts';
 export * from './kernel/composition/serviceKeys.ts';
+export type { DoctorReport } from './contracts/ports/runtime/doctorReport.ts';
+export type { DoctorCheck } from './contracts/ports/runtime/doctorCheck.ts';
 export * from './kernel/config/configError.ts';
 export * from './kernel/config/configFactory.ts';
 export * from './kernel/config/configFile.ts';

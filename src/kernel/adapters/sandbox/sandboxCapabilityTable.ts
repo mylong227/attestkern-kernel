@@ -25,6 +25,7 @@ import { ReportTexts } from '../../util/reportTexts/reportTexts.ts';
 import type { LandlockProbeReport } from './linuxLandlockSandbox.ts';
 import { LinuxLandlockSandbox } from './linuxLandlockSandbox.ts';
 import type { SandboxCapabilityInput } from "./sandboxCapabilityTable/sandboxCapabilityInput.ts";
+import type { NetworkIsolationCapability } from '../../../contracts/ports/runtime/sandbox/networkIsolationCapability.ts';
 
 export type { SandboxCapabilityEntry } from '../../../contracts/ports/runtime/sandbox/sandboxCapabilityEntry.ts';
 export type { SandboxCapabilityInput } from "./sandboxCapabilityTable/sandboxCapabilityInput.ts";
@@ -37,6 +38,71 @@ export class SandboxCapabilityTable {
   public static egress(options: Pick<import('../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts').NetworkEgressOptions, 'mode' | 'proxyPort'> = {}): 'proxy' | 'blocked' | 'none' {
     if (options.mode === 'blocked') return 'blocked';
     return (options.proxyPort ?? 0) > 0 ? 'proxy' : 'none';
+  }
+
+  /**
+   * 网络出口隔离的机器可读自述：区分 OS 强制阻断、代理强制、仅建议三档。
+   *
+   * 判定不 spawn 进程；`hard-block` 只在本机存在 bwrap/unshare 且配置要求 blocked 时申报，
+   * Windows 代理变量与 Landlock（仅文件）一律不冒充硬阻断。真实 canary 由宿主执行后
+   * 通过 `withCanary` 升级档位。
+   */
+  public static networkIsolation(
+    options: Pick<import('../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts').NetworkEgressOptions, 'mode' | 'proxyPort'> = {},
+    platform = process.platform,
+    commandExists: (command: string) => boolean = (command) => SandboxCapabilityTable.commandOnPath(command, platform),
+  ): NetworkIsolationCapability {
+    const limitations: string[] = [];
+    const hardBackend = platform === 'linux' && (commandExists('bwrap') || commandExists('unshare'));
+    if (hardBackend && options.mode === 'blocked') {
+      return {
+        platform,
+        level: 'hard-block',
+        basis: `linux + ${commandExists('bwrap') ? 'bwrap' : 'unshare'} --unshare-net + mode=blocked`,
+        osEnforced: true,
+        limitations: [],
+        canaryHint: '',
+      };
+    }
+    if ((options.proxyPort ?? 0) > 0) {
+      limitations.push('代理环境变量仅对遵守它的客户端生效；原生直连未被内核封锁');
+    }
+    if (platform === 'win32') {
+      limitations.push('Windows 原生缺少 OS 级出口强制路由，需 WFP/AppContainer 等后续能力');
+    }
+    if (platform === 'linux' && !hardBackend) {
+      limitations.push('未探测到 bwrap/unshare，无法提供 OS 级网络命名空间隔离');
+    }
+    if (platform === 'darwin') {
+      limitations.push('seatbelt 网络直连阻断尚未有真实 canary 证据');
+    }
+    const level = options.mode === 'blocked'
+      ? 'advisory'
+      : (options.proxyPort ?? 0) > 0 ? 'proxy-enforced' : 'none';
+    return {
+      platform,
+      level,
+      basis: `mode=${options.mode ?? 'unset'} proxyPort=${String(options.proxyPort ?? 0)}`,
+      osEnforced: false,
+      limitations,
+      canaryHint: '运行 sandbox:canary --real 后可用 withCanary 升级档位',
+    };
+  }
+
+  /** 宿主用真实 canary 结果升级档位（只允许从非 hard-block 升到 hard-block）。 */
+  public static withCanary(
+    capability: NetworkIsolationCapability,
+    canaryPassed: boolean,
+  ): NetworkIsolationCapability {
+    if (!canaryPassed || capability.level === 'hard-block') return capability;
+    return {
+      ...capability,
+      level: 'hard-block',
+      osEnforced: true,
+      basis: `${capability.basis} + real-canary`,
+      limitations: [],
+      canaryHint: '',
+    };
   }
   /** 表内 profile 的顺序（与 `--sandbox` 帮助一致：策略类在前，OS 级在后）。 */
   public static readonly PROFILES: readonly SandboxProfile[] = [

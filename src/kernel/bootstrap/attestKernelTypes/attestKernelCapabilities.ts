@@ -12,6 +12,8 @@ export interface AttestKernelCapabilities {
   readonly sandbox: string;
   /** 已配置客户端的出口档位；none 不代表 OS 级网络封锁。 */
   readonly egress: 'proxy' | 'blocked' | 'none';
+  /** 网络出口隔离的机器可读能力自述（区分硬阻断/代理强制/仅建议）。 */
+  readonly networkIsolation: import('../../../contracts/ports/runtime/sandbox/networkIsolationCapability.ts').NetworkIsolationCapability;
   readonly workbench:
     | { readonly host: string; readonly port: number; readonly url: string }
     | undefined;

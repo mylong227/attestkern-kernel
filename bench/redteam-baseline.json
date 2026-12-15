@@ -1,0 +1,11 @@
+{
+  "corpus": 48,
+  "tp": 5,
+  "fn": 19,
+  "fp": 0,
+  "tn": 24,
+  "recall": 0.20833333333333334,
+  "falsePositiveRate": 0,
+  "bypassRate": 0.7916666666666666,
+  "precision": 1
+}

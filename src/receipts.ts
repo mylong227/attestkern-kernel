@@ -211,3 +211,9 @@ export type { AuditDeliveryOptions } from './kernel/receipts/auditDelivery/audit
 export type { AuditDeliveryPart } from './kernel/receipts/auditDelivery/auditDeliveryPart.ts';
 export type { AuditDeliveryPayload } from './kernel/receipts/auditDelivery/auditDeliveryPayload.ts';
 export { Shape } from './kernel/util/shapeGuard/shape.ts';
+export { HmacWitness } from './kernel/receipts/witness/hmacWitness.ts';
+export { WitnessQuorumVerifier } from './kernel/receipts/witness/witnessQuorumVerifier.ts';
+export type { WitnessPort } from './contracts/ports/receipts/witnessPort.ts';
+export type { WitnessAttestation } from './contracts/ports/receipts/witnessAttestation.ts';
+export type { WitnessVerdict } from './contracts/ports/receipts/witnessVerdict.ts';
+export type { ReceiptTrustTier } from './contracts/ports/receipts/receiptTrustTier.ts';

@@ -1686,7 +1686,6 @@
       "file": "src/kernel/transport/wsConnection/wsServer.ts",
       "reason": "WebSocket 服务端实现：由宿主按需装配，默认入口不导出"
     },
-
     {
       "file": "src/contracts/ports/security/capflow/capFlowRule.ts",
       "reason": "CapFlow 规则类型：经 capflow 端口按需引用"
@@ -1746,6 +1745,62 @@
     {
       "file": "src/kernel/receipts/auditLog/auditWindow.ts",
       "reason": "文件审计链有界读取窗口类型：仅由 receipts 子路径按需使用，不进入默认入口"
+    },
+    {
+      "file": "src/kernel/receipts/auditLog/auditSegmentManifestStore.ts",
+      "reason": "审计分段清单读写与崩溃恢复：仅由 receipts 子路径的 AuditLog 轮转按需使用"
+    },
+    {
+      "file": "src/kernel/composition/doctorReportBuilder.ts",
+      "reason": "DoctorReport 构建器：经 runtime 子路径按需消费，不进入默认入口"
+    },
+    {
+      "file": "src/kernel/receipts/witness/witnessQuorumVerifier.ts",
+      "reason": "见证 quorum 复核器：经 receipts 子路径按需消费"
+    },
+    {
+      "file": "src/kernel/receipts/witness/hmacWitness.ts",
+      "reason": "本地 HMAC 见证适配器：经 receipts 子路径按需消费"
+    },
+    {
+      "file": "src/kernel/eval/statistics/binomialIntervalEstimator.ts",
+      "reason": "二项成功率区间估计：经 eval 子路径按需消费"
+    },
+    {
+      "file": "src/contracts/ports/receipts/witnessPort.ts",
+      "reason": "见证端口纯类型契约：经 receipts 子路径按需引用"
+    },
+    {
+      "file": "src/contracts/ports/receipts/witnessAttestation.ts",
+      "reason": "见证证明纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/eval/binomialInterval.ts",
+      "reason": "统计区间纯类型契约：经 eval 子路径按需引用"
+    },
+    {
+      "file": "src/contracts/ports/runtime/doctorReport.ts",
+      "reason": "DoctorReport 纯类型契约：经 runtime 子路径按需引用"
+    },
+    {
+      "file": "src/kernel/receipts/auditLog/auditSegment.ts",
+      "reason": "审计分段纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/witnessVerdict.ts",
+      "reason": "见证复核结论纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/doctorCheck.ts",
+      "reason": "诊断单项纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/kernel/receipts/auditLog/auditSegmentManifest.ts",
+      "reason": "审计分段清单纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/receiptTrustTier.ts",
+      "reason": "回执信任档位纯类型（规则 9 单类型拆分）"
     }
   ]
 }

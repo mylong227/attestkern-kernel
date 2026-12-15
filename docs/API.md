@@ -508,5 +508,19 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调在�
   只有成功回调才提交 `lastRun`，失败写入 `lastFailure` 并在下一轮重试。租约执行期间持续续租。
 - `RpcProtocolSchema` 默认限制嵌套深度、节点数与数组长度，可通过构造选项显式收紧；
   路径格式拒绝盘符绝对/相对路径、UNC 与 NUL。`RpcClientGenerator` 使用同一上限拒绝循环 schema。
-- `AuditLog`（`/receipts`）在跨实例锁内重读链尾；sidecar 写失败不返回成功序号。超过读取窗口时
-  `verify().ok` 为 `null`，只表示窗口不可完整校验，不会把未验证前缀报告为健康；追加前必须先轮转。
+- `AuditLog`（`/receipts`）在跨实例锁内重读链尾；sidecar 写失败不返回成功序号。默认模式下超过
+  读取窗口时 `verify().ok` 为 `null`，只表示窗口不可完整校验，不会把未验证前缀报告为健康。
+  传 `rotation: true` 启用分段轮转：活动文件超过 `maxReadBytes` 时在锁内封存为 `<path>.NNNNNN.log`，
+  写入 `<path>.manifest.json`（段边界与跨段链锚），续链到新的活动文件；`read()`/`verify()` 按链序
+  覆盖全部分段，崩溃中断由清单自动补做封存或补建活动文件，旧段损坏定位到段与 seq。轮转前先做
+  全链校验，坏链 fail-closed 拒绝封存。
+- `WitnessPort` / `HmacWitness` / `WitnessQuorumVerifier`（`/receipts`）提供外部见证与三档复核：
+  `self-consistent`（仅内部一致）/ `anchored`（有时间锚或部分见证）/ `witnessed`（达到 quorum）。
+  见证签发失败返回空数组，绝不伪造；quorum 复核按见证者 id 去重、逐份验签。
+- `NetworkIsolationCapability` 随 `capabilities().networkIsolation` 输出，区分 `hard-block` /
+  `proxy-enforced` / `advisory` / `none`：只有 Linux bwrap/unshare 且 `mode=blocked` 才申报硬阻断，
+  代理变量不冒充 OS 强制；宿主用真实 canary 经 `SandboxCapabilityTable.withCanary` 显式升级。
+- `DoctorReportBuilder`（`/runtime`）由 `capabilities()` 生成内核自诊断报告（机读 checks + 同源
+  人可读摘要），宿主 CLI 只展示，不重复判定。
+- `BinomialIntervalEstimator`（`/eval`）给出 pass@1 的固定种子 bootstrap 95% 区间与样本充分性；
+  `npm run redteam:check` 对固定红队语料回归 FPR/FNR/bypass 基线。

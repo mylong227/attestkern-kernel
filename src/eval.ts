@@ -48,3 +48,5 @@ export type {
   SnapshotReport,
   SourceStat,
 } from './kernel/eval/injectionSnapshotAggregator.ts';
+export { BinomialIntervalEstimator } from './kernel/eval/statistics/binomialIntervalEstimator.ts';
+export type { BinomialInterval } from './contracts/ports/eval/binomialInterval.ts';

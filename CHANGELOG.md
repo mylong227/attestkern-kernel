@@ -8,6 +8,13 @@
 - `AuditLog` 构造期修复与状态恢复进入文件锁，避免与活动写者竞态。
 - MCP stdio 超时测试移除不稳定墙钟上限；Rust workspace 版本同步到 `0.1.0-alpha.65`。
 
+### Added
+- `AuditLog` 可选 `rotation: true` 分段轮转：活动文件超窗时在锁内封存为带链锚的分段、写入 manifest、续链到新活动文件；`read()`/`verify()` 按链序覆盖全部分段，崩溃中断自动恢复，旧段损坏 fail-closed 可定位。
+- `WitnessPort` / `HmacWitness` / `WitnessQuorumVerifier`（`/receipts`）：外部见证端口与 `self-consistent` / `anchored` / `witnessed` 三档离线复核，按见证者 id 去重、逐份验签，签发失败不伪造。
+- `capabilities().networkIsolation` 机器可读网络隔离能力：区分 `hard-block` / `proxy-enforced` / `advisory` / `none`，代理变量不冒充 OS 强制阻断，真实 canary 显式升级。
+- `DoctorReportBuilder`（`/runtime`）：内核自诊断报告（机读 checks + 同源人可读摘要），宿主只展示。
+- `BinomialIntervalEstimator`（`/eval`）与 `npm run redteam:check`：固定种子 pass@1 置信区间与固定红队语料的 FPR/FNR/bypass 基线门禁。
+
 ## 0.1.0-alpha.65 — 2026-12-14
 
 - 修复审计链截断窗口假绿与多实例同 seq 分叉；sidecar 写入失败不再返回成功，超窗日志拒绝续写。
