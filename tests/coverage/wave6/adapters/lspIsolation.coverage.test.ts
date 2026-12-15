@@ -110,6 +110,9 @@ process.stdin.on('data', (chunk) => {
     try { dispatch(JSON.parse(body)); } catch { /* 非法帧忽略 */ }
   }
 });
+// 长驻假服务器最多存活 20s 后自退，避免持有继承的 stderr 管道阻塞
+// vitest 5 forks worker 优雅退出（coverage 汇总死锁）。正常路径由内核 kill 秒级回收。
+setTimeout(() => process.exit(0), 20000);
 setInterval(() => {}, 1000);
 `;
 

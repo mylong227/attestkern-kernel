@@ -30,7 +30,10 @@ const makeTempDir = (): string => {
 
 const writeScript = (body: string): string => {
   const file = join(makeTempDir(), 'server.mjs');
-  writeFileSync(file, body, 'utf8');
+  // 统一兜底：假服务器最多存活 20s 后自退，避免测超时/崩溃路径的用例残留长驻进程，
+  // 持有继承的 stderr 管道阻塞 vitest 5 forks worker 优雅退出（coverage 汇总死锁）。
+  // 正常路径由内核 close()/forceClose() 的 kill 先行回收（秒级），此处仅兜底不改语义。
+  writeFileSync(file, `${body}\nsetTimeout(() => process.exit(0), 20000);\n`, 'utf8');
   return file;
 };
 

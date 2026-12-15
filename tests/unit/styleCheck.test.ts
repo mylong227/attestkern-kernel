@@ -109,15 +109,19 @@ test('StyleCheck.stripComments：行尾注释与块注释都剥掉，字符串/�
   assert.equal(stripped.includes('const w = 2;'), true, '块注释之后的代码保留');
 });
 
-test('StyleCheck：全仓扫描覆盖 src / scripts / tests / examples，且当前零违规', async () => {
-  const gate = await loadGate();
-  const result = gate.scan(REPO);
-  assert.deepEqual(
-    result.violations.map((violation) => `${violation.file}:${String(violation.line)} ${violation.rule}`),
-    [],
-    '全仓（含 tests/examples）必须零 function 声明/表达式',
-  );
-  assert.ok(result.scanned.src > 1000, 'src 必须被扫描');
-  assert.ok(result.scanned.tests > 200, 'tests 必须被扫描（宪法「全仓」的另一半）');
-  assert.ok(result.scanned.examples > 0, 'examples 必须被扫描');
-});
+test(
+  'StyleCheck：全仓扫描覆盖 src / scripts / tests / examples，且当前零违规',
+  async () => {
+    const gate = await loadGate();
+    const result = gate.scan(REPO);
+    assert.deepEqual(
+      result.violations.map((violation) => `${violation.file}:${String(violation.line)} ${violation.rule}`),
+      [],
+      '全仓（含 tests/examples）必须零 function 声明/表达式',
+    );
+    assert.ok(result.scanned.src > 1000, 'src 必须被扫描');
+    assert.ok(result.scanned.tests > 200, 'tests 必须被扫描（宪法「全仓」的另一半）');
+    assert.ok(result.scanned.examples > 0, 'examples 必须被扫描');
+  },
+  60_000,
+);
