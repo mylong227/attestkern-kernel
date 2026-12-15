@@ -38,6 +38,6 @@ jobs:
           queries: security-extended
       # Rust 原生层要先编译出可分析的构建图；JS/TS 无需构建，autobuild 会自行判断。
       - uses: github/codeql-action/autobuild@107d1bed955603d0450c957e04541fd3660ec063 # v3
-      - uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: '/language:${{ matrix.language }}'
