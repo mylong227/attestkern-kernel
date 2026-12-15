@@ -14,6 +14,9 @@
 - `capabilities().networkIsolation` 机器可读网络隔离能力：区分 `hard-block` / `proxy-enforced` / `advisory` / `none`，代理变量不冒充 OS 强制阻断，真实 canary 显式升级。
 - `DoctorReportBuilder`（`/runtime`）：内核自诊断报告（机读 checks + 同源人可读摘要），宿主只展示。
 - `BinomialIntervalEstimator`（`/eval`）与 `npm run redteam:check`：固定种子 pass@1 置信区间与固定红队语料的 FPR/FNR/bypass 基线门禁。
+- 发布完整性（CR §3.4）：所有 GitHub Actions 固定到完整 commit SHA（checkout/setup-node/upload-artifact/rust-toolchain/codeql-action）；新增 CodeQL（JS/TS + Rust）与 dependabot（npm/cargo/actions）配置。
+- `publishCheck` 增加 `package-lock.json` 根版本一致性门禁——版本号单一主源（package.json / lockfile / Cargo / CHANGELOG 全部同版本）。
+- `npm run release:attest` 生成 SPDX SBOM 与 tarball SHA-256 digest 清单；`--verify` 离线重算 digest 可证伪产物替换（第三方无需信任生成方）。
 
 ## 0.1.0-alpha.65 — 2026-12-14
 

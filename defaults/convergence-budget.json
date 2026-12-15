@@ -59,12 +59,12 @@
       "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
     },
     "docs.bytes": {
-      "max": 120673,
-      "note": "理由：2026-12-15 CR 二轮文档：API.md 增补审计分段轮转、WitnessPort 三档、网络隔离能力、DoctorReport 与统计/红队门禁说明，SECURITY.md 增补 witness 边界；旧 docs.bytes 预算不可达"
+      "max": 122039,
+      "note": "理由：2026-12-15 发布完整性 P0：publishCheck 增 package-lock 版本单一主源门禁、新增 releaseAttestation 脚本（SPDX SBOM + tarball digest + 离线复核）、RELEASE.md 增发布清单与 CI 固定 SHA/CodeQL/dependabot 说明；旧 docs.bytes/scripts.lines 预算不可达"
     },
     "scripts.lines": {
-      "max": 16124,
-      "note": "理由：2026-12-15 CR 二轮：审计分段轮转、网络隔离三档、DoctorReport、WitnessPort、统计区间与红队语料门禁；红队脚本保留型标注使旧 scripts.lines 预算不可达"
+      "max": 16356,
+      "note": "理由：2026-12-15 发布完整性 P0：publishCheck 增 package-lock 版本单一主源门禁、新增 releaseAttestation 脚本（SPDX SBOM + tarball digest + 离线复核）、RELEASE.md 增发布清单与 CI 固定 SHA/CodeQL/dependabot 说明；旧 docs.bytes/scripts.lines 预算不可达"
     },
     "verify.gates": {
       "max": 6,

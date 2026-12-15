@@ -54,6 +54,8 @@ interface PublishVerdict {
     readonly headSubject: string | null;
     /** drift 棘轮结论（跳过为 null）。 */
     readonly driftOk: boolean | null;
+    /** package-lock.json 根包版本（无 lockfile 为 null）。 */
+    readonly lockVersion: string | null;
   };
 }
 
@@ -71,7 +73,7 @@ export class PublishCheck {
    * @param {FetchLike} [options.fetchImpl] 覆盖 fetch。
    * @param {(args: readonly string[]) => string} [options.git] 覆盖 git 执行（测试注入）。
    * @param {() => {ok: boolean, output: string}} [options.drift] 覆盖 drift 棘轮执行（测试注入）。
-   * @returns {Promise<{ok: boolean, problems: string[], facts: {name: string, version: string, declaredTag: string, whoami: string | null, published: string | null, distTags: Record<string, string | {tag?: string, version?: string}> | null, head: string | null, tagCommit: string | null, headSubject: string | null, driftOk: boolean | null}}>} 结论。
+   * @returns {Promise<{ok: boolean, problems: string[], facts: {name: string, version: string, declaredTag: string, whoami: string | null, published: string | null, distTags: Record<string, string | {tag?: string, version?: string}> | null, head: string | null, tagCommit: string | null, headSubject: string | null, driftOk: boolean | null, lockVersion: string | null}}>} 结论。
    */
   static async evaluate(
     root: string,
@@ -114,6 +116,30 @@ export class PublishCheck {
         problems.push(
           `rust/Cargo.toml 版本 (${declared}) 与 package.json (${String(pkg.version)}) 不一致：` +
             `随包原生二进制会自述旧版本（RELEASE.md §3 版本收尾必须两处同改）`,
+        );
+      }
+    }
+
+    // 版本单一主源：package-lock.json 根包版本必须与 package.json 一致（CR 3.4 §6.1）。
+    // 不一致会让 `npm ci` 装出与包版本自述不同的依赖树——已发布的 tarball 无法按版本复核。
+    // 无 lockfile 的夹具/打包场景跳过（不在制品内时无事实可查）。
+    let lockVersion: string | null = null;
+    const lockPath = resolve(root, 'package-lock.json');
+    if (existsSync(lockPath)) {
+      try {
+        const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as {
+          packages?: { ''?: { version?: unknown } };
+          version?: unknown;
+        };
+        const rootVersion = lock.packages?.['']?.version ?? lock.version;
+        lockVersion = typeof rootVersion === 'string' ? rootVersion : null;
+      } catch {
+        // 解析失败在下方统一报问题（lockVersion 保持 null）。
+      }
+      if (lockVersion !== pkg.version) {
+        problems.push(
+          `package-lock.json 版本 (${lockVersion ?? '不可读'}) 与 package.json (${String(pkg.version)}) 不一致：` +
+            `版本须单一主源，先 npm install --package-lock-only 同步锁文件`,
         );
       }
     }
@@ -247,6 +273,7 @@ export class PublishCheck {
         tagCommit,
         headSubject,
         driftOk,
+        lockVersion,
       },
     };
   }
@@ -368,6 +395,9 @@ export class PublishCheck {
       console.log(JSON.stringify(result, null, 2));
     } else {
       console.log(`package：${result.facts.name}@${result.facts.version}`);
+      if (result.facts.lockVersion !== null) {
+        console.log(`版本单一主源：package.json ${result.facts.version} / package-lock.json ${result.facts.lockVersion}`);
+      }
       console.log(`npm 身份：${result.facts.whoami ?? '（未认证）'}`);
       console.log(`registry 上该版本：${result.facts.published ?? '不存在（首发布）'}`);
       const tags = result.facts.distTags;

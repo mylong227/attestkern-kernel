@@ -1,0 +1,39 @@
+version: 2
+# 依赖自动更新（CR 2026-12-15 §3.4）：把“依赖签名完整性已校验”升级为“版本漂移能被及时看见”。
+# 每周检查、合并窗口错开，避免三处依赖同时开 PR 冲击 verify 的 45 分钟门禁。
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '04:00'
+    open-pull-requests-limit: 5
+    groups:
+      # 开发依赖批量升级，减少 PR 噪音；生产依赖单独成 PR，便于逐个看安全影响。
+      dev-dependencies:
+        dependency-type: development
+    commit-message:
+      prefix: 'chore(deps)'
+      prefix-development: 'chore(deps-dev)'
+
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule:
+      interval: weekly
+      day: tuesday
+      time: '04:00'
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(deps-rust)'
+
+  # Actions 本身也在固定 SHA 后需要可审计的升级路径：dependabot 会把 SHA 更新到新版并改写注释版本。
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: wednesday
+      time: '04:00'
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(deps-actions)'

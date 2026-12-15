@@ -41,6 +41,7 @@ interface PublishCheckLike {
       distTags: Record<string, string | { tag?: string; version?: string }> | null;
       headSubject: string | null;
       driftOk: boolean | null;
+      lockVersion: string | null;
     };
   }>;
 }
@@ -445,5 +446,51 @@ test('PublishCheck：rust/Cargo.toml 版本必须与 package.json 一致（原�
     assert.ok(result.problems.some((problem) => problem.includes('rust/Cargo.toml 版本')));
   } finally {
     rmSync(drifted, { recursive: true, force: true });
+  }
+});
+
+test('PublishCheck：package-lock.json 根版本必须与 package.json 一致（版本单一主源）', async () => {
+  const check = await loadCheck();
+  const sha = 'a'.repeat(40);
+  const fetchOk = fakeFetch(
+    { status: 200, json: async () => ({ username: 'mylong227' }) },
+    { status: 404, json: async () => ({}) },
+  );
+  const withLock = (version: string): string => {
+    const root = fixture(GOOD_PKG);
+    writeFileSync(
+      join(root, 'package-lock.json'),
+      JSON.stringify({ lockfileVersion: 3, packages: { '': { version } } }),
+      'utf8',
+    );
+    return root;
+  };
+
+  const matched = withLock(String(GOOD_PKG.version));
+  try {
+    const result = await check.evaluate(matched, { auth: AUTH, fetchImpl: fetchOk, git: gitAt(sha, sha) });
+    assert.equal(result.ok, true, `应通过：${result.problems.join(' / ')}`);
+    assert.equal(result.facts.lockVersion, GOOD_PKG.version);
+  } finally {
+    rmSync(matched, { recursive: true, force: true });
+  }
+
+  const drifted = withLock('0.1.0-alpha.18');
+  try {
+    const result = await check.evaluate(drifted, { auth: AUTH, fetchImpl: fetchOk, git: gitAt(sha, sha) });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('package-lock.json 版本')));
+  } finally {
+    rmSync(drifted, { recursive: true, force: true });
+  }
+
+  // 无 lockfile（打包/夹具场景）：不报问题、lockVersion=null。
+  const noLock = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(noLock, { auth: AUTH, fetchImpl: fetchOk, git: gitAt(sha, sha) });
+    assert.equal(result.facts.lockVersion, null);
+    assert.equal(result.ok, true, `应通过：${result.problems.join(' / ')}`);
+  } finally {
+    rmSync(noLock, { recursive: true, force: true });
   }
 });

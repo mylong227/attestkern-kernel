@@ -1,0 +1,43 @@
+name: codeql
+
+# 静态安全扫描（CR 2026-12-15 §3.4）：与 verify 门禁正交的一层——verify 证明“功能与证据为真”，
+# CodeQL 证明“没有已知的注入/路径/资源类漏洞模式”。结果上传到 GitHub Security 面板，
+# 不阻断 verify（避免与三平台全量门禁重复计费）；告警由安全责任人按仓库策略处置。
+# 所有 action 固定到完整 commit SHA（供应链可复核），与 verify.yml 同一口径。
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    # 每周一 03:17 UTC 全量重扫：依赖升级与新版 query 可能暴露旧代码的新告警。
+    - cron: '17 3 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # JS/TS 是内核主体；Rust 是随包发布的原生层，两者都要覆盖。
+        language: [javascript-typescript, rust]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+      # Rust 原生层要先编译出可分析的构建图；JS/TS 无需构建，autobuild 会自行判断。
+      - uses: github/codeql-action/autobuild@107d1bed955603d0450c957e04541fd3660ec063 # v3
+      - uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          category: '/language:${{ matrix.language }}'

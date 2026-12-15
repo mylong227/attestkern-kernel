@@ -85,6 +85,8 @@
     "bench:behavior:update": "node scripts/behaviorBench.ts --update",
     "config:migrate": "node scripts/migrateConfig.ts",
     "publish:check": "node scripts/publishCheck.ts",
+    "release:attest": "node scripts/releaseAttestation.ts",
+    "release:attest:verify": "node scripts/releaseAttestation.ts --verify .tmp/release-attest",
     "view:check": "node scripts/workbenchViewCheck.ts",
     "wiring:check": "node scripts/wiringCheck.ts",
     "offpath:check": "node scripts/offPathCheck.ts",

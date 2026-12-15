@@ -23,8 +23,19 @@
    - HEAD 是 `chore(release)` 收尾提交（防 fix/feat 直接打 tag）；
    - `drift:check` 绿（仓内结账场景执行；打包/安装场景跳过）；
    - `rust/Cargo.toml` 的 `[workspace.package] version` 与 `package.json` 一致（随包原生二进制
-     的 `--version` 自述取 Cargo 版本，不一致即拒绝）。
-4. 打包冒烟由 CI 在空目录安装 tarball 后执行。手工复查：
+     的 `--version` 自述取 Cargo 版本，不一致即拒绝）；
+   - `package-lock.json` 根包版本与 `package.json` 一致——版本号只有一个主源，
+     `npm ci` 装出的依赖树必须与包自述同版本（CR §3.4 版本单一主源）。
+4. 生成可复核的发布清单（SBOM + tarball digest）：
+
+   ```bash
+   npm run release:attest            # 生成 .tmp/release-attest/{sbom-*.spdx.json,*.tgz,release-attestation.json}
+   npm run release:attest:verify     # 离线重算 digest——第三方无需信任生成方即可证伪
+   ```
+
+   清单记录 SPDX SBOM 与 tarball 的 SHA-256；任一产物被替换，`--verify` 即红。
+   CI 与发布评审应留存清单里的两个 digest，供安装方复核 tarball 来源。
+5. 打包冒烟由 CI 在空目录安装 tarball 后执行。手工复查：
 
    ```bash
    npm pack --pack-destination .tmp
@@ -74,7 +85,14 @@ npm view @attestkern/kernel@alpha version dist-tags
 
 ## 7. CI
 
-- Ubuntu/Windows 全量验证和装包冒烟，Ubuntu 加跑容器探针。
+- Ubuntu/Windows/macOS 三平台全量验证和装包冒烟，Ubuntu 加跑容器探针。
 - 仓内 [Rust 工程](../rust/README.md) 自动构建；CI 只检出本仓。
+- 所有 `uses:` 固定到完整 commit SHA（随注释记版本），避免可变 major tag 被劫持——供应链
+  可复核的最小前提（CR §3.4）。
+- CodeQL（JS/TS + Rust）与 dependabot（npm/cargo/actions）各自独立：前者上传安全告警到
+  Security 面板（不阻断 verify，避免与三平台全量门禁重复计费），后者每周开升级 PR。
+- npm 依赖在 verify 中做双层审计：`npm audit --omit=dev`（advisories）与 `npm audit signatures`
+  （签名完整性），均指向官方 registry。
 
-发布不自动化：需人工确认 token、tag 与版本号三者一致。
+发布不自动化：需人工确认 token、tag 与版本号三者一致；provenance/SLSA 签名发布待接入 CI OIDC
+后启用（届时清单的 digest 将与 provenance 绑定）。
