@@ -110,6 +110,8 @@
     "docs:config": "node scripts/configDocTable.ts",
     "docs:config:check": "node scripts/configDocTable.ts --check",
     "redteam:check": "node scripts/redTeamCorpus.ts --check",
+    "eval:gate": "node scripts/evalGate.ts",
+    "mutation:gate": "node scripts/mutationGate.ts",
     "redteam:update": "node scripts/redTeamCorpus.ts --update"
   },
   "dependencies": {

@@ -9,6 +9,9 @@
 - MCP stdio 超时测试移除不稳定墙钟上限；Rust workspace 版本同步到 `0.1.0-alpha.65`。
 
 ### Added
+- 评测 2.0（`/eval`）：`PassAtKEstimator`（pass@k / pass^k 的 τ-bench 无偏估计）、`PairedSignificanceTest`（配对符号检验精确二项双尾 p 值）、`BenjaminiHochberg` FDR 校正、`EvalReleaseGate`（pass/conditional/fail/inconclusive 发布门禁），以及 `eval:gate` CLI（失败即非零退出）。
+- 证据信封（`/receipts`）：`EvidenceEnvelopeBuilder`（JCS 规范化 + SHA-256 + DSSE 风格签署输入，签名主体经注入可置于 agent 信任边界之外）、`EvidenceVerifier`（离线重算哈希 + Ed25519 验签 + 受信主体 + 缺锚即拒绝）、`WitnessThreshold`（2k−n>f 容错阈值）；`mutation:gate` 变异锚点门禁守住四不变量测试的可证伪性。
+- 说明：`mutation:gate` 为变异锚点存活 + 守卫绑定机检（不 spawn 测试、不生成变异体跑分）；完整运行时变异执行与外部 Rekor 锚定属后续需批准的工作。
 - `AuditLog` 可选 `rotation: true` 分段轮转：活动文件超窗时在锁内封存为带链锚的分段、写入 manifest、续链到新活动文件；`read()`/`verify()` 按链序覆盖全部分段，崩溃中断自动恢复，旧段损坏 fail-closed 可定位。
 - `WitnessPort` / `HmacWitness` / `WitnessQuorumVerifier`（`/receipts`）：外部见证端口与 `self-consistent` / `anchored` / `witnessed` 三档离线复核，按见证者 id 去重、逐份验签，签发失败不伪造。
 - `capabilities().networkIsolation` 机器可读网络隔离能力：区分 `hard-block` / `proxy-enforced` / `advisory` / `none`，代理变量不冒充 OS 强制阻断，真实 canary 显式升级。

@@ -123,5 +123,7 @@ test(
     assert.ok(result.scanned.tests > 200, 'tests 必须被扫描（宪法「全仓」的另一半）');
     assert.ok(result.scanned.examples > 0, 'examples 必须被扫描');
   },
-  60_000,
+  // coverage（forks + Istanbul 注入）下全仓扫描显著变慢；120s 避免高负载 flaky，
+  // 断言不变——零违规与扫描面下限仍是同一判据。
+  120_000,
 );

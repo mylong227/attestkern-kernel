@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-15",
   "metrics": {
     "src.lines": {
-      "max": 194959,
-      "note": "理由：2026-12-15 CR 收尾：AuditLog 分段轮转的链起点锚定、空活动文件读取、崩溃恢复与 verify 链感知修复新增代码；旧预算不可达"
+      "max": 195651,
+      "note": "理由：P0 三项落地后 arch 快照重同步，index 单根不可达行随新增子路径导出 +1"
     },
     "src.files": {
-      "max": 2814,
-      "note": "理由：2026-12-15 CR 二轮：审计日志内置分段轮转与跨段链校验、网络隔离能力三档自述、DoctorReport 构建器、外部 WitnessPort 与三档回执验证、二项统计区间与红队语料门禁；均为可审计的正确性修复，旧预算不可达"
+      "max": 2834,
+      "note": "理由：2026-12 P0 三项落地：评测2.0（pass@k/pass^k无偏估计+配对符号检验+BH FDR+发布门禁）、证据信封（JCS+SHA256+Ed25519+离线验证+缺锚拒绝+witness阈值2k-n>f）、变异锚点门禁；新增契约/实现/测试/脚本，旧预算不可达"
     },
     "src.exportClasses": {
-      "max": 926,
-      "note": "理由：2026-12-15 CR 二轮：审计日志内置分段轮转与跨段链校验、网络隔离能力三档自述、DoctorReport 构建器、外部 WitnessPort 与三档回执验证、二项统计区间与红队语料门禁；均为可审计的正确性修复，旧预算不可达"
+      "max": 934,
+      "note": "理由：2026-12 P0 三项落地：评测2.0（pass@k/pass^k无偏估计+配对符号检验+BH FDR+发布门禁）、证据信封（JCS+SHA256+Ed25519+离线验证+缺锚拒绝+witness阈值2k-n>f）、变异锚点门禁；新增契约/实现/测试/脚本，旧预算不可达"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -63,8 +63,8 @@
       "note": "理由：2026-12-15 发布完整性 P0：publishCheck 增 package-lock 版本单一主源门禁、新增 releaseAttestation 脚本（SPDX SBOM + tarball digest + 离线复核）、RELEASE.md 增发布清单与 CI 固定 SHA/CodeQL/dependabot 说明；旧 docs.bytes/scripts.lines 预算不可达"
     },
     "scripts.lines": {
-      "max": 16356,
-      "note": "理由：2026-12-15 发布完整性 P0：publishCheck 增 package-lock 版本单一主源门禁、新增 releaseAttestation 脚本（SPDX SBOM + tarball digest + 离线复核）、RELEASE.md 增发布清单与 CI 固定 SHA/CodeQL/dependabot 说明；旧 docs.bytes/scripts.lines 预算不可达"
+      "max": 16440,
+      "note": "理由：2026-12 P0 三项落地：评测2.0（pass@k/pass^k无偏估计+配对符号检验+BH FDR+发布门禁）、证据信封（JCS+SHA256+Ed25519+离线验证+缺锚拒绝+witness阈值2k-n>f）、变异锚点门禁；新增契约/实现/测试/脚本，旧预算不可达"
     },
     "verify.gates": {
       "max": 6,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 27512,
-      "note": "理由：2026-12-15 CR 收尾：AuditLog 分段轮转的链起点锚定、空活动文件读取、崩溃恢复与 verify 链感知修复新增代码；旧预算不可达"
+      "max": 28204,
+      "note": "理由：P0 三项落地后 arch 快照重同步，index 单根不可达行随新增子路径导出 +1"
     }
   }
 }

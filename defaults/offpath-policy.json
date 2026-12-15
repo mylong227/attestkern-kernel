@@ -1801,6 +1801,86 @@
     {
       "file": "src/contracts/ports/receipts/receiptTrustTier.ts",
       "reason": "回执信任档位纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/kernel/eval/statistics/pairedSignificanceTest.ts",
+      "reason": "P0-B 配对符号检验（/eval 子路径导出的纯逻辑）"
+    },
+    {
+      "file": "src/kernel/eval/statistics/mutationGate.ts",
+      "reason": "P0-C 变异锚点门禁（/eval 子路径导出的纯逻辑）"
+    },
+    {
+      "file": "src/kernel/eval/statistics/passAtKEstimator.ts",
+      "reason": "P0-B pass@k/pass^k 无偏估计（/eval 子路径导出）"
+    },
+    {
+      "file": "src/kernel/eval/statistics/evalReleaseGate.ts",
+      "reason": "P0-B 评测发布门禁判定（/eval 子路径导出）"
+    },
+    {
+      "file": "src/kernel/receipts/evidence/evidenceVerifier.ts",
+      "reason": "P0-A 证据信封离线验证器（/receipts 子路径导出）"
+    },
+    {
+      "file": "src/kernel/receipts/evidence/evidenceEnvelopeBuilder.ts",
+      "reason": "P0-A 证据信封构建器（/receipts 子路径导出）"
+    },
+    {
+      "file": "src/kernel/eval/statistics/benjaminiHochberg.ts",
+      "reason": "P0-B BH FDR 校正（/eval 子路径导出的纯逻辑）"
+    },
+    {
+      "file": "src/kernel/receipts/witness/witnessThreshold.ts",
+      "reason": "P0-A witness 阈值 2k-n>f（/receipts 子路径导出）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/evidenceEnvelope.ts",
+      "reason": "证据信封纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/eval/passAtKEstimate.ts",
+      "reason": "pass@k 估计纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/eval/pairedSignificance.ts",
+      "reason": "配对显著性纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalGateVerdict.ts",
+      "reason": "发布门禁结论纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/evidenceSealInput.ts",
+      "reason": "信封构建输入纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/eval/mutationGateReport.ts",
+      "reason": "变异门禁报告纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/eval/mutationSite.ts",
+      "reason": "变异锚点纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/evidenceVerdict.ts",
+      "reason": "证据验证结论纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalGateOptions.ts",
+      "reason": "门禁选项纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/evidenceAnchor.ts",
+      "reason": "证据锚纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/eval/fdrAdjustment.ts",
+      "reason": "FDR 校正结果纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/evidencePolicy.ts",
+      "reason": "证据验证策略纯类型（规则 9 单类型拆分）"
     }
   ]
 }

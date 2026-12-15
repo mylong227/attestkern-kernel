@@ -217,3 +217,12 @@ export type { WitnessPort } from './contracts/ports/receipts/witnessPort.ts';
 export type { WitnessAttestation } from './contracts/ports/receipts/witnessAttestation.ts';
 export type { WitnessVerdict } from './contracts/ports/receipts/witnessVerdict.ts';
 export type { ReceiptTrustTier } from './contracts/ports/receipts/receiptTrustTier.ts';
+// 证据信封与离线验证（2026-12 P0-A）：DSSE 风格信封 + fail-closed 离线复核 + witness 阈值。
+export { EvidenceEnvelopeBuilder } from './kernel/receipts/evidence/evidenceEnvelopeBuilder.ts';
+export { EvidenceVerifier } from './kernel/receipts/evidence/evidenceVerifier.ts';
+export { WitnessThreshold } from './kernel/receipts/witness/witnessThreshold.ts';
+export type { EvidenceEnvelope } from './contracts/ports/receipts/evidenceEnvelope.ts';
+export type { EvidenceAnchor } from './contracts/ports/receipts/evidenceAnchor.ts';
+export type { EvidencePolicy } from './contracts/ports/receipts/evidencePolicy.ts';
+export type { EvidenceVerdict } from './contracts/ports/receipts/evidenceVerdict.ts';
+export type { EvidenceSealInput } from './contracts/ports/receipts/evidenceSealInput.ts';

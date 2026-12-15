@@ -50,3 +50,17 @@ export type {
 } from './kernel/eval/injectionSnapshotAggregator.ts';
 export { BinomialIntervalEstimator } from './kernel/eval/statistics/binomialIntervalEstimator.ts';
 export type { BinomialInterval } from './contracts/ports/eval/binomialInterval.ts';
+// 评测 2.0（2026-12）：按指定 k 的无偏估计、配对显著性、FDR 校正与发布门禁。
+export { PassAtKEstimator } from './kernel/eval/statistics/passAtKEstimator.ts';
+export { PairedSignificanceTest } from './kernel/eval/statistics/pairedSignificanceTest.ts';
+export { BenjaminiHochberg } from './kernel/eval/statistics/benjaminiHochberg.ts';
+export { EvalReleaseGate } from './kernel/eval/statistics/evalReleaseGate.ts';
+export type { PassAtKEstimate } from './contracts/ports/eval/passAtKEstimate.ts';
+export type { PairedSignificance } from './contracts/ports/eval/pairedSignificance.ts';
+export type { FdrAdjustment } from './contracts/ports/eval/fdrAdjustment.ts';
+export type { EvalGateVerdict } from './contracts/ports/eval/evalGateVerdict.ts';
+export type { EvalGateOptions } from './contracts/ports/eval/evalGateOptions.ts';
+// 变异锚点门禁（2026-12 P0-C）：守住四不变量测试的可证伪性底线。
+export { MutationGate } from './kernel/eval/statistics/mutationGate.ts';
+export type { MutationSite } from './contracts/ports/eval/mutationSite.ts';
+export type { MutationGateReport } from './contracts/ports/eval/mutationGateReport.ts';
