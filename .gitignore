@@ -19,6 +19,7 @@ native/*.node
 .zcode/
 .workbuddy/
 .cargo/
+.attestkern-storage/
 
 # Cargo output is kept in an external CARGO_TARGET_DIR.
 rust/target/
