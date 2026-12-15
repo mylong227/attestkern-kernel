@@ -6,7 +6,6 @@ existsSync,
 mkdirSync,
 readdirSync,
 readFileSync,
-renameSync,
 rmSync,
 writeFileSync,
 } from 'node:fs';
@@ -15,6 +14,7 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 import { DigestEquals } from '../util/digestEquals.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
+import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { BundlePluginRef } from "./pluginBundler/bundlePluginRef.ts";
 import { Zip, type ZipEntry } from './zip.ts';
@@ -524,13 +524,13 @@ export class PluginBundler {
         const backup = `${to}.prev-${randomBytes(4).toString('hex')}`;
         const hadExisting = existsSync(to);
         if (hadExisting) {
-          renameSync(to, backup);
+          AtomicFileWriter.renamePathSync(to, backup);
         }
         try {
-          renameSync(from, to);
+          AtomicFileWriter.renamePathSync(from, to);
         } catch (swapError) {
           if (hadExisting) {
-            renameSync(backup, to);
+            AtomicFileWriter.renamePathSync(backup, to);
           }
           throw swapError;
         }

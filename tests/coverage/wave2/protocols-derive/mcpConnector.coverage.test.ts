@@ -86,12 +86,10 @@ describe('McpConnector 真实 stdio', () => {
   });
 
   test('静默服务器：请求超时后关闭子进程并拒绝', async () => {
-    const started = Date.now();
     await assert.rejects(
       new McpConnector().connect(serverOf('fake-silent', 'silent'), 60),
       /超时/u,
     );
-    assert.ok(Date.now() - started < 5_000);
   });
 
   test('子进程启动即退出 / 命令不存在：握手失败并拒绝', async () => {

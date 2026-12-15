@@ -10,6 +10,7 @@ import type { RoutineStoreData } from './routineStore/routineStoreData.ts';
 
 /** routine 文件持久化：异步读、原子写、结构复核与损坏隔离。 */
 export class RoutineStore {
+  private static readonly CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/u;
   private static readonly STORE_SHAPE = Shape.objectOf({ routines: Shape.isArray });
   private static readonly SCHEDULE_SHAPE = Shape.objectOf({
     kind: Shape.literal('interval', 'cron'),
@@ -22,7 +23,11 @@ export class RoutineStore {
     modelAdapter: Shape.isString,
     schedule: RoutineStore.SCHEDULE_SHAPE,
     lastRun: Shape.optional(Shape.isNumber),
+    lastAttempt: Shape.optional(Shape.isNumber),
+    nextAttemptAt: Shape.optional(Shape.isNumber),
+    attemptCount: Shape.optional(Shape.isNonNegativeInt),
     lastFailure: Shape.optional(Shape.isString),
+    terminalFailure: Shape.optional(Shape.isString),
     leaseUntil: Shape.optional(Shape.isNumber),
     leaseId: Shape.optional(Shape.isString),
     id: Shape.optional(Shape.isString),
@@ -119,8 +124,16 @@ export class RoutineStore {
   /** 持久化条目的结构守卫。 */
   public static isRoutine(value: unknown): value is Routine {
     if (!RoutineStore.ROUTINE_SHAPE(value)) return false;
-    if (value.name.trim() === '' || value.modelAdapter.trim() === '') return false;
-    if (value.lastRun !== undefined && (!Number.isFinite(value.lastRun) || value.lastRun < 0)) return false;
+    if (
+      value.name.trim() === ''
+      || value.modelAdapter.trim() === ''
+      || RoutineStore.CONTROL_CHARACTERS.test(value.name)
+      || (value.scope !== undefined && RoutineStore.CONTROL_CHARACTERS.test(value.scope))
+    ) return false;
+    for (const timestamp of [value.lastRun, value.lastAttempt, value.nextAttemptAt]) {
+      if (timestamp !== undefined && (!Number.isFinite(timestamp) || timestamp < 0)) return false;
+    }
+    if (value.terminalFailure !== undefined && value.terminalFailure.trim() === '') return false;
     if (value.leaseUntil !== undefined && (!Number.isFinite(value.leaseUntil) || value.leaseUntil < 0)) return false;
     if (value.leaseId !== undefined && value.leaseId === '') return false;
     if (value.schedule.kind === 'interval') {

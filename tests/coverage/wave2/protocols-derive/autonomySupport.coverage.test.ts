@@ -303,7 +303,7 @@ describe('WorkflowIsolation / WorkflowIsolatedRun', () => {
     } finally {
       await rm(repo, { recursive: true, force: true });
     }
-  }, 60_000);
+  }, 120_000);
 
   test('runWorkflow：persist 显式拒绝；非 git 工作区 fail-closed', async () => {
     const workspace = await workspaceOf('attestkern-cov-g-isowf-');

@@ -83,6 +83,25 @@ test('AuditLog：多实例写者在锁内重读链尾，不产生同 seq 分叉'
   }
 });
 
+test('AuditLog：构造期恢复必须取得文件锁，不能与活动写者竞态', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-constructor-lock-'));
+  try {
+    const path = join(root, 'audit.log');
+    const lock = new FileLock(path, { waitMs: 0, leaseMs: 10_000 });
+    assert.equal(lock.tryAcquire(), true);
+    try {
+      assert.throws(
+        () => new AuditLog({ path }),
+        (error: unknown) => error instanceof AttestError && error.code === ErrorCode.CONFLICT,
+      );
+    } finally {
+      lock.release();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('AuditLog：未配置目标、目标消失与运行期同步状态均显式 fail-closed', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-internal-'));
   try {

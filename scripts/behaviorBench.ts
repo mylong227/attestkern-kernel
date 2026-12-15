@@ -50,10 +50,13 @@ interface BehaviorBaseline {
 }
 
 /** 长任务模块最小面（dist 产物；避免脚本与 src 内部实现耦合）。 */
-interface LongTaskModule {
+interface LongTaskCatalogModule {
   readonly LongTaskCatalog: {
     load(tasksDir: string): readonly { readonly id?: string; readonly tier?: string }[];
   };
+}
+
+interface LongTaskSelfCheckModule {
   readonly LongTaskSelfCheck: {
     run(options: {
       readonly specs: readonly unknown[];
@@ -110,16 +113,18 @@ class BehaviorBench {
    * @returns 基线对象。
    */
   private static async build(root: string): Promise<BehaviorBaseline> {
-    const dist = join(root, 'dist', 'kernel', 'eval', 'longTaskCatalog.js');
-    if (!existsSync(dist)) {
-      throw new Error(`缺少 ${dist}——先执行 npm run build`);
+    const catalogPath = join(root, 'dist', 'kernel', 'eval', 'longTaskCatalog', 'longTaskCatalog.js');
+    const selfCheckPath = join(root, 'dist', 'kernel', 'eval', 'longTaskCatalog', 'longTaskSelfCheck.js');
+    for (const path of [catalogPath, selfCheckPath]) {
+      if (!existsSync(path)) throw new Error(`缺少 ${path}——先执行 npm run build`);
     }
-    const module = (await import(pathToFileURL(dist).href)) as LongTaskModule;
+    const catalogModule = (await import(pathToFileURL(catalogPath).href)) as LongTaskCatalogModule;
+    const selfCheckModule = (await import(pathToFileURL(selfCheckPath).href)) as LongTaskSelfCheckModule;
     const tasksDir = join(root, TASKS_DIR);
-    const specs = module.LongTaskCatalog.load(tasksDir);
+    const specs = catalogModule.LongTaskCatalog.load(tasksDir);
     const temp = mkdtempSync(join(tmpdir(), 'attestkern-behavior-bench-'));
     try {
-      const report = await module.LongTaskSelfCheck.run({ specs, tasksDir, rootDir: temp });
+      const report = await selfCheckModule.LongTaskSelfCheck.run({ specs, tasksDir, rootDir: temp });
       // R5：按 tier 分桶（spec.tier 缺省 L1；items 与 specs 按 id 对齐——自检含缺参考解任务）。
       const tierOf = new Map(specs.map((spec) => [spec.id ?? '', spec.tier ?? 'L1']));
       const byTier: Record<'L1' | 'L2' | 'L3', { passed: number; failed: number }> = {

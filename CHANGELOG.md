@@ -1,3 +1,13 @@
+## Unreleased — 2026-12-15
+
+### Fixed
+- 覆盖率恢复全源统计口径，目录与逐文件地板重新使用真实分母。
+- `bench:behavior` 指向拆分后的 `LongTaskCatalog` / `LongTaskSelfCheck` dist 产物，干净构建后可运行。
+- `RoutineScheduler` 增加失败退避、最大尝试次数、终态隔离和续租失败中止信号；routine 名称与 scope 拒绝控制字符。
+- Windows 插件目录换入复用有界 rename 重试，避免瞬时 `EPERM/EBUSY` 导致安装失败。
+- `AuditLog` 构造期修复与状态恢复进入文件锁，避免与活动写者竞态。
+- MCP stdio 超时测试移除不稳定墙钟上限；Rust workspace 版本同步到 `0.1.0-alpha.65`。
+
 ## 0.1.0-alpha.65 — 2026-12-14
 
 - 修复审计链截断窗口假绿与多实例同 seq 分叉；sidecar 写入失败不再返回成功，超窗日志拒绝续写。

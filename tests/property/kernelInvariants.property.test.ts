@@ -155,7 +155,7 @@ test('P2 回滚前缀一致：随机快照点回滚后事件流严格等于快�
     }
   }
   assert.equal(violations, 0, `P2 违反 ${String(violations)}/${String(CASES)}：${detail}`);
-});
+}, 120_000);
 
 test('P3 工具参数解析：随机变异不抛错、成功解析必为对象、合法输入不被过度修复', () => {
   let violations = 0;

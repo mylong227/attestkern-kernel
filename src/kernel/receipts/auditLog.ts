@@ -55,9 +55,15 @@ export class AuditLog {
     this.lock = this.target === undefined
       ? undefined
       : new FileLock(this.target, { waitMs: 2_000, leaseMs: 10_000 });
-    if (this.appender !== undefined) {
-      this.appender.repairSync();
-      this.restoreState();
+    if (this.appender !== undefined && this.lock !== undefined) {
+      const initialized = this.lock.withLock((guard) => {
+        guard();
+        this.appender?.repairSync();
+        this.restoreState();
+      });
+      if (!initialized) {
+        throw new AttestError(ErrorCode.CONFLICT, '审计日志构造时无法取得恢复锁');
+      }
     }
   }
 

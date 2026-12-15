@@ -221,6 +221,22 @@ test('mode 选项与 preserveMode：显式模式优先，preserveMode=false 时�
   assert.equal(readFileSync(target, 'utf8'), 'sync-newer');
 });
 
+test('renamePathSync：目录换入在 Windows 占用错误后重试成功', () => {
+  const root = rootOf();
+  const from = join(root, 'staging-plugin');
+  const to = join(root, 'installed-plugin');
+  mkdirSync(from);
+  writeFileSync(join(from, 'index.js'), 'export default {};');
+  const attempts: number[] = [];
+  AtomicFileWriter.renamePathSync(from, to, (attempt) => {
+    attempts.push(attempt);
+    if (attempt === 0) throw errorWithCode('EPERM');
+  });
+  assert.deepEqual(attempts, [0, 1]);
+  assert.equal(readFileSync(join(to, 'index.js'), 'utf8'), 'export default {};');
+  assert.equal(readdirSync(root).includes('staging-plugin'), false);
+});
+
 test('remove：不存在的文件视为成功；删除目录等非 ENOENT 错误原样抛', async () => {
   const root = rootOf();
   await AtomicFileWriter.remove(join(root, 'missing.txt'));

@@ -225,7 +225,7 @@ test('withWrite 等进程内写锁超过 5ms ⇒ waits 计数 +1', async () => {
   let started = false;
   const holder = coordinator.withWrite(file, async (lease) => {
     started = true;
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    await new Promise((resolve) => setTimeout(resolve, 250));
     await lease.write('A');
   });
   await until(() => started);

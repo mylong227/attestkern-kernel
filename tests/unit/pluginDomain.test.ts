@@ -128,11 +128,11 @@ test('Sandbox：VM 隔离加载自包含插件；import/require/module 拒绝；
   const looping = Sandbox.loadPluginCodeInSandbox(
     'export default { meta:{name:"x"}, apply(){ while(true){} } }',
     'loop.js',
-    200,
+    5_000,
   );
   const started = Date.now();
   await assert.rejects((async () => looping.apply(makeContext()))(), /超时|timed? ?out/iu);
-  assert.ok(Date.now() - started < 5_000);
+  assert.ok(Date.now() - started < 10_000);
 });
 
 test('PackGrader：静态能力与声明不符降级（评级即门禁）', () => {

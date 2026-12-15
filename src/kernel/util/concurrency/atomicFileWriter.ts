@@ -114,7 +114,11 @@ export class AtomicFileWriter {
           // 权限保留是尽力而为：不改写「内容已完整」这一事实。
         }
       }
-      AtomicFileWriter.renameWithRetrySync(temp, target, options.beforeRenameAttempt);
+      AtomicFileWriter.renameWithRetrySync(temp, target, {
+        ...(options.beforeRenameAttempt === undefined
+          ? {}
+          : { beforeAttempt: options.beforeRenameAttempt }),
+      });
       renamed = true;
       if (options.durable === true) AtomicFileWriter.syncDirectorySync(dirname(target));
     } finally {
@@ -136,6 +140,24 @@ export class AtomicFileWriter {
   public static async remove(target: string): Promise<void> {
     await unlink(target).catch((error: unknown) => {
       if (AtomicFileWriter.codeOf(error) !== 'ENOENT') throw error;
+    });
+  }
+
+  /**
+   * 同步重命名任意路径（文件或目录），复用 Windows 占用错误的有界退避。
+   * @param from 源路径。
+   * @param to 目标路径。
+   * @param beforeAttempt 每次尝试前的测试或 fencing 钩子。
+   * @returns 无返回值。
+   */
+  public static renamePathSync(
+    from: string,
+    to: string,
+    beforeAttempt?: ((attempt: number) => void) | undefined,
+  ): void {
+    AtomicFileWriter.renameWithRetrySync(from, to, {
+      targetKind: 'any',
+      ...(beforeAttempt === undefined ? {} : { beforeAttempt }),
     });
   }
 
@@ -321,13 +343,16 @@ export class AtomicFileWriter {
   private static renameWithRetrySync(
     from: string,
     to: string,
-    beforeAttempt?: ((attempt: number) => void) | undefined,
+    options: {
+      readonly beforeAttempt?: ((attempt: number) => void) | undefined;
+      readonly targetKind?: 'file' | 'any' | undefined;
+    } = {},
   ): void {
-    AtomicFileWriter.assertReplaceableTarget(to);
+    if (options.targetKind !== 'any') AtomicFileWriter.assertReplaceableTarget(to);
     let last: unknown;
     for (let attempt = 0; attempt < AtomicFileWriter.MAX_RENAME_ATTEMPTS; attempt += 1) {
       try {
-        beforeAttempt?.(attempt);
+        options.beforeAttempt?.(attempt);
         renameSync(from, to);
         return;
       } catch (error) {

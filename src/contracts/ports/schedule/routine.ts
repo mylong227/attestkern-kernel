@@ -8,8 +8,16 @@ export interface Routine {
   readonly modelAdapter: ModelAdapterId;
   readonly schedule: RoutineSchedule;
   readonly lastRun?: number | undefined;
+  /** 最近一次尝试开始时间。 */
+  readonly lastAttempt?: number | undefined;
+  /** 失败退避后的下一允许尝试时间。 */
+  readonly nextAttemptAt?: number | undefined;
+  /** 连续失败尝试次数；成功或人工标记运行后清零。 */
+  readonly attemptCount?: number | undefined;
   /** 最近一次执行失败摘要；成功执行后清空。 */
   readonly lastFailure?: string | undefined;
+  /** 达到最大尝试次数后的终态摘要；存在时不再自动调度。 */
+  readonly terminalFailure?: string | undefined;
   /** 跨进程执行租约截止时间；仅表示该任务已被某个调度器认领。 */
   readonly leaseUntil?: number | undefined;
   /** 执行租约 fencing id；旧持有者不得续租或提交结果。 */

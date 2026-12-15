@@ -137,6 +137,7 @@ export type { CronValidation } from './contracts/ports/schedule/cronValidation.t
 export type { Routine } from './contracts/ports/schedule/routine.ts';
 export type { RoutineSchedule } from './contracts/ports/schedule/routineSchedule.ts';
 export type { RoutineSchedulerOptions } from './contracts/ports/schedule/routineSchedulerOptions.ts';
+export type { RoutineRetryOptions } from './contracts/ports/schedule/routineRetryOptions.ts';
 export type { RpcFieldFormat } from './contracts/ports/protocol/rpcFieldFormat.ts';
 export type { RpcFieldSchema } from './contracts/ports/protocol/rpcFieldSchema.ts';
 export type { RpcFieldType } from './contracts/ports/protocol/rpcFieldType.ts';
