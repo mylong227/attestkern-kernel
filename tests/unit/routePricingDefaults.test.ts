@@ -14,6 +14,7 @@ import {
   DEFAULT_ROUTE_PRICING,
   RoutePricing,
 } from '../../src/kernel/adapters/model/routePricing.ts';
+import { providerPresets } from '../../src/kernel/config/providerPresets.ts';
 import { builtinDefaults } from '../../src/kernel/util/builtinDefaults.ts';
 
 interface PresetRow {
@@ -46,6 +47,21 @@ test('出货默认模型必须命中价目表或有显式未定价登记', () =>
     return resolution.source === 'fallback' && RoutePricing.unpricedDefaultFor(model) === null;
   });
   assert.deepEqual(uncovered, [], `以下出货模型既无价目也无未定价登记：${uncovered.join(', ')}`);
+});
+
+test('DeepSeek V4.1 Flash 使用官方 deepseek-flash ID 出货且保留旧别名', () => {
+  const preset = providerPresets.byId('deepseek');
+  assert.ok(preset !== undefined);
+  assert.ok(preset.models.includes('deepseek-flash'));
+  assert.ok(preset.models.includes('deepseek-v4-flash'));
+
+  const resolution = RoutePricing.resolve(
+    'deepseek-flash',
+    new Map(Object.entries(DEFAULT_ROUTE_PRICING)),
+    DEFAULT_FALLBACK_PRICE,
+  );
+  assert.equal(resolution.source, 'exact');
+  assert.deepEqual(resolution.price, DEFAULT_ROUTE_PRICING['deepseek-flash']);
 });
 
 test('未知模型的兜底价来源如实标为 fallback', () => {

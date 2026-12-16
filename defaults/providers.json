@@ -7,9 +7,9 @@
       "baseUrl": "https://api.deepseek.com",
       "defaultModel": "deepseek-v4-flash",
       "needsKey": true,
-      "models": ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-v4-pro"],
+      "models": ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-v4-pro"],
       "reasoningEffort": ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
-      "notes": "deepseek v4 系列（deepseek 在 2026 上线的新版主模型）。实测 /v1/models 失败时回退到这里，并保证 UI 刷新后下拉至少 3 项可选。reasoning_effort 的 7 个合法值来自 2026-09-07 现场实测（T4 触发 unknown variant 错误，DeepSeek 自身枚举）；high 是用户当前默认，同时暴露 none/max 以免高强度需求被挡在下拉外。"
+      "notes": "2026-12-14 DeepSeek V4.1 Flash 更新至 DeepSeek-V4.1-Flash-1214；官方请求模型名为 deepseek-flash，旧 deepseek-v4-flash / deepseek-v4-flash-vision-exp 仍兼容并转发同版本。实测 /v1/models 失败时回退到这里。reasoning_effort 的 7 个合法值来自 2026-09-07 现场实测（T4 触发 unknown variant 错误，DeepSeek 自身枚举）；high 是用户当前默认，同时暴露 none/max 以免高强度需求被挡在下拉外。"
     },
     {
       "id": "moonshot",

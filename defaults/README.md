@@ -78,7 +78,7 @@
       "baseUrl": "https://api.deepseek.com",
       "defaultModel": "deepseek-v4-flash",
       "needsKey": true,
-      "models": ["deepseek-v4-flash"],
+      "models": ["deepseek-flash", "deepseek-v4-flash"],
       "reasoningEffort": ["none", "low", "medium", "high"],
       "notes": "来源 / 实测日期 / 为何这么配（纯文档字段）"
     }
