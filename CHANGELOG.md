@@ -1,6 +1,10 @@
 ## Unreleased — 2026-12-15
 
 ### Fixed
+- 修复 `rekorOfflineVerifier` 形状非法用例的零断言缺口：断言直接落在测试块内，不再借辅助函数隐藏，`test:hygiene` 恢复全绿。
+- 重构 `EffectJournal` 2048 淘汰测试：一次性写满 JSONL 后由 `open()` 重放验证（等同 resume 场景），消除 4100 次 `appendSync+fsync` 造成的 77–115s 超时与长期 flaky。
+- 补齐 `NetworkIsolationBackendResolver` / `DurableResumeGuard` 的 null 脏输入守卫：`probe`/`request` 为 null 时 fail-closed 返回 `NO_PROBE` / `INVALID_INPUT`，不再抛裸 `TypeError`；附定向测试。
+- 修复 `WitnessProfilePolicy` 把合法缺省 profile 误标 INVALID_INPUT：契约允许 profile 缺省按 strict 处理，如今仅在显式传非法值时告警；补断言收紧语义。
 - 覆盖率恢复全源统计口径，目录与逐文件地板重新使用真实分母。
 - `EffectJournal` 重放跳过 torn tombstone、跨实例查重、原子/持久化写入与路径哈希防碰撞。
 - `EffectJournal` 内存淘汰后的 intent/result 均强制回查磁盘，拒绝重放双写且失败不污染内存表；有界 `EffectIdFilter` 保证无假阴性并避免常态全量扫描。

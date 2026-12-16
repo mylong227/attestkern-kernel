@@ -123,18 +123,24 @@ test('EffectJournal：效果类映射与幂等键；pathFor 清洗会话 id', ()
 test('EffectJournal：已完成对超过 2048 条时淘汰最旧（内存有界）', async () => {
   const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-effects-evict-'));
   try {
-    const journal = EffectJournal.open(join(root, 'effects.jsonl'));
+    // 淘汰语义验证的是 open() 重放路径（= resume 场景）：一次性写满 2050 对再重放。
+    // 旧写法逐条 recordIntent/recordResult，4100 次 appendSync+fsync 在 Win32 上
+    // 耗时 77–115s，逼近 120s 超时线并与 forks 并发抢资源形成长期 flaky。
+    const path = join(root, 'effects.jsonl');
+    const lines: string[] = [];
     for (let index = 0; index < 2050; index += 1) {
-      journal.recordIntent(intentOf(`e${index}`, { toolCallId: `c${index}` }));
-      journal.recordResult(`e${index}`, true);
+      lines.push(JSON.stringify({ kind: 'intent', ...intentOf(`e${index}`, { toolCallId: `c${index}` }) }));
+      lines.push(JSON.stringify({ kind: 'result', effectId: `e${index}`, ok: true, at: '2026-01-01T00:00:00.000Z' }));
     }
+    await writeFile(path, `${lines.join('\n')}\n`, 'utf8');
+    const journal = EffectJournal.open(path);
     assert.equal(journal.hasIntent('e0'), false);
     assert.equal(journal.hasIntent('e2049'), true);
     assert.equal(journal.entries().length, 2 * 2048);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-}, 120_000);
+});
 
 test('TurnFailureLedger：签名归一化、同签名判定、清除与 512 会话有界淘汰', () => {
   const ledger = new TurnFailureLedger();

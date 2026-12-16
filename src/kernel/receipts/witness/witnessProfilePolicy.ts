@@ -33,7 +33,7 @@ export class WitnessProfilePolicy {
     const reasons: WitnessProfileProblemCode[] = [];
     const candidate = WitnessProfilePolicy.normalizeTier(request?.candidate);
     const profile = WitnessProfilePolicy.normalizeProfile(request?.profile);
-    if (candidate !== request?.candidate || profile !== request?.profile) {
+    if (candidate !== request?.candidate || (request?.profile === undefined ? profile : request.profile) !== profile) {
       reasons.push('INVALID_INPUT');
     }
 

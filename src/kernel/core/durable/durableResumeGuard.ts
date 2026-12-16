@@ -22,7 +22,7 @@ export class DurableResumeGuard {
   public static evaluate(request: DurableResumeRequest): DurableResumeReport {
     const problems: DurableResumeProblemCode[] = [];
     const ambiguous: string[] = [];
-    if (request === undefined || typeof request !== 'object') {
+    if (!request || typeof request !== 'object') {
       return { canResume: false, problems: ['INVALID_INPUT'], ambiguousEffects: [] };
     }
     const unit = request.unit;

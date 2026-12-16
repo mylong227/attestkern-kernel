@@ -80,9 +80,13 @@ test('无证据 / 无依据 → 不升级', () => {
   assert.equal(noBasis.promoted, false);
 });
 
-test('无 probe / 非法时间 → 不升级', () => {
+test('无 probe / null probe / 非法时间 → 不升级', () => {
   const none = NetworkIsolationBackendResolver.resolve(backend(), undefined, baseline, 'win32', NOW);
   assert.ok(none.reasons.includes('NO_PROBE'));
+  const nullProbe = NetworkIsolationBackendResolver.resolve(backend(), null as never, baseline, 'win32', NOW);
+  assert.deepEqual(nullProbe.reasons, ['NO_PROBE']);
+  assert.equal(nullProbe.promoted, false);
+  assert.deepEqual(nullProbe.capability, baseline);
   const bad = NetworkIsolationBackendResolver.resolve(backend(), probe({ probedAt: 'not-a-date' }), baseline, 'win32', NOW);
   assert.ok(bad.reasons.includes('INVALID_TIMESTAMP'));
 });

@@ -58,6 +58,7 @@ test('profile 缺省 / 非法 → strict（fail-closed，不因缺省放宽）',
   const missing = WitnessProfilePolicy.seal({ candidate: 'witnessed', hasExternalAnchor: false, quorumSafe: true } as never);
   assert.equal(missing.profile, 'strict');
   assert.equal(missing.tier, 'anchored');
+  assert.deepEqual(missing.reasons, ['STRICT_REQUIRES_EXTERNAL_ANCHOR'], '缺省 profile 合法，不得误标 INVALID_INPUT');
   const bogus = WitnessProfilePolicy.seal(req({ profile: 'bogus' as never, hasExternalAnchor: false }));
   assert.equal(bogus.profile, 'strict');
   assert.equal(bogus.tier, 'anchored');

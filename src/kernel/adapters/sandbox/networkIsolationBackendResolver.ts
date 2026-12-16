@@ -73,7 +73,7 @@ export class NetworkIsolationBackendResolver {
 
   /** 探测结果不通过时返回机读原因；通过返回 undefined。 */
   private static probeFailure(probe: NetworkIsolationProbe | undefined, nowMs: number): string | undefined {
-    if (probe === undefined || typeof probe !== 'object') return 'NO_PROBE';
+    if (!probe || typeof probe !== 'object') return 'NO_PROBE';
     if (typeof probe.error === 'string' && probe.error.trim() !== '') return 'PROBE_ERROR';
     if (probe.passed !== true) return 'PROBE_NOT_PASSED';
     if (typeof probe.evidence !== 'string' || probe.evidence.trim() === '') return 'NO_EVIDENCE';

@@ -91,6 +91,10 @@ test('null 脏输入 → INVALID_INPUT 且不抛裸异常（fail-closed）', () 
   });
   assert.equal(dirty.canResume, false);
   assert.ok(dirty.problems.includes('INVALID_INPUT'));
+  const nullRequest = DurableResumeGuard.evaluate(null as never);
+  assert.equal(nullRequest.canResume, false);
+  assert.deepEqual(nullRequest.problems, ['INVALID_INPUT']);
+  assert.deepEqual(nullRequest.ambiguousEffects, []);
 });
 
 test('空 effects + 完成单元 + 版本一致 → 可恢复（无副作用单元）', () => {

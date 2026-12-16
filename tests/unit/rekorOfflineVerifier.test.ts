@@ -108,18 +108,19 @@ test('非法公钥 PEM → key-invalid', () => {
 });
 
 test('形状非法（缺 body / 坏 uuid / logIndex 不一致）→ shape-invalid', () => {
-  badShape('bad-uuid', entry, publicKeyPem);
   const noBody = clone();
   (noBody as unknown as { body: string }).body = '';
-  badShape(uuid, noBody, publicKeyPem);
   const badIndex = clone();
   badIndex.verification.inclusionProof = { ...badIndex.verification.inclusionProof, logIndex: 1 };
-  badShape(uuid, badIndex, publicKeyPem);
+  const cases: ReadonlyArray<readonly [string, RekorEntry | MutableEntry]> = [
+    ['bad-uuid', entry],
+    [uuid, noBody],
+    [uuid, badIndex],
+  ];
+  for (const [id, candidate] of cases) {
+    const verdict = RekorOfflineVerifier.verify(id, candidate, publicKeyPem);
+    assert.equal(verdict.valid, false, id);
+    if (verdict.valid) continue;
+    assert.equal(verdict.code, 'shape-invalid', id);
+  }
 });
-
-const badShape = (id: string, e: RekorEntry | MutableEntry, key: string): void => {
-  const verdict = RekorOfflineVerifier.verify(id, e, key);
-  assert.equal(verdict.valid, false);
-  if (verdict.valid) return;
-  assert.equal(verdict.code, 'shape-invalid');
-};
