@@ -17,6 +17,8 @@
 - MCP stdio 超时测试移除不稳定墙钟上限；Rust workspace 版本同步到 `0.1.0-alpha.65`。
 
 ### Added
+
+- AuthZEN 标准策略决策端口（`/governance`，P1-E）：`AuthZenFloorPolicy` 组合内置不可覆盖 floor 与宿主注入的外部 PDP（OPA/Cedar），四元组请求对齐 AuthZEN 1.0；floor 的 deny/ask 不可被外部 permit 放宽，外部评估出错一律 fail-closed，`evaluate-only` 影子模式只记录分歧不改生效决定，属性缺失直接拒绝；内核不内置策略语言。
 - 评测 2.0（`/eval`）：`PassAtKEstimator`（pass@k / pass^k 的 τ-bench 无偏估计）、`PairedSignificanceTest`（配对符号检验精确二项双尾 p 值）、`BenjaminiHochberg` FDR 校正、`EvalReleaseGate`（pass/conditional/fail/inconclusive 发布门禁），以及 `eval:gate` CLI（失败即非零退出）。
 - `EvalReleaseGate` 改为每任务重复试验输入：逐任务计算 pass@k / pass^k 并配对检验成功率；非法样本/选项 fail-closed。
 - 评测报告 v2：强制模型/harness/容器/随机种子/成本/p95 元数据与公开集、held-out 摘要分离；显著均值提升但 pass^k 回退不得放行。

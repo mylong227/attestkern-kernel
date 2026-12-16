@@ -173,7 +173,7 @@ console.log(result.finalText);
 | `/tools` | 内置工具实现（真实系统注入自己的 ToolPort） | `import { ShellTool } from '@attestkern/kernel/tools'` |
 | `/receipts` | 回执完整面：签发、锚定、JCS、执行证书 / 图 / 包 / 披露 | `import { AatExporter, Jcs } from '@attestkern/kernel/receipts'` |
 | `/sandbox` | OS 级隔离后端（Landlock / bwrap / Seatbelt / Windows）与能力表 | `import { SandboxCapabilityTable } from '@attestkern/kernel/sandbox'` |
-| `/governance` | 出处出证、策略快照、记忆治理、长期运行遥测 | `import { ProvenanceIssuer } from '@attestkern/kernel/governance'` |
+| `/governance` | 出处出证、策略快照、记忆治理、长期运行遥测、AuthZEN 标准策略决策端口 | `import { ProvenanceIssuer, AuthZenFloorPolicy } from '@attestkern/kernel/governance'` |
 | `/mcp` | MCP 服务端 HTTP/stdio 装配 + 客户端连接桥 | `import { McpHttpAssembly } from '@attestkern/kernel/mcp'` |
 | `/agui` | AG-UI 事件映射与 HTTP/SSE 端点（runner 由宿主注入） | `import { AgUiHttpServer } from '@attestkern/kernel/agui'` |
 | `/workbench` | 工作台服务器 + 事件/提问双端口 Hub（宿主进程，依赖 `node:http`） | `import { WorkbenchServer } from '@attestkern/kernel/workbench'` |
@@ -181,6 +181,16 @@ console.log(result.finalText);
 | `/maintenance` | 会话保留 / 临时产物清扫 / serve 实例记录 / 巡检编排 | `import { MaintenanceRunner } from '@attestkern/kernel/maintenance'` |
 | `/eval` | 模型能力探针、注入指标、可靠性报告、轨迹评分 | `import { ReliabilityReports } from '@attestkern/kernel/eval'` |
 | `/attestError.js` | 错误目录兼容入口（实现与顶层 `AttestError` 同源） | `import { AttestError } from '@attestkern/kernel/attestError.js'` |
+
+### AuthZEN 标准策略决策端口（P1-E，`/governance`）
+
+`AuthZenFloorPolicy` 把「内置不可覆盖策略（floor）」与「宿主注入的外部 PDP（OPA / Cedar 等）」
+组合成 AuthZEN 1.0 的 PEP↔PDP 裁决：请求为 `subject / action / resource / context` 四元组，
+响应带 `decision（permit/deny/ask）+ status（matched/not-applicable/error）+ reasons + policyVersion/policyHash`。
+三条语义：① floor 的 `deny`/`ask` 不可被外部 `permit` 放宽；② 外部 PDP 评估出错一律 fail-closed
+（缺省 `deny`，可配 `ask`，无 `permit` 回退选项），异常不静默当未匹配；③ `evaluate-only` 影子模式
+只记录 `divergence` 分歧、不改变生效决定，供策略上线前对照。四元组形状非法（属性缺失专项）直接
+`deny`，不触碰任何 PDP。内核不内置策略语言，外部引擎由 `AuthZenDecisionPort` 注入。
 
 ## 4. 配置
 

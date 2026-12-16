@@ -1885,6 +1885,66 @@
     {
       "file": "src/contracts/ports/receipts/evidenceAnchorReceipt.ts",
       "reason": "批量锚定回执纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
+    },
+    {
+      "file": "src/kernel/adapters/policy/authZenFloorPolicy.ts",
+      "reason": "P1-E AuthZEN floor 组合器：由 governance 子路径按需装配，内置不可覆盖策略 + 外部 PDP fail-closed"
+    },
+    {
+      "file": "src/kernel/adapters/policy/authZenFactsProjector.ts",
+      "reason": "P1-E AuthZEN 四元组到策略事实表投影：由 governance 子路径按需装配"
+    },
+    {
+      "file": "src/kernel/adapters/policy/authZenRequestGuard.ts",
+      "reason": "P1-E AuthZEN 请求形状守卫：由 governance 子路径按需装配，属性缺失 fail-closed"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenVerdict.ts",
+      "reason": "P1-E floor 组合裁决纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenRequest.ts",
+      "reason": "P1-E AuthZEN 四元组请求纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenActor.ts",
+      "reason": "P1-E AuthZEN subject 身份纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenDecisionPort.ts",
+      "reason": "P1-E AuthZEN PEP↔PDP 端口纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenDecisionResponse.ts",
+      "reason": "P1-E AuthZEN 决策响应纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenFloorOptions.ts",
+      "reason": "P1-E floor 组合器选项纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenContext.ts",
+      "reason": "P1-E AuthZEN context 纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenResource.ts",
+      "reason": "P1-E AuthZEN resource 纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenAction.ts",
+      "reason": "P1-E AuthZEN action 纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenEvaluationStatus.ts",
+      "reason": "P1-E AuthZEN 求值状态纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenDecision.ts",
+      "reason": "P1-E AuthZEN 裁决纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/authZenFloorMode.ts",
+      "reason": "P1-E floor 执行模式纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
     }
   ]
 }

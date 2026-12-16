@@ -18,10 +18,13 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import {
+  AuthZenFloorPolicy,
+  AuthZenRequestGuard,
   HashChainPromotionLedger,
   JsonlRuntimeTelemetry,
   PromotionHistoryService,
 } from '../../src/governance.ts';
+import type { AuthZenDecisionPort } from '../../src/governance.ts';
 
 test('m9-wiring-governance-telemetry：遥测链经公开子路径可写/可续/可复核，篡改被检出', () => {
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-gov-tel-'));
@@ -126,4 +129,31 @@ test('m9-wiring-governance-promotion：晋升台账经公开子路径可建/可�
 
   // 只读：取视图不改变台账。
   assert.equal(ledger.list().length, 2);
+});
+
+test('p1e-wiring-governance-authzen：AuthZEN floor 组合器经公开子路径可构造并执行', async () => {
+  const floor: AuthZenDecisionPort = {
+    evaluate: () => ({
+      decision: 'deny',
+      status: 'matched',
+      reasons: ['内置 floor 拒绝'],
+      policyVersion: 'floor-v1',
+      policyHash: 'a'.repeat(64),
+    }),
+  };
+  const combiner = new AuthZenFloorPolicy(floor, undefined, { name: 'wiring-probe' });
+  const verdict = await combiner.decide({
+    subject: { id: 'u', roles: [] },
+    action: { name: 'tool:invoke' },
+    resource: { type: 'tool', id: 'shell' },
+    context: { timestamp: '2026-12-16T00:00:00Z' },
+  });
+  assert.equal(verdict.effective, 'deny');
+  assert.equal(verdict.floor.policyVersion, 'floor-v1');
+  assert.equal(AuthZenRequestGuard.inspect({
+    subject: { id: 'u', roles: [] },
+    action: { name: 'x' },
+    resource: { type: 't', id: 'r' },
+    context: { timestamp: '2026-12-16T00:00:00Z' },
+  }).length, 0);
 });
