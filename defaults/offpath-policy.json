@@ -2121,6 +2121,26 @@
     {
       "file": "src/contracts/ports/telemetry/coalescableAttribute.ts",
       "reason": "可归并属性纯类型（规则 9 单类型拆分，从实现文件拆出以守规则 9）"
+    },
+    {
+      "file": "src/kernel/eval/statistics/evalBudgetProfilePolicy.ts",
+      "reason": "P2 多模型 k≥5 评测预算档位准入判定（/eval 子路径导出的纯逻辑，档位只降不升）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalBudgetProfile.ts",
+      "reason": "评测预算档位纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalBudgetProblemCode.ts",
+      "reason": "评测预算问题码纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalBudgetRequest.ts",
+      "reason": "评测预算请求纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalBudgetVerdict.ts",
+      "reason": "评测预算裁决纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
     }
   ]
 }

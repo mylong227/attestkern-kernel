@@ -1,5 +1,8 @@
 ## Unreleased — 2026-12-15
 
+### Added
+- 多模型 k≥5 评测预算档位准入（`EvalBudgetProfilePolicy`，`/eval` 子路径 + `eval:budget` CLI）：发布前档要求去重模型数≥2、k≥5、评测凭据与预算获批、花费不超预算、held-out 摘要与公开集分离且合法、容器摘要合法；任一缺口即降为 smoke 且 `releaseEligible=false`，档位只降不升，不运行模型、不伪造评测结果。日常档单模型冒烟形状合法即放行，永不获得发布准入。统计强度仍复用 `EvalReleaseGate`，附 13 个可证伪用例与 CLI 自检。
+
 ### Fixed
 - 修复 `rekorOfflineVerifier` 形状非法用例的零断言缺口：断言直接落在测试块内，不再借辅助函数隐藏，`test:hygiene` 恢复全绿。
 - 重构 `EffectJournal` 2048 淘汰测试：一次性写满 JSONL 后由 `open()` 重放验证（等同 resume 场景），消除 4100 次 `appendSync+fsync` 造成的 77–115s 超时与长期 flaky。

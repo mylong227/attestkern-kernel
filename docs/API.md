@@ -595,6 +595,11 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调在�
   模型、harness、容器摘要、随机种子、公开集与 held-out 摘要必须分离，候选成本与 p95 不得超预算；
   配对符号检验使用 log 空间精确二项下尾，空样本与非法参数一律 inconclusive。
   `mutation:gate` 在隔离副本应用真实变异并运行守卫测试，存活变异即红。
+- `EvalBudgetProfilePolicy`（`/eval`，`eval:budget`）是评测 2.0 之前的**多模型 k≥5 预算档位准入**：
+  日常 `smoke` 档单模型冒烟形状合法即放行、永不获得发布准入；发布前 `release` 档必须去重模型数≥2、
+  k≥5、评测凭据与预算获批、花费不超预算、held-out 摘要与公开集分离且 64 位小写 hex、容器摘要合法，
+  任一缺口即降为 `smoke` 且 `releaseEligible=false`。档位只降不升、未知档位归 smoke、脏输入 fail-closed，
+  内核不运行模型也不伪造评测结果；统计强度仍由 `EvalReleaseGate` 负责。
 - `McpTaskLoop` / `McpStatelessClient` / `SdkMcpClientAdapter` 将 `AbortSignal` 贯穿
   `tasks/get`、`tasks/update` 与 `tools/call`；取消会摘除 pending、拒绝迟到结果，并在等待任务时
   尽力取消远端任务；`maxWaitMs` / `minPollMs` 越界或已中止的轮询在启动前 fail-closed。

@@ -112,6 +112,7 @@
     "redteam:check": "node scripts/redTeamCorpus.ts --check",
     "eval:ablation": "node scripts/retrievalAblation.ts",
     "eval:gate": "node scripts/evalGate.ts",
+    "eval:budget": "node scripts/evalBudget.ts",
     "mutation:gate": "node scripts/mutationGate.ts",
     "rekor:verify": "node scripts/verifyRekor.ts",
     "conformance:gate": "node scripts/conformanceGate.ts",

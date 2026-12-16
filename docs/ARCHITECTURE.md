@@ -165,9 +165,9 @@ R1–R5 的执行路径与边界：
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 16 | 1,014 | 0 | 336 |
-| contracts | 741 | 15,766 | 68 | 0 |
-| kernel | 1934 | 168,005 | 2309 | 343 |
+| entry | 16 | 1,020 | 0 | 337 |
+| contracts | 745 | 15,835 | 68 | 0 |
+| kernel | 1935 | 168,119 | 2310 | 343 |
 | protocols | 220 | 14,352 | 130 | 72 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -183,7 +183,7 @@ R1–R5 的执行路径与边界：
 | `src/kernel/util/logger.ts` | 134 |
 | `src/contracts/ports/tool/toolNames.ts` | 88 |
 | `src/kernel/config/kernelEnv.ts` | 76 |
-| `src/kernel/util/shapeGuard/shape.ts` | 59 |
+| `src/kernel/util/shapeGuard/shape.ts` | 60 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/util/harnessTexts/harnessTexts.ts` | 45 |
 | `src/kernel/protocolsSupport.ts` | 33 |

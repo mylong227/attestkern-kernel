@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-16",
   "metrics": {
     "src.lines": {
-      "max": 198825,
-      "note": "理由：Durable 恢复守卫 fail-closed 加固：容忍 unit/version 为 null 或非对象的脏输入，避免属性访问抛裸异常（违背 fail-closed 纪律）；新增 null 脏输入判据。加固注释与收窄逻辑使 src.lines/reach 不可达行各增 4 行，旧预算不可达。"
+      "max": 199014,
+      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
     },
     "src.files": {
-      "max": 2910,
-      "note": "理由：B+ 方案剩余四项落地：P2 默认 witness profile（strict 缺外部锚封顶 / balanced 显式标注，触发条件 P0-A 已完成）、P2 NetworkIsolationBackendPort 预留端口（宿主注入带证据 canary，不默认绑定 OS 后端）、P2 Durable 三语义（recovery unit / effect ambiguity / version contract 写入语义，不绑 Temporal/DBOS）、P1-D 可观测性字段漂移（gen_ai.provider.name ← gen_ai.system，COALESCE 不求和）。新增 4 个 fail-closed 判定器 + 16 个规则 9 单类型拆分契约，全部经公开子路径导出（实现有入边、纯类型零入边按 offpath 逐文件登记），附 32 个可证伪测试。新增实现与判据不可删除，src.lines/files/exportClasses、tests.v8Ignores（纯静态类私有构造器标准 ignore）、reach 不可达行旧预算不可达。"
+      "max": 2915,
+      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
     },
     "src.exportClasses": {
-      "max": 953,
-      "note": "理由：B+ 方案剩余四项落地：P2 默认 witness profile（strict 缺外部锚封顶 / balanced 显式标注，触发条件 P0-A 已完成）、P2 NetworkIsolationBackendPort 预留端口（宿主注入带证据 canary，不默认绑定 OS 后端）、P2 Durable 三语义（recovery unit / effect ambiguity / version contract 写入语义，不绑 Temporal/DBOS）、P1-D 可观测性字段漂移（gen_ai.provider.name ← gen_ai.system，COALESCE 不求和）。新增 4 个 fail-closed 判定器 + 16 个规则 9 单类型拆分契约，全部经公开子路径导出（实现有入边、纯类型零入边按 offpath 逐文件登记），附 32 个可证伪测试。新增实现与判据不可删除，src.lines/files/exportClasses、tests.v8Ignores（纯静态类私有构造器标准 ignore）、reach 不可达行旧预算不可达。"
+      "max": 954,
+      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -55,16 +55,16 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 410,
-      "note": "理由：B+ 方案剩余四项落地：P2 默认 witness profile（strict 缺外部锚封顶 / balanced 显式标注，触发条件 P0-A 已完成）、P2 NetworkIsolationBackendPort 预留端口（宿主注入带证据 canary，不默认绑定 OS 后端）、P2 Durable 三语义（recovery unit / effect ambiguity / version contract 写入语义，不绑 Temporal/DBOS）、P1-D 可观测性字段漂移（gen_ai.provider.name ← gen_ai.system，COALESCE 不求和）。新增 4 个 fail-closed 判定器 + 16 个规则 9 单类型拆分契约，全部经公开子路径导出（实现有入边、纯类型零入边按 offpath 逐文件登记），附 32 个可证伪测试。新增实现与判据不可删除，src.lines/files/exportClasses、tests.v8Ignores（纯静态类私有构造器标准 ignore）、reach 不可达行旧预算不可达。"
+      "max": 411,
+      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
     },
     "docs.bytes": {
-      "max": 132258,
-      "note": "理由：B+ 剩余四项文档同步：docs/API.md 新增 B+ 剩余内核侧能力说明段（默认见证策略档/网络隔离后端端口/Durable 三语义/字段归并），CHANGELOG 新增对应 Added 条目；文档为公开 API 契约的必要说明，docs.bytes 旧预算不可达。"
+      "max": 132885,
+      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
     },
     "scripts.lines": {
-      "max": 17070,
-      "note": "理由：P1-D conformance 接入骨架：新增官方 checks.json → ConformanceObservation 投影器与 check 纯类型、conformance:gate CLI（消费真实 TCK 产物，不伪造通过）、expected-failures 基线模板；签名/status 映射对 @modelcontextprotocol/conformance@0.1.16 实测确认，新增实现与判据不可删除，src.lines/files/exportClasses、tests.v8Ignores（纯静态类私有构造器标准 ignore）、scripts.lines、reach 不可达行旧预算不可达。"
+      "max": 17144,
+      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
     },
     "verify.gates": {
       "max": 6,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 30666,
-      "note": "理由：Durable 恢复守卫 fail-closed 加固：容忍 unit/version 为 null 或非对象的脏输入，避免属性访问抛裸异常（违背 fail-closed 纪律）；新增 null 脏输入判据。加固注释与收窄逻辑使 src.lines/reach 不可达行各增 4 行，旧预算不可达。"
+      "max": 30855,
+      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
     }
   }
 }

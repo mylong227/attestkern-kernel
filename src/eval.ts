@@ -88,6 +88,12 @@ export type { RetrievalAblationReport } from './contracts/ports/retrieval/retrie
 // conformance expected-failures 基线守卫（P1-D 内核侧部分）。
 export { ConformanceBaselineGuard } from './kernel/eval/conformanceBaselineGuard.ts';
 export { ConformanceProjection } from './kernel/eval/conformanceProjection.ts';
+// 多模型 k≥5 评测预算准入（P2，触发条件：模型评测凭据与预算获批）。
+export { EvalBudgetProfilePolicy } from './kernel/eval/statistics/evalBudgetProfilePolicy.ts';
+export type { EvalBudgetProfile } from './contracts/ports/eval/evalBudgetProfile.ts';
+export type { EvalBudgetProblemCode } from './contracts/ports/eval/evalBudgetProblemCode.ts';
+export type { EvalBudgetRequest } from './contracts/ports/eval/evalBudgetRequest.ts';
+export type { EvalBudgetVerdict } from './contracts/ports/eval/evalBudgetVerdict.ts';
 export type { ConformanceBaseline } from './contracts/ports/eval/conformanceBaseline.ts';
 export type { ConformanceCheck } from './contracts/ports/eval/conformanceCheck.ts';
 export type { ConformanceObservation } from './contracts/ports/eval/conformanceObservation.ts';
