@@ -1,10 +1,10 @@
 import type { EvidenceAnchor } from './evidenceAnchor.ts';
 
 /**
- * DSSE/in-toto 风格证据信封（2026-12 P0-A）。
+ * DSSE/in-toto 证据信封（2026-12 P0-A）。
  *
  * payload 是规范化（JCS）的 Statement JSON 字符串；payloadHash = SHA-256(payload UTF-8)；
- * signature 是签名主体在 agent 信任边界之外对 `payloadType:payloadHash` 的 Ed25519 签名。
+ * signature 是签名主体在 agent 信任边界之外对 DSSE PAE(payloadType, payload) 的 Ed25519 签名。
  * 哈希链与透明日志锚是可选增强；离线验证时**缺锚即拒绝**（fail-closed）。
  */
 export interface EvidenceEnvelope {

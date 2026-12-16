@@ -56,13 +56,14 @@ export interface McpClientPort {
     name: string,
     args: Record<string, unknown>,
     ctxIsolation?: TaintAttestation,
+    signal?: AbortSignal,
   ): Promise<McpCallToolResult>;
   /** 查询异步任务（MCP Tasks；不支持该扩展的实现可省略）。 */
-  getTask?(taskId: string): Promise<McpTaskRecord | undefined>;
+  getTask?(taskId: string, signal?: AbortSignal): Promise<McpTaskRecord | undefined>;
   /** 回填异步任务输入（可选）。 */
-  updateTask?(taskId: string, inputResponses: unknown): Promise<McpTaskRecord | undefined>;
+  updateTask?(taskId: string, inputResponses: unknown, signal?: AbortSignal): Promise<McpTaskRecord | undefined>;
   /** 取消异步任务（可选）。 */
-  cancelTask?(taskId: string): Promise<McpTaskRecord | undefined>;
+  cancelTask?(taskId: string, signal?: AbortSignal): Promise<McpTaskRecord | undefined>;
   /** 校验工具的最终结构化输出；延迟任务恢复后仍使用同一 outputSchema。 */
   validateToolResult?(name: string, result: unknown): void;
   /** 列举技能（MCP Skills；不支持该扩展的实现可省略）。 */

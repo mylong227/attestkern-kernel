@@ -10,6 +10,7 @@ export type AuditBundleProblemCode =
   | 'RECEIPTS_INVALID'
   | 'RECEIPT_BINDING_MISMATCH'
   | 'GRAPH_INVALID'
+  | 'EVIDENCE_INVALID'
   | 'SIGNATURE_INVALID'
   | 'UNPROVEN_ORIGIN'
   /**

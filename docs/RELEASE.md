@@ -29,11 +29,13 @@
 4. 生成可复核的发布清单（SBOM + tarball digest）：
 
    ```bash
-   npm run release:attest            # 生成 .tmp/release-attest/{sbom-*.spdx.json,*.tgz,release-attestation.json}
-   npm run release:attest:verify     # 离线重算 digest——第三方无需信任生成方即可证伪
+   npm run release:attest                         # 生成 SPDX + tarball digest 清单
+   node scripts/releaseAttestation.ts --key <pem> # 追加 Ed25519 发布签名
+   node scripts/releaseAttestation.ts --verify .tmp/release-attest --public-key <pem> # 钉住公钥复核
    ```
 
-   清单记录 SPDX SBOM 与 tarball 的 SHA-256；任一产物被替换，`--verify` 即红。
+   清单记录 SPDX SBOM 与 tarball 的 SHA-256；任一产物被替换即红。带 `--public-key` 时还必须
+   验证清单 Ed25519 签名与调用方带外钉住的 SPKI 公钥一致，不能只自签自证。
    CI 与发布评审应留存清单里的两个 digest，供安装方复核 tarball 来源。
 5. 打包冒烟由 CI 在空目录安装 tarball 后执行。手工复查：
 

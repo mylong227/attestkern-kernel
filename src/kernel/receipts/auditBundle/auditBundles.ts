@@ -15,6 +15,7 @@ import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { ExecutionCertificates } from '../executionCertificate/executionCertificates.ts';
 import { ExecutionGraphs } from '../executionGraph/executionGraphs.ts';
 import { ReceiptChain, type ReceiptSigner } from "../receiptChain.ts";
+import { EvidenceVerifier } from '../evidence/evidenceVerifier.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 审计包领域类（纯静态：构建/签名/摘要/四层一次复核的唯一实现）。 */
@@ -58,6 +59,7 @@ export class AuditBundles {
     graph: Shape.optional(Shape.isObject),
     receipts: Shape.optional(Shape.arrayOf(AuditBundles.receiptShape)),
     reliability: Shape.optional(Shape.isObject),
+    evidence: Shape.optional(Shape.isObject),
   });
 
   /** 整包签名块形状（`ReceiptSignature`：alg/kid/value 必填，version 可选）。 */
@@ -179,6 +181,7 @@ export class AuditBundles {
       ...(options.graph !== undefined ? { graph: options.graph } : {}),
       ...(options.receipts !== undefined ? { receipts: options.receipts } : {}),
       ...(options.reliability !== undefined ? { reliability: options.reliability } : {}),
+      ...(options.evidence !== undefined ? { evidence: options.evidence } : {}),
     };
   }
 
@@ -248,6 +251,20 @@ export class AuditBundles {
         code: 'EMPTY_BUNDLE',
         detail: `审计包 sessions 为空：没有任何可复核会话，空真值不得判 ok`,
       });
+    }
+    if (bundle.evidence !== undefined) {
+      const evidenceVerdict = EvidenceVerifier.verify(
+        bundle.evidence,
+        options.verifyEvidence ?? (() => false),
+        options.evidencePolicy ?? { requireAnchor: true, trustedSigners: [] },
+        options.verifyEvidenceAnchor,
+      );
+      if (!evidenceVerdict.valid) {
+        problems.push({
+          code: 'EVIDENCE_INVALID',
+          detail: `证据信封复核失败：${evidenceVerdict.reasons.join(',')}`,
+        });
+      }
     }
     const seen = new Set<string>();
     let certificateClaims = 0;

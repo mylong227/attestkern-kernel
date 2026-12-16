@@ -19,10 +19,9 @@ export class PassAtKEstimator {
    * @returns pass@k / pass^k 无偏估计；非法输入返回全 0 且不声称充分。
    */
   public static estimate(successes: number, trials: number, k: number): PassAtKEstimate {
-    const passAt1 = trials > 0 ? successes / trials : 0;
-    const zero: PassAtKEstimate = { n: trials, successes, passAt1, k, passAtK: 0, passPowK: 0 };
-    if (!PassAtKEstimator.valid(successes, trials, k)) return zero;
-    if (k > trials) return zero;
+    const invalid: PassAtKEstimate = { n: 0, successes: 0, passAt1: 0, k, passAtK: 0, passPowK: 0 };
+    if (!PassAtKEstimator.valid(successes, trials, k) || k > trials) return invalid;
+    const passAt1 = successes / trials;
     const passAtK = 1 - PassAtKEstimator.combRatio(trials - successes, trials, k);
     const passPowK = successes < k ? 0 : PassAtKEstimator.combRatio(successes, trials, k);
     return {

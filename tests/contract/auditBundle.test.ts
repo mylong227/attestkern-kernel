@@ -5,6 +5,7 @@
  * 任一层被篡改都返回对应问题码。
  */
 import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign as signSync, verify as verifySync } from 'node:crypto';
 import { test } from 'vitest';
 
 import { JoseReceiptSigner, ReceiptChain, type SessionEvent } from '../../src/index.ts';
@@ -13,6 +14,7 @@ import {
   ExecutionCertificates,
   ExecutionGraphs,
   EventMerkle,
+  EvidenceEnvelopeBuilder,
 } from '../../src/receipts.ts';
 
 const eventOf = (sessionId: string, seq: number, payload: Record<string, unknown> = {}): SessionEvent => {
@@ -85,6 +87,38 @@ test('m16-bundle-roundtrip：事件 + 回执 + 图 + 签名一次复核通过', 
   assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
   assert.equal(AuditBundles.digest(bundle), AuditBundles.digest(bundle));
   assert.equal(AuditBundles.digest(bundle).length, 64);
+});
+
+test('m16-bundle-evidence：证据信封未带信任回调时 fail-closed，正确回调验证通过', async () => {
+  const signer = await JoseReceiptSigner.create({ kid: 'bundle-evidence' });
+  const trustStore = { 'bundle-evidence': signer.publicSpki() };
+  const events = [eventOf('evidence', 1)];
+  const chain = await chainFor('evidence', 1, signer);
+  const keyPair = generateKeyPairSync('ed25519');
+  const evidence = EvidenceEnvelopeBuilder.seal({
+    statement: { subject: 'bundle:evidence', predicate: { ok: true } },
+    payloadType: 'application/vnd.in-toto+json',
+    signerId: 'external-signer',
+    sign: (bytes) => signSync(null, bytes, keyPair.privateKey),
+    anchors: [{ kind: 'rekor', value: 'proof', anchoredAt: '2026-12-16T00:00:00Z' }],
+  });
+  assert.ok(evidence);
+  const bundle = AuditBundles.build({
+    runs: [{ events, receipts: chain.export() }],
+    evidence,
+    exportedAt: '2026-12-16T00:00:00Z',
+  });
+  const signed = await AuditBundles.sign(bundle, signer);
+  const untrusted = AuditBundles.verify(signed, { trustStore });
+  assert.equal(untrusted.ok, false);
+  assert.ok(untrusted.problems.some((problem) => problem.code === 'EVIDENCE_INVALID'));
+  const verified = AuditBundles.verify(signed, {
+    trustStore,
+    verifyEvidence: (signerId, bytes, signature) =>
+      signerId === 'external-signer' && verifySync(null, bytes, keyPair.publicKey, signature),
+    verifyEvidenceAnchor: (anchor, payloadHash) => anchor.value === 'proof' && /^[a-f0-9]{64}$/u.test(payloadHash),
+  });
+  assert.equal(verified.ok, true, JSON.stringify(verified.problems));
 });
 
 test('m16-bundle-tamper：改事件 / 改回执 / 重复会话分别被拒', async () => {

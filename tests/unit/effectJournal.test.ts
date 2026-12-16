@@ -9,6 +9,7 @@ import { test } from 'vitest';
 
 import { EffectJournal, EffectJournalError } from '../../src/kernel/core/effectJournal.ts';
 import { StepEffectRecorder } from '../../src/kernel/core/loop/stepEffectRecorder.ts';
+import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'attestkern-effect-'));
@@ -212,4 +213,187 @@ test('R4/p13-2：edit 走 FILE_WRITE_TOOL_NAMES ⇒ idempotent 且 intent 带幂
   assert.ok(intent !== undefined && intent.kind === 'intent');
   assert.equal(typeof intent.idempotencyKey, 'string', 'edit 必须带幂等键（旧实现无，崩溃后只能 unknown）');
   assert.equal(journal.reconcile('call-edit').state, 'retry_safe');
+});
+
+test('EffectJournal：session 路径无碰撞、跨实例写锁查重、畸形 JSON 不抛裸 TypeError', async () => {
+  const root = await workspace();
+  const firstPath = EffectJournal.pathFor(root, 'tenant/a');
+  const secondPath = EffectJournal.pathFor(root, 'tenant_a');
+  assert.notEqual(firstPath, secondPath, '可读前缀相同也必须由完整 sessionId 哈希区分');
+  assert.match(EffectJournal.pathFor(root, 'sess-safe'), /sess-safe\.jsonl$/u, '安全旧 ID 保持路径兼容');
+
+  const first = EffectJournal.open(firstPath);
+  const second = EffectJournal.open(firstPath);
+  const intent = {
+    effectId: 'cross-process-1',
+    sessionId: 'tenant/a',
+    toolCallId: 'call-1',
+    toolName: 'shell',
+    effectClass: 'at_most_once' as const,
+    at: '2026-12-16T00:00:00.000Z',
+  };
+  first.recordIntent(intent);
+  assert.throws(() => second.recordIntent(intent), EffectJournalError);
+
+  const malformed = join(root, 'malformed.jsonl');
+  await writeFile(malformed, 'null\n', 'utf8');
+  assert.throws(() => EffectJournal.open(malformed), EffectJournalError);
+  const wrongShape = join(root, 'wrong-shape.jsonl');
+  await writeFile(wrongShape, `${JSON.stringify({ kind: 'intent', effectId: 'x' })}\n`, 'utf8');
+  assert.throws(() => EffectJournal.open(wrongShape), EffectJournalError);
+});
+
+test('EffectJournal：torn tombstone 与空行可安全重放，未知 kind 仍 fail-closed', async () => {
+  const root = await workspace();
+  const path = join(root, 'tombstone.jsonl');
+  const intent = {
+    kind: 'intent',
+    effectId: 'torn-1',
+    sessionId: 'sess-tombstone',
+    toolCallId: 'call-torn',
+    toolName: 'shell',
+    effectClass: 'at_most_once',
+    at: '2026-12-16T00:00:00.000Z',
+  };
+  const tombstone = { kind: 'torn', at: '2026-12-16T00:00:01.000Z', bytes: 3 };
+  await writeFile(path, ['', JSON.stringify(tombstone), JSON.stringify(intent), ''].join('\n'), 'utf8');
+  const reopened = EffectJournal.open(path);
+  assert.equal(reopened.entries().length, 1, 'tombstone/空行不得阻断恢复');
+  assert.equal(reopened.reconcile('call-torn').state, 'unknown');
+
+  const unknown = join(root, 'unknown-kind.jsonl');
+  await writeFile(unknown, '{"kind":"future"}\n', 'utf8');
+  assert.throws(() => EffectJournal.open(unknown), /unknown effect entry kind/u);
+});
+
+test('EffectJournal：重复 intent 重放跳过；非法 intent/无意图结果 fail-closed', async () => {
+  const root = await workspace();
+  const path = join(root, 'duplicate-intent.jsonl');
+  const intent = {
+    kind: 'intent',
+    effectId: 'dup-intent',
+    sessionId: 'sess-dup-intent',
+    toolCallId: 'call-dup-intent',
+    toolName: 'shell',
+    effectClass: 'at_most_once',
+    at: '2026-12-16T00:00:00.000Z',
+  };
+  await writeFile(path, `${JSON.stringify(intent)}\n${JSON.stringify(intent)}\n`, 'utf8');
+  const reopened = EffectJournal.open(path);
+  assert.equal(reopened.entries().length, 1);
+
+  const live = EffectJournal.open(join(root, 'live.jsonl'));
+  assert.throws(() => live.recordIntent({
+    effectId: 'invalid',
+    sessionId: '',
+    toolCallId: 'call-invalid',
+    toolName: 'shell',
+    effectClass: 'at_most_once',
+    at: '2026-12-16T00:00:00.000Z',
+  }), EffectJournalError);
+  assert.throws(() => live.recordResult('missing-intent', true), /result without intent/u);
+  assert.equal(live.hasResult('missing-intent'), false);
+});
+
+test('EffectJournal：跨实例补记 result 与重复 result 都在磁盘上对账', async () => {
+  const root = await workspace();
+  const path = join(root, 'cross-result.jsonl');
+  const first = EffectJournal.open(path);
+  const second = EffectJournal.open(path);
+  const third = EffectJournal.open(path);
+  const intent = {
+    effectId: 'cross-result',
+    sessionId: 'sess-cross',
+    toolCallId: 'call-cross',
+    toolName: 'shell',
+    effectClass: 'at_most_once' as const,
+    idempotencyKey: 'cross-key',
+    at: '2026-12-16T00:00:00.000Z',
+  };
+  first.recordIntent(intent);
+  second.recordResult('cross-result', true);
+  assert.equal(second.hasResult('cross-result'), true);
+  assert.equal(second.reconcile('call-cross').state, 'completed');
+  assert.throws(() => third.recordResult('cross-result', false), /duplicate effect result/u);
+});
+
+test('EffectJournal：磁盘扫描跳过空行/tombstone，explain 与效果类边界一致', async () => {
+  const root = await workspace();
+  const path = join(root, 'scan-boundaries.jsonl');
+  const watcher = EffectJournal.open(path);
+  const tombstone = JSON.stringify({ kind: 'torn', at: '2026-12-16T00:00:01.000Z', bytes: 1 });
+  const intent = JSON.stringify({
+    kind: 'intent',
+    effectId: 'scan-effect',
+    sessionId: 'sess-scan',
+    toolCallId: 'call-scan',
+    toolName: 'shell',
+    effectClass: 'at_most_once',
+    at: '2026-12-16T00:00:00.000Z',
+  });
+  await writeFile(path, `\n${tombstone}\n${intent}\n`, 'utf8');
+  watcher.recordResult('scan-effect', true);
+  assert.equal(watcher.reconcile('call-scan').state, 'completed');
+
+  const plain = EffectJournal.open(join(root, 'explain.jsonl'));
+  plain.recordIntent({
+    effectId: 'pending-random',
+    sessionId: 'sess-explain',
+    toolCallId: 'call-explain',
+    toolName: 'shell',
+    effectClass: 'at_most_once',
+    at: '2026-12-16T00:00:00.000Z',
+  });
+  assert.equal(plain.explain('call-explain'), 'unknown-side-effect');
+  assert.equal(plain.explain('none'), undefined);
+  assert.equal(EffectJournal.effectClassOf(call('read_file', {})), 'pure');
+  assert.equal(EffectJournal.effectClassOf(call('shell', {})), 'at_most_once');
+  assert.equal(EffectJournal.effectClassOf(call('write_file', {})), 'idempotent');
+});
+
+test('EffectJournal：打开与追加遇外部写锁均 fail-closed', async () => {
+  const root = await workspace();
+  const openPath = join(root, 'open-locked.jsonl');
+  const openLock = new FileLock(openPath, { waitMs: 0, leaseMs: 10_000 });
+  assert.equal(openLock.tryAcquire(), true);
+  try {
+    assert.throws(() => EffectJournal.open(openPath), /effect journal is locked/u);
+  } finally {
+    openLock.release();
+  }
+
+  const appendPath = join(root, 'append-locked.jsonl');
+  const journal = EffectJournal.open(appendPath);
+  const appendLock = new FileLock(appendPath, { waitMs: 0, leaseMs: 10_000 });
+  assert.equal(appendLock.tryAcquire(), true);
+  try {
+    assert.throws(() => journal.recordIntent({
+      effectId: 'locked',
+      sessionId: 'sess-locked',
+      toolCallId: 'call-locked',
+      toolName: 'shell',
+      effectClass: 'at_most_once',
+      at: '2026-12-16T00:00:00.000Z',
+    }), /effect journal is locked/u);
+  } finally {
+    appendLock.release();
+  }
+});
+
+test('EffectJournal：超长 detail 的代理对边界不留下半截 UTF-16', async () => {
+  const root = await workspace();
+  const journal = EffectJournal.open(join(root, 'surrogate.jsonl'));
+  journal.recordIntent({
+    effectId: 'surrogate',
+    sessionId: 'sess-surrogate',
+    toolCallId: 'call-surrogate',
+    toolName: 'shell',
+    effectClass: 'at_most_once',
+    at: '2026-12-16T00:00:00.000Z',
+  });
+  journal.recordResult('surrogate', false, `${'x'.repeat(EffectJournal.MAX_DETAIL_CHARS - 1)}😀tail`);
+  const result = journal.entries().find((entry) => entry.kind === 'result' && entry.effectId === 'surrogate');
+  assert.ok(result?.kind === 'result');
+  assert.equal(result.detail?.includes('\uFFFD'), false);
+  assert.match(result.detail ?? '', /effect-journal:truncated/u);
 });

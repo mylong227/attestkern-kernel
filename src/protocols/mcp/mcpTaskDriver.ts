@@ -14,15 +14,15 @@ export class McpTaskDriver {
   public static async call(client: McpClientPort, request: { name: string; args: Record<string, unknown> }, context: ToolContext): Promise<McpCallToolResult> {
     const tool = AgentResumeGate.currentTool(); const continuation = tool?.resume?.continuation;
     const restored = Shape.objectOf({ protocol: Shape.literal('mcp-task'), taskId: Shape.isString, inputDigest: Shape.isString })(continuation) ? continuation : undefined;
-    const result = restored === undefined ? await client.callTool(request.name, request.args, context.ctxIsolation) : { content: [], isError: false, task: { taskId: restored.taskId, status: 'working' as const } };
+    const result = restored === undefined ? await client.callTool(request.name, request.args, context.ctxIsolation, context.signal) : { content: [], isError: false, task: { taskId: restored.taskId, status: 'working' as const } };
     if (result.task === undefined) return result;
     const get = client.getTask; const update = client.updateTask;
     if (get === undefined) throw new AttestError(ErrorCode.NOT_SUPPORTED, 'MCP task 结果缺少 tasks/get 执行端口');
     const taskId = result.task.taskId; let consumed = false;
     try {
       const terminal = await McpTaskLoop.waitForTerminal({
-        get: (id) => get.call(client, id),
-        ...(update === undefined ? {} : { update: (id: string, input: unknown) => update.call(client, id, input) }),
+        get: (id, signal) => get.call(client, id, signal),
+        ...(update === undefined ? {} : { update: (id: string, input: unknown, signal?: AbortSignal) => update.call(client, id, input, signal) }),
         onInputRequired: async (input) => {
           if (restored !== undefined && !consumed) {
             consumed = true;
@@ -42,7 +42,13 @@ export class McpTaskDriver {
       client.validateToolResult?.(request.name, terminal.result);
       return { ...terminal.result, content: McpContentBlocks.normalizeAll(terminal.result.content), isError: terminal.result.isError === true };
     } catch (error) {
-      if (context.signal?.aborted === true || (error instanceof AttestError && error.code === ErrorCode.TIMEOUT)) void client.cancelTask?.(taskId).catch(() => undefined);
+      if (context.signal?.aborted === true || (error instanceof AttestError && error.code === ErrorCode.TIMEOUT)) {
+        try {
+          void client.cancelTask?.(taskId).catch(() => undefined);
+        } catch {
+          // 取消只是尽力清理；同步抛错也不得覆盖原始唯一错误。
+        }
+      }
       throw error;
     }
   }

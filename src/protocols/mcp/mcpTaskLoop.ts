@@ -32,8 +32,8 @@ export class McpTaskLoop {
    */
   public static async waitForTerminal(
     primitives: {
-      get(taskId: string): Promise<McpTaskRecord | undefined>;
-      update?(taskId: string, inputResponses: unknown): Promise<McpTaskRecord | undefined>;
+      get(taskId: string, signal?: AbortSignal): Promise<McpTaskRecord | undefined>;
+      update?(taskId: string, inputResponses: unknown, signal?: AbortSignal): Promise<McpTaskRecord | undefined>;
       onInputRequired?(requests: Readonly<Record<string, unknown>>): Promise<unknown>;
     },
     taskId: string,
@@ -55,24 +55,29 @@ export class McpTaskLoop {
   private static async poll(
     primitives: Parameters<typeof McpTaskLoop.waitForTerminal>[0],
     taskId: string,
-    options: McpTaskLoopOptions,
+    options: McpTaskLoopOptions & { readonly signal: AbortSignal },
   ): Promise<McpTaskRecord> {
     const maxWaitMs = options.maxWaitMs ?? McpTaskLoop.DEFAULT_MAX_WAIT_MS;
     const minPollMs = options.minPollMs ?? McpTaskLoop.DEFAULT_MIN_POLL_MS;
+    const signal = options.signal;
     const deadline = Date.now() + maxWaitMs;
     // Web 规范：无参 abort() 的 reason 是 AbortError DOMException（恒非 undefined），
     // `reason ?? 'aborted'` 的右支不可达——直接 String(reason)，文案恒可读。
     const abortedNow = (): string | undefined =>
-      options.signal !== undefined && options.signal.aborted
-        ? String(options.signal.reason)
+      signal.aborted
+        ? String(signal.reason)
         : undefined;
-    const cancelled = (where: string): Error => McpTaskLoop.cancellation(options.signal, where);
-    const wait = <T>(pending: Promise<T>): Promise<T> => StepCancellation.wait(pending, options.signal, () => cancelled('await'));
-    if (abortedNow() !== undefined) throw cancelled('entry');
+    const cancelled = (): Error => McpTaskLoop.cancellation(signal);
+    const wait = <T>(pending: Promise<T>): Promise<T> =>
+      StepCancellation.wait(pending, signal, () => cancelled()).catch((error: unknown) => {
+        if (signal.aborted) throw cancelled();
+        throw error;
+      });
+    if (abortedNow() !== undefined) throw cancelled();
     const answered = new Set<string>();
-    let task = await wait(McpTaskLoop.require(primitives.get, taskId));
+    let task = await wait(McpTaskLoop.require(primitives.get, taskId, signal));
     while (!McpTaskLoop.isTerminal(task.status)) {
-      if (abortedNow() !== undefined) throw cancelled('poll');
+      if (abortedNow() !== undefined) throw cancelled();
       if (Date.now() > deadline) {
         throw new AttestError(ErrorCode.TIMEOUT, `MCP 任务等待超限（taskId=${taskId}，maxWaitMs=${String(maxWaitMs)}）`);
       }
@@ -87,7 +92,7 @@ export class McpTaskLoop {
           if (command.action !== 'override') throw new AttestError(ErrorCode.RESUME_INVALID, 'task_input 必须以 overrideArgs 提交响应');
         }
         const responses = command?.overrideArgs ?? await wait(Promise.resolve(primitives.onInputRequired?.(requests)));
-        const updated = await wait(primitives.update(taskId, responses));
+        const updated = await wait(primitives.update(taskId, responses, signal));
         if (Shape.isObject(responses)) for (const key of Object.keys(responses)) answered.add(key);
         // 官方 update 可只返回空确认；继续按轮询间隔取状态，不重复提交已回答的键。
         // 边界：服务端对同一 key 重发「内容变化」的输入请求也会被压制（防重复提交优先），
@@ -96,13 +101,13 @@ export class McpTaskLoop {
           task = updated;
         } else {
           const pollMs = Math.max(task.pollIntervalMs ?? minPollMs, minPollMs);
-          await McpTaskLoop.sleep(Math.min(pollMs, Math.max(deadline - Date.now(), 1)), options.signal);
-          task = await wait(McpTaskLoop.require(primitives.get, taskId));
+          await McpTaskLoop.sleep(Math.min(pollMs, Math.max(deadline - Date.now(), 1)), signal);
+          task = await wait(McpTaskLoop.require(primitives.get, taskId, signal));
         }
       } else {
         const pollMs = Math.max(task.pollIntervalMs ?? minPollMs, minPollMs);
-        await McpTaskLoop.sleep(Math.min(pollMs, Math.max(deadline - Date.now(), 1)), options.signal);
-        task = await wait(McpTaskLoop.require(primitives.get, taskId));
+        await McpTaskLoop.sleep(Math.min(pollMs, Math.max(deadline - Date.now(), 1)), signal);
+        task = await wait(McpTaskLoop.require(primitives.get, taskId, signal));
       }
     }
     return task;
@@ -120,31 +125,32 @@ export class McpTaskLoop {
   }
 
   /** 睡眠（abort 即抛）。 */
-  private static sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  private static sleep(ms: number, signal: AbortSignal): Promise<void> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        signal?.removeEventListener('abort', onAbort);
+        signal.removeEventListener('abort', onAbort);
         resolve();
       }, ms);
       const onAbort = (): void => {
         clearTimeout(timer);
         // reason 恒有值（DOMException 或用户传入）——见 waitForTerminal 注记。
-        reject(McpTaskLoop.cancellation(signal, 'sleep'));
+        reject(McpTaskLoop.cancellation(signal));
       };
-      signal?.addEventListener('abort', onAbort, { once: true });
+      signal.addEventListener('abort', onAbort, { once: true });
     });
   }
 
-  private static cancellation(signal: AbortSignal | undefined, where: string): Error {
-    return signal?.reason instanceof AttestError ? signal.reason : new CancelledError(signal === undefined ? { custom: where } : CancelledError.reasonOf(signal));
+  private static cancellation(signal: AbortSignal): Error {
+    return signal.reason instanceof AttestError ? signal.reason : new CancelledError(CancelledError.reasonOf(signal));
   }
 
   /** 单次 get，任务缺失即 fail-closed。 */
   private static async require(
-    get: (taskId: string) => Promise<McpTaskRecord | undefined>,
+    get: (taskId: string, signal?: AbortSignal) => Promise<McpTaskRecord | undefined>,
     taskId: string,
+    signal: AbortSignal | undefined,
   ): Promise<McpTaskRecord> {
-    const task = await get(taskId);
+    const task = await get(taskId, signal);
     if (task === undefined) {
       throw new AttestError(ErrorCode.NOT_FOUND, `MCP 任务不存在或快照非法（taskId=${taskId}）`);
     }

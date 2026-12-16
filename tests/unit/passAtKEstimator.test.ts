@@ -17,9 +17,12 @@ test('PassAtKEstimator：k=1 退化为 pass@1；k>n 与非法输入 fail-closed'
   assert.ok(Math.abs(one.passPowK - 0.4) < 1e-12);
   assert.deepEqual(
     PassAtKEstimator.estimate(4, 3, 2),
-    { n: 3, successes: 4, passAt1: 4 / 3, k: 2, passAtK: 0, passPowK: 0 },
+    { n: 0, successes: 0, passAt1: 0, k: 2, passAtK: 0, passPowK: 0 },
   );
-  assert.equal(PassAtKEstimator.estimate(4, 10, 11).passAtK, 0);
+  assert.deepEqual(
+    PassAtKEstimator.estimate(4, 10, 11),
+    { n: 0, successes: 0, passAt1: 0, k: 11, passAtK: 0, passPowK: 0 },
+  );
   assert.equal(PassAtKEstimator.estimate(0, 10, 5).passAtK, 0);
   assert.equal(PassAtKEstimator.estimate(0, 0, 3).passAt1, 0);
   assert.equal(PassAtKEstimator.estimate(2, 10, -1).passAtK, 0);

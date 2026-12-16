@@ -21,28 +21,36 @@ export class MutationGate {
       invariant: 'APPEND_ONLY',
       source: 'src/kernel/core/appendOnlyEventLog.ts',
       enforcementToken: 'Number.isInteger(size)',
-      guardTest: 'tests/contract/eventOrdering.test.ts',
-      minCases: 1,
+      mutationTarget: 'if (!Number.isInteger(size) || size < 0 || size > this.events.length) {',
+      mutationReplacement: 'if (!Number.isInteger(size) || size < 0 || size > this.events.length + 1) {',
+      guardTest: 'tests/property/hashEventLog.property.test.ts',
+      minCases: 4,
     },
     {
       invariant: 'TOOL_CALL_PAIR',
       source: 'src/kernel/core/loop/toolCallPairing.ts',
       enforcementToken: 'hasCall',
-      guardTest: 'tests/unit/toolCallPairs.test.ts',
+      mutationTarget: 'this.stageCall(call);\n    this.stageFailure(call, text, errorCode);',
+      mutationReplacement: 'this.stageCall(call);',
+      guardTest: 'tests/unit/metricsDenialFilter.test.ts',
       minCases: 1,
     },
     {
       invariant: 'COMPACTION_DETERMINISM',
       source: 'src/kernel/context/deterministicCompressor.ts',
       enforcementToken: 'DeterministicCompressor',
-      guardTest: 'tests/contract/compactionDeterminism.test.ts',
+      mutationTarget: 'if (lines.length <= maxLines) {\n      return text;\n    }',
+      mutationReplacement: "if (lines.length <= maxLines) {\n      return '';\n    }",
+      guardTest: 'tests/coverage/core/deterministicCompressor.coverage.test.ts',
       minCases: 1,
     },
     {
       invariant: 'RECEIPT_CHAIN_LINEAR',
       source: 'src/kernel/receipts/receiptChain.ts',
       enforcementToken: 'HashChain.equal(payload.previousReceiptHash, previousHash)',
-      guardTest: 'tests/contract/receiptChain.test.ts',
+      mutationTarget: 'if (!HashChain.equal(payload.previousReceiptHash, previousHash)) {',
+      mutationReplacement: 'if (false) {',
+      guardTest: 'tests/coverage/wave5/receipts-config/receiptChain.coverage.test.ts',
       minCases: 1,
     },
   ];
@@ -57,6 +65,18 @@ export class MutationGate {
     return { ok: sites.every((site) => site.ok), sites };
   }
 
+  /**
+   * 应用单个源码变异；目标不是恰好命中一次时 fail-closed 返回 undefined。
+   * @param sourceText 原始源码。
+   * @param site 变异站点。
+   * @returns 变异后的源码；不可安全应用时为 undefined。
+   */
+  public static apply(sourceText: string, site: MutationSite): string | undefined {
+    const count = sourceText.split(site.mutationTarget).length - 1;
+    if (count !== 1 || site.mutationReplacement === site.mutationTarget) return undefined;
+    return sourceText.replace(site.mutationTarget, () => site.mutationReplacement);
+  }
+
   /** 单锚点检查：判定标记存在 + 守卫测试用例数达标。 */
   private static checkSite(
     root: string,
@@ -64,7 +84,9 @@ export class MutationGate {
   ): MutationGateReport['sites'][number] {
     const sourcePath = join(root, site.source);
     const testPath = join(root, site.guardTest);
-    const tokenFound = existsSync(sourcePath) && readFileSync(sourcePath, 'utf8').includes(site.enforcementToken);
+    const sourceText = existsSync(sourcePath) ? readFileSync(sourcePath, 'utf8') : '';
+    const tokenFound = sourceText.includes(site.enforcementToken);
+    const mutationReady = MutationGate.apply(sourceText, site) !== undefined;
     const testExists = existsSync(testPath);
     const caseCount = testExists
       ? (readFileSync(testPath, 'utf8').match(/\b(?:test|it)\s*\(/gu) ?? []).length
@@ -72,9 +94,10 @@ export class MutationGate {
     return {
       invariant: site.invariant,
       tokenFound,
+      mutationReady,
       testExists,
       caseCount,
-      ok: tokenFound && testExists && caseCount >= site.minCases,
+      ok: tokenFound && mutationReady && testExists && caseCount >= site.minCases,
     };
   }
 }

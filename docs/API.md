@@ -504,15 +504,27 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调在�
 
 ## 9. 自动化、RPC 与文件审计扩展
 
-- `RoutineScheduler`（`/runtime`）用持久化 fencing 租约认领任务，同一批有界并发执行；
-  只有成功回调才提交 `lastRun`，失败写入 `lastFailure` 并在下一轮重试。租约执行期间持续续租。
+- `RoutineScheduler`（`/runtime`）用持久化 fencing 租约认领任务，同周期重试复用 `idempotencyKey`、
+  每次认领生成不同 `attemptId`；只有成功回调才提交 `lastRun`。完成写回失败或租约过期但结果未知时
+  进入 `reconcileRequired`，**不自动重跑**，宿主必须用 `reconcile()` 对账后才恢复调度。
+- `EvidenceEnvelopeBuilder` / `EvidenceVerifier`（`/receipts`）按标准 DSSE PAE 签名与复核证据信封：
+  payload 用 JCS 规范化并重算 SHA-256，验签回调接收 `(signerId, bytes, signature)`；每个外部锚都必须
+  带合法时间并经调用方信任根回调验证。`AuditBundles.verify` 遇到包内 `evidence` 时缺任一信任回调即
+  fail-closed。
+- `EvalReleaseGate`（`/eval`）接收每任务重复试验，按任务配对成功率做显著性检验并同时核对
+  `pass@k` / `pass^k`；非法样本、重复数不足与非法 `k` / 容差统一返回 `inconclusive`。
+  `mutation:gate` 在隔离副本应用真实变异并运行守卫测试，存活变异即红。
+- `McpTaskLoop` / `McpStatelessClient` / `SdkMcpClientAdapter` 将 `AbortSignal` 贯穿
+  `tasks/get`、`tasks/update` 与 `tools/call`；取消会摘除 pending、拒绝迟到结果，并在等待任务时
+  尽力取消远端任务。
 - `RpcProtocolSchema` 默认限制嵌套深度、节点数与数组长度，可通过构造选项显式收紧；
   路径格式拒绝盘符绝对/相对路径、UNC 与 NUL。`RpcClientGenerator` 使用同一上限拒绝循环 schema。
 - `AuditLog`（`/receipts`）在跨实例锁内重读链尾；sidecar 写失败不返回成功序号。默认模式下超过
   读取窗口时 `verify().ok` 为 `null`，只表示窗口不可完整校验，不会把未验证前缀报告为健康。
   传 `rotation: true` 启用分段轮转：活动文件超过 `maxReadBytes` 时在锁内封存为 `<path>.NNNNNN.log`，
-  写入 `<path>.manifest.json`（段边界与跨段链锚），续链到新的活动文件；`read()`/`verify()` 按链序
-  覆盖全部分段，崩溃中断由清单自动补做封存或补建活动文件，旧段损坏定位到段与 seq。轮转前先做
+  写入 `<path>.manifest.json`（段边界与跨段链锚），续链到新的活动文件；`verify()` 按段流式覆盖
+  全部分段（峰值内存只保留当前段），`read()` 显式返回完整历史；崩溃中断由清单自动补做封存或补建
+  活动文件，旧段损坏/大小不符定位到段与 seq。轮转前先做
   全链校验，坏链 fail-closed 拒绝封存。
 - `WitnessPort` / `HmacWitness` / `WitnessQuorumVerifier`（`/receipts`）提供外部见证与三档复核：
   `self-consistent`（仅内部一致）/ `anchored`（有时间锚或部分见证）/ `witnessed`（达到 quorum）。

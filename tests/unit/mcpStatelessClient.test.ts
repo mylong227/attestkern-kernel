@@ -29,9 +29,12 @@ class FakeMcpTransport implements Transport {
   public readonly sent: RpcMessage[] = [];
   /** 入站回调。 */
   private listener: ((message: RpcMessage) => void) | undefined;
+  /** 非空时 send 直接抛出，模拟传输层故障。 */
+  public failure: unknown;
 
   /** @param message 出站消息。 */
   public send(message: RpcMessage): void {
+    if (this.failure !== undefined) throw this.failure;
     this.sent.push(message);
   }
 
@@ -398,6 +401,44 @@ test('mcp-stateless-client：Tasks 结果映射与 getTask/updateTask/cancelTask
   client.close();
 });
 
+test('mcp-stateless-client：waitForTask 经 tasks/get + tasks/update 驱动到终态', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({transport, timeoutMs: 1_000});
+  const waiting = client.waitForTask('t-wait', {
+    minPollMs: 1,
+    maxWaitMs: 1_000,
+    onInputRequired: async () => ({ answer: 'yes' }),
+  });
+  const getRequest = transport.lastRequest();
+  assert.equal(getRequest?.method, McpProtocol.METHOD_TASKS_GET);
+  transport.respond(getRequest?.id ?? 1, {
+    taskId: 't-wait',
+    status: 'input_required',
+    inputRequests: { q: {} },
+  });
+  await waitFor(() => transport.requestsOf(McpProtocol.METHOD_TASKS_UPDATE).length === 1, 'tasks/update');
+  const updateRequest = transport.requestsOf(McpProtocol.METHOD_TASKS_UPDATE)[0];
+  transport.respond(updateRequest?.id ?? 2, { taskId: 't-wait', status: 'completed' });
+  assert.equal((await waiting).status, 'completed');
+  client.close();
+});
+
+test('mcp-stateless-client：AbortSignal 取消在途请求并清理 pending；已取消信号不再发送', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport, timeoutMs: 10_000 });
+  const controller = new AbortController();
+  const pending = client.updateTask('t1', { q1: 'yes' }, controller.signal);
+  controller.abort('user');
+  await assert.rejects(pending, (error: unknown) =>
+    error instanceof Error && error.name === 'CancelledError');
+  assert.equal((client as unknown as { pending: { size(): number } }).pending.size(), 0);
+  const sent = transport.sent.length;
+  await assert.rejects(client.callTool('echo', {}, undefined, controller.signal), (error: unknown) =>
+    error instanceof Error && error.name === 'CancelledError');
+  assert.equal(transport.sent.length, sent, '已取消信号必须在发送前短路');
+  client.close();
+});
+
 test('mcp-stateless-client：Skills 列表与按名获取', async () => {
   const transport = new FakeMcpTransport();
   const client = new McpStatelessClient({ transport });
@@ -420,5 +461,49 @@ test('mcp-stateless-client：Skills 列表与按名获取', async () => {
     instructions: 'read first',
   });
   assert.equal((await get)?.instructions, 'read first');
+  client.close();
+});
+
+test('mcp-stateless-client：传输发送失败、未知响应与关闭后订阅均 fail-closed', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });
+  transport.emit({ jsonrpc: '2.0', id: 999, result: {} });
+
+  transport.failure = new Error('offline');
+  await assert.rejects(client.listTools(), /offline/u);
+  assert.equal(await client.ping(), false);
+  transport.failure = undefined;
+
+  const fallback = client.readResource('file:///fallback');
+  const request = transport.lastRequest();
+  transport.respond(request?.id ?? 1, { uri: 7, mimeType: false, text: null });
+  assert.deepEqual(await fallback, { uri: 'file:///fallback', text: '' });
+
+  client.close();
+  await assert.rejects(client.listen({ toolsListChanged: true }), (error: unknown) =>
+    (error as { readonly code?: unknown }).code === 'NOT_READY');
+});
+
+test('mcp-stateless-client：send 非 Error 故障翻译为 NETWORK_ERROR，注册竞态取消清理 pending', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });
+  transport.failure = 'wire down';
+  await assert.rejects(client.listTools(), (error: unknown) => {
+    assert.equal((error as { readonly code?: unknown }).code, 'NETWORK_ERROR');
+    assert.match(String((error as Error).message), /wire down/u);
+    return true;
+  });
+  transport.failure = undefined;
+
+  const controller = new AbortController();
+  const pending = (client as unknown as { pending: { register: (...args: unknown[]) => void; size(): number } }).pending;
+  const original = Reflect.get(pending, 'register') as (...args: unknown[]) => void;
+  Reflect.set(pending, 'register', (...args: unknown[]) => {
+    Reflect.apply(original, pending, args);
+    controller.abort('between-register-and-listener');
+  });
+  await assert.rejects(client.getTask('task-race', controller.signal), (error: unknown) =>
+    error instanceof Error && error.name === 'CancelledError');
+  assert.equal(pending.size(), 0);
   client.close();
 });

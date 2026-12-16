@@ -30,7 +30,41 @@ export class PairedSignificanceTest {
     if (!PairedSignificanceTest.binary(baseline) || !PairedSignificanceTest.binary(candidate)) {
       reasons.push('NOT_BINARY');
     }
+    return PairedSignificanceTest.compareNormalized(baseline, candidate, alpha, minimumN, reasons);
+  }
+
+  /**
+   * 比较两组配对任务的成功率（每个任务可包含多次重复试验）。
+   * @param baseline 基线每任务成功率（0..1）。
+   * @param candidate 候选每任务成功率（0..1）。
+   * @param alpha 显著性水平（缺省 0.05）。
+   * @param minimumN 判定样本充足的任务数阈值（缺省 20）。
+   * @returns 配对符号检验结论；非 [0,1] 输入 fail-closed。
+   */
+  public static compareRates(
+    baseline: readonly number[],
+    candidate: readonly number[],
+    alpha: number = PairedSignificanceTest.DEFAULT_ALPHA,
+    minimumN = 20,
+  ): PairedSignificance {
+    const reasons: string[] = [];
+    if (baseline.length !== candidate.length) reasons.push('LENGTH_MISMATCH');
+    if (!PairedSignificanceTest.rates(baseline) || !PairedSignificanceTest.rates(candidate)) {
+      reasons.push('NOT_RATE');
+    }
+    return PairedSignificanceTest.compareNormalized(baseline, candidate, alpha, minimumN, reasons);
+  }
+
+  /** 共享的校验后比较实现。 */
+  private static compareNormalized(
+    baseline: readonly number[],
+    candidate: readonly number[],
+    alpha: number,
+    minimumN: number,
+    reasons: string[],
+  ): PairedSignificance {
     if (!PairedSignificanceTest.validAlpha(alpha)) reasons.push('INVALID_ALPHA');
+    if (!Number.isInteger(minimumN) || minimumN < 0) reasons.push('INVALID_MINIMUM_N');
 
     if (reasons.length > 0) {
       return { n: 0, totalPairs: 0, delta: 0, pValue: 1, alpha, significant: false, sufficient: false, reasons };
@@ -80,6 +114,11 @@ export class PairedSignificanceTest {
   /** 全为 0 或 1（空数组视为合法，交给 n=0 分支）。 */
   private static binary(values: readonly number[]): boolean {
     return values.every((value) => value === 0 || value === 1);
+  }
+
+  /** 每任务比率必须位于 [0,1]。 */
+  private static rates(values: readonly number[]): boolean {
+    return values.every((value) => Number.isFinite(value) && value >= 0 && value <= 1);
   }
 
   /** alpha 必须是 (0,1) 内的有限数。 */

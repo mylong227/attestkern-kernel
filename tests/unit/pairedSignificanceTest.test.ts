@@ -36,7 +36,27 @@ test('PairedSignificanceTest：长度不符/非 0-1/非法 alpha fail-closed', (
   assert.deepEqual(PairedSignificanceTest.compare([1, 0], [1]).reasons, ['LENGTH_MISMATCH']);
   assert.deepEqual(PairedSignificanceTest.compare([1, 2], [1, 0]).reasons, ['NOT_BINARY']);
   assert.deepEqual(PairedSignificanceTest.compare([1, 0], [0, 1], 1.5).reasons, ['INVALID_ALPHA']);
+  assert.deepEqual(PairedSignificanceTest.compare([1, 0], [0, 1], 0.05, -1).reasons, ['INVALID_MINIMUM_N']);
   const bad = PairedSignificanceTest.compare([1, 0], [0, 1]);
   assert.equal(bad.pValue, 1);
   assert.equal(bad.significant, false);
+});
+
+test('PairedSignificanceTest：compareRates 按任务配对并接受非 0/1 成功率', () => {
+  const baseline = [0.2, 0.4, 1, 0];
+  const candidate = [0.6, 0.4, 1, 0];
+  const result = PairedSignificanceTest.compareRates(baseline, candidate, 0.05, 4);
+  assert.equal(result.n, 1);
+  assert.equal(result.totalPairs, 4);
+  assert.ok(Math.abs(result.delta - 0.1) < 1e-12);
+  assert.equal(result.sufficient, true);
+  assert.equal(result.reasons.length, 0);
+  assert.deepEqual(
+    PairedSignificanceTest.compareRates([1.1], [0.5]).reasons,
+    ['NOT_RATE'],
+  );
+  assert.deepEqual(
+    PairedSignificanceTest.compareRates([0.5], [0.5, 0.6]).reasons,
+    ['LENGTH_MISMATCH'],
+  );
 });

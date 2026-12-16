@@ -169,12 +169,12 @@ export class SdkMcpClientAdapter implements McpClientPort {
    * @param ctxIsolation CTA 信封（可选；写入 `_meta.ctxIsolation`）。
    * @returns 调用结果（isError=true 表示远端工具自身报告失败）。
    */
-  public async callTool(name: string, args: Record<string, unknown>, ctxIsolation?: TaintAttestation): Promise<McpCallToolResult> {
+  public async callTool(name: string, args: Record<string, unknown>, ctxIsolation?: TaintAttestation, signal?: AbortSignal): Promise<McpCallToolResult> {
     const answers = new McpMrtrAnswers(new McpMrtrResumeBridge(undefined));
     const tasks = Object.hasOwn(this.client.getServerCapabilities()?.extensions ?? {}, McpProtocol.EXTENSION_TASKS);
     const result = await CtaRequestContext.run(ctxIsolation, () => McpToolConversation.call((params) => this.request(() => {
       const input = { ...params, name, ...(ctxIsolation === undefined ? {} : { _meta: { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation } }) };
-      const options = { ...this.requestOptions(), allowInputRequired: true };
+      const options = { ...this.requestOptions(signal), allowInputRequired: true };
       return tasks ? this.client.request({ method: McpProtocol.METHOD_TOOLS_CALL, params: input }, McpToolConversation.resultSchema, options) : this.client.callTool(input as Parameters<Client['callTool']>[0], options);
     }), { name, args }, answers));
     if (result.task === undefined) this.validateToolResult(name, result);
@@ -182,18 +182,18 @@ export class SdkMcpClientAdapter implements McpClientPort {
   }
 
   /** @param taskId 任务。@returns 远端任务快照。 */
-  public async getTask(taskId: string): Promise<McpTaskRecord | undefined> {
-    return McpTaskLoop.recordOf(await this.request(() => this.client.request({ method: McpProtocol.METHOD_TASKS_GET, params: { taskId } }, z.unknown(), this.requestOptions())));
+  public async getTask(taskId: string, signal?: AbortSignal): Promise<McpTaskRecord | undefined> {
+    return McpTaskLoop.recordOf(await this.request(() => this.client.request({ method: McpProtocol.METHOD_TASKS_GET, params: { taskId } }, z.unknown(), this.requestOptions(signal))));
   }
 
   /** @param taskId 任务。@param inputResponses 外部回答。@returns 更新后的快照。 */
-  public async updateTask(taskId: string, inputResponses: unknown): Promise<McpTaskRecord | undefined> {
-    return McpTaskLoop.recordOf(await this.request(() => this.client.request({ method: McpProtocol.METHOD_TASKS_UPDATE, params: { taskId, inputResponses } }, z.unknown(), this.requestOptions())));
+  public async updateTask(taskId: string, inputResponses: unknown, signal?: AbortSignal): Promise<McpTaskRecord | undefined> {
+    return McpTaskLoop.recordOf(await this.request(() => this.client.request({ method: McpProtocol.METHOD_TASKS_UPDATE, params: { taskId, inputResponses } }, z.unknown(), this.requestOptions(signal))));
   }
 
   /** @param taskId 任务。@returns 取消后的快照。 */
-  public async cancelTask(taskId: string): Promise<McpTaskRecord | undefined> {
-    return McpTaskLoop.recordOf(await this.request(() => this.client.request({ method: McpProtocol.METHOD_TASKS_CANCEL, params: { taskId } }, z.unknown(), this.requestOptions())));
+  public async cancelTask(taskId: string, signal?: AbortSignal): Promise<McpTaskRecord | undefined> {
+    return McpTaskLoop.recordOf(await this.request(() => this.client.request({ method: McpProtocol.METHOD_TASKS_CANCEL, params: { taskId } }, z.unknown(), this.requestOptions(signal))));
   }
 
   /** @param name 远端工具。@param result 完成结果。@returns 校验失败抛机读错误。 */
@@ -358,8 +358,12 @@ export class SdkMcpClientAdapter implements McpClientPort {
    *
    * @returns 请求选项；未配置超时为 undefined。
    */
-  private requestOptions(): { readonly timeout: number } | undefined {
-    return this.timeoutMs === undefined ? undefined : { timeout: this.timeoutMs };
+  private requestOptions(signal?: AbortSignal): { readonly timeout?: number; readonly signal?: AbortSignal } | undefined {
+    if (this.timeoutMs === undefined && signal === undefined) return undefined;
+    return {
+      ...(this.timeoutMs === undefined ? {} : { timeout: this.timeoutMs }),
+      ...(signal === undefined ? {} : { signal }),
+    };
   }
 
   /**

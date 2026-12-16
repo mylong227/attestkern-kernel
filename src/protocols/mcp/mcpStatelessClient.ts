@@ -13,7 +13,7 @@ McpToolDescriptor
 import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
 import type { TaintAttestation } from '../../contracts/ports/security/contextTaint/taintAttestation.ts';
 import type { RpcMessage, RpcNotification, RpcResponse } from '../../kernel/protocolsSupport.ts';
-import { jsonRpc, PendingRequests } from '../../kernel/protocolsSupport.ts';
+import { CancelledError, jsonRpc, PendingRequests } from '../../kernel/protocolsSupport.ts';
 import { McpMrtrAnswers } from './mcpMrtrAnswers.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpTaskLoop } from './mcpTaskLoop.ts';
@@ -115,9 +115,9 @@ export class McpStatelessClient implements McpClientPort {
   }
 
   /** 调用远端工具；恢复时携原 requestState 与回答重试，后续输入轮次可再次挂起。 */
-  public async callTool(name: string, args: Record<string, unknown>, ctxIsolation?: TaintAttestation): Promise<McpCallToolResult> {
+  public async callTool(name: string, args: Record<string, unknown>, ctxIsolation?: TaintAttestation, signal?: AbortSignal): Promise<McpCallToolResult> {
     const meta = ctxIsolation === undefined ? undefined : { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation };
-    return McpToolConversation.call((params) => this.request(McpProtocol.METHOD_TOOLS_CALL, params, meta), { name, args }, this.answers);
+    return McpToolConversation.call((params) => this.request(McpProtocol.METHOD_TOOLS_CALL, params, meta, signal), { name, args }, this.answers);
   }
 
   /**
@@ -125,9 +125,9 @@ export class McpStatelessClient implements McpClientPort {
    * @param taskId 任务 id。
    * @returns 任务快照；不存在/形状非法为 undefined。
    */
-  public async getTask(taskId: string): Promise<McpTaskRecord | undefined> {
+  public async getTask(taskId: string, signal?: AbortSignal): Promise<McpTaskRecord | undefined> {
     return McpTaskLoop.recordOf(
-      await this.request(McpProtocol.METHOD_TASKS_GET, { taskId }),
+      await this.request(McpProtocol.METHOD_TASKS_GET, { taskId }, undefined, signal),
     );
   }
 
@@ -140,9 +140,10 @@ export class McpStatelessClient implements McpClientPort {
   public async updateTask(
     taskId: string,
     inputResponses: unknown,
+    signal?: AbortSignal,
   ): Promise<McpTaskRecord | undefined> {
     return McpTaskLoop.recordOf(
-      await this.request(McpProtocol.METHOD_TASKS_UPDATE, { taskId, inputResponses }),
+      await this.request(McpProtocol.METHOD_TASKS_UPDATE, { taskId, inputResponses }, undefined, signal),
     );
   }
 
@@ -151,9 +152,9 @@ export class McpStatelessClient implements McpClientPort {
    * @param taskId 任务 id。
    * @returns 任务快照；不存在/形状非法为 undefined。
    */
-  public async cancelTask(taskId: string): Promise<McpTaskRecord | undefined> {
+  public async cancelTask(taskId: string, signal?: AbortSignal): Promise<McpTaskRecord | undefined> {
     return McpTaskLoop.recordOf(
-      await this.request(McpProtocol.METHOD_TASKS_CANCEL, { taskId }),
+      await this.request(McpProtocol.METHOD_TASKS_CANCEL, { taskId }, undefined, signal),
     );
   }
 
@@ -198,8 +199,8 @@ export class McpStatelessClient implements McpClientPort {
   ): Promise<McpTaskRecord> {
     return McpTaskLoop.waitForTerminal(
       {
-        get: (id) => this.getTask(id),
-        update: (id, responses) => this.updateTask(id, responses),
+        get: (id, signal) => this.getTask(id, signal),
+        update: (id, responses, signal) => this.updateTask(id, responses, signal),
         ...(options.onInputRequired !== undefined
           ? { onInputRequired: options.onInputRequired }
           : {}),
@@ -311,14 +312,23 @@ export class McpStatelessClient implements McpClientPort {
     method: string,
     params: Record<string, unknown>,
     extraMeta?: Readonly<Record<string, unknown>>,
+    signal?: AbortSignal,
   ): Promise<unknown> {
     if (this.closed) throw new AttestError(ErrorCode.NOT_READY, `MCP v2 客户端已关闭`);
+    if (signal?.aborted === true) throw new CancelledError(CancelledError.reasonOf(signal));
     const requestId = this.nextId;
     this.nextId += 1;
     const response = await new Promise<RpcResponse>((resolve, reject) => {
+      const onAbort = (): void => {
+        this.pending.fail(requestId, new CancelledError(CancelledError.reasonOf(signal!)));
+      };
+      const cleanup = (): void => signal?.removeEventListener('abort', onAbort);
       this.pending.register(
         requestId,
-        { resolve, reject },
+        {
+          resolve: (value) => { cleanup(); resolve(value); },
+          reject: (error) => { cleanup(); reject(error); },
+        },
         {
           ms: this.options.timeoutMs ?? 10_000,
           // 2026-12-12 CR5：超时是「工具慢」，不是连接死亡。裸 Error 没有机读标记，
@@ -331,12 +341,24 @@ export class McpStatelessClient implements McpClientPort {
             ),
         },
       );
-      this.options.transport.send({
-        jsonrpc: '2.0',
-        id: requestId,
-        method,
-        params: { ...params, _meta: { ...this.meta.build(), ...(extraMeta ?? {}) } },
-      } satisfies RpcMessage);
+      signal?.addEventListener('abort', onAbort, { once: true });
+      if (signal?.aborted === true) {
+        onAbort();
+        return;
+      }
+      try {
+        this.options.transport.send({
+          jsonrpc: '2.0',
+          id: requestId,
+          method,
+          params: { ...params, _meta: { ...this.meta.build(), ...(extraMeta ?? {}) } },
+        } satisfies RpcMessage);
+      } catch (error) {
+        this.pending.fail(
+          requestId,
+          error instanceof Error ? error : new AttestError(ErrorCode.NETWORK_ERROR, String(error)),
+        );
+      }
     });
     if (response.error !== undefined) {
       // 2026-12-12 CR5：JSON-RPC 应用层错误同样不是传输死亡——带上机读标记，网关据此只失败

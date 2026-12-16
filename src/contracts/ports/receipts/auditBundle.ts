@@ -15,6 +15,7 @@
  */
 import type { ActionReceipt } from './actionReceipt.ts';
 import type { ExecutionGraph } from './executionGraph.ts';
+import type { EvidenceEnvelope } from './evidenceEnvelope.ts';
 
 import type { AatReliabilitySummary } from './aat/aatReliabilitySummary.ts';
 import type { AuditBundleSession } from "./auditBundle/auditBundleSession.ts";
@@ -44,4 +45,6 @@ export interface AuditBundle {
   readonly receipts?: readonly ActionReceipt[] | undefined;
   /** 可选：可靠性报告摘要（运行级 pass@k/成本；与 AAT 同一投影）。 */
   readonly reliability?: AatReliabilitySummary | undefined;
+  /** 可选：标准 DSSE/证据信封；未提供信任回调时复核 fail-closed。 */
+  readonly evidence?: EvidenceEnvelope | undefined;
 }

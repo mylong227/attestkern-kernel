@@ -8,10 +8,11 @@
  *   node scripts/releaseAttestation.ts --verify <dir>     # 对某目录做离线复核（不调用 npm）
  */
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createHash, createPrivateKey, createPublicKey, sign as signCrypto, verify as verifyCrypto } from 'node:crypto';
+import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Shape } from '../src/kernel/util/shapeGuard/shape.ts';
 
 /** 一份可离线复核的发布清单。 */
 interface ReleaseAttestation {
@@ -20,6 +21,14 @@ interface ReleaseAttestation {
   readonly sbom: { readonly format: 'spdx'; readonly file: string; readonly sha256: string };
   readonly tarball: { readonly file: string; readonly sha256: string; readonly size: number; readonly fileCount: number };
   readonly toolchain: { readonly node: string; readonly npm: string };
+  readonly signature?: ReleaseSignature | undefined;
+}
+
+/** 可选 Ed25519 发布签名；publicKey 供离线复核，身份仍需调用方带外公钥钉住。 */
+interface ReleaseSignature {
+  readonly alg: 'EdDSA';
+  readonly publicKey: string;
+  readonly value: string;
 }
 
 /** 离线复核结论。 */
@@ -32,6 +41,8 @@ interface AttestationVerdict {
 interface AttestationDeps {
   readonly run?: (args: readonly string[]) => string;
   readonly now?: () => string;
+  readonly sign?: (bytes: Buffer) => Buffer;
+  readonly publicKey?: string;
 }
 
 /** tarball 清单条目（`npm pack --json` 的形状子集）。 */
@@ -46,12 +57,43 @@ const MANIFEST_FILE = 'release-attestation.json';
 export class ReleaseAttestationBuilder {
   private constructor() {}
 
+  private static readonly HASH_PATTERN = /^[a-f0-9]{64}$/u;
+  private static readonly SIGNATURE_SHAPE = Shape.objectOf({
+    alg: Shape.literal('EdDSA'),
+    publicKey: Shape.matching(/\S/u),
+    value: Shape.matching(/^[A-Za-z0-9_-]{86}$/u),
+  });
+  /** 外部清单必须完整过形状守卫，畸形 JSON 不得在复核中触发裸 TypeError。 */
+  private static readonly MANIFEST_SHAPE = Shape.objectOf({
+    version: Shape.matching(/\S/u),
+    generatedAt: Shape.matching(/\S/u),
+    sbom: Shape.objectOf({
+      format: Shape.literal('spdx'),
+      file: Shape.matching(/\S/u),
+      sha256: Shape.matching(ReleaseAttestationBuilder.HASH_PATTERN),
+    }),
+    tarball: Shape.objectOf({
+      file: Shape.matching(/\S/u),
+      sha256: Shape.matching(ReleaseAttestationBuilder.HASH_PATTERN),
+      size: Shape.isNonNegativeInt,
+      fileCount: Shape.isNonNegativeInt,
+    }),
+    toolchain: Shape.objectOf({
+      node: Shape.matching(/\S/u),
+      npm: Shape.matching(/\S/u),
+    }),
+    signature: Shape.optional(ReleaseAttestationBuilder.SIGNATURE_SHAPE),
+  });
+
   /** 生成清单：调用 npm sbom / npm pack 产出两个文件并固化其 digest。 */
   static generate(root: string, outDir: string, deps: AttestationDeps = {}): ReleaseAttestation {
     const run = deps.run ?? ((args: readonly string[]) => ReleaseAttestationBuilder.runNpm(root, args));
-    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version?: unknown };
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version?: unknown; files?: unknown };
     const version = typeof pkg.version === 'string' ? pkg.version : '';
     if (version === '') throw new Error('[release-attest] package.json 缺少 version');
+    if (Array.isArray(pkg.files) && pkg.files.includes('dist') && !existsSync(join(root, 'dist', 'index.js'))) {
+      throw new Error('[release-attest] 包声明 dist 但缺少 dist/index.js：先执行 npm run build');
+    }
     mkdirSync(outDir, { recursive: true });
 
     // SBOM：必须是合法 SPDX 2.x 文档，避免把错误页当成证据固化。
@@ -85,7 +127,7 @@ export class ReleaseAttestationBuilder {
       throw new Error('[release-attest] npm pack 未返回 tarball 文件名');
     }
     const tgzBytes = readFileSync(join(outDir, entry.filename));
-    const attestation: ReleaseAttestation = {
+    const unsigned: ReleaseAttestation = {
       version,
       generatedAt: (deps.now ?? (() => new Date().toISOString()))(),
       sbom: { format: 'spdx', file: sbomFile, sha256: ReleaseAttestationBuilder.sha256(sbomBytes) },
@@ -97,26 +139,122 @@ export class ReleaseAttestationBuilder {
       },
       toolchain: { node: process.version, npm: ReleaseAttestationBuilder.npmVersion(root, run) },
     };
+    const signingRequested = deps.sign !== undefined || deps.publicKey !== undefined;
+    if (signingRequested && (deps.sign === undefined || deps.publicKey === undefined ||
+        !ReleaseAttestationBuilder.isEd25519PublicKey(deps.publicKey))) {
+      throw new Error('[release-attest] 发布签名必须同时提供 Ed25519 签名器与 SPKI 公钥');
+    }
+    const attestation: ReleaseAttestation = signingRequested
+      ? {
+          ...unsigned,
+          signature: {
+            alg: 'EdDSA',
+            publicKey: deps.publicKey!,
+            value: deps.sign!(ReleaseAttestationBuilder.signatureBytes(unsigned)).toString('base64url'),
+          },
+        }
+      : unsigned;
     writeFileSync(join(outDir, MANIFEST_FILE), `${JSON.stringify(attestation, null, 2)}\n`);
     return attestation;
   }
 
   /** 离线复核：只读清单指向的文件与 package.json，不调用 npm、不触网。 */
-  static verify(root: string, outDir: string): AttestationVerdict {
+  static verify(root: string, outDir: string, trustedPublicKey?: string): AttestationVerdict {
     const problems: string[] = [];
     let manifest: ReleaseAttestation;
+    let packageVersion: unknown;
     try {
-      manifest = JSON.parse(readFileSync(join(outDir, MANIFEST_FILE), 'utf8')) as ReleaseAttestation;
+      const raw: unknown = JSON.parse(readFileSync(join(outDir, MANIFEST_FILE), 'utf8'));
+      if (!ReleaseAttestationBuilder.MANIFEST_SHAPE(raw)) {
+        return { ok: false, problems: ['发布清单形状非法（版本、摘要、工具链或签名字段不完整）'] };
+      }
+      manifest = raw as ReleaseAttestation;
+      const packageRaw: unknown = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+      packageVersion = Shape.isObject(packageRaw) ? packageRaw['version'] : undefined;
     } catch (error) {
       return { ok: false, problems: [`清单不可读：${ReleaseAttestationBuilder.messageOf(error)}`] };
     }
-    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version?: unknown };
-    if (manifest.version !== pkg.version) {
-      problems.push(`清单版本 ${String(manifest.version)} 与 package.json ${String(pkg.version)} 不一致`);
+    if (manifest.version !== packageVersion) {
+      problems.push(`清单版本 ${String(manifest.version)} 与 package.json ${String(packageVersion)} 不一致`);
     }
     ReleaseAttestationBuilder.checkDigest(outDir, manifest.sbom?.file, manifest.sbom?.sha256, 'SBOM', problems);
     ReleaseAttestationBuilder.checkDigest(outDir, manifest.tarball?.file, manifest.tarball?.sha256, 'tarball', problems);
+    if (manifest.signature !== undefined) {
+      ReleaseAttestationBuilder.verifySignature(manifest, trustedPublicKey, problems);
+    } else if (trustedPublicKey !== undefined) {
+      problems.push('清单未签名，无法使用可信公钥验证发布者身份');
+    }
     return { ok: problems.length === 0, problems };
+  }
+
+  /** 签名输入：不含 signature 字段的确定性清单 JSON。 */
+  private static signatureBytes(manifest: ReleaseAttestation): Buffer {
+    const unsigned: ReleaseAttestation = {
+      version: manifest.version,
+      generatedAt: manifest.generatedAt,
+      sbom: manifest.sbom,
+      tarball: manifest.tarball,
+      toolchain: manifest.toolchain,
+    };
+    return Buffer.from(JSON.stringify(unsigned), 'utf8');
+  }
+
+  /** 验证 Ed25519 清单签名；带外公钥给定时还必须钉住同一 SPKI 公钥。 */
+  private static verifySignature(
+    manifest: ReleaseAttestation,
+    trustedPublicKey: string | undefined,
+    problems: string[],
+  ): void {
+    const signature = manifest.signature;
+    if (signature === undefined || signature.alg !== 'EdDSA' ||
+        typeof signature.publicKey !== 'string' || typeof signature.value !== 'string') {
+      problems.push('发布签名形状非法');
+      return;
+    }
+    if (trustedPublicKey !== undefined) {
+      const embedded = ReleaseAttestationBuilder.publicKeyDigest(signature.publicKey);
+      const trusted = ReleaseAttestationBuilder.publicKeyDigest(trustedPublicKey);
+      if (embedded === null || trusted === null || embedded !== trusted) {
+        problems.push('清单公钥与调用方带外钉住的公钥不一致');
+        return;
+      }
+    }
+    try {
+      const key = createPublicKey(trustedPublicKey ?? signature.publicKey);
+      if (key.asymmetricKeyType !== 'ed25519') {
+        problems.push('发布签名必须使用 Ed25519（与 alg=EdDSA 一致）');
+        return;
+      }
+      const valid = verifyCrypto(
+        null,
+        ReleaseAttestationBuilder.signatureBytes(manifest),
+        key,
+        Buffer.from(signature.value, 'base64url'),
+      );
+      if (!valid) problems.push('发布清单签名验证失败');
+    } catch (error) {
+      problems.push(`发布签名不可验证：${ReleaseAttestationBuilder.messageOf(error)}`);
+    }
+  }
+
+  /** SPKI DER 的 SHA-256 指纹（忽略 PEM 换行差异）。 */
+  private static publicKeyDigest(publicKey: string): string | null {
+    try {
+      const der = createPublicKey(publicKey).export({ type: 'spki', format: 'der' });
+      return createHash('sha256').update(der).digest('hex');
+    } catch {
+      return null;
+    }
+  }
+
+  /** 发布签名公钥必须确为 Ed25519，防止任意密钥被标成 EdDSA。 */
+  private static isEd25519PublicKey(publicKey: unknown): boolean {
+    if (typeof publicKey !== 'string') return false;
+    try {
+      return createPublicKey(publicKey).asymmetricKeyType === 'ed25519';
+    } catch {
+      return false;
+    }
   }
 
   /** 复核单个文件的 SHA-256；形状或内容不符都记问题，不抛异常（汇总全部失败项）。 */
@@ -127,7 +265,7 @@ export class ReleaseAttestationBuilder {
     label: string,
     problems: string[],
   ): void {
-    if (typeof file !== 'string' || typeof expected !== 'string' || !/^[a-f0-9]{64}$/u.test(expected)) {
+    if (typeof file !== 'string' || typeof expected !== 'string' || !ReleaseAttestationBuilder.HASH_PATTERN.test(expected)) {
       problems.push(`${label} 清单条目形状非法`);
       return;
     }
@@ -167,12 +305,28 @@ export class ReleaseAttestationBuilder {
     return error instanceof Error ? error.message : String(error);
   }
 
+  /** 读取 `--flag <value>` 形式的可选参数。 */
+  private static optionValue(argv: readonly string[], flag: string): string | undefined {
+    const index = argv.indexOf(flag);
+    const value = index < 0 ? undefined : argv[index + 1];
+    return value !== undefined && !value.startsWith('--') ? value : undefined;
+  }
+
   static async main(argv: readonly string[]): Promise<number> {
     const root = process.cwd();
     const verifyAt = argv.indexOf('--verify');
     if (verifyAt >= 0) {
-      const outDir = resolve(root, argv[verifyAt + 1] ?? join('.tmp', 'release-attest'));
-      const verdict = ReleaseAttestationBuilder.verify(root, outDir);
+      const candidate = argv[verifyAt + 1];
+      const outDir = resolve(root, candidate !== undefined && !candidate.startsWith('--') ? candidate : join('.tmp', 'release-attest'));
+      const keyPath = ReleaseAttestationBuilder.optionValue(argv, '--public-key');
+      let trustedPublicKey: string | undefined;
+      try {
+        trustedPublicKey = keyPath === undefined ? undefined : readFileSync(resolve(root, keyPath), 'utf8');
+      } catch (error) {
+        console.error(`[release-attest] 可信公钥不可读 —— ${ReleaseAttestationBuilder.messageOf(error)}`);
+        return 2;
+      }
+      const verdict = ReleaseAttestationBuilder.verify(root, outDir, trustedPublicKey);
       if (!verdict.ok) {
         console.error('[release-attest] 复核失败：');
         for (const problem of verdict.problems) console.error(`  - ${problem}`);
@@ -184,10 +338,20 @@ export class ReleaseAttestationBuilder {
     const outAt = argv.indexOf('--out');
     const outDir = resolve(root, argv[outAt + 1] ?? join('.tmp', 'release-attest'));
     try {
-      const attestation = ReleaseAttestationBuilder.generate(root, outDir);
+      const keyPath = ReleaseAttestationBuilder.optionValue(argv, '--key');
+      let deps: AttestationDeps = {};
+      if (keyPath !== undefined) {
+        const privateKey = createPrivateKey(readFileSync(resolve(root, keyPath), 'utf8'));
+        deps = {
+          publicKey: createPublicKey(privateKey).export({ type: 'spki', format: 'pem' }).toString(),
+          sign: (bytes: Buffer) => signCrypto(null, bytes, privateKey),
+        };
+      }
+      const attestation = ReleaseAttestationBuilder.generate(root, outDir, deps);
       console.log(`[release-attest] 清单已生成：${join(outDir, MANIFEST_FILE)}`);
       console.log(`  SBOM     ${attestation.sbom.sha256}`);
       console.log(`  tarball  ${attestation.tarball.sha256}（${String(attestation.tarball.size)} 字节 / ${String(attestation.tarball.fileCount)} 文件）`);
+      console.log(`  签名     ${attestation.signature === undefined ? '未签名（仅内容完整性）' : 'Ed25519 已签名'}`);
       return 0;
     } catch (error) {
       console.error(`[release-attest] 生成失败 —— ${ReleaseAttestationBuilder.messageOf(error)}`);

@@ -30,6 +30,10 @@ export class RoutineStore {
     terminalFailure: Shape.optional(Shape.isString),
     leaseUntil: Shape.optional(Shape.isNumber),
     leaseId: Shape.optional(Shape.isString),
+    occurrenceId: Shape.optional(Shape.isString),
+    idempotencyKey: Shape.optional(Shape.isString),
+    attemptId: Shape.optional(Shape.isString),
+    reconcileRequired: Shape.optional(Shape.isString),
     id: Shape.optional(Shape.isString),
     enabled: Shape.optional(Shape.isBoolean),
     scope: Shape.optional(Shape.isString),
@@ -136,6 +140,9 @@ export class RoutineStore {
     if (value.terminalFailure !== undefined && value.terminalFailure.trim() === '') return false;
     if (value.leaseUntil !== undefined && (!Number.isFinite(value.leaseUntil) || value.leaseUntil < 0)) return false;
     if (value.leaseId !== undefined && value.leaseId === '') return false;
+    for (const identifier of [value.occurrenceId, value.idempotencyKey, value.attemptId, value.reconcileRequired]) {
+      if (identifier !== undefined && identifier.trim() === '') return false;
+    }
     if (value.schedule.kind === 'interval') {
       return value.schedule.minutes !== undefined
         && Number.isFinite(value.schedule.minutes)

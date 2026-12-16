@@ -25,6 +25,7 @@ const fake = vi.hoisted(() => {
     public static nextPromptsError: unknown;
     public static nextPrompt: unknown = { messages: [] };
     public static nextPromptError: unknown;
+    public static nextTask: unknown = { taskId: 'task-1', status: 'completed' };
     public static nextPingError: unknown;
     public static nextCloseReject = false;
 
@@ -45,6 +46,7 @@ const fake = vi.hoisted(() => {
       FakeClient.nextPromptsError = undefined;
       FakeClient.nextPrompt = { messages: [] };
       FakeClient.nextPromptError = undefined;
+      FakeClient.nextTask = { taskId: 'task-1', status: 'completed' };
       FakeClient.nextPingError = undefined;
       FakeClient.nextCloseReject = false;
     }
@@ -60,6 +62,7 @@ const fake = vi.hoisted(() => {
     public readonly readArgs: unknown[] = [];
     public readonly promptOptions: unknown[] = [];
     public readonly promptArgs: unknown[] = [];
+    public readonly requestArgs: unknown[] = [];
     public closeCalls = 0;
 
     public constructor(clientInfo: unknown, clientOptions: unknown) {
@@ -133,6 +136,11 @@ const fake = vi.hoisted(() => {
     public async ping(_options: unknown): Promise<unknown> {
       if (FakeClient.nextPingError !== undefined) throw FakeClient.nextPingError;
       return {};
+    }
+
+    public async request(request: unknown, _schema: unknown, options: unknown): Promise<unknown> {
+      this.requestArgs.push({ request, options });
+      return FakeClient.nextTask;
     }
 
     public async close(): Promise<void> {
@@ -515,4 +523,54 @@ test('request：连接关闭 / 其他错误保持原对象（不误标超时）'
     assert.equal(error, 'raw-string');
     return true;
   });
+});
+
+test('tasks/get|update|cancel：AbortSignal 与超时按 SDK RequestOptions 透传', async () => {
+  const adapter = await connectOf({ timeoutMs: 1_234 });
+  const controller = new AbortController();
+  assert.equal((await adapter.getTask('task-1', controller.signal))?.status, 'completed');
+  assert.equal((await adapter.updateTask('task-1', { answer: 'yes' }, controller.signal))?.taskId, 'task-1');
+  assert.equal((await adapter.cancelTask('task-1', controller.signal))?.status, 'completed');
+  await adapter.getTask('task-1');
+  const requests = latest().requestArgs as readonly {
+    readonly request: { readonly method?: string };
+    readonly options: unknown;
+  }[];
+  assert.deepEqual(requests.map((entry) => entry.request.method), [
+    McpProtocol.METHOD_TASKS_GET,
+    McpProtocol.METHOD_TASKS_UPDATE,
+    McpProtocol.METHOD_TASKS_CANCEL,
+    McpProtocol.METHOD_TASKS_GET,
+  ]);
+  for (const entry of requests.slice(0, 3)) {
+    assert.deepEqual(entry.options, { timeout: 1_234, signal: controller.signal });
+  }
+  assert.deepEqual(requests[3]?.options, { timeout: 1_234 });
+
+  const signalOnly = await connectOf();
+  await signalOnly.getTask('task-1', controller.signal);
+  assert.deepEqual((latest().requestArgs.at(-1) as { readonly options?: unknown }).options, {
+    signal: controller.signal,
+  });
+});
+
+test('outputSchema：畸形 schema 剥夺结构化校验，合法 schema 校验 structuredContent', async () => {
+  fake.FakeClient.nextListTools = {
+    tools: [
+      { name: 'invalid-schema', outputSchema: { type: 'bogus' } },
+      { name: 'valid-schema', outputSchema: { type: 'object', properties: { x: { type: 'number' } } } },
+    ],
+  };
+  const adapter = await connectOf();
+  assert.equal((await adapter.listTools()).length, 2);
+
+  fake.FakeClient.nextCallTool = { content: [], isError: false, structuredContent: { x: 1 } };
+  assert.equal((await adapter.callTool('valid-schema', {})).isError, false);
+  fake.FakeClient.nextCallTool = { content: [], isError: false, structuredContent: { x: 'bad' } };
+  await assert.rejects(adapter.callTool('valid-schema', {}), /结构化输出/u);
+  fake.FakeClient.nextCallTool = { content: [], isError: true, structuredContent: { x: 'ignored' } };
+  assert.equal((await adapter.callTool('valid-schema', {})).isError, true);
+
+  fake.FakeClient.nextCallTool = { content: [], isError: false, structuredContent: { any: true } };
+  assert.equal((await adapter.callTool('invalid-schema', {})).isError, false);
 });

@@ -3,6 +3,7 @@
  * 任何产物被替换都必须变红——第三方无需信任生成方，只需重算 SHA-256 即可证伪。
  */
 import assert from 'node:assert/strict';
+import { createPublicKey, generateKeyPairSync, sign as signSync } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,14 +18,17 @@ interface BuilderLike {
   generate(root: string, outDir: string, deps?: {
     run?: (args: readonly string[]) => string;
     now?: () => string;
+    sign?: (bytes: Buffer) => Buffer;
+    publicKey?: string;
   }): {
     version: string;
     generatedAt: string;
     sbom: { format: string; file: string; sha256: string };
     tarball: { file: string; sha256: string; size: number; fileCount: number };
     toolchain: { node: string; npm: string };
+    signature?: { alg: 'EdDSA'; publicKey: string; value: string };
   };
-  verify(root: string, outDir: string): { ok: boolean; problems: readonly string[] };
+  verify(root: string, outDir: string, trustedPublicKey?: string): { ok: boolean; problems: readonly string[] };
 }
 
 const loadBuilder = async (): Promise<BuilderLike> => {
@@ -117,6 +121,73 @@ test('ReleaseAttestation：非法 SBOM 输出 fail-closed 生成失败', async (
       },
     };
     assert.throws(() => builder.generate(root, outDir, bad), /spdxVersion/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('ReleaseAttestation：Ed25519 签名可验证，篡改清单或换可信公钥均失败', async () => {
+  const builder = await loadBuilder();
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-release-attest-sign-'));
+  try {
+    const { deps, outDir } = setup(root);
+    const pair = generateKeyPairSync('ed25519');
+    const publicKey = createPublicKey(pair.privateKey).export({ type: 'spki', format: 'pem' }).toString();
+    const attestation = builder.generate(root, outDir, {
+      ...deps,
+      publicKey,
+      sign: (bytes) => signSync(null, bytes, pair.privateKey),
+    });
+    assert.equal(attestation.signature?.alg, 'EdDSA');
+    assert.deepEqual(builder.verify(root, outDir, publicKey), { ok: true, problems: [] });
+    const other = generateKeyPairSync('ed25519');
+    const otherPublicKey = createPublicKey(other.privateKey).export({ type: 'spki', format: 'pem' }).toString();
+    assert.equal(builder.verify(root, outDir, otherPublicKey).ok, false);
+    const manifestPath = join(outDir, 'release-attestation.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { generatedAt: string };
+    manifest.generatedAt = '2026-12-16T00:00:00Z';
+    writeFileSync(manifestPath, JSON.stringify(manifest), 'utf8');
+    assert.equal(builder.verify(root, outDir, publicKey).ok, false);
+    writeFileSync(manifestPath, 'null', 'utf8');
+    assert.equal(builder.verify(root, outDir, publicKey).ok, false);
+    writeFileSync(manifestPath, JSON.stringify({ ...attestation, signature: null }), 'utf8');
+    const malformedSignature = builder.verify(root, outDir, publicKey);
+    assert.equal(malformedSignature.ok, false);
+    assert.ok(malformedSignature.problems.some((problem) => problem.includes('形状非法')));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('ReleaseAttestation：非 Ed25519 密钥不得被标成 EdDSA 签名', async () => {
+  const builder = await loadBuilder();
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-release-attest-alg-'));
+  try {
+    const { deps, outDir } = setup(root);
+    const pair = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    const publicKey = createPublicKey(pair.privateKey).export({ type: 'spki', format: 'pem' }).toString();
+    assert.throws(() => builder.generate(root, outDir, {
+      ...deps,
+      publicKey,
+      sign: (bytes) => signSync(null, bytes, pair.privateKey),
+    }), /Ed25519/u);
+
+    const ed = generateKeyPairSync('ed25519');
+    const edPublicKey = createPublicKey(ed.privateKey).export({ type: 'spki', format: 'pem' }).toString();
+    builder.generate(root, outDir, {
+      ...deps,
+      publicKey: edPublicKey,
+      sign: (bytes) => signSync(null, bytes, ed.privateKey),
+    });
+    const manifestPath = join(outDir, 'release-attestation.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      signature: { alg: 'EdDSA'; publicKey: string; value: string };
+    };
+    manifest.signature.publicKey = publicKey;
+    writeFileSync(manifestPath, JSON.stringify(manifest), 'utf8');
+    const verdict = builder.verify(root, outDir, publicKey);
+    assert.equal(verdict.ok, false);
+    assert.ok(verdict.problems.some((problem) => problem.includes('Ed25519')));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

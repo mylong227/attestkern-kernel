@@ -6,6 +6,7 @@ export interface MutationGateReport {
   readonly sites: readonly {
     readonly invariant: string;
     readonly tokenFound: boolean;
+    readonly mutationReady: boolean;
     readonly testExists: boolean;
     readonly caseCount: number;
     readonly ok: boolean;

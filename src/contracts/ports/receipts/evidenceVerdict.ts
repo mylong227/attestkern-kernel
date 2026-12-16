@@ -10,4 +10,6 @@ export interface EvidenceVerdict {
   readonly signatureValid: boolean;
   /** 是否携带至少一个外部锚。 */
   readonly anchorPresent: boolean;
+  /** 是否所有外部锚均经注入验证器验证通过。 */
+  readonly anchorVerified: boolean;
 }

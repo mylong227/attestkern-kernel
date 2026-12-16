@@ -1819,24 +1819,12 @@
       "reason": "P0-B 评测发布门禁判定（/eval 子路径导出）"
     },
     {
-      "file": "src/kernel/receipts/evidence/evidenceVerifier.ts",
-      "reason": "P0-A 证据信封离线验证器（/receipts 子路径导出）"
-    },
-    {
-      "file": "src/kernel/receipts/evidence/evidenceEnvelopeBuilder.ts",
-      "reason": "P0-A 证据信封构建器（/receipts 子路径导出）"
-    },
-    {
       "file": "src/kernel/eval/statistics/benjaminiHochberg.ts",
       "reason": "P0-B BH FDR 校正（/eval 子路径导出的纯逻辑）"
     },
     {
       "file": "src/kernel/receipts/witness/witnessThreshold.ts",
       "reason": "P0-A witness 阈值 2k-n>f（/receipts 子路径导出）"
-    },
-    {
-      "file": "src/contracts/ports/receipts/evidenceEnvelope.ts",
-      "reason": "证据信封纯类型（规则 9 单类型拆分）"
     },
     {
       "file": "src/contracts/ports/eval/passAtKEstimate.ts",
@@ -1851,10 +1839,6 @@
       "reason": "发布门禁结论纯类型（规则 9 单类型拆分）"
     },
     {
-      "file": "src/contracts/ports/receipts/evidenceSealInput.ts",
-      "reason": "信封构建输入纯类型（规则 9 单类型拆分）"
-    },
-    {
       "file": "src/contracts/ports/eval/mutationGateReport.ts",
       "reason": "变异门禁报告纯类型（规则 9 单类型拆分）"
     },
@@ -1863,24 +1847,16 @@
       "reason": "变异锚点纯类型（规则 9 单类型拆分）"
     },
     {
-      "file": "src/contracts/ports/receipts/evidenceVerdict.ts",
-      "reason": "证据验证结论纯类型（规则 9 单类型拆分）"
-    },
-    {
       "file": "src/contracts/ports/eval/evalGateOptions.ts",
       "reason": "门禁选项纯类型（规则 9 单类型拆分）"
     },
     {
-      "file": "src/contracts/ports/receipts/evidenceAnchor.ts",
-      "reason": "证据锚纯类型（规则 9 单类型拆分）"
+      "file": "src/contracts/ports/eval/evalGateTask.ts",
+      "reason": "每任务重复试验样本纯类型（规则 9 单类型拆分，/eval 子路径引用）"
     },
     {
       "file": "src/contracts/ports/eval/fdrAdjustment.ts",
       "reason": "FDR 校正结果纯类型（规则 9 单类型拆分）"
-    },
-    {
-      "file": "src/contracts/ports/receipts/evidencePolicy.ts",
-      "reason": "证据验证策略纯类型（规则 9 单类型拆分）"
     }
   ]
 }

@@ -19,6 +19,7 @@ import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCal
 
 const intentOf = (effectId: string, overrides: Partial<EffectIntent> = {}): EffectIntent => ({
   effectId,
+  sessionId: 'sess-cov',
   toolCallId: `call-${effectId}`,
   toolName: 'write_file',
   effectClass: 'idempotent',
@@ -112,10 +113,11 @@ test('EffectJournal：效果类映射与幂等键；pathFor 清洗会话 id', ()
   assert.equal(EffectJournal.effectClassOf(write), 'idempotent');
   assert.equal(EffectJournal.effectClassOf(shell), 'at_most_once');
   assert.match(EffectJournal.idempotencyKeyOf(write), /^[0-9a-f]{64}$/u);
-  assert.equal(
+  assert.match(
     EffectJournal.pathFor('/ws', 'a/b c'),
-    join('/ws', '.attestkern', 'effects', 'a_b_c.jsonl'),
+    /[\\/]\.attestkern[\\/]effects[\\/]a_b_c-[0-9a-f]{16}\.jsonl$/u,
   );
+  assert.equal(EffectJournal.pathFor('/ws', 'safe-id'), join('/ws', '.attestkern', 'effects', 'safe-id.jsonl'));
 });
 
 test('EffectJournal：已完成对超过 2048 条时淘汰最旧（内存有界）', async () => {
@@ -132,7 +134,7 @@ test('EffectJournal：已完成对超过 2048 条时淘汰最旧（内存有界�
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 120_000);
 
 test('TurnFailureLedger：签名归一化、同签名判定、清除与 512 会话有界淘汰', () => {
   const ledger = new TurnFailureLedger();

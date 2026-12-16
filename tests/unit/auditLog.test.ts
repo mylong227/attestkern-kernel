@@ -561,3 +561,118 @@ test('AuditLog：分段轮转中断恢复与旧段损坏可定位', () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('AuditSegmentManifestStore：坏 JSON / 形状 / 锚 / 序号 / 跨段链均 fail-closed，崩溃恢复补封存与活动文件', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-manifest-'));
+  try {
+    const path = join(root, 'manifest.log');
+    const store = new AuditSegmentManifestStore(path, false);
+    store.write({ version: 1, segments: [] });
+    assert.deepEqual(store.read(), { version: 1, segments: [] });
+
+    writeFileSync(store.path, '{', 'utf8');
+    assert.throws(() => store.read(), /不可解析/u);
+    writeFileSync(store.path, JSON.stringify({ version: 1, segments: [{ index: 1 }] }), 'utf8');
+    assert.throws(() => store.read(), /字段非法/u);
+    const base = {
+      index: 1,
+      file: store.segmentPath(1),
+      firstSeq: 1,
+      lastSeq: 1,
+      firstPrev: HashChain.GENESIS,
+      lastHash: 'a'.repeat(64),
+      size: 10,
+    };
+    store.write({ version: 1, segments: [{ ...base, firstPrev: 'not-a-hash' }] });
+    assert.throws(() => store.read(), /链锚非法/u);
+    store.write({ version: 1, segments: [{ ...base, index: 2 }] });
+    assert.throws(() => store.read(), /序号不连续/u);
+    store.write({
+      version: 1,
+      segments: [base, {
+        ...base, index: 2, firstSeq: 2, lastSeq: 2,
+        firstPrev: 'b'.repeat(64), lastHash: 'c'.repeat(64),
+      }],
+    });
+    assert.throws(() => store.read(), /跨段链断裂/u);
+
+    store.write({ version: 1, segments: [base] });
+    writeFileSync(path, '{"unsealed":true}\n', 'utf8');
+    const heads: Array<{ readonly seq: number; readonly prev: string }> = [];
+    assert.equal(store.recover((seq, prev) => { heads.push({ seq, prev }); }, () => undefined), true);
+    assert.equal(existsSync(base.file), true);
+    assert.equal(existsSync(path), true);
+    assert.deepEqual(heads, [{ seq: 1, prev: 'a'.repeat(64) }]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('AuditLog：流式验证报告坏清单 / 缺段 / 坏行 / 边界不符 / 活动链头状态', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-stream-verify-'));
+  try {
+    const path = join(root, 'stream.log');
+    const writer = new AuditLog({ path, hmacKey: 'k', maxReadBytes: 256, rotation: true });
+    for (let i = 0; i < 8; i += 1) writer.record({ type: 'step', detail: `event-${i}-${'x'.repeat(80)}` });
+    writer.close();
+    const reader = new AuditLog({ path, hmacKey: 'k', maxReadBytes: 256, rotation: true });
+    const store = new AuditSegmentManifestStore(path, false);
+    const segment = store.read().segments[0]!;
+    const original = readFileSync(segment.file, 'utf8');
+
+    writeFileSync(segment.file, `!${original.slice(1)}`, 'utf8');
+    const malformed = reader.verify();
+    assert.equal(malformed.ok, false);
+    assert.match(String(malformed.reason), /不可解析/u);
+    writeFileSync(segment.file, original, 'utf8');
+    assert.equal(reader.verify().ok, true);
+
+    const originalLines = original.trimEnd().split('\n');
+    const withoutHash = JSON.parse(originalLines[0]!) as Record<string, unknown>;
+    delete withoutHash['hash'];
+    const firstLineBytes = Buffer.byteLength(originalLines[0]!, 'utf8');
+    const padded = JSON.stringify(withoutHash).padEnd(firstLineBytes, ' ');
+    writeFileSync(segment.file, `${[padded, ...originalLines.slice(1)].join('\n')}\n`, 'utf8');
+    const incomplete = reader.verify();
+    assert.equal(incomplete.ok, false);
+    assert.match(String(incomplete.reason), /字段不全/u);
+    writeFileSync(segment.file, original, 'utf8');
+
+    const manifest = store.read();
+    const lastIndex = manifest.segments.length - 1;
+    store.write({
+      version: 1,
+      segments: manifest.segments.map((item, index) =>
+        index === lastIndex ? { ...item, lastHash: '0'.repeat(64) } : item),
+    });
+    const boundary = reader.verify();
+    assert.equal(boundary.ok, false);
+    assert.match(String(boundary.reason), /边界不符/u);
+    store.write({ version: 1, segments: manifest.segments });
+
+    assert.notEqual(reader.record({ type: 'active' }), undefined);
+    const headPath = `${path}.head.json`;
+    const head = readFileSync(headPath, 'utf8');
+    writeFileSync(headPath, '{', 'utf8');
+    const invalidHead = reader.verify();
+    assert.equal(invalidHead.ok, false);
+    assert.match(String(invalidHead.reason), /sidecar/u);
+    rmSync(headPath);
+    assert.equal(reader.verify().ok, null);
+    writeFileSync(headPath, head, 'utf8');
+
+    const missing = store.read();
+    const missingSegment = { ...missing.segments[0]!, file: join(root, 'gone.log') };
+    store.write({ version: 1, segments: [missingSegment] });
+    const missingReport = reader.verify();
+    assert.equal(missingReport.ok, false);
+    assert.match(String(missingReport.reason), /分段缺失/u);
+
+    writeFileSync(store.path, '{', 'utf8');
+    const corrupt = reader.verify();
+    assert.equal(corrupt.ok, false);
+    assert.match(String(corrupt.reason), /不可解析/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

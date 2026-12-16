@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "metrics": {
     "src.lines": {
-      "max": 195651,
-      "note": "理由：P0 三项落地后 arch 快照重同步，index 单根不可达行随新增子路径导出 +1"
+      "max": 196248,
+      "note": "理由：B+ 根治实现收口：EvalReleaseGate 与发布清单增加运行时形状守卫，补齐畸形 JSON/签名字段 fail-closed 判据；新增安全校验及回归测试使旧 src/scripts/reach 预算不可达"
     },
     "src.files": {
-      "max": 2834,
-      "note": "理由：2026-12 P0 三项落地：评测2.0（pass@k/pass^k无偏估计+配对符号检验+BH FDR+发布门禁）、证据信封（JCS+SHA256+Ed25519+离线验证+缺锚拒绝+witness阈值2k-n>f）、变异锚点门禁；新增契约/实现/测试/脚本，旧预算不可达"
+      "max": 2835,
+      "note": "理由：B+ 根治方案落地：Routine 对账状态机、DSSE/外部锚验证、真实变异门禁、每任务重复评测、持久效果日志、MCP 取消传播、分段流式审计与签名发布清单；新增安全守卫与回归测试不可删除，旧预算不可达"
     },
     "src.exportClasses": {
       "max": 934,
@@ -59,12 +59,12 @@
       "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
     },
     "docs.bytes": {
-      "max": 122039,
-      "note": "理由：2026-12-15 发布完整性 P0：publishCheck 增 package-lock 版本单一主源门禁、新增 releaseAttestation 脚本（SPDX SBOM + tarball digest + 离线复核）、RELEASE.md 增发布清单与 CI 固定 SHA/CodeQL/dependabot 说明；旧 docs.bytes/scripts.lines 预算不可达"
+      "max": 123368,
+      "note": "理由：B+ 根治方案收口：新增 MCP 取消/任务驱动回归、EffectJournal tombstone 与锁失败测试、AuditLog 流式验证边界、Ed25519 发布签名类型约束及 API/CHANGELOG；安全分支与机检判据不可删除，旧 scripts.lines/docs.bytes 预算不可达"
     },
     "scripts.lines": {
-      "max": 16440,
-      "note": "理由：2026-12 P0 三项落地：评测2.0（pass@k/pass^k无偏估计+配对符号检验+BH FDR+发布门禁）、证据信封（JCS+SHA256+Ed25519+离线验证+缺锚拒绝+witness阈值2k-n>f）、变异锚点门禁；新增契约/实现/测试/脚本，旧预算不可达"
+      "max": 16687,
+      "note": "理由：B+ 根治实现收口：EvalReleaseGate 与发布清单增加运行时形状守卫，补齐畸形 JSON/签名字段 fail-closed 判据；新增安全校验及回归测试使旧 src/scripts/reach 预算不可达"
     },
     "verify.gates": {
       "max": 6,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 28204,
-      "note": "理由：P0 三项落地后 arch 快照重同步，index 单根不可达行随新增子路径导出 +1"
+      "max": 28379,
+      "note": "理由：B+ 根治实现收口：EvalReleaseGate 与发布清单增加运行时形状守卫，补齐畸形 JSON/签名字段 fail-closed 判据；新增安全校验及回归测试使旧 src/scripts/reach 预算不可达"
     }
   }
 }

@@ -22,6 +22,14 @@ export interface Routine {
   readonly leaseUntil?: number | undefined;
   /** 执行租约 fencing id；旧持有者不得续租或提交结果。 */
   readonly leaseId?: string | undefined;
+  /** 本次计划周期的稳定 ID；同一周期的重试共享它。 */
+  readonly occurrenceId?: string | undefined;
+  /** 外部副作用幂等键（与 occurrenceId 同周期稳定）。 */
+  readonly idempotencyKey?: string | undefined;
+  /** 单次认领的不可变 attempt id；成功后清空。 */
+  readonly attemptId?: string | undefined;
+  /** 结果未知时必须人工/工具对账；存在即禁止自动认领。 */
+  readonly reconcileRequired?: string | undefined;
   readonly id?: string | undefined;
   readonly enabled?: boolean | undefined;
   readonly scope?: string | undefined;

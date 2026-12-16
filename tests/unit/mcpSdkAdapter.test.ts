@@ -6,8 +6,11 @@
 
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { createMcpHandler } from '@modelcontextprotocol/server';
 
 import { SdkMcpServerAdapter } from '../../src/kernel/adapters/mcp/sdkMcpServerAdapter.ts';
+import { SdkMcpClientAdapter } from '../../src/kernel/adapters/mcp/sdkMcpClientAdapter.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
@@ -171,4 +174,24 @@ test('⑤ CR3：工具上下文按宿主声明透传（workspaceRoot 不得被 p
   }
   assert.equal(port.contexts.at(-1)?.workspaceRoot, workspaceRoot);
   assert.equal(port.contexts.at(-1)?.sessionId, 'sess-ctx');
+});
+
+test('⑥ SDK 客户端把 AbortSignal 透传为 SDK RequestOptions', async () => {
+  const serverAdapter = new SdkMcpServerAdapter(new FakeToolPort(DEFS), { name: 'attestkern', version: '0.1.0' });
+  const handler = createMcpHandler(() => serverAdapter.createMcpServer(), { legacy: 'reject' });
+  const clientTransport = new StreamableHTTPClientTransport(new URL('http://localhost/mcp'), {
+    fetch: (url, init) => handler.fetch(new Request(url, init)),
+  });
+  const client = await SdkMcpClientAdapter.connect(clientTransport, { clientName: 'test', clientVersion: '1' });
+  try {
+    const controller = new AbortController();
+    controller.abort('user');
+    await assert.rejects(
+      client.callTool('echo', { message: 'never' }, undefined, controller.signal),
+      (error: unknown) => error instanceof Error,
+    );
+  } finally {
+    client.close();
+    await handler.close();
+  }
 });

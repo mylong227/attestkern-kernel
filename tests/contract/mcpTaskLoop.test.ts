@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { McpMrtrResumeBridge, McpTaskLoop } from '../../src/protocolsPublic.ts';
 import { AttestError } from '../../src/contracts/public.ts';
@@ -57,6 +58,28 @@ describe('McpTaskLoop', () => {
     await expect(McpTaskLoop.waitForTerminal({
       get: async () => { controller.abort('stop-get'); return { taskId: 'cancel-get', status: 'completed' }; },
     }, 'cancel-get', { signal: controller.signal })).rejects.toThrow(/取消/);
+  });
+
+  it('取消信号传给在途 tasks/get 与 tasks/update，而不只做本地 Promise.race', async () => {
+    const controller = new AbortController();
+    let updateSignal: AbortSignal | undefined;
+    let getSignal: AbortSignal | undefined;
+    const waiting = McpTaskLoop.waitForTerminal({
+      get: async (_id, signal) => {
+        getSignal = signal;
+        return { taskId: 'signal', status: 'input_required', inputRequests: { q: {} } };
+      },
+      onInputRequired: async () => ({ q: 'yes' }),
+      update: (_id, _input, signal) => new Promise((_resolve, reject) => {
+        updateSignal = signal;
+        signal?.addEventListener('abort', () => reject(new Error('transport aborted')), { once: true });
+      }),
+    }, 'signal', { signal: controller.signal, minPollMs: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    controller.abort('user');
+    await expect(waiting).rejects.toThrow(/取消/u);
+    expect(getSignal?.aborted).toBe(true);
+    expect(updateSignal?.aborted).toBe(true);
   });
   it('task_input 复用 PendingRequest 与令牌校验，响应经 tasks/update 回填', async () => {
     let responses: unknown;
@@ -299,6 +322,73 @@ describe('McpTaskLoop', () => {
     );
     expect(sawEmptyRequests).toBe(true);
     expect(task.status).toBe('completed');
+  });
+
+  it('非法 maxWaitMs 在启动计时器前 fail-closed', async () => {
+    await expect(McpTaskLoop.waitForTerminal(
+      { get: async () => record('completed') },
+      't1',
+      { maxWaitMs: -1 },
+    )).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  });
+
+  it('onPendingRequest 缺命令 / requestId 不符 / 非 override 均拒绝', async () => {
+    const primitives = {
+      get: async () => ({ ...record('input_required'), inputRequests: { q: {} } }),
+      update: async () => record('completed'),
+    };
+    await expect(McpTaskLoop.waitForTerminal(primitives, 'task-input', {
+      maxWaitMs: 50,
+      onPendingRequest: async () => undefined as never,
+    })).rejects.toMatchObject({ code: 'RESUME_INVALID' });
+    await expect(McpTaskLoop.waitForTerminal(primitives, 'task-input', {
+      maxWaitMs: 50,
+      onPendingRequest: async (pending) => ({
+        requestId: 'wrong', resumeToken: pending.resumeToken, action: 'override', overrideArgs: { q: 'a' },
+      }),
+    })).rejects.toMatchObject({ code: 'RESUME_INVALID' });
+    await expect(McpTaskLoop.waitForTerminal(primitives, 'task-input', {
+      maxWaitMs: 50,
+      onPendingRequest: async (pending) => ({
+        requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'deny',
+      }),
+    })).rejects.toMatchObject({ code: 'RESUME_INVALID' });
+  });
+
+  it('onInputRequired 返回非对象响应时仍提交 update，但不去重回答键', async () => {
+    let responses: unknown;
+    let updates = 0;
+    const task = await McpTaskLoop.waitForTerminal({
+      get: async () => ({ ...record('input_required'), inputRequests: { q: {} } }),
+      onInputRequired: async () => 'yes',
+      update: async (_id, input) => {
+        updates += 1;
+        responses = input;
+        return record('completed');
+      },
+    }, 't-plain-response', { minPollMs: 1, maxWaitMs: 100 });
+    assert.equal(task.status, 'completed');
+    assert.equal(responses, 'yes');
+    assert.equal(updates, 1);
+  });
+
+  it('轮询入口检查可捕获任务状态读取期间发生的取消', async () => {
+    const controller = new AbortController();
+    let statusReads = 0;
+    const task: McpTaskRecord = {
+      taskId: 'abort-between',
+      get status(): McpTaskRecord['status'] {
+        statusReads += 1;
+        controller.abort('status-race');
+        return 'working';
+      },
+    };
+    await expect(McpTaskLoop.waitForTerminal(
+      { get: async () => task },
+      'abort-between',
+      { signal: controller.signal, minPollMs: 1, maxWaitMs: 100 },
+    )).rejects.toMatchObject({ name: 'CancelledError' });
+    assert.equal(statusReads, 1);
   });
 });
 

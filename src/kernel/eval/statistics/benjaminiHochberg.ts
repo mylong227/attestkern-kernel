@@ -30,7 +30,7 @@ export class BenjaminiHochberg {
 
   /** 非法 p 值归 1（最保守）。 */
   private static sanitize(value: number): number {
-    if (!Number.isFinite(value)) return 1;
+    if (!Number.isFinite(value) || value < 0 || value > 1) return 1;
     return Math.min(1, Math.max(0, value));
   }
 }

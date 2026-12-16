@@ -181,7 +181,8 @@ export class AuditLog {
    * @returns 完整、不可校验或断裂报告。
    */
   public verify(): AuditChainReport {
-    const window = this.readAllWindow();
+    if (this.segments !== undefined) return this.verifyRotated();
+    const window = this.readWindow();
     if (window.malformed > 0 || window.unterminated) {
       return {
         ok: false,
@@ -254,6 +255,82 @@ export class AuditLog {
       };
     }
     return { ok: true, count: window.events.length };
+  }
+
+  /** 分段模式逐段流式验证：峰值内存只保留当前一个段，不拼接全部历史。 */
+  private verifyRotated(): AuditChainReport {
+    let manifest: ReturnType<AuditSegmentManifestStore['read']>;
+    try {
+      manifest = this.segments!.read();
+    } catch (error) {
+      return { ok: false, count: 0, brokenAt: 1, reason: ErrorMessage.of(error) };
+    }
+    let firstSeq = 1;
+    let firstPrev: string = HashChain.GENESIS;
+    let count = 0;
+    for (const segment of manifest.segments) {
+      if (!existsSync(segment.file)) {
+        return { ok: false, count, brokenAt: segment.firstSeq, reason: `审计分段缺失：${segment.file}` };
+      }
+      const size = statSync(segment.file).size;
+      if (size !== segment.size) {
+        return { ok: false, count, brokenAt: segment.firstSeq, reason: `审计分段大小不符（疑似篡改/截断）：${segment.file}` };
+      }
+      const window = this.readWindowOf(segment.file, size);
+      const checked = this.verifyWindow(window, segment.firstSeq, segment.firstPrev, count);
+      if (checked !== undefined) return checked;
+      const inspected = AuditChainFieldGuard.inspect(window.events);
+      const last = inspected.chains.at(-1);
+      if (last === undefined || last.seq !== segment.lastSeq || last.hash !== segment.lastHash) {
+        return { ok: false, count, brokenAt: segment.lastSeq, reason: `审计分段边界不符：${segment.file}` };
+      }
+      count += window.events.length;
+      firstSeq = segment.lastSeq + 1;
+      firstPrev = segment.lastHash;
+    }
+    const activeSize = existsSync(this.target!) ? statSync(this.target!).size : 0;
+    const active = activeSize === 0
+      ? { events: [], truncated: false, malformed: 0, tombstones: 0, unterminated: false }
+      : this.readWindowOf(this.target!, activeSize);
+    const activeChecked = this.verifyWindow(active, firstSeq, firstPrev, count);
+    if (activeChecked !== undefined) return activeChecked;
+    const head = this.inspectHead(active.events);
+    if (head.ok === false) return { ...head, count: count + active.events.length };
+    if (head.ok === null) return { ok: null, count: count + active.events.length, reason: head.reason };
+    return { ok: true, count: count + active.events.length };
+  }
+
+  /** 校验单个段窗口的坏行、字段与链连续性；通过返回 undefined。 */
+  private verifyWindow(
+    window: AuditWindow,
+    firstSeq: number,
+    firstPrev: string,
+    priorCount: number,
+  ): AuditChainReport | undefined {
+    if (window.malformed > 0 || window.unterminated) {
+      return {
+        ok: false,
+        count: priorCount + window.events.length,
+        brokenAt: firstSeq + window.events.length,
+        reason: `审计分段包含 ${String(window.malformed)} 条不可解析记录或未终结尾行`,
+      };
+    }
+    if (window.events.length === 0) return undefined;
+    const inspected = AuditChainFieldGuard.inspect(window.events);
+    if (!inspected.verdict.complete) {
+      const problem = inspected.verdict.problems[0]!;
+      return { ok: false, count: priorCount, brokenAt: problem.position, reason: problem.detail };
+    }
+    const checked = HashChainSequenceVerifier.verify(window.events, inspected.chains, {
+      firstSeq,
+      firstPrev,
+      canonicalOf: (event, seq) => AuditLog.canonicalOf(event.ts ?? '', event, seq),
+      sep: AuditLog.SEP,
+      hmacKey: this.hmacKey,
+    });
+    return checked.ok
+      ? undefined
+      : { ok: false, count: priorCount, brokenAt: checked.brokenAt, reason: checked.reason };
   }
 
   /** 有界读取窗口；maxBytes 可显式覆盖为整文件用于轮转前全链校验。 */
