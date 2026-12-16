@@ -248,6 +248,7 @@ export class AttestKernel {
    *   bundle.json——gzip 压缩 / 口令加密（scrypt+AES-256-GCM）/ 分片；复核仍用同一条
    *   CLI（`verifyBundle.mjs manifest.json trust.json --passphrase=…`，零出网）。
    * @param reliability 可靠性报告（可选；摘要写入包级 `reliability`）。
+   * @param options 可选导出选项：`timeline` 生成 HTML 时间线，`evidence` 封装外部签名证据信封。
    * @returns 生成的文件路径 + 已签名包 + 摘要（交付模式下 bundlePath 省略、manifestPath/partPaths 出现）。
    * @throws Error 未启用签名器 / 无会话 / 会话无事件 / 落盘失败。
    */

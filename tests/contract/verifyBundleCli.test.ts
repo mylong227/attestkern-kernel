@@ -11,13 +11,14 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { generateKeyPairSync, sign as signSync } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
-import { AuditBundles, ReceiptChain } from '../../src/receipts.ts';
+import { AuditBundles, EvidenceEnvelopeBuilder, ReceiptChain } from '../../src/receipts.ts';
 import type { SessionEvent } from '../../src/index.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -71,6 +72,67 @@ test('verifyBundle CLI：合法审计包 exit 0；路径穿越分片 exit 2；�
     writeFileSync(packPath, JSON.stringify(bundle), 'utf8');
     const ok = runCli([packPath]);
     assert.equal(ok.code, 0, `合法包应通过：${ok.stderr}`);
+
+    const keyPair = generateKeyPairSync('ed25519');
+    const spki = keyPair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+    const evidence = EvidenceEnvelopeBuilder.seal({
+      statement: {
+        _type: 'https://in-toto.io/Statement/v1',
+        subject: [{ name: 'cli:bundle', digest: { sha256: 'c'.repeat(64) } }],
+        predicateType: 'https://attestkern.dev/evidence/cli/v1',
+        predicate: { ok: true },
+      },
+      payloadType: 'application/vnd.in-toto+json',
+      signerId: 'external-signer',
+      sign: (bytes) => signSync(null, bytes, keyPair.privateKey),
+      anchors: [{ kind: 'rekor', value: 'proof', anchoredAt: '2026-12-16T00:00:00Z' }],
+    });
+    assert.ok(evidence);
+    const evidenceBundle = AuditBundles.build({
+      runs: [{ events, receipts }],
+      receipts,
+      evidence,
+      exportedAt: '2026-12-16T00:00:00.000Z',
+    });
+    const evidencePath = join(dir, 'evidence-pack.json');
+    writeFileSync(evidencePath, JSON.stringify(evidenceBundle), 'utf8');
+    const withoutVerifier = runCli([evidencePath]);
+    assert.equal(withoutVerifier.code, 1);
+    assert.match(withoutVerifier.stderr, /EVIDENCE_INVALID/u);
+
+    const verifierPath = join(dir, 'evidence-verifier.mjs');
+    writeFileSync(
+      verifierPath,
+      [
+        "import { createPublicKey, verify } from 'node:crypto';",
+        `const key = createPublicKey({ key: Buffer.from('${spki}', 'base64'), format: 'der', type: 'spki' });`,
+        'export default {',
+        "  policy: { requireAnchor: true, trustedSigners: ['external-signer'] },",
+        '  verifySignature(signerId, bytes, signature) {',
+        "    return signerId === 'external-signer' && verify(null, bytes, key, signature);",
+        '  },',
+        '  verifyAnchor(anchor, payloadHash) {',
+        "    return anchor.kind === 'rekor' && anchor.value === 'proof' && /^[a-f0-9]{64}$/u.test(payloadHash);",
+        '  },',
+        '};',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+    const withVerifier = runCli([evidencePath, `--evidence-verifier=${verifierPath}`]);
+    assert.equal(withVerifier.code, 0, withVerifier.stderr);
+
+    const badVerifierPath = join(dir, 'bad-verifier.mjs');
+    writeFileSync(badVerifierPath, 'export default {};\n', 'utf8');
+    const badVerifier = runCli([evidencePath, `--evidence-verifier=${badVerifierPath}`]);
+    assert.equal(badVerifier.code, 2);
+    assert.match(badVerifier.stderr, /模块形状非法/u);
+
+    const badTrustPath = join(dir, 'bad-trust.json');
+    writeFileSync(badTrustPath, '[]', 'utf8');
+    const badTrust = runCli([packPath, badTrustPath]);
+    assert.equal(badTrust.code, 2);
+    assert.match(badTrust.stderr, /信任根文件形状非法/u);
 
     const secretPath = join(dir, 'secret.json');
     writeFileSync(secretPath, JSON.stringify({ secret: 'do-not-read' }), 'utf8');

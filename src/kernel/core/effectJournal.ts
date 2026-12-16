@@ -23,8 +23,9 @@ export { EffectJournalError } from "./effectJournal/effectJournalError.ts";
  * append-only 效果日志（JSONL）。
  *
  * 每行一个 `intent` 或 `result`；构造时逐行解析并校验（坏行 fail-closed，不静默跳过）。
- * 同一 `effectId` 只允许一条 intent 与一条 result（**写 API** 重复调用即抛错，防重放/双写）。
+ * 保留窗口内同一 `effectId` 只允许一条 intent 与一条 result（写 API 重复即抛错，防双写）。
  *
+ * 内存完成对超过上限后，旧 ID 可能被重放写入；result 写路径对淘汰后的 intent 仍强制查盘。
  * 重放侧对**已登记条目的重复行**宽容（跳过 + 结构化告警）：内存去重键有界
  * （`MAX_COMPLETED_ENTRIES`），超长会话里较早的完成对会被淘汰，随后同一 effectId 的
  * 二次 result 会被写进文件；若重放仍按 fatal 处理，会话就永久无法 resume（R4/p13-1）。
@@ -202,12 +203,13 @@ export class EffectJournal {
       at: new Date().toISOString(),
       ...(detail !== undefined ? { detail: EffectJournal.boundedDetail(detail) } : {}),
     };
-    const intent = this.intents.get(effectId) ?? this.intentOnDisk(effectId);
+    const cachedIntent = this.intents.get(effectId);
+    const intent = cachedIntent ?? this.intentOnDisk(effectId);
     if (intent === undefined) {
       throw new EffectJournalError(`result without intent: ${effectId}`);
     }
-    if (!this.intents.has(effectId)) this.registerIntent(intent);
-    this.appendUnique({ kind: 'result', ...result });
+    this.appendUnique({ kind: 'result', ...result }, { verifyDisk: cachedIntent === undefined });
+    if (cachedIntent === undefined) this.registerIntent(intent);
     this.registerResult(result);
   }
 
@@ -334,11 +336,11 @@ export class EffectJournal {
   }
 
   /** 持锁追加并再次查重，保证跨进程 writer 不会覆盖/双重记账。 */
-  private appendUnique(entry: EffectEntry): void {
+  private appendUnique(entry: EffectEntry, options: { readonly verifyDisk?: boolean } = {}): void {
     const completed = this.lock.withLock((guard) => {
       guard();
       const sizeNow = existsSync(this.path) ? statSync(this.path).size : 0;
-      if (sizeNow !== this.observedSize) {
+      if (options.verifyDisk === true || sizeNow !== this.observedSize) {
         const duplicate = entry.kind === 'intent'
           ? this.intentOnDisk(entry.effectId) !== undefined
           : this.resultOnDisk(entry.effectId);

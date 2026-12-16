@@ -48,6 +48,7 @@ test('MutationGate：apply 只在目标恰好命中一次时生成变异源码',
   assert.notEqual(mutated, site.mutationTarget);
   assert.equal(MutationGate.apply(`${site.mutationTarget}\n${site.mutationTarget}`, site), undefined);
   assert.equal(MutationGate.apply('no target', site), undefined);
+  assert.equal(MutationGate.apply('', { ...site, mutationTarget: '' }), undefined);
 });
 
 test('MutationGate：真实仓库四锚点全部存活', () => {

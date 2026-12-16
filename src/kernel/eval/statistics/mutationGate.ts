@@ -4,15 +4,13 @@ import type { MutationSite } from '../../../contracts/ports/eval/mutationSite.ts
 import type { MutationGateReport } from '../../../contracts/ports/eval/mutationGateReport.ts';
 
 /**
- * 变异锚点门禁（2026-12 P0-C，能力边界如实声明）。
+ * 变异锚点门禁（2026-12 P0-C）。
  *
- * 本门禁**不 spawn 测试**（副作用出口白名单只减不增，故不在脚本内跑变异后的测试）；
- * 它做两件确定性的事，守住「测试绿」的可证伪性底线：
+ * `MutationGate` 本身做确定性静态锚点复核；`scripts/mutationGate.ts` 在隔离副本应用变异并
+ * spawn 定向守卫测试，证明「测试绿」确实能发现核心不变量破坏：
  * 1. 每个不变量的 fail-closed 判定标记仍在源文件中（标记被删/改名 → 变异锚点失效，红）；
- * 2. 每个守卫测试文件仍存在且有足够用例数（守卫被删/掏空 → 红）。
- *
- * 这不等于完整运行时变异测试（那需要临时 worktree + 子进程跑变异体）；它保证的是
- * 「变异算子不失效、守卫不被掏空」——完整变异执行是后续需产品批准的 CI 工作。
+ * 2. 每个守卫测试文件仍存在且有足够用例数（守卫被删/掏空 → 红）；
+ * 3. 每个变异目标恰好命中一次，未杀死的变异即整门禁失败。
  */
 export class MutationGate {
   /** 四个不变量的变异锚点表（数据 + 组合子，判定逻辑在 check 方法）。 */
@@ -73,7 +71,7 @@ export class MutationGate {
    */
   public static apply(sourceText: string, site: MutationSite): string | undefined {
     const count = sourceText.split(site.mutationTarget).length - 1;
-    if (count !== 1 || site.mutationReplacement === site.mutationTarget) return undefined;
+    if (site.mutationTarget === '' || count !== 1 || site.mutationReplacement === site.mutationTarget) return undefined;
     return sourceText.replace(site.mutationTarget, () => site.mutationReplacement);
   }
 

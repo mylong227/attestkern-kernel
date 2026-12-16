@@ -61,6 +61,8 @@ export type { FdrAdjustment } from './contracts/ports/eval/fdrAdjustment.ts';
 export type { EvalGateVerdict } from './contracts/ports/eval/evalGateVerdict.ts';
 export type { EvalGateOptions } from './contracts/ports/eval/evalGateOptions.ts';
 export type { EvalGateTask } from './contracts/ports/eval/evalGateTask.ts';
+export type { EvalGateProvenance } from './contracts/ports/eval/evalGateProvenance.ts';
+export type { EvalGateReport } from './contracts/ports/eval/evalGateReport.ts';
 // 变异锚点门禁（2026-12 P0-C）：守住四不变量测试的可证伪性底线。
 export { MutationGate } from './kernel/eval/statistics/mutationGate.ts';
 export type { MutationSite } from './contracts/ports/eval/mutationSite.ts';

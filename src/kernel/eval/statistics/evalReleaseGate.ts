@@ -1,4 +1,5 @@
 import type { EvalGateOptions } from '../../../contracts/ports/eval/evalGateOptions.ts';
+import type { EvalGateReport } from '../../../contracts/ports/eval/evalGateReport.ts';
 import type { EvalGateTask } from '../../../contracts/ports/eval/evalGateTask.ts';
 import type { EvalGateVerdict } from '../../../contracts/ports/eval/evalGateVerdict.ts';
 import type { PairedSignificance } from '../../../contracts/ports/eval/pairedSignificance.ts';
@@ -25,11 +26,30 @@ export class EvalReleaseGate {
     baseline: Shape.arrayOf(Shape.isNumber),
     candidate: Shape.arrayOf(Shape.isNumber),
   });
+  private static readonly HASH_SHAPE = Shape.matching(/^[a-f0-9]{64}$/u);
   private static readonly OPTIONS_SHAPE = Shape.objectOf({
     alpha: Shape.optional(Shape.isNumber),
     minimumN: Shape.optional(Shape.isNumber),
     k: Shape.optional(Shape.isNumber),
     tolerance: Shape.optional(Shape.isNumber),
+  });
+  private static readonly PROVENANCE_SHAPE = Shape.objectOf({
+    baselineModel: Shape.matching(/\S/u),
+    candidateModel: Shape.matching(/\S/u),
+    harness: Shape.matching(/\S/u),
+    containerDigest: EvalReleaseGate.HASH_SHAPE,
+    seed: Shape.isInteger,
+    publicDatasetDigest: EvalReleaseGate.HASH_SHAPE,
+    heldOutDatasetDigest: EvalReleaseGate.HASH_SHAPE,
+    budgetUsd: Shape.isNumber,
+    candidateCostUsd: Shape.isNumber,
+    maxP95WallMs: Shape.isNumber,
+    p95WallMs: Shape.isNumber,
+  });
+  private static readonly REPORT_SHAPE = Shape.objectOf({
+    version: Shape.literal(2),
+    tasks: Shape.arrayOf(EvalReleaseGate.TASK_SHAPE),
+    provenance: EvalReleaseGate.PROVENANCE_SHAPE,
   });
 
   /**
@@ -64,14 +84,44 @@ export class EvalReleaseGate {
     const baselineRates = tasks.map((task) => EvalReleaseGate.rateOf(task.baseline));
     const candidateRates = tasks.map((task) => EvalReleaseGate.rateOf(task.candidate));
     const significance = PairedSignificanceTest.compareRates(baselineRates, candidateRates, alpha, minimumN);
-    const baselinePassK = EvalReleaseGate.average(tasks, 'baseline', k, false);
-    const candidatePassK = EvalReleaseGate.average(tasks, 'candidate', k, false);
+    const baselinePassAtK = EvalReleaseGate.average(tasks, 'baseline', k, false);
+    const candidatePassAtK = EvalReleaseGate.average(tasks, 'candidate', k, false);
     const baselinePassPowK = EvalReleaseGate.average(tasks, 'baseline', k, true);
     const candidatePassPowK = EvalReleaseGate.average(tasks, 'candidate', k, true);
     const { verdict, reasons } = EvalReleaseGate.decide(
-      significance, candidatePassK, baselinePassK, candidatePassPowK, baselinePassPowK, tolerance,
+      significance, candidatePassAtK, baselinePassAtK, candidatePassPowK, baselinePassPowK, tolerance,
     );
-    return { verdict, reasons, candidatePassPowK, baselinePassPowK, significance };
+    return {
+      verdict, reasons, candidatePassPowK, baselinePassPowK,
+      candidatePassAtK, baselinePassAtK, significance,
+    };
+  }
+
+  /**
+   * 复核版本化发布报告：统计样本之外必须提供可复现来源、held-out 摘要与资源预算。
+   * @param report 外部 JSON（不可信输入）。
+   * @returns 发布门禁结论；复用公开集、预算超限或形状非法均不得 pass。
+   */
+  public static evaluateReport(report: unknown): EvalGateVerdict {
+    if (!Shape.isObject(report) || !EvalReleaseGate.REPORT_SHAPE(report)) {
+      return EvalReleaseGate.invalid('INVALID_REPORT', EvalReleaseGate.DEFAULT_ALPHA);
+    }
+    const value = report as EvalGateReport;
+    const evaluated = EvalReleaseGate.evaluate(value.tasks, value.options);
+    const provenance = value.provenance;
+    if (provenance.budgetUsd < 0 || provenance.candidateCostUsd < 0 ||
+        provenance.maxP95WallMs < 0 || provenance.p95WallMs < 0 || provenance.seed < 0) {
+      return EvalReleaseGate.invalid('INVALID_PROVENANCE', evaluated.significance.alpha);
+    }
+    if (provenance.publicDatasetDigest === provenance.heldOutDatasetDigest) {
+      return EvalReleaseGate.invalid('DATASET_REUSE', evaluated.significance.alpha);
+    }
+    if (evaluated.verdict === 'inconclusive') return evaluated;
+    const budgetReasons: string[] = [];
+    if (provenance.candidateCostUsd > provenance.budgetUsd) budgetReasons.push('COST_BUDGET_EXCEEDED');
+    if (provenance.p95WallMs > provenance.maxP95WallMs) budgetReasons.push('LATENCY_BUDGET_EXCEEDED');
+    if (budgetReasons.length === 0) return evaluated;
+    return { ...evaluated, verdict: 'fail', reasons: [...evaluated.reasons, ...budgetReasons] };
   }
 
   /** 每个任务的两次实验都必须是非空、等长且严格 0/1。 */
@@ -112,6 +162,8 @@ export class EvalReleaseGate {
       reasons: [reason],
       candidatePassPowK: 0,
       baselinePassPowK: 0,
+      candidatePassAtK: 0,
+      baselinePassAtK: 0,
       significance: {
         n: 0,
         totalPairs: 0,
@@ -128,8 +180,8 @@ export class EvalReleaseGate {
   /** 单一判定入口（保持 evaluate 方法体单一抽象层）。 */
   private static decide(
     sig: PairedSignificance,
-    candidatePassK: number,
-    baselinePassK: number,
+    candidatePassAtK: number,
+    baselinePassAtK: number,
     candidatePassPowK: number,
     baselinePassPowK: number,
     tolerance: number,
@@ -137,8 +189,13 @@ export class EvalReleaseGate {
     if (sig.reasons.length > 0) return { verdict: 'inconclusive', reasons: sig.reasons };
     if (!sig.sufficient) return { verdict: 'inconclusive', reasons: ['INSUFFICIENT_SAMPLE'] };
     if (sig.significant && sig.delta < 0) return { verdict: 'fail', reasons: ['SIGNIFICANT_REGRESSION'] };
-    if (sig.significant && sig.delta > 0) return { verdict: 'pass', reasons: ['SIGNIFICANT_IMPROVEMENT'] };
-    if (candidatePassK >= baselinePassK - tolerance &&
+    if (sig.significant && sig.delta > 0) {
+      if (candidatePassAtK < baselinePassAtK - tolerance || candidatePassPowK < baselinePassPowK - tolerance) {
+        return { verdict: 'conditional', reasons: ['SIGNIFICANT_IMPROVEMENT_WITH_RELIABILITY_REGRESSION'] };
+      }
+      return { verdict: 'pass', reasons: ['SIGNIFICANT_IMPROVEMENT'] };
+    }
+    if (candidatePassAtK >= baselinePassAtK - tolerance &&
       candidatePassPowK >= baselinePassPowK - tolerance) {
       return { verdict: 'pass', reasons: ['NO_MATERIAL_REGRESSION'] };
     }

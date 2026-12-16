@@ -3,8 +3,10 @@
 ### Fixed
 - 覆盖率恢复全源统计口径，目录与逐文件地板重新使用真实分母。
 - `EffectJournal` 重放跳过 torn tombstone、跨实例查重、原子/持久化写入与路径哈希防碰撞。
+- `EffectJournal` 内存淘汰后的 result 仍强制回查磁盘，拒绝重放双写且失败不污染内存表。
 - Routine 完成写回失败或租约过期进入 `reconcileRequired`，同周期幂等键稳定、每次认领 attempt 独立；
-  `AuditLog.verify()` 分段流式复核，缺段、大小变化、坏行与跨段边界均 fail-closed。
+  reconcile 时间不得回退；`AuditLog.verify()` 分段流式复核，缺段、大小变化、坏行、跨段边界与
+  清单文件路径篡改均 fail-closed。
 - MCP `AbortSignal` 贯穿请求与任务轮询；取消清理 pending、停止发送与回填，并尽力取消远端任务。
 - 发布清单签名只接受 Ed25519 密钥，`--verify --public-key` 复核 SPKI 指纹与签名，非 Ed25519 一律拒绝。
 - `bench:behavior` 指向拆分后的 `LongTaskCatalog` / `LongTaskSelfCheck` dist 产物，干净构建后可运行。
@@ -16,7 +18,12 @@
 ### Added
 - 评测 2.0（`/eval`）：`PassAtKEstimator`（pass@k / pass^k 的 τ-bench 无偏估计）、`PairedSignificanceTest`（配对符号检验精确二项双尾 p 值）、`BenjaminiHochberg` FDR 校正、`EvalReleaseGate`（pass/conditional/fail/inconclusive 发布门禁），以及 `eval:gate` CLI（失败即非零退出）。
 - `EvalReleaseGate` 改为每任务重复试验输入：逐任务计算 pass@k / pass^k 并配对检验成功率；非法样本/选项 fail-closed。
-- 证据信封（`/receipts`）：`EvidenceEnvelopeBuilder`（JCS 规范化 + SHA-256 + 标准 DSSE PAE 签署输入，签名主体经注入可置于 agent 信任边界之外）、`EvidenceVerifier`（离线重算哈希 + Ed25519 验签 + 受信主体 + 外部锚时间/回调验证；缺锚或验证器即拒绝）、`WitnessThreshold`（2k−n>f 容错阈值）。
+- 评测报告 v2：强制模型/harness/容器/随机种子/成本/p95 元数据与公开集、held-out 摘要分离；显著均值提升但 pass^k 回退不得放行。
+- 证据信封（`/receipts`）：固定 in-toto Statement v1 + JCS 规范字节 + 标准 DSSE PAE + 64 字节 Ed25519 签名；`EvidenceVerifier` 重算哈希、校验 payload 规范性/Statement 形状、受信主体与外部锚时间/回调，缺锚或验证器即拒绝。
+- 证据生产与传播：`EvidenceEnvelopeBuilder.sealWithSigner` 接入异步边界外签名端口；`EvidenceAnchoring` 批量去重摘要、拒绝未知/坏时间回执且锚定失败不阻断主流程；`exportAuditBundle` 的 `options.evidence` 可将证据信封装入审计包。
+- 离线证据复核 CLI：`verifyBundle` 支持 `--evidence-verifier=<module>` 注入受信本地验签/锚验证适配器（未提供仍 fail-closed），并校验 `trust.json` 形状。
+- `WitnessQuorumVerifier` 接入 `WitnessThreshold` 的 `2k−n>f`；quorum 不安全、见证者异常、重复 id 或无效时间均 fail-closed。
+- `ReceiptPolicy` 的 TSA 见证策略同步使用 `2k−n>f`，支持 `faulty` 目标；非法阈值或超过信任集规模返回 `WITNESS_QUORUM_UNSAFE`，不再静默放行。
 - `mutation:gate` 升级为隔离临时副本中的真实变异执行（四个核心不变量全部由定向守卫测试杀死）；外部 Rekor 锚定仍需边界外凭据与部署批准。
 - `AuditLog` 可选 `rotation: true` 分段轮转：活动文件超窗时在锁内封存为带链锚的分段、写入 manifest、续链到新活动文件；`read()`/`verify()` 按链序覆盖全部分段，崩溃中断自动恢复，旧段损坏 fail-closed 可定位。
 - `WitnessPort` / `HmacWitness` / `WitnessQuorumVerifier`（`/receipts`）：外部见证端口与 `self-consistent` / `anchored` / `witnessed` 三档离线复核，按见证者 id 去重、逐份验签，签发失败不伪造。

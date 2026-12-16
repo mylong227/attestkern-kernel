@@ -11,7 +11,7 @@ export interface EvidenceEnvelope {
   /** 信封版本（当前 1）。 */
   readonly version: 1;
   /** payload 类型 URI（如 `application/vnd.in-toto+json`）。 */
-  readonly payloadType: string;
+  readonly payloadType: 'application/vnd.in-toto+json';
   /** 规范化后的 payload 字符串（JCS；验签时原样重算哈希）。 */
   readonly payload: string;
   /** payload 的 SHA-256（hex）。 */

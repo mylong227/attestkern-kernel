@@ -203,6 +203,9 @@ export class RoutineScheduler {
       if (routine.reconcileRequired === undefined) {
         throw new AttestError(ErrorCode.CONFLICT, `routine ${name} 当前没有待对账 attempt`);
       }
+      if (routine.lastAttempt !== undefined && at < routine.lastAttempt) {
+        throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'reconcile.at 不得早于最后一次认领时间');
+      }
       const index = store.routines.indexOf(routine);
       if (outcome.ok) {
         store.routines[index] = {

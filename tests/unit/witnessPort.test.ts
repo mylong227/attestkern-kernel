@@ -25,10 +25,13 @@ test('WitnessQuorumVerifier：三档复核与 quorum 边界', async () => {
   const a1 = (await w1.attest(HASH_A))[0]!;
   const a2 = (await w2.attest(HASH_A))[0]!;
 
-  const singleWitness = new WitnessQuorumVerifier([w1, w2], 2);
+  const singleWitness = new WitnessQuorumVerifier([w1, w2], { quorum: 2, faulty: 0 });
   assert.equal(singleWitness.verify(HASH_A, [a1]).tier, 'anchored');
   const quorum = singleWitness.verify(HASH_A, [a1, a2]);
   assert.equal(quorum.tier, 'witnessed');
+  assert.equal(quorum.thresholdSafe, true);
+  assert.equal(quorum.totalWitnesses, 2);
+  assert.equal(quorum.faultTolerance, 0);
   assert.equal(quorum.validAttestations, 2);
   assert.equal(singleWitness.verify(HASH_A, []).tier, 'self-consistent');
 
@@ -36,6 +39,59 @@ test('WitnessQuorumVerifier：三档复核与 quorum 边界', async () => {
   assert.equal(noMatch.tier, 'self-consistent');
   assert.ok(noMatch.reasons.length > 0);
 
-  const anchoredOnly = new WitnessQuorumVerifier([], 1, true);
+  const anchoredOnly = new WitnessQuorumVerifier([], { quorum: 1, anchored: true });
   assert.equal(anchoredOnly.verify(HASH_A, []).tier, 'anchored');
+});
+
+test('WitnessQuorumVerifier：2k-n>f 不成立不得升 witnessed，异常/重复 id 均 fail-closed', async () => {
+  const w1 = new HmacWitness('w1', 's1');
+  const w2 = new HmacWitness('w2', 's2');
+  const [a1] = await w1.attest(HASH_A);
+  const [a2] = await w2.attest(HASH_A);
+  assert.ok(a1);
+  assert.ok(a2);
+
+  const unsafe = new WitnessQuorumVerifier([w1, w2], { quorum: 1, faulty: 0 });
+  const unsafeVerdict = unsafe.verify(HASH_A, [a1, a2]);
+  assert.equal(unsafeVerdict.thresholdSafe, false);
+  assert.equal(unsafeVerdict.tier, 'anchored');
+  assert.ok(unsafeVerdict.reasons.includes('QUORUM_THRESHOLD_UNSAFE'));
+
+  const duplicate = new WitnessQuorumVerifier([w1, w1, w2], { quorum: 2 });
+  const duplicateVerdict = duplicate.verify(HASH_A, [a1, a2]);
+  assert.equal(duplicateVerdict.thresholdSafe, false);
+  assert.ok(duplicateVerdict.reasons.includes('DUPLICATE_WITNESS_ID'));
+
+  const throwing = {
+    witnessId: 'boom',
+    attest: async () => [],
+    verify: (): boolean => { throw new Error('witness crashed'); },
+  };
+  const crashVerdict = new WitnessQuorumVerifier([throwing], { quorum: 1 }).verify(HASH_A, [{
+    witnessId: 'boom', summaryHash: HASH_A, proof: 'p', attestedAt: '2026-12-16T00:00:00Z',
+  }]);
+  assert.equal(crashVerdict.tier, 'self-consistent');
+  assert.ok(crashVerdict.reasons.some((reason) => reason.includes('证明无效')));
+
+  const badDate = new WitnessQuorumVerifier([w1, w2], { quorum: 2 }).verify(HASH_A, [
+    { ...a1, attestedAt: 'not-a-time' },
+    a2,
+  ]);
+  assert.equal(badDate.tier, 'anchored');
+  assert.ok(badDate.reasons.some((reason) => reason.includes('见证时间无效')));
+
+  const malformedWitness = new WitnessQuorumVerifier([null as never], { quorum: 1 });
+  const malformedVerdict = malformedWitness.verify(HASH_A, [null as never]);
+  assert.equal(malformedVerdict.tier, 'self-consistent');
+  assert.ok(malformedVerdict.reasons.includes('INVALID_WITNESS'));
+  assert.ok(malformedVerdict.reasons.includes('INVALID_ATTESTATION'));
+
+  const malformedAttestations = new WitnessQuorumVerifier([w1], { quorum: 1 })
+    .verify(HASH_A, null as never);
+  assert.equal(malformedAttestations.tier, 'self-consistent');
+  assert.ok(malformedAttestations.reasons.includes('INVALID_ATTESTATIONS'));
+
+  const malformedOptions = new WitnessQuorumVerifier([w1], null as never)
+    .verify(HASH_A, [a1]);
+  assert.equal(malformedOptions.thresholdSafe, false);
 });

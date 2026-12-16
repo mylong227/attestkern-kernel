@@ -9,9 +9,10 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash, createPrivateKey, createPublicKey, sign as signCrypto, verify as verifyCrypto } from 'node:crypto';
-import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Jcs } from '../src/kernel/receipts/jcs.ts';
 import { Shape } from '../src/kernel/util/shapeGuard/shape.ts';
 
 /** 一份可离线复核的发布清单。 */
@@ -177,8 +178,22 @@ export class ReleaseAttestationBuilder {
     if (manifest.version !== packageVersion) {
       problems.push(`清单版本 ${String(manifest.version)} 与 package.json ${String(packageVersion)} 不一致`);
     }
+    if (!Number.isFinite(Date.parse(manifest.generatedAt))) {
+      problems.push('清单 generatedAt 不是合法时间');
+    }
     ReleaseAttestationBuilder.checkDigest(outDir, manifest.sbom?.file, manifest.sbom?.sha256, 'SBOM', problems);
     ReleaseAttestationBuilder.checkDigest(outDir, manifest.tarball?.file, manifest.tarball?.sha256, 'tarball', problems);
+    if (basename(manifest.tarball.file) === manifest.tarball.file &&
+        manifest.tarball.file !== '.' && manifest.tarball.file !== '..') {
+      try {
+        const size = statSync(join(outDir, manifest.tarball.file)).size;
+        if (size !== manifest.tarball.size) {
+          problems.push(`tarball 大小不符：清单 ${String(manifest.tarball.size)} / 实测 ${String(size)}`);
+        }
+      } catch (error) {
+        problems.push(`tarball 大小不可复核：${ReleaseAttestationBuilder.messageOf(error)}`);
+      }
+    }
     if (manifest.signature !== undefined) {
       ReleaseAttestationBuilder.verifySignature(manifest, trustedPublicKey, problems);
     } else if (trustedPublicKey !== undefined) {
@@ -196,7 +211,7 @@ export class ReleaseAttestationBuilder {
       tarball: manifest.tarball,
       toolchain: manifest.toolchain,
     };
-    return Buffer.from(JSON.stringify(unsigned), 'utf8');
+    return Buffer.from(Jcs.serialize(unsigned), 'utf8');
   }
 
   /** 验证 Ed25519 清单签名；带外公钥给定时还必须钉住同一 SPKI 公钥。 */
@@ -265,7 +280,8 @@ export class ReleaseAttestationBuilder {
     label: string,
     problems: string[],
   ): void {
-    if (typeof file !== 'string' || typeof expected !== 'string' || !ReleaseAttestationBuilder.HASH_PATTERN.test(expected)) {
+    if (typeof file !== 'string' || basename(file) !== file || file === '.' || file === '..' ||
+        typeof expected !== 'string' || !ReleaseAttestationBuilder.HASH_PATTERN.test(expected)) {
       problems.push(`${label} 清单条目形状非法`);
       return;
     }

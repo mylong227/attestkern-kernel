@@ -10,19 +10,24 @@
  * - `*.gz` / gzip 魔数文件：透明解压后按上述形态复核（自 gzipping 的单文件交付）；
  * - `manifest.json`（`kind: 'audit-delivery'`，M20）：交付编码——gzip/加密/分片的交付物，
  *   分片按 manifest.parts 的 name 在清单同目录取回，`--passphrase` 供加密交付解密；
- * - `trust.json`：可选 `{ "<kid>": "<SPKI PEM>" }` 信任根。
+ * - `trust.json`：可选 `{ "<kid>": "<SPKI PEM>" }` 信任根；
+ * - `--evidence-verifier=<module.mjs>`：可选受信本地模块，默认导出的
+ *   `{ policy?, verifySignature, verifyAnchor }` 提供证据签名与外部锚复核。
  *
  * 退出码：0 = 所有层通过；1 = 复核失败（逐条打印问题码）；2 = 输入不可读/非法 JSON。
  * 零出网：只读本地文件，不访问签发方。
  */
 import { readFileSync, statSync } from 'node:fs';
 import { basename, dirname, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 import { AuditBundles, AuditDeliveries, DisclosurePacks } from '../dist/receipts.js';
 import type {
   AuditBundle,
   DisclosurePack,
+  EvidenceAnchor,
+  EvidencePolicy,
   SignedAuditBundle,
   SignedDisclosurePack,
   TrustStore,
@@ -34,11 +39,13 @@ const MAX_INFLATED_BYTES = 64 * 1024 * 1024;
 
 const argv = process.argv.slice(2);
 const passphraseArg = argv.find((arg) => arg.startsWith('--passphrase='));
+const evidenceVerifierArg = argv.find((arg) => arg.startsWith('--evidence-verifier='));
 const positional = argv.filter((arg) => !arg.startsWith('--'));
 const [bundlePath, trustPath] = positional;
 if (bundlePath === undefined) {
   console.error(
-    '用法：node scripts/verifyBundle.ts <bundle.json|disclosure.json|*.gz|manifest.json> [trust.json] [--passphrase=口令]',
+    '用法：node scripts/verifyBundle.ts <bundle.json|disclosure.json|*.gz|manifest.json> [trust.json] ' +
+      '[--passphrase=口令] [--evidence-verifier=<module.mjs>]',
   );
   process.exit(2);
 }
@@ -103,6 +110,44 @@ const readJson = <T>(path: string): T => {
 const isJsonObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+interface EvidenceVerifierModule {
+  readonly policy?: EvidencePolicy | undefined;
+  readonly verifySignature: (
+    signerId: string,
+    bytes: Uint8Array,
+    signature: Uint8Array,
+  ) => boolean;
+  readonly verifyAnchor: (anchor: EvidenceAnchor, payloadHash: string) => boolean;
+}
+
+/** 加载审阅方显式指定的本地证据适配器；模块路径由调用方控制，绝不来自待验包。 */
+const loadEvidenceVerifier = async (arg: string | undefined): Promise<EvidenceVerifierModule | undefined> => {
+  if (arg === undefined) return undefined;
+  const spec = arg.slice('--evidence-verifier='.length).trim();
+  if (spec === '') {
+    console.error('证据验证器参数非法：--evidence-verifier= 后必须给出本地模块路径');
+    process.exit(2);
+  }
+  try {
+    const loaded: unknown = await import(pathToFileURL(resolve(spec)).href);
+    const candidate = isJsonObject(loaded) && 'default' in loaded ? loaded['default'] : loaded;
+    if (!isJsonObject(candidate) || typeof candidate['verifySignature'] !== 'function' ||
+        typeof candidate['verifyAnchor'] !== 'function') {
+      console.error(`证据验证器模块形状非法：${spec}（需导出 verifySignature 与 verifyAnchor）`);
+      process.exit(2);
+    }
+    const policy = candidate['policy'];
+    return {
+      ...(policy !== undefined ? { policy: policy as EvidencePolicy } : {}),
+      verifySignature: candidate['verifySignature'] as EvidenceVerifierModule['verifySignature'],
+      verifyAnchor: candidate['verifyAnchor'] as EvidenceVerifierModule['verifyAnchor'],
+    };
+  } catch (error) {
+    console.error(`加载证据验证器失败：${spec}（${error instanceof Error ? error.message : String(error)}）`);
+    process.exit(2);
+  }
+};
+
 let parsed: unknown = readJson<unknown>(bundlePath);
 // M20：交付编码清单——按 manifest 的分片表在同目录取回分片并解码，随后走同一条复核路径。
 if (isJsonObject(parsed) && parsed['kind'] === 'audit-delivery') {
@@ -126,8 +171,22 @@ if (isJsonObject(parsed) && parsed['kind'] === 'audit-delivery') {
   }
 }
 
-const trustStore = trustPath === undefined ? undefined : readJson<TrustStore>(trustPath);
-const options: { readonly trustStore?: TrustStore } = trustStore === undefined ? {} : { trustStore };
+const rawTrustStore: unknown = trustPath === undefined ? undefined : readJson<unknown>(trustPath);
+if (rawTrustStore !== undefined && (!isJsonObject(rawTrustStore) ||
+    Object.values(rawTrustStore).some((value) => typeof value !== 'string'))) {
+  console.error(`信任根文件形状非法：${trustPath}（须为 { "<kid>": "<SPKI PEM>" }）`);
+  process.exit(2);
+}
+const trustStore = rawTrustStore as TrustStore | undefined;
+const evidenceVerifier = await loadEvidenceVerifier(evidenceVerifierArg);
+const options = {
+  ...(trustStore === undefined ? {} : { trustStore }),
+  ...(evidenceVerifier === undefined ? {} : {
+    ...(evidenceVerifier.policy === undefined ? {} : { evidencePolicy: evidenceVerifier.policy }),
+    verifyEvidence: evidenceVerifier.verifySignature,
+    verifyEvidenceAnchor: evidenceVerifier.verifyAnchor,
+  }),
+};
 // 顶层可能是签名信封（{bundle|pack, signature}）或裸包；kind 永远在包体上。
 const inner = isJsonObject(parsed) ? (parsed['pack'] ?? parsed) : parsed;
 /** 包体 kind 判定（非对象 = false；不可信输入不抛）。 */

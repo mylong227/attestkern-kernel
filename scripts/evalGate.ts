@@ -2,9 +2,14 @@
 /**
  * 评测发布门禁（CR 2026-12 P0-B）：把基线与候选的 0/1 结果收敛成放行判定。
  *
- * 输入 JSON 形状：
- *   { "tasks": [{ "baseline": [0,1,0,1,1], "candidate": [1,1,1,1,1] }, ...],
- *     "options": { "alpha": 0.05, "minimumN": 20, "k": 5, "tolerance": 0.02 } }
+ * 输入 JSON 形状（version 2）：
+ *   { "version": 2,
+ *     "tasks": [{ "baseline": [0,1,0,1,1], "candidate": [1,1,1,1,1] }, ...],
+ *     "options": { "alpha": 0.05, "minimumN": 20, "k": 5, "tolerance": 0.02 },
+ *     "provenance": { "baselineModel": "...", "candidateModel": "...", "harness": "...",
+ *       "containerDigest": "<64hex>", "seed": 1, "publicDatasetDigest": "<64hex>",
+ *       "heldOutDatasetDigest": "<64hex>", "budgetUsd": 10, "candidateCostUsd": 4,
+ *       "maxP95WallMs": 5000, "p95WallMs": 2100 } }
  *
  * 用法：
  *   node scripts/evalGate.ts <report.json>       # 打印判定；fail/inconclusive 退出码 1
@@ -12,9 +17,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { EvalReleaseGate } from '../src/kernel/eval/statistics/evalReleaseGate.ts';
-import type { EvalGateOptions } from '../src/contracts/ports/eval/evalGateOptions.ts';
 import type { EvalGateTask } from '../src/contracts/ports/eval/evalGateTask.ts';
-import { Shape } from '../src/kernel/util/shapeGuard/shape.ts';
+import type { EvalGateReport } from '../src/contracts/ports/eval/evalGateReport.ts';
 
 /** 判定为可放行时退出 0；否则 1。 */
 const verdictToExit = (verdict: string): number => (verdict === 'pass' ? 0 : 1);
@@ -24,9 +28,29 @@ const selfCheck = (): number => {
   const repeated = (value: number): readonly number[] => Array.from({ length: 5 }, () => value);
   const tasksOf = (baseline: number, candidate: number): readonly EvalGateTask[] =>
     Array.from({ length: 30 }, () => ({ baseline: repeated(baseline), candidate: repeated(candidate) }));
-  const pass = EvalReleaseGate.evaluate(tasksOf(0, 1));
-  const fail = EvalReleaseGate.evaluate(tasksOf(1, 0));
-  const inconclusive = EvalReleaseGate.evaluate(tasksOf(0, 1).slice(0, 2));
+  const reportOf = (baseline: number, candidate: number): EvalGateReport => ({
+    version: 2,
+    tasks: tasksOf(baseline, candidate),
+    provenance: {
+      baselineModel: 'baseline-model',
+      candidateModel: 'candidate-model',
+      harness: 'selfcheck',
+      containerDigest: 'a'.repeat(64),
+      seed: 42,
+      publicDatasetDigest: 'b'.repeat(64),
+      heldOutDatasetDigest: 'c'.repeat(64),
+      budgetUsd: 10,
+      candidateCostUsd: 4,
+      maxP95WallMs: 5_000,
+      p95WallMs: 2_000,
+    },
+  });
+  const pass = EvalReleaseGate.evaluateReport(reportOf(0, 1));
+  const fail = EvalReleaseGate.evaluateReport(reportOf(1, 0));
+  const inconclusive = EvalReleaseGate.evaluateReport({
+    ...reportOf(0, 1),
+    tasks: tasksOf(0, 1).slice(0, 2),
+  });
   const ok = verdictToExit(pass.verdict) === 0 && verdictToExit(fail.verdict) === 1 &&
     verdictToExit(inconclusive.verdict) === 1;
   console.log(JSON.stringify({
@@ -53,13 +77,6 @@ try {
   console.error(`读取报告失败：${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
 }
-if (!Shape.isObject(report) || !Array.isArray(report['tasks'])) {
-  console.error('报告形状非法：缺少 tasks 数组');
-  process.exit(1);
-}
-const verdict = EvalReleaseGate.evaluate(
-  report['tasks'] as readonly EvalGateTask[],
-  report['options'] as EvalGateOptions | undefined,
-);
+const verdict = EvalReleaseGate.evaluateReport(report);
 console.log(JSON.stringify(verdict));
 process.exit(verdictToExit(verdict.verdict));

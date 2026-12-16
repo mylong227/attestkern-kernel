@@ -507,12 +507,18 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调在�
 - `RoutineScheduler`（`/runtime`）用持久化 fencing 租约认领任务，同周期重试复用 `idempotencyKey`、
   每次认领生成不同 `attemptId`；只有成功回调才提交 `lastRun`。完成写回失败或租约过期但结果未知时
   进入 `reconcileRequired`，**不自动重跑**，宿主必须用 `reconcile()` 对账后才恢复调度。
-- `EvidenceEnvelopeBuilder` / `EvidenceVerifier`（`/receipts`）按标准 DSSE PAE 签名与复核证据信封：
-  payload 用 JCS 规范化并重算 SHA-256，验签回调接收 `(signerId, bytes, signature)`；每个外部锚都必须
-  带合法时间并经调用方信任根回调验证。`AuditBundles.verify` 遇到包内 `evidence` 时缺任一信任回调即
-  fail-closed。
-- `EvalReleaseGate`（`/eval`）接收每任务重复试验，按任务配对成功率做显著性检验并同时核对
-  `pass@k` / `pass^k`；非法样本、重复数不足与非法 `k` / 容差统一返回 `inconclusive`。
+- `EvidenceEnvelopeBuilder` / `EvidenceVerifier`（`/receipts`）固定 in-toto Statement v1 与
+  `application/vnd.in-toto+json` DSSE PAE：`subject` 非空且 `sha256` 为 64 位小写 hex，payload 必须
+  是 JCS 规范字节并重算 SHA-256，Ed25519 签名字节固定 64；验签回调接收
+  `(signerId, bytes, signature)`，每个外部锚都必须带合法时间并经调用方信任根回调验证。
+  `sealWithSigner` 通过异步 `EvidenceSignerPort` 把签名留在 agent 信任边界之外；`EvidenceAnchoring.attach`
+  对摘要批量去重提交 `TransparencyAnchorPort`，坏/未知回执显式报告且失败不阻断主流程。
+  `AuditBundles.verify` 遇到包内 `evidence` 时缺任一信任回调即 fail-closed；
+  `exportAuditBundle(..., { evidence })` 可把外部签名信封装入审计包，`verifyBundle` 用
+  `--evidence-verifier=<module.mjs>` 注入受信本地验签/锚验证适配器。
+- `EvalReleaseGate`（`/eval`）接收每任务重复试验，同时输出并核对 `pass@k` / `pass^k`；均值显著提升
+  但可靠性指标回退仍不得 pass。`evaluateReport` / `eval:gate` 还要求 version 2 可复现元数据：
+  模型、harness、容器摘要、随机种子、公开集与 held-out 摘要必须分离，候选成本与 p95 不得超预算。
   `mutation:gate` 在隔离副本应用真实变异并运行守卫测试，存活变异即红。
 - `McpTaskLoop` / `McpStatelessClient` / `SdkMcpClientAdapter` 将 `AbortSignal` 贯穿
   `tasks/get`、`tasks/update` 与 `tools/call`；取消会摘除 pending、拒绝迟到结果，并在等待任务时
@@ -528,7 +534,10 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调在�
   全链校验，坏链 fail-closed 拒绝封存。
 - `WitnessPort` / `HmacWitness` / `WitnessQuorumVerifier`（`/receipts`）提供外部见证与三档复核：
   `self-consistent`（仅内部一致）/ `anchored`（有时间锚或部分见证）/ `witnessed`（达到 quorum）。
-  见证签发失败返回空数组，绝不伪造；quorum 复核按见证者 id 去重、逐份验签。
+  见证签发失败返回空数组，绝不伪造；quorum 复核按见证者 id 去重、逐份验签，并强制校验
+  `2k−n>f` 的安全阈值；不满足时最高只到 `anchored`。`ReceiptPolicy` 的 TSA 见证策略使用同一
+  阈值公式，支持 `witnessQuorum.faulty`；非法阈值、超过 `trusts` 规模或不满足 `2k−n>f` 返回
+  `WITNESS_QUORUM_UNSAFE`，未达到有效 TSA 签名者数返回 `WITNESS_QUORUM_NOT_MET`。
 - `NetworkIsolationCapability` 随 `capabilities().networkIsolation` 输出，区分 `hard-block` /
   `proxy-enforced` / `advisory` / `none`：只有 Linux bwrap/unshare 且 `mode=blocked` 才申报硬阻断，
   代理变量不冒充 OS 强制；宿主用真实 canary 经 `SandboxCapabilityTable.withCanary` 显式升级。

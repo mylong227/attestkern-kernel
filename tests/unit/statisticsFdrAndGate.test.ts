@@ -21,7 +21,10 @@ test('EvalReleaseGate：显著改善 pass、显著回退 fail、样本不足 inc
     Array.from({ length: 5 }, (_, index) => (index < successes ? 1 : 0));
   const tasks = (baseline: number, candidate: number, count = 30) =>
     Array.from({ length: count }, () => ({ baseline: runs(baseline), candidate: runs(candidate) }));
-  assert.equal(EvalReleaseGate.evaluate(tasks(0, 1)).verdict, 'pass');
+  const improved = EvalReleaseGate.evaluate(tasks(0, 1));
+  assert.equal(improved.verdict, 'pass');
+  assert.equal(improved.baselinePassAtK, 0);
+  assert.equal(improved.candidatePassAtK, 1);
   assert.equal(EvalReleaseGate.evaluate(tasks(1, 0)).verdict, 'fail');
   assert.equal(EvalReleaseGate.evaluate(tasks(1, 0, 2)).verdict, 'inconclusive'); // 样本不足
   // 非法输入（长度不等）→ 透传 reasons → inconclusive。
@@ -75,4 +78,50 @@ test('EvalReleaseGate：无实质回退 pass，未显著回退 conditional', () 
   const verdict = EvalReleaseGate.evaluate(slightlyWorse);
   assert.equal(verdict.verdict, 'conditional');
   assert.equal(verdict.significance.significant, false);
+});
+
+test('EvalReleaseGate：均值显著提升不得掩盖 pass^k 可靠性回退', () => {
+  const tasks = Array.from({ length: 30 }, (_, index) =>
+    index < 22
+      ? { baseline: [0, 0, 0, 0, 0], candidate: [1, 0, 0, 0, 0] }
+      : { baseline: [1, 1, 1, 1, 1], candidate: [1, 1, 1, 1, 0] });
+  const verdict = EvalReleaseGate.evaluate(tasks);
+  assert.equal(verdict.significance.significant, true);
+  assert.ok(verdict.significance.delta > 0);
+  assert.ok(verdict.candidatePassPowK < verdict.baselinePassPowK - 0.02);
+  assert.equal(verdict.verdict, 'conditional');
+  assert.ok(verdict.reasons.includes('SIGNIFICANT_IMPROVEMENT_WITH_RELIABILITY_REGRESSION'));
+});
+
+test('EvalReleaseGate：报告门禁强制 held-out 分离、可复现元数据和成本/延迟预算', () => {
+  const tasks = Array.from({ length: 30 }, () => ({ baseline: [1, 0, 1, 0, 1], candidate: [1, 1, 1, 1, 1] }));
+  const provenance = {
+    baselineModel: 'baseline',
+    candidateModel: 'candidate',
+    harness: 'vitest',
+    containerDigest: 'a'.repeat(64),
+    seed: 7,
+    publicDatasetDigest: 'b'.repeat(64),
+    heldOutDatasetDigest: 'c'.repeat(64),
+    budgetUsd: 10,
+    candidateCostUsd: 4,
+    maxP95WallMs: 5_000,
+    p95WallMs: 2_000,
+  };
+  const report = { version: 2 as const, tasks, options: { k: 5 }, provenance };
+  assert.equal(EvalReleaseGate.evaluateReport(report).verdict, 'pass');
+  assert.equal(EvalReleaseGate.evaluateReport(null).verdict, 'inconclusive');
+  assert.ok(EvalReleaseGate.evaluateReport({ ...report, version: 1 }).reasons.includes('INVALID_REPORT'));
+  assert.ok(EvalReleaseGate.evaluateReport({
+    ...report, provenance: { ...provenance, heldOutDatasetDigest: provenance.publicDatasetDigest },
+  }).reasons.includes('DATASET_REUSE'));
+  assert.ok(EvalReleaseGate.evaluateReport({
+    ...report, provenance: { ...provenance, candidateCostUsd: 11 },
+  }).reasons.includes('COST_BUDGET_EXCEEDED'));
+  assert.ok(EvalReleaseGate.evaluateReport({
+    ...report, provenance: { ...provenance, p95WallMs: 5_001 },
+  }).reasons.includes('LATENCY_BUDGET_EXCEEDED'));
+  assert.ok(EvalReleaseGate.evaluateReport({
+    ...report, provenance: { ...provenance, seed: -1 },
+  }).reasons.includes('INVALID_PROVENANCE'));
 });

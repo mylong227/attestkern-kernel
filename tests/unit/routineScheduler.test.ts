@@ -1194,11 +1194,16 @@ test('RoutineScheduler：reconcile 参数/状态 fail-closed，失败对账按�
       assert.ok((retry.nextAttemptAt ?? 0) > 11_001);
 
       const retryAt = retry.nextAttemptAt!;
-      const retryDue = scheduler.runDue(retryAt);
-      assert.equal(retryDue.length, 1);
-      assert.equal((await internal.claimRuns(retryDue, retryAt, 'daemon')).length, 1);
+      const beforeRetry = scheduler.runDue(retryAt);
+      assert.equal(beforeRetry.length, 1);
+      assert.equal((await internal.claimRuns(beforeRetry, retryAt, 'daemon')).length, 1);
       clock.mockReturnValue(retryAt + 1_001);
       await scheduler.tick(async () => undefined);
+      const awaiting = scheduler.list()[0]!;
+      assert.equal(typeof awaiting.reconcileRequired, 'string');
+      assert.throws(() => scheduler.reconcile('charge', {
+        ok: true, at: retryAt - 1,
+      }), /不得早于/u);
       assert.equal(scheduler.reconcile('charge', { ok: false, failure: 'permanent', at: retryAt + 1_001 }), true);
       const terminal = scheduler.list()[0]!;
       assert.equal(terminal.terminalFailure, 'permanent');

@@ -71,7 +71,8 @@ class MutationRunner {
       const result = spawnSync(process.execPath, [
         this.vitest, 'run', site.guardTest, '--reporter=dot',
       ], { cwd: this.copy, encoding: 'utf8', windowsHide: true, timeout: 120_000 });
-      const killed = result.status === 1;
+      const output = `${String(result.stdout ?? '')}\n${String(result.stderr ?? '')}`;
+      const killed = result.status === 1 && /Test Files\s+\d+\s+failed/u.test(output);
       console.log(`[mutation:${killed ? 'KILLED' : 'FAIL'}] ${site.invariant} status=${String(result.status)}`);
       if (!killed) {
         console.error(`${String(result.stderr || result.stdout || result.error?.message || '')}`.slice(0, 500));

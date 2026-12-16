@@ -140,10 +140,33 @@ test('ReleaseAttestation：Ed25519 签名可验证，篡改清单或换可信公
     });
     assert.equal(attestation.signature?.alg, 'EdDSA');
     assert.deepEqual(builder.verify(root, outDir, publicKey), { ok: true, problems: [] });
+    const manifestPath = join(outDir, 'release-attestation.json');
+    const validManifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+    const reordered = Object.fromEntries(Object.entries(validManifest).reverse());
+    writeFileSync(manifestPath, JSON.stringify(reordered), 'utf8');
+    assert.equal(builder.verify(root, outDir, publicKey).ok, true, '签名输入必须 JCS 规范化，不能依赖 JSON 属性顺序');
+    const badSize = {
+      ...validManifest,
+      tarball: { ...(validManifest['tarball'] as Record<string, unknown>), size: 1 },
+    };
+    writeFileSync(manifestPath, JSON.stringify(badSize), 'utf8');
+    const sizeVerdict = builder.verify(root, outDir, publicKey);
+    assert.equal(sizeVerdict.ok, false);
+    assert.ok(sizeVerdict.problems.some((problem) => problem.includes('tarball 大小不符')));
+    writeFileSync(manifestPath, JSON.stringify({ ...validManifest, generatedAt: 'not-a-date' }), 'utf8');
+    assert.ok(builder.verify(root, outDir, publicKey).problems.some((problem) => problem.includes('generatedAt')));
+    const escaped = {
+      ...validManifest,
+      tarball: { ...(validManifest['tarball'] as Record<string, unknown>), file: '../outside.tgz' },
+    };
+    writeFileSync(manifestPath, JSON.stringify(escaped), 'utf8');
+    const escapedVerdict = builder.verify(root, outDir, publicKey);
+    assert.equal(escapedVerdict.ok, false);
+    assert.ok(escapedVerdict.problems.some((problem) => problem.includes('形状非法')));
+    writeFileSync(manifestPath, JSON.stringify(validManifest), 'utf8');
     const other = generateKeyPairSync('ed25519');
     const otherPublicKey = createPublicKey(other.privateKey).export({ type: 'spki', format: 'pem' }).toString();
     assert.equal(builder.verify(root, outDir, otherPublicKey).ok, false);
-    const manifestPath = join(outDir, 'release-attestation.json');
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { generatedAt: string };
     manifest.generatedAt = '2026-12-16T00:00:00Z';
     writeFileSync(manifestPath, JSON.stringify(manifest), 'utf8');

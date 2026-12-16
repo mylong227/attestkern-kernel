@@ -11,6 +11,7 @@
  * 只经公开入口（顶层 `src/index.ts`；句柄类型经 `src/embed.ts`）与公开端口类型导入。
  */
 import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign as signSync, verify as verifySync } from 'node:crypto';
 import { mkdtemp, readFile, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,6 +32,7 @@ import {
 import {
   AuditBundles,
   DisclosurePacks,
+  EvidenceEnvelopeBuilder,
   ExecutionCertificates,
   type SignedAuditBundle,
   type SignedDisclosurePack,
@@ -672,6 +674,58 @@ test('m11-embed-full-audit-bundle：单文件审计包（事件+证书+回执）
       payload: { tampered: true },
     };
     assert.equal(AuditBundles.verify(tampered, { trustStore: trust }).ok, false);
+  } finally {
+    await kernel.close();
+  }
+});
+
+test('m11-embed-audit-evidence：exportAuditBundle options 可携带外部签名证据信封', async () => {
+  const kernel = await AttestKernel.create({
+    workspaceRoot: await workspace(),
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
+    workbench: false,
+    receipts: { issuerId: 'evidence-bundle-demo' },
+  });
+  try {
+    const result = await kernel.runTask('执行一条命令');
+    await kernel.receipts?.flush();
+    const keyPair = generateKeyPairSync('ed25519');
+    const evidence = EvidenceEnvelopeBuilder.seal({
+      statement: {
+        _type: 'https://in-toto.io/Statement/v1',
+        subject: [{ name: 'audit:bundle', digest: { sha256: 'd'.repeat(64) } }],
+        predicateType: 'https://attestkern.dev/evidence/audit-bundle/v1',
+        predicate: { sessionId: result.sessionId },
+      },
+      payloadType: 'application/vnd.in-toto+json',
+      signerId: 'boundary-signer',
+      sign: (bytes) => signSync(null, bytes, keyPair.privateKey),
+      anchors: [{ kind: 'rekor', value: 'proof', anchoredAt: '2026-12-16T00:00:00Z' }],
+    });
+    assert.ok(evidence);
+    const exported = await kernel.exportAuditBundle(
+      [result.sessionId],
+      undefined,
+      undefined,
+      undefined,
+      { evidence },
+    );
+    const signed = JSON.parse(await readFile(exported.bundlePath as string, 'utf8')) as SignedAuditBundle;
+    const trust = JSON.parse(await readFile(exported.trustPath, 'utf8')) as Record<string, string>;
+    assert.deepEqual(signed.bundle.evidence, evidence);
+    const verdict = AuditBundles.verify(signed, {
+      trustStore: trust,
+      evidencePolicy: { requireAnchor: true, trustedSigners: ['boundary-signer'] },
+      verifyEvidence: (signerId, bytes, signature) =>
+        signerId === 'boundary-signer' && verifySync(null, bytes, keyPair.publicKey, signature),
+      verifyEvidenceAnchor: (anchor, payloadHash) =>
+        anchor.kind === 'rekor' && anchor.value === 'proof' && /^[a-f0-9]{64}$/u.test(payloadHash),
+    });
+    assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
   } finally {
     await kernel.close();
   }

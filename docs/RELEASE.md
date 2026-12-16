@@ -34,8 +34,9 @@
    node scripts/releaseAttestation.ts --verify .tmp/release-attest --public-key <pem> # 钉住公钥复核
    ```
 
-   清单记录 SPDX SBOM 与 tarball 的 SHA-256；任一产物被替换即红。带 `--public-key` 时还必须
-   验证清单 Ed25519 签名与调用方带外钉住的 SPKI 公钥一致，不能只自签自证。
+   清单记录 SPDX SBOM、tarball 的 SHA-256 与实测大小；任一产物被替换或大小不符即红。签名输入是
+   去掉 `signature` 后的 JCS 规范化清单，不依赖 JSON 属性顺序。带 `--public-key` 时还必须验证
+   清单 Ed25519 签名与调用方带外钉住的 SPKI 公钥一致，不能只自签自证。
    CI 与发布评审应留存清单里的两个 digest，供安装方复核 tarball 来源。
 5. 打包冒烟由 CI 在空目录安装 tarball 后执行。手工复查：
 

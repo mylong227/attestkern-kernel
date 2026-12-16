@@ -10,6 +10,10 @@ export interface EvalGateVerdict {
   readonly candidatePassPowK: number;
   /** 基线 pass^k。 */
   readonly baselinePassPowK: number;
+  /** 候选 pass@k。 */
+  readonly candidatePassAtK: number;
+  /** 基线 pass@k。 */
+  readonly baselinePassAtK: number;
   /** 配对显著性结论。 */
   readonly significance: PairedSignificance;
 }

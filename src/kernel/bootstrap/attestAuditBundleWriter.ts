@@ -47,6 +47,7 @@ export class AttestAuditBundleWriter {
       ...(input.reliability !== undefined
         ? { reliability: ReliabilityReports.summaryForAat(input.reliability) }
         : {}),
+      ...(input.options?.evidence !== undefined ? { evidence: input.options.evidence } : {}),
     });
     const signed = await AuditBundles.sign(bundle, input.signer);
     const stamp = AttestKernelSupport.stamp();

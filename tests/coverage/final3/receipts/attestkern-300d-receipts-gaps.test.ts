@@ -214,7 +214,7 @@ describe('attestkern-300d 回执策略边界', () => {
       undefined,
       { witnessQuorum: { threshold: 1, trusts: [] } },
     );
-    expect(verdict.problems.some((problem) => problem.code === 'WITNESS_QUORUM_NOT_MET')).toBe(true);
+    expect(verdict.problems.some((problem) => problem.code === 'WITNESS_QUORUM_UNSAFE')).toBe(true);
   });
 
   it('期望对手方绑定时缺失 envelopeHash 记 COUNTERPARTY_MISMATCH', () => {

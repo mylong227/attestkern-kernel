@@ -69,6 +69,7 @@ test('receipt-policy-counterparty：envelopeHash 不符 ⇒ COUNTERPARTY_MISMATC
 
 test('receipt-policy-witness：无锚 ⇒ quorum 未达；真实 TSA 令牌 ⇒ 达标', () => {
   const leaf = TestX509.selfSigned({ commonName: 'TSA', serial: 42 });
+  const secondLeaf = TestX509.selfSigned({ commonName: 'TSA-2', serial: 43 });
   const payload = payloadOf();
   const payloadBytes = Buffer.from(Jcs.serialize(payload), 'utf8');
   const eContent = TstFixture.tstInfo({
@@ -78,7 +79,15 @@ test('receipt-policy-witness：无锚 ⇒ quorum 未达；真实 TSA 令牌 ⇒ 
     eContent,
     signature: cryptoSign('sha256', eContent, leaf.keys.privateKey),
   }).toString('base64');
+  const secondEContent = TstFixture.tstInfo({
+    hashedMessage: TstFixture.digest('sha256', payloadBytes),
+  });
+  const secondToken = TstFixture.token({
+    eContent: secondEContent,
+    signature: cryptoSign('sha256', secondEContent, secondLeaf.keys.privateKey),
+  }).toString('base64');
   const trust = { kind: 'certificate' as const, certificatePem: leaf.pem };
+  const secondTrust = { kind: 'certificate' as const, certificatePem: secondLeaf.pem };
 
   const without = ReceiptPolicy.verify(packOf(payload), undefined, undefined, {
     witnessQuorum: { threshold: 1, trusts: [trust] },
@@ -86,18 +95,19 @@ test('receipt-policy-witness：无锚 ⇒ quorum 未达；真实 TSA 令牌 ⇒ 
   assert.equal(without.ok, false);
   assert.ok(without.problems.some((problem) => problem.code === 'WITNESS_QUORUM_NOT_MET'));
 
+  const witnessedPack: AuditPack = {
+    issuerId: payload.issuerId,
+    exportedAt: payload.timestamp,
+    receipts: [
+      {
+        payload,
+        signature: null,
+        anchors: [{ kind: 'rfc3161', anchoredAt: payload.timestamp, token }],
+      },
+    ],
+  };
   const withWitness = ReceiptPolicy.verify(
-    {
-      issuerId: payload.issuerId,
-      exportedAt: payload.timestamp,
-      receipts: [
-        {
-          payload,
-          signature: null,
-          anchors: [{ kind: 'rfc3161', anchoredAt: payload.timestamp, token }],
-        },
-      ],
-    },
+    witnessedPack,
     undefined,
     undefined,
     { witnessQuorum: { threshold: 1, trusts: [trust] } },
@@ -106,4 +116,45 @@ test('receipt-policy-witness：无锚 ⇒ quorum 未达；真实 TSA 令牌 ⇒ 
     !withWitness.problems.some((problem) => problem.code === 'WITNESS_QUORUM_NOT_MET'),
     JSON.stringify(withWitness.problems),
   );
+
+  const twoOfTwoPack: AuditPack = {
+    ...witnessedPack,
+    receipts: [{
+      ...witnessedPack.receipts[0]!,
+      anchors: [
+        { kind: 'rfc3161', anchoredAt: payload.timestamp, token },
+        { kind: 'rfc3161', anchoredAt: payload.timestamp, token: secondToken },
+      ],
+    }],
+  };
+  const twoOfTwo = ReceiptPolicy.verify(twoOfTwoPack, undefined, undefined, {
+    witnessQuorum: { threshold: 2, faulty: 0, trusts: [trust, secondTrust] },
+  });
+  assert.equal(twoOfTwo.ok, true, JSON.stringify(twoOfTwo.problems));
+
+  const unsafeThreshold = ReceiptPolicy.verify(twoOfTwoPack, undefined, undefined, {
+    witnessQuorum: { threshold: 1, faulty: 0, trusts: [trust, secondTrust] },
+  });
+  assert.equal(unsafeThreshold.ok, false);
+  assert.ok(unsafeThreshold.problems.some((problem) => problem.code === 'WITNESS_QUORUM_UNSAFE'));
+
+  const beyondTrusts = ReceiptPolicy.verify(witnessedPack, undefined, undefined, {
+    witnessQuorum: { threshold: 2, trusts: [trust] },
+  });
+  assert.ok(beyondTrusts.problems.some((problem) => problem.code === 'WITNESS_QUORUM_UNSAFE'));
+
+  const malformedQuorum = ReceiptPolicy.verify(witnessedPack, undefined, undefined, {
+    witnessQuorum: null as never,
+  });
+  assert.ok(malformedQuorum.problems.some((problem) => problem.code === 'WITNESS_QUORUM_UNSAFE'));
+  assert.equal(ReceiptPolicy.verify(null as never).ok, false);
+
+  const invalidOptions = ReceiptPolicy.verify(witnessedPack, undefined, undefined, null as never);
+  assert.equal(invalidOptions.ok, false);
+  assert.ok(invalidOptions.problems.some((problem) => problem.code === 'RECEIPT_POLICY_INVALID'));
+  const invalidNow = ReceiptPolicy.verify(witnessedPack, undefined, undefined, {
+    now: new Date('invalid'),
+  });
+  assert.equal(invalidNow.ok, false);
+  assert.ok(invalidNow.problems.some((problem) => problem.code === 'RECEIPT_POLICY_INVALID'));
 });

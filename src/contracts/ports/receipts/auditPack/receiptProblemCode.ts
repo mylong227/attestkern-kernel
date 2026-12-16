@@ -53,4 +53,8 @@ export type ReceiptProblemCode =
   /** counterparty_binding.envelope_hash 与调用方期望不符。 */
   | 'COUNTERPARTY_MISMATCH'
   /** 见证人（distinct TSA 签名者）数量未达到 quorum。 */
-  | 'WITNESS_QUORUM_NOT_MET';
+  | 'WITNESS_QUORUM_NOT_MET'
+  /** quorum 配置非法或 2k-n>f 不成立：见证阈值不能提供所需容错。 */
+  | 'WITNESS_QUORUM_UNSAFE'
+  /** 回执策略入口的 options/now 等配置非法：不得静默回落默认策略。 */
+  | 'RECEIPT_POLICY_INVALID';

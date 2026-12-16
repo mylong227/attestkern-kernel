@@ -3,8 +3,11 @@ import type { EvidenceEnvelope } from '../../../contracts/ports/receipts/evidenc
 import type { EvidenceAnchor } from '../../../contracts/ports/receipts/evidenceAnchor.ts';
 import type { EvidencePolicy } from '../../../contracts/ports/receipts/evidencePolicy.ts';
 import type { EvidenceVerdict } from '../../../contracts/ports/receipts/evidenceVerdict.ts';
+import { Jcs } from '../jcs.ts';
 import { Shape } from '../../util/shapeGuard/shape.ts';
 import { EvidenceEnvelopeBuilder } from './evidenceEnvelopeBuilder.ts';
+import { EvidenceEnvelopeGuard } from './evidenceEnvelopeGuard.ts';
+import { InTotoStatements } from './inTotoStatements.ts';
 
 /**
  * 证据信封离线验证器（fail-closed）。
@@ -19,19 +22,9 @@ export class EvidenceVerifier {
     trustedSigners: [],
   };
 
-  /** 运行时形状守卫：外部 JSON 先按 unknown 收窄，畸形输入不得抛裸 TypeError。 */
-  private static readonly ENVELOPE_SHAPE = Shape.objectOf({
-    version: Shape.isNumber,
-    payloadType: Shape.matching(/\S/u),
-    payload: Shape.isString,
-    payloadHash: Shape.isString,
-    signerId: Shape.matching(/\S/u),
-    signature: Shape.isString,
-    anchors: Shape.arrayOf(Shape.objectOf({
-      kind: Shape.literal('rfc3161', 'rekor', 'ots'),
-      value: Shape.matching(/\S/u),
-      anchoredAt: Shape.isString,
-    })),
+  private static readonly POLICY_SHAPE = Shape.objectOf({
+    requireAnchor: Shape.isBoolean,
+    trustedSigners: Shape.arrayOf(Shape.matching(/\S/u)),
   });
 
   /**
@@ -47,18 +40,25 @@ export class EvidenceVerifier {
     anchorVerifier?: (anchor: EvidenceAnchor, payloadHash: string) => boolean,
   ): EvidenceVerdict {
     if (envelope === null || envelope === undefined) return EvidenceVerifier.invalid('MISSING_ENVELOPE');
-    if (!EvidenceVerifier.ENVELOPE_SHAPE(envelope)) return EvidenceVerifier.invalid('MALFORMED_ENVELOPE');
+    if (!EvidenceEnvelopeGuard.isEnvelope(envelope)) return EvidenceVerifier.invalid('MALFORMED_ENVELOPE');
+    if (!Shape.isObject(policy) || !EvidenceVerifier.POLICY_SHAPE(policy)) {
+      return EvidenceVerifier.invalid('INVALID_POLICY');
+    }
+    if (typeof verify !== 'function') return EvidenceVerifier.invalid('VERIFY_CALLBACK_MISSING');
     const value = envelope as EvidenceEnvelope;
     const reasons: string[] = [];
     if (value.version !== 1) reasons.push('BAD_VERSION');
     const hashMatches = EvidenceVerifier.hashOf(value.payload) === value.payloadHash;
     if (!hashMatches) reasons.push('HASH_MISMATCH');
+    const statement = EvidenceVerifier.inspectStatement(value.payload);
+    if (!statement.canonical) reasons.push('PAYLOAD_NOT_CANONICAL');
+    if (!statement.valid) reasons.push('INVALID_IN_TOTO_STATEMENT');
     const signingBytes = EvidenceEnvelopeBuilder.signingBytes(value.payloadType, value.payload);
     const signatureBytes = EvidenceVerifier.signatureBytes(value.signature);
     let signatureValid = false;
     if (signatureBytes !== null) {
       try {
-        signatureValid = verify(value.signerId, signingBytes, signatureBytes);
+        signatureValid = verify(value.signerId, signingBytes, signatureBytes) === true;
       } catch {
         signatureValid = false;
       }
@@ -71,7 +71,7 @@ export class EvidenceVerifier {
     if (policy.requireAnchor && !anchorPresent) reasons.push('MISSING_ANCHOR');
     let anchorsVerified = false;
     if (anchorPresent) {
-      if (anchorVerifier === undefined) {
+      if (typeof anchorVerifier !== 'function') {
         reasons.push('ANCHOR_VERIFIER_MISSING');
       } else {
         anchorsVerified = value.anchors.every((anchor) =>
@@ -89,6 +89,19 @@ export class EvidenceVerifier {
     };
   }
 
+  /** payload 必须是规范化的 in-toto Statement v1 JSON。 */
+  private static inspectStatement(payload: string): { readonly canonical: boolean; readonly valid: boolean } {
+    try {
+      const parsed: unknown = JSON.parse(payload);
+      return {
+        canonical: Jcs.serialize(parsed) === payload,
+        valid: InTotoStatements.isStatement(parsed),
+      };
+    } catch {
+      return { canonical: false, valid: false };
+    }
+  }
+
   /** 单个锚必须带合法时间且由调用方信任根验证。 */
   private static verifyAnchor(
     anchor: EvidenceAnchor,
@@ -97,7 +110,7 @@ export class EvidenceVerifier {
   ): boolean {
     if (!Number.isFinite(Date.parse(anchor.anchoredAt))) return false;
     try {
-      return verifier(anchor, payloadHash);
+      return verifier(anchor, payloadHash) === true;
     } catch {
       return false;
     }
@@ -122,7 +135,7 @@ export class EvidenceVerifier {
 
   /** hex 签名转字节；非法 hex 返回 null（fail-closed）。 */
   private static signatureBytes(hex: string): Uint8Array | null {
-    if (!/^[a-f0-9]+$/iu.test(hex) || hex.length % 2 !== 0) return null;
+    if (!/^[a-f0-9]{128}$/iu.test(hex)) return null;
     return new Uint8Array(Buffer.from(hex, 'hex'));
   }
 }

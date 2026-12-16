@@ -587,10 +587,12 @@ test('AuditSegmentManifestStore：坏 JSON / 形状 / 锚 / 序号 / 跨段链�
     assert.throws(() => store.read(), /链锚非法/u);
     store.write({ version: 1, segments: [{ ...base, index: 2 }] });
     assert.throws(() => store.read(), /序号不连续/u);
+    store.write({ version: 1, segments: [{ ...base, file: join(root, 'outside.log') }] });
+    assert.throws(() => store.read(), /文件路径与序号不匹配/u);
     store.write({
       version: 1,
       segments: [base, {
-        ...base, index: 2, firstSeq: 2, lastSeq: 2,
+        ...base, index: 2, file: store.segmentPath(2), firstSeq: 2, lastSeq: 2,
         firstPrev: 'b'.repeat(64), lastHash: 'c'.repeat(64),
       }],
     });
@@ -662,8 +664,7 @@ test('AuditLog：流式验证报告坏清单 / 缺段 / 坏行 / 边界不符 / 
     writeFileSync(headPath, head, 'utf8');
 
     const missing = store.read();
-    const missingSegment = { ...missing.segments[0]!, file: join(root, 'gone.log') };
-    store.write({ version: 1, segments: [missingSegment] });
+    rmSync(missing.segments[0]!.file);
     const missingReport = reader.verify();
     assert.equal(missingReport.ok, false);
     assert.match(String(missingReport.reason), /分段缺失/u);

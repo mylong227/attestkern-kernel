@@ -397,3 +397,25 @@ test('EffectJournal：超长 detail 的代理对边界不留下半截 UTF-16', a
   assert.equal(result.detail?.includes('\uFFFD'), false);
   assert.match(result.detail ?? '', /effect-journal:truncated/u);
 });
+
+test('EffectJournal：内存淘汰后重复 result 仍必须查盘拒绝，且失败不污染内存', async () => {
+  const root = await workspace();
+  const path = join(root, 'evicted-duplicate.jsonl');
+  const lines: string[] = [];
+  for (let index = 0; index <= EffectJournal.MAX_COMPLETED_ENTRIES; index += 1) {
+    const effectId = `evict-${String(index)}`;
+    lines.push(
+      JSON.stringify({
+        kind: 'intent', effectId, sessionId: 'sess-evict', toolCallId: `call-${String(index)}`,
+        toolName: 'shell', effectClass: 'at_most_once', at: '2026-12-16T00:00:00.000Z',
+      }),
+      JSON.stringify({ kind: 'result', effectId, ok: true, at: '2026-12-16T00:00:01.000Z' }),
+    );
+  }
+  await writeFile(path, `${lines.join('\n')}\n`, 'utf8');
+  const journal = EffectJournal.open(path);
+  assert.equal(journal.reconcile('call-0').state, 'none', '最旧完成对应已从内存淘汰');
+  assert.throws(() => journal.recordResult('evict-0', true), /duplicate effect result/u);
+  assert.equal(journal.hasIntent('evict-0'), false, '拒绝写盘后不得把淘汰项重新塞回内存');
+  assert.equal(journal.entries().length, EffectJournal.MAX_COMPLETED_ENTRIES * 2);
+});

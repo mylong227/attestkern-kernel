@@ -1857,6 +1857,34 @@
     {
       "file": "src/contracts/ports/eval/fdrAdjustment.ts",
       "reason": "FDR 校正结果纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/kernel/receipts/evidence/evidenceAnchoring.ts",
+      "reason": "证据批量锚定编排（C 类外部适配器可选入口，/receipts 子路径导出）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalGateProvenance.ts",
+      "reason": "评测报告可复现元数据纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalGateReport.ts",
+      "reason": "版本化评测发布报告纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/transparencyAnchorPort.ts",
+      "reason": "可选透明日志批量锚端口（C 类外部适配器契约，核心不绑定具体服务）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/evidenceAnchorBatchResult.ts",
+      "reason": "批量锚定结果纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/witnessQuorumOptions.ts",
+      "reason": "见证 quorum 安全阈值选项纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/evidenceAnchorReceipt.ts",
+      "reason": "批量锚定回执纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
     }
   ]
 }

@@ -59,6 +59,9 @@ export class AuditSegmentManifestStore {
       if (segment.index !== i + 1 || segment.firstSeq < 1 || segment.lastSeq < segment.firstSeq) {
         throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计分段清单序号不连续');
       }
+      if (segment.file !== this.segmentPath(segment.index)) {
+        throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计分段清单文件路径与序号不匹配');
+      }
       if (i > 0 && (segment.firstSeq !== manifest.segments[i - 1]!.lastSeq + 1 ||
           segment.firstPrev !== manifest.segments[i - 1]!.lastHash)) {
         throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计分段清单跨段链断裂');
