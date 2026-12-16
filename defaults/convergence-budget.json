@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-16",
   "metrics": {
     "src.lines": {
-      "max": 197372,
-      "note": "理由：P1-E AuthZEN 标准策略决策端口：新增 AuthZenDecisionPort/Request/Response/Verdict 等 12 个规则 9 单类型拆分契约与 floor 组合器、请求守卫、事实投影 3 个实现文件，附完整 fail-closed/shadow 判据；src.lines/files/exportClasses 与 index 不可达行预算上调，新增实现与判据不可删除，旧预算不可达。"
+      "max": 197901,
+      "note": "理由：P1-D conformance 基线守卫：新增 expected-failures 可证伪门禁原语与 4 个规则 9 单类型拆分契约（要求集版本/哈希锚、预期失败通过即红、基线外失败即红、缺失即红）；新增实现与判据不可删除，src.lines/files/exportClasses 与 index 不可达行旧预算不可达。"
     },
     "src.files": {
-      "max": 2866,
-      "note": "理由：P1-E AuthZEN 标准策略决策端口：新增 AuthZenDecisionPort/Request/Response/Verdict 等 12 个规则 9 单类型拆分契约与 floor 组合器、请求守卫、事实投影 3 个实现文件，附完整 fail-closed/shadow 判据；src.lines/files/exportClasses 与 index 不可达行预算上调，新增实现与判据不可删除，旧预算不可达。"
+      "max": 2884,
+      "note": "理由：P1-D conformance 基线守卫：新增 expected-failures 可证伪门禁原语与 4 个规则 9 单类型拆分契约（要求集版本/哈希锚、预期失败通过即红、基线外失败即红、缺失即红）；新增实现与判据不可删除，src.lines/files/exportClasses 与 index 不可达行旧预算不可达。"
     },
     "src.exportClasses": {
-      "max": 942,
-      "note": "理由：P1-E AuthZEN 标准策略决策端口：新增 AuthZenDecisionPort/Request/Response/Verdict 等 12 个规则 9 单类型拆分契约与 floor 组合器、请求守卫、事实投影 3 个实现文件，附完整 fail-closed/shadow 判据；src.lines/files/exportClasses 与 index 不可达行预算上调，新增实现与判据不可删除，旧预算不可达。"
+      "max": 947,
+      "note": "理由：P1-D conformance 基线守卫：新增 expected-failures 可证伪门禁原语与 4 个规则 9 单类型拆分契约（要求集版本/哈希锚、预期失败通过即红、基线外失败即红、缺失即红）；新增实现与判据不可删除，src.lines/files/exportClasses 与 index 不可达行旧预算不可达。"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -59,12 +59,12 @@
       "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
     },
     "docs.bytes": {
-      "max": 125998,
-      "note": "理由：P1-E 文档同步：docs/API.md 新增 AuthZEN 标准策略决策端口（/governance）说明段与子路径表更新，CHANGELOG 新增 Added 条目；文档为公开 API 契约的必要说明，docs.bytes 旧预算不可达。"
+      "max": 128056,
+      "note": "理由：P1-D 与 P1-F 文档同步：docs/API.md 新增检索增强与投毒防御、conformance expected-failures 基线守卫说明段，CHANGELOG 新增对应 Added 条目；文档为公开 API 契约的必要说明，docs.bytes 旧预算不可达。"
     },
     "scripts.lines": {
-      "max": 16837,
-      "note": "理由：B+ 终检补齐 EffectJournal 淘汰 intent 的查盘防重（EffectIdFilter）、大样本配对符号检验对数下溢防护、MCP minPollMs/中止睡眠 fail-closed、独立 evidence.json CLI 验证与发布清单生成自验等安全分支；这些运行时守卫与回归测试不可删除，旧预算不可达。覆盖率仍按用户决定后置。"
+      "max": 16926,
+      "note": "理由：mutation:gate 判据修复：baseline 已确认未变异版本全绿，变异后非零退出即算被杀死；旧判据依赖 vitest 输出 'Test Files N failed' 汇总行，属性测试加载期抛错时不产生该行，导致被杀死的变异误判为存活（假 FAIL）。修复注释增加 4 行，scripts.lines 旧预算不可达。"
     },
     "verify.gates": {
       "max": 6,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 29227,
-      "note": "理由：P1-E AuthZEN 标准策略决策端口：新增 AuthZenDecisionPort/Request/Response/Verdict 等 12 个规则 9 单类型拆分契约与 floor 组合器、请求守卫、事实投影 3 个实现文件，附完整 fail-closed/shadow 判据；src.lines/files/exportClasses 与 index 不可达行预算上调，新增实现与判据不可删除，旧预算不可达。"
+      "max": 29756,
+      "note": "理由：P1-D conformance 基线守卫：新增 expected-failures 可证伪门禁原语与 4 个规则 9 单类型拆分契约（要求集版本/哈希锚、预期失败通过即红、基线外失败即红、缺失即红）；新增实现与判据不可删除，src.lines/files/exportClasses 与 index 不可达行旧预算不可达。"
     }
   }
 }

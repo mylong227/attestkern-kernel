@@ -7,6 +7,10 @@
  *    recall / false-positive / precision 与类别/来源拆分。
  *
  * 两者都只依赖端口与纯工具，不引入新的运行时装配或外部服务。
+ *
+ * P1-F 检索增强诊断（2026-12）：`ContextualPrefixBuilder` / `RetrievalFusion` /
+ * `RetrievalPoisoningGate` / `RetrievalAblation` —— 情境前缀、多路 RRF 融合、
+ * 检索期投毒闸门与逐层消融评测，复用既有 BM25/注入扫描/RRF 单一真源。
  */
 export { ModelCapabilityProbe } from './kernel/adapters/model/modelCapabilityProbe.ts';
 export type {
@@ -67,3 +71,23 @@ export type { EvalGateReport } from './contracts/ports/eval/evalGateReport.ts';
 export { MutationGate } from './kernel/eval/statistics/mutationGate.ts';
 export type { MutationSite } from './contracts/ports/eval/mutationSite.ts';
 export type { MutationGateReport } from './contracts/ports/eval/mutationGateReport.ts';
+// P1-F 检索增强与投毒防御（2026-12）。
+export { ContextualPrefixBuilder } from './kernel/retrieval/contextualPrefixBuilder.ts';
+export { RetrievalFusion } from './kernel/retrieval/retrievalFusion.ts';
+export { RetrievalPoisoningGate } from './kernel/retrieval/retrievalPoisoningGate.ts';
+export { RetrievalAblation } from './kernel/retrieval/retrievalAblation.ts';
+export type { ContextualPrefixOptions } from './contracts/ports/retrieval/contextualPrefixOptions.ts';
+export type { GateCandidate } from './contracts/ports/retrieval/gateCandidate.ts';
+export type { RetrievalGatePolicy } from './contracts/ports/retrieval/retrievalGatePolicy.ts';
+export type { RetrievalGateProblemCode } from './contracts/ports/retrieval/retrievalGateProblemCode.ts';
+export type { RetrievalGateVerdict } from './contracts/ports/retrieval/retrievalGateVerdict.ts';
+export type { RetrievalAblationCase } from './contracts/ports/retrieval/retrievalAblationCase.ts';
+export type { RetrievalAblationLayer } from './contracts/ports/retrieval/retrievalAblationLayer.ts';
+export type { RetrievalAblationRow } from './contracts/ports/retrieval/retrievalAblationRow.ts';
+export type { RetrievalAblationReport } from './contracts/ports/retrieval/retrievalAblationReport.ts';
+// conformance expected-failures 基线守卫（P1-D 内核侧部分）。
+export { ConformanceBaselineGuard } from './kernel/eval/conformanceBaselineGuard.ts';
+export type { ConformanceBaseline } from './contracts/ports/eval/conformanceBaseline.ts';
+export type { ConformanceObservation } from './contracts/ports/eval/conformanceObservation.ts';
+export type { ConformanceProblemCode } from './contracts/ports/eval/conformanceProblemCode.ts';
+export type { ConformanceReport } from './contracts/ports/eval/conformanceReport.ts';

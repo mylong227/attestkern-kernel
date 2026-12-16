@@ -179,7 +179,7 @@ console.log(result.finalText);
 | `/workbench` | 工作台服务器 + 事件/提问双端口 Hub（宿主进程，依赖 `node:http`） | `import { WorkbenchServer } from '@attestkern/kernel/workbench'` |
 | `/workbench-view` | 纯投影（零 `node:`，浏览器可打包） | `import { SessionProjector } from '@attestkern/kernel/workbench-view'` |
 | `/maintenance` | 会话保留 / 临时产物清扫 / serve 实例记录 / 巡检编排 | `import { MaintenanceRunner } from '@attestkern/kernel/maintenance'` |
-| `/eval` | 模型能力探针、注入指标、可靠性报告、轨迹评分 | `import { ReliabilityReports } from '@attestkern/kernel/eval'` |
+| `/eval` | 模型能力探针、注入指标、可靠性报告、轨迹评分、检索增强与投毒防御 | `import { ReliabilityReports, RetrievalAblation } from '@attestkern/kernel/eval'` |
 | `/attestError.js` | 错误目录兼容入口（实现与顶层 `AttestError` 同源） | `import { AttestError } from '@attestkern/kernel/attestError.js'` |
 
 ### AuthZEN 标准策略决策端口（P1-E，`/governance`）
@@ -191,6 +191,28 @@ console.log(result.finalText);
 （缺省 `deny`，可配 `ask`，无 `permit` 回退选项），异常不静默当未匹配；③ `evaluate-only` 影子模式
 只记录 `divergence` 分歧、不改变生效决定，供策略上线前对照。四元组形状非法（属性缺失专项）直接
 `deny`，不触碰任何 PDP。内核不内置策略语言，外部引擎由 `AuthZenDecisionPort` 注入。
+
+### 检索增强与投毒防御（P1-F，`/eval`）
+
+`ContextualPrefixBuilder` 写入时把来源角色/会话/时间拼成确定性情境前缀（含「非指令」声明），
+与正文共用一份可检索文本；`RetrievalFusion` 复用 `SemanticIndex.rrfMerge` 单一真源把 BM25/
+语义/重排多路命中做倒数排名融合（保集、不重写命中对象）；`RetrievalPoisoningGate` 在检索期
+按墓碑→过期→空文本→不可信来源→注入扫描五级 fail-closed 丢弃候选，注入扫描复用
+`PromptInjectionGuard`；`RetrievalAblation` 对同一批 case 逐层算出 `raw → contextual → fused → gated`
+的 recall@k / MRR / 注入字符数 / 丢弃数，作为「增强是否有效、闸门拦了多少」的机读证据。
+注入字符只是 token 代理口径（字符数），不冒充 tokenizer 真值；信任靠 `trust` 标注而非文本过滤本身
+（provenance 只证来源不证内容安全）。官方 LongMemEval 模型判分与真实记忆投毒红队仍需外部数据与模型。
+
+### conformance expected-failures 基线守卫（P1-D 内核侧部分，`/eval`）
+
+`ConformanceBaselineGuard.compare(baseline, observation)` 借用 MCP conformance 的
+expected-failures 基线范式：预期失败的检查若**通过**也判红（`expected-failure-passed`，
+强制显式更新基线，防基线腐化），基线外的检查失败判红（`unexpected-failure`，新回归），
+要求集版本/哈希不符判红（协议定义变了），基线声明但观察缺失判红（`missing-check`，fail-closed）。
+这是不联网、不绑具体协议的可证伪门禁原语：宿主把官方 TCK / conformance 的 JSON 结果投影成
+`ConformanceObservation` 即可；本守卫不伪造 conformance 结论——未接官方结果时无观察输入。
+官方 MCP/A2A conformance 工具链与 semconv 版本锚校验分别由 `genAiSemconvConformance` 与
+JCS RFC 8785 一致性测试覆盖；跨生态 TCK 的实机矩阵仍需外部工具与网络。
 
 ## 4. 配置
 

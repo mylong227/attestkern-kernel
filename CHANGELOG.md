@@ -18,6 +18,9 @@
 
 ### Added
 
+- conformance expected-failures 基线守卫（P1-D 内核侧部分，`/eval`）：`ConformanceBaselineGuard` 把预期失败项通过、基线外失败、要求集版本/哈希不符、检查项缺失四类均判红（fail-closed），作为不联网不绑协议的可证伪门禁原语；不伪造 conformance 结论，官方 TCK 实机矩阵与外部工具链仍需接入。
+- 检索增强与投毒防御（P1-F，`/eval`）：`ContextualPrefixBuilder` 确定性情境前缀（含非指令声明）、`RetrievalFusion` 复用 RRF 单一真源的多路融合、`RetrievalPoisoningGate` 五级 fail-closed 检索期闸门（复用 PromptInjectionGuard）、`RetrievalAblation` 逐层消融评测（raw/contextual/fused/gated 的 recall@k/MRR/注入字符/丢弃数）。
+- `eval:ablation` CLI：固定语料跑逐层消融并断言可证伪不变量（情境增字符、闸门拦投毒且降注入、召回不丢）；注入字符为 token 代理口径，官方 LongMemEval 模型判分与真实投毒红队需外部数据，如实标注不伪造。
 - AuthZEN 标准策略决策端口（`/governance`，P1-E）：`AuthZenFloorPolicy` 组合内置不可覆盖 floor 与宿主注入的外部 PDP（OPA/Cedar），四元组请求对齐 AuthZEN 1.0；floor 的 deny/ask 不可被外部 permit 放宽，外部评估出错一律 fail-closed，`evaluate-only` 影子模式只记录分歧不改生效决定，属性缺失直接拒绝；内核不内置策略语言。
 - 评测 2.0（`/eval`）：`PassAtKEstimator`（pass@k / pass^k 的 τ-bench 无偏估计）、`PairedSignificanceTest`（配对符号检验精确二项双尾 p 值）、`BenjaminiHochberg` FDR 校正、`EvalReleaseGate`（pass/conditional/fail/inconclusive 发布门禁），以及 `eval:gate` CLI（失败即非零退出）。
 - `EvalReleaseGate` 改为每任务重复试验输入：逐任务计算 pass@k / pass^k 并配对检验成功率；非法样本/选项 fail-closed。

@@ -1945,6 +1945,78 @@
     {
       "file": "src/contracts/ports/security/authzen/authZenFloorMode.ts",
       "reason": "P1-E floor 执行模式纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
+    },
+    {
+      "file": "src/kernel/retrieval/retrievalAblation.ts",
+      "reason": "P1-F 逐层消融评测：由 eval 子路径按需装配，纯逻辑离线诊断"
+    },
+    {
+      "file": "src/kernel/retrieval/retrievalPoisoningGate.ts",
+      "reason": "P1-F 检索期投毒闸门：由 eval 子路径按需装配，复用 PromptInjectionGuard"
+    },
+    {
+      "file": "src/kernel/retrieval/contextualPrefixBuilder.ts",
+      "reason": "P1-F 情境前缀化：由 eval 子路径按需装配，确定性元数据前缀"
+    },
+    {
+      "file": "src/kernel/retrieval/retrievalFusion.ts",
+      "reason": "P1-F 多路 RRF 融合编排：由 eval 子路径按需装配，复用 SemanticIndex.rrfMerge"
+    },
+    {
+      "file": "src/contracts/ports/retrieval/retrievalAblationCase.ts",
+      "reason": "P1-F 消融用例纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/retrieval/gateCandidate.ts",
+      "reason": "P1-F 闸门候选纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/retrieval/retrievalAblationRow.ts",
+      "reason": "P1-F 消融层指标纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/retrieval/contextualPrefixOptions.ts",
+      "reason": "P1-F 情境前缀选项纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/retrieval/retrievalGatePolicy.ts",
+      "reason": "P1-F 闸门策略纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/retrieval/retrievalGateVerdict.ts",
+      "reason": "P1-F 闸门裁决纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/retrieval/retrievalGateProblemCode.ts",
+      "reason": "P1-F 闸门问题码纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/retrieval/retrievalAblationReport.ts",
+      "reason": "P1-F 消融报告纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/retrieval/retrievalAblationLayer.ts",
+      "reason": "P1-F 消融层枚举纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/kernel/eval/conformanceBaselineGuard.ts",
+      "reason": "P1-D conformance expected-failures 基线守卫：由 eval 子路径按需装配，纯逻辑可证伪门禁原语"
+    },
+    {
+      "file": "src/contracts/ports/eval/conformanceBaseline.ts",
+      "reason": "P1-D conformance 基线纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/eval/conformanceReport.ts",
+      "reason": "P1-D conformance 报告纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/eval/conformanceProblemCode.ts",
+      "reason": "P1-D conformance 问题码纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/eval/conformanceObservation.ts",
+      "reason": "P1-D conformance 观察纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
     }
   ]
 }

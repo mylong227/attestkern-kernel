@@ -72,7 +72,11 @@ class MutationRunner {
         this.vitest, 'run', site.guardTest, '--reporter=dot',
       ], { cwd: this.copy, encoding: 'utf8', windowsHide: true, timeout: 120_000 });
       const output = `${String(result.stdout ?? '')}\n${String(result.stderr ?? '')}`;
-      const killed = result.status === 1 && /Test Files\s+\d+\s+failed/u.test(output);
+      // baseline() 已确认未变异版本全绿，故变异后测试进程任何**非零退出**都可归因于变异本身
+      // ——即变异被杀死。旧判据额外要求输出含 `Test Files N failed` 汇总行，但属性测试在
+      // 加载期直接抛错（harness.ts）时 vitest 不产生该行，导致被杀死的变异被误判为存活（假 FAIL）。
+      // 只把 spawn 自身失败（error，如 ENOENT）算作门禁故障——那种不是「测试判失败」。
+      const killed = result.error === undefined && result.status !== null && result.status !== 0;
       console.log(`[mutation:${killed ? 'KILLED' : 'FAIL'}] ${site.invariant} status=${String(result.status)}`);
       if (!killed) {
         console.error(`${String(result.stderr || result.stdout || result.error?.message || '')}`.slice(0, 500));
