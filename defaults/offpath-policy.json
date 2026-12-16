@@ -2041,6 +2041,86 @@
     {
       "file": "src/contracts/ports/eval/conformanceCheck.ts",
       "reason": "官方 conformance check 纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/kernel/receipts/witness/witnessProfilePolicy.ts",
+      "reason": "默认见证策略档判定器（P2，P0-A 完成后触发，/receipts 导出；strict 缺外部锚封顶，fail-closed）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/witnessProfile.ts",
+      "reason": "见证 profile 纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/witnessProfileRequest.ts",
+      "reason": "见证 profile 封顶输入纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/witnessProfileVerdict.ts",
+      "reason": "见证 profile 封顶结论纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/witnessProfileProblemCode.ts",
+      "reason": "见证 profile 机读原因码纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/networkIsolationBackendResolver.ts",
+      "reason": "网络隔离后端端口解析器（P2 预留端口、不默认绑定；带证据 canary fail-closed 判定，/sandbox 导出）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/sandbox/networkIsolationBackendPort.ts",
+      "reason": "网络隔离后端端口纯类型（P2 预留端口，规则 9 单类型拆分，/sandbox 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/sandbox/networkIsolationProbe.ts",
+      "reason": "真实 canary 探测结果纯类型（规则 9 单类型拆分，/sandbox 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/sandbox/networkIsolationBackendVerdict.ts",
+      "reason": "后端解析裁决纯类型（规则 9 单类型拆分，/sandbox 消费者按需引用）"
+    },
+    {
+      "file": "src/kernel/core/durable/durableResumeGuard.ts",
+      "reason": "Durable 恢复守卫（P2 三语义显式化、不绑定外部引擎；/runtime 导出，fail-closed）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/durable/recoveryUnit.ts",
+      "reason": "恢复单元纯类型（P2 recovery unit 语义，规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/durable/effectAmbiguity.ts",
+      "reason": "效果歧义纯类型（P2 effect ambiguity 语义，复用 EffectState 单一真源）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/durable/versionContract.ts",
+      "reason": "版本契约纯类型（P2 version contract 语义，规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/durable/durableResumeRequest.ts",
+      "reason": "Durable 恢复输入纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/durable/durableResumeReport.ts",
+      "reason": "Durable 恢复裁决纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/durable/durableResumeProblemCode.ts",
+      "reason": "Durable 恢复问题码纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/kernel/observability/attributeCoalescer.ts",
+      "reason": "新旧字段归并器（P1-D 字段漂移 gen_ai.system→provider.name，COALESCE 不求和；/runtime 导出）"
+    },
+    {
+      "file": "src/contracts/ports/telemetry/attributeCoalesceField.ts",
+      "reason": "字段归并对纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/telemetry/attributeCoalesceResult.ts",
+      "reason": "字段归并结果纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/telemetry/coalescableAttribute.ts",
+      "reason": "可归并属性纯类型（规则 9 单类型拆分，从实现文件拆出以守规则 9）"
     }
   ]
 }

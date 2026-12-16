@@ -20,6 +20,11 @@
  *    执行器，未注入即 `level-unavailable`（绝不假装有该档）。
  */
 export { SandboxCapabilityTable } from './kernel/adapters/sandbox/sandboxCapabilityTable.ts';
+// 网络隔离后端端口（B+ 方案 P2 预留）：宿主注入带证据 canary，内核 fail-closed 解析升级。
+export { NetworkIsolationBackendResolver } from './kernel/adapters/sandbox/networkIsolationBackendResolver.ts';
+export type { NetworkIsolationBackendPort } from './contracts/ports/runtime/sandbox/networkIsolationBackendPort.ts';
+export type { NetworkIsolationProbe } from './contracts/ports/runtime/sandbox/networkIsolationProbe.ts';
+export type { NetworkIsolationBackendVerdict } from './contracts/ports/runtime/sandbox/networkIsolationBackendVerdict.ts';
 export { WindowsNativeSandbox } from './kernel/adapters/sandbox/windowsNativeSandbox.ts';
 export type { WindowsNativeSandboxDeps } from './kernel/adapters/sandbox/windowsNativeSandbox.ts';
 export { LinuxLandlockSandbox } from './kernel/adapters/sandbox/linuxLandlockSandbox.ts';

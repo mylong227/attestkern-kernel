@@ -17,6 +17,11 @@
 - MCP stdio 超时测试移除不稳定墙钟上限；Rust workspace 版本同步到 `0.1.0-alpha.65`。
 
 ### Added
+- B+ 方案剩余内核侧能力（P2 三语义 + 默认见证档 + 字段漂移）：
+  - 默认见证策略档（`WitnessProfilePolicy`，`/receipts`）：strict 缺外部时间锚把 witnessed 封顶为 anchored；balanced 保留 witnessed 但显式标注缺锚；quorum 不安全一律降档；档位只降不升、非法输入 fail-closed。
+  - 网络隔离后端端口（`NetworkIsolationBackendPort` / `NetworkIsolationBackendResolver`，`/sandbox`）：宿主注入带证据 canary，不默认绑定 OS 后端；无后端/平台不符/异常/无证据/证据过期/未通过均保留基线档，不伪造 hard-block；与裸布尔 withCanary 互补。
+  - Durable 三语义（`DurableResumeGuard`，`/runtime`）：recovery unit / effect ambiguity（复用 EffectState 单一真源）/ version contract 写入语义；歧义效果、未完成单元、版本不兼容均拒 resume，不绑 Temporal/DBOS。
+  - 可观测性字段归并（`AttributeCoalescer`，`/runtime`）：gen_ai.system → gen_ai.provider.name 消费侧 COALESCE（新键优先、旧键回落、两键并存取新值标冲突），不求和/不拼接；不新增 emit 键，标准键集仍逐字钉死。
 - 官方 conformance 接入骨架（P1-D，`/eval`）：`ConformanceProjection` 把 MCP conformance `checks.json`
 （SUCCESS/FAILURE/WARNING/INFO，实测 0.1.16）投影成 `ConformanceObservation` 交基线守卫；`conformance:gate` CLI
 消费真实 TCK 产物并机读判红，附 `defaults/conformance-baseline.template.json`（未填哈希/预期失败项前刻意 fail-closed）。

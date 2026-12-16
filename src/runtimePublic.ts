@@ -38,6 +38,14 @@ export * from './kernel/context/spillPolicy.ts';
 export * from './kernel/context/tokenEstimator.ts';
 export * from './kernel/context/toolResultSpiller.ts';
 export * from './kernel/core/agent.ts';
+// Durable 三语义（B+ 方案 P2，语义显式化、不绑定外部引擎）。
+export { DurableResumeGuard } from './kernel/core/durable/durableResumeGuard.ts';
+export type { RecoveryUnit } from './contracts/ports/runtime/durable/recoveryUnit.ts';
+export type { EffectAmbiguity } from './contracts/ports/runtime/durable/effectAmbiguity.ts';
+export type { VersionContract } from './contracts/ports/runtime/durable/versionContract.ts';
+export type { DurableResumeRequest } from './contracts/ports/runtime/durable/durableResumeRequest.ts';
+export type { DurableResumeReport } from './contracts/ports/runtime/durable/durableResumeReport.ts';
+export type { DurableResumeProblemCode } from './contracts/ports/runtime/durable/durableResumeProblemCode.ts';
 export * from './kernel/core/appendOnlyEventLog.ts';
 export * from './kernel/core/checkpointManager.ts';
 export * from './kernel/core/container.ts';
@@ -63,6 +71,12 @@ export * from './kernel/evolution/verifiableReward.ts';
 export * from './kernel/governance/promotionHistoryService.ts';
 export * from './kernel/governance/provenanceIssuer.ts';
 export * from './kernel/native/nativeKernel.ts';
+// 可观测性字段归并（P1-D 字段漂移：gen_ai.provider.name / gen_ai.system，COALESCE 不求和）。
+export { AttributeCoalescer } from './kernel/observability/attributeCoalescer.ts';
+export type { CoalescableAttribute } from './contracts/ports/telemetry/coalescableAttribute.ts';
+export { MIGRATING_GEN_AI_KEYS } from './kernel/observability/genAiSemconv.ts';
+export type { AttributeCoalesceField } from './contracts/ports/telemetry/attributeCoalesceField.ts';
+export type { AttributeCoalesceResult } from './contracts/ports/telemetry/attributeCoalesceResult.ts';
 export * from './kernel/observability/cacheHitRateWatch.ts';
 export * from './kernel/observability/cacheMissAttributionAnalyst.ts';
 export * from './kernel/plugin/bundleCodec.ts';

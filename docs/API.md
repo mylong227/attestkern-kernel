@@ -235,6 +235,26 @@ JCS RFC 8785 一致性测试覆盖；跨生态 TCK 的实机矩阵仍需外部�
 诚实边界：这证明条目在日志中且日志为其签名，不证明 entry body 声明的被签内容为真（那是上层证据责任）。
 Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线验证仍需部署批准。
 
+### B+ 方案剩余内核侧能力（`/receipts` / `/sandbox` / `/runtime`）
+
+- **默认见证策略档**（`WitnessProfilePolicy`，`/receipts`）：叠加在 `WitnessQuorumVerifier` 之上的封顶层，
+  档位只降不升。`strict`（默认）在缺独立外部时间锚时把 `witnessed` 封顶为 `anchored`；`balanced`
+  允许保留 `witnessed` 但显式标注 `BALANCED_WITNESS_WITHOUT_EXTERNAL_ANCHOR`；quorum 不安全
+  （`2k−n>f` 不成立）一律降档。非法输入归一为最保守值。
+- **网络隔离后端端口**（`NetworkIsolationBackendPort` / `NetworkIsolationBackendResolver`，`/sandbox`）：
+  文档 P2「保留端口、不默认绑定」——宿主注入带证据的 canary 探针（WFP / AppContainer / MXC /
+  Landlock TCP / netns-proxy 由边界外实现），内核只做 fail-closed 判定。无后端、平台不符、探针异常、
+  无证据、证据过期（>5 分钟）、未通过均保留基线档（advisory/none），不伪造 OS 级 hard-block；
+  与只接受裸布尔的 `SandboxCapabilityTable.withCanary` 互补（本解析器带证据链）。
+- **Durable 三语义**（`DurableResumeGuard`，`/runtime`）：把恢复单元（recovery unit）、效果歧义
+  （effect ambiguity，复用 `EffectState` 单一真源）、版本契约（version contract）显式化。任一
+  `unknown` 效果、单元未宣告完成、代码版本变更且未声明兼容、形状非法 → `canResume=false` 并给出
+  机读问题码与歧义 effectId。不绑定 Temporal/DBOS，外部引擎仍需产品裁决。
+- **可观测性字段归并**（`AttributeCoalescer` / `MIGRATING_GEN_AI_KEYS`，`/runtime`）：应对 P1-D
+  字段漂移 `gen_ai.system` → `gen_ai.provider.name`。新键非空即取新值，只有新键缺失才回落旧键，
+  两键并存取值相同即无冲突、值不同取**新值**并标 `conflict=true`——**COALESCE 不求和、不拼接**。
+  本仓不发这两个键（历史/外部 trace 才可能带），故只提供消费侧归并，不新增 emit 键（标准键集仍逐字钉死）。
+
 ## 4. 配置
 
 `AttestConfig` 是唯一用户可写配置面，且**只在组合根解析一次**：`ConfigFactory.build(partial)` →

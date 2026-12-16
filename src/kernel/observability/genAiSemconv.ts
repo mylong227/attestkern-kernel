@@ -83,6 +83,20 @@ export const LEGACY_KEYS = {
   sessionTokens: 'session.tokens',
 } as const;
 
+/**
+ * 上游废弃/迁移中的键（P1-D 字段漂移，消费侧 COALESCE 用；**不进入** {@link GEN_AI_KEYS}）。
+ *
+ * `gen_ai.system` 已被上游 `gen_ai.provider.name` 取代；本仓从不发这两个键（历史 trace 里
+ * 只有外部/旧版本可能带），故只在消费侧提供归并工具。单独导出、不动标准键集——一致性测试
+ * 对 `GEN_AI_KEYS` 逐字钉死，任何新增 emit 键都必须走版本锚复核，不能在这里偷渡。
+ */
+export const MIGRATING_GEN_AI_KEYS = {
+  /** 新键（优先）：提供方名称。 */
+  providerName: 'gen_ai.provider.name',
+  /** 废弃旧键（回落）：系统名。 */
+  system: 'gen_ai.system',
+} as const;
+
 /** GenAI 的 well-known 操作名（本仓只用到这两个）。 */
 export const GEN_AI_OPERATIONS = {
   /** 推理（chat completions 类调用）。 */
