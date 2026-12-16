@@ -237,3 +237,8 @@ export type { EvidenceSigningRequest } from './contracts/ports/receipts/evidence
 export type { EvidenceAnchorReceipt } from './contracts/ports/receipts/evidenceAnchorReceipt.ts';
 export type { TransparencyAnchorPort } from './contracts/ports/receipts/transparencyAnchorPort.ts';
 export type { EvidenceAnchorBatchResult } from './contracts/ports/receipts/evidenceAnchorBatchResult.ts';
+// 真实 Rekor 只读条目离线复核（P0-A 验收判据第 2 条）：叶/RFC6962 包含证明/校验点/SET 四层 fail-closed。
+export { RekorOfflineVerifier } from './kernel/receipts/rekor/rekorOfflineVerifier.ts';
+export type { RekorEntry } from './contracts/ports/receipts/rekor/rekorEntry.ts';
+export type { RekorVerdict } from './contracts/ports/receipts/rekor/rekorVerdict.ts';
+export type { RekorProblemCode } from './contracts/ports/receipts/rekor/rekorProblemCode.ts';

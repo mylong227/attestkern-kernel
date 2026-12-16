@@ -113,6 +113,8 @@
     "eval:ablation": "node scripts/retrievalAblation.ts",
     "eval:gate": "node scripts/evalGate.ts",
     "mutation:gate": "node scripts/mutationGate.ts",
+    "rekor:verify": "node scripts/verifyRekor.ts",
+    "conformance:gate": "node scripts/conformanceGate.ts",
     "redteam:update": "node scripts/redTeamCorpus.ts --update"
   },
   "dependencies": {

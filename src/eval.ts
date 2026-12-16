@@ -87,7 +87,9 @@ export type { RetrievalAblationRow } from './contracts/ports/retrieval/retrieval
 export type { RetrievalAblationReport } from './contracts/ports/retrieval/retrievalAblationReport.ts';
 // conformance expected-failures 基线守卫（P1-D 内核侧部分）。
 export { ConformanceBaselineGuard } from './kernel/eval/conformanceBaselineGuard.ts';
+export { ConformanceProjection } from './kernel/eval/conformanceProjection.ts';
 export type { ConformanceBaseline } from './contracts/ports/eval/conformanceBaseline.ts';
+export type { ConformanceCheck } from './contracts/ports/eval/conformanceCheck.ts';
 export type { ConformanceObservation } from './contracts/ports/eval/conformanceObservation.ts';
 export type { ConformanceProblemCode } from './contracts/ports/eval/conformanceProblemCode.ts';
 export type { ConformanceReport } from './contracts/ports/eval/conformanceReport.ts';

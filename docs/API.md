@@ -214,6 +214,27 @@ expected-failures 基线范式：预期失败的检查若**通过**也判红（`
 官方 MCP/A2A conformance 工具链与 semconv 版本锚校验分别由 `genAiSemconvConformance` 与
 JCS RFC 8785 一致性测试覆盖；跨生态 TCK 的实机矩阵仍需外部工具与网络。
 
+官方产物的消费链已就位：`ConformanceProjection.project(checks, requirementSet, requirementsHash)` 把
+`@modelcontextprotocol/conformance` 写出的 `checks.json`（`{id,status}` 数组；`SUCCESS`→通过、
+`FAILURE`/`WARNING`→失败、`INFO` 不参与判分）投影成 `ConformanceObservation`，再交守卫比对；
+`npm run conformance:gate -- <checks.json> <baseline.json>` 据基线判定并给出机读问题码，
+`--selfcheck` 用合成用例自检投影/守卫判据。`defaults/conformance-baseline.template.json` 是待填的基线模板
+（要求集哈希与预期失败项留空，未填前 gate 刻意 fail-closed）。本链只消费**真实 TCK 产物**：
+未接官方 server/client 运行结果时没有观察输入，`--selfcheck` 通过不代表 conformance 通过。
+本项目无独立 serve 入口，官方实机矩阵仍需宿主启动 MCP server 后取回 `checks.json`。
+
+### 真实 Rekor 只读条目离线复核（P0-A 验收判据第 2 条，`/receipts`）
+
+`RekorOfflineVerifier.verify(uuid, entry, logPublicKeyPem)` 对调用方取回的**真实 Rekor v1 条目**做四层离线
+复核，逐层 fail-closed（机读问题码）：① 叶哈希 `SHA256(0x00 ‖ body)` 须等于 uuid 低 32 字节；
+② RFC 6962 包含证明自底向上重算根须等于 `rootHash`；③ 校验点（signed note）的 root/treeSize/treeID
+须与证明一致，且「4 字节时间戳 + DER ECDSA」签名用日志公钥验过；④ SET 对规范化 JSON
+`{body, integratedTime, logID, logIndex}` 的 ECDSA 签名验过。公钥由调用方注入（本仓不内置信任根）。
+`npm run rekor:verify -- --selfcheck` 用固定真实 fixture（`rekor.sigstore.dev` logIndex=100000）零出网自检，
+也可传 `<entry.json> <publickey.pem>` 复核任意取回条目。签名/哈希约定均对真实条目逐层实测确认。
+诚实边界：这证明条目在日志中且日志为其签名，不证明 entry body 声明的被签内容为真（那是上层证据责任）。
+Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线验证仍需部署批准。
+
 ## 4. 配置
 
 `AttestConfig` 是唯一用户可写配置面，且**只在组合根解析一次**：`ConfigFactory.build(partial)` →

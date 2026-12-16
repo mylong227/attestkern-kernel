@@ -1,0 +1,6 @@
+{
+  "requirementSet": "2026-07-28",
+  "requirementsHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "expectedFailures": [],
+  "note": "模板：从真实 MCP conformance 运行投影后填写。requirementsHash 是要求集内容 SHA-256（非真实值），expectedFailures 留空表示尚未基线；直接用本模板跑 conformance:gate 会因哈希锚未填而拒绝，这是刻意的 fail-closed，防止未基线就放行。"
+}

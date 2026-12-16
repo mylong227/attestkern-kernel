@@ -2017,6 +2017,30 @@
     {
       "file": "src/contracts/ports/eval/conformanceObservation.ts",
       "reason": "P1-D conformance 观察纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/kernel/receipts/rekor/rekorOfflineVerifier.ts",
+      "reason": "真实 Rekor 只读条目离线复核器（P0-A 验收判据第2条，/receipts 导出）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/rekor/rekorEntry.ts",
+      "reason": "Rekor 条目纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/rekor/rekorVerdict.ts",
+      "reason": "Rekor 复核结论纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/rekor/rekorProblemCode.ts",
+      "reason": "Rekor 问题码纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
+    },
+    {
+      "file": "src/kernel/eval/conformanceProjection.ts",
+      "reason": "官方 conformance checks.json → 内核观察投影器（P1-D 接入点，/eval 导出）"
+    },
+    {
+      "file": "src/contracts/ports/eval/conformanceCheck.ts",
+      "reason": "官方 conformance check 纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
     }
   ]
 }

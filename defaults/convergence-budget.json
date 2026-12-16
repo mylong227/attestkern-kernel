@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-16",
   "metrics": {
     "src.lines": {
-      "max": 197901,
-      "note": "理由：P1-D conformance 基线守卫：新增 expected-failures 可证伪门禁原语与 4 个规则 9 单类型拆分契约（要求集版本/哈希锚、预期失败通过即红、基线外失败即红、缺失即红）；新增实现与判据不可删除，src.lines/files/exportClasses 与 index 不可达行旧预算不可达。"
+      "max": 198289,
+      "note": "理由：P1-D conformance 接入骨架：新增官方 checks.json → ConformanceObservation 投影器与 check 纯类型、conformance:gate CLI（消费真实 TCK 产物，不伪造通过）、expected-failures 基线模板；签名/status 映射对 @modelcontextprotocol/conformance@0.1.16 实测确认，新增实现与判据不可删除，src.lines/files/exportClasses、tests.v8Ignores（纯静态类私有构造器标准 ignore）、scripts.lines、reach 不可达行旧预算不可达。"
     },
     "src.files": {
-      "max": 2884,
-      "note": "理由：P1-D conformance 基线守卫：新增 expected-failures 可证伪门禁原语与 4 个规则 9 单类型拆分契约（要求集版本/哈希锚、预期失败通过即红、基线外失败即红、缺失即红）；新增实现与判据不可删除，src.lines/files/exportClasses 与 index 不可达行旧预算不可达。"
+      "max": 2890,
+      "note": "理由：P1-D conformance 接入骨架：新增官方 checks.json → ConformanceObservation 投影器与 check 纯类型、conformance:gate CLI（消费真实 TCK 产物，不伪造通过）、expected-failures 基线模板；签名/status 映射对 @modelcontextprotocol/conformance@0.1.16 实测确认，新增实现与判据不可删除，src.lines/files/exportClasses、tests.v8Ignores（纯静态类私有构造器标准 ignore）、scripts.lines、reach 不可达行旧预算不可达。"
     },
     "src.exportClasses": {
-      "max": 947,
-      "note": "理由：P1-D conformance 基线守卫：新增 expected-failures 可证伪门禁原语与 4 个规则 9 单类型拆分契约（要求集版本/哈希锚、预期失败通过即红、基线外失败即红、缺失即红）；新增实现与判据不可删除，src.lines/files/exportClasses 与 index 不可达行旧预算不可达。"
+      "max": 949,
+      "note": "理由：P1-D conformance 接入骨架：新增官方 checks.json → ConformanceObservation 投影器与 check 纯类型、conformance:gate CLI（消费真实 TCK 产物，不伪造通过）、expected-failures 基线模板；签名/status 映射对 @modelcontextprotocol/conformance@0.1.16 实测确认，新增实现与判据不可删除，src.lines/files/exportClasses、tests.v8Ignores（纯静态类私有构造器标准 ignore）、scripts.lines、reach 不可达行旧预算不可达。"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -55,16 +55,16 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 404,
-      "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
+      "max": 406,
+      "note": "理由：P1-D conformance 接入骨架：新增官方 checks.json → ConformanceObservation 投影器与 check 纯类型、conformance:gate CLI（消费真实 TCK 产物，不伪造通过）、expected-failures 基线模板；签名/status 映射对 @modelcontextprotocol/conformance@0.1.16 实测确认，新增实现与判据不可删除，src.lines/files/exportClasses、tests.v8Ignores（纯静态类私有构造器标准 ignore）、scripts.lines、reach 不可达行旧预算不可达。"
     },
     "docs.bytes": {
-      "max": 128056,
-      "note": "理由：P1-D 与 P1-F 文档同步：docs/API.md 新增检索增强与投毒防御、conformance expected-failures 基线守卫说明段，CHANGELOG 新增对应 Added 条目；文档为公开 API 契约的必要说明，docs.bytes 旧预算不可达。"
+      "max": 130173,
+      "note": "理由：P1-D conformance 文档同步：docs/API.md 新增官方 checks 消费链说明、CHANGELOG 新增对应 Added 条目；文档为公开 API 契约的必要说明，docs.bytes 旧预算不可达。"
     },
     "scripts.lines": {
-      "max": 16926,
-      "note": "理由：mutation:gate 判据修复：baseline 已确认未变异版本全绿，变异后非零退出即算被杀死；旧判据依赖 vitest 输出 'Test Files N failed' 汇总行，属性测试加载期抛错时不产生该行，导致被杀死的变异误判为存活（假 FAIL）。修复注释增加 4 行，scripts.lines 旧预算不可达。"
+      "max": 17070,
+      "note": "理由：P1-D conformance 接入骨架：新增官方 checks.json → ConformanceObservation 投影器与 check 纯类型、conformance:gate CLI（消费真实 TCK 产物，不伪造通过）、expected-failures 基线模板；签名/status 映射对 @modelcontextprotocol/conformance@0.1.16 实测确认，新增实现与判据不可删除，src.lines/files/exportClasses、tests.v8Ignores（纯静态类私有构造器标准 ignore）、scripts.lines、reach 不可达行旧预算不可达。"
     },
     "verify.gates": {
       "max": 6,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 29756,
-      "note": "理由：P1-D conformance 基线守卫：新增 expected-failures 可证伪门禁原语与 4 个规则 9 单类型拆分契约（要求集版本/哈希锚、预期失败通过即红、基线外失败即红、缺失即红）；新增实现与判据不可删除，src.lines/files/exportClasses 与 index 不可达行旧预算不可达。"
+      "max": 30144,
+      "note": "理由：P1-D conformance 接入骨架：新增官方 checks.json → ConformanceObservation 投影器与 check 纯类型、conformance:gate CLI（消费真实 TCK 产物，不伪造通过）、expected-failures 基线模板；签名/status 映射对 @modelcontextprotocol/conformance@0.1.16 实测确认，新增实现与判据不可删除，src.lines/files/exportClasses、tests.v8Ignores（纯静态类私有构造器标准 ignore）、scripts.lines、reach 不可达行旧预算不可达。"
     }
   }
 }

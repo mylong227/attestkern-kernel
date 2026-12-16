@@ -17,6 +17,16 @@
 - MCP stdio 超时测试移除不稳定墙钟上限；Rust workspace 版本同步到 `0.1.0-alpha.65`。
 
 ### Added
+- 官方 conformance 接入骨架（P1-D，`/eval`）：`ConformanceProjection` 把 MCP conformance `checks.json`
+（SUCCESS/FAILURE/WARNING/INFO，实测 0.1.16）投影成 `ConformanceObservation` 交基线守卫；`conformance:gate` CLI
+消费真实 TCK 产物并机读判红，附 `defaults/conformance-baseline.template.json`（未填哈希/预期失败项前刻意 fail-closed）。
+只消费真实结果、不伪造通过；本项目无独立 serve 入口，实机矩阵仍需宿主启动 MCP server 后取回 checks。
+
+- 真实 Rekor 只读条目离线复核（P0-A 验收判据第 2 条，`/receipts`）：`RekorOfflineVerifier.verify` 四层 fail-closed 
+（叶哈希 = uuid 低 32 字节 / RFC 6962 包含证明重算根 / 校验点 signed note 签名 / SET 对规范 JSON 签名），公钥由调用方注入；
+`rekor:verify --selfcheck` 用真实 fixture（rekor.sigstore.dev logIndex=100000）零出网自检。签名/哈希约定对真实条目逐层实测确认，
+证明条目在日志中且日志为其签名，不证明被签内容为真；v2/SCITT 公开只读端点当前不可用，如实标注不伪造。
+
 
 - conformance expected-failures 基线守卫（P1-D 内核侧部分，`/eval`）：`ConformanceBaselineGuard` 把预期失败项通过、基线外失败、要求集版本/哈希不符、检查项缺失四类均判红（fail-closed），作为不联网不绑协议的可证伪门禁原语；不伪造 conformance 结论，官方 TCK 实机矩阵与外部工具链仍需接入。
 - 检索增强与投毒防御（P1-F，`/eval`）：`ContextualPrefixBuilder` 确定性情境前缀（含非指令声明）、`RetrievalFusion` 复用 RRF 单一真源的多路融合、`RetrievalPoisoningGate` 五级 fail-closed 检索期闸门（复用 PromptInjectionGuard）、`RetrievalAblation` 逐层消融评测（raw/contextual/fused/gated 的 recall@k/MRR/注入字符/丢弃数）。
