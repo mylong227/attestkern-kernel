@@ -96,9 +96,14 @@ test('verifyBundle CLI：合法审计包 exit 0；路径穿越分片 exit 2；�
     });
     const evidencePath = join(dir, 'evidence-pack.json');
     writeFileSync(evidencePath, JSON.stringify(evidenceBundle), 'utf8');
+    const standaloneEvidencePath = join(dir, 'evidence.json');
+    writeFileSync(standaloneEvidencePath, JSON.stringify(evidence), 'utf8');
     const withoutVerifier = runCli([evidencePath]);
     assert.equal(withoutVerifier.code, 1);
     assert.match(withoutVerifier.stderr, /EVIDENCE_INVALID/u);
+    const standaloneWithoutVerifier = runCli([standaloneEvidencePath]);
+    assert.equal(standaloneWithoutVerifier.code, 1);
+    assert.match(standaloneWithoutVerifier.stderr, /EVIDENCE_VERIFIER_MISSING/u);
 
     const verifierPath = join(dir, 'evidence-verifier.mjs');
     writeFileSync(
@@ -121,6 +126,8 @@ test('verifyBundle CLI：合法审计包 exit 0；路径穿越分片 exit 2；�
     );
     const withVerifier = runCli([evidencePath, `--evidence-verifier=${verifierPath}`]);
     assert.equal(withVerifier.code, 0, withVerifier.stderr);
+    const standaloneWithVerifier = runCli([standaloneEvidencePath, `--evidence-verifier=${verifierPath}`]);
+    assert.equal(standaloneWithVerifier.code, 0, standaloneWithVerifier.stderr);
 
     const badVerifierPath = join(dir, 'bad-verifier.mjs');
     writeFileSync(badVerifierPath, 'export default {};\n', 'utf8');

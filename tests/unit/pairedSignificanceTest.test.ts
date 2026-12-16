@@ -33,6 +33,10 @@ test('PairedSignificanceTest：候选全败时 delta<0 且显著（供门禁判 
 });
 
 test('PairedSignificanceTest：长度不符/非 0-1/非法 alpha fail-closed', () => {
+  const empty = PairedSignificanceTest.compare([], [], 0.05, 0);
+  assert.deepEqual(empty.reasons, ['EMPTY_SAMPLE']);
+  assert.equal(empty.delta, 0);
+  assert.equal(empty.sufficient, false);
   assert.deepEqual(PairedSignificanceTest.compare([1, 0], [1]).reasons, ['LENGTH_MISMATCH']);
   assert.deepEqual(PairedSignificanceTest.compare([1, 2], [1, 0]).reasons, ['NOT_BINARY']);
   assert.deepEqual(PairedSignificanceTest.compare([1, 0], [0, 1], 1.5).reasons, ['INVALID_ALPHA']);
@@ -59,4 +63,13 @@ test('PairedSignificanceTest：compareRates 按任务配对并接受非 0/1 成�
     PairedSignificanceTest.compareRates([0.5], [0.5, 0.6]).reasons,
     ['LENGTH_MISMATCH'],
   );
+});
+
+test('PairedSignificanceTest：大样本下尾不因 2^-n 下溢而伪造显著性', () => {
+  const baseline = Array.from({ length: 1200 }, (_, index) => index % 2);
+  const candidate = baseline.map((value) => 1 - value);
+  const result = PairedSignificanceTest.compare(baseline, candidate, 0.05, 20);
+  assert.equal(result.n, 1200);
+  assert.ok(result.pValue > 0.9, `对称大样本 p 应接近 1，实际 ${String(result.pValue)}`);
+  assert.equal(result.significant, false);
 });

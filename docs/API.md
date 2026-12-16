@@ -515,14 +515,16 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调在�
   对摘要批量去重提交 `TransparencyAnchorPort`，坏/未知回执显式报告且失败不阻断主流程。
   `AuditBundles.verify` 遇到包内 `evidence` 时缺任一信任回调即 fail-closed；
   `exportAuditBundle(..., { evidence })` 可把外部签名信封装入审计包，`verifyBundle` 用
-  `--evidence-verifier=<module.mjs>` 注入受信本地验签/锚验证适配器。
+  `--evidence-verifier=<module.mjs>` 注入受信本地验签/锚验证适配器，并可直接校验独立
+  `evidence.json`。校验时 `payload` 与 Statement 必须规范化，摘要为 64 位小写 SHA-256 hex。
 - `EvalReleaseGate`（`/eval`）接收每任务重复试验，同时输出并核对 `pass@k` / `pass^k`；均值显著提升
   但可靠性指标回退仍不得 pass。`evaluateReport` / `eval:gate` 还要求 version 2 可复现元数据：
-  模型、harness、容器摘要、随机种子、公开集与 held-out 摘要必须分离，候选成本与 p95 不得超预算。
+  模型、harness、容器摘要、随机种子、公开集与 held-out 摘要必须分离，候选成本与 p95 不得超预算；
+  配对符号检验使用 log 空间精确二项下尾，空样本与非法参数一律 inconclusive。
   `mutation:gate` 在隔离副本应用真实变异并运行守卫测试，存活变异即红。
 - `McpTaskLoop` / `McpStatelessClient` / `SdkMcpClientAdapter` 将 `AbortSignal` 贯穿
   `tasks/get`、`tasks/update` 与 `tools/call`；取消会摘除 pending、拒绝迟到结果，并在等待任务时
-  尽力取消远端任务。
+  尽力取消远端任务；`maxWaitMs` / `minPollMs` 越界或已中止的轮询在启动前 fail-closed。
 - `RpcProtocolSchema` 默认限制嵌套深度、节点数与数组长度，可通过构造选项显式收紧；
   路径格式拒绝盘符绝对/相对路径、UNC 与 NUL。`RpcClientGenerator` 使用同一上限拒绝循环 schema。
 - `AuditLog`（`/receipts`）在跨实例锁内重读链尾；sidecar 写失败不返回成功序号。默认模式下超过
@@ -535,7 +537,8 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调在�
 - `WitnessPort` / `HmacWitness` / `WitnessQuorumVerifier`（`/receipts`）提供外部见证与三档复核：
   `self-consistent`（仅内部一致）/ `anchored`（有时间锚或部分见证）/ `witnessed`（达到 quorum）。
   见证签发失败返回空数组，绝不伪造；quorum 复核按见证者 id 去重、逐份验签，并强制校验
-  `2k−n>f` 的安全阈值；不满足时最高只到 `anchored`。`ReceiptPolicy` 的 TSA 见证策略使用同一
+  `summaryHash` 为 64 位小写 SHA-256 hex 与 `2k−n>f` 的安全阈值；不满足时最高只到 `anchored`。
+  `ReceiptPolicy` 的 TSA 见证策略使用同一
   阈值公式，支持 `witnessQuorum.faulty`；非法阈值、超过 `trusts` 规模或不满足 `2k−n>f` 返回
   `WITNESS_QUORUM_UNSAFE`，未达到有效 TSA 签名者数返回 `WITNESS_QUORUM_NOT_MET`。
 - `NetworkIsolationCapability` 随 `capabilities().networkIsolation` 输出，区分 `hard-block` /

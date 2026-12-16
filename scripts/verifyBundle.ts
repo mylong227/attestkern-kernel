@@ -3,9 +3,10 @@
  * 离线复核审计交付物（M16 审计包 / M18 选择性披露包 / M20 交付编码）。
  *
  * 用法：
- *   node scripts/verifyBundle.ts <bundle.json|disclosure.json|*.gz|manifest.json> [trust.json] [--passphrase=口令]
+ *   node scripts/verifyBundle.ts <bundle.json|evidence.json|disclosure.json|*.gz|manifest.json> [trust.json] [--passphrase=口令]
  *
  * - `bundle.json`：`AuditBundles.build()` 导出的 JSON（或 `{bundle, signature}` 已签名形态）；
+ * - `evidence.json`：独立的 in-toto/DSSE 证据信封（须配 `--evidence-verifier`）；
  * - `disclosure.json`：`DisclosurePacks.build()` 导出的披露包（按 `kind: 'disclosure-pack'` 自动识别）；
  * - `*.gz` / gzip 魔数文件：透明解压后按上述形态复核（自 gzipping 的单文件交付）；
  * - `manifest.json`（`kind: 'audit-delivery'`，M20）：交付编码——gzip/加密/分片的交付物，
@@ -22,7 +23,7 @@ import { basename, dirname, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
-import { AuditBundles, AuditDeliveries, DisclosurePacks } from '../dist/receipts.js';
+import { AuditBundles, AuditDeliveries, DisclosurePacks, EvidenceVerifier } from '../dist/receipts.js';
 import type {
   AuditBundle,
   DisclosurePack,
@@ -44,7 +45,7 @@ const positional = argv.filter((arg) => !arg.startsWith('--'));
 const [bundlePath, trustPath] = positional;
 if (bundlePath === undefined) {
   console.error(
-    '用法：node scripts/verifyBundle.ts <bundle.json|disclosure.json|*.gz|manifest.json> [trust.json] ' +
+    '用法：node scripts/verifyBundle.ts <bundle.json|evidence.json|disclosure.json|*.gz|manifest.json> [trust.json] ' +
       '[--passphrase=口令] [--evidence-verifier=<module.mjs>]',
   );
   process.exit(2);
@@ -187,6 +188,30 @@ const options = {
     verifyEvidenceAnchor: evidenceVerifier.verifyAnchor,
   }),
 };
+const isEvidenceEnvelope = (value: unknown): boolean =>
+  isJsonObject(value) && typeof value['payload'] === 'string' &&
+  typeof value['payloadHash'] === 'string' && typeof value['signature'] === 'string' &&
+  typeof value['signerId'] === 'string';
+if (isEvidenceEnvelope(parsed)) {
+  if (evidenceVerifier === undefined) {
+    console.error(`证据信封复核失败：${bundlePath}`);
+    console.error('  - [EVIDENCE_VERIFIER_MISSING] 未提供 --evidence-verifier=<module.mjs>');
+    process.exit(1);
+  }
+  const verdict = EvidenceVerifier.verify(
+    parsed,
+    evidenceVerifier.verifySignature,
+    evidenceVerifier.policy ?? { requireAnchor: true, trustedSigners: [] },
+    evidenceVerifier.verifyAnchor,
+  );
+  if (verdict.valid) {
+    console.log(`证据信封复核通过：${bundlePath}`);
+    process.exit(0);
+  }
+  console.error(`证据信封复核失败：${bundlePath}`);
+  for (const reason of verdict.reasons) console.error(`  - [${reason}]`);
+  process.exit(1);
+}
 // 顶层可能是签名信封（{bundle|pack, signature}）或裸包；kind 永远在包体上。
 const inner = isJsonObject(parsed) ? (parsed['pack'] ?? parsed) : parsed;
 /** 包体 kind 判定（非对象 = false；不可信输入不抛）。 */

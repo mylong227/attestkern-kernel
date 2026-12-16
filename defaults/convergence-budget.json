@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-16",
   "metrics": {
     "src.lines": {
-      "max": 196859,
-      "note": "理由：CR 补齐 ReceiptPolicy TSA 见证安全阈值与配置 fail-closed、Evidence 批量锚定与审计包/CLI 证据接线后，新增运行时形状守卫和回归测试均不可删除，旧预算不可达；覆盖率按用户决定继续后置。"
+      "max": 196918,
+      "note": "理由：B+ 终检补齐 EffectJournal 淘汰 intent 的查盘防重（EffectIdFilter）、大样本配对符号检验对数下溢防护、MCP minPollMs/中止睡眠 fail-closed、独立 evidence.json CLI 验证与发布清单生成自验等安全分支；这些运行时守卫与回归测试不可删除，旧预算不可达。覆盖率仍按用户决定后置。"
     },
     "src.files": {
-      "max": 2850,
-      "note": "理由：CR 补齐 ReceiptPolicy TSA 见证安全阈值与配置 fail-closed、Evidence 批量锚定与审计包/CLI 证据接线后，新增运行时形状守卫和回归测试均不可删除，旧预算不可达；覆盖率按用户决定继续后置。"
+      "max": 2851,
+      "note": "理由：B+ 终检补齐 EffectJournal 淘汰 intent 的查盘防重（EffectIdFilter）、大样本配对符号检验对数下溢防护、MCP minPollMs/中止睡眠 fail-closed、独立 evidence.json CLI 验证与发布清单生成自验等安全分支；这些运行时守卫与回归测试不可删除，旧预算不可达。覆盖率仍按用户决定后置。"
     },
     "src.exportClasses": {
-      "max": 938,
-      "note": "理由：CR 补齐 ReceiptPolicy TSA 见证安全阈值与配置 fail-closed、Evidence 批量锚定与审计包/CLI 证据接线后，新增运行时形状守卫和回归测试均不可删除，旧预算不可达；覆盖率按用户决定继续后置。"
+      "max": 939,
+      "note": "理由：B+ 终检补齐 EffectJournal 淘汰 intent 的查盘防重（EffectIdFilter）、大样本配对符号检验对数下溢防护、MCP minPollMs/中止睡眠 fail-closed、独立 evidence.json CLI 验证与发布清单生成自验等安全分支；这些运行时守卫与回归测试不可删除，旧预算不可达。覆盖率仍按用户决定后置。"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -59,12 +59,12 @@
       "note": "理由：2026-12-14 W1-2：WorkspaceSafeFs 覆盖收口（+2 行）；短读 break/同步不可注入的 open-IO 与 partial-buffer 防御分支加 3 条 v8 ignore（401→404），均已用 stat/读取判据覆盖可注入路径；旧预算不可达"
     },
     "docs.bytes": {
-      "max": 124531,
-      "note": "理由：CR 补齐 ReceiptPolicy TSA 见证安全阈值与配置 fail-closed、Evidence 批量锚定与审计包/CLI 证据接线后，新增运行时形状守卫和回归测试均不可删除，旧预算不可达；覆盖率按用户决定继续后置。"
+      "max": 125032,
+      "note": "理由：B+ 终检补齐 EffectJournal 淘汰 intent 的查盘防重（EffectIdFilter）、大样本配对符号检验对数下溢防护、MCP minPollMs/中止睡眠 fail-closed、独立 evidence.json CLI 验证与发布清单生成自验等安全分支；这些运行时守卫与回归测试不可删除，旧预算不可达。覆盖率仍按用户决定后置。"
     },
     "scripts.lines": {
-      "max": 16780,
-      "note": "理由：CR 补齐 ReceiptPolicy TSA 见证安全阈值与配置 fail-closed、Evidence 批量锚定与审计包/CLI 证据接线后，新增运行时形状守卫和回归测试均不可删除，旧预算不可达；覆盖率按用户决定继续后置。"
+      "max": 16837,
+      "note": "理由：B+ 终检补齐 EffectJournal 淘汰 intent 的查盘防重（EffectIdFilter）、大样本配对符号检验对数下溢防护、MCP minPollMs/中止睡眠 fail-closed、独立 evidence.json CLI 验证与发布清单生成自验等安全分支；这些运行时守卫与回归测试不可删除，旧预算不可达。覆盖率仍按用户决定后置。"
     },
     "verify.gates": {
       "max": 6,
@@ -75,8 +75,8 @@
       "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
     },
     "reach.indexUnreachableLines": {
-      "max": 28769,
-      "note": "理由：CR 补齐 ReceiptPolicy TSA 见证安全阈值与配置 fail-closed、Evidence 批量锚定与审计包/CLI 证据接线后，新增运行时形状守卫和回归测试均不可删除，旧预算不可达；覆盖率按用户决定继续后置。"
+      "max": 28773,
+      "note": "理由：B+ 终检补齐 EffectJournal 淘汰 intent 的查盘防重（EffectIdFilter）、大样本配对符号检验对数下溢防护、MCP minPollMs/中止睡眠 fail-closed、独立 evidence.json CLI 验证与发布清单生成自验等安全分支；这些运行时守卫与回归测试不可删除，旧预算不可达。覆盖率仍按用户决定后置。"
     }
   }
 }

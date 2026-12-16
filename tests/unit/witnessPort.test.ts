@@ -94,4 +94,8 @@ test('WitnessQuorumVerifier：2k-n>f 不成立不得升 witnessed，异常/重�
   const malformedOptions = new WitnessQuorumVerifier([w1], null as never)
     .verify(HASH_A, [a1]);
   assert.equal(malformedOptions.thresholdSafe, false);
+
+  const badSummary = new WitnessQuorumVerifier([w1], { quorum: 1 }).verify('not-a-hash', [a1]);
+  assert.equal(badSummary.tier, 'self-consistent');
+  assert.ok(badSummary.reasons.includes('INVALID_SUMMARY_HASH'));
 });

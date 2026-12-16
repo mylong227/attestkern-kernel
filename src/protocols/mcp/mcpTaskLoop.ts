@@ -41,6 +41,8 @@ export class McpTaskLoop {
   ): Promise<McpTaskRecord> {
     const maxWaitMs = options.maxWaitMs ?? McpTaskLoop.DEFAULT_MAX_WAIT_MS;
     if (!Number.isFinite(maxWaitMs) || maxWaitMs < 0 || maxWaitMs > 2_147_483_647) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MCP maxWaitMs 超出计时器范围');
+    const minPollMs = options.minPollMs ?? McpTaskLoop.DEFAULT_MIN_POLL_MS;
+    if (!Number.isFinite(minPollMs) || minPollMs < 0 || minPollMs > 2_147_483_647) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MCP minPollMs 超出计时器范围');
     const timeout = new AbortController();
     const signal = AbortSignal.any([timeout.signal, ...(options.signal === undefined ? [] : [options.signal])]);
     const timer = setTimeout(() => timeout.abort(new AttestError(ErrorCode.TIMEOUT, `MCP 任务等待超限（taskId=${taskId}）`)), maxWaitMs);
@@ -126,6 +128,7 @@ export class McpTaskLoop {
 
   /** 睡眠（abort 即抛）。 */
   private static sleep(ms: number, signal: AbortSignal): Promise<void> {
+    if (signal.aborted) return Promise.reject(McpTaskLoop.cancellation(signal));
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         signal.removeEventListener('abort', onAbort);

@@ -29,6 +29,7 @@ interface BuilderLike {
     signature?: { alg: 'EdDSA'; publicKey: string; value: string };
   };
   verify(root: string, outDir: string, trustedPublicKey?: string): { ok: boolean; problems: readonly string[] };
+  main(argv: readonly string[]): Promise<number>;
 }
 
 const loadBuilder = async (): Promise<BuilderLike> => {
@@ -195,6 +196,14 @@ test('ReleaseAttestation：非 Ed25519 密钥不得被标成 EdDSA 签名', asyn
       sign: (bytes) => signSync(null, bytes, pair.privateKey),
     }), /Ed25519/u);
 
+    const good = generateKeyPairSync('ed25519');
+    const goodPublicKey = createPublicKey(good.privateKey).export({ type: 'spki', format: 'pem' }).toString();
+    assert.throws(() => builder.generate(root, outDir, {
+      ...deps,
+      publicKey: goodPublicKey,
+      sign: () => Buffer.alloc(64),
+    }), /生成签名无法由声明公钥验证/u);
+
     const ed = generateKeyPairSync('ed25519');
     const edPublicKey = createPublicKey(ed.privateKey).export({ type: 'spki', format: 'pem' }).toString();
     builder.generate(root, outDir, {
@@ -214,4 +223,43 @@ test('ReleaseAttestation：非 Ed25519 密钥不得被标成 EdDSA 签名', asyn
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('ReleaseAttestation：生成阶段拒绝路径逃逸、大小不一致和非法时间；CLI 缺参 fail-closed', async () => {
+  const builder = await loadBuilder();
+  const scenarios = ['filename', 'size', 'time'] as const;
+  for (const scenario of scenarios) {
+    const root = mkdtempSync(join(tmpdir(), `attestkern-release-attest-${scenario}-`));
+    try {
+      const { deps, outDir } = setup(root);
+      if (scenario === 'filename') {
+        const badRun = (args: readonly string[]): string => {
+          if (args[0] === 'pack') {
+            return JSON.stringify([{ filename: '../escape.tgz', size: 1, files: [] }]);
+          }
+          return deps.run(args);
+        };
+        assert.throws(() => builder.generate(root, outDir, { ...deps, run: badRun }), /tarball 文件名/u);
+      } else if (scenario === 'size') {
+        const badRun = (args: readonly string[]): string => {
+          const output = deps.run(args);
+          if (args[0] !== 'pack') return output;
+          const entries = JSON.parse(output) as { size: number }[];
+          entries[0]!.size += 1;
+          return JSON.stringify(entries);
+        };
+        assert.throws(() => builder.generate(root, outDir, { ...deps, run: badRun }), /大小.*不一致/u);
+      } else {
+        assert.throws(
+          () => builder.generate(root, outDir, { ...deps, now: () => 'not-a-date' }),
+          /generatedAt 不是合法时间/u,
+        );
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+  assert.equal(await builder.main(['--key']), 2);
+  assert.equal(await builder.main(['--verify', '.tmp/release-attest', '--public-key']), 2);
+  assert.equal(await builder.main(['--out']), 2);
 });

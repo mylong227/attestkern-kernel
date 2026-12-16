@@ -17,6 +17,7 @@ import { FileLock } from '../util/concurrency/fileLock.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
 import { log } from '../util/logger.ts';
 import { EffectJournalError } from "./effectJournal/effectJournalError.ts";
+import { EffectIdFilter } from "./effectJournal/effectIdFilter.ts";
 export { EffectJournalError } from "./effectJournal/effectJournalError.ts";
 
 /**
@@ -88,6 +89,7 @@ export class EffectJournal {
     private readonly path: string,
     private readonly appender: DurableJsonlAppender,
     private readonly lock: FileLock,
+    private readonly intentFilter: EffectIdFilter,
   ) {}
 
   /**
@@ -99,7 +101,7 @@ export class EffectJournal {
   public static open(path: string): EffectJournal {
     const appender = new DurableJsonlAppender(path);
     const lock = new FileLock(path, { waitMs: 2_000, leaseMs: 10_000 });
-    const journal = new EffectJournal(path, appender, lock);
+    const journal = new EffectJournal(path, appender, lock, new EffectIdFilter());
     const loaded = lock.withLock((guard) => {
       guard();
       appender.repairSync();
@@ -181,7 +183,7 @@ export class EffectJournal {
     if (!EffectJournal.INTENT_SHAPE(entry)) {
       throw new EffectJournalError(`invalid effect intent: ${String(intent.effectId)}`);
     }
-    this.appendUnique(entry);
+    this.appendUnique(entry, { verifyDisk: this.intentFilter.mayContain(intent.effectId) });
     this.registerIntent(intent);
   }
 
@@ -311,6 +313,7 @@ export class EffectJournal {
 
   private registerIntent(intent: EffectIntent): void {
     this.intents.set(intent.effectId, intent);
+    this.intentFilter.add(intent.effectId);
     if (!this.byToolCallId.has(intent.toolCallId)) {
       this.byToolCallId.set(intent.toolCallId, intent);
     }

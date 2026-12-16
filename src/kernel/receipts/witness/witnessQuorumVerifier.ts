@@ -8,9 +8,10 @@ import { WitnessThreshold } from './witnessThreshold.ts';
 
 /** 见证 quorum 复核器：区分内部一致、锚定与多方见证三档。 */
 export class WitnessQuorumVerifier {
+  private static readonly HASH_SHAPE = Shape.matching(/^[a-f0-9]{64}$/u);
   private static readonly ATTESTATION_SHAPE = Shape.objectOf({
     witnessId: Shape.matching(/\S/u),
-    summaryHash: Shape.matching(/\S/u),
+    summaryHash: WitnessQuorumVerifier.HASH_SHAPE,
     proof: Shape.matching(/\S/u),
     attestedAt: Shape.isString,
   });
@@ -40,6 +41,7 @@ export class WitnessQuorumVerifier {
 
   /** 复核摘要的见证档位；任何证明不通过都不升级。 */
   public verify(summaryHash: string, attestations: readonly WitnessAttestation[]): WitnessVerdict {
+    const summaryValid = WitnessQuorumVerifier.HASH_SHAPE(summaryHash);
     const rawWitnesses: unknown = this.witnesses;
     const witnesses: readonly unknown[] = Array.isArray(rawWitnesses) ? rawWitnesses : [];
     const identified = witnesses
@@ -53,6 +55,7 @@ export class WitnessQuorumVerifier {
       WitnessThreshold.tolerates(totalWitnesses, this.quorum, this.faulty);
     const validIds = new Set<string>();
     const reasons: string[] = [];
+    if (!summaryValid) reasons.push('INVALID_SUMMARY_HASH');
     if (invalidWitnesses > 0) reasons.push('INVALID_WITNESS');
     if (duplicateIds) reasons.push('DUPLICATE_WITNESS_ID');
     if (!thresholdSafe) reasons.push('QUORUM_THRESHOLD_UNSAFE');

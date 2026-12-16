@@ -92,6 +92,10 @@ export class ReleaseAttestationBuilder {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version?: unknown; files?: unknown };
     const version = typeof pkg.version === 'string' ? pkg.version : '';
     if (version === '') throw new Error('[release-attest] package.json 缺少 version');
+    const generatedAt = (deps.now ?? (() => new Date().toISOString()))();
+    if (!Number.isFinite(Date.parse(generatedAt))) {
+      throw new Error('[release-attest] generatedAt 不是合法时间');
+    }
     if (Array.isArray(pkg.files) && pkg.files.includes('dist') && !existsSync(join(root, 'dist', 'index.js'))) {
       throw new Error('[release-attest] 包声明 dist 但缺少 dist/index.js：先执行 npm run build');
     }
@@ -127,15 +131,23 @@ export class ReleaseAttestationBuilder {
     if (entry === undefined || typeof entry.filename !== 'string' || entry.filename === '') {
       throw new Error('[release-attest] npm pack 未返回 tarball 文件名');
     }
+    if (basename(entry.filename) !== entry.filename || entry.filename === '.' || entry.filename === '..') {
+      throw new Error(`[release-attest] npm pack 返回非法 tarball 文件名：${entry.filename}`);
+    }
     const tgzBytes = readFileSync(join(outDir, entry.filename));
+    if (typeof entry.size === 'number' && entry.size !== tgzBytes.length) {
+      throw new Error(
+        `[release-attest] npm pack 回报大小 ${String(entry.size)} 与实测 ${String(tgzBytes.length)} 不一致`,
+      );
+    }
     const unsigned: ReleaseAttestation = {
       version,
-      generatedAt: (deps.now ?? (() => new Date().toISOString()))(),
+      generatedAt,
       sbom: { format: 'spdx', file: sbomFile, sha256: ReleaseAttestationBuilder.sha256(sbomBytes) },
       tarball: {
         file: entry.filename,
         sha256: ReleaseAttestationBuilder.sha256(tgzBytes),
-        size: typeof entry.size === 'number' ? entry.size : tgzBytes.length,
+        size: tgzBytes.length,
         fileCount: Array.isArray(entry.files) ? entry.files.length : 0,
       },
       toolchain: { node: process.version, npm: ReleaseAttestationBuilder.npmVersion(root, run) },
@@ -145,16 +157,24 @@ export class ReleaseAttestationBuilder {
         !ReleaseAttestationBuilder.isEd25519PublicKey(deps.publicKey))) {
       throw new Error('[release-attest] 发布签名必须同时提供 Ed25519 签名器与 SPKI 公钥');
     }
-    const attestation: ReleaseAttestation = signingRequested
-      ? {
-          ...unsigned,
-          signature: {
-            alg: 'EdDSA',
-            publicKey: deps.publicKey!,
-            value: deps.sign!(ReleaseAttestationBuilder.signatureBytes(unsigned)).toString('base64url'),
-          },
-        }
-      : unsigned;
+    let attestation: ReleaseAttestation = unsigned;
+    if (signingRequested) {
+      const bytes = ReleaseAttestationBuilder.signatureBytes(unsigned);
+      const signature = deps.sign!(bytes);
+      const publicKey = createPublicKey(deps.publicKey!);
+      if (!Buffer.isBuffer(signature) || signature.length !== 64 ||
+          !verifyCrypto(null, bytes, publicKey, signature)) {
+        throw new Error('[release-attest] 生成签名无法由声明公钥验证');
+      }
+      attestation = {
+        ...unsigned,
+        signature: {
+          alg: 'EdDSA',
+          publicKey: deps.publicKey!,
+          value: signature.toString('base64url'),
+        },
+      };
+    }
     writeFileSync(join(outDir, MANIFEST_FILE), `${JSON.stringify(attestation, null, 2)}\n`);
     return attestation;
   }
@@ -335,6 +355,10 @@ export class ReleaseAttestationBuilder {
       const candidate = argv[verifyAt + 1];
       const outDir = resolve(root, candidate !== undefined && !candidate.startsWith('--') ? candidate : join('.tmp', 'release-attest'));
       const keyPath = ReleaseAttestationBuilder.optionValue(argv, '--public-key');
+      if (argv.includes('--public-key') && keyPath === undefined) {
+        console.error('[release-attest] --public-key 缺少公钥路径');
+        return 2;
+      }
       let trustedPublicKey: string | undefined;
       try {
         trustedPublicKey = keyPath === undefined ? undefined : readFileSync(resolve(root, keyPath), 'utf8');
@@ -351,10 +375,18 @@ export class ReleaseAttestationBuilder {
       console.log('[release-attest] OK —— SBOM 与 tarball digest 均可离线复核');
       return 0;
     }
-    const outAt = argv.indexOf('--out');
-    const outDir = resolve(root, argv[outAt + 1] ?? join('.tmp', 'release-attest'));
+    const outPath = ReleaseAttestationBuilder.optionValue(argv, '--out');
+    if (argv.includes('--out') && outPath === undefined) {
+      console.error('[release-attest] --out 缺少输出目录');
+      return 2;
+    }
+    const outDir = resolve(root, outPath ?? join('.tmp', 'release-attest'));
     try {
       const keyPath = ReleaseAttestationBuilder.optionValue(argv, '--key');
+      if (argv.includes('--key') && keyPath === undefined) {
+        console.error('[release-attest] --key 缺少私钥路径');
+        return 2;
+      }
       let deps: AttestationDeps = {};
       if (keyPath !== undefined) {
         const privateKey = createPrivateKey(readFileSync(resolve(root, keyPath), 'utf8'));

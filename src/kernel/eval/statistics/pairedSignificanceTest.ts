@@ -27,6 +27,7 @@ export class PairedSignificanceTest {
   ): PairedSignificance {
     const reasons: string[] = [];
     if (baseline.length !== candidate.length) reasons.push('LENGTH_MISMATCH');
+    if (baseline.length === 0) reasons.push('EMPTY_SAMPLE');
     if (!PairedSignificanceTest.binary(baseline) || !PairedSignificanceTest.binary(candidate)) {
       reasons.push('NOT_BINARY');
     }
@@ -49,6 +50,7 @@ export class PairedSignificanceTest {
   ): PairedSignificance {
     const reasons: string[] = [];
     if (baseline.length !== candidate.length) reasons.push('LENGTH_MISMATCH');
+    if (baseline.length === 0) reasons.push('EMPTY_SAMPLE');
     if (!PairedSignificanceTest.rates(baseline) || !PairedSignificanceTest.rates(candidate)) {
       reasons.push('NOT_RATE');
     }
@@ -99,14 +101,13 @@ export class PairedSignificanceTest {
   /** 双尾精确二项：2 * P(X <= min(wins, n-wins))，X~Bin(n,0.5)，夹到 [0,1]。 */
   private static twoSided(wins: number, n: number): number {
     const k = Math.min(wins, n - wins);
-    let cumulative = 0;
-    // 对称二项：P(X=i) = C(n,i) / 2^n；逐项累加下尾，用递推避免组合数溢出。
-    // 起始 P(X=0) = 2^-n；递推 P(X=i+1) = P(X=i) * (n-i)/(i+1)。
-    let prob = Math.pow(0.5, n);
-    cumulative += prob;
-    for (let i = 0; i < k; i += 1) {
-      prob *= (n - i) / (i + 1);
-      cumulative += prob;
+    // 对称二项：P(X=i) = C(n,i) / 2^n。先在 log 空间递推到 k，再 exp 累加下尾：
+    // n 很大时 0.5^n 会下溢为 0，直接乘递推会把「不显著」误判成 p=0。
+    let logTerm = -n * Math.LN2;
+    let cumulative = Math.exp(logTerm);
+    for (let i = 1; i <= k; i += 1) {
+      logTerm += Math.log(n - i + 1) - Math.log(i);
+      cumulative += Math.exp(logTerm);
     }
     return Math.min(1, 2 * cumulative);
   }

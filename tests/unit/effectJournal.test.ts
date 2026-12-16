@@ -417,5 +417,25 @@ test('EffectJournal：内存淘汰后重复 result 仍必须查盘拒绝，且�
   assert.equal(journal.reconcile('call-0').state, 'none', '最旧完成对应已从内存淘汰');
   assert.throws(() => journal.recordResult('evict-0', true), /duplicate effect result/u);
   assert.equal(journal.hasIntent('evict-0'), false, '拒绝写盘后不得把淘汰项重新塞回内存');
-  assert.equal(journal.entries().length, EffectJournal.MAX_COMPLETED_ENTRIES * 2);
+  const beforeIntentReplay = journal.entries().length;
+  assert.throws(() => journal.recordIntent({
+    effectId: 'evict-0',
+    sessionId: 'sess-evict',
+    toolCallId: 'call-0',
+    toolName: 'shell',
+    effectClass: 'at_most_once',
+    at: '2026-12-16T00:00:00.000Z',
+  }), /duplicate effect intent/u, '内存淘汰后重复 intent 仍必须查盘拒绝');
+  assert.equal(journal.hasIntent('evict-0'), false, '拒绝 intent 写盘后不得污染内存');
+  assert.equal(journal.entries().length, beforeIntentReplay);
+  journal.recordIntent({
+    effectId: 'evict-new',
+    sessionId: 'sess-evict',
+    toolCallId: 'call-new',
+    toolName: 'shell',
+    effectClass: 'at_most_once',
+    at: '2026-12-16T00:00:00.000Z',
+  });
+  assert.equal(journal.hasIntent('evict-new'), true, '未见过的新 effectId 仍可正常追加');
+  assert.equal(journal.entries().length, beforeIntentReplay + 1);
 });

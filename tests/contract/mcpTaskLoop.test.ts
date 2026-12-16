@@ -330,6 +330,11 @@ describe('McpTaskLoop', () => {
       't1',
       { maxWaitMs: -1 },
     )).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await expect(McpTaskLoop.waitForTerminal(
+      { get: async () => record('completed') },
+      't1',
+      { minPollMs: -1 },
+    )).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
   });
 
   it('onPendingRequest 缺命令 / requestId 不符 / 非 override 均拒绝', async () => {
