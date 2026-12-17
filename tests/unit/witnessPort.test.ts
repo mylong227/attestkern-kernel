@@ -202,3 +202,30 @@ test('WitnessQuorumVerifier：2k-n>f 不成立不得升 witnessed，异常/重�
   assert.equal(badSummary.tier, 'self-consistent');
   assert.ok(badSummary.reasons.includes('INVALID_SUMMARY_HASH'));
 });
+
+test('每名见证只计一次，重复证明不补缺口，计数冲突和非法检查点拒绝通过', async () => {
+  let count = 8;
+  const a = new HmacWitness('a', 'sa', undefined, () => count);
+  const b = new HmacWitness('b', 'sb');
+  const c = new HmacWitness('c', 'sc', undefined, () => 8);
+  const [aa] = await a.attest(HASH_A);
+  const [bb] = await b.attest(HASH_A);
+  const [cc] = await c.attest(HASH_A);
+  assert.ok(aa && bb && cc);
+  const config = { anchored: true, quorum: 2, expectedCommittedCount: 8 };
+  const partial = new WitnessQuorumVerifier([a, b], config);
+  assert.equal(partial.verify(HASH_A, [aa, aa, bb]).committedCountVerified, false);
+  const full = new WitnessQuorumVerifier([a, c], config);
+  assert.deepEqual(full.verify(HASH_A, [aa, aa, cc]), full.verify(HASH_A, [aa, cc]));
+  assert.equal(full.verify(HASH_A, []).committedCountVerified, false);
+  for (const expectedCommittedCount of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const invalid = new WitnessQuorumVerifier([a, c], { ...config, expectedCommittedCount });
+    assert.equal(invalid.verify(HASH_A, [aa, cc]).committedCountVerified, false);
+  }
+  count = 9;
+  const [conflict] = await a.attest(HASH_A);
+  assert.ok(conflict);
+  const verdict = full.verify(HASH_A, [aa, conflict, cc]);
+  assert.equal(verdict.validAttestations, 1);
+  assert.equal(verdict.committedCountVerified, false);
+});

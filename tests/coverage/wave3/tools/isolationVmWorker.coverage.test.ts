@@ -13,6 +13,9 @@ import { IsolationVmWorker } from '../../../../src/kernel/adapters/isolation/iso
 import type { IsolationVmWorkerData } from '../../../../src/kernel/adapters/isolation/isolationVmWorker/isolationVmWorkerData.ts';
 import type { IsolationVmWorkerMessage } from '../../../../src/kernel/adapters/isolation/isolationVmWorker/isolationVmWorkerMessage.ts';
 
+// 结果分类用例要容纳并行覆盖率运行时的调度延迟。同步死循环单独使用 20ms 检查超时。
+const RESULT_TIMEOUT_MS = 1_000;
+
 /** 捕获 Worker 回传消息的假端口。 */
 class CapturePort {
   /** 已回传消息（按顺序）。 */
@@ -93,7 +96,7 @@ const runWorker = async (
 };
 
 test('IsolationVmWorker：成功路径回传结构化克隆值', async () => {
-  const message = await runWorker({ code: '(() => 6 * 7)()', filename: 'ok.js', timeoutMs: 100 });
+  const message = await runWorker({ code: '(() => 6 * 7)()', filename: 'ok.js', timeoutMs: RESULT_TIMEOUT_MS });
   assert.deepEqual(message, { kind: 'ok', value: 42 });
 });
 
@@ -101,14 +104,14 @@ test('IsolationVmWorker：动态 import 文本闸门 ⇒ payload-unsupported', a
   const message = await runWorker({
     code: "(() => import('node:fs'))()",
     filename: 'import.js',
-    timeoutMs: 100,
+    timeoutMs: RESULT_TIMEOUT_MS,
   });
   assert.equal(message.kind, 'denied');
   if (message.kind === 'denied') assert.equal(message.code, 'payload-unsupported');
 });
 
 test('IsolationVmWorker：返回函数（未自求值）⇒ payload-unsupported', async () => {
-  const message = await runWorker({ code: '() => 1', filename: 'lazy.js', timeoutMs: 100 });
+  const message = await runWorker({ code: '() => 1', filename: 'lazy.js', timeoutMs: RESULT_TIMEOUT_MS });
   assert.equal(message.kind, 'denied');
   if (message.kind === 'denied') assert.match(message.reason, /必须自求值/u);
 });
@@ -117,7 +120,7 @@ test('IsolationVmWorker：返回 thenable ⇒ payload-unsupported', async () => 
   const message = await runWorker({
     code: '(() => ({ then: () => 1 }))()',
     filename: 'thenable.js',
-    timeoutMs: 100,
+    timeoutMs: RESULT_TIMEOUT_MS,
   });
   assert.equal(message.kind, 'denied');
   if (message.kind === 'denied') assert.match(message.reason, /Promise\/thenable/u);
@@ -137,7 +140,7 @@ test('IsolationVmWorker：普通异常 ⇒ failure（宿主据此归 trap）', a
   const message = await runWorker({
     code: '(() => { throw new Error("boom"); })()',
     filename: 'trap.js',
-    timeoutMs: 100,
+    timeoutMs: RESULT_TIMEOUT_MS,
   });
   assert.equal(message.kind, 'failure');
 });
@@ -146,7 +149,7 @@ test('IsolationVmWorker：then getter 死循环 ⇒ payload-unsupported（探测
   const message = await runWorker({
     code: '(() => ({ get then() { for (;;) {} } }))()',
     filename: 'then-getter-spin.js',
-    timeoutMs: 1_000,
+    timeoutMs: RESULT_TIMEOUT_MS,
   });
   assert.equal(message.kind, 'denied');
   // 探测与主求值共用同一预算：先命中也必须是拒绝，不能放行。
@@ -157,14 +160,14 @@ test('IsolationVmWorker：丢弃的 rejected Promise ⇒ failure（进程级兜�
   const message = await runWorker({
     code: '(() => { Promise.reject(new Error("discarded")); return 1; })()',
     filename: 'reject.js',
-    timeoutMs: 1_000,
+    timeoutMs: RESULT_TIMEOUT_MS,
   });
   assert.equal(message.kind, 'failure');
 });
 
 test('IsolationVmWorker：回传不可克隆时改回可读 failure', async () => {
   const message = await runWorker(
-    { code: '(() => 1)()', filename: 'clone.js', timeoutMs: 100 },
+    { code: '(() => 1)()', filename: 'clone.js', timeoutMs: RESULT_TIMEOUT_MS },
     new ThrowingPort(),
   );
   assert.equal(message.kind, 'failure');

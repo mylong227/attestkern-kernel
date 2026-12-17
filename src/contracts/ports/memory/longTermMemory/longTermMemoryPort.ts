@@ -12,6 +12,8 @@ export interface LongTermMemoryPort {
   readonly name: string;
   /** 写入一条持久事实。 */
   remember(fact: MemoryFact): void;
+  /** 原子接纳新事实并停用同域旧值，返回实际保留状态。 */
+  commitFact?(fact: MemoryFact, supersede: readonly string[]): 'stored' | 'evicted' | 'volatile';
   /** 按自然语言召回 top-k 事实（BM25，跨全部会话）。 */
   recall(query: string, k: number, scopeId?: string): readonly MemoryFact[];
   /** 按事实有效时刻及内核认知时刻召回；历史查询不得退化成当前查询。 */

@@ -734,6 +734,18 @@ test('m11-embed-audit-evidence：exportAuditBundle options 可携带外部签名
     });
     const retained = JSON.parse(await readFile(offline.bundlePath as string, 'utf8')) as SignedAuditBundle;
     assert.deepEqual(retained.bundle.evidence, signed.bundle.evidence);
+    assert.equal(retained.bundle.exportedAt, signed.bundle.exportedAt);
+    assert.equal(AuditBundles.verify(retained, {
+      trustStore: trust,
+      evidencePolicy: { requireAnchor: true, trustedSigners: ['boundary-signer'] },
+      verifyEvidence: (_id, bytes, signature) => verifySync(null, bytes, keyPair.publicKey, signature),
+      verifyEvidenceAnchor: (anchor) => anchor.value === 'proof',
+    }).ok, true);
+    for (const payload of ['{', '{}', signed.bundle.evidence.payload.replace(result.sessionId, 'another-session')]) {
+      await assert.rejects(kernel.exportAuditBundle([result.sessionId], undefined, undefined, undefined, {
+        evidence: { ...signed.bundle.evidence, payload },
+      }), /预签证据与当前审计包不匹配/);
+    }
   } finally {
     await kernel.close();
   }

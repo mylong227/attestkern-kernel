@@ -5,6 +5,7 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { LongTermMemoryPort } from '../../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
+import { MemoryGovernance } from '../../memory/memoryGovernance.ts';
 import { MemoryValueSlot } from '../../memory/memoryValueSlot.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { Shape } from '../../../util/shapeGuard/shape.ts';
@@ -47,7 +48,9 @@ export class RememberTool {
   public constructor(
     private readonly memory: LongTermMemoryPort,
     private readonly scopeId?: string | undefined,
-  ) {}
+  ) {
+    this.scopeId = MemoryGovernance.scope(scopeId);
+  }
 
   /** 写入一条长期记忆事实。
    * @param call 工具调用（实参含 fact，可选 topic/importance）。
@@ -69,13 +72,15 @@ export class RememberTool {
         ? (call.arguments['importance'] as number)
         : 3;
     const importance = Math.min(5, Math.max(1, Math.round(rawImportance)));
-    const existing = this.memory.all(this.scopeId);
+    const now = Date.now();
+    const scoped = MemoryGovernance.scoped(this.memory.all(this.scopeId), this.scopeId);
+    const existing = scoped.filter((entry) => entry.tombstonedAt === undefined &&
+      (entry.expiresAt === undefined || Date.parse(entry.expiresAt) > now));
     const normalized = MemoryValueSlot.normalize(factText);
     // 完全重复（归一化后逐字相同）：不新增，如实回 duplicate——旧实现无论是否真的落盘都回
     // `stored:true`，调用方（模型）从此以为更正已生效。
     const duplicate = existing.find(
-      (entry) =>
-        entry.expiresAt === undefined && MemoryValueSlot.normalize(entry.text) === normalized,
+      (entry) => MemoryValueSlot.normalize(entry.text) === normalized,
     );
     if (duplicate !== undefined) {
       return {
@@ -86,7 +91,7 @@ export class RememberTool {
             stored: false,
             duplicateOf: duplicate.id,
             id: duplicate.id,
-            count: this.memory.count,
+            count: scoped.length,
             note: `同内容事实已存在，未重复写入`,
           },
           null,
@@ -94,15 +99,8 @@ export class RememberTool {
         ),
       };
     }
-    // 值冲突（同槽位、不同取值）：先让旧值失效，再写新值。引擎侧也会做同一件事；
-    // 更正写入走裸存储（共振场包装层已随隐喻栈删除，2026-11-04），两条装配都把更正落下去。
-    const nowIso = new Date().toISOString();
-    for (const entry of existing) {
-      if (entry.expiresAt !== undefined) continue;
-      if (MemoryValueSlot.conflicts(factText, entry.text)) {
-        this.memory.update(entry.id, { expiresAt: nowIso });
-      }
-    }
+    const nowIso = new Date(now).toISOString();
+    const supersede = existing.filter((entry) => MemoryValueSlot.conflicts(factText, entry.text)).map((entry) => entry.id);
     const fact = {
       id: randomUUID(),
       text: factText,
@@ -115,11 +113,13 @@ export class RememberTool {
       ...(this.scopeId !== undefined ? { scopeId: this.scopeId } : {}),
       ...(validAt === undefined ? {} : { validAt }),
     };
-    this.memory.remember(fact);
+    const result = MemoryGovernance.commit(this.memory, fact, supersede);
+    const stored = result === 'stored';
+    const count = MemoryGovernance.scoped(this.memory.all(this.scopeId), this.scopeId).length;
     return {
       callId: call.id,
       ok: true,
-      output: JSON.stringify({ stored: true, id: fact.id, count: this.memory.count }, null, 2),
+      output: JSON.stringify({ stored, ...(stored ? { id: fact.id } : { reason: result }), count }, null, 2),
     };
   }
 }

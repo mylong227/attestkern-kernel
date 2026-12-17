@@ -99,7 +99,7 @@ test('记忆提取在取消或游标损坏时不写入，压缩后从头重放�
   const cursorStore = new MemoryKv();
   const extractor = new MemoryExtractor(model, store, { cursorStore, scopeId: 'tenant' });
   const events = [eventFactory.user('s', '你好')];
-  const key = 'memoryConsolidationCursor:s';
+  const key = 'memoryConsolidationCursorV2:[null,"tenant","s"]';
   await cursorStore.set(key, '-1');
   assert.equal(await extractor.consolidate(events, 's', { signal: AbortSignal.abort() }), 0);
   await assert.rejects(extractor.consolidate(events, 's'), /游标损坏/);
@@ -161,4 +161,45 @@ test('MemoryExtractor：默认拒 agent 自身 assistant/system 输出；opt-in 
   assert.equal(await new MemoryExtractor(optInModel, optInStore, { includeAssistantOutput: true })
     .consolidate(events, 's-memory-c'), 1);
   assert.equal(optInStore.all()[0]?.trust, 'untrusted', 'opt-in 的 agent 输出不得作为可信记忆');
+});
+
+test('固化忽略跨域、已删除和已过期的重复项，未保留的写入不会消耗事件', async () => {
+  const store = new MemoryStore();
+  const fact: MemoryFact = {
+    id: 'f', text: '用户偏好：用中文回答', sessionId: 's', source: 'consolidated',
+    scopeId: 'a', createdAt: '2020-01-01T00:00:00Z', importance: 3,
+  };
+  store.remember({ ...fact, id: 'b', scopeId: 'b' });
+  store.remember({ ...fact, id: 'c', tombstonedAt: fact.createdAt });
+  store.remember({ ...fact, id: 'd', expiresAt: fact.createdAt });
+  let tries = 0;
+  const port = Object.assign(store, {
+    commitFact: (entry: MemoryFact) => {
+      if (++tries === 1) return 'volatile' as const;
+      store.remember(entry);
+      return 'stored' as const;
+    },
+  });
+  const extractor = new MemoryExtractor(new CapturingModel(), port, { scopeId: 'a' });
+  const events = [eventFactory.user('s', '你好')];
+  assert.equal(await extractor.consolidate(events, 's'), 0);
+  assert.equal(await extractor.consolidate(events, 's'), 1);
+  assert.equal(tries, 2);
+});
+
+test('临时写失败不推进游标，同一事件再次固化会补写且仅写一次', async () => {
+  const store = new MemoryStore();
+  const save = store.remember.bind(store);
+  let attempts = 0;
+  store.remember = (fact) => {
+    if (++attempts === 1) throw new Error('temporary write failure');
+    save(fact);
+  };
+  const extractor = new MemoryExtractor(new CapturingModel(), store, { scopeId: ' a ' });
+  const retry = () => extractor.consolidate([eventFactory.user('s', '你好')], 's');
+  assert.equal(await retry(), 0);
+  assert.equal(await retry(), 1);
+  assert.equal(await retry(), 0);
+  assert.equal(store.count, 1);
+  assert.equal(store.all()[0]?.scopeId, 'a');
 });

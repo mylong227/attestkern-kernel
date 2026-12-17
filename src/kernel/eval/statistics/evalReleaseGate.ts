@@ -36,14 +36,8 @@ export class EvalReleaseGate {
     baseline: Shape.arrayOf(Shape.isNumber),
     candidate: Shape.arrayOf(Shape.isNumber),
     stratum: Shape.optional(Shape.isString),
-    failureClass: Shape.optional(Shape.literal(
-      'tool_selection', 'invalid_arguments', 'execution_error', 'timeout', 'permission_denied',
-      'context_missing', 'memory_failure', 'planning_failure', 'verification_failure',
-      'budget_exceeded', 'protocol_error', 'unknown',
-    )),
-    recoveryLabel: Shape.optional(Shape.literal(
-      'safe-retry', 'manual-recovery', 'duplicate-effect-risk', 'no-retry',
-    )),
+    failureClass: Shape.optional(Shape.literal(...EvalReleaseGate.FAILURE_CLASSES)),
+    recoveryLabel: Shape.optional(Shape.literal(...EvalReleaseGate.RECOVERY_LABELS)),
   });
   private static readonly HASH_SHAPE = Shape.matching(/^[a-f0-9]{64}$/u);
   private static readonly OPTIONS_SHAPE = Shape.objectOf({
@@ -111,14 +105,13 @@ export class EvalReleaseGate {
     const baselinePassPowK = EvalReleaseGate.average(tasks, 'baseline', k, true);
     const candidatePassPowK = EvalReleaseGate.average(tasks, 'candidate', k, true);
     const strata = EvalReleaseGate.strataOf(tasks, alpha, minimumN, k);
-    const stratifiedRegression = strata.some((row) =>
-      row.significance.reasons.length === 0 && row.significance.sufficient &&
-      row.significance.significant && row.significance.delta < 0 && row.qValue < alpha);
-    const decision = stratifiedRegression
+    const significantStrata = strata.length > 1
+      ? strata.filter((row) => row.significance.significant && row.qValue < alpha) : [];
+    const decision = significantStrata.some(({ significance: sig }) => !sig.reasons.length && sig.delta < 0)
       ? { verdict: 'fail' as const, reasons: ['STRATUM_SIGNIFICANT_REGRESSION'] }
-      : EvalReleaseGate.decide(
-          significance, candidatePassAtK, baselinePassAtK, candidatePassPowK, baselinePassPowK, tolerance,
-        );
+      : significantStrata.some(({ significance: sig }) => sig.reasons.length > 0)
+        ? { verdict: 'inconclusive' as const, reasons: ['SIGN_MEAN_DIRECTION_CONFLICT'] }
+        : EvalReleaseGate.decide(significance, candidatePassAtK, baselinePassAtK, candidatePassPowK, baselinePassPowK, tolerance);
     return {
       ...decision,
       candidatePassPowK,

@@ -66,6 +66,7 @@ export class AttestKernelSupport {
       readonly chain: { readonly length: () => number; readonly tailHash: () => string };
     } | undefined,
     tools: readonly ToolDefinition[],
+    issuedAt?: string,
   ): Promise<SignedExecutionCertificate> {
     if (signer === undefined) {
       throw new AttestError(ErrorCode.INTERNAL_ERROR, 
@@ -83,6 +84,7 @@ export class AttestKernelSupport {
     const certificate = ExecutionCertificates.build({
       events,
       sessionId,
+      issuedAt,
       ...(receiptBinding === undefined ? {} : { receipt: receiptBinding }),
       tools,
     });

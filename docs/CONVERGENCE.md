@@ -1,8 +1,6 @@
 # 收敛基线
 
-> **一句话**：这份文件回答一个问题——**系统有没有在变胖，凭什么说没有**。
-> 机检：`npm run drift:check`；预算：`defaults/convergence-budget.json`（单一来源）。
-> 历史里程碑/调研稿在 `history/`；需要追溯时用 `git log`，不作为门禁。
+> `npm run drift:check` 按 `defaults/convergence-budget.json` 核对预算。
 
 ---
 
@@ -65,19 +63,18 @@
 
 ## 4. 收敛边界
 
-体量目标已退役：无零消费字段、无未分类不可达文件；体量只受 `drift:check`
-只降不升预算约束。
+配置必须有消费者，索引不可达文件必须登记。预算例外须在提交说明写明旧值为何不可达。
 
-硬约束：`verify.gates` ≤8（已 6）、`verify.checks` ≤18、`core.turnWiringFields` ≤22、
-`tests.sourceText` = 0、`envSites` = 1、`bareReads` = 0、`bareThrows` = 0；其余指标以
-`drift:check` 实测为上限。顶层公开符号 60 不变；18 条子路径保留。
+`83e29c96` 接入外部策略、记忆隔离、评测契约与证据绑定，增加源码 1061 行、10 个文件、
+4 个导出类、3 个配置字段及文档 1632 字节的预算。独立运行协议矩阵增加脚本预算 329 行、
+1 个阶段和 1 项检查。此后仍按预算逐项限制。
 
 ---
 
 ## 5. 验收命令
 
 ```bash
-npm run verify           # 6 段 / 18 项叶子检查（递归口径含 build/coverage/stress）
+npm run verify           # 7 段 / 19 项检查，含协议实跑
 npm run drift:check      # 19 项结构预算（只降不升）
 npm run bench:behavior   # 40 fixture 摘要 + 参考解自检（CI 跑）
 ```

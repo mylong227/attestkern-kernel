@@ -65,7 +65,7 @@ describe('固化取消与持久游标', () => {
     expect(await consolidator.runOnce('written', events)).toBe(1);
     expect(targets).toEqual([join(root, 'custom/facts.jsonl'), join(root, 'custom/consolidation-cursors.json')]);
     expect(readFileSync(targets[0]!, 'utf8')).toContain('用户偏好使用中文进行代码评审');
-    expect(await new JsonFileKv(targets[1]!).get('memoryConsolidationCursor:written')).toBe('1');
+    expect(await new JsonFileKv(targets[1]!).get(`memoryConsolidationCursorV2:${JSON.stringify([targets[0], null, 'written'])}`)).toBe('1');
     expect(await consolidator.runOnce('written', events)).toBe(0); expect(calls).toBe(1);
   });
   it('真实记忆栈装配为持久长期记忆注入磁盘游标', async () => {
@@ -76,7 +76,14 @@ describe('固化取消与持久游标', () => {
     await MemoryStackAssembler.assembleMemoryStack(config, model).memoryExtractor!.consolidate(events, 'assembled-session');
     await MemoryStackAssembler.assembleMemoryStack(config, model).memoryExtractor!.consolidate(events, 'assembled-session');
     expect(requests).toBe(1);
-    expect(await new JsonFileKv(join(root, 'consolidation-cursors.json')).get('memoryConsolidationCursor:assembled-session')).toBe('1');
+    const key = `memoryConsolidationCursorV2:${JSON.stringify([config.longTermMemoryPath, null, 'assembled-session'])}`;
+    expect(await new JsonFileKv(join(root, 'consolidation-cursors.json')).get(key)).toBe('1');
+    for (const change of [{ longTermMemoryScope: 'a' }, { longTermMemoryScope: 'b' }, { longTermMemoryPath: 'other.jsonl' }]) {
+      const stack = MemoryStackAssembler.assembleMemoryStack({ ...config, ...change }, model);
+      await stack.memoryExtractor!.consolidate(events, 'assembled-session');
+      await stack.memoryExtractor!.consolidate(events, 'assembled-session');
+    }
+    expect(requests).toBe(4);
   });
   it('新抽取器和新 KV 实例从磁盘游标续跑，批次未消费段不会丢失', async () => {
     const root = rootOf(); const path = join(root, 'cursor.json');

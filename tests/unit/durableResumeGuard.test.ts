@@ -120,3 +120,13 @@ test('recovery unit 与 effect 集合必须双向覆盖：缺项/越界均拒绝
   assert.equal(extra.canResume, false);
   assert.ok(extra.problems.includes('RECOVERY_UNIT_EFFECT_UNKNOWN'));
 });
+
+test('持久化副作用的状态缺失或不是已知枚举时拒绝恢复', () => {
+  const request = req();
+  assert.equal(DurableResumeGuard.evaluate({ ...request, unit: { ...request.unit, effectIds: ['e-1', 'e-1'] } }).canResume, false);
+  for (const state of [undefined, 'pending', null, 0]) {
+    const verdict = DurableResumeGuard.evaluate(req({ effects: [{ effectId: 'e-1', state: state as never }] }));
+    assert.equal(verdict.canResume, false);
+    assert.ok(verdict.problems.includes('INVALID_INPUT'));
+  }
+});

@@ -47,6 +47,11 @@ test('P1-D 要求集版本/哈希不符 → 基线不可沿用', () => {
 });
 
 test('P1-D 缺失检查项与重复基线项均 fail-closed', () => {
+  const incomplete = ConformanceBaselineGuard.compare(
+    { ...baseline, requiredChecks: { scenario: ['ok', 'x-1', 'x-2'] } },
+    observation({ 'x-1': false, 'x-2': false }),
+  );
+  assert.ok(incomplete.problems.some((p) => p.code === 'missing-check' && p.check === 'ok'));
   const missing = ConformanceBaselineGuard.compare(baseline, observation({ 'x-1': false }));
   assert.ok(missing.problems.some((p) => p.code === 'missing-check' && p.check === 'x-2'));
   const dup = ConformanceBaselineGuard.compare(

@@ -91,20 +91,16 @@ export class RetrievalContextSupply implements RetrievalContextPort {
       const candidates = guardedLists.length > 1
         ? RetrievalFusion.merge(guardedLists)
         : guardedLists[0] ?? [];
-      // M67 精排（可选）：守卫后语义精排再进预算裁剪；降档时跳过（M63 阶梯联动——
-      // 降档语义是收敛预算，精排是一次模型调用，与降档方向相反）。
-      const ranked =
-        this.options.reranker === undefined || degraded
-          ? candidates
-          : await this.options.reranker.rerank({ query, hits: candidates });
-      const finalOrder = this.options.reranker === undefined || degraded
-        ? candidates
-        : RetrievalFusion.merge([candidates, ranked], [1, 2], RetrievalFusion.DEFAULT_K);
-      const clipped = RetrievalContextSupply.clipByBudget(
-        finalOrder,
-        policy.maxTokens,
-        this.options.estimatorOf,
-      );
+      // 精排端口只提供次序，正文及元数据以守卫通过的候选为准。
+      const reranker = degraded ? undefined : this.options.reranker;
+      const eligible = new Map(candidates.map((hit) => [hit.doc.id, hit]));
+      const ranked = reranker === undefined ? candidates :
+        (await reranker.rerank({ query, hits: structuredClone(candidates) }))
+          .map((hit) => eligible.get(hit.doc.id))
+          .filter((hit): hit is RetrievalHit => hit !== undefined);
+      const finalOrder = reranker === undefined ? candidates :
+        RetrievalFusion.merge([candidates, [...new Set(ranked)]], [1, 2], RetrievalFusion.DEFAULT_K);
+      const clipped = RetrievalContextSupply.clipByBudget(finalOrder, policy.maxTokens, limit, this.options.estimatorOf);
       snippets = clipped.kept.map((hit) => ({
         sourceDocId: hit.doc.id,
         score: hit.score,
@@ -229,16 +225,11 @@ export class RetrievalContextSupply implements RetrievalContextPort {
     };
   }
 
-  /**
-   * token 预算裁剪：得分序遍历，放不进剩余预算的整条跳过（不截半文）。
-   * @param hits 通过守卫的命中（得分序）。
-   * @param maxTokens 注入 token 上界。
-   * @param estimatorOf token 估算访问器。
-   * @returns 预算内命中与跳过计数。
-   */
+  /** 融合后按全局条数和 token 双重预算整条选取。 */
   private static clipByBudget(
     hits: readonly RetrievalHit[],
     maxTokens: number,
+    limit: number,
     estimatorOf: (text: string) => number,
   ): {
     readonly kept: readonly RetrievalHit[];
@@ -249,7 +240,7 @@ export class RetrievalContextSupply implements RetrievalContextPort {
     let used = 0;
     for (const hit of hits) {
       const cost = estimatorOf(hit.doc.text);
-      if (used + cost > maxTokens) {
+      if (kept.length >= limit || used + cost > maxTokens) {
         skipped += 1;
         continue;
       }

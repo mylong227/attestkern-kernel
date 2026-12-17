@@ -86,6 +86,10 @@ export class PairedSignificanceTest {
     const pValue = n === 0 ? 1 : PairedSignificanceTest.twoSided(wins, n);
     const totalPairs = candidate.length;
     const sufficient = totalPairs >= minimumN;
+    // 符号检验只检验胜负次数，不能把它的显著性归给方向相反的均值差。
+    if (sufficient && pValue < alpha && Math.sign(wins - losses) !== Math.sign(delta)) {
+      reasons.push('SIGN_MEAN_DIRECTION_CONFLICT');
+    }
     return {
       n,
       totalPairs,

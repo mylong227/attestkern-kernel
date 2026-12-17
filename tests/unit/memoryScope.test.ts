@@ -138,3 +138,94 @@ test('召回工具拒绝损坏或不支持的查询时间，并过滤已删除�
   assert.equal(result.ok, true);
   assert.doesNotMatch(result.output ?? '', /removed/);
 });
+
+test('旧实例修改、淘汰及删除都保留其它作用域的数据和独立索引', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'memory-stale-'));
+  const open = (scopeId?: string) => new FileLongTermMemory(join(dir, 'memory.jsonl'), undefined, 90, () => NOW, 0.5, true, {
+    ...(scopeId === undefined ? {} : { scopeId }), maxFacts: 1,
+  });
+  try {
+    const a = open(' a ');
+    const b = open('b');
+    a.remember(factOf('same', 'alice uses pnpm', ' a '));
+    b.remember(factOf('same', 'bob uses npm'));
+    assert.equal(a.update('same', { importance: 2 }), true);
+    const both = open();
+    assert.equal(both.get('same', 'b')?.importance, 3);
+    assert.deepEqual(both.recall('bob', 5, ' a '), []);
+    assert.equal(both.recall('bob', 5, 'b').length, 1);
+    assert.deepEqual(both.recallAt('bob', 5, { asOfMs: NOW }, 'a'), []);
+    assert.equal(both.recallAt('bob', 5, { asOfMs: NOW }, 'b').length, 1);
+    assert.equal(a.updateMany([{ id: 'same', patch: { text: 'wrong' } }], 'b'), 0);
+    a.remember(factOf('new', 'carol uses yarn'));
+    assert.deepEqual(a.temporalRecall('bob', NOW), []);
+    assert.equal(b.delete('same'), true);
+    assert.deepEqual(open().all().map((entry) => entry.id), ['new']);
+    assert.throws(() => open('  '), /作用域/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('更正整笔提交，写失败和未来更正保留当前值，淘汰不能报成功，墓碑允许重写', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'memory-commit-'));
+  let fail = false;
+  const codec = {
+    encode: (line: string) => {
+      if (fail) throw new Error('disk offline');
+      return line;
+    },
+    decode: (line: string) => line,
+  };
+  const open = (maxFacts = 2) => new FileLongTermMemory(join(dir, 'memory.jsonl'), codec, 90, Date.now, 0.5, true, { scopeId: 'a', maxFacts });
+  try {
+    const store = open();
+    const ctx = { sessionId: 's', workspaceRoot: dir };
+    const write = async (memory: FileLongTermMemory, fact: string, extras = {}) => {
+      const call = { id: 'w', name: 'remember', arguments: { fact, ...extras } };
+      const result = await new RememberTool(memory, ' a ').handle(call, ctx);
+      return JSON.parse(result.output!) as { stored: boolean; id: string; reason?: string };
+    };
+    const old = 'service port 7001';
+    const fresh = 'service port 7002';
+    const initial = await write(store, old, { importance: 5 });
+    fail = true;
+    await assert.rejects(write(store, fresh), /disk offline/);
+    fail = false;
+    assert.equal(store.count, 1);
+    assert.equal(open().get(initial.id)?.expiresAt, undefined);
+    const lost = await write(open(1), fresh, { importance: 1 });
+    assert.equal(lost.stored, false);
+    assert.equal(lost.reason, 'evicted');
+    assert.equal(open().get(initial.id)?.expiresAt, undefined);
+    const validAt = new Date(Date.now() + 86400000).toISOString();
+    assert.equal((await write(open(1), fresh, { validAt, importance: 5 })).stored, false);
+    assert.equal(open().get(initial.id)?.expiresAt, undefined);
+    assert.equal((await write(store, fresh, { validAt })).stored, true);
+    assert.equal(open().get(initial.id)?.expiresAt, validAt);
+    assert.deepEqual(store.recall('port', 5).map((fact) => fact.text), [old]);
+    assert.ok(store.tombstone(initial.id));
+    assert.equal((await write(store, old, { importance: 5 })).stored, true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('旧端口返回的越域记录不进工具结果，历史查询按指定时点过滤', async () => {
+  const current = { ...factOf('local', 'local', 'a'), expiresAt: '2020-01-02T00:00:00Z', tombstonedAt: '2020-02-01T00:00:00Z', createdAt: '2019-12-31T00:00:00Z' };
+  const other = factOf('other', 'foreign', 'b');
+  const port = {
+    name: 'legacy', remember: () => {}, recall: () => [other], recallAt: () => [current, other], all: () => [other],
+    count: 1, get: () => other, update: () => false, delete: () => false,
+  };
+  const tool = new RecallTool(port, ' a ');
+  const ctx = { sessionId: 's', workspaceRoot: process.cwd() };
+  const recall = async (asOf?: string) => (await tool.handle({ name: 'recall', id: 'q', arguments: { query: 'local', asOf } }, ctx)).output!;
+  assert.doesNotMatch(await recall(), /foreign/);
+  assert.match(await recall('2020-01-01T00:00:00Z'), /local/);
+  assert.doesNotMatch(await recall('2020-01-01T00:00:00Z'), /foreign/);
+  assert.doesNotMatch(await recall('2020-03-01T00:00:00Z'), /local/);
+  const call = { id: 'w', name: 'remember', arguments: { fact: 'service port 7002' } };
+  const legacy = { ...port, all: () => [factOf('old', 'service port 7001', 'a')] };
+  await assert.rejects(new RememberTool(legacy, 'a').handle(call, ctx), /按作用域更正/);
+});

@@ -45,7 +45,9 @@ export class WitnessQuorumVerifier {
     options: WitnessQuorumOptions = {},
   ) {
     const source: Readonly<Record<string, unknown>> = Shape.isObject(options) ? options : {};
-    this.optionsValid = Shape.isObject(options) && WitnessQuorumVerifier.OPTIONS_SHAPE(options);
+    const count = source['expectedCommittedCount'];
+    this.optionsValid = WitnessQuorumVerifier.OPTIONS_SHAPE(options) &&
+      (count === undefined || (Shape.isNonNegativeInt(count) && Number.isSafeInteger(count)));
     this.quorum = source['quorum'] === undefined
       ? 2
       : typeof source['quorum'] === 'number' ? source['quorum'] : Number.NaN;
@@ -56,10 +58,7 @@ export class WitnessQuorumVerifier {
     this.profile = source['profile'] === 'balanced' ? 'balanced' : 'strict';
     this.mirrorWitnessId = typeof source['mirrorWitnessId'] === 'string' &&
       source['mirrorWitnessId'].trim() !== '' ? source['mirrorWitnessId'].trim() : undefined;
-    this.expectedCommittedCount = typeof source['expectedCommittedCount'] === 'number' &&
-      Number.isSafeInteger(source['expectedCommittedCount']) && source['expectedCommittedCount'] >= 0
-      ? source['expectedCommittedCount']
-      : undefined;
+    this.expectedCommittedCount = typeof count === 'number' ? count : undefined;
   }
 
   /** 复核摘要的见证档位；任何证明不通过都不升级。 */
@@ -76,8 +75,8 @@ export class WitnessQuorumVerifier {
     const duplicateIds = identified.length !== totalWitnesses;
     const thresholdSafe = this.optionsValid && invalidWitnesses === 0 && !duplicateIds &&
       WitnessThreshold.tolerates(totalWitnesses, this.quorum, this.faulty);
-    const validIds = new Set<string>();
-    const validCounts: number[] = [];
+    const verifiedCounts = new Map<string, number | undefined>();
+    const conflicting = new Set<string>();
     const reasons: string[] = [];
     if (!summaryValid) reasons.push('INVALID_SUMMARY_HASH');
     if (!this.optionsValid) reasons.push('INVALID_OPTIONS');
@@ -118,18 +117,20 @@ export class WitnessQuorumVerifier {
         reasons.push(`证明无效：${attestation.witnessId}`);
         continue;
       }
-      validIds.add(attestation.witnessId);
-      if (attestation.committedCount !== undefined) validCounts.push(attestation.committedCount);
+      const { witnessId, committedCount } = attestation;
+      if (verifiedCounts.has(witnessId) && verifiedCounts.get(witnessId) !== committedCount) {
+        conflicting.add(witnessId);
+      }
+      verifiedCounts.set(witnessId, committedCount);
     }
-    const valid = validIds.size;
+    for (const id of conflicting) verifiedCounts.delete(id);
+    if (conflicting.size > 0) reasons.push('COMMITTED_COUNT_MISMATCH');
+    const valid = verifiedCounts.size;
     const mirrorRequired = this.mirrorWitnessId !== undefined;
-    const mirrorSatisfied = !mirrorRequired || validIds.has(this.mirrorWitnessId!);
+    const mirrorSatisfied = !mirrorRequired || verifiedCounts.has(this.mirrorWitnessId!);
     if (!mirrorSatisfied) reasons.push('MIRROR_WITNESS_MISSING');
     const committed = WitnessQuorumVerifier.checkCommittedCounts(
-      valid,
-      validCounts,
-      this.expectedCommittedCount,
-      reasons,
+      verifiedCounts, this.expectedCommittedCount, reasons,
     );
     const quorumReady = thresholdSafe && mirrorSatisfied && committed.verified &&
       this.quorum >= 1 && valid >= this.quorum;
@@ -153,7 +154,7 @@ export class WitnessQuorumVerifier {
       profile: sealed.profile,
       mirrorRequired,
       mirrorSatisfied,
-      committedCountVerified: committed.verified,
+      committedCountVerified: committed.verified && committed.minimum !== undefined,
       ...(committed.minimum !== undefined ? { committedCount: committed.minimum } : {}),
       reasons,
     };
@@ -161,35 +162,18 @@ export class WitnessQuorumVerifier {
 
   /** committed count 对账：要求每份有效证明都有计数，且不低于可信检查点。 */
   private static checkCommittedCounts(
-    validAttestations: number,
-    counts: readonly number[],
+    witnesses: ReadonlyMap<string, number | undefined>,
     expected: number | undefined,
     reasons: string[],
   ): { readonly verified: boolean; readonly minimum?: number } {
-    if (validAttestations === 0) return { verified: true };
-    const minimum = counts.length === 0 ? undefined : Math.min(...counts);
-    if (expected !== undefined) {
-      let verified = true;
-      if (counts.length !== validAttestations) {
-        reasons.push('COMMITTED_COUNT_MISSING');
-        verified = false;
-      }
-      if (counts.some((count) => count < expected)) {
-        reasons.push('COMMITTED_COUNT_TRUNCATED');
-        verified = false;
-      }
-      return { verified, ...(minimum !== undefined ? { minimum } : {}) };
-    }
-    if (counts.length === 0) return { verified: true };
-    if (counts.length !== validAttestations) {
-      reasons.push('COMMITTED_COUNT_MISSING');
-      return { verified: false, ...(minimum !== undefined ? { minimum } : {}) };
-    }
-    if (counts.some((count) => count !== counts[0])) {
-      reasons.push('COMMITTED_COUNT_MISMATCH');
-      return { verified: false, ...(minimum !== undefined ? { minimum } : {}) };
-    }
-    return { verified: true, ...(minimum !== undefined ? { minimum } : {}) };
+    const counts = [...witnesses.values()].filter((n): n is number => n !== undefined);
+    const minimum = counts.reduce((a, b) => Math.min(a, b), Infinity);
+    const missing = counts.length !== witnesses.size || counts.length === 0;
+    if (missing && (expected !== undefined || counts.length > 0)) reasons.push('COMMITTED_COUNT_MISSING');
+    if (expected !== undefined && minimum < expected) reasons.push('COMMITTED_COUNT_TRUNCATED');
+    if (expected === undefined && counts.some((value) => value !== minimum)) reasons.push('COMMITTED_COUNT_MISMATCH');
+    const verified = !reasons.some((reason) => reason.startsWith('COMMITTED_COUNT_') || reason === 'INVALID_OPTIONS');
+    return counts.length > 0 ? { verified, minimum } : { verified };
   }
 
   /** 见证者 id：HmacWitness 等实现类暴露 witnessId 字段。 */

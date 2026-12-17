@@ -1,5 +1,7 @@
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, openSync, readFileSync, readSync, statSync, writeSync } from 'node:fs';
+import { FileLock } from '../../util/concurrency/fileLock.ts';
 import { dirname } from 'node:path';
+import { Shape } from '../../util/shapeGuard/shape.ts';
 import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import type { MemoryFactPatch } from '../../../contracts/ports/memory/longTermMemory/memoryFactPatch.ts';
@@ -49,6 +51,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
 
   /** 事实数组（插入序；数组下标即 BM25 文档 id）。 */
   private facts: MemoryFact[] = [];
+  private revision: string | undefined;
+  private indexedScope: string | undefined;
   /** BM25 倒排索引（懒构建；脏时在下次召回前重建）。 */
   private bm25: Bm25Index | undefined;
   /** 脏标记：事实集变化（load/update/delete）后置真，触发索引重建。 */
@@ -98,20 +102,44 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     this.governance =
       options.governance ??
       (KernelEnv.raw(ENV.memoryGovernance) === '0' ? false : true);
-    const scope = options.scopeId?.trim();
-    this.scopeId = scope === undefined || scope === '' ? undefined : scope;
-    this.load();
+    this.scopeId = MemoryGovernance.scope(options.scopeId);
+    if (this.persistenceEnabled && existsSync(this.path)) this.transact(() => undefined);
   }
 
-  /** 从 JSONL 重载既有事实（进程重启后跨会话记忆恢复）。
-   * @returns 无返回值。
-   */
-  private load(): void {
-    if (!this.persistenceEnabled) return;
-    if (!existsSync(this.path)) {
-      return;
+  /** 所有读改写共用文件锁。取得锁后再比版本，避免旧实例重写时丢掉别的会话的提交。 */
+  private transact<T>(apply: (guard?: () => void) => T): T {
+    if (!this.persistenceEnabled) return apply();
+    const parent = statSync(dirname(this.path), { throwIfNoEntry: false });
+    if (parent && !parent.isDirectory()) {
+      log.warn('memory.longterm.persist_failed', { path: this.path, error: '父路径不是目录' });
+      return apply();
     }
-    const raw = readFileSync(this.path, 'utf8');
+    const stamp = (): string => {
+      const stat = statSync(this.path, { bigint: true, throwIfNoEntry: false });
+      return stat ? `${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}` : '';
+    };
+    let result!: T;
+    const acquired = new FileLock(this.path).withLock((guard) => {
+      const current = stamp();
+      if (current !== this.revision) this.load(guard, current !== '');
+      const before = this.facts.slice();
+      try {
+        result = apply(guard);
+        this.revision = stamp();
+      } catch (error) {
+        this.facts = before;
+        this.dirty = true;
+        this.graph?.rebuild(MemoryGovernance.scoped(before, this.scopeId), this.clock());
+        throw error;
+      }
+    });
+    if (!acquired) throw new AttestError(ErrorCode.INTERNAL_ERROR, '记忆文件写锁超时');
+    return result;
+  }
+
+  private load(guard: () => void, present: boolean): void {
+    const raw = present ? readFileSync(this.path, 'utf8') : '';
+    this.facts = [];
     let total = 0;
     let failures = 0;
     let sampleError: string | undefined;
@@ -162,10 +190,10 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     this.dirty = true;
     if (migrated) {
       if (failures > 0) throw new AttestError(ErrorCode.STORAGE_CORRUPT, '旧记忆存在损坏记录，拒绝覆盖原文件');
-      this.persistAll(true);
+      this.persistAll(guard);
     }
     // 图不单独落盘：进程重启后从 JSONL 读回的事实**重放**而来，保证派生索引与事实同源。
-    this.graph?.rebuild(this.visibleFacts(this.scopeId), this.clock());
+    this.graph?.rebuild(MemoryGovernance.scoped(this.facts, this.scopeId), this.clock());
   }
 
   /** 写入一条持久事实（内存追加 + 落盘）。
@@ -173,67 +201,58 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @returns 无返回值。
    */
   public remember(fact: MemoryFact): void {
-    if (this.scopeId !== undefined && fact.scopeId !== undefined && fact.scopeId !== this.scopeId) {
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `MEMORY_SCOPE_MISMATCH: ${fact.scopeId} ≠ ${this.scopeId}`);
-    }
-    const scopeId = this.scopeId ?? fact.scopeId;
-    const target: MemoryFact = scopeId !== undefined && fact.scopeId === undefined
-      ? { ...fact, scopeId }
-      : fact;
+    this.commitFact(fact, [], true);
+  }
+
+  /** 容量、准入和替换一起提交。未来生效的更正不能让此前的值提前失效。 */
+  public commitFact(fact: MemoryFact, supersede: readonly string[], allowVolatile = false): 'stored' | 'evicted' | 'volatile' {
+    const scopeId = this.resolveScope(fact.scopeId);
+    if (scopeId === null) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MEMORY_SCOPE_MISMATCH');
+    const target = scopeId === undefined ? fact : { ...fact, scopeId };
     const governed = this.governance ? this.governed(target) : target;
-    if (this.governance) {
-      const admission = MemoryGovernance.admit(governed, [...this.visibleFacts(scopeId)]);
-      if (!admission.ok) {
-        throw new AttestError(ErrorCode.INTERNAL_ERROR, 
-          `MEMORY_REJECTED: ${String(admission.reason ?? 'unknown')}`,
-        );
+    return this.transact((guard) => {
+      const volatile = this.persistenceEnabled && !guard;
+      if (volatile && !allowVolatile) return 'volatile';
+      if (this.governance) {
+        const admission = MemoryGovernance.admit(governed, MemoryGovernance.scoped(this.facts, scopeId));
+        if (!admission.ok) throw new AttestError(ErrorCode.INTERNAL_ERROR, `MEMORY_REJECTED: ${String(admission.reason ?? 'unknown')}`);
       }
-    }
-    this.facts.push(governed);
-    this.dirty = true;
-    this.graph?.ingest(governed, this.clock());
-    // 容量淘汰会**整文件重写**（文件里已是权威事实集：本条可能被留下，也可能刚被淘汰）。
-    // 2026-11-08 审计 P0：旧实现重写后又无条件 append，于是被淘汰的事实重启后复活、
-    // 未淘汰的本条在文件里出现两遍（同 id 双份）。重写已落盘 ⇒ 本条不得再 append。
-    if (this.enforceCapacity() || !this.persistenceEnabled) {
-      return;
-    }
-    try {
-      mkdirSync(dirname(this.path), { recursive: true });
-      FileLongTermMemory.ensureTrailingNewline(this.path);
-      appendFileSync(this.path, this.codec.encode(JSON.stringify(governed)) + '\n', 'utf8');
-    } catch (error) {
-      // 内存态保留（进程内仍可用），但**必须留痕**：旧实现静默吞掉，于是 remember() 照常返回、
-      // 调用方以为事实已持久化，重启后却查无此条（2026-09-26 审计 S26）。
-      this.reportPersistFailure('append', error);
-    }
+      const before = this.facts;
+      this.facts = [...before, governed];
+      this.dirty = true;
+      const evicted = this.enforceCapacity(scopeId);
+      const expiresAt = MemoryGovernance.replacementTime(governed);
+      if (evicted && (!this.facts.includes(governed) ||
+          (Date.parse(expiresAt) > this.clock() && before.some((old) =>
+            old.scopeId === scopeId && supersede.includes(old.id) && !this.facts.includes(old))))) {
+        this.facts = before;
+        return 'evicted';
+      }
+      if (supersede.length > 0) {
+        this.facts = this.facts.map((old) =>
+          old.scopeId === scopeId && supersede.includes(old.id) && old.expiresAt === undefined
+            ? { ...old, expiresAt } : old);
+      }
+      if (evicted || supersede.length > 0) {
+        this.persistAll(guard);
+      } else {
+        if (guard) {
+          const line = this.codec.encode(JSON.stringify(governed));
+          guard();
+          FileLongTermMemory.ensureTrailingNewline(this.path);
+          appendFileSync(this.path, line + '\n', { mode: 0o600 });
+        }
+        this.graph?.ingest(governed, this.clock());
+      }
+      return volatile ? 'volatile' : 'stored';
+    });
   }
 
-  /**
-   * 保证文件以换行结尾（追加前的修复步骤）。
-   *
-   * 为什么需要（2026-11-11 审计 P2）：上一次写入被崩溃/断电/ENOSPC 截断时，文件末尾会留一条
-   * 没有换行的半截 JSON；`load()` 把该行当损坏跳过，但**不会修复文件**，于是下一次 `remember`
-   * 的追加直接粘在这半截后面 ⇒ 新事实与垃圾拼成一行，重启后同样解码失败并被丢弃，
-   * 而 `remember()` 正常返回（写入系统调用没报错）——「记忆无声蒸发」。
-   *
-   * 只补换行、**不截断**：半截行可能其实是完整 JSON（外部工具写的文件可能本就没有尾换行），
-   * 截断会误删一条有效事实；补换行最坏只是把垃圾行隔离成单独一行（`load()` 已留痕）。
-   *
-   * @param path 事实文件路径（不存在或为空时不做事，由 append 自行创建）。
-   * @returns 无返回值。
-   */
-  /** {@inheritdoc MemoryFact} 可靠性前提的最小形状：recall 派生索引（tokenize）只依赖这三者。 */
-  private static isFactShape(value: unknown): value is MemoryFact {
-    if (typeof value !== 'object' || value === null) return false;
-    const fact = value as { readonly id?: unknown; readonly text?: unknown; readonly importance?: unknown };
-    return (
-      typeof fact.id === 'string' &&
-      typeof fact.text === 'string' &&
-      typeof fact.importance === 'number'
-    );
-  }
+  private static readonly isFactShape = Shape.objectOf({
+    id: Shape.isString, text: Shape.isString, importance: Shape.isNumber,
+  }) as (value: unknown) => value is MemoryFact;
 
+  /** 崩溃留下的半截行必须隔离，不能截掉末尾恰好没有换行的完整记录。 */
   private static ensureTrailingNewline(path: string): void {
     if (!existsSync(path)) return;
     const size = statSync(path).size;
@@ -251,17 +270,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     }
   }
 
-  /**
-   * 为事实补来源证据（自动治理模式；已有 provenance 不覆盖），并把信任档统一到**一个字段**。
-   *
-   * 2026-12-12 CR5 P2（R5-p23-7）：治理层把来源写进 `provenance.sourceTrust`，而执行层
-   * （`sessionInjector.trustedOnly`、primer 的未验证标签、`TimeDecay` 的 untrusted 罚分）
-   * 只读 `fact.trust`。两处各自为政时，`remember` 工具写入的事实（`source:'tool'`、
-   * `provenance.sourceTrust='tool'`）在回灌侧被当可信。现在信任档**只从 provenance 派生**
-   * （旧事实回落 `trust`/`source`），再回写到 `trust`：tool 来源事实不得标可信。
-   * @param fact 待写入事实。
-   * @returns 带 provenance 且两档一致的事实。
-   */
+  /** 执行档和来源档对齐后再补齐缺失的来源证据。 */
   private governed(fact: MemoryFact): MemoryFact {
     const unified = MemoryFactTrust.unify(fact);
     if (unified.provenance !== undefined) return unified;
@@ -275,36 +284,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     };
   }
 
-  /**
-
-  /**
-   * 单一真源的来源档：已有 provenance 时它的 `sourceTrust`；否则按旧口径从 `trust`/`source` 归一。
-   * @param fact 事实。
-   * @returns 来源档。
-   */
-
-  /**
-   * 执行档与来源档对齐：tool 来源（含 `remember` 工具写入）与显式 untrusted 一律 untrusted，
-   * 其余保持原标注（缺省 = 可信档）。
-   * @param sourceTrust 来源档。
-   * @param existing 事实原有 trust 标注。
-   * @returns 执行档。
-   */
-
-  /**
-   * 按自然语言召回 top-k 事实（BM25 + 时间图 + 时间衰减）。
-   *
-   * 候选合并：先取全部 BM25 命中；若启用时间图，再取图命中，按 `factId` 合并
-   * （`max(BM25 分, 图分)`，确定性）。没有图命中的事实分数与旧实现**逐位相同**，
-   * 因此既有排序不被扰动；随后统一走 `TimeDecay`（`expiresAt` 过滤 + 衰减 + untrusted 降权）。
-   *
-   * 边界：图命中只来自**有效**边（`validTo`/`expiresAt` 到点的边不参与图召回），但图
-   * **不会**反过来删掉 BM25 命中——`validTo` 只影响图候选，事实自身的失效仍以 `expiresAt` 为准。
-   *
-   * @param query 自然语言查询
-   * @param k 取回条数
-   * @returns 重排后的事实序列（衰减得分降序）
-   */
+  /** 在作用域内构建索引并合并 BM25 与图命中，防止同名 ID 借用外域得分。 */
   public recall(query: string, k: number, scopeId?: string): readonly MemoryFact[] {
     const trimmed = query.trim();
     if (trimmed === '' || k <= 0 || this.facts.length === 0) {
@@ -312,20 +292,24 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     }
     const effectiveScope = this.resolveScope(scopeId);
     if (effectiveScope === null) return [];
-    if (this.dirty || this.bm25 === undefined) {
-      this.rebuild();
+    const facts = MemoryGovernance.scoped(this.facts, effectiveScope);
+    if (this.dirty || !this.bm25 || this.indexedScope !== effectiveScope) {
+      this.bm25 = new Bm25Index();
+      this.bm25.addDocuments(facts.map((fact) => Bm25Index.tokenize(fact.text)));
+      this.indexedScope = effectiveScope;
+      this.dirty = false;
     }
     const nowMs = this.clock();
     const scores = new Map<string, number>();
-    const hits = (this.bm25 as Bm25Index).search(Bm25Index.tokenize(trimmed), this.facts.length);
+    const hits = this.bm25.search(Bm25Index.tokenize(trimmed), facts.length);
     for (const hit of hits) {
-      const fact = this.facts[hit.id];
+      const fact = facts[hit.id];
       if (fact !== undefined) {
         scores.set(fact.id, hit.score);
       }
     }
     if (this.graph !== undefined) {
-      for (const hit of this.graph.recall(trimmed, nowMs)) {
+      for (const hit of this.graphFor(this.graph, effectiveScope).recall(trimmed, nowMs)) {
         const bm25Score = scores.get(hit.factId);
         if (bm25Score === undefined || hit.score > bm25Score) {
           scores.set(hit.factId, hit.score);
@@ -334,8 +318,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     }
     // 按事实插入序构造候选：与 BM25 旧路径同分同序（BM25 旧命中序对同分也是插入序），排序稳定。
     const items: ScoredFact[] = [];
-    for (const fact of this.facts) {
-      if (effectiveScope !== undefined && fact.scopeId !== effectiveScope) continue;
+    for (const fact of facts) {
       if (fact.tombstonedAt !== undefined) continue;
       if (!FileLongTermMemory.isVisibleAt(fact, nowMs)) continue;
       const score = scores.get(fact.id);
@@ -356,7 +339,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
         const at = new Date(nowMs).toISOString();
         this.updateMany(
           reinforcements.map((entry) => {
-            const fact = this.facts.find((f) => f.id === entry.id);
+            const fact = facts.find((f) => f.id === entry.id);
             const stability = SpacingEffect.reinforcedStability(
               // 竞态边界：强化候选来自同一 facts 快照，正常路径必有 fact；
               // 并发删除使 id 落空时按 0 稳定度兜底（仅影响该条稳定度，不影响召回）。
@@ -374,6 +357,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
               },
             };
           }),
+          effectiveScope,
         );
       }
       return this.boundByTokens(ranked);
@@ -383,16 +367,9 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     );
   }
 
-  /**
-   * 按条数上限淘汰（2026-10-29，A10）：先淘汰重要度低、再淘汰更旧的；保留项维持原插入序。
-   * 淘汰后原子重写文件，避免 JSONL 无限增长。
-   *
-   * 返回值是「是否发生过淘汰并整文件重写」——调用方据此决定还要不要 append
-   * （重写已把权威事实集落盘；再 append 会复活被淘汰的事实或重复写入本条）。
-   * @returns 发生过淘汰（文件已重写）时为 true。
-   */
-  private enforceCapacity(): boolean {
-    const scoped = this.visibleFacts(this.scopeId);
+  /** 在本次写入的作用域内选出淘汰对象，由调用者统一落盘。 */
+  private enforceCapacity(scopeId: string | undefined): boolean {
+    const scoped = MemoryGovernance.scoped(this.facts, scopeId);
     if (this.maxFacts <= 0 || scoped.length <= this.maxFacts) return false;
     const overflow = scoped.length - this.maxFacts;
     const victims = [...scoped]
@@ -405,9 +382,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
       .slice(0, overflow);
     const remove = new Set(victims);
     this.facts = this.facts.filter((fact) => !remove.has(fact));
-    this.graph?.rebuild(this.facts, this.clock());
     log.warn('memory.capacity.evicted', { removed: remove.size, maxFacts: this.maxFacts });
-    this.persistAll();
     return true;
   }
 
@@ -434,12 +409,12 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    */
   public all(scopeId?: string): readonly MemoryFact[] {
     const effectiveScope = this.resolveScope(scopeId);
-    return effectiveScope === null ? [] : [...this.visibleFacts(effectiveScope)];
+    return effectiveScope === null ? [] : [...MemoryGovernance.scoped(this.facts, effectiveScope)];
   }
 
   /** 事实总数。 */
   public get count(): number {
-    return this.scopeId === undefined ? this.facts.length : this.visibleFacts(this.scopeId).length;
+    return MemoryGovernance.scoped(this.facts, this.scopeId).length;
   }
 
   /** 按 ID 取单条事实。
@@ -460,110 +435,52 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @returns 是否编辑成功（id 不存在为 false）。
    */
   public update(id: string, patch: MemoryFactPatch): boolean {
-    const idx = this.facts.findIndex(
-      (fact) => fact.id === id && (this.scopeId === undefined || fact.scopeId === this.scopeId),
-    );
-    if (idx === -1) {
-      return false;
-    }
-    const current = ArrayAt.at(this.facts, idx);
-    const next: MemoryFact = {
-      ...current,
-      ...(patch.text !== undefined ? { text: patch.text } : {}),
-      ...(patch.topic !== undefined ? { topic: patch.topic } : {}),
-      ...(patch.importance !== undefined
-        ? { importance: Math.min(5, Math.max(1, Math.round(patch.importance))) }
-        : {}),
-      // 显式 `expiresAt: undefined` 表示清除失效时间 ⇒ 必须用 `in` 而不是 `!== undefined`。
-      ...('expiresAt' in patch ? { expiresAt: patch.expiresAt } : {}),
-      // 间隔重复记账字段（SpacingEffect 强化写回 / 管理 UI 手改）。
-      ...(patch.lastRecallAt !== undefined ? { lastRecallAt: patch.lastRecallAt } : {}),
-      ...(patch.recallCount !== undefined ? { recallCount: patch.recallCount } : {}),
-      ...(patch.stabilityDays !== undefined ? { stabilityDays: patch.stabilityDays } : {}),
-      ...('tombstonedAt' in patch ? { tombstonedAt: patch.tombstonedAt } : {}),
-      ...('tombstoneReason' in patch ? { tombstoneReason: patch.tombstoneReason } : {}),
-      ...(patch.text !== undefined && current.provenance !== undefined
-        ? {
-            provenance: {
-              ...current.provenance,
-              contentHash: MemoryGovernance.contentHash(patch.text),
-            },
-          }
-        : {}),
-    };
-    this.facts[idx] = next;
-    if (patch.text !== undefined || 'expiresAt' in patch) {
-      // 文本/失效时间影响图：按事实自身时间重放该卡（幂等；不复活它曾取代的旧边，见类注释边界）。
-      this.graph?.ingest(next, this.clock());
-    }
-    this.persistAll();
-    return true;
+    return this.updateMany([{ id, patch }]) === 1;
   }
 
-  /** 批量编辑（内存 + **一次**整文件原子重写）。
-   *
-   * 为什么需要它（2026-09-26 审计 S13）：退火器一步会更新上千条事实的重要性，若走 `update`
-   * 就是上千次「整文件重写 + 重加密 + writeFileSync + renameSync」—— O(n²) 的同步 IO 把事件
-   * 循环整段钉住。批量入口把落盘次数收敛为 1。
-   * @param patches 待应用的补丁列表（未命中的 id 跳过）。
-   * @returns 实际被修改的条数。
-   */
+  /** 批量编辑仅进行一次原子重写。 */
   public updateMany(
     patches: readonly { readonly id: string; readonly patch: MemoryFactPatch }[],
+    scopeId?: string,
   ): number {
-    let changed = 0;
-    const regraph: MemoryFact[] = [];
-    for (const entry of patches) {
-      const idx = this.facts.findIndex(
-        (fact) => fact.id === entry.id && (this.scopeId === undefined || fact.scopeId === this.scopeId),
-      );
-      if (idx === -1) {
-        continue;
+    const scope = this.resolveScope(scopeId);
+    if (scope === null) return 0;
+    return this.transact((guard) => {
+      let changed = 0;
+      for (const { id, patch } of patches) {
+        const idx = this.facts.findIndex((fact) => fact.id === id && (scope === undefined || fact.scopeId === scope));
+        if (idx === -1) continue;
+        const current = ArrayAt.at(this.facts, idx);
+        const next: MemoryFact = {
+          ...current,
+          ...(patch.text !== undefined ? { text: patch.text } : {}),
+          ...(patch.topic !== undefined ? { topic: patch.topic } : {}),
+          ...(patch.importance !== undefined
+            ? { importance: Math.min(5, Math.max(1, Math.round(patch.importance))) }
+            : {}),
+          // 显式 `expiresAt: undefined` 表示清除失效时间 ⇒ 必须用 `in` 而不是 `!== undefined`。
+          ...('expiresAt' in patch ? { expiresAt: patch.expiresAt } : {}),
+          // 间隔重复记账字段（SpacingEffect 强化写回 / 管理 UI 手改）。
+          ...(patch.lastRecallAt !== undefined ? { lastRecallAt: patch.lastRecallAt } : {}),
+          ...(patch.recallCount !== undefined ? { recallCount: patch.recallCount } : {}),
+          ...(patch.stabilityDays !== undefined ? { stabilityDays: patch.stabilityDays } : {}),
+          ...('tombstonedAt' in patch ? { tombstonedAt: patch.tombstonedAt } : {}),
+          ...('tombstoneReason' in patch ? { tombstoneReason: patch.tombstoneReason } : {}),
+          ...(patch.text !== undefined && current.provenance !== undefined
+            ? {
+                provenance: {
+                  ...current.provenance,
+                  contentHash: MemoryGovernance.contentHash(patch.text),
+                },
+              }
+            : {}),
+        };
+        this.facts[idx] = next;
+        changed += 1;
       }
-      const current = ArrayAt.at(this.facts, idx);
-      const next: MemoryFact = {
-        ...current,
-        ...(entry.patch.text !== undefined ? { text: entry.patch.text } : {}),
-        ...(entry.patch.topic !== undefined ? { topic: entry.patch.topic } : {}),
-        ...(entry.patch.importance !== undefined
-          ? { importance: Math.min(5, Math.max(1, Math.round(entry.patch.importance))) }
-          : {}),
-        ...('expiresAt' in entry.patch ? { expiresAt: entry.patch.expiresAt } : {}),
-        // 间隔重复记账字段（SpacingEffect 强化写回）。
-        ...(entry.patch.lastRecallAt !== undefined
-          ? { lastRecallAt: entry.patch.lastRecallAt }
-          : {}),
-        ...(entry.patch.recallCount !== undefined ? { recallCount: entry.patch.recallCount } : {}),
-        ...(entry.patch.stabilityDays !== undefined
-          ? { stabilityDays: entry.patch.stabilityDays }
-          : {}),
-        ...('tombstonedAt' in entry.patch ? { tombstonedAt: entry.patch.tombstonedAt } : {}),
-        ...('tombstoneReason' in entry.patch
-          ? { tombstoneReason: entry.patch.tombstoneReason }
-          : {}),
-        ...(entry.patch.text !== undefined && current.provenance !== undefined
-          ? {
-              provenance: {
-                ...current.provenance,
-                contentHash: MemoryGovernance.contentHash(entry.patch.text),
-              },
-            }
-          : {}),
-      };
-      this.facts[idx] = next;
-      if (entry.patch.text !== undefined || 'expiresAt' in entry.patch) {
-        regraph.push(next);
-      }
-      changed += 1;
-    }
-    if (changed > 0) {
-      // 只有文本/失效时间影响图；纯重要性/主题补丁（退火器热路径）不重算图。
-      for (const fact of regraph) {
-        this.graph?.ingest(fact, this.clock());
-      }
-      this.persistAll();
-    }
-    return changed;
+      if (changed > 0) this.persistAll(guard);
+      return changed;
+    });
   }
 
   /** 删除一条事实（内存 + 整文件原子重写）。
@@ -571,16 +488,17 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @returns 是否删除成功（id 不存在为 false）。
    */
   public delete(id: string): boolean {
-    const idx = this.facts.findIndex(
-      (fact) => fact.id === id && (this.scopeId === undefined || fact.scopeId === this.scopeId),
-    );
-    if (idx === -1) {
-      return false;
-    }
-    this.facts.splice(idx, 1);
-    this.graph?.remove(id);
-    this.persistAll();
-    return true;
+    return this.transact((guard) => {
+      const idx = this.facts.findIndex(
+        (fact) => fact.id === id && (this.scopeId === undefined || fact.scopeId === this.scopeId),
+      );
+      if (idx === -1) {
+        return false;
+      }
+      this.facts.splice(idx, 1);
+      this.persistAll(guard);
+      return true;
+    });
   }
 
   /**
@@ -635,7 +553,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     if (this.graph === undefined) throw new AttestError(ErrorCode.NOT_SUPPORTED, '时点召回需要时间图');
     const effectiveScope = this.resolveScope(scopeId);
     if (effectiveScope === null) return [];
-    const ids = this.graph.recallAt(query, point.asOfMs, point.knowledgeMs).map((hit) => hit.factId);
+    const ids = this.graphFor(this.graph, effectiveScope).recallAt(query, point.asOfMs, point.knowledgeMs).map((hit) => hit.factId);
     return ids.flatMap((id) => {
       const fact = this.facts.find(
         (entry) => entry.id === id && (effectiveScope === undefined || entry.scopeId === effectiveScope),
@@ -645,13 +563,16 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     }).slice(0, Math.max(0, k));
   }
 
-  /** 作用域可见事实；未配置且未请求作用域时保留全量旧行为。 */
-  private visibleFacts(scopeId: string | undefined): readonly MemoryFact[] {
-    return scopeId === undefined ? this.facts : this.facts.filter((fact) => fact.scopeId === scopeId);
+  private graphFor(graph: TemporalFactGraph, scope: string | undefined): TemporalFactGraph {
+    if (scope === this.scopeId) return graph;
+    const scoped = new TemporalFactGraph();
+    scoped.rebuild(MemoryGovernance.scoped(this.facts, scope), this.clock());
+    return scoped;
   }
 
   /** 解析请求作用域：适配器钉住 scope 时，跨域请求返回 null（fail-closed）。 */
   private resolveScope(requested: string | undefined): string | undefined | null {
+    requested = MemoryGovernance.scope(requested);
     if (this.scopeId === undefined) return requested;
     if (requested !== undefined && requested !== this.scopeId) return null;
     return this.scopeId;
@@ -670,53 +591,14 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     return this.graph;
   }
 
-  /** 用全量事实原子重写文件（2026-11-08 审计 P1：收敛到共享 `AtomicFileWriter.writeSync`）。
-   *
-   * 旧实现用固定 `<path>.tmp` 名：两个进程同时重写会互相截断同一个临时文件，
-   * 且没有 Windows EPERM 重试与 fsync。共享实现使用唯一临时名 + 有界重试，失败仍留痕。
-   * @returns 无返回值。
-   */
-  private persistAll(throwOnFailure = false): void {
-    if (!this.persistenceEnabled) return;
+  /** 重写后从同一批可见事实重建时间图，避免淘汰或删除后复活旧边。 */
+  private persistAll(guard: (() => void) | undefined): void {
     this.dirty = true;
-    try {
-      const lines =
-        this.facts.map((fact) => this.codec.encode(JSON.stringify(fact))).join('\n') + '\n';
-      AtomicFileWriter.writeSync(this.path, lines, { mode: 0o600, durable: throwOnFailure });
-    } catch (error) {
-      // 同上：内存态照常反映最新，但落盘失败必须可观测（否则「改了但没存」无人知晓）。
-      this.reportPersistFailure('rewrite', error);
-      // 集成边界：磁盘写失败在正常测试环境不可稳定构造（需 ENOSPC/权限/只读挂载）；
-      // `throwOnFailure` 为上抛开关，语义是「调用方要求 durable 时把失败交还」。
-      /* v8 ignore next 2 */
-      if (throwOnFailure) throw error;
+    if (guard) {
+      const lines = this.facts.map((fact) => this.codec.encode(JSON.stringify(fact))).join('\n') + '\n';
+      guard();
+      AtomicFileWriter.writeSync(this.path, lines, { mode: 0o600, durable: true });
     }
-  }
-
-  /**
-   * 上报一次持久化失败（结构化 warn，带路径与失败模式）。
-   *
-   * 刻意**不抛出**：长期记忆是 best-effort 增强，落盘失败不该中断主流程（改记忆的回合仍应完成）。
-   * 但静默吞掉会让「调用方以为已持久化」成为事实——留痕是这个取舍成立的前提。
-   * @param stage 失败阶段（`append` 单条追加 / `rewrite` 全量重写）。
-   * @param error 原始错误。
-   * @returns 无返回值。
-   */
-  private reportPersistFailure(stage: 'append' | 'rewrite', error: unknown): void {
-    log.warn('memory.longterm.persist_failed', {
-      stage,
-      path: this.path,
-      error: ErrorMessage.of(error),
-    });
-  }
-
-  /** 用全量事实重建 BM25 索引。
-   * @returns 无返回值。
-   */
-  private rebuild(): void {
-    const next = new Bm25Index();
-    next.addDocuments(this.facts.map((fact) => Bm25Index.tokenize(fact.text)));
-    this.bm25 = next;
-    this.dirty = false;
+    this.graph?.rebuild(MemoryGovernance.scoped(this.facts, this.scopeId), this.clock());
   }
 }

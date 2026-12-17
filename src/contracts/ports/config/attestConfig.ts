@@ -281,15 +281,15 @@ export interface AttestConfig {
   readonly delegationRevocations?: DelegationRevocationPort | undefined;
   /** 共享委托预算（父子复用同一计数器；缺省按 token 新建）。 */
   readonly delegationUsage?: DelegationUsage | undefined;
-  /** 长期记忆（#S28，默认开）：跨会话持久 fact 存储，落盘于 <workspace>/.attestkern/longterm/memory.jsonl；注入自定义实现则覆盖默认文件存储。 */
+  /** 长期记忆默认在进程内，注入自定义端口可替代默认实现。 */
   readonly longTermMemory?: LongTermMemoryPort | undefined;
-  /** 长期记忆落盘路径（默认 <workspace>/.attestkern/longterm/memory.jsonl）；相对路径按工作区解析，禁止越界（含符号链接）。 */
+  /** 显式指定长期记忆落盘路径才启用持久化，路径相对工作区解析，禁止越界。 */
   readonly longTermMemoryPath?: string | undefined;
   /** 记忆治理（默认开；显式 false 关闭）：自动 provenance + 写入准入（重复/注入拒绝）。 */
   readonly longTermMemoryGovernance?: boolean | undefined;
   /** 长期记忆强制作用域（用户/租户 id）；配置后所有读写与召回只可见本域事实。 */
   readonly longTermMemoryScope?: string | undefined;
-  /** 回合末自动蒸馏沉淀（#S28，默认开）：每回合末用模型把对话蒸馏为持久事实；关掉则仅支持模型显式 remember。 */
+  /** 回合末自动固化，显式开启且有模型时生效。 */
   readonly memoryConsolidate?: boolean | undefined;
   /** 每回合蒸馏最多沉淀事实数（#S28，默认 8）。 */
   readonly memoryConsolidateMaxFacts?: number | undefined;

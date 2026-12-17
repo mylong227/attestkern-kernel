@@ -191,9 +191,9 @@ console.log(result.finalText);
 （缺省 `deny`，可配 `ask`，无 `permit` 回退选项），异常不静默当未匹配；③ `evaluate-only` 影子模式
 只记录 `divergence` 分歧、不改变生效决定，供策略上线前对照。四元组形状非法（属性缺失专项）直接
 `deny`，不触碰任何 PDP。内核不内置策略语言，外部引擎由 `AuthZenDecisionPort` 注入。
-运行期经 `AttestConfig.authZenPolicy` 注入 `decisionPort` 与必填 `expectedPolicyHash`；`ToolGate`
-在监督内核之后调用组合器，`deny`/`ask`/异常一律拒绝，`permit` 仍继续走内置审批、沙箱、计划态与
-RBAC/意图门禁，外部策略不可放宽任何本地 floor。
+`AttestConfig.authZenPolicy` 须同时提供 `decisionPort` 和 `expectedPolicyHash`。外部策略应检查
+`resource.attributes.targets` 中的全部目标。命令和代码留在本地，URL 只传源站。
+执行模式下 `deny`、`ask` 或异常均拒绝执行，`permit` 仍需通过全部本地检查。
 
 ### 检索增强与投毒防御（P1-F，`/eval`）
 
@@ -211,10 +211,8 @@ assistant/system 输出，显式 opt-in 的工具/助手来源事实统一标 `u
 
 ### 官方 MCP conformance 实机矩阵与 expected-failures 基线（P1-D，`/eval`）
 
-`ConformanceBaselineGuard.compare(baseline, observation)` 借用 MCP conformance 的
-expected-failures 基线范式：预期失败的检查若**通过**也判红（`expected-failure-passed`，
-强制显式更新基线，防基线腐化），基线外的检查失败判红（`unexpected-failure`，新回归），
-要求集版本/哈希不符判红（协议定义变了），基线声明但观察缺失判红（`missing-check`，fail-closed）。
+`ConformanceBaselineGuard.compare(baseline, observation)` 核对要求集和全部必需计分项。
+实跑还按场景核对检查 ID 及出现次数，避免遗漏成功项。
 `npm run conformance:run` 启动当前内核的真实 MCP Streamable HTTP 端点（也可用 `--url=` 指向外部
 端点），调用精确钉住的 `@modelcontextprotocol/conformance@0.2.0-alpha.12`，按
 `--requirements 2026-07-28` 跑官方冻结 server 要求集；runner 只合并该清单内场景的 `checks.json`，
@@ -223,9 +221,8 @@ expected-failures 基线范式：预期失败的检查若**通过**也判红（`
 基线外失败、预期失败意外通过、缺失 check、要求集哈希变化均判红。`verify` 在 `build` 后运行该实机矩阵。
 
 `ConformanceProjection.project(...)` 把官方 `checks.json`（`SUCCESS`→通过、`FAILURE`/`WARNING`→失败、
-`INFO`/`SKIPPED` 不参与判分）投影成观察；同一 check id 重复出现时按 AND 合并（任一失败即失败），
-与官方 0.2 场景的逐字段聚合口径一致。`npm run conformance:gate -- <checks.json> <baseline.json>` 保留
-为离线产物复核入口，`--selfcheck` 仅自检投影/守卫判据，不冒充 conformance 结果。当前基线登记的已知失败
+`INFO`/`SKIPPED` 不计分）投影成观察。未知状态报错，同一 ID 任一次失败即失败。
+`npm run conformance:gate -- <checks.json> <baseline.json>` 复核离线产物。当前基线登记的已知失败
 来自通用内核默认不注入 conformance 专用诊断工具、prompts/resources 可选后端与 completion 端点；
 任一已知失败转通过都会触发 stale-baseline 失败，必须显式更新基线并审阅。续签基线用
 `node scripts/conformanceRun.ts --update-baseline`，输出目录默认临时清理，传 `--output-dir` 可留存原始产物。
@@ -262,11 +259,10 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
   两键并存取值相同即无冲突、值不同取**新值**并标 `conflict=true`——**COALESCE 不求和、不拼接**。
   本仓不发这两个键（历史/外部 trace 才可能带），故只提供消费侧归并，不新增 emit 键（标准键集仍逐字钉死）。
 
-证据闭环边界补强：`AuditEvidenceComposer.compose(bundle)` 从排除 `evidence` 的审计包核心计算 JCS/SHA-256
-绑定，`AuditBundles.verify` 在验签后再核对 Statement 与当前审计包逐字一致；`exportAuditBundle` 支持
-`evidenceSigner` 自动生产 DSSE 信封与 `transparencyAnchor` 批量外锚，`verifyBundle --require-evidence`
-可把「审计包无证据」判为 `EVIDENCE_MISSING`。签名与锚失败均不伪造通过；离线复核需要调用方带外注入
-验签回调或 `evidenceTrustStore`。
+`AuditEvidenceComposer.compose(bundle)` 用 JCS/SHA-256 绑定除 `evidence` 外的包内容。
+`exportAuditBundle` 支持 `evidenceSigner` 和 `transparencyAnchor`，再次导出预签证据时复用原时间并核对主体。
+`verifyBundle --require-evidence` 拒绝无证据审计包和披露包。仅签名、未锚定的审计包使用
+`node scripts/verifyBundle.ts bundle.json trust.json --signature-only`，信任文件须含包和证据签名者的公钥。
 
 ## 4. 配置
 
@@ -282,7 +278,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 `auditRecords: true`、`effectJournal: true`、`ctaMode: 'shadow'`（可显式关）。
 
 <!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->
-**用户可写 `AttestConfig` 顶层字段（110 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）。可写进 `attestkern.json` 或 `AttestKernel.create({ config })`；`ResolvedConfig` 的派生字段不在此列：**
+**用户可写 `AttestConfig` 顶层字段（110 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）。宿主通过 `AttestKernel.create({ config })` 注入。文件 `attestkern.json` 仅支持 `FileConfig` 白名单，不接受运行时端口：**
 
 | 字段 | 必选 | 类型 |
 | --- | --- | --- |
@@ -602,8 +598,7 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调在�
   `(signerId, bytes, signature)`，每个外部锚都必须带合法时间并经调用方信任根回调验证。
   `sealWithSigner` 通过异步 `EvidenceSignerPort` 把签名留在 agent 信任边界之外；`EvidenceAnchoring.attach`
   对摘要批量去重提交 `TransparencyAnchorPort`，坏/未知回执显式报告且失败不阻断主流程。
-  `AuditBundles.verify` 遇到包内 `evidence` 时缺任一信任回调即 fail-closed；
-  `exportAuditBundle(..., { evidence })` 可把外部签名信封装入审计包，`verifyBundle` 用
+  `AuditBundles.verify` 默认要求验证证据签名及锚。`verifyBundle` 用
   `--evidence-verifier=<module.mjs>` 注入受信本地验签/锚验证适配器，并可直接校验独立
   `evidence.json`。校验时 `payload` 与 Statement 必须规范化，摘要为 64 位小写 SHA-256 hex。
 - `EvalReleaseGate`（`/eval`）接收每任务重复试验，同时输出并核对 `pass@k` / `pass^k`；均值显著提升

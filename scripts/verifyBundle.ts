@@ -31,7 +31,6 @@ import type {
   EvidencePolicy,
   SignedAuditBundle,
   SignedDisclosurePack,
-  TrustStore,
 } from '../dist/receipts.js';
 
 /** 输入文件/解压结果的字节上限（2026-11-10 安全审计：不可信第三方包 + 压缩炸弹）。 */
@@ -41,13 +40,14 @@ const MAX_INFLATED_BYTES = 64 * 1024 * 1024;
 const argv = process.argv.slice(2);
 const passphraseArg = argv.find((arg) => arg.startsWith('--passphrase='));
 const evidenceVerifierArg = argv.find((arg) => arg.startsWith('--evidence-verifier='));
-const requireEvidence = argv.includes('--require-evidence');
+const signatureOnly = argv.includes('--signature-only');
+const requireEvidence = signatureOnly || argv.includes('--require-evidence');
 const positional = argv.filter((arg) => !arg.startsWith('--'));
 const [bundlePath, trustPath] = positional;
 if (bundlePath === undefined) {
   console.error(
     '用法：node scripts/verifyBundle.ts <bundle.json|evidence.json|disclosure.json|*.gz|manifest.json> [trust.json] ' +
-      '[--passphrase=口令] [--evidence-verifier=<module.mjs>]',
+      '[--passphrase=口令] [--evidence-verifier=<module.mjs>] [--require-evidence] [--signature-only]',
   );
   process.exit(2);
 }
@@ -179,16 +179,16 @@ if (rawTrustStore !== undefined && (!isJsonObject(rawTrustStore) ||
   console.error(`信任根文件形状非法：${trustPath}（须为 { "<kid>": "<SPKI PEM>" }）`);
   process.exit(2);
 }
-const trustStore = rawTrustStore as TrustStore | undefined;
-const evidenceTrustStore = trustStore === undefined
-  ? undefined
-  : Object.fromEntries(Object.entries(trustStore).filter((entry): entry is [string, string] =>
-      typeof entry[1] === 'string'));
+const trustStore = rawTrustStore as Readonly<Record<string, string>> | undefined;
 const evidenceVerifier = await loadEvidenceVerifier(evidenceVerifierArg);
+if (signatureOnly && (!trustStore || evidenceVerifier)) {
+  console.error('--signature-only 只适用于附带信任文件且未指定外部验证器的审计包');
+  process.exit(2);
+}
 const options = {
-  ...(trustStore === undefined ? {} : { trustStore }),
-  ...(evidenceTrustStore === undefined ? {} : { evidenceTrustStore }),
+  ...(trustStore === undefined ? {} : { trustStore, evidenceTrustStore: trustStore }),
   ...(requireEvidence ? { requireEvidence: true } : {}),
+  ...(signatureOnly ? { evidencePolicy: { requireAnchor: false, trustedSigners: [] } } : {}),
   ...(evidenceVerifier === undefined ? {} : {
     ...(evidenceVerifier.policy === undefined ? {} : { evidencePolicy: evidenceVerifier.policy }),
     verifyEvidence: evidenceVerifier.verifySignature,
@@ -225,7 +225,10 @@ const inner = isJsonObject(parsed) ? (parsed['pack'] ?? parsed) : parsed;
 const isDisclosurePack = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && 'kind' in value && value.kind === 'disclosure-pack';
 const isDisclosure = isDisclosurePack(inner);
-// 入参形状由 dist verify 自身 fail-closed 校验（问题码机读）；这里只做类型面桥接。
+if (isDisclosure && requireEvidence) {
+  console.error('[EVIDENCE_MISSING] 披露包不支持强制证据复核，请提供含证据的审计包');
+  process.exit(1);
+}
 const verdict = isDisclosure
   ? DisclosurePacks.verify(parsed as DisclosurePack | SignedDisclosurePack, options)
   : AuditBundles.verify(parsed as AuditBundle | SignedAuditBundle, options);

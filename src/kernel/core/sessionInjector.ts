@@ -71,7 +71,7 @@ export class SessionInjector {
   public constructor(deps: SessionInjectorDeps) {
     this.skills = deps.skills;
     this.longTermMemory = deps.longTermMemory;
-    this.memoryScopeId = deps.memoryScopeId;
+    this.memoryScopeId = deps.memoryScopeId?.trim();
     this.trustedOnly = deps.trustedOnly === true;
     this.skillPreapproval = deps.skillPreapproval;
     const budget = deps.skillBudgetChars ?? this.flags.skillBudgetChars;
@@ -227,6 +227,9 @@ export class SessionInjector {
     // 相同的 `<= now` 口径。
     const nowMs = Date.now();
     const injectable = (fact: MemoryFact): boolean =>
+      (this.memoryScopeId === undefined || fact.scopeId === this.memoryScopeId) &&
+      (fact.validAt === undefined || Date.parse(fact.validAt) <= nowMs) &&
+      (fact.recordedAt === undefined || Date.parse(fact.recordedAt) <= nowMs) &&
       fact.sessionId !== sessionId &&
       (!this.trustedOnly || fact.trust !== 'untrusted') &&
       !SessionInjector.isExpired(fact, nowMs);

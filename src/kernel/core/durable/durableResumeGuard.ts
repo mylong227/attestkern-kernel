@@ -1,6 +1,7 @@
 import type { DurableResumeProblemCode } from '../../../contracts/ports/runtime/durable/durableResumeProblemCode.ts';
 import type { DurableResumeReport } from '../../../contracts/ports/runtime/durable/durableResumeReport.ts';
 import type { DurableResumeRequest } from '../../../contracts/ports/runtime/durable/durableResumeRequest.ts';
+import { Shape } from '../../util/shapeGuard/shape.ts';
 
 /**
  * Durable 恢复守卫（B+ 方案 P2「durable 语义显式化」，不绑定 Temporal/DBOS）。
@@ -42,10 +43,11 @@ export class DurableResumeGuard {
       problems.push('INVALID_INPUT');
     }
     const seen = new Set<string>();
-    for (const effect of effects) {
-      const e = effect as { readonly effectId?: unknown; readonly state?: unknown };
-      if (e === null || typeof e !== 'object' ||
-          typeof e.effectId !== 'string' || e.effectId.trim() === '' || seen.has(e.effectId)) {
+    const validEffect = Shape.objectOf({
+      effectId: Shape.matching(/\S/u), state: Shape.literal('none', 'completed', 'retry_safe', 'unknown'),
+    });
+    for (const e of effects) {
+      if (!validEffect(e) || seen.has(e.effectId)) {
         problems.push('INVALID_INPUT');
         continue;
       }

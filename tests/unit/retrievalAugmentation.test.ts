@@ -116,3 +116,14 @@ test('P1-F 逐层消融：四层指标齐全，闸门层丢弃恶意候选、注
   assert.ok((gated?.injectedChars ?? 0) < (report.rows[2]?.injectedChars ?? 0), '闸门后注入字符应减少');
   assert.ok((report.rows[1]?.injectedChars ?? 0) > (raw?.injectedChars ?? 0), '情境前缀增加注入字符');
 });
+
+test('长会话名和全角冒号不能截断情境分隔符或正文', () => {
+  for (const sessionId of ['a：b', 'x'.repeat(250)]) {
+    const row = doc('id', '正文：保留', { sessionId });
+    for (const maxChars of [3, 10.5, 100, 200]) {
+      const output = ContextualPrefixBuilder.withContext(row, { maxChars });
+      assert.equal(ContextualPrefixBuilder.strip(output), row.text);
+      assert.ok(output.length <= maxChars + row.text.length);
+    }
+  }
+});

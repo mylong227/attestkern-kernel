@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { MemoryFact, MemoryProvenance } from '../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
+import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 import { PromptInjectionGuard } from '../../security/promptInjectionGuard.ts';
 import type { MemoryAdmission } from "./memoryGovernance/memoryAdmission.ts";
 export type { MemoryAdmission } from "./memoryGovernance/memoryAdmission.ts";
@@ -17,6 +19,31 @@ export class MemoryGovernance {
   /* v8 ignore next 2 */
   // 纯静态类：私有构造器，实例化路径刻意不可达。
   private constructor() {}
+
+  public static scope(value: string | undefined): string | undefined {
+    if (value === undefined) return undefined;
+    if (!value.trim()) throw new AttestError(ErrorCode.INVALID_ARGUMENT, '记忆作用域不能为空');
+    return value.trim();
+  }
+
+  /** 旧端口可能忽略新增的 scope 参数，读取结果必须再次限定。 */
+  public static scoped(facts: readonly MemoryFact[], scope?: string): readonly MemoryFact[] {
+    return scope === undefined ? facts : facts.filter((fact) => fact.scopeId === scope);
+  }
+
+  public static replacementTime(fact: MemoryFact): string {
+    return fact.validAt && Date.parse(fact.validAt) > Date.parse(fact.createdAt) ? fact.validAt : fact.createdAt;
+  }
+
+  public static commit(store: LongTermMemoryPort, fact: MemoryFact, supersede: readonly string[]): 'stored' | 'evicted' | 'volatile' {
+    if (store.commitFact) return store.commitFact(fact, supersede);
+    if (fact.scopeId !== undefined && supersede.length) {
+      throw new AttestError(ErrorCode.NOT_SUPPORTED, '长期记忆端口不支持按作用域更正');
+    }
+    store.remember(fact);
+    for (const id of supersede) store.update(id, { expiresAt: MemoryGovernance.replacementTime(fact) });
+    return 'stored';
+  }
 
   /**
    * 事实文本内容哈希（trim 后 SHA-256）。
@@ -60,6 +87,7 @@ export class MemoryGovernance {
       existing.some(
         (candidate) =>
           candidate.tombstonedAt === undefined &&
+          (candidate.expiresAt === undefined || Date.parse(candidate.expiresAt) > Date.parse(fact.createdAt)) &&
           (candidate.provenance?.contentHash ??
             MemoryGovernance.contentHash(candidate.text)) === hash,
       )

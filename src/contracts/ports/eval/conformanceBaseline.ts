@@ -11,6 +11,8 @@ export interface ConformanceBaseline {
   readonly requirementsHash: string;
   /** 预期失败的检查项 id（有序、去重）。 */
   readonly expectedFailures: readonly string[];
+  /** 冻结要求集各必需场景的计分 ID，重复项保留出现次数。 */
+  readonly requiredChecks?: Readonly<Record<string, readonly string[]>> | undefined;
   /** 基线说明（人可读；不参与判据）。 */
   readonly note?: string | undefined;
 }

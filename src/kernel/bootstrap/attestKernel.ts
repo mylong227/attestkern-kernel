@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { KernelSentinel } from './kernelSentinel.ts';
 import { AttestAuditBundleWriter } from './attestAuditBundleWriter.ts';
+import { AuditEvidenceComposer } from '../receipts/evidence/auditEvidenceComposer.ts';
 import type { AuditBundleExportOptions } from './attestKernelTypes/auditBundleExportOptions.ts';
 import type { AttestKernelCloseOptions } from './attestKernelTypes/attestKernelCloseOptions.ts';
 import type { InterjectionDecision } from '../core/steering/interjectionClassifier.ts';
@@ -227,6 +228,7 @@ export class AttestKernel {
   private async signCertificateOf(
     events: readonly SessionEvent[],
     sessionId: string,
+    issuedAt?: string,
   ): Promise<SignedExecutionCertificate> {
     return await AttestKernelSupport.signCertificate(
       events,
@@ -234,6 +236,7 @@ export class AttestKernel {
       this.certificateSigner,
       this.receipts,
       this.runtime.tools.list(),
+      issuedAt,
     );
   }
 
@@ -272,6 +275,8 @@ export class AttestKernel {
     // 2026-11-07 审计 P1-17：导出前 flush 在途回执（链尾与 receipts 必须取自同一时刻）。
     await receipts.flush();
     const allReceipts = receipts.chain.export();
+    // 证书时间也是主体摘要的一部分。复签必须能重建原始快照。
+    const exportedAt = options?.evidence ? AuditEvidenceComposer.exportedAtOf(options.evidence) : new Date().toISOString();
     const runs = [];
     for (const sessionId of sessionIds) {
       const events = await this.agent.eventsOf(sessionId);
@@ -281,10 +286,11 @@ export class AttestKernel {
       // 证书绑定的是**全局链当前尾**（issuer 单链跨会话共享）；不要按会话过滤回执——
       // 过滤会破坏 previousReceiptHash 连续性，也会让「链尾前缀」对不上。
       // 用上面同一次 events 快照签发：二次 eventsOf 会让在跑会话的包与证书长度不一致。
-      const signedCertificate = await this.signCertificateOf(events, sessionId);
+      const signedCertificate = await this.signCertificateOf(events, sessionId, exportedAt);
       runs.push({ events, certificate: signedCertificate.certificate });
     }
     return AttestAuditBundleWriter.write({
+      exportedAt,
       runs,
       receipts: allReceipts,
       reliability,

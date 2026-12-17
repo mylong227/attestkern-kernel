@@ -21,7 +21,7 @@ AttestKernel 是一个不依赖 CLI / Web / TUI 的 agent 内核。宿主把 `Mo
 npm i @attestkern/kernel@alpha
 ```
 
-要求 Node.js ≥ 22.14（使用 `node:sqlite`）。
+运行已编译的包需要 Node.js ≥ 22.14（使用 `node:sqlite`）。
 
 ## 快速开始
 
@@ -40,7 +40,7 @@ console.log(result.finalText, kernel.capabilities());
 await kernel.close(); // 幂等：取消在跑回合 → 有界 drain → 关 MCP/插件/LSP → 落回执 → 关工作台
 ```
 
-使用 Node.js 22.18+ LTS 在仓库里运行示例。
+源码开发、示例和 `npm run verify` 使用 Node.js 22.18+ LTS 或 24 LTS。仓库脚本直接执行 TypeScript。
 
 ```bash
 npm ci

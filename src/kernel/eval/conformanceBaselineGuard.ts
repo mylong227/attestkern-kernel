@@ -40,6 +40,12 @@ export class ConformanceBaselineGuard {
         detail: `要求集哈希不符：基线 ${String(baseline.requirementsHash)} / 观察 ${String(observation.requirementsHash)}`,
       });
     }
+    const required = new Set(Object.values(baseline.requiredChecks ?? {}).flat());
+    for (const id of required) {
+      if (!expected.has(id) && !Object.hasOwn(observation.results, id)) {
+        problems.push({ code: 'missing-check', check: id, detail: '缺少必需计分项' });
+      }
+    }
     let confirmed = 0;
     for (const id of baseline.expectedFailures) {
       const passed = observation.results[id];

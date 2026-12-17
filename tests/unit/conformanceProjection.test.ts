@@ -61,11 +61,13 @@ test('形状非法（非数组 / 缺 id / 全 INFO / 坏哈希）→ TypeError',
   assert.throws(() => ConformanceProjection.project([{ id: 'x', status: 'SUCCESS' }], REQ, 'bad'), TypeError);
 });
 
-test('未知 status 被跳过（非 SUCCESS/FAILURE/WARNING/INFO），不伪造 pass/fail', () => {
+test('明确的 SKIPPED 不计分，未知状态不能静默丢失', () => {
   const checks: ConformanceCheck[] = [
     { id: 'ok', status: 'SUCCESS' },
     { id: 'weird', status: 'SKIPPED' },
   ];
   const obs = ConformanceProjection.project(checks, REQ, HASH);
   assert.deepEqual(obs.results, { ok: true });
+  assert.throws(() => ConformanceProjection.project([...checks, { id: 'other', status: 'UNKNOWN' }], REQ, HASH), TypeError);
+  assert.throws(() => ConformanceProjection.project([{ id: 'other', status: null as never }], REQ, HASH), TypeError);
 });

@@ -25,8 +25,9 @@ export class ContextualPrefixBuilder {
     if (options.includeTime !== false && doc.ts !== '') {
       parts.push(`记录于 ${String(doc.ts)}`);
     }
-    const prefix = `${parts.join(' | ')}：`;
-    return prefix.length <= maxChars ? prefix : prefix.slice(0, maxChars);
+    if (Math.floor(maxChars) <= ContextualPrefixBuilder.MARKER.length) return '';
+    // 元数据不能占用正文分隔符；截断时也保留尾部分隔符。
+    return parts.join(' | ').replaceAll('：', ':').slice(0, Math.floor(maxChars) - 1) + '：';
   }
 
   /** 生成「前缀 + 正文」的完整可检索/可注入文本。 */

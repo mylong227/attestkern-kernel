@@ -41,6 +41,17 @@ export class AuditEvidenceComposer {
     return createHash('sha256').update(Jcs.serialize(core), 'utf8').digest('hex');
   }
 
+  /** 仅恢复预签包声明的导出时间。导出前仍需重算整个主体并核对。 */
+  public static exportedAtOf(envelope: EvidenceEnvelope): string | undefined {
+    try {
+      const value: unknown = JSON.parse(envelope.payload);
+      const time = InTotoStatements.isStatement(value) ? value.predicate['exportedAt'] : undefined;
+      return typeof time === 'string' && Number.isFinite(Date.parse(time)) ? time : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** 验证证据信封确实绑定当前审计包；换包/换主体/换谓词类型均拒绝。 */
   public static matches(bundle: AuditBundle, envelope: EvidenceEnvelope): boolean {
     try {

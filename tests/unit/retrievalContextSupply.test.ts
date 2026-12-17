@@ -274,3 +274,28 @@ test('m60-retrieval-context: 审计编码——MARKER 前缀 + JSON；空转不�
     [{ sourceDocId: 'd1', score: 0.5, text: '多行\n文本', sourceCapability: 'injected-untrusted' }],
   )!.includes('多行 文本'));
 });
+
+test('多路融合受同一条数上限约束，精排只能对原始候选排序', async () => {
+  const options = {
+    retrieval: fakeRetrieval([hit('a', 2, 'first'), hit('b', 1, 'second')]),
+    additionalRetrievals: [fakeRetrieval([hit('c', 2, 'third'), hit('d', 1, 'fourth')])],
+    policy: { mode: 'bm25', maxSnippets: 2, maxTokens: 100, rewriter: 'off', rerank: 'off' } as const,
+    estimatorOf,
+  };
+  const request = { query: 'find', events: [] };
+  for (const shouldDegrade of [false, true]) {
+    const supply = new RetrievalContextSupply({ ...options, budgetDegrade: { shouldDegrade } as BudgetDegradeSignal });
+    assert.equal((await supply.supply(request)).length, shouldDegrade ? 1 : 2);
+  }
+  const supply = new RetrievalContextSupply({
+    ...options,
+    reranker: { name: 'custom', rerank: async ({ hits }) => {
+      Object.assign(hits[0]!.doc, { text: 'modified' });
+      return [hit('unknown', 10, 'expired'), hit('a', 5, 'forged'), hits[0]!];
+    } },
+  });
+  const snippets = await supply.supply(request);
+  assert.equal(snippets.length, 2);
+  assert.ok(snippets.some((row) => row.sourceDocId === 'a' && row.text === 'first'));
+  assert.doesNotMatch(JSON.stringify(snippets), /unknown|expired|modified|forged/);
+});

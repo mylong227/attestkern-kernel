@@ -162,3 +162,18 @@ test('分层重采样对空样本或非法 k 返回零区间，非有限种子�
   assert.deepEqual(StratifiedBootstrapEstimator.estimate(tasks, 1, Number.NaN),
     StratifiedBootstrapEstimator.estimate(tasks, 1));
 });
+
+test('显著的胜负次数和平均值方向相反时不能判定改善或回退', () => {
+  const runs = (n: number) => Array.from({ length: 100 }, (_, index) => Number(index < n));
+  const losses = Array.from({ length: 20 }, (_, index) =>
+    index === 0 ? { baseline: runs(0), candidate: runs(100) } : { baseline: runs(1), candidate: runs(0) });
+  for (const tasks of [losses, losses.map(({ baseline, candidate }) => ({ baseline: candidate, candidate: baseline }))]) {
+    const result = EvalReleaseGate.evaluate(tasks);
+    assert.equal(result.verdict, 'inconclusive');
+    assert.deepEqual(result.reasons, ['SIGN_MEAN_DIRECTION_CONFLICT']);
+  }
+  const clean = losses.map(() => ({ baseline: runs(100), candidate: runs(0) }));
+  assert.deepEqual(EvalReleaseGate.evaluate(clean).reasons, ['SIGNIFICANT_REGRESSION']);
+  const mixed = [...losses.map((row) => ({ ...row, stratum: 'risk' })), { baseline: runs(0), candidate: runs(100) }];
+  assert.deepEqual(EvalReleaseGate.evaluate(mixed).reasons, ['SIGN_MEAN_DIRECTION_CONFLICT']);
+});

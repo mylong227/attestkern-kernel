@@ -228,3 +228,39 @@ test('P1-E 事实投影：四组属性带前缀互不覆盖', () => {
     ['3', '1', '2', '4'],
   );
 });
+
+test('外部策略配置缺项不能回落到允许，空白作用域不能回落到全局', () => {
+  const config = {
+    workspaceRoot: process.cwd(), maxSteps: 1, model: new MockModel(), storage: new MemoryStorage(),
+    approvals: new AutoApproval(), sandbox: new PassthroughSandbox(), riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
+  };
+  const decisionPort = pdp(response('deny', 'matched'));
+  for (const policy of [null, pinned, { decisionPort }, { decisionPort, expectedPolicyHash: 'short' }]) {
+    assert.throws(() => ConfigFactory.build({ ...config, authZenPolicy: policy as never }), /authZenPolicy/);
+  }
+  assert.throws(() => ConfigFactory.build({ ...config, longTermMemoryScope: ' ' }), /longTermMemoryScope/);
+  assert.equal(ConfigFactory.build({ ...config, longTermMemoryScope: ' a ' }).longTermMemoryScope, 'a');
+});
+
+test('策略请求去除命令、代码和 URL 中的私密内容，同时保留多个操作目标', () => {
+  const project = (name: string, args: Record<string, unknown>) =>
+    AuthZenToolRequestBuilder.build({ id: 'c', name, arguments: args }, 's', 0);
+  for (const name of ['shell', 'run_code', 'custom']) {
+    const result = project(name, { code: 'secret', command: 'secret', path: 'secret' });
+    assert.doesNotMatch(JSON.stringify(result), /secret/);
+    assert.equal(result.resource.id, name);
+  }
+  const net = project('web_fetch', { url: 'https://example.org/path?query=secret' });
+  assert.equal(project('write_file', {}).resource.id, 'write_file');
+  assert.equal(project('workflow_memory', {}).resource.id, '.attestkern/workflows.jsonl');
+  assert.doesNotMatch(JSON.stringify(project('apply_patch', { command: 'secret', patch: 'invalid' })), /secret/);
+  const moved = project('memory', { command: 'rename', old_path: 'a', new_path: 'b' });
+  assert.deepEqual(moved.resource.attributes?.['targets'], ['a', 'b']);
+  assert.equal(net.resource.id, 'https://example.org');
+  assert.doesNotMatch(JSON.stringify(net), /secret/);
+  const patch = ['--- a/one.txt', '+++ b/one.txt', '@@ -1 +1 @@', '-a', '+b',
+    '--- a/two.txt', '+++ b/two.txt', '@@ -1 +1 @@', '-c', '+secret', ''].join('\n');
+  const targets = project('apply_patch', { patch });
+  assert.deepEqual(targets.resource.attributes?.['targets'], ['one.txt', 'two.txt']);
+  assert.doesNotMatch(JSON.stringify(targets), /secret/);
+});

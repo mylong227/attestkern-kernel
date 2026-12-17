@@ -36,6 +36,7 @@ export class AttestAuditBundleWriter {
    * @throws AttestError 落盘失败（fail-closed，不交付半包）。
    */
   public static async write(input: {
+    readonly exportedAt?: string | undefined;
     readonly runs: readonly { readonly events: readonly SessionEvent[]; readonly certificate: unknown }[];
     readonly receipts: readonly unknown[];
     readonly reliability: ReliabilityReport | undefined;
@@ -50,7 +51,7 @@ export class AttestAuditBundleWriter {
     const baseBundle = AuditBundles.build({
       runs: input.runs as never,
       receipts: input.receipts as never,
-      exportedAt: new Date().toISOString(),
+      exportedAt: input.exportedAt ?? (input.options?.evidence ? AuditEvidenceComposer.exportedAtOf(input.options.evidence) : new Date().toISOString()),
       ...(input.reliability !== undefined
         ? { reliability: ReliabilityReports.summaryForAat(input.reliability) }
         : {}),
@@ -108,6 +109,9 @@ export class AttestAuditBundleWriter {
     options: AuditBundleExportOptions | undefined,
   ): Promise<EvidenceEnvelope | undefined> {
     let evidence = options?.evidence;
+    if (evidence !== undefined && !AuditEvidenceComposer.matches(bundle, evidence)) {
+      throw new AttestError(ErrorCode.VERIFICATION_FAILED, '预签证据与当前审计包不匹配，拒绝导出');
+    }
     if (evidence === undefined && options?.evidenceSigner !== undefined) {
       evidence = await EvidenceEnvelopeBuilder.sealWithSigner({
         statement: AuditEvidenceComposer.compose(bundle),

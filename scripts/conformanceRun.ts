@@ -17,7 +17,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 
 import { AttestKernel } from '../dist/index.js';
@@ -36,20 +36,15 @@ class OfficialConformanceRun {
   private static readonly DEFAULT_BASELINE = join('defaults', 'conformance-baseline.json');
   private static readonly DEFAULT_TIMEOUT_MS = 30_000;
   private static readonly CHILD_TIMEOUT_MS = 10 * 60_000;
-  private static readonly CLI_PATH = resolve(
-    'node_modules', '@modelcontextprotocol', 'conformance', 'dist', 'index.js',
-  );
-  private static readonly REQUIREMENTS_PATH = resolve(
-    'node_modules', '@modelcontextprotocol', 'conformance', 'requirements',
-    '2026-07-28.yaml',
-  );
-  private static readonly PACKAGE_PATH = resolve(
-    'node_modules', '@modelcontextprotocol', 'conformance', 'package.json',
-  );
+  private static readonly ROOT = resolve('node_modules', '@modelcontextprotocol', 'conformance');
+  private static readonly CLI_PATH = join(OfficialConformanceRun.ROOT, 'dist', 'index.js');
+  private static readonly REQUIREMENTS_PATH = join(OfficialConformanceRun.ROOT, 'requirements', '2026-07-28.yaml');
+  private static readonly PACKAGE_PATH = join(OfficialConformanceRun.ROOT, 'package.json');
   private static readonly BASELINE_SHAPE = Shape.objectOf({
     requirementSet: Shape.isString,
     requirementsHash: Shape.matching(/^[a-f0-9]{64}$/u),
     expectedFailures: Shape.arrayOf(Shape.matching(/\S/u)),
+    requiredChecks: Shape.recordOf(Shape.nonEmptyArrayOf(Shape.matching(/\S/u))),
     note: Shape.optional(Shape.isString),
   });
 
@@ -95,14 +90,7 @@ class OfficialConformanceRun {
         if (child.stderr !== '') console.error(child.stderr.slice(-2000));
         return 2;
       }
-      const checks = OfficialConformanceRun.readChecks(
-        output,
-        OfficialConformanceRun.requiredServerScenarios(),
-      );
-      if (checks.length === 0) {
-        console.error('[conformance:run] FAIL 官方 CLI 未生成任何 checks.json');
-        return 1;
-      }
+      const { checks, requiredChecks } = OfficialConformanceRun.readChecks(output);
       const requirementsHash = createHash('sha256')
         .update(readFileSync(OfficialConformanceRun.REQUIREMENTS_PATH))
         .digest('hex');
@@ -110,13 +98,19 @@ class OfficialConformanceRun {
         checks, OfficialConformanceRun.REQUIREMENT_SET, requirementsHash,
       );
       const baselinePath = resolve(parsed.baseline);
-      const baseline = parsed.updateBaseline
-        ? OfficialConformanceRun.baselineFrom(observation)
-        : OfficialConformanceRun.readBaseline(baselinePath);
-      if (parsed.updateBaseline) {
-        writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
+      const previous = existsSync(baselinePath) ? OfficialConformanceRun.readBaseline(baselinePath) : undefined;
+      if (!parsed.updateBaseline && previous === undefined) throw new Error('未找到冻结基线');
+      const baseline = parsed.updateBaseline ? OfficialConformanceRun.baselineFrom(observation, requiredChecks) : previous!;
+      if (previous?.requirementsHash === requirementsHash) {
+        if (Object.keys(previous.requiredChecks!).length !== Object.keys(requiredChecks).length) {
+          throw new Error('基线场景清单不完整');
+        }
+        for (const [name, ids] of Object.entries(previous.requiredChecks!)) {
+          if (JSON.stringify(requiredChecks[name]) !== JSON.stringify(ids)) throw new Error(`场景计分项变化：${name}`);
+        }
       }
       const report = ConformanceBaselineGuard.compare(baseline, observation);
+      if (report.ok && parsed.updateBaseline) writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
       OfficialConformanceRun.printReport(report, output, checks.length);
       return report.ok ? 0 : 1;
     } catch (error) {
@@ -217,38 +211,29 @@ class OfficialConformanceRun {
     });
   }
 
-  /** 读取官方冻结要求集列出的 server 场景（不把 not_scored 扩展算进基线）。 */
-  private static requiredServerScenarios(): readonly string[] {
+  /** 按冻结清单逐场景取证。只匹配完整的场景名，不把相同前缀的扩展场景计入。 */
+  private static readChecks(directory: string): {
+    checks: ConformanceCheck[]; requiredChecks: Record<string, string[]>;
+  } {
     const parsed: unknown = parseYaml(readFileSync(OfficialConformanceRun.REQUIREMENTS_PATH, 'utf8'));
-    if (!Shape.isObject(parsed) || !Array.isArray(parsed['server'])) {
-      throw new TypeError('官方 requirements/2026-07-28.yaml 缺少 server 列表');
+    if (!Shape.objectOf({ server: Shape.nonEmptyArrayOf(Shape.matching(/\S/u)) })(parsed)) {
+      throw new TypeError('冻结要求集的 server 清单无效');
     }
-    const scenarios = parsed['server'].filter((item): item is string => typeof item === 'string' && item !== '');
-    if (scenarios.length === 0) throw new TypeError('官方 requirements/2026-07-28.yaml 的 server 列表为空');
-    return scenarios;
-  }
-
-  /** 递归读取冻结要求集内场景写出的 checks.json 并合并。 */
-  private static readChecks(
-    directory: string,
-    requiredScenarios: readonly string[],
-  ): readonly ConformanceCheck[] {
     const checks: ConformanceCheck[] = [];
-    for (const path of OfficialConformanceRun.filesOf(directory)) {
-      if (!path.endsWith('checks.json')) continue;
-      const top = relative(directory, path).split(sep)[0] ?? '';
-      const included = requiredScenarios.some((scenario) => top.startsWith(`server-${scenario}-`));
-      if (!included) continue;
-      const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
-      if (!Array.isArray(parsed)) throw new TypeError(`checks.json 非数组：${path}`);
-      for (const item of parsed) {
-        if (!Shape.isObject(item) || typeof item['id'] !== 'string' || typeof item['status'] !== 'string') {
-          throw new TypeError(`checks.json 条目形状非法：${path}`);
-        }
-        checks.push({ id: item['id'], status: item['status'] });
-      }
+    const requiredChecks: Record<string, string[]> = {};
+    const folders = readdirSync(directory);
+    const valid = Shape.nonEmptyArrayOf(Shape.objectOf({ id: Shape.matching(/\S/u), status: Shape.isString }));
+    for (const name of [...parsed.server].sort()) {
+      const matches = folders.filter((dir) => dir.replace(/-\d{4}-\d\d-\d\dT[\d-]+Z$/u, '') === `server-${name}`);
+      if (matches.length !== 1) throw new Error(`缺少或重复场景：${name}`);
+      const entries: unknown = JSON.parse(readFileSync(join(directory, matches[0]!, 'checks.json'), 'utf8'));
+      if (!valid(entries)) throw new TypeError(`场景检查记录无效：${name}`);
+      const ids = entries.filter((c) => c.status !== 'INFO' && c.status !== 'SKIPPED').map((c) => c.id);
+      if (!ids.length) throw new Error(`场景无计分项：${name}`);
+      requiredChecks[name] = ids.sort();
+      checks.push(...entries);
     }
-    return checks;
+    return { checks, requiredChecks };
   }
 
   /** 读取基线并做形状守卫。 */
@@ -268,7 +253,7 @@ class OfficialConformanceRun {
   }
 
   /** 从真实观察生成有序基线；任何失败/警告项都被显式登记。 */
-  private static baselineFrom(observation: ConformanceObservation): ConformanceBaseline {
+  private static baselineFrom(observation: ConformanceObservation, requiredChecks: Record<string, string[]>): ConformanceBaseline {
     const packageJson = JSON.parse(readFileSync(OfficialConformanceRun.PACKAGE_PATH, 'utf8')) as { version?: unknown };
     const version = typeof packageJson.version === 'string' ? packageJson.version : 'unknown';
     return {
@@ -278,17 +263,9 @@ class OfficialConformanceRun {
         .filter(([, passed]) => !passed)
         .map(([id]) => id)
         .sort(),
-      note: `官方 @modelcontextprotocol/conformance@${version} 实机跑内核 MCP 端点的基线；失败项来自未提供的 conformance 专用诊断工具或可选后端，任何预期失败转通过都会触发 stale-baseline 失败并要求显式复核。`,
+      requiredChecks,
+      note: `官方 @modelcontextprotocol/conformance@${version} 实机基线，场景与计分项须完整，预期失败转通过须复核。`,
     };
-  }
-
-  /** 递归列出目录内文件（目录不存在返回空）。 */
-  private static filesOf(directory: string): readonly string[] {
-    if (!existsSync(directory)) return [];
-    return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-      const path = join(directory, entry.name);
-      return entry.isDirectory() ? OfficialConformanceRun.filesOf(path) : [path];
-    });
   }
 
   /** 输出机读问题；成功时只给一行摘要。 */

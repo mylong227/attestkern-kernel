@@ -18,7 +18,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
-import { AuditBundles, AuditEvidenceComposer, EvidenceEnvelopeBuilder, ReceiptChain } from '../../src/receipts.ts';
+import { AuditBundles, AuditEvidenceComposer, DisclosurePacks, EvidenceEnvelopeBuilder, ExecutionCertificates, ReceiptChain } from '../../src/receipts.ts';
+import { JoseReceiptSigner } from '../../src/index.ts';
 import type { SessionEvent } from '../../src/index.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -38,6 +39,46 @@ const runCli = (args: readonly string[]): { code: number; stderr: string; stdout
     return { code: failure.status ?? 1, stderr: failure.stderr ?? '', stdout: failure.stdout ?? '' };
   }
 };
+
+test('verifyBundle CLI 明确区分披露包、含锚证据和仅签名证据', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'audit-cli-'));
+  try {
+    const signer = await JoseReceiptSigner.create({ kid: 'issuer' });
+    const chain = new ReceiptChain({ issuerId: 'issuer', signer });
+    const exportedAt = '2026-11-10T00:00:00.000Z';
+    const events: SessionEvent[] = [
+      { id: 'ev', type: 'system', sessionId: 's', timestamp: exportedAt, seq: 1, payload: { content: 'hello' } },
+    ];
+    await chain.append({ sessionId: 's', action: { kind: 'checkpoint', label: 'start', eventCount: 1 } });
+    const receipts = chain.export();
+    const receipt = { issuerId: 'issuer', receiptCount: 1, tailHash: ReceiptChain.hashOf(receipts[0]!.payload) };
+    const certificate = ExecutionCertificates.build({ events, issuedAt: exportedAt, receipt });
+    const input = join(dir, 'bundle.json');
+    const trust = join(dir, 'trust.json');
+    const keys = { issuer: signer.publicSpki() };
+    writeFileSync(trust, JSON.stringify(keys));
+    const pack = DisclosurePacks.build({ runs: [{ events, certificate, indices: [0] }], receipts, exportedAt });
+    writeFileSync(input, JSON.stringify(await DisclosurePacks.sign(pack, signer)));
+    assert.equal(runCli([input, trust]).code, 0);
+    assert.match(runCli([input, trust, '--require-evidence']).stderr, /EVIDENCE_MISSING/);
+    const bundle = AuditBundles.build({ runs: [{ events, certificate }], receipts, exportedAt });
+    const key = generateKeyPairSync('ed25519');
+    const evidence = EvidenceEnvelopeBuilder.seal({
+      statement: AuditEvidenceComposer.compose(bundle), payloadType: 'application/vnd.in-toto+json',
+      signerId: 'audit', sign: (bytes) => signSync(null, bytes, key.privateKey),
+    });
+    assert.ok(evidence);
+    writeFileSync(input, JSON.stringify(await AuditBundles.sign({ ...bundle, evidence }, signer)));
+    const args = [input, trust, '--signature-only'];
+    assert.equal(runCli(args).code, 1);
+    writeFileSync(trust, JSON.stringify({ ...keys, audit: key.publicKey.export({ format: 'pem', type: 'spki' }) }));
+    assert.equal(runCli([input, trust, '--require-evidence']).code, 1);
+    const verified = runCli(args);
+    assert.equal(verified.code, 0, verified.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('verifyBundle CLI：合法审计包 exit 0；路径穿越分片 exit 2；坏 JSON exit 2', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-verify-bundle-'));

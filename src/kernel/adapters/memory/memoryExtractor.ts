@@ -11,6 +11,7 @@ import { ReasoningBudget } from '../../util/reasoningBudget.ts';
 import { StepCancellation } from '../../core/loop/stepCancellation.ts';
 import { Shape } from '../../util/shapeGuard/shape.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
+import { MemoryGovernance } from './memoryGovernance.ts';
 import type { MemoryExtractorOptions } from "./memoryExtractor/memoryExtractorOptions.ts";
 export type { MemoryExtractorOptions } from "./memoryExtractor/memoryExtractorOptions.ts";
 
@@ -44,7 +45,9 @@ export class MemoryExtractor implements MemoryExtractorPort {
     private readonly model: ModelPort,
     private readonly store: LongTermMemoryPort,
     private readonly opts: MemoryExtractorOptions = {},
-  ) {}
+  ) {
+    if (opts.scopeId !== undefined) this.opts = { ...opts, scopeId: MemoryGovernance.scope(opts.scopeId) };
+  }
 
   /** 固化门禁与存储装配共用的实际写入目标。 */
   public get writeTargets(): readonly string[] | undefined { return this.opts.writeTargets; }
@@ -60,7 +63,10 @@ export class MemoryExtractor implements MemoryExtractorPort {
   /** 抽取未消费事件；事实与持久游标写入成功后才推进进度，取消保留旧游标。 */
   public async consolidate(events: readonly SessionEvent[], sessionId: string, options?: { readonly maxEvents?: number; readonly signal?: AbortSignal | undefined }): Promise<number> {
     if (options?.signal?.aborted === true) return 0;
-    const cursorKey = `memoryConsolidationCursor:${sessionId}`;
+    const { scopeId, writeTargets } = this.opts;
+    const cursorKey = scopeId === undefined && !writeTargets?.length
+      ? `memoryConsolidationCursor:${sessionId}`
+      : `memoryConsolidationCursorV2:${JSON.stringify([writeTargets?.[0], scopeId, sessionId])}`;
     if (!this.cursors.has(sessionId)) {
       const raw = await this.opts.cursorStore?.get(cursorKey);
       const saved: unknown = raw === undefined ? 0 : JSON.parse(raw);
@@ -87,9 +93,8 @@ export class MemoryExtractor implements MemoryExtractorPort {
       const max = this.opts.maxFactsPerTurn ?? 8;
       // 已有事实的**字符集**指纹（近似判定的输入；每次 consolidate 重建，含本轮刚写入的）。
       // 只与**未过期**事实比对：已失效的旧事实不应再参与 duplicate/supersede 判定。
-      const known = this.store
-        .all(this.opts.scopeId)
-        .filter((fact) => fact.expiresAt === undefined)
+      const known = MemoryGovernance.scoped(this.store.all(scopeId), scopeId)
+        .filter((fact) => fact.tombstonedAt === undefined && (fact.expiresAt === undefined || Date.parse(fact.expiresAt) > this.nowMs()))
         .map((fact) => ({ id: fact.id, ...MemoryExtractor.fingerprintOf(fact.text) }));
       for (const text of extracted) {
         StepCancellation.throwIfCancelled(options?.signal);
@@ -132,17 +137,17 @@ export class MemoryExtractor implements MemoryExtractorPort {
           // 默认档（排除工具输出）下不设该字段：事实只源自 user/assistant 文本。
           ...(includeToolOutput || includeAssistantOutput ? { trust: 'untrusted' as const } : {}),
         };
-        // 2026-11-12 审计 P1：单条写入隔离——治理拒绝（MEMORY_REJECTED）只丢这一条并留痕，
-        // 绝不让 `remember` 抛错中断 consolidate：否则游标停在旧值，下一回合对同一整段
-        // 历史重付一次模型抽取调用、再撞同一拒绝，永久循环（卡住且无日志）。
+        // 治理拒绝是永久结果。暂时未保存则保留原游标，下次重试时已成功的条目会被去重。
         try {
-          this.store.remember(fact);
+          const result = MemoryGovernance.commit(this.store, fact, superseded === undefined ? [] : [superseded]);
+          if (result !== 'stored') return added;
         } catch (error) {
           log.warn('memoryExtractor.consolidate.remember_failed', {
             sessionId,
             factId: fact.id,
             error: ErrorMessage.of(error),
           });
+          if (!ErrorMessage.of(error).includes('MEMORY_REJECTED')) return added;
           continue;
         }
         known.push({ id: fact.id, ...next });
@@ -150,10 +155,6 @@ export class MemoryExtractor implements MemoryExtractorPort {
           // 旧事实已置 expiresAt：移出本轮比对集，避免下一轮对同一文本再次判定 supersede 而重复入库。
           const stale = known.findIndex((entry) => entry.id === superseded);
           if (stale >= 0) known.splice(stale, 1);
-          // **不删除**旧事实：按端口既有语义置 `expiresAt`（到点后 `recall` 不再召回，历史仍可查）。
-          // 记忆的失败方向必须是"留下多余事实"而不是"悄悄删掉真事实"。
-          const nowIso = new Date(this.nowMs()).toISOString();
-          this.store.update(superseded, { expiresAt: nowIso });
           log.info(`记忆冲突替代：旧事实 ${String(superseded)} 失效（新事实 ${String(fact.id)} 取而代之）`, {
             event: 'memory_superseded',
             oldId: superseded,

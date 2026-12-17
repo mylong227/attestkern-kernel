@@ -238,6 +238,7 @@ test('持久化失败：内存态保留、不抛出、留痕（父路径是普�
   writeFileSync(blocker, 'x', 'utf8');
   const memory = memoryOf({ path: join(blocker, 'memory.jsonl') });
   assert.doesNotThrow(() => memory.remember(factOf('f1', 'alpha fact')));
+  assert.equal(memory.commitFact(factOf('f2', 'beta fact'), []), 'volatile');
   assert.equal(memory.count, 1, '落盘失败不得回滚内存态');
 });
 

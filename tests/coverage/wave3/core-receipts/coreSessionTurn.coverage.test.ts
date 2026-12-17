@@ -145,6 +145,26 @@ test('session-injector-primer：开启后过滤本会话/不可信/过期事实�
   assert.doesNotMatch(content, /fact-self|fact-untrusted|fact-expired/u);
 });
 
+test('端口未隔离时，召回与回退均不能注入跨域或尚未生效的记忆', () => {
+  process.env.ATTESTKERN_MEMORY_PRIMER = '1';
+  const past = '2020-01-01T00:00:00Z';
+  const future = '2999-01-01T00:00:00Z';
+  const local = factOf('local', { scopeId: 'a', validAt: past, recordedAt: past });
+  const others = [
+    factOf('foreign', { scopeId: 'b' }), factOf('unscoped'),
+    factOf('future', { scopeId: 'a', validAt: future }), factOf('unknown', { scopeId: 'a', recordedAt: future }),
+  ];
+  const all = [...others, local];
+  for (const matches of [others, all]) {
+    const log = new AppendOnlyEventLog();
+    const memory = { ...memoryOf(all), recall: () => matches };
+    new SessionInjector({ longTermMemory: memory, memoryScopeId: ' a ' }).open(recorderOf(log), log, 'q', 'session-1');
+    const content = (log.byType('system')[0]?.payload as { content: string }).content;
+    assert.match(content, /fact-local/u);
+    assert.doesNotMatch(content, /fact-foreign|fact-unscoped|fact-future|fact-unknown/u);
+  }
+});
+
 test('无相关召回时按重要度补入有效记忆，已删除和本轮记忆不能补入', () => {
   process.env.ATTESTKERN_MEMORY_PRIMER = '1';
   const self = factOf('self', { sessionId: 'session-1' });

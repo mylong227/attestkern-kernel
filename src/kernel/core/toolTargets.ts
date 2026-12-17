@@ -64,7 +64,7 @@ export class ToolTargets {
    * @param call 工具调用。
    * @returns 目标清单（无任何补丁头时为空）。
    */
-  private static patchTargetsOf(call: ToolCall): string[] {
+  public static patchTargetsOf(call: ToolCall): string[] {
     const added = ToolTargets.patchTextsOfShared(call).flatMap((patch) => UnifiedDiffTargets.addedOf(patch));
     const removed = ToolTargets.patchTextsOfShared(call).flatMap((patch) => UnifiedDiffTargets.removedOf(patch));
     const targets = ToolTargets.dedupe(added);

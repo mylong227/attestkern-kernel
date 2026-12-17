@@ -3,7 +3,7 @@
  * 从配置面 AST 生成 API.md 的两段配置表；`--check` 同时校验两段与配置面一致。
  *
  * 两段的分工（与 `drift:check` 的 `config.fields` 同口径）：
- *  - 用户可写段：`AttestConfig` 自身声明的顶层字段（可写进 attestkern.json / create 入参）；
+ *  - 宿主配置与 JSON 文件白名单分别维护，端口只能由宿主注入。
  *  - 解析后段：`ResolvedConfig` 自身声明的派生字段（仅 `ConfigFactory.build` 之后存在，不可写）。
  * 两段字段数之和即 `config.fields`，防止「只登记用户面」或「只登记派生面」的半张表漂移。
  */
@@ -42,7 +42,7 @@ export class ConfigDocTable {
     source: ConfigDocTable.CONFIG_SOURCE,
     interfaceName: 'AttestConfig',
     label: '用户可写 `AttestConfig` 顶层字段',
-    semantics: '可写进 `attestkern.json` 或 `AttestKernel.create({ config })`；`ResolvedConfig` 的派生字段不在此列',
+    semantics: '宿主通过 `AttestKernel.create({ config })` 注入。文件 `attestkern.json` 仅支持 `FileConfig` 白名单，不接受运行时端口',
   };
 
   /** 解析后配置面：`ResolvedConfig` 自身声明的派生字段（`extends RequiredConfig` 收紧的字段仍属上表）。 */
