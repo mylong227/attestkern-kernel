@@ -152,6 +152,9 @@ export class Agent implements AgentPort {
     this.injector = new SessionInjector({
       skills: skills ?? this.sections.platform.skillRegistry,
       longTermMemory: runtime.longTermMemory,
+      ...(this.sections.memory.longTermMemoryScope !== undefined
+        ? { memoryScopeId: this.sections.memory.longTermMemoryScope }
+        : {}),
       trustedOnly: this.flags.trustedMemoryOnly,
       // R7 技能预授权（SEP-2640 `allowed-tools`）：运行时组合根持有的台账，
       // 每回合注入后登记受信技能的预授权；未接线时零行为变更。

@@ -290,6 +290,25 @@ describe('McpHttp 配置归一化与头解析', () => {
     );
     assert.equal(
       McpHttp.statusOfRpcMessage({
+        jsonrpc: '2.0', id: 1, error: { code: McpProtocol.ERROR_INVALID_PARAMS, message: 'x' },
+      } as RpcMessage),
+      400,
+    );
+    assert.equal(
+      McpHttp.statusOfRpcMessage({
+        jsonrpc: '2.0', id: 1,
+        error: { code: McpProtocol.ERROR_MISSING_CLIENT_CAPABILITY, message: 'x' },
+      } as RpcMessage),
+      400,
+    );
+    assert.equal(
+      McpHttp.statusOfRpcMessage({
+        jsonrpc: '2.0', id: 1, error: { code: McpProtocol.ERROR_METHOD_NOT_FOUND, message: 'x' },
+      } as RpcMessage),
+      404,
+    );
+    assert.equal(
+      McpHttp.statusOfRpcMessage({
         jsonrpc: '2.0',
         id: 1,
         error: { code: McpProtocol.ERROR_INTERNAL, message: 'x' },

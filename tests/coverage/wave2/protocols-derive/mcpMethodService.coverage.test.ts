@@ -139,6 +139,8 @@ describe('McpMethodService：握手与工具', () => {
     assert.deepEqual(names, ['a-first', 'z-last']);
     const missing = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { arguments: {} });
     assert.equal(fixture.errorCodeOf(missing), McpProtocol.ERROR_INVALID_PARAMS);
+    const unknownTool = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'missing', arguments: {} });
+    assert.equal(fixture.errorCodeOf(unknownTool), McpProtocol.ERROR_METHOD_NOT_FOUND);
     const allowed = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: { x: 1 } });
     assert.equal((allowed['result'] as { content: { text: string }[] }).content[0]?.text, 'out:a-first');
 
@@ -173,7 +175,7 @@ describe('McpMethodService：握手与工具', () => {
     const outputError = new ServerFixture({
       tools: {
         name: 'error-tools',
-        list: () => [],
+        list: () => [{ name: 'a-first', description: 'a', parameters: { type: 'object', properties: {} } }],
         execute: async (call) => ({ callId: call.id, ok: false, error: '执行失败' }),
       },
     });
@@ -202,11 +204,11 @@ describe('McpMethodService：握手与工具', () => {
     assert.equal(fixture.errorCodeOf(missingUri), McpProtocol.ERROR_INVALID_PARAMS);
     const noBackend = new ServerFixture();
     const noList = await noBackend.call(McpProtocol.METHOD_RESOURCES_LIST);
-    assert.deepEqual((noList['result'] as { resources: unknown[] }).resources, []);
+    assert.equal(noBackend.errorCodeOf(noList), McpProtocol.ERROR_METHOD_NOT_FOUND);
     const noTemplates = await noBackend.call(McpProtocol.METHOD_RESOURCES_TEMPLATES_LIST);
-    assert.deepEqual((noTemplates['result'] as { resourceTemplates: unknown[] }).resourceTemplates, []);
+    assert.equal(noBackend.errorCodeOf(noTemplates), McpProtocol.ERROR_METHOD_NOT_FOUND);
     const noRead = await noBackend.call(McpProtocol.METHOD_RESOURCES_READ, { uri: 'file:///a' });
-    assert.equal(noBackend.errorCodeOf(noRead), McpProtocol.ERROR_INVALID_PARAMS);
+    assert.equal(noBackend.errorCodeOf(noRead), McpProtocol.ERROR_METHOD_NOT_FOUND);
     const withoutTemplates = new ServerFixture({
       resources: { name: 'res', list: async () => [], read: async (uri) => ({ uri, text: '', mimeType: 'text/plain' }) },
     });
@@ -233,8 +235,8 @@ describe('McpMethodService：握手与工具', () => {
     const missingName = await fixture.call(McpProtocol.METHOD_PROMPTS_GET, {});
     assert.equal(fixture.errorCodeOf(missingName), McpProtocol.ERROR_INVALID_PARAMS);
     const noBackend = new ServerFixture();
-    assert.deepEqual(((await noBackend.call(McpProtocol.METHOD_PROMPTS_LIST))['result'] as { prompts: unknown[] }).prompts, []);
-    assert.equal(noBackend.errorCodeOf(await noBackend.call(McpProtocol.METHOD_PROMPTS_GET, { name: 'p' })), McpProtocol.ERROR_INVALID_PARAMS);
+    assert.equal(noBackend.errorCodeOf(await noBackend.call(McpProtocol.METHOD_PROMPTS_LIST)), McpProtocol.ERROR_METHOD_NOT_FOUND);
+    assert.equal(noBackend.errorCodeOf(await noBackend.call(McpProtocol.METHOD_PROMPTS_GET, { name: 'p' })), McpProtocol.ERROR_METHOD_NOT_FOUND);
   });
 
   test('skills/*：list / get 与未注入时的 -32601 / 未知技能', async () => {
@@ -278,7 +280,12 @@ describe('McpMethodService：异步任务与 MRTR', () => {
       update: async (id) => (id === 'task-1' ? taskRecord : undefined),
       cancel: async (id) => (id === 'task-1' ? taskRecord : undefined),
     };
-    const fixture = new ServerFixture({ tasks });
+    const asyncTools: ToolPort = {
+      name: 'async-tools',
+      list: () => [{ name: 'async-tool', description: 'async', parameters: { type: 'object', properties: {} } }],
+      execute: async (call) => ({ callId: call.id, ok: true, output: 'async' }),
+    };
+    const fixture = new ServerFixture({ tasks, tools: asyncTools });
     const created = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'async-tool', arguments: {} });
     const createdResult = created['result'] as { resultType: string; taskId: string; statusMessage: string };
     assert.equal(createdResult.resultType, 'task');
@@ -302,6 +309,7 @@ describe('McpMethodService：异步任务与 MRTR', () => {
 
     const denied = new ServerFixture({
       tasks,
+      tools: asyncTools,
       gate: { gate: async () => ({ callId: 'x', ok: false, output: 'gated', error: 'gated-error' }) },
     });
     const deniedTask = await denied.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'async-tool', arguments: {} });
@@ -413,8 +421,12 @@ describe('McpServer 薄壳：通知发布、公开清单与错误收敛', () => 
   test('notify* 与 listTools 委托；_meta 非法回 -32602；非 McpError 收敛 -32603', async () => {
     class ThrowingTools {
       public readonly name = 'throwing';
-      public list(): never[] {
-        return [];
+      public list(): readonly {
+        readonly name: string;
+        readonly description: string;
+        readonly parameters: { readonly type: 'object'; readonly properties: Record<string, unknown> };
+      }[] {
+        return [{ name: 'throwing', description: 'throws', parameters: { type: 'object', properties: {} } }];
       }
       public async execute(): Promise<never> {
         throw new Error('工具炸了');
@@ -426,7 +438,7 @@ describe('McpServer 薄壳：通知发布、公开清单与错误收敛', () => 
       tools: new ThrowingTools(),
       context,
     });
-    assert.deepEqual(server.listTools(), { tools: [] });
+    assert.equal((server.listTools() as { tools: unknown[] }).tools.length, 1);
     assert.equal(server.notifyToolsChanged(), 0);
     assert.equal(server.notifyPromptsChanged(), 0);
     assert.equal(server.notifyResourcesChanged(), 0);

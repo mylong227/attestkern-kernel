@@ -2,29 +2,48 @@ import type { EvalGateOptions } from '../../../contracts/ports/eval/evalGateOpti
 import type { EvalGateReport } from '../../../contracts/ports/eval/evalGateReport.ts';
 import type { EvalGateTask } from '../../../contracts/ports/eval/evalGateTask.ts';
 import type { EvalGateVerdict } from '../../../contracts/ports/eval/evalGateVerdict.ts';
+import type { EvalFailureClass } from '../../../contracts/ports/eval/evalFailureClass.ts';
+import type { EvalRecoveryLabel } from '../../../contracts/ports/eval/evalRecoveryLabel.ts';
+import type { EvalGateStratum } from '../../../contracts/ports/eval/evalGateStratum.ts';
+import type { EvalGateConfidenceIntervals } from '../../../contracts/ports/eval/evalGateConfidenceIntervals.ts';
 import type { PairedSignificance } from '../../../contracts/ports/eval/pairedSignificance.ts';
+import { BenjaminiHochberg } from './benjaminiHochberg.ts';
 import { PairedSignificanceTest } from './pairedSignificanceTest.ts';
 import { PassAtKEstimator } from './passAtKEstimator.ts';
+import { StratifiedBootstrapEstimator } from './stratifiedBootstrapEstimator.ts';
 import { Shape } from '../../util/shapeGuard/shape.ts';
 
 /**
  * 评测发布门禁：把每任务重复试验收敛成 pass/conditional/fail/inconclusive。
  *
- * 判定顺序（fail-closed）：
- * 1. 输入非法或样本不足 → inconclusive；
- * 2. 候选显著更差 → fail；
- * 3. 候选显著更好 → pass；
- * 4. 差异不显著但候选 pass@k 与 pass^k 均无实质回退（>= 基线 - tolerance）→ pass；
- * 5. 其余 → conditional（有回退信号但未达显著，需人工或扩容复核）。
+ * 判定顺序（fail-closed）：输入/样本非法 → inconclusive；任一显著回退分层 → fail；
+ * 整体显著更差 → fail；显著更好但 pass^k 回退 → conditional；其余按容差收敛。
  */
 export class EvalReleaseGate {
-  /** 缺省阈值。 */
   private static readonly DEFAULT_ALPHA = 0.05;
   private static readonly DEFAULT_K = 5;
   private static readonly DEFAULT_TOLERANCE = 0.02;
+  private static readonly DEFAULT_SEED = 0x9e3779b9;
+  private static readonly FAILURE_CLASSES: readonly EvalFailureClass[] = [
+    'tool_selection', 'invalid_arguments', 'execution_error', 'timeout', 'permission_denied',
+    'context_missing', 'memory_failure', 'planning_failure', 'verification_failure',
+    'budget_exceeded', 'protocol_error', 'unknown',
+  ];
+  private static readonly RECOVERY_LABELS: readonly EvalRecoveryLabel[] = [
+    'safe-retry', 'manual-recovery', 'duplicate-effect-risk', 'no-retry',
+  ];
   private static readonly TASK_SHAPE = Shape.objectOf({
     baseline: Shape.arrayOf(Shape.isNumber),
     candidate: Shape.arrayOf(Shape.isNumber),
+    stratum: Shape.optional(Shape.isString),
+    failureClass: Shape.optional(Shape.literal(
+      'tool_selection', 'invalid_arguments', 'execution_error', 'timeout', 'permission_denied',
+      'context_missing', 'memory_failure', 'planning_failure', 'verification_failure',
+      'budget_exceeded', 'protocol_error', 'unknown',
+    )),
+    recoveryLabel: Shape.optional(Shape.literal(
+      'safe-retry', 'manual-recovery', 'duplicate-effect-risk', 'no-retry',
+    )),
   });
   private static readonly HASH_SHAPE = Shape.matching(/^[a-f0-9]{64}$/u);
   private static readonly OPTIONS_SHAPE = Shape.objectOf({
@@ -32,6 +51,7 @@ export class EvalReleaseGate {
     minimumN: Shape.optional(Shape.isNumber),
     k: Shape.optional(Shape.isNumber),
     tolerance: Shape.optional(Shape.isNumber),
+    seed: Shape.optional(Shape.isInteger),
   });
   private static readonly PROVENANCE_SHAPE = Shape.objectOf({
     baselineModel: Shape.matching(/\S/u),
@@ -70,11 +90,13 @@ export class EvalReleaseGate {
     const minimumN = options.minimumN ?? 20;
     const k = options.k ?? EvalReleaseGate.DEFAULT_K;
     const tolerance = options.tolerance ?? EvalReleaseGate.DEFAULT_TOLERANCE;
+    const seed = options.seed ?? EvalReleaseGate.DEFAULT_SEED;
     if (tasks.length === 0) return EvalReleaseGate.invalid('EMPTY_SAMPLES', alpha);
     if (!Number.isInteger(k) || k < 1) return EvalReleaseGate.invalid('INVALID_K', alpha);
     if (!Number.isFinite(tolerance) || tolerance < 0 || tolerance > 1) {
       return EvalReleaseGate.invalid('INVALID_TOLERANCE', alpha);
     }
+    if (!Number.isInteger(seed) || seed < 0) return EvalReleaseGate.invalid('INVALID_SEED', alpha);
     if (!tasks.every((task) => EvalReleaseGate.validTask(task))) {
       return EvalReleaseGate.invalid('INVALID_SAMPLE', alpha);
     }
@@ -88,12 +110,26 @@ export class EvalReleaseGate {
     const candidatePassAtK = EvalReleaseGate.average(tasks, 'candidate', k, false);
     const baselinePassPowK = EvalReleaseGate.average(tasks, 'baseline', k, true);
     const candidatePassPowK = EvalReleaseGate.average(tasks, 'candidate', k, true);
-    const { verdict, reasons } = EvalReleaseGate.decide(
-      significance, candidatePassAtK, baselinePassAtK, candidatePassPowK, baselinePassPowK, tolerance,
-    );
+    const strata = EvalReleaseGate.strataOf(tasks, alpha, minimumN, k);
+    const stratifiedRegression = strata.some((row) =>
+      row.significance.reasons.length === 0 && row.significance.sufficient &&
+      row.significance.significant && row.significance.delta < 0 && row.qValue < alpha);
+    const decision = stratifiedRegression
+      ? { verdict: 'fail' as const, reasons: ['STRATUM_SIGNIFICANT_REGRESSION'] }
+      : EvalReleaseGate.decide(
+          significance, candidatePassAtK, baselinePassAtK, candidatePassPowK, baselinePassPowK, tolerance,
+        );
     return {
-      verdict, reasons, candidatePassPowK, baselinePassPowK,
-      candidatePassAtK, baselinePassAtK, significance,
+      ...decision,
+      candidatePassPowK,
+      baselinePassPowK,
+      candidatePassAtK,
+      baselinePassAtK,
+      significance,
+      confidenceIntervals: StratifiedBootstrapEstimator.estimate(tasks, k, seed),
+      strata,
+      failureTaxonomy: EvalReleaseGate.failureCounts(tasks),
+      recoveryLabels: EvalReleaseGate.recoveryCounts(tasks),
     };
   }
 
@@ -107,7 +143,12 @@ export class EvalReleaseGate {
       return EvalReleaseGate.invalid('INVALID_REPORT', EvalReleaseGate.DEFAULT_ALPHA);
     }
     const value = report as EvalGateReport;
-    const evaluated = EvalReleaseGate.evaluate(value.tasks, value.options);
+    const options: EvalGateOptions | unknown = value.options === undefined
+      ? { seed: value.provenance.seed }
+      : Shape.isObject(value.options)
+        ? { ...value.options, ...(value.options['seed'] === undefined ? { seed: value.provenance.seed } : {}) }
+        : value.options;
+    const evaluated = EvalReleaseGate.evaluate(value.tasks, options as EvalGateOptions);
     const provenance = value.provenance;
     if (provenance.budgetUsd < 0 || provenance.candidateCostUsd < 0 ||
         provenance.maxP95WallMs < 0 || provenance.p95WallMs < 0 || provenance.seed < 0) {
@@ -126,17 +167,14 @@ export class EvalReleaseGate {
 
   /** 每个任务的两次实验都必须是非空、等长且严格 0/1。 */
   private static validTask(task: EvalGateTask): boolean {
-    return task.baseline.length > 0 &&
-      task.baseline.length === task.candidate.length &&
+    return task.baseline.length > 0 && task.baseline.length === task.candidate.length &&
       [...task.baseline, ...task.candidate].every((value) => value === 0 || value === 1);
   }
 
-  /** 单任务成功率。 */
   private static rateOf(runs: readonly number[]): number {
     return runs.filter((value) => value === 1).length / runs.length;
   }
 
-  /** 跨任务平均 pass@k / pass^k（每任务单独估计后再等权平均）。 */
   private static average(
     tasks: readonly EvalGateTask[],
     side: 'baseline' | 'candidate',
@@ -146,13 +184,72 @@ export class EvalReleaseGate {
     const total = tasks.reduce((sum, task) => {
       const runs = task[side];
       const estimate = PassAtKEstimator.estimate(
-        runs.filter((value) => value === 1).length,
-        runs.length,
-        k,
+        runs.filter((value) => value === 1).length, runs.length, k,
       );
       return sum + (pow ? estimate.passPowK : estimate.passAtK);
     }, 0);
     return total / tasks.length;
+  }
+
+  /** 按层配对显著性 + BH FDR；无 stratum 的任务归入 all。 */
+  private static strataOf(
+    tasks: readonly EvalGateTask[],
+    alpha: number,
+    minimumN: number,
+    k: number,
+  ): readonly EvalGateStratum[] {
+    const groups = new Map<string, EvalGateTask[]>();
+    for (const task of tasks) {
+      const key = task.stratum?.trim() || 'all';
+      const group = groups.get(key) ?? [];
+      group.push(task);
+      groups.set(key, group);
+    }
+    const rows = [...groups.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([stratum, group]) => {
+      const baselineRates = group.map((task) => EvalReleaseGate.rateOf(task.baseline));
+      const candidateRates = group.map((task) => EvalReleaseGate.rateOf(task.candidate));
+      return {
+        stratum,
+        taskCount: group.length,
+        baselinePassAtK: EvalReleaseGate.average(group, 'baseline', k, false),
+        candidatePassAtK: EvalReleaseGate.average(group, 'candidate', k, false),
+        baselinePassPowK: EvalReleaseGate.average(group, 'baseline', k, true),
+        candidatePassPowK: EvalReleaseGate.average(group, 'candidate', k, true),
+        significance: PairedSignificanceTest.compareRates(baselineRates, candidateRates, alpha, minimumN),
+        qValue: 1,
+      };
+    });
+    const adjusted = BenjaminiHochberg.adjust(rows.map((row) => row.significance.pValue));
+    return rows.map((row, index) => ({ ...row, qValue: adjusted.qValues[index] ?? 1 }));
+  }
+
+  /** 固定失败分类计数；候选有失败的任务才计入，缺省 unknown。 */
+  private static failureCounts(tasks: readonly EvalGateTask[]): Readonly<Record<EvalFailureClass, number>> {
+    const counts = Object.fromEntries(EvalReleaseGate.FAILURE_CLASSES.map((key) => [key, 0])) as Record<EvalFailureClass, number>;
+    for (const task of tasks) {
+      if (!task.candidate.some((value) => value !== 1)) continue;
+      const key = task.failureClass ?? 'unknown';
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  /** 恢复标签计数；候选有失败的任务才计入，缺省 no-retry。 */
+  private static recoveryCounts(tasks: readonly EvalGateTask[]): Readonly<Record<EvalRecoveryLabel, number>> {
+    const counts = Object.fromEntries(EvalReleaseGate.RECOVERY_LABELS.map((key) => [key, 0])) as Record<EvalRecoveryLabel, number>;
+    for (const task of tasks) {
+      if (!task.candidate.some((value) => value !== 1)) continue;
+      const key = task.recoveryLabel ?? 'no-retry';
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  private static emptyIntervals(): EvalGateConfidenceIntervals {
+    return {
+      baselinePassAtK: [0, 0], candidatePassAtK: [0, 0],
+      baselinePassPowK: [0, 0], candidatePassPowK: [0, 0], deltaRate: [0, 0],
+    };
   }
 
   /** 非法/不足样本统一返回 inconclusive，绝不以 0 值冒充有效结论。 */
@@ -165,15 +262,13 @@ export class EvalReleaseGate {
       candidatePassAtK: 0,
       baselinePassAtK: 0,
       significance: {
-        n: 0,
-        totalPairs: 0,
-        delta: 0,
-        pValue: 1,
-        alpha,
-        significant: false,
-        sufficient: false,
-        reasons: [reason],
+        n: 0, totalPairs: 0, delta: 0, pValue: 1, alpha,
+        significant: false, sufficient: false, reasons: [reason],
       },
+      confidenceIntervals: EvalReleaseGate.emptyIntervals(),
+      strata: [],
+      failureTaxonomy: Object.fromEntries(EvalReleaseGate.FAILURE_CLASSES.map((key) => [key, 0])) as Record<EvalFailureClass, number>,
+      recoveryLabels: Object.fromEntries(EvalReleaseGate.RECOVERY_LABELS.map((key) => [key, 0])) as Record<EvalRecoveryLabel, number>,
     };
   }
 
@@ -195,8 +290,7 @@ export class EvalReleaseGate {
       }
       return { verdict: 'pass', reasons: ['SIGNIFICANT_IMPROVEMENT'] };
     }
-    if (candidatePassAtK >= baselinePassAtK - tolerance &&
-      candidatePassPowK >= baselinePassPowK - tolerance) {
+    if (candidatePassAtK >= baselinePassAtK - tolerance && candidatePassPowK >= baselinePassPowK - tolerance) {
       return { verdict: 'pass', reasons: ['NO_MATERIAL_REGRESSION'] };
     }
     return { verdict: 'conditional', reasons: ['UNSIGNIFICANT_REGRESSION'] };

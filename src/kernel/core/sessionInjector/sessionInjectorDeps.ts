@@ -14,6 +14,8 @@ export interface SessionInjectorDeps {
   readonly skills?: SkillRegistryPort | undefined;
   /** 长期记忆端口（缺省 = primer 无数据可注入）。 */
   readonly longTermMemory?: LongTermMemoryPort | undefined;
+  /** 长期记忆强制作用域；缺省不限制。 */
+  readonly memoryScopeId?: string | undefined;
   /** 只注入可信记忆（`trust:'untrusted'` 不进入 primer；缺省 false 保持旧行为）。 */
   readonly trustedOnly?: boolean | undefined;
   /** 多技能注入总字符预算（缺省 12000，也可用 `ATTESTKERN_SKILL_BUDGET_CHARS`）。 */

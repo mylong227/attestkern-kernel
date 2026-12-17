@@ -3,7 +3,7 @@
  * 离线复核审计交付物（M16 审计包 / M18 选择性披露包 / M20 交付编码）。
  *
  * 用法：
- *   node scripts/verifyBundle.ts <bundle.json|evidence.json|disclosure.json|*.gz|manifest.json> [trust.json] [--passphrase=口令]
+ *   node scripts/verifyBundle.ts <bundle.json|evidence.json|disclosure.json|*.gz|manifest.json> [trust.json] [--passphrase=口令] [--require-evidence]
  *
  * - `bundle.json`：`AuditBundles.build()` 导出的 JSON（或 `{bundle, signature}` 已签名形态）；
  * - `evidence.json`：独立的 in-toto/DSSE 证据信封（须配 `--evidence-verifier`）；
@@ -41,6 +41,7 @@ const MAX_INFLATED_BYTES = 64 * 1024 * 1024;
 const argv = process.argv.slice(2);
 const passphraseArg = argv.find((arg) => arg.startsWith('--passphrase='));
 const evidenceVerifierArg = argv.find((arg) => arg.startsWith('--evidence-verifier='));
+const requireEvidence = argv.includes('--require-evidence');
 const positional = argv.filter((arg) => !arg.startsWith('--'));
 const [bundlePath, trustPath] = positional;
 if (bundlePath === undefined) {
@@ -179,9 +180,15 @@ if (rawTrustStore !== undefined && (!isJsonObject(rawTrustStore) ||
   process.exit(2);
 }
 const trustStore = rawTrustStore as TrustStore | undefined;
+const evidenceTrustStore = trustStore === undefined
+  ? undefined
+  : Object.fromEntries(Object.entries(trustStore).filter((entry): entry is [string, string] =>
+      typeof entry[1] === 'string'));
 const evidenceVerifier = await loadEvidenceVerifier(evidenceVerifierArg);
 const options = {
   ...(trustStore === undefined ? {} : { trustStore }),
+  ...(evidenceTrustStore === undefined ? {} : { evidenceTrustStore }),
+  ...(requireEvidence ? { requireEvidence: true } : {}),
   ...(evidenceVerifier === undefined ? {} : {
     ...(evidenceVerifier.policy === undefined ? {} : { evidencePolicy: evidenceVerifier.policy }),
     verifyEvidence: evidenceVerifier.verifySignature,

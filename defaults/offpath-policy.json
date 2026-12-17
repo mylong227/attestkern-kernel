@@ -1859,10 +1859,6 @@
       "reason": "FDR 校正结果纯类型（规则 9 单类型拆分）"
     },
     {
-      "file": "src/kernel/receipts/evidence/evidenceAnchoring.ts",
-      "reason": "证据批量锚定编排（C 类外部适配器可选入口，/receipts 子路径导出）"
-    },
-    {
       "file": "src/contracts/ports/eval/evalGateProvenance.ts",
       "reason": "评测报告可复现元数据纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
     },
@@ -1871,124 +1867,44 @@
       "reason": "版本化评测发布报告纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
     },
     {
-      "file": "src/contracts/ports/receipts/transparencyAnchorPort.ts",
-      "reason": "可选透明日志批量锚端口（C 类外部适配器契约，核心不绑定具体服务）"
+      "file": "src/contracts/ports/eval/evalFailureClass.ts",
+      "reason": "评测失败分类法纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
     },
     {
-      "file": "src/contracts/ports/receipts/evidenceAnchorBatchResult.ts",
-      "reason": "批量锚定结果纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
+      "file": "src/contracts/ports/eval/evalRecoveryLabel.ts",
+      "reason": "评测恢复标签纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalGateStratum.ts",
+      "reason": "分层配对检验结果纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalGateConfidenceIntervals.ts",
+      "reason": "分层 bootstrap 置信区间纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/kernel/eval/statistics/stratifiedBootstrapEstimator.ts",
+      "reason": "评测分层 bootstrap 估计器（/eval 子路径导出，纯统计逻辑）"
     },
     {
       "file": "src/contracts/ports/receipts/witnessQuorumOptions.ts",
       "reason": "见证 quorum 安全阈值选项纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
     },
     {
-      "file": "src/contracts/ports/receipts/evidenceAnchorReceipt.ts",
-      "reason": "批量锚定回执纯类型（规则 9 单类型拆分，/receipts 消费者按需引用）"
-    },
-    {
-      "file": "src/kernel/adapters/policy/authZenFloorPolicy.ts",
-      "reason": "P1-E AuthZEN floor 组合器：由 governance 子路径按需装配，内置不可覆盖策略 + 外部 PDP fail-closed"
-    },
-    {
       "file": "src/kernel/adapters/policy/authZenFactsProjector.ts",
       "reason": "P1-E AuthZEN 四元组到策略事实表投影：由 governance 子路径按需装配"
-    },
-    {
-      "file": "src/kernel/adapters/policy/authZenRequestGuard.ts",
-      "reason": "P1-E AuthZEN 请求形状守卫：由 governance 子路径按需装配，属性缺失 fail-closed"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenVerdict.ts",
-      "reason": "P1-E floor 组合裁决纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenRequest.ts",
-      "reason": "P1-E AuthZEN 四元组请求纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenActor.ts",
-      "reason": "P1-E AuthZEN subject 身份纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenDecisionPort.ts",
-      "reason": "P1-E AuthZEN PEP↔PDP 端口纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenDecisionResponse.ts",
-      "reason": "P1-E AuthZEN 决策响应纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenFloorOptions.ts",
-      "reason": "P1-E floor 组合器选项纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenContext.ts",
-      "reason": "P1-E AuthZEN context 纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenResource.ts",
-      "reason": "P1-E AuthZEN resource 纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenAction.ts",
-      "reason": "P1-E AuthZEN action 纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenEvaluationStatus.ts",
-      "reason": "P1-E AuthZEN 求值状态纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenDecision.ts",
-      "reason": "P1-E AuthZEN 裁决纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/security/authzen/authZenFloorMode.ts",
-      "reason": "P1-E floor 执行模式纯类型（规则 9 单类型拆分，/governance 消费者按需引用）"
     },
     {
       "file": "src/kernel/retrieval/retrievalAblation.ts",
       "reason": "P1-F 逐层消融评测：由 eval 子路径按需装配，纯逻辑离线诊断"
     },
     {
-      "file": "src/kernel/retrieval/retrievalPoisoningGate.ts",
-      "reason": "P1-F 检索期投毒闸门：由 eval 子路径按需装配，复用 PromptInjectionGuard"
-    },
-    {
-      "file": "src/kernel/retrieval/contextualPrefixBuilder.ts",
-      "reason": "P1-F 情境前缀化：由 eval 子路径按需装配，确定性元数据前缀"
-    },
-    {
-      "file": "src/kernel/retrieval/retrievalFusion.ts",
-      "reason": "P1-F 多路 RRF 融合编排：由 eval 子路径按需装配，复用 SemanticIndex.rrfMerge"
-    },
-    {
       "file": "src/contracts/ports/retrieval/retrievalAblationCase.ts",
       "reason": "P1-F 消融用例纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
     },
     {
-      "file": "src/contracts/ports/retrieval/gateCandidate.ts",
-      "reason": "P1-F 闸门候选纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
-    },
-    {
       "file": "src/contracts/ports/retrieval/retrievalAblationRow.ts",
       "reason": "P1-F 消融层指标纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/retrieval/contextualPrefixOptions.ts",
-      "reason": "P1-F 情境前缀选项纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/retrieval/retrievalGatePolicy.ts",
-      "reason": "P1-F 闸门策略纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/retrieval/retrievalGateVerdict.ts",
-      "reason": "P1-F 闸门裁决纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
-    },
-    {
-      "file": "src/contracts/ports/retrieval/retrievalGateProblemCode.ts",
-      "reason": "P1-F 闸门问题码纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
     },
     {
       "file": "src/contracts/ports/retrieval/retrievalAblationReport.ts",
@@ -2105,22 +2021,6 @@
     {
       "file": "src/contracts/ports/runtime/durable/durableResumeProblemCode.ts",
       "reason": "Durable 恢复问题码纯类型（规则 9 单类型拆分）"
-    },
-    {
-      "file": "src/kernel/observability/attributeCoalescer.ts",
-      "reason": "新旧字段归并器（P1-D 字段漂移 gen_ai.system→provider.name，COALESCE 不求和；/runtime 导出）"
-    },
-    {
-      "file": "src/contracts/ports/telemetry/attributeCoalesceField.ts",
-      "reason": "字段归并对纯类型（规则 9 单类型拆分）"
-    },
-    {
-      "file": "src/contracts/ports/telemetry/attributeCoalesceResult.ts",
-      "reason": "字段归并结果纯类型（规则 9 单类型拆分）"
-    },
-    {
-      "file": "src/contracts/ports/telemetry/coalescableAttribute.ts",
-      "reason": "可归并属性纯类型（规则 9 单类型拆分，从实现文件拆出以守规则 9）"
     },
     {
       "file": "src/kernel/eval/statistics/evalBudgetProfilePolicy.ts",

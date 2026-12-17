@@ -30,10 +30,10 @@
 /**
  * 本仓对齐所依据的 semconv 版本（**版本锚**）。
  *
- * 来源：报告 §3.7 的调研（GenAI 约定全线 Development，最新版本 v1.44.0）。升级此常量务必同时复核
+ * 来源：报告 §3.7 的调研（GenAI semantic-conventions-genai 处于 Development，锁 v0.1.0）。升级此常量务必同时复核
  * {@link GEN_AI_KEYS} 与一致性测试里钉住的键集。
  */
-export const SEMCONV_VERSION = '1.44.0';
+export const SEMCONV_VERSION = '0.1.0';
 
 /**
  * 本仓发出的 **GenAI 标准键**（spans 侧）。

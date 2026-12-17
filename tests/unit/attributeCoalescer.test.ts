@@ -76,3 +76,16 @@ test('重复键取首个非空值（确定性，不受顺序抖动影响首个�
   ], FIELD);
   assert.equal(r.value, 'first');
 });
+
+test('normalize：OTLP 导出边界消费侧归并，旧键不残留且非目标键保留', () => {
+  const normalized = AttributeCoalescer.normalize([
+    attr(FIELD.legacy, { stringValue: 'openai' }),
+    attr('gen_ai.request.model', { stringValue: 'gpt-4' }),
+    attr(FIELD.primary, { stringValue: 'anthropic' }),
+  ], [FIELD]);
+  assert.deepEqual(normalized, [
+    { key: 'gen_ai.request.model', value: { stringValue: 'gpt-4' } },
+    { key: FIELD.primary, value: { stringValue: 'anthropic' } },
+  ]);
+  assert.deepEqual(AttributeCoalescer.normalize(undefined, [FIELD]), []);
+});

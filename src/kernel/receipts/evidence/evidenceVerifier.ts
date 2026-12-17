@@ -8,6 +8,7 @@ import { Shape } from '../../util/shapeGuard/shape.ts';
 import { EvidenceEnvelopeBuilder } from './evidenceEnvelopeBuilder.ts';
 import { EvidenceEnvelopeGuard } from './evidenceEnvelopeGuard.ts';
 import { InTotoStatements } from './inTotoStatements.ts';
+import { Ed25519PublicKey } from '../../util/ed25519PublicKey.ts';
 
 /**
  * 证据信封离线验证器（fail-closed）。
@@ -87,6 +88,33 @@ export class EvidenceVerifier {
       anchorPresent,
       anchorVerified: anchorsVerified,
     };
+  }
+
+  /**
+   * 用调用方带外钉住的 Ed25519 公钥表做离线验证；缺 signerId 对应公钥即拒绝。
+   * @param envelope 证据信封。
+   * @param publicKeys signerId → SPKI PEM / ssh-ed25519 公钥。
+   * @param policy 验证策略（缺省要求锚）。
+   * @param anchorVerifier 外部锚验证回调。
+   */
+  public static verifyEd25519(
+    envelope: unknown,
+    publicKeys: Readonly<Record<string, string>>,
+    policy: EvidencePolicy = EvidenceVerifier.DEFAULT_POLICY,
+    anchorVerifier?: (anchor: EvidenceAnchor, payloadHash: string) => boolean,
+  ): EvidenceVerdict {
+    if (!Shape.isObject(publicKeys)) return EvidenceVerifier.invalid('INVALID_TRUST_STORE');
+    const verify = (signerId: string, bytes: Uint8Array, signature: Uint8Array): boolean => {
+      const key = publicKeys[signerId];
+      if (typeof key !== 'string' || key.trim() === '') return false;
+      return Ed25519PublicKey.verifyMaterial(
+        Buffer.from(bytes),
+        Buffer.from(signature).toString('base64url'),
+        key,
+        'base64url',
+      );
+    };
+    return EvidenceVerifier.verify(envelope, verify, policy, anchorVerifier);
   }
 
   /** payload 必须是规范化的 in-toto Statement v1 JSON。 */

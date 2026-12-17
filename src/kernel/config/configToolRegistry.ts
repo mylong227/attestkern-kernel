@@ -117,6 +117,7 @@ export class ConfigToolRegistry {
       supervisor: seed.supervisor,
       rolePolicy: seed.rolePolicy,
       role: seed.role,
+      ...(seed.authZenPolicy !== undefined ? { authZenPolicy: seed.authZenPolicy } : {}),
     });
   }
 
@@ -411,8 +412,8 @@ export class ConfigToolRegistry {
   ): void {
     // #S28 长期记忆：remember/recall 跨会话持久 fact 读写（仅当长期记忆端口存在）。
     if (longTerm !== undefined) {
-      const rememberTool = new RememberTool(longTerm);
-      const recallTool = new RecallTool(longTerm);
+      const rememberTool = new RememberTool(longTerm, seed.longTermMemoryScope);
+      const recallTool = new RecallTool(longTerm, seed.longTermMemoryScope);
       registry.register(rememberTool.definition, (call, ctx) => rememberTool.handle(call, ctx));
       registry.register(recallTool.definition, (call, ctx) => recallTool.handle(call, ctx));
     }

@@ -40,6 +40,30 @@ export class AttributeCoalescer {
     return { value: undefined, source: 'none', conflict: false };
   }
 
+  /** 对观测属性数组做原地语义等价归一：移除旧键/冲突新键，只写回一个新键值。 */
+  public static normalize(
+    attributes: readonly CoalescableAttribute[] | undefined,
+    fields: readonly AttributeCoalesceField[],
+  ): readonly CoalescableAttribute[] {
+    const list = Array.isArray(attributes) ? attributes : [];
+    const owned = new Set<string>();
+    for (const field of fields) {
+      owned.add(field.primary);
+      owned.add(field.legacy);
+    }
+    const output: CoalescableAttribute[] = list
+      .filter((attribute) => attribute !== null && typeof attribute === 'object' &&
+        typeof attribute.key === 'string' && !owned.has(attribute.key))
+      .map((attribute) => ({ key: attribute.key, value: attribute.value }));
+    for (const field of fields) {
+      const coalesced = AttributeCoalescer.coalesce(list, field);
+      if (coalesced.value !== undefined) {
+        output.push({ key: field.primary, value: { stringValue: coalesced.value } });
+      }
+    }
+    return output;
+  }
+
   /** 提取非空字符串值（兼容 stringValue / 裸字符串）。 */
   private static stringValue(value: unknown): string | undefined {
     if (typeof value === 'string') return value.trim() === '' ? undefined : value;

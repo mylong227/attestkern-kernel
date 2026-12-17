@@ -21,6 +21,7 @@ test('已完成单元 + 无歧义 effect + 版本一致 → 可安全恢复', ()
 
 test('effect=unknown → EFFECT_AMBIGUOUS + 定位 effectId', () => {
   const r = DurableResumeGuard.evaluate(req({
+    unit: { unitId: 'u-1', completed: true, effectIds: ['e-1', 'e-2', 'e-3'] },
     effects: [
       { effectId: 'e-1', state: 'retry_safe' },
       { effectId: 'e-2', state: 'unknown' },
@@ -103,4 +104,19 @@ test('空 effects + 完成单元 + 版本一致 → 可恢复（无副作用单�
     effects: [],
   }));
   assert.equal(r.canResume, true);
+});
+
+test('recovery unit 与 effect 集合必须双向覆盖：缺项/越界均拒绝', () => {
+  const missing = DurableResumeGuard.evaluate(req({
+    unit: { unitId: 'u-1', completed: true, effectIds: ['e-1', 'e-2'] },
+    effects: [{ effectId: 'e-1', state: 'completed' }],
+  }));
+  assert.equal(missing.canResume, false);
+  assert.ok(missing.problems.includes('RECOVERY_UNIT_EFFECT_MISSING'));
+  const extra = DurableResumeGuard.evaluate(req({
+    unit: { unitId: 'u-1', completed: true, effectIds: [] },
+    effects: [{ effectId: 'foreign', state: 'completed' }],
+  }));
+  assert.equal(extra.canResume, false);
+  assert.ok(extra.problems.includes('RECOVERY_UNIT_EFFECT_UNKNOWN'));
 });

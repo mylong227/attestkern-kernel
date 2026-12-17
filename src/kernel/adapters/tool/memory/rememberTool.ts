@@ -44,7 +44,10 @@ export class RememberTool {
   /**
    * @param memory 长期记忆端口（事实落盘与计数均经它）。
    */
-  public constructor(private readonly memory: LongTermMemoryPort) {}
+  public constructor(
+    private readonly memory: LongTermMemoryPort,
+    private readonly scopeId?: string | undefined,
+  ) {}
 
   /** 写入一条长期记忆事实。
    * @param call 工具调用（实参含 fact，可选 topic/importance）。
@@ -66,7 +69,7 @@ export class RememberTool {
         ? (call.arguments['importance'] as number)
         : 3;
     const importance = Math.min(5, Math.max(1, Math.round(rawImportance)));
-    const existing = this.memory.all();
+    const existing = this.memory.all(this.scopeId);
     const normalized = MemoryValueSlot.normalize(factText);
     // 完全重复（归一化后逐字相同）：不新增，如实回 duplicate——旧实现无论是否真的落盘都回
     // `stored:true`，调用方（模型）从此以为更正已生效。
@@ -109,6 +112,7 @@ export class RememberTool {
       sessionId: context.sessionId,
       source: 'tool' as const,
       recordedAt: nowIso,
+      ...(this.scopeId !== undefined ? { scopeId: this.scopeId } : {}),
       ...(validAt === undefined ? {} : { validAt }),
     };
     this.memory.remember(fact);

@@ -55,6 +55,20 @@ export class DurableResumeGuard {
         ambiguous.push(e.effectId);
       }
     }
+    const unitEffects = unitObj !== undefined && Array.isArray(unitObj.effectIds)
+      ? unitObj.effectIds
+      : undefined;
+    const unitSet = new Set<string>();
+    if (unitEffects === undefined || !unitEffects.every((id) => {
+      if (typeof id !== 'string' || id.trim() === '' || unitSet.has(id)) return false;
+      unitSet.add(id);
+      return true;
+    })) {
+      problems.push('INVALID_INPUT');
+    } else {
+      if ([...unitSet].some((id) => !seen.has(id))) problems.push('RECOVERY_UNIT_EFFECT_MISSING');
+      if ([...seen].some((id) => !unitSet.has(id))) problems.push('RECOVERY_UNIT_EFFECT_UNKNOWN');
+    }
 
     // 版本契约：不一致且未显式声明兼容 → 拒绝（已声明 INVALID_INPUT 的脏输入不再叠加误判）。
     if (versionObj !== undefined &&

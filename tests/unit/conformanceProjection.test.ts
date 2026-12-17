@@ -44,13 +44,19 @@ test('预期失败项通过 → expected-failure-passed（基线腐化检出）'
   assert.ok(report.problems.some((p) => p.code === 'expected-failure-passed'));
 });
 
-test('形状非法（非数组 / 缺 id / 重复 id / 全 INFO / 坏哈希）→ TypeError', () => {
+test('重复 check id 按 AND 合并：任一失败即失败，全部通过才通过', () => {
+  const failed = ConformanceProjection.project([
+    { id: 'meta', status: 'SUCCESS' },
+    { id: 'meta', status: 'FAILURE' },
+    { id: 'ok', status: 'SUCCESS' },
+    { id: 'ok', status: 'SUCCESS' },
+  ], REQ, HASH);
+  assert.deepEqual(failed.results, { meta: false, ok: true });
+});
+
+test('形状非法（非数组 / 缺 id / 全 INFO / 坏哈希）→ TypeError', () => {
   assert.throws(() => ConformanceProjection.project(null as never, REQ, HASH), TypeError);
   assert.throws(() => ConformanceProjection.project([{ status: 'SUCCESS' }] as never, REQ, HASH), TypeError);
-  assert.throws(() => ConformanceProjection.project([
-    { id: 'x', status: 'SUCCESS' },
-    { id: 'x', status: 'FAILURE' },
-  ], REQ, HASH), TypeError);
   assert.throws(() => ConformanceProjection.project([{ id: 'i', status: 'INFO' }], REQ, HASH), TypeError);
   assert.throws(() => ConformanceProjection.project([{ id: 'x', status: 'SUCCESS' }], REQ, 'bad'), TypeError);
 });

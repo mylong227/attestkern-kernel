@@ -42,6 +42,7 @@ import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMe
 import type { ToolResultSpillerPort } from '../../contracts/ports/context/toolResultSpillerPort.ts';
 import { DEFAULT_GOAL_MAX_ITERATIONS } from '../autonomy/goalRunner.ts';
 import type { LspPort } from '../../contracts/ports/tool/lsp/lspPort.ts';
+import type { AuthZenPolicyEvaluator } from '../../contracts/ports/security/authzen/authZenPolicyEvaluator.ts';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import { Ed25519AgentIdentity } from '../adapters/identity/ed25519AgentIdentity.ts';
 import { LspProcessAdapter } from '../adapters/lsp/lspProcessAdapter.ts';
@@ -447,6 +448,7 @@ export class ConfigBuilder {
     planMode: boolean,
     todo?: TodoPort | undefined,
     userResponder?: UserResponder | undefined,
+    authZenPolicy?: AuthZenPolicyEvaluator | undefined,
   ): SubagentPortSeed {
     const rbacRole = partial.rbac?.enabled === true ? partial.rbac.role : undefined;
     const rolePolicy =
@@ -469,7 +471,9 @@ export class ConfigBuilder {
       escalation,
       elevatedSandbox,
       longTermMemory,
+      ...(partial.longTermMemoryScope !== undefined ? { longTermMemoryScope: partial.longTermMemoryScope } : {}),
       ...(rolePolicy !== undefined ? { rolePolicy, role: rbacRole } : {}),
+      ...(authZenPolicy !== undefined ? { authZenPolicy } : {}),
       // todo / responder 透传（2026-11-01 接线收口）：子代「待办未完成」纠偏必须读
       // `todo_write` 写入的同一端口；responder 透传防子代重建工具集时提问退化为占位答案。
       todo,

@@ -87,6 +87,7 @@ export class Runtime {
       // 等待超时改为抛挂起（回合以 interrupted 收尾，宿主经 resumeSuspended 注入结论续跑）。
       // 缺省 deny 行为不变；判定单一出口见 ApprovalSuspendPolicy（config 显式值优先于 env）。
       onApprovalTimeout: ApprovalSuspendPolicy.enabled(config) ? 'suspend' : 'deny',
+      ...(config.authZenEvaluator !== undefined ? { authZenPolicy: config.authZenEvaluator } : {}),
     });
     // U4 RLVR 进化闭环：启用时构造「可验证门禁 + RLVR sample-filter-replay」控制器并赋给 runtime.evolution，
     // 取代/补充 config.evolution 注入（装配细节见 {@link evolutionOf}）。缺省关，零破坏。

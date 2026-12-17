@@ -301,7 +301,14 @@ export class McpHttpServer {
     }
     const mismatch = McpHttp.headerMismatchOf(request, messages, body.batch);
     if (mismatch !== undefined) {
-      this.respondError(response, 400, mismatch.code, mismatch.message, mismatch.data);
+      this.respondError(
+        response,
+        400,
+        mismatch.code,
+        mismatch.message,
+        mismatch.data,
+        McpHttpServer.requestIdOf(messages[0]),
+      );
       return;
     }
     const first = messages[0];
@@ -620,5 +627,10 @@ export class McpHttpServer {
    */
   private static messageOf(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  /** 校验失败时尽量保留客户端请求 id，避免响应流 schema 丢失关联。 */
+  private static requestIdOf(message: RpcMessage | undefined): number | string | null {
+    return message !== undefined && 'id' in message ? message.id : null;
   }
 }

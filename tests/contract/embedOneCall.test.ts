@@ -32,7 +32,6 @@ import {
 import {
   AuditBundles,
   DisclosurePacks,
-  EvidenceEnvelopeBuilder,
   ExecutionCertificates,
   type SignedAuditBundle,
   type SignedDisclosurePack,
@@ -694,29 +693,27 @@ test('m11-embed-audit-evidence：exportAuditBundle options 可携带外部签名
     const result = await kernel.runTask('执行一条命令');
     await kernel.receipts?.flush();
     const keyPair = generateKeyPairSync('ed25519');
-    const evidence = EvidenceEnvelopeBuilder.seal({
-      statement: {
-        _type: 'https://in-toto.io/Statement/v1',
-        subject: [{ name: 'audit:bundle', digest: { sha256: 'd'.repeat(64) } }],
-        predicateType: 'https://attestkern.dev/evidence/audit-bundle/v1',
-        predicate: { sessionId: result.sessionId },
-      },
-      payloadType: 'application/vnd.in-toto+json',
-      signerId: 'boundary-signer',
-      sign: (bytes) => signSync(null, bytes, keyPair.privateKey),
-      anchors: [{ kind: 'rekor', value: 'proof', anchoredAt: '2026-12-16T00:00:00Z' }],
-    });
-    assert.ok(evidence);
     const exported = await kernel.exportAuditBundle(
       [result.sessionId],
       undefined,
       undefined,
       undefined,
-      { evidence },
+      {
+        evidenceSigner: {
+          signerId: 'boundary-signer',
+          sign: (bytes) => signSync(null, bytes, keyPair.privateKey),
+        },
+        transparencyAnchor: {
+          anchor: async (payloadHashes) => payloadHashes.map((payloadHash) => ({
+            payloadHash,
+            anchors: [{ kind: 'rekor' as const, value: 'proof', anchoredAt: '2026-12-16T00:00:00Z' }],
+          })),
+        },
+      },
     );
     const signed = JSON.parse(await readFile(exported.bundlePath as string, 'utf8')) as SignedAuditBundle;
     const trust = JSON.parse(await readFile(exported.trustPath, 'utf8')) as Record<string, string>;
-    assert.deepEqual(signed.bundle.evidence, evidence);
+    assert.ok(signed.bundle.evidence !== undefined, '显式外部签名器应自动产出绑定审计包核心摘要的证据信封');
     const verdict = AuditBundles.verify(signed, {
       trustStore: trust,
       evidencePolicy: { requireAnchor: true, trustedSigners: ['boundary-signer'] },

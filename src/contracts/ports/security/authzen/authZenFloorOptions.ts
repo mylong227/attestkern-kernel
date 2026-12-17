@@ -11,4 +11,6 @@ export interface AuthZenFloorOptions {
   readonly onExternalError?: 'deny' | 'ask' | undefined;
   /** 组合器标识（写入审计理由），缺省 `authzen-floor`。 */
   readonly name?: string | undefined;
+  /** 外部 PDP 必须回报此策略包 SHA-256（缺省按严格模式要求）。 */
+  readonly expectedPolicyHash?: string | undefined;
 }

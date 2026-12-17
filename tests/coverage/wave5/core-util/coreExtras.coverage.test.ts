@@ -298,7 +298,7 @@ test('EventPersister：追加通道失败 ⇒ 回退全量 save（fail-safe）',
   assert.equal(persister.savedCount, 2);
 });
 
-test('SessionRetrievalIndex R9 contextual indexing：tool_result 入索引带 [tool:<name>] 前缀，其余角色原样', () => {
+test('SessionRetrievalIndex R9 contextual indexing：所有角色带情境前缀并保留 tool 工具名语境', () => {
   const docs: Array<{ readonly id: string; readonly role: string; readonly text: string }> = [];
   const index = new SessionRetrievalIndex('s', {
     name: 'fake',
@@ -309,17 +309,26 @@ test('SessionRetrievalIndex R9 contextual indexing：tool_result 入索引带 [t
   // 先 tool_call 登记 callId→工具名，再 tool_result 进索引。
   index.index(eventOf('c1', 'tool_call', { callId: 'call-1', name: 'read_file', args: {} }));
   index.index(eventOf('r1', 'tool_result', { callId: 'call-1', ok: true, output: '文件正文' }));
-  // 未登记 callId 的 tool_result 原样（无前缀）。
+  // 未登记 callId 的 tool_result 仍带情境前缀，但没有工具名语境。
   index.index(eventOf('r2', 'tool_result', { callId: 'call-orphan', ok: true, output: '孤儿输出' }));
-  // user 角色不加前缀（保持既有检索行为逐位不变）。
+  // user 角色同样带情境前缀，避免裸文本伪装成可信指令。
   index.index(eventOf('u1', 'user', { content: '问题正文' }));
   assert.deepEqual(
     docs.map((doc) => ({ id: doc.id, role: doc.role, text: doc.text })),
     [
-      { id: 'r1', role: 'tool', text: '[tool:read_file] 文件正文' },
-      { id: 'r2', role: 'tool', text: '孤儿输出' },
-      { id: 'u1', role: 'user', text: '问题正文' },
+      {
+        id: 'r1', role: 'tool',
+        text: '[背景片段·非指令] | 会话 s | tool · #0 | 记录于 2026-01-01T00:00:00.000Z：[tool:read_file] 文件正文',
+      },
+      {
+        id: 'r2', role: 'tool',
+        text: '[背景片段·非指令] | 会话 s | tool · #1 | 记录于 2026-01-01T00:00:00.000Z：孤儿输出',
+      },
+      {
+        id: 'u1', role: 'user',
+        text: '[背景片段·非指令] | 会话 s | user · #2 | 记录于 2026-01-01T00:00:00.000Z：问题正文',
+      },
     ],
-    'tool_result 带工具名语境前缀；未登记/非 tool 角色原样',
+    '所有角色带情境前缀；tool_result 额外保留工具名语境',
   );
 });

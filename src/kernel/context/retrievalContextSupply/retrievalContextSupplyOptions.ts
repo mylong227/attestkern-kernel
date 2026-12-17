@@ -10,6 +10,8 @@ import type { RetrievalSupplyReport } from "./retrievalSupplyReport.ts";
 export interface RetrievalContextSupplyOptions {
   /** 检索后端（组合根注入的 `RetrievalPort` 单例，与 `memory_search` 共用索引）。 */
   readonly retrieval: RetrievalPort;
+  /** 可选附加检索路（语义/文件/外部混合源）；多路经同一 RRF 融合后精排与预算裁剪。 */
+  readonly additionalRetrievals?: readonly RetrievalPort[] | undefined;
   /** 供给策略（校验器解析后的运行时形状）。 */
   readonly policy: RetrievalContextPolicy;
   /** token 估算访问器（与压缩器共享同一 TokenEstimator 实例，消并行缓存栈）。 */

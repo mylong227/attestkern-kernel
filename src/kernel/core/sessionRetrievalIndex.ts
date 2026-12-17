@@ -4,6 +4,7 @@ import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPor
 import type { RetrievalRole } from '../../contracts/ports/retrieval/retrievalRole.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
+import { ContextualPrefixBuilder } from '../retrieval/contextualPrefixBuilder.ts';
 
 /**
  * 会话事件的**检索索引**维护（从 `SessionRecorder` 拆出）。
@@ -188,10 +189,15 @@ export class SessionRetrievalIndex {
     event: SessionEvent,
     toolNamesByCall: ReadonlyMap<string, string>,
   ): RetrievalDoc {
-    if (doc.role !== 'tool') return doc;
+    const prefix = ContextualPrefixBuilder.build(doc);
+    if (doc.role !== 'tool') {
+      return { ...doc, text: `${prefix}${doc.text}` };
+    }
     const callId = (event.payload as Record<string, unknown>)['callId'];
     const toolName = typeof callId === 'string' ? toolNamesByCall.get(callId) : undefined;
-    if (toolName === undefined) return doc;
-    return { ...doc, text: `[tool:${toolName}] ${doc.text}` };
+    return {
+      ...doc,
+      text: toolName === undefined ? `${prefix}${doc.text}` : `${prefix}[tool:${toolName}] ${doc.text}`,
+    };
   }
 }

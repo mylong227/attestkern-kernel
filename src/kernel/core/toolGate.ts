@@ -24,6 +24,8 @@ export { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import type { ToolGateOptions } from "./toolGate/toolGateOptions.ts";
 import { ToolTargets } from './toolTargets.ts';
+import type { AuthZenPolicyEvaluator } from '../../contracts/ports/security/authzen/authZenPolicyEvaluator.ts';
+import { AuthZenToolRequestBuilder } from './authZenToolRequestBuilder.ts';
 
 /** 提权沙箱缺省 fail-closed：未注入 elevatedSandbox 时一律拒绝升级（防止提权重试变沙箱绕过）。 */
 export const FAIL_CLOSED_ELEVATED_SANDBOX: SandboxPort = {
@@ -97,6 +99,8 @@ export class ToolGate implements ToolGatePort {
    * 且每次放行都记一条 `preapproved-by-skill:*` 审计（归因可查）。
    */
   private readonly skillPreapproval: SkillPreapprovalPort | undefined;
+  /** AuthZEN 策略组合器（可选）：deny/ask 一律拒绝，permit 仍继续走内置审批/沙箱/计划门禁。 */
+  private readonly authZenPolicy: AuthZenPolicyEvaluator | undefined;
   /** 审批等待上限缺省值：5 分钟（人机交互的合理上界，超时按 fail-closed 拒绝）。 */
   private static readonly DEFAULT_APPROVAL_TIMEOUT_MS = ApprovalTimeout.DEFAULT_MS;
   /**
@@ -125,6 +129,7 @@ export class ToolGate implements ToolGatePort {
     this.approvalTimeoutMs = options.approvalTimeoutMs ?? ToolGate.DEFAULT_APPROVAL_TIMEOUT_MS;
     this.onApprovalTimeout = options.onApprovalTimeout ?? 'deny';
     this.skillPreapproval = options.skillPreapproval;
+    this.authZenPolicy = options.authZenPolicy;
   }
 
   /**
@@ -210,6 +215,10 @@ export class ToolGate implements ToolGatePort {
         return { callId: call.id, ok: false, error: verdict };
       }
     }
+    const authZenDenial = await this.authZenDenialReason(call, sessionId);
+    if (authZenDenial !== undefined) {
+      return { callId: call.id, ok: false, error: authZenDenial };
+    }
     // 每动作意图授权（正交于审批/沙箱/RBAC）：默认 shadow 只记高风险；enforce 才拒绝。
     const intent = this.intentPolicy.evaluate(call);
     if (!intent.allow) {
@@ -221,6 +230,34 @@ export class ToolGate implements ToolGatePort {
       return { callId: call.id, ok: false, error: denialReason };
     }
     return undefined;
+  }
+
+  /** AuthZEN 策略门（可选）：只允许外部策略收紧；permit 不跳过后续内置门禁。 */
+  private async authZenDenialReason(call: ToolCall, sessionId: string): Promise<string | undefined> {
+    if (this.authZenPolicy === undefined) return undefined;
+    try {
+      const verdict = await this.authZenPolicy.decide(AuthZenToolRequestBuilder.build(call, sessionId));
+      if (verdict.divergence) {
+        log.warn('tool.authzen.divergence', {
+          tool: call.name,
+          callId: call.id,
+          mode: verdict.mode,
+          external: verdict.externalWouldBe,
+        });
+      }
+      if (verdict.effective === 'permit') return undefined;
+      const source = verdict.external ?? verdict.floor;
+      const action = verdict.effective === 'ask' ? '要求人工审批' : '拒绝';
+      return `AuthZEN 策略${action}（${String(call.name)}）：${source.reasons.join('；') || '无理由'}；` +
+        `policy=${source.policyVersion}#${source.policyHash.slice(0, 12)}`;
+    } catch (error) {
+      log.warn('tool.authzen.error', {
+        tool: call.name,
+        callId: call.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return `AuthZEN 策略评估异常，已 fail-closed 拒绝（${String(call.name)}）`;
+    }
   }
 
   /**

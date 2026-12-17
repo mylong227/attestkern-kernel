@@ -1,4 +1,8 @@
 import type { PairedSignificance } from './pairedSignificance.ts';
+import type { EvalFailureClass } from './evalFailureClass.ts';
+import type { EvalRecoveryLabel } from './evalRecoveryLabel.ts';
+import type { EvalGateStratum } from './evalGateStratum.ts';
+import type { EvalGateConfidenceIntervals } from './evalGateConfidenceIntervals.ts';
 
 /** 评测发布门禁结论：把可靠性与显著性收敛为单一放行判定。 */
 export interface EvalGateVerdict {
@@ -16,4 +20,12 @@ export interface EvalGateVerdict {
   readonly baselinePassAtK: number;
   /** 配对显著性结论。 */
   readonly significance: PairedSignificance;
+  /** 95% 分层 bootstrap 置信区间（含效应量差）。 */
+  readonly confidenceIntervals: EvalGateConfidenceIntervals;
+  /** 按层配对检验 + Benjamini-Hochberg FDR 校正。 */
+  readonly strata: readonly EvalGateStratum[];
+  /** 固定失败分类计数（候选失败按任务计数）。 */
+  readonly failureTaxonomy: Readonly<Record<EvalFailureClass, number>>;
+  /** 恢复标签计数（候选失败按任务计数）。 */
+  readonly recoveryLabels: Readonly<Record<EvalRecoveryLabel, number>>;
 }

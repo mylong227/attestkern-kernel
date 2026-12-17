@@ -2,8 +2,14 @@
 
 ### Added
 - 多模型 k≥5 评测预算档位准入（`EvalBudgetProfilePolicy`，`/eval` 子路径 + `eval:budget` CLI）：发布前档要求去重模型数≥2、k≥5、评测凭据与预算获批、花费不超预算、held-out 摘要与公开集分离且合法、容器摘要合法；任一缺口即降为 smoke 且 `releaseEligible=false`，档位只降不升，不运行模型、不伪造评测结果。日常档单模型冒烟形状合法即放行，永不获得发布准入。统计强度仍复用 `EvalReleaseGate`，附 13 个可证伪用例与 CLI 自检。
+- 官方 MCP conformance 实机运行器（`npm run conformance:run`）：启动真实内核 MCP HTTP 端点（或 `--url` 外部端点），精确调用 `@modelcontextprotocol/conformance@0.2.0-alpha.12` 的 `--requirements 2026-07-28` 冻结要求集；只合并必需 server 场景，要求集 SHA-256 与 `defaults/conformance-baseline.json` 钉死，预期失败项转通过即 stale-baseline 判红；已接入 `npm run verify` 的 build 后阶段。
+- 评测子路径补齐 `StratifiedBootstrapEstimator`、`EvalGateConfidenceIntervals`、`EvalGateStratum`、`EvalFailureClass`、`EvalRecoveryLabel` 公开导出；`EvalReleaseGate` 输出分层配对检验、BH FDR q 值、95% 分层 bootstrap 区间、12 类失败分类与 4 类恢复标签。
+- 审计证据闭环：`AuditEvidenceComposer` 把 DSSE Statement 主体绑定到排除 `evidence` 的审计包核心摘要，`AuditBundles.verify` 在验签后做逐字重绑定复核；`exportAuditBundle` 支持 `evidenceSigner` 与 `transparencyAnchor`，`verifyBundle --require-evidence` 严格拒绝无证据包。
 
 ### Fixed
+- MCP Streamable HTTP 2026-07-28 协议偏差：`-32602`/`-32020`/`-32021`/`-32022` 统一返回 HTTP 400，未知/已移除方法返回 404 + `-32601`；头校验失败保留请求 JSON-RPC id；未知工具不再误入门禁并返回 `isError` 结果；未注入 resources/prompts 后端时按 `-32601` 如实拒绝。`ConformanceProjection` 对官方重复 check id 按 AND 合并。
+- 记忆/检索安全与作用域闭环：`longTermMemoryScope` 贯穿 `FileLongTermMemory`、抽取器、remember/recall 工具与子代理；抽取器默认拒 assistant/system 自我强化，显式 opt-in 的工具/助手来源事实标 `untrusted`；会话检索索引全部角色加确定性情境前缀并保留 `[tool:name]` 语境。
+- `WitnessQuorumVerifier` 组合 `2k−n>f` 阈值、strict/balanced profile、mirror 与 committedCount 截尾对账；`HmacWitness` 将 committedCount 纳入签名材料。AuthZEN 1.0 组合器接入运行期 `ToolGate`，外部策略只能收紧且异常 fail-closed。
 - 修复 `rekorOfflineVerifier` 形状非法用例的零断言缺口：断言直接落在测试块内，不再借辅助函数隐藏，`test:hygiene` 恢复全绿。
 - 重构 `EffectJournal` 2048 淘汰测试：一次性写满 JSONL 后由 `open()` 重放验证（等同 resume 场景），消除 4100 次 `appendSync+fsync` 造成的 77–115s 超时与长期 flaky。
 - 补齐 `NetworkIsolationBackendResolver` / `DurableResumeGuard` 的 null 脏输入守卫：`probe`/`request` 为 null 时 fail-closed 返回 `NO_PROBE` / `INVALID_INPUT`，不再抛裸 `TypeError`；附定向测试。
@@ -29,10 +35,10 @@
   - 网络隔离后端端口（`NetworkIsolationBackendPort` / `NetworkIsolationBackendResolver`，`/sandbox`）：宿主注入带证据 canary，不默认绑定 OS 后端；无后端/平台不符/异常/无证据/证据过期/未通过均保留基线档，不伪造 hard-block；与裸布尔 withCanary 互补。
   - Durable 三语义（`DurableResumeGuard`，`/runtime`）：recovery unit / effect ambiguity（复用 EffectState 单一真源）/ version contract 写入语义；歧义效果、未完成单元、版本不兼容均拒 resume，不绑 Temporal/DBOS。
   - 可观测性字段归并（`AttributeCoalescer`，`/runtime`）：gen_ai.system → gen_ai.provider.name 消费侧 COALESCE（新键优先、旧键回落、两键并存取新值标冲突），不求和/不拼接；不新增 emit 键，标准键集仍逐字钉死。
-- 官方 conformance 接入骨架（P1-D，`/eval`）：`ConformanceProjection` 把 MCP conformance `checks.json`
-（SUCCESS/FAILURE/WARNING/INFO，实测 0.1.16）投影成 `ConformanceObservation` 交基线守卫；`conformance:gate` CLI
-消费真实 TCK 产物并机读判红，附 `defaults/conformance-baseline.template.json`（未填哈希/预期失败项前刻意 fail-closed）。
-只消费真实结果、不伪造通过；本项目无独立 serve 入口，实机矩阵仍需宿主启动 MCP server 后取回 checks。
+- 官方 conformance 接入（P1-D，`/eval`）：`ConformanceProjection` 把 MCP conformance `checks.json`
+（SUCCESS/FAILURE/WARNING/INFO/SKIPPED，0.2.0-alpha.12 实测）投影成 `ConformanceObservation` 交基线守卫；
+`conformance:run` 跑真实 2026-07-28 冻结矩阵，`conformance:gate` 保留离线产物复核，模板与当前真实基线分离。
+只消费真实结果、不伪造通过。
 
 - 真实 Rekor 只读条目离线复核（P0-A 验收判据第 2 条，`/receipts`）：`RekorOfflineVerifier.verify` 四层 fail-closed 
 （叶哈希 = uuid 低 32 字节 / RFC 6962 包含证明重算根 / 校验点 signed note 签名 / SET 对规范 JSON 签名），公钥由调用方注入；

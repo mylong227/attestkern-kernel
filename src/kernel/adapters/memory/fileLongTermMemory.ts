@@ -68,6 +68,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
   private readonly maxRecallTokens: number;
   /** 是否启用自动准入/provenance（`options.governance` 或 `ATTESTKERN_MEMORY_GOVERNANCE=1`）。 */
   private readonly governance: boolean;
+  /** 适配器级强制作用域；所有读写/召回只触达该域（缺省不限制）。 */
+  private readonly scopeId: string | undefined;
 
   /**
    * @param path JSONL 存储文件路径。
@@ -96,6 +98,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     this.governance =
       options.governance ??
       (KernelEnv.raw(ENV.memoryGovernance) === '0' ? false : true);
+    const scope = options.scopeId?.trim();
+    this.scopeId = scope === undefined || scope === '' ? undefined : scope;
     this.load();
   }
 
@@ -161,7 +165,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
       this.persistAll(true);
     }
     // 图不单独落盘：进程重启后从 JSONL 读回的事实**重放**而来，保证派生索引与事实同源。
-    this.graph?.rebuild(this.facts, this.clock());
+    this.graph?.rebuild(this.visibleFacts(this.scopeId), this.clock());
   }
 
   /** 写入一条持久事实（内存追加 + 落盘）。
@@ -169,9 +173,16 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @returns 无返回值。
    */
   public remember(fact: MemoryFact): void {
-    const governed = this.governance ? this.governed(fact) : fact;
+    if (this.scopeId !== undefined && fact.scopeId !== undefined && fact.scopeId !== this.scopeId) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `MEMORY_SCOPE_MISMATCH: ${fact.scopeId} ≠ ${this.scopeId}`);
+    }
+    const scopeId = this.scopeId ?? fact.scopeId;
+    const target: MemoryFact = scopeId !== undefined && fact.scopeId === undefined
+      ? { ...fact, scopeId }
+      : fact;
+    const governed = this.governance ? this.governed(target) : target;
     if (this.governance) {
-      const admission = MemoryGovernance.admit(governed, this.facts);
+      const admission = MemoryGovernance.admit(governed, [...this.visibleFacts(scopeId)]);
       if (!admission.ok) {
         throw new AttestError(ErrorCode.INTERNAL_ERROR, 
           `MEMORY_REJECTED: ${String(admission.reason ?? 'unknown')}`,
@@ -294,11 +305,13 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @param k 取回条数
    * @returns 重排后的事实序列（衰减得分降序）
    */
-  public recall(query: string, k: number): readonly MemoryFact[] {
+  public recall(query: string, k: number, scopeId?: string): readonly MemoryFact[] {
     const trimmed = query.trim();
     if (trimmed === '' || k <= 0 || this.facts.length === 0) {
       return [];
     }
+    const effectiveScope = this.resolveScope(scopeId);
+    if (effectiveScope === null) return [];
     if (this.dirty || this.bm25 === undefined) {
       this.rebuild();
     }
@@ -322,6 +335,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     // 按事实插入序构造候选：与 BM25 旧路径同分同序（BM25 旧命中序对同分也是插入序），排序稳定。
     const items: ScoredFact[] = [];
     for (const fact of this.facts) {
+      if (effectiveScope !== undefined && fact.scopeId !== effectiveScope) continue;
       if (fact.tombstonedAt !== undefined) continue;
       if (!FileLongTermMemory.isVisibleAt(fact, nowMs)) continue;
       const score = scores.get(fact.id);
@@ -378,9 +392,10 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @returns 发生过淘汰（文件已重写）时为 true。
    */
   private enforceCapacity(): boolean {
-    if (this.maxFacts <= 0 || this.facts.length <= this.maxFacts) return false;
-    const overflow = this.facts.length - this.maxFacts;
-    const victims = [...this.facts]
+    const scoped = this.visibleFacts(this.scopeId);
+    if (this.maxFacts <= 0 || scoped.length <= this.maxFacts) return false;
+    const overflow = scoped.length - this.maxFacts;
+    const victims = [...scoped]
       .sort(
         (a, b) =>
           a.importance - b.importance ||
@@ -388,8 +403,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
           (a.id < b.id ? -1 : 1),
       )
       .slice(0, overflow);
-    const remove = new Set(victims.map((fact) => fact.id));
-    this.facts = this.facts.filter((fact) => !remove.has(fact.id));
+    const remove = new Set(victims);
+    this.facts = this.facts.filter((fact) => !remove.has(fact));
     this.graph?.rebuild(this.facts, this.clock());
     log.warn('memory.capacity.evicted', { removed: remove.size, maxFacts: this.maxFacts });
     this.persistAll();
@@ -417,21 +432,26 @@ export class FileLongTermMemory implements LongTermMemoryPort {
   /** 全部事实。
    * @returns 全部事实列表（插入序）。
    */
-  public all(): readonly MemoryFact[] {
-    return this.facts;
+  public all(scopeId?: string): readonly MemoryFact[] {
+    const effectiveScope = this.resolveScope(scopeId);
+    return effectiveScope === null ? [] : [...this.visibleFacts(effectiveScope)];
   }
 
   /** 事实总数。 */
   public get count(): number {
-    return this.facts.length;
+    return this.scopeId === undefined ? this.facts.length : this.visibleFacts(this.scopeId).length;
   }
 
   /** 按 ID 取单条事实。
    * @param id 事实 id。
    * @returns 对应事实；不存在时为 undefined。
    */
-  public get(id: string): MemoryFact | undefined {
-    return this.facts.find((fact) => fact.id === id);
+  public get(id: string, scopeId?: string): MemoryFact | undefined {
+    const effectiveScope = this.resolveScope(scopeId);
+    if (effectiveScope === null) return undefined;
+    return this.facts.find(
+      (fact) => fact.id === id && (effectiveScope === undefined || fact.scopeId === effectiveScope),
+    );
   }
 
   /** 编辑一条事实（内存 + 整文件原子重写）。
@@ -440,7 +460,9 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @returns 是否编辑成功（id 不存在为 false）。
    */
   public update(id: string, patch: MemoryFactPatch): boolean {
-    const idx = this.facts.findIndex((fact) => fact.id === id);
+    const idx = this.facts.findIndex(
+      (fact) => fact.id === id && (this.scopeId === undefined || fact.scopeId === this.scopeId),
+    );
     if (idx === -1) {
       return false;
     }
@@ -492,7 +514,9 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     let changed = 0;
     const regraph: MemoryFact[] = [];
     for (const entry of patches) {
-      const idx = this.facts.findIndex((fact) => fact.id === entry.id);
+      const idx = this.facts.findIndex(
+        (fact) => fact.id === entry.id && (this.scopeId === undefined || fact.scopeId === this.scopeId),
+      );
       if (idx === -1) {
         continue;
       }
@@ -547,7 +571,9 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @returns 是否删除成功（id 不存在为 false）。
    */
   public delete(id: string): boolean {
-    const idx = this.facts.findIndex((fact) => fact.id === id);
+    const idx = this.facts.findIndex(
+      (fact) => fact.id === id && (this.scopeId === undefined || fact.scopeId === this.scopeId),
+    );
     if (idx === -1) {
       return false;
     }
@@ -600,10 +626,35 @@ export class FileLongTermMemory implements LongTermMemoryPort {
   }
 
   /** @param query 查询。@param k 条数。@param point 有效时间与认知时间。@returns 历史事实。 */
-  public recallAt(query: string, k: number, point: { readonly asOfMs: number; readonly knowledgeMs?: number }): readonly MemoryFact[] {
+  public recallAt(
+    query: string,
+    k: number,
+    point: { readonly asOfMs: number; readonly knowledgeMs?: number },
+    scopeId?: string,
+  ): readonly MemoryFact[] {
     if (this.graph === undefined) throw new AttestError(ErrorCode.NOT_SUPPORTED, '时点召回需要时间图');
+    const effectiveScope = this.resolveScope(scopeId);
+    if (effectiveScope === null) return [];
     const ids = this.graph.recallAt(query, point.asOfMs, point.knowledgeMs).map((hit) => hit.factId);
-    return ids.flatMap((id) => { const fact = this.facts.find((entry) => entry.id === id); return fact === undefined || !FileLongTermMemory.isVisibleAt(fact, point.asOfMs, point.knowledgeMs) || (fact.tombstonedAt !== undefined && Date.parse(fact.tombstonedAt) <= point.asOfMs) ? [] : [fact]; }).slice(0, Math.max(0, k));
+    return ids.flatMap((id) => {
+      const fact = this.facts.find(
+        (entry) => entry.id === id && (effectiveScope === undefined || entry.scopeId === effectiveScope),
+      );
+      return fact === undefined || !FileLongTermMemory.isVisibleAt(fact, point.asOfMs, point.knowledgeMs) ||
+        (fact.tombstonedAt !== undefined && Date.parse(fact.tombstonedAt) <= point.asOfMs) ? [] : [fact];
+    }).slice(0, Math.max(0, k));
+  }
+
+  /** 作用域可见事实；未配置且未请求作用域时保留全量旧行为。 */
+  private visibleFacts(scopeId: string | undefined): readonly MemoryFact[] {
+    return scopeId === undefined ? this.facts : this.facts.filter((fact) => fact.scopeId === scopeId);
+  }
+
+  /** 解析请求作用域：适配器钉住 scope 时，跨域请求返回 null（fail-closed）。 */
+  private resolveScope(requested: string | undefined): string | undefined | null {
+    if (this.scopeId === undefined) return requested;
+    if (requested !== undefined && requested !== this.scopeId) return null;
+    return this.scopeId;
   }
 
   /** 时间不可解析时比较为 false；缺省时间沿用 createdAt，认知时间缺省沿用有效时点。 */

@@ -13,6 +13,7 @@ import { log } from '../../../util/logger.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { RetrievalPoisoningGate } from '../../../retrieval/retrievalPoisoningGate.ts';
 
 /** memory_search 默认返回片段数上限。 */
 const DEFAULT_LIMIT = 5;
@@ -72,7 +73,15 @@ export class MemorySearchTool {
         : undefined;
     const hits = this.retrieval.search(query, limit, session);
     const merged = await this.augmentFromArchive(query, session, limit, hits);
-    const payload = merged.map((hit) => ({
+    const verdicts = RetrievalPoisoningGate.screen(merged.map((hit) => ({
+      id: hit.doc.id,
+      text: hit.doc.text,
+      ...(hit.doc.trust !== undefined ? { trust: hit.doc.trust } : {}),
+      ...(hit.doc.expiresAt !== undefined ? { expiresAt: hit.doc.expiresAt } : {}),
+      ...(hit.doc.tombstonedAt !== undefined ? { tombstonedAt: hit.doc.tombstonedAt } : {}),
+    })));
+    const safe = merged.filter((_hit, index) => verdicts[index]?.keep === true);
+    const payload = safe.map((hit) => ({
       sessionId: hit.doc.sessionId,
       role: hit.doc.role,
       text: hit.doc.text,
@@ -81,7 +90,7 @@ export class MemorySearchTool {
     return {
       callId: call.id,
       ok: true,
-      output: JSON.stringify({ count: merged.length, results: payload }, null, 2),
+      output: JSON.stringify({ count: safe.length, results: payload }, null, 2),
     };
   }
 

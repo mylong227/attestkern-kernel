@@ -48,6 +48,7 @@ import type { PermissionConfig } from './permissionConfig.ts';
 
 export type { UnconfiguredModelInfo } from './unconfiguredModelInfo.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits/runtimeLimitsConfig.ts';
+import type { AuthZenPolicyConfig } from '../security/authzen/authZenPolicyConfig.ts';
 import type { InterjectionConfig } from './interjectionConfig.ts';
 import type { CalibratedAutonomyConfig } from './calibratedAutonomyConfig.ts';
 import type { RetrievalContextConfig } from './retrievalContextConfig.ts';
@@ -286,6 +287,8 @@ export interface AttestConfig {
   readonly longTermMemoryPath?: string | undefined;
   /** 记忆治理（默认开；显式 false 关闭）：自动 provenance + 写入准入（重复/注入拒绝）。 */
   readonly longTermMemoryGovernance?: boolean | undefined;
+  /** 长期记忆强制作用域（用户/租户 id）；配置后所有读写与召回只可见本域事实。 */
+  readonly longTermMemoryScope?: string | undefined;
   /** 回合末自动蒸馏沉淀（#S28，默认开）：每回合末用模型把对话蒸馏为持久事实；关掉则仅支持模型显式 remember。 */
   readonly memoryConsolidate?: boolean | undefined;
   /** 每回合蒸馏最多沉淀事实数（#S28，默认 8）。 */
@@ -386,6 +389,8 @@ export interface AttestConfig {
    * 直接报错——宁可启动失败，也不静默丢弃「你配置了引擎」这件事。
    */
   readonly decisionEnginePort?: DecisionEngine | undefined;
+  /** AuthZEN 1.0 运行时策略组合器（可选；外部 PDP 仅可在内置 ToolGate 之上收紧）。 */
+  readonly authZenPolicy?: AuthZenPolicyConfig | undefined;
   /** 初始技能池（可选）：受种进内置 SkillRegistry，供 CRISPR 编辑与相变固化复用。缺省空池。 */
   readonly skills?: readonly Skill[] | undefined;
   /**

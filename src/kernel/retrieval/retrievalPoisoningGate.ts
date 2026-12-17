@@ -58,7 +58,11 @@ export class RetrievalPoisoningGate {
     if (policy.rejectUntrusted !== false && candidate.trust === 'untrusted') {
       return rejected('untrusted-source', 0);
     }
-    const scan: InjectionScan = PromptInjectionGuard.scanForInjection(candidate.text, policy.tier ?? 'memory');
+    const scan: InjectionScan = PromptInjectionGuard.scanForInjection(
+      candidate.text,
+      policy.tier ?? 'memory',
+      policy.thresholds,
+    );
     if (scan.score < 0) return rejected('scan-error', scan.score);
     if (scan.blocked) return rejected('injection-detected', scan.score);
     return { id: candidate.id, keep: true, codes: [], injectionScore: scan.score };
@@ -67,6 +71,6 @@ export class RetrievalPoisoningGate {
   private static isExpired(expiresAt: string | undefined, nowMs: number): boolean {
     if (expiresAt === undefined) return false;
     const exp = Date.parse(expiresAt);
-    return Number.isFinite(exp) && exp <= nowMs;
+    return !Number.isFinite(exp) || exp <= nowMs;
   }
 }

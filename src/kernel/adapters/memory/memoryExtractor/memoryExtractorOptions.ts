@@ -25,6 +25,10 @@ export interface MemoryExtractorOptions {
    * 开启后（显式 opt-in）该回合抽出的事实被标 `trust: 'untrusted'`，回灌时带来源警示。
    */
   readonly includeToolOutput?: boolean | undefined;
+  /** 是否允许把 agent 自身 assistant/system 输出送入蒸馏（默认 false，拒自我强化投毒）。 */
+  readonly includeAssistantOutput?: boolean | undefined;
+  /** 长期记忆强制作用域（与 FileLongTermMemory/租户路由同源）。 */
+  readonly scopeId?: string | undefined;
   /**
    * 可替换时钟（毫秒，默认 `Date.now`）：`createdAt` 与冲突替代 `expiresAt` 的时间源。
    *

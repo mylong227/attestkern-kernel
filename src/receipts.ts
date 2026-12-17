@@ -221,6 +221,7 @@ export type { ReceiptTrustTier } from './contracts/ports/receipts/receiptTrustTi
 export { EvidenceEnvelopeBuilder } from './kernel/receipts/evidence/evidenceEnvelopeBuilder.ts';
 export { EvidenceVerifier } from './kernel/receipts/evidence/evidenceVerifier.ts';
 export { EvidenceAnchoring } from './kernel/receipts/evidence/evidenceAnchoring.ts';
+export { AuditEvidenceComposer } from './kernel/receipts/evidence/auditEvidenceComposer.ts';
 export { WitnessThreshold } from './kernel/receipts/witness/witnessThreshold.ts';
 export { InTotoStatements } from './kernel/receipts/evidence/inTotoStatements.ts';
 export type { EvidenceEnvelope } from './contracts/ports/receipts/evidenceEnvelope.ts';

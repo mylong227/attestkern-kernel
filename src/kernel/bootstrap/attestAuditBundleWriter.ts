@@ -4,6 +4,11 @@ import type { AttestKernelAuditBundle } from './attestKernelTypes/attestKernelAu
 import type { AuditBundleExportOptions } from './attestKernelTypes/auditBundleExportOptions.ts';
 import { AuditTimelineHtml } from '../receipts/auditTimelineHtml.ts';
 import { AuditBundles } from '../receipts/auditBundle/auditBundles.ts';
+import { AuditEvidenceComposer } from '../receipts/evidence/auditEvidenceComposer.ts';
+import { EvidenceAnchoring } from '../receipts/evidence/evidenceAnchoring.ts';
+import { EvidenceEnvelopeBuilder } from '../receipts/evidence/evidenceEnvelopeBuilder.ts';
+import { InTotoStatements } from '../receipts/evidence/inTotoStatements.ts';
+import type { EvidenceEnvelope } from '../../contracts/ports/receipts/evidenceEnvelope.ts';
 import { AuditDeliveries } from '../receipts/auditDelivery/auditDeliveries.ts';
 import type { AuditDeliveryOptions } from '../receipts/auditDelivery/auditDeliveryOptions.ts';
 import type { ReliabilityReport } from '../eval/reliabilityReport.ts';
@@ -11,6 +16,8 @@ import { ReliabilityReports } from '../eval/reliabilityReport.ts';
 import { AttestKernelSupport } from './attestKernelSupport.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
+import { log } from '../util/logger.ts';
 
 /**
  * 单文件审计包导出的落账协作者（R1 上帝类收口）：
@@ -40,15 +47,16 @@ export class AttestAuditBundleWriter {
     readonly delivery: AuditDeliveryOptions | undefined;
     readonly options: AuditBundleExportOptions | undefined;
   }): Promise<AttestKernelAuditBundle> {
-    const bundle = AuditBundles.build({
+    const baseBundle = AuditBundles.build({
       runs: input.runs as never,
       receipts: input.receipts as never,
       exportedAt: new Date().toISOString(),
       ...(input.reliability !== undefined
         ? { reliability: ReliabilityReports.summaryForAat(input.reliability) }
         : {}),
-      ...(input.options?.evidence !== undefined ? { evidence: input.options.evidence } : {}),
     });
+    const evidence = await AttestAuditBundleWriter.prepareEvidence(baseBundle, input.options);
+    const bundle = evidence === undefined ? baseBundle : { ...baseBundle, evidence };
     const signed = await AuditBundles.sign(bundle, input.signer);
     const stamp = AttestKernelSupport.stamp();
     const target =
@@ -92,6 +100,32 @@ export class AttestAuditBundleWriter {
       return { directory: target, bundlePath, trustPath, digestPath, digest, signed, timelineHtml, timelinePath };
     }
     return { directory: target, bundlePath, trustPath, digestPath, digest, signed };
+  }
+
+  /** 证据装配：显式信封优先；配置边界外签名器时自动生成，随后尽力批量锚定。 */
+  private static async prepareEvidence(
+    bundle: Parameters<typeof AuditEvidenceComposer.compose>[0],
+    options: AuditBundleExportOptions | undefined,
+  ): Promise<EvidenceEnvelope | undefined> {
+    let evidence = options?.evidence;
+    if (evidence === undefined && options?.evidenceSigner !== undefined) {
+      evidence = await EvidenceEnvelopeBuilder.sealWithSigner({
+        statement: AuditEvidenceComposer.compose(bundle),
+        payloadType: InTotoStatements.PAYLOAD_TYPE,
+      }, options.evidenceSigner) ?? undefined;
+      if (evidence === undefined) {
+        throw new AttestError(ErrorCode.VERIFICATION_FAILED, '审计包证据签名失败：拒绝导出无证据半成品');
+      }
+    }
+    if (evidence === undefined || options?.transparencyAnchor === undefined) return evidence;
+    const anchored = await EvidenceAnchoring.attach(options.transparencyAnchor, [evidence]);
+    if (anchored.problems.length > 0 || anchored.unanchoredPayloadHashes.length > 0) {
+      log.warn('audit.evidence.anchor_degraded', {
+        problems: anchored.problems,
+        unanchoredPayloadHashes: anchored.unanchoredPayloadHashes,
+      });
+    }
+    return anchored.envelopes[0] ?? evidence;
   }
 
   /** 交付编码落盘（manifest + 分片 + 可选 timeline）；形态见 M20。 */

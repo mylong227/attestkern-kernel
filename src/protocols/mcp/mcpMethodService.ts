@@ -150,6 +150,9 @@ export class McpMethodService {
     if (typeof name !== 'string' || name === '') {
       throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, `tools/call 缺少 name`);
     }
+    if (!this.options.tools.list().some((definition) => definition.name === name)) {
+      throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `工具不存在: ${name}`);
+    }
     const call: ToolCall = { id: Id.id('mcp'), name, arguments: McpMethodService.argumentsOf(params) };
     const meta = params['_meta'];
     const attestation =
@@ -256,7 +259,10 @@ export class McpMethodService {
    * @returns `{resources, nextCursor}`。
    */
   private async listResources(): Promise<unknown> {
-    const items = this.options.resources === undefined ? [] : await this.options.resources.list();
+    if (this.options.resources === undefined) {
+      throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `MCP 服务端未声明 resources 能力`);
+    }
+    const items = await this.options.resources.list();
     return { resources: items, nextCursor: null };
   }
 
@@ -272,7 +278,7 @@ export class McpMethodService {
     }
     const backend = this.options.resources;
     if (backend === undefined) {
-      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, `资源不存在或资源后端未配置`);
+      throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `MCP 服务端未声明 resources 能力`);
     }
     const content = await backend.read(uri);
     return {
@@ -292,6 +298,9 @@ export class McpMethodService {
    */
   private async listResourceTemplates(): Promise<unknown> {
     const backend = this.options.resources;
+    if (backend === undefined) {
+      throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `MCP 服务端未声明 resources 能力`);
+    }
     const templatesOf = backend?.templates;
     const templates = templatesOf === undefined ? [] : await templatesOf.call(backend);
     return { resourceTemplates: templates };
@@ -302,7 +311,10 @@ export class McpMethodService {
    * @returns `{prompts, nextCursor}`。
    */
   private async listPrompts(): Promise<unknown> {
-    const items = this.options.prompts === undefined ? [] : await this.options.prompts.list();
+    if (this.options.prompts === undefined) {
+      throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `MCP 服务端未声明 prompts 能力`);
+    }
+    const items = await this.options.prompts.list();
     return { prompts: items, nextCursor: null };
   }
 
@@ -318,7 +330,7 @@ export class McpMethodService {
     }
     const backend = this.options.prompts;
     if (backend === undefined) {
-      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, `提示模板不存在或后端未配置`);
+      throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `MCP 服务端未声明 prompts 能力`);
     }
     const text = await backend.get(name, McpMethodService.argumentsOf(params));
     return { description: name, messages: [{ role: 'user', content: { type: 'text', text } }] };

@@ -95,7 +95,7 @@
     "style:check": "node scripts/styleCheck.ts",
     "test:hygiene": "node scripts/testHygieneCheck.ts",
     "god:check": "node scripts/godClassCheck.ts",
-    "verify": "npm run verify:types && npm run verify:static && npm run build && npm run coverage && npm run stress && npm run verify:surface",
+    "verify": "npm run verify:types && npm run verify:static && npm run build && npm run conformance:run && npm run coverage && npm run stress && npm run verify:surface",
     "verify:types": "npm run typecheck && npm run typecheck:tests",
     "verify:static": "npm run boundary:check && npm run arch:check && npm run style:check && npm run god:check && npm run maturity:check && npm run wiring:check && npm run offpath:check && npm run test:hygiene && npm run drift:check",
     "verify:surface": "npm run typecheck:scripts && npm run api:check && npm run view:check && npm run docs:config:check",
@@ -116,6 +116,7 @@
     "mutation:gate": "node scripts/mutationGate.ts",
     "rekor:verify": "node scripts/verifyRekor.ts",
     "conformance:gate": "node scripts/conformanceGate.ts",
+    "conformance:run": "node scripts/conformanceRun.ts",
     "redteam:update": "node scripts/redTeamCorpus.ts --update"
   },
   "dependencies": {
@@ -134,6 +135,7 @@
     "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "^5.7.0",

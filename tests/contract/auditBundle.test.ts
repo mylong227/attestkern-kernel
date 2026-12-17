@@ -10,6 +10,7 @@ import { test } from 'vitest';
 
 import { JoseReceiptSigner, ReceiptChain, type SessionEvent } from '../../src/index.ts';
 import {
+  AuditEvidenceComposer,
   AuditBundles,
   ExecutionCertificates,
   ExecutionGraphs,
@@ -95,13 +96,12 @@ test('m16-bundle-evidence：证据信封未带信任回调时 fail-closed，正�
   const events = [eventOf('evidence', 1)];
   const chain = await chainFor('evidence', 1, signer);
   const keyPair = generateKeyPairSync('ed25519');
+  const baseBundle = AuditBundles.build({
+    runs: [{ events, receipts: chain.export() }],
+    exportedAt: '2026-12-16T00:00:00Z',
+  });
   const evidence = EvidenceEnvelopeBuilder.seal({
-    statement: {
-      _type: 'https://in-toto.io/Statement/v1',
-      subject: [{ name: 'bundle:evidence', digest: { sha256: 'b'.repeat(64) } }],
-      predicateType: 'https://attestkern.dev/evidence/audit-bundle/v1',
-      predicate: { ok: true },
-    },
+    statement: AuditEvidenceComposer.compose(baseBundle),
     payloadType: 'application/vnd.in-toto+json',
     signerId: 'external-signer',
     sign: (bytes) => signSync(null, bytes, keyPair.privateKey),

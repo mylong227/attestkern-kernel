@@ -15,6 +15,7 @@ import type { CalibratedAutonomyPort } from '../security/calibrationFeed.ts';
 import type { CapFlowPort } from '../security/capflow/capFlowPort.ts';
 import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
 import type { LspPort } from '../tool/lsp/lspPort.ts';
+import type { AuthZenPolicyEvaluator } from '../security/authzen/authZenPolicyEvaluator.ts';
 import type { ToolDiscoveryPort } from '../tool/toolDiscoveryPort.ts';
 import type { ToolHookRunnerPort } from '../tool/toolHookRunnerPort.ts';
 import type { CapabilityStack } from './capabilityStack.ts';
@@ -30,6 +31,8 @@ import type { RequiredConfig } from "./resolvedConfig/requiredConfig.ts";
  * 源 `AttestConfig` 同样位于 `ports/config`，故无 `ports→config` 反向依赖）。
  */
 export interface ResolvedConfig extends RequiredConfig {
+  /** AuthZEN 组合裁决器（由 `authZenPolicy` 装配；缺省 undefined = off）。 */
+  readonly authZenEvaluator?: AuthZenPolicyEvaluator | undefined;
   /**
    * 校准放行端口（M45，`calibratedAutonomy.enabled` 时装配）：校准观测 + 放行证据源。
    * 缺省 undefined（off）——执行层据此零开销跳过观测上报。

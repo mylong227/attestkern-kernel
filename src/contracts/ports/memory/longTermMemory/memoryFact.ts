@@ -16,6 +16,8 @@ export interface MemoryFact {
   readonly createdAt: string;
   /** 来源会话 ID。 */
   readonly sessionId: string;
+  /** 强制隔离域（可选；用户/租户作用域，配置后只能在该域内读写）。 */
+  readonly scopeId?: string | undefined;
   /** 来源：模型显式 `remember` 写入 / 回合末蒸馏 `consolidated` 沉淀。 */
   readonly source: 'tool' | 'consolidated';
   /**

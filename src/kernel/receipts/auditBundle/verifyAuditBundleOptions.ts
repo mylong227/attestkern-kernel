@@ -18,4 +18,8 @@ export interface VerifyAuditBundleOptions {
   readonly evidencePolicy?: EvidencePolicy | undefined;
   readonly verifyEvidence?: ((signerId: string, bytes: Uint8Array, signature: Uint8Array) => boolean) | undefined;
   readonly verifyEvidenceAnchor?: ((anchor: EvidenceAnchor, payloadHash: string) => boolean) | undefined;
+  /** 严格证据策略：缺证据信封即 `EVIDENCE_MISSING`，不得静默通过。 */
+  readonly requireEvidence?: boolean | undefined;
+  /** 证据签名者公钥表（signerId → SPKI PEM / ssh-ed25519）；给出时无需外部回调。 */
+  readonly evidenceTrustStore?: Readonly<Record<string, string>> | undefined;
 }

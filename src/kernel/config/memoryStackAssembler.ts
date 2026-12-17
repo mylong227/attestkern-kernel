@@ -54,6 +54,7 @@ export class MemoryStackAssembler {
           governance: partial.longTermMemoryGovernance !== false,
           persist: partial.longTermMemoryPath !== undefined,
           migratePlaintext: partial.longTermMemoryEncryption !== false,
+          ...(partial.longTermMemoryScope !== undefined ? { scopeId: partial.longTermMemoryScope } : {}),
         },
       );
     const memoryExtractor =
@@ -64,6 +65,7 @@ export class MemoryStackAssembler {
             maxFactsPerTurn: partial.memoryConsolidateMaxFacts,
             // G9/M3：默认排除工具输出（投毒闸）；显式开启时抽出的事实标 untrusted。
             includeToolOutput: partial.memoryIncludeToolOutput === true,
+            ...(partial.longTermMemoryScope !== undefined ? { scopeId: partial.longTermMemoryScope } : {}),
           })
         : undefined;
     return {

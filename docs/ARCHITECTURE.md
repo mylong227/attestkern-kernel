@@ -165,10 +165,10 @@ R1–R5 的执行路径与边界：
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 16 | 1,020 | 0 | 337 |
-| contracts | 745 | 15,835 | 68 | 0 |
-| kernel | 1935 | 168,119 | 2310 | 343 |
-| protocols | 220 | 14,352 | 130 | 72 |
+| entry | 16 | 1,028 | 0 | 339 |
+| contracts | 751 | 15,975 | 68 | 0 |
+| kernel | 1939 | 169,000 | 2336 | 345 |
+| protocols | 220 | 14,384 | 130 | 72 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
@@ -178,14 +178,14 @@ R1–R5 的执行路径与边界：
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/attestError.ts` | 202 |
+| `src/contracts/errors/attestError.ts` | 203 |
 | `src/kernel/util/errorMessage.ts` | 139 |
-| `src/kernel/util/logger.ts` | 134 |
-| `src/contracts/ports/tool/toolNames.ts` | 88 |
+| `src/kernel/util/logger.ts` | 135 |
+| `src/contracts/ports/tool/toolNames.ts` | 89 |
 | `src/kernel/config/kernelEnv.ts` | 76 |
-| `src/kernel/util/shapeGuard/shape.ts` | 60 |
+| `src/kernel/util/shapeGuard/shape.ts` | 61 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/util/harnessTexts/harnessTexts.ts` | 45 |
 | `src/kernel/protocolsSupport.ts` | 33 |
-| `src/kernel/receipts/jcs.ts` | 30 |
+| `src/kernel/receipts/jcs.ts` | 31 |
 <!-- arch:report:end -->

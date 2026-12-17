@@ -46,7 +46,7 @@ import {
   type AuditPackExpectation,
 } from '../../src/receipts.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
-import { McpHttpAssembly, McpServeRunner, type McpServeOptions } from '../../src/mcp.ts';
+import { McpHttpAssembly, McpProtocol, McpServeRunner, type McpServeOptions } from '../../src/mcp.ts';
 import { WorkbenchServer } from '../../src/workbench.ts';
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => {
@@ -395,12 +395,19 @@ test('m9-polish-mcp-preflight-and-cors：预检免鉴权；显式 corsOrigin 对
           accept: 'application/json',
           authorization: 'Bearer tok',
           origin: 'https://app.example.com',
+          'mcp-protocol-version': McpProtocol.PROTOCOL_VERSION_V2,
+          'mcp-method': 'tools/list',
         },
         body: JSON.stringify({
           jsonrpc: '2.0',
           id: 1,
-          method: 'initialize',
-          params: { protocolVersion: '2026-07-28', capabilities: {}, clientInfo: { name: 't', version: '0' } },
+          method: 'tools/list',
+          params: {
+            _meta: {
+              [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION_V2,
+              [McpProtocol.META_CLIENT_CAPABILITIES]: {},
+            },
+          },
         }),
       });
       assert.equal(initialize.status, 200, '显式 corsOrigin 必须同时通过 Origin 防线');

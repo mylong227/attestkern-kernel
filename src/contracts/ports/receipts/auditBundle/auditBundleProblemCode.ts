@@ -10,6 +10,8 @@ export type AuditBundleProblemCode =
   | 'RECEIPTS_INVALID'
   | 'RECEIPT_BINDING_MISMATCH'
   | 'GRAPH_INVALID'
+  /** 严格证据策略要求证据信封，但审计包未携带。 */
+  | 'EVIDENCE_MISSING'
   | 'EVIDENCE_INVALID'
   | 'SIGNATURE_INVALID'
   | 'UNPROVEN_ORIGIN'

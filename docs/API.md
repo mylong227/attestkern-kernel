@@ -191,6 +191,9 @@ console.log(result.finalText);
 （缺省 `deny`，可配 `ask`，无 `permit` 回退选项），异常不静默当未匹配；③ `evaluate-only` 影子模式
 只记录 `divergence` 分歧、不改变生效决定，供策略上线前对照。四元组形状非法（属性缺失专项）直接
 `deny`，不触碰任何 PDP。内核不内置策略语言，外部引擎由 `AuthZenDecisionPort` 注入。
+运行期经 `AttestConfig.authZenPolicy` 注入 `decisionPort` 与必填 `expectedPolicyHash`；`ToolGate`
+在监督内核之后调用组合器，`deny`/`ask`/异常一律拒绝，`permit` 仍继续走内置审批、沙箱、计划态与
+RBAC/意图门禁，外部策略不可放宽任何本地 floor。
 
 ### 检索增强与投毒防御（P1-F，`/eval`）
 
@@ -202,26 +205,30 @@ console.log(result.finalText);
 的 recall@k / MRR / 注入字符数 / 丢弃数，作为「增强是否有效、闸门拦了多少」的机读证据。
 注入字符只是 token 代理口径（字符数），不冒充 tokenizer 真值；信任靠 `trust` 标注而非文本过滤本身
 （provenance 只证来源不证内容安全）。官方 LongMemEval 模型判分与真实记忆投毒红队仍需外部数据与模型。
+`AttestConfig.longTermMemoryScope` 把 `FileLongTermMemory`、抽取器、`remember`/`recall` 工具与子代理
+统一钉到同一作用域；跨域读返回空、跨域写直接 fail-closed，抽取器默认拒 agent 自身
+assistant/system 输出，显式 opt-in 的工具/助手来源事实统一标 `untrusted`。
 
-### conformance expected-failures 基线守卫（P1-D 内核侧部分，`/eval`）
+### 官方 MCP conformance 实机矩阵与 expected-failures 基线（P1-D，`/eval`）
 
 `ConformanceBaselineGuard.compare(baseline, observation)` 借用 MCP conformance 的
 expected-failures 基线范式：预期失败的检查若**通过**也判红（`expected-failure-passed`，
 强制显式更新基线，防基线腐化），基线外的检查失败判红（`unexpected-failure`，新回归），
 要求集版本/哈希不符判红（协议定义变了），基线声明但观察缺失判红（`missing-check`，fail-closed）。
-这是不联网、不绑具体协议的可证伪门禁原语：宿主把官方 TCK / conformance 的 JSON 结果投影成
-`ConformanceObservation` 即可；本守卫不伪造 conformance 结论——未接官方结果时无观察输入。
-官方 MCP/A2A conformance 工具链与 semconv 版本锚校验分别由 `genAiSemconvConformance` 与
-JCS RFC 8785 一致性测试覆盖；跨生态 TCK 的实机矩阵仍需外部工具与网络。
+`npm run conformance:run` 启动当前内核的真实 MCP Streamable HTTP 端点（也可用 `--url=` 指向外部
+端点），调用精确钉住的 `@modelcontextprotocol/conformance@0.2.0-alpha.12`，按
+`--requirements 2026-07-28` 跑官方冻结 server 要求集；runner 只合并该清单内场景的 `checks.json`，
+把 `not_scored` 扩展/待定场景排除出判分。要求集哈希是官方
+`requirements/2026-07-28.yaml` 的 SHA-256，基线保存在 `defaults/conformance-baseline.json`；
+基线外失败、预期失败意外通过、缺失 check、要求集哈希变化均判红。`verify` 在 `build` 后运行该实机矩阵。
 
-官方产物的消费链已就位：`ConformanceProjection.project(checks, requirementSet, requirementsHash)` 把
-`@modelcontextprotocol/conformance` 写出的 `checks.json`（`{id,status}` 数组；`SUCCESS`→通过、
-`FAILURE`/`WARNING`→失败、`INFO` 不参与判分）投影成 `ConformanceObservation`，再交守卫比对；
-`npm run conformance:gate -- <checks.json> <baseline.json>` 据基线判定并给出机读问题码，
-`--selfcheck` 用合成用例自检投影/守卫判据。`defaults/conformance-baseline.template.json` 是待填的基线模板
-（要求集哈希与预期失败项留空，未填前 gate 刻意 fail-closed）。本链只消费**真实 TCK 产物**：
-未接官方 server/client 运行结果时没有观察输入，`--selfcheck` 通过不代表 conformance 通过。
-本项目无独立 serve 入口，官方实机矩阵仍需宿主启动 MCP server 后取回 `checks.json`。
+`ConformanceProjection.project(...)` 把官方 `checks.json`（`SUCCESS`→通过、`FAILURE`/`WARNING`→失败、
+`INFO`/`SKIPPED` 不参与判分）投影成观察；同一 check id 重复出现时按 AND 合并（任一失败即失败），
+与官方 0.2 场景的逐字段聚合口径一致。`npm run conformance:gate -- <checks.json> <baseline.json>` 保留
+为离线产物复核入口，`--selfcheck` 仅自检投影/守卫判据，不冒充 conformance 结果。当前基线登记的已知失败
+来自通用内核默认不注入 conformance 专用诊断工具、prompts/resources 可选后端与 completion 端点；
+任一已知失败转通过都会触发 stale-baseline 失败，必须显式更新基线并审阅。续签基线用
+`node scripts/conformanceRun.ts --update-baseline`，输出目录默认临时清理，传 `--output-dir` 可留存原始产物。
 
 ### 真实 Rekor 只读条目离线复核（P0-A 验收判据第 2 条，`/receipts`）
 
@@ -255,6 +262,12 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
   两键并存取值相同即无冲突、值不同取**新值**并标 `conflict=true`——**COALESCE 不求和、不拼接**。
   本仓不发这两个键（历史/外部 trace 才可能带），故只提供消费侧归并，不新增 emit 键（标准键集仍逐字钉死）。
 
+证据闭环边界补强：`AuditEvidenceComposer.compose(bundle)` 从排除 `evidence` 的审计包核心计算 JCS/SHA-256
+绑定，`AuditBundles.verify` 在验签后再核对 Statement 与当前审计包逐字一致；`exportAuditBundle` 支持
+`evidenceSigner` 自动生产 DSSE 信封与 `transparencyAnchor` 批量外锚，`verifyBundle --require-evidence`
+可把「审计包无证据」判为 `EVIDENCE_MISSING`。签名与锚失败均不伪造通过；离线复核需要调用方带外注入
+验签回调或 `evidenceTrustStore`。
+
 ## 4. 配置
 
 `AttestConfig` 是唯一用户可写配置面，且**只在组合根解析一次**：`ConfigFactory.build(partial)` →
@@ -269,7 +282,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 `auditRecords: true`、`effectJournal: true`、`ctaMode: 'shadow'`（可显式关）。
 
 <!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->
-**用户可写 `AttestConfig` 顶层字段（108 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）。可写进 `attestkern.json` 或 `AttestKernel.create({ config })`；`ResolvedConfig` 的派生字段不在此列：**
+**用户可写 `AttestConfig` 顶层字段（110 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）。可写进 `attestkern.json` 或 `AttestKernel.create({ config })`；`ResolvedConfig` 的派生字段不在此列：**
 
 | 字段 | 必选 | 类型 |
 | --- | --- | --- |
@@ -281,6 +294,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `approvalSuspend` | 可选 | `boolean \| undefined` |
 | `auditPrincipal` | 可选 | `string \| undefined` |
 | `auditRecords` | 可选 | `boolean \| undefined` |
+| `authZenPolicy` | 可选 | `AuthZenPolicyConfig \| undefined` |
 | `calibratedAutonomy` | 可选 | `CalibratedAutonomyConfig \| undefined` |
 | `capability` | 可选 | `CapabilityConfig \| undefined` |
 | `capflow` | 可选 | `CapFlowConfig \| undefined` |
@@ -320,6 +334,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `longTermMemoryGovernance` | 可选 | `boolean \| undefined` |
 | `longTermMemoryKeyFile` | 可选 | `string \| undefined` |
 | `longTermMemoryPath` | 可选 | `string \| undefined` |
+| `longTermMemoryScope` | 可选 | `string \| undefined` |
 | `lspServer` | 可选 | `LspServerConfig \| undefined` |
 | `maxSteps` | 必填 | `number` |
 | `mcpCta` | 可选 | `McpCtaPort \| undefined` |
@@ -382,11 +397,12 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `workers` | 可选 | `WorkerRegistryPort \| undefined` |
 | `workspaceRoot` | 必填 | `string` |
 
-**`ResolvedConfig` 派生字段（21 个；生成自 `src/contracts/ports/config/resolvedConfig.ts`，此表由脚本生成勿手改）。仅组合根解析后存在、用户不可写；由 `ConfigFactory.build` 填充的端口/切片不是配置项，`extends RequiredConfig` 收紧的 `AttestConfig` 字段仍在上表，不重复计数：**
+**`ResolvedConfig` 派生字段（22 个；生成自 `src/contracts/ports/config/resolvedConfig.ts`，此表由脚本生成勿手改）。仅组合根解析后存在、用户不可写；由 `ConfigFactory.build` 填充的端口/切片不是配置项，`extends RequiredConfig` 收紧的 `AttestConfig` 字段仍在上表，不重复计数：**
 
 | 字段 | 必选 | 类型 |
 | --- | --- | --- |
 | `attachmentSpiller` | 可选 | `AttachmentSpillPort \| undefined` |
+| `authZenEvaluator` | 可选 | `AuthZenPolicyEvaluator \| undefined` |
 | `budgetDegrade` | 可选 | `BudgetDegradeSignal \| undefined` |
 | `calibratedApproval` | 可选 | `CalibratedAutonomyPort \| undefined` |
 | `capabilityStack` | 可选 | `CapabilityStack \| undefined` |
@@ -408,7 +424,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `spiller` | 必填 | `ToolResultSpillerPort` |
 | `turnDiffTracker` | 可选 | `TurnDiffTrackerPort \| undefined` |
 
-**合计 129 个字段（108 个用户可写 + 21 个仅解析后存在）。**
+**合计 132 个字段（110 个用户可写 + 22 个仅解析后存在）。**
 <!-- config-table:end -->
 
 ## 5. 端口契约速查

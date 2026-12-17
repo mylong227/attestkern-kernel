@@ -5,8 +5,11 @@ RetrievalSnippet
 } from '../../contracts/ports/context/retrievalContextPort.ts';
 import { RETRIEVAL_SUPPLY_MARKER } from '../../contracts/ports/context/retrievalContextPort.ts';
 import type { RetrievalHit } from '../../contracts/ports/retrieval/retrievalHit.ts';
+import type { GateCandidate } from '../../contracts/ports/retrieval/gateCandidate.ts';
 import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
-import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
+import { ContextualPrefixBuilder } from '../retrieval/contextualPrefixBuilder.ts';
+import { RetrievalFusion } from '../retrieval/retrievalFusion.ts';
+import { RetrievalPoisoningGate } from '../retrieval/retrievalPoisoningGate.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import type { RetrievalSupplyReport } from "./retrievalContextSupply/retrievalSupplyReport.ts";
@@ -71,19 +74,34 @@ export class RetrievalContextSupply implements RetrievalContextPort {
           : await this.options.rewriter.rewrite({ query: derived, events: request.events });
       const query = rewrite.query;
       const limit = degraded ? Math.max(1, Math.floor(policy.maxSnippets / 2)) : policy.maxSnippets;
-      const hits = this.options.retrieval.search(query, limit);
-      // 查询回声/审计行排除（review-r5 P2-3）：查询派生自最近 user 消息，而它们自身已被
-      // 索引——不过滤时用户刚说的话大概率占据 Top-1，白耗预算；M60 审计 JSON 行同理。
-      const usable = RetrievalContextSupply.excludeEcho(hits, derived);
-      const guarded = RetrievalContextSupply.dropFlagged(usable, this.options.thresholds);
+      const ports = [this.options.retrieval, ...(this.options.additionalRetrievals ?? [])];
+      const rawLists = ports.map((port) => port.search(query, limit));
+      let searched = 0;
+      let droppedByGuard = 0;
+      const guardedLists: RetrievalHit[][] = [];
+      for (const hits of rawLists) {
+        searched += hits.length;
+        // 查询回声/审计行排除：查询来自最近 user 消息，先剥情境前缀再比较，避免回声占满预算。
+        const usable = RetrievalContextSupply.excludeEcho(hits, derived);
+        const guarded = RetrievalContextSupply.dropFlagged(usable, this.options.thresholds);
+        droppedByGuard += guarded.dropped;
+        guardedLists.push([...guarded.kept]);
+      }
+      // 多路检索经内核唯一 RRF 真源融合；单路保持原序。
+      const candidates = guardedLists.length > 1
+        ? RetrievalFusion.merge(guardedLists)
+        : guardedLists[0] ?? [];
       // M67 精排（可选）：守卫后语义精排再进预算裁剪；降档时跳过（M63 阶梯联动——
       // 降档语义是收敛预算，精排是一次模型调用，与降档方向相反）。
       const ranked =
         this.options.reranker === undefined || degraded
-          ? guarded.kept
-          : await this.options.reranker.rerank({ query, hits: guarded.kept });
+          ? candidates
+          : await this.options.reranker.rerank({ query, hits: candidates });
+      const finalOrder = this.options.reranker === undefined || degraded
+        ? candidates
+        : RetrievalFusion.merge([candidates, ranked], [1, 2], RetrievalFusion.DEFAULT_K);
       const clipped = RetrievalContextSupply.clipByBudget(
-        ranked,
+        finalOrder,
         policy.maxTokens,
         this.options.estimatorOf,
       );
@@ -102,10 +120,10 @@ export class RetrievalContextSupply implements RetrievalContextPort {
         reranked:
           this.options.reranker !== undefined &&
           !degraded &&
-          ranked.some((hit, index) => hit !== guarded.kept[index]),
-        searched: hits.length,
+          ranked.some((hit, index) => hit !== candidates[index]),
+        searched,
         injected: snippets.map((snippet) => ({ sourceDocId: snippet.sourceDocId, score: snippet.score })),
-        droppedByGuard: guarded.dropped,
+        droppedByGuard,
         skippedByBudget: clipped.skipped,
         degraded,
       };
@@ -171,7 +189,7 @@ export class RetrievalContextSupply implements RetrievalContextPort {
         .filter((line) => line !== ''),
     );
     return hits.filter((hit) => {
-      const text = hit.doc.text;
+      const text = ContextualPrefixBuilder.strip(hit.doc.text).trimStart();
       if (text.startsWith(RETRIEVAL_SUPPLY_MARKER)) {
         return false;
       }
@@ -194,17 +212,21 @@ export class RetrievalContextSupply implements RetrievalContextPort {
     readonly kept: readonly RetrievalHit[];
     readonly dropped: number;
   } {
-    const kept: RetrievalHit[] = [];
-    let dropped = 0;
-    for (const hit of hits) {
-      const scan = PromptInjectionGuard.scanForInjection(hit.doc.text, 'memory', thresholds);
-      if (scan.blocked) {
-        dropped += 1;
-        continue;
-      }
-      kept.push(hit);
-    }
-    return { kept, dropped };
+    const candidates: GateCandidate[] = hits.map((hit) => ({
+      id: hit.doc.id,
+      text: hit.doc.text,
+      ...(hit.doc.trust !== undefined ? { trust: hit.doc.trust } : {}),
+      ...(hit.doc.expiresAt !== undefined ? { expiresAt: hit.doc.expiresAt } : {}),
+      ...(hit.doc.tombstonedAt !== undefined ? { tombstonedAt: hit.doc.tombstonedAt } : {}),
+    }));
+    const verdicts = RetrievalPoisoningGate.screen(candidates, {
+      ...RetrievalPoisoningGate.DEFAULT_POLICY,
+      ...(thresholds !== undefined ? { thresholds } : {}),
+    });
+    return {
+      kept: hits.filter((_hit, index) => verdicts[index]?.keep === true),
+      dropped: verdicts.filter((verdict) => !verdict.keep).length,
+    };
   }
 
   /**

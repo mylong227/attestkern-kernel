@@ -28,7 +28,7 @@ import {
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 上游版本锚：升级 semconv 必须同时改这里与 `genAiSemconv.ts`（双向复核）。 */
-const PINNED_SEMCONV_VERSION = '1.44.0';
+const PINNED_SEMCONV_VERSION = '0.1.0';
 
 /** 标准键集（spans 侧）：键名 → 字面值，逐字固定。 */
 const PINNED_GEN_AI_KEYS = {

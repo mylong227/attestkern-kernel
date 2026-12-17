@@ -163,7 +163,7 @@ describe('McpHttpServer：mcp-ctx-isolation 头形状', () => {
         }),
         body: JSON.stringify(body),
       });
-      assert.equal(response.status, 200);
+      assert.equal(response.status, 400);
       const payload = (await response.json()) as { error?: { code?: number } };
       assert.equal(payload.error?.code, McpProtocol.ERROR_INVALID_PARAMS);
     } finally {

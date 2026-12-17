@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "metrics": {
     "src.lines": {
-      "max": 199014,
-      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
+      "max": 200075,
+      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
     },
     "src.files": {
-      "max": 2915,
-      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
+      "max": 2925,
+      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
     },
     "src.exportClasses": {
-      "max": 954,
-      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
+      "max": 958,
+      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -31,8 +31,8 @@
       "note": "未走 ConfigSections 分区的 runtime.config 直读（AST，目标 0）。"
     },
     "config.fields": {
-      "max": 129,
-      "note": "理由：2026-12-12 CR4：新增/加厚守卫与判据（TSA 中间证书 CA/pathLen、回执读路径自愈、bundle 形状守卫与未锚定自述拒绝、模型路由未知键、providerPresets 下传、rebase 沙箱 rescope、create 失败 dispose、Windows 异步杀树、read_file 回落装配根、apply_patch 重复段拒绝），新类 ModelRouterValidation（拆上帝类）；旧值不可达"
+      "max": 132,
+      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
     },
     "core.turnWiringFields": {
       "max": 22,
@@ -59,23 +59,23 @@
       "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
     },
     "docs.bytes": {
-      "max": 132885,
-      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
+      "max": 134517,
+      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
     },
     "scripts.lines": {
-      "max": 17144,
-      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
+      "max": 17473,
+      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
     },
     "verify.gates": {
-      "max": 6,
-      "note": "verify 串联的门禁段数（上限 8）。"
+      "max": 7,
+      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
     },
     "verify.checks": {
-      "max": 18,
-      "note": "verify 递归展开的叶子检查数（含 build/coverage/stress）。"
+      "max": 19,
+      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
     },
     "reach.indexUnreachableLines": {
-      "max": 30855,
+      "max": 30488,
       "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
     }
   }

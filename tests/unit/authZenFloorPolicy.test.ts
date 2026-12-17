@@ -36,8 +36,15 @@ const pdp = (value: AuthZenDecisionResponse): AuthZenDecisionPort => {
   return { evaluate: () => value };
 };
 
+const PIN = 'a'.repeat(64);
+const pinned = { expectedPolicyHash: PIN } as const;
+
 test('P1-E floor 组合器：floor permit + 外部 permit 才 permit，且保留版本摘要', async () => {
-  const combiner = new AuthZenFloorPolicy(pdp(response('permit', 'matched')), pdp(response('permit', 'matched', 'ext-2')));
+  const combiner = new AuthZenFloorPolicy(
+    pdp(response('permit', 'matched')),
+    pdp(response('permit', 'matched', 'ext-2')),
+    pinned,
+  );
   const verdict = await combiner.decide(request());
   assert.equal(verdict.effective, 'permit');
   assert.equal(verdict.divergence, false);
@@ -48,15 +55,16 @@ test('P1-E floor 组合器：floor permit + 外部 permit 才 permit，且保留
 
 test('P1-E floor 不可被放宽：floor deny/ask 时外部 permit 不得放行', async () => {
   const external = pdp(response('permit', 'matched'));
-  const deny = await new AuthZenFloorPolicy(pdp(response('deny', 'matched')), external).decide(request());
+  const deny = await new AuthZenFloorPolicy(pdp(response('deny', 'matched')), external, pinned).decide(request());
   assert.equal(deny.effective, 'deny');
   assert.equal(deny.externalWouldBe, 'permit');
   assert.equal(deny.divergence, true);
-  const ask = await new AuthZenFloorPolicy(pdp(response('ask', 'matched')), external).decide(request());
+  const ask = await new AuthZenFloorPolicy(pdp(response('ask', 'matched')), external, pinned).decide(request());
   assert.equal(ask.effective, 'ask');
   const askPlusDeny = await new AuthZenFloorPolicy(
     pdp(response('ask', 'matched')),
     pdp(response('deny', 'matched')),
+    pinned,
   ).decide(request());
   assert.equal(askPlusDeny.effective, 'deny');
 });
@@ -65,11 +73,13 @@ test('P1-E floor 收紧外部：floor permit 时外部 deny/ask 生效', async (
   const deny = await new AuthZenFloorPolicy(
     pdp(response('permit', 'not-applicable')),
     pdp(response('deny', 'matched')),
+    pinned,
   ).decide(request());
   assert.equal(deny.effective, 'deny');
   const ask = await new AuthZenFloorPolicy(
     pdp(response('permit', 'not-applicable')),
     pdp(response('ask', 'matched')),
+    pinned,
   ).decide(request());
   assert.equal(ask.effective, 'ask');
 });
@@ -80,7 +90,7 @@ test('P1-E 外部评估出错一律 fail-closed（异常 / 错误态 / 形状非
       throw new Error('pdp down');
     },
   };
-  const base = new AuthZenFloorPolicy(pdp(response('permit', 'matched')), throwing);
+  const base = new AuthZenFloorPolicy(pdp(response('permit', 'matched')), throwing, pinned);
   const thrown = await base.decide(request());
   assert.equal(thrown.effective, 'deny');
   assert.equal(thrown.external?.status, 'error');
@@ -88,17 +98,19 @@ test('P1-E 外部评估出错一律 fail-closed（异常 / 错误态 / 形状非
   const errorState = await new AuthZenFloorPolicy(
     pdp(response('permit', 'matched')),
     pdp(response('deny', 'error')),
+    pinned,
   ).decide(request());
   assert.equal(errorState.effective, 'deny');
   const badShape = await new AuthZenFloorPolicy(
     pdp(response('permit', 'matched')),
     pdp({ ...response('permit', 'matched'), policyHash: 'BAD' }),
+    pinned,
   ).decide(request());
   assert.equal(badShape.effective, 'deny');
   const onAsk = await new AuthZenFloorPolicy(
     pdp(response('permit', 'matched')),
     throwing,
-    { onExternalError: 'ask' },
+    { onExternalError: 'ask', expectedPolicyHash: PIN },
   ).decide(request());
   assert.equal(onAsk.effective, 'ask');
 });
@@ -123,7 +135,7 @@ test('P1-E evaluate-only 影子模式：记录分歧但不改变生效决定', a
   const combiner = new AuthZenFloorPolicy(
     pdp(response('permit', 'matched')),
     pdp(response('deny', 'matched', 'strict-7')),
-    { mode: 'evaluate-only' },
+    { mode: 'evaluate-only', expectedPolicyHash: PIN },
   );
   const verdict = await combiner.decide(request());
   assert.equal(verdict.effective, 'permit', '影子模式不得收紧');

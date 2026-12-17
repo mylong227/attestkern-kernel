@@ -8,4 +8,6 @@ export interface WitnessAttestation {
   readonly attestedAt: string;
   /** 透明日志索引（可选；Rekor 场景提供）。 */
   readonly logIndex?: number | undefined;
+  /** 见证者观察到的已提交日志条数（可选；多见证对账可检出尾截断）。 */
+  readonly committedCount?: number | undefined;
 }

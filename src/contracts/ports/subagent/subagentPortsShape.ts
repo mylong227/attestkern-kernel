@@ -23,6 +23,7 @@ import type { AgentIdentityPort } from '../runtime/agentIdentity/agentIdentityPo
 import type { RolePolicyPort } from '../security/rolePolicy/rolePolicyPort.ts';
 import type { CtaMode } from '../security/contextTaint/ctaMode.ts';
 import type { StepUpPort } from '../security/contextTaint/stepUpPort.ts';
+import type { AuthZenPolicyEvaluator } from '../security/authzen/authZenPolicyEvaluator.ts';
 
 /**
  * @beta
@@ -47,6 +48,8 @@ export interface SubagentPortsShape {
   readonly maxSteps: number;
   /** 长期记忆端口（#S28）：与父共享，使子代继承跨会话持久记忆读写。 */
   readonly longTermMemory: LongTermMemoryPort;
+  /** 长期记忆强制作用域（用户/租户）；子代工具沿用父级，避免跨域召回。 */
+  readonly longTermMemoryScope?: string | undefined;
   /** 自主目标循环默认最大迭代次数（#S30，供 run_goal 工具读取）。 */
   readonly goalMaxIterations: number;
   readonly native?: NativeToolRunner | undefined;
@@ -142,6 +145,8 @@ export interface SubagentPortsShape {
   readonly ctaStepUp?: StepUpPort | undefined;
   /** 效果日志开关（resume 时区分 completed / retry_safe / unknown）。 */
   readonly effectJournal?: boolean | undefined;
+  /** AuthZEN 运行时策略组合器：子代门禁继承同一收紧策略，避免委派绕过企业 PDP。 */
+  readonly authZenPolicy?: AuthZenPolicyEvaluator | undefined;
   /** 回合 token 预算（与父级同一口径，避免子代预算脱钩）。 */
   readonly turnTokenBudget?: number | undefined;
 }

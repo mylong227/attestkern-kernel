@@ -154,7 +154,7 @@ test('McpHttpServer：精确 origin 白名单 + CTA 头的三种消息形态', a
         },
       }),
     });
-    assert.equal(oddMeta.status, 200, '非对象 _meta 被重建后消息仍可分发');
+    assert.equal(oddMeta.status, 400, '非对象 _meta 必须 fail-closed，不得被头合并重建绕过');
     assert.equal(seen.length, 0, 'tools/list 不触发 CTA 校验（校验在工具执行期）');
   } finally {
     await server.close();

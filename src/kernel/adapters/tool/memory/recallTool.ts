@@ -7,6 +7,7 @@ import type { LongTermMemoryPort } from '../../../../contracts/ports/memory/long
 import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { Shape } from '../../../util/shapeGuard/shape.ts';
+import { RetrievalPoisoningGate } from '../../../retrieval/retrievalPoisoningGate.ts';
 
 /** 默认召回条数。 */
 const DEFAULT_RECALL_LIMIT = 5;
@@ -43,7 +44,10 @@ export class RecallTool {
   /**
    * @param memory 长期记忆端口（召回与打分/衰减由它负责）。
    */
-  public constructor(private readonly memory: LongTermMemoryPort) {}
+  public constructor(
+    private readonly memory: LongTermMemoryPort,
+    private readonly scopeId?: string | undefined,
+  ) {}
 
   /** 召回相关长期记忆事实。
    * @param call 工具调用（实参含 query，可选 limit）。
@@ -60,8 +64,26 @@ export class RecallTool {
     const { asOf, knownAt } = call.arguments;
     if ((asOf !== undefined && !Number.isFinite(Date.parse(asOf))) || (knownAt !== undefined && !Number.isFinite(Date.parse(knownAt))) || (knownAt !== undefined && asOf === undefined)) return { callId: call.id, ok: false, error: 'asOf/knownAt 必须为有效 ISO 时间，knownAt 需要 asOf' };
     if (asOf !== undefined && this.memory.recallAt === undefined) return { callId: call.id, ok: false, error: '长期记忆端口不支持时点查询' };
-    const hits = asOf === undefined ? this.memory.recall(query, limit) : this.memory.recallAt?.(query, limit, { asOfMs: Date.parse(asOf), knowledgeMs: Date.parse(knownAt ?? asOf) }) ?? [];
-    const payload = hits.map((fact) => ({
+    const hits = asOf === undefined
+      ? this.memory.recall(query, limit, this.scopeId)
+      : this.memory.recallAt?.(
+          query,
+          limit,
+          { asOfMs: Date.parse(asOf), knowledgeMs: Date.parse(knownAt ?? asOf) },
+          this.scopeId,
+        ) ?? [];
+    const verdicts = RetrievalPoisoningGate.screen(
+      hits.map((fact) => ({
+        id: fact.id,
+        text: fact.text,
+        ...(fact.trust !== undefined ? { trust: fact.trust } : {}),
+        ...(fact.expiresAt !== undefined ? { expiresAt: fact.expiresAt } : {}),
+        ...(fact.tombstonedAt !== undefined ? { tombstonedAt: fact.tombstonedAt } : {}),
+      })),
+      { tier: 'memory', rejectUntrusted: false },
+    );
+    const safe = hits.filter((_fact, index) => verdicts[index]?.keep === true);
+    const payload = safe.map((fact) => ({
       topic: fact.topic,
       text: fact.text,
       importance: fact.importance,
@@ -73,7 +95,7 @@ export class RecallTool {
     return {
       callId: call.id,
       ok: true,
-      output: JSON.stringify({ count: hits.length, results: payload }, null, 2),
+      output: JSON.stringify({ count: safe.length, results: payload }, null, 2),
     };
   }
 }

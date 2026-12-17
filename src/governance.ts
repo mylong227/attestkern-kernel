@@ -68,3 +68,5 @@ export type { AuthZenDecisionPort } from './contracts/ports/security/authzen/aut
 export type { AuthZenFloorMode } from './contracts/ports/security/authzen/authZenFloorMode.ts';
 export type { AuthZenFloorOptions } from './contracts/ports/security/authzen/authZenFloorOptions.ts';
 export type { AuthZenVerdict } from './contracts/ports/security/authzen/authZenVerdict.ts';
+export type { AuthZenPolicyConfig } from './contracts/ports/security/authzen/authZenPolicyConfig.ts';
+export type { AuthZenPolicyEvaluator } from './contracts/ports/security/authzen/authZenPolicyEvaluator.ts';

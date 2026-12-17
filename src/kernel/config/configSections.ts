@@ -63,9 +63,12 @@ export const CONFIG_SECTION_KEYS = {
     'rbac',
     'ctaStepUp',
     'ctaMode',
+    'authZenPolicy',
+    'authZenEvaluator',
   ],
   memory: [
     'longTermMemory',
+    'longTermMemoryScope',
     'scratchpad',
     'memoryExtractor',
     'retrieval',

@@ -8,4 +8,6 @@ export interface EvalGateOptions {
   readonly k?: number;
   /** 容许的非显著回退幅度（缺省 0.02；超过则判 conditional）。 */
   readonly tolerance?: number;
+  /** 分层 bootstrap 固定种子（缺省内核常量；可复算）。 */
+  readonly seed?: number | undefined;
 }

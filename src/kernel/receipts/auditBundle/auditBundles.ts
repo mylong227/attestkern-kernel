@@ -16,6 +16,7 @@ import { ExecutionCertificates } from '../executionCertificate/executionCertific
 import { ExecutionGraphs } from '../executionGraph/executionGraphs.ts';
 import { ReceiptChain, type ReceiptSigner } from "../receiptChain.ts";
 import { EvidenceVerifier } from '../evidence/evidenceVerifier.ts';
+import { AuditEvidenceComposer } from '../evidence/auditEvidenceComposer.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 审计包领域类（纯静态：构建/签名/摘要/四层一次复核的唯一实现）。 */
@@ -252,17 +253,32 @@ export class AuditBundles {
         detail: `审计包 sessions 为空：没有任何可复核会话，空真值不得判 ok`,
       });
     }
-    if (bundle.evidence !== undefined) {
-      const evidenceVerdict = EvidenceVerifier.verify(
-        bundle.evidence,
-        options.verifyEvidence ?? (() => false),
-        options.evidencePolicy ?? { requireAnchor: true, trustedSigners: [] },
-        options.verifyEvidenceAnchor,
-      );
+    if (bundle.evidence === undefined && options.requireEvidence === true) {
+      problems.push({
+        code: 'EVIDENCE_MISSING',
+        detail: `严格证据策略要求 in-toto/DSSE 证据信封，但审计包未携带`,
+      });
+    } else if (bundle.evidence !== undefined) {
+      const policy = options.evidencePolicy ?? { requireAnchor: true, trustedSigners: [] };
+      const evidenceVerdict = options.verifyEvidence !== undefined
+        ? EvidenceVerifier.verify(bundle.evidence, options.verifyEvidence, policy, options.verifyEvidenceAnchor)
+        : options.evidenceTrustStore !== undefined
+          ? EvidenceVerifier.verifyEd25519(
+              bundle.evidence,
+              options.evidenceTrustStore,
+              policy,
+              options.verifyEvidenceAnchor,
+            )
+          : EvidenceVerifier.verify(bundle.evidence, () => false, policy, options.verifyEvidenceAnchor);
       if (!evidenceVerdict.valid) {
         problems.push({
           code: 'EVIDENCE_INVALID',
           detail: `证据信封复核失败：${evidenceVerdict.reasons.join(',')}`,
+        });
+      } else if (!AuditEvidenceComposer.matches(bundle, bundle.evidence)) {
+        problems.push({
+          code: 'EVIDENCE_INVALID',
+          detail: `证据信封未绑定当前审计包核心摘要（换包/主体摘要不一致）`,
         });
       }
     }

@@ -13,6 +13,8 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
 export class McpHttp {
   private static readonly nameFields = new Map<string, string>([
     [McpProtocol.METHOD_TOOLS_CALL, 'name'],
+    [McpProtocol.METHOD_PROMPTS_GET, 'name'],
+    [McpProtocol.METHOD_RESOURCES_READ, 'uri'],
     [McpProtocol.METHOD_TASKS_GET, 'taskId'],
     [McpProtocol.METHOD_TASKS_UPDATE, 'taskId'],
     [McpProtocol.METHOD_TASKS_CANCEL, 'taskId'],
@@ -305,10 +307,16 @@ export class McpHttp {
     if ('method' in message) return 200;
     const error = message.error;
     if (error === undefined) return 200;
-    return error.code === McpProtocol.ERROR_HEADER_MISMATCH ||
+    if (error.code === McpProtocol.ERROR_METHOD_NOT_FOUND) return 404;
+    if (
+      error.code === McpProtocol.ERROR_INVALID_PARAMS ||
+      error.code === McpProtocol.ERROR_HEADER_MISMATCH ||
+      error.code === McpProtocol.ERROR_MISSING_CLIENT_CAPABILITY ||
       error.code === McpProtocol.ERROR_UNSUPPORTED_PROTOCOL_VERSION
-      ? 400
-      : 200;
+    ) {
+      return 400;
+    }
+    return 200;
   }
 
   /** 取 Origin 的主机名（非法 URL 返回原文，交给回环判断兜底为 false）。 */

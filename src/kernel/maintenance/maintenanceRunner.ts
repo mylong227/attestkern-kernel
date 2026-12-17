@@ -98,7 +98,13 @@ export class MaintenanceRunner {
     if (disabled) return empty;
 
     const now = options.now ?? Date.now();
-    const tmpRoots = options.tmpRoots ?? [AttestHome.tmpRoot(options.home, env), tmpdir()];
+    // 显式 home 是可复现/隔离边界：只扫该 home 下的临时根，不把宿主 OS Temp
+    // 整目录卷进每轮巡检（Windows CI 上 Temp 条目上万，并跑时会拖死超时判据）。
+    // 生产未注入 home 时仍补扫 OS Temp，回收旧版本遗留孤儿。
+    const tmpRoots = options.tmpRoots ??
+      (options.home !== undefined
+        ? [AttestHome.tmpRoot(options.home, env)]
+        : [AttestHome.tmpRoot(undefined, env), tmpdir()]);
     // 显式注入 home（判据）走注入路径；生产路径走 SessionStorageLocation（它还认 ATTESTKERN_SESSIONS_DIR）。
     const sessionsDir =
       options.sessionsDir ??

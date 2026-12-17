@@ -85,7 +85,7 @@ const fact = (id: string, text: string): MemoryFact => ({
   source: 'consolidated',
 });
 
-test('consolidate：事件转写（user/assistant/system 收录；tool_result 默认省略并留说明）', async () => {
+test('consolidate：默认只收录 user（拒 assistant/system 自我强化；tool_result 省略并留说明）', async () => {
   const model = new SequenceModel(['["用户偏好：用中文回答"]']);
   const store = new StubStore();
   const extractor = new MemoryExtractor(model, asStore(store));
@@ -105,8 +105,8 @@ test('consolidate：事件转写（user/assistant/system 收录；tool_result �
   assert.equal(added, 1);
   const prompt = String(model.requests[0]?.messages[0]?.content);
   assert.match(prompt, /hello/);
-  assert.match(prompt, /world/);
-  assert.match(prompt, /sys note/);
+  assert.doesNotMatch(prompt, /world/);
+  assert.doesNotMatch(prompt, /sys note/);
   assert.doesNotMatch(prompt, /TOOL SECRET/);
   assert.match(prompt, /1 条工具输出已按信任策略省略/);
   assert.equal(store.facts.length, 1);

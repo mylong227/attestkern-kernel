@@ -9,6 +9,7 @@ import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log as logger } from '../util/logger.ts';
 import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
+import { RetrievalPoisoningGate } from '../retrieval/retrievalPoisoningGate.ts';
 import type { SessionInjectorDeps } from "./sessionInjector/sessionInjectorDeps.ts";
 import type { SessionRecorder } from './sessionRecorder.ts';
 
@@ -49,6 +50,7 @@ export class SessionInjector {
   private readonly skills: SkillRegistryPort | undefined;
   /** 长期记忆端口（primer 数据来源）。 */
   private readonly longTermMemory: LongTermMemoryPort | undefined;
+  private readonly memoryScopeId: string | undefined;
   /** 只注入可信记忆。 */
   private readonly trustedOnly: boolean;
   /** T5.4 技能稀疏化器（预算/豁免判据见 `SkillSparsifier`；确定性，无随机源）。 */
@@ -69,6 +71,7 @@ export class SessionInjector {
   public constructor(deps: SessionInjectorDeps) {
     this.skills = deps.skills;
     this.longTermMemory = deps.longTermMemory;
+    this.memoryScopeId = deps.memoryScopeId;
     this.trustedOnly = deps.trustedOnly === true;
     this.skillPreapproval = deps.skillPreapproval;
     const budget = deps.skillBudgetChars ?? this.flags.skillBudgetChars;
@@ -227,13 +230,11 @@ export class SessionInjector {
       fact.sessionId !== sessionId &&
       (!this.trustedOnly || fact.trust !== 'untrusted') &&
       !SessionInjector.isExpired(fact, nowMs);
-    const relevant = memory.recall(prompt, 5).filter(injectable);
+    const relevant = this.safeFacts(memory.recall(prompt, 5, this.memoryScopeId).filter(injectable), nowMs);
     const primer: readonly MemoryFact[] =
       relevant.length > 0
         ? relevant
-        : memory
-            .all()
-            .filter(injectable)
+        : this.safeFacts(memory.all(this.memoryScopeId).filter(injectable), nowMs)
             .slice()
             .sort((a, b) => b.importance - a.importance)
             .slice(0, 5);
@@ -262,6 +263,22 @@ export class SessionInjector {
     if (fact.expiresAt === undefined) return false;
     const expiresAt = Date.parse(fact.expiresAt);
     return Number.isFinite(expiresAt) && expiresAt <= nowMs;
+  }
+
+  /** 记忆回灌前统一过检索期投毒闸门：墓碑/过期/注入丢弃；严格档同时拒不可信来源。 */
+  private safeFacts(facts: readonly MemoryFact[], nowMs: number): readonly MemoryFact[] {
+    const verdicts = RetrievalPoisoningGate.screen(
+      facts.map((fact) => ({
+        id: fact.id,
+        text: fact.text,
+        ...(fact.trust !== undefined ? { trust: fact.trust } : {}),
+        ...(fact.expiresAt !== undefined ? { expiresAt: fact.expiresAt } : {}),
+        ...(fact.tombstonedAt !== undefined ? { tombstonedAt: fact.tombstonedAt } : {}),
+      })),
+      { tier: 'memory', rejectUntrusted: this.trustedOnly },
+      nowMs,
+    );
+    return facts.filter((_fact, index) => verdicts[index]?.keep === true);
   }
 
   /**

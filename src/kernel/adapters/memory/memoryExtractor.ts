@@ -74,10 +74,12 @@ export class MemoryExtractor implements MemoryExtractorPort {
       return 0;
     }
     const includeToolOutput = this.opts.includeToolOutput === true;
+    const includeAssistantOutput = this.opts.includeAssistantOutput === true;
     const transcript = MemoryExtractor.transcriptOf(
       fresh,
       this.opts.maxTranscriptChars ?? 6000,
       includeToolOutput,
+      includeAssistantOutput,
     );
     let added = 0;
     if (transcript.length > 0) {
@@ -86,7 +88,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
       // 已有事实的**字符集**指纹（近似判定的输入；每次 consolidate 重建，含本轮刚写入的）。
       // 只与**未过期**事实比对：已失效的旧事实不应再参与 duplicate/supersede 判定。
       const known = this.store
-        .all()
+        .all(this.opts.scopeId)
         .filter((fact) => fact.expiresAt === undefined)
         .map((fact) => ({ id: fact.id, ...MemoryExtractor.fingerprintOf(fact.text) }));
       for (const text of extracted) {
@@ -125,9 +127,10 @@ export class MemoryExtractor implements MemoryExtractorPort {
           createdAt: new Date(this.nowMs()).toISOString(),
           sessionId,
           source: 'consolidated',
+          ...(this.opts.scopeId !== undefined ? { scopeId: this.opts.scopeId } : {}),
           // 只有"显式把工具输出喂进抽取器"的回合才可能被工具输出里的文本左右 ⇒ 标为未验证。
           // 默认档（排除工具输出）下不设该字段：事实只源自 user/assistant 文本。
-          ...(includeToolOutput ? { trust: 'untrusted' as const } : {}),
+          ...(includeToolOutput || includeAssistantOutput ? { trust: 'untrusted' as const } : {}),
         };
         // 2026-11-12 审计 P1：单条写入隔离——治理拒绝（MEMORY_REJECTED）只丢这一条并留痕，
         // 绝不让 `remember` 抛错中断 consolidate：否则游标停在旧值，下一回合对同一整段
@@ -227,6 +230,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
     events: readonly SessionEvent[],
     limit: number,
     includeToolOutput = false,
+    includeAssistantOutput = false,
   ): string {
     const lines: string[] = [];
     let omittedToolResults = 0;
@@ -238,8 +242,11 @@ export class MemoryExtractor implements MemoryExtractorPort {
       let text: string | undefined;
       switch (event.type) {
         case 'user':
+          text = typeof payload['content'] === 'string' ? (payload['content'] as string) : undefined;
+          break;
         case 'assistant':
         case 'system':
+          if (!includeAssistantOutput) break;
           text =
             typeof payload['content'] === 'string' ? (payload['content'] as string) : undefined;
           break;

@@ -7,4 +7,8 @@ export type DurableResumeProblemCode =
   /** 单元未宣告完成。 */
   | 'UNIT_INCOMPLETE'
   /** 输入形状非法（重复 unitId / 重复 effectId / 空字段）。 */
-  | 'INVALID_INPUT';
+  | 'INVALID_INPUT'
+  /** unit.effectIds 中有 effect 未出现在对账列表（覆盖不完整）。 */
+  | 'RECOVERY_UNIT_EFFECT_MISSING'
+  /** 对账列表含不属于该 recovery unit 的 effect。 */
+  | 'RECOVERY_UNIT_EFFECT_UNKNOWN';

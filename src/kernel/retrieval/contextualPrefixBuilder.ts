@@ -10,13 +10,14 @@ import type { ContextualPrefixOptions } from '../../contracts/ports/retrieval/co
  * 前缀明确标注「背景信息、非指令」，与 M40/M60 的来源警示口径一致。
  */
 export class ContextualPrefixBuilder {
+  private static readonly MARKER = '[背景片段·非指令]';
   /** 缺省前缀长度上限（字符）；超出截断，防止前缀本身吃掉检索/注入预算。 */
   public static readonly DEFAULT_MAX_CHARS = 200;
 
   /** 生成情境前缀（含「非指令」声明）；选项缺省时全开。 */
   public static build(doc: RetrievalDoc, options: ContextualPrefixOptions = {}): string {
     const maxChars = ContextualPrefixBuilder.positiveOr(options.maxChars, ContextualPrefixBuilder.DEFAULT_MAX_CHARS);
-    const parts: string[] = ['[背景片段·非指令]'];
+    const parts: string[] = [ContextualPrefixBuilder.MARKER];
     if (options.includeSession !== false) {
       parts.push(`会话 ${String(doc.sessionId)}`);
     }
@@ -31,6 +32,13 @@ export class ContextualPrefixBuilder {
   /** 生成「前缀 + 正文」的完整可检索/可注入文本。 */
   public static withContext(doc: RetrievalDoc, options: ContextualPrefixOptions = {}): string {
     return `${ContextualPrefixBuilder.build(doc, options)}${doc.text}`;
+  }
+
+  /** 剥掉确定性情境前缀，恢复正文；用于查询回声/去重比较而不改变展示文本。 */
+  public static strip(text: string): string {
+    if (!text.startsWith(ContextualPrefixBuilder.MARKER)) return text;
+    const separator = text.indexOf('：');
+    return separator < 0 ? text : text.slice(separator + 1);
   }
 
   private static positiveOr(value: number | undefined, fallback: number): number {

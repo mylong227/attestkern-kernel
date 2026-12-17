@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
-import { AuditBundles, EvidenceEnvelopeBuilder, ReceiptChain } from '../../src/receipts.ts';
+import { AuditBundles, AuditEvidenceComposer, EvidenceEnvelopeBuilder, ReceiptChain } from '../../src/receipts.ts';
 import type { SessionEvent } from '../../src/index.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -75,13 +75,13 @@ test('verifyBundle CLI：合法审计包 exit 0；路径穿越分片 exit 2；�
 
     const keyPair = generateKeyPairSync('ed25519');
     const spki = keyPair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+    const baseBundle = AuditBundles.build({
+      runs: [{ events, receipts }],
+      receipts,
+      exportedAt: '2026-12-16T00:00:00.000Z',
+    });
     const evidence = EvidenceEnvelopeBuilder.seal({
-      statement: {
-        _type: 'https://in-toto.io/Statement/v1',
-        subject: [{ name: 'cli:bundle', digest: { sha256: 'c'.repeat(64) } }],
-        predicateType: 'https://attestkern.dev/evidence/cli/v1',
-        predicate: { ok: true },
-      },
+      statement: AuditEvidenceComposer.compose(baseBundle),
       payloadType: 'application/vnd.in-toto+json',
       signerId: 'external-signer',
       sign: (bytes) => signSync(null, bytes, keyPair.privateKey),

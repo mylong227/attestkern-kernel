@@ -14,4 +14,6 @@ export interface FileLongTermMemoryOptions {
   readonly maxRecallTokens?: number | undefined;
   /** 是否启用自动准入/provenance（默认开；`governance:false` 或 `ATTESTKERN_MEMORY_GOVERNANCE=0` 关）。 */
   readonly governance?: boolean | undefined;
+  /** 适配器级强制作用域；缺省不限制（由调用方 scopeId 参数控制）。 */
+  readonly scopeId?: string | undefined;
 }

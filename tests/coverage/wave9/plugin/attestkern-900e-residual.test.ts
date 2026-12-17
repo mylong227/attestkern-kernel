@@ -104,8 +104,8 @@ test('McpMethodService：CTA 拒绝带 verdict.code 透传；prompts/get 无后�
 test('McpMethodService：prompts/get 后端未注入 ⇒ -32601（getPrompt 的 backend undefined 臂）', async () => {
   const fixture = new ServerFixture();
   const missing = await fixture.call(McpProtocol.METHOD_PROMPTS_GET, { name: 'p' });
-  assert.equal(fixture.errorCodeOf(missing), McpProtocol.ERROR_INVALID_PARAMS);
-  assert.match(String((missing['error'] as { message?: string }).message), /后端未配置/u);
+  assert.equal(fixture.errorCodeOf(missing), McpProtocol.ERROR_METHOD_NOT_FOUND);
+  assert.match(String((missing['error'] as { message?: string }).message), /未声明 prompts 能力/u);
 });
 
 test('McpAuthFlow：state 匹配但 code 为空 ⇒ INVALID_ARGUMENT「缺少 code」（codeOf 前置守卫臂）', async () => {

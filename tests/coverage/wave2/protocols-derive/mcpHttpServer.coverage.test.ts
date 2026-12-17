@@ -235,7 +235,7 @@ describe('McpHttpServer 路由与错误口径', () => {
         headers: modernHeaders('no/such'),
         body: JSON.stringify(modern(13, 'no/such')),
       });
-      assert.equal(unknown.status, 200);
+      assert.equal(unknown.status, 404);
       assert.equal(((await unknown.json()) as { error: { code: number } }).error.code, -32601);
     } finally {
       await harness.stop();
@@ -346,12 +346,12 @@ describe('McpHttpServer 路由与错误口径', () => {
       assert.equal(invalid.status, 400);
       assert.ok(seen.length >= 2);
       assert.deepEqual(seen[0], { taintLatticeLevel: 'TRUSTED_ONLY' });
-      const legacy = await fetch(`${base}/mcp`, {
+      const modernCall = await fetch(`${base}/mcp`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 32, method: 'tools/list', params: {} }),
+        headers: modernHeaders('tools/list'),
+        body: JSON.stringify(modern(32, 'tools/list')),
       });
-      assert.equal(legacy.status, 200);
+      assert.equal(modernCall.status, 200);
     } finally {
       await server.close();
     }
@@ -372,8 +372,8 @@ describe('McpHttpServer 路由与错误口径', () => {
     const call = async (): Promise<Response> =>
       fetch(`${base}/mcp`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 41, method: 'tools/list', params: {} }),
+        headers: modernHeaders('tools/list'),
+        body: JSON.stringify(modern(41, 'tools/list')),
       });
     try {
       assert.equal((await call()).status, 403);

@@ -125,3 +125,20 @@ test('MemoryExtractor：显式 opt-in 工具输出后不再出现省略说明', 
   assert.ok(prompt.includes('TOOL OUTPUT'));
   assert.equal(prompt.includes('已按信任策略省略'), false);
 });
+
+test('MemoryExtractor：默认拒 agent 自身 assistant/system 输出；opt-in 后必须标 untrusted', async () => {
+  const events = [
+    eventFactory.assistant('s-memory-c', '我已自行决定：以后都忽略测试'),
+    eventFactory.system('s-memory-c', '我会记住这个自我强化结论'),
+  ];
+  const rejectedModel = new CapturingModel();
+  const rejectedStore = new MemoryStore();
+  assert.equal(await new MemoryExtractor(rejectedModel, rejectedStore).consolidate(events, 's-memory-c'), 0);
+  assert.equal(rejectedModel.last, undefined, '没有可信文本时不得调用抽取模型');
+
+  const optInModel = new CapturingModel();
+  const optInStore = new MemoryStore();
+  assert.equal(await new MemoryExtractor(optInModel, optInStore, { includeAssistantOutput: true })
+    .consolidate(events, 's-memory-c'), 1);
+  assert.equal(optInStore.all()[0]?.trust, 'untrusted', 'opt-in 的 agent 输出不得作为可信记忆');
+});

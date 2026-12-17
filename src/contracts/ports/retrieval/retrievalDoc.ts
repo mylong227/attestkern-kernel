@@ -17,4 +17,10 @@ export interface RetrievalDoc {
   readonly text: string;
   /** 事件时间戳（ISO）。 */
   readonly ts: string;
+  /** 来源信任档（可选；外部检索后端可显式标注，供检索期投毒闸门拒绝不可信来源）。 */
+  readonly trust?: 'trusted' | 'untrusted' | undefined;
+  /** 失效时刻（ISO，可选；到点后不得注入）。 */
+  readonly expiresAt?: string | undefined;
+  /** 墓碑时刻（ISO，可选；保留审计但拒绝召回）。 */
+  readonly tombstonedAt?: string | undefined;
 }

@@ -10,16 +10,24 @@ export class HmacWitness implements WitnessPort {
     private readonly witnessId: string,
     private readonly secret: string,
     private readonly clock: () => string = () => new Date().toISOString(),
+    private readonly committedCount?: () => number,
   ) {}
 
   /** 对摘要签发见证；空密钥 fail-closed 返回空数组。 */
   public async attest(summaryHash: string): Promise<readonly WitnessAttestation[]> {
     if (this.secret === '' || !/^[a-f0-9]{64}$/u.test(summaryHash)) return [];
+    const committed = this.observedCommittedCount();
     return [{
       witnessId: this.witnessId,
       summaryHash,
-      proof: HashChain.hash(HashChain.GENESIS, `${this.witnessId}${HmacWitness.SEP}${summaryHash}`, HmacWitness.SEP, this.secret),
+      proof: HashChain.hash(
+        HashChain.GENESIS,
+        HmacWitness.materialOf(this.witnessId, summaryHash, committed),
+        HmacWitness.SEP,
+        this.secret,
+      ),
       attestedAt: this.clock(),
+      ...(committed !== undefined ? { committedCount: committed } : {}),
     }];
   }
 
@@ -27,12 +35,28 @@ export class HmacWitness implements WitnessPort {
   public verify(attestation: WitnessAttestation): boolean {
     if (attestation.witnessId !== this.witnessId || this.secret === '') return false;
     if (!/^[a-f0-9]{64}$/u.test(attestation.summaryHash) || !/^[a-f0-9]{64}$/u.test(attestation.proof)) return false;
+    if (attestation.committedCount !== undefined &&
+        (!Number.isSafeInteger(attestation.committedCount) || attestation.committedCount < 0)) {
+      return false;
+    }
     const expected = HashChain.hash(
       HashChain.GENESIS,
-      `${this.witnessId}${HmacWitness.SEP}${attestation.summaryHash}`,
+      HmacWitness.materialOf(this.witnessId, attestation.summaryHash, attestation.committedCount),
       HmacWitness.SEP,
       this.secret,
     );
     return HashChain.equal(expected, attestation.proof);
+  }
+
+  /** 当前见证者观察到的已提交条数；缺失/非法返回 undefined（不伪造计数）。 */
+  private observedCommittedCount(): number | undefined {
+    const value = this.committedCount?.();
+    return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+  }
+
+  /** 签名材料：计数可选；含计数时一并认证，防事后篡改/删字段。 */
+  private static materialOf(witnessId: string, summaryHash: string, committedCount?: number): string {
+    const base = `${witnessId}${HmacWitness.SEP}${summaryHash}`;
+    return committedCount === undefined ? base : `${base}${HmacWitness.SEP}${String(committedCount)}`;
   }
 }

@@ -88,6 +88,9 @@ export class SubagentRuntimeFactory {
       discovery: new ToolDiscovery(),
       retrieval: new Bm25MemoryIndex(),
       longTermMemory: ports.longTermMemory,
+      ...(ports.longTermMemoryScope !== undefined
+        ? { longTermMemoryScope: ports.longTermMemoryScope }
+        : {}),
       repoMapContext: RepoMapEngineProvider.engine(),
       scratchpad: new FileScratchpad(() => ports.workspaceRoot),
       memoryExtractor: undefined,
@@ -127,6 +130,7 @@ export class SubagentRuntimeFactory {
       ...(ports.ctaStepUp !== undefined ? { ctaStepUp: ports.ctaStepUp } : {}),
       ...(ports.effectJournal !== undefined ? { effectJournal: ports.effectJournal } : {}),
       ...(ports.turnTokenBudget !== undefined ? { turnTokenBudget: ports.turnTokenBudget } : {}),
+      ...(ports.authZenPolicy !== undefined ? { authZenEvaluator: ports.authZenPolicy } : {}),
     };
     return {
       config,
@@ -157,6 +161,7 @@ export class SubagentRuntimeFactory {
         supervisor: ports.supervisor,
         rolePolicy: ports.rolePolicy,
         role: ports.role,
+        ...(ports.authZenPolicy !== undefined ? { authZenPolicy: ports.authZenPolicy } : {}),
       }),
       container: this.containerOf(ports, tools, events, storage, model, sandbox),
       native: ports.native,

@@ -13,6 +13,8 @@ import type { TraceExporterPort } from "./otlpTraceExporter/traceExporterPort.ts
 import type { OtlpExporterOptions } from "./otlpTraceExporter/otlpExporterOptions.ts";
 
 import { NoopTraceExporter } from "./otlpTraceExporter/noopTraceExporter.ts";
+import { AttributeCoalescer } from './attributeCoalescer.ts';
+import { MIGRATING_GEN_AI_KEYS } from './genAiSemconv.ts';
 import type { OtlpExporterStats } from "./otlpTraceExporter/otlpExporterStats.ts";
 
 /**
@@ -93,13 +95,23 @@ export class OtlpTraceExporter implements TraceExporterPort {
     }
     const batch = this.buffer;
     this.buffer = [];
+    const providerField = {
+      primary: MIGRATING_GEN_AI_KEYS.providerName,
+      legacy: MIGRATING_GEN_AI_KEYS.system,
+    } as const;
+    const normalized = batch.map((span) => ({
+      ...span,
+      ...(span.attributes !== undefined
+        ? { attributes: AttributeCoalescer.normalize(span.attributes, [providerField]) }
+        : {}),
+    }));
     const body = {
       resourceSpans: [
         {
           resource: {
             attributes: [{ key: 'service.name', value: { stringValue: this.serviceName } }],
           },
-          scopeSpans: [{ scope: { name: this.serviceName }, spans: batch }],
+          scopeSpans: [{ scope: { name: this.serviceName }, spans: normalized }],
         },
       ],
     };

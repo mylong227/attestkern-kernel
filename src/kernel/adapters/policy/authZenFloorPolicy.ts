@@ -7,6 +7,7 @@ import type { AuthZenRequest } from '../../../contracts/ports/security/authzen/a
 import type { AuthZenVerdict } from '../../../contracts/ports/security/authzen/authZenVerdict.ts';
 
 import { AuthZenRequestGuard } from './authZenRequestGuard.ts';
+import { Shape } from '../../util/shapeGuard/shape.ts';
 
 /**
  * AuthZEN 策略 floor 组合器：内置不可覆盖策略 + 可选外部 PDP。
@@ -19,6 +20,13 @@ import { AuthZenRequestGuard } from './authZenRequestGuard.ts';
  * 不内置 Cedar/OPA 引擎：外部决策由宿主注入的 {@link AuthZenDecisionPort} 提供。
  */
 export class AuthZenFloorPolicy {
+  private static readonly OPTIONS_SHAPE = Shape.objectOf({
+    mode: Shape.optional(Shape.literal('enforce', 'evaluate-only')),
+    onExternalError: Shape.optional(Shape.literal('deny', 'ask')),
+    name: Shape.optional(Shape.matching(/\S/u)),
+    expectedPolicyHash: Shape.optional(Shape.matching(/^[a-f0-9]{64}$/u)),
+  });
+
   /** 内置 floor 策略端口（不可覆盖，代码固定）。 */
   private readonly floor: AuthZenDecisionPort;
   /** 外部 PDP（宿主注入；未配置时只按 floor 裁决）。 */
@@ -29,6 +37,10 @@ export class AuthZenFloorPolicy {
   private readonly onExternalError: 'deny' | 'ask';
   /** 组合器标识（写入审计理由）。 */
   private readonly name: string;
+  /** 外部 PDP 策略包摘要钉住；有外部 PDP 时缺失即配置非法。 */
+  private readonly expectedPolicyHash: string | undefined;
+  /** 选项形状/外部摘要钉住是否合法。 */
+  private readonly optionsValid: boolean;
 
   /**
    * @param floor 内置 floor 策略端口（必须不可被外部覆盖）。
@@ -40,15 +52,27 @@ export class AuthZenFloorPolicy {
     external?: AuthZenDecisionPort | undefined,
     options: AuthZenFloorOptions = {},
   ) {
+    const rawOptions: unknown = options;
+    const source: Readonly<Partial<AuthZenFloorOptions>> = Shape.isObject(rawOptions) ? rawOptions : {};
+    const providerRequired = external !== undefined;
+    this.optionsValid = Shape.isObject(rawOptions) && AuthZenFloorPolicy.OPTIONS_SHAPE(rawOptions) &&
+      (!providerRequired || rawOptions['expectedPolicyHash'] !== undefined);
     this.floor = floor;
     this.external = external;
-    this.mode = options.mode ?? 'enforce';
-    this.onExternalError = options.onExternalError ?? 'deny';
-    this.name = options.name ?? 'authzen-floor';
+    this.mode = source.mode ?? 'enforce';
+    this.onExternalError = source.onExternalError ?? 'deny';
+    this.name = source.name ?? 'authzen-floor';
+    this.expectedPolicyHash = typeof source.expectedPolicyHash === 'string' ? source.expectedPolicyHash : undefined;
   }
 
   /** 对 AuthZEN 四元组给出最终裁决；任何异常/非法响应都收敛为 fail-closed verdict。 */
   public async decide(request: AuthZenRequest): Promise<AuthZenVerdict> {
+    if (!this.optionsValid) {
+      return AuthZenFloorPolicy.failedVerdict(
+        AuthZenFloorPolicy.floorResponseForFailure('AuthZEN 组合器选项非法或外部策略包摘要缺失'),
+        this.mode,
+      );
+    }
     const problems = AuthZenRequestGuard.inspect(request);
     if (problems.length > 0) {
       return AuthZenFloorPolicy.failedVerdict(
@@ -60,7 +84,13 @@ export class AuthZenFloorPolicy {
     const external =
       this.external === undefined
         ? undefined
-        : await AuthZenFloorPolicy.safeEvaluate(this.external, request, 'external', this.onExternalError);
+        : await AuthZenFloorPolicy.safeEvaluate(
+            this.external,
+            request,
+            'external',
+            this.onExternalError,
+            this.expectedPolicyHash,
+          );
     return AuthZenFloorPolicy.combine(floor, external, this.mode, this.name);
   }
 
@@ -152,10 +182,11 @@ export class AuthZenFloorPolicy {
     request: AuthZenRequest,
     source: 'floor' | 'external',
     fallback: 'deny' | 'ask',
+    expectedPolicyHash?: string,
   ): Promise<AuthZenDecisionResponse> {
     try {
       const response = await port.evaluate(request);
-      if (AuthZenFloorPolicy.validResponse(response)) {
+      if (AuthZenFloorPolicy.validResponse(response, expectedPolicyHash)) {
         return response;
       }
       return AuthZenFloorPolicy.errorResponse(`${source} PDP 响应形状非法，已 fail-closed`, fallback);
@@ -168,7 +199,7 @@ export class AuthZenFloorPolicy {
   }
 
   /** 响应形状守卫：版本/摘要必填，错误态不得 permit。 */
-  private static validResponse(response: AuthZenDecisionResponse): boolean {
+  private static validResponse(response: AuthZenDecisionResponse, expectedPolicyHash?: string): boolean {
     if (response === null || typeof response !== 'object') return false;
     if (response.decision !== 'permit' && response.decision !== 'deny' && response.decision !== 'ask') return false;
     if (response.status !== 'matched' && response.status !== 'not-applicable' && response.status !== 'error') return false;
@@ -177,6 +208,7 @@ export class AuthZenFloorPolicy {
     if (!Array.isArray(response.reasons)) return false;
     if (response.status === 'error' && response.decision === 'permit') return false;
     if (response.status === 'not-applicable' && response.decision === 'ask') return false;
+    if (expectedPolicyHash !== undefined && response.policyHash !== expectedPolicyHash) return false;
     return true;
   }
 

@@ -59,6 +59,7 @@ export { PassAtKEstimator } from './kernel/eval/statistics/passAtKEstimator.ts';
 export { PairedSignificanceTest } from './kernel/eval/statistics/pairedSignificanceTest.ts';
 export { BenjaminiHochberg } from './kernel/eval/statistics/benjaminiHochberg.ts';
 export { EvalReleaseGate } from './kernel/eval/statistics/evalReleaseGate.ts';
+export { StratifiedBootstrapEstimator } from './kernel/eval/statistics/stratifiedBootstrapEstimator.ts';
 export type { PassAtKEstimate } from './contracts/ports/eval/passAtKEstimate.ts';
 export type { PairedSignificance } from './contracts/ports/eval/pairedSignificance.ts';
 export type { FdrAdjustment } from './contracts/ports/eval/fdrAdjustment.ts';
@@ -67,6 +68,10 @@ export type { EvalGateOptions } from './contracts/ports/eval/evalGateOptions.ts'
 export type { EvalGateTask } from './contracts/ports/eval/evalGateTask.ts';
 export type { EvalGateProvenance } from './contracts/ports/eval/evalGateProvenance.ts';
 export type { EvalGateReport } from './contracts/ports/eval/evalGateReport.ts';
+export type { EvalGateConfidenceIntervals } from './contracts/ports/eval/evalGateConfidenceIntervals.ts';
+export type { EvalGateStratum } from './contracts/ports/eval/evalGateStratum.ts';
+export type { EvalFailureClass } from './contracts/ports/eval/evalFailureClass.ts';
+export type { EvalRecoveryLabel } from './contracts/ports/eval/evalRecoveryLabel.ts';
 // 变异锚点门禁（2026-12 P0-C）：守住四不变量测试的可证伪性底线。
 export { MutationGate } from './kernel/eval/statistics/mutationGate.ts';
 export type { MutationSite } from './contracts/ports/eval/mutationSite.ts';

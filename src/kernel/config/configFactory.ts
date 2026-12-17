@@ -1,4 +1,8 @@
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
+import type { AuthZenPolicyConfig } from '../../contracts/ports/security/authzen/authZenPolicyConfig.ts';
+import type { AuthZenPolicyEvaluator } from '../../contracts/ports/security/authzen/authZenPolicyEvaluator.ts';
+import { AuthZenCoreFloor } from '../adapters/policy/authZenCoreFloor.ts';
+import { AuthZenFloorPolicy } from '../adapters/policy/authZenFloorPolicy.ts';
 import { CompositeLiveView } from '../adapters/live/compositeLiveView.ts';
 import { ConsoleLiveView } from '../adapters/live/consoleLiveView.ts';
 import { SessionAttachmentSpiller } from '../adapters/storage/sessionAttachmentSpiller.ts';
@@ -51,6 +55,7 @@ export class ConfigFactory {
       partial = { ...partial, ssrfPolicy: { ...partial.ssrfPolicy, networkEgress: { allowedHosts: EgressPolicy.list(KernelEnv.raw(ENV.egressAllowHosts)), ...partial.ssrfPolicy?.networkEgress } } };
     }
     const core = CorePortsAssembler.assembleCorePorts(partial);
+    const authZenEvaluator = ConfigFactory.buildAuthZen(partial.authZenPolicy);
     // 预算与模型族：成本预算 → 降档桥 → 模型 → 独立审查模型（装配见 {@link budgetModelParts}）。
     const { costBudget, budgetDegrade, model, reviewerModel } =
       BudgetModelAssembler.assemble(partial);
@@ -98,6 +103,7 @@ export class ConfigFactory {
         core.ports.planMode,
         core.ports.todo,
         core.ports.userResponder,
+        authZenEvaluator,
       ),
       media: mediaStack,
       ssrf: ssrfOptions,
@@ -146,6 +152,7 @@ export class ConfigFactory {
       // 「声明式原样透传」的可选段（媒体 / RBAC / A2A / 决策引擎）：语义同构，集中一处见注释。
       // 这些段此前各自被漏透传过（`media` / `a2a` / `decisionEngine` 都真出过事），故显式成组。
       ...ConfigFactory.passthroughSections(partial),
+      ...(authZenEvaluator !== undefined ? { authZenEvaluator } : {}),
       tools: toolStack.tools,
       // (P4) 提示注入护栏开关：此前该字段只在 `AttestConfig` 上**声明**却**未被本
       // 装配字面量透传**；而 `ResolvedConfig extends AttestConfig` 且该字段可选 ⇒ TS 不报错、
@@ -295,7 +302,20 @@ export class ConfigFactory {
       // R1 挂起协议声明式开关：消费点（ToolGate onApprovalTimeout / CapFlow / askUser 经
       // ApprovalSuspendPolicy）读 ResolvedConfig——显式透传，防止「声明未接线」同型事故。
       approvalSuspend: partial.approvalSuspend,
+      authZenPolicy: partial.authZenPolicy,
+      longTermMemoryScope: partial.longTermMemoryScope,
     };
+  }
+
+  /** AuthZEN 组合器装配：外部策略必须带摘要钉住，运行时只做收紧。 */
+  private static buildAuthZen(config: AuthZenPolicyConfig | undefined): AuthZenPolicyEvaluator | undefined {
+    if (config === undefined) return undefined;
+    return new AuthZenFloorPolicy(new AuthZenCoreFloor(), config.decisionPort, {
+      ...(config.mode !== undefined ? { mode: config.mode } : {}),
+      ...(config.onExternalError !== undefined ? { onExternalError: config.onExternalError } : {}),
+      ...(config.name !== undefined ? { name: config.name } : {}),
+      expectedPolicyHash: config.expectedPolicyHash,
+    });
   }
 
   /**
