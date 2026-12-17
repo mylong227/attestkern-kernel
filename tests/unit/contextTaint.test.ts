@@ -12,6 +12,7 @@ import { test } from 'vitest';
 
 import { ContextTaint, TaintAttestationBuilder } from '../../src/receipts.ts';
 import { StepCtaEnforcer } from '../../src/kernel/core/loop/stepCtaEnforcer.ts';
+import { ContextTaintAccumulator } from '../../src/kernel/security/contextTaint/contextTaintAccumulator.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
@@ -40,6 +41,16 @@ const call = (name: string, args: Record<string, unknown>): ToolCall => ({
   id: `call-${name}`,
   name,
   arguments: args,
+});
+
+test('缺失事件、不完整工具调用和非法系统消息不改变摘要', () => {
+  const history = Array<SessionEvent>(1);
+  history.push(event('tool_call', {}, 1), event('tool_call', { callId: 'a' }, 2), event('system', { content: 42 }, 3));
+  const acc = new ContextTaintAccumulator(ContextTaint.fromEvents([]), () => ContextTaint.fromEvents([]));
+  const base = ContextTaint.fromEvents([]);
+  const result = acc.apply(history);
+  assert.equal(result.systemPromptDigest(), base.systemPromptDigest());
+  assert.equal(result.merkleRoot(), base.merkleRoot());
 });
 
 test('ContextTaint：外部来源单调抬升 + 数据面 Merkle 确定性', () => {

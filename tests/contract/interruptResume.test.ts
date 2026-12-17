@@ -199,6 +199,12 @@ describe('interrupt/resume contract', () => {
       args: { path: 'src/a.ts' },
     });
     // 两个不同 requestId 先后挂起：旧实现 last-write-wins 会让 first 静默消失。
+    const legacy = InterruptedToolCalls.suspendedRequestsOf([
+      { ...interruptedEvent(first), payload: { pendingRequests: 'invalid' } },
+      { ...interruptedEvent(first), payload: { pendingRequests: [{ requestId: 'old', resumeToken: 'token' }] } },
+      new EventFactory().turnResumed(sid, 'unrelated', 'deny'),
+    ]);
+    expect(legacy).toEqual([{ requestId: 'old', resumeToken: 'token', kind: 'approval', payloadDigest: '' }]);
     const merged = InterruptedToolCalls.suspendedRequestsOf([
       interruptedEvent(first),
       interruptedEvent(other),
@@ -239,6 +245,15 @@ describe('interrupt/resume contract', () => {
     const call = new EventFactory().toolCall(sid, pending.requestId, 'shell', { command: 'rm -rf /tmp/x' });
     return { events: [call, interruptedEvent(pending)], pending };
   };
+
+  it('恢复命令只接受尚未配对的调用或已挂起的请求', () => {
+    const { events, pending } = suspendedScene();
+    const command = { requestId: pending.requestId, action: 'approve', resumeToken: ResumeCommandResolver.newToken() } as const;
+    expect(command.resumeToken).toMatch(/^[a-f0-9]+$/u);
+    expect(() => ResumeCommandResolver.assertAllKnown(events.slice(0, 1), [command])).not.toThrow();
+    expect(() => ResumeCommandResolver.assertAllKnown(events.slice(1), [command])).not.toThrow();
+    expect(() => ResumeCommandResolver.assertAllKnown([], [command])).toThrow(/无对应挂起项/u);
+  });
 
   it('Resolver.apply approve：digest 复核通过、新 tool_call（:resume 后缀）、complete 注入 allow', async () => {
     const { events, pending } = suspendedScene();

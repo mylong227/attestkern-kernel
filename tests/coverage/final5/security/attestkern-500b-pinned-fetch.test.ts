@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { test,vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  failCleanup: false,
   options: undefined as
     | {
         readonly connect: {
@@ -28,15 +29,30 @@ vi.mock('undici', () => ({
       state.options = options as typeof state.options;
     }
     public async close(): Promise<void> {
+      if (state.failCleanup) throw new Error('close failed');
       return undefined;
     }
     public async destroy(): Promise<void> {
+      if (state.failCleanup) throw new Error('destroy failed');
       return undefined;
     }
   },
 }));
 
 import { PinnedFetch } from '../../../../src/kernel/security/pinnedFetch.ts';
+
+test('连接清理错误不会覆盖成功响应或原始请求异常', async () => {
+  state.failCleanup = true;
+  try {
+    const url = 'https://example.invalid';
+    const response = await PinnedFetch.run(url, {}, ['127.0.0.1'], async () => new Response('retained'));
+    assert.equal(await response.text(), 'retained');
+    const original = new Error('request failed');
+    await assert.rejects(PinnedFetch.run(url, {}, ['127.0.0.1'], () => Promise.reject(original)), original);
+  } finally {
+    state.failCleanup = false;
+  }
+});
 
 /** 取当前桩 Agent 的 lookup。 */
 const lookupOf = (): NonNullable<typeof state.options>['connect']['lookup'] => {

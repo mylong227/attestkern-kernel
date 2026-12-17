@@ -250,6 +250,11 @@ test('④ 消费点确实读配置：注入词表后判定改变 + configFactory
     { id: '1', type: 'user', sessionId: 's', timestamp: 't', payload: { content: long } },
   ] as never[];
   assert.equal(InterjectionClassifier.contextOf(events, 12, truncated)[0]?.length, 5);
+  const sparse = Array<never>(1);
+  sparse.push({ type: 'user', payload: null } as never, { type: 'assistant', payload: 7 } as never);
+  assert.deepEqual(InterjectionClassifier.contextOf(sparse), []);
+  const stopped = InterjectionLexicon.resolve({ stopTokens: ['ignoreword'] });
+  assert.equal(InterjectionClassifier.classify('ignoreword', context, stopped).reason, 'acknowledgement');
   // 加载闸门：合法段放行；未知键 / 坏正则 / 非对象在此拒绝（与运行时同源）。
   ConfigError.validateConfig(JSON.parse(JSON.stringify({ interjection: { overlapRatio: 0.5 } })) as FileConfig);
   assert.throws(

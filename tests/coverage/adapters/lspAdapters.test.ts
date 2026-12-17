@@ -541,6 +541,9 @@ test('LspJsonRpcConnection：请求-响应 / 通知 / close / forceClose / 死�
   assert.equal(connection.isDead, false);
   connection.start();
   connection.start();
+  const { proc } = connection as unknown as { proc: import('node:child_process').ChildProcess };
+  assert.doesNotThrow(() => proc.stdin?.emit('error', new Error('EPIPE')));
+  assert.doesNotThrow(() => proc.stdout?.emit('error', new Error('ENOPIPE')));
   assert.deepEqual(await connection.request('echo', { a: 1 }), { a: 1 });
   assert.deepEqual(await connection.request('initialize', {}), {});
   await delay(20);

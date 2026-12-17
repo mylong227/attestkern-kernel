@@ -51,10 +51,15 @@ test('m6-mcp-server-wired：装配器起真实 HTTP 端点，initialize + tools/
       tools,
     });
     const runtime = await Runtime.createRuntime(config);
+    const observed: string[] = [];
     const server = McpHttpAssembly.create(runtime, {
       workspaceRoot,
       http: { host: '127.0.0.1', port: 0 },
       tools,
+      toolObserver: {
+        decision: (event) => { observed.push(event.decision); },
+        execution: (event) => { observed.push(event.toolName); },
+      },
     });
     const address = await server.listen();
     try {
@@ -93,6 +98,20 @@ test('m6-mcp-server-wired：装配器起真实 HTTP 端点，initialize + tools/
       };
       const names = (listBody.result?.tools ?? []).map((tool) => tool.name);
       assert.ok(names.includes('probe_tool'), `tools/list 必须含注入工具（读到 ${JSON.stringify(names)}）`);
+      assert.deepEqual(observed, []);
+      const response = await fetch(`http://127.0.0.1:${address.port}/mcp`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2026-07-28',
+          'mcp-method': 'tools/call', 'mcp-name': 'probe_tool',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: {
+          name: 'probe_tool', arguments: {},
+          _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {} },
+        } }),
+      });
+      assert.match(await response.text(), /probe-ok/u);
+      assert.deepEqual(observed, ['allow', 'probe_tool']);
     } finally {
       await server.close();
     }
@@ -131,6 +150,7 @@ test('m6-mcp-capability-honest：注入 ResourcePort 时声明 listChanged 而�
       workspaceRoot,
       http: { host: '127.0.0.1', port: 0 },
       tools,
+      toolObserver: false,
     });
     // 经 mcp 实例直接断言能力对象（构造期已定，不起网络更聚焦）
     const capabilities = (server as unknown as { mcp: { [key: string]: unknown } }).mcp;

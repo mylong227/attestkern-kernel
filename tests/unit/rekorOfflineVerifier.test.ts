@@ -23,6 +23,56 @@ type MutableEntry = {
 /** 深拷贝条目以便篡改（不污染 fixture）。 */
 const clone = (): MutableEntry => JSON.parse(JSON.stringify(entry)) as MutableEntry;
 
+test('离线复核拒绝损坏的条目、索引、包含证明与非规范编码', () => {
+  const proof = entry.verification.inclusionProof;
+  const withProof = (changes: Partial<typeof proof>): RekorEntry => ({
+    ...entry, verification: { ...entry.verification, inclusionProof: { ...proof, ...changes } },
+  });
+  for (const invalid of [
+    { ...entry, body: '!' }, { ...entry, body: entry.body + ' ' }, { ...entry, logIndex: -1 },
+    { ...entry, integratedTime: 1.5 }, { ...entry, logID: 'abc' }, { ...entry, verification: {} },
+    { ...entry, verification: { signedEntryTimestamp: 'abc' } },
+    withProof({ logIndex: 0 }), withProof({ treeSize: 0 }), withProof({ treeSize: 1 }),
+    withProof({ hashes: ['abc'] }), withProof({ rootHash: 'abc' }),
+  ]) {
+    const result = RekorOfflineVerifier.verify(uuid, invalid as RekorEntry, publicKeyPem);
+    assert.equal(result.valid, false);
+    assert.equal(result.code, 'shape-invalid');
+  }
+  const edge = withProof({ treeSize: entry.logIndex + 1, hashes: ['0'.repeat(64)] });
+  assert.equal(RekorOfflineVerifier.verify(uuid, edge, publicKeyPem).valid, false);
+  for (const [invalid, code] of [
+    [withProof({ checkpoint: proof.checkpoint.split('\n').slice(0, 3).join('\n') }), 'shape-invalid'],
+    [withProof({ hashes: [...proof.hashes, '0'.repeat(64)] }), 'proof-root-mismatch'],
+  ] as const) {
+    const result = RekorOfflineVerifier.verify(uuid, invalid, publicKeyPem);
+    assert.equal(result.valid, false);
+    assert.equal(result.code, code);
+  }
+});
+
+test('校验点的签名行、树大小、根与树标识必须同时匹配', () => {
+  const proof = entry.verification.inclusionProof;
+  const verifyLine = (index: number, replacement: string) => {
+    const lines = proof.checkpoint.split('\n');
+    lines[index] = replacement;
+    const item = clone();
+    item.verification.inclusionProof = { ...proof, checkpoint: lines.join('\n') };
+    const result = RekorOfflineVerifier.verify(uuid, item, publicKeyPem);
+    return result.valid ? 'accepted' : result.code;
+  };
+  for (const [index, replacement] of [
+    [0, ''], [0, 'bad'], [0, 'log - -1'], [1, 'NaN'], [1, '0'], [1, '9007199254740992'],
+    [2, 'AA=='], [3, 'x'], [4, 'bad'], [4, '— name'], [4, '—  a'], [4, '— name AA=='],
+    [4, '— name AAAAAAAAAAAA'],
+  ] as const) {
+    assert.equal(verifyLine(index, replacement), 'shape-invalid');
+  }
+  assert.equal(verifyLine(0, 'log - 0'), 'checkpoint-mismatch');
+  assert.equal(verifyLine(1, String(proof.treeSize + 1)), 'checkpoint-mismatch');
+  assert.equal(verifyLine(2, Buffer.alloc(32).toString('base64')), 'checkpoint-mismatch');
+});
+
 test('真实 Rekor 条目四层离线复核通过（叶/根/校验点/SET）', () => {
   const verdict = RekorOfflineVerifier.verify(uuid, entry, publicKeyPem);
   assert.equal(verdict.valid, true, JSON.stringify(verdict));

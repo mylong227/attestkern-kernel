@@ -60,6 +60,15 @@ const specOf = (extra: Partial<LongTaskSpec> = {}): LongTaskSpec => ({
   ...extra,
 });
 
+test('长任务人工耗时必须是正的有限分钟数，保留小数精度', () => {
+  for (const humanMinutes of ['5', 0, -1, Number.NaN, Infinity]) {
+    const result = LongTaskCatalog.validate(taskOf({ humanMinutes }));
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join(' '), /humanMinutes/);
+  }
+  assert.equal(LongTaskCatalog.validate(taskOf({ humanMinutes: 1.5 })).spec?.humanMinutes, 1.5);
+});
+
 test('LongTaskCatalog.validate：非对象/非法 id/prompt/repo/verifyCommand 全部报错', () => {
   const nonObject = LongTaskCatalog.validate([]);
   assert.equal(nonObject.ok, false);

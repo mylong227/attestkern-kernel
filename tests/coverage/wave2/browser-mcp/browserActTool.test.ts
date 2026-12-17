@@ -233,6 +233,7 @@ test('cdpPort：缺省 BrowserSession 按 limits/ssrf 构造（env=cdp）', asyn
   vi.spyOn(BrowserSession.prototype, 'close').mockResolvedValue(undefined);
   const tool = new BrowserActTool({
     limits: limitsOf(1_000),
+    chromiumSandbox: true,
     ssrf: { allowPrivate: true },
   });
   const result = await tool.handle(callOf({ action: 'console' }), contextOf());
@@ -342,8 +343,12 @@ test('空闲关闭：注入执行体不挂定时器；缺省 idleCloseMs 走 lim
 
 test('空闲关闭：无任何 idle 配置时使用缺省值，close 可清除定时器', async () => {
   const port = new FakeActionPort();
-  const tool = new BrowserActTool({ playwrightFactory: () => port });
+  let opened = 0;
+  const tool = new BrowserActTool({ playwrightFactory: () => { opened++; return port; } });
   await tool.handle(callOf({ action: 'console' }), contextOf());
+  await tool.handle(callOf({ action: 'console' }), contextOf());
+  assert.equal(opened, 1);
+  assert.equal(port.requests.length, 2);
   await tool.close();
   assert.equal(port.closes, 1);
 });

@@ -254,6 +254,22 @@ test('结果回写：done 但 ok:false（截断/验证失败）不得标 complet
   assert.doesNotMatch(rendered, /前序步骤/u, '不得复用给下游注入写的「前序步骤」文案');
 });
 
+test('计划步骤中止、验收失败、尚未验证和未知原因分别标明，待办保留', async () => {
+  for (const [details, label] of [
+    [{ aborted: true }, '被熔断/取消'],
+    [{ verificationState: 'failed' }, '验证失败'],
+    [{ verificationState: 'unverified' }, '未验证'],
+    [{}, '未完成'],
+  ] as const) {
+    reset(workflowResult([{ id: 'auto_1', ok: false, status: 'done', steps: 1, durationMs: 1, ...details }], false));
+    const todo = new StubTodo([{ content: 'one', status: 'pending' }]);
+    const tool = new RunPlanTool({} as never, todo, new StubEvents(), factory);
+    const result = await tool.handle(call(), context);
+    assert.ok(result.error?.includes(`⚠️ ${label}`));
+    assert.equal(todo.snapshots[0]?.items[0]?.status, 'pending');
+  }
+});
+
 test('CR5：指向已完成项的 dependsOn 被剔除（否则依赖不存在 ⇒ 计划永久跑不动）', async () => {
   reset(workflowResult([{ id: 'b', ok: true, status: 'done', steps: 1, durationMs: 3 }]));
   const todo = new StubTodo([

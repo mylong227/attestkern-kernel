@@ -222,6 +222,21 @@ const portsOf = (workspaceRoot: string): SubagentPortsShape =>
     tools: { name: 'empty', list: () => [], execute: async () => ({ ok: true }) },
   }) as unknown as SubagentPortsShape;
 
+test('工作流默认与显式工具子集都过滤递归入口并保留普通工具', () => {
+  const ports = portsOf(rootOf());
+  const tools = {
+    ...ports.tools,
+    list: () => ['read_file', 'run_plan', 'run_workflow', 'delegate'].map((name) =>
+      ({ name, description: name, parameters: { type: 'object' as const, properties: {} } })),
+  };
+  const runner = new WorkflowRunner({ ...ports, tools }, {}) as unknown as {
+    toolViewOf(step: WorkflowStep): SubagentPortsShape['tools'];
+  };
+  const step = { id: 'first', prompt: 'read' };
+  assert.deepEqual(runner.toolViewOf(step).list().map((tool) => tool.name), ['read_file']);
+  assert.deepEqual(runner.toolViewOf({ ...step, tools: ['delegate'] }).list(), []);
+});
+
 /** 绑定替身：记录每一次执行，行为可替换。 */
 class Bindings {
   public behavior: (step: WorkflowStep, prompt: string, signal: AbortSignal) => Promise<AgentResult> =
@@ -486,6 +501,20 @@ test('WorkflowRunner：续跑回放「done 但无产出」与重复记账守卫�
   const context: RunContext = { bindings: new Map(), runId: 'r', log: undefined, attemptBase: new Map() };
   internals.recordSettled([{ id: 'a', status: 'blocked', error: 'x' }], statuses, results, context);
   assert.equal(results.length, 1, '已终态 id 的重复记账必须被守卫拦下');
+});
+
+test('工作流锁在检查和删除之间消失或被接管时不删除新持有者', () => {
+  const lock = new WorkflowRunLock(rootOf());
+  const id = 'raced';
+  const info = lock.acquire(id);
+  const internal = lock as unknown as { removeIfHeld(run: string, expected: typeof info): void };
+  for (const other of [{ pid: -1 }, { host: 'different' }, { at: '2001-01-01T00:00:00Z' }]) {
+    internal.removeIfHeld(id, { ...info, ...other });
+    assert.equal(lock.isHeld(id), true);
+  }
+  lock.release(id);
+  internal.removeIfHeld(id, info);
+  assert.equal(lock.isHeld(id), false);
 });
 
 test('WorkflowRunLock：锁路径被目录占用时暴露非 EEXIST 错误；锁文件消失按竞态处理', () => {

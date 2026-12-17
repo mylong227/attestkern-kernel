@@ -6,9 +6,36 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AgentResumeGate } from '../../src/kernel/core/agent/agentResumeGate.ts';
+import { AgentTurnSetup } from '../../src/kernel/core/agentTurnSetup.ts';
+import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
+import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { PendingRequestFactory } from '../../src/kernel/core/pendingRequestFactory.ts';
 import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
 import type { ResumeCommand } from '../../src/contracts/ports/runtime/agent/resumeCommand.ts';
+
+test('普通续聊保留待审批调用，显式恢复拒绝重复裁决、原始调用丢失和摘要漂移', async () => {
+  const sid = 'sess-resume';
+  const args = { path: 'a.ts' };
+  const pending = PendingRequestFactory.approval({ requestId: 'c1', toolName: 'read_file', target: args.path, args });
+  const events = [
+    eventFactory.toolCall(sid, pending.requestId, 'read_file', args),
+    eventFactory.turnInterrupted(sid, [pending], 'approval-suspended'),
+  ];
+  const eventLog = new AppendOnlyEventLog();
+  for (const event of events) eventLog.append(event);
+  const recorder = new SessionRecorder(eventLog, new SilentEventPort(), sid);
+  await AgentTurnSetup.beginTurn({ openSession: () => {}, requirePlanning: () => {} },
+    { eventLog, recorder, mode: 'resume', sessionId: sid, prompt: '继续' });
+  assert.deepEqual(eventLog.all().map((event) => event.type), ['tool_call', 'turn_interrupted', 'user']);
+
+  const command: ResumeCommand = { requestId: pending.requestId, action: 'approve', resumeToken: pending.resumeToken };
+  await assert.rejects(AgentResumeGate.admit(async () => events, sid, [command, command]), /重复恢复命令/u);
+  await assert.rejects(AgentResumeGate.admit(async () => events.slice(1), sid, [command]), /漂移/u);
+  const drift = eventFactory.toolCall(sid, pending.requestId, 'read_file', { path: 'other.ts' });
+  await assert.rejects(AgentResumeGate.admit(async () => [drift, ...events.slice(1)], sid, [command]), /漂移/u);
+  assert.throws(() => AgentResumeGate.schedule({ id: 'c', name: 'read_file', arguments: {} }), /会话上下文/u);
+});
 
 test('AgentResumeGate.admit：多挂起只给一部分命令 ⇒ RESUME_INVALID（不得留下孤儿 tool_call）', async () => {
   const first = PendingRequestFactory.approval({

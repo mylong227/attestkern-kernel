@@ -147,6 +147,12 @@ const selection = (): {
   return { promise, onSelect: (result) => report?.(result) };
 }
 
+test('SDK 未声明版本列表时只报告已知的当前版本，不编造支持列表', () => {
+  const versions = McpServeRunner as unknown as { actualSdkVersions(probe: McpSdkProbeResult): readonly string[] };
+  assert.deepEqual(versions.actualSdkVersions(SDK_MISSING), ['unknown']);
+  assert.deepEqual(versions.actualSdkVersions({ ...SDK_OK, supportedProtocolVersions: [] }), ['2026-07-28']);
+});
+
 test('① SDK 可用：serve 走 SDK 适配器，工具端口带门禁包装并交给 SDK 工厂', async () => {
   const gate = new FakeGate('deny');
   const options: McpServeOptions = { ...OPTIONS, gate };

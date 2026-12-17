@@ -75,6 +75,12 @@ test('未知模型的兜底价来源如实标为 fallback', () => {
 });
 
 test('价目表加载 fail-closed：负价 / 缺兜底价 / 非对象条目一律拒绝', () => {
+  assert.throws(() => RoutePricing.loadPricing(null), /顶层应为对象/u);
+  const fallbackPrice = { inputPer1M: 1, outputPer1M: 3 };
+  assert.throws(() => RoutePricing.loadPricing({ fallbackPrice, routePricing: null }), /routePricing/u);
+  assert.throws(() => RoutePricing.loadPricing({
+    routePricing: {}, fallbackPrice: { ...fallbackPrice, outputPer1M: -1 },
+  }), /fallbackPrice 含负价/u);
   assert.throws(
     () =>
       RoutePricing.loadPricing({

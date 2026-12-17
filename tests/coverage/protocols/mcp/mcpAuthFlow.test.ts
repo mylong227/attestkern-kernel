@@ -392,6 +392,17 @@ test('非本流程请求一律拒：其它路径 404 且不影响登录', async 
   }
 });
 
+test('缺少 state 或 code 的授权回调不能用于换取令牌', () => {
+  const flow = McpAuthFlow as unknown as {
+    stateMatches(state: string | undefined, expected: string): boolean;
+    codeOf(callback: { code?: string }, issuer: string, strict: boolean): string;
+  };
+  assert.equal(flow.stateMatches(undefined, 'expected'), false);
+  for (const callback of [{}, { code: '' }]) {
+    assert.throws(() => flow.codeOf(callback, 'https://issuer.invalid', false), /缺少 code/u);
+  }
+});
+
 test('回调缺 code → 拒绝', async () => {
   const endpoint = await TokenEndpoint.start();
   try {

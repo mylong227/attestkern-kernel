@@ -32,11 +32,39 @@ vi.mock('node:worker_threads', () => ({
 }));
 
 import { BuiltinWasmRunner } from '../../../../src/kernel/adapters/isolation/builtinWasmRunner.ts';
+import { IsolationLadder } from '../../../../src/kernel/adapters/isolation/isolationLadder.ts';
 import type { CapabilityRecord } from '../../../../src/contracts/ports/capability.ts';
 import type { IsolationPayload } from '../../../../src/contracts/ports/runtime/isolation/isolationPayload.ts';
 import type { IsolationRequest } from '../../../../src/contracts/ports/runtime/isolation/isolationRequest.ts';
 
 const ASSET = { asset: {}, schemaKind: 'wasm-skill' } as unknown as CapabilityRecord;
+
+test('VM 工作线程异常、提前退出与失联均只结算一次，迟到消息不能覆盖拒绝结果', async () => {
+  const asset: CapabilityRecord = {
+    ...ASSET, governance: { isolation: 'vm', state: 'active', trustTier: 'evolved', ledgerSeq: undefined },
+  };
+  vi.useFakeTimers();
+  try {
+    const ladder = new IsolationLadder();
+    for (const failure of ['error', 'exit', 'timeout', 'message']) {
+      const before = workerState.terminated;
+      const pending = ladder.run({ asset, payload: { kind: 'js-source', code: '42' }, timeoutMs: 0 });
+      const worker = workerState.last;
+      assert.ok(worker);
+      if (failure === 'timeout') vi.runAllTimers();
+      else if (failure === 'message') worker.emit('message', { kind: 'error', reason: 'timed out' });
+      else if (failure === 'exit') worker.emit('exit', 1);
+      else worker.emit('error', new Error('worker failed'));
+      worker.emit('message', { kind: 'ok', value: 42 });
+      const result = await pending;
+      assert.equal(result.ok, false);
+      assert.equal(result.denied.code, failure === 'timeout' || failure === 'message' ? 'timeout' : 'trap');
+      assert.equal(workerState.terminated, before + 1);
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 /** 最小 wasm 头 + 导出 `process(): i32 = 42` 的模块。 */
 const HEADER = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];

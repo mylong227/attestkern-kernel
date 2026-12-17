@@ -14,6 +14,7 @@ import { LlamaCppModel } from '../../src/kernel/adapters/model/llamaCppModel.ts'
 import { OpenAiCompatibleModel } from '../../src/kernel/adapters/model/openAiCompatibleModel.ts';
 import { ResponsesModel } from '../../src/kernel/adapters/model/responsesModel.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
+import { ModelResponseShape } from '../../src/kernel/adapters/model/modelResponseShape.ts';
 import type { ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 
 /** 一条最小请求（消息 + 空工具表）。 */
@@ -68,6 +69,32 @@ const jsonResponse = (body: unknown, status: number): Response =>
     status,
     headers: { 'content-type': 'application/json' },
   });
+
+test('2xx 响应流读取失败不冒充正常生成，错误摘要有上限', async () => {
+  const broken = () => new Response(new ReadableStream({ start: (controller) => controller.error('disconnected') }));
+  for (const adapter of shapeCases) {
+    await withFetch(broken, async () => {
+      await assert.rejects(adapter.create().generate(request),
+        (error: unknown) => error instanceof ModelCallError && !error.retryable, adapter.label);
+    });
+  }
+  assert.equal(await ModelResponseShape.drainBounded(broken()), '<unreadable>');
+  assert.equal(await ModelResponseShape.drainBounded(new Response(null)), '<unreadable>');
+  const limit = ModelResponseShape.MAX_ERROR_BODY_BYTES;
+  const legacy = Object.assign(new Response(null), { text: async () => 'y'.repeat(limit + 1) });
+  assert.equal(await ModelResponseShape.drainBounded(legacy), 'y'.repeat(limit));
+  const partial = new ReadableStream<Uint8Array>({
+    start: (controller) => controller.enqueue(new TextEncoder().encode('prefix')),
+    pull: (controller) => controller.error(new Error('connection reset')),
+  });
+  assert.equal(await ModelResponseShape.drainBounded(new Response(partial)), 'prefix');
+  assert.equal((await ModelResponseShape.drainBounded(new Response('x'.repeat(limit + 1)))).length, limit);
+  const many = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [String(i), 'x'.repeat(220)]));
+  const summary = ModelResponseShape.boundedSummary({ first: ['text'], second: [many], ...many });
+  assert.equal(summary.length, ModelResponseShape.MAX_BODY_CHARS);
+  assert.match(ModelResponseShape.boundedSummary({ first: ['text'] }), /text/);
+  assert.doesNotMatch(ModelResponseShape.boundedSummary({ nested: [many] }), /19=/);
+});
 
 test('形状守卫：2xx + error 信封 → 四个适配器都抛不可重试的 ModelCallError', async () => {
   for (const shapeCase of shapeCases) {

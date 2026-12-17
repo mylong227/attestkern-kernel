@@ -1,4 +1,4 @@
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -44,7 +44,70 @@ class FakeEmbedding implements EmbeddingPort {
 /** 造一个临时缓存目录。
  * @returns 目录绝对路径。
  */
+const renameFaults = vi.hoisted(() => [] as string[]);
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...fs,
+    renameSync: (from: string, to: string) => {
+      const code = to.endsWith('.f32') ? renameFaults.shift() : undefined;
+      if (code !== undefined) throw Object.assign(new Error(code), { code });
+      fs.renameSync(from, to);
+    },
+  };
+});
+
 const cacheDir = (): string => mkdtempSync(join(tmpdir(), 'attestkern-veccache-'));
+
+test('向量文件临时占用会重试，持久失败清理临时文件并保留下次写入机会', async () => {
+  const dir = cacheDir();
+  try {
+    const writer = new DiskCachedEmbeddingAdapter({
+      inner: new FakeEmbedding(2, 'fake-model'), cacheDir: dir, cacheName: 'busy', flushThreshold: 100,
+    });
+    await writer.embed(['alpha'], { role: 'document' });
+    renameFaults.push('EIO');
+    assert.equal(writer.flush(), false);
+    assert.equal(renameFaults.length, 0);
+    renameFaults.push(...Array<string>(8).fill('EBUSY'));
+    assert.equal(writer.flush(), false);
+    assert.equal(renameFaults.length, 0);
+    assert.ok(readdirSync(dir).every((name) => !name.endsWith('.tmp')));
+    renameFaults.push('EPERM', 'EACCES', 'EEXIST');
+    assert.equal(writer.flush(), true);
+    assert.equal(renameFaults.length, 0);
+    assert.equal(writer.flush(), false);
+  } finally {
+    renameFaults.length = 0;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('向量缓存只接收完整旧格式行，拒绝头截断、版本不符、维度或计数错误', async () => {
+  const dir = cacheDir();
+  try {
+    const open = () => new DiskCachedEmbeddingAdapter({ inner: new FakeEmbedding(2, 'fake'), cacheDir: dir, cacheName: 'c1' });
+    const writer = open();
+    await writer.embed(['alpha'], { role: 'document' });
+    assert.equal(writer.flush(), true);
+    const path = join(dir, 'c1.f32');
+    const bytes = readFileSync(path);
+    const header = JSON.parse(bytes.toString('utf8').split('\n')[1]!) as Record<string, unknown>;
+    const payload = bytes.subarray(-8);
+    for (const changes of [{ version: 2 }, { dim: 3 }, { count: 2 }]) {
+      writeFileSync(path, Buffer.concat([Buffer.from(`AKEMB1\n${JSON.stringify({ ...header, ...changes })}\n`), payload]));
+      assert.equal(open().stats().entries, 0);
+    }
+    for (const malformed of ['AKEMB1\n{}', 'AKEMB1\n{}\n', payload.subarray(1)]) {
+      writeFileSync(path, malformed);
+      assert.equal(open().stats().entries, 0);
+    }
+    writeFileSync(path, payload);
+    assert.equal(open().stats().entries, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('DiskCachedEmbeddingAdapter: 跨实例（模拟进程重启）命中磁盘缓存，不再回源编码', async () => {
   const dir = cacheDir();

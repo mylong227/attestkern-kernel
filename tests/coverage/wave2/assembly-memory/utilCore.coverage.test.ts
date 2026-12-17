@@ -134,6 +134,12 @@ const flatePdf = (stream: string): Buffer => {
 };
 
 test('PdfTextExtractor.extract：Tj / TJ / 转义 / FlateDecode / 损坏流跳过', () => {
+  const windows = contentStreamPdf('BT [(ignored)] XX (kept) Tj ET').toString('latin1').replaceAll('\n', '\r\n');
+  assert.equal(PdfTextExtractor.extract(Buffer.from(windows, 'latin1')), 'kept');
+  for (const raw of ['streaming\n(bad) Tj\nendstream', 'stream\nendstream', 'stream\n\nendstream']) {
+    assert.equal(PdfTextExtractor.extract(Buffer.from(raw)), '');
+  }
+  assert.equal(PdfTextExtractor.extract(contentStreamPdf('(ok) Tj (incomplete\\')), 'ok');
   assert.equal(
     PdfTextExtractor.extract(contentStreamPdf('BT /F1 12 Tf (Hello) Tj (World) Tj ET')),
     'Hello World',

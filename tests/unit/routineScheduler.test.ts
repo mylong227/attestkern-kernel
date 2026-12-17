@@ -355,6 +355,63 @@ test('RoutineScheduler：新增时严格拒绝非法 cron 并调用注入端口�
   }
 });
 
+test('旧版租约没有尝试次数时，过期先对账，失败仍按首次尝试调度', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'routine-legacy-'));
+  try {
+    const path = join(root, 'routines.json');
+    const legacy = {
+      name: 'legacy', prompt: 'run', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 },
+      leaseId: 'old-lease', leaseUntil: 100,
+    };
+    writeFileSync(path, JSON.stringify({ routines: [legacy] }));
+    const scheduler = new RoutineScheduler(path);
+    const lifecycle = scheduler as unknown as {
+      recoverOrphanedLeases(now: number, scope: string): Promise<void>;
+      renewLeases(claimed: readonly Routine[], scope: string): Promise<boolean>;
+      completeRuns(results: readonly RoutineRunResult[], scope: string): Promise<void>;
+    };
+    assert.equal(await lifecycle.renewLeases(scheduler.list(), 'daemon'), true);
+    assert.ok((scheduler.list()[0]?.leaseUntil ?? 0) > 100);
+    writeFileSync(path, JSON.stringify({ routines: [legacy] }));
+    await lifecycle.recoverOrphanedLeases(101, 'daemon');
+    assert.match(scheduler.list()[0]?.reconcileRequired ?? '', /old-lease/u);
+    assert.ok(scheduler.reconcile('legacy', { ok: false, failure: 'temporary', at: 102 }));
+    const retry = scheduler.list()[0]?.nextAttemptAt;
+    assert.ok(retry !== undefined && retry > 102);
+    writeFileSync(path, JSON.stringify({ routines: [legacy] }));
+    await lifecycle.completeRuns([{ name: 'legacy', leaseId: 'old-lease', ok: false, at: 102 }], 'daemon');
+    const failed = scheduler.list()[0];
+    assert.equal(failed?.lastFailure, 'unknown routine failure');
+    assert.ok(failed.nextAttemptAt !== undefined && failed.nextAttemptAt > 102);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('到期快照已被其他调度器认领时不重复执行', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'routine-stale-'));
+  try {
+    const path = join(root, 'routines.json');
+    const scheduler = new RoutineScheduler(path);
+    scheduler.add({ name: 'only', prompt: 'run', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 10 } });
+    const due = scheduler.runDue();
+    assert.equal(due.length, 1);
+    await new RoutineScheduler(path).tick(async () => undefined);
+    const earlier = vi.spyOn(scheduler as unknown as { runDueAsync(): Promise<Routine[]> }, 'runDueAsync')
+      .mockResolvedValueOnce(due);
+    const run = vi.fn(async () => undefined);
+    try {
+      await scheduler.tick(run);
+      assert.equal(run.mock.calls.length, 0);
+      assert.ok(scheduler.list()[0]?.lastRun);
+    } finally {
+      earlier.mockRestore();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('RoutineScheduler：批量 tick 只做认领与提交两次落盘', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-batch-'));
   try {

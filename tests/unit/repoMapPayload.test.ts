@@ -9,6 +9,8 @@
  *  4. 名字档的符号行只列「名字命中查询内容词」的符号（camelCase 拆分后能命中）。
  */
 import assert from 'node:assert/strict';
+import { SymbolFileFusion } from '../../src/kernel/context/queryStages/symbolFileFusion.ts';
+import { CodeGraphIndex } from '../../src/kernel/context/codeGraphIndex.ts';
 import { test } from 'vitest';
 
 import { RepoMapPayload } from '../../src/kernel/context/repoMap/repoMapPayload.ts';
@@ -49,6 +51,48 @@ const input = {
   symbols: SYMBOLS,
   query: 'widget',
 };
+
+test('互相引用的同名符号不重复加边，缺少声明的文件不参与图传播', () => {
+  const symbols = [sym('a.ts', 'widget'), sym('b.ts', 'widget')];
+  const graph = CodeGraphIndex.buildCodeGraph({
+    symbols, fileText: new Map([['a.ts', 'widget'], ['b.ts', 'widget'], ['empty.ts', 'widget']]),
+  });
+  assert.deepEqual(graph.adj.map((edges) => edges.map(([id]) => id)), [[1], [0]]);
+  const result = SymbolFileFusion.fuse(
+    { symbols, files: [], fileText: new Map(), codeGraph: graph }, { graph: true, layered: true },
+    new Map(), new Set(), [],
+  );
+  assert.deepEqual(result.candidateFiles, []);
+});
+
+test('符号与文件索引过期时忽略越界命中，不影响有效文件的排序', () => {
+  const corpus = {
+    symbols: [sym('a.ts', 'widget')], files: [{ rel: 'b.ts' }],
+    codeGraph: { n: 1, adj: [[]] }, fileText: new Map<string, string>(),
+  };
+  const result = SymbolFileFusion.fuse(
+    corpus,
+    { graph: false, layered: false },
+    new Map([[-1, 10], [0, 4], [1, 20]]), new Set([-1, 0, 1]),
+    [{ id: 2, score: 100 }, { id: 0, score: 1 }],
+  );
+  assert.deepEqual([...result.finalScores], [4]);
+  assert.deepEqual(result.candidateFiles, ['a.ts', 'b.ts']);
+});
+
+test('词形扩展关闭时重复查询复用索引，名字档最多展示三个命中，空文件仍有路径', () => {
+  const symbols = Array.from({ length: 5 }, (_, index) => sym('a.ts', 'widget', index + 1));
+  const files = Array<string>(3);
+  files[0] = 'a.ts';
+  files[2] = 'empty.ts';
+  const query = { corpus: { ...corpusOf(symbols), morph: false }, files, symbols: [], query: 'widget' };
+  const plan = { fullTier: 0, nameTier: 3 };
+  const result = RepoMapPayload.assemble(query, plan);
+  assert.equal(RepoMapPayload.assemble(query, plan), result);
+  assert.equal(result.match(/widget/gu)?.length, 3);
+  assert.ok(result.includes('📄 empty.ts'));
+  assert.ok(!result.includes('undefined'));
+});
 
 test('plan=null：逐字复现历史组装（含 # Relevant Symbols）', () => {
   const outline = RepoMap.outlineText(SYMBOLS.filter((entry) => FILES.includes(entry.file)));

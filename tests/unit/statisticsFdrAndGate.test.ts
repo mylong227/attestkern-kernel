@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { BenjaminiHochberg } from '../../src/kernel/eval/statistics/benjaminiHochberg.ts';
 import { EvalReleaseGate } from '../../src/kernel/eval/statistics/evalReleaseGate.ts';
+import { StratifiedBootstrapEstimator } from '../../src/kernel/eval/statistics/stratifiedBootstrapEstimator.ts';
 
 test('BenjaminiHochberg：q 值单调不减、与输入同序、非法 p 归 1', () => {
   const adj = BenjaminiHochberg.adjust([0.01, 0.04, 0.03, 0.2, Number.NaN, -0.1]);
@@ -110,6 +111,10 @@ test('EvalReleaseGate：报告门禁强制 held-out 分离、可复现元数据�
   };
   const report = { version: 2 as const, tasks, options: { k: 5 }, provenance };
   assert.equal(EvalReleaseGate.evaluateReport(report).verdict, 'pass');
+  assert.deepEqual(EvalReleaseGate.evaluateReport({ version: 2, tasks, provenance }),
+    EvalReleaseGate.evaluate(tasks, { seed: provenance.seed }));
+  assert.deepEqual(EvalReleaseGate.evaluateReport({ ...report, options: { seed: -1 } }).reasons, ['INVALID_SEED']);
+  assert.deepEqual(EvalReleaseGate.evaluateReport({ ...report, options: null }).reasons, ['INVALID_OPTIONS']);
   assert.equal(EvalReleaseGate.evaluateReport(null).verdict, 'inconclusive');
   assert.ok(EvalReleaseGate.evaluateReport({ ...report, version: 1 }).reasons.includes('INVALID_REPORT'));
   assert.ok(EvalReleaseGate.evaluateReport({
@@ -124,4 +129,36 @@ test('EvalReleaseGate：报告门禁强制 held-out 分离、可复现元数据�
   assert.ok(EvalReleaseGate.evaluateReport({
     ...report, provenance: { ...provenance, seed: -1 },
   }).reasons.includes('INVALID_PROVENANCE'));
+});
+
+test('分层评估拒绝被总体改善掩盖的回退，失败和恢复标签按任务计数', () => {
+  const success = [1, 1, 1, 1, 1];
+  const failure = [0, 0, 0, 0, 0];
+  const tasks = [
+    ...Array.from({ length: 60 }, () => ({ stratum: ' ', baseline: failure, candidate: success })),
+    ...Array.from({ length: 30 }, () => ({
+      stratum: ' critical ', baseline: success, candidate: failure,
+      failureClass: 'timeout' as const, recoveryLabel: 'safe-retry' as const,
+    })),
+  ];
+  const result = EvalReleaseGate.evaluate(tasks, { seed: 0 });
+  assert.ok(result.significance.delta > 0);
+  assert.equal(result.verdict, 'fail');
+  assert.deepEqual(result.reasons, ['STRATUM_SIGNIFICANT_REGRESSION']);
+  assert.deepEqual(result.strata.map(({ stratum, taskCount }) => [stratum, taskCount]), [['all', 60], ['critical', 30]]);
+  assert.equal(result.failureTaxonomy.timeout, 30);
+  assert.equal(result.failureTaxonomy.unknown, 0);
+  assert.equal(result.recoveryLabels['safe-retry'], 30);
+  assert.equal(result.recoveryLabels['no-retry'], 0);
+  assert.deepEqual(result.confidenceIntervals.deltaRate, [1 / 3, 1 / 3]);
+});
+
+test('分层重采样对空样本或非法 k 返回零区间，非有限种子回落到默认序列', () => {
+  const tasks = [0, 1, 1].map((value) => ({ baseline: [1], candidate: [value] }));
+  const empty = StratifiedBootstrapEstimator.estimate([], 1);
+  assert.deepEqual(empty.deltaRate, [0, 0]);
+  assert.deepEqual(StratifiedBootstrapEstimator.estimate(tasks, 0), empty);
+  assert.deepEqual(StratifiedBootstrapEstimator.estimate(tasks, 1.5), empty);
+  assert.deepEqual(StratifiedBootstrapEstimator.estimate(tasks, 1, Number.NaN),
+    StratifiedBootstrapEstimator.estimate(tasks, 1));
 });

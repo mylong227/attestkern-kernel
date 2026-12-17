@@ -50,6 +50,24 @@ const calibratedPort = (
   return port;
 };
 
+test('校准审批按原请求撤销，再将恢复令牌和决定转交内层', async () => {
+  const calls: string[] = [];
+  const inner: ApprovalPort = {
+    name: 'approval', decide: async () => 'deny',
+    discard: (request) => { calls.push(request.callId ?? 'missing'); },
+    complete: async (_, decision, token) => { calls.push(decision, token); },
+  };
+  const port = calibratedPort(inner, [{ score: 1, adverse: 0 }]);
+  assert.equal(port.delegate, inner);
+  const request = requestOf('read_file');
+  port.discard(request);
+  await port.complete({ ...request, callId: 'c' }, 'deny', 't');
+  assert.deepEqual(calls, ['missing', 'c', 'deny', 't']);
+  const bare = calibratedPort(new StubApproval('allow'), [{ score: 1, adverse: 0 }]);
+  await bare.complete(request, 'allow', 't');
+  assert.equal(bare.takeEvidence('s1', 'c'), undefined);
+});
+
 test('校准放行：未校准/超阈逐字节透传内层；校准充分且低分直接放行（不咨询内层）', async () => {
   const inner = new StubApproval('allow');
   // 未校准（单元数 < minCalibration=30）：透传。

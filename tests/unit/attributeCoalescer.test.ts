@@ -12,6 +12,13 @@ const FIELD = {
 };
 const attr = (key: string, value: unknown): CoalescableAttribute => ({ key, value });
 
+test('无效属性、空值或空白新字段不能覆盖有效的旧字段', () => {
+  const fields = [null, 1, { key: 12 }, attr(FIELD.primary, null), attr(FIELD.primary, 4),
+    attr(FIELD.primary, '  '), attr(FIELD.legacy, 'local')] as readonly CoalescableAttribute[];
+  assert.deepEqual(AttributeCoalescer.coalesce(fields, FIELD), { value: 'local', source: 'legacy', conflict: false });
+  assert.deepEqual(AttributeCoalescer.normalize(fields, [FIELD]), [attr(FIELD.primary, { stringValue: 'local' })]);
+});
+
 test('只有新键 → 取新值', () => {
   const r = AttributeCoalescer.coalesce([attr(FIELD.primary, { stringValue: 'openai' })], FIELD);
   assert.equal(r.value, 'openai');

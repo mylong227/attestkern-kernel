@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import { AtomicFileWriter } from '../../src/kernel/util/concurrency/atomicFileWriter.ts';
 
 import { HtmlToText } from '../../src/kernel/util/htmlToText.ts';
 import { ModelResponseShape } from '../../src/kernel/adapters/model/modelResponseShape.ts';
@@ -90,6 +91,25 @@ test('PatchedFileJournal：record/recover 的还原、跳过、删除、越界�
   const root = mkdtempSync(join(tmpdir(), 'attestkern-journal-gap-'));
   try {
     const journal = new PatchedFileJournal(root);
+    const retryTarget = join(root, 'retry.txt');
+    writeFileSync(retryTarget, 'patched');
+    const pending = await journal.record([
+      { target: 'retry.txt', original: 'original', patched: 'patched' },
+      { target: 'missing.txt', original: 'untouched', patched: 'patched' },
+    ]);
+    assert.ok(pending);
+    const write = vi.spyOn(AtomicFileWriter, 'write').mockRejectedValueOnce(new Error('busy'));
+    try {
+      assert.deepEqual(await journal.recover(), []);
+      assert.ok(existsSync(join(root, pending)));
+      assert.equal(readFileSync(retryTarget, 'utf8'), 'patched');
+    } finally {
+      write.mockRestore();
+    }
+    assert.deepEqual(await journal.recover(), ['retry.txt']);
+    assert.equal(readFileSync(retryTarget, 'utf8'), 'original');
+    assert.equal(existsSync(join(root, pending)), false);
+    assert.equal(existsSync(join(root, 'missing.txt')), false);
     assert.equal(await journal.record([]), undefined, '空条目不落日志');
 
     // 1) 内容 == 候选写入 ⇒ 还原原文并删日志。
@@ -123,6 +143,9 @@ test('PatchedFileJournal：record/recover 的还原、跳过、删除、越界�
     // 5) 坏 JSON / 形状非法 ⇒ 不抛、保留文件。
     mkdirSync(join(root, PatchedFileJournal.DIR), { recursive: true });
     writeFileSync(join(root, PatchedFileJournal.DIR, 'bad.json'), 'not json', 'utf8');
+    for (const [index, invalid] of [null, {}, { entries: [null] }].entries()) {
+      writeFileSync(join(root, PatchedFileJournal.DIR, `invalid-${index}.json`), JSON.stringify(invalid));
+    }
     writeFileSync(
       join(root, PatchedFileJournal.DIR, 'shape.json'),
       JSON.stringify({ entries: [{ target: 1 }] }),

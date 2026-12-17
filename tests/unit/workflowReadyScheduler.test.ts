@@ -9,6 +9,7 @@
  *  4. 静态裁决：`when` 不成立记 `skipped`、失败依赖记 `blocked`、依赖满足记 runnable。
  */
 import assert from 'node:assert/strict';
+import { WorkflowLayerPolicy } from '../../src/kernel/autonomy/workflowLayerPolicy.ts';
 import { test } from 'vitest';
 
 import { WorkflowReadyScheduler, type ReadyVerdict } from '../../src/kernel/autonomy/workflowReadyScheduler.ts';
@@ -132,6 +133,28 @@ test('无进展保护：依赖永不满足 ⇒ blocked（不静默丢步骤）',
   assert.equal(hooks.settled[0]?.id, 'b');
   assert.equal(hooks.settled[0]?.status, 'blocked');
   assert.match(hooks.settled[0]?.error ?? '', /无进展/u);
+});
+
+test('索引缺失或条件步骤尚未完成时不提前派发或跳过', () => {
+  const byId = index([step('conditional', [], { step: 'waiting', status: 'done' })]);
+  const verdict = WorkflowReadyScheduler.classify(
+    new Set(['missing', 'conditional']), byId, new Map(), {}, (deps) => WorkflowReadyScheduler.blockedReason(deps),
+  );
+  assert.deepEqual(verdict.runnable, []);
+  assert.deepEqual(verdict.settled, []);
+});
+
+test('写入目录指向工作区根或父级时，不能假设两个步骤相互独立', () => {
+  const writer = (id: string, target: string): WorkflowStep => ({
+    ...step(id), tools: ['write_file'], writes: [target],
+  });
+  const one = writer('one', 'src/a');
+  assert.equal(WorkflowLayerPolicy.shouldSerialize([one, writer('two', 'src/b')]), false);
+  for (const path of ['..', '../outside', '.', 'src/..']) {
+    const other = writer('two', path);
+    assert.equal(WorkflowLayerPolicy.shouldSerialize([one, other]), true);
+    assert.equal(WorkflowLayerPolicy.shouldSerialize([other, one]), true);
+  }
 });
 
 test('静态裁决：when 不成立 ⇒ skipped；失败依赖 ⇒ blocked；依赖满足 ⇒ runnable', () => {

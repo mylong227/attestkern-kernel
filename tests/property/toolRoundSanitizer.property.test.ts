@@ -10,6 +10,17 @@ import { ToolRoundSanitizer } from '../../src/kernel/util/toolRoundSanitizer.ts'
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
 
 /** 破损历史构造器（重复响应 / 非紧邻响应 / 断链 toolCalls 三类违规的确定性混合）。 */
+test('同轮重复响应终止配对，仅保留第一次结果', () => {
+  const first = { id: 'a', name: 'read_file', arguments: {} };
+  const next = { id: 'b', name: 'read_file', arguments: {} };
+  const assistant: ModelMessage = { role: 'assistant', content: '', toolCalls: [first, next] };
+  const result: ModelMessage = { role: 'tool', content: 'original', toolCallId: 'a' };
+  const sanitized = ToolRoundSanitizer.sanitizeToolRounds([
+    assistant, result, { ...result, content: 'duplicate' }, { ...result, toolCallId: 'b' },
+  ]);
+  assert.deepEqual(sanitized, [{ ...assistant, toolCalls: [first] }, result]);
+});
+
 const brokenHistory = (seed: number): readonly ModelMessage[] => {
   const toolId = (n: number): string => `id-${String(n + seed)}`;
   const base: ModelMessage[] = [

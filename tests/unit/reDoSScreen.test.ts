@@ -4,6 +4,12 @@ import { test } from 'vitest';
 
 import { ReDoSScreen } from '../../src/kernel/util/reDoSScreen.ts';
 
+test('结构扫描区分后顾断言、转义字符类和非量词花括号', () => {
+  for (const pattern of ['(?<=prefix)word', '(?<!prefix)word', '[a\\]b]+', '(word){literal}', '(?<missing']) {
+    assert.equal(ReDoSScreen.inspect(pattern).safe, true, pattern);
+  }
+});
+
 test('ReDoSScreen：经典爆炸形态被拒', () => {
   for (const pattern of ['(a+)+$', '(?:a*)*b', '(a{2,}){3,}', '(a|aa)+', '(\\w+)\\1+']) {
     const verdict = ReDoSScreen.inspect(pattern);

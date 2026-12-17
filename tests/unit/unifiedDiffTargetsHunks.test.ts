@@ -17,6 +17,17 @@ import { UnifiedDiffTargets } from '../../src/kernel/util/unifiedDiffTargets.ts'
 
 const applier = new PatchApplier();
 
+test('带引号路径兼容 C 转义，hunk 内缺行尾标记不消耗计数，非法行结束当前 hunk', () => {
+  assert.equal(UnifiedDiffTargets.pathOfHeader('+++ "b/a\\tb\\qc\\7"'), 'a\tbqc\x07');
+  assert.equal(UnifiedDiffTargets.pathOfHeader('+++ "b/a\\'), 'a\\');
+  const files = UnifiedDiffTargets.filesOf([
+    '+++ b/a', '@@ -1 +1 @@', '-old', '\\ No newline at end of file', '+new',
+    '@@ -2 +2 @@', 'invalid', '+++ b/b', '',
+  ].join('\n'));
+  assert.deepEqual(files.map((file) => file.targetFile), ['a', 'b']);
+  assert.deepEqual(files[0]?.hunks[0]?.lines, ['-old', '\\ No newline at end of file', '+new']);
+});
+
 /** 多行补丁文本（以 `\n` 结尾，与 git diff 形态一致）。 */
 const patchOf = (...lines: readonly string[]): string => `${lines.join('\n')}\n`;
 

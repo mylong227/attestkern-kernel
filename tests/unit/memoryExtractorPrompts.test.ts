@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { MemoryKv } from '../../src/kernel/adapters/kv/memoryKv.ts';
 
 import { MemoryExtractor } from '../../src/kernel/adapters/memory/memoryExtractor.ts';
 import type { MemoryFact } from '../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
@@ -91,6 +92,25 @@ class MemoryStore implements LongTermMemoryPort {
     return false;
   }
 }
+
+test('记忆提取在取消或游标损坏时不写入，压缩后从头重放并保存新游标', async () => {
+  const model = new CapturingModel();
+  const store = new MemoryStore();
+  const cursorStore = new MemoryKv();
+  const extractor = new MemoryExtractor(model, store, { cursorStore, scopeId: 'tenant' });
+  const events = [eventFactory.user('s', '你好')];
+  const key = 'memoryConsolidationCursor:s';
+  await cursorStore.set(key, '-1');
+  assert.equal(await extractor.consolidate(events, 's', { signal: AbortSignal.abort() }), 0);
+  await assert.rejects(extractor.consolidate(events, 's'), /游标损坏/);
+  assert.equal(store.count, 0);
+  await cursorStore.set(key, '3');
+  assert.equal(await extractor.consolidate(events, 's'), 1);
+  assert.equal(await cursorStore.get(key), '1');
+  assert.equal(store.all()[0]?.scopeId, 'tenant');
+  assert.equal(await extractor.consolidate(events, 's'), 0);
+  await cursorStore.close();
+});
 
 test('MemoryExtractor：抽取提示来自 defaults/harness-texts.json#memory（逐字）', async () => {
   const model = new CapturingModel();

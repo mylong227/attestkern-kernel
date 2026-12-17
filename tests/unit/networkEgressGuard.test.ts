@@ -4,6 +4,19 @@ import { test } from 'vitest';
 import { createServer } from 'node:http';
 
 import { NetworkEgressGuard } from '../../src/kernel/adapters/sandbox/networkEgressGuard.ts';
+import { ConfigFieldGuard } from '../../src/kernel/config/configError/configFieldGuard.ts';
+
+test('出口配置只接受合法模式、凭据和有效代理端口', () => {
+  const validate = (options: Record<string, unknown>): void => ConfigFieldGuard.validateEnumFields({
+    ssrfPolicy: { networkEgress: { allowedHosts: ['example.test'], ...options } },
+  });
+  for (const proxyPort of [undefined, 0, 1.5, 65536]) {
+    assert.throws(() => validate({ mode: 'proxy', proxyPort }), /networkEgress/u);
+  }
+  for (const proxyPort of [1, 65535]) assert.doesNotThrow(() => validate({ mode: 'proxy', proxyPort }));
+  assert.doesNotThrow(() => validate({ mode: 'guard' }));
+  assert.throws(() => validate({ proxyToken: 'invalid' }), /networkEgress/u);
+});
 
 test('字面量私网仍被拦截（白名单不能覆盖 SSRF）', () => {
   const guard = new NetworkEgressGuard({ allowedHosts: ['127.0.0.1', '169.254.169.254'] });

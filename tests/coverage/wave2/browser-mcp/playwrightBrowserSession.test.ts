@@ -37,7 +37,7 @@ class FakeLocator {
 
   public async click(options: { readonly timeout?: number | undefined }): Promise<void> {
     if (this.throwOnClick !== undefined) throw this.throwOnClick;
-    this.clicks.push({ timeout: options.timeout });
+    this.clicks.push({ ...options, timeout: options.timeout });
   }
 
   public async fill(
@@ -45,12 +45,12 @@ class FakeLocator {
     options: { readonly timeout?: number | undefined },
   ): Promise<void> {
     if (this.throwOnFill !== undefined) throw this.throwOnFill;
-    this.fills.push({ text, timeout: options.timeout });
+    this.fills.push({ text, ...options, timeout: options.timeout });
   }
 
   public async waitFor(options: { readonly state: string; readonly timeout: number }): Promise<void> {
     if (this.throwOnWait !== undefined) throw this.throwOnWait;
-    this.waits.push({ state: options.state, timeout: options.timeout });
+    this.waits.push(options);
   }
 
   public async ariaSnapshot(): Promise<string> {
@@ -83,7 +83,7 @@ class FakePage {
   public readonly viewports: { readonly width: number; readonly height: number }[] = [];
   public readonly navigations: {
     readonly url: string;
-    readonly options: { readonly waitUntil: string; readonly timeout: number };
+    readonly options: { readonly waitUntil: string; readonly timeout: number; readonly signal?: AbortSignal };
   }[] = [];
   public readonly waits: number[] = [];
   public readonly screenshots: { readonly fullPage: boolean | undefined }[] = [];
@@ -393,6 +393,10 @@ test('页面内请求守卫：route 注册后拦截元数据地址 / 放行 data
   const allowed = new FakeRoute('data:text/html,x');
   await stub.page.routeHandler?.(allowed);
   assert.equal(allowed.continues, 1);
+  const closed = new FakeRoute('data:text/html,closed');
+  const forward = vi.spyOn(closed, 'continue').mockRejectedValueOnce(new Error('page closed'));
+  await stub.page.routeHandler?.(closed);
+  assert.equal(forward.mock.calls.length, 1);
 
   await session.close();
 });
@@ -482,6 +486,28 @@ test('act：click / type / press / scroll 的参数校验与缺省值', async ()
   assert.match(clickError.output, /detached/u);
   stub.page.locatorErrors.click = undefined;
 
+  await session.close();
+});
+
+test('act 将同一个取消信号传递给导航、交互和两种等待操作', async () => {
+  const stub = new PlaywrightStub().install();
+  const session = sessionOf({ actionTimeoutMs: 250 });
+  const { signal } = new AbortController();
+  for (const action of [
+    { kind: 'goto', url: 'data:text/html,a' },
+    { kind: 'click', selector: '#go' },
+    { kind: 'type', selector: '#input', text: 'x' },
+    { kind: 'wait_for', selector: '#done' },
+    { kind: 'wait_for', text: 'ready' },
+  ] as const) {
+    assert.equal((await session.act({ ...action, signal })).ok, true);
+  }
+  assert.equal(stub.page.navigations.at(-1)?.options.signal, signal);
+  assert.deepEqual(stub.page.locators[0]?.locator.clicks, [{ signal, timeout: 250 }]);
+  assert.deepEqual(stub.page.locators[1]?.locator.fills, [{ text: 'x', signal, timeout: 250 }]);
+  const wait = [{ state: 'visible', timeout: 5_000, signal }];
+  assert.deepEqual(stub.page.locators[2]?.locator.waits, wait);
+  assert.deepEqual(stub.page.texts[0]?.locator.waits, wait);
   await session.close();
 });
 
@@ -618,6 +644,10 @@ test('ensurePage：launch 失败向上抛；newContext 失败关闭已启动浏�
   stub.launchError = undefined;
 
   stub.browser.newContextError = new Error('context-failed');
+  const close = vi.spyOn(stub.browser, 'close').mockRejectedValueOnce(new Error('already closed'));
+  await assert.rejects(session.act({ kind: 'console' }), /context-failed/u);
+  assert.equal(close.mock.calls.length, 1);
+  close.mockRestore();
   await assert.rejects(session.act({ kind: 'console' }), /context-failed/u);
   assert.equal(stub.browser.closes, 1);
 

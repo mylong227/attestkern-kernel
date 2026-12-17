@@ -30,6 +30,20 @@ const packOf = (payload: ReceiptPayload): AuditPack => ({
   receipts: [{ payload, signature: null, anchors: [] }],
 });
 
+test('回执复核拒绝非日期时钟与类型错误的见证人配置', () => {
+  const pack = packOf(payloadOf());
+  const invalidNow = ReceiptPolicy.verify(pack, undefined, undefined, { now: 'today' as never });
+  assert.ok(invalidNow.problems.some((issue) => issue.code === 'RECEIPT_POLICY_INVALID'));
+  for (const witnessQuorum of [
+    { threshold: 1, trusts: {} },
+    { threshold: '1', trusts: [] },
+    { threshold: 1, trusts: [{}], faulty: 0.5 },
+  ]) {
+    const checked = ReceiptPolicy.verify(pack, undefined, undefined, { witnessQuorum: witnessQuorum as never });
+    assert.ok(checked.problems.some((issue) => issue.code === 'WITNESS_QUORUM_UNSAFE'));
+  }
+});
+
 test('receipt-policy-retention：未来保留期通过；过期/缺失按 prompt 失败', () => {
   const future = packOf(payloadOf({ retentionUntil: '2027-01-01T00:00:00.000Z' }));
   const ok = ReceiptPolicy.verify(future, undefined, undefined, {

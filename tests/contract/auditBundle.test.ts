@@ -16,6 +16,7 @@ import {
   ExecutionGraphs,
   EventMerkle,
   EvidenceEnvelopeBuilder,
+  EvidenceVerifier,
 } from '../../src/receipts.ts';
 
 const eventOf = (sessionId: string, seq: number, payload: Record<string, unknown> = {}): SessionEvent => {
@@ -60,7 +61,9 @@ const buildCertificateFor = (
 test('m16-bundle-roundtrip：事件 + 回执 + 图 + 签名一次复核通过', async () => {
   const signer = await JoseReceiptSigner.create({ kid: 'bundle-kid' });
   const trustStore = { 'bundle-kid': signer.publicSpki() };
-  const rootEvents = [eventOf('root', 1), eventOf('root', 2, { childSessionId: 'child' })];
+  const rootEvents = [eventOf('root', 1), eventOf('root', 2, {
+    delegations: [null, 1, [[[[[[[['unrelated']]]]]]]], { childSessionId: 'child' }],
+  })];
   const childEvents = [eventOf('child', 1), eventOf('child', 2)];
   const rootChain = await chainFor('root', 2, signer);
   const childChain = await chainFor('child', 2, signer);
@@ -124,6 +127,27 @@ test('m16-bundle-evidence：证据信封未带信任回调时 fail-closed，正�
     verifyEvidenceAnchor: (anchor, payloadHash) => anchor.value === 'proof' && /^[a-f0-9]{64}$/u.test(payloadHash),
   });
   assert.equal(verified.ok, true, JSON.stringify(verified.problems));
+  const options = {
+    trustStore,
+    requireEvidence: true,
+    evidenceTrustStore: { 'external-signer': keyPair.publicKey.export({ format: 'pem', type: 'spki' }).toString() },
+    verifyEvidenceAnchor: () => true,
+  };
+  assert.equal(AuditBundles.verify(signed, options).ok, true);
+  const missing = AuditBundles.verify(await AuditBundles.sign(baseBundle, signer), options);
+  assert.ok(missing.problems.some(({ code }) => code === 'EVIDENCE_MISSING'));
+  const swapped = await AuditBundles.sign({ ...bundle, exportedAt: '2026-12-17T00:00:00Z' }, signer);
+  const mismatch = AuditBundles.verify(swapped, options);
+  assert.deepEqual(mismatch.problems.map(({ code }) => code), ['EVIDENCE_INVALID']);
+  assert.equal(AuditEvidenceComposer.coreDigest(baseBundle), AuditEvidenceComposer.coreDigest(bundle));
+  for (const payload of ['{', '{}']) {
+    assert.equal(AuditEvidenceComposer.matches(bundle, { ...evidence, payload }), false);
+  }
+  for (const keys of [{}, { 'external-signer': ' ' }, { 'external-signer': 'invalid' }]) {
+    const result = EvidenceVerifier.verifyEd25519(evidence, keys, undefined, options.verifyEvidenceAnchor);
+    assert.ok(result.reasons.includes('BAD_SIGNATURE'));
+  }
+  assert.deepEqual(EvidenceVerifier.verifyEd25519(evidence, null as never).reasons, ['INVALID_TRUST_STORE']);
 });
 
 test('m16-bundle-tamper：改事件 / 改回执 / 重复会话分别被拒', async () => {

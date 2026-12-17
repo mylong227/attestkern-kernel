@@ -31,6 +31,24 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
+test('同一工具槽从对象切换到参数片段时，只返回合并后的调用与用量', async () => {
+  const frame = (args: unknown, done: boolean): string => JSON.stringify({
+    message: { tool_calls: [{ index: 0, function: { name: 'lookup', arguments: args } }] },
+    done, ...(done ? { done_reason: 'stop', prompt_eval_count: 3, eval_count: 2 } : {}),
+  });
+  respondWith([frame({}, false), frame('{"id":3}', true), ''].join('\n'));
+  const model = new LlamaCppModel({ baseUrl: 'http://127.0.0.1:1', model: 'probe' });
+  const stream = model as unknown as {
+    streamRequest(...args: [...Parameters<LlamaCppModel['stream']>, undefined]): ReturnType<LlamaCppModel['stream']>;
+  };
+  const output = await stream.streamRequest(
+    { messages: [{ role: 'user', content: 'hi' }], tools: [] }, { onText: () => undefined }, undefined,
+  );
+  assert.equal(output.toolCalls?.length, 1);
+  assert.deepEqual(output.toolCalls?.[0]?.arguments, { id: 3 });
+  assert.equal(output.usage?.completionTokens, 2);
+});
+
 test('done:true 正常收尾：流式调用成功、文本完整、usage 入账', async () => {
   respondWith(
     '{"message":{"content":"hello"},"done":false}\n' +
@@ -46,6 +64,33 @@ test('done:true 正常收尾：流式调用成功、文本完整、usage 入账'
   assert.deepEqual(deltas, ['hello', ' world']);
   assert.equal(output.usage?.promptTokens, 3);
   assert.equal(output.usage?.completionTokens, 2);
+});
+
+test('流结束后取消读取失败不丢结果，只有配对成功的工具消息才带名称', async () => {
+  const body = new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      controller.enqueue(new TextEncoder().encode('{"message":{"content":"ok"},"done":true,"done_reason":"stop"}\n'));
+      controller.close();
+    },
+  });
+  let cancelled = false;
+  body.cancel = async () => { cancelled = true; throw new Error('already closed'); };
+  let sent = '';
+  globalThis.fetch = async (_url, init) => {
+    sent = String(init?.body);
+    return new Response(body);
+  };
+  const model = new LlamaCppModel({ baseUrl: 'http://127.0.0.1:1', model: 'probe' });
+  const result = await model.stream({ messages: [
+    { role: 'assistant', content: '', toolCalls: [{ id: 'a', name: 'lookup', arguments: {} }] },
+    { role: 'tool', content: 'first', toolCallId: 'a' },
+    { role: 'tool', content: 'second', toolCallId: 'unknown' },
+  ], tools: [] }, { onText: () => undefined });
+  assert.equal(result.text, 'ok');
+  assert.equal(cancelled, true);
+  const messages = (JSON.parse(sent) as { messages: { tool_name?: string }[] }).messages;
+  assert.equal(messages[1]?.tool_name, 'lookup');
+  assert.equal(messages[2]?.tool_name, undefined);
 });
 
 test('done:true 且流后续无字节：仍成功（不等待服务器关闭连接）', async () => {

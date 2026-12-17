@@ -161,9 +161,11 @@ test('缺件降级申报：四个环 + 两个出口缺什么报什么（R4/p10-3
 
 test('无快照不晋升：缺台账时晋升裁决被改写为未晋升（fail-closed）', async () => {
   const inner = new FakeInner();
-  inner.batch = [verdict(candidate('a'), true)];
+  const rejected = verdict(candidate('b'), false);
+  inner.batch = [verdict(candidate('a'), true), rejected];
   const kernel = new EvolutionKernel({ inner });
   const verdicts = await kernel.cycle();
+  assert.deepEqual(verdicts[1], rejected);
   assert.equal(verdicts[0]?.promoted, false);
   assert.match(verdicts[0]?.reason ?? '', /台账缺失|无快照不晋升/u);
   assert.equal(kernel.report()?.promoted, 0);
@@ -273,6 +275,8 @@ test('档案与重入：上轮冻结者在本轮活跃桶复活并排入重入�
 test('回滚：缺台账抛错；有台账产出计划并交给 applyRestore', () => {
   const without = new EvolutionKernel({ inner: new FakeInner() });
   assert.throws(() => without.rollback(1), /台账缺失/u);
+  const noRestore = new EvolutionKernel({ inner: new FakeInner(), ledger: new FakeLedger() });
+  assert.throws(() => noRestore.rollback(1), /还原执行口缺失/u);
 
   const ledger = new FakeLedger();
   const applied: SkillRestorePlan[] = [];

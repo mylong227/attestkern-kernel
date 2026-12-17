@@ -22,6 +22,29 @@ import type { AatRecord } from '../../src/receipts.ts';
 const AT = new Date(Date.now() + 60_000).toISOString();
 const AAT_CLOSE = new Date(Date.now() + 120_000).toISOString();
 
+test('回合中断、恢复与执行结果保留阶段、请求号和失败标记', () => {
+  const events = [
+    { type: 'turn_interrupted', payload: { requestId: 'r1', reason: 'approval' } },
+    { type: 'turn_resumed', payload: { requestId: 'r1', action: 'approve' } },
+    { type: 'turn_interrupted', payload: {} },
+    { type: 'turn_resumed', payload: {} },
+    { type: 'effect', payload: { decision: 'deny' } },
+    { type: 'effect', payload: { outcome: 'ok' } },
+  ] as const;
+  const { records } = AatExporter.build(events.map((item, index) => ({
+    ...item, id: String(index), seq: index + 1, sessionId: 's', timestamp: AT,
+  })), { agentId: 'urn:agent:test', agentVersion: '1', principal: 'alice', trustLevel: 'L1', now: new Date(AAT_CLOSE) });
+  const lifecycle = records.filter((record) => record.actionType === 'lifecycle');
+  assert.deepEqual(lifecycle.slice(0, 4).map((record) => record.actionDetail), [
+    { event: 'turn_interrupted', request_id: 'r1', reason: 'approval' },
+    { event: 'turn_resumed', request_id: 'r1', action: 'approve' },
+    { event: 'turn_interrupted', request_id: '', reason: '' },
+    { event: 'turn_resumed', request_id: '', action: '' },
+  ]);
+  assert.deepEqual(lifecycle.slice(4, 6).map((record) => record.outcome), ['failure', 'success']);
+  assert.equal(lifecycle.at(-1)?.actionDetail['event'], 'session_end');
+});
+
 const setup = () => {
   const log = new AppendOnlyEventLog();
   const recorder = new SessionRecorder(log, new SilentEventPort(), 'sess-aat');

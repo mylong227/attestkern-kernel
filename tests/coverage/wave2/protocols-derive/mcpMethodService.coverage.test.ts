@@ -18,6 +18,7 @@ import type { McpInputRequiredDecision } from '../../../../src/contracts/ports/m
 import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
 import type { ToolGatePort } from '../../../../src/contracts/ports/runtime/toolGatePort.ts';
 import { McpServer } from '../../../../src/protocols/mcp/mcpServer.ts';
+import type { McpMethodService } from '../../../../src/protocols/mcp/mcpMethodService.ts';
 import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';
 
 /** 内存传输替身。 */
@@ -60,7 +61,7 @@ class ServerFixture {
       ...options,
       transport: this.transport,
       tools,
-      context,
+      context: options.context ?? context,
     });
   }
 
@@ -185,6 +186,42 @@ describe('McpMethodService：握手与工具', () => {
     assert.equal(failedResult.content[0]?.text, '执行失败');
   });
 
+  test('方法分发合并宿主与请求取消信号，缺省请求信号时使用宿主上下文', async () => {
+    const base = new AbortController();
+    const request = new AbortController();
+    const seen: (AbortSignal | undefined)[] = [];
+    const fixture = new ServerFixture({
+      context: { ...context, signal: base.signal },
+      tools: {
+        name: 'capture',
+        list: () => [{ name: 'echo', description: 'echo', parameters: { type: 'object', properties: {} } }],
+        execute: async (call, current) => {
+          seen.push(current.signal);
+          return { callId: call.id, ok: true, output: 'ok' };
+        },
+      },
+    });
+    const { methods } = fixture.server as unknown as { methods: McpMethodService };
+    const ctx = { modern: true, clientCapabilities: {} };
+    await methods.dispatch(McpProtocol.METHOD_TOOLS_CALL, { name: 'echo' }, ctx);
+    await methods.dispatch(McpProtocol.METHOD_TOOLS_CALL, { name: 'echo' }, { ...ctx, signal: request.signal });
+    assert.equal(seen[0], base.signal);
+    request.abort();
+    assert.equal(seen[1]?.aborted, true);
+    assert.equal(base.signal.aborted, false);
+  });
+
+  test('未配置模板的资源后端返回空列表，CTA 缺少原因码时仍拒绝调用', async () => {
+    const fixture = new ServerFixture({
+      resources: { name: 'empty', list: async () => [], read: async (uri) => ({ uri, text: '' }) },
+      cta: { verify: () => ({ ok: false }) },
+    });
+    const templates = await fixture.call(McpProtocol.METHOD_RESOURCES_TEMPLATES_LIST);
+    assert.deepEqual((templates['result'] as { resourceTemplates: unknown[] }).resourceTemplates, []);
+    const rejected = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first' });
+    assert.match((rejected['error'] as { message: string }).message, /UNKNOWN/u);
+  });
+
   test('resources/*：list / templates / read 形状与错误码', async () => {
     const resources: ResourcePort = {
       name: 'res',
@@ -286,6 +323,9 @@ describe('McpMethodService：异步任务与 MRTR', () => {
       execute: async (call) => ({ callId: call.id, ok: true, output: 'async' }),
     };
     const fixture = new ServerFixture({ tasks, tools: asyncTools });
+    const { methods } = fixture.server as unknown as { methods: McpMethodService };
+    await assert.rejects(methods.dispatch(McpProtocol.METHOD_TASKS_GET, { taskId: 'x' },
+      { modern: true, clientCapabilities: {} }), /Tasks 扩展能力/u);
     const created = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'async-tool', arguments: {} });
     const createdResult = created['result'] as { resultType: string; taskId: string; statusMessage: string };
     assert.equal(createdResult.resultType, 'task');

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, expect, test } from 'vitest';
+import { afterAll, expect, test, vi } from 'vitest';
 
 import { MemoryDirectoryTool } from '../../src/kernel/adapters/tool/memory/memoryDirectoryTool.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
@@ -26,6 +26,72 @@ const call = (args: Record<string, unknown>): ToolCall =>
   ({ id: 'c1', name: 'memory', arguments: args }) as unknown as ToolCall;
 
 const ledgerOf = (root: string): string => join(root, '.attestkern', 'longterm', 'directory-ledger.json');
+
+test('目录改名只迁移本目录的记忆，同前缀的相邻目录保持不变', async () => {
+  const root = makeRoot();
+  const tool = new MemoryDirectoryTool(root);
+  for (const folder of ['old', 'older']) {
+    const path = `/memories/${folder}/a.md`;
+    assert.ok((await tool.handle(call({ command: 'create', path, file_text: folder }))).ok);
+  }
+  const renamed = await tool.handle(call({ command: 'rename', old_path: '/memories/old', new_path: '/memories/new' }));
+  assert.equal(renamed.ok, true);
+  for (const [folder, text] of [['new', 'old'], ['older', 'older']] as const) {
+    const content = await tool.handle(call({ command: 'view', path: `/memories/${folder}/a.md` }));
+    assert.equal(content.output, text);
+  }
+});
+
+test('等待写锁期间另一写者已创建文件时，保留其内容并释放锁', async () => {
+  const tool = new MemoryDirectoryTool(makeRoot());
+  const path = '/memories/race.md';
+  const locks = tool as unknown as { withWriteLock(target: string): (() => void) | string };
+  const acquire = locks.withWriteLock.bind(tool);
+  let file = '';
+  const lock = vi.spyOn(locks, 'withWriteLock').mockImplementation((target) => {
+    const release = acquire(target);
+    if (target.endsWith('race.md')) {
+      assert.equal(typeof release, 'function');
+      file = target;
+      writeFileSync(target, 'first', 'utf8');
+    }
+    return release;
+  });
+  try {
+    const result = await tool.handle(call({ command: 'create', path, file_text: 'second' }));
+    assert.equal(result.ok, false);
+    assert.match(result.error ?? '', /已存在/u);
+    assert.equal((await tool.handle(call({ command: 'view', path }))).output, 'first');
+    assert.equal(readFileSync(file, 'utf8'), 'first');
+    assert.equal(existsSync(`${file}.lock`), false);
+  } finally {
+    lock.mockRestore();
+  }
+});
+
+test('目录记忆拒绝非法行区间、根目录覆盖和持锁写入，原内容不变', async () => {
+  const root = makeRoot();
+  const tool = new MemoryDirectoryTool(root);
+  const path = '/memories/a.md';
+  const create = { command: 'create', path, file_text: 'one\ntwo\nthree' };
+  assert.equal((await tool.handle(call(create))).ok, true);
+  assert.equal((await tool.handle(call({ ...create, file_text: 'other' }))).ok, false);
+  const view = (range: unknown) => tool.handle(call({ command: 'view', path, view_range: range }));
+  for (const range of ['bad', [1], [0, 2], [2, 1]]) assert.equal((await view(range)).ok, false);
+  assert.equal((await view([2, -1])).output, 'two\nthree');
+  assert.equal((await view([1, 2])).output, 'one\ntwo');
+  const rename = await tool.handle(call({ command: 'rename', old_path: path, new_path: '/memories' }));
+  assert.equal(rename.ok, false);
+  const dir = join(root, '.attestkern', 'longterm', 'memories');
+  writeFileSync(join(dir, 'a.md.lock'), 'locked');
+  const insert = { command: 'insert', path, insert_line: 0, insert_text: 'blocked' };
+  assert.equal((await tool.handle(call(insert))).ok, false);
+  writeFileSync(join(dir, 'b.md.lock'), 'locked');
+  assert.equal((await tool.handle(call({ ...create, path: '/memories/b.md', file_text: 'new' }))).ok, false);
+  writeFileSync(join(dir, '.ledger.lock'), 'locked');
+  assert.match((await tool.handle(call({ command: 'delete', path }))).error ?? '', /锁定/);
+  assert.equal((await view([1, -1])).output, create.file_text);
+});
 
 /** 建一条目录 junction/symlink（Windows 用 junction，无需管理员）。 */
 const linkDir = (target: string, link: string): void => {

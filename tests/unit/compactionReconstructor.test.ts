@@ -16,6 +16,22 @@ import type { ModelMessage } from '../../src/contracts/ports/model/modelMessage.
 
 const msg = (role: ModelMessage['role'], content: string): ModelMessage => ({ role, content });
 
+test('用户摘录跳过空消息，短句受条数限制，长句超出预算后仍可收录短句', () => {
+  const excerpts = CompactionReconstructor as unknown as {
+    userStatements(messages: ModelMessage[]): string[];
+    userRequests(messages: ModelMessage[]): string[];
+  };
+  const empty = [msg('user', ''), msg('user', '   ')];
+  assert.deepEqual(excerpts.userStatements(empty), []);
+  assert.deepEqual(excerpts.userRequests([msg('user', '')]), []);
+  const short = Array.from({ length: 65 }, (_, i) => msg('user', `第${i}条`));
+  assert.equal(excerpts.userStatements(short).length, 60);
+  const long = Array.from({ length: 10 }, (_, i) => msg('user', String(i).repeat(155)));
+  const lines = excerpts.userStatements([...long, msg('user', '最后一句')]);
+  assert.equal(lines.length, 7);
+  assert.equal(lines.at(-1), '- 最后一句');
+});
+
 describe('CompactionReconstructor', () => {
   test('确定性：同输入两次重建逐字节相同', () => {
     const fresh = [

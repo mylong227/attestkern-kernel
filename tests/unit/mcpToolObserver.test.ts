@@ -24,6 +24,7 @@ import type { Transport } from '../../src/contracts/ports/server/transport.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../src/contracts/ports/runtime/eventPort.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+import { TOOL_ERROR_CODE } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import { McpSessionToolObserver } from '../../src/kernel/adapters/mcp/mcpHttpAssembly/mcpSessionToolObserver.ts';
 import { McpProtocol } from '../../src/protocols/mcp/mcpProtocol.ts';
 import { McpServer } from '../../src/protocols/mcp/mcpServer.ts';
@@ -99,6 +100,24 @@ const callMessage = (id: number, name: string, args: Record<string, unknown>): R
       [McpProtocol.META_CLIENT_CAPABILITIES]: {},
     },
   },
+});
+
+test('工具未启动时仅上报错误码，不生成退出码，观察者抛出非 Error 也不影响返回', async () => {
+  const transport = new CaptureTransport();
+  const observer = new RecordingObserver();
+  const tools: ToolPort = {
+    ...toolsOf('ok'),
+    execute: async (call) => ({ callId: call.id, ok: false, error: 'timeout', errorCode: TOOL_ERROR_CODE.timeout }),
+  };
+  const server = new McpServer(optionsOf(transport, tools, {
+    toolObserver: {
+      decision: () => { throw 'decision failed'; },
+      execution: (event) => { observer.execution(event); throw 'execution failed'; },
+    },
+  }));
+  await server.handle(callMessage(1, TOOL_NAME, {}));
+  assert.deepEqual(observer.executions[0]?.machine, { errorCode: TOOL_ERROR_CODE.timeout });
+  assert.equal((transport.messages.at(-1) as { result: { isError: boolean } }).result.isError, true);
 });
 
 test('R4/p03-4：tools/call 的裁决与执行都进观察者（含机读字段）', async () => {

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { AttestKernel } from '../../src/index.ts';
 import { McpMrtrResumeBridge } from '../../src/mcp.ts';
+import { AgentResumeGate } from '../../src/kernel/core/agent/agentResumeGate.ts';
 import { McpGateway } from '../../src/protocols/mcp/mcpGateway.ts';
 import { McpStatelessClient } from '../../src/protocols/mcp/mcpStatelessClient.ts';
 import { RegistryToolPort } from '../../src/kernel/adapters/tool/registryToolPort.ts';
@@ -14,6 +15,24 @@ import { Shape } from '../../src/kernel/util/shapeGuard/shape.ts';
 import { ToolCallPairs } from '../../src/kernel/core/toolCallPairs.ts';
 import type { RpcMessage } from '../../src/contracts/ports/server/rpcMessage.ts';
 import type { Transport } from '../../src/contracts/ports/server/transport.ts';
+
+it('MRTR 自动批准逐项应答，一次性恢复令牌不能重复消费，重复编号与错误现场被拒绝', async () => {
+  const call = { id: 'c:resume', name: 'mcp', arguments: {} };
+  const approve = (continuation: Record<string, unknown>) => AgentResumeGate.run('s', [
+    { requestId: 'c', action: 'approve', resumeToken: 't', continuation },
+  ], async () => {
+    const resume = () => AgentResumeGate.withTool(call, 's', async () => McpMrtrResumeBridge.resume());
+    const first = await resume();
+    expect(await resume()).toBeUndefined();
+    return first;
+  });
+  const input = { id: 'a' };
+  expect(await approve({ protocol: 'mcp', requests: [input] })).toEqual({
+    inputResponses: { a: { accept: true, content: true } },
+  });
+  await expect(approve({ protocol: 'other', requests: [] })).rejects.toThrow(/现场损坏/);
+  await expect(approve({ protocol: 'mcp', requests: [input, input] })).rejects.toThrow(/逐项提供/);
+});
 
 /** 只实现本地测试服务器的 list/call，重试必须携带原始密封状态与回答。 */
 class ReviewMcpTransport implements Transport {

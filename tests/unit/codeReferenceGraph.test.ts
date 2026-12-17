@@ -57,6 +57,15 @@ test('稀疏引用图只保留罕见共享标识符边，稠密噪声边被过�
   assert.ok(sig.fileCentrality.has('a.ts') && sig.fileCentrality.has('b.ts'));
 });
 
+test('空语料没有中心性，循环图中已访问的种子不重复加入邻域', () => {
+  const corpus = makeCorpus();
+  const empty = CodeReferenceGraph.getGraphSignal('empty', { ...corpus, symbols: [], fileText: new Map() });
+  assert.equal(empty.fileCentrality.size, 0);
+  const sig = CodeReferenceGraph.getGraphSignal('fake', corpus);
+  assert.deepEqual(CodeReferenceGraph.graphNeighborFileRoute(corpus, [0, 1], sig), []);
+  CodeReferenceGraph.clearGraphSignal('empty');
+});
+
 test('查询邻域第四路只返回邻居文件，不含 seed 自身文件', () => {
   CodeReferenceGraph.clearGraphSignal('fake');
   const sig = CodeReferenceGraph.getGraphSignal('fake', makeCorpus());

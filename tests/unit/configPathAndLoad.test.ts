@@ -17,6 +17,7 @@ import { ConfigError } from '../../src/kernel/config/configError.ts';
 import { ConfigFile } from '../../src/kernel/config/configFile.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import { ConfigPathResolver } from '../../src/kernel/config/configPathResolver.ts';
+import { ConfigFieldGuard } from '../../src/kernel/config/configError/configFieldGuard.ts';
 import { PluginStackAssembler } from '../../src/kernel/config/pluginStackAssembler.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -24,6 +25,13 @@ import { MockModel } from '../../src/kernel/adapters/model/mockModel.ts';
 import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
+
+test('配置入口拒绝字符串形式的布尔字段和无法识别的 MCP 认证方式', () => {
+  assert.throws(() => ConfigFieldGuard.validateBooleanFields({ approvalSuspend: 'false' as never }), /布尔值/u);
+  assert.throws(() => ConfigError.validateConfig({
+    mcpServers: [{ name: 'server', url: 'https://local.test/mcp', auth: { type: 'bad' } as never }],
+  }), /auth/u);
+});
 
 const workspaceOf = (): string => {
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-config-path-'));

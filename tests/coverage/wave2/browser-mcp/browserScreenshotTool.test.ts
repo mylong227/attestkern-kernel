@@ -570,7 +570,7 @@ test('默认工厂：未注入 limits/ssrf 时两个会话都按空选项构造'
     .mockRejectedValue(new Error('cdp-missing'));
   vi.spyOn(BrowserSession.prototype, 'close').mockResolvedValue(undefined);
   const root = tempRoot();
-  const tool = new BrowserScreenshotTool(root);
+  const tool = new BrowserScreenshotTool(root, { chromiumSandbox: true });
 
   const result = await tool.handle(
     callOf({ url: 'data:text/html,x', output_path: 'defaults.png' }),

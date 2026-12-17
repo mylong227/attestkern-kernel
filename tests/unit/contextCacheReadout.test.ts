@@ -63,6 +63,11 @@ test('m65-cache-aware-tail: 累计面——Σ/Σ 只收同时上报 prompt+cache
   assert.equal(new CacheHitRateWatch(50).inspect(sample), undefined);
   const breach = new CacheHitRateWatch(90).inspect(sample);
   assert.ok(breach !== undefined && breach.hitRate === 70);
+  const expired = new CacheHitRateWatch(90).evaluate({
+    ...sample, hitRate: 0, cachedPromptTokens: 0, cachedPromptTokensReported: 0,
+    prefixReuseRatio: 1, gapMs: 61_000, ttlMs: 60_000,
+  });
+  assert.equal(expired?.cause, 'ttl-expired');
 });
 
 test('m64-prompt-cache-evidence: 哨兵呈现——有读数 ⇒ ok + cache 字段；无读数 ⇒ absent（absent≠degraded）', () => {

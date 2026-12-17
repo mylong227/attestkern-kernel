@@ -5,7 +5,7 @@
  * 产出的端口做种子；两轮装配分别覆盖「最小面」与「全开面」（workers / longTerm / budget /
  * LSP 全能力 / identity / extraTools / deferredTools / selfVerify）。
  *
- * 隔离：临时 `attestkern-cov-h-` 工作区；不执行任何工具（只装配），因此无子进程/网络。
+ * 隔离：临时工作区内验证装配、只读查询和无效参数拒绝，不发起网络请求。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -50,11 +50,12 @@ const emptyTools: ToolPort = {
   execute: async (call) => ({ callId: call.id, ok: true, output: '' }),
 };
 
-const configOf = (workspaceRoot: string): ResolvedConfig =>
+const configOf = (workspaceRoot: string, longTermMemoryScope?: string): ResolvedConfig =>
   KernelEnv.withSnapshot({ [ENV.home]: join(workspaceRoot, 'attestkern-home') }, () =>
     ConfigFactory.build({
       workspaceRoot,
       maxSteps: 1,
+      ...(longTermMemoryScope === undefined ? {} : { longTermMemoryScope, memoryConsolidate: true }),
       model: stubModel,
       storage: new MemoryStorage(),
       events: new SilentEventPort(),
@@ -128,6 +129,12 @@ const extraToolOf = (name: string): ExtraTool =>
     handler: async () => ({ callId: 'extra', ok: true, output: 'extra' }),
   }) as unknown as ExtraTool;
 
+test('配置记忆作用域时同时装配归并提取器', () => {
+  const config = configOf(join(root, 'memory-scope'), 'tenant-a');
+  assert.equal(config.longTermMemoryScope, 'tenant-a');
+  assert.ok(config.memoryExtractor);
+});
+
 test('defaultTools：最小面（无 workers / longTerm / budget / LSP / extra / deferred）', () => {
   const workspaceRoot = join(root, 'minimal');
   const config = configOf(workspaceRoot);
@@ -163,12 +170,13 @@ test('defaultTools：最小面（无 workers / longTerm / budget / LSP / extra /
   assert.ok(result.port !== undefined);
 });
 
-test('defaultTools：全开面（workers / budget / LSP 全能力 / identity / extra / deferred / selfVerify）', () => {
+test('defaultTools：全开面注册并通过同一入口分发，响应保持调用标识', async () => {
   const workspaceRoot = join(root, 'full');
   const config = configOf(workspaceRoot);
   const seed = {
     ...seedOf(config, workspaceRoot),
     planMode: true,
+    media: config.mediaStack,
     limits: {
       tools: { shellConcurrency: 2, shellQueuePerSession: 3, shellQueueTotal: 4 },
     },
@@ -223,6 +231,32 @@ test('defaultTools：全开面（workers / budget / LSP 全能力 / identity / e
   assert.ok(names.includes('web_search'), 'BRAVE_API_KEY 在位时应注册 web_search');
   assert.ok(names.includes('patch_candidates'), 'selfVerify 开启时注册多候选补丁');
   assert.ok(names.includes('workflow_memory'));
+  const context = { sessionId: 'registry', workspaceRoot };
+  const position = { file: 'missing.ts', line: 1, character: 1 };
+  const cases: Readonly<Record<string, Record<string, unknown>>> = {
+    delegate: { worker: 'missing', task: '' }, edit: { path: 'missing', old_string: 'a', new_string: 'b' },
+    list_dir: { path: '.' }, apply_patch: { patch: 'invalid' }, grep: { pattern: '' }, glob: { pattern: '' },
+    browser_screenshot: { url: '' }, browser_act: { action: 'invalid' },
+    shell_job: { action: 'invalid' }, run_code: { code: '' }, spill_read: { id: 'missing' },
+    sketch_write: { name: '', content: '' }, subagent: { task: '' }, run_goal: { goal: '' },
+    run_workflow: {}, run_plan: {}, todo_write: { todos: [] }, todo_read: {}, ask_user: { questions: [] },
+    plan_write: { steps: [] }, plan_read: {}, plan_present: {}, review_diff: { diff: '', goal: '' },
+    scratchpad: { action: 'invalid' }, budget_status: {}, view_image: { path: 'missing.png' },
+    view_media: { path: 'missing.gif' }, lsp_go_to_definition: position, lsp_find_references: position,
+    lsp_hover: position, lsp_status: {}, lsp_document_symbols: { file: position.file },
+    agent_identity: { operation: 'invalid' }, policy_eval: { facts: {}, rules: [] },
+    patch_candidates: { candidates: [] }, workflow_memory: { action: 'invalid', task: '' },
+  };
+  for (const [name, args] of Object.entries(cases)) {
+    const id = `registry-${name}`;
+    const resultOfCall = await result.registry.execute({ id, name, arguments: args }, context);
+    assert.equal(resultOfCall.callId, id);
+    assert.doesNotMatch(resultOfCall.error ?? '', /未知工具|缺少必填参数|类型不符/, name);
+    if (['run_plan', 'delegate', 'edit', 'view_image', 'view_media', 'patch_candidates'].includes(name)) {
+      assert.equal(resultOfCall.ok, false, name);
+    }
+    if (['todo_read', 'plan_read', 'policy_eval'].includes(name)) assert.equal(resultOfCall.ok, true, name);
+  }
 });
 
 test('withPostWriteDiagnostics：无 diagnostics 能力时原样返回内层端口', () => {

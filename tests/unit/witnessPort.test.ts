@@ -23,6 +23,16 @@ test('HmacWitness：签发与离线复核一致，篡改摘要/证明/身份均�
   assert.equal(counted?.committedCount, 42);
   assert.equal(counting.verify(counted!), true);
   assert.equal(counting.verify({ ...counted!, committedCount: 41 }), false, 'committedCount 必须进入见证签名');
+  for (const committedCount of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const invalid = new HmacWitness('w-count', 'secret-count', undefined, () => committedCount);
+    const [proof] = await invalid.attest(HASH_A);
+    assert.ok(proof);
+    assert.equal(Object.hasOwn(proof, 'committedCount'), false);
+    assert.equal(invalid.verify({ ...proof, committedCount }), false);
+  }
+  assert.equal(witness.verify({ ...attestation, proof: 'invalid' }), false);
+  assert.equal(witness.verify({ ...attestation, summaryHash: 'invalid' }), false);
+  assert.equal(new HmacWitness('w1', '').verify(attestation), false);
 });
 
 test('WitnessQuorumVerifier：三档复核与 quorum 边界', async () => {
@@ -98,6 +108,42 @@ test('WitnessQuorumVerifier：mirror 必须在每个 quorum，committed count �
   assert.equal(truncated.committedCountVerified, false);
   assert.ok(truncated.reasons.includes('COMMITTED_COUNT_TRUNCATED'));
   assert.notEqual(truncated.tier, 'witnessed');
+  const agreed = new WitnessQuorumVerifier([mirror, peer], { anchored: true }).verify(HASH_A, [am, ap]);
+  assert.equal(agreed.tier, 'witnessed');
+  assert.equal(agreed.committedCount, 100);
+  const disagreed = new WitnessQuorumVerifier([mirror, stale]).verify(HASH_A, [am, ast]);
+  assert.ok(disagreed.reasons.includes('COMMITTED_COUNT_MISMATCH'));
+  assert.equal(disagreed.committedCount, 99);
+  assert.equal(disagreed.committedCountVerified, false);
+  const legacy = new HmacWitness('legacy', 'sl');
+  const [old] = await legacy.attest(HASH_A);
+  assert.ok(old);
+  const partial = new WitnessQuorumVerifier([mirror, legacy]).verify(HASH_A, [am, old]);
+  assert.ok(partial.reasons.includes('COMMITTED_COUNT_MISSING'));
+  assert.equal(partial.committedCountVerified, false);
+  const missing = new WitnessQuorumVerifier([legacy], { quorum: 1, expectedCommittedCount: 0 })
+    .verify(HASH_A, [old]);
+  assert.ok(missing.reasons.includes('COMMITTED_COUNT_MISSING'));
+  assert.equal(missing.committedCount, undefined);
+  assert.equal(missing.committedCountVerified, false);
+});
+
+test('见证复核在计数、配置或见证者不合法时拒绝升级', async () => {
+  const witness = new HmacWitness('peer', 'sp');
+  const [proof] = await witness.attest(HASH_A);
+  assert.ok(proof);
+  const verifier = new WitnessQuorumVerifier([witness], { quorum: 1, anchored: true });
+  for (const committedCount of [-1, Number.MAX_SAFE_INTEGER + 1]) {
+    const verdict = verifier.verify(HASH_A, [{ ...proof, committedCount }]);
+    assert.ok(verdict.reasons.includes('committedCount 非法：peer'));
+    assert.equal(verdict.validAttestations, 0);
+  }
+  assert.equal(verifier.verify(HASH_A, [{ ...proof, witnessId: 'unknown' }]).validAttestations, 0);
+  const badOptions = new WitnessQuorumVerifier([witness], { quorum: '1', faulty: '0', mirrorWitnessId: ' ' } as never);
+  assert.ok(badOptions.verify(HASH_A, [proof]).reasons.includes('INVALID_OPTIONS'));
+  assert.equal(new WitnessQuorumVerifier(null as never).verify(HASH_A, [proof]).thresholdSafe, false);
+  const invalid = new WitnessQuorumVerifier([new HmacWitness(' ', 's'), {} as never]);
+  assert.ok(invalid.verify(HASH_A, []).reasons.includes('INVALID_WITNESS'));
 });
 
 test('WitnessQuorumVerifier：2k-n>f 不成立不得升 witnessed，异常/重复 id 均 fail-closed', async () => {

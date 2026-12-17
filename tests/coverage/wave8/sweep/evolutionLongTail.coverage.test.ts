@@ -256,6 +256,9 @@ test('RlvrController：无围栏原文、生成异常伪样本、默认门禁打
   );
   const generated = await Promise.resolve(fencedSampler.sample('p', 1));
   assert.equal(generated?.code, 'const x = 1;');
+  assert.equal(await fencedSampler.sample('p', 2), undefined);
+  const noText = RlvrController.modelRlvrSampler({ name: 'empty', generate: async () => ({}) }, 1);
+  assert.equal((await noText.sample('p', 0))?.code, '// empty generation');
 
   const score = RlvrController.defaultGateScore();
   const value = score(candidateOf('gate').skill);

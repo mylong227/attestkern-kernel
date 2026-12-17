@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { CostBudget } from '../../src/kernel/adapters/model/costBudget.ts';
 import { CheckpointRollbackJournal } from '../../src/kernel/core/checkpointRollbackJournal.ts';
+import { SessionRetrievalIndex } from '../../src/kernel/core/sessionRetrievalIndex.ts';
 import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { WorkspaceSnapshotPort } from '../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
@@ -15,6 +17,69 @@ import type { FileSnapshot } from '../../src/contracts/ports/tool/workspaceSnaps
 
 const event = (id: string, seq: number): SessionEvent => ({
   id, seq, type: 'user', sessionId: 'session', timestamp: '2026-11-25T00:00:00Z', payload: { text: id },
+});
+
+test('异步文件锁失去所有权时停止续租，释放幂等，超时不进入写操作', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'attestkern-lock-renew-'));
+  const path = join(directory, 'owned');
+  const lock = new AsyncFileLock(path, { leaseMs: 300 });
+  const renew = vi.spyOn(FileLock.prototype, 'renew').mockReturnValueOnce(true).mockReturnValueOnce(false);
+  vi.useFakeTimers();
+  try {
+    assert.equal(await lock.acquire(), true);
+    vi.advanceTimersByTime(500);
+    assert.equal(renew.mock.calls.length, 2);
+    lock.release();
+    lock.release();
+    const acquire = vi.spyOn(AsyncFileLock.prototype, 'acquire').mockResolvedValueOnce(false);
+    try {
+      await assert.rejects(AsyncFileLock.run(path, async () => assert.fail('不应运行')), /独占锁超时/);
+    } finally {
+      acquire.mockRestore();
+    }
+  } finally {
+    lock.release();
+    renew.mockRestore();
+    vi.useRealTimers();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('会话索引忽略无正文消息，不给缺少调用 ID 的工具结果附加来源', () => {
+  const noBody = event('empty', 1);
+  const docs = SessionRetrievalIndex.documentsOf([
+    noBody, { ...event('result', 2), type: 'tool_result', payload: { output: 'ok' } },
+  ]);
+  assert.equal(docs.length, 1);
+  assert.ok(docs[0]?.text.endsWith('ok'));
+  assert.ok(!docs[0]?.text.includes('[tool:'));
+  const remove = vi.fn(() => 0);
+  new SessionRetrievalIndex('session', { name: 'index', index: () => undefined, search: () => [], remove })
+    .rewind([noBody], []);
+  assert.equal(remove.mock.calls.length, 0);
+});
+
+test('JSONL 重试已保存的批次不重复追加，修复前重新确认文件状态', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'session-append-'));
+  try {
+    const storage = new JsonlStorage(directory);
+    const events = [event('saved', 1)];
+    await storage.save('session', events);
+    const file = join(directory, 'session.jsonl');
+    const original = await readFile(file, 'utf8');
+    await storage.append('session', events, 0);
+    assert.equal(await readFile(file, 'utf8'), original);
+    const repair = storage as unknown as {
+      repairTornTail(id: string, path: string): Promise<string>;
+      resolveAppendFrom(id: string, info: unknown, read: () => Promise<string>, count: number, rows: SessionEvent[]): Promise<number>;
+    };
+    assert.equal(await repair.repairTornTail('session', file), original);
+    await assert.rejects(repair.resolveAppendFrom('new', {}, async () => '{"id":', 0, []), /尾行被撕裂/);
+    await rm(file);
+    await assert.rejects(repair.repairTornTail('session', file), /自愈后不可读取/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('JSONL refuses damaged events, duplicate IDs and broken sequence while reading legacy events', async () => {

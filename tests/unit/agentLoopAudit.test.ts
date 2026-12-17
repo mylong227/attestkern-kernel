@@ -109,6 +109,25 @@ test('A. resume 会话本轮无输出时，finalText 不得串到上一轮历史
   );
 });
 
+test('记忆固化把成功条数与失败结果写进当前会话审计', async () => {
+  const sessionId = 's-memory-audit';
+  const recorder = recorderFor(sessionId);
+  recorder.toolCall('read', 'read_file', { path: 'a' });
+  recorder.toolResult('read', true, 'text');
+  const runner = new StepRunner({
+    model: emptyModel, tools: toolsStub, approvals: allowApproval, sandbox: sandboxOk,
+    repoMapContext: new RepoMapContextEngine(), recorder, sessionId,
+  });
+  const writeTargets = [join(WS_ROOT, 'memory.jsonl')];
+  await runner.consolidateMemory({ name: 'ok', writeTargets, consolidate: async () => 2 });
+  await runner.consolidateMemory({ name: 'fail', writeTargets, consolidate: async () => Promise.reject(new Error('unavailable')) });
+  const audit = recorder.allEvents().filter((event) => event.type === 'effect');
+  assert.deepEqual(audit.map((event) => event.payload), [
+    { kind: 'memory-consolidation', added: 2, outcome: 'success' },
+    { kind: 'memory-consolidation', outcome: 'failed' },
+  ]);
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // B. 空输出（empty）一步即终止
 // ─────────────────────────────────────────────────────────────────────────────

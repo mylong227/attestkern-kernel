@@ -75,6 +75,13 @@ test('sessionSummary：无 meta / 非字符串 payload / model 事件补名 / �
     summaryEvent('model', { model: 'second' }),
   ]);
   assert.equal(alreadyNamed.model, 'first');
+  const fromModel = SessionSummaryBuilder.fromEvents([
+    { type: 'session_meta', payload: {} }, { type: 'model', payload: { model: 1 } },
+    { type: 'model', payload: { model: 'mock' } },
+  ]);
+  assert.equal(fromModel.model, 'mock');
+  assert.equal(fromModel.mock, true);
+  assert.equal(fromModel.activeMs, 0);
 });
 
 test('sessionSummary：空闲间隔只扣「用户回归」，时间戳非法跳过', () => {

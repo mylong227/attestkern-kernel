@@ -34,6 +34,17 @@ test('encrypted JSONL preserves ciphertext prefixes across append and restart', 
   try {
     const codec = new AesGcmTextCodec({ keyFile: join(directory, 'key') });
     const events = [event('one', 1), event('two', 2), event('three', 3)];
+    const summary: SessionEvent[] = [];
+    const backend = Object.assign(new MemoryStorage(), {
+      writeSummary: async (session: string, sealed: readonly SessionEvent[]) => {
+        assert.equal(session, 'private');
+        summary.push(...sealed);
+      },
+    });
+    await new EncryptedStorage(backend, codec).writeSummary('private', events);
+    assert.deepEqual(summary.map((item) => item.id), ['one', 'two', 'three']);
+    assert.equal(JSON.stringify(summary).includes('confidential-customer-source'), false);
+    await new EncryptedStorage(new MemoryStorage(), codec).writeSummary('private', events);
     const storage = new EncryptedStorage(new JsonlStorage(directory), codec);
     await storage.save('private', events.slice(0, 1));
     await storage.append('private', events.slice(0, 2), 1);

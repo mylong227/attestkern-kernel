@@ -6,9 +6,35 @@
  * `acquire()` 的返回性质（>0 且不在坏端口表）。
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import { Server } from 'node:net';
 
 import { SafePort } from '../../src/kernel/util/safePort.ts';
+
+test('探测不返回有效端口时有界重试并报告不可用', async () => {
+  const address = vi.spyOn(Server.prototype, 'address').mockReturnValueOnce(null).mockReturnValue('pipe');
+  try {
+    await assert.rejects(SafePort.acquire('127.0.0.1'), /SAFE_PORT_UNAVAILABLE/u);
+    assert.ok(address.mock.calls.length >= 32);
+  } finally {
+    address.mockRestore();
+  }
+});
+
+test('探测监听失败应原样拒绝，不应返回未绑定的端口', async () => {
+  const failure = new Error('listen failed');
+  const listen = vi.spyOn(Server.prototype, 'listen');
+  listen.mockImplementationOnce(() => {
+    const server = listen.mock.contexts[0] as Server;
+    queueMicrotask(() => server.emit('error', failure));
+    return server;
+  });
+  try {
+    await assert.rejects(SafePort.acquire('127.0.0.1'), failure);
+  } finally {
+    listen.mockRestore();
+  }
+});
 
 test('SafePort：Fetch 坏端口表边界', () => {
   for (const port of [6000, 5060, 5061, 6665, 6667, 6669, 6679, 6697, 10080, 4045, 4190]) {

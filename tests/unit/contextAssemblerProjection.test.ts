@@ -16,6 +16,7 @@ import { test } from 'vitest';
 
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { ContextAssembler } from '../../src/kernel/context/contextAssembler.ts';
+import { ContextBreakdownEstimator } from '../../src/kernel/context/contextBreakdownEstimator.ts';
 
 /** 黄金投影（在改造前的 HEAD 实现上实测生成；顺序、字段与字节都不许变）。 */
 const GOLDEN =
@@ -92,6 +93,21 @@ const sessionEvents = (): SessionEvent[] => [
 /** 与黄金串同一装配参数（固定碎片 + 动态碎片 + 窗口）。 */
 const assembler = (): ContextAssembler =>
   new ContextAssembler(['fixed-fragment'], undefined, 128_000);
+
+test('投影跳过缺失的事件，缺少恢复裁决时不会把请求视为已批准', () => {
+  const events = Array<SessionEvent>(1);
+  events.push(eventOf('resume', 'turn_resumed', {}));
+  const messages = assembler().build(events, []);
+  assert.match(messages.at(-1)?.content ?? '', /被用户拒绝/u);
+});
+
+test('上下文统计跳过空槽，旧快照缺少的类别按零还原', () => {
+  const estimator = new ContextBreakdownEstimator();
+  const breakdown = estimator.estimate({ messages: Array(2), tools: [], baseFragmentCount: 0, windowTokens: 100 });
+  assert.equal(breakdown.usedTokens, 0);
+  const snapshot = estimator.snapshotOf(breakdown);
+  assert.deepEqual(estimator.breakdownOf({ ...snapshot, tokens: {} as typeof snapshot.tokens }), breakdown);
+});
 
 test('投影逐字节一致：黄金串（HEAD 实现生成）+ 动态碎片/空串跳过', () => {
   const messages = assembler().build(sessionEvents(), ['dynamic-fragment', '']);

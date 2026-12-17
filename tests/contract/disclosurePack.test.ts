@@ -281,6 +281,32 @@ test('m18-disclosure-receipts：前缀裁剪过短/篡改/整项删除与无绑�
   );
 });
 
+test('披露包区分无绑定、空前缀和按会话选择性披露', async () => {
+  const signer = await JoseReceiptSigner.create({ kid: 'mixed' });
+  const trustStore = { mixed: signer.publicSpki() };
+  const { chain, eventsA, eventsB, certA, certB } = await twoSessionFixture(signer);
+  const exportedAt = '2026-11-06T00:00:00.000Z';
+  const first = { events: eventsA, indices: [0], certificate: certA };
+  const second = { events: eventsB, indices: [0], certificate: certB };
+  assert.throws(() => DisclosurePacks.build({ runs: [first], exportedAt }), /悬空承诺/u);
+  const unbound = ExecutionCertificates.build({ events: eventsB, issuedAt: exportedAt });
+  const mixed = DisclosurePacks.build({
+    runs: [first, { ...second, certificate: unbound }], receipts: chain.export(), exportedAt,
+  });
+  assert.equal(DisclosurePacks.verify(mixed, { trustStore }).ok, true);
+  assert.equal(DisclosurePacks.verify({ ...mixed, receipts: [] }, { trustStore }).ok, false);
+  const zero = ExecutionCertificates.build({
+    events: eventsA, issuedAt: exportedAt,
+    receipt: { issuerId: 'disclose-issuer', receiptCount: 0, tailHash: ReceiptChain.GENESIS },
+  });
+  const empty = DisclosurePacks.build({ runs: [{ ...first, certificate: zero }], receipts: [], exportedAt });
+  const verdict = DisclosurePacks.verify({ ...empty, receipts: [] }, { trustStore });
+  assert.ok(!verdict.problems.some((problem) => problem.code === 'RECEIPT_BINDING_MISMATCH'));
+  const privatePack = DisclosurePacks.build({ runs: [second], receipts: chain.export(), exportedAt });
+  const combined = { ...mixed, sessions: [mixed.sessions[0]!, privatePack.sessions[0]!] };
+  assert.equal(DisclosurePacks.verify(combined, { trustStore }).ok, true);
+});
+
 test('m18-disclosure-signature：整包签名语义与审计包一致', async () => {
   const signer = await JoseReceiptSigner.create({ kid: 'sign-kid' });
   const trustStore = { 'sign-kid': signer.publicSpki() };
@@ -351,6 +377,7 @@ test('空披露包不得判 ok（2026-12-12 CR2 H4）', () => {
     sessions: [],
   } as unknown as DisclosurePack;
   const verdict = DisclosurePacks.verify(empty);
+  assert.ok(DisclosurePacks.verify({ ...empty, receipts: [] }).problems.some((p) => p.code === 'EMPTY_PACK'));
   assert.equal(verdict.ok, false);
   assert.ok(verdict.problems.some((problem) => problem.code === 'EMPTY_PACK'));
 });

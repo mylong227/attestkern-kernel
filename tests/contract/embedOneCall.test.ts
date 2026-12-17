@@ -723,6 +723,17 @@ test('m11-embed-audit-evidence：exportAuditBundle options 可携带外部签名
         anchor.kind === 'rekor' && anchor.value === 'proof' && /^[a-f0-9]{64}$/u.test(payloadHash),
     });
     assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
+    const invalidSigner = { signerId: 'boundary-signer', sign: () => new Uint8Array(0) };
+    await assert.rejects(kernel.exportAuditBundle([result.sessionId], undefined, undefined, undefined, {
+      evidenceSigner: invalidSigner,
+    }), /审计包证据签名失败/);
+    const offline = await kernel.exportAuditBundle([result.sessionId], undefined, undefined, undefined, {
+      evidenceSigner: invalidSigner,
+      evidence: signed.bundle.evidence,
+      transparencyAnchor: { anchor: async () => Promise.reject(new Error('offline')) },
+    });
+    const retained = JSON.parse(await readFile(offline.bundlePath as string, 'utf8')) as SignedAuditBundle;
+    assert.deepEqual(retained.bundle.evidence, signed.bundle.evidence);
   } finally {
     await kernel.close();
   }

@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -34,6 +34,12 @@ test('同一命令两次包装生成不同命令文件（名字不可预测）',
     const sha = /--command-sha256 "([0-9a-f]{64})"/u.exec(firstWrapped);
     assert.equal(sha?.[1], createHash('sha256').update('echo hi').digest('hex'), '必须带命令文件摘要');
     assert.equal(readFileSync(second, 'utf8'), 'echo hi');
+    sandbox.releaseWrappedCommand('missing', root);
+    assert.equal(existsSync(first), true);
+    sandbox.dispose();
+    sandbox.dispose();
+    assert.equal(existsSync(first), false);
+    assert.equal(existsSync(second), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

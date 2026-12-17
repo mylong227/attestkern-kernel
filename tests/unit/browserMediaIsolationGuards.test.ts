@@ -403,6 +403,8 @@ test('R5/p24-5：.cmd/.bat 垫片经 cmd.exe 承载（与 shell 工具同源）�
   assert.match(shim.args[3] ?? '', /ffmpeg\.cmd/u);
   assert.match(shim.args[3] ?? '', /-version/u);
   assert.equal(shim.windowsVerbatimArguments, true);
+  const quoted = MediaCommandCarrier.carrierOf('media.cmd', ['', 'input file', 'a"b'], 'win32');
+  assert.deepEqual(quoted.args, ShellInvocation.args(shell, 'media.cmd "" "input file" "a""b"', 'win32'));
   const real = MediaCommandCarrier.carrierOf('/usr/bin/ffmpeg', ['-version'], 'linux');
   assert.deepEqual(real, { command: '/usr/bin/ffmpeg', args: ['-version'], windowsVerbatimArguments: false });
 });

@@ -151,6 +151,7 @@ test('BrowserSession：注入 CDP 连接走通截图链路（尺寸回退/标题
   const client = {
     send: async (method: string, params: Record<string, unknown>) => {
       sends.push({ method, params });
+      if (method === 'Network.enable') throw new Error('unsupported');
       if (method === 'Page.navigate') listeners.emit('Page.loadEventFired');
       if (method === 'Target.createTarget') return { targetId: 'target-1' };
       if (method === 'Target.attachToTarget') return { sessionId: 'session-1' };
@@ -185,6 +186,18 @@ test('BrowserSession：注入 CDP 连接走通截图链路（尺寸回退/标题
   assert.equal(result.height, 480);
   assert.equal(result.title, 'T');
   assert.equal(result.finalUrl, 'data:final');
+  listeners.emit('Runtime.consoleAPICalled', { type: 'warn', args: [{ value: 'example' }] });
+  listeners.emit('Network.loadingFailed', { errorText: 'offline' });
+  listeners.emit('Network.responseReceived', { response: { status: 503, url: 'https://example.test' } });
+  assert.match((await session.act({ kind: 'console' })).output, /example/);
+  const network = await session.act({ kind: 'network' });
+  assert.match(network.output, /offline/);
+  assert.match(network.output, /503/);
+  const enable = vi.spyOn(client, 'send').mockRejectedValueOnce(new Error('Page domain unavailable'));
+  const navigation = await session.act({ kind: 'goto', url: 'data:text/html,x' });
+  assert.equal(navigation.ok, true);
+  assert.equal(enable.mock.calls[0]?.[0], 'Page.enable');
+  enable.mockRestore();
   assert.ok(sends.some((entry) => entry.method === 'Page.captureScreenshot' && (entry.params as { captureBeyondViewport?: boolean }).captureBeyondViewport === true));
 
   png = PngEncoder.encode({ rgba: new Uint8Array([1, 2, 3, 255]), width: 1, height: 1 });

@@ -61,6 +61,18 @@ const failureSignal = (signature: string, index: number): EvolutionSignal => {
   };
 }
 
+test('蒸馏只计不同成员的成功组合，统计累计次数但最多保留三条证据', () => {
+  const distiller = new SuccessPatternDistiller({ frequencyThreshold: 2 });
+  assert.equal(distiller.observe(failureSignal('bad', 1)), false);
+  assert.equal(distiller.observe({ kind: 'success', key: 'empty', evidence: '', provenance: 'production' }), false);
+  assert.equal(distiller.observe(successSignal(['one'])), false);
+  assert.equal(distiller.observe(successSignal(['one', ' ', 'one'])), false);
+  for (const evidence of ['a', 'b', 'c', 'd']) {
+    assert.ok(distiller.observe(successSignal(['one', 'two'], evidence)));
+  }
+  assert.deepEqual(distiller.proposals()[0]?.evidence, ['a', 'b', 'c']);
+});
+
 /**
  * 造 n 条同签名失败信号（触发挖掘器的频次阈值）。
  * @param signature 失败签名

@@ -93,6 +93,18 @@ test('等待期取消：上抛 LockError 且锁不泄漏', async () => {
   assert.equal(gate.stats().waiters, 0);
 });
 
+test('相反的资源声明顺序按相同顺序获取，竞争时不会相互等待', async () => {
+  const bindings = ['z', 'a', 'm'].map((domain) => ({ domain, mode: 'write' as const }));
+  const domains = { forward: bindings, backward: [...bindings].reverse() };
+  const gate = new ToolResourceGate({}, { domains, acquireTimeoutMs: 1_000 });
+  await Promise.all(['forward', 'backward'].map(async (name) => {
+    const release = await gate.acquire(name, 'ordered');
+    assert.equal(gate.stats().writers, 3);
+    release();
+  }));
+  assert.equal(gate.stats().writers, 0);
+});
+
 test('同 domain 重复绑定：只取最严 mode（read + write 不得自死锁）', async () => {
   // 旧实现会先拿 browser 读锁、再排队拿同一键的写锁（等自己持有的读锁）⇒ 必然超时。
   const domains: Domains = {

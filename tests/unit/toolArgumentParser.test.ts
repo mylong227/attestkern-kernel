@@ -10,6 +10,15 @@ import { test } from 'vitest';
 
 import { ToolArgumentParser } from '../../src/kernel/adapters/model/toolArgumentParser.ts';
 
+test('模型直接返回对象时保留参数，数组和基础值携带诊断且不进入执行参数', () => {
+  assert.deepEqual(ToolArgumentParser.parseWireArguments({ path: 'a' }), { arguments: { path: 'a' } });
+  for (const value of [[], 1, false]) {
+    const parsed = ToolArgumentParser.parseWireArguments(value);
+    assert.deepEqual(parsed.arguments, {});
+    assert.match(parsed.error ?? '', /不是对象/);
+  }
+});
+
 test('合法 JSON：原样返回且不标 repaired', () => {
   const parsed = ToolArgumentParser.parseDetailed('{"path":"src/a.ts","line":3}');
   assert.deepEqual(parsed.arguments, { path: 'src/a.ts', line: 3 });

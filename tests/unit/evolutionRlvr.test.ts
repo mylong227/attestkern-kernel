@@ -85,4 +85,10 @@ test('U4 组合器：无 verifyCommand → RLVR 奖励恒 0 → 不晋升且回�
   assert.ok(v.length >= 1);
   assert.strictEqual(v[0]!.promoted, false);
   assert.strictEqual(buffer.size, 0);
+  const defaults = RlvrController.createRlvrEvolutionController({
+    skills: [a, b], compose: (x) => ({ ...x, name: 'default' }), model: mockModel, autoRun: false,
+  });
+  const verdicts = await defaults.controller.cycle();
+  assert.ok(verdicts.length > 0);
+  assert.equal(verdicts.some((row) => row.promoted), false);
 });

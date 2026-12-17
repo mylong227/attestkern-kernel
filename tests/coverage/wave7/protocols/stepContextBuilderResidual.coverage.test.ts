@@ -15,6 +15,7 @@ import type { ToolDiscoveryPort } from '../../../../src/contracts/ports/tool/too
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { StepContextBuilder } from '../../../../src/kernel/core/stepContextBuilder.ts';
+import { ToolDiscovery } from '../../../../src/kernel/search/toolDiscovery.ts';
 import { CompactionStateCodec } from '../../../../src/kernel/context/compactionStateCodec.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 
@@ -52,6 +53,22 @@ test('StepContextBuilder：工具目录不可查时保留已发现工具（能�
   const builder = new StepContextBuilder(depsOf(tools, { discovery }));
   const names = builder.effectiveTools().map((tool) => tool.name);
   assert.deepEqual(names.sort(), ['direct_tool', 'discovered_tool']);
+});
+
+test('StepContextBuilder：超出预算的工具延后加载，重新发现时只使用当前目录里的定义', () => {
+  const current = { ...toolOf('z_large'), description: 'x'.repeat(100_000) };
+  const direct = [toolOf('a_small'), current];
+  const tools: ToolPort = {
+    name: 'tools', list: () => direct,
+    execute: async (call) => ({ callId: call.id, ok: true }),
+  };
+  const discovery = new ToolDiscovery();
+  const builder = new StepContextBuilder(depsOf(tools, { discovery }));
+  assert.deepEqual(builder.effectiveTools().map((tool) => tool.name), ['a_small']);
+  discovery.add([toolOf('z_large'), toolOf('removed')]);
+  const visible = builder.effectiveTools();
+  assert.deepEqual(visible.map((tool) => tool.name), ['a_small', 'z_large']);
+  assert.equal(visible[1], current);
 });
 
 test('StepContextBuilder：monotonic 模式遇到无真实意图的回合保持稳定集不变', () => {

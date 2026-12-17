@@ -325,6 +325,15 @@ test('PluginTrustStore：未知版本 / 摘要不符都按不可信处理（fail
   const unknownVersion = store.decide('x', '{}');
   assert.equal(unknownVersion.trusted, false);
   assert.equal(unknownVersion.code, 'record-unknown-version');
+  for (const corrupt of [null, { version: 1, plugins: { x: null } }]) {
+    writeFileSync(recordPath, JSON.stringify(corrupt));
+    assert.equal(store.decide('x', '{}').code, 'record-corrupt');
+    const replacement = store.record('known', 'local', '{}');
+    assert.equal(replacement.ok, true);
+    assert.equal(replacement.warnings.length, 1);
+    assert.equal(store.decide('x', '{}').trusted, false);
+    assert.equal(store.decide('known', '{}').trusted, true);
+  }
 
   writeFileSync(recordPath, JSON.stringify({ version: 1, plugins: {} }), 'utf8');
   const missing = store.decide('x', '{}');

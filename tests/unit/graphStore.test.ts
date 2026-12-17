@@ -44,6 +44,8 @@ const linearDef = (name: string): WorkflowDef => {
 test('save→get→list→delete 全链；id = name 归一化', () => {  const ws = newWorkspace();
   const store = new GraphStore(ws);
   const id = store.save(linearDef('My Report/1'));
+  assert.equal(store.get(''), undefined);
+  assert.equal(store.delete(''), false);
   assert.equal(id, 'my-report-1', 'name 归一化成安全文件名 id');
   assert.equal(store.get(id)?.name, 'My Report/1');
   const list = store.list();
@@ -69,6 +71,14 @@ test('save fail-closed：缺 name / 空 steps / 归一化后空 id / 带环定�
   } as unknown as WorkflowDef;
   assert.throws(() => store.save(cyclic), /环|依赖|levels|cycle/u, '带环在保存期即拒（不在 run 才爆）');
   assert.equal(store.list().length, 0, '全部拒绝 ⇒ 零文件落盘');
+});
+
+test('列举缺少名称与步骤的旧图时，显示文件名和零个步骤', () => {
+  const ws = newWorkspace();
+  const store = new GraphStore(ws);
+  store.save(linearDef('legacy'));
+  writeFileSync(join(ws, '.attestkern', 'graphs', 'legacy.json'), '{}', 'utf8');
+  assert.deepEqual(store.list(), [{ id: 'legacy', name: 'legacy', stepCount: 0 }]);
 });
 
 test('list 容错：坏 JSON 文件跳过不阻断；get 不存在的图返回 undefined', () => {

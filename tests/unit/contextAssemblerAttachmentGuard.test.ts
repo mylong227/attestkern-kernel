@@ -56,6 +56,15 @@ test('绝对 path 指向 sessions 根之外：拒绝水合（不把任意文件�
   assert.deepEqual(files, [], '区外绝对路径必须被省略');
 });
 
+test('工作区内的目录不能作为文件附件读入', () => {
+  const root = makeRoot();
+  const path = join(root, 'directory');
+  mkdirSync(path);
+  const files = filesAfterBuild(root, [{ name: 'dir', mediaType: 'text/plain', path }]);
+  assert.equal(files[0]?.data, undefined);
+  assert.equal(files[0]?.path, path);
+});
+
 test('绝对 path 落在 sessions 根内：照常水合（遏制不误伤旧存档）', () => {
   const root = makeRoot();
   mkdirSync(join(root, 'attachments'));

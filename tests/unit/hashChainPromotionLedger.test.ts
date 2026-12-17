@@ -63,6 +63,16 @@ test('S3 快照/晋升/回滚入链：verify ok、seq 递增、JSONL 落盘与�
   assert.deepStrictEqual(first.skills, table, '快照条目携带晋升前全量表');
 });
 
+test('非法行长上限回落后仍检查内存账本的每条记录', () => {
+  const ledger = new HashChainPromotionLedger({ now: FIXED_NOW, maxLineBytes: -1 });
+  ledger.append({ name: 'record', source: 'archive' });
+  assert.equal(ledger.verify().ok, true);
+  const entries = ledger.list();
+  const corrupted = [{ ...entries[0]!, hash: '0'.repeat(64) }];
+  const verifier = ledger as unknown as { verifyEntries(rows: typeof entries): { ok: boolean } };
+  assert.equal(verifier.verifyEntries(corrupted).ok, false);
+});
+
 test('S3 还原判据：rollback(seq) 的还原计划与快照逐条深相等（含晋升后新增者的移除线索）', () => {
   const ledger = new HashChainPromotionLedger({ now: FIXED_NOW });
   const before = [skillOf('a'), skillOf('b')];

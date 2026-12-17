@@ -12,6 +12,32 @@ import { test } from 'vitest';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.ts';
 
+test('只有名称的工具也参与预算，重复检索不会因缓存淘汰而改变结果', () => {
+  const names = [{ name: 'first' }, { name: 'second' }];
+  assert.deepEqual(ToolExposurePlanner.boundBySchemaBudget(names, 1).deferred, [names[1]]);
+  const tokenize = ToolExposurePlanner as unknown as { retrievalTokens(text: string): ReadonlySet<string> };
+  const first = tokenize.retrievalTokens('initial unique');
+  assert.equal(tokenize.retrievalTokens('initial unique'), first);
+  for (let i = 0; i < 513; i++) tokenize.retrievalTokens(`query ${i}`);
+  const after = tokenize.retrievalTokens('initial unique');
+  assert.notEqual(after, first);
+  assert.deepEqual(after, first);
+  const large = 'x'.repeat(16_385);
+  assert.notEqual(tokenize.retrievalTokens(large), tokenize.retrievalTokens(large));
+});
+
+test('同分工具的补入顺序不受工具表注册顺序影响', () => {
+  const tools = [TOOL_NAMES.readFile, TOOL_NAMES.shell, TOOL_NAMES.webFetch];
+  const toolTexts = new Map<string, string>([
+    [TOOL_NAMES.readFile, '读取文件'], [TOOL_NAMES.shell, 'zeta'], [TOOL_NAMES.webFetch, 'zeta'],
+  ]);
+  const input = { taskText: '读取文件 zeta', toolTexts };
+  const plan = ToolExposurePlanner.plan({ ...input, tools });
+  const reversed = ToolExposurePlanner.plan({ ...input, tools: [...tools].reverse() });
+  assert.deepEqual([...plan.visible].sort(), [...reversed.visible].sort());
+  assert.ok(plan.visible.includes(TOOL_NAMES.shell));
+});
+
 test('ToolExposurePlanner：无工具 ⇒ 全部可见（无可判定对象）', () => {
   const plan = ToolExposurePlanner.plan({ taskText: '读取文件', tools: [] });
   assert.deepEqual(plan.visible, []);

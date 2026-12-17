@@ -13,6 +13,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { CompactionStateAudit } from '../../src/kernel/context/compactionStateAudit.ts';
+import { CompactionStateCodec } from '../../src/kernel/context/compactionStateCodec.ts';
+import { CompactionTriggerSignals } from '../../src/kernel/context/compactionTriggerSignals.ts';
 import { CompactionReconstructor } from '../../src/kernel/context/compactionReconstructor.ts';
 import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
@@ -35,6 +37,26 @@ test('压缩结构审计：确定性重建的摘要必须被判 ok（不得再�
   assert.ok(summary.includes(historyLabel()), '前置：重建摘要含历史段');
   const audit = CompactionStateAudit.audit(summary, head);
   assert.equal(audit.ok, true, `重建摘要不得被判缺段：${JSON.stringify(audit.missing)}`);
+});
+
+test('零预算不会产生无穷比率，重复的长目标仍能识别', () => {
+  const messages = [{ role: 'assistant', toolCalls: ['a', 'b'].map((id) => ({
+    id, name: 'read_file', arguments: { path: 'x'.repeat(100) },
+  })) }] as unknown as ModelMessage[];
+  const signals = CompactionTriggerSignals.measure(messages, 10, 0);
+  assert.equal(signals.budgetRatio, 0);
+  assert.equal(signals.repetitionRate, 1);
+});
+
+test('压缩游标可分别保存审计或触发信号，往返不生成另一项证据', () => {
+  const head = [{ role: 'user' as const, content: '记录任务目标' }];
+  const summary = CompactionReconstructor.rebuild(head, undefined);
+  const audit = CompactionStateAudit.audit(summary, head);
+  const signals = { budgetRatio: 0.9, turns: 4, toolResultShare: 0.8, repetitionRate: 0.1, combinedWouldTrigger: true };
+  for (const evidence of [{ audit }, { signals }]) {
+    const state = { summary, compactedUpTo: 1, headHash: CompactionStateCodec.headFingerprint(head), ...evidence };
+    assert.deepEqual(CompactionStateCodec.decode(CompactionStateCodec.encode(state)), state);
+  }
 });
 
 test('压缩结构审计：真的丢掉目标段时必须如实报缺（影子信号仍有效）', () => {

@@ -80,6 +80,15 @@ const successSignal = (
   success: { combination },
 });
 
+test('采集不从缺少技能的成功记录推断组合，空指标不生成虚构数据', () => {
+  const telemetry = new FakeTelemetry();
+  telemetry.rows = [row(1, 'pass'), row(2, 'fail', { metrics: {} })];
+  const signals = new EvolutionSignalCollector({ telemetry: telemetry.port }).collect();
+  assert.equal(signals.length, 1);
+  assert.ok(signals[0]?.failure);
+  assert.doesNotMatch(signals[0].failure.message, /metrics:/u);
+});
+
 test('采集：fail/constrained → failure，pass+skills → success（组合去重升序）', () => {
   const telemetry = new FakeTelemetry();
   telemetry.rows = [

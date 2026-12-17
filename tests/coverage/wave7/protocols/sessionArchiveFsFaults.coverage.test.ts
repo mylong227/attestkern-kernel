@@ -65,6 +65,23 @@ const crossDeviceRename = (src: string) => (from: string, to: string): void => {
   renameSync(from, to);
 };
 
+test('检查后源文件消失时，归档和恢复都不报告成功', () => {
+  const dir = tempDirOf();
+  const move = vi.spyOn(SessionArchiveLayout, 'moveFile').mockReturnValue('missing');
+  try {
+    const main = SessionArchiveLayout.mainFileOf(dir, 'active');
+    writeFileSync(main, 'active');
+    assert.equal(SessionArchiveLayout.archive(dir, 'active'), 'missing');
+    mkdirSync(SessionArchiveLayout.archiveDirOf(dir), { recursive: true });
+    writeFileSync(SessionArchiveLayout.archivedFileOf(dir, 'saved'), 'archived');
+    assert.equal(SessionArchiveLayout.restore(dir, 'saved'), 'missing');
+    assert.equal(SessionArchiveLayout.ensureMain(dir, 'saved'), 'absent');
+  } finally {
+    move.mockRestore();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('moveFile：跨分区复制内容校验失败时抛可行动错误且保留源文件', () => {
   const dir = tempDirOf();
   try {

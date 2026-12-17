@@ -116,6 +116,14 @@ test('CR P2：网络白名单开启时带外程序即使不在 deny 名单也拒
   });
 });
 
+test('命令策略区分纯变量赋值、空执行段和普通嵌套命令', () => {
+  const policy = enforce({ denyPrograms: ['blocked-command'] });
+  assert.match(policy.decide('LOCAL=one') ?? '', /无可执行程序/u);
+  assert.equal(policy.decide('find . -exec +'), undefined);
+  const wrappers = 'env '.repeat(ShellInterpreter.MAX_UNWRAP_DEPTH + 1);
+  assert.equal(policy.decide(`${wrappers}echo hello`), undefined);
+});
+
 test('CR P2：ShellInterpreter 包裹边界（空段 / 无求值旗标 / 空内层）', () => {
   assert.equal(ShellInterpreter.wrapperInnerOf(''), undefined);
   assert.equal(ShellInterpreter.wrapperInnerOf('(   )'), undefined);

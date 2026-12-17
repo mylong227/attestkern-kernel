@@ -95,6 +95,22 @@ test('失败回合的写入基线不得泄漏：下一回合无写入时不得�
   assert.equal(turnDiff.changedCount(SESSION), 0, '收尾后追踪器必须回到空状态');
 });
 
+test('无法安全定位目标时，删除和编辑钩子都撤销本回合差异，无须执行命令', async () => {
+  const tracker = new TurnDiffTracker();
+  const hooks = new TurnDiffHooks(tracker, process.cwd()).hooks();
+  const unsafe = 'bad\0path';
+  const shell = { sessionId: SESSION, toolName: TOOL_NAMES.shell, target: unsafe, args: { command: `rm ${unsafe}` } };
+  const ok = { callId: 'test', ok: true };
+  await hooks.pre?.(shell);
+  assert.equal(tracker.isValid(SESSION), false);
+  tracker.reset(SESSION);
+  await hooks.post?.(shell, ok);
+  assert.equal(tracker.isValid(SESSION), false);
+  tracker.reset(SESSION);
+  await hooks.post?.({ ...shell, toolName: TOOL_NAMES.edit, args: { path: '../outside' } }, ok);
+  assert.equal(tracker.isValid(SESSION), false);
+});
+
 test('并发会话：hooks 按 sessionId 记账，另一会话的 reset 清不掉本会话的 diff', async () => {
   const tracker = new TurnDiffTracker();
   const hooks = new TurnDiffHooks(tracker, '/ws').hooks();

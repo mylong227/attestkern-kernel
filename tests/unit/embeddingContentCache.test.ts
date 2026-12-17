@@ -13,6 +13,15 @@ import { EmbeddingContentCache } from '../../src/kernel/context/embeddingContent
 /** 造一个可区分的向量。 */
 const vec = (value: number): number[] => [value, value + 1, value + 2];
 
+test('上限为零时不按条目数淘汰，但同一内容仍替换旧向量', () => {
+  const cache = new EmbeddingContentCache({ maxEntries: 0 });
+  cache.store('alpha', 'query', vec(1));
+  cache.store('beta', 'query', vec(2));
+  cache.store('alpha', 'query', vec(3));
+  assert.equal(cache.stats().entries, 2);
+  assert.deepEqual(cache.lookup('alpha', 'query', 3), vec(3));
+});
+
 test('条目上限：超出后按 LRU 淘汰最旧，查询向量不再无界累积', () => {
   const cache = new EmbeddingContentCache({ maxEntries: 3 });
   for (let i = 0; i < 10; i += 1) {

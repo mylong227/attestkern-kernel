@@ -145,6 +145,24 @@ test('session-injector-primer：开启后过滤本会话/不可信/过期事实�
   assert.doesNotMatch(content, /fact-self|fact-untrusted|fact-expired/u);
 });
 
+test('无相关召回时按重要度补入有效记忆，已删除和本轮记忆不能补入', () => {
+  process.env.ATTESTKERN_MEMORY_PRIMER = '1';
+  const self = factOf('self', { sessionId: 'session-1' });
+  const log = new AppendOnlyEventLog();
+  const all = [
+    self, factOf('removed', { tombstonedAt: '2020-01-01T00:00:00Z' }),
+    factOf('low', { importance: 1 }), factOf('high', { importance: 5 }),
+  ];
+  const memory = { ...memoryOf(all), recall: () => [self] };
+  new SessionInjector({ longTermMemory: memory }).open(recorderOf(log), log, 'q', 'session-1');
+  const content = (log.byType('system')[0]?.payload as { content: string }).content;
+  assert.match(content, /fact-high[\s\S]*fact-low/u);
+  assert.doesNotMatch(content, /fact-removed|fact-self/u);
+  const empty = new AppendOnlyEventLog();
+  new SessionInjector({ longTermMemory: memoryOf([self]) }).open(recorderOf(empty), empty, 'q', 'session-1');
+  assert.equal(empty.byType('system').length, 0);
+});
+
 test('session-injector-primer-dup/topic：已有 primer 标记则跳过；topic/untrusted 渲染进行', () => {
   process.env.ATTESTKERN_MEMORY_PRIMER = '1';
   const log = new AppendOnlyEventLog();

@@ -43,6 +43,15 @@ const builderWith = (): TraceSpanBuilder => {
   });
 };
 
+test('无效时间戳仍生成可解析的工具跨度时间', () => {
+  const builder = builderWith();
+  builder.consume(eventOf('tool_call', { callId: 'bad-time', name: 'read_file' }, 'invalid'));
+  builder.consume(eventOf('tool_result', { callId: 'bad-time', ok: true }, 'invalid'));
+  const span = builder.drain().find((entry) => entry.name === 'tool.read_file');
+  assert.ok(span);
+  assert.ok(BigInt(span.endTimeUnixNano) >= BigInt(span.startTimeUnixNano));
+});
+
 test('TraceSpanBuilder：tool_call/tool_result 配对成 tool span，并汇总 session', () => {
   const builder = builderWith();
   builder.consume(eventOf('tool_call', { callId: 'c1', name: 'read_file' }, T0));

@@ -19,6 +19,7 @@ import type { PluginDescriptor } from '../../../src/kernel/plugin/manifest.ts';
 import { BUNDLE_MANIFEST_ENTRY, BundleCodec } from '../../../src/kernel/plugin/bundleCodec.ts';
 import type { BundleManifest } from '../../../src/kernel/plugin/pluginBundler.ts';
 import { PluginBundler } from '../../../src/kernel/plugin/pluginBundler.ts';
+import { AtomicFileWriter } from '../../../src/kernel/util/concurrency/atomicFileWriter.ts';
 import { PrivateSkillSource } from '../../../src/kernel/plugin/privateSkillSource.ts';
 import type { PluginProfile } from '../../../src/kernel/plugin/pluginProfileStore.ts';
 import type { PluginRegistry } from '../../../src/kernel/plugin/pluginRegistry.ts';
@@ -225,6 +226,23 @@ test('PluginBundler：HMAC 打包 / 解包验签 / 错误密钥拒绝 / 补丁�
     keyFile,
   });
   assert.deepEqual(unpacked.installed, ['alpha']);
+  const sentinel = join(outPlugins, 'alpha', 'previous.txt');
+  writeFileSync(sentinel, 'previous');
+  const reinstall = () => PluginBundler.unpackBundle({
+    zipPath: packed.path, pluginsDir: outPlugins, workspaceDir: workspace, keyFile,
+  });
+  const rename = AtomicFileWriter.renamePathSync;
+  const swap = vi.spyOn(AtomicFileWriter, 'renamePathSync')
+    .mockImplementationOnce((from, to) => rename(from, to))
+    .mockImplementationOnce(() => { throw new Error('swap failed'); });
+  try {
+    await assert.rejects(reinstall(), /swap failed/u);
+    assert.equal(readFileSync(sentinel, 'utf8'), 'previous');
+  } finally {
+    swap.mockRestore();
+  }
+  assert.deepEqual((await reinstall()).installed, ['alpha']);
+  assert.equal(existsSync(sentinel), false);
   assert.equal(readFileSync(join(outPlugins, 'alpha', 'index.js'), 'utf8'), 'export default {};\n');
   assert.match(unpacked.patchFile, /bundle-patches[/\\]my-profile\.json$/u);
   assert.deepEqual(
@@ -381,6 +399,20 @@ test('PluginBundler：Ed25519 签名 / 信任锚定 / 篡改拒绝 / 缺公钥�
     }),
     /缺少 publisherPublicKey/u,
   );
+});
+
+test('PluginBundler 在写入前拒绝插件清单和摘要的错误类型', async () => {
+  const workspaceDir = makeTempDir();
+  const pluginsDir = join(workspaceDir, 'out');
+  for (const plugins of [null, [{ files: 'bad' }], [{ files: [{ path: 1 }] }], [{ files: [{ path: 'a', sha256: 2 }] }]]) {
+    const manifest = { name: 'edge', version: '0.1.0', plugins, patches: [] };
+    const zipPath = writeBundle(workspaceDir, 'bad.ohb', Zip.zipStore([
+      { name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from(JSON.stringify(manifest)) },
+    ]));
+    await assert.rejects(PluginBundler.unpackBundle({ zipPath, pluginsDir, workspaceDir }),
+      plugins === null ? /bundle\.json 形状非法/u : /摘要形状非法/u);
+    assert.equal(existsSync(join(pluginsDir, 'a')), false);
+  }
 });
 
 test('PluginBundler：zip-slip 拒绝 / 缺清单 / 未知插件 / 无插件与名称归一化', async () => {

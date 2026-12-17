@@ -12,16 +12,21 @@ import { test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   boom: false,
+  versions: false,
   resolved: '',
 }));
 vi.mock('@modelcontextprotocol/server', () => ({ createMcpHandler: undefined }));
 
 vi.mock('@modelcontextprotocol/client', () => {
-  const client: Record<string, unknown> = { SUPPORTED_PROTOCOL_VERSIONS: 'not-an-array' };
+  const client = {
+    get SUPPORTED_PROTOCOL_VERSIONS(): unknown {
+      return state.versions ? ['a', 1, null, 'b'] : 'not-an-array';
+    },
+  };
   Object.defineProperty(client, 'LATEST_PROTOCOL_VERSION', {
     get: (): unknown => {
       if (state.boom) throw new Error('client-module-boom');
-      return 42;
+      return state.versions ? 'b' : 42;
     },
   });
   return client;
@@ -41,6 +46,15 @@ type ProbeInternals = {
 };
 
 const internals = McpSdkProbe as unknown as ProbeInternals;
+
+test('McpSdkProbe：保留当前版本，支持列表剔除非字符串条目', async () => {
+  state.versions = true;
+  try {
+    assert.deepEqual(await internals.protocolOf(), { current: 'b', supported: ['a', 'b'] });
+  } finally {
+    state.versions = false;
+  }
+});
 
 test('McpSdkProbe：版本声明不是字符串/数组时降级为空协议信息', async () => {
   state.boom = false;

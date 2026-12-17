@@ -17,6 +17,21 @@ import type { WorkflowStep } from '../../src/contracts/ports/autonomy/workflowSt
 
 const step: WorkflowStep = { id: 'step-a', prompt: '产出结论' };
 
+test('回放即使标记 done 也不能复用截断、中止或验证失败的步骤', () => {
+  const replay: Parameters<typeof WorkflowStepResults.reused>[0] = {
+    header: { t: 'run.start', runId: 'r', specHash: 'h', maxConcurrency: 1, at: '2026-01-01', spec: { steps: [step] } },
+    statuses: new Map([[step.id, 'done']]), outputs: new Map(), attempts: new Map(),
+    interrupted: new Set(), truncated: new Set(), aborted: new Set(), verification: new Map(), ended: true,
+  };
+  for (const key of ['truncated', 'aborted']) {
+    assert.equal(WorkflowStepResults.reused({ ...replay, [key]: new Set([step.id]) }, step.id), undefined);
+  }
+  assert.equal(WorkflowStepResults.reused({ ...replay, verification: new Map([[step.id, 'failed']]) }, step.id), undefined);
+  const reused = WorkflowStepResults.reused({ ...replay, verification: new Map([[step.id, 'not-run']]) }, step.id);
+  assert.equal(reused?.verificationState, 'not-run');
+  assert.equal(reused?.output, undefined);
+});
+
 /** 构造子代理结果（只填断言需要的字段）。 */
 const outcomeOf = (
   verificationState: AgentResult['verificationState'],

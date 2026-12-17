@@ -10,13 +10,17 @@
  * 每个用例都用临时工作区（`attestkern-cov-p-`），装配出的监听端口一律在 finally 关闭。
  */
 import assert from 'node:assert/strict';
-import { afterAll, test } from 'vitest';
+import { afterAll, test, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { AttestKernelAssembler } from '../../../../src/kernel/bootstrap/attestKernelAssembler.ts';
+import { Runtime } from '../../../../src/kernel/composition/runtime.ts';
+import { ConfigPathResolver } from '../../../../src/kernel/config/configPathResolver.ts';
+import { PluginManager } from '../../../../src/kernel/plugin/pluginManager.ts';
+import { WorkbenchServer } from '../../../../src/kernel/workbench/workbenchServer.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { JoseReceiptSigner } from '../../../../src/kernel/receipts/anchors/joseSigner/joseReceiptSigner.ts';
@@ -181,6 +185,60 @@ test('插件装载失败：先回收插件栈再原样抛出（不留半初始�
     /ENOTDIR|not a directory|EISDIR/iu,
     '插件装载失败必须整体失败',
   );
+});
+
+test('启动失败时回收异常不能掩盖首个错误，也不能阻止回收下一项资源', async () => {
+  const root = workspace();
+  const plugin = { enabled: true, dir: workspace() };
+  const failure = new Error('cleanup failed');
+  const released: string[] = [];
+  const create = Runtime.createRuntime;
+  const runtime = vi.spyOn(Runtime, 'createRuntime').mockImplementation(async (config) => {
+    const real = await create(config);
+    return {
+      ...real,
+      dispose: async () => {
+        await real.dispose?.();
+        released.push('runtime');
+        throw failure;
+      },
+    };
+  });
+  const plugins = vi.spyOn(PluginManager.prototype, 'disposeAll').mockImplementation(async () => {
+    released.push('plugins');
+    throw failure;
+  });
+  const close = vi.spyOn(WorkbenchServer.prototype, 'close').mockImplementation(async () => {
+    released.push('workbench');
+    throw failure;
+  });
+  const listen = vi.spyOn(WorkbenchServer.prototype, 'listen').mockRejectedValueOnce(new Error('listen failed'))
+    .mockResolvedValue({ host: '127.0.0.1', port: 1234, url: 'http://127.0.0.1:1234' });
+  try {
+    const file = join(root, 'not-a-directory');
+    writeFileSync(file, 'x');
+    await assert.rejects(assembleParts({
+      workspaceRoot: root, config: { plugin: { ...plugin, dir: file } },
+    }), /ENOTDIR|not a directory|EISDIR/iu);
+    assert.deepEqual(released.splice(0), ['plugins', 'runtime']);
+    await assert.rejects(assembleParts({
+      workspaceRoot: root, workbench: true, config: { plugin },
+    }), /listen failed/u);
+    assert.deepEqual(released.splice(0), ['workbench', 'plugins', 'runtime']);
+    await assert.rejects(assembleParts({
+      workspaceRoot: root, workbench: true, mcp: { allowedServers: ['srv'] },
+      config: {
+        tools: { name: 'host', list: () => [], execute: async () => ({ callId: 'x', ok: true }) } as never,
+        mcpServers: [{ name: 'srv', url: 'http://127.0.0.1:1/mcp' }],
+      },
+    }), /ToolRegistryPort|register\/unregister/u);
+    assert.deepEqual(released, ['workbench', 'runtime']);
+  } finally {
+    listen.mockRestore();
+    close.mockRestore();
+    plugins.mockRestore();
+    runtime.mockRestore();
+  }
 });
 
 test('工作台监听失败：先关自身端口、回收插件，再原样抛出', async () => {
@@ -351,6 +409,11 @@ test('工作台显式选项：token/corsOrigin/authorizeSession/discoverSessions
   } finally {
     await closeParts(parts);
   }
+});
+
+test('工作区路径为空时按当前目录解析，未填写的可选路径保持缺省', () => {
+  assert.equal(ConfigPathResolver.resolveOptional('cache', undefined, ' '), undefined);
+  assert.equal(ConfigPathResolver.resolveOptional('cache', 'cache', ' '), join(process.cwd(), 'cache'));
 });
 
 test('workspaceRoot 回落：input 缺省时取 config.workspaceRoot', async () => {

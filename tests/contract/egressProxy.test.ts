@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connect } from 'node:net';
 import { createServer } from 'node:http';
 import { EgressProxy, EgressProxyLauncher } from '../../src/sandbox.ts';
@@ -59,6 +59,73 @@ describe('EgressProxy', () => {
       socket.on('error', reject);
       setTimeout(() => reject(new Error('proxy timeout')), 3_000);
     });
+
+  it('转发与隧道处理器异常时均返回 502 并记录错误', async () => {
+    const decisions: string[] = [];
+    const port = await startWith([], undefined, { onEgress: (event) => decisions.push(event.decision) });
+    const handlers = proxy as unknown as Record<'forward' | 'tunnel', () => Promise<void>>;
+    for (const [method, request] of [
+      ['forward', 'GET http://local.test/'], ['tunnel', 'CONNECT local.test:443'],
+    ] as const) {
+      const failed = vi.spyOn(handlers, method).mockRejectedValueOnce(new Error('handler failed'));
+      try {
+        const reply = await connectSend(port, `${request} HTTP/1.1\r\nHost: local.test\r\nConnection: close\r\n\r\n`);
+        expect(reply.status).toBe(502);
+      } finally {
+        failed.mockRestore();
+      }
+    }
+    expect(decisions).toEqual(['error', 'error']);
+  });
+
+  it('空目标直接拒绝；解析完成后发现客户端断连或代理停止时，不再尝试连接', async () => {
+    await startWith(['local.test'], [80, 443], localFixture);
+    expect(proxy).toBeDefined();
+    const active = proxy!;
+    const handlers = active as unknown as {
+      forward(req: unknown, res: unknown): Promise<void>;
+      tunnel(req: unknown, client: unknown, head: Buffer): Promise<void>;
+    };
+    const headers = { 'proxy-authorization': `Basic ${Buffer.from(`attestkern:${active.token}`).toString('base64')}` };
+    const response = { writeHead: vi.fn().mockReturnThis(), end: vi.fn() };
+    await handlers.forward({ headers }, response);
+    expect(response.writeHead).toHaveBeenCalledWith(403);
+    const client = { end: vi.fn(), destroyed: false };
+    await handlers.tunnel({ headers }, client, Buffer.alloc(0));
+    expect(client.end).toHaveBeenCalledWith(expect.stringContaining('403 Forbidden'));
+    await handlers.forward({ headers, url: 'http://local.test/', destroyed: true }, response);
+    await handlers.tunnel({ headers, url: 'local.test' }, { ...client, destroyed: true }, Buffer.alloc(0));
+    const pendingForward = handlers.forward({ headers, url: 'http://local.test/' }, response);
+    const pendingTunnel = handlers.tunnel({ headers, url: 'local.test' }, client, Buffer.alloc(0));
+    await Promise.all([active.stop(), pendingForward, pendingTunnel]);
+    expect(response.end).toHaveBeenCalledTimes(1);
+    expect(client.end).toHaveBeenCalledTimes(1);
+  });
+
+  it('阻断模式与凭据注入目标拒绝 CONNECT，审计接收端异常也不得放行', async () => {
+    for (const options of [
+      { mode: 'blocked' as const, onEgress: () => { throw new Error('unavailable'); } },
+      { injectCredentials: { 'local.test': { authorization: 'test' } } },
+    ]) {
+      const port = await startWith(['local.test'], [443], { ...localFixture, ...options });
+      const reply = await connectSend(port, 'CONNECT local.test:443 HTTP/1.1\r\nHost: local.test:443\r\n\r\n');
+      expect(reply.status).toBe(403);
+    }
+  });
+
+  it('本地上游关闭时隧道与 HTTPS 转发均返回 502', async () => {
+    const ephemeral = createServer();
+    await new Promise<void>((resolve) => ephemeral.listen(0, '127.0.0.1', resolve));
+    const address = ephemeral.address();
+    if (!address || typeof address === 'string') throw new Error('address');
+    await new Promise<void>((resolve) => ephemeral.close(() => resolve()));
+    const port = await startWith(['local.test'], [address.port], localFixture);
+    const host = `local.test:${address.port}`;
+    for (const request of [`CONNECT ${host}`, `GET https://${host}/`]) {
+      const reply = await connectSend(port, `${request} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
+      expect(reply.status).toBe(502);
+    }
+  });
 
   it('allowlist 未命中的 CONNECT 必拒（403，fail-closed）', async () => {
     const port = await startWith(['allowed.invalid']);

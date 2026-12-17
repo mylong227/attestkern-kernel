@@ -113,6 +113,8 @@ test('AuditLog：未配置目标、目标消失与运行期同步状态均显式
       writeHead: () => void;
       syncState: () => void;
     };
+    internal.writeHead();
+    assert.equal(log.verify().ok, true);
     rmSync(path);
     rmSync(`${path}.head.json`);
     assert.throws(
@@ -492,6 +494,28 @@ test('AuditLog：窗口截断、读写失败与 sidecar 写入失败分支', () 
   }
 });
 
+test('审计轮转前再次校验活动段，损坏或缺行时保留原件', () => {
+  const root = mkdtempSync(join(tmpdir(), 'audit-rotate-corrupt-'));
+  try {
+    const path = join(root, 'activity.log');
+    const log = new AuditLog({ path, rotation: true });
+    log.record({ type: 'original' });
+    const valid = readFileSync(path, 'utf8');
+    const internal = log as unknown as { rotateLocked(guard: () => void): void };
+    for (const bytes of ['\n', '{\n', valid.trimEnd(), '{"type":"partial"}\n', valid.replace('original', 'modified')]) {
+      writeFileSync(path, bytes);
+      assert.throws(() => internal.rotateLocked(() => undefined),
+        (error: unknown) => error instanceof AttestError && error.code === ErrorCode.STORAGE_CORRUPT);
+      assert.equal(readFileSync(path, 'utf8'), bytes);
+    }
+    writeFileSync(path, valid);
+    assert.equal(log.verify().ok, true);
+    log.close();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('AuditLog：分段轮转后跨段全链可验证且不再停写', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-audit-rotation-'));
   try {
@@ -622,6 +646,10 @@ test('AuditLog：流式验证报告坏清单 / 缺段 / 坏行 / 边界不符 / 
     const segment = store.read().segments[0]!;
     const original = readFileSync(segment.file, 'utf8');
 
+    const changed = original.replace('event-', 'other-');
+    assert.notEqual(changed, original);
+    writeFileSync(segment.file, changed);
+    assert.equal(reader.verify().ok, false, '等长篡改也应被哈希链发现');
     writeFileSync(segment.file, `!${original.slice(1)}`, 'utf8');
     const malformed = reader.verify();
     assert.equal(malformed.ok, false);
@@ -655,6 +683,15 @@ test('AuditLog：流式验证报告坏清单 / 缺段 / 坏行 / 边界不符 / 
     assert.notEqual(reader.record({ type: 'active' }), undefined);
     const headPath = `${path}.head.json`;
     const head = readFileSync(headPath, 'utf8');
+    const active = readFileSync(path, 'utf8');
+    writeFileSync(path, '{\n');
+    assert.equal(reader.verify().ok, false);
+    rmSync(path);
+    assert.equal(reader.verify().ok, false);
+    assert.equal(reader.read().length, 8);
+    writeFileSync(headPath, JSON.stringify({ ...JSON.parse(head), size: 0 }));
+    assert.match(reader.verify().reason ?? '', /链序号与分段清单/);
+    writeFileSync(path, active);
     writeFileSync(headPath, '{', 'utf8');
     const invalidHead = reader.verify();
     assert.equal(invalidHead.ok, false);
@@ -666,6 +703,7 @@ test('AuditLog：流式验证报告坏清单 / 缺段 / 坏行 / 边界不符 / 
     const missing = store.read();
     rmSync(missing.segments[0]!.file);
     const missingReport = reader.verify();
+    assert.throws(() => reader.read(), /不可解析/);
     assert.equal(missingReport.ok, false);
     assert.match(String(missingReport.reason), /分段缺失/u);
 

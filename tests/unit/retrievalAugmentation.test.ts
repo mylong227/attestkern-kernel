@@ -31,6 +31,10 @@ test('P1-F 情境前缀：确定性含来源/角色/时间/非指令声明，可
   assert.match(prefix, /user/u);
   assert.match(prefix, /2026-12-16T10:00:00Z/u);
   assert.equal(ContextualPrefixBuilder.build(d), prefix, '同输入必须同前缀');
+  assert.equal(ContextualPrefixBuilder.strip(ContextualPrefixBuilder.withContext(d)), d.text);
+  assert.equal(ContextualPrefixBuilder.strip('原始：文本'), '原始：文本');
+  const partial = prefix.slice(0, -1);
+  assert.equal(ContextualPrefixBuilder.strip(partial), partial);
   assert.match(ContextualPrefixBuilder.withContext(d), /用户偏好 pnpm$/u);
   const short = ContextualPrefixBuilder.build(d, { maxChars: 10, includeSession: false, includeTime: false });
   assert.ok(short.length <= 10);
@@ -81,6 +85,13 @@ test('P1-F 投毒闸门：墓碑/过期/空/不可信/注入五级 fail-closed',
 });
 
 test('P1-F 逐层消融：四层指标齐全，闸门层丢弃恶意候选、注入字符为代理口径', () => {
+  for (const cases of [[], [{ id: 'empty', lists: [], answer: 'none' }]]) {
+    const empty = RetrievalAblation.evaluate(cases, 1);
+    for (const row of empty.rows) {
+      assert.equal(row.recallAtK, 0);
+      assert.equal(row.mrr, 0);
+    }
+  }
   const cases: readonly RetrievalAblationCase[] = [
     {
       id: 'c1',

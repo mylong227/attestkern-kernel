@@ -137,6 +137,18 @@ test('StepCtaEnforcer：回执摘要不符/过期/scope 不覆盖都拒绝；空
   }
 });
 
+test('强制审批通过后审计与工具证明绑定同一回执摘要', async () => {
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), SESSION);
+  const audit = AuditRecorder.fromSink(recorder);
+  const enforcer = new StepCtaEnforcer({ mode: 'enforce', audit, stepUp: { authorize: async () => receiptOf() } });
+  enforcer.prepare(taintedEvents());
+  assert.equal(await enforcer.check(callOf('shell'), 'digest'), undefined);
+  const hash = enforcer.attestationFor('c1')?.stepUpReceiptHash;
+  assert.ok(hash);
+  const event = recorder.allEvents().find((entry) => entry.type === 'audit');
+  assert.equal((event?.payload as { record: { stepUpReceiptHash: string } }).record.stepUpReceiptHash, hash);
+});
+
 test('StepCtaEnforcer：审计开启写 context_taint；签名身份写进信封', async () => {
   const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), SESSION);
   const audit = AuditRecorder.fromSink(recorder);

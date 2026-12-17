@@ -15,6 +15,7 @@ import {
 } from '../../src/kernel/context/retrievalContextSupply.ts';
 import { RetrievalContextConfigValidator } from '../../src/kernel/config/retrievalContextConfigValidator.ts';
 import { TaskQueryDeriver } from '../../src/kernel/context/taskQueryDeriver.ts';
+import { MemorySearchTool } from '../../src/kernel/adapters/tool/memory/memorySearchTool.ts';
 
 /** 事件构造器（payload 形状与投影侧一致）。 */
 const userEvent = (content: string, synthetic = false): SessionEvent =>
@@ -56,6 +57,33 @@ const makeSupply = (
       : {}),
     ...(overrides.audit !== undefined ? { audit: overrides.audit } : {}),
   });
+
+test('多路召回在融合前逐路剔除不可信、过期和已删除的文档', async () => {
+  const good = hit('shared', 1, 'reference');
+  const blocked = hit('blocked', 2, 'unsafe');
+  const reports: RetrievalSupplyReport[] = [];
+  const supply = new RetrievalContextSupply({
+    retrieval: fakeRetrieval([good, { ...blocked, doc: { ...blocked.doc, trust: 'untrusted' } }]),
+    additionalRetrievals: [fakeRetrieval([
+      good,
+      { ...blocked, doc: { ...blocked.doc, id: 'deleted', tombstonedAt: '2025-01-01T00:00:00Z' } },
+      { ...blocked, doc: { ...blocked.doc, id: 'expired', expiresAt: '2025-01-01T00:00:00Z' } },
+    ])],
+    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 50, rewriter: 'off', rerank: 'off' },
+    estimatorOf,
+    audit: (report) => { reports.push(report); },
+  });
+  const snippets = await supply.supply({ events: [userEvent('任务')] });
+  assert.deepEqual(snippets.map(({ sourceDocId }) => sourceDocId), ['shared']);
+  assert.equal(reports[0]?.droppedByGuard, 3);
+  const search = new MemorySearchTool(fakeRetrieval([good, {
+    ...blocked, doc: { ...blocked.doc, trust: 'untrusted', expiresAt: '2025-01-01', tombstonedAt: '2025-01-01' },
+  }]));
+  const result = await search.handle({ id: 'c', name: 'memory_search', arguments: { query: 'reference' } },
+    { sessionId: 's', workspaceRoot: process.cwd() });
+  assert.match(result.output ?? '', /reference/);
+  assert.doesNotMatch(result.output ?? '', /unsafe/);
+});
 
 test('m60-retrieval-context: 查询派生确定性——同输入同输出，synthetic 与非 user 排除', () => {
   const events = [
@@ -162,6 +190,15 @@ test('m60-retrieval-context: 阈值覆盖透传——装配层配置与内置基
   // 缺省基线（=1）：同文本仍被拦截（fail-closed）。
   const strict = makeSupply(fakeRetrieval(hits));
   assert.equal((await strict.supply({ events: [userEvent('任务')] })).length, 0);
+});
+
+test('非 Error 异常在检索阶段返回空，审计阶段保留已取得的片段', async () => {
+  const input = { events: [userEvent('任务')] };
+  const retrieval = fakeRetrieval([hit('d', 1, '正常片段')]);
+  const failed = makeSupply({ ...retrieval, search: () => { throw 'retrieval unavailable'; } });
+  assert.deepEqual(await failed.supply(input), []);
+  const audit = makeSupply(retrieval, { audit: () => { throw 'recorder unavailable'; } });
+  assert.equal((await audit.supply(input))[0]?.sourceDocId, 'd');
 });
 
 test('m60-retrieval-context: 审计回调 fail-soft——回调抛错不连累已产出的片段', async () => {

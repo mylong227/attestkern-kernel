@@ -54,12 +54,21 @@ test('R4/p09-1：rescope 后的沙箱是 runtime/gate/container 的同一实例'
         return rescoped;
       },
     };
+    const ports = factoryPortsOf(root, parent);
+    const extra = {
+      longTermMemoryScope: 'local',
+      ctaStepUp: { authorize: async () => undefined },
+      authZenPolicy: { decide: async () => { throw new Error('policy unavailable'); } },
+    };
     const runtime = new SubagentRuntimeFactory().build(
-      factoryPortsOf(root, parent),
+      { ...ports, ...extra },
       { name: 't', list: () => [], execute: async () => ({ ok: true }) } as unknown as ToolPort,
       new SilentEventPort(),
       2,
     );
+    assert.equal(runtime.config.longTermMemoryScope, extra.longTermMemoryScope);
+    assert.equal(runtime.config.ctaStepUp, extra.ctaStepUp);
+    assert.equal(runtime.config.authZenEvaluator, extra.authZenPolicy);
     assert.equal(runtime.config.sandbox, rescoped, 'config.sandbox 必须是重建实例');
     assert.equal(runtime.sandbox, rescoped, '执行面（runtime.sandbox）必须用同一实例');
     assert.equal(runtime.container.get(ServiceKeys.sandbox), rescoped, '容器注册必须用同一实例');

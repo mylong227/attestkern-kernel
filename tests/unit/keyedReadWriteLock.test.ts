@@ -7,11 +7,13 @@
  * 只有超时用例（⑥）真的等到定时器触发，不依赖机器快慢。
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import { KeyedReadWriteLock } from '../../src/kernel/util/concurrency/keyedReadWriteLock.ts';
 import { LockError } from '../../src/kernel/util/concurrency/lockError.ts';
 import type { LockRelease } from '../../src/kernel/util/concurrency/keyedReadWriteLock.ts';
+import type { LockEntry } from '../../src/kernel/util/concurrency/keyedReadWriteLock/lockEntry.ts';
+import type { Waiter } from '../../src/kernel/util/concurrency/keyedReadWriteLock/waiter.ts';
 
 /** 排空微任务：让已兑现的等待者跑完它的 then 回调。 */
 const settle = async (): Promise<void> => {
@@ -138,6 +140,52 @@ test('⑥ 超时：排队等待超时即拒绝 timeout，等待者摘出队列�
   assert.equal(lock.stats().waiters, 0, '超时的等待者必须摘出队列');
   releaseWrite();
   assert.equal(lock.stats().keys, 0);
+});
+
+test('写锁未释放时暂停调度，释放后跳过已结束的读写等待者', async () => {
+  const lock = new KeyedReadWriteLock();
+  const release = await lock.acquireWrite('drain');
+  const scheduler = lock as unknown as {
+    entries: Map<string, LockEntry>;
+    pump(key: string, entry: LockEntry): void;
+    remove(entry: LockEntry, waiter: Waiter): boolean;
+  };
+  const entry = scheduler.entries.get('drain');
+  assert.ok(entry);
+  const unexpected = (): never => assert.fail('不应二次结算等待者');
+  const read: Waiter = { mode: 'read', settled: true, resolve: unexpected, reject: unexpected };
+  entry.queue.push(read, { ...read, mode: 'write' });
+  scheduler.pump('drain', entry);
+  assert.equal(entry.queue.length, 2);
+  release();
+  assert.equal(scheduler.remove(entry, read), false);
+  assert.equal(entry.queue.length, 0);
+  assert.equal(lock.stats().keys, 0);
+});
+
+test('读锁授予后，已排队的超时和取消回调即使晚到也不能释放持有权', async () => {
+  const lock = new KeyedReadWriteLock();
+  const writer = await lock.acquireWrite('late');
+  const controller = new AbortController();
+  const timer = vi.spyOn(globalThis, 'setTimeout');
+  const subscribe = vi.spyOn(controller.signal, 'addEventListener');
+  try {
+    const waiting = lock.acquireRead('late', { signal: controller.signal, timeoutMs: 1_000 });
+    const timeout = timer.mock.calls[0]?.[0];
+    const abort = subscribe.mock.calls[0]?.[1];
+    writer();
+    const reader = await waiting;
+    assert.equal(typeof timeout, 'function');
+    assert.equal(typeof abort, 'function');
+    Reflect.apply(timeout as () => void, undefined, []);
+    Reflect.apply(abort as () => void, controller.signal, [new Event('abort')]);
+    assert.equal(lock.stats().readers, 1);
+    reader();
+    assert.equal(lock.stats().keys, 0);
+  } finally {
+    subscribe.mockRestore();
+    timer.mockRestore();
+  }
 });
 
 test('⑦ 取消：排队中被取消即拒绝 aborted，摘出队列且不占位', async () => {

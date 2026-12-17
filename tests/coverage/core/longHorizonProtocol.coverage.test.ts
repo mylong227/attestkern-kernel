@@ -280,6 +280,8 @@ test('appendProgress：字符串备注与结构化输入（含各可选字段的
     assert.equal(protocol.appendProgress('  第一条\n备注  '), true);
     const afterFirst = protocol.read().progressBytes;
     assert.ok(afterFirst > 0);
+    assert.equal(protocol.appendProgress({ note: '没有工具调用或验证' }), true);
+    assert.ok(protocol.read().progressBytes > afterFirst);
 
     nowMs += 1_000;
     assert.equal(
@@ -380,6 +382,8 @@ test('verify：未配置/沙箱拒绝/无执行器/成功/失败/超时/截断/�
     const failed = await success.verify();
     assert.equal(failed.ran, false);
     assert.match(failed.error ?? '', /spawn failed/u);
+    runner.error = 'runner disconnected';
+    assert.equal((await success.verify()).error, 'runner disconnected');
 
     const aborted = new AbortController();
     aborted.abort();

@@ -12,6 +12,8 @@ import { test } from 'vitest';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { StepToolCapflow } from '../../src/kernel/core/stepToolCapflow.ts';
+import { AgentResumeGate } from '../../src/kernel/core/agent/agentResumeGate.ts';
+import { ApprovalSuspendedError } from '../../src/kernel/core/approvalSuspendedError.ts';
 import { ToolCallAuditTrail } from '../../src/kernel/core/loop/toolCallAuditTrail.ts';
 import { ToolCallPairing } from '../../src/kernel/core/loop/toolCallPairing.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -68,6 +70,49 @@ const callOf = (name: string): { id: string; name: string; arguments: Record<str
   id: `c-${name}`,
   name,
   arguments: {},
+});
+
+test('能力审批超时可挂起，恢复许可仅消费一次，未附原因的否决仍生效', async () => {
+  const recorder = recorderWithTodosOf([]);
+  const call = callOf('read_file');
+  let requested = 0;
+  let discarded = 0;
+  const deps = {
+    recorder, gate: { approvalTimeoutMs: 5 }, approvalSuspend: true,
+    approvals: {
+      name: 'fixture',
+      decide: () => { requested++; return new Promise<string>(() => undefined); },
+      discard: () => { discarded++; },
+    },
+  } as unknown as StepRunnerDeps;
+  const enforcer = (decision: CapFlowDecision) => new StepToolCapflow(
+    deps, new ToolCallPairing(recorder), new ToolCallAuditTrail(deps), 64,
+    { assess: () => decision, observe: () => undefined },
+  );
+  const confirm = enforcer({ blocked: false, requireApproval: true });
+  await AgentResumeGate.run(SESSION, [{ requestId: call.id, action: 'approve', resumeToken: 'once' }], async () => {
+    const resumed = { ...call, id: `${call.id}:resume` };
+    assert.equal(await confirm.blocked(resumed, SESSION), false);
+    assert.equal(requested, 0);
+    await assert.rejects(confirm.blocked(resumed, SESSION), (error: unknown) => ApprovalSuspendedError.is(error));
+    assert.equal(discarded, 1);
+    assert.ok(recorder.allEvents().some((event) => event.type === 'tool_call'));
+  });
+  assert.equal(await enforcer({ blocked: true }).blocked(call, SESSION), true);
+});
+
+test('指令审查跳过空目标与损坏的待办，仅审核可执行文本', async () => {
+  const seen: string[] = [];
+  const { enforcer } = rigOf(recorderWithTodosOf([null, 1, { content: null }] as never), seen);
+  for (const name of [TOOL_NAMES.runPlan, TOOL_NAMES.subagent, TOOL_NAMES.runGoal]) {
+    assert.equal(await enforcer.blocked(callOf(name), SESSION), false);
+    assert.equal(await enforcer.blocked({ ...callOf(name), arguments: { task: ' ', goal: '' } }, SESSION), false);
+  }
+  const spec = { steps: [null, {}, { prompt: '' }, { prompt: 'inspect' }] };
+  assert.equal(await enforcer.blocked({ ...callOf(TOOL_NAMES.runWorkflow), arguments: { spec } }, SESSION), false);
+  assert.deepEqual(seen, ['inspect']);
+  const malformed = rigOf(recorderWithTodosOf(null as never), seen);
+  assert.equal(await malformed.enforcer.blocked(callOf(TOOL_NAMES.runPlan), SESSION), false);
 });
 
 test('CR4/p11-1：todo 里的注入载荷 ⇒ run_plan 被 CFI 拦（与 subagent 同源）', async () => {

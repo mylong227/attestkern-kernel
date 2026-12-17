@@ -12,11 +12,15 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import { AutoApproval, MemoryStorage, MockModel, PassthroughSandbox, SilentEventPort } from '../../src/index.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import { Runtime } from '../../src/kernel/composition/runtime.ts';
+import { ENV, KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
+import { EgressProxyLauncher } from '../../src/kernel/adapters/sandbox/egressProxyLauncher.ts';
+import { NativeBackend } from '../../src/kernel/native/nativeBackend.ts';
+import type { RbacPolicy } from '../../src/kernel/security/rbacPolicy.ts';
 import { RepoMapEngineProvider } from '../../src/kernel/context/repoMap/repoMapEngineProvider.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
@@ -32,6 +36,126 @@ const buildConfig = (workspaceRoot: string): ReturnType<typeof ConfigFactory.bui
     sandbox: new PassthroughSandbox(),
     riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
   });
+
+test('运行时区分外部代理与自管代理，环境端口只保留有效整数', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'runtime-proxy-'));
+  const launch = vi.spyOn(EgressProxyLauncher, 'launch');
+  const native = vi.spyOn(NativeBackend, 'tryCreate').mockImplementation((ledgerFor) => {
+    assert.ok(ledgerFor?.(root));
+    return undefined;
+  });
+  try {
+    const base = buildConfig(root);
+    const external = { mode: 'proxy' as const, proxyPort: 12345, proxyToken: 'a'.repeat(64), allowedHosts: [] };
+    const runtime = await Runtime.createRuntime({
+      ...base, native: true, ssrfPolicy: { ...base.ssrfPolicy, networkEgress: external },
+    });
+    await runtime.dispose?.();
+    assert.equal(launch.mock.calls.length, 0);
+    assert.equal(native.mock.calls.length, 1);
+    await KernelEnv.withSnapshot({
+      [ENV.egressProxy]: '1', [ENV.egressAllowPorts]: '80,bad,0,70000,443', [ENV.egressAllowHosts]: 'local.test',
+    }, async () => {
+      const implicit = await Runtime.createRuntime(base);
+      assert.deepEqual(launch.mock.calls[0]?.[0].allowedPorts, [80, 443]);
+      assert.deepEqual(launch.mock.calls[0]?.[0].allowedHosts, ['local.test']);
+      await implicit.dispose?.();
+      const blocked = { mode: 'blocked' as const, allowedHosts: ['local.test'], allowedPorts: [8080] };
+      const config = { ...buildConfig(root), ssrfPolicy: { ...base.ssrfPolicy, networkEgress: blocked } };
+      const explicit = await Runtime.createRuntime(config);
+      assert.deepEqual(launch.mock.calls[1]?.[0].allowedHosts, []);
+      assert.deepEqual(launch.mock.calls[1]?.[0].allowedPorts, [8080]);
+      const proxy = (await launch.mock.results[1]?.value).proxy;
+      assert.equal(Reflect.get(blocked, 'proxyPort'), proxy.port);
+      assert.equal(Reflect.get(blocked, 'proxyToken'), proxy.token);
+      await Runtime.stopEgressProxy();
+      await explicit.dispose?.();
+      const owned = buildConfig(root);
+      const save = vi.spyOn(owned.storage, 'save').mockRejectedValueOnce(new Error('ledger unavailable'));
+      const managed = await Runtime.createRuntime({
+        ...owned, ssrfPolicy: { ...owned.ssrfPolicy, networkEgress: { allowedHosts: ['own.test'] } },
+      });
+      try {
+        const policy = launch.mock.calls[2]?.[0];
+        assert.deepEqual(policy?.allowedHosts, ['own.test']);
+        policy?.onEgress?.({ host: 'other.test', decision: 'deny', sentBytes: 0, receivedBytes: 0 });
+        await assert.rejects(Runtime.stopEgressProxy(), /ledger unavailable/u);
+        assert.equal(save.mock.calls.length, 1);
+      } finally {
+        save.mockRestore();
+        await managed.dispose?.();
+      }
+    });
+  } finally {
+    launch.mockRestore();
+    native.mockRestore();
+    await Runtime.stopEgressProxy();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('角色策略区分已登记的宿主工具与未知工具', () => {
+  const root = mkdtempSync(join(tmpdir(), 'runtime-tools-'));
+  try {
+    const config = buildConfig(root);
+    const factory = Runtime as unknown as { rolePolicyOf(input: typeof config): RbacPolicy };
+    const policy = factory.rolePolicyOf({
+      ...config, rbac: { enabled: true, role: 'admin' },
+      tools: {
+        name: 'fixture', list: () => [{ name: 'host_tool', description: 'host', parameters: { type: 'object', properties: {} } }],
+        execute: async (call) => ({ callId: call.id, ok: true }),
+      },
+    });
+    const call = { name: 'host_tool', id: '1', arguments: {} };
+    assert.equal(policy.decide('admin', call).allow, true);
+    assert.equal(policy.decide('admin', { ...call, name: 'unknown_tool' }).allow, false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('守卫释放时保留宿主后来设置的 fetch', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'runtime-guard-'));
+  const original = globalThis.fetch;
+  const hostFetch = original.bind(globalThis);
+  try {
+    const base = buildConfig(root);
+    const runtime = await Runtime.createRuntime({
+      ...base, ssrfPolicy: { ...base.ssrfPolicy, networkEgress: { mode: 'guard', allowedHosts: [] } },
+      authZenEvaluator: { decide: async () => { throw new Error('offline'); } },
+    });
+    assert.notEqual(globalThis.fetch, original);
+    globalThis.fetch = hostFetch;
+    Runtime.stopFetchGuard();
+    assert.equal(globalThis.fetch, hostFetch);
+    await runtime.dispose?.();
+  } finally {
+    Runtime.stopFetchGuard();
+    globalThis.fetch = original;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('共享工作区在最后一个使用者释放时才清理，重复释放不影响引用数', () => {
+  const engine = RepoMapEngineProvider.engine();
+  const cleared: string[] = [];
+  const original = engine.clear;
+  const root = 'shared-repo';
+  try {
+    engine.clear = (key) => { assert.ok(key); cleared.push(key); };
+    const first = RepoMapEngineProvider.retain(engine, root);
+    const second = RepoMapEngineProvider.retain(engine, root);
+    first();
+    first();
+    assert.deepEqual(cleared, []);
+    second();
+    assert.deepEqual(cleared, [root]);
+    RepoMapEngineProvider.reset();
+    assert.notEqual(RepoMapEngineProvider.engine(), engine);
+  } finally {
+    engine.clear = original;
+  }
+});
 
 test('R4/p08-3：dispose 释放 repo-map 引用（缓存真正 clear，且幂等）', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-dispose-'));

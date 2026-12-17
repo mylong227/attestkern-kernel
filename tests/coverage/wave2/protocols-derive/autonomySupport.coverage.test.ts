@@ -395,8 +395,12 @@ describe('CancellableModel', () => {
     ownAborted.abort('shutdown');
     assert.equal(CancellableModel.linkSignals(active.signal, ownAborted.signal).signal, ownAborted.signal);
     const both = CancellableModel.linkSignals(active.signal, new AbortController().signal);
+    const retained = CancellableModel.linkSignals(active.signal, new AbortController().signal);
     both.dispose();
     active.abort('loop-guard');
+    assert.equal(retained.signal.aborted, true);
+    assert.equal(retained.signal.reason, 'loop-guard');
+    retained.dispose();
     assert.equal(both.signal.aborted, false, 'dispose 后不再联动');
   });
 

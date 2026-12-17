@@ -106,6 +106,14 @@ test('S5 分桶记账：同一样本记进全局与所属桶，逐桶明细按�
   assert.match(report.honestNote, /不得声称有效 RLVR/, '降级措辞只有一处实现（沿用既有口径）');
 });
 
+test('旧快照没有分桶时按增量覆盖率排序，同分桶按名称排序', async () => {
+  const meter = new BucketedCoverageMeter();
+  const reward = meter.wrap({ verify: (c) => Promise.resolve(verdictBySource(c)) });
+  for (const source of ['zeta:a', 'alpha:b', 'twist:c', 'middle:d']) await reward(candidateOf(source));
+  const report = meter.reportDelta({ samples: 0, verified: 0 });
+  assert.deepEqual(report.bucketCoverage.map((entry) => entry.bucket), ['twist', 'alpha', 'middle', 'zeta']);
+});
+
 test('S5 不劣化：健康且均匀的样本集上最差桶 = 全局口径（分桶不改变健康场景的判定）', async () => {
   const meter = new BucketedCoverageMeter();
   const reward = meter.wrap({ verify: (c) => Promise.resolve(verdictBySource(c)) });

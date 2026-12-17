@@ -8,14 +8,37 @@
  */
 import assert from 'node:assert/strict';
 import net from 'node:net';
+import { EventEmitter } from 'node:events';
 import { describe, test } from 'vitest';
 
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { AgUiAgentRunner } from '../../../../src/protocols/agui/aguiProtocol/agUiAgentRunner.ts';
 import type { AgUiEvent } from '../../../../src/protocols/agui/aguiProtocol/agUiEvent.ts';
 import { AgUiHttpServer } from '../../../../src/protocols/agui/aguiHttpServer.ts';
+import { AgUiEventStream } from '../../../../src/protocols/agui/aguiEventStream.ts';
 
 const FIXED_TS = '2026-12-06T00:00:00.000Z';
+
+test('上游流抛出字符串时，区分取消与运行失败并保留消息', async () => {
+  for (const cancel of [false, true]) {
+    const controller = new AbortController();
+    const source = {
+      async *[Symbol.asyncIterator](): AsyncIterableIterator<SessionEvent> {
+        yield { ...assistantEvent(), type: 'tool_call', payload: { callId: 'c', name: 'lookup', args: {} } };
+        if (cancel) controller.abort();
+        throw 'stream stopped';
+      },
+    };
+    const stream = new AgUiEventStream({ threadId: 't', runId: 'r' });
+    const events: AgUiEvent[] = [];
+    for await (const event of stream.run(source, controller.signal)) events.push(event);
+    const last = events.at(-1);
+    assert.ok(events.some((event) => event.type === 'ACTIVITY_SNAPSHOT'));
+    assert.equal(last?.type, 'RUN_ERROR');
+    assert.equal(last?.code, cancel ? 'CANCELLED' : 'RUN_ERROR');
+    assert.equal(last?.message, 'stream stopped');
+  }
+});
 
 /** 固定运行器：产出给定会话事件。 */
 const runnerOf = (events: readonly SessionEvent[]): AgUiAgentRunner => () => ({
@@ -65,6 +88,21 @@ const rawTwoChunkPost = (port: number, headers: string, first: string, second: s
   });
 
 describe('AgUiHttpServer：监听守卫与输入归一化', () => {
+  test('请求中断或报错后不接收半截输入，迟到数据不改变结果', async () => {
+    const server = new AgUiHttpServer({ run: runnerOf([]) });
+    const reader = server as unknown as { readBody(request: EventEmitter, response: object): Promise<string | undefined> };
+    for (const reason of ['aborted', 'error']) {
+      const request = new EventEmitter();
+      const reading = reader.readBody(request, {});
+      request.emit('data', Buffer.from('{"threadId":'));
+      request.emit(reason, new Error('client gone'));
+      request.emit('data', Buffer.from('"late"}'));
+      request.emit('end');
+      request.emit('close');
+      assert.equal(await reading, undefined);
+    }
+  });
+
   test('非回环且无 authorize：拒绝启动', async () => {
     const server = new AgUiHttpServer({ run: runnerOf([]), host: '0.0.0.0' });
     await assert.rejects(() => server.listen(0), /非回环 AG-UI 服务需要配置 authorize/u);
