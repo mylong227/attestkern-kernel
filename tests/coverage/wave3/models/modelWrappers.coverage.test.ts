@@ -114,6 +114,18 @@ test('降级以普通 HTTP 错误结束时保留实际次数、状态和原始�
   }
 });
 
+test('按成本选择时，失败请求已发生的用量也会影响下一次路由', async () => {
+  const failure = new ModelCallError('partial', {
+    retryable: false, usage: { promptTokens: 10, completionTokens: 1, totalTokens: 11 },
+  });
+  const price = { inputPer1M: 1, outputPer1M: 1 };
+  const router = new ModelRouter({ strategy: 'least-cost', entries: [
+    entryOf('charged', failure, { pricing: price }), entryOf('other', outputOf('ok'), { pricing: price }),
+  ] });
+  await assert.rejects(router.generate(request()), (err) => err === failure);
+  assert.equal((await router.generate(request())).text, 'ok');
+});
+
 test('路由收到取消但没有用量时保留取消语义和实际次数', async () => {
   for (const retry of [false, true]) for (const streaming of [false, true]) {
     const controller = new AbortController();

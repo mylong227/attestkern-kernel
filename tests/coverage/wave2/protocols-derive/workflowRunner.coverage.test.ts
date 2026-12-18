@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, test } from 'vitest';
+import { describe, test, vi } from 'vitest';
 
 import type { AgentResult } from '../../../../src/contracts/ports/runtime/agent/agentResult.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
@@ -88,6 +88,37 @@ describe('WorkflowRunner 调度', () => {
       assert.equal((await host.resume(first.runId)).ok, true);
       assert.equal(restored, 'sess-a');
       assert.deepEqual(bindings.executed, ['a', 'b']);
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
+  test('恢复错误会话时不接收结果，不重做原写入，修正后仍可恢复', async () => {
+    const workspace = await workspaceOf('wf-recovery-owner-');
+    try {
+      const bindings = new Bindings(workspace);
+      bindings.behavior = async (step) => successOf(step, { interrupted: true, persisted: true });
+      const updates: string[] = [];
+      const sessions: string[] = [];
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true,
+        onNodeUpdate: (update) => { updates.push(update.status); },
+        bindStep: (step) => ({ ...bindings.bind(step), recover: async (id) => {
+          sessions.push(id);
+          return successOf(step, { sessionId: sessions.length === 1 ? 'wrong' : id });
+        } }),
+      });
+      const first = await runner.run({ name: 'ownership', steps: [
+        { id: 'a', prompt: 'write', writes: ['out'] },
+        { id: 'b', prompt: 'read', tools: [], dependsOn: ['a'], when: { step: 'a', status: 'done', outputMatches: 'never' } },
+      ] });
+      assert.equal(first.ok, false);
+      const mismatch = await runner.resume(first.runId);
+      assert.match(mismatch.steps[0]?.error ?? '', /恢复会话不匹配/u);
+      assert.equal(mismatch.ok, false);
+      const restored = await runner.resume(first.runId);
+      assert.equal(restored.ok, true);
+      assert.deepEqual(sessions, ['sess-a', 'sess-a']);
+      assert.deepEqual(bindings.executed, ['a']);
+      assert.ok(updates.includes('failed'));
+      assert.ok(updates.includes('skipped'));
     } finally { await rm(workspace, { recursive: true, force: true }); }
   });
 
@@ -529,6 +560,28 @@ describe('WorkflowRunner 持久化与续跑', () => {
       assert.equal((await retry.resume(runId)).ok, false);
       assert.deepEqual(bindings.executed, ['w']);
       assert.equal(await readFile(path, 'utf8'), 'confirmed');
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
+  test('预读后规格被替换时，在锁内拒绝按旧规格恢复，释放锁后可继续', async () => {
+    const workspace = await workspaceOf('wf-locked-spec-');
+    try {
+      const log = new WorkflowRunLog(workspace);
+      const runId = WorkflowRunLog.newRunId();
+      const spec = { name: 'before', steps: [{ id: 'a', prompt: 'before', tools: [] }] };
+      const changed = { ...spec, name: 'after' };
+      log.create(spec, runId, 1);
+      const before = log.read(runId);
+      const bindings = new Bindings(workspace);
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: bindings.bind });
+      const read = vi.spyOn(WorkflowRunLog.prototype, 'read').mockReturnValueOnce(before)
+        .mockReturnValueOnce({ ...before, header: { ...before.header, spec: changed, specHash: WorkflowRunLog.hashSpec(changed) } });
+      try {
+        await assert.rejects(runner.resume(runId, spec), /规格/u);
+        assert.deepEqual(bindings.executed, []);
+      } finally { read.mockRestore(); }
+      assert.equal((await runner.resume(runId, spec)).ok, true);
+      assert.deepEqual(bindings.executed, ['a']);
     } finally { await rm(workspace, { recursive: true, force: true }); }
   });
 

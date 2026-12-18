@@ -366,6 +366,14 @@ test('AuditLog：窗口截断、读写失败与 sidecar 写入失败分支', () 
     assert.equal(typeof report.firstSeq, 'number');
     rmSync(`${windowPath}.head.json`);
     assert.equal(windowed.verify().ok, null);
+    const recovered = new AuditLog({ path: windowPath, maxReadBytes: 500 });
+    const tail = readFileSync(windowPath, 'utf8').replace('"two"', '"TWO"');
+    writeFileSync(windowPath, tail);
+    const altered = recovered.verify();
+    assert.equal(altered.ok, false);
+    assert.equal(altered.truncated, true);
+    assert.equal(recovered.record({ type: 'cannot-append' }), undefined);
+    assert.equal(readFileSync(windowPath, 'utf8'), tail);
 
     const prefixPath = join(root, 'prefix.log');
     const prefixWriter = new AuditLog({ path: prefixPath });

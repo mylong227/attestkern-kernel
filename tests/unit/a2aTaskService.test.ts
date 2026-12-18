@@ -230,6 +230,7 @@ test('A2A 监听入口拒绝非法配置和报文，并限制租户列表与请�
   for (const invalid of [{ maxTasks: 0 }, { maxBodyBytes: 0 }, { tenantTokens: {} }, { tenantTokens: { ' ': 'bad' } }]) {
     assert.throws(() => new A2aHttpServer({ agent, ...invalid }));
   }
+  assert.throws(() => new A2aHttpServer({ agent, token: 'single', tenantTokens: { a: 'one' } }), /互斥/u);
   await assert.rejects(new A2aHttpServer({ agent, port: 65536 }).listen(), /端口非法/);
   const server = new A2aHttpServer({ agent, port: 0, allowedTenants: ['a'], tenantTokens: { a: 'one', b: 'two' }, maxBodyBytes: 128 });
   assert.throws(() => server.url, /尚未监听/);
@@ -242,6 +243,11 @@ test('A2A 监听入口拒绝非法配置和报文，并限制租户列表与请�
       return await res.json() as { error?: { code: number }; result?: unknown };
     };
     const rpc = { jsonrpc: '2.0', id: 1, method: 'ListTasks' };
+    const noToken = await fetch(url, { method: 'POST', headers: { 'A2A-Version': '1.0' }, body: JSON.stringify(rpc) });
+    assert.deepEqual((await noToken.json() as { error: { code: number } }).error.code, -32001);
+    assert.equal((await submit(JSON.stringify({ ...rpc, method: 'unknown' }))).error?.code, -32601);
+    assert.equal((await submit(JSON.stringify({ ...rpc, params: { tenant: 'b' } }))).error?.code, -32001);
+    for (const tenant of [' a ', ' ']) assert.ok((await submit(JSON.stringify({ ...rpc, params: { tenant } }))).result);
     assert.equal((await submit('{')).error?.code, -32700);
     assert.equal((await submit(' '.repeat(129))).error?.code, -32600);
     assert.equal((await submit('{}')).error?.code, -32600);
