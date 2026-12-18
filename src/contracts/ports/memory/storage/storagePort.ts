@@ -9,8 +9,8 @@ export interface StoragePort {
   readonly journalCodec?: TextCodec;
   /** Serialize a multi-step operation with ordinary session writes. */
   withSessionLock?<T>(sessionId: string, operation: () => Promise<T>): Promise<T>;
-  /** 跨实例独占显式新建，须在读取历史之前取得并在回合收尾后释放。 */
-  reserveCreation?(sessionId: string): Promise<() => void>;
+  /** 新建、续跑与审批恢复共用同一执行租约。读历史前取得，失去租约时通知宿主取消。 */
+  reserveCreation?(sessionId: string, onLost?: () => void): Promise<() => void>;
   /** 仅在落盘会变换事件内容时提供，供自动签证核对本轮存储表示。 */
   persistedView?(sessionId: string, events: readonly SessionEvent[]): Promise<readonly SessionEvent[]>;
   readonly name: string;

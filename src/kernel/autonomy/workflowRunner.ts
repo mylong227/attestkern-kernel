@@ -222,7 +222,7 @@ export class WorkflowRunner {
     const priority =
       this.options.priority === 'spec' ? undefined : WorkflowPriority.rank(def.steps);
     const context: RunContext = {
-      bindings: new Map(), recovery: replay?.recovery,
+      bindings: new Map(), replay, steps: byId,
       partial: new Set(), waiting: new Set(),
       runId,
       log,
@@ -403,6 +403,7 @@ export class WorkflowRunner {
         continue;
       }
       statuses.set(record.id, record.status);
+      this.inheritState(record.id, context.steps?.get(record.id)?.dependsOn, context);
       results.push({
         id: record.id,
         // 2026-12-12 CR5：与 `WorkflowStepStatuses` 同一口径——设计内跳过（`skipped`）算成功。
@@ -430,16 +431,14 @@ export class WorkflowRunner {
     }
   }
 
-  /**
-   * 记账「本轮执行完成」的步骤：写终态、按需把产出注入黑板、写日志。
-   *
-   * @param out 该步执行结果。
-   * @param statuses 终态表（就地写入）。
-   * @param blackboard 产出黑板（就地写入）。
-   * @param results 结果数组（就地追加）。
-   * @param context 调度上下文。
-   * @returns 无返回值。
-   */
+  /** 跳过的条件节点同样依赖上游，不能把未确认的输入变成已确认。 */
+  private inheritState(id: string, deps: readonly string[] | undefined, context: RunContext): void {
+    for (const set of [context.partial, context.waiting]) {
+      if (deps?.some((dep) => set.has(dep))) set.add(id);
+    }
+  }
+
+  /** 写入终态、下游输入和恢复记录。 */
   private recordExecuted(
     out: WorkflowStepResult,
     statuses: Map<string, WorkflowStepStatus>,
@@ -528,12 +527,13 @@ export class WorkflowRunner {
     context: RunContext,
   ): Promise<WorkflowStepResult> {
     const startedAt = Date.now();
-    const recovery = context.recovery?.get(step.id);
+    const recovery = context.replay?.recovery?.get(step.id);
     const stepPrompt = this.promptFor(step, blackboard);
     const inputHash = createHash('sha256').update(stepPrompt).digest('hex');
     const deps = step.dependsOn ?? [];
-    if (deps.some((dep) => context.partial.has(dep))) context.partial.add(step.id);
-    if (deps.some((dep) => context.waiting.has(dep)) || (context.partial.has(step.id) && WorkflowLayerPolicy.requiresConfirmedInput(step))) {
+    this.inheritState(step.id, deps, context);
+    const writes = WorkflowLayerPolicy.requiresConfirmedInput(step);
+    if (context.waiting.has(step.id) || (context.partial.has(step.id) && writes)) {
       const failure = WorkflowStepResults.failed(step, '上游结果未确认，禁止继续执行该步骤', startedAt, this.options.onNodeUpdate);
       return recovery ? { ...failure, recovery } : failure;
     }
@@ -544,11 +544,10 @@ export class WorkflowRunner {
       (context.attemptBase.get(step.id) ?? 0) + 1,
     );
     const binding = this.bindingOf(step, context);
-    const attempts = recovery ? 1 : Math.max(1, Math.min(5, Math.floor(step.maxAttempts ?? 1)));
-    const snapshot =
-      !recovery && step.rollbackOnFailure === true && step.writes !== undefined && step.writes.length > 0
-        ? WorkflowWriteSnapshot.capture(binding?.workspaceRoot ?? this.ports.workspaceRoot, step.writes)
-        : undefined;
+    const checkWrite = !recovery && writes &&
+      (context.replay?.started?.has(step.id) || context.replay?.statuses.get(step.id) === 'done');
+    const attempts = recovery || checkWrite ? 1 : Math.max(1, Math.min(5, Math.floor(step.maxAttempts ?? 1)));
+    let snapshot: WorkflowWriteSnapshot | undefined;
     let lastError = `步骤未执行`;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       const controller = new AbortController();
@@ -570,8 +569,14 @@ export class WorkflowRunner {
           throw new AttestError(ErrorCode.CONFLICT, '挂起步骤输入已变化或无法核对，请宿主确认旧会话');
         }
         if (recovery && !binding?.recover) throw new AttestError(ErrorCode.NOT_READY, '等待宿主恢复会话，禁止自动重跑');
+        if (checkWrite && !binding?.reconcile) throw new AttestError(ErrorCode.CONFLICT, '上次写入结果未知，请宿主核对后再恢复');
+        const previous = checkWrite ? await binding!.reconcile!(stepPrompt, controller.signal) : 'retry';
+        if (checkWrite) controller.signal.throwIfAborted();
+        if (!recovery && previous === 'retry' && step.rollbackOnFailure && step.writes?.length) {
+          snapshot ??= WorkflowWriteSnapshot.capture(binding?.workspaceRoot ?? this.ports.workspaceRoot, step.writes);
+        }
         const outcome = recovery ? await binding!.recover!(recovery.sessionId, controller.signal)
-          : binding ? await binding.execute(stepPrompt, controller.signal)
+          : previous !== 'retry' ? previous : binding ? await binding.execute(stepPrompt, controller.signal)
           : await this.defaultStep(step, stepPrompt, bridge, controller.signal);
         if (recovery && outcome.sessionId !== recovery.sessionId) throw new AttestError(ErrorCode.CONFLICT, '恢复会话不匹配');
         if (timedOut) {
@@ -618,6 +623,7 @@ export class WorkflowRunner {
     if (binding === undefined) {
       const supplied = this.options.bindStep(step, context.runId);
       binding = { workspaceRoot: realpathSync(supplied.workspaceRoot),
+        ...(supplied.reconcile ? { reconcile: supplied.reconcile.bind(supplied) } : {}),
         ...(supplied.recover ? { recover: supplied.recover.bind(supplied) } : {}),
         execute: (prompt, signal) => supplied.execute(prompt, signal) };
       context.bindings.set(step.id, binding);

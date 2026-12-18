@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
+import { AttestError, ErrorCode } from '../../../../src/contracts/errors/attestError.ts';
 
 import type { RpcMessage, RpcRequest, RpcResponse } from '../../../../src/kernel/protocolsSupport.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
@@ -497,6 +498,12 @@ describe('AcpServer prompt 与取消', () => {
       });
       assert.equal(failed.error?.code, -32603);
       assert.match(String(failed.error?.message), /模型炸了/u);
+      assert.equal(failed.error?.data, undefined);
+      for (const reason of [ErrorCode.TURN_NOT_SAVED, ErrorCode.TURN_SUSPENDED]) {
+        harness.factory.runtime.runError = new AttestError(reason, '等待恢复');
+        const blocked = await harness.client.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: 'x' }] });
+        assert.deepEqual(blocked.error, { code: -32603, message: '等待恢复', data: { reason } });
+      }
     } finally {
       await harness.stop();
     }

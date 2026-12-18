@@ -1,6 +1,5 @@
 import type { Stats } from 'node:fs';
 import { mkdir, open, readdir, readFile, stat, truncate } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AsyncFileLock } from '../../util/concurrency/asyncFileLock.ts';
@@ -29,8 +28,8 @@ export class JsonlStorage implements StoragePort {
   public withSessionLock<T>(sessionId: string, operation: () => Promise<T>): Promise<T> {
     return this.withWriteLock(sessionId, async () => operation());
   }
-  public reserveCreation(sessionId: string): Promise<() => void> {
-    return AsyncFileLock.reserveCreation(this.fileOf(sessionId));
+  public reserveCreation(sessionId: string, onLost?: () => void): Promise<() => void> {
+    return AsyncFileLock.reserveCreation(this.fileOf(sessionId), onLost);
   }
   /** 存储适配器名称（标识此 JSONL 文件存储实现）。 */
   public readonly name = 'jsonl';
@@ -345,7 +344,7 @@ export class JsonlStorage implements StoragePort {
    * @returns 该会话对应的 .jsonl 文件绝对/相对路径。
    */
   private fileOf(sessionId: string): string {
-    return join(this.directory, `${SessionFileCodec.encode(sessionId)}.jsonl`);
+    return SessionArchiveLayout.mainFileOf(this.directory, sessionId);
   }
 
   /**

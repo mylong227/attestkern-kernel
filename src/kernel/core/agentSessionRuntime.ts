@@ -135,6 +135,21 @@ export class AgentSessionRuntime {
     this.reservations.get(sessionId)?.cancel.throwIfAborted();
   }
 
+  /** 先同步占位，让 close 和 cancel 看见等锁及读历史的回合。 */
+  public async withExecution<T>(id: string, run: () => Promise<T>): Promise<T> {
+    const release = this.reserve(id);
+    try {
+      return await LiveSessionRewindRegistry.sharedRegistry(this.storage).exclusive(id, async () => {
+        const unlock = this.storage.reserveCreation
+          ? await this.storage.reserveCreation(id, () => this.cancel({ custom: '会话租约失效' }, id)) : undefined;
+        try {
+          this.checkReservation(id);
+          return await run();
+        } finally { unlock?.(); }
+      });
+    } finally { release(); }
+  }
+
   /**
    * 读会话事件（纯读、零副作用）：在跑会话读内存事实源，否则读存档。
    * @param sessionId 会话 id。
@@ -142,9 +157,11 @@ export class AgentSessionRuntime {
    */
   public async eventsOf(sessionId: string): Promise<readonly SessionEvent[]> {
     const live = this.running.get(sessionId);
-    if (live !== undefined) {
-      return live.events();
-    }
+    return live ? live.events() : this.loadHistory(sessionId);
+  }
+
+  /** 续跑和分叉只取已提交历史，读取前优先完成中断的回滚。 */
+  public async loadHistory(sessionId: string): Promise<readonly SessionEvent[]> {
     // 2026-12-12 CR P2-1：读路径**确有**受控副作用——仅当存在未完成的回滚日志时完成恢复
     // （restore 工作区文件 + 写回存档，幂等）。目的正是「读出一致历史」，故在 `Agent.eventsOf`
     // 的契约里如实声明；恢复失败（如另一进程仍持锁）降级为告警并返回盘上事实，

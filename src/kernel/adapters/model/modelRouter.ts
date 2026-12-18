@@ -7,6 +7,7 @@ import type {
   StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { CancelledModelCallError } from './cancelledModelCallError.ts';
+import { RetryingModel } from './retryingModel.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
 import { BudgetExceededError } from '../../../contracts/ports/model/model.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
@@ -182,9 +183,13 @@ export class ModelRouter implements ModelPort {
       throw new CancelledModelCallError('降级期间取消模型调用', usage, attempts);
     }
     if (failure instanceof ModelCallError) throw ModelCallError.withUsage(failure, usage, attempts);
-    if (usage) throw new ModelCallError(String(failure), { retryable: false, attempts, usage });
-    if (failure instanceof Error) throw failure;
-    throw new AttestError(ErrorCode.MODEL_CALL_ERROR, 'ModelRouter 所有 entry 均失败（fail-closed）');
+    if (failure instanceof AttestError && !usage) throw failure;
+    const status = (failure as { status?: unknown } | null)?.status;
+    const message = failure instanceof Error ? failure.message : 'ModelRouter 所有 entry 均失败（fail-closed）';
+    throw new ModelCallError(message, {
+      ...(typeof status === 'number' ? { status } : {}), cause: failure, attempts, usage,
+      retryable: !delivered && RetryingModel.isRetryable(failure),
+    });
   }
 
   private static isNonRetryable(error: unknown): boolean {

@@ -27,6 +27,11 @@ export class EvalBudgetProfilePolicy {
   public static readonly MIN_RELEASE_K = 5;
 
   public static readonly HASH_SHAPE = Shape.matching(/^[a-f0-9]{64}$/u);
+  public static readonly MODEL_ID = Shape.matching(/\S/u);
+
+  public static modelCount(ids: readonly string[]): number {
+    return new Set(ids.map((id) => id.trim())).size;
+  }
 
   /** 按档位准入请求；非法输入一律归一为最保守的 smoke。 */
   public static evaluate(input: unknown): EvalBudgetVerdict {
@@ -37,13 +42,10 @@ export class EvalBudgetProfilePolicy {
     const requested = EvalBudgetProfilePolicy.normalizeProfile(request?.profile, reasons);
     const k = EvalBudgetProfilePolicy.normalizeK(request?.k, reasons);
     const ids = Array.isArray(request?.modelIds) ? [...request.modelIds] : undefined;
-    const validIds = Shape.arrayOf(Shape.matching(/\S/u))(ids);
-    const modelCount = validIds ? new Set(ids.map((id) => id.trim())).size : 0;
-    const costUsd = request?.costUsd;
-    const budgetUsd = request?.budgetUsd;
-    const containerDigest = request?.containerDigest;
-    const publicDigest = request?.publicDatasetDigest;
-    const heldOutDigest = request?.heldOutDatasetDigest;
+    const validIds = Shape.arrayOf(EvalBudgetProfilePolicy.MODEL_ID)(ids);
+    const modelCount = validIds ? EvalBudgetProfilePolicy.modelCount(ids) : 0;
+    const { costUsd, budgetUsd, containerDigest,
+      publicDatasetDigest: publicDigest, heldOutDatasetDigest: heldOutDigest } = request ?? {};
 
     if (request !== undefined && (!validIds || !EvalBudgetProfilePolicy.HASH_SHAPE(publicDigest) ||
         !Shape.isNumber(costUsd) || costUsd < 0 ||
@@ -66,21 +68,12 @@ export class EvalBudgetProfilePolicy {
     }
 
     const releaseEligible = requested === 'release' && reasons.length === 0;
-    return {
-      requested,
-      granted: releaseEligible ? 'release' : 'smoke',
-      releaseEligible,
-      modelCount,
-      k,
-      reasons,
-    };
+    const granted = releaseEligible ? 'release' : 'smoke';
+    return { requested, granted, releaseEligible, modelCount, k, reasons };
   }
 
   /** 请求档位归一：未知值归 smoke 并标注。 */
-  private static normalizeProfile(
-    value: unknown,
-    reasons: EvalBudgetProblemCode[],
-  ): EvalBudgetProfile {
+  private static normalizeProfile(value: unknown, reasons: EvalBudgetProblemCode[]): EvalBudgetProfile {
     if (value === 'smoke' || value === 'release') return value;
     if (value !== undefined) reasons.push('UNKNOWN_PROFILE');
     return 'smoke';

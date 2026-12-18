@@ -20,13 +20,14 @@ existsSync,
 mkdirSync,
 readFileSync,
 readdirSync,
+realpathSync,
 renameSync,
 rmSync,
 statSync,
 statfsSync,
 unlinkSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { ArchiveMoveResult } from "./sessionArchiveLayout/archiveMoveResult.ts";
 import { SessionFileCodec } from './sessionFileCodec.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
@@ -53,7 +54,14 @@ export class SessionArchiveLayout {
    * @returns 路径
    */
   public static mainFileOf(dir: string, sessionId: string): string {
-    return join(dir, `${SessionFileCodec.encode(sessionId)}.jsonl`);
+    const name = `${SessionFileCodec.encode(sessionId)}.jsonl`;
+    const file = join(dir, name);
+    const ambiguous = process.platform === 'win32' ? existsSync(file) && basename(realpathSync.native(file)) !== name
+      : process.platform === 'darwin' && existsSync(file) && !readdirSync(dir).includes(name);
+    if (ambiguous) {
+      throw new AttestError(ErrorCode.CONFLICT, '存档文件名与会话标识的大小写不一致');
+    }
+    return file;
   }
 
   /**
@@ -63,10 +71,7 @@ export class SessionArchiveLayout {
    * @returns 路径
    */
   public static archivedFileOf(dir: string, sessionId: string): string {
-    return join(
-      SessionArchiveLayout.archiveDirOf(dir),
-      `${SessionFileCodec.encode(sessionId)}.jsonl`,
-    );
+    return SessionArchiveLayout.mainFileOf(SessionArchiveLayout.archiveDirOf(dir), sessionId);
   }
 
   /**

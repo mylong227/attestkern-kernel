@@ -40,7 +40,6 @@ export class EvalReleaseGate {
     failureClass: Shape.optional(Shape.literal(...EvalReleaseGate.FAILURE_CLASSES)),
     recoveryLabel: Shape.optional(Shape.literal(...EvalReleaseGate.RECOVERY_LABELS)),
   });
-  private static readonly HASH_SHAPE = EvalBudgetProfilePolicy.HASH_SHAPE;
   private static readonly OPTIONS_SHAPE = Shape.objectOf({
     alpha: Shape.optional(Shape.isNumber),
     minimumN: Shape.optional(Shape.isNumber),
@@ -49,13 +48,13 @@ export class EvalReleaseGate {
     seed: Shape.optional(Shape.isInteger),
   });
   private static readonly PROVENANCE_SHAPE = Shape.objectOf({
-    baselineModel: Shape.matching(/\S/u),
-    candidateModel: Shape.matching(/\S/u),
+    baselineModel: EvalBudgetProfilePolicy.MODEL_ID,
+    candidateModel: EvalBudgetProfilePolicy.MODEL_ID,
     harness: Shape.matching(/\S/u),
-    containerDigest: EvalReleaseGate.HASH_SHAPE,
+    containerDigest: EvalBudgetProfilePolicy.HASH_SHAPE,
     seed: Shape.isInteger,
-    publicDatasetDigest: EvalReleaseGate.HASH_SHAPE,
-    heldOutDatasetDigest: EvalReleaseGate.HASH_SHAPE,
+    publicDatasetDigest: EvalBudgetProfilePolicy.HASH_SHAPE,
+    heldOutDatasetDigest: EvalBudgetProfilePolicy.HASH_SHAPE,
     budgetUsd: Shape.isNumber,
     candidateCostUsd: Shape.isNumber,
     maxP95WallMs: Shape.isNumber,
@@ -136,14 +135,13 @@ export class EvalReleaseGate {
     if (!Shape.isObject(report) || !EvalReleaseGate.REPORT_SHAPE(report)) {
       return EvalReleaseGate.invalid('INVALID_REPORT', EvalReleaseGate.DEFAULT_ALPHA);
     }
-    const value = report as EvalGateReport;
-    const options: EvalGateOptions | unknown = value.options === undefined
-      ? { seed: value.provenance.seed }
-      : Shape.isObject(value.options)
-        ? { ...value.options, ...(value.options['seed'] === undefined ? { seed: value.provenance.seed } : {}) }
-        : value.options;
-    const evaluated = EvalReleaseGate.evaluate(value.tasks, options as EvalGateOptions);
-    const provenance = value.provenance;
+    const { tasks, options = {}, provenance } = report as EvalGateReport;
+    const seeded = Shape.isObject(options) && options['seed'] === undefined ? { ...options, seed: provenance.seed } : options;
+    const evaluated = EvalReleaseGate.evaluate(tasks, seeded as EvalGateOptions);
+    const models = EvalBudgetProfilePolicy.modelCount([provenance.baselineModel, provenance.candidateModel]);
+    if (models < EvalBudgetProfilePolicy.MIN_RELEASE_MODELS) {
+      return EvalReleaseGate.invalid('SINGLE_MODEL', evaluated.significance.alpha);
+    }
     if (provenance.budgetUsd < 0 || provenance.candidateCostUsd < 0 ||
         provenance.maxP95WallMs < 0 || provenance.p95WallMs < 0 || provenance.seed < 0) {
       return EvalReleaseGate.invalid('INVALID_PROVENANCE', evaluated.significance.alpha);

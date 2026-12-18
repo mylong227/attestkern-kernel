@@ -114,7 +114,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
 
   /** 文件由另一实例提交时，索引与事实一同重载。 */
   private refresh(): void {
-    if (this.persistenceEnabled && (this.revision || existsSync(this.path)) && this.stamp() !== this.revision) {
+    if (!this.persistenceEnabled) return;
+    if (this.incomplete || ((this.revision || existsSync(this.path)) && this.stamp() !== this.revision)) {
       this.transact(() => undefined, true);
     }
   }

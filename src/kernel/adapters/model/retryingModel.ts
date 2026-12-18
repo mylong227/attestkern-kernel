@@ -237,6 +237,7 @@ export class RetryingModel implements ModelPort {
    * @returns 是否值得重试。
    */
   public static isRetryable(err: unknown): boolean {
+    if (err == null) return false;
     if (err instanceof ModelCallError) {
       return err.retryable && !err.attemptsExhausted;
     }

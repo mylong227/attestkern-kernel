@@ -15,10 +15,11 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
 
 /** 异步文件锁（同一 target 的跨进程互斥）。 */
 export class AsyncFileLock {
-  /** 独立的创建租约，模型运行期间不占用数据库或普通读写锁。 */
-  public static async reserveCreation(target: string): Promise<() => void> {
+  /** 会话执行期间不占用数据库或普通读写锁。沿用已有锁键，与旧版创建者互斥。 */
+  public static async reserveCreation(target: string, onLost?: () => void): Promise<() => void> {
     const lock = new AsyncFileLock(resolve(target) + '.create', { waitMs: 0 });
-    if (!await lock.acquire()) throw new AttestError(ErrorCode.SESSION_BUSY, '同名会话正在创建');
+    lock.onLost = onLost;
+    if (!await lock.acquire()) throw new AttestError(ErrorCode.SESSION_BUSY, '同名会话正在执行');
     return () => lock.release();
   }
 
@@ -46,6 +47,7 @@ export class AsyncFileLock {
   }
   /** 底层同步锁（原子获取/接管/fencing 都在它里面）。 */
   private readonly lock: FileLock;
+  private onLost: (() => void) | undefined;
   /** 心跳定时器（持锁期间存在）。 */
   private heartbeat: ReturnType<typeof setInterval> | undefined;
   /** 本实例是否持有锁。 */
@@ -116,7 +118,10 @@ export class AsyncFileLock {
     this.stopHeartbeat();
     const every = Math.max(50, Math.floor(this.lock.leaseMsOf() / 3));
     this.heartbeat = setInterval(() => {
-      if (!this.lock.renew()) this.stopHeartbeat();
+      if (!this.lock.renew()) {
+        this.stopHeartbeat();
+        this.onLost?.();
+      }
     }, every);
     // 不阻止进程退出（测试/CLI 收尾时定时器不应成为活跃句柄）。
     this.heartbeat.unref?.();

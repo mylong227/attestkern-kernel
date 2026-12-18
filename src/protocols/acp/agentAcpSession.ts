@@ -19,6 +19,7 @@ import type { AcpSessionRuntime } from "./agentAcpSession/acpSessionRuntime.ts";
 export class AgentAcpSession implements AcpSessionRuntime {
   /** 本会话是否已产生过回合（决定 runTask 还是 resume）。 */
   private started = false;
+  private blocked?: AttestError;
 
   /**
    * @param agent 已装配的 Agent 端口实现（组合根/CLI 装配真实 Agent，测试注入替身）。
@@ -35,12 +36,16 @@ export class AgentAcpSession implements AcpSessionRuntime {
    * @returns 本轮结果（含 aborted / truncated，供 stopReason 判定）。
    */
   public async run(prompt: string): Promise<AcpRunResult> {
+    if (this.blocked) throw this.blocked;
     const result = this.started
       ? await this.agent.resume(this.sessionId, prompt)
       : await this.agent.runTask(prompt, undefined, undefined, this.sessionId);
     this.started = true;
     const reason = WorkflowStepResults.recoveryReason(result);
-    if (reason) throw new AttestError(result.persisted === false ? ErrorCode.INTERNAL_ERROR : ErrorCode.TURN_SUSPENDED, reason);
+    if (reason) {
+      this.blocked = new AttestError(result.persisted === false ? ErrorCode.TURN_NOT_SAVED : ErrorCode.TURN_SUSPENDED, reason);
+      throw this.blocked;
+    }
     return {
       ...(result.verificationState === undefined ? {} : { verificationState: result.verificationState }),
       ...(result.finalText !== undefined ? { finalText: result.finalText } : {}),
@@ -56,6 +61,7 @@ export class AgentAcpSession implements AcpSessionRuntime {
    */
   public async load(): Promise<readonly SessionEvent[]> {
     const events = await this.agent.eventsOf(this.sessionId);
+    if (events.length && this.blocked?.code === ErrorCode.TURN_NOT_SAVED) delete this.blocked;
     // 加载过的会话下一次 prompt 必须走 resume：否则 runTask 会把历史整段覆盖掉。
     this.started = true;
     return events;

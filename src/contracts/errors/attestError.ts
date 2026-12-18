@@ -63,6 +63,8 @@ export const ErrorCode = {
   TIMEOUT: 'TIMEOUT',
   /** 回合挂起等待外部裁决（审批/提问/提权）——不是错误完成态，是 interrupt/resume 控制流信号。 */
   TURN_SUSPENDED: 'TURN_SUSPENDED',
+  /** 回合未写入历史，须显式选择已保存的版本或新建会话。 */
+  TURN_NOT_SAVED: 'TURN_NOT_SAVED',
   /** 恢复命令非法（requestId 不存在 / resumeToken 不符 / override 缺参数 / 会话已漂移）。 */
   RESUME_INVALID: 'RESUME_INVALID',
   /**

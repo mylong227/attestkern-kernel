@@ -111,6 +111,11 @@ test('EvalReleaseGate：报告门禁强制 held-out 分离、可复现元数据�
   };
   const report = { version: 2 as const, tasks, options: { k: 5 }, provenance };
   assert.equal(EvalReleaseGate.evaluateReport(report).verdict, 'pass');
+  for (const candidateModel of ['baseline', ' baseline ']) {
+    const duplicate = EvalReleaseGate.evaluateReport({ ...report, provenance: { ...provenance, candidateModel } });
+    assert.deepEqual(duplicate.reasons, ['SINGLE_MODEL']);
+    assert.equal(duplicate.verdict, 'inconclusive');
+  }
   assert.deepEqual(EvalReleaseGate.evaluateReport({ version: 2, tasks, provenance }),
     EvalReleaseGate.evaluate(tasks, { seed: provenance.seed }));
   assert.deepEqual(EvalReleaseGate.evaluateReport({ ...report, options: { seed: -1 } }).reasons, ['INVALID_SEED']);

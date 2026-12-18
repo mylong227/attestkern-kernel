@@ -6,7 +6,7 @@
  * 按个数淘汰。`shift()` 空值与 sizes 缺项按循环/建表不变量删除兜底。
  */
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -31,10 +31,10 @@ test('stateDir 缺省 ⇒ 回落到 workspaceRoot/.attestkern-checkpoints', asyn
     });
     const meta = await manager.snapshot('sess-400b', 'ck-fallback');
     assert.equal(meta.hasFileSnapshot, true);
-    assert.equal(
-      existsSync(join(workspace, '.attestkern-checkpoints', 'sess-400b', 'ck-fallback.files.json')),
-      true,
-    );
+    const root = join(workspace, '.attestkern-checkpoints');
+    const scopes = readdirSync(root);
+    assert.equal(scopes.length, 1);
+    assert.ok(existsSync(join(root, scopes[0]!, 'sess-400b', 'ck-fallback.files.json')));
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

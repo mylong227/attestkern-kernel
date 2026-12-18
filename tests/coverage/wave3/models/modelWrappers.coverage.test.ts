@@ -99,6 +99,20 @@ test('装配链分别按路由实际单价收费，重试层不重复计算前�
   } finally { spy.mockRestore(); }
 });
 
+test('降级以普通 HTTP 错误结束时保留实际次数、状态和原始异常', async () => {
+  for (const retry of [false, true]) for (const streaming of [false, true]) {
+    const cause = Object.freeze(Object.assign(new Error('bad request'), { status: 400 }));
+    const call = vi.fn<() => Promise<never>>()
+      .mockRejectedValueOnce(new ModelCallError('down', { retryable: true })).mockRejectedValue(cause);
+    const router = new ModelRouter({ strategy: 'health-fallback', entries: ['a', 'b'].map((model) =>
+      ({ model, adapter: { name: model, generate: call, stream: call } })) });
+    const target = retry ? new RetryingModel(router) : router;
+    await assert.rejects(streaming ? target.stream!(request(), { onText: () => {} }) : target.generate(request()),
+      { status: 400, cause, retryable: false, usage: undefined, attempts: 2 });
+    assert.equal(call.mock.calls.length, 2);
+  }
+});
+
 test('路由收到取消但没有用量时保留取消语义和实际次数', async () => {
   for (const retry of [false, true]) for (const streaming of [false, true]) {
     const controller = new AbortController();

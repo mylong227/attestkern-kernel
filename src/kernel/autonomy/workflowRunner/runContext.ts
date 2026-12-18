@@ -5,7 +5,8 @@ import type { WorkflowStepBinding } from '../../../contracts/ports/autonomy/work
 export interface RunContext {
   readonly partial: Set<string>;
   readonly waiting: Set<string>;
-  readonly recovery?: import('../workflowRunLog.ts').WorkflowRunReplay['recovery'];
+  readonly replay?: import('../workflowRunLog.ts').WorkflowRunReplay | undefined;
+  readonly steps?: ReadonlyMap<string, import('../../../contracts/ports/autonomy/workflowStep.ts').WorkflowStep>;
   readonly bindings: Map<string, WorkflowStepBinding>;
   /** 运行 id。 */
   readonly runId: string;

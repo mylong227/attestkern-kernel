@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto';
 import { rm, stat } from 'node:fs/promises';
+import { Jcs } from '../receipts/jcs.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 import { join, resolve, sep } from 'node:path';
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
@@ -30,10 +33,6 @@ const CK_PREFIX = 'checkpoint:';
  */
 const SAFE_CHECKPOINT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** 索引 key：检查点 meta 以合成"会话"形式借 StoragePort 存取。 */
-
-/** 检查点事件 key：每个检查点的事件快照存为独立合成"会话"，不污染主日志。 */
-
 /**
  * 会话检查点管理器：把当前事件日志快照，之后可回滚（Escape 式安全网）。
  *
@@ -44,6 +43,11 @@ const SAFE_CHECKPOINT_ID = /^[A-Za-z0-9_-]{1,64}$/;
  * （对话 + 代码双回滚），而非仅回滚事件流。
  */
 export class CheckpointManager implements CheckpointManagerPort {
+  private static readonly DIGEST = Shape.optional(Shape.matching(/^v1:[a-f0-9]{64}$/u));
+  private static readonly META = Shape.objectOf({
+    label: Shape.matching(SAFE_CHECKPOINT_ID), ts: Shape.isString, eventCount: Shape.isNonNegativeInt,
+    hasFileSnapshot: Shape.isBoolean, eventDigest: CheckpointManager.DIGEST, fileDigest: CheckpointManager.DIGEST,
+  });
   /** 每会话默认保留 20 个文件快照。 */
   public static readonly DEFAULT_MAX_FILE_SNAPSHOTS = 20;
 
@@ -54,8 +58,8 @@ export class CheckpointManager implements CheckpointManagerPort {
   private readonly snapshotter?: WorkspaceSnapshotPort | undefined;
   /** 工作区根：文件快照的捕获与还原范围。 */
   private readonly workspaceRoot?: string | undefined;
-  /** 文件快照落盘目录：缺省为 `<workspaceRoot>/.attestkern-checkpoints`。 */
-  private readonly stateDir?: string | undefined;
+  /** 文件与恢复日志共用存档命名空间；无持久位置的存储使用实例身份。 */
+  private readonly stateDir: string;
   /**
    * **保留 label**：崩溃恢复日志（`<sessionId>/rollback-recovery.files.json`）的固定文件名。
    *
@@ -81,7 +85,11 @@ export class CheckpointManager implements CheckpointManagerPort {
   ) {
     this.snapshotter = options.snapshotter;
     this.workspaceRoot = options.workspaceRoot;
-    this.stateDir = options.stateDir;
+    this.registry = LiveSessionRewindRegistry.sharedRegistry(storage);
+    const location = storage?.location;
+    const scope = location && location !== ':memory:'
+      ? createHash('sha256').update(resolve(location)).digest('hex') : this.registry.volatileScope;
+    this.stateDir = options.stateDir ?? join(options.workspaceRoot ?? process.cwd(), '.attestkern-checkpoints', scope);
     this.maxFileSnapshots = CheckpointManager.positiveOr(
       options.maxFileSnapshots,
       CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOTS,
@@ -90,7 +98,6 @@ export class CheckpointManager implements CheckpointManagerPort {
       options.maxFileSnapshotBytes,
       CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOT_BYTES,
     );
-    this.registry = LiveSessionRewindRegistry.sharedRegistry(storage);
     this.rewind = options.rewind ?? this.registry;
   }
 
@@ -104,9 +111,7 @@ export class CheckpointManager implements CheckpointManagerPort {
   private fileSnapshotPath(sessionId: string, label: string): string {
     CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
     CheckpointManager.assertSafeCheckpointId(label, 'label');
-    const base = resolve(
-      this.stateDir ?? join(this.workspaceRoot ?? process.cwd(), '.attestkern-checkpoints'),
-    );
+    const base = resolve(this.stateDir);
     const target = resolve(join(base, sessionId, `${label}.files.json`));
     // 双保险：即便白名单未来被放宽，也断言最终路径仍在 base 之内（防「词法在内、真实在外」）。
     if (target !== base && !target.startsWith(base + sep)) {
@@ -140,7 +145,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     CheckpointManager.assertSafeCheckpointId(label, 'label');
     // 保留名 fail-closed（R4/p12-2）：恢复日志就住在 `<label>.files.json` 命名空间里，
     // 允许用同名 label 打点 = 允许覆盖未完成回滚的现场（崩溃后恢复永久不可能）。
-    if (label === CheckpointManager.RECOVERY_JOURNAL_LABEL) {
+    if (label.toLowerCase() === CheckpointManager.RECOVERY_JOURNAL_LABEL) {
       throw new AttestError(
         ErrorCode.INVALID_ARGUMENT,
         `检查点 label "${CheckpointManager.RECOVERY_JOURNAL_LABEL}" 是崩溃恢复日志的保留名（[checkpoint.label.reserved]）：请换一个 label——该名被占用会覆盖未完成回滚的恢复影像`,
@@ -158,15 +163,18 @@ export class CheckpointManager implements CheckpointManagerPort {
     // 有在跑会话的内存事件源就用它（权威）；否则回落到磁盘快照（跨进程/未开回合的形态）。
     const live = this.registry.sourceOf(sessionId);
     const events = live === undefined ? await this.storage.load(sessionId) : [...live()];
-    const ts = new Date().toISOString();
-    const hasFileSnapshot = await this.snapshotFiles(sessionId, label);
+    const key = CheckpointManager.checkpointKey(sessionId, label);
+    const stored = await this.storage.persistedView?.(key, events) ?? events;
+    const fileDigest = await this.snapshotFiles(sessionId, label);
     const meta: CheckpointMeta = {
       label,
-      ts,
+      ts: new Date().toISOString(),
       eventCount: events.length,
-      hasFileSnapshot,
+      eventDigest: CheckpointManager.digest(key, stored),
+      hasFileSnapshot: fileDigest !== undefined,
+      ...(fileDigest === undefined ? {} : { fileDigest }),
     };
-    await this.storage.save(CheckpointManager.checkpointKey(sessionId, label), events);
+    await this.storage.save(key, stored);
     const index = await this.loadIndex(sessionId);
     const next = index.filter((m) => m.label !== label).concat(meta);
     const kept = await this.pruneFileSnapshots(sessionId, next);
@@ -224,14 +232,8 @@ export class CheckpointManager implements CheckpointManagerPort {
       total += size;
     }
     const dropped: CheckpointMeta[] = [];
-    while (kept.length > this.maxFileSnapshots) {
-      // 循环条件保证非空 ⇒ shift 必有返回值（`!` 是类型收口）。
-      const oldest = kept.shift()!;
-      dropped.push(oldest);
-      total -= sizes.get(oldest.label)!;
-    }
-    // 至少保留最新一个：即使单份就超预算，也不把当前检查点删掉（否则用户刚打的点立即消失）。
-    while (total > this.maxFileSnapshotBytes && kept.length > 1) {
+    // 同时满足数量与字节预算，至少保留最新的一份。
+    while (kept.length > this.maxFileSnapshots || (total > this.maxFileSnapshotBytes && kept.length > 1)) {
       const oldest = kept.shift()!;
       dropped.push(oldest);
       total -= sizes.get(oldest.label)!;
@@ -267,19 +269,17 @@ export class CheckpointManager implements CheckpointManagerPort {
   }
 
   /**
-   * 捕获并落盘工作区文件快照；无 snapshotter/workspaceRoot 时返回 false。
+   * 捕获并落盘工作区文件快照；无 snapshotter/workspaceRoot 时仅保存事件。
    * @param sessionId 检查点所属会话 ID（决定落盘子目录）。
    * @param label 检查点标签（决定落盘文件名）。
-   * @returns 文件快照是否成功捕获（失败降级为纯事件检查点）。
+   * @returns 已保存文件的摘要。捕获失败时仅保留事件。
    */
-  private async snapshotFiles(sessionId: string, label: string): Promise<boolean> {
-    if (this.snapshotter === undefined || this.workspaceRoot === undefined) {
-      return false;
-    }
+  private async snapshotFiles(sessionId: string, label: string): Promise<string | undefined> {
+    if (this.snapshotter === undefined || this.workspaceRoot === undefined) return undefined;
     try {
       const snapshot = await this.snapshotter.capture(this.workspaceRoot);
       await SnapshotFileIo.writeSnapshotFile(this.fileSnapshotPath(sessionId, label), snapshot);
-      return true;
+      return CheckpointManager.digest(CheckpointManager.checkpointKey(sessionId, label), snapshot);
     } catch (error) {
       // 文件快照失败时降级为纯事件检查点，但显式标记无文件快照（不谎称已捕获）。
       log.warn('checkpoint.file_snapshot.failed', {
@@ -287,8 +287,12 @@ export class CheckpointManager implements CheckpointManagerPort {
         label,
         error: ErrorMessage.of(error),
       });
-      return false;
+      return undefined;
     }
+  }
+
+  private static digest(key: string, payload: unknown): string {
+    return 'v1:' + createHash('sha256').update(Jcs.serialize({ key, payload })).digest('hex');
   }
 
   /**
@@ -321,19 +325,12 @@ export class CheckpointManager implements CheckpointManagerPort {
     if (index.length === 0) {
       throw new AttestError(ErrorCode.NOT_FOUND, `无可用检查点`);
     }
-    let target: CheckpointMeta;
-    if (label === undefined) {
-      target = [...index].sort(CheckpointManager.compareTimestampDesc)[0] as CheckpointMeta;
-    } else {
-      const found = index.find((m) => m.label === label);
-      if (found === undefined) {
-        throw new AttestError(ErrorCode.NOT_FOUND, `无可用检查点: ${String(label)}`);
-      }
-      target = found;
-    }
-    const events = await this.storage.load(
-      CheckpointManager.checkpointKey(sessionId, target.label),
-    );
+    const target = label === undefined
+      ? index.reduce((latest, item) => item.ts > latest.ts ? item : latest)
+      : index.find((m) => m.label === label);
+    if (!target) throw new AttestError(ErrorCode.NOT_FOUND, `无可用检查点: ${String(label)}`);
+    const key = CheckpointManager.checkpointKey(sessionId, target.label);
+    const events = await this.storage.load(key);
     // fail-closed（2026-10-03 修）：索引里有该检查点、但载荷丢失/损坏时，绝不能用残缺快照
     // 覆盖主会话日志——三个存储后端对缺失 key 都返回 []，jsonl 对坏行跳过并告警，历史上这条
     // 路径会把全部会话历史无声清空（类文档宣称 fail-closed，实际只挡了「索引里没有」）。
@@ -345,9 +342,19 @@ export class CheckpointManager implements CheckpointManagerPort {
           `实际载得 ${String(events.length)} 条，拒绝用残缺快照覆盖主会话）`,
       );
     }
+    if (events.some((event) => event.sessionId !== sessionId) ||
+        (target.eventDigest !== undefined && target.eventDigest !== CheckpointManager.digest(key, events))) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点事件与会话或标签不匹配');
+    }
+    if (target.hasFileSnapshot && this.snapshotter && !target.fileDigest) {
+      throw new AttestError(ErrorCode.CONFLICT, '旧文件快照归属未确认，请核对后重新打点');
+    }
     const files = target.hasFileSnapshot && this.snapshotter !== undefined
       ? await SnapshotFileIo.readSnapshotFile(this.fileSnapshotPath(sessionId, target.label))
       : undefined;
+    if (files && CheckpointManager.digest(key, files) !== target.fileDigest) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点文件与会话或标签不匹配');
+    }
     // 2026-12-12 CR5：回卷只能**向后截断**。目标检查点晚于当前历史时（先 checkpoint{a}（早）、
     // 再 checkpoint{b}（晚），回滚到 a 之后又去回滚 b），旧实现会先把工作区文件与存档「前进」到
     // b，再由 `rewind` 抛「事件日志回卷长度非法」⇒ 磁盘/工作区已是 b、内存停在 a 之后，
@@ -396,16 +403,10 @@ export class CheckpointManager implements CheckpointManagerPort {
    */
   private async loadIndex(sessionId: string): Promise<CheckpointMeta[]> {
     const raw = await this.storage.load(CheckpointManager.indexKey(sessionId));
-    if (raw.length === 0) {
-      return [];
-    }
-    // StoragePort 以 SessionEvent 通道承载：读出后按 payload 结构校验还原（fail-closed 丢弃异形项）。
-    return raw
+    return raw.filter((e) => e.sessionId === sessionId && e.type === 'system')
       .map((e) => e.payload)
-      .filter(
-        (p): p is CheckpointMeta =>
-          typeof p === 'object' && p !== null && 'label' in p && 'ts' in p,
-      );
+      .filter((p): p is CheckpointMeta => CheckpointManager.META(p) &&
+        (p.fileDigest === undefined || (p.hasFileSnapshot && p.eventDigest !== undefined)));
   }
 
   /**
@@ -436,17 +437,6 @@ export class CheckpointManager implements CheckpointManagerPort {
     if (a.ts < b.ts) return -1;
     if (a.ts > b.ts) return 1;
     return 0;
-  }
-
-  /**
-   * 检查点按时间降序比较（同刻视为相等，保持稳定）。
-   * @param a 左检查点。
-   * @param b 右检查点。
-   * @returns 负数/0/正数。
-   */
-  private static compareTimestampDesc(a: CheckpointMeta, b: CheckpointMeta): number {
-    // 取反升序比较：同刻返回 -0（与 0 等价），稳定排序下并列顺序与手写降序一致。
-    return -CheckpointManager.compareTimestampAsc(a, b);
   }
 
   /**

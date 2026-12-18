@@ -17,7 +17,9 @@ export interface WorkflowRunReplay {
   readonly aborted: ReadonlySet<string>;
   /** 终态为 done 的步骤的验证状态（failed/unverified 不得读作已完成）。 */
   readonly verification: ReadonlyMap<string, VerificationState>;
-  /** 起过但没有终态的步骤 = 崩溃点（续跑必须重跑它们）。 */
+  /** 真正启动过的步骤。单纯被阻塞或跳过不算已执行。 */
+  readonly started?: ReadonlySet<string>;
+  /** 已开始但没有终态，写入效果未知。 */
   readonly interrupted: ReadonlySet<string>;
   /** 各步骤已发生的尝试次数（id → 次数）。 */
   readonly attempts: ReadonlyMap<string, number>;

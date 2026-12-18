@@ -66,8 +66,8 @@ export class JsonRpc {
    * @param message 错误描述。
    * @returns 带 error 字段的响应对象。
    */
-  public errorResponse(id: number | string, code: number, message: string): RpcResponse {
-    return { jsonrpc: '2.0', id, error: { code, message } };
+  public errorResponse(id: number | string, code: number, message: string, data?: unknown): RpcResponse {
+    return { jsonrpc: '2.0', id, error: { code, message, ...(data === undefined ? {} : { data }) } };
   }
 
   /**

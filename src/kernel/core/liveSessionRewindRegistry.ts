@@ -1,5 +1,6 @@
 import type { LiveEventSourceEntry } from './checkpointManager/liveEventSourceEntry.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
+import { randomUUID } from 'node:crypto';
 import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSessionRewindPort.ts';
 import { log } from '../util/logger.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
@@ -21,6 +22,15 @@ export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
   }
 
   private readonly sources = new Map<string, LiveEventSourceEntry>();
+  public readonly volatileScope = randomUUID();
+  private readonly executing = new Set<string>();
+
+  public async exclusive<T>(sessionId: string, run: () => Promise<T>): Promise<T> {
+    if (this.executing.has(sessionId)) throw new AttestError(ErrorCode.SESSION_BUSY, '同名会话正在执行');
+    this.executing.add(sessionId);
+    try { return await run(); }
+    finally { this.executing.delete(sessionId); }
+  }
 
   public sourceOf(id: string): LiveEventSourceEntry['source'] | undefined {
     return this.sources.get(id)?.source;

@@ -10,7 +10,6 @@ import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCo
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlowPort.ts';
 import { ConfigSections, type ConfigView } from '../config/configSections.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
@@ -414,16 +413,13 @@ export class Agent implements AgentPort {
     sessionId: string,
     commands: readonly ResumeCommand[],
   ): Promise<AgentResult> {
-    const release = this.sessions.reserve(sessionId);
-    try {
+    return this.sessions.withExecution(sessionId, async () => {
       const history = await this.eventsOf(sessionId);
       const resumes = await AgentResumeGate.admit(async () => history, sessionId, commands);
       this.sessions.checkReservation(sessionId);
-      return await AgentResumeGate.run(sessionId, resumes, () =>
-        this.continueSession({ sourceId: sessionId, prompt: '', sessionId, resumes, history }, release));
-    } finally {
-      release();
-    }
+      return AgentResumeGate.run(sessionId, resumes, () =>
+        this.continueSession({ sourceId: sessionId, prompt: '', sessionId, resumes, history }));
+    });
   }
 
   /**
@@ -491,38 +487,20 @@ export class Agent implements AgentPort {
     readonly images?: readonly ImageContent[] | undefined; readonly files?: readonly FileAttachment[] | undefined;
     readonly resumes?: readonly ResumeCommand[] | undefined;
     readonly history?: readonly SessionEvent[]; readonly explicit?: boolean;
-  }, releaseSlot = this.sessions.reserve(input.sessionId)): Promise<AgentResult> {
+  }): Promise<AgentResult> {
     const { sourceId, prompt, sessionId, images, files, resumes } = input;
     const mode: 'run' | 'resume' | 'fork' =
       sourceId === undefined ? 'run' : sessionId === sourceId ? 'resume' : 'fork';
-    let releaseCreation: (() => void) | undefined;
-    return KernelEnv.withSnapshot(this.environment, () => log.withTrace(Logger.nextTraceId(sessionId), async () => {
+    const run = () => KernelEnv.withSnapshot(this.environment, () => log.withTrace(Logger.nextTraceId(sessionId), async () => {
       log.info('session.start', { sessionId, mode, sourceId });
       const eventLog = new AppendOnlyEventLog();
-      if (input.explicit) {
-        releaseCreation = await this.runtime.storage.reserveCreation?.(sessionId);
-        if ((await this.runtime.storage.load(sessionId)).length > 0) {
-          throw new AttestError(ErrorCode.CONFLICT, '会话已存在，请使用 resume 续跑');
-        }
-        this.sessions.checkReservation(sessionId);
+      if (input.explicit && (await this.runtime.storage.load(sessionId)).length > 0) {
+        throw new AttestError(ErrorCode.CONFLICT, '会话已存在，请使用 resume 续跑');
       }
       if (input.history) {
         eventLog.hydrate(input.history);
       } else if (sourceId !== undefined) {
-        // 2026-12-12 CR3：恢复失败不得把会话永久锁死。旧实现让异常直接终结 resume：
-        // 同一份回滚日志每次都在开场抛同一错误，除手工删除 `<ws>/.attestkern-checkpoints/<sid>/`
-        // 下的 rollback-recovery 日志外无法解（eventsOf 那条路径早已是降级告警口径）。
-        // 这里保留日志（下次重试仍会尝试），并给出可执行的处置提示。
-        try {
-          await this.autoCheckpoints.recover?.(sourceId);
-        } catch (error) {
-          log.warn('session.checkpoint.recover_failed', {
-            sessionId: sourceId,
-            error: ErrorMessage.of(error),
-            hint: '检查点回滚恢复失败：工作区可能停在半回滚状态；日志已保留，删除它即放弃本次恢复',
-          });
-        }
-        const history = await this.runtime.storage.load(sourceId);
+        const history = await this.sessions.loadHistory(sourceId);
         // 2026-12-12 CR R4/p12-4：fork 必须**改标事件归属**。回滚日志的完整性校验要求
         // `event.sessionId === 本会话`（checkpointRollbackJournal.read）；旧实现把源会话事件
         // 原样 hydrate 进新会话，于是 fork 里做一次 rollback 写下的日志必然含「其他会话事件」
@@ -534,6 +512,7 @@ export class Agent implements AgentPort {
             : history,
         );
       }
+      this.sessions.checkReservation(sessionId);
       const persistedEventCount = mode === 'resume' ? eventLog.size() : 0;
       const recorder = new SessionRecorder(
         eventLog,
@@ -602,10 +581,8 @@ export class Agent implements AgentPort {
         persisted: persistenceFailure === undefined,
         ...(persistenceFailure === undefined ? {} : { error: persistenceFailure }),
       });
-    })).finally(() => {
-      releaseSlot();
-      releaseCreation?.();
-    });
+    }));
+    return input.history ? run() : this.sessions.withExecution(sessionId, run);
   }
 
   /**

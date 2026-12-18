@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AttestKernel } from '../../src/index.ts';
@@ -12,6 +12,7 @@ import { SqliteStorage } from '../../src/kernel/adapters/storage/sqliteStorage.t
 import { EncryptedStorage } from '../../src/kernel/adapters/storage/encryptedStorage.ts';
 import { AesGcmTextCodec } from '../../src/kernel/adapters/memory/aesGcmTextCodec.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
+import { SessionArchiveLayout } from '../../src/kernel/util/sessionArchiveLayout.ts';
 import { ExecutionCertificates } from '../../src/kernel/receipts/executionCertificate/executionCertificates.ts';
 
 let workspaceRoot: string;
@@ -65,6 +66,61 @@ it.each(['jsonl', 'sqlite'])('加密 %s 检查点可列出和回滚，密文不�
   }
 });
 
+it.each(['jsonl', 'sqlite'])('普通 %s 交换等长检查点后，拒绝错误标签并保留当前历史', async (kind) => {
+  const store = kind === 'sqlite' ? new SqliteStorage(join(workspaceRoot, 'data.sqlite')) : new JsonlStorage(join(workspaceRoot, 'events'));
+  const manager = new CheckpointManager(store, { workspaceRoot });
+  try {
+    for (const label of ['one', 'two']) {
+      await store.save('id', [factory.user('id', label)]);
+      await manager.snapshot('id', label);
+    }
+    const before = await store.load('id');
+    await store.save('checkpoint:id:one', await store.load('checkpoint:id:two'));
+    await expect(manager.rollback('id', 'one')).rejects.toMatchObject({ code: 'STORAGE_CORRUPT' });
+    expect(await store.load('id')).toEqual(before);
+  } finally { if (store instanceof SqliteStorage) store.close(); }
+});
+
+it('旧版纯事件索引仍可读取，跨会话替换拒绝回滚', async () => {
+  const storage = new MemoryStorage();
+  const manager = new CheckpointManager(storage, { workspaceRoot });
+  const old = factory.user('id', 'one');
+  await storage.save('id', [old]);
+  const { label, ts, eventCount, hasFileSnapshot } = await manager.snapshot('id', 'legacy');
+  const index = await storage.load('checkpoint_index:id');
+  await storage.save('checkpoint_index:id', index.map((row) => ({ ...row, payload: { label, ts, eventCount, hasFileSnapshot } })));
+  await storage.save('id', [old, factory.user('id', 'two')]);
+  await manager.rollback('id', label);
+  expect(await storage.load('id')).toEqual([old]);
+  await storage.save('checkpoint:id:legacy', [factory.user('other', 'one')]);
+  await expect(manager.rollback('id', label)).rejects.toMatchObject({ code: 'STORAGE_CORRUPT' });
+  expect(await storage.load('id')).toEqual([old]);
+});
+
+it('共享工作区的独立存储按归属恢复文件，重开后仍能定位', async () => {
+  let marker = 'first';
+  const snapshotter = {
+    name: 'marker', capture: async (root: string) => ({ root, entries: [], marker }),
+    restore: async (_root: string, snapshot: object) => { if ('marker' in snapshot) marker = String(snapshot.marker); },
+  };
+  const open = (dir: string) => new CheckpointManager(new JsonlStorage(join(workspaceRoot, dir)), { workspaceRoot, snapshotter });
+  for (const dir of ['first', 'second']) {
+    marker = dir;
+    await open(dir).snapshot('same', 'v1');
+  }
+  await open('first').rollback('same', 'v1');
+  expect(marker).toBe('first');
+  await open('second').rollback('same', 'v1');
+  expect(marker).toBe('second');
+  const root = join(workspaceRoot, '.attestkern-checkpoints');
+  for (const dir of readdirSync(root)) {
+    const file = join(root, dir, 'same', 'v1.files.json');
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/first|second/gu, 'wrong'));
+  }
+  await expect(open('first').rollback('same', 'v1')).rejects.toMatchObject({ code: 'STORAGE_CORRUPT' });
+  expect(marker).toBe('second');
+});
+
 it('坏行可诊断，拒绝部分覆盖；修复后跨实例刷新墓碑和删除', () => {
   const path = join(workspaceRoot, 'facts.jsonl');
   const fact = (id: string) => ({ id, sessionId: 'id', text: 'memory ' + id, importance: 3,
@@ -87,6 +143,9 @@ it('坏行可诊断，拒绝部分覆盖；修复后跨实例刷新墓碑和删�
   expect(() => reader.remember(fact('new'))).toThrow();
   expect(readFileSync(path, 'utf8')).toBe(bytes);
   failed = false;
+  expect(reader.count).toBe(2);
+  expect(reader.loadedCompletely).toBe(true);
+  expect(readFileSync(path, 'utf8')).toBe(bytes);
   expect(reader.update('one', { importance: 4 })).toBe(true);
   expect(reader.loadedCompletely).toBe(true);
   expect(reader.recall('memory', 3)).toHaveLength(2);
@@ -132,6 +191,49 @@ it('重放两次不增发动作回执，也不重新落盘', async () => {
     await receipts.flush();
     expect(receipts.chain.length()).toBeGreaterThan(count);
   } finally { await kernel.close(); }
+});
+
+it('大小写不同的会话不能读到原会话或它的归档', async () => {
+  const store = new JsonlStorage(workspaceRoot);
+  const row = factory.user('Ticket', 'private');
+  await store.save('Ticket', [row]);
+  for (const archived of [false, true]) {
+    if (archived) SessionArchiveLayout.archive(workspaceRoot, 'Ticket');
+    const dir = archived ? SessionArchiveLayout.archiveDirOf(workspaceRoot) : workspaceRoot;
+    if (existsSync(join(dir, 'ticket.jsonl'))) await expect(store.load('ticket')).rejects.toMatchObject({ code: 'CONFLICT' });
+    else expect(await store.load('ticket')).toEqual([]);
+    expect(await store.load('Ticket')).toEqual([row]);
+  }
+});
+
+it('两个内核同时恢复同一个审批时，仅持有者能消费挂起项', async () => {
+  const pending = PendingRequestFactory.approval({ requestId: 'call', toolName: 'probe', target: 'local', args: {} });
+  const storage = new JsonlStorage(workspaceRoot);
+  await storage.save('id', [factory.toolCall('id', 'call', 'probe', {}),
+    factory.turnInterrupted('id', [pending], 'approval-suspended')]);
+  const hit = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const generate = vi.fn(async () => { hit.resolve(); await release.promise; return { text: 'done' }; });
+  const open = () => AttestKernel.create({ workspaceRoot, workbench: false,
+    storage: new JsonlStorage(workspaceRoot), model: { ...model, generate } });
+  const left = await open();
+  const right = await open();
+  const run = (kernel: typeof left) => kernel.resumeSuspended('id', [
+    { requestId: 'call', action: 'deny', resumeToken: pending.resumeToken },
+  ]);
+  const task = run(left);
+  try {
+    await Promise.race([hit.promise, task]);
+    await expect(run(right)).rejects.toMatchObject({ code: 'SESSION_BUSY' });
+    release.resolve();
+    expect((await task).persisted).toBe(true);
+    await expect(run(right)).rejects.toMatchObject({ code: 'RESUME_INVALID' });
+    expect(generate).toHaveBeenCalledTimes(1);
+  } finally {
+    release.resolve();
+    await Promise.allSettled([task]);
+    await Promise.all([left.close(), right.close()]);
+  }
 });
 
 it('恢复在读取前占位，关停后不会再执行模型', async () => {
@@ -196,6 +298,8 @@ it.each(['jsonl', 'sqlite', 'encrypted'])('两个 %s 实例同时新建同一 ID
   try {
     await Promise.race([hit.promise, task]);
     await expect(right.runTask('two', undefined, undefined, 'shared')).rejects.toMatchObject({ code: 'SESSION_BUSY' });
+    await expect(right.resume('shared', 'two')).rejects.toMatchObject({ code: 'SESSION_BUSY' });
+    await expect(right.resumeSuspended('shared', [])).rejects.toMatchObject({ code: 'SESSION_BUSY' });
     release.resolve();
     expect((await task).persisted).toBe(true);
     await expect(right.runTask('again', undefined, undefined, 'shared')).rejects.toMatchObject({ code: 'CONFLICT' });

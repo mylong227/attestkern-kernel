@@ -31,6 +31,7 @@ export class ModelCallError extends AttestError {
   public constructor(
     message: string,
     opts: {
+      readonly cause?: unknown;
       readonly status?: number;
       readonly retryable: boolean;
       readonly attemptsExhausted?: boolean;
@@ -40,7 +41,7 @@ export class ModelCallError extends AttestError {
       readonly usage?: ModelUsage | undefined;
     },
   ) {
-    super(ErrorCode.MODEL_CALL_ERROR, message);
+    super(ErrorCode.MODEL_CALL_ERROR, message, opts);
     this.status = opts.status;
     this.retryable = opts.retryable;
     this.attemptsExhausted = opts.attemptsExhausted ?? false;
@@ -56,7 +57,7 @@ export class ModelCallError extends AttestError {
     return new ModelCallError(error.message, {
       ...(error.status === undefined ? {} : { status: error.status }), retryable: error.retryable,
       attemptsExhausted: error.attemptsExhausted, attempts, retryAfterMs: error.retryAfterMs,
-      responseBody: error.responseBody, usage,
+      responseBody: error.responseBody, usage, cause: error.cause,
     });
   }
 }

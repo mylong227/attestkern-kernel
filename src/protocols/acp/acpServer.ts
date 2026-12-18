@@ -42,6 +42,7 @@ ACP_PROTOCOL_VERSION,
 } from './acpProtocol.ts';
 import { AcpQuestionUplink } from './acpQuestionUplink.ts';
 import { AcpRequestError } from './acpRequestError.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { AcpServerOptions } from "./acpServer/acpServerOptions.ts";
 import { AcpSessionLifecycle } from './acpSessionLifecycle.ts';
 import type { AcpSessionState } from './acpSessionRegistry.ts';
@@ -91,6 +92,10 @@ import type { NormalizedAcpServerOptions } from "./acpServer/normalizedAcpServer
  * 认证与会话生命周期分别见 `AcpAuthentication` / `AcpSessionLifecycle`。
  */
 export class AcpServer {
+  private static recovery(error: unknown): { reason: string } | undefined {
+    if (!(error instanceof AttestError)) return undefined;
+    return error.code === ErrorCode.TURN_NOT_SAVED || error.code === ErrorCode.TURN_SUSPENDED ? { reason: error.code } : undefined;
+  }
   /**
    * 审批弹窗入参上限（字节）：与审批载荷的 8 KiB 口径一致（`ApprovalRequest.args` 文档）。
    * 超过即降级为「已截断预览」，不让弹窗被超大载荷拖死。
@@ -224,7 +229,7 @@ export class AcpServer {
       if (id === undefined) return;
       const code = error instanceof AcpRequestError ? error.code : ACP_ERROR_INTERNAL;
       const text = error instanceof Error ? error.message : String(error);
-      this.send(jsonRpc.errorResponse(id, code, text));
+      this.send(jsonRpc.errorResponse(id, code, text, AcpServer.recovery(error)));
     }
   }
 
@@ -311,11 +316,8 @@ export class AcpServer {
       if (stateOfCheck !== 'failed' && stateOfCheck !== 'unverified') return { stopReason };
       return { stopReason, _meta: { 'attestkern/verificationState': stateOfCheck } };
     } catch (error) {
-      if (state.cancelRequested) return { stopReason: 'cancelled' };
-      throw new AcpRequestError(
-        error instanceof Error ? error.message : String(error),
-        ACP_ERROR_INTERNAL,
-      );
+      if (state.cancelRequested && !AcpServer.recovery(error)) return { stopReason: 'cancelled' };
+      throw error;
     } finally {
       state.busy = false;
       this.registry.touch(state);

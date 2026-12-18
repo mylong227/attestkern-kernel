@@ -11,7 +11,7 @@ export class EncryptedStorage implements StoragePort {
   public readonly name: string;
   public readonly location?: string;
   public readonly atomicAppend: boolean;
-  public readonly reserveCreation?: (sessionId: string) => Promise<() => void>;
+  public readonly reserveCreation?: NonNullable<StoragePort['reserveCreation']>;
   public readonly withSessionLock?: <T>(sessionId: string, operation: () => Promise<T>) => Promise<T>;
   private static readonly envelope = Shape.objectOf({
     format: Shape.literal('encrypted-session/v1', 'encrypted-checkpoint/v1'), ciphertext: Shape.isString,

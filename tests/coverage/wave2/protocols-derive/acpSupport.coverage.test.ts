@@ -831,10 +831,14 @@ describe('AgentAcpSession', () => {
     const session = new AgentAcpSession(agent, 'sess-1');
     agent.result = { ...agent.result, interrupted: true, persisted: true };
     await assert.rejects(session.run('暂停'), { code: 'TURN_SUSPENDED' });
+    await assert.rejects(session.run('不能替代审批'), { code: 'TURN_SUSPENDED' });
+    const unsaved = new AgentAcpSession(agent, 'sess-2');
     agent.result = { ...agent.result, persisted: false };
-    await assert.rejects(session.run('写入失败'), { code: 'INTERNAL_ERROR' });
+    await assert.rejects(unsaved.run('写入失败'), { code: 'TURN_NOT_SAVED' });
     agent.result = { sessionId: 'sess-1', steps: 1, events: [], verificationState: 'unverified' };
-    assert.equal((await session.run('尚未核验')).verificationState, 'unverified');
+    await assert.rejects(unsaved.run('不得静默跳过'), { code: 'TURN_NOT_SAVED' });
+    assert.equal(agent.calls.length, 2);
+    assert.equal((await new AgentAcpSession(agent, 'sess-3').run('尚未核验')).verificationState, 'unverified');
   });
 
   test('首轮 runTask、后续 resume；load 之后也走 resume；cancel 按 sessionId 隔离', async () => {

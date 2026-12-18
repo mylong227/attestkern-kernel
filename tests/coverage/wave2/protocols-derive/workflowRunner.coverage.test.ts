@@ -103,7 +103,7 @@ describe('WorkflowRunner 调度', () => {
         ...bindings.bind(step), recover: async () => { recovered++; return successOf(step); },
       }) });
       const first = await runner.run({ name: 'pending', steps: [
-        { id: 'a', prompt: 'A' }, { id: 'b', prompt: 'B', dependsOn: ['a'], tools: [] },
+        { id: 'a', prompt: 'A', tools: [] }, { id: 'b', prompt: 'B', dependsOn: ['a'], tools: [] },
       ] });
       assert.equal(first.ok, false);
       const next = await runner.resume(first.runId);
@@ -186,7 +186,7 @@ describe('WorkflowRunner 调度', () => {
       };
       const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: bindings.bind });
       const first = await runner.run({ name: 'graph', steps: [
-        { id: 'source', prompt: 'A' }, { id: 'other', prompt: 'X' },
+        { id: 'source', prompt: 'A', tools: [] }, { id: 'other', prompt: 'X' },
         { id: 'middle', prompt: 'B', dependsOn: ['source'], tools: [] },
         { id: 'sink', prompt: 'C', dependsOn: ['middle'], tools: [] },
       ] });
@@ -363,7 +363,7 @@ describe('WorkflowRunner 执行细节', () => {
             reject(new Error('aborted'));
           }, { once: true });
         });
-      const runner = new WorkflowRunner(portsOf(workspace), { bindStep: bindings.bind });
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: bindings.bind });
       const result = await runner.run({
         name: 'timeout',
         steps: [{ id: 'a', prompt: 'A', writes: ['a.txt'], timeoutMs: 10 }],
@@ -371,6 +371,8 @@ describe('WorkflowRunner 执行细节', () => {
       assert.equal(aborted, true);
       assert.equal(result.ok, false);
       assert.match(String(result.steps[0]?.error), /超时/u);
+      assert.equal((await runner.resume(result.runId)).ok, false);
+      assert.equal(bindings.attempts.get('a'), 1);
 
       await writeFile(join(workspace, 'value.txt'), 'before');
       bindings.behavior = async () => {
@@ -465,7 +467,42 @@ describe('WorkflowRunner 执行细节', () => {
 });
 
 describe('WorkflowRunner 持久化与续跑', () => {
-  test('persist + resume：done 复用、失败重跑；规格/哈希不一致拒绝', async () => {
+  test.each(['truncated', 'aborted', 'crash'])('写入后 %s，未获确认不重做，核实完成后复用', async (mode) => {
+    const workspace = await workspaceOf('wf-uncertain-');
+    try {
+      const bindings = new Bindings(workspace);
+      const spec = { name: 'write', steps: [{ id: 'w', prompt: 'W', writes: ['file'] }] };
+      bindings.behavior = async (step) => successOf(step, { truncated: mode === 'truncated', aborted: mode === 'aborted' });
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: bindings.bind });
+      const first = await runner.run(spec);
+      if (mode === 'crash') new WorkflowRunLog(workspace).appendStepStart(first.runId, 'w', 2);
+      for (let i = 0; i < 2; i++) assert.equal((await runner.resume(first.runId)).ok, false);
+      const host = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: (step) => ({
+        ...bindings.bind(step), reconcile: async () => successOf(step),
+      }) });
+      assert.equal((await host.resume(first.runId)).ok, true);
+      assert.equal((await runner.resume(first.runId)).ok, true);
+      assert.deepEqual(bindings.executed, ['w']);
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
+  test.each([true, false])('跳过条件节点仍传递上游未验证状态，未验证=%s', async (partial) => {
+    const workspace = await workspaceOf('wf-skip-');
+    try {
+      const bindings = new Bindings(workspace);
+      bindings.behavior = async (step) => successOf(step, partial && step.id === 'a' ? { verificationState: 'unverified' } : {});
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: bindings.bind });
+      const out = await runner.run({ name: 'skipped', steps: [
+        { id: 'a', prompt: 'read', tools: [] },
+        { id: 'b', prompt: 'check', dependsOn: ['a'], tools: [], when: { step: 'a', status: 'done', outputMatches: 'no-match' } },
+        { id: 'c', prompt: 'write', dependsOn: ['b'], writes: ['file'] },
+      ] });
+      assert.equal(out.steps[1]?.status, 'skipped');
+      assert.deepEqual(bindings.executed, partial ? ['a'] : ['a', 'c']);
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
+  test('persist + resume：done 复用、宿主确认可重试后重跑；规格/哈希不一致拒绝', async () => {
     const workspace = await workspaceOf('attestkern-cov-g-wf-resume-');
     try {
       const bindings = new Bindings(workspace);
@@ -482,7 +519,7 @@ describe('WorkflowRunner 持久化与续跑', () => {
         return successOf(step);
       };
       const runner = new WorkflowRunner(portsOf(workspace), {
-        bindStep: bindings.bind,
+        bindStep: (step) => ({ ...bindings.bind(step), reconcile: async () => 'retry' as const }),
         persist: true,
         runId,
       });
