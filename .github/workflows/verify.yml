@@ -2,7 +2,7 @@ name: verify
 
 # 唯一门禁：与 `npm run verify` 同一条命令，本地绿 = CI 绿（不含平台特有事）。
 # 三个平台都跑，是因为内核面向「任意 Node 进程」：路径 / 符号链接 / 行尾差异
-# 必须在这里暴露，而不是等下游装包时才发现。macos-latest 同时把 macOS seatbelt
+# 必须在这里暴露，而不是等下游装包时才发现。macos-15 同时把 macOS seatbelt
 # 后端纳入真机覆盖（此前只有 Linux/Windows 两条 runner，seatbelt 分支零 CI 覆盖）。
 # 平台专属步骤一律用 `if: runner.os == '<平台>'` 精确收窄（见下方各步注释）；
 # 没有「在某个平台整段跳过 verify」的例外——verify 本体三平台全量执行。
@@ -74,7 +74,7 @@ jobs:
       fail-fast: false
       matrix:
         # linux = bwrap/unshare/容器；windows = 原生写隔离；macos = seatbelt。
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     # 45 分钟：windows runner 负载波动下完整链（npm ci + rust 构建 + 955 文件 coverage +
     # stress + surface + 冒烟）实测可顶到 30 分钟上限（48337200277 在最后一个冒烟步骤被砍，
@@ -245,7 +245,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
