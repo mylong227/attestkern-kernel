@@ -25,12 +25,14 @@ export class WorkflowStepResults {
     onUpdate?: ((update: WorkflowNodeUpdate) => void) | undefined,
   ): WorkflowStepResult {
     const durationMs = Date.now() - startedAt;
-    const error = this.recoveryReason(outcome);
+    const recovery = this.recoveryReason(outcome);
+    const error = recovery ?? (outcome.aborted ? '步骤已中止' : undefined);
     const status = error ? 'failed' : 'done';
     onUpdate?.({ id: step.id, status, steps: outcome.steps, durationMs, ...(error ? { error } : {}) });
     return {
       id: step.id, status, ok: !this.isIncomplete(outcome),
-      ...(error ? { error, recovery: { sessionId: outcome.sessionId, interrupted: outcome.interrupted, persisted: outcome.persisted } } : {}),
+      ...(error ? { error } : {}),
+      ...(recovery ? { recovery: { sessionId: outcome.sessionId, interrupted: outcome.interrupted, persisted: outcome.persisted } } : {}),
       output: outcome.finalText,
       steps: outcome.steps,
       durationMs,
@@ -122,7 +124,7 @@ export class WorkflowStepResults {
    * @param out 该步执行结果。
    * @returns 需要标注时返回带换行的前缀文本，已完成时返回空串。
    */
-  public static incompletenessPrefixOf(out: WorkflowStepResult): string {
+  public static incompletenessPrefixOf(out: Pick<WorkflowStepResult, 'truncated' | 'aborted' | 'verificationState'>): string {
     if (out.truncated === true) {
       return HarnessTexts.workflow('incompleteTruncated');
     }

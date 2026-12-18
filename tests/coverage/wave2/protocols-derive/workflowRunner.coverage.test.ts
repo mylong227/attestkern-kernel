@@ -91,16 +91,86 @@ describe('WorkflowRunner 调度', () => {
     } finally { await rm(workspace, { recursive: true, force: true }); }
   });
 
+  test.each([true, false])('挂起恢复核对原始输入，重算后版本变化=%s', async (changed) => {
+    const workspace = await workspaceOf('wf-pending-');
+    try {
+      const bindings = new Bindings(workspace);
+      let recovered = 0;
+      bindings.behavior = async (step, _prompt, _signal, attempt) => successOf(step, step.id === 'a'
+        ? { truncated: attempt === 1, finalText: changed && attempt > 1 ? 'v2' : 'v1' }
+        : { interrupted: true, persisted: true });
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: (step) => ({
+        ...bindings.bind(step), recover: async () => { recovered++; return successOf(step); },
+      }) });
+      const first = await runner.run({ name: 'pending', steps: [
+        { id: 'a', prompt: 'A' }, { id: 'b', prompt: 'B', dependsOn: ['a'], tools: [] },
+      ] });
+      assert.equal(first.ok, false);
+      const next = await runner.resume(first.runId);
+      assert.equal(next.ok, false, '即使正文相同，截断警示的移除也属于输入变化');
+      assert.equal(recovered, 0);
+      assert.match(next.steps[1]?.error ?? '', /输入已变化/u);
+      assert.equal((await runner.resume(first.runId)).ok, false);
+      assert.equal(recovered, 0);
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
+  test('已确认的依赖未变时只恢复挂起节点一次，旧日志没有输入摘要时不擅自恢复', async () => {
+    const workspace = await workspaceOf('wf-stable-');
+    try {
+      const bindings = new Bindings(workspace);
+      bindings.behavior = async (step) => successOf(step, { interrupted: step.id === 'b' });
+      let count = 0;
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: (step) => ({
+        ...bindings.bind(step), recover: async () => { count++; return successOf(step); },
+      }) });
+      const spec = { name: 'stable', steps: [{ id: 'a', prompt: 'A' }, { id: 'b', prompt: 'B', dependsOn: ['a'] }] };
+      const first = await runner.run(spec);
+      assert.equal((await runner.resume(first.runId)).ok, true);
+      assert.equal((await runner.resume(first.runId)).ok, true);
+      assert.equal(count, 1);
+      const log = new WorkflowRunLog(workspace);
+      const old = WorkflowRunLog.newRunId();
+      log.create(spec, old, 1);
+      log.appendStepEnd(old, { id: 'a', status: 'done', output: 'a-output', attempt: 1, steps: 1, durationMs: 1 });
+      log.appendStepEnd(old, { id: 'b', status: 'failed', recovery: { sessionId: 'sess-b', interrupted: true },
+        attempt: 1, steps: 1, durationMs: 1 });
+      assert.equal((await runner.resume(old)).ok, false);
+      assert.equal(count, 1);
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
+  test('中止阻断下游，未通过验证的产出不允许直接或间接写入', async () => {
+    const workspace = await workspaceOf('wf-partial-');
+    try {
+      for (const state of [{ aborted: true }, { verificationState: 'failed' as const }, { verificationState: 'unverified' as const }, { truncated: true }]) {
+        const bindings = new Bindings(workspace);
+        bindings.behavior = async (step) => successOf(step, step.id === 'a' ? state : {});
+        const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: bindings.bind });
+        const result = await runner.run({ name: 'partial', steps: [
+          { id: 'a', prompt: 'A' }, { id: 'b', prompt: 'B', dependsOn: ['a'], tools: ['read_file'] },
+          { id: 'c', prompt: 'C', dependsOn: ['b'], writes: ['result.txt'], tools: [] },
+          { id: 'd', prompt: 'D', dependsOn: ['a'], tools: ['write_file'] },
+          { id: 'e', prompt: 'E', dependsOn: ['a'] },
+        ] });
+        assert.equal(result.ok, false);
+        assert.deepEqual(bindings.executed, 'aborted' in state ? ['a'] : ['a', 'b']);
+      }
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
   test('旧输入上的写入步骤不自动重做，要求宿主先核对', async () => {
     const workspace = await workspaceOf('wf-effects-');
     try {
       const bindings = new Bindings(workspace);
-      bindings.behavior = async (step) => successOf(step, { truncated: step.id === 'a' });
+      bindings.behavior = async (step) => successOf(step);
       const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: bindings.bind });
       const first = await runner.run({ name: 'side-effects', steps: [
         { id: 'a', prompt: 'A' },
         { id: 'b', prompt: 'B', dependsOn: ['a'], writes: ['result.txt'] },
       ] });
+      // 已成功写入后上游重新启动但没有记录终态，恢复不得重复先前的写入。
+      new WorkflowRunLog(workspace).appendStepStart(first.runId, 'a', 2);
       await assert.rejects(runner.resume(first.runId), { code: 'CONFLICT' });
       assert.equal(bindings.attempts.get('b'), 1);
     } finally { await rm(workspace, { recursive: true, force: true }); }
@@ -117,8 +187,8 @@ describe('WorkflowRunner 调度', () => {
       const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: bindings.bind });
       const first = await runner.run({ name: 'graph', steps: [
         { id: 'source', prompt: 'A' }, { id: 'other', prompt: 'X' },
-        { id: 'middle', prompt: 'B', dependsOn: ['source'] },
-        { id: 'sink', prompt: 'C', dependsOn: ['middle'] },
+        { id: 'middle', prompt: 'B', dependsOn: ['source'], tools: [] },
+        { id: 'sink', prompt: 'C', dependsOn: ['middle'], tools: [] },
       ] });
       const next = await runner.resume(first.runId);
       assert.equal(next.ok, true);
@@ -218,7 +288,9 @@ describe('WorkflowRunner 调度', () => {
       assert.deepEqual(result.steps.map((step) => step.id), ['a', 'b', 'c']);
       assert.equal(result.steps[2]?.aborted, true);
       assert.equal(result.steps[2]?.verificationState, 'unverified');
-      assert.match(result.blackboard['c'] ?? '', /c-output/u);
+      assert.equal(result.steps[2]?.status, 'failed');
+      assert.equal(result.steps[2]?.output, 'c-output');
+      assert.equal(result.blackboard['c'], undefined);
     } finally {
       await rm(workspace, { recursive: true, force: true });
     }

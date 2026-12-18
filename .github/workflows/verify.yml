@@ -40,18 +40,31 @@ jobs:
           import { readFileSync } from 'node:fs';
           const path = 'defaults/convergence-budget.json';
           const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
-          const base = JSON.parse(git('show', process.env.BASE + ':' + path)).metrics;
-          const next = JSON.parse(readFileSync(path, 'utf8')).metrics;
-          const log = git('log', '--format=%B', process.env.BASE + '..' + process.env.HEAD_SHA, '--', path);
-          for (const id of new Set([...Object.keys(base), ...Object.keys(next)])) {
-            if (!Object.hasOwn(next, id)) throw new Error('缺少预算 ' + id);
-            const { max, note } = next[id];
-            if (base[id] && max <= base[id].max) continue;
-            const reason = /^理由：(.+)$/u.exec(note)?.[1].trim();
-            if (!reason || base[id]?.note === note || !log.includes(reason)) {
-              throw new Error(id + ' 新增或上调时，须在预算与相应提交说明中写明旧值不可达的原因');
+          const metrics = ref => JSON.parse(git('show', ref + ':' + path)).metrics;
+          const justified = new Map();
+          const check = (base, next, commit) => {
+            for (const id of new Set([...Object.keys(base), ...Object.keys(next)])) {
+              if (!Object.hasOwn(next, id)) throw new Error('缺少预算 ' + id);
+              const { max, note } = next[id];
+              if (!Number.isSafeInteger(max) || max < 0) throw new Error('非法预算 ' + id);
+              if (base[id] && max <= base[id].max) continue;
+              if (!commit) {
+                const proof = justified.get(id);
+                if (proof?.max !== max || proof.note !== note) throw new Error('未核实预算变更 ' + id);
+                continue;
+              }
+              const reason = /^理由：(.+)$/u.exec(note)?.[1].trim();
+              if (!reason || base[id]?.note === note || !git('show', '-s', '--format=%B', commit).includes(reason)) {
+                throw new Error(commit + ' 新增或上调 ' + id + ' 时，须在该提交说明中写明旧值不可达的原因');
+              }
+              justified.set(id, { max, note });
             }
+          };
+          const range = process.env.BASE + '..' + process.env.HEAD_SHA;
+          for (const sha of git('rev-list', '--reverse', '--first-parent', range, '--', path).trim().split(/\s+/u).filter(Boolean)) {
+            check(metrics(sha + '^1'), metrics(sha), sha);
           }
+          check(metrics(process.env.BASE), JSON.parse(readFileSync(path, 'utf8')).metrics);
           JS
       - run: npm ci
       - run: npm run boundary:check
@@ -170,3 +183,100 @@ jobs:
             shasum -a 256 "$archive" node_modules/@attestkern/kernel/native/*/* >> "$GITHUB_STEP_SUMMARY"
           fi
           node node_modules/@attestkern/kernel/examples/headless.mjs
+      - name: 仅收集本机已验证的原生文件
+        shell: bash
+        run: |
+          platform="$(node -p 'process.platform + "-" + process.arch')"
+          out="$RUNNER_TEMP"
+          if [[ "$RUNNER_OS" == Windows ]]; then out="$(cygpath -u "$out")"; fi
+          tar -cf "$out/$RUNNER_OS.tar" "native/$platform"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-${{ runner.os }}-${{ github.sha }}
+          path: ${{ runner.temp }}/${{ runner.os }}.tar
+          if-no-files-found: error
+          overwrite: true
+  candidate:
+    needs: [source-minimum, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: 下载本次运行三个平台的原生产物
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for os in Linux Windows macOS; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "native-$os-$GITHUB_SHA" -D "$RUNNER_TEMP/input"
+          done
+      - name: 组装并核验唯一候选包
+        run: |
+          npm ci
+          mv native "$RUNNER_TEMP/checkout-native"
+          for os in Linux Windows macOS; do
+            tar -xf "$RUNNER_TEMP/input/$os.tar"
+          done
+          test "$(find native -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 3
+          npm run build
+          node scripts/exportsClosure.ts
+          out="$RUNNER_TEMP/candidate"
+          npm run release:attest -- --out "$out"
+          node scripts/releaseAttestation.ts --verify "$out"
+          echo "$GITHUB_SHA" > "$out/source.txt"
+          sha256sum native/*/* > "$out/native.sha256"
+          sha256sum "$out"/*.tgz >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate
+          if-no-files-found: error
+          overwrite: true
+  candidate-install:
+    needs: candidate
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: 下载相同摘要的候选包
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "candidate-$GITHUB_SHA" -D "$RUNNER_TEMP/candidate"
+      - name: 核对提交、压缩包、原生文件、安装版本和实际运行
+        run: |
+          out="$RUNNER_TEMP/candidate"
+          if [[ "$RUNNER_OS" == Windows ]]; then out="$(cygpath -u "$out")"; fi
+          test "$(cat "$out/source.txt")" = "$GITHUB_SHA"
+          node scripts/releaseAttestation.ts --verify "$out"
+          cd "$(mktemp -d)"
+          npm install --ignore-scripts --no-audit --no-fund "$out"/*.tgz
+          cd node_modules/@attestkern/kernel
+          if command -v sha256sum >/dev/null; then
+            sha256sum -c "$out/native.sha256"
+            sha256sum "$out"/*.tgz >> "$GITHUB_STEP_SUMMARY"
+          else
+            shasum -a 256 -c "$out/native.sha256"
+            shasum -a 256 "$out"/*.tgz >> "$GITHUB_STEP_SUMMARY"
+          fi
+          node --input-type=module <<'JS'
+          import { pathToFileURL } from 'node:url';
+          const { PublishCheck } = await import(pathToFileURL(process.env.GITHUB_WORKSPACE + '/scripts/publishCheck.ts'));
+          PublishCheck.checkNative(process.cwd());
+          JS
+          node examples/headless.mjs

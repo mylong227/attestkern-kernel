@@ -24,9 +24,9 @@ import { ErrorMessage } from '../../util/errorMessage.ts';
 export class CancelledModelCallError extends ModelCallError {
   /**
    * @param message 可读原因（含「已发生的用量仍需入账」语义）。
-   * @param usage 已发生的用量（必须存在；无用量时调用方应原样上抛取消）。
+   * @param usage 已发生的用量，尚未上报时保留未知。
    */
-  public constructor(message: string, usage: ModelUsage, attempts?: number) {
+  public constructor(message: string, usage: ModelUsage | undefined, attempts?: number) {
     super(message, { retryable: false, usage, attempts });
     this.name = 'CancelledError';
   }

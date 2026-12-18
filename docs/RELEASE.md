@@ -34,18 +34,16 @@
    node scripts/releaseAttestation.ts --verify .tmp/release-attest --public-key <pem> # 钉住公钥复核
    ```
 
-   清单记录 SPDX SBOM、tarball 的 SHA-256 与实测大小；任一产物被替换或大小不符即红。生成阶段会
-   拒绝路径逃逸文件名、`npm pack` 回报大小与实测不一致、非法时间与无法自验的签名。签名输入是
-   去掉 `signature` 后的 JCS 规范化清单，不依赖 JSON 属性顺序。带 `--public-key` 时还必须验证
-   清单 Ed25519 签名与调用方带外钉住的 SPKI 公钥一致，不能只自签自证。
-   CI 与发布评审应留存清单里的两个 digest，供安装方复核 tarball 来源。
-5. 各平台从同一提交在干净目录执行 `npm run native:build` 和 `npm run native:check`。仅合并已核验的当前版本产物，避免混入工作区旧文件。CI 安装候选包后逐字节核对 native 目录，复查当前平台 CLI、Node-API 与包版本并记录 SHA-256。各平台单独打包的冒烟结果不代表同一发布包，发布前还需在目标平台复核最终包的摘要及安装结果。手工复查：
+   CI 留存 SPDX SBOM 和 tarball 的 SHA-256 与大小。生成时拒绝路径逃逸、包大小不符、非法时间和无效签名。
+   签名覆盖去掉 `signature` 后的 JCS 规范化清单。用 `--public-key` 和带外确认的 SPKI 公钥验证 Ed25519 签名。
+5. CI 合并同一提交通过 `native:build`、`native:check` 的三份产物。三个平台安装同一份 tgz，核对提交、包与原生文件摘要、CLI 和 Node-API 版本并运行示例。确认三项 `candidate-install` 通过，将 `CANDIDATE` 设为下载产物的绝对目录。发布原包，禁止重新打包。
 
    ```bash
-   npm pack --pack-destination .tmp
-   # 空目录
-   npm install <tgz>
-   node examples/headless.mjs
+   test "$(cat "$CANDIDATE/source.txt")" = "$(git rev-parse HEAD)"
+   node scripts/releaseAttestation.ts --verify "$CANDIDATE"
+   # 切到空目录
+   npm install "$CANDIDATE"/*.tgz
+   node node_modules/@attestkern/kernel/examples/headless.mjs
    ```
 
 ## 3. 版本收尾
@@ -62,7 +60,7 @@ HEAD 是 `chore(release)` 提交、drift 棘轮为绿，以及 **`dist-tags.<tag
 major.minor 线**（tag 被挪到旧线或缺失都会红——那种状态下 `@alpha` 装到的是旧版本）。
 
 ```bash
-npm publish --tag alpha
+npm publish "$CANDIDATE"/*.tgz --tag alpha
 ```
 
 发布后立即回读：

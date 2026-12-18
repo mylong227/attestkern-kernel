@@ -11,6 +11,7 @@ export class EncryptedStorage implements StoragePort {
   public readonly name: string;
   public readonly location?: string;
   public readonly atomicAppend: boolean;
+  public readonly reserveCreation?: (sessionId: string) => Promise<() => void>;
   public readonly withSessionLock?: <T>(sessionId: string, operation: () => Promise<T>) => Promise<T>;
   private static readonly envelope = Shape.objectOf({
     format: Shape.literal('encrypted-session/v1', 'encrypted-checkpoint/v1'), ciphertext: Shape.isString,
@@ -25,6 +26,7 @@ export class EncryptedStorage implements StoragePort {
     private readonly allowLegacyPlaintext = false,
   ) {
     this.name = `encrypted-${storage.name}`;
+    if (storage.reserveCreation) this.reserveCreation = storage.reserveCreation.bind(storage);
     if (storage.location !== undefined) this.location = storage.location;
     this.atomicAppend = storage.atomicAppend === true && storage.withSessionLock !== undefined;
     if (storage.withSessionLock !== undefined) {

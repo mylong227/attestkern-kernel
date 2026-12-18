@@ -5,9 +5,9 @@ pub(crate) struct WinHandle {
     handle: HANDLE,
 }
 impl WinHandle {
-    pub(crate) fn owned(handle: HANDLE) -> Result<Self, String> {
+    pub(crate) fn owned(handle: HANDLE, operation: &str) -> Result<Self, String> {
         if handle.is_null() || handle == INVALID_HANDLE_VALUE {
-            Err(WinError::last("create Windows handle"))
+            Err(WinError::last(operation))
         } else {
             Ok(Self { handle })
         }

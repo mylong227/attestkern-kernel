@@ -12,9 +12,10 @@ pub(crate) struct WinJob {
 impl WinJob {
     pub(crate) fn create() -> Result<Self, String> {
         let job = Self {
-            handle: WinHandle::owned(unsafe {
-                CreateJobObjectW(std::ptr::null(), std::ptr::null())
-            })?,
+            handle: WinHandle::owned(
+                unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) },
+                "create sandbox job",
+            )?,
             stopped: false,
         };
         let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { zeroed() };

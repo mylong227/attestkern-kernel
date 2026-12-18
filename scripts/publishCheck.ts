@@ -431,9 +431,9 @@ export class PublishCheck {
       if (result.problems.length > 0) {
         console.error('[publish:check] 未就绪：');
         for (const problem of result.problems) console.error(`  - ${problem}`);
-        console.error('  解除后执行：npm run verify && npm publish --tag alpha');
+        console.error('  解除后执行 npm run verify，按 docs/RELEASE.md 核对并发布候选包');
       } else {
-        console.log('[publish:check] OK —— 凭据与配置就绪（先 npm run verify，再 npm publish --tag alpha）');
+        console.log('[publish:check] OK —— 凭据与配置就绪，按 docs/RELEASE.md 发布已核验的候选包');
       }
     }
     return result.ok ? 0 : 2;

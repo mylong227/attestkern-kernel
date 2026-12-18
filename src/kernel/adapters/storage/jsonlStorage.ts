@@ -29,6 +29,9 @@ export class JsonlStorage implements StoragePort {
   public withSessionLock<T>(sessionId: string, operation: () => Promise<T>): Promise<T> {
     return this.withWriteLock(sessionId, async () => operation());
   }
+  public reserveCreation(sessionId: string): Promise<() => void> {
+    return AsyncFileLock.reserveCreation(this.fileOf(sessionId));
+  }
   /** 存储适配器名称（标识此 JSONL 文件存储实现）。 */
   public readonly name = 'jsonl';
   public readonly atomicAppend = true;
@@ -254,8 +257,12 @@ export class JsonlStorage implements StoragePort {
     });
   }
 
+  public persistedView(sessionId: string, events: readonly SessionEvent[]): Promise<readonly SessionEvent[]> {
+    return Promise.all(events.map((event) => this.spiller.sanitize(sessionId, event)));
+  }
+
   private async serialize(sessionId: string, events: readonly SessionEvent[]): Promise<string> {
-    const sanitized = await Promise.all(events.map((event) => this.spiller.sanitize(sessionId, event)));
+    const sanitized = await this.persistedView(sessionId, events);
     return sanitized.map((event) => JSON.stringify(event)).join('\n') + '\n';
   }
 

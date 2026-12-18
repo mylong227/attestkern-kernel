@@ -251,7 +251,7 @@ test('ModelRouter：health-fallback 降级 / 非重试即停 / 取消 / 全失�
   });
   await assert.rejects(
     cancelled.generate({ ...requestOf(), signal: controller.signal }),
-    /所有 entry 均失败/u,
+    { name: 'CancelledError', attempts: 0, usage: undefined },
   );
 
   const allFail = routerOf({

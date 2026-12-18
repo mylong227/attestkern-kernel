@@ -42,6 +42,7 @@ export class AgentAcpSession implements AcpSessionRuntime {
     const reason = WorkflowStepResults.recoveryReason(result);
     if (reason) throw new AttestError(result.persisted === false ? ErrorCode.INTERNAL_ERROR : ErrorCode.TURN_SUSPENDED, reason);
     return {
+      ...(result.verificationState === undefined ? {} : { verificationState: result.verificationState }),
       ...(result.finalText !== undefined ? { finalText: result.finalText } : {}),
       steps: result.steps,
       aborted: result.aborted === true,

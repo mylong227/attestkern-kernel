@@ -433,6 +433,7 @@ const handlers = {
   initialize: () => ({}),
   shutdown: () => null,
   echo: (params) => params,
+  pid: () => process.pid,
   fail: () => { throw new Error('server-side-failure'); },
   quit: () => { process.exit(3); },
   'textDocument/definition': (params) => [
@@ -545,6 +546,7 @@ test('LspJsonRpcConnection：请求-响应 / 通知 / close / forceClose / 死�
   assert.doesNotThrow(() => proc.stdin?.emit('error', new Error('EPIPE')));
   assert.doesNotThrow(() => proc.stdout?.emit('error', new Error('ENOPIPE')));
   assert.deepEqual(await connection.request('echo', { a: 1 }), { a: 1 });
+  assert.equal(await connection.request('pid', {}), proc.pid, '关闭连接时必须能直接终止语言服务进程');
   assert.deepEqual(await connection.request('initialize', {}), {});
   await delay(20);
   assert.equal(notifications.some((item) => item.method === 'textDocument/publishDiagnostics'), false);
@@ -567,6 +569,13 @@ test('LspJsonRpcConnection：请求-响应 / 通知 / close / forceClose / 死�
   assert.equal(dying.isDead, true);
   await assert.rejects(dying.request('echo', {}), /LSP 子进程已退出/u);
   dying.forceClose();
+
+  const absent = new LspJsonRpcConnection({
+    command: join(makeTempDir(), 'missing.exe'), args: [], answerServerRequest: () => null,
+  });
+  absent.start();
+  try { await assert.rejects(absent.request('initialize', {}), /ENOENT/u); }
+  finally { absent.forceClose(); }
 });
 
 test('LspJsonRpcConnection：分帧超限 fail-closed，丢弃缓冲后可继续', async () => {

@@ -15,7 +15,8 @@ pub(crate) struct WorkspaceMutex {
 impl WorkspaceMutex {
     pub(crate) fn lock(sid: &RestrictedSid, timeout: u32) -> Result<Self, String> {
         let name = WideString::new(OsStr::new(&sid.mutex_name()))?;
-        let handle = WinHandle::owned(unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) })?;
+        let raw = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
+        let handle = WinHandle::owned(raw, "create workspace mutex")?;
         let mut guard = Self {
             handle,
             locked: false,

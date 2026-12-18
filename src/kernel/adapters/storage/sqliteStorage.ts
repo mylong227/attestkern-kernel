@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
@@ -25,6 +26,7 @@ export class SqliteStorage implements StoragePort {
     if (this.location === ':memory:') return this.operations.run(operation);
     return AsyncFileLock.run(this.location, async () => operation());
   }
+  public readonly reserveCreation?: (sessionId: string) => Promise<() => void>;
   /** 适配器标识：用于端口注册与诊断日志归组（固定值 'sqlite'）。 */
   public readonly name = 'sqlite';
   public readonly atomicAppend = true;
@@ -43,6 +45,9 @@ export class SqliteStorage implements StoragePort {
   public constructor(filePath: string) {
     const DatabaseSyncImpl = SqliteStorage.loadDatabaseSync();
     this.location = filePath;
+    if (filePath !== ':memory:') {
+      this.reserveCreation = (id) => AsyncFileLock.reserveCreation(filePath + '.' + createHash('sha256').update(id).digest('hex'));
+    }
     this.db = new DatabaseSyncImpl(filePath);
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS events (session_id TEXT, seq INTEGER, data TEXT, PRIMARY KEY (session_id, seq))',

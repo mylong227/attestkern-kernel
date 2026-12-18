@@ -26,7 +26,7 @@ impl WorkspaceAccess {
                 std::ptr::null_mut(),
             )
         };
-        let directory = WinHandle::owned(handle)?;
+        let directory = WinHandle::owned(handle, "open workspace directory for DACL update")?;
         let mut information = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
         if unsafe { GetFileInformationByHandle(directory.raw(), information.as_mut_ptr()) } == 0 {
             return Err(WinError::last("inspect workspace handle"));

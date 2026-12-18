@@ -833,6 +833,8 @@ describe('AgentAcpSession', () => {
     await assert.rejects(session.run('暂停'), { code: 'TURN_SUSPENDED' });
     agent.result = { ...agent.result, persisted: false };
     await assert.rejects(session.run('写入失败'), { code: 'INTERNAL_ERROR' });
+    agent.result = { sessionId: 'sess-1', steps: 1, events: [], verificationState: 'unverified' };
+    assert.equal((await session.run('尚未核验')).verificationState, 'unverified');
   });
 
   test('首轮 runTask、后续 resume；load 之后也走 resume；cancel 按 sessionId 隔离', async () => {

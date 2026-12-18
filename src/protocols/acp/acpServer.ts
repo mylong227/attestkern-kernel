@@ -306,7 +306,10 @@ export class AcpServer {
     state.busy = true;
     try {
       const result = await state.runtime.run(prompt);
-      return { stopReason: AcpValidation.stopReasonOf(state.cancelRequested, result) };
+      const stopReason = AcpValidation.stopReasonOf(state.cancelRequested, result);
+      const stateOfCheck = result.verificationState;
+      if (stateOfCheck !== 'failed' && stateOfCheck !== 'unverified') return { stopReason };
+      return { stopReason, _meta: { 'attestkern/verificationState': stateOfCheck } };
     } catch (error) {
       if (state.cancelRequested) return { stopReason: 'cancelled' };
       throw new AcpRequestError(

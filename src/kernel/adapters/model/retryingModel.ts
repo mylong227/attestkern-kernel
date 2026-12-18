@@ -106,6 +106,9 @@ export class RetryingModel implements ModelPort {
         // R4/p21-2：取消路径**先合并用量再上抛**。旧实现直接 `signal.throwIfAborted()`，
         // 把已合并进 knownUsage 的用量整条丢掉——每次用户按 Stop 中断一条已吐过 usage 的
         // 流，成本账本/回合 token 预算都少记一笔（预算层只认 error.usage）。
+        if (err instanceof CancelledModelCallError) {
+          throw new CancelledModelCallError(err.message, knownUsage, physicalAttempts);
+        }
         RetryingModel.throwIfAborted(signal, knownUsage, physicalAttempts);
         lastError = err;
         // 已投递增量：不重试（冻结为不可重试，保留 usage 供账本入账）。
@@ -118,9 +121,6 @@ export class RetryingModel implements ModelPort {
         }
         await this.waitBackoff(err, attempt, signal);
       }
-    }
-    if (lastError instanceof CancelledModelCallError && knownUsage) {
-      throw new CancelledModelCallError(lastError.message, knownUsage, physicalAttempts);
     }
     if (lastError instanceof ModelCallError) lastError = ModelCallError.withUsage(lastError, knownUsage, physicalAttempts);
     if (lastError instanceof ModelCallError && lastError.attemptsExhausted) throw lastError;

@@ -178,7 +178,7 @@ export class ModelRouter implements ModelPort {
         if (delivered || error instanceof BudgetExceededError || ModelRouter.isNonRetryable(error)) break;
       }
     }
-    if (usage && (request.signal?.aborted || failure instanceof CancelledModelCallError)) {
+    if (request.signal?.aborted || failure instanceof CancelledModelCallError) {
       throw new CancelledModelCallError('降级期间取消模型调用', usage, attempts);
     }
     if (failure instanceof ModelCallError) throw ModelCallError.withUsage(failure, usage, attempts);

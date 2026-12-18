@@ -99,6 +99,23 @@ test('装配链分别按路由实际单价收费，重试层不重复计算前�
   } finally { spy.mockRestore(); }
 });
 
+test('路由收到取消但没有用量时保留取消语义和实际次数', async () => {
+  for (const retry of [false, true]) for (const streaming of [false, true]) {
+    const controller = new AbortController();
+    const call = vi.fn(async (): Promise<never> => {
+      controller.abort();
+      throw new ModelCallError('retry', { retryable: true });
+    });
+    const router = new ModelRouter({ strategy: 'health-fallback', entries: ['a', 'b'].map((model) =>
+      ({ model, adapter: { name: model, generate: call, stream: call } })) });
+    const target = retry ? new RetryingModel(router) : router;
+    const input = { ...request(), signal: controller.signal };
+    await assert.rejects(streaming ? target.stream!(input, { onText: () => {} }) : target.generate(input),
+      { name: 'CancelledError', retryable: false, usage: undefined, attempts: 1 });
+    assert.equal(call.mock.calls.length, 1);
+  }
+});
+
 test('工具输入已投递时不切换，取消退避也保留已发生的用量', async () => {
   const usage = { promptTokens: 3, completionTokens: 1, totalTokens: 4 };
   const fail = async (): Promise<never> => { throw new ModelCallError('retry', { retryable: true, usage }); };
@@ -877,7 +894,7 @@ test('ModelRouter：health-fallback 成功/非重试中止/取消/全失败/流�
   });
   await assert.rejects(
     () => cancelled.generate({ ...request(), signal: aborted.signal }),
-    /均失败/u,
+    { name: 'CancelledError', retryable: false, attempts: 0 },
   );
 
   const allFail = routerOf({

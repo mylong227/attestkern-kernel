@@ -34,6 +34,8 @@ import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResul
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { Agent } from '../core/agent.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate/executionCertificates.ts';
+import { EventMerkle } from '../receipts/eventMerkle.ts';
+import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
 import { AatExporter } from '../receipts/aatExporter.ts';
 import { ConformalAatVerifier } from '../receipts/conformalAatVerifier.ts';
 import { ReliabilityReports, type ReliabilityReport } from '../eval/reliabilityReport.ts';
@@ -465,16 +467,16 @@ export class AttestKernel {
     const dir = this.certificatesDir;
     if (!dir || result.persisted !== true) return result;
     const { sessionId, events } = result;
+    const path = join(dir, AttestKernelSupport.certificateName(sessionId));
     const issue = async (): Promise<void> => {
+      const expected = this.storage.persistedView ? await this.storage.persistedView(sessionId, events) : events;
+      const committedRoot = EventMerkle.build(expected).root;
       const stored = await this.storage.load(sessionId);
-      if (!stored.length || stored.length !== events.length || stored.some((event, i) =>
-        event.sessionId !== sessionId || event.id !== events[i]?.id || event.seq !== events[i]?.seq)) {
+      if (!stored.length || stored.length !== events.length || EventMerkle.build(stored).root !== committedRoot) {
         throw new AttestError(ErrorCode.CONFLICT, '会话提交版本已变化，未签发证书');
       }
       await this.receipts?.flush();
       const signed = await this.signCertificateOf(stored, sessionId);
-      const name = AttestKernelSupport.certificateName(sessionId);
-      const path = join(dir, name);
       const previous = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
         if (error.code !== 'ENOENT') throw error;
         return undefined;
@@ -486,7 +488,7 @@ export class AttestKernel {
     };
     try {
       if (this.storage.withSessionLock) await this.storage.withSessionLock(sessionId, issue);
-      else await issue();
+      else await AsyncFileLock.run(path, issue);
       return result;
     } catch (error) {
       return { ...result, certificateError: AttestKernelSupport.messageOf(error) };

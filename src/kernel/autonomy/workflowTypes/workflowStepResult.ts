@@ -9,7 +9,7 @@ import type { VerificationState } from '../../../contracts/ports/runtime/complet
 export interface WorkflowStepResult {
   readonly id: string;
   /** 只记录待恢复的会话引用，不将审批令牌写入工作流日志。 */
-  readonly recovery?: Pick<AgentResult, 'sessionId' | 'interrupted' | 'persisted'>;
+  readonly recovery?: Pick<AgentResult, 'sessionId' | 'interrupted' | 'persisted'> & { readonly inputHash?: string };
   readonly ok: boolean;
   /**
    * 步骤**终态**（2026-10-08 增补：区分「设计内跳过」与「被上游拖死」）。

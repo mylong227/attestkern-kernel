@@ -21,13 +21,13 @@ impl CapturedPipes {
         if unsafe { CreatePipe(&mut read, &mut write, &attributes, 0) } == 0 {
             return Err(WinError::last("create sandbox output pipe"));
         }
-        let read = WinHandle::owned(read)?;
-        let write = WinHandle::owned(write)?;
+        let read = WinHandle::owned(read, "open pipe reader")?;
+        let write = WinHandle::owned(write, "open pipe writer")?;
         if unsafe { SetHandleInformation(read.raw(), HANDLE_FLAG_INHERIT, 0) } == 0 {
             return Err(WinError::last("restrict inherited pipe handles"));
         }
         let nul = WideString::new(OsStr::new("NUL"))?;
-        let input = WinHandle::owned(unsafe {
+        let input = unsafe {
             CreateFileW(
                 nul.as_ptr(),
                 GENERIC_READ,
@@ -37,7 +37,8 @@ impl CapturedPipes {
                 FILE_ATTRIBUTE_NORMAL,
                 std::ptr::null_mut(),
             )
-        })?;
+        };
+        let input = WinHandle::owned(input, "open sandbox stdin")?;
         Ok(Self {
             read: Some(read),
             write: Some(write),

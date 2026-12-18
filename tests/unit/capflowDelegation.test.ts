@@ -57,7 +57,9 @@ test('m100-capflow-delegation: 父能力集对子可见——子代未观察 web
     ])),
   );
   const result = await orchestrator.run({ task: '子任务直接跑 shell', parentSessionId: 'parent-a', depth: 0, callId: 'c1' });
-  assert.ok(result.ok, `子任务完成（child sessionId=${result.sessionId}）`);
+  assert.equal(result.ok, false, '禁止把被拒绝后未完成验证的子任务交付为成功');
+  assert.equal(result.verificationState, 'unverified');
+  assert.ok(result.error);
   const denied = result.events.find(
     (event: SessionEvent) =>
       event.type === 'tool_result' &&

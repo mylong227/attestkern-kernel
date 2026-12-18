@@ -287,7 +287,9 @@ test('WorkflowRunner：skipped / blocked 的节点事件与持久化 truncated/a
   assert.ok(updates.includes('b:failed'), 'blocked 在节点事件里归入 failed 档');
   assert.ok(updates.includes('d:skipped'), 'skipped 必须单独标注');
   const log = new WorkflowRunLog(workspace).read('w7-settled');
-  assert.equal(log.statuses.get('late'), 'done');
+  assert.equal(log.statuses.get('late'), 'failed');
+  assert.equal(log.truncated.has('late'), true);
+  assert.equal(log.aborted.has('late'), true);
 });
 
 test('WorkflowRunner：上游成功但无产出 ⇒ 下游提示词用占位文本而非 undefined', async () => {
@@ -328,6 +330,7 @@ test('WorkflowRunner：执行期父取消（预取消 / 重试间隙取消）与
   writeFileSync(join(root, 'a.txt'), 'before');
   const context: RunContext = {
     bindings: new Map(),
+    partial: new Set(), waiting: new Set(),
     runId: 'w7-exec',
     log: undefined,
     attemptBase: new Map(),
@@ -367,7 +370,7 @@ test('WorkflowRunner：有宿主绑定时回滚快照取绑定根；依赖有产
   const internals = runner as unknown as {
     execute(step: WorkflowStep, blackboard: Record<string, string>, context: RunContext): Promise<unknown>;
   };
-  const context: RunContext = { bindings: new Map(), runId: 'w7-bind', log: undefined, attemptBase: new Map() };
+  const context: RunContext = { bindings: new Map(), partial: new Set(), waiting: new Set(), runId: 'w7-bind', log: undefined, attemptBase: new Map() };
   await internals.execute(
     { id: 'a', prompt: 'A', writes: ['a.txt'], rollbackOnFailure: true },
     {},
@@ -502,7 +505,7 @@ test('WorkflowRunner：续跑回放「done 但无产出」与重复记账守卫�
   );
   assert.deepEqual(resumed, ['a']);
   assert.equal(results.length, 1);
-  const context: RunContext = { bindings: new Map(), runId: 'r', log: undefined, attemptBase: new Map() };
+  const context: RunContext = { bindings: new Map(), partial: new Set(), waiting: new Set(), runId: 'r', log: undefined, attemptBase: new Map() };
   internals.recordSettled([{ id: 'a', status: 'blocked', error: 'x' }], statuses, results, context);
   assert.equal(results.length, 1, '已终态 id 的重复记账必须被守卫拦下');
 });

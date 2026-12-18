@@ -73,8 +73,8 @@ impl WinProcess {
             return Err(WinError::last("start restricted process"));
         }
         Ok(Self {
-            process: WinHandle::owned(info.hProcess)?,
-            thread: WinHandle::owned(info.hThread)?,
+            process: WinHandle::owned(info.hProcess, "open sandbox process")?,
+            thread: WinHandle::owned(info.hThread, "open sandbox thread")?,
         })
     }
     pub(crate) fn resume(&self, job: &WinJob) -> Result<(), String> {

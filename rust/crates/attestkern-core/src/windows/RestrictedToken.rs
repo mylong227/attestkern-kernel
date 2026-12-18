@@ -23,7 +23,7 @@ impl RestrictedToken {
         if unsafe { OpenProcessToken(GetCurrentProcess(), access, &mut original) } == 0 {
             return Err(WinError::last("open process token"));
         }
-        let original = WinHandle::owned(original)?;
+        let original = WinHandle::owned(original, "open process token")?;
         let logon = LogonSid::read(original.raw())?;
         let world_text: Vec<u16> = "S-1-1-0".encode_utf16().chain(Some(0)).collect();
         let mut world = std::ptr::null_mut();
@@ -63,7 +63,7 @@ impl RestrictedToken {
             return Err(WinError::last("create write-restricted token"));
         }
         let token = Self {
-            handle: WinHandle::owned(token)?,
+            handle: WinHandle::owned(token, "create restricted token")?,
         };
         token.default_dacl(logon.raw())?;
         token.enable_traversal()?;

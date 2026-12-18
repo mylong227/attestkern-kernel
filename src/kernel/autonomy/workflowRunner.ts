@@ -52,6 +52,7 @@ import type { WorkflowRunnerOptions } from "./workflowRunner/workflowRunnerOptio
 
 import type { RunContext } from "./workflowRunner/runContext.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { createHash } from 'node:crypto';
 
 /**
  * @beta
@@ -222,6 +223,7 @@ export class WorkflowRunner {
       this.options.priority === 'spec' ? undefined : WorkflowPriority.rank(def.steps);
     const context: RunContext = {
       bindings: new Map(), recovery: replay?.recovery,
+      partial: new Set(), waiting: new Set(),
       runId,
       log,
       attemptBase: replay?.attempts ?? new Map<string, number>(),
@@ -357,7 +359,7 @@ export class WorkflowRunner {
     for (const id of replay.statuses.keys()) {
       const step = byId.get(id);
       if (!step || step.dependsOn?.some((dep) => !statuses.has(dep))) {
-        if (step?.writes?.length && replay.statuses.get(id) === 'done') {
+        if (step && WorkflowLayerPolicy.requiresConfirmedInput(step) && replay.statuses.get(id) === 'done') {
           throw new AttestError(ErrorCode.CONFLICT, `步骤 ${id} 的输入已失效，请核对先前写入后重新安排执行`);
         }
         continue;
@@ -447,12 +449,8 @@ export class WorkflowRunner {
   ): void {
     statuses.set(out.id, out.status);
     results.push(out);
-    // 失败才阻塞下游；**成功但无产出**（finalText 为 undefined）只是「没有内容可注入下游」，
-    // 若把它并入失败集合，下游会被 fail-closed 跳过、整体 ok 变 false——等于把
-    // 「这一步没吐文本」误判成「这一步失败了」，并把假故障一路传染给全部下游。
-    // 注入值的「未完成标注」口径统一在 `WorkflowStepResults.blackboardValueOf`（2026-11-08
-    // 审计 P2）：截断/熔断之外，**验证失败 / 未验证**也必须标注——子代理带着
-    // `verificationState:'failed'|'unverified'` 收尾时，它的文本不得被下游读作已确认事实。
+    if (out.recovery) context.waiting.add(out.id);
+    if (out.status === 'done' && !out.ok) context.partial.add(out.id);
     const blackboardValue = WorkflowStepResults.blackboardValueOf(out);
     if (blackboardValue !== undefined) {
       blackboard[out.id] = blackboardValue;
@@ -530,6 +528,15 @@ export class WorkflowRunner {
     context: RunContext,
   ): Promise<WorkflowStepResult> {
     const startedAt = Date.now();
+    const recovery = context.recovery?.get(step.id);
+    const stepPrompt = this.promptFor(step, blackboard);
+    const inputHash = createHash('sha256').update(stepPrompt).digest('hex');
+    const deps = step.dependsOn ?? [];
+    if (deps.some((dep) => context.partial.has(dep))) context.partial.add(step.id);
+    if (deps.some((dep) => context.waiting.has(dep)) || (context.partial.has(step.id) && WorkflowLayerPolicy.requiresConfirmedInput(step))) {
+      const failure = WorkflowStepResults.failed(step, '上游结果未确认，禁止继续执行该步骤', startedAt, this.options.onNodeUpdate);
+      return recovery ? { ...failure, recovery } : failure;
+    }
     this.options.onNodeUpdate?.({ id: step.id, status: 'running' });
     context.log?.appendStepStart(
       context.runId,
@@ -537,7 +544,6 @@ export class WorkflowRunner {
       (context.attemptBase.get(step.id) ?? 0) + 1,
     );
     const binding = this.bindingOf(step, context);
-    const recovery = context.recovery?.get(step.id);
     const attempts = recovery ? 1 : Math.max(1, Math.min(5, Math.floor(step.maxAttempts ?? 1)));
     const snapshot =
       !recovery && step.rollbackOnFailure === true && step.writes !== undefined && step.writes.length > 0
@@ -560,7 +566,9 @@ export class WorkflowRunner {
           : undefined;
       try {
         const bridge = new SubagentEventBridge();
-        const stepPrompt = this.promptFor(step, blackboard);
+        if (recovery && recovery.inputHash !== inputHash && (deps.length || recovery.inputHash !== undefined)) {
+          throw new AttestError(ErrorCode.CONFLICT, '挂起步骤输入已变化或无法核对，请宿主确认旧会话');
+        }
         if (recovery && !binding?.recover) throw new AttestError(ErrorCode.NOT_READY, '等待宿主恢复会话，禁止自动重跑');
         const outcome = recovery ? await binding!.recover!(recovery.sessionId, controller.signal)
           : binding ? await binding.execute(stepPrompt, controller.signal)
@@ -569,7 +577,8 @@ export class WorkflowRunner {
         if (timedOut) {
           throw new AttestError(ErrorCode.TIMEOUT, `步骤超时（${String(step.timeoutMs)}ms，已中止）`);
         }
-        return WorkflowStepResults.done(step, outcome, startedAt, this.options.onNodeUpdate);
+        const result = WorkflowStepResults.done(step, outcome, startedAt, this.options.onNodeUpdate);
+        return result.recovery ? { ...result, recovery: { ...result.recovery, inputHash } } : result;
       } catch (error) {
         lastError = timedOut
           ? `步骤超时（${String(step.timeoutMs)}ms，已中止）`

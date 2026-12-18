@@ -72,19 +72,12 @@ export class LspJsonRpcConnection {
       return;
     }
     this.started = true;
-    // Windows 上 PATH 里的可执行入口**绝大多数是 `.cmd` 包装**（`npx.cmd` / `tsserver.cmd` 等），
-    // 而 Node 的 `spawn` 在不带 shell 时**不会**去解析这些包装 ⇒ 直接 ENOENT
-    // （2026-10-02 实测：配置 `npx --yes typescript-language-server --stdio` 时 spawn npx ENOENT，
-    // 尽管同一条命令在 shell 里可用）。故仅在 win32 借道 cmd.exe 解析。
-    // Linux/macOS 保持 `shell: false` 不变（零回归、也避免参数被 shell 二次解析）。
-    // 命令与参数来自**用户配置**而非模型输入，借道 shell 不构成新增注入面。
+    // 直接启动 .exe，确保 forceClose 回收的是服务进程。Windows 的 npx 等 .cmd 入口仍需 shell 解析。
     this.proc = spawn(this.options.command, [...this.options.args], {
       stdio: ['pipe', 'pipe', 'inherit'],
       // CR P2：LSP 子进程不再继承完整宿主环境（与 shell 工具同一白名单）。
       env: KernelEnv.childProcess(),
-      // 平台专属：Windows 需要借道 cmd.exe 解析 npx/批处理垫片；POSIX 主机上该分支不可达（Linux CI 覆盖）。
-      /* v8 ignore next 1 */
-      ...(process.platform === 'win32' ? { shell: true } : {}),
+      shell: process.platform === 'win32' && !this.options.command.toLowerCase().endsWith('.exe'),
     });
     // 吞掉断开后的 EPIPE/ENOPIPE：关闭阶段向已退出的子进程写入属正常竞态，不应上抛。
     this.proc.stdin?.on('error', () => undefined);
@@ -94,9 +87,6 @@ export class LspJsonRpcConnection {
       this.dead = true;
       this.pending.failAll(new Error(`LSP 子进程已退出`));
     });
-    // 平台边界：win32 走 shell:true 后 spawn 恒能启动 cmd.exe（失败表现为非零退出，走 exit 分支）；
-    // 真正的 spawn 'error' 只在 POSIX 且命令不存在时出现（Linux CI 覆盖）。
-    /* v8 ignore next 3 */
     this.proc.on('error', (error: Error) => {
       this.dead = true;
       this.pending.failAll(error);

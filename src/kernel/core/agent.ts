@@ -495,11 +495,16 @@ export class Agent implements AgentPort {
     const { sourceId, prompt, sessionId, images, files, resumes } = input;
     const mode: 'run' | 'resume' | 'fork' =
       sourceId === undefined ? 'run' : sessionId === sourceId ? 'resume' : 'fork';
+    let releaseCreation: (() => void) | undefined;
     return KernelEnv.withSnapshot(this.environment, () => log.withTrace(Logger.nextTraceId(sessionId), async () => {
       log.info('session.start', { sessionId, mode, sourceId });
       const eventLog = new AppendOnlyEventLog();
-      if (input.explicit && (await this.runtime.storage.load(sessionId)).length > 0) {
-        throw new AttestError(ErrorCode.CONFLICT, '会话已存在，请使用 resume 续跑');
+      if (input.explicit) {
+        releaseCreation = await this.runtime.storage.reserveCreation?.(sessionId);
+        if ((await this.runtime.storage.load(sessionId)).length > 0) {
+          throw new AttestError(ErrorCode.CONFLICT, '会话已存在，请使用 resume 续跑');
+        }
+        this.sessions.checkReservation(sessionId);
       }
       if (input.history) {
         eventLog.hydrate(input.history);
@@ -597,7 +602,10 @@ export class Agent implements AgentPort {
         persisted: persistenceFailure === undefined,
         ...(persistenceFailure === undefined ? {} : { error: persistenceFailure }),
       });
-    })).finally(releaseSlot);
+    })).finally(() => {
+      releaseSlot();
+      releaseCreation?.();
+    });
   }
 
   /**

@@ -31,6 +31,11 @@ export class WorkflowLayerPolicy {
     return step.tools.some((name) => MUTATING_TOOLS.has(name));
   }
 
+  /** 宿主声明了写入，或工具授权允许写入时，不得据未确认的输入执行或重做。 */
+  public static requiresConfirmedInput(step: WorkflowStep): boolean {
+    return Boolean(step.writes?.length) || this.mayWrite(step);
+  }
+
   /**
    * 该层是否必须**串行**执行。
    *

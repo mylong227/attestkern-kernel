@@ -455,6 +455,9 @@ describe('AcpServer prompt 与取消', () => {
       });
       assert.deepEqual(end.result, { stopReason: 'end_turn' });
       assert.equal(harness.factory.runtime.prompts[0], '第一行\n第二行');
+      harness.factory.runtime.runResult = { steps: 1, aborted: false, truncated: false, verificationState: 'failed' };
+      const failed = await harness.client.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: '核验' }] });
+      assert.deepEqual(failed.result, { stopReason: 'end_turn', _meta: { 'attestkern/verificationState': 'failed' } });
       harness.factory.runtime.runResult = { steps: 3, aborted: false, truncated: true };
       const truncated = await harness.client.request('session/prompt', {
         sessionId,

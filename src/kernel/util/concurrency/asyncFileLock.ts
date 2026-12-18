@@ -15,6 +15,13 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
 
 /** 异步文件锁（同一 target 的跨进程互斥）。 */
 export class AsyncFileLock {
+  /** 独立的创建租约，模型运行期间不占用数据库或普通读写锁。 */
+  public static async reserveCreation(target: string): Promise<() => void> {
+    const lock = new AsyncFileLock(resolve(target) + '.create', { waitMs: 0 });
+    if (!await lock.acquire()) throw new AttestError(ErrorCode.SESSION_BUSY, '同名会话正在创建');
+    return () => lock.release();
+  }
+
   private static readonly owners = new AsyncLocalStorage<ReadonlyMap<string, { readonly guard: () => void; active: boolean }>>();
 
   public static async run<T>(

@@ -12,7 +12,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import { Agent } from '../../src/kernel/core/agent.ts';
 
 import { SubagentOrchestrator } from '../../src/kernel/subagent/subagentOrchestrator.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
@@ -62,26 +63,45 @@ const emptyTools: ToolPort = {
   execute: async (call) => ({ callId: call.id, ok: true, output: '' }),
 };
 
+const portsOf = (workspace: string, storage: RecordingStorage): SubagentPortsShape => ({
+  model: new FailingModel(),
+  tools: emptyTools,
+  storage: storage as unknown as MemoryStorage,
+  events: new SilentEventPort(),
+  sandbox: new PassthroughSandbox(),
+  approvals: new AutoApproval(),
+  escalation: new AutoEscalation(),
+  elevatedSandbox: new PassthroughSandbox(),
+  spill: new MemorySpill(),
+  spiller: { apply: async (_tool: string, result: unknown) => result },
+  workspaceRoot: workspace,
+  maxSteps: 2,
+  longTermMemory: {},
+  goalMaxIterations: 1,
+} as unknown as SubagentPortsShape);
+
+test.each([{ aborted: true }, { truncated: true }, { verificationState: 'failed' as const },
+  { verificationState: 'unverified' as const }, { interrupted: true }, { persisted: false }])(
+  '未完成的子回合不得作为成功结果交付 %o', async (state) => {
+    const workspace = mkdtempSync(join(tmpdir(), 'attestkern-child-state-'));
+    const run = vi.spyOn(Agent.prototype, 'runTask').mockResolvedValue({ sessionId: 'child', steps: 1, events: [], ...state });
+    try {
+      const runner = new SubagentOrchestrator(portsOf(workspace, new RecordingStorage()), { maxSteps: 2, maxDepth: 2 });
+      const result = await runner.run({ task: '状态检查', parentSessionId: 'parent', depth: 1 });
+      assert.equal(result.ok, false);
+      assert.equal(result.sessionId, 'child');
+      assert.ok(result.error);
+    } finally {
+      run.mockRestore();
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  });
+
 test('子代理失败仍保留轨迹与真实 sessionId，并进父子树', async () => {
   const workspace = mkdtempSync(join(tmpdir(), 'attestkern-subagent-fail-'));
   try {
     const storage = new RecordingStorage();
-    const ports = {
-      model: new FailingModel(),
-      tools: emptyTools,
-      storage: storage as unknown as MemoryStorage,
-      events: new SilentEventPort(),
-      sandbox: new PassthroughSandbox(),
-      approvals: new AutoApproval(),
-      escalation: new AutoEscalation(),
-      elevatedSandbox: new PassthroughSandbox(),
-      spill: new MemorySpill(),
-      spiller: { apply: async (_tool: string, result: unknown) => result },
-      workspaceRoot: workspace,
-      maxSteps: 2,
-      longTermMemory: {},
-      goalMaxIterations: 1,
-    } as unknown as SubagentPortsShape;
+    const ports = portsOf(workspace, storage);
     const orchestrator = new SubagentOrchestrator(ports, { maxSteps: 2, maxDepth: 2 });
 
     const result = await orchestrator.run({

@@ -164,9 +164,10 @@ export class SubagentRunner {
     bridge: SubagentEventBridge,
     startedAt: number,
   ): SubagentResult {
-    const error = WorkflowStepResults.recoveryReason(outcome);
+    const error = WorkflowStepResults.recoveryReason(outcome) ?? WorkflowStepResults.incompletenessPrefixOf(outcome).trim();
     return {
-      ok: !error, ...(error ? { error, interrupted: outcome.interrupted, persisted: outcome.persisted } : {}),
+      ok: !WorkflowStepResults.isIncomplete(outcome),
+      ...(error ? { error, interrupted: outcome.interrupted, persisted: outcome.persisted } : {}),
       sessionId: outcome.sessionId,
       output: outcome.finalText ?? '',
       steps: outcome.steps,

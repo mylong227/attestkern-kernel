@@ -12,6 +12,7 @@ import { SqliteStorage } from '../../src/kernel/adapters/storage/sqliteStorage.t
 import { EncryptedStorage } from '../../src/kernel/adapters/storage/encryptedStorage.ts';
 import { AesGcmTextCodec } from '../../src/kernel/adapters/memory/aesGcmTextCodec.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
+import { ExecutionCertificates } from '../../src/kernel/receipts/executionCertificate/executionCertificates.ts';
 
 let workspaceRoot: string;
 const factory = new EventFactory();
@@ -173,6 +174,76 @@ it('新建拒绝重复 ID；存取快照隔离，过期追加无法改写历史'
     Object.assign(snapshot[0]!, { id: 'modified' });
     expect(await storage.load('same')).toEqual(history);
     expect((await kernel.resume('same', 'next')).persisted).toBe(true);
+  } finally { await kernel.close(); }
+});
+
+it.each(['jsonl', 'sqlite', 'encrypted'])('两个 %s 实例同时新建同一 ID 时，只有一方调用模型', async (type) => {
+  const open = () => {
+    if (type === 'sqlite') return new SqliteStorage(join(workspaceRoot, 'shared.sqlite'));
+    const store = new JsonlStorage(join(workspaceRoot, 'shared'));
+    return type !== 'encrypted' ? store : new EncryptedStorage(store, new AesGcmTextCodec({
+      keyFile: join(workspaceRoot, 'shared.key'), envVar: 'TEST_CHECKPOINT_KEY',
+    }));
+  };
+  const hit = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const generate = vi.fn(async () => { hit.resolve(); await release.promise; return { text: 'done' }; });
+  const stores = [open(), open()] as const;
+  const create = (storage: typeof stores[number]) => AttestKernel.create({ workspaceRoot, workbench: false, storage, model: { ...model, generate } });
+  const left = await create(stores[0]);
+  const right = await create(stores[1]);
+  const task = left.runTask('one', undefined, undefined, 'shared');
+  try {
+    await Promise.race([hit.promise, task]);
+    await expect(right.runTask('two', undefined, undefined, 'shared')).rejects.toMatchObject({ code: 'SESSION_BUSY' });
+    release.resolve();
+    expect((await task).persisted).toBe(true);
+    await expect(right.runTask('again', undefined, undefined, 'shared')).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect((await right.resume('shared', 'next')).persisted).toBe(true);
+  } finally {
+    release.resolve();
+    await Promise.allSettled([task]);
+    await Promise.all([left.close(), right.close()]);
+    for (const storage of stores) if (storage instanceof SqliteStorage) storage.close();
+  }
+});
+
+it('JSONL 大附件外置后使用已落盘表示离线核验证书', async () => {
+  const storage = new JsonlStorage(join(workspaceRoot, 'data'));
+  const kernel = await AttestKernel.create({ workspaceRoot, workbench: false, storage, model,
+    receipts: { certificates: true, issuerId: 'local' } });
+  try {
+    const result = await kernel.runTask('record', undefined, [{
+      name: 'probe.pdf', mediaType: 'application/pdf', data: Buffer.alloc(220_000).toString('base64'),
+    }], 'attachment');
+    expect(result.certificateError).toBeUndefined();
+    const history = await storage.load('attachment');
+    expect(JSON.stringify(history)).toContain('attachments/');
+    const signed = JSON.parse(readFileSync(join(kernel.certificatesDir!, 'attachment.json'), 'utf8'));
+    expect(ExecutionCertificates.verify(history, signed, { trustStore: kernel.receipts!.trustStore() }))
+      .toMatchObject({ ok: true, signatureChecked: true });
+  } finally { await kernel.close(); }
+});
+
+it('回读的事件身份相同但正文变化时拒绝覆盖已签证书', async () => {
+  const storage = new MemoryStorage();
+  const kernel = await AttestKernel.create({ workspaceRoot, workbench: false, storage, model,
+    receipts: { certificates: true, issuerId: 'local' } });
+  try {
+    const first = await kernel.runTask('record', undefined, undefined, 'sample');
+    const read = () => readFileSync(join(kernel.certificatesDir!, 'sample.json'));
+    const original = read();
+    const load = storage.load.bind(storage);
+    vi.spyOn(storage, 'load').mockImplementation(async (id) => {
+      const events = await load(id);
+      if (events.length > first.events.length) Object.assign(events[0]!, { payload: { changed: true } });
+      return events;
+    });
+    const next = await kernel.resume('sample', 'again');
+    expect(next.persisted).toBe(true);
+    expect(next.certificateError).toMatch(/版本已变化/u);
+    expect(read()).toEqual(original);
   } finally { await kernel.close(); }
 });
 
