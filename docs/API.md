@@ -93,8 +93,7 @@ console.log(result.finalText);
 
 除顶层 60 符号外，应用优先使用 curated 子路径（每个都是纯再导出桶）；完整 16 条清单见 §3。
 
-深路径闭包已移除：`exports` 只剩 18 条（2 根 + 16 curated）；调用方通过语义子路径接入，
-`api:check` 与构建时导出闭包检查核对本包承诺面。
+`exports` 共 18 条（2 根 + 16 curated）；`api:check` 与构建时导出闭包检查核对本包承诺面。
 
 ## 2.2 顶层公开面（60 符号）
 
@@ -132,7 +131,7 @@ console.log(result.finalText);
 - `ToolContext` — 执行上下文（sessionId、workspaceRoot、signal、environment、delegation、ctxIsolation）。
 - `ToolResult` — 执行结果（callId、ok、output / error、files、exitCode、errorCode）。
 - `ToolInputSink` — 工具参数流式观察端口（UI 实时渲染，不进事实日志）。
-- `StoragePort` — 会话事件持久化插口（save / load + 可选 append / listSessions / withSessionLock / close）。
+- `StoragePort` — 事件持久化插口（save / load + 可选 append / listSessions / withSessionLock / reserveCreation / persistedView / close）。
 - `KvPort` — 通用键值插口（get / set / delete / has / keys / list / close）。
 - `ApprovalPort` — 审批插口：`decide(request)`；可选 `permitsEverything` 是**行为自述**（放权端口必须声明，组合守卫据此拒绝「放权审批 × 非隔离沙箱」，不能只靠端口名）。
 - `ApprovalRequest` — 审批请求（sessionId、toolName、target、args、source）。
@@ -244,10 +243,9 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 ### B+ 方案剩余内核侧能力（`/receipts` / `/sandbox` / `/runtime`）
 
-- **默认见证策略档**（`WitnessProfilePolicy`，`/receipts`）：叠加在 `WitnessQuorumVerifier` 之上的封顶层，
-  档位只降不升。`strict`（默认）在缺独立外部时间锚时把 `witnessed` 封顶为 `anchored`；`balanced`
-  允许保留 `witnessed` 但显式标注 `BALANCED_WITNESS_WITHOUT_EXTERNAL_ANCHOR`；quorum 不安全
-  （`2k−n>f` 不成立）一律降档。非法输入归一为最保守值。
+- **默认见证策略档**（`WitnessProfilePolicy`，`/receipts`）：叠加在 `WitnessQuorumVerifier` 上，档位只降不升。
+  `strict`（默认）缺独立外部时间锚时把 `witnessed` 封顶为 `anchored`；`balanced` 保留 `witnessed` 但标注
+  `BALANCED_WITNESS_WITHOUT_EXTERNAL_ANCHOR`；`2k−n>f` 不成立或输入非法一律归最保守值。
 - **网络隔离后端端口**（`NetworkIsolationBackendPort` / `NetworkIsolationBackendResolver`，`/sandbox`）：
   文档 P2「保留端口、不默认绑定」——宿主注入带证据的 canary 探针（WFP / AppContainer / MXC /
   Landlock TCP / netns-proxy 由边界外实现），内核只做 fail-closed 判定。无后端、平台不符、探针异常、
@@ -263,9 +261,9 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
   本仓不发这两个键（历史/外部 trace 才可能带），故只提供消费侧归并，不新增 emit 键（标准键集仍逐字钉死）。
 
 `AuditEvidenceComposer.compose(bundle)` 用 JCS/SHA-256 绑定除 `evidence` 外的包内容。
-`exportAuditBundle` 支持 `evidenceSigner` 和 `transparencyAnchor`，再次导出预签证据时复用原时间并核对主体。
-`verifyBundle --require-evidence` 拒绝无证据审计包和披露包。仅签名、未锚定的审计包使用
-`node scripts/verifyBundle.ts bundle.json trust.json --signature-only`，信任文件须含包和证据签名者的公钥。
+`exportAuditBundle` 支持 `evidenceSigner` / `transparencyAnchor`，再导出预签证据复用原时间并核对主体。
+`verifyBundle --require-evidence` 拒绝无证据审计/披露包。仅签名未锚定的包用
+`node scripts/verifyBundle.ts bundle.json trust.json --signature-only`，信任文件须含包与证据签名者公钥。
 
 ## 4. 配置
 
@@ -443,15 +441,16 @@ interface ToolPort {
   lastFailure?(sessionId: string): string | undefined;
 }
 interface StoragePort {
-  readonly name: string; readonly location?: string;
+  readonly name: string; readonly location?: string; readonly atomicAppend?: boolean; readonly journalCodec?: TextCodec;
   save(sessionId: string, events: readonly SessionEvent[]): Promise<void>;
   load(sessionId: string): Promise<readonly SessionEvent[]>;
   append?(sessionId: string, events: readonly SessionEvent[], fromCount: number): Promise<void>;
   writeSummary?(sessionId: string, events: readonly SessionEvent[]): Promise<void>;
   listSessions?(): Promise<readonly string[]>;
   withSessionLock?<T>(sessionId: string, operation: () => Promise<T>): Promise<T>;
-  /** 释放后端句柄（可选；SQLite 必须实现且幂等）。宿主注入的端口由宿主自己关闭。 */
-  close?(): void;
+  reserveCreation?(sessionId: string, onLost?: () => void): Promise<() => void>;
+  persistedView?(sessionId: string, events: readonly SessionEvent[]): Promise<readonly SessionEvent[]>;
+  close?(): void; // SQLite 等句柄须幂等关闭；宿主注入的端口由宿主关闭
 }
 interface SandboxPort {
   readonly name: string; check(action: SandboxAction): Promise<SandboxDecision>;
@@ -484,9 +483,16 @@ interface RetrievalPort { // @beta
 }
 ```
 
-`UserResponder` 类型经 `@attestkern/kernel/contracts` 取；`RetrievalPort`
-未开 deep export，只能按结构化对象注入 `config.retrieval`（`{ name, index, search }`）。配套类型
-（`SandboxAction` / `SandboxDecision`）在 `@attestkern/kernel/contracts`。
+`UserResponder`、`SandboxAction`、`SandboxDecision` 类型经 `@attestkern/kernel/contracts` 取；
+`RetrievalPort` 未开 deep export，只能按结构注入 `config.retrieval`（`{ name, index, search }`）。
+
+### 5.1 宿主接入
+
+[指南与示例](../examples/host-integration/README.md)。
+
+- `migrateLegacy(sessionId,label,approved?)`（`/runtime`）：缺 `approved` 仅预览；原样回传预览才提交，摘要不符或重复确认 `CONFLICT`；不改主历史、不删旧快照。
+- `StoragePort.reserveCreation(sessionId,onLost?)`：跨进程互斥、幂等释放；覆盖执行期，丢失即取消；`MemoryStorage` 不跨进程。
+- `bindStep`：`execute/reconcile(prompt,signal,key)` 共用键；`reconcile` 返回回执，或确无写入才 `'retry'`；`recover(sessionId,signal)` 无键。业务写入与回执由宿主原子保存，文件回滚不撤销外部效果。
 
 ## 6. 错误与取消
 
@@ -555,7 +561,7 @@ const files = await handle.exportBundle();   // pack.json + trust.json (+ summar
 console.log(files.directory, AuditPacks.verify(pack, handle.trustStore()).ok);
 ```
 
-`AttestKernel` 的三个导出方法（**落盘并返回文件路径**，缺省目录在 `<workspace>/.attestkern/`）：
+`AttestKernel` 的三个导出方法（**落盘并返回文件路径**，缺省 `<workspace>/.attestkern/`）：
 
 ```ts
 exportAuditBundle(sessionIds: readonly string[], directory?: string,
@@ -573,22 +579,15 @@ exportDisclosurePack(selections: readonly { sessionId: string; indices: readonly
 
 ## 8. 兼容性
 
-- **顶层 60 符号不变**：新增 / 删除 / 改名都要显式 `node scripts/apiSurface.ts --update-golden` 并记
-  CHANGELOG；`npm run api:check` 比对 golden 快照，超限或漂移即红。
-- **子路径**：根入口是唯一兼容承诺面；16 条 curated 子路径是公开语义入口（不承诺内部实现兼容），
-  深路径闭包为 0；`api:check` 只核对本仓公开入口与 golden 快照。消费方集成由各自仓库验收。
-- `exports` 子路径条数被 `drift:check` 的 `pkg.subpaths` 计量，只降不升；端口只增可选方法（`?`），
-  新增**必选**方法属于破坏性变更。
+- 顶层 60 符号与 curated 子路径只保证公开语义；增删改名须更新 `api:check` golden 并记 CHANGELOG。
+- `pkg.subpaths` 只降不升，深路径闭包为 0；端口只增可选方法（`?`），必选方法属破坏性变更。
 
 ### HTTP 操作授权与硬预算
 
-AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调在批量分派前逐项判定。
-返回 false 或抛错会拒绝，非回环监听必须同时配置令牌和该回调。请求头只提供身份输入，
-宿主负责验证身份并核对会话归属。
-
-硬预算请求必须提供正的有限 `maxOutputTokens`；输入估算取现有估算与消息 UTF-8 字节数
-的较大值，再计工具 schema。供应商真实计费、隐藏 token、图片和实时价格仍须由宿主核对；
-该估算不能替代供应商账单。
+AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调逐项判定。返回 false 或抛错即拒绝，
+非回环监听必须同时配置令牌和该回调；请求头只提供身份输入，宿主验证身份并核对会话归属。
+硬预算请求须有正的有限 `maxOutputTokens`；输入估算取现有估算与消息 UTF-8 字节数的较大值，再计工具 schema。
+供应商真实计费、隐藏 token、图片和实时价格须由宿主核对；估算不替代供应商账单。
 
 ## 9. 自动化、RPC 与文件审计扩展
 

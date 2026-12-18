@@ -119,6 +119,7 @@ export * from './kernel/util/arrayAt.ts';
 export * from './kernel/util/asyncChildProcess.ts';
 export * from './kernel/util/builtinDefaults.ts';
 export * from './kernel/util/concurrency/fileLock.ts';
+export * from './kernel/util/concurrency/asyncFileLock.ts';
 export * from './kernel/util/concurrency/pendingRequests.ts';
 export * from './kernel/util/concurrency/retry.ts';
 export * from './kernel/util/ed25519PublicKey.ts';

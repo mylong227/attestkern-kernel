@@ -18,6 +18,7 @@ import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
 import { SnapshotFileIo } from './snapshotFileIo.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
+export type { CheckpointMeta } from "../../contracts/ports/runtime/checkpointManager/checkpointMeta.ts";
 
 /** 索引键前缀：用于在该 session 下登记全部检查点 meta（StoragePort 无 list，故自管索引）。 */
 const INDEX_PREFIX = 'checkpoint_index:';
