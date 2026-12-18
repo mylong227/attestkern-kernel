@@ -56,6 +56,10 @@ export type {
 export { AuthZenFloorPolicy } from './kernel/adapters/policy/authZenFloorPolicy.ts';
 export { AuthZenRequestGuard } from './kernel/adapters/policy/authZenRequestGuard.ts';
 export { AuthZenFactsProjector } from './kernel/adapters/policy/authZenFactsProjector.ts';
+// P1-E Wasm 内嵌形态：宿主注入签名策略包，内核可证伪验签/钉住/隔离执行/fail-closed。
+export { WasmPolicyEvaluator } from './kernel/adapters/policy/wasmPolicyEvaluator.ts';
+export type { WasmRunnerPort } from './contracts/ports/security/authzen/wasmRunnerPort.ts';
+export type { WasmPolicyBundle } from './contracts/ports/security/authzen/wasmPolicyBundle.ts';
 export type { AuthZenActor } from './contracts/ports/security/authzen/authZenActor.ts';
 export type { AuthZenAction } from './contracts/ports/security/authzen/authZenAction.ts';
 export type { AuthZenResource } from './contracts/ports/security/authzen/authZenResource.ts';

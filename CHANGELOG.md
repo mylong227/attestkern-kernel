@@ -1,6 +1,7 @@
 ## Unreleased — 2026-12-15
 
 ### Added
+- P1-E Wasm 内嵌策略形态（`WasmPolicyEvaluator`，`/governance` 子路径）：宿主注入签名 wasm 策略包，内核四道 fail-closed 门禁——包形状 / 模块字节 SHA-256 钉住且与 DSSE payload 逐字节一致（防篡改与旧 bundle 重放）/ Sigstore bundle v0.3 验签+信任根+identity+issuer+tlog / 内置 wasm 档 fuel 执行且入口返回值只能是 permit/deny/ask；作为 AuthZenDecisionPort 接入 floor 后 floor 拒绝不可放宽，属性缺失不触碰执行器。内核不内置 OPA/Cedar 引擎（策略包由宿主编译签名），附 7 个可证伪用例与 100% 覆盖。
 - 多模型 k≥5 评测预算档位准入（`EvalBudgetProfilePolicy`，`/eval` 子路径 + `eval:budget` CLI）：发布前档要求去重模型数≥2、k≥5、评测凭据与预算获批、花费不超预算、held-out 摘要与公开集分离且合法、容器摘要合法；任一缺口即降为 smoke 且 `releaseEligible=false`，档位只降不升，不运行模型、不伪造评测结果。日常档单模型冒烟形状合法即放行，永不获得发布准入。统计强度仍复用 `EvalReleaseGate`，附 13 个可证伪用例与 CLI 自检。
 - 官方 MCP conformance 实机运行器（`npm run conformance:run`）：启动真实内核 MCP HTTP 端点（或 `--url` 外部端点），精确调用 `@modelcontextprotocol/conformance@0.2.0-alpha.12` 的 `--requirements 2026-07-28` 冻结要求集；只合并必需 server 场景，要求集 SHA-256 与 `defaults/conformance-baseline.json` 钉死，预期失败项转通过即 stale-baseline 判红；已接入 `npm run verify` 的 build 后阶段。
 - 评测子路径补齐 `StratifiedBootstrapEstimator`、`EvalGateConfidenceIntervals`、`EvalGateStratum`、`EvalFailureClass`、`EvalRecoveryLabel` 公开导出；`EvalReleaseGate` 输出分层配对检验、BH FDR q 值、95% 分层 bootstrap 区间、12 类失败分类与 4 类恢复标签。

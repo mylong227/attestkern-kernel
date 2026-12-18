@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-17",
   "metrics": {
     "src.lines": {
-      "max": 200723,
-      "note": "理由：全量闭环落地：P0-B 评测证据/Wilcoxon、P0-C 12 变异算子与 v8 索引、P0-A Rekor v2 适配器/Sigstore bundle 验证器/链上 checkpoint、P1-D provider.name emit、P1-F trust/recency 加权与 nDCG/p95；新增源码行数无法回到旧预算"
+      "max": 200930,
+      "note": "P1-E Wasm 内嵌形态闭环：新增 WasmPolicyEvaluator（bundle 验签+SHA256 钉住+隔离执行+决策白名单 fail-closed）、WasmPolicyBundle 与 WasmRunnerPort 两个单类型契约，源码+207 行/3 文件/1 导出类、index 单根不可达行+207，旧预算不可达"
     },
     "src.files": {
-      "max": 2939,
-      "note": "理由：全量闭环新增契约/实现文件（评测证据、Rekor v2、透明锚回写、Sigstore bundle），按 boundary 规则 9 一文件一类型拆分后旧值不可达"
+      "max": 2942,
+      "note": "P1-E Wasm 内嵌形态闭环：新增 WasmPolicyEvaluator（bundle 验签+SHA256 钉住+隔离执行+决策白名单 fail-closed）、WasmPolicyBundle 与 WasmRunnerPort 两个单类型契约，源码+207 行/3 文件/1 导出类、index 单根不可达行+207，旧预算不可达"
     },
     "src.exportClasses": {
-      "max": 961,
-      "note": "理由：全量闭环新增 RekorV2AnchorAdapter / TransparencyCheckpointRecorder / SigstoreBundleVerifier 三个导出类，旧值不可达"
+      "max": 962,
+      "note": "P1-E Wasm 内嵌形态闭环：新增 WasmPolicyEvaluator（bundle 验签+SHA256 钉住+隔离执行+决策白名单 fail-closed）与 WasmPolicyBundle 契约、WasmRunnerPort 最小执行端口，源码+200 行/2 文件/1 导出类、index 单根不可达行+200，旧预算不可达"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -79,8 +79,8 @@
       "note": "理由：verify 新增 mutation:gate 叶子检查，旧值不可达"
     },
     "reach.indexUnreachableLines": {
-      "max": 31090,
-      "note": "理由：全量闭环新增评测证据/透明锚/Sigstore 验证等纯类型与纯静态类，index 单根不可达行随之增加，旧预算不可达"
+      "max": 31297,
+      "note": "P1-E Wasm 内嵌形态闭环：新增 WasmPolicyEvaluator（bundle 验签+SHA256 钉住+隔离执行+决策白名单 fail-closed）与 WasmPolicyBundle 契约、WasmRunnerPort 最小执行端口，源码+200 行/2 文件/1 导出类、index 单根不可达行+207（含 WasmRunnerPort 单类型拆分 +7），旧预算不可达"
     }
   }
 }

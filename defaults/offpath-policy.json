@@ -2097,6 +2097,18 @@
     {
       "file": "src/kernel/receipts/evidence/sigstoreBundleVerifier.ts",
       "reason": "可选外部证据离线验证器（/receipts 子路径显式引用）"
+    },
+    {
+      "file": "src/kernel/adapters/policy/wasmPolicyEvaluator.ts",
+      "reason": "P1-E 可选 Wasm 策略执行器（宿主注入签名策略包，/governance 子路径显式引用）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/wasmPolicyBundle.ts",
+      "reason": "P1-E Wasm 策略包纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/wasmRunnerPort.ts",
+      "reason": "P1-E Wasm 执行端口最小面纯类型（规则 9 单类型拆分）"
     }
   ]
 }
