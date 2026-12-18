@@ -5,7 +5,7 @@
  * 命名空间导出（`export * as X`）按**展开后的成员数**计（2026-11-04 加固，盘点绕过 #3）：
  * 旧实现只数符号名，`export * as Internal from './kernel/index.ts'` 携带 27 个符号却只占 1 格。
  */
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 

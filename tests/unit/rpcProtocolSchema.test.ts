@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import type { RpcFieldSchema } from '../../src/contracts/ports/protocol/rpcFieldSchema.ts';
 import type {
@@ -299,7 +299,8 @@ test('RPC schema：数组枚举生成合法 TypeScript 并通过编译', () => {
   const generated = new RpcClientGenerator(schema).generateTs();
   assert.match(generated, /readonly \("a" \| "b"\)\[\]/u);
   const fileName = 'generated.ts';
-  const options = { noEmit: true, strict: true, target: ts.ScriptTarget.ES2022 };
+  // 生成物无 import：跳过模块与自动 @types 解析，避免全量并发下的编译超时。
+  const options = { noEmit: true, strict: true, target: ts.ScriptTarget.ES2022, noResolve: true, types: [] };
   const host = ts.createCompilerHost(options);
   const originalGetSourceFile = host.getSourceFile.bind(host);
   host.getSourceFile = (name, languageVersion, onError, shouldCreateNewSourceFile) =>

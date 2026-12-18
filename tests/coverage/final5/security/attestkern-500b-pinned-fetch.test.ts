@@ -37,6 +37,9 @@ vi.mock('undici', () => ({
       return undefined;
     }
   },
+  fetch: (): never => {
+    throw new Error('unexpected undici.fetch call');
+  },
 }));
 
 import { PinnedFetch } from '../../../../src/kernel/security/pinnedFetch.ts';

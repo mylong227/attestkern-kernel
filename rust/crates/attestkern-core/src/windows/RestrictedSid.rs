@@ -1,4 +1,5 @@
 use super::{local_memory::LocalMemory, wide_string::WideString, win_error::WinError};
+use crate::Sha256Hex;
 use sha2::{Digest, Sha256};
 use std::{ffi::OsStr, path::Path};
 use windows_sys::Win32::Security::{Authorization::ConvertStringSidToSidW, PSID};
@@ -10,7 +11,7 @@ pub(crate) struct RestrictedSid {
 impl RestrictedSid {
     pub(crate) fn create(root: &Path) -> Result<Self, String> {
         let digest = Sha256::digest(root.to_string_lossy().to_lowercase().as_bytes());
-        let key = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+        let key = Sha256Hex::encode(digest.as_slice());
         let mut name = String::from("S-1-9-1330466377-1");
         for part in digest.as_chunks::<4>().0 {
             name.push_str(&format!("-{}", u32::from_le_bytes(*part)));

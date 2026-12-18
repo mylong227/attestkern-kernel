@@ -55,7 +55,8 @@ export class JoseReceiptSigner implements ReceiptSigner {
     const key: unknown = this.privateKey;
     if (typeof key === 'object' && key !== null && 'algorithm' in key && 'type' in key) {
       // webcrypto CryptoKey（jose generateKeyPair 的形态）
-      const sig = await crypto.subtle.sign('Ed25519', key as never, payloadBytes);
+      const bytes = new Uint8Array(payloadBytes);
+      const sig = await crypto.subtle.sign('Ed25519', key as never, bytes);
       return new Uint8Array(sig);
     }
     return new Uint8Array(signSync(null, payloadBytes, key as never));

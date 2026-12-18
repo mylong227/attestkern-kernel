@@ -5,7 +5,7 @@
  * `new AttestError(...)` / `new TypeError(...)` 不计入；换行书写由 AST 自然覆盖。
  * 注释与字符串里的 `throw new Error(` 不是抛出点。
  */
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 
 /** 识别未带机读错误码的裸 `throw new Error(...)`。 */
 export class BareThrowScanner {

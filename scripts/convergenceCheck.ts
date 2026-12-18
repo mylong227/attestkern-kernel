@@ -15,7 +15,7 @@ import { ProcessEnvSiteScanner } from './lib/processEnvSiteScanner.ts';
 import { RuntimeConfigReadScanner } from './lib/runtimeConfigReadScanner.ts';
 import { BareThrowScanner } from './lib/bareThrowScanner.ts';
 import { VerifyGates } from './lib/verifyGates.ts';
-import type { SourceFile } from 'typescript';
+import type { SourceFile } from 'typescript-legacy';
 import type { DriftMetric } from "./convergenceCheck/driftMetric.ts";
 import type { BudgetEntry } from "./convergenceCheck/budgetEntry.ts";
 import type { BudgetFile } from "./convergenceCheck/budgetFile.ts";

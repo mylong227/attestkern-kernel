@@ -8,7 +8,7 @@
  *
  * 统计的是「env 读取表达式」本身，后续成员链不重复计数（`process.env.X.Y` 仍是 1 处）。
  */
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 
 /** 识别 `process.env` / `process['env']` 以及 `node:process` 的 `env` 导入读取。 */
 export class ProcessEnvSiteScanner {

@@ -27,6 +27,8 @@ mod rpc_request;
 mod sandbox;
 #[path = "SessionState.rs"]
 mod session_state;
+#[path = "Sha256Hex.rs"]
+mod sha256_hex;
 #[path = "TextUtf16.rs"]
 mod text_utf16;
 #[path = "ThreeWayMerge.rs"]
@@ -57,6 +59,7 @@ mod windows;
 mod workspace_root;
 #[path = "WorkspaceWrite.rs"]
 mod workspace_write;
+pub(crate) use sha256_hex::Sha256Hex;
 pub use {
     native_cli::NativeCli, native_runtime::NativeRuntime, native_shell::NativeShell,
     process_output::ProcessOutput, sandbox::Sandbox, token_estimator::TokenEstimator,

@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 
 /** Keeps each declaration in its own file while preserving legacy export facades. */
 export class SourceTypeBoundary {

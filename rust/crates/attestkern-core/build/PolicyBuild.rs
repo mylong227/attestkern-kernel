@@ -1,5 +1,5 @@
+use crate::sha256_hex::Sha256Hex;
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use std::{env, fs, path::PathBuf};
 
 pub struct PolicyBuild;
@@ -110,10 +110,7 @@ impl PolicyBuild {
     }
 
     fn hash(text: &str) -> String {
-        Sha256::digest(text.as_bytes())
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
+        Sha256Hex::digest(text)
     }
 
     fn text(value: &Value) -> &str {

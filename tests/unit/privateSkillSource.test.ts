@@ -9,7 +9,7 @@
  *  4. 缺清单 / 超体积 / 超包数 都**拒绝且可归因**（超包数必须抛错，不能静默返回空源）。
  */
 import assert from 'node:assert/strict';
-import { sign as cryptoSign, generateKeyPairSync } from 'node:crypto';
+import { sign as cryptoSign, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,13 +28,14 @@ const u32 = (value: number): Buffer => {
 };
 
 /** 生成 Ed25519 密钥对 + `ssh-ed25519` 公钥文本。 */
-const ed25519 = (): { privateKey: ReturnType<typeof generateKeyPairSync>['privateKey']; ssh: string } => {
+const ed25519 = (): { privateKey: KeyObject; ssh: string } => {
   const pair = generateKeyPairSync('ed25519');
+  const privateKey = pair.privateKey as KeyObject;
   const der = pair.publicKey.export({ type: 'spki', format: 'der' });
   const raw = Buffer.from(der).subarray(der.length - 32);
   const algorithm = Buffer.from('ssh-ed25519', 'utf8');
   const blob = Buffer.concat([u32(algorithm.length), algorithm, u32(raw.length), raw]);
-  return { privateKey: pair.privateKey, ssh: `ssh-ed25519 ${blob.toString('base64')} test@fixture` };
+  return { privateKey, ssh: `ssh-ed25519 ${blob.toString('base64')} test@fixture` };
 };
 
 /** 造一个包（zip store + bundle.json）。 */
@@ -52,7 +53,7 @@ const baseManifest = (): BundleManifest => ({ name: 'team-skill', version: '1.0.
  */
 const signManifest = (
   manifest: BundleManifest,
-  privateKey: ReturnType<typeof generateKeyPairSync>['privateKey'],
+  privateKey: KeyObject,
 ): BundleManifest => {
   const canonical = PluginBundler.canonicalManifestOf(manifest);
   const signature = cryptoSign(null, Buffer.from(canonical, 'utf8'), privateKey).toString('base64');

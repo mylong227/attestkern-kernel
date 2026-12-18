@@ -1,8 +1,10 @@
 import { isIP } from 'node:net';
-import { Agent } from 'undici';
+import { Agent, fetch as undiciFetch } from 'undici';
 
 /** Opens a connection using the verified addresses while retaining the URL's TLS identity. */
 export class PinnedFetch {
+  private static readonly NODE_FETCH: typeof fetch = globalThis.fetch;
+  private static readonly UNDICI_FETCH: typeof fetch = undiciFetch as unknown as typeof fetch;
   public static async run(
     input: Parameters<typeof fetch>[0],
     init: RequestInit,
@@ -36,7 +38,11 @@ export class PinnedFetch {
         redirect: 'manual',
         dispatcher: dispatcher as unknown as NonNullable<RequestInit['dispatcher']>,
       };
-      const response = await fetcher(input, options);
+      const transport = fetcher === PinnedFetch.NODE_FETCH ? PinnedFetch.UNDICI_FETCH : fetcher;
+      const request = transport === PinnedFetch.UNDICI_FETCH && input instanceof Request
+        ? new Request(input, init) : undefined;
+      const response = await transport(request?.url ?? input,
+        request === undefined ? options : PinnedFetch.undiciInitOf(request, options));
       // Closing waits for the streamed body; the caller must be able to read it first.
       void dispatcher.close().catch(() => undefined);
       return response;
@@ -44,5 +50,12 @@ export class PinnedFetch {
       await dispatcher.destroy().catch(() => undefined);
       throw error;
     }
+  }
+  private static undiciInitOf(request: Request, options: RequestInit): RequestInit {
+    const init: RequestInit & { duplex?: 'half' } = {
+      ...options, method: request.method, headers: request.headers, signal: request.signal,
+      ...(request.body === null ? {} : { body: request.body, duplex: 'half' }),
+    };
+    return init;
   }
 }

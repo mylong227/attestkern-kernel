@@ -59,8 +59,7 @@ impl NativeCli {
         // 命令文件在模型可写区内：审批看到的命令与执行前读到的字节必须一致。
         // 调用方给出期望摘要时先校验，不匹配即 fail-closed（不执行）。
         if let Some(expected) = command_sha256 {
-            use sha2::{Digest, Sha256};
-            let actual = format!("{:x}", Sha256::digest(command.as_bytes()));
+            let actual = crate::Sha256Hex::digest(&command);
             if actual != expected {
                 return Err(format!(
                     "command file hash mismatch (expected {expected}, actual {actual})"

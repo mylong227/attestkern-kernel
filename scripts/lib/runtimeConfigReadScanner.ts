@@ -9,7 +9,7 @@
  * `this.runtime.config.*` / `options.runtime.config.*` 的根不是标识符 `runtime`，不计入。
  * 每处 `runtime.config` 读取计 1 次，后续成员链不重复计数。
  */
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 
 /** 识别以标识符 `runtime` 为根的 `config` 读取。 */
 export class RuntimeConfigReadScanner {

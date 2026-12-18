@@ -7,7 +7,7 @@
  * 命中条件 = 文本内容相等 + parent 指针模式一致：文本相等即内容相等，所以同一进程内
  * 文件被改写时缓存自动失效，不需要 mtime（也避免 statSync 的额外系统调用）。
  */
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 
 /** 一条缓存记录（文本 + 解析模式 + AST）。 */
 interface CachedSourceFile {
