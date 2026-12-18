@@ -1,3 +1,4 @@
+import type { AgentResult } from '../../../contracts/ports/runtime/agent/agentResult.ts';
 import type { WorkflowStepStatus } from "../../../contracts/ports/autonomy/workflowStepStatus.ts";
 import type { VerificationState } from '../../../contracts/ports/runtime/completionGate/verificationState.ts';
 
@@ -7,14 +8,8 @@ import type { VerificationState } from '../../../contracts/ports/runtime/complet
  */
 export interface WorkflowStepResult {
   readonly id: string;
-  /**
-   * 是否成功：`status` 为 `done`/`skipped` **且**没有未完成维度
-   * （`truncated` / `aborted` / `verificationState` 为 `failed`/`unverified`）。
-   *
-   * 2026-12-12 CR4：旧注释写「仅 `status === 'done'` 为 true」，而 CR3 起 `done()` 会对
-   * 截断/熔断/验证失败的步骤返回 `{status:'done', ok:false}`；下游（`run_plan` 回写等）
-   * 按旧口径只读 status，会把没做完的步骤写成完成。
-   */
+  /** 只记录待恢复的会话引用，不将审批令牌写入工作流日志。 */
+  readonly recovery?: Pick<AgentResult, 'sessionId' | 'interrupted' | 'persisted'>;
   readonly ok: boolean;
   /**
    * 步骤**终态**（2026-10-08 增补：区分「设计内跳过」与「被上游拖死」）。

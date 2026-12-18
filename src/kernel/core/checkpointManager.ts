@@ -9,7 +9,6 @@ import type { WorkspaceSnapshotPort } from '../../contracts/ports/tool/workspace
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
-import type { LiveEventSourceEntry } from "./checkpointManager/liveEventSourceEntry.ts";
 import { CheckpointRollbackJournal } from './checkpointRollbackJournal.ts';
 import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
 import { SnapshotFileIo } from './snapshotFileIo.ts';
@@ -71,22 +70,8 @@ export class CheckpointManager implements CheckpointManagerPort {
   private readonly maxFileSnapshots: number;
   /** 每会话文件快照总字节上限（≥1）。 */
   private readonly maxFileSnapshotBytes: number;
-  /** 在跑会话回卷端口：缺省取进程级登记表（见 `CheckpointOptions.rewind`）。 */
   private readonly rewind: LiveSessionRewindPort;
-  /**
-   * 进程级在跑会话的**内存事件源**（2026-11-08 审计 P2，跨实例共享）。
-   *
-   * 为什么必须是进程级静态表（而不是实例字段）：本进程里同时存在**两个** CheckpointManager
-   * 实例——`Agent` 那个负责在跑会话的登记（`AgentSessionRuntime.open`），而工具侧的
-   * `checkpoint`/`rollback` 实例由组合根另行构造（`configToolRegistry`）。旧实现把事件源
-   * 存在实例字段里，工具实例永远看不到 Agent 实例的登记 ⇒ `snapshot()` 总是回落到磁盘，
-   * 而 write-behind 有 200ms 窗口：回合中打检查点会**少记最后一批事件**，回滚到该点等于
-   * 把刚发生的对话/工具结果丢掉。与 `LiveSessionRewindRegistry` 同一条口径：「本进程此刻
-   * 在跑哪些会话」是进程级资源事实，不是装配参数。
-   *
-   * 反注册按 `owner` 身份一致删除：先结束的回合不得摘掉后启动回合的登记。
-   */
-  private static readonly liveEventSources = new Map<string, LiveEventSourceEntry>();
+  private readonly registry: LiveSessionRewindRegistry;
 
   public constructor(
     /** 存储端口：检查点事件与索引都以合成 key 借其 events 通道落盘。 */
@@ -105,7 +90,8 @@ export class CheckpointManager implements CheckpointManagerPort {
       options.maxFileSnapshotBytes,
       CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOT_BYTES,
     );
-    this.rewind = options.rewind ?? LiveSessionRewindRegistry.sharedRegistry();
+    this.registry = LiveSessionRewindRegistry.sharedRegistry(storage);
+    this.rewind = options.rewind ?? this.registry;
   }
 
   /**
@@ -170,8 +156,7 @@ export class CheckpointManager implements CheckpointManagerPort {
       );
     }
     // 有在跑会话的内存事件源就用它（权威）；否则回落到磁盘快照（跨进程/未开回合的形态）。
-    // 静态表使**工具侧实例**也能看到 Agent 实例的登记（见 `liveEventSources` 的类注释）。
-    const live = CheckpointManager.liveEventSources.get(sessionId)?.source;
+    const live = this.registry.sourceOf(sessionId);
     const events = live === undefined ? await this.storage.load(sessionId) : [...live()];
     const ts = new Date().toISOString();
     const hasFileSnapshot = await this.snapshotFiles(sessionId, label);
@@ -190,14 +175,14 @@ export class CheckpointManager implements CheckpointManagerPort {
   }
 
   /**
-   * 登记在跑会话的内存事件源（P1-20；2026-11-08 起写入**进程级**登记表，任何实例都可见）。
+   * 登记在跑会话的内存事件源（同一存储的工具和会话共享）。
    *
    * @param sessionId 会话 id。
    * @param source 返回当前内存事件流的函数。
    * @returns 无返回值。
    */
   public registerLiveEvents(sessionId: string, source: () => readonly SessionEvent[]): void {
-    CheckpointManager.liveEventSources.set(sessionId, { source, owner: this });
+    this.registry.attach(sessionId, { source, owner: this });
   }
 
   /**
@@ -206,10 +191,7 @@ export class CheckpointManager implements CheckpointManagerPort {
    * @returns 无返回值。
    */
   public unregisterLiveEvents(sessionId: string): void {
-    const entry = CheckpointManager.liveEventSources.get(sessionId);
-    if (entry !== undefined && entry.owner === this) {
-      CheckpointManager.liveEventSources.delete(sessionId);
-    }
+    this.registry.detach(sessionId, this);
   }
 
   /**
@@ -370,7 +352,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     // 再 checkpoint{b}（晚），回滚到 a 之后又去回滚 b），旧实现会先把工作区文件与存档「前进」到
     // b，再由 `rewind` 抛「事件日志回卷长度非法」⇒ 磁盘/工作区已是 b、内存停在 a 之后，
     // 而回滚日志已被删除，无补偿手段。判定放在提交之前：一个字节都不写。
-    const liveSource = CheckpointManager.liveEventSources.get(sessionId)?.source;
+    const liveSource = this.registry.sourceOf(sessionId);
     if (liveSource !== undefined) {
       const currentCount = liveSource().length;
       if (events.length > currentCount) {

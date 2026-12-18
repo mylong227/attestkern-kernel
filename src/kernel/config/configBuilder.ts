@@ -144,16 +144,17 @@ export class ConfigBuilder {
    * - 开启 `modelCircuitBreaker` 则在重试**外层**包 `CircuitBreakingModel`（一次逻辑调用 = 一次熔断计数）；
    * - 配置了 `costBudgetUsd` 正数则再包 `BudgetedModel`（最外层，先判预算再重试/熔断，确保不重复记账、
    *   预算硬门禁优先于一切）。
-   * 三者皆可选，对上层透明（名称/接口不变）。最终顺序：`Budgeted(Circuit(Retrying(inner)))`。
+   * 单模型顺序为 `Budgeted(Circuit(Retrying(inner)))`。多模型在各路由条目内计费，以实际单价记账。
    */
   public buildModel(partial: AttestConfig, budget: CostBudget | undefined): ModelPort {
     const inner =
       partial.modelRouter !== undefined
         // modelRouter 存在时**覆盖**显式 model——可行动告警在 attestKernelAssembler（那里才知道
         // model 是显式传入还是装配器缺省填充；review-r20 P3：本层无法区分，warn 会误响）。
-        ? this.buildRouter(partial.modelRouter, partial.unconfiguredModel, partial.providerPresets)
+        ? this.buildRouter(partial.modelRouter, partial.unconfiguredModel, partial.providerPresets, budget)
         : partial.model;
-    return this.decorateModel(inner, partial, budget);
+    // 每次实际调用按路由条目独立预占和计费，外层只负责重试和熔断。
+    return this.decorateModel(inner, partial, partial.modelRouter ? undefined : budget);
   }
 
   /**
@@ -205,7 +206,7 @@ export class ConfigBuilder {
    * @param pricing 配置里的定价（两种形状之一）。
    * @returns 统一后的 {@link RoutePrice}。
    */
-  private routePriceOf(
+  public routePriceOf(
     pricing: NonNullable<ModelRouterEntryConfig['pricing']>,
   ): RoutePrice {
     const normalized: RoutePrice =
@@ -247,6 +248,7 @@ export class ConfigBuilder {
     cfg: ModelRouterConfig,
     unconfigured?: (info: UnconfiguredModelInfo) => ModelPort,
     providerPresetOverrides?: readonly ProviderPresetConfig[],
+    budget?: CostBudget,
   ): ModelPort {
     // M118 单源收敛：运行时清单唯一来自 contracts ROUTER_STRATEGIES（与 RouterStrategy 类型
     // 联合逐值一致，tests/unit/configSelfHeal.test.ts 双向机械核对）——此前这里内联手写
@@ -260,12 +262,14 @@ export class ConfigBuilder {
     if (cfg.entries.length === 0) {
       throw new ConfigError(`modelRouter.entries 不能为空（fail-closed）`);
     }
-    const entries: ModelRouterOptions['entries'] = cfg.entries.map((entry) => ({
-      adapter: this.buildRouterAdapter(entry, unconfigured, providerPresetOverrides),
-      model: entry.model,
-      ...(entry.pricing === undefined ? {} : { pricing: this.routePriceOf(entry.pricing) }),
-      ...(entry.maxContextTokens !== undefined ? { maxContextTokens: entry.maxContextTokens } : {}),
-    }));
+    const entries: ModelRouterOptions['entries'] = cfg.entries.map((entry) => {
+      const adapter = this.buildRouterAdapter(entry, unconfigured, providerPresetOverrides);
+      return {
+        adapter: budget ? new BudgetedModel(adapter, budget, undefined, entry.model) : adapter,
+        model: entry.model, maxContextTokens: entry.maxContextTokens,
+        ...(entry.pricing === undefined ? {} : { pricing: this.routePriceOf(entry.pricing) }),
+      };
+    });
     return new ModelRouter({
       entries,
       strategy: cfg.strategy as RouterStrategy,

@@ -3,6 +3,7 @@ import type { VerificationState } from "../../../contracts/ports/runtime/complet
 
 /** 步骤终态行。 */
 export interface WorkflowStepEndLine {
+  readonly recovery?: import('../workflowTypes/workflowStepResult.ts').WorkflowStepResult['recovery'];
   /** 行类型判别符。 */
   readonly t: 'step.end';
   /** 步骤 id。 */

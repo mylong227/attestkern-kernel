@@ -89,21 +89,24 @@ export class RetryingModel implements ModelPort {
     const signal = deadline !== undefined && Number.isSafeInteger(deadline) && deadline > 0
       ? AbortSignal.any([...(callerSignal === undefined ? [] : [callerSignal]), AbortSignal.timeout(deadline)]) : callerSignal;
     let attempt = 0;
+    let physicalAttempts = 0;
     let lastError: unknown = new Error('unreachable');
     let knownUsage: ModelUsage | undefined;
     while (true) {
       attempt += 1;
-      RetryingModel.assertNotAborted(signal);
+      if (knownUsage) RetryingModel.throwIfAborted(signal, knownUsage, physicalAttempts);
+      else RetryingModel.assertNotAborted(signal);
       try {
         const output = await fn(attempt, signal);
         return { ...output, ...(knownUsage === undefined ? {} : { usage: TokenCount.mergeUsage(knownUsage, output.usage) }),
-          attempts: Math.max(attempt, output.attempts ?? 1) };
+          attempts: physicalAttempts + (output.attempts ?? 1) };
       } catch (err) {
+        physicalAttempts += err instanceof ModelCallError ? err.attempts ?? 1 : 1;
         if (err instanceof ModelCallError) knownUsage = TokenCount.mergeUsage(knownUsage, err.usage);
         // R4/p21-2：取消路径**先合并用量再上抛**。旧实现直接 `signal.throwIfAborted()`，
         // 把已合并进 knownUsage 的用量整条丢掉——每次用户按 Stop 中断一条已吐过 usage 的
         // 流，成本账本/回合 token 预算都少记一笔（预算层只认 error.usage）。
-        RetryingModel.throwIfAborted(signal, knownUsage);
+        RetryingModel.throwIfAborted(signal, knownUsage, physicalAttempts);
         lastError = err;
         // 已投递增量：不重试（冻结为不可重试，保留 usage 供账本入账）。
         if (delivered?.() === true) {
@@ -116,13 +119,16 @@ export class RetryingModel implements ModelPort {
         await this.waitBackoff(err, attempt, signal);
       }
     }
-    if (lastError instanceof ModelCallError && knownUsage !== undefined) lastError = ModelCallError.withUsage(lastError, knownUsage, Math.max(attempt, lastError.attempts ?? 1));
+    if (lastError instanceof CancelledModelCallError && knownUsage) {
+      throw new CancelledModelCallError(lastError.message, knownUsage, physicalAttempts);
+    }
+    if (lastError instanceof ModelCallError) lastError = ModelCallError.withUsage(lastError, knownUsage, physicalAttempts);
     if (lastError instanceof ModelCallError && lastError.attemptsExhausted) throw lastError;
     if (RetryingModel.isRetryable(lastError)) {
       const modelError = lastError instanceof ModelCallError ? lastError : undefined;
       throw new ModelCallError(ErrorMessage.of(lastError), {
         ...(modelError?.status !== undefined ? { status: modelError.status } : {}),
-        retryable: true, attemptsExhausted: true, attempts: attempt,
+        retryable: true, attemptsExhausted: true, attempts: physicalAttempts,
         retryAfterMs: modelError?.retryAfterMs, responseBody: modelError?.responseBody,
         usage: knownUsage,
       });
@@ -180,7 +186,7 @@ export class RetryingModel implements ModelPort {
    * @returns 无返回值。
    * @throws AbortError 或 CancelledModelCallError（信号已置位时）。
    */
-  private static throwIfAborted(signal: AbortSignal | undefined, usage: ModelUsage | undefined): void {
+  private static throwIfAborted(signal: AbortSignal | undefined, usage: ModelUsage | undefined, attempts: number): void {
     if (signal === undefined || !signal.aborted) return;
     if (usage === undefined) {
       signal.throwIfAborted();
@@ -189,7 +195,7 @@ export class RetryingModel implements ModelPort {
     const reason: unknown = signal.reason;
     throw new CancelledModelCallError(
       `模型调用已被取消（已发生的用量仍需入账）：${reason === undefined ? '' : ErrorMessage.of(reason)}`,
-      usage,
+      usage, attempts,
     );
   }
 

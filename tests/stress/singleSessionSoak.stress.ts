@@ -104,14 +104,17 @@ test('stress.single-session-soak：单会话 60 回合（含工具步），吞�
       growth < Math.max(64 * 1024 * 1024, historyChars * 64),
       `堆增长 ${String(Math.round(growth / 1024 / 1024))}MB 相对历史 ${String(Math.round(historyChars / 1024))}KB 异常`,
     );
-    // C. 终态干净：登记释放、历史可读、同会话可继续（runTask 带既有 sessionId = 追加回合）。
+    // C. 终态干净：登记释放、历史可读、同会话可继续续跑。
     assert.equal(agent.runningSessionIds().length, 0, '会话收尾必须释放登记');
     assert.ok(
       events.length > TURNS * 2,
       `全部回合的事件必须可读（实测 ${String(events.length)} / 下界 ${String(TURNS * 2)}）`,
     );
-    const resumed = await agent.runTask('soak 收尾', undefined, undefined, SESSION);
+    const resumed = await agent.resume(SESSION, 'soak 收尾');
     assert.ok(resumed.finalText !== undefined, '长会话后同会话必须可继续 resume');
+    const continued = await agent.eventsOf(SESSION);
+    assert.ok(continued.length > events.length, '续跑必须追加新事件');
+    assert.deepEqual(continued.slice(0, events.length), events, '续跑必须保留全部历史事件');
   } finally {
     await rm(workspaceRoot, { recursive: true, force: true });
   }

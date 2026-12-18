@@ -38,7 +38,11 @@ private static buildCostBudget(partial: AttestConfig): CostBudget | undefined {
     // 均可被日志管道 / 事件桥观测；降级决策另经 `BudgetSnapshot.degradeSuggested` 暴露。
     return new CostBudget(
       partial.costBudgetUsd,
-      RoutePricing.mergeRoutePricing(partial.routePricing),
+      RoutePricing.mergeRoutePricing({
+        ...Object.fromEntries((partial.modelRouter?.entries ?? []).filter((entry) => entry.pricing)
+          .map((entry) => [entry.model, configBuilder.routePriceOf(entry.pricing!)])),
+        ...partial.routePricing,
+      }),
       DEFAULT_FALLBACK_PRICE,
       (snapshot) => {
         log.error('budget.exceeded', {

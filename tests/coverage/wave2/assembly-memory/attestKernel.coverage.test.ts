@@ -64,7 +64,7 @@ interface AgentFlags {
 const agentOf = (flags: AgentFlags) => ({
   runTask: async (prompt: string, _images?: unknown, _files?: unknown, sessionId?: string) => {
     flags.calls.push('runTask');
-    return { sessionId: sessionId ?? 'sid-1', finalText: prompt };
+    return { sessionId: sessionId ?? 'sid-1', finalText: prompt, persisted: true, events: flags.events };
   },
   resume: async (sessionId: string, prompt: string) => {
     flags.calls.push('resume');
@@ -413,6 +413,7 @@ test('证书自动落盘：runTask 后按 safeFilePart 写 <certificatesDir>/<se
     agentFlags: { calls: [], running: [], reserved: [], events: [eventOf('e1', 'sid-1')] },
   });
   const kernel = new AttestKernel(parts);
+  await kernel.storage.save('sid-1', [eventOf('e1')]);
   await kernel.runTask('with certificate');
   assert.equal(existsSync(certificatesDir), true, 'issueCertificate 应创建证书目录');
   const written = readFileSync(join(certificatesDir, 'sid-1.json'), 'utf8');

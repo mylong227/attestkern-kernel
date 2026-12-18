@@ -19,7 +19,7 @@ export interface CheckpointOptions {
   /** 每会话文件快照总字节上限（缺省 {@link CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOT_BYTES}）。 */
   readonly maxFileSnapshotBytes?: number;
   /**
-   * 在跑会话的事件流回卷端口（缺省取进程级登记表 `LiveSessionRewindRegistry`）。
+   * 在跑会话的事件流回卷端口（缺省取存储实例的登记表 `LiveSessionRewindRegistry`）。
    *
    * 为什么必须有（2026-10-03 登记的 P1 缺陷）：回滚只写磁盘时，运行中会话的内存日志仍是全量，
    * 下一步 write-behind 落盘会把回滚**原样覆盖**——用户看到「已回滚」而历史没变。回卷端口把

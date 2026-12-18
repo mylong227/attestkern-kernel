@@ -1,3 +1,4 @@
+import { MemoryFactTrust } from './memoryFactTrust.ts';
 import { createHash } from 'node:crypto';
 import type { MemoryFact, MemoryProvenance } from '../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
@@ -19,6 +20,25 @@ export class MemoryGovernance {
   /* v8 ignore next 2 */
   // 纯静态类：私有构造器，实例化路径刻意不可达。
   private constructor() {}
+
+  /** 时间不可解析时比较为 false；缺省时间沿用 createdAt，认知时间缺省沿用有效时点。 */
+  public static isVisibleAt(fact: MemoryFact, asOfMs: number, knowledgeMs: number = asOfMs): boolean {
+    return Date.parse(fact.validAt ?? fact.createdAt) <= asOfMs && Date.parse(fact.recordedAt ?? fact.createdAt) <= knowledgeMs;
+  }
+
+  /** 执行档和来源档对齐后再补齐缺失的来源证据。 */
+  public static governed(fact: MemoryFact): MemoryFact {
+    const unified = MemoryFactTrust.unify(fact);
+    if (unified.provenance !== undefined) return unified;
+    return {
+      ...unified,
+      provenance: MemoryGovernance.provenanceOf({
+        text: unified.text,
+        sourceEventIds: [],
+        sourceTrust: MemoryFactTrust.sourceTrustOf(unified),
+      }),
+    };
+  }
 
   public static scope(value: string | undefined): string | undefined {
     if (value === undefined) return undefined;

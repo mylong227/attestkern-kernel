@@ -4,6 +4,8 @@ import type { SessionEvent } from './event/sessionEvent.ts';
 export interface EventPort {
   readonly name: string;
   emit(event: SessionEvent): void;
+  /** 回放只通知消费者，不重复提交审计记录。 */
+  replay?(event: SessionEvent): void;
   /**
    * 可选：冲刷端口内部缓冲（如 OTLP span 批量外发）。
    *

@@ -47,6 +47,16 @@ test('A2A 非法消息、分页和未声明能力返回对应错误码，关闭�
   await assert.rejects(service.call('ListTasks', {}, context), { rpcCode: -32603 });
 });
 
+test('A2A 未落盘的挂起结果不能宣称可继续，也不下发恢复请求', async () => {
+  const agent = new TaskAgent(async () => ({ ...completed, interrupted: true, persisted: false }));
+  const service = new A2aTaskService(agent, 2);
+  try {
+    const response = await service.call('SendMessage', { message }, context) as { task: A2aTask };
+    assert.equal(response.task.status.state, 'TASK_STATE_FAILED');
+    assert.deepEqual(response.task.metadata?.['pendingRequests'], []);
+  } finally { service.close(); }
+});
+
 test('A2A 按租户、上下文和状态分页，快照裁剪不污染任务历史', async () => {
   const agent = new TaskAgent();
   const service = new A2aTaskService(agent, 5);

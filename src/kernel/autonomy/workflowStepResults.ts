@@ -12,14 +12,12 @@ export type { WorkflowNodeUpdate } from "./workflowStepResults/workflowNodeUpdat
  * 只负责「结果对象 + 节点状态广播」，不碰调度/取消。
  */
 export class WorkflowStepResults {
-  /**
-   * 成功结果。
-   * @param step 步骤。
-   * @param outcome 子代理结果。
-   * @param startedAt 开始时刻（毫秒）。
-   * @param onUpdate 节点状态回调。
-   * @returns 成功结果。
-   */
+  /** 未保存的挂起现场不可承诺能够恢复。 */
+  public static recoveryReason(out: Pick<AgentResult, 'interrupted' | 'persisted'>): string | undefined {
+    if (out.persisted === false) return '会话未保存，请先核对执行结果';
+    return out.interrupted ? '会话已挂起，等待宿主裁决' : undefined;
+  }
+
   public static done(
     step: WorkflowStep,
     outcome: AgentResult,
@@ -27,15 +25,12 @@ export class WorkflowStepResults {
     onUpdate?: ((update: WorkflowNodeUpdate) => void) | undefined,
   ): WorkflowStepResult {
     const durationMs = Date.now() - startedAt;
-    onUpdate?.({ id: step.id, status: 'done', steps: outcome.steps, durationMs });
-    // 2026-12-12 CR3：`status:'done'` 只表示「这一步跑到了终态」，不等于「做完了」。
-    // 截断/熔断/验证失败/未验证的步骤必须 `ok:false`——契约（agentResult.ts）禁止把
-    // 未完成当作成功上报父级；旧实现固定 ok:true，导致 run 判定 ok、隔离改动集被提交回主工作区。
-    const incomplete = WorkflowStepResults.isIncomplete(outcome);
+    const error = this.recoveryReason(outcome);
+    const status = error ? 'failed' : 'done';
+    onUpdate?.({ id: step.id, status, steps: outcome.steps, durationMs, ...(error ? { error } : {}) });
     return {
-      id: step.id,
-      ok: !incomplete,
-      status: 'done',
+      id: step.id, status, ok: !this.isIncomplete(outcome),
+      ...(error ? { error, recovery: { sessionId: outcome.sessionId, interrupted: outcome.interrupted, persisted: outcome.persisted } } : {}),
       output: outcome.finalText,
       steps: outcome.steps,
       durationMs,
@@ -70,32 +65,17 @@ export class WorkflowStepResults {
     return { id: step.id, ok: false, status: 'failed', error, steps: 0, durationMs };
   }
 
-  /**
-   * 结果是否「没做完」：截断 / 失控熔断 / 验证失败 / 未验证。
-   *
-   * 单一真源：`done()`（新跑）、`replayDone()`（续跑复用）与 `WorkflowRunner` 的
-   * `ok` 判定都读这里，避免「结果构造说未完成、汇总处说成功」的口径分裂。
-   * @param out 只带未完成维度的结果片段（新跑可直接传子代理结果，字段同名）。
-   * @returns 任一维度命中即 true。
-   */
+  /** 回合、协议与工作流统一判定是否可作为完成结果。 */
   public static isIncomplete(
-    out: Pick<WorkflowStepResult, 'truncated' | 'aborted' | 'verificationState'>,
+    out: Pick<AgentResult, 'truncated' | 'aborted' | 'verificationState' | 'interrupted' | 'persisted'>,
   ): boolean {
-    return out.truncated === true
+    return this.recoveryReason(out) !== undefined || out.truncated === true
       || out.aborted === true
       || out.verificationState === 'failed'
       || out.verificationState === 'unverified';
   }
 
-  /**
-   * 续跑复用：旧终态里「真的做完」的步骤投影成本次结果；不可复用（未完成/非 done）返回 undefined。
-   *
-   * 为什么收在这里：复用判据与结果构造必须同源——否则 `isIncomplete` 加一个维度，
-   * `replayDone` 就会漏改（2026-12-12 CR3 的 truncated/aborted 正是这么漏掉的）。
-   * @param replay 回放状态。
-   * @param id 步骤 id。
-   * @returns 复用的结果；该步未完成时 undefined（由调用方重跑）。
-   */
+  /** 只有已完成且未失效的节点才能复用。 */
   public static reused(replay: WorkflowRunReplay, id: string): WorkflowStepResult | undefined {
     if (replay.statuses.get(id) !== 'done') {
       return undefined;

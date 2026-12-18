@@ -131,6 +131,10 @@ export class AgentSessionRuntime {
     return [...this.reservations.keys()];
   }
 
+  public checkReservation(sessionId: string): void {
+    this.reservations.get(sessionId)?.cancel.throwIfAborted();
+  }
+
   /**
    * 读会话事件（纯读、零副作用）：在跑会话读内存事实源，否则读存档。
    * @param sessionId 会话 id。
@@ -171,7 +175,7 @@ export class AgentSessionRuntime {
     // 收养预留的取消令牌：加载期已按下的取消必须延续到回合里（不是换一个新令牌重新开始）。
     const reservation = this.reservations.get(sessionId);
     this.reservations.delete(sessionId);
-    // 事务式登记（2026-11-10 审计）：下面两步都会调用**注入端口/进程级注册表**，任何一步抛错
+    // 事务式登记（2026-11-10 审计）：下面两步都会调用**注入端口/存储实例注册表**，任何一步抛错
     // 都必须把已登记的资源回滚，否则本会话会永久处于「在跑」状态且闭包钉住事件数组。
     let liveRegistered = false;
     let rewinder: ((size: number) => Promise<void>) | undefined;
@@ -204,7 +208,7 @@ export class AgentSessionRuntime {
       };
     } catch (error) {
       if (rewinder !== undefined) {
-        LiveSessionRewindRegistry.sharedRegistry().unregister(sessionId, rewinder);
+        LiveSessionRewindRegistry.sharedRegistry(this.storage).unregister(sessionId, rewinder);
       }
       if (liveRegistered) {
         this.checkpoints.unregisterLiveEvents?.(sessionId);
@@ -231,7 +235,7 @@ export class AgentSessionRuntime {
   ): Promise<AgentSessionFinish> {
     entry.session?.detachTurn(entry);
     this.checkpoints.unregisterLiveEvents?.(sessionId);
-    LiveSessionRewindRegistry.sharedRegistry().unregister(sessionId, entry.rewinder);
+    LiveSessionRewindRegistry.sharedRegistry(this.storage).unregister(sessionId, entry.rewinder);
     try {
       // 先 flush 在飞写，再决定是否需要全量 persist——顺序反了会让更早排队的旧快照覆盖新历史。
       await persister.flush();
@@ -287,7 +291,7 @@ export class AgentSessionRuntime {
       runnerOf()?.rewindCompactionState();
       await persister.rewindTo(size);
     };
-    LiveSessionRewindRegistry.sharedRegistry().register(sessionId, rewinder);
+    LiveSessionRewindRegistry.sharedRegistry(this.storage).register(sessionId, rewinder);
     return rewinder;
   }
 

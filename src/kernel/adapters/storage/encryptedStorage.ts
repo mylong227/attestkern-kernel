@@ -13,7 +13,10 @@ export class EncryptedStorage implements StoragePort {
   public readonly atomicAppend: boolean;
   public readonly withSessionLock?: <T>(sessionId: string, operation: () => Promise<T>) => Promise<T>;
   private static readonly envelope = Shape.objectOf({
-    format: Shape.literal('encrypted-session/v1'), ciphertext: Shape.isString,
+    format: Shape.literal('encrypted-session/v1', 'encrypted-checkpoint/v1'), ciphertext: Shape.isString,
+  });
+  private static readonly checkpoint = Shape.objectOf({
+    key: Shape.isString, event: SessionEventValidator.isEvent,
   });
 
   public constructor(
@@ -86,24 +89,39 @@ export class EncryptedStorage implements StoragePort {
     this.storage.close?.();
   }
 
+  /** 合成记录键也要进入认证内容，读取后才还原所属会话。 */
+  private static owner(key: string): string {
+    return /^(?:checkpoint:([A-Za-z0-9_-]{1,64}):[A-Za-z0-9_-]{1,64}|checkpoint_index:([A-Za-z0-9_-]{1,64}))$/u
+      .exec(key)?.slice(1).find((id) => id !== undefined) ?? key;
+  }
+
   private seal(event: SessionEvent, sessionId: string): SessionEvent {
-    if (!SessionEventValidator.isEvent(event) || event.sessionId !== sessionId || event.payload === undefined) {
+    if (!SessionEventValidator.isEvent(event) || event.sessionId !== EncryptedStorage.owner(sessionId) || event.payload === undefined) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, "加密事件形状或会话归属无效");
     }
-    return { ...event, payload: {
-      format: 'encrypted-session/v1', ciphertext: this.codec.encode(JSON.stringify(event)),
+    const synthetic = event.sessionId !== sessionId;
+    const record = synthetic ? { key: sessionId, event } : event;
+    return { ...event, sessionId, payload: {
+      format: synthetic ? 'encrypted-checkpoint/v1' : 'encrypted-session/v1',
+      ciphertext: this.codec.encode(JSON.stringify(record)),
     } };
   }
 
   private open(event: SessionEvent, sessionId: string): SessionEvent {
-    if (event.sessionId !== sessionId) throw new AttestError(ErrorCode.INTERNAL_ERROR, "加密事件会话归属不符");
+    const owner = EncryptedStorage.owner(sessionId);
     if (!EncryptedStorage.envelope(event.payload)) {
-      if (this.allowLegacyPlaintext) return event;
+      if (this.allowLegacyPlaintext && event.sessionId === owner) return event;
       throw new AttestError(ErrorCode.NOT_CONFIGURED, '加密存储遇到明文事件，需要显式启用旧数据迁移');
     }
-    const decoded: unknown = JSON.parse(this.codec.decode(event.payload.ciphertext));
+    const synthetic = owner !== sessionId;
+    if (event.sessionId !== sessionId || synthetic !== (event.payload.format === 'encrypted-checkpoint/v1')) {
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, "加密事件会话归属不符");
+    }
+    const record: unknown = JSON.parse(this.codec.decode(event.payload.ciphertext));
+    const decoded = !synthetic ? record :
+      EncryptedStorage.checkpoint(record) && record.key === sessionId ? record.event : undefined;
     if (!SessionEventValidator.isEvent(decoded) || decoded.id !== event.id ||
-        decoded.sessionId !== event.sessionId || decoded.type !== event.type ||
+        decoded.sessionId !== owner || decoded.type !== event.type ||
         decoded.timestamp !== event.timestamp || decoded.seq !== event.seq) {
       throw new AttestError(ErrorCode.INTERNAL_ERROR, "加密事件元数据与认证内容不符");
     }

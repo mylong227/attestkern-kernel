@@ -1,3 +1,4 @@
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { FileAttachment, ImageContent } from '../../contracts/ports/model/model.ts';
 import type { DelegationUsage } from '../../contracts/ports/runtime/delegation/delegationUsage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
@@ -376,7 +377,7 @@ export class Agent implements AgentPort {
     files?: readonly FileAttachment[],
     sessionId?: string,
   ): Promise<AgentResult> {
-    return this.continueSession({ prompt, sessionId: sessionId ?? Id.id('sess'), images, files });
+    return this.continueSession({ prompt, sessionId: sessionId ?? Id.id('sess'), images, files, explicit: sessionId !== undefined });
   }
 
   /**
@@ -413,8 +414,16 @@ export class Agent implements AgentPort {
     sessionId: string,
     commands: readonly ResumeCommand[],
   ): Promise<AgentResult> {
-    const admitted = await AgentResumeGate.admit((id) => this.eventsOf(id), sessionId, commands);
-    return AgentResumeGate.run(sessionId, admitted, () => this.continueSession({ sourceId: sessionId, prompt: '', sessionId, resumes: admitted }));
+    const release = this.sessions.reserve(sessionId);
+    try {
+      const history = await this.eventsOf(sessionId);
+      const resumes = await AgentResumeGate.admit(async () => history, sessionId, commands);
+      this.sessions.checkReservation(sessionId);
+      return await AgentResumeGate.run(sessionId, resumes, () =>
+        this.continueSession({ sourceId: sessionId, prompt: '', sessionId, resumes, history }, release));
+    } finally {
+      release();
+    }
   }
 
   /**
@@ -470,41 +479,31 @@ export class Agent implements AgentPort {
   public async replay(sessionId: string): Promise<readonly SessionEvent[]> {
     const events = await this.eventsOf(sessionId);
     for (const event of events) {
-      this.runtime.events.emit(event);
+      const sink = this.runtime.events;
+      (sink.replay ?? sink.emit).call(sink, structuredClone(event));
     }
     return events;
   }
 
-  /**
-   * 会话续跑通用流程：注入历史 → 记录输入 → 跑回合 → 持久化。
-   *
-   * run/resume/fork 三种模式的汇聚点：run 建全新事件流；resume/fork 先 hydrate
-   * 源会话历史，再绑定取消令牌与 write-behind 持久化器跑 TurnRunner，finally
-   * 兜底落盘，最后按需跑进化闭环与燧内核收尾。
-   *
-   * @param input 会话来源、提示、附件与绑定本回合的恢复命令。
-   * @returns 会话执行结果：sessionId、最终文本、步数与全部事件。
-   */
+  /** 先预留再读取存档。挂起恢复沿用校验时预留的槽位和同一份历史。 */
   private async continueSession(input: {
     readonly sourceId?: string | undefined; readonly prompt: string; readonly sessionId: string;
     readonly images?: readonly ImageContent[] | undefined; readonly files?: readonly FileAttachment[] | undefined;
     readonly resumes?: readonly ResumeCommand[] | undefined;
-  }): Promise<AgentResult> {
+    readonly history?: readonly SessionEvent[]; readonly explicit?: boolean;
+  }, releaseSlot = this.sessions.reserve(input.sessionId)): Promise<AgentResult> {
     const { sourceId, prompt, sessionId, images, files, resumes } = input;
     const mode: 'run' | 'resume' | 'fork' =
       sourceId === undefined ? 'run' : sessionId === sourceId ? 'resume' : 'fork';
-    // 引擎层单飞锁（2026-11-08 审计 P0）：**必须在第一个 await 之前同步预留槽位**。
-    // 旧实现只在 hydrate 之后（`sessions.open`）登记在跑会话，而并发检查发生在这里：
-    // 两个 `resume(sameId)` 都通过检查、各自 hydrate、各自跑回合，回合同的**全量快照覆盖写**
-    // 互相覆盖（存档内容取决于完成顺序，模型上下文与磁盘事实源分叉）。
-    // 预留与释放走同一个身份令牌，任何出口（含 TurnRunner 构造抛错）都不会泄漏槽位；
-    // 释放挂在 Promise 的 `.finally` 上——正常收尾、回合异常、构造抛错三条路径统一归还。
-    const releaseSlot = this.sessions.reserve(sessionId);
-    // 单次会话绑定一个 traceId，期间所有结构化日志自动携带（AsyncLocalStorage 传播）。
     return KernelEnv.withSnapshot(this.environment, () => log.withTrace(Logger.nextTraceId(sessionId), async () => {
       log.info('session.start', { sessionId, mode, sourceId });
       const eventLog = new AppendOnlyEventLog();
-      if (sourceId !== undefined) {
+      if (input.explicit && (await this.runtime.storage.load(sessionId)).length > 0) {
+        throw new AttestError(ErrorCode.CONFLICT, '会话已存在，请使用 resume 续跑');
+      }
+      if (input.history) {
+        eventLog.hydrate(input.history);
+      } else if (sourceId !== undefined) {
         // 2026-12-12 CR3：恢复失败不得把会话永久锁死。旧实现让异常直接终结 resume：
         // 同一份回滚日志每次都在开场抛同一错误，除手工删除 `<ws>/.attestkern-checkpoints/<sid>/`
         // 下的 rollback-recovery 日志外无法解（eventsOf 那条路径早已是降级告警口径）。

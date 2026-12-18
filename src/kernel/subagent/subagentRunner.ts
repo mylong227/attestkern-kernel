@@ -9,6 +9,7 @@ import { VariableChannelCompose, VariableChannelTool } from './variableChannelTo
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { Id } from '../util/id.ts';
 
+import { WorkflowStepResults } from '../autonomy/workflowStepResults.ts';
 import type { SubagentRequest, SubagentResult } from './subagentTypes.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
 import type { DelegationToken } from '../../contracts/ports/runtime/delegation/delegationToken.ts';
@@ -163,8 +164,9 @@ export class SubagentRunner {
     bridge: SubagentEventBridge,
     startedAt: number,
   ): SubagentResult {
+    const error = WorkflowStepResults.recoveryReason(outcome);
     return {
-      ok: true,
+      ok: !error, ...(error ? { error, interrupted: outcome.interrupted, persisted: outcome.persisted } : {}),
       sessionId: outcome.sessionId,
       output: outcome.finalText ?? '',
       steps: outcome.steps,

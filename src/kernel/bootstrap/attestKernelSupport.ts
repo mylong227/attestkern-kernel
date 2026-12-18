@@ -110,6 +110,12 @@ export class AttestKernelSupport {
     return cleaned === '' ? 'session' : cleaned;
   }
 
+  /** 保留普通小写 ID 的兼容路径，其他 ID 使用独立的摘要命名空间。 */
+  public static certificateName(id: string): string {
+    const plain = /^[a-z0-9][a-z0-9_-]{0,127}$/u.test(id) && !/^(?:aux|con|prn|nul|com\d|lpt\d)$/u.test(id);
+    return (plain ? id : '~' + createHash('sha256').update(id, 'utf16le').digest('hex')) + '.json';
+  }
+
   /**
    * 稳定时间戳文件片段（ISO 时间去冒号/点）。
    * @param at 时刻（缺省当前时间）。

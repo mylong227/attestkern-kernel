@@ -63,6 +63,72 @@ class Bindings {
 }
 
 describe('WorkflowRunner 调度', () => {
+  test.each([{ interrupted: true, persisted: true }, { persisted: false }])('未完成步骤阻塞依赖，续跑需宿主恢复 %o', async (state) => {
+    const workspace = await workspaceOf('wf-recover-');
+    try {
+      const bindings = new Bindings(workspace);
+      bindings.behavior = async (step) => successOf(step, step.id === 'a' ? state : {});
+      const ports = portsOf(workspace);
+      const runner = new WorkflowRunner(ports, { persist: true, bindStep: bindings.bind });
+      const first = await runner.run({ name: 'resume', steps: [
+        { id: 'a', prompt: 'A' }, { id: 'b', prompt: 'B', dependsOn: ['a'] },
+      ] });
+      assert.equal(first.ok, false);
+      assert.equal(first.steps[0]?.recovery?.sessionId, 'sess-a');
+      assert.equal((await runner.resume(first.runId)).ok, false);
+      assert.deepEqual(bindings.executed, ['a']);
+      let restored = '';
+      const host = new WorkflowRunner(ports, { persist: true, bindStep: (step) => ({
+        ...bindings.bind(step),
+        recover: async (id) => {
+          restored = id;
+          return successOf(step, { persisted: true });
+        },
+      }) });
+      assert.equal((await host.resume(first.runId)).ok, true);
+      assert.equal(restored, 'sess-a');
+      assert.deepEqual(bindings.executed, ['a', 'b']);
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
+  test('旧输入上的写入步骤不自动重做，要求宿主先核对', async () => {
+    const workspace = await workspaceOf('wf-effects-');
+    try {
+      const bindings = new Bindings(workspace);
+      bindings.behavior = async (step) => successOf(step, { truncated: step.id === 'a' });
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: bindings.bind });
+      const first = await runner.run({ name: 'side-effects', steps: [
+        { id: 'a', prompt: 'A' },
+        { id: 'b', prompt: 'B', dependsOn: ['a'], writes: ['result.txt'] },
+      ] });
+      await assert.rejects(runner.resume(first.runId), { code: 'CONFLICT' });
+      assert.equal(bindings.attempts.get('b'), 1);
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
+  test('重算上游使全部后继失效，独立节点仍可复用', async () => {
+    const workspace = await workspaceOf('wf-stale-');
+    try {
+      const bindings = new Bindings(workspace);
+      bindings.behavior = async (step, prompt, _signal, attempt) => {
+        if (step.id === 'source') return successOf(step, { truncated: attempt === 1, finalText: 'version-' + attempt });
+        return successOf(step, { finalText: prompt.includes('version-2') ? 'version-2' : 'version-1' });
+      };
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: bindings.bind });
+      const first = await runner.run({ name: 'graph', steps: [
+        { id: 'source', prompt: 'A' }, { id: 'other', prompt: 'X' },
+        { id: 'middle', prompt: 'B', dependsOn: ['source'] },
+        { id: 'sink', prompt: 'C', dependsOn: ['middle'] },
+      ] });
+      const next = await runner.resume(first.runId);
+      assert.equal(next.ok, true);
+      assert.equal(next.steps.find((s) => s.id === 'sink')?.output, 'version-2');
+      assert.equal(bindings.attempts.get('other'), 1);
+      assert.equal(bindings.attempts.get('middle'), 2);
+      assert.equal(bindings.attempts.get('sink'), 2);
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
   test('levels：依赖注入、节点事件、并行/串行判据', async () => {
     const workspace = await workspaceOf('attestkern-cov-g-wf-levels-');
     try {

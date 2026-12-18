@@ -113,17 +113,8 @@ export class WorkflowRunner {
   }
 
   /**
-   * **断点续跑**：从既有运行日志继续未完成的工作流。
-   *
-   * 语义（商业级口径：可预测 + 可审计）：
-   * - `done` 步骤**复用产出**（不重跑，省 token），并写入 `resumed` 列表；
-   * - `failed` / `blocked` / `cancelled` / `skipped` / 中断（有 start 无 end）的步骤**重新执行**，
-   *   每次尝试都在日志里留下独立的 `step.start`/`step.end` 对（重试事实可审计）；
-   * - 规格从日志首行读回（调用方不必记住定义）；若同时传入 `expectedSpec`，则校验哈希一致，
-   *   不一致即**拒绝续跑**——避免把两份不同定义的产出拼在一起。
-   *
-   * 诚实边界：重跑会**再次产生副作用**（写文件、跑命令）。有副作用的步骤请自行声明 `writes`，
-   * 并由调用方判断「重跑是否安全」——本类不做幂等性推断（无法从工具契约推出）。
+   * 按最后完成顺序复用依赖仍有效的步骤。挂起和未提交的会话只能通过宿主 recover 继续。
+   * 重跑可能再次产生外部副作用，宿主需核实写入结果。
    *
    * @param runId 运行 id（来自上次 {@link run} 的返回值）。
    * @param expectedSpec 可选：调用方手上的规格（用于一致性校验）。
@@ -230,7 +221,7 @@ export class WorkflowRunner {
     const priority =
       this.options.priority === 'spec' ? undefined : WorkflowPriority.rank(def.steps);
     const context: RunContext = {
-      bindings: new Map(),
+      bindings: new Map(), recovery: replay?.recovery,
       runId,
       log,
       attemptBase: replay?.attempts ?? new Map<string, number>(),
@@ -239,7 +230,7 @@ export class WorkflowRunner {
     const blackboard: Record<string, string> = {};
     const results: WorkflowStepResult[] = [];
     const resumed: string[] = [];
-    this.replayDone(replay, statuses, blackboard, results, resumed);
+    this.replayDone(replay, byId, statuses, blackboard, results, resumed);
 
     const readOnly = def.steps.every((step) => !WorkflowLayerPolicy.mayWrite(step));
     if (this.options.scheduling !== 'levels' && readOnly && this.options.signal === undefined) {
@@ -351,17 +342,10 @@ export class WorkflowRunner {
     await scheduler.run(def.steps.map((step) => step.id).filter((id) => !statuses.has(id)));
   }
 
-  /**
-   * 把续跑前已完成且**真的做完**的步骤投影进本次运行（产出复用，不重跑）。
-   * @param replay 回放状态（新跑为 undefined）。
-   * @param statuses 终态表（就地写入）。
-   * @param blackboard 产出黑板（就地写入）。
-   * @param results 结果数组（就地追加）。
-   * @param resumed 复用的步骤 id 列表（就地追加）。
-   * @returns 无返回值。
-   */
+  /** 按最后完成顺序复用。依赖尚未被复用，说明它失效或在下游之后重算过。 */
   private replayDone(
     replay: WorkflowRunReplay | undefined,
+    byId: ReadonlyMap<string, WorkflowStep>,
     statuses: Map<string, WorkflowStepStatus>,
     blackboard: Record<string, string>,
     results: WorkflowStepResult[],
@@ -371,8 +355,13 @@ export class WorkflowRunner {
       return;
     }
     for (const id of replay.statuses.keys()) {
-      // 2026-12-12 CR3：复用判据与结果构造同源（`WorkflowStepResults.reused`）——
-      // 截断/熔断/验证失败/未验证的旧终态一律重跑，不再把半截产出当已完成复用。
+      const step = byId.get(id);
+      if (!step || step.dependsOn?.some((dep) => !statuses.has(dep))) {
+        if (step?.writes?.length && replay.statuses.get(id) === 'done') {
+          throw new AttestError(ErrorCode.CONFLICT, `步骤 ${id} 的输入已失效，请核对先前写入后重新安排执行`);
+        }
+        continue;
+      }
       const result = WorkflowStepResults.reused(replay, id);
       if (result === undefined) {
         continue;
@@ -476,6 +465,7 @@ export class WorkflowRunner {
       ...(out.error !== undefined ? { error: out.error } : {}),
       steps: out.steps,
       durationMs: out.durationMs,
+      ...(out.recovery ? { recovery: out.recovery } : {}),
       ...(out.truncated === true ? { truncated: true } : {}),
       ...(out.aborted === true ? { aborted: true } : {}),
       ...(out.verificationState === undefined ? {} : { verificationState: out.verificationState }),
@@ -533,13 +523,7 @@ export class WorkflowRunner {
     );
   }
 
-  /**
-   * 执行单步：构造**共享工作区**的子智能体，注入前序产出，跑一次回合。
-   * @param step 待执行步骤
-   * @param blackboard 前序步骤的黑板产出（按步骤 id 索引）
-   * @param context 调度上下文（运行日志 + 尝试计数）
-   * @returns 单步结果（输出/终态/耗时）
-   */
+  /** 待裁决的步骤不能自动重放原动作。 */
   private async execute(
     step: WorkflowStep,
     blackboard: Record<string, string>,
@@ -552,10 +536,11 @@ export class WorkflowRunner {
       step.id,
       (context.attemptBase.get(step.id) ?? 0) + 1,
     );
-    const attempts = Math.max(1, Math.min(5, Math.floor(step.maxAttempts ?? 1)));
     const binding = this.bindingOf(step, context);
+    const recovery = context.recovery?.get(step.id);
+    const attempts = recovery ? 1 : Math.max(1, Math.min(5, Math.floor(step.maxAttempts ?? 1)));
     const snapshot =
-      step.rollbackOnFailure === true && step.writes !== undefined && step.writes.length > 0
+      !recovery && step.rollbackOnFailure === true && step.writes !== undefined && step.writes.length > 0
         ? WorkflowWriteSnapshot.capture(binding?.workspaceRoot ?? this.ports.workspaceRoot, step.writes)
         : undefined;
     let lastError = `步骤未执行`;
@@ -575,13 +560,12 @@ export class WorkflowRunner {
           : undefined;
       try {
         const bridge = new SubagentEventBridge();
-        // M108 派生边继承源：promptFor 合成文本（step.prompt + 已消毒上游）= 本步的指令
-        // 信道（父代合成），透传给子代 CFI 窗口（M106 第 6 参缝）；run_plan 经
-        // RunPlanTool 构造 steps 走同一路径自动覆盖。
         const stepPrompt = this.promptFor(step, blackboard);
-        const outcome = binding !== undefined
-          ? await binding.execute(stepPrompt, controller.signal)
+        if (recovery && !binding?.recover) throw new AttestError(ErrorCode.NOT_READY, '等待宿主恢复会话，禁止自动重跑');
+        const outcome = recovery ? await binding!.recover!(recovery.sessionId, controller.signal)
+          : binding ? await binding.execute(stepPrompt, controller.signal)
           : await this.defaultStep(step, stepPrompt, bridge, controller.signal);
+        if (recovery && outcome.sessionId !== recovery.sessionId) throw new AttestError(ErrorCode.CONFLICT, '恢复会话不匹配');
         if (timedOut) {
           throw new AttestError(ErrorCode.TIMEOUT, `步骤超时（${String(step.timeoutMs)}ms，已中止）`);
         }
@@ -614,7 +598,8 @@ export class WorkflowRunner {
         skipped: report.skipped,
       });
     }
-    return WorkflowStepResults.failed(step, lastError, startedAt, this.options.onNodeUpdate);
+    const failure = WorkflowStepResults.failed(step, lastError, startedAt, this.options.onNodeUpdate);
+    return recovery ? { ...failure, recovery } : failure;
   }
 
   /** Resolve and retain the host's canonical workspace for this step/run. */
@@ -624,6 +609,7 @@ export class WorkflowRunner {
     if (binding === undefined) {
       const supplied = this.options.bindStep(step, context.runId);
       binding = { workspaceRoot: realpathSync(supplied.workspaceRoot),
+        ...(supplied.recover ? { recover: supplied.recover.bind(supplied) } : {}),
         execute: (prompt, signal) => supplied.execute(prompt, signal) };
       context.bindings.set(step.id, binding);
     }

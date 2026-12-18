@@ -34,6 +34,10 @@ export class ReceiptObservingEventPort implements EventPort {
     this.inner.emit(event);
   }
 
+  public replay(event: SessionEvent): void {
+    (this.inner.replay ?? this.inner.emit).call(this.inner, event);
+  }
+
   /**
    * 先等回执队列落链，再 flush 内层端口。
    * @returns 无返回值。

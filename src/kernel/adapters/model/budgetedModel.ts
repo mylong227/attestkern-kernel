@@ -43,8 +43,9 @@ export class BudgetedModel implements ModelPort {
     private readonly budget: CostBudget,
     /** 预占用的输出 token 上界（缺省 {@link DEFAULT_OUTPUT_TOKEN_CAP}）。 */
     private readonly defaultOutputTokens: number = BudgetedModel.DEFAULT_OUTPUT_TOKEN_CAP,
+    billingModel: string = inner.name,
   ) {
-    this.name = inner.name;
+    this.name = billingModel;
   }
 
   /**
@@ -74,11 +75,11 @@ export class BudgetedModel implements ModelPort {
     const estimatedPrompt = this.estimator.reserveInput(request);
     // 预占必须有输出上界：请求未给时用缺省 cap，避免「只配 costBudgetUsd」让每次调用都失败。
     const outputCap = request.maxOutputTokens ?? this.defaultOutputTokens;
-    return await this.budget.runMetered(this.inner.name, estimatedPrompt, outputCap, async () => {
+    return await this.budget.runMetered(this.name, estimatedPrompt, outputCap, async () => {
       request.signal?.throwIfAborted();
       try { return this.account(request, await execute()); }
       catch (error) {
-        if (error instanceof ModelCallError && error.usage !== undefined) this.budget.record(this.inner.name, error.usage);
+        if (error instanceof ModelCallError && error.usage !== undefined) this.budget.record(this.name, error.usage);
         throw error;
       }
     });
@@ -92,10 +93,10 @@ export class BudgetedModel implements ModelPort {
    */
   private account(request: ModelRequest, out: ModelOutput): ModelOutput {
     const usage = out.usage ?? this.estimate(request, out);
-    this.budget.record(this.inner.name, usage);
+    this.budget.record(this.name, usage);
     if (out.usage === undefined) {
       log.warn('model.usage.estimated', {
-        model: this.inner.name,
+        model: this.name,
         promptTokens: usage.promptTokens,
         completionTokens: usage.completionTokens,
       });

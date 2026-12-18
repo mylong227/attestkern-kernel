@@ -300,6 +300,7 @@ export class WorkflowRunLog {
     header: WorkflowRunHeader,
     lines: readonly WorkflowRunLine[],
   ): WorkflowRunReplay {
+    const recovery = new Map<string, NonNullable<WorkflowStepEndLine['recovery']>>();
     const statuses = new Map<string, WorkflowStepStatus>();
     const outputs = new Map<string, string>();
     const truncated = new Set<string>();
@@ -325,6 +326,9 @@ export class WorkflowRunLog {
       }
       if (line.t === 'step.end') {
         attempts.set(line.id, Math.max(attempts.get(line.id) ?? 0, line.attempt));
+        if (line.recovery) recovery.set(line.id, line.recovery);
+        else if (line.status === 'done') recovery.delete(line.id);
+        statuses.delete(line.id);
         statuses.set(line.id, line.status);
         interrupted.delete(line.id);
         if (line.status === 'done' && line.output !== undefined) {
@@ -343,7 +347,7 @@ export class WorkflowRunLog {
         ended = true;
       }
     }
-    return { header, statuses, outputs, truncated, aborted, verification, interrupted, attempts, ended };
+    return { header, statuses, outputs, truncated, aborted, verification, interrupted, attempts, ended, recovery };
   }
 
   /**

@@ -1,48 +1,39 @@
+import type { LiveEventSourceEntry } from './checkpointManager/liveEventSourceEntry.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSessionRewindPort.ts';
 import { log } from '../util/logger.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
-/**
- * 在跑会话的事件流回卷登记表（进程级）。
- *
- * ## 为什么是进程级静态登记表（而不是组合根注入）
- *
- * 「本进程此刻在跑哪些会话」是**进程级资源事实**，与 `subagent/worktree.ts` 的
- * `worktreeLocks` 同类（已按「锁表语义即进程级资源，无跨实例需求」保留）。
- * 反过来，若按组合根注入，会出现两个真实缺陷：
- *  - 工具在**组合根构建期**注册（`ConfigToolRegistry` 造 `CheckpointManager`），会话在
- *    **运行期**创建（`Agent`）；注入要求装配期就知道运行期的登记表实例，等于把「进程事实」
- *    伪装成「装配参数」；
- *  - 同一进程里若存在多个运行时（主 Agent + 子代理运行时），注入版会让 A 的检查点回滚
- *    看不到 B 的在跑会话——而磁盘是**共享**的，回滚必须能触及真正在跑的那个会话。
- *
- * ## 契约（与 `Agent.runningSessions` 同款隔离纪律）
- *
- * `unregister` 只在**登记项身份一致**时删除：并发回合若复用同一 sessionId（不该发生，但防御），
- * 先结束的回合不得把后启动回合的登记删掉（那会让后来者的回滚静默失效）。
- *
- * 已登记于 `docs/archive/SINGLETON_REGISTRY.md`。
- */
+/** Agent 和检查点工具按存储实例共享登记，存储释放后不保留引用。 */
 export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
-  /** 进程级唯一登记表（懒构造）。 */
-  private static shared: LiveSessionRewindRegistry | undefined;
-
-  /**
-   * 取进程级登记表。
-   * @returns 本进程唯一的 `LiveSessionRewindRegistry`。
-   */
-  public static sharedRegistry(): LiveSessionRewindRegistry {
-    LiveSessionRewindRegistry.shared ??= new LiveSessionRewindRegistry();
-    return LiveSessionRewindRegistry.shared;
+  private static scopes = new WeakMap<object, LiveSessionRewindRegistry>();
+  public static sharedRegistry(scope: object = LiveSessionRewindRegistry): LiveSessionRewindRegistry {
+    let registry = this.scopes.get(scope);
+    if (!registry) {
+      registry = new LiveSessionRewindRegistry();
+      this.scopes.set(scope, registry);
+    }
+    return registry;
   }
 
-  /**
-   * 丢弃共享实例（**仅测试隔离用**：生产调用即丢掉全部在跑会话的回卷能力）。
-   * @returns 无返回值。
-   */
   public static reset(): void {
-    LiveSessionRewindRegistry.shared = undefined;
+    this.scopes = new WeakMap();
+  }
+
+  private readonly sources = new Map<string, LiveEventSourceEntry>();
+
+  public sourceOf(id: string): LiveEventSourceEntry['source'] | undefined {
+    return this.sources.get(id)?.source;
+  }
+
+  public attach(id: string, entry: LiveEventSourceEntry): void {
+    const current = this.sources.get(id);
+    if (current && current.owner !== entry.owner) throw new AttestError(ErrorCode.SESSION_BUSY, '该存储已有同名会话在运行');
+    this.sources.set(id, entry);
+  }
+
+  public detach(id: string, owner: object): void {
+    if (this.sources.get(id)?.owner === owner) this.sources.delete(id);
   }
 
   /** sessionId → 回卷回调（回调由在跑会话自身提供，登记表不持有事件流）。 */

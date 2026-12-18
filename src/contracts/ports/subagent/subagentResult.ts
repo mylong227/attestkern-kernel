@@ -9,6 +9,8 @@ import type { VerificationState } from '../runtime/completionGate/verificationSt
  */
 export interface SubagentResult {
   readonly ok: boolean;
+  readonly interrupted?: boolean | undefined;
+  readonly persisted?: boolean | undefined;
   readonly sessionId: string;
   readonly output: string;
   readonly steps: number;

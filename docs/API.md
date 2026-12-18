@@ -45,6 +45,9 @@ try {
 `examples/embed.mjs` 与上例同形，另带 `maxSteps: 4`。`create` 还负责工作台（opt-in）/ MCP / 遥测 /
 执行证书的装配（各自有显式开关，未开启即零开销），并代理 `runTask` / `resume` / `fork` / `cancel`。
 
+`runTask` 新建时遇到已有会话会报 `CONFLICT`，续跑请用 `resume(id, prompt)`。
+`persisted === false` 时不签发证书。已保存但签发失败时，结果含 `certificateError`。
+
 ### 1.2 手动接线：`ConfigFactory` + `Runtime` + `Agent`
 
 `await kernel.serveA2a({ token: 'host-issued-token' })` 显式启动 A2A 1.0 JSON-RPC 服务，

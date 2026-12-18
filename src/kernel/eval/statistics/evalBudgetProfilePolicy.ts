@@ -26,7 +26,7 @@ export class EvalBudgetProfilePolicy {
   /** 发布前档所需最小 k（对齐 `EvalGateOptions.k` 缺省 5）。 */
   public static readonly MIN_RELEASE_K = 5;
 
-  private static readonly HASH_SHAPE = Shape.matching(/^[a-f0-9]{64}$/u);
+  public static readonly HASH_SHAPE = Shape.matching(/^[a-f0-9]{64}$/u);
 
   /** 按档位准入请求；非法输入一律归一为最保守的 smoke。 */
   public static evaluate(input: unknown): EvalBudgetVerdict {
@@ -36,14 +36,17 @@ export class EvalBudgetProfilePolicy {
 
     const requested = EvalBudgetProfilePolicy.normalizeProfile(request?.profile, reasons);
     const k = EvalBudgetProfilePolicy.normalizeK(request?.k, reasons);
-    const modelCount = EvalBudgetProfilePolicy.countModels(request?.modelIds);
+    const ids = Array.isArray(request?.modelIds) ? [...request.modelIds] : undefined;
+    const validIds = Shape.arrayOf(Shape.matching(/\S/u))(ids);
+    const modelCount = validIds ? new Set(ids.map((id) => id.trim())).size : 0;
     const costUsd = request?.costUsd;
     const budgetUsd = request?.budgetUsd;
     const containerDigest = request?.containerDigest;
     const publicDigest = request?.publicDatasetDigest;
     const heldOutDigest = request?.heldOutDatasetDigest;
 
-    if (request !== undefined && (!Shape.isNumber(costUsd) || costUsd < 0 ||
+    if (request !== undefined && (!validIds || !EvalBudgetProfilePolicy.HASH_SHAPE(publicDigest) ||
+        !Shape.isNumber(costUsd) || costUsd < 0 ||
         !Shape.isNumber(budgetUsd) || budgetUsd < 0)) {
       reasons.push('INVALID_INPUT');
     }
@@ -55,18 +58,22 @@ export class EvalBudgetProfilePolicy {
       reasons.push('HELD_OUT_INVALID');
     }
 
-    if (requested === 'smoke') {
-      return EvalBudgetProfilePolicy.verdict(requested, 'smoke', modelCount, k, reasons);
+    if (requested === 'release') {
+      if (modelCount < EvalBudgetProfilePolicy.MIN_RELEASE_MODELS) reasons.push('SINGLE_MODEL');
+      if (k < EvalBudgetProfilePolicy.MIN_RELEASE_K) reasons.push('K_BELOW_FIVE');
+      if (request?.credentialsApproved !== true) reasons.push('CREDENTIALS_NOT_APPROVED');
+      if (request?.budgetApproved !== true) reasons.push('BUDGET_NOT_APPROVED');
     }
 
-    // release：外部条件与统计强度全部就绪才准入，任一缺失降档。
-    if (modelCount < EvalBudgetProfilePolicy.MIN_RELEASE_MODELS) reasons.push('SINGLE_MODEL');
-    if (k < EvalBudgetProfilePolicy.MIN_RELEASE_K) reasons.push('K_BELOW_FIVE');
-    if (request?.credentialsApproved !== true) reasons.push('CREDENTIALS_NOT_APPROVED');
-    if (request?.budgetApproved !== true) reasons.push('BUDGET_NOT_APPROVED');
-
-    const granted: EvalBudgetProfile = reasons.length === 0 ? 'release' : 'smoke';
-    return EvalBudgetProfilePolicy.verdict(requested, granted, modelCount, k, reasons);
+    const releaseEligible = requested === 'release' && reasons.length === 0;
+    return {
+      requested,
+      granted: releaseEligible ? 'release' : 'smoke',
+      releaseEligible,
+      modelCount,
+      k,
+      reasons,
+    };
   }
 
   /** 请求档位归一：未知值归 smoke 并标注。 */
@@ -86,28 +93,4 @@ export class EvalBudgetProfilePolicy {
     return 1;
   }
 
-  /** 去重统计有效模型 id（非空字符串）。 */
-  private static countModels(value: unknown): number {
-    if (!Array.isArray(value)) return 0;
-    const unique = new Set(value.filter((id): id is string => Shape.isString(id) && id.length > 0));
-    return unique.size;
-  }
-
-  /** 组装裁决：releaseEligible 仅在 release 档且无原因码时为真。 */
-  private static verdict(
-    requested: EvalBudgetProfile,
-    granted: EvalBudgetProfile,
-    modelCount: number,
-    k: number,
-    reasons: readonly EvalBudgetProblemCode[],
-  ): EvalBudgetVerdict {
-    return {
-      requested,
-      granted,
-      releaseEligible: granted === 'release' && reasons.length === 0,
-      modelCount,
-      k,
-      reasons,
-    };
-  }
 }

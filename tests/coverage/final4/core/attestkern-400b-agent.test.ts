@@ -104,6 +104,11 @@ test('委托无 maxCalls ⇒ 默认预算只记 used=0', async () => {
 class FlakyStorage extends MemoryStorage {
   public failing = false;
 
+  public override async append(sessionId: string, events: readonly SessionEvent[], fromCount: number): Promise<void> {
+    if (this.failing) throw new Error('disk full');
+    return super.append(sessionId, events, fromCount);
+  }
+
   public override async save(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
     if (this.failing) throw new Error('disk full');
     return super.save(sessionId, events);

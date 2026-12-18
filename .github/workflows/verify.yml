@@ -24,9 +24,35 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.18.0'
+      - name: 对照目标分支检查预算提额理由
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          const path = 'defaults/convergence-budget.json';
+          const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+          const base = JSON.parse(git('show', process.env.BASE + ':' + path)).metrics;
+          const next = JSON.parse(readFileSync(path, 'utf8')).metrics;
+          const log = git('log', '--format=%B', process.env.BASE + '..' + process.env.HEAD_SHA, '--', path);
+          for (const id of new Set([...Object.keys(base), ...Object.keys(next)])) {
+            if (!Object.hasOwn(next, id)) throw new Error('缺少预算 ' + id);
+            const { max, note } = next[id];
+            if (base[id] && max <= base[id].max) continue;
+            const reason = /^理由：(.+)$/u.exec(note)?.[1].trim();
+            if (!reason || base[id]?.note === note || !log.includes(reason)) {
+              throw new Error(id + ' 新增或上调时，须在预算与相应提交说明中写明旧值不可达的原因');
+            }
+          }
+          JS
       - run: npm ci
       - run: npm run boundary:check
   verify:
@@ -63,6 +89,16 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: node scripts/eval/LongTasksContainerCheck.ts
+      - name: 重建前核对随源码交付的原生文件版本
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { existsSync } from 'node:fs';
+          import { PublishCheck } from './scripts/publishCheck.ts';
+          if (existsSync('native/' + process.platform + '-' + process.arch)) {
+            PublishCheck.checkNative(process.cwd());
+          }
+          JS
       - name: 构建仓内 Rust 与 Node-API 模块
         env:
           CARGO_TARGET_DIR: ${{ runner.temp }}/attestkern-native-target
@@ -121,4 +157,16 @@ jobs:
           archive="$(npm pack --ignore-scripts --pack-destination "$pack_dir" --quiet)"
           cd "$pack_dir"
           npm install --ignore-scripts --no-audit --no-fund "./$archive"
+          diff -r "$GITHUB_WORKSPACE/native" node_modules/@attestkern/kernel/native
+          node --input-type=module <<'JS'
+          import { pathToFileURL } from 'node:url';
+          const { PublishCheck } = await import(pathToFileURL(process.env.GITHUB_WORKSPACE + '/scripts/publishCheck.ts'));
+          PublishCheck.checkNative('node_modules/@attestkern/kernel');
+          JS
+          echo "commit $GITHUB_SHA / $RUNNER_OS / $RUNNER_ARCH" >> "$GITHUB_STEP_SUMMARY"
+          if command -v sha256sum >/dev/null; then
+            sha256sum "$archive" node_modules/@attestkern/kernel/native/*/* >> "$GITHUB_STEP_SUMMARY"
+          else
+            shasum -a 256 "$archive" node_modules/@attestkern/kernel/native/*/* >> "$GITHUB_STEP_SUMMARY"
+          fi
           node node_modules/@attestkern/kernel/examples/headless.mjs

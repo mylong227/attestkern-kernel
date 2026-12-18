@@ -42,6 +42,8 @@ export interface AgentResult {
   readonly persisted?: boolean | undefined;
   /** 落盘失败原因（`persisted:false` 时给出可行动信息）。 */
   readonly persistenceError?: string | undefined;
+  /** 会话已提交，但可选的自动证书未能签发。 */
+  readonly certificateError?: string;
   /**
    * 本回合是否以**挂起**收尾（R1 一等 interrupt/resume）：等待审批/提问/提权等外部裁决
    * 而暂停，不是「没做完」也不算失败。缺省 undefined/false ＝ 非挂起（兼容既有实现）。

@@ -2,6 +2,7 @@
 // Checks registry identity, package/native artifacts and the release tag before publication.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -377,15 +378,29 @@ export class PublishCheck {
     return String(error);
   }
 
+  /** 必须直接加载待发布目录中的文件，不能回退到环境变量指定的开发版。 */
+  public static checkNative(root: string): void {
+    const dir = resolve(root, 'native', `${process.platform}-${process.arch}`);
+    const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    const addon = createRequire(import.meta.url)(join(dir, 'attestkern_napi.node'));
+    const info = JSON.parse(addon.call(JSON.stringify({ method: 'build.info' })));
+    const cli = join(dir, process.platform === 'win32' ? 'attestkern-cli.exe' : 'attestkern-cli');
+    const actual = execFileSync(cli, ['--version'], { encoding: 'utf8', timeout: 10000 }).trim();
+    if (info.ok !== true || info.version !== version || actual !== `attestkern-cli ${version}`) {
+      throw new Error(`native 版本不符：package=${version}, Node-API=${info.version}, CLI=${actual}`);
+    }
+  }
+
   /**
    * CLI 入口。
    * @param {readonly string[]} argv 参数（不含 node 与脚本路径）。
    * @returns {Promise<number>} 退出码（0 通过 / 2 未就绪 / 1 其它）。
    */
-  static async main(argv: readonly string[]): Promise<number> {
+  public static async main(argv: readonly string[]): Promise<number> {
     const json = argv.includes('--json');
     let result: PublishVerdict;
     try {
+      PublishCheck.checkNative(process.cwd());
       result = await PublishCheck.evaluate(process.cwd());
     } catch (error) {
       console.error(`[publish:check] 失败 —— ${PublishCheck.messageOf(error)}`);

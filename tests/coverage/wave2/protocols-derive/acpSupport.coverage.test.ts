@@ -826,6 +826,15 @@ describe('AgentAcpSession', () => {
     }
   }
 
+  test('ACP 对挂起和保存失败返回可识别的错误', async () => {
+    const agent = new FakeAgent();
+    const session = new AgentAcpSession(agent, 'sess-1');
+    agent.result = { ...agent.result, interrupted: true, persisted: true };
+    await assert.rejects(session.run('暂停'), { code: 'TURN_SUSPENDED' });
+    agent.result = { ...agent.result, persisted: false };
+    await assert.rejects(session.run('写入失败'), { code: 'INTERNAL_ERROR' });
+  });
+
   test('首轮 runTask、后续 resume；load 之后也走 resume；cancel 按 sessionId 隔离', async () => {
     const agent = new FakeAgent();
     const session = new AgentAcpSession(agent, 'sess-1');

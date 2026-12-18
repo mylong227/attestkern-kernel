@@ -21,6 +21,15 @@ const releaseRequest = (over: Partial<EvalBudgetRequest> = {}): EvalBudgetReques
   ...over,
 });
 
+test('缺失或损坏的摘要、空白或无效的模型标识全部拒绝', () => {
+  for (const patch of [
+    { publicDatasetDigest: undefined }, { publicDatasetDigest: 'bad' },
+    { modelIds: ['m', ' m '] }, { modelIds: ['m', '  '] }, { modelIds: ['a', 'b', null] },
+  ]) {
+    assert.equal(EvalBudgetProfilePolicy.evaluate({ ...releaseRequest(), ...patch }).releaseEligible, false);
+  }
+});
+
 test('release 全条件满足 → 准入且无原因码', () => {
   const v = EvalBudgetProfilePolicy.evaluate(releaseRequest());
   assert.equal(v.requested, 'release');

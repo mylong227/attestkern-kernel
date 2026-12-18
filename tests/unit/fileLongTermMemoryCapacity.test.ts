@@ -91,17 +91,22 @@ test('新事实本身被淘汰时：重启后不得复活', () => {
   );
 });
 
-test('上次写入被截断（末行无换行）时：新事实另起一行，重启后可召回（2026-11-11 审计 P2）', () => {
+test('末行损坏时保留原文件，恢复完整记录后无换行也能安全追加', () => {
   const path = tempFile();
   const memory = open(path, 10);
   memory.remember(factOf('f0', 1));
   // 模拟崩溃/断电留下的半截行：去掉最后一个换行并追加垃圾。
   const torn = `${readFileSync(path, 'utf8').replace(/\n$/u, '')}JSON`;
   writeFileSync(path, torn, 'utf8');
+  assert.throws(() => memory.remember(factOf('f1', 2)), { code: 'STORAGE_CORRUPT' });
+  assert.equal(readFileSync(path, 'utf8'), torn);
+  assert.equal(open(path, 10).loadedCompletely, false);
+  // 模拟宿主恢复已核对的原始事实，末行仍然没有换行符。
+  writeFileSync(path, torn.slice(0, -4), 'utf8');
   memory.remember(factOf('f1', 2));
   const reloaded = open(path, 10);
   const ids = reloaded.all().map((fact) => fact.id);
-  assert.ok(ids.includes('f1'), `崩溃后的新事实不得被粘到半截行上而丢失（读到 ${JSON.stringify(ids)}）`);
+  assert.deepEqual(ids.sort(), ['f0', 'f1']);
   const lines = readFileSync(path, 'utf8').split('\n');
   assert.equal(
     lines.some((line) => line.includes('{"id":"f1"') && line.includes('JSON')),

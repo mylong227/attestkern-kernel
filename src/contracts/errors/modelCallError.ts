@@ -52,7 +52,7 @@ export class ModelCallError extends AttestError {
 
   /** Retain request metadata when late usage completes an already failed response. */
   public static withUsage(error: ModelCallError, usage: ModelUsage | undefined, attempts: number | undefined = error.attempts): ModelCallError {
-    if (usage === undefined) return error;
+    if (usage === undefined && attempts === error.attempts) return error;
     return new ModelCallError(error.message, {
       ...(error.status === undefined ? {} : { status: error.status }), retryable: error.retryable,
       attemptsExhausted: error.attemptsExhausted, attempts, retryAfterMs: error.retryAfterMs,

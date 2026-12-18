@@ -1,4 +1,5 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { KernelSentinel } from './kernelSentinel.ts';
@@ -120,9 +121,7 @@ export class AttestKernel {
     sessionId?: string,
   ): Promise<AgentResult> {
     this.guardClosed();
-    const result = await this.agent.runTask(prompt, images, files, sessionId);
-    await this.issueCertificate(result.sessionId);
-    return result;
+    return this.issueCertificate(await this.agent.runTask(prompt, images, files, sessionId));
   }
 
   /** 续跑既有会话（委托 `Agent.resume`；开启证书时自动签发）。 */
@@ -133,9 +132,7 @@ export class AttestKernel {
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
     this.guardClosed();
-    const result = await this.agent.resume(sessionId, prompt, images, files);
-    await this.issueCertificate(result.sessionId);
-    return result;
+    return this.issueCertificate(await this.agent.resume(sessionId, prompt, images, files));
   }
 
   /**
@@ -153,9 +150,7 @@ export class AttestKernel {
     commands: readonly ResumeCommand[],
   ): Promise<AgentResult> {
     this.guardClosed();
-    const result = await this.agent.resumeSuspended(sessionId, commands);
-    await this.issueCertificate(result.sessionId);
-    return result;
+    return this.issueCertificate(await this.agent.resumeSuspended(sessionId, commands));
   }
 
   /** 分叉会话（委托 `Agent.fork`；开启证书时自动签发）。 */
@@ -166,9 +161,7 @@ export class AttestKernel {
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
     this.guardClosed();
-    const result = await this.agent.fork(sourceSessionId, prompt, images, files);
-    await this.issueCertificate(result.sessionId);
-    return result;
+    return this.issueCertificate(await this.agent.fork(sourceSessionId, prompt, images, files));
   }
 
   /** 取消在跑回合（缺省全部会话）。 */
@@ -467,20 +460,37 @@ export class AttestKernel {
     return { directory: target, packPath, trustPath, digestPath, digest, signed };
   }
 
-  /**
-   * 自动签发并落盘执行证书（仅 `receipts.certificates` 开启时）。
-   * @param sessionId 会话 id。
-   * @returns 无返回值；落盘失败会抛错（审计模式不静默丢证书）。
-   */
-  private async issueCertificate(sessionId: string): Promise<void> {
-    if (this.certificatesDir === undefined) return;
-    const signed = await this.certificate(sessionId);
-    await mkdir(this.certificatesDir, { recursive: true });
-    await writeFile(
-      join(this.certificatesDir, `${AttestKernelSupport.safeFilePart(sessionId)}.json`),
-      `${JSON.stringify(signed, null, 2)}\n`,
-      { encoding: 'utf8', mode: 0o600 },
-    );
+  /** 只签已提交的这轮历史，锁内读取附件外置后的实际版本。 */
+  private async issueCertificate(result: AgentResult): Promise<AgentResult> {
+    const dir = this.certificatesDir;
+    if (!dir || result.persisted !== true) return result;
+    const { sessionId, events } = result;
+    const issue = async (): Promise<void> => {
+      const stored = await this.storage.load(sessionId);
+      if (!stored.length || stored.length !== events.length || stored.some((event, i) =>
+        event.sessionId !== sessionId || event.id !== events[i]?.id || event.seq !== events[i]?.seq)) {
+        throw new AttestError(ErrorCode.CONFLICT, '会话提交版本已变化，未签发证书');
+      }
+      await this.receipts?.flush();
+      const signed = await this.signCertificateOf(stored, sessionId);
+      const name = AttestKernelSupport.certificateName(sessionId);
+      const path = join(dir, name);
+      const previous = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw error;
+        return undefined;
+      });
+      if (previous !== undefined && JSON.parse(previous)?.certificate?.sessionId !== sessionId) {
+        throw new AttestError(ErrorCode.CONFLICT, '旧证书属于其他会话，请先归档');
+      }
+      await AtomicFileWriter.write(path, JSON.stringify(signed, null, 2) + '\n', { mode: 0o600, durable: true });
+    };
+    try {
+      if (this.storage.withSessionLock) await this.storage.withSessionLock(sessionId, issue);
+      else await issue();
+      return result;
+    } catch (error) {
+      return { ...result, certificateError: AttestKernelSupport.messageOf(error) };
+    }
   }
 
   /** 当前能力清单（每次调用重新取数，不缓存过期状态）。 */

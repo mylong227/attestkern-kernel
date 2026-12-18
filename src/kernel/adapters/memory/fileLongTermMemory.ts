@@ -51,7 +51,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
 
   /** 事实数组（插入序；数组下标即 BM25 文档 id）。 */
   private facts: MemoryFact[] = [];
-  private revision: string | undefined;
+  private revision = '';
+  private incomplete = false;
   private indexedScope: string | undefined;
   /** BM25 倒排索引（懒构建；脏时在下次召回前重建）。 */
   private bm25: Bm25Index | undefined;
@@ -103,29 +104,38 @@ export class FileLongTermMemory implements LongTermMemoryPort {
       options.governance ??
       (KernelEnv.raw(ENV.memoryGovernance) === '0' ? false : true);
     this.scopeId = MemoryGovernance.scope(options.scopeId);
-    if (this.persistenceEnabled && existsSync(this.path)) this.transact(() => undefined);
+    this.refresh();
+  }
+
+  private stamp(): string {
+    const stat = statSync(this.path, { bigint: true, throwIfNoEntry: false });
+    return stat ? `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}` : '';
+  }
+
+  /** 文件由另一实例提交时，索引与事实一同重载。 */
+  private refresh(): void {
+    if (this.persistenceEnabled && (this.revision || existsSync(this.path)) && this.stamp() !== this.revision) {
+      this.transact(() => undefined, true);
+    }
   }
 
   /** 所有读改写共用文件锁。取得锁后再比版本，避免旧实例重写时丢掉别的会话的提交。 */
-  private transact<T>(apply: (guard?: () => void) => T): T {
+  private transact<T>(apply: (guard?: () => void) => T, reading = false): T {
     if (!this.persistenceEnabled) return apply();
     const parent = statSync(dirname(this.path), { throwIfNoEntry: false });
     if (parent && !parent.isDirectory()) {
       log.warn('memory.longterm.persist_failed', { path: this.path, error: '父路径不是目录' });
       return apply();
     }
-    const stamp = (): string => {
-      const stat = statSync(this.path, { bigint: true, throwIfNoEntry: false });
-      return stat ? `${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}` : '';
-    };
     let result!: T;
     const acquired = new FileLock(this.path).withLock((guard) => {
-      const current = stamp();
-      if (current !== this.revision) this.load(guard, current !== '');
+      const current = this.stamp();
+      if (current !== this.revision || this.incomplete) this.load(guard, current !== '');
+      if (!reading && this.incomplete) throw new AttestError(ErrorCode.STORAGE_CORRUPT, '记忆未完整读取，拒绝写入');
       const before = this.facts.slice();
       try {
         result = apply(guard);
-        this.revision = stamp();
+        this.revision = this.stamp();
       } catch (error) {
         this.facts = before;
         this.dirty = true;
@@ -178,7 +188,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
         sampleError ??= ErrorMessage.of(error);
       }
     }
-    if (failures > 0) {
+    this.incomplete = failures > 0;
+    if (this.incomplete) {
       log.warn('memory.load.decode_failed', {
         path: this.path,
         total,
@@ -209,7 +220,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     const scopeId = this.resolveScope(fact.scopeId);
     if (scopeId === null) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MEMORY_SCOPE_MISMATCH');
     const target = scopeId === undefined ? fact : { ...fact, scopeId };
-    const governed = this.governance ? this.governed(target) : target;
+    const governed = this.governance ? MemoryGovernance.governed(target) : target;
     return this.transact((guard) => {
       const volatile = this.persistenceEnabled && !guard;
       if (volatile && !allowVolatile) return 'volatile';
@@ -270,22 +281,15 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     }
   }
 
-  /** 执行档和来源档对齐后再补齐缺失的来源证据。 */
-  private governed(fact: MemoryFact): MemoryFact {
-    const unified = MemoryFactTrust.unify(fact);
-    if (unified.provenance !== undefined) return unified;
-    return {
-      ...unified,
-      provenance: MemoryGovernance.provenanceOf({
-        text: unified.text,
-        sourceEventIds: [],
-        sourceTrust: MemoryFactTrust.sourceTrustOf(unified),
-      }),
-    };
+  /** 最近一次读档是否完整。部分记录可查询，写入必须重新通过锁内解码。 */
+  public get loadedCompletely(): boolean {
+    this.refresh();
+    return !this.incomplete;
   }
 
   /** 在作用域内构建索引并合并 BM25 与图命中，防止同名 ID 借用外域得分。 */
   public recall(query: string, k: number, scopeId?: string): readonly MemoryFact[] {
+    this.refresh();
     const trimmed = query.trim();
     if (trimmed === '' || k <= 0 || this.facts.length === 0) {
       return [];
@@ -320,7 +324,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     const items: ScoredFact[] = [];
     for (const fact of facts) {
       if (fact.tombstonedAt !== undefined) continue;
-      if (!FileLongTermMemory.isVisibleAt(fact, nowMs)) continue;
+      if (!MemoryGovernance.isVisibleAt(fact, nowMs)) continue;
       const score = scores.get(fact.id);
       if (score !== undefined) {
         items.push({ fact, score });
@@ -409,11 +413,13 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    */
   public all(scopeId?: string): readonly MemoryFact[] {
     const effectiveScope = this.resolveScope(scopeId);
+    this.refresh();
     return effectiveScope === null ? [] : [...MemoryGovernance.scoped(this.facts, effectiveScope)];
   }
 
   /** 事实总数。 */
   public get count(): number {
+    this.refresh();
     return MemoryGovernance.scoped(this.facts, this.scopeId).length;
   }
 
@@ -424,6 +430,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
   public get(id: string, scopeId?: string): MemoryFact | undefined {
     const effectiveScope = this.resolveScope(scopeId);
     if (effectiveScope === null) return undefined;
+    this.refresh();
     return this.facts.find(
       (fact) => fact.id === id && (effectiveScope === undefined || fact.scopeId === effectiveScope),
     );
@@ -524,6 +531,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     nowMs: number = this.clock(),
     options: TemporalConsolidateOptions = {},
   ): TemporalConsolidationReport {
+    this.refresh();
     if (this.graph === undefined) {
       return { before: 0, after: 0, merged: 0, expired: 0, pruned: 0, active: 0 };
     }
@@ -540,6 +548,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @returns 图命中列表（图关闭时为空数组）。
    */
   public temporalRecall(query: string, nowMs: number): readonly TemporalFactHit[] {
+    this.refresh();
     return this.graph?.recall(query.trim(), nowMs) ?? [];
   }
 
@@ -550,6 +559,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     point: { readonly asOfMs: number; readonly knowledgeMs?: number },
     scopeId?: string,
   ): readonly MemoryFact[] {
+    this.refresh();
     if (this.graph === undefined) throw new AttestError(ErrorCode.NOT_SUPPORTED, '时点召回需要时间图');
     const effectiveScope = this.resolveScope(scopeId);
     if (effectiveScope === null) return [];
@@ -558,7 +568,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
       const fact = this.facts.find(
         (entry) => entry.id === id && (effectiveScope === undefined || entry.scopeId === effectiveScope),
       );
-      return fact === undefined || !FileLongTermMemory.isVisibleAt(fact, point.asOfMs, point.knowledgeMs) ||
+      return fact === undefined || !MemoryGovernance.isVisibleAt(fact, point.asOfMs, point.knowledgeMs) ||
         (fact.tombstonedAt !== undefined && Date.parse(fact.tombstonedAt) <= point.asOfMs) ? [] : [fact];
     }).slice(0, Math.max(0, k));
   }
@@ -578,16 +588,12 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     return this.scopeId;
   }
 
-  /** 时间不可解析时比较为 false；缺省时间沿用 createdAt，认知时间缺省沿用有效时点。 */
-  private static isVisibleAt(fact: MemoryFact, asOfMs: number, knowledgeMs: number = asOfMs): boolean {
-    return Date.parse(fact.validAt ?? fact.createdAt) <= asOfMs && Date.parse(fact.recordedAt ?? fact.createdAt) <= knowledgeMs;
-  }
-
   /**
    * 记忆时间图句柄（诊断 / 管理 UI / 判据用）。
    * @returns 时间图实例；构造时显式关闭则为 undefined。
    */
   public get factGraph(): TemporalFactGraph | undefined {
+    this.refresh();
     return this.graph;
   }
 

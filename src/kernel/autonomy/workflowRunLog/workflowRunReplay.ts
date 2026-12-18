@@ -4,6 +4,7 @@ import type { WorkflowRunHeader } from "./workflowRunHeader.ts";
 
 /** 续跑所需的**回放状态**（只读投影，不让调用方拿到半解析的内部结构）。 */
 export interface WorkflowRunReplay {
+  readonly recovery?: ReadonlyMap<string, NonNullable<import('../workflowTypes/workflowStepResult.ts').WorkflowStepResult['recovery']>>;
   /** 运行首行（含规格与并发上限）。 */
   readonly header: WorkflowRunHeader;
   /** 已有终态的步骤（done / failed / skipped / blocked / cancelled）。 */

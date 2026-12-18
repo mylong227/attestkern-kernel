@@ -1,0 +1,202 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { AttestKernel } from '../../src/index.ts';
+import { EventFactory, PendingRequestFactory } from '../../src/runtimePublic.ts';
+import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
+import { LiveSessionRewindRegistry } from '../../src/kernel/core/liveSessionRewindRegistry.ts';
+import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
+import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
+import { SqliteStorage } from '../../src/kernel/adapters/storage/sqliteStorage.ts';
+import { EncryptedStorage } from '../../src/kernel/adapters/storage/encryptedStorage.ts';
+import { AesGcmTextCodec } from '../../src/kernel/adapters/memory/aesGcmTextCodec.ts';
+import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
+
+let workspaceRoot: string;
+const factory = new EventFactory();
+const model = { name: 'local', generate: async () => ({ text: 'done' }) };
+beforeEach(() => { workspaceRoot = mkdtempSync(join(tmpdir(), 'session-integrity-')); });
+afterEach(() => { rmSync(workspaceRoot, { recursive: true, force: true, maxRetries: 5 }); });
+
+it('相同 ID 的事件和回卷仅在同一存储实例内共享，注销不会误删另一实例', async () => {
+  const a = new MemoryStorage();
+  const b = new MemoryStorage();
+  const left = new CheckpointManager(a, { workspaceRoot });
+  const tool = new CheckpointManager(a, { workspaceRoot });
+  const right = new CheckpointManager(b, { workspaceRoot });
+  const event = factory.user('id', 'left');
+  left.registerLiveEvents('id', () => [event]);
+  right.registerLiveEvents('id', () => [factory.user('id', 'right')]);
+  expect(() => tool.registerLiveEvents('id', () => [])).toThrow();
+  tool.unregisterLiveEvents('id');
+  await tool.snapshot('id', 'one');
+  expect(await a.load('checkpoint:id:one')).toEqual([event]);
+  const rewind = vi.fn(async () => {});
+  LiveSessionRewindRegistry.sharedRegistry(b).register('id', rewind);
+  await tool.rollback('id', 'one');
+  expect(rewind).not.toHaveBeenCalled();
+  left.unregisterLiveEvents('id');
+  expect((await right.snapshot('id', 'two')).eventCount).toBe(1);
+  right.unregisterLiveEvents('id');
+});
+
+it.each(['jsonl', 'sqlite'])('加密 %s 检查点可列出和回滚，密文不可跨标签移植', async (kind) => {
+  const inner = kind === 'sqlite' ? new SqliteStorage(join(workspaceRoot, 'data.sqlite'))
+    : new JsonlStorage(join(workspaceRoot, 'events'));
+  try {
+    const codec = new AesGcmTextCodec({ keyFile: join(workspaceRoot, 'key'), envVar: 'TEST_CHECKPOINT_KEY' });
+    const storage = new EncryptedStorage(inner, codec);
+    const checkpoints = new CheckpointManager(storage, { workspaceRoot });
+    const first = factory.user('id', 'first');
+    await storage.save('id', [first]);
+    await checkpoints.snapshot('id', 'first');
+    expect(await checkpoints.list('id')).toMatchObject([{ label: 'first' }]);
+    await storage.save('id', [first, factory.assistant('id', 'second')]);
+    await checkpoints.rollback('id', 'first');
+    expect(await storage.load('id')).toEqual([first]);
+    await expect(storage.save('checkpoint:other:first', [first])).rejects.toThrow();
+    const sealed = await inner.load('checkpoint:id:first');
+    await inner.save('checkpoint:id:copy', sealed.map((row) => ({ ...row, sessionId: 'checkpoint:id:copy' })));
+    await expect(storage.load('checkpoint:id:copy')).rejects.toThrow();
+  } finally {
+    if (inner instanceof SqliteStorage) inner.close();
+  }
+});
+
+it('坏行可诊断，拒绝部分覆盖；修复后跨实例刷新墓碑和删除', () => {
+  const path = join(workspaceRoot, 'facts.jsonl');
+  const fact = (id: string) => ({ id, sessionId: 'id', text: 'memory ' + id, importance: 3,
+    source: 'tool' as const, createdAt: new Date().toISOString() });
+  const later = JSON.stringify(fact('later'));
+  const bytes = [JSON.stringify(fact('one')), later, ''].join('\n');
+  writeFileSync(path, bytes);
+  let failed = true;
+  const reader = new FileLongTermMemory(path, {
+    encode: (text) => text,
+    decode: (text) => {
+      if (failed && text === later) throw new Error('unreadable row');
+      return text;
+    },
+  });
+  expect(reader.count).toBe(1);
+  expect(reader.loadedCompletely).toBe(false);
+  expect(() => reader.update('one', { importance: 4 })).toThrow();
+  expect(() => reader.delete('one')).toThrow();
+  expect(() => reader.remember(fact('new'))).toThrow();
+  expect(readFileSync(path, 'utf8')).toBe(bytes);
+  failed = false;
+  expect(reader.update('one', { importance: 4 })).toBe(true);
+  expect(reader.loadedCompletely).toBe(true);
+  expect(reader.recall('memory', 3)).toHaveLength(2);
+  const writer = new FileLongTermMemory(path);
+  expect(writer.tombstone('one')).toBe(true);
+  expect(reader.get('one')?.tombstonedAt).toBeTruthy();
+  expect(reader.recall('memory', 3).map((row) => row.id)).toEqual(['later']);
+  expect(writer.delete('later')).toBe(true);
+  expect(reader.count).toBe(1);
+  expect(new FileLongTermMemory(path).recall('memory', 3)).toEqual([]);
+  expect(readFileSync(path, 'utf8')).toContain('memory one');
+});
+
+it('重放两次不增发动作回执，也不重新落盘', async () => {
+  const observed = vi.fn();
+  const input = { workspaceRoot, workbench: false as const, receipts: { persist: true },
+    config: { events: { name: 'view', emit: observed } } };
+  const open = () => AttestKernel.create({ ...input, storage: new JsonlStorage(join(workspaceRoot, 'events')) });
+  const first = await open();
+  const sid = 'replay';
+  try {
+    await first.runTask('local mock', undefined, undefined, sid);
+    await first.receipts!.flush();
+    expect(first.receipts!.chain.length()).toBeGreaterThan(0);
+  } finally { await first.close(); }
+
+  const kernel = await open();
+  try {
+    const receipts = kernel.receipts!;
+    const before = receipts.chain.summary();
+    const count = receipts.chain.length();
+    const bytes = readFileSync(receipts.receiptsPath!);
+    observed.mockClear();
+    const history = await kernel.agent.replay(sid);
+    await kernel.agent.replay(sid);
+    await receipts.flush();
+    expect(history.length).toBeGreaterThan(0);
+    expect(observed).toHaveBeenCalledTimes(2 * history.length);
+    expect(receipts.chain.summary()).toEqual(before);
+    expect(readFileSync(receipts.receiptsPath!)).toEqual(bytes);
+    expect(await kernel.agent.eventsOf(sid)).toHaveLength(history.length);
+    await kernel.runTask('local mock');
+    await receipts.flush();
+    expect(receipts.chain.length()).toBeGreaterThan(count);
+  } finally { await kernel.close(); }
+});
+
+it('恢复在读取前占位，关停后不会再执行模型', async () => {
+  const storage = new MemoryStorage();
+  const pending = PendingRequestFactory.approval({ requestId: 'call', toolName: 'probe', target: 'local', args: {} });
+  await storage.save('id', [factory.toolCall('id', 'call', 'probe', {}),
+    factory.turnInterrupted('id', [pending], 'approval-suspended')]);
+  const hit = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const generate = vi.fn(model.generate);
+  const kernel = await AttestKernel.create({ workspaceRoot, workbench: false, storage, model: { ...model, generate } });
+  const load = storage.load.bind(storage);
+  vi.spyOn(storage, 'load').mockImplementationOnce(async (id) => {
+    hit.resolve();
+    await release.promise;
+    return load(id);
+  });
+  const task = kernel.resumeSuspended('id', [{ requestId: 'call', action: 'deny', resumeToken: pending.resumeToken }]);
+  await hit.promise;
+  expect(kernel.agent.reservedSessionIds()).toContain('id');
+  await kernel.close({ drainTimeoutMs: 0 });
+  release.resolve();
+  await expect(task).rejects.toThrow();
+  expect(generate).not.toHaveBeenCalled();
+  expect(kernel.agent.reservedSessionIds()).toHaveLength(0);
+});
+
+it('新建拒绝重复 ID；存取快照隔离，过期追加无法改写历史', async () => {
+  const storage = new MemoryStorage();
+  const generate = vi.fn(model.generate);
+  const kernel = await AttestKernel.create({ workspaceRoot, workbench: false, storage, model: { ...model, generate } });
+  try {
+    await kernel.runTask('one', undefined, undefined, 'same');
+    const history = await storage.load('same');
+    await expect(kernel.runTask('two', undefined, undefined, 'same')).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(generate).toHaveBeenCalledTimes(1);
+    const stale = [...history.slice(0, -1), factory.user('same', 'stale')];
+    await expect(storage.append('same', stale, history.length)).rejects.toThrow();
+    const snapshot = await storage.load('same');
+    Object.assign(snapshot[0]!, { id: 'modified' });
+    expect(await storage.load('same')).toEqual(history);
+    expect((await kernel.resume('same', 'next')).persisted).toBe(true);
+  } finally { await kernel.close(); }
+});
+
+it('自动证书文件不冲突；保存失败不重签历史，首次失败也能得到执行结果', async () => {
+  const storage = new JsonlStorage(join(workspaceRoot, 'store'));
+  const kernel = await AttestKernel.create({ workspaceRoot, workbench: false, storage, model,
+    receipts: { certificates: true, issuerId: 'local' } });
+  try {
+    const run = (id: string) => kernel.runTask('record', undefined, undefined, id);
+    await run('_ab_cd');
+    await run('ab_cd');
+    const dir = kernel.certificatesDir!;
+    const ids = readdirSync(dir).map((file) => JSON.parse(readFileSync(join(dir, file), 'utf8')).certificate.sessionId);
+    expect(ids.sort()).toEqual(['_ab_cd', 'ab_cd']);
+    const read = () => readFileSync(join(dir, 'ab_cd.json'), 'utf8');
+    const first = read();
+    writeFileSync(join(dir, 'ab_cd.json'), JSON.stringify({ certificate: { sessionId: '_ab_cd' } }));
+    expect((await kernel.resume('ab_cd', 'legacy')).certificateError).toMatch(/旧证书/u);
+    expect(JSON.parse(read()).certificate.sessionId).toBe('_ab_cd');
+    writeFileSync(join(dir, 'ab_cd.json'), first);
+    vi.spyOn(storage, 'append').mockRejectedValue(new Error('disk full'));
+    expect((await kernel.resume('ab_cd', 'next')).persisted).toBe(false);
+    expect(read()).toBe(first);
+    expect((await run('fresh')).persisted).toBe(false);
+    expect(readdirSync(dir)).toHaveLength(2);
+  } finally { await kernel.close(); }
+});

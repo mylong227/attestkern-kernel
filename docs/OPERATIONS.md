@@ -44,7 +44,7 @@ MCP 生产连接固定到官方 `2026-07-28`，发现失败直接拒绝；`ATTES
 默认会话和未指定路径的长期记忆只保存在内存。会话加密可从 `/adapters` 注入
 `new EncryptedStorage(new JsonlStorage(dir), codec)`，`codec` 可用 `AesGcmTextCodec`。
 备份数据与密钥、先试解密再迁移；旧明文读取需显式授权。`SessionGc` 管理会话/附件保留；
-长期记忆 `maxFacts` 控容量、`expiresAt` 控召回，`delete(id)` 墓碑不会擦除审计正文。
+长期记忆 `maxFacts` 控容量、`expiresAt` 控召回，`tombstone(id)` 保留正文并停止召回，`delete(id)` 从当前记忆文件删除该记录。
 物理删除、快照、spill、回执及备份保留期由宿主统一执行。
 
 `<ws>/.attestkern/`：`sessions/`（`<encoded id>.jsonl`、`.jsonl.summary.json`、`attachments/<sha256>.<ext>`、`archive/`）、`tasks/<slug>/`、`graph-runs/`（`.jsonl`+`.lock`）、`spill/`、`longterm/`、`receipts/`、`telemetry/`、`audit-bundles/`；文件快照 `<ws>/.attestkern-checkpoints/`。归属根 `~/.attestkern/`（`ATTESTKERN_HOME` 搬盘）：`sessions/`（`ATTESTKERN_SESSIONS_DIR` 覆盖）、`tmp/`（`ATTESTKERN_TMP_DIR`）、`trust.json`、`vault.key`、`mcp-tokens.json`、`serve-*.pid`。嵌入落工作区、CLI/serve 落用户级，统一走 `SessionStorageLocation`。

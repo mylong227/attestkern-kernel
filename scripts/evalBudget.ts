@@ -45,10 +45,12 @@ const selfCheck = (): number => {
   const overBudget = EvalBudgetProfilePolicy.evaluate({ ...base, costUsd: 99 }).releaseEligible;
   const reused = EvalBudgetProfilePolicy.evaluate({ ...base, heldOutDatasetDigest: HASH }).releaseEligible;
   const dirty = EvalBudgetProfilePolicy.evaluate(null).releaseEligible;
-  const ok = eligible && !single && !lowK && !noCred && !overBudget && !reused && !dirty;
+  const missing = EvalBudgetProfilePolicy.evaluate({ ...base, publicDatasetDigest: undefined }).releaseEligible;
+  const duplicate = EvalBudgetProfilePolicy.evaluate({ ...base, modelIds: ['a', ' a '] }).releaseEligible;
+  const ok = eligible && !missing && !duplicate && !single && !lowK && !noCred && !overBudget && !reused && !dirty;
   console.log(JSON.stringify({
     selfcheck: ok,
-    eligible, single, lowK, noCred, overBudget, reused, dirty,
+    eligible, missing, duplicate, single, lowK, noCred, overBudget, reused, dirty,
   }));
   return ok ? 0 : 1;
 };

@@ -29,6 +29,7 @@ import type { StepOutcome, StepRunner } from './stepRunner.ts';
 import type { TurnOutcome } from "./turnRunner/turnOutcome.ts";
 import { TurnStopReason } from "./turnRunner/turnOutcome.ts";
 import { TurnCloser } from "./turnRunner/turnCloser.ts";
+import { WorkflowStepResults } from '../autonomy/workflowStepResults.ts';
 import { WorkflowMemoryRecorder } from './workflowMemoryRecorder.ts';
 
 // 完成闸门契约已下沉到 `ports/runtime/completionGate.ts`（2026-09-27，修架构违规：契约留在 core
@@ -537,25 +538,11 @@ export class TurnRunner {
     return { ...(task === undefined ? {} : { task }), start: this.recorder.allEvents().length };
   }
 
-  /**
-   * 回合是否值得作为「成功模板」沉淀进 workflow 记忆。
-   *
-   * 判据（缺一不可）：未截断、未熔断、且验证状态不是 `unverified` / `failed`——
-   * 后两者都表示「本回合没有取得通过结论」，不得当作成功经验 prime 给后续回合。
-   *
-   * @param outcome 回合结果（只读三个判据字段）。
-   * @returns 可作为成功模板时为 true。
-   */
+  /** 回合模板和工作流执行采用相同的完成判据。 */
   public static isWorkflowSuccess(
     outcome: Pick<TurnOutcome, 'truncated' | 'aborted' | 'verificationState' | 'interrupted'>,
   ): boolean {
-    return (
-      !outcome.truncated &&
-      outcome.aborted !== true &&
-      outcome.interrupted !== true &&
-      outcome.verificationState !== 'unverified' &&
-      outcome.verificationState !== 'failed'
-    );
+    return !WorkflowStepResults.isIncomplete(outcome);
   }
 
   /**

@@ -2,7 +2,7 @@ import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { A2aTask } from '../../contracts/ports/a2aTask.ts';
-import { Id, Shape } from '../../kernel/protocolsSupport.ts';
+import { Id, Shape, WorkflowStepResults } from '../../kernel/protocolsSupport.ts';
 import type { A2aCallContext } from './a2aTaskService/a2aCallContext.ts';
 import { A2aRpcError } from './a2aRpcError.ts';
 
@@ -121,10 +121,11 @@ export class A2aTaskService {
 
   private finished(task: A2aTask, result: AgentResult): A2aTask {
     const message = { messageId: Id.id('msg'), role: 'ROLE_AGENT', taskId: task.id, contextId: task.contextId, parts: [{ text: result.finalText ?? '' }] };
-    const state = result.interrupted === true ? 'TASK_STATE_INPUT_REQUIRED' : result.truncated === true || result.aborted === true || result.persisted === false ? 'TASK_STATE_FAILED' : 'TASK_STATE_COMPLETED';
+    const state = result.interrupted && result.persisted !== false ? 'TASK_STATE_INPUT_REQUIRED'
+      : WorkflowStepResults.isIncomplete(result) ? 'TASK_STATE_FAILED' : 'TASK_STATE_COMPLETED';
     return { ...task, status: A2aTaskService.status(state), history: [...task.history, message],
       artifacts: result.finalText === undefined ? [] : [{ artifactId: Id.id('artifact'), parts: [{ text: result.finalText }] }],
-      metadata: { sessionId: result.sessionId, pendingRequests: result.pendingRequests ?? [], stopReason: result.stopReason },
+      metadata: { sessionId: result.sessionId, persisted: result.persisted, pendingRequests: state === 'TASK_STATE_INPUT_REQUIRED' ? result.pendingRequests ?? [] : [], stopReason: result.stopReason },
     };
   }
 

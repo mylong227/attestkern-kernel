@@ -1,10 +1,14 @@
 import type {
   ModelMessage,
+  ModelUsage,
   ModelOutput,
   ModelPort,
   ModelRequest,
   StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
+import { CancelledModelCallError } from './cancelledModelCallError.ts';
+import { TokenCount } from '../../util/tokenCount.ts';
+import { BudgetExceededError } from '../../../contracts/ports/model/model.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
 
 import type { ModelRouterOptions } from '../../../contracts/ports/model/modelRouterOptions.ts';
@@ -58,55 +62,33 @@ export class ModelRouter implements ModelPort {
    * @returns 底层适配器的输出；health-fallback 策略下依次降级，全失败时抛最后一个错误。
    */
   public async generate(request: ModelRequest): Promise<ModelOutput> {
-    if (this.options.strategy === 'health-fallback') {
-      return this.generateWithFallback(request);
-    }
-    const index = this.select(request);
-    const entry = ArrayAt.at(this.options.entries, index);
-    const started = Date.now();
-    try {
-      const output = await entry.adapter.generate(request);
-      this.recordBandit(index, true, Date.now() - started);
-      this.recordUsage(
-        entry.model,
-        output.usage?.promptTokens ?? 0,
-        output.usage?.completionTokens ?? 0,
-      );
-      return output;
-    } catch (error) {
-      this.recordBandit(index, false, Date.now() - started);
-      throw error;
-    }
+    return this.route(request);
   }
 
-  /** 流式生成：转发到选中适配器（其不支持 stream 时 fail-closed 报错）。
-   * @param request 模型请求（原样透传给选中的适配器）。
-   * @param callbacks 流式回调集合（原样透传，增量不经路由器加工）。
-   * @returns 流结束后的底层适配器输出；完成后按 usage 记账。选中适配器不支持流式时同步抛错。
-   */
   public stream(request: ModelRequest, callbacks: StreamCallbacks): Promise<ModelOutput> {
+    return this.route(request, callbacks);
+  }
+
+  private route(request: ModelRequest, callbacks?: StreamCallbacks): Promise<ModelOutput> {
+    if (this.options.strategy === 'health-fallback') return this.generateWithFallback(request, callbacks);
     const index = this.select(request);
     const entry = ArrayAt.at(this.options.entries, index);
-    const adapter = entry.adapter;
-    if (adapter.stream === undefined) {
-      throw new AttestError(ErrorCode.NOT_SUPPORTED, `ModelRouter 选中的 adapter "${String(entry.model)}" 不支持 stream（fail-closed）`);
-    }
     const started = Date.now();
-    return adapter.stream(request, callbacks).then(
-      (output) => {
-        this.recordBandit(index, true, Date.now() - started);
-        this.recordUsage(
-          entry.model,
-          output.usage?.promptTokens ?? 0,
-          output.usage?.completionTokens ?? 0,
-        );
-        return output;
-      },
-      (error: unknown) => {
-        this.recordBandit(index, false, Date.now() - started);
-        throw error;
-      },
-    );
+    if (callbacks && !entry.adapter.stream) throw new AttestError(ErrorCode.NOT_SUPPORTED, `${entry.model} 不支持 stream`);
+    const call = callbacks ? entry.adapter.stream!(request, callbacks) : entry.adapter.generate(request);
+    return call.then((output) => {
+      this.recordBandit(index, true, Date.now() - started);
+      this.account(entry.model, output.usage);
+      return output;
+    }, (error: unknown) => {
+      this.recordBandit(index, false, Date.now() - started);
+      if (error instanceof ModelCallError) this.account(entry.model, error.usage);
+      throw error;
+    });
+  }
+
+  private account(model: string, usage?: ModelUsage): void {
+    if (usage) this.recordUsage(model, usage.promptTokens, usage.completionTokens);
   }
 
   /**
@@ -135,7 +117,6 @@ export class ModelRouter implements ModelPort {
       case 'ucb1':
         return this.selectUcb1();
       case 'round-robin':
-      case 'health-fallback':
       default:
         return this.nextRoundRobin();
     }
@@ -167,55 +148,50 @@ export class ModelRouter implements ModelPort {
     this.bandit.record(index, reward);
   }
 
-  /** health-fallback：依次尝试 entries，某 adapter 抛错则下一个；全失败才抛（fail-closed）。
-   *
-   * 2026-11-12 审计 P2（M51）：非重试错误（4xx 除 429/408/409，即坏请求/坏密钥）与
-   * **已取消的请求**停止遍历——旧实现 `catch { lastError = error }` 照单全发：一个 400
-   * 会在每条 entry 上真实计费失败一次、只留最后一个根因、且取消后仍走完剩余 entry。
-   * @param request 模型请求（逐个适配器重试同一请求）。
-   * @returns 首个成功适配器的输出；全部失败时抛出最后一个错误（非 Error 则包装）。
-   */
-  private async generateWithFallback(request: ModelRequest): Promise<ModelOutput> {
-    let lastError: unknown;
-    for (const entry of this.options.entries) {
-      if (request.signal?.aborted === true) {
-        throw lastError ?? new Error(`ModelRouter 所有 entry 均失败（fail-closed）`);
-      }
+  /** 仅在尚未交付增量时切换模型。成功、失败与取消都保留前序用量。 */
+  private async generateWithFallback(request: ModelRequest, callbacks?: StreamCallbacks): Promise<ModelOutput> {
+    let usage: ModelUsage | undefined;
+    let attempts = 0;
+    let delivered = false;
+    let failure: unknown;
+    const stream = callbacks && {
+      ...callbacks,
+      onText: (text: string) => { delivered = true; callbacks.onText(text); },
+      onToolInput: (delta: Parameters<NonNullable<StreamCallbacks['onToolInput']>>[0]) => {
+        delivered = true;
+        callbacks.onToolInput?.(delta);
+      },
+    };
+    for (const { model, adapter } of this.options.entries) {
+      if (request.signal?.aborted) break;
+      if (stream && !adapter.stream) continue;
       try {
-        const output = await entry.adapter.generate(request);
-        this.recordUsage(
-          entry.model,
-          output.usage?.promptTokens ?? 0,
-          output.usage?.completionTokens ?? 0,
-        );
-        return output;
+        const output = await (stream ? adapter.stream!(request, stream) : adapter.generate(request));
+        this.account(model, output.usage);
+        return { ...output, usage: TokenCount.mergeUsage(usage, output.usage), attempts: attempts + (output.attempts ?? 1) };
       } catch (error) {
-        lastError = error;
-        if (ModelRouter.isNonRetryable(error)) {
-          throw error;
-        }
+        failure = error;
+        const known = error instanceof ModelCallError ? error.usage : undefined;
+        this.account(model, known);
+        usage = TokenCount.mergeUsage(usage, known);
+        attempts += error instanceof ModelCallError ? error.attempts ?? 1 : 1;
+        if (delivered || error instanceof BudgetExceededError || ModelRouter.isNonRetryable(error)) break;
       }
     }
-    throw lastError instanceof Error
-      ? lastError
-      : new Error(`ModelRouter 所有 entry 均失败（fail-closed）`);
+    if (usage && (request.signal?.aborted || failure instanceof CancelledModelCallError)) {
+      throw new CancelledModelCallError('降级期间取消模型调用', usage, attempts);
+    }
+    if (failure instanceof ModelCallError) throw ModelCallError.withUsage(failure, usage, attempts);
+    if (usage) throw new ModelCallError(String(failure), { retryable: false, attempts, usage });
+    if (failure instanceof Error) throw failure;
+    throw new AttestError(ErrorCode.MODEL_CALL_ERROR, 'ModelRouter 所有 entry 均失败（fail-closed）');
   }
 
-  /**
-   * 错误是否非重试型（换一条 entry 也无意义）。
-   *
-   * 2026-11-13 二轮审查 P2：**优先认 `ModelCallError.retryable`**（已封策的单一真源：
-   * retryability 分类在 ModelCallError 构造处集中判定）——status 启发式只兜底外族错误。
-   * 旧实现从 status 重新手推同一规则（第二份手写必漂移），包装过的 4xx（无 status）
-   * 会被全条目重试烧钱。
-   * @param error 模型调用抛出的错误。
-   * @returns 非重试为 true。
-   */
   private static isNonRetryable(error: unknown): boolean {
     if (error instanceof ModelCallError) {
       return error.retryable !== true;
     }
-    const status = (error as { status?: unknown }).status;
+    const status = (error as { status?: unknown } | null)?.status;
     if (typeof status !== 'number') return false;
     return status >= 400 && status < 500 && status !== 429 && status !== 408 && status !== 409;
   }

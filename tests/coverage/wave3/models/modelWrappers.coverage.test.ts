@@ -2,7 +2,10 @@
  * 覆盖率补测（wave3 / models）：路由/能力探针/预算/重试/适配器注册表等装饰器与编排层。
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import { configBuilder } from '../../../../src/kernel/config/configBuilder.ts';
+import { BudgetModelAssembler } from '../../../../src/kernel/config/budgetModelAssembler.ts';
+import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 
 import type {
   ModelOutput,
@@ -25,6 +28,94 @@ import type { RouterEntry } from '../../../../src/contracts/ports/model/routerEn
 const request = (content = 'hi'): ModelRequest => ({
   messages: [{ role: 'user', content }],
   tools: [],
+});
+
+test('降级保留失败模型用量和物理次数，已交付文本不切换模型', async () => {
+  const fail = async (): Promise<never> => {
+    throw new ModelCallError('retry', { status: 503, retryable: true, attempts: 2,
+      usage: { promptTokens: 35, completionTokens: 5, totalTokens: 40 } });
+  };
+  let delivered = false;
+  let calls = 0;
+  const ok = async () => {
+    calls += 1;
+    return { text: 'ok', usage: { promptTokens: 12, completionTokens: 3, totalTokens: 15 } };
+  };
+  const first = { name: 'a', generate: fail, stream: async (_request: ModelRequest, callbacks: StreamCallbacks) => {
+    if (delivered) callbacks.onText('partial');
+    return fail();
+  } };
+  const router = new ModelRouter({ strategy: 'health-fallback', entries: [
+    { model: 'a', adapter: first }, { model: 'b', adapter: { name: 'b', generate: ok, stream: ok } },
+  ] });
+  const onText = (text: string) => assert.equal(text, 'partial');
+  for (const result of [await router.generate(request()), await router.stream(request(), { onText })]) {
+    assert.equal(result.usage?.totalTokens, 55);
+    assert.equal(result.attempts, 3);
+  }
+  delivered = true;
+  await assert.rejects(router.stream(request(), { onText }), { attempts: 2, usage: { promptTokens: 35, completionTokens: 5, totalTokens: 40 } });
+  assert.equal(calls, 2);
+  const cancelled = new AbortController();
+  const abort = new ModelRouter({ strategy: 'health-fallback', entries: [
+    { model: 'a', adapter: { name: 'a', generate: async () => { cancelled.abort(); return fail(); } } },
+    { model: 'b', adapter: { name: 'b', generate: ok } },
+  ] });
+  await assert.rejects(abort.generate({ ...request(), signal: cancelled.signal }),
+    { name: 'CancelledError', attempts: 2, usage: { promptTokens: 35, completionTokens: 5, totalTokens: 40 } });
+  assert.equal(calls, 2);
+  const exhausted = new ModelRouter({ strategy: 'health-fallback', entries: [
+    { model: 'a', adapter: first }, { model: 'b', adapter: { name: 'b', generate: fail } },
+  ] });
+  await assert.rejects(exhausted.generate(request()), { attempts: 4, usage: { promptTokens: 70, completionTokens: 10, totalTokens: 80 } });
+});
+
+test('装配链分别按路由实际单价收费，重试层不重复计算前序用量', async () => {
+  const unavailable: ModelPort = {
+    name: 'adapter',
+    generate: async () => { throw new ModelCallError('offline', {
+      retryable: true, usage: { promptTokens: 35, completionTokens: 5, totalTokens: 40 },
+    }); },
+  };
+  const available = { name: 'adapter', generate: async () => ({
+    text: 'ok', usage: { promptTokens: 12, completionTokens: 3, totalTokens: 15 },
+  }) };
+  const spy = vi.spyOn(configBuilder, 'buildRouterAdapter')
+    .mockReturnValueOnce(unavailable).mockReturnValueOnce(available);
+  try {
+    const { costBudget, model } = BudgetModelAssembler.assemble({
+      workspaceRoot: process.cwd(), maxSteps: 2, storage: new MemoryStorage(), model: available,
+      costBudgetUsd: 1, modelRouter: { strategy: 'health-fallback', entries: [
+        { model: 'a', pricing: { inputPer1M: 1, outputPer1M: 1 } },
+        { model: 'b', pricing: { inputPer1M: 2, outputPer1M: 2 } },
+      ] },
+    });
+    const result = await new RetryingModel(model).generate(request());
+    assert.equal(result.attempts, 2);
+    assert.equal(result.usage?.totalTokens, 55);
+    assert.equal(costBudget?.totalPromptTokens, 47);
+    assert.equal(costBudget?.totalCompletionTokens, 8);
+    assert.equal(costBudget?.spentUsd.toFixed(6), '0.000070');
+  } finally { spy.mockRestore(); }
+});
+
+test('工具输入已投递时不切换，取消退避也保留已发生的用量', async () => {
+  const usage = { promptTokens: 3, completionTokens: 1, totalTokens: 4 };
+  const fail = async (): Promise<never> => { throw new ModelCallError('retry', { retryable: true, usage }); };
+  const first: ModelPort = { name: 'a', generate: fail, stream: async (_req, callbacks) => {
+    callbacks.onToolInput?.({ partialJson: '{' });
+    return fail();
+  } };
+  const router = new ModelRouter({ strategy: 'health-fallback', entries: [
+    { model: 'a', adapter: first }, { model: 'b', adapter: { name: 'b', generate: fail, stream: fail } },
+  ] });
+  const seen: string[] = [];
+  await assert.rejects(router.stream(request(), { onText: () => {}, onToolInput: (d) => seen.push(d.partialJson) }),
+    { attempts: 1, usage });
+  assert.deepEqual(seen, ['{']);
+  const signal = new AbortController();
+  const retry = new RetryingModel(first, undefined, async () => { signal.abort(); });
+  await assert.rejects(retry.generate({ ...request(), signal: signal.signal }), { name: 'CancelledError', attempts: 1, usage });
 });
 
 const sleep = async (ms: number): Promise<void> => {

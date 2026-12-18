@@ -401,6 +401,7 @@ test('WorkflowRunner：回放 done 步骤时通知宿主节点事件', () => {
   const internals = runner as unknown as {
     replayDone(
       replay: WorkflowRunReplay | undefined,
+      byId: ReadonlyMap<string, { id: string; prompt: string }>,
       statuses: Map<string, string>,
       blackboard: Record<string, string>,
       results: unknown[],
@@ -416,6 +417,7 @@ test('WorkflowRunner：回放 done 步骤时通知宿主节点事件', () => {
       aborted: new Set<string>(),
       verification: new Map(),
     } as unknown as WorkflowRunReplay,
+    new Map([['a', { id: 'a', prompt: 'A' }]]),
     new Map(),
     {},
     [],
@@ -466,6 +468,7 @@ test('WorkflowRunner：续跑回放「done 但无产出」与重复记账守卫�
   const internals = runner as unknown as {
     replayDone(
       replay: WorkflowRunReplay | undefined,
+      byId: ReadonlyMap<string, { id: string; prompt: string }>,
       statuses: Map<string, string>,
       blackboard: Record<string, string>,
       results: unknown[],
@@ -491,6 +494,7 @@ test('WorkflowRunner：续跑回放「done 但无产出」与重复记账守卫�
       aborted: new Set<string>(),
       verification: new Map(),
     } as unknown as WorkflowRunReplay,
+    new Map([['a', { id: 'a', prompt: 'A' }]]),
     statuses,
     blackboard,
     results,

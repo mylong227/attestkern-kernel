@@ -12,8 +12,8 @@
 ## 2. 发布前
 
 1. `npm run verify` —— 全量门禁绿灯（typecheck×2 / boundary / arch / style / god / maturity /
-   wiring / offpath / test-hygiene / drift / build / coverage / stress / api / view 等
-   6 段叶子检查；以 `npm run verify` 实际串联为准）。
+   wiring / offpath / test-hygiene / drift / build / conformance / coverage / stress / api / view 等
+   7 段检查；以 `npm run verify` 实际串联为准）。
 2. `npm run clean:tsc` —— 干净检出编译（HEAD 快照；只在发布前跑，不进日常 verify）。
 3. `npm run publish:check` —— 必须转绿：
    - npm token 有效；
@@ -39,7 +39,7 @@
    去掉 `signature` 后的 JCS 规范化清单，不依赖 JSON 属性顺序。带 `--public-key` 时还必须验证
    清单 Ed25519 签名与调用方带外钉住的 SPKI 公钥一致，不能只自签自证。
    CI 与发布评审应留存清单里的两个 digest，供安装方复核 tarball 来源。
-5. 打包冒烟由 CI 在空目录安装 tarball 后执行。手工复查：
+5. 各平台从同一提交在干净目录执行 `npm run native:build` 和 `npm run native:check`。仅合并已核验的当前版本产物，避免混入工作区旧文件。CI 安装候选包后逐字节核对 native 目录，复查当前平台 CLI、Node-API 与包版本并记录 SHA-256。各平台单独打包的冒烟结果不代表同一发布包，发布前还需在目标平台复核最终包的摘要及安装结果。手工复查：
 
    ```bash
    npm pack --pack-destination .tmp

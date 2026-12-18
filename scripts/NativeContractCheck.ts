@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { PublishCheck } from './publishCheck.ts';
 import { NativeWindowsCheck } from './NativeWindowsCheck.ts';
 import { NativeKernel } from '../src/kernel/native/nativeKernel.ts';
 import { TokenEstimator, type TokenAccountableMessage } from '../src/kernel/context/tokenEstimator.ts';
@@ -25,6 +26,7 @@ export class NativeContractCheck {
   }
   private static policy(native: NativeKernel): void {
     const root = resolve(import.meta.dirname, '..');
+    PublishCheck.checkNative(root);
     const info = native.call('build.info');
     const hash = (file: string): string => createHash('sha256').update(readFileSync(join(root, file))).digest('hex');
     assert.equal(info.policySha256, hash('src/kernel/adapters/sandbox/dangerous-commands.json'));

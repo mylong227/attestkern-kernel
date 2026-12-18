@@ -11,6 +11,7 @@ import { BenjaminiHochberg } from './benjaminiHochberg.ts';
 import { PairedSignificanceTest } from './pairedSignificanceTest.ts';
 import { PassAtKEstimator } from './passAtKEstimator.ts';
 import { StratifiedBootstrapEstimator } from './stratifiedBootstrapEstimator.ts';
+import { EvalBudgetProfilePolicy } from './evalBudgetProfilePolicy.ts';
 import { Shape } from '../../util/shapeGuard/shape.ts';
 
 /**
@@ -21,7 +22,7 @@ import { Shape } from '../../util/shapeGuard/shape.ts';
  */
 export class EvalReleaseGate {
   private static readonly DEFAULT_ALPHA = 0.05;
-  private static readonly DEFAULT_K = 5;
+  private static readonly DEFAULT_K = EvalBudgetProfilePolicy.MIN_RELEASE_K;
   private static readonly DEFAULT_TOLERANCE = 0.02;
   private static readonly DEFAULT_SEED = 0x9e3779b9;
   private static readonly FAILURE_CLASSES: readonly EvalFailureClass[] = [
@@ -39,7 +40,7 @@ export class EvalReleaseGate {
     failureClass: Shape.optional(Shape.literal(...EvalReleaseGate.FAILURE_CLASSES)),
     recoveryLabel: Shape.optional(Shape.literal(...EvalReleaseGate.RECOVERY_LABELS)),
   });
-  private static readonly HASH_SHAPE = Shape.matching(/^[a-f0-9]{64}$/u);
+  private static readonly HASH_SHAPE = EvalBudgetProfilePolicy.HASH_SHAPE;
   private static readonly OPTIONS_SHAPE = Shape.objectOf({
     alpha: Shape.optional(Shape.isNumber),
     minimumN: Shape.optional(Shape.isNumber),
