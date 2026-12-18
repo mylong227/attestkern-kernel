@@ -191,7 +191,7 @@ jobs:
           out="$RUNNER_TEMP"
           if [[ "$RUNNER_OS" == Windows ]]; then out="$(cygpath -u "$out")"; fi
           tar -cf "$out/$RUNNER_OS.tar" "native/$platform"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: native-${{ runner.os }}-${{ github.sha }}
           path: ${{ runner.temp }}/${{ runner.os }}.tar
@@ -231,7 +231,7 @@ jobs:
           echo "$GITHUB_SHA" > "$out/source.txt"
           sha256sum native/*/* > "$out/native.sha256"
           sha256sum "$out"/*.tgz >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: candidate-${{ github.sha }}
           path: ${{ runner.temp }}/candidate
@@ -314,7 +314,7 @@ jobs:
               --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
           done
           cp "$BUNDLE" "$RUNNER_TEMP/provenance.jsonl"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: provenance-${{ github.sha }}
           path: ${{ runner.temp }}/provenance.jsonl
