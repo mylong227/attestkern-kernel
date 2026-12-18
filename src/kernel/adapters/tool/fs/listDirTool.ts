@@ -43,6 +43,8 @@ export class ListDirTool {
     }
     try {
       const entries = await readdir(resolve(root, relative), { withFileTypes: true });
+      // 与原生 list_dir 一致，按文件名的 UTF-16 码元排序，不受文件系统枚举顺序影响。
+      entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
       const lines = entries.map((entry) => `${entry.isDirectory() ? '[d]' : '[f]'} ${entry.name}`);
       return { callId: call.id, ok: true, output: lines.join('\n') };
     } catch (error) {

@@ -78,9 +78,9 @@ class NativeParity {
     writeFileSync(join(root, 'readme.txt'), Array.from({ length: 20 }, (_, index) => `第 ${String(index + 1)} 行内容`).join('\n') + '\n', 'utf8');
     writeFileSync(join(root, 'empty.txt'), '', 'utf8');
     writeFileSync(join(root, 'bin.dat'), Buffer.from([0x4f, 0x4d, 0x00, 0x4e, 0x49]), null);
-    mkdirSync(join(root, 'sub'), { recursive: true });
-    writeFileSync(join(root, 'sub', 'a.txt'), 'a\n', 'utf8');
-    writeFileSync(join(root, 'sub', 'b.txt'), 'b\n', 'utf8');
+    const sub = join(root, 'sub');
+    mkdirSync(join(sub, '\uE000'), { recursive: true });
+    for (const name of ['a', 'b', '\u{10000}']) writeFileSync(join(sub, `${name}.txt`), `${name}\n`, 'utf8');
     return { root, cleanup: () => rmSync(root, { recursive: true, force: true }) };
   }
 

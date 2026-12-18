@@ -9,7 +9,13 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
  */
 export class LongTaskSandbox {
   /** 独立目录和 Git 初始化状态。要求 Git 时，失败直接抛错。 */
-  private constructor(public readonly dir: string, public readonly git: boolean) {}
+  public readonly dir: string;
+  public readonly git: boolean;
+
+  private constructor(dir: string, git: boolean) {
+    this.dir = dir;
+    this.git = git;
+  }
 
   /**
    * 物化一个隔离仓库。

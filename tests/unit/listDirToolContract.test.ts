@@ -21,8 +21,7 @@ const callOf = (id: string, path?: string): ToolCall => ({
   arguments: path === undefined ? {} : { path },
 });
 
-/** 条目顺序由文件系统决定，断言按集合比较。 */
-const entriesOf = (output: string | undefined): readonly string[] => (output ?? '').split('\n').sort();
+const rootListing = ['[f] .hidden', '[d] empty', '[f] file.txt', '[d] sub'].join('\n');
 
 const withTemp = async <T>(fn: (dir: string) => Promise<T>): Promise<T> => {
   const dir = await mkdtemp(join(tmpdir(), 'attestkern-ls-'));
@@ -50,7 +49,16 @@ test('① 缺省根目录：列出直接条目（目录标 [d]、文件标 [f]�
     const result = await new ListDirTool(dir).handle(callOf('c'), ctxOf(dir));
     assert.equal(result.callId, 'c');
     assert.equal(result.ok, true);
-    assert.deepEqual(entriesOf(result.output), ['[d] empty', '[d] sub', '[f] .hidden', '[f] file.txt']);
+    assert.equal(result.output, rootListing);
+  });
+});
+
+test('按文件名的 UTF-16 码元排序，跨越基本平面时也不按文件类型分组', async () => {
+  await withTemp(async (dir) => {
+    await mkdir(join(dir, 'empty', '\uE000'));
+    await writeFile(join(dir, 'empty', '\u{10000}'), '');
+    const result = await new ListDirTool(dir).handle(callOf('c', 'empty'), ctxOf(dir));
+    assert.equal(result.output, '[f] \u{10000}\n[d] \uE000');
   });
 });
 
@@ -119,7 +127,7 @@ test('⑥ 子智能体上下文根优先：写入 context.workspaceRoot 指向�
     await withTemp(async (isolated) => {
       const result = await new ListDirTool(configured).handle(callOf('c'), ctxOf(isolated));
       assert.equal(result.ok, true);
-      assert.deepEqual(entriesOf(result.output), ['[d] empty', '[d] sub', '[f] .hidden', '[f] file.txt']);
+      assert.equal(result.output, rootListing);
     });
   });
 });

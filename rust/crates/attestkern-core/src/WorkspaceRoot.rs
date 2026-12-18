@@ -216,13 +216,13 @@ impl WorkspaceRoot {
         Ok(format!("已写入 {}", path))
     }
 
-    /// `fs.list_dir`：`[d]/[f] name` 行格式，readdir 原序（TS 不排序），空目录输出空串。
+    /// `fs.list_dir`：按文件名的 UTF-16 码元排序，与 TS 字符串比较一致。
     pub(crate) fn list(&self, path: &str) -> Result<String, ToolError> {
         let relative = self
             .relative(path)
             .map_err(|_| ToolError::denied(format!("路径越界: {}", path)))?;
         reject_symlink_components(&self.directory, &relative)?;
-        let mut lines: Vec<String> = Vec::new();
+        let mut entries = Vec::new();
         for item in self.directory.read_dir(&relative).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
                 ToolError::denied(format!(
@@ -238,8 +238,13 @@ impl WorkspaceRoot {
             let kind = item.file_type().map_err(ToolError::io)?;
             // TS `entry.isDirectory()`：symlink 归 [f]。
             let tag = if kind.is_dir() && !kind.is_symlink() { "[d]" } else { "[f]" };
-            lines.push(format!("{} {}", tag, item.file_name().to_string_lossy()));
+            entries.push((item.file_name().to_string_lossy().into_owned(), tag));
         }
+        entries.sort_unstable_by(|(a, _), (b, _)| a.encode_utf16().cmp(b.encode_utf16()));
+        let lines: Vec<_> = entries
+            .into_iter()
+            .map(|(name, tag)| format!("{} {}", tag, name))
+            .collect();
         Ok(lines.join("\n"))
     }
 
