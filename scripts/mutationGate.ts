@@ -25,7 +25,8 @@ class MutationRunner {
     try {
       this.prepare();
       if (!this.baseline()) return false;
-      return MutationGate.SITES.every((site) => this.kill(site));
+      // 不短路：一次跑完全部算子，存活项一次性可见，避免"修一个跑一个"的假收敛。
+      return MutationGate.SITES.map((site) => this.kill(site)).every((killed) => killed);
     } finally {
       rmSync(this.copy, { recursive: true, force: true });
     }

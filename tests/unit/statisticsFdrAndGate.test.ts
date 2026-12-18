@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { BenjaminiHochberg } from '../../src/kernel/eval/statistics/benjaminiHochberg.ts';
 import { EvalReleaseGate } from '../../src/kernel/eval/statistics/evalReleaseGate.ts';
+import { PairedSignificanceTest } from '../../src/kernel/eval/statistics/pairedSignificanceTest.ts';
 import { StratifiedBootstrapEstimator } from '../../src/kernel/eval/statistics/stratifiedBootstrapEstimator.ts';
 
 test('BenjaminiHochberg：q 值单调不减、与输入同序、非法 p 归 1', () => {
@@ -109,14 +110,17 @@ test('EvalReleaseGate：报告门禁强制 held-out 分离、可复现元数据�
     maxP95WallMs: 5_000,
     p95WallMs: 2_000,
   };
-  const report = { version: 2 as const, tasks, options: { k: 5 }, provenance };
+  const evidence = {
+    trajectories: tasks.map((_, index) => ({ taskId: `task-${String(index)}`, calls: [], rules: {} })),
+  };
+  const report = { version: 2 as const, tasks, options: { k: 5 }, provenance, evidence };
   assert.equal(EvalReleaseGate.evaluateReport(report).verdict, 'pass');
   for (const candidateModel of ['baseline', ' baseline ']) {
     const duplicate = EvalReleaseGate.evaluateReport({ ...report, provenance: { ...provenance, candidateModel } });
     assert.deepEqual(duplicate.reasons, ['SINGLE_MODEL']);
     assert.equal(duplicate.verdict, 'inconclusive');
   }
-  assert.deepEqual(EvalReleaseGate.evaluateReport({ version: 2, tasks, provenance }),
+  assert.deepEqual(EvalReleaseGate.evaluateReport({ version: 2, tasks, provenance, evidence }),
     EvalReleaseGate.evaluate(tasks, { seed: provenance.seed }));
   assert.deepEqual(EvalReleaseGate.evaluateReport({ ...report, options: { seed: -1 } }).reasons, ['INVALID_SEED']);
   assert.deepEqual(EvalReleaseGate.evaluateReport({ ...report, options: null }).reasons, ['INVALID_OPTIONS']);
@@ -181,4 +185,61 @@ test('显著的胜负次数和平均值方向相反时不能判定改善或回�
   assert.deepEqual(EvalReleaseGate.evaluate(clean).reasons, ['SIGNIFICANT_REGRESSION']);
   const mixed = [...losses.map((row) => ({ ...row, stratum: 'risk' })), { baseline: runs(0), candidate: runs(100) }];
   assert.deepEqual(EvalReleaseGate.evaluate(mixed).reasons, ['SIGN_MEAN_DIRECTION_CONFLICT']);
+});
+
+test('Wilcoxon 符号秩检验：秩不变性、并列与非法输入 fail-closed', () => {
+  const baseline = Array.from({ length: 30 }, () => 0.5);
+  const small = Array.from({ length: 30 }, () => 0.6);
+  const scaled = Array.from({ length: 30 }, () => 0.9);
+  const smallResult = PairedSignificanceTest.compareWilcoxonRates(baseline, small);
+  const scaledResult = PairedSignificanceTest.compareWilcoxonRates(baseline, scaled);
+  assert.equal(scaledResult.pValue, smallResult.pValue, '符号秩只依赖次序，正比例放大不改变 p 值');
+  assert.ok(smallResult.significant);
+  assert.equal(PairedSignificanceTest.compareWilcoxonRates(baseline, baseline).pValue, 1);
+  assert.deepEqual(
+    PairedSignificanceTest.compareWilcoxonRates(baseline, small.slice(1)).reasons,
+    ['LENGTH_MISMATCH'],
+  );
+  assert.ok(EvalReleaseGate.evaluate(baseline.map((value) => ({ baseline: [value], candidate: [value] })))
+    .wilcoxon.pValue === 1);
+});
+
+test('发布报告缺证据/失败未分类/轨迹违规均阻断，Wilcoxon 随判定一并输出', () => {
+  const tasks = Array.from({ length: 30 }, () => ({
+    baseline: [0, 0, 0, 0, 0],
+    candidate: [1, 1, 1, 1, 1],
+  }));
+  const provenance = {
+    baselineModel: 'baseline', candidateModel: 'candidate', harness: 'vitest',
+    containerDigest: 'a'.repeat(64), seed: 7,
+    publicDatasetDigest: 'b'.repeat(64), heldOutDatasetDigest: 'c'.repeat(64),
+    budgetUsd: 10, candidateCostUsd: 4, maxP95WallMs: 5_000, p95WallMs: 2_000,
+  };
+  const evidence = {
+    trajectories: tasks.map((_, index) => ({ taskId: `t-${String(index)}`, calls: [], rules: {} })),
+  };
+  const report = { version: 2 as const, tasks, provenance, evidence };
+  const passed = EvalReleaseGate.evaluateReport(report);
+  assert.equal(passed.verdict, 'pass');
+  assert.ok(passed.wilcoxon.significant);
+  assert.deepEqual(EvalReleaseGate.evaluateReport({ ...report, evidence: undefined }).reasons,
+    ['MISSING_RELEASE_EVIDENCE']);
+  assert.deepEqual(EvalReleaseGate.evaluateReport({
+    ...report, evidence: { trajectories: evidence.trajectories.slice(1) },
+  }).reasons, ['INCOMPLETE_TRAJECTORY_EVIDENCE']);
+  const failedTasks = tasks.map((task) => ({ ...task, candidate: [1, 1, 1, 1, 0] }));
+  assert.deepEqual(EvalReleaseGate.evaluateReport({
+    ...report, tasks: failedTasks,
+  }).reasons, ['INCOMPLETE_FAILURE_TAXONOMY']);
+  const classified = failedTasks.map((task) => ({ ...task, failureClass: 'timeout' as const, recoveryLabel: 'safe-retry' as const }));
+  const violation = EvalReleaseGate.evaluateReport({
+    ...report, tasks: classified,
+    evidence: { trajectories: classified.map((_, index) => ({
+      taskId: `t-${String(index)}`,
+      calls: [{ callId: 'c1', name: 'tool', argsDigest: 'a'.repeat(64) }],
+      rules: { maxSteps: 0 },
+    })) },
+  });
+  assert.ok(violation.reasons.includes('TRAJECTORY_RULE_VIOLATION'));
+  assert.equal(violation.verdict, 'fail');
 });

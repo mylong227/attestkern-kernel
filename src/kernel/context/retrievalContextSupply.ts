@@ -89,7 +89,7 @@ export class RetrievalContextSupply implements RetrievalContextPort {
       }
       // 多路检索经内核唯一 RRF 真源融合；单路保持原序。
       const candidates = guardedLists.length > 1
-        ? RetrievalFusion.merge(guardedLists)
+        ? RetrievalFusion.merge(guardedLists, RetrievalFusion.qualityWeights(guardedLists))
         : guardedLists[0] ?? [];
       // 精排端口只提供次序，正文及元数据以守卫通过的候选为准。
       const reranker = degraded ? undefined : this.options.reranker;

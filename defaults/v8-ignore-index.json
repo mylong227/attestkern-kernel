@@ -1,0 +1,2858 @@
+[
+  {
+    "file": "src/kernel/adapters/browser/browserAvailability.ts",
+    "line": 45,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/browser/browserAvailability.ts:45 → tests/**/browserAvailability*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/browserProcessQuery.ts",
+    "line": 9,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/browser/browserProcessQuery.ts:9 → tests/**/browserProcessQuery*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/browserProcessQuery.ts",
+    "line": 20,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/browserProcessQuery.ts:20 → tests/**/browserProcessQuery*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/browserRequestGuard.ts",
+    "line": 74,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/browserRequestGuard.ts:74 → tests/**/browserRequestGuard*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/browserRequestGuard.ts",
+    "line": 149,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/browserRequestGuard.ts:149 → tests/**/browserRequestGuard*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/browserRequestGuard.ts",
+    "line": 157,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/browserRequestGuard.ts:157 → tests/**/browserRequestGuard*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/browserRequestGuard.ts",
+    "line": 177,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/browserRequestGuard.ts:177 → tests/**/browserRequestGuard*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/browserSession.ts",
+    "line": 168,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/browserSession.ts:168 → tests/**/browserSession*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/cdpBrowserActions.ts",
+    "line": 164,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/cdpBrowserActions.ts:164 → tests/**/cdpBrowserActions*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/cdpBrowserActions.ts",
+    "line": 166,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/cdpBrowserActions.ts:166 → tests/**/cdpBrowserActions*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/chromeLocator.ts",
+    "line": 35,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/browser/chromeLocator.ts:35 → tests/**/chromeLocator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/chromeProcess.ts",
+    "line": 234,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/chromeProcess.ts:234 → tests/**/chromeProcess*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/chromeProcess.ts",
+    "line": 314,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/chromeProcess.ts:314 → tests/**/chromeProcess*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/chromeProcess.ts",
+    "line": 351,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/chromeProcess.ts:351 → tests/**/chromeProcess*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/browser/chromeProcess.ts",
+    "line": 356,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/browser/chromeProcess.ts:356 → tests/**/chromeProcess*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts",
+    "line": 188,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts:188 → tests/**/diskCachedEmbeddingAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts",
+    "line": 281,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts:281 → tests/**/diskCachedEmbeddingAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts",
+    "line": 347,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts:347 → tests/**/diskCachedEmbeddingAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/embedding/transformersEmbeddingAdapter.ts",
+    "line": 102,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/embedding/transformersEmbeddingAdapter.ts:102 → tests/**/transformersEmbeddingAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/isolation/builtinWasmRunner.ts",
+    "line": 148,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/isolation/builtinWasmRunner.ts:148 → tests/**/builtinWasmRunner*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/isolation/builtinWasmRunner.ts",
+    "line": 194,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/isolation/builtinWasmRunner.ts:194 → tests/**/builtinWasmRunner*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/isolation/builtinWasmWorker.ts",
+    "line": 40,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/isolation/builtinWasmWorker.ts:40 → tests/**/builtinWasmWorker*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/isolation/builtinWasmWorker.ts",
+    "line": 80,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/isolation/builtinWasmWorker.ts:80 → tests/**/builtinWasmWorker*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/isolation/builtinWasmWorker.ts",
+    "line": 163,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/isolation/builtinWasmWorker.ts:163 → tests/**/builtinWasmWorker*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/isolation/isolationLadderFactory.ts",
+    "line": 35,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/isolation/isolationLadderFactory.ts:35 → tests/**/isolationLadderFactory*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/isolation/isolationVmWorker.ts",
+    "line": 165,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/isolation/isolationVmWorker.ts:165 → tests/**/isolationVmWorker*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/isolation/wasmMemoryLimits.ts",
+    "line": 52,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/isolation/wasmMemoryLimits.ts:52 → tests/**/wasmMemoryLimits*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/isolation/wasmMemoryLimits.ts",
+    "line": 126,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/isolation/wasmMemoryLimits.ts:126 → tests/**/wasmMemoryLimits*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/lsp/lspCodeActionNormalizer.ts",
+    "line": 36,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/lsp/lspCodeActionNormalizer.ts:36 → tests/**/lspCodeActionNormalizer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/lsp/lspDiagnosticsCollector.ts",
+    "line": 137,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/lsp/lspDiagnosticsCollector.ts:137 → tests/**/lspDiagnosticsCollector*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/lsp/lspJsonRpcConnection.ts",
+    "line": 288,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/lsp/lspJsonRpcConnection.ts:288 → tests/**/lspJsonRpcConnection*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
+    "line": 311,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/lsp/lspProcessAdapter.ts:311 → tests/**/lspProcessAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
+    "line": 316,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/lsp/lspProcessAdapter.ts:316 → tests/**/lspProcessAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
+    "line": 324,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/lsp/lspProcessAdapter.ts:324 → tests/**/lspProcessAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
+    "line": 392,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/lsp/lspProcessAdapter.ts:392 → tests/**/lspProcessAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/lsp/lspResultNormalizer.ts",
+    "line": 49,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/lsp/lspResultNormalizer.ts:49 → tests/**/lspResultNormalizer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/lsp/lspSymbolNormalizer.ts",
+    "line": 73,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/lsp/lspSymbolNormalizer.ts:73 → tests/**/lspSymbolNormalizer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/mcp/mcpSdkProbe.ts",
+    "line": 106,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/mcp/mcpSdkProbe.ts:106 → tests/**/mcpSdkProbe*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/mcp/mcpSdkProbe.ts",
+    "line": 168,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/mcp/mcpSdkProbe.ts:168 → tests/**/mcpSdkProbe*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/mcp/mcpSdkProbe.ts",
+    "line": 188,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/mcp/mcpSdkProbe.ts:188 → tests/**/mcpSdkProbe*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/mcp/sdkMcpClientAdapter.ts",
+    "line": 130,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/mcp/sdkMcpClientAdapter.ts:130 → tests/**/sdkMcpClientAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/mcp/sdkMcpClientAdapter.ts",
+    "line": 250,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/mcp/sdkMcpClientAdapter.ts:250 → tests/**/sdkMcpClientAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/mcp/sdkMcpConnector.ts",
+    "line": 136,
+    "directive": "/* v8 ignore next 4 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/mcp/sdkMcpConnector.ts:136 → tests/**/sdkMcpConnector*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/memory/aesGcmTextCodec.ts",
+    "line": 130,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/memory/aesGcmTextCodec.ts:130 → tests/**/aesGcmTextCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/memory/fileLongTermMemory.ts",
+    "line": 351,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/memory/fileLongTermMemory.ts:351 → tests/**/fileLongTermMemory*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/memory/memoryExtractor.ts",
+    "line": 296,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/memory/memoryExtractor.ts:296 → tests/**/memoryExtractor*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/memory/memoryGovernance.ts",
+    "line": 20,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/memory/memoryGovernance.ts:20 → tests/**/memoryGovernance*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/anthropicModel.ts",
+    "line": 81,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/anthropicModel.ts:81 → tests/**/anthropicModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/anthropicModel.ts",
+    "line": 96,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/anthropicModel.ts:96 → tests/**/anthropicModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/geminiModel.ts",
+    "line": 131,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/geminiModel.ts:131 → tests/**/geminiModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/geminiModel.ts",
+    "line": 191,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/geminiModel.ts:191 → tests/**/geminiModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/geminiModel.ts",
+    "line": 351,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/geminiModel.ts:351 → tests/**/geminiModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/llamaCppModel.ts",
+    "line": 79,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/llamaCppModel.ts:79 → tests/**/llamaCppModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/llamaCppModel.ts",
+    "line": 104,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/llamaCppModel.ts:104 → tests/**/llamaCppModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/modelResponseShape.ts",
+    "line": 24,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/model/modelResponseShape.ts:24 → tests/**/modelResponseShape*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/modelResponseShape.ts",
+    "line": 142,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/modelResponseShape.ts:142 → tests/**/modelResponseShape*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/modelResponseShape.ts",
+    "line": 187,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/modelResponseShape.ts:187 → tests/**/modelResponseShape*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/openAiCompatibleModel.ts",
+    "line": 104,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/openAiCompatibleModel.ts:104 → tests/**/openAiCompatibleModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/openAiCompatibleModel.ts",
+    "line": 124,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/openAiCompatibleModel.ts:124 → tests/**/openAiCompatibleModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/requestStallGuard.ts",
+    "line": 95,
+    "directive": "/* v8 ignore next 4 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/requestStallGuard.ts:95 → tests/**/requestStallGuard*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/responsesModel.ts",
+    "line": 98,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/responsesModel.ts:98 → tests/**/responsesModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/responsesModel.ts",
+    "line": 117,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/responsesModel.ts:117 → tests/**/responsesModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/retryingModel.ts",
+    "line": 152,
+    "directive": "/* v8 ignore next 4 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/model/retryingModel.ts:152 → tests/**/retryingModel*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/sseFrames.ts",
+    "line": 17,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/model/sseFrames.ts:17 → tests/**/sseFrames*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/model/streamCompleteness.ts",
+    "line": 20,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/model/streamCompleteness.ts:20 → tests/**/streamCompleteness*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/policy/safePolicyEvaluator/parser.ts",
+    "line": 122,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/policy/safePolicyEvaluator/parser.ts:122 → tests/**/parser*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/policy/safePolicyEvaluator/parser.ts",
+    "line": 169,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/policy/safePolicyEvaluator/parser.ts:169 → tests/**/parser*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/policy/safePolicyEvaluator/parser.ts",
+    "line": 180,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/policy/safePolicyEvaluator/parser.ts:180 → tests/**/parser*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/retrieval/bm25MemoryIndex.ts",
+    "line": 91,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/retrieval/bm25MemoryIndex.ts:91 → tests/**/bm25MemoryIndex*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/retrieval/bm25MemoryIndex.ts",
+    "line": 142,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/retrieval/bm25MemoryIndex.ts:142 → tests/**/bm25MemoryIndex*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/retrieval/bm25MemoryIndex.ts",
+    "line": 253,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/retrieval/bm25MemoryIndex.ts:253 → tests/**/bm25MemoryIndex*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/sandbox/egressProxyLauncher.ts",
+    "line": 13,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/sandbox/egressProxyLauncher.ts:13 → tests/**/egressProxyLauncher*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/sandbox/hostCommandBuilder.ts",
+    "line": 17,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/sandbox/hostCommandBuilder.ts:17 → tests/**/hostCommandBuilder*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/sandbox/linuxLandlockSandbox.ts",
+    "line": 234,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/sandbox/linuxLandlockSandbox.ts:234 → tests/**/linuxLandlockSandbox*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/sandbox/linuxLandlockSandbox.ts",
+    "line": 320,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/sandbox/linuxLandlockSandbox.ts:320 → tests/**/linuxLandlockSandbox*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/sandbox/networkEgressGuard.ts",
+    "line": 172,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/sandbox/networkEgressGuard.ts:172 → tests/**/networkEgressGuard*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/sandbox/networkIsolationBackendResolver.ts",
+    "line": 21,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/sandbox/networkIsolationBackendResolver.ts:21 → tests/**/networkIsolationBackendResolver*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/sandbox/sandboxCapabilityTable.ts",
+    "line": 121,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/sandbox/sandboxCapabilityTable.ts:121 → tests/**/sandboxCapabilityTable*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/sandbox/sandboxWritableRoot.ts",
+    "line": 16,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/sandbox/sandboxWritableRoot.ts:16 → tests/**/sandboxWritableRoot*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/sandbox/staleTempSweep.ts",
+    "line": 19,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/sandbox/staleTempSweep.ts:19 → tests/**/staleTempSweep*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/sandbox/windowsNativeSandbox.ts",
+    "line": 56,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/sandbox/windowsNativeSandbox.ts:56 → tests/**/windowsNativeSandbox*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/storage/jsonlStorage.ts",
+    "line": 368,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/storage/jsonlStorage.ts:368 → tests/**/jsonlStorage*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/storage/sqliteStorage.ts",
+    "line": 178,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/storage/sqliteStorage.ts:178 → tests/**/sqliteStorage*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/cachedToolPort.ts",
+    "line": 142,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/cachedToolPort.ts:142 → tests/**/cachedToolPort*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/code/codeSandboxWorker.ts",
+    "line": 33,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/tool/code/codeSandboxWorker.ts:33 → tests/**/codeSandboxWorker*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
+    "line": 249,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/applyPatchTool.ts:249 → tests/**/applyPatchTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
+    "line": 324,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/applyPatchTool.ts:324 → tests/**/applyPatchTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
+    "line": 337,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/applyPatchTool.ts:337 → tests/**/applyPatchTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
+    "line": 349,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/applyPatchTool.ts:349 → tests/**/applyPatchTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
+    "line": 507,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/applyPatchTool.ts:507 → tests/**/applyPatchTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
+    "line": 539,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/applyPatchTool.ts:539 → tests/**/applyPatchTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
+    "line": 543,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/applyPatchTool.ts:543 → tests/**/applyPatchTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
+    "line": 550,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/applyPatchTool.ts:550 → tests/**/applyPatchTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/fileContentLedger.ts",
+    "line": 284,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/fileContentLedger.ts:284 → tests/**/fileContentLedger*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/grepTool.ts",
+    "line": 223,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/grepTool.ts:223 → tests/**/grepTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/grepTool.ts",
+    "line": 264,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/grepTool.ts:264 → tests/**/grepTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/grepTool.ts",
+    "line": 306,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/grepTool.ts:306 → tests/**/grepTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/grepTool.ts",
+    "line": 360,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/grepTool.ts:360 → tests/**/grepTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchApplier.ts",
+    "line": 63,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchApplier.ts:63 → tests/**/patchApplier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchApplier.ts",
+    "line": 118,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchApplier.ts:118 → tests/**/patchApplier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchApplier.ts",
+    "line": 163,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchApplier.ts:163 → tests/**/patchApplier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchApplier.ts",
+    "line": 249,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchApplier.ts:249 → tests/**/patchApplier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchApplier.ts",
+    "line": 337,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchApplier.ts:337 → tests/**/patchApplier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
+    "line": 338,
+    "directive": "/* v8 ignore next 8 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool.ts:338 → tests/**/patchCandidatesTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
+    "line": 452,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool.ts:452 → tests/**/patchCandidatesTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
+    "line": 524,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool.ts:524 → tests/**/patchCandidatesTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
+    "line": 662,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool.ts:662 → tests/**/patchCandidatesTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
+    "line": 672,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool.ts:672 → tests/**/patchCandidatesTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagedCandidateRunner.ts",
+    "line": 40,
+    "directive": "/* v8 ignore next 8 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool/stagedCandidateRunner.ts:40 → tests/**/stagedCandidateRunner*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
+    "line": 73,
+    "directive": "/* v8 ignore start */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts:73 → tests/**/stagingWorkspace*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
+    "line": 78,
+    "directive": "/* v8 ignore stop */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts:78 → tests/**/stagingWorkspace*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
+    "line": 103,
+    "directive": "/* v8 ignore start */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts:103 → tests/**/stagingWorkspace*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
+    "line": 110,
+    "directive": "/* v8 ignore stop */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts:110 → tests/**/stagingWorkspace*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
+    "line": 142,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "platform",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts:142 → tests/**/stagingWorkspace*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
+    "line": 146,
+    "directive": "/* v8 ignore start */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts:146 → tests/**/stagingWorkspace*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
+    "line": 155,
+    "directive": "/* v8 ignore stop */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts:155 → tests/**/stagingWorkspace*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
+    "line": 71,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/pathSuggestion.ts:71 → tests/**/pathSuggestion*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
+    "line": 81,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/pathSuggestion.ts:81 → tests/**/pathSuggestion*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
+    "line": 112,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/pathSuggestion.ts:112 → tests/**/pathSuggestion*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
+    "line": 169,
+    "directive": "/* v8 ignore next 4 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/pathSuggestion.ts:169 → tests/**/pathSuggestion*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
+    "line": 181,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/pathSuggestion.ts:181 → tests/**/pathSuggestion*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/sessionBaselineStore.ts",
+    "line": 108,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/sessionBaselineStore.ts:108 → tests/**/sessionBaselineStore*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/stringReplaceEditor.ts",
+    "line": 154,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/stringReplaceEditor.ts:154 → tests/**/stringReplaceEditor*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/stringReplaceEditor.ts",
+    "line": 299,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/stringReplaceEditor.ts:299 → tests/**/stringReplaceEditor*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts",
+    "line": 161,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts:161 → tests/**/workspaceFileCoordinator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts",
+    "line": 325,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts:325 → tests/**/workspaceFileCoordinator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/workspaceFilePath.ts",
+    "line": 43,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "platform",
+    "evidence": "src/src/kernel/adapters/tool/fs/workspaceFilePath.ts:43 → tests/**/workspaceFilePath*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/fs/writeFileTool.ts",
+    "line": 212,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/fs/writeFileTool.ts:212 → tests/**/writeFileTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/media/viewMediaTool.ts",
+    "line": 343,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/media/viewMediaTool.ts:343 → tests/**/viewMediaTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/memory/memoryDirectoryTool.ts",
+    "line": 556,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/memory/memoryDirectoryTool.ts:556 → tests/**/memoryDirectoryTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/meta/sketchWriteTool.ts",
+    "line": 92,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/meta/sketchWriteTool.ts:92 → tests/**/sketchWriteTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/plan/todoWriteTool.ts",
+    "line": 100,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/plan/todoWriteTool.ts:100 → tests/**/todoWriteTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/plan/todoWriteTool.ts",
+    "line": 104,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/plan/todoWriteTool.ts:104 → tests/**/todoWriteTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/plan/todoWriteTool.ts",
+    "line": 110,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/plan/todoWriteTool.ts:110 → tests/**/todoWriteTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/plan/todoWriteTool.ts",
+    "line": 113,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/plan/todoWriteTool.ts:113 → tests/**/todoWriteTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/plan/todoWriteTool.ts",
+    "line": 115,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/plan/todoWriteTool.ts:115 → tests/**/todoWriteTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/shell/backgroundJobRegistry.ts",
+    "line": 202,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/shell/backgroundJobRegistry.ts:202 → tests/**/backgroundJobRegistry*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/shell/processTreeKiller.ts",
+    "line": 52,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/shell/processTreeKiller.ts:52 → tests/**/processTreeKiller*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/shell/processTreeKiller.ts",
+    "line": 83,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/shell/processTreeKiller.ts:83 → tests/**/processTreeKiller*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/shell/processTreeKiller.ts",
+    "line": 94,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/shell/processTreeKiller.ts:94 → tests/**/processTreeKiller*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/shell/processTreeKiller.ts",
+    "line": 122,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/shell/processTreeKiller.ts:122 → tests/**/processTreeKiller*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/shell/ptyCapability.ts",
+    "line": 45,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/tool/shell/ptyCapability.ts:45 → tests/**/ptyCapability*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/shell/shellCommandParser.ts",
+    "line": 78,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/shell/shellCommandParser.ts:78 → tests/**/shellCommandParser*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/shell/shellOutputComposer.ts",
+    "line": 10,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/tool/shell/shellOutputComposer.ts:10 → tests/**/shellOutputComposer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/verify/selfVerifyingToolPort.ts",
+    "line": 488,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/verify/selfVerifyingToolPort.ts:488 → tests/**/selfVerifyingToolPort*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/verify/stackFrameParser.ts",
+    "line": 93,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/verify/stackFrameParser.ts:93 → tests/**/stackFrameParser*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/verify/testCommandNarrower.ts",
+    "line": 147,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/verify/testCommandNarrower.ts:147 → tests/**/testCommandNarrower*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/verify/testFailureDigest.ts",
+    "line": 40,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/tool/verify/testFailureDigest.ts:40 → tests/**/testFailureDigest*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/web/webFetchTool.ts",
+    "line": 192,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/web/webFetchTool.ts:192 → tests/**/webFetchTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/tool/workflow/runPlanTool.ts",
+    "line": 172,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/tool/workflow/runPlanTool.ts:172 → tests/**/runPlanTool*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/user/responderCancellation.ts",
+    "line": 19,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/adapters/user/responderCancellation.ts:19 → tests/**/responderCancellation*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/vault/cryptoVault.ts",
+    "line": 216,
+    "directive": "/* v8 ignore next 5 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/vault/cryptoVault.ts:216 → tests/**/cryptoVault*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts",
+    "line": 97,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts:97 → tests/**/gitWorkspaceSnapshot*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/bootstrap/attestAuditBundleWriter.ts",
+    "line": 29,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/bootstrap/attestAuditBundleWriter.ts:29 → tests/**/attestAuditBundleWriter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/bootstrap/attestKernelAssembler.ts",
+    "line": 49,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/bootstrap/attestKernelAssembler.ts:49 → tests/**/attestKernelAssembler*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/bootstrap/attestKernelReceipts/receiptAssembler.ts",
+    "line": 26,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/bootstrap/attestKernelReceipts/receiptAssembler.ts:26 → tests/**/receiptAssembler*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/bootstrap/attestKernelSupport.ts",
+    "line": 13,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/bootstrap/attestKernelSupport.ts:13 → tests/**/attestKernelSupport*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/bootstrap/modelShortcut/modelShortcutResolver.ts",
+    "line": 24,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/bootstrap/modelShortcut/modelShortcutResolver.ts:24 → tests/**/modelShortcutResolver*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/bootstrap/receiptPersistence/receiptStore.ts",
+    "line": 15,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/bootstrap/receiptPersistence/receiptStore.ts:15 → tests/**/receiptStore*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/bootstrap/receiptPersistence/receiptStore.ts",
+    "line": 172,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/bootstrap/receiptPersistence/receiptStore.ts:172 → tests/**/receiptStore*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/bootstrap/receiptPersistence/receiptStore.ts",
+    "line": 179,
+    "directive": "/* v8 ignore start */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/bootstrap/receiptPersistence/receiptStore.ts:179 → tests/**/receiptStore*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/bootstrap/receiptPersistence/receiptStore.ts",
+    "line": 185,
+    "directive": "/* v8 ignore stop */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/bootstrap/receiptPersistence/receiptStore.ts:185 → tests/**/receiptStore*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/calibratedAutonomyConfigValidator.ts",
+    "line": 46,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/calibratedAutonomyConfigValidator.ts:46 → tests/**/calibratedAutonomyConfigValidator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/capabilityConfigValidator.ts",
+    "line": 23,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/capabilityConfigValidator.ts:23 → tests/**/capabilityConfigValidator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/capabilityStackAssembler.ts",
+    "line": 40,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/capabilityStackAssembler.ts:40 → tests/**/capabilityStackAssembler*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/capflowConfigValidator.ts",
+    "line": 25,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/capflowConfigValidator.ts:25 → tests/**/capflowConfigValidator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/configBuilder.ts",
+    "line": 312,
+    "directive": "/* v8 ignore start */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/config/configBuilder.ts:312 → tests/**/configBuilder*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/configBuilder.ts",
+    "line": 316,
+    "directive": "/* v8 ignore stop */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/config/configBuilder.ts:316 → tests/**/configBuilder*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/configError/skillEntryNormalizer.ts",
+    "line": 20,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/configError/skillEntryNormalizer.ts:20 → tests/**/skillEntryNormalizer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/configError/skillManifestGuard.ts",
+    "line": 21,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/configError/skillManifestGuard.ts:21 → tests/**/skillManifestGuard*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/configFileCodec.ts",
+    "line": 69,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/configFileCodec.ts:69 → tests/**/configFileCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/configPathResolver.ts",
+    "line": 29,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/configPathResolver.ts:29 → tests/**/configPathResolver*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/configSectionGuard.ts",
+    "line": 14,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/configSectionGuard.ts:14 → tests/**/configSectionGuard*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/configSections.ts",
+    "line": 100,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/configSections.ts:100 → tests/**/configSections*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/contextPolicyConfigValidator.ts",
+    "line": 46,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/contextPolicyConfigValidator.ts:46 → tests/**/contextPolicyConfigValidator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/embeddingStackAssembly.ts",
+    "line": 25,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/embeddingStackAssembly.ts:25 → tests/**/embeddingStackAssembly*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/kernelEnv.ts",
+    "line": 141,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/kernelEnv.ts:141 → tests/**/kernelEnv*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/pluginStackAssembler.ts",
+    "line": 28,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/pluginStackAssembler.ts:28 → tests/**/pluginStackAssembler*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/rbacConfigValidator.ts",
+    "line": 24,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/rbacConfigValidator.ts:24 → tests/**/rbacConfigValidator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/retrievalContextConfigValidator.ts",
+    "line": 44,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/retrievalContextConfigValidator.ts:44 → tests/**/retrievalContextConfigValidator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/semanticRecallConfigValidator.ts",
+    "line": 33,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/semanticRecallConfigValidator.ts:33 → tests/**/semanticRecallConfigValidator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/toolCacheConfigValidator.ts",
+    "line": 23,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/config/toolCacheConfigValidator.ts:23 → tests/**/toolCacheConfigValidator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/workspaceTrustStore.ts",
+    "line": 229,
+    "directive": "/* v8 ignore start */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/config/workspaceTrustStore.ts:229 → tests/**/workspaceTrustStore*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/workspaceTrustStore.ts",
+    "line": 235,
+    "directive": "/* v8 ignore stop */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/config/workspaceTrustStore.ts:235 → tests/**/workspaceTrustStore*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/workspaceTrustStore.ts",
+    "line": 261,
+    "directive": "/* v8 ignore start */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/config/workspaceTrustStore.ts:261 → tests/**/workspaceTrustStore*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/config/workspaceTrustStore.ts",
+    "line": 269,
+    "directive": "/* v8 ignore stop */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/config/workspaceTrustStore.ts:269 → tests/**/workspaceTrustStore*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/cachedEmbeddingPort.ts",
+    "line": 82,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/cachedEmbeddingPort.ts:82 → tests/**/cachedEmbeddingPort*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/compactionStateCodec.ts",
+    "line": 22,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/context/compactionStateCodec.ts:22 → tests/**/compactionStateCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/corpusIndexFactory.ts",
+    "line": 175,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/corpusIndexFactory.ts:175 → tests/**/corpusIndexFactory*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/corpusIndexFactory.ts",
+    "line": 180,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/corpusIndexFactory.ts:180 → tests/**/corpusIndexFactory*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/corpusIndexFactory.ts",
+    "line": 210,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/corpusIndexFactory.ts:210 → tests/**/corpusIndexFactory*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/corpusIndexFactory.ts",
+    "line": 215,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/corpusIndexFactory.ts:215 → tests/**/corpusIndexFactory*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/corpusWalker/corpusWalkGate.ts",
+    "line": 20,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/context/corpusWalker/corpusWalkGate.ts:20 → tests/**/corpusWalkGate*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/deterministicCompressor.ts",
+    "line": 75,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/deterministicCompressor.ts:75 → tests/**/deterministicCompressor*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/embeddingContentCache.ts",
+    "line": 114,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/embeddingContentCache.ts:114 → tests/**/embeddingContentCache*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/headTailTrimmer.ts",
+    "line": 7,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/context/headTailTrimmer.ts:7 → tests/**/headTailTrimmer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/layeredCodeGraph.ts",
+    "line": 124,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/layeredCodeGraph.ts:124 → tests/**/layeredCodeGraph*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/layeredCodeGraph.ts",
+    "line": 229,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/layeredCodeGraph.ts:229 → tests/**/layeredCodeGraph*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/layeredCodeGraph.ts",
+    "line": 333,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/layeredCodeGraph.ts:333 → tests/**/layeredCodeGraph*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/layeredCodeGraph.ts",
+    "line": 416,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/layeredCodeGraph.ts:416 → tests/**/layeredCodeGraph*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/layeredCodeGraph.ts",
+    "line": 420,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/layeredCodeGraph.ts:420 → tests/**/layeredCodeGraph*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/layeredCodeGraph.ts",
+    "line": 437,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/layeredCodeGraph.ts:437 → tests/**/layeredCodeGraph*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/layeredCodeGraph.ts",
+    "line": 504,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/layeredCodeGraph.ts:504 → tests/**/layeredCodeGraph*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/observationCompressor.ts",
+    "line": 57,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/observationCompressor.ts:57 → tests/**/observationCompressor*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/projectInstructions.ts",
+    "line": 110,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/projectInstructions.ts:110 → tests/**/projectInstructions*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/queryStages/candidateSearch.ts",
+    "line": 100,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/queryStages/candidateSearch.ts:100 → tests/**/candidateSearch*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/queryStages/seedFusion.ts",
+    "line": 66,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/queryStages/seedFusion.ts:66 → tests/**/seedFusion*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/semanticIndexCache.ts",
+    "line": 423,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/semanticIndexCache.ts:423 → tests/**/semanticIndexCache*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/spillPolicy.ts",
+    "line": 38,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/spillPolicy.ts:38 → tests/**/spillPolicy*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/taskQueryDeriver.ts",
+    "line": 13,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/context/taskQueryDeriver.ts:13 → tests/**/taskQueryDeriver*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/tokenCountCache.ts",
+    "line": 60,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/tokenCountCache.ts:60 → tests/**/tokenCountCache*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/tokenEstimatorCalibrator.ts",
+    "line": 72,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/tokenEstimatorCalibrator.ts:72 → tests/**/tokenEstimatorCalibrator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/tokenEstimatorCalibrator.ts",
+    "line": 85,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/tokenEstimatorCalibrator.ts:85 → tests/**/tokenEstimatorCalibrator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/context/tokenEstimatorCalibrator.ts",
+    "line": 89,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/context/tokenEstimatorCalibrator.ts:89 → tests/**/tokenEstimatorCalibrator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/agent.ts",
+    "line": 695,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/core/agent.ts:695 → tests/**/agent*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/agent/agentResultMapper.ts",
+    "line": 15,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/agent/agentResultMapper.ts:15 → tests/**/agentResultMapper*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/agent/agentResumeGate.ts",
+    "line": 15,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/agent/agentResumeGate.ts:15 → tests/**/agentResumeGate*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/citationChecker.ts",
+    "line": 75,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/citationChecker.ts:75 → tests/**/citationChecker*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/durable/durableResumeGuard.ts",
+    "line": 19,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/durable/durableResumeGuard.ts:19 → tests/**/durableResumeGuard*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/effectJournal.ts",
+    "line": 330,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/core/effectJournal.ts:330 → tests/**/effectJournal*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/loop/stepCancellation.ts",
+    "line": 7,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/loop/stepCancellation.ts:7 → tests/**/stepCancellation*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/loop/stepDelegationGate.ts",
+    "line": 19,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/loop/stepDelegationGate.ts:19 → tests/**/stepDelegationGate*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/loop/toolExecutionGuard.ts",
+    "line": 158,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/core/loop/toolExecutionGuard.ts:158 → tests/**/toolExecutionGuard*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/loop/toolOutputLeak.ts",
+    "line": 21,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/loop/toolOutputLeak.ts:21 → tests/**/toolOutputLeak*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/loop/toolScheduler.ts",
+    "line": 101,
+    "directive": "/* v8 ignore next 4 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/core/loop/toolScheduler.ts:101 → tests/**/toolScheduler*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/modelRequestHash.ts",
+    "line": 31,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/modelRequestHash.ts:31 → tests/**/modelRequestHash*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/pendingRequestFactory.ts",
+    "line": 9,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/pendingRequestFactory.ts:9 → tests/**/pendingRequestFactory*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/resumeCommandResolver.ts",
+    "line": 16,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/resumeCommandResolver.ts:16 → tests/**/resumeCommandResolver*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/session/sessionStateStore.ts",
+    "line": 107,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/core/session/sessionStateStore.ts:107 → tests/**/sessionStateStore*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/stepRunner.ts",
+    "line": 527,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/core/stepRunner.ts:527 → tests/**/stepRunner*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/stepToolExecutor.ts",
+    "line": 542,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/core/stepToolExecutor.ts:542 → tests/**/stepToolExecutor*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/toolCallPairs.ts",
+    "line": 132,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/core/toolCallPairs.ts:132 → tests/**/toolCallPairs*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/toolExposureLexicon/toolExposureLexicon.ts",
+    "line": 11,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/toolExposureLexicon/toolExposureLexicon.ts:11 → tests/**/toolExposureLexicon*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/toolTargets.ts",
+    "line": 25,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/toolTargets.ts:25 → tests/**/toolTargets*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/core/turnRunner/turnBudgetNotices.ts",
+    "line": 11,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/core/turnRunner/turnBudgetNotices.ts:11 → tests/**/turnBudgetNotices*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/eval/conformanceProjection.ts",
+    "line": 25,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/eval/conformanceProjection.ts:25 → tests/**/conformanceProjection*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/eval/decompositionBench.ts",
+    "line": 84,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/eval/decompositionBench.ts:84 → tests/**/decompositionBench*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/eval/longTaskAgentRunner.ts",
+    "line": 40,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/eval/longTaskAgentRunner.ts:40 → tests/**/longTaskAgentRunner*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/eval/longTaskCatalog/timeHorizonMeter.ts",
+    "line": 8,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/eval/longTaskCatalog/timeHorizonMeter.ts:8 → tests/**/timeHorizonMeter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/eval/reliabilityReport/reliabilityReports.ts",
+    "line": 13,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/eval/reliabilityReport/reliabilityReports.ts:13 → tests/**/reliabilityReports*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/eval/statistics/evalBudgetProfilePolicy.ts",
+    "line": 21,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/eval/statistics/evalBudgetProfilePolicy.ts:21 → tests/**/evalBudgetProfilePolicy*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/eval/trajectoryScorer/traceFold.ts",
+    "line": 19,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/eval/trajectoryScorer/traceFold.ts:19 → tests/**/traceFold*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/eval/trajectoryScorer/traceMatch.ts",
+    "line": 20,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/eval/trajectoryScorer/traceMatch.ts:20 → tests/**/traceMatch*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/eval/trajectoryScorer/trajectoryRules.ts",
+    "line": 9,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/eval/trajectoryScorer/trajectoryRules.ts:9 → tests/**/trajectoryRules*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/evolution/bootstrap.ts",
+    "line": 39,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/evolution/bootstrap.ts:39 → tests/**/bootstrap*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/evolution/failurePatternMiner.ts",
+    "line": 89,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/evolution/failurePatternMiner.ts:89 → tests/**/failurePatternMiner*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/governance/policySnapshotBuilder.ts",
+    "line": 20,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/governance/policySnapshotBuilder.ts:20 → tests/**/policySnapshotBuilder*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/maintenance/maintenanceRunner.ts",
+    "line": 142,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/maintenance/maintenanceRunner.ts:142 → tests/**/maintenanceRunner*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/maintenance/maintenanceRunner.ts",
+    "line": 152,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/maintenance/maintenanceRunner.ts:152 → tests/**/maintenanceRunner*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/maintenance/maintenanceRunner.ts",
+    "line": 228,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/maintenance/maintenanceRunner.ts:228 → tests/**/maintenanceRunner*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/maintenance/maintenanceRunner.ts",
+    "line": 296,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/maintenance/maintenanceRunner.ts:296 → tests/**/maintenanceRunner*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/maintenance/serveInstance.ts",
+    "line": 42,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/maintenance/serveInstance.ts:42 → tests/**/serveInstance*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/maintenance/sessionGc.ts",
+    "line": 186,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/maintenance/sessionGc.ts:186 → tests/**/sessionGc*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/maintenance/sessionGc.ts",
+    "line": 254,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/maintenance/sessionGc.ts:254 → tests/**/sessionGc*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/maintenance/sessionGc.ts",
+    "line": 312,
+    "directive": "/* v8 ignore next 4 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/maintenance/sessionGc.ts:312 → tests/**/sessionGc*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/native/attestCliLocator.ts",
+    "line": 13,
+    "directive": "/* v8 ignore next */",
+    "category": "platform",
+    "evidence": "src/src/kernel/native/attestCliLocator.ts:13 → tests/**/attestCliLocator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/native/attestCliLocator.ts",
+    "line": 42,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/native/attestCliLocator.ts:42 → tests/**/attestCliLocator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/observability/attributeCoalescer.ts",
+    "line": 14,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/observability/attributeCoalescer.ts:14 → tests/**/attributeCoalescer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/plugin/bundleCodec.ts",
+    "line": 30,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/plugin/bundleCodec.ts:30 → tests/**/bundleCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/plugin/packGrader.ts",
+    "line": 50,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/plugin/packGrader.ts:50 → tests/**/packGrader*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/aatExporter.ts",
+    "line": 29,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/aatExporter.ts:29 → tests/**/aatExporter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/aatHashing.ts",
+    "line": 15,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/aatHashing.ts:15 → tests/**/aatHashing*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/aatVerifier.ts",
+    "line": 47,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/aatVerifier.ts:47 → tests/**/aatVerifier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161CertificateChain.ts",
+    "line": 64,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161CertificateChain.ts:64 → tests/**/rfc3161CertificateChain*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161CertificateChain.ts",
+    "line": 148,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161CertificateChain.ts:148 → tests/**/rfc3161CertificateChain*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161CertificateChain.ts",
+    "line": 242,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161CertificateChain.ts:242 → tests/**/rfc3161CertificateChain*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161Oids.ts",
+    "line": 55,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161Oids.ts:55 → tests/**/rfc3161Oids*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161Revocation.ts",
+    "line": 37,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161Revocation.ts:37 → tests/**/rfc3161Revocation*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161Revocation.ts",
+    "line": 302,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161Revocation.ts:302 → tests/**/rfc3161Revocation*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161Revocation.ts",
+    "line": 318,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161Revocation.ts:318 → tests/**/rfc3161Revocation*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161TokenParser.ts",
+    "line": 38,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161TokenParser.ts:38 → tests/**/rfc3161TokenParser*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161TrustResolver.ts",
+    "line": 22,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161TrustResolver.ts:22 → tests/**/rfc3161TrustResolver*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161Verifier.ts",
+    "line": 79,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161Verifier.ts:79 → tests/**/rfc3161Verifier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161Verifier.ts",
+    "line": 323,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161Verifier.ts:323 → tests/**/rfc3161Verifier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161Verifier.ts",
+    "line": 506,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161Verifier.ts:506 → tests/**/rfc3161Verifier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161Verifier.ts",
+    "line": 684,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/receipts/anchors/rfc3161Verifier.ts:684 → tests/**/rfc3161Verifier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/auditBundle/auditBundles.ts",
+    "line": 25,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/auditBundle/auditBundles.ts:25 → tests/**/auditBundles*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/auditDelivery/auditDeliveries.ts",
+    "line": 19,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/auditDelivery/auditDeliveries.ts:19 → tests/**/auditDeliveries*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/auditPack/auditPacks.ts",
+    "line": 25,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/auditPack/auditPacks.ts:25 → tests/**/auditPacks*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/auditPack/auditPacks.ts",
+    "line": 82,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/receipts/auditPack/auditPacks.ts:82 → tests/**/auditPacks*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/auditPack/auditPacks.ts",
+    "line": 315,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/receipts/auditPack/auditPacks.ts:315 → tests/**/auditPacks*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/auditTimelineHtml.ts",
+    "line": 26,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/auditTimelineHtml.ts:26 → tests/**/auditTimelineHtml*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/conformalAatVerifier.ts",
+    "line": 155,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/conformalAatVerifier.ts:155 → tests/**/conformalAatVerifier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/disclosurePack/disclosurePacks.ts",
+    "line": 18,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/disclosurePack/disclosurePacks.ts:18 → tests/**/disclosurePacks*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/disclosurePack/disclosurePacks.ts",
+    "line": 142,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/receipts/disclosurePack/disclosurePacks.ts:142 → tests/**/disclosurePacks*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/envelopeSignature.ts",
+    "line": 23,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/envelopeSignature.ts:23 → tests/**/envelopeSignature*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/eventMerkle.ts",
+    "line": 25,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/eventMerkle.ts:25 → tests/**/eventMerkle*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/executionCertificate/executionCertificates.ts",
+    "line": 23,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/executionCertificate/executionCertificates.ts:23 → tests/**/executionCertificates*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/executionCertificate/executionCertificates.ts",
+    "line": 266,
+    "directive": "/* v8 ignore next 6 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/receipts/executionCertificate/executionCertificates.ts:266 → tests/**/executionCertificates*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/executionGraph/executionGraphs.ts",
+    "line": 14,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/executionGraph/executionGraphs.ts:14 → tests/**/executionGraphs*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/jcs.ts",
+    "line": 8,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/jcs.ts:8 → tests/**/jcs*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/receiptChain.ts",
+    "line": 352,
+    "directive": "/* v8 ignore next 5 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/receipts/receiptChain.ts:352 → tests/**/receiptChain*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/receiptChain.ts",
+    "line": 510,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/receipts/receiptChain.ts:510 → tests/**/receiptChain*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/receiptPolicy.ts",
+    "line": 38,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/receiptPolicy.ts:38 → tests/**/receiptPolicy*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/rekor/rekorOfflineVerifier.ts",
+    "line": 35,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/rekor/rekorOfflineVerifier.ts:35 → tests/**/rekorOfflineVerifier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/receipts/witness/witnessProfilePolicy.ts",
+    "line": 25,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/receipts/witness/witnessProfilePolicy.ts:25 → tests/**/witnessProfilePolicy*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 127,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:127 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 188,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:188 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 230,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:230 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 320,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:320 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 326,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:326 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 337,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:337 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 345,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:345 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 348,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:348 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 355,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:355 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 435,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:435 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 439,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:439 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index.ts",
+    "line": 555,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index.ts:555 → tests/**/bm25Index*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index/postingList.ts",
+    "line": 37,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index/postingList.ts:37 → tests/**/postingList*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/search/bm25Index/postingList.ts",
+    "line": 46,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/search/bm25Index/postingList.ts:46 → tests/**/postingList*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/security/autonomyCalibrator.ts",
+    "line": 145,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/security/autonomyCalibrator.ts:145 → tests/**/autonomyCalibrator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/security/conformalEvidenceBuilder.ts",
+    "line": 17,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/security/conformalEvidenceBuilder.ts:17 → tests/**/conformalEvidenceBuilder*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/security/conformalRiskCalibrator.ts",
+    "line": 37,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/security/conformalRiskCalibrator.ts:37 → tests/**/conformalRiskCalibrator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/security/contextTaint/contextTaintAccumulator.ts",
+    "line": 39,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/security/contextTaint/contextTaintAccumulator.ts:39 → tests/**/contextTaintAccumulator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/security/ctaRequestContext.ts",
+    "line": 15,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/security/ctaRequestContext.ts:15 → tests/**/ctaRequestContext*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/security/delegationChain.ts",
+    "line": 26,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/security/delegationChain.ts:26 → tests/**/delegationChain*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/security/taintAttestationBuilder.ts",
+    "line": 18,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/security/taintAttestationBuilder.ts:18 → tests/**/taintAttestationBuilder*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/security/toolRiskScorer.ts",
+    "line": 54,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/security/toolRiskScorer.ts:54 → tests/**/toolRiskScorer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/skill/skillMdCodec.ts",
+    "line": 142,
+    "directive": "/* v8 ignore next 4 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/skill/skillMdCodec.ts:142 → tests/**/skillMdCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/transport/wsConnection/wsConnection.ts",
+    "line": 139,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/transport/wsConnection/wsConnection.ts:139 → tests/**/wsConnection*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/transport/wsConnection/wsConnection.ts",
+    "line": 235,
+    "directive": "/* v8 ignore next */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/transport/wsConnection/wsConnection.ts:235 → tests/**/wsConnection*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/transport/wsConnection/wsServer.ts",
+    "line": 34,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/transport/wsConnection/wsServer.ts:34 → tests/**/wsServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/transport/wsConnection/wsServer.ts",
+    "line": 55,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/transport/wsConnection/wsServer.ts:55 → tests/**/wsServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/transport/wsFrameCodec.ts",
+    "line": 46,
+    "directive": "/* v8 ignore next */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/transport/wsFrameCodec.ts:46 → tests/**/wsFrameCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/transport/wsFrameCodec.ts",
+    "line": 49,
+    "directive": "/* v8 ignore next */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/transport/wsFrameCodec.ts:49 → tests/**/wsFrameCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/transport/wsFrameCodec.ts",
+    "line": 52,
+    "directive": "/* v8 ignore next */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/transport/wsFrameCodec.ts:52 → tests/**/wsFrameCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/transport/wsFrameCodec.ts",
+    "line": 55,
+    "directive": "/* v8 ignore next */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/transport/wsFrameCodec.ts:55 → tests/**/wsFrameCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/transport/wsFrameCodec.ts",
+    "line": 106,
+    "directive": "/* v8 ignore next */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/transport/wsFrameCodec.ts:106 → tests/**/wsFrameCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/transport/wsFrameCodec.ts",
+    "line": 191,
+    "directive": "/* v8 ignore next */",
+    "category": "port-injection",
+    "evidence": "src/src/kernel/transport/wsFrameCodec.ts:191 → tests/**/wsFrameCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/aesGcmSealer.ts",
+    "line": 28,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/aesGcmSealer.ts:28 → tests/**/aesGcmSealer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/bootstrapTexts.ts",
+    "line": 25,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/bootstrapTexts.ts:25 → tests/**/bootstrapTexts*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/budgetedKnapsack.ts",
+    "line": 64,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/budgetedKnapsack.ts:64 → tests/**/budgetedKnapsack*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/budgetedKnapsack.ts",
+    "line": 75,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/budgetedKnapsack.ts:75 → tests/**/budgetedKnapsack*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/budgetedKnapsack.ts",
+    "line": 79,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/budgetedKnapsack.ts:79 → tests/**/budgetedKnapsack*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/budgetedKnapsack.ts",
+    "line": 91,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/budgetedKnapsack.ts:91 → tests/**/budgetedKnapsack*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/budgetedKnapsack.ts",
+    "line": 93,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/budgetedKnapsack.ts:93 → tests/**/budgetedKnapsack*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/cancellationClassifier.ts",
+    "line": 14,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/cancellationClassifier.ts:14 → tests/**/cancellationClassifier*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/canonicalOrder.ts",
+    "line": 10,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/canonicalOrder.ts:10 → tests/**/canonicalOrder*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/digestEquals.ts",
+    "line": 21,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/digestEquals.ts:21 → tests/**/digestEquals*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/ed25519PublicKey.ts",
+    "line": 33,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/ed25519PublicKey.ts:33 → tests/**/ed25519PublicKey*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/errorMessage.ts",
+    "line": 10,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/errorMessage.ts:10 → tests/**/errorMessage*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/fileReadLimit.ts",
+    "line": 17,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/fileReadLimit.ts:17 → tests/**/fileReadLimit*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/harnessTexts/harnessTexts.ts",
+    "line": 24,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/harnessTexts/harnessTexts.ts:24 → tests/**/harnessTexts*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/ipAddress.ts",
+    "line": 96,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/ipAddress.ts:96 → tests/**/ipAddress*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/ipAddress.ts",
+    "line": 106,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/ipAddress.ts:106 → tests/**/ipAddress*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/ipAddress.ts",
+    "line": 109,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/ipAddress.ts:109 → tests/**/ipAddress*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/ipAddress.ts",
+    "line": 112,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/ipAddress.ts:112 → tests/**/ipAddress*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/ipAddress.ts",
+    "line": 123,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/ipAddress.ts:123 → tests/**/ipAddress*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/ipAddress.ts",
+    "line": 143,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/ipAddress.ts:143 → tests/**/ipAddress*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/ipAddress.ts",
+    "line": 146,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/ipAddress.ts:146 → tests/**/ipAddress*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/ipAddress.ts",
+    "line": 209,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/ipAddress.ts:209 → tests/**/ipAddress*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/jsonlLines.ts",
+    "line": 20,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/jsonlLines.ts:20 → tests/**/jsonlLines*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/jsonlTailScanner.ts",
+    "line": 59,
+    "directive": "/* v8 ignore next -- 普通文件在 position<size 时 read=0 仅防御并发截断，无法在同步调用内注入 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/jsonlTailScanner.ts:59 → tests/**/jsonlTailScanner*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/lcsTable.ts",
+    "line": 12,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/lcsTable.ts:12 → tests/**/lcsTable*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/pathBoundary.ts",
+    "line": 25,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/pathBoundary.ts:25 → tests/**/pathBoundary*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/reDoSScreen.ts",
+    "line": 23,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/reDoSScreen.ts:23 → tests/**/reDoSScreen*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/reportTexts/reportTexts.ts",
+    "line": 11,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/reportTexts/reportTexts.ts:11 → tests/**/reportTexts*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/retrievalLimits.ts",
+    "line": 13,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/retrievalLimits.ts:13 → tests/**/retrievalLimits*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/sessionSummarySidecar.ts",
+    "line": 38,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/sessionSummarySidecar.ts:38 → tests/**/sessionSummarySidecar*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/textCatalog.ts",
+    "line": 24,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/textCatalog.ts:24 → tests/**/textCatalog*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/textCharacterMerge.ts",
+    "line": 69,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/textCharacterMerge.ts:69 → tests/**/textCharacterMerge*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/textCharacterMerge.ts",
+    "line": 102,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/textCharacterMerge.ts:102 → tests/**/textCharacterMerge*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/textCharacterMerge.ts",
+    "line": 142,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/textCharacterMerge.ts:142 → tests/**/textCharacterMerge*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/textCharacterMerge.ts",
+    "line": 159,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/textCharacterMerge.ts:159 → tests/**/textCharacterMerge*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/textCharacterMerge.ts",
+    "line": 227,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/textCharacterMerge.ts:227 → tests/**/textCharacterMerge*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/tokenCount.ts",
+    "line": 19,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/tokenCount.ts:19 → tests/**/tokenCount*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/toolResultTexts.ts",
+    "line": 21,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/toolResultTexts.ts:21 → tests/**/toolResultTexts*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/toolTexts.ts",
+    "line": 10,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/toolTexts.ts:10 → tests/**/toolTexts*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/workspaceSafeFs.ts",
+    "line": 145,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/workspaceSafeFs.ts:145 → tests/**/workspaceSafeFs*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/workspaceSafeFs.ts",
+    "line": 152,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/workspaceSafeFs.ts:152 → tests/**/workspaceSafeFs*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/workspaceSafeFs.ts",
+    "line": 159,
+    "directive": "/* v8 ignore next 4 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/util/workspaceSafeFs.ts:159 → tests/**/workspaceSafeFs*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/workbench/projectSession/sessionProjector.ts",
+    "line": 12,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/workbench/projectSession/sessionProjector.ts:12 → tests/**/sessionProjector*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/workbench/workbenchHub.ts",
+    "line": 138,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/workbench/workbenchHub.ts:138 → tests/**/workbenchHub*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/workbench/workbenchHub.ts",
+    "line": 165,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/workbench/workbenchHub.ts:165 → tests/**/workbenchHub*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/workbench/workbenchHub.ts",
+    "line": 180,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/workbench/workbenchHub.ts:180 → tests/**/workbenchHub*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/workbench/workbenchServer.ts",
+    "line": 235,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/workbench/workbenchServer.ts:235 → tests/**/workbenchServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/workbench/workbenchServer.ts",
+    "line": 252,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/workbench/workbenchServer.ts:252 → tests/**/workbenchServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/workbench/workbenchServer.ts",
+    "line": 293,
+    "directive": "/* v8 ignore next */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/workbench/workbenchServer.ts:293 → tests/**/workbenchServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/workbench/workbenchServer.ts",
+    "line": 327,
+    "directive": "/* v8 ignore next */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/kernel/workbench/workbenchServer.ts:327 → tests/**/workbenchServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/workbench/workbenchServer.ts",
+    "line": 392,
+    "directive": "/* v8 ignore next 5 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/workbench/workbenchServer.ts:392 → tests/**/workbenchServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/workbench/workbenchServer.ts",
+    "line": 500,
+    "directive": "/* v8 ignore next */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/workbench/workbenchServer.ts:500 → tests/**/workbenchServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/worker/windowsShim.ts",
+    "line": 39,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "platform",
+    "evidence": "src/src/kernel/worker/windowsShim.ts:39 → tests/**/windowsShim*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/worker/windowsShim.ts",
+    "line": 55,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "platform",
+    "evidence": "src/src/kernel/worker/windowsShim.ts:55 → tests/**/windowsShim*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/agui/aguiEventMapper.ts",
+    "line": 397,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/agui/aguiEventMapper.ts:397 → tests/**/aguiEventMapper*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/agui/aguiHttpServer.ts",
+    "line": 107,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:107 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/agui/aguiHttpServer.ts",
+    "line": 126,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:126 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/agui/aguiHttpServer.ts",
+    "line": 162,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:162 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/agui/aguiHttpServer.ts",
+    "line": 199,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:199 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/agui/aguiHttpServer.ts",
+    "line": 295,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:295 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/agui/aguiHttpServer.ts",
+    "line": 338,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:338 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpBodyReader.ts",
+    "line": 60,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpHttpBodyReader.ts:60 → tests/**/mcpHttpBodyReader*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpBodyReader.ts",
+    "line": 119,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpHttpBodyReader.ts:119 → tests/**/mcpHttpBodyReader*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpServer.ts",
+    "line": 176,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:176 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpServer.ts",
+    "line": 234,
+    "directive": "/* v8 ignore next 5 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:234 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpServer.ts",
+    "line": 292,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:292 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpServer.ts",
+    "line": 374,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:374 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpServer.ts",
+    "line": 442,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:442 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpServer.ts",
+    "line": 452,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "port-injection",
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:452 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpServer.ts",
+    "line": 537,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:537 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpServer.ts",
+    "line": 552,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:552 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpServer.ts",
+    "line": 610,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:610 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpHttpSupport/mcpHttp.ts",
+    "line": 23,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/protocols/mcp/mcpHttpSupport/mcpHttp.ts:23 → tests/**/mcpHttp*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpProtocol.ts",
+    "line": 205,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpProtocol.ts:205 → tests/**/mcpProtocol*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpServer.ts",
+    "line": 336,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpServer.ts:336 → tests/**/mcpServer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpTaskLoop.ts",
+    "line": 21,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/protocols/mcp/mcpTaskLoop.ts:21 → tests/**/mcpTaskLoop*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpToolIntegrity.ts",
+    "line": 63,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpToolIntegrity.ts:63 → tests/**/mcpToolIntegrity*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/mcpTraceContext.ts",
+    "line": 162,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcp/mcpTraceContext.ts:162 → tests/**/mcpTraceContext*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcp/oauthEndpointGuard.ts",
+    "line": 12,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/protocols/mcp/oauthEndpointGuard.ts:12 → tests/**/oauthEndpointGuard*.test.ts | 平台矩阵/端口注入契约"
+  }
+]

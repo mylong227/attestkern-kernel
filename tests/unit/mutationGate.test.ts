@@ -51,8 +51,12 @@ test('MutationGate：apply 只在目标恰好命中一次时生成变异源码',
   assert.equal(MutationGate.apply('', { ...site, mutationTarget: '' }), undefined);
 });
 
-test('MutationGate：真实仓库四锚点全部存活', () => {
+test('MutationGate：真实仓库 12 个变异锚点全部就绪', () => {
   const report = MutationGate.check(process.cwd());
   assert.equal(report.ok, true, JSON.stringify(report.sites));
-  assert.equal(report.sites.length, 4);
+  assert.equal(report.sites.length, 12);
+  assert.deepEqual(
+    [...new Set(report.sites.map((site) => site.invariant.split(':')[0]))].sort(),
+    ['APPEND_ONLY', 'COMPACTION_DETERMINISM', 'RECEIPT_CHAIN_LINEAR', 'TOOL_CALL_PAIR'],
+  );
 });

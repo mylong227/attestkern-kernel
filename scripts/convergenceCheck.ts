@@ -4,6 +4,7 @@
  * 用法：`node scripts/convergenceCheck.ts [--update [--force --reason "<text>"]]`。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { V8IgnoreIndex } from './v8IgnoreIndex.ts';
 import { SourceTextTestScanner } from './lib/sourceTextTestScanner.ts';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -119,6 +120,13 @@ export class ConvergenceCheck {
       label: 'v8 ignore 指令（覆盖率豁免）',
       unit: '处',
       measure: (root) => ConvergenceCheck.srcMatchesOf(root, /\/\*\s*v8 ignore\b/g),
+    },
+    {
+      // P0-C：豁免可计数还不够——每一处必须有机读分类与证据，否则仍是"加注释换绿门"。
+      id: 'tests.v8IgnoreUnindexed',
+      label: '未索引/失效的 v8 ignore 豁免',
+      unit: '处',
+      measure: (root) => V8IgnoreIndex.unindexedCount(root),
     },
     {
       id: 'docs.bytes',

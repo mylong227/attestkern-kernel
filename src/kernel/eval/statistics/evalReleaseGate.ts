@@ -12,7 +12,10 @@ import { PairedSignificanceTest } from './pairedSignificanceTest.ts';
 import { PassAtKEstimator } from './passAtKEstimator.ts';
 import { StratifiedBootstrapEstimator } from './stratifiedBootstrapEstimator.ts';
 import { EvalBudgetProfilePolicy } from './evalBudgetProfilePolicy.ts';
+import { TrajectoryRules } from '../trajectoryScorer/trajectoryRules.ts';
 import { Shape } from '../../util/shapeGuard/shape.ts';
+import type { EvalGateEvidence } from '../../../contracts/ports/eval/evalGateEvidence.ts';
+import type { Trajectory } from '../trajectoryScorer/trajectory.ts';
 
 /**
  * 评测发布门禁：把每任务重复试验收敛成 pass/conditional/fail/inconclusive。
@@ -60,6 +63,26 @@ export class EvalReleaseGate {
     maxP95WallMs: Shape.isNumber,
     p95WallMs: Shape.isNumber,
   });
+  private static readonly EVIDENCE_CALL_SHAPE = Shape.objectOf({
+    callId: Shape.isString,
+    name: Shape.isString,
+    argsDigest: Shape.matching(/^[a-f0-9]{64}$/u),
+    ok: Shape.optional(Shape.isBoolean),
+  });
+  private static readonly EVIDENCE_RULES_SHAPE = Shape.objectOf({
+    maxSteps: Shape.optional(Shape.isNonNegativeInt),
+    toolWhitelist: Shape.optional(Shape.arrayOf(Shape.isString)),
+    loopRepeatThreshold: Shape.optional(Shape.isNonNegativeInt),
+    maxErrorRate: Shape.optional(Shape.isNumber),
+  });
+  private static readonly EVIDENCE_TRAJECTORY_SHAPE = Shape.objectOf({
+    taskId: Shape.isString,
+    calls: Shape.arrayOf(EvalReleaseGate.EVIDENCE_CALL_SHAPE),
+    rules: EvalReleaseGate.EVIDENCE_RULES_SHAPE,
+  });
+  private static readonly EVIDENCE_SHAPE = Shape.objectOf({
+    trajectories: Shape.arrayOf(EvalReleaseGate.EVIDENCE_TRAJECTORY_SHAPE),
+  });
   private static readonly REPORT_SHAPE = Shape.objectOf({
     version: Shape.literal(2),
     tasks: Shape.arrayOf(EvalReleaseGate.TASK_SHAPE),
@@ -100,6 +123,7 @@ export class EvalReleaseGate {
     const baselineRates = tasks.map((task) => EvalReleaseGate.rateOf(task.baseline));
     const candidateRates = tasks.map((task) => EvalReleaseGate.rateOf(task.candidate));
     const significance = PairedSignificanceTest.compareRates(baselineRates, candidateRates, alpha, minimumN);
+    const wilcoxon = PairedSignificanceTest.compareWilcoxonRates(baselineRates, candidateRates, alpha, minimumN);
     const baselinePassAtK = EvalReleaseGate.average(tasks, 'baseline', k, false);
     const candidatePassAtK = EvalReleaseGate.average(tasks, 'candidate', k, false);
     const baselinePassPowK = EvalReleaseGate.average(tasks, 'baseline', k, true);
@@ -119,6 +143,7 @@ export class EvalReleaseGate {
       candidatePassAtK,
       baselinePassAtK,
       significance,
+      wilcoxon,
       confidenceIntervals: StratifiedBootstrapEstimator.estimate(tasks, k, seed),
       strata,
       failureTaxonomy: EvalReleaseGate.failureCounts(tasks),
@@ -148,6 +173,13 @@ export class EvalReleaseGate {
     }
     if (provenance.publicDatasetDigest === provenance.heldOutDatasetDigest) {
       return EvalReleaseGate.invalid('DATASET_REUSE', evaluated.significance.alpha);
+    }
+    const evidenceCheck = EvalReleaseGate.inspectEvidence(report, tasks);
+    if (evidenceCheck.reason !== undefined) {
+      return EvalReleaseGate.invalid(evidenceCheck.reason, evaluated.significance.alpha);
+    }
+    if (evidenceCheck.trajectoryFailed === true) {
+      return { ...evaluated, verdict: 'fail', reasons: ['TRAJECTORY_RULE_VIOLATION', ...evaluated.reasons] };
     }
     if (evaluated.verdict === 'inconclusive') return evaluated;
     const budgetReasons: string[] = [];
@@ -237,6 +269,41 @@ export class EvalReleaseGate {
     return counts;
   }
 
+  /**
+   * 运行证据复核：缺证据、缺轨迹、失败未分类均不放行；轨迹规则违反直接判 fail。
+   * 这里只读宿主提交的事实，不生成轨迹、不填默认分类——"缺省"正是要拦的漂移。
+   */
+  private static inspectEvidence(
+    report: unknown,
+    tasks: readonly EvalGateTask[],
+  ): { readonly reason?: string; readonly trajectoryFailed: boolean } {
+    const evidence = (report as EvalGateReport).evidence;
+    if (!Shape.isObject(evidence) || !EvalReleaseGate.EVIDENCE_SHAPE(evidence)) {
+      return { reason: 'MISSING_RELEASE_EVIDENCE', trajectoryFailed: false };
+    }
+    const typed = evidence as EvalGateEvidence;
+    if (typed.trajectories.length !== tasks.length) {
+      return { reason: 'INCOMPLETE_TRAJECTORY_EVIDENCE', trajectoryFailed: false };
+    }
+    const incomplete = tasks.some((task, index) => {
+      const failed = task.candidate.some((value) => value !== 1);
+      const trajectory = typed.trajectories[index];
+      return failed && (
+        task.failureClass === undefined || task.failureClass === 'unknown' ||
+        task.recoveryLabel === undefined || task.recoveryLabel === 'no-retry' ||
+        trajectory === undefined || trajectory.taskId.trim() === ''
+      );
+    });
+    if (incomplete) return { reason: 'INCOMPLETE_FAILURE_TAXONOMY', trajectoryFailed: false };
+    const trajectories: readonly Trajectory[] = typed.trajectories.map((item) => ({
+      sessionId: item.taskId,
+      calls: item.calls,
+    }));
+    const trajectoryFailed = typed.trajectories.some((item, index) =>
+      !TrajectoryRules.apply(trajectories[index]!, item.rules).passed);
+    return { trajectoryFailed };
+  }
+
   private static emptyIntervals(): EvalGateConfidenceIntervals {
     return {
       baselinePassAtK: [0, 0], candidatePassAtK: [0, 0],
@@ -254,6 +321,10 @@ export class EvalReleaseGate {
       candidatePassAtK: 0,
       baselinePassAtK: 0,
       significance: {
+        n: 0, totalPairs: 0, delta: 0, pValue: 1, alpha,
+        significant: false, sufficient: false, reasons: [reason],
+      },
+      wilcoxon: {
         n: 0, totalPairs: 0, delta: 0, pValue: 1, alpha,
         significant: false, sufficient: false, reasons: [reason],
       },

@@ -2041,6 +2041,62 @@
     {
       "file": "src/contracts/ports/eval/evalBudgetVerdict.ts",
       "reason": "评测预算裁决纯类型（规则 9 单类型拆分，/eval 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalGateEvidence.ts",
+      "reason": "P0-B 发布证据纯类型（/eval 消费者按需引用，规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalGateEvidenceCall.ts",
+      "reason": "P0-B 发布证据调用纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalGateEvidenceRules.ts",
+      "reason": "P0-B 发布证据规则纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/eval/evalGateEvidenceTrajectory.ts",
+      "reason": "P0-B 发布证据轨迹纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/rekorV2AnchorOptions.ts",
+      "reason": "P0-A Rekor v2 批量锚选项纯类型（/receipts 消费者按需引用）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/rekorV2Transport.ts",
+      "reason": "P0-A Rekor v2 传输端口纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/sigstoreBundlePolicy.ts",
+      "reason": "P0-A Sigstore bundle 验证策略纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/sigstoreBundleV03.ts",
+      "reason": "P0-A Sigstore bundle v0.3 形状纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/sigstoreBundleVerdict.ts",
+      "reason": "P0-A Sigstore bundle 裁决纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/sigstoreDsseEnvelope.ts",
+      "reason": "P0-A Sigstore DSSE 信封纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/sigstoreTlogEntry.ts",
+      "reason": "P0-A Sigstore 透明日志条目纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/kernel/adapters/receipts/rekorV2AnchorAdapter.ts",
+      "reason": "可选透明日志适配器（宿主注入端点与传输，不进入默认运行时）"
+    },
+    {
+      "file": "src/kernel/receipts/evidence/transparencyCheckpointRecorder.ts",
+      "reason": "可选透明锚回写器（宿主在锚成功后显式调用）"
+    },
+    {
+      "file": "src/kernel/receipts/evidence/sigstoreBundleVerifier.ts",
+      "reason": "可选外部证据离线验证器（/receipts 子路径显式引用）"
     }
   ]
 }

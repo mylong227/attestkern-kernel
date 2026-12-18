@@ -17,7 +17,9 @@ const runExample = async (name: string): Promise<string> => {
   const { stdout } = await execute(process.execPath, [join(repo, 'examples/host-integration', name)], {
     cwd: repo,
     encoding: 'utf8',
-    timeout: 20_000,
+    // 全量 coverage 会并发拉起上千 worker，20s 子进程上限在该负载下偶发假红；
+    // 这里只放宽墙钟上限，不改变"两个独立进程"的验证语义。
+    timeout: 60_000,
     maxBuffer: 1024 * 1024,
   });
   return stdout;

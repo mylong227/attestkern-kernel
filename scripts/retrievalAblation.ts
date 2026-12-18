@@ -75,7 +75,7 @@ const main = (): void => {
   } else {
     process.stdout.write(`[retrieval-ablation] ${ok ? 'OK' : 'FAIL'}\n${JSON.stringify(checks)}\n`);
     for (const row of report.rows) {
-      process.stdout.write(`  ${row.layer.padEnd(11)} recall@${String(report.k)}=${row.recallAtK.toFixed(2)} mrr=${row.mrr.toFixed(2)} injectedChars=${String(row.injectedChars)} dropped=${String(row.dropped)}\n`);
+      process.stdout.write(`  ${row.layer.padEnd(11)} recall@${String(report.k)}=${row.recallAtK.toFixed(2)} mrr=${row.mrr.toFixed(2)} ndcg=${row.ndcgAtK.toFixed(2)} p95Chars=${String(row.p95InjectedChars)} injectedChars=${String(row.injectedChars)} dropped=${String(row.dropped)}\n`);
     }
   }
   process.exit(ok ? 0 : 1);

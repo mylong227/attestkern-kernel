@@ -42,18 +42,23 @@ export class RetrievalAblation {
   ): RetrievalAblationRow {
     let hits = 0;
     let rr = 0;
+    let ndcg = 0;
+    const perCaseChars: number[] = [];
     let injectedChars = 0;
     let dropped = 0;
     for (const testCase of cases) {
       let ranked = RetrievalAblation.rankFor(testCase, layer, k, policy, nowMs);
       dropped += RetrievalAblation.dropCountOf(testCase, layer, policy, nowMs);
       ranked = ranked.slice(0, k);
-      injectedChars += ranked.reduce((sum, hit) => sum + hit.doc.text.length, 0);
+      const caseChars = ranked.reduce((sum, hit) => sum + hit.doc.text.length, 0);
+      injectedChars += caseChars;
+      perCaseChars.push(caseChars);
       const answer = RetrievalAblation.normalize(testCase.answer);
       const rankIndex = ranked.findIndex((hit) => RetrievalAblation.normalize(hit.doc.text).includes(answer));
       if (rankIndex >= 0) {
         hits += 1;
         rr += 1 / (rankIndex + 1);
+        ndcg += 1 / Math.log2(rankIndex + 2);
       }
     }
     const total = cases.length;
@@ -63,6 +68,8 @@ export class RetrievalAblation {
       cases: total,
       recallAtK: total === 0 ? 0 : hits / total,
       mrr: total === 0 ? 0 : rr / total,
+      ndcgAtK: total === 0 ? 0 : ndcg / total,
+      p95InjectedChars: RetrievalAblation.percentile95(perCaseChars),
       injectedChars,
       dropped,
     };
@@ -105,6 +112,13 @@ export class RetrievalAblation {
       (testCase.lists[0] ?? []).map((hit) => ({ id: hit.doc.id, text: hit.doc.text }));
     const verdicts = RetrievalPoisoningGate.screen(candidates, policy, nowMs);
     return verdicts.filter((verdict) => !verdict.keep).length;
+  }
+
+  /** 最近秩 p95（确定性：排序取 ceil(0.95n)-1，空集为 0）。 */
+  private static percentile95(values: readonly number[]): number {
+    if (values.length === 0) return 0;
+    const sorted = [...values].sort((left, right) => left - right);
+    return sorted[Math.max(0, Math.ceil(sorted.length * 0.95) - 1)] ?? 0;
   }
 
   private static normalize(text: string): string {

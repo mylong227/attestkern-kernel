@@ -68,6 +68,10 @@ export type { EvalGateOptions } from './contracts/ports/eval/evalGateOptions.ts'
 export type { EvalGateTask } from './contracts/ports/eval/evalGateTask.ts';
 export type { EvalGateProvenance } from './contracts/ports/eval/evalGateProvenance.ts';
 export type { EvalGateReport } from './contracts/ports/eval/evalGateReport.ts';
+export type { EvalGateEvidence } from './contracts/ports/eval/evalGateEvidence.ts';
+export type { EvalGateEvidenceCall } from './contracts/ports/eval/evalGateEvidenceCall.ts';
+export type { EvalGateEvidenceRules } from './contracts/ports/eval/evalGateEvidenceRules.ts';
+export type { EvalGateEvidenceTrajectory } from './contracts/ports/eval/evalGateEvidenceTrajectory.ts';
 export type { EvalGateConfidenceIntervals } from './contracts/ports/eval/evalGateConfidenceIntervals.ts';
 export type { EvalGateStratum } from './contracts/ports/eval/evalGateStratum.ts';
 export type { EvalFailureClass } from './contracts/ports/eval/evalFailureClass.ts';

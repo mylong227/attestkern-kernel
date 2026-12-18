@@ -36,6 +36,7 @@ const PINNED_GEN_AI_KEYS = {
   toolName: 'gen_ai.tool.name',
   requestModel: 'gen_ai.request.model',
   responseModel: 'gen_ai.response.model',
+  providerName: 'gen_ai.provider.name',
   usageInputTokens: 'gen_ai.usage.input_tokens',
   usageOutputTokens: 'gen_ai.usage.output_tokens',
 } as const;

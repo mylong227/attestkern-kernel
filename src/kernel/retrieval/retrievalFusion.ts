@@ -13,6 +13,29 @@ export class RetrievalFusion {
   public static readonly DEFAULT_K = 60;
 
   /**
+   * 检索期 trust/recency 加权（P1-F）：按每路信任档占比与相对新鲜度生成权重，
+   * 不重索引。参考时刻取全部命中的最大 ts，保证同输入同输出（不读系统时钟）。
+   * @returns 与输入路数等长的权重（0.5..1.75；未知信任档按 0.5 计）。
+   */
+  public static qualityWeights(lists: ReadonlyArray<readonly RetrievalHit[]>): readonly number[] {
+    const all = lists.flat();
+    const latest = all.reduce((max, hit) => Math.max(max, Date.parse(hit.doc.ts)), 0);
+    return lists.map((hits) => {
+      if (hits.length === 0) return 0.5;
+      let trustScore = 0;
+      let recencyScore = 0;
+      for (const hit of hits) {
+        trustScore += hit.doc.trust === 'trusted' ? 1 : hit.doc.trust === 'untrusted' ? 0 : 0.5;
+        const stamp = Date.parse(hit.doc.ts);
+        const ageDays = Number.isFinite(stamp) && latest >= stamp ? (latest - stamp) / 86_400_000 : 365;
+        recencyScore += Math.exp(-Math.min(ageDays, 365) / 30);
+      }
+      return Math.max(0.5, Math.min(1.75,
+        0.5 + 0.75 * (trustScore / hits.length) + 0.5 * (recencyScore / hits.length)));
+    });
+  }
+
+  /**
    * 融合多路命中。
    * @param lists 各路命中（已按各路得分降序；内部按 doc.id 去重融合）。
    * @param weights 各路权重（长度不足补 1；缺省全 1）。

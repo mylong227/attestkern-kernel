@@ -29,4 +29,11 @@ export type ReceiptAction =
       readonly kind: 'checkpoint';
       readonly label: string;
       readonly eventCount: number;
+    }
+  | {
+      /** 外部透明日志锚定回写（P0-A）：批量锚成功后落一条线性链事件。 */
+      readonly kind: 'transparency_checkpoint';
+      readonly log: string;
+      readonly logIndex: number;
+      readonly checkpointHash: string;
     };

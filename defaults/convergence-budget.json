@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-17",
   "metrics": {
     "src.lines": {
-      "max": 200075,
-      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
+      "max": 200723,
+      "note": "理由：全量闭环落地：P0-B 评测证据/Wilcoxon、P0-C 12 变异算子与 v8 索引、P0-A Rekor v2 适配器/Sigstore bundle 验证器/链上 checkpoint、P1-D provider.name emit、P1-F trust/recency 加权与 nDCG/p95；新增源码行数无法回到旧预算"
     },
     "src.files": {
-      "max": 2925,
-      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
+      "max": 2939,
+      "note": "理由：全量闭环新增契约/实现文件（评测证据、Rekor v2、透明锚回写、Sigstore bundle），按 boundary 规则 9 一文件一类型拆分后旧值不可达"
     },
     "src.exportClasses": {
-      "max": 958,
-      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
+      "max": 961,
+      "note": "理由：全量闭环新增 RekorV2AnchorAdapter / TransparencyCheckpointRecorder / SigstoreBundleVerifier 三个导出类，旧值不可达"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -58,25 +58,29 @@
       "max": 411,
       "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
     },
+    "tests.v8IgnoreUnindexed": {
+      "max": 0,
+      "note": "P0-C：408 条覆盖率豁免全部进入 defaults/v8-ignore-index.json（分类+证据）；新增/删除/改分类必须同步索引，未索引即红。"
+    },
     "docs.bytes": {
       "max": 134517,
       "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
     },
     "scripts.lines": {
-      "max": 17473,
-      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
+      "max": 17663,
+      "note": "理由：全量闭环新增 v8IgnoreIndex 机读索引脚本与变异门禁非短路/自检扩展，脚本行数无法回到旧预算"
     },
     "verify.gates": {
-      "max": 7,
-      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
+      "max": 8,
+      "note": "理由：P0-C 将 mutation:gate 并入 verify 唯一门禁（12 个真实变异算子），旧值不可达"
     },
     "verify.checks": {
-      "max": 19,
-      "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
+      "max": 20,
+      "note": "理由：verify 新增 mutation:gate 叶子检查，旧值不可达"
     },
     "reach.indexUnreachableLines": {
-      "max": 30488,
-      "note": "理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
+      "max": 31090,
+      "note": "理由：全量闭环新增评测证据/透明锚/Sigstore 验证等纯类型与纯静态类，index 单根不可达行随之增加，旧预算不可达"
     }
   }
 }

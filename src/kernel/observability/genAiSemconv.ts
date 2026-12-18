@@ -49,6 +49,8 @@ export const GEN_AI_KEYS = {
   requestModel: 'gen_ai.request.model',
   /** 响应模型名（本仓与请求同名：事件里只有一个 `model` 字段，不臆造第二个值）。 */
   responseModel: 'gen_ai.response.model',
+  /** 提供方名（P1-D emit 迁移；事件未提供时如实写 `unknown`，不与废弃键求和）。 */
+  providerName: 'gen_ai.provider.name',
   /** 输入 token（**含**缓存读——`cache_read` 是它的子集，不得相加）。 */
   usageInputTokens: 'gen_ai.usage.input_tokens',
   /** 输出 token。 */
@@ -86,8 +88,9 @@ export const LEGACY_KEYS = {
 /**
  * 上游废弃/迁移中的键（P1-D 字段漂移，消费侧 COALESCE 用；**不进入** {@link GEN_AI_KEYS}）。
  *
- * `gen_ai.system` 已被上游 `gen_ai.provider.name` 取代；本仓从不发这两个键（历史 trace 里
- * 只有外部/旧版本可能带），故只在消费侧提供归并工具。单独导出、不动标准键集——一致性测试
+ * `gen_ai.system` 已被上游 `gen_ai.provider.name` 取代：新键已作为标准键发出（见
+ * `GEN_AI_KEYS.providerName`），旧键本仓从不发（历史 trace 只有外部/旧版本可能带）。
+ * 这里保留消费侧归并工具以兼容旧数据。单独导出——一致性测试
  * 对 `GEN_AI_KEYS` 逐字钉死，任何新增 emit 键都必须走版本锚复核，不能在这里偷渡。
  */
 export const MIGRATING_GEN_AI_KEYS = {

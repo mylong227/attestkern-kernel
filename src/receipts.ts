@@ -237,6 +237,15 @@ export type { EvidenceSignerPort } from './contracts/ports/receipts/evidenceSign
 export type { EvidenceSigningRequest } from './contracts/ports/receipts/evidenceSigningRequest.ts';
 export type { EvidenceAnchorReceipt } from './contracts/ports/receipts/evidenceAnchorReceipt.ts';
 export type { TransparencyAnchorPort } from './contracts/ports/receipts/transparencyAnchorPort.ts';
+export { TransparencyCheckpointRecorder } from './kernel/receipts/evidence/transparencyCheckpointRecorder.ts';
+export { SigstoreBundleVerifier } from './kernel/receipts/evidence/sigstoreBundleVerifier.ts';
+export type { SigstoreBundlePolicy } from './contracts/ports/receipts/sigstoreBundlePolicy.ts';
+export type { SigstoreBundleV03 } from './contracts/ports/receipts/sigstoreBundleV03.ts';
+export type { SigstoreTlogEntry } from './contracts/ports/receipts/sigstoreTlogEntry.ts';
+export type { SigstoreBundleVerdict } from './contracts/ports/receipts/sigstoreBundleVerdict.ts';
+export type { SigstoreDsseEnvelope } from './contracts/ports/receipts/sigstoreDsseEnvelope.ts';
+export type { RekorV2AnchorOptions } from './contracts/ports/receipts/rekorV2AnchorOptions.ts';
+export type { RekorV2Transport } from './contracts/ports/receipts/rekorV2Transport.ts';
 export type { EvidenceAnchorBatchResult } from './contracts/ports/receipts/evidenceAnchorBatchResult.ts';
 // 默认见证策略档（P2，P0-A 完成后触发）：strict 缺外部锚封顶，balanced 显式标注降级。
 export { WitnessProfilePolicy } from './kernel/receipts/witness/witnessProfilePolicy.ts';

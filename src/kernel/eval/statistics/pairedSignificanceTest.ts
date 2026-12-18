@@ -57,6 +57,77 @@ export class PairedSignificanceTest {
     return PairedSignificanceTest.compareNormalized(baseline, candidate, alpha, minimumN, reasons);
   }
 
+  /**
+   * Wilcoxon 符号秩检验（双尾，正态近似 + 并列秩修正）。
+   *
+   * 与精确符号检验并列作为配对差异证据：符号检验只数胜负次数，Wilcoxon 还用
+   * 差异幅度排序，能发现"赢的次数多但赢得很少"的伪改善。平局不进入秩和；
+   * 显著性样本阈值与符号检验共用 minimumN，避免两套口径各自放行。
+   */
+  public static compareWilcoxonRates(
+    baseline: readonly number[],
+    candidate: readonly number[],
+    alpha: number = PairedSignificanceTest.DEFAULT_ALPHA,
+    minimumN = 20,
+  ): PairedSignificance {
+    const reasons: string[] = [];
+    if (!Array.isArray(baseline) || !Array.isArray(candidate) || baseline.length !== candidate.length) {
+      reasons.push('LENGTH_MISMATCH');
+    }
+    if (baseline.length === 0) reasons.push('EMPTY_SAMPLE');
+    if (!PairedSignificanceTest.rates(baseline) || !PairedSignificanceTest.rates(candidate)) {
+      reasons.push('NOT_RATE');
+    }
+    if (!PairedSignificanceTest.validAlpha(alpha)) reasons.push('INVALID_ALPHA');
+    if (!Number.isInteger(minimumN) || minimumN < 0) reasons.push('INVALID_MINIMUM_N');
+    if (reasons.length > 0) {
+      return { n: 0, totalPairs: 0, delta: 0, pValue: 1, alpha, significant: false, sufficient: false, reasons };
+    }
+    const differences = baseline
+      .map((value, index) => (candidate[index] as number) - value)
+      .filter((value) => value !== 0);
+    const n = differences.length;
+    const delta =
+      candidate.reduce((sum, value) => sum + value, 0) / candidate.length -
+      baseline.reduce((sum, value) => sum + value, 0) / baseline.length;
+    if (n === 0) {
+      return {
+        n: 0, totalPairs: baseline.length, delta, pValue: 1, alpha,
+        significant: false, sufficient: baseline.length >= minimumN, reasons,
+      };
+    }
+    const ranked = differences
+      .map((value, index) => ({ abs: Math.abs(value), positive: value > 0, index }))
+      .sort((left, right) => left.abs - right.abs || left.index - right.index);
+    let positiveRanks = 0;
+    let tieCorrection = 0;
+    let cursor = 0;
+    while (cursor < n) {
+      let end = cursor + 1;
+      while (end < n && ranked[end]!.abs === ranked[cursor]!.abs) end += 1;
+      const averageRank = (cursor + 1 + end) / 2;
+      for (let index = cursor; index < end; index += 1) {
+        if (ranked[index]!.positive) positiveRanks += averageRank;
+      }
+      const ties = end - cursor;
+      tieCorrection += (ties * ties * ties - ties) / 48;
+      cursor = end;
+    }
+    const expected = n * (n + 1) / 4;
+    const variance = n * (n + 1) * (2 * n + 1) / 24 - tieCorrection;
+    const zScore = variance > 0 ? (positiveRanks - expected) / Math.sqrt(variance) : 0;
+    const pValue = Math.min(1, 2 * (1 - PairedSignificanceTest.normalCdf(Math.abs(zScore))));
+    const sufficient = baseline.length >= minimumN;
+    const wins = differences.filter((value) => value > 0).length;
+    if (sufficient && pValue < alpha && Math.sign(wins - (n - wins)) !== Math.sign(delta)) {
+      reasons.push('SIGN_MEAN_DIRECTION_CONFLICT');
+    }
+    return {
+      n, totalPairs: baseline.length, delta, pValue, alpha,
+      significant: sufficient && pValue < alpha, sufficient, reasons,
+    };
+  }
+
   /** 共享的校验后比较实现。 */
   private static compareNormalized(
     baseline: readonly number[],
@@ -124,6 +195,15 @@ export class PairedSignificanceTest {
   /** 每任务比率必须位于 [0,1]。 */
   private static rates(values: readonly number[]): boolean {
     return values.every((value) => Number.isFinite(value) && value >= 0 && value <= 1);
+  }
+
+  /** 标准正态分布函数（Abramowitz-Stegun 7.1.26，最大误差 <1e-7，零依赖可复算）。 */
+  private static normalCdf(value: number): number {
+    const t = 1 / (1 + 0.2316419 * value);
+    const density = 0.3989422804014327 * Math.exp(-value * value / 2);
+    const polynomial = ((((1.330274429 * t - 1.821255978) * t + 1.781477937) * t
+      - 0.356563782) * t + 0.319381530) * t;
+    return 1 - density * polynomial;
   }
 
   /** alpha 必须是 (0,1) 内的有限数。 */

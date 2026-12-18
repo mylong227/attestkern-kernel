@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import { RekorV2AnchorAdapter } from '../../src/kernel/adapters/receipts/rekorV2AnchorAdapter.ts';
+import { TransparencyCheckpointRecorder } from '../../src/kernel/receipts/evidence/transparencyCheckpointRecorder.ts';
+import { SigstoreBundleVerifier } from '../../src/kernel/receipts/evidence/sigstoreBundleVerifier.ts';
+import type { RekorV2Transport } from '../../src/contracts/ports/receipts/rekorV2Transport.ts';
+import type { ReceiptChainPort } from '../../src/contracts/ports/receipts/receiptChainPort.ts';
+import type { ActionReceipt } from '../../src/contracts/ports/receipts/actionReceipt.ts';
+
+const hash = 'a'.repeat(64);
+const checkpoint = JSON.stringify({
+  log: 'rekor.sigstore.dev',
+  logIndex: 4163431,
+  checkpointHash: 'b'.repeat(64),
+});
+
+/** 返回成功 JSON 的假传输。 */
+const transportOf = (payload: unknown): RekorV2Transport => ({
+  post: async () => ({ ok: true, status: 200, json: async () => payload }),
+});
+
+test('RekorV2AnchorAdapter：合法批量响应绑定摘要，远端失败/畸形响应 fail-closed 返回空', async () => {
+  const adapter = new RekorV2AnchorAdapter({
+    endpoint: 'https://example.invalid/v2/log/entries',
+    transport: transportOf({ receipts: [{
+      payloadHash: hash,
+      anchors: [{ kind: 'rekor', value: checkpoint, anchoredAt: '2026-12-18T00:00:00.000Z' }],
+    }] }),
+  });
+  const receipts = await adapter.anchor([hash]);
+  assert.equal(receipts.length, 1);
+  assert.equal(receipts[0]?.payloadHash, hash);
+  assert.deepEqual(await new RekorV2AnchorAdapter({
+    endpoint: 'x', transport: transportOf({ receipts: 'bad' }),
+  }).anchor([hash]), []);
+  const failing: RekorV2Transport = {
+    post: async () => ({ ok: false, status: 503, json: async () => ({}) }),
+  };
+  assert.deepEqual(await new RekorV2AnchorAdapter({ endpoint: 'x', transport: failing }).anchor([hash]), []);
+  assert.deepEqual(await adapter.anchor(['not-a-hash']), []);
+});
+
+test('TransparencyCheckpointRecorder：只回写合法 checkpoint，非法证明不落链', async () => {
+  const actions: ActionReceipt[] = [];
+  const chain: ReceiptChainPort = {
+    append: async (request) => {
+      const receipt = {
+        payload: { receiptId: `r-${String(actions.length + 1)}`, issuerId: 'i', sessionId: request.sessionId, seq: actions.length + 1, timestamp: '2026-12-18T00:00:00.000Z', previousReceiptHash: '0'.repeat(64), action: request.action },
+        signature: null, anchors: [],
+      } as unknown as ActionReceipt;
+      actions.push(receipt);
+      return receipt;
+    },
+    length: () => actions.length,
+    export: () => actions,
+  };
+  const written = await TransparencyCheckpointRecorder.record(chain, 'session', [
+    { payloadHash: hash, anchors: [
+      { kind: 'rekor', value: checkpoint, anchoredAt: '2026-12-18T00:00:00.000Z' },
+      { kind: 'ots', value: checkpoint, anchoredAt: '2026-12-18T00:00:00.000Z' },
+      { kind: 'rekor', value: 'not-json', anchoredAt: '2026-12-18T00:00:00.000Z' },
+    ] },
+  ]);
+  assert.equal(written, 1);
+  assert.equal(actions.length, 1);
+  const action = (actions[0]?.payload as { action: { kind: string; logIndex: number } }).action;
+  assert.equal(action.kind, 'transparency_checkpoint');
+  assert.equal(action.logIndex, 4163431);
+});
+
+test('SigstoreBundleVerifier：信任根/身份/签名/tlog 任一不满足即 fail-closed', () => {
+  const policy = {
+    trustedRootDigest: 'c'.repeat(64), identity: 'ci@example.com', issuer: 'https://issuer.example', requireTlog: true,
+  };
+  const bundle = {
+    mediaType: 'application/vnd.dev.sigstore.bundle.v0.3+json',
+    dsseEnvelope: {
+      payloadType: 'application/vnd.in-toto+json',
+      payload: Buffer.from('{"hello":"world"}').toString('base64'),
+      signatures: [{ sig: 'c2ln' }],
+    },
+    verificationMaterial: {
+      certificate: `subject=${policy.identity}; issuer=${policy.issuer}`,
+      trustRootDigest: policy.trustedRootDigest,
+      tlogEntries: [{ logIndex: 1, logId: 'd'.repeat(64), inclusionProof: {}, integratedTime: 1 }],
+    },
+  };
+  const verifySig = (): boolean => true;
+  const verifyTlog = (): boolean => true;
+  const passed = SigstoreBundleVerifier.verify(bundle, policy, verifySig, verifyTlog);
+  assert.equal(passed.valid, true);
+  assert.equal(SigstoreBundleVerifier.verify(bundle, policy, verifySig).reasons.includes('TLOG_NOT_VERIFIED'), true);
+  assert.equal(SigstoreBundleVerifier.verify(bundle, { ...policy, trustedRootDigest: 'e'.repeat(64) }, verifySig, verifyTlog)
+    .reasons.includes('TRUST_ROOT_MISMATCH'), true);
+  assert.equal(SigstoreBundleVerifier.verify(bundle, { ...policy, identity: 'attacker@example.com' }, verifySig, verifyTlog)
+    .reasons.includes('IDENTITY_NOT_BOUND'), true);
+  assert.equal(SigstoreBundleVerifier.verify(bundle, policy, () => false, verifyTlog)
+    .reasons.includes('BAD_SIGNATURE'), true);
+});

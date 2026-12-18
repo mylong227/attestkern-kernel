@@ -18,8 +18,10 @@ export interface EvalGateVerdict {
   readonly candidatePassAtK: number;
   /** 基线 pass@k。 */
   readonly baselinePassAtK: number;
-  /** 配对显著性结论。 */
+  /** 配对显著性结论（精确符号检验，主判据）。 */
   readonly significance: PairedSignificance;
+  /** 配对 Wilcoxon 符号秩检验（并列证据：差异幅度也进入判定证据链）。 */
+  readonly wilcoxon: PairedSignificance;
   /** 95% 分层 bootstrap 置信区间（含效应量差）。 */
   readonly confidenceIntervals: EvalGateConfidenceIntervals;
   /** 按层配对检验 + Benjamini-Hochberg FDR 校正。 */

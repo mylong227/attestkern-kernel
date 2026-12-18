@@ -155,8 +155,7 @@ jobs:
         run: npm run bench:behavior
       - name: 评测发布门禁自检
         run: npm run eval:gate -- --selfcheck
-      - name: 真实变异门禁（四个核心不变量）
-        run: npm run mutation:gate
+      # 真实变异门禁已并入 npm run verify（12 个算子 / 四个核心不变量），此处不再重复执行。
       # 真实容器逃逸探针同样要求 Linux 容器运行时（macOS 无 Docker daemon；
       # macOS 的 seatbelt 是进程级策略，不是容器，不适用该探针）。
       - name: 沙箱 canary（真实容器，ubuntu）

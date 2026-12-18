@@ -27,10 +27,23 @@ const verdictToExit = (verdict: string): number => (verdict === 'pass' ? 0 : 1);
 const selfCheck = (): number => {
   const repeated = (value: number): readonly number[] => Array.from({ length: 5 }, () => value);
   const tasksOf = (baseline: number, candidate: number): readonly EvalGateTask[] =>
-    Array.from({ length: 30 }, () => ({ baseline: repeated(baseline), candidate: repeated(candidate) }));
+    Array.from({ length: 30 }, () => ({
+      baseline: repeated(baseline),
+      candidate: repeated(candidate),
+      ...(candidate === 0
+        ? { failureClass: 'tool_selection' as const, recoveryLabel: 'safe-retry' as const }
+        : {}),
+    }));
   const reportOf = (baseline: number, candidate: number): EvalGateReport => ({
     version: 2,
     tasks: tasksOf(baseline, candidate),
+    evidence: {
+      trajectories: tasksOf(baseline, candidate).map((_, index) => ({
+        taskId: `selfcheck-${String(index)}`,
+        calls: [],
+        rules: {},
+      })),
+    },
     provenance: {
       baselineModel: 'baseline-model',
       candidateModel: 'candidate-model',
@@ -51,13 +64,32 @@ const selfCheck = (): number => {
     ...reportOf(0, 1),
     tasks: tasksOf(0, 1).slice(0, 2),
   });
+  const noEvidence = EvalReleaseGate.evaluateReport({ ...reportOf(0, 1), evidence: undefined });
+  const unclassified = EvalReleaseGate.evaluateReport({
+    ...reportOf(1, 0),
+    tasks: tasksOf(1, 0).map((task) => ({ baseline: task.baseline, candidate: task.candidate })),
+  });
+  const trajectoryViolation = EvalReleaseGate.evaluateReport({
+    ...reportOf(0, 1),
+    evidence: {
+      trajectories: tasksOf(0, 1).map((_, index) => ({
+        taskId: `selfcheck-${String(index)}`,
+        calls: [{ callId: 'c1', name: 'tool', argsDigest: 'a'.repeat(64) }],
+        rules: { maxSteps: 0 },
+      })),
+    },
+  });
   const ok = verdictToExit(pass.verdict) === 0 && verdictToExit(fail.verdict) === 1 &&
-    verdictToExit(inconclusive.verdict) === 1;
+    verdictToExit(inconclusive.verdict) === 1 && verdictToExit(noEvidence.verdict) === 1 &&
+    verdictToExit(unclassified.verdict) === 1 && verdictToExit(trajectoryViolation.verdict) === 1;
   console.log(JSON.stringify({
     selfcheck: ok,
     pass: pass.verdict,
     fail: fail.verdict,
     inconclusive: inconclusive.verdict,
+    noEvidence: noEvidence.reasons[0],
+    unclassified: unclassified.reasons[0],
+    trajectoryViolation: trajectoryViolation.reasons[0],
   }));
   return ok ? 0 : 1;
 };

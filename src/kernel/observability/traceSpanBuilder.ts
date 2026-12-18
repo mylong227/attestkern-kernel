@@ -221,6 +221,7 @@ export class TraceSpanBuilder {
             { key: `model.${key}`, value: { doubleValue: TraceSpanBuilder.numberOf(timing[key]) } }),
         TraceSpanBuilder.text(GEN_AI_KEYS.requestModel, model),
         TraceSpanBuilder.text(GEN_AI_KEYS.responseModel, model),
+        TraceSpanBuilder.text(GEN_AI_KEYS.providerName, TraceSpanBuilder.stringOf(payload['provider']) ?? 'unknown'),
         TraceSpanBuilder.number(GEN_AI_KEYS.usageInputTokens, prompt),
         TraceSpanBuilder.number(GEN_AI_KEYS.usageOutputTokens, completion),
         ...(typeof usage['cachedPromptTokens'] === 'number' ? [TraceSpanBuilder.number('model.cachedPromptTokens',

@@ -57,6 +57,7 @@ export * from './kernel/adapters/tool/workflow/delegateTool.ts';
 export * from './kernel/adapters/user/defaultUserResponder.ts';
 export * from './kernel/adapters/vault/cryptoVault.ts';
 export * from './kernel/adapters/vault/envVault.ts';
+export * from './kernel/adapters/receipts/rekorV2AnchorAdapter.ts';
 export * from './kernel/adapters/workspace/gitWorkspaceSnapshot.ts';
 
 export { AesGcmTextCodec } from './kernel/adapters/memory/aesGcmTextCodec.ts';

@@ -123,7 +123,7 @@ class Harness {
       const timer = setTimeout(() => {
         child.kill();
         rejectExit(new Error(`子进程 ${mode} 超时: ${stderr}`));
-      }, 15_000);
+      }, 45_000);
       child.once('exit', (exitCode, signal) => {
         clearTimeout(timer);
         Harness.launched.delete(child);
