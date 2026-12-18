@@ -433,7 +433,7 @@ test('LongTaskVerify：声明独立评分文件但验收命令不是 node verify
   );
 });
 
-test('LongTaskAgentRunner：agent/verify 异常与缺省回调收敛为失败运行', async () => {
+const longTaskFixture = () => {
   const root = rootOf();
   const tasksDir = join(root, 'tasks');
   const repoDir = join(tasksDir, 'fixtures', 'fixture-200d');
@@ -442,11 +442,12 @@ test('LongTaskAgentRunner：agent/verify 异常与缺省回调收敛为失败运
   mkdirSync(verifierDir, { recursive: true });
   writeFileSync(join(repoDir, 'README.md'), 'fixture\n', 'utf8');
   writeFileSync(join(verifierDir, 'task-200d.mjs'), 'console.log("ok");\n', 'utf8');
+  return { tasksDir, rootDir: join(root, 'runs'), specs: [specOf()] };
+};
 
+test('LongTaskAgentRunner：agent 和 verifier 抛错时保留两份诊断', async () => {
   const report = await LongTaskAgentRunner.run({
-    specs: [specOf()],
-    tasksDir,
-    rootDir: join(root, 'runs'),
+    ...longTaskFixture(),
     agent: async () => {
       throw 'plain-string-error';
     },
@@ -462,11 +463,11 @@ test('LongTaskAgentRunner：agent/verify 异常与缺省回调收敛为失败运
   assert.match(run?.transcript ?? '', /verify error: verify exploded/u);
   assert.equal(report.breakdown.nonzeroExit, 1);
   assert.equal(report.tasks[0]?.runs[0]?.missingFiles.length, 1);
+});
 
+test('LongTaskAgentRunner：verifier 抛出字符串时保留原始原因', async () => {
   const nonErrorVerify = await LongTaskAgentRunner.run({
-    specs: [specOf()],
-    tasksDir,
-    rootDir: join(root, 'runs-plain'),
+    ...longTaskFixture(),
     agent: async () => ({
       exitCode: 0,
       timedOut: false,
@@ -482,19 +483,17 @@ test('LongTaskAgentRunner：agent/verify 异常与缺省回调收敛为失败运
     nonErrorVerify.tasks[0]?.runs[0]?.transcript ?? '',
     /verify error: plain-verify-error/u,
   );
+});
 
+test('LongTaskAgentRunner：两次运行分别判断缺少产物并通知宿主', async () => {
+  const workspaces = new Set<string>();
   const withCallback = await LongTaskAgentRunner.run({
-    specs: [specOf()],
-    tasksDir,
-    rootDir: join(root, 'runs-2'),
+    ...longTaskFixture(),
     k: 2,
-    agent: async () => ({
-      exitCode: 0,
-      timedOut: false,
-      tokens: 3,
-      wallMs: 2,
-      transcript: 'done',
-    }),
+    agent: async ({ workspaceRoot }) => {
+      workspaces.add(workspaceRoot);
+      return { exitCode: 0, timedOut: false, tokens: 3, wallMs: 2, transcript: 'done' };
+    },
     verify: async () => ({ ok: true, output: 'ok' }),
     keepSandboxes: true,
     onRun: (info) => {
@@ -503,6 +502,7 @@ test('LongTaskAgentRunner：agent/verify 异常与缺省回调收敛为失败运
     },
   });
   assert.equal(withCallback.tasks[0]?.runs.length, 2);
+  assert.equal(workspaces.size, 2);
   assert.deepEqual(Object.keys(withCallback.tiers), ['L1']);
 });
 

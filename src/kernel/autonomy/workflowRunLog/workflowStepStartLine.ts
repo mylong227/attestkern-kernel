@@ -3,6 +3,7 @@
 export interface WorkflowStepStartLine {
   /** 行类型判别符。 */
   readonly t: 'step.start';
+  readonly inputHash?: string;
   /** 步骤 id。 */
   readonly id: string;
   /** 第几次尝试（从 1 起；续跑会递增，重试事实完整留痕）。 */

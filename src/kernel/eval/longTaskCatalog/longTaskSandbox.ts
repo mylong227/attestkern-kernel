@@ -8,19 +8,8 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
  * 隔离沙箱：把 fixture 复制进临时目录并初始化 git（每任务每次运行一个独立仓库）。
  */
 export class LongTaskSandbox {
-  /** 隔离仓库绝对路径。 */
-  public readonly dir: string;
-  /** 是否成功初始化 git 仓库（失败即抛错，不会静默降级为非隔离运行）。 */
-  public readonly git: boolean;
-
-  /**
-   * @param dir 隔离仓库绝对路径。
-   * @param git 是否已初始化 git。
-   */
-  private constructor(dir: string, git: boolean) {
-    this.dir = dir;
-    this.git = git;
-  }
+  /** 独立目录和 Git 初始化状态。要求 Git 时，失败直接抛错。 */
+  private constructor(public readonly dir: string, public readonly git: boolean) {}
 
   /**
    * 物化一个隔离仓库。
@@ -35,11 +24,9 @@ export class LongTaskSandbox {
     mkdirSync(options.rootDir, { recursive: true });
     const dir = mkdtempSync(join(options.rootDir, `${options.spec.id}-`));
     cpSync(fixture, dir, { recursive: true });
-    if (options.initGit === false) {
-      return new LongTaskSandbox(dir, false);
-    }
-    LongTaskSandbox.initGit(dir, options.spec.id);
-    return new LongTaskSandbox(dir, true);
+    const git = options.initGit !== false;
+    if (git) LongTaskSandbox.initGit(dir, options.spec.id);
+    return new LongTaskSandbox(dir, git);
   }
 
   /**
@@ -62,15 +49,7 @@ export class LongTaskSandbox {
     };
     run(['init', '-q']);
     run(['add', '-A']);
-    run([
-      '-c',
-      'user.email=eval@attestkern.local',
-      '-c',
-      'user.name=attestkern-eval',
-      'commit',
-      '-q',
-      '-m',
-      `fixture: ${id}`,
-    ]);
+    const identity = ['-c', 'user.email=eval@attestkern.local', '-c', 'user.name=attestkern-eval'];
+    run([...identity, 'commit', '-q', '-m', `fixture: ${id}`]);
   }
 }

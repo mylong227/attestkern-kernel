@@ -537,15 +537,16 @@ export class WorkflowRunner {
       const failure = WorkflowStepResults.failed(step, '上游结果未确认，禁止继续执行该步骤', startedAt, this.options.onNodeUpdate);
       return recovery ? { ...failure, recovery } : failure;
     }
-    this.options.onNodeUpdate?.({ id: step.id, status: 'running' });
-    context.log?.appendStepStart(
-      context.runId,
-      step.id,
-      (context.attemptBase.get(step.id) ?? 0) + 1,
-    );
-    const binding = this.bindingOf(step, context);
     const checkWrite = !recovery && writes &&
       (context.replay?.started?.has(step.id) || context.replay?.statuses.get(step.id) === 'done');
+    const prior = context.replay?.inputHashes?.get(step.id);
+    if (checkWrite && prior !== undefined && prior !== inputHash) {
+      return WorkflowStepResults.failed(step, '待核对写入的输入已变化，请先核对旧回执', startedAt, this.options.onNodeUpdate);
+    }
+    const key = createHash('sha256').update(JSON.stringify([context.runId, step.id, inputHash])).digest('hex');
+    this.options.onNodeUpdate?.({ id: step.id, status: 'running' });
+    context.log?.appendStepStart(context.runId, step.id, (context.attemptBase.get(step.id) ?? 0) + 1, inputHash);
+    const binding = this.bindingOf(step, context);
     const attempts = recovery || checkWrite ? 1 : Math.max(1, Math.min(5, Math.floor(step.maxAttempts ?? 1)));
     let snapshot: WorkflowWriteSnapshot | undefined;
     let lastError = `步骤未执行`;
@@ -570,13 +571,13 @@ export class WorkflowRunner {
         }
         if (recovery && !binding?.recover) throw new AttestError(ErrorCode.NOT_READY, '等待宿主恢复会话，禁止自动重跑');
         if (checkWrite && !binding?.reconcile) throw new AttestError(ErrorCode.CONFLICT, '上次写入结果未知，请宿主核对后再恢复');
-        const previous = checkWrite ? await binding!.reconcile!(stepPrompt, controller.signal) : 'retry';
+        const previous = checkWrite ? await binding!.reconcile!(stepPrompt, controller.signal, key) : 'retry';
         if (checkWrite) controller.signal.throwIfAborted();
         if (!recovery && previous === 'retry' && step.rollbackOnFailure && step.writes?.length) {
           snapshot ??= WorkflowWriteSnapshot.capture(binding?.workspaceRoot ?? this.ports.workspaceRoot, step.writes);
         }
         const outcome = recovery ? await binding!.recover!(recovery.sessionId, controller.signal)
-          : previous !== 'retry' ? previous : binding ? await binding.execute(stepPrompt, controller.signal)
+          : previous !== 'retry' ? previous : binding ? await binding.execute(stepPrompt, controller.signal, key)
           : await this.defaultStep(step, stepPrompt, bridge, controller.signal);
         if (recovery && outcome.sessionId !== recovery.sessionId) throw new AttestError(ErrorCode.CONFLICT, '恢复会话不匹配');
         if (timedOut) {
@@ -625,7 +626,7 @@ export class WorkflowRunner {
       binding = { workspaceRoot: realpathSync(supplied.workspaceRoot),
         ...(supplied.reconcile ? { reconcile: supplied.reconcile.bind(supplied) } : {}),
         ...(supplied.recover ? { recover: supplied.recover.bind(supplied) } : {}),
-        execute: (prompt, signal) => supplied.execute(prompt, signal) };
+        execute: supplied.execute.bind(supplied) };
       context.bindings.set(step.id, binding);
     }
     return binding;

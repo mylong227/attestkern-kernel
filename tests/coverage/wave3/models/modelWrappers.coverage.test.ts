@@ -15,6 +15,7 @@ import type {
   StreamCallbacks,
 } from '../../../../src/contracts/ports/model/model.ts';
 import { BudgetExceededError, ModelCallError } from '../../../../src/contracts/ports/model/model.ts';
+import { AttestError, ErrorCode } from '../../../../src/contracts/errors/attestError.ts';
 import { ModelAdapterRegistry, modelAdapterRegistry } from '../../../../src/kernel/adapters/model/modelAdapterRegistry.ts';
 import { ModelCapabilityProbe } from '../../../../src/kernel/adapters/model/modelCapabilityProbe.ts';
 import { ModelRouter } from '../../../../src/kernel/adapters/model/modelRouter.ts';
@@ -128,6 +129,37 @@ test('路由收到取消但没有用量时保留取消语义和实际次数', as
       { name: 'CancelledError', retryable: false, usage: undefined, attempts: 1 });
     assert.equal(call.mock.calls.length, 1);
   }
+});
+
+test('流式路由跳过非流式模型，已交付的文本或工具增量遇到普通 503 不重发', async () => {
+  const cause = Object.assign(new Error('interrupted'), { status: 503 });
+  const send = vi.fn();
+  const fallback = vi.fn(async () => ({ text: 'unexpected' }));
+  const first: ModelPort = { name: 'live', generate: fallback, stream: async (_req, callbacks) => {
+    callbacks.onText('partial');
+    callbacks.onToolInput?.({ partialJson: '{' });
+    throw cause;
+  } };
+  const router = new ModelRouter({ strategy: 'health-fallback', entries: [
+    { model: 'batch', adapter: { name: 'batch', generate: fallback } },
+    { model: 'live', adapter: first },
+    { model: 'next', adapter: { name: 'next', generate: fallback, stream: fallback } },
+  ] });
+  await assert.rejects(new RetryingModel(router).stream!(request(), { onText: send }),
+    { cause, status: 503, attempts: 1, retryable: false });
+  assert.deepEqual(send.mock.calls, [['partial']]);
+  assert.equal(fallback.mock.calls.length, 0);
+});
+
+test('路由保留没有用量的领域错误，空拒绝原因不会触发外层重试', async () => {
+  const failure = new AttestError(ErrorCode.NOT_READY, 'unavailable');
+  const call = vi.fn<() => Promise<never>>().mockRejectedValueOnce(failure).mockRejectedValue(null);
+  const router = new ModelRouter({ strategy: 'health-fallback', entries: [
+    { model: 'a', adapter: { name: 'a', generate: call } },
+  ] });
+  await assert.rejects(router.generate(request()), (error) => error === failure);
+  await assert.rejects(new RetryingModel(router).generate(request()), { retryable: false, attempts: 1 });
+  assert.equal(call.mock.calls.length, 2);
 });
 
 test('工具输入已投递时不切换，取消退避也保留已发生的用量', async () => {

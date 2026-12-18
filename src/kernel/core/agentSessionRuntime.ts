@@ -139,14 +139,10 @@ export class AgentSessionRuntime {
   public async withExecution<T>(id: string, run: () => Promise<T>): Promise<T> {
     const release = this.reserve(id);
     try {
-      return await LiveSessionRewindRegistry.sharedRegistry(this.storage).exclusive(id, async () => {
-        const unlock = this.storage.reserveCreation
-          ? await this.storage.reserveCreation(id, () => this.cancel({ custom: '会话租约失效' }, id)) : undefined;
-        try {
-          this.checkReservation(id);
-          return await run();
-        } finally { unlock?.(); }
-      });
+      return await LiveSessionRewindRegistry.sharedRegistry(this.storage).exclusive(this.storage, id, () => {
+        this.checkReservation(id);
+        return run();
+      }, () => this.cancel({ custom: '会话租约失效' }, id));
     } finally { release(); }
   }
 

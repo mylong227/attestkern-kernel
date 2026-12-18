@@ -96,5 +96,5 @@ npm view @attestkern/kernel@alpha version dist-tags
 - npm 依赖在 verify 中做双层审计：`npm audit --omit=dev`（advisories）与 `npm audit signatures`
   （签名完整性），均指向官方 registry。
 
-发布不自动化：需人工确认 token、tag 与版本号三者一致；provenance/SLSA 签名发布待接入 CI OIDC
-后启用（届时清单的 digest 将与 provenance 绑定）。
+主分支推送后，三端同包验收通过才由独立的 `candidate-provenance` 任务用 GitHub OIDC 签发来源证明。
+核验原包、清单、SBOM、提交和原生摘要后保留 `provenance-<SHA>`。发布前仍须人工核对 token、tag 和版本号。

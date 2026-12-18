@@ -467,6 +467,86 @@ describe('WorkflowRunner 执行细节', () => {
 });
 
 describe('WorkflowRunner 持久化与续跑', () => {
+  test('写步骤跨重试和恢复使用同一幂等键，不同运行与步骤不共用回执', async () => {
+    const workspace = await workspaceOf('wf-key-');
+    try {
+      const receipts = new Map<string, AgentResult>();
+      const keys: string[] = [];
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true, bindStep: (step) => ({
+        workspaceRoot: workspace,
+        execute: async (_prompt, _signal, key) => {
+          assert.ok(key);
+          keys.push(key);
+          if (keys.length === 1) throw new Error('transient');
+          receipts.set(key, successOf(step));
+          return successOf(step, { truncated: true });
+        },
+        reconcile: async (_prompt, _signal, key) => {
+          assert.ok(key);
+          return receipts.get(key) ?? 'retry';
+        },
+      }) });
+      const steps = ['a', 'b'].map((id) => ({ id, prompt: 'same', writes: [id], maxAttempts: 2 }));
+      const spec = { name: 'keys', steps };
+      const first = await runner.run(spec);
+      assert.equal(first.ok, false);
+      assert.equal(keys[0], keys[1]);
+      assert.equal(receipts.size, 2);
+      assert.equal((await runner.resume(first.runId)).ok, true);
+      assert.equal(keys.length, 3);
+      await runner.run(spec);
+      assert.equal(receipts.size, 4);
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
+  test('写入核对期间取消后即使收到重试许可也不执行，后续重试失败只回滚本次改动', async () => {
+    const workspace = await workspaceOf('wf-cancel-reconcile-');
+    try {
+      const log = new WorkflowRunLog(workspace);
+      const runId = WorkflowRunLog.newRunId();
+      log.create({ name: 'cancel', steps: [{ id: 'w', prompt: 'write', writes: ['file'], rollbackOnFailure: true }] }, runId, 1);
+      log.appendStepStart(runId, 'w', 1);
+      const path = join(workspace, 'file');
+      const bindings = new Bindings(workspace);
+      const controller = new AbortController();
+      const keys: string[] = [];
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true, signal: controller.signal,
+        bindStep: (step) => ({ ...bindings.bind(step), reconcile: async (_prompt, _signal, key) => {
+          assert.ok(key);
+          keys.push(key);
+          controller.abort();
+          return 'retry';
+        } }) });
+      assert.equal((await runner.resume(runId)).ok, false);
+      assert.deepEqual(bindings.executed, []);
+      bindings.behavior = async () => { await writeFile(path, 'partial'); throw new Error('write failed'); };
+      const retry = new WorkflowRunner(portsOf(workspace), { persist: true,
+        bindStep: (step) => ({ ...bindings.bind(step), reconcile: async (_prompt, _signal, key) => {
+          assert.equal(key, keys[0]);
+          await writeFile(path, 'confirmed');
+          return 'retry';
+        } }) });
+      assert.equal((await retry.resume(runId)).ok, false);
+      assert.deepEqual(bindings.executed, ['w']);
+      assert.equal(await readFile(path, 'utf8'), 'confirmed');
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
+  test('已启动写入的输入摘要变化时不消费旧回执', async () => {
+    const workspace = await workspaceOf('wf-changed-input-');
+    try {
+      const log = new WorkflowRunLog(workspace);
+      const runId = WorkflowRunLog.newRunId();
+      log.create({ name: 'changed', steps: [{ id: 'w', prompt: 'write', writes: ['file'] }] }, runId, 1);
+      log.appendStepStart(runId, 'w', 1, '0'.repeat(64));
+      const bindings = new Bindings(workspace);
+      const runner = new WorkflowRunner(portsOf(workspace), { persist: true,
+        bindStep: (step) => ({ ...bindings.bind(step), reconcile: async () => 'retry' as const }) });
+      for (let i = 0; i < 2; i++) assert.equal((await runner.resume(runId)).ok, false);
+      assert.deepEqual(bindings.executed, []);
+    } finally { await rm(workspace, { recursive: true, force: true }); }
+  });
+
   test.each(['truncated', 'aborted', 'crash'])('写入后 %s，未获确认不重做，核实完成后复用', async (mode) => {
     const workspace = await workspaceOf('wf-uncertain-');
     try {

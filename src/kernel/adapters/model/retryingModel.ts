@@ -209,10 +209,10 @@ export class RetryingModel implements ModelPort {
       return new ModelCallError(err.message, {
         ...(err.status === undefined ? {} : { status: err.status }), retryable: false,
         attemptsExhausted: err.attemptsExhausted, attempts: err.attempts,
-        retryAfterMs: err.retryAfterMs, responseBody: err.responseBody, usage: err.usage,
+        retryAfterMs: err.retryAfterMs, responseBody: err.responseBody, usage: err.usage, cause: err.cause,
       });
     }
-    return new ModelCallError(ErrorMessage.of(err), { retryable: false });
+    return new ModelCallError(ErrorMessage.of(err), { retryable: false, cause: err });
   }
 
   /** 本次等待毫秒：优先 Retry-After（独立上界，不被指数退避的 maxDelayMs 截断），否则指数退避 × 抖动。 */

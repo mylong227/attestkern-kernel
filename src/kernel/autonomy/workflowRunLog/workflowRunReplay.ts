@@ -19,6 +19,7 @@ export interface WorkflowRunReplay {
   readonly verification: ReadonlyMap<string, VerificationState>;
   /** 真正启动过的步骤。单纯被阻塞或跳过不算已执行。 */
   readonly started?: ReadonlySet<string>;
+  readonly inputHashes?: ReadonlyMap<string, string>;
   /** 已开始但没有终态，写入效果未知。 */
   readonly interrupted: ReadonlySet<string>;
   /** 各步骤已发生的尝试次数（id → 次数）。 */

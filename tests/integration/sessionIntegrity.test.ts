@@ -3,6 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AttestKernel } from '../../src/index.ts';
+import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
+import type { StoragePort } from '../../src/contracts/ports/memory/storage/storagePort.ts';
 import { EventFactory, PendingRequestFactory } from '../../src/runtimePublic.ts';
 import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
 import { LiveSessionRewindRegistry } from '../../src/kernel/core/liveSessionRewindRegistry.ts';
@@ -95,6 +97,100 @@ it('旧版纯事件索引仍可读取，跨会话替换拒绝回滚', async () =
   await storage.save('checkpoint:id:legacy', [factory.user('other', 'one')]);
   await expect(manager.rollback('id', label)).rejects.toMatchObject({ code: 'STORAGE_CORRUPT' });
   expect(await storage.load('id')).toEqual([old]);
+});
+
+it('旧版事件迁移拒绝重复索引、失效租约和错误确认，成功时保留其他标签', async () => {
+  const base = new MemoryStorage();
+  const first = factory.user('id', 'first');
+  const payload = { label: 'old', ts: first.timestamp, eventCount: 1, hasFileSnapshot: false };
+  const row = { id: 'idx', sessionId: 'id', timestamp: payload.ts, type: 'system' as const, payload };
+  const other = { ...row, id: 'other', payload: { ...payload, label: 'other' } };
+  let expire: (() => void) | undefined;
+  let loseOnRead = false;
+  const store: StoragePort = {
+    name: 'leased', save: base.save.bind(base),
+    reserveCreation: async (_id, lost) => { expire = lost; return () => { expire = undefined; }; },
+    load: async (key) => {
+      if (loseOnRead && key === 'checkpoint:id:old') expire?.();
+      return base.load(key);
+    },
+  };
+  const manager = new CheckpointManager(store, { workspaceRoot });
+  await base.save('checkpoint:id:old', [first]);
+  await base.save('checkpoint_index:id', [row, row]);
+  await expect(manager.migrateLegacy('id', 'ROLLBACK-RECOVERY')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  await expect(manager.migrateLegacy('id', 'old')).rejects.toMatchObject({ code: 'STORAGE_CORRUPT' });
+  await base.save('checkpoint_index:id', [row, other]);
+  const reading = manager.migrateLegacy('id', 'old');
+  await expect(new CheckpointManager(store, { workspaceRoot }).migrateLegacy('id', 'old')).rejects.toMatchObject({ code: 'SESSION_BUSY' });
+  const preview = await reading;
+  expect(preview.fileDigest).toBeUndefined();
+  await expect(manager.migrateLegacy('id', 'old', { ...preview, eventDigest: 'invalid' })).rejects.toMatchObject({ code: 'CONFLICT' });
+  loseOnRead = true;
+  await expect(manager.migrateLegacy('id', 'old', preview)).rejects.toMatchObject({ code: 'CONFLICT' });
+  expect(expire).toBeUndefined();
+  expect(await base.load('checkpoint_index:id')).toEqual([row, other]);
+  loseOnRead = false;
+  await manager.migrateLegacy('id', 'old', preview);
+  expect((await base.load('checkpoint_index:id')).map((item) => item.payload)).toEqual([preview, other.payload]);
+});
+
+it.each(['jsonl', 'sqlite'])('旧版 %s 检查点先预览，确认前后重验归属与摘要，迁移后可重开', async (kind) => {
+  const store = kind === 'sqlite' ? new SqliteStorage(join(workspaceRoot, 'legacy.db')) : new JsonlStorage(join(workspaceRoot, 'sessions'));
+  const stateDir = join(workspaceRoot, '.attestkern-checkpoints');
+  const path = join(stateDir, 'id', 'old.files.json');
+  const snapshotter = { name: 'legacy', capture: async (root: string) => ({ root, entries: [] }), restore: vi.fn(async () => {}) };
+  const create = () => new CheckpointManager(store, { workspaceRoot, snapshotter });
+  try {
+    const first = factory.user('id', 'original');
+    const current = [first, factory.user('id', 'latest')];
+    await store.save('id', [first]);
+    const legacy = new CheckpointManager(store, { stateDir, workspaceRoot, snapshotter });
+    const { label, ts, eventCount, hasFileSnapshot } = await legacy.snapshot('id', 'old');
+    const index = (await store.load('checkpoint_index:id')).map((item) => ({ ...item, payload: { label, ts, eventCount, hasFileSnapshot } }));
+    await store.save('checkpoint_index:id', index);
+    await store.save('id', current);
+    const manager = create();
+    const bytes = readFileSync(path);
+    const preview = await manager.migrateLegacy('id', label);
+    expect(preview.fileDigest).toMatch(/^v1:/u);
+    await expect(new CheckpointManager(store, { stateDir }).migrateLegacy('id', label)).rejects.toMatchObject({ code: 'CONFLICT' });
+    const journal = join(stateDir, 'id', 'rollback-recovery.files.json');
+    writeFileSync(journal, bytes);
+    await expect(manager.migrateLegacy('id', label, preview)).rejects.toMatchObject({ code: 'CONFLICT' });
+    rmSync(journal);
+    expect(await store.load('checkpoint_index:id')).toEqual(index);
+    manager.registerLiveEvents('id', () => current);
+    await expect(manager.migrateLegacy('id', label, preview)).rejects.toMatchObject({ code: 'CONFLICT' });
+    manager.unregisterLiveEvents('id');
+    await expect(manager.rollback('id', label)).rejects.toMatchObject({ code: 'CONFLICT' });
+    writeFileSync(path, JSON.stringify({ root: workspaceRoot, entries: [{ relPath: 'a', content: 'changed' }] }));
+    await expect(manager.migrateLegacy('id', label, preview)).rejects.toMatchObject({ code: 'CONFLICT' });
+    writeFileSync(path, JSON.stringify({ root: join(workspaceRoot, 'elsewhere'), entries: [] }));
+    await expect(manager.migrateLegacy('id', label)).rejects.toMatchObject({ code: 'CONFLICT' });
+    writeFileSync(path, bytes);
+    await store.save('checkpoint:id:old', [factory.user('id', 'different')]);
+    await expect(manager.migrateLegacy('id', label, preview)).rejects.toMatchObject({ code: 'CONFLICT' });
+    await store.save('checkpoint:id:old', [first]);
+    expect(await manager.migrateLegacy('id', label, preview)).toEqual(preview);
+    await expect(manager.migrateLegacy('id', label, preview)).rejects.toMatchObject({ code: 'CONFLICT' });
+    // 模拟已复制文件但索引提交中断，仅当目标与预览一致时才能继续。
+    await store.save('checkpoint_index:id', index);
+    const [scope] = readdirSync(stateDir).filter((name) => name !== 'id');
+    const copied = join(stateDir, scope!, 'id', 'old.files.json');
+    const conflict = JSON.stringify({ root: workspaceRoot, entries: [{ relPath: 'a', content: 'another' }] });
+    writeFileSync(copied, conflict);
+    await expect(create().migrateLegacy('id', label, preview)).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(readFileSync(copied, 'utf8')).toEqual(conflict);
+    writeFileSync(copied, bytes);
+    expect(await create().migrateLegacy('id', label, preview)).toEqual(preview);
+    expect(readFileSync(path)).toEqual(bytes);
+    expect(await store.load('id')).toEqual(current);
+    expect(snapshotter.restore).not.toHaveBeenCalled();
+    await create().rollback('id', label);
+    expect(await store.load('id')).toEqual([first]);
+    expect(snapshotter.restore).toHaveBeenCalledTimes(1);
+  } finally { if (store instanceof SqliteStorage) store.close(); }
 });
 
 it('共享工作区的独立存储按归属恢复文件，重开后仍能定位', async () => {
@@ -229,6 +325,56 @@ it('两个内核同时恢复同一个审批时，仅持有者能消费挂起项'
     expect((await task).persisted).toBe(true);
     await expect(run(right)).rejects.toMatchObject({ code: 'RESUME_INVALID' });
     expect(generate).toHaveBeenCalledTimes(1);
+  } finally {
+    release.resolve();
+    await Promise.allSettled([task]);
+    await Promise.all([left.close(), right.close()]);
+  }
+});
+
+it('自定义存储适配器在读历史之前占用，跨实例竞争、丢失租约和异常均能正确释放', async () => {
+  const base = new MemoryStorage();
+  const leases = new Set<string>();
+  let expire: (() => void) | undefined;
+  const storage = (): StoragePort => ({
+    name: 'shared', save: base.save.bind(base), load: base.load.bind(base),
+    reserveCreation: async (id, lost) => {
+      if (leases.has(id)) throw new AttestError(ErrorCode.SESSION_BUSY, 'busy');
+      leases.add(id);
+      expire = lost;
+      return () => { leases.delete(id); };
+    },
+  });
+  const a = storage();
+  const b = storage();
+  const hit = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const generate = vi.fn(model.generate);
+  const open = (store: StoragePort) => AttestKernel.create({ workspaceRoot, storage: store, workbench: false, model: { ...model, generate } });
+  const left = await open(a);
+  const right = await open(b);
+  const read = vi.spyOn(b, 'load');
+  vi.spyOn(a, 'load').mockImplementationOnce(async (id) => {
+    expect(leases.has(id)).toBe(true);
+    hit.resolve();
+    await release.promise;
+    return base.load(id);
+  });
+  const task = left.runTask('first', undefined, undefined, 'id');
+  try {
+    await Promise.race([hit.promise, task]);
+    await expect(right.resume('id', 'next')).rejects.toMatchObject({ code: 'SESSION_BUSY' });
+    expect(read).not.toHaveBeenCalled();
+    expire?.();
+    release.resolve();
+    await expect(task).rejects.toThrow();
+    expect(generate).not.toHaveBeenCalled();
+    expect(leases.size).toBe(0);
+    read.mockRejectedValueOnce(new Error('read failed'));
+    await expect(right.runTask('fail', undefined, undefined, 'id')).rejects.toThrow('read failed');
+    expect(leases.size).toBe(0);
+    expect((await right.runTask('retry', undefined, undefined, 'id')).persisted).toBe(true);
+    expect(leases.size).toBe(0);
   } finally {
     release.resolve();
     await Promise.allSettled([task]);

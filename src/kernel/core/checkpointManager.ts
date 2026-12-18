@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { rm, stat } from 'node:fs/promises';
 import { Jcs } from '../receipts/jcs.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
@@ -60,15 +61,8 @@ export class CheckpointManager implements CheckpointManagerPort {
   private readonly workspaceRoot?: string | undefined;
   /** 文件与恢复日志共用存档命名空间；无持久位置的存储使用实例身份。 */
   private readonly stateDir: string;
-  /**
-   * **保留 label**：崩溃恢复日志（`<sessionId>/rollback-recovery.files.json`）的固定文件名。
-   *
-   * 2026-12-12 CR R4/p12-2：label 是模型可控参数，而恢复日志与用户检查点共用
-   * `<label>.files.json` 命名空间 ⇒ `checkpoint{label:"rollback-recovery"}` 会**覆盖**
-   * 未完成回滚的影像（beforeFiles/afterFiles + before/afterEvents 全丢），崩溃后
-   * `recover()` 再也拿不到现场。整个命名空间迁移会丢掉既有日志，故选择「保留该名并拒绝」：
-   * 保留 label 是 fail-closed 的显式拒绝，不是静默改名。
-   */
+  private readonly legacyDir: string;
+  /** 恢复日志与检查点共用文件目录，创建和迁移都必须拒绝该名称及其大小写变体。 */
   public static readonly RECOVERY_JOURNAL_LABEL = 'rollback-recovery';
   /** 每会话文件快照保留个数（≥1）。 */
   private readonly maxFileSnapshots: number;
@@ -89,7 +83,8 @@ export class CheckpointManager implements CheckpointManagerPort {
     const location = storage?.location;
     const scope = location && location !== ':memory:'
       ? createHash('sha256').update(resolve(location)).digest('hex') : this.registry.volatileScope;
-    this.stateDir = options.stateDir ?? join(options.workspaceRoot ?? process.cwd(), '.attestkern-checkpoints', scope);
+    this.legacyDir = options.stateDir ?? join(options.workspaceRoot ?? process.cwd(), '.attestkern-checkpoints');
+    this.stateDir = options.stateDir ?? join(this.legacyDir, scope);
     this.maxFileSnapshots = CheckpointManager.positiveOr(
       options.maxFileSnapshots,
       CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOTS,
@@ -108,10 +103,10 @@ export class CheckpointManager implements CheckpointManagerPort {
    * @returns `<stateDir>/<sessionId>/<label>.files.json` 形式的绝对路径。
    * @throws Error 标识非法或结果路径逃出 stateDir 时抛出（fail-closed）
    */
-  private fileSnapshotPath(sessionId: string, label: string): string {
+  private fileSnapshotPath(sessionId: string, label: string, dir = this.stateDir): string {
     CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
     CheckpointManager.assertSafeCheckpointId(label, 'label');
-    const base = resolve(this.stateDir);
+    const base = resolve(dir);
     const target = resolve(join(base, sessionId, `${label}.files.json`));
     // 双保险：即便白名单未来被放宽，也断言最终路径仍在 base 之内（防「词法在内、真实在外」）。
     if (target !== base && !target.startsWith(base + sep)) {
@@ -305,39 +300,23 @@ export class CheckpointManager implements CheckpointManagerPort {
     return [...index].sort(CheckpointManager.compareTimestampAsc);
   }
 
-  /**
-   * 回滚到选中快照：把其 events 覆盖写回主 session storage（"回到该点"）。
-   * 若该检查点含文件快照，则**同时回滚工作区代码**（手术式还原）。
-   * 无快照时抛 `Error('无可用检查点')`（fail-closed，不静默跳过）。
-   * 不传 label 时回滚到最近一次快照；指定 label 不存在亦 fail-closed 抛错。
-   * @param sessionId 要回滚的会话 ID。
-   * @param label 目标检查点标签；缺省回滚到最近一次快照。
-   * @returns 被回滚到的检查点 meta。
-   */
-  public async rollback(sessionId: string, label?: string): Promise<CheckpointMeta> {
-    // 入口即校验（fail-closed）——理由同 `snapshot()`：非法标识既会拼进 storage 合成 key，
-    // 也会拼进文件快照路径（label 是模型可控参数）。
+  /** 迁移和回滚共用同一份会话、标签、数量及内容校验。 */
+  private async readCheckpoint(sessionId: string, label?: string, strict = false): Promise<{
+    index: CheckpointMeta[]; target: CheckpointMeta; key: string; events: readonly SessionEvent[];
+  }> {
     CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
-    if (label !== undefined) {
-      CheckpointManager.assertSafeCheckpointId(label, 'label');
-    }
-    const index = await this.loadIndex(sessionId);
-    if (index.length === 0) {
-      throw new AttestError(ErrorCode.NOT_FOUND, `无可用检查点`);
-    }
+    if (label !== undefined) CheckpointManager.assertSafeCheckpointId(label, 'label');
+    const index = await this.loadIndex(sessionId, strict);
+    if (!index.length) throw new AttestError(ErrorCode.NOT_FOUND, '无可用检查点');
     const target = label === undefined
       ? index.reduce((latest, item) => item.ts > latest.ts ? item : latest)
       : index.find((m) => m.label === label);
     if (!target) throw new AttestError(ErrorCode.NOT_FOUND, `无可用检查点: ${String(label)}`);
     const key = CheckpointManager.checkpointKey(sessionId, target.label);
     const events = await this.storage.load(key);
-    // fail-closed（2026-10-03 修）：索引里有该检查点、但载荷丢失/损坏时，绝不能用残缺快照
-    // 覆盖主会话日志——三个存储后端对缺失 key 都返回 []，jsonl 对坏行跳过并告警，历史上这条
-    // 路径会把全部会话历史无声清空（类文档宣称 fail-closed，实际只挡了「索引里没有」）。
-    // 判据按 meta.eventCount 分档：eventCount>0 而载得 0 条 = 载荷丢失；条数不一致 = 半截载荷。
-    // eventCount===0 的纯文件快照（文件回滚用途，事件为空是合法形态）不受影响。
+    // 后端缺键可返回空数组，只有索引也声明零事件才是合法的纯文件检查点。
     if (events.length !== target.eventCount) {
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT,
         `检查点载荷缺失或损坏: ${String(target.label)}（索引记录 ${String(target.eventCount)} 条事件，` +
           `实际载得 ${String(events.length)} 条，拒绝用残缺快照覆盖主会话）`,
       );
@@ -346,6 +325,51 @@ export class CheckpointManager implements CheckpointManagerPort {
         (target.eventDigest !== undefined && target.eventDigest !== CheckpointManager.digest(key, events))) {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点事件与会话或标签不匹配');
     }
+    return { index, target, key, events };
+  }
+
+  /** 省略 approved 只预览。宿主独立确认旧档归属后传回预览，迁移不覆盖主历史或删除原文件。 */
+  public async migrateLegacy(sessionId: string, label: string, approved?: CheckpointMeta): Promise<CheckpointMeta> {
+    const path = this.fileSnapshotPath(sessionId, label);
+    if (label.toLowerCase() === CheckpointManager.RECOVERY_JOURNAL_LABEL) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, '恢复日志不能作为检查点迁移');
+    }
+    return this.registry.exclusive(this.storage, sessionId, async (guard) => {
+      const migrate = async (): Promise<CheckpointMeta> => {
+        const { index, target, key, events } = await this.readCheckpoint(sessionId, label, true);
+        const pending = [this.legacyDir, this.stateDir].some((dir) =>
+          existsSync(this.fileSnapshotPath(sessionId, CheckpointManager.RECOVERY_JOURNAL_LABEL, dir)));
+        if (target.eventDigest || pending || this.registry.sourceOf(sessionId)) {
+          throw new AttestError(ErrorCode.CONFLICT, '仅允许迁移没有待恢复日志的旧检查点');
+        }
+        const files = target.hasFileSnapshot
+          ? await SnapshotFileIo.readSnapshotFile(this.fileSnapshotPath(sessionId, label, this.legacyDir)) : undefined;
+        if (files && (!this.workspaceRoot || resolve(files.root) !== resolve(this.workspaceRoot))) {
+          throw new AttestError(ErrorCode.CONFLICT, '旧快照所属工作区不匹配');
+        }
+        const preview = { ...target, eventDigest: CheckpointManager.digest(key, events),
+          ...(files ? { fileDigest: CheckpointManager.digest(key, files) } : {}) };
+        if (approved === undefined) return preview;
+        if (!CheckpointManager.META(approved) || Jcs.serialize(approved) !== Jcs.serialize(preview)) {
+          throw new AttestError(ErrorCode.CONFLICT, '旧检查点与已核对的摘要不符');
+        }
+        guard();
+        if (files && existsSync(path)) {
+          if (CheckpointManager.digest(key, await SnapshotFileIo.readSnapshotFile(path)) !== preview.fileDigest) {
+            throw new AttestError(ErrorCode.CONFLICT, '目标目录已有其他快照');
+          }
+        } else if (files) await SnapshotFileIo.writeSnapshotFile(path, files);
+        guard();
+        await this.saveIndex(sessionId, index.map((m) => m === target ? preview : m));
+        return preview;
+      };
+      return this.storage.withSessionLock ? this.storage.withSessionLock(CheckpointManager.indexKey(sessionId), migrate) : migrate();
+    });
+  }
+
+  /** 回滚指定或最近的检查点。事件和文件核对无误后再更新主会话。 */
+  public async rollback(sessionId: string, label?: string): Promise<CheckpointMeta> {
+    const { target, key, events } = await this.readCheckpoint(sessionId, label);
     if (target.hasFileSnapshot && this.snapshotter && !target.fileDigest) {
       throw new AttestError(ErrorCode.CONFLICT, '旧文件快照归属未确认，请核对后重新打点');
     }
@@ -401,23 +425,20 @@ export class CheckpointManager implements CheckpointManagerPort {
    * @param sessionId 目标会话 ID。
    * @returns 该会话全部检查点 meta（StoragePort 无 list，故以索引数组自管）。
    */
-  private async loadIndex(sessionId: string): Promise<CheckpointMeta[]> {
+  private async loadIndex(sessionId: string, strict = false): Promise<CheckpointMeta[]> {
     const raw = await this.storage.load(CheckpointManager.indexKey(sessionId));
-    return raw.filter((e) => e.sessionId === sessionId && e.type === 'system')
+    const index = raw.filter((e) => e.sessionId === sessionId && e.type === 'system')
       .map((e) => e.payload)
       .filter((p): p is CheckpointMeta => CheckpointManager.META(p) &&
         (p.fileDigest === undefined || (p.hasFileSnapshot && p.eventDigest !== undefined)));
+    if (strict && new Set(index.map((m) => m.label)).size !== raw.length) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点索引损坏或标签重复');
+    }
+    return index;
   }
 
-  /**
-   * 写入索引（meta 数组借 StoragePort 的 events 通道落盘）。
-   * @param sessionId 目标会话 ID。
-   * @param meta 要写入的全部检查点 meta（全量覆盖）。
-   
-   * @returns 无返回值。
-   */
+  /** 用系统事件全量保存索引，业务会话与检查点各自独立寻址。 */
   private async saveIndex(sessionId: string, meta: readonly CheckpointMeta[]): Promise<void> {
-    // 写入真实 SessionEvent 包装（payload 携带 meta），读取端按 payload 结构校验还原。
     const events: readonly SessionEvent[] = meta.map((m, i) => ({
       id: `ckpt-index-${i}`,
       type: 'system',
@@ -439,20 +460,11 @@ export class CheckpointManager implements CheckpointManagerPort {
     return 0;
   }
 
-  /**
-   * indexKey (internal helper hoisted into CheckpointManager).
-   * @param {string} sessionId
-   * @returns {string}
-   */
+  /** 同一会话的所有标签共用索引键和迁移锁。 */
   private static indexKey(sessionId: string): string {
     return `${INDEX_PREFIX}${sessionId}`;
   }
-  /**
-   * checkpointKey (internal helper hoisted into CheckpointManager).
-   * @param {string} sessionId
-   * @param {string} label
-   * @returns {string}
-   */
+  /** 存档和内容摘要共用完整的会话、标签键。 */
   private static checkpointKey(sessionId: string, label: string): string {
     return `${CK_PREFIX}${sessionId}:${label}`;
   }

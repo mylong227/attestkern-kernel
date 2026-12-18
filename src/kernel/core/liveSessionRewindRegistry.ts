@@ -1,4 +1,5 @@
 import type { LiveEventSourceEntry } from './checkpointManager/liveEventSourceEntry.ts';
+import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { randomUUID } from 'node:crypto';
 import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSessionRewindPort.ts';
@@ -25,11 +26,21 @@ export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
   public readonly volatileScope = randomUUID();
   private readonly executing = new Set<string>();
 
-  public async exclusive<T>(sessionId: string, run: () => Promise<T>): Promise<T> {
+  /** 会话执行与离线迁移共用存储租约，持久化前可再次确认归属。 */
+  public async exclusive<T>(storage: StoragePort, sessionId: string, run: (guard: () => void) => Promise<T>, onLost?: () => void): Promise<T> {
     if (this.executing.has(sessionId)) throw new AttestError(ErrorCode.SESSION_BUSY, '同名会话正在执行');
     this.executing.add(sessionId);
-    try { return await run(); }
-    finally { this.executing.delete(sessionId); }
+    let lost = false;
+    const guard = (): void => {
+      if (lost) throw new AttestError(ErrorCode.CONFLICT, '会话租约失效');
+    };
+    try {
+      const unlock = storage.reserveCreation ? await storage.reserveCreation(sessionId, () => { lost = true; onLost?.(); }) : undefined;
+      try {
+        guard();
+        return await run(guard);
+      } finally { unlock?.(); }
+    } finally { this.executing.delete(sessionId); }
   }
 
   public sourceOf(id: string): LiveEventSourceEntry['source'] | undefined {
