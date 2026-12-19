@@ -1,5 +1,7 @@
 import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS } from "../configFieldSpecs.ts";
 import { ENV } from "../kernelEnv.ts";
+import { costBudgetSlice } from "../slices/costBudgetSlice.ts";
+import { modelAccessSlice } from "../slices/modelAccessSlice.ts";
 
 export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -8,6 +10,11 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   ...STRING_FIELDS,
   ...NUMBER_FIELDS,
   ...BOOLEAN_FIELDS,
+  // 阶段 1（步骤 6）：已迁切片声明的 fileKeys 自动进入文件面白名单——此前
+  // `modelRetryMaxAttempts` 等被 slice 声明为可配，文件层却按未知键拒绝（声明-校验不一致）。
+  // 值仍由所属 slice 唯一校验（`ConfigSliceFieldGuard` 在 validateConfig 中委托），此处只管键。
+  ...modelAccessSlice.fileKeys,
+  ...costBudgetSlice.fileKeys,
   'mcpServers',
   'elevatedSandbox',
   'longTermMemoryKeyFile',

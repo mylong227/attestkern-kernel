@@ -147,6 +147,15 @@ export interface FileConfig {
    */
   readonly chatMode?: 'queue' | 'steer';
   /**
+   * 模型调用重试（阶段 1 配置单源）：缺省开启；`false` 为显式关闭。
+   * 与 `AttestConfig` 同形，文件面由 modelAccessSlice 校验（默认值/范围只在 schema）。
+   */
+  readonly modelRetry?: boolean;
+  /** 重试最大次数（正整数，默认 3）。规则归 modelAccessSlice。 */
+  readonly modelRetryMaxAttempts?: number;
+  /** 重试基础退避毫秒（非负整数，默认 500）。规则归 modelAccessSlice。 */
+  readonly modelRetryBaseDelayMs?: number;
+  /**
    * 模型调用熔断（F3）：下游连续失败达阈值即开路，冷却期内快速失败、冷却后半开探测。
    * 缺省开启（与 `modelRetry` 默认开同口径）；`--no-model-circuit-breaker` 可关闭。
    */

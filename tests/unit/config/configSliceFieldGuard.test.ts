@@ -77,3 +77,28 @@ test('未迁字段仍由旧清单判定，规则未被委托路径取代', () =>
     (error: unknown) => error instanceof ConfigError && error.message.includes('maxSteps'),
   );
 });
+
+test('切片声明的 fileKeys 进入文件面白名单，声明与校验不再分叉', () => {
+  const normalized = ConfigValidation.normalizeConfig({
+    modelRetryMaxAttempts: 4,
+    modelRetryBaseDelayMs: 250,
+    costBudgetOnExceed: 'warn',
+  });
+  assert.equal(normalized.modelRetryMaxAttempts, 4);
+  assert.equal(normalized.modelRetryBaseDelayMs, 250);
+  assert.equal(normalized.costBudgetOnExceed, 'warn');
+  for (const key of modelAccessSlice.fileKeys) {
+    assert.ok(ConfigValidation.knownConfigKeys().includes(key), `白名单应含 ${key}`);
+  }
+});
+
+test('文件面放行切片键后，非法值仍由切片 schema fail-closed', () => {
+  assert.throws(
+    () => ConfigValidation.normalizeConfig({ modelRetryMaxAttempts: 0 }),
+    (error: unknown) => error instanceof ConfigError && error.message.includes('maxAttempts'),
+  );
+  assert.throws(
+    () => ConfigValidation.normalizeConfig({ costBudgetOnExceed: 'ignore' }),
+    (error: unknown) => error instanceof ConfigError && error.message.includes('costBudgetOnExceed'),
+  );
+});
