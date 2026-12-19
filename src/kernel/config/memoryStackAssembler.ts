@@ -10,7 +10,7 @@ import { AesGcmTextCodec } from '../adapters/memory/aesGcmTextCodec.ts';
 import { FileLongTermMemory } from '../adapters/memory/fileLongTermMemory.ts';
 import { FileScratchpad } from '../adapters/memory/fileScratchpad.ts';
 import { MemoryExtractor } from '../adapters/memory/memoryExtractor.ts';
-import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
+import { sharedRepoMapEnginePool } from '../context/repoMap/repoMapEnginePool.ts';
 import type { MemoryStack } from "./memoryStackAssembler/memoryStack.ts";
 
 /**
@@ -71,7 +71,7 @@ export class MemoryStackAssembler {
     return {
       longTermMemory,
       memoryExtractor,
-      repoMapContext: RepoMapEngineProvider.engine(),
+      repoMapContext: sharedRepoMapEnginePool.engine(),
       scratchpad: new FileScratchpad(() => partial.workspaceRoot ?? process.cwd()),
     };
   }

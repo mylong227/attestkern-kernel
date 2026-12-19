@@ -13,7 +13,7 @@ import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletio
 import { ApprovalSuspendPolicy } from '../core/approvalSuspendPolicy.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
-import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
+import { sharedRepoMapEnginePool } from '../context/repoMap/repoMapEnginePool.ts';
 import { FilesystemInstructionReader } from '../context/projectInstructions/filesystemInstructionReader.ts';
 import {
   ProjectInstructionsLoader,
@@ -108,9 +108,9 @@ export class Runtime {
     }
     const verificationRunner = new ShellTestCommandRunner(config.sandbox, gate);
     // R4/p08-3：repo-map 的释放闭包在装配期取得一次（`retain` 语义 = 引用计数 +1），
-    // dispose 调它把计数归零（`RepoMapEngineProvider` 的 `owned.clear(root)` 才会真正发生）。
-    // 非共享引擎/未配置时 `retain` 返回 no-op，调用成本为零。
-    const releaseRepoMapContext = RepoMapEngineProvider.retain(
+    // dispose 调它把计数归零（`sharedRepoMapEnginePool` 的 `clear(root)` 才会真正发生）。
+    // 非本池引擎/未配置时 `retain` 返回 no-op，调用成本为零。
+    const releaseRepoMapContext = sharedRepoMapEnginePool.retain(
       config.repoMapContext,
       config.workspaceRoot,
     );

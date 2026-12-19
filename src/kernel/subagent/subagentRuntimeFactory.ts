@@ -13,7 +13,7 @@ import { ToolResourceGate } from '../core/toolResourceGate.ts';
 import { ToolDiscovery } from '../search/toolDiscovery.ts';
 import { Bm25MemoryIndex } from '../adapters/retrieval/bm25MemoryIndex.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
-import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
+import { sharedRepoMapEnginePool } from '../context/repoMap/repoMapEnginePool.ts';
 import { FileScratchpad } from '../adapters/memory/fileScratchpad.ts';
 import { MemoryTodo } from '../adapters/todo/memoryTodo.ts';
 import { MemoryPlan } from '../adapters/plan/memoryPlan.ts';
@@ -91,7 +91,7 @@ export class SubagentRuntimeFactory {
       ...(ports.longTermMemoryScope !== undefined
         ? { longTermMemoryScope: ports.longTermMemoryScope }
         : {}),
-      repoMapContext: RepoMapEngineProvider.engine(),
+      repoMapContext: sharedRepoMapEnginePool.engine(),
       scratchpad: new FileScratchpad(() => ports.workspaceRoot),
       memoryExtractor: undefined,
       skillRegistry: new SkillRegistry(),

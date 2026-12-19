@@ -1,12 +1,12 @@
 /**
  * 运行时 dispose 的 repo-map 释放（R4/p08-3）。
  *
- * 缺陷：`dispose` 的「上下文释放」步骤写的是 `RepoMapEngineProvider.retain(...)` 并把返回值当释放
- * 动作调完就丢 —— retain 是**获取**语义：
- *   ① 最后一个用户离开时的 `owned.clear(root)` 永不发生（该根语料缓存永不释放）；
- *   ② users 表随每次 dispose +1（长驻宿主反复 create/close 时无界增长）。
+ * 历史缺陷：`dispose` 的「上下文释放」步骤曾把 `retain(...)` 当释放动作调完就丢——
+ * retain 是**获取**语义：最后一个用户离开时的 `clear(root)` 永不发生，且 users 表随
+ * 每次 dispose +1。判据：dispose 调用装配期取得的那枚释放闭包（引用计数归零 ⇒ 缓存被清），且幂等。
  *
- * 判据：dispose 调用的是**装配期取得的那枚释放闭包**（引用计数归零 ⇒ 缓存被清），且幂等。
+ * 阶段2步骤2：静态 `RepoMapEngineProvider` 已改为 `RepoMapEnginePool` 实例 + 具名共享池。
+ * 本文件不再写静态字段、不调用 reset：引用计数用独立池验证，装配链用实例方法 spy 观察。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -21,8 +21,7 @@ import { ENV, KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
 import { EgressProxyLauncher } from '../../src/kernel/adapters/sandbox/egressProxyLauncher.ts';
 import { NativeBackend } from '../../src/kernel/native/nativeBackend.ts';
 import type { RbacPolicy } from '../../src/kernel/security/rbacPolicy.ts';
-import { RepoMapEngineProvider } from '../../src/kernel/context/repoMap/repoMapEngineProvider.ts';
-import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
+import { RepoMapEnginePool, sharedRepoMapEnginePool } from '../../src/kernel/context/repoMap/repoMapEnginePool.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 
 const buildConfig = (workspaceRoot: string): ReturnType<typeof ConfigFactory.build> =>
@@ -136,47 +135,59 @@ test('守卫释放时保留宿主后来设置的 fetch', async () => {
   }
 });
 
-test('共享工作区在最后一个使用者释放时才清理，重复释放不影响引用数', () => {
-  const engine = RepoMapEngineProvider.engine();
+test('共享池按 root 引用计数，最后一个使用者释放才清理；独立池引擎互相隔离', () => {
+  const pool = new RepoMapEnginePool();
+  const engine = pool.engine();
   const cleared: string[] = [];
   const original = engine.clear;
   const root = 'shared-repo';
+  const other = new RepoMapEnginePool();
+  const otherEngine = other.engine();
+  const otherOriginal = otherEngine.clear;
   try {
     engine.clear = (key) => { assert.ok(key); cleared.push(key); };
-    const first = RepoMapEngineProvider.retain(engine, root);
-    const second = RepoMapEngineProvider.retain(engine, root);
+    const first = pool.retain(engine, root);
+    const second = pool.retain(engine, root);
     first();
     first();
     assert.deepEqual(cleared, []);
     second();
     assert.deepEqual(cleared, [root]);
-    RepoMapEngineProvider.reset();
-    assert.notEqual(RepoMapEngineProvider.engine(), engine);
+
+    // 隔离：另一池持有不同引擎，且本池对「非本池引擎」的 retain 是 no-op。
+    assert.notEqual(otherEngine, engine);
+    let foreignCleared = false;
+    otherEngine.clear = () => { foreignCleared = true; };
+    const foreignRelease = pool.retain(otherEngine, root);
+    foreignRelease();
+    assert.equal(foreignCleared, false);
   } finally {
     engine.clear = original;
+    otherEngine.clear = otherOriginal;
   }
 });
 
 test('R4/p08-3：dispose 释放 repo-map 引用（缓存真正 clear，且幂等）', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-dispose-'));
-  const retained: { engine: unknown; root: string; released: number }[] = [];
-  const originalRetain = RepoMapEngineProvider.retain;
-  const engine = RepoMapEngineProvider.engine() as RepoMapContextEngine;
+  const pool = sharedRepoMapEnginePool;
+  const engine = pool.engine();
   const originalClear = engine.clear.bind(engine);
   const cleared: string[] = [];
   engine.clear = (root: string): void => {
     cleared.push(root);
     originalClear(root);
   };
-  RepoMapEngineProvider.retain = (candidate: unknown, root: string): (() => void) => {
+  const retained: { released: number }[] = [];
+  const originalRetain = pool.retain.bind(pool);
+  const retainSpy = vi.spyOn(pool, 'retain').mockImplementation((candidate, root) => {
     const release = originalRetain(candidate, root);
-    const entry = { engine: candidate, root, released: 0 };
+    const entry = { released: 0 };
     retained.push(entry);
     return (): void => {
       entry.released += 1;
       release();
     };
-  };
+  });
   try {
     const runtime = await Runtime.createRuntime(buildConfig(workspaceRoot));
     assert.equal(retained.length, 1, '装配期必须取得一次引用（retain 只在此处出现）');
@@ -185,14 +196,14 @@ test('R4/p08-3：dispose 释放 repo-map 引用（缓存真正 clear，且幂等
     assert.equal(retained[0]?.released, 1, 'dispose 必须调用释放闭包（旧实现丢弃返回值）');
     assert.ok(
       cleared.includes(workspaceRoot),
-      '引用计数归零 ⇒ 该根语料缓存必须被清（owned.clear(root)）',
+      '引用计数归零 ⇒ 该根语料缓存必须被清（pool.clear(root)）',
     );
     // 幂等：重复 dispose 不得再释放（onceDisposer）。
     await runtime.dispose();
     assert.equal(retained[0]?.released, 1);
   } finally {
     engine.clear = originalClear;
-    RepoMapEngineProvider.retain = originalRetain;
+    retainSpy.mockRestore();
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
 });

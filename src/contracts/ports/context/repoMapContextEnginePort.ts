@@ -8,7 +8,7 @@ import type { RepoMapContextOptions } from './repoMapContextOptions.ts';
  * `RepoMapContextEngine` 上——端口契约被绑死在具体类型，构成 ports→context 的隐性实现依赖
  * （门禁 [3.5] 当时只覆盖 core/adapters/config/composition，`context/`/`search/` 是漏网层）。
  * 抽到端口后，`ports/config/**` 与 `core/stepTypes` 仅依赖本接口；实现类
- * `RepoMapContextEngine` `implements` 本接口，实例仍由组合根（`repoMapEngineProvider`）装配。
+ * `RepoMapContextEngine` `implements` 本接口，实例仍由组合根（`repoMapEnginePool` 具名共享池）装配。
  *
  * 端口面 = 生产消费方的**全部**外部调用：两路上下文获取（纯 BM25 / 混合）+ 写类工具成功后的
  * 缓存失效（`stepToolExecutor` 的 U4 接线）。实现类上更宽的公共面（cacheStats / clear /
