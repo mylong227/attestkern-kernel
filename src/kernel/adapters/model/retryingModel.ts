@@ -16,6 +16,14 @@ export type { DelayFn } from "./retryingModel/delayFn.ts";
 export type { RetryPolicy } from "./retryingModel/retryPolicy.ts";
 
 /**
+ * 生产默认等待实现：真实 setTimeout。
+ *
+ * 模块级纯箭头（无状态、不可写），测试经构造参数注入自己的 DelayFn，
+ * 不通过改静态字段取得确定性——重试/退避/jitter 算法不受影响。
+ */
+const realDelay: DelayFn = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
  * @beta
  * 默认重试策略。
  */
@@ -47,7 +55,7 @@ export class RetryingModel implements ModelPort {
     /** 重试策略（尝试次数、退避与抖动参数）。 */
     private readonly policy: RetryPolicy = DEFAULT_RETRY_POLICY,
     /** 等待函数（生产为真实 setTimeout，测试可注入 no-op）。 */
-    private readonly delay: DelayFn = RetryingModel.realDelay,
+    private readonly delay: DelayFn = realDelay,
   ) {
     this.name = inner.name;
     if (inner.stream !== undefined) {
@@ -225,11 +233,6 @@ export class RetryingModel implements ModelPort {
     const jitter = 1 + (Math.random() * 2 - 1) * this.policy.jitter;
     return Math.min(this.policy.maxDelayMs, Math.round(exp * jitter));
   }
-  /**
-   * realDelay — module-level helper moved into RetryingModel.
-   */
-  private static realDelay: DelayFn = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
   /**
    * @beta
    * 错误可重试性判定（#M6）：ModelCallError.retryable > 显式标记 > HTTP 状态码 > 网络码/消息。

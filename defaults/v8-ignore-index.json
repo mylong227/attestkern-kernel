@@ -435,10 +435,10 @@
   },
   {
     "file": "src/kernel/adapters/model/retryingModel.ts",
-    "line": 152,
+    "line": 160,
     "directive": "/* v8 ignore next 4 */",
     "category": "port-injection",
-    "evidence": "src/src/kernel/adapters/model/retryingModel.ts:152 → tests/**/retryingModel*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/adapters/model/retryingModel.ts:160 → tests/**/retryingModel*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/adapters/model/sseFrames.ts",
