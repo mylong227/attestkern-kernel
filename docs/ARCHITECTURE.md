@@ -166,8 +166,8 @@ R1–R5 的执行路径与边界：
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 16 | 1,055 | 0 | 348 |
-| contracts | 777 | 16,429 | 68 | 0 |
-| kernel | 1967 | 170,989 | 2410 | 352 |
+| contracts | 778 | 16,449 | 68 | 0 |
+| kernel | 1968 | 171,172 | 2412 | 353 |
 | protocols | 221 | 14,480 | 131 | 76 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -178,7 +178,7 @@ R1–R5 的执行路径与边界：
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/attestError.ts` | 209 |
+| `src/contracts/errors/attestError.ts` | 210 |
 | `src/kernel/util/errorMessage.ts` | 139 |
 | `src/kernel/util/logger.ts` | 136 |
 | `src/contracts/ports/tool/toolNames.ts` | 89 |
