@@ -1,11 +1,6 @@
 import { MODEL_ADAPTER_IDS } from '../../../contracts/ports/model/modelAdapterId/modelAdapterIds.ts';
-import type { ModelAdapterId } from '../../../contracts/ports/model/modelAdapterId/modelAdapterId.ts';
-import { AnthropicModel } from './anthropicModel.ts';
-import { GeminiModel } from './geminiModel.ts';
-import { LlamaCppModel } from './llamaCppModel.ts';
-import { MockModel } from './mockModel.ts';
-import { OpenAiCompatibleModel } from './openAiCompatibleModel.ts';
-import { ResponsesModel } from './responsesModel.ts';
+import { MODEL_ACCESS_ADAPTERS } from './modelAccessContribution.ts';
+export { MOCK_ADAPTER_ID } from './modelAccessContribution.ts';
 export type { ModelAdapterConfig } from "./modelAdapterRegistry/modelAdapterConfig.ts";
 export type { ModelAdapterSpec } from "./modelAdapterRegistry/modelAdapterSpec.ts";
 
@@ -76,72 +71,16 @@ export class ModelAdapterRegistry {
 }
 
 /**
- * 演示模型适配器标识：既不连端点也不需要凭据，是「未指定适配器」与「未知适配器」的**唯一兜底**。
- * 单独成常量，便于调用点表达「回落 mock」而不必再写一个字面量。
- */
-export const MOCK_ADAPTER_ID: ModelAdapterId = 'mock';
-
-/**
- * 表体：适配器标识 → 规格（不含 `id`，由清单注入）。
- *
- * 用 `Record<ModelAdapterId, …>` 表达 ⇒ 与 `ports/model/modelAdapterId.ts` 的清单**编译期锁死**：
- * 清单加了名字却漏加一行、或表里写了清单外的名字，都直接编译报错（不需要运行时校验）。
- */
-const ADAPTER_SPECS: Readonly<Record<ModelAdapterId, Omit<ModelAdapterSpec, 'id'>>> = {
-  // mock 无 defaultsId：它不连任何端点，构造也不需要配置。
-  [MOCK_ADAPTER_ID]: { create: () => new MockModel() },
-  openai: {
-    defaultsId: 'openai',
-    create: (config) =>
-      new OpenAiCompatibleModel({
-        baseUrl: config.baseUrl,
-        apiKey: config.apiKey ?? '',
-        model: config.model,
-      }),
-  },
-  anthropic: {
-    defaultsId: 'anthropic',
-    create: (config) =>
-      new AnthropicModel({
-        baseUrl: config.baseUrl,
-        apiKey: config.apiKey ?? '',
-        model: config.model,
-      }),
-  },
-  responses: {
-    defaultsId: 'responses',
-    create: (config) =>
-      new ResponsesModel({
-        baseUrl: config.baseUrl,
-        apiKey: config.apiKey ?? '',
-        model: config.model,
-      }),
-  },
-  llamacpp: {
-    defaultsId: 'llamacpp',
-    create: (config) =>
-      new LlamaCppModel({
-        baseUrl: config.baseUrl,
-        model: config.model,
-        apiKey: config.apiKey,
-      }),
-  },
-  gemini: {
-    defaultsId: 'gemini',
-    create: (config) =>
-      new GeminiModel({
-        baseUrl: config.baseUrl,
-        apiKey: config.apiKey ?? '',
-        model: config.model,
-      }),
-  },
-};
-
-/**
- * 建一张默认注册表（阶段3步骤3.3-a）：表体由 `MODEL_ADAPTER_IDS`（唯一名字来源）逐项注入 `id`。
+ * 建一张注册表（阶段3步骤3.3-b）：默认表体来自 `model-access` 模块的贡献清单，
+ * `extra` 用于扩展演练/测试 codec（一行注册，不改 core / ConfigFactory 默认表）。
  *
  * 顺序即清单顺序（`--help` 与枚举提示的展示顺序）。不再导出全局共享实例——
- * 组合根/装配点显式创建并注入；每次调用返回独立表，测试可加测试用 codec 而不污染全局。
+ * 组合根/装配点显式创建并注入；每次调用返回独立表。
  */
-export const createModelAdapterRegistry = (): ModelAdapterRegistry =>
-  new ModelAdapterRegistry(MODEL_ADAPTER_IDS.map((id) => ({ id, ...ADAPTER_SPECS[id] })));
+export const createModelAdapterRegistry = (
+  extra: readonly ModelAdapterSpec[] = [],
+): ModelAdapterRegistry =>
+  new ModelAdapterRegistry([
+    ...MODEL_ADAPTER_IDS.map((id) => ({ id, ...MODEL_ACCESS_ADAPTERS[id] })),
+    ...extra,
+  ]);

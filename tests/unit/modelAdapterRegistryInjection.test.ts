@@ -1,18 +1,23 @@
 /**
- * 阶段3步骤3.3-a：模型适配器注册表去全局默认实例。
+ * 阶段3步骤3.3-a/b：模型适配器注册表去全局默认实例 + 扩展演练。
  *
- * 判据：工厂每次返回独立表；ConfigBuilder 构造注入的表可承载测试用 codec，
- * 新增 provider 不需要改 core / ConfigFactory 的默认表。
+ * 判据：工厂每次返回独立表；扩展演练只需在 model-access 贡献清单上追加一行注册，
+ * 不改 core / ConfigFactory / ConfigBuilder 默认表；重复 id fail-closed。
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ModelPort } from '../../src/contracts/ports/model/model.ts';
-import {
-  createModelAdapterRegistry,
-  ModelAdapterRegistry,
-} from '../../src/kernel/adapters/model/modelAdapterRegistry.ts';
+import { createModelAdapterRegistry } from '../../src/kernel/adapters/model/modelAdapterRegistry.ts';
 import { ConfigBuilder } from '../../src/kernel/config/configBuilder.ts';
+
+const probeOf = (received: { model: string }): ModelPort => ({
+  name: 'probe-test-model',
+  generate: async () => {
+    received.model = 'called';
+    return { text: 'ok' };
+  },
+});
 
 test('工厂每次返回独立注册表，表体内容一致但无共享可变实例', () => {
   const first = createModelAdapterRegistry();
@@ -21,26 +26,30 @@ test('工厂每次返回独立注册表，表体内容一致但无共享可变�
   assert.deepEqual(first.ids(), second.ids());
 });
 
-test('ConfigBuilder 使用注入的注册表：测试用 codec 走 buildRouterAdapter 无需改 core', () => {
-  let receivedModel = '';
-  const probe: ModelPort = {
-    name: 'probe-test-model',
-    generate: async () => ({ text: 'ok' }),
-  };
-  const registry = new ModelAdapterRegistry([
+test('扩展演练：追加一行测试 codec 即可路由，默认表与 core 零改动', () => {
+  const received = { model: '' };
+  const registry = createModelAdapterRegistry([
     {
       id: 'probe-test',
       create: (config) => {
-        receivedModel = config.model;
-        return probe;
+        received.model = config.model;
+        return probeOf(received);
       },
     },
   ]);
-  const builder = new ConfigBuilder(registry);
-  const model = builder.buildRouterAdapter(
+  assert.ok(registry.ids().includes('probe-test'));
+  assert.equal(createModelAdapterRegistry().ids().includes('probe-test'), false, '默认表不被扩展污染');
+
+  const model = new ConfigBuilder(registry).buildRouterAdapter(
     { model: 'probe-model', adapter: 'probe-test' } as never,
   );
   assert.equal(model.name, 'probe-test-model');
-  assert.equal(receivedModel, 'probe-model');
-  assert.deepEqual(registry.ids(), ['probe-test'], '注入表不被默认表污染');
+  assert.equal(received.model, 'probe-model');
+});
+
+test('扩展注册重复 id ⇒ fail-closed（不让后写静默覆盖先写）', () => {
+  assert.throws(
+    () => createModelAdapterRegistry([{ id: 'mock', create: () => probeOf({ model: '' }) }]),
+    /重复 id/u,
+  );
 });
