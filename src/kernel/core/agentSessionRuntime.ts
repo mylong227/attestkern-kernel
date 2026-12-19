@@ -6,7 +6,8 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import type { AgentSessionOpen } from "./agentSessionRuntime/agentSessionOpen.ts";
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
-import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
+import { LiveSessionRewindRegistryFactory, sharedRewindRegistryFactory } from './liveSessionRewindRegistryFactory.ts';
+import type { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
 import { EventPersister } from './loop/eventPersister.ts';
 import type { Session } from './session/session.ts';
@@ -55,7 +56,14 @@ export class AgentSessionRuntime {
     private readonly storage: StoragePort,
     private readonly events: EventPort,
     private readonly checkpoints: CheckpointManagerPort,
+    /** 回卷登记表工厂（构造注入；缺省用进程级共享实例，与既有装配兼容）。 */
+    private readonly rewindFactory: LiveSessionRewindRegistryFactory = sharedRewindRegistryFactory,
   ) {}
+
+  /** 本运行时按存储取用的回卷登记表（同一 storage 恒得同一实例）。 */
+  private get rewindRegistry(): LiveSessionRewindRegistry {
+    return this.rewindFactory.forScope(this.storage);
+  }
 
   /**
    * 取消在跑会话。
@@ -139,7 +147,7 @@ export class AgentSessionRuntime {
   public async withExecution<T>(id: string, run: () => Promise<T>): Promise<T> {
     const release = this.reserve(id);
     try {
-      return await LiveSessionRewindRegistry.sharedRegistry(this.storage).exclusive(this.storage, id, () => {
+      return await this.rewindRegistry.exclusive(this.storage, id, () => {
         this.checkReservation(id);
         return run();
       }, () => this.cancel({ custom: '会话租约失效' }, id));
@@ -221,7 +229,7 @@ export class AgentSessionRuntime {
       };
     } catch (error) {
       if (rewinder !== undefined) {
-        LiveSessionRewindRegistry.sharedRegistry(this.storage).unregister(sessionId, rewinder);
+        this.rewindRegistry.unregister(sessionId, rewinder);
       }
       if (liveRegistered) {
         this.checkpoints.unregisterLiveEvents?.(sessionId);
@@ -248,7 +256,7 @@ export class AgentSessionRuntime {
   ): Promise<AgentSessionFinish> {
     entry.session?.detachTurn(entry);
     this.checkpoints.unregisterLiveEvents?.(sessionId);
-    LiveSessionRewindRegistry.sharedRegistry(this.storage).unregister(sessionId, entry.rewinder);
+    this.rewindRegistry.unregister(sessionId, entry.rewinder);
     try {
       // 先 flush 在飞写，再决定是否需要全量 persist——顺序反了会让更早排队的旧快照覆盖新历史。
       await persister.flush();
@@ -304,7 +312,7 @@ export class AgentSessionRuntime {
       runnerOf()?.rewindCompactionState();
       await persister.rewindTo(size);
     };
-    LiveSessionRewindRegistry.sharedRegistry(this.storage).register(sessionId, rewinder);
+    this.rewindRegistry.register(sessionId, rewinder);
     return rewinder;
   }
 

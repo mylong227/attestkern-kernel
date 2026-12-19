@@ -14,7 +14,7 @@ import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCal
 import { EventFactory } from '../../../../src/kernel/core/eventFactory.ts';
 import { InterruptedToolCalls } from '../../../../src/kernel/core/interruptedToolCalls.ts';
 import { EventPersister } from '../../../../src/kernel/core/loop/eventPersister.ts';
-import { LiveSessionRewindRegistry } from '../../../../src/kernel/core/liveSessionRewindRegistry.ts';
+import { LiveSessionRewindRegistryFactory } from '../../../../src/kernel/core/liveSessionRewindRegistryFactory.ts';
 import { SessionRetrievalIndex } from '../../../../src/kernel/core/sessionRetrievalIndex.ts';
 import { ToolTargets } from '../../../../src/kernel/core/toolTargets.ts';
 import { TurnDiffTracker } from '../../../../src/kernel/core/turnDiffTracker.ts';
@@ -102,10 +102,15 @@ test('InterruptedToolCalls：悬空调用按序补录 ok:false；explain 给因�
   assert.match(withEffect[0]?.error ?? '', /\[effect: completed-without-result\]/u);
 });
 
-test('LiveSessionRewindRegistry：共享实例 / 命中回卷 / 未命中是 false / 失败必须抛错', async () => {
-  LiveSessionRewindRegistry.reset();
-  const registry = LiveSessionRewindRegistry.sharedRegistry();
-  assert.equal(LiveSessionRewindRegistry.sharedRegistry(), registry);
+test('LiveSessionRewindRegistry：factory 共享实例 / 命中回卷 / 未命中是 false / 失败必须抛错', async () => {
+  const factory = new LiveSessionRewindRegistryFactory();
+  const scope = {};
+  const registry = factory.forScope(scope);
+  assert.equal(factory.forScope(scope), registry, '同一 scope 恒得同一 registry');
+  assert.notEqual(factory.forScope({}), registry, '不同 scope 各自隔离');
+  // 非对象/未注入 scope（测试夹具常见）回退到 factory 默认 key，不触发 WeakMap key 非法。
+  assert.equal(factory.forScope(undefined), factory.forScope(undefined), 'undefined scope 共享同一 registry');
+  assert.notEqual(factory.forScope(undefined), registry, '兜底 scope 与显式 scope 隔离');
   assert.equal(registry.size(), 0);
   assert.equal(await registry.rewind('missing', 1), false);
 
@@ -129,8 +134,6 @@ test('LiveSessionRewindRegistry：共享实例 / 命中回卷 / 未命中是 fal
     throw new Error('回卷炸了');
   });
   await assert.rejects(registry.rewind('bad', 1), /内存回卷失败/u);
-  LiveSessionRewindRegistry.reset();
-  assert.notEqual(LiveSessionRewindRegistry.sharedRegistry(), registry);
 });
 
 test('TurnDiffTracker：失效后记账被拒、diff 为 undefined；正常路径产出 unified diff', () => {

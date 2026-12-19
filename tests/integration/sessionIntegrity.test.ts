@@ -7,7 +7,7 @@ import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.t
 import type { StoragePort } from '../../src/contracts/ports/memory/storage/storagePort.ts';
 import { EventFactory, PendingRequestFactory } from '../../src/runtimePublic.ts';
 import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
-import { LiveSessionRewindRegistry } from '../../src/kernel/core/liveSessionRewindRegistry.ts';
+import { sharedRewindRegistryFactory } from '../../src/kernel/core/liveSessionRewindRegistryFactory.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { SqliteStorage } from '../../src/kernel/adapters/storage/sqliteStorage.ts';
@@ -37,7 +37,7 @@ it('相同 ID 的事件和回卷仅在同一存储实例内共享，注销不会
   await tool.snapshot('id', 'one');
   expect(await a.load('checkpoint:id:one')).toEqual([event]);
   const rewind = vi.fn(async () => {});
-  LiveSessionRewindRegistry.sharedRegistry(b).register('id', rewind);
+  sharedRewindRegistryFactory.forScope(b).register('id', rewind);
   await tool.rollback('id', 'one');
   expect(rewind).not.toHaveBeenCalled();
   left.unregisterLiveEvents('id');

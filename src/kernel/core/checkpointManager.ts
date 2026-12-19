@@ -14,7 +14,8 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
 import { CheckpointRollbackJournal } from './checkpointRollbackJournal.ts';
-import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
+import { sharedRewindRegistryFactory } from './liveSessionRewindRegistryFactory.ts';
+import type { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
 import { SnapshotFileIo } from './snapshotFileIo.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
@@ -80,7 +81,7 @@ export class CheckpointManager implements CheckpointManagerPort {
   ) {
     this.snapshotter = options.snapshotter;
     this.workspaceRoot = options.workspaceRoot;
-    this.registry = LiveSessionRewindRegistry.sharedRegistry(storage);
+    this.registry = (options.registryFactory ?? sharedRewindRegistryFactory).forScope(storage);
     const location = storage?.location;
     const scope = location && location !== ':memory:'
       ? createHash('sha256').update(resolve(location)).digest('hex') : this.registry.volatileScope;

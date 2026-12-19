@@ -6,22 +6,14 @@ import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSe
 import { log } from '../util/logger.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
-/** Agent 和检查点工具按存储实例共享登记，存储释放后不保留引用。 */
+/**
+ * Agent 和检查点工具按存储实例共享登记，存储释放后不保留引用。
+ *
+ * 实例由 {@link LiveSessionRewindRegistryFactory} 按 scope 持有与创建——本类无静态可变字段、
+ * 无 reset 后门。同一 storage 恒取同一实例（checkpoint 工具与在跑会话必须看到同一份内存
+ * 事件源，否则回滚只改磁盘、下一步 write-behind 把回滚覆盖回去）。
+ */
 export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
-  private static scopes = new WeakMap<object, LiveSessionRewindRegistry>();
-  public static sharedRegistry(scope: object = LiveSessionRewindRegistry): LiveSessionRewindRegistry {
-    let registry = this.scopes.get(scope);
-    if (!registry) {
-      registry = new LiveSessionRewindRegistry();
-      this.scopes.set(scope, registry);
-    }
-    return registry;
-  }
-
-  public static reset(): void {
-    this.scopes = new WeakMap();
-  }
-
   private readonly sources = new Map<string, LiveEventSourceEntry>();
   public readonly volatileScope = randomUUID();
   private readonly executing = new Set<string>();

@@ -16,6 +16,7 @@ import { test, vi } from 'vitest';
 import { AgentSessionRuntime } from '../../../../src/kernel/core/agentSessionRuntime.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { LiveSessionRewindRegistry } from '../../../../src/kernel/core/liveSessionRewindRegistry.ts';
+import { LiveSessionRewindRegistryFactory } from '../../../../src/kernel/core/liveSessionRewindRegistryFactory.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import type { CheckpointManagerPort } from '../../../../src/contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
@@ -96,15 +97,17 @@ test('会话运行时：eventsOf 在跑会话读内存事实源（不读盘）',
 });
 
 test('会话运行时：open 中 attachTurn 抛错 ⇒ 回滚 rewinder 与 live 登记后原样抛出', () => {
-  LiveSessionRewindRegistry.reset();
+  const factory = new LiveSessionRewindRegistryFactory();
+  const storage = storageOf();
   const live: string[] = [];
   const runtime = new AgentSessionRuntime(
-    storageOf(),
+    storage,
     new SilentEventPort(),
     checkpointsOf({
       registerLiveEvents: (id) => live.push(`on:${id}`),
       unregisterLiveEvents: (id) => live.push(`off:${id}`),
     }),
+    factory,
   );
   const session = {
     attachTurn: () => {
@@ -117,12 +120,12 @@ test('会话运行时：open 中 attachTurn 抛错 ⇒ 回滚 rewinder 与 live 
     /拒绝登记/u,
   );
   assert.deepEqual(live, ['on:s-rollback', 'off:s-rollback']);
-  assert.equal(LiveSessionRewindRegistry.sharedRegistry().size(), 0);
+  assert.equal(factory.forScope(storage).size(), 0);
   assert.equal(runtime.has('s-rollback'), false);
 });
 
 test('会话运行时：open 中 rewinder 登记抛错 ⇒ 仅回滚 live 登记', () => {
-  LiveSessionRewindRegistry.reset();
+  const factory = new LiveSessionRewindRegistryFactory();
   const live: string[] = [];
   const runtime = new AgentSessionRuntime(
     storageOf(),
@@ -131,6 +134,7 @@ test('会话运行时：open 中 rewinder 登记抛错 ⇒ 仅回滚 live 登记
       registerLiveEvents: (id) => live.push(`on:${id}`),
       unregisterLiveEvents: (id) => live.push(`off:${id}`),
     }),
+    factory,
   );
   const register = vi
     .spyOn(LiveSessionRewindRegistry.prototype, 'register')

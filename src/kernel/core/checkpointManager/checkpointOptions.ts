@@ -1,5 +1,6 @@
 import type { LiveSessionRewindPort } from "../../../contracts/ports/runtime/liveSessionRewindPort.ts";
 import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
+import type { LiveSessionRewindRegistryFactory } from '../liveSessionRewindRegistryFactory.ts';
 
 /** 检查点管理器选项。 */
 export interface CheckpointOptions {
@@ -26,4 +27,11 @@ export interface CheckpointOptions {
    * 内存事实源与派生态（检索索引 / 事件持久化器）一并对齐。
    */
   readonly rewind?: LiveSessionRewindPort | undefined;
+  /**
+   * 回卷登记表工厂（构造注入；缺省用进程级共享实例）。
+   *
+   * 同一 storage 经本 factory 恒取同一 registry——检查点工具与在跑会话必须共享内存事件源。
+   * 组合根可注入独立 factory 实现并行 Runtime 隔离；测试据此隔离，不再写静态字段/reset。
+   */
+  readonly registryFactory?: LiveSessionRewindRegistryFactory | undefined;
 }
