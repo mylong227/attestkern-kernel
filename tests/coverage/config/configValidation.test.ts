@@ -679,7 +679,7 @@ test('readEnvConfig：非十进制字面量（十六进制 / Infinity）fail-clo
 // ---------------------------------------------------------------------------
 
 test('loadBundlePatchLayer：目录不存在返回空层', () => {
-  assert.deepEqual(ConfigValidation.loadBundlePatchLayer(join(root, 'absent')), {});
+  assert.deepEqual(ConfigError.loadBundlePatchLayer(join(root, 'absent')), {});
 });
 
 test('loadBundlePatchLayer：别名键回写为规范键；非法键/非字符串键跳过并告警', () => {
@@ -698,7 +698,7 @@ test('loadBundlePatchLayer：别名键回写为规范键；非法键/非字符�
   );
   const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
   try {
-    const layer = ConfigValidation.loadBundlePatchLayer(root) as unknown as Record<string, unknown>;
+    const layer = ConfigError.loadBundlePatchLayer(root) as unknown as Record<string, unknown>;
     assert.deepEqual(layer, { maxSteps: 9 }, '别名补丁必须按规范键生效（否则会静默丢失）');
     const told = stderr.mock.calls.map((call) => String(call[0])).join('');
     assert.ok(told.includes('忽略非法配置项: nopeKey'), `告警应点名被跳过的键，实际：${told}`);
@@ -717,7 +717,7 @@ test('loadBundlePatchLayer：非 JSON 文件跳过并告警，不影响其它补
   writeFileSync(join(dir, 'ok.json'), JSON.stringify({ patches: [{ key: 'model', value: 'm' }] }), 'utf8');
   const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
   try {
-    const layer = ConfigValidation.loadBundlePatchLayer(root) as unknown as Record<string, unknown>;
+    const layer = ConfigError.loadBundlePatchLayer(root) as unknown as Record<string, unknown>;
     assert.deepEqual(layer, { model: 'm' }, '非 .json 文件被跳过；无 patches 的文件不贡献任何键');
     assert.ok(stderr.mock.calls.some((call) => String(call[0]).includes('无法解析 bundle 补丁层')));
   } finally {
@@ -733,7 +733,7 @@ test('loadBundlePatchLayer：patches 形状非法 ⇒ 跳过该文件而不是�
   writeFileSync(join(dir, 'null-doc.json'), 'null', 'utf8');
   const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
   try {
-    const layer = ConfigValidation.loadBundlePatchLayer(root) as unknown as Record<string, unknown>;
+    const layer = ConfigError.loadBundlePatchLayer(root) as unknown as Record<string, unknown>;
     assert.deepEqual(layer, { model: 'm' }, '非法文件被跳过，合法条目仍生效');
     const told = stderr.mock.calls.map((call) => String(call[0])).join('');
     assert.ok(told.includes('patches 不是数组'), `应点名跳过原因，实际：${told}`);

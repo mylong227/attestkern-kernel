@@ -1,8 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { SkillEntry } from '../../../contracts/ports/skill/skillEntry.ts';
-import { ErrorMessage } from "../../util/errorMessage.ts";
-import { TextBom } from "../../util/textBom.ts";
 import { CalibratedAutonomyConfigValidator } from "../calibratedAutonomyConfigValidator.ts";
 import { CapabilityConfigValidator } from "../capabilityConfigValidator.ts";
 import { CapFlowConfigValidator } from "../capflowConfigValidator.ts";
@@ -635,97 +631,6 @@ export class ConfigValidation {
         isPlainObject(current) && isPlainObject(value)
           ? ConfigValidation.mergeLayer(current, value)
           : value;
-    }
-    return out;
-  }
-
-  /**
-   * 读取工作区 bundle 补丁层目录（`.attestkern/bundle-patches/*.json`），合并为单一 config 覆盖层。
-   *
-   * 由 `bundle unpack` 写出（G-E 5.2/5.3），使「用户覆盖层叠在 base 之上」在运行时真正生效：
-   * 在 `loadLayered` 中插入于 profile 层之后、环境变量层之前（权限：> profile，< 显式 env）。
-   * 每个补丁按标准 key 严格校验——未知 key / 类型 / 枚举越界一律跳过并告警，绝不 brick 整个配置。
-   */
-  public static loadBundlePatchLayer(workspaceDir: string): Partial<FileConfig> {
-    const dir = join(workspaceDir, '.attestkern', 'bundle-patches');
-    if (!existsSync(dir)) {
-      return {};
-    }
-    const out: Record<string, unknown> = {};
-    let names: string[];
-    try {
-      names = readdirSync(dir).sort();
-    } catch (error) {
-      process.stderr.write(`[attestkern] 无法读取 bundle 补丁层目录: ${String(dir)}（${String(ErrorMessage.of(error))}，已跳过）\n`);
-      return {};
-    }
-    for (const file of names) {
-      if (!file.endsWith('.json')) {
-        continue;
-      }
-      let data: { patches?: Array<{ key: string; value: unknown }> };
-      try {
-        data = JSON.parse(TextBom.strip(readFileSync(join(dir, file), 'utf8'))) as typeof data;
-      } catch {
-        process.stderr.write(`[attestkern] 无法解析 bundle 补丁层: ${String(file)}（已跳过）\n`);
-        continue;
-      }
-      // 2026-12-12 CR5（回归）：形状守卫必须也在**读端**。该文件在工作区内、任何一次 write_file
-      // 都能写；旧实现把 `patches` 当数组/元素当对象裸解引用，`{"patches":5}` / `[null]` 会抛
-      // 裸 TypeError 穿出配置加载 ⇒ 该工作区此后每次启动都失败（注释明确承诺「绝不 brick 配置」）。
-      const patches = ConfigValidation.bundlePatchesOf(data, file);
-      if (patches === undefined) {
-        continue;
-      }
-      for (const patch of patches) {
-        if (typeof patch.key !== 'string') {
-          continue;
-        }
-        // 逐 key 归一化校验：非法项跳过并告警，原因取底层 ConfigError 原文。
-        try {
-          // 回写用规范键（别名键经 normalizeConfig 归一后取值，否则补丁被静默丢弃）。
-          const canonicalKey = ConfigKeyAliases.canonical(patch.key);
-          const single = ConfigValidation.normalizeConfig({ [canonicalKey]: patch.value });
-          out[canonicalKey] = (single as Record<string, unknown>)[canonicalKey];
-        } catch (error) {
-          const reason = ErrorMessage.of(error);
-          process.stderr.write(
-            `[attestkern] bundle 补丁层忽略非法配置项: ${String(patch.key)}（来自 ${String(file)}）；原因：${String(reason)}\n`,
-          );
-        }
-      }
-    }
-    return out as Partial<FileConfig>;
-  }
-
-  /**
-   * 读端形状守卫：取补丁层的 `patches`（缺失按空、形状非法跳过整个文件并告警）。
-   * @param data 已解析的补丁层 JSON（未受信）。
-   * @param file 文件名（告警定位）。
-   * @returns 合法的补丁条目；整份文件不可用时 undefined。
-   */
-  private static bundlePatchesOf(
-    data: unknown,
-    file: string,
-  ): readonly { readonly key?: unknown; readonly value?: unknown }[] | undefined {
-    if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-      process.stderr.write(`[attestkern] bundle 补丁层形状非法: ${String(file)}（已跳过）\n`);
-      return undefined;
-    }
-    const raw = (data as { readonly patches?: unknown }).patches;
-    if (raw === undefined) {
-      return [];
-    }
-    if (!Array.isArray(raw)) {
-      process.stderr.write(`[attestkern] bundle 补丁层 patches 不是数组: ${String(file)}（已跳过）\n`);
-      return undefined;
-    }
-    const out: { readonly key?: unknown; readonly value?: unknown }[] = [];
-    for (const entry of raw) {
-      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-        continue;
-      }
-      out.push(entry as { readonly key?: unknown; readonly value?: unknown });
     }
     return out;
   }
