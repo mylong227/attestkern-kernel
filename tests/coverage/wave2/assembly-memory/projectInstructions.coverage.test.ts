@@ -2,8 +2,8 @@
  * 覆盖补测：`context/projectInstructions.ts`（常驻指令分层加载 / @import 展开 / 有界缓存）。
  *
  * 隔离纪律：不读真实 home —— 用户级 home 一律显式注入（或经 `KernelEnv.withSnapshot`
- * 注入 `ATTESTKERN_HOME`），文件读取一律走注入的假 reader；只有 `boundedReader`/`defaultReader`
- * 两处需要真实 IO 的用例落在 `attestkern-cov-h-` 临时根内。
+ * 注入 `ATTESTKERN_HOME`），文件读取一律走注入的假 reader；只有 `FilesystemInstructionReader`
+ * 需要真实 IO 的用例落在 `attestkern-cov-h-` 临时根内。
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,21 +13,24 @@ import { afterEach, beforeEach, test } from 'vitest';
 
 import {
   DEFAULT_INSTRUCTIONS_MAX_BYTES,
-  MAX_INSTRUCTIONS_CACHE_KEYS,
   ProjectInstructions,
   type InstructionReader,
 } from '../../../../src/kernel/context/projectInstructions.ts';
+import {
+  ProjectInstructionsLoader,
+  DEFAULT_INSTRUCTIONS_TTL_MS,
+  MAX_INSTRUCTIONS_CACHE_KEYS,
+} from '../../../../src/kernel/context/projectInstructions/projectInstructionsLoader.ts';
+import { FilesystemInstructionReader } from '../../../../src/kernel/context/projectInstructions/filesystemInstructionReader.ts';
 import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 
 let root: string;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'attestkern-cov-h-'));
-  ProjectInstructions.clearProjectInstructionsCache();
 });
 
 afterEach(() => {
-  ProjectInstructions.clearProjectInstructionsCache();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -206,15 +209,16 @@ test('appendLlmsTxt：缺失/空白不变更；超预算只标记截断；放得
   assert.equal(fitted.truncated, false);
 });
 
-test('boundedReader / defaultReader：读前有界，超限 fail-closed', async () => {
+test('FilesystemInstructionReader：读前有界，超限 fail-closed', async () => {
   const smallPath = join(root, 'small.md');
   const bigPath = join(root, 'big.md');
   writeFileSync(smallPath, 'hello', 'utf8');
   writeFileSync(bigPath, 'y'.repeat(64), 'utf8');
-  assert.equal(await ProjectInstructions.defaultReader(smallPath), 'hello');
-  const bounded = ProjectInstructions.boundedReader(8);
-  assert.equal(await bounded(smallPath), 'hello');
-  await assert.rejects(bounded(bigPath), /超过读取上限/);
+  const unbounded = new FilesystemInstructionReader(0);
+  assert.equal(await unbounded.read(smallPath), 'hello');
+  const bounded = new FilesystemInstructionReader(8);
+  assert.equal(await bounded.read(smallPath), 'hello');
+  await assert.rejects(bounded.read(bigPath), /超过读取上限/);
 });
 
 test('loadProjectInstructions：分层合并 + llms 段落 + override 取代 + 无指令返回 null', async () => {
@@ -297,43 +301,41 @@ test('loadProjectInstructions：默认读器分支（maxBytes > 0 有界 / = 0 �
     home,
     maxBytes: 0,
   });
-  // maxBytes=0 是「零预算」而不是「无限制」：读器已切到 defaultReader，但任何段落都放不下。
+  // maxBytes=0 是「零预算」而不是「无限制」：读器已切到无界读，但任何段落都放不下。
   assert.equal(unbounded, null);
 });
 
-test('loadProjectInstructionsCached：miss→set→hit；ttl=0 强制重读；clear 后重读', async () => {
+test('ProjectInstructionsLoader：miss→set→hit；ttl=0 强制重读；close 后重读', async () => {
   const workspace = join(root, 'cache-ws');
   const home = join(root, 'cache-home');
   const read = readerOf({
     [join(workspace, 'AGENTS.md')]: 'cached rule',
     [join(root, 'cache-ws-2', 'AGENTS.md')]: 'cached rule 2',
   });
-  const options = { workspaceRoot: workspace, cwd: workspace, home, read };
-  const first = await ProjectInstructions.loadProjectInstructionsCached(options, 60_000);
-  const second = await ProjectInstructions.loadProjectInstructionsCached(options, 60_000);
+  const loader = new ProjectInstructionsLoader(read, DEFAULT_INSTRUCTIONS_TTL_MS, MAX_INSTRUCTIONS_CACHE_KEYS);
+  const options = { workspaceRoot: workspace, cwd: workspace, home };
+  const first = await loader.loadCached(options);
+  const second = await loader.loadCached(options);
   assert.equal(first, second, 'TTL 内应命中同一缓存对象');
   // ttl 只影响「新写入条目」的有效期：用新键以 ttl=0 写入，下一次调用即过期重读。
+  const shortLived = new ProjectInstructionsLoader(read, 0, MAX_INSTRUCTIONS_CACHE_KEYS);
   const shortLivedOptions = { ...options, workspaceRoot: join(root, 'cache-ws-2') };
-  const shortLived = await ProjectInstructions.loadProjectInstructionsCached(shortLivedOptions, 0);
-  const refreshed = await ProjectInstructions.loadProjectInstructionsCached(shortLivedOptions, 0);
-  assert.ok(shortLived !== null && refreshed !== null);
-  assert.notEqual(shortLived, refreshed, 'ttl=0 时过期重读');
-  ProjectInstructions.clearProjectInstructionsCache();
-  const cleared = await ProjectInstructions.loadProjectInstructionsCached(options, 60_000);
+  const firstShort = await shortLived.loadCached(shortLivedOptions);
+  const refreshed = await shortLived.loadCached(shortLivedOptions);
+  assert.ok(firstShort !== null && refreshed !== null);
+  assert.notEqual(firstShort, refreshed, 'ttl=0 时过期重读');
+  loader.close();
+  const cleared = await loader.loadCached(options);
   assert.notEqual(first, cleared);
 });
 
-test('evictIfNeeded：清过期项并按插入序把键数收敛到上限内', async () => {
+test('ProjectInstructionsLoader：多键写入有界收敛不抛错', async () => {
   const home = join(root, 'evict-home');
   const read = readerOf({});
+  const loader = new ProjectInstructionsLoader(read, DEFAULT_INSTRUCTIONS_TTL_MS, MAX_INSTRUCTIONS_CACHE_KEYS);
   for (let index = 0; index < MAX_INSTRUCTIONS_CACHE_KEYS + 4; index += 1) {
-    await ProjectInstructions.loadProjectInstructionsCached(
-      { workspaceRoot: join(root, `ws-${String(index)}`), home, read },
-      60_000,
-    );
+    await loader.loadCached({ workspaceRoot: join(root, `ws-${String(index)}`), home });
   }
-  assert.doesNotThrow(() =>
-    ProjectInstructions.evictIfNeeded(Date.parse('2999-01-01T00:00:00.000Z')),
-  );
+  assert.doesNotThrow(() => loader.close());
   assert.equal(DEFAULT_INSTRUCTIONS_MAX_BYTES, 32 * 1024);
 });

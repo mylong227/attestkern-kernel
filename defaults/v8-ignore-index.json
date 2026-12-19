@@ -1429,10 +1429,10 @@
   },
   {
     "file": "src/kernel/context/projectInstructions.ts",
-    "line": 110,
+    "line": 64,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/context/projectInstructions.ts:110 → tests/**/projectInstructions*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/context/projectInstructions.ts:64 → tests/**/projectInstructions*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/context/queryStages/candidateSearch.ts",

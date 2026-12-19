@@ -25,6 +25,7 @@ import type { ToolHookRunnerPort } from "../../../contracts/ports/tool/toolHookR
 import type { ToolInputSink } from "../../../contracts/ports/tool/toolInputSink.ts";
 import type { ResolvedContextPolicy } from "../../config/contextPolicyConfigValidator.ts";
 import type { ContextCompactor } from "../../context/contextCompactor.ts";
+import type { ProjectInstructionsLoaderPort } from "../../../contracts/ports/context/projectInstructionsLoaderPort.ts";
 import type { TokenEstimatorCalibrator } from "../../context/tokenEstimatorCalibrator.ts";
 import type { NativeToolRunner } from "../../native/nativeBackend.ts";
 import type { PathSuggestionPort } from "../../../contracts/ports/tool/pathSuggestionPort.ts";
@@ -212,6 +213,12 @@ export interface StepRunnerDeps {
    * 行业约定（6 万+ 仓库，Linux Foundation 治理），env ATTESTKERN_PROJECT_INSTRUCTIONS=0 由装配层置 false。
    */
   readonly projectInstructionsEnabled?: boolean | undefined;
+  /**
+   * 常驻指令加载器（阶段2 步骤2，可选）：由组合根构造、持有实例级有界缓存。
+   * 缺省时 `StepContextBuilder` 回退到无缓存的 `ProjectInstructions.loadProjectInstructions`，
+   * 保持直接构造 deps 的测试夹具零破坏。
+   */
+  readonly projectInstructionsLoader?: ProjectInstructionsLoaderPort | undefined;
   /**
    * 取消信号（V2，可选）：透传给模型请求（fetch 中断）。
    * 由 TurnRunner/Agent 层的 CancellationToken 派生并注入。

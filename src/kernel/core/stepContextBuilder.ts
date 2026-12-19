@@ -318,9 +318,9 @@ export class StepContextBuilder {
     if (this.deps.workspaceRoot === undefined || this.deps.projectInstructionsEnabled === false) {
       return [];
     }
-    const instructions = await ProjectInstructions.loadProjectInstructionsCached({
-      workspaceRoot: this.deps.workspaceRoot,
-    });
+    const instructions = await (this.deps.projectInstructionsLoader !== undefined
+      ? this.deps.projectInstructionsLoader.loadCached({ workspaceRoot: this.deps.workspaceRoot })
+      : ProjectInstructions.loadProjectInstructions({ workspaceRoot: this.deps.workspaceRoot }));
     return instructions === null ? [] : [instructions.content];
   }
 

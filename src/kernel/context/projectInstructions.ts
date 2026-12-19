@@ -1,44 +1,19 @@
-import { readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { AttestHome } from '../util/attestHome.ts';
 import { log } from '../util/logger.ts';
 import { WorkspaceGuard } from '../util/workspaceGuard.ts';
 import type { InstructionReader } from "./projectInstructions/instructionReader.ts";
+import { FilesystemInstructionReader } from "./projectInstructions/filesystemInstructionReader.ts";
+
+/** 模块级只读默认读取器工厂（bounded=true 时读前判体积）。非静态可写字段。 */
+const defaultReaderOf = (maxBytes: number): InstructionReader =>
+  new FilesystemInstructionReader(maxBytes).read;
 
 /**
  * ProjectInstructions — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
  */
 export class ProjectInstructions {
-  /**
-   * 默认读取器：失败抛错，由调用方 fail-closed 跳过。
-   * @param {string} path - path
-   * @returns {unknown} - result
-   */
-  public static defaultReader: InstructionReader = async (path: string) =>
-    await readFile(path, 'utf8');
-
-  /**
-   * 有界默认读取器：先 `stat` 判体积再读（2026-11-10 读前上限收尾）。
-   *
-   * 为什么不直接用 `defaultReader`：常驻指令文件的读取预算在读取**之后**才生效，
-   * 一个异常大的 `AGENTS.md` 会先整份进内存。这里以总预算为单文件硬上限——超过它的
-   * 文件本来也放不进预算，直接抛错（`tryRead` 按 fail-closed 跳过）。
-   * @param maxBytes 单文件字节上限。
-   * @returns 读取器。
-   */
-  public static boundedReader(maxBytes: number): InstructionReader {
-    return async (path: string): Promise<string> => {
-      const info = await stat(path);
-      if (info.size > maxBytes) {
-        throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
-          `常驻指令文件超过读取上限：${String(path)}（${String(info.size)} > ${String(maxBytes)} 字节）`,
-        );
-      }
-      return await readFile(path, 'utf8');
-    };
-  }
-
   /**
    * 路径是否位于 `root` 之内（防 `@import` 穿越出工作区）。
    * @param {string} root - root
@@ -71,27 +46,6 @@ export class ProjectInstructions {
       return false;
     } catch {
       return true;
-    }
-  }
-
-  /**
-   * 常驻指令缓存的写入前收敛：先清过期项，仍超上限则按插入序淘汰最旧一条。
-   *
-   * 为什么必须做（2026-09-19 堆爆审计）：键含 workspaceRoot/cwd/home，长驻进程会持续产生
-   * 新键；只靠 TTL 不会回收「再也不被访问」的旧键 ⇒ Map 无界增长（与其他进程级缓存同类）。
-   *
-   * @param now 当前时间戳（毫秒）。
-   * @returns 无返回值。
-   */
-  public static evictIfNeeded(now: number): void {
-    for (const [k, entry] of instructionsCache) {
-      if (entry.expiresAt <= now) {
-        instructionsCache.delete(k);
-      }
-    }
-    while (instructionsCache.size >= MAX_INSTRUCTIONS_CACHE_KEYS) {
-      const oldest = instructionsCache.keys().next().value!;
-      instructionsCache.delete(oldest);
     }
   }
 
@@ -412,36 +366,6 @@ export class ProjectInstructions {
     };
   }
 
-  /** 清空常驻指令缓存（测试或工作区切换时使用）。 */
-  public static clearProjectInstructionsCache(): void {
-    instructionsCache.clear();
-  }
-
-  /**
-   * 带进程级 TTL 缓存的加载入口。
-   * 键由 workspaceRoot / cwd / home / includeLlmsTxt 组成；过期后重新读盘。
-   * 无可用指令时返回 `null`（与 {@link loadProjectInstructions} 语义一致）。
-   */
-  public static async loadProjectInstructionsCached(
-    options: ProjectInstructionsOptions,
-    ttlMs: number = DEFAULT_INSTRUCTIONS_TTL_MS,
-  ): Promise<ProjectInstructionsResult | null> {
-    const workspaceRoot = resolve(options.workspaceRoot);
-    const cwd = resolve(options.cwd ?? process.cwd());
-    const home = ProjectInstructions.homeOf(options.home) ?? '';
-    const includeLlmsTxt = options.includeLlmsTxt !== false;
-    const key = `${workspaceRoot}|${cwd}|${home}|${includeLlmsTxt}`;
-    const now = Date.now();
-    const hit = instructionsCache.get(key);
-    if (hit !== undefined && hit.expiresAt > now) {
-      return hit.result;
-    }
-    const result = await ProjectInstructions.loadProjectInstructions(options);
-    ProjectInstructions.evictIfNeeded(now);
-    instructionsCache.set(key, { result, expiresAt: now + ttlMs });
-    return result;
-  }
-
   /**
    * 加载仓库常驻指令（AGENTS.md / CLAUDE.md / llms.txt），按业界约定分层合并。
    *
@@ -465,11 +389,7 @@ export class ProjectInstructions {
     const maxBytes = options.maxBytes ?? DEFAULT_INSTRUCTIONS_MAX_BYTES;
     const ctx: MergeContext = {
       workspaceRoot,
-      read:
-        options.read ??
-        (maxBytes > 0
-          ? ProjectInstructions.boundedReader(maxBytes)
-          : ProjectInstructions.defaultReader),
+      read: options.read ?? defaultReaderOf(maxBytes),
       maxBytes,
     };
 
@@ -515,25 +435,6 @@ export type { ProjectInstructionsResult } from "./projectInstructions/projectIns
 
 import type { ProjectInstructionsOptions } from "./projectInstructions/projectInstructionsOptions.ts";
 import type { ProjectInstructionsResult } from "./projectInstructions/projectInstructionsResult.ts";
-import type { CacheEntry } from "./projectInstructions/cacheEntry.ts";
 import type { MergeContext } from "./projectInstructions/mergeContext.ts";
 
-/**
- * 进程级缓存（对齐 repoMapContext 的 TTL 模式，避免每步重复磁盘 IO）。
- * **有界**：见 {@link MAX_INSTRUCTIONS_CACHE_KEYS} 与 `ProjectInstructions.evictIfNeeded`。
- */
-const instructionsCache = new Map<string, CacheEntry>();
-
-/** 缓存默认有效期（毫秒）。 */
-export const DEFAULT_INSTRUCTIONS_TTL_MS = 30_000;
-
-/**
- * 进程级缓存的最大键数（2026-09-19 堆爆审计：进程级 Map 必须有界）。
- *
- * 键 = `workspaceRoot|cwd|home|includeLlmsTxt`，长驻进程（server / 多工作区）会不断产生新键；
- * 无上限就是同一类无界增长。写入前先清过期项，仍超上限则按插入序淘汰最旧一条。
- */
-export const MAX_INSTRUCTIONS_CACHE_KEYS = 16;
-
 import type { MergeOutcome } from "./projectInstructions/mergeOutcome.ts";
-import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

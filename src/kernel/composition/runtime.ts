@@ -14,6 +14,12 @@ import { ApprovalSuspendPolicy } from '../core/approvalSuspendPolicy.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
+import { FilesystemInstructionReader } from '../context/projectInstructions/filesystemInstructionReader.ts';
+import {
+  ProjectInstructionsLoader,
+  DEFAULT_INSTRUCTIONS_TTL_MS,
+  MAX_INSTRUCTIONS_CACHE_KEYS,
+} from '../context/projectInstructions/projectInstructionsLoader.ts';
 import { Container } from '../core/container.ts';
 import { MUTATING_TOOLS, ToolGate } from '../core/toolGate.ts';
 import { ToolResourceGate } from '../core/toolResourceGate.ts';
@@ -108,7 +114,15 @@ export class Runtime {
       config.repoMapContext,
       config.workspaceRoot,
     );
+    // 阶段2 步骤2：常驻指令加载器 owner = Runtime。真实文件 reader 在此构造注入，
+    // 实例级有界 TTL 缓存随 Runtime 生命周期，dispose 时 close（与 repoMapContext 同型）。
+    const projectInstructionsLoader = new ProjectInstructionsLoader(
+      new FilesystemInstructionReader(32 * 1024).read,
+      DEFAULT_INSTRUCTIONS_TTL_MS,
+      MAX_INSTRUCTIONS_CACHE_KEYS,
+    );
     const runtime: AttestRuntime = {
+      projectInstructionsLoader,
       config,
       // 阶段 1 / M1：核心旋钮在组合根解析一次并冻结，注入供所有核心消费者共享。
       // 这是 `ATTESTKERN_*` 在主循环里的唯一读取点；核心不再各自 `fromProcess()` 重读 env。
@@ -181,7 +195,10 @@ export class Runtime {
       dispose: Runtime.onceDisposer(
         () => config.lsp,
         releaseRepoMapContext,
-        () => Runtime.stopEgress(config),
+        async () => {
+          await Runtime.stopEgress(config);
+          projectInstructionsLoader.close();
+        },
       ),
     } as AttestRuntime;
     try {

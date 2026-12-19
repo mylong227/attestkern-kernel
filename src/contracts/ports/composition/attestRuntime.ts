@@ -14,6 +14,7 @@ import type { TestCommandRunner } from '../runtime/testCommandRunner.ts';
 import type { ToolResourceGatePort } from '../runtime/toolResourceGatePort.ts';
 import type { SupervisorPort } from '../runtime/supervisor/supervisorPort.ts';
 import type { ToolResultSpillerPort } from '../context/toolResultSpillerPort.ts';
+import type { ProjectInstructionsLoaderPort } from '../context/projectInstructionsLoaderPort.ts';
 import type { WorkspaceSnapshotPort } from '../tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import type { AttachmentSpillPort } from '../context/attachmentSpillPort.ts';
 import type { ToolDiscoveryPort } from '../tool/toolDiscoveryPort.ts';
@@ -155,6 +156,11 @@ export interface AttestRuntime {
   readonly completionGateFactory?: CompletionGateFactory | undefined;
   /** 独立审查端口（VER-06，可选）：`ATTESTKERN_REVIEW_BLOCK=1` 时由组合根注入。 */
   readonly reviewer?: ReviewPort | undefined;
+  /**
+   * 常驻指令加载器（阶段2 步骤2）：由组合根构造、持有实例级有界缓存，owner = Runtime。
+   * 缺省时 StepContextBuilder 回退到无缓存加载，保持直接构造 runtime 的测试夹具零破坏。
+   */
+  readonly projectInstructionsLoader?: ProjectInstructionsLoaderPort | undefined;
   /**
    * 释放运行时持有的外部进程/句柄（LSP 语言服务器等；2026-11-10 生命周期收尾）。
    *
