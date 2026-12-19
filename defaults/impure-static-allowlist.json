@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "note": "不纯静态服务允许清单（方案 §9.4 步骤5 / §10.2 fitness #3）：静态类直接 import Node I/O 或持有真可变静态字段（排除静态箭头函数误判）必须在此登记理由与 owner，否则 impure:static:check 红。列表只减不增；env 单入口由 boundary:check 规则8 覆盖，不在本清单重复。owner=架构负责人，到期=阶段5退役体量指标时复审。",
+  "ioPrefixes": [
+    {
+      "path": "src/kernel/adapters/",
+      "reason": "平台适配器边界：浏览器/沙箱/worker/shell/fs/MCP 的真实 fs/net/进程探测与执行，由组合根或模块 adapter 持有，调用方注入替换边界",
+      "owner": "adapters"
+    },
+    {
+      "path": "src/kernel/bootstrap/",
+      "reason": "启动装配层：组合根在此装配审计包/回执/内核，按定义是唯一允许同时知道具体实现并落盘的地方",
+      "owner": "composition"
+    },
+    {
+      "path": "src/kernel/eval/",
+      "reason": "离线评测运维工具：读取 fixture/目录/统计，非 agent 执行热路径，无跨 Runtime 共享状态",
+      "owner": "evaluation-ops"
+    },
+    {
+      "path": "src/kernel/maintenance/",
+      "reason": "运维脚本：会话 GC/临时清理/serve，进程级一次性操作，无跨 Runtime 可变状态",
+      "owner": "evaluation-ops"
+    },
+    {
+      "path": "src/kernel/util/",
+      "reason": "无状态 I/O 原语族（JSONL/原子写/文件读限/子进程封装等），方法参数显式传路径，不持有可变状态；DPAPI/verifyCommandRunner/asyncChildProcess 另在 effect-allowlist 登记",
+      "owner": "foundation"
+    },
+    {
+      "path": "src/protocols/mcp/",
+      "reason": "MCP 协议传输实现：HTTP/stdio 是协议载体，端口归 protocols-host，调用方通过公开宿主端口注入",
+      "owner": "protocols-host"
+    }
+  ],
+  "ioFiles": [
+    {
+      "path": "src/kernel/config/embeddingStackAssembly.ts",
+      "reason": "配置装配：从 fs 读取 embedding 栈声明并装配，启动期一次性，owner=config",
+      "owner": "config"
+    },
+    {
+      "path": "src/kernel/config/kernelEnv.ts",
+      "reason": "boundary:check 规则8 唯一 env 入口；读 fs 仅用于 .env 文件加载，运行时不二次读 env",
+      "owner": "config"
+    },
+    {
+      "path": "src/kernel/config/pluginStackAssembler.ts",
+      "reason": "配置装配：从 fs 读取插件栈声明并装配，启动期一次性",
+      "owner": "config"
+    },
+    {
+      "path": "src/kernel/config/workspaceTrust.ts",
+      "reason": "工作区信任判定：读取信任存储文件，声明式策略的真值源，无可变状态",
+      "owner": "config"
+    },
+    {
+      "path": "src/kernel/context/corpusIndexFactory.ts",
+      "reason": "语料索引静态工厂：7 个静态箭头函数全部为纯构建/估算，零可变状态；fs 仅用于扫描语料",
+      "owner": "context-memory"
+    },
+    {
+      "path": "src/kernel/context/corpusWalker/corpusWalkGate.ts",
+      "reason": "语料遍历门控：fs 存在性判断，纯谓词无状态",
+      "owner": "context-memory"
+    },
+    {
+      "path": "src/kernel/context/corpusWalker.ts",
+      "reason": "语料遍历器：fs 目录遍历，结果由调用方持有，本类无可变状态",
+      "owner": "context-memory"
+    },
+    {
+      "path": "src/kernel/core/snapshotFileIo.ts",
+      "reason": "快照文件读写原语：纯 I/O 边界，方法参数显式传路径，core 内唯一此类；不持有状态",
+      "owner": "runtime-core"
+    },
+    {
+      "path": "src/kernel/evolution/verifiableReward.ts",
+      "reason": "可验证奖励：读取评测产物计算奖励，离线评估路径，无可变状态",
+      "owner": "evaluation-ops"
+    },
+    {
+      "path": "src/kernel/native/attestCliLocator.ts",
+      "reason": "原生 CLI 定位：fs 探测二进制路径，平台探测不可替代",
+      "owner": "adapters"
+    },
+    {
+      "path": "src/kernel/plugin/bundleCodec.ts",
+      "reason": "插件包编解码：fs 读包文件，纯编解码逻辑无可变状态",
+      "owner": "extensions-autonomy"
+    },
+    {
+      "path": "src/kernel/plugin/pluginLoader.ts",
+      "reason": "插件加载器：fs 读插件目录，加载结果由调用方持有，本类无可变状态；boundary:check 已按扩展边界审计",
+      "owner": "extensions-autonomy"
+    },
+    {
+      "path": "src/kernel/plugin/registrySourcesShared.ts",
+      "reason": "注册表源：fs/http(s) 读取源清单，共享的是只读数据源定义非可变缓存",
+      "owner": "extensions-autonomy"
+    },
+    {
+      "path": "src/kernel/security/egressPolicy.ts",
+      "reason": "出口网络策略：node:net 做出口判定，纯规则求值无可变状态；安全策略单一来源",
+      "owner": "policy-safety"
+    },
+    {
+      "path": "src/kernel/security/pinnedFetch.ts",
+      "reason": "钉住证书 fetch：node:net 传输层，纯网络 I/O 无可变状态",
+      "owner": "policy-safety"
+    },
+    {
+      "path": "src/kernel/security/toolRiskScorer.ts",
+      "reason": "工具风险评分：fs 读风险规则表，纯评分无可变状态；安全轴单一来源",
+      "owner": "policy-safety"
+    },
+    {
+      "path": "src/kernel/skill/skillMdDiscovery.ts",
+      "reason": "skill 文档发现：fs 遍历 skill 目录，结果由调用方持有，本类无可变状态",
+      "owner": "extensions-autonomy"
+    },
+    {
+      "path": "src/kernel/subagent/worktreeOps.ts",
+      "reason": "worktree git 操作：child_process+fs，逐路径过沙箱；已在 effect-allowlist 登记副作用出口",
+      "owner": "extensions-autonomy"
+    },
+    {
+      "path": "src/kernel/worker/windowsShim.ts",
+      "reason": "Windows worker 进程 shim：child_process+fs 拉起/回收 worker，由组合根 worker 编排持有",
+      "owner": "foundation"
+    }
+  ],
+  "mutableFields": [
+    {
+      "file": "src/kernel/adapters/sandbox/macosSeatbeltSandbox.ts",
+      "class": "MacOsSeatbeltSandbox",
+      "field": "exitHookArmed",
+      "reason": "OS 进程级 exit cleanup hook 幂等守卫，只注册一次；按 Runtime 实例化会重复注册，属不可替代的平台进程语义",
+      "owner": "adapters/sandbox"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/windowsNativeSandbox.ts",
+      "class": "WindowsNativeSandbox",
+      "field": "cleanupRegistered",
+      "reason": "Windows 临时脚本 cleanup 注册一次的幂等守卫，进程级一次性",
+      "owner": "adapters/sandbox"
+    },
+    {
+      "file": "src/kernel/adapters/tool/shell/shellProcessRunner.ts",
+      "class": "ShellProcessRunner",
+      "field": "consoleInheritRequired",
+      "reason": "console 继承能力是 OS 级能力，探测一次全局有效，跨 Runtime 共享同一事实；非业务可变状态",
+      "owner": "adapters/tool/shell"
+    },
+    {
+      "file": "src/kernel/util/hashChain.ts",
+      "class": "HashChain",
+      "field": "emptyKeyWarned",
+      "reason": "warn-once 日志去重标志，非业务状态，避免同一警告刷屏",
+      "owner": "foundation"
+    },
+    {
+      "file": "src/kernel/media/crc32.ts",
+      "class": "Crc32",
+      "field": "table",
+      "reason": "CRC32 查表的确定性 memoization，同输入同输出，可重建、无跨 Runtime 语义",
+      "owner": "foundation"
+    },
+    {
+      "file": "src/kernel/util/bootstrapTexts.ts",
+      "class": "BootstrapTexts",
+      "field": "data",
+      "reason": "defaults 文案表惰性加载缓存，加载后只读不可变",
+      "owner": "foundation"
+    },
+    {
+      "file": "src/kernel/util/toolTexts.ts",
+      "class": "ToolTexts",
+      "field": "data",
+      "reason": "工具文案表惰性加载缓存，加载后只读不可变",
+      "owner": "foundation"
+    },
+    {
+      "file": "src/kernel/util/toolTexts.ts",
+      "class": "ToolTexts",
+      "field": "params",
+      "reason": "工具参数文案表惰性加载缓存，加载后只读不可变",
+      "owner": "foundation"
+    },
+    {
+      "file": "src/kernel/util/toolResultTexts.ts",
+      "class": "ToolResultTexts",
+      "field": "data",
+      "reason": "工具结果文案表惰性加载缓存，加载后只读不可变",
+      "owner": "foundation"
+    },
+    {
+      "file": "src/kernel/core/toolExposureLexicon/toolExposureLexicon.ts",
+      "class": "ToolExposureLexicon",
+      "field": "data",
+      "reason": "defaults 只读词表，加载后 validate 且不可变",
+      "owner": "runtime-core"
+    }
+  ]
+}
