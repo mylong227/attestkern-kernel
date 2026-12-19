@@ -275,7 +275,7 @@ export class EventFactory implements EventFactoryPort {
    * @param usage 本次模型调用的 token 用量与成本计量。
    * @param modelName 产生该用量的模型名（缺省归入 unknown）。
    * @param context 可选的上下文占用快照（实测口径，供 UI 容量面板直读）。
-   * @param requestHash 可选的请求 prompt 哈希（见 `ModelRequestHash`）。
+   * @param requestHash 可选的请求 prompt 哈希（见 `ModelRequestFingerprint`）。
    * @returns 结构完整的 model 事件。
    */
   public model(

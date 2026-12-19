@@ -1575,13 +1575,6 @@
     "evidence": "src/src/kernel/core/loop/toolScheduler.ts:101 → tests/**/toolScheduler*.test.ts | 平台矩阵/端口注入契约"
   },
   {
-    "file": "src/kernel/core/modelRequestHash.ts",
-    "line": 31,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "private-constructor",
-    "evidence": "src/src/kernel/core/modelRequestHash.ts:31 → tests/**/modelRequestHash*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
     "file": "src/kernel/core/pendingRequestFactory.ts",
     "line": 9,
     "directive": "/* v8 ignore next */",
@@ -1604,10 +1597,10 @@
   },
   {
     "file": "src/kernel/core/stepRunner.ts",
-    "line": 527,
+    "line": 534,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/core/stepRunner.ts:527 → tests/**/stepRunner*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/core/stepRunner.ts:534 → tests/**/stepRunner*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/core/stepToolExecutor.ts",

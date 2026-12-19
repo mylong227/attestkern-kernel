@@ -3,7 +3,7 @@ import type { ModelRequest } from '../../contracts/ports/model/model.ts';
 import { Canonical } from '../context/canonical.ts';
 
 /**
- * 模型请求的稳定哈希（R10/D1）：把「发给模型的 prompt 字节」变成一个可比对的指纹。
+ * 模型请求的稳定指纹（R10/D1）：把「发给模型的 prompt 字节」变成一个可比对的指纹。
  *
  * 判据形状：`of(request)` 落进本步 `model` 事件 payload 的 `requestHash`（可观测事实）；
  * 回滚到检查点后重跑同一步，再取一次 `of(request)` 与历史值比对——**逐字节等价**即成立，
@@ -22,22 +22,19 @@ import { Canonical } from '../context/canonical.ts';
  * 最新工具结果也会换对象），它与新增消息一起重算；复用前逐个核对「同一对象且自有字段的值没被换掉」
  * （{@link Canonical.sameIdentity}），任何一条不满足就整份重算；两条路径的输出逐字节相同。
  *
- * 为什么需要它（原 history/RESEARCH-2026-11J.md §5.3，随 R22 文档清偿退役——git 历史可溯）：事件序 / 投影 / 压缩三层确定性已有判据，
- * 但「回滚到检查点后，下一次发给模型的请求与当时那次等价」此前没有任何端到端判据。
+ * 状态归属（阶段 2 步骤 3）：前缀缓存持有者是本实例，由 {@link SessionScopedState} 按会话持有；
+ * 不再是进程级 `static slots`（跨会话共享、测试靠全局 reset 隔离）。实测缓存命中提速 3.5x–12x
+ * （`.tmp/baseline/modelRequestHashBench.log`），故保留增量缓存而非退化成无缓存纯函数。
  */
-export class ModelRequestHash {
-  /** 纯静态类：禁止实例化。 */
-  // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
-  /* v8 ignore next 1 */
-  private constructor() {}
-  /** 最多记住几条请求的前缀（同一进程里多会话交错推进时各占一槽；LRU 淘汰）。 */
+export class ModelRequestFingerprint {
+  /** 最多记住几条请求的前缀（同一会话相邻两步共享一份；LRU 淘汰）。 */
   private static readonly MAX_SLOTS = 4;
 
   /**
    * 最近几条请求的前缀状态，按首条消息对象分槽（同一会话相邻两步的首条消息是同一对象）。
    * 同步计算、写后即用，不存在两条请求交错复用的问题；只保留最近几条请求的消息对象引用，不累积。
    */
-  private static slots: readonly {
+  private slots: readonly {
     readonly key: object;
     readonly elements: readonly unknown[];
     readonly guards: readonly (readonly unknown[])[];
@@ -45,34 +42,40 @@ export class ModelRequestHash {
   }[] = [];
 
   /**
+   * @param hashFactory 哈希工厂：给定算法名返回可增量 `update` 的哈希对象；缺省为 node:crypto 的 sha256。
+   *   测试可注入 fake 验证「构造处可见依赖、不靠静态覆写」；生产路径零参数即原行为。
+   */
+  public constructor(private readonly hashFactory: (algorithm: string) => Hash = createHash) {}
+
+  /**
    * 请求的稳定哈希（sha256 十六进制，64 字符）。
    * @param request 模型请求（只取 `messages` 与 `tools`，见类文档的口径）。
    * @returns 规范字节串的 sha256 摘要。
    */
-  public static of(request: ModelRequest): string {
+  public of(request: ModelRequest): string {
     const messages = request.messages;
     const tools = request.tools;
     // 越出契约的输入（不是数组）：整体走规范序列化，任何输入下都与 canonicalOf 逐字节一致。
     if (!Array.isArray(messages) || !Array.isArray(tools)) {
-      return createHash('sha256').update(Canonical.stableStringify({ messages, tools }), 'utf8').digest('hex');
+      return this.hashFactory('sha256').update(this.canonicalOf(request), 'utf8').digest('hex');
     }
     // 末条不进前缀状态（动态尾段 / 最新工具结果每步可能换对象）：稳定前缀长度 = 总数 − 1。
     const stable = Math.max(0, messages.length - 1);
     const keyed = messages[0] !== null && typeof messages[0] === 'object' ? messages[0] : undefined;
-    const slot = keyed === undefined ? undefined : ModelRequestHash.take(keyed, stable, messages);
+    const slot = keyed === undefined ? undefined : this.take(keyed, stable, messages);
     // 前缀失效 ⇒ 整份重算：与整体规范序列化同一种写法（一次 stringify，不逐条喂），只去掉数组的收尾括号。
     // 前缀命中 ⇒ 接着上一次的状态，只喂稳定前缀里新增的消息（每条前面补一个逗号）。
     const hash = slot === undefined
-      ? createHash('sha256').update(`{"messages":${Canonical.stableStringify(messages.slice(0, stable)).slice(0, -1)}`)
+      ? this.hashFactory('sha256').update(`{"messages":${Canonical.stableStringify(messages.slice(0, stable)).slice(0, -1)}`)
       : slot.state.copy();
     const guards: (readonly unknown[])[] = slot === undefined ? messages.slice(0, stable).map(Canonical.identityOf) : [...slot.guards];
     for (let index = guards.length; index < stable; index += 1) {
-      hash.update(`,${ModelRequestHash.elementText(messages[index])}`);
+      hash.update(`,${ModelRequestFingerprint.elementText(messages[index])}`);
       guards.push(Canonical.identityOf(messages[index]));
     }
     // 留下「吃完稳定前缀、还没写收尾括号」的状态：下一次新增的消息前面恰好只差一个逗号。
-    if (keyed !== undefined && stable > 0) ModelRequestHash.remember({ key: keyed, elements: messages.slice(0, stable), guards, state: hash.copy() });
-    for (let index = stable; index < messages.length; index += 1) hash.update(`${index === 0 ? '' : ','}${ModelRequestHash.elementText(messages[index])}`);
+    if (keyed !== undefined && stable > 0) this.remember({ key: keyed, elements: messages.slice(0, stable), guards, state: hash.copy() });
+    for (let index = stable; index < messages.length; index += 1) hash.update(`${index === 0 ? '' : ','}${ModelRequestFingerprint.elementText(messages[index])}`);
     return hash.update(`],"tools":${Canonical.stableStringify(tools)}}`).digest('hex');
   }
 
@@ -85,8 +88,8 @@ export class ModelRequestHash {
    * @param b 第二个请求。
    * @returns 规范字节串相等时为 true。
    */
-  public static same(a: ModelRequest, b: ModelRequest): boolean {
-    return ModelRequestHash.canonicalOf(a) === ModelRequestHash.canonicalOf(b);
+  public same(a: ModelRequest, b: ModelRequest): boolean {
+    return this.canonicalOf(a) === this.canonicalOf(b);
   }
 
   /**
@@ -96,7 +99,7 @@ export class ModelRequestHash {
    * @param request 模型请求。
    * @returns 可字节比较的 JSON 串。
    */
-  public static canonicalOf(request: ModelRequest): string {
+  public canonicalOf(request: ModelRequest): string {
     return Canonical.stableStringify({
       messages: request.messages,
       tools: request.tools,
@@ -111,8 +114,8 @@ export class ModelRequestHash {
    * @param messages 本次消息。
    * @returns 可接着算的那一槽；不可复用时为 undefined。
    */
-  private static take(key: object, stable: number, messages: readonly unknown[]): (typeof ModelRequestHash.slots)[number] | undefined {
-    const slot = ModelRequestHash.slots.find((item) => item.key === key);
+  private take(key: object, stable: number, messages: readonly unknown[]): ModelRequestFingerprint['slots'][number] | undefined {
+    const slot = this.slots.find((item) => item.key === key);
     if (slot === undefined || slot.elements.length === 0 || slot.elements.length > stable) return undefined;
     for (let index = 0; index < slot.elements.length; index += 1) {
       if (messages[index] !== slot.elements[index]) return undefined;
@@ -122,9 +125,9 @@ export class ModelRequestHash {
   }
 
   /** 记下这次的前缀：同一槽续到末尾（最近使用），超出上限时淘汰最久未用的。 */
-  private static remember(slot: (typeof ModelRequestHash.slots)[number]): void {
-    ModelRequestHash.slots = [...ModelRequestHash.slots.filter((item) => item.key !== slot.key), slot]
-      .slice(-ModelRequestHash.MAX_SLOTS);
+  private remember(slot: ModelRequestFingerprint['slots'][number]): void {
+    this.slots = [...this.slots.filter((item) => item.key !== slot.key), slot]
+      .slice(-ModelRequestFingerprint.MAX_SLOTS);
   }
 
   /**

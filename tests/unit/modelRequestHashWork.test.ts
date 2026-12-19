@@ -28,8 +28,11 @@ import {
 } from '../../src/index.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Canonical } from '../../src/kernel/context/canonical.ts';
-import { ModelRequestHash } from '../../src/kernel/core/modelRequestHash.ts';
+import { ModelRequestFingerprint } from '../../src/kernel/core/modelRequestFingerprint.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/modelMessage.ts';
+
+/** 单个实例贯穿本文件全部用例：前缀记忆跨用例延续（与旧 static slots 语义一致）。 */
+const fingerprint = new ModelRequestFingerprint();
 /** 数 `Canonical.canonicalize` 落在被观察对象上的次数（用完必须 `restore()`）。 */
 class CanonicalCounter {
   private calls = 0;
@@ -78,24 +81,24 @@ test('请求哈希按前缀增量：共享前缀时只规范化新增消息；�
   const counter = new CanonicalCounter();
   try {
     counter.watch([...first, ...added]);
-    ModelRequestHash.of({ messages: first, tools: [] });
+    fingerprint.of({ messages: first, tools: [] });
     assert.equal(counter.take(), 50, '首次哈希：每条消息各规范化一次');
 
-    ModelRequestHash.of({ messages: [...first, ...added], tools: [] });
+    fingerprint.of({ messages: [...first, ...added], tools: [] });
     assert.equal(counter.take(), 3, '前缀命中：旧消息 0 次；上一步末条（可能被重建）与新增消息各 1 次');
 
-    ModelRequestHash.of({ messages: [...first, ...added], tools: [{ name: 'nop', description: '空操作', parameters: { type: 'object' } }] });
+    fingerprint.of({ messages: [...first, ...added], tools: [{ name: 'nop', description: '空操作', parameters: { type: 'object' } }] });
     assert.equal(counter.take(), 1, '只换 tools：消息只重算末条，稳定前缀 0 次');
 
     // 原地改写第 10 条消息：守卫必须判否，否则哈希停留在改写前的值。
     const mutated = [...first, ...added];
     (mutated[9] as unknown as { content: string }).content = '原地改写';
     const request = { messages: mutated, tools: [] };
-    const hashed = ModelRequestHash.of(request);
+    const hashed = fingerprint.of(request);
     assert.equal(counter.take(), 52, '守卫判否 ⇒ 整份重算');
     assert.equal(hashed, referenceOf(request), '重算的结果与参照一致');
     counter.take(); // 参照公式自己的规范化不计入下面的工作量。
-    ModelRequestHash.of(request);
+    fingerprint.of(request);
     assert.equal(counter.take(), 1, '紧随其后同一请求：稳定前缀命中，只有末条进摘要');
   } finally {
     counter.restore();
@@ -108,8 +111,8 @@ test('全新对象实例的等价请求不命中前缀（实例无关），哈�
     const first = messagesOf(5, '同一份内容');
     const rebuilt = messagesOf(5, '同一份内容');
     counter.watch(rebuilt);
-    ModelRequestHash.of({ messages: first, tools: [] });
-    assert.equal(ModelRequestHash.of({ messages: rebuilt, tools: [] }), ModelRequestHash.of({ messages: first, tools: [] }));
+    fingerprint.of({ messages: first, tools: [] });
+    assert.equal(fingerprint.of({ messages: rebuilt, tools: [] }), fingerprint.of({ messages: first, tools: [] }));
     assert.equal(counter.take(), 5, '对象身份不同 ⇒ 全部重新规范化（正确性不依赖身份）');
   } finally {
     counter.restore();
@@ -126,11 +129,11 @@ test('动态 system 尾段每步重建：稳定前缀仍命中，旧尾段已不
     const tail2: ModelMessage = { role: 'system', content: 'repo-map 第二版' };
     counter.watch([system, user, tail1]);
     const first = { messages: [system, user, tail1], tools: [] };
-    const hashedFirst = ModelRequestHash.of(first);
+    const hashedFirst = fingerprint.of(first);
     assert.equal(counter.take(), 3, '首次：全部消息各规范化一次');
 
     const second = { messages: [system, user, assistant, tail2], tools: [] };
-    const hashedSecond = ModelRequestHash.of(second);
+    const hashedSecond = fingerprint.of(second);
     assert.equal(counter.take(), 0, '稳定前缀不再规范化；旧尾段已不在新请求里');
     assert.equal(hashedSecond, referenceOf(second), '尾段重建不改变哈希口径');
     assert.notEqual(hashedSecond, hashedFirst, '尾段内容不同 ⇒ 请求哈希不同');
@@ -146,17 +149,17 @@ test('多条请求序列交错推进时各自命中各自的槽；被淘汰的�
     const sessionA = messagesOf(3, 'A');
     const sessionB = messagesOf(3, 'B');
     counter.watch([...sessionA, ...sessionB]);
-    ModelRequestHash.of({ messages: sessionA, tools: [] });
-    ModelRequestHash.of({ messages: sessionB, tools: [] });
+    fingerprint.of({ messages: sessionA, tools: [] });
+    fingerprint.of({ messages: sessionB, tools: [] });
     assert.equal(counter.take(), 6, '两条序列首次各 3 次');
-    ModelRequestHash.of({ messages: [...sessionA, ...messagesOf(1, 'A新增')], tools: [] });
-    ModelRequestHash.of({ messages: [...sessionB, ...messagesOf(1, 'B新增')], tools: [] });
+    fingerprint.of({ messages: [...sessionA, ...messagesOf(1, 'A新增')], tools: [] });
+    fingerprint.of({ messages: [...sessionB, ...messagesOf(1, 'B新增')], tools: [] });
     assert.equal(counter.take(), 2, '交错推进：稳定前缀都没有重新规范化（各只重算上一步末条）');
 
     // 槽位上限 4：再放进 4 条不同首消息的序列后，A 的槽被淘汰 ⇒ 再延伸 A 时整份重算。
-    for (let index = 0; index < 4; index += 1) ModelRequestHash.of({ messages: messagesOf(2, `另一条序列 ${String(index)}-`), tools: [] });
+    for (let index = 0; index < 4; index += 1) fingerprint.of({ messages: messagesOf(2, `另一条序列 ${String(index)}-`), tools: [] });
     const extended = { messages: [...sessionA, ...messagesOf(1, 'A又新增')], tools: [] };
-    const hashed = ModelRequestHash.of(extended);
+    const hashed = fingerprint.of(extended);
     assert.equal(counter.take(), 3, '被淘汰的序列：3 条旧消息全部重算');
     assert.equal(hashed, referenceOf(extended), '重算的结果与参照一致');
   } finally {

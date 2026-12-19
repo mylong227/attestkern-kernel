@@ -29,7 +29,7 @@ import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/
 import type { LoopResultObservation } from './loop/loopGuard.ts';
 import { CancelledError } from './loop/cancelledError.ts';
 import { StepCancellation } from './loop/stepCancellation.ts';
-import { ModelRequestHash } from './modelRequestHash.ts';
+import { ModelRequestFingerprint } from './modelRequestFingerprint.ts';
 import { log } from '../util/logger.ts';
 import { TokenCount } from '../util/tokenCount.ts';
 
@@ -78,7 +78,7 @@ export class StepRunner {
   /** 本步实际送出上下文的占用快照（随 model 事件落日志，UI 容量面板读实测值）。 */
   private lastContext: ModelContextSnapshot | undefined;
   /**
-   * 本步**最后一次实际请求**的 prompt 稳定哈希（R10/D1，见 {@link ModelRequestHash}）。
+   * 本步**最后一次实际请求**的 prompt 稳定哈希（R10/D1，见 {@link ModelRequestFingerprint}）。
    *
    * 口径：只认本步第一个请求——续写 / 溢出压缩重试 / 过载降级都会从派生上下文再发请求，
    * 若让它们覆盖，回滚判据就会拿「一条派生请求」去比历史，等价性失去意义（`invoke` 用
@@ -86,6 +86,12 @@ export class StepRunner {
    * 落点：随本步 `model` 事件 payload 的 `requestHash` 成为可观测事实。
    */
   private lastRequestHash: string | undefined;
+  /**
+   * 请求指纹实例（阶段 2 步骤 3）：优先复用会话级的 `deps.sessionState.requestFingerprint`
+   * （跨回合共享前缀缓存、会话间隔离）；直接构造的测试装配无 sessionState 时自建一份，
+   * 行为等价单回合（与 `sessionState` 的既有 fallback 口径一致）。
+   */
+  private readonly requestFingerprint: ModelRequestFingerprint;
   /**
    * 本步主请求实际送出的工具数组（M88：兜底摘要沿用同一数组）。
    *
@@ -193,6 +199,7 @@ export class StepRunner {
    *   signal / reasoningEffort，其余字段转发给两个协作者。
    */
   public constructor(private readonly deps: StepRunnerDeps) {
+    this.requestFingerprint = deps.sessionState?.requestFingerprint ?? new ModelRequestFingerprint();
     this.contextBuilder = new StepContextBuilder(deps);
     this.toolExecutor = new StepToolExecutor(deps);
     // 与压缩器共享同一 TokenEstimator：容量分解器、压缩路径与回合预算的三套并行缓存栈合一
@@ -489,7 +496,7 @@ export class StepRunner {
     request.maxOutputTokens = this.tokenBudget.outputLimit(request, kind);
     // R10/D1：记录本步**最后一次实际请求**的 prompt 指纹（覆盖写：压缩重试/降级后
     // 模型真正看到的是最后一条请求；首次尝试的指纹不是最终事实）。
-    if (kind === 'step') this.lastRequestHash = ModelRequestHash.of(request);
+    if (kind === 'step') this.lastRequestHash = this.requestFingerprint.of(request);
     const snapshot = this.snapshotOf(messages, tools, kind === 'auxiliary');
     if (kind !== 'auxiliary') this.lastContext = snapshot;
     const startedAtMs = Date.now();

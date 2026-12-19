@@ -1,4 +1,5 @@
 import { ContextPrefixMeter } from '../../context/contextPrefixMeter.ts';
+import { ModelRequestFingerprint } from '../modelRequestFingerprint.ts';
 import type { ToolPlanState } from "./sessionScopedState/toolPlanState.ts";
 export type { ToolPlanState } from "./sessionScopedState/toolPlanState.ts";
 
@@ -15,6 +16,11 @@ export type { ToolPlanState } from "./sessionScopedState/toolPlanState.ts";
 export class SessionScopedState {
   /** 相邻请求前缀复用率计量器（跨回合复用同一实例）。 */
   public readonly prefixMeter = new ContextPrefixMeter();
+  /**
+   * 请求 prompt 稳定指纹（阶段 2 步骤 3）：前缀增量缓存从进程级 static slots 迁到本会话实例，
+   * 同一会话跨回合共享；不同会话/不同 Runtime 天然隔离，测试不再靠全局 reset。
+   */
+  public readonly requestFingerprint = new ModelRequestFingerprint();
   /** 工具暴露稳定集（跨回合 only-grow）。 */
   public readonly toolPlan: ToolPlanState = { orderedVisible: [] };
 }

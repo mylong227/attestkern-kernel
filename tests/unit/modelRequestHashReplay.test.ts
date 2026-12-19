@@ -62,7 +62,7 @@ const gitAvailable = ((): boolean => {
     return false;
   }
 })();
-import { ModelRequestHash } from '../../src/kernel/core/modelRequestHash.ts';
+import { ModelRequestFingerprint } from '../../src/kernel/core/modelRequestFingerprint.ts';
 import { AgentStepAssembler } from '../../src/kernel/core/agentStepAssembler.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
@@ -73,6 +73,10 @@ import { LongHorizonCoordinator } from '../../src/kernel/core/longHorizonCoordin
 import { SteeringQueue } from '../../src/kernel/core/steering/steeringQueue.ts';
 import { TokenEstimatorCalibrator } from '../../src/kernel/context/tokenEstimatorCalibrator.ts';
 import { CalibrationUnitsJournal } from '../../src/kernel/security/calibrationUnitsJournal.ts';
+
+/** 贯穿本文件的实例：前缀记忆跨用例延续（与旧 static slots 语义一致）。 */
+const fingerprint = new ModelRequestFingerprint();
+
 /** 确定性回放域：这些开关只影响注入面，必须在构造任何装配前钉死（进程级，afterAll 还原）。 */
 const PINNED_ENV: Readonly<Record<string, string>> = {
   // repo-map 会读工作区文件树；回放判据只关心「事件 → prompt」这一段。
@@ -189,7 +193,7 @@ class ProbeModel implements ModelPort {
     }
     this.mainCalls += 1;
     this.requests.push(request);
-    this.hashes.push(ModelRequestHash.of(request));
+    this.hashes.push(fingerprint.of(request));
     await this.onMainRequest(request, this.mainCalls);
     if (this.mainCalls === 1) {
       return {
@@ -370,7 +374,7 @@ test.skipIf(!gitAvailable)('回滚到检查点后重跑同一步：新 requestHa
       '回滚后重跑同一步的 requestHash 必须与历史逐字节等价（R10/D1 判据）',
     );
     assert.ok(
-      ModelRequestHash.same(replayedRequest, historicalRequest),
+      fingerprint.same(replayedRequest, historicalRequest),
       '规范字节串也必须相等（判据不依赖哈希抗碰撞假设）',
     );
     assert.notEqual(replayHash, firstHash, '回放请求是第二步的上下文，不得退化成第一步');
@@ -385,12 +389,12 @@ test.skipIf(!gitAvailable)('回滚到检查点后重跑同一步：新 requestHa
       ),
     };
     assert.equal(
-      ModelRequestHash.same(replayedRequest, mutated),
+      fingerprint.same(replayedRequest, mutated),
       false,
       '变异：回滚后改了一个字，same 必须为 false',
     );
     assert.notEqual(
-      ModelRequestHash.of(mutated),
+      fingerprint.of(mutated),
       replayHash,
       '变异：回滚后改了一个字，requestHash 必须变',
     );
@@ -400,7 +404,7 @@ test.skipIf(!gitAvailable)('回滚到检查点后重跑同一步：新 requestHa
   }
 });
 
-test('ModelRequestHash：键序/实例无关、易变旋钮不入哈希、tools 与 messages 都算数', () => {
+test('ModelRequestFingerprint：键序/实例无关、易变旋钮不入哈希、tools 与 messages 都算数', () => {
   const request: ModelRequest = {
     messages: [{ role: 'user', content: '同一个请求' }],
     tools: [
@@ -430,8 +434,8 @@ test('ModelRequestHash：键序/实例无关、易变旋钮不入哈希、tools 
     ],
     messages: [{ content: '同一个请求', role: 'user' }],
   };
-  assert.equal(ModelRequestHash.of(request), ModelRequestHash.of(rewritten), '键序无关');
-  assert.equal(ModelRequestHash.same(request, rewritten), true, '正对照：等价请求不得误报');
+  assert.equal(fingerprint.of(request), fingerprint.of(rewritten), '键序无关');
+  assert.equal(fingerprint.same(request, rewritten), true, '正对照：等价请求不得误报');
   // 易变/采样旋钮不在 prompt 字节里，改它们不改指纹。
   const retuned: ModelRequest = {
     ...request,
@@ -440,8 +444,8 @@ test('ModelRequestHash：键序/实例无关、易变旋钮不入哈希、tools 
     reasoningEffort: 'high',
   };
   assert.equal(
-    ModelRequestHash.of(retuned),
-    ModelRequestHash.of(request),
+    fingerprint.of(retuned),
+    fingerprint.of(request),
     'temperature/maxOutputTokens/reasoningEffort 不属于 prompt 字节',
   );
   // 变异 ①：一条消息改一个字。
@@ -449,12 +453,12 @@ test('ModelRequestHash：键序/实例无关、易变旋钮不入哈希、tools 
     ...request,
     messages: [{ role: 'user', content: '同一个请求。' }],
   };
-  assert.equal(ModelRequestHash.same(request, mutatedMessage), false, '消息改一个字必须判不等');
+  assert.equal(fingerprint.same(request, mutatedMessage), false, '消息改一个字必须判不等');
   // 变异 ②：tools 也必须入哈希（只哈希 messages 的实现会在这里漏判）。
   const mutatedTool: ModelRequest = {
     ...request,
     tools: [{ ...(request.tools[0] as ToolDefinition), description: '记录一条确定性笔记本' }],
   };
-  assert.equal(ModelRequestHash.same(request, mutatedTool), false, '工具描述改一个字必须判不等');
+  assert.equal(fingerprint.same(request, mutatedTool), false, '工具描述改一个字必须判不等');
 });
 

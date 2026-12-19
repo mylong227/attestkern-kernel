@@ -110,7 +110,7 @@ export class SessionRecorder {
    * @param usage 本次模型调用的 token 用量与成本计量。
    * @param modelName 产生该用量的模型名（路由/多模型时区分归属）。
    * @param context 可选的上下文占用快照（输入 token 实测口径）。
-   * @param requestHash 可选的请求 prompt 哈希（见 `ModelRequestHash`）。
+   * @param requestHash 可选的请求 prompt 哈希（见 `ModelRequestFingerprint`）。
    * @returns 落盘并广播后的 model 事件。
    */
   public usage(
