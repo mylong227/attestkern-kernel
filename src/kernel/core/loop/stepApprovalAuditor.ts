@@ -1,4 +1,4 @@
-import type { AuditRecorder } from '../../receipts/auditRecorder.ts';
+import type { AuditRecorderPort } from '../../../contracts/ports/receipts/auditRecorderPort.ts';
 import type { ToolApprovalEvent } from '../../../contracts/ports/runtime/toolGatePort.ts';
 
 /**
@@ -10,7 +10,7 @@ export class StepApprovalAuditor {
   /**
    * @param audit 执行前审计记录器（可选）。
    */
-  public constructor(private readonly audit: AuditRecorder | undefined) {}
+  public constructor(private readonly audit: AuditRecorderPort | undefined) {}
 
   /**
    * 写一条 approval 记录。

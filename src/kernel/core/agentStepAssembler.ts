@@ -255,6 +255,8 @@ export class AgentStepAssembler {
       attachmentRoot: deps.runtime.storage.location,
       // P0 AAT：执行前决策记录（库级默认关；AttestKernel.create 缺省开）。
       auditRecords: sections.workspace.auditRecords === true,
+      // 阶段3步骤3.2-b：审计链工厂从 runtime 透传（core 只认端口，不 import receipts 实现）。
+      auditRecorderFactory: deps.runtime.auditRecorderFactory,
       policySnapshotHash,
       ...(sections.workspace.auditPrincipal !== undefined
         ? { auditPrincipal: sections.workspace.auditPrincipal }

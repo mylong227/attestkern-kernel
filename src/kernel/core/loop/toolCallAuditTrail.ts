@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 import { log } from '../../util/logger.ts';
 import { Jcs } from '../../../foundation/jcs.ts';
-import { AuditRecorder } from '../../receipts/auditRecorder.ts';
+import type { AuditRecorderPort } from '../../../contracts/ports/receipts/auditRecorderPort.ts';
 import { ConformalEvidenceBuilder } from '../../security/conformalEvidenceBuilder.ts';
 import type { CalibrationUnitsJournal } from '../../security/calibrationUnitsJournal.ts';
 import type { ConformalDecisionEvidence } from '../../../contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
@@ -29,7 +30,7 @@ const MAX_WRITTEN_SNAPSHOTS = 256;
  */
 export class ToolCallAuditTrail {
   /** 执行前审计记录器（AAT；未开启时 undefined）。 */
-  private readonly audit: AuditRecorder | undefined;
+  private readonly audit: AuditRecorderPort | undefined;
   /** 共形放行证据源（M47；未启用校准时 undefined）。 */
   private readonly conformalEvidence: ConformalEvidenceSource | undefined;
   /** 校准单元 sidecar 增量规划器（M47；可选，缺省每回合全量）。 */
@@ -54,7 +55,13 @@ export class ToolCallAuditTrail {
    * @param deps 单步依赖契约（此处只消费审计/共形相关字段）。
    */
   public constructor(deps: StepRunnerDeps) {
-    this.audit = deps.auditRecords === true ? AuditRecorder.fromSink(deps.recorder) : undefined;
+    // 阶段3步骤3.2-b：审计链从注入工厂恢复（auditRecords 开启时必须注入，fail-closed）。
+    if (deps.auditRecords === true && deps.auditRecorderFactory === undefined) {
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, '审计记录已开启但未注入 auditRecorderFactory');
+    }
+    this.audit = deps.auditRecords === true
+      ? deps.auditRecorderFactory?.fromSink(deps.recorder)
+      : undefined;
     this.conformalEvidence = deps.conformalEvidence;
     this.journal = deps.calibrationUnitsJournal;
     this.recorder = deps.recorder;
@@ -67,7 +74,7 @@ export class ToolCallAuditTrail {
    * 审计记录器（CTA/委托等旁路需要与决策记录同一条链时取用）。
    * @returns 未开启审计时为 undefined。
    */
-  public get auditRecorder(): AuditRecorder | undefined {
+  public get auditRecorder(): AuditRecorderPort | undefined {
     return this.audit;
   }
 
@@ -227,7 +234,7 @@ export class ToolCallAuditTrail {
    * @param record 审计记录。
    * @returns 无返回值。
    */
-  public appendDelegation(record: Parameters<AuditRecorder['append']>[0]): void {
+  public appendDelegation(record: Parameters<AuditRecorderPort['append']>[0]): void {
     this.audit?.append(record);
   }
 

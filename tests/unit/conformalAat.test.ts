@@ -22,6 +22,7 @@ import { ConformalEvidenceBuilder } from '../../src/kernel/security/conformalEvi
 import { CalibrationUnitsJournal } from '../../src/kernel/security/calibrationUnitsJournal.ts';
 import { AatExporter } from '../../src/kernel/receipts/aatExporter.ts';
 import { ConformalAatVerifier } from '../../src/kernel/receipts/conformalAatVerifier.ts';
+import { AuditRecorderFactory } from '../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import type { ApprovalDecision } from '../../src/contracts/ports/runtime/approval/approvalDecision.ts';
 import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
 import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval/approvalRequest.ts';
@@ -84,6 +85,7 @@ const runRelaxed = async (
     recorder,
     sessionId,
     auditRecords: true,
+    auditRecorderFactory: new AuditRecorderFactory(),
     policySnapshotHash: 'a'.repeat(64),
     tools: new ReadToolPort(),
     ...(options.enabled
@@ -509,6 +511,7 @@ test('m47：unit sidecar 全量+增量，全类摘要可重算', async () => {
     recorder,
     sessionId,
     auditRecords: true,
+    auditRecorderFactory: new AuditRecorderFactory(),
     policySnapshotHash: 'a'.repeat(64),
     tools: new ReadToolPort(),
     calibration: port,

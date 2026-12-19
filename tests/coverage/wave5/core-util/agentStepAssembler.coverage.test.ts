@@ -22,6 +22,7 @@ import { CancellationToken } from '../../../../src/kernel/core/loop/cancellation
 import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { SteeringQueue } from '../../../../src/kernel/core/steering/steeringQueue.ts';
 import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
+import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import type { TokenEstimatorCalibrator } from '../../../../src/kernel/context/tokenEstimatorCalibrator.ts';
 
 /** 默认脚本模型（装配只读 `name`）。 */
@@ -50,6 +51,7 @@ const runtimeOf = (config: Record<string, unknown>, overrides: Record<string, un
     supervisor: {},
     spiller: {},
     storage: { location: 'C:\\attestkern-cov-r-state' },
+    auditRecorderFactory: new AuditRecorderFactory(),
     retrieval: {},
     ...overrides,
   }) as never;

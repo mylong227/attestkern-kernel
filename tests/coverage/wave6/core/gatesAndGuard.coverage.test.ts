@@ -17,6 +17,7 @@ import { ToolExecutionGuard } from '../../../../src/kernel/core/loop/toolExecuti
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { DelegationChain } from '../../../../src/kernel/security/delegationChain.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
@@ -182,6 +183,7 @@ test('ToolCallAuditTrail：审计关闭时全零开销；开启后 heartbeat/决
   const on = new ToolCallAuditTrail({
     recorder,
     auditRecords: true,
+    auditRecorderFactory: new AuditRecorderFactory(),
     policySnapshotHash: 'hash-1',
     auditPrincipal: 'tester',
   } as unknown as StepRunnerDeps);

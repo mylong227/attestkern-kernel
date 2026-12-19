@@ -14,7 +14,6 @@ import { ConfigSections, type ConfigView } from '../config/configSections.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
-import { AuditRecorder } from '../receipts/auditRecorder.ts';
 import { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import { CapabilityLedger } from '../security/capabilityLedger.ts';
@@ -344,8 +343,13 @@ export class Agent implements AgentPort {
       );
     }
     // P0 AAT：策略快照进审计链（执行前决策记录据此绑定；策略变化时每回合追加一条）。
+    // 阶段3步骤3.2-b：审计链工厂由组合根注入；审计开启但缺工厂 fail-closed（ADR-006）。
     if (workspace.auditRecords === true) {
-      AuditRecorder.fromSink(recorder).append({
+      const factory = this.runtime.auditRecorderFactory;
+      if (factory === undefined) {
+        throw new AttestError(ErrorCode.NOT_CONFIGURED, '审计记录已开启但未注入 auditRecorderFactory');
+      }
+      factory.fromSink(recorder).append({
         kind: 'policy_snapshot',
         at: new Date().toISOString(),
         snapshot: policySnapshot,

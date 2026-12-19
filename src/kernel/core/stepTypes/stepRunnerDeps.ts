@@ -1,4 +1,5 @@
 import type { AttachmentSpillPort } from "../../../contracts/ports/context/attachmentSpillPort.ts";
+import type { AuditRecorderFactoryPort } from "../../../contracts/ports/receipts/auditRecorderFactoryPort.ts";
 import type { RepoMapContextEnginePort } from "../../../contracts/ports/context/repoMapContextEnginePort.ts";
 import type { RetrievalContextPort } from "../../../contracts/ports/context/retrievalContextPort.ts";
 import type { ToolResultSpillerPort } from "../../../contracts/ports/context/toolResultSpillerPort.ts";
@@ -246,6 +247,11 @@ export interface StepRunnerDeps {
    * 开启后 `StepToolExecutor` 在门禁裁决后、执行前追加 `audit` 事件。
    */
   readonly auditRecords?: boolean | undefined;
+  /**
+   * 审计记录器工厂（阶段3步骤3.2-b；auditRecords 开启时必须注入）：core 从本端口恢复审计链，
+   * 不 import `AuditRecorder` 实现。由 AgentStepAssembler 从 runtime 透传。
+   */
+  readonly auditRecorderFactory?: AuditRecorderFactoryPort | undefined;
   /** 本会话策略快照哈希（决策记录绑定；未启用审计时忽略）。 */
   readonly policySnapshotHash?: string | undefined;
   /** 审计记录里的授权主体（可选；AAT principal）。 */

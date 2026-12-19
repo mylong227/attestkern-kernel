@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { AuditRecorderPort } from '../../../contracts/ports/receipts/auditRecorderPort.ts';
 import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { CtaMode } from '../../../contracts/ports/security/contextTaint/ctaMode.ts';
@@ -9,7 +10,6 @@ import type { ToolEffectClass } from '../../../contracts/ports/security/contextT
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
-import { AuditRecorder } from '../../receipts/auditRecorder.ts';
 import { Jcs } from '../../../foundation/jcs.ts';
 import { ContextTaint } from '../../security/contextTaint/contextTaint.ts';
 import { TaintAttestationBuilder } from '../../security/taintAttestationBuilder.ts';
@@ -29,7 +29,7 @@ export type { StepCtaEnforcerOptions } from "./stepCtaEnforcer/stepCtaEnforcerOp
  */
 export class StepCtaEnforcer {
   private readonly mode: CtaMode;
-  private readonly audit: AuditRecorder | undefined;
+  private readonly audit: AuditRecorderPort | undefined;
   private readonly stepUp: StepUpPort | undefined;
   private readonly signer: AgentIdentityPort | undefined;
   private taint: ContextTaint | undefined;

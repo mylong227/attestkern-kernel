@@ -48,6 +48,7 @@ import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { SupervisorKernel } from '../supervisor/supervisorKernel.ts';
 import { log } from '../util/logger.ts';
 import { ServiceKeys } from './serviceKeys.ts';
+import { AuditRecorderFactory } from '../receipts/auditRecorder/auditRecorderFactory.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -124,9 +125,8 @@ export class Runtime {
     const runtime: AttestRuntime = {
       projectInstructionsLoader,
       config,
-      // 阶段 1 / M1：核心旋钮在组合根解析一次并冻结，注入供所有核心消费者共享。
-      // 这是 `ATTESTKERN_*` 在主循环里的唯一读取点；核心不再各自 `fromProcess()` 重读 env。
-      flags: RuntimeFlags.fromProcess(),
+      auditRecorderFactory: new AuditRecorderFactory(), // 阶段3.2-b：组合根装配审计工厂，core 只认端口
+      flags: RuntimeFlags.fromProcess(), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
       envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
       model: config.model,
       tools: config.tools,

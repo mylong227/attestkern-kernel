@@ -17,6 +17,7 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
+import { AuditRecorderFactory } from '../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import type { AuditEventPayload } from '../../src/contracts/ports/receipts/auditRecord.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
@@ -59,6 +60,7 @@ const executorOf = (gate: ToolGate, recorder: SessionRecorder): StepToolExecutor
     recorder,
     tools: new EchoTools(),
     auditRecords: true,
+    auditRecorderFactory: new AuditRecorderFactory(),
   } as unknown as StepRunnerDeps);
 
 test('共享 ToolGate：并发会话的审批审计记录互不串账', async () => {

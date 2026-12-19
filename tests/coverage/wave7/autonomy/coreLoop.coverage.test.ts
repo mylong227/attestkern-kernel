@@ -19,6 +19,7 @@ import { ToolCallAuditTrail } from '../../../../src/kernel/core/loop/toolCallAud
 import { CalibratedApprovalPort } from '../../../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
 import { ToolExecutionGuard } from '../../../../src/kernel/core/loop/toolExecutionGuard.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval/approvalPort.ts';
 import type { AutonomyCalibrator } from '../../../../src/kernel/security/autonomyCalibrator.ts';
 import type { ConformalDecisionEvidence } from '../../../../src/contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
@@ -58,6 +59,7 @@ test('ToolCallAuditTrail：共形证据工具名不匹配 ⇒ 告警并丢弃（
   const trail = new ToolCallAuditTrail({
     recorder: recorderOf(),
     auditRecords: true,
+    auditRecorderFactory: new AuditRecorderFactory(),
     conformalEvidence: source,
   } as unknown as StepRunnerDeps);
   assert.equal(trail.takeConformal(SESSION, 'c1', 'read_file'), undefined);
@@ -69,6 +71,7 @@ test('ToolCallAuditTrail：同批快照只落一次；超过 256 个快照 FIFO 
   const trail = new ToolCallAuditTrail({
     recorder,
     auditRecords: true,
+    auditRecorderFactory: new AuditRecorderFactory(),
   } as unknown as StepRunnerDeps);
   const write = (units: readonly unknown[]): void => {
     const evidence = evidenceOf({
@@ -96,7 +99,11 @@ test('ToolCallAuditTrail：同批快照只落一次；超过 256 个快照 FIFO 
 
 test('ToolCallAuditTrail：旧调用方缺 callId ⇒ approval 记录摘要为空串', () => {
   const recorder = recorderOf();
-  const trail = new ToolCallAuditTrail({ recorder, auditRecords: true } as unknown as StepRunnerDeps);
+  const trail = new ToolCallAuditTrail({
+    recorder,
+    auditRecords: true,
+    auditRecorderFactory: new AuditRecorderFactory(),
+  } as unknown as StepRunnerDeps);
   const observer = trail.approvalObserver();
   observer({ phase: 'request', sessionId: SESSION, callId: 'missing', toolName: 'read_file', target: 'a.ts' });
   assert.ok(recorder.allEvents().length >= 0);

@@ -19,6 +19,7 @@ import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoAppro
 import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
 import { LockError } from '../../../../src/kernel/util/concurrency/lockError.ts';
+import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';
@@ -217,6 +218,7 @@ class Fixture {
       failureAdvisor: options.advisor as unknown as PathSuggestionPort | undefined,
       ...(options.ctaMode === undefined ? {} : { ctaMode: options.ctaMode }),
       ...(options.auditRecords === undefined ? {} : { auditRecords: options.auditRecords }),
+      auditRecorderFactory: new AuditRecorderFactory(),
       ...(options.auth === undefined ? {} : { authorizationLedger: options.auth as unknown as AuthorizationLedger }),
       ...(options.stepUp === undefined ? {} : { ctaStepUp: options.stepUp }),
       ...(options.inheritedTask === undefined ? {} : { capflowInheritedTask: options.inheritedTask }),
