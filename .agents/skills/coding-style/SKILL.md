@@ -3,9 +3,9 @@ name: coding-style
 description: AttestKernel 项目代码标准（架构边界、依赖注入、配置单一来源、静态函数、扩展、测试与门禁）。凡编写、修改、重构、审查本仓 .ts/.mjs、脚本、配置、测试或带代码示例的文档，或新增模型、工具、协议、配置、端口、模块，必须先加载并逐条遵守。本版取代“强制一文件一主类、把逻辑包成静态类、所有能力走中央装配”的旧机械规则，保留并强化安全与 fail-closed 铁律。
 ---
 
-# AttestKernel 项目代码标准
+# AttestKernel 项目代码标准（v1.1，2026-12-19 文档复核）
 
-> **效力**：这是项目级强制标准，是代码评审的拒绝依据；`AGENTS.md` 是它的同步摘要。用户级 `universal-coding-standard` 的通用原则继续适用；同一主题冲突时以本文件为准。规范来自《ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md》的架构决定，但本文自包含，不依赖读取该报告才能执行。
+> **效力**：这是项目级强制标准，是代码评审的拒绝依据；`AGENTS.md` 是它的同步摘要。用户级 `universal-coding-standard` 的通用原则继续适用；同一主题冲突时以本文件为准。规范来自《ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md》的架构决定，规则本身自包含；但文中 `foundation`、`runtime-core`、`ConfigSlice`、`ConfigComposer`、`ModuleContext`、`HostFacade`、`ToolContribution` 等是**目标设计词汇**，多数在仓库里尚不存在，不是今天可以直接 import 的 API。按后续 ADR/迁移任务落地，不得伪造同名空层、假接口或把计划当现状；现有可用入口仍是当前 `contracts`/`kernel`/`protocols` 及其真实端口。
 >
 > **适用范围**：`src/**`、`scripts/**`、`tests/**`、`defaults/**` 的结构与配置声明，以及文档内可执行代码示例。**新代码和本次改动必须达标；既有代码的违规是迁移债务，不能作为新增违规的理由。** 修改旧代码时不要顺手大重建；本次触及的职责边界不得继续恶化。
 >
@@ -74,6 +74,12 @@ description: AttestKernel 项目代码标准（架构边界、依赖注入、配
 | `protocols-host` | `foundation` + 公开 `HostFacade`/`AgentPort`/事件流端口 | `kernel/**` 具体实现、`protocolsSupport` 内部穿透 |
 | 组合根 | 所有模块的公开 `install` 入口与端口 | 承载业务规则；把模块内部类型泄漏给 core |
 
+**过渡期临时归属（用于判断当前目录中新改动的边界，不代表已搬迁或现有代码已达标）：**
+
+- `src/kernel/core/**` → `runtime-core`；`src/contracts/**` → 跨模块纯契约/端口来源；`src/kernel/config/**`、`composition/**`、`bootstrap/**` → 启动/组合层（唯一可读 env/文件并知道具体实现，不是业务模块）。
+- `src/kernel/adapters/model/**` → `model-access`；`adapters/tool/**` → `tools`；`context/**`、`retrieval/**`、`search/**` → `context-memory`；`security/**` 与 approval/sandbox/policy 适配器 → `policy-safety`；`receipts/**`、`governance/**` → `audit-receipts`；`adapters/storage/**` → `persistence`；`protocols/**`、`workbench/**`、`adapters/mcp/**` → `protocols-host`；`plugin/**`、`skill/**`、`autonomy/**`、`evolution/**`、`capability/**` → `extensions-autonomy`；`eval/**`、`observability/**`、`maintenance/**` → `evaluation-ops`。其他文件在模块清单建立时归属，未归属前不得借此新增跨模块依赖或把模块名当 import 路径。
+- 端口归**消费它的模块**所有并属于该模块公开面（当前在 `contracts/ports/**` 的已声明端口先沿用）；能力模块依赖公开端口并实现它，`runtime-core` 不得反向知道实现。旧违规（含 `import type`）是迁移债，只减不增；遇到归属争议在 PR/后续 ADR 记录 owner，不得创造新的"临时例外"。
+
 - **禁止跨模块相对路径穿透内部实现**；`import type` 也不能成为穿透理由。跨模块只能依赖对方公开入口/端口。
 - 模块依赖必须无环（跨模块）。`runtime-core` 与具体实现之间不得有边；文件级 Tarjan 0 环只是底线，不证明模块解耦。
 - 旧 `kernel -> protocols`、`protocols -> kernel/protocolsSupport` 特例是迁移债务，只减不增；新协议只能经 `HostFacade` 等公开端口，由组合根安装。
@@ -81,12 +87,12 @@ description: AttestKernel 项目代码标准（架构边界、依赖注入、配
 ### 3.2 模块形态与安装
 
 1. 新模块按垂直切片组织：`api/`（公开入口）、`domain/`（纯值/规则）、`application/`（实例用例）、`adapters/`（I/O 实现）、`config/`（唯一 ConfigSlice）、`install/`（贡献工厂）、`internal/`（可选）。不要求每层都存在，禁止空壳分层。
-2. 模块由**显式、有类型的静态清单/安装器**装配：声明 id、依赖、配置 slice、贡献（端口、工具、事件观察者、宿主导入等）。不扫描目录、不依赖导入副作用自注册。组合根验证重复 id、缺失依赖、未知配置键并 fail-closed。
+2. 模块由**显式、有类型/具名的静态清单与安装器**装配：声明 id、依赖、配置 slice、贡献（端口、工具、事件观察者、宿主导入等）。禁止用 `ReadonlyMap<PortId, unknown>` 或字符串键 map 代替静态类型；贡献用有名称的类型化字段或泛型 token 表达，必需/可选明确，必需的审计/策略/安全端口缺失必须启动失败（不能仅是一个空 map）。不扫描目录、不依赖导入副作用自注册。组合根验证重复 id/缺失依赖/重复或缺失必需端口/未知配置键并 fail-closed。模块骨架与贡献类型尚未落地时不要伪造它们，按 §8.1 过渡。
 3. `ModuleContext`/依赖是明确类型化对象或构造参数；**内部路径禁止按字符串 key 的服务定位器**（`Container.get('...')`）。`Container` 若保留，只作为经批准的外部扩展 SPI 的可选入口，不承载内建服务隐藏查找。
 4. 可选重能力（浏览器、LSP、媒体、插件、eval 等）由自己的模块/入口延迟加载、显式安装；未安装时不得出现“声明了配置/名字但没有实现”的半接线状态。缺失依赖不得 fail-open。
 5. 扩展规则：
    - **模型**：协议 codec 独立，只做本协议的请求/响应/工具调用/usage/流式映射；HTTP 错误分类、认证、取消/超时、重试/熔断/计费复用共享机制。新 provider 只加自己的模块贡献/配置/测试，不改 `runtime-core` 或中央字段表。
-   - **工具**：作为工具包贡献声明名称/schema/风险/依赖/结果；统一审批、沙箱、调度、配对、打码、审计、事件由共享执行链负责；工具不得绕过门禁。迁移期必须用旧中心表时只做必要接线，不为新能力扩写通用配置/名字的多份手写副本。
+   - **工具**：作为工具包贡献声明名称/schema/能力/结果；审批、沙箱、调度、配对、打码、审计、事件由共享执行链负责；工具不得绕过门禁。安全策略是多个独立轴（是否落盘、是否改状态、是否只读、是否联网、是否 plan 允许、是否需审批、是否串行屏障、进程内路由等），语义不同，**不得压成一个只读布尔或单一风险等级**；每个轴各自单一来源，从工具描述符派生，并保留已证实的差异（例如计划内写入工具可以 plan 允许但不是只读；联网搜索可以 plan 允许但 AskApproval 不放行；变更集与写文件子集不是同一集合）。迁移期按 §8.1 旧接线流程，不为新功能扩多份平行 Set。
    - **协议/宿主**：只依赖公开宿主端口与事件契约，不 import core 内部；conformance 测试留在模块内。
    - **存储/检索**：按真实可替换边界定义小端口，实现细节与 DTO 留在模块，不把每个内部类接口化。
 
@@ -122,9 +128,10 @@ description: AttestKernel 项目代码标准（架构边界、依赖注入、配
 5. 消费者（真实读取点）；
 6. 生成文档与测试。
 
-- 对外配置 schema 统一复用仓内已有的 **zod**（不得引入第三套校验引擎或另造平行 key/number/enum 清单）；内部 wire shape 继续可用 `Shape`。类型由 schema 推导，禁止再手写 `AttestConfig`/`FileConfig`/`ResolvedConfig` 同字段清单靠人同步。
-- `ResolvedConfig` 由 slice 组合/推导，内部只注入窄类型。禁止让一大个“几乎所有字段可选”的接口贯穿 runtime 再靠 `??`/条件 spread 手工透传；那会让漏传在 TS 中静默通过。
-- 启动层 `ConfigComposer`（位置/命名按 ADR）一次性解析并冻结；优先级明确且全仓一致（建议：显式程序参数 > 配置文件 > env 覆盖 > 模块默认；秘密只走 env/密钥管理）。**运行时层不得直接读 env**；`KernelEnv` 只允许在启动/配置解析以及确实构造子进程环境的适配器中使用。`RuntimeFlags` 这类 env-only 第二配置面必须迁入 slice 或注入，不得在 Agent/StepToolExecutor 中 `fromProcess()`。
+- **zod 的现状与过渡**：仓库已依赖 **zod**，但当前对外配置校验还没有用它（配置仍由 Shape/configFieldGuard 等校验）。新 slice 或迁入 slice 的字段统一用 zod（不得再引第三套引擎）；内部 wire shape 继续用 `Shape`。**同一字段任何时刻只允许一个校验 owner**：未迁入 slice 的旧字段沿用原 Shape owner，不得并行再加一份 zod/双校验；新 B 类字段应建新 slice；若 slice 基础设施尚未落地，只能扩展现有 owner 的最小接线，并在 PR 登记 owner、迁移任务与移除条件，不得发明临时第二框架。类型由 schema 推导，禁止再手写 `AttestConfig`/`FileConfig`/`ResolvedConfig` 同字段清单靠人同步。
+- `ResolvedConfig` 由 slice 组合/推导，内部只注入窄类型。禁止让一个大的“几乎所有字段可选”的接口贯穿 runtime 再靠 `??`/条件 spread 手工透传；那会让漏传在 TS 中静默通过。
+- 启动层 `ConfigComposer`（位置/命名待后续 ADR；当前尚不存在）一次性解析并冻结。**一次启动只有一个 `ConfigSnapshot`**：已迁字段由 slice 解析；暂未迁字段由旧解析器/旧 codec 在启动层解析一次成只读 legacy projection（无默认、无校验、无 env 读取，仅作为视图），供未迁模块读取；不能在运行时再 `fromProcess()` 或重读 env。回滚是回退提交/部署版本；若确需运行时开关，必须保留两套完整启动路径、分别测试，安全关键字段不得运行时双解析。**运行时/核心不得直接读 env**；`KernelEnv` 只允许在启动/配置解析以及确实构造子进程环境的适配器中使用。优先级明确且全仓一致（建议：显式程序参数 > 配置文件 > env 覆盖 > 模块默认；秘密只走 env/密钥管理）。
+- **可解释与热更新**：启动层保留脱敏后的有效配置/来源摘要（不得把秘密写日志），支撑回放/审计解释运行输入。配置热更新只能是显式事件/策略快照替换并留审计；禁止后台环境变量或被隐式重读改变运行中的策略。新代码禁止在 `src/kernel/core/**` 等运行时路径新增 `RuntimeFlags.fromProcess()`；截至本版 Agent、StepToolExecutor、agentCompactor、agentLimits、sessionInjector、stepContextBuilder、loopGuard、taskComplexityClassifier、bootstrap 等多处现存调用均为迁移债务，只减不增，不能作为新代码模板，迁移 owner/阶段记在方案或 PR。
 - 配置未在文件/参数出现时使用唯一默认；同一默认不得同时出现在适配器、ConfigBuilder、调用点和 JSON。较大独立目录数据（providers/endpoints/limits 等）可保留随包数据，但加载必须有 schema/校验/版本，且**该项默认只能在一个地方**；展示文本独立治理。
 - 未知键、非法类型、越界、跨字段冲突在启动期 fail-closed；安全项/安全档位非法绝不静默回落或降低隔离；只对明确标注、非安全的项提供显式回退并记录 provenance。
 - 新增配置必须随本模块/调用链给出：schema、默认、校验、env/文件映射（如需要）、真实消费者、等价/负例测试、文档。无消费者/无 owner/只在接口上“声明未接线”的字段不得合入。合法迁移期旧键 codec 只能是启动层只读映射，不改 runtime 类型，必须有弃用提示和删除计划。
@@ -162,12 +169,12 @@ description: AttestKernel 项目代码标准（架构边界、依赖注入、配
 ## 7. 测试、门禁、性能与提交
 
 1. **行为与契约测试优先**：测试经公开端口/模块入口观察行为；每个配置 slice 有缺省/覆盖/非法/未知键/跨字段/安全回退矩阵；新服务有失败/超时/取消/权限拒绝/并发隔离测试。要用构造注入 fake，不依赖静态全局 reset。
-2. **重构先 characterization**：迁移旧静态服务/模块前写现有真实样例的等价测试，保持事件/顺序/哈希/错误码；结构迁移与行为修改分开提交，不在同一 PR 混搬目录、改语义、改配置键。新模块接口先有消费者契约测试.
+2. **重构先 characterization**：迁移旧静态服务/模块前写现有真实样例的等价测试，保持事件/顺序/哈希/错误码；结构迁移与行为修改分开提交，不在同一 PR 混搬目录、改语义、改配置键。新模块接口先有消费者契约测试。
 3. **不得靠放水过门禁**：不新增 `any`/裸 throw/console；不通过新增 `v8 ignore`、下调覆盖率/安全阈值、上调 drift 预算、删除失败测试或改期望值来过关。确需临时豁免要有 owner、理由、到期条件/版本（ADR/条目），安全/fail-closed 不豁免。
 4. **门禁要防风险不是凑体量**：不要新增/攀比 `src.lines/files/exportClasses` 或静态类数量目标；优先模块依赖矩阵、`runtime-core` 具体依赖 0、配置字段 owner/consumer 完整、公开面显式、不纯静态服务零新增、扩展变更面/端口契约、性能基线等 fitness functions。现有体量预算是观察/迁移期护栏，不是设计目标。把正则/计数用于能绕过的检查不当作保证；有条件的规则用真实模块/类型解析。
 5. **性能是验收项**：模块化/注入保持进程内直接引用，不引入反射查找/运行时构造图。先测基线再定容差；冷启动、每回合 p95、内存不能有显著/无解释回退。把静态缓存迁实例时保留其真实收益（用显式共享端口/池），不能为了“去静态”丢缓存导致性能退化。可选重能力延迟加载。
 6. **提交**：每项工作一个 conventional commit；提交前在干净树运行完整 `npm run verify` 并看尾部；导出符号/类型/配置/文档/预算/tests/scripts 同步改齐。提交说明写清为何旧预算不可达，不为通过门禁扩预算。Win32 Git Bash 写文件按工具约定、防 CRLF；不用内联 `node -e` 做复杂替换（脚本文件执行）。
-7. **规则本身也受治理**：对本 skill/`AGENTS.md` 的修订需同步两处并说明取代了哪条旧规则/迁移影响。若新事实推翻假设，写短 ADR 并更新规则；不要让过期文档或历史注释代替机器/评审可验证的契约。
+7. **规则本身也受治理**：对本 skill/`AGENTS.md` 的修订需同步两处并说明取代了哪条旧规则/迁移影响。若新事实推翻假设，在 ADR（当前尚无 `docs/adr/` 时至少在 PR/变更说明记录 Context/Decision/Status/Consequences/迁移任务，并登记补 ADR 的待办）中记录并更新规则；不得引用尚未存在的 ADR 当既有依据。不要让过期文档或历史注释代替机器/评审可验证的契约。
 
 ---
 
@@ -176,6 +183,12 @@ description: AttestKernel 项目代码标准（架构边界、依赖注入、配
 - 本文件位于 `.agents/skills/coding-style/SKILL.md`，`name: coding-style` 是已注册项目 skill；根 `AGENTS.md` 是同步摘要；`defaults/skills/harness-core.json` 的 `attestkern-coding-standard` 随包/skill 语料同步本标准的精简版。三者语义一致；详细案例看本项目架构优化报告/后续 ADR。
 - **现在即生效的规则**（新代码/评审必须执行）：§1–§7。即使某个新架构检查还没写进自动门禁，评审也应按本 skill 拒绝新违规；禁止以“现有 gate 没报”为理由新增核心→实现依赖、静态 I/O 服务、无主配置、内部 wildcard 导出或第二套默认。
 - 当前自动门禁只能证明其覆盖部分（类型、分层/文件环、文本规范、错误/配置裸读、测试/协议/安全等）。能力模块矩阵、静态纯度/可变静态、ConfigSlice owner/consumer、公开入口显式导出、扩展变更面属于迁移期后补的 fitness functions；在它们落地前按本 skill 评审并登记为迁移任务，不伪称已机器强制。
+
+### 8.1 迁移期落地规则（目标设施尚不存在时怎么办）
+
+- 当前仓库没有目标 `foundation`/`runtime-core` 等目录，也没有 `ConfigSlice`、`ConfigComposer`、`ModuleContext`、`ToolContribution`/`HostFacade` 实现。**不得**为了"符合标准"创建空壳类、假模块接口或第二套临时框架；这些名称只用于设计讨论，直到 ADR/对应迁移提交真正定义它们。现有真实端口（如 `AgentPort`、`ModelPort`、`ToolPort`）仍继续使用。
+- 新 **B 类配置字段**：若能在所属模块新建 slice 就按 §4.2；slice 基础设施还没落地时，只扩展现有唯一校验/装配 owner 的最小必要接线，登记 owner、移除条件与迁移任务，不在两个地方同时校验/给默认。新 **工具**：在模块贡献落地前，现行必要接线仍是 `TOOL_NAMES` 名称来源、工具适配器、`configToolRegistry`，以及按安全轴对应的现有 plan/ask/mutating/write 集合；这是临时流程，不新增平行 Set/手写枚举/通用字段分支，PR 记录 owner 与删除条件，安全轴必须各自正确。新 **provider**：先沿用现有 `ModelAdapterRegistry` 表与配置 owner，不改 core；不要复制其枚举到新位置。
+- 未迁移设施缺失不能成为新增**已被明确禁止**内容的理由：核心→具体实现依赖、运行时 env 读取、静态 I/O 服务/可变静态、无主配置、内部 wildcard、无限期 shim 仍一律禁止。最小临时接线只解决"现有机制在哪接"，不能扩大耦合或复制真相源；它必须可被后续模块贡献替换。
 
 ## 9. 完成定义（每次改动提交前逐项问）
 

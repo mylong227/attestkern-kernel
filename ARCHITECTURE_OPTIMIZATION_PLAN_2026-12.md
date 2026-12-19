@@ -1,8 +1,8 @@
 # AttestKernel 软件架构审计、A/B/C 方案比选与综合最优演进方案
 
 > 对象：`D:\deepseek\attestkern-kernel`（`@attestkern/kernel` 0.1.0-alpha.65）
-> 代码快照：2026-12-19，HEAD `93ebd836`；**包含工作区已有的未提交改动**
-> 报告性质：只读审计与实施方案，不改产品源码；下文引用的行号以本快照为准
+> 代码快照：**审计时点** 2026-12-19，HEAD `93ebd836` + 当时工作区的未提交改动（这些改动随后进入 `c11f16a1` 等后续提交；本报告保留审计快照口径）。复核时工作树已干净、完整 `npm run verify` 通过，后续事实以复核记录为准。
+> 报告性质：只读审计与实施方案，不改产品源码；除明确标注“复核时”的数字外，下文行号/计数以审计快照为准，执行前必须先按阶段 0 重跑基线
 > 结论口径：源码事实、静态度量、只读门禁与公开架构方法的交叉验证；不是完整运行态安全评审
 
 ---
@@ -33,7 +33,7 @@
 采用**综合方案：以 B 的目标架构为终点，以 A 的节奏交付，以 C 的绞杀式局部替换技术控制风险**。
 
 - **不整体重写**，不拆微服务，不新造依赖注入框架或服务总线。
-- 先做 **P0：配置单一来源、模块边界可执行、核心循环隔离**；再迁移不纯静态服务与隐藏状态；最后清理公开面、测试和门禁。
+- 主顺序：**先统一配置入口并冻结边界约束（阶段 1）→ 在限定范围内清理高风险不纯静态服务（阶段 2）→ 建立模块贡献并完成 core 端口隔离（阶段 3–4）→ 退役公开面/脆弱门禁（阶段 5）**。核心隔离是终局硬约束；阶段 1–2 只能做可注入的局部改造，不得新增 core 对具体实现的依赖。
 - 目标不是“静态类等于 0”“文件越少越好”，而是：
   1. 任何跨模块调用只经过明确的公开接口；
   2. 任何 I/O、时间、随机、环境、缓存依赖都在构造处可见、可替换；
@@ -41,7 +41,7 @@
   4. 主循环依赖稳定的小端口，新增模型/工具/协议不需要修改主循环；
   5. 稳定 SDK 和内部实现彻底分开，内部可快速演进而不用背上伪公共 API 的兼容义务。
 
-粗略投入（**假设 3 名熟悉 TS 的工程师、1 名架构负责人兼职、正常业务不停，估算误差约 ±40%**）：综合方案约 **36–48 人周**，分 6 个阶段、约 12–16 周；第一个可验证收益在 1–2 周内。A 约 8–12 人周、B 约 36–48 人周、C 仅核心重写就超过 45 人周且长期双维护，不建议。比选详见第 8 节。
+粗略投入（**假设 3 名熟悉 TS 的工程师、1 名架构负责人兼职、正常业务不停，估算误差约 ±40%**）：推荐综合方案是 **6 个交付阶段（0–5）+ 持续运营（6）**，各阶段预算合计 **38 人周**（2+5+6+10+10+5）；按阶段依赖严格串行的日历关键路径约 **23–25 周**（阶段 2 取 3–5 周）。3 人并行只能在依赖允许处缩短日历工期，未做资源加载计划前不承诺 12–16 周；第一个可验证收益在 1–2 周内。**A 是止于有限治理的较早退出选项（约 8–12 人周）；B 是从 A 继续到终态的总预算（约 36–48 人周，包含 A 的产出，不另计）；C 全内核重写仅核心就超过 45 人周且需双维护，不建议。** 比选详见第 8 节。
 
 ---
 
@@ -52,18 +52,18 @@
 1. 阅读 `README.md`、`docs/ARCHITECTURE.md`、`docs/CONVERGENCE.md`、`AGENTS.md`、项目技能中的编码铁律，以及 `package.json` 的脚本与门禁。
 2. 读取 `scripts/archCheck.ts`、`boundaryCheck.ts`、`godClassCheck.ts`、`styleCheck.ts`、`vitest.config.ts` 和 `defaults/convergence-budget.json`，确认门禁实际测什么、不测什么。
 3. 对 `src/**/*.ts` 与 `.mjs` 做 TypeScript AST 静态分析：类/方法、静态成员、行数分布、import 图、字面量、静态可变字段、方法体严格克隆。把文件级依赖聚合到 `kernel/<领域>` 和 `protocols/<协议>`，再做 Tarjan SCC。
-4. 深读代表性的装配、配置、主循环、上下文、模型适配、回执验证、持久化与测试代码；阅读 `git log`、churn、当前工作区差异。
-5. 执行只读结构门禁：`arch:check`、`boundary:check`、`god:check`、`style:check`，四项在当前工作区均为绿色。
+4. 深读代表性的装配、配置、主循环、上下文、模型适配、回执验证、持久化与测试代码；阅读 `git log`、churn、审计时的工作区差异。
+5. 执行只读结构门禁：`arch:check`、`boundary:check`、`god:check`、`style:check`，四项在审计时工作区均为绿色。
 6. 做公开方法调研，见第 11 节；只采用可核对的原始来源。
 
-**限制**：没有在有未提交改动的工作区上跑完整 `npm run verify`（会执行 build、conformance、mutation、coverage、stress，可能改写产物且耗时长）；没有验证业务语义正确性、未扫描 Rust 原生层和完整二进制依赖；行数、类数包含未提交改动，不能当作某个 tag 的发布声明。本文所有数量是用于架构定位的快照度量，不是新的门禁指标。
+**限制**：原审计阶段没有跑完整 `npm run verify`（它会执行 build、conformance、mutation、coverage、stress，可能改写产物且耗时长）；复核阶段已在当前树执行完整 `npm run verify` 并通过，但这不改写原审计快照数字。没有验证业务语义正确性、未扫描 Rust 原生层和完整二进制依赖；行数、类数包含审计时未提交改动，不能当作某个 tag 的发布声明。本文所有数量是用于架构定位的快照度量，不是新的门禁指标。
 
 ### 1.2 关键基线数据
 
 | 指标 | 实测 | 官方门禁/说明 |
 | ---- | ---- | ------------ |
-| `src` 文件 | 2,955（2,954 TS + 1 MJS） | `arch:check` 扫描 2,955 |
-| `src` 总行数 | 201,872 行（含空行注释；工作区口径） | `src.lines` 预算 max 201,560；勿把差异当违规，先提交当前未提交改动再重测 |
+| `src` 文件 | AST 全源 2,955（2,954 TS + 1 MJS） | 门禁 `src.files` **只计 TS**=2,954（复核时 2,954/2,954）；不能把含 MJS 的 2,955 直接与预算比 |
+| `src` 总行数 | AST 全源（含 MJS/空行/注释）201,872 行 | 门禁 `src.lines` **只计 TS**，复核时为 201,556/201,560（余 4），两种口径不可直接比较 |
 | kernel / protocols / contracts | kernel 1,948 文件约 170,075 行；protocols 221 文件约 14,480 行；contracts 770 文件约 16,262 行 | `docs/ARCHITECTURE.md` 机检快照 |
 | TS 类 | **968** 个，全部带 `export` | `god:check` 同样扫到 968 |
 | 纯静态类 | **398 / 933 个有方法的类 = 42.7%** | 非官方指标；指“有静态方法、无实例方法、无实例属性”的类 |
@@ -185,26 +185,28 @@
 - **不再一类型一文件**：一个领域概念相关的 `Request`/`Result`/`ProblemCode`/小值对象放同一文件，导出的名字仍然精确；大公共类型才拆。现行 `contracts` 里很多 150–500 字节的文件应回归到所属模块，不再全部堆到中央叶子层。
 - **contracts 的新定位**：只放真正跨模块/公开 SDK 的稳定契约，以及 foundation 的纯公共类型；不再为每个内部 DTO 建中央文件。内部模块自己的输入/输出类型留在模块 `api` 或内部。
 - **模块之间传递的数据用不可变、无行为泄漏的 DTO/值对象**；不要跨模块传整个 `ResolvedConfig` 或 runtime 的大对象。
-- **模块安装协议（建议新文件，具体命名在 ADR 决定）**：
+- **模块安装协议（目标示意；具体类型/文件在 ADR 与实现时决定，当前尚未存在）**：
 
 ```text
 interface KernelModule {
   readonly id: string;
-  readonly requires: readonly string[];        // 依赖的模块 id
+  readonly requires: readonly ModuleId[];      // 依赖的模块/必需能力，具名类型
   readonly config: ConfigSliceDescriptor;      // 本模块唯一配置声明
   readonly install: (ctx: ModuleContext) => ModuleContribution;
 }
 
 interface ModuleContribution {
-  readonly ports?: ReadonlyMap<PortId, unknown>;     // 必须是显式 token + 静态类型
+  readonly model?: ModelPort;                  // 具名强类型字段（或泛型 PortToken<T> 的类型化注册表）
+  readonly auditSink: AuditSink;               // 必需依赖不用 optional；由模块契约静态约束
   readonly tools?: readonly ToolContribution[];
   readonly eventObservers?: readonly EventObserver[];
   readonly hostAdapters?: readonly HostAdapterContribution[];
 }
 ```
 
+- **禁止 `ReadonlyMap<PortId, unknown>`、字符串端口 key 或运行期 `as` 断言来替代依赖类型**；那等于把服务定位器重新包装。贡献必须用有名称的强类型字段，或用泛型 token 的 builder 保持类型；每个模块声明 required/optional，缺失或重复的必需端口启动失败（尤其是审计/策略/安全 sink，不能因 map 里没有就静默跳过）。端口接口归消费它的 `runtime-core` 公开面所有，能力模块单向依赖并实现它。
 - `ModuleContext` 只提供已解析的已注入服务（时钟、读取器、日志器、本模块 config slice），**不是**一个可按字符串 `get()` 的服务定位器。
-- 组合根按静态清单逐个调用 `install`；验证重复 id/缺失依赖/未知配置键；把贡献显式传给 runtime-core 或 host；不扫描目录、不靠副作用自注册（避免启动顺序和测试不确定）。
+- 组合根按静态清单逐个调用 `install`；验证重复 id/缺失依赖、重复/缺失必需端口、未知配置键；把贡献显式传给 runtime-core 或 host；不扫描目录、不靠副作用自注册（避免启动顺序和测试不确定）。负例测试至少覆盖缺少必需 audit sink、重复提供、错误 token。
 - 第三方插件使用单独、小得多的 `ExtensionSpi`；它收到的能力是宿主显式授权的，不是内部容器。
 
 ### 2.4 如何扩展：用三条真实扩展路径验收
@@ -363,7 +365,7 @@ interface ModuleContribution {
 **事实与证据**
 
 - kernel 1,948 文件、170,075 行，占源码约 84%；仅 `kernel/adapters` 就 578 文件、2.3 MB，`kernel/core` 184 文件、868 KB。一个逻辑内核包含主循环、工具、检索、回执、策略、演化、工作台、插件、媒体、LSP、原生桥、评测……没有任何可执行的子域边界。
-- 与之相对，`contracts` 770 文件、16,262 行，平均 21 行/文件；324 个 <500B；全 src 2,954 个 TS 书中 1,043 个 <500B，1,596 个 <1KB。大量文件只含一个小类型/一个常量/一个 re-export。
+- 与之相对，`contracts` 770 文件、16,262 行，平均 21 行/文件；324 个 <500B；全 src 2,954 个 TS 文件中 1,043 个 <500B，1,596 个 <1KB。大量文件只含一个小类型/一个常量/一个 re-export。
 - 一个类一个文件、字段一个类型文件，靠相对路径 `../../contracts/ports/...` 连接，导致 import 路径长、导航跳转多；`docs/CONVERGENCE.md` 还把 `src.files`、`src.exportClasses` 等作为“只降不升”的体量目标，进一步激励“拆成小文件/小类”而不是提高内聚。
 - 同时：117 个类 >300 行、71 个方法 >80 行（14 个 >120）；`TurnRunner.run` 146 行、`ConfigFactory.build` 150 行、`AgentStepAssembler.assemble` 146 行。功能并没有因文件小变简单，只是被切成了更多类型文件 + 更多静态方法。
 
@@ -433,7 +435,7 @@ interface ModuleContribution {
 - 全局覆盖 99% 行/语句、98% 分支、99% 函数；`tests.v8Ignores` 预算 411。覆盖确实高，但测试多以内部类/静态方法为单位，大量构造完整 `StepRunnerDeps`、依赖内部常量/文件路径。结构迁移会迫使大量测试机械修改，破坏“安全网”带来的速度优势。
 - `god:check` 只比较全局最大类行数/方法数/最长方法，不按类/模块设基线；只要没有类超过 700 行，放 10 个 690 行类也绿。代码当前 699/24/150 恰好顶到阈值，说明规则驱动了停在门槛，而非持续内聚。
 - `style:check` 强制没有 `function`，却没禁止 398 个纯静态类把流程藏起来；它检查了语法，没有检查职责。`boundary:check` 大量的是文本/import 正则，`arch:check` 只到四层+文件环；无法识别“core import 具体安全实现”“protocols barrel 漏出内部”等子系统问题。
-- DRIFT 预算 19 项里有 `src.files`、`src.lines`、`src.exportClasses`、`scripts.lines`、`docs.bytes` 等体量项，且 notes 仍允许反复上调并以叙事说明“旧值不可达”；这会激励拆小文件躲避、压注释/文档，而不是改善设计。文档中的数字已经出现不一致：`ARCHITECTURE.md` 第 38 行说 128 字段/56 分区，预算为 132；`CONVERGENCE.md` 说 zod 单源但配置没有 zod。
+- DRIFT 预算 **20 项**里有 `src.files`、`src.lines`、`src.exportClasses`、`scripts.lines`、`docs.bytes` 等体量项，且 notes 仍允许反复上调并以叙事说明“旧值不可达”；这会激励拆小文件躲避、压注释/文档，而不是改善设计。文档中的数字已经出现不一致：`ARCHITECTURE.md` 第 38 行说总 128 字段、其中 56 个字段按 6 个语义分区提供只读视图，预算字段却为 132；`CONVERGENCE.md` 说 zod 单源但配置没有 zod。
 - 另一方面，`tests.sourceText` 目标 0、错误裸抛目标 0、`config.envSites=1` 等是**好指标**，因为它测了具体风险/机制。应保留这类，而不是回到“行数/文件数”。
 
 **导致的情况**
@@ -463,7 +465,7 @@ interface ModuleContribution {
 
 ### P2-2　治理/文档/注释形成了一个自我增生的第二系统
 
-- 1005 commits / 47 天，说明功能速度很高；`docs/ARCHITECTURE.md` 被改 349 次、`CHANGELOG.md` 233 次、`convergence-budget.json` 176 次、`planCheck.mjs` 147 次、`WIRING.md` 105 次。高 churn 不必然是坏事，但结合“每次新增类/文件都要再加一条预算与台账”，说明维护的很大一部分在维持元数据，而非行为本身。
+- 1005 commits / 47 天，说明功能速度很高；`docs/ARCHITECTURE.md` 被改 349 次、`CHANGELOG.md` 233 次、`convergence-budget.json` 176 次、历史 `planCheck.mjs` 147 次（该脚本后来已清退，这里只作 churn 数据）、`WIRING.md` 105 次。高 churn 不必然是坏事，但结合“每次新增类/文件都要再加一条预算与台账”，说明维护的很大一部分在维持元数据，而非行为本身。
 - 源码约 68k 行注释性内容（粗口径含 JSDoc/文档行），生产代码中大量“2026-xx-xx 审计 P1、曾经漏了、第九处、为什么又回来”的叙事；这些历史对理解有价值，但写在业务代码里会不断复制、过期，也偏离“短 ADR 记录**决策**、代码注释记录**不变量/为何**”的分工。
 - 已有文档出现滞后：字段数 128 vs 132、zod 单源声明未落地；旧 `docs/ROADMAP.md` 在历史中被改 184 次后当前 docs 目录已无该文件（Git 历史有、工作树无）。这不是说文档无用，而是**同一事实被多个手写位置重复**就一定会漂移。文档中应由代码生成的数字/图/API 表，应生成而不是手写。
 
@@ -515,7 +517,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 | 内容 | 例子（仅示意） | 备注 |
 | ---- | -------------- | ---- |
 | slice id/owner | `tools.timeouts` | 每个字段只有一个模块所有者 |
-| schema & 类型 | `modelRetryMaxAttempts: integer 1..10` | 建议用已存在依赖 zod（或现有 Shape 统一扩展），**选一种，不要同时造第三套**；配置边界用 schema 推导静态类型，避免 `AttestConfig`/`FileConfig` 手写两份 |
+| schema & 类型 | `modelRetryMaxAttempts: integer 1..10` | **已决定**：新 slice/迁入字段用仓库已依赖的 zod（配置当前尚未使用）；内部 wire 继续 Shape，不再造第三套。zod 依赖放启动配置模块而非 foundation；同一字段过渡期只能有一个校验 owner。类型由 schema 推导，避免 `AttestConfig`/`FileConfig` 手写两份 |
 | 默认值 | `maxAttempts=3`，依据写在定义处 | 不再散落 `DEFAULT_RETRY_POLICY`/调用点 |
 | 外部覆盖映射 | file key、env 名、程序参数优先级 | env 只声明一次；核心不直接认识 env |
 | 规范化 | trim、大小写、单位换算、空串语义 | 必须确定 `undefined/0/空串` 的区别；对安全项非法值不静默回落 |
@@ -524,7 +526,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 **必须坚持的语义：**
 
-- 优先级统一并明确（建议：显式程序参数 > 配置文件 > env 覆盖 > 模块默认值；秘密只来自环境/密钥管理，不从配置文件读取）。与现行 `limits` 的 `配置>env>默认` 一致，但扩展到全部 B 类值，不再另建 env-only 平面。
+- 优先级统一并明确（**目标规则**：显式程序参数 > 配置文件 > env 覆盖 > 模块默认值；秘密只来自环境/密钥管理，不从配置文件读取）。与现行 `limits` 的 `配置>env>默认` 一致，但扩展到全部 B 类值，不再另建 env-only 平面。
 - **fail-closed**：未知键、类型/枚举不对、范围越界启动即失败；安全相关值非法不得静默回落（尤其是关闭安全阀/降低隔离）。只对明确标注可回退的非安全项提供显式 fallback 并记录 provenance。
 - **不写第二份 DTO**：`ResolvedConfig` 由 slices 的组合类型推导；内部模块接收 `Readonly<ToolsTimeoutsConfig>` 这样的窄类型，而非整个 132 字段对象。`AttestConfig`（外部输入形状）可以保留为输入类型，但不让“可选”贯穿到内部。
 - **运行输入可解释**：启动时记录有效配置（脱敏）的摘要/来源，使回放/审计能解释行为；若配置允许运行时热更新，变更也必须是显式事件/策略快照更新，不能让后台 env 改变主循环。
@@ -578,7 +580,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 | `src/kernel/core/modelRequestHash.ts` | 静态 `slots` LRU 跨会话共享 | `ModelRequestFingerprint` 会话/Runtime 实例（或按需无缓存纯 hash），注入 `HashFactory`；`Canonical` 纯函数归 foundation | 哈希输出逐字节必须不变；增量缓存失效条件需保留并测试 |
 | `src/kernel/context/repoMap/repoMapEngineProvider.ts` | 进程级隐式单例、静态 reset | `RepoMapEnginePool` 显式注入；若为性能必须进程共享，由组合根唯一创建、引用计数/close，测试用隔离 pool | 8.6s 索引缓存的收益可接受，不能直接删缓存；要明确跨 Runtime 一致性/失效条件 |
 | `src/kernel/receipts/auditPack/auditPacks.ts`、`anchors/rfc3161Verifier.ts`、`auditBundle/auditBundles.ts` | 静态验证工作流、fs、长方法 | `AuditPackVerifier`/`Rfc3161Verifier` 实例 + 注入 reader/clock/trust root/signature verifier；纯 ASN.1/哈希/编码保留 | 安全、密码学、可复现回执不可回归；持久化格式不变；需逐条 conformance/负例测试 |
-| `src/kernel/container.ts`/`composition/serviceKeys.ts` | 字符串 key 服务定位器；内部 get 隐藏依赖 | Runtime 用显式类型字段/模块贡献；第三方 SPI 才用显式 token + 类型化注册表 | 插件兼容期要留 external API；不要让内部路径继续用 string get |
+| `src/kernel/core/container.ts`/`composition/serviceKeys.ts` | 字符串 key 服务定位器；内部 get 隐藏依赖 | Runtime 用显式类型字段/模块贡献；第三方 SPI 才用显式 token + 类型化注册表 | 插件兼容期要留 external API；不要让内部路径继续用 string get |
 | `src/kernel/adapters/model/retryingModel.ts` 静态 `realDelay` | 测试用全局注入 | 构造注入 `Delay`/`Clock`；生产默认由基础时间适配器提供 | 重试时序/jitter 规则不可变；避免引入真实 sleep 的行为差异 |
 | `src/kernel/core/liveSessionRewindRegistry.ts` | `WeakMap` 单例 | 每 Runtime/Session registry；注入/显式作用域 | 回滚行为/会话隔离要测；不要靠 reset |
 
@@ -604,7 +606,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 | 共享内核 | 复用什么 | 不合并什么 | 落点 |
 | -------- | -------- | ---------- | ---- |
-| 配置组合器 | schema/default/env 映射/校验/文档机制；跨模块统一 | 各模块的字段语义/默认值/校验规则仍由 owner 定义 | foundation/config composer |
+| 配置组合器 | schema/default/env 映射/校验/文档机制；跨模块统一 | 各模块的字段语义/默认值/校验规则仍由 owner 定义 | 模块 `config/` slices + 启动层 `ConfigComposer`（不放进无依赖的 foundation；zod 由启动配置层使用） |
 | 校验与错误模型 | `Shape`/schema 组合子、`AttestError`、问题码、fail-closed 分层 | 各域自己的跨字段/安全规则；不要用通用 `any` 校验替代 | contracts/foundation + 各 slice |
 | 模型传输流水线 | 认证头/HTTP 错误分类/超时取消/重试/熔断/计费/SSE 帧解析等协议无关机制；已有 `SseParser`/`RetryingModel`/`CircuitBreakingModel`/`BudgetedModel` 是正例 | 不同厂商的请求/响应/工具调用/推理字段映射（保持 codec 独立） | model-access |
 | 工具执行与结果管线 | 审批/沙箱/计划/监督 → 调度 → 执行 → 配对/打码/外溢/事件（已有 `StepToolExecutor` 协作者） | 每个工具自己的业务逻辑；不要让 core import 具体工具 | runtime-core + tools 贡献 |
@@ -679,11 +681,11 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 **缺点**：`kernel/core` 仍直接依赖 config/security/receipts/context；子系统大环仍在；新功能仍容易在中心装配器加字段；终态只到“更好维护的同一团”，无法达到“新增能力不改 core”的扩展能力。  
 **适用**：近期有强发布约束、只有 1–2 人可用、或先要止血。
 
-**退出标准**：选中的配置链单源、没有运行时 env 直读、关键不纯静态入口有实例化替代、门禁能阻止回退。估计 8–12 人周。若做完发现主循环还是每加一个能力都要改 6 个中心文件，A 按定义未解决根本问题，应进入 B，而不是继续加规则。
+**退出标准**：选中的配置链单源、没有运行时 env 直读、关键不纯静态入口有实例化替代、门禁能阻止回退。**A 是一个可以止步的较早出口**：只做到这里约 8–12 人周；若继续选择 B，A 的交付物直接复用、成本计入 B 总预算而非另加。若做完发现主循环还是每加一个能力都要改 6 个中心文件，A 按定义未解决根本问题，应进入 B，而不是继续加规则。
 
 ### 8.3 方案 B：边界可执行的模块化单体（bounded modular monolith）
 
-**目标**：保留单进程/单部署单元，把内核按变化原因拆成有公开合同、可独立理解和替换的能力模块；让配置、依赖、公开面和测试都围绕模块边界收敛。**A 是 B 的第一阶段，不另起一套。**
+**目标**：保留单进程/单部署单元，把内核按变化原因拆成有公开合同、可独立理解和替换的能力模块；让配置、依赖、公开面和测试都围绕模块边界收敛。**B 的总预算包含 A 的交付内容；二者不是要相加的两个项目，也不是两套实现。**
 
 **范围**
 1. A 的配置单源、静态服务实例化、门禁/测试改造；
@@ -693,16 +695,16 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 5. 可选/重能力（浏览器、LSP、媒体、插件、eval）成为真正可选的模块贡献/入口，不增加 core 的 import 和冷启动负担。
 
 **优点**：解决根因；扩展点真实可用；核心复杂度受控；为以后独立发布子能力（仍可单仓单包/多入口，不必微服务）留好边界；最容易让团队分工。  
-**缺点**：需要搬目录/接口调整、跨团队协调，约 36–48 人周；迁移期要并行跑旧/新装配并维护测试；若边界选错会退回“分布式模块化单体”；需要持续纪律和负责人。  
+**缺点**：需要搬目录/接口调整、跨团队协调，约 36–48 人周（含 A）；迁移期要为未切模块保留旧装配并维护对照测试（读路径可只读 shadow，写路径仍必须单写者）；若边界选错会退回“分布式模块化单体”；需要持续纪律和负责人。
 **适用**：打算长期做平台内核、生态扩展和多人协作；当前项目已明显进入这一阶段。
 
 ### 8.4 方案 C：并行 v2 / 全内核绞杀重写（parallel v2 rewrite）
 
-**目标**：新建一套“干净”的 v2 core + SDK，旧内核通过适配器/双跑逐步退场。
+**目标**：新建一套“干净”的 v2 core + SDK，旧内核通过适配器/只读对照逐步退场。
 
 **可能做法**
 - 保留协议/审计密码学/工具适配器作为可复用资产，绕过旧装配重新写 core/session/turn/context/工具调度；
-- 宿主经稳定 façade 选择 old/new；按会话/功能灰度；双跑比较事件、回执、安全 verdict；
+- 宿主经稳定 façade 选择 old/new；按会话/功能灰度；只对同一捕获输入的纯读取/验算/投影做 read-only shadow 比较；有副作用的写入永远保持一个 authoritative writer，不让 old/new 同时签发或执行；
 - 旧内核只修安全、不加功能，直到退出。
 
 **优点**：可以彻底摆脱旧接口/旧约束，概念上干净；适合现有核心语义已不可救药的情况。  
@@ -719,14 +721,14 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 | 扩展新增 provider/tool 不改 core | 不能保证 | 能 | 能 |
 | 行为/安全回归风险 | 低 | 中（可切小步控制） | 高 |
 | 长期维护成本 | 中 | 低 | 迁移期最高，终态可能低 |
-| 估算投入 | 8–12 人周 | 36–48 人周 | 全内核 >45 人周，另加双维护与数据迁移 |
+| 估算投入 | 只止于 A：8–12 人周 | 到 B 终态：36–48 人周（已含 A 的产出） | 全内核 >45 人周，另加双维护与数据迁移 |
 | 建议 | 作为第一步/止血 | **推荐终态** | 不推荐全量；局部借其方法 |
 
-**推荐决策：B 的目标 + A 的交付节奏 + C 的绞杀技术（只用于有界的模块/适配迁移）。**
+**推荐决策：选择 B 的终态，按 A 的小步/早收益节奏交付，仅在有界模块迁移上借 C 的只读对照/绞杀技术。A 不是另一笔要加上的预算。**
 
 具体说：
 - 用“Clean baseline → 配置链试点 → 静态实例化 → 三个模块边界 → core 收口 → SDK/门禁/测试收尾”的路线（第 9 节）；
-- 每个模块迁移时使用绞杀式共存：旧实现继续工作，新实现经同一公开端口在组合根选择，先双跑/对比 verdict，再切入口，最后删旧；不做全内核重写；
+- 每个模块迁移时使用绞杀式共存：旧实现继续工作，新实现经同一公开端口在组合根选择，最后删旧；**纯读取/校验/投影**可在同一已捕获输入上做只读 shadow 对比（双算不双写）；**签发、append、事件、计量、工具/OS/网络等有副作用**在同一时刻只允许一个 authoritative writer，原子切换后停旧；失败 fail-closed，借助既有回执/日志/恢复机制处理，绝不自动让第二个 writer 接管。不做全内核重写；
 - 任何阶段不做“先大搬家、以后再清依赖”的赌博。带过去的依赖会在新目录里固化。
 
 ---
@@ -735,27 +737,28 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 ### 9.1 前置假设与工作约定
 
-- 先处理当前工作树（有大量已有未提交修改/未跟踪文件）：由现状负责人提交、备份或隔离；**重构必须从干净、可复现的基线开始**。本文快照用于判断，不可直接作为提交基线。
+- **复核时状态（2026-12-19 文档复核）：**主分支工作树已干净；原审计中的未提交改动已进入后续提交（如 `c11f16a1`），审计报告与项目代码标准也已提交（`65e1542f`、`7a1600de`）；在这些提交的树上完整 `npm run verify` 已通过。若之后又出现未提交改动，先由现状负责人提交、备份或隔离；**执行重构必须从选定并重测过的干净基线开始**。本文原始统计仅作历史判断，不可直接当实施前实时基线。
 - 采用 trunk/小 PR：每个工作包一个 conventional commit/PR（遵守仓库的提交纪律），每个 PR 只改变一个边界或一条垂直链；不做“全仓改名”+“行为变化”+“配置迁移”混在一起的大 diff。
 - 每个阶段有“退出开关”：如果 characterization 测试不一致、安全负例失败、性能回退超出约定，停止进入下一阶段并回滚该切片，不继续叠加抽象。
-- 时间估算以 3 名 TS 工程师并行、架构负责人部分投入为假设，仅用于排优先级，不是承诺。阶段可部分并行，但**阶段 1 的配置 schema 先于大规模静态/模块迁移**，阶段 0 必须最先。
+- 时间估算以 3 名 TS 工程师并行、架构负责人部分投入为假设，仅用于排优先级，不是承诺。阶段可部分并行，但**阶段 1 的配置 schema 先于大规模静态/模块迁移**，阶段 0 必须最先。能力模块与 core 隔离在阶段 3–4 完成前，阶段 1–2 的任何改动都不得新增 core→具体实现的依赖。
 
 ### 9.2 阶段 0：基线、决定与边界清单（约 1 周 / 2 人周）
 
 **目标**：把一个高速变化的仓库变成可对照的实验场；先写决定，不写重构代码。
 
 任务：
-1. **冻结基线**：让当前工作树进入可追溯提交/补丁；在干净树运行完整 `npm run verify`（此前报告只跑了四项静态门禁），保存其尾部、耗时、失败/跳过；记录 `npm test`/coverage 的耗时、测试总数、冷启动与 `bench:cold`/`bench:behavior` 的真实基线。所有性能阈值从这一次实测出发，不在本报告里拍脑袋定数字。
+1. **重基与冻结基线**：复核时已经在干净树跑过完整 `npm run verify`（原审计当时只跑了四项静态门禁）；执行前在选定基线再跑一次并保存尾部、耗时、失败/跳过，记录 `npm test`/coverage 的耗时、测试总数、冷启动与 `bench:cold`/`bench:behavior` 的真实基线。后续若有改动/合并先解决冲突再测。所有性能阈值从这次实测出发，不在本报告里拍脑袋定数字。
 2. **写 4–6 个短 ADR**（建议新目录 `docs/adr/`，一页两页，含 Context/Decision/Status/Consequences）：
    - ADR-001：能力模块清单、允许依赖矩阵、`runtime-core` 只依赖端口；ADR 记录为什么不在这一阶段拆微服务。
-   - ADR-002：配置单一来源：模块拥有 slice；采用哪种 schema（建议复用已有 zod，不再造第三套校验引擎）；优先级/秘密/fail-closed 规则；原 `AttestConfig` 输入类型迁移。
-   - ADR-003：静态规则：纯计算允许；静态服务禁止；状态生命周期归属；修订 AGENTS 的“禁 function/一文件一类/第二份即抽”的机械表述。
+   - ADR-002：配置单一来源：模块拥有 slice；**已选定**对外 slice 用已有 zod（当前配置尚未使用，Shape 留内部 wire），zod/启动配置层不能放进只依赖自己的 foundation；优先级/秘密/fail-closed、单字段单校验 owner、原 `AttestConfig` 输入类型迁移与过渡期例外。
+   - ADR-003：静态规则与项目标准：纯计算允许；静态服务禁止；状态生命周期归属；已在 `7a1600de` 发布的 `.agents/skills/coding-style/SKILL.md`/`AGENTS.md` 修订取代“禁 function/一文件一类/第二份即抽”的机械表述；本 ADR 补记迁移影响与后续例外，不重复另立一套规则。
    - ADR-004：公开 API 三层与 `runtimePublic` 退役策略、过渡适配器删除条件。
    - ADR-005：门禁/测试方向：哪些体量指标退役/降级，哪些风险 fitness functions 取代；性能/覆盖率验收口径。
    - 可选 ADR-006：事件/审计/策略端口边界，明确同步语义和不允许的改变。
 3. **做“模块清单”但不搬文件**：先按 `foundation / runtime-core / model-access / tools / context-memory / policy-safety / audit-receipts / persistence / extensions-autonomy / protocols-host / evaluation-ops` 建清单，给现有目录/文件一个**临时归属**与 owner。定义允许的跨模块边和例外基线（当前违规是“债务清单”，不是永久许可）。
-4. **固定首批度量**：使用一个一次性审计工具/小脚本生成：每个模块的跨模块边、`runtime-core` 具体依赖、不纯静态类清单、静态 mutable 字段清单、配置字段 owner/consumer 表；放 `.tmp`/报告，不先增加 19 个 gate。
+4. **固定首批度量**：使用一个一次性审计工具/小脚本生成：每个模块的跨模块边、`runtime-core` 具体依赖、不纯静态类清单、静态 mutable 字段清单、配置字段 owner/consumer 表；放 `.tmp`/报告，不先增加 20 个 gate。
 5. **建立变更护栏（小幅）**：从本阶段起，新 PR 禁止新增 `src/runtimePublic.ts` 的 wildcard、新配置字段没有 slice owner/consumer、core 新增对外部实现 import、新的非纯静态服务；先靠 review + 已有检查，等迁移到相应模块后再由机检强制。禁止把新规则写成新的“数量预算”。
+6. **给结构性体量预算一条合法过渡规则**：现有 `src.files` 等预算零余量（复核时 `src.files` 2954/2954、`src.exportClasses` 968/968、`src.lines` 201556/201560），阶段 1 又必须新增 slice/compose 文件，故“完全不新增任何预算”与实施不可能同时成立。阶段 0 用 ADR 明确：`config.envSites`、`config.bareReads`、`errors.bareThrows`、`errors.unknownSites`、`tests.sourceText` 等安全/风险指标不得上调；仅对 `src.files/lines/exportClasses/docs.bytes` 等结构体量指标设置**一次性、有 owner、有到期阶段、须记录旧值为何不可达的迁移额度**，并优先同 PR 删除/合并旧文件做到净零；禁止 `drift:update` 自动提额或借额度夹带业务新增。阶段 5 退役这些体量指标时一并删除额度。
 
 **退出标准（M0）**：干净基线 `verify` 结果可复现并归档；ADR 通过；模块清单和例外基线存在；代表性扩展/性能/测试基线可比较。没有它，后面所有“优化有效”都是无法证明的叙事。
 
@@ -767,9 +770,9 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 #### 步骤
 
-1. **建立配置契约的最小骨架**（建议新路径，最终命名以 ADR 为准）：
-   - `src/kernel/foundation/config/configSlice.ts`：`ConfigSlice`/schema/默认值/env 映射/文档描述的纯契约与组合器；只依赖 foundation，不读实际 env/file。
-   - `src/kernel/composition/configComposer.ts`：启动层接收程序参数、文件内容、env 快照，按 slice 组合、校验并冻结；唯一可接触 `KernelEnv`/文件读取的地方。可把 zod 作为配置 schema（已是依赖，无需新增包），用 `z.infer` 导出类型；内部 wire shape 继续用 Shape 即可，避免再发明一套规则。
+1. **建立配置契约的最小骨架**（建议新路径，最终命名以 ADR 为准；当前尚不存在）：
+   - `src/kernel/config/slices/configSlice.ts`：`ConfigSlice`/schema/默认值/env 映射/文档描述的契约与组合器。**放启动配置层（可使用已依赖的 zod），不放 foundation**：foundation 保持只依赖纯自身/无第三方，避免“foundation 只依赖自己”和“schema 用 zod”冲突。
+   - `src/kernel/composition/configComposer.ts`：启动层接收程序参数、文件内容、env 快照，按 slice 组合、校验并冻结；唯一可接触 `KernelEnv`/文件读取的地方。新 slice 用 zod，`z.infer` 导出类型；内部 wire shape 继续用 Shape，不再发明第三套。
    - `src/kernel/composition/moduleManifest.ts`（或同类）：模块 id/依赖/配置 slice/安装器登记。先只放配置与端口描述，不要求所有模块立刻迁。
 2. **建立字段总账**：用一次性脚本/人工审查，对现有 132 字段 + 相关 env（预算口径 98）建立表：
    `旧字段 → 所属模块 → A/B/C/D 分类 → 是否删除/重命名 → 原默认与来源 → 迁移后 slice key → 消费点 → 测试`。无主的字段先确认删除或归 owner；每个保留字段必须有真实消费者（不仅是“透传后又有下一层透传”）。
@@ -779,7 +782,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
    - `RuntimeFlags` 中 loopMaxMs/loopSoftMs、skillBudgetChars、maxOutputTokens 等影响运行策略的 env-only 旋钮（先列清每个语义：0=关闭、未配置、非法值分别是什么）。
    迁移后的 slice 需包含 schema、默认值、范围/枚举校验、env 名/映射、文件键、文档描述、consumer；模块从 slice 读，不再从 `partial.modelRetryMaxAttempts ?? DEFAULT_RETRY...` 等散点读。
    **注意**：不要在这一步重组模型/工具适配器本身；只需把他们消费的配置来源换掉。
-4. **重写组合路径**：新的 `ConfigComposer` 产出按模块分组的冻结配置。`ConfigFactory.build` 改成薄委托/或由 AttestKernel 组合根直接调用 composer；`ConfigBuilder`、`budgetModelAssembler`、`toolStackAssembler` 等先消费新 slice（或过渡只读投影），逐字段拼接的 `build` 主体删除。`ResolvedConfig extends AttestConfig` 的“可选透传类型”改为由 slice 组成的已解析类型；内部消费方参数用窄类型，不传大对象。
+4. **重写组合路径并定义部分迁移的单一快照**：新的 `ConfigComposer` 产出按模块分组的冻结 `ConfigSnapshot`。`ConfigFactory.build` 改成薄委托/或由 AttestKernel 组合根直接调用 composer；`ConfigBuilder`、`budgetModelAssembler`、`toolStackAssembler` 等先消费新 slice（或 legacy projection），逐字段拼接的 `build` 主体删除。**每个字段任何时刻只能有一个解析 owner**：已迁字段由 slice 解析；尚未迁的字段仍由旧解析器/旧 codec 在启动层解析一次，生成无默认、无校验、无 env 读取的只读 legacy projection 供旧模块读取；旧模块不得在运行时再读 env/再解析，也不得自行保留第二套默认。`ResolvedConfig extends AttestConfig` 的“可选透传类型”改为由 slice 组成的已解析类型；内部消费方参数用窄类型，不传大对象。回滚指 revert 提交/回退部署版本；如需运行时开关必须保留两套完整启动路径并分别测试，安全字段不得运行时双解析。
 5. **消灭运行时 env**：`Agent`、`StepToolExecutor` 等删除 `RuntimeFlags.fromProcess()`；`KernelEnv.current()` 的调用只允许在启动层/composer 和真正需要传给子进程的环境表构建处（子进程 env 是外部接口，不应误清除）。旧 `RuntimeFlags` 可短期保留为“启动输入的解析助手”，但不作为运行时的第二次读取；待所有字段迁移后删。
 6. **拆 `ConfigValidation` 与 `ConfigFieldGuard`**：随 slice 逐个迁移其对应校验（例如 limits 由 limits slice 负责），统一失败错误码/消息；跨字段约束（档位不得弱于基础、SSRF 关系、provider 覆盖）作为该 slice 的 refine/cross-field；删除对应手写清单：`KNOWN_KEYS` 由组合 schema 的 strict object 代替；`NUMBER_FIELDS`、枚举表从 schema 生成或删除；`ConfigKeyAliases` 只作为一次性 legacy codec（调用旧键映射→新键，带弃用告警，记录删除版本/日期）。禁止无限保留别名。
 7. **让文档/测试成为 schema 的影子**：
@@ -790,15 +793,15 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 #### 主要文件/影响面
 
-- 必改：`src/kernel/config/configFactory.ts`、`configBuilder.ts`、`configSections.ts`、`configError/configValidation.ts`、`configFieldGuard.ts`、`configFieldSpecs.ts`、`configErrorValues.ts`、`configKeyAliases.ts`、`src/kernel/core/runtimeFlags.ts`、`src/contracts/ports/config/attestConfig.ts`、`resolvedConfig.ts` 及相关 `FileConfig`/`configFileCodec.ts`、`src/kernel/autonomy/goalRunner.ts`/`adapters/model/retryingModel.ts`/`adapters/spill/fileSpill.ts` 等默认常量 owner 按归属迁移；`src/kernel/bootstrap/attestKernelAssembler.ts`、`config/corePortsAssembler.ts`、`budgetModelAssembler.ts`、`toolStackAssembler.ts`、`mediaStackAssembler.ts` 等装配器。
-- 必核消费点：`src/kernel/core/agent.ts`、`agentCompactor.ts`、`agentStepAssembler.ts`、`agentTurnFinalizer.ts`、`stepRunner.ts`、`stepToolExecutor.ts`、`src/kernel/context/contextEngine.ts`、`adapters/model/*`、`adapters/tool/**`。迁移期间旧模块通过只读投影读新配置，不保留第二套默认/校验。
+- 必改：`src/kernel/config/configFactory.ts`、`configBuilder.ts`、`configSections.ts`、`configError/configValidation.ts`、`configError/configFieldGuard.ts`、`configFieldSpecs.ts`、`configError/configErrorValues.ts`、`configKeyAliases.ts`、`src/kernel/core/runtimeFlags.ts`、`src/contracts/ports/config/attestConfig.ts`、`resolvedConfig.ts`、`src/contracts/ports/config/fileConfig.ts` 及相关 `configFile.ts`/`configFileCodec.ts`、`src/kernel/autonomy/goalRunner.ts`/`adapters/model/retryingModel.ts`/`adapters/spill/fileSpill.ts` 等默认常量 owner 按归属迁移；`src/kernel/bootstrap/attestKernelAssembler.ts`、`config/corePortsAssembler.ts`、`budgetModelAssembler.ts`、`toolStackAssembler.ts`、`mediaStackAssembler.ts` 等装配器。
+- 必核消费点：`src/kernel/core/agent.ts`、`agentCompactor.ts`、`agentStepAssembler.ts`、`agentTurnFinalizer.ts`、`stepRunner.ts`、`stepToolExecutor.ts`、`src/kernel/context/contextEngine.ts`、`adapters/model/*`、`adapters/tool/**`。迁移期间旧模块通过无默认、无校验、无 env 读取的只读投影读同一 ConfigSnapshot，不保留第二套默认/校验。
 
 #### 验收（M1）
 
 - 已迁移链的字段：**1 个配置定义点、1 个默认值、1 个解析结果**；旧默认/校验/字段清单无重复（只有 legacy codec 可能例外，且有删除任务）。
 - `runtime-core` 的 `Agent`/`StepToolExecutor` 不再直接构造 `RuntimeFlags.fromProcess()`；迁移域的运行行为都由注入配置决定，进程 env 变化不再暗改主循环。
 - 配置解析矩阵测试全绿；现有安全 fail-closed/错误码测试不改语义；生成文档与 schema 一致。
-- 用一条兼容输入验证旧配置行为等价（默认路径），且 `verify` 不新增预算；如果必须暂时保留旧 API，只做读投影委托，不能当第二逻辑源。
+- 用一条兼容配置输入验证旧配置行为等价（默认路径）；`verify` 全绿，安全/风险预算不上调，结构性体量预算只可使用阶段 0 已登记的迁移额度或同 PR 净零；如果必须暂时保留旧 API，只做读投影委托，不能当第二逻辑源。
 - 回归指标：配置热路径不变慢（见第 10 节基线），不引入运行时反射/全局服务定位。
 
 ---
@@ -811,8 +814,8 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 1. **先做与阶段 1 自然重叠的配置校验**：`ConfigValidation` 拆入 slice 校验（阶段 1 已做），删除 699 行静态总调度；`ConfigValidation.validateSkills` 等涉文件读取通过 `SkillManifestReader` 端口注入；`ConfigFieldGuard` 的纯规则移到 schema/值对象。`ConfigValidation` 不再 import `node:fs`。
 2. **状态最明显的三个点**（按性价比）：
-   - `ProjectInstructions` → `ProjectInstructionsLoader` 实例：构造注入 `InstructionReader`、maxBytes、WorkspaceGuard/FS facade、cache/clock；删除 `public static defaultReader`、静态缓存和 `clear...()` 测试后门。保留 `InstructionReader` 端口（已存在），在组合根构造真实文件 reader；boundedReader/路径安全/符号链接校验保持并移到实例/纯 helper。
-   - `ModelRequestHash` → `ModelRequestFingerprint`（Runtime 或 Session 实例）：持有 `slots`，删除 static slots；`of` 输出保持逐字节一致；若没有实测收益可直接无缓存纯函数（先对比性能）。`Canonical` 的纯序列化留在 foundation，不再从 receipts 模块 import。
+   - `ProjectInstructions` → `ProjectInstructionsLoader` 实例：构造注入 `InstructionReader`、maxBytes、WorkspaceGuard/FS facade、cache/clock；删除 `public static defaultReader`、静态缓存和 `clear...()` 测试后门。保留 `InstructionReader` 端口（已存在），在组合根构造真实文件 reader；boundedReader/路径安全/符号链接校验保持并移到实例/纯 helper。**默认缓存 owner 定为 Runtime 实例**，前置写明 key（路径+内容签名/时长）、失效与 close；阶段 0 测跨 Runtime 重复读取成本，只有实测证明收益高才升为显式共享池并保留独立 pool 测试。
+   - `ModelRequestHash` → `ModelRequestFingerprint`（**默认归 Session 实例**，不再用跨会话的 Runtime/进程 static slots）：`of` 输出保持逐字节一致；若没有实测收益可直接无缓存纯函数（先对比性能）。`context/Canonical` 与 `receipts/Jcs` 里的两套纯序列化都归 foundation 的纯算法，core 不再分别从 context 与 receipts 取它们。
    - `RepoMapEngineProvider` → `RepoMapEnginePool`：由组合根创建并注入 context；若必须跨 Runtime 共享以保值昂贵索引，则 pool 是显式进程级基础设施（文档标注 lifespan、引用计数、close/eviction、失效条件），测试用独立 pool/独立 Runtime。删除 `static shared` 和仅测试用的 `reset`；`retain` 语义显式化。保留缓存，不做出“去掉缓存导致启动慢 8.6s”的倒退。
 3. **审计/验证服务**：优先把 `AuditPacks`/`AuditBundles`/`Rfc3161Verifier` 的**验证工作流**实例化，密码学 DER/ASN.1/哈希/JCS 纯算法保留（可以仍是静态纯类/值对象）。注入 `ArtifactReader`、`Clock`、`TrustRootResolver`、`SignatureVerifier`；先建现有落盘/签名 fixture 的 characterization（正例、篡改、缺字段、过期、锚定失败），再迁移。旧 static API 如必须保留，只作薄委托，委托方法不得含 I/O 或构建逻辑。
 4. **环境/时间的其他全局入口**：
@@ -837,7 +840,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 #### 步骤 3.1：模块契约与组合根骨架
 
-- 新增/整理 `foundation` 中的模块描述、贡献描述、typed `ModuleContext`（纯契约）；组合根实现清单校验和按依赖安装。建议先只允许已有的 config/ports 贡献，不立刻支持热插拔。
+- 新增/整理 `foundation` 中的模块描述、贡献描述、typed `ModuleContext`（纯契约，具体命名/文件由 ADR 定，当前尚不存在）；组合根实现清单校验和按依赖安装。贡献用**具名强类型字段**或泛型 `PortToken<T>`，不用 `ReadonlyMap<PortId, unknown>`/字符串 key；必需端口（尤其审计/策略/安全 sink）缺失、重复或错误 token 必须启动失败，并有负例测试。建议先只允许已有的 config/ports 贡献，不立刻支持热插拔。
 - 组合根的公开入口 `AttestKernel.create` 行为不变；内部由现有 `AttestKernelAssembler` 过渡调用 `ModuleComposer`。`ConfigFactory`/`Runtime.createRuntime` 在迁移期保持为外部/旧测试可用的薄兼容入口，最终内部走模块组合。
 - 清单是代码内静态数据（typed），不是 glob/装饰器自注册；错误在启动时 fail-closed。模块 id/重复/缺失依赖/配置未知键都有测试。
 
@@ -882,13 +885,13 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 2. **工具注册与装配**：`ConfigToolRegistry` 的 80 个 import/621 行变为工具包贡献；`selfVerify`/diagnostics 等装饰通过贡献管线组合。`ConfigBuilder` 的模型/工具/存储等大杂烩按模块切片移位；`ToolStackAssembler` 若只剩组合，可保留为模块 installer 的一部分。
 3. **容器/服务定位清理**：核心路径不再 `container.get('...')`/字符串 key；Runtime 结构由组合根静态装配/typed context 提供。第三方插件扩展仍可以保留一个受控、有文档的 SPI；内部调用不得回退到 locator。
 4. **入口扩展演练 2/3**：在已拆模块上加一个测试工具包和一个测试协议；确认无 core/central config 改动；记录修改文件数作为扩展性证据。
-5. **性能保护**：DI/模块调用保持进程内直接引用，不用反射/动态解析；可选重能力延迟加载；测量冷启动/每回合/内存，若缓存从静态迁到实例后重复构建导致回退，用显式共享 pool/缓存注入解决，不回到隐藏全局。
+5. **性能保护**：DI/模块调用保持进程内直接引用，不用反射/动态解析；可选重能力延迟加载；按阶段 0 的实测基线/统计容差测量冷启动/每回合/内存，若缓存从静态迁到实例后重复构建导致回退，用显式共享 pool/缓存注入解决，不回到隐藏全局。
 
 **验收（M3）**：
 - `runtime-core` 的跨模块具体依赖为 0；core 到 config/security/receipts/context/adapters 的 import 0（`import type` 仅限公开端口类型，白名单透明）。
-- `StepRunnerDeps` 57 字段参数袋消失或缩小为每个用例 ≤ 少量直接协作者；装配点不再靠条件 spread 兜底。
+- `StepRunnerDeps` 57 字段参数袋消失：每个协作者的 deps 接口只包含其实际读取的非可选字段；不再传递大对象后条件 spread/解构；装配点不靠可选字段漏传靠 TS 静默通过；可以逐项检查，不使用“少量”这种不可验收的词。
 - 新增假 model/tool/protocol 不修改 core/中央配置/注册清单（只加模块贡献与测试）。
-- 所有既有发行为、安全、回执、取消/超时、并发测试/压力测试/协议 conformance、变异门通过，无覆盖率/安全预算下调用豁免掩盖回归。
+- 所有既有行为、安全、回执、取消/超时、并发测试/压力测试/协议 conformance、变异门通过，无覆盖率/安全预算下调用豁免掩盖回归。
 
 ---
 
@@ -934,7 +937,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 | `boundary:check` contracts 纯度、protocol 单入口、env 单入口 | 高，防明显绕过 | 保留并随模块结构更新入口；不要靠文本正则允许 barrel 穿透，增加导出解析/静态解析 |
 | `god:check` 全局最大类行/方法数 | 中，只防极端；阈值驱动停在 699/150 | 保留为临时防爆炸，但不作为成功 KPI；加入单类/模块棘轮或换为“直接协作者/依赖数/公开 API”等职责指标；新代码不把 700 当目标 |
 | `style:check` 无 function/console 等 | 低-中；无 function 本身不是职责 | 保留 console/危险 API 检查；修订规则允许模块内纯 helper，禁止把命名空间伪装成类；不要以静态比例/无 function 作为架构完成判据 |
-| `drift:check` 19 项（lines/files/exportClasses/config fields/v8 ignores/docs bytes 等） | 安全/风险项高；体量项易被拆文件/少写文档规避 | **保留** `config.envSites=1`、`config.bareReads=0`、`errors.bareThrows=0`、`errors.unknownSites=0`、`tests.sourceText=0`、安全相关豁免审查；**退役/降级** `src.lines/files/exportClasses/scripts.lines/docs.bytes` 作为只降不升 KPI，改成观察或删除，并取消靠 narrative note 提额；配置项数改用“无主字段=0”代替字段总数；覆盖率改分层 |
+| `drift:check` 20 项（lines/files/exportClasses/config fields/v8 ignores/docs bytes 等） | 安全/风险项高；体量项易被拆文件/少写文档规避 | **保留** `config.envSites=1`、`config.bareReads=0`、`errors.bareThrows=0`、`errors.unknownSites=0`、`tests.sourceText=0`、安全相关豁免审查；**退役/降级** `src.lines/files/exportClasses/scripts.lines/docs.bytes` 作为只降不升 KPI，改成观察或删除，并取消靠 narrative note 提额；配置项数改用“无主字段=0”代替字段总数；覆盖率改分层 |
 | coverage 全局 99% / v8 ignores 411 | 高（基线安全网）但会惩罚正确结构变更、数据有盲区 | 保留关键域地板，降低对全量行覆盖的执念；新增模块端口/行为契约/负例测试；逐项销账 ignore，新增需审批；绝不无替代直接降门槛 |
 | mutation/conformance/stress/behavior | 高，行为/协议/安全证据 | 保留；结构重构每阶段运行；把真实模型评测保持独立、不混入无凭据 CI |
 
@@ -979,11 +982,11 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 | --------- | -------- | -------- | ---- | -------------- |
 | `src/kernel/config/configFactory.ts` | 150 行 `build` 逐字段拼装；132 字段透传；注释记录九次漏传 | 缩短为委托 `ConfigComposer`/模块组合；删除手写字段清单和条件 spread；装配由 slice 产生 | 1 | 返回对象的有效行为等价；错误码/错误信息可追溯；不新增重复默认 |
 | `src/kernel/config/configBuilder.ts` | 30 个具体 import；模型/工具/存储/超时等混合装配；默认常量散落 | 按模块所有权拆到对应 install/factory；模型装饰留在 model-access；超时/存储默认移入 slice；删除大而全的 builder | 1–3 | 模型装饰顺序 `Budgeted(Circuit(Retrying(inner)))` 等不得改变；审批缺省仍拒绝 |
-| `src/kernel/config/configSections.ts` | 对 ResolvedConfig 做手工 Pick 视图，56/132 字段分区，仍让消费者接触大对象 | 临时保留为只读投影；随着模块迁移，消费者直接接窄 slice；最终删分区表或只留下生成视图 | 1 | 分区不重复字段，不漏读；过渡期单一事实源仍是新 composer |
+| `src/kernel/config/configSections.ts` | 对 ResolvedConfig 做手工 Pick 视图：总 132 字段中 56 个进入 6 个分区，仍让消费者接触大对象 | 临时保留为只读投影；随着模块迁移，消费者直接接窄 slice；最终删分区表或只留下生成视图 | 1 | 分区不重复字段，不漏读；过渡期单一事实源仍是新 composer |
 | `src/kernel/config/configError/configValidation.ts` | 699 行/22 static/20+ Validator；直接读 fs；最长方法 113/150 | 逐域拆到配置 slice 的 schema/refine；skill 读取通过 `SkillManifestReader`；删除整体静态总调度 | 1–2 | 未知键/非法类型/跨字段 fail-closed 保持；错误码/可操作提示不丢；不得以“schema 默认”掩盖非法值 |
 | `src/kernel/config/configError/configFieldGuard.ts`、`config/configFieldSpecs.ts`、`configError/configErrorValues.ts` | `NUMBER_FIELDS`/`KNOWN_KEYS`/枚举/数值守卫与类型/validator 重复 | 由 schema 生成/替代；只保留纯通用 guard（若仍被非配置场景复用）；删除重复清单 | 1 | 数值范围/枚举一致；协议常量不要迁移成配置 |
 | `src/kernel/config/configKeyAliases.ts`、`configFileCodec.ts`、`configFile.ts`（含 `FileConfig` 类型文件） | 旧扁平键兼容、扁平/嵌套/多接口形状叠层 | 只作为启动层一次性 legacy codec：旧键映射新 slice、标记弃用；明确删除版本；不再让别名进入 runtime 类型 | 1 | 旧配置在过渡期可读且语义等价；不静默接受错键；错误提示指出新键 |
-| `src/kernel/config/configErrorValues.ts` 的 `ENV_MAP` 等 | env 名称和 config 字段多处维护 | 各 slice 定义 env 映射；生成文档；统一在前端启动解析 | 1 | `KernelEnv` 仍是 OS env 唯一直读边界；env 只作覆盖/秘密来源 |
+| `src/kernel/config/configError/configErrorValues.ts` 的 `ENV_MAP` 等 | env 名称和 config 字段多处维护 | 各 slice 定义 env 映射；生成文档；统一在前端启动解析 | 1 | `KernelEnv` 仍是 OS env 唯一直读边界；env 只作覆盖/秘密来源 |
 | `src/kernel/core/runtimeFlags.ts` | env-only 第二配置面；默认值硬编码（12_000、8h、30min 等） | 启动层 env→配置输入；默认/语义迁移到 slice；删除运行时 `fromProcess`；保留对 0=关闭/非法值等的测试 | 1 | 非法安全阀不得静默关闭；缺省/0/空串/坏值语义逐一保持；不能因迁移改变默认值 |
 | `src/kernel/core/agent.ts`、`stepToolExecutor.ts`、`agentCompactor.ts`、`toolResourceGate.ts` 等的 `KernelEnv`/`RuntimeFlags` 调用 | core 读取进程环境；运行输入不完整/不可解释 | 全部改用注入 slice/端口；Agent 不再冻结 env 给主循环用；真正传给子进程的 env 属于外部适配层 | 1–2 | 待执行子进程的环境隔离/凭据传递不得改变；保留可复现输入/策略快照 |
 | `src/contracts/ports/config/attestConfig.ts`、`resolvedConfig.ts` 及 `config/` 子类型 | 462 行可选大接口；内部类型（limits、provider、retry）散在 ports；Resolved 继承可选 | 外部输入类型与新 slice 分离；`ResolvedConfig` 由 schema slice 推导/组合，内部只传窄类型；迁移后不再需要“可选贯穿” | 1 | 公开程序化入口兼容按 API 分层策略处理；不让内部类型成为默认公共面 |
@@ -997,7 +1000,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 | `src/kernel/config/configError/configValidation.ts` | 见 11.1；从静态校验总门改为各 slice compositor，核验 fs reader 注入 | 1–2；最自然的第一改造 |
 | `src/kernel/receipts/auditPack/auditPacks.ts`、`auditBundle/auditBundles.ts`、`anchors/rfc3161Verifier.ts` 及相关读取/verifier | 工作流 → `AuditPackVerifier`/`AuditBundleVerifier`/`Rfc3161Verifier` 实例，注入 ArtifactReader/Clock/TrustRootResolver/SignatureVerifier；纯 DER/ASN.1/JCS/哈希保留静态纯类 | 2；安全/格式/verifier 负例先 characterization，禁止改签名/回执格式 |
 | `src/kernel/context/projectInstructions.ts`、`projectInstructions/instructionReader.ts` | 删除静态可变 `defaultReader`/静态缓存；Loader 实例构造注入 reader、大小限制、WorkspaceGuard、clock/cache；保留 boundedReader/realpath 遏制 | 2；真实文件大小/符号链接/越界读取测试必须保留 |
-| `src/kernel/core/modelRequestHash.ts`、`src/kernel/context/canonical.ts` | slots 移到 Session/Runtime 实例；`Canonical` 归 foundation；输出保持逐字节一致；先测增量缓存收益再决定是否保留 | 2；`stableStringify`/hash 行为不得变；`Canonical` 不再让 core 依赖 receipts |
+| `src/kernel/core/modelRequestHash.ts`、`src/kernel/context/canonical.ts`、`src/kernel/receipts/jcs.ts` | slots 默认归 Session 实例；`Canonical` 与 `Jcs` 纯序列化都归 foundation；输出逐字节一致；先测增量缓存收益再决定是否保留 | 2；`stableStringify`/hash 行为不得变；core 不再因纯算法分别依赖 context 与 receipts |
 | `src/kernel/context/repoMap/repoMapEngineProvider.ts`、`repoMapContextEngine.ts` | 静态 shared → 显式 `RepoMapEnginePool`（root 注入；可选进程共享的 refcount/close）；删除测试 reset；缓存失效/一致性保留 | 2；不要牺牲 8.6s 量级索引的实际缓存价值；并发/多 root 测试 |
 | `src/kernel/adapters/model/retryingModel.ts`（`realDelay`）、`src/kernel/core/liveSessionRewindRegistry.ts`（`scopes`） | 注入时钟/延迟调度器和每会话/运行 registry；删除静态测试 override | 2；重试退避/jitter、回滚范围保持；采用 fake scheduler 测试而非 `setTimeout` 真等 |
 | `src/kernel/core/container.ts`、`composition/serviceKeys.ts`、各处 `container.get/register` | 内部路径改为构造参数/typed module context；string key 仅保留给第三方 SPI（若必须）；禁止内部 `get<T>(string)` 隐藏依赖 | 3–4；公开容器扩展 API 的兼容按 API 分层走，不直接把核心改崩 |
@@ -1011,7 +1014,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 | 建议位置（名称待 ADR 定） | 内容 | 验收 |
 | ------------------------ | ---- | ---- |
-| `src/kernel/foundation/config/` | 纯 `ConfigSlice`/schema/default/env 描述与组合器；不读 I/O | 每个 slice 可单测；无模块反向依赖 |
+| `src/kernel/config/slices/` | 启动配置层的 `ConfigSlice`/zod schema/default/env 描述/组合器；不读实际 I/O；不放进 foundation | 每个 slice 可单测；zod 只在该启动配置层/模块 config 出现；无模块反向依赖 |
 | `src/kernel/foundation/canonical/`（或把现有 `Jcs`/`Canonical` 实现下移） | 规范 JSON/JCS/哈希纯算法，供 receipts/core 共用但无业务依赖 | receipts 不再因纯算法被 core 依赖；输出字节等价 |
 | `src/kernel/composition/configComposer.ts`、`moduleManifest.ts`、`moduleContext.ts` | 启动解析、模块清单/贡献/依赖验证、显式构造上下文；唯一触及 file/env 的地方 | 模块矩阵/重复 id/缺失依赖/未知键负例通过；core 不依赖它 |
 | 各能力模块的 `config/`、`api/`、`application/`、`adapters/`、`install/`（新路径） | 先从 audit-receipts、model-access、protocols-host 抽起，依阶段 3/4 推广 | 模块可独立测试；扩展演练不碰 core；旧内部 export 清理 |
@@ -1027,10 +1030,10 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 | `src/kernel/core/turnRunner.ts:35–38`、`agent.ts:68`、`composition/runtime.ts:523–524` 等 re-export/shim | 盘点消费者；无消费者的旧路径按 alpha API 策略删除；有消费者的给一次明确迁移窗口；不再加新 shim | 5 |
 | `scripts/archCheck.ts`、`boundaryCheck.ts` | 增加能力模块清单矩阵、公开入口穿透/类型边检查；旧层检查保留但不再作为终点；解析真实模块声明，不只目录正则 | 0/3/5 |
 | `scripts/godClassCheck.ts`、`styleCheck.ts`、`defaults/god-class-budget.json` | 保留极端防线；停止把 700 行/150 行当目标；增加更有意义的静态纯度/依赖/职责检查；修改 AGENTS 的静态规则表述 | 0/5 |
-| `scripts/convergenceCheck.ts`、`defaults/convergence-budget.json`、`scripts/planCheck.mjs` 等 | 保留安全/环境/错误/配置裸读等真风险指标；退役/降级 lines/files/exportClasses/scripts.lines/docs.bytes 等体量 Kpi；禁止用 narrative note 长期提额；删重复台账/生成其中的派生项 | 0 定方向，5 实施 |
+| `scripts/convergenceCheck.ts`、`defaults/convergence-budget.json` 等（`scripts/planCheck.mjs` 已在审计快照后清退，不再列作改造对象） | 保留安全/环境/错误/配置裸读等真风险指标；退役/降级 lines/files/exportClasses/scripts.lines/docs.bytes 等体量 Kpi；禁止用 narrative note 长期提额；删重复台账/生成其中的派生项 | 0 定方向，5 实施 |
 | `vitest.config.ts`、`tests/coverage/**`、`tests/contract/**` | 分层覆盖；新契约/负例/隔离测试；wave 覆盖作为迁移期 characterization，完成后归并；`v8 ignore` 逐项销账；不在重构 PR 里整体降低阈值或批量改期望 | 2–5 |
 | `AGENTS.md` 与 `.agents/skills/coding-style/SKILL.md` | 两处同步：纯静态可留、静态服务禁；模块内纯 helper允许；按内聚而非一类一文件；第二份共享按语义/安全分级；提交纪律/门禁同步 | 0/5 |
-| `docs/ARCHITECTURE.md`、`CONVERGENCE.md`、`API.md`、`OPERATIONS.md` | 从生成物引用模块图/配置/API；删过期的 128/56/zod 声明等手写重复；加模块 README/ADR；历史叙事移出生产注释 | 全程，阶段 5 收口 |
+| `docs/ARCHITECTURE.md`、`CONVERGENCE.md`、`API.md`、`OPERATIONS.md` | 从生成物引用模块图/配置/API；删过期的手写重复（128 字段/6 分区 56 字段、zod 声明等）；加模块 README/ADR；历史叙事移出生产注释 | 全程，阶段 5 收口 |
 | `package.json`、`src/*Public.ts` 入口、`examples/*` | 入口声明与导出闭包最终只含稳定 SDK/扩展 SPI；examples/README 迁移；可选重包延迟加载检查 | 5 |
 
 ### 11.5 “鸡肋/历史沉积”处置清单（先验证后删）
@@ -1045,14 +1048,14 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 | 风险 | 概率/影响 | 触发信号 | 缓解措施 | 停机/回滚 |
 | ---- | --------- | -------- | -------- | -------- |
-| 配置迁移改变默认/优先级/`0`/空串语义 | 中/高 | 基线 fixture 差异；运维升级后行为变化 | 机器清点每字段语义；每 slice 写解析矩阵；legacy codec 只读投影；安全项不静默 fallback；先试点链 | 该 slice 回退旧读取路径（行为仍在旧代码）并停下，不继续迁下一批 |
+| 配置迁移改变默认/优先级/`0`/空串语义 | 中/高 | 基线 fixture 差异；运维升级后行为变化 | 机器清点每字段语义；每 slice 写解析矩阵；启动层单一 ConfigSnapshot + 无默认/无校验/无 env 的 legacy projection；安全项不静默 fallback；先试点链 | **revert 该提交/回退部署版本**并停下，不在同一进程中把该字段切回旧读取逻辑（会有第二默认/第二 env）；若确需运行时双启动，必须两套完整启动器均可测试，安全字段不自动回退 |
 | 安全/审计解耦导致 fail-open 或顺序变化 | 中/高 | 拒绝测试变绿；回执/事件序/哈希差异；异步观察者漏记录 | 同步端口保持原调用顺序；端口契约负例/篡改/超时测试；security owner 评审；先 audit 后 policy；所有变更 fail-closed | 立即回滚对应模块到旧直连，不发布；“解耦”不能牺牲安全 |
 | 模块搬迁/改名导致大规模冲突、Git 历史丢失、类型污染 | 高/中 | 大 PR、import 改错、测试无法局部跑 | 一模块一迁移；先契约/新入口并行；codemod 生成路径改动；`git mv` 保持 history；不夹带行为改动；干净树 | 回滚该模块迁移 PR；旧实现保持可运行 |
 | 测试/门禁在迁移中大量红，团队为过门禁放水 | 高/中 | 新增 ignore/降阈值/上调预算；改测试期望来适配 bug | 阶段 0 先写 characterization；重构只允许“行为等价”测试通过；门禁规则改动走 ADR；不删除安全门 | 暂停迁移，先修测试/边界；禁止用豁免掩盖回归 |
 | 性能回退（DI/模块多一层、缓存失效） | 中/中 | cold import/每回合 p95 上升；RepoMap 重复索引；内存涨 | 不引入反射/字符串解析；显式共享池；保持缓存与同实例复用；阶段 0 测基线；benchmark 对比 | 回退该实现；不恢复静态全局为默认修复，用注入共享 pool 解决 |
 | 公共 API 破坏真实消费者 | 中/中 | examples/宿主升级失败；issue/构建红 | 先盘点实际使用；内部 alpha 桶按政策；稳定顶层给弃用窗口/迁移指南；api diff | 保留旧入口薄适配（有到期日）；不要默默长期双实现 |
 | 范围膨胀，重构变成长期不交付的新项目 | 中/高 | 每阶段延期、为“以后可能需要”拆更多模块/造通用框架 | 阶段退出标准；每次只做一个可交付垂直切片；3 个扩展演练验收；停止条件；不做微服务/不造 DI 容器 | 回到上一个 M 里程碑，砍掉新增抽象；优先释放可交付价值 |
-| 脏工作区/并发改动污染基线与评审 | 当前已存在/中 | 无法区分回归来源 | 先由现状负责人落实基线；重构 PR 与当前功能改动隔离；记录快照 commit | 重基/重做当前工作包，不在脏树继续大改 |
+| 脏工作区/并发改动污染基线与评审 | 审计时曾存在，后续已提交；中 | 无法区分回归来源 | 先由现状负责人落实基线；重构 PR 与当前功能改动隔离；记录快照 commit | 重基/重做当前工作包，不在脏树继续大改 |
 
 ---
 
@@ -1080,7 +1083,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 ### 14.1 最终选择
 
-**选 B 的终态，按 A 的节奏交付，采用 C 的局部绞杀/双跑方法，拒绝全内核重写。**
+**选 B 的终态，按 A 的节奏交付，只在有界模块采用 C 的绞杀/只读对照方法，拒绝全内核重写。**
 
 - **目标**：边界可执行的模块化单体；`runtime-core` 只依赖稳定端口；每个能力拥有自己的配置/校验/实现/安装贡献；小稳定 SDK + 独立扩展 SPI；纯计算保留静态，I/O/编排/状态用实例注入；模块依赖/配置/公开面用少量硬 fitness functions 守住。
 - **不要做**：不要再加一套无主配置/全局静态服务/向 `runtimePublic` `export *`；不要用“再拆文件/再调行数预算/再写 incident 注释”代替结构治理；不要为了“静态占比下降”把所有纯数学类改成实例；不要没有基线就宣称快/稳。
@@ -1088,7 +1091,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 ### 14.2 未来 10 个工作日可以具体启动的事
 
-1. 让当前未提交改动进入干净、可追溯基线（提交/打包），在干净树跑一次 `npm run verify`、`npm test`/coverage、`bench:cold`/`bench:behavior`，记录耗时/测试数/性能基线。
+1. 复核时已处于干净、可追溯基线（原未提交改动已进入 `c11f16a1` 等提交，报告/标准提交为 `65e1542f`/`7a1600de`），且完整 `npm run verify` 已通过；执行时先同步选定基线，再跑一次 `npm run verify`、`npm test`/coverage、`bench:cold`/`bench:behavior` 记录耗时/测试数/性能基线。若工作树又不干净，先按 9.1 处理。
 2. 写 ADR-001…005：模块矩阵、配置单源、静态规则、API 三层、门禁/测试方向；约定每个模块一个 owner。
 3. 生成字段总账：132 配置字段 + 98 env + `RuntimeFlags` + defaults 的 owner/分类/重复/默认来源；标出删除/保留/需产品决策项。
 4. 做第一条配置链试点：`limits` + `modelRetry/Circuit` + `RuntimeFlags` 中 loop/skill/token 旋钮，写出 `ConfigSlice` 最小契约 + `ConfigComposer` + 解析矩阵测试 + 生成文档。
@@ -1127,9 +1130,26 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 | 静态 I/O/大静态类 | `src/kernel/config/configError/configValidation.ts:1, 34–115`（node:fs）；`src/kernel/config/configToolRegistry.ts`（80 imports/621 行）；`src/kernel/receipts/auditPack/auditPacks.ts`；`src/kernel/receipts/anchors/rfc3161Verifier.ts` |
 | 显式兼容 re-export/大 barrel | `src/kernel/core/turnRunner.ts:35–38`；`src/kernel/core/agent.ts:68`；`src/kernel/composition/runtime.ts:523–524`；`src/runtimePublic.ts`（120 条 export *）；`src/adaptersPublic.ts`；`src/contracts/public.ts` |
 | 服务定位器 | `src/kernel/core/container.ts:8–119`；`src/kernel/composition/serviceKeys.ts` |
-| 测试/门禁形状 | `vitest.config.ts:23–99`；`scripts/godClassCheck.ts`；`defaults/god-class-budget.json`；`defaults/convergence-budget.json` 的 19 项；`src/runtimePublic.ts` 等 |
+| 测试/门禁形状 | `vitest.config.ts:23–99`；`scripts/godClassCheck.ts`；`defaults/god-class-budget.json`；`defaults/convergence-budget.json` 的 20 项；`src/runtimePublic.ts` 等 |
 | 不可回归不变量/正例 | `src/kernel/core/appendOnlyEventLog.ts`、`core/loop/toolCallPairing.ts`、`context/contextCompactor.ts`、`receipts/receiptChain.ts`；`core/stepToolExecutor.ts`、`core/effects/effectExecutor.ts`；`adapters/model/modelAdapterRegistry.ts`、`core/turn/turnPolicy.ts`；`tests/contract/**`、`tests/property/**`、`vitest.config.ts` |
 
 > 备注：证据索引中的复杂行号段落是“起始–结束”范围/邻近行；审计中的 AST 统计与官方 `god:check` 的口径略有差异（官方仅扫 TS 类 968；本报告纯静态占比使用 TS-only 的 398/933 计算，而 `.mjs` 也会被 arch 扫描）。以本仓实际文件为准；若后续提交改变文件，请先重跑基线工具再引用数字。
 
+---
 
+## 15. 文档复核与修订记录（2026-12-19 第二轮）
+
+对方案、项目代码标准 skill、`AGENTS.md`、随包 harness-core 技能及其 README 做了逐条交叉核对，发现并修正以下问题（均是文档/规范修订，不代表对应代码改造已完成）：
+
+1. **基线与快照状态**：原报告以“当前有大量未提交改动”的现在时叙述。现明确正文数字/行号是审计快照 `93ebd836`+当时改动；复核时工作树已干净、完整 `npm run verify` 已通过，原未提交改动已进入 `c11f16a1` 等提交，报告/标准也有独立提交。删除“先提交当前脏树”的时态误导；阶段 0 改为在选定基线重跑。
+2. **口径与数字**：区分 AST 全源（2,955 文件/201,872 行，含 MJS）与门禁只计 TS（复核时 `src.files` 2,954/2,954、`src.lines` 201,556/201,560），不再用不同口径直接比较；DRIFT 指标 20 项（原写 19）；文档中 128 字段/56 分区改为“总 128 字段、其中 56 个字段进入 6 个分区视图”；修正 TS 书/发行为/兼容配置输入等笔误。
+3. **工期与人周**：删除“12–16 周”的无依据承诺。阶段预算合计 38 人周；串行关键路径 23–25 周；3 人并行只能在依赖允许处压缩且需资源计划。A 是较早退出（8–12 人周），B 总预算 36–48 人周且已包含 A 的产出，不再把 A/B 当独立项目重复相加。
+4. **优先级与顺序一致**：明确先配置治理、再做限定范围内静态实例化、随后模块贡献与 core 隔离的实际顺序；core 隔离是终局硬约束，阶段 1–2 不得新增 core 对具体实现的依赖。
+5. **预算迁移规则**：指出体量预算零余量与新增 slice 文件的矛盾；阶段 0 以 ADR 设定仅针对结构性体量指标的一次性、有 owner/到期/旧值不可达说明的迁移额度；安全/风险指标不得上调，优先同 PR 净零，禁止 `drift:update` 自动提额。阶段 5 退役体量指标时同步清理额度。
+6. **配置过渡闭环**：确定新 slice/迁入字段用仓库已依赖的 zod（当前配置尚未使用），zod/schema 放启动配置层而不放进只依赖自己的 foundation；同一字段只能有一个校验 owner，未迁字段沿用旧 Shape owner；启动层只解析一次形成唯一 `ConfigSnapshot`，未迁字段生成无默认/无校验/无 env 的只读 legacy projection；回滚改为 revert 提交/部署，不再声称同一进程可自然回退“旧读取路径”；补入脱敏有效配置来源摘要与显式热更新语义。
+7. **模块贡献类型安全**：删除 `ReadonlyMap<PortId, unknown>` 匿名端口表；贡献改为具名强类型字段或泛型 token，required/optional 明确，缺失/重复必需审计/策略/安全端口启动失败；端口归消费方公开面所有。另加当前目录→逻辑模块的过渡归属，明确目标组件尚不存在、不得伪造或引用不存在 ADR。
+8. **迁移方法安全**：区分“纯读取/校验/投影只读 shadow 对比（双算不双写）”与有副作用路径——签发/append/事件/计量/工具/网络等始终只能一个 authoritative writer；原子切换后停旧，失败 fail-closed，绝不自动启用第二 writer。删除会破坏单 issuer/seq 链的泛化“双跑”说法。
+9. **路径与事实**：修正 `src/kernel/container.ts` → `src/kernel/core/container.ts`、`config/configErrorValues.ts` → `config/configError/configErrorValues.ts`、`FileConfig` 定义应归 `contracts/ports/config/fileConfig.ts`；纠正 `Canonical` 实际在 `context`、receipts 中是 `Jcs` 的归属；把已清退的 `scripts/planCheck.mjs` 从现存改造对象中移除（仅保留历史 churn 数字）。
+10. **随包技能与标准口径**：修正 `attestkern-failure-handling` 把校验失败/依赖缺失写成返回空结果的 fail-open 矛盾；`attestkern-tool-registration` 不再要求把落盘/只读/联网/plan/审批/串行等独立安全轴合并成单一风险枚举，写明当前真实的 `TOOL_NAMES`/`ConfigToolRegistry`/plan/ask/mutating/write 接线和债务登记；补清 zod→Shape 过渡、当前不存在目标模块/贡献 API 时如何最小接线；修正 `RuntimeFlags.fromProcess()` 禁止范围（core 全面禁止新增，列出存量债务）；修正 strict TS 对 `Map.get` 与 ArrayAt 的错误归因；修正依赖策略的数量/包名/缺依赖不许 fail-open；重写内置技能 README（实际 14 条、删除失效命令/文档/忽略规则说明）；同步更新 gate-runner 为“从 package.json 读事实”、context-compaction 的旧路径、历史研究引用退役说明。
+
+**剩余边界**：本轮只修文档和随包技能语料；能力模块矩阵、静态纯度/可变静态、ConfigSlice owner/consumer、公开入口导出与迁移额度的自动门禁仍须按第 9–10 节实施。规范中已明确“现在评审即按新规则拒绝新增违规；未机器化的规则登记为迁移任务”，不把本轮文档修订当作这些自动化的完成证据。

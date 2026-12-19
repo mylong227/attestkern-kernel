@@ -1,52 +1,52 @@
 {
-  "$comment": "随包出厂的真实技能集（defaults/skills/harness-core.json）。格式 = `AttestConfig.skills` / `--skills` 接受的 SkillEntry[] 包装形态；加载方式见 defaults/README.md。这些技能只描述**本仓库真实存在的**文件、脚本与纪律（2026-11-07 审计 P1-48：旧内容是从上游应用仓残留的，引用了 6 个不存在的 npm 脚本与 3 份不存在的文档）。注意：本文件名**不能**叫 attestkern.json——.gitignore 里的裸模式会匹配任意目录下的同名文件，导致它被静默忽略、发布时丢失。",
+  "$comment": "随包内置的真实技能语料（defaults/skills/harness-core.json）。格式 = AttestConfig.skills / SkillEntry[]；由宿主显式传入/内联使用，加载、校验与信任判定见 src/kernel/skill 与 SkillManifest 相关代码。内容与仓库根 AGENTS.md、.agents/skills/coding-style/SKILL.md 同步维护；本文件只提供精简技能语料，不是独立规范来源。编码/端口/工具/严格 TS 条目按 2026-12-19 项目标准复核更新。",
   "skills": [
     {
       "name": "attestkern-coding-standard",
       "description": "写/改 AttestKernel 代码前必须遵守的项目标准：按内聚组织类与文件、静态只用于纯计算、实例构造注入、模块边界、配置单一来源、扩展与安全不变量。本版取代强制一文件一主类与静态工具类写法。",
-      "instructions": "权威出处是仓库根 AGENTS.md 与 .agents/skills/coding-style/SKILL.md（同步维护，项目规则优先于通用同名规则）。新代码和本次改动必须达标；旧代码违规是迁移债，不授权新增违规。要点：① 一个类一句职责，一个文件一个内聚概念（不再强制一文件一主类/一类型一文件，不按行数切碎）；禁 function 关键字与导出自由函数，仅本模块纯 helper 可用私有 const 箭头。② 只有纯确定性、无 I/O/时间/随机/env/缓存/生命周期/具体实现依赖的计算可做纯静态类；有 I/O、编排、缓存、生命周期或依赖的服务必须是有状态/无状态实例并构造注入。禁止 static 可写缓存、测试 setter、靠 reset 隔离；经批准的进程共享资源由组合根显式注入，有 owner/close，内部禁止字符串 key 服务定位。③ 成员修饰符显式，禁 any/var，组合优于继承，常规参数≤3，禁几十字段 deps/options 参数袋与条件 spread 漏传。④ core 只依赖 foundation+自己声明端口；跨模块只走公开 api/端口，import type 也不穿透；不新增 kernel→protocols/protocolsSupport 型例外；显式模块清单/贡献安装，不扫描/副作用自注册。⑤ 接口只在真实可替换边界，内部 DTO 留模块，不每类一接口；模型 codec 独立并复用传输/重试，工具走统一门禁，协议只走 HostFacade；不向内部 barrel 新增 export *，不新增无期限 shim。⑥ 每项 B 类配置（超时/重试/TTL/批大小/预算等）只有唯一 owner 的 ConfigSlice：schema+默认+校验+env/文件映射+真实消费者+文档+测试；对外复用已有 zod，类型由 schema 推导，ResolvedConfig 由 slice 组合且只注入窄类型，禁手写平行 key/枚举清单和手工透传。默认值只定义一次，运行时不读 env（KernelEnv 只在启动解析/子进程环境适配），未知键/非法值 fail-closed，安全项不静默回落。协议/错误码等 C 类用命名常量而非配置，文案归展示层；不搞全量正则配置化。⑦ 安全与不变量优先：结构→语义校验、AttestError 机读码、不吞错/假成功；append-only 事件、tool_call/tool_result 配对、压缩确定性、回执/签名/哈希字节与安全/审计同步 fail-closed 顺序不得因解耦改变；时间/随机/环境注入，I/O 有界可取消可清理。⑧ 复用语义相同机制，不合并不同协议/验证器，不为表面相似造抽象；安全关键“第二份”必须共享。测试用公开端口契约、配置矩阵、失败/超时/取消/并发隔离与 characterization；不靠降阈值、加 v8 ignore、上调预算、删失败测试过关；不以 lines/files/exportClasses/静态比例为目标。每项一 conventional commit，完整 npm run verify 全绿。",
+      "instructions": "权威出处：仓库根 AGENTS.md 与 .agents/skills/coding-style/SKILL.md（同步维护；项目规则优先于通用同名规则）。目标词（foundation/runtime-core/ConfigSlice/ConfigComposer/ModuleContext/HostFacade/ToolContribution 等）多数尚不存在，不是今天可直接 import 的 API；不得伪造空层，按 AGENTS 迁移附录/后续 ADR 落地。新代码和本次改动必须达标；旧违规是迁移债，不授权新增违规。要点：① 一个类一句职责，一个文件一个内聚概念（不再强制一文件一主类/一类型一文件，不按行数切碎）；禁 function 关键字与导出自由函数，仅本模块纯 helper 可用私有 const 箭头。② 只有纯确定性、无 I/O/时间/随机/env/缓存/生命周期/具体实现依赖的计算可做纯静态类；有 I/O、编排、缓存、生命周期或依赖的服务必须是实例并构造注入。禁止 static 可写缓存、测试 setter、靠 reset 隔离；经批准的进程共享资源由组合根显式注入，有 owner/close；内部禁止字符串 key 服务定位。③ 成员修饰符显式，禁 any/var，组合优于继承，常规参数≤3，禁几十字段 deps/options 参数袋与条件 spread 漏传。④ core 只依赖 foundation+自己声明端口；跨模块只走公开 api/端口，import type 也不穿透；不新增 kernel→protocols/protocolsSupport 型例外；显式模块清单/有类型贡献安装，不扫描/副作用自注册；不得用 ReadonlyMap<PortId, unknown> 隐藏依赖，必需安全/审计端口缺失启动失败。⑤ 接口只在真实可替换边界，内部 DTO 留模块，不每类一接口；模型 codec 独立并复用传输/重试；工具安全轴（落盘/改状态/只读/联网/plan 允许/审批/串行等）独立，不得压成单一枚举；协议只走 HostFacade；不向内部 barrel 新增 export *，不新增无期限 shim。⑥ 每项 B 类配置（超时/重试/TTL/批大小/预算等）只能有一个 owner 和一个校验来源，目标是 ConfigSlice（schema+默认+校验+env/文件映射+真实消费者+文档+测试）。仓库已依赖 zod 但当前配置尚未用它：新 slice/迁入字段用 zod，旧字段沿用 Shape；同一字段过渡期绝不并行两套校验，slice 设施未落地只扩旧 owner 最小接线并登记迁移任务。对外类型由 schema 推导，内部只注入窄类型，禁手工透传/第二默认/运行时 env。一次启动一个 ConfigSnapshot；未迁字段在启动层旧解析一次成只读 projection；回滚是回退提交/部署。启动层保留脱敏有效配置/来源摘要供回放；热更新只可显式事件/策略快照，不得后台 env 改运行策略。新代码禁在 src/kernel/core/** 新增 RuntimeFlags.fromProcess()，现存多处均为迁移债。协议/错误码等 C 类用命名常量而非配置，文案归展示层；不搞全局正则配置化。⑦ 安全与不变量优先：结构→语义校验、AttestError 机读码、不吞错/假成功；append-only 事件、tool_call/tool_result 配对、压缩确定性、回执/签名/哈希字节与安全/审计同步 fail-closed 顺序不得因解耦改变；时间/随机/环境注入，I/O 有界可取消可清理。⑧ 复用语义相同机制，不合并不同协议/验证器，不为表面相似造抽象；安全关键“第二份”必须共享。测试用公开端口契约、配置矩阵、失败/超时/取消/并发隔离与 characterization；不靠降阈值、加 v8 ignore、上调预算、删失败测试过关；不以 lines/files/exportClasses/静态比例为目标。每项一 conventional commit，完整 npm run verify 全绿。",
       "tags": ["coding-standard", "typescript", "jsdoc", "类模板", "编码规范"]
     },
     {
       "name": "attestkern-production-grade",
       "description": "交付标准是「能上线、能被接手、坏了能查」：失败面显式、资源有上限、可观测、可复现、判据即交付。",
-      "instructions": "本仓的七条判据（AGENTS.md「提交前自检」+ 2026-11-03 审计口径，审计底稿已归档）：① 完整性：功能必须含失败路径与边界，未完成要显式标注；② fail-closed：外部调用默认拒绝而不是默认放行，禁止空 catch 吞错或 catch 后返回默认值假装成功；③ 上限：输入/循环/缓冲/队列/递归一律有界；④ 可观测：关键状态变化与拒绝路径要有结构化日志（util/logger 的 log.*）与可机读 reason code，禁止 console 调试残留；⑤ 可复现：时钟/随机/环境依赖注入，重复执行幂等或显式拒绝；⑥ 兼容迁移显式化：改端口签名/落盘格式/配置键/哈希口径必须给兼容路径；⑦ 判据即交付：实现与测试同一次提交，测试要能对已知坏输入变红。收尾统一跑 npm run verify 并看完整尾部输出。",
+      "instructions": "本仓的七条判据（AGENTS.md「提交前自检」+ 2026-11-03 审计口径，审计底稿已归档）：① 完整性：功能必须含失败路径与边界，未完成要显式标注；② fail-closed：外部调用/安全依赖缺失或校验失败默认拒绝该操作并保留可机读错误，禁止空 catch 吞错或 catch 后返回空结果/默认值假装成功；只有明确标注的非安全可选增强或缓存可降级，且要留证据、不改变安全裁决；③ 上限：输入/循环/缓冲/队列/递归一律有界；④ 可观测：关键状态变化与拒绝路径要有结构化日志（util/logger）与可机读 reason code，禁止 console 调试残留；⑤ 可复现：时钟/随机/环境依赖注入，重复执行幂等或显式拒绝；⑥ 兼容迁移显式化：稳定公开面、持久化格式、哈希口径变更必须有明确兼容/版本迁移策略；未承诺稳定的内部/alpha 路径按 API 分层直接迁移并记录差异，不留无限期 shim，不破坏正确性；⑦ 判据即交付：实现与测试同一次提交，测试要能对已知坏输入变红。收尾统一跑 npm run verify 并看完整尾部输出。",
       "tags": ["production-grade", "completeness", "fail-closed", "observability", "幂等", "生产级"]
     },
     {
       "name": "attestkern-gate-runner",
-      "description": "改动收尾的完整门禁清单（npm run verify 的真实组成）与失败时的定位顺序。",
-      "instructions": "唯一总门禁是 npm run verify，依次执行：typecheck（src）→ typecheck:tests → boundary:check → arch:check → maturity:check → wiring:check → test（vitest run）→ stress → build → api:check → view:check → plan:check。任一非零即未完成，必须就地修掉，不许放宽断言或改基线放行。分项排查：类型看 typecheck；分层/契约纯度看 boundary:check；运行时依赖图与 docs/ARCHITECTURE.md 快照看 arch:check（快照过期用 npm run arch:update 更新并在同一提交说明）；声明未接线看 wiring:check；计划台账（28 里程碑/83 判据）看 plan:check。测试用 vitest：单文件 npx vitest run tests/<path>，全量 npm test；压力测试用 npm run stress。",
+      "description": "改动收尾的唯一总门禁与分项定位入口：以 package.json 的 scripts 为事实源，不手写过期步骤清单。",
+      "instructions": "唯一总门禁是 npm run verify；其实际组成以 package.json 的 scripts.verify 和它调用的 scripts 为唯一单源，本技能不复制会过期的步骤或指标计数。当前 verify 覆盖类型检查、静态结构门禁、build、协议 conformance、mutation:gate、coverage、stress、verify:surface；具体顺序直接读 package.json。任一非零即未完成，必须就地修掉，不许放宽断言、下调安全阈值、加 ignore 或修改未登记预算来放行。定位顺序：类型问题 npm run verify:types；分层/契约纯度/运行图/风格/上帝类/文档接线 npm run verify:static 中的对应项；公共 API/视图/配置文档 npm run verify:surface；测试用 vitest 单文件，压力用 npm run stress。规则或结构迁移导致 gate 需要调整时，应按 AGENTS/项目标准写 ADR/影响记录，不直接删除安全/正确性检查。",
       "tags": ["gates", "ci", "typecheck", "verify", "门禁", "提交前自检"]
     },
     {
       "name": "attestkern-two-gate-rule",
       "description": "放行一条新排序或新检索路线的判据：先否决器，再同语料 A/B（bootstrap 置信区间下界 > 0 且留出折为正）。",
-      "instructions": "纪律出处 docs/RESEARCH-2026-11.md 与 docs/RESEARCH-2026-11B.md 的评测章节。第一关是否决器：毫秒级、免标注，检查新路的候选是否对查询敏感（与基线 Top-K 的平均 Jaccard 重合度过高即为常量偏置，直接否决）。第二关是同语料 A/B：同一份 corpus、同一个预算、开关隔离两臂，按查询配对 bootstrap 出 95% 置信区间，并做 repeated 2-fold 留出折。判定：CI 下界必须大于零，且留出折多数为正；点估计为正但 CI 跨零一律判「与噪声不可区分」，不得声称有效、不得翻默认。报告把判定依据与原始数字一并落盘。",
+      "instructions": "历史研究文档已随清偿退役（需要的出处从 git 历史取，不要引用不存在的 docs/RESEARCH 路径为活文档）。第一关是否决器：毫秒级、免标注，检查新路的候选是否对查询敏感（与基线 Top-K 的平均 Jaccard 重合度过高即为常量偏置，直接否决）。第二关是同语料 A/B：同一份 corpus、同一个预算、开关隔离两臂，按查询配对 bootstrap 出 95% 置信区间，并做 repeated 2-fold 留出折。判定：CI 下界必须大于零，且留出折多数为正；点估计为正但 CI 跨零一律判「与噪声不可区分」，不得声称有效、不得翻默认。报告把判定依据与原始数字一并落盘。",
       "tags": ["evaluation", "bootstrap", "ab-test", "两关", "评测纪律", "翻默认"]
     },
     {
       "name": "attestkern-port-adapter-wiring",
-      "description": "模块化单体的新能力接线：先定真实可替换端口与 owner 模块，再写实例适配器、ConfigSlice 与显式安装贡献；核心只拿端口，不再把每项能力都塞进 contracts/ConfigFactory 中心。",
-      "instructions": "先判断真实边界：只有会被替换的外部/模块协作（模型、存储、事件、时间、文件、网络、策略、审计宿主等）才定义端口，内部单一实现不造“每类一接口”，内部 DTO 留模块。新能力做成 owner 模块的垂直贡献：api（仅跨模块公开类型/端口）、domain（纯规则/值）、application（实例用例）、adapters（唯一接触 I/O/第三方）、config（唯一 ConfigSlice）、install（有类型贡献）。组合根显式安装/校验依赖，不在业务方法内 new 具体适配器，不用目录扫描/导入副作用自注册，不用内部字符串服务定位器或大包手工透传。契约只放跨模块/公开稳定类型；core 与具体 config/adapter/security/audit/context 实现解耦，跨模块只能经公开 api，import type 也不穿透。模型协议 codec 独立并复用共享传输/重试；新工具作为工具贡献走统一审批/沙箱/调度/配对/审计链；协议只依赖公开 HostFacade/AgentPort；重能力延迟加载、缺失 fail-closed。迁移期现有 ConfigFactory/ConfigToolRegistry 仍可用时只做必要过渡接线，不继续扩展手写字段/枚举/分支，登记到期并由 owner 模块贡献取代。跑 boundary:check、arch:check、wiring:check、相关契约测试与完整 npm run verify；新配置/模式必须有负例与消费者测试。",
+      "description": "模块化单体的新能力接线：先定真实可替换端口与 owner 模块，再写实例适配器、ConfigSlice 与显式安装贡献；核心只拿端口，不再把每项能力都塞进 contracts/ConfigFactory 中心。目标骨架未落地时按临时归属最小接线。",
+      "instructions": "先判断真实边界：只有会被替换的外部/模块协作（模型、存储、事件、时间、文件、网络、策略、审计宿主等）才定义端口，内部单一实现不造“每类一接口”，内部 DTO 留模块。目标模块（runtime-core/model-access/tools/context-memory/policy-safety/audit-receipts/persistence/protocols-host 等）多数尚不存在，只作逻辑归属，不伪造空模块/接口；过渡归属见 AGENTS.md：src/kernel/core= runtime-core、contracts=纯契约、config/composition/bootstrap=启动组合层、adapters/model=model-access、adapters/tool=tools、protocols|workbench=protocols-host 等。新能力目标垂直贡献：api（仅跨模块公开类型/端口）、domain、application（实例用例）、adapters（唯一 I/O/第三方）、config、install（有类型贡献）。组合根显式安装/校验依赖，不在业务方法 new 具体适配器，不扫描目录/副作用自注册，不用字符串服务定位器/unknown map/大包手工透传。端口归消费方公开面；core 与具体实现解耦，跨模块只经公开 api，import type 也不穿透。模型 codec 独立并复用共享传输/重试；工具按独立安全轴声明并走统一审批/沙箱/调度/配对/审计链；协议只走 HostFacade/AgentPort；重能力延迟加载、缺失 fail-closed。迁移期先按现有路径做最小必要接线（如 TOOL_NAMES、工具适配器、configToolRegistry、现有 plan/ask/mutating/write 轴），不继续扩手写平行枚举/字段/分支，PR 登记 owner、迁移任务和移除条件。跑 boundary:check、arch:check、wiring:check、相关契约测试与完整 npm run verify；新配置/模式必须有负例与消费者测试。",
       "tags": ["architecture", "hexagonal", "ports", "adapters", "装配", "依赖注入"]
     },
     {
       "name": "attestkern-tool-registration",
-      "description": "新增模型工具时用模块贡献声明名称/schema/风险/依赖，统一走执行与门禁链；迁移期才允许薄接线到旧中心表，禁止继续扩手写白名单。",
-      "instructions": "先确定工具所属能力模块，以 ToolContribution 声明模型可见名称、input schema、风险类别、要求的审批/沙箱/文件/网络能力、结果类型和配置 slice。名称/分类只允许一个定义点；只读/变更分类、计划白名单、并行调度与监督必须从同一份风险/分类元数据派生，不能多份手写 Set 漂移。工具实现不得自行裁决审批/沙箱、不得绕过统一工具执行链/CTL、配对、打码、审计、事件；这些由共享管线负责。禁止把新工具逻辑写进 runtime-core 或扩展中心配置字段。迁移期当前仓库仍需 names 常量或旧注册表时，只做 owner 模块内的薄接线；不要新增平行手写白名单/枚举，不再增加通用配置分支，登记该临时代码的移除条件。可选工具/依赖未配置时 fail-closed，不留下“有声明无实现”的半接线。测试覆盖 schema、拒绝/超时/取消、只读/变更计划分类、并发/配对；跑 wiring:check、maturity:check、相关契约测试与完整 npm run verify。",
+      "description": "新增模型工具时声明名称/schema/能力与各独立安全轴，统一走执行与门禁链；迁移期按现有接线清单最小修改并登记债务，不合并或漏掉安全轴。",
+      "instructions": "先确定工具所属能力模块；目标态以有类型的 ToolContribution 声明名称、input schema、能力依赖、结果类型与配置 slice。安全策略是多条语义不同的轴：是否落盘、是否改状态、是否只读、是否联网、plan 是否允许、AskApproval 是否放行、是否进入串行屏障/进程内路由等。各轴必须各自单一定义来源，从同一工具描述符派生，并保留已证实差异：plan_write/plan_present 是 plan 允许的写入（不是只读）；web_search/web_fetch 可以 plan 允许但 AskApproval 不放行；MUTATING_TOOL_NAMES 是安全超集，FILE_WRITE_TOOL_NAMES 更窄；不得压成一个 readOnly 布尔或单一风险等级，也不得把多个轴合成一个 Set。迁移期当前没有 tools owner 模块/贡献系统时，新增工具的必要流程是：在 src/contracts/ports/tool/toolNames.ts 登记名称（唯一名称源）；实现放 src/kernel/adapters/tool/<域>；按现有接线进入 config/configToolRegistry；按该工具实际语义更新并保持 planApproval.PLAN_ALLOWED_TOOLS、AskApproval 的排除项、MUTATING_TOOL_NAMES/FILE_WRITE_TOOL_NAMES 等相关集合（缺 plan 白名单会被 fail-closed 误拒；写工具漏变更分类会破坏串行/计划/监督）。不得新增平行 Set/枚举/通用配置字段分支；PR 记录临时 owner、移除条件、对应安全测试。工具实现不得自行裁决审批/沙箱、不得绕过统一工具执行链、配对、打码、审计、事件。缺依赖/未配置 fail-closed。测试覆盖 schema、拒绝/超时/取消、各安全轴与计划分类、并发/配对；跑 wiring:check、maturity:check、相关契约测试与完整 npm run verify。",
       "tags": ["tools", "registry", "toolNames", "工具注册", "plan-mode", "白名单"]
     },
     {
       "name": "attestkern-sandbox-approval-tiers",
-      "description": "多档权限的正交轴（sandbox / approval / escalation）与 fail-closed 方向。",
-      "instructions": "三条正交轴：sandbox（工作区可写 / 只读 / 完全访问；OS 级后端在 src/kernel/adapters/sandbox）、approval（自动放行 / 逐次询问 / 规则裁决 / guardian / plan 白名单）、escalation（提权请求通道）。规则面用 commandPrefix/commandGlob 匹配，空模式必须 fail-closed 拒绝。关键纪律：把安全开关的默认值从「观测」改成「阻断」属于行为变更，必须由权限档位显式驱动，不得在功能改动里顺手翻默认。沙箱方向宁可误拒不可误放；能力暴露这类成本权衡宁可多给不可少给。默认值来自 defaults/limits.json 与 defaults/ssrf.json；沙箱决策必须写清「真实隔离」还是「策略层」边界。改完跑 npm run test（sandboxContract / ssrfGuard 等判据）。",
+      "description": "多档权限的正交轴（sandbox / approval / escalation）与 fail-closed 方向；可用性权衡不能放宽权限。",
+      "instructions": "三条正交轴：sandbox（工作区可写 / 只读 / 完全访问；OS 级后端在 src/kernel/adapters/sandbox）、approval（自动放行 / 逐次询问 / 规则裁决 / guardian / plan 白名单）、escalation（提权请求通道）。规则面用 commandPrefix/commandGlob 匹配，空模式必须 fail-closed 拒绝。关键纪律：把安全开关的默认值从「观测」改成「阻断」属于行为变更，必须由权限档位显式驱动，不得在功能改动里顺手翻默认。安全裁决方向宁可拒绝不可放宽；所谓“能力暴露宁可多给不可少给”只适用于非安全的可用性/提示/便利性权衡，绝不适用于权限、放行、沙箱、网络或工具能力。默认值来自 defaults/limits.json 与 defaults/ssrf.json；沙箱决策必须写清「真实隔离」还是「策略层」边界。改完跑 npm run test（相关契约 / ssrfGuard 等判据）与相关门禁。",
       "tags": ["security", "sandbox", "approval", "permission", "权限档位", "沙箱"]
     },
     {
       "name": "attestkern-context-compaction",
       "description": "上下文预算逼近上限时的压缩与载荷投送策略，以及跨回合前缀稳定的理由。",
-      "instructions": "两条独立杠杆。其一是压缩：接近预算上限时按确定性策略裁剪历史事件，游标落进事件流以便恢复，压缩本身不得改变工具结果与审批记录（见 src/kernel/core/compaction* 与 tests/contract/compactionDeterminism.test.ts）。其二是载荷形态：repo-map 命中哪些文件由排序决定，注入多少字由呈现档位决定；跨回合要保前缀稳定以命中提示缓存——稳定的头部系统段不要随查询变化重排位置，易变段放尾部（见 src/kernel/context/repoMap 与 anthropic 适配器的缓存断点规划）。语料缓存取用是 stale-while-revalidate：主循环不做全树同步 IO。诊断口径：先看缓存样本数再看命中率，把「从未被调用」误读成「命中率为零」是假信号。",
+      "instructions": "两条独立杠杆。其一是压缩：接近预算上限时按确定性策略裁剪历史事件，游标落进事件流以便恢复，压缩本身不得改变工具结果与审批记录（见 src/kernel/context/contextCompactor.ts 与 tests/contract/compactionDeterminism.test.ts）。其二是载荷形态：repo-map 命中哪些文件由排序决定，注入多少字由呈现档位决定；跨回合要保前缀稳定以命中提示缓存——稳定的头部系统段不要随查询变化重排位置，易变段放尾部（见 src/kernel/context/repoMap 与模型适配器的缓存断点规划）。语料缓存取用是 stale-while-revalidate：主循环不做全树同步 IO。诊断口径：先看缓存样本数再看命中率，把「从未被调用」误读成「命中率为零」是假信号。",
       "tags": ["context", "compaction", "payload", "token-budget", "上下文", "压缩", "前缀稳定"]
     },
     {
@@ -57,14 +57,14 @@
     },
     {
       "name": "attestkern-strict-typescript-esm",
-      "description": "本仓 tsconfig 的具体写法约束：NodeNext ESM、允许 .ts 后缀导入、精确可选属性、无未检查索引访问；条件 spread 不得用于隐藏大参数袋/漏传。",
-      "instructions": "module 与 moduleResolution 都是 NodeNext，且开启 rewriteRelativeImportExtensions ⇒ 相对导入写源码的 .ts 后缀（import x from './foo.ts'），构建时改写为 .js。verbatimModuleSyntax ⇒ 只用于类型的导入必须写 import type。exactOptionalPropertyTypes ⇒ 可选属性不能显式赋 undefined，对象 DTO 需条件展开；但条件 spread 只是类型适配手段，不是把几十字段 deps/options 或可选大配置塞给消费方的理由，参数袋/漏传要用窄类型、显式选项对象、构造注入或类型化工厂解决。noUncheckedIndexedAccess ⇒ 数组下标与 Map.get 结果为空，用显式收窄（ArrayAt 助手）而非非空断言。noImplicitOverride ⇒ 覆写基类成员必须写 override；noUnusedLocals/Parameters ⇒ 未用参数加 _ 前缀或删除。文件头/公共 API 改动后跑 npm run typecheck 与 npm run typecheck:tests；安全/不变量契约测试不可省。",
+      "description": "本仓 tsconfig 的具体写法约束：NodeNext ESM、.ts 后缀导入、精确可选属性、无未检查索引访问；条件 spread 不得用于隐藏大参数袋/漏传。",
+      "instructions": "module 与 moduleResolution 都是 NodeNext，且开启 rewriteRelativeImportExtensions ⇒ 相对导入写源码的 .ts 后缀（import x from './foo.ts'），构建时改写为 .js。verbatimModuleSyntax ⇒ 只用于类型的导入必须写 import type。exactOptionalPropertyTypes ⇒ 可选属性不能显式赋 undefined，对象 DTO 需条件展开；但条件 spread 只是类型适配手段，不是把几十字段 deps/options 或可选大配置塞给消费方的理由，参数袋/漏传要用窄类型、显式选项对象、构造注入或类型化工厂解决。noUncheckedIndexedAccess ⇒ 数组下标/索引读取可能为空，按不变量用 ArrayAt.at 或显式判空而不是非空断言；Map.get 本来就返回 T | undefined，用语义化的缺失分支（判 undefined/ has），不要用 ArrayAt 或拿 ! 掩盖缺失，因为 ArrayAt 对缺失下标会抛 RangeError 并改变控制流。noImplicitOverride ⇒ 覆写基类成员必须写 override；noUnusedLocals/Parameters ⇒ 未用参数加 _ 前缀或删除。文件头/公共 API 改动后跑 npm run typecheck 与 npm run typecheck:tests；安全/不变量契约测试不可省。",
       "tags": ["typescript", "tsconfig", "esm", "strict", "类型", "编译选项"]
     },
     {
       "name": "attestkern-failure-handling",
-      "description": "fail-closed 与「不静默」两条纪律：能力不可用时降级而不是崩溃，但降级必须留下可定位证据。",
-      "instructions": "默认姿态是 fail-closed：解析不出、校验不过、依赖缺失时返回禁用或空结果，绝不把异常抛进主循环。但「静默」是另一回事——降级必须可观测：计数 + 首次告警（后续降为 debug 防刷屏），日志带根因与堆栈，让「功能没生效」与「功能本来没用」在日志里长得不一样。历史事故正是静默 catch 把权限错误吞成空结果。另一半是不允许假绿灯：不要返回看起来成功但实际未执行的结果（工具调用 id 为空、退出码丢失、子进程未真正起来）。缓存类组件是加速层不是正确性层：缓存读写失败必须降级为照常走内层。判据参考 tests/unit/errors.test.ts 与各 fail-closed 契约测试。",
+      "description": "fail-closed 与「不静默」两条纪律：安全/正确性依赖失败必须拒绝而不是空结果假成功；只有明确标注的非安全可选增强/缓存可带证据降级。",
+      "instructions": "默认姿态是 fail-closed，但必须区分责任：安全/策略/审批/沙箱/审计/回执、必需配置与校验失败、必需依赖缺失时，拒绝该操作并保留 AttestError + 可机读错误码/根因，不返回空结果、不返回“看起来成功”、不静默回退旧宽松行为；不得为了“别把异常抛进主循环”而吞掉错误。只有明确标注的非安全可选增强（例如可选摘要/补充检索）或缓存类加速层适合降级，降级必须有计数 + 首次告警（后续降 debug）、带根因，且不得改变安全裁决或正确性；缓存读失败只能照常走权威内层，不能返回假数据。另一半是不允许假绿灯：不要返回看起来成功但实际未执行的结果（工具 id 为空、退出码丢失、子进程未启动）。历史事故正是静默 catch 把权限错误吞成空结果。恢复/重试需有界；安全/不变量判据参考 tests/unit/errors.test.ts 与对应 fail-closed 契约测试。",
       "tags": ["reliability", "fail-closed", "error-handling", "降级", "可观测", "日志"]
     },
     {
@@ -76,13 +76,13 @@
     {
       "name": "attestkern-repo-map-recall",
       "description": "检索与 repo-map 召回的三条实证结论，以及为什么扩大候选池这条路不要再重复投入。",
-      "instructions": "结论一：预算与精排是耦合的——精排增益随候选池深度放大，池子先截断会让重排没有余地。结论二：扩大或改变候选源对本语料已被多次独立证伪（池深度、符号切片、图检索、引用扩展都测过），瓶颈在排序质量与词法鸿沟，不在池子大小；再提这类方案前先读 docs/RESEARCH-2026-11B.md 的已证伪清单。结论三：对抗口径与自然口径必须分开报。诊断顺序固定：先量候选池天花板（GT 文件在未截断池里最浅排第几），池内不可达比例高说明是发现能力问题而不是排序问题。实现见 src/kernel/context/repoMap 与 src/kernel/search。",
+      "instructions": "结论一：预算与精排是耦合的——精排增益随候选池深度放大，池子先截断会让重排没有余地。结论二：扩大或改变候选源对本语料已被历史研究多次独立证伪（池深度、符号切片、图检索、引用扩展都测过），瓶颈在排序质量与词法鸿沟，不在池子大小；再提这类方案前先从 git 历史读取已证伪清单（原 docs/RESEARCH 文档已退役，不是活文件）。结论三：对抗口径与自然口径必须分开报。诊断顺序固定：先量候选池天花板（GT 文件在未截断池里最浅排第几），池内不可达比例高说明是发现能力问题而不是排序问题。实现见 src/kernel/context/repoMap 与 src/kernel/search。",
       "tags": ["retrieval", "repo-map", "recall", "bm25", "检索", "召回", "已证伪"]
     },
     {
       "name": "attestkern-dependency-policy",
-      "description": "依赖准入：必要且更优即可依赖；contracts 层零第三方；适配器层承担第三方并保留退出路径。",
-      "instructions": "本仓运行时依赖只有 4 个（@modelcontextprotocol/sdk、jose、zod、yaml），全部只允许出现在 adapters/协议层；src/contracts 是纯净面（零第三方 import，npm run boundary:check 会拦）。新增依赖的合法理由只能是能力增益（无增益、体积/传递依赖超预算且无正当理由、许可证不合规、无退出计划都要拒），「零依赖」本身不构成理由。可选项应以可选依赖 + 手写回退路径实现，缺失时降级到历史行为。改 package.json 后跑 npm run build、npm run api:check 与 npm run verify。",
+      "description": "依赖准入：数量与清单以 package.json 为准、必要且更优才引入；contracts 纯净；第三方限制在适配器/协议层并保留退出路径；缺依赖不得 fail-open。",
+      "instructions": "依赖清单与数量是 package.json 的事实（运行依赖看 dependencies，可选重包看 optionalDependencies），不在本技能手写会过期的数量或包名；当前结构必须由 boundary/type/npm 门禁与审查核对：src/contracts 是零第三方、零 node 内建的纯净面，第三方库只允许在适配器/协议/启动装配层，不能传播进 core/domain。新增依赖的合法理由只能是能力增益，且需评估体积/传递依赖/许可证/最后维护时间/安全与退出计划；零依赖本身不构成理由，也不为引入依赖自动开绿灯。可选重能力应以可选依赖加载，缺失时禁用该能力或在明确非安全、证据充分的非安全增强上降级；不得改变安全裁决、不得假装成功、不得 fallback 到更宽松旧行为。改 package.json 后跑 npm run build、npm run api:check 与完整 npm run verify；配置文件/数据表依赖也必须有 schema/版本。",
       "tags": ["dependencies", "allowlist", "policy", "依赖", "第三方", "准入"]
     }
   ]
