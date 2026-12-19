@@ -16,7 +16,7 @@ import type {
 } from '../../../../src/contracts/ports/model/model.ts';
 import { BudgetExceededError, ModelCallError } from '../../../../src/contracts/ports/model/model.ts';
 import { AttestError, ErrorCode } from '../../../../src/contracts/errors/attestError.ts';
-import { ModelAdapterRegistry, modelAdapterRegistry } from '../../../../src/kernel/adapters/model/modelAdapterRegistry.ts';
+import { ModelAdapterRegistry, createModelAdapterRegistry } from '../../../../src/kernel/adapters/model/modelAdapterRegistry.ts';
 import { ModelCapabilityProbe } from '../../../../src/kernel/adapters/model/modelCapabilityProbe.ts';
 import { ModelRouter } from '../../../../src/kernel/adapters/model/modelRouter.ts';
 import { BudgetedModel } from '../../../../src/kernel/adapters/model/budgetedModel.ts';
@@ -743,16 +743,17 @@ test('ModelAdapterRegistry：空 id/重复 id/查找/顺序与默认表构造', 
   assert.equal(registry.get('a')?.create({ baseUrl: 'http://x', model: 'm' }).name, 'a');
   assert.equal(registry.get('missing'), undefined);
 
+  const defaults = createModelAdapterRegistry();
   await KernelEnv.withSnapshot({ GEMINI_API_KEY: 'env-key' }, async () => {
-    for (const id of modelAdapterRegistry.ids()) {
-      const spec = modelAdapterRegistry.get(id);
+    for (const id of defaults.ids()) {
+      const spec = defaults.get(id);
       assert.ok(spec !== undefined);
       const model = spec.create({ baseUrl: 'http://x', model: 'm' });
       assert.equal(typeof model.name, 'string');
     }
   });
 
-  assert.deepEqual(modelAdapterRegistry.ids(), [
+  assert.deepEqual(defaults.ids(), [
     'mock',
     'openai',
     'anthropic',
@@ -760,8 +761,8 @@ test('ModelAdapterRegistry：空 id/重复 id/查找/顺序与默认表构造', 
     'llamacpp',
     'gemini',
   ]);
-  for (const id of modelAdapterRegistry.ids()) {
-    const spec = modelAdapterRegistry.get(id);
+  for (const id of defaults.ids()) {
+    const spec = defaults.get(id);
     assert.ok(spec !== undefined);
     const model = spec.create({ baseUrl: 'http://x', model: 'm', apiKey: 'k' });
     assert.equal(typeof model.name, 'string');

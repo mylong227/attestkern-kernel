@@ -1,6 +1,10 @@
 import type { ProviderPresetConfig } from "../../../contracts/ports/config/providerPresetConfig.ts";
 import type { ModelPort } from "../../../contracts/ports/model/model.ts";
-import { modelAdapterRegistry, type ModelAdapterSpec } from "../../adapters/model/modelAdapterRegistry.ts";
+import {
+  createModelAdapterRegistry,
+  type ModelAdapterRegistry,
+  type ModelAdapterSpec,
+} from "../../adapters/model/modelAdapterRegistry.ts";
 import { KernelEnv } from "../../config/kernelEnv.ts";
 import { providerPresets } from "../../config/providerPresets.ts";
 import type { ShortcutTarget } from "../modelShortcut/shortcutTarget.ts";
@@ -12,7 +16,7 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
  * `AttestKernel.create({ model: 'deepseek' })` / `{ model: 'deepseek:deepseek-v4-flash' }`：
  * 字符串快捷 = 「厂商预设 id（可选 `:模型名` 覆盖）」，解析链全部复用既有单一真源——
  * 预设数据 `defaults/providers.json`（{@link providerPresets} 单例，应用 UI/CLI 同源）、
- * 适配器构造 `modelAdapterRegistry`（唯一允许 `new` 各适配器的表）、
+ * 适配器构造表 `ModelAdapterRegistry`（组合根注入，唯一允许 `new` 各适配器的表）、
  * 凭据 env 命名 `<厂商 id 大写>_API_KEY`（`DEEPSEEK_API_KEY` 等业界惯例）。
  *
  * 自定义网关 / 完整适配器参数仍走 `ModelPort` 直接构造——快捷串只覆盖
@@ -31,12 +35,16 @@ export class ModelShortcutResolver {
    * @returns 就绪的模型端口（未发起任何网络请求——连通性由首次调用时判）。
    * @throws Error 未知厂商（列出可用 id）/ 需钥厂商缺 env（点名环境变量）/ 快捷串为空。
    */
-  public static resolve(shortcut: string, overrides?: readonly ProviderPresetConfig[]): ModelPort {
+  public static resolve(
+    shortcut: string,
+    overrides?: readonly ProviderPresetConfig[],
+    adapters: ModelAdapterRegistry = createModelAdapterRegistry(),
+  ): ModelPort {
     const target = ModelShortcutResolver.targetOf(shortcut, overrides);
     // 预设层已把 `adapter` 校验为 openai / anthropic / responses，而注册表是
     // `Record<ModelAdapterId, …>` 全量表（编译期逐项锁死）⇒ 此处查找恒有值；
     // 断言只为去掉结构不可达的兜底分支（真正的 fail-closed 在预设校验层）。
-    const spec = modelAdapterRegistry.get(target.preset.adapter) as ModelAdapterSpec;
+    const spec = adapters.get(target.preset.adapter) as ModelAdapterSpec;
     return spec.create({
       baseUrl: target.preset.baseUrl,
       model: target.modelId,

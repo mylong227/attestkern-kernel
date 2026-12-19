@@ -8,7 +8,10 @@ import { BudgetedModel } from '../adapters/model/budgetedModel.ts';
 import { CircuitBreakingModel } from '../adapters/model/circuitBreakingModel.ts';
 import { CircuitBreaker } from '../util/concurrency/circuitBreaker.ts';
 import { CostBudget } from '../adapters/model/costBudget.ts';
-import { modelAdapterRegistry } from '../adapters/model/modelAdapterRegistry.ts';
+import {
+  createModelAdapterRegistry,
+  type ModelAdapterRegistry,
+} from '../adapters/model/modelAdapterRegistry.ts';
 import {
   ModelRouter,
   type ModelRouterOptions,
@@ -67,6 +70,19 @@ const DEFAULT_SPILL_DIR = '.attestkern/spill';
  * （默认实例 {@link configBuilder}，也可自行 `new`）。
  */
 export class ConfigBuilder {
+  /**
+   * 模型适配器表（阶段3步骤3.3-a）：构造注入，不再从模块级全局实例取。
+   * 缺省新建一张默认表（无可变共享状态；组合根可注入含测试 codec 的表）。
+   */
+  private readonly adapters: ModelAdapterRegistry;
+
+  /**
+   * @param adapters 模型适配器注册表；缺省为默认表。
+   */
+  public constructor(adapters: ModelAdapterRegistry = createModelAdapterRegistry()) {
+    this.adapters = adapters;
+  }
+
   /**
    * 装配审批端口（#M4）：未开启缓存时原样返回；开启则包一层 `CachedApproval`。
    * 策略指纹取「审批后端名 | 沙箱后端名」——任一侧策略变化即整体失效，
@@ -303,7 +319,7 @@ export class ConfigBuilder {
   ): ModelPort {
     const preset = this.providerPresetOf(entry, providerPresetOverrides);
     const type = entry.adapter ?? preset?.adapter ?? 'mock';
-    const spec = modelAdapterRegistry.get(type);
+    const spec = this.adapters.get(type);
     if (spec === undefined) {
       throw new ConfigError(`modelRouter 未知 adapter 类型 "${String(type)}"`);
     }

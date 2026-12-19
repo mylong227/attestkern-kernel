@@ -22,7 +22,7 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
  * `server/services/providerProbe.buildModelForProvider`（2 分支）——加一个适配器要同时改三处，
  * 而三处的兜底与报错口径还会各自漂移（同一组端点地址也曾在两处各写一遍，见 `defaults/endpoints.json`）。
  *
- * 现在**构造只在本文件的表里**：消费方一律 `modelAdapterRegistry.get(id)`，未知 id 由调用方决定
+ * 现在**构造只在本文件的表里**：消费方一律经注入的注册表实例 `.get(id)`，未知 id 由调用方决定
  * 是抛错（路由条目/厂商预设）还是退化为 mock（CLI 兜底）。
  *
  * ## 表与其它两处声明的分工（避免第三次漂移）
@@ -138,10 +138,10 @@ const ADAPTER_SPECS: Readonly<Record<ModelAdapterId, Omit<ModelAdapterSpec, 'id'
 };
 
 /**
- * 默认注册表实例：表体由 `MODEL_ADAPTER_IDS`（唯一名字来源）逐项注入 `id`。
+ * 建一张默认注册表（阶段3步骤3.3-a）：表体由 `MODEL_ADAPTER_IDS`（唯一名字来源）逐项注入 `id`。
  *
- * 顺序即清单顺序（`--help` 与枚举提示的展示顺序）。
+ * 顺序即清单顺序（`--help` 与枚举提示的展示顺序）。不再导出全局共享实例——
+ * 组合根/装配点显式创建并注入；每次调用返回独立表，测试可加测试用 codec 而不污染全局。
  */
-export const modelAdapterRegistry = new ModelAdapterRegistry(
-  MODEL_ADAPTER_IDS.map((id) => ({ id, ...ADAPTER_SPECS[id] })),
-);
+export const createModelAdapterRegistry = (): ModelAdapterRegistry =>
+  new ModelAdapterRegistry(MODEL_ADAPTER_IDS.map((id) => ({ id, ...ADAPTER_SPECS[id] })));

@@ -9,7 +9,7 @@ import { RepoMapContextEngine } from './repoMapContextEngine.ts';
  * 语义索引与结果 memo 同理。旧实现 `RepoMapEngineProvider` 用 `static shared` + `static users`
  * 持有它，靠 `static reset()` 做测试隔离——这违反 ADR-003 §5：可变状态没有显式 owner，
  * 测试必须写全局静态字段。本类把两块可变状态降为**实例字段**，共享实例由本文件底部具名导出
- * （与 `configBuilder` / `modelAdapterRegistry` 同型），构造可注入 engine 工厂，测试用独立池隔离。
+ * （与 `configBuilder` 等具名共享实例同型），构造可注入 engine 工厂，测试用独立池隔离。
  *
  * ## 共享的生命周期与一致性（ADR-003 §5 例外）
  *

@@ -4,7 +4,7 @@
  * 被改的形态：`AttestKernel.create({ model })` 只收 `ModelPort` 实例——嵌入者要自己
  * new 适配器、自己解析 baseUrl 与 env 凭据（接入摩擦 = 外部采用的瓶颈）。现接受
  * **字符串快捷**：`'厂商id'` / `'厂商id:模型名'`，解析链全部复用既有单一真源
- * （`defaults/providers.json` 预设 + `modelAdapterRegistry` 构造表 + env `<厂商id大写>_API_KEY`）。
+ * （`defaults/providers.json` 预设 + 注入的 `ModelAdapterRegistry` 构造表 + env `<厂商id大写>_API_KEY`）。
  *
  * 本测试钉住六件事（判据 `m115-model-shortcut`）：
  * ① 预设快捷解析出正确适配器（name = 预设缺省模型、baseUrl 同源——不硬编码预设数据）；

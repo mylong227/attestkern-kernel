@@ -27,7 +27,7 @@ export interface AttestKernelInput {
    * M115 起接受**字符串快捷**：`'厂商id'`（预设缺省模型）或 `'厂商id:模型名'`（覆盖模型，
    * 模型名可含冒号——按第一个冒号切分）。解析链：`defaults/providers.json` 预设 →
    * env `<厂商id大写>_API_KEY`（需钥厂商缺 env 即 fail-closed 报错点名）→
-   * `modelAdapterRegistry` 构造。自定义网关 / 细粒度参数仍传 `ModelPort` 实例。
+   * 注入的 `ModelAdapterRegistry` 构造。自定义网关 / 细粒度参数仍传 `ModelPort` 实例。
    */
   readonly model?: ModelPort | string | undefined;
   /** 厂商预设覆盖（`attestkern.json` 的 `providerPresets` 同形；同 id 整条替换，新 id 追加）。 */

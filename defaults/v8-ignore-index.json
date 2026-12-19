@@ -1107,10 +1107,10 @@
   },
   {
     "file": "src/kernel/bootstrap/modelShortcut/modelShortcutResolver.ts",
-    "line": 24,
+    "line": 28,
     "directive": "/* v8 ignore next */",
     "category": "private-constructor",
-    "evidence": "src/src/kernel/bootstrap/modelShortcut/modelShortcutResolver.ts:24 → tests/**/modelShortcutResolver*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/bootstrap/modelShortcut/modelShortcutResolver.ts:28 → tests/**/modelShortcutResolver*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/bootstrap/receiptPersistence/receiptStore.ts",
@@ -1170,17 +1170,17 @@
   },
   {
     "file": "src/kernel/config/configBuilder.ts",
-    "line": 315,
+    "line": 331,
     "directive": "/* v8 ignore start */",
     "category": "defensive-unreachable",
-    "evidence": "src/src/kernel/config/configBuilder.ts:315 → tests/**/configBuilder*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/config/configBuilder.ts:331 → tests/**/configBuilder*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/config/configBuilder.ts",
-    "line": 319,
+    "line": 335,
     "directive": "/* v8 ignore stop */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/config/configBuilder.ts:319 → tests/**/configBuilder*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/config/configBuilder.ts:335 → tests/**/configBuilder*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/config/configError/skillEntryNormalizer.ts",
