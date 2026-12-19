@@ -1940,24 +1940,24 @@
   },
   {
     "file": "src/kernel/receipts/auditPack/auditPacks.ts",
-    "line": 25,
+    "line": 22,
     "directive": "/* v8 ignore next */",
     "category": "private-constructor",
-    "evidence": "src/src/kernel/receipts/auditPack/auditPacks.ts:25 → tests/**/auditPacks*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/receipts/auditPack/auditPacks.ts:22 → tests/**/auditPacks*.test.ts | 平台矩阵/端口注入契约"
   },
   {
-    "file": "src/kernel/receipts/auditPack/auditPacks.ts",
-    "line": 82,
+    "file": "src/kernel/receipts/auditPack/auditPackVerifier.ts",
+    "line": 84,
     "directive": "/* v8 ignore next 3 */",
     "category": "defensive-unreachable",
-    "evidence": "src/src/kernel/receipts/auditPack/auditPacks.ts:82 → tests/**/auditPacks*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/receipts/auditPack/auditPackVerifier.ts:84 → tests/**/auditPackVerifier*.test.ts | 平台矩阵/端口注入契约"
   },
   {
-    "file": "src/kernel/receipts/auditPack/auditPacks.ts",
-    "line": 315,
+    "file": "src/kernel/receipts/auditPack/auditPackVerifier.ts",
+    "line": 317,
     "directive": "/* v8 ignore next 2 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/receipts/auditPack/auditPacks.ts:315 → tests/**/auditPacks*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/receipts/auditPack/auditPackVerifier.ts:317 → tests/**/auditPackVerifier*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/receipts/auditTimelineHtml.ts",
