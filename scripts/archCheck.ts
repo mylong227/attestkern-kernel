@@ -30,7 +30,7 @@ const START = '<!-- arch:report:start -->';
 const END = '<!-- arch:report:end -->';
 
 /** 分层归属（依赖图的层枚举）。 */
-type LayerName = 'entry' | 'contracts' | 'kernel' | 'protocols';
+type LayerName = 'entry' | 'contracts' | 'foundation' | 'kernel' | 'protocols';
 
 /** 每层统计行（文件数 / 行数 / 层内边 / 跨层边）。 */
 interface LayerStat {
@@ -45,7 +45,7 @@ interface LayerStat {
 }
 
 /** 分层顺序（报告行序与统计初始化共用）。 */
-const LAYERS: readonly LayerName[] = ['entry', 'contracts', 'kernel', 'protocols'];
+const LAYERS: readonly LayerName[] = ['entry', 'contracts', 'foundation', 'kernel', 'protocols'];
 
 /**
  * 统一行尾再比较/写盘。
@@ -92,6 +92,7 @@ for (const file of files) {
 const layerOf = (file: string): LayerName => {
   const rel = relative(ROOT, file).replace(/\\/g, '/');
   if (rel.startsWith('src/contracts/')) return 'contracts';
+  if (rel.startsWith('src/foundation/')) return 'foundation';
   if (rel.startsWith('src/protocols/')) return 'protocols';
   if (rel.startsWith('src/kernel/')) return 'kernel';
   return 'entry';
@@ -105,6 +106,7 @@ const violationOf = (from: string, to: string): string | undefined => {
   const rel = relative(ROOT, from).replace(/\\/g, '/');
   const target = relative(ROOT, to).replace(/\\/g, '/');
   if (fromLayer === 'contracts') return 'contracts 只能依赖 contracts（契约必须是依赖图的叶子）';
+  if (fromLayer === 'foundation') return 'foundation 只能依赖 foundation（纯算法叶子，不碰 I/O/env/业务实现；ADR-001）';
   if (fromLayer === 'kernel' && toLayer === 'protocols') {
     const exception =
       rel.startsWith('src/kernel/adapters/mcp/') || rel.startsWith('src/kernel/composition/');
@@ -181,6 +183,7 @@ for (const [from, targets] of edges) {
 const layerStats: Record<LayerName, LayerStat> = {
   entry: { files: 0, lines: 0, internal: 0, outbound: 0 },
   contracts: { files: 0, lines: 0, internal: 0, outbound: 0 },
+  foundation: { files: 0, lines: 0, internal: 0, outbound: 0 },
   kernel: { files: 0, lines: 0, internal: 0, outbound: 0 },
   protocols: { files: 0, lines: 0, internal: 0, outbound: 0 },
 };

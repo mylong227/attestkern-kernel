@@ -9,7 +9,7 @@ import type { EffectResult } from '../../contracts/ports/runtime/effectJournal/e
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolName } from '../../contracts/ports/tool/toolNames/toolName.ts';
 import { FILE_WRITE_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { Jcs } from '../receipts/jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
 import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';

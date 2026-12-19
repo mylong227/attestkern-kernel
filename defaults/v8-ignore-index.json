@@ -1,5 +1,12 @@
 [
   {
+    "file": "src/foundation/jcs.ts",
+    "line": 14,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/foundation/jcs.ts:14 → tests/**/jcs*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
     "file": "src/kernel/adapters/browser/browserAvailability.ts",
     "line": 45,
     "directive": "/* v8 ignore next 2 */",
@@ -2021,13 +2028,6 @@
     "directive": "/* v8 ignore next */",
     "category": "private-constructor",
     "evidence": "src/src/kernel/receipts/executionGraph/executionGraphs.ts:14 → tests/**/executionGraphs*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/receipts/jcs.ts",
-    "line": 8,
-    "directive": "/* v8 ignore next */",
-    "category": "private-constructor",
-    "evidence": "src/src/kernel/receipts/jcs.ts:8 → tests/**/jcs*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/receipts/receiptChain.ts",

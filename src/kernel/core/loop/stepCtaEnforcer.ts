@@ -10,7 +10,7 @@ import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { AuditRecorder } from '../../receipts/auditRecorder.ts';
-import { Jcs } from '../../receipts/jcs.ts';
+import { Jcs } from '../../../foundation/jcs.ts';
 import { ContextTaint } from '../../security/contextTaint/contextTaint.ts';
 import { TaintAttestationBuilder } from '../../security/taintAttestationBuilder.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';

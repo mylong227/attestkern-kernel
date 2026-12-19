@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { rm, stat } from 'node:fs/promises';
-import { Jcs } from '../receipts/jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
 import { join, resolve, sep } from 'node:path';
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';

@@ -6,7 +6,7 @@ import type { DelegationUsage } from '../../../contracts/ports/runtime/delegatio
 import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { AuditDelegationRecord } from '../../../contracts/ports/receipts/auditRecord.ts';
 import { DelegationChain } from '../../security/delegationChain.ts';
-import { Jcs } from '../../receipts/jcs.ts';
+import { Jcs } from '../../../foundation/jcs.ts';
 
 /**
  * 工具层委托 scope 判定（从 `StepToolExecutor` 抽出，控制类行数与方法行数预算）。

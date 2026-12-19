@@ -2157,6 +2157,10 @@
     {
       "file": "src/contracts/ports/protocols/agUiSchemaBaseline.ts",
       "reason": "P1-D AG-UI Schema 基线纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/kernel/receipts/jcs/jcsError.ts",
+      "reason": "阶段3.2-a JcsError 实现归 foundation；本文件保留薄 facade 维持既有内部导入路径稳定，阶段5统一退役（当前仅 receipts-imports 契约测试引用，生产路径零入边）"
     }
   ]
 }

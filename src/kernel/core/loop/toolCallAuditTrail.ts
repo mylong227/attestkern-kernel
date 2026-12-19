@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { log } from '../../util/logger.ts';
-import { Jcs } from '../../receipts/jcs.ts';
+import { Jcs } from '../../../foundation/jcs.ts';
 import { AuditRecorder } from '../../receipts/auditRecorder.ts';
 import { ConformalEvidenceBuilder } from '../../security/conformalEvidenceBuilder.ts';
 import type { CalibrationUnitsJournal } from '../../security/calibrationUnitsJournal.ts';
