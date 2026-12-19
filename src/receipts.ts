@@ -124,6 +124,9 @@ export type {
   Rfc3161VerifyOptions,
 } from './kernel/receipts/anchors/rfc3161Verifier.ts';
 export { AuditPacks } from './kernel/receipts/auditPack/auditPacks.ts';
+// 阶段3步骤3.2-d：验证工作流实例服务与读取端口显式导出（core 只经端口取用，不 import 实现）。
+export { AuditPackVerifier } from './kernel/receipts/auditPack/auditPackVerifier.ts';
+export type { ArtifactReader } from './contracts/ports/receipts/artifactReader.ts';
 export type { TrustStore } from './kernel/receipts/auditPack/trustStore.ts';
 export type {
   ActionReceipt,
