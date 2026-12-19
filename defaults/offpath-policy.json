@@ -2157,18 +2157,6 @@
     {
       "file": "src/contracts/ports/protocols/agUiSchemaBaseline.ts",
       "reason": "P1-D AG-UI Schema 基线纯类型（规则 9 单类型拆分）"
-    },
-    {
-      "file": "src/kernel/composition/configComposer.ts",
-      "reason": "阶段1 配置组合器：启动层按切片组合配置快照的纯计算设施，由 ConfigFactory/组合根按需装配（当前由配置切片测试直接验证），不属默认入口闭包"
-    },
-    {
-      "file": "src/kernel/composition/moduleManifest.ts",
-      "reason": "阶段1 模块清单：显式具名的模块/切片登记（静态常量），由组合根/配置测试消费，不属默认入口闭包"
-    },
-    {
-      "file": "src/kernel/composition/moduleContribution.ts",
-      "reason": "阶段1 模块登记项纯类型（规则 9 单类型拆分）"
     }
   ]
 }

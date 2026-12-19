@@ -48,8 +48,10 @@
 | `src/kernel/eval/longTaskCatalog/longTaskTaskSummary.ts` | **内部保留（评测摘要）** | 任务摘要投影，评测脚本经 dist 消费 |
 | `src/contracts/ports/security/capflow/capFlowRule.ts` | **端口契约（细分类型）** | CapFlow 规则类型，经 `capflow` 端口按需引用 |
 | `src/kernel/context/lexicalCrossEncoder.ts` | **内部保留（检索降级层）** | RerankPort 零依赖词法精排，宿主按检索预算档显式注入替换 ModelReranker；内核不默认装配 |
-| `src/kernel/composition/configComposer.ts` | **内部保留（阶段1 配置组合器）** | 启动层按切片组合配置快照的纯计算设施；当前由 `tests/unit/config/modelAccessSlice.test.ts` 直接验证，阶段4 接线进组合根后转为有入边；判据同测试 |
-| `src/kernel/composition/moduleManifest.ts` | **内部保留（阶段1 模块清单）** | 显式具名的模块/切片登记静态常量；当前由配置切片测试消费，阶段3 模块贡献安装器接入后转为有入边；判据同测试 |
+
+阶段 1 步骤 4 已把 `configComposer.ts` / `moduleManifest.ts` / `moduleContribution.ts` 经
+`configSnapshotComposer.ts` 接入 bootstrap 组合根，三者已转为有入边，故从本表移除
+（判据见 `tests/unit/config/configSnapshotComposer.test.ts`）。
 
 其余零入边都是公开入口本身（`src/index.ts`、`src/embed.ts`、`src/tools.ts` 等）——
 入口没有导入者是正常形态，不是孤儿。

@@ -1079,10 +1079,10 @@
   },
   {
     "file": "src/kernel/bootstrap/attestKernelAssembler.ts",
-    "line": 49,
+    "line": 50,
     "directive": "/* v8 ignore next */",
     "category": "private-constructor",
-    "evidence": "src/src/kernel/bootstrap/attestKernelAssembler.ts:49 → tests/**/attestKernelAssembler*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/bootstrap/attestKernelAssembler.ts:50 → tests/**/attestKernelAssembler*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/bootstrap/attestKernelReceipts/receiptAssembler.ts",

@@ -12,6 +12,7 @@ import { MockModel } from '../adapters/model/mockModel.ts';
 import { MemoryStorage } from '../adapters/storage/memoryStorage.ts';
 import { JsonlRuntimeTelemetry } from '../adapters/telemetry/jsonlRuntimeTelemetry.ts';
 import { Runtime } from '../composition/runtime.ts';
+import { ConfigSnapshotComposer } from '../composition/configSnapshotComposer.ts';
 import { ConfigFactory } from '../config/configFactory.ts';
 import { ConfigSections } from '../config/configSections.ts';
 import { Agent } from '../core/agent.ts';
@@ -109,7 +110,10 @@ export class AttestKernelAssembler {
         : (AttestKernelAssembler.resolveTelemetry(input.telemetry, workspaceRoot) ??
           configPart.runtimeTelemetry);
 
-    const config = ConfigFactory.build({
+    // 阶段 1 步骤 4：组合根在唯一一处调用 ConfigComposer 解析全部已登记切片，产出冻结快照；
+    // 已解析值写回散点字段后交给 ConfigFactory，装配器经 legacy projection 读到的是同一结果。
+    // 任一切片非法在此 fail-closed，早于任何运行时端口装配。
+    const composedConfig = ConfigSnapshotComposer.apply({
       ...configPart,
       workspaceRoot,
       maxSteps: input.maxSteps ?? configPart.maxSteps ?? 0,
@@ -134,6 +138,7 @@ export class AttestKernelAssembler {
       // 显式 undefined 也要写回：`telemetry:false` 必须能压过 `config.runtimeTelemetry`。
       runtimeTelemetry: telemetry,
     });
+    const config = ConfigFactory.build(composedConfig);
     const runtime = await Runtime.createRuntime(config);
 
     // 2026-12-12 CR4：runtime 建好之后的任何一步失败都必须 dispose 它。此前失败路径只回收
