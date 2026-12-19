@@ -32,6 +32,7 @@ import type { BudgetDegradeSignal } from '../model/budgetDegrade/budgetDegradeSi
 import type { CompletionGateFactory } from '../runtime/completionGate/completionGateFactory.ts';
 import type { ReviewPort } from '../tool/review.ts';
 import type { SkillPreapprovalPort } from '../security/skillPreapprovalPort.ts';
+import type { RuntimeFlagsPort } from '../runtime/runtimeFlagsPort.ts';
 
 /**
  * AttestKernel 运行时契约（端口注入版）。
@@ -44,6 +45,15 @@ import type { SkillPreapprovalPort } from '../security/skillPreapprovalPort.ts';
 export interface AttestRuntime {
   /** 已解析配置（端口注入版）。 */
   readonly config: ResolvedConfig;
+  /**
+   * 核心运维旋钮的启动期快照（阶段 1 / M1）：组合根在 `createRuntime` 里解析一次并冻结。
+   *
+   * 核心消费者（Agent / StepToolExecutor / StepContextBuilder / SessionInjector / LoopGuard 等）
+   * 一律读这份注入快照，不再在运行时调用 `RuntimeFlags.fromProcess()` 重读 env——进程 env
+   * 在运行期变化不再暗改主循环。缺省 undefined 时用 `RuntimeFlags.fromProcess()` 兜底，
+   * 以保持直接构造 `AttestRuntime` 的测试夹具/嵌入方零破坏（该兜底只在组合根之外发生）。
+   */
+  readonly flags?: RuntimeFlagsPort | undefined;
   /** 模型端口。 */
   readonly model: ModelPort;
   /** 工具端口。 */

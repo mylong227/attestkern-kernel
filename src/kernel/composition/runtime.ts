@@ -11,6 +11,7 @@ import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
 import { ShellTestCommandRunner } from '../adapters/tool/verify/shellTestCommandRunner.ts';
 import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletionGateFactory.ts';
 import { ApprovalSuspendPolicy } from '../core/approvalSuspendPolicy.ts';
+import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
 import { Container } from '../core/container.ts';
@@ -109,6 +110,9 @@ export class Runtime {
     );
     const runtime: AttestRuntime = {
       config,
+      // 阶段 1 / M1：核心旋钮在组合根解析一次并冻结，注入供所有核心消费者共享。
+      // 这是 `ATTESTKERN_*` 在主循环里的唯一读取点；核心不再各自 `fromProcess()` 重读 env。
+      flags: RuntimeFlags.fromProcess(),
       model: config.model,
       tools: config.tools,
       storage: config.storage,

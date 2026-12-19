@@ -9,6 +9,7 @@
  */
 import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { RuntimeFlags } from '../runtimeFlags.ts';
+import type { RuntimeFlagsPort } from '../../../contracts/ports/runtime/runtimeFlagsPort.ts';
 import { ENV } from '../../config/kernelEnv.ts';
 import type { TaskComplexity } from "./taskComplexityClassifier/taskComplexity.ts";
 export { PlanningDirective } from "./taskComplexityClassifier/planningDirective.ts";
@@ -37,9 +38,15 @@ export class TaskComplexityClassifier {
    * 评估任务文本。
    * @param prompt 用户本轮任务。
    * @param options 阈值覆盖。
+   * @param flags 组合根注入的旋钮快照（可选；缺省回退当前 env，兼容直接调用）。
    * @returns 复杂度结论。
    */
-  public static assess(prompt: string, options: TaskComplexityOptions = {}): TaskComplexity {
+  public static assess(
+    prompt: string,
+    options: TaskComplexityOptions = {},
+    flags?: RuntimeFlagsPort,
+  ): TaskComplexity {
+    const resolved = RuntimeFlags.resolve(flags);
     const text = prompt.trim();
     if (text === '') {
       return { complex: false, score: 0, reasons: [] };
@@ -47,10 +54,12 @@ export class TaskComplexityClassifier {
     const minChars = TaskComplexityClassifier.envInt(
       ENV.planningMinChars,
       options.minChars ?? TaskComplexityClassifier.DEFAULT_MIN_CHARS,
+      resolved,
     );
     const minActions = TaskComplexityClassifier.envInt(
       ENV.planningMinActions,
       options.minActionSignals ?? TaskComplexityClassifier.DEFAULT_MIN_ACTION_SIGNALS,
+      resolved,
     );
     const actions = TaskComplexityClassifier.count(text, TaskComplexityClassifier.ACTION_WORDS);
     const sequences = TaskComplexityClassifier.count(text, TaskComplexityClassifier.SEQUENCE_WORDS);
@@ -84,13 +93,14 @@ export class TaskComplexityClassifier {
   }
 
   /**
-   * 读取整数环境变量（非法/非正数回退默认）。
+   * 读取整数旋钮（非法/非正数回退默认）。
    * @param name 环境变量名。
    * @param fallback 默认值。
+   * @param flags 已解析的旋钮快照。
    * @returns 阈值。
    */
-  private static envInt(name: string, fallback: number): number {
-    return RuntimeFlags.fromProcess().int(name, fallback);
+  private static envInt(name: string, fallback: number, flags: RuntimeFlagsPort): number {
+    return flags.int(name, fallback);
   }
 
   /**

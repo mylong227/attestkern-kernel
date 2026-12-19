@@ -1,4 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlagsPort.ts';
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import { ContextAssembler } from '../context/contextAssembler.ts';
@@ -50,8 +51,8 @@ export class StepContextBuilder {
   private readonly toolPlanState: { orderedVisible: string[] };
   /** repo-map 注入器（查询推导 / 任务形状闸 / 混合检索 / 降档）。 */
   private readonly repoMap: RepoMapInjector;
-  /** 核心运维开关。 */
-  private readonly flags = RuntimeFlags.fromProcess();
+  /** 核心运维旋钮：组合根注入的快照（不再自行重读 env；构造体内赋值）。 */
+  private readonly flags: RuntimeFlagsPort;
   /**
    * 上一步被**延迟加载**的工具名（按名字升序；空数组 = 本轮没有工具被隐藏）。
    *
@@ -67,6 +68,7 @@ export class StepContextBuilder {
    *   workspaceRoot / repoMapEnabled / embedding / projectInstructionsEnabled）。
    */
   public constructor(private readonly deps: StepRunnerDeps) {
+    this.flags = RuntimeFlags.resolve(deps.flags);
     // 跨回合状态由 Agent 的 `SessionStateStore` 持有（无静态注册表、无 WeakMap）；
     // 直接构造 StepRunner 的测试装配缺省自建，等价于单回合。
     const sessionState = deps.sessionState ?? new SessionScopedState();

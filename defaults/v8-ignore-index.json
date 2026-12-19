@@ -1499,10 +1499,10 @@
   },
   {
     "file": "src/kernel/core/agent.ts",
-    "line": 695,
+    "line": 699,
     "directive": "/* v8 ignore next 3 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/core/agent.ts:695 → tests/**/agent*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/core/agent.ts:699 → tests/**/agent*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/core/agent/agentResultMapper.ts",
@@ -1611,10 +1611,10 @@
   },
   {
     "file": "src/kernel/core/stepToolExecutor.ts",
-    "line": 542,
+    "line": 544,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/core/stepToolExecutor.ts:542 → tests/**/stepToolExecutor*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/core/stepToolExecutor.ts:544 → tests/**/stepToolExecutor*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/core/toolCallPairs.ts",

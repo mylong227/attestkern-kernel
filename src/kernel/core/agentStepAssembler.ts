@@ -171,6 +171,8 @@ export class AgentStepAssembler {
     const contextPolicy = ContextPolicyConfigValidator.resolve(sections.tools.contextPolicy);
     return new StepRunner({
       model: deps.runtime.model,
+      // 阶段 1 / M1：核心旋钮快照随组合根注入，StepRunner 三协作者共享同一份解析结果。
+      flags: deps.runtime.flags,
       // M59 能力数据流防火墙：Agent 持有的 assessor（off/未配置为 undefined，零行为变更）。
       // 归 StepRunnerDeps——执行器在审批门之前读它（字段放错对象曾因 spread 绕过 TS 超属性检查）。
       ...(deps.capflowAssessor !== undefined ? { capflow: deps.capflowAssessor } : {}),
@@ -232,7 +234,7 @@ export class AgentStepAssembler {
       promptInjectionGuardThresholds: sections.tools.promptInjectionGuardThresholds,
       reasoningEffort,
       // 单次输出上限（env 可选）：给长会话一个成本上界；未设则端点默认。
-      maxOutputTokens: AgentLimits.maxOutputTokens(),
+      maxOutputTokens: AgentLimits.maxOutputTokens(deps.runtime.flags),
       // U2：repo-map 上下文注入。默认开；env ATTESTKERN_REPO_MAP=0 关闭（不增 config schema，避免破 fail-closed 校验）。
       workspaceRoot: sections.workspace.workspaceRoot,
       repoMapEnabled: deps.repoMapEnabled,
@@ -291,9 +293,9 @@ export class AgentStepAssembler {
         : undefined;
     return TurnPolicy.of({
       maxSteps: sections.tools.maxSteps,
-      tokenBudget: AgentLimits.tokenBudget(sections.model.turnTokenBudget),
-      softTokenBudget: AgentLimits.softTokenBudget(sections.model.turnTokenBudget),
-      loopGuard: LoopGuard.fromEnv(),
+      tokenBudget: AgentLimits.tokenBudget(sections.model.turnTokenBudget, deps.runtime.flags),
+      softTokenBudget: AgentLimits.softTokenBudget(sections.model.turnTokenBudget, deps.runtime.flags),
+      loopGuard: LoopGuard.fromEnv(deps.runtime.flags),
       ...(turnCostEnvelope !== undefined ? { turnCostEnvelope } : {}),
     });
   }

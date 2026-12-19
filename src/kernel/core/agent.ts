@@ -1,6 +1,7 @@
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { FileAttachment, ImageContent } from '../../contracts/ports/model/model.ts';
 import type { DelegationUsage } from '../../contracts/ports/runtime/delegation/delegationUsage.ts';
+import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlagsPort.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
@@ -76,8 +77,8 @@ import type { SessionTurnFinish } from "./agent/sessionTurnFinish.ts";
  */
 export class Agent implements AgentPort {
   private readonly environment = Object.freeze({ ...KernelEnv.current() });
-  /** 核心运维开关（`ATTESTKERN_*` 唯一解析处）。 */
-  private readonly flags = RuntimeFlags.fromProcess();
+  /** 核心运维开关：组合根注入的启动期快照（不再自行重读 env；构造体内赋值）。 */
+  private readonly flags: RuntimeFlagsPort;
   /** 配置分区视图（首次读取构造，随后复用；避免每次读配置都重算 Pick）。 */
   private configView: ConfigView | undefined;
 
@@ -144,6 +145,8 @@ export class Agent implements AgentPort {
     /** 可选技能注册表：会话启动时按 prompt 匹配命中技能，渲染为 system 事件注入。 */
     skills?: SkillRegistry,
   ) {
+    // 阶段 1 / M1：运维旋钮取组合根注入的启动期快照（测试夹具缺注入时回退当前 env）。
+    this.flags = RuntimeFlags.resolve(runtime.flags);
     // 缺省取**运行时组合根里那一份**（`ResolvedConfig.skillRegistry`，由 `assembleSkillStack` 装配）。
     // 为什么必须在这里兜底，而不是要求每个调用点显式传：实测 11 个 `new Agent(runtime)` 调用点里
     // **只有 1 个**（server 的 agentRuntimeHost）传了技能注册表 ⇒ 配置文件/CLI 受种的技能在
@@ -156,6 +159,7 @@ export class Agent implements AgentPort {
         ? { memoryScopeId: this.sections.memory.longTermMemoryScope }
         : {}),
       trustedOnly: this.flags.trustedMemoryOnly,
+      flags: this.flags,
       // R7 技能预授权（SEP-2640 `allowed-tools`）：运行时组合根持有的台账，
       // 每回合注入后登记受信技能的预授权；未接线时零行为变更。
       ...(runtime.skillPreapproval !== undefined
@@ -353,10 +357,10 @@ export class Agent implements AgentPort {
    * @returns 无返回值。
    */
   private maybeRequirePlanning(prompt: string, recorder: SessionRecorder): void {
-    if (!PlanningDirective.enabled() || prompt.trim() === '') {
+    if (!PlanningDirective.enabled(this.flags) || prompt.trim() === '') {
       return;
     }
-    const complexity = TaskComplexityClassifier.assess(prompt);
+    const complexity = TaskComplexityClassifier.assess(prompt, {}, this.flags);
     if (complexity.complex) {
       recorder.system(PlanningDirective.text(complexity));
     }

@@ -6,6 +6,7 @@ import type { BudgetDegradeSignal } from '../../../contracts/ports/model/budgetD
 import type { EmbeddingPort } from '../../../contracts/ports/model/embedding/embeddingPort.ts';
 import type { ModelPort } from "../../../contracts/ports/model/model.ts";
 import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
+import type { RuntimeFlagsPort } from '../../../contracts/ports/runtime/runtimeFlagsPort.ts';
 import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { EscalationPort } from '../../../contracts/ports/runtime/escalation/escalationPort.ts';
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
@@ -125,6 +126,12 @@ export interface StepRunnerDeps {
    * 缺省由 StepToolExecutor 自建——锁表退化为会话内有效，仅测试/嵌入方形态。
    */
   readonly toolResourceGate?: ToolResourceGatePort | undefined;
+  /**
+   * 核心运维旋钮的启动期快照（阶段 1 / M1，可选）：由 `AgentStepAssembler` 从
+   * `runtime.flags` 注入，供 `StepToolExecutor` / `StepContextBuilder` 共享。
+   * 缺省时消费者回退到 `RuntimeFlags.resolve(undefined)`，保持直接构造 deps 的测试夹具零破坏。
+   */
+  readonly flags?: RuntimeFlagsPort | undefined;
   /** 航天级监督内核（I-P0-3，可选）：工具执行成败上报此端口，驱动健康监控与 Safe mode 分级降级。 */
   readonly supervisor?: SupervisorPort | undefined;
   /**

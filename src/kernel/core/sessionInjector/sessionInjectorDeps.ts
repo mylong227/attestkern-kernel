@@ -1,6 +1,7 @@
 import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { SkillRegistryPort } from "../../../contracts/ports/skill/skillRegistryPort.ts";
 import type { SkillPreapprovalPort } from "../../../contracts/ports/security/skillPreapprovalPort.ts";
+import type { RuntimeFlagsPort } from '../../../contracts/ports/runtime/runtimeFlagsPort.ts';
 
 /** 会话注入依赖。
  *
@@ -20,6 +21,11 @@ export interface SessionInjectorDeps {
   readonly trustedOnly?: boolean | undefined;
   /** 多技能注入总字符预算（缺省 12000，也可用 `ATTESTKERN_SKILL_BUDGET_CHARS`）。 */
   readonly skillBudgetChars?: number | undefined;
+  /**
+   * 核心运维旋钮快照（阶段 1 / M1，可选）：由 `Agent` 从组合根注入，供 `memoryPrimerEnabled`
+   * 等读取；缺省时回退到当前 env，保持直接构造 deps 的测试夹具零破坏。
+   */
+  readonly flags?: RuntimeFlagsPort | undefined;
   /**
    * 技能预授权台账（R7，可选）：本回合注入的受信技能经此登记 `allowed-tools`，
    * 门禁据此免人工审批。缺省 undefined ⇒ 零行为变更。

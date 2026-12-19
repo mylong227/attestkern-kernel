@@ -3,12 +3,12 @@
   "updatedAt": "2026-12-17",
   "metrics": {
     "src.lines": {
-      "max": 201828,
-      "note": "阶段1 首条配置垂直链一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时删除）：新增 ConfigSlice/ConfigComposer/moduleManifest/modelAccess 切片+legacy投影+类型拆分共 7 文件约 268 行（ADR-002/ADR-001），旧值 201560 零余量不可达。非业务新增，风险指标一律不上调；若回退这些文件须同步下调本值。"
+      "max": 202100,
+      "note": "阶段1 一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时删除）：首条配置垂直链新增 7 文件约 268 行；步骤5消灭运行时 env 新增 RuntimeFlagsPort 契约端口 + 注入快照/解析助手与注释约 130 行（ADR-002/ADR-003）。旧值 201560 零余量不可达。非业务新增，风险指标一律不上调；若回退这些文件须同步下调本值。"
     },
     "src.files": {
-      "max": 2961,
-      "note": "阶段1 首条配置垂直链一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时删除）：新增 7 个配置切片/组合器/清单文件（configSlice/modelAccessSlice/modelAccessConfig/modelAccessProjection/configComposer/moduleManifest/moduleContribution），旧值 2954 零余量不可达。非业务新增，风险指标一律不上调。"
+      "max": 2962,
+      "note": "阶段1 一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时删除）：首条配置垂直链新增 7 个切片/组合器/清单文件；步骤5 新增 RuntimeFlagsPort 契约端口 1 文件，旧值 2954 零余量不可达。非业务新增，风险指标一律不上调。"
     },
     "src.exportClasses": {
       "max": 971,

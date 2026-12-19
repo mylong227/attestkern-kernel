@@ -1,4 +1,5 @@
 import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
+import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlagsPort.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlowPort.ts';
@@ -69,8 +70,8 @@ export class StepToolExecutor {
   private provenance: ProvenanceTracker | undefined;
   /** 来源追踪模式（off/shadow/enforce；shadow 只记录不拦）。 */
   private readonly provenanceMode: EnforcementMode;
-  /** 核心运维开关。 */
-  private readonly flags = RuntimeFlags.fromProcess();
+  /** 核心运维旋钮：组合根注入的快照（不再自行重读 env；构造体内赋值）。 */
+  private readonly flags: RuntimeFlagsPort;
   /** 毒工具连败跟踪（M19-d）。 */
   private readonly poison = new PoisonToolTracker();
   /** 工具执行护栏（只读重试 / 看门狗 / 取消竞速）。 */
@@ -105,6 +106,7 @@ export class StepToolExecutor {
    *   elevatedSandbox / tools / native / hooks / spiller / supervisor / promptInjectionGuard / workspaceRoot）。
    */
   public constructor(private readonly deps: StepRunnerDeps) {
+    this.flags = RuntimeFlags.resolve(deps.flags);
     this.gate =
       deps.gate ??
       new ToolGate({

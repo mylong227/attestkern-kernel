@@ -70,7 +70,7 @@ export class AgentCompactor {
    * @returns 上下文窗口 token 数。
    */
   public static resolveContextWindow(runtime: AttestRuntime): number {
-    return new ContextWindowCatalog(RuntimeFlags.fromProcess().contextWindow).of(
+    return new ContextWindowCatalog(RuntimeFlags.resolve(runtime.flags).contextWindow).of(
       runtime.model.name,
     );
   }

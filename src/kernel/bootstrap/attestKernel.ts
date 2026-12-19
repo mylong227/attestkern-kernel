@@ -544,7 +544,7 @@ export class AttestKernel {
         promptInjectionGuard: EnforcementModeResolver.modeOf(
           this.config.promptInjectionGuard,
         ),
-        provenanceGuard: RuntimeFlags.fromProcess().provenanceGuard,
+        provenanceGuard: RuntimeFlags.resolve(this.runtime.flags).provenanceGuard,
         intentPolicy: ToolIntentPolicy.modeFromEnv(),
         ctaMode: this.config.ctaMode ?? 'off',
         calibratedAutonomy: this.config.calibratedApproval !== undefined ? 'on' : 'off',

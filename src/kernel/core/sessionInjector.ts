@@ -1,6 +1,7 @@
 import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { MemoryFact } from '../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import type { SkillPreapprovalPort } from '../../contracts/ports/security/skillPreapprovalPort.ts';
+import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlagsPort.ts';
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { SkillActivationPlanner } from '../skill/skillActivationPlanner.ts';
@@ -62,13 +63,14 @@ export class SessionInjector {
   private readonly planner: SkillActivationPlanner;
   /** 技能预授权台账（R7；缺省 undefined = 不登记，零行为变更）。 */
   private readonly skillPreapproval: SkillPreapprovalPort | undefined;
-  /** 核心运维开关。 */
-  private readonly flags = RuntimeFlags.fromProcess();
+  /** 核心运维旋钮：组合根注入的快照（构造体内赋值）。 */
+  private readonly flags: RuntimeFlagsPort;
 
   /**
    * @param deps 注入依赖（技能注册表与长期记忆端口，均可缺省）。
    */
   public constructor(deps: SessionInjectorDeps) {
+    this.flags = RuntimeFlags.resolve(deps.flags);
     this.skills = deps.skills;
     this.longTermMemory = deps.longTermMemory;
     this.memoryScopeId = deps.memoryScopeId?.trim();

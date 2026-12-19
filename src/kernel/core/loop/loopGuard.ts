@@ -2,6 +2,7 @@ import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../../contracts/ports/tool
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { RuntimeFlags } from '../runtimeFlags.ts';
+import type { RuntimeFlagsPort } from '../../../contracts/ports/runtime/runtimeFlagsPort.ts';
 import type { LoopViolationKind } from "./loopGuard/loopViolationKind.ts";
 export type { LoopDecision } from "./loopGuard/loopDecision.ts";
 export type { LoopGuardOptions } from "./loopGuard/loopGuardOptions.ts";
@@ -95,11 +96,12 @@ export class LoopGuard {
   private startedAt: number | undefined = undefined;
 
   /**
-   * 从环境变量构造（`ATTESTKERN_LOOPGUARD=0` 全关；`ATTESTKERN_LOOP_MAX_MS` / `ATTESTKERN_LOOP_SOFT_MS` 控时限）。
+   * 从运维旋钮构造（`ATTESTKERN_LOOPGUARD=0` 全关；`ATTESTKERN_LOOP_MAX_MS` / `ATTESTKERN_LOOP_SOFT_MS` 控时限）。
+   * @param injected 组合根注入的启动期快照（可选；缺省回退当前 env，兼容直接调用）。
    * @returns LoopGuard 实例。
    */
-  public static fromEnv(): LoopGuard {
-    const flags = RuntimeFlags.fromProcess();
+  public static fromEnv(injected?: RuntimeFlagsPort): LoopGuard {
+    const flags = RuntimeFlags.resolve(injected);
     if (!flags.loopGuardEnabled) {
       return new LoopGuard({
         maxExactRepeats: 0,

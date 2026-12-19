@@ -1,4 +1,5 @@
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlagsPort.ts';
 import {
 EnforcementModeResolver,
 type EnforcementMode,
@@ -24,6 +25,20 @@ export class RuntimeFlags {
    */
   public static fromProcess(env: NodeJS.ProcessEnv = KernelEnv.current()): RuntimeFlags {
     return new RuntimeFlags(Object.freeze({ ...env }));
+  }
+
+  /**
+   * 从注入快照取运维旋钮（阶段 1 / M1）。
+   *
+   * 组合根在 `createRuntime` 里调用 {@link fromProcess} 解析一次并注入 `runtime.flags`；核心
+   * 消费者一律经本方法读取该快照——**不再自行 `fromProcess()` 重读 env**。仅当调用方注入了
+   * 不完整的组合根（单测夹具 / 直接构造 `AttestRuntime` 的嵌入方）时才回退到当前 env，
+   * 保证既有夹具零破坏；生产路径永远走注入分支，进程 env 变化不会暗改主循环。
+   * @param injected 组合根注入的快照（可缺省）。
+   * @returns 生效的快照。
+   */
+  public static resolve(injected: RuntimeFlagsPort | undefined): RuntimeFlagsPort {
+    return injected ?? RuntimeFlags.fromProcess();
   }
 
   /** 长期记忆只注入可信事实（`ATTESTKERN_MEMORY_TRUSTED_ONLY=1`）。 */
