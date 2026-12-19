@@ -1,4 +1,4 @@
-import { AuthorizationLedger } from "../../receipts/authorizationLedger.ts";
+import type { AuthorizationLedgerPort } from "../../../contracts/ports/receipts/authorizationLedgerPort.ts";
 import type { ReasoningEffort } from "../../util/reasoningBudget.ts";
 import { AppendOnlyEventLog } from "../appendOnlyEventLog.ts";
 import { EffectJournal } from "../effectJournal.ts";
@@ -12,5 +12,5 @@ export interface SessionTurnInput {
   readonly effort: ReasoningEffort | undefined;
   readonly policySnapshotHash: string;
   readonly effectJournal?: EffectJournal | undefined;
-  readonly authorizationLedger?: AuthorizationLedger | undefined;
+  readonly authorizationLedger?: AuthorizationLedgerPort | undefined;
 }

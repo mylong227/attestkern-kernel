@@ -26,6 +26,7 @@ import type { LongTermMemoryPort } from '../memory/longTermMemory/longTermMemory
 import type { MemoryExtractorPort } from '../memory/memoryExtractor/memoryExtractorPort.ts';
 import type { ContainerPort } from '../runtime/containerPort.ts';
 import type { AuditRecorderFactoryPort } from '../receipts/auditRecorderFactoryPort.ts';
+import type { AuthorizationLedgerFactoryPort } from '../receipts/authorizationLedgerFactoryPort.ts';
 import type { NativeToolRunner } from '../native/nativeToolRunner.ts';
 import type { ToolInputSink } from '../tool/toolInputSink.ts';
 import type { EmbeddingPort } from '../model/embedding/embeddingPort.ts';
@@ -132,6 +133,11 @@ export interface AttestRuntime {
    * 同步/append-only/断链 fail-closed 语义见 ADR-006。
    */
   readonly auditRecorderFactory?: AuditRecorderFactoryPort | undefined;
+  /**
+   * 单次授权台账工厂（阶段3步骤3.2-c）：core 只认本端口，不 import `AuthorizationLedger` 实现。
+   * 由组合根装配；审计开启但工厂缺失时 core fail-closed，不静默跳过单次授权。
+   */
+  readonly authorizationLedgerFactory?: AuthorizationLedgerFactoryPort | undefined;
   /** 原生后端（FFI #66）：非空时工具执行路由到 Rust 内核；内核不可用则置空以回退 TS 路径。 */
   readonly native?: NativeToolRunner | undefined;
   /** 失败自纠建议器（R32，可选）：ENOENT 族失败文案注入工作区近似路径候选。 */

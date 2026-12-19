@@ -1,13 +1,4 @@
-
-/** 授权台账损坏/重复写入（fail-closed）。 */
-export class AuthorizationLedgerError extends Error {
-  public readonly code = 'AUTHORIZATION_LEDGER_INVALID';
-
-  /**
-   * @param detail 可读细节。
-   */
-  public constructor(detail: string) {
-    super(detail);
-    this.name = 'AuthorizationLedgerError';
-  }
-}
+/**
+ * 阶段3步骤3.2-c：错误类归位契约层，本文件保留薄 facade 维持既有内部导入（阶段5退役）。
+ */
+export { AuthorizationLedgerError } from '../../../contracts/errors/authorizationLedgerError.ts';

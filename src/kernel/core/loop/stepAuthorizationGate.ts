@@ -1,7 +1,7 @@
 import type { AuditDecisionResult } from '../../../contracts/ports/receipts/auditRecord.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
-import type { AuthorizationLedger } from '../../receipts/authorizationLedger.ts';
-import { AuthorizationLedgerError } from '../../receipts/authorizationLedger/authorizationLedgerError.ts';
+import type { AuthorizationLedgerPort } from '../../../contracts/ports/receipts/authorizationLedgerPort.ts';
+import { AuthorizationLedgerError } from '../../../contracts/errors/authorizationLedgerError.ts';
 import type { StepAuthorizationResult } from "./stepAuthorizationGate/stepAuthorizationResult.ts";
 export type { StepAuthorizationResult } from "./stepAuthorizationGate/stepAuthorizationResult.ts";
 
@@ -15,7 +15,7 @@ export class StepAuthorizationGate {
   /**
    * @param ledger 授权台账（未启用时 undefined ⇒ 恒放行）。
    */
-  public constructor(private readonly ledger: AuthorizationLedger | undefined) {}
+  public constructor(private readonly ledger: AuthorizationLedgerPort | undefined) {}
 
   /**
    * 门禁 allow 时签发并消费令牌。

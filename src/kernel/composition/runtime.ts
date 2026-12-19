@@ -49,6 +49,7 @@ import { SupervisorKernel } from '../supervisor/supervisorKernel.ts';
 import { log } from '../util/logger.ts';
 import { ServiceKeys } from './serviceKeys.ts';
 import { AuditRecorderFactory } from '../receipts/auditRecorder/auditRecorderFactory.ts';
+import { AuthorizationLedgerFactory } from '../receipts/authorizationLedger/authorizationLedgerFactory.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -125,7 +126,8 @@ export class Runtime {
     const runtime: AttestRuntime = {
       projectInstructionsLoader,
       config,
-      auditRecorderFactory: new AuditRecorderFactory(), // 阶段3.2-b：组合根装配审计工厂，core 只认端口
+      auditRecorderFactory: new AuditRecorderFactory(), // 阶段3.2-b：组合根装配审计工厂
+      authorizationLedgerFactory: new AuthorizationLedgerFactory(), // 阶段3.2-c：授权台账工厂
       flags: RuntimeFlags.fromProcess(), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
       envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
       model: config.model,

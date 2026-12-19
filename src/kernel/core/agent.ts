@@ -14,7 +14,7 @@ import { ConfigSections, type ConfigView } from '../config/configSections.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
-import { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
+import type { AuthorizationLedgerPort } from '../../contracts/ports/receipts/authorizationLedgerPort.ts';
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import { CapabilityLedger } from '../security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../security/capflowPolicy.ts';
@@ -539,13 +539,12 @@ export class Agent implements AgentPort {
               EffectJournal.pathFor(this.sections.workspace.workspaceRoot, sessionId),
             )
           : undefined;
-      // 单次授权台账：与审计记录同源开启（AAT §6.4；执行前 consume，重启后拒绝复用）。
-      const authorizationLedger =
-        this.sections.workspace.auditRecords === true
-          ? AuthorizationLedger.open(
-              AuthorizationLedger.pathFor(this.sections.workspace.workspaceRoot, sessionId),
-            )
-          : undefined;
+      // 阶段3.2-c：台账从注入工厂开启（AAT §6.4；缺工厂即 fail-closed，不静默跳过单次授权）。
+      const ledgerFactory = this.runtime.authorizationLedgerFactory;
+      if (this.sections.workspace.auditRecords === true && ledgerFactory === undefined) {
+        throw new AttestError(ErrorCode.NOT_CONFIGURED, '审计记录已开启但未注入 authorizationLedgerFactory');
+      }
+      const authorizationLedger = ledgerFactory?.open(this.sections.workspace.workspaceRoot, sessionId);
       // 开场依赖（技能/规划/长时程）：以箭头回调注入，避免把 Agent 的私有方法暴露给 setup。
       // `openSession` 的返回值为本会话策略快照哈希：开场同步执行，随后注入 StepRunner 供审计链使用。
       let policySnapshotHash = '';
@@ -731,7 +730,7 @@ export class Agent implements AgentPort {
     reasoningEffort: ReasoningEffort | undefined,
     policySnapshotHash: string,
     effectJournal: EffectJournal | undefined,
-    authorizationLedger: AuthorizationLedger | undefined,
+    authorizationLedger: AuthorizationLedgerPort | undefined,
     sessionState: SessionScopedState,
   ): TurnRunner {
     return AgentStepAssembler.assemble(

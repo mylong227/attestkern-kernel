@@ -1,11 +1,4 @@
-
-/** 签发请求。 */
-export interface AuthorizationIssueRequest {
-  readonly decisionId: string;
-  readonly requestDigest: string;
-  readonly policySnapshotHash: string;
-  /** 有效期秒（缺省 60）。 */
-  readonly ttlSeconds?: number | undefined;
-  /** 签发时钟（测试注入）。 */
-  readonly now?: Date | undefined;
-}
+/**
+ * 阶段3步骤3.2-c：请求类型归位契约层，本文件保留薄 facade 维持既有内部导入（阶段5退役）。
+ */
+export type { AuthorizationIssueRequest } from '../../../contracts/ports/receipts/authorizationIssueRequest.ts';

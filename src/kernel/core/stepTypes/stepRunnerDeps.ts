@@ -31,7 +31,7 @@ import type { TokenEstimatorCalibrator } from "../../context/tokenEstimatorCalib
 import type { NativeToolRunner } from "../../native/nativeBackend.ts";
 import type { PathSuggestionPort } from "../../../contracts/ports/tool/pathSuggestionPort.ts";
 import type { ToolResultBudgetMeter } from "../../observability/toolResultBudgetMeter.ts";
-import type { AuthorizationLedger } from "../../receipts/authorizationLedger.ts";
+import type { AuthorizationLedgerPort } from "../../../contracts/ports/receipts/authorizationLedgerPort.ts";
 import type { CalibrationUnitsJournal } from "../../security/calibrationUnitsJournal.ts";
 import type { EnforcementMode } from "../../security/enforcementModeResolver.ts";
 import type { ContentTrustTier } from "../../security/toolOutputTrust.ts";
@@ -265,7 +265,7 @@ export interface StepRunnerDeps {
   /** 效果日志（可选；有副作用工具执行前 intent / 执行后 result）。 */
   readonly effectJournal?: EffectJournal | undefined;
   /** 单次授权台账（可选；auditRecords 开启时由 Agent 注入）。 */
-  readonly authorizationLedger?: AuthorizationLedger | undefined;
+  readonly authorizationLedger?: AuthorizationLedgerPort | undefined;
   /**
    * 能力数据流防火墙（M59，可选）：执行前 assess（enforce 拒 / shadow 留证）+
    * 执行成功后 observe（按来源信任级授能力）；缺省 undefined = off（零行为变更）。
