@@ -2,7 +2,8 @@ import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approv
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import { ROUTER_STRATEGIES } from '../../contracts/ports/model/routerStrategy.ts';
-import { RetryingModel, DEFAULT_RETRY_POLICY } from '../adapters/model/retryingModel.ts';
+import { RetryingModel } from '../adapters/model/retryingModel.ts';
+import { ModelAccessProjection } from './slices/modelAccessProjection.ts';
 import { BudgetedModel } from '../adapters/model/budgetedModel.ts';
 import { CircuitBreakingModel } from '../adapters/model/circuitBreakingModel.ts';
 import { CircuitBreaker } from '../util/concurrency/circuitBreaker.ts';
@@ -173,22 +174,24 @@ export class ConfigBuilder {
     budget: CostBudget | undefined,
   ): ModelPort {
     let decorated = inner;
-    // M19-a：重试与熔断**默认开**（2026-11-07 修文档-行为矛盾——注释/文档一直写「默认开」，
-    // 代码却是 opt-in，裸 429/超时会直接杀死整个 runTask）。显式 `false` 才关闭。
-    if (partial.modelRetry !== false) {
+    // 阶段 1 首条垂直链：重试/熔断的开关与参数经 modelAccessSlice 单源解析（默认值、
+    // 范围、跨字段约束归 schema），本方法只读已解析值，不再有 `?? DEFAULT_*` 散点。
+    // 行为等价：retry/circuit 默认开、显式 false 关闭；maxDelayMs/jitter 仍取适配器默认。
+    const access = ModelAccessProjection.of(partial);
+    if (access.retryEnabled) {
       decorated = new RetryingModel(decorated, {
-        maxAttempts: partial.modelRetryMaxAttempts ?? DEFAULT_RETRY_POLICY.maxAttempts,
-        baseDelayMs: partial.modelRetryBaseDelayMs ?? DEFAULT_RETRY_POLICY.baseDelayMs,
-        maxDelayMs: DEFAULT_RETRY_POLICY.maxDelayMs,
-        jitter: DEFAULT_RETRY_POLICY.jitter,
+        maxAttempts: access.maxAttempts,
+        baseDelayMs: access.baseDelayMs,
+        maxDelayMs: access.maxDelayMs,
+        jitter: access.jitter,
       });
     }
-    if (partial.modelCircuitBreaker !== false) {
+    if (access.circuitEnabled) {
       decorated = new CircuitBreakingModel(
         decorated,
         new CircuitBreaker('model', {
-          failureThreshold: partial.modelCircuitBreakerThreshold,
-          openMs: partial.modelCircuitBreakerOpenMs,
+          failureThreshold: access.failureThreshold,
+          openMs: access.openMs,
         }),
       );
     }

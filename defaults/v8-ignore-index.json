@@ -1163,17 +1163,17 @@
   },
   {
     "file": "src/kernel/config/configBuilder.ts",
-    "line": 312,
+    "line": 315,
     "directive": "/* v8 ignore start */",
     "category": "defensive-unreachable",
-    "evidence": "src/src/kernel/config/configBuilder.ts:312 → tests/**/configBuilder*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/config/configBuilder.ts:315 → tests/**/configBuilder*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/config/configBuilder.ts",
-    "line": 316,
+    "line": 319,
     "directive": "/* v8 ignore stop */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/config/configBuilder.ts:316 → tests/**/configBuilder*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/config/configBuilder.ts:319 → tests/**/configBuilder*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/config/configError/skillEntryNormalizer.ts",

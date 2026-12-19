@@ -8,10 +8,10 @@ import type { CircuitBreakerOptions } from "./circuitBreaker/circuitBreakerOptio
 
 import type { CircuitSnapshot } from "./circuitBreaker/circuitSnapshot.ts";
 
-/** 默认连续失败阈值。 */
-const DEFAULT_FAILURE_THRESHOLD = 5;
-/** 默认开路冷却毫秒。 */
-const DEFAULT_OPEN_MS = 30_000;
+/** 默认连续失败阈值（配置切片 modelAccessSlice 复用此值，保持单源）。 */
+export const DEFAULT_FAILURE_THRESHOLD = 5;
+/** 默认开路冷却毫秒（配置切片 modelAccessSlice 复用此值，保持单源）。 */
+export const DEFAULT_OPEN_MS = 30_000;
 /** 默认半开并发探测数。 */
 const DEFAULT_HALF_OPEN_MAX_PROBES = 1;
 
