@@ -76,7 +76,8 @@ import type { SessionTurnFinish } from "./agent/sessionTurnFinish.ts";
  * Agent：事件溯源式回合执行器（模型 → 工具 → 审批 → 沙箱 → 回灌 → 收敛）。
  */
 export class Agent implements AgentPort {
-  private readonly environment = Object.freeze({ ...KernelEnv.current() });
+  /** 启动期环境快照（组合根注入；缺省回退当前 env 取快照，兼容直接构造的测试夹具）。 */
+  private readonly environment: NodeJS.ProcessEnv;
   /** 核心运维开关：组合根注入的启动期快照（不再自行重读 env；构造体内赋值）。 */
   private readonly flags: RuntimeFlagsPort;
   /** 配置分区视图（首次读取构造，随后复用；避免每次读配置都重算 Pick）。 */
@@ -147,6 +148,9 @@ export class Agent implements AgentPort {
   ) {
     // 阶段 1 / M1：运维旋钮取组合根注入的启动期快照（测试夹具缺注入时回退当前 env）。
     this.flags = RuntimeFlags.resolve(runtime.flags);
+    // 阶段2步骤4子项3：环境快照由组合根冻结注入；core 不再自行 KernelEnv.current() 冻结。
+    // 缺注入时回退当前 env 取快照（直接构造 AttestRuntime 的测试夹具零行为变更）。
+    this.environment = runtime.envSnapshot ?? Object.freeze({ ...KernelEnv.current() });
     // 缺省取**运行时组合根里那一份**（`ResolvedConfig.skillRegistry`，由 `assembleSkillStack` 装配）。
     // 为什么必须在这里兜底，而不是要求每个调用点显式传：实测 11 个 `new Agent(runtime)` 调用点里
     // **只有 1 个**（server 的 agentRuntimeHost）传了技能注册表 ⇒ 配置文件/CLI 受种的技能在

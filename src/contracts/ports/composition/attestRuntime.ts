@@ -55,6 +55,14 @@ export interface AttestRuntime {
    * 以保持直接构造 `AttestRuntime` 的测试夹具/嵌入方零破坏（该兜底只在组合根之外发生）。
    */
   readonly flags?: RuntimeFlagsPort | undefined;
+  /**
+   * 启动期进程环境快照（阶段2步骤4子项3；组合根冻结一次注入）。
+   *
+   * core 消费者（Agent 的 `withSnapshot`）只读这份快照，不再自行调 `KernelEnv.current()`——
+   * 运行期真实 process.env 变化不暗改主循环。缺省 undefined 时消费者回退当前 env 取快照，
+   * 以保持直接构造 AttestRuntime 的测试夹具/嵌入方零破坏（该兜底只在组合根之外发生）。
+   */
+  readonly envSnapshot?: NodeJS.ProcessEnv | undefined;
   /** 模型端口。 */
   readonly model: ModelPort;
   /** 工具端口。 */

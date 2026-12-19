@@ -127,6 +127,7 @@ export class Runtime {
       // 阶段 1 / M1：核心旋钮在组合根解析一次并冻结，注入供所有核心消费者共享。
       // 这是 `ATTESTKERN_*` 在主循环里的唯一读取点；核心不再各自 `fromProcess()` 重读 env。
       flags: RuntimeFlags.fromProcess(),
+      envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
       model: config.model,
       tools: config.tools,
       storage: config.storage,
