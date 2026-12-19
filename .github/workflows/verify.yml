@@ -153,8 +153,10 @@ jobs:
         run: node scripts/sandboxCanary.ts --real --windows-native
       - name: 行为基准（fixture 完整性 + 参考解自检）
         run: npm run bench:behavior
-      - name: 评测发布门禁自检
-        run: npm run eval:gate -- --selfcheck
+      - name: 评测发布门禁自检（含真实报告文件回归路径）
+        run: |
+          npm run eval:gate -- --selfcheck
+          npm run eval:gate -- --fixture
       # 真实变异门禁已并入 npm run verify（12 个算子 / 四个核心不变量），此处不再重复执行。
       # 真实容器逃逸探针同样要求 Linux 容器运行时（macOS 无 Docker daemon；
       # macOS 的 seatbelt 是进程级策略，不是容器，不适用该探针）。

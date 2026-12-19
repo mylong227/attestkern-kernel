@@ -9,6 +9,7 @@ import type { EvalGateConfidenceIntervals } from '../../../contracts/ports/eval/
 import type { PairedSignificance } from '../../../contracts/ports/eval/pairedSignificance.ts';
 import { BenjaminiHochberg } from './benjaminiHochberg.ts';
 import { PairedSignificanceTest } from './pairedSignificanceTest.ts';
+import { PairedEffectSizeEstimator } from './pairedEffectSizeEstimator.ts';
 import { PassAtKEstimator } from './passAtKEstimator.ts';
 import { StratifiedBootstrapEstimator } from './stratifiedBootstrapEstimator.ts';
 import { EvalBudgetProfilePolicy } from './evalBudgetProfilePolicy.ts';
@@ -124,6 +125,7 @@ export class EvalReleaseGate {
     const candidateRates = tasks.map((task) => EvalReleaseGate.rateOf(task.candidate));
     const significance = PairedSignificanceTest.compareRates(baselineRates, candidateRates, alpha, minimumN);
     const wilcoxon = PairedSignificanceTest.compareWilcoxonRates(baselineRates, candidateRates, alpha, minimumN);
+    const effectSize = PairedEffectSizeEstimator.estimate(baselineRates, candidateRates, seed);
     const baselinePassAtK = EvalReleaseGate.average(tasks, 'baseline', k, false);
     const candidatePassAtK = EvalReleaseGate.average(tasks, 'candidate', k, false);
     const baselinePassPowK = EvalReleaseGate.average(tasks, 'baseline', k, true);
@@ -144,6 +146,7 @@ export class EvalReleaseGate {
       baselinePassAtK,
       significance,
       wilcoxon,
+      effectSize,
       confidenceIntervals: StratifiedBootstrapEstimator.estimate(tasks, k, seed),
       strata,
       failureTaxonomy: EvalReleaseGate.failureCounts(tasks),
@@ -327,6 +330,11 @@ export class EvalReleaseGate {
       wilcoxon: {
         n: 0, totalPairs: 0, delta: 0, pValue: 1, alpha,
         significant: false, sufficient: false, reasons: [reason],
+      },
+      effectSize: {
+        cohensDz: 0, cohensDzCI: [0, 0],
+        cliffsDelta: 0, cliffsDeltaCI: [0, 0],
+        tStatistic: 0, tPValue: 1, n: 0, reasons: [reason],
       },
       confidenceIntervals: EvalReleaseGate.emptyIntervals(),
       strata: [],

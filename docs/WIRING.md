@@ -47,6 +47,7 @@
 | `src/kernel/eval/longTaskCatalog/longTaskTranscripts.ts` | **内部保留（评测转录）** | 转录归一，评测脚本经 dist 消费 |
 | `src/kernel/eval/longTaskCatalog/longTaskTaskSummary.ts` | **内部保留（评测摘要）** | 任务摘要投影，评测脚本经 dist 消费 |
 | `src/contracts/ports/security/capflow/capFlowRule.ts` | **端口契约（细分类型）** | CapFlow 规则类型，经 `capflow` 端口按需引用 |
+| `src/kernel/context/lexicalCrossEncoder.ts` | **内部保留（检索降级层）** | RerankPort 零依赖词法精排，宿主按检索预算档显式注入替换 ModelReranker；内核不默认装配 |
 
 其余零入边都是公开入口本身（`src/index.ts`、`src/embed.ts`、`src/tools.ts` 等）——
 入口没有导入者是正常形态，不是孤儿。

@@ -239,6 +239,9 @@ export type { EvidenceAnchorReceipt } from './contracts/ports/receipts/evidenceA
 export type { TransparencyAnchorPort } from './contracts/ports/receipts/transparencyAnchorPort.ts';
 export { TransparencyCheckpointRecorder } from './kernel/receipts/evidence/transparencyCheckpointRecorder.ts';
 export { SigstoreBundleVerifier } from './kernel/receipts/evidence/sigstoreBundleVerifier.ts';
+export { TufTrustRootResolver } from './kernel/receipts/evidence/tufTrustRootResolver.ts';
+export { TufPinnedBundleVerifier } from './kernel/receipts/evidence/tufPinnedBundleVerifier.ts';
+export type { TufTrustRoot } from './contracts/ports/receipts/tufTrustRoot.ts';
 export type { SigstoreBundlePolicy } from './contracts/ports/receipts/sigstoreBundlePolicy.ts';
 export type { SigstoreBundleV03 } from './contracts/ports/receipts/sigstoreBundleV03.ts';
 export type { SigstoreTlogEntry } from './contracts/ports/receipts/sigstoreTlogEntry.ts';

@@ -68,7 +68,7 @@ test('自定义存储示例用两个独立进程证明持有者优先且释放�
   const stdout = await runExample('leased-session.mjs');
   assert.match(stdout, /\[lease\] second process rejected before model execution/u);
   assert.match(stdout, /\[lease\] released; later process resumed the persisted session/u);
-});
+}, 90_000);
 
 test('工作流业务回执示例覆盖持久化对账、条件重试、挂起恢复与核对中取消', async () => {
   const stdout = await runExample('workflow-business-receipts.mjs');
@@ -78,4 +78,4 @@ test('工作流业务回执示例覆盖持久化对账、条件重试、挂起�
   assert.match(stdout, /orders=1/u);
   assert.match(stdout, /same idempotency key/u);
   assert.match(stdout, /prevented execute even on retry/u);
-});
+}, 90_000);

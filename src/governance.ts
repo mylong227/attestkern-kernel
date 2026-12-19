@@ -54,6 +54,9 @@ export type {
 
 // P1-E：AuthZEN 决策端口的 floor 组合器与请求守卫（types 供宿主实现外部 PDP 使用）。
 export { AuthZenFloorPolicy } from './kernel/adapters/policy/authZenFloorPolicy.ts';
+export { ExternalPdpResultNormalizer } from './kernel/adapters/policy/externalPdpResultNormalizer.ts';
+export type { ExternalPdpResult } from './contracts/ports/security/authzen/externalPdpResult.ts';
+export type { PolicyMappingAudit } from './contracts/ports/security/authzen/policyMappingAudit.ts';
 export { AuthZenRequestGuard } from './kernel/adapters/policy/authZenRequestGuard.ts';
 export { AuthZenFactsProjector } from './kernel/adapters/policy/authZenFactsProjector.ts';
 // P1-E Wasm 内嵌形态：宿主注入签名策略包，内核可证伪验签/钉住/隔离执行/fail-closed。

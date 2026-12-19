@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** 真实变异门禁：临时副本应用变异并运行守卫测试，存活变异即失败。 */
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { MutationGate } from '../src/kernel/eval/statistics/mutationGate.ts';
@@ -20,16 +20,41 @@ class MutationRunner {
     this.vitest = join(this.copy, 'node_modules', 'vitest', 'vitest.mjs');
   }
 
-  /** @returns 全部变异均被杀死时为 true。 */
+  /** @returns 全部变异均被杀死、且每个守卫测试被删时锚点判红时为 true。 */
   public run(): boolean {
     try {
       this.prepare();
       if (!this.baseline()) return false;
       // 不短路：一次跑完全部算子，存活项一次性可见，避免"修一个跑一个"的假收敛。
-      return MutationGate.SITES.map((site) => this.kill(site)).every((killed) => killed);
+      const killed = MutationGate.SITES.map((site) => this.kill(site)).every((result) => result);
+      return killed && this.guardDeletionProbe();
     } finally {
       rmSync(this.copy, { recursive: true, force: true });
     }
+  }
+
+  /**
+   * 删测试证伪（方案 §168）：逐个删除守卫测试，确认静态锚点门禁判红。
+   * 每个 unique guardTest 删一次——删掉后 MutationGate.check 的 testExists/caseCount 必然失败。
+   */
+  private guardDeletionProbe(): boolean {
+    const guards = [...new Set(MutationGate.SITES.map((site) => site.guardTest))];
+    let allRed = true;
+    for (const guard of guards) {
+      const testPath = join(this.copy, guard);
+      const original = readFileSync(testPath, 'utf8');
+      try {
+        unlinkSync(testPath);
+        const report = MutationGate.check(this.copy);
+        const affected = report.sites.filter((site) => !site.ok);
+        const red = !report.ok && affected.length > 0;
+        console.log(`[guard-delete:${red ? 'RED' : 'FAIL'}] ${guard} broken=${String(affected.length)}`);
+        allRed = allRed && red;
+      } finally {
+        writeFileSync(testPath, original, 'utf8');
+      }
+    }
+    return allRed;
   }
 
   /** 复制当前工作树并复用 node_modules。 */
@@ -102,5 +127,5 @@ if (!report.ok) {
   process.exit(1);
 }
 const passed = new MutationRunner(root).run();
-console.log(`[mutation:gate] ${passed ? 'OK' : 'FAIL'} —— ${String(MutationGate.SITES.length)} 个真实变异`);
+console.log(`[mutation:gate] ${passed ? 'OK' : 'FAIL'} —— ${String(MutationGate.SITES.length)} 个真实变异 + 删守卫测试证伪`);
 process.exit(passed ? 0 : 1);

@@ -1,4 +1,5 @@
 import type { PairedSignificance } from './pairedSignificance.ts';
+import type { PairedEffectSize } from './pairedEffectSize.ts';
 import type { EvalFailureClass } from './evalFailureClass.ts';
 import type { EvalRecoveryLabel } from './evalRecoveryLabel.ts';
 import type { EvalGateStratum } from './evalGateStratum.ts';
@@ -22,6 +23,8 @@ export interface EvalGateVerdict {
   readonly significance: PairedSignificance;
   /** 配对 Wilcoxon 符号秩检验（并列证据：差异幅度也进入判定证据链）。 */
   readonly wilcoxon: PairedSignificance;
+  /** 配对效应量（Cohen's dz / Cliff's delta + 配对 t + 95% 区间）：幅度证据。 */
+  readonly effectSize: PairedEffectSize;
   /** 95% 分层 bootstrap 置信区间（含效应量差）。 */
   readonly confidenceIntervals: EvalGateConfidenceIntervals;
   /** 按层配对检验 + Benjamini-Hochberg FDR 校正。 */

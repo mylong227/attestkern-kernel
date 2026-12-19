@@ -2109,6 +2109,54 @@
     {
       "file": "src/contracts/ports/security/authzen/wasmRunnerPort.ts",
       "reason": "P1-E Wasm 执行端口最小面纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/kernel/eval/statistics/pairedEffectSizeEstimator.ts",
+      "reason": "P0-B 配对效应量估计器（/eval 子路径显式引用）"
+    },
+    {
+      "file": "src/kernel/receipts/evidence/tufPinnedBundleVerifier.ts",
+      "reason": "P0-A TUF 钉住 bundle 验证器（/receipts 子路径显式引用）"
+    },
+    {
+      "file": "src/protocols/agui/agUiConformanceVerifier.ts",
+      "reason": "P1-D AG-UI 官方 conformance 验证器（/agui 子路径显式引用）"
+    },
+    {
+      "file": "src/kernel/context/lexicalCrossEncoder.ts",
+      "reason": "P1-F 词法 cross-encoder 降级层（内部 RerankPort 实现，宿主可注入）"
+    },
+    {
+      "file": "src/kernel/receipts/evidence/tufTrustRootResolver.ts",
+      "reason": "P0-A TUF 信任根解析器（/receipts 子路径显式引用）"
+    },
+    {
+      "file": "src/kernel/adapters/policy/externalPdpResultNormalizer.ts",
+      "reason": "P1-E 外部 PDP 归一器（/governance 子路径显式引用）"
+    },
+    {
+      "file": "src/contracts/ports/eval/pairedEffectSize.ts",
+      "reason": "P0-B 配对效应量纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/receipts/tufTrustRoot.ts",
+      "reason": "P0-A TUF 信任根纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/policyMappingAudit.ts",
+      "reason": "P1-E PDP 映射审计纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/protocols/agUiConformanceVerdict.ts",
+      "reason": "P1-D AG-UI 裁决纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/security/authzen/externalPdpResult.ts",
+      "reason": "P1-E 外部 PDP 结果纯类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/contracts/ports/protocols/agUiSchemaBaseline.ts",
+      "reason": "P1-D AG-UI Schema 基线纯类型（规则 9 单类型拆分）"
     }
   ]
 }

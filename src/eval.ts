@@ -57,11 +57,13 @@ export type { BinomialInterval } from './contracts/ports/eval/binomialInterval.t
 // 评测 2.0（2026-12）：按指定 k 的无偏估计、配对显著性、FDR 校正与发布门禁。
 export { PassAtKEstimator } from './kernel/eval/statistics/passAtKEstimator.ts';
 export { PairedSignificanceTest } from './kernel/eval/statistics/pairedSignificanceTest.ts';
+export { PairedEffectSizeEstimator } from './kernel/eval/statistics/pairedEffectSizeEstimator.ts';
 export { BenjaminiHochberg } from './kernel/eval/statistics/benjaminiHochberg.ts';
 export { EvalReleaseGate } from './kernel/eval/statistics/evalReleaseGate.ts';
 export { StratifiedBootstrapEstimator } from './kernel/eval/statistics/stratifiedBootstrapEstimator.ts';
 export type { PassAtKEstimate } from './contracts/ports/eval/passAtKEstimate.ts';
 export type { PairedSignificance } from './contracts/ports/eval/pairedSignificance.ts';
+export type { PairedEffectSize } from './contracts/ports/eval/pairedEffectSize.ts';
 export type { FdrAdjustment } from './contracts/ports/eval/fdrAdjustment.ts';
 export type { EvalGateVerdict } from './contracts/ports/eval/evalGateVerdict.ts';
 export type { EvalGateOptions } from './contracts/ports/eval/evalGateOptions.ts';

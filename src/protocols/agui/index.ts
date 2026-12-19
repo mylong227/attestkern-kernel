@@ -42,3 +42,6 @@ export type { AgUiToolCallStartEvent } from './aguiProtocol/agUiToolCallStartEve
 export { AgUiEventMapper } from './aguiEventMapper.ts';
 export { AgUiEventStream } from './aguiEventStream.ts';
 export { AgUiHttpServer } from './aguiHttpServer.ts';
+export { AgUiConformanceVerifier } from './agUiConformanceVerifier.ts';
+export type { AgUiSchemaBaseline } from '../../contracts/ports/protocols/agUiSchemaBaseline.ts';
+export type { AgUiConformanceVerdict } from '../../contracts/ports/protocols/agUiConformanceVerdict.ts';

@@ -15,7 +15,9 @@
  *   node scripts/evalGate.ts <report.json>       # 打印判定；fail/inconclusive 退出码 1
  *   node scripts/evalGate.ts --selfcheck         # 内置用例自检（不读文件）
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { EvalReleaseGate } from '../src/kernel/eval/statistics/evalReleaseGate.ts';
 import type { EvalGateTask } from '../src/contracts/ports/eval/evalGateTask.ts';
 import type { EvalGateReport } from '../src/contracts/ports/eval/evalGateReport.ts';
@@ -94,9 +96,59 @@ const selfCheck = (): number => {
   return ok ? 0 : 1;
 };
 
+/**
+ * 真实报告路径自检：把 pass 与 regression 两份报告落盘再读回，走与生产完全相同的
+ * `readFileSync → evaluateReport → verdictToExit` 路径，验证 CI 注入回归时门禁变红。
+ * 与 --selfcheck 的区别：selfcheck 直接调内存对象，fixture 覆盖真实文件 I/O 与退出码。
+ */
+const fixtureCheck = (): number => {
+  const repeated = (value: number): readonly number[] => Array.from({ length: 5 }, () => value);
+  const tasksOf = (baseline: number, candidate: number): readonly EvalGateTask[] =>
+    Array.from({ length: 30 }, (_, index) => ({
+      baseline: repeated(baseline),
+      candidate: repeated(candidate),
+      failureClass: candidate === 0 ? 'timeout' as const : undefined,
+      recoveryLabel: candidate === 0 ? 'safe-retry' as const : undefined,
+      ...(index < 0 ? { stratum: 'unreachable' } : {}),
+    }));
+  const reportOf = (baseline: number, candidate: number): EvalGateReport => ({
+    version: 2,
+    tasks: tasksOf(baseline, candidate),
+    evidence: {
+      trajectories: tasksOf(baseline, candidate).map((_, index) => ({
+        taskId: `fixture-${String(index)}`, calls: [], rules: {},
+      })),
+    },
+    provenance: {
+      baselineModel: 'baseline-model', candidateModel: 'candidate-model', harness: 'fixture',
+      containerDigest: 'a'.repeat(64), seed: 42,
+      publicDatasetDigest: 'b'.repeat(64), heldOutDatasetDigest: 'c'.repeat(64),
+      budgetUsd: 10, candidateCostUsd: 4, maxP95WallMs: 5_000, p95WallMs: 2_000,
+    },
+  });
+  const tmp = join(tmpdir(), `attestkern-evalgate-${String(process.pid)}.json`);
+  try {
+    const evaluate = (report: EvalGateReport): number => {
+      writeFileSync(tmp, JSON.stringify(report), 'utf8');
+      const verdict = EvalReleaseGate.evaluateReport(JSON.parse(readFileSync(tmp, 'utf8')) as unknown);
+      return verdictToExit(verdict.verdict);
+    };
+    const passExit = evaluate(reportOf(0, 1));
+    const regressionExit = evaluate(reportOf(1, 0));
+    const ok = passExit === 0 && regressionExit === 1;
+    console.log(JSON.stringify({ fixture: ok, passExit, regressionExit }));
+    return ok ? 0 : 1;
+  } finally {
+    rmSync(tmp, { force: true });
+  }
+};
+
 const args = process.argv.slice(2);
 if (args[0] === '--selfcheck') {
   process.exit(selfCheck());
+}
+if (args[0] === '--fixture') {
+  process.exit(fixtureCheck());
 }
 if (args.length !== 1) {
   console.error('用法：node scripts/evalGate.ts <report.json> | --selfcheck');

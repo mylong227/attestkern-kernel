@@ -1,6 +1,12 @@
 ## Unreleased — 2026-12-15
 
 ### Added
+- P0-B 配对效应量证据：PairedEffectSizeEstimator（Cohen's dz / Cliff's delta / 配对 t 用零依赖正则化不完全 beta / 1000 次确定性 bootstrap 95% CI），接入 EvalGateVerdict.effectSize；eval:gate 新增 --fixture 真实报告读回路径（passExit=0 / regressionExit=1），CI 双路接线。
+- P0-C 删测试证伪：mutation:gate 新增 guardDeletionProbe，逐个删除 5 个守卫测试验证 MutationGate 锚点判红（broken=2/1/3/3/3），12 变异全 KILLED。
+- P0-A 信任根实时化：TufTrustRootResolver（签名阈值/版本防回滚/有效期 fail-closed）+ TufPinnedBundleVerifier（TUF 动态 pin 替换硬编码 + 证据 tlog 集成时间必须落在根有效期）/receipts。边界外签名已由 EvidenceSignerPort+sealWithSigner 提供。
+- P1-D AG-UI 官方 1.0：vendor @ag-ui/core 1.0.5 的 31 事件全集与 tarball SHA-256 到 defaults/ag-ui-conformance-baseline.json；AgUiConformanceVerifier 三门禁（schema drift / 未知事件 Schema 优先 / conformance stream 顺序）/agui。
+- P1-E 策略适配器 spike：ExternalPdpResultNormalizer（OPA undefined→deny+not-applicable、Cedar skip-on-error→deny+error）/governance；差异可解释经 AuthZenFloorPolicy 的 divergence+reasons 验证 floor 不可放宽。
+- P1-F 检索证据：内部集 2→60 题确定性生成（4 类 MINJA 查询注入轮换，只登记 corpusDigest 不落明细），eval:ablation 新增 corpusSize/gatedDropsAllPoison（dropped=60）；LexicalCrossEncoder 零依赖词法降级层（CJK 单字分词、保序保集 fail-closed）。
 - P1-E Wasm 内嵌策略形态（`WasmPolicyEvaluator`，`/governance` 子路径）：宿主注入签名 wasm 策略包，内核四道 fail-closed 门禁——包形状 / 模块字节 SHA-256 钉住且与 DSSE payload 逐字节一致（防篡改与旧 bundle 重放）/ Sigstore bundle v0.3 验签+信任根+identity+issuer+tlog / 内置 wasm 档 fuel 执行且入口返回值只能是 permit/deny/ask；作为 AuthZenDecisionPort 接入 floor 后 floor 拒绝不可放宽，属性缺失不触碰执行器。内核不内置 OPA/Cedar 引擎（策略包由宿主编译签名），附 7 个可证伪用例与 100% 覆盖。
 - 多模型 k≥5 评测预算档位准入（`EvalBudgetProfilePolicy`，`/eval` 子路径 + `eval:budget` CLI）：发布前档要求去重模型数≥2、k≥5、评测凭据与预算获批、花费不超预算、held-out 摘要与公开集分离且合法、容器摘要合法；任一缺口即降为 smoke 且 `releaseEligible=false`，档位只降不升，不运行模型、不伪造评测结果。日常档单模型冒烟形状合法即放行，永不获得发布准入。统计强度仍复用 `EvalReleaseGate`，附 13 个可证伪用例与 CLI 自检。
 - 官方 MCP conformance 实机运行器（`npm run conformance:run`）：启动真实内核 MCP HTTP 端点（或 `--url` 外部端点），精确调用 `@modelcontextprotocol/conformance@0.2.0-alpha.12` 的 `--requirements 2026-07-28` 冻结要求集；只合并必需 server 场景，要求集 SHA-256 与 `defaults/conformance-baseline.json` 钉死，预期失败项转通过即 stale-baseline 判红；已接入 `npm run verify` 的 build 后阶段。
