@@ -102,8 +102,11 @@ const contextOf = (tools: ToolPort): PluginApplyContext =>
   ({
     tools,
     services: {
-      has: (key: string): boolean => key === 'port.tools',
-      get: (key: string): unknown => (key === 'port.tools' ? tools : undefined),
+      // 忠实模拟 ContainerPort：令牌形态与字符串键形态都按 name 归一。
+      has: (key: string | { readonly name: string }): boolean =>
+        (typeof key === 'string' ? key : key.name) === 'port.tools',
+      get: (key: string | { readonly name: string }): unknown =>
+        (typeof key === 'string' ? key : key.name) === 'port.tools' ? tools : undefined,
     },
   }) as unknown as PluginApplyContext;
 

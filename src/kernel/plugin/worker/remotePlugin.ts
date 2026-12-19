@@ -3,7 +3,6 @@ import type { Plugin } from '../../../contracts/ports/plugin/plugin.ts';
 import type { PluginApplyContext } from '../../../contracts/ports/plugin/pluginApplyContext.ts';
 import type { PluginMeta } from '../../../contracts/ports/plugin/pluginMeta.ts';
 import type { PluginPermission } from '../../../contracts/ports/plugin/pluginPermission.ts';
-import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
@@ -11,6 +10,7 @@ import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefi
 import type { ToolParametersSchema } from '../../../contracts/ports/tool/tool/toolParametersSchema.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { ENV, KernelEnv } from '../../config/kernelEnv.ts';
+import { ServiceKeys } from '../../composition/serviceKeys.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { PluginWorkerSupervisor } from './pluginWorkerSupervisor.ts';
 import type { RegistrarToolPort } from "./remotePlugin/registrarToolPort.ts";
@@ -69,11 +69,12 @@ export class RemotePlugin implements Plugin {
    * @returns 无返回值；Worker 启动/注册失败时抛错。
    */
   public async apply(context: PluginApplyContext): Promise<void> {
-    this.toolPort = context.services.get<ToolPort>('port.tools');
+    // 阶段2步骤4子项4：内建服务用显式令牌查找，不再走字符串 key 的隐式定位。
+    this.toolPort = context.services.get(ServiceKeys.tools);
     const sandbox =
       this.options.sandbox ??
-      (context.services.has('port.sandbox')
-        ? context.services.get<SandboxPort>('port.sandbox')
+      (context.services.has(ServiceKeys.sandbox)
+        ? context.services.get(ServiceKeys.sandbox)
         : undefined);
     const requireSandbox =
       this.options.requireOsSandbox ?? KernelEnv.raw(ENV.pluginRequireOsSandbox) !== '0';

@@ -1,4 +1,5 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
+import { ServiceKeys } from '../composition/serviceKeys.ts';
 import type { Container } from '../core/container.ts';
 import type { Plugin } from '../../contracts/ports/plugin/plugin.ts';
 import type { PluginApplyContext } from '../../contracts/ports/plugin/pluginApplyContext.ts';
@@ -116,10 +117,11 @@ export class PluginManager {
 
   /** 取出共享工具端口（未注入则 undefined，不影响无工具插件）。 */
   private tryGetTools(): ToolPort | undefined {
-    if (!this.container.has('port.tools')) {
+    // 阶段2步骤4子项4：内建服务用显式令牌查找，不再走字符串 key 的隐式定位。
+    if (!this.container.has(ServiceKeys.tools)) {
       return undefined;
     }
-    return this.container.get<ToolPort>('port.tools');
+    return this.container.get(ServiceKeys.tools);
   }
 
   /** 是否已启动。 */

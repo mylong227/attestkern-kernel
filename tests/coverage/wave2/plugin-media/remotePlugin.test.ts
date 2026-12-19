@@ -114,18 +114,24 @@ class ToolRegistry implements ToolPort {
 
 const workspace = 'C:/ws/plugin-demo';
 
+const nameOf = (key: string | { readonly name: string }): string =>
+  typeof key === 'string' ? key : key.name;
+
 const contextOf = (tools: ToolPort | undefined, sandbox?: unknown): PluginApplyContext => {
+  // 忠实模拟 ContainerPort：令牌形态与字符串键形态都按 name 归一（生产容器即如此）。
   const services = {
-    get: <T>(key: string): T => {
-      if (key === 'port.tools') {
+    get: <T>(key: string | { readonly name: string }): T => {
+      const name = nameOf(key);
+      if (name === 'port.tools') {
         return (tools ?? undefined) as T;
       }
-      if (key === 'port.sandbox') {
+      if (name === 'port.sandbox') {
         return sandbox as T;
       }
-      throw new Error(`unknown service ${key}`);
+      throw new Error(`unknown service ${name}`);
     },
-    has: (key: string): boolean => key === 'port.sandbox' && sandbox !== undefined,
+    has: (key: string | { readonly name: string }): boolean =>
+      nameOf(key) === 'port.sandbox' && sandbox !== undefined,
     register: (): void => undefined,
     overwrite: (): void => undefined,
   };
