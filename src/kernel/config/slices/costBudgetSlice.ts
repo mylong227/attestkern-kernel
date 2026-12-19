@@ -19,7 +19,11 @@ export const costBudgetOnExceedSchema = z.enum(['fail', 'warn']);
 export const costBudgetSchema = z.strictObject({
   costBudgetUsd: z.number().positive().optional(),
   turnCostEnvelopeUsd: z.number().positive().optional(),
-  costBudgetSoftRatio: z.number().gt(0).max(1).default(DEFAULT_SOFT_RATIO),
+  costBudgetSoftRatio: z
+    .number()
+    .gt(0, '必须落在 (0,1]：软阈值须为正数')
+    .max(1, '必须落在 (0,1]：>1 此前会被静默压回 0.8——钱安全旋钮不接受静默改值')
+    .default(DEFAULT_SOFT_RATIO),
   costBudgetOnExceed: costBudgetOnExceedSchema.default('fail'),
 });
 

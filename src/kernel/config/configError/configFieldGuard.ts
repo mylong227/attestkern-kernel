@@ -3,6 +3,7 @@ import type { FileConfig } from "../configFile.ts";
 import { Shape } from "../../util/shapeGuard/shape.ts";
 import type { ShapeCheck } from "../../util/shapeGuard/shapeCheck.ts";
 import { ConfigError } from "./configError.ts";
+import { ConfigSliceFieldGuard, SLICE_OWNED_FILE_KEYS } from "./configSliceFieldGuard.ts";
 
 /** 必须非空（trim 后）的文本字段：空串在消费点会被解析成目录/空命令，不能按「未配置」放行。 */
 const NON_EMPTY_TEXT_FIELDS: ReadonlySet<string> = new Set(['longTermMemoryKeyFile']);
@@ -44,7 +45,12 @@ export class ConfigFieldGuard {
     if (egress !== undefined && (!NETWORK_EGRESS_SHAPE(egress) || (egress.mode === 'proxy' && (!Number.isInteger(egress.proxyPort) || (egress.proxyPort ?? 0) < 1 || (egress.proxyPort ?? 0) > 65535)))) {
       throw new ConfigError('networkEgress 形状非法或 proxy 缺有效端口');
     }
+    // 已迁字段的规则在对应 slice schema，旧手写枚举表不再重复判定。
+    ConfigSliceFieldGuard.validate(cfg);
     for (const [field, allowed] of Object.entries(ENUM_VALUES)) {
+      if (SLICE_OWNED_FILE_KEYS.has(field)) {
+        continue;
+      }
       const value = (cfg as Record<string, unknown>)[field];
       if (value === undefined) {
         continue;
@@ -85,7 +91,13 @@ export class ConfigFieldGuard {
    * @throws ConfigError 非有限数/越界时抛出。
    */
   public static validateNumberFields(cfg: FileConfig): void {
+    // 已迁字段的范围/跨字段规则在 slice schema；此处委托后跳过旧清单里的同名键。
+    // 与枚举守卫里的调用幂等（两者都可被单独调用，故各自保证覆盖）。
+    ConfigSliceFieldGuard.validate(cfg);
     for (const field of NUMBER_FIELDS) {
+      if (SLICE_OWNED_FILE_KEYS.has(field)) {
+        continue;
+      }
       const value = (cfg as Record<string, unknown>)[field];
       if (value === undefined) {
         continue;
@@ -103,14 +115,6 @@ export class ConfigFieldGuard {
                 ? `非负数（0 = 不限）`
                 : `正数`,
             )}，收到 ${String(value)}`,
-        );
-      }
-      // 2026-11-12 审计 P2（M53）：比例字段必须落在 (0,1]——costBudgetSoftRatio=5
-      // 此前通过启动校验，再被 CostBudget.normalizeSoftRatio **静默压回 0.8**（钱安全
-      // 旋钮上的静默改值正是 fail-open 窗口）。
-      if (field === 'costBudgetSoftRatio' && value > 1) {
-        throw new ConfigError(
-          `costBudgetSoftRatio 必须落在 (0,1]，收到 ${String(value)}（>1 的值此前会被静默压回 0.8——钱安全旋钮不接受静默改值）`,
         );
       }
     }
