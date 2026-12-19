@@ -63,12 +63,12 @@
       "note": "P0-C：408 条覆盖率豁免全部进入 defaults/v8-ignore-index.json（分类+证据）；新增/删除/改分类必须同步索引，未索引即红。"
     },
     "docs.bytes": {
-      "max": 163547,
-      "note": "一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时删除）：阶段0 新增 docs/adr/ 7 篇 ADR+README（+28320 字节）；阶段1 新增 WIRING.md 两条零入边处置（+538 字节，wiring:check 强制）。旧值 134689 零余量不可达。非业务新增，不借额度夹带；风险指标一律不上调。"
+      "max": 166245,
+      "note": "一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时删除）：阶段0 新增 docs/adr/ 7 篇 ADR+README（+28320 字节）；阶段1 新增 WIRING.md 两条零入边处置（+538 字节，wiring:check 强制）；步骤7 新增第三段「已迁移切片配置表」（12 字段表，+2698 字节，docs:config 强制生成）。旧值 134689 零余量不可达。非业务新增，不借额度夹带；风险指标一律不上调。"
     },
     "scripts.lines": {
-      "max": 17758,
-      "note": "全问题闭环：P0-B 配对效应量(Cohen dz/Cliff delta/配对t/不完全beta/bootstrap CI)；P0-A TUF 信任根解析+TUF 钉住 bundle 验证；P1-D AG-UI 官方1.0 31事件 vendor/conformance/SHA256 drift；P1-E 外部PDP归一器(OPA/Cedar skip-on-error)；P1-F 60题集+MINJA+词法cross-encoder；P0-C 删守卫测试证伪；eval:gate --fixture 真报告路径。新增契约/实现/测试脚本，源码+630行/12文件/6导出类、脚本+95行、index不可达行+630，旧预算不可达"
+      "max": 17929,
+      "note": "步骤7 配置表从 schema 生成：configDocTable 第三段提取/渲染 + 2 判据测试约 171 行（owner=架构负责人，到期=阶段5退役体量指标时删除，风险指标不上调）。全问题闭环：P0-B 配对效应量(Cohen dz/Cliff delta/配对t/不完全beta/bootstrap CI)；P0-A TUF 信任根解析+TUF 钉住 bundle 验证；P1-D AG-UI 官方1.0 31事件 vendor/conformance/SHA256 drift；P1-E 外部PDP归一器(OPA/Cedar skip-on-error)；P1-F 60题集+MINJA+词法cross-encoder；P0-C 删守卫测试证伪；eval:gate --fixture 真报告路径。新增契约/实现/测试脚本，源码+630行/12文件/6导出类、脚本+95行、index不可达行+630，旧预算不可达"
     },
     "verify.gates": {
       "max": 8,

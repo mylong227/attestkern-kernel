@@ -422,6 +422,23 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `turnDiffTracker` | 可选 | `TurnDiffTrackerPort \| undefined` |
 
 **合计 132 个字段（110 个用户可写 + 22 个仅解析后存在）。**
+
+**已迁移配置切片（12 个字段；生成自 `src/kernel/config/slices/*.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
+
+| 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 文件键 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `costBudget` | `model-access` | `costBudgetOnExceed` | `costBudgetOnExceedSchema` | `` | `'fail'` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
+| `costBudget` | `model-access` | `costBudgetSoftRatio` | `number` | `gt=0 max=1` | `DEFAULT_SOFT_RATIO` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
+| `costBudget` | `model-access` | `costBudgetUsd` | `number` | `positive` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
+| `costBudget` | `model-access` | `turnCostEnvelopeUsd` | `number` | `positive` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
+| `modelAccess` | `model-access` | `baseDelayMs` | `number` | `int min=0` | `DEFAULT_RETRY_POLICY.baseDelayMs` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
+| `modelAccess` | `model-access` | `circuitEnabled` | `boolean` | `` | `true` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
+| `modelAccess` | `model-access` | `failureThreshold` | `number` | `int min=1` | `DEFAULT_FAILURE_THRESHOLD` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
+| `modelAccess` | `model-access` | `jitter` | `number` | `min=0 max=1` | `DEFAULT_RETRY_POLICY.jitter` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
+| `modelAccess` | `model-access` | `maxAttempts` | `number` | `int min=1` | `DEFAULT_RETRY_POLICY.maxAttempts` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
+| `modelAccess` | `model-access` | `maxDelayMs` | `number` | `int min=0` | `DEFAULT_RETRY_POLICY.maxDelayMs` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
+| `modelAccess` | `model-access` | `openMs` | `number` | `int min=1` | `DEFAULT_OPEN_MS` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
+| `modelAccess` | `model-access` | `retryEnabled` | `boolean` | `` | `true` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
 <!-- config-table:end -->
 
 ## 5. 端口契约速查

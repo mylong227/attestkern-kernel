@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * 从配置面 AST 生成 API.md 的两段配置表；`--check` 同时校验两段与配置面一致。
+ * 从配置面 AST 生成 API.md 的配置表；`--check` 同时校验各段与配置面一致。
  *
- * 两段的分工（与 `drift:check` 的 `config.fields` 同口径）：
- *  - 宿主配置与 JSON 文件白名单分别维护，端口只能由宿主注入。
+ * 三段的分工（前两段与 `drift:check` 的 `config.fields` 同口径）：
+ *  - 用户可写段：`AttestConfig` 自身声明的字段（宿主注入，文件仅支持 FileConfig 白名单）。
  *  - 解析后段：`ResolvedConfig` 自身声明的派生字段（仅 `ConfigFactory.build` 之后存在，不可写）。
- * 两段字段数之和即 `config.fields`，防止「只登记用户面」或「只登记派生面」的半张表漂移。
+ *  - 切片段：已迁移 slice 的 zod schema 字段（schema 的影子，与前两段重叠不重复计数）。
+ * 前两段字段数之和即 `config.fields`，防止「只登记用户面」或「只登记派生面」的半张表漂移；
+ * 切片段不计入该口径，用于证明「文档是 schema 的影子」（步骤 7）。
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript-legacy';
@@ -27,6 +29,17 @@ interface ConfigTableSection {
   readonly semantics: string;
 }
 
+/** 一个已迁移配置切片的一行（从 zod schema AST 提取，作为 schema 的影子）。 */
+interface SliceFieldRow {
+  readonly slice: string;
+  readonly owner: string;
+  readonly field: string;
+  readonly type: string;
+  readonly constraint: string;
+  readonly default: string;
+  readonly fileKeys: string;
+}
+
 /** 生成表的段标识（`extractFields` 的入参；避免调用方拼源文件路径）。 */
 type ConfigTableWhich = 'public' | 'resolved';
 
@@ -34,6 +47,8 @@ export class ConfigDocTable {
   public static readonly CONFIG_SOURCE = 'src/contracts/ports/config/attestConfig.ts';
   public static readonly RESOLVED_SOURCE = 'src/contracts/ports/config/resolvedConfig.ts';
   public static readonly DOC_PATH = 'docs/API.md';
+  /** 已迁移切片源码目录（第三段「切片配置表」的真相源）。 */
+  public static readonly SLICE_DIR = 'src/kernel/config/slices';
   public static readonly BEGIN_MARK = '<!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->';
   public static readonly END_MARK = '<!-- config-table:end -->';
 
@@ -92,6 +107,133 @@ export class ConfigDocTable {
   }
 
   /**
+   * 把 zod 链式调用（如 `z.number().int().min(1)`）展开为「基类型 + 约束片段」。
+   * 只取方法名与首个字面量参数，丢弃中文消息与默认表达式细节，保证文档行短且稳定。
+   * @param expr 字段初始化的 AST 节点。
+   * @param source 源文件内容（取文本用）。
+   * @returns 基类型（如 `number` / `boolean` / `enum`）与约束片段数组。
+   */
+  private static unwrapZodCall(
+    expr: ts.Expression,
+    source: ts.SourceFile,
+  ): { readonly base: string; readonly constraints: readonly string[] } {
+    const constraints: string[] = [];
+    let cursor: ts.Expression = expr;
+    while (ts.isCallExpression(cursor)) {
+      const target = cursor.expression;
+      if (!ts.isPropertyAccessExpression(target)) break;
+      const method = target.name.text;
+      const baseCall = target.expression;
+      // `z.xxx()` 是链尾：z 是标识符，方法名即基类型。
+      if (ts.isIdentifier(baseCall) && baseCall.text === 'z') {
+        return { base: method, constraints: constraints.reverse() };
+      }
+      // `default` 由 zodDefaultOf 单独呈现，`optional` 是空操作，二者都不进约束列。
+      if (method !== 'default' && method !== 'optional') {
+        // 中间约束：只保留方法名 + 首个字面量参数（数字/字符串短字面量）。
+        const first = cursor.arguments[0];
+        const arg = first === undefined
+          ? ''
+          : ts.isNumericLiteral(first) || ts.isStringLiteral(first)
+            ? `=${first.text}`
+            : '';
+        constraints.push(`${method}${arg}`);
+      }
+      cursor = baseCall;
+    }
+    // 引用型 schema（如 `costBudgetOnExceedSchema`）：基类型取引用名，表示枚举等需查源码。
+    const base = ts.isIdentifier(cursor) ? cursor.text : cursor.getText(source).replace(/\s+/g, ' ');
+    return { base, constraints: constraints.reverse() };
+  }
+
+  /**
+   * 从 zod schema 提取默认表达式文本（`DEFAULT_X` / 字面量 / 无默认）。
+   * @param expr 字段初始化节点。
+   * @param source 源文件。
+   * @returns 默认文本，无 `.default()` 时为空串。
+   */
+  private static zodDefaultOf(expr: ts.Expression, source: ts.SourceFile): string {
+    let cursor: ts.Expression = expr;
+    while (ts.isCallExpression(cursor)) {
+      const target = cursor.expression;
+      if (!ts.isPropertyAccessExpression(target)) break;
+      if (target.name.text === 'default') {
+        const arg = cursor.arguments[0];
+        return arg === undefined ? '' : arg.getText(source).replace(/\s+/g, ' ');
+      }
+      cursor = target.expression;
+    }
+    return '';
+  }
+
+  /**
+   * 提取所有已迁移切片的配置行（第三段真相源：slice 源文件的 zod schema AST）。
+   * @param root 项目根。
+   * @returns 切片字段行（按 slice id + 字段名排序，保证 diff 稳定）；目录缺失时为空。
+   */
+  public static extractSliceRows(root: string): readonly SliceFieldRow[] {
+    const dir = join(resolve(root), ConfigDocTable.SLICE_DIR);
+    if (!existsSync(dir)) return [];
+    const rows: SliceFieldRow[] = [];
+    const files = readdirSync(dir).filter((name) => name.endsWith('Slice.ts')).sort();
+    for (const name of files) {
+      const file = join(dir, name);
+      const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+      let sliceId = '';
+      let owner = '';
+      let fileKeys = '';
+      const fields: Array<{ field: string; type: string; constraint: string; default: string }> = [];
+      const visit = (node: ts.Node): void => {
+        // 切片元数据：new ConfigSlice('id', 'owner', schema, envKeys, fileKeys)。
+        if (ts.isNewExpression(node) && node.expression.getText(source) === 'ConfigSlice') {
+          const args = node.arguments ?? [];
+          sliceId = args[0] === undefined ? '' : (args[0] as ts.StringLiteral).text;
+          owner = args[1] === undefined ? '' : (args[1] as ts.StringLiteral).text;
+          const keysArg = args[4];
+          if (keysArg !== undefined && ts.isArrayLiteralExpression(keysArg)) {
+            fileKeys = keysArg.elements
+              .map((element) => (ts.isStringLiteral(element) ? element.text : ''))
+              .filter((text) => text !== '')
+              .join(', ');
+          }
+        }
+        // schema 字段：strictObject({ field: z.xxx()... }) 的属性。
+        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
+          && node.expression.name.text === 'strictObject') {
+          const arg = node.arguments[0];
+          if (arg !== undefined && ts.isObjectLiteralExpression(arg)) {
+            for (const prop of arg.properties) {
+              if (!ts.isPropertyAssignment(prop) || prop.initializer === undefined) continue;
+              const unwrapped = ConfigDocTable.unwrapZodCall(prop.initializer, source);
+              fields.push({
+                field: prop.name.getText(source),
+                type: unwrapped.base,
+                constraint: unwrapped.constraints.join(' '),
+                default: ConfigDocTable.zodDefaultOf(prop.initializer, source),
+              });
+            }
+          }
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+      if (sliceId === '') continue;
+      for (const field of fields.sort((l, r) => l.field.localeCompare(r.field))) {
+        rows.push({
+          slice: sliceId,
+          owner,
+          field: field.field,
+          type: field.type,
+          constraint: field.constraint,
+          default: field.default,
+          fileKeys,
+        });
+      }
+    }
+    return rows.sort((l, r) => l.slice.localeCompare(r.slice) || l.field.localeCompare(r.field));
+  }
+
+  /**
    * 生成两段表的完整文本（含各自字段数说明与合计）。
    * @param root 项目根。
    * @returns 生成区正文、两段字段数与总数。
@@ -104,14 +246,23 @@ export class ConfigDocTable {
     const publicRows = ConfigDocTable.extractFields(root, 'public');
     const resolvedRows = ConfigDocTable.extractFields(root, 'resolved');
     const total = publicRows.length + resolvedRows.length;
-    const text = [
+    const parts = [
       ConfigDocTable.renderSection(publicRows, ConfigDocTable.PUBLIC_SECTION),
       '',
       ConfigDocTable.renderSection(resolvedRows, ConfigDocTable.RESOLVED_SECTION),
       '',
       `**合计 ${String(total)} 个字段（${String(publicRows.length)} 个用户可写 + ${String(resolvedRows.length)} 个仅解析后存在）。**`,
-    ].join('\n');
-    return { text, publicCount: publicRows.length, resolvedCount: resolvedRows.length };
+    ];
+    // 第三段：已迁移切片的 schema 影子（不计入 config.fields——那些字段已在用户可写段计数）。
+    const sliceRows = ConfigDocTable.extractSliceRows(root);
+    if (sliceRows.length > 0) {
+      parts.push('', ConfigDocTable.renderSliceSection(sliceRows));
+    }
+    return {
+      text: parts.join('\n'),
+      publicCount: publicRows.length,
+      resolvedCount: resolvedRows.length,
+    };
   }
 
   /**
@@ -230,6 +381,26 @@ export class ConfigDocTable {
     ];
     for (const row of rows) {
       lines.push(`| \`${row.name}\` | ${row.optional ? '可选' : '必填'} | \`${row.type.replace(/\|/g, '\\|')}\` |`);
+    }
+    return lines.join('\n');
+  }
+
+  /**
+   * 渲染第三段「已迁移切片配置表」（schema 的影子，字段值显示非空部分）。
+   * @param rows 切片字段行。
+   * @returns 表格文本。
+   */
+  private static renderSliceSection(rows: readonly SliceFieldRow[]): string {
+    const lines = [
+      `**已迁移配置切片（${String(rows.length)} 个字段；生成自 \`${ConfigDocTable.SLICE_DIR}/*.ts\` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**`,
+      '',
+      '| 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 文件键 |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+    ];
+    for (const row of rows) {
+      lines.push(
+        `| \`${row.slice}\` | \`${row.owner}\` | \`${row.field}\` | \`${row.type}\` | \`${row.constraint}\` | \`${row.default}\` | \`${row.fileKeys}\` |`,
+      );
     }
     return lines.join('\n');
   }

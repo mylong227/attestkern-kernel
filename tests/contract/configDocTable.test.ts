@@ -13,10 +13,20 @@ const REPO = fileURLToPath(new URL('../..', import.meta.url));
 interface ConfigDocTableLike {
   readonly BEGIN_MARK: string;
   readonly END_MARK: string;
+  readonly SLICE_DIR: string;
   extractFields(
     root: string,
     which?: 'public' | 'resolved',
   ): readonly { name: string; optional: boolean; type: string }[];
+  extractSliceRows(root: string): readonly {
+    slice: string;
+    owner: string;
+    field: string;
+    type: string;
+    constraint: string;
+    default: string;
+    fileKeys: string;
+  }[];
   generate(root: string): {
     readonly content: string;
     readonly fieldCount: number;
@@ -145,4 +155,72 @@ test('生成保留文档现状行尾，并同时覆盖两段', async () => {
   assert.ok(!content.includes('| `stalePublic` |'), '用户可写段漂移行应被重新生成覆盖');
   assert.ok(!content.includes('| `staleResolved` |'), '派生段漂移行应被重新生成覆盖');
   assert.equal(written.fieldCount, written.publicCount + written.resolvedCount);
+});
+
+/** 给夹具补一个最小 slice 源文件（自包含，不读仓库源码）。 */
+const withSlice = async (table: ConfigDocTableLike, root: string, body: string): Promise<void> => {
+  const dir = join(root, table.SLICE_DIR);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'demoSlice.ts'), body);
+};
+
+test('切片配置表从 zod schema 派生：字段/类型/约束/默认值/fileKeys 全部来自源码', async () => {
+  const table = await load();
+  const { root } = await fixture('\n');
+  await withSlice(
+    table,
+    root,
+    [
+      "import { z } from 'zod';",
+      'const schema = z.strictObject({',
+      '  maxSteps: z.number().int().min(1).default(5),',
+      "  mode: z.enum(['a', 'b']).default('a'),",
+      '  optionalThing: z.number().positive().optional(),',
+      '});',
+      "export const demoSlice = new ConfigSlice('demo', 'demo-owner', schema, [], ['maxSteps', 'mode']);",
+      '',
+    ].join('\n'),
+  );
+  const rows = table.extractSliceRows(root);
+  assert.equal(rows.length, 3, '三个 schema 字段都应被提取');
+  const maxSteps = rows.find((row) => row.field === 'maxSteps');
+  assert.ok(maxSteps !== undefined);
+  assert.equal(maxSteps.slice, 'demo');
+  assert.equal(maxSteps.owner, 'demo-owner');
+  assert.equal(maxSteps.type, 'number');
+  assert.equal(maxSteps.constraint, 'int min=1');
+  assert.equal(maxSteps.default, '5');
+  assert.equal(maxSteps.fileKeys, 'maxSteps, mode');
+  const mode = rows.find((row) => row.field === 'mode');
+  assert.ok(mode !== undefined);
+  assert.equal(mode.type, 'enum');
+  assert.equal(mode.default, "'a'");
+  const optional = rows.find((row) => row.field === 'optionalThing');
+  assert.ok(optional !== undefined);
+  assert.equal(optional.constraint, 'positive', 'optional 不应作为约束泄漏到表格');
+  assert.equal(optional.default, '');
+});
+
+test('切片配置表计入生成区：新增切片后 check 必红，重生成后转绿', async () => {
+  const table = await load();
+  const { root, docPath } = await fixture('\n');
+  assert.equal(table.check(root).ok, true, '无切片时生成区应一致');
+  await withSlice(
+    table,
+    root,
+    [
+      "import { z } from 'zod';",
+      'const schema = z.strictObject({ enabled: z.boolean().default(true) });',
+      "export const demoSlice = new ConfigSlice('demo', 'demo-owner', schema, [], ['enabled']);",
+      '',
+    ].join('\n'),
+  );
+  const drifted = table.check(root);
+  assert.equal(drifted.ok, false, '新增切片后文档未重生成，check 必红');
+  assert.ok(drifted.reason !== undefined && drifted.reason.length > 0, '漂移应给出可定位原因');
+  table.generate(root);
+  const doc = readFileSync(docPath, 'utf8');
+  assert.ok(doc.includes('`demo`'), '重生成后文档应含新切片行');
+  assert.ok(doc.includes('`enabled`'));
+  assert.equal(table.check(root).ok, true, '重生成后应转绿');
 });
