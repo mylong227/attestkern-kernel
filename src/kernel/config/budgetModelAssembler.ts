@@ -1,13 +1,14 @@
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
-import { CostBudget, DEFAULT_SOFT_RATIO } from '../adapters/model/costBudget.ts';
+import { CostBudget } from '../adapters/model/costBudget.ts';
 import { CostBudgetDegradeAdapter } from '../adapters/model/costBudgetDegradeAdapter.ts';
 import { DEFAULT_FALLBACK_PRICE, RoutePricing } from '../adapters/model/routePricing.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import { configBuilder } from './configBuilder.ts';
 import { ENV, KernelEnv } from './kernelEnv.ts';
+import { CostBudgetProjection } from './slices/costBudgetProjection.ts';
 
 export class BudgetModelAssembler {
 public static assemble(partial: AttestConfig): {
@@ -30,14 +31,15 @@ public static assemble(partial: AttestConfig): {
   }
 
 private static buildCostBudget(partial: AttestConfig): CostBudget | undefined {
-    if (partial.costBudgetUsd === undefined || partial.costBudgetUsd <= 0) {
+    const budget = CostBudgetProjection.of(partial);
+    if (budget.costBudgetUsd === undefined) {
       return undefined;
     }
     // P5：此前第 4 参（onExceed）恒传 `undefined` ⇒ 越硬预算时只置标记、**无任何上报**，
     // 是个「接线预留但从未接通」的死旋钮。此处接通：硬熔断记 error、软阈值记 warn，
     // 均可被日志管道 / 事件桥观测；降级决策另经 `BudgetSnapshot.degradeSuggested` 暴露。
     return new CostBudget(
-      partial.costBudgetUsd,
+      budget.costBudgetUsd,
       RoutePricing.mergeRoutePricing({
         ...Object.fromEntries((partial.modelRouter?.entries ?? []).filter((entry) => entry.pricing)
           .map((entry) => [entry.model, configBuilder.routePriceOf(entry.pricing!)])),
@@ -50,8 +52,8 @@ private static buildCostBudget(partial: AttestConfig): CostBudget | undefined {
           spentUsd: Number(snapshot.spentUsd.toFixed(6)),
         });
       },
-      partial.costBudgetOnExceed !== 'warn',
-      partial.costBudgetSoftRatio ?? DEFAULT_SOFT_RATIO,
+      budget.costBudgetOnExceed !== 'warn',
+      budget.costBudgetSoftRatio,
       (snapshot) => {
         log.warn('budget.softExceeded', {
           limitUsd: snapshot.limitUsd,

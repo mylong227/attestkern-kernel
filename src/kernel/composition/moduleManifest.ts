@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { ConfigSlice } from '../config/slices/configSlice.ts';
 import type { ModuleContribution } from './moduleContribution.ts';
+import { costBudgetSlice } from '../config/slices/costBudgetSlice.ts';
 import { modelAccessSlice } from '../config/slices/modelAccessSlice.ts';
 
 /**
@@ -13,6 +14,13 @@ export const MODULE_MANIFEST: ReadonlyArray<ModuleContribution> = Object.freeze(
     id: 'model-access',
     requires: Object.freeze([]),
     configSlices: Object.freeze([modelAccessSlice]),
+    requiredPorts: Object.freeze([]),
+    optionalPorts: Object.freeze([]),
+  }),
+  Object.freeze({
+    id: 'cost-control',
+    requires: Object.freeze([]),
+    configSlices: Object.freeze([costBudgetSlice]),
     requiredPorts: Object.freeze([]),
     optionalPorts: Object.freeze([]),
   }),
