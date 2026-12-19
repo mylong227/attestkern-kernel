@@ -3,8 +3,8 @@
   "skills": [
     {
       "name": "attestkern-coding-standard",
-      "description": "写这个仓库的 TypeScript 时必须遵守的类模板与硬性禁令：显式成员访问级别、禁 any/var、一文件一类、禁 function 关键字、公开方法必须有 JSDoc。",
-      "instructions": "权威出处是仓库根 AGENTS.md（与 .agents/skills/coding-style/SKILL.md 同步维护）。要点：每个类成员显式写 public/private/protected/static/readonly（public 不许省略）；禁止 any，用 unknown 加收窄；禁止 var，优先 const；一个文件一个主类且文件名 = 类名 kebab-case；公开类、公开方法与关键字段必须有 /** */ 并给出 @param/@returns；全仓禁 function 关键字（领域逻辑进类方法，一次性闭包用 const 箭头）；同类逻辑出现第二份即抽共享类；依赖构造注入，不在方法体 new 具体实现。改完跑 npm run typecheck 与 npm run typecheck:tests。",
+      "description": "写/改 AttestKernel 代码前必须遵守的项目标准：按内聚组织类与文件、静态只用于纯计算、实例构造注入、模块边界、配置单一来源、扩展与安全不变量。本版取代强制一文件一主类与静态工具类写法。",
+      "instructions": "权威出处是仓库根 AGENTS.md 与 .agents/skills/coding-style/SKILL.md（同步维护，项目规则优先于通用同名规则）。新代码和本次改动必须达标；旧代码违规是迁移债，不授权新增违规。要点：① 一个类一句职责，一个文件一个内聚概念（不再强制一文件一主类/一类型一文件，不按行数切碎）；禁 function 关键字与导出自由函数，仅本模块纯 helper 可用私有 const 箭头。② 只有纯确定性、无 I/O/时间/随机/env/缓存/生命周期/具体实现依赖的计算可做纯静态类；有 I/O、编排、缓存、生命周期或依赖的服务必须是有状态/无状态实例并构造注入。禁止 static 可写缓存、测试 setter、靠 reset 隔离；经批准的进程共享资源由组合根显式注入，有 owner/close，内部禁止字符串 key 服务定位。③ 成员修饰符显式，禁 any/var，组合优于继承，常规参数≤3，禁几十字段 deps/options 参数袋与条件 spread 漏传。④ core 只依赖 foundation+自己声明端口；跨模块只走公开 api/端口，import type 也不穿透；不新增 kernel→protocols/protocolsSupport 型例外；显式模块清单/贡献安装，不扫描/副作用自注册。⑤ 接口只在真实可替换边界，内部 DTO 留模块，不每类一接口；模型 codec 独立并复用传输/重试，工具走统一门禁，协议只走 HostFacade；不向内部 barrel 新增 export *，不新增无期限 shim。⑥ 每项 B 类配置（超时/重试/TTL/批大小/预算等）只有唯一 owner 的 ConfigSlice：schema+默认+校验+env/文件映射+真实消费者+文档+测试；对外复用已有 zod，类型由 schema 推导，ResolvedConfig 由 slice 组合且只注入窄类型，禁手写平行 key/枚举清单和手工透传。默认值只定义一次，运行时不读 env（KernelEnv 只在启动解析/子进程环境适配），未知键/非法值 fail-closed，安全项不静默回落。协议/错误码等 C 类用命名常量而非配置，文案归展示层；不搞全量正则配置化。⑦ 安全与不变量优先：结构→语义校验、AttestError 机读码、不吞错/假成功；append-only 事件、tool_call/tool_result 配对、压缩确定性、回执/签名/哈希字节与安全/审计同步 fail-closed 顺序不得因解耦改变；时间/随机/环境注入，I/O 有界可取消可清理。⑧ 复用语义相同机制，不合并不同协议/验证器，不为表面相似造抽象；安全关键“第二份”必须共享。测试用公开端口契约、配置矩阵、失败/超时/取消/并发隔离与 characterization；不靠降阈值、加 v8 ignore、上调预算、删失败测试过关；不以 lines/files/exportClasses/静态比例为目标。每项一 conventional commit，完整 npm run verify 全绿。",
       "tags": ["coding-standard", "typescript", "jsdoc", "类模板", "编码规范"]
     },
     {
@@ -27,14 +27,14 @@
     },
     {
       "name": "attestkern-port-adapter-wiring",
-      "description": "往这个六边形架构里加新能力的标准动作：ports 定义接口 → adapters 实现 → 组合根装配 → 门禁验证接线。",
-      "instructions": "顺序不可颠倒。① 在 src/contracts/ports/<域> 建接口文件，只放接口与纯类型，禁止第三方依赖或具体实现；② 在 src/kernel/adapters/<域> 实现端口（适配器是唯一允许接触外部 IO 与第三方库的层）；③ 在组合根（src/kernel/config 的 *Assembler / ConfigFactory）装配，禁止业务方法内 new 具体适配器；④ 跑 npm run boundary:check（分层与契约纯度）、npm run wiring:check（声明未接线）、npm run arch:check（运行时依赖图与文档快照）。若能力有配置开关，必须从装配一路传到消费点并加断言，否则开关会静默失效。架构总览见 docs/ARCHITECTURE.md，迁移边界见 docs/BOUNDARY.md。",
+      "description": "模块化单体的新能力接线：先定真实可替换端口与 owner 模块，再写实例适配器、ConfigSlice 与显式安装贡献；核心只拿端口，不再把每项能力都塞进 contracts/ConfigFactory 中心。",
+      "instructions": "先判断真实边界：只有会被替换的外部/模块协作（模型、存储、事件、时间、文件、网络、策略、审计宿主等）才定义端口，内部单一实现不造“每类一接口”，内部 DTO 留模块。新能力做成 owner 模块的垂直贡献：api（仅跨模块公开类型/端口）、domain（纯规则/值）、application（实例用例）、adapters（唯一接触 I/O/第三方）、config（唯一 ConfigSlice）、install（有类型贡献）。组合根显式安装/校验依赖，不在业务方法内 new 具体适配器，不用目录扫描/导入副作用自注册，不用内部字符串服务定位器或大包手工透传。契约只放跨模块/公开稳定类型；core 与具体 config/adapter/security/audit/context 实现解耦，跨模块只能经公开 api，import type 也不穿透。模型协议 codec 独立并复用共享传输/重试；新工具作为工具贡献走统一审批/沙箱/调度/配对/审计链；协议只依赖公开 HostFacade/AgentPort；重能力延迟加载、缺失 fail-closed。迁移期现有 ConfigFactory/ConfigToolRegistry 仍可用时只做必要过渡接线，不继续扩展手写字段/枚举/分支，登记到期并由 owner 模块贡献取代。跑 boundary:check、arch:check、wiring:check、相关契约测试与完整 npm run verify；新配置/模式必须有负例与消费者测试。",
       "tags": ["architecture", "hexagonal", "ports", "adapters", "装配", "依赖注入"]
     },
     {
       "name": "attestkern-tool-registration",
-      "description": "新增一个模型工具要同时改的几处来源，漏一处就会出现「工具存在但模型看不到」或计划模式误拒。",
-      "instructions": "工具实现放 src/kernel/adapters/tool/<域>；名字常量集中登记在 src/contracts/ports/tool/toolNames.ts（模型可见标识的单一来源）；实例在 src/kernel/config/configToolRegistry.ts 注册。只写实现而不登记名字常量，plan 白名单与只读判定都无法识别它。只读工具要加入 src/kernel/adapters/approval/planApproval.ts 的 PLAN_ALLOWED_TOOLS（并保持 PLAN_ALLOWED_TOOLS 与 AskApproval 的同源派生）；写类工具必须进 MUTATING_TOOL_NAMES（串行屏障/plan 拦截/监督否决三处共用）。完成后跑 npm run wiring:check、npm run maturity:check（新模块要带成熟度标注与测试证据）、npm run test。",
+      "description": "新增模型工具时用模块贡献声明名称/schema/风险/依赖，统一走执行与门禁链；迁移期才允许薄接线到旧中心表，禁止继续扩手写白名单。",
+      "instructions": "先确定工具所属能力模块，以 ToolContribution 声明模型可见名称、input schema、风险类别、要求的审批/沙箱/文件/网络能力、结果类型和配置 slice。名称/分类只允许一个定义点；只读/变更分类、计划白名单、并行调度与监督必须从同一份风险/分类元数据派生，不能多份手写 Set 漂移。工具实现不得自行裁决审批/沙箱、不得绕过统一工具执行链/CTL、配对、打码、审计、事件；这些由共享管线负责。禁止把新工具逻辑写进 runtime-core 或扩展中心配置字段。迁移期当前仓库仍需 names 常量或旧注册表时，只做 owner 模块内的薄接线；不要新增平行手写白名单/枚举，不再增加通用配置分支，登记该临时代码的移除条件。可选工具/依赖未配置时 fail-closed，不留下“有声明无实现”的半接线。测试覆盖 schema、拒绝/超时/取消、只读/变更计划分类、并发/配对；跑 wiring:check、maturity:check、相关契约测试与完整 npm run verify。",
       "tags": ["tools", "registry", "toolNames", "工具注册", "plan-mode", "白名单"]
     },
     {
@@ -57,8 +57,8 @@
     },
     {
       "name": "attestkern-strict-typescript-esm",
-      "description": "本仓 tsconfig 的具体写法约束：NodeNext ESM、允许 .ts 后缀导入、精确可选属性、无未检查索引访问。",
-      "instructions": "module 与 moduleResolution 都是 NodeNext，且开启 rewriteRelativeImportExtensions ⇒ 相对导入写源码的 .ts 后缀（import x from './foo.ts'），构建时改写为 .js。verbatimModuleSyntax ⇒ 只用于类型的导入必须写 import type。exactOptionalPropertyTypes ⇒ 可选属性不能显式赋 undefined，需要条件展开对象（...(v !== undefined ? { k: v } : {})）。noUncheckedIndexedAccess ⇒ 数组下标与 Map.get 结果是可空的，用显式收窄（ArrayAt 助手）而不是非空断言。noImplicitOverride ⇒ 覆写基类成员必须写 override；noUnusedLocals/Parameters ⇒ 未用参数加 _ 前缀或删除。文件头注释/公共 API 改动后跑 npm run typecheck 与 npm run typecheck:tests。",
+      "description": "本仓 tsconfig 的具体写法约束：NodeNext ESM、允许 .ts 后缀导入、精确可选属性、无未检查索引访问；条件 spread 不得用于隐藏大参数袋/漏传。",
+      "instructions": "module 与 moduleResolution 都是 NodeNext，且开启 rewriteRelativeImportExtensions ⇒ 相对导入写源码的 .ts 后缀（import x from './foo.ts'），构建时改写为 .js。verbatimModuleSyntax ⇒ 只用于类型的导入必须写 import type。exactOptionalPropertyTypes ⇒ 可选属性不能显式赋 undefined，对象 DTO 需条件展开；但条件 spread 只是类型适配手段，不是把几十字段 deps/options 或可选大配置塞给消费方的理由，参数袋/漏传要用窄类型、显式选项对象、构造注入或类型化工厂解决。noUncheckedIndexedAccess ⇒ 数组下标与 Map.get 结果为空，用显式收窄（ArrayAt 助手）而非非空断言。noImplicitOverride ⇒ 覆写基类成员必须写 override；noUnusedLocals/Parameters ⇒ 未用参数加 _ 前缀或删除。文件头/公共 API 改动后跑 npm run typecheck 与 npm run typecheck:tests；安全/不变量契约测试不可省。",
       "tags": ["typescript", "tsconfig", "esm", "strict", "类型", "编译选项"]
     },
     {
