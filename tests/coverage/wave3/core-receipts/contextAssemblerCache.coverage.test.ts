@@ -15,7 +15,7 @@ import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedd
 import type { FileAttachment } from '../../../../src/contracts/ports/model/fileAttachment.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { CachedEmbeddingPort } from '../../../../src/kernel/context/cachedEmbeddingPort.ts';
-import { ContextAssembler } from '../../../../src/kernel/context/contextAssembler.ts';
+import { ContextAssembler } from '../../../../src/kernel/util/contextAssembler.ts';
 import { EmbeddingContentCache } from '../../../../src/kernel/context/embeddingContentCache.ts';
 import { RecallKnobs } from '../../../../src/kernel/context/recallKnobs.ts';
 import { SemanticIndex } from '../../../../src/kernel/context/semanticIndex.ts';

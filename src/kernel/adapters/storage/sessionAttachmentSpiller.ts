@@ -23,7 +23,7 @@ import { extname, join } from 'node:path';
 import type { AttachmentSpillPort } from '../../../contracts/ports/context/attachmentSpillPort.ts';
 import type { FileAttachment } from '../../../contracts/ports/model/fileAttachment.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { AttachmentContentAddress } from '../../context/attachmentContentAddress.ts';
+import { AttachmentContentAddress } from '../../util/attachmentContentAddress.ts';
 import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
 import type { FilesPayload } from "./sessionAttachmentSpiller/filesPayload.ts";
 

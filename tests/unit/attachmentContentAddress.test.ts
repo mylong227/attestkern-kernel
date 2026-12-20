@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'vitest';
 
-import { AttachmentContentAddress } from '../../src/kernel/context/attachmentContentAddress.ts';
-import { ContextAssembler } from '../../src/kernel/context/contextAssembler.ts';
+import { AttachmentContentAddress } from '../../src/kernel/util/attachmentContentAddress.ts';
+import { ContextAssembler } from '../../src/kernel/util/contextAssembler.ts';
 import { SessionAttachmentSpiller } from '../../src/kernel/adapters/storage/sessionAttachmentSpiller.ts';
 import type { FileAttachment } from '../../src/contracts/ports/model/fileAttachment.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/modelMessage.ts';

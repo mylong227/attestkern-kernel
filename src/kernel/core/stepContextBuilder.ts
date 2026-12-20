@@ -2,7 +2,7 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEv
 import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlagsPort.ts';
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
-import { ContextAssembler } from '../context/contextAssembler.ts';
+import { ContextAssembler } from '../util/contextAssembler.ts';
 import { ContextShapers } from '../util/contextShapers.ts';
 import { ContextPrefixMeter } from '../util/contextPrefixMeter.ts';
 import { SessionScopedState } from './session/sessionScopedState.ts';
