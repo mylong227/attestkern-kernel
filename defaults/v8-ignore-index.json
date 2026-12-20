@@ -21,6 +21,13 @@
     "evidence": "src/src/foundation/jcs.ts:14 → tests/**/jcs*.test.ts | 平台矩阵/端口注入契约"
   },
   {
+    "file": "src/foundation/stepCancellation.ts",
+    "line": 11,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/foundation/stepCancellation.ts:11 → tests/**/stepCancellation*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
     "file": "src/kernel/adapters/browser/browserAvailability.ts",
     "line": 45,
     "directive": "/* v8 ignore next 2 */",
@@ -1519,13 +1526,6 @@
     "evidence": "src/src/kernel/core/effectJournal.ts:330 → tests/**/effectJournal*.test.ts | 平台矩阵/端口注入契约"
   },
   {
-    "file": "src/kernel/core/loop/stepCancellation.ts",
-    "line": 7,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "private-constructor",
-    "evidence": "src/src/kernel/core/loop/stepCancellation.ts:7 → tests/**/stepCancellation*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
     "file": "src/kernel/core/loop/stepDelegationGate.ts",
     "line": 19,
     "directive": "/* v8 ignore next 1 */",
@@ -2780,10 +2780,10 @@
   },
   {
     "file": "src/protocols/mcp/mcpTaskLoop.ts",
-    "line": 23,
+    "line": 24,
     "directive": "/* v8 ignore next */",
     "category": "private-constructor",
-    "evidence": "src/src/protocols/mcp/mcpTaskLoop.ts:23 → tests/**/mcpTaskLoop*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpTaskLoop.ts:24 → tests/**/mcpTaskLoop*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpToolIntegrity.ts",

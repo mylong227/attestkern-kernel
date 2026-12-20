@@ -1,7 +1,2 @@
-import type { PendingHandlers } from "../../../../contracts/ports/util/pendingHandlers.ts";
-
-/** 表内条目：处理器 + 超时句柄（无超时时缺省）。 */
-export interface PendingEntry<T> {
-  readonly handlers: PendingHandlers<T>;
-  readonly timer?: ReturnType<typeof setTimeout>;
-}
+/** 阶段3步骤3.4-c1：PendingEntry 实现归位 foundation；本文件保留薄 facade 维持内部导入路径稳定。 */
+export type { PendingEntry } from '../../../../foundation/concurrency/pendingRequests/pendingEntry.ts';

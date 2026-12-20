@@ -39,7 +39,6 @@ export { log, Logger } from './util/logger.ts';
 export { SecretRedactor } from './util/secretRedactor.ts';
 export { ErrorMessage } from './util/errorMessage.ts';
 export { Id } from './util/id.ts';
-export { PendingRequests } from './util/concurrency/pendingRequests.ts';
 export { ConcurrencyLimiter } from './util/concurrency/concurrencyLimiter.ts';
 export { runtimeLimits } from './util/runtimeLimits.ts';
 export { AttestHome } from './util/attestHome.ts';
@@ -61,7 +60,6 @@ export { WorkflowStepResults } from './autonomy/workflowStepResults.ts';
 // ---- 取消分类（M49 取消语义单一真源；AG-UI/ACP 收尾分类共用） ----
 export { CancellationClassifier } from './util/cancellationClassifier.ts';
 export { PendingRequestFactory } from './core/pendingRequestFactory.ts';
-export { StepCancellation } from './core/loop/stepCancellation.ts';
 export { AgentResumeGate } from './core/agent/agentResumeGate.ts';
 export { ApprovalSuspendedError } from './core/approvalSuspendedError.ts';
 export { Shape } from './util/shapeGuard/shape.ts';

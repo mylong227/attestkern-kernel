@@ -2,7 +2,8 @@ import type { McpTaskRecord, McpTaskStatus } from '../../contracts/ports/mcp/mcp
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { CancelledError } from '../../foundation/cancelledError.ts';
-import { PendingRequestFactory, StepCancellation } from '../../kernel/protocolsSupport.ts';
+import { PendingRequestFactory } from '../../kernel/protocolsSupport.ts';
+import { StepCancellation } from '../../foundation/stepCancellation.ts';
 import type { McpTaskLoopOptions } from "./mcpTaskLoop/mcpTaskLoopOptions.ts";
 export type { McpTaskLoopOptions } from "./mcpTaskLoop/mcpTaskLoopOptions.ts";
 

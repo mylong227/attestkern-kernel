@@ -170,9 +170,9 @@ R1–R5 的执行路径与边界：
 | -- | ---- | -- | ----- | ------ |
 | entry | 16 | 1,058 | 0 | 349 |
 | contracts | 784 | 16,581 | 68 | 0 |
-| foundation | 11 | 978 | 2 | 0 |
-| kernel | 1941 | 168,117 | 2377 | 352 |
-| protocols | 251 | 16,732 | 158 | 108 |
+| foundation | 14 | 1,244 | 3 | 0 |
+| kernel | 1941 | 167,875 | 2374 | 354 |
+| protocols | 251 | 16,733 | 158 | 109 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
@@ -190,6 +190,6 @@ R1–R5 的执行路径与边界：
 | `src/kernel/util/shapeGuard/shape.ts` | 69 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/util/harnessTexts/harnessTexts.ts` | 45 |
-| `src/kernel/protocolsSupport.ts` | 32 |
+| `src/kernel/protocolsSupport.ts` | 30 |
 | `src/kernel/util/workspaceGuard.ts` | 28 |
 <!-- arch:report:end -->

@@ -1,5 +1,5 @@
 /**
- * 阶段3步骤3.4-a 契约：纯算法符号归位 foundation 的行为等价与边界防回归。
+ * 阶段3步骤3.4-a/3.4-c1 契约：纯算法符号归位 foundation 的行为等价与边界防回归。
  *
  * 三条不变量：
  *  1. 旧 kernel 路径（facade）与 foundation 新路径是**同一实现**（同一类对象），
@@ -15,7 +15,9 @@ import { test } from 'vitest';
 
 import { Canonical as CanonicalFacade } from '../../src/kernel/context/canonical.ts';
 import { CancelledError as CancelledErrorFacade } from '../../src/kernel/core/loop/cancelledError.ts';
+import { StepCancellation as StepCancellationFacade } from '../../src/kernel/core/loop/stepCancellation.ts';
 import { JsonRpc as JsonRpcFacade, jsonRpc as jsonRpcFacade } from '../../src/kernel/rpc/jsonRpc.ts';
+import { PendingRequests as PendingRequestsFacade } from '../../src/kernel/util/concurrency/pendingRequests.ts';
 import { CancellationClassifier as CancellationClassifierFacade } from '../../src/kernel/util/cancellationClassifier.ts';
 import { ErrorMessage as ErrorMessageFacade } from '../../src/kernel/util/errorMessage.ts';
 import { SecretRedactor as SecretRedactorFacade } from '../../src/kernel/util/secretRedactor.ts';
@@ -26,8 +28,10 @@ import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import { CancellationClassifier } from '../../src/foundation/cancellationClassifier.ts';
 import { ErrorMessage } from '../../src/foundation/errorMessage.ts';
 import { JsonRpc, jsonRpc } from '../../src/foundation/jsonRpc.ts';
+import { PendingRequests } from '../../src/foundation/concurrency/pendingRequests.ts';
 import { SecretRedactor } from '../../src/foundation/secretRedactor.ts';
 import { Shape } from '../../src/foundation/shape/shape.ts';
+import { StepCancellation } from '../../src/foundation/stepCancellation.ts';
 
 const ROOT = resolve('.');
 const SRC = join(ROOT, 'src');
@@ -41,6 +45,8 @@ test('旧 kernel facade 与 foundation 实现是同一对象（行为等价由 i
   assert.equal(jsonRpcFacade, jsonRpc);
   assert.equal(SecretRedactorFacade, SecretRedactor);
   assert.equal(ShapeFacade, Shape);
+  assert.equal(PendingRequestsFacade, PendingRequests);
+  assert.equal(StepCancellationFacade, StepCancellation);
 });
 
 test('foundation 源码不含对 kernel/protocols 的运行时 import', () => {
@@ -53,7 +59,7 @@ test('foundation 源码不含对 kernel/protocols 的运行时 import', () => {
     }
   };
   walk(join(SRC, 'foundation'));
-  assert.ok(files.length >= 11, `foundation 至少 11 个文件（实际 ${files.length}）`);
+  assert.ok(files.length >= 14, `foundation 至少 14 个文件（实际 ${files.length}）`);
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
     for (const line of text.split('\n')) {
@@ -68,7 +74,7 @@ test('foundation 源码不含对 kernel/protocols 的运行时 import', () => {
 const PURE_SYMBOLS = [
   'Jcs', 'Shape', 'Canonical', 'SecretRedactor', 'ErrorMessage', 'CancelledError',
   'CancellationClassifier', 'jsonRpc', 'RpcMessage', 'RpcRequest', 'RpcResponse',
-  'RpcNotification', 'RpcError',
+  'RpcNotification', 'RpcError', 'PendingRequests', 'StepCancellation',
 ];
 
 test('protocols 不再从 protocolsSupport 直连纯算法符号（边界只收不扩）', () => {
