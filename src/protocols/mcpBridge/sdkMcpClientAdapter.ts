@@ -42,7 +42,8 @@ McpToolDescriptor,
 import type { TaintAttestation } from '../../contracts/ports/security/contextTaint/taintAttestation.ts';
 import { McpContentBlocks } from '../mcp/mcpContentBlocks.ts';
 import { McpProtocol } from '../mcp/mcpProtocol.ts';
-import { CtaRequestContext } from '../../kernel/protocolsSupport.ts';
+import { NoopMcpCtaContext } from '../../contracts/ports/mcp/noopMcpCtaContext.ts';
+import type { McpCtaContextPort } from '../../contracts/ports/mcp/mcpCtaContextPort.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { log } from '../../kernel/protocolsSupport.ts';
 import type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOptions.ts";
@@ -58,6 +59,8 @@ export class SdkMcpClientAdapter implements McpClientPort {
   private readonly client: Client;
   /** 请求超时（毫秒）；undefined 交由 SDK 缺省。 */
   private readonly timeoutMs: number | undefined;
+  /** CTA 请求上下文端口（阶段3步骤3.4-c3-e）：组合根注入，缺省 no-op 直连。 */
+  private readonly ctaContext: McpCtaContextPort;
   /** 握手结果（connect 成功后可读；未握手为 undefined）。 */
   private handshake: McpInitializeResult | undefined;
   /** 是否已关闭（关闭后拒绝新请求）。 */
@@ -66,6 +69,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
   private constructor(client: Client, options: SdkMcpClientOptions) {
     this.client = client;
     this.timeoutMs = options.timeoutMs;
+    this.ctaContext = options.ctaContext ?? new NoopMcpCtaContext();
     const serverInfo = client.getServerVersion();
     const capabilities = client.getServerCapabilities();
     const version = client.getNegotiatedProtocolVersion();
@@ -172,7 +176,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
   public async callTool(name: string, args: Record<string, unknown>, ctxIsolation?: TaintAttestation, signal?: AbortSignal): Promise<McpCallToolResult> {
     const answers = new McpMrtrAnswers(new McpMrtrResumeBridge(undefined));
     const tasks = Object.hasOwn(this.client.getServerCapabilities()?.extensions ?? {}, McpProtocol.EXTENSION_TASKS);
-    const result = await CtaRequestContext.run(ctxIsolation, () => McpToolConversation.call((params) => this.request(() => {
+    const result = await this.ctaContext.run(ctxIsolation, () => McpToolConversation.call((params) => this.request(() => {
       const input = { ...params, name, ...(ctxIsolation === undefined ? {} : { _meta: { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation } }) };
       const options = { ...this.requestOptions(signal), allowInputRequired: true };
       return tasks ? this.client.request({ method: McpProtocol.METHOD_TOOLS_CALL, params: input }, McpToolConversation.resultSchema, options) : this.client.callTool(input as Parameters<Client['callTool']>[0], options);

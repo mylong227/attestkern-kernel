@@ -15,7 +15,7 @@ import * as mod11 from '../../../../src/kernel/security/conformalRiskCalibrator.
 import * as mod12 from '../../../../src/kernel/security/conformalRiskCalibrator/calibrationResult.ts';
 import * as mod14 from '../../../../src/kernel/security/contextTaint/contextTaint.ts';
 import * as mod15 from '../../../../src/kernel/security/contextTaint/contextTaintAccumulator.ts';
-import * as mod16 from '../../../../src/kernel/security/ctaRequestContext.ts';
+import * as mod16 from '../../../../src/kernel/composition/mcpCtaContext.ts';
 import * as mod17 from '../../../../src/kernel/security/delegationChain.ts';
 import * as mod18 from '../../../../src/kernel/security/delegationChain/attenuateDelegationInput.ts';
 import * as mod19 from '../../../../src/kernel/security/delegationChain/issueRootDelegationInput.ts';
@@ -70,7 +70,7 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['security/conformalRiskCalibrator/calibrationResult.ts', mod12],
   ['security/contextTaint/contextTaint.ts', mod14],
   ['security/contextTaint/contextTaintAccumulator.ts', mod15],
-  ['security/ctaRequestContext.ts', mod16],
+  ['composition/mcpCtaContext.ts', mod16],
   ['security/delegationChain.ts', mod17],
   ['security/delegationChain/attenuateDelegationInput.ts', mod18],
   ['security/delegationChain/issueRootDelegationInput.ts', mod19],

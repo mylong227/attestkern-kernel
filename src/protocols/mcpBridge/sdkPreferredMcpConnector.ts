@@ -37,7 +37,7 @@ export class SdkPreferredMcpConnector implements McpConnectorPort {
    * @param deps 依赖（均可缺省，缺省走真实 SDK / 手写单例 / stderr）
    */
   public constructor(deps: SdkPreferredMcpConnectorDeps = {}) {
-    this.sdk = deps.sdk ?? new SdkMcpConnector();
+    this.sdk = deps.sdk ?? new SdkMcpConnector({}, deps.ctaContext === undefined ? {} : { ctaContext: deps.ctaContext });
     this.fallback = deps.fallback ?? mcpConnector;
     this.write = deps.write ?? ((text) => process.stderr.write(text));
   }

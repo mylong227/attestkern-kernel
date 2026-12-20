@@ -60,7 +60,9 @@ export class McpServersBridge {
       registry,
       context,
       servers,
-      connector: options.connector ?? new SdkPreferredMcpConnector(),
+      connector: options.connector ?? new SdkPreferredMcpConnector(
+        options.ctaContext === undefined ? {} : { ctaContext: options.ctaContext },
+      ),
       ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
       ...(options.allowedServers !== undefined ? { allowedServers: options.allowedServers } : {}),
     });
@@ -114,6 +116,7 @@ export class McpServersBridge {
     ...(options.connector !== undefined ? { connector: options.connector } : {}),
     ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
     ...(options.allowedServers !== undefined ? { allowedServers: options.allowedServers } : {}),
+    ...(runtime.mcpCtaContext !== undefined ? { ctaContext: runtime.mcpCtaContext } : {}),
   });
 }
 }

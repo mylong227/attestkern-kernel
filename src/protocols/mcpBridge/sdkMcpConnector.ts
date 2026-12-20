@@ -18,7 +18,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import type { McpConnectionHandle, McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 import { McpAuthProvider } from '../mcp/mcpAuthProvider.ts';
-import { CtaRequestContext } from '../../kernel/protocolsSupport.ts';
+import { NoopMcpCtaContext } from '../../contracts/ports/mcp/noopMcpCtaContext.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { log } from '../../kernel/protocolsSupport.ts';
 import { SdkMcpClientAdapter, type SdkMcpClientOptions } from './sdkMcpClientAdapter.ts';
@@ -56,10 +56,12 @@ export class SdkMcpConnector implements McpConnectorPort {
     server: McpServerConfig,
     timeoutMs?: number | undefined,
   ): Promise<McpConnectionHandle> {
+    const ctaContext = this.deps.ctaContext ?? new NoopMcpCtaContext();
     const clientOptions: SdkMcpClientOptions = {
       clientName: this.options.clientName ?? SdkMcpConnector.DEFAULT_CLIENT.name,
       clientVersion: this.options.clientVersion ?? SdkMcpConnector.DEFAULT_CLIENT.version,
       timeoutMs,
+      ctaContext,
     };
     if (server.url !== undefined) {
       const headers = await McpAuthProvider.headersOf(server);
@@ -146,6 +148,9 @@ export class SdkMcpConnector implements McpConnectorPort {
     }
     const createHttp = deps.createStreamableHttpTransport;
     const createSse = deps.createSseTransport;
+    // 阶段3步骤3.4-c3-e：fetch 从注入的端口取，绑定实例后与 clientOptions 里同一端口共享 storage。
+    const ctaPort = deps.ctaContext ?? new NoopMcpCtaContext();
+    const ctaFetch = ctaPort.fetch.bind(ctaPort);
     try {
       return await SdkMcpConnector.connectWith(
         // SDK 自身的 StreamableHTTP 类型在 exactOptionalPropertyTypes 下与 Transport 接口
@@ -155,7 +160,7 @@ export class SdkMcpConnector implements McpConnectorPort {
           ? () =>
               new StreamableHTTPClientTransport(target, {
                 requestInit: { headers },
-                fetch: CtaRequestContext.fetch,
+                fetch: ctaFetch,
               }) as unknown as Transport
           : () => createHttp(target, headers),
         clientOptions,
@@ -171,7 +176,7 @@ export class SdkMcpConnector implements McpConnectorPort {
           ? () =>
               new SSEClientTransport(target, {
                 requestInit: { headers },
-                fetch: CtaRequestContext.fetch,
+                fetch: ctaFetch,
               }) as unknown as Transport
           : () => createSse(target, headers),
         clientOptions,

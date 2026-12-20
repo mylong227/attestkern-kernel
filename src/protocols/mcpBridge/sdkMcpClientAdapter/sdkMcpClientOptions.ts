@@ -1,3 +1,4 @@
+import type { McpCtaContextPort } from '../../../contracts/ports/mcp/mcpCtaContextPort.ts';
 
 /** 客户端适配器选项。 */
 export interface SdkMcpClientOptions {
@@ -7,4 +8,9 @@ export interface SdkMcpClientOptions {
   readonly clientVersion: string;
   /** 每个请求的超时（毫秒；缺省由 SDK 决定，当前为 60s）。 */
   readonly timeoutMs?: number | undefined;
+  /**
+   * CTA 请求级上下文端口（阶段3步骤3.4-c3-e）：`callTool` 据此绑定信封，SDK 的 fetch 回调读取并加头。
+   * 由组合根经连接器注入；缺省 undefined 时适配走 no-op 直连（无信封，行为不变）。
+   */
+  readonly ctaContext?: McpCtaContextPort | undefined;
 }

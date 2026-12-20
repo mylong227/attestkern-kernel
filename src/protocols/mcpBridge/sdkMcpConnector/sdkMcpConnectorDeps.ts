@@ -1,5 +1,6 @@
 import type { Transport } from "@modelcontextprotocol/client";
 import type { StdioServerParameters } from "@modelcontextprotocol/client/stdio";
+import type { McpCtaContextPort } from "../../../contracts/ports/mcp/mcpCtaContextPort.ts";
 
 /**
  * 传输工厂注入缝（**可选**，缺省一律用官方 SDK 传输，缺省行为逐字不变）。
@@ -17,4 +18,10 @@ export interface SdkMcpConnectorDeps {
   /** SSE 传输工厂（缺省 `new SSEClientTransport(target)`）。 */
   readonly createSseTransport?:
     ((target: URL, headers?: Record<string, string>) => Transport) | undefined;
+  /**
+   * CTA 请求上下文端口（阶段3步骤3.4-c3-e）：组合根注入真实 AsyncLocalStorage 实现，
+   * 供远端传输的 fetch 回调加 `mcp-ctx-isolation` 头、并传给适配器 `callTool` 绑定信封。
+   * 缺省 undefined 时走 no-op 直连（无信封，行为不变）。
+   */
+  readonly ctaContext?: McpCtaContextPort | undefined;
 }

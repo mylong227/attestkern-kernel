@@ -28,6 +28,7 @@ import type { ContainerPort } from '../runtime/containerPort.ts';
 import type { AuditRecorderFactoryPort } from '../receipts/auditRecorderFactoryPort.ts';
 import type { AuthorizationLedgerFactoryPort } from '../receipts/authorizationLedgerFactoryPort.ts';
 import type { McpToolObserverFactoryPort } from '../mcp/mcpToolObserverFactoryPort.ts';
+import type { McpCtaContextPort } from '../mcp/mcpCtaContextPort.ts';
 import type { NativeToolRunner } from '../native/nativeToolRunner.ts';
 import type { ToolInputSink } from '../tool/toolInputSink.ts';
 import type { EmbeddingPort } from '../model/embedding/embeddingPort.ts';
@@ -145,6 +146,12 @@ export interface AttestRuntime {
    * AuditRecorder 实现。由组合根装配；`toolObserver` 缺省且本工厂缺失时 fail-closed（不静默跳过审计）。
    */
   readonly mcpToolObserverFactory?: McpToolObserverFactoryPort | undefined;
+  /**
+   * MCP CTA 请求级上下文端口（阶段3步骤3.4-c3-e）：`McpServersBridge.startFromRuntime` 据此把
+   * 同一份 AsyncLocalStorage 上下文注入全部 MCP 连接器/适配器（CTA 信封经 fetch 头传播）。
+   * 由组合根装配单一实例；缺省 undefined 时桥接走 no-op 直连（无信封，行为不变）。
+   */
+  readonly mcpCtaContext?: McpCtaContextPort | undefined;
   /** 原生后端（FFI #66）：非空时工具执行路由到 Rust 内核；内核不可用则置空以回退 TS 路径。 */
   readonly native?: NativeToolRunner | undefined;
   /** 失败自纠建议器（R32，可选）：ENOENT 族失败文案注入工作区近似路径候选。 */

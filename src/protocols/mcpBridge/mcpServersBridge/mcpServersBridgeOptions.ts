@@ -1,4 +1,5 @@
 import type { McpConnectorPort } from "../../../contracts/ports/mcp/mcpConnectorPort.ts";
+import type { McpCtaContextPort } from "../../../contracts/ports/mcp/mcpCtaContextPort.ts";
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 
 /** 桥接选项。 */
@@ -11,4 +12,6 @@ export interface McpServersBridgeOptions {
   readonly allowedServers?: readonly string[] | undefined;
   /** 工具上下文（缺省 `{sessionId:'mcp-servers', workspaceRoot: runtime.config.workspaceRoot}`）。 */
   readonly context?: ToolContext | undefined;
+  /** CTA 请求上下文端口（阶段3步骤3.4-c3-e）：`startFromRuntime` 由 runtime 注入；缺省 no-op 直连。 */
+  readonly ctaContext?: McpCtaContextPort | undefined;
 }
