@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { describe, test } from 'vitest';
 
-import type { RpcMessage } from '../../../../src/kernel/protocolsSupport.ts';
+import type { RpcMessage } from '../../../../src/foundation/jsonRpc.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { AgentPort } from '../../../../src/contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentCancelReason } from '../../../../src/contracts/ports/runtime/agent/agentPort.ts';

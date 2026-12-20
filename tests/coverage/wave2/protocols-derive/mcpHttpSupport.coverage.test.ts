@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream';
 import { describe, test } from 'vitest';
 
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import type { RpcMessage } from '../../../../src/kernel/protocolsSupport.ts';
+import type { RpcMessage } from '../../../../src/foundation/jsonRpc.ts';
 import type { SubscriptionChannel } from '../../../../src/contracts/ports/server/subscriptionChannel.ts';
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
 import { McpHttp } from '../../../../src/protocols/mcp/mcpHttpSupport/mcpHttp.ts';

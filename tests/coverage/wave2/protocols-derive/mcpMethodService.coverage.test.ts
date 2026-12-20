@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import type { RpcMessage } from '../../../../src/kernel/protocolsSupport.ts';
+import type { RpcMessage } from '../../../../src/foundation/jsonRpc.ts';
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { McpTaskPort } from '../../../../src/contracts/ports/mcp/mcpTaskPort.ts';

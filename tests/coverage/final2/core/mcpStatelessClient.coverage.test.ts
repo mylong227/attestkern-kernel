@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { RpcMessage } from '../../../../src/kernel/protocolsSupport.ts';
+import type { RpcMessage } from '../../../../src/foundation/jsonRpc.ts';
 import type { McpInputHandler } from '../../../../src/contracts/ports/mcp/mcpInputHandler.ts';
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
 import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';

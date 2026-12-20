@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { afterEach, test, vi } from 'vitest';
 
-import type { RpcMessage } from '../../../../src/kernel/protocolsSupport.ts';
+import type { RpcMessage } from '../../../../src/foundation/jsonRpc.ts';
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
 import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';
 import { McpStatelessClient } from '../../../../src/protocols/mcp/mcpStatelessClient.ts';

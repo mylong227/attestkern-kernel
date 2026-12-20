@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { jsonRpc } from '../../src/kernel/protocolsSupport.ts';
+import { jsonRpc } from '../../src/foundation/jsonRpc.ts';
 import { AcpValidation } from '../../src/protocols/acp/acpValidation.ts';
 
 test('jsonRpc.parse：严格形状守卫——版本/方法/id 不合法一律 undefined', () => {

@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { RpcMessage } from '../../src/kernel/protocolsSupport.ts';
+import type { RpcMessage } from '../../src/foundation/jsonRpc.ts';
 import type {
   AcpRunResult,
   AcpSessionFactory,
