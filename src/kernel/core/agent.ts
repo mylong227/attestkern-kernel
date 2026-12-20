@@ -52,7 +52,6 @@ import { SessionRecorder } from './sessionRecorder.ts';
 import { InterjectionClassifier, type InterjectionDecision } from './steering/interjectionClassifier.ts';
 import { InterjectionLexicon } from './steering/interjectionLexicon.ts';
 import { SteeringQueue } from './steering/steeringQueue.ts';
-import { ToolExposurePlanner } from './toolExposurePlanner.ts';
 import type { TurnOutcome } from './turnRunner.ts';
 import { TurnRunner } from './turnRunner.ts';
 
@@ -184,6 +183,8 @@ export class Agent implements AgentPort {
     this.longHorizon = new LongHorizonCoordinator({
       workspaceRoot: this.sections.workspace.workspaceRoot,
       verificationRunner: runtime.verificationRunner,
+      // 阶段4-d-5：生效环境取注入快照（envSnapshot / 宿主端口），core 不再自行读进程 env。
+      env: this.environment,
     });
     this.delegationUsage =
       this.sections.security.delegationUsage ??
@@ -309,7 +310,7 @@ export class Agent implements AgentPort {
       selfVerify: tools.selfVerify?.enabled === true,
       memoryTrustedOnly: this.flags.trustedMemoryOnly,
       planMode: workspace.planMode === true,
-      exposureMode: ToolExposurePlanner.modeFromEnv(),
+      exposureMode: this.flags.toolExposureMode,
       tools: tools.tools.list().map((tool) => tool.name),
     });
     const hasMeta = eventLog.all().some((event) => event.type === 'session_meta');
@@ -322,7 +323,7 @@ export class Agent implements AgentPort {
         model: this.runtime.model.name,
         ...(model.reasoning !== undefined ? { reasoning: model.reasoning } : {}),
         planMode: workspace.planMode === true,
-        exposureMode: ToolExposurePlanner.modeFromEnv(),
+        exposureMode: this.flags.toolExposureMode,
         tools: tools.tools.list().map((tool) => tool.name),
         prompt,
         policySnapshotHash: policySnapshot.snapshotHash,

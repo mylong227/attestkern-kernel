@@ -12,6 +12,7 @@ import { test } from 'vitest';
 import { Container } from '../../../../src/kernel/core/container.ts';
 import { AgentCompactor } from '../../../../src/kernel/core/agentCompactor.ts';
 import { PlanningDirective, TaskComplexityClassifier } from '../../../../src/kernel/core/planning/taskComplexityClassifier.ts';
+import { RuntimeFlags } from '../../../../src/kernel/core/runtimeFlags.ts';
 import { DefaultPromptFragments } from '../../../../src/kernel/config/defaultPromptFragments.ts';
 import { Session } from '../../../../src/kernel/core/session/session.ts';
 import { SnapshotFileIo } from '../../../../src/kernel/core/snapshotFileIo.ts';
@@ -44,9 +45,10 @@ test('PlanningDirective：有理由/无理由都生成指令；enabled 随 ATTES
   const previous = process.env.ATTESTKERN_PLANNING_GUARD;
   try {
     delete process.env.ATTESTKERN_PLANNING_GUARD;
-    assert.equal(PlanningDirective.enabled(), true);
+    // 阶段4-d-5：core 不再缺省读进程 env——显式注入当前进程快照。
+    assert.equal(PlanningDirective.enabled(RuntimeFlags.fromProcess(process.env)), true);
     process.env.ATTESTKERN_PLANNING_GUARD = '0';
-    assert.equal(PlanningDirective.enabled(), false);
+    assert.equal(PlanningDirective.enabled(RuntimeFlags.fromProcess(process.env)), false);
   } finally {
     if (previous === undefined) delete process.env.ATTESTKERN_PLANNING_GUARD;
     else process.env.ATTESTKERN_PLANNING_GUARD = previous;

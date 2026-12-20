@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { StepToolExecutor } from '../../../../src/kernel/core/stepToolExecutor.ts';
+import { RuntimeFlags } from '../../../../src/kernel/core/runtimeFlags.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
@@ -196,6 +197,8 @@ class Fixture {
     const deps = {
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      // 阶段4-d-5：SEC-03 等 env 旋钮走注入快照（core 不再缺省读进程 env）。
+      flags: RuntimeFlags.fromProcess(process.env),
       recorder: this.recorder,
       tools: this.tools,
       ...(options.realGate === true ? {} : { gate: this.gate as unknown as ToolGatePort }),

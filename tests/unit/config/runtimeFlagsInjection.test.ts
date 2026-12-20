@@ -9,7 +9,8 @@ import { PlanningDirective } from '../../../src/kernel/core/planning/taskComplex
  * 阶段 1 / M1 判据：运行行为由组合根注入的启动期快照决定，进程 env 变化不再暗改主循环。
  *
  * 这些测试直接构造 `RuntimeFlagsPort` 快照（不经 env），验证核心消费者只读注入值；
- * 缺省注入（undefined）仍回退当前 env，保证既有测试夹具/嵌入方零破坏。
+ * 阶段4-d-5：缺省注入（undefined）回退**确定性空表**（全部旋钮落默认口径），进程 env
+ * 不再暗改主循环——嵌入方要生效旋钮请注入 flags。
  */
 
 /** 构造一份最小快照，覆盖被测旋钮（其余取中性值）。 */
@@ -18,6 +19,7 @@ const snapshotOf = (overrides: Partial<ReturnType<typeof RuntimeFlags.fromProces
   return {
     trustedMemoryOnly: base.trustedMemoryOnly,
     memoryPrimerEnabled: base.memoryPrimerEnabled,
+    toolExposureMode: base.toolExposureMode,
     skillBudgetChars: base.skillBudgetChars,
     repoMapEnabled: base.repoMapEnabled,
     reviewBlock: base.reviewBlock,

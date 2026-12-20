@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { LoopGuard } from '../../../../src/kernel/core/loop/loopGuard.ts';
+import { RuntimeFlags } from '../../../../src/kernel/core/runtimeFlags.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 import type { LoopObservation, LoopResultObservation } from '../../../../src/kernel/core/loop/loopGuard.ts';
 
@@ -48,7 +49,8 @@ const withEnv = (values: Record<string, string>, run: () => void): void => {
 
 test('fromEnv：ATTESTKERN_LOOPGUARD=0 时全量关闭（重复调用也不触发）', () => {
   withEnv({ ATTESTKERN_LOOPGUARD: '0' }, () => {
-    const guard = LoopGuard.fromEnv();
+    // 阶段4-d-5：core 不再缺省读进程 env——显式注入当前进程快照。
+    const guard = LoopGuard.fromEnv(RuntimeFlags.fromProcess(process.env));
     for (let index = 0; index < 5; index += 1) {
       assert.deepEqual(guard.observe(oneCall(TOOL_NAMES.readFile, { path: 'a.ts' })), { kind: 'allow' });
     }
@@ -57,7 +59,7 @@ test('fromEnv：ATTESTKERN_LOOPGUARD=0 时全量关闭（重复调用也不触�
 
 test('fromEnv：启用时读取硬 / 软时限旋钮（硬时限直接熔断）', () => {
   withEnv({ ATTESTKERN_LOOPGUARD: '1', ATTESTKERN_LOOP_MAX_MS: '1000', ATTESTKERN_LOOP_SOFT_MS: '500' }, () => {
-    const guard = LoopGuard.fromEnv();
+    const guard = LoopGuard.fromEnv(RuntimeFlags.fromProcess(process.env));
     assert.deepEqual(guard.observe({ toolCalls: [], ts: 0 }), { kind: 'allow' });
     const soft = guard.observe({ toolCalls: [], ts: 600 });
     assert.equal(soft.kind, 'nudge');

@@ -1,4 +1,6 @@
-import { KernelEnv } from '../config/kernelEnv.ts';/**
+import { ENV } from '../../contracts/ports/config/envName.ts';
+
+/**
  * **token 记账路径**的选择器（G8，2026-10-03）。
  *
  * ## 存在的理由
@@ -16,25 +18,40 @@ import { KernelEnv } from '../config/kernelEnv.ts';/**
  *
  * 两条路径**逐位相同**（既有断言：native 估算与 JS 结果一致）⇒ 翻转只去掉额外延迟，
  * **不改变任何记账结果**。这也是本类只需做"选路"而不必做"校对"的原因。
+ *
+ * ## env 读取纪律（阶段4-d-5）
+ *
+ * env 逃生口在**启动期**由组合根 configFactory 经 {@link resolveFlag} 解析进
+ * `ResolvedConfig`（组合根唯一 env 读取点）；core 消费者（agentCompactor）只看注入值。
+ * `env` 读取器参数保留为纯函数注入点（真值表单测用），缺省确定性无值——core 不再缺省读进程 env。
  */
 export class NativeTokenAccounting {
-  /** 环境变量名（显式开启原生记账的逃生口）。 */
-  public static readonly ENV_FLAG = 'ATTESTKERN_NATIVE_TOKEN_ACCOUNTING';
+  /** 环境变量名（显式开启原生记账的逃生口；与 `ENV.nativeTokenAccounting` 登记名同源）。 */
+  public static readonly ENV_FLAG = ENV.nativeTokenAccounting;
 
   /**
-   * 是否启用原生 token 记账（配置优先，其次环境变量；两者皆无 ⇒ false ＝ 走 TS）。
+   * env 原始值的宽松真值表（`'1'/'true'`，不计大小写与空白）。
+   * @param raw 环境原始值。
+   * @returns 启用为 true。
+   */
+  public static resolveFlag(raw: string | undefined): boolean {
+    const normalized = raw?.trim().toLowerCase();
+    return normalized === '1' || normalized === 'true';
+  }
+
+  /**
+   * 是否启用原生 token 记账（配置优先，其次注入的 env 读取器；两者皆无 ⇒ false ＝ 走 TS）。
    * @param configured 配置里的取值（`true`/`false`/未设置）。
-   * @param env 环境变量读取器（便于单测注入；缺省读 `process.env`）。
+   * @param env 环境变量读取器（纯函数注入；缺省确定性无值——core 不再缺省读进程 env）。
    * @returns 启用为 true。
    */
   public static enabled(
     configured: boolean | undefined,
-    env: (name: string) => string | undefined = (name) => KernelEnv.current()[name],
+    env: (name: string) => string | undefined = () => undefined,
   ): boolean {
     if (configured !== undefined) {
       return configured;
     }
-    const raw = env(NativeTokenAccounting.ENV_FLAG)?.trim().toLowerCase();
-    return raw === '1' || raw === 'true';
+    return NativeTokenAccounting.resolveFlag(env(NativeTokenAccounting.ENV_FLAG));
   }
 }

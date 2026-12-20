@@ -1,4 +1,3 @@
-import { KernelEnv } from '../config/kernelEnv.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlagsPort.ts';
 import {
@@ -6,8 +5,12 @@ EnforcementModeResolver,
 type EnforcementMode,
 } from '../security/enforcementModeResolver.ts';
 import { log } from '../util/logger.ts';
+import { ToolExposurePlanner, type ToolExposureMode } from './toolExposurePlanner.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
+
+/** 组合根唯一读取点语义的确定性空表：缺注入的夹具/嵌入方一律按全默认口径解析。 */
+const EMPTY_ENV: NodeJS.ProcessEnv = Object.freeze({}) as NodeJS.ProcessEnv;
 
 /**
  * 核心循环运维开关（`ATTESTKERN_*`）的唯一解析处。
@@ -20,26 +23,31 @@ export class RuntimeFlags {
   private constructor(private readonly env: NodeJS.ProcessEnv) {}
 
   /**
-   * 从进程环境构造（测试可注入独立环境表）。
-   * @param env 环境变量源。
+   * 从环境表构造（组合根/测试显式传入；阶段4-d-5：core 不再自行读进程 env）。
+   * @param env 环境变量源（组合根传 `KernelEnv.current()`，测试注入独立环境表）。
    * @returns 标志解析器。
    */
-  public static fromProcess(env: NodeJS.ProcessEnv = KernelEnv.current()): RuntimeFlags {
+  public static fromProcess(env: NodeJS.ProcessEnv): RuntimeFlags {
     return new RuntimeFlags(Object.freeze({ ...env }));
   }
 
   /**
-   * 从注入快照取运维旋钮（阶段 1 / M1）。
+   * 从注入快照取运维旋钮（阶段 1 / M1；阶段4-d-5 兜底改确定性空表）。
    *
    * 组合根在 `createRuntime` 里调用 {@link fromProcess} 解析一次并注入 `runtime.flags`；核心
    * 消费者一律经本方法读取该快照——**不再自行 `fromProcess()` 重读 env**。仅当调用方注入了
-   * 不完整的组合根（单测夹具 / 直接构造 `AttestRuntime` 的嵌入方）时才回退到当前 env，
-   * 保证既有夹具零破坏；生产路径永远走注入分支，进程 env 变化不会暗改主循环。
+   * 不完整的组合根（单测夹具 / 直接构造 `AttestRuntime` 的嵌入方）时，按**确定性空表**解析：
+   * 全部旋钮落 schema 默认值，进程 env 变化不再暗改主循环（嵌入方要生效旋钮请注入 flags）。
    * @param injected 组合根注入的快照（可缺省）。
    * @returns 生效的快照。
    */
   public static resolve(injected: RuntimeFlagsPort | undefined): RuntimeFlagsPort {
-    return injected ?? RuntimeFlags.fromProcess();
+    return injected ?? RuntimeFlags.fromProcess(EMPTY_ENV);
+  }
+
+  /** 工具暴露模式（`ATTESTKERN_TOOL_EXPOSURE`：off/monotonic/plan；缺省 plan）。 */
+  public get toolExposureMode(): ToolExposureMode {
+    return ToolExposurePlanner.modeFromEnv(this.env);
   }
 
   /** 长期记忆只注入可信事实（`ATTESTKERN_MEMORY_TRUSTED_ONLY=1`）。 */
@@ -170,14 +178,15 @@ export class RuntimeFlags {
    * @param name 环境变量名。
    * @param fallback 回退值。
    * @param min 允许的最小值（含）；缺省 1。
-   * @param env 环境表（测试可注入；缺省进程环境）。
+   * @param env 环境表（必填：组合根/配置层传 `KernelEnv.current()`，测试注入；阶段4-d-5 起
+   *   不再缺省读进程 env，调用点必须显式声明环境来源）。
    * @returns 生效的整数限制。
    */
   public static intEnv(
     name: string,
     fallback: number,
-    min = 1,
-    env: NodeJS.ProcessEnv = KernelEnv.current(),
+    min: number,
+    env: NodeJS.ProcessEnv,
   ): number {
     const raw = env[name];
     if (raw === undefined || raw.trim() === '') return fallback;

@@ -18,7 +18,6 @@ import type { CompletionGate } from '../../contracts/ports/runtime/completionGat
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../contracts/ports/runtime/testCommandRunner.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import { LongHorizonProtocol, type LongHorizonFeature } from '../context/longHorizonProtocol.ts';
 import type { LongHorizonCoordinatorOptions } from "./longHorizonCoordinator/longHorizonCoordinatorOptions.ts";
@@ -53,23 +52,23 @@ export class LongHorizonCoordinator {
   private readonly records = new Map<string, LongHorizonTurnRecord>();
 
   /**
-   * @param options 工作区、可选环境与时钟。
+   * @param options 工作区、生效环境（必填）与时钟。
    */
   public constructor(options: LongHorizonCoordinatorOptions) {
     this.workspaceRoot = options.workspaceRoot;
     this.sandbox = options.sandbox;
     this.verificationRunner = options.verificationRunner;
-    this.env = options.env ?? KernelEnv.current();
+    this.env = options.env;
     this.now = options.now;
   }
 
   /**
    * 判定长时程协议是否启用（显式开关优先，其次任务复杂度）。
    * @param prompt 本轮用户提示。
-   * @param env 进程环境（缺省 `process.env`）。
+   * @param env 进程环境（必填；阶段4-d-5 起 core 不再缺省读进程 env）。
    * @returns 启用为 true。
    */
-  public static enabled(prompt: string, env: NodeJS.ProcessEnv = KernelEnv.current()): boolean {
+  public static enabled(prompt: string, env: NodeJS.ProcessEnv): boolean {
     const flag = env[ENV.longHorizon];
     if (flag === '1') return true;
     if (flag === '0') return false;

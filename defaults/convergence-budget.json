@@ -3,8 +3,8 @@
   "updatedAt": "2026-12-20",
   "metrics": {
     "src.lines": {
-      "max": 204443,
-      "note": "理由：阶段4-d-3 检索供给工厂端口化 + repo-map 注入器工厂端口化（ADR-007 第 2 类）：新增 RetrievalContextSupplyFactoryPort/RepoMapInjectorPort/RepoMapInjectorFactoryPort 契约、组合根两工厂、RetrievalSupplyFormat 纯展示归位与契约行为测试。一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时同步清理），风险指标零上调。"
+      "max": 204489,
+      "note": "理由：阶段4-d-5-b core env 注入收口（ADR-007）：RuntimeFlags fromProcess/intEnv 参数必填 + resolve 兜底改确定性空表 + 新增 toolExposureMode 端口 getter、approvalSuspend/nativeToken env 兜底上移启动期 configFactory、longHorizon/toolResourceGate/toolExposurePlanner 参数必填、docs/注释与测试夹具同步。一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时同步清理），风险指标零上调。"
     },
     "src.files": {
       "max": 3045,

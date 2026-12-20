@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { get } from 'node:https';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { type PluginManifest } from './manifest.ts';
 
@@ -13,6 +14,8 @@ export class RegistrySourcesShared {
   private static readonly MAX_RESPONSE_BYTES = RuntimeFlags.intEnv(
     'ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES',
     16 * 1024 * 1024,
+    1,
+    KernelEnv.current(),
   );
 
   /**

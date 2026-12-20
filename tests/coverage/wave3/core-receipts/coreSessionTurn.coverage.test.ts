@@ -18,6 +18,7 @@ import { ModelCallError } from '../../../../src/contracts/errors/modelCallError.
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { SessionInjector } from '../../../../src/kernel/core/sessionInjector.ts';
+import { RuntimeFlags } from '../../../../src/kernel/core/runtimeFlags.ts';
 import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../../../src/kernel/core/turn/turnPolicy.ts';
 import { TurnCostEnvelope } from '../../../../src/kernel/core/loop/turnCostEnvelope.ts';
@@ -122,7 +123,7 @@ test('session-injector-skills-conflict：独占资源冲突走 dropped/conflicts
 test('session-injector-primer-disabled：未开 ATTESTKERN_MEMORY_PRIMER 时不注入记忆', () => {
   delete process.env.ATTESTKERN_MEMORY_PRIMER;
   const log = new AppendOnlyEventLog();
-  new SessionInjector({ longTermMemory: memoryOf([factOf('a')]) }).open(recorderOf(log), log, 'q', 'session-1');
+  new SessionInjector({ longTermMemory: memoryOf([factOf('a')]), flags: RuntimeFlags.fromProcess(process.env) }).open(recorderOf(log), log, 'q', 'session-1');
   assert.equal(log.byType('system').length, 0);
 });
 
@@ -137,7 +138,7 @@ test('session-injector-primer：开启后过滤本会话/不可信/过期事实�
   ];
   const log = new AppendOnlyEventLog();
   const recorder = recorderOf(log);
-  new SessionInjector({ longTermMemory: memoryOf(facts), trustedOnly: true }).open(recorder, log, 'q', 'session-1');
+  new SessionInjector({ longTermMemory: memoryOf(facts), trustedOnly: true, flags: RuntimeFlags.fromProcess(process.env) }).open(recorder, log, 'q', 'session-1');
   const injected = log.byType('system');
   assert.equal(injected.length, 1);
   const content = (injected[0]?.payload as { content: string }).content;
@@ -158,7 +159,7 @@ test('端口未隔离时，召回与回退均不能注入跨域或尚未生效�
   for (const matches of [others, all]) {
     const log = new AppendOnlyEventLog();
     const memory = { ...memoryOf(all), recall: () => matches };
-    new SessionInjector({ longTermMemory: memory, memoryScopeId: ' a ' }).open(recorderOf(log), log, 'q', 'session-1');
+    new SessionInjector({ longTermMemory: memory, memoryScopeId: ' a ', flags: RuntimeFlags.fromProcess(process.env) }).open(recorderOf(log), log, 'q', 'session-1');
     const content = (log.byType('system')[0]?.payload as { content: string }).content;
     assert.match(content, /fact-local/u);
     assert.doesNotMatch(content, /fact-foreign|fact-unscoped|fact-future|fact-unknown/u);
@@ -174,12 +175,12 @@ test('无相关召回时按重要度补入有效记忆，已删除和本轮记�
     factOf('low', { importance: 1 }), factOf('high', { importance: 5 }),
   ];
   const memory = { ...memoryOf(all), recall: () => [self] };
-  new SessionInjector({ longTermMemory: memory }).open(recorderOf(log), log, 'q', 'session-1');
+  new SessionInjector({ longTermMemory: memory, flags: RuntimeFlags.fromProcess(process.env) }).open(recorderOf(log), log, 'q', 'session-1');
   const content = (log.byType('system')[0]?.payload as { content: string }).content;
   assert.match(content, /fact-high[\s\S]*fact-low/u);
   assert.doesNotMatch(content, /fact-removed|fact-self/u);
   const empty = new AppendOnlyEventLog();
-  new SessionInjector({ longTermMemory: memoryOf([self]) }).open(recorderOf(empty), empty, 'q', 'session-1');
+  new SessionInjector({ longTermMemory: memoryOf([self]), flags: RuntimeFlags.fromProcess(process.env) }).open(recorderOf(empty), empty, 'q', 'session-1');
   assert.equal(empty.byType('system').length, 0);
 });
 
@@ -187,12 +188,12 @@ test('session-injector-primer-dup/topic：已有 primer 标记则跳过；topic/
   process.env.ATTESTKERN_MEMORY_PRIMER = '1';
   const log = new AppendOnlyEventLog();
   const recorder = recorderOf(log);
-  const marker = new SessionInjector({ longTermMemory: memoryOf([factOf('a')]) });
+  const marker = new SessionInjector({ longTermMemory: memoryOf([factOf('a')]), flags: RuntimeFlags.fromProcess(process.env) });
   marker.open(recorder, log, 'q', 'session-1');
   const injected = log.byType('system');
   assert.equal(injected.length, 1);
 
-  const second = new SessionInjector({ longTermMemory: memoryOf([factOf('b', { topic: 'pref', trust: 'untrusted' })]) });
+  const second = new SessionInjector({ longTermMemory: memoryOf([factOf('b', { topic: 'pref', trust: 'untrusted' })]), flags: RuntimeFlags.fromProcess(process.env) });
   second.open(recorder, log, 'q', 'session-1');
   assert.equal(log.byType('system').length, 1, 'primer 每会话只注入一次');
 
@@ -207,7 +208,7 @@ test('session-injector-primer-dup/topic：已有 primer 标记则跳过；topic/
 test('session-injector-primer-empty/recall：无可注入事实时不写事件；recall 为空走 all 回退', () => {
   process.env.ATTESTKERN_MEMORY_PRIMER = '1';
   const emptyLog = new AppendOnlyEventLog();
-  new SessionInjector({ longTermMemory: memoryOf([]) }).open(recorderOf(emptyLog), emptyLog, 'q', 'session-1');
+  new SessionInjector({ longTermMemory: memoryOf([]), flags: RuntimeFlags.fromProcess(process.env) }).open(recorderOf(emptyLog), emptyLog, 'q', 'session-1');
   assert.equal(emptyLog.byType('system').length, 0);
 
   const recallMiss = new (class {
@@ -231,7 +232,7 @@ test('session-injector-primer-empty/recall：无可注入事实时不写事件�
     }
   })();
   const fallbackLog = new AppendOnlyEventLog();
-  new SessionInjector({ longTermMemory: recallMiss }).open(recorderOf(fallbackLog), fallbackLog, 'q', 'session-1');
+  new SessionInjector({ longTermMemory: recallMiss, flags: RuntimeFlags.fromProcess(process.env) }).open(recorderOf(fallbackLog), fallbackLog, 'q', 'session-1');
   assert.equal(fallbackLog.byType('system').length, 1);
 });
 

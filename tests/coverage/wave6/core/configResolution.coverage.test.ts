@@ -12,6 +12,7 @@ import { CredentialResolver } from '../../../../src/kernel/config/credentialReso
 import { ModelShortcutResolver } from '../../../../src/kernel/bootstrap/modelShortcut/modelShortcutResolver.ts';
 import { SemanticRecallConfigValidator } from '../../../../src/kernel/config/semanticRecallConfigValidator.ts';
 import { TaskComplexityClassifier } from '../../../../src/kernel/core/planning/taskComplexityClassifier.ts';
+import { RuntimeFlags } from '../../../../src/kernel/core/runtimeFlags.ts';
 import type { VaultPort } from '../../../../src/contracts/ports/memory/vault/vaultPort.ts';
 
 test('CredentialResolver：无 vault 退化为纯环境；环境优先；保险库回退与只填未设置项', async () => {
@@ -103,11 +104,16 @@ test('TaskComplexityClassifier：环境阈值覆盖 minChars/minActions（只降
   try {
     process.env.ATTESTKERN_PLANNING_MIN_CHARS = '1';
     process.env.ATTESTKERN_PLANNING_MIN_ACTIONS = '1';
-    const shortText = TaskComplexityClassifier.assess('实现');
+    // 阶段4-d-5：core 不再缺省读进程 env——每次评估显式注入当前进程快照。
+    const shortText = TaskComplexityClassifier.assess('实现', {}, RuntimeFlags.fromProcess(process.env));
     assert.equal(shortText.complex, true, '阈值降到 1 后短任务也命中长文本信号');
 
     process.env.ATTESTKERN_PLANNING_MIN_ACTIONS = '99';
-    const highActions = TaskComplexityClassifier.assess('修改 src/a.ts 与 src/b.ts 的实现');
+    const highActions = TaskComplexityClassifier.assess(
+      '修改 src/a.ts 与 src/b.ts 的实现',
+      {},
+      RuntimeFlags.fromProcess(process.env),
+    );
     assert.equal(highActions.score, 0, '动作词阈值抬高后多文件也不计分');
   } finally {
     if (prevChars === undefined) delete process.env.ATTESTKERN_PLANNING_MIN_CHARS;

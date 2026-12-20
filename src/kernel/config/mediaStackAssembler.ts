@@ -68,6 +68,8 @@ export class MediaStackAssembler {
       RuntimeFlags.intEnv(
         'ATTESTKERN_MEDIA_PROCESS_CONCURRENCY',
         runtimeLimits.defaults().media.processConcurrency,
+        1,
+        env,
       );
     // 并发闸：裸 spawn 对并发无上限，多 agent 并发抽视频会同时拉起任意多个 ffmpeg；
     // 包一层有界执行器，超过上限的请求排队，前面的进程退场后 FIFO 补位。

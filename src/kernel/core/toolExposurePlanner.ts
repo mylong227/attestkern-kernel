@@ -35,7 +35,6 @@
  */
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import type { ToolCategory } from './toolExposureLexicon/toolCategory.ts';
 import { ToolExposureLexicon } from './toolExposureLexicon/toolExposureLexicon.ts';
@@ -133,13 +132,12 @@ export class ToolExposurePlanner {
    * 收敛为「新增类别时断裂一次」，tools 段前缀缓存复用显著提升（探针 A/B 实测见
    * RESEARCH-K §7.4）。与 fail-safe 方向同构：只增 = 宁多给不少给。
    *
-   * @param env 环境变量表（缺省 `process.env`；注入以便单测）。
+   * @param env 环境变量表（必填：调用方经 `RuntimeFlags.toolExposureMode` 读启动期快照，
+   *   或显式传入环境表；阶段4-d-5 起 core 不再缺省读进程 env）。
    * @returns `'off'` 仅当显式取值 `off`；`'monotonic'` 仅当显式取值 `monotonic`
    *   （大小写/空白不敏感）；其余一律 `'plan'`。
    */
-  public static modeFromEnv(
-    env: Record<string, string | undefined> = KernelEnv.current(),
-  ): ToolExposureMode {
+  public static modeFromEnv(env: Record<string, string | undefined>): ToolExposureMode {
     const raw = env[ENV.toolExposure]?.trim().toLowerCase();
     if (raw === 'off') return 'off';
     if (raw === 'monotonic') return 'monotonic';

@@ -42,6 +42,8 @@ export interface RuntimeFlagsPort {
   readonly contextWindow: number | undefined;
   /** 来源追踪模式。 */
   readonly provenanceGuard: EnforcementMode;
+  /** 工具暴露模式（`ATTESTKERN_TOOL_EXPOSURE`：off/monotonic/plan；缺省 plan）。 */
+  readonly toolExposureMode: 'off' | 'monotonic' | 'plan';
   /**
    * 按名读取整数旋钮（非法/未配置回退默认）。
    * @param name 环境变量名。

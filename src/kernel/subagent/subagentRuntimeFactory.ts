@@ -7,6 +7,7 @@ import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import { Container } from '../core/container.ts';
 import { ServiceKeys } from '../composition/serviceKeys.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 import { RepoMapInjectorFactory } from '../composition/repoMapInjectorFactory.ts';
 import { ToolGate } from '../core/toolGate.ts';
 import { ToolResourceGate } from '../core/toolResourceGate.ts';
@@ -149,7 +150,7 @@ export class SubagentRuntimeFactory {
       retrieval: new Bm25MemoryIndex(),
       // 资源域闸**必须共享父级的进程级单例**（跨会话互斥依赖共享锁表）；父级未注入的
       // 手动/测试形态才回退自建（锁表仅子代内部有效，诚实降级）。
-      toolResourceGate: ports.toolResourceGate ?? new ToolResourceGate(),
+      toolResourceGate: ports.toolResourceGate ?? new ToolResourceGate(KernelEnv.current()),
       // 阶段4-d-3-c：repo-map 注入器工厂随 runtime 视图装配（与主运行时同姿势）——
       // 子代理回合装配经端口构造注入器，缺工厂会在启用态 fail-closed。
       repoMapInjectorFactory: new RepoMapInjectorFactory(),

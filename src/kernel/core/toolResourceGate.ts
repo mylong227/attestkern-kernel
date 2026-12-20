@@ -29,11 +29,13 @@ import {
   type ToolResourceDomainBinding,
 } from '../../contracts/ports/tool/toolResourceDomains.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 
 /** 空释放函数（闸关闭/无可声明域时返回）。 */
 const noopRelease: LockRelease = (): void => {};
+
+/** 确定性空表：core 不再缺省读进程 env（阶段4-d-5）；生产装配点显式传 `KernelEnv.current()`。 */
+const EMPTY_ENV: NodeJS.ProcessEnv = Object.freeze({}) as NodeJS.ProcessEnv;
 
 /** 工具级资源域闸实现。 */
 export class ToolResourceGate implements ToolResourceGatePort {
@@ -60,12 +62,13 @@ export class ToolResourceGate implements ToolResourceGatePort {
   private readonly acquireTimeoutMs: number;
 
   /**
-   * @param env 环境变量源（测试注入；缺省 process.env）。
+   * @param env 环境变量源（生产装配点必传 `KernelEnv.current()`；测试注入。缺省确定性
+   *   空表＝域锁开启默认口径——仅供 core 内兜底装配的夹具路径，阶段4-d-5）。
    * @param options 域绑定表与等待上限（缺省取 ports 单一来源与 {@link DEFAULT_ACQUIRE_TIMEOUT_MS}）。
    * @throws RangeError 等待上限不是 ≥ 0 的整数时（构造期 fail-closed，不把 NaN 透给定时器）。
    */
   public constructor(
-    env: NodeJS.ProcessEnv = KernelEnv.current(),
+    env: NodeJS.ProcessEnv = EMPTY_ENV,
     options: {
       readonly domains?: Readonly<Record<string, readonly ToolResourceDomainBinding[]>> | undefined;
       readonly acquireTimeoutMs?: number | undefined;

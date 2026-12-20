@@ -103,19 +103,20 @@ test('TurnCostEnvelope：读数缺失 fail-open，limit 透出配置', () => {
   assert.equal(missing.limit, 1);
 });
 
-test('NativeTokenAccounting：配置优先，其次环境变量真值表', () => {
+test('NativeTokenAccounting：配置优先，其次环境变量真值表（阶段4-d-5：env 在启动期 configFactory 解析）', () => {
   assert.equal(NativeTokenAccounting.enabled(true), true);
   assert.equal(NativeTokenAccounting.enabled(false), false);
   assert.equal(NativeTokenAccounting.enabled(undefined, () => ' TRUE '), true);
   assert.equal(NativeTokenAccounting.enabled(undefined, () => '1'), true);
   assert.equal(NativeTokenAccounting.enabled(undefined, () => '0'), false);
   assert.equal(NativeTokenAccounting.enabled(undefined, () => undefined), false);
-  process.env[NativeTokenAccounting.ENV_FLAG] = 'true';
-  try {
-    assert.equal(NativeTokenAccounting.enabled(undefined), true);
-  } finally {
-    delete process.env[NativeTokenAccounting.ENV_FLAG];
-  }
+  // 缺省读取器确定性无值（core 不再缺省读进程 env）。
+  assert.equal(NativeTokenAccounting.enabled(undefined), false);
+  // 启动期真值表：configFactory 经 resolveFlag 解析同一口径。
+  assert.equal(NativeTokenAccounting.resolveFlag(' TRUE '), true);
+  assert.equal(NativeTokenAccounting.resolveFlag('true'), true);
+  assert.equal(NativeTokenAccounting.resolveFlag('0'), false);
+  assert.equal(NativeTokenAccounting.resolveFlag(undefined), false);
 });
 
 test('InterjectionLexicon.resolve：未配置返回出厂词表，非对象配置 fail-closed', () => {

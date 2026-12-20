@@ -249,10 +249,11 @@ const replayRolledBackStep = async (
       calibration: new TokenEstimatorCalibrator(),
       calibrationUnitsJournal: new CalibrationUnitsJournal(),
       // 与 `Agent.buildTurnRunner` 同源：读同一个进程开关，回放侧不另立口径。
-      repoMapEnabled: RuntimeFlags.fromProcess().repoMapEnabled,
-      reviewBlock: RuntimeFlags.fromProcess().reviewBlock,
+      // 阶段4-d-5：fromProcess/env 必填，测试显式传进程环境表。
+      repoMapEnabled: RuntimeFlags.fromProcess(process.env).repoMapEnabled,
+      reviewBlock: RuntimeFlags.fromProcess(process.env).reviewBlock,
       autoCheckpoints: new CheckpointManager(storage, { workspaceRoot }),
-      longHorizon: new LongHorizonCoordinator({ workspaceRoot }),
+      longHorizon: new LongHorizonCoordinator({ workspaceRoot, env: process.env }),
       steering: new SteeringQueue(),
     },
     {

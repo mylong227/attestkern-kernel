@@ -409,7 +409,8 @@ export class StepContextBuilder {
    * @returns 裁剪后的工具定义列表（`off` 时与入参同一数组，零成本）。
    */
   private exposeByRelevance(direct: readonly ToolDefinition[]): readonly ToolDefinition[] {
-    const mode = ToolExposurePlanner.modeFromEnv();
+    // 阶段4-d-5：ATTESTKERN_TOOL_EXPOSURE 是启动期旋钮，走注入的 flags 快照（core 不读进程 env）。
+    const mode = this.flags.toolExposureMode;
     if (mode === 'off') {
       // M93 三轮 P3-1：off 同时清稳定集——mono→off→mono 从零起算，不复活 off 前的集合。
       this.toolPlanState.orderedVisible = [];

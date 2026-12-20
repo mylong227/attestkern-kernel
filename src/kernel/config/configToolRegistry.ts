@@ -2,6 +2,7 @@ import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMe
 import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
 import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPort.ts';
 import type { ToolDiscoveryPort } from '../../contracts/ports/tool/toolDiscoveryPort.ts';
+import { KernelEnv } from './kernelEnv.ts';
 import { CostBudget } from '../adapters/model/costBudget.ts';
 import { BrowserActTool } from '../adapters/tool/browser/browserActTool.ts';
 import { BrowserScreenshotTool } from '../adapters/tool/browser/browserScreenshotTool.ts';
@@ -250,13 +251,13 @@ export class ConfigToolRegistry {
     const shellGovernor = FairSessionScheduler.shared(`shell:${coordinator.root}`, {
       limit:
         shellConfigured?.shellConcurrency ??
-        RuntimeFlags.intEnv('ATTESTKERN_SHELL_CONCURRENCY', shellDefaults.shellConcurrency),
+        RuntimeFlags.intEnv('ATTESTKERN_SHELL_CONCURRENCY', shellDefaults.shellConcurrency, 1, KernelEnv.current()),
       maxQueuePerSession:
         shellConfigured?.shellQueuePerSession ??
-        RuntimeFlags.intEnv('ATTESTKERN_SHELL_QUEUE_PER_SESSION', shellDefaults.shellQueuePerSession),
+        RuntimeFlags.intEnv('ATTESTKERN_SHELL_QUEUE_PER_SESSION', shellDefaults.shellQueuePerSession, 1, KernelEnv.current()),
       maxQueueTotal:
         shellConfigured?.shellQueueTotal ??
-        RuntimeFlags.intEnv('ATTESTKERN_SHELL_QUEUE_TOTAL', shellDefaults.shellQueueTotal),
+        RuntimeFlags.intEnv('ATTESTKERN_SHELL_QUEUE_TOTAL', shellDefaults.shellQueueTotal, 1, KernelEnv.current()),
     });
     // 工具族共用同一策略实例：shell / shell_interactive 的裁决口径不漂移。
     const shellPolicy = new ShellCommandPolicy();

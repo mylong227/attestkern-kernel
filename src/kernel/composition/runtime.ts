@@ -135,7 +135,7 @@ export class Runtime {
       retrievalContextSupplyFactory: new RetrievalContextSupplyFactory(config.model),
       repoMapInjectorFactory: new RepoMapInjectorFactory(),
       mcpCtaContext: new McpCtaContext(), host: new DefaultHostFacade(), // 3.4-c3-e/f：CTA 上下文 + 宿主能力门面，owner=Runtime
-      flags: RuntimeFlags.fromProcess(), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
+      flags: RuntimeFlags.fromProcess(KernelEnv.current()), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
       envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
       model: config.model,
       tools: config.tools,
@@ -148,7 +148,7 @@ export class Runtime {
       gate,
       skillPreapproval,
       verificationRunner,
-      toolResourceGate: new ToolResourceGate(),
+      toolResourceGate: new ToolResourceGate(KernelEnv.current()),
       // 2026-12-12 CR3：检查点回滚日志的**文件侧恢复**需要快照端口。checkpoint 工具写下的
       // 回滚日志带 beforeFiles/afterFiles；崩溃后由 `Agent.resume` 自动恢复——core 不能
       // 反向依赖 adapters，只能由组合根把同源实现注入运行时。

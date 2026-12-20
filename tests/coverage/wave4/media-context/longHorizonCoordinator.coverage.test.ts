@@ -278,7 +278,7 @@ test('finish：进度写盘/读取异常被吞掉（进度是增强，不掩盖�
   assert.equal(coordinator.checklistFor('sess-swallow'), undefined, '记录仍应被清掉');
 });
 
-test('未注入 env / now 时走进程环境与挂钟缺省；exitCode=null 的验证结论按 exit=null 记录', async () => {
+test('显式传进程环境表时走该表与挂钟缺省；exitCode=null 的验证结论按 exit=null 记录', async () => {
   const root = tempDir();
   const previous = process.env.ATTESTKERN_LONG_HORIZON;
   const previousVerify = process.env.ATTESTKERN_LONG_HORIZON_VERIFY;
@@ -290,6 +290,8 @@ test('未注入 env / now 时走进程环境与挂钟缺省；exitCode=null 的�
     const coordinator = new LongHorizonCoordinator({
       workspaceRoot: root,
       verificationRunner: runner as unknown as TestCommandRunner,
+      // 阶段4-d-5：env 必填（core 不再缺省读进程 env）；本测显式传进程表验证缺省挂钟。
+      env: process.env,
     });
     const recorder = new FakeRecorder();
     assert.equal(coordinator.begin('任务', recorderOf(recorder), 'sess-defaults'), true);

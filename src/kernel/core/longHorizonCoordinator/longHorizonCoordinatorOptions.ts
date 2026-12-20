@@ -8,8 +8,11 @@ export interface LongHorizonCoordinatorOptions {
   /** 沙箱端口（可选）：验证命令执行前先过沙箱。 */
   readonly sandbox?: SandboxPort | undefined;
   readonly verificationRunner?: TestCommandRunner | undefined;
-  /** 进程环境（缺省 `process.env`；测试可注入）。 */
-  readonly env?: NodeJS.ProcessEnv | undefined;
+  /**
+   * 生效环境（必填；阶段4-d-5 起 core 不再缺省读进程 env——Agent 传注入的环境快照，
+   * 测试注入独立环境表）。
+   */
+  readonly env: NodeJS.ProcessEnv;
   /** 可注入时钟（测试用；缺省 `Date.now`）。 */
   readonly now?: (() => number) | undefined;
 }

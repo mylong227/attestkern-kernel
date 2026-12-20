@@ -24,6 +24,7 @@ import { configBuilder } from './configBuilder.ts';
 import { ConfigPathResolver } from './configPathResolver.ts';
 import { CorePortsAssembler } from './corePortsAssembler.ts';
 import { KernelEnv, ENV } from './kernelEnv.ts';
+import { NativeTokenAccounting } from '../core/nativeTokenAccounting.ts';
 import { EgressPolicy } from '../security/egressPolicy.ts';
 import { MediaStackAssembler } from './mediaStackAssembler.ts';
 import { MemoryStackAssembler } from './memoryStackAssembler.ts';
@@ -236,7 +237,12 @@ export class ConfigFactory {
       compactionDeterministicShrink: partial.compactionDeterministicShrink,
       // G8：token 记账是否下沉原生（**默认 false ＝ TS**）。必须在此显式透传，
       // 否则「配置里写了」而 agent 读不到——本仓已出现过九次同形态的「声明未接线」。
-      nativeTokenAccounting: partial.nativeTokenAccounting,
+      // 阶段4-d-5：env 逃生口（`ATTESTKERN_NATIVE_TOKEN_ACCOUNTING=1/true`）在此启动期
+      // 解析（组合根唯一 env 读取点），core 不再自行读 env；真值表单一真源 =
+      // `NativeTokenAccounting` 的宽松解析（trim + 小写 + '1'/'true'）。
+      nativeTokenAccounting:
+        partial.nativeTokenAccounting ??
+        NativeTokenAccounting.resolveFlag(KernelEnv.raw(ENV.nativeTokenAccounting)),
       fragments: partial.fragments,
       native: partial.native,
       live: partial.live ?? new CompositeLiveView([new ConsoleLiveView()]),
@@ -307,7 +313,10 @@ export class ConfigFactory {
       interjection: partial.interjection,
       // R1 挂起协议声明式开关：消费点（ToolGate onApprovalTimeout / CapFlow / askUser 经
       // ApprovalSuspendPolicy）读 ResolvedConfig——显式透传，防止「声明未接线」同型事故。
-      approvalSuspend: partial.approvalSuspend,
+      // 阶段4-d-5：env 兜底（`ATTESTKERN_APPROVAL_SUSPEND=1` 仅使能）在此启动期解析
+      // （组合根唯一 env 读取点）；显式 true/false 仍优先于 env，语义不变。
+      approvalSuspend:
+        partial.approvalSuspend ?? (KernelEnv.raw(ENV.approvalSuspend) === '1' || undefined),
       authZenPolicy: partial.authZenPolicy,
       longTermMemoryScope: partial.longTermMemoryScope,
     };
