@@ -17,7 +17,7 @@ import { TokenEstimatorCalibrator } from '../../foundation/tokenEstimatorCalibra
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 import type { AuthorizationLedgerPort } from '../../contracts/ports/receipts/authorizationLedgerPort.ts';
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
-import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
+import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import { Id } from '../util/id.ts';

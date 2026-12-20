@@ -6,7 +6,7 @@ import type { RetrievalHit } from '../../src/contracts/ports/retrieval/retrieval
 import type { RetrievalAblationCase } from '../../src/contracts/ports/retrieval/retrievalAblationCase.ts';
 import { ContextualPrefixBuilder } from '../../src/foundation/contextualPrefixBuilder.ts';
 import { RetrievalFusion } from '../../src/kernel/retrieval/retrievalFusion.ts';
-import { RetrievalPoisoningGate } from '../../src/kernel/retrieval/retrievalPoisoningGate.ts';
+import { RetrievalPoisoningGate } from '../../src/kernel/util/retrievalPoisoningGate.ts';
 import { RetrievalAblation } from '../../src/kernel/retrieval/retrievalAblation.ts';
 
 const NOW = Date.parse('2026-12-16T12:00:00Z');

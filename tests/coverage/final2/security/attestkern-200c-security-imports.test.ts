@@ -23,13 +23,13 @@ import * as mod20 from '../../../../src/kernel/security/delegationTrustRegistry.
 import * as mod21 from '../../../../src/kernel/security/egressPolicy.ts';
 import * as mod22 from '../../../../src/kernel/security/egressPolicy/egressPolicyOptions.ts';
 import * as mod23 from '../../../../src/kernel/security/egressPolicy/egressVerdict.ts';
-import * as mod24 from '../../../../src/kernel/security/enforcementModeResolver.ts';
+import * as mod24 from '../../../../src/kernel/util/enforcementModeResolver.ts';
 import * as mod25 from '../../../../src/kernel/security/pinnedFetch.ts';
-import * as mod26 from '../../../../src/kernel/security/promptInjectionGuard.ts';
-import * as mod27 from '../../../../src/kernel/security/promptInjectionGuard/injectionHit.ts';
-import * as mod28 from '../../../../src/kernel/security/promptInjectionGuard/injectionScan.ts';
-import * as mod29 from '../../../../src/kernel/security/promptInjectionGuard/injectionSeverity.ts';
-import * as mod30 from '../../../../src/kernel/security/provenanceTracker.ts';
+import * as mod26 from '../../../../src/kernel/util/promptInjectionGuard.ts';
+import * as mod27 from '../../../../src/kernel/util/promptInjectionGuard/injectionHit.ts';
+import * as mod28 from '../../../../src/kernel/util/promptInjectionGuard/injectionScan.ts';
+import * as mod29 from '../../../../src/kernel/util/promptInjectionGuard/injectionSeverity.ts';
+import * as mod30 from '../../../../src/kernel/util/provenanceTracker.ts';
 import * as mod31 from '../../../../src/kernel/security/publicKeyDelegationVerifier.ts';
 import * as mod32 from '../../../../src/kernel/security/rbacPolicy.ts';
 import * as mod33 from '../../../../src/kernel/security/rbacPolicy/rbacPolicyOptions.ts';
@@ -46,7 +46,7 @@ import * as mod43 from '../../../../src/kernel/security/toolIntentPolicy.ts';
 import * as mod44 from '../../../../src/kernel/security/toolIntentPolicy/toolIntent.ts';
 import * as mod45 from '../../../../src/kernel/security/toolIntentPolicy/toolIntentDecision.ts';
 import * as mod46 from '../../../../src/kernel/security/toolIntentPolicy/toolIntentMode.ts';
-import * as mod47 from '../../../../src/kernel/security/toolOutputTrust.ts';
+import * as mod47 from '../../../../src/kernel/util/toolOutputTrust.ts';
 import * as mod48 from '../../../../src/kernel/security/toolRiskScorer.ts';
 import * as mod49 from '../../../../src/kernel/security/toolRiskScorer/riskScorerWeights.ts';
 

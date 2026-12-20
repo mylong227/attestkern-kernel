@@ -6,7 +6,7 @@ import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import { EventMerkle } from "../../receipts/eventMerkle.ts";
 import { Jcs } from "../../receipts/jcs.ts";
 import { ToolIntentPolicy } from "../toolIntentPolicy.ts";
-import { type ContentTrustTier } from "../toolOutputTrust.ts";
+import { type ContentTrustTier } from "../../util/toolOutputTrust.ts";
 import { ContextTaintAccumulator } from "./contextTaintAccumulator.ts";
 
 export class ContextTaint {

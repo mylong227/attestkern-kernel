@@ -13,7 +13,7 @@ import { log } from '../../../util/logger.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { RetrievalPoisoningGate } from '../../../retrieval/retrievalPoisoningGate.ts';
+import { RetrievalPoisoningGate } from '../../../util/retrievalPoisoningGate.ts';
 
 /** memory_search 默认返回片段数上限。 */
 const DEFAULT_LIMIT = 5;

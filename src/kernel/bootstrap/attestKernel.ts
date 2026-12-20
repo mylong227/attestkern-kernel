@@ -46,7 +46,7 @@ import { DisclosurePacks } from '../receipts/disclosurePack/disclosurePacks.ts';
 import { AttestKernelAssembler } from './attestKernelAssembler.ts';
 import { AttestKernelSupport } from './attestKernelSupport.ts';
 import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
-import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
+import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';

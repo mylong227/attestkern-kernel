@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 import { ToolResultPipeline } from '../../../../src/kernel/core/loop/toolResultPipeline.ts';
-import { PromptInjectionGuard } from '../../../../src/kernel/security/promptInjectionGuard.ts';
+import { PromptInjectionGuard } from '../../../../src/kernel/util/promptInjectionGuard.ts';
 import type { FileAttachment } from '../../../../src/contracts/ports/model/model.ts';
 import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 

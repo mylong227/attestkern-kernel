@@ -12,7 +12,7 @@ import { WorkflowStepStatuses } from './workflowStepStatuses.ts';
 
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
 import { Agent } from '../core/agent.ts';
-import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
+import { PromptInjectionGuard } from '../util/promptInjectionGuard.ts';
 import { SubagentEventBridge } from '../subagent/subagentEventBridge.ts';
 import { subagentRuntimeFactory } from '../subagent/subagentRuntimeFactory.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';

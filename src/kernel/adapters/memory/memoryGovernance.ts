@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { MemoryFact, MemoryProvenance } from '../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
-import { PromptInjectionGuard } from '../../security/promptInjectionGuard.ts';
+import { PromptInjectionGuard } from '../../util/promptInjectionGuard.ts';
 import type { MemoryAdmission } from "./memoryGovernance/memoryAdmission.ts";
 export type { MemoryAdmission } from "./memoryGovernance/memoryAdmission.ts";
 export type { MemoryProvenanceInput } from "./memoryGovernance/memoryProvenanceInput.ts";

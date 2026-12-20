@@ -1,5 +1,5 @@
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { ToolOutputTrust } from "../toolOutputTrust.ts";
+import { ToolOutputTrust } from "../../util/toolOutputTrust.ts";
 import type { ContextTaint } from "./contextTaint.ts";
 
 export class ContextTaintAccumulator {

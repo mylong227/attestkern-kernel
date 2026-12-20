@@ -10,7 +10,7 @@ import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log as logger } from '../util/logger.ts';
 import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
-import { RetrievalPoisoningGate } from '../retrieval/retrievalPoisoningGate.ts';
+import { RetrievalPoisoningGate } from '../util/retrievalPoisoningGate.ts';
 import type { SessionInjectorDeps } from "./sessionInjector/sessionInjectorDeps.ts";
 import type { SessionRecorder } from './sessionRecorder.ts';
 

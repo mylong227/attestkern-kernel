@@ -8,7 +8,7 @@ import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
 import { MemoryGovernance } from '../../memory/memoryGovernance.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { Shape } from '../../../util/shapeGuard/shape.ts';
-import { RetrievalPoisoningGate } from '../../../retrieval/retrievalPoisoningGate.ts';
+import { RetrievalPoisoningGate } from '../../../util/retrievalPoisoningGate.ts';
 
 /** 默认召回条数。 */
 const DEFAULT_RECALL_LIMIT = 5;

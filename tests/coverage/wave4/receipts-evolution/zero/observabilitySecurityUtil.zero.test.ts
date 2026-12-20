@@ -10,7 +10,7 @@ import * as msrc_kernel_observability_cacheHitRateWatch_cacheHitRateBreach_ts fr
 import * as msrc_kernel_observability_cacheHitRateWatch_cacheHitRateSample_ts from '../../../../../src/kernel/observability/cacheHitRateWatch/cacheHitRateSample.ts';
 import * as msrc_kernel_observability_traceCollectingEventPort_traceCollectingOptions_ts from '../../../../../src/kernel/observability/traceCollectingEventPort/traceCollectingOptions.ts';
 import * as msrc_kernel_security_egressPolicy_egressPolicyOptions_ts from '../../../../../src/kernel/security/egressPolicy/egressPolicyOptions.ts';
-import * as msrc_kernel_security_promptInjectionGuard_injectionScan_ts from '../../../../../src/kernel/security/promptInjectionGuard/injectionScan.ts';
+import * as msrc_kernel_security_promptInjectionGuard_injectionScan_ts from '../../../../../src/kernel/util/promptInjectionGuard/injectionScan.ts';
 import * as msrc_kernel_util_asyncChildProcess_runProcessOptions_ts from '../../../../../src/kernel/util/asyncChildProcess/runProcessOptions.ts';
 import * as msrc_kernel_maintenance_maintenanceRunner_maintenanceReport_ts from '../../../../../src/kernel/maintenance/maintenanceRunner/maintenanceReport.ts';
 

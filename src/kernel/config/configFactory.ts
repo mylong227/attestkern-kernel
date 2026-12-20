@@ -7,7 +7,7 @@ import { AuthZenFloorPolicy } from '../adapters/policy/authZenFloorPolicy.ts';
 import { CompositeLiveView } from '../adapters/live/compositeLiveView.ts';
 import { ConsoleLiveView } from '../adapters/live/consoleLiveView.ts';
 import { SessionAttachmentSpiller } from '../adapters/storage/sessionAttachmentSpiller.ts';
-import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
+import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
 import { BudgetModelAssembler } from './budgetModelAssembler.ts';
 import { EmbeddingStackAssembly } from './embeddingStackAssembly.ts';
 import { ToolStackAssembler } from './toolStackAssembler.ts';

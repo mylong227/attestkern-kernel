@@ -10,11 +10,11 @@ import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/
 import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import { EgressPolicy } from '../../../../src/kernel/security/egressPolicy.ts';
-import { PromptInjectionGuard } from '../../../../src/kernel/security/promptInjectionGuard.ts';
+import { PromptInjectionGuard } from '../../../../src/kernel/util/promptInjectionGuard.ts';
 import { SsrfPolicy } from '../../../../src/kernel/security/ssrfPolicy.ts';
 import { SsrfGuard } from '../../../../src/kernel/security/ssrfGuard.ts';
 import { ToolIntentPolicy } from '../../../../src/kernel/security/toolIntentPolicy.ts';
-import { ToolOutputTrust } from '../../../../src/kernel/security/toolOutputTrust.ts';
+import { ToolOutputTrust } from '../../../../src/kernel/util/toolOutputTrust.ts';
 import { TaintAttestationBuilder } from '../../../../src/kernel/security/taintAttestationBuilder.ts';
 import { ToolRiskScorer } from '../../../../src/kernel/security/toolRiskScorer.ts';
 import { DelegationChain } from '../../../../src/kernel/security/delegationChain.ts';

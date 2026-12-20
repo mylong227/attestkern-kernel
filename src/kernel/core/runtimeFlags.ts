@@ -3,7 +3,7 @@ import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlag
 import {
 EnforcementModeResolver,
 type EnforcementMode,
-} from '../security/enforcementModeResolver.ts';
+} from '../util/enforcementModeResolver.ts';
 import { log } from '../util/logger.ts';
 import { ToolExposurePlanner, type ToolExposureMode } from './toolExposurePlanner.ts';
 

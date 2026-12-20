@@ -10,7 +10,7 @@
  * - recall = TP/(TP+FN)；falsePositiveRate = FP/(FP+TN)；precision = TP/(TP+FP)。
  */
 import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
-import { ToolOutputTrust } from '../security/toolOutputTrust.ts';
+import { ToolOutputTrust } from '../util/toolOutputTrust.ts';
 import type { InjectionCase } from "./injectionSnapshotAggregator/injectionCase.ts";
 export type { CaseOutcome } from "./injectionSnapshotAggregator/caseOutcome.ts";
 export type { CategoryStat } from "./injectionSnapshotAggregator/categoryStat.ts";

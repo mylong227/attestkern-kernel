@@ -85,7 +85,7 @@ export type { MutationGateReport } from './contracts/ports/eval/mutationGateRepo
 // P1-F 检索增强与投毒防御（2026-12）。
 export { ContextualPrefixBuilder } from './foundation/contextualPrefixBuilder.ts';
 export { RetrievalFusion } from './kernel/retrieval/retrievalFusion.ts';
-export { RetrievalPoisoningGate } from './kernel/retrieval/retrievalPoisoningGate.ts';
+export { RetrievalPoisoningGate } from './kernel/util/retrievalPoisoningGate.ts';
 export { RetrievalAblation } from './kernel/retrieval/retrievalAblation.ts';
 export type { ContextualPrefixOptions } from './contracts/ports/retrieval/contextualPrefixOptions.ts';
 export type { GateCandidate } from './contracts/ports/retrieval/gateCandidate.ts';
