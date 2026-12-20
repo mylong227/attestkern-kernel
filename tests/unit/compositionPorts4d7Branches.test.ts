@@ -37,20 +37,34 @@ const baseConfigOf = (workspaceRoot: string) => ({
   riskAcknowledgement: 'unsafe-adapter-combination' as const,
 });
 
-test('cacheGuard.hitRateFloor 有/无：组合根按门限构造观测器（cacheWatchOf 双分支）', async () => {
+test('cacheGuard.hitRateFloor 有/无：从用户配置经 build 透传到组合根观测器（端到端接线判据）', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-4d7-cachewatch-'));
   try {
-    // 直接覆盖 ResolvedConfig 的 contextPolicy 段（ConfigFactory.build 目前未透传该段，
-    // 属历史「声明未接线」债务，另案处理）；此处只验组合根按门限构造观测器的分支。
-    const base = ConfigFactory.build(baseConfigOf(root));
-    const guarded = await Runtime.createRuntime({
-      ...base,
-      contextPolicy: { cacheGuard: { hitRateFloor: 0.5 } },
-    });
-    assert.ok(guarded.cacheHitRateWatch !== undefined, '配置了门限应构造观测器');
+    // 不直接覆盖 ResolvedConfig：必须走 ConfigFactory.build，才能抓住「声明未接线」同型事故。
+    const guarded = await Runtime.createRuntime(
+      ConfigFactory.build({
+        ...baseConfigOf(root),
+        contextPolicy: { cacheGuard: { hitRateFloor: 0.5 } },
+      }),
+    );
+    assert.ok(guarded.cacheHitRateWatch !== undefined, '用户配置门限应经 build 透传并构造观测器');
 
     const unguarded = await Runtime.createRuntime(ConfigFactory.build(baseConfigOf(root)));
     assert.equal(unguarded.cacheHitRateWatch, undefined, '无门限不构造观测器（观测关闭）');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('ConfigFactory.build 透传 contextPolicy：门限进 ResolvedConfig 顶层字段', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-4d7-policypass-'));
+  try {
+    const resolved = ConfigFactory.build({
+      ...baseConfigOf(root),
+      contextPolicy: { cacheGuard: { hitRateFloor: 0.5 } },
+    });
+    assert.deepEqual(resolved.contextPolicy, { cacheGuard: { hitRateFloor: 0.5 } });
+    assert.equal(ConfigFactory.build(baseConfigOf(root)).contextPolicy, undefined, '未配置时不虚构策略段');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
