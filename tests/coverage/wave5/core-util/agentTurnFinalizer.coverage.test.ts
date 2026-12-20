@@ -18,6 +18,7 @@ import type { ContextCacheReadoutTotals } from '../../../../src/contracts/ports/
 import type { ToolResultBudgetReadout } from '../../../../src/contracts/ports/composition/toolResultBudgetReadout.ts';
 import { AgentTurnFinalizer } from '../../../../src/kernel/core/agentTurnFinalizer.ts';
 import { CancellationToken } from '../../../../src/kernel/core/loop/cancellationToken.ts';
+import { CacheHitRateWatch } from '../../../../src/kernel/observability/cacheHitRateWatch.ts';
 import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { SteeringQueue } from '../../../../src/kernel/core/steering/steeringQueue.ts';
 
@@ -43,6 +44,9 @@ const guardedRuntimeOf = (overrides: Partial<Record<string, unknown>> = {}): Att
   ({
     // 阶段4-d-6-a：组合根解析后的策略注入快照（hitRateFloor 0.5）。
     contextPolicy: { degradeLadder: { shapersAggressive: false, compactionForce: false }, cacheGuard: { hitRateFloor: 0.5 } },
+    // 阶段4-d-7：观测器改由组合根注入端口（core 不再现场 new）——夹具须同姿势注入，
+    // 否则 cacheWatch 恒 undefined，原本「有守卫判定」的分支全部走不到。
+    cacheHitRateWatch: new CacheHitRateWatch(50),
     retrieval: {},
     ...overrides,
   }) as unknown as AttestRuntime;
