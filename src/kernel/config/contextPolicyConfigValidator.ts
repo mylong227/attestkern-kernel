@@ -7,10 +7,10 @@
  */
 
 import type { ContextPolicyConfig } from '../../contracts/ports/config/contextPolicyConfig.ts';
+import type { ResolvedContextPolicy } from '../../contracts/ports/config/resolvedContextPolicy.ts';
 import type { FileConfig } from './configFile.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import type { FactoryDefaults } from "./contextPolicyConfigValidator/factoryDefaults.ts";
-import type { ResolvedContextPolicy } from "./contextPolicyConfigValidator/resolvedContextPolicy.ts";
 import { Shape } from '../util/shapeGuard/shape.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
@@ -72,4 +72,5 @@ export class ContextPolicyConfigValidator {
     };
   }
 }
-export type { ResolvedContextPolicy } from "./contextPolicyConfigValidator/resolvedContextPolicy.ts";
+/** 值对象真源已迁 contracts/ports/config（阶段4-d-6-a，ADR-007）；此处 re-export 为过渡委托（阶段5退役）。 */
+export type { ResolvedContextPolicy } from "../../contracts/ports/config/resolvedContextPolicy.ts";

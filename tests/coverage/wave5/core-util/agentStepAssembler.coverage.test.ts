@@ -104,13 +104,14 @@ test('检索供给：bm25 + rewriter=model + rerank=model + 弱证据阈值 + �
     depsOf({
       runtime: runtimeOf(
         {
-          retrievalContext: { mode: 'bm25', rewriter: 'model', rerank: 'model', maxSnippets: 2, maxTokens: 64 },
           promptInjectionGuardThresholds: { weak: 0.3 },
         },
         {
           budgetDegrade: { shouldDegrade: false },
           // 阶段4-d-3：供给启用 ⇒ 必须装配工厂（core 只认端口；缺失 fail-closed NOT_CONFIGURED）。
           retrievalContextSupplyFactory: new RetrievalContextSupplyFactory(modelOf() as never),
+          // 阶段4-d-6-a：策略解析结果是组合根注入（core 不再读 config 段自解析）。
+          retrievalContextPolicy: { mode: 'bm25', rewriter: 'model', rerank: 'model', maxSnippets: 2, maxTokens: 64 },
         },
       ),
       capflowAssessor: { observeInjection: () => undefined },
@@ -124,8 +125,11 @@ test('检索供给：bm25 但 rewriter/rerank 保持 off（工厂不再构造模
   const runner = AgentStepAssembler.assemble(
     depsOf({
       runtime: runtimeOf(
-        { retrievalContext: { mode: 'bm25', rewriter: 'off', rerank: 'off', maxSnippets: 1, maxTokens: 32 } },
-        { retrievalContextSupplyFactory: new RetrievalContextSupplyFactory(modelOf() as never) },
+        {},
+        {
+          retrievalContextSupplyFactory: new RetrievalContextSupplyFactory(modelOf() as never),
+          retrievalContextPolicy: { mode: 'bm25', rewriter: 'off', rerank: 'off', maxSnippets: 1, maxTokens: 32 },
+        },
       ),
     }),
     turnOf(),
@@ -138,9 +142,10 @@ test('检索供给：供给启用但工厂缺席 ⇒ fail-closed NOT_CONFIGURED�
     () =>
       AgentStepAssembler.assemble(
         depsOf({
-          runtime: runtimeOf({
-            retrievalContext: { mode: 'bm25', rewriter: 'off', rerank: 'off', maxSnippets: 1, maxTokens: 32 },
-          }),
+          runtime: runtimeOf(
+            {},
+            { retrievalContextPolicy: { mode: 'bm25', rewriter: 'off', rerank: 'off', maxSnippets: 1, maxTokens: 32 } },
+          ),
         }),
         turnOf(),
       ),

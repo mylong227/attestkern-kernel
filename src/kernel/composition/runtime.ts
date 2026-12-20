@@ -13,6 +13,9 @@ import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletio
 import { ApprovalSuspendPolicy } from '../core/approvalSuspendPolicy.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
+import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
+import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import { sharedRepoMapEnginePool } from '../context/repoMap/repoMapEnginePool.ts';
 import { FilesystemInstructionReader } from '../context/projectInstructions/filesystemInstructionReader.ts';
 import {
@@ -137,6 +140,9 @@ export class Runtime {
       mcpCtaContext: new McpCtaContext(), host: new DefaultHostFacade(), // 3.4-c3-e/f：CTA 上下文 + 宿主能力门面，owner=Runtime
       flags: RuntimeFlags.fromProcess(KernelEnv.current()), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
       envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
+      // 阶段4-d-6-a（ADR-007）：配置校验器是启动期服务——组合根 resolve 一次注入，core 只消费解析结果。
+      contextPolicy: ContextPolicyConfigValidator.resolve(ConfigSections.of(config, 'tools').contextPolicy),
+      retrievalContextPolicy: RetrievalContextConfigValidator.resolve(ConfigSections.of(config, 'tools').retrievalContext),
       model: config.model,
       tools: config.tools,
       storage: config.storage,

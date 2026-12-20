@@ -42,14 +42,15 @@ const depsOf = (observeInjection: () => void): never =>
         workspaceRoot: 'C:\\attestkern-cov-y-ws',
         compactionMaxTokens: 4096,
         compactionKeepRecent: 2,
-        retrievalContext: {
-          mode: 'bm25',
-          rewriter: 'model',
-          rerank: 'model',
-          maxSnippets: 2,
-          maxTokens: 64,
-        },
         promptInjectionGuardThresholds: { weak: 0.3 },
+      },
+      // 阶段4-d-6-a：策略解析结果是组合根注入（core 不再读 config 段自解析）。
+      retrievalContextPolicy: {
+        mode: 'bm25',
+        rewriter: 'model',
+        rerank: 'model',
+        maxSnippets: 2,
+        maxTokens: 64,
       },
       model: { name: 'probe-model', generate: async () => ({ text: '' }) },
       tools: { lastFailure: () => undefined },

@@ -2,9 +2,8 @@ import type { ContextCacheReadout } from '../../contracts/ports/composition/cont
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { EvolutionController } from '../../contracts/ports/runtime/evolution.ts';
-import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
-import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
+import { ConfigPolicyDefaults } from './configPolicyDefaults.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
@@ -50,8 +49,9 @@ export class AgentTurnFinalizer {
     this.sessions = options.sessions;
     this.steering = options.steering;
     // M65 缓存守卫：门限配置才构造观测器（缺省 off 零行为）。
-    const hitRateFloor = ContextPolicyConfigValidator.resolve(
-      ConfigSections.of(options.runtime.config, 'tools').contextPolicy,
+    // 阶段4-d-6-a（ADR-007）：策略快照由组合根解析注入；缺注入按确定性出厂口径兜底。
+    const hitRateFloor = (
+      options.runtime.contextPolicy ?? ConfigPolicyDefaults.contextPolicy
     ).cacheGuard.hitRateFloor;
     if (hitRateFloor !== undefined) {
       this.cacheWatch = new CacheHitRateWatch(hitRateFloor * 100);

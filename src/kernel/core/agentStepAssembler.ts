@@ -1,13 +1,12 @@
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { CompletionGate } from '../../contracts/ports/runtime/completionGate/completionGate.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
-import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
-import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
 import type { RetrievalContextPort } from '../../contracts/ports/context/retrievalContextPort.ts';
 import type { RepoMapInjectorPort } from '../../contracts/ports/context/repoMapInjectorPort.ts';
 import type { ContextCompactor } from '../context/contextCompactor.ts';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { RetrievalSupplyFormat } from '../util/retrievalSupplyFormat.ts';
+import { ConfigPolicyDefaults } from './configPolicyDefaults.ts';
 import { ToolResultBudgetMeter } from '../observability/toolResultBudgetMeter.ts';
 import { AgentCompactor } from './agentCompactor.ts';
 import { AgentLimits } from './agentLimits.ts';
@@ -122,7 +121,9 @@ export class AgentStepAssembler {
     compactor: ContextCompactor,
     recorder: SessionRecorder,
   ): RetrievalContextPort | undefined {
-    const retrievalPolicy = RetrievalContextConfigValidator.resolve(sections.tools.retrievalContext);
+    // 阶段4-d-6-a（ADR-007）：策略解析是启动期服务——组合根 resolve 注入，core 只读快照；
+    // 缺注入（直构夹具）按确定性出厂口径兜底，配置段不再暗改 core。
+    const retrievalPolicy = deps.runtime.retrievalContextPolicy ?? ConfigPolicyDefaults.retrievalContext;
     if (retrievalPolicy.mode === 'off') {
       return undefined;
     }
@@ -208,8 +209,8 @@ export class AgentStepAssembler {
   }): StepRunner {
     const { deps, sections, turn, compactor, sessionState, retrievalContext, repoMap } = input;
     const { recorder, cancel, reasoningEffort, policySnapshotHash, effectJournal, authorizationLedger } = turn;
-    // M63 上下文工程策略：解析降档阶梯（缺省两级全关 = 当前行为快照；解析与校验同源）。
-    const contextPolicy = ContextPolicyConfigValidator.resolve(sections.tools.contextPolicy);
+    // M63 上下文工程策略：组合根解析注入（缺省两级全关 = 出厂口径快照；阶段4-d-6-a）。
+    const contextPolicy = deps.runtime.contextPolicy ?? ConfigPolicyDefaults.contextPolicy;
     return new StepRunner({
       model: deps.runtime.model,
       // 阶段 1 / M1：核心旋钮快照随组合根注入，StepRunner 三协作者共享同一份解析结果。

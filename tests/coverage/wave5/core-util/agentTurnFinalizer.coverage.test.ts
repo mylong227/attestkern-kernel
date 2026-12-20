@@ -32,7 +32,8 @@ const readoutOf = (overrides: Partial<ContextCacheReadout> = {}): ContextCacheRe
 /** 造一个只带收尾所需字段的运行时（其余经组合根注入的端口缺省 absent）。 */
 const runtimeOf = (overrides: Partial<Record<string, unknown>> = {}): AttestRuntime =>
   ({
-    config: { contextPolicy: { cacheGuard: {} } },
+    // 阶段4-d-6-a：策略快照由组合根注入（缺省 undefined = 出厂口径全关，无守卫）。
+    contextPolicy: { degradeLadder: { shapersAggressive: false, compactionForce: false }, cacheGuard: { hitRateFloor: undefined } },
     retrieval: {},
     ...overrides,
   }) as unknown as AttestRuntime;
@@ -40,7 +41,8 @@ const runtimeOf = (overrides: Partial<Record<string, unknown>> = {}): AttestRunt
 /** 造一个带缓存守卫门限的运行时。 */
 const guardedRuntimeOf = (overrides: Partial<Record<string, unknown>> = {}): AttestRuntime =>
   ({
-    config: { contextPolicy: { cacheGuard: { hitRateFloor: 0.5 } } },
+    // 阶段4-d-6-a：组合根解析后的策略注入快照（hitRateFloor 0.5）。
+    contextPolicy: { degradeLadder: { shapersAggressive: false, compactionForce: false }, cacheGuard: { hitRateFloor: 0.5 } },
     retrieval: {},
     ...overrides,
   }) as unknown as AttestRuntime;

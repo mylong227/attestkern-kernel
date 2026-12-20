@@ -1,4 +1,6 @@
 import type { ResolvedConfig } from '../config/resolvedConfig.ts';
+import type { ResolvedContextPolicy } from '../config/resolvedContextPolicy.ts';
+import type { RetrievalContextPolicy } from '../context/retrievalContextPort/retrievalContextPolicy.ts';
 import type { ContextCacheReadoutStore } from './contextCacheReadout.ts';
 import type { ToolResultBudgetReadoutStore } from './toolResultBudgetReadout.ts';
 
@@ -70,6 +72,18 @@ export interface AttestRuntime {
    * 以保持直接构造 AttestRuntime 的测试夹具/嵌入方零破坏（该兜底只在组合根之外发生）。
    */
   readonly envSnapshot?: NodeJS.ProcessEnv | undefined;
+  /**
+   * 上下文工程策略解析快照（阶段4-d-6-a，ADR-007）：组合根在 `createRuntime` 里对配置段
+   * `resolve` 一次注入，core 只消费注入值，不再 import 配置校验器实现。缺省 undefined 时
+   * core 按确定性出厂口径兜底（阶梯全关 + 无门限，见 core/configPolicyDefaults）——直接
+   * 构造 runtime 的夹具/嵌入方要生效 `contextPolicy` 配置段请注入解析结果。
+   */
+  readonly contextPolicy?: ResolvedContextPolicy | undefined;
+  /**
+   * 检索供给策略解析快照（阶段4-d-6-a，ADR-007）：组合根解析注入；缺省 undefined 时 core
+   * 按确定性出厂口径兜底（mode off，检索供给关闭）——与旧「配置段缺省」行为逐值一致。
+   */
+  readonly retrievalContextPolicy?: RetrievalContextPolicy | undefined;
   /** 模型端口。 */
   readonly model: ModelPort;
   /** 工具端口。 */

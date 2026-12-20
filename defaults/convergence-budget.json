@@ -3,12 +3,12 @@
   "updatedAt": "2026-12-20",
   "metrics": {
     "src.lines": {
-      "max": 204489,
-      "note": "理由：阶段4-d-5-b core env 注入收口（ADR-007）：RuntimeFlags fromProcess/intEnv 参数必填 + resolve 兜底改确定性空表 + 新增 toolExposureMode 端口 getter、approvalSuspend/nativeToken env 兜底上移启动期 configFactory、longHorizon/toolResourceGate/toolExposurePlanner 参数必填、docs/注释与测试夹具同步。一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时同步清理），风险指标零上调。"
+      "max": 204546,
+      "note": "理由：阶段4-d-6-a 配置校验器端口化（ADR-007）：ResolvedContextPolicy 值对象迁 contracts、AttestRuntime 新增 contextPolicy/retrievalContextPolicy 注入字段、core 缺省快照常量（configPolicyDefaults）与组合根解析注入；含 4-d-5-b 历史额度。一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时同步清理），风险指标零上调。"
     },
     "src.files": {
-      "max": 3045,
-      "note": "理由：阶段4-d-3 检索供给/repo-map 注入器工厂端口化（ADR-007 第 2 类）：新增工厂端口契约 5 文件 + RetrievalSupplyFormat + 组合根两工厂。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
+      "max": 3046,
+      "note": "理由：阶段4-d-6-a 配置校验器端口化（ADR-007）：新增 contracts/ports/config/resolvedContextPolicy.ts 值对象真源与 core/configPolicyDefaults.ts 缺省快照常量（旧 config 值对象文件已删，净 +1）。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
     },
     "src.exportClasses": {
       "max": 994,
