@@ -9,7 +9,6 @@ import { SessionScopedState } from './session/sessionScopedState.ts';
 import { RetrievalSupplyFormat } from '../util/retrievalSupplyFormat.ts';
 import type { RepoMapInjectorPort } from '../../contracts/ports/context/repoMapInjectorPort.ts';
 import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
-import { ProjectInstructions } from '../context/projectInstructions.ts';
 import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
 import type { RequestOverhead } from '../../contracts/ports/context/contextCompactor/requestOverhead.ts';
 import { CompactionStateCodec } from '../util/compactionStateCodec.ts';
@@ -314,9 +313,12 @@ export class StepContextBuilder {
     if (this.deps.workspaceRoot === undefined || this.deps.projectInstructionsEnabled === false) {
       return [];
     }
-    const instructions = await (this.deps.projectInstructionsLoader !== undefined
-      ? this.deps.projectInstructionsLoader.loadCached({ workspaceRoot: this.deps.workspaceRoot })
-      : ProjectInstructions.loadProjectInstructions({ workspaceRoot: this.deps.workspaceRoot }));
+    // 阶段4-d-7：常驻指令加载是 IO 服务，只经组合根注入的 loader 端口消费；
+    // 缺注入即 fail-closed 返回空（不现场读盘），与「无可用指令」同口径。
+    if (this.deps.projectInstructionsLoader === undefined) return [];
+    const instructions = await this.deps.projectInstructionsLoader.loadCached({
+      workspaceRoot: this.deps.workspaceRoot,
+    });
     return instructions === null ? [] : [instructions.content];
   }
 

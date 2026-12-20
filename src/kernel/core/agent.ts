@@ -19,7 +19,7 @@ import type { AuthorizationLedgerPort } from '../../contracts/ports/receipts/aut
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
-import { SkillRegistry } from '../skill/skillRegistry.ts';
+import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { Id } from '../util/id.ts';
 import { log, Logger } from '../util/logger.ts';
 import type { ReasoningEffort } from '../util/reasoningBudget.ts';
@@ -143,7 +143,7 @@ export class Agent implements AgentPort {
     /** 运行时组合根：提供模型、工具、审批、沙箱、存储、事件总线等全部依赖。 */
     private readonly runtime: AttestRuntime,
     /** 可选技能注册表：会话启动时按 prompt 匹配命中技能，渲染为 system 事件注入。 */
-    skills?: SkillRegistry,
+    skills?: SkillRegistryPort,
   ) {
     // 阶段 1 / M1：运维旋钮取组合根注入的启动期快照；缺注入按确定性空表解析（全默认口径）。
     this.flags = RuntimeFlags.resolve(runtime.flags);
