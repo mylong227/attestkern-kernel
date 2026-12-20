@@ -58,8 +58,8 @@
 ## 6. 测试、门禁、性能、提交
 
 - 行为/契约测试经公开端口观察；配置 slice 有缺省/覆盖/非法/未知键/跨字段/安全回退矩阵；新服务测失败/超时/取消/拒绝/并发隔离；fake 构造注入，不靠静态 reset。重构前先写 characterization，结构迁移与行为修改分开提交；新模块先有消费者契约测试。
-- 不得靠放水过门禁：不新增 any/裸 throw/console；不以新增 v8 ignore、降覆盖/安全阈值、上调 drift 预算、删失败测试/改期望过关。临时豁免需 owner/理由/到期条件，安全/fail-closed 不豁免。
-- 门禁防真实风险不是凑体量：不以 `src.lines/files/exportClasses` 或静态类数量为目标；优先模块依赖矩阵、core 具体依赖 0、配置 owner/consumer、公开面显式、扩展变更面、端口契约、性能基线。体量预算只是迁移护栏；不把可绕过的正则计数当保证。尚未机器强制的规则，评审现在即按其拒绝新增违规，登记迁移 fitness function。
+- 不得靠放水过门禁：不新增 any/裸 throw/console；不以新增 v8 ignore、降覆盖/安全阈值、上调 drift 预算、删失败测试/改期望过关。临时豁免需 owner/理由/到期条件，安全/fail-closed 不豁免（风险指标永不上调；体量项已退役为观察，不再有可提的预算）。
+- 门禁防真实风险不是凑体量：不以 `src.lines/files/exportClasses` 或静态类数量为目标；优先模块依赖矩阵、core 具体依赖 0、配置 owner/consumer、公开面显式、扩展变更面、端口契约、性能基线。`src.lines/files/exportClasses/docs.bytes/scripts.lines` 已退役为 **只观察**（`drift:check` 仍打印实测但不阻断、不写回预算、不接受 note 提额），不再作为成功指标；风险指标（envSites/bareReads/bareThrows/unknownSites/sourceText/v8Ignores 等）仍只降不升。尚未机器强制的规则，评审现在即按其拒绝新增违规，登记迁移 fitness function。
 - 性能先基线与容差：保持进程内直接引用，不引入反射/运行时构造；冷启动、每回合 p95、内存无无解释回退；静态缓存迁实例时保留实测收益（显式共享池/端口），不丢缓存；可选重包延迟加载。
 - 每项工作一个 conventional commit；提交前干净树跑完整 `npm run verify` 并看尾部；同步导出/类型/配置/测试/脚本/文档/预算。规则变更同步本文件、skill、随包 harness-core 技能，并在 ADR 或 PR/变更说明记录取代的旧规则、迁移影响与待办；不引用不存在的 ADR 当依据。Win32/Git Bash 写文件按工具约定防 CRLF；复杂替换写脚本文件再执行，禁内联 `node -e` 转义。
 

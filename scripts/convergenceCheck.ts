@@ -38,18 +38,21 @@ export class ConvergenceCheck {
       label: '源码物理行',
       unit: '行',
       measure: (root) => ConvergenceCheck.srcLinesOf(root),
+      observeOnly: true,
     },
     {
       id: 'src.files',
       label: '源码文件',
       unit: '个',
       measure: (root) => ConvergenceCheck.srcTextsOf(root).files.length,
+      observeOnly: true,
     },
     {
       id: 'src.exportClasses',
       label: '导出类',
       unit: '个',
       measure: (root) => ConvergenceCheck.srcMatchesOf(root, /^export (?:abstract )?class /gm),
+      observeOnly: true,
     },
     {
       id: 'pkg.subpaths',
@@ -133,12 +136,14 @@ export class ConvergenceCheck {
       label: '活文档体积',
       unit: '字节',
       measure: (root) => ConvergenceCheck.docBytesOf(root),
+      observeOnly: true,
     },
     {
       id: 'scripts.lines',
       label: '门禁脚本物理行',
       unit: '行',
       measure: (root) => ConvergenceCheck.scriptLinesOf(root),
+      observeOnly: true,
     },
     {
       id: 'verify.gates',
@@ -215,7 +220,7 @@ export class ConvergenceCheck {
    * @returns 问题列表（空 = 通过）。
    */
   public static problemsOf(
-    rows: readonly { readonly id: string; readonly actual: number }[],
+    rows: readonly Pick<DriftRow, 'id' | 'actual' | 'observeOnly'>[],
     budget: BudgetFile,
   ): string[] {
     const problems: string[] = [];
@@ -226,6 +231,7 @@ export class ConvergenceCheck {
       }
     }
     for (const row of rows) {
+      if (row.observeOnly === true) continue;
       const entry = budget.metrics[row.id];
       if (entry === undefined) {
         problems.push(`指标「${row.id}」缺少预算——新增指标必须 --update 建立基线`);
@@ -254,6 +260,7 @@ export class ConvergenceCheck {
         unit: metric.unit,
         actual: value,
         max: budget?.metrics[metric.id]?.max ?? value,
+        ...(metric.observeOnly === true ? { observeOnly: true } : {}),
       };
     });
   }
@@ -296,6 +303,7 @@ export class ConvergenceCheck {
       };
     }
     for (const row of rows) {
+      if (row.observeOnly === true) continue;
       const previous = current?.metrics[row.id];
       if (previous !== undefined && row.actual > previous.max && !force) {
         problems.push(
@@ -350,9 +358,9 @@ export class ConvergenceCheck {
     const header = ['指标', '预算', '实测', '余量'];
     const body = rows.map((row) => [
       `${row.id}（${row.label}）`,
-      String(row.max),
+      row.observeOnly === true ? '观察' : String(row.max),
       String(row.actual),
-      String(row.max - row.actual),
+      row.observeOnly === true ? '—' : String(row.max - row.actual),
     ]);
     const widths = header.map((cell, index) =>
       Math.max(widthOf(cell), ...body.map((line) => widthOf(line[index] ?? ''))),

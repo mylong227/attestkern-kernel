@@ -32,6 +32,7 @@ interface Budget {
 interface Row {
   readonly id: string;
   readonly actual: number;
+  readonly observeOnly?: boolean;
 }
 
 /** 门禁模块最小面（不触发全仓实测）。 */
@@ -220,8 +221,8 @@ test('run：带 --reason 时写盘且 note 是理由（--reason 的值不被当�
           version: 1,
           updatedAt: '2026-12-11',
           metrics: {
-            'src.lines': { max: 1, note: '旧口径说明' },
-            'src.files': { max: 999, note: '保留的说明' },
+            'config.fields': { max: 1, note: '旧口径说明' },
+            'pkg.subpaths': { max: 999, note: '保留的说明' },
           },
         },
         null,
@@ -233,10 +234,19 @@ test('run：带 --reason 时写盘且 note 是理由（--reason 的值不被当�
     const written = JSON.parse(
       readFileSync(join(directory, 'defaults/convergence-budget.json'), 'utf8'),
     ) as Budget;
-    assert.equal(written.metrics['src.lines']?.note, '理由：AST 口径升级');
-    assert.equal(written.metrics['src.files']?.note, '保留的说明');
+    assert.equal(written.metrics['config.fields']?.note, '理由：AST 口径升级');
+    assert.equal(written.metrics['pkg.subpaths']?.note, '保留的说明');
     assert.equal(JSON.stringify(written).includes('--force 上调'), false);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('观察指标：体量项既不阻断也不写回预算（阶段5体量 KPI 退役）', async () => {
+  const check = await load();
+  const observed = [{ id: 'src.lines', actual: 999999, observeOnly: true }];
+  assert.deepEqual(check.problemsOf(observed, budgetOf({})), []);
+  const next = check.nextBudgetOf(observed, budgetOf({ 'src.lines': 10 }), false);
+  assert.deepEqual(next.problems, []);
+  assert.deepEqual(Object.keys(next.budget.metrics), []);
 });

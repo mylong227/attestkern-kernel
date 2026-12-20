@@ -171,7 +171,7 @@ description: AttestKernel 项目代码标准（架构边界、依赖注入、配
 1. **行为与契约测试优先**：测试经公开端口/模块入口观察行为；每个配置 slice 有缺省/覆盖/非法/未知键/跨字段/安全回退矩阵；新服务有失败/超时/取消/权限拒绝/并发隔离测试。要用构造注入 fake，不依赖静态全局 reset。
 2. **重构先 characterization**：迁移旧静态服务/模块前写现有真实样例的等价测试，保持事件/顺序/哈希/错误码；结构迁移与行为修改分开提交，不在同一 PR 混搬目录、改语义、改配置键。新模块接口先有消费者契约测试。
 3. **不得靠放水过门禁**：不新增 `any`/裸 throw/console；不通过新增 `v8 ignore`、下调覆盖率/安全阈值、上调 drift 预算、删除失败测试或改期望值来过关。确需临时豁免要有 owner、理由、到期条件/版本（ADR/条目），安全/fail-closed 不豁免。
-4. **门禁要防风险不是凑体量**：不要新增/攀比 `src.lines/files/exportClasses` 或静态类数量目标；优先模块依赖矩阵、`runtime-core` 具体依赖 0、配置字段 owner/consumer 完整、公开面显式、不纯静态服务零新增、扩展变更面/端口契约、性能基线等 fitness functions。现有体量预算是观察/迁移期护栏，不是设计目标。把正则/计数用于能绕过的检查不当作保证；有条件的规则用真实模块/类型解析。
+4. **门禁要防风险不是凑体量**：不要新增/攀比 `src.lines/files/exportClasses` 或静态类数量目标；优先模块依赖矩阵、`runtime-core` 具体依赖 0、配置字段 owner/consumer 完整、公开面显式、不纯静态服务零新增、扩展变更面/端口契约、性能基线等 fitness functions。`src.lines/files/exportClasses/docs.bytes/scripts.lines` 已退役为**只观察**（`drift:check` 打印实测但不阻断、不写回预算、拒绝 note 提额），不是成功指标；风险指标（envSites/bareReads/bareThrows/unknownSites/sourceText/v8Ignores 等）仍只降不升。把正则/计数用于能绕过的检查不当作保证；有条件的规则用真实模块/类型解析。
 5. **性能是验收项**：模块化/注入保持进程内直接引用，不引入反射查找/运行时构造图。先测基线再定容差；冷启动、每回合 p95、内存不能有显著/无解释回退。把静态缓存迁实例时保留其真实收益（用显式共享端口/池），不能为了“去静态”丢缓存导致性能退化。可选重能力延迟加载。
 6. **提交**：每项工作一个 conventional commit；提交前在干净树运行完整 `npm run verify` 并看尾部；导出符号/类型/配置/文档/预算/tests/scripts 同步改齐。提交说明写清为何旧预算不可达，不为通过门禁扩预算。Win32 Git Bash 写文件按工具约定、防 CRLF；不用内联 `node -e` 做复杂替换（脚本文件执行）。
 7. **规则本身也受治理**：对本 skill/`AGENTS.md` 的修订需同步两处并说明取代了哪条旧规则/迁移影响。若新事实推翻假设，在 ADR（当前尚无 `docs/adr/` 时至少在 PR/变更说明记录 Context/Decision/Status/Consequences/迁移任务，并登记补 ADR 的待办）中记录并更新规则；不得引用尚未存在的 ADR 当既有依据。不要让过期文档或历史注释代替机器/评审可验证的契约。

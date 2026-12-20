@@ -6,4 +6,6 @@ export interface DriftRow {
   readonly unit: string;
   readonly actual: number;
   readonly max: number;
+  /** 观察指标（只读展示，不参与 problemsOf/预算上调）。 */
+  readonly observeOnly?: boolean;
 }

@@ -1,19 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-21",
   "metrics": {
-    "src.lines": {
-      "max": 205403,
-      "note": "理由：阶段4-d-7（11 批）core 具体依赖清零——11 批纯算法/值对象归 foundation/util、有状态服务端口化（缓存守卫/意图策略/策略快照/校准台账）、archCheck 硬门禁；净增端口契约与薄委托行。另 +3 行清偿 4-d-7 遗留债务：ConfigFactory.build 透传 contextPolicy（生产路径 hitRateFloor 门限此前恒不可达），附端到端接线判据。含 4-d-6-a/b、4-d-5-b 历史额度。一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时同步清理），风险指标零上调。"
-    },
-    "src.files": {
-      "max": 3078,
-      "note": "理由：阶段4-d-7：新增 contracts 端口（CacheHitRateWatchPort/ToolIntentPolicyPort/PolicySnapshotBuilderPort/CalibrationUnitsJournalPort 及类型）、util 新类（ToolIntentClassifier/ToolIntentPolicy），文件物理移动净增；含 4-d-6-a/b 历史额度。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
-    },
-    "src.exportClasses": {
-      "max": 1001,
-      "note": "理由：阶段4-d-7 新增 util/ToolIntentClassifier 与 util/ToolIntentPolicy 两个导出类（意图策略真源迁 util）；含 4-d-6-b 五个端口实现与 4-d-3 工厂端口化历史额度。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
-    },
     "pkg.subpaths": {
       "max": 18,
       "note": "exports 显式子路径数（真实公开面）。"
@@ -61,14 +49,6 @@
     "tests.v8IgnoreUnindexed": {
       "max": 0,
       "note": "P0-C：408 条覆盖率豁免全部进入 defaults/v8-ignore-index.json（分类+证据）；新增/删除/改分类必须同步索引，未索引即红。"
-    },
-    "docs.bytes": {
-      "max": 190503,
-      "note": "理由：阶段4-d-7 ADR-007 实施勘验（11 批：foundation/util 归位、端口化、49→0 具体依赖、archCheck 硬门禁上线与 M3 判据）与 ARCHITECTURE/BOUNDARY 文档同步；含 4-d-5/4-d-6-a/b 历史额度。docs.bytes 一次性迁移额度（owner=架构负责人，到期=阶段5），未放宽风险阈值。"
-    },
-    "scripts.lines": {
-      "max": 18597,
-      "note": "阶段4-d-7：archCheck 新增 runtime-core 具体依赖硬门禁（含 import type 与解析失败 fail-closed 判定、报告计数、成功日志）+35 行（owner=架构负责人，到期=阶段5退役体量指标时同步清理；真实风险门禁拦 core→实现目录回归，非凑体量，风险指标零上调）。此前：阶段3步骤3.4-c3-b convergenceCheck.envNamesOf 登记表扫描点从 kernelEnv facade 迁移到 contracts/ports/config/envName.ts（+1 行，保持 98 名门禁有效，不放宽阈值）。此前：阶段3步骤3.2-a archCheck 扩展 foundation 层枚举（LayerName/LAYERS/layerOf/violationOf/layerStats）+3 行（owner=架构负责人，到期=阶段5，真实门禁拦 foundation→实现依赖，非凑体量，风险指标零上调）。此前：阶段2步骤5 不纯静态服务门禁：新增 scripts/impureStaticCheck.ts（AST 扫描直接 I/O 静态类+真可变静态字段，排除静态箭头函数误判，allowlist 覆盖校验）+ 8 契约测试约 365 行（owner=架构负责人，到期=阶段5退役体量指标时删除，真实门禁拦新增未登记隐藏 I/O/状态，非凑体量，风险指标零上调）。此前：步骤7 配置表从 schema 生成：configDocTable 第三段提取/渲染 + 2 判据测试约 171 行（owner=架构负责人，到期=阶段5退役体量指标时删除，风险指标不上调）。步骤7 consumer 机检：新增 scripts/configConsumerCheck.ts（单次 AST 扫描建字段→消费文件索引）+ 5 契约测试约 267 行（owner=架构负责人，到期=阶段5，真实门禁拦孤儿字段半接线，非凑体量，风险指标零上调）。全问题闭环：P0-B 配对效应量(Cohen dz/Cliff delta/配对t/不完全beta/bootstrap CI)；P0-A TUF 信任根解析+TUF 钉住 bundle 验证；P1-D AG-UI 官方1.0 31事件 vendor/conformance/SHA256 drift；P1-E 外部PDP归一器(OPA/Cedar skip-on-error)；P1-F 60题集+MINJA+词法cross-encoder；P0-C 删守卫测试证伪；eval:gate --fixture 真报告路径。新增契约/实现/测试脚本，源码+630行/12文件/6导出类、脚本+95行、index不可达行+630，旧预算不可达"
     },
     "verify.gates": {
       "max": 8,
