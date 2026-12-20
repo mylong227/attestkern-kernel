@@ -58,8 +58,8 @@ export interface AttestRuntime {
    *
    * 核心消费者（Agent / StepToolExecutor / StepContextBuilder / SessionInjector / LoopGuard 等）
    * 一律读这份注入快照，不再在运行时调用 `RuntimeFlags.fromProcess()` 重读 env——进程 env
-   * 在运行期变化不再暗改主循环。缺省 undefined 时用 `RuntimeFlags.fromProcess()` 兜底，
-   * 以保持直接构造 `AttestRuntime` 的测试夹具/嵌入方零破坏（该兜底只在组合根之外发生）。
+   * 在运行期变化不再暗改主循环。缺省 undefined 时按**确定性空表**兜底（全部旋钮落默认口径，
+   * 阶段4-d-5：core 不再读进程 env）——嵌入方要生效 `ATTESTKERN_*` 旋钮请注入 flags。
    */
   readonly flags?: RuntimeFlagsPort | undefined;
   /**

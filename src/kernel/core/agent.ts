@@ -13,7 +13,6 @@ import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlow
 import type { HostEnv } from '../../contracts/ports/host/hostEnv.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { ConfigView } from '../../contracts/ports/config/configSections/configView.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
 import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 import type { AuthorizationLedgerPort } from '../../contracts/ports/receipts/authorizationLedgerPort.ts';
@@ -76,7 +75,7 @@ import type { SessionTurnFinish } from "./agent/sessionTurnFinish.ts";
 export class Agent implements AgentPort {
   /** 启动期环境快照（组合根注入；缺省回退当前 env 取快照，兼容直接构造的测试夹具）。 */
   private readonly environment: NodeJS.ProcessEnv;
-  /** 环境作用域端口（阶段4-d-5）：组合根注入，run 期间经它建立每回合 env 隔离；缺省回退 KernelEnv。 */
+  /** 环境作用域端口（阶段4-d-5）：组合根注入，run 期间经它建立每回合 env 隔离；缺省不隔离。 */
   private readonly envPort: HostEnv | undefined;
   /** 核心运维开关：组合根注入的启动期快照（不再自行重读 env；构造体内赋值）。 */
   private readonly flags: RuntimeFlagsPort;
@@ -146,12 +145,13 @@ export class Agent implements AgentPort {
     /** 可选技能注册表：会话启动时按 prompt 匹配命中技能，渲染为 system 事件注入。 */
     skills?: SkillRegistry,
   ) {
-    // 阶段 1 / M1：运维旋钮取组合根注入的启动期快照（测试夹具缺注入时回退当前 env）。
+    // 阶段 1 / M1：运维旋钮取组合根注入的启动期快照；缺注入按确定性空表解析（全默认口径）。
     this.flags = RuntimeFlags.resolve(runtime.flags);
     // 阶段2步骤4子项3：环境快照由组合根冻结注入；core 不再自行 KernelEnv.current() 冻结。
-    // 阶段4-d-5：env 读取经宿主端口（runtime.host.env），缺注入时回退 KernelEnv 保持测试夹具零破坏。
+    // 阶段4-d-5-c（最终批）：env 读取只走宿主端口（runtime.host.env）/ envSnapshot 注入；
+    // 直接构造 Agent 且无宿主的夹具按确定性空表（全默认口径），core 不再读进程 env。
     this.envPort = runtime.host?.env;
-    this.environment = runtime.envSnapshot ?? Object.freeze({ ...(this.envPort?.current() ?? KernelEnv.current()) });
+    this.environment = runtime.envSnapshot ?? Object.freeze({ ...(this.envPort?.current() ?? {}) });
     // 缺省取**运行时组合根里那一份**（`ResolvedConfig.skillRegistry`，由 `assembleSkillStack` 装配）。
     // 为什么必须在这里兜底，而不是要求每个调用点显式传：实测 11 个 `new Agent(runtime)` 调用点里
     // **只有 1 个**（server 的 agentRuntimeHost）传了技能注册表 ⇒ 配置文件/CLI 受种的技能在
@@ -487,14 +487,12 @@ export class Agent implements AgentPort {
 
   /**
    * 在给定环境快照下建立每回合 env 隔离（阶段4-d-5）。
-   * 组合根注入的宿主端口优先；直接构造 Agent 的测试夹具无 host 时回退 KernelEnv，
-   * 保持既有 ALS 语义与零行为变更。
+   * 组合根注入的宿主端口优先；无宿主的直接构造夹具（阶段4-d-5-c 起）不做 ALS 隔离——
+   * 其环境快照本就是确定性空表，直接执行保持零行为。
    */
   private withEnvSnapshot<T>(environment: NodeJS.ProcessEnv, execute: () => T): T {
     const port = this.envPort;
-    return port !== undefined
-      ? port.withSnapshot(environment, execute)
-      : KernelEnv.withSnapshot(environment, execute);
+    return port !== undefined ? port.withSnapshot(environment, execute) : execute();
   }
 
   /** 先预留再读取存档。挂起恢复沿用校验时预留的槽位和同一份历史。 */
