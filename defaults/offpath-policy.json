@@ -2165,6 +2165,22 @@
     {
       "file": "src/kernel/util/concurrency/pendingRequests/pendingEntry.ts",
       "reason": "阶段3.4-c1 PendingEntry 实现归 foundation；本文件保留薄 facade 维持既有内部导入路径稳定，阶段5统一退役（仅由 pendingRequests facade 间接引用，生产路径零入边）"
+    },
+    {
+      "file": "src/kernel/config/configSections/configSection.ts",
+      "reason": "阶段3.4-c3-b 纯类型归 contracts/ports/config/configSections/configSection.ts；本文件保留薄 facade 维持既有内部导入路径稳定，阶段5统一退役（生产路径零入边，仅由 configSections facade 间接引用）"
+    },
+    {
+      "file": "src/kernel/config/configSections/configSectionView.ts",
+      "reason": "阶段3.4-c3-b 纯类型归 contracts/ports/config/configSections/configSectionView.ts；本文件保留薄 facade 维持既有内部导入路径稳定，阶段5统一退役（生产路径零入边，仅由 configSections facade 间接引用）"
+    },
+    {
+      "file": "src/kernel/config/configSections/configView.ts",
+      "reason": "阶段3.4-c3-b 纯类型归 contracts/ports/config/configSections/configView.ts；本文件保留薄 facade 维持既有内部导入路径稳定，阶段5统一退役（生产路径零入边，仅由 configSections facade 间接引用）"
+    },
+    {
+      "file": "src/kernel/config/kernelEnv/envName.ts",
+      "reason": "阶段3.4-c3-b EnvName 纯类型归 contracts/ports/config/envName.ts；本文件保留薄 facade 维持既有内部导入路径稳定，阶段5统一退役（生产路径零入边，仅由 kernelEnv facade 间接引用）"
     }
   ]
 }

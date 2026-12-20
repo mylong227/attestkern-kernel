@@ -6,7 +6,8 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
-import { ENV, KernelEnv, SafePort } from '../../kernel/protocolsSupport.ts';
+import { KernelEnv, SafePort } from '../../kernel/protocolsSupport.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
 import type { McpAuthFlowOptions } from "./mcpAuthFlow/mcpAuthFlowOptions.ts";
 import { McpAuthTokenStore, type McpStoredToken } from './mcpAuthTokenStore.ts';
 import { McpCimd } from './mcpCimd.ts';

@@ -31,7 +31,7 @@ export type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridge
 
 import type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridgeReport.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
-import { ConfigSections } from '../../kernel/protocolsSupport.ts';
+import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 
 /**
  * MCP 服务器桥句柄：`close()` 关闭全部连接并反注册工具。

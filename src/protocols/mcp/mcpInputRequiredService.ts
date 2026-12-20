@@ -22,7 +22,8 @@ import { McpError } from './mcpError.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { ParsedMcpRequestContext } from './mcpRequestContext.ts';
 import { McpRequestStateCodec } from './mcpRequestStateCodec.ts';
-import { KernelEnv, ENV } from '../../kernel/protocolsSupport.ts';
+import { KernelEnv } from '../../kernel/protocolsSupport.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
 
 /**
  * MRTR 服务：裁决 → 中间结果 / 重试状态。

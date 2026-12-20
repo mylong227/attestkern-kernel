@@ -13,6 +13,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { test } from 'vitest';
 
+import { ConfigSections as ConfigSectionsFacade } from '../../src/kernel/config/configSections.ts';
+import { ENV as EnvFacade } from '../../src/kernel/config/kernelEnv.ts';
 import { ApprovalSuspendedError as ApprovalSuspendedErrorFacade } from '../../src/kernel/core/approvalSuspendedError.ts';
 import { WorkflowStepResults } from '../../src/kernel/autonomy/workflowStepResults.ts';
 import { Canonical as CanonicalFacade } from '../../src/kernel/context/canonical.ts';
@@ -26,6 +28,8 @@ import { SecretRedactor as SecretRedactorFacade } from '../../src/kernel/util/se
 import { Shape as ShapeFacade } from '../../src/kernel/util/shapeGuard/shape.ts';
 
 import { ApprovalSuspendedError } from '../../src/contracts/errors/approvalSuspendedError.ts';
+import { ConfigSections } from '../../src/contracts/ports/config/configSections.ts';
+import { ENV } from '../../src/contracts/ports/config/envName.ts';
 import { Canonical } from '../../src/foundation/canonical.ts';
 import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import { CancellationClassifier } from '../../src/foundation/cancellationClassifier.ts';
@@ -42,6 +46,8 @@ const SRC = join(ROOT, 'src');
 
 test('旧 kernel facade 与 foundation 实现是同一对象（行为等价由 identity 证明）', () => {
   assert.equal(ApprovalSuspendedErrorFacade, ApprovalSuspendedError);
+  assert.equal(ConfigSectionsFacade, ConfigSections);
+  assert.equal(EnvFacade, ENV);
   assert.equal(CanonicalFacade, Canonical);
   assert.equal(CancelledErrorFacade, CancelledError);
   assert.equal(CancellationClassifierFacade, CancellationClassifier);
@@ -81,6 +87,7 @@ const PURE_SYMBOLS = [
   'CancellationClassifier', 'jsonRpc', 'RpcMessage', 'RpcRequest', 'RpcResponse',
   'RpcNotification', 'RpcError', 'PendingRequests', 'StepCancellation',
   'ApprovalSuspendedError', 'WorkflowStepResults', 'Transport',
+  'ENV', 'EnvName', 'ConfigSections',
 ];
 
 test('WorkflowStepResults 的完成判定委托 foundation 单一口径（行为等价）', () => {

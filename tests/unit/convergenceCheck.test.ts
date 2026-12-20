@@ -208,6 +208,8 @@ test('run：带 --reason 时写盘且 note 是理由（--reason 的值不被当�
     write('src/kernel/core/turnRunner/turnCompletionServices.ts', '');
     write('src/kernel/core/turn/turnPolicy.ts', 'export class TurnPolicy {\n  public readonly a = 1;\n}\n');
     write('src/kernel/config/kernelEnv.ts', 'export const SOURCE = process.env;\n');
+    // 阶段3.4-c3-b：ENV 登记表归契约层，门禁扫描点随实现迁移；fixture 补该路径保持结构一致。
+    write('src/contracts/ports/config/envName.ts', 'export const ENV = {} as const;\n');
     for (const directoryName of ['docs', 'scripts', 'tests']) {
       mkdirSync(join(directory, directoryName), { recursive: true });
     }

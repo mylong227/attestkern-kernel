@@ -18,7 +18,7 @@ import type { AttestRuntime } from '../../contracts/ports/composition/attestRunt
 import type { McpToolObserverPort } from '../../contracts/ports/mcp/mcpToolObserverPort.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import { McpHttpServer } from '../mcp/mcpHttpServer.ts';
-import { ConfigSections } from '../../kernel/protocolsSupport.ts';
+import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { McpHttpAssemblyOptions } from "./mcpHttpAssembly/mcpHttpAssemblyOptions.ts";
 import { McpSessionToolObserver } from "./mcpHttpAssembly/mcpSessionToolObserver.ts";
 export type { McpHttpAssemblyOptions } from "./mcpHttpAssembly/mcpHttpAssemblyOptions.ts";

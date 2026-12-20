@@ -1,4 +1,2 @@
-import type { CONFIG_SECTION_KEYS } from '../configSections.ts';
-
-/** 分区名。 */
-export type ConfigSection = keyof typeof CONFIG_SECTION_KEYS;
+/** 阶段3步骤3.4-c3-b：纯类型归契约层；旧路径保留兼容 facade，阶段5退役。 */
+export type { ConfigSection } from '../../../contracts/ports/config/configSections/configSection.ts';

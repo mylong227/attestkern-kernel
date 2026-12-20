@@ -1,0 +1,134 @@
+/**
+ * 配置分区视图（`ResolvedConfig` 的语义读面）。
+ *
+ * `ResolvedConfig` 是组合根的统一注入契约（128 个字段：端口 + 开关 + 数值），
+ * 调用方直接 `runtime.config.xxx` 时看不出字段属于哪个域，也无法在 review 时
+ * 判断“这个模块该碰哪些配置”。本类提供**只读分区**：
+ *
+ *  - 每个分区是一组 `keyof ResolvedConfig` 的白名单（`CONFIG_SECTION_KEYS`）；
+ *  - `of(config, section)` 返回 `Pick<ResolvedConfig, keys>` 的冻结视图；
+ *  - 旧字段与旧读取全部保留（零破坏），新代码优先用分区视图；
+ *  - 新增分区字段只改这一张表，不需要在调用点重复列字段名。
+ *
+ * 这不是“再包一层配置对象”：视图不复制端口、不缓存、不改变优先级，只是把
+ * “哪些字段属于哪个域”变成可机检的数据。
+ */
+import type { ResolvedConfig } from './resolvedConfig.ts';
+import type { ConfigSection } from "./configSections/configSection.ts";
+
+/** 分区 → 字段白名单（顺序即视图键序）。 */
+export const CONFIG_SECTION_KEYS = {
+  model: [
+    'model',
+    'reasoning',
+    'fallbackModel',
+    'turnTokenBudget',
+    'turnCostEnvelopeUsd',
+  ],
+  workspace: ['workspaceRoot', 'planMode', 'auditRecords', 'auditPrincipal'],
+  tools: [
+    'tools',
+    'interjection',
+    'retrievalContext',
+    'contextPolicy',
+    'toolCallTimeoutMs',
+    'promptInjectionGuardWeakPolicy',
+    'repoMapContext',
+    'todo',
+    'maxSteps',
+    'promptInjectionGuard',
+    'promptInjectionGuardThresholds',
+    'selfVerify',
+    'semanticRecall',
+    'compactionMaxTokens',
+    'compactionKeepRecent',
+    'compactionDeterministicShrink',
+    'nativeTokenAccounting',
+  ],
+  security: [
+    'approvals',
+    'approvalSuspend',
+    'delegation',
+    'delegationSigner',
+    'delegationTrust',
+    'delegationRevocations',
+    'delegationUsage',
+    'capflow',
+    'capflowAssessor',
+    'capflowInheritedTask',
+    'calibratedApproval',
+    'effectJournal',
+    'sandbox',
+    'elevatedSandbox',
+    'rbac',
+    'ctaStepUp',
+    'ctaMode',
+    'authZenPolicy',
+    'authZenEvaluator',
+  ],
+  memory: [
+    'longTermMemory',
+    'longTermMemoryScope',
+    'scratchpad',
+    'memoryExtractor',
+    'retrieval',
+    'spill',
+  ],
+  platform: [
+    'pluginStack',
+    'skillRegistry',
+    'mcpServers',
+    'identity',
+    'mcpTasks',
+    'mcpCta',
+    'fragments',
+    'mediaStack',
+    'limits',
+  ],
+} as const satisfies Record<string, readonly (keyof ResolvedConfig)[]>;
+export type { ConfigSection } from "./configSections/configSection.ts";
+export type { ConfigSectionView } from "./configSections/configSectionView.ts";
+export type { ConfigView } from "./configSections/configView.ts";
+
+import type { ConfigSectionView } from "./configSections/configSectionView.ts";
+
+import type { ConfigView } from "./configSections/configView.ts";
+
+/** 配置分区视图工厂（纯静态，无状态）。 */
+export class ConfigSections {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
+  private constructor() {}
+
+  /**
+   * 取一个分区的只读视图（对象本身冻结；端口引用原样）。
+   *
+   * @param config 已解析配置。
+   * @param section 分区名。
+   * @returns 该分区的字段视图。
+   */
+  public static of<K extends ConfigSection>(
+    config: ResolvedConfig,
+    section: K,
+  ): ConfigSectionView<K> {
+    const view: Record<string, unknown> = {};
+    for (const key of CONFIG_SECTION_KEYS[section]) {
+      view[key] = config[key];
+    }
+    return Object.freeze(view) as ConfigSectionView<K>;
+  }
+
+  /**
+   * 一次性构造全部分区视图（Agent 等长生命周期对象缓存复用）。
+   *
+   * @param config 已解析配置。
+   * @returns 冻结的全量分区视图。
+   */
+  public static view(config: ResolvedConfig): ConfigView {
+    const view: Record<string, unknown> = {};
+    for (const section of Object.keys(CONFIG_SECTION_KEYS) as ConfigSection[]) {
+      view[section] = ConfigSections.of(config, section);
+    }
+    return Object.freeze(view) as ConfigView;
+  }
+}

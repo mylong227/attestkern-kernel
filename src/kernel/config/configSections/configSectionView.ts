@@ -1,8 +1,2 @@
-import type { ResolvedConfig } from "../../../contracts/ports/config/resolvedConfig.ts";
-import type { CONFIG_SECTION_KEYS } from '../configSections.ts';
-import type { ConfigSection } from "./configSection.ts";
-
-/** 某分区的只读视图类型。 */
-export type ConfigSectionView<K extends ConfigSection> = Readonly<
-  Pick<ResolvedConfig, (typeof CONFIG_SECTION_KEYS)[K][number]>
->;
+/** 阶段3步骤3.4-c3-b：纯类型归契约层；旧路径保留兼容 facade，阶段5退役。 */
+export type { ConfigSectionView } from '../../../contracts/ports/config/configSections/configSectionView.ts';

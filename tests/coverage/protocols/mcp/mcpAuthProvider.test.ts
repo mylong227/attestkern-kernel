@@ -11,7 +11,7 @@ import { afterEach, beforeEach, test } from 'vitest';
 
 import type { McpAuthConfig } from '../../../../src/contracts/ports/mcp/mcpAuthConfig.ts';
 import type { McpServerConfig } from '../../../../src/contracts/ports/mcp/mcpServerConfig.ts';
-import { ENV } from '../../../../src/kernel/protocolsSupport.ts';
+import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
 import { McpAuthProvider, MCP_AUTH_UNAVAILABLE } from '../../../../src/protocols/mcp/mcpAuthProvider.ts';
 import { McpAuthTokenStore } from '../../../../src/protocols/mcp/mcpAuthTokenStore.ts';
 import type { McpStoredToken } from '../../../../src/protocols/mcp/mcpAuthTokenStore.ts';

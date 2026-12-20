@@ -517,7 +517,8 @@ export class ConvergenceCheck {
       }
     }
     // 登记表本身是单一来源：即使某变量暂时没有读取点，也计入配置面（新增必须显式登记）。
-    const registry = readFileSync(join(root, 'src/kernel/config/kernelEnv.ts'), 'utf8');
+    // 阶段3.4-c3-b：ENV 表归契约层，旧 kernelEnv 路径降 facade，扫描点随实现迁移。
+    const registry = readFileSync(join(root, 'src/contracts/ports/config/envName.ts'), 'utf8');
     for (const match of CommentStripper.strip(registry).matchAll(/\bATTESTKERN_[A-Z0-9_]+\b/g)) {
       names.add(match[0]);
     }

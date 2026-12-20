@@ -1,5 +1,12 @@
 [
   {
+    "file": "src/contracts/ports/config/configSections.ts",
+    "line": 100,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/contracts/ports/config/configSections.ts:100 → tests/**/configSections*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
     "file": "src/foundation/cancellationClassifier.ts",
     "line": 15,
     "directive": "/* v8 ignore next */",
@@ -1197,13 +1204,6 @@
     "evidence": "src/src/kernel/config/configSectionGuard.ts:14 → tests/**/configSectionGuard*.test.ts | 平台矩阵/端口注入契约"
   },
   {
-    "file": "src/kernel/config/configSections.ts",
-    "line": 100,
-    "directive": "/* v8 ignore next */",
-    "category": "private-constructor",
-    "evidence": "src/src/kernel/config/configSections.ts:100 → tests/**/configSections*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
     "file": "src/kernel/config/contextPolicyConfigValidator.ts",
     "line": 46,
     "directive": "/* v8 ignore next */",
@@ -1219,10 +1219,10 @@
   },
   {
     "file": "src/kernel/config/kernelEnv.ts",
-    "line": 141,
+    "line": 41,
     "directive": "/* v8 ignore next */",
     "category": "private-constructor",
-    "evidence": "src/src/kernel/config/kernelEnv.ts:141 → tests/**/kernelEnv*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/config/kernelEnv.ts:41 → tests/**/kernelEnv*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/config/pluginStackAssembler.ts",
@@ -2787,10 +2787,10 @@
   },
   {
     "file": "src/protocols/mcp/mcpToolIntegrity.ts",
-    "line": 64,
+    "line": 65,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/mcp/mcpToolIntegrity.ts:64 → tests/**/mcpToolIntegrity*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpToolIntegrity.ts:65 → tests/**/mcpToolIntegrity*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpTraceContext.ts",
