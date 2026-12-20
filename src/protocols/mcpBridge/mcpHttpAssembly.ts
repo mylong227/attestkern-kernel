@@ -14,11 +14,11 @@
  * `input_required`（旧行为，legacy 客户端不受影响）；宿主注入
  * `new McpCompositeInputHandler([...])` 即启用 2026-07-28 的输入往返回路。
  */
-import type { AttestRuntime } from '../../../contracts/ports/composition/attestRuntime.ts';
-import type { McpToolObserverPort } from '../../../contracts/ports/mcp/mcpToolObserverPort.ts';
-import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
-import { McpHttpServer } from '../../../protocols/mcp/mcpHttpServer.ts';
-import { ConfigSections } from '../../config/configSections.ts';
+import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
+import type { McpToolObserverPort } from '../../contracts/ports/mcp/mcpToolObserverPort.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
+import { McpHttpServer } from '../mcp/mcpHttpServer.ts';
+import { ConfigSections } from '../../kernel/protocolsSupport.ts';
 import type { McpHttpAssemblyOptions } from "./mcpHttpAssembly/mcpHttpAssemblyOptions.ts";
 import { McpSessionToolObserver } from "./mcpHttpAssembly/mcpSessionToolObserver.ts";
 export type { McpHttpAssemblyOptions } from "./mcpHttpAssembly/mcpHttpAssemblyOptions.ts";

@@ -1,4 +1,4 @@
-import type { McpHttpAssembly } from "../../adapters/mcp/mcpHttpAssembly.ts";
+import type { McpHttpAssembly } from "../../../protocols/mcpBridge/mcpHttpAssembly.ts";
 
 /** MCP 服务端发布句柄（外部客户端调本内核）。 */
 export interface AttestKernelMcpServeHandle {

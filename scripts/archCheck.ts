@@ -11,7 +11,7 @@
  *  - 层划分：contracts / protocols / kernel / entry（`src/` 根入口与兼容再导出）；
  *  - 层规则：
  *      contracts → 只允许 contracts；
- *      kernel    → contracts/kernel；protocols 仅 `kernel/adapters/mcp` 与 `kernel/composition`；
+ *      kernel    → contracts/kernel；protocols 仅组合根 `kernel/composition` 与 `kernel/bootstrap`；
  *      protocols → contracts/protocols；kernel 仅 `kernel/protocolsSupport.ts`；
  *      entry     → 不限制（组合根/入口可依赖任意层）。
  *  - `docs/ARCHITECTURE.md` 的 `arch:report` 块由本脚本生成；`--update` 写入，缺省校验。
@@ -109,8 +109,8 @@ const violationOf = (from: string, to: string): string | undefined => {
   if (fromLayer === 'foundation') return 'foundation 只能依赖 foundation（纯算法叶子，不碰 I/O/env/业务实现；ADR-001）';
   if (fromLayer === 'kernel' && toLayer === 'protocols') {
     const exception =
-      rel.startsWith('src/kernel/adapters/mcp/') || rel.startsWith('src/kernel/composition/');
-    return exception ? undefined : 'kernel → protocols 仅允许 adapters/mcp 与 composition';
+      rel.startsWith('src/kernel/composition/') || rel.startsWith('src/kernel/bootstrap/');
+    return exception ? undefined : 'kernel → protocols 仅允许组合根（composition / bootstrap）';
   }
   if (fromLayer === 'protocols' && toLayer === 'kernel') {
     return target.endsWith('/kernel/protocolsSupport.ts')

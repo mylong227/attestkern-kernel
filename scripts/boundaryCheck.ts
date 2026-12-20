@@ -5,8 +5,9 @@ import { SourceTypeBoundary } from './lib/sourceTypeBoundary.ts';
  * 八条机检规则（与 `docs/BOUNDARY.md`「依赖规则」同源）：
  * 1. **禁止回指**：`contracts` 不得 import `kernel` / `protocols`；
  * 2. **单一支撑面**：`protocols` 取用 `kernel` 只经 `kernel/protocolsSupport.ts`；
- * 3. **协议隔离**：`kernel` 不得 import `protocols`，已声明例外仅两处：
- *    `kernel/composition/`（组合根装配层）与 `kernel/adapters/mcp/` → `protocols/mcp/`（MCP 桥适配器）；
+ * 3. **协议隔离**：`kernel` 不得 import `protocols`，已声明例外仅组合根两处：
+ *    `kernel/composition/`（装配层）与 `kernel/bootstrap/`（启动装配层）；MCP 桥已物理归位
+ *    `protocols/mcpBridge/`，不再需要 kernel→protocols 特例（阶段 3.4-b）；
  * 4. **不依赖应用层**：`src` 内不得出现 `apps/` 引用；
  * 5. **契约纯净**：`contracts` 只许相对路径导入——零第三方包（零实现）；
  * 6. **契约零内建**：`contracts` 零 `node:` 内置引用（含 import/export/dynamic import，
@@ -125,12 +126,11 @@ for (const f of sourceFiles) {
       violations.push(`${file}: protocols 穿透 kernel 内部路径 -> '${spec}'（规则 2，只经 protocolsSupport）`);
     }
     if (inKernel && /\/protocols\//.test(target)) {
-      const compositionOk = file.startsWith('src/kernel/composition/');
-      const mcpBridgeOk =
-        file.startsWith('src/kernel/adapters/mcp/') && target.includes('/protocols/mcp/');
-      if (!compositionOk && !mcpBridgeOk) {
+      const compositionOk =
+        file.startsWith('src/kernel/composition/') || file.startsWith('src/kernel/bootstrap/');
+      if (!compositionOk) {
         violations.push(
-          `${file}: kernel 依赖 protocols -> '${spec}'（规则 3，例外仅 composition 与 adapters/mcp→protocols/mcp）`,
+          `${file}: kernel 依赖 protocols -> '${spec}'（规则 3，例外仅组合根 composition / bootstrap）`,
         );
       }
     }

@@ -4,7 +4,7 @@
  * ## 为什么需要
  *
  * 手写 `McpConnector`（src/mcp）只会 spawn 本地 stdio 子进程；官方 SDK 连接器
- * （src/kernel/adapters/mcp）会按配置走 stdio 或 Streamable HTTP/SSE 远端。
+ * （src/protocols/mcpBridge）会按配置走 stdio 或 Streamable HTTP/SSE 远端。
  * MCP 网关（mcpGateway）不应关心这个分叉——它只吃本端口，由组合根决定注入哪个实现
  * （生产注入「SDK 优先、手写回退」的偏好连接器，测试注入手写实现）。
  */

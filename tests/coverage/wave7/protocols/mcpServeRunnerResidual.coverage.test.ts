@@ -7,10 +7,10 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
-import type { McpServeResult } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';
+import type { McpServeResult } from '../../../../src/protocols/mcpBridge/mcpServeRunner.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
-import type { ToolGateLike } from '../../../../src/kernel/adapters/mcp/gatedToolPort/toolGateLike.ts';
-import { McpServeRunner } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';
+import type { ToolGateLike } from '../../../../src/protocols/mcpBridge/gatedToolPort/toolGateLike.ts';
+import { McpServeRunner } from '../../../../src/protocols/mcpBridge/mcpServeRunner.ts';
 
 vi.mock('@modelcontextprotocol/server/stdio', () => ({
   StdioServerTransport: class FakeStdioTransport {},
@@ -40,7 +40,7 @@ vi.mock('../../../../src/kernel/transport/lineTransport.ts', () => ({
   },
 }));
 
-vi.mock('../../../../src/kernel/adapters/mcp/sdkMcpServerAdapter.ts', () => ({
+vi.mock('../../../../src/protocols/mcpBridge/sdkMcpServerAdapter.ts', () => ({
   SdkMcpServerAdapter: class FakeSdkServer {
     public async connectTransport(): Promise<void> {
       // 真实 SDK 的连接在 mock 中立即就绪。

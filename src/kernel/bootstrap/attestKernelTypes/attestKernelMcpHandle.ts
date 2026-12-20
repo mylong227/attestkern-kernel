@@ -1,4 +1,4 @@
-import type { McpServersBridge } from "../../adapters/mcp/mcpServersBridge.ts";
+import type { McpServersBridge } from "../../../protocols/mcpBridge/mcpServersBridge.ts";
 
 /** MCP 客户端句柄。 */
 export interface AttestKernelMcpHandle {

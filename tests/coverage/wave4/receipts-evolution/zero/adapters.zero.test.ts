@@ -9,12 +9,12 @@ import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
 import * as msrc_kernel_adapters_approval_ruleApproval_ruleApprovalOptions_ts from '../../../../../src/kernel/adapters/approval/ruleApproval/ruleApprovalOptions.ts';
 import * as msrc_kernel_adapters_browser_browserSession_browserSessionOptions_ts from '../../../../../src/kernel/adapters/browser/browserSession/browserSessionOptions.ts';
-import * as msrc_kernel_adapters_mcp_mcpServersBridge_mcpServersBridgeReport_ts from '../../../../../src/kernel/adapters/mcp/mcpServersBridge/mcpServersBridgeReport.ts';
-import * as msrc_kernel_adapters_mcp_mcpServeRunner_fallbackGate_ts from '../../../../../src/kernel/adapters/mcp/mcpServeRunner/fallbackGate.ts';
-import * as msrc_kernel_adapters_mcp_mcpServeRunner_mcpServeDeps_ts from '../../../../../src/kernel/adapters/mcp/mcpServeRunner/mcpServeDeps.ts';
-import * as msrc_kernel_adapters_mcp_mcpServeRunner_mcpServeOptions_ts from '../../../../../src/kernel/adapters/mcp/mcpServeRunner/mcpServeOptions.ts';
-import * as msrc_kernel_adapters_mcp_mcpServeRunner_sdkMcpServerFactory_ts from '../../../../../src/kernel/adapters/mcp/mcpServeRunner/sdkMcpServerFactory.ts';
-import * as msrc_kernel_adapters_mcp_sdkMcpServerAdapter_inMemoryPair_ts from '../../../../../src/kernel/adapters/mcp/sdkMcpServerAdapter/inMemoryPair.ts';
+import * as msrc_kernel_adapters_mcp_mcpServersBridge_mcpServersBridgeReport_ts from '../../../../../src/protocols/mcpBridge/mcpServersBridge/mcpServersBridgeReport.ts';
+import * as msrc_kernel_adapters_mcp_mcpServeRunner_fallbackGate_ts from '../../../../../src/protocols/mcpBridge/mcpServeRunner/fallbackGate.ts';
+import * as msrc_kernel_adapters_mcp_mcpServeRunner_mcpServeDeps_ts from '../../../../../src/protocols/mcpBridge/mcpServeRunner/mcpServeDeps.ts';
+import * as msrc_kernel_adapters_mcp_mcpServeRunner_mcpServeOptions_ts from '../../../../../src/protocols/mcpBridge/mcpServeRunner/mcpServeOptions.ts';
+import * as msrc_kernel_adapters_mcp_mcpServeRunner_sdkMcpServerFactory_ts from '../../../../../src/protocols/mcpBridge/mcpServeRunner/sdkMcpServerFactory.ts';
+import * as msrc_kernel_adapters_mcp_sdkMcpServerAdapter_inMemoryPair_ts from '../../../../../src/protocols/mcpBridge/sdkMcpServerAdapter/inMemoryPair.ts';
 import * as msrc_kernel_adapters_tool_browser_browserActTool_browserActToolOptions_ts from '../../../../../src/kernel/adapters/tool/browser/browserActTool/browserActToolOptions.ts';
 import * as msrc_kernel_adapters_tool_fs_patchCandidatesTool_patchCandidatesToolOptions_ts from '../../../../../src/kernel/adapters/tool/fs/patchCandidatesTool/patchCandidatesToolOptions.ts';
 import * as msrc_kernel_adapters_tool_fs_workspaceFileCoordinator_workspaceFileCoordinatorStats_ts from '../../../../../src/kernel/adapters/tool/fs/workspaceFileCoordinator/workspaceFileCoordinatorStats.ts';
@@ -31,32 +31,32 @@ const specs: readonly ZeroModuleSpec[] = [
     runtimeExports: [],
   },
   {
-    modulePath: 'src/kernel/adapters/mcp/mcpServersBridge/mcpServersBridgeReport.ts',
+    modulePath: 'src/protocols/mcpBridge/mcpServersBridge/mcpServersBridgeReport.ts',
     namespace: msrc_kernel_adapters_mcp_mcpServersBridge_mcpServersBridgeReport_ts,
     runtimeExports: [],
   },
   {
-    modulePath: 'src/kernel/adapters/mcp/mcpServeRunner/fallbackGate.ts',
+    modulePath: 'src/protocols/mcpBridge/mcpServeRunner/fallbackGate.ts',
     namespace: msrc_kernel_adapters_mcp_mcpServeRunner_fallbackGate_ts,
     runtimeExports: [],
   },
   {
-    modulePath: 'src/kernel/adapters/mcp/mcpServeRunner/mcpServeDeps.ts',
+    modulePath: 'src/protocols/mcpBridge/mcpServeRunner/mcpServeDeps.ts',
     namespace: msrc_kernel_adapters_mcp_mcpServeRunner_mcpServeDeps_ts,
     runtimeExports: [],
   },
   {
-    modulePath: 'src/kernel/adapters/mcp/mcpServeRunner/mcpServeOptions.ts',
+    modulePath: 'src/protocols/mcpBridge/mcpServeRunner/mcpServeOptions.ts',
     namespace: msrc_kernel_adapters_mcp_mcpServeRunner_mcpServeOptions_ts,
     runtimeExports: [],
   },
   {
-    modulePath: 'src/kernel/adapters/mcp/mcpServeRunner/sdkMcpServerFactory.ts',
+    modulePath: 'src/protocols/mcpBridge/mcpServeRunner/sdkMcpServerFactory.ts',
     namespace: msrc_kernel_adapters_mcp_mcpServeRunner_sdkMcpServerFactory_ts,
     runtimeExports: [],
   },
   {
-    modulePath: 'src/kernel/adapters/mcp/sdkMcpServerAdapter/inMemoryPair.ts',
+    modulePath: 'src/protocols/mcpBridge/sdkMcpServerAdapter/inMemoryPair.ts',
     namespace: msrc_kernel_adapters_mcp_sdkMcpServerAdapter_inMemoryPair_ts,
     runtimeExports: [],
   },

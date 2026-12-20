@@ -9,19 +9,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import { GatedToolPort } from '../../../../src/kernel/adapters/mcp/gatedToolPort.ts';
-import { McpSdkProbe } from '../../../../src/kernel/adapters/mcp/mcpSdkProbe.ts';
-import { McpServeRunner } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';
+import { GatedToolPort } from '../../../../src/protocols/mcpBridge/gatedToolPort.ts';
+import { McpSdkProbe } from '../../../../src/protocols/mcpBridge/mcpSdkProbe.ts';
+import { McpServeRunner } from '../../../../src/protocols/mcpBridge/mcpServeRunner.ts';
 import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
-import type { McpServeOptions } from '../../../../src/kernel/adapters/mcp/mcpServeRunner/mcpServeOptions.ts';
-import type { McpServeResult } from '../../../../src/kernel/adapters/mcp/mcpServeRunner/mcpServeResult.ts';
-import type { McpSdkProbeResult } from '../../../../src/kernel/adapters/mcp/mcpSdkProbe/mcpSdkProbeResult.ts';
+import type { McpServeOptions } from '../../../../src/protocols/mcpBridge/mcpServeRunner/mcpServeOptions.ts';
+import type { McpServeResult } from '../../../../src/protocols/mcpBridge/mcpServeRunner/mcpServeResult.ts';
+import type { McpSdkProbeResult } from '../../../../src/protocols/mcpBridge/mcpSdkProbe/mcpSdkProbeResult.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
-import type { ToolGateLike } from '../../../../src/kernel/adapters/mcp/gatedToolPort/toolGateLike.ts';
+import type { ToolGateLike } from '../../../../src/protocols/mcpBridge/gatedToolPort/toolGateLike.ts';
 
 const tempDirs: string[] = [];
 

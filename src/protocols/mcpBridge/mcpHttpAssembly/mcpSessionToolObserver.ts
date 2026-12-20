@@ -5,11 +5,11 @@ import type {
   McpToolDecisionObservation,
   McpToolExecutionObservation,
   McpToolObserverPort,
-} from '../../../../contracts/ports/mcp/mcpToolObserverPort.ts';
-import { AppendOnlyEventLog } from '../../../core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../../core/sessionRecorder.ts';
-import { AuditRecorder } from '../../../receipts/auditRecorder.ts';
-import { log } from '../../../util/logger.ts';
+} from '../../../contracts/ports/mcp/mcpToolObserverPort.ts';
+import { AppendOnlyEventLog } from '../../../kernel/protocolsSupport.ts';
+import { SessionRecorder } from '../../../kernel/protocolsSupport.ts';
+import { AuditRecorder } from '../../../kernel/protocolsSupport.ts';
+import { log } from '../../../kernel/protocolsSupport.ts';
 
 /**
  * MCP serve 的裁决/结果观察者实现（R4/p03-4）：把外部客户端的工具调用接进

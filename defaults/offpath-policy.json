@@ -71,7 +71,7 @@
       "reason": "维护/GC 命令，由 maintenance 入口显式调用"
     },
     {
-      "file": "src/kernel/adapters/mcp/mcpServeRunner.ts",
+      "file": "src/protocols/mcpBridge/mcpServeRunner.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -127,11 +127,11 @@
       "reason": "worker/外部 CLI 执行栈（显式选用）"
     },
     {
-      "file": "src/kernel/adapters/mcp/mcpSdkProbe.ts",
+      "file": "src/protocols/mcpBridge/mcpSdkProbe.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "file": "src/kernel/adapters/mcp/sdkMcpServerAdapter.ts",
+      "file": "src/protocols/mcpBridge/sdkMcpServerAdapter.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -379,7 +379,7 @@
       "reason": "配置装配支撑（组合根按需使用）"
     },
     {
-      "file": "src/kernel/adapters/mcp/gatedToolPort.ts",
+      "file": "src/protocols/mcpBridge/gatedToolPort.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -487,7 +487,7 @@
       "reason": "公开入口（eval 子路径）"
     },
     {
-      "file": "src/kernel/adapters/mcp/mcpServeRunner/mcpServeOptions.ts",
+      "file": "src/protocols/mcpBridge/mcpServeRunner/mcpServeOptions.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -739,7 +739,7 @@
       "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
     },
     {
-      "file": "src/kernel/adapters/mcp/mcpSdkProbe/mcpSdkProbeResult.ts",
+      "file": "src/protocols/mcpBridge/mcpSdkProbe/mcpSdkProbeResult.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -759,7 +759,7 @@
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "file": "src/kernel/adapters/mcp/gatedToolPort/toolGateLike.ts",
+      "file": "src/protocols/mcpBridge/gatedToolPort/toolGateLike.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -871,7 +871,7 @@
       "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
     },
     {
-      "file": "src/kernel/adapters/mcp/mcpServeRunner/mcpServeDeps.ts",
+      "file": "src/protocols/mcpBridge/mcpServeRunner/mcpServeDeps.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -1203,11 +1203,11 @@
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "file": "src/kernel/adapters/mcp/mcpSdkProbe/mcpSdkModuleResult.ts",
+      "file": "src/protocols/mcpBridge/mcpSdkProbe/mcpSdkModuleResult.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "file": "src/kernel/adapters/mcp/mcpServeRunner/mcpServeResult.ts",
+      "file": "src/protocols/mcpBridge/mcpServeRunner/mcpServeResult.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -1307,11 +1307,11 @@
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "file": "src/kernel/adapters/mcp/mcpServeRunner/sdkMcpServerFactory.ts",
+      "file": "src/protocols/mcpBridge/mcpServeRunner/sdkMcpServerFactory.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "file": "src/kernel/adapters/mcp/sdkMcpServerAdapter/inMemoryPair.ts",
+      "file": "src/protocols/mcpBridge/sdkMcpServerAdapter/inMemoryPair.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -1403,7 +1403,7 @@
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "file": "src/kernel/adapters/mcp/sdkMcpServerAdapter/sdkServerInfo.ts",
+      "file": "src/protocols/mcpBridge/sdkMcpServerAdapter/sdkServerInfo.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -1543,7 +1543,7 @@
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "file": "src/kernel/adapters/mcp/mcpSdkProbe/protocolProbe.ts",
+      "file": "src/protocols/mcpBridge/mcpSdkProbe/protocolProbe.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -1591,7 +1591,7 @@
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "file": "src/kernel/adapters/mcp/mcpServeRunner/fallbackGate.ts",
+      "file": "src/protocols/mcpBridge/mcpServeRunner/fallbackGate.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -1615,7 +1615,7 @@
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "file": "src/kernel/adapters/mcp/mcpServeRunner/mcpServeProtocolChoice.ts",
+      "file": "src/protocols/mcpBridge/mcpServeRunner/mcpServeProtocolChoice.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {

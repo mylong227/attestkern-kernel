@@ -280,48 +280,6 @@
     "evidence": "src/src/kernel/adapters/lsp/lspSymbolNormalizer.ts:73 → tests/**/lspSymbolNormalizer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
-    "file": "src/kernel/adapters/mcp/mcpSdkProbe.ts",
-    "line": 106,
-    "directive": "/* v8 ignore next 2 */",
-    "category": "port-injection",
-    "evidence": "src/src/kernel/adapters/mcp/mcpSdkProbe.ts:106 → tests/**/mcpSdkProbe*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/adapters/mcp/mcpSdkProbe.ts",
-    "line": 168,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "port-injection",
-    "evidence": "src/src/kernel/adapters/mcp/mcpSdkProbe.ts:168 → tests/**/mcpSdkProbe*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/adapters/mcp/mcpSdkProbe.ts",
-    "line": 188,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "port-injection",
-    "evidence": "src/src/kernel/adapters/mcp/mcpSdkProbe.ts:188 → tests/**/mcpSdkProbe*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/adapters/mcp/sdkMcpClientAdapter.ts",
-    "line": 130,
-    "directive": "/* v8 ignore next 3 */",
-    "category": "port-injection",
-    "evidence": "src/src/kernel/adapters/mcp/sdkMcpClientAdapter.ts:130 → tests/**/sdkMcpClientAdapter*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/adapters/mcp/sdkMcpClientAdapter.ts",
-    "line": 250,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "port-injection",
-    "evidence": "src/src/kernel/adapters/mcp/sdkMcpClientAdapter.ts:250 → tests/**/sdkMcpClientAdapter*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/adapters/mcp/sdkMcpConnector.ts",
-    "line": 136,
-    "directive": "/* v8 ignore next 4 */",
-    "category": "port-injection",
-    "evidence": "src/src/kernel/adapters/mcp/sdkMcpConnector.ts:136 → tests/**/sdkMcpConnector*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
     "file": "src/kernel/adapters/memory/aesGcmTextCodec.ts",
     "line": 130,
     "directive": "/* v8 ignore next 1 */",
@@ -2847,5 +2805,47 @@
     "directive": "/* v8 ignore next 1 */",
     "category": "private-constructor",
     "evidence": "src/src/protocols/mcp/oauthEndpointGuard.ts:12 → tests/**/oauthEndpointGuard*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcpBridge/mcpSdkProbe.ts",
+    "line": 106,
+    "directive": "/* v8 ignore next 2 */",
+    "category": "port-injection",
+    "evidence": "src/src/protocols/mcpBridge/mcpSdkProbe.ts:106 → tests/**/mcpSdkProbe*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcpBridge/mcpSdkProbe.ts",
+    "line": 168,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcpBridge/mcpSdkProbe.ts:168 → tests/**/mcpSdkProbe*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcpBridge/mcpSdkProbe.ts",
+    "line": 188,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/protocols/mcpBridge/mcpSdkProbe.ts:188 → tests/**/mcpSdkProbe*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcpBridge/sdkMcpClientAdapter.ts",
+    "line": 130,
+    "directive": "/* v8 ignore next 3 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/protocols/mcpBridge/sdkMcpClientAdapter.ts:130 → tests/**/sdkMcpClientAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcpBridge/sdkMcpClientAdapter.ts",
+    "line": 250,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/protocols/mcpBridge/sdkMcpClientAdapter.ts:250 → tests/**/sdkMcpClientAdapter*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/protocols/mcpBridge/sdkMcpConnector.ts",
+    "line": 136,
+    "directive": "/* v8 ignore next 4 */",
+    "category": "defensive-unreachable",
+    "evidence": "src/src/protocols/mcpBridge/sdkMcpConnector.ts:136 → tests/**/sdkMcpConnector*.test.ts | 平台矩阵/端口注入契约"
   }
 ]

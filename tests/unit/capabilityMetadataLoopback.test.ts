@@ -20,7 +20,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 
 import { CapabilityMetadataTool } from '../../src/kernel/adapters/tool/capability/capabilityMetadataTool.ts';
-import { SdkMcpServerAdapter } from '../../src/kernel/adapters/mcp/sdkMcpServerAdapter.ts';
+import { SdkMcpServerAdapter } from '../../src/protocols/mcpBridge/sdkMcpServerAdapter.ts';
 import { CapabilityStackAssembler } from '../../src/kernel/config/capabilityStackAssembler.ts';
 import { TOOL_NAMES, MUTATING_TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { SkillRegistry } from '../../src/kernel/skill/skillRegistry.ts';

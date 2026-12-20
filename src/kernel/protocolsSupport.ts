@@ -1,4 +1,5 @@
 export { KernelEnv, ENV, type EnvName } from './config/kernelEnv.ts';
+export { ConfigSections } from './config/configSections.ts';
 /**
  * protocols 专用支撑面 —— **协议层取用内核能力的唯一合法边**。
  *
@@ -12,8 +13,10 @@ export { KernelEnv, ENV, type EnvName } from './config/kernelEnv.ts';
  * ## 纪律
  *
  * - **纯 re-export，零逻辑**：任何实现都不该住这里；
- * - **只导出 protocols 实际消费的符号**（现 25 个 = 19 值 + 6 类型）——每新增一个导出都在
+ * - **只导出 protocols 实际消费的符号**（现 30 个 = 24 值 + 6 类型）——每新增一个导出都在
  *   扩大协议层对内核的感知面，须在 `docs/BOUNDARY.md` 记账；
+ *   阶段 3.4-b 为 MCP 桥物理归位 protocols 新增 5 个出口（ConfigSections / CtaRequestContext /
+ *   AppendOnlyEventLog / SessionRecorder / AuditRecorder），3.4-c 再逐项端口化收口；
  * - 应用层不得使用本文件（`src/index.ts` 才是应用唯一入口）。
  *
  * 协议桥符号（`Agent` / `subagentRuntimeFactory` / `SubagentPorts` / `FilteredToolPort` /
@@ -47,6 +50,7 @@ export { ProcessTreeKiller } from './adapters/tool/shell/processTreeKiller.ts';
 // ---- 安全 ----
 export { SsrfGuard, type SsrfOptions } from './security/ssrfGuard.ts';
 export { ServerAuthGuard } from './security/serverAuthGuard.ts';
+export { CtaRequestContext } from './security/ctaRequestContext.ts';
 
 // ---- 传输 ----
 export { LineTransport, type Transport } from './transport/lineTransport.ts';
@@ -64,3 +68,8 @@ export { Shape } from './util/shapeGuard/shape.ts';
 export { Jcs } from './receipts/jcs.ts';
 export { builtinDefaults } from './util/builtinDefaults.ts';
 export { CancelledError } from './core/loop/cancelledError.ts';
+
+// ---- 阶段 3.4-b：MCP 桥会话/审计观察者（组合根装配用，3.4-c 端口化收口） ----
+export { AppendOnlyEventLog } from './core/appendOnlyEventLog.ts';
+export { SessionRecorder } from './core/sessionRecorder.ts';
+export { AuditRecorder } from './receipts/auditRecorder.ts';

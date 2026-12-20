@@ -20,7 +20,7 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * 2026-10-02 起实现 ports 层 {@link McpConnectorPort}，并支持**两种服务器形态**：
  * - stdio（`command`）：本类原有的 spawn 路径，行为不变；
  * - 远端 `url`（http/https）：**本手写实现不支持**——显式抛可行动错误
- *   （官方 SDK 连接器 src/kernel/adapters/mcp 才具备该能力），绝不静默 spawn 空命令。
+ *   （官方 SDK 连接器 src/protocols/mcpBridge 才具备该能力），绝不静默 spawn 空命令。
  *
  * 无状态连接逻辑以实例方法暴露，由组合根单例 `mcpConnector` 统一装配。
  */

@@ -8,9 +8,9 @@ import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 
 import type { Transport } from '@modelcontextprotocol/client';
-import type { SdkMcpClientAdapter } from '../../../../src/kernel/adapters/mcp/sdkMcpClientAdapter.ts';
-import { SdkMcpClientAdapter as RealAdapter } from '../../../../src/kernel/adapters/mcp/sdkMcpClientAdapter.ts';
-import { SdkMcpConnector } from '../../../../src/kernel/adapters/mcp/sdkMcpConnector.ts';
+import type { SdkMcpClientAdapter } from '../../../../src/protocols/mcpBridge/sdkMcpClientAdapter.ts';
+import { SdkMcpClientAdapter as RealAdapter } from '../../../../src/protocols/mcpBridge/sdkMcpClientAdapter.ts';
+import { SdkMcpConnector } from '../../../../src/protocols/mcpBridge/sdkMcpConnector.ts';
 import type { McpServerConfig } from '../../../../src/contracts/ports/mcp/mcpServerConfig.ts';
 import type { McpInitializeResult } from '../../../../src/contracts/ports/mcp/mcpProtocolTypes.ts';
 

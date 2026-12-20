@@ -13,8 +13,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { McpProtocol } from '../mcp/mcpProtocol.ts';
 import type { McpSdkModuleResult } from "./mcpSdkProbe/mcpSdkModuleResult.ts";
 
 /** 服务端包（McpServer / StdioServerTransport）。 */

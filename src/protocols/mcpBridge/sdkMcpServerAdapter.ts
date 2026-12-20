@@ -8,7 +8,7 @@
  * - 工具执行：SDK 回调 → `ToolPort.execute()`，结果映射为 MCP content（text）；
  * - 传输：进程内 HTTP 使用 createMcpHandler.fetch；stdio 使用 serveStdio 选择并固定现代协议。
  *
- * 分层纪律：`@modelcontextprotocol/server + @modelcontextprotocol/client` 只出现在 `src/kernel/adapters/mcp/**`（D10 准入，
+ * 分层纪律：`@modelcontextprotocol/server + @modelcontextprotocol/client` 只出现在 `src/protocols/mcpBridge/**`（D10 准入，
  * 见 dependency-allowlist.json）；内置实现用于需要 Tasks/CTA/MRTR 注入的最新版服务。
  *
  * @maturity L1 — 协议协商与工具往返由官方 SDK 双端实测；Streamable HTTP 部署形态待跨机验证
@@ -23,12 +23,12 @@ StreamableHTTPClientTransport,
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
-import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
-import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
-import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
-import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
-import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
-import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
+import { McpProtocol } from '../mcp/mcpProtocol.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
+import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
+import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import type { SdkServerInfo } from "./sdkMcpServerAdapter/sdkServerInfo.ts";
 export type { InMemoryPair } from "./sdkMcpServerAdapter/inMemoryPair.ts";
 export type { SdkServerInfo } from "./sdkMcpServerAdapter/sdkServerInfo.ts";

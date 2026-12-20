@@ -38,7 +38,7 @@ vi.mock('node:module', () => ({
   }),
 }));
 
-const { McpSdkProbe } = await import('../../../../src/kernel/adapters/mcp/mcpSdkProbe.ts');
+const { McpSdkProbe } = await import('../../../../src/protocols/mcpBridge/mcpSdkProbe.ts');
 
 type ProbeInternals = {
   protocolOf(): Promise<{ readonly current?: string; readonly supported?: readonly string[] }>;

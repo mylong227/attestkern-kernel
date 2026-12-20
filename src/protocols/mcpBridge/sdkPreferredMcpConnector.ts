@@ -15,9 +15,9 @@
 import type {
 McpConnectionHandle,
 McpConnectorPort,
-} from '../../../contracts/ports/mcp/mcpConnectorPort.ts';
-import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
-import { mcpConnector } from '../../../protocols/mcp/mcpConnector.ts';
+} from '../../contracts/ports/mcp/mcpConnectorPort.ts';
+import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
+import { mcpConnector } from '../mcp/mcpConnector.ts';
 import { SdkMcpConnector } from './sdkMcpConnector.ts';
 import type { SdkPreferredMcpConnectorDeps } from "./sdkPreferredMcpConnector/sdkPreferredMcpConnectorDeps.ts";
 export type { SdkPreferredMcpConnectorDeps } from "./sdkPreferredMcpConnector/sdkPreferredMcpConnectorDeps.ts";

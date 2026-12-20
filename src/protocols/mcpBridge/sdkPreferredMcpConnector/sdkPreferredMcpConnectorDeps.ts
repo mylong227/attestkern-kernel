@@ -1,4 +1,4 @@
-import type { McpConnectorPort } from "../../../../contracts/ports/mcp/mcpConnectorPort.ts";
+import type { McpConnectorPort } from "../../../contracts/ports/mcp/mcpConnectorPort.ts";
 
 /** 依赖注入（可测试性：单测注入假连接器验证三条路径）。 */
 export interface SdkPreferredMcpConnectorDeps {

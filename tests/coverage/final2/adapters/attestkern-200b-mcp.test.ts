@@ -10,11 +10,11 @@ import type { McpServerConfig } from '../../../../src/contracts/ports/mcp/mcpSer
 import type { AttestRuntime } from '../../../../src/contracts/ports/composition/attestRuntime.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
-import { McpHttpAssembly } from '../../../../src/kernel/adapters/mcp/mcpHttpAssembly.ts';
-import { McpServersBridge } from '../../../../src/kernel/adapters/mcp/mcpServersBridge.ts';
-import { McpServeRunner } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';
-import { SdkMcpConnector } from '../../../../src/kernel/adapters/mcp/sdkMcpConnector.ts';
-import { SdkPreferredMcpConnector } from '../../../../src/kernel/adapters/mcp/sdkPreferredMcpConnector.ts';
+import { McpHttpAssembly } from '../../../../src/protocols/mcpBridge/mcpHttpAssembly.ts';
+import { McpServersBridge } from '../../../../src/protocols/mcpBridge/mcpServersBridge.ts';
+import { McpServeRunner } from '../../../../src/protocols/mcpBridge/mcpServeRunner.ts';
+import { SdkMcpConnector } from '../../../../src/protocols/mcpBridge/sdkMcpConnector.ts';
+import { SdkPreferredMcpConnector } from '../../../../src/protocols/mcpBridge/sdkPreferredMcpConnector.ts';
 
 const clientOf = (): McpClientPort => ({
   initialize: async () => ({ protocolVersion: '2026-07-28', capabilities: {}, serverInfo: { name: 's', version: '1' } }),
@@ -207,10 +207,10 @@ test('SdkMcpConnector：http url 先试 Streamable HTTP、失败回落 SSE（注
 });
 
 test('mcp 类型模块可被运行时加载（无执行语句的文件不应留空报告）', async () => {
-  await import('../../../../src/kernel/adapters/mcp/mcpServeRunner/fallbackGate.ts');
-  await import('../../../../src/kernel/adapters/mcp/mcpServeRunner/mcpServeDeps.ts');
-  await import('../../../../src/kernel/adapters/mcp/mcpServeRunner/mcpServeOptions.ts');
-  await import('../../../../src/kernel/adapters/mcp/mcpServeRunner/sdkMcpServerFactory.ts');
-  await import('../../../../src/kernel/adapters/mcp/mcpServersBridge/mcpServersBridgeReport.ts');
-  await import('../../../../src/kernel/adapters/mcp/sdkMcpServerAdapter/inMemoryPair.ts');
+  await import('../../../../src/protocols/mcpBridge/mcpServeRunner/fallbackGate.ts');
+  await import('../../../../src/protocols/mcpBridge/mcpServeRunner/mcpServeDeps.ts');
+  await import('../../../../src/protocols/mcpBridge/mcpServeRunner/mcpServeOptions.ts');
+  await import('../../../../src/protocols/mcpBridge/mcpServeRunner/sdkMcpServerFactory.ts');
+  await import('../../../../src/protocols/mcpBridge/mcpServersBridge/mcpServersBridgeReport.ts');
+  await import('../../../../src/protocols/mcpBridge/sdkMcpServerAdapter/inMemoryPair.ts');
 });

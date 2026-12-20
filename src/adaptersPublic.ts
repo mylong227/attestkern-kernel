@@ -24,7 +24,7 @@ export * from './kernel/adapters/kv/memoryKv.ts';
 export * from './kernel/adapters/kv/sqliteKv.ts';
 export * from './kernel/adapters/live/compositeLiveView.ts';
 export * from './kernel/adapters/live/consoleLiveView.ts';
-export * from './kernel/adapters/mcp/mcpServeRunner.ts';
+export * from './protocols/mcpBridge/mcpServeRunner.ts';
 export * from './kernel/adapters/model/budgetedModel.ts';
 export * from './kernel/adapters/model/costBudget.ts';
 export * from './kernel/adapters/model/llamaCppModel.ts';

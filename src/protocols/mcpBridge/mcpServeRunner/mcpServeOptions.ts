@@ -1,9 +1,9 @@
-import type { McpCtaPort } from "../../../../contracts/ports/mcp/mcpCtaPort.ts";
-import type { McpInputRequiredPort } from "../../../../contracts/ports/mcp/mcpInputRequiredPort.ts";
-import type { McpTaskPort } from "../../../../contracts/ports/mcp/mcpTaskPort.ts";
-import type { SkillRegistryPort } from "../../../../contracts/ports/skill/skillRegistryPort.ts";
-import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
-import type { ToolPort } from '../../../../contracts/ports/tool/tool/toolPort.ts';
+import type { McpCtaPort } from "../../../contracts/ports/mcp/mcpCtaPort.ts";
+import type { McpInputRequiredPort } from "../../../contracts/ports/mcp/mcpInputRequiredPort.ts";
+import type { McpTaskPort } from "../../../contracts/ports/mcp/mcpTaskPort.ts";
+import type { SkillRegistryPort } from "../../../contracts/ports/skill/skillRegistryPort.ts";
+import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
 import { type ToolGateLike } from "../gatedToolPort.ts";
 import { type SdkServerInfo } from "../sdkMcpServerAdapter.ts";
 import type { FallbackGate } from "./fallbackGate.ts";

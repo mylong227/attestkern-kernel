@@ -13,7 +13,7 @@ import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/tool
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
-import { SdkMcpServerAdapter } from '../../../../src/kernel/adapters/mcp/sdkMcpServerAdapter.ts';
+import { SdkMcpServerAdapter } from '../../../../src/protocols/mcpBridge/sdkMcpServerAdapter.ts';
 
 class FakeToolPort implements ToolPort {
   public readonly name = 'fake-tools';

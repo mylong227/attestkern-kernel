@@ -14,14 +14,14 @@
  * M10 起另有**客户端方向**的装配面：`McpServersBridge.startFromRuntime(runtime)` 读 `config.mcpServers`，
  * 用 SDK 连接器（stdio / 远端 + auth）连接并把远端工具注册进运行时工具面。
  */
-export { McpHttpAssembly } from './kernel/adapters/mcp/mcpHttpAssembly.ts';
-export type { McpHttpAssemblyOptions } from './kernel/adapters/mcp/mcpHttpAssembly.ts';
-export { McpServeRunner } from './kernel/adapters/mcp/mcpServeRunner.ts';
+export { McpHttpAssembly } from './protocols/mcpBridge/mcpHttpAssembly.ts';
+export type { McpHttpAssemblyOptions } from './protocols/mcpBridge/mcpHttpAssembly.ts';
+export { McpServeRunner } from './protocols/mcpBridge/mcpServeRunner.ts';
 export type {
   McpServeDeps,
   McpServeOptions,
   McpServeResult,
-} from './kernel/adapters/mcp/mcpServeRunner.ts';
+} from './protocols/mcpBridge/mcpServeRunner.ts';
 export { McpAskUserInputHandler } from './protocols/mcp/mcpAskUserInputHandler.ts';
 export type { McpAskUserInputHandlerOptions } from './protocols/mcp/mcpAskUserInputHandler.ts';
 export { McpApprovalInputHandler } from './protocols/mcp/mcpApprovalInputHandler.ts';
@@ -32,13 +32,13 @@ export type {
   McpInputRequiredDecision,
   McpInputRequiredPort,
 } from './contracts/ports/mcp/mcpInputRequiredPort.ts';
-export { SdkPreferredMcpConnector } from './kernel/adapters/mcp/sdkPreferredMcpConnector.ts';
-export type { SdkPreferredMcpConnectorDeps } from './kernel/adapters/mcp/sdkPreferredMcpConnector.ts';
-export { McpServersBridge } from './kernel/adapters/mcp/mcpServersBridge.ts';
+export { SdkPreferredMcpConnector } from './protocols/mcpBridge/sdkPreferredMcpConnector.ts';
+export type { SdkPreferredMcpConnectorDeps } from './protocols/mcpBridge/sdkPreferredMcpConnector.ts';
+export { McpServersBridge } from './protocols/mcpBridge/mcpServersBridge.ts';
 export type {
   McpServersBridgeOptions,
   McpServersBridgeReport,
-} from './kernel/adapters/mcp/mcpServersBridge.ts';
+} from './protocols/mcpBridge/mcpServersBridge.ts';
 export type { McpServerConfig } from './contracts/ports/mcp/mcpServerConfig.ts';
 // 2026-11-07 审计 P1-47：契约测试此前深路径导入该端口；公开子路径应覆盖它，
 // 让「只经公开入口」的纪律可执行（伴随机检见 tests/unit/contractTestImports.test.ts）。

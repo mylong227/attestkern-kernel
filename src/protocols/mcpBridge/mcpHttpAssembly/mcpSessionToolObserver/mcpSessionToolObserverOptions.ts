@@ -1,4 +1,4 @@
-import type { EventPort } from "../../../../../contracts/ports/runtime/eventPort.ts";
+import type { EventPort } from "../../../../contracts/ports/runtime/eventPort.ts";
 
 /** MCP 伪会话观察者的装配选项（R4/p03-4）。 */
 export interface McpSessionToolObserverOptions {

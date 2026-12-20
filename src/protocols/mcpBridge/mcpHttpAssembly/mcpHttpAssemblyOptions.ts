@@ -1,10 +1,10 @@
-import type { AttestRuntime } from "../../../../contracts/ports/composition/attestRuntime.ts";
-import type { McpCtaPort } from "../../../../contracts/ports/mcp/mcpCtaPort.ts";
-import type { McpInputRequiredPort } from "../../../../contracts/ports/mcp/mcpInputRequiredPort.ts";
-import type { McpTaskPort } from "../../../../contracts/ports/mcp/mcpTaskPort.ts";
-import type { McpToolObserverPort } from "../../../../contracts/ports/mcp/mcpToolObserverPort.ts";
-import type { SkillRegistryPort } from "../../../../contracts/ports/skill/skillRegistryPort.ts";
-import type { McpHttpServerConfig } from '../../../../protocols/mcp/mcpHttpSupport/mcpHttpServerConfig.ts';
+import type { AttestRuntime } from "../../../contracts/ports/composition/attestRuntime.ts";
+import type { McpCtaPort } from "../../../contracts/ports/mcp/mcpCtaPort.ts";
+import type { McpInputRequiredPort } from "../../../contracts/ports/mcp/mcpInputRequiredPort.ts";
+import type { McpTaskPort } from "../../../contracts/ports/mcp/mcpTaskPort.ts";
+import type { McpToolObserverPort } from "../../../contracts/ports/mcp/mcpToolObserverPort.ts";
+import type { SkillRegistryPort } from "../../../contracts/ports/skill/skillRegistryPort.ts";
+import type { McpHttpServerConfig } from '../../mcp/mcpHttpSupport/mcpHttpServerConfig.ts';
 
 /** 装配选项。 */
 export interface McpHttpAssemblyOptions {

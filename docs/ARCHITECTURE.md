@@ -12,7 +12,7 @@ entry      src/*.ts（16 个根文件；完整清单以本文件末尾的机检�
    │  可依赖任意层——入口只做再导出，不承载业务
    ▼
 kernel     src/kernel（主循环 / 上下文 / 门禁 / 适配器 / 组合根 / 回执）
-   │  只依赖 contracts + kernel；protocols 仅两处已声明例外（见下）
+   │  只依赖 contracts + kernel；protocols 仅组合根两处已声明例外（见下）
    ▼
 protocols  src/protocols（MCP / ACP / AG-UI 协议实现）
    │  只依赖 contracts + foundation + protocols；取用内核能力只经 kernel/protocolsSupport.ts
@@ -27,7 +27,7 @@ contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）�
 | - | ---- | ---------- |
 | 1 | `contracts` 只能依赖 `contracts`，且零 `node:` 内建、零第三方包 | `scripts/boundaryCheck.ts` 规则 1/5/6；`scripts/archCheck.ts`（`contracts` 跨层边只许指向自己） |
 | 2 | `protocols` 取用内核能力只经 `src/kernel/protocolsSupport.ts`（纯 re-export，零逻辑）；纯算法例外可直接 import `src/foundation/`（阶段3步骤3.4-a） | 同上规则 2：按**精确路径**匹配，同名目录不算放行；`archCheck` 允许 `protocols → foundation` |
-| 3 | `kernel` 不依赖 `protocols`；例外仅 `src/kernel/composition/`（装配层）与 `src/kernel/adapters/mcp/` → `protocols/mcp/`（MCP 桥） | 同上规则 3 |
+| 3 | `kernel` 不依赖 `protocols`；例外仅组合根 `src/kernel/composition/`（装配层）与 `src/kernel/bootstrap/`（启动装配层）；MCP 桥已物理归位 `src/protocols/mcpBridge/` | 同上规则 3 |
 | 4 | `src` 内不得出现 `apps/` 引用（应用层不在本仓） | 同上规则 4 |
 
 两份脚本分工明确：`boundary:check` 看**文本**（import 写法、契约纯度、apps 引用），`arch:check` 看**图**
@@ -171,8 +171,8 @@ R1–R5 的执行路径与边界：
 | entry | 16 | 1,058 | 0 | 349 |
 | contracts | 784 | 16,581 | 68 | 0 |
 | foundation | 11 | 978 | 2 | 0 |
-| kernel | 1971 | 170,342 | 2403 | 370 |
-| protocols | 221 | 14,498 | 131 | 93 |
+| kernel | 1941 | 168,117 | 2377 | 352 |
+| protocols | 251 | 16,732 | 158 | 108 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
@@ -183,13 +183,13 @@ R1–R5 的执行路径与边界：
 | 模块 | 入边 |
 | ---- | ---- |
 | `src/contracts/errors/attestError.ts` | 211 |
-| `src/kernel/util/errorMessage.ts` | 139 |
-| `src/kernel/util/logger.ts` | 136 |
+| `src/kernel/util/errorMessage.ts` | 135 |
+| `src/kernel/util/logger.ts` | 132 |
 | `src/contracts/ports/tool/toolNames.ts` | 89 |
-| `src/kernel/config/kernelEnv.ts` | 76 |
-| `src/kernel/util/shapeGuard/shape.ts` | 70 |
+| `src/kernel/config/kernelEnv.ts` | 75 |
+| `src/kernel/util/shapeGuard/shape.ts` | 69 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/util/harnessTexts/harnessTexts.ts` | 45 |
+| `src/kernel/protocolsSupport.ts` | 32 |
 | `src/kernel/util/workspaceGuard.ts` | 28 |
-| `src/kernel/receipts/jcs.ts` | 27 |
 <!-- arch:report:end -->

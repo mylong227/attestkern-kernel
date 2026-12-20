@@ -25,7 +25,7 @@ import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessi
 import type { EventPort } from '../../src/contracts/ports/runtime/eventPort.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import { TOOL_ERROR_CODE } from '../../src/contracts/ports/tool/tool/toolResult.ts';
-import { McpSessionToolObserver } from '../../src/kernel/adapters/mcp/mcpHttpAssembly/mcpSessionToolObserver.ts';
+import { McpSessionToolObserver } from '../../src/protocols/mcpBridge/mcpHttpAssembly/mcpSessionToolObserver.ts';
 import { McpProtocol } from '../../src/protocols/mcp/mcpProtocol.ts';
 import { McpServer } from '../../src/protocols/mcp/mcpServer.ts';
 

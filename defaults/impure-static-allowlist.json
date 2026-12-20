@@ -31,6 +31,11 @@
       "path": "src/protocols/mcp/",
       "reason": "MCP 协议传输实现：HTTP/stdio 是协议载体，端口归 protocols-host，调用方通过公开宿主端口注入",
       "owner": "protocols-host"
+    },
+    {
+      "path": "src/protocols/mcpBridge/",
+      "reason": "MCP 桥适配层（阶段3.4-b 由 kernel/adapters/mcp 物理归位）：官方 SDK 的 stdio/HTTP 连接探测与执行，端口归 protocols-host，调用方经公开宿主端口注入；与 src/protocols/mcp/ 同口径",
+      "owner": "protocols-host"
     }
   ],
   "ioFiles": [

@@ -154,8 +154,8 @@ const fake = vi.hoisted(() => {
 vi.mock('@modelcontextprotocol/client', () => ({ Client: fake.FakeClient }));
 
 import type { Transport } from '@modelcontextprotocol/client';
-import { SdkMcpClientAdapter } from '../../../../src/kernel/adapters/mcp/sdkMcpClientAdapter.ts';
-import type { SdkMcpClientOptions } from '../../../../src/kernel/adapters/mcp/sdkMcpClientAdapter/sdkMcpClientOptions.ts';
+import { SdkMcpClientAdapter } from '../../../../src/protocols/mcpBridge/sdkMcpClientAdapter.ts';
+import type { SdkMcpClientOptions } from '../../../../src/protocols/mcpBridge/sdkMcpClientAdapter/sdkMcpClientOptions.ts';
 import type { TaintAttestation } from '../../../../src/contracts/ports/security/contextTaint/taintAttestation.ts';
 import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';
 

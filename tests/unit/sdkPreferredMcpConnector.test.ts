@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { SdkPreferredMcpConnector } from '../../src/kernel/adapters/mcp/sdkPreferredMcpConnector.ts';
+import { SdkPreferredMcpConnector } from '../../src/protocols/mcpBridge/sdkPreferredMcpConnector.ts';
 import type {
   McpConnectionHandle,
   McpConnectorPort,

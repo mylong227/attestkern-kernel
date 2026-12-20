@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 
-import { SdkMcpServerAdapter } from '../../src/kernel/adapters/mcp/sdkMcpServerAdapter.ts';
-import { SdkMcpClientAdapter } from '../../src/kernel/adapters/mcp/sdkMcpClientAdapter.ts';
+import { SdkMcpServerAdapter } from '../../src/protocols/mcpBridge/sdkMcpServerAdapter.ts';
+import { SdkMcpClientAdapter } from '../../src/protocols/mcpBridge/sdkMcpClientAdapter.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';

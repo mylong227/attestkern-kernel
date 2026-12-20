@@ -22,7 +22,7 @@ export interface McpGatewayOptions {
   /**
    * 连接器端口（2026-10-02 端口化）。
    * 缺省用手写 stdio 连接器（`mcpConnector`）；生产装配注入
-   * 「官方 SDK 优先、手写回退」的偏好连接器（src/kernel/adapters/mcp），以获得
+   * 「官方 SDK 优先、手写回退」的偏好连接器（src/protocols/mcpBridge），以获得
    * 新版协议协商与 Streamable HTTP 远端（url）服务器支持。
    */
   readonly connector?: McpConnectorPort | undefined;

@@ -2,7 +2,7 @@
  * MCP serve 装配器（McpServeRunner）——让 `attestkern mcp serve` 在**不假装支持**的前提下
  * 选择实际能服务 2026-07-28 的实现。
  *
- * 事故口径（2026-09-19 入口可达性审计）：`src/kernel/adapters/mcp/sdkMcpServerAdapter.ts` 写了、有单测，
+ * 事故口径（2026-09-19 入口可达性审计）：`src/protocols/mcpBridge/sdkMcpServerAdapter.ts` 写了、有单测，
  * 却没有任何生产接线点——`mcp serve` 一直只用手写 `src/protocols/mcp/*`，官方 SDK 的协议协商能力从未上线。
  *
  * 2026-07-28 的选择纪律（**绝不静默**）：
@@ -16,14 +16,14 @@
  * 门禁不因换实现而丢失：SDK 路径的工具端口先经 {@link GatedToolPort} 包装，审批 + 沙箱语义与手写一致。
  */
 import { createInterface } from 'node:readline';
-import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
-import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
-import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
-import { McpServer } from '../../../protocols/mcp/mcpServer.ts';
-import { ENV, KernelEnv } from '../../config/kernelEnv.ts';
-import { LineTransport } from '../../transport/lineTransport.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { log } from '../../util/logger.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
+import { McpProtocol } from '../mcp/mcpProtocol.ts';
+import { McpServer } from '../mcp/mcpServer.ts';
+import { ENV, KernelEnv } from '../../kernel/protocolsSupport.ts';
+import { LineTransport } from '../../kernel/protocolsSupport.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { log } from '../../kernel/protocolsSupport.ts';
 import { GatedToolPort, type ToolGateLike } from './gatedToolPort.ts';
 import { McpSdkProbe, type McpSdkProbeResult } from './mcpSdkProbe.ts';
 import { SdkMcpServerAdapter, type SdkServerInfo } from './sdkMcpServerAdapter.ts';

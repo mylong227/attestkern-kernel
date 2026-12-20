@@ -1,7 +1,7 @@
-import { McpToolConversation } from '../../../protocols/mcp/mcpToolConversation.ts';
-import { McpMrtrAnswers } from '../../../protocols/mcp/mcpMrtrAnswers.ts';
-import { McpMrtrResumeBridge } from '../../../protocols/mcp/mcpMrtrResumeBridge.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { McpToolConversation } from '../mcp/mcpToolConversation.ts';
+import { McpMrtrAnswers } from '../mcp/mcpMrtrAnswers.ts';
+import { McpMrtrResumeBridge } from '../mcp/mcpMrtrResumeBridge.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 /**
  * 官方 SDK MCP 客户端适配器（真实实现）：用 @modelcontextprotocol/server + @modelcontextprotocol/client 的 `Client`
  * 实现 {@link McpClientPort}。
@@ -15,7 +15,7 @@ import { Shape } from '../../util/shapeGuard/shape.ts';
  *
  * ## 铁律合规
  *
- *  - 本文件位于 src/kernel/adapters/mcp/**，第三方只在此出现；对外仅暴露 McpClientPort。
+ *  - 本文件位于 src/protocols/mcpBridge/**，第三方只在此出现；对外仅暴露 McpClientPort。
  *  - SDK 和原生连接均固定最新版，连接失败直接拒绝。
  *  - SDK 返回形状经 `unknown` 收窄映射为本仓端口类型，**不把 SDK 类型泄漏给调用方**；
  *    `any` 全程禁用。
@@ -27,9 +27,9 @@ Transport,
 } from '@modelcontextprotocol/client';
 import { Client } from '@modelcontextprotocol/client';
 import { z } from 'zod';
-import type { McpTaskRecord } from '../../../contracts/ports/mcp/mcpTaskPort.ts';
-import { McpTaskLoop } from '../../../protocols/mcp/mcpTaskLoop.ts';
-import type { McpClientPort } from '../../../contracts/ports/mcp/mcpClientPort.ts';
+import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
+import { McpTaskLoop } from '../mcp/mcpTaskLoop.ts';
+import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
 import type {
 McpCallToolResult,
 McpInitializeResult,
@@ -38,15 +38,15 @@ McpPromptDescriptor,
 McpResourceContent,
 McpResourceDescriptor,
 McpToolDescriptor,
-} from '../../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import type { TaintAttestation } from '../../../contracts/ports/security/contextTaint/taintAttestation.ts';
-import { McpContentBlocks } from '../../../protocols/mcp/mcpContentBlocks.ts';
-import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
-import { CtaRequestContext } from '../../security/ctaRequestContext.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { log } from '../../util/logger.ts';
+} from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
+import type { TaintAttestation } from '../../contracts/ports/security/contextTaint/taintAttestation.ts';
+import { McpContentBlocks } from '../mcp/mcpContentBlocks.ts';
+import { McpProtocol } from '../mcp/mcpProtocol.ts';
+import { CtaRequestContext } from '../../kernel/protocolsSupport.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { log } from '../../kernel/protocolsSupport.ts';
 import type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOptions.ts";
-import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOptions.ts";
 
 /**

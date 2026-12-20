@@ -19,19 +19,19 @@
  * bridge?.close();
  * ```
  */
-import type { AttestRuntime } from '../../../contracts/ports/composition/attestRuntime.ts';
-import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
-import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
-import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
-import { McpGateway, type McpBridgeResult } from '../../../protocols/mcp/mcpGateway.ts';
+import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
+import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
+import type { ToolRegistryPort } from '../../contracts/ports/tool/toolRegistryPort.ts';
+import { McpGateway, type McpBridgeResult } from '../mcp/mcpGateway.ts';
 import type { McpServersBridgeOptions } from "./mcpServersBridge/mcpServersBridgeOptions.ts";
 import { SdkPreferredMcpConnector } from './sdkPreferredMcpConnector.ts';
 export type { McpServersBridgeOptions } from "./mcpServersBridge/mcpServersBridgeOptions.ts";
 export type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridgeReport.ts";
 
 import type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridgeReport.ts";
-import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
-import { ConfigSections } from '../../config/configSections.ts';
+import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { ConfigSections } from '../../kernel/protocolsSupport.ts';
 
 /**
  * MCP 服务器桥句柄：`close()` 关闭全部连接并反注册工具。

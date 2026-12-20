@@ -52,15 +52,15 @@ vi.mock('node:fs', async (importOriginal) => {
   };
 });
 
-import { McpServeRunner } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';
-import { McpSdkProbe } from '../../../../src/kernel/adapters/mcp/mcpSdkProbe.ts';
+import { McpServeRunner } from '../../../../src/protocols/mcpBridge/mcpServeRunner.ts';
+import { McpSdkProbe } from '../../../../src/protocols/mcpBridge/mcpSdkProbe.ts';
 import { TmpSweep } from '../../../../src/kernel/maintenance/tmpSweep.ts';
 import { LongTaskSelfCheck } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts';
 import { LongTaskSandbox } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSandbox.ts';
 import { LongTaskVerify } from '../../../../src/kernel/eval/longTaskCatalog/longTaskVerify.ts';
 import type { LongTaskSpec } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSpec.ts';
-import type { McpServeOptions } from '../../../../src/kernel/adapters/mcp/mcpServeRunner.ts';
-import type { ToolGateLike } from '../../../../src/kernel/adapters/mcp/gatedToolPort/toolGateLike.ts';
+import type { McpServeOptions } from '../../../../src/protocols/mcpBridge/mcpServeRunner.ts';
+import type { ToolGateLike } from '../../../../src/protocols/mcpBridge/gatedToolPort/toolGateLike.ts';
 
 /** 放行门禁桩（`McpServeOptions.gate` 现在必填）。 */
 const allowGate: ToolGateLike = { gate: async () => undefined };
