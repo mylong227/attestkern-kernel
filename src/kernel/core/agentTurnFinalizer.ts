@@ -2,7 +2,7 @@ import type { ContextCacheReadout } from '../../contracts/ports/composition/cont
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { EvolutionController } from '../../contracts/ports/runtime/evolution.ts';
-import { ConfigSections } from '../config/configSections.ts';
+import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';

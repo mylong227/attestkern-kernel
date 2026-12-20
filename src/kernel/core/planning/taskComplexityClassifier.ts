@@ -10,7 +10,7 @@
 import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { RuntimeFlags } from '../runtimeFlags.ts';
 import type { RuntimeFlagsPort } from '../../../contracts/ports/runtime/runtimeFlagsPort.ts';
-import { ENV } from '../../config/kernelEnv.ts';
+import { ENV } from '../../../contracts/ports/config/envName.ts';
 import type { TaskComplexity } from "./taskComplexityClassifier/taskComplexity.ts";
 export { PlanningDirective } from "./taskComplexityClassifier/planningDirective.ts";
 export type { TaskComplexity } from "./taskComplexityClassifier/taskComplexity.ts";

@@ -18,7 +18,8 @@ import type { CompletionGate } from '../../contracts/ports/runtime/completionGat
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../contracts/ports/runtime/testCommandRunner.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
 import { LongHorizonProtocol, type LongHorizonFeature } from '../context/longHorizonProtocol.ts';
 import type { LongHorizonCoordinatorOptions } from "./longHorizonCoordinator/longHorizonCoordinatorOptions.ts";
 import { TaskComplexityClassifier } from './planning/taskComplexityClassifier.ts';

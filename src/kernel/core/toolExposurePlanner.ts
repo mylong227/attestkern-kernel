@@ -35,7 +35,8 @@
  */
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
 import type { ToolCategory } from './toolExposureLexicon/toolCategory.ts';
 import { ToolExposureLexicon } from './toolExposureLexicon/toolExposureLexicon.ts';
 import type { ToolExposureInput } from "./toolExposurePlanner/toolExposureInput.ts";

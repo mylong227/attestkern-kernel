@@ -29,7 +29,8 @@ import {
   type ToolResourceDomainBinding,
 } from '../../contracts/ports/tool/toolResourceDomains.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
 
 /** 空释放函数（闸关闭/无可声明域时返回）。 */
 const noopRelease: LockRelease = (): void => {};

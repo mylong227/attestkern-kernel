@@ -1,4 +1,5 @@
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
 
 /**
  * R1 挂起协议开关的**唯一**判定入口（纪律 5：第二份手写即收敛）。

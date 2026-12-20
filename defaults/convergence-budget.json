@@ -3,8 +3,8 @@
   "updatedAt": "2026-12-20",
   "metrics": {
     "src.lines": {
-      "max": 204197,
-      "note": "理由：阶段4步骤4-b：按真实协作关系拆 StepRunnerDeps，新增 5 个消费面类型契约（ContextProjectionDeps/ToolBatchDeps/StepAccountingDeps/ToolCapflowDeps/ToolResultRecorderDeps），协作者编译期只看到自身字段；字段类型仍以 StepRunnerDeps 为单一真源，零行为变更。"
+      "max": 204202,
+      "note": "理由：阶段4步骤4-d-2 配置门面归位：ConfigSections(4处)/ENV(6处) import 切至 contracts 真源，ENV 从混合 import 拆出导致 4 文件各增 1 行；KernelEnv 等实现依赖留待端口化。src.lines 增 5 行为归位所需，未放宽风险阈值。"
     },
     "src.files": {
       "max": 3039,
