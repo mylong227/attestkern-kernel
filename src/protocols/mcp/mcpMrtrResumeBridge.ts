@@ -1,7 +1,8 @@
 import type { McpInputHandler, McpInputRequest, McpInputResponse } from '../../contracts/ports/mcp/mcpInputHandler.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
-import { AgentResumeGate, ApprovalSuspendedError, PendingRequestFactory } from '../../kernel/protocolsSupport.ts';
+import { AgentResumeGate, PendingRequestFactory } from '../../kernel/protocolsSupport.ts';
+import { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
 
 /** MRTR 输入桥：内核调用走 R1 持久挂起恢复，独立客户端走宿主回答器。 */
 export class McpMrtrResumeBridge {

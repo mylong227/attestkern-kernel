@@ -3,7 +3,8 @@ import type { McpCallToolResult } from '../../contracts/ports/mcp/mcpProtocolTyp
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
-import { AgentResumeGate, ApprovalSuspendedError, PendingRequestFactory } from '../../kernel/protocolsSupport.ts';
+import { AgentResumeGate, PendingRequestFactory } from '../../kernel/protocolsSupport.ts';
+import { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
 import { McpTaskLoop } from './mcpTaskLoop.ts';
 import { McpContentBlocks } from './mcpContentBlocks.ts';
 

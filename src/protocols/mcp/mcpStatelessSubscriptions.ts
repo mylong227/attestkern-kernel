@@ -6,7 +6,7 @@
  */
 import type { McpSubscriptionFilter } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { RpcMessage, RpcNotification, RpcResponse } from '../../foundation/jsonRpc.ts';
-import type { Transport } from '../../kernel/protocolsSupport.ts';
+import type { Transport } from '../../contracts/ports/server/transport.ts';
 import { jsonRpc } from '../../foundation/jsonRpc.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { McpStatelessRequestMeta } from './mcpStatelessRequestMeta.ts';

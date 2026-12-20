@@ -13,12 +13,14 @@ export { ConfigSections } from './config/configSections.ts';
  * ## 纪律
  *
  * - **纯 re-export，零逻辑**：任何实现都不该住这里；
- * - **只导出 protocols 实际消费的符号**（现 24 个 = 22 值 + 2 类型）——每新增一个导出都在
+ * - **只导出 protocols 实际消费的符号**（现 21 个 = 20 值 + 1 类型）——每新增一个导出都在
  *   扩大协议层对内核的感知面，须在 `docs/BOUNDARY.md` 记账；
  *   阶段 3.4-b 新增 5 个出口（ConfigSections / CtaRequestContext / AppendOnlyEventLog /
  *   SessionRecorder / AuditRecorder）；3.4-c1 归位 PendingRequests/StepCancellation，3.4-c2 删除
  *   3.4-a 已迁 foundation 的 9 类死导出（jsonRpc/Rpc 类型/Canonical/Shape/Jcs/ErrorMessage/
  *   SecretRedactor/CancellationClassifier/CancelledError），15 个测试改直连 foundation；
+ *   3.4-c3-a 把 ApprovalSuspendedError 归 contracts 错误族、Transport 直连 contracts 端口、
+ *   WorkflowStepResults 的两个纯判定抽到 foundation/WorkflowCompletion，支撑面再收 3 个符号；
  *   WsConnection 无 protocols 消费但维系 WS 传输的 index 可达闭包，保留至阶段5；剩余出口继续端口化收口；
  * - 应用层不得使用本文件（`src/index.ts` 才是应用唯一入口）。
  *
@@ -41,16 +43,13 @@ export { ServerAuthGuard } from './security/serverAuthGuard.ts';
 export { CtaRequestContext } from './security/ctaRequestContext.ts';
 
 // ---- 传输 ----
-export { LineTransport, type Transport } from './transport/lineTransport.ts';
+export { LineTransport } from './transport/lineTransport.ts';
 // WsConnection 无 protocols 消费，但导出维系 WS 传输实现的 index 可达闭包；保留至阶段5公开面收口。
 export { WsConnection } from './transport/wsConnection/wsConnection.ts';
-
-export { WorkflowStepResults } from './autonomy/workflowStepResults.ts';
 
 // ---- 取消分类（M49 取消语义单一真源；AG-UI/ACP 收尾分类共用） ----
 export { PendingRequestFactory } from './core/pendingRequestFactory.ts';
 export { AgentResumeGate } from './core/agent/agentResumeGate.ts';
-export { ApprovalSuspendedError } from './core/approvalSuspendedError.ts';
 export { builtinDefaults } from './util/builtinDefaults.ts';
 
 // ---- 阶段 3.4-b：MCP 桥会话/审计观察者（组合根装配用，3.4-c 端口化收口） ----

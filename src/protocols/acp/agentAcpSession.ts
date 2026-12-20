@@ -1,4 +1,4 @@
-import { WorkflowStepResults } from '../../kernel/protocolsSupport.ts';
+import { WorkflowCompletion } from '../../foundation/workflowCompletion.ts';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
@@ -41,7 +41,7 @@ export class AgentAcpSession implements AcpSessionRuntime {
       ? await this.agent.resume(this.sessionId, prompt)
       : await this.agent.runTask(prompt, undefined, undefined, this.sessionId);
     this.started = true;
-    const reason = WorkflowStepResults.recoveryReason(result);
+    const reason = WorkflowCompletion.recoveryReason(result);
     if (reason) {
       this.blocked = new AttestError(result.persisted === false ? ErrorCode.TURN_NOT_SAVED : ErrorCode.TURN_SUSPENDED, reason);
       throw this.blocked;

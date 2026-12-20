@@ -1,4 +1,5 @@
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
+import { WorkflowCompletion } from '../../foundation/workflowCompletion.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import type { WorkflowRunReplay } from "./workflowRunLog/workflowRunReplay.ts";
 import type { WorkflowNodeUpdate } from "./workflowStepResults/workflowNodeUpdate.ts";
@@ -12,10 +13,9 @@ export type { WorkflowNodeUpdate } from "./workflowStepResults/workflowNodeUpdat
  * 只负责「结果对象 + 节点状态广播」，不碰调度/取消。
  */
 export class WorkflowStepResults {
-  /** 未保存的挂起现场不可承诺能够恢复。 */
+  /** 未保存的挂起现场不可承诺能够恢复（判定口径归 foundation 唯一来源）。 */
   public static recoveryReason(out: Pick<AgentResult, 'interrupted' | 'persisted'>): string | undefined {
-    if (out.persisted === false) return '会话未保存，请先核对执行结果';
-    return out.interrupted ? '会话已挂起，等待宿主裁决' : undefined;
+    return WorkflowCompletion.recoveryReason(out);
   }
 
   public static done(
@@ -67,14 +67,11 @@ export class WorkflowStepResults {
     return { id: step.id, ok: false, status: 'failed', error, steps: 0, durationMs };
   }
 
-  /** 回合、协议与工作流统一判定是否可作为完成结果。 */
+  /** 回合、协议与工作流统一判定是否可作为完成结果（判定口径归 foundation 唯一来源）。 */
   public static isIncomplete(
     out: Pick<AgentResult, 'truncated' | 'aborted' | 'verificationState' | 'interrupted' | 'persisted'>,
   ): boolean {
-    return this.recoveryReason(out) !== undefined || out.truncated === true
-      || out.aborted === true
-      || out.verificationState === 'failed'
-      || out.verificationState === 'unverified';
+    return WorkflowCompletion.isIncomplete(out);
   }
 
   /** 只有已完成且未失效的节点才能复用。 */

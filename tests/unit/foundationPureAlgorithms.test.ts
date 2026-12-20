@@ -13,6 +13,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { test } from 'vitest';
 
+import { ApprovalSuspendedError as ApprovalSuspendedErrorFacade } from '../../src/kernel/core/approvalSuspendedError.ts';
+import { WorkflowStepResults } from '../../src/kernel/autonomy/workflowStepResults.ts';
 import { Canonical as CanonicalFacade } from '../../src/kernel/context/canonical.ts';
 import { CancelledError as CancelledErrorFacade } from '../../src/kernel/core/loop/cancelledError.ts';
 import { StepCancellation as StepCancellationFacade } from '../../src/kernel/core/loop/stepCancellation.ts';
@@ -23,6 +25,7 @@ import { ErrorMessage as ErrorMessageFacade } from '../../src/kernel/util/errorM
 import { SecretRedactor as SecretRedactorFacade } from '../../src/kernel/util/secretRedactor.ts';
 import { Shape as ShapeFacade } from '../../src/kernel/util/shapeGuard/shape.ts';
 
+import { ApprovalSuspendedError } from '../../src/contracts/errors/approvalSuspendedError.ts';
 import { Canonical } from '../../src/foundation/canonical.ts';
 import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import { CancellationClassifier } from '../../src/foundation/cancellationClassifier.ts';
@@ -32,11 +35,13 @@ import { PendingRequests } from '../../src/foundation/concurrency/pendingRequest
 import { SecretRedactor } from '../../src/foundation/secretRedactor.ts';
 import { Shape } from '../../src/foundation/shape/shape.ts';
 import { StepCancellation } from '../../src/foundation/stepCancellation.ts';
+import { WorkflowCompletion } from '../../src/foundation/workflowCompletion.ts';
 
 const ROOT = resolve('.');
 const SRC = join(ROOT, 'src');
 
 test('旧 kernel facade 与 foundation 实现是同一对象（行为等价由 identity 证明）', () => {
+  assert.equal(ApprovalSuspendedErrorFacade, ApprovalSuspendedError);
   assert.equal(CanonicalFacade, Canonical);
   assert.equal(CancelledErrorFacade, CancelledError);
   assert.equal(CancellationClassifierFacade, CancellationClassifier);
@@ -75,7 +80,24 @@ const PURE_SYMBOLS = [
   'Jcs', 'Shape', 'Canonical', 'SecretRedactor', 'ErrorMessage', 'CancelledError',
   'CancellationClassifier', 'jsonRpc', 'RpcMessage', 'RpcRequest', 'RpcResponse',
   'RpcNotification', 'RpcError', 'PendingRequests', 'StepCancellation',
+  'ApprovalSuspendedError', 'WorkflowStepResults', 'Transport',
 ];
+
+test('WorkflowStepResults 的完成判定委托 foundation 单一口径（行为等价）', () => {
+  const cases = [
+    { interrupted: false, persisted: true },
+    { interrupted: true, persisted: true },
+    { interrupted: false, persisted: false },
+  ] as const;
+  for (const value of cases) {
+    assert.equal(WorkflowStepResults.recoveryReason(value), WorkflowCompletion.recoveryReason(value));
+    assert.equal(WorkflowStepResults.isIncomplete(value), WorkflowCompletion.isIncomplete(value));
+  }
+  assert.equal(
+    WorkflowStepResults.isIncomplete({ truncated: true, aborted: false, verificationState: undefined }),
+    WorkflowCompletion.isIncomplete({ truncated: true, aborted: false, verificationState: undefined }),
+  );
+});
 
 test('protocols 不再从 protocolsSupport 直连纯算法符号（边界只收不扩）', () => {
   const protocolsDir = join(SRC, 'protocols');

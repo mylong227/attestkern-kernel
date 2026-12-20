@@ -1,5 +1,5 @@
 import { type ChildProcess } from "node:child_process";
-import type { Transport } from "../../../kernel/protocolsSupport.ts";
+import type { Transport } from "../../../contracts/ports/server/transport.ts";
 
 /**
  * @beta

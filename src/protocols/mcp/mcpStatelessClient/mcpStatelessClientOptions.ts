@@ -1,6 +1,6 @@
 import type { McpInputHandler } from "../../../contracts/ports/mcp/mcpInputHandler.ts";
 import type { McpClientCapabilities } from "../../../contracts/ports/mcp/mcpProtocolTypes.ts";
-import type { Transport } from "../../../kernel/protocolsSupport.ts";
+import type { Transport } from "../../../contracts/ports/server/transport.ts";
 import type { McpTraceCarrier } from "../mcpTraceContext.ts";
 
 /** v2 客户端选项。 */
