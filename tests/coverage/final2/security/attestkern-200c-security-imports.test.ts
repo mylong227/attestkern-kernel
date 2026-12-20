@@ -34,7 +34,7 @@ import * as mod31 from '../../../../src/kernel/security/publicKeyDelegationVerif
 import * as mod32 from '../../../../src/kernel/security/rbacPolicy.ts';
 import * as mod33 from '../../../../src/kernel/security/rbacPolicy/rbacPolicyOptions.ts';
 import * as mod34 from '../../../../src/kernel/security/rbacPolicy/roleSpec.ts';
-import * as mod35 from '../../../../src/kernel/security/sandboxDenial.ts';
+import * as mod35 from '../../../../src/foundation/sandboxDenial.ts';
 import * as mod36 from '../../../../src/kernel/security/serverAuthGuard.ts';
 import * as mod37 from '../../../../src/kernel/security/ssrfGuard.ts';
 import * as mod38 from '../../../../src/kernel/security/ssrfGuard/ssrfDnsResolver.ts';
@@ -89,7 +89,7 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['security/rbacPolicy.ts', mod32],
   ['security/rbacPolicy/rbacPolicyOptions.ts', mod33],
   ['security/rbacPolicy/roleSpec.ts', mod34],
-  ['security/sandboxDenial.ts', mod35],
+  ['../../../../src/foundation/sandboxDenial.ts', mod35],
   ['security/serverAuthGuard.ts', mod36],
   ['security/ssrfGuard.ts', mod37],
   ['security/ssrfGuard/ssrfDnsResolver.ts', mod38],

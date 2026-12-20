@@ -42,6 +42,13 @@
     "evidence": "src/src/foundation/stepCancellation.ts:11 → tests/**/stepCancellation*.test.ts | 平台矩阵/端口注入契约"
   },
   {
+    "file": "src/foundation/taskQueryDeriver.ts",
+    "line": 13,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/foundation/taskQueryDeriver.ts:13 → tests/**/taskQueryDeriver*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
     "file": "src/kernel/adapters/browser/browserAvailability.ts",
     "line": 45,
     "directive": "/* v8 ignore next 2 */",
@@ -1454,13 +1461,6 @@
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
     "evidence": "src/src/kernel/context/spillPolicy.ts:38 → tests/**/spillPolicy*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/context/taskQueryDeriver.ts",
-    "line": 13,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "private-constructor",
-    "evidence": "src/src/kernel/context/taskQueryDeriver.ts:13 → tests/**/taskQueryDeriver*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/context/tokenCountCache.ts",

@@ -14,7 +14,7 @@ import {
   type RetrievalSupplyReport,
 } from '../../src/kernel/context/retrievalContextSupply.ts';
 import { RetrievalContextConfigValidator } from '../../src/kernel/config/retrievalContextConfigValidator.ts';
-import { TaskQueryDeriver } from '../../src/kernel/context/taskQueryDeriver.ts';
+import { TaskQueryDeriver } from '../../src/foundation/taskQueryDeriver.ts';
 import { MemorySearchTool } from '../../src/kernel/adapters/tool/memory/memorySearchTool.ts';
 
 /** 事件构造器（payload 形状与投影侧一致）。 */

@@ -9,7 +9,7 @@ import type { ToolResultBudgetMeter } from '../../observability/toolResultBudget
 import { EnforcementModeResolver } from '../../security/enforcementModeResolver.ts';
 import type { EnforcementMode } from '../../../contracts/ports/security/enforcementMode.ts';
 import { PromptInjectionGuard } from '../../security/promptInjectionGuard.ts';
-import { SandboxDenial } from '../../security/sandboxDenial.ts';
+import { SandboxDenial } from '../../../foundation/sandboxDenial.ts';
 import type { ContentTrustTier } from '../../../contracts/ports/security/trustTier/contentTrustTier.ts';
 import { ToolOutputTrust } from '../../security/toolOutputTrust.ts';
 import { SupervisorHealthSignal } from '../../supervisor/supervisorHealthSignal.ts';

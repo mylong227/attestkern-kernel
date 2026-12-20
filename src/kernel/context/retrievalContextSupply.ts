@@ -13,7 +13,7 @@ import { RetrievalPoisoningGate } from '../retrieval/retrievalPoisoningGate.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import type { RetrievalSupplyReport } from "./retrievalContextSupply/retrievalSupplyReport.ts";
-import { TaskQueryDeriver } from './taskQueryDeriver.ts';
+import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
 export type { RetrievalContextSupplyOptions } from "./retrievalContextSupply/retrievalContextSupplyOptions.ts";
 export type { RetrievalSupplyReport } from "./retrievalContextSupply/retrievalSupplyReport.ts";
 

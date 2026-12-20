@@ -8,7 +8,7 @@ import { ContextPrefixMeter } from '../context/contextPrefixMeter.ts';
 import { SessionScopedState } from './session/sessionScopedState.ts';
 import { RepoMapInjector } from '../context/repoMapInjector.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
-import { TaskQueryDeriver } from '../context/taskQueryDeriver.ts';
+import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
 import { ProjectInstructions } from '../context/projectInstructions.ts';
 import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
 import type { RequestOverhead } from '../context/contextCompactor.ts';

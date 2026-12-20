@@ -5,7 +5,7 @@ import type {
 } from '../../contracts/ports/context/queryRewriterPort.ts';
 import type { ModelPort } from '../../contracts/ports/model/modelPort.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
-import { TaskQueryDeriver } from './taskQueryDeriver.ts';
+import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
 
 /**
  * 模型查询改写器（M66）：经 `ModelPort` 把「最近对话 + 当前查询」重写为**自足检索查询**

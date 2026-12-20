@@ -5,10 +5,10 @@
  * →（2026-09-26，本仓「非 UI .ts 一律 class 实现」口径）实现体迁出 ports：
  * `src/contracts/ports/**` 的架构门禁（ports 纯度）**禁止 class 实现**，只放契约与类型，
  * 故类实现落在这里，`ports/runtime/sandboxDenial.ts` 只保留 `RuntimeFailure` 契约。
- * 纯领域逻辑、零适配器依赖（仍然可被 core 直接消费）。
+ * →（阶段4-d-3）纯领域逻辑归 foundation 纯算法叶子，零 I/O/env/适配器依赖。
  */
-import type { SandboxDenialCategory } from '../../contracts/ports/runtime/sandbox/sandboxDenialCategory.ts';
-import type { RuntimeFailure } from '../../contracts/ports/runtime/sandboxDenial/runtimeFailure.ts';
+import type { SandboxDenialCategory } from '../contracts/ports/runtime/sandbox/sandboxDenialCategory.ts';
+import type { RuntimeFailure } from '../contracts/ports/runtime/sandboxDenial/runtimeFailure.ts';
 
 /** OS 沙箱拒绝的典型签名（stderr/信息关键字）。OS 沙箱拒绝签名 思路。 */
 const SANDBOX_DENIAL_PATTERNS: readonly RegExp[] = [

@@ -15,7 +15,7 @@ import {
   type RetrievalSupplyReport,
 } from '../../src/kernel/context/retrievalContextSupply.ts';
 import { RetrievalContextConfigValidator } from '../../src/kernel/config/retrievalContextConfigValidator.ts';
-import { TaskQueryDeriver } from '../../src/kernel/context/taskQueryDeriver.ts';
+import { TaskQueryDeriver } from '../../src/foundation/taskQueryDeriver.ts';
 import { LongMemEval } from '../../src/kernel/eval/longMemEval.ts';
 import type { SessionEvent } from '../../src/index.ts';
 

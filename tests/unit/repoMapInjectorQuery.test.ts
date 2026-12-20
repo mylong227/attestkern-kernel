@@ -7,7 +7,7 @@ import { test } from 'vitest';
 
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { RepoMapInjector } from '../../src/kernel/context/repoMapInjector.ts';
-import { TaskQueryDeriver } from '../../src/kernel/context/taskQueryDeriver.ts';
+import { TaskQueryDeriver } from '../../src/foundation/taskQueryDeriver.ts';
 
 /** 事件构造器（payload 形状与投影侧一致）。 */
 const userEvent = (content: string, synthetic = false): SessionEvent =>

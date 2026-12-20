@@ -10,7 +10,7 @@ import {
   EnforcementModeResolver,
   type EnforcementMode,
 } from '../../../../src/kernel/security/enforcementModeResolver.ts';
-import { SandboxDenial } from '../../../../src/kernel/security/sandboxDenial.ts';
+import { SandboxDenial } from '../../../../src/foundation/sandboxDenial.ts';
 import { ProvenanceTracker } from '../../../../src/kernel/security/provenanceTracker.ts';
 import type { RuntimeFailure } from '../../../../src/contracts/ports/runtime/sandboxDenial/runtimeFailure.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
