@@ -14,7 +14,6 @@ import type { HostEnv } from '../../contracts/ports/host/hostEnv.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { ConfigView } from '../../contracts/ports/config/configSections/configView.ts';
 import { TokenEstimatorCalibrator } from '../../foundation/tokenEstimatorCalibrator.ts';
-import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 import type { AuthorizationLedgerPort } from '../../contracts/ports/receipts/authorizationLedgerPort.ts';
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
@@ -293,7 +292,11 @@ export class Agent implements AgentPort {
     this.injector.open(recorder, eventLog, prompt, sessionId);
     const { security, tools, workspace, model } = this.sections;
     const rbac = security.rbac;
-    const policySnapshot = PolicySnapshotBuilder.build({
+    const builder = this.runtime.policySnapshotBuilder;
+    if (builder === undefined) {
+      throw new AttestError(ErrorCode.NOT_CONFIGURED, '策略快照构建端口未注入');
+    }
+    const policySnapshot = builder.build({
       approval: this.runtime.approvals.name,
       sandbox: this.runtime.sandbox.name,
       rbac: {

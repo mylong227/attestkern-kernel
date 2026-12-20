@@ -49,6 +49,7 @@ import type { ConformalSnapshotIdPort } from '../security/conformalSnapshotIdPor
 import type { DelegationChainPort } from '../runtime/delegation/delegationChainPort.ts';
 import type { CacheHitRateWatchPort } from '../telemetry/cacheHitRate/cacheHitRateWatchPort.ts';
 import type { ToolIntentMode } from '../security/toolIntent/toolIntentMode.ts';
+import type { PolicySnapshotBuilderPort } from '../governance/policySnapshotBuilderPort.ts';
 
 /**
  * AttestKernel 运行时契约（端口注入版）。
@@ -269,6 +270,8 @@ export interface AttestRuntime {
    * 缺省 undefined = 出厂口径 shadow（与未配置 env 同语义）。
    */
   readonly intentPolicyMode?: ToolIntentMode | undefined;
+  /** 策略快照构建端口（阶段4-d-7）：组合根注入；缺注入时审计链快照构建 fail-closed。 */
+  readonly policySnapshotBuilder?: PolicySnapshotBuilderPort | undefined;
   /**
    * 释放运行时持有的外部进程/句柄（LSP 语言服务器等；2026-11-10 生命周期收尾）。
    *

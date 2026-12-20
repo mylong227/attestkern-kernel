@@ -45,6 +45,7 @@ import { ContextCacheReadoutLedger } from '../observability/contextCacheReadoutL
 import { ToolResultBudgetLedger } from '../observability/toolResultBudgetLedger.ts';
 import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
 import { RbacPolicy } from '../security/rbacPolicy.ts';
+import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 import { SkillPreapprovalLedger } from '../security/skillPreapprovalLedger.ts';
 import { EgressPolicy } from '../security/egressPolicy.ts';
 import { EgressProxy } from '../adapters/sandbox/egressProxy.ts';
@@ -133,6 +134,7 @@ export class Runtime {
     const runtime: AttestRuntime = {
       projectInstructionsLoader,
       intentPolicyMode,
+      policySnapshotBuilder: { build: (input) => PolicySnapshotBuilder.build(input) },
       ...(cacheHitRateWatch !== undefined ? { cacheHitRateWatch } : {}),
       config,
       auditRecorderFactory: new AuditRecorderFactory(), // 3.2-b 审计 / 3.2-c 授权台账 / 3.4-c3-c MCP 观察者 / 4-d-3 检索供给四工厂由组合根装配
