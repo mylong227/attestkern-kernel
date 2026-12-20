@@ -69,7 +69,13 @@
 
 1. 4-d-4（已完成 `83031798`）：第 1 类纯算法归 foundation——递归验证后仅 SandboxDenial / TaskQueryDeriver 满足零 I/O 边界并归位；其余候选因依赖 contracts 具体值（TOOL_NAMES/AttestError）或 node:crypto/fs 不具备归位资格，转第 2/3 类。
 2. 4-d-3：第 2 类 5 处现场 `new` 的装配职责迁移——把 `buildRetrievalContext` 等装配逻辑迁到组合根，core 只收端口；静态方法 companion（encodeReport/renderTail）随之归位。此项需改装配，非纯类型切换，风险高于初判。
-3. 4-d-5：KernelEnv/env 注入——改 boundary 规则 8 适用范围，core 消费注入快照。
+
+   **实施勘验修正（2026-12-20，拆 a/b/c 三子包）**：
+   - **4-d-3-a（`0cda18ab`）CapFlowPolicy**：configFactory 装配点本就单点构造共享实例（M100 树级台账 + seed 透传是承重路径，不可移）；故迁移形态为**删除 Agent 内兜底自建**（core→security 实现边清一项），组合根成为唯一装配点。wave6 的「自建兜底」覆盖测试改写为「组合根唯一装配点」表征测试。
+   - **4-d-3-b（`83d55285` 段）检索供给三实现**：`RetrievalContextSupply`/`ModelQueryRewriter`/`ModelReranker` 是**每回合**装配（依赖会话记录器/压缩器），组合根无法预建——落点为**工厂端口** `RetrievalContextSupplyFactoryPort`（组合根捕获模型端口，按策略档位接入改写/精排），供给启用而工厂缺失 fail-closed `NOT_CONFIGURED`（与 3.2-b 审计工厂同课）。options/report 契约随迁 contracts 真源。
+   - **静态 companion 归位勘验修正**：`encodeReport`/`renderTail` 未能按原计划归 foundation 或「端口的静态 companion」——前者依赖 contracts 运行时常量 `RETRIEVAL_SUPPLY_MARKER`（foundation 禁止运行时 import contracts），后者依赖 `HarnessTexts`（文案目录读盘）。归 `src/kernel/util/retrievalSupplyFormat.ts`（core 既有依赖层，实现类上不再保留这两个静态方法）。
+   - **4-d-3-c（待做）RepoMapInjector**：构造上移 `AgentStepAssembler`（经 runtime 的 `RepoMapInjectorFactoryPort` 端口，deps 传已建实例），core 的 `RepoMapInjector.deriveQueryText` 静态调用切 foundation `TaskQueryDeriver.derive` 直连（同一委托，零行为）。
+3. 4-d-5：KernelEnv/env 注入——改 boundary 规则 8 适用范围，core 消费注入快照（第一批 `0ee9cf6e` 已交付：HostEnv 扩展 withSnapshot 接入 Agent）。
 4. 4-d-6：node 内置安全类 + 配置校验器端口化——新增窄端口 + 组合根装配。
 5. 4-d-7：上线 archCheck core 具体依赖硬门禁 + 文档同步 + M3 验收复核。
 
