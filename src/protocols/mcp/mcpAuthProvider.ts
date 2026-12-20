@@ -14,8 +14,8 @@ import { McpOAuthTokenClient, type OAuthAccessToken } from './mcpOAuthTokenClien
 import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
 import { McpAuthTokenStore } from './mcpAuthTokenStore.ts';
 import { McpSecretGuard } from './mcpSecretGuard.ts';
-import { log } from '../../kernel/protocolsSupport.ts';
-import { KernelEnv } from '../../kernel/protocolsSupport.ts';
+import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
+import { NoopHostLogger } from '../../contracts/ports/host/noopHostLogger.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
@@ -32,20 +32,24 @@ export class McpAuthProvider {
    * @param env 环境变量（测试注入）。
    * @param now 受控时钟（测试注入）。
    * @param fetchImpl fetch 注入（测试用）。
+   * @param logger 宿主日志能力（阶段3步骤3.4-c3-g，经 host.log 注入；缺省 no-op）。
+   * @param homeDir 用户级归属根（经 host.home.dir() 注入；缺省用 env 的 ATTESTKERN_HOME）。
    * @returns 请求头（含 Authorization，若配置了认证）。
    * @throws 认证令牌缺失/空白时抛 `MCP_AUTH_UNAVAILABLE: ...`；令牌端点失败抛 `MCP_OAUTH_TOKEN_FAILED`。
    */
   public static async headersOf(
     server: McpServerConfig,
-    env: Record<string, string | undefined> = KernelEnv.current(),
+    env: Record<string, string | undefined>,
     now: number = Date.now(),
     fetchImpl: typeof fetch = fetch,
+    logger: HostLogger = new NoopHostLogger(),
+    homeDir?: string | undefined,
   ): Promise<Record<string, string>> {
     const headers: Record<string, string> = { ...(server.headers ?? {}) };
     if (server.auth === undefined || server.auth.type === 'none') {
       return headers;
     }
-    const token = await McpAuthProvider.tokenOf(server, env, now, fetchImpl);
+    const token = await McpAuthProvider.tokenOf(server, env, now, fetchImpl, logger, homeDir);
     if (token === undefined) {
       throw new AttestError(ErrorCode.NOT_CONFIGURED, 
         `${String(MCP_AUTH_UNAVAILABLE)}: 服务器 "${String(server.name)}" 配置了 ${String(server.auth.type)} 认证，但没有可用令牌；` +
@@ -148,12 +152,14 @@ export class McpAuthProvider {
     env: Record<string, string | undefined>,
     now: number,
     fetchImpl: typeof fetch,
+    logger: HostLogger,
+    homeDir: string | undefined,
   ): Promise<string | undefined> {
     if (auth.type !== 'oauth') return undefined;
     const resource = auth.resource ?? server.url;
     if (resource === undefined) return undefined;
     const store = new McpAuthTokenStore(
-      env[ENV.mcpTokensFile] ?? McpAuthTokenStore.defaultPath(),
+      env[ENV.mcpTokensFile] ?? McpAuthTokenStore.defaultPath(homeDir ?? env[ENV.home] ?? ''),
     );
     // 2026-07-28：凭据绑定签发它的授权服务器，跨 issuer 一律不复用（fail-closed 重授权）。
     const stored = store.get(resource, auth.authorizationServer);
@@ -205,7 +211,7 @@ export class McpAuthProvider {
       });
       return refreshed.accessToken;
     } catch (error) {
-      log.warn('mcp.auth.refresh_failed', {
+      logger.warn('mcp.auth.refresh_failed', {
         server: server.name,
         error: McpSecretGuard.redact(error instanceof Error ? error.message : String(error), [
           auth.clientSecret,
@@ -229,6 +235,8 @@ export class McpAuthProvider {
     env: Record<string, string | undefined>,
     now: number,
     fetchImpl: typeof fetch,
+    logger: HostLogger,
+    homeDir: string | undefined,
   ): Promise<string | undefined> {
     const auth = server.auth;
     if (auth === undefined || auth.type === 'none') return undefined;
@@ -244,7 +252,7 @@ export class McpAuthProvider {
       if (value !== undefined && value !== '') return value;
     }
     if (auth.type === 'oauth') {
-      const stored = await McpAuthProvider.storedOauthToken(server, auth, env, now, fetchImpl);
+      const stored = await McpAuthProvider.storedOauthToken(server, auth, env, now, fetchImpl, logger, homeDir);
       if (stored !== undefined) return stored;
     }
     if (auth.type !== 'oauth' || auth.tokenEndpoint === undefined || auth.clientId === undefined) {

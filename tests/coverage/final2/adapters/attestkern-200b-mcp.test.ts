@@ -1,6 +1,7 @@
 /**
  * cov-200b / mcp 残余缺口：装配器选项透传、桥接装配、SDK 优先连接器回退与远端 url 校验。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
@@ -41,7 +42,7 @@ test('McpHttpAssembly：最小/全量选项都透传（tools/sessionId 缺省与
   const observerFactory: McpToolObserverFactoryPort = {
     create: () => ({ decision: () => undefined, execution: () => undefined }),
   };
-  const runtime = { tools, gate: { name: 'gate' }, config: { auditRecords: true }, mcpToolObserverFactory: observerFactory } as unknown as AttestRuntime;
+  const runtime = { tools, gate: { name: 'gate' }, config: { auditRecords: true }, mcpToolObserverFactory: observerFactory, host: testHost } as unknown as AttestRuntime;
   const http = { host: '127.0.0.1', port: 0 };
 
   const minimal = McpHttpAssembly.create(runtime, { http, workspaceRoot: '/w' });
@@ -66,7 +67,7 @@ test('McpHttpAssembly：最小/全量选项都透传（tools/sessionId 缺省与
 
 test('McpServersBridge.startFromRuntime：无配置零开销、缺注册面报错、注入连接器完成桥接', async () => {
   const runtimeOf = (servers: readonly McpServerConfig[], tools: unknown): AttestRuntime =>
-    ({ config: { mcpServers: servers, workspaceRoot: '/w' }, tools }) as unknown as AttestRuntime;
+    ({ config: { mcpServers: servers, workspaceRoot: '/w' }, tools, host: testHost }) as unknown as AttestRuntime;
 
   assert.equal(await McpServersBridge.startFromRuntime(runtimeOf([], {})), undefined);
   await assert.rejects(
@@ -96,7 +97,7 @@ test('McpServersBridge.startFromRuntime：无配置零开销、缺注册面报�
 });
 
 test('SdkPreferredMcpConnector：默认依赖可构造；Error/非 Error 都回落手写，url 形态直接抛', async () => {
-  assert.equal(new SdkPreferredMcpConnector() instanceof SdkPreferredMcpConnector, true);
+  assert.equal(new SdkPreferredMcpConnector({ host: testHost }) instanceof SdkPreferredMcpConnector, true);
 
   const writes: string[] = [];
   const fallbackCalls: string[] = [];
@@ -155,6 +156,7 @@ test('SdkMcpConnector：非 http(s) 远端 url 在建立传输前即拒绝', asy
 test('McpServeRunner：SDK 不可用时走内置回退，且 skills/tasks/cta/inputRequired 全部透传', async () => {
   const tools = { name: 'fake', list: () => [], execute: async () => ({ ok: true }) } as never;
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => ({ available: false, modules: [] }),
     write: () => undefined,
   });
@@ -184,6 +186,7 @@ test('McpServersBridge：默认连接器 + 空白名单（不发起连接）仍�
   const runtime = {
     config: { mcpServers: [{ name: 's', command: 'x' }], workspaceRoot: '/w' },
     tools: registry,
+    host: testHost,
   } as unknown as AttestRuntime;
 
   const bridge = await McpServersBridge.startFromRuntime(runtime, { allowedServers: [] });

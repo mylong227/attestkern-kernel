@@ -1,13 +1,13 @@
 import type { McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
-import { KernelEnv } from '../../kernel/protocolsSupport.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import type { McpConnection } from "./mcpConnector/mcpConnection.ts";
 import { McpProtocolNegotiator } from './mcpProtocolNegotiator.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpStatelessClient } from './mcpStatelessClient.ts';
 import { McpMrtrResumeBridge } from './mcpMrtrResumeBridge.ts';
-import { mcpStdioTransport } from './mcpStdioTransport.ts';
+import { McpStdioTransport } from './mcpStdioTransport.ts';
 export type { McpConnection } from "./mcpConnector/mcpConnection.ts";
 export type { McpConnectorOptions } from "./mcpConnector/mcpConnectorOptions.ts";
 
@@ -26,6 +26,17 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * 无状态连接逻辑以实例方法暴露，由组合根单例 `mcpConnector` 统一装配。
  */
 export class McpConnector implements McpConnectorPort {
+  /** 宿主能力门面（阶段3步骤3.4-c3-g）：env / 传输 / trace 经此注入。 */
+  private readonly host: HostFacade;
+  /** stdio 传输启动器（由组合根注入的 host 构造，取代模块级单例）。 */
+  private readonly stdio: McpStdioTransport;
+
+  /** @param host 宿主能力门面（组合根从 runtime.host 注入）。 */
+  public constructor(host: HostFacade) {
+    this.host = host;
+    this.stdio = new McpStdioTransport(host);
+  }
+
   /**
    * server 是否在允许清单内（SEC-04）。
    *
@@ -37,7 +48,7 @@ export class McpConnector implements McpConnectorPort {
    * @param env 环境变量（测试可注入）。
    * @returns 允许时为 true。
    */
-  public static isAllowed(name: string, env: NodeJS.ProcessEnv = KernelEnv.current()): boolean {
+  public isAllowed(name: string, env: NodeJS.ProcessEnv = this.host.env.current()): boolean {
     const raw = env[ENV.mcpAllowlist];
     if (raw === undefined || raw.trim() === '') return true;
     return raw
@@ -57,7 +68,7 @@ export class McpConnector implements McpConnectorPort {
     server: McpServerConfig,
     timeoutMs?: number | undefined,
   ): Promise<McpConnection> {
-    if (!McpConnector.isAllowed(server.name)) {
+    if (!this.isAllowed(server.name)) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         `MCP server "${String(server.name)}" 不在 ATTESTKERN_MCP_ALLOWLIST 白名单内（SEC-04 fail-closed）`,
       );
@@ -82,10 +93,10 @@ export class McpConnector implements McpConnectorPort {
       ...(server.cwd !== undefined ? { cwd: server.cwd } : {}),
       ...(timeoutMs !== undefined ? { timeoutMs } : {}),
     };
-    McpProtocolNegotiator.select();
-    const handle = mcpStdioTransport.launch(options);
+    McpProtocolNegotiator.select(this.host.env.current());
+    const handle = this.stdio.launch(options);
     try {
-      const opened = await McpConnector.handshake(
+      const opened = await this.handshake(
         handle,
         timeoutMs,
       );
@@ -113,11 +124,18 @@ export class McpConnector implements McpConnectorPort {
   }
 
   /** 只接受最新版发现；失败拒绝连接，不重发旧版 initialize。 */
-  private static async handshake(
-    handle: ReturnType<typeof mcpStdioTransport.launch>,
+  private async handshake(
+    handle: ReturnType<McpStdioTransport['launch']>,
     timeoutMs: number | undefined,
   ): Promise<{ client: McpConnection['client']; info: McpConnection['info'] }> {
-    const client = new McpStatelessClient({ transport: handle.transport, timeoutMs, inputHandler: new McpMrtrResumeBridge(undefined), clientCapabilities: { elicitation: {}, extensions: { [McpProtocol.EXTENSION_TASKS]: {} } } });
+    const client = new McpStatelessClient({
+      transport: handle.transport,
+      timeoutMs,
+      inputHandler: new McpMrtrResumeBridge(undefined, this.host.resume, this.host.pending),
+      clientCapabilities: { elicitation: {}, extensions: { [McpProtocol.EXTENSION_TASKS]: {} } },
+      currentTrace: () => this.host.log.currentTrace(),
+      resume: this.host.resume,
+    });
     try {
       const info = await Promise.race([client.initialize(), handle.failure]);
       if (!McpProtocolNegotiator.supports(info.protocolVersion)) throw new AttestError(ErrorCode.NOT_SUPPORTED, 'MCP 服务端未提供 2026-07-28');
@@ -126,6 +144,3 @@ export class McpConnector implements McpConnectorPort {
   }
 
 }
-
-/** 组合根单例：MCP 连接逻辑的装配点。 */
-export const mcpConnector = new McpConnector();

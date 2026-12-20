@@ -16,13 +16,11 @@ import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { McpInputResponses, McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpInputRequiredDecision } from '../../contracts/ports/mcp/mcpInputRequiredPort.ts';
 import type { McpServerOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
-import { log } from '../../kernel/protocolsSupport.ts';
 import { McpClientCapabilitiesGuard } from './mcpClientCapabilitiesGuard.ts';
 import { McpError } from './mcpError.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { ParsedMcpRequestContext } from './mcpRequestContext.ts';
 import { McpRequestStateCodec } from './mcpRequestStateCodec.ts';
-import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 
 /**
@@ -45,7 +43,7 @@ export class McpInputRequiredService {
     this.serverInfo = serverInfo;
     this.requestState = new McpRequestStateCodec(
       options.requestStateSecret ??
-        KernelEnv.raw(ENV.mcpRequestStateSecret) ??
+        this.options.host.env.raw(ENV.mcpRequestStateSecret) ??
         randomBytes(32).toString('hex'),
       options.requestStateTtlMs ?? McpRequestStateCodec.DEFAULT_TTL_MS,
     );
@@ -122,7 +120,7 @@ export class McpInputRequiredService {
       decision.state ?? null,
     );
     if (decision.reason !== undefined) {
-      log.debug('mcp.mrtr.input_required', { tool: call.name, reason: decision.reason });
+      this.options.host.log.debug('mcp.mrtr.input_required', { tool: call.name, reason: decision.reason });
     }
     return {
       resultType: 'input_required',

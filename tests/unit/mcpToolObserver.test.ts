@@ -12,6 +12,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { testHost } from '../fixtures/testHost.ts';
 
 import type { McpServerOptions } from '../../src/contracts/ports/mcp/mcpServerOptions.ts';
 import type {
@@ -81,6 +82,7 @@ const optionsOf = (
   tools: ToolPort,
   extra: Partial<McpServerOptions> = {},
 ): McpServerOptions => ({
+  host: testHost,
   transport,
   tools,
   context: { sessionId: 'mcp-serve', workspaceRoot: '.' },

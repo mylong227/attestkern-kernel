@@ -4,7 +4,8 @@ import { SourceTypeBoundary } from './lib/sourceTypeBoundary.ts';
  *
  * 八条机检规则（与 `docs/BOUNDARY.md`「依赖规则」同源）：
  * 1. **禁止回指**：`contracts` 不得 import `kernel` / `protocols`；
- * 2. **单一支撑面**：`protocols` 取用 `kernel` 只经 `kernel/protocolsSupport.ts`；
+ * 2. **协议与内核隔离**：`protocols` 不得 import `kernel` 内部路径；取用内核能力只经公开的
+ *    `HostFacade` / `AgentPort` 端口（由组合根装配）；
  * 3. **协议隔离**：`kernel` 不得 import `protocols`，已声明例外仅组合根两处：
  *    `kernel/composition/`（装配层）与 `kernel/bootstrap/`（启动装配层）；MCP 桥已物理归位
  *    `protocols/mcpBridge/`，不再需要 kernel→protocols 特例（阶段 3.4-b）；
@@ -119,11 +120,10 @@ for (const f of sourceFiles) {
     if (inContracts && /\/(kernel|protocols)\//.test(target)) {
       violations.push(`${file}: contracts 反向依赖 -> '${spec}'（规则 1）`);
     }
-    // 精确路径匹配（2026-11-04 加固）：旧实现用 includes('kernel/protocolsSupport') 子串匹配，
-    // 造一个 protocolsSupportBarrel.ts 之类的目录名即可整目录放行（盘点绕过 #2）。
-    const supportOk = target.endsWith('/kernel/protocolsSupport.ts');
-    if (inProtocols && /\/kernel\//.test(target) && !supportOk) {
-      violations.push(`${file}: protocols 穿透 kernel 内部路径 -> '${spec}'（规则 2，只经 protocolsSupport）`);
+    // 阶段 3.4 HostFacade 大工程后收口：protocols → kernel 内部路径一律禁止，
+    // 唯一合法边是公开 HostFacade / AgentPort 端口（由组合根装配）。
+    if (inProtocols && /\/kernel\//.test(target)) {
+      violations.push(`${file}: protocols 穿透 kernel 内部路径 -> '${spec}'（规则 2，只经公开 HostFacade/AgentPort）`);
     }
     if (inKernel && /\/protocols\//.test(target)) {
       const compositionOk =
@@ -147,6 +147,6 @@ if (violations.length > 0) {
   process.exit(1);
 }
 console.log(
-  `boundary:check OK —— contracts 零反向依赖且纯净 / protocols 单一支撑面 / 组合根例外已声明 / ` +
+  `boundary:check OK —— contracts 零反向依赖且纯净 / protocols 零 kernel 内部穿透 / 组合根例外已声明 / ` +
     `src 零 apps 引用 / env 单入口 / 配置零裸读 / 副作用出口 ${String(effectSites)} 处全部在白名单内`,
 );

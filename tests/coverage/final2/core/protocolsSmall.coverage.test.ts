@@ -19,6 +19,7 @@ import { McpToolIntegrity } from '../../../../src/protocols/mcp/mcpToolIntegrity
 import { McpToolMapper } from '../../../../src/protocols/mcp/mcpToolMapper.ts';
 import { McpTraceContext } from '../../../../src/protocols/mcp/mcpTraceContext.ts';
 import type { McpToolDescriptor } from '../../../../src/protocols/mcp/mcpProtocol.ts';
+import { testHost } from '../../../fixtures/testHost.ts';
 
 const descriptorOf = (overrides: Partial<McpToolDescriptor> & { readonly name: string }): McpToolDescriptor =>
   ({
@@ -72,7 +73,7 @@ test('McpProtocol.discoverResult：缺省与显式缓存/说明两侧', () => {
 });
 
 test('McpToolIntegrity：首次固定 / 同指纹 / 描述与 schema 变更', () => {
-  const integrity = new McpToolIntegrity();
+  const integrity = new McpToolIntegrity(testHost);
   const first = integrity.check('srv', [descriptorOf({ name: 'echo', description: 'a' })], false);
   assert.deepEqual(first, { ok: true, changed: false, previous: undefined, current: first.current, changedTools: [] });
 
@@ -106,7 +107,7 @@ test('McpToolIntegrity.fingerprintOf：缺描述/schema 与同名工具稳定', 
 });
 
 test('McpToolIntegrity.check：缺描述/schema 的清单也能固定', () => {
-  const integrity = new McpToolIntegrity();
+  const integrity = new McpToolIntegrity(testHost);
   const bare = { name: 'x' } as unknown as McpToolDescriptor;
   const first = integrity.check('bare', [bare], false);
   assert.equal(first.ok, true);
@@ -127,7 +128,9 @@ test('McpStatelessRequestMeta：trace 传播关闭 / 显式对象 / 函数 / ALS
   const inAls = McpTraceContext.run({ traceparent: 'z' }, () => new McpStatelessRequestMeta({}).build());
   assert.equal(typeof inAls[McpProtocol.META_TRACEPARENT], 'string');
 
-  const inLogger = new Logger().withTrace('trace-abc', () => new McpStatelessRequestMeta({}).build());
+  const inLogger = new Logger().withTrace('trace-abc', () =>
+    new McpStatelessRequestMeta({ currentTrace: () => Logger.currentTrace() }).build(),
+  );
   assert.equal(typeof inLogger[McpProtocol.META_TRACEPARENT], 'string');
 
   const rootCarrier = new McpStatelessRequestMeta({}).build();

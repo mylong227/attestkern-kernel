@@ -1,5 +1,8 @@
 import { McpToolConversation } from './mcpToolConversation.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
+import type { HostResumeGate } from '../../contracts/ports/host/hostResumeGate.ts';
+import type { HostPendingRequests } from '../../contracts/ports/host/hostPendingRequests.ts';
+import { NoopHostResumeGate } from '../../contracts/ports/host/noopHostResumeGate.ts';
 import type {
 McpCallToolResult,
 McpInitializeResult,
@@ -41,6 +44,8 @@ export class McpStatelessClient implements McpClientPort {
   private readonly subscriptions: McpStatelessSubscriptions;
   /** MRTR 输入请求解码与回答收集。 */
   private readonly answers: McpMrtrAnswers;
+  /** 宿主恢复现场读取端口（缺省 no-op：无内核恢复现场）。 */
+  private readonly resume: HostResumeGate;
   /** 下一个 JSON-RPC id（普通请求与订阅共用，保证不重复）。 */
   private nextId = 1;
   /** 是否已关闭（关闭后拒绝新请求）。 */
@@ -57,8 +62,10 @@ export class McpStatelessClient implements McpClientPort {
       inputHandler: options.inputHandler,
       trace: options.trace,
       tracePropagation: options.tracePropagation,
+      ...(options.currentTrace !== undefined ? { currentTrace: options.currentTrace } : {}),
     });
     this.answers = new McpMrtrAnswers(options.inputHandler);
+    this.resume = options.resume ?? new NoopHostResumeGate();
     this.subscriptions = new McpStatelessSubscriptions(
       options.transport,
       this.meta,
@@ -119,7 +126,7 @@ export class McpStatelessClient implements McpClientPort {
   /** 调用远端工具；恢复时携原 requestState 与回答重试，后续输入轮次可再次挂起。 */
   public async callTool(name: string, args: Record<string, unknown>, ctxIsolation?: TaintAttestation, signal?: AbortSignal): Promise<McpCallToolResult> {
     const meta = ctxIsolation === undefined ? undefined : { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation };
-    return McpToolConversation.call((params) => this.request(McpProtocol.METHOD_TOOLS_CALL, params, meta, signal), { name, args }, this.answers);
+    return McpToolConversation.call((params) => this.request(McpProtocol.METHOD_TOOLS_CALL, params, meta, signal), { name, args }, this.answers, this.resume);
   }
 
   /**
@@ -197,6 +204,7 @@ export class McpStatelessClient implements McpClientPort {
       readonly signal?: AbortSignal | undefined;
       readonly onInputRequired?: (requests: Readonly<Record<string, unknown>>) => Promise<unknown>;
       readonly onPendingRequest?: import('./mcpTaskLoop/mcpTaskLoopOptions.ts').McpTaskLoopOptions['onPendingRequest'];
+      readonly pending?: HostPendingRequests | undefined;
     } = {},
   ): Promise<McpTaskRecord> {
     return McpTaskLoop.waitForTerminal(

@@ -4,6 +4,7 @@
  * HTTP 只监听 `127.0.0.1:0`；没有真实网络出入口。同步抛错/服务端抛错用**注入方法**触发，
  * 断言的是「已建立响应流之后仍按协议收尾」这类防御路径。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { connect } from 'node:net';
 import { test } from 'vitest';
@@ -58,7 +59,7 @@ const modernBody = (id: number, method: string, params: Record<string, unknown> 
   });
 
 test('McpHttpServer：无归属的传输帧落 unrouted 告警（不写坏任何连接）', async () => {
-  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
   await server.listen();
   try {
     const transport = (server as unknown as { transport: { send(message: RpcMessage): void } }).transport;
@@ -69,7 +70,7 @@ test('McpHttpServer：无归属的传输帧落 unrouted 告警（不写坏任何
 });
 
 test('McpHttpServer.listen：底层 listen 同步抛错时转成可行动监听错误', async () => {
-  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
   const http = (server as unknown as { http: { listen(port: number, host: string): void } }).http;
   const original = http.listen;
   http.listen = () => {
@@ -84,7 +85,7 @@ test('McpHttpServer.listen：底层 listen 同步抛错时转成可行动监听�
 });
 
 test('McpHttpServer：订阅流处理抛错时按 SSE 协议写错误帧并收尾', async () => {
-  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
   const address = await server.listen();
   const base = `http://127.0.0.1:${String(address.port)}`;
   server.mcp.handle = async () => {
@@ -106,7 +107,7 @@ test('McpHttpServer：订阅流处理抛错时按 SSE 协议写错误帧并收�
 });
 
 test('McpHttpServer.close：结束活跃订阅流后正常关闭（不悬挂）', async () => {
-  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
   const address = await server.listen();
   const base = `http://127.0.0.1:${String(address.port)}`;
   const response = await fetch(`${base}/mcp`, {
@@ -126,7 +127,7 @@ test('McpHttpServer.close：结束活跃订阅流后正常关闭（不悬挂）'
 });
 
 test('McpHttpServer：请求无 Host 头时 URL 基准回落到 localhost', async () => {
-  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
   const address = await server.listen();
   try {
     const raw = await new Promise<string>((resolve, reject) => {
@@ -152,7 +153,7 @@ test('McpHttpServer：请求无 Host 头时 URL 基准回落到 localhost', asyn
 });
 
 test('McpHttpServer / mcpMethodService：超过 8 MiB 的工具结果被有界截断', async () => {
-  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
   const address = await server.listen();
   const base = `http://127.0.0.1:${String(address.port)}`;
   try {
@@ -209,7 +210,7 @@ type ListenInternals = {
 };
 
 test('McpHttpServer.handleListen：SSE 慢客户端积压超限即断开该订阅流', async () => {
-  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
   server.mcp.handle = async () => undefined;
   const internals = server as unknown as ListenInternals;
   const response = new FakeListenResponse();
@@ -229,7 +230,7 @@ test('McpHttpServer.handleListen：SSE 慢客户端积压超限即断开该订�
 });
 
 test('McpHttpServer.close：未监听的实例仍结束残留订阅响应（幂等收尾）', async () => {
-  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
   const internals = server as unknown as ListenInternals;
   const response = { writableEnded: false, ended: 0, end(): void { this.ended += 1; } };
   internals.sse.set('cov-x-residual', response as unknown as { writableEnded: boolean; end(): void });
@@ -253,7 +254,7 @@ test('McpClientCapabilitiesGuard：未知 MRTR 输入方法按参数错误拒绝
 
 test('McpHttpServer：非回环绑定且未配置 authorize 时拒绝启动', async () => {
   const config: McpHttpServerConfig = { host: '0.0.0.0', port: 0 };
-  const server = new McpHttpServer(optionsOf(), config);
+  const server = new McpHttpServer(optionsOf(), config, testHost);
   await assert.rejects(server.listen(), /非回环 MCP 服务需要配置 authorize/u);
   await server.close();
 });

@@ -1,4 +1,5 @@
 import type { McpInputHandler } from "../../../contracts/ports/mcp/mcpInputHandler.ts";
+import type { HostResumeGate } from "../../../contracts/ports/host/hostResumeGate.ts";
 import type { McpClientCapabilities } from "../../../contracts/ports/mcp/mcpProtocolTypes.ts";
 import type { Transport } from "../../../contracts/ports/server/transport.ts";
 import type { McpTraceCarrier } from "../mcpTraceContext.ts";
@@ -17,4 +18,8 @@ export interface McpStatelessClientOptions {
   readonly trace?: McpTraceCarrier | (() => McpTraceCarrier | undefined) | undefined;
   /** 是否在 `_meta` 中注入 trace 上下文（默认 true）。 */
   readonly tracePropagation?: boolean | undefined;
+  /** 当前 trace id 读取（组合根经 host.log.currentTrace 注入；缺省不读 kernel trace）。 */
+  readonly currentTrace?: (() => string | undefined) | undefined;
+  /** 宿主恢复现场读取端口（组合根经 host.resume 注入；缺省用 NoopHostResumeGate）。 */
+  readonly resume?: HostResumeGate | undefined;
 }

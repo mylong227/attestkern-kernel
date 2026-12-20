@@ -5,6 +5,7 @@
  * `AcpQuestionUplink` / `AcpStdioTransport` / `AgentAcpSession`。
  * 传输全部用 `PassThrough`（stdio 语义的本机 fake），不出网。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { describe, test } from 'vitest';
@@ -115,6 +116,7 @@ class LifecycleFixture {
       settlePermissions: (ids) => {
         this.settled.push(ids);
       },
+      nextId: (prefix) => testHost.ids.next(prefix),
     });
   }
 
@@ -699,7 +701,7 @@ describe('AcpStdioTransport', () => {
   test('入站：订阅前的消息先缓冲，订阅后回放；坏帧/空行丢弃', async () => {
     const input = new PassThrough();
     const output = new PassThrough();
-    const transport = new AcpStdioTransport(input, output);
+    const transport = new AcpStdioTransport(input, output, testHost.log);
     input.write('{"jsonrpc":"2.0","id":1,"method":"ping"}\n');
     input.write('not-json\n');
     input.write('   \n');
@@ -719,7 +721,7 @@ describe('AcpStdioTransport', () => {
     const output = new PassThrough();
     const chunks: string[] = [];
     output.on('data', (chunk: Buffer) => chunks.push(chunk.toString('utf8')));
-    const transport = new AcpStdioTransport(input, output);
+    const transport = new AcpStdioTransport(input, output, testHost.log);
     transport.send({ jsonrpc: '2.0', method: 'notifications/x' });
     await tick();
     assert.equal(chunks.join(''), '{"jsonrpc":"2.0","method":"notifications/x"}\n');
@@ -742,7 +744,7 @@ describe('AcpStdioTransport', () => {
       },
       on: (): void => undefined,
     } as unknown as NodeJS.WritableStream;
-    const transport = new AcpStdioTransport(input, fakeOutput);
+    const transport = new AcpStdioTransport(input, fakeOutput, testHost.log);
     let closed = 0;
     transport.onClose(() => {
       closed += 1;
@@ -755,7 +757,7 @@ describe('AcpStdioTransport', () => {
   test('EPIPE 守卫：输出流错误触发关闭；已关闭后 onClose 走微任务', async () => {
     const input = new PassThrough();
     const output = new PassThrough();
-    const transport = new AcpStdioTransport(input, output);
+    const transport = new AcpStdioTransport(input, output, testHost.log);
     let closed = 0;
     transport.onClose(() => {
       closed += 1;
@@ -779,7 +781,7 @@ describe('AcpStdioTransport', () => {
   test('输入 EOF：readline close 触发关闭回调', async () => {
     const input = new PassThrough();
     const output = new PassThrough();
-    const transport = new AcpStdioTransport(input, output);
+    const transport = new AcpStdioTransport(input, output, testHost.log);
     let closed = 0;
     transport.onClose(() => {
       closed += 1;

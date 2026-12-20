@@ -8,6 +8,7 @@
  * - 长任务自检的沙箱物化与验证器均用 spy 注入，**不跑子进程**。
  * 临时目录前缀 `attestkern-cov-aa-`。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -98,6 +99,7 @@ test('McpServeRunner：SDK 不可用且未注入 fallback 工厂 ⇒ 走 stdio �
   exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
   const written: string[] = [];
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => ({ available: false, reason: undefined }) as never,
     write: (text) => written.push(text),
   });
@@ -124,6 +126,7 @@ test('McpServeRunner：SDK 不可用且未注入 fallback 工厂 ⇒ 走 stdio �
 test('McpServeRunner：probe 无 reason / 无 version ⇒ 文案用占位符（不输出 undefined）', async () => {
   const written: string[] = [];
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => ({ available: false }) as never,
     createFallbackServer: () => undefined,
     write: (text) => written.push(text),
@@ -145,6 +148,7 @@ test('McpServeRunner：probe 无 reason / 无 version ⇒ 文案用占位符（�
 
 test('McpServeRunner：v2 显式 + probe 无协议版本 ⇒ custom-v2 详情用未知版本占位', async () => {
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => ({ available: true, version: undefined }) as never,
     createFallbackServer: () => undefined,
   });
@@ -166,6 +170,7 @@ test('McpServeRunner：v2 显式 + probe 无协议版本 ⇒ custom-v2 详情用
 test('McpServeRunner：SDK 原生支持现代协议 ⇒ 走 SDK 并如实上报实际协议版本', async () => {
   const calls: unknown[] = [];
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => ({ available: true, supportedProtocolVersions: ['2026-07-28'] }) as never,
     createSdkServer: async (tools, info, sessionId) => {
       calls.push({ tools, info, sessionId });
@@ -190,6 +195,7 @@ test('McpServeRunner：SDK 原生支持现代协议 ⇒ 走 SDK 并如实上报�
 test('McpServeRunner：SDK 可用但不支持现代协议 ⇒ auto 回落 custom-v2（版本缺省用占位符）', async () => {
   const written: string[] = [];
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => ({ available: true }) as never,
     createFallbackServer: () => undefined,
     write: (text) => written.push(text),
@@ -215,6 +221,7 @@ test('McpServeRunner：未注入 probe ⇒ 走缺省探测；回退路径把 ski
   const captured: McpServeOptions[] = [];
   try {
     const runner = new McpServeRunner({
+      host: testHost,
       createFallbackServer: (options) => {
         captured.push(options);
       },

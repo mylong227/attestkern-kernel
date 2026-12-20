@@ -1,9 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { LineTransport, ProcessTreeKiller, log } from '../../kernel/protocolsSupport.ts';
-
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import type { McpStdioServerOptions } from '../../contracts/ports/mcp/mcpStdioServerOptions.ts';
-import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 import type { McpStdioHandle } from "./mcpStdioTransport/mcpStdioHandle.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { McpStdioHandle } from "./mcpStdioTransport/mcpStdioHandle.ts";
@@ -16,13 +14,16 @@ export type { McpStdioServerOptions };
  * 无状态启动逻辑以实例方法暴露，由组合根单例 `mcpStdioTransport` 统一装配。
  */
 export class McpStdioTransport {
+  /** 宿主能力门面（阶段3步骤3.4-c3-g）：env / 日志 / 传输 / 进程清理的统一边。 */
+  public constructor(private readonly host: HostFacade) {}
+
   /** 启动子进程并建立传输。 */
   public launch(options: McpStdioServerOptions): McpStdioHandle {
     const child = spawn(options.command, [...(options.args ?? [])], {
       stdio: ['pipe', 'pipe', 'pipe'],
       cwd: options.cwd,
       // 与 shell 子进程同口径：MCP server 常由 npx 拉第三方代码，绝不能继承宿主 API key/token。
-      env: { ...KernelEnv.childProcess(), ...(options.env ?? {}) },
+      env: { ...this.host.env.childProcess(), ...(options.env ?? {}) },
     });
     const stdout = child.stdout;
     const stdin = child.stdin;
@@ -33,7 +34,7 @@ export class McpStdioTransport {
     // stdin 也必须接 'error'（2026-09-26 审计 S6）：对端已死时 `stdin.write` 会发 EPIPE，
     // 无监听时它就是 uncaughtException —— **整个宿主进程被一个子进程带走**。
     stdin.on('error', (error: Error) => {
-      log.warn('mcp.stdio.stdinFailed', { error: error.message });
+      this.host.log.warn('mcp.stdio.stdinFailed', { error: error.message });
     });
     // stderr **必须持续排水**（2026-10-21）：管道默认 buffer 约 64KB，服务端日志写满即阻塞，
     // 表现为「MCP 服务器活着但所有调用超时」。只记 debug、截断单条，避免日志刷屏。
@@ -42,12 +43,12 @@ export class McpStdioTransport {
       stderr.on('data', (chunk: Buffer) => {
         const text = chunk.toString('utf8').trim();
         if (text !== '') {
-          log.debug('mcp.stdio.stderr', { text: text.slice(0, 2000) });
+          this.host.log.debug('mcp.stdio.stderr', { text: text.slice(0, 2000) });
         }
       });
       stderr.on('error', () => undefined);
     }
-    const transport = new LineTransport(
+    const transport = this.host.transports.line(
       (onLine) => {
         reader.on('line', onLine);
       },
@@ -67,7 +68,7 @@ export class McpStdioTransport {
         // 只是 wrapper，真正的 MCP 服务是它的孙进程 —— 只杀 wrapper 会留下孤儿常驻。
         // 仓内已有可用的跨平台树杀原语（Windows taskkill /T /F，POSIX 组杀），此处直接复用。
         if (child.pid !== undefined) {
-          ProcessTreeKiller.killPid(child.pid);
+          this.host.processes.killPid(child.pid);
         } else {
           child.kill();
         }
@@ -87,6 +88,3 @@ export class McpStdioTransport {
     return failure;
   }
 }
-
-/** 组合根单例：stdio 传输启动逻辑的装配点。 */
-export const mcpStdioTransport = new McpStdioTransport();

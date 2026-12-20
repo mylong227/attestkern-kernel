@@ -7,6 +7,7 @@
  *
  * 判据两层：① 限额入口的优先级链；② 端点构造后 `server.maxConnections` 真的取到配置值。
  */
+import { testHost } from '../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
@@ -54,6 +55,7 @@ test('CR4/p17-4：MCP 端点按传入的 limits 段设置 maxConnections（不�
   const server = new McpHttpServer(
     { tools: new StubToolPort(), context: { sessionId: 's-limits', workspaceRoot: process.cwd() } },
     { host: '127.0.0.1', port: 0, limits: { http: { maxConnections: 7 } } },
+  testHost
   );
   const http = (server as unknown as { readonly http: { readonly maxConnections: number } }).http;
   assert.equal(http.maxConnections, 7);
@@ -61,6 +63,7 @@ test('CR4/p17-4：MCP 端点按传入的 limits 段设置 maxConnections（不�
   const fromEnv = new McpHttpServer(
     { tools: new StubToolPort(), context: { sessionId: 's-limits', workspaceRoot: process.cwd() } },
     { host: '127.0.0.1', port: 0 },
+  testHost
   );
   const plain = (fromEnv as unknown as { readonly http: { readonly maxConnections: number } }).http;
   assert.equal(plain.maxConnections, runtimeLimits.httpMaxConnections(undefined, {}));

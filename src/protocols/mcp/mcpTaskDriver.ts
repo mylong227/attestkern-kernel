@@ -1,9 +1,9 @@
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
 import type { McpCallToolResult } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
-import { AgentResumeGate, PendingRequestFactory } from '../../kernel/protocolsSupport.ts';
 import { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
 import { McpTaskLoop } from './mcpTaskLoop.ts';
 import { McpContentBlocks } from './mcpContentBlocks.ts';
@@ -12,9 +12,13 @@ import { McpContentBlocks } from './mcpContentBlocks.ts';
 export class McpTaskDriver {
   private constructor() {}
 
-  /** @param client 远端端口。@param request 工具调用。@param context 内核执行现场。@returns 最终结果。 */
-  public static async call(client: McpClientPort, request: { name: string; args: Record<string, unknown> }, context: ToolContext): Promise<McpCallToolResult> {
-    const tool = AgentResumeGate.currentTool(); const continuation = tool?.resume?.continuation;
+  /**
+   * @param client 远端端口。@param request 工具调用。@param context 内核执行现场。
+   * @param host 宿主能力门面（阶段3步骤3.4-c3-g）：恢复现场 / 挂起请求经此注入。
+   * @returns 最终结果。
+   */
+  public static async call(client: McpClientPort, request: { name: string; args: Record<string, unknown> }, context: ToolContext, host: HostFacade): Promise<McpCallToolResult> {
+    const tool = host.resume.currentTool(); const continuation = tool?.resume?.continuation;
     const restored = Shape.objectOf({ protocol: Shape.literal('mcp-task'), taskId: Shape.isString, inputDigest: Shape.isString })(continuation) ? continuation : undefined;
     const result = restored === undefined ? await client.callTool(request.name, request.args, context.ctxIsolation, context.signal) : { content: [], isError: false, task: { taskId: restored.taskId, status: 'working' as const } };
     if (result.task === undefined) return result;
@@ -29,15 +33,15 @@ export class McpTaskDriver {
           if (restored !== undefined && !consumed) {
             consumed = true;
             const responses = tool?.resume?.overrideArgs?.['inputResponses'];
-            if (PendingRequestFactory.digestOf(input) !== restored.inputDigest || !Shape.isObject(responses)) throw new AttestError(ErrorCode.RESUME_INVALID, 'MCP task 输入已漂移或缺少 inputResponses');
+            if (host.pending.digestOf(input) !== restored.inputDigest || !Shape.isObject(responses)) throw new AttestError(ErrorCode.RESUME_INVALID, 'MCP task 输入已漂移或缺少 inputResponses');
             return responses;
           }
           if (tool === undefined) throw new AttestError(ErrorCode.NOT_CONFIGURED, 'MCP task 输入需要内核工具上下文');
-          throw new ApprovalSuspendedError(PendingRequestFactory.approval({ requestId: tool.call.id, toolName: tool.call.name, args: tool.call.arguments, kind: 'task_input', target: taskId,
-            continuation: { protocol: 'mcp-task', taskId, inputDigest: PendingRequestFactory.digestOf(input), inputRequests: input },
+          throw new ApprovalSuspendedError(host.pending.approval({ requestId: tool.call.id, toolName: tool.call.name, args: tool.call.arguments, kind: 'task_input', target: taskId,
+            continuation: { protocol: 'mcp-task', taskId, inputDigest: host.pending.digestOf(input), inputRequests: input },
           }));
         },
-      }, taskId, { signal: context.signal });
+      }, taskId, { signal: context.signal, pending: host.pending });
       if (terminal.status !== 'completed') return { content: [{ type: 'text', text: terminal.error?.message ?? `MCP task ${terminal.status}` }], isError: true };
       const shape = Shape.objectOf({ content: Shape.isArray, isError: Shape.optional(Shape.isBoolean) });
       if (!shape(terminal.result)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MCP task 最终工具结果非法');

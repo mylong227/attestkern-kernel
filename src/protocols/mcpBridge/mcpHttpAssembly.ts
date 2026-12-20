@@ -15,6 +15,7 @@
  * `new McpCompositeInputHandler([...])` 即启用 2026-07-28 的输入往返回路。
  */
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import type { McpToolObserverPort } from '../../contracts/ports/mcp/mcpToolObserverPort.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import { McpHttpServer } from '../mcp/mcpHttpServer.ts';
@@ -46,6 +47,7 @@ export class McpHttpAssembly {
       workspaceRoot: assembly.workspaceRoot,
     };
     const toolObserver = McpHttpAssembly.toolObserverOf(runtime, sessionId, assembly.toolObserver);
+    const host = McpHttpAssembly.hostOf(runtime);
     // 门禁与本地主循环**同一个实例**（MCP-2）：`runtime.gate` 已装配审批/沙箱/计划态/
     // supervisor/RBAC；旧实现重建 `new ToolGate(approvals, sandbox, …)` 会把后三者丢掉，
     // 外部 MCP 调用因而绕过 plan mode 与角色策略。
@@ -64,7 +66,24 @@ export class McpHttpAssembly {
         ...(assembly.cta !== undefined ? { cta: assembly.cta } : {}),
       },
       assembly.http,
+      host,
     );
+  }
+
+  /**
+   * 解析宿主能力门面：组合根必须装配（fail-closed）。
+   *
+   * 直接构造 AttestRuntime 的测试夹具可显式注入 fake host；缺宿主能力时拒绝构造 MCP 服务端，
+   * 不静默退回内核实现重新打开「协议层直插 kernel」的侧门。
+   */
+  private static hostOf(runtime: AttestRuntime): HostFacade {
+    if (runtime.host === undefined) {
+      throw new AttestError(
+        ErrorCode.NOT_CONFIGURED,
+        '宿主能力门面未装配：无法构造 MCP HTTP 服务端（请注入 runtime.host 或 FakeHost）',
+      );
+    }
+    return runtime.host;
   }
 
   /**

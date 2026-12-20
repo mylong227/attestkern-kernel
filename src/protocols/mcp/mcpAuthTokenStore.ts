@@ -7,7 +7,6 @@
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { AttestHome } from '../../kernel/protocolsSupport.ts';
 import type { McpStoredToken } from "./mcpAuthTokenStore/mcpStoredToken.ts";
 export type { McpStoredToken } from "./mcpAuthTokenStore/mcpStoredToken.ts";
 
@@ -21,17 +20,18 @@ export class McpAuthTokenStore {
   public static readonly MAX_FILE_BYTES = 1024 * 1024;
 
   /**
-   * 缺省路径。
+   * 缺省路径（homeDir 由组合根经 host.home.dir() 注入，协议层不直连 AttestHome）。
+   * @param homeDir 用户级归属根绝对路径。
    * @returns 令牌文件绝对路径。
    */
-  public static defaultPath(): string {
-    return join(AttestHome.dir(), 'mcp-tokens.json');
+  public static defaultPath(homeDir: string): string {
+    return join(homeDir, 'mcp-tokens.json');
   }
 
   /**
-   * @param path 存储路径（测试注入）。
+   * @param path 存储路径（由组合根经 defaultPath(host.home.dir()) 解析，测试注入临时路径）。
    */
-  public constructor(private readonly path: string = McpAuthTokenStore.defaultPath()) {}
+  public constructor(private readonly path: string) {}
 
   /**
    * 读取指定 resource 的令牌。

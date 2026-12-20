@@ -4,6 +4,7 @@
  * 外部网络全部本地化：令牌端点与回调都是 `127.0.0.1:0` 上的 fake http server，
  * 授权 URL 只是被 `onAuthorizeUrl` 捕获后由测试自己访问回环回调，不出网；用完即 close。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -151,7 +152,7 @@ test('完整授权：授权 URL 参数 + 回调 code/state/iss → 换令牌并�
         authorizeUrls.push(url);
         answerCallback(url, (state) => `code=code-1&state=${state}&iss=${encodeURIComponent(new URL(endpoint.tokenUrl).origin)}`);
       },
-    });
+    }, testHost);
     assert.equal(authorizeUrls.length, 1);
     const authorize = new URL(authorizeUrls[0] ?? '');
     assert.equal(authorize.searchParams.get('response_type'), 'code');
@@ -190,7 +191,7 @@ test('缺省 tokenStore 时写入 ATTESTKERN_MCP_TOKENS_FILE 指向的存储', a
       onAuthorizeUrl: (url) => {
         answerCallback(url, (state) => `code=c&state=${state}`);
       },
-    });
+    }, testHost);
     assert.equal(stored.accessToken, 'flow-token');
     assert.equal(
       new McpAuthTokenStore(tokenFile).get('https://mcp.test/default-store')?.accessToken,
@@ -218,7 +219,7 @@ test('缺省 tokenStore 且无 ATTESTKERN_MCP_TOKENS_FILE：写入 ATTESTKERN_HO
       onAuthorizeUrl: (url) => {
         answerCallback(url, (state) => `code=c&state=${state}`);
       },
-    });
+    }, testHost);
     assert.equal('refreshToken' in stored, false);
     const persisted = new McpAuthTokenStore(join(dir, 'mcp-tokens.json')).get(
       'https://mcp.test/home-store',
@@ -269,7 +270,7 @@ test('CIMD 客户端：登记回调匹配才继续（固定端口 + 缺省 fetch
       onAuthorizeUrl: (url) => {
         answerCallback(url, (state) => `code=cimd-code&state=${state}`);
       },
-    });
+    }, testHost);
     assert.equal(stored.accessToken, 'flow-token');
     assert.equal(stored.resource, 'https://mcp.test/cimd');
   } finally {
@@ -301,7 +302,7 @@ test('CIMD 客户端：回调未登记 → 拒绝（不发起授权）', async (
           onAuthorizeUrl: () => {
             throw new Error('不应发起授权');
           },
-        }),
+        }, testHost),
       /CIMD 未登记回调地址/u,
     );
   } finally {
@@ -323,7 +324,7 @@ test('回调 error（state 正确）→ 授权失败', async () => {
           onAuthorizeUrl: (url) => {
             answerCallback(url, (state) => `error=access_denied&state=${state}`);
           },
-        }),
+        }, testHost),
       /MCP auth 授权失败: access_denied/u,
     );
   } finally {
@@ -355,7 +356,7 @@ test('state 不匹配的回调被忽略：不中止登录、不写攻击者错�
           void fetch(`${redirectUri}?code=good-code&state=${state}`).catch(() => undefined);
         }, 60);
       },
-    });
+    }, testHost);
     assert.equal(stored.accessToken, 'flow-token', '伪造 state 的 error 不得中止登录');
     assert.deepEqual(statuses, [400], '伪造 state 的回调只得到 400，不进流程');
   } finally {
@@ -384,7 +385,7 @@ test('非本流程请求一律拒：其它路径 404 且不影响登录', async 
           void fetch(`${redirectUri}?code=ok&state=${state}`).catch(() => undefined);
         }, 60);
       },
-    });
+    }, testHost);
     assert.equal(stored.accessToken, 'flow-token');
     assert.deepEqual(statuses, [404]);
   } finally {
@@ -417,7 +418,7 @@ test('回调缺 code → 拒绝', async () => {
           onAuthorizeUrl: (url) => {
             answerCallback(url, (state) => `state=${state}`);
           },
-        }),
+        }, testHost),
       /MCP auth 回调缺少 code/u,
     );
   } finally {
@@ -440,7 +441,7 @@ test('回调 iss 与记录的 issuer 不一致 → 拒绝兑换', async () => {
           onAuthorizeUrl: (url) => {
             answerCallback(url, (state) => `code=c&state=${state}&iss=${encodeURIComponent('https://evil.test')}`);
           },
-        }),
+        }, testHost),
       /iss 与记录的 issuer 不一致/u,
     );
   } finally {
@@ -463,7 +464,7 @@ test('requireIssuer 严格模式：缺 iss → 拒绝兑换', async () => {
           onAuthorizeUrl: (url) => {
             answerCallback(url, (state) => `code=c&state=${state}`);
           },
-        }),
+        }, testHost),
       /缺少 iss/u,
     );
   } finally {
@@ -484,7 +485,7 @@ test('等待回调超时 → 拒绝并关闭回环 server', async () => {
           timeoutMs: 50,
           tokenStore: new McpAuthTokenStore(tokenFile),
           onAuthorizeUrl: () => undefined,
-        }),
+        }, testHost),
       /等待回调超时/u,
     );
   } finally {

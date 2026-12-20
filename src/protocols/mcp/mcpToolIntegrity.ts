@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Canonical } from '../../foundation/canonical.ts';
-import { KernelEnv, log } from '../../kernel/protocolsSupport.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import type { McpToolDescriptor } from './mcpProtocol.ts';
 import type { McpToolIntegrityResult } from "./mcpToolIntegrity/mcpToolIntegrityResult.ts";
@@ -37,6 +37,9 @@ export class McpToolIntegrity {
    */
   private readonly tombstones = new Map<string, ReadonlyMap<string, string>>();
 
+  /** 宿主能力门面（阶段3步骤3.4-c3-g）：环境（运维确认开关）/ 日志经此注入。 */
+  public constructor(private readonly host: HostFacade) {}
+
   /**
    * 检查并记录一份工具清单。
    * @param server 服务器名。
@@ -47,7 +50,7 @@ export class McpToolIntegrity {
   public check(
     server: string,
     tools: readonly McpToolDescriptor[],
-    allowChanges: boolean = KernelEnv.raw(ENV.mcpAllowToolChanges) === '1',
+    allowChanges: boolean = this.host.env.raw(ENV.mcpAllowToolChanges) === '1',
   ): McpToolIntegrityResult {
     const current = McpToolIntegrity.fingerprintOf(tools);
     const previous = this.fingerprints.get(server);
@@ -80,12 +83,12 @@ export class McpToolIntegrity {
     });
     if (modified.length === 0 && uniqueTools.length > 0) {
       this.remember(server, current, currentHashes);
-      log.warn('mcp.tool_integrity.tools_added_or_removed', { server, changedTools: uniqueTools });
+      this.host.log.warn('mcp.tool_integrity.tools_added_or_removed', { server, changedTools: uniqueTools });
       return { ok: true, changed: true, previous, current, changedTools: uniqueTools };
     }
     if (allowChanges) {
       this.remember(server, current, currentHashes);
-      log.warn('mcp.tool_integrity.changed_allowed', {
+      this.host.log.warn('mcp.tool_integrity.changed_allowed', {
         server,
         previous,
         current,
@@ -93,7 +96,7 @@ export class McpToolIntegrity {
       });
       return { ok: true, changed: true, previous, current, changedTools: uniqueTools };
     }
-    log.warn('mcp.tool_integrity.changed', {
+    this.host.log.warn('mcp.tool_integrity.changed', {
       server,
       previous,
       current,

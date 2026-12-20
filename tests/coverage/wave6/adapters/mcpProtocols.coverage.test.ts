@@ -3,6 +3,7 @@
  *
  * HTTP 全部监听 `127.0.0.1:0` 并由本机 fetch 打；不出网。订阅与 MRTR 用内存假传输。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
@@ -243,7 +244,7 @@ const modernBody = (id: number, method: string, params: Record<string, unknown> 
   });
 
 test('McpHttpServer：无订阅时发布通知落到 unrouted 告警分支', async () => {
-  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
   await server.listen();
   try {
     server.mcp.notifyToolsChanged();
@@ -254,7 +255,7 @@ test('McpHttpServer：无订阅时发布通知落到 unrouted 告警分支', asy
 });
 
 test('McpHttpServer：订阅流在 close 时被结束（shutdown 收尾）', async () => {
-  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
   const address = await server.listen();
   const base = `http://127.0.0.1:${String(address.port)}`;
   const response = await fetch(`${base}/mcp`, {
@@ -275,7 +276,7 @@ test('McpHttpServer：订阅流在 close 时被结束（shutdown 收尾）', asy
 
 test('McpHttpServer：权限守卫抛错在已发送响应头后只 end 不写第二份', async () => {
   const config: McpHttpServerConfig = { host: '127.0.0.1', port: 0 };
-  const server = new McpHttpServer(optionsOf(), config);
+  const server = new McpHttpServer(optionsOf(), config, testHost);
   const address = await server.listen();
   const base = `http://127.0.0.1:${String(address.port)}`;
   try {

@@ -396,21 +396,17 @@ test('oauth 无 resource 且无 server.url：令牌不可用', async () => {
   );
 });
 
-test('oauth 本机令牌：缺省路径（ATTESTKERN_HOME 下的 mcp-tokens.json）', async () => {
-  const previousHome = process.env['ATTESTKERN_HOME'];
-  process.env['ATTESTKERN_HOME'] = dir;
-  try {
-    new McpAuthTokenStore().set(storedTokenOf());
-    const headers = await McpAuthProvider.headersOf(
-      serverOf({ type: 'oauth', authorizationServer: 'https://auth.test' }),
-      {},
-      1_000,
-    );
-    assert.equal(headers['Authorization'], 'Bearer stored-access');
-  } finally {
-    if (previousHome === undefined) delete process.env['ATTESTKERN_HOME'];
-    else process.env['ATTESTKERN_HOME'] = previousHome;
-  }
+test('oauth 本机令牌：缺省路径（注入 homeDir 下的 mcp-tokens.json）', async () => {
+  new McpAuthTokenStore(McpAuthTokenStore.defaultPath(dir)).set(storedTokenOf());
+  const headers = await McpAuthProvider.headersOf(
+    serverOf({ type: 'oauth', authorizationServer: 'https://auth.test' }),
+    {},
+    1_000,
+    undefined,
+    undefined,
+    dir,
+  );
+  assert.equal(headers['Authorization'], 'Bearer stored-access');
 });
 
 test('oauth 本机令牌刷新：端点/客户端/issuer 缺省时取存储值，无 issuer/scopes 不写回', async () => {

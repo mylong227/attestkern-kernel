@@ -6,6 +6,7 @@
  *  - 合法密封态回放（含 state 为 null 与对象两种）、legacy 客户端 fail-closed。
  */
 import assert from 'node:assert/strict';
+import { testHost } from '../../../fixtures/testHost.ts';
 import { describe, test } from 'vitest';
 
 import type { McpInputRequiredDecision } from '../../../../src/contracts/ports/mcp/mcpInputRequiredPort.ts';
@@ -29,6 +30,7 @@ const serviceOf = (
 ): McpInputRequiredService =>
   new McpInputRequiredService(
     {
+      host: testHost,
       transport: transportOf(),
       tools: { name: 'attestkern-400a', list: () => [], execute: async (call) => ({ callId: call.id, ok: true }) },
       context: { sessionId: 'sess-attestkern-400a', workspaceRoot: '.' },
@@ -57,6 +59,7 @@ describe('McpInputRequiredService：fail-closed 形状', () => {
   test('未注入 inputRequired 端口：直接放行', async () => {
     const service = new McpInputRequiredService(
       {
+        host: testHost,
         transport: transportOf(),
         tools: { name: 'attestkern-400a', list: () => [], execute: async (call) => ({ callId: call.id, ok: true }) },
         context: { sessionId: 'sess-attestkern-400a', workspaceRoot: '.' },

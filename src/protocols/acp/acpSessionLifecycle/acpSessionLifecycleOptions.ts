@@ -14,4 +14,6 @@ export interface AcpSessionLifecycleOptions {
   readonly sendUpdate: (sessionId: string, update: AcpSessionUpdate) => void;
   /** 收尾某会话挂起的权限请求（close 时按 cancelled 兑现）。 */
   readonly settlePermissions: (permissionIds: readonly number[]) => void;
+  /** 带前缀的 ID 生成（阶段3步骤3.4-c3-g，由组合根经 host.ids.next 注入）。 */
+  readonly nextId: (prefix?: string) => string;
 }

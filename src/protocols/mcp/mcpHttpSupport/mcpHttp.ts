@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server } from "node:http";
 import type { RpcRequest } from "../../../contracts/ports/server/rpcRequest.ts";
 import type { RpcMessage } from '../../../foundation/jsonRpc.ts';
-import { ServerAuthGuard } from "../../../kernel/protocolsSupport.ts";
+import { LoopbackHost } from '../../../foundation/loopbackHost.ts';
 import type { HeaderFailure } from "../mcpHttpSupport/headerFailure.ts";
 import type { McpHttpListenAddress } from "../mcpHttpSupport/mcpHttpListenAddress.ts";
 import type { McpHttpServerConfig } from "../mcpHttpSupport/mcpHttpServerConfig.ts";
@@ -343,7 +343,7 @@ export class McpHttp {
     if (origin === '*') {
       allowed = '*';
     } else if (origin === McpHttp.CORS_ORIGIN_LOOPBACK_ECHO) {
-      if (requestOrigin !== undefined && ServerAuthGuard.isLoopback(McpHttp.hostOf(requestOrigin))) {
+      if (requestOrigin !== undefined && LoopbackHost.isLoopback(McpHttp.hostOf(requestOrigin))) {
         allowed = requestOrigin;
       }
     } else if (requestOrigin !== undefined && requestOrigin === origin) {

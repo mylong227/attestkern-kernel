@@ -44,11 +44,28 @@ import { McpContentBlocks } from '../mcp/mcpContentBlocks.ts';
 import { McpProtocol } from '../mcp/mcpProtocol.ts';
 import { NoopMcpCtaContext } from '../../contracts/ports/mcp/noopMcpCtaContext.ts';
 import type { McpCtaContextPort } from '../../contracts/ports/mcp/mcpCtaContextPort.ts';
+import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
+import type { HostResumeGate } from '../../contracts/ports/host/hostResumeGate.ts';
+import type { HostPendingRequests } from '../../contracts/ports/host/hostPendingRequests.ts';
+import { NoopHostLogger } from '../../contracts/ports/host/noopHostLogger.ts';
+import { NoopHostResumeGate } from '../../contracts/ports/host/noopHostResumeGate.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
-import { log } from '../../kernel/protocolsSupport.ts';
 import type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOptions.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOptions.ts";
+
+/** 缺省挂起请求端口：独立客户端无内核恢复链，任何挂起尝试都 fail-closed。 */
+const unconfiguredPending = (): HostPendingRequests => {
+  const fail = (): never => {
+    throw new AttestError(ErrorCode.NOT_CONFIGURED, '宿主挂起请求能力未装配：独立 SDK 客户端无内核恢复链');
+  };
+  return {
+    digestOf: fail,
+    newResumeToken: fail,
+    approval: fail,
+    assertResumeMatches: fail,
+  };
+};
 
 /**
  * 官方 SDK MCP 客户端适配器：连接单个外部 MCP 服务器（stdio 或远端传输由调用方注入）。
@@ -61,6 +78,12 @@ export class SdkMcpClientAdapter implements McpClientPort {
   private readonly timeoutMs: number | undefined;
   /** CTA 请求上下文端口（阶段3步骤3.4-c3-e）：组合根注入，缺省 no-op 直连。 */
   private readonly ctaContext: McpCtaContextPort;
+  /** 宿主日志能力（阶段3步骤3.4-c3-g）：缺省 no-op。 */
+  private readonly logger: HostLogger;
+  /** 宿主恢复现场读取端口（阶段3步骤3.4-c3-g）：缺省 no-op。 */
+  private readonly resume: HostResumeGate;
+  /** 宿主挂起请求端口（阶段3步骤3.4-c3-g）：缺省拒绝（独立客户端无内核恢复链）。 */
+  private readonly pending: HostPendingRequests;
   /** 握手结果（connect 成功后可读；未握手为 undefined）。 */
   private handshake: McpInitializeResult | undefined;
   /** 是否已关闭（关闭后拒绝新请求）。 */
@@ -70,6 +93,9 @@ export class SdkMcpClientAdapter implements McpClientPort {
     this.client = client;
     this.timeoutMs = options.timeoutMs;
     this.ctaContext = options.ctaContext ?? new NoopMcpCtaContext();
+    this.logger = options.host?.log ?? new NoopHostLogger();
+    this.resume = options.host?.resume ?? new NoopHostResumeGate();
+    this.pending = options.host?.pending ?? unconfiguredPending();
     const serverInfo = client.getServerVersion();
     const capabilities = client.getServerCapabilities();
     const version = client.getNegotiatedProtocolVersion();
@@ -157,7 +183,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
       try {
         schemas.set(tool.name, z.fromJSONSchema(tool.outputSchema));
       } catch {
-        log.debug('mcp.sdk.outputSchema.invalid', { tool: tool.name });
+        this.logger.debug('mcp.sdk.outputSchema.invalid', { tool: tool.name });
       }
     }
     this.outputSchemas.clear();
@@ -174,13 +200,13 @@ export class SdkMcpClientAdapter implements McpClientPort {
    * @returns 调用结果（isError=true 表示远端工具自身报告失败）。
    */
   public async callTool(name: string, args: Record<string, unknown>, ctxIsolation?: TaintAttestation, signal?: AbortSignal): Promise<McpCallToolResult> {
-    const answers = new McpMrtrAnswers(new McpMrtrResumeBridge(undefined));
+    const answers = new McpMrtrAnswers(new McpMrtrResumeBridge(undefined, this.resume, this.pending));
     const tasks = Object.hasOwn(this.client.getServerCapabilities()?.extensions ?? {}, McpProtocol.EXTENSION_TASKS);
     const result = await this.ctaContext.run(ctxIsolation, () => McpToolConversation.call((params) => this.request(() => {
       const input = { ...params, name, ...(ctxIsolation === undefined ? {} : { _meta: { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation } }) };
       const options = { ...this.requestOptions(signal), allowInputRequired: true };
       return tasks ? this.client.request({ method: McpProtocol.METHOD_TOOLS_CALL, params: input }, McpToolConversation.resultSchema, options) : this.client.callTool(input as Parameters<Client['callTool']>[0], options);
-    }), { name, args }, answers));
+    }), { name, args }, answers, this.resume));
     if (result.task === undefined) this.validateToolResult(name, result);
     return result;
   }
@@ -322,7 +348,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
     }
     this.closed = true;
     this.outputSchemas.clear();
-    void this.client.close().catch(() => log.debug('mcp.sdk.close', { reason }));
+    void this.client.close().catch(() => this.logger.debug('mcp.sdk.close', { reason }));
   }
 
   /**

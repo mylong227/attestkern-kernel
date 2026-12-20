@@ -20,6 +20,7 @@
  * ```
  */
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolRegistryPort } from '../../contracts/ports/tool/toolRegistryPort.ts';
@@ -54,15 +55,18 @@ export class McpServersBridge {
     servers: readonly McpServerConfig[],
     registry: ToolRegistryPort,
     context: ToolContext,
+    host: HostFacade,
     options: Omit<McpServersBridgeOptions, 'context'> = {},
   ): Promise<McpServersBridge> {
     const gateway = new McpGateway({
+      host,
       registry,
       context,
       servers,
-      connector: options.connector ?? new SdkPreferredMcpConnector(
-        options.ctaContext === undefined ? {} : { ctaContext: options.ctaContext },
-      ),
+      connector: options.connector ?? new SdkPreferredMcpConnector({
+        host,
+        ...(options.ctaContext === undefined ? {} : { ctaContext: options.ctaContext }),
+      }),
       ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
       ...(options.allowedServers !== undefined ? { allowedServers: options.allowedServers } : {}),
     });
@@ -112,11 +116,28 @@ export class McpServersBridge {
       sessionId: 'mcp-servers',
       workspaceRoot: sections.workspace.workspaceRoot,
     };
-  return McpServersBridge.start(servers, registry as ToolRegistryPort, context, {
-    ...(options.connector !== undefined ? { connector: options.connector } : {}),
-    ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
-    ...(options.allowedServers !== undefined ? { allowedServers: options.allowedServers } : {}),
-    ...(runtime.mcpCtaContext !== undefined ? { ctaContext: runtime.mcpCtaContext } : {}),
-  });
+  return McpServersBridge.start(
+    servers,
+    registry as ToolRegistryPort,
+    context,
+    McpServersBridge.hostOf(runtime),
+    {
+      ...(options.connector !== undefined ? { connector: options.connector } : {}),
+      ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+      ...(options.allowedServers !== undefined ? { allowedServers: options.allowedServers } : {}),
+      ...(runtime.mcpCtaContext !== undefined ? { ctaContext: runtime.mcpCtaContext } : {}),
+    },
+  );
 }
+
+  /** 解析宿主能力门面：组合根必须装配（fail-closed，不退回内核实现直连）。 */
+  private static hostOf(runtime: AttestRuntime): HostFacade {
+    if (runtime.host === undefined) {
+      throw new AttestError(
+        ErrorCode.NOT_CONFIGURED,
+        '宿主能力门面未装配：无法装配 MCP 服务器桥（请注入 runtime.host 或 FakeHost）',
+      );
+    }
+    return runtime.host;
+  }
 }

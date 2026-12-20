@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { testHost } from '../fixtures/testHost.ts';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,7 +24,7 @@ test('AG-UI authorizes the caller and thread before invoking its runner', async 
     run, token: 'service',
     authorize: (request, operation) =>
       request.headers['x-user'] === 'alice' && operation.sessionId === 'alice-thread',
-  });
+  }, testHost);
   const port = await server.listen(0);
   try {
     for (const [user, expected] of [['bob', 403], ['alice', 200]] as const) {

@@ -1,3 +1,4 @@
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import type { ApprovalDecision } from '../../contracts/ports/runtime/approval/approvalDecision.ts';
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { ApprovalRequest } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
@@ -133,8 +134,9 @@ export class AcpServer {
 
   /**
    * @param options 传输、会话工厂、权限策略与可选认证端口。
+   * @param host 宿主能力门面（阶段3步骤3.4-c3-g）：ID 生成经此注入。
    */
-  public constructor(options: AcpServerOptions) {
+  public constructor(options: AcpServerOptions, host: HostFacade) {
     this.deps = {
       transport: options.transport,
       sessionFactory: options.sessionFactory,
@@ -157,6 +159,7 @@ export class AcpServer {
       openSession: (sessionId, cwd) => this.openSession(sessionId, cwd),
       sendUpdate: (sessionId, update) => this.sendUpdate(sessionId, update),
       settlePermissions: (permissionIds) => this.settlePermissions(permissionIds),
+      nextId: (prefix) => host.ids.next(prefix),
     });
   }
 

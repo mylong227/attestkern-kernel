@@ -98,8 +98,10 @@ const mocks = vi.hoisted(() => {
 vi.mock('node:child_process', () => ({ spawn: mocks.spawn }));
 vi.mock('node:readline', () => ({ createInterface: mocks.createInterface }));
 
-import { mcpStdioTransport } from '../../../../src/protocols/mcp/mcpStdioTransport.ts';
-import { ProcessTreeKiller } from '../../../../src/kernel/protocolsSupport.ts';
+import { McpStdioTransport } from '../../../../src/protocols/mcp/mcpStdioTransport.ts';
+import { testHost } from '../../../fixtures/testHost.ts';
+
+const transport = new McpStdioTransport(testHost);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -117,7 +119,7 @@ const freshChildOf = (): InstanceType<typeof mocks.FakeChild> => {
 
 test('launch：spawn 参数 / 行式传输往返 / stdin 不可写时丢弃', () => {
   const child = freshChildOf();
-  const handle = mcpStdioTransport.launch({
+  const handle = transport.launch({
     command: 'node',
     args: ['server.js'],
     env: { TOKEN: 'x' },
@@ -157,7 +159,7 @@ test('launch：spawn 参数 / 行式传输往返 / stdin 不可写时丢弃', ()
 
 test('launch：坏帧 / 空行 / 超长帧按行传输语义处理', () => {
   const child = freshChildOf();
-  const handle = mcpStdioTransport.launch({ command: 'node' });
+  const handle = transport.launch({ command: 'node' });
   const reader = mocks.state.readers[0];
   const received: unknown[] = [];
   handle.transport.onMessage((message) => {
@@ -181,22 +183,22 @@ test('launch：stdout / stdin 管道为空时拒绝启动', () => {
   const child = freshChildOf();
   child.stdout = null;
   mocks.state.nextChild = child;
-  assert.throws(() => mcpStdioTransport.launch({ command: 'node' }), /stdio 管道不可用/u);
+  assert.throws(() => transport.launch({ command: 'node' }), /stdio 管道不可用/u);
 
   const noStdin = freshChildOf();
   noStdin.stdin = null;
   mocks.state.nextChild = noStdin;
-  assert.throws(() => mcpStdioTransport.launch({ command: 'node' }), /stdio 管道不可用/u);
+  assert.throws(() => transport.launch({ command: 'node' }), /stdio 管道不可用/u);
 });
 
 test('launch：stderr 为 null 时跳过排水；有 stderr 时消费数据与错误', () => {
   const quiet = freshChildOf();
   quiet.stderr = null;
-  const handle = mcpStdioTransport.launch({ command: 'node' });
+  const handle = transport.launch({ command: 'node' });
   assert.equal(handle.process, quiet);
 
   const noisy = freshChildOf();
-  mcpStdioTransport.launch({ command: 'node' });
+  transport.launch({ command: 'node' });
   noisy.stderr?.emit('data', Buffer.from('  log line  '));
   noisy.stderr?.emit('data', Buffer.from('   '));
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -208,27 +210,27 @@ test('launch：stderr 为 null 时跳过排水；有 stderr 时消费数据与�
 
 test('failureOf：spawn error 与提前 exit 都会拒绝 failure', async () => {
   const errorChild = freshChildOf();
-  const errored = mcpStdioTransport.launch({ command: 'node' });
+  const errored = transport.launch({ command: 'node' });
   errorChild.emit('error', new Error('spawn-ENOENT'));
   await assert.rejects(errored.failure, /spawn-ENOENT/u);
 
   const exitChild = freshChildOf();
-  const exited = mcpStdioTransport.launch({ command: 'node' });
+  const exited = transport.launch({ command: 'node' });
   exitChild.emit('exit', 7);
   await assert.rejects(exited.failure, /代码 7/u);
 });
 
 test('close：有 pid 走树杀，无 pid 走 child.kill，并关闭 readline', () => {
-  const killPid = vi.spyOn(ProcessTreeKiller, 'killPid').mockImplementation(() => undefined);
+  const killPid = vi.spyOn(testHost.processes, 'killPid').mockImplementation(() => undefined);
   const treeChild = freshChildOf();
-  const treeHandle = mcpStdioTransport.launch({ command: 'node' });
+  const treeHandle = transport.launch({ command: 'node' });
   treeHandle.close();
   assert.equal(killPid.mock.calls[0]?.[0], 4_321);
   assert.equal(mocks.state.readers[0]?.closeCalls, 1);
 
   const orphan = freshChildOf();
   orphan.pid = undefined;
-  const orphanHandle = mcpStdioTransport.launch({ command: 'node' });
+  const orphanHandle = transport.launch({ command: 'node' });
   orphanHandle.close();
   assert.equal(orphan.killed, 1);
   assert.equal(treeChild.killed, 0);

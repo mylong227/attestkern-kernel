@@ -1,7 +1,7 @@
 import { createInterface } from 'node:readline';
 import type { RpcMessage } from '../../foundation/jsonRpc.ts';
 import { jsonRpc } from '../../foundation/jsonRpc.ts';
-import { log } from '../../kernel/protocolsSupport.ts';
+import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import type { AcpTransport } from "./acpStdioTransport/acpTransport.ts";
 export type { AcpTransport } from "./acpStdioTransport/acpTransport.ts";
 
@@ -35,21 +35,23 @@ export class AcpStdioTransport implements AcpTransport {
   /**
    * @param input 入站流（缺省 process.stdin）。
    * @param output 出站流（缺省 process.stdout）。
+   * @param logger 宿主日志能力（阶段3步骤3.4-c3-g，经 host.log 注入）。
    */
   public constructor(
     input: NodeJS.ReadableStream = process.stdin,
     private readonly output: NodeJS.WritableStream = process.stdout,
+    private readonly logger: HostLogger,
   ) {
     this.reader = createInterface({ input, crlfDelay: Infinity });
     this.reader.on('line', (line) => this.onLine(line));
     this.reader.on('close', () => this.fireClose());
     // EPIPE / 流错误守卫：对端已死时写 stdout 若无监听即 uncaughtException（宿主进程被带走）。
     input.on('error', (error: Error) => {
-      log.warn('acp.transport.input.error', { error: error.message });
+      this.logger.warn('acp.transport.input.error', { error: error.message });
       this.fireClose();
     });
     (this.output as NodeJS.WriteStream).on?.('error', (error: Error) => {
-      log.warn('acp.transport.output.error', { error: error.message });
+      this.logger.warn('acp.transport.output.error', { error: error.message });
       this.fireClose();
     });
   }
@@ -65,7 +67,7 @@ export class AcpStdioTransport implements AcpTransport {
     if (this.closed) return;
     const writable = this.output as NodeJS.WriteStream & { writableLength?: number };
     if (typeof writable.writableLength === 'number' && writable.writableLength > MAX_BACKLOG_BYTES) {
-      log.warn('acp.transport.backlog.overflow', { writableLength: writable.writableLength });
+      this.logger.warn('acp.transport.backlog.overflow', { writableLength: writable.writableLength });
       this.close();
       return;
     }
@@ -116,7 +118,7 @@ export class AcpStdioTransport implements AcpTransport {
     if (trimmed === '') return;
     const message = jsonRpc.parse(trimmed);
     if (message === undefined) {
-      log.warn('acp.frame.malformed', {
+      this.logger.warn('acp.frame.malformed', {
         bytes: trimmed.length,
         head: trimmed.slice(0, 60),
       });

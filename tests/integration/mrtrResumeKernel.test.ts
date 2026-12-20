@@ -1,3 +1,4 @@
+import { testHost } from '../fixtures/testHost.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,7 +22,7 @@ it('MRTR 自动批准逐项应答，一次性恢复令牌不能重复消费，�
   const approve = (continuation: Record<string, unknown>) => AgentResumeGate.run('s', [
     { requestId: 'c', action: 'approve', resumeToken: 't', continuation },
   ], async () => {
-    const resume = () => AgentResumeGate.withTool(call, 's', async () => McpMrtrResumeBridge.resume());
+    const resume = () => AgentResumeGate.withTool(call, 's', async () => McpMrtrResumeBridge.resume(testHost.resume));
     const first = await resume();
     expect(await resume()).toBeUndefined();
     return first;
@@ -74,9 +75,13 @@ describe('真实 MRTR 挂起与磁盘恢复', () => {
     let generations = 0;
     const create = async () => {
       const transport = new ReviewMcpTransport();
-      const client = new McpStatelessClient({ transport, inputHandler: new McpMrtrResumeBridge(undefined) });
+      const client = new McpStatelessClient({
+        transport,
+        inputHandler: new McpMrtrResumeBridge(undefined, testHost.resume, testHost.pending),
+        resume: testHost.resume,
+      });
       const registry = new RegistryToolPort();
-      const gateway = new McpGateway({ registry, context: { sessionId: 'bootstrap', workspaceRoot: root }, servers: [{ name: 'review', command: 'unused-local-fixture' }], allowedServers: ['review'], connector: {
+      const gateway = new McpGateway({ host: testHost, registry, context: { sessionId: 'bootstrap', workspaceRoot: root }, servers: [{ name: 'review', command: 'unused-local-fixture' }], allowedServers: ['review'], connector: {
         connect: async () => ({ client, info: { protocolVersion: '2026-07-28', capabilities: { tools: {} }, serverInfo: { name: 'local-review', version: '1' } }, close: () => client.close() }),
       } });
       await gateway.connectAll();

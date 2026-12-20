@@ -6,6 +6,7 @@
  * 内存传输 + 假会话运行时锁住「初始化能力声明 → new → prompt → cancel → close」整链，
  * 并钉死**未声明的方法必须 method-not-found**（诚实边界：本端不实现 `session/delete`）。
  */
+import { testHost } from '../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
@@ -113,7 +114,7 @@ const waitFor = async (condition: () => boolean, label: string): Promise<void> =
 
 test('[acp-server] initialize 声明已实现的会话能力，且不谎报 session/delete', async () => {
   const transport = new FakeAcpTransport();
-  const server = new AcpServer({ transport, sessionFactory: async () => new FakeAcpRuntime() });
+  const server = new AcpServer({ transport, sessionFactory: async () => new FakeAcpRuntime() }, testHost);
   const running = server.run();
   transport.emit({
     jsonrpc: '2.0',
@@ -144,7 +145,7 @@ test('[acp-server] session/new → prompt → cancel → close 全链可走', as
     runtimes.push(runtime);
     return runtime;
   };
-  const server = new AcpServer({ transport, sessionFactory: factory });
+  const server = new AcpServer({ transport, sessionFactory: factory }, testHost);
   const running = server.run();
 
   transport.emit({ jsonrpc: '2.0', id: 10, method: 'session/new', params: { cwd: process.cwd() } });
@@ -188,7 +189,7 @@ test('[acp-server] session/new → prompt → cancel → close 全链可走', as
 
 test('[acp-server] 未声明/未实现的 session/delete 按 method-not-found 拒绝', async () => {
   const transport = new FakeAcpTransport();
-  const server = new AcpServer({ transport, sessionFactory: async () => new FakeAcpRuntime() });
+  const server = new AcpServer({ transport, sessionFactory: async () => new FakeAcpRuntime() }, testHost);
   const running = server.run();
   transport.emit({ jsonrpc: '2.0', id: 20, method: 'session/delete', params: { sessionId: 'x' } });
   await waitFor(() => transport.responseOf(20) !== undefined, 'session/delete 响应');
@@ -205,7 +206,7 @@ test('[acp-server] requireAuth 时未认证的 session/new 被拒绝', async () 
     transport,
     sessionFactory: async () => new FakeAcpRuntime(),
     requireAuth: true,
-  });
+  }, testHost);
   const running = server.run();
   transport.emit({ jsonrpc: '2.0', id: 30, method: 'session/new', params: { cwd: process.cwd() } });
   await waitFor(() => transport.responseOf(30) !== undefined, '未认证 session/new 响应');
@@ -217,7 +218,7 @@ test('[acp-server] requireAuth 时未认证的 session/new 被拒绝', async () 
 
 test('[acp-server] CR2 L2：带 id 的 session/cancel 必须有响应', async () => {
   const transport = new FakeAcpTransport();
-  const server = new AcpServer({ transport, sessionFactory: async () => new FakeAcpRuntime() });
+  const server = new AcpServer({ transport, sessionFactory: async () => new FakeAcpRuntime() }, testHost);
   const running = server.run();
   transport.emit({ jsonrpc: '2.0', id: 50, method: 'session/cancel', params: {} });
   await waitFor(() => transport.responseOf(50) !== undefined, 'cancel 响应');
@@ -244,7 +245,7 @@ test('[acp-server] CR2 M2：并发 session/resume 同一 id 只打开一次', as
       await new Promise<void>((resolve) => releases.push(resolve));
       return new HistoricRuntime();
     },
-  });
+  }, testHost);
   const running = server.run();
   const resume = (id: number): void => {
     transport.emit({ jsonrpc: '2.0', id, method: 'session/resume', params: { sessionId: 'same', cwd: process.cwd() } });

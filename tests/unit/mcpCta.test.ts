@@ -1,6 +1,7 @@
 /**
  * MCP CTA 互操作：注入 cta 端口后校验 `_meta.ctxIsolation`，缺失/无效即拒；未注入零行为变更。
  */
+import { testHost } from '../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
@@ -60,6 +61,7 @@ test('MCP CTA：缺失/污染上下文被拒，可信信封放行', async () => 
   const transport = new CaptureTransport();
   const executed = { count: 0 };
   const server = new McpServer({
+    host: testHost,
     transport,
     tools: tools(executed),
     context: { sessionId: 'mcp-cta', workspaceRoot: '.' },
@@ -84,6 +86,7 @@ test('MCP CTA：未注入端口时不检查 `_meta.ctxIsolation`（零行为变�
   const transport = new CaptureTransport();
   const executed = { count: 0 };
   const server = new McpServer({
+    host: testHost,
     transport,
     tools: tools(executed),
     context: { sessionId: 'mcp-cta', workspaceRoot: '.' },

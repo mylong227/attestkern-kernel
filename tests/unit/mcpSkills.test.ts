@@ -1,6 +1,7 @@
 /**
  * MCP Skills 扩展：skills/list / skills/get + server/discover 能力声明（不注入不声明）。
  */
+import { testHost } from '../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
@@ -61,6 +62,7 @@ const resultOf = (transport: CaptureTransport): Record<string, unknown> => {
 test('MCP Skills：skills/list 与 skills/get 经 McpServer 分发生效', async () => {
   const transport = new CaptureTransport();
   const server = new McpServer({
+    host: testHost,
     transport,
     tools,
     context: { sessionId: 'mcp-skills', workspaceRoot: '.' },
@@ -82,6 +84,7 @@ test('MCP Skills：skills/list 与 skills/get 经 McpServer 分发生效', async
 test('MCP Skills：server/discover 声明扩展；未注入时不声明且 skills/list 不存在', async () => {
   const withSkills = new CaptureTransport();
   const server = new McpServer({
+    host: testHost,
     transport: withSkills,
     tools,
     context: { sessionId: 'mcp-skills', workspaceRoot: '.' },
@@ -98,6 +101,7 @@ test('MCP Skills：server/discover 声明扩展；未注入时不声明且 skill
 
   const without = new CaptureTransport();
   const bare = new McpServer({
+    host: testHost,
     transport: without,
     tools,
     context: { sessionId: 'mcp-skills', workspaceRoot: '.' },

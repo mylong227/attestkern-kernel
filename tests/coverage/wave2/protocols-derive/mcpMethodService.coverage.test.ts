@@ -3,6 +3,7 @@
  *
  * 传输是内存替身：断言「方法 → 响应」的协议可见结果（能力声明 / 错误码 / 结果形状）。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
@@ -58,6 +59,7 @@ class ServerFixture {
       execute: async (call) => ({ callId: call.id, ok: true, output: `out:${call.name}` }),
     };
     this.server = new McpServer({
+      host: testHost,
       ...options,
       transport: this.transport,
       tools,
@@ -474,6 +476,7 @@ describe('McpServer 薄壳：通知发布、公开清单与错误收敛', () => 
     }
     const transport = new CaptureTransport();
     const server = new McpServer({
+      host: testHost,
       transport,
       tools: new ThrowingTools(),
       context,

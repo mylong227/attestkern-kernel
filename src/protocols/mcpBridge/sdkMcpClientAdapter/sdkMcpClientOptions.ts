@@ -1,4 +1,5 @@
 import type { McpCtaContextPort } from '../../../contracts/ports/mcp/mcpCtaContextPort.ts';
+import type { HostFacade } from '../../../contracts/ports/host/hostFacade.ts';
 
 /** 客户端适配器选项。 */
 export interface SdkMcpClientOptions {
@@ -13,4 +14,9 @@ export interface SdkMcpClientOptions {
    * 由组合根经连接器注入；缺省 undefined 时适配走 no-op 直连（无信封，行为不变）。
    */
   readonly ctaContext?: McpCtaContextPort | undefined;
+  /**
+   * 宿主能力门面（阶段3步骤3.4-c3-g）：日志 / 恢复现场 / 挂起请求经此注入。
+   * 组合根注入；缺省 undefined 时日志 no-op、恢复现场 no-op（独立客户端语义）。
+   */
+  readonly host?: HostFacade | undefined;
 }

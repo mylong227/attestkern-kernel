@@ -22,6 +22,8 @@ import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/t
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { ToolGateLike } from '../../../../src/protocols/mcpBridge/gatedToolPort/toolGateLike.ts';
+import type { HostFacade } from '../../../../src/contracts/ports/host/hostFacade.ts';
+import { testHost } from '../../../fixtures/testHost.ts';
 
 const tempDirs: string[] = [];
 
@@ -98,6 +100,7 @@ interface Harness {
 }
 
 interface MutableDeps {
+  host?: HostFacade | undefined;
   probe?: (() => Promise<McpSdkProbeResult>) | undefined;
   createSdkServer?: ((tools: ToolPort, info: { readonly name: string; readonly version: string }, sessionId?: string) => Promise<void>) | undefined;
   createFallbackServer?: ((options: McpServeOptions) => void) | undefined;
@@ -110,6 +113,7 @@ const harnessOf = (probe: McpSdkProbeResult, options: Partial<McpServeOptions> =
   const sdkCalls: string[] = [];
   const writes: string[] = [];
   const deps: MutableDeps = {
+    host: testHost,
     probe: async () => probe,
     createSdkServer: async (_tools, _info, sessionId) => {
       sdkCalls.push(sessionId ?? '');

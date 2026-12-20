@@ -1,14 +1,18 @@
 import type { McpInputHandler, McpInputRequest, McpInputResponse } from '../../contracts/ports/mcp/mcpInputHandler.ts';
+import type { HostResumeGate } from '../../contracts/ports/host/hostResumeGate.ts';
+import type { HostPendingRequests } from '../../contracts/ports/host/hostPendingRequests.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
-import { AgentResumeGate, PendingRequestFactory } from '../../kernel/protocolsSupport.ts';
 import { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
 
 /** MRTR 输入桥：内核调用走 R1 持久挂起恢复，独立客户端走宿主回答器。 */
 export class McpMrtrResumeBridge {
-  /** 取已认证并经 StoragePort 往返的现场，补入首个重试请求，避免再次发起原始调用。 */
-  public static resume(): { readonly inputResponses: Record<string, unknown>; readonly requestState?: string } | undefined {
-    const command = AgentResumeGate.currentTool()?.resume;
+  /**
+   * 取已认证并经 StoragePort 往返的现场，补入首个重试请求，避免再次发起原始调用。
+   * @param resume 宿主恢复现场读取端口（阶段3步骤3.4-c3-g，经 host.resume 注入）。
+   */
+  public static resume(resume: HostResumeGate): { readonly inputResponses: Record<string, unknown>; readonly requestState?: string } | undefined {
+    const command = resume.currentTool()?.resume;
     const context = command?.continuation;
     if (context === undefined) return undefined;
     const check = Shape.objectOf({ protocol: Shape.literal('mcp'), requestState: Shape.optional(Shape.isString), requests: Shape.arrayOf(Shape.objectOf({ id: Shape.isString })) });
@@ -21,14 +25,22 @@ export class McpMrtrResumeBridge {
     return { inputResponses: responses, ...(context.requestState === undefined ? {} : { requestState: context.requestState }) };
   }
 
-  /** 独立客户端可注入回答器；内核调用由 R1 接管。 */
-  public constructor(private readonly delegate: McpInputHandler | undefined) {}
+  /**
+   * @param delegate 独立客户端回答器（内核调用由 R1 接管）。
+   * @param resume 宿主恢复现场读取端口（阶段3步骤3.4-c3-g，经 host.resume 注入）。
+   * @param pending 宿主挂起请求构造端口（阶段3步骤3.4-c3-g，经 host.pending 注入）。
+   */
+  public constructor(
+    private readonly delegate: McpInputHandler | undefined,
+    private readonly resume: HostResumeGate,
+    private readonly pending: HostPendingRequests,
+  ) {}
 
   /** 保存当前工具的协议现场并挂起；无内核上下文时委托宿主回答。 */
   public async resolve(requests: readonly McpInputRequest[], context?: { readonly requestState?: string | undefined }): Promise<readonly McpInputResponse[]> {
-    const tool = AgentResumeGate.currentTool();
+    const tool = this.resume.currentTool();
     if (tool !== undefined) {
-      throw new ApprovalSuspendedError(PendingRequestFactory.approval({
+      throw new ApprovalSuspendedError(this.pending.approval({
         requestId: tool.call.id, toolName: tool.call.name, args: tool.call.arguments,
         kind: 'question', target: requests.map((request) => request.prompt ?? request.id).join('; '),
         continuation: { protocol: 'mcp', requests, ...(context?.requestState === undefined ? {} : { requestState: context.requestState }) },
@@ -39,7 +51,7 @@ export class McpMrtrResumeBridge {
     }
     const tokens = new Map<string, string>();
     const decorated = requests.map((request) => {
-      const token = PendingRequestFactory.newResumeToken();
+      const token = this.pending.newResumeToken();
       tokens.set(request.id, token);
       return {
         ...request,
@@ -49,7 +61,7 @@ export class McpMrtrResumeBridge {
             kind: 'question',
             toolName: 'mcp',
             target: request.prompt ?? request.id,
-            payloadDigest: PendingRequestFactory.digestOf(undefined),
+            payloadDigest: this.pending.digestOf(undefined),
             createdAtMs: Date.now(),
             resumeToken: token,
           },

@@ -1,8 +1,8 @@
 import type { McpTaskRecord, McpTaskStatus } from '../../contracts/ports/mcp/mcpTaskPort.ts';
+import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { CancelledError } from '../../foundation/cancelledError.ts';
-import { PendingRequestFactory } from '../../kernel/protocolsSupport.ts';
 import { StepCancellation } from '../../foundation/stepCancellation.ts';
 import type { McpTaskLoopOptions } from "./mcpTaskLoop/mcpTaskLoopOptions.ts";
 export type { McpTaskLoopOptions } from "./mcpTaskLoop/mcpTaskLoopOptions.ts";
@@ -88,12 +88,16 @@ export class McpTaskLoop {
       }
       const requests = Object.fromEntries(Object.entries(task.inputRequests ?? {}).filter(([key]) => !answered.has(key)));
       if (task.status === 'input_required' && primitives.update !== undefined && (primitives.onInputRequired !== undefined || options.onPendingRequest !== undefined) && (answered.size === 0 || Object.keys(requests).length > 0)) {
-        const pending = PendingRequestFactory.approval({ requestId: taskId, toolName: 'tasks/update', target: taskId, args: requests, kind: 'task_input' });
-        const command = await wait(Promise.resolve(options.onPendingRequest?.(pending)));
-        if (options.onPendingRequest !== undefined && command === undefined) throw new AttestError(ErrorCode.RESUME_INVALID, 'task_input 缺少恢复命令');
-        if (command !== undefined) {
+        // 只有内核 R1 挂起路径（onPendingRequest）才需要 host.pending 构造挂起请求；
+        // 独立客户端的 onInputRequired 直接回答，不产生挂起请求，不能强制要求该端口。
+        let command: ResumeCommand | undefined;
+        if (options.onPendingRequest !== undefined) {
+          if (options.pending === undefined) throw new AttestError(ErrorCode.NOT_CONFIGURED, 'MCP task 挂起需要宿主挂起请求端口（host.pending）');
+          const pending = options.pending.approval({ requestId: taskId, toolName: 'tasks/update', target: taskId, args: requests, kind: 'task_input' });
+          command = await wait(Promise.resolve(options.onPendingRequest(pending)));
+          if (command === undefined) throw new AttestError(ErrorCode.RESUME_INVALID, 'task_input 缺少恢复命令');
           if (command.requestId !== pending.requestId) throw new AttestError(ErrorCode.RESUME_INVALID, 'task_input requestId 不匹配');
-          PendingRequestFactory.assertResumeMatches(pending, command);
+          options.pending.assertResumeMatches(pending, command);
           if (command.action !== 'override') throw new AttestError(ErrorCode.RESUME_INVALID, 'task_input 必须以 overrideArgs 提交响应');
         }
         const responses = command?.overrideArgs ?? await wait(Promise.resolve(primitives.onInputRequired?.(requests)));

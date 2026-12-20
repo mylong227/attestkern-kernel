@@ -18,7 +18,7 @@
    - `foundation` 只依赖自己；无业务、无 I/O、无进程环境。
    - `runtime-core` 只依赖 `foundation` 与**自己声明的端口**（端口归消费方公开面，当前 `contracts/ports/**` 已声明端口沿用）。禁止 import 具体 config/adapter/security/receipts/context/policy/skill/governance 实现、协议实现，禁止运行时读 env；`import type` 也不得指向具体实现模块。
    - 能力模块只依赖自身实现、`foundation`、其他模块**公开 api/端口**；禁止相对路径/绝对内部路径穿透。
-   - `protocols-host` 只依赖公开 `HostFacade`/`AgentPort`，不 import kernel 内部，不走 `protocolsSupport` 内部路径。
+   - `protocols-host` 只依赖公开 `HostFacade`/`AgentPort`，不 import kernel 内部；`protocolsSupport` 支撑面已删除，不得重建。
    - 跨模块依赖图必须无环。
 3. 当前目录到逻辑模块的**临时归属**（过渡清单，不是已搬迁）：
    - `src/kernel/core/**` → runtime-core

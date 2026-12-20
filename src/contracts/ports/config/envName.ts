@@ -96,6 +96,7 @@ export const ENV = {
   shellDeny: 'ATTESTKERN_SHELL_DENY',
   skillBudgetChars: 'ATTESTKERN_SKILL_BUDGET_CHARS',
   /** 技能包验签的可信公钥（PEM；签名包不带它一律拒绝，见 `SkillManifestSigner`）。 */
+  serveToken: 'ATTESTKERN_SERVE_TOKEN',
   skillTrustedKey: 'ATTESTKERN_SKILL_TRUSTED_KEY',
   ssrfStrict: 'ATTESTKERN_SSRF_STRICT',
   storageAdapter: 'ATTESTKERN_STORAGE_ADAPTER',

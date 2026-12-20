@@ -4,7 +4,7 @@
  *
  * 四个变异（对应盘点 §4.4 绕过 #1-#3 + 副作用出口白名单）：
  *  1. 双引号 import 绕过 contracts 纯净规则 → boundary:check 必须红；
- *  2. 目录名含 'protocolsSupport' 的子串匹配放行 → 精确匹配后必须红；
+ *  2. protocols → kernel 相似目录名不得放行 → 规则 2 收紧后必须红；
  *  3. `export * as X` 只占 1 格的公开面统计 → 展开计数后假项目里 X 的成员必须被逐个计入；
  *  4. 新增 spawn 调用点未登记白名单 → boundary:check 必须红（规则 7）。
  *
@@ -85,14 +85,14 @@ test('绕过#1 变异：双引号 import node: 内建于 contracts ⇒ boundary:
   }
 });
 
-test('绕过#2 变异：protocols 引用 protocolsSupportBarrel 目录 ⇒ boundary:check 红（规则 2）', () => {
+test('绕过#2 变异：protocols 引用 kernel 的相似目录名 ⇒ boundary:check 红（规则 2）', () => {
   // hygiene-ok: 断言在 expectBoundaryRed 帮助函数内（本文件顶部）。
   const root = sandbox();
   try {
     mkdirSync(join(root, 'src', 'protocols'), { recursive: true });
     mkdirSync(join(root, 'src', 'kernel', 'protocolsSupportBarrel'), { recursive: true });
     writeFileSync(join(root, 'src', 'kernel', 'protocolsSupportBarrel', 'thing.ts'), 'export const x = 1;\n');
-    // 旧实现 target.includes('kernel/protocolsSupport') 为 true ⇒ 放行；新实现要求精确 .ts 端点 ⇒ 红。
+    // HostFacade 大工程后 protocols → kernel 内部路径一律禁止，相似目录名同样必须红。
     writeFileSync(
       join(root, 'src', 'protocols', 'evil.ts'),
       "import { x } from '../kernel/protocolsSupportBarrel/thing.ts';\nexport const y = x;\n",

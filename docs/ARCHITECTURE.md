@@ -15,7 +15,7 @@ kernel     src/kernel（主循环 / 上下文 / 门禁 / 适配器 / 组合根 /
    │  只依赖 contracts + kernel；protocols 仅组合根两处已声明例外（见下）
    ▼
 protocols  src/protocols（MCP / ACP / AG-UI 协议实现）
-   │  只依赖 contracts + foundation + protocols；取用内核能力只经 kernel/protocolsSupport.ts
+   │  只依赖 contracts + foundation + protocols；取用内核能力只经公开 HostFacade/AgentPort 端口
    ▼
 foundation  src/foundation（纯算法叶子：JCS/JSON-RPC/Canonical/Shape/脱敏/错误；零 I/O/env）
    │  只依赖 foundation（任何层均可直连，不属内核能力）
@@ -26,7 +26,7 @@ contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）�
 | # | 规则 | 落点与判据 |
 | - | ---- | ---------- |
 | 1 | `contracts` 只能依赖 `contracts`，且零 `node:` 内建、零第三方包 | `scripts/boundaryCheck.ts` 规则 1/5/6；`scripts/archCheck.ts`（`contracts` 跨层边只许指向自己） |
-| 2 | `protocols` 取用内核能力只经 `src/kernel/protocolsSupport.ts`（纯 re-export，零逻辑）；纯算法例外可直接 import `src/foundation/`（阶段3步骤3.4-a） | 同上规则 2：按**精确路径**匹配，同名目录不算放行；`archCheck` 允许 `protocols → foundation` |
+| 2 | `protocols` 不得 import `kernel` 内部路径；取用内核能力只经公开 `HostFacade`/`AgentPort` 端口（组合根装配）；纯算法例外可直接 import `src/foundation/` | 同上规则 2：任何 `protocols → kernel` 内部边即红；`archCheck` 允许 `protocols → foundation` 与公开端口 |
 | 3 | `kernel` 不依赖 `protocols`；例外仅组合根 `src/kernel/composition/`（装配层）与 `src/kernel/bootstrap/`（启动装配层）；MCP 桥已物理归位 `src/protocols/mcpBridge/` | 同上规则 3 |
 | 4 | `src` 内不得出现 `apps/` 引用（应用层不在本仓） | 同上规则 4 |
 
@@ -158,7 +158,7 @@ R1–R5 的执行路径与边界：
 | `src/kernel/config` | `ConfigFactory`（`ResolvedConfig` 唯一构造者）、配置校验、各栈装配 |
 | `src/kernel/bootstrap` | `AttestKernel.create`、装配器与句柄类型（一次接入） |
 | `src/kernel/receipts` | JCS 规范化、回执链、执行证书 / 审计包、锚定 |
-| `src/protocols` | MCP / ACP / AG-UI 协议实现（只经 `kernel/protocolsSupport.ts` 取内核能力） |
+| `src/protocols` | MCP / ACP / AG-UI 协议实现（只经公开 `HostFacade`/`AgentPort` 取内核能力） |
 | `src/*.ts` | 公开子路径入口；`src/index.ts` 是唯一稳定面 |
 
 <!-- arch:report:start -->
@@ -169,10 +169,10 @@ R1–R5 的执行路径与边界：
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 16 | 1,058 | 0 | 349 |
-| contracts | 795 | 17,022 | 69 | 0 |
-| foundation | 15 | 1,271 | 3 | 0 |
-| kernel | 1943 | 167,697 | 2366 | 357 |
-| protocols | 249 | 16,665 | 157 | 123 |
+| contracts | 811 | 17,359 | 69 | 0 |
+| foundation | 16 | 1,299 | 3 | 0 |
+| kernel | 1943 | 167,772 | 2367 | 359 |
+| protocols | 249 | 16,902 | 157 | 105 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
@@ -182,7 +182,7 @@ R1–R5 的执行路径与边界：
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/attestError.ts` | 212 |
+| `src/contracts/errors/attestError.ts` | 213 |
 | `src/kernel/util/errorMessage.ts` | 134 |
 | `src/kernel/util/logger.ts` | 133 |
 | `src/contracts/ports/tool/toolNames.ts` | 89 |
@@ -191,5 +191,5 @@ R1–R5 的执行路径与边界：
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/util/harnessTexts/harnessTexts.ts` | 45 |
 | `src/kernel/util/workspaceGuard.ts` | 28 |
-| `src/kernel/protocolsSupport.ts` | 26 |
+| `src/kernel/receipts/jcs.ts` | 26 |
 <!-- arch:report:end -->

@@ -11,6 +11,7 @@
  *
  * 读超时用例按真实 30s 计时（常量不可注入），单独放宽该用例超时。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { test } from 'vitest';
@@ -52,7 +53,7 @@ const withServer = async <T>(
   options: ConstructorParameters<typeof AgUiHttpServer>[0],
   probe: (port: number) => Promise<T>,
 ): Promise<T> => {
-  const server = new AgUiHttpServer(options);
+  const server = new AgUiHttpServer(options, testHost);
   const port = await server.listen(0);
   try {
     return await probe(port);
@@ -235,10 +236,10 @@ test('threadId / runId 非字符串时生成标识（不把数字塞进协议字
 });
 
 test('listen：非零端口可用，端口被占用时 reject（不静默失败）', async () => {
-  const first = new AgUiHttpServer({ run: runnerOf([]), token: TOKEN });
+  const first = new AgUiHttpServer({ run: runnerOf([]), token: TOKEN }, testHost);
   const port = await first.listen(0);
   try {
-    const second = new AgUiHttpServer({ run: runnerOf([]), token: TOKEN });
+    const second = new AgUiHttpServer({ run: runnerOf([]), token: TOKEN }, testHost);
     await assert.rejects(async () => await second.listen(port), /EADDRINUSE|address already in use/u);
     second.close();
   } finally {
@@ -267,7 +268,7 @@ test('close()：abort 全部在飞 run（已关闭 ⇒ 不再烧 token）', asyn
     },
   });
 
-  const server = new AgUiHttpServer({ run: blocking, token: TOKEN });
+  const server = new AgUiHttpServer({ run: blocking, token: TOKEN }, testHost);
   const port = await server.listen(0);
   const pending = fetch(`http://127.0.0.1:${String(port)}/agui/run`, {
     method: 'POST',
@@ -301,7 +302,7 @@ test('客户端断开：响应 close 驱动 abort（不是白跑完整个回合�
       });
     },
   });
-  const server = new AgUiHttpServer({ run: blocking, token: TOKEN });
+  const server = new AgUiHttpServer({ run: blocking, token: TOKEN }, testHost);
   const port = await server.listen(0);
   try {
     const body = JSON.stringify({ threadId: 't' });
@@ -336,7 +337,7 @@ test('慢客户端 SSE 积压超上限：abort 并截断流（不发 RUN_FINISHE
     id: `evt-${String(index)}`,
     seq: index + 1,
   }));
-  const server = new AgUiHttpServer({ run: runnerOf(events), token: TOKEN });
+  const server = new AgUiHttpServer({ run: runnerOf(events), token: TOKEN }, testHost);
   const port = await server.listen(0);
   try {
     const body = JSON.stringify({ threadId: 't' });
@@ -397,7 +398,7 @@ test('非回环 + 有 authorize 但无令牌：listen 仍 fail-closed 拒绝绑�
       run: runnerOf([]),
       host: '0.0.0.0',
       authorize: async () => true,
-    });
+    }, testHost);
     await assert.rejects(async () => await server.listen(0), /非回环|令牌|token/u);
     server.close();
   } finally {
@@ -435,7 +436,7 @@ test('非 Error 抛出：authorize / runner 抛字符串也按类型化响应收
 });
 
 test('读请求体超时：30s 内没有 body 结束 ⇒ 408 read timeout', { timeout: 60_000 }, async () => {
-  const server = new AgUiHttpServer({ run: runnerOf([]), token: TOKEN });
+  const server = new AgUiHttpServer({ run: runnerOf([]), token: TOKEN }, testHost);
   const port = await server.listen(0);
   try {
     const socket = net.connect(port, '127.0.0.1');

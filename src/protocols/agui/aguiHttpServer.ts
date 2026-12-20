@@ -1,5 +1,7 @@
 import http from 'node:http';
-import { Id, KernelEnv, runtimeLimits, SafePort, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
+import type { HostAuthGuard } from '../../contracts/ports/host/hostAuthGuard.ts';
+import { LoopbackHost } from '../../foundation/loopbackHost.ts';
 import { AgUiEventStream } from './aguiEventStream.ts';
 import type { AgUiAgentRunner } from './aguiProtocol/agUiAgentRunner.ts';
 import type { AgUiEvent } from './aguiProtocol/agUiEvent.ts';
@@ -50,11 +52,13 @@ export class AgUiHttpServer {
   /** 运行器。 */
   private readonly run: AgUiAgentRunner;
   /** 监听地址。 */
-  private readonly host: string;
+  private readonly hostAddr: string;
   /** 请求体上限（字节）。 */
   private readonly maxBodyBytes: number;
   /** 暴露守卫（令牌鉴权 + Origin 回环校验）。 */
-  private readonly guard: ServerAuthGuard;
+  private readonly guard: HostAuthGuard;
+  /** 宿主能力门面（阶段3步骤3.4-c3-g）：鉴权/环境/限额/端口/ID 的统一边。 */
+  private readonly host: HostFacade;
   /** 生效连接上限（构造期解析：配置 > env > 数据默认值，非法值当场抛错）。 */
   private readonly maxConnections: number;
   /** 底层 HTTP 服务（listen 后才有值）。 */
@@ -64,17 +68,19 @@ export class AgUiHttpServer {
 
   /**
    * @param options 运行器与可选监听/体积/令牌配置。
+   * @param host 宿主能力门面（阶段3步骤3.4-c3-g）：鉴权/环境/限额/端口/ID 经此注入。
    */
-  public constructor(options: AgUiHttpServerOptions) {
+  public constructor(options: AgUiHttpServerOptions, host: HostFacade) {
+    this.host = host;
     this.authorize = options.authorize;
     this.run = options.run;
-    this.host = options.host ?? '127.0.0.1';
+    this.hostAddr = options.host ?? '127.0.0.1';
     this.maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
-    const token = (options.token ?? KernelEnv.current()[ServerAuthGuard.TOKEN_ENV] ?? '').trim();
+    const token = (options.token ?? host.env.raw(host.auth.tokenEnv) ?? '').trim();
     // DNS rebinding 防线：Host 白名单跟随实际绑定地址（通配绑定交给 `'*'`）。
-    this.guard = new ServerAuthGuard(token, [], ServerAuthGuard.bindHostAllowList(this.host));
+    this.guard = host.auth.create(token, [], host.auth.bindHostAllowList(this.hostAddr));
     // 2026-12-12 CR4：连接上限走统一限额入口（配置 > env > 数据默认值），构造期解析并校验。
-    this.maxConnections = runtimeLimits.httpMaxConnections(options.limits);
+    this.maxConnections = host.limits.httpMaxConnections(options.limits);
   }
 
   /**
@@ -84,12 +90,12 @@ export class AgUiHttpServer {
    * @throws 非回环绑定且未配令牌时拒绝启动（fail-closed）；端口占用等 listen 错误原样上抛。
    */
   public async listen(port: number): Promise<number> {
-    if (!ServerAuthGuard.isLoopback(this.host) && this.authorize === undefined) {
+    if (!this.host.auth.isLoopback(this.hostAddr) && this.authorize === undefined) {
       throw new AttestError(ErrorCode.NOT_CONFIGURED, '非回环 AG-UI 服务需要配置 authorize');
     }
-    ServerAuthGuard.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
+    this.host.auth.assertBindSafe(this.hostAddr, this.guard.enabled ? 'configured' : undefined);
     // 端口 0：先取 Fetch 可连接的临时端口（避免落到 6000 等坏端口）。
-    const safePort = port === 0 ? await SafePort.acquire(this.host) : port;
+    const safePort = port === 0 ? await this.host.ports.acquire(this.hostAddr) : port;
     const server = http.createServer((req, res) => {
       res.on('error', () => {
         // 客户端提前断开（RST/半关闭）时写响应会触发 'error'；Node 22 默认会把无监听的
@@ -118,7 +124,7 @@ export class AgUiHttpServer {
         reject(error);
       };
       server.once('error', onError);
-      server.listen(safePort, this.host, () => {
+      server.listen(safePort, this.hostAddr, () => {
         server.off('error', onError);
         const address = server.address();
         // 平台保证：TCP 监听成功后 `address()` 恒为 `AddressInfo`（`string | null` 只在
@@ -178,7 +184,7 @@ export class AgUiHttpServer {
       return;
     }
     // 运行路径是唯一的敏感面：令牌鉴权 + 浏览器 Origin 回环校验（探活不校验）。
-    if (!this.guard.verify(req)) {
+    if (!this.guard.verify({ url: req.url, headers: req.headers })) {
       res.writeHead(401, { 'content-type': 'text/plain; charset=utf-8' });
       res.end(`unauthorized: 需要 Bearer 令牌（或 ?token=），且 Origin 必须来自回环页面`);
       return;
@@ -222,8 +228,8 @@ export class AgUiHttpServer {
     req: http.IncomingMessage,
     res: http.ServerResponse,
   ): Promise<void> {
-    const threadId = typeof input.threadId === 'string' ? input.threadId : Id.id('thread');
-    const runId = typeof input.runId === 'string' ? input.runId : Id.id('run');
+    const threadId = typeof input.threadId === 'string' ? input.threadId : this.host.ids.next('thread');
+    const runId = typeof input.runId === 'string' ? input.runId : this.host.ids.next('run');
     const controller = new AbortController();
     this.activeRuns.add(controller);
     // 2026-11-10 审计：`req` 的 'close' 在请求体读完时就已触发（本方法在 readBody 之后才注册），
@@ -353,7 +359,7 @@ export class AgUiHttpServer {
       const url = new URL(origin);
       if (
         (url.protocol === 'http:' || url.protocol === 'https:') &&
-        ServerAuthGuard.isLoopback(url.hostname)
+        LoopbackHost.isLoopback(url.hostname)
       ) {
         return { 'access-control-allow-origin': origin };
       }

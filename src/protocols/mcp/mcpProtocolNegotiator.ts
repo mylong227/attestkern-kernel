@@ -1,4 +1,3 @@
-import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
@@ -17,7 +16,7 @@ export class McpProtocolNegotiator {
    * @param env 环境变量（测试可注入）。
    * @returns 唯一的无状态协议选择。
    */
-  public static select(env: NodeJS.ProcessEnv = KernelEnv.current()): McpProtocolChoice {
+  public static select(env: NodeJS.ProcessEnv): McpProtocolChoice {
     const raw = env[ENV.mcpProtocol]?.trim();
     if (raw === undefined || raw === '' || raw === McpProtocolNegotiator.V2) return 'stateless-v2';
     throw new AttestError(ErrorCode.CONFIG_ERROR, 'ATTESTKERN_MCP_PROTOCOL 仅支持 2026-07-28，不再支持旧协议回退');

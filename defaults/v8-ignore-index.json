@@ -28,6 +28,13 @@
     "evidence": "src/src/foundation/jcs.ts:14 → tests/**/jcs*.test.ts | 平台矩阵/端口注入契约"
   },
   {
+    "file": "src/foundation/loopbackHost.ts",
+    "line": 12,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/foundation/loopbackHost.ts:12 → tests/**/loopbackHost*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
     "file": "src/foundation/stepCancellation.ts",
     "line": 11,
     "directive": "/* v8 ignore next 1 */",
@@ -2633,45 +2640,45 @@
   },
   {
     "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 107,
+    "line": 113,
     "directive": "/* v8 ignore next 2 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:107 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:113 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 126,
+    "line": 132,
     "directive": "/* v8 ignore next 1 */",
     "category": "port-injection",
-    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:126 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:132 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 162,
+    "line": 168,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:162 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:168 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 199,
+    "line": 205,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:199 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:205 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 295,
+    "line": 301,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:295 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:301 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/agui/aguiHttpServer.ts",
-    "line": 338,
+    "line": 344,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:338 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/agui/aguiHttpServer.ts:344 → tests/**/aguiHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpHttpBodyReader.ts",
@@ -2689,66 +2696,66 @@
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 177,
+    "line": 182,
     "directive": "/* v8 ignore next 1 */",
     "category": "defensive-unreachable",
-    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:177 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:182 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 235,
+    "line": 240,
     "directive": "/* v8 ignore next 5 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:235 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:240 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 293,
+    "line": 298,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:293 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:298 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 375,
+    "line": 380,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:375 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:380 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 443,
+    "line": 448,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:443 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:448 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 453,
+    "line": 458,
     "directive": "/* v8 ignore next 1 */",
     "category": "port-injection",
-    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:453 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:458 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 538,
+    "line": 543,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:538 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:543 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 553,
+    "line": 558,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:553 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:558 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
-    "line": 611,
+    "line": 616,
     "directive": "/* v8 ignore next 2 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:611 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpHttpServer.ts:616 → tests/**/mcpHttpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpHttpSupport/mcpHttp.ts",
@@ -2766,10 +2773,10 @@
   },
   {
     "file": "src/protocols/mcp/mcpServer.ts",
-    "line": 337,
+    "line": 336,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/mcp/mcpServer.ts:337 → tests/**/mcpServer*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpServer.ts:336 → tests/**/mcpServer*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpTaskLoop.ts",
@@ -2780,10 +2787,10 @@
   },
   {
     "file": "src/protocols/mcp/mcpToolIntegrity.ts",
-    "line": 65,
+    "line": 68,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/mcp/mcpToolIntegrity.ts:65 → tests/**/mcpToolIntegrity*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcp/mcpToolIntegrity.ts:68 → tests/**/mcpToolIntegrity*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcp/mcpTraceContext.ts",
@@ -2822,23 +2829,23 @@
   },
   {
     "file": "src/protocols/mcpBridge/sdkMcpClientAdapter.ts",
-    "line": 134,
+    "line": 160,
     "directive": "/* v8 ignore next 3 */",
     "category": "defensive-unreachable",
-    "evidence": "src/src/protocols/mcpBridge/sdkMcpClientAdapter.ts:134 → tests/**/sdkMcpClientAdapter*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcpBridge/sdkMcpClientAdapter.ts:160 → tests/**/sdkMcpClientAdapter*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcpBridge/sdkMcpClientAdapter.ts",
-    "line": 254,
+    "line": 280,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/protocols/mcpBridge/sdkMcpClientAdapter.ts:254 → tests/**/sdkMcpClientAdapter*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcpBridge/sdkMcpClientAdapter.ts:280 → tests/**/sdkMcpClientAdapter*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/protocols/mcpBridge/sdkMcpConnector.ts",
-    "line": 138,
+    "line": 145,
     "directive": "/* v8 ignore next 4 */",
     "category": "defensive-unreachable",
-    "evidence": "src/src/protocols/mcpBridge/sdkMcpConnector.ts:138 → tests/**/sdkMcpConnector*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/protocols/mcpBridge/sdkMcpConnector.ts:145 → tests/**/sdkMcpConnector*.test.ts | 平台矩阵/端口注入契约"
   }
 ]

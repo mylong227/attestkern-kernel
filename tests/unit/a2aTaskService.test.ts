@@ -1,3 +1,4 @@
+import { testHost } from '../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
@@ -34,7 +35,7 @@ class TaskAgent implements AgentPort {
 }
 
 test('A2A 非法消息、分页和未声明能力返回对应错误码，关闭后拒绝新请求', async () => {
-  const service = new A2aTaskService(new TaskAgent(), 1);
+  const service = new A2aTaskService(new TaskAgent(), 1, testHost);
   for (const [method, params, rpcCode] of [
     ['GetTask', { id: 1 }, -32602], ['GetTask', { id: 'x', historyLength: -1 }, -32602],
     ['ListTasks', { pageSize: 0 }, -32602], ['ListTasks', { pageSize: 101 }, -32602],
@@ -55,7 +56,7 @@ test('A2A 非法消息、分页和未声明能力返回对应错误码，关闭�
 
 test('A2A 未落盘的挂起结果不能宣称可继续，也不下发恢复请求', async () => {
   const agent = new TaskAgent(async () => ({ ...completed, interrupted: true, persisted: false }));
-  const service = new A2aTaskService(agent, 2);
+  const service = new A2aTaskService(agent, 2, testHost);
   try {
     const response = await service.call('SendMessage', { message }, context) as { task: A2aTask };
     assert.equal(response.task.status.state, 'TASK_STATE_FAILED');
@@ -65,7 +66,7 @@ test('A2A 未落盘的挂起结果不能宣称可继续，也不下发恢复请�
 
 test('A2A 按租户、上下文和状态分页，快照裁剪不污染任务历史', async () => {
   const agent = new TaskAgent();
-  const service = new A2aTaskService(agent, 5);
+  const service = new A2aTaskService(agent, 5, testHost);
   const controller = new AbortController();
   const send = (contextId: string, tenant = 'a') => service.call('SendMessage',
     { message: { ...message, contextId } }, { tenant, signal: controller.signal }) as Promise<{ task: A2aTask }>;
@@ -94,7 +95,7 @@ test('A2A 按租户、上下文和状态分页，快照裁剪不污染任务历�
 
 test('A2A 恢复只接受相同上下文与完整裁决，失败任务可回收', async () => {
   const agent = new TaskAgent(async () => ({ ...completed, interrupted: true }));
-  const service = new A2aTaskService(agent, 1);
+  const service = new A2aTaskService(agent, 1, testHost);
   const { task } = await service.call('SendMessage', { message }, context) as { task: A2aTask };
   const resume = { ...message, taskId: task.id };
   for (const invalid of [resume, { ...resume, contextId: 'other' }]) {
@@ -117,7 +118,7 @@ test('A2A 恢复只接受相同上下文与完整裁决，失败任务可回收'
 test('A2A 达到容量时不抢占活动任务，完成后才可淘汰', async () => {
   const pending = Promise.withResolvers<AgentResult>();
   const agent = new TaskAgent(() => pending.promise);
-  const service = new A2aTaskService(agent, 1);
+  const service = new A2aTaskService(agent, 1, testHost);
   const start = () => service.call('SendMessage', { message, configuration: { returnImmediately: true } }, context);
   try {
     const { task } = await start() as { task: A2aTask };
@@ -135,7 +136,7 @@ test('A2A 达到容量时不抢占活动任务，完成后才可淘汰', async (
 test('A2A 断连、重复取消和关闭只取消仍在进行的任务', async () => {
   const pending = Promise.withResolvers<AgentResult>();
   const agent = new TaskAgent(() => pending.promise);
-  const service = new A2aTaskService(agent, 3);
+  const service = new A2aTaskService(agent, 3, testHost);
   const send = (signal?: AbortSignal) => service.call('SendMessage', { message, configuration: { returnImmediately: true } },
     { ...context, signal }) as Promise<{ task: A2aTask }>;
   const first = await send(AbortSignal.abort());
@@ -159,14 +160,14 @@ test('A2A 断连、重复取消和关闭只取消仍在进行的任务', async (
 
 test('A2A 启动期间关闭或端口冲突，不遗留监听器', async () => {
   const agent = new TaskAgent();
-  const pending = new A2aHttpServer({ defaults: DEFAULTS, agent, port: 0 });
+  const pending = new A2aHttpServer({ hostFacade: testHost, defaults: DEFAULTS, agent, port: 0 });
   const startup = pending.listen();
   await pending.close();
   await assert.rejects(startup, /正在关闭/);
-  const server = new A2aHttpServer({ defaults: DEFAULTS, agent, port: 0 });
+  const server = new A2aHttpServer({ hostFacade: testHost, defaults: DEFAULTS, agent, port: 0 });
   try {
     const port = Number(new URL(await server.listen()).port);
-    const conflict = new A2aHttpServer({ defaults: DEFAULTS, agent, port });
+    const conflict = new A2aHttpServer({ hostFacade: testHost, defaults: DEFAULTS, agent, port });
     await assert.rejects(conflict.listen(), { code: 'EADDRINUSE' });
     await conflict.close();
   } finally {
@@ -176,7 +177,7 @@ test('A2A 启动期间关闭或端口冲突，不遗留监听器', async () => {
 
 test('A2A 自定义卡片通过签名检查后仍须与实际端点和服务能力相符', async () => {
   const agent = new TaskAgent();
-  const source = new A2aHttpServer({ defaults: DEFAULTS, agent, port: 0 });
+  const source = new A2aHttpServer({ hostFacade: testHost, defaults: DEFAULTS, agent, port: 0 });
   let value: A2aAgentCard;
   try {
     const response = await fetch(new URL('/.well-known/agent-card.json', await source.listen()));
@@ -187,7 +188,7 @@ test('A2A 自定义卡片通过签名检查后仍须与实际端点和服务能�
   const verified = vi.spyOn(A2aCardVerifier, 'verify');
   try {
     for (const capability of ['wrong-url', 'streaming', 'pushNotifications', 'extendedAgentCard']) {
-      const server = new A2aHttpServer({ defaults: DEFAULTS, agent, port: 0, card: { value, trustedSpki: 'fixture' } });
+      const server = new A2aHttpServer({ hostFacade: testHost, defaults: DEFAULTS, agent, port: 0, card: { value, trustedSpki: 'fixture' } });
       verified.mockImplementationOnce(async () => ({
         ...value,
         supportedInterfaces: value.supportedInterfaces.map((entry) => ({
@@ -204,7 +205,7 @@ test('A2A 自定义卡片通过签名检查后仍须与实际端点和服务能�
 });
 
 test('A2A 未就绪返回 503，读取中途断连不再派发任务或写响应', async () => {
-  const server = new A2aHttpServer({ defaults: DEFAULTS, agent: new TaskAgent(), port: 0 });
+  const server = new A2aHttpServer({ hostFacade: testHost, defaults: DEFAULTS, agent: new TaskAgent(), port: 0 });
   const handler = server as unknown as { handle(request: Readable, response: EventEmitter): Promise<void> };
   const reply = () => Object.assign(new EventEmitter(), { writeHead: vi.fn(), end: vi.fn(), destroyed: false });
   const early = reply();
@@ -234,11 +235,11 @@ test('A2A 未就绪返回 503，读取中途断连不再派发任务或写响应
 test('A2A 监听入口拒绝非法配置和报文，并限制租户列表与请求体大小', async () => {
   const agent = new TaskAgent();
   for (const invalid of [{ maxTasks: 0 }, { maxBodyBytes: 0 }, { tenantTokens: {} }, { tenantTokens: { ' ': 'bad' } }]) {
-    assert.throws(() => new A2aHttpServer({ defaults: DEFAULTS, agent, ...invalid }));
+    assert.throws(() => new A2aHttpServer({ hostFacade: testHost, defaults: DEFAULTS, agent, ...invalid }));
   }
-  assert.throws(() => new A2aHttpServer({ defaults: DEFAULTS, agent, token: 'single', tenantTokens: { a: 'one' } }), /互斥/u);
-  await assert.rejects(new A2aHttpServer({ defaults: DEFAULTS, agent, port: 65536 }).listen(), /端口非法/);
-  const server = new A2aHttpServer({ defaults: DEFAULTS, agent, port: 0, allowedTenants: ['a'], tenantTokens: { a: 'one', b: 'two' }, maxBodyBytes: 128 });
+  assert.throws(() => new A2aHttpServer({ hostFacade: testHost, defaults: DEFAULTS, agent, token: 'single', tenantTokens: { a: 'one' } }), /互斥/u);
+  await assert.rejects(new A2aHttpServer({ hostFacade: testHost, defaults: DEFAULTS, agent, port: 65536 }).listen(), /端口非法/);
+  const server = new A2aHttpServer({ hostFacade: testHost, defaults: DEFAULTS, agent, port: 0, allowedTenants: ['a'], tenantTokens: { a: 'one', b: 'two' }, maxBodyBytes: 128 });
   assert.throws(() => server.url, /尚未监听/);
   try {
     const url = await server.listen();

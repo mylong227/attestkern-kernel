@@ -1,4 +1,5 @@
 import type { ToolGatePort } from '../runtime/toolGatePort.ts';
+import type { HostFacade } from '../host/hostFacade.ts';
 import type { Transport } from '../server/transport.ts';
 import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
 import type { ToolContext } from '../tool/tool/toolContext.ts';
@@ -33,6 +34,8 @@ import type { McpCacheOptions } from "./mcpServerOptions/mcpCacheOptions.ts";
  * 以便审批/`ask_user` 型工具走 `input_required` 往返而不是直接拒绝。
  */
 export interface McpServerOptions {
+  /** 宿主能力门面（阶段3步骤3.4-c3-f，必填）：日志/环境等能力经此注入，协议层不 import kernel 实现。 */
+  readonly host: HostFacade;
   readonly transport: Transport;
   readonly tools: ToolPort;
   readonly context: ToolContext;

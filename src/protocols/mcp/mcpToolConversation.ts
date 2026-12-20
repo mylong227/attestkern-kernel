@@ -1,4 +1,5 @@
 import type { McpCallToolResult } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
+import type { HostResumeGate } from '../../contracts/ports/host/hostResumeGate.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { McpMrtrResumeBridge } from './mcpMrtrResumeBridge.ts';
@@ -15,9 +16,13 @@ export class McpToolConversation {
   public static readonly resultSchema = z.custom<unknown>((value) => McpToolConversation.required(value) || McpToolConversation.complete(value) || (Shape.objectOf({ resultType: Shape.literal('task') })(value) && McpTaskLoop.recordOf(value) !== undefined));
   private constructor() {}
 
-  /** @param send 单次协议请求。@param request 原始工具参数。@param answers 外部输入端口。@returns 工具结果或任务句柄。 */
-  public static async call(send: (params: Record<string, unknown>) => Promise<unknown>, request: { name: string; args: Record<string, unknown> }, answers: McpMrtrAnswers): Promise<McpCallToolResult> {
-    let result = await send({ name: request.name, arguments: request.args, ...McpMrtrResumeBridge.resume() });
+  /**
+   * @param send 单次协议请求。@param request 原始工具参数。@param answers 外部输入端口。
+   * @param resume 宿主恢复现场读取端口（阶段3步骤3.4-c3-g，经 host.resume 注入）。
+   * @returns 工具结果或任务句柄。
+   */
+  public static async call(send: (params: Record<string, unknown>) => Promise<unknown>, request: { name: string; args: Record<string, unknown> }, answers: McpMrtrAnswers, resume: HostResumeGate): Promise<McpCallToolResult> {
+    let result = await send({ name: request.name, arguments: request.args, ...McpMrtrResumeBridge.resume(resume) });
     for (let round = 0; round < 3; round += 1) {
       if (!Shape.objectOf({ resultType: Shape.literal('input_required') })(result)) break;
       if (!McpToolConversation.required(result)) throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'MCP_INPUT_REQUIRED: inputRequests/requestState 非法');

@@ -7,6 +7,7 @@
  *  2. HTTP/SSE 端点走真实监听 + 真实 fetch，RUN_STARTED → 文本事件 → RUN_FINISHED；
  *  3. 鉴权/回环纪律不被绕过（无令牌 401；非回环绑定无令牌拒绝启动）。
  */
+import { testHost } from '../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
@@ -39,7 +40,7 @@ const parseEvents = (body: string): AgUiEvent[] =>
     .map((line) => JSON.parse(line.slice('data: '.length)) as AgUiEvent);
 
 test('[agui-entry] 健康检查免鉴权，且只回协议标识', async () => {
-  const server = new AgUiHttpServer({ run: runner, token: 'secret' });
+  const server = new AgUiHttpServer({ run: runner, token: 'secret' }, testHost);
   const port = await server.listen(0);
   try {
     const response = await fetch(`http://127.0.0.1:${String(port)}/agui/health`);
@@ -56,7 +57,7 @@ test('[agui-entry] 无令牌的 run 被 401 拒绝（不触达运行器）', asy
     invoked = true;
     return runner({}, new AbortController().signal);
   };
-  const server = new AgUiHttpServer({ run: guarded, token: 'secret' });
+  const server = new AgUiHttpServer({ run: guarded, token: 'secret' }, testHost);
   const port = await server.listen(0);
   try {
     const response = await fetch(`http://127.0.0.1:${String(port)}/agui/run`, {
@@ -72,7 +73,7 @@ test('[agui-entry] 无令牌的 run 被 401 拒绝（不触达运行器）', asy
 });
 
 test('[agui-entry] 带令牌的 run 经真实 HTTP/SSE 返回完整事件序列', async () => {
-  const server = new AgUiHttpServer({ run: runner, token: 'secret' });
+  const server = new AgUiHttpServer({ run: runner, token: 'secret' }, testHost);
   const port = await server.listen(0);
   try {
     const response = await fetch(`http://127.0.0.1:${String(port)}/agui/run`, {
@@ -98,12 +99,12 @@ test('[agui-entry] 带令牌的 run 经真实 HTTP/SSE 返回完整事件序列'
 });
 
 test('[agui-entry] 非回环绑定且未配令牌时拒绝启动（fail-closed）', async () => {
-  const server = new AgUiHttpServer({ run: runner, host: '0.0.0.0', token: '' });
+  const server = new AgUiHttpServer({ run: runner, host: '0.0.0.0', token: '' }, testHost);
   await assert.rejects(async () => await server.listen(0), /令牌|token|回环/iu);
 });
 
 test('[agui-entry] 未知路径 404，不落到运行器', async () => {
-  const server = new AgUiHttpServer({ run: runner, token: 'secret' });
+  const server = new AgUiHttpServer({ run: runner, token: 'secret' }, testHost);
   const port = await server.listen(0);
   try {
     const response = await fetch(`http://127.0.0.1:${String(port)}/agui/nope`);

@@ -1,10 +1,17 @@
 import type { AgentPort } from './runtime/agent/agentPort.ts';
 import type { A2aAgentCard } from './a2aAgentCard.ts';
 import type { A2aServerDefaults } from './a2aServerDefaults.ts';
+import type { HostFacade } from './host/hostFacade.ts';
 
 /** A2A 1.0 JSON-RPC 服务；监听及任务容量由组合根从 defaults/a2a.json 读取并注入。 */
 export interface A2aServerOptions {
   readonly agent: AgentPort;
+  /**
+   * 宿主能力门面（阶段3步骤3.4-c3-f，必填）：鉴权/端口分配等能力经此注入，
+   * 协议层不 import kernel 实现。由组合根 A2aHost 或测试 fixture 提供。
+   * 名字避开绑定主机字段 `host`。
+   */
+  readonly hostFacade: HostFacade;
   /**
    * 运行默认参数（阶段3步骤3.4-c3-d，组合根注入）。
    *

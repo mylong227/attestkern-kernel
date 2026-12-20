@@ -12,7 +12,7 @@
  *  - 层规则：
  *      contracts → 只允许 contracts；
  *      kernel    → contracts/kernel；protocols 仅组合根 `kernel/composition` 与 `kernel/bootstrap`；
- *      protocols → contracts/protocols；kernel 仅 `kernel/protocolsSupport.ts`；
+ *      protocols → contracts/protocols + 公开 HostFacade/AgentPort 端口；不得指向 kernel 内部；
  *      entry     → 不限制（组合根/入口可依赖任意层）。
  *  - `docs/ARCHITECTURE.md` 的 `arch:report` 块由本脚本生成；`--update` 写入，缺省校验。
  *
@@ -104,7 +104,6 @@ const violationOf = (from: string, to: string): string | undefined => {
   const toLayer = layerOf(to);
   if (fromLayer === 'entry' || fromLayer === toLayer) return undefined;
   const rel = relative(ROOT, from).replace(/\\/g, '/');
-  const target = relative(ROOT, to).replace(/\\/g, '/');
   if (fromLayer === 'contracts') return 'contracts 只能依赖 contracts（契约必须是依赖图的叶子）';
   if (fromLayer === 'foundation') return 'foundation 只能依赖 foundation（纯算法叶子，不碰 I/O/env/业务实现；ADR-001）';
   if (fromLayer === 'kernel' && toLayer === 'protocols') {
@@ -113,9 +112,7 @@ const violationOf = (from: string, to: string): string | undefined => {
     return exception ? undefined : 'kernel → protocols 仅允许组合根（composition / bootstrap）';
   }
   if (fromLayer === 'protocols' && toLayer === 'kernel') {
-    return target.endsWith('/kernel/protocolsSupport.ts')
-      ? undefined
-      : 'protocols → kernel 只允许 protocolsSupport.ts（单一支撑面）';
+    return 'protocols → kernel 内部路径已禁止：只经公开 HostFacade/AgentPort 端口';
   }
   if (fromLayer === 'protocols') return undefined; // contracts 是允许的依赖方向
   return undefined;

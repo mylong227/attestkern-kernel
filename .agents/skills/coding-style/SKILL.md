@@ -71,7 +71,7 @@ description: AttestKernel 项目代码标准（架构边界、依赖注入、配
 | `foundation` | 仅自己的纯类型/纯算法/错误码/端口原语 | 适配器、环境、业务模块、运行时服务 |
 | `runtime-core` | `foundation` + 本模块定义的端口；通过构造接收协作者 | 具体配置读取器、具体适配器、安全/审计/回执/上下文实现、协议、进程环境 |
 | 能力模块（model/tools/context/policy/audit/persistence/extensions/eval） | `foundation`、其他模块**公开 api**、自己的端口实现与配置 slice | 其他模块内部路径；共享可变全局单例；绕过核心统一门禁 |
-| `protocols-host` | `foundation` + 公开 `HostFacade`/`AgentPort`/事件流端口 | `kernel/**` 具体实现、`protocolsSupport` 内部穿透 |
+| `protocols-host` | `foundation` + 公开 `HostFacade`/`AgentPort`/事件流端口 | `kernel/**` 具体实现（含已删除的 `protocolsSupport` 支撑面） |
 | 组合根 | 所有模块的公开 `install` 入口与端口 | 承载业务规则；把模块内部类型泄漏给 core |
 
 **过渡期临时归属（用于判断当前目录中新改动的边界，不代表已搬迁或现有代码已达标）：**
@@ -82,7 +82,7 @@ description: AttestKernel 项目代码标准（架构边界、依赖注入、配
 
 - **禁止跨模块相对路径穿透内部实现**；`import type` 也不能成为穿透理由。跨模块只能依赖对方公开入口/端口。
 - 模块依赖必须无环（跨模块）。`runtime-core` 与具体实现之间不得有边；文件级 Tarjan 0 环只是底线，不证明模块解耦。
-- 旧 `kernel -> protocols`、`protocols -> kernel/protocolsSupport` 特例是迁移债务，只减不增；新协议只能经 `HostFacade` 等公开端口，由组合根安装。
+- `protocolsSupport` 支撑面已删除，`protocols -> kernel` 内部边一律禁止；`kernel -> protocols` 仅组合根例外是迁移债务，只减不增；新协议只能经 `HostFacade` 等公开端口，由组合根安装。
 
 ### 3.2 模块形态与安装
 

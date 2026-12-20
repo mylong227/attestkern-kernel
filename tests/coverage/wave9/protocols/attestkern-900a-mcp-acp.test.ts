@@ -4,6 +4,7 @@
  *
  * 全部走内存传输/内存流，零出网。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { afterEach, test, vi } from 'vitest';
@@ -144,7 +145,7 @@ test('McpStatelessClient.readResource：contents 首项 uri 覆盖请求 uri 的
 test('AcpStdioTransport：输入 EOF（close）与输出流 error 都触发关闭回调（幂等）', async () => {
   const input = new PassThrough();
   const output = new PassThrough();
-  const transport = new AcpStdioTransport(input, output);
+  const transport = new AcpStdioTransport(input, output, testHost.log);
   let closed = 0;
   transport.onClose(() => {
     closed += 1;

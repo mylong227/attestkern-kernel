@@ -1,3 +1,4 @@
+import type { HostFacade } from "../../../contracts/ports/host/hostFacade.ts";
 import type { McpConnectorPort } from "../../../contracts/ports/mcp/mcpConnectorPort.ts";
 import type { McpServerConfig } from "../../../contracts/ports/mcp/mcpServerConfig.ts";
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
@@ -8,6 +9,11 @@ import type { ToolRegistryPort } from "../../../contracts/ports/tool/toolRegistr
  * MCP 网关选项。
  */
 export interface McpGatewayOptions {
+  /**
+   * 宿主能力门面（阶段3步骤3.4-c3-g，必填）：环境 / 日志 / ID / 恢复现场 / 挂起请求 / 连接器的统一边。
+   * 组合根从 runtime.host 注入，协议层不 import kernel 实现。
+   */
+  readonly host: HostFacade;
   /** 本端工具注册表（把对端工具登记进工具面；端口见 contracts `ToolRegistryPort`）。 */
   readonly registry: ToolRegistryPort;
   readonly context: ToolContext;

@@ -29,6 +29,7 @@ import type { AuditRecorderFactoryPort } from '../receipts/auditRecorderFactoryP
 import type { AuthorizationLedgerFactoryPort } from '../receipts/authorizationLedgerFactoryPort.ts';
 import type { McpToolObserverFactoryPort } from '../mcp/mcpToolObserverFactoryPort.ts';
 import type { McpCtaContextPort } from '../mcp/mcpCtaContextPort.ts';
+import type { HostFacade } from '../host/hostFacade.ts';
 import type { NativeToolRunner } from '../native/nativeToolRunner.ts';
 import type { ToolInputSink } from '../tool/toolInputSink.ts';
 import type { EmbeddingPort } from '../model/embedding/embeddingPort.ts';
@@ -152,6 +153,13 @@ export interface AttestRuntime {
    * 由组合根装配单一实例；缺省 undefined 时桥接走 no-op 直连（无信封，行为不变）。
    */
   readonly mcpCtaContext?: McpCtaContextPort | undefined;
+  /**
+   * 宿主能力门面（阶段3步骤3.4-c3-f）：协议层取用内核基础设施（日志/ID/环境/限制/归属目录/
+   * 端口/进程/鉴权/挂起请求/恢复现场）的唯一合法边，取代 kernel/protocolsSupport.ts 支撑面。
+   * 由组合根装配全部真实能力；协议层按类只取所需子端口。缺省 undefined 时协议入口 fail-closed
+   * （显式注入 fake/test host 的夹具除外），不得静默退回支撑面。
+   */
+  readonly host?: HostFacade | undefined;
   /** 原生后端（FFI #66）：非空时工具执行路由到 Rust 内核；内核不可用则置空以回退 TS 路径。 */
   readonly native?: NativeToolRunner | undefined;
   /** 失败自纠建议器（R32，可选）：ENOENT 族失败文案注入工作区近似路径候选。 */

@@ -17,14 +17,12 @@
  */
 import { createInterface } from 'node:readline';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
 import { McpProtocol } from '../mcp/mcpProtocol.ts';
 import { McpServer } from '../mcp/mcpServer.ts';
-import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
-import { LineTransport } from '../../kernel/protocolsSupport.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
-import { log } from '../../kernel/protocolsSupport.ts';
 import { GatedToolPort, type ToolGateLike } from './gatedToolPort.ts';
 import { McpSdkProbe, type McpSdkProbeResult } from './mcpSdkProbe.ts';
 import { SdkMcpServerAdapter, type SdkServerInfo } from './sdkMcpServerAdapter.ts';
@@ -51,6 +49,8 @@ export class McpServeRunner {
   ];
   /** 依赖（探测 / 两套启动器 / 输出）。 */
   private readonly deps: McpServeDeps;
+  /** 宿主能力门面（阶段3步骤3.4-c3-f）：env / 日志 / 内置 server 构造的统一边。 */
+  private readonly host: HostFacade;
   /** 提示输出通道。 */
   private readonly write: (text: string) => void;
 
@@ -59,7 +59,24 @@ export class McpServeRunner {
    */
   public constructor(deps: McpServeDeps = {}) {
     this.deps = deps;
+    this.host = McpServeRunner.hostOf(deps.host);
     this.write = deps.write ?? ((text) => process.stderr.write(text));
+  }
+
+  /**
+   * 宿主能力门面必填（fail-closed）：协议层不再直连 `KernelEnv`/`log` 实现，缺门面时拒绝构造。
+   * @param host 注入的门面（缺省 undefined）。
+   * @returns 已确认存在的门面。
+   */
+  private static hostOf(host: HostFacade | undefined): HostFacade {
+    if (host === undefined) {
+      throw new AttestError(
+        ErrorCode.NOT_CONFIGURED,
+        `宿主能力门面未装配：McpServeRunner 需要 host（env/日志/内置 server），` +
+          `请经 deps.host 注入（组合根传 DefaultHostFacade，测试传 FakeHost）`,
+      );
+    }
+    return host;
   }
 
   /**
@@ -75,7 +92,7 @@ export class McpServeRunner {
     // fail-closed（2026-12-11）：门禁是必填项，运行期缺失一律拒绝起服务——绝不静默直通。
     // 类型层已不可表达缺省，这里挡住 JS 调用方 / `as` 强转绕过类型的情况。
     McpServeRunner.requireGate(options);
-    const choice = McpServeRunner.choiceOf(options.protocol);
+    const choice = this.choiceOf(options.protocol);
     const probe = await (this.deps.probe ?? McpSdkProbe.check)();
     if (!probe.available) {
       onSelect({
@@ -192,7 +209,7 @@ export class McpServeRunner {
       factory(normalized);
       return new Promise(() => undefined);
     }
-    const transport = new LineTransport(
+    const transport = this.host.transports.line(
       (onLine) => {
         const readline = createInterface({ input: process.stdin, crlfDelay: Infinity });
         readline.on('line', onLine);
@@ -208,11 +225,12 @@ export class McpServeRunner {
       },
     );
     transport.setOnAllClientsGone?.(() => {
-      log.info('mcp.serve.eof', {});
+      this.host.log.info('mcp.serve.eof', {});
       // stdio 服务端：对端死了就收场（挂起请求随进程退出被终结，不需要逐个结算）。
       process.exit(0);
     });
     new McpServer({
+      host: this.host,
       transport,
       tools: normalized.fallbackTools ?? normalized.tools,
       context: normalized.context,
@@ -266,9 +284,9 @@ export class McpServeRunner {
     );
   }
 
-  private static choiceOf(explicit: McpServeProtocolChoice | undefined): McpServeProtocolChoice {
+  private choiceOf(explicit: McpServeProtocolChoice | undefined): McpServeProtocolChoice {
     if (explicit !== undefined) return explicit;
-    const raw = KernelEnv.raw(ENV.mcpServeProtocol)?.trim().toLowerCase();
+    const raw = this.host.env.raw(ENV.mcpServeProtocol)?.trim().toLowerCase();
     return raw === 'sdk' || raw === 'v2' ? raw : 'auto';
   }
 

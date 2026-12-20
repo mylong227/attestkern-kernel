@@ -15,6 +15,7 @@ import { McpElicitation } from '../../../../src/protocols/mcp/mcpElicitation.ts'
 import { McpSkillService } from '../../../../src/protocols/mcp/mcpSkillService.ts';
 import { McpToolIntegrity } from '../../../../src/protocols/mcp/mcpToolIntegrity.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
+import { testHost } from '../../../fixtures/testHost.ts';
 
 const callOf = (name: string, args: Record<string, unknown> = {}): ToolCall => ({
   id: 'call-1',
@@ -281,7 +282,7 @@ describe('McpSkillService', () => {
 
 describe('McpToolIntegrity', () => {
   test('首次基线 / 纯增删放行 / 同名改写拒绝 / 显式允许改写', () => {
-    const integrity = new McpToolIntegrity();
+    const integrity = new McpToolIntegrity(testHost);
     const first = integrity.check('srv', [{ name: 'a', description: 'd', inputSchema: { type: 'object', properties: {} } }]);
     assert.equal(first.ok, true);
     assert.equal(first.changed, false);

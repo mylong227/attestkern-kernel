@@ -13,7 +13,6 @@ import type { McpServerOptions } from '../../contracts/ports/mcp/mcpServerOption
 import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
-import { Id } from '../../kernel/protocolsSupport.ts';
 import { McpCachePolicy } from './mcpCachePolicy.ts';
 import { McpError } from './mcpError.ts';
 import { McpInputRequiredService } from './mcpInputRequiredService.ts';
@@ -57,7 +56,7 @@ export class McpMethodService {
     this.cache = cache;
     this.input = new McpInputRequiredService(options, serverInfo);
     this.skills = new McpSkillService(options.skills);
-    this.observations = new McpToolObservationNotifier(options.toolObserver, options.context.sessionId);
+    this.observations = new McpToolObservationNotifier(options.toolObserver, options.context.sessionId, options.host.log);
     this.registerHandlers();
   }
 
@@ -153,7 +152,7 @@ export class McpMethodService {
     if (!this.options.tools.list().some((definition) => definition.name === name)) {
       throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `工具不存在: ${name}`);
     }
-    const call: ToolCall = { id: Id.id('mcp'), name, arguments: McpMethodService.argumentsOf(params) };
+    const call: ToolCall = { id: this.options.host.ids.next('mcp'), name, arguments: McpMethodService.argumentsOf(params) };
     const meta = params['_meta'];
     const attestation =
       typeof meta === 'object' && meta !== null && !Array.isArray(meta)

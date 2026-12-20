@@ -16,6 +16,7 @@ import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.
 import type { ToolRegistryPort } from '../../src/contracts/ports/tool/toolRegistryPort.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { McpToolDescriptor } from '../../src/contracts/ports/mcp/mcpProtocolTypes.ts';
+import { testHost } from '../fixtures/testHost.ts';
 
 const context: ToolContext = { sessionId: 'sess-gateway' } as ToolContext;
 
@@ -112,6 +113,7 @@ test('McpGateway：JSON-RPC 应用层错误保留连接（不触发重连）', a
   } as unknown as McpConnectorPort;
   const captured: RegisteredTool[] = [];
   const gateway = new McpGateway({
+    host: testHost,
     registry: registryWith(captured),
     context,
     servers: [{ name: 'srv-a', command: 'cmd', args: [] }],
@@ -150,6 +152,7 @@ test('McpGateway：单次超时保留连接', async () => {
   } as unknown as McpConnectorPort;
   const captured: RegisteredTool[] = [];
   const gateway = new McpGateway({
+    host: testHost,
     registry: registryWith(captured),
     context,
     servers: [{ name: 'srv-b', command: 'cmd', args: [] }],
@@ -187,6 +190,7 @@ test('McpGateway：传输失败（无标记）仍标记失效并重连', async (
   } as unknown as McpConnectorPort;
   const captured: RegisteredTool[] = [];
   const gateway = new McpGateway({
+    host: testHost,
     registry: registryWith(captured),
     context,
     servers: [{ name: 'srv-c', command: 'cmd', args: [] }],
@@ -214,6 +218,7 @@ test('McpGateway：清单替换是原子的——后半份被注入闸拒绝时�
   } as unknown as McpClientPort;
   const registry = new MemoryToolRegistry();
   const gateway = new McpGateway({
+    host: testHost,
     registry,
     context,
     servers: [{ name: 'srv-atomic', command: 'cmd', args: [] }],
@@ -244,6 +249,7 @@ test('McpGateway：刷新清单被拒时保留旧清单（工具面不回退成�
   } as unknown as McpClientPort;
   const registry = new MemoryToolRegistry();
   const gateway = new McpGateway({
+    host: testHost,
     registry,
     context,
     servers: [{ name: 'srv-refresh', command: 'cmd', args: [] }],

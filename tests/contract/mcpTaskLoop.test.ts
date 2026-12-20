@@ -1,3 +1,4 @@
+import { testHost } from '../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { McpMrtrResumeBridge, McpTaskLoop } from '../../src/protocolsPublic.ts';
@@ -84,7 +85,7 @@ describe('McpTaskLoop', () => {
   it('task_input 复用 PendingRequest 与令牌校验，响应经 tasks/update 回填', async () => {
     let responses: unknown;
     const task = await McpTaskLoop.waitForTerminal({ get: async () => record('input_required', 1), update: async (_id, input) => { responses = input; return record('completed', 1); } }, 't1', {
-      onPendingRequest: async (pending) => { expect(pending.kind).toBe('task_input'); return { requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'override', overrideArgs: { answer: 'yes' } }; },
+      pending: testHost.pending, onPendingRequest: async (pending) => { expect(pending.kind).toBe('task_input'); return { requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'override', overrideArgs: { answer: 'yes' } }; },
     });
     expect(task.status).toBe('completed'); expect(responses).toEqual({ answer: 'yes' });
   });
@@ -344,17 +345,17 @@ describe('McpTaskLoop', () => {
     };
     await expect(McpTaskLoop.waitForTerminal(primitives, 'task-input', {
       maxWaitMs: 50,
-      onPendingRequest: async () => undefined as never,
+      pending: testHost.pending, onPendingRequest: async () => undefined as never,
     })).rejects.toMatchObject({ code: 'RESUME_INVALID' });
     await expect(McpTaskLoop.waitForTerminal(primitives, 'task-input', {
       maxWaitMs: 50,
-      onPendingRequest: async (pending) => ({
+      pending: testHost.pending, onPendingRequest: async (pending) => ({
         requestId: 'wrong', resumeToken: pending.resumeToken, action: 'override', overrideArgs: { q: 'a' },
       }),
     })).rejects.toMatchObject({ code: 'RESUME_INVALID' });
     await expect(McpTaskLoop.waitForTerminal(primitives, 'task-input', {
       maxWaitMs: 50,
-      onPendingRequest: async (pending) => ({
+      pending: testHost.pending, onPendingRequest: async (pending) => ({
         requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'deny',
       }),
     })).rejects.toMatchObject({ code: 'RESUME_INVALID' });
@@ -405,12 +406,12 @@ describe('McpMrtrResumeBridge', () => {
     const bridge = new McpMrtrResumeBridge({ resolve: async (requests) => {
       const raw = requests[0]!.raw as { pendingRequest: { resumeToken: string } };
       return [{ id: 'q1', value: { action: 'override', resumeToken: raw.pendingRequest.resumeToken, overrideArgs } }];
-    } });
+    } }, testHost.resume, testHost.pending);
     await expect(bridge.resolve([request('q1')])).rejects.toMatchObject({ code: 'RESUME_INVALID' });
   });
 
   it('无回答器 fail-closed（NOT_CONFIGURED）', async () => {
-    const bridge = new McpMrtrResumeBridge(undefined);
+    const bridge = new McpMrtrResumeBridge(undefined, testHost.resume, testHost.pending);
     await expect(bridge.resolve([request('q1')])).rejects.toThrow(AttestError);
   });
 
@@ -428,7 +429,7 @@ describe('McpMrtrResumeBridge', () => {
           { id: 'q1', value: 'plain' },
         ];
       },
-    });
+    }, testHost.resume, testHost.pending);
     const responses = await bridge.resolve([request('q1', '允许调用?')]);
     expect(responses[0]).toEqual({ id: 'q1', value: 'plain' });
     expect(typeof seenToken).toBe('string');
@@ -442,7 +443,7 @@ describe('McpMrtrResumeBridge', () => {
         { id: 'q3', value: { foo: 'bar' } },
         { id: 'q4', value: { action: 'approve' } }, // 缺 resumeToken → 透传
       ],
-    });
+    }, testHost.resume, testHost.pending);
     const responses = await bridge.resolve([request('q1'), request('q2'), request('q3'), request('q4')]);
     expect(responses[0]?.value).toBeNull();
     expect(responses[1]?.value).toEqual([1, 2]);
@@ -466,7 +467,7 @@ describe('McpMrtrResumeBridge', () => {
           { id: 'q3', value: { action: 'override', resumeToken: tokens.get('q3'), overrideArgs: { city: 'Paris' } } },
         ];
       },
-    });
+    }, testHost.resume, testHost.pending);
     const responses = await bridge.resolve([request('q1'), request('q2'), request('q3')]);
     expect(responses[0]?.value).toBe(true);
     expect(responses[1]?.value).toBe(false);
@@ -474,7 +475,7 @@ describe('McpMrtrResumeBridge', () => {
 
     const forged = new McpMrtrResumeBridge({
       resolve: async (requests) => [{ id: requests[0]!.id, value: { action: 'approve', resumeToken: 'forged' } }],
-    });
+    }, testHost.resume, testHost.pending);
     await expect(forged.resolve([request('q1')])).rejects.toThrow(AttestError);
   });
 
@@ -485,7 +486,7 @@ describe('McpMrtrResumeBridge', () => {
         seenTarget = (requests[0]?.raw as { pendingRequest?: { target?: string } })?.pendingRequest?.target;
         return [{ id: requests[0]!.id, value: 'ok' }];
       },
-    });
+    }, testHost.resume, testHost.pending);
     await bridge.resolve([request('bare')]);
     expect(seenTarget).toBe('bare');
   });

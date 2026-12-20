@@ -1,7 +1,7 @@
 import type { McpToolObserverPort } from '../../../contracts/ports/mcp/mcpToolObserverPort.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
-import { log } from '../../../kernel/protocolsSupport.ts';
+import type { HostLogger } from '../../../contracts/ports/host/hostLogger.ts';
 
 /**
  * MCP 工具观察者通知器（2026-12-12 CR5 从 `McpMethodService` 拆出）。
@@ -18,6 +18,7 @@ export class McpToolObservationNotifier {
   public constructor(
     private readonly observer: McpToolObserverPort | undefined,
     private readonly sessionId: string,
+    private readonly logger: HostLogger,
   ) {}
 
   /**
@@ -37,7 +38,7 @@ export class McpToolObservationNotifier {
         at: new Date().toISOString(),
       });
     } catch (error) {
-      log.warn('mcp.tool_observer.decision_failed', {
+      this.logger.warn('mcp.tool_observer.decision_failed', {
         tool: call.name,
         callId: call.id,
         error: error instanceof Error ? error.message : String(error),
@@ -78,7 +79,7 @@ export class McpToolObservationNotifier {
         at: new Date().toISOString(),
       });
     } catch (error) {
-      log.warn('mcp.tool_observer.execution_failed', {
+      this.logger.warn('mcp.tool_observer.execution_failed', {
         tool: call.name,
         callId: call.id,
         error: error instanceof Error ? error.message : String(error),

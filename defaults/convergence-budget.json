@@ -3,24 +3,24 @@
   "updatedAt": "2026-12-20",
   "metrics": {
     "src.lines": {
-      "max": 203402,
-      "note": "理由：阶段3步骤3.4-c3-e CtaRequestContext 端口化：新增 McpCtaContextPort 契约 + kernel/composition/McpCtaContext 真实实现 + contracts NoopMcpCtaContext 缺省实现（删 1 旧实现），净 +71 行/+2 文件/+1 导出类；AsyncLocalStorage 状态从协议层移出，组合根装配注入，协议层只认端口，零风险指标上调（owner=架构负责人，到期=阶段5）"
+      "max": 204078,
+      "note": "理由：阶段3.4 HostFacade 大工程收尾修正：McpTaskLoop 区分 onPendingRequest 内核挂起路径与 onInputRequired 独立回答路径，纯回答路径不再强制 host.pending，新增 4 行语义守卫；v8 ignore 索引随行号刷新。"
     },
     "src.files": {
-      "max": 3017,
-      "note": "理由：阶段3步骤3.4-c3-e CtaRequestContext 端口化：新增 McpCtaContextPort 契约 + kernel/composition/McpCtaContext 真实实现 + contracts NoopMcpCtaContext 缺省实现（删 1 旧实现），净 +71 行/+2 文件/+1 导出类；AsyncLocalStorage 状态从协议层移出，组合根装配注入，协议层只认端口，零风险指标上调（owner=架构负责人，到期=阶段5）"
+      "max": 3034,
+      "note": "理由：阶段3.4 HostFacade 大工程：新增 HostFacade/HostTransports 等端口契约、DefaultHostFacade 组合根实现与测试 fixture，protocols 全量改为端口注入并删除 protocolsSupport 特例；新增 serveToken env 登记名、1 处 v8 ignore 与文档同步，index 不可达行随新契约增加。均为功能实现所需，未放宽安全/风险阈值。"
     },
     "src.exportClasses": {
-      "max": 987,
-      "note": "理由：阶段3步骤3.4-c3-e CtaRequestContext 端口化：新增 McpCtaContextPort 契约 + kernel/composition/McpCtaContext 真实实现 + contracts NoopMcpCtaContext 缺省实现（删 1 旧实现），净 +71 行/+2 文件/+1 导出类；AsyncLocalStorage 状态从协议层移出，组合根装配注入，协议层只认端口，零风险指标上调（owner=架构负责人，到期=阶段5）"
+      "max": 991,
+      "note": "理由：阶段3.4 HostFacade 大工程：新增 HostFacade/HostTransports 等端口契约、DefaultHostFacade 组合根实现与测试 fixture，protocols 全量改为端口注入并删除 protocolsSupport 特例；新增 serveToken env 登记名、1 处 v8 ignore 与文档同步，index 不可达行随新契约增加。均为功能实现所需，未放宽安全/风险阈值。"
     },
     "pkg.subpaths": {
       "max": 18,
       "note": "exports 显式子路径数（真实公开面）。"
     },
     "config.envNames": {
-      "max": 98,
-      "note": "理由：2026-12-12 P2 收口：shell 策略补启动器（env/command/nohup/timeout/nice/xargs/busybox）与 find -exec 展开，并支持 ATTESTKERN_SHELL_DENY/ALLOW 名单（新增 2 个 env 名、162 行）；旧预算不可达"
+      "max": 99,
+      "note": "理由：阶段3.4 HostFacade 大工程：新增 HostFacade/HostTransports 等端口契约、DefaultHostFacade 组合根实现与测试 fixture，protocols 全量改为端口注入并删除 protocolsSupport 特例；新增 serveToken env 登记名、1 处 v8 ignore 与文档同步，index 不可达行随新契约增加。均为功能实现所需，未放宽安全/风险阈值。"
     },
     "config.envSites": {
       "max": 1,
@@ -55,19 +55,19 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 406,
-      "note": "阶段3步骤3.4-c3-e CtaRequestContext 物理归位 protocols：预算收紧至实测 407（旧宽松值 411，owner=架构负责人，到期=阶段5，纯物理移动零风险指标上调）。此前：理由：B+ P2 多模型 k≥5 评测预算档位准入（EvalBudgetProfilePolicy + 5 单类型拆分契约 + eval:budget CLI + 13 可证伪用例）落地：新增 1 实现 4 契约 1 脚本，纯静态类私有构造器标准 v8 ignore +1，index 单根不可达行随纯逻辑/纯类型增加，旧预算不可达"
+      "max": 407,
+      "note": "理由：阶段3.4 HostFacade 大工程：新增 HostFacade/HostTransports 等端口契约、DefaultHostFacade 组合根实现与测试 fixture，protocols 全量改为端口注入并删除 protocolsSupport 特例；新增 serveToken env 登记名、1 处 v8 ignore 与文档同步，index 不可达行随新契约增加。均为功能实现所需，未放宽安全/风险阈值。"
     },
     "tests.v8IgnoreUnindexed": {
       "max": 0,
       "note": "P0-C：408 条覆盖率豁免全部进入 defaults/v8-ignore-index.json（分类+证据）；新增/删除/改分类必须同步索引，未索引即红。"
     },
     "docs.bytes": {
-      "max": 168633,
-      "note": "阶段3步骤3.4-c3-b 配置常量归契约层：ARCHITECTURE.md 快照新增 5 个 contracts 文件 + WIRING.md 新增 4 条 facade 处置行，合计 +945 字节（owner=架构负责人，到期=阶段5）。此前：阶段3步骤3.4-c1 纯算法归位：ARCHITECTURE.md arch 快照更新 + WIRING.md 新增 pendingEntry facade 处置行（+344 字节，owner=架构负责人，到期=阶段5，非业务新增，风险指标零上调）。此前：阶段3步骤3.4-b MCP 桥归位：BOUNDARY.md/ARCHITECTURE.md 规则3改组合根例外 + arch 快照更新（+83 字节，owner=架构负责人，到期=阶段5，非业务新增，风险指标零上调）。此前：阶段3步骤3.4-a 纯算法归位 foundation：BOUNDARY.md 规则 2 补 foundation 例外 + ARCHITECTURE.md 层图加 foundation 层/规则 2 例外/arch 快照更新（+638 字节，owner=架构负责人，到期=阶段5，非业务新增，风险指标零上调）。此前：阶段3步骤3.2-a JCS 归位：ARCHITECTURE.md 依赖快照新增 foundation 层表格行 + WIRING.md 新增 jcsError facade 处置行（+272 字节，owner=架构负责人，到期=阶段5，非业务新增，风险指标零上调）。此前：一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时删除）：阶段0 新增 docs/adr/ 7 篇 ADR+README（+28320 字节）；阶段1 新增 WIRING.md 两条零入边处置（+538 字节，wiring:check 强制）；步骤7 新增第三段「已迁移切片配置表」（12 字段表，+2698 字节，docs:config 强制生成）；步骤7 consumer 机检 README 开发门禁清单加一行（+106 字节）。旧值 134689 零余量不可达。非业务新增，不借额度夹带；风险指标一律不上调。"
+      "max": 168691,
+      "note": "理由：阶段3.4 HostFacade 大工程：新增 HostFacade/HostTransports 等端口契约、DefaultHostFacade 组合根实现与测试 fixture，protocols 全量改为端口注入并删除 protocolsSupport 特例；新增 serveToken env 登记名、1 处 v8 ignore 与文档同步，index 不可达行随新契约增加。均为功能实现所需，未放宽安全/风险阈值。"
     },
     "scripts.lines": {
-      "max": 18565,
+      "max": 18562,
       "note": "阶段3步骤3.4-c3-b convergenceCheck.envNamesOf 登记表扫描点从 kernelEnv facade 迁移到 contracts/ports/config/envName.ts（+1 行，保持 98 名门禁有效，不放宽阈值）。此前：阶段3步骤3.2-a archCheck 扩展 foundation 层枚举（LayerName/LAYERS/layerOf/violationOf/layerStats）+3 行（owner=架构负责人，到期=阶段5，真实门禁拦 foundation→实现依赖，非凑体量，风险指标零上调）。此前：阶段2步骤5 不纯静态服务门禁：新增 scripts/impureStaticCheck.ts（AST 扫描直接 I/O 静态类+真可变静态字段，排除静态箭头函数误判，allowlist 覆盖校验）+ 8 契约测试约 365 行（owner=架构负责人，到期=阶段5退役体量指标时删除，真实门禁拦新增未登记隐藏 I/O/状态，非凑体量，风险指标零上调）。此前：步骤7 配置表从 schema 生成：configDocTable 第三段提取/渲染 + 2 判据测试约 171 行（owner=架构负责人，到期=阶段5退役体量指标时删除，风险指标不上调）。步骤7 consumer 机检：新增 scripts/configConsumerCheck.ts（单次 AST 扫描建字段→消费文件索引）+ 5 契约测试约 267 行（owner=架构负责人，到期=阶段5，真实门禁拦孤儿字段半接线，非凑体量，风险指标零上调）。全问题闭环：P0-B 配对效应量(Cohen dz/Cliff delta/配对t/不完全beta/bootstrap CI)；P0-A TUF 信任根解析+TUF 钉住 bundle 验证；P1-D AG-UI 官方1.0 31事件 vendor/conformance/SHA256 drift；P1-E 外部PDP归一器(OPA/Cedar skip-on-error)；P1-F 60题集+MINJA+词法cross-encoder；P0-C 删守卫测试证伪；eval:gate --fixture 真报告路径。新增契约/实现/测试脚本，源码+630行/12文件/6导出类、脚本+95行、index不可达行+630，旧预算不可达"
     },
     "verify.gates": {
@@ -79,8 +79,8 @@
       "note": "理由：阶段2步骤5 不纯静态服务机检新增 impure:static:check 叶子检查（并入 verify:surface，拦新增未登记隐藏 I/O/可变状态）；此前 verify 新增 mutation:gate 叶子检查；步骤7 consumer 机检新增 config:consumer:check 叶子检查（并入 verify:surface，真实门禁拦孤儿字段），旧值不可达"
     },
     "reach.indexUnreachableLines": {
-      "max": 31950,
-      "note": "阶段3步骤3.4-c3-e CtaRequestContext 由 kernel/security 物理归位 protocols/mcpBridge：从公开入口闭包移出，index 不可达行降至实测 31950（旧值 32046，收紧，owner=架构负责人，到期=阶段5，零风险指标上调）。此前：阶段1 一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时删除）：组合器/模块清单/登记项 3 文件暂由配置测试直接验证（offpath-policy 已登记理由），未接默认入口闭包 ⇒ index 不可达行 +111；成本预算切片/类型/投影经装配器与测试消费但仍在 index 闭包外，+8 行；旧值 31927 零余量不可达。阶段4 接线进组合根后应回落本值；风险指标一律不上调。"
+      "max": 32544,
+      "note": "理由：阶段3.4 HostFacade 大工程：新增 HostFacade/HostTransports 等端口契约、DefaultHostFacade 组合根实现与测试 fixture，protocols 全量改为端口注入并删除 protocolsSupport 特例；新增 serveToken env 登记名、1 处 v8 ignore 与文档同步，index 不可达行随新契约增加。均为功能实现所需，未放宽安全/风险阈值。"
     }
   }
 }

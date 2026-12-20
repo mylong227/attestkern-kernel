@@ -24,6 +24,7 @@ import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/t
 import type { ToolHandler } from '../../../../src/contracts/ports/tool/toolHandler.ts';
 import type { ToolRegistryPort } from '../../../../src/contracts/ports/tool/toolRegistryPort.ts';
 import { McpGateway } from '../../../../src/protocols/mcp/mcpGateway.ts';
+import { testHost } from '../../../fixtures/testHost.ts';
 
 const context: ToolContext = { sessionId: 'attestkern-400a-gateway', workspaceRoot: '.' };
 
@@ -108,7 +109,7 @@ const call = { id: 'attestkern-400a-1', name: 'srv__echo', arguments: {} };
 
 describe('McpGateway：连接回收与退出身份校验', () => {
   test('缺省 connector 也能构造（不注入时回落手写连接器）', () => {
-    const gateway = new McpGateway({ registry: new FakeRegistry(), context, servers: [] });
+    const gateway = new McpGateway({ host: testHost, registry: new FakeRegistry(), context, servers: [] });
     assert.deepEqual(gateway.bridgedTools(), []);
     gateway.close();
   });
@@ -116,7 +117,7 @@ describe('McpGateway：连接回收与退出身份校验', () => {
   test('当前连接 exit：摘除登记并 close（close 抛错被吞）', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const client = connector.clients[0];
     assert.ok(client !== undefined);
@@ -132,7 +133,7 @@ describe('McpGateway：连接回收与退出身份校验', () => {
   test('重建时旧连接 close 抛错不阻断重建（dispose 的 catch）', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const first = connector.clients[0];
     assert.ok(first !== undefined);
@@ -148,7 +149,7 @@ describe('McpGateway：错误分类与结构化输出回落', () => {
   test('数字 code 的调用错误：判为应用层错误，不重连', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const client = connector.clients[0];
     assert.ok(client !== undefined);
@@ -165,7 +166,7 @@ describe('McpGateway：错误分类与结构化输出回落', () => {
   test('structuredContent 不可 JSON 序列化（函数）：回落 String(value)', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const client = connector.clients[0];
     assert.ok(client !== undefined);
@@ -185,7 +186,7 @@ describe('McpGateway：错误分类与结构化输出回落', () => {
   test('工具调用抛非 Error（字符串）：失败结果带原始文本', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const client = connector.clients[0];
     assert.ok(client !== undefined);

@@ -6,7 +6,7 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
-import { KernelEnv, SafePort } from '../../kernel/protocolsSupport.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import type { McpAuthFlowOptions } from "./mcpAuthFlow/mcpAuthFlowOptions.ts";
 import { McpAuthTokenStore, type McpStoredToken } from './mcpAuthTokenStore.ts';
@@ -26,14 +26,15 @@ export class McpAuthFlow {
   /**
    * 跑完一次授权，返回并持久化令牌。
    * @param options 端点/客户端/资源/回调。
+   * @param host 宿主能力门面（阶段3步骤3.4-c3-g）：端口分配 / 归属目录 / 环境经此注入。
    * @returns 令牌。
    */
-  public static async run(options: McpAuthFlowOptions): Promise<McpStoredToken> {
+  public static async run(options: McpAuthFlowOptions, host: HostFacade): Promise<McpStoredToken> {
     const pkce = McpOAuthPkce.create();
     const state = McpOAuthPkce.state();
     const issuer = options.issuer ?? new URL(options.authorizeUrl).origin;
     const server = createServer();
-    const port = await McpAuthFlow.listen(server, options.port ?? 0);
+    const port = await McpAuthFlow.listen(server, options.port ?? 0, host);
     const redirectUri = `http://127.0.0.1:${String(port)}/callback`;
     try {
       if (McpCimd.isCimd(options.clientId)) {
@@ -77,7 +78,7 @@ export class McpAuthFlow {
       };
       (
         options.tokenStore ??
-        new McpAuthTokenStore(KernelEnv.raw(ENV.mcpTokensFile) ?? McpAuthTokenStore.defaultPath())
+        new McpAuthTokenStore(host.env.raw(ENV.mcpTokensFile) ?? McpAuthTokenStore.defaultPath(host.home.dir()))
       ).set(stored);
       return stored;
     } finally {
@@ -89,11 +90,12 @@ export class McpAuthFlow {
    * 监听回环端口。
    * @param server http server。
    * @param port 端口（0 = 自动）。
+   * @param host 宿主能力门面（端口分配）。
    * @returns 实际端口。
    */
-  private static async listen(server: Server, port: number): Promise<number> {
+  private static async listen(server: Server, port: number, host: HostFacade): Promise<number> {
     // 端口 0：先取 Fetch 可连接的临时端口（OAuth 回调由浏览器访问，坏端口会直接打不开）。
-    const safePort = port === 0 ? await SafePort.acquire('127.0.0.1') : port;
+    const safePort = port === 0 ? await host.ports.acquire('127.0.0.1') : port;
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
       server.listen(safePort, '127.0.0.1', () => {

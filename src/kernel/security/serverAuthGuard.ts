@@ -16,15 +16,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import type { IncomingMessage } from 'node:http';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
-
-/**
- * 回环地址集合（**裸**主机名形态）：`::1` 不带方括号。
- *
- * 比较前一律经 {@link ServerAuthGuard.normalizeHost} 剥括号——WHATWG URL 的 `hostname`
- * 保留 IPv6 方括号（`new URL('http://[::1]:p').hostname === '[::1]'`），裸写集合与
- * 带括号的取值永不相交。
- */
-const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', '::1', 'localhost']);
+import { LoopbackHost } from '../../foundation/loopbackHost.ts';
 
 /** 无需鉴权的路径（健康探针：只回状态与 uptime，不含任何会话/工作区数据）。 */
 const PUBLIC_PATHS: ReadonlySet<string> = new Set(['/healthz', '/readyz']);
@@ -94,10 +86,7 @@ export class ServerAuthGuard {
    * @returns 归一后的裸小写主机名（空输入为空串）。
    */
   public static normalizeHost(host: string): string {
-    const trimmed = host.trim().toLowerCase();
-    return trimmed.startsWith('[') && trimmed.endsWith(']')
-      ? trimmed.slice(1, -1)
-      : trimmed;
+    return LoopbackHost.normalize(host);
   }
 
   /**
@@ -160,7 +149,7 @@ export class ServerAuthGuard {
    * @returns 回环时为 true。
    */
   public static isLoopback(host: string): boolean {
-    return LOOPBACK_HOSTS.has(ServerAuthGuard.normalizeHost(host));
+    return LoopbackHost.isLoopback(host);
   }
 
   /**

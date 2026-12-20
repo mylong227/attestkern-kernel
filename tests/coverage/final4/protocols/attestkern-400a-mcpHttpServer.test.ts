@@ -8,6 +8,7 @@
  *  - `authorize` 抛非 Error（`String(error)` 兜底）；
  *  - 带 id 的通知（服务端不产响应 ⇒ 202）。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { describe, test } from 'vitest';
@@ -81,7 +82,7 @@ class Harness {
   public base = '';
 
   public constructor(config: McpHttpServerConfig = { host: '127.0.0.1', port: 0 }, extra: Partial<McpHttpServerOptions> = {}) {
-    this.server = new McpHttpServer(optionsOf(extra), config);
+    this.server = new McpHttpServer(optionsOf(extra), config, testHost);
   }
 
   public async start(): Promise<this> {

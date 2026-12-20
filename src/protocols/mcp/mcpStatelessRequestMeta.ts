@@ -5,7 +5,6 @@
  * 上下文必须逐请求携带。本类只负责这四类字段的装配与 trace 载体选择，不持有传输状态。
  */
 import type { McpClientCapabilities } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import { Logger } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { McpStatelessMetaOptions } from "./mcpStatelessRequestMeta/mcpStatelessMetaOptions.ts";
 import { McpTraceContext, type McpTraceCarrier } from './mcpTraceContext.ts';
@@ -57,7 +56,7 @@ export class McpStatelessRequestMeta {
     if (configured !== undefined) return configured;
     const current = McpTraceContext.current();
     if (current !== undefined) return current;
-    const existing = Logger.currentTrace();
+    const existing = this.options.currentTrace?.();
     return existing === undefined ? McpTraceContext.root() : McpTraceContext.fromTraceId(existing);
   }
 }

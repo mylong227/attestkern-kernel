@@ -11,6 +11,7 @@ import { ApprovalSuspendedError } from '../../src/kernel/core/approvalSuspendedE
 import { AgentResumeGate } from '../../src/kernel/core/agent/agentResumeGate.ts';
 import { PendingRequestFactory } from '../../src/kernel/core/pendingRequestFactory.ts';
 import { McpTaskDriver } from '../../src/protocols/mcp/mcpTaskDriver.ts';
+import { testHost } from '../fixtures/testHost.ts';
 
 const context = (signal?: AbortSignal): ToolContext => ({
   sessionId: 'sess-mcp-task',
@@ -71,7 +72,7 @@ test('McpTaskDriver：普通结果直接返回，空任务缺 getTask 时 fail-c
       seenSignal = passedSignal;
       return { content: [{ type: 'text', text: 'ok' }], isError: false };
     },
-  }, request, context(signal));
+  }, request, context(signal), testHost);
   assert.equal(plain.content[0]?.text, 'ok');
   assert.equal(seenName, 'remote');
   assert.equal(seenSignal, signal);
@@ -79,7 +80,7 @@ test('McpTaskDriver：普通结果直接返回，空任务缺 getTask 时 fail-c
   await assert.rejects(McpTaskDriver.call({
     ...baseClient(),
     callTool: async () => taskResult(terminal('working')),
-  }, request, context()), (error: unknown) =>
+  }, request, context(), testHost), (error: unknown) =>
     (error as { readonly code?: unknown }).code === ErrorCode.NOT_SUPPORTED);
 });
 
@@ -88,7 +89,7 @@ test('McpTaskDriver：失败终态与非合法最终结果均 fail-closed，完�
     ...baseClient(),
     callTool: async () => taskResult(terminal('working')),
     getTask: async () => terminal('failed', { error: { code: -1, message: 'remote failed' } }),
-  }, request, context());
+  }, request, context(), testHost);
   assert.equal(failed.isError, true);
   assert.equal(failed.content[0]?.text, 'remote failed');
 
@@ -96,14 +97,14 @@ test('McpTaskDriver：失败终态与非合法最终结果均 fail-closed，完�
     ...baseClient(),
     callTool: async () => taskResult(terminal('working')),
     getTask: async () => terminal('cancelled'),
-  }, request, context());
+  }, request, context(), testHost);
   assert.equal(failedWithoutMessage.content[0]?.text, 'MCP task cancelled');
 
   await assert.rejects(McpTaskDriver.call({
     ...baseClient(),
     callTool: async () => taskResult(terminal('working')),
     getTask: async () => terminal('completed', { result: null }),
-  }, request, context()), (error: unknown) =>
+  }, request, context(), testHost), (error: unknown) =>
     (error as { readonly code?: unknown }).code === ErrorCode.INVALID_ARGUMENT);
 
   let validated = 0;
@@ -118,7 +119,7 @@ test('McpTaskDriver：失败终态与非合法最终结果均 fail-closed，完�
       assert.equal(name, 'remote');
       assert.deepEqual(result, { content: [{ type: 'text', text: 'done' }], isError: false, structuredContent: { ok: true } });
     },
-  }, request, context());
+  }, request, context(), testHost);
   assert.equal(validated, 1);
   assert.equal(completed.isError, false);
   assert.equal(completed.content[0]?.text, 'done');
@@ -135,7 +136,7 @@ test('McpTaskDriver：输入挂起支持首次挂起与已认证恢复，漂移�
   };
 
   await assert.rejects(
-    McpTaskDriver.call(suspendedClient, request, context()),
+    McpTaskDriver.call(suspendedClient, request, context(), testHost),
     (error: unknown) => (error as { readonly code?: unknown }).code === ErrorCode.NOT_CONFIGURED,
   );
 
@@ -143,7 +144,7 @@ test('McpTaskDriver：输入挂起支持首次挂起与已认证恢复，漂移�
     await AgentResumeGate.withTool(
       { id: 'call-input', name: 'remote', arguments: request.args },
       'sess-mcp-task',
-      async () => McpTaskDriver.call(suspendedClient, request, context()),
+      async () => McpTaskDriver.call(suspendedClient, request, context(), testHost),
     );
     assert.fail('输入挂起必须抛 ApprovalSuspendedError');
   } catch (error) {
@@ -175,7 +176,7 @@ test('McpTaskDriver：输入挂起支持首次挂起与已认证恢复，漂移�
     AgentResumeGate.withTool(
       { id: 'call-restore:override', name: 'remote', arguments: request.args },
       'sess-mcp-task',
-      async () => McpTaskDriver.call(restoredClient, request, context()),
+      async () => McpTaskDriver.call(restoredClient, request, context(), testHost),
     ));
   assert.equal(initialCalls, 0);
   assert.deepEqual(updatedResponses, { answer: 'yes' });
@@ -186,7 +187,7 @@ test('McpTaskDriver：输入挂起支持首次挂起与已认证恢复，漂移�
     AgentResumeGate.withTool(
       { id: 'call-restore:override', name: 'remote', arguments: request.args },
       'sess-mcp-task',
-      async () => McpTaskDriver.call(restoredClient, request, context()),
+      async () => McpTaskDriver.call(restoredClient, request, context(), testHost),
     )), (error: unknown) => (error as { readonly code?: unknown }).code === ErrorCode.RESUME_INVALID);
 });
 
@@ -207,7 +208,7 @@ test('McpTaskDriver：取消时尽力取消远端任务并保留原错误', asyn
       throw new Error('cancel endpoint down');
     },
   };
-  await assert.rejects(McpTaskDriver.call(client, request, context(controller.signal)), /取消/u);
+  await assert.rejects(McpTaskDriver.call(client, request, context(controller.signal), testHost), /取消/u);
   await Promise.resolve();
   assert.equal(cancelled, 1);
 
@@ -219,6 +220,6 @@ test('McpTaskDriver：取消时尽力取消远端任务并保留原错误', asyn
       throw new Error('cancel sync failure');
     },
   };
-  await assert.rejects(McpTaskDriver.call(syncThrowing, request, context(controller.signal)), /取消/u);
+  await assert.rejects(McpTaskDriver.call(syncThrowing, request, context(controller.signal), testHost), /取消/u);
   assert.equal(syncCancelled, 1);
 });

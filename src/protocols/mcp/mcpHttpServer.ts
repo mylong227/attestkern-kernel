@@ -30,7 +30,8 @@ import type { McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.t
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
 import type { RpcMessage, RpcRequest } from '../../foundation/jsonRpc.ts';
 import { jsonRpc } from '../../foundation/jsonRpc.ts';
-import { KernelEnv, log, runtimeLimits, SafePort, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
+import type { HostAuthGuard } from '../../contracts/ports/host/hostAuthGuard.ts';
 import type { McpHttpServerOptions } from "./mcpHttpServer/mcpHttpServerOptions.ts";
 import { McpHttp } from './mcpHttpSupport/mcpHttp.ts';
 import type { McpHttpListenAddress } from './mcpHttpSupport/mcpHttpListenAddress.ts';
@@ -73,32 +74,36 @@ export class McpHttpServer {
   private readonly sse = new Map<RequestId, ServerResponse>();
   /** `close()` 的幂等缓存。 */
   private closePromise: Promise<void> | undefined;
+  /** 宿主能力门面（阶段3步骤3.4-c3-f）：经构造注入，协议层不 import kernel 实现。 */
+  private readonly host: HostFacade;
   /** 暴露守卫（Bearer 令牌鉴权；配置了令牌时实际请求全端点生效，OPTIONS 预检免鉴权）。 */
-  private readonly guard: ServerAuthGuard;
+  private readonly guard: HostAuthGuard;
 
   /**
    * @param options MCP 服务端选项（tools/context/gate/resources/prompts/extensions/cache/inputRequired）。
    * @param config 监听配置（host/port/path 与可选上限/令牌；令牌缺省回落 `ATTESTKERN_SERVE_TOKEN`）。
+   * @param host 宿主能力门面（阶段3步骤3.4-c3-f，必填）：日志/环境/限制/端口/鉴权经此注入。
    */
-  public constructor(options: McpHttpServerOptions, config: McpHttpServerConfig) {
+  public constructor(options: McpHttpServerOptions, config: McpHttpServerConfig, host: HostFacade) {
     this.authorize = config.authorize;
+    this.host = host;
     // 令牌的环境回落只在构造期解析一次；McpHttp.normalizeHttpConfig 保持纯函数。
     this.config = McpHttp.normalizeHttpConfig({
       ...config,
-      token: config.token ?? KernelEnv.current()[ServerAuthGuard.TOKEN_ENV] ?? '',
+      token: config.token ?? this.host.env.raw(this.host.auth.tokenEnv) ?? '',
     });
     this.bodyReader = new McpHttpBodyReader(this.config, (...args) => this.respondError(...args));
     this.info = options.serverInfo ?? { name: 'attestkern', version: '0.1.0' };
-    this.guard = new ServerAuthGuard(
+    this.guard = this.host.auth.create(
       this.config.token,
       McpHttpServer.originAllowlistOf(this.config.corsOrigin),
       // DNS rebinding 防线：Host 白名单跟随实际绑定地址（通配绑定交给 `'*'`）。
-      ServerAuthGuard.bindHostAllowList(this.config.host),
+      this.host.auth.bindHostAllowList(this.config.host),
     );
     this.transport = new McpSseResponseTransport((frame) => {
-      log.warn('mcp.http.unrouted', { event: frame.event });
+      this.host.log.warn('mcp.http.unrouted', { event: frame.event });
     });
-    this.mcp = new McpServer({ ...options, transport: this.transport });
+    this.mcp = new McpServer({ ...options, host: this.host, transport: this.transport });
     this.http = createServer((request, response) => {
       response.on('error', () => {
         // 客户端提前断开时写响应会触发 'error'；无监听会被 Node 22 升级为
@@ -109,7 +114,7 @@ export class McpHttpServer {
     // 2026-11-07 审计 P2：limits.json 的 http.maxConnections 此前只作用于应用 HttpServer，
     // MCP 端连接数无上限。Node 原生 maxConnections 在 accept 层生效（超出直接拒绝）。
     // 2026-12-12 CR4：改走 `httpMaxConnections`（配置 > env > 数据默认值），不再只读出厂值。
-    this.http.maxConnections = runtimeLimits.httpMaxConnections(config.limits);
+    this.http.maxConnections = this.host.limits.httpMaxConnections(config.limits);
   }
 
   /**
@@ -118,15 +123,15 @@ export class McpHttpServer {
    * @throws Error 非回环绑定且未配令牌时拒绝启动（fail-closed）；监听失败（端口占用/权限/地址不可用）时抛出可行动消息。
    */
   public async listen(): Promise<McpHttpListenAddress> {
-    if (!ServerAuthGuard.isLoopback(this.config.host) && this.authorize === undefined) {
+    if (!this.host.auth.isLoopback(this.config.host) && this.authorize === undefined) {
       throw new AttestError(ErrorCode.NOT_CONFIGURED, '非回环 MCP 服务需要配置 authorize');
     }
-    ServerAuthGuard.assertBindSafe(this.config.host, this.config.token || undefined);
+    this.host.auth.assertBindSafe(this.config.host, this.config.token || undefined);
     if (this.http.listening) {
       return Promise.resolve(McpHttp.listenAddressOf(this.http, this.config.host));
     }
     // 端口 0：先取 Fetch 可连接的临时端口（浏览器/Node 客户端对 6000 等坏端口直接拒绝）。
-    const port = this.config.port === 0 ? await SafePort.acquire(this.config.host) : this.config.port;
+    const port = this.config.port === 0 ? await this.host.ports.acquire(this.config.host) : this.config.port;
     return new Promise<McpHttpListenAddress>((resolve, reject) => {
       const cleanup = (): void => {
         this.http.off('error', onError);
@@ -201,7 +206,7 @@ export class McpHttpServer {
       // 于是默认形态（无令牌、回环绑定）把两道防线一起短路：任意网页都能通过
       // `evil.example` 的 Host 拿到工具列表/资源（配合宽松审批即本机执行）。
       // 兄弟服务端 agui/workbench 都是无条件校验，这里必须一致。
-      if (!this.guard.verify(request)) {
+      if (!this.guard.verify({ url: request.url, headers: request.headers })) {
         this.respondError(
           response,
           401,
@@ -226,7 +231,7 @@ export class McpHttpServer {
       }
       await this.handlePost(request, response);
     } catch (error) {
-      log.warn('mcp.http.request_failed', { message: McpHttpServer.messageOf(error) });
+      this.host.log.warn('mcp.http.request_failed', { message: McpHttpServer.messageOf(error) });
       if (!response.headersSent) {
         this.respondError(response, 500, McpProtocol.ERROR_INTERNAL, `MCP HTTP 内部错误`);
         return;
@@ -455,7 +460,7 @@ export class McpHttpServer {
       response.write(McpSseResponseTransport.encode(frame));
       if (response.writableLength > McpHttpServer.MAX_SSE_BACKLOG_BYTES) {
         // 慢/挂起的订阅者：断开而不是把通知帧无限堆进 ServerResponse 缓冲（2026-11-10 内存审计）。
-        log.warn('mcp.http.sse_backpressure', { requestId: String(id) });
+        this.host.log.warn('mcp.http.sse_backpressure', { requestId: String(id) });
         finish();
         return;
       }
@@ -479,7 +484,7 @@ export class McpHttpServer {
     try {
       await this.mcp.handle(message);
     } catch (error) {
-      log.warn('mcp.http.listen_failed', { message: McpHttpServer.messageOf(error) });
+      this.host.log.warn('mcp.http.listen_failed', { message: McpHttpServer.messageOf(error) });
       const data = JSON.stringify({
         jsonrpc: '2.0',
         id,

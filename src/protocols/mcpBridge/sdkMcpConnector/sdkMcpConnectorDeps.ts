@@ -1,6 +1,7 @@
 import type { Transport } from "@modelcontextprotocol/client";
 import type { StdioServerParameters } from "@modelcontextprotocol/client/stdio";
 import type { McpCtaContextPort } from "../../../contracts/ports/mcp/mcpCtaContextPort.ts";
+import type { HostFacade } from "../../../contracts/ports/host/hostFacade.ts";
 
 /**
  * 传输工厂注入缝（**可选**，缺省一律用官方 SDK 传输，缺省行为逐字不变）。
@@ -24,4 +25,9 @@ export interface SdkMcpConnectorDeps {
    * 缺省 undefined 时走 no-op 直连（无信封，行为不变）。
    */
   readonly ctaContext?: McpCtaContextPort | undefined;
+  /**
+   * 宿主能力门面（阶段3步骤3.4-c3-g）：日志 / 环境 / 网关鉴权头经此注入。
+   * 组合根注入；缺省 undefined 时日志 no-op、鉴权头走 env 默认（独立连接语义）。
+   */
+  readonly host?: HostFacade | undefined;
 }

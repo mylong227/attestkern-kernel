@@ -4,10 +4,9 @@ import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { CancellationClassifier } from '../../foundation/cancellationClassifier.ts';
-import { KernelEnv, log } from '../../kernel/protocolsSupport.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
-import { mcpConnector } from './mcpConnector.ts';
+import { McpConnector } from './mcpConnector.ts';
 import type { McpBridgeResult } from "./mcpGateway/mcpBridgeResult.ts";
 import type { BridgedTool } from "./mcpGateway/bridgedTool.ts";
 import type { McpCallToolResult, McpToolDescriptor } from './mcpProtocol.ts';
@@ -53,13 +52,14 @@ export class McpGateway {
   /** 连接器（构造时收敛，缺省手写实现）。 */
   private readonly connector: McpConnectorPort;
   /** 工具清单完整性固定（防 tool poisoning / 会话内 rug-pull）。 */
-  private readonly integrity = new McpToolIntegrity();
+  private readonly integrity: McpToolIntegrity;
   /** 网关是否已关闭（关闭后在飞的重连不得再登记连接/工具）。 */
   private closed = false;
 
   public constructor(private readonly options: McpGatewayOptions) {
+    const host = options.host;
     // 选项优先，其次 env；为空串/未设置则回落为「全部允许」。
-    const envRaw = KernelEnv.raw(ENV.mcpAllowlist);
+    const envRaw = host.env.raw(ENV.mcpAllowlist);
     const envAllow = envRaw
       ?.split(',')
       .map((s) => s.trim())
@@ -67,7 +67,9 @@ export class McpGateway {
     this.allowedServers =
       options.allowedServers ??
       (envAllow !== undefined && envAllow.length > 0 ? envAllow : undefined);
-    this.connector = options.connector ?? mcpConnector;
+    // 缺省手写连接器由组合根注入的 host 构造（user 选择：删除模块级单例）。
+    this.connector = options.connector ?? new McpConnector(host);
+    this.integrity = new McpToolIntegrity(host);
   }
 
   /** 已桥接的工具名（含服务器前缀）。 */
@@ -209,7 +211,7 @@ export class McpGateway {
         // 连接可能已自行退出；关闭失败不阻断下一次重连。
       }
     }
-    log.warn('mcp.server.exit', { server: name });
+    this.options.host.log.warn('mcp.server.exit', { server: name });
   }
 
   /**
@@ -243,10 +245,10 @@ export class McpGateway {
   private async reconnect(server: McpServerConfig): Promise<McpClientPort | undefined> {
     try {
       const client = await this.open(server);
-      log.info('mcp.reconnected', { server: server.name });
+      this.options.host.log.info('mcp.reconnected', { server: server.name });
       return client;
     } catch (error) {
-      log.warn('mcp.reconnect.failed', {
+      this.options.host.log.warn('mcp.reconnect.failed', {
         server: server.name,
         error: this.messageOf(error),
       });
@@ -271,9 +273,9 @@ export class McpGateway {
       if (this.closed) return;
       this.assertToolIntegrity(server.name, descriptors);
       this.replaceTools(server, descriptors);
-      log.info('mcp.tools.changed', { server: server.name, tools: descriptors.length });
+      this.options.host.log.info('mcp.tools.changed', { server: server.name, tools: descriptors.length });
     } catch (error) {
-      log.warn('mcp.tools.refresh_failed', {
+      this.options.host.log.warn('mcp.tools.refresh_failed', {
         server: server.name,
         error: this.messageOf(error),
       });
@@ -327,7 +329,7 @@ export class McpGateway {
       // 归属冲突（另一台服务器已占用该拼接名 / 同一份清单里重名）：拒绝注册并告警，绝不静默顶替。
       const owner = this.bridged.find((entry) => entry.name === name);
       if ((owner !== undefined && owner.server !== server.name) || accepted.has(name)) {
-        log.warn('mcp.gateway.tool_name_collision', {
+        this.options.host.log.warn('mcp.gateway.tool_name_collision', {
           server: server.name,
           tool: descriptor.name,
           owner: owner?.server ?? server.name,
@@ -360,7 +362,7 @@ export class McpGateway {
         this.options.registry.register(entry.definition, entry.handler);
         this.bridged.push(entry);
       } catch (error) {
-        log.warn('mcp.gateway.rollback_failed', { server, tool: entry.name, error: this.messageOf(error) });
+        this.options.host.log.warn('mcp.gateway.rollback_failed', { server, tool: entry.name, error: this.messageOf(error) });
       }
     }
   }
@@ -406,7 +408,7 @@ export class McpGateway {
       return { callId, ok: false, error: `MCP 服务器未连接: ${String(server.name)}` };
     }
     try {
-      const result = await McpTaskDriver.call(client, { name: remoteName, args }, context);
+      const result = await McpTaskDriver.call(client, { name: remoteName, args }, context, this.options.host);
       return McpGateway.toToolResult(callId, result);
     } catch (error) {
       if (ApprovalSuspendedError.is(error) || CancellationClassifier.isCancelled(error)) throw error;

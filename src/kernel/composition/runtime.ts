@@ -52,6 +52,7 @@ import { AuditRecorderFactory } from '../receipts/auditRecorder/auditRecorderFac
 import { AuthorizationLedgerFactory } from '../receipts/authorizationLedger/authorizationLedgerFactory.ts';
 import { McpToolObserverFactory } from './mcpToolObserverFactory.ts';
 import { McpCtaContext } from './mcpCtaContext.ts';
+import { DefaultHostFacade } from './defaultHostFacade.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -129,7 +130,7 @@ export class Runtime {
       auditRecorderFactory: new AuditRecorderFactory(), // 3.2-b 审计 / 3.2-c 授权台账 / 3.4-c3-c MCP 观察者三工厂由组合根装配
       authorizationLedgerFactory: new AuthorizationLedgerFactory(),
       mcpToolObserverFactory: new McpToolObserverFactory(),
-      mcpCtaContext: new McpCtaContext(), // 3.4-c3-e：CTA 上下文实例，owner=Runtime，注入 MCP 连接器
+      mcpCtaContext: new McpCtaContext(), host: new DefaultHostFacade(), // 3.4-c3-e/f：CTA 上下文 + 宿主能力门面，owner=Runtime
       flags: RuntimeFlags.fromProcess(), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
       envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
       model: config.model,

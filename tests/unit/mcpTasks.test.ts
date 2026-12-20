@@ -1,6 +1,7 @@
 /**
  * MCP Tasks 扩展：tools/call 返回 task，tasks/get / tasks/update / tasks/cancel 与能力声明。
  */
+import { testHost } from '../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
@@ -71,6 +72,7 @@ test('MCP Tasks：异步工具返回 task；get/update/cancel 闭环；能力声
   const transport = new CaptureTransport();
   const executed = { count: 0 };
   const server = new McpServer({
+    host: testHost,
     transport,
     tools: tools(executed),
     context: { sessionId: 'mcp-tasks', workspaceRoot: '.' },
@@ -122,6 +124,7 @@ test('MCP Tasks：未注入任务端口时 tools/call 同步执行且 tasks/get 
   const transport = new CaptureTransport();
   const executed = { count: 0 };
   const server = new McpServer({
+    host: testHost,
     transport,
     tools: tools(executed),
     context: { sessionId: 'mcp-tasks', workspaceRoot: '.' },
@@ -150,6 +153,7 @@ test('MCP Tasks + CTA：异步任务创建透传 _meta.ctxIsolation', async () =
     cancel: async () => undefined,
   };
   const server = new McpServer({
+    host: testHost,
     transport,
     tools: tools(executed),
     context: { sessionId: 'mcp-tasks', workspaceRoot: '.' },
@@ -176,6 +180,7 @@ test('CR2 M1：tools/call 出站按 UTF-8 字节截断（不放大、不切代�
   const limit = McpMethodService.MAX_RESULT_BYTES;
   const huge = '😀'.repeat(Math.ceil(limit / 4) + 100);
   const server = new McpServer({
+    host: testHost,
     transport,
     tools: {
       name: 'big-tools',

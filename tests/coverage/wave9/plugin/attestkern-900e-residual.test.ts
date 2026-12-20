@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
+import { testHost } from '../../../fixtures/testHost.ts';
 import type { RpcMessage } from '../../../../src/foundation/jsonRpc.ts';
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
@@ -78,7 +79,7 @@ class ServerFixture {
       list: () => [{ name: 'a-first', description: 'a', parameters: { type: 'object', properties: {} } }],
       execute: async (call) => ({ callId: call.id, ok: true, output: `out:${call.name}` }),
     };
-    this.server = new McpServer({ ...options, transport: this.transport, tools, context });
+    this.server = new McpServer({ ...options, host: testHost, transport: this.transport, tools, context });
   }
 
   public async call(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
@@ -136,7 +137,7 @@ test('McpAuthFlow：state 匹配但 code 为空 ⇒ INVALID_ARGUMENT「缺少 co
             void fetch(`${redirect}?code=&state=${state}`).catch(() => undefined);
           }, 20);
         },
-      }),
+      }, testHost),
     /缺少 code/u,
   );
   await new Promise<void>((resolve) => endpoint.close(() => resolve()));

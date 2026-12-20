@@ -8,6 +8,7 @@
  *  - 非 `Error` 抛出（`String(error)` 兜底）。
  */
 import assert from 'node:assert/strict';
+import { testHost } from '../../../fixtures/testHost.ts';
 import { describe, test } from 'vitest';
 
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
@@ -44,6 +45,7 @@ const optionsOf = (
   transport: Transport,
   extra: Partial<McpServerOptions> = {},
 ): McpServerOptions => ({
+  host: testHost,
   transport,
   tools: toolsOf(),
   context: { sessionId: 'attestkern-400a-mcp-server', workspaceRoot: '.' },

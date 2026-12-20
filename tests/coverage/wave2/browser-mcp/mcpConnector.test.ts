@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 
 import { McpConnector } from '../../../../src/protocols/mcp/mcpConnector.ts';
-import { mcpStdioTransport } from '../../../../src/protocols/mcp/mcpStdioTransport.ts';
+import { McpStdioTransport } from '../../../../src/protocols/mcp/mcpStdioTransport.ts';
+import { testHost } from '../../../fixtures/testHost.ts';
 import { McpStatelessClient } from '../../../../src/protocols/mcp/mcpStatelessClient.ts';
 import { McpProtocolNegotiator } from '../../../../src/protocols/mcp/mcpProtocolNegotiator.ts';
 import type { McpInitializeResult } from '../../../../src/contracts/ports/mcp/mcpProtocolTypes.ts';
@@ -58,21 +59,22 @@ afterEach(() => {
 });
 
 const stubLaunch = (handle: FakeHandle) =>
-  vi.spyOn(mcpStdioTransport, 'launch').mockReturnValue(
-    handle as unknown as ReturnType<typeof mcpStdioTransport.launch>,
+  vi.spyOn(McpStdioTransport.prototype, 'launch').mockReturnValue(
+    handle as unknown as ReturnType<McpStdioTransport['launch']>,
   );
 
 test('isAllowed：未配置 = 放行；逗号白名单精确匹配；空项忽略', () => {
-  assert.equal(McpConnector.isAllowed('a', {}), true);
-  assert.equal(McpConnector.isAllowed('a', { ATTESTKERN_MCP_ALLOWLIST: '   ' }), true);
-  assert.equal(McpConnector.isAllowed('a', { ATTESTKERN_MCP_ALLOWLIST: 'a, b ,,c' }), true);
-  assert.equal(McpConnector.isAllowed('b', { ATTESTKERN_MCP_ALLOWLIST: 'a, b ,,c' }), true);
-  assert.equal(McpConnector.isAllowed('z', { ATTESTKERN_MCP_ALLOWLIST: 'a,b' }), false);
+  const connector = new McpConnector(testHost);
+  assert.equal(connector.isAllowed('a', {}), true);
+  assert.equal(connector.isAllowed('a', { ATTESTKERN_MCP_ALLOWLIST: '   ' }), true);
+  assert.equal(connector.isAllowed('a', { ATTESTKERN_MCP_ALLOWLIST: 'a, b ,,c' }), true);
+  assert.equal(connector.isAllowed('b', { ATTESTKERN_MCP_ALLOWLIST: 'a, b ,,c' }), true);
+  assert.equal(connector.isAllowed('z', { ATTESTKERN_MCP_ALLOWLIST: 'a,b' }), false);
 });
 
 test('connect：白名单拒绝 / 远端 url 拒绝 / 缺 command 拒绝', async () => {
-  const launch = vi.spyOn(mcpStdioTransport, 'launch');
-  const connector = new McpConnector();
+  const launch = vi.spyOn(McpStdioTransport.prototype, 'launch');
+  const connector = new McpConnector(testHost);
   vi.stubEnv('ATTESTKERN_MCP_ALLOWLIST', 'allowed');
   await assert.rejects(connector.connect({ name: 'other', command: 'node' }), /白名单/u);
   vi.unstubAllEnvs();
@@ -91,7 +93,7 @@ test('connect：auto 首试 stateless-v2 成功，并透传启动参数', async 
   const statelessInit = vi
     .spyOn(McpStatelessClient.prototype, 'initialize')
     .mockResolvedValue(INFO);
-  const connector = new McpConnector();
+  const connector = new McpConnector(testHost);
   const connection = await connector.connect(
     {
       name: 'local',
@@ -122,14 +124,14 @@ test('connect：auto 首试 stateless-v2 成功，并透传启动参数', async 
 test('connect：发现失败拒绝连接，不回退旧版 initialize', async () => {
   const handle = new FakeHandle(); stubLaunch(handle);
   const discovery = vi.spyOn(McpStatelessClient.prototype, 'initialize').mockRejectedValue(new Error('discover-unsupported'));
-  await assert.rejects(new McpConnector().connect({ name: 'old', command: 'node' }), /discover-unsupported/u);
+  await assert.rejects(new McpConnector(testHost).connect({ name: 'old', command: 'node' }), /discover-unsupported/u);
   assert.equal(discovery.mock.calls.length, 1); assert.equal(handle.closes, 1);
 });
 
 test('connect：非 Error 的发现失败同样拒绝，不触发旧协议', async () => {
   const handle = new FakeHandle(); stubLaunch(handle);
   const discovery = vi.spyOn(McpStatelessClient.prototype, 'initialize').mockRejectedValue('raw-failure');
-  await assert.rejects(new McpConnector().connect({ name: 'raw', command: 'node' }), (error) => error === 'raw-failure');
+  await assert.rejects(new McpConnector(testHost).connect({ name: 'raw', command: 'node' }), (error) => error === 'raw-failure');
   assert.equal(discovery.mock.calls.length, 1); assert.equal(handle.closes, 1);
 });
 
@@ -140,7 +142,7 @@ test('connect：握手彻底失败时关闭传输并抛出', async () => {
   vi.spyOn(McpStatelessClient.prototype, 'initialize').mockRejectedValue(failure);
 
   await assert.rejects(
-    new McpConnector().connect({ name: 'bad', command: 'node' }),
+    new McpConnector(testHost).connect({ name: 'bad', command: 'node' }),
     (error: unknown) => {
       assert.equal(error, failure);
       return true;
@@ -153,16 +155,16 @@ test('connect：显式最新版可用，legacy 配置在启动前拒绝', async 
   const handle = new FakeHandle(); stubLaunch(handle);
   vi.spyOn(McpStatelessClient.prototype, 'initialize').mockResolvedValue(INFO);
   vi.stubEnv('ATTESTKERN_MCP_PROTOCOL', '2026-07-28');
-  const connection = await new McpConnector().connect({ name: 'new', command: 'node' }); connection.close();
+  const connection = await new McpConnector(testHost).connect({ name: 'new', command: 'node' }); connection.close();
   vi.stubEnv('ATTESTKERN_MCP_PROTOCOL', 'legacy');
-  await assert.rejects(new McpConnector().connect({ name: 'old', command: 'node' }), /不再支持/u);
+  await assert.rejects(new McpConnector(testHost).connect({ name: 'old', command: 'node' }), /不再支持/u);
 });
 
 test('connect：onExit 在传输失败时通知监听者', async () => {
   const handle = new FakeHandle();
   stubLaunch(handle);
   vi.spyOn(McpStatelessClient.prototype, 'initialize').mockResolvedValue(INFO);
-  const connection = await new McpConnector().connect({ name: 'watch', command: 'node' });
+  const connection = await new McpConnector(testHost).connect({ name: 'watch', command: 'node' });
 
   const seen: string[] = [];
   connection.onExit?.(() => {
@@ -181,7 +183,7 @@ test('connect：进程失败先于握手时按失败处理并关闭传输', asyn
   stubLaunch(handle);
   vi.spyOn(McpStatelessClient.prototype, 'initialize').mockReturnValue(new Promise<never>(() => undefined));
 
-  const pending = new McpConnector().connect({ name: 'die', command: 'node' });
+  const pending = new McpConnector(testHost).connect({ name: 'die', command: 'node' });
   handle.failureDeferred.reject(new Error('spawn-error'));
   await assert.rejects(pending, /spawn-error/u);
   assert.equal(handle.closes, 1);

@@ -1,5 +1,4 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
-import { Id } from '../../kernel/protocolsSupport.ts';
 import type { AcpAuthentication } from './acpAuthentication.ts';
 import type { AcpSessionUpdate } from './acpProtocol.ts';
 import { ACP_ERROR_INVALID_PARAMS } from './acpProtocol.ts';
@@ -29,6 +28,8 @@ export class AcpSessionLifecycle {
   private readonly settlePermissions: (permissionIds: readonly number[]) => void;
   /** 打开中的会话（并发 resume/load 同一 id 时复用同一 Promise，避免覆盖注册表）。 */
   private readonly opening = new Map<string, Promise<AcpSessionState>>();
+  /** 带前缀的 ID 生成（由构造注入）。 */
+  private readonly nextId: (prefix?: string) => string;
 
   /**
    * @param options 会话表、认证状态与三个协作者回调。
@@ -39,6 +40,7 @@ export class AcpSessionLifecycle {
     this.openSession = options.openSession;
     this.sendUpdate = options.sendUpdate;
     this.settlePermissions = options.settlePermissions;
+    this.nextId = options.nextId;
   }
 
   /**
@@ -50,7 +52,7 @@ export class AcpSessionLifecycle {
     this.auth.require();
     const record = AcpValidation.recordOf(params);
     const cwd = AcpValidation.requireAbsoluteCwd(record);
-    const sessionId = Id.id('sess');
+    const sessionId = this.nextId('sess');
     const state = await this.openSession(sessionId, cwd);
     this.registry.touch(state);
     return { sessionId: state.id };

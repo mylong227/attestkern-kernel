@@ -15,6 +15,7 @@
  *  - MCP-1 fallback 路径静默丢门禁；
  *  - MCP-2 装配器用新建 ToolGate 替代 runtime.gate（绕过计划态/RBAC）。
  */
+import { testHost } from '../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer as createNetServer, connect as netConnect } from 'node:net';
@@ -423,6 +424,7 @@ test('m9-polish-mcp-fallback-gate：fallback 路径不会静默丢掉调用方�
   let captured: McpServeOptions | undefined;
   const gate = { gate: async (): Promise<ToolResult | undefined> => undefined };
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => ({
       available: true,
       supports20260728: false,

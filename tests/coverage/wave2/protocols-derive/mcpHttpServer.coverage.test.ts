@@ -3,6 +3,7 @@
  *
  * 全部监听 `127.0.0.1:0`（内核分配端口），客户端用 `fetch` 打本机地址；不出网。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
@@ -57,7 +58,7 @@ class Harness {
   public port = 0;
 
   public constructor(config: McpHttpServerConfig = { host: '127.0.0.1', port: 0 }) {
-    this.server = new McpHttpServer(optionsOf(), config);
+    this.server = new McpHttpServer(optionsOf(), config, testHost);
   }
 
   public async start(): Promise<this> {
@@ -326,7 +327,7 @@ describe('McpHttpServer 路由与错误口径', () => {
         return { ok: true };
       },
     };
-    const server = new McpHttpServer(optionsOf({ cta }), { host: '127.0.0.1', port: 0 });
+    const server = new McpHttpServer(optionsOf({ cta }), { host: '127.0.0.1', port: 0 }, testHost);
     const address = await server.listen();
     const base = `http://127.0.0.1:${String(address.port)}`;
     const request = async (header: string): Promise<Response> =>
@@ -366,7 +367,7 @@ describe('McpHttpServer 路由与错误口径', () => {
         if (decision === 'throw') throw new Error('鉴权器坏了');
         return decision === 'allow';
       },
-    });
+    }, testHost);
     const address = await server.listen();
     const base = `http://127.0.0.1:${String(address.port)}`;
     const call = async (): Promise<Response> =>
@@ -422,7 +423,7 @@ describe('McpHttpServer 补充：CORS 通配与 CTA 头合并', () => {
           return { ok: true };
         },
       },
-    }), { host: '127.0.0.1', port: 0 });
+    }), { host: '127.0.0.1', port: 0 }, testHost);
     const address = await server.listen();
     const base = `http://127.0.0.1:${String(address.port)}`;
     try {
@@ -478,7 +479,7 @@ describe('McpHttpServer 补充：CORS 通配与 CTA 头合并', () => {
 
 describe('McpHttpServer 监听与 SSE', () => {
   test('listen：重复调用回报同一地址；close 幂等；未监听时 close 直接完成', async () => {
-    const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+    const server = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
     await server.close();
     const first = await server.listen();
     const second = await server.listen();
@@ -488,12 +489,12 @@ describe('McpHttpServer 监听与 SSE', () => {
   });
 
   test('listen：非回环无 authorize 拒绝启动；端口占用给出可行动错误', async () => {
-    const strict = new McpHttpServer(optionsOf(), { host: '0.0.0.0', port: 0 });
+    const strict = new McpHttpServer(optionsOf(), { host: '0.0.0.0', port: 0 }, testHost);
     await assert.rejects(() => strict.listen(), /非回环 MCP 服务需要配置 authorize/u);
     await strict.close();
-    const first = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 });
+    const first = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: 0 }, testHost);
     const address = await first.listen();
-    const conflicting = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: address.port });
+    const conflicting = new McpHttpServer(optionsOf(), { host: '127.0.0.1', port: address.port }, testHost);
     try {
       await assert.rejects(() => conflicting.listen(), /监听失败/u);
     } finally {

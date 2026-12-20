@@ -19,8 +19,8 @@ import type { McpConnectionHandle, McpConnectorPort } from '../../contracts/port
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 import { McpAuthProvider } from '../mcp/mcpAuthProvider.ts';
 import { NoopMcpCtaContext } from '../../contracts/ports/mcp/noopMcpCtaContext.ts';
+import { NoopHostLogger } from '../../contracts/ports/host/noopHostLogger.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
-import { log } from '../../kernel/protocolsSupport.ts';
 import { SdkMcpClientAdapter, type SdkMcpClientOptions } from './sdkMcpClientAdapter.ts';
 import type { SdkMcpConnectorOptions } from "./sdkMcpConnector/sdkMcpConnectorOptions.ts";
 export type { SdkMcpConnectorDeps } from "./sdkMcpConnector/sdkMcpConnectorDeps.ts";
@@ -62,9 +62,16 @@ export class SdkMcpConnector implements McpConnectorPort {
       clientVersion: this.options.clientVersion ?? SdkMcpConnector.DEFAULT_CLIENT.version,
       timeoutMs,
       ctaContext,
+      ...(this.deps.host !== undefined ? { host: this.deps.host } : {}),
     };
     if (server.url !== undefined) {
-      const headers = await McpAuthProvider.headersOf(server);
+      const headers = await McpAuthProvider.headersOf(
+        server,
+        this.deps.host?.env.current() ?? {},
+        undefined,
+        undefined,
+        this.deps.host?.log ?? new NoopHostLogger(),
+      );
       return await SdkMcpConnector.connectRemote(server, clientOptions, this.deps, headers);
     }
     return await SdkMcpConnector.connectStdio(server, clientOptions, this.deps);
@@ -166,7 +173,7 @@ export class SdkMcpConnector implements McpConnectorPort {
         clientOptions,
       );
     } catch (streamableError) {
-      log.info('mcp.sdk.remote.fallback_sse', {
+      (deps.host?.log ?? new NoopHostLogger()).info('mcp.sdk.remote.fallback_sse', {
         server: server.name,
         reason:
           ErrorMessage.of(streamableError),

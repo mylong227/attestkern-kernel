@@ -16,4 +16,9 @@ export interface McpStatelessMetaOptions {
   readonly trace?: McpTraceCarrier | (() => McpTraceCarrier | undefined) | undefined;
   /** 是否在 `_meta` 中注入 trace 上下文（默认 true）。 */
   readonly tracePropagation?: boolean | undefined;
+  /**
+   * 当前异步上下文的 trace id（由组合根经 host.log.currentTrace 注入；阶段3步骤3.4-c3-g）。
+   * 缺省 undefined：只用协议层自己的 {@link McpTraceContext} 载体，不读 kernel trace。
+   */
+  readonly currentTrace?: (() => string | undefined) | undefined;
 }

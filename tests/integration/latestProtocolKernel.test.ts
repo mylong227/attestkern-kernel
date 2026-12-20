@@ -9,7 +9,7 @@ import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
 import { MemoryStorage } from '../../src/adaptersPublic.ts';
 import type { A2aHttpServer, A2aAgentCard } from '../../src/protocolsPublic.ts';
-import { SafePort } from '../../src/kernel/protocolsSupport.ts';
+import { testHost } from '../fixtures/testHost.ts';
 
 const roots: string[] = []; const kernels: AttestKernel[] = [];
 const modelOf = (outputs: readonly ModelOutput[]): ModelPort => {
@@ -31,7 +31,7 @@ afterEach(async () => { vi.useRealTimers(); for (const kernel of kernels.splice(
 describe('官方协议到真实内核的接线', () => {
   it('内核在 A2A 绑定端口期间关闭，不遗留监听', async () => {
     const kernel = await create(modelOf([]));
-    const port = await SafePort.acquire('127.0.0.1');
+    const port = await testHost.ports.acquire('127.0.0.1');
     const opening = kernel.serveA2a({ port });
     const rejected = expect(opening).rejects.toThrow(/关闭/);
     await kernel.close();

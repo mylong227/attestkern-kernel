@@ -8,6 +8,7 @@
  * - MCP 补：精确 origin 白名单、CTA 头合并的三种消息形态、裸 URL 错误；
  * - SKILL.md 补：YAML 分支的字段过滤，以及**可选 `yaml` 解析失败时的单行回退**全路径。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { afterAll, test } from 'vitest';
@@ -98,6 +99,7 @@ test('McpHttpServer：精确 origin 白名单 + CTA 头的三种消息形态', a
       },
     },
     { host: '127.0.0.1', port: 0, corsOrigin: 'http://ui.example' },
+  testHost
   );
   const address = await server.listen();
   const base = `http://127.0.0.1:${String(address.port)}`;
@@ -162,7 +164,7 @@ test('McpHttpServer：精确 origin 白名单 + CTA 头的三种消息形态', a
 });
 
 test('McpHttpServer：非法请求 URL ⇒ 400（不是进程崩溃）', async () => {
-  const server = new McpHttpServer(mcpOptions(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(mcpOptions(), { host: '127.0.0.1', port: 0 }, testHost);
   const address = await server.listen();
   try {
     const raw = await rawRequest(address.port, 'GET http://[ HTTP/1.1');
@@ -174,7 +176,7 @@ test('McpHttpServer：非法请求 URL ⇒ 400（不是进程崩溃）', async (
 });
 
 test('McpHttpServer：单条与批量响应选择、通知不产生响应', async () => {
-  const server = new McpHttpServer(mcpOptions(), { host: '127.0.0.1', port: 0 });
+  const server = new McpHttpServer(mcpOptions(), { host: '127.0.0.1', port: 0 }, testHost);
   const address = await server.listen();
   const base = `http://127.0.0.1:${String(address.port)}`;
   const headers = { 'content-type': 'application/json', accept: 'application/json' };
@@ -405,12 +407,12 @@ test('WorkbenchServer 与 McpHttpServer：端口占用给出可行动失败', as
     await second.close();
   }
 
-  const mcpFirst = new McpHttpServer(mcpOptions(), { host: '127.0.0.1', port: 0 });
+  const mcpFirst = new McpHttpServer(mcpOptions(), { host: '127.0.0.1', port: 0 }, testHost);
   const mcpAddress = await mcpFirst.listen();
   const mcpSecond = new McpHttpServer(mcpOptions(), {
     host: '127.0.0.1',
     port: mcpAddress.port,
-  });
+  }, testHost);
   try {
     await assert.rejects(() => mcpSecond.listen(), /监听失败/u);
   } finally {

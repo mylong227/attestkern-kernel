@@ -6,11 +6,11 @@
  *     行为等价无需重新验证——identity 相等即证明 facade 零改写。
  *  2. foundation 是纯算法叶子：不 import kernel/protocols/contracts 运行时实现
  *     （archCheck 已机检跨层边，本测试补源码级断言）。
- *  3. protocols 不再从 protocolsSupport 直连这批纯算法符号（防回归：边界只能收窄）。
+ *  3. protocols 不再 import kernel 内部路径（HostFacade 大工程后边界只收不扩）。
  */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'vitest';
 
 import { ConfigSections as ConfigSectionsFacade } from '../../src/kernel/config/configSections.ts';
@@ -82,14 +82,6 @@ test('foundation 源码不含对 kernel/protocols 的运行时 import', () => {
   }
 });
 
-const PURE_SYMBOLS = [
-  'Jcs', 'Shape', 'Canonical', 'SecretRedactor', 'ErrorMessage', 'CancelledError',
-  'CancellationClassifier', 'jsonRpc', 'RpcMessage', 'RpcRequest', 'RpcResponse',
-  'RpcNotification', 'RpcError', 'PendingRequests', 'StepCancellation',
-  'ApprovalSuspendedError', 'WorkflowStepResults', 'Transport',
-  'ENV', 'EnvName', 'ConfigSections',
-];
-
 test('WorkflowStepResults 的完成判定委托 foundation 单一口径（行为等价）', () => {
   const cases = [
     { interrupted: false, persisted: true },
@@ -106,7 +98,7 @@ test('WorkflowStepResults 的完成判定委托 foundation 单一口径（行为
   );
 });
 
-test('protocols 不再从 protocolsSupport 直连纯算法符号（边界只收不扩）', () => {
+test('protocols 不再 import kernel 内部路径（边界只收不扩）', () => {
   const protocolsDir = join(SRC, 'protocols');
   const files: string[] = [];
   const walk = (dir: string): void => {
@@ -117,20 +109,21 @@ test('protocols 不再从 protocolsSupport 直连纯算法符号（边界只收�
     }
   };
   walk(protocolsDir);
+  let checks = 0;
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
     for (const line of text.split('\n')) {
-      if (!line.includes('protocolsSupport.ts')) continue;
-      // 把 import 大括号里的符号逐字比对，命中即泄漏
-      const brace = line.match(/\{([^}]+)\}/);
-      const symbols = brace?.[1];
-      if (symbols === undefined) continue;
-      for (const sym of symbols.split(',').map((s) => s.trim())) {
-        assert.ok(
-          !PURE_SYMBOLS.includes(sym),
-          `${relative(ROOT, file)} 仍从 protocolsSupport 导入纯算法符号 ${sym}`,
-        );
-      }
+      const trimmed = line.trim();
+      if (trimmed.startsWith('//') || trimmed.startsWith('*')) continue;
+      const spec = line.match(/\bfrom\s+['"](\.[^'"]+)['"]/)?.[1];
+      if (spec === undefined) continue;
+      const target = join(dirname(file), spec).split('\\').join('/');
+      assert.ok(
+        !target.includes('/kernel/'),
+        `${relative(ROOT, file)} 仍从 kernel 内部导入：${spec}`,
+      );
+      checks += 1;
     }
   }
+  assert.ok(checks > 0, 'protocols 目录未扫描到任何相对 import（遍历回归？）');
 });

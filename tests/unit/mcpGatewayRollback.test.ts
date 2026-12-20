@@ -18,6 +18,7 @@ import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContex
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { ToolRegistryPort } from '../../src/contracts/ports/tool/toolRegistryPort.ts';
+import { testHost } from '../fixtures/testHost.ts';
 
 const context: ToolContext = { sessionId: 'sess-rollback' } as ToolContext;
 const descriptorOf = (name: string): McpToolDescriptor => ({
@@ -85,6 +86,7 @@ test('McpGateway：工具清单替换失败时旧清单原样装回（原子性�
 
   const registry = new MemoryRegistry();
   const gateway = new McpGateway({
+    host: testHost,
     registry,
     context,
     servers: [{ name: 'srv-a', command: 'cmd', args: [] } as McpServerConfig],

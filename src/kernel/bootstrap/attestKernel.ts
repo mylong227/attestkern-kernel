@@ -52,6 +52,7 @@ import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
 import { log } from '../util/logger.ts';
 import { A2aHost } from '../composition/a2aHost.ts';
+import { DefaultHostFacade } from '../composition/defaultHostFacade.ts';
 import type { A2aServerOptions } from '../../contracts/ports/a2aServerOptions.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
@@ -59,7 +60,7 @@ export class AttestKernel {
   private readonly a2aHost: A2aHost;
 
   /** 显式启动 A2A 1.0 HTTP 服务；绑定本内核 Agent 并纳入 close 生命周期。 */
-  public serveA2a(options: Omit<A2aServerOptions, 'agent' | 'defaults'> = {}): ReturnType<A2aHost['open']> {
+  public serveA2a(options: Omit<A2aServerOptions, 'agent' | 'defaults' | 'hostFacade'> = {}): ReturnType<A2aHost['open']> {
     if (this.closed !== undefined) throw new AttestError(ErrorCode.NOT_READY, '内核已关闭');
     return this.a2aHost.open(options);
   }
@@ -102,7 +103,7 @@ export class AttestKernel {
     this.config = parts.config;
     this.runtime = parts.runtime;
     this.agent = parts.agent;
-    this.a2aHost = new A2aHost(this.agent);
+    this.a2aHost = new A2aHost(this.agent, this.runtime.host ?? new DefaultHostFacade());
     this.model = parts.model;
     this.storage = parts.storage;
     this.events = parts.events;

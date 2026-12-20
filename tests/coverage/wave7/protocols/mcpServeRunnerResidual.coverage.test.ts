@@ -4,6 +4,7 @@
  * SDK 包与适配器全部 **mock**：本用例只验证「选择 → 上报 → 起服务」的接线，
  * 不加载真实 SDK、不启动 stdio 常驻进程（run 返回的 never Promise 不 await）。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
@@ -71,6 +72,7 @@ test('McpServeRunner：SDK 可用时走 SDK 并如实上报实际协议版本', 
   const selections: McpServeResult[] = [];
   const messages: string[] = [];
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => ({
       available: true,
       version: '2.0.0',
@@ -92,6 +94,7 @@ test('McpServeRunner：SDK 可用时走 SDK 并如实上报实际协议版本', 
 test('McpServeRunner：SDK 启动失败时回退内置实现并说明原因', async () => {
   const selections: McpServeResult[] = [];
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => ({ available: true, version: '2.0.0', supports20260728: true }) as never,
     createSdkServer: async () => {
       throw new Error('starter-boom');
@@ -110,6 +113,7 @@ test('McpServeRunner：SDK 不可用时回落内置 stdio 实现并打印原因'
   const selections: McpServeResult[] = [];
   const messages: string[] = [];
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => ({ available: false, reason: 'SDK 缺失' }) as never,
     write: (text: string) => messages.push(text),
   });

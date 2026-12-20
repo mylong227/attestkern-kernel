@@ -4,6 +4,7 @@
  * 口径：全部走内存传输替身（不 spawn、不出网）；会话运行时由工厂替身注入。
  * 断言聚焦「协议可见结果」——响应/错误码/通知帧，而不是内部字段。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 import { AttestError, ErrorCode } from '../../../../src/contracts/errors/attestError.ts';
@@ -231,7 +232,7 @@ class Harness {
       ...(options.permissionTimeoutMs !== undefined ? { permissionTimeoutMs: options.permissionTimeoutMs } : {}),
       ...(options.requireAuth !== undefined ? { requireAuth: options.requireAuth } : {}),
       ...(options.authenticator !== undefined ? { authenticator: options.authenticator } : {}),
-    });
+    }, testHost);
     this.running = this.server.run();
   }
 
@@ -971,7 +972,7 @@ describe('AcpServer run/close 生命周期', () => {
     const server = new AcpServer({
       transport,
       sessionFactory: (options) => factory.create(options),
-    });
+    }, testHost);
     const running = server.run();
     server.close();
     await running;

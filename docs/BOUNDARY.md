@@ -11,7 +11,7 @@
 | # | 规则 | 判据 |
 | - | ---- | ---- |
 | 1 | **contracts 是叶子且零 `node:`**：只能依赖 `contracts`，不得回指 `kernel` / `protocols`；不得出现任何 `node:` 内建引用（含动态 import，单双引号都算） | `scripts/boundaryCheck.ts` 规则 1/6；`scripts/archCheck.ts` 拒绝 `contracts` 的任何跨层边 |
-| 2 | **protocols 只经单一支撑面**：取用内核能力只能 import `src/kernel/protocolsSupport.ts`（纯 re-export、零逻辑）；纯算法（JCS/JSON-RPC/Canonical/Shape/SecretRedactor/ErrorMessage/CancelledError/CancellationClassifier）例外——可直接 import `src/foundation/`（阶段3步骤3.4-a 起，foundation 是任何层可依赖的纯算法叶子，不属"内核能力"） | `boundaryCheck` 规则 2：目标路径必须**精确**以 `/kernel/protocolsSupport.ts` 结尾，同名变体不算放行；`archCheck` 允许 `protocols → foundation` |
+| 2 | **protocols 零 kernel 内部穿透**：不得 import `kernel/**` 内部路径；取用内核能力只经公开 `HostFacade`/`AgentPort` 端口（组合根装配）；纯算法（JCS/JSON-RPC/Canonical/Shape/SecretRedactor/ErrorMessage/CancelledError/CancellationClassifier）可直接 import `src/foundation/`（foundation 是任何层可依赖的纯算法叶子，不属"内核能力"） | `boundaryCheck` 规则 2：任何 `protocols → kernel` 内部边即红（含相似目录名）；`archCheck` 同口径拒绝图上跨层边，允许 `protocols → foundation` 与公开端口 |
 | 3 | **kernel 不依赖 protocols**：例外仅组合根两处——`src/kernel/composition/`（装配层）与 `src/kernel/bootstrap/`（启动装配层）；MCP 桥已物理归位 `src/protocols/mcpBridge/`，不再需要特例 | `boundaryCheck` 规则 3；`archCheck` 同口径检查图上的跨层边 |
 | 4 | **src 零 apps 引用**：应用层不在本仓，任何 `apps/` 路径引用都是回指 | `boundaryCheck` 规则 4 |
 | 5 | **契约纯净**：`contracts` 内只许相对路径导入，零第三方包、零实现符号 | `boundaryCheck` 规则 5 |

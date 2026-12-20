@@ -17,7 +17,9 @@ McpConnectionHandle,
 McpConnectorPort,
 } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
-import { mcpConnector } from '../mcp/mcpConnector.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
+import { McpConnector } from '../mcp/mcpConnector.ts';
 import { SdkMcpConnector } from './sdkMcpConnector.ts';
 import type { SdkPreferredMcpConnectorDeps } from "./sdkPreferredMcpConnector/sdkPreferredMcpConnectorDeps.ts";
 export type { SdkPreferredMcpConnectorDeps } from "./sdkPreferredMcpConnector/sdkPreferredMcpConnectorDeps.ts";
@@ -38,8 +40,24 @@ export class SdkPreferredMcpConnector implements McpConnectorPort {
    */
   public constructor(deps: SdkPreferredMcpConnectorDeps = {}) {
     this.sdk = deps.sdk ?? new SdkMcpConnector({}, deps.ctaContext === undefined ? {} : { ctaContext: deps.ctaContext });
-    this.fallback = deps.fallback ?? mcpConnector;
+    this.fallback = deps.fallback ?? new McpConnector(
+      SdkPreferredMcpConnector.hostOf(deps.host),
+    );
     this.write = deps.write ?? ((text) => process.stderr.write(text));
+  }
+
+  /**
+   * 解析宿主能力门面：缺省手写回退连接器必须由组合根装配（fail-closed）。
+   * 注入 fallback 的测试夹具不经过此处，不要求 HostFacade。
+   */
+  private static hostOf(host: HostFacade | undefined): HostFacade {
+    if (host === undefined) {
+      throw new AttestError(
+        ErrorCode.NOT_CONFIGURED,
+        '宿主能力门面未装配：SdkPreferredMcpConnector 缺省手写回退需要 host（组合根注入）',
+      );
+    }
+    return host;
   }
 
   /**

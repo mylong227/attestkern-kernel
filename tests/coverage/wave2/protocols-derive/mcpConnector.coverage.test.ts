@@ -10,6 +10,7 @@ import { describe, test } from 'vitest';
 
 import { McpConnector } from '../../../../src/protocols/mcp/mcpConnector.ts';
 import { McpStatelessClient } from '../../../../src/protocols/mcp/mcpStatelessClient.ts';
+import { testHost } from '../../../fixtures/testHost.ts';
 
 const fixture = fileURLToPath(new URL('./fixtures/fake-mcp-server.mjs', import.meta.url));
 
@@ -31,7 +32,7 @@ const serverOf = (name: string, mode: string): { name: string; command: string; 
 
 describe('McpConnector 真实 stdio', () => {
   test('白名单 / 远端 url / 缺 command 均在启动前拒绝', async () => {
-    const connector = new McpConnector();
+    const connector = new McpConnector(testHost);
     const previous = process.env['ATTESTKERN_MCP_ALLOWLIST'];
     process.env['ATTESTKERN_MCP_ALLOWLIST'] = 'allowed';
     try {
@@ -51,14 +52,14 @@ describe('McpConnector 真实 stdio', () => {
   });
 
   test('旧服务器 discover 失败后拒绝，不发送 initialize', async () => {
-    await assert.rejects(new McpConnector().connect(serverOf('old', 'legacy'), 5000), /discover unsupported/u);
+    await assert.rejects(new McpConnector(testHost).connect(serverOf('old', 'legacy'), 5000), /discover unsupported/u);
   });
 
   test('显式 v2：discover 成功走 McpStatelessClient', async () => {
     const previous = process.env['ATTESTKERN_MCP_PROTOCOL'];
     process.env['ATTESTKERN_MCP_PROTOCOL'] = '2026-07-28';
     try {
-      const connection = await new McpConnector().connect(serverOf('fake-v2', 'v2'), 5_000);
+      const connection = await new McpConnector(testHost).connect(serverOf('fake-v2', 'v2'), 5_000);
       try {
         assert.ok(connection.client instanceof McpStatelessClient);
         assert.equal(connection.info.serverInfo.name, 'fake-v2');
@@ -76,7 +77,7 @@ describe('McpConnector 真实 stdio', () => {
     process.env['ATTESTKERN_MCP_PROTOCOL'] = 'legacy';
     try {
       await assert.rejects(
-        new McpConnector().connect(serverOf('fake-reject', 'reject-init'), 5_000),
+        new McpConnector(testHost).connect(serverOf('fake-reject', 'reject-init'), 5_000),
         /不再支持/u,
       );
     } finally {
@@ -87,18 +88,18 @@ describe('McpConnector 真实 stdio', () => {
 
   test('静默服务器：请求超时后关闭子进程并拒绝', async () => {
     await assert.rejects(
-      new McpConnector().connect(serverOf('fake-silent', 'silent'), 60),
+      new McpConnector(testHost).connect(serverOf('fake-silent', 'silent'), 60),
       /超时/u,
     );
   });
 
   test('子进程启动即退出 / 命令不存在：握手失败并拒绝', async () => {
     await assert.rejects(
-      new McpConnector().connect(serverOf('fake-exit', 'exit-immediately'), 5_000),
+      new McpConnector(testHost).connect(serverOf('fake-exit', 'exit-immediately'), 5_000),
       /进程退出/u,
     );
     await assert.rejects(
-      new McpConnector().connect(
+      new McpConnector(testHost).connect(
         { name: 'missing', command: 'attestkern-definitely-missing-binary' },
         5_000,
       ),
@@ -107,7 +108,7 @@ describe('McpConnector 真实 stdio', () => {
   });
 
   test('onExit：子进程在握手后退出时通知监听者', async () => {
-    const connection = await new McpConnector().connect(serverOf('fake-watch', 'exit-after-discover'), 5_000);
+    const connection = await new McpConnector(testHost).connect(serverOf('fake-watch', 'exit-after-discover'), 5_000);
     const seen: string[] = [];
     connection.onExit?.(() => {
       seen.push('exit');

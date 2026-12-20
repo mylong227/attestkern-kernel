@@ -8,6 +8,7 @@
  *   ③ SDK 可用但启动失败 → 同样回落并报出失败原因；
  *   ④ 真官方 SDK 探测可加载（诚实探测的证据）。
  */
+import { testHost } from '../fixtures/testHost.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { GatedToolPort } from '../../src/protocols/mcpBridge/gatedToolPort.ts';
@@ -161,6 +162,7 @@ test('① SDK 可用：serve 走 SDK 适配器，工具端口带门禁包装并�
   let handedInfo: SdkServerInfo | undefined;
   let handedSession: string | undefined;
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => SDK_OK,
     createSdkServer: async (tools, info, sessionId) => {
       handed = tools;
@@ -196,6 +198,7 @@ test('② 门禁语义不因换实现丢失：SDK 路径的调用先过 ToolGate
   const select = selection();
   let handed: ToolPort | undefined;
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => SDK_OK,
     createSdkServer: async (tools) => {
       handed = tools;
@@ -219,6 +222,7 @@ test('③ SDK 不可用：回落手写实现，且如实打印原因（绝不静
   let fallbackCalls = 0;
   let sdkCalls = 0;
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => SDK_MISSING,
     createSdkServer: async () => {
       sdkCalls += 1;
@@ -243,6 +247,7 @@ test('④ SDK 可用但启动失败：同样回落并报出失败原因', async 
   const messages: string[] = [];
   let fallbackCalls = 0;
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => SDK_OK,
     createSdkServer: async () => {
       throw new Error('transport 初始化失败');
@@ -295,6 +300,7 @@ test('⑦ 缺 gate ⇒ CONFIG_ERROR（拒绝静默直通，不探测也不起服
   let sdkCalls = 0;
   let fallbackCalls = 0;
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => {
       probed += 1;
       return SDK_OK;
@@ -332,6 +338,7 @@ test('⑧ 注入 Skills/Tasks/CTA/MRTR 时强制内置 v2，不静默走 SDK 丢
   let sdkCalls = 0;
   let fallbackCalls = 0;
   const runner = new McpServeRunner({
+    host: testHost,
     probe: async () => SDK_OK,
     createSdkServer: async () => {
       sdkCalls += 1;

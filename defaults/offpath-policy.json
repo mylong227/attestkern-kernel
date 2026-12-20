@@ -2181,6 +2181,22 @@
     {
       "file": "src/kernel/config/kernelEnv/envName.ts",
       "reason": "阶段3.4-c3-b EnvName 纯类型归 contracts/ports/config/envName.ts；本文件保留薄 facade 维持既有内部导入路径稳定，阶段5统一退役（生产路径零入边，仅由 kernelEnv facade 间接引用）"
+    },
+    {
+      "file": "src/kernel/transport/wsConnection/wsConnection.ts",
+      "reason": "阶段3.4 HostFacade 大工程：原经 kernel/protocolsSupport.ts re-export 获得默认路径入边；支撑面删除后由 runtimePublic.ts 显式导出，属宿主按需启用的 WS 传输实现"
+    },
+    {
+      "file": "src/kernel/transport/wsFrameCodec.ts",
+      "reason": "WS 帧编解码辅助实现，由 wsConnection/wsServer 按需引用；支撑面删除后不再落在默认入口闭包"
+    },
+    {
+      "file": "src/kernel/transport/wsFrameCodec/wsFrameStep.ts",
+      "reason": "WS 帧解析步骤值对象，随 WS 传输按需启用"
+    },
+    {
+      "file": "src/kernel/transport/wsFrameCodec/wsParsedFrame.ts",
+      "reason": "WS 解析帧值对象，随 WS 传输按需启用"
     }
   ]
 }

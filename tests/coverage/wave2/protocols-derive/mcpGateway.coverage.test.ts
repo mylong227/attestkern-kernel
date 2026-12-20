@@ -16,6 +16,7 @@ import type { McpServerConfig } from '../../../../src/contracts/ports/mcp/mcpSer
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import { McpGateway } from '../../../../src/protocols/mcp/mcpGateway.ts';
 import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';
+import { testHost } from '../../../fixtures/testHost.ts';
 
 const context: ToolContext = { sessionId: 'mcp-gateway', workspaceRoot: '.' };
 
@@ -149,6 +150,7 @@ describe('McpGateway 桥接与调用', () => {
     connector.failFor = 'broken';
     const registry = new FakeRegistry();
     const gateway = new McpGateway({
+      host: testHost,
       registry,
       context,
       connector,
@@ -159,6 +161,7 @@ describe('McpGateway 桥接与调用', () => {
     assert.match(results[1]?.error ?? '', /connect failed/u);
     assert.deepEqual(gateway.bridgedTools(), ['ok__echo', 'ok__calc']);
     const denied = new McpGateway({
+      host: testHost,
       registry: new FakeRegistry(),
       context,
       connector,
@@ -172,7 +175,7 @@ describe('McpGateway 桥接与调用', () => {
   test('invoke：文本 + 结构化输出 + task；远端 isError 收敛为失败结果', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const handler = registry.handlers.get('srv__echo');
     assert.ok(handler !== undefined);
@@ -205,7 +208,7 @@ describe('McpGateway 桥接与调用', () => {
   test('传输失败：标记失效并在下次调用按需重连（旧连接被关闭）', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const handler = registry.handlers.get('srv__echo');
     assert.ok(handler !== undefined);
@@ -226,7 +229,7 @@ describe('McpGateway 桥接与调用', () => {
   test('onExit：旧连接迟到的退出不得摘掉新连接', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const handler = registry.handlers.get('srv__echo');
     assert.ok(handler !== undefined);
@@ -249,7 +252,7 @@ describe('McpGateway 桥接与调用', () => {
   test('refresh：工具列表变化替换注册；完整性变化 fail-closed', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const client = connector.clients.get('srv');
     assert.ok(client !== undefined);
@@ -278,6 +281,7 @@ describe('McpGateway 桥接与调用', () => {
     connector.clients.set('a', first);
     connector.clients.set('a__b', second);
     const gateway = new McpGateway({
+      host: testHost,
       registry,
       context,
       connector,
@@ -291,7 +295,7 @@ describe('McpGateway 桥接与调用', () => {
   test('close：关闭连接并反注册全部工具；重复调用幂等', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     gateway.close();
     assert.deepEqual(gateway.bridgedTools(), []);
@@ -306,7 +310,7 @@ describe('McpGateway 桥接与调用', () => {
   test('重连失败 / 并发重连共享 / 关闭异常 / 环境白名单 / 结构化输出兜底', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const handler = registry.handlers.get('srv__echo');
     assert.ok(handler !== undefined);
@@ -339,6 +343,7 @@ describe('McpGateway 桥接与调用', () => {
     const structuredConnector = new FakeConnector();
     const structuredRegistry = new FakeRegistry();
     const structuredGateway = new McpGateway({
+      host: testHost,
       registry: structuredRegistry,
       context,
       connector: structuredConnector,
@@ -365,9 +370,10 @@ describe('McpGateway 桥接与调用', () => {
       process.env['ATTESTKERN_MCP_ALLOWLIST'] = 'srv';
       const connector = new FakeConnector();
       const registry = new FakeRegistry();
-      const allowed = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+      const allowed = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
       assert.deepEqual((await allowed.connectAll())[0]?.tools, ['srv__echo', 'srv__calc']);
       const blocked = new McpGateway({
+        host: testHost,
         registry: new FakeRegistry(),
         context,
         connector,
@@ -376,6 +382,7 @@ describe('McpGateway 桥接与调用', () => {
       assert.match((await blocked.connectAll())[0]?.error ?? '', /白名单/u);
       process.env['ATTESTKERN_MCP_ALLOWLIST'] = '   ';
       const empty = new McpGateway({
+        host: testHost,
         registry: new FakeRegistry(),
         context,
         connector,
@@ -392,7 +399,7 @@ describe('McpGateway 桥接与调用', () => {
   test('重建失败：连接失败不得先注销旧工具（工具面保持可用）', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const before = [...gateway.bridgedTools()];
     assert.deepEqual(before, ['srv__echo', 'srv__calc']);
@@ -407,7 +414,7 @@ describe('McpGateway 桥接与调用', () => {
   test('close 之后到达的连接一律拒绝登记（在飞重连不得复活网关）', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     gateway.close();
     const after = await gateway.connectAll();
@@ -419,7 +426,7 @@ describe('McpGateway 桥接与调用', () => {
   test('重建成功：新连接替换旧连接并关闭旧句柄（工具面保持成功态）', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const before = [...gateway.bridgedTools()];
     const handlesBefore = connector.handles.length;
@@ -444,7 +451,7 @@ describe('McpGateway 桥接与调用', () => {
     client.onListStarted = signalStarted;
     connector.clients.set('srv', client);
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     const connecting = gateway.connectAll();
     await listStarted;
     gateway.close();
@@ -459,7 +466,7 @@ describe('McpGateway 桥接与调用', () => {
   test('refresh 期间 close：不得把旧清单重新登记到已关闭网关', async () => {
     const connector = new FakeConnector();
     const registry = new FakeRegistry();
-    const gateway = new McpGateway({ registry, context, connector, servers: [serverOf('srv')] });
+    const gateway = new McpGateway({ host: testHost, registry, context, connector, servers: [serverOf('srv')] });
     await gateway.connectAll();
     const client = connector.clients.get('srv');
     assert.ok(client !== undefined);

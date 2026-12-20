@@ -6,6 +6,7 @@
  *  - 缺 `runId` / 非数组 `messages` 时生成/回落的输入归一化；
  *  - 请求体超限 413 后的迟到 data 分片（`settled` 早返回）。
  */
+import { testHost } from '../../../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { EventEmitter } from 'node:events';
@@ -89,7 +90,7 @@ const rawTwoChunkPost = (port: number, headers: string, first: string, second: s
 
 describe('AgUiHttpServer：监听守卫与输入归一化', () => {
   test('请求中断或报错后不接收半截输入，迟到数据不改变结果', async () => {
-    const server = new AgUiHttpServer({ run: runnerOf([]) });
+    const server = new AgUiHttpServer({ run: runnerOf([]) }, testHost);
     const reader = server as unknown as { readBody(request: EventEmitter, response: object): Promise<string | undefined> };
     for (const reason of ['aborted', 'error']) {
       const request = new EventEmitter();
@@ -104,13 +105,13 @@ describe('AgUiHttpServer：监听守卫与输入归一化', () => {
   });
 
   test('非回环且无 authorize：拒绝启动', async () => {
-    const server = new AgUiHttpServer({ run: runnerOf([]), host: '0.0.0.0' });
+    const server = new AgUiHttpServer({ run: runnerOf([]), host: '0.0.0.0' }, testHost);
     await assert.rejects(() => server.listen(0), /非回环 AG-UI 服务需要配置 authorize/u);
     server.close();
   });
 
   test('缺 runId / messages 非数组：回落到生成的 id 与 undefined 消息', async () => {
-    const server = new AgUiHttpServer({ run: runnerOf([assistantEvent()]) });
+    const server = new AgUiHttpServer({ run: runnerOf([assistantEvent()]) }, testHost);
     const port = await server.listen(0);
     try {
       const response = await fetch(`http://127.0.0.1:${String(port)}/agui/run`, {
@@ -144,7 +145,7 @@ describe('AgUiHttpServer：监听守卫与输入归一化', () => {
   });
 
   test('请求体超限：413 后迟到的 data 分片不再改写响应', async () => {
-    const server = new AgUiHttpServer({ run: runnerOf([]), maxBodyBytes: 16 });
+    const server = new AgUiHttpServer({ run: runnerOf([]), maxBodyBytes: 16 }, testHost);
     const port = await server.listen(0);
     try {
       const chunk = 'x'.repeat(24);

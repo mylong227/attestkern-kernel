@@ -3,7 +3,7 @@ import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResul
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { A2aTask } from '../../contracts/ports/a2aTask.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
-import { Id } from '../../kernel/protocolsSupport.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import { WorkflowCompletion } from '../../foundation/workflowCompletion.ts';
 import type { A2aCallContext } from './a2aTaskService/a2aCallContext.ts';
 import { A2aRpcError } from './a2aRpcError.ts';
@@ -21,8 +21,15 @@ export class A2aTaskService {
     requestId: Shape.isString, resumeToken: Shape.isString, action: Shape.literal('approve', 'deny', 'override'), overrideArgs: Shape.optional(Shape.isObject),
   }));
 
-  /** @param agent 真实执行端口。@param maxTasks 本服务的任务容量。 */
-  public constructor(private readonly agent: AgentPort, private readonly maxTasks: number) {}
+  /**
+   * @param agent 真实执行端口。@param maxTasks 本服务的任务容量。
+   * @param host 宿主能力门面（阶段3步骤3.4-c3-g）：ID 生成经此注入。
+   */
+  public constructor(
+    private readonly agent: AgentPort,
+    private readonly maxTasks: number,
+    private readonly host: HostFacade,
+  ) {}
 
   /** @param method 标准方法。@param params 业务参数。@param context 已鉴权租户与断连信号。@returns 标准协议结果。 */
   public async call(method: string, params: Record<string, unknown>, context: A2aCallContext): Promise<unknown> {
@@ -71,10 +78,10 @@ export class A2aTaskService {
       if (terminal !== undefined) this.tasks.delete(terminal[0]);
       if (this.tasks.size >= this.maxTasks) throw new A2aRpcError(-32603, 'A2A 任务容量已满');
     }
-    const id = previous?.task.id ?? Id.id('a2a');
+    const id = previous?.task.id ?? this.host.ids.next('a2a');
     const task: A2aTask = {
-      id, contextId: previous?.task.contextId ?? message.contextId ?? Id.id('ctx'),
-      status: A2aTaskService.status('TASK_STATE_WORKING'), history: [...(previous?.task.history ?? []), message],
+      id, contextId: previous?.task.contextId ?? message.contextId ?? this.host.ids.next('ctx'),
+      status: this.status('TASK_STATE_WORKING'), history: [...(previous?.task.history ?? []), message],
     };
     const entry: { task: A2aTask; tenant: string; run?: Promise<void> } = { task, tenant: context.tenant };
     this.tasks.set(id, entry);
@@ -83,8 +90,8 @@ export class A2aTaskService {
       if (this.closed || this.tasks.get(id) !== entry || entry.task.status.state === 'TASK_STATE_CANCELED') return;
       // 只回滚仍归本次恢复持有的现场；取消、关闭及回收后的迟到结果不能重建任务。
       entry.task = previous === undefined
-        ? { ...entry.task, status: A2aTaskService.status('TASK_STATE_FAILED', String(error)) }
-        : { ...previous.task, status: A2aTaskService.status('TASK_STATE_INPUT_REQUIRED'), metadata: { ...previous.task.metadata, resumeError: String(error) } };
+        ? { ...entry.task, status: this.status('TASK_STATE_FAILED', String(error)) }
+        : { ...previous.task, status: this.status('TASK_STATE_INPUT_REQUIRED'), metadata: { ...previous.task.metadata, resumeError: String(error) } };
     }).finally(() => { delete entry.run; });
     // 2026-12-12 CR5/p26-3：客户端断连必须把 run 转 CANCELED（旧实现让回合跑满、烧 token、
     // 按真实副作用记账，结束后再向已销毁的 response 写 200）。信号在 run 建立后即绑定，
@@ -118,15 +125,15 @@ export class A2aTaskService {
     if (entry.task.status.state === 'TASK_STATE_CANCELED') return;
     if (!['TASK_STATE_WORKING', 'TASK_STATE_INPUT_REQUIRED'].includes(entry.task.status.state)) return;
     this.agent.cancelCurrentRun('user', entry.task.id);
-    entry.task = { ...entry.task, status: A2aTaskService.status('TASK_STATE_CANCELED') };
+    entry.task = { ...entry.task, status: this.status('TASK_STATE_CANCELED') };
   }
 
   private finished(task: A2aTask, result: AgentResult): A2aTask {
-    const message = { messageId: Id.id('msg'), role: 'ROLE_AGENT', taskId: task.id, contextId: task.contextId, parts: [{ text: result.finalText ?? '' }] };
+    const message = { messageId: this.host.ids.next('msg'), role: 'ROLE_AGENT', taskId: task.id, contextId: task.contextId, parts: [{ text: result.finalText ?? '' }] };
     const state = result.interrupted && result.persisted !== false ? 'TASK_STATE_INPUT_REQUIRED'
       : WorkflowCompletion.isIncomplete(result) ? 'TASK_STATE_FAILED' : 'TASK_STATE_COMPLETED';
-    return { ...task, status: A2aTaskService.status(state), history: [...task.history, message],
-      artifacts: result.finalText === undefined ? [] : [{ artifactId: Id.id('artifact'), parts: [{ text: result.finalText }] }],
+    return { ...task, status: this.status(state), history: [...task.history, message],
+      artifacts: result.finalText === undefined ? [] : [{ artifactId: this.host.ids.next('artifact'), parts: [{ text: result.finalText }] }],
       metadata: { sessionId: result.sessionId, persisted: result.persisted, pendingRequests: state === 'TASK_STATE_INPUT_REQUIRED' ? result.pendingRequests ?? [] : [], stopReason: result.stopReason },
     };
   }
@@ -150,8 +157,8 @@ export class A2aTaskService {
     return structuredClone({ ...task, history: historyLength === undefined ? task.history : historyLength === 0 ? [] : task.history.slice(-Number(historyLength)) });
   }
 
-  private static status(state: string, text?: string): A2aTask['status'] {
-    return { state, timestamp: new Date().toISOString(), ...(text === undefined ? {} : { message: { messageId: Id.id('msg'), role: 'ROLE_AGENT', parts: [{ text }] } }) };
+  private status(state: string, text?: string): A2aTask['status'] {
+    return { state, timestamp: new Date().toISOString(), ...(text === undefined ? {} : { message: { messageId: this.host.ids.next('msg'), role: 'ROLE_AGENT', parts: [{ text }] } }) };
   }
 
   /** 终态判定：完成/失败/取消的任务不再运行，可被容量回收。 */

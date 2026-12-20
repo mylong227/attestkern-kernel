@@ -2,7 +2,6 @@ import type { McpCacheableResult, McpServerInfo } from '../../contracts/ports/mc
 import type { McpServerOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
 import type { RpcMessage, RpcNotification, RpcRequest, RpcResponse } from '../../foundation/jsonRpc.ts';
 import { jsonRpc } from '../../foundation/jsonRpc.ts';
-import { log } from '../../kernel/protocolsSupport.ts';
 import { McpCachePolicy } from './mcpCachePolicy.ts';
 import { McpError } from './mcpError.ts';
 import { McpMethodService } from './mcpMethodService.ts';
@@ -163,7 +162,7 @@ export class McpServer {
     }
     const traceId =
       context.trace === undefined ? undefined : McpTraceContext.traceIdOf(context.trace);
-    await log.withTrace(traceId, () => this.dispatchAndReply(request, context));
+    await this.options.host.log.withTrace(traceId, () => this.dispatchAndReply(request, context));
   }
 
   /**
@@ -241,12 +240,12 @@ export class McpServer {
     const entry = this.inflight.get(McpServer.callKeyOf(requestId));
     if (entry === undefined) return;
     if (entry.owner !== owner) {
-      log.warn('mcp.request.cancel_foreign', { requestId: String(requestId) });
+      this.options.host.log.warn('mcp.request.cancel_foreign', { requestId: String(requestId) });
       return;
     }
     entry.cancelled = true;
     entry.controller.abort();
-    log.info('mcp.request.cancelled', { requestId: String(requestId) });
+    this.options.host.log.info('mcp.request.cancelled', { requestId: String(requestId) });
   }
 
   /**
@@ -313,7 +312,7 @@ export class McpServer {
         ...(payload.data !== undefined ? { data: payload.data } : {}),
       },
     };
-    log.warn('mcp.request.failed', { method: request.method, code: payload.code });
+    this.options.host.log.warn('mcp.request.failed', { method: request.method, code: payload.code });
     this.options.transport.send(response);
   }
 

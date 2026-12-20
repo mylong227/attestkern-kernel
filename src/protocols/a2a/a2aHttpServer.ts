@@ -4,7 +4,8 @@ import type { A2aServerOptions } from '../../contracts/ports/a2aServerOptions.ts
 import type { A2aServerDefaults } from '../../contracts/ports/a2aServerDefaults.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
-import { SafePort, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
+import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
+import type { HostAuthGuard } from '../../contracts/ports/host/hostAuthGuard.ts';
 import { A2aProtocol } from './a2aProtocol.ts';
 import { A2aCardVerifier } from './a2aCardVerifier.ts';
 import { A2aTaskService } from './a2aTaskService.ts';
@@ -21,7 +22,8 @@ import { A2aRpcError } from './a2aRpcError.ts';
  */
 export class A2aHttpServer {
   private readonly tasks: A2aTaskService;
-  private readonly guard: ServerAuthGuard;
+  private readonly hostFacade: HostFacade;
+  private readonly guard: HostAuthGuard;
   private readonly host: string;
   private readonly maxBodyBytes: number;
   /**
@@ -45,15 +47,16 @@ export class A2aHttpServer {
   public constructor(private readonly options: A2aServerOptions) {
     // 注入值运行时复核（fail-closed）：类型保证编译期形状，这里挡住越过类型注入的畸形数据。
     this.defaults = A2aHttpServer.defaultsOf(options.defaults);
+    this.hostFacade = options.hostFacade;
     this.host = options.host ?? this.defaults.host;
     this.maxBodyBytes = options.maxBodyBytes ?? this.defaults.maxBodyBytes;
     const maxTasks = options.maxTasks ?? this.defaults.maxTasks;
     if (!Shape.isNonNegativeInt(maxTasks) || maxTasks === 0 || !Shape.isNonNegativeInt(this.maxBodyBytes) || this.maxBodyBytes === 0) throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A 容量必须为正整数');
     this.tenantTokens = A2aHttpServer.tenantTokensOf(options.token, options.tenantTokens);
-    A2aHttpServer.assertBindSafe(this.host, options.token, this.tenantTokens);
+    this.assertBindSafe(this.host, options.token, this.tenantTokens);
     // 配了租户令牌时不启用单令牌守卫：鉴权移到「每请求必须出示匹配的租户令牌」。
-    this.guard = new ServerAuthGuard(this.tenantTokens === undefined ? (options.token ?? '') : '', [], ServerAuthGuard.bindHostAllowList(this.host));
-    this.tasks = new A2aTaskService(options.agent, maxTasks);
+    this.guard = this.hostFacade.auth.create(this.tenantTokens === undefined ? (options.token ?? '') : '', [], this.hostFacade.auth.bindHostAllowList(this.host));
+    this.tasks = new A2aTaskService(options.agent, maxTasks, this.hostFacade);
   }
 
   /** 实际 JSON-RPC 端点；未监听时拒绝返回虚构地址。 */
@@ -67,7 +70,7 @@ export class A2aHttpServer {
     if (this.server !== undefined || this.closing !== undefined) throw new AttestError(ErrorCode.NOT_READY, 'A2A 服务不能重复启动');
     const configured = this.options.port ?? this.defaults.port;
     if (!Shape.isNonNegativeInt(configured) || configured > 65535) throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A 端口非法');
-    const port = configured === 0 ? await SafePort.acquire(this.host) : configured;
+    const port = configured === 0 ? await this.hostFacade.ports.acquire(this.host) : configured;
     if (this.closing !== undefined) throw new AttestError(ErrorCode.NOT_READY, 'A2A 服务正在关闭');
     const server = http.createServer((request, response) => { void this.handle(request, response).catch(() => response.destroy()); });
     server.requestTimeout = this.defaults.requestTimeoutMs;
@@ -106,7 +109,7 @@ export class A2aHttpServer {
     if (this.card === undefined || this.closing !== undefined) { this.json(response, 503, { error: 'not-ready' }); return; }
     // 卡片发现先于鉴权：A2A 1.0 客户端凭 /.well-known 卡片得知鉴权方式与端点，鉴权后置是引导前提。
     if (request.method === 'GET' && request.url === '/.well-known/agent-card.json') { this.json(response, 200, this.card); return; }
-    if (!this.guard.verify(request, false)) { this.json(response, 401, { error: 'unauthorized' }); return; }
+    if (!this.guard.verify({ url: request.url, headers: request.headers }, false)) { this.json(response, 401, { error: 'unauthorized' }); return; }
     if (request.method !== 'POST' || request.url !== '/a2a') { this.json(response, 404, { error: 'not-found' }); return; }
     // 2026-12-12 CR5/p26-3：`req` 的 close 在读完 body 时就已触发，必须盯 **res** 的 close；
     // 客户端超时/关页/断网后 run 不得继续跑满（与 AG-UI 同口径，成因注释见 aguiHttpServer）。
@@ -213,14 +216,14 @@ export class A2aHttpServer {
    * @param tenantTokens 租户令牌表。
    * @returns 无返回值（不安全时抛错）。
    */
-  private static assertBindSafe(
+  private assertBindSafe(
     host: string,
     token: string | undefined,
     tenantTokens: Readonly<Record<string, string>> | undefined,
   ): void {
     // 配了租户令牌时每个 POST 都必须出示匹配令牌 ⇒ 与 endpoint token 等效，满足「非回环必须鉴权」。
     if (tenantTokens !== undefined) return;
-    ServerAuthGuard.assertBindSafe(host, token);
+    this.hostFacade.auth.assertBindSafe(host, token);
   }
 
   /**

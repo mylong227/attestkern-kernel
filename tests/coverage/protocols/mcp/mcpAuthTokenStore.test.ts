@@ -35,8 +35,8 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-test('defaultPath 落在 AttestHome 下', () => {
-  assert.match(McpAuthTokenStore.defaultPath(), /mcp-tokens\.json$/u);
+test('defaultPath 落在注入的 homeDir 下', () => {
+  assert.match(McpAuthTokenStore.defaultPath(dir), /mcp-tokens\.json$/u);
 });
 
 test('set/get 往返；issuer 匹配才返回', () => {
