@@ -3,7 +3,7 @@ import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.t
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
-import type { StepRunnerDeps } from '../stepTypes/stepRunnerDeps.ts';
+import type { ToolResultRecorderDeps } from '../stepTypes/toolResultRecorderDeps.ts';
 import { REPO_MAP_INVALIDATING_TOOLS } from '../toolGate.ts';
 import type { ToolCallPairing } from './toolCallPairing.ts';
 import type { ToolResultPipeline } from './toolResultPipeline.ts';
@@ -24,7 +24,7 @@ export class ToolResultRecorder {
    * @param pairing 暂存/配对真源。
    */
   public constructor(
-    private readonly deps: StepRunnerDeps,
+    private readonly deps: ToolResultRecorderDeps,
     private readonly pipeline: ToolResultPipeline,
     private readonly pairing: ToolCallPairing,
   ) {}

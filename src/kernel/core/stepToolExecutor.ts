@@ -36,7 +36,7 @@ import { ToolResultRecorder, type ToolHookContext } from './loop/toolResultRecor
 import { ToolScheduler } from './loop/toolScheduler.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
 import { StepToolCapflow } from './stepToolCapflow.ts';
-import type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
+import type { ToolBatchDeps } from './stepTypes/toolBatchDeps.ts';
 import { MUTATING_TOOLS, ToolGate } from './toolGate.ts';
 import { ToolTargets } from './toolTargets.ts';
 import { ToolResourceGate } from './toolResourceGate.ts';
@@ -105,7 +105,7 @@ export class StepToolExecutor {
    * @param deps 单步依赖契约（此处消费门禁相关字段：gate / approvals / sandbox / escalation /
    *   elevatedSandbox / tools / native / hooks / spiller / supervisor / promptInjectionGuard / workspaceRoot）。
    */
-  public constructor(private readonly deps: StepRunnerDeps) {
+  public constructor(private readonly deps: ToolBatchDeps) {
     this.flags = RuntimeFlags.resolve(deps.flags);
     this.gate =
       deps.gate ??

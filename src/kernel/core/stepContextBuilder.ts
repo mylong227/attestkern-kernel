@@ -14,7 +14,7 @@ import type { CompactionState } from '../context/contextCompactor.ts';
 import type { RequestOverhead } from '../context/contextCompactor.ts';
 import { CompactionStateCodec } from '../context/compactionStateCodec.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
-import type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
+import type { ContextProjectionDeps } from './stepTypes/contextProjectionDeps.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
 import { ToolExposurePlanner } from './toolExposurePlanner.ts';
 import { log } from '../util/logger.ts';
@@ -67,7 +67,7 @@ export class StepContextBuilder {
    * @param deps 单步依赖契约（此处消费上下文相关字段：recorder / compactor / fragments /
    *   workspaceRoot / repoMapEnabled / embedding / projectInstructionsEnabled）。
    */
-  public constructor(private readonly deps: StepRunnerDeps) {
+  public constructor(private readonly deps: ContextProjectionDeps) {
     this.flags = RuntimeFlags.resolve(deps.flags);
     // 跨回合状态由 Agent 的 `SessionStateStore` 持有（无静态注册表、无 WeakMap）；
     // 直接构造 StepRunner 的测试装配缺省自建，等价于单回合。

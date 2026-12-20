@@ -15,7 +15,7 @@ import type {
 import type { AuthorizationToken } from '../../../contracts/ports/receipts/authorizationToken.ts';
 import type { ToolApprovalEvent } from '../../../contracts/ports/runtime/toolGatePort.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
-import type { StepRunnerDeps } from '../stepTypes/stepRunnerDeps.ts';
+import type { StepAccountingDeps } from '../stepTypes/stepAccountingDeps.ts';
 import { StepApprovalAuditor } from './stepApprovalAuditor.ts';
 
 /** 快照 id 去重窗口（只需覆盖「同一批无新观测的连续放行」；超限 FIFO 淘汰防内存滞留）。 */
@@ -36,7 +36,7 @@ export class ToolCallAuditTrail {
   /** 校准单元 sidecar 增量规划器（M47；可选，缺省每回合全量）。 */
   private readonly journal: CalibrationUnitsJournal | undefined;
   /** 会话记录器（校准单元事件落盘）。 */
-  private readonly recorder: StepRunnerDeps['recorder'];
+  private readonly recorder: StepAccountingDeps['recorder'];
   /** 策略快照哈希（AAT 决策记录字段）。 */
   private readonly policySnapshotHash: string;
   /** 审计主体（AAT principal，可选）。 */
@@ -54,7 +54,7 @@ export class ToolCallAuditTrail {
   /**
    * @param deps 单步依赖契约（此处只消费审计/共形相关字段）。
    */
-  public constructor(deps: StepRunnerDeps) {
+  public constructor(deps: StepAccountingDeps) {
     // 阶段3步骤3.2-b：审计链从注入工厂恢复（auditRecords 开启时必须注入，fail-closed）。
     if (deps.auditRecords === true && deps.auditRecorderFactory === undefined) {
       throw new AttestError(ErrorCode.NOT_CONFIGURED, '审计记录已开启但未注入 auditRecorderFactory');

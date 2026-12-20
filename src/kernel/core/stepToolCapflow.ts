@@ -16,7 +16,7 @@ import { ApprovalSuspendPolicy } from './approvalSuspendPolicy.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import { ToolCallPairing } from './loop/toolCallPairing.ts';
 import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
-import type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
+import type { ToolCapflowDeps } from './stepTypes/toolCapflowDeps.ts';
 import { ToolTargets } from './toolTargets.ts';
 
 export class StepToolCapflow {
@@ -29,7 +29,7 @@ export class StepToolCapflow {
   public static readonly POLICY_DENIAL_CODE: ToolErrorCode = TOOL_ERROR_CODE.policyDenial;
 
   public constructor(
-    private readonly deps: StepRunnerDeps,
+    private readonly deps: ToolCapflowDeps,
     private readonly pairing: ToolCallPairing,
     private readonly auditTrail: ToolCallAuditTrail,
     private readonly inheritedSourceMaxChars: number,
