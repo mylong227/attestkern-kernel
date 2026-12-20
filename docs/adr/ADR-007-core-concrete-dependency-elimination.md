@@ -51,7 +51,7 @@
 判定标准：命中任一即归本类——直接读 `process.env`、持有可变静态状态、依赖 `node:crypto`/`node:fs`/`node:url` 等内置、或本身是跨步骤编排服务。
 
 - **KernelEnv 与 env 读取**：裁决规范冲突——保留 `boundary:check` 规则 8 作为**组合根/适配器层**的约束（kernelEnv.ts 仍是全仓唯一 `process.env` 读取点），但把规则适用范围从「src」收紧为「组合根 + config/adapter 实现」；runtime-core 改为经注入的 env 快照读取。组合根已在 `runtime.ts:134-135` 装配 `flags: RuntimeFlags.fromProcess()` 与 `envSnapshot: Object.freeze({...KernelEnv.current()})`，core 侧把 `KernelEnv.current()` 的默认回落改为必填注入（缺省时 fail-closed 或显式测试夹具）。`KernelEnv.withSnapshot` 的 AsyncLocalStorage 是跨请求状态基础设施，随 env 端口一并移到组合根，core 不再直接引用。
-- **复用既有端口**：`HostEnv`（current/raw/text/int/bool/childProcess）已覆盖 env 读取能力，不新增平行 env 端口；`RuntimeFlagsPort`（已解析快照）覆盖运维旋钮。core 消费者按语义二选一：启动期旋钮走 `RuntimeFlagsPort`，运行期 env 原值走 `HostEnv`。
+- **复用并扩展既有端口**：`HostEnv`（current/raw/text/int/bool/childProcess）覆盖 env 读取；因 `resumeKernel.test.ts` 证明 env 隔离是**运行时 ALS 语义**（不可上移到启动期 configFactory），4-d-5 第一批给 `HostEnv` 扩展 `withSnapshot(env, fn)`，由 `DefaultHostFacade` 委托 `KernelEnv.withSnapshot`——仍是**单端口**，不新增平行 env 端口。`RuntimeFlagsPort`（已解析快照）覆盖运维旋钮。core 消费者按语义二选一：启动期旋钮走 `RuntimeFlagsPort`，运行期 env 读取/隔离走 `HostEnv`。`Agent` 已切到 `runtime.host.env.withSnapshot`（缺 host 时回退 KernelEnv 兼容直接构造的测试夹具，作为迁移债务，最终批删除）。
 - **依赖 node 内置的安全类**（ContextTaint / ToolRiskScorer / ConformalEvidenceBuilder / DelegationChain）：不归 foundation，定义窄端口（如 taint 计算端口、风险评分端口），由组合根装配其实现；core 只认端口。不得为「归 foundation」把 `createHash` 包装成伪纯算法。
 - **配置校验器**（ContextPolicyConfigValidator / RetrievalContextConfigValidator）：其 `resolve` 是「读配置段 + 校验」的启动期服务，端口化为 `configPolicyResolver` 端口，组合根注入解析结果；`ResolvedContextPolicy` 值对象移到 contracts/ports/config。
 

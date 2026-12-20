@@ -60,6 +60,12 @@ test('DefaultHostFacade：日志 / ID / 环境 / 限制 / 归属目录端口委�
   assert.equal(host.env.int(ENV.mcpAllowlist, 42), 42);
   assert.equal(host.env.bool(ENV.mcpAllowlist, false), false);
   assert.equal(typeof host.env.childProcess(), 'object');
+  // withSnapshot：快照内 current/raw 读到注入值，退出后恢复——core 经端口隔离每回合 env 的语义基础。
+  host.env.withSnapshot({ [ENV.mcpAllowlist]: 'snapshot-server' }, () => {
+    assert.equal(host.env.current()[ENV.mcpAllowlist], 'snapshot-server');
+    assert.equal(host.env.raw(ENV.mcpAllowlist), 'snapshot-server');
+  });
+  assert.equal(host.env.raw(ENV.mcpAllowlist), process.env[ENV.mcpAllowlist]);
   assert.equal(typeof host.limits.httpMaxConnections(undefined), 'number');
   assert.equal(typeof host.home.dir(), 'string');
   assert.equal(typeof host.home.sessionsDir(), 'string');

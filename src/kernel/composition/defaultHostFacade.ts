@@ -54,6 +54,7 @@ const env: HostEnv = {
   int: (name: EnvName, fallback: number, min?: number) => KernelEnv.int(name, fallback, min),
   bool: (name: EnvName, fallback: boolean) => KernelEnv.bool(name, fallback),
   childProcess: () => KernelEnv.childProcess(),
+  withSnapshot: (environment, execute) => KernelEnv.withSnapshot(environment, execute),
 };
 
 /** 限制能力：委托 runtimeLimits 单例。 */

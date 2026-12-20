@@ -10,6 +10,7 @@ import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResul
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlowPort.ts';
+import type { HostEnv } from '../../contracts/ports/host/hostEnv.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { ConfigView } from '../../contracts/ports/config/configSections/configView.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
@@ -78,6 +79,8 @@ import type { SessionTurnFinish } from "./agent/sessionTurnFinish.ts";
 export class Agent implements AgentPort {
   /** 启动期环境快照（组合根注入；缺省回退当前 env 取快照，兼容直接构造的测试夹具）。 */
   private readonly environment: NodeJS.ProcessEnv;
+  /** 环境作用域端口（阶段4-d-5）：组合根注入，run 期间经它建立每回合 env 隔离；缺省回退 KernelEnv。 */
+  private readonly envPort: HostEnv | undefined;
   /** 核心运维开关：组合根注入的启动期快照（不再自行重读 env；构造体内赋值）。 */
   private readonly flags: RuntimeFlagsPort;
   /** 配置分区视图（首次读取构造，随后复用；避免每次读配置都重算 Pick）。 */
@@ -149,8 +152,9 @@ export class Agent implements AgentPort {
     // 阶段 1 / M1：运维旋钮取组合根注入的启动期快照（测试夹具缺注入时回退当前 env）。
     this.flags = RuntimeFlags.resolve(runtime.flags);
     // 阶段2步骤4子项3：环境快照由组合根冻结注入；core 不再自行 KernelEnv.current() 冻结。
-    // 缺注入时回退当前 env 取快照（直接构造 AttestRuntime 的测试夹具零行为变更）。
-    this.environment = runtime.envSnapshot ?? Object.freeze({ ...KernelEnv.current() });
+    // 阶段4-d-5：env 读取经宿主端口（runtime.host.env），缺注入时回退 KernelEnv 保持测试夹具零破坏。
+    this.envPort = runtime.host?.env;
+    this.environment = runtime.envSnapshot ?? Object.freeze({ ...(this.envPort?.current() ?? KernelEnv.current()) });
     // 缺省取**运行时组合根里那一份**（`ResolvedConfig.skillRegistry`，由 `assembleSkillStack` 装配）。
     // 为什么必须在这里兜底，而不是要求每个调用点显式传：实测 11 个 `new Agent(runtime)` 调用点里
     // **只有 1 个**（server 的 agentRuntimeHost）传了技能注册表 ⇒ 配置文件/CLI 受种的技能在
@@ -494,6 +498,18 @@ export class Agent implements AgentPort {
     return events;
   }
 
+  /**
+   * 在给定环境快照下建立每回合 env 隔离（阶段4-d-5）。
+   * 组合根注入的宿主端口优先；直接构造 Agent 的测试夹具无 host 时回退 KernelEnv，
+   * 保持既有 ALS 语义与零行为变更。
+   */
+  private withEnvSnapshot<T>(environment: NodeJS.ProcessEnv, execute: () => T): T {
+    const port = this.envPort;
+    return port !== undefined
+      ? port.withSnapshot(environment, execute)
+      : KernelEnv.withSnapshot(environment, execute);
+  }
+
   /** 先预留再读取存档。挂起恢复沿用校验时预留的槽位和同一份历史。 */
   private async continueSession(input: {
     readonly sourceId?: string | undefined; readonly prompt: string; readonly sessionId: string;
@@ -504,7 +520,7 @@ export class Agent implements AgentPort {
     const { sourceId, prompt, sessionId, images, files, resumes } = input;
     const mode: 'run' | 'resume' | 'fork' =
       sourceId === undefined ? 'run' : sessionId === sourceId ? 'resume' : 'fork';
-    const run = () => KernelEnv.withSnapshot(this.environment, () => log.withTrace(Logger.nextTraceId(sessionId), async () => {
+    const run = () => this.withEnvSnapshot(this.environment, () => log.withTrace(Logger.nextTraceId(sessionId), async () => {
       log.info('session.start', { sessionId, mode, sourceId });
       const eventLog = new AppendOnlyEventLog();
       if (input.explicit && (await this.runtime.storage.load(sessionId)).length > 0) {

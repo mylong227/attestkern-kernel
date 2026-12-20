@@ -19,4 +19,11 @@ export interface HostEnv {
   bool(name: EnvName, fallback: boolean): boolean;
   /** 子进程环境（剔除宿主 API key/token 后）。 */
   childProcess(): NodeJS.ProcessEnv;
+  /**
+   * 在给定环境快照下执行回调（阶段4-d-5）。
+   *
+   * 跨请求 env 隔离的 AsyncLocalStorage 作用域由组合根侧实现持有；core 经本端口
+   * 建立/切换快照，不再直接引用 `KernelEnv.withSnapshot`（env 单入口实现细节）。
+   */
+  withSnapshot<T>(environment: NodeJS.ProcessEnv, execute: () => T): T;
 }

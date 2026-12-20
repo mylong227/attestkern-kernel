@@ -3,8 +3,8 @@
   "updatedAt": "2026-12-20",
   "metrics": {
     "src.lines": {
-      "max": 204202,
-      "note": "理由：阶段4步骤4-d-2 配置门面归位：ConfigSections(4处)/ENV(6处) import 切至 contracts 真源，ENV 从混合 import 拆出导致 4 文件各增 1 行；KernelEnv 等实现依赖留待端口化。src.lines 增 5 行为归位所需，未放宽风险阈值。"
+      "max": 204226,
+      "note": "理由：阶段4-d-5 env注入第一批：HostEnv 契约新增 withSnapshot 端口、DefaultHostFacade 委托 KernelEnv.withSnapshot、Agent 经 runtime.host.env 建立每回合 env 隔离(缺注入回退 KernelEnv 保持测试夹具零破坏)；新增契约行为测试。src.lines 增 24 行为端口接线所需，未放宽风险阈值。"
     },
     "src.files": {
       "max": 3039,
@@ -63,8 +63,8 @@
       "note": "P0-C：408 条覆盖率豁免全部进入 defaults/v8-ignore-index.json（分类+证据）；新增/删除/改分类必须同步索引，未索引即红。"
     },
     "docs.bytes": {
-      "max": 180558,
-      "note": "理由：阶段4-d ADR-007 事实核验修正：纠正第2类12处端口映射的错误假设(组合根未装配+ContextTaint/TaintAttestationBuilder/AutonomyCalibrator为错误语义映射)，同步迁移顺序(4-d-4已完成先列)，docs.bytes 一次性迁移额度，未放宽风险阈值。"
+      "max": 180987,
+      "note": "理由：阶段4-d-5 ADR-007 实施设计补充：HostEnv 扩展 withSnapshot 的运行时 ALS 语义裁决与 Agent 接线说明；docs.bytes 一次性迁移额度，未放宽风险阈值。"
     },
     "scripts.lines": {
       "max": 18562,
