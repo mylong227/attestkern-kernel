@@ -63,8 +63,8 @@
       "note": "P0-C：408 条覆盖率豁免全部进入 defaults/v8-ignore-index.json（分类+证据）；新增/删除/改分类必须同步索引，未索引即红。"
     },
     "docs.bytes": {
-      "max": 182965,
-      "note": "理由：阶段4-d-3 ADR-007 实施勘验修正：记录 a/b/c 三子包拆分、CapFlow 兜底删除形态、检索供给工厂端口落点与 encodeReport/renderTail 归 kernel/util 的依据。docs.bytes 一次性迁移额度（owner=架构负责人，到期=阶段5），未放宽风险阈值。"
+      "max": 184342,
+      "note": "理由：阶段4-d-5 ADR-007 实施勘验修正（b/c 两子包：六处参数化/启动解析 + Agent 兜底删除收官）与 ARCHITECTURE.md 度量表自动再生。docs.bytes 一次性迁移额度（owner=架构负责人，到期=阶段5），未放宽风险阈值。"
     },
     "scripts.lines": {
       "max": 18562,

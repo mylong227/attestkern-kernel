@@ -75,7 +75,12 @@
    - **4-d-3-b（`415096f8`）检索供给三实现**：`RetrievalContextSupply`/`ModelQueryRewriter`/`ModelReranker` 是**每回合**装配（依赖会话记录器/压缩器），组合根无法预建——落点为**工厂端口** `RetrievalContextSupplyFactoryPort`（组合根捕获模型端口，按策略档位接入改写/精排），供给启用而工厂缺失 fail-closed `NOT_CONFIGURED`（与 3.2-b 审计工厂同课）。options/report 契约随迁 contracts 真源。
    - **静态 companion 归位勘验修正**：`encodeReport`/`renderTail` 未能按原计划归 foundation 或「端口的静态 companion」——前者依赖 contracts 运行时常量 `RETRIEVAL_SUPPLY_MARKER`（foundation 禁止运行时 import contracts），后者依赖 `HarnessTexts`（文案目录读盘）。归 `src/kernel/util/retrievalSupplyFormat.ts`（core 既有依赖层，实现类上不再保留这两个静态方法）。
    - **4-d-3-c（`d4408bdc`）RepoMapInjector**：构造上移 `AgentStepAssembler`（经 runtime 的 `RepoMapInjectorFactoryPort` 端口，deps 传已建实例 `repoMap`；组合根 runtime 与子代理运行时工厂双装配点，注入启用而工厂缺失 fail-closed），core 的 `RepoMapInjector.deriveQueryText` 静态调用切 foundation `TaskQueryDeriver.derive` 直连（同一委托，零行为）。`ContextProjectionDeps` 消费面同步收敛（repoMapContext/repoMapEnabled/embedding 换 repoMap）。
-3. 4-d-5：KernelEnv/env 注入——改 boundary 规则 8 适用范围，core 消费注入快照（第一批 `0ee9cf6e` 已交付：HostEnv 扩展 withSnapshot 接入 Agent）。
+3. 4-d-5：KernelEnv/env 注入——改 boundary 规则 8 适用范围，core 消费注入快照。
+
+   **实施勘验修正（2026-12-20，拆 b/c 两子包收官）**：
+   - **4-d-5-b（`205435a5`）六处参数化/启动解析**：RuntimeFlags `fromProcess`/`intEnv` env 参数必填（五处 config/plugin 调用点显式传 `KernelEnv.current()`），`resolve` 缺注入兜底由「重读当前 env」改**确定性空表**（全默认口径，进程 env 不再暗改夹具/嵌入方主循环），新增 `toolExposureMode` getter 入 `RuntimeFlagsPort` 契约；`ApprovalSuspendPolicy`/`NativeTokenAccounting` env 兜底上移启动期 configFactory（组合根唯一 env 读取点，策略变纯注入值判定）；`LongHorizonCoordinator.options.env` 必填（Agent 传注入快照）；`ToolResourceGate` 构造缺省改确定性空表（生产装配点 runtime/subagent 工厂显式传）；`ToolExposurePlanner.modeFromEnv` env 必填（agent/stepContextBuilder 切 flags 快照）。
+   - **4-d-5-c（`ecd85e8f`）Agent 兜底删除**：构造环境快照缺注入按确定性空表冻结、`withEnvSnapshot` 无宿主直接执行——ADR 预留的「最终批删除」迁移债务清偿，KernelEnv 边归零。语义二选一落地：启动期旋钮走 `RuntimeFlagsPort`，运行期 env 读取/隔离走 `HostEnv`。
+   - **boundary 规则 8 表述本身未改**（env 单入口 + ENV 登记名纪律不变）；M3 适用范围收紧随 4-d-7 硬门禁落地。core→config 运行时 import 余 3 处配置校验器（4-d-6 范围）。
 4. 4-d-6：node 内置安全类 + 配置校验器端口化——新增窄端口 + 组合根装配。
 5. 4-d-7：上线 archCheck core 具体依赖硬门禁 + 文档同步 + M3 验收复核。
 
