@@ -33,8 +33,8 @@ import type { PathSuggestionPort } from "../../../contracts/ports/tool/pathSugge
 import type { ToolResultBudgetMeter } from "../../observability/toolResultBudgetMeter.ts";
 import type { AuthorizationLedgerPort } from "../../../contracts/ports/receipts/authorizationLedgerPort.ts";
 import type { CalibrationUnitsJournal } from "../../security/calibrationUnitsJournal.ts";
-import type { EnforcementMode } from "../../security/enforcementModeResolver.ts";
-import type { ContentTrustTier } from "../../security/toolOutputTrust.ts";
+import type { EnforcementMode } from "../../../contracts/ports/security/enforcementMode.ts";
+import type { ContentTrustTier } from "../../../contracts/ports/security/trustTier/contentTrustTier.ts";
 import type { EffectJournal } from "../effectJournal.ts";
 import type { SessionScopedState } from "../session/sessionScopedState.ts";
 import type { SessionRecorder } from "../sessionRecorder.ts";

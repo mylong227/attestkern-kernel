@@ -1,6 +1,6 @@
 import type { LiveEventSourceEntry } from './checkpointManager/liveEventSourceEntry.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { randomUUID } from 'node:crypto';
 import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSessionRewindPort.ts';
 import { log } from '../util/logger.ts';

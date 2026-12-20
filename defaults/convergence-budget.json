@@ -3,7 +3,7 @@
   "updatedAt": "2026-12-20",
   "metrics": {
     "src.lines": {
-      "max": 204198,
+      "max": 204197,
       "note": "理由：阶段4步骤4-b：按真实协作关系拆 StepRunnerDeps，新增 5 个消费面类型契约（ContextProjectionDeps/ToolBatchDeps/StepAccountingDeps/ToolCapflowDeps/ToolResultRecorderDeps），协作者编译期只看到自身字段；字段类型仍以 StepRunnerDeps 为单一真源，零行为变更。"
     },
     "src.files": {
@@ -79,8 +79,8 @@
       "note": "理由：阶段2步骤5 不纯静态服务机检新增 impure:static:check 叶子检查（并入 verify:surface，拦新增未登记隐藏 I/O/可变状态）；此前 verify 新增 mutation:gate 叶子检查；步骤7 consumer 机检新增 config:consumer:check 叶子检查（并入 verify:surface，真实门禁拦孤儿字段），旧值不可达"
     },
     "reach.indexUnreachableLines": {
-      "max": 32544,
-      "note": "理由：阶段3.4 HostFacade 大工程：新增 HostFacade/HostTransports 等端口契约、DefaultHostFacade 组合根实现与测试 fixture，protocols 全量改为端口注入并删除 protocolsSupport 特例；新增 serveToken env 登记名、1 处 v8 ignore 与文档同步，index 不可达行随新契约增加。均为功能实现所需，未放宽安全/风险阈值。"
+      "max": 32550,
+      "note": "理由：阶段4步骤4-d 纯算法/纯类型归位：core 对 kernel/util 薄门面(ErrorMessage/Shape/SecretRedactor/CancellationClassifier/Canonical)与 config/security 纯类型的 36 处 import 切至 foundation/contracts 真源，零行为变更；secretRedactor facade 失去默认路径入边已登记；v8 ignore 索引与可达行随行号刷新，未放宽风险阈值。"
     }
   }
 }

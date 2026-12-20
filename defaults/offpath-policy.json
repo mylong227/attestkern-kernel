@@ -2197,6 +2197,10 @@
     {
       "file": "src/kernel/transport/wsFrameCodec/wsParsedFrame.ts",
       "reason": "WS 解析帧值对象，随 WS 传输按需启用"
+    },
+    {
+      "file": "src/kernel/util/secretRedactor.ts",
+      "reason": "阶段4步骤4-d 纯算法归位：真源在 foundation/secretRedactor.ts，core 切真源后本 facade 仅保留公开 API 路径，阶段5统一退役"
     }
   ]
 }

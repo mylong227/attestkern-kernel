@@ -1,5 +1,5 @@
 import { TOOL_NAMES } from "../../../contracts/ports/tool/toolNames.ts";
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 export const toolExposureShape = Shape.objectOf({
   categories: Shape.arrayOf(

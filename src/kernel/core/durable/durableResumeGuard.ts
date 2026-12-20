@@ -1,7 +1,7 @@
 import type { DurableResumeProblemCode } from '../../../contracts/ports/runtime/durable/durableResumeProblemCode.ts';
 import type { DurableResumeReport } from '../../../contracts/ports/runtime/durable/durableResumeReport.ts';
 import type { DurableResumeRequest } from '../../../contracts/ports/runtime/durable/durableResumeRequest.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 /**
  * Durable 恢复守卫（B+ 方案 P2「durable 语义显式化」，不绑定 Temporal/DBOS）。

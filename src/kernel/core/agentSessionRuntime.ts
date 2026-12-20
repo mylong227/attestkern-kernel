@@ -2,7 +2,7 @@ import type { StoragePort } from '../../contracts/ports/memory/storage/storagePo
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import type { AgentSessionOpen } from "./agentSessionRuntime/agentSessionOpen.ts";
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';

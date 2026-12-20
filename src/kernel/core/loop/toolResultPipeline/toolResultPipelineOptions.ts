@@ -2,8 +2,8 @@ import type { AttachmentSpillPort } from "../../../../contracts/ports/context/at
 import type { ToolResultSpillerPort } from "../../../../contracts/ports/context/toolResultSpillerPort.ts";
 import type { SupervisorPort } from '../../../../contracts/ports/runtime/supervisor/supervisorPort.ts';
 import type { ToolResultBudgetMeter } from "../../../observability/toolResultBudgetMeter.ts";
-import { type EnforcementMode } from "../../../security/enforcementModeResolver.ts";
-import type { ContentTrustTier } from "../../../security/toolOutputTrust.ts";
+import type { EnforcementMode } from "../../../../contracts/ports/security/enforcementMode.ts";
+import type { ContentTrustTier } from "../../../../contracts/ports/security/trustTier/contentTrustTier.ts";
 
 /** 工具结果管线装配项（全部为端口/配置，不含会话状态）。 */
 export interface ToolResultPipelineOptions {

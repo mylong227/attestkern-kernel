@@ -2,7 +2,7 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEv
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import type { InterruptedToolCall } from "./interruptedToolCalls/interruptedToolCall.ts";
 import { ToolCallPairs } from './toolCallPairs.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 export type { InterruptedToolCall } from "./interruptedToolCalls/interruptedToolCall.ts";
 
 /**

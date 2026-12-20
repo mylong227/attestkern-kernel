@@ -10,7 +10,8 @@ import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResul
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlowPort.ts';
-import { ConfigSections, type ConfigView } from '../config/configSections.ts';
+import { ConfigSections } from '../config/configSections.ts';
+import type { ConfigView } from '../../contracts/ports/config/configSections/configView.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';

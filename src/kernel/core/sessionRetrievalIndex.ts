@@ -2,7 +2,7 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEv
 import type { RetrievalDoc } from '../../contracts/ports/retrieval/retrievalDoc.ts';
 import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPort.ts';
 import type { RetrievalRole } from '../../contracts/ports/retrieval/retrievalRole.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import { ContextualPrefixBuilder } from '../retrieval/contextualPrefixBuilder.ts';
 

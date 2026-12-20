@@ -10,7 +10,7 @@ import type { VerificationState } from '../../contracts/ports/runtime/completion
 import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';

@@ -8,7 +8,7 @@ import type { WorkspaceSnapshotPort } from '../../contracts/ports/tool/workspace
 import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { SessionEventValidator } from '../util/sessionEventValidator.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import type { CheckpointRollbackState } from './checkpointRollbackState.ts';
 import { SnapshotFileIo } from './snapshotFileIo.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

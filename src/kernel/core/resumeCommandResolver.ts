@@ -1,4 +1,4 @@
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import { InterruptedToolCalls } from './interruptedToolCalls.ts';
 import { ToolTargets } from './toolTargets.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

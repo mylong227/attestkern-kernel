@@ -1,4 +1,4 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { MemoryConsolidator } from './memory/memoryConsolidator.ts';
 import { EffectExecutor } from './effects/effectExecutor.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';

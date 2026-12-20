@@ -13,7 +13,7 @@ import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.t
 import { Jcs } from '../../../foundation/jcs.ts';
 import { ContextTaint } from '../../security/contextTaint/contextTaint.ts';
 import { TaintAttestationBuilder } from '../../security/taintAttestationBuilder.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { log } from '../../util/logger.ts';
 import type { StepCtaEnforcerOptions } from "./stepCtaEnforcer/stepCtaEnforcerOptions.ts";
 export type { StepCtaEnforcerOptions } from "./stepCtaEnforcer/stepCtaEnforcerOptions.ts";

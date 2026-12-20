@@ -1,4 +1,4 @@
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import type { InterjectionConfig } from '../../../contracts/ports/config/interjectionConfig.ts';
 import { builtinDefaults } from '../../util/builtinDefaults.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';

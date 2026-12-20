@@ -1,6 +1,6 @@
 import { createHash, type Hash } from 'node:crypto';
 import type { ModelRequest } from '../../contracts/ports/model/model.ts';
-import { Canonical } from '../context/canonical.ts';
+import { Canonical } from '../../foundation/canonical.ts';
 
 /**
  * 模型请求的稳定指纹（R10/D1）：把「发给模型的 prompt 字节」变成一个可比对的指纹。

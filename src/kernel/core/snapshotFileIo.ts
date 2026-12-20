@@ -2,8 +2,8 @@ import { mkdir, readFile, stat as statFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { FileSnapshot } from '../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**

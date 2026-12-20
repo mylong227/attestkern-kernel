@@ -14,7 +14,7 @@ import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
 import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
 import { FileLock } from '../util/concurrency/fileLock.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import { log } from '../util/logger.ts';
 import { EffectJournalError } from "./effectJournal/effectJournalError.ts";
 import { EffectIdFilter } from "./effectJournal/effectIdFilter.ts";

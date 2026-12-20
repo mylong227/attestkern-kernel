@@ -17,7 +17,7 @@
 
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { log } from '../../util/logger.ts';
 import type { EventPersisterOptions } from "./eventPersister/eventPersisterOptions.ts";
 export type { EventPersisterOptions } from "./eventPersister/eventPersisterOptions.ts";

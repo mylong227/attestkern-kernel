@@ -1,6 +1,6 @@
 import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { LockError } from '../../util/concurrency/lockError.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import type { ToolErrorCode } from '../../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
 
 import type { ResourceLockFailureCode } from './resourceLockFailure/resourceLockFailureCode.ts';

@@ -6,19 +6,17 @@ import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.t
 import { TOOL_ERROR_CODE } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolErrorCode } from '../../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
 import type { ToolResultBudgetMeter } from '../../observability/toolResultBudgetMeter.ts';
-import {
-EnforcementModeResolver,
-type EnforcementMode,
-} from '../../security/enforcementModeResolver.ts';
+import { EnforcementModeResolver } from '../../security/enforcementModeResolver.ts';
+import type { EnforcementMode } from '../../../contracts/ports/security/enforcementMode.ts';
 import { PromptInjectionGuard } from '../../security/promptInjectionGuard.ts';
 import { SandboxDenial } from '../../security/sandboxDenial.ts';
-import type { ContentTrustTier } from '../../security/toolOutputTrust.ts';
+import type { ContentTrustTier } from '../../../contracts/ports/security/trustTier/contentTrustTier.ts';
 import { ToolOutputTrust } from '../../security/toolOutputTrust.ts';
 import { SupervisorHealthSignal } from '../../supervisor/supervisorHealthSignal.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
-import { SecretRedactor } from '../../util/secretRedactor.ts';
+import { SecretRedactor } from '../../../foundation/secretRedactor.ts';
 import type { ToolResultPipelineOptions } from "./toolResultPipeline/toolResultPipelineOptions.ts";
 export type { PreparedToolResult } from "./toolResultPipeline/preparedToolResult.ts";
 export type { ToolResultPipelineOptions } from "./toolResultPipeline/toolResultPipelineOptions.ts";
