@@ -10,7 +10,7 @@ import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolName } from '../../contracts/ports/tool/toolNames/toolName.ts';
 import { FILE_WRITE_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { Jcs } from '../../foundation/jcs.ts';
-import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
+import { ToolIntentClassifier } from '../util/toolIntentClassifier.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
 import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
 import { FileLock } from '../util/concurrency/fileLock.ts';
@@ -294,7 +294,7 @@ export class EffectJournal {
    * @returns 效果类。
    */
   public static effectClassOf(call: ToolCall): EffectClass {
-    const intent = ToolIntentPolicy.classify(call);
+    const intent = ToolIntentClassifier.classify(call);
     if (intent.kind === 'read') return 'pure';
     if (FILE_WRITE_TOOL_NAMES.has(call.name as ToolName)) return 'idempotent';
     return 'at_most_once';

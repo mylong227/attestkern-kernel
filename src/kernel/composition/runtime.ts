@@ -55,6 +55,7 @@ import type { MoireOptions } from '../../contracts/ports/skill/moireOptions.ts';
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { SupervisorKernel } from '../supervisor/supervisorKernel.ts';
 import { log } from '../util/logger.ts';
+import { ToolIntentPolicy } from '../util/toolIntentPolicy.ts';
 import { ServiceKeys } from './serviceKeys.ts';
 import { AuditRecorderFactory } from '../receipts/auditRecorder/auditRecorderFactory.ts';
 import { AuthorizationLedgerFactory } from '../receipts/authorizationLedger/authorizationLedgerFactory.ts';
@@ -86,7 +87,9 @@ export class Runtime {
     const rolePolicy = Runtime.rolePolicyOf(config);
     // R7：技能预授权台账（SEP-2640），runtime 级单实例按会话分桶；其余门禁不变。
     const skillPreapproval = new SkillPreapprovalLedger();
+    const intentPolicyMode = ToolIntentPolicy.modeOf(KernelEnv.raw(ENV.intentPolicy));
     const gate = new ToolGate({
+      intentPolicy: new ToolIntentPolicy(intentPolicyMode),
       approvals: config.approvals,
       sandbox: config.sandbox,
       plan: config.plan,
@@ -129,6 +132,7 @@ export class Runtime {
     const cacheHitRateWatch = Runtime.cacheWatchOf(resolvedContextPolicy);
     const runtime: AttestRuntime = {
       projectInstructionsLoader,
+      intentPolicyMode,
       ...(cacheHitRateWatch !== undefined ? { cacheHitRateWatch } : {}),
       config,
       auditRecorderFactory: new AuditRecorderFactory(), // 3.2-b 审计 / 3.2-c 授权台账 / 3.4-c3-c MCP 观察者 / 4-d-3 检索供给四工厂由组合根装配

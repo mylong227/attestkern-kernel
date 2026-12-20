@@ -1,3 +1,2 @@
-
-/** 策略模式。 */
-export type ToolIntentMode = 'off' | 'shadow' | 'enforce';
+/** 真源已迁 contracts/ports/security/toolIntent/toolIntentMode.ts（阶段4-d-7，ADR-007）；薄委托过渡（阶段5退役）。 */
+export type { ToolIntentMode } from '../../../contracts/ports/security/toolIntent/toolIntentMode.ts';

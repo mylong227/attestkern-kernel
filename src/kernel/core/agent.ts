@@ -18,7 +18,6 @@ import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 import type { AuthorizationLedgerPort } from '../../contracts/ports/receipts/authorizationLedgerPort.ts';
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
-import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { Id } from '../util/id.ts';
 import { log, Logger } from '../util/logger.ts';
@@ -306,7 +305,7 @@ export class Agent implements AgentPort {
         tools.promptInjectionGuard,
       ),
       provenanceGuard: this.flags.provenanceGuard,
-      intentPolicy: ToolIntentPolicy.modeFromEnv(),
+      intentPolicy: this.runtime.intentPolicyMode ?? 'shadow',
       selfVerify: tools.selfVerify?.enabled === true,
       memoryTrustedOnly: this.flags.trustedMemoryOnly,
       planMode: workspace.planMode === true,

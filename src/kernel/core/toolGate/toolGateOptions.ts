@@ -6,6 +6,7 @@ import type { SupervisorPort } from '../../../contracts/ports/runtime/supervisor
 import type { RolePolicyPort } from '../../../contracts/ports/security/rolePolicy/rolePolicyPort.ts';
 import type { SkillPreapprovalPort } from "../../../contracts/ports/security/skillPreapprovalPort.ts";
 import type { AuthZenPolicyEvaluator } from '../../../contracts/ports/security/authzen/authZenPolicyEvaluator.ts';
+import type { ToolIntentPolicyPort } from '../../../contracts/ports/security/toolIntent/toolIntentPolicyPort.ts';
 
 /** 工具门禁装配项（显式命名，杜绝布尔位/位置参数错位）。 */
 export interface ToolGateOptions {
@@ -48,4 +49,9 @@ export interface ToolGateOptions {
   readonly skillPreapproval?: SkillPreapprovalPort | undefined;
   /** AuthZEN 运行时策略组合器（可选）：外部 PDP 只在全部内置门禁之外追加收紧。 */
   readonly authZenPolicy?: AuthZenPolicyEvaluator | undefined;
+  /**
+   * 工具意图策略（阶段4-d-7，可选）：由组合根按注入 mode 构造，门禁只认端口。
+   * 缺省 undefined ⇒ 策略关闭（全放行，与 `mode=off` 同语义，零行为变更）。
+   */
+  readonly intentPolicy?: ToolIntentPolicyPort | undefined;
 }

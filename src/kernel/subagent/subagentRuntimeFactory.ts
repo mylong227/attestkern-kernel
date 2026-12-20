@@ -7,7 +7,8 @@ import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import { Container } from '../core/container.ts';
 import { ServiceKeys } from '../composition/serviceKeys.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { ToolIntentPolicy } from '../util/toolIntentPolicy.ts';
 import { CtaAttestationBuilder } from '../security/ctaAttestationBuilder.ts';
 import { ConformalSnapshotIds } from '../security/conformalSnapshotIds.ts';
 import { ContextTaintEvaluator } from '../security/contextTaintEvaluator.ts';
@@ -59,8 +60,7 @@ export class SubagentRuntimeFactory {
     let storageClosed = false;
     const attachmentSpiller = this.attachmentSpillerFor(storage);
     // 取消传播：父取消 → 在飞请求中止（未注入信号时逐字沿用原模型，零行为变更）。
-    const model =
-      signal === undefined ? ports.model : CancellableModel.cancellableModel(ports.model, signal);
+    const model = signal === undefined ? ports.model : CancellableModel.cancellableModel(ports.model, signal);
     // 计划门禁继承（2026-10-01）：子代与父级共用 plan/planMode，否则 --plan 可被委派绕过。
     const planMode = ports.planMode ?? false;
     const plan = ports.plan ?? new MemoryPlan();
@@ -161,6 +161,7 @@ export class SubagentRuntimeFactory {
       delegationChain: new DelegationChainVerifier(),
       conformalSnapshotId: new ConformalSnapshotIds(),
       gate: new ToolGate({
+        intentPolicy: this.intentPolicyOf(),
         approvals: ports.approvals,
         sandbox,
         plan,
@@ -201,6 +202,14 @@ export class SubagentRuntimeFactory {
    * @param storage 子代存储端口。
    * @returns 外置器；非 JSONL 或无 location 时为 undefined。
    */
+  /**
+   * 工具意图策略（阶段4-d-7）：子代与父运行时同口径，env 在组合根层解析一次。
+   * @returns 意图策略端口实例。
+   */
+  private intentPolicyOf(): ToolIntentPolicy {
+    return new ToolIntentPolicy(ToolIntentPolicy.modeOf(KernelEnv.raw(ENV.intentPolicy)));
+  }
+
   private attachmentSpillerFor(storage: StoragePort): SessionAttachmentSpiller | undefined {
     if (storage.name !== 'jsonl' || storage.location === undefined) return undefined;
     return new SessionAttachmentSpiller(storage.location);

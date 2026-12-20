@@ -48,6 +48,7 @@ import type { CtaAttestationBuilderPort } from '../security/contextTaint/ctaAtte
 import type { ConformalSnapshotIdPort } from '../security/conformalSnapshotIdPort.ts';
 import type { DelegationChainPort } from '../runtime/delegation/delegationChainPort.ts';
 import type { CacheHitRateWatchPort } from '../telemetry/cacheHitRate/cacheHitRateWatchPort.ts';
+import type { ToolIntentMode } from '../security/toolIntent/toolIntentMode.ts';
 
 /**
  * AttestKernel 运行时契约（端口注入版）。
@@ -263,6 +264,11 @@ export interface AttestRuntime {
    * 缺省 undefined＝关闭观测（与门限未配置同语义，零行为变更）。
    */
   readonly cacheHitRateWatch?: CacheHitRateWatchPort | undefined;
+  /**
+   * 工具意图策略模式（阶段4-d-7）：组合根启动时解析 env 一次注入；core 只消费快照。
+   * 缺省 undefined = 出厂口径 shadow（与未配置 env 同语义）。
+   */
+  readonly intentPolicyMode?: ToolIntentMode | undefined;
   /**
    * 释放运行时持有的外部进程/句柄（LSP 语言服务器等；2026-11-10 生命周期收尾）。
    *

@@ -13,6 +13,7 @@ import { test } from 'vitest';
 
 import { KernelSentinel } from '../../../../src/kernel/bootstrap/kernelSentinel.ts';
 import { ToolGate } from '../../../../src/kernel/core/toolGate.ts';
+import { ToolIntentPolicy } from '../../../../src/kernel/util/toolIntentPolicy.ts';
 import type { ApprovalDecision } from '../../../../src/contracts/ports/runtime/approval/approvalDecision.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
@@ -63,19 +64,16 @@ test('ToolGate：监督内核确定性否决优先于审批/沙箱（审批零�
 });
 
 test('ToolGate：意图策略 enforce 时高风险动作直接拒绝（审批零调用）', async () => {
-  const previous = process.env.ATTESTKERN_INTENT_POLICY;
-  process.env.ATTESTKERN_INTENT_POLICY = 'enforce';
-  try {
-    const approvals = allowAll();
-    const gate = new ToolGate({ approvals, sandbox: allowSandbox });
-    const denial = await gate.gate(callOf(TOOL_NAMES.rollback, { checkpoint: 'c1' }), 's-2');
-    assert.equal(denial?.ok, false);
-    assert.match(String(denial?.error), /意图策略拒绝高风险动作/u);
-    assert.equal(approvals.calls, 0);
-  } finally {
-    if (previous === undefined) delete process.env.ATTESTKERN_INTENT_POLICY;
-    else process.env.ATTESTKERN_INTENT_POLICY = previous;
-  }
+  const approvals = allowAll();
+  const gate = new ToolGate({
+    approvals,
+    sandbox: allowSandbox,
+    intentPolicy: new ToolIntentPolicy('enforce'),
+  });
+  const denial = await gate.gate(callOf(TOOL_NAMES.rollback, { checkpoint: 'c1' }), 's-2');
+  assert.equal(denial?.ok, false);
+  assert.match(String(denial?.error), /意图策略拒绝高风险动作/u);
+  assert.equal(approvals.calls, 0);
 });
 
 test('ToolGate：plan mode 缺计划端口 ⇒ 写类工具 fail-closed（审批零调用）', async () => {

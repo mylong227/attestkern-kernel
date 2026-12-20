@@ -21,7 +21,8 @@ import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import { MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 
 export { ApprovalSuspendedError } from './approvalSuspendedError.ts';
-import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
+import type { ToolIntentPolicyPort } from '../../contracts/ports/security/toolIntent/toolIntentPolicyPort.ts';
+import { ToolIntentPolicy } from '../util/toolIntentPolicy.ts';
 import type { ToolGateOptions } from "./toolGate/toolGateOptions.ts";
 import { ToolTargets } from './toolTargets.ts';
 import type { AuthZenPolicyEvaluator } from '../../contracts/ports/security/authzen/authZenPolicyEvaluator.ts';
@@ -62,8 +63,8 @@ export type { ToolGateOptions } from "./toolGate/toolGateOptions.ts";
  * 工具门禁：审批 + 沙箱 + 计划态三道门禁统一裁决（fail-closed，任意拒绝即拦截）。
  */
 export class ToolGate implements ToolGatePort {
-  /** 每动作意图策略（2026-10-24；默认 shadow，不改变既有行为）。 */
-  private readonly intentPolicy = new ToolIntentPolicy();
+  /** 每动作意图策略（阶段4-d-7：组合根注入，缺省 shadow 端口）。 */
+  private readonly intentPolicy: ToolIntentPolicyPort;
   /** 审批端口（策略层裁决）。 */
   private readonly approvals: ApprovalPort;
   /** 基础沙箱端口（OS 层能力裁决）。 */
@@ -130,6 +131,7 @@ export class ToolGate implements ToolGatePort {
     this.onApprovalTimeout = options.onApprovalTimeout ?? 'deny';
     this.skillPreapproval = options.skillPreapproval;
     this.authZenPolicy = options.authZenPolicy;
+    this.intentPolicy = options.intentPolicy ?? new ToolIntentPolicy();
   }
 
   /**
