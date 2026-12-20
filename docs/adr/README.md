@@ -10,5 +10,6 @@
 | [ADR-004](ADR-004-public-api-layering.md) | 公开 API 三层与 runtimePublic 退役 | Accepted | 5 |
 | [ADR-005](ADR-005-gates-tests-and-budget-migration.md) | 门禁/测试方向与体量预算迁移额度 | Accepted | 0 / 5 |
 | [ADR-006](ADR-006-port-boundaries-and-sync-semantics.md) | 事件/审计/策略端口边界与同步语义 | Accepted | 3 / 4 |
+| [ADR-007](ADR-007-core-concrete-dependency-elimination.md) | runtime-core 具体依赖归零的三分法与门禁 | Proposed | 4 |
 
 > 这些 ADR 记录**决策**，不代表对应代码改造已完成。当前代码现状、基线度量与迁移任务见 `ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md` 与 `.tmp/baseline/`。规则变更须同步 `AGENTS.md`、`.agents/skills/coding-style/SKILL.md` 与随包 harness-core 技能。

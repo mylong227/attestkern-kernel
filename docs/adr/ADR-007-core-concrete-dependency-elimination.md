@@ -1,0 +1,76 @@
+# ADR-007: runtime-core 具体依赖归零的三分法与门禁
+
+- 状态：Proposed（2026-12-20）
+- 决策者：架构负责人
+- 关联：ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md §9.6 阶段4、§9 验收 M3；ADR-005 §Decision 3（模块依赖矩阵）；AGENTS.md §3 模块边界、§4 配置与硬编码
+- 取代：无（细化 ADR-005 中「runtime-core 仅 foundation + 端口」的落地路径）
+
+## Context
+
+阶段 4-d 的目标是把 `src/kernel/core/**`（下称 runtime-core）对具体能力模块（config / security / context / receipts / adapters）的 import 归零，达成优化文档 M3 验收「core 到 config/security/receipts/context/adapters 的 import 0（`import type` 仅限公开端口类型）」。
+
+经机械勘察（`analyzeCoreDeps.mjs` / `listCoreInternalImports.mjs` / `classifyM3Deps.mjs`），现状为：
+
+- core → kernel 内部实现 import 共 **196 处**：util 108 / context 29 / security 28 / config 16 / 其余 15（governance 1、skill 3、observability 5、supervisor 2、retrieval 2、native 1、autonomy 1）。
+- M3 硬指标范围（config/security/context/receipts/adapters）**72 处**：receipts + adapters 已为 0；config 16、security 28、context 28。
+- 阶段 4-d-1（`760b742e`）、4-d-2（`802f4e21`）已把其中 36 处纯算法/纯类型/配置门面 retarget 到 foundation/contracts 真源，零行为变更。剩余 **63 处**（config 11 / security 24 / context 28）。
+
+勘察中发现三处必须先裁决的事实，决定了「一刀切端口化」不可行：
+
+1. **规范冲突**：现行 `boundary:check` 规则 8 明确要求「src 内只有 `kernel/config/kernelEnv.ts` 可读 `process.env`；其余走 `KernelEnv.*(ENV.xxx)`」。这与 M3「core 零 config import」直接冲突——KernelEnv 位于 config 目录，是现行规范**认可**的单入口，而非违规。
+2. **已有但未被使用的端口**：12 处依赖的实现类已有对应公开端口且组合根已装配（CapFlowPolicy→capFlowPort、ModelQueryRewriter→queryRewriterPort、ModelReranker→rerankPort、RetrievalContextSupply→retrievalContextPort、RepoMapInjector→repoMapContextEnginePort、ProjectInstructions→projectInstructionsLoaderPort、ContextTaint/TaintAttestationBuilder→stepUpPort、AutonomyCalibrator→calibratedAutonomyPort）。core 仍直接 import 实现类，是历史遗留而非缺少端口。
+3. **性质差异巨大**：剩余 63 处中，30 处是 static 方法调用、16 处是 `new` 实现类、10 处是实现类类型、9 处是值/常量引用。其中相当一部分（如 `EnforcementModeResolver.modeOf`、`PromptInjectionGuard.guardToolResult`、`ToolIntentPolicy.classify`、`ToolOutputTrust.fromToolName`、`SandboxDenial.isLikelySandboxDenied`）是**纯计算**，不含 I/O/env/可变状态；另一部分（`ContextTaint` 用 `node:crypto.createHash`、`ToolRiskScorer` 用 `readFileSync`、`DelegationChain` 用 `randomUUID`）依赖 node 内置，不能进「零 I/O」的 foundation。
+
+另据 ADR-005 §Decision 3，门禁升级为「能力模块矩阵，runtime-core 仅 foundation + 端口」已列入计划，但 `archCheck.ts` 当前只做四层 + 文件环，尚无 core 具体依赖的机器规则——即 M3 验收目前**无法被机器判定**。
+
+## Decision
+
+采用**三分法**处置 runtime-core 的具体依赖，而非全部端口化：
+
+### 1. 纯算法静态类 → 归 foundation（零行为变更优先）
+
+判定标准：静态类的方法集合只依赖 contracts 类型 + foundation 纯算法 + 确定性标量运算，**不碰 I/O、env、时钟、随机、可变静态字段**。
+
+- 候选：`EnforcementModeResolver`（仅 `modeOf`/`resolveInjectionDisposition`/`observes` 等标量解析）、`PromptInjectionGuard`（文本扫描）、`SandboxDenial`（错误文本分类）、`ToolOutputTrust`（工具名→信任级映射）、`ProvenanceTracker`（事件集合计算）。
+- 归位前必须递归验证整条依赖链均在 foundation 或 contracts；任一环触及 `node:*` 或 kernel 实现即不具备归位资格，转第 3 类。
+- 归位采用「实现迁 foundation + kernel 旧路径保留 thin facade（阶段 5 退役）」的既有模式（见 3.4-a），先 retarget core 的 import，再在后续包删除 facade。
+
+### 2. 已有公开端口的实现类 → 切端口（组合根已装配，不改装配）
+
+对第 2 节列出的 12 处：core 的构造参数/字段类型从具体实现改为既有端口类型，调用点改为端口方法；组合根 `runtime.ts` 与模块 installer 已装配的实现保持不变。若某实现类除端口方法外还暴露 core 实际调用但端口未覆盖的方法，先在端口补该能力并给出实现（一次一个，带消费者契约测试），不得让 core 穿透回实现。
+
+### 3. 读 env / 持状态 / 依赖 node 内置的类 → 端口化注入
+
+判定标准：命中任一即归本类——直接读 `process.env`、持有可变静态状态、依赖 `node:crypto`/`node:fs`/`node:url` 等内置、或本身是跨步骤编排服务。
+
+- **KernelEnv 与 env 读取**：裁决规范冲突——保留 `boundary:check` 规则 8 作为**组合根/适配器层**的约束（kernelEnv.ts 仍是全仓唯一 `process.env` 读取点），但把规则适用范围从「src」收紧为「组合根 + config/adapter 实现」；runtime-core 改为经注入的 env 快照读取。组合根已在 `runtime.ts:134-135` 装配 `flags: RuntimeFlags.fromProcess()` 与 `envSnapshot: Object.freeze({...KernelEnv.current()})`，core 侧把 `KernelEnv.current()` 的默认回落改为必填注入（缺省时 fail-closed 或显式测试夹具）。`KernelEnv.withSnapshot` 的 AsyncLocalStorage 是跨请求状态基础设施，随 env 端口一并移到组合根，core 不再直接引用。
+- **复用既有端口**：`HostEnv`（current/raw/text/int/bool/childProcess）已覆盖 env 读取能力，不新增平行 env 端口；`RuntimeFlagsPort`（已解析快照）覆盖运维旋钮。core 消费者按语义二选一：启动期旋钮走 `RuntimeFlagsPort`，运行期 env 原值走 `HostEnv`。
+- **依赖 node 内置的安全类**（ContextTaint / ToolRiskScorer / ConformalEvidenceBuilder / DelegationChain）：不归 foundation，定义窄端口（如 taint 计算端口、风险评分端口），由组合根装配其实现；core 只认端口。不得为「归 foundation」把 `createHash` 包装成伪纯算法。
+- **配置校验器**（ContextPolicyConfigValidator / RetrievalContextConfigValidator）：其 `resolve` 是「读配置段 + 校验」的启动期服务，端口化为 `configPolicyResolver` 端口，组合根注入解析结果；`ResolvedContextPolicy` 值对象移到 contracts/ports/config。
+
+### 门禁落地（M3 可判定）
+
+在 `archCheck.ts` 增加 runtime-core 具体依赖 fitness function：
+
+- 规则：`src/kernel/core/**` 的静态 import 目标若落在 `src/kernel/{config,security,context,receipts,adapters,governance,skill,retrieval,native,supervisor,observability}/**` 即红；允许 `src/contracts/**` 与 `src/foundation/**`。
+- `import type` 例外仅限指向 contracts/ports 的公开类型；指向上述实现目录（即使 `import type`）同样红。
+- 采用「先报告不阻断、清零后转阻断」两阶段上线：先用 `--report` 输出当前清单核对规则无误，再在最后一批迁移完成时转为硬门禁，避免门禁先红导致无法增量提交。
+- 同步收紧 `boundary:check` 规则 8 的适用范围为组合根/config/adapter 实现，并在 AGENTS.md / docs/BOUNDARY.md / docs/ARCHITECTURE.md 三处同步，消除与 M3 的表述冲突。
+- 依 ADR-005 §Decision 4，此项属**风险指标收紧**，不得上调任何体量预算来放行。
+
+### 迁移顺序（每批独立提交、独立全量 verify）
+
+1. 4-d-3：第 2 类 12 处「已有端口切端口」——无新端口、无新门禁，风险最低。
+2. 4-d-4：第 1 类纯算法归 foundation——逐个递归验证依赖链，逐类 retarget。
+3. 4-d-5：KernelEnv/env 注入——改 boundary 规则 8 适用范围，core 消费注入快照。
+4. 4-d-6：node 内置安全类 + 配置校验器端口化——新增窄端口 + 组合根装配。
+5. 4-d-7：上线 archCheck core 具体依赖硬门禁 + 文档同步 + M3 验收复核。
+
+每批遵守：结构迁移与行为修改分开提交；不靠新增 v8 ignore / 降覆盖 / 上调 drift 过门禁；行为/契约测试经公开端口观察；最后一批统一做 three extension drills 与性能基线复核。
+
+## Consequences
+
+- 正面：M3 从「无法机器判定的口号」变为可判定门禁；避免把 60+ 处一刀切端口化造成的过度抽象与几十文件返工；复用既有 HostEnv/RuntimeFlagsPort/12 个现成端口，不造平行能力；明确 foundation 零 I/O 边界，防止 crypto 类被错误归入。
+- 代价：需修改 boundary 规则 8 的适用范围（规范变更，三处文档同步）；部分静态工具类迁 foundation 后需处理 kernel facade 的 offpath 登记与阶段 5 退役；迁移周期跨越多个工作包。
+- 风险：第 1 类归 foundation 的依赖链递归验证若遗漏，会引入 foundation→kernel 反向边（archCheck 会红，可在该批拦截）；第 3 类端口化若只移调用点不移状态，可能留下第二个 env 真源——须以「组合根唯一读取点」测试护航。
+- 不做的事：不把 foundation 改造成允许 node:crypto 的「准纯」层；不为追数字把值对象拆成空端口；不在门禁未核对清单前转阻断；不因体量预算超支上调阈值放行。
