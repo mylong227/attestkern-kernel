@@ -47,6 +47,7 @@ import type { TaintEvaluatorPort } from '../security/contextTaint/taintEvaluator
 import type { CtaAttestationBuilderPort } from '../security/contextTaint/ctaAttestationBuilderPort.ts';
 import type { ConformalSnapshotIdPort } from '../security/conformalSnapshotIdPort.ts';
 import type { DelegationChainPort } from '../runtime/delegation/delegationChainPort.ts';
+import type { CacheHitRateWatchPort } from '../telemetry/cacheHitRate/cacheHitRateWatchPort.ts';
 
 /**
  * AttestKernel 运行时契约（端口注入版）。
@@ -257,6 +258,11 @@ export interface AttestRuntime {
    * 缺省时 StepContextBuilder 回退到无缓存加载，保持直接构造 runtime 的测试夹具零破坏。
    */
   readonly projectInstructionsLoader?: ProjectInstructionsLoaderPort | undefined;
+  /**
+   * 缓存命中率坍塌观测器（阶段4-d-7，可选）：由组合根按生效门限构造注入，core 只认端口。
+   * 缺省 undefined＝关闭观测（与门限未配置同语义，零行为变更）。
+   */
+  readonly cacheHitRateWatch?: CacheHitRateWatchPort | undefined;
   /**
    * 释放运行时持有的外部进程/句柄（LSP 语言服务器等；2026-11-10 生命周期收尾）。
    *

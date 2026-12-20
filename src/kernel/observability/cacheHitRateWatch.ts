@@ -24,7 +24,8 @@
 
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { log } from '../util/logger.ts';
-import type { CacheHitRateSample } from "./cacheHitRateWatch/cacheHitRateSample.ts";
+import type { CacheHitRateSample } from '../../contracts/ports/telemetry/cacheHitRate/cacheHitRateSample.ts';
+import type { CacheHitRateWatchPort } from '../../contracts/ports/telemetry/cacheHitRate/cacheHitRateWatchPort.ts';
 import { CacheMissAttributionAnalyst } from './cacheMissAttributionAnalyst.ts';
 
 /** 判定缓存命中率坍塌所需的**最少**调用数（低于此数不判定，避免小样本噪声）。 */
@@ -41,12 +42,12 @@ export const LOW_HIT_RATE_EVENT = 'model.cache.lowHitRate';
 export type { CacheHitRateBreach } from "./cacheHitRateWatch/cacheHitRateBreach.ts";
 export type { CacheHitRateSample } from "./cacheHitRateWatch/cacheHitRateSample.ts";
 
-import type { CacheHitRateBreach } from "./cacheHitRateWatch/cacheHitRateBreach.ts";
+import type { CacheHitRateBreach } from '../../contracts/ports/telemetry/cacheHitRate/cacheHitRateBreach.ts';
 
 /**
  * 缓存命中率坍塌观测器：判定 + 发 warn 级结构化日志（无状态，可并发复用）。
  */
-export class CacheHitRateWatch {
+export class CacheHitRateWatch implements CacheHitRateWatchPort {
   /**
    * @param threshold 生效阈值（0–100，百分比）。缺省取 `ATTESTKERN_CACHE_HIT_WARN`，再缺省 50。
    */

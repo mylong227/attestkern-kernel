@@ -1,9 +1,8 @@
 import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
+import type { CacheHitRateWatchPort } from '../../contracts/ports/telemetry/cacheHitRate/cacheHitRateWatchPort.ts';
 import type { EvolutionController } from '../../contracts/ports/runtime/evolution.ts';
-import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
-import { ConfigPolicyDefaults } from './configPolicyDefaults.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
@@ -37,8 +36,8 @@ export class AgentTurnFinalizer {
   private readonly sessions: AgentSessionRuntime;
   /** 插话队列。 */
   private readonly steering: SteeringQueue;
-  /** 缓存守卫观测器（M65，可选）：门限配置才构造。 */
-  private readonly cacheWatch: CacheHitRateWatch | undefined;
+  /** 缓存守卫观测器（M65，可选）：由组合根按门限注入，缺注入即关闭。 */
+  private readonly cacheWatch: CacheHitRateWatchPort | undefined;
 
   /**
    * @param options 收尾协作者装配项。
@@ -48,14 +47,9 @@ export class AgentTurnFinalizer {
     this.longHorizon = options.longHorizon;
     this.sessions = options.sessions;
     this.steering = options.steering;
-    // M65 缓存守卫：门限配置才构造观测器（缺省 off 零行为）。
-    // 阶段4-d-6-a（ADR-007）：策略快照由组合根解析注入；缺注入按确定性出厂口径兜底。
-    const hitRateFloor = (
-      options.runtime.contextPolicy ?? ConfigPolicyDefaults.contextPolicy
-    ).cacheGuard.hitRateFloor;
-    if (hitRateFloor !== undefined) {
-      this.cacheWatch = new CacheHitRateWatch(hitRateFloor * 100);
-    }
+    // 阶段4-d-7（ADR-007）：缓存守卫观测器由组合根按门限构造注入，core 只认端口；
+    // 缺注入即观测关闭（与门限未配置同语义，零行为变更）。
+    this.cacheWatch = options.runtime.cacheHitRateWatch;
   }
 
   /**

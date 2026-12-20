@@ -43,6 +43,7 @@ import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoord
 import { GitWorkspaceSnapshot } from '../adapters/workspace/gitWorkspaceSnapshot.ts';
 import { ContextCacheReadoutLedger } from '../observability/contextCacheReadoutLedger.ts';
 import { ToolResultBudgetLedger } from '../observability/toolResultBudgetLedger.ts';
+import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
 import { RbacPolicy } from '../security/rbacPolicy.ts';
 import { SkillPreapprovalLedger } from '../security/skillPreapprovalLedger.ts';
 import { EgressPolicy } from '../security/egressPolicy.ts';
@@ -78,13 +79,7 @@ export class Runtime {
   public static async createRuntime(
     config: ResolvedConfig & { supervisor?: SupervisorPort },
   ): Promise<AttestRuntime> {
-    const container = new Container();
-    container.register(ServiceKeys.model, config.model);
-    container.register(ServiceKeys.tools, config.tools);
-    container.register(ServiceKeys.storage, config.storage);
-    container.register(ServiceKeys.events, config.events);
-    container.register(ServiceKeys.sandbox, config.sandbox);
-    container.register(ServiceKeys.approvals, config.approvals);
+    const container = Runtime.coreContainerOf(config);
     const supervisor =
       config.supervisor ?? new SupervisorKernel({ hazardousTools: MUTATING_TOOLS });
     // (F3 RBAC-lite) 角色门禁：仅配置显式开启时注入，缺省跳过；校验已保证"开了必给 role"，无需兜隐式默认（静默提权源）。
@@ -129,8 +124,12 @@ export class Runtime {
       DEFAULT_INSTRUCTIONS_TTL_MS,
       MAX_INSTRUCTIONS_CACHE_KEYS,
     );
+    // 阶段4-d-7：配置校验器启动期 resolve 一次；命中率观测器由组合根构造（阈值同源）。
+    const resolvedContextPolicy = Runtime.contextPolicyOf(config);
+    const cacheHitRateWatch = Runtime.cacheWatchOf(resolvedContextPolicy);
     const runtime: AttestRuntime = {
       projectInstructionsLoader,
+      ...(cacheHitRateWatch !== undefined ? { cacheHitRateWatch } : {}),
       config,
       auditRecorderFactory: new AuditRecorderFactory(), // 3.2-b 审计 / 3.2-c 授权台账 / 3.4-c3-c MCP 观察者 / 4-d-3 检索供给四工厂由组合根装配
       authorizationLedgerFactory: new AuthorizationLedgerFactory(),
@@ -141,7 +140,7 @@ export class Runtime {
       flags: RuntimeFlags.fromProcess(KernelEnv.current()), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
       envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
       // 4-d-6-a/b：校验器启动期 resolve 一次；内置安全类四窄端口由组合根装配，core 只认端口。
-      contextPolicy: ContextPolicyConfigValidator.resolve(ConfigSections.of(config, 'tools').contextPolicy),
+      contextPolicy: resolvedContextPolicy,
       retrievalContextPolicy: RetrievalContextConfigValidator.resolve(ConfigSections.of(config, 'tools').retrievalContext),
       taintEvaluator: new ContextTaintEvaluator(),
       ctaAttestationBuilder: new CtaAttestationBuilder(),
@@ -232,6 +231,41 @@ export class Runtime {
    * @param extra 附加释放步骤（R2 代理 stop 等；同闭包幂等）。
    * @returns 释放函数。
    */
+  /**
+   * 核心端口注册（组合根装配）：仅注册模型/工具/存储/事件/沙箱/审批六个基础端口。
+   * @param config 已解析配置。
+   * @returns 注册完毕的容器。
+   */
+  private static coreContainerOf(config: ResolvedConfig): Container {
+    const container = new Container();
+    container.register(ServiceKeys.model, config.model);
+    container.register(ServiceKeys.tools, config.tools);
+    container.register(ServiceKeys.storage, config.storage);
+    container.register(ServiceKeys.events, config.events);
+    container.register(ServiceKeys.sandbox, config.sandbox);
+    container.register(ServiceKeys.approvals, config.approvals);
+    return container;
+  }
+
+  /**
+   * 阶段4-d-7：上下文策略段启动期解析一次（组合根唯一校验点），供 core 与观测端口共用。
+   * @param config 已解析配置。
+   * @returns 不可变解析快照。
+   */
+  private static contextPolicyOf(config: ResolvedConfig) {
+    return ContextPolicyConfigValidator.resolve(ConfigSections.of(config, 'tools').contextPolicy);
+  }
+
+  /**
+   * 阶段4-d-7：命中率坍塌观测器按生效门限构造；门限未配置则不构造（观测关闭）。
+   * @param policy 已解析的上下文策略快照。
+   * @returns 观测端口或 undefined。
+   */
+  private static cacheWatchOf(policy: ReturnType<typeof Runtime.contextPolicyOf>) {
+    const floor = policy.cacheGuard.hitRateFloor;
+    return floor === undefined ? undefined : new CacheHitRateWatch(floor * 100);
+  }
+
   private static onceDisposer(
     lspOf: () => ResolvedConfig['lsp'],
     releaseContext: () => void,
