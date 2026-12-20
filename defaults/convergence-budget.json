@@ -63,8 +63,8 @@
       "note": "P0-C：408 条覆盖率豁免全部进入 defaults/v8-ignore-index.json（分类+证据）；新增/删除/改分类必须同步索引，未索引即红。"
     },
     "docs.bytes": {
-      "max": 178451,
-      "note": "理由：阶段4-d ADR-007：新增 runtime-core 具体依赖归零三分法架构决策文档(docs/adr/ADR-007 + README 索引)，约 9.7KB，是 M3 验收与 boundary 规则8冲突裁决的必需设计记录；docs.bytes 一次性迁移额度，未放宽安全/风险阈值。"
+      "max": 179556,
+      "note": "理由：阶段4-d ADR-007 实施期勘察修正：补充 12 处第2类依赖的现场new(5处)/静态调用(7处)两种形态区分，装配责任迁移方案；docs.bytes 一次性迁移额度，未放宽风险阈值。"
     },
     "scripts.lines": {
       "max": 18562,

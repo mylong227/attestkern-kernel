@@ -37,7 +37,14 @@
 
 ### 2. 已有公开端口的实现类 → 切端口（组合根已装配，不改装配）
 
-对第 2 节列出的 12 处：core 的构造参数/字段类型从具体实现改为既有端口类型，调用点改为端口方法；组合根 `runtime.ts` 与模块 installer 已装配的实现保持不变。若某实现类除端口方法外还暴露 core 实际调用但端口未覆盖的方法，先在端口补该能力并给出实现（一次一个，带消费者契约测试），不得让 core 穿透回实现。
+对第 2 节列出的 12 处：core 的构造参数/字段类型从具体实现改为既有端口类型，调用点改为端口方法。
+
+**实施期勘察修正（2026-12-20）**：原假设「组合根已装配」经代码验证**不成立**，12 处实为两种形态，须分别处置：
+
+- **core 现场 `new` 具体类（5 处，装配责任在 core）**：`CapFlowPolicy`（agent.ts:203）、`ModelQueryRewriter`（agentStepAssembler.ts:135）、`ModelReranker`（:139）、`RetrievalContextSupply`（:122）、`RepoMapInjector`（stepContextBuilder.ts:82）。这些构造依赖运行时配置/policy/model，本质是组合根级装配却放在 core。处置：把装配逻辑（如 `buildRetrievalContext`）整体迁到组合根/模块 installer，core 只收端口实例。注意 `RetrievalContextSupply.encodeReport`/`renderTail` 是静态工具方法，core 也在使用，须一并归位（foundation 或端口的静态 companion），不得让 core 为调用静态方法而保留实现 import。
+- **静态调用 / 类型引用（7 处）**：`ProjectInstructions`、`ContextTaint`、`TaintAttestationBuilder`、`AutonomyCalibrator` 等只调 static 方法或引用实现类类型。若经递归验证为纯计算，按第 1 类归 foundation；若依赖 node 内置，按第 3 类定义窄端口。
+
+若某实现类除端口方法外还暴露 core 实际调用但端口未覆盖的方法，先在端口补该能力并给出实现（一次一个，带消费者契约测试），不得让 core 穿透回实现。
 
 ### 3. 读 env / 持状态 / 依赖 node 内置的类 → 端口化注入
 
