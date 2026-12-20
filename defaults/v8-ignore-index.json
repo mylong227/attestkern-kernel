@@ -1386,13 +1386,6 @@
     "evidence": "src/src/kernel/context/embeddingContentCache.ts:114 → tests/**/embeddingContentCache*.test.ts | 平台矩阵/端口注入契约"
   },
   {
-    "file": "src/kernel/context/headTailTrimmer.ts",
-    "line": 7,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "private-constructor",
-    "evidence": "src/src/kernel/context/headTailTrimmer.ts:7 → tests/**/headTailTrimmer*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
     "file": "src/kernel/context/layeredCodeGraph.ts",
     "line": 124,
     "directive": "/* v8 ignore next 1 */",
@@ -1482,13 +1475,6 @@
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
     "evidence": "src/src/kernel/context/spillPolicy.ts:38 → tests/**/spillPolicy*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/context/tokenCountCache.ts",
-    "line": 60,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "io-boundary",
-    "evidence": "src/src/kernel/context/tokenCountCache.ts:60 → tests/**/tokenCountCache*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/core/agent.ts",
@@ -2352,6 +2338,13 @@
     "evidence": "src/src/kernel/util/harnessTexts/harnessTexts.ts:24 → tests/**/harnessTexts*.test.ts | 平台矩阵/端口注入契约"
   },
   {
+    "file": "src/kernel/util/headTailTrimmer.ts",
+    "line": 7,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/headTailTrimmer.ts:7 → tests/**/headTailTrimmer*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
     "file": "src/kernel/util/ipAddress.ts",
     "line": 96,
     "directive": "/* v8 ignore next */",
@@ -2518,6 +2511,13 @@
     "directive": "/* v8 ignore next */",
     "category": "private-constructor",
     "evidence": "src/src/kernel/util/tokenCount.ts:19 → tests/**/tokenCount*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/tokenCountCache.ts",
+    "line": 60,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/tokenCountCache.ts:60 → tests/**/tokenCountCache*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/util/toolResultTexts.ts",

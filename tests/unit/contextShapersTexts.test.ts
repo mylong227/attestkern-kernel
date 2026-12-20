@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ModelMessage } from '../../src/contracts/ports/model/modelMessage.ts';
-import { ContextShapers } from '../../src/kernel/context/contextShapers.ts';
+import { ContextShapers } from '../../src/kernel/util/contextShapers.ts';
 import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 
 test('ContextShapers：超大消息的裁剪标记来自数据文件（头 60% / 尾 30%）', () => {

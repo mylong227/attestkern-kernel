@@ -14,7 +14,7 @@ import { ArrayAt } from '../../util/arrayAt.ts';
 
 import type { ModelRouterOptions } from '../../../contracts/ports/model/modelRouterOptions.ts';
 import { Ucb1Bandit } from '../../util/concurrency/ucb1Bandit.ts';
-import { TokenEstimator } from '../../context/tokenEstimator.ts';
+import { TokenEstimator } from '../../util/tokenEstimator.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 

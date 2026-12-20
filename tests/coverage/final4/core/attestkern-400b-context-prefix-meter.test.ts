@@ -10,7 +10,7 @@ import { test } from 'vitest';
 
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
-import { ContextPrefixMeter } from '../../../../src/kernel/context/contextPrefixMeter.ts';
+import { ContextPrefixMeter } from '../../../../src/kernel/util/contextPrefixMeter.ts';
 
 const userMessage = (content: string): ModelMessage => ({ role: 'user', content });
 

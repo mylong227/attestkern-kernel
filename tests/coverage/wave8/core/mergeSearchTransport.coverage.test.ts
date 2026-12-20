@@ -14,7 +14,7 @@ import { test } from 'vitest';
 import { BudgetedKnapsack } from '../../../../src/kernel/util/budgetedKnapsack.ts';
 import { TextThreeWayMerge } from '../../../../src/kernel/util/textThreeWayMerge.ts';
 import { CompactionComposer } from '../../../../src/kernel/context/compactionComposer.ts';
-import { TokenEstimator } from '../../../../src/kernel/context/tokenEstimator.ts';
+import { TokenEstimator } from '../../../../src/kernel/util/tokenEstimator.ts';
 import { Bm25Index } from '../../../../src/kernel/search/bm25Index.ts';
 import { LineTransport } from '../../../../src/kernel/transport/lineTransport.ts';
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';

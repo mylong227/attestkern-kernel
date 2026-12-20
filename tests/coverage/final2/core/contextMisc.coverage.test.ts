@@ -15,7 +15,7 @@ import { test } from 'vitest';
 import { LongHorizonStateStore } from '../../../../src/kernel/context/longHorizonStateStore.ts';
 import { ModelReranker } from '../../../../src/kernel/context/modelReranker.ts';
 import { SpillPolicy } from '../../../../src/kernel/context/spillPolicy.ts';
-import { TokenEstimator } from '../../../../src/kernel/context/tokenEstimator.ts';
+import { TokenEstimator } from '../../../../src/kernel/util/tokenEstimator.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/modelPort.ts';
 import type { ModelOutput } from '../../../../src/contracts/ports/model/model.ts';
 import type { RetrievalHit } from '../../../../src/contracts/ports/retrieval/retrievalHit.ts';

@@ -15,7 +15,7 @@ import {
   DEFAULT_CONTEXT_WINDOW,
 } from '../../../../src/foundation/contextWindowCatalog.ts';
 import { ModelReranker } from '../../../../src/kernel/context/modelReranker.ts';
-import { TokenEstimator } from '../../../../src/kernel/context/tokenEstimator.ts';
+import { TokenEstimator } from '../../../../src/kernel/util/tokenEstimator.ts';
 import { SkillManifestSigner } from '../../../../src/kernel/skill/skillManifestSigner.ts';
 import { SubagentToolScope } from '../../../../src/kernel/subagent/subagentToolScope.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/modelPort.ts';

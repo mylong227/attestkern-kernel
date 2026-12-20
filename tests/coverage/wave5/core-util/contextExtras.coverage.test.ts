@@ -17,12 +17,12 @@ import { Canonical } from '../../../../src/kernel/context/canonical.ts';
 import { CompactionComposer } from '../../../../src/kernel/context/compactionComposer.ts';
 import { CompactionStateCodec } from '../../../../src/kernel/context/compactionStateCodec.ts';
 import { CompactionToolLedger } from '../../../../src/kernel/context/compactionToolLedger.ts';
-import { ContextBreakdownEstimator } from '../../../../src/kernel/context/contextBreakdownEstimator.ts';
-import { ContextShapers } from '../../../../src/kernel/context/contextShapers.ts';
+import { ContextBreakdownEstimator } from '../../../../src/kernel/util/contextBreakdownEstimator.ts';
+import { ContextShapers } from '../../../../src/kernel/util/contextShapers.ts';
 import { RepoMapInjector } from '../../../../src/kernel/context/repoMapInjector.ts';
 import { RetrievalContextSupply } from '../../../../src/kernel/context/retrievalContextSupply.ts';
 import { SemanticIndex } from '../../../../src/kernel/context/semanticIndex.ts';
-import { TokenEstimator } from '../../../../src/kernel/context/tokenEstimator.ts';
+import { TokenEstimator } from '../../../../src/kernel/util/tokenEstimator.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { HarnessTexts } from '../../../../src/kernel/util/harnessTexts/harnessTexts.ts';
 

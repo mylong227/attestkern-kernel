@@ -2,8 +2,8 @@ import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 import { log } from '../util/logger.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
-import type { TokenEstimator } from './tokenEstimator.ts';
-import { HeadTailTrimmer } from './headTailTrimmer.ts';
+import type { TokenEstimator } from '../util/tokenEstimator.ts';
+import { HeadTailTrimmer } from '../util/headTailTrimmer.ts';
 
 /**
  * 压缩结果的预算组装器（2026-10-21 从 `ContextCompactor` 拆出）。

@@ -20,7 +20,7 @@ import { EmbeddingContentCache } from '../../../../src/kernel/context/embeddingC
 import { RecallKnobs } from '../../../../src/kernel/context/recallKnobs.ts';
 import { SemanticIndex } from '../../../../src/kernel/context/semanticIndex.ts';
 import { SemanticIndexCache } from '../../../../src/kernel/context/semanticIndexCache.ts';
-import { TokenCountCache } from '../../../../src/kernel/context/tokenCountCache.ts';
+import { TokenCountCache } from '../../../../src/kernel/util/tokenCountCache.ts';
 import type { IndexedCorpus } from '../../../../src/kernel/context/contextEngine.ts';
 
 const dirs: string[] = [];

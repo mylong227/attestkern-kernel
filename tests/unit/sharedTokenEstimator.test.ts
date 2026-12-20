@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
-import { TokenEstimator } from '../../src/kernel/context/tokenEstimator.ts';
+import { TokenEstimator } from '../../src/kernel/util/tokenEstimator.ts';
 
 test('m8-memory-multipliers: estimatorOf 恒返回同一实例（共享栈的前提）', () => {
   const compactor = new ContextCompactor({ maxTokens: 8000, keepRecent: 6 });

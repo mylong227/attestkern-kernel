@@ -18,7 +18,7 @@ import { test } from 'vitest';
 
 import type { ModelMessage } from '../../src/index.ts';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
-import { TokenEstimator } from '../../src/kernel/context/tokenEstimator.ts';
+import { TokenEstimator } from '../../src/kernel/util/tokenEstimator.ts';
 
 /** 去掉全部空白字符（「不删字符级事实」的判据基线）。 */
 const stripWs = (s: string): string => s.replace(/\s+/g, '');

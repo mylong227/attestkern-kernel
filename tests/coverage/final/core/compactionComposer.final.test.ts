@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { CompactionComposer } from '../../../../src/kernel/context/compactionComposer.ts';
-import { TokenEstimator } from '../../../../src/kernel/context/tokenEstimator.ts';
+import { TokenEstimator } from '../../../../src/kernel/util/tokenEstimator.ts';
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
 
 /** 可控长度的 CJK 文本（CJK ≈ 1 token/字符）。 */

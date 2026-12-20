@@ -17,8 +17,8 @@ import type {
 } from '../../contracts/ports/model/model.ts';
 import { ModelFinishReasons } from '../util/modelFinishReasons.ts';
 import { ModelCallError } from '../../contracts/errors/modelCallError.ts';
-import { ContextBreakdownEstimator } from '../context/contextBreakdownEstimator.ts';
-import { TokenEstimator } from '../context/tokenEstimator.ts';
+import { ContextBreakdownEstimator } from '../util/contextBreakdownEstimator.ts';
+import { TokenEstimator } from '../util/tokenEstimator.ts';
 import { StepContextBuilder } from './stepContextBuilder.ts';
 import { TurnTokenBudget, type TurnCallKind } from './turn/turnTokenBudget.ts';
 import { TokenBudgetExceededError } from './turn/tokenBudgetExceededError.ts';

@@ -3,8 +3,8 @@ import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlag
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import { ContextAssembler } from '../context/contextAssembler.ts';
-import { ContextShapers } from '../context/contextShapers.ts';
-import { ContextPrefixMeter } from '../context/contextPrefixMeter.ts';
+import { ContextShapers } from '../util/contextShapers.ts';
+import { ContextPrefixMeter } from '../util/contextPrefixMeter.ts';
 import { SessionScopedState } from './session/sessionScopedState.ts';
 import { RetrievalSupplyFormat } from '../util/retrievalSupplyFormat.ts';
 import type { RepoMapInjectorPort } from '../../contracts/ports/context/repoMapInjectorPort.ts';

@@ -1,5 +1,5 @@
 import type { ModelRequest, ModelOutput } from '../../../contracts/ports/model/model.ts';
-import { TokenEstimator } from '../../context/tokenEstimator.ts';
+import { TokenEstimator } from '../../util/tokenEstimator.ts';
 import { TokenBudgetExceededError } from './tokenBudgetExceededError.ts';
 import type { TurnCallKind } from './turnTokenBudget/turnCallKind.ts';
 export type { TurnCallKind } from './turnTokenBudget/turnCallKind.ts';

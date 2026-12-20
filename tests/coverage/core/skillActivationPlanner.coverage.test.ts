@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { Skill } from '../../../src/contracts/ports/skill/skill.ts';
-import { SkillActivationPlanner } from '../../../src/kernel/skill/skillActivationPlanner.ts';
-import type { SkillActivationCandidate } from '../../../src/kernel/skill/skillActivationPlanner.ts';
+import { SkillActivationPlanner } from '../../../src/kernel/util/skillActivationPlanner.ts';
+import type { SkillActivationCandidate } from '../../../src/kernel/util/skillActivationPlanner.ts';
 
 /** 造一条技能（只填规划器读取的字段）。 */
 const skillOf = (

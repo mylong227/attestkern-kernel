@@ -31,11 +31,11 @@ export * from './kernel/config/providerPresets.ts';
 export * from './kernel/config/workspaceTrust.ts';
 export * from './kernel/context/compactionStateCodec.ts';
 export * from './kernel/context/contextAssembler.ts';
-export * from './kernel/context/contextBreakdownEstimator.ts';
+export * from './kernel/util/contextBreakdownEstimator.ts';
 export * from './kernel/context/contextCompactor.ts';
 export * from './foundation/contextWindowCatalog.ts';
 export * from './kernel/context/spillPolicy.ts';
-export * from './kernel/context/tokenEstimator.ts';
+export * from './kernel/util/tokenEstimator.ts';
 export * from './kernel/context/toolResultSpiller.ts';
 export * from './kernel/core/agent.ts';
 // Durable 三语义（B+ 方案 P2，语义显式化、不绑定外部引擎）。

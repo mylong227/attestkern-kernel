@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { TurnTokenBudget, type TurnCallKind } from '../../src/kernel/core/turn/turnTokenBudget.ts';
 import { TokenBudgetExceededError } from '../../src/kernel/core/turn/tokenBudgetExceededError.ts';
-import { TokenEstimator, type TokenAccountableMessage } from '../../src/kernel/context/tokenEstimator.ts';
+import { TokenEstimator, type TokenAccountableMessage } from '../../src/kernel/util/tokenEstimator.ts';
 
 /** 数调用次数的估算器：只加计数，口径沿用父类。 */
 class CountingEstimator extends TokenEstimator {

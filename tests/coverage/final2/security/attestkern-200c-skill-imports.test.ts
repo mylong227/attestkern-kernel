@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import * as mod0 from '../../../../src/kernel/skill/moireComposer.ts';
 import * as mod1 from '../../../../src/kernel/skill/moireComposer/resolved.ts';
-import * as mod3 from '../../../../src/kernel/skill/skillActivationPlanner.ts';
-import * as mod4 from '../../../../src/kernel/skill/skillActivationPlanner/skillActivationCandidate.ts';
-import * as mod5 from '../../../../src/kernel/skill/skillActivationPlanner/skillActivationPlan.ts';
-import * as mod6 from '../../../../src/kernel/skill/skillActivationPlanner/skillConflict.ts';
+import * as mod3 from '../../../../src/kernel/util/skillActivationPlanner.ts';
+import * as mod4 from '../../../../src/kernel/util/skillActivationPlanner/skillActivationCandidate.ts';
+import * as mod5 from '../../../../src/kernel/util/skillActivationPlanner/skillActivationPlan.ts';
+import * as mod6 from '../../../../src/kernel/util/skillActivationPlanner/skillConflict.ts';
 import * as mod7 from '../../../../src/kernel/skill/skillManifestSigner.ts';
 import * as mod8 from '../../../../src/kernel/skill/skillManifestSigner/signedSkillManifest.ts';
 import * as mod9 from '../../../../src/kernel/skill/skillMdCodec.ts';
