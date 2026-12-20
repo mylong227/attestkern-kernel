@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { CalibratedApprovalPort } from '../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
+import { ToolRiskScorerPort } from '../../src/kernel/security/toolRiskScorerPort.ts';
+import { ContextTaintEvaluator } from '../../src/kernel/security/contextTaintEvaluator.ts';
 import { AutonomyCalibrator } from '../../src/kernel/security/autonomyCalibrator.ts';
 import { ToolRiskScorer } from '../../src/kernel/security/toolRiskScorer.ts';
 import { CalibratedAutonomyConfigValidator } from '../../src/kernel/config/calibratedAutonomyConfigValidator.ts';
@@ -41,6 +43,7 @@ const calibratedPort = (
   units: readonly { score: number; adverse: 0 | 1 }[],
 ): CalibratedApprovalPort => {
   const port = new CalibratedApprovalPort(inner, {
+    riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator(),
     calibrator: new AutonomyCalibrator(
       { READ_ONLY: { alpha: 0.05 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
       units.length,
@@ -72,6 +75,7 @@ test('校准放行：未校准/超阈逐字节透传内层；校准充分且低�
   const inner = new StubApproval('allow');
   // 未校准（单元数 < minCalibration=30）：透传。
   const cold = new CalibratedApprovalPort(inner, {
+    riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator(),
     calibrator: new AutonomyCalibrator(
       { READ_ONLY: { alpha: 0.05 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
       30,
@@ -93,6 +97,7 @@ test('校准放行：未校准/超阈逐字节透传内层；校准充分且低�
 test('校准观测：审批拒绝与执行失败入集（adverse=1），完成入集（adverse=0）', async () => {
   const inner = new StubApproval('deny');
   const port = new CalibratedApprovalPort(inner, {
+    riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator(),
     calibrator: new AutonomyCalibrator(
       { READ_ONLY: { alpha: 0.05 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
       1,

@@ -23,6 +23,8 @@ import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxP
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { CalibratedApprovalPort } from '../core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
 import { AutonomyCalibrator } from '../security/autonomyCalibrator.ts';
+import { ContextTaintEvaluator } from '../security/contextTaintEvaluator.ts';
+import { ToolRiskScorerPort } from '../security/toolRiskScorerPort.ts';
 import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
 import { configBuilder } from './configBuilder.ts';
 import type { CorePortsAssembly } from "./corePortsAssembler/corePortsAssembly.ts";
@@ -76,6 +78,9 @@ export class CorePortsAssembler {
             },
             calibrationConfig.minCalibration,
           ),
+          // 阶段4-d-6-b（ADR-007）：风险评分/污点评估经端口注入（实现住 security，组合根装配）。
+          riskScorer: new ToolRiskScorerPort(),
+          taint: new ContextTaintEvaluator(),
         })
       : undefined;
     const effectiveApprovals: ApprovalPort = calibratedApproval ?? approvals;

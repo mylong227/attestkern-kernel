@@ -12,6 +12,7 @@ import { test } from 'vitest';
 
 import { ContextTaint, TaintAttestationBuilder } from '../../src/receipts.ts';
 import { StepCtaEnforcer } from '../../src/kernel/core/loop/stepCtaEnforcer.ts';
+import { taintEvaluator, ctaAttestationBuilder } from '../fixtures/corePorts4d6.ts';
 import { ContextTaintAccumulator } from '../../src/kernel/security/contextTaint/contextTaintAccumulator.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
@@ -107,7 +108,7 @@ test('TaintAttestationBuilder：签名可验、篡改/过期可检出', () => {
 });
 
 test('StepCtaEnforcer：并发调用的 CTA 信封按 callId 隔离', async () => {
-  const enforcer = new StepCtaEnforcer({ mode: 'shadow' });
+  const enforcer = new StepCtaEnforcer({ mode: 'shadow', taintEvaluator, attestationBuilder: ctaAttestationBuilder });
   enforcer.prepare(events());
   const first = call('read_file', { path: 'a.ts' });
   const second = { ...call('read_file', { path: 'b.ts' }), id: 'call-read-b' };

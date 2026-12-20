@@ -7,9 +7,9 @@
  */
 import { createHash } from 'node:crypto';
 import type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
+import type { ConformalSnapshotInput } from "../../contracts/ports/security/conformalSnapshotIdPort.ts";
 import { Jcs } from '../receipts/jcs.ts';
-import type { ConformalSnapshotInput } from "./conformalEvidenceBuilder/conformalSnapshotInput.ts";
-export type { ConformalSnapshotInput } from "./conformalEvidenceBuilder/conformalSnapshotInput.ts";
+export type { ConformalSnapshotInput } from "../../contracts/ports/security/conformalSnapshotIdPort.ts";
 
 /** 共形证据摘要工具（纯静态、无状态）。 */
 export class ConformalEvidenceBuilder {

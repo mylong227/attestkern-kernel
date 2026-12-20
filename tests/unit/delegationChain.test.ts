@@ -10,6 +10,7 @@ import { test } from 'vitest';
 import { DelegationChain, DelegationTrustRegistry } from '../../src/receipts.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
 import { StepDelegationGate } from '../../src/kernel/core/loop/stepDelegationGate.ts';
+import { delegationChain } from '../fixtures/corePorts4d6.ts';
 
 const now = new Date('2026-11-09T00:00:00.000Z');
 
@@ -212,9 +213,9 @@ test('StepDelegationGate：共享预算计数器（父/子复用同一对象）'
     signer: root,
   });
   const usage = { used: 0, maxCalls: 1 };
-  assert.equal(StepDelegationGate.denialOf(token, 'read_file', root, usage), undefined);
+  assert.equal(StepDelegationGate.denialOf(token, 'read_file', root, usage, undefined, undefined, delegationChain), undefined);
   assert.equal(usage.used, 1);
-  assert.equal(StepDelegationGate.denialOf(token, 'read_file', root, usage), 'tool.delegation.exhausted');
+  assert.equal(StepDelegationGate.denialOf(token, 'read_file', root, usage, undefined, undefined, delegationChain), 'tool.delegation.exhausted');
 });
 
 test('DelegationTrustRegistry：内置信任根/吊销表', () => {

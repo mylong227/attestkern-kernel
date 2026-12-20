@@ -3,7 +3,7 @@ import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts
 import { log } from '../../util/logger.ts';
 import { Jcs } from '../../../foundation/jcs.ts';
 import type { AuditRecorderPort } from '../../../contracts/ports/receipts/auditRecorderPort.ts';
-import { ConformalEvidenceBuilder } from '../../security/conformalEvidenceBuilder.ts';
+import type { ConformalSnapshotIdPort } from '../../../contracts/ports/security/conformalSnapshotIdPort.ts';
 import type { CalibrationUnitsJournal } from '../../security/calibrationUnitsJournal.ts';
 import type { ConformalDecisionEvidence } from '../../../contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
 import type { ConformalEvidenceSource } from '../../../contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
@@ -33,6 +33,8 @@ export class ToolCallAuditTrail {
   private readonly audit: AuditRecorderPort | undefined;
   /** 共形放行证据源（M47；未启用校准时 undefined）。 */
   private readonly conformalEvidence: ConformalEvidenceSource | undefined;
+  /** 共形快照 id 端口（阶段4-d-6-b，ADR-007；与 conformalEvidence 同由组合根装配）。 */
+  private readonly conformalSnapshotId: ConformalSnapshotIdPort | undefined;
   /** 校准单元 sidecar 增量规划器（M47；可选，缺省每回合全量）。 */
   private readonly journal: CalibrationUnitsJournal | undefined;
   /** 会话记录器（校准单元事件落盘）。 */
@@ -63,6 +65,7 @@ export class ToolCallAuditTrail {
       ? deps.auditRecorderFactory?.fromSink(deps.recorder)
       : undefined;
     this.conformalEvidence = deps.conformalEvidence;
+    this.conformalSnapshotId = deps.conformalSnapshotId;
     this.journal = deps.calibrationUnitsJournal;
     this.recorder = deps.recorder;
     this.policySnapshotHash = deps.policySnapshotHash ?? '';
@@ -174,9 +177,16 @@ export class ToolCallAuditTrail {
     conformal?: ConformalDecisionEvidence | undefined,
   ): void {
     if (this.audit === undefined) return;
+    // fail-closed（与检索供给工厂同课）：有共形证据而组合根缺快照 id 端口 = 装配错误。
+    if (conformal !== undefined && this.conformalSnapshotId === undefined) {
+      throw new AttestError(
+        ErrorCode.NOT_CONFIGURED,
+        '存在共形放行证据但组合根未装配 conformalSnapshotId——core 只认端口，不现场构造摘要实现',
+      );
+    }
     const snapshotId =
-      conformal !== undefined
-        ? ConformalEvidenceBuilder.snapshotId({
+      conformal !== undefined && this.conformalSnapshotId !== undefined
+        ? this.conformalSnapshotId.snapshotId({
             effectClass: conformal.effectClass,
             alpha: conformal.alpha,
             minCalibration: conformal.minCalibration,

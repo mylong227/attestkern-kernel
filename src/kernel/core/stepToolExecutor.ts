@@ -141,6 +141,9 @@ export class StepToolExecutor {
       ...(auditRecorder !== undefined ? { audit: auditRecorder } : {}),
       ...(deps.ctaStepUp !== undefined ? { stepUp: deps.ctaStepUp } : {}),
       ...(deps.ctaSigner !== undefined ? { signer: deps.ctaSigner } : {}),
+      // 阶段4-d-6-b（ADR-007）：污点评估与信封构建经组合根装配端口（off 档可缺省）。
+      ...(deps.taintEvaluator !== undefined ? { taintEvaluator: deps.taintEvaluator } : {}),
+      ...(deps.ctaAttestationBuilder !== undefined ? { attestationBuilder: deps.ctaAttestationBuilder } : {}),
     });
     this.effects = new StepEffectRecorder(deps.effectJournal);
     this.auth = new StepAuthorizationGate(deps.authorizationLedger);
@@ -378,7 +381,8 @@ export class StepToolExecutor {
     // 不能假装拦住了，花费上界由既有防线（注入护栏/片段层/审批）兜底。
     if (await this.capflowGate.blocked(call, context.sessionId)) return false;
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。
-    const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage, context.delegationTrust, context.delegationRevocations);
+    // 阶段4-d-6-b：复核经组合根装配的 delegationChain 端口（带令牌而缺装配 fail-closed）。
+    const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage, context.delegationTrust, context.delegationRevocations, this.deps.delegationChain);
     if (delegationDenial !== undefined) return this.pairing.reject(call, StepDelegationGate.messageOf(delegationDenial, call.name), 'tool.delegation.denied', StepToolExecutor.GATE_EXCEPTION_CODE);
     if (context.delegation !== undefined) this.auditTrail.appendDelegation(StepDelegationGate.recordOf(context.delegation, call.id));
     // 审批 + 沙箱门禁（用户配置策略层）：native 与 JS 路径共用同一道门禁，

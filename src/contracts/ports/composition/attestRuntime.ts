@@ -43,6 +43,10 @@ import type { CompletionGateFactory } from '../runtime/completionGate/completion
 import type { ReviewPort } from '../tool/review.ts';
 import type { SkillPreapprovalPort } from '../security/skillPreapprovalPort.ts';
 import type { RuntimeFlagsPort } from '../runtime/runtimeFlagsPort.ts';
+import type { TaintEvaluatorPort } from '../security/contextTaint/taintEvaluatorPort.ts';
+import type { CtaAttestationBuilderPort } from '../security/contextTaint/ctaAttestationBuilderPort.ts';
+import type { ConformalSnapshotIdPort } from '../security/conformalSnapshotIdPort.ts';
+import type { DelegationChainPort } from '../runtime/delegation/delegationChainPort.ts';
 
 /**
  * AttestKernel 运行时契约（端口注入版）。
@@ -181,6 +185,26 @@ export interface AttestRuntime {
    * 由组合根装配单一实例；缺省 undefined 时桥接走 no-op 直连（无信封，行为不变）。
    */
   readonly mcpCtaContext?: McpCtaContextPort | undefined;
+  /**
+   * 污点评估端口（阶段4-d-6-b，ADR-007 第 3 类）：CTA 的污点折叠/效果类/step-up 判定唯一入口。
+   * 由组合根装配（实现依赖 `node:crypto`）；CTA 启用而缺注入时 core fail-closed（NOT_CONFIGURED）。
+   */
+  readonly taintEvaluator?: TaintEvaluatorPort | undefined;
+  /**
+   * CTA 信封构建端口（阶段4-d-6-b，ADR-007 第 3 类）：污点快照 → 签名信封。
+   * 由组合根装配；CTA 启用而缺注入时 core fail-closed（NOT_CONFIGURED）。
+   */
+  readonly ctaAttestationBuilder?: CtaAttestationBuilderPort | undefined;
+  /**
+   * 委托链复核端口（阶段4-d-6-b，ADR-007 第 3 类）：工具层委托门只认本端口。
+   * 由组合根装配；携带委托令牌复核而缺注入时 core fail-closed（NOT_CONFIGURED）。
+   */
+  readonly delegationChain?: DelegationChainPort | undefined;
+  /**
+   * 共形快照 id 端口（阶段4-d-6-b，ADR-007 第 3 类）：AAT 决策记录的 calibrationSnapshotId 计算。
+   * 由组合根装配；存在共形证据而缺注入时 core fail-closed（NOT_CONFIGURED）。
+   */
+  readonly conformalSnapshotId?: ConformalSnapshotIdPort | undefined;
   /**
    * 宿主能力门面（阶段3步骤3.4-c3-f）：协议层取用内核基础设施（日志/ID/环境/限制/归属目录/
    * 端口/进程/鉴权/挂起请求/恢复现场）的唯一合法边，取代 kernel/protocolsSupport.ts 支撑面。

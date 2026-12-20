@@ -1,18 +1,20 @@
 import { createHash } from 'node:crypto';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 import type { DelegationRevocationPort } from '../../../contracts/ports/runtime/delegation/delegationRevocationPort.ts';
 import type { DelegationToken } from '../../../contracts/ports/runtime/delegation/delegationToken.ts';
 import type { DelegationTrustStore } from '../../../contracts/ports/runtime/delegation/delegationTrustStore.ts';
 import type { DelegationUsage } from '../../../contracts/ports/runtime/delegation/delegationUsage.ts';
 import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { AuditDelegationRecord } from '../../../contracts/ports/receipts/auditRecord.ts';
-import { DelegationChain } from '../../security/delegationChain.ts';
+import type { DelegationChainPort } from '../../../contracts/ports/runtime/delegation/delegationChainPort.ts';
 import { Jcs } from '../../../foundation/jcs.ts';
 
 /**
  * 工具层委托 scope 判定（从 `StepToolExecutor` 抽出，控制类行数与方法行数预算）。
  *
  * 只回答「这个工具名是否被 token 的 authority.scopes 覆盖」；不做签名/衰减复核
- * （那发生在签发/链复核时）。
+ * （那发生在签发/链复核时）。复核经组合根装配的 {@link DelegationChainPort}
+ * （阶段4-d-6-b，ADR-007）——core 不 import `DelegationChain` 实现。
  */
 export class StepDelegationGate {
   // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
@@ -25,6 +27,9 @@ export class StepDelegationGate {
    * @param toolName 工具名。
    * @param signer 签发者身份（提供时再验签/验有效期）。
    * @param usage 运行时调用预算（放行时递增）。
+   * @param trust 信任根（跨 issuer 复核）。
+   * @param revocations 吊销表（可选）。
+   * @param chain 委托链复核端口（阶段4-d-6-b：组合根装配；带令牌复核时必注入，缺省 fail-closed）。
    * @returns 拒绝码；允许时为 undefined。
    */
   public static denialOf(
@@ -34,20 +39,27 @@ export class StepDelegationGate {
     usage?: DelegationUsage,
     trust?: DelegationTrustStore,
     revocations?: DelegationRevocationPort,
+    chain?: DelegationChainPort | undefined,
   ): string | undefined {
     if (token === undefined) return undefined;
+    if (chain === undefined) {
+      throw new AttestError(
+        ErrorCode.NOT_CONFIGURED,
+        '携带委托令牌但组合根未装配 delegationChain——core 只认端口，不现场构造委托链实现',
+      );
+    }
     if (trust !== undefined) {
       if (
-        !DelegationChain.verifyWithTrust(token, trust, {
+        !chain.verifyWithTrust(token, trust, {
           ...(revocations !== undefined ? { revocations } : {}),
         }).ok
       ) {
         return 'tool.delegation.invalid';
       }
-    } else if (signer !== undefined && !DelegationChain.verify(token, signer).ok) {
+    } else if (signer !== undefined && !chain.verify(token, signer).ok) {
       return 'tool.delegation.invalid';
     }
-    if (!DelegationChain.subsetOf([toolName], token.authority.scopes)) {
+    if (!chain.subsetOf([toolName], token.authority.scopes)) {
       return 'tool.delegation.denied';
     }
     if (

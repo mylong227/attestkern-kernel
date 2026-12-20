@@ -3,9 +3,9 @@ import type { TaintAttestation } from '../../contracts/ports/security/contextTai
 import type { TaintProblem } from '../../contracts/ports/security/contextTaint/taintProblem.ts';
 import type { TaintSignature } from '../../contracts/ports/security/contextTaint/taintSignature.ts';
 import type { TaintVerdict } from '../../contracts/ports/security/contextTaint/taintVerdict.ts';
+import type { BuildTaintAttestationInput } from '../../contracts/ports/security/contextTaint/buildTaintAttestationInput.ts';
 import { Jcs } from '../receipts/jcs.ts';
-import type { BuildTaintAttestationInput } from "./taintAttestationBuilder/buildTaintAttestationInput.ts";
-export type { BuildTaintAttestationInput } from "./taintAttestationBuilder/buildTaintAttestationInput.ts";
+export type { BuildTaintAttestationInput } from "../../contracts/ports/security/contextTaint/buildTaintAttestationInput.ts";
 
 /**
  * CTA 信封构建/复核（纯逻辑，无 IO）。

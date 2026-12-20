@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 import type { AuditRecorderPort } from '../../../contracts/ports/receipts/auditRecorderPort.ts';
 import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
@@ -7,12 +8,13 @@ import type { StepUpPort } from '../../../contracts/ports/security/contextTaint/
 import type { StepUpReceipt } from '../../../contracts/ports/security/contextTaint/stepUpReceipt.ts';
 import type { TaintAttestation } from '../../../contracts/ports/security/contextTaint/taintAttestation.ts';
 import type { ToolEffectClass } from '../../../contracts/ports/security/contextTaint/toolEffectClass.ts';
+import type { CtaAttestationBuilderPort } from '../../../contracts/ports/security/contextTaint/ctaAttestationBuilderPort.ts';
+import type { TaintEvaluatorPort } from '../../../contracts/ports/security/contextTaint/taintEvaluatorPort.ts';
+import type { TaintSnapshot } from '../../../contracts/ports/security/contextTaint/taintSnapshot.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { Jcs } from '../../../foundation/jcs.ts';
-import { ContextTaint } from '../../security/contextTaint/contextTaint.ts';
-import { TaintAttestationBuilder } from '../../security/taintAttestationBuilder.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { log } from '../../util/logger.ts';
 import type { StepCtaEnforcerOptions } from "./stepCtaEnforcer/stepCtaEnforcerOptions.ts";
@@ -32,23 +34,37 @@ export class StepCtaEnforcer {
   private readonly audit: AuditRecorderPort | undefined;
   private readonly stepUp: StepUpPort | undefined;
   private readonly signer: AgentIdentityPort | undefined;
-  private taint: ContextTaint | undefined;
+  /** 污点评估端口（阶段4-d-6-b，ADR-007）：core 只认端口，不 import ContextTaint 实现。 */
+  private readonly taintEvaluator: TaintEvaluatorPort | undefined;
+  /** CTA 信封构建端口（阶段4-d-6-b，ADR-007）。 */
+  private readonly attestationBuilder: CtaAttestationBuilderPort | undefined;
+  private taint: TaintSnapshot | undefined;
   /**
    * 会话级增量折叠器（M120）：本类随 StepToolExecutor 每回合新建、recorder 单会话单流——
    * 每批只折新事件（此前 `ContextTaint.fromEvents(全史)` 每批重建，8k 事件实测 ≈3ms/批）。
    */
-  private readonly taintAccumulator = ContextTaint.accumulator();
+  private readonly taintAccumulator: ReturnType<TaintEvaluatorPort['accumulator']> | undefined;
   /** 本步每个调用的 CTA 信封（并发工具调用必须按 callId 隔离，不能只留最后一条）。 */
   private readonly attestations = new Map<string, TaintAttestation>();
 
   /**
-   * @param options 模式 / 审计链 / step-up 端口 / 签名身份。
+   * @param options 模式 / 审计链 / step-up 端口 / 签名身份 / 污点评估与信封构建端口。
    */
   public constructor(options: StepCtaEnforcerOptions) {
     this.mode = options.mode;
     this.audit = options.audit;
     this.stepUp = options.stepUp;
     this.signer = options.signer;
+    this.taintEvaluator = options.taintEvaluator;
+    this.attestationBuilder = options.attestationBuilder;
+    // fail-closed（与检索供给工厂同课）：CTA 启用而组合根缺端口装配 = 装配错误，不静默降级。
+    if (this.mode !== 'off' && (this.taintEvaluator === undefined || this.attestationBuilder === undefined)) {
+      throw new AttestError(
+        ErrorCode.NOT_CONFIGURED,
+        'CTA 已启用（mode ≠ off）但组合根未装配 taintEvaluator / ctaAttestationBuilder——core 只认端口，不现场构造污点实现',
+      );
+    }
+    this.taintAccumulator = this.taintEvaluator?.accumulator();
   }
 
   /**
@@ -57,7 +73,10 @@ export class StepCtaEnforcer {
    * @returns 无返回值。
    */
   public prepare(events: readonly SessionEvent[]): void {
-    this.taint = this.mode === 'off' ? undefined : this.taintAccumulator.apply(events);
+    this.taint =
+      this.mode === 'off' || this.taintAccumulator === undefined
+        ? undefined
+        : this.taintAccumulator.apply(events);
     this.attestations.clear();
   }
 
@@ -88,9 +107,9 @@ export class StepCtaEnforcer {
    * @returns 拒绝时的失败结果；放行/观测时 undefined。
    */
   public async check(call: ToolCall, requestDigest: string): Promise<ToolResult | undefined> {
-    if (this.mode === 'off' || this.taint === undefined) return undefined;
-    const effectClass = ContextTaint.effectClassOf(call);
-    const needsStepUp = ContextTaint.needsStepUp(effectClass, this.taint.level);
+    if (this.mode === 'off' || this.taint === undefined || this.taintEvaluator === undefined) return undefined;
+    const effectClass = this.taintEvaluator.effectClassOf(call);
+    const needsStepUp = this.taintEvaluator.needsStepUp(effectClass, this.taint.level);
     let receipt: StepUpReceipt | undefined;
     if (needsStepUp && this.mode === 'enforce' && this.stepUp !== undefined) {
       try {
@@ -142,10 +161,10 @@ export class StepCtaEnforcer {
     effectClass: ToolEffectClass,
     receipt: StepUpReceipt | undefined,
   ): void {
-    if (this.taint === undefined) return;
+    if (this.taint === undefined || this.attestationBuilder === undefined) return;
     const stepUpReceiptHash =
       receipt === undefined ? undefined : this.sha256Jcs(receipt);
-    const attestation = TaintAttestationBuilder.build({
+    const attestation = this.attestationBuilder.build({
       taint: this.taint,
       invocationId: call.id,
       parentTraceRef: call.id,

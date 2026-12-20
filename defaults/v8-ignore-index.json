@@ -1534,10 +1534,10 @@
   },
   {
     "file": "src/kernel/core/loop/stepDelegationGate.ts",
-    "line": 19,
+    "line": 21,
     "directive": "/* v8 ignore next 1 */",
     "category": "private-constructor",
-    "evidence": "src/src/kernel/core/loop/stepDelegationGate.ts:19 → tests/**/stepDelegationGate*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/core/loop/stepDelegationGate.ts:21 → tests/**/stepDelegationGate*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/core/loop/toolExecutionGuard.ts",
@@ -1590,10 +1590,10 @@
   },
   {
     "file": "src/kernel/core/stepToolExecutor.ts",
-    "line": 544,
+    "line": 548,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/core/stepToolExecutor.ts:544 → tests/**/stepToolExecutor*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/core/stepToolExecutor.ts:548 → tests/**/stepToolExecutor*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/core/toolCallPairs.ts",

@@ -17,6 +17,9 @@ import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts'
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { ToolCallAuditTrail } from '../../../../src/kernel/core/loop/toolCallAuditTrail.ts';
 import { CalibratedApprovalPort } from '../../../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
+import { ToolRiskScorerPort } from '../../../../src/kernel/security/toolRiskScorerPort.ts';
+import { ContextTaintEvaluator } from '../../../../src/kernel/security/contextTaintEvaluator.ts';
+import { ConformalSnapshotIds } from '../../../../src/kernel/security/conformalSnapshotIds.ts';
 import { ToolExecutionGuard } from '../../../../src/kernel/core/loop/toolExecutionGuard.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
 import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
@@ -72,6 +75,7 @@ test('ToolCallAuditTrail：同批快照只落一次；超过 256 个快照 FIFO 
     recorder,
     auditRecords: true,
     auditRecorderFactory: new AuditRecorderFactory(),
+    conformalSnapshotId: new ConformalSnapshotIds(),
   } as unknown as StepRunnerDeps);
   const write = (units: readonly unknown[]): void => {
     const evidence = evidenceOf({
@@ -155,7 +159,7 @@ const requestOf = (callId?: string): {
 test('CalibratedApprovalPort：同 callId 证据重复 ⇒ 第二次退回审批（不覆盖在途证据）', async () => {
   const { calibrator } = calibratorOf();
   const inner = innerOf();
-  const port = new CalibratedApprovalPort(inner.port, { calibrator });
+  const port = new CalibratedApprovalPort(inner.port, { calibrator, riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator() });
   assert.equal(await port.decide(requestOf('c1')), 'allow');
   assert.equal(await port.decide(requestOf('c1')), 'deny');
   assert.equal(inner.calls(), 1);
@@ -171,6 +175,8 @@ test('CalibratedApprovalPort：缺 callId 仍放行但不产生可归因证据�
   const relaxed: ConformalDecisionEvidence[] = [];
   const port = new CalibratedApprovalPort(inner.port, {
     calibrator,
+    riskScorer: new ToolRiskScorerPort(),
+    taint: new ContextTaintEvaluator(),
     onRelax: (evidence) => relaxed.push(evidence),
   });
   assert.equal(await port.decide(requestOf()), 'allow');
@@ -182,7 +188,7 @@ test('CalibratedApprovalPort：缺 callId 仍放行但不产生可归因证据�
 test('CalibratedApprovalPort：会话桶满 64 条 ⇒ 后续退回审批', async () => {
   const { calibrator } = calibratorOf();
   const inner = innerOf();
-  const port = new CalibratedApprovalPort(inner.port, { calibrator });
+  const port = new CalibratedApprovalPort(inner.port, { calibrator, riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator() });
   for (let index = 0; index < 64; index += 1) {
     assert.equal(await port.decide(requestOf(`c${String(index)}`)), 'allow');
   }
@@ -193,7 +199,7 @@ test('CalibratedApprovalPort：会话桶满 64 条 ⇒ 后续退回审批', asyn
 
 test('CalibratedApprovalPort：observe / observeCall 透传到校准器', () => {
   const { calibrator, observes } = calibratorOf();
-  const port = new CalibratedApprovalPort(innerOf().port, { calibrator });
+  const port = new CalibratedApprovalPort(innerOf().port, { calibrator, riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator() });
   port.observe('READ_ONLY', 12, 0);
   port.observeCall({ id: 'c', name: 'read_file', arguments: {} }, 1);
   assert.equal(observes.length, 2);

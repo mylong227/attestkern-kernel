@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-20",
   "metrics": {
     "src.lines": {
-      "max": 204546,
-      "note": "理由：阶段4-d-6-a 配置校验器端口化（ADR-007）：ResolvedContextPolicy 值对象迁 contracts、AttestRuntime 新增 contextPolicy/retrievalContextPolicy 注入字段、core 缺省快照常量（configPolicyDefaults）与组合根解析注入；含 4-d-5-b 历史额度。一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时同步清理），风险指标零上调。"
+      "max": 205092,
+      "note": "理由：阶段4-d-6-b 安全端口化（ADR-007）：contracts 新增六个窄端口与三个规则9拆分类型文件、kernel/security 新增五个薄委托实现、组合根与子代理工厂双点装配、fail-closed 判据；含 4-d-6-a/4-d-5-b 历史额度。一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时同步清理），风险指标零上调。"
     },
     "src.files": {
-      "max": 3046,
-      "note": "理由：阶段4-d-6-a 配置校验器端口化（ADR-007）：新增 contracts/ports/config/resolvedContextPolicy.ts 值对象真源与 core/configPolicyDefaults.ts 缺省快照常量（旧 config 值对象文件已删，净 +1）。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
+      "max": 3064,
+      "note": "理由：阶段4-d-6-b：新增 contracts/ports/security/{calibrationEffectClass,conformalSnapshotInput,conformalSnapshotIdPort,contextTaint/taintAccumulatorPort} 与 kernel/security 五个薄委托实现（共 +7）；含 4-d-6-a 历史额度。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
     },
     "src.exportClasses": {
-      "max": 994,
-      "note": "理由：阶段4-d-3 工厂端口化：新增 RetrievalContextSupplyFactory/RepoMapInjectorFactory（组合根实现）与 RetrievalSupplyFormat（纯静态展示类）导出类。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
+      "max": 999,
+      "note": "理由：阶段4-d-6-b 新增五个端口实现导出类（ContextTaintEvaluator/CtaAttestationBuilder/DelegationChainVerifier/ConformalSnapshotIds/ToolRiskScorerPort）；含 4-d-3 工厂端口化历史额度。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
     },
     "pkg.subpaths": {
       "max": 18,
@@ -63,8 +63,8 @@
       "note": "P0-C：408 条覆盖率豁免全部进入 defaults/v8-ignore-index.json（分类+证据）；新增/删除/改分类必须同步索引，未索引即红。"
     },
     "docs.bytes": {
-      "max": 184342,
-      "note": "理由：阶段4-d-5 ADR-007 实施勘验修正（b/c 两子包：六处参数化/启动解析 + Agent 兜底删除收官）与 ARCHITECTURE.md 度量表自动再生。docs.bytes 一次性迁移额度（owner=架构负责人，到期=阶段5），未放宽风险阈值。"
+      "max": 187677,
+      "note": "理由：阶段4-d-6-b ADR-007 实施勘验（六窄端口 + 规则9拆分 + fail-closed 语义 + 4-d-7 前置核查）与 WIRING/offpath 零入边登记；含 4-d-5/4-d-6-a 历史额度。docs.bytes 一次性迁移额度（owner=架构负责人，到期=阶段5），未放宽风险阈值。"
     },
     "scripts.lines": {
       "max": 18562,
@@ -79,8 +79,8 @@
       "note": "理由：阶段2步骤5 不纯静态服务机检新增 impure:static:check 叶子检查（并入 verify:surface，拦新增未登记隐藏 I/O/可变状态）；此前 verify 新增 mutation:gate 叶子检查；步骤7 consumer 机检新增 config:consumer:check 叶子检查（并入 verify:surface，真实门禁拦孤儿字段），旧值不可达"
     },
     "reach.indexUnreachableLines": {
-      "max": 32550,
-      "note": "理由：阶段4步骤4-d 纯算法/纯类型归位：core 对 kernel/util 薄门面(ErrorMessage/Shape/SecretRedactor/CancellationClassifier/Canonical)与 config/security 纯类型的 36 处 import 切至 foundation/contracts 真源，零行为变更；secretRedactor facade 失去默认路径入边已登记；v8 ignore 索引与可达行随行号刷新，未放宽风险阈值。"
+      "max": 32563,
+      "note": "理由：阶段4-d-6-b 四个薄委托类型 facade 失去默认路径入边（已登记 offpath/WIRING，阶段5退役），并随 contracts 新端口行号刷新；零行为变更，未放宽风险阈值。"
     }
   }
 }

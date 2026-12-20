@@ -8,6 +8,7 @@ export type StepAccountingDeps = Pick<
   | 'auditRecords'
   | 'calibrationUnitsJournal'
   | 'conformalEvidence'
+  | 'conformalSnapshotId'
   | 'policySnapshotHash'
   | 'recorder'
 >;

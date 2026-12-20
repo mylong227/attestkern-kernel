@@ -28,7 +28,7 @@ type CalibrationResult,
 type CalibrationUnit,
 } from './conformalRiskCalibrator.ts';
 export type { CalibrationEffectClass } from "./autonomyCalibrator/calibrationEffectClass.ts";
-export type { CalibrationSnapshot } from "./autonomyCalibrator/calibrationSnapshot.ts";
+export type { CalibrationSnapshot } from "../../contracts/ports/security/calibrationSnapshot.ts";
 export type { ClassBudget } from "./autonomyCalibrator/classBudget.ts";
 
 /** 全部效果类（确定性序）。 */
@@ -41,7 +41,7 @@ export const CALIBRATION_CLASSES: readonly CalibrationEffectClass[] = [
 /** 每类校准单元出厂上限（M47 复核器以此为基准留外部输入余量）。 */
 export const DEFAULT_MAX_UNITS_PER_CLASS = 4096;
 
-import type { CalibrationSnapshot } from "./autonomyCalibrator/calibrationSnapshot.ts";
+import type { CalibrationSnapshot } from "../../contracts/ports/security/calibrationSnapshot.ts";
 
 export class AutonomyCalibrator {
   /** 每类单元上限（FIFO）。 */

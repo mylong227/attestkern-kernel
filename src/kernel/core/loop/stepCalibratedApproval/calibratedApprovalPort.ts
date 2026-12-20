@@ -5,10 +5,11 @@ import type { ApprovalRequest } from '../../../../contracts/ports/runtime/approv
 import type { CalibrationFeed } from "../../../../contracts/ports/security/calibrationFeed.ts";
 import type { ConformalDecisionEvidence } from '../../../../contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
 import type { ConformalEvidenceSource } from '../../../../contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
+import type { AutonomyCalibrationPort } from '../../../../contracts/ports/security/autonomyCalibrationPort.ts';
+import type { RiskScoringPort } from '../../../../contracts/ports/security/riskScoringPort.ts';
+import type { TaintEvaluatorPort } from '../../../../contracts/ports/security/contextTaint/taintEvaluatorPort.ts';
+import type { CalibrationEffectClass } from '../../../../contracts/ports/security/calibrationSnapshot.ts';
 import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
-import { AutonomyCalibrator, type CalibrationEffectClass } from "../../../security/autonomyCalibrator.ts";
-import { ContextTaint } from '../../../security/contextTaint/contextTaint.ts';
-import { ToolRiskScorer } from "../../../security/toolRiskScorer.ts";
 import { log } from "../../../util/logger.ts";
 import type { CalibratedApprovalOptions } from "../stepCalibratedApproval/calibratedApprovalOptions.ts";
 import { MAX_PENDING_PER_SESSION } from "./stepCalibratedApprovalValues.ts";
@@ -16,8 +17,12 @@ import { MAX_PENDING_PER_SESSION } from "./stepCalibratedApprovalValues.ts";
 export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, ConformalEvidenceSource {
   /** 端口名（门禁日志归因用：内层名 + 校准放行标记）。 */
   public readonly name: string;
-  /** 校准运行时。 */
-  private readonly calibrator: AutonomyCalibrator;
+  /** 校准运行时（端口注入，阶段4-d-6-b）。 */
+  private readonly calibrator: AutonomyCalibrationPort;
+  /** 风险评分端口（端口注入，阶段4-d-6-b）。 */
+  private readonly riskScorer: RiskScoringPort;
+  /** 污点评估端口（效果类判定，端口注入，阶段4-d-6-b）。 */
+  private readonly taint: TaintEvaluatorPort;
   /** 放行证据回调。 */
   private readonly onRelax: ((evidence: ConformalDecisionEvidence) => void) | undefined;
   /** 待执行器取走的放行证据（会话 → callId；取走即删；按会话隔离上限）。 */
@@ -25,7 +30,7 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
 
   /**
    * @param inner 被装饰的审批端口。
-   * @param options 校准放行装配项。
+   * @param options 校准放行装配项（三端口由组合根装配）。
    */
   public constructor(
     private readonly inner: ApprovalPort,
@@ -33,6 +38,8 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
   ) {
     this.name = `${inner.name}+conformal`;
     this.calibrator = options.calibrator;
+    this.riskScorer = options.riskScorer;
+    this.taint = options.taint;
     this.onRelax = options.onRelax;
   }
 
@@ -58,8 +65,8 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
       });
       return this.inner.decide(request);
     }
-    const riskScore = ToolRiskScorer.score(request);
-    const effectClass = ContextTaint.effectClassOf({
+    const riskScore = this.riskScorer.score(request);
+    const effectClass = this.taint.effectClassOf({
       id: 'calibrated-approval',
       name: request.toolName,
       arguments: request.args ?? {},
@@ -80,8 +87,8 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
         unitCount: unitsByClass[effectClass].length,
         minCalibration: this.calibrator.minCalibrationOf(),
         unitsByClass,
-        riskFeatures: ToolRiskScorer.featuresOf(request),
-        riskModelDigest: ToolRiskScorer.modelDigest(),
+        riskFeatures: this.riskScorer.featuresOf(request),
+        riskModelDigest: this.riskScorer.modelDigest(),
       };
       const remembered = this.remember(evidence);
       if (remembered === 'overflow') {
@@ -175,8 +182,8 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
 
   /** {@inheritdoc CalibrationFeed.observeCall}——分数与效果类按调用特征在此统一计算（口径单一）。 */
   public observeCall(call: ToolCall, adverse: 0 | 1): void {
-    const effectClass = ContextTaint.effectClassOf(call);
-    const score = ToolRiskScorer.score({
+    const effectClass = this.taint.effectClassOf(call);
+    const score = this.riskScorer.score({
       sessionId: '',
       toolName: call.name,
       target: '',

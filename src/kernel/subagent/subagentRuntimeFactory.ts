@@ -8,6 +8,10 @@ import type { StoragePort } from '../../contracts/ports/memory/storage/storagePo
 import { Container } from '../core/container.ts';
 import { ServiceKeys } from '../composition/serviceKeys.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
+import { CtaAttestationBuilder } from '../security/ctaAttestationBuilder.ts';
+import { ConformalSnapshotIds } from '../security/conformalSnapshotIds.ts';
+import { ContextTaintEvaluator } from '../security/contextTaintEvaluator.ts';
+import { DelegationChainVerifier } from '../security/delegationChainVerifier.ts';
 import { RepoMapInjectorFactory } from '../composition/repoMapInjectorFactory.ts';
 import { ToolGate } from '../core/toolGate.ts';
 import { ToolResourceGate } from '../core/toolResourceGate.ts';
@@ -117,12 +121,9 @@ export class SubagentRuntimeFactory {
       ...(ports.delegationUsage !== undefined
         ? { delegationUsage: ports.delegationUsage }
         : {}),
-      // M100 污点跨委托传播：父级 capflow assessor（共享实例含树级台账）透传给子代——
-      // 子代 Agent 复用同一实例（父能力集对子可见、子 observe 感染整树）。缺省 undefined
-      // = capflow 未配置，零行为变更。
+      // M100：父级 capflow assessor 共享实例透传（子 observe 感染整树）；缺省未配置。
       ...(ports.capflowAssessor !== undefined ? { capflowAssessor: ports.capflowAssessor } : {}),
-      // M106 继承指令信道：委托边显式携带父代 task 原文（子代 CFI 洗白源；根会话恒
-      // undefined——顶层 user 是可信主 voices 永不入源）。
+      // M106：委托边携带父 task 原文（子代 CFI 洗白源；根会话不入源）。
       ...(inheritedTask !== undefined ? { capflowInheritedTask: inheritedTask } : {}),
       // 审计 / CTA / 效果日志 / 回合预算：必须与父级同姿势。旧实现漏透传，子代作为独立
       // ResolvedConfig 读到的全是 undefined（审计关闭、CTA off、预算脱钩），委派成为降档通道。
@@ -154,6 +155,11 @@ export class SubagentRuntimeFactory {
       // 阶段4-d-3-c：repo-map 注入器工厂随 runtime 视图装配（与主运行时同姿势）——
       // 子代理回合装配经端口构造注入器，缺工厂会在启用态 fail-closed。
       repoMapInjectorFactory: new RepoMapInjectorFactory(),
+      // 4-d-6-b：四窄端口与主运行时同姿势装配（启用态缺装配 fail-closed）。
+      taintEvaluator: new ContextTaintEvaluator(),
+      ctaAttestationBuilder: new CtaAttestationBuilder(),
+      delegationChain: new DelegationChainVerifier(),
+      conformalSnapshotId: new ConformalSnapshotIds(),
       gate: new ToolGate({
         approvals: ports.approvals,
         sandbox,

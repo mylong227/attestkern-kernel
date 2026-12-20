@@ -21,6 +21,8 @@ import { CheckpointRollbackJournal } from '../../../../src/kernel/core/checkpoin
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { ToolCallAuditTrail } from '../../../../src/kernel/core/loop/toolCallAuditTrail.ts';
 import { CalibratedApprovalPort } from '../../../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
+import { ToolRiskScorerPort } from '../../../../src/kernel/security/toolRiskScorerPort.ts';
+import { ContextTaintEvaluator } from '../../../../src/kernel/security/contextTaintEvaluator.ts';
 import { AutonomyCalibrator } from '../../../../src/kernel/security/autonomyCalibrator.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 
@@ -122,6 +124,7 @@ test('ToolCallAuditTrail：共形证据的工具名不匹配时丢弃（不把 A
 test('CalibratedApprovalPort：同一 callId 的证据未取走时不覆盖，退回内层审批', async () => {
   const inner = new StubApproval('deny');
   const port = new CalibratedApprovalPort(inner, {
+    riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator(),
     calibrator: new AutonomyCalibrator(
       { READ_ONLY: { alpha: 0.05 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
       40,

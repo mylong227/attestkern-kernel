@@ -1,9 +1,3 @@
-import type { CalibrationEffectClass } from "./calibrationEffectClass.ts";
-
-/** 校准快照（离线可复核：digest 决定阈值，digest 由单元决定）。 */
-export interface CalibrationSnapshot {
-  /** 各类单元数。 */
-  readonly counts: Readonly<Record<CalibrationEffectClass, number>>;
-  /** 校准集摘要（SHA-256(JCS(units))；空集为全零）——阈值可由它离线重算。 */
-  readonly digest: string;
-}
+/** 真源已迁 contracts/ports/security（阶段4-d-6-b，ADR-007）；薄委托过渡（阶段5退役）。 */
+export type { CalibrationEffectClass } from '../../../contracts/ports/security/calibrationEffectClass.ts';
+export type { CalibrationSnapshot } from '../../../contracts/ports/security/calibrationSnapshot.ts';

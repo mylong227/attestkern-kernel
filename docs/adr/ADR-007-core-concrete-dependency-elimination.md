@@ -82,7 +82,33 @@
    - **4-d-5-c（`ecd85e8f`）Agent 兜底删除**：构造环境快照缺注入按确定性空表冻结、`withEnvSnapshot` 无宿主直接执行——ADR 预留的「最终批删除」迁移债务清偿，KernelEnv 边归零。语义二选一落地：启动期旋钮走 `RuntimeFlagsPort`，运行期 env 读取/隔离走 `HostEnv`。
    - **boundary 规则 8 表述本身未改**（env 单入口 + ENV 登记名纪律不变）；M3 适用范围收紧随 4-d-7 硬门禁落地。core→config 运行时 import 余 3 处配置校验器（4-d-6 范围）。
 4. 4-d-6：node 内置安全类 + 配置校验器端口化——新增窄端口 + 组合根装配。
+
+   **实施勘验修正（2026-12-20）**：
+
+   - **4-d-6-a 配置校验器**：`ResolvedContextPolicy` 真源迁 `contracts/ports/config/resolvedContextPolicy.ts`；
+     `ContextPolicyConfigValidator.resolve` / `RetrievalContextConfigValidator.resolve` 只在组合根
+     （`Runtime.createRuntime`）执行一次，结果作为 `AttestRuntime.contextPolicy` /
+     `.retrievalContextPolicy` 注入；core 只消费解析快照，缺省走 `configPolicyDefaults.ts` 的确定性常量，
+     不再 import 任何配置校验器实现。
+   - **4-d-6-b node 内置安全类**：按第 3 类定义六个窄端口——`TaintEvaluatorPort`（+`TaintAccumulatorPort`）、
+     `CtaAttestationBuilderPort`、`DelegationChainPort`、`ConformalSnapshotIdPort`、`RiskScoringPort`、
+     `AutonomyCalibrationPort`；真源全部在 `contracts/ports/security/**` 或
+     `contracts/ports/runtime/delegation/**`，实现（`ContextTaintEvaluator`、`CtaAttestationBuilder`、
+     `DelegationChainVerifier`、`ConformalSnapshotIds`、`ToolRiskScorerPort`）住 `kernel/security`，
+     仅薄委托原静态口径，不复制第二份算法。组合根 `runtime.ts` 与 `subagentRuntimeFactory.ts`
+     双点装配；`corePortsAssembler.ts` 装配校准三端口（校准器 + 风险评分 + 污点评估）。
+     启用态缺端口按 `NOT_CONFIGURED` fail-closed（CTA 非 off、携带委托令牌、有共形证据三种情形），
+     不静默降级为无痕放行。规则 9 要求单文件单类型，故 `CalibrationEffectClass` /
+     `ConformalSnapshotInput` / `TaintAccumulatorPort` 各自拆独立契约文件，旧路径保留薄 re-export
+     并登记 offpath/WIRING，阶段 5 退役。
 5. 4-d-7：上线 archCheck core 具体依赖硬门禁 + 文档同步 + M3 验收复核。
+
+   **前置核查（2026-12-20，4-d-6 收官后）**：`src/kernel/core/**` 对
+   config/security/context/receipts/adapters 等实现目录仍有 **49 处 import**
+   （runtime 36 / `import type` 13；按域 context 21、security 14、governance 1、skill 3、
+   observability 5、supervisor 2、retrieval 2、native 1；config/receipts/adapters 已归零）。
+   因此硬门禁**尚不能转阻断**，否则全仓立即红；下一批先按域清理 runtime 36 处与
+   `import type` 13 处，再用 `--report` 核对清单无误后转硬门禁。本批不提前上线半截门禁。
 
 每批遵守：结构迁移与行为修改分开提交；不靠新增 v8 ignore / 降覆盖 / 上调 drift 过门禁；行为/契约测试经公开端口观察；最后一批统一做 three extension drills 与性能基线复核。
 

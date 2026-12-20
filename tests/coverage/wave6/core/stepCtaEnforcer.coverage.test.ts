@@ -13,6 +13,7 @@ import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts'
 import { StepCtaEnforcer } from '../../../../src/kernel/core/loop/stepCtaEnforcer.ts';
 import { AuditRecorder } from '../../../../src/kernel/receipts/auditRecorder.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
+import { taintEvaluator, ctaAttestationBuilder } from '../../../fixtures/corePorts4d6.ts';
 import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { StepUpReceipt } from '../../../../src/contracts/ports/security/contextTaint/stepUpReceipt.ts';
@@ -65,18 +66,18 @@ const identityOf = (): AgentIdentityPort => {
 };
 
 test('StepCtaEnforcer：off 档零成本；taint 未准备时 check 直接放行', async () => {
-  const off = new StepCtaEnforcer({ mode: 'off' });
+  const off = new StepCtaEnforcer({ taintEvaluator, attestationBuilder: ctaAttestationBuilder, mode: 'off' });
   off.prepare(taintedEvents());
   assert.equal(await off.check(callOf('shell'), 'digest'), undefined);
 
-  const unready = new StepCtaEnforcer({ mode: 'enforce' });
+  const unready = new StepCtaEnforcer({ taintEvaluator, attestationBuilder: ctaAttestationBuilder, mode: 'enforce' });
   assert.equal(await unready.check(callOf('shell'), 'digest'), undefined);
   assert.equal(unready.attestationFor('c1'), undefined);
   assert.deepEqual(unready.withAttestation({ sessionId: SESSION } as never, 'c1'), { sessionId: SESSION });
 });
 
 test('StepCtaEnforcer：shadow 下高风险调用只留证不拦截；withAttestation 注入信封', () => {
-  const enforcer = new StepCtaEnforcer({ mode: 'shadow' });
+  const enforcer = new StepCtaEnforcer({ taintEvaluator, attestationBuilder: ctaAttestationBuilder, mode: 'shadow' });
   enforcer.prepare(taintedEvents());
   return enforcer.check(callOf('shell'), 'digest').then((denial) => {
     assert.equal(denial, undefined);
@@ -88,7 +89,7 @@ test('StepCtaEnforcer：shadow 下高风险调用只留证不拦截；withAttest
 });
 
 test('StepCtaEnforcer：enforce 缺 step-up 端口/回执无效 ⇒ policy-denial；只读不需要回执', async () => {
-  const noPort = new StepCtaEnforcer({ mode: 'enforce' });
+  const noPort = new StepCtaEnforcer({ taintEvaluator, attestationBuilder: ctaAttestationBuilder, mode: 'enforce' });
   noPort.prepare(taintedEvents());
   const denied = await noPort.check(callOf('shell'), 'digest');
   assert.equal(denied?.ok, false);
@@ -100,6 +101,8 @@ test('StepCtaEnforcer：enforce 缺 step-up 端口/回执无效 ⇒ policy-denia
 
 test('StepCtaEnforcer：step-up 端口抛错按未批准（fail-closed）', async () => {
   const enforcer = new StepCtaEnforcer({
+    taintEvaluator,
+    attestationBuilder: ctaAttestationBuilder,
     mode: 'enforce',
     stepUp: {
       authorize: async () => {
@@ -113,7 +116,7 @@ test('StepCtaEnforcer：step-up 端口抛错按未批准（fail-closed）', asyn
 });
 
 test('StepCtaEnforcer：回执摘要不符/过期/scope 不覆盖都拒绝；空 scope 与通配/前缀放行', async () => {
-  const enforcer = new StepCtaEnforcer({ mode: 'enforce' });
+  const enforcer = new StepCtaEnforcer({ taintEvaluator, attestationBuilder: ctaAttestationBuilder, mode: 'enforce' });
   enforcer.prepare(taintedEvents());
 
   const cases: ReadonlyArray<{ readonly receipt: StepUpReceipt; readonly allowed: boolean }> = [
@@ -128,6 +131,8 @@ test('StepCtaEnforcer：回执摘要不符/过期/scope 不覆盖都拒绝；空
   ];
   for (const entry of cases) {
     const withPort = new StepCtaEnforcer({
+      taintEvaluator,
+      attestationBuilder: ctaAttestationBuilder,
       mode: 'enforce',
       stepUp: { authorize: async () => entry.receipt },
     });
@@ -140,7 +145,7 @@ test('StepCtaEnforcer：回执摘要不符/过期/scope 不覆盖都拒绝；空
 test('强制审批通过后审计与工具证明绑定同一回执摘要', async () => {
   const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), SESSION);
   const audit = AuditRecorder.fromSink(recorder);
-  const enforcer = new StepCtaEnforcer({ mode: 'enforce', audit, stepUp: { authorize: async () => receiptOf() } });
+  const enforcer = new StepCtaEnforcer({ taintEvaluator, attestationBuilder: ctaAttestationBuilder, mode: 'enforce', audit, stepUp: { authorize: async () => receiptOf() } });
   enforcer.prepare(taintedEvents());
   assert.equal(await enforcer.check(callOf('shell'), 'digest'), undefined);
   const hash = enforcer.attestationFor('c1')?.stepUpReceiptHash;
@@ -152,7 +157,7 @@ test('强制审批通过后审计与工具证明绑定同一回执摘要', async
 test('StepCtaEnforcer：审计开启写 context_taint；签名身份写进信封', async () => {
   const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), SESSION);
   const audit = AuditRecorder.fromSink(recorder);
-  const enforcer = new StepCtaEnforcer({ mode: 'shadow', audit, signer: identityOf() });
+  const enforcer = new StepCtaEnforcer({ taintEvaluator, attestationBuilder: ctaAttestationBuilder, mode: 'shadow', audit, signer: identityOf() });
   enforcer.prepare(taintedEvents());
   await enforcer.check(callOf('shell'), 'digest');
   const attestation = enforcer.attestationFor('c1');

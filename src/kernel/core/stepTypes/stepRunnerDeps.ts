@@ -21,6 +21,10 @@ import type { CapFlowPort } from '../../../contracts/ports/security/capflow/capF
 import type { ConformalEvidenceSource } from '../../../contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
 import type { CtaMode } from '../../../contracts/ports/security/contextTaint/ctaMode.ts';
 import type { StepUpPort } from '../../../contracts/ports/security/contextTaint/stepUpPort.ts';
+import type { CtaAttestationBuilderPort } from '../../../contracts/ports/security/contextTaint/ctaAttestationBuilderPort.ts';
+import type { TaintEvaluatorPort } from '../../../contracts/ports/security/contextTaint/taintEvaluatorPort.ts';
+import type { ConformalSnapshotIdPort } from '../../../contracts/ports/security/conformalSnapshotIdPort.ts';
+import type { DelegationChainPort } from '../../../contracts/ports/runtime/delegation/delegationChainPort.ts';
 import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolDiscoveryPort } from "../../../contracts/ports/tool/toolDiscoveryPort.ts";
 import type { ToolHookRunnerPort } from "../../../contracts/ports/tool/toolHookRunnerPort.ts";
@@ -100,6 +104,26 @@ export interface StepRunnerDeps {
    * 缺省 undefined ⇒ 每回合首个快照写全量（仍正确，只是少了增量优化）。
    */
   readonly calibrationUnitsJournal?: CalibrationUnitsJournal | undefined;
+  /**
+   * 污点评估端口（阶段4-d-6-b，ADR-007）：CTA 的污点折叠/效果类/step-up 判定唯一入口。
+   * 由组合根装配；CTA 启用（ctaMode ≠ off）而缺注入时执行器 fail-closed（NOT_CONFIGURED）。
+   */
+  readonly taintEvaluator?: TaintEvaluatorPort | undefined;
+  /**
+   * CTA 信封构建端口（阶段4-d-6-b，ADR-007）：污点快照 → 签名信封。
+   * 由组合根装配；CTA 启用而缺注入时执行器 fail-closed（NOT_CONFIGURED）。
+   */
+  readonly ctaAttestationBuilder?: CtaAttestationBuilderPort | undefined;
+  /**
+   * 委托链复核端口（阶段4-d-6-b，ADR-007）：工具层委托门只认本端口。
+   * 由组合根装配；携带委托令牌而缺注入时 fail-closed（NOT_CONFIGURED）。
+   */
+  readonly delegationChain?: DelegationChainPort | undefined;
+  /**
+   * 共形快照 id 端口（阶段4-d-6-b，ADR-007）：AAT 决策记录的 calibrationSnapshotId 计算。
+   * 由组合根装配；存在共形证据而缺注入时 fail-closed（NOT_CONFIGURED）。
+   */
+  readonly conformalSnapshotId?: ConformalSnapshotIdPort | undefined;
   /** 额外常驻系统片段（可选）。 */
   readonly fragments?: readonly string[] | undefined;
   /** 工具钩子运行器（可选）：pre/post 拦截与审计。 */

@@ -315,6 +315,12 @@ export class AgentStepAssembler {
         : {}),
       ...(effectJournal !== undefined ? { effectJournal } : {}),
       ...(authorizationLedger !== undefined ? { authorizationLedger } : {}),
+      // 阶段4-d-6-b（ADR-007）：污点评估 / CTA 信封构建 / 委托链复核 / 共形快照 id 四端口
+      // 由组合根装配，core 只认端口（CTA/委托/共形启用而缺注入时下游 fail-closed）。
+      ...(deps.runtime.taintEvaluator !== undefined ? { taintEvaluator: deps.runtime.taintEvaluator } : {}),
+      ...(deps.runtime.ctaAttestationBuilder !== undefined ? { ctaAttestationBuilder: deps.runtime.ctaAttestationBuilder } : {}),
+      ...(deps.runtime.delegationChain !== undefined ? { delegationChain: deps.runtime.delegationChain } : {}),
+      ...(deps.runtime.conformalSnapshotId !== undefined ? { conformalSnapshotId: deps.runtime.conformalSnapshotId } : {}),
     });
   }
 

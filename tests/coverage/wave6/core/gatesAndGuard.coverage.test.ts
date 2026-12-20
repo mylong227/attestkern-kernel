@@ -16,6 +16,7 @@ import { ToolCallAuditTrail } from '../../../../src/kernel/core/loop/toolCallAud
 import { ToolExecutionGuard } from '../../../../src/kernel/core/loop/toolExecutionGuard.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { DelegationChain } from '../../../../src/kernel/security/delegationChain.ts';
+import { delegationChain } from '../../../fixtures/corePorts4d6.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
 import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
@@ -54,28 +55,28 @@ const recorderOf = (): SessionRecorder =>
 test('StepDelegationGate：无令牌放行；验签失败/信任根失败/吊销都返回 invalid', () => {
   assert.equal(StepDelegationGate.denialOf(undefined, 'read_file'), undefined);
   const token = tokenOf(['read_file']);
-  assert.equal(StepDelegationGate.denialOf(token, 'read_file', signer), undefined);
-  assert.equal(StepDelegationGate.denialOf(token, 'read_file', identityOf('other')), 'tool.delegation.invalid');
+  assert.equal(StepDelegationGate.denialOf(token, 'read_file', signer, undefined, undefined, undefined, delegationChain), undefined);
+  assert.equal(StepDelegationGate.denialOf(token, 'read_file', identityOf('other'), undefined, undefined, undefined, delegationChain), 'tool.delegation.invalid');
 
   const trust = { verifierFor: () => signer };
-  assert.equal(StepDelegationGate.denialOf(token, 'read_file', undefined, undefined, trust), undefined);
+  assert.equal(StepDelegationGate.denialOf(token, 'read_file', undefined, undefined, trust, undefined, delegationChain), undefined);
   assert.equal(
-    StepDelegationGate.denialOf(token, 'read_file', undefined, undefined, trust, { isRevoked: () => true }),
+    StepDelegationGate.denialOf(token, 'read_file', undefined, undefined, trust, { isRevoked: () => true }, delegationChain),
     'tool.delegation.invalid',
   );
   assert.equal(
-    StepDelegationGate.denialOf(token, 'read_file', undefined, undefined, { verifierFor: () => undefined }),
+    StepDelegationGate.denialOf(token, 'read_file', undefined, undefined, { verifierFor: () => undefined }, undefined, delegationChain),
     'tool.delegation.invalid',
   );
 });
 
 test('StepDelegationGate：scope 收窄与调用预算（放行递增、耗尽拒绝）', () => {
   const token = tokenOf(['read_file'], 1);
-  assert.equal(StepDelegationGate.denialOf(token, 'shell'), 'tool.delegation.denied');
+  assert.equal(StepDelegationGate.denialOf(token, 'shell', undefined, undefined, undefined, undefined, delegationChain), 'tool.delegation.denied');
   const usage = { used: 0 };
-  assert.equal(StepDelegationGate.denialOf(token, 'read_file', undefined, usage), undefined);
+  assert.equal(StepDelegationGate.denialOf(token, 'read_file', undefined, usage, undefined, undefined, delegationChain), undefined);
   assert.equal(usage.used, 1);
-  assert.equal(StepDelegationGate.denialOf(token, 'read_file', undefined, usage), 'tool.delegation.exhausted');
+  assert.equal(StepDelegationGate.denialOf(token, 'read_file', undefined, usage, undefined, undefined, delegationChain), 'tool.delegation.exhausted');
   assert.match(StepDelegationGate.messageOf('tool.delegation.exhausted', 'read_file'), /预算/u);
   assert.match(StepDelegationGate.messageOf('tool.delegation.invalid', 'read_file'), /验签/u);
   assert.match(StepDelegationGate.messageOf('tool.delegation.denied', 'shell'), /scopes/u);

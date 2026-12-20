@@ -16,6 +16,8 @@ import { ToolCallAuditTrail } from '../../src/kernel/core/loop/toolCallAuditTrai
 import { ToolCallPairing } from '../../src/kernel/core/loop/toolCallPairing.ts';
 import { ResourceLockFailure } from '../../src/kernel/core/loop/resourceLockFailure.ts';
 import { CalibratedApprovalPort } from '../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
+import { ToolRiskScorerPort } from '../../src/kernel/security/toolRiskScorerPort.ts';
+import { ContextTaintEvaluator } from '../../src/kernel/security/contextTaintEvaluator.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -59,6 +61,7 @@ class PendingApproval implements ApprovalPort {
 /** 预置校准器：40 条全 benign 只读单元 ⇒ 阈值被校准到最高分，普通审批会被统计放行。 */
 const calibratedPortOf = (inner: ApprovalPort): CalibratedApprovalPort => {
   const port = new CalibratedApprovalPort(inner, {
+    riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator(),
     calibrator: new AutonomyCalibrator(
       { READ_ONLY: { alpha: 0.05 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
       40,

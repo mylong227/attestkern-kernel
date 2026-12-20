@@ -16,6 +16,10 @@ import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
+import { CtaAttestationBuilder } from '../security/ctaAttestationBuilder.ts';
+import { ConformalSnapshotIds } from '../security/conformalSnapshotIds.ts';
+import { ContextTaintEvaluator } from '../security/contextTaintEvaluator.ts';
+import { DelegationChainVerifier } from '../security/delegationChainVerifier.ts';
 import { sharedRepoMapEnginePool } from '../context/repoMap/repoMapEnginePool.ts';
 import { FilesystemInstructionReader } from '../context/projectInstructions/filesystemInstructionReader.ts';
 import {
@@ -85,8 +89,7 @@ export class Runtime {
       config.supervisor ?? new SupervisorKernel({ hazardousTools: MUTATING_TOOLS });
     // (F3 RBAC-lite) 角色门禁：仅配置显式开启时注入，缺省跳过；校验已保证"开了必给 role"，无需兜隐式默认（静默提权源）。
     const rolePolicy = Runtime.rolePolicyOf(config);
-    // R7 技能预授权台账（SEP-2640 `allowed-tools`）：runtime 级单实例，按会话分桶。
-    // 受信技能声明的工具免人工审批；门禁链其余各道（角色/计划/沙箱）不变。
+    // R7：技能预授权台账（SEP-2640），runtime 级单实例按会话分桶；其余门禁不变。
     const skillPreapproval = new SkillPreapprovalLedger();
     const gate = new ToolGate({
       approvals: config.approvals,
@@ -105,8 +108,7 @@ export class Runtime {
       onApprovalTimeout: ApprovalSuspendPolicy.enabled(config) ? 'suspend' : 'deny',
       ...(config.authZenEvaluator !== undefined ? { authZenPolicy: config.authZenEvaluator } : {}),
     });
-    // U4 RLVR 进化闭环：启用时构造「可验证门禁 + RLVR sample-filter-replay」控制器并赋给 runtime.evolution，
-    // 取代/补充 config.evolution 注入（装配细节见 {@link evolutionOf}）。缺省关，零破坏。
+    // U4：启用时构造可验证门禁 + RLVR 控制器（详见 evolutionOf），缺省关。
     const evolutionController: EvolutionController | undefined = Runtime.evolutionOf(config);
     // R2 出口代理档：`ATTESTKERN_EGRESS_PROXY=1` 时启动本地白名单 CONNECT 代理并回填端口——
     // shell / shell_interactive 子进程环境经 seed（egressProxyPort）注入 HTTPS_PROXY。
@@ -116,14 +118,12 @@ export class Runtime {
       if (config.ssrfPolicy?.networkEgress !== undefined) config.ssrfPolicy.networkEgress.proxyPort = egressProxyPort;
     }
     const verificationRunner = new ShellTestCommandRunner(config.sandbox, gate);
-    // R4/p08-3：repo-map 的释放闭包在装配期取得一次（`retain` 语义 = 引用计数 +1），
-    // dispose 调它把计数归零（`sharedRepoMapEnginePool` 的 `clear(root)` 才会真正发生）。
-    // 非本池引擎/未配置时 `retain` 返回 no-op，调用成本为零。
+    // R4/p08-3：repo-map 释放闭包装配期 retain(+1)，dispose 归零才 clear(root)；非本池返回 no-op。
     const releaseRepoMapContext = sharedRepoMapEnginePool.retain(
       config.repoMapContext,
       config.workspaceRoot,
     );
-    // 阶段2 步骤2：常驻指令加载器 owner=Runtime，reader 构造注入、TTL 缓存随生命周期、dispose 时 close。
+    // 阶段2：指令加载器 owner=Runtime，reader 注入、TTL 缓存随 dispose 关闭。
     const projectInstructionsLoader = new ProjectInstructionsLoader(
       new FilesystemInstructionReader(32 * 1024).read,
       DEFAULT_INSTRUCTIONS_TTL_MS,
@@ -140,9 +140,13 @@ export class Runtime {
       mcpCtaContext: new McpCtaContext(), host: new DefaultHostFacade(), // 3.4-c3-e/f：CTA 上下文 + 宿主能力门面，owner=Runtime
       flags: RuntimeFlags.fromProcess(KernelEnv.current()), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
       envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
-      // 阶段4-d-6-a（ADR-007）：配置校验器是启动期服务——组合根 resolve 一次注入，core 只消费解析结果。
+      // 4-d-6-a/b：校验器启动期 resolve 一次；内置安全类四窄端口由组合根装配，core 只认端口。
       contextPolicy: ContextPolicyConfigValidator.resolve(ConfigSections.of(config, 'tools').contextPolicy),
       retrievalContextPolicy: RetrievalContextConfigValidator.resolve(ConfigSections.of(config, 'tools').retrievalContext),
+      taintEvaluator: new ContextTaintEvaluator(),
+      ctaAttestationBuilder: new CtaAttestationBuilder(),
+      delegationChain: new DelegationChainVerifier(),
+      conformalSnapshotId: new ConformalSnapshotIds(),
       model: config.model,
       tools: config.tools,
       storage: config.storage,
@@ -155,9 +159,8 @@ export class Runtime {
       skillPreapproval,
       verificationRunner,
       toolResourceGate: new ToolResourceGate(KernelEnv.current()),
-      // 2026-12-12 CR3：检查点回滚日志的**文件侧恢复**需要快照端口。checkpoint 工具写下的
-      // 回滚日志带 beforeFiles/afterFiles；崩溃后由 `Agent.resume` 自动恢复——core 不能
-      // 反向依赖 adapters，只能由组合根把同源实现注入运行时。
+      // CR3：checkpoint 回滚日志的文件侧恢复需快照端口；core 不反向依赖 adapters，
+      // 故由组合根注入同源实现（Agent.resume 用）。
       workspaceSnapshot: new GitWorkspaceSnapshot(),
       supervisor,
       spiller: config.spiller,

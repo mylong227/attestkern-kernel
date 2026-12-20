@@ -25,6 +25,7 @@ import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
 import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import { RetrievalContextSupplyFactory } from '../../../../src/kernel/composition/retrievalContextSupplyFactory.ts';
 import { RepoMapInjectorFactory } from '../../../../src/kernel/composition/repoMapInjectorFactory.ts';
+import { taintEvaluator, ctaAttestationBuilder, delegationChain, conformalSnapshotId, riskScorer } from '../../../fixtures/corePorts4d6.ts';
 import type { TokenEstimatorCalibrator } from '../../../../src/kernel/context/tokenEstimatorCalibrator.ts';
 
 /** 默认脚本模型（装配只读 `name`）。 */
@@ -57,6 +58,11 @@ const runtimeOf = (config: Record<string, unknown>, overrides: Record<string, un
     retrieval: {},
     // 4-d-3-c：repo-map 注入器工厂随组合根装配（workspaceRoot 在位 + 默认启用 ⇒ 缺工厂 fail-closed）。
     repoMapInjectorFactory: new RepoMapInjectorFactory(),
+    taintEvaluator,
+    ctaAttestationBuilder,
+    delegationChain,
+    conformalSnapshotId,
+    riskScorer,
     ...overrides,
   }) as never;
 

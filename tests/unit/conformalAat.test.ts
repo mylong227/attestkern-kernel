@@ -17,8 +17,11 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { CalibratedApprovalPort } from '../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
+import { ToolRiskScorerPort } from '../../src/kernel/security/toolRiskScorerPort.ts';
+import { ContextTaintEvaluator } from '../../src/kernel/security/contextTaintEvaluator.ts';
 import { AutonomyCalibrator } from '../../src/kernel/security/autonomyCalibrator.ts';
 import { ConformalEvidenceBuilder } from '../../src/kernel/security/conformalEvidenceBuilder.ts';
+import { ConformalSnapshotIds } from '../../src/kernel/security/conformalSnapshotIds.ts';
 import { CalibrationUnitsJournal } from '../../src/kernel/security/calibrationUnitsJournal.ts';
 import { AatExporter } from '../../src/kernel/receipts/aatExporter.ts';
 import { ConformalAatVerifier } from '../../src/kernel/receipts/conformalAatVerifier.ts';
@@ -77,6 +80,8 @@ const runRelaxed = async (
   );
   const port = new CalibratedApprovalPort(inner, {
     calibrator,
+    riskScorer: new ToolRiskScorerPort(),
+    taint: new ContextTaintEvaluator(),
   });
   if (options.enabled) seedReadOnly(port, 30);
   const deps = {
@@ -89,7 +94,7 @@ const runRelaxed = async (
     policySnapshotHash: 'a'.repeat(64),
     tools: new ReadToolPort(),
     ...(options.enabled
-      ? { calibration: port, conformalEvidence: port }
+      ? { calibration: port, conformalEvidence: port, conformalSnapshotId: new ConformalSnapshotIds() }
       : {}),
   } as unknown as StepRunnerDeps;
   const executor = new StepToolExecutor(deps);
@@ -500,7 +505,7 @@ test('m47：unit sidecar 全量+增量，全类摘要可重算', async () => {
     { READ_ONLY: { alpha: 0.5 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
     1,
   );
-  const port = new CalibratedApprovalPort(inner, { calibrator });
+  const port = new CalibratedApprovalPort(inner, { calibrator, riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator() });
   seedReadOnly(port, 30);
   // 另一类也有单元：全类摘要必须覆盖它，不能只算当前类。
   port.observeCall({ id: 'shell-seed', name: 'shell', arguments: {} }, 0);
@@ -516,6 +521,7 @@ test('m47：unit sidecar 全量+增量，全类摘要可重算', async () => {
     tools: new ReadToolPort(),
     calibration: port,
     conformalEvidence: port,
+    conformalSnapshotId: new ConformalSnapshotIds(),
     calibrationUnitsJournal: journal,
   } as unknown as StepRunnerDeps;
   const executor = new StepToolExecutor(deps);
@@ -574,6 +580,7 @@ test('m47：快照 id 绑定全类摘要（跨类变化不得复用旧快照）'
 
 test('m47：批次边界丢弃未消费证据，不跨会话误清', async () => {
   const port = new CalibratedApprovalPort(new CountingApproval('deny'), {
+    riskScorer: new ToolRiskScorerPort(), taint: new ContextTaintEvaluator(),
     calibrator: new AutonomyCalibrator(
       { READ_ONLY: { alpha: 0.5 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
       1,

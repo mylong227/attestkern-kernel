@@ -26,11 +26,11 @@
  */
 
 import type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
-import type { CalibrationResult } from "./conformalRiskCalibrator/calibrationResult.ts";
+import type { CalibrationResult } from '../../contracts/ports/security/calibrationResult.ts';
 
 /** 校准单元契约（M47 起住 contracts；此处再导出保持既有 import 面不变）。 */
 export type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
-export type { CalibrationResult } from "./conformalRiskCalibrator/calibrationResult.ts";
+export type { CalibrationResult } from '../../contracts/ports/security/calibrationResult.ts';
 
 export class ConformalRiskCalibrator {
   // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
