@@ -17,7 +17,7 @@ import type { ScratchpadPort } from '../../../../src/contracts/ports/memory/scra
 import type { SpillPort } from '../../../../src/contracts/ports/memory/spill/spillPort.ts';
 import { CompactionStateCodec } from '../../../../src/kernel/context/compactionStateCodec.ts';
 import { ContextCompactor } from '../../../../src/kernel/context/contextCompactor.ts';
-import type { TokenEstimatorCalibrator } from '../../../../src/kernel/context/tokenEstimatorCalibrator.ts';
+import type { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
 
 /** 构造第 i 轮：user → assistant(tool_call) → tool(result) → assistant(结论)。 */
 const round = (index: number): readonly ModelMessage[] => [

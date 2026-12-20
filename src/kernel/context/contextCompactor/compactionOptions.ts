@@ -1,6 +1,6 @@
 import type { ScratchpadPort } from '../../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
 import type { SpillPort } from '../../../contracts/ports/memory/spill/spillPort.ts';
-import type { TokenEstimatorCalibrator } from "../tokenEstimatorCalibrator.ts";
+import type { TokenEstimatorCalibrator } from "../../../foundation/tokenEstimatorCalibrator.ts";
 
 /** 上下文压缩选项。 */
 export interface CompactionOptions {

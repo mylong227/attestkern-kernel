@@ -7,7 +7,7 @@ import type { ContextCompactor } from '../context/contextCompactor.ts';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { RetrievalSupplyFormat } from '../util/retrievalSupplyFormat.ts';
 import { ConfigPolicyDefaults } from './configPolicyDefaults.ts';
-import { ToolResultBudgetMeter } from '../observability/toolResultBudgetMeter.ts';
+import { ToolResultBudgetMeter } from '../../foundation/toolResultBudgetMeter.ts';
 import { AgentCompactor } from './agentCompactor.ts';
 import { AgentLimits } from './agentLimits.ts';
 import type { AgentStepAssemblerDeps } from "./agentStepAssembler/agentStepAssemblerDeps.ts";

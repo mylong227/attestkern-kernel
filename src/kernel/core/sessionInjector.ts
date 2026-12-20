@@ -5,7 +5,7 @@ import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlag
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { SkillActivationPlanner } from '../skill/skillActivationPlanner.ts';
-import { SkillSparsifier } from '../skill/skillSparsifier.ts';
+import { SkillSparsifier } from '../../foundation/skillSparsifier.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log as logger } from '../util/logger.ts';
 import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';

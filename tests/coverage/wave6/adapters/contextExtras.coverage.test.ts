@@ -12,7 +12,7 @@ import { afterEach, test } from 'vitest';
 import { CorpusIndexCache } from '../../../../src/kernel/context/corpusIndexCache.ts';
 import { CorpusWalkGate } from '../../../../src/kernel/context/corpusWalker/corpusWalkGate.ts';
 import { SpillPolicy } from '../../../../src/kernel/context/spillPolicy.ts';
-import { TokenEstimatorCalibrator } from '../../../../src/kernel/context/tokenEstimatorCalibrator.ts';
+import { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
 import type { WalkState } from '../../../../src/kernel/context/corpusWalker/walkState.ts';
 
 const tempDirs: string[] = [];

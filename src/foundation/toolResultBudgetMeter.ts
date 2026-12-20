@@ -1,4 +1,4 @@
-import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
+import type { ToolResultBudgetReadout } from '../contracts/ports/composition/toolResultBudgetReadout.ts';
 
 /**
  * 工具结果预算计量器（M94）：**回合级**累加器——spill（管线）与 trim/snip（shapers）

@@ -12,7 +12,7 @@ import { afterAll, test } from 'vitest';
 
 import { SpacingEffect } from '../../../../src/kernel/adapters/memory/spacingEffect.ts';
 import { AbMetrics } from '../../../../src/kernel/eval/abMetrics.ts';
-import { ToolResultBudgetMeter } from '../../../../src/kernel/observability/toolResultBudgetMeter.ts';
+import { ToolResultBudgetMeter } from '../../../../src/foundation/toolResultBudgetMeter.ts';
 import { Bm25MemoryIndex } from '../../../../src/kernel/adapters/retrieval/bm25MemoryIndex.ts';
 import { CachedToolPort } from '../../../../src/kernel/adapters/tool/cachedToolPort.ts';
 import { InjectionSnapshotAggregator } from '../../../../src/kernel/eval/injectionSnapshotAggregator.ts';

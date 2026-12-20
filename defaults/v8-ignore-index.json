@@ -49,6 +49,27 @@
     "evidence": "src/src/foundation/taskQueryDeriver.ts:13 → tests/**/taskQueryDeriver*.test.ts | 平台矩阵/端口注入契约"
   },
   {
+    "file": "src/foundation/tokenEstimatorCalibrator.ts",
+    "line": 72,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/foundation/tokenEstimatorCalibrator.ts:72 → tests/**/tokenEstimatorCalibrator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/foundation/tokenEstimatorCalibrator.ts",
+    "line": 85,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/foundation/tokenEstimatorCalibrator.ts:85 → tests/**/tokenEstimatorCalibrator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/foundation/tokenEstimatorCalibrator.ts",
+    "line": 89,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/foundation/tokenEstimatorCalibrator.ts:89 → tests/**/tokenEstimatorCalibrator*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
     "file": "src/kernel/adapters/browser/browserAvailability.ts",
     "line": 45,
     "directive": "/* v8 ignore next 2 */",
@@ -1468,27 +1489,6 @@
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
     "evidence": "src/src/kernel/context/tokenCountCache.ts:60 → tests/**/tokenCountCache*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/context/tokenEstimatorCalibrator.ts",
-    "line": 72,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "io-boundary",
-    "evidence": "src/src/kernel/context/tokenEstimatorCalibrator.ts:72 → tests/**/tokenEstimatorCalibrator*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/context/tokenEstimatorCalibrator.ts",
-    "line": 85,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "io-boundary",
-    "evidence": "src/src/kernel/context/tokenEstimatorCalibrator.ts:85 → tests/**/tokenEstimatorCalibrator*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/context/tokenEstimatorCalibrator.ts",
-    "line": 89,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "io-boundary",
-    "evidence": "src/src/kernel/context/tokenEstimatorCalibrator.ts:89 → tests/**/tokenEstimatorCalibrator*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/core/agent.ts",

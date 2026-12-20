@@ -1,5 +1,5 @@
-import type { RetrievalDoc } from '../../contracts/ports/retrieval/retrievalDoc.ts';
-import type { ContextualPrefixOptions } from '../../contracts/ports/retrieval/contextualPrefixOptions.ts';
+import type { RetrievalDoc } from '../contracts/ports/retrieval/retrievalDoc.ts';
+import type { ContextualPrefixOptions } from '../contracts/ports/retrieval/contextualPrefixOptions.ts';
 
 /**
  * 情境前缀化（contextual retrieval 的内核侧形态）：把文档的结构化元数据拼成一段

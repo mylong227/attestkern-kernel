@@ -13,7 +13,7 @@ import { test } from 'vitest';
 import {
   ContextWindowCatalog,
   DEFAULT_CONTEXT_WINDOW,
-} from '../../../../src/kernel/context/contextWindowCatalog.ts';
+} from '../../../../src/foundation/contextWindowCatalog.ts';
 import { ModelReranker } from '../../../../src/kernel/context/modelReranker.ts';
 import { TokenEstimator } from '../../../../src/kernel/context/tokenEstimator.ts';
 import { SkillManifestSigner } from '../../../../src/kernel/skill/skillManifestSigner.ts';

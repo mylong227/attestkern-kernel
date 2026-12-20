@@ -17,7 +17,7 @@ import { DefaultPromptFragments } from '../../../../src/kernel/config/defaultPro
 import { Session } from '../../../../src/kernel/core/session/session.ts';
 import { SnapshotFileIo } from '../../../../src/kernel/core/snapshotFileIo.ts';
 import { ServiceKeys } from '../../../../src/kernel/composition/serviceKeys.ts';
-import { TokenEstimatorCalibrator } from '../../../../src/kernel/context/tokenEstimatorCalibrator.ts';
+import { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
 const SESSION = 's-wave6-misc';
 
 test('TaskComplexityClassifier：空文本/长文本/多文件/顺序词/列表四类信号各自计分', () => {

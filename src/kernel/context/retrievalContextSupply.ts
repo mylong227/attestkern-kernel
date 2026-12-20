@@ -7,7 +7,7 @@ import { RETRIEVAL_SUPPLY_MARKER } from '../../contracts/ports/context/retrieval
 import type { RetrievalHit } from '../../contracts/ports/retrieval/retrievalHit.ts';
 import type { GateCandidate } from '../../contracts/ports/retrieval/gateCandidate.ts';
 import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
-import { ContextualPrefixBuilder } from '../retrieval/contextualPrefixBuilder.ts';
+import { ContextualPrefixBuilder } from '../../foundation/contextualPrefixBuilder.ts';
 import { RetrievalPoisoningGate } from '../retrieval/retrievalPoisoningGate.ts';
 import { RetrievalFusion } from '../retrieval/retrievalFusion.ts';
 import { log } from '../util/logger.ts';

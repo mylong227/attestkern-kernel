@@ -26,7 +26,7 @@ import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecor
 import { RetrievalContextSupplyFactory } from '../../../../src/kernel/composition/retrievalContextSupplyFactory.ts';
 import { RepoMapInjectorFactory } from '../../../../src/kernel/composition/repoMapInjectorFactory.ts';
 import { taintEvaluator, ctaAttestationBuilder, delegationChain, conformalSnapshotId, riskScorer } from '../../../fixtures/corePorts4d6.ts';
-import type { TokenEstimatorCalibrator } from '../../../../src/kernel/context/tokenEstimatorCalibrator.ts';
+import type { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
 
 /** 默认脚本模型（装配只读 `name`）。 */
 const modelOf = (): { readonly name: string; readonly generate: () => Promise<never> } => ({

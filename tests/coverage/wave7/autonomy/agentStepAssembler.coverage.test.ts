@@ -18,7 +18,7 @@ import { CancellationToken } from '../../../../src/kernel/core/loop/cancellation
 import { SteeringQueue } from '../../../../src/kernel/core/steering/steeringQueue.ts';
 import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
 import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
-import type { TokenEstimatorCalibrator } from '../../../../src/kernel/context/tokenEstimatorCalibrator.ts';
+import type { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
 
 /** 记录器桩（只统计 system 文本）。 */
 const recorderOf = (): { readonly recorder: SessionRecorder; readonly systems: string[] } => {

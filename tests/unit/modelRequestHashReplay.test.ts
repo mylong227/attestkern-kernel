@@ -71,7 +71,7 @@ import { EventPersister } from '../../src/kernel/core/loop/eventPersister.ts';
 import { RuntimeFlags } from '../../src/kernel/core/runtimeFlags.ts';
 import { LongHorizonCoordinator } from '../../src/kernel/core/longHorizonCoordinator.ts';
 import { SteeringQueue } from '../../src/kernel/core/steering/steeringQueue.ts';
-import { TokenEstimatorCalibrator } from '../../src/kernel/context/tokenEstimatorCalibrator.ts';
+import { TokenEstimatorCalibrator } from '../../src/foundation/tokenEstimatorCalibrator.ts';
 import { CalibrationUnitsJournal } from '../../src/kernel/security/calibrationUnitsJournal.ts';
 
 /** 贯穿本文件的实例：前缀记忆跨用例延续（与旧 static slots 语义一致）。 */

@@ -5,14 +5,14 @@ import type { SupervisorPort } from '../../../contracts/ports/runtime/supervisor
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_ERROR_CODE } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolErrorCode } from '../../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
-import type { ToolResultBudgetMeter } from '../../observability/toolResultBudgetMeter.ts';
+import type { ToolResultBudgetMeter } from '../../../foundation/toolResultBudgetMeter.ts';
 import { EnforcementModeResolver } from '../../security/enforcementModeResolver.ts';
 import type { EnforcementMode } from '../../../contracts/ports/security/enforcementMode.ts';
 import { PromptInjectionGuard } from '../../security/promptInjectionGuard.ts';
 import { SandboxDenial } from '../../../foundation/sandboxDenial.ts';
 import type { ContentTrustTier } from '../../../contracts/ports/security/trustTier/contentTrustTier.ts';
 import { ToolOutputTrust } from '../../security/toolOutputTrust.ts';
-import { SupervisorHealthSignal } from '../../supervisor/supervisorHealthSignal.ts';
+import { SupervisorHealthSignal } from '../../../foundation/supervisorHealthSignal.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { log } from '../../util/logger.ts';

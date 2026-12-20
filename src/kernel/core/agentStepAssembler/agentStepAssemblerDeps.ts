@@ -1,7 +1,7 @@
 import type { AttestRuntime } from "../../../contracts/ports/composition/attestRuntime.ts";
 import type { CheckpointManagerPort } from '../../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { CapFlowPort } from '../../../contracts/ports/security/capflow/capFlowPort.ts';
-import type { TokenEstimatorCalibrator } from "../../context/tokenEstimatorCalibrator.ts";
+import type { TokenEstimatorCalibrator } from "../../../foundation/tokenEstimatorCalibrator.ts";
 import { CalibrationUnitsJournal } from "../../security/calibrationUnitsJournal.ts";
 import type { LongHorizonCoordinator } from "../longHorizonCoordinator.ts";
 import type { SteeringQueue } from "../steering/steeringQueue.ts";

@@ -5,7 +5,7 @@ import type { RetrievalAblationRow } from '../../contracts/ports/retrieval/retri
 import type { RetrievalHit } from '../../contracts/ports/retrieval/retrievalHit.ts';
 import type { GateCandidate } from '../../contracts/ports/retrieval/gateCandidate.ts';
 import type { RetrievalGatePolicy } from '../../contracts/ports/retrieval/retrievalGatePolicy.ts';
-import { ContextualPrefixBuilder } from './contextualPrefixBuilder.ts';
+import { ContextualPrefixBuilder } from '../../foundation/contextualPrefixBuilder.ts';
 import { RetrievalFusion } from './retrievalFusion.ts';
 import { RetrievalPoisoningGate } from './retrievalPoisoningGate.ts';
 

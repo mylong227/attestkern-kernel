@@ -4,7 +4,7 @@ import { test } from 'vitest';
 import type { RetrievalDoc } from '../../src/contracts/ports/retrieval/retrievalDoc.ts';
 import type { RetrievalHit } from '../../src/contracts/ports/retrieval/retrievalHit.ts';
 import type { RetrievalAblationCase } from '../../src/contracts/ports/retrieval/retrievalAblationCase.ts';
-import { ContextualPrefixBuilder } from '../../src/kernel/retrieval/contextualPrefixBuilder.ts';
+import { ContextualPrefixBuilder } from '../../src/foundation/contextualPrefixBuilder.ts';
 import { RetrievalFusion } from '../../src/kernel/retrieval/retrievalFusion.ts';
 import { RetrievalPoisoningGate } from '../../src/kernel/retrieval/retrievalPoisoningGate.ts';
 import { RetrievalAblation } from '../../src/kernel/retrieval/retrievalAblation.ts';

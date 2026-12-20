@@ -13,7 +13,7 @@ import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlow
 import type { HostEnv } from '../../contracts/ports/host/hostEnv.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { ConfigView } from '../../contracts/ports/config/configSections/configView.ts';
-import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
+import { TokenEstimatorCalibrator } from '../../foundation/tokenEstimatorCalibrator.ts';
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 import type { AuthorizationLedgerPort } from '../../contracts/ports/receipts/authorizationLedgerPort.ts';
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';

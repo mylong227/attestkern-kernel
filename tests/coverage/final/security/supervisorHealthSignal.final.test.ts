@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { SupervisorHealthSignal } from '../../../../src/kernel/supervisor/supervisorHealthSignal.ts';
+import { SupervisorHealthSignal } from '../../../../src/foundation/supervisorHealthSignal.ts';
 
 test('isPolicyDenial：机读错误码优先，且只认 policy-denial / sandbox-denial', () => {
   // errorCode 存在即走机读口径，不再看文案（哪怕文案毫无拒绝特征）。

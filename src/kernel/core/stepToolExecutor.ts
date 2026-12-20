@@ -11,7 +11,7 @@ import type { ToolErrorCode } from '../../contracts/ports/tool/tool/toolResult/t
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { EnforcementModeResolver, type EnforcementMode } from '../security/enforcementModeResolver.ts';
 import { ProvenanceTracker } from '../security/provenanceTracker.ts';
-import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
+import { SupervisorHealthSignal } from '../../foundation/supervisorHealthSignal.ts';
 import { CancellationClassifier } from '../../foundation/cancellationClassifier.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { ApprovalSuspendPolicy } from './approvalSuspendPolicy.ts';

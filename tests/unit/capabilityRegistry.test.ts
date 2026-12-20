@@ -20,7 +20,7 @@ import { CapabilityRegistry } from '../../src/kernel/capability/capabilityRegist
 import { CapabilitySchemaRegistry } from '../../src/kernel/capability/capabilitySchemaRegistry.ts';
 import { SkillSchema } from '../../src/kernel/capability/schemas/skillSchema.ts';
 import { SkillRegistry } from '../../src/kernel/skill/skillRegistry.ts';
-import { SkillSparsifier } from '../../src/kernel/skill/skillSparsifier.ts';
+import { SkillSparsifier } from '../../src/foundation/skillSparsifier.ts';
 import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 
 /** 生产注入路径用的预算/豁免口径（与 `SessionInjector` 同值）。 */

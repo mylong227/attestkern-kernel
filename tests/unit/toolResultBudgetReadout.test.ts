@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ToolResultBudgetMeter } from '../../src/kernel/observability/toolResultBudgetMeter.ts';
+import { ToolResultBudgetMeter } from '../../src/foundation/toolResultBudgetMeter.ts';
 import { ToolResultBudgetLedger } from '../../src/kernel/observability/toolResultBudgetLedger.ts';
 import { ToolResultPipeline } from '../../src/kernel/core/loop/toolResultPipeline.ts';
 import { ToolResultSpiller } from '../../src/kernel/context/toolResultSpiller.ts';

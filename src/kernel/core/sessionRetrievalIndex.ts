@@ -4,7 +4,7 @@ import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPor
 import type { RetrievalRole } from '../../contracts/ports/retrieval/retrievalRole.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { log } from '../util/logger.ts';
-import { ContextualPrefixBuilder } from '../retrieval/contextualPrefixBuilder.ts';
+import { ContextualPrefixBuilder } from '../../foundation/contextualPrefixBuilder.ts';
 
 /**
  * 会话事件的**检索索引**维护（从 `SessionRecorder` 拆出）。

@@ -16,9 +16,9 @@ import * as mod13 from '../../../../src/kernel/skill/skillRegistry.ts';
 import * as mod14 from '../../../../src/kernel/skill/skillRegistry/skillSelectOptions.ts';
 import * as mod15 from '../../../../src/kernel/skill/skillRetriever.ts';
 import * as mod16 from '../../../../src/kernel/skill/skillRetriever/skillRetrieveOptions.ts';
-import * as mod17 from '../../../../src/kernel/skill/skillSparsifier.ts';
-import * as mod18 from '../../../../src/kernel/skill/skillSparsifier/skillSparseOptions.ts';
-import * as mod19 from '../../../../src/kernel/skill/skillSparsifier/sparseResult.ts';
+import * as mod17 from '../../../../src/foundation/skillSparsifier.ts';
+import * as mod18 from '../../../../src/foundation/skillSparsifier/skillSparseOptions.ts';
+import * as mod19 from '../../../../src/foundation/skillSparsifier/sparseResult.ts';
 
 /**
  * 覆盖率探针：静态加载 `src/kernel/skill` 全量模块，生成精确未覆盖行/分支地图。
