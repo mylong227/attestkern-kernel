@@ -1,7 +1,7 @@
 /**
  * 覆盖补测（wave6 / Agent 编排）：`core/agent.ts` 的未覆盖出口——
  *  - delegationUsage 缺省派生（有委托无显式预算）；
- *  - capflow 共享 assessor 缺席时的自建兜底；
+ *  - capflow 装配只归组合根（core 不自建，ADR-007 第 2 类）；
  *  - auditRecords / effectJournal 开关打开后的审计与效果日志接线；
  *  - 规划强制：空任务跳过、复杂任务注入；
  *  - fork / eventsOf / replay 三个公开入口；
@@ -89,7 +89,7 @@ test('Agent：有委托无显式预算 ⇒ 派生 used=0 并继承 maxCalls；�
   }
 });
 
-test('Agent：capflow assessor 缺席但配置了 mode ⇒ 自建策略实例（旧装配路径兜底）', async () => {
+test('Agent：capflow 装配只归组合根——assessor 缺席 + mode 配置 ⇒ core 不再自建，回合照常', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-agent-capflow-'));
   try {
     const config = ConfigFactory.build({
@@ -103,6 +103,9 @@ test('Agent：capflow assessor 缺席但配置了 mode ⇒ 自建策略实例（
       events: new SilentEventPort(),
       capflow: { mode: 'shadow' },
     });
+    assert.ok(config.capflowAssessor !== undefined, '组合根装配点单点构造共享实例');
+    // 阶段4-d-3（ADR-007 第 2 类）：core 现场 `new CapFlowPolicy` 兜底已迁组合根——
+    // 擦除 assessor 模拟「未经装配点的 runtime」，Agent 只收端口实例、不再自建。
     (config as { capflowAssessor?: unknown }).capflowAssessor = undefined;
     const agent = new Agent(await Runtime.createRuntime(config));
     const result = await agent.runTask('跑通即可');

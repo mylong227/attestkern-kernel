@@ -18,8 +18,6 @@ import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 import type { AuthorizationLedgerPort } from '../../contracts/ports/receipts/authorizationLedgerPort.ts';
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
-import { CapabilityLedger } from '../security/capabilityLedger.ts';
-import { CapFlowPolicy } from '../security/capflowPolicy.ts';
 import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
@@ -190,26 +188,14 @@ export class Agent implements AgentPort {
     this.delegationUsage =
       this.sections.security.delegationUsage ??
       AgentResultMapper.delegationUsageOf(this.sections.security.delegation);
-    // M59 能力数据流防火墙：capflow.mode 配置且非 off 才构造（台账 + 策略一起）；
-    // 策略文件（默认 defaults/capflow-policy.json 或 policyPath）不合 Schema 构造即抛
-    // ——fail-closed 在启动期暴露，绝不静默回落宽松策略。
-    // M100 污点跨委托传播：装配点（configFactory）单点构造的共享实例优先——树级台账
-    // （父/子/孙同实例）= 父能力集对子可见、子 observe 感染整树；本处自建仅为旧装配
-    // 路径（直接构造 Agent 且 config.capflow 配置）兜底，行为不变。
+    // M59 能力数据流防火墙 + M100 污点跨委托传播：assessor 由组合根装配点单点构造
+    // （configFactory 含树级能力台账，同一实例进 config 与 seed——父/子/孙共享台账）。
+    // 阶段4-d-3（ADR-007 第 2 类）：core 现场 `new CapFlowPolicy/CapabilityLedger` 的
+    // 兜底装配已迁组合根，core 只收端口实例；off/未配置 ⇒ undefined（全链零行为变更）。
     // M106 继承指令信道：委托边显式携带（subagentRunner 装配时注入；与 assessor 装配
     // 路径无关），根会话恒 undefined = 洗白源不扩大。
     this.capflowInheritedTask = this.sections.security.capflowInheritedTask;
-    const capflowMode = this.sections.security.capflow?.mode;
-    if (this.sections.security.capflowAssessor !== undefined) {
-      this.capflowAssessor = this.sections.security.capflowAssessor;
-    } else if (capflowMode !== undefined && capflowMode !== 'off') {
-      const ledger = new CapabilityLedger();
-      this.capflowAssessor = new CapFlowPolicy(
-        capflowMode,
-        this.sections.security.capflow?.policyPath,
-        ledger,
-      );
-    }
+    this.capflowAssessor = this.sections.security.capflowAssessor;
     // M117 配置孤儿清偿：interjection 段解析成唯一词表实例（缺省纯出厂词表，行为不变）；
     // 消费点 = classifyInterjection（宿主拿判定结果自决「并入 vs 新任务」，内核不自动改道）。
     this.interjectionLexicon = InterjectionLexicon.resolve(this.sections.tools.interjection);
