@@ -12,7 +12,7 @@
  */
 import { createHash } from 'node:crypto';
 import { RetrievalAblation } from '../src/kernel/retrieval/retrievalAblation.ts';
-import { RetrievalPoisoningGate } from '../src/kernel/retrieval/retrievalPoisoningGate.ts';
+import { RetrievalPoisoningGate } from '../src/kernel/util/retrievalPoisoningGate.ts';
 import type { RetrievalAblationCase } from '../src/contracts/ports/retrieval/retrievalAblationCase.ts';
 import type { RetrievalHit } from '../src/contracts/ports/retrieval/retrievalHit.ts';
 
