@@ -14,9 +14,9 @@ import { test } from 'vitest';
 
 import type { IndexedCorpus } from '../../../../src/kernel/context/contextEngine.ts';
 import { CachedEmbeddingPort } from '../../../../src/kernel/context/cachedEmbeddingPort.ts';
-import { CompactionToolLedger } from '../../../../src/kernel/context/compactionToolLedger.ts';
+import { CompactionToolLedger } from '../../../../src/kernel/util/compactionToolLedger.ts';
 import { CorpusFileArtifactCodec } from '../../../../src/kernel/context/corpusFileArtifactCodec.ts';
-import { DeterministicCompressor } from '../../../../src/kernel/context/deterministicCompressor.ts';
+import { DeterministicCompressor } from '../../../../src/kernel/util/deterministicCompressor.ts';
 import { EmbeddingContentCache } from '../../../../src/kernel/context/embeddingContentCache.ts';
 import { FileRerankIndex } from '../../../../src/kernel/context/fileRerankIndex.ts';
 import { FileReranker } from '../../../../src/kernel/context/fileReranker.ts';

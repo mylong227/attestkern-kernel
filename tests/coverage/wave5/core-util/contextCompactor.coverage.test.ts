@@ -16,7 +16,7 @@ import type { ModelMessage } from '../../../../src/contracts/ports/model/model.t
 import type { ScratchpadPort } from '../../../../src/contracts/ports/memory/scratchpad/scratchpadPort.ts';
 import type { SpillPort } from '../../../../src/contracts/ports/memory/spill/spillPort.ts';
 import { CompactionStateCodec } from '../../../../src/kernel/util/compactionStateCodec.ts';
-import { ContextCompactor } from '../../../../src/kernel/context/contextCompactor.ts';
+import { ContextCompactor } from '../../../../src/kernel/util/contextCompactor.ts';
 import type { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
 
 /** 构造第 i 轮：user → assistant(tool_call) → tool(result) → assistant(结论)。 */

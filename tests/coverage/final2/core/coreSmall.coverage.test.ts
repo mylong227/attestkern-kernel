@@ -21,7 +21,7 @@ import type { WorkflowMemoryEntry } from '../../../../src/contracts/ports/memory
 import type { WorkflowMemoryPort } from '../../../../src/contracts/ports/memory/workflowMemory/workflowMemoryPort.ts';
 import type { TestCommandRunner } from '../../../../src/contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../../src/contracts/ports/runtime/testRunOutcome.ts';
-import { LongHorizonProtocol } from '../../../../src/kernel/context/longHorizonProtocol.ts';
+import { LongHorizonProtocol } from '../../../../src/kernel/util/longHorizonProtocol.ts';
 import { TokenEstimator } from '../../../../src/kernel/util/tokenEstimator.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { PreCompletionChecklist } from '../../../../src/kernel/core/preCompletionChecklist.ts';

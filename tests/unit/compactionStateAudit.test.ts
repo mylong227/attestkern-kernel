@@ -12,10 +12,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { CompactionStateAudit } from '../../src/kernel/context/compactionStateAudit.ts';
+import { CompactionStateAudit } from '../../src/kernel/util/compactionStateAudit.ts';
 import { CompactionStateCodec } from '../../src/kernel/util/compactionStateCodec.ts';
-import { CompactionTriggerSignals } from '../../src/kernel/context/compactionTriggerSignals.ts';
-import { CompactionReconstructor } from '../../src/kernel/context/compactionReconstructor.ts';
+import { CompactionTriggerSignals } from '../../src/kernel/util/compactionTriggerSignals.ts';
+import { CompactionReconstructor } from '../../src/kernel/util/compactionReconstructor.ts';
 import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
 

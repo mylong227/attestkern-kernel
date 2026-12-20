@@ -32,7 +32,7 @@ export * from './kernel/config/workspaceTrust.ts';
 export * from './kernel/util/compactionStateCodec.ts';
 export * from './kernel/util/contextAssembler.ts';
 export * from './kernel/util/contextBreakdownEstimator.ts';
-export * from './kernel/context/contextCompactor.ts';
+export * from './kernel/util/contextCompactor.ts';
 export * from './foundation/contextWindowCatalog.ts';
 export * from './kernel/context/spillPolicy.ts';
 export * from './kernel/util/tokenEstimator.ts';

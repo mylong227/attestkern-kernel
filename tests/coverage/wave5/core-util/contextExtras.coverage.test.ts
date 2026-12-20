@@ -14,9 +14,9 @@ import type { ModelMessage } from '../../../../src/contracts/ports/model/model.t
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedding/embeddingPort.ts';
 import { Canonical } from '../../../../src/kernel/context/canonical.ts';
-import { CompactionComposer } from '../../../../src/kernel/context/compactionComposer.ts';
+import { CompactionComposer } from '../../../../src/kernel/util/compactionComposer.ts';
 import { CompactionStateCodec } from '../../../../src/kernel/util/compactionStateCodec.ts';
-import { CompactionToolLedger } from '../../../../src/kernel/context/compactionToolLedger.ts';
+import { CompactionToolLedger } from '../../../../src/kernel/util/compactionToolLedger.ts';
 import { ContextBreakdownEstimator } from '../../../../src/kernel/util/contextBreakdownEstimator.ts';
 import { ContextShapers } from '../../../../src/kernel/util/contextShapers.ts';
 import { RepoMapInjector } from '../../../../src/kernel/context/repoMapInjector.ts';

@@ -11,7 +11,7 @@ import * as msrc_kernel_context_contextEngine_queryResult_ts from '../../../../.
 import * as msrc_kernel_context_corpusFileParser_parsedCorpusFile_ts from '../../../../../src/kernel/context/corpusFileParser/parsedCorpusFile.ts';
 import * as msrc_kernel_context_corpusIndexFactory_cacheEntry_ts from '../../../../../src/kernel/context/corpusIndexFactory/cacheEntry.ts';
 import * as msrc_kernel_context_hybridRanker_hybridRankInput_ts from '../../../../../src/kernel/context/hybridRanker/hybridRankInput.ts';
-import * as msrc_kernel_context_longHorizonProtocol_longHorizonVerifyResult_ts from '../../../../../src/kernel/context/longHorizonProtocol/longHorizonVerifyResult.ts';
+import * as msrc_kernel_context_longHorizonProtocol_longHorizonVerifyResult_ts from '../../../../../src/kernel/util/longHorizonProtocol/longHorizonVerifyResult.ts';
 import * as msrc_kernel_context_queryStages_candidateSearch_searchCorpusView_ts from '../../../../../src/kernel/context/queryStages/candidateSearch/searchCorpusView.ts';
 import * as msrc_kernel_context_queryStages_symbolFileFusion_fusionCorpusView_ts from '../../../../../src/kernel/context/queryStages/symbolFileFusion/fusionCorpusView.ts';
 import * as msrc_kernel_context_repoMap_repoMapContextEngine_resolvedRepoMapKnobs_ts from '../../../../../src/kernel/context/repoMap/repoMapContextEngine/resolvedRepoMapKnobs.ts';

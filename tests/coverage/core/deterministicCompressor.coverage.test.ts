@@ -17,7 +17,7 @@ import { test } from 'vitest';
 import {
   DeterministicCompressor,
   type ContextSegment,
-} from '../../../src/kernel/context/deterministicCompressor.ts';
+} from '../../../src/kernel/util/deterministicCompressor.ts';
 
 /** 造一条上下文分片。 */
 const segmentOf = (

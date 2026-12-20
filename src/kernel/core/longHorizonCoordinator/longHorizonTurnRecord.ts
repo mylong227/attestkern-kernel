@@ -1,4 +1,4 @@
-import { LongHorizonProtocol } from "../../context/longHorizonProtocol.ts";
+import { LongHorizonProtocol } from "../../util/longHorizonProtocol.ts";
 
 /** 一轮长时程回合的内存记录（回合结束即释放）。 */
 export interface LongHorizonTurnRecord {

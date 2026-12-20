@@ -30,7 +30,7 @@ import type { ToolDiscoveryPort } from "../../../contracts/ports/tool/toolDiscov
 import type { ToolHookRunnerPort } from "../../../contracts/ports/tool/toolHookRunnerPort.ts";
 import type { ToolInputSink } from "../../../contracts/ports/tool/toolInputSink.ts";
 import type { ResolvedContextPolicy } from "../../../contracts/ports/config/resolvedContextPolicy.ts";
-import type { ContextCompactor } from "../../context/contextCompactor.ts";
+import type { ContextCompactor } from "../../util/contextCompactor.ts";
 import type { ProjectInstructionsLoaderPort } from "../../../contracts/ports/context/projectInstructionsLoaderPort.ts";
 import type { TokenEstimatorCalibrator } from "../../../foundation/tokenEstimatorCalibrator.ts";
 import type { NativeToolRunner } from "../../../contracts/ports/native/nativeToolRunner.ts";

@@ -20,7 +20,7 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
-import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
+import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
 import { TokenEstimator } from '../../src/kernel/util/tokenEstimator.ts';
 import { TokenBudgetExceededError } from '../../src/kernel/core/turn/tokenBudgetExceededError.ts';
 import { SessionProjector } from '../../src/kernel/workbench/projectSession/sessionProjector.ts';

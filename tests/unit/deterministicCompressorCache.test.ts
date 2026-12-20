@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import { DeterministicCompressor } from '../../src/kernel/context/deterministicCompressor.ts';
+import { DeterministicCompressor } from '../../src/kernel/util/deterministicCompressor.ts';
 
 describe('DeterministicCompressor 缓存预算（2026-11-08 审计 P2）', () => {
   test('大量 64K 文本不会把收缩缓存撑过总字符预算', () => {

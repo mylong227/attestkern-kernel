@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { rng, type Random } from './harness.ts';
-import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
+import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
 import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { ToolArgumentParser } from '../../src/kernel/adapters/model/toolArgumentParser.ts';

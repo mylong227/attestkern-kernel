@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { LongHorizonStateStore } from '../../../../src/kernel/context/longHorizonStateStore.ts';
+import { LongHorizonStateStore } from '../../../../src/kernel/util/longHorizonStateStore.ts';
 import { ModelReranker } from '../../../../src/kernel/context/modelReranker.ts';
 import { SpillPolicy } from '../../../../src/kernel/context/spillPolicy.ts';
 import { TokenEstimator } from '../../../../src/kernel/util/tokenEstimator.ts';

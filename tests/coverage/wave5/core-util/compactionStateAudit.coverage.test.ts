@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
-import { CompactionStateAudit } from '../../../../src/kernel/context/compactionStateAudit.ts';
+import { CompactionStateAudit } from '../../../../src/kernel/util/compactionStateAudit.ts';
 import { HarnessTexts } from '../../../../src/kernel/util/harnessTexts/harnessTexts.ts';
 
 /** 目标段标记（与重建器同一文案源）。 */

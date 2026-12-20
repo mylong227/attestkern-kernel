@@ -1,5 +1,5 @@
 import type { CompletionGate } from '../../../contracts/ports/runtime/completionGate/completionGate.ts';
-import type { LongHorizonProtocol } from "../../context/longHorizonProtocol.ts";
+import type { LongHorizonProtocol } from "../../util/longHorizonProtocol.ts";
 
 /** 构造依赖。 */
 export interface PreCompletionChecklistDeps {

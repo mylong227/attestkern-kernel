@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ModelMessage } from '../../src/index.ts';
-import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
+import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
 import { TokenEstimator } from '../../src/kernel/util/tokenEstimator.ts';
 
 /** 去掉全部空白字符（「不删字符级事实」的判据基线）。 */

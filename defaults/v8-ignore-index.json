@@ -1365,13 +1365,6 @@
     "evidence": "src/src/kernel/context/corpusWalker/corpusWalkGate.ts:20 → tests/**/corpusWalkGate*.test.ts | 平台矩阵/端口注入契约"
   },
   {
-    "file": "src/kernel/context/deterministicCompressor.ts",
-    "line": 75,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "io-boundary",
-    "evidence": "src/src/kernel/context/deterministicCompressor.ts:75 → tests/**/deterministicCompressor*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
     "file": "src/kernel/context/embeddingContentCache.ts",
     "line": 114,
     "directive": "/* v8 ignore next 1 */",
@@ -2308,6 +2301,13 @@
     "directive": "/* v8 ignore next 1 */",
     "category": "private-constructor",
     "evidence": "src/src/kernel/util/compactionStateCodec.ts:22 → tests/**/compactionStateCodec*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/deterministicCompressor.ts",
+    "line": 75,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "io-boundary",
+    "evidence": "src/src/kernel/util/deterministicCompressor.ts:75 → tests/**/deterministicCompressor*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/util/digestEquals.ts",

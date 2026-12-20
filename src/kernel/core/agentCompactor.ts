@@ -1,6 +1,6 @@
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { TokenEstimatorCalibrator } from '../../foundation/tokenEstimatorCalibrator.ts';
-import { ContextCompactor } from '../context/contextCompactor.ts';
+import { ContextCompactor } from '../util/contextCompactor.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import { ContextWindowCatalog } from '../../foundation/contextWindowCatalog.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';

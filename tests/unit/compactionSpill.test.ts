@@ -11,7 +11,7 @@ import { test } from 'vitest';
 import type { SpillHandle } from '../../src/contracts/ports/memory/spill/spillHandle.ts';
 import type { SpillPort } from '../../src/contracts/ports/memory/spill/spillPort.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
-import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
+import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
 
 /** 内存外溢桩：完整保存内容，模拟 spill_read 读回。 */
 class FakeSpill implements SpillPort {

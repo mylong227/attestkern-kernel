@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { CompactionComposer } from '../../../../src/kernel/context/compactionComposer.ts';
+import { CompactionComposer } from '../../../../src/kernel/util/compactionComposer.ts';
 import { TokenEstimator } from '../../../../src/kernel/util/tokenEstimator.ts';
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
 
