@@ -133,8 +133,7 @@ export class Runtime {
     const cacheHitRateWatch = Runtime.cacheWatchOf(resolvedContextPolicy);
     const runtime: AttestRuntime = {
       projectInstructionsLoader,
-      intentPolicyMode,
-      policySnapshotBuilder: { build: (input) => PolicySnapshotBuilder.build(input) },
+      ...Runtime.policyPortsOf(intentPolicyMode),
       ...(cacheHitRateWatch !== undefined ? { cacheHitRateWatch } : {}),
       config,
       auditRecorderFactory: new AuditRecorderFactory(), // 3.2-b 审计 / 3.2-c 授权台账 / 3.4-c3-c MCP 观察者 / 4-d-3 检索供给四工厂由组合根装配
@@ -237,6 +236,18 @@ export class Runtime {
    * @param extra 附加释放步骤（R2 代理 stop 等；同闭包幂等）。
    * @returns 释放函数。
    */
+  /**
+   * 阶段4-d-7：意图模式快照与策略快照构建端口（组合根装配）。
+   * @param mode 已解析的意图策略模式。
+   * @returns 端口字段。
+   */
+  private static policyPortsOf(mode: ReturnType<typeof ToolIntentPolicy.modeOf>) {
+    return {
+      intentPolicyMode: mode,
+      policySnapshotBuilder: { build: (input: Parameters<typeof PolicySnapshotBuilder.build>[0]) => PolicySnapshotBuilder.build(input) },
+    };
+  }
+
   /**
    * 核心端口注册（组合根装配）：仅注册模型/工具/存储/事件/沙箱/审批六个基础端口。
    * @param config 已解析配置。
