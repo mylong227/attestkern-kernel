@@ -29,7 +29,7 @@ export * from './kernel/config/defaultPromptFragments.ts';
 export * from './kernel/config/profileLoader.ts';
 export * from './kernel/config/providerPresets.ts';
 export * from './kernel/config/workspaceTrust.ts';
-export * from './kernel/context/compactionStateCodec.ts';
+export * from './kernel/util/compactionStateCodec.ts';
 export * from './kernel/context/contextAssembler.ts';
 export * from './kernel/util/contextBreakdownEstimator.ts';
 export * from './kernel/context/contextCompactor.ts';

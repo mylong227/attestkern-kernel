@@ -15,7 +15,7 @@ import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event
 import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedding/embeddingPort.ts';
 import { Canonical } from '../../../../src/kernel/context/canonical.ts';
 import { CompactionComposer } from '../../../../src/kernel/context/compactionComposer.ts';
-import { CompactionStateCodec } from '../../../../src/kernel/context/compactionStateCodec.ts';
+import { CompactionStateCodec } from '../../../../src/kernel/util/compactionStateCodec.ts';
 import { CompactionToolLedger } from '../../../../src/kernel/context/compactionToolLedger.ts';
 import { ContextBreakdownEstimator } from '../../../../src/kernel/util/contextBreakdownEstimator.ts';
 import { ContextShapers } from '../../../../src/kernel/util/contextShapers.ts';

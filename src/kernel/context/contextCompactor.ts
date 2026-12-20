@@ -8,7 +8,7 @@ import { CompactionComposer } from './compactionComposer.ts';
 import { CompactionReconstructor } from './compactionReconstructor.ts';
 import type { CompactionStateAuditResult } from './compactionStateAudit.ts';
 import { CompactionStateAudit } from './compactionStateAudit.ts';
-import { CompactionStateCodec } from './compactionStateCodec.ts';
+import { CompactionStateCodec } from '../util/compactionStateCodec.ts';
 import { CompactionToolLedger } from './compactionToolLedger.ts';
 import type { CompactionTriggerSignalsResult } from './compactionTriggerSignals.ts';
 import { CompactionTriggerSignals } from './compactionTriggerSignals.ts';

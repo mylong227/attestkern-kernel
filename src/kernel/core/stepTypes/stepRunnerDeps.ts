@@ -33,7 +33,7 @@ import type { ResolvedContextPolicy } from "../../../contracts/ports/config/reso
 import type { ContextCompactor } from "../../context/contextCompactor.ts";
 import type { ProjectInstructionsLoaderPort } from "../../../contracts/ports/context/projectInstructionsLoaderPort.ts";
 import type { TokenEstimatorCalibrator } from "../../../foundation/tokenEstimatorCalibrator.ts";
-import type { NativeToolRunner } from "../../native/nativeBackend.ts";
+import type { NativeToolRunner } from "../../../contracts/ports/native/nativeToolRunner.ts";
 import type { PathSuggestionPort } from "../../../contracts/ports/tool/pathSuggestionPort.ts";
 import type { ToolResultBudgetMeter } from "../../../foundation/toolResultBudgetMeter.ts";
 import type { AuthorizationLedgerPort } from "../../../contracts/ports/receipts/authorizationLedgerPort.ts";

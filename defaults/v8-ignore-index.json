@@ -1330,13 +1330,6 @@
     "evidence": "src/src/kernel/context/cachedEmbeddingPort.ts:82 → tests/**/cachedEmbeddingPort*.test.ts | 平台矩阵/端口注入契约"
   },
   {
-    "file": "src/kernel/context/compactionStateCodec.ts",
-    "line": 22,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "private-constructor",
-    "evidence": "src/src/kernel/context/compactionStateCodec.ts:22 → tests/**/compactionStateCodec*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
     "file": "src/kernel/context/corpusIndexFactory.ts",
     "line": 175,
     "directive": "/* v8 ignore next 1 */",
@@ -2308,6 +2301,13 @@
     "directive": "/* v8 ignore next */",
     "category": "private-constructor",
     "evidence": "src/src/kernel/util/canonicalOrder.ts:10 → tests/**/canonicalOrder*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/compactionStateCodec.ts",
+    "line": 22,
+    "directive": "/* v8 ignore next 1 */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/compactionStateCodec.ts:22 → tests/**/compactionStateCodec*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/util/digestEquals.ts",

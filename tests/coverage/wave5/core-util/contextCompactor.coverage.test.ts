@@ -15,7 +15,7 @@ import { test } from 'vitest';
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
 import type { ScratchpadPort } from '../../../../src/contracts/ports/memory/scratchpad/scratchpadPort.ts';
 import type { SpillPort } from '../../../../src/contracts/ports/memory/spill/spillPort.ts';
-import { CompactionStateCodec } from '../../../../src/kernel/context/compactionStateCodec.ts';
+import { CompactionStateCodec } from '../../../../src/kernel/util/compactionStateCodec.ts';
 import { ContextCompactor } from '../../../../src/kernel/context/contextCompactor.ts';
 import type { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
 

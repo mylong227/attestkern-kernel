@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { CompactionStateAudit } from '../../src/kernel/context/compactionStateAudit.ts';
-import { CompactionStateCodec } from '../../src/kernel/context/compactionStateCodec.ts';
+import { CompactionStateCodec } from '../../src/kernel/util/compactionStateCodec.ts';
 import { CompactionTriggerSignals } from '../../src/kernel/context/compactionTriggerSignals.ts';
 import { CompactionReconstructor } from '../../src/kernel/context/compactionReconstructor.ts';
 import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';

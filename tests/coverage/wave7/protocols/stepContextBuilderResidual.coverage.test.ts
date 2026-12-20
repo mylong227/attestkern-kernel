@@ -16,7 +16,7 @@ import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventL
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { StepContextBuilder } from '../../../../src/kernel/core/stepContextBuilder.ts';
 import { ToolDiscovery } from '../../../../src/kernel/search/toolDiscovery.ts';
-import { CompactionStateCodec } from '../../../../src/kernel/context/compactionStateCodec.ts';
+import { CompactionStateCodec } from '../../../../src/kernel/util/compactionStateCodec.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 
 const toolOf = (name: string): ToolDefinition => ({

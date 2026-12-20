@@ -11,8 +11,8 @@ import type { RepoMapInjectorPort } from '../../contracts/ports/context/repoMapI
 import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
 import { ProjectInstructions } from '../context/projectInstructions.ts';
 import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
-import type { RequestOverhead } from '../context/contextCompactor.ts';
-import { CompactionStateCodec } from '../context/compactionStateCodec.ts';
+import type { RequestOverhead } from '../../contracts/ports/context/contextCompactor/requestOverhead.ts';
+import { CompactionStateCodec } from '../util/compactionStateCodec.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import type { ContextProjectionDeps } from './stepTypes/contextProjectionDeps.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
