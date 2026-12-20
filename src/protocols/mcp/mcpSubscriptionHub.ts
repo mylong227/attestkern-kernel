@@ -13,8 +13,8 @@
 import type { McpSubscriptionFilter } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
 import type { SubscriptionChannel } from '../../contracts/ports/server/subscriptionChannel.ts';
-import type { RpcNotification } from '../../kernel/protocolsSupport.ts';
-import { jsonRpc } from '../../kernel/protocolsSupport.ts';
+import type { RpcNotification } from '../../foundation/jsonRpc.ts';
+import { jsonRpc } from '../../foundation/jsonRpc.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { McpSubscriptionEvent } from "./mcpSubscriptionHub/mcpSubscriptionEvent.ts";
 export type { McpSubscriptionEvent } from "./mcpSubscriptionHub/mcpSubscriptionEvent.ts";

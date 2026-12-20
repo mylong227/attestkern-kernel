@@ -1,5 +1,5 @@
 import { type IncomingMessage, type ServerResponse } from 'node:http';
-import { ErrorMessage } from '../../kernel/protocolsSupport.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { McpHttpBodyError } from "./mcpHttpServer/mcpHttpBodyError.ts";
 import type { ParsedHttpBody } from "./mcpHttpServer/parsedHttpBody.ts";
 import { McpHttp } from './mcpHttpSupport/mcpHttp.ts';

@@ -1,5 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
-import { CancellationClassifier } from '../../kernel/protocolsSupport.ts';
+import { CancellationClassifier } from '../../foundation/cancellationClassifier.ts';
 import { AgUiEventMapper } from './aguiEventMapper.ts';
 import type { AgUiEventStreamOptions } from "./aguiEventStream/agUiEventStreamOptions.ts";
 import type { AgUiEvent } from './aguiProtocol/agUiEvent.ts';

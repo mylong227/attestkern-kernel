@@ -28,8 +28,9 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { randomUUID } from 'node:crypto';
 import type { McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
-import type { RpcMessage, RpcRequest } from '../../kernel/protocolsSupport.ts';
-import { jsonRpc, KernelEnv, log, runtimeLimits, SafePort, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage, RpcRequest } from '../../foundation/jsonRpc.ts';
+import { jsonRpc } from '../../foundation/jsonRpc.ts';
+import { KernelEnv, log, runtimeLimits, SafePort, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
 import type { McpHttpServerOptions } from "./mcpHttpServer/mcpHttpServerOptions.ts";
 import { McpHttp } from './mcpHttpSupport/mcpHttp.ts';
 import type { McpHttpListenAddress } from './mcpHttpSupport/mcpHttpListenAddress.ts';

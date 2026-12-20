@@ -1,4 +1,4 @@
-import type { RpcMessage } from "../../../kernel/protocolsSupport.ts";
+import type { RpcMessage } from '../../../foundation/jsonRpc.ts';
 
 /** ACP 传输端口：JSON-RPC 消息的双向收发（stdio / 内存测试替身）。 */
 export interface AcpTransport {

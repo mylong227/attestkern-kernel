@@ -2,7 +2,8 @@ import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import type { A2aTask } from '../../contracts/ports/a2aTask.ts';
-import { Id, Shape, WorkflowStepResults } from '../../kernel/protocolsSupport.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
+import { Id, WorkflowStepResults } from '../../kernel/protocolsSupport.ts';
 import type { A2aCallContext } from './a2aTaskService/a2aCallContext.ts';
 import { A2aRpcError } from './a2aRpcError.ts';
 

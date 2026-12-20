@@ -12,8 +12,10 @@ McpToolDescriptor
 } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
 import type { TaintAttestation } from '../../contracts/ports/security/contextTaint/taintAttestation.ts';
-import type { RpcMessage, RpcNotification, RpcResponse } from '../../kernel/protocolsSupport.ts';
-import { CancelledError, jsonRpc, PendingRequests } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage, RpcNotification, RpcResponse } from '../../foundation/jsonRpc.ts';
+import { CancelledError } from '../../foundation/cancelledError.ts';
+import { jsonRpc } from '../../foundation/jsonRpc.ts';
+import { PendingRequests } from '../../kernel/protocolsSupport.ts';
 import { McpMrtrAnswers } from './mcpMrtrAnswers.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpTaskLoop } from './mcpTaskLoop.ts';

@@ -1,6 +1,6 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { SecretRedactor } from '../../kernel/protocolsSupport.ts';
+import { SecretRedactor } from '../../foundation/secretRedactor.ts';
 import type { AgUiActiveActivity } from "./aguiActivityMapper/agUiActiveActivity.ts";
 import type { AgUiEvent } from './aguiProtocol/agUiEvent.ts';
 import type { AgUiJsonPatchOperation } from './aguiProtocol/agUiJsonPatchOperation.ts';

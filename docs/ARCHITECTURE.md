@@ -15,7 +15,10 @@ kernel     src/kernel（主循环 / 上下文 / 门禁 / 适配器 / 组合根 /
    │  只依赖 contracts + kernel；protocols 仅两处已声明例外（见下）
    ▼
 protocols  src/protocols（MCP / ACP / AG-UI 协议实现）
-   │  只依赖 contracts + protocols；取用内核能力只经 kernel/protocolsSupport.ts
+   │  只依赖 contracts + foundation + protocols；取用内核能力只经 kernel/protocolsSupport.ts
+   ▼
+foundation  src/foundation（纯算法叶子：JCS/JSON-RPC/Canonical/Shape/脱敏/错误；零 I/O/env）
+   │  只依赖 foundation（任何层均可直连，不属内核能力）
    ▼
 contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）——依赖图的叶子
 ```
@@ -23,7 +26,7 @@ contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）�
 | # | 规则 | 落点与判据 |
 | - | ---- | ---------- |
 | 1 | `contracts` 只能依赖 `contracts`，且零 `node:` 内建、零第三方包 | `scripts/boundaryCheck.ts` 规则 1/5/6；`scripts/archCheck.ts`（`contracts` 跨层边只许指向自己） |
-| 2 | `protocols` 取用内核能力只经 `src/kernel/protocolsSupport.ts`（纯 re-export，零逻辑） | 同上规则 2：按**精确路径**匹配，同名目录不算放行 |
+| 2 | `protocols` 取用内核能力只经 `src/kernel/protocolsSupport.ts`（纯 re-export，零逻辑）；纯算法例外可直接 import `src/foundation/`（阶段3步骤3.4-a） | 同上规则 2：按**精确路径**匹配，同名目录不算放行；`archCheck` 允许 `protocols → foundation` |
 | 3 | `kernel` 不依赖 `protocols`；例外仅 `src/kernel/composition/`（装配层）与 `src/kernel/adapters/mcp/` → `protocols/mcp/`（MCP 桥） | 同上规则 3 |
 | 4 | `src` 内不得出现 `apps/` 引用（应用层不在本仓） | 同上规则 4 |
 
@@ -167,9 +170,9 @@ R1–R5 的执行路径与边界：
 | -- | ---- | -- | ----- | ------ |
 | entry | 16 | 1,058 | 0 | 349 |
 | contracts | 784 | 16,581 | 68 | 0 |
-| foundation | 2 | 160 | 1 | 0 |
-| kernel | 1971 | 171,095 | 2404 | 363 |
-| protocols | 221 | 14,480 | 131 | 76 |
+| foundation | 11 | 978 | 2 | 0 |
+| kernel | 1971 | 170,342 | 2403 | 370 |
+| protocols | 221 | 14,498 | 131 | 93 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
@@ -187,6 +190,6 @@ R1–R5 的执行路径与边界：
 | `src/kernel/util/shapeGuard/shape.ts` | 70 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/util/harnessTexts/harnessTexts.ts` | 45 |
-| `src/kernel/protocolsSupport.ts` | 34 |
 | `src/kernel/util/workspaceGuard.ts` | 28 |
+| `src/kernel/receipts/jcs.ts` | 27 |
 <!-- arch:report:end -->

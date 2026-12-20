@@ -1,6 +1,6 @@
 import type { McpCallToolResult } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
-import { Shape } from '../../kernel/protocolsSupport.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import { McpMrtrResumeBridge } from './mcpMrtrResumeBridge.ts';
 import { McpMrtrAnswers } from './mcpMrtrAnswers.ts';
 import { McpTaskLoop } from './mcpTaskLoop.ts';

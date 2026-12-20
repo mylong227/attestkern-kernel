@@ -1,7 +1,8 @@
 import { decodeProtectedHeader, flattenedVerify, importSPKI } from 'jose';
 import type { A2aAgentCard } from '../../contracts/ports/a2aAgentCard.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
-import { Jcs, Shape } from '../../kernel/protocolsSupport.ts';
+import { Jcs } from '../../foundation/jcs.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 
 /** 以宿主信任公钥复核 A2A 1.0 AgentCard 的至少一条签名。 */
 export class A2aCardVerifier {

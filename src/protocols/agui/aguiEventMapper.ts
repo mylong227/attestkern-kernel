@@ -1,5 +1,6 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
-import { SecretRedactor, Shape } from '../../kernel/protocolsSupport.ts';
+import { SecretRedactor } from '../../foundation/secretRedactor.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import { AgUiActivityMapper } from './aguiActivityMapper.ts';
 import type { AgUiEventMapperOptions } from "./aguiEventMapper/agUiEventMapperOptions.ts";
 import { AgUiJsonPatch } from './aguiJsonPatch.ts';
