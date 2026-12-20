@@ -63,8 +63,8 @@
       "note": "P0-C：408 条覆盖率豁免全部进入 defaults/v8-ignore-index.json（分类+证据）；新增/删除/改分类必须同步索引，未索引即红。"
     },
     "docs.bytes": {
-      "max": 179556,
-      "note": "理由：阶段4-d ADR-007 实施期勘察修正：补充 12 处第2类依赖的现场new(5处)/静态调用(7处)两种形态区分，装配责任迁移方案；docs.bytes 一次性迁移额度，未放宽风险阈值。"
+      "max": 180558,
+      "note": "理由：阶段4-d ADR-007 事实核验修正：纠正第2类12处端口映射的错误假设(组合根未装配+ContextTaint/TaintAttestationBuilder/AutonomyCalibrator为错误语义映射)，同步迁移顺序(4-d-4已完成先列)，docs.bytes 一次性迁移额度，未放宽风险阈值。"
     },
     "scripts.lines": {
       "max": 18562,

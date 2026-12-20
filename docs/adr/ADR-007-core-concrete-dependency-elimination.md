@@ -18,7 +18,7 @@
 勘察中发现三处必须先裁决的事实，决定了「一刀切端口化」不可行：
 
 1. **规范冲突**：现行 `boundary:check` 规则 8 明确要求「src 内只有 `kernel/config/kernelEnv.ts` 可读 `process.env`；其余走 `KernelEnv.*(ENV.xxx)`」。这与 M3「core 零 config import」直接冲突——KernelEnv 位于 config 目录，是现行规范**认可**的单入口，而非违规。
-2. **已有但未被使用的端口**：12 处依赖的实现类已有对应公开端口且组合根已装配（CapFlowPolicy→capFlowPort、ModelQueryRewriter→queryRewriterPort、ModelReranker→rerankPort、RetrievalContextSupply→retrievalContextPort、RepoMapInjector→repoMapContextEnginePort、ProjectInstructions→projectInstructionsLoaderPort、ContextTaint/TaintAttestationBuilder→stepUpPort、AutonomyCalibrator→calibratedAutonomyPort）。core 仍直接 import 实现类，是历史遗留而非缺少端口。
+2. **存在同名/近义端口，但既非「已装配」也非「语义等价」**：初判 12 处实现类有对应端口（CapFlowPolicy→capFlowPort、ModelQueryRewriter→queryRewriterPort、ModelReranker→rerankPort、RetrievalContextSupply→retrievalContextPort、RepoMapInjector→repoMapContextEnginePort、ProjectInstructions→projectInstructionsLoaderPort、ContextTaint/TaintAttestationBuilder→stepUpPort、AutonomyCalibrator→calibratedAutonomyPort）。实施期代码核验推翻两个假设：①组合根**未装配**这些端口，5 处是 core 现场 `new`（见 §Decision 2 修正）；②`ContextTaint`/`TaintAttestationBuilder`/`AutonomyCalibrator` 的映射是**错误语义映射**——core 调的是静态方法（`ContextTaint.effectClassOf`/`accumulator`），而 `stepUpPort` 是实例方法 `authorize()`、`calibratedAutonomyPort` 是 `CalibrationFeed` 数据端口，方法集完全不覆盖，不能「切端口」。真正的可切端口只有 5 处 `new` 类对应的 5 个端口，且需先迁移装配职责。
 3. **性质差异巨大**：剩余 63 处中，30 处是 static 方法调用、16 处是 `new` 实现类、10 处是实现类类型、9 处是值/常量引用。其中相当一部分（如 `EnforcementModeResolver.modeOf`、`PromptInjectionGuard.guardToolResult`、`ToolIntentPolicy.classify`、`ToolOutputTrust.fromToolName`、`SandboxDenial.isLikelySandboxDenied`）是**纯计算**，不含 I/O/env/可变状态；另一部分（`ContextTaint` 用 `node:crypto.createHash`、`ToolRiskScorer` 用 `readFileSync`、`DelegationChain` 用 `randomUUID`）依赖 node 内置，不能进「零 I/O」的 foundation。
 
 另据 ADR-005 §Decision 3，门禁升级为「能力模块矩阵，runtime-core 仅 foundation + 端口」已列入计划，但 `archCheck.ts` 当前只做四层 + 文件环，尚无 core 具体依赖的机器规则——即 M3 验收目前**无法被机器判定**。
@@ -35,9 +35,9 @@
 - 归位前必须递归验证整条依赖链均在 foundation 或 contracts；任一环触及 `node:*` 或 kernel 实现即不具备归位资格，转第 3 类。
 - 归位采用「实现迁 foundation + kernel 旧路径保留 thin facade（阶段 5 退役）」的既有模式（见 3.4-a），先 retarget core 的 import，再在后续包删除 facade。
 
-### 2. 已有公开端口的实现类 → 切端口（组合根已装配，不改装配）
+### 2. 已有公开端口的实现类 → 切端口（含装配职责迁移）
 
-对第 2 节列出的 12 处：core 的构造参数/字段类型从具体实现改为既有端口类型，调用点改为端口方法。
+对第 2 节列出的 12 处：core 的构造参数/字段类型从具体实现改为既有端口类型，调用点改为端口方法。**前提修正**：组合根未装配这些端口，须按下方勘察修正区分处置，不得假设「改类型即可」。
 
 **实施期勘察修正（2026-12-20）**：原假设「组合根已装配」经代码验证**不成立**，12 处实为两种形态，须分别处置：
 
@@ -67,8 +67,8 @@
 
 ### 迁移顺序（每批独立提交、独立全量 verify）
 
-1. 4-d-3：第 2 类 12 处「已有端口切端口」——无新端口、无新门禁，风险最低。
-2. 4-d-4：第 1 类纯算法归 foundation——逐个递归验证依赖链，逐类 retarget。
+1. 4-d-4（已完成 `83031798`）：第 1 类纯算法归 foundation——递归验证后仅 SandboxDenial / TaskQueryDeriver 满足零 I/O 边界并归位；其余候选因依赖 contracts 具体值（TOOL_NAMES/AttestError）或 node:crypto/fs 不具备归位资格，转第 2/3 类。
+2. 4-d-3：第 2 类 5 处现场 `new` 的装配职责迁移——把 `buildRetrievalContext` 等装配逻辑迁到组合根，core 只收端口；静态方法 companion（encodeReport/renderTail）随之归位。此项需改装配，非纯类型切换，风险高于初判。
 3. 4-d-5：KernelEnv/env 注入——改 boundary 规则 8 适用范围，core 消费注入快照。
 4. 4-d-6：node 内置安全类 + 配置校验器端口化——新增窄端口 + 组合根装配。
 5. 4-d-7：上线 archCheck core 具体依赖硬门禁 + 文档同步 + M3 验收复核。
