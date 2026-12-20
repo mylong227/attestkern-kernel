@@ -23,6 +23,7 @@ import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorde
 import { SteeringQueue } from '../../../../src/kernel/core/steering/steeringQueue.ts';
 import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
 import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
+import { RetrievalContextSupplyFactory } from '../../../../src/kernel/composition/retrievalContextSupplyFactory.ts';
 import type { TokenEstimatorCalibrator } from '../../../../src/kernel/context/tokenEstimatorCalibrator.ts';
 
 /** 默认脚本模型（装配只读 `name`）。 */
@@ -103,7 +104,11 @@ test('检索供给：bm25 + rewriter=model + rerank=model + 弱证据阈值 + �
           retrievalContext: { mode: 'bm25', rewriter: 'model', rerank: 'model', maxSnippets: 2, maxTokens: 64 },
           promptInjectionGuardThresholds: { weak: 0.3 },
         },
-        { budgetDegrade: { shouldDegrade: false } },
+        {
+          budgetDegrade: { shouldDegrade: false },
+          // 阶段4-d-3：供给启用 ⇒ 必须装配工厂（core 只认端口；缺失 fail-closed NOT_CONFIGURED）。
+          retrievalContextSupplyFactory: new RetrievalContextSupplyFactory(modelOf() as never),
+        },
       ),
       capflowAssessor: { observeInjection: () => undefined },
     }),
@@ -112,16 +117,32 @@ test('检索供给：bm25 + rewriter=model + rerank=model + 弱证据阈值 + �
   assert.ok(runner instanceof TurnRunner);
 });
 
-test('检索供给：bm25 但 rewriter/rerank 保持 off（不构造模型适配器）', () => {
+test('检索供给：bm25 但 rewriter/rerank 保持 off（工厂不再构造模型适配器）', () => {
   const runner = AgentStepAssembler.assemble(
     depsOf({
-      runtime: runtimeOf({
-        retrievalContext: { mode: 'bm25', rewriter: 'off', rerank: 'off', maxSnippets: 1, maxTokens: 32 },
-      }),
+      runtime: runtimeOf(
+        { retrievalContext: { mode: 'bm25', rewriter: 'off', rerank: 'off', maxSnippets: 1, maxTokens: 32 } },
+        { retrievalContextSupplyFactory: new RetrievalContextSupplyFactory(modelOf() as never) },
+      ),
     }),
     turnOf(),
   );
   assert.ok(runner instanceof TurnRunner);
+});
+
+test('检索供给：供给启用但工厂缺席 ⇒ fail-closed NOT_CONFIGURED（不静默跳过）', () => {
+  assert.throws(
+    () =>
+      AgentStepAssembler.assemble(
+        depsOf({
+          runtime: runtimeOf({
+            retrievalContext: { mode: 'bm25', rewriter: 'off', rerank: 'off', maxSnippets: 1, maxTokens: 32 },
+          }),
+        }),
+        turnOf(),
+      ),
+    /NOT_CONFIGURED|未装配/u,
+  );
 });
 
 test('回合成本信封：金额 > 0 且 budgetDegrade 在场 ⇒ 构造（随 TurnPolicy 进 TurnRunner）', () => {

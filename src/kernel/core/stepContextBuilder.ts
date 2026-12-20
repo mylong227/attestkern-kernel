@@ -7,7 +7,7 @@ import { ContextShapers } from '../context/contextShapers.ts';
 import { ContextPrefixMeter } from '../context/contextPrefixMeter.ts';
 import { SessionScopedState } from './session/sessionScopedState.ts';
 import { RepoMapInjector } from '../context/repoMapInjector.ts';
-import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
+import { RetrievalSupplyFormat } from '../util/retrievalSupplyFormat.ts';
 import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
 import { ProjectInstructions } from '../context/projectInstructions.ts';
 import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
@@ -160,7 +160,7 @@ export class StepContextBuilder {
       this.deps.retrievalContext === undefined
         ? []
         : await this.deps.retrievalContext.supply({ events, query: taskQuery });
-    const retrievalText = RetrievalContextSupply.renderTail(retrievalSnippets);
+    const retrievalText = RetrievalSupplyFormat.renderTail(retrievalSnippets);
     // M63 降档阶梯：第 2 级（shapers 激进裁剪）与第 3 级（强制压缩）随降档启用；
     // 缺省两级全关 = 当前行为快照（等价判据钉住）。第 1 级（供给减半 + repo-map degrade）
     // 在各消费点既有实现里，不在此处。

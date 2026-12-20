@@ -2,9 +2,9 @@
  * wave7 补测 · `AgentStepAssembler` 的检索供给回调（estimator / audit）。
  *
  * 装配本身不产生检索流量，`audit`/`estimatorOf` 两个闭包只在检索供给真正构建上下文时被调用。
- * 本文件把 `RetrievalContextSupply` 换成**捕获选项**的桩，直接驱动这两个回调，
- * 钉住「报告落 system 事件 + 有注入时授予 injected-untrusted 能力」与估算接线；
- * 同时以私有构造钉住「纯静态类禁止实例化」守卫。
+ * 阶段4-d-3（ADR-007 第 2 类）后 core 经 `RetrievalContextSupplyFactoryPort` 构造供给——
+ * 本文件用**捕获选项**的工厂桩替代实现 mock，直接驱动这两个回调，钉住「报告落 system 事件 +
+ * 有注入时授予 injected-untrusted 能力」与估算接线；同时以私有构造钉住「纯静态类禁止实例化」守卫。
  *
  * 不触网、不落盘、不调用模型。
  */
@@ -12,18 +12,6 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ options: undefined as Record<string, unknown> | undefined }));
-
-vi.mock('../../../../src/kernel/context/retrievalContextSupply.ts', () => ({
-  RetrievalContextSupply: class {
-    public constructor(options: Record<string, unknown>) {
-      state.options = options;
-    }
-
-    public static encodeReport(report: unknown): string {
-      return `RETRIEVAL:${JSON.stringify(report)}`;
-    }
-  },
-}));
 
 import { AgentStepAssembler } from '../../../../src/kernel/core/agentStepAssembler.ts';
 import { CancellationToken } from '../../../../src/kernel/core/loop/cancellationToken.ts';
@@ -75,6 +63,14 @@ const depsOf = (observeInjection: () => void): never =>
       retrieval: {},
       budgetDegrade: { shouldDegrade: false },
       failureAdvisor: undefined,
+      // 阶段4-d-3：供给工厂端口桩——捕获 create 选项并返回空供给（不产生检索流量）。
+      retrievalContextSupplyFactory: {
+        name: 'probe-supply-factory',
+        create: (options: Record<string, unknown>) => {
+          state.options = options;
+          return { name: 'probe-supply', supply: async () => [] };
+        },
+      },
     },
     calibration: {} as TokenEstimatorCalibrator,
     capflowAssessor: { observeInjection },
@@ -116,7 +112,7 @@ test('AgentStepAssembler：检索供给的 estimatorOf 与 audit 回调被真正
   audit({ injected: ['snippet'], dropped: [], skipped: [] });
   assert.equal(injections, 1, '有注入片段 ⇒ 授予 injected-untrusted 能力');
   assert.equal(systems.length, 1);
-  assert.match(systems[0] ?? '', /^RETRIEVAL:/u);
+  assert.match(systems[0] ?? '', /^ATTESTKERN_RETRIEVAL_V1 /u);
   audit({ injected: [], dropped: ['x'], skipped: [] });
   assert.equal(injections, 1, '无注入不授予能力');
 });

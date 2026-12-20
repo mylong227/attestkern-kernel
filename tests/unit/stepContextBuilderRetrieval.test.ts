@@ -14,6 +14,7 @@ import type { RetrievalHit } from '../../src/contracts/ports/retrieval/retrieval
 import type { RetrievalPort } from '../../src/contracts/ports/retrieval/retrievalPort.ts';
 import { RETRIEVAL_SUPPLY_MARKER } from '../../src/contracts/ports/context/retrievalContextPort.ts';
 import { RetrievalContextSupply } from '../../src/kernel/context/retrievalContextSupply.ts';
+import { RetrievalSupplyFormat } from '../../src/kernel/util/retrievalSupplyFormat.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 
 /** 事件构造器（payload 形状与投影侧一致）。 */
@@ -55,7 +56,7 @@ const makeBuilder = (
           retrieval,
           policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'off', rerank: 'off' },
           estimatorOf: (text) => Math.ceil(text.length / 4),
-          audit: (report) => recorder.system(RetrievalContextSupply.encodeReport(report)),
+          audit: (report) => recorder.system(RetrievalSupplyFormat.encodeReport(report)),
         });
   const deps = {
     model: { name: 'fake', generate: async () => ({ text: 'x' }) },
@@ -112,7 +113,7 @@ test('m60-retrieval-context: 单尾消息不变量（repo-map 在位）——sys
     retrieval: fakeRetrieval([hit('d1', 0.9, '检索片段内容')]),
     policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'off', rerank: 'off' },
     estimatorOf: (text) => Math.ceil(text.length / 4),
-    audit: (report) => recorder.system(RetrievalContextSupply.encodeReport(report)),
+    audit: (report) => recorder.system(RetrievalSupplyFormat.encodeReport(report)),
   });
   const deps = {
     model: { name: 'fake', generate: async () => ({ text: 'x' }) },

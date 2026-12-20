@@ -28,6 +28,7 @@ import type { ContainerPort } from '../runtime/containerPort.ts';
 import type { AuditRecorderFactoryPort } from '../receipts/auditRecorderFactoryPort.ts';
 import type { AuthorizationLedgerFactoryPort } from '../receipts/authorizationLedgerFactoryPort.ts';
 import type { McpToolObserverFactoryPort } from '../mcp/mcpToolObserverFactoryPort.ts';
+import type { RetrievalContextSupplyFactoryPort } from '../context/retrievalContextSupplyFactoryPort.ts';
 import type { McpCtaContextPort } from '../mcp/mcpCtaContextPort.ts';
 import type { HostFacade } from '../host/hostFacade.ts';
 import type { NativeToolRunner } from '../native/nativeToolRunner.ts';
@@ -147,6 +148,12 @@ export interface AttestRuntime {
    * AuditRecorder 实现。由组合根装配；`toolObserver` 缺省且本工厂缺失时 fail-closed（不静默跳过审计）。
    */
   readonly mcpToolObserverFactory?: McpToolObserverFactoryPort | undefined;
+  /**
+   * 检索供给工厂（阶段4-d-3，ADR-007 第 2 类）：core 装配回合检索供给时只认本端口，
+   * 不 import `RetrievalContextSupply`/改写/精排实现。由组合根装配（捕获模型端口）；
+   * 供给启用（mode ≠ off）而本工厂缺失时 core fail-closed（NOT_CONFIGURED，不静默跳过）。
+   */
+  readonly retrievalContextSupplyFactory?: RetrievalContextSupplyFactoryPort | undefined;
   /**
    * MCP CTA 请求级上下文端口（阶段3步骤3.4-c3-e）：`McpServersBridge.startFromRuntime` 据此把
    * 同一份 AsyncLocalStorage 上下文注入全部 MCP 连接器/适配器（CTA 信封经 fetch 头传播）。

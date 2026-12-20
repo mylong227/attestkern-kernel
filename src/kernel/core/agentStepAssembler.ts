@@ -3,10 +3,10 @@ import type { CompletionGate } from '../../contracts/ports/runtime/completionGat
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
-import { ModelQueryRewriter } from '../context/modelQueryRewriter.ts';
-import { ModelReranker } from '../context/modelReranker.ts';
+import type { RetrievalContextPort } from '../../contracts/ports/context/retrievalContextPort.ts';
 import type { ContextCompactor } from '../context/contextCompactor.ts';
-import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
+import { RetrievalSupplyFormat } from '../util/retrievalSupplyFormat.ts';
 import { ToolResultBudgetMeter } from '../observability/toolResultBudgetMeter.ts';
 import { AgentCompactor } from './agentCompactor.ts';
 import { AgentLimits } from './agentLimits.ts';
@@ -103,6 +103,9 @@ export class AgentStepAssembler {
    * 从 `assemble` 抽出（2026-12-12 CR P3-1）：单方法 189 行，混了「读配置 / 构造有副作用的
    * 协作者 / 绑 deps」三级抽象。本段只负责检索供给，审计出口接 recorder（机读留证落事件日志，
    * 投影侧按 `ATTESTKERN_RETRIEVAL_V1` 标记剔除）。
+   * 阶段4-d-3（ADR-007 第 2 类）：core 不再现场 `new RetrievalContextSupply/ModelQueryRewriter/
+   * ModelReranker`——经组合根装配的 `retrievalContextSupplyFactory` 端口构造（改写/精排实现
+   * 由工厂按策略档位接入）；供给启用而工厂缺失 fail-closed（与审计工厂同课，不静默跳过）。
    * @param deps Agent 侧协作者束。
    * @param sections 配置分区视图。
    * @param compactor 压缩器（共享其 TokenEstimator）。
@@ -114,12 +117,19 @@ export class AgentStepAssembler {
     sections: ReturnType<typeof ConfigSections.view>,
     compactor: ContextCompactor,
     recorder: SessionRecorder,
-  ): RetrievalContextSupply | undefined {
+  ): RetrievalContextPort | undefined {
     const retrievalPolicy = RetrievalContextConfigValidator.resolve(sections.tools.retrievalContext);
     if (retrievalPolicy.mode === 'off') {
       return undefined;
     }
-    return new RetrievalContextSupply({
+    const supplyFactory = deps.runtime.retrievalContextSupplyFactory;
+    if (supplyFactory === undefined) {
+      throw new AttestError(
+        ErrorCode.NOT_CONFIGURED,
+        '检索供给已启用（mode ≠ off）但组合根未装配 retrievalContextSupplyFactory——core 只认端口，不现场构造实现',
+      );
+    }
+    return supplyFactory.create({
       retrieval: deps.runtime.retrieval,
       policy: retrievalPolicy,
       estimatorOf: (text) => compactor.estimatorOf().estimate(text),
@@ -130,16 +140,8 @@ export class AgentStepAssembler {
       ...(sections.tools.promptInjectionGuardThresholds !== undefined
         ? { thresholds: sections.tools.promptInjectionGuardThresholds }
         : {}),
-      // M66 查询改写：rewriter=model 才接（off 缺省零行为）。
-      ...(retrievalPolicy.rewriter === 'model'
-        ? { rewriter: new ModelQueryRewriter(deps.runtime.model) }
-        : {}),
-      // M67 检索精排：rerank=model 才接（off 缺省零行为；降档时供给侧跳过）。
-      ...(retrievalPolicy.rerank === 'model'
-        ? { reranker: new ModelReranker(deps.runtime.model) }
-        : {}),
       audit: (report) => {
-        recorder.system(RetrievalContextSupply.encodeReport(report));
+        recorder.system(RetrievalSupplyFormat.encodeReport(report));
         // M68 注入面回授：有片段注入上下文 ⇒ 台账授予 injected-untrusted 能力
         // （独立于工具执行来源；幂等）。丢弃/跳过不算注入（内容未进注意力）。
         if (report.injected.length > 0) {
@@ -163,7 +165,7 @@ export class AgentStepAssembler {
     readonly turn: TurnInput;
     readonly compactor: ContextCompactor;
     readonly sessionState: SessionScopedState;
-    readonly retrievalContext?: RetrievalContextSupply | undefined;
+    readonly retrievalContext?: RetrievalContextPort | undefined;
   }): StepRunner {
     const { deps, sections, turn, compactor, sessionState, retrievalContext } = input;
     const { recorder, cancel, reasoningEffort, policySnapshotHash, effectJournal, authorizationLedger } = turn;

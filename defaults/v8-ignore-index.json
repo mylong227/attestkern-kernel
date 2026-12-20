@@ -1492,10 +1492,10 @@
   },
   {
     "file": "src/kernel/core/agent.ts",
-    "line": 723,
+    "line": 709,
     "directive": "/* v8 ignore next 3 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/core/agent.ts:723 → tests/**/agent*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/core/agent.ts:709 → tests/**/agent*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/core/agent/agentResultMapper.ts",
@@ -2455,6 +2455,13 @@
     "directive": "/* v8 ignore next */",
     "category": "private-constructor",
     "evidence": "src/src/kernel/util/retrievalLimits.ts:13 → tests/**/retrievalLimits*.test.ts | 平台矩阵/端口注入契约"
+  },
+  {
+    "file": "src/kernel/util/retrievalSupplyFormat.ts",
+    "line": 19,
+    "directive": "/* v8 ignore next */",
+    "category": "private-constructor",
+    "evidence": "src/src/kernel/util/retrievalSupplyFormat.ts:19 → tests/**/retrievalSupplyFormat*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/util/sessionSummarySidecar.ts",

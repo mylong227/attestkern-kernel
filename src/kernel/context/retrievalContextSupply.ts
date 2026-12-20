@@ -8,16 +8,17 @@ import type { RetrievalHit } from '../../contracts/ports/retrieval/retrievalHit.
 import type { GateCandidate } from '../../contracts/ports/retrieval/gateCandidate.ts';
 import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
 import { ContextualPrefixBuilder } from '../retrieval/contextualPrefixBuilder.ts';
-import { RetrievalFusion } from '../retrieval/retrievalFusion.ts';
 import { RetrievalPoisoningGate } from '../retrieval/retrievalPoisoningGate.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
+import { RetrievalFusion } from '../retrieval/retrievalFusion.ts';
 import { log } from '../util/logger.ts';
-import type { RetrievalSupplyReport } from "./retrievalContextSupply/retrievalSupplyReport.ts";
 import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
-export type { RetrievalContextSupplyOptions } from "./retrievalContextSupply/retrievalContextSupplyOptions.ts";
-export type { RetrievalSupplyReport } from "./retrievalContextSupply/retrievalSupplyReport.ts";
+// 阶段4-d-3（ADR-007 第 2 类）：装配项/审计报告契约归 contracts 真源，实现只消费；
+// 旧类型文件已物理迁移，本文件保留 re-export 兼容外部/测试路径（阶段5退役）。
+export type { RetrievalContextSupplyOptions } from '../../contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalContextSupplyOptions.ts';
+export type { RetrievalSupplyReport } from '../../contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalSupplyReport.ts';
 
-import type { RetrievalContextSupplyOptions } from "./retrievalContextSupply/retrievalContextSupplyOptions.ts";
+import type { RetrievalContextSupplyOptions } from '../../contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalContextSupplyOptions.ts';
+import type { RetrievalSupplyReport } from '../../contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalSupplyReport.ts';
 
 /**
  * 检索供给编排（M60）：把会话历史检索从「模型主动拉取」升级为「内核按预算推入」。
@@ -142,33 +143,6 @@ export class RetrievalContextSupply implements RetrievalContextPort {
       }
     }
     return snippets;
-  }
-
-  /**
-   * 供给报告编码为审计事件正文（`MARKER + 空格 + JSON`；投影侧按标记剔除）。
-   * @param report 供给报告。
-   * @returns 事件日志正文。
-   */
-  public static encodeReport(report: RetrievalSupplyReport): string {
-    return `${RETRIEVAL_SUPPLY_MARKER} ${JSON.stringify(report)}`;
-  }
-
-  /**
-   * 片段渲染为尾消息文本（`StepContextBuilder` 并入唯一 system 尾消息用）。
-   *
-   * 多行片段压成单行（尾消息是给模型的回忆参考，不是原文重放）；空集返回 null
-   * （调用方据此跳过注入，前缀字节不变）。
-   * @param snippets 供给片段（得分序）。
-   * @returns 尾消息文本；无片段时为 null。
-   */
-  public static renderTail(snippets: readonly RetrievalSnippet[]): string | null {
-    if (snippets.length === 0) {
-      return null;
-    }
-    const lines = snippets.map(
-      (snippet) => `- (${snippet.score.toFixed(3)}) ${snippet.text.replace(/\s+/gu, ' ').trim()}`,
-    );
-    return [HarnessTexts.runtime('retrievalSupplyHeader'), ...lines].join('\n');
   }
 
   /**

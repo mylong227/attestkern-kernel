@@ -13,6 +13,7 @@ import {
   RetrievalContextSupply,
   type RetrievalSupplyReport,
 } from '../../src/kernel/context/retrievalContextSupply.ts';
+import { RetrievalSupplyFormat } from '../../src/kernel/util/retrievalSupplyFormat.ts';
 import { RetrievalContextConfigValidator } from '../../src/kernel/config/retrievalContextConfigValidator.ts';
 import { TaskQueryDeriver } from '../../src/foundation/taskQueryDeriver.ts';
 import { MemorySearchTool } from '../../src/kernel/adapters/tool/memory/memorySearchTool.ts';
@@ -158,7 +159,7 @@ test('m60-retrieval-context: off 恒空且不回调审计——零行为变更�
   });
   const snippets = await supply.supply({ events: [userEvent('任务')] });
   assert.deepEqual(snippets, []);
-  assert.equal(RetrievalContextSupply.renderTail([]), null);
+  assert.equal(RetrievalSupplyFormat.renderTail([]), null);
 });
 
 test('m60-retrieval-context: 查询回声/审计行排除——用户刚说的话与审计 JSON 行不挤占预算', async () => {
@@ -251,7 +252,7 @@ test('m60-retrieval-context: 审计编码——MARKER 前缀 + JSON；空转不�
   const supply = makeSupply(fakeRetrieval([]), { audit: () => (reports += 1) });
   await supply.supply({ events: [userEvent('任务')] });
   assert.equal(reports, 0); // 无注入/无丢弃/无跳过 ⇒ 空转，不写噪声事件
-  const encoded = RetrievalContextSupply.encodeReport({
+  const encoded = RetrievalSupplyFormat.encodeReport({
     mode: 'bm25',
     queryChars: 2,
     rewritten: false,
@@ -270,7 +271,7 @@ test('m60-retrieval-context: 审计编码——MARKER 前缀 + JSON；空转不�
     parsed.injected.map((entry) => entry.sourceDocId),
     ['d1'],
   );
-  assert.ok(RetrievalContextSupply.renderTail(
+  assert.ok(RetrievalSupplyFormat.renderTail(
     [{ sourceDocId: 'd1', score: 0.5, text: '多行\n文本', sourceCapability: 'injected-untrusted' }],
   )!.includes('多行 文本'));
 });

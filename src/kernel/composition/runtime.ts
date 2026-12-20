@@ -53,6 +53,7 @@ import { AuthorizationLedgerFactory } from '../receipts/authorizationLedger/auth
 import { McpToolObserverFactory } from './mcpToolObserverFactory.ts';
 import { McpCtaContext } from './mcpCtaContext.ts';
 import { DefaultHostFacade } from './defaultHostFacade.ts';
+import { RetrievalContextSupplyFactory } from './retrievalContextSupplyFactory.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -127,9 +128,10 @@ export class Runtime {
     const runtime: AttestRuntime = {
       projectInstructionsLoader,
       config,
-      auditRecorderFactory: new AuditRecorderFactory(), // 3.2-b 审计 / 3.2-c 授权台账 / 3.4-c3-c MCP 观察者三工厂由组合根装配
+      auditRecorderFactory: new AuditRecorderFactory(), // 3.2-b 审计 / 3.2-c 授权台账 / 3.4-c3-c MCP 观察者 / 4-d-3 检索供给四工厂由组合根装配
       authorizationLedgerFactory: new AuthorizationLedgerFactory(),
       mcpToolObserverFactory: new McpToolObserverFactory(),
+      retrievalContextSupplyFactory: new RetrievalContextSupplyFactory(config.model),
       mcpCtaContext: new McpCtaContext(), host: new DefaultHostFacade(), // 3.4-c3-e/f：CTA 上下文 + 宿主能力门面，owner=Runtime
       flags: RuntimeFlags.fromProcess(), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
       envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
@@ -173,8 +175,7 @@ export class Runtime {
         config.selfVerify?.enabled === true
           ? new WorkflowMemoryStore(config.workspaceRoot)
           : undefined,
-      // #B3 web：live 默认组合视图由 ConfigFactory 装配（内置 ConsoleLiveView，TTY 实时刷新）；
-      // serve 模式下 CLI 再注入 WebLiveView 广播给 Web UI，实现同一份增量多端呈现。
+      // #B3 web：live 默认组合视图由 ConfigFactory 装配（内置 ConsoleLiveView，TTY 实时刷新）；serve 模式下 CLI 再注入 WebLiveView 广播给 Web UI，实现同一份增量多端呈现。
       // config.live 非空则优先（用户自定义则仅用其，绕过内置组合）。
       live: config.live,
       // U3 混合检索：semanticRecall 段（或 env 别名）请求时由 ConfigFactory 构造本地 ONNX 嵌入适配器
