@@ -1,19 +1,16 @@
-import type { McpSessionToolObserverOptions } from "./mcpSessionToolObserver/mcpSessionToolObserverOptions.ts";
-export type { McpSessionToolObserverOptions } from "./mcpSessionToolObserver/mcpSessionToolObserverOptions.ts";
-
 import type {
   McpToolDecisionObservation,
   McpToolExecutionObservation,
   McpToolObserverPort,
-} from '../../../contracts/ports/mcp/mcpToolObserverPort.ts';
-import { AppendOnlyEventLog } from '../../../kernel/protocolsSupport.ts';
-import { SessionRecorder } from '../../../kernel/protocolsSupport.ts';
-import { AuditRecorder } from '../../../kernel/protocolsSupport.ts';
-import { log } from '../../../kernel/protocolsSupport.ts';
+} from '../../contracts/ports/mcp/mcpToolObserverPort.ts';
+import { SessionRecorder } from '../core/sessionRecorder.ts';
+import { AuditRecorder } from '../receipts/auditRecorder.ts';
+import { log } from '../util/logger.ts';
 
 /**
- * MCP serve 的裁决/结果观察者实现（R4/p03-4）：把外部客户端的工具调用接进
- * **会话事件流 + 审计链**，与 Agent 回合内的 `tool_call` / `tool_result` / decision 同构。
+ * MCP serve 的裁决/结果观察者实现（R4/p03-4，阶段3步骤3.4-c3-c 由 protocols 移入组合根）：
+ * 把外部客户端的工具调用接进**会话事件流 + 审计链**，与 Agent 回合内的 `tool_call` /
+ * `tool_result` / decision 同构。
  *
  * ## 口径
  * - `decision` ⇒ 审计链 `decision` 记录（字段与 `ToolCallAuditTrail.recordDecision` 对齐：
@@ -26,36 +23,31 @@ import { log } from '../../../kernel/protocolsSupport.ts';
  * 外部调用不属于任何 Agent 会话，故用伪会话 id（`mcp-serve`）。事件只走
  * `SessionRecorder` 的「写日志 + 广播」通道，**不**写 `StoragePort`：外部调用流不是可 resume
  * 的 Agent 会话，落盘会让它出现在会话列表里并被当成可续跑会话（语义错误）。
+ *
+ * ## 依赖注入
+ * 构造接收已装配的 recorder/audit（`McpToolObserverFactory` 负责 new kernel 实现），本类不再
+ * 自己 `new` 任何内核实现——protocols 侧因此只认 `McpToolObserverFactoryPort`。
  */
 export class McpSessionToolObserver implements McpToolObserverPort {
-  /** 与 Agent 回合同构的事件记录器（伪会话）。 */
-  private readonly recorder: SessionRecorder;
-  /** 审计链记录器（`auditRecords:false` 时为 undefined：如实不记录，不伪造链）。 */
-  private readonly audit: AuditRecorder | undefined;
-
   /**
    * @param recorder 事件记录器（伪会话）。
-   * @param audit 审计链记录器（未开启审计时 undefined）。
+   * @param audit 审计链记录器（`auditRecords:false` 时为 undefined：如实不记录，不伪造链）。
    */
-  private constructor(recorder: SessionRecorder, audit: AuditRecorder | undefined) {
-    this.recorder = recorder;
-    this.audit = audit;
-  }
+  private constructor(
+    private readonly recorder: SessionRecorder,
+    private readonly audit: AuditRecorder | undefined,
+  ) {}
 
   /**
-   * 构造观察者：新建伪会话事件日志并挂到 runtime 的事件广播端口。
-   * @param options 伪会话 id / 广播端口 / 是否启用审计链。
+   * 从已装配的记录器构造观察者（由 `McpToolObserverFactory` 调用）。
+   * @param recorder 事件记录器（伪会话）。
+   * @param audit 审计链记录器，未开启审计时 undefined。
    * @returns 可注入 `McpServerOptions.toolObserver` 的观察者。
-   * @throws AuditChainError 既有审计事件断链（新日志不会发生；保持 fail-closed 语义）。
    */
-  public static create(options: McpSessionToolObserverOptions): McpSessionToolObserver {
-    const recorder = new SessionRecorder(
-      new AppendOnlyEventLog(),
-      options.events,
-      options.sessionId,
-    );
-    const audit =
-      options.auditRecords === false ? undefined : AuditRecorder.fromSink(recorder);
+  public static create(
+    recorder: SessionRecorder,
+    audit: AuditRecorder | undefined,
+  ): McpSessionToolObserver {
     return new McpSessionToolObserver(recorder, audit);
   }
 

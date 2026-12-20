@@ -27,6 +27,7 @@ import type { MemoryExtractorPort } from '../memory/memoryExtractor/memoryExtrac
 import type { ContainerPort } from '../runtime/containerPort.ts';
 import type { AuditRecorderFactoryPort } from '../receipts/auditRecorderFactoryPort.ts';
 import type { AuthorizationLedgerFactoryPort } from '../receipts/authorizationLedgerFactoryPort.ts';
+import type { McpToolObserverFactoryPort } from '../mcp/mcpToolObserverFactoryPort.ts';
 import type { NativeToolRunner } from '../native/nativeToolRunner.ts';
 import type { ToolInputSink } from '../tool/toolInputSink.ts';
 import type { EmbeddingPort } from '../model/embedding/embeddingPort.ts';
@@ -138,6 +139,12 @@ export interface AttestRuntime {
    * 由组合根装配；审计开启但工厂缺失时 core fail-closed，不静默跳过单次授权。
    */
   readonly authorizationLedgerFactory?: AuthorizationLedgerFactoryPort | undefined;
+  /**
+   * MCP 会话审计观察者工厂（阶段3步骤3.4-c3-c）：`McpHttpAssembly` 缺省路径据此把外部工具调用
+   * 接进会话事件流 + 审计链，只认本端口，不 import kernel 的 AppendOnlyEventLog/SessionRecorder/
+   * AuditRecorder 实现。由组合根装配；`toolObserver` 缺省且本工厂缺失时 fail-closed（不静默跳过审计）。
+   */
+  readonly mcpToolObserverFactory?: McpToolObserverFactoryPort | undefined;
   /** 原生后端（FFI #66）：非空时工具执行路由到 Rust 内核；内核不可用则置空以回退 TS 路径。 */
   readonly native?: NativeToolRunner | undefined;
   /** 失败自纠建议器（R32，可选）：ENOENT 族失败文案注入工作区近似路径候选。 */

@@ -8,6 +8,7 @@ import type { McpConnectionHandle } from '../../../../src/contracts/ports/mcp/mc
 import type { McpClientPort } from '../../../../src/contracts/ports/mcp/mcpClientPort.ts';
 import type { McpServerConfig } from '../../../../src/contracts/ports/mcp/mcpServerConfig.ts';
 import type { AttestRuntime } from '../../../../src/contracts/ports/composition/attestRuntime.ts';
+import type { McpToolObserverFactoryPort } from '../../../../src/contracts/ports/mcp/mcpToolObserverFactoryPort.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 import { McpHttpAssembly } from '../../../../src/protocols/mcpBridge/mcpHttpAssembly.ts';
@@ -36,7 +37,11 @@ const handleOf = (): McpConnectionHandle => ({
 
 test('McpHttpAssembly：最小/全量选项都透传（tools/sessionId 缺省与注入两路）', () => {
   const tools = { name: 'fake', list: () => [], execute: async () => ({ ok: true }) } as never;
-  const runtime = { tools, gate: { name: 'gate' }, config: { auditRecords: true } } as unknown as AttestRuntime;
+  // 手搓 runtime 走缺省观察者路径，补 fake 工厂（3.4-c3-c 缺工厂 fail-closed，不放宽守卫）。
+  const observerFactory: McpToolObserverFactoryPort = {
+    create: () => ({ decision: () => undefined, execution: () => undefined }),
+  };
+  const runtime = { tools, gate: { name: 'gate' }, config: { auditRecords: true }, mcpToolObserverFactory: observerFactory } as unknown as AttestRuntime;
   const http = { host: '127.0.0.1', port: 0 };
 
   const minimal = McpHttpAssembly.create(runtime, { http, workspaceRoot: '/w' });

@@ -50,6 +50,7 @@ import { log } from '../util/logger.ts';
 import { ServiceKeys } from './serviceKeys.ts';
 import { AuditRecorderFactory } from '../receipts/auditRecorder/auditRecorderFactory.ts';
 import { AuthorizationLedgerFactory } from '../receipts/authorizationLedger/authorizationLedgerFactory.ts';
+import { McpToolObserverFactory } from './mcpToolObserverFactory.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -75,8 +76,7 @@ export class Runtime {
     container.register(ServiceKeys.approvals, config.approvals);
     const supervisor =
       config.supervisor ?? new SupervisorKernel({ hazardousTools: MUTATING_TOOLS });
-    // (F3 RBAC-lite) 角色门禁（第三道门）：仅在配置显式开启时注入——缺省 undefined ⇒ 完全跳过（零行为变更）。
-    // 配置校验已保证"开了必给 role"，故这里不需要再兜一层"缺角色怎么办"的隐式默认（那是静默提权的来源）。
+    // (F3 RBAC-lite) 角色门禁：仅配置显式开启时注入，缺省跳过；校验已保证"开了必给 role"，无需兜隐式默认（静默提权源）。
     const rolePolicy = Runtime.rolePolicyOf(config);
     // R7 技能预授权台账（SEP-2640 `allowed-tools`）：runtime 级单实例，按会话分桶。
     // 受信技能声明的工具免人工审批；门禁链其余各道（角色/计划/沙箱）不变。
@@ -126,8 +126,9 @@ export class Runtime {
     const runtime: AttestRuntime = {
       projectInstructionsLoader,
       config,
-      auditRecorderFactory: new AuditRecorderFactory(), // 阶段3.2-b：组合根装配审计工厂
-      authorizationLedgerFactory: new AuthorizationLedgerFactory(), // 阶段3.2-c：授权台账工厂
+      auditRecorderFactory: new AuditRecorderFactory(), // 3.2-b 审计 / 3.2-c 授权台账 / 3.4-c3-c MCP 观察者三工厂由组合根装配
+      authorizationLedgerFactory: new AuthorizationLedgerFactory(),
+      mcpToolObserverFactory: new McpToolObserverFactory(),
       flags: RuntimeFlags.fromProcess(), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
       envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
       model: config.model,

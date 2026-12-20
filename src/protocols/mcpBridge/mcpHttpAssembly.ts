@@ -19,8 +19,8 @@ import type { McpToolObserverPort } from '../../contracts/ports/mcp/mcpToolObser
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import { McpHttpServer } from '../mcp/mcpHttpServer.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { McpHttpAssemblyOptions } from "./mcpHttpAssembly/mcpHttpAssemblyOptions.ts";
-import { McpSessionToolObserver } from "./mcpHttpAssembly/mcpSessionToolObserver.ts";
 export type { McpHttpAssemblyOptions } from "./mcpHttpAssembly/mcpHttpAssemblyOptions.ts";
 
 /** MCP HTTP 服务器装配器：从运行时抽工具面/上下文/门禁，并接上审计观察者。 */
@@ -84,7 +84,16 @@ export class McpHttpAssembly {
   ): McpToolObserverPort | undefined {
     if (injected === false) return undefined;
     if (injected !== undefined) return injected;
-    return McpSessionToolObserver.create({
+    // 缺省路径要写审计链，必须经组合根注入的工厂构造；缺工厂时 fail-closed（ADR-006），
+    // 不静默退回无痕行为重新打开「外部调用不进审计链」的侧门。
+    const factory = runtime.mcpToolObserverFactory;
+    if (factory === undefined) {
+      throw new AttestError(
+        ErrorCode.NOT_CONFIGURED,
+        'MCP 会话审计观察者工厂未装配：无法在缺省路径接进会话事件流与审计链（显式传 toolObserver:false 可关闭）',
+      );
+    }
+    return factory.create({
       sessionId,
       events: runtime.events,
       // 配置里没写 `auditRecords` 时按开启处理（P0 AAT 缺省口径；显式 false 才关）。

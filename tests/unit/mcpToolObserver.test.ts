@@ -25,7 +25,7 @@ import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessi
 import type { EventPort } from '../../src/contracts/ports/runtime/eventPort.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import { TOOL_ERROR_CODE } from '../../src/contracts/ports/tool/tool/toolResult.ts';
-import { McpSessionToolObserver } from '../../src/protocols/mcpBridge/mcpHttpAssembly/mcpSessionToolObserver.ts';
+import { McpToolObserverFactory } from '../../src/kernel/composition/mcpToolObserverFactory.ts';
 import { McpProtocol } from '../../src/protocols/mcp/mcpProtocol.ts';
 import { McpServer } from '../../src/protocols/mcp/mcpServer.ts';
 
@@ -170,7 +170,7 @@ test('R4/p03-4：门禁拒绝记 deny；门禁抛错记 unavailable 且异常原
 
 test('R4/p03-4：kernel 侧观察者把调用落成 tool_call + tool_result + 审计 decision', () => {
   const events = new RecordingEventPort();
-  const observer = McpSessionToolObserver.create({
+  const observer = new McpToolObserverFactory().create({
     sessionId: 'mcp-serve',
     events,
     auditRecords: true,
@@ -237,7 +237,7 @@ test('R4/p03-4：观察者自身抛错不中断工具调用（旁路坏了不能
 
 test('R4/p03-4：auditRecords:false 只落会话事件，不伪造审计链 decision', () => {
   const events = new RecordingEventPort();
-  const observer = McpSessionToolObserver.create({
+  const observer = new McpToolObserverFactory().create({
     sessionId: 'mcp-serve',
     events,
     auditRecords: false,
