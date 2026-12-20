@@ -29,6 +29,7 @@ import type { AuditRecorderFactoryPort } from '../receipts/auditRecorderFactoryP
 import type { AuthorizationLedgerFactoryPort } from '../receipts/authorizationLedgerFactoryPort.ts';
 import type { McpToolObserverFactoryPort } from '../mcp/mcpToolObserverFactoryPort.ts';
 import type { RetrievalContextSupplyFactoryPort } from '../context/retrievalContextSupplyFactoryPort.ts';
+import type { RepoMapInjectorFactoryPort } from '../context/repoMapInjectorFactoryPort.ts';
 import type { McpCtaContextPort } from '../mcp/mcpCtaContextPort.ts';
 import type { HostFacade } from '../host/hostFacade.ts';
 import type { NativeToolRunner } from '../native/nativeToolRunner.ts';
@@ -154,6 +155,12 @@ export interface AttestRuntime {
    * 供给启用（mode ≠ off）而本工厂缺失时 core fail-closed（NOT_CONFIGURED，不静默跳过）。
    */
   readonly retrievalContextSupplyFactory?: RetrievalContextSupplyFactoryPort | undefined;
+  /**
+   * repo-map 注入器工厂（阶段4-d-3-c，ADR-007 第 2 类）：core 装配每回合 repo-map 注入器时
+   * 只认本端口，不 import `RepoMapInjector` 实现。由组合根装配；注入启用
+   * （repoMapEnabled ≠ false 且工作区根在位）而本工厂缺失时 core fail-closed（NOT_CONFIGURED）。
+   */
+  readonly repoMapInjectorFactory?: RepoMapInjectorFactoryPort | undefined;
   /**
    * MCP CTA 请求级上下文端口（阶段3步骤3.4-c3-e）：`McpServersBridge.startFromRuntime` 据此把
    * 同一份 AsyncLocalStorage 上下文注入全部 MCP 连接器/适配器（CTA 信封经 fetch 头传播）。

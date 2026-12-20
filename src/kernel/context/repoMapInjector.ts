@@ -1,19 +1,26 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { RepoMapInjectorPort } from '../../contracts/ports/context/repoMapInjectorPort.ts';
 import { log } from '../util/logger.ts';
-import type { RepoMapInjectorOptions } from "./repoMapInjector/repoMapInjectorOptions.ts";
 import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
 
 /** 自动降档时的载荷形态：只保留 Top-1 的完整符号大纲。 */
 const DEGRADE_PAYLOAD_SHAPE = 'degrade' as const;
-export type { RepoMapInjectorOptions } from "./repoMapInjector/repoMapInjectorOptions.ts";
+// 阶段4-d-3-c（ADR-007 第 2 类）：装配项契约归 contracts 真源；旧路径已物理迁移，
+// 本文件保留 re-export 兼容外部/测试路径（阶段5退役）。
+export type { RepoMapInjectorOptions } from '../../contracts/ports/context/repoMapInjectorFactoryPort/repoMapInjectorOptions.ts';
+
+import type { RepoMapInjectorOptions } from '../../contracts/ports/context/repoMapInjectorFactoryPort/repoMapInjectorOptions.ts';
 
 /**
  * repo-map 注入器：从事件流推导任务文本，按任务形状闸决定是否构建，并处理混合检索/降档。
  *
  * 从 `StepContextBuilder` 抽出后，上下文组装器只负责「消息投影 + 压缩 + 尾部拼接」，
  * repo-map 的查询推导、降档与失败回退不再混在同一条主流程里。
+ * 阶段4-d-3-c：实现 `RepoMapInjectorPort`，由组合根工厂装配——core 不再现场 `new` 本类。
  */
-export class RepoMapInjector {
+export class RepoMapInjector implements RepoMapInjectorPort {
+  public readonly name = 'repo-map-injector';
+
   /** 装配项。 */
   private readonly options: RepoMapInjectorOptions;
 

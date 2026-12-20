@@ -14,6 +14,7 @@ import type { RetrievalHit } from '../../src/contracts/ports/retrieval/retrieval
 import type { RetrievalPort } from '../../src/contracts/ports/retrieval/retrievalPort.ts';
 import { RETRIEVAL_SUPPLY_MARKER } from '../../src/contracts/ports/context/retrievalContextPort.ts';
 import { RetrievalContextSupply } from '../../src/kernel/context/retrievalContextSupply.ts';
+import { RepoMapInjector } from '../../src/kernel/context/repoMapInjector.ts';
 import { RetrievalSupplyFormat } from '../../src/kernel/util/retrievalSupplyFormat.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 
@@ -124,6 +125,8 @@ test('m60-retrieval-context: 单尾消息不变量（repo-map 在位）——sys
     sessionId: 'sess',
     workspaceRoot: '/tmp/fake-root',
     repoMapContext: fakeEngine,
+    // 4-d-3-c：注入器随 deps 注入（core 不再现场 new；等价于组合根工厂 create 的产物）。
+    repoMap: new RepoMapInjector({ workspaceRoot: '/tmp/fake-root', engine: fakeEngine as never }),
     retrievalContext: supply,
   } as unknown as StepRunnerDeps;
   const messages = await new StepContextBuilder(deps).buildMessages();

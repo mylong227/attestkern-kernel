@@ -3,16 +3,16 @@
   "updatedAt": "2026-12-20",
   "metrics": {
     "src.lines": {
-      "max": 204313,
-      "note": "理由：阶段4-d-3 检索供给工厂端口化（ADR-007 第 2 类）：新增 RetrievalContextSupplyFactoryPort 契约、组合根 RetrievalContextSupplyFactory、RetrievalSupplyFormat 纯展示归位与契约行为测试。一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时同步清理），风险指标零上调。"
+      "max": 204443,
+      "note": "理由：阶段4-d-3 检索供给工厂端口化 + repo-map 注入器工厂端口化（ADR-007 第 2 类）：新增 RetrievalContextSupplyFactoryPort/RepoMapInjectorPort/RepoMapInjectorFactoryPort 契约、组合根两工厂、RetrievalSupplyFormat 纯展示归位与契约行为测试。一次性迁移额度（owner=架构负责人，到期=阶段5退役体量指标时同步清理），风险指标零上调。"
     },
     "src.files": {
-      "max": 3042,
-      "note": "理由：阶段4-d-3 检索供给工厂端口化（ADR-007 第 2 类）：新增工厂端口契约 3 文件 + RetrievalSupplyFormat + 组合根工厂。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
+      "max": 3045,
+      "note": "理由：阶段4-d-3 检索供给/repo-map 注入器工厂端口化（ADR-007 第 2 类）：新增工厂端口契约 5 文件 + RetrievalSupplyFormat + 组合根两工厂。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
     },
     "src.exportClasses": {
-      "max": 993,
-      "note": "理由：阶段4-d-3 检索供给工厂端口化：新增 RetrievalContextSupplyFactory（组合根实现）与 RetrievalSupplyFormat（纯静态展示类）两个导出类。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
+      "max": 994,
+      "note": "理由：阶段4-d-3 工厂端口化：新增 RetrievalContextSupplyFactory/RepoMapInjectorFactory（组合根实现）与 RetrievalSupplyFormat（纯静态展示类）导出类。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
     },
     "pkg.subpaths": {
       "max": 18,

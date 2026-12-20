@@ -54,6 +54,7 @@ import { McpToolObserverFactory } from './mcpToolObserverFactory.ts';
 import { McpCtaContext } from './mcpCtaContext.ts';
 import { DefaultHostFacade } from './defaultHostFacade.ts';
 import { RetrievalContextSupplyFactory } from './retrievalContextSupplyFactory.ts';
+import { RepoMapInjectorFactory } from './repoMapInjectorFactory.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -132,6 +133,7 @@ export class Runtime {
       authorizationLedgerFactory: new AuthorizationLedgerFactory(),
       mcpToolObserverFactory: new McpToolObserverFactory(),
       retrievalContextSupplyFactory: new RetrievalContextSupplyFactory(config.model),
+      repoMapInjectorFactory: new RepoMapInjectorFactory(),
       mcpCtaContext: new McpCtaContext(), host: new DefaultHostFacade(), // 3.4-c3-e/f：CTA 上下文 + 宿主能力门面，owner=Runtime
       flags: RuntimeFlags.fromProcess(), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
       envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
@@ -193,12 +195,8 @@ export class Runtime {
       // VER-06（2026-10-21）：reviewer 默认注入，完成声明且有 diff 时跑一次干净上下文审查。
       // 默认 advisory；`ATTESTKERN_REVIEW_BLOCK=1` 阻断；`ATTESTKERN_REVIEW=off|0` 关闭；
       ...Runtime.reviewerField(config),
-      // 生命周期收尾（2026-11-10）：LSP 等常驻子进程由运行时统一释放，直接
-      // `await Runtime.createRuntime()` 的嵌入方也能关干净（幂等，onceDisposer 保证多次
-      // dispose 只关一次）；R2 proxy 档的代理在同一个幂等闭包里一并 stop。
-      // R4/p08-3：repo-map **先 acquire 再 release**——旧实现把 `retain(...)` 当成释放动作
-      // 调完就丢：既让 `owned.clear(root)` 永不发生（最后一个用户离开时清该根语料缓存），
-      // 又让 users 表随每次 dispose +1（长驻宿主反复 create/close 时无界增长）。
+      // 生命周期收尾（2026-11-10）：LSP 等常驻子进程由运行时统一释放，直接 `await Runtime.createRuntime()` 的嵌入方也能关干净（幂等，onceDisposer 保证多次 dispose 只关一次）；R2 proxy 档的代理在同一个幂等闭包里一并 stop。
+      // R4/p08-3：repo-map **先 acquire 再 release**——旧实现把 `retain(...)` 当成释放动作调完就丢：既让 `owned.clear(root)` 永不发生（最后一个用户离开时清该根语料缓存），又让 users 表随每次 dispose +1（长驻宿主反复 create/close 时无界增长）。
       dispose: Runtime.onceDisposer(
         () => config.lsp,
         releaseRepoMapContext,

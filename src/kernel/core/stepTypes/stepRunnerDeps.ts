@@ -1,6 +1,7 @@
 import type { AttachmentSpillPort } from "../../../contracts/ports/context/attachmentSpillPort.ts";
 import type { AuditRecorderFactoryPort } from "../../../contracts/ports/receipts/auditRecorderFactoryPort.ts";
 import type { RepoMapContextEnginePort } from "../../../contracts/ports/context/repoMapContextEnginePort.ts";
+import type { RepoMapInjectorPort } from "../../../contracts/ports/context/repoMapInjectorPort.ts";
 import type { RetrievalContextPort } from "../../../contracts/ports/context/retrievalContextPort.ts";
 import type { ToolResultSpillerPort } from "../../../contracts/ports/context/toolResultSpillerPort.ts";
 import type { BudgetDegradeSignal } from '../../../contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
@@ -190,6 +191,12 @@ export interface StepRunnerDeps {
   readonly workspaceRoot?: string | undefined;
   /** repo-map 上下文注入开关（U2，默认开；传 false 即关）。 */
   readonly repoMapEnabled?: boolean | undefined;
+  /**
+   * repo-map 注入器端口（阶段4-d-3-c，ADR-007 第 2 类）：由装配器经组合根工厂
+   * `RepoMapInjectorFactoryPort` 按回合构造（工作区根/引擎/嵌入/降档随构造传入）；
+   * 关闭或未装配 = undefined = 不注入（零行为变更）。core 不现场 `new` context 实现类。
+   */
+  readonly repoMap?: RepoMapInjectorPort | undefined;
   /**
    * repo-map 上下文引擎（P2.2 单例收敛）：组合根（memoryStackAssembler）构造、
    * 经 `ResolvedConfig` 注入；TTL 缓存状态随实例生命周期，不再有模块级单例。

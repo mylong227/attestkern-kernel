@@ -6,8 +6,8 @@ import { ContextAssembler } from '../context/contextAssembler.ts';
 import { ContextShapers } from '../context/contextShapers.ts';
 import { ContextPrefixMeter } from '../context/contextPrefixMeter.ts';
 import { SessionScopedState } from './session/sessionScopedState.ts';
-import { RepoMapInjector } from '../context/repoMapInjector.ts';
 import { RetrievalSupplyFormat } from '../util/retrievalSupplyFormat.ts';
+import type { RepoMapInjectorPort } from '../../contracts/ports/context/repoMapInjectorPort.ts';
 import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
 import { ProjectInstructions } from '../context/projectInstructions.ts';
 import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
@@ -49,8 +49,8 @@ export class StepContextBuilder {
   private readonly prefixMeter: ContextPrefixMeter;
   /** 稳定可见序槽位（M93 `monotonic` 模式：跨回合只增的工具暴露状态；plan/off 模式不消费）。 */
   private readonly toolPlanState: { orderedVisible: string[] };
-  /** repo-map 注入器（查询推导 / 任务形状闸 / 混合检索 / 降档）。 */
-  private readonly repoMap: RepoMapInjector;
+  /** repo-map 注入器（阶段4-d-3-c：组合根工厂经装配器按回合构造；未装配/关闭 = 不注入，零行为）。 */
+  private readonly repoMap: RepoMapInjectorPort | undefined;
   /** 核心运维旋钮：组合根注入的快照（不再自行重读 env；构造体内赋值）。 */
   private readonly flags: RuntimeFlagsPort;
   /**
@@ -79,13 +79,9 @@ export class StepContextBuilder {
       deps.attachmentRoot,
       deps.contextWindowTokens,
     );
-    this.repoMap = new RepoMapInjector({
-      workspaceRoot: deps.workspaceRoot,
-      enabled: deps.repoMapEnabled !== false,
-      engine: deps.repoMapContext,
-      embedding: deps.embedding,
-      budgetDegrade: deps.budgetDegrade,
-    });
+    // 阶段4-d-3-c（ADR-007 第 2 类）：注入器由组合根工厂构造、随 deps 注入（core 不现场 new）；
+    // 未注入 = 注入关闭（与 enabled:false / 无工作区根同语义，零行为变更）。
+    this.repoMap = deps.repoMap;
   }
 
   /**
@@ -152,8 +148,8 @@ export class StepContextBuilder {
     // （此前各扫一遍事件日志；effectiveTools 是另一调用时点，见该方法内注释）。
     const taskQuery = TaskQueryDeriver.derive(events);
     // U2：repo-map 是逐轮变化的动态段（查询派生），先计算、后置于消息尾部——见方法 JSDoc 排序说明。
-    // 任务形状闸 / 混合检索 / 降档统一由 RepoMapInjector 负责；失败 fail-closed 返回 null。
-    const repoMap = await this.repoMap.build(events, taskQuery);
+    // 任务形状闸 / 混合检索 / 降档统一由注入器端口负责；失败 fail-closed 返回 null。
+    const repoMap = (await this.repoMap?.build(events, taskQuery)) ?? null;
     // M60 检索供给：推入式会话历史片段（off ⇒ deps 缺省 undefined ⇒ 本段整体跳过，字节级不变）。
     // 守卫扫描/预算裁剪/降档/审计留证由 RetrievalContextSupply 负责；此处只负责并入唯一尾消息。
     const retrievalSnippets =
@@ -430,7 +426,8 @@ export class StepContextBuilder {
       ]),
     );
     const plan = ToolExposurePlanner.plan({
-      taskText: RepoMapInjector.deriveQueryText(this.deps.recorder.allEvents()),
+      // M60 同一查询口径：直连 foundation 派生器（原 RepoMapInjector.deriveQueryText 的同一委托）。
+      taskText: TaskQueryDeriver.derive(this.deps.recorder.allEvents()),
       tools: direct.map((tool) => tool.name),
       toolTexts,
     });

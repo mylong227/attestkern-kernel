@@ -4,6 +4,7 @@ import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
 import type { RetrievalContextPort } from '../../contracts/ports/context/retrievalContextPort.ts';
+import type { RepoMapInjectorPort } from '../../contracts/ports/context/repoMapInjectorPort.ts';
 import type { ContextCompactor } from '../context/contextCompactor.ts';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { RetrievalSupplyFormat } from '../util/retrievalSupplyFormat.ts';
@@ -53,6 +54,8 @@ export class AgentStepAssembler {
     // M60 检索供给：配置开启才构造（off ⇒ undefined ⇒ 零行为变更）。归 StepRunnerDeps
     // （与 capflow 同课：spread 透传绕过 TS 超属性检查）。
     const retrievalContext = AgentStepAssembler.buildRetrievalContext(deps, sections, compactor, recorder);
+    // U2 repo-map 注入器：组合根工厂按回合构造（关闭/未启用 = undefined，零行为变更）。
+    const repoMap = AgentStepAssembler.buildRepoMapInjector(deps, sections);
     const step = AgentStepAssembler.buildStepRunner({
       deps,
       sections,
@@ -60,6 +63,7 @@ export class AgentStepAssembler {
       compactor,
       sessionState,
       ...(retrievalContext === undefined ? {} : { retrievalContext }),
+      ...(repoMap === undefined ? {} : { repoMap }),
     });
     const policy = AgentStepAssembler.buildPolicy(sections, deps);
     const services: TurnServices = {
@@ -152,6 +156,40 @@ export class AgentStepAssembler {
   }
 
   /**
+   * 构造 repo-map 注入器（U2，阶段4-d-3-c）：关闭/无工作区根时返回 undefined（零行为变更）。
+   *
+   * 注入器由组合根装配的 `repoMapInjectorFactory` 端口按回合构造——core 不现场
+   * `new RepoMapInjector`；注入启用而工厂缺失 fail-closed（与检索供给工厂同课）。
+   * @param deps Agent 侧协作者束（读 repoMapEnabled / embedding / budgetDegrade）。
+   * @param sections 配置分区视图（读 workspaceRoot / repoMapContext 引擎）。
+   * @returns repo-map 注入器；关闭/未启用为 undefined。
+   */
+  private static buildRepoMapInjector(
+    deps: AgentStepAssemblerDeps,
+    sections: ReturnType<typeof ConfigSections.view>,
+  ): RepoMapInjectorPort | undefined {
+    if (deps.repoMapEnabled === false || sections.workspace.workspaceRoot === undefined) {
+      return undefined;
+    }
+    const factory = deps.runtime.repoMapInjectorFactory;
+    if (factory === undefined) {
+      throw new AttestError(
+        ErrorCode.NOT_CONFIGURED,
+        'repo-map 注入已启用但组合根未装配 repoMapInjectorFactory——core 只认端口，不现场构造实现',
+      );
+    }
+    return factory.create({
+      workspaceRoot: sections.workspace.workspaceRoot,
+      // 上面守卫已排除 disabled/无根，此处恒启用（options.enabled 缺省 true）。
+      engine: sections.tools.repoMapContext,
+      ...(deps.runtime.embedding !== undefined ? { embedding: deps.runtime.embedding } : {}),
+      ...(deps.runtime.budgetDegrade !== undefined
+        ? { budgetDegrade: deps.runtime.budgetDegrade }
+        : {}),
+    });
+  }
+
+  /**
    * 绑定 `StepRunner` 的依赖束（从 `assemble` 抽出的第二段）。
    *
    * 只做「端口 → StepRunnerDeps」的声明式绑定；条件字段一律用条件 spread（保持既有语义与
@@ -166,8 +204,9 @@ export class AgentStepAssembler {
     readonly compactor: ContextCompactor;
     readonly sessionState: SessionScopedState;
     readonly retrievalContext?: RetrievalContextPort | undefined;
+    readonly repoMap?: RepoMapInjectorPort | undefined;
   }): StepRunner {
-    const { deps, sections, turn, compactor, sessionState, retrievalContext } = input;
+    const { deps, sections, turn, compactor, sessionState, retrievalContext, repoMap } = input;
     const { recorder, cancel, reasoningEffort, policySnapshotHash, effectJournal, authorizationLedger } = turn;
     // M63 上下文工程策略：解析降档阶梯（缺省两级全关 = 当前行为快照；解析与校验同源）。
     const contextPolicy = ContextPolicyConfigValidator.resolve(sections.tools.contextPolicy);
@@ -184,6 +223,8 @@ export class AgentStepAssembler {
         : {}),
       // M60 检索供给：off/未配置为 undefined，零行为变更。
       ...(retrievalContext !== undefined ? { retrievalContext } : {}),
+      // U2 repo-map 注入器（4-d-3-c）：组合根工厂按回合构造；关闭/未启用 = undefined。
+      ...(repoMap !== undefined ? { repoMap } : {}),
       // M63 降档阶梯（声明式策略；缺省两级全关 = 当前行为快照）。
       contextPolicy,
       tools: deps.runtime.tools,

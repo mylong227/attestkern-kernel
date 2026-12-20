@@ -71,6 +71,11 @@ const depsOf = (observeInjection: () => void): never =>
           return { name: 'probe-supply', supply: async () => [] };
         },
       },
+      // 4-d-3-c：repo-map 注入器工厂端口桩（返回不注入的空实现）。
+      repoMapInjectorFactory: {
+        name: 'probe-repomap-factory',
+        create: () => ({ name: 'probe-repomap', build: async () => null }),
+      },
     },
     calibration: {} as TokenEstimatorCalibrator,
     capflowAssessor: { observeInjection },
