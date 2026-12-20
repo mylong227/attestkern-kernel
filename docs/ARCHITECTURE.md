@@ -171,11 +171,12 @@ R1–R5 的执行路径与边界：
 | entry | 16 | 1,058 | 0 | 349 |
 | contracts | 843 | 18,185 | 71 | 0 |
 | foundation | 28 | 1,974 | 3 | 0 |
-| kernel | 1943 | 167,582 | 2320 | 418 |
+| kernel | 1943 | 167,593 | 2322 | 418 |
 | protocols | 249 | 16,902 | 157 | 105 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
+- runtime-core 具体依赖：**0**（含 `import type`；阶段4-d-7 / M3 硬门禁）
 - 公开入口/根文件（`src/*.ts`，16 个）：`src/adaptersPublic.ts` · `src/agui.ts` · `src/attestError.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/protocolsPublic.ts` · `src/receipts.ts` · `src/runtimePublic.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/workbench.ts` · `src/workbenchView.ts`
 
 ### 高扇入模块 Top 10

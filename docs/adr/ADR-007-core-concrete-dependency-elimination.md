@@ -110,6 +110,29 @@
    因此硬门禁**尚不能转阻断**，否则全仓立即红；下一批先按域清理 runtime 36 处与
    `import type` 13 处，再用 `--report` 核对清单无误后转硬门禁。本批不提前上线半截门禁。
 
+   **实施勘验修正（2026-12-20，11 批收官）**：49 处清零，archCheck 硬门禁转阻断。
+   - **纯算法/值对象归位**（批 1–4、10–11）：6 个零依赖类（TokenEstimatorCalibrator /
+     ContextWindowCatalog / SkillSparsifier / ToolResultBudgetMeter / SupervisorHealthSignal /
+     ContextualPrefixBuilder）迁 foundation；安全判据静态类（ToolOutputTrust / ProvenanceTracker /
+     EnforcementModeResolver / PromptInjectionGuard / RetrievalPoisoningGate）、token 估算与塑形
+     静态类（TokenEstimator / ContextShapers / ContextBreakdownEstimator / ContextPrefixMeter /
+     SkillActivationPlanner）、CompactionStateCodec、ContextAssembler、ContextCompactor、
+     LongHorizonProtocol 及各自依赖的值对象迁 kernel/util（4-d-3 retrievalSupplyFormat 先例）。
+     纯类型 RequestOverhead / NativeToolRunner / CacheMissCause 等迁 contracts 真源，去掉绕道实现的薄 re-export。
+   - **有状态/IO 服务端口化**（批 5–9）：CacheHitRateWatch 由组合根按 contextPolicy 门限构造注入
+     `cacheHitRateWatch`；SkillRegistry 切既有 SkillRegistryPort；ProjectInstructions 删除 core 现场
+     读盘 fallback（缺 loader fail-closed 返回空）；ToolIntentPolicy 判定实现迁 util（零 env 依赖），
+     组合根/子代理解析 mode 注入 `intentPolicyMode` 与 `ToolGate.intentPolicy`；PolicySnapshotBuilder
+     依赖 node:crypto/JCS 改注入 `policySnapshotBuilder` 端口（缺注入 NOT_CONFIGURED）；
+     CalibrationUnitsJournal 注入 `calibrationUnitsJournal`（缺注入走全量快照）。
+   - **硬门禁**：`scripts/archCheck.ts` 对 `src/kernel/core/**` 的所有静态 import（含 `import type`）
+     目标落在 config/security/context/receipts/adapters/governance/skill/retrieval/native/supervisor/observability
+     即红，解析失败按 spec 文本 fail-closed 判定；未解析路径不得借「未解析」逃过门禁。
+     实测注入违规 import 时红灯、恢复后绿灯；报告块新增「runtime-core 具体依赖」计数（恒 0）。
+   - **M3 判据**：runtime-core 跨模块具体依赖 0（运行时 0 / `import type` 0），
+     arch:check 硬门禁阻断，跨层违规 0 / 运行时环 0；行为等价由既有测试与目标测试护航，
+     未新增 v8 ignore、未降覆盖、未上调风险阈值。
+
 每批遵守：结构迁移与行为修改分开提交；不靠新增 v8 ignore / 降覆盖 / 上调 drift 过门禁；行为/契约测试经公开端口观察；最后一批统一做 three extension drills 与性能基线复核。
 
 ## Consequences

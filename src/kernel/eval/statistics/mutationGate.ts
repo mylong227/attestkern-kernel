@@ -71,7 +71,7 @@ export class MutationGate {
     },
     {
       invariant: 'COMPACTION_DETERMINISM',
-      source: 'src/kernel/context/deterministicCompressor.ts',
+      source: 'src/kernel/util/deterministicCompressor.ts',
       enforcementToken: 'DeterministicCompressor',
       mutationTarget: 'if (lines.length <= maxLines) {\n      return text;\n    }',
       mutationReplacement: "if (lines.length <= maxLines) {\n      return '';\n    }",
@@ -80,7 +80,7 @@ export class MutationGate {
     },
     {
       invariant: 'COMPACTION_DETERMINISM:budget',
-      source: 'src/kernel/context/deterministicCompressor.ts',
+      source: 'src/kernel/util/deterministicCompressor.ts',
       enforcementToken: 'DeterministicCompressor',
       mutationTarget: 'const budget = Math.max(0, maxLines - 1);',
       mutationReplacement: 'const budget = maxLines;',
@@ -89,7 +89,7 @@ export class MutationGate {
     },
     {
       invariant: 'COMPACTION_DETERMINISM:dedup',
-      source: 'src/kernel/context/deterministicCompressor.ts',
+      source: 'src/kernel/util/deterministicCompressor.ts',
       enforcementToken: 'DeterministicCompressor',
       mutationTarget: 'if (seen.has(fingerprint)) {',
       mutationReplacement: 'if (false) {',

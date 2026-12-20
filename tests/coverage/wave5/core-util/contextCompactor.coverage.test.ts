@@ -1,5 +1,5 @@
 /**
- * 覆盖补测：`src/kernel/context/contextCompactor.ts`。
+ * 覆盖补测：`src/kernel/util/contextCompactor.ts`。
  *
  * 既有用例钉了「确定性 / 工具轮配对 / 前导 system 钉住」三条不变量；本文件补**决策分支**：
  * - 阈值来源（显式 maxTokens / contextWindowTokens×0.8×校准比 / 校准比缺省）；

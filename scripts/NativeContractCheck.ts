@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { PublishCheck } from './publishCheck.ts';
 import { NativeWindowsCheck } from './NativeWindowsCheck.ts';
 import { NativeKernel } from '../src/kernel/native/nativeKernel.ts';
-import { TokenEstimator, type TokenAccountableMessage } from '../src/kernel/context/tokenEstimator.ts';
+import { TokenEstimator, type TokenAccountableMessage } from '../src/kernel/util/tokenEstimator.ts';
 
 export class NativeContractCheck {
   private constructor() {}

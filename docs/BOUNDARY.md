@@ -22,11 +22,14 @@
 
 ```bash
 npm run boundary:check   # 九条文本规则；任何违规即退出码 1
-npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖快照一致
+npm run arch:check       # 运行时依赖图：环 / 跨层边 / core 具体依赖 / 本仓依赖快照一致
 ```
 
 两份机检分工：`boundary:check` 查**源码文本**（import 写法、契约纯度、apps 引用），
-`arch:check` 查**图结构**（Tarjan SCC 找运行时环、跨层边是否落在声明例外、`import type` 不计运行时边）。
+`arch:check` 查**图结构**（Tarjan SCC 找运行时环、跨层边是否落在声明例外、`import type` 不计运行时边），
+并额外阻断 runtime-core 的具体依赖（阶段4-d-7 / M3：`src/kernel/core/**` 的所有静态 import
+含 `import type` 不得指向 config/security/context/receipts/adapters/governance/skill/retrieval/native/supervisor/observability
+实现目录；只允许 contracts/foundation/kernel/util；解析失败的 spec 也按文本 fail-closed 判定）。
 单文件单类型检查同时识别现有同名文件与 AGENTS.md 规定的 kebab-case 文件名；错误名称和多类型仍拒绝。
 典型绕过都已被堵：靠子串匹配混过支撑面（改精确路径匹配）、`export * as` 的命名空间导出按成员展开计数、
 注释里的示例 `from '...'` 先剥注释再扫。
@@ -39,7 +42,7 @@ A2A 生命周期由 `kernel/composition/a2aHost.ts` 装配；协议层经单一�
 | 事实 | 怎么验 |
 | ---- | ------ |
 | `contracts` → `kernel` / `protocols` 反向依赖：0 | `npm run boundary:check` |
-| 运行时依赖环：0；跨层违规：0 | `npm run arch:check` |
+| 运行时依赖环：0；跨层违规：0；runtime-core 具体依赖：0（含 `import type`） | `npm run arch:check` |
 | 顶层公开符号：60 / 60，且与 golden 快照逐字一致 | `npm run api:check` |
 | `exports` 子路径：18 条（只降不升） | `npm run drift:check`（`pkg.subpaths`） |
 | 默认路径外文件：索引不可达文件（数量以检查输出为准）全部有显式分类 | `npm run offpath:check` |

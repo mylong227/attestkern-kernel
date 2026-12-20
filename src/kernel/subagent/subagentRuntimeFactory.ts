@@ -9,6 +9,8 @@ import { Container } from '../core/container.ts';
 import { ServiceKeys } from '../composition/serviceKeys.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { ToolIntentPolicy } from '../util/toolIntentPolicy.ts';
+import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
+import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import { CtaAttestationBuilder } from '../security/ctaAttestationBuilder.ts';
 import { ConformalSnapshotIds } from '../security/conformalSnapshotIds.ts';
 import { ContextTaintEvaluator } from '../security/contextTaintEvaluator.ts';
@@ -62,8 +64,7 @@ export class SubagentRuntimeFactory {
     // 取消传播：父取消 → 在飞请求中止（未注入信号时逐字沿用原模型，零行为变更）。
     const model = signal === undefined ? ports.model : CancellableModel.cancellableModel(ports.model, signal);
     // 计划门禁继承（2026-10-01）：子代与父级共用 plan/planMode，否则 --plan 可被委派绕过。
-    const planMode = ports.planMode ?? false;
-    const plan = ports.plan ?? new MemoryPlan();
+    const planMode = ports.planMode ?? false, plan = ports.plan ?? new MemoryPlan();
     // 2026-12-12 CR R4/p09-1：按子根重建的沙箱必须是**运行时唯一实例**——`runtime.sandbox`
     // （StepRunner/EffectExecutor）、`ToolGate.sandbox`（逐工具裁决）与容器注册三处共用同一个；
     // 此前只有 `config.sandbox` 被替换（全仓无读点），执行面仍是父根沙箱。
@@ -160,6 +161,7 @@ export class SubagentRuntimeFactory {
       ctaAttestationBuilder: new CtaAttestationBuilder(),
       delegationChain: new DelegationChainVerifier(),
       conformalSnapshotId: new ConformalSnapshotIds(),
+      ...this.policyPortsOf(),
       gate: new ToolGate({
         intentPolicy: this.intentPolicyOf(),
         approvals: ports.approvals,
@@ -196,19 +198,28 @@ export class SubagentRuntimeFactory {
     };
   }
 
+  /** 工具意图策略（阶段4-d-7）：子代与父运行时同口径，env 在组合根层解析一次。 */
+  private intentPolicyOf(): ToolIntentPolicy {
+    return new ToolIntentPolicy(ToolIntentPolicy.modeOf(KernelEnv.raw(ENV.intentPolicy)));
+  }
+
+  /**
+   * 策略快照构建 + 校准台账端口（阶段4-d-7）：子代与父运行时同姿势装配，
+   * 缺注入会让 Agent 在策略快照/校准路径 fail-closed（4-d-8/4-d-9）。
+   */
+  private policyPortsOf(): Pick<AttestRuntime, 'policySnapshotBuilder' | 'calibrationUnitsJournal'> {
+    return {
+      policySnapshotBuilder: { build: (input) => PolicySnapshotBuilder.build(input) },
+      calibrationUnitsJournal: new CalibrationUnitsJournal(),
+    };
+  }
+
   /**
    * 子代附件外置器：必须落在**子代自己的** sessions 根（ContextAssembler 的 attachmentRoot 同源），
    * 不能复用父 spiller 的 path 前缀，否则模型按 path 水合会找不到文件。
    * @param storage 子代存储端口。
    * @returns 外置器；非 JSONL 或无 location 时为 undefined。
    */
-  /**
-   * 工具意图策略（阶段4-d-7）：子代与父运行时同口径，env 在组合根层解析一次。
-   * @returns 意图策略端口实例。
-   */
-  private intentPolicyOf(): ToolIntentPolicy {
-    return new ToolIntentPolicy(ToolIntentPolicy.modeOf(KernelEnv.raw(ENV.intentPolicy)));
-  }
 
   private attachmentSpillerFor(storage: StoragePort): SessionAttachmentSpiller | undefined {
     if (storage.name !== 'jsonl' || storage.location === undefined) return undefined;

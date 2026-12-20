@@ -19,7 +19,7 @@
  * 用法：`npm run arch:check` / `npm run arch:update`。
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { SourceGraph } from './lib/sourceGraph.ts';
 
 const ROOT = resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '.');
@@ -86,6 +86,36 @@ for (const file of files) {
     if (resolved !== undefined) targets.add(resolved);
   }
   edges.set(file, targets);
+}
+
+/**
+ * runtime-core 具体依赖硬门禁（阶段4-d-7 / M3，ADR-007）：
+ * `src/kernel/core/**` 的所有静态 import（含 `import type`）目标若落在
+ * `src/kernel/{config,security,context,receipts,adapters,governance,skill,retrieval,native,supervisor,observability}/**`
+ * 即红；允许 `src/contracts/**` 与 `src/foundation/**`（含 util 层）。
+ * 与层图不同，此处刻意计入 `import type`——类型穿透同样是边界泄漏（M3 白名单透明）。
+ */
+const CORE_IMPL_DOMAINS = new Set([
+  'config', 'security', 'context', 'receipts', 'adapters',
+  'governance', 'skill', 'retrieval', 'native', 'supervisor', 'observability',
+]);
+const coreConcreteViolations: string[] = [];
+for (const file of files) {
+  const rel = relative(ROOT, file).replace(/\\/g, '/');
+  if (!rel.startsWith('src/kernel/core/')) continue;
+  const text = readFileSync(file, 'utf8');
+  for (const spec of SourceGraph.importSpecifiers(text)) {
+    if (!spec.startsWith('.')) continue;
+    const resolved = SourceGraph.resolveSpecifier(file, spec, byPath);
+    // fail-closed：解析不到也按 spec 文本判目录（新增文件的 import 不得借「未解析」逃过门禁）
+    const targetRel = resolved === undefined
+      ? relative(ROOT, resolve(dirname(file), spec)).replace(/\\/g, '/')
+      : relative(ROOT, resolved).replace(/\\/g, '/');
+    const match = /^src\/kernel\/([^/]+)\//.exec(targetRel);
+    if (match !== null && CORE_IMPL_DOMAINS.has(match[1] ?? '')) {
+      coreConcreteViolations.push(`${rel} → ${targetRel}：core 不得 import 具体实现目录（阶段4-d-7 / M3，ADR-007）`);
+    }
+  }
 }
 
 /** 层归属。 */
@@ -224,6 +254,7 @@ const report = [
   '',
   `- 运行时依赖环：**${String(cycles.length)}**（Tarjan SCC，` + '`import type` 不计）',
   `- 跨层违规：**${String(violations.length)}**`,
+  `- runtime-core 具体依赖：**${String(coreConcreteViolations.length)}**（含 \`import type\`；阶段4-d-7 / M3 硬门禁）`,
   `- 公开入口/根文件（\`src/*.ts\`，${String(entrypoints.length)} 个）：${entrypoints.map((entry) => `\`${entry}\``).join(' · ')}`,
   '',
   '### 高扇入模块 Top 10',
@@ -244,6 +275,10 @@ if (violations.length > 0) {
   console.error(`arch:check 失败 —— ${String(violations.length)} 处跨层违规：`);
   for (const violation of violations) console.error(`  - ${violation}`);
 }
+if (coreConcreteViolations.length > 0) {
+  console.error(`arch:check 失败 —— ${String(coreConcreteViolations.length)} 处 runtime-core 具体依赖：`);
+  for (const violation of coreConcreteViolations) console.error(`  - ${violation}`);
+}
 
 let docText;
 try {
@@ -261,8 +296,8 @@ if (startAt < 0 || endAt < 0) {
 const currentBlock = docText.slice(startAt, endAt + END.length);
 if (UPDATE) {
   // 只在图干净时写快照：否则会把「本应拦截的违规」固化进文档快照。
-  if (cycles.length > 0 || violations.length > 0) {
-    console.error('arch:check 失败 —— 存在环/跨层违规，拒绝更新快照');
+  if (cycles.length > 0 || violations.length > 0 || coreConcreteViolations.length > 0) {
+    console.error('arch:check 失败 —— 存在环/跨层违规/core 具体依赖，拒绝更新快照');
     process.exit(1);
   }
   writeFileSync(
@@ -273,11 +308,11 @@ if (UPDATE) {
   console.log(`[arch:check] 已更新 docs/ARCHITECTURE.md 快照（${String(files.length)} 文件）`);
 } else if (normalizeEol(currentBlock) !== normalizeEol(report)) {
   console.error('arch:check 失败 —— docs/ARCHITECTURE.md 的依赖快照已过期（运行 npm run arch:update）');
-  if (cycles.length > 0 || violations.length > 0) process.exit(1);
+  if (cycles.length > 0 || violations.length > 0 || coreConcreteViolations.length > 0) process.exit(1);
   process.exit(1);
 }
 
-if (cycles.length > 0 || violations.length > 0) process.exit(1);
+if (cycles.length > 0 || violations.length > 0 || coreConcreteViolations.length > 0) process.exit(1);
 console.log(
-  `[arch:check] OK —— ${String(files.length)} 文件 / 运行时环 0 / 跨层违规 0 / 快照一致（入口 ${String(entrypoints.length)} 个）`,
+  `[arch:check] OK —— ${String(files.length)} 文件 / 运行时环 0 / 跨层违规 0 / core 具体依赖 0 / 快照一致（入口 ${String(entrypoints.length)} 个）`,
 );

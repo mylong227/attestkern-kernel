@@ -46,7 +46,7 @@ const specs: readonly ZeroModuleSpec[] = [
     runtimeExports: [],
   },
   {
-    modulePath: 'src/kernel/context/longHorizonProtocol/longHorizonVerifyResult.ts',
+    modulePath: 'src/kernel/util/longHorizonProtocol/longHorizonVerifyResult.ts',
     namespace: msrc_kernel_context_longHorizonProtocol_longHorizonVerifyResult_ts,
     runtimeExports: [],
   },
