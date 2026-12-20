@@ -121,7 +121,9 @@ test('m108-derived-edge-coverage: delegate 豁免——外部 worker 不打标�
   assert.equal(ledger.caps().includes('inherited-untrusted'), false, '外部 worker 出内核进程——provenance 豁免');
 });
 
-test('m108-derived-edge-coverage: goal 边继承源端到端——子代再派生 CFI 窗口含 goal 原文（review-r17 P2-2）', async () => {
+// 端到端子代理链（run_goal → subagent → CFI 拒绝）：单跑约 8s，全量并发下受资源竞争
+// 可超默认 30s；显式放宽到 60s（同 longTaskAgentRunner 惯例），不是放宽判据。
+test('m108-derived-edge-coverage: goal 边继承源端到端——子代再派生 CFI 窗口含 goal 原文（review-r17 P2-2）', { timeout: 60_000 }, async () => {
   // 共享台账直接 seeding 继承标记（等价于父执行器 stamp——M100 测试同款等价口径）。
   const ledger = new CapabilityLedger();
   ledger.observeInherited();
