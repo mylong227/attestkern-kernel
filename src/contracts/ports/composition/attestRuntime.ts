@@ -50,6 +50,7 @@ import type { DelegationChainPort } from '../runtime/delegation/delegationChainP
 import type { CacheHitRateWatchPort } from '../telemetry/cacheHitRate/cacheHitRateWatchPort.ts';
 import type { ToolIntentMode } from '../security/toolIntent/toolIntentMode.ts';
 import type { PolicySnapshotBuilderPort } from '../governance/policySnapshotBuilderPort.ts';
+import type { CalibrationUnitsJournalPort } from '../receipts/calibrationUnits/calibrationUnitsJournalPort.ts';
 
 /**
  * AttestKernel 运行时契约（端口注入版）。
@@ -272,6 +273,8 @@ export interface AttestRuntime {
   readonly intentPolicyMode?: ToolIntentMode | undefined;
   /** 策略快照构建端口（阶段4-d-7）：组合根注入；缺注入时审计链快照构建 fail-closed。 */
   readonly policySnapshotBuilder?: PolicySnapshotBuilderPort | undefined;
+  /** 校准单元增量台账（阶段4-d-7）：组合根注入的有状态服务，缺省退回全量快照。 */
+  readonly calibrationUnitsJournal?: CalibrationUnitsJournalPort | undefined;
   /**
    * 释放运行时持有的外部进程/句柄（LSP 语言服务器等；2026-11-10 生命周期收尾）。
    *

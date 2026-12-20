@@ -4,7 +4,7 @@ import { log } from '../../util/logger.ts';
 import { Jcs } from '../../../foundation/jcs.ts';
 import type { AuditRecorderPort } from '../../../contracts/ports/receipts/auditRecorderPort.ts';
 import type { ConformalSnapshotIdPort } from '../../../contracts/ports/security/conformalSnapshotIdPort.ts';
-import type { CalibrationUnitsJournal } from '../../security/calibrationUnitsJournal.ts';
+import type { CalibrationUnitsJournalPort } from '../../../contracts/ports/receipts/calibrationUnits/calibrationUnitsJournalPort.ts';
 import type { ConformalDecisionEvidence } from '../../../contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
 import type { ConformalEvidenceSource } from '../../../contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
 import type { CalibrationUnitsEvidence } from '../../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
@@ -36,7 +36,7 @@ export class ToolCallAuditTrail {
   /** 共形快照 id 端口（阶段4-d-6-b，ADR-007；与 conformalEvidence 同由组合根装配）。 */
   private readonly conformalSnapshotId: ConformalSnapshotIdPort | undefined;
   /** 校准单元 sidecar 增量规划器（M47；可选，缺省每回合全量）。 */
-  private readonly journal: CalibrationUnitsJournal | undefined;
+  private readonly journal: CalibrationUnitsJournalPort | undefined;
   /** 会话记录器（校准单元事件落盘）。 */
   private readonly recorder: StepAccountingDeps['recorder'];
   /** 策略快照哈希（AAT 决策记录字段）。 */

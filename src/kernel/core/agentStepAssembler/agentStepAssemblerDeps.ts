@@ -2,7 +2,7 @@ import type { AttestRuntime } from "../../../contracts/ports/composition/attestR
 import type { CheckpointManagerPort } from '../../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { CapFlowPort } from '../../../contracts/ports/security/capflow/capFlowPort.ts';
 import type { TokenEstimatorCalibrator } from "../../../foundation/tokenEstimatorCalibrator.ts";
-import { CalibrationUnitsJournal } from "../../security/calibrationUnitsJournal.ts";
+import type { CalibrationUnitsJournalPort } from "../../../contracts/ports/receipts/calibrationUnits/calibrationUnitsJournalPort.ts";
 import type { LongHorizonCoordinator } from "../longHorizonCoordinator.ts";
 import type { SteeringQueue } from "../steering/steeringQueue.ts";
 
@@ -17,7 +17,7 @@ export interface AgentStepAssemblerDeps {
   /** token 估算校准器（CTX-02，会话级单例）。 */
   readonly calibration: TokenEstimatorCalibrator;
   /** 校准单元 sidecar 增量状态（M47，会话级单例）。 */
-  readonly calibrationUnitsJournal: CalibrationUnitsJournal;
+  readonly calibrationUnitsJournal: CalibrationUnitsJournalPort | undefined;
   /** repo-map 注入开关（env ATTESTKERN_REPO_MAP=0 由装配层置 false）。 */
   readonly repoMapEnabled: boolean;
   /** reviewer 阻断开关（VER-06；ATTESTKERN_REVIEW_BLOCK=1）。 */

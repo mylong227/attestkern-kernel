@@ -20,6 +20,7 @@ import { CtaAttestationBuilder } from '../security/ctaAttestationBuilder.ts';
 import { ConformalSnapshotIds } from '../security/conformalSnapshotIds.ts';
 import { ContextTaintEvaluator } from '../security/contextTaintEvaluator.ts';
 import { DelegationChainVerifier } from '../security/delegationChainVerifier.ts';
+import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import { sharedRepoMapEnginePool } from '../context/repoMap/repoMapEnginePool.ts';
 import { FilesystemInstructionReader } from '../context/projectInstructions/filesystemInstructionReader.ts';
 import {
@@ -245,6 +246,7 @@ export class Runtime {
     return {
       intentPolicyMode: mode,
       policySnapshotBuilder: { build: (input: Parameters<typeof PolicySnapshotBuilder.build>[0]) => PolicySnapshotBuilder.build(input) },
+      calibrationUnitsJournal: new CalibrationUnitsJournal(),
     };
   }
 

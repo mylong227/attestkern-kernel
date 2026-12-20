@@ -37,7 +37,7 @@ import type { NativeToolRunner } from "../../../contracts/ports/native/nativeToo
 import type { PathSuggestionPort } from "../../../contracts/ports/tool/pathSuggestionPort.ts";
 import type { ToolResultBudgetMeter } from "../../../foundation/toolResultBudgetMeter.ts";
 import type { AuthorizationLedgerPort } from "../../../contracts/ports/receipts/authorizationLedgerPort.ts";
-import type { CalibrationUnitsJournal } from "../../security/calibrationUnitsJournal.ts";
+import type { CalibrationUnitsJournalPort } from "../../../contracts/ports/receipts/calibrationUnits/calibrationUnitsJournalPort.ts";
 import type { EnforcementMode } from "../../../contracts/ports/security/enforcementMode.ts";
 import type { ContentTrustTier } from "../../../contracts/ports/security/trustTier/contentTrustTier.ts";
 import type { EffectJournal } from "../effectJournal.ts";
@@ -103,7 +103,7 @@ export interface StepRunnerDeps {
    * 校准单元 sidecar 增量规划器（M47，可选）：会话级持有，跨回合保留基线；
    * 缺省 undefined ⇒ 每回合首个快照写全量（仍正确，只是少了增量优化）。
    */
-  readonly calibrationUnitsJournal?: CalibrationUnitsJournal | undefined;
+  readonly calibrationUnitsJournal?: CalibrationUnitsJournalPort | undefined;
   /**
    * 污点评估端口（阶段4-d-6-b，ADR-007）：CTA 的污点折叠/效果类/step-up 判定唯一入口。
    * 由组合根装配；CTA 启用（ctaMode ≠ off）而缺注入时执行器 fail-closed（NOT_CONFIGURED）。

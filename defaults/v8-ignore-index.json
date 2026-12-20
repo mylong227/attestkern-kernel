@@ -1471,10 +1471,10 @@
   },
   {
     "file": "src/kernel/core/agent.ts",
-    "line": 710,
+    "line": 712,
     "directive": "/* v8 ignore next 3 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/core/agent.ts:710 → tests/**/agent*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/core/agent.ts:712 → tests/**/agent*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/core/agent/agentResultMapper.ts",

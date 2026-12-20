@@ -15,7 +15,7 @@ import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { ConfigView } from '../../contracts/ports/config/configSections/configView.ts';
 import { TokenEstimatorCalibrator } from '../../foundation/tokenEstimatorCalibrator.ts';
 import type { AuthorizationLedgerPort } from '../../contracts/ports/receipts/authorizationLedgerPort.ts';
-import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
+import type { CalibrationUnitsJournalPort } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsJournalPort.ts';
 import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { Id } from '../util/id.ts';
@@ -113,7 +113,7 @@ export class Agent implements AgentPort {
    */
   private readonly calibration = new TokenEstimatorCalibrator();
   /** 校准单元 sidecar 增量状态（M47；会话级，跨回合保留基线）。 */
-  private readonly calibrationUnitsJournal = new CalibrationUnitsJournal();
+  private readonly calibrationUnitsJournal: CalibrationUnitsJournalPort | undefined;
   /**
    * 长时程协议协调器（P0-2/P1-2，2026-10-24）：复杂任务开场 ensure 状态件并注入极简 primer，
    * 回合末把进度追加到 `.attestkern/tasks/<slug>/progress.md`，完成闸门外层补一道收尾检查清单。
@@ -155,6 +155,8 @@ export class Agent implements AgentPort {
     // **只有 1 个**（server 的 agentRuntimeHost）传了技能注册表 ⇒ 配置文件/CLI 受种的技能在
     // CLI、子代理、工作流、eval 等全部路径上**从不注入**（声明支持、全链路静默失效）。
     // 默认取运行时这份之后，任何新增调用点都不会再漏，也不需要各自记住这件事。
+    // 阶段4-d-7：校准台账由组合根注入（有状态服务），core 不现场 new。
+    this.calibrationUnitsJournal = runtime.calibrationUnitsJournal;
     this.injector = new SessionInjector({
       skills: skills ?? this.sections.platform.skillRegistry,
       longTermMemory: runtime.longTermMemory,
