@@ -1,9 +1,17 @@
 import type { AgentPort } from './runtime/agent/agentPort.ts';
 import type { A2aAgentCard } from './a2aAgentCard.ts';
+import type { A2aServerDefaults } from './a2aServerDefaults.ts';
 
-/** A2A 1.0 JSON-RPC 服务；监听及任务容量来自 defaults/a2a.json。 */
+/** A2A 1.0 JSON-RPC 服务；监听及任务容量由组合根从 defaults/a2a.json 读取并注入。 */
 export interface A2aServerOptions {
   readonly agent: AgentPort;
+  /**
+   * 运行默认参数（阶段3步骤3.4-c3-d，组合根注入）。
+   *
+   * 组合根读取 `defaults/a2a.json`、校验后注入；协议层只消费本结构，不再自己读文件。
+   * 这是构造必需项，保证默认值单一真相源在数据文件、测试与生产走同一份。
+   */
+  readonly defaults: A2aServerDefaults;
   readonly host?: string;
   readonly port?: number;
   /**

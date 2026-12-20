@@ -59,7 +59,7 @@ export class AttestKernel {
   private readonly a2aHost: A2aHost;
 
   /** 显式启动 A2A 1.0 HTTP 服务；绑定本内核 Agent 并纳入 close 生命周期。 */
-  public serveA2a(options: Omit<A2aServerOptions, 'agent'> = {}): ReturnType<A2aHost['open']> {
+  public serveA2a(options: Omit<A2aServerOptions, 'agent' | 'defaults'> = {}): ReturnType<A2aHost['open']> {
     if (this.closed !== undefined) throw new AttestError(ErrorCode.NOT_READY, '内核已关闭');
     return this.a2aHost.open(options);
   }

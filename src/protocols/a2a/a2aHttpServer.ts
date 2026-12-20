@@ -1,9 +1,10 @@
 import http from 'node:http';
 import type { A2aAgentCard } from '../../contracts/ports/a2aAgentCard.ts';
 import type { A2aServerOptions } from '../../contracts/ports/a2aServerOptions.ts';
+import type { A2aServerDefaults } from '../../contracts/ports/a2aServerDefaults.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
-import { builtinDefaults, SafePort, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
+import { SafePort, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
 import { A2aProtocol } from './a2aProtocol.ts';
 import { A2aCardVerifier } from './a2aCardVerifier.ts';
 import { A2aTaskService } from './a2aTaskService.ts';
@@ -32,7 +33,8 @@ export class A2aHttpServer {
   private endpoint: string | undefined;
   private card: A2aAgentCard | undefined;
   private closing: Promise<void> | undefined;
-  private static readonly defaults = A2aHttpServer.defaultsOf(builtinDefaults.json('a2a'));
+  /** 组合根注入的运行默认值（阶段3.4-c3-d；协议层不再读 defaults 文件）。 */
+  private readonly defaults: A2aServerDefaults;
   private static readonly requestShape = Shape.objectOf({
     jsonrpc: Shape.literal('2.0'), method: Shape.isString,
     id: (value: unknown): value is string | number => Shape.isString(value) || Shape.isNumber(value),
@@ -41,9 +43,11 @@ export class A2aHttpServer {
 
   /** @param options 真实 AgentPort、监听参数、租户令牌表以及可选信任卡片。 */
   public constructor(private readonly options: A2aServerOptions) {
-    this.host = options.host ?? A2aHttpServer.defaults.host;
-    this.maxBodyBytes = options.maxBodyBytes ?? A2aHttpServer.defaults.maxBodyBytes;
-    const maxTasks = options.maxTasks ?? A2aHttpServer.defaults.maxTasks;
+    // 注入值运行时复核（fail-closed）：类型保证编译期形状，这里挡住越过类型注入的畸形数据。
+    this.defaults = A2aHttpServer.defaultsOf(options.defaults);
+    this.host = options.host ?? this.defaults.host;
+    this.maxBodyBytes = options.maxBodyBytes ?? this.defaults.maxBodyBytes;
+    const maxTasks = options.maxTasks ?? this.defaults.maxTasks;
     if (!Shape.isNonNegativeInt(maxTasks) || maxTasks === 0 || !Shape.isNonNegativeInt(this.maxBodyBytes) || this.maxBodyBytes === 0) throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A 容量必须为正整数');
     this.tenantTokens = A2aHttpServer.tenantTokensOf(options.token, options.tenantTokens);
     A2aHttpServer.assertBindSafe(this.host, options.token, this.tenantTokens);
@@ -61,12 +65,12 @@ export class A2aHttpServer {
   /** @returns 已监听的端点；自定义卡片验签/端点复核失败会关闭监听。 */
   public async listen(): Promise<string> {
     if (this.server !== undefined || this.closing !== undefined) throw new AttestError(ErrorCode.NOT_READY, 'A2A 服务不能重复启动');
-    const configured = this.options.port ?? A2aHttpServer.defaults.port;
+    const configured = this.options.port ?? this.defaults.port;
     if (!Shape.isNonNegativeInt(configured) || configured > 65535) throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A 端口非法');
     const port = configured === 0 ? await SafePort.acquire(this.host) : configured;
     if (this.closing !== undefined) throw new AttestError(ErrorCode.NOT_READY, 'A2A 服务正在关闭');
     const server = http.createServer((request, response) => { void this.handle(request, response).catch(() => response.destroy()); });
-    server.requestTimeout = A2aHttpServer.defaults.requestTimeoutMs;
+    server.requestTimeout = this.defaults.requestTimeoutMs;
     this.server = server;
     try {
       this.listening = new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(port, this.host, () => { server.off('error', reject); resolve(); }); });
@@ -231,7 +235,7 @@ export class A2aHttpServer {
     return header.startsWith(prefix) ? header.slice(prefix.length).trim() : undefined;
   }
 
-  private static defaultsOf(value: unknown): { host: string; port: number; maxBodyBytes: number; maxTasks: number; requestTimeoutMs: number } {
+  private static defaultsOf(value: A2aServerDefaults): A2aServerDefaults {
     const shape = Shape.objectOf({ host: Shape.isString, port: Shape.isNonNegativeInt, maxBodyBytes: Shape.isNonNegativeInt, maxTasks: Shape.isNonNegativeInt, requestTimeoutMs: Shape.isNonNegativeInt });
     if (!shape(value)) throw new AttestError(ErrorCode.CONFIG_ERROR, 'A2A 默认值非法');
     return value;

@@ -12,7 +12,7 @@ export { KernelEnv } from './config/kernelEnv.ts';
  * ## 纪律
  *
  * - **纯 re-export，零逻辑**：任何实现都不该住这里；
- * - **只导出 protocols 实际消费的符号**（现 15 个 = 15 值 + 0 类型）——每新增一个导出都在
+ * - **只导出 protocols 实际消费的符号**（现 14 个 = 14 值 + 0 类型）——每新增一个导出都在
  *   扩大协议层对内核的感知面，须在 `docs/BOUNDARY.md` 记账；
  *   阶段 3.4-b 新增 5 个出口（ConfigSections / CtaRequestContext / AppendOnlyEventLog /
  *   SessionRecorder / AuditRecorder）；3.4-c1 归位 PendingRequests/StepCancellation，3.4-c2 删除
@@ -22,6 +22,7 @@ export { KernelEnv } from './config/kernelEnv.ts';
  *   WorkflowStepResults 的两个纯判定抽到 foundation/WorkflowCompletion，支撑面再收 3 个符号；
  *   3.4-c3-b 把 ENV/EnvName/ConfigSections 及三个分区类型归 contracts 配置端口，支撑面再收 3 个符号；
  *   3.4-c3-c 把 MCP 会话/审计观察者的构造收进 McpToolObserverFactoryPort（组合根装配），支撑面再收 3 个符号；
+ *   3.4-c3-d 把 A2A 默认配置读取移到组合根 A2aHost，协议层只认注入的 A2aServerDefaults，支撑面再收 1 个符号；
  *   WsConnection 无 protocols 消费但维系 WS 传输的 index 可达闭包，保留至阶段5；剩余出口继续端口化收口；
  * - 应用层不得使用本文件（`src/index.ts` 才是应用唯一入口）。
  *
@@ -51,7 +52,6 @@ export { WsConnection } from './transport/wsConnection/wsConnection.ts';
 // ---- 取消分类（M49 取消语义单一真源；AG-UI/ACP 收尾分类共用） ----
 export { PendingRequestFactory } from './core/pendingRequestFactory.ts';
 export { AgentResumeGate } from './core/agent/agentResumeGate.ts';
-export { builtinDefaults } from './util/builtinDefaults.ts';
 
 // ---- 阶段 3.4-c3-c：MCP 会话/审计观察者已端口化收口 ----
 // AppendOnlyEventLog/SessionRecorder/AuditRecorder 的构造已随 observer 实现移入 kernel/composition，

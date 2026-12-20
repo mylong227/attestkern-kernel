@@ -10,6 +10,12 @@ import type { A2aTask } from '../../src/contracts/ports/a2aTask.ts';
 import { A2aTaskService } from '../../src/protocols/a2a/a2aTaskService.ts';
 import { A2aHttpServer } from '../../src/protocols/a2a/a2aHttpServer.ts';
 
+import type { A2aServerDefaults } from '../../src/contracts/ports/a2aServerDefaults.ts';
+
+const DEFAULTS: A2aServerDefaults = {
+  host: '127.0.0.1', port: 0, maxBodyBytes: 1048576, maxTasks: 1000, requestTimeoutMs: 30000,
+};
+
 const context = { tenant: 'a' };
 const message = { messageId: 'u', role: 'ROLE_USER', parts: [{ text: 'test' }] };
 const completed: AgentResult = { sessionId: 's', steps: 1, events: [], finalText: 'done' };
@@ -153,14 +159,14 @@ test('A2A 断连、重复取消和关闭只取消仍在进行的任务', async (
 
 test('A2A 启动期间关闭或端口冲突，不遗留监听器', async () => {
   const agent = new TaskAgent();
-  const pending = new A2aHttpServer({ agent, port: 0 });
+  const pending = new A2aHttpServer({ defaults: DEFAULTS, agent, port: 0 });
   const startup = pending.listen();
   await pending.close();
   await assert.rejects(startup, /正在关闭/);
-  const server = new A2aHttpServer({ agent, port: 0 });
+  const server = new A2aHttpServer({ defaults: DEFAULTS, agent, port: 0 });
   try {
     const port = Number(new URL(await server.listen()).port);
-    const conflict = new A2aHttpServer({ agent, port });
+    const conflict = new A2aHttpServer({ defaults: DEFAULTS, agent, port });
     await assert.rejects(conflict.listen(), { code: 'EADDRINUSE' });
     await conflict.close();
   } finally {
@@ -170,7 +176,7 @@ test('A2A 启动期间关闭或端口冲突，不遗留监听器', async () => {
 
 test('A2A 自定义卡片通过签名检查后仍须与实际端点和服务能力相符', async () => {
   const agent = new TaskAgent();
-  const source = new A2aHttpServer({ agent, port: 0 });
+  const source = new A2aHttpServer({ defaults: DEFAULTS, agent, port: 0 });
   let value: A2aAgentCard;
   try {
     const response = await fetch(new URL('/.well-known/agent-card.json', await source.listen()));
@@ -181,7 +187,7 @@ test('A2A 自定义卡片通过签名检查后仍须与实际端点和服务能�
   const verified = vi.spyOn(A2aCardVerifier, 'verify');
   try {
     for (const capability of ['wrong-url', 'streaming', 'pushNotifications', 'extendedAgentCard']) {
-      const server = new A2aHttpServer({ agent, port: 0, card: { value, trustedSpki: 'fixture' } });
+      const server = new A2aHttpServer({ defaults: DEFAULTS, agent, port: 0, card: { value, trustedSpki: 'fixture' } });
       verified.mockImplementationOnce(async () => ({
         ...value,
         supportedInterfaces: value.supportedInterfaces.map((entry) => ({
@@ -198,7 +204,7 @@ test('A2A 自定义卡片通过签名检查后仍须与实际端点和服务能�
 });
 
 test('A2A 未就绪返回 503，读取中途断连不再派发任务或写响应', async () => {
-  const server = new A2aHttpServer({ agent: new TaskAgent(), port: 0 });
+  const server = new A2aHttpServer({ defaults: DEFAULTS, agent: new TaskAgent(), port: 0 });
   const handler = server as unknown as { handle(request: Readable, response: EventEmitter): Promise<void> };
   const reply = () => Object.assign(new EventEmitter(), { writeHead: vi.fn(), end: vi.fn(), destroyed: false });
   const early = reply();
@@ -228,11 +234,11 @@ test('A2A 未就绪返回 503，读取中途断连不再派发任务或写响应
 test('A2A 监听入口拒绝非法配置和报文，并限制租户列表与请求体大小', async () => {
   const agent = new TaskAgent();
   for (const invalid of [{ maxTasks: 0 }, { maxBodyBytes: 0 }, { tenantTokens: {} }, { tenantTokens: { ' ': 'bad' } }]) {
-    assert.throws(() => new A2aHttpServer({ agent, ...invalid }));
+    assert.throws(() => new A2aHttpServer({ defaults: DEFAULTS, agent, ...invalid }));
   }
-  assert.throws(() => new A2aHttpServer({ agent, token: 'single', tenantTokens: { a: 'one' } }), /互斥/u);
-  await assert.rejects(new A2aHttpServer({ agent, port: 65536 }).listen(), /端口非法/);
-  const server = new A2aHttpServer({ agent, port: 0, allowedTenants: ['a'], tenantTokens: { a: 'one', b: 'two' }, maxBodyBytes: 128 });
+  assert.throws(() => new A2aHttpServer({ defaults: DEFAULTS, agent, token: 'single', tenantTokens: { a: 'one' } }), /互斥/u);
+  await assert.rejects(new A2aHttpServer({ defaults: DEFAULTS, agent, port: 65536 }).listen(), /端口非法/);
+  const server = new A2aHttpServer({ defaults: DEFAULTS, agent, port: 0, allowedTenants: ['a'], tenantTokens: { a: 'one', b: 'two' }, maxBodyBytes: 128 });
   assert.throws(() => server.url, /尚未监听/);
   try {
     const url = await server.listen();
