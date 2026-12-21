@@ -353,7 +353,6 @@ export class ChromeProcess {
     if (!Number.isInteger(port) || port <= 0) {
       return null;
     }
-    /* v8 ignore next 1 */
     const rawPath = (pathLine ?? '').trim();
     const path =
       rawPath === '' ? '/devtools/browser' : rawPath.startsWith('/') ? rawPath : `/${rawPath}`;

@@ -389,7 +389,6 @@ export class WorkbenchServer {
             throw new HttpError(409, `回答与当前挂起提问不匹配（错位 / 过期 / 重复）`);
           }
           // 结构不可达：上方 pendingAsk 与此处 answer 之间无 await，同会话 pending 不可能在此消失。
-          /* v8 ignore next 5 */
           if (!this.hub.answer(sessionId, answers)) {
             this.json(response, 409, { error: `该会话没有挂起提问` });
             return;
@@ -495,10 +494,6 @@ export class WorkbenchServer {
     });
     response.write(`retry: ${String(SSE_RETRY_MS)}\n\n`);
     let closed = false;
-    /** 收尾（响应关闭、背压断连、回放失败与服务端停止共用）。 */
-    // 结构不可达：finish 的占位箭头函数必被下方真实实现覆盖，永不被调用（fn 计数无执行路径）。
-    /* v8 ignore next */
-    let finish: () => void = () => undefined;
     /** 已发送事件 id（回放与直播缓冲可能含同一条：`sessionEvents()` 的历史 ∪ 直播 + buffered）。 */
     const sentIds = new Set<string>();
     const send = (event: SessionEvent): void => {
@@ -545,7 +540,8 @@ export class WorkbenchServer {
       if (!closed) response.write(': ping\n\n');
     }, HEARTBEAT_MS);
     heartbeat.unref();
-    finish = (): void => {
+    /** 收尾（响应关闭、背压断连、回放失败与服务端停止共用）。 */
+    const finish = (): void => {
       if (closed) return;
       closed = true;
       clearInterval(heartbeat);

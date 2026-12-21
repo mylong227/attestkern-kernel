@@ -1,26 +1,19 @@
 # 架构（AttestKernel）
 
-> 可嵌入的 agent 内核：四层单向依赖、一个组合根、可替换端口；模型与宿主均通过端口接入。
+> AttestKernel 由宿主装配，模型、工具、存储和策略通过端口接入。
+> 按责任查找源码、配置和测试，请看[模块手册](modules/README.md)。逻辑归属见 [ADR-001](adr/ADR-001-module-map-and-core-isolation.md)。
 >
 > 机检：`npm run boundary:check`（源码文本规则）、`npm run arch:check`（运行时依赖图：环 / 跨层边 /
 > 本文件快照一致）。刷新本文快照：`npm run arch:update`。
 
-## 1. 四层与依赖方向
+## 1. 源码分层与依赖方向
 
 ```text
-entry      src/*.ts（16 个根文件；完整清单以本文件末尾的机检快照为准）
-   │  可依赖任意层——入口只做再导出，不承载业务
-   ▼
-kernel     src/kernel（主循环 / 上下文 / 门禁 / 适配器 / 组合根 / 回执）
-   │  只依赖 contracts + kernel；protocols 仅组合根两处已声明例外（见下）
-   ▼
-protocols  src/protocols（MCP / ACP / AG-UI 协议实现）
-   │  只依赖 contracts + foundation + protocols；取用内核能力只经公开 HostFacade/AgentPort 端口
-   ▼
-foundation  src/foundation（纯算法叶子：JCS/JSON-RPC/Canonical/Shape/脱敏/错误；零 I/O/env）
-   │  只依赖 foundation（任何层均可直连，不属内核能力）
-   ▼
-contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）——依赖图的叶子
+entry       src/*.ts           公开具名导出，顶层 SDK 由 src/index.ts 提供
+kernel      src/kernel         主循环、组合根与能力实现，可使用 contracts 和 foundation
+protocols   src/protocols      通过宿主端口调用能力，可使用 contracts 和 foundation
+foundation  src/foundation     纯计算和基础值，禁止读取环境和执行 I/O
+contracts   src/contracts      端口、类型和错误契约
 ```
 
 | # | 规则 | 落点与判据 |
@@ -34,17 +27,16 @@ contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）�
 （Tarjan SCC 找运行时环、跨层边是否落在声明例外里、`import type` 不计运行时边）。两者都是 fail-closed：
 违规即退出码 1。
 
-## 1.1 三个横切入口
+## 1.1 横切入口
 
 | 入口 | 类 / 位置 | 纪律 |
 | ---- | --------- | ---- |
-| 配置 | `KernelEnv` + `ENV`（`src/kernel/config/kernelEnv.ts`）；`ConfigSections`（`configSections.ts`） | 全仓唯一可读 `process.env` 的类；变量名经 `ENV` 登记表类型检查；`ResolvedConfig` 字段按 6 个语义分区提供冻结只读视图（字段总数与归属以 `drift:check` 的 `config.fields`、`CONFIG_SECTION_KEYS` 与 `tests/unit/configSections.test.ts` 为准，此处不重复易变数字；分区内与跨分区均无重复字段）；裸 `runtime.config.*` 读取为 0（boundary 规则 9；`config.bareReads` 预算 0） |
-| 工具副作用 | `ToolExecutionGate`（`src/kernel/core/stepToolExecutor.ts`） | 审批 → 沙箱 → 授权 → CTA 一条链；`ShellTool` 不重复裁决 |
+| 配置 | `KernelEnv`、`ENV`、`ConfigSections` | `src` 中只有 `src/kernel/config/kernelEnv.ts` 可直接读取 `process.env`。变量名由 `ENV` 登记。`CONFIG_SECTION_KEYS` 将 `ResolvedConfig` 映射到只读分区，归属由 `tests/unit/configSections.test.ts` 校验。用 `npm run boundary:check` 和 `npm run drift:check` 检查越界读取。 |
+| 工具副作用 | `StepToolExecutor`（`src/kernel/core/stepToolExecutor.ts`） | 经 `ToolGate` 审批和沙箱裁决，再检查授权与 CTA。拒绝和异常均需返回配对结果。 |
 | 非工具副作用 | `EffectExecutor`（`src/kernel/core/effects/effectExecutor.ts`） | 长时程验证 / workflow 隔离提交统一走“裁决 → 审计 → 执行”；拒绝抛 `EffectDeniedError` |
 | 会话 | `Session` + `SessionStateStore`（`src/kernel/core/session/`） | 身份 / 跨回合状态 / 回合计数 / close 生命周期 / 当前回合租约由 Agent 持有，无静态可变状态 |
 
-工具路径与非工具路径**不互相包一层**：前者已由 ToolExecutionGate 统一门禁，后者走 EffectExecutor；
-重复裁决会让“同一副作用两次 check”成为新的不一致源。
+工具调用走 `StepToolExecutor`，非工具副作用走 `EffectExecutor`。一次副作用只在所属路径裁决。
 
 ## 2. 组合根链路
 
@@ -53,14 +45,15 @@ contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）�
  └─ AttestKernel.create(input)（kernel/bootstrap/attestKernel.ts）
      ├─ AttestKernelAssembler.assemble
      │   ├─ 回执链 / 工作台 hub / 事件扇出（events、userResponder 指向它们）
-     │   ├─ ConfigFactory.build(partial) → ResolvedConfig
+     │   ├─ ConfigSnapshotComposer.apply → ConfigFactory.build → ResolvedConfig
      │   ├─ Runtime.createRuntime(config) → AttestRuntime
      │   ├─ new Agent(runtime) → 主循环
      │   └─ 插件 / MCP 客户端与服务端（可选，失败即整体失败）
      └─ new AttestKernel(parts)：runTask / resume / fork / cancel / close
 ```
 
-- `ConfigFactory.build` 是 `ResolvedConfig` 唯一构造者，接收宿主局部配置并填充、装配、校验。
+- 启动装配器先应用 `moduleManifest.ts` 中登记的配置切片，再交给 `ConfigFactory.build` 装配。
+  当前清单只覆盖模型访问与费用控制，其他配置继续使用原有校验。具体字段见 [API 配置表](API.md#4-配置)。
   `Runtime.createRuntime` 将 model/tools/storage/events/sandbox/approvals 登记进 `Container`，
   构造 `ToolGate`、`SupervisorKernel` 和台账；`runtime.config` 为只读事实源，`AttestKernel.config` 原样转发。
 - 仅组合根可同时依赖端口与适配器；core/context 只认端口。分步接入见 `examples/headless.mjs`：
@@ -82,7 +75,7 @@ Agent.runTask(prompt) → continueSession（同 sessionId 单飞 → hydrate →
 
 - **回合策略（`TurnPolicy`）**：步数上限、token 预算（软/硬）、成本信封、失控护栏统一在
   `src/kernel/core/turn/turnPolicy.ts` 的 `TurnPolicy` 值对象；装配项按「策略 / 服务 / 完成判定」
-  三组收敛进 `TurnRunnerOptions`（6 项），完成口径由 `TurnCompletionJudge` 裁决。
+  分组传入 `TurnRunnerOptions`，完成口径由 `TurnCompletionJudge` 裁决。
 - **`StepToolExecutor`** 是工具调用的唯一落地链：`ToolGate`（审批 / 沙箱 / 计划态 / 监督否决 / 角色）
   → 资源域闸与并行调度 → 执行（语义等价时 native FFI 接管，否则 JS 实现；任何环节抛错都不回退重跑）
   → 结果管线 → 事件落流。门禁拒绝、解析失败、链路异常都要补录一条失败 `tool_result`。
@@ -106,17 +99,18 @@ R1–R5 的执行路径与边界：
   → `AgentPort`；标准卡片验签、任务执行、挂起恢复、取消及关闭形成完整链路。
 - **R9/R10**：在线与存档回退共用检索前缀；模型工具经长期记忆端口查询历史，历史索引不随当前视图剪枝丢失。
 
-## 4. 三层生命周期与状态归属
+## 4. 生命周期与状态归属
 
 | 层 | 持有者 / 生命周期 | 状态归属 | 收尾 |
 | -- | ----------------- | -------- | ---- |
-| 会话 | `AgentSessionRuntime` + `SessionStateStore`（Agent 实例持有，跨回合） | 前缀计量（`ContextPrefixMeter`）、工具暴露稳定集（`ToolPlanState`，跨回合只增） | 释放单飞槽位、write-behind flush、全量落盘；状态按 LRU 上限 64 个会话整条回收 |
+| 运行实例 | `AttestKernel` 与 `AttestRuntime` | 已解析配置、模型与工具端口、实例资源 | 宿主在 `finally` 中等待 `kernel.close()`，停止接收输入并等待在跑回合收尾 |
+| 会话 | `AgentSessionRuntime` + `SessionStateStore`（Agent 实例持有，跨回合） | 前缀计量（`ContextPrefixMeter`）、工具暴露稳定集（`ToolPlanState`，跨回合只增） | 释放租约、刷新写入并保存事件，按会话回收状态 |
 | 回合 | `TurnRunner`（每回合新建） | 预算累计与读数（逐步捕获）、完成判定状态（闸门 / reviewer / 待办）、成本信封基线 | `closeTurn` 产出 `TurnOutcome`（`steps` / `truncated` / `aborted` / `verificationState`），读数入 `AgentTurnFinalizer` 台账 |
 | 步 | `StepRunner`（每回合新建） | 本步投影与实测：`usageOfLastStep` / `contextOfLastStep` / `toolCallsOfLastStep` | 事件经 recorder 落流；步级无跨回合状态 |
 
 归属原则：**状态跟着它的最外层复用处走**。会话级状态若退回进程级静态表，Runtime 之间就不再隔离；
 回合级状态若留到下一回合，失败回合的读数与基线就会污染下一步。`SessionStateStore` 因此没有静态可变状态，
-`TurnRunner` / `StepRunner` 因此每回合、每步重建。
+每回合重新构造 `TurnRunner` 与 `StepRunner`，每步更新投影与用量。
 
 上下文投影的归属也在步：`StepContextBuilder` 把事件日志投影成消息列表，压缩游标跨步复用、压缩本身
 确定性（见 §6），工具 schema 预算按本轮可见集计算——投影是**步**的函数，不是全局状态。
@@ -135,7 +129,7 @@ R1–R5 的执行路径与边界：
 | MCP | `McpConnectorPort` / `McpServerConfig` | `AttestKernel.create({ mcp: { connector }, mcpServers, mcpServe })` |
 
 纪律：先定端口（`src/contracts/ports/`），再写实现（`src/kernel/` 或 `src/protocols/`）；新增公开符号
-先进子路径，顶层只留稳定面（`npm run api:check` 锁 60）；新增能力必须同时有判据与接线落账。
+按 [ADR-004](adr/ADR-004-public-api-layering.md) 确定公开层级，通过 `npm run api:check` 核对稳定签名。新增能力应提供消费端契约测试。
 
 ## 6. 四个不变量
 
@@ -171,8 +165,8 @@ R1–R5 的执行路径与边界：
 | entry | 16 | 1,081 | 0 | 356 |
 | contracts | 843 | 18,187 | 29 | 0 |
 | foundation | 28 | 1,974 | 3 | 0 |
-| kernel | 1939 | 167,644 | 2332 | 420 |
-| protocols | 249 | 16,902 | 157 | 105 |
+| kernel | 1939 | 167,554 | 2332 | 420 |
+| protocols | 249 | 16,900 | 157 | 105 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**

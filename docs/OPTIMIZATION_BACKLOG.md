@@ -29,10 +29,14 @@
   - 第十批已将 [`/protocols`](../src/protocolsPublic.ts) 的 14 处通配转发改为具名导出，保留全部 140 个名称。[兼容测试](../tests/coverage/wave4/receipts-evolution/zero/rootEntries.zero.test.ts)覆盖与 `/mcp` 和 `/embed` 共用的 8 个导出。
   - 第十一批已将 [`/agui`](../src/agui.ts) 改为具名导出，保留全部 41 个名称。事件映射、事件流、协议一致性和 HTTP 服务测试均通过该入口调用。
   - 第十二批已将 [`pluginRegistry.ts`](../src/kernel/plugin/pluginRegistry.ts) 和 [`registrySources.ts`](../src/kernel/plugin/registrySources.ts) 改为具名导出，保留 `/runtime` 的插件注册接口。`src` 通配转发已清零，[存量清单](../scripts/api-wildcards.json)保留空数组，继续检查新增转发。
-  - 5.5 仍待替代入口正式发布并公告弃用满一个 minor 版本后复核旧别名和转发。下一项按 5.6 核对现有包外测试，从顶层 SDK 配置解析开始补齐缺口。
-- [ ] 5.6 每个承诺入口用包外视角做黑盒测试，覆盖配置、扩展失败、回执和安全拒绝。保留迁移所需的行为测试，逐步合并只检查路径或实现细节的重复用例。
-- [ ] 5.7 补模块端口契约、属性测试和关键域变异测试，逐条处理覆盖率豁免。覆盖率分层调整前先建立等效证据并记录 ADR，维持现有门槛。
-- [ ] 5.8 对齐架构、API、运维、发布和模块文档。模块说明需写明责任、不变量、入口、配置和测试方式。易变数字由脚本产生，历史说明归入 ADR 或变更记录。
+  - 5.5 仍待替代入口正式发布并公告弃用满一个 minor 版本后复核旧别名和转发。
+- [x] 5.6 [包外契约测试](../tests/contract/sdkPackage.test.ts)已覆盖当前稳定 SDK 的配置和安全拒绝，以及扩展失败与回执复核。四组用例共用包加载和进程清理逻辑。保留迁移所需的行为测试，随模块迁移逐步合并只检查路径或实现细节的重复用例。
+  - 首批已补[顶层 SDK 配置契约](../tests/contract/sdkPackage.test.ts)。[包外宿主](../tests/fixtures/sdk-consumer/config.mjs)检查默认值、显式零值优先级、记忆范围规范化、预算和模型重试非法值拒绝。未知键问题见 1.6。
+  - 第二批已补[模型扩展注册失败](../tests/fixtures/sdk-consumer/modelRegistry.mjs)。扩展与内置模型重名、两个扩展重名均抛出 `CONFIG_ERROR`。失败前后创建的默认表都保留原模型，移除冲突后可以重新注册。
+  - 第三批已补[回执签发与复核](../tests/fixtures/sdk-consumer/receipts.mjs)。包外宿主通过 `/receipts` 验证 JSON 传递后的回执和签名摘要，覆盖缺少信任根、中间回执被改、尾条丢失。Node 24.22.1 下 `JoseReceiptSigner.publicSpki()` 触发 `DEP0203` 弃用警告，待回执模块处理。
+  - 第四批已补[安全拒绝](../tests/fixtures/sdk-consumer/safety.mjs)。全放行审批与直通沙箱组合在未明确确认风险时返回 `CONFIG_ERROR`。缺省审批、询问无人应答、审批放行但沙箱拒绝时，工具均未执行。审批和沙箱都放行时只执行一次。每次调用都按调用标识配对一条结果，回合正常结束。
+- [x] 5.7 已补[端口失败与运行实例隔离契约](../tests/contract/runtimePortFailures.test.ts)、[审批](../tests/property/approvalPriority.property.test.ts)与[存储](../tests/property/storageAppend.property.test.ts)属性测试及关键域变异守卫。[豁免索引](../defaults/v8-ignore-index.json)逐项绑定代码、责任目录、依据与移除条件。无豁免对照和分层调整前的等效判据见 [ADR-008](adr/ADR-008-coverage-evidence.md)。覆盖率范围和门槛保持不变。
+- [x] 5.8 已对齐[架构](ARCHITECTURE.md)、[API](API.md)、[运维](OPERATIONS.md)、[发布](RELEASE.md)和[收敛基线](CONVERGENCE.md)。[模块手册](modules/README.md)列出责任、不变量、入口、配置与测试。`npm run docs:modules` 生成索引和引用统计，`npm run docs:modules:check` 校验一致性。历史记录归入 [ADR](adr/README.md) 与[变更记录](../CHANGELOG.md)。
 
 ## 阶段 2 遗留 · 清理不必要的静态服务
 
@@ -52,6 +56,7 @@
 - [ ] 1.4 拆分 `ConfigFactory`、`ConfigBuilder`、`ConfigSections`、`ConfigValidation` 与 `ConfigFieldGuard` 的重复装配。每个已迁字段只保留一套 schema、校验与默认值。
 - [ ] 1.5 逐键核对旧别名、错误值、兼容转换和 `defaults/*.json` 的真实使用者。明确旧键弃用和删除条件，避免误删安全默认值。
 - [ ] 1.6 补齐非法类型、未知键、边界值、跨字段冲突和安全档位的启动拒绝测试。仅批准的非安全项允许带来源的回退，补脱敏摘要与显式策略更新记录。
+  - 5.6 包外实测发现，JavaScript 宿主向 `AttestKernel.create` 的 `config` 传入 `unknownKey: true` 后仍能启动。需按 `AttestConfig` 的可写字段拒绝未知键并补 `CONFIG_ERROR` 反例，保留 SDK 允许的端口注入。
 - [ ] 1.7 将字段归属、真实消费、文档和测试的一致性检查从已迁切片扩展至全部配置，清掉手工透传和重复兜底。
 
 ## 阶段 3 遗留 · 模块边界和装配

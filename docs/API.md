@@ -1,7 +1,7 @@
 # API
 
 > 对象：把 AttestKernel 嵌进宿主进程、为它造 UI、或对它的执行做离线复核的开发者。
-> 口径：签名与行为以本仓源码为准；顶层 60 个符号及其公开声明由签名快照锁定（`npm run api:check`），子路径不承诺
+> 顶层符号及其公开声明由签名快照锁定（`npm run api:check`）。子路径不承诺
 > 兼容（见 [BOUNDARY.md](BOUNDARY.md)）；端到端脚本见 [examples/embed.mjs](../examples/embed.mjs)、[examples/headless.mjs](../examples/headless.mjs)。
 
 ## 1. 安装与最小示例
@@ -14,41 +14,71 @@ node examples/headless.mjs    # 手动挑端口接线
 
 仓库内跑示例先 `npm run build`：示例用包名 `@attestkern/kernel` 自引用 `dist/`。
 
-### 1.1 一次接入：`AttestKernel.create` 六行装配
+### 1.1 通过 `AttestKernel.create` 接入
 
 ```js
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AutoApproval, MemoryStorage, MockModel, AttestKernel, PassthroughSandbox } from '@attestkern/kernel';
+import { MemoryStorage, MockModel, AttestKernel, PolicySandbox } from '@attestkern/kernel';
 
+const workspaceRoot = await mkdtemp(join(tmpdir(), 'attestkern-embed-example-'));
 const kernel = await AttestKernel.create({
-  workspaceRoot: await mkdtemp(join(tmpdir(), 'attestkern-embed-example-')),
+  workspaceRoot,
   model: new MockModel(),            // 生产换 OpenAiCompatibleModel / AnthropicModel / 自实现 ModelPort
   storage: new MemoryStorage(),      // 生产换 JsonlStorage(dir) 或自实现 StoragePort
-  approvals: new AutoApproval(),     // 生产换 RuleApproval；不传落 DenyApproval（fail-closed）
-  sandbox: new PassthroughSandbox(), // 生产不传：内核探测 OS 隔离，探测不到落 PolicySandbox 并告警
-  // `auto` + `passthrough` 是「放权审批 × 非隔离沙箱」的危险组合，必须显式承认风险才允许装配
-  // （缺省抛 CONFIG_ERROR；受控环境才这样写，生产请换 OS 级沙箱或 RuleApproval）。
-  riskAcknowledgement: 'unsafe-adapter-combination',
+  sandbox: new PolicySandbox({ workspaceRoot, allowCommands: false }),
+  // 省略 approvals 时采用 DenyApproval。生产隔离要求见运维手册。
   receipts: { persist: true },       // 回执链落盘（<workspace>/.attestkern/receipts）
 });
 
 try {
   const result = await kernel.runTask('用一句话介绍自己');
+  await kernel.receipts?.flush();
   console.log(result.finalText, kernel.capabilities().receipts?.count ?? 0); // 文本 + 已入链回执数
 } finally {
   await kernel.close(); // 幂等：取消在跑回合 → 有界 drain → 关 MCP/工作台 → 落完回执
 }
 ```
 
-`examples/embed.mjs` 与上例同形，另带 `maxSteps: 4`。`create` 还负责工作台（opt-in）/ MCP / 遥测 /
-执行证书的装配（各自有显式开关，未开启即零开销），并代理 `runTask` / `resume` / `fork` / `cancel`。
+仓库内的[嵌入示例](../examples/embed.mjs)展示了如何限制步数。`create` 还可按配置装配工作台、MCP、
+遥测和执行证书，并代理 `runTask`、`resume`、`fork` 和 `cancel`。
 
 `runTask` 新建时遇到已有会话会报 `CONFLICT`，续跑请用 `resume(id, prompt)`。
 `persisted === false` 时不签发证书。已保存但签发失败时，结果含 `certificateError`。
 
 ### 1.2 手动接线：`ConfigFactory` + `Runtime` + `Agent`
+
+```js
+import {
+  Agent, ConfigFactory, MemoryStorage, MockModel, PolicySandbox,
+  Runtime, SilentEventPort,
+} from '@attestkern/kernel';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const workspaceRoot = await mkdtemp(join(tmpdir(), 'attestkern-kernel-example-'));
+const config = ConfigFactory.build({
+  workspaceRoot,
+  maxSteps: 4,
+  model: new MockModel(),
+  storage: new MemoryStorage(),
+  events: new SilentEventPort(),
+  sandbox: new PolicySandbox({ workspaceRoot, allowCommands: false }),
+});
+const runtime = await Runtime.createRuntime(config);
+try {
+  const result = await new Agent(runtime).runTask('用一句话介绍自己');
+  console.log(result.finalText);
+} finally {
+  await runtime.dispose();
+}
+```
+
+这个例子只启动主循环。手动接线时，工作台、MCP、回执、遥测和执行证书需自行装配。
+
+### 1.3 协议与记忆
 
 `await kernel.serveA2a({ token: 'host-issued-token' })` 显式启动 A2A 1.0 JSON-RPC 服务，
 句柄的 `url` 为实际端点；`kernel.close()` 取消任务并释放监听。请求携带
@@ -68,38 +98,12 @@ try {
 `rename` 仅接受 `old_path/new_path`。`remember.validAt` 指定生效时间，
 `recall.asOf/knownAt` 指定有效/认知时点；未提供时点能力的端口拒绝历史查询。
 
-```js
-import {
-  Agent, AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox,
-  Runtime, SilentEventPort,
-} from '@attestkern/kernel';
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir, join } from 'node:os';
-
-const config = ConfigFactory.build({
-  workspaceRoot: await mkdtemp(join(tmpdir(), 'attestkern-kernel-example-')),
-  maxSteps: 4,
-  model: new MockModel(),
-  storage: new MemoryStorage(),
-  events: new SilentEventPort(),
-  approvals: new AutoApproval(),
-  sandbox: new PassthroughSandbox(),
-  // 同上：危险组合必须显式承认；生产接线请把 approvals 换成 RuleApproval 或注入 OS 级沙箱。
-  riskAcknowledgement: 'unsafe-adapter-combination',
-});
-const result = await new Agent(Runtime.createRuntime(config)).runTask('用一句话介绍自己');
-console.log(result.finalText);
-```
-
-与 `create` 的差别：手动接线只有主循环；工作台、MCP、回执、遥测、执行证书需自行装配。
-
 ## 2. 语义子路径与顶层公开面
 
-除顶层 60 符号外，应用优先使用 curated 子路径（每个都是纯再导出桶）；完整 16 条清单见 §3。
+宿主优先使用顶层 SDK。需要特定能力时按第 3 节选用具名子路径。模块配置、可运行的测试和由脚本生成的入口统计见[模块手册](modules/README.md)。
+构建会核对 `package.json` 中每个导出目标。入口兼容性与迁移政策见 [ADR-004](adr/ADR-004-public-api-layering.md)。
 
-`exports` 共 18 条（2 根 + 16 curated）；`api:check` 与构建时导出闭包检查核对本包承诺面。
-
-## 2.2 顶层公开面（60 符号）
+## 2.2 顶层公开面
 
 仓库中的 `npm run api:check` 从 `src/index.ts` 出发，读取 TypeScript 生成的声明，核对签名快照 `scripts/api-golden.json`。`exports` 记录导出名称以及能否作为运行时值使用，`declarations` 记录声明和它们引用的项目内类型。类型被记录并不意味着它可以直接从包入口导入。检查保留重载顺序、泛型约束、构造器、参数可选性、返回值与公开字段，忽略注释、实现体和私有字段。
 
@@ -170,7 +174,7 @@ console.log(result.finalText);
 - `AuditPackVerdict` — 复核结论（ok / compliant / signatureChecked / problems / verdicts）。
 - `JoseReceiptSigner` — EdDSA 回执签名器：`create({ kid, privateKey? })`、`publicSpki()`。
 
-## 3. 子路径入口（16 个 curated + 根）
+## 3. 子路径入口
 
 | 子路径 | 用途 | 典型导入 |
 | --- | --- | --- |
@@ -224,7 +228,7 @@ console.log(result.finalText);
 内部模块新增的符号不会自动对宿主公开。新代码优先用顶层 `@attestkern/kernel` 稳定入口，
 其他能力按用途从 `/eval`、`/receipts`、`/embed` 等子路径导入。
 
-三个[宿主示例](../examples/host-integration/README.md)均已迁离 `/runtime` 和 `/adapters`。测试仍有旧入口引用。
+[宿主示例](../examples/host-integration/README.md)已迁离 `/runtime` 和 `/adapters`。测试仍有旧入口引用，见[使用统计](modules/README.md#仓内入口引用)。
 架构负责人按[导入迁移对照表](#导入迁移对照表)跟进。已列明替代的旧宿主接口从替代方案正式发布并公告弃用起保留一个完整的 minor 版本。其他尚无替代的接口单独评估。
 待存量调用迁完、稳定入口签名快照和宿主用例覆盖所需能力后，计划在 1.0 前移除 `src/runtimePublic.ts` 和
 `package.json` 的 `./runtime` 子路径。此项破坏性变更需在 CHANGELOG 和 ADR 中记录。
@@ -320,8 +324,10 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 **默认 fail-closed**（不配置也不放开）：审批缺省 `DenyApproval`；提权缺省 `DenyEscalation`；
 沙箱缺省**探测** OS 级隔离，探测不到落 `PolicySandbox` 并 warn，不静默当成已隔离；
-未知键 / 类型越界 → `CONFIG_ERROR` 启动即失败；一次接入另开三档审计默认
+`AttestKernel.create` 会在启动时以 `CONFIG_ERROR` 拒绝非法预算比例、重试次数或空白记忆范围。一次接入还会开启三项审计默认值
 `auditRecords: true`、`effectJournal: true`、`ctaMode: 'shadow'`（可显式关）。
+
+**已知限制**。文件配置有独立的键白名单。JavaScript 宿主通过 `AttestKernel.create({ config })` 传入未知字段时，当前可能静默忽略该字段。请按下表核对字段名，尤其是安全和预算设置。
 
 <!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->
 **用户可写 `AttestConfig` 顶层字段（110 个；生成自 `src/contracts/ports/config/attestConfig.ts`，此表由脚本生成勿手改）。宿主通过 `AttestKernel.create({ config })` 注入。文件 `attestkern.json` 仅支持 `FileConfig` 白名单，不接受运行时端口：**
@@ -578,12 +584,11 @@ class BudgetExceededError extends AttestError { limitUsd; spentUsd; model }
 新代码必须优先选用语义码，未分类点数受 `errors.unknownSites` 棘轮约束只降不升。
 
 - `AttestError` / `ErrorCode` / 两个子类都在顶层，可 `instanceof` 与按 `code` 分支；新增错误码只追加不改值。
-- `CancelledError`（`reason` = `'user' | 'timeout' | 'loop-guard' | 'shutdown' | 'parent' | { custom }`）由主循环
-  在步边界与在飞请求中断时抛出；它**不在公开面**，catch 侧按形状识别（`instanceof` 或
-  `error.name === 'CancelledError'`；`AgentResult.aborted` 是同一事实的机读出口）。
-- 取消语义：`kernel.cancel(reason = 'user', sessionId?)`；不传
-  `sessionId` 即**取消全部在跑会话**（服务端 / 协议桥必须显式传，否则并发回合误伤）。已产生事件仍会落盘，
-  回合以 `aborted: true` 收尾而非抛给宿主。
+- 调用 `kernel.cancel(reason = 'user', sessionId?)` 时，请传入目标会话标识。省略标识会取消该实例上全部在跑会话。
+  用户取消时，等待中的 `runTask` 会拒绝。宿主按 `error.name === 'CancelledError'` 和 `error.reason` 区分取消与故障，
+  无需导入内部异常类。已产生的事件仍会保存。`AgentResult.aborted` 只用于回合失控熔断。
+- 工具执行超时时，运行时取消本次工具请求，写入 `errorCode: 'timeout'` 的失败结果，模型仍可继续收尾。
+  审批或沙箱不可用时，工具不执行，对应结果标记 `policy-denial`。见[端口契约测试](../tests/contract/runtimePortFailures.test.ts)。
 - `BudgetExceededError` 之后同一预算下的模型调用继续 fail-closed 阻断，直到预算口径改变；`close()` 先
   `cancelCurrentRun('shutdown')` 再有界 drain（缺省 10s，`drainTimeoutMs` 可调）。
 
@@ -614,9 +619,13 @@ class JoseReceiptSigner {
 }
 ```
 
-复核读法：`ok` = 结构 / 链 / 验签全过（空包恒 false）；`compliant` 再叠加「全部锚定已验签」；不给
-`trustStore` 时 `signatureChecked: false`（「没查」不说成「查过」）。线性链只能检出中间篡改：要检出尾条
-改写 / 尾截断，必须把 `{ receiptCount, tailHash }` 从带外可信通道作为 `expected` 传入。
+读取 `AuditPacks.verify` 的结果时，单看 `ok` 无法确认来源。空包、断链或验签失败都会使 `ok` 为 `false`。
+如果没有提供 `trustStore`，结构完整的包仍可能返回 `ok: true`，此时 `signatureChecked` 和 `commitmentChecked` 均为 `false`。
+要确认全部回执验签通过，请同时检查 `ok` 和 `signatureChecked`。`compliant` 还要求全部回执的锚定都已验证通过。
+
+要检出尾条丢失，请通过独立可信通道取得 `{ receiptCount, tailHash }` 或签名摘要，作为 `expected` 传入。
+使用签名摘要时还需提供 `trustStore`，同时确认 `commitmentChecked` 和 `ok` 为 `true`，才能确认摘要签名有效且与审计包相符。
+完整示例见[包外回执复核](../tests/fixtures/sdk-consumer/receipts.mjs)。
 
 `kernel.receipts`（`receipts: false` 时为 `undefined`）：
 
@@ -646,7 +655,7 @@ exportDisclosurePack(selections: readonly { sessionId: string; indices: readonly
 
 ## 8. 兼容性
 
-- 顶层 60 符号与 curated 子路径只保证公开语义；增删改名须更新 `api:check` golden 并记 CHANGELOG。
+- 只有顶层 SDK 承诺兼容。修改公开签名时按第 2 节核对快照并记录迁移说明。子路径的过渡安排见第 3 节。
 - `pkg.subpaths` 只降不升，深路径闭包为 0；端口只增可选方法（`?`），必选方法属破坏性变更。
 
 ### HTTP 操作授权与硬预算

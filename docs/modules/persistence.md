@@ -1,0 +1,25 @@
+# 存储与恢复（persistence）
+
+## 责任
+
+持久化会话事件，支持读取、增量追加与恢复。
+
+## 不变量
+
+实现声明原子追加时，旧前缀必须逐项一致。同一前缀的并发写入不能彼此覆盖，失败后保留已写入的事件。
+
+## 入口
+
+从顶层通过 `StoragePort` 注入。内存实现见 `src/kernel/adapters/storage/memoryStorage.ts`。使用可选能力前检查后端声明。
+
+## 配置
+
+通过 `storage` 选择后端。`MemoryStorage` 只在当前实例保存数据。需要跨进程恢复时选择持久化后端并配置独占写入或会话租约。
+
+## 测试
+
+检查前缀冲突、并发追加、同名会话隔离和恢复时的租约约束。
+
+```sh
+npm test -- tests/property/storageAppend.property.test.ts tests/integration/sessionIntegrity.test.ts
+```

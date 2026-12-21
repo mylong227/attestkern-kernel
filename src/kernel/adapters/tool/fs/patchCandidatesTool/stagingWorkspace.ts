@@ -70,12 +70,10 @@ export class StagingWorkspace {
       await StagingWorkspace.copyIfPresent(root, path, 'dist');
       StagingWorkspace.linkIfPresent(root, path, 'node_modules');
       return new StagingWorkspace(path);
-    /* v8 ignore start */
     } catch (error) {
       await rm(path, { recursive: true, force: true }).catch(() => undefined);
       throw error;
     }
-    /* v8 ignore stop */
   }
 
   /**

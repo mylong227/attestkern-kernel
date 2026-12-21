@@ -165,7 +165,6 @@ export class BrowserSession implements BrowserActionPort {
         rmSync(owned, { recursive: true, force: true, maxRetries: 3 });
       // 平台/竞态边界：Windows 上浏览器刚退出时 profile 目录可能仍被短暂占用；
       // 该 catch 只在占用未释放时触发（进程内不可稳定构造）。
-      /* v8 ignore next 3 */
       } catch {
         /* best-effort */
       }

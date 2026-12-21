@@ -530,8 +530,9 @@ export class StepRunner {
         this.tokenBudget.record(request, { usage: failedUsage, attempts: error.attempts ?? 1 }, kind);
       }
       if (error instanceof ModelCallError) attempts = error.attempts ?? attempts;
+      // AbortSignal.throwIfAborted() 直接抛出 reason。仅转换该原值，保留适配器的结构化错误与用量。
+      if (request.signal?.aborted && error === request.signal.reason) StepCancellation.throwIfCancelled(request.signal);
       throw error;
-    /* v8 ignore next 1 */
     } finally {
       this.deps.recorder.usage(result?.usage ?? failedUsage, model.name, snapshot,
         kind === 'step' ? this.lastRequestHash : undefined, {

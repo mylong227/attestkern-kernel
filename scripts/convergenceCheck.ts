@@ -129,7 +129,7 @@ export class ConvergenceCheck {
       id: 'tests.v8IgnoreUnindexed',
       label: '未索引/失效的 v8 ignore 豁免',
       unit: '处',
-      measure: (root) => V8IgnoreIndex.unindexedCount(root),
+      measure: (root) => new V8IgnoreIndex(root).unindexedCount(),
     },
     {
       id: 'docs.bytes',

@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
+import type { JsonTestResults } from 'vitest/node';
 import { MutationGate } from '../src/kernel/eval/statistics/mutationGate.ts';
 import type { MutationSite } from '../src/contracts/ports/eval/mutationSite.ts';
 
@@ -47,7 +48,9 @@ class MutationRunner {
         unlinkSync(testPath);
         const report = MutationGate.check(this.copy);
         const affected = report.sites.filter((site) => !site.ok);
-        const red = !report.ok && affected.length > 0;
+        const expected = MutationGate.SITES.filter((site) => site.guardTest === guard);
+        const red = !report.ok && affected.length === expected.length &&
+          affected.every((site) => !site.testExists && expected.some((entry) => entry.invariant === site.invariant));
         console.log(`[guard-delete:${red ? 'RED' : 'FAIL'}] ${guard} broken=${String(affected.length)}`);
         allRed = allRed && red;
       } finally {
@@ -76,11 +79,27 @@ class MutationRunner {
   /** 先证明未变异守卫测试通过，避免把夹具故障误判成“变异被杀死”。 */
   private baseline(): boolean {
     const result = spawnSync(process.execPath, [
-      this.vitest, 'run', ...MutationGate.SITES.map((site) => site.guardTest), '--reporter=dot',
+      this.vitest, 'run', ...new Set(MutationGate.SITES.map((site) => site.guardTest)), '--reporter=dot',
     ], { cwd: this.copy, encoding: 'utf8', windowsHide: true, timeout: 120_000 });
     if (result.status === 0) return true;
     console.error(`[mutation:BASELINE_FAIL] ${String(result.stderr || result.stdout || result.error?.message || '')}`.slice(0, 500));
     return false;
+  }
+
+  /** 只接受指定文件中实际运行的失败用例。进程错误、收集失败或超时不能证明守卫有效。 */
+  private guardFailed(reportPath: string, guard: string): boolean {
+    try {
+      const report = JSON.parse(readFileSync(reportPath, 'utf8')) as JsonTestResults;
+      const [suite] = report.testResults;
+      if (!suite || report.testResults.length !== 1 || resolve(suite.name) !== join(this.copy, guard) ||
+          suite.message || suite.status !== 'failed' || report.success) return false;
+      const failed = suite.assertionResults.filter((item) => item.status === 'failed');
+      return failed.length > 0 && failed.length === report.numFailedTests && failed.every(({ failureMessages }) =>
+        failureMessages && failureMessages.length > 0 &&
+        failureMessages.every((message) => !/timed out|ERR_MODULE_NOT_FOUND|Cannot find (?:module|package)/iu.test(message)));
+    } catch {
+      return false;
+    }
   }
 
   /** 应用一次变异并确认定向守卫测试转红。 */
@@ -94,15 +113,12 @@ class MutationRunner {
     }
     writeFileSync(sourcePath, mutated, 'utf8');
     try {
+      const reportPath = join(this.copy, 'mutation-result.json');
+      rmSync(reportPath, { force: true });
       const result = spawnSync(process.execPath, [
-        this.vitest, 'run', site.guardTest, '--reporter=dot',
+        this.vitest, 'run', site.guardTest, '--reporter=json', '--outputFile', reportPath,
       ], { cwd: this.copy, encoding: 'utf8', windowsHide: true, timeout: 120_000 });
-      const output = `${String(result.stdout ?? '')}\n${String(result.stderr ?? '')}`;
-      // baseline() 已确认未变异版本全绿，故变异后测试进程任何**非零退出**都可归因于变异本身
-      // ——即变异被杀死。旧判据额外要求输出含 `Test Files N failed` 汇总行，但属性测试在
-      // 加载期直接抛错（harness.ts）时 vitest 不产生该行，导致被杀死的变异被误判为存活（假 FAIL）。
-      // 只把 spawn 自身失败（error，如 ENOENT）算作门禁故障——那种不是「测试判失败」。
-      const killed = result.error === undefined && result.status !== null && result.status !== 0;
+      const killed = result.error === undefined && result.status === 1 && this.guardFailed(reportPath, site.guardTest);
       console.log(`[mutation:${killed ? 'KILLED' : 'FAIL'}] ${site.invariant} status=${String(result.status)}`);
       if (!killed) {
         console.error(`${String(result.stderr || result.stdout || result.error?.message || '')}`.slice(0, 500));

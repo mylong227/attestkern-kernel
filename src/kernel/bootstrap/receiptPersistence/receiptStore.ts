@@ -176,13 +176,11 @@ export class ReceiptStore {
     throw new AttestError(ErrorCode.INTERNAL_ERROR, `写入回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
   }
   // 平台：chmod 在 Windows 上语义有限，失败吞掉；CI 无法构造该失败
-  /* v8 ignore start */
   try {
     chmodSync(path, 0o600);
   } catch {
     // Windows 上 chmod 语义有限：写失败不阻断（mode 已在创建时给 0600）。
   }
-  /* v8 ignore stop */
   return privateKey;
   }
 

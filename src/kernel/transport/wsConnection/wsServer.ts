@@ -31,7 +31,6 @@ export class WsServer {
       try {
         socket.destroy();
       // 平台防御：Node 的 socket.destroy() 对已销毁/已断开 socket 不抛错，catch 仅为极端平台差异兜底。
-      /* v8 ignore next 3 */
       } catch {
         // 已断开：忽略
       }

@@ -158,7 +158,6 @@ export class WorkspaceFileCoordinator {
         }
       }
       // 全部活跃时循环无法取得淘汰对象；守卫只为类型收口（语义上即「暂时超限」）。
-      /* v8 ignore next 1 */
       if (victimKey === undefined) return; // 全部活跃：宁可暂时超限，也不制造两个账本
       WorkspaceFileCoordinator.coordinators.delete(victimKey);
     }

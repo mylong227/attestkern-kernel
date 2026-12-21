@@ -107,6 +107,7 @@ test('R4/p03-3：拒绝路径也带机读码（permission 拒绝不被记成工�
   const call = { id: 'call-denied', name: 'write_file', arguments: { path: 'a.ts' } };
   pairing.reject(call, '策略拒绝（write_file）：用户拒绝', 'tool.denied', 'policy-denial');
   pairing.flush(call, 'failure');
+  assert.deepEqual(recorder.allEvents().map((event) => event.type), ['tool_call', 'tool_result']);
   const resultEvent = recorder.allEvents().find((event) => event.type === 'tool_result');
   assert.equal((resultEvent?.payload as { errorCode?: string }).errorCode, 'policy-denial');
 

@@ -40,7 +40,6 @@ export class WorkspaceFilePath {
    */
   public static foldCase(text: string): string {
     // 平台分支：单平台覆盖率只能覆盖一侧，按平台口径忽略。
-    /* v8 ignore next 1 */
     return WorkspaceFilePath.CASE_INSENSITIVE_PLATFORMS.has(process.platform)
       ? text.toLowerCase()
       : text;

@@ -198,8 +198,6 @@ export class BackgroundJobRegistry {
       return buffer.subarray(start).toString('utf8');
     } catch {
       return '';
-    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
-    /* v8 ignore next 1 */
     } finally {
       closeSync(fd);
     }

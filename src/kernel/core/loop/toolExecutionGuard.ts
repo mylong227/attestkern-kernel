@@ -154,28 +154,23 @@ export class ToolExecutionGuard {
         dispose: () => undefined,
       };
     }
-    // 初始值只是占位：promise executor 同步重写为真正的 reject，占位调用不可达。
-    /* v8 ignore next 1 */
-    let reject: (reason: Error) => void = () => undefined;
+    const raced = Promise.withResolvers<T>();
     const onAbort = (): void => {
-      reject(new CancelledError(CancelledError.reasonOf(signal)));
+      raced.reject(new CancelledError(CancelledError.reasonOf(signal)));
     };
-    const raced = new Promise<T>((resolve, rejectPromise) => {
-      reject = rejectPromise;
-      promise.then(
-        (value) => {
-          signal.removeEventListener('abort', onAbort);
-          resolve(value);
-        },
-        (error: unknown) => {
-          signal.removeEventListener('abort', onAbort);
-          rejectPromise(error);
-        },
-      );
-    });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        raced.resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        raced.reject(error);
+      },
+    );
     signal.addEventListener('abort', onAbort, { once: true });
     return {
-      promise: raced,
+      promise: raced.promise,
       dispose: () => {
         signal.removeEventListener('abort', onAbort);
       },

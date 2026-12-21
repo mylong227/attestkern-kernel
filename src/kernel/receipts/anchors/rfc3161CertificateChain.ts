@@ -145,7 +145,6 @@ export class Rfc3161CertificateChain {
       const notBefore = Date.parse(item.certificate.validFrom);
       const notAfter = Date.parse(item.certificate.validTo);
       // node 的 X509Certificate 恒给 RFC 5280 可解析时刻文本；此守卫只防未来实现漂移。
-      /* v8 ignore next 3 */
       if (Number.isNaN(notBefore) || Number.isNaN(notAfter)) {
         return fail(`证书有效期无法解析（subject=${String(item.certificate.subject)}）`);
       }

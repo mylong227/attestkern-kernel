@@ -75,8 +75,6 @@ export class LlamaCppModel implements ModelPort {
       return this.parseOutput(payload.body as OllamaChatResponse, payload.text);
     } catch (error) {
       throw this.guard.wrap(error, guard, `本地模型请求`);
-    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
-    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -100,8 +98,6 @@ export class LlamaCppModel implements ModelPort {
       const wrapped = this.guard.wrap(error, guard, `本地模型流式请求`);
       // R4/p21-2：取消同样保留已发生用量（旧实现上抛裸 AbortError，整条 usage 丢失）。
       throw CancelledModelCallError.attach(wrapped, request.signal, seen.usage);
-    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
-    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }

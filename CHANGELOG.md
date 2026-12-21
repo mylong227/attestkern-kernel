@@ -1,4 +1,10 @@
-## Unreleased — 2026-12-15
+## Unreleased
+
+### 2026-12-21 · 端口契约和模块手册
+
+- 修复模型请求在途取消时向宿主抛出裸原因字符串的问题。宿主可以通过 `CancelledError` 的名称与 `reason` 识别取消。
+- 增加审批与存储的属性测试和变异守卫，区分工具调用丢失与结果丢失。撤掉不再需要的覆盖率豁免，保留项绑定具体代码、责任目录、证据和移除条件。
+- [模块手册](docs/modules/README.md)统一列出各责任边界、测试入口和自动生成的统计。架构、API、运维和发布文档改为引用现行契约，历史覆盖率基线见 [ADR-008](docs/adr/ADR-008-coverage-evidence.md)。
 
 ### Added
 - `A2aProtocol`、`A2aCardVerifier` 和类型 `A2aAgentCard` 可从 `@attestkern/kernel/embed` 导入。这三项在 `/protocols` 的旧导入随替代入口发布进入弃用期，保留一个完整的 minor 版本。服务端类、选项及任务类型沿用原入口。

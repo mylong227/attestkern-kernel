@@ -553,7 +553,6 @@ const ErrorMessageText = {
   of(error: unknown): string {
     // 两处调用点的 catch 只接 `resolveWithin` 抛出的 AttestError；String 分支是
     // 防御性兜底（未来 catch 面扩大时的类型安全出口），当前不可达。
-    /* v8 ignore next 2 */
     if (error instanceof AttestError) return `${error.code}: ${error.message}`;
     return String(error);
   },

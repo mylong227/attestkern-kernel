@@ -13,7 +13,8 @@
 
 ## Decision
 
-1. 确立以下 11 个逻辑模块（仅为边界与归属，不立即搬目录、不是 import 路径）：`foundation`、`runtime-core`、`model-access`、`tools`、`context-memory`、`policy-safety`、`audit-receipts`、`persistence`、`extensions-autonomy`、`protocols-host`、`evaluation-ops`。
+<!-- module-list -->
+1. 以下逻辑模块标识责任边界，实际源码和包入口见[模块手册](../modules/README.md)。模块清单包括 `foundation`、`runtime-core`、`model-access`、`tools`、`context-memory`、`policy-safety`、`audit-receipts`、`persistence`、`extensions-autonomy`、`protocols-host`、`evaluation-ops`。
 2. 允许依赖方向：
    - `foundation` 只依赖自己；无业务、无 I/O、无进程环境。
    - `runtime-core` 只依赖 `foundation` 与**自己声明的端口**（端口归消费方公开面，当前 `contracts/ports/**` 已声明端口沿用）。禁止 import 具体 config/adapter/security/receipts/context/policy/skill/governance 实现、协议实现，禁止运行时读 env；`import type` 也不得指向具体实现模块。

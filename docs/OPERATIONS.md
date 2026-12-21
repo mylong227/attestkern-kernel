@@ -1,6 +1,6 @@
 # 运维与嵌入（OPERATIONS）
 
-运维与嵌入方手册：起、配、存、看、修、收。事实以源码为准。
+从[模块手册](modules/README.md)定位负责模块、配置和定向测试。启动路径见[架构](ARCHITECTURE.md)，错误与取消见 [API](API.md#6-错误与取消)。
 
 MCP 生产连接固定到官方 `2026-07-28`，发现失败直接拒绝；`ATTESTKERN_MCP_PROTOCOL`
 只接受该版本或省略，旧版与 `auto/legacy` 配置不再回退。SDK 和原生客户端共享
@@ -15,10 +15,12 @@ MCP 生产连接固定到官方 `2026-07-28`，发现失败直接拒绝；`ATTES
 
 ## 2 配置体系
 
-落点：`configFieldSpecs.ts`（字段规格）｜`configError.ts`（键白名单/别名/域校验/合并/env 层）｜`defaults/*.json`（缺或坏即启动失败）｜`ATTESTKERN_*`（运维旋钮，不进 schema）。
+从 `AttestKernel.create` 启动时，`ConfigSnapshotComposer` 组合已登记的模型访问和费用预算切片，再交给 `ConfigFactory` 装配。
+查看 [API 配置表](API.md#4-配置)核对可写字段、派生字段及切片约束。排查配置时先区分文件输入与 JavaScript 宿主的 `config`。
+文件加载器检查键名，直接传给 SDK 的未知字段仍可能被忽略，部署前应核对实际启用的审批、沙箱与预算。
 
-- 配置文件 schema：`attestkern.json` 使用 **19 个语义段**——`model` / `storage` / `workspace` / `profile` / `approval` / `sandbox` / `tools` / `context` / `memory` / `cost` / `mcp` / `plugins` / `skills` / `media` / `evolution` / `decision` / `capflow` / `ui` / `agent`。`ConfigFile.load` 展平为内部 `FileConfig`，`save` 一律写嵌套；旧扁平键仍可读（迁移兼容），`npm run config:migrate` 会把用户级文件备份后转成嵌套。
-- 未知键/类型/枚举/env 非十进制/跨字段矛盾一律 `ConfigError`，带合法键提示与 did-you-mean（`ConfigError.knownConfigKeys()`）；合并对普通对象递归、数组/标量替换并复验。
+- `attestkern.json` 按用途分段，字段规格由 `configFieldSpecs.ts` 管理。`ConfigFile.load` 展平为内部 `FileConfig`，`save` 写嵌套结构。旧扁平键仍可读。需要迁移时，`npm run config:migrate` 会先备份用户级文件再转换。
+- 文件配置遇到未知键、类型错误、非法枚举或跨字段冲突时抛出 `ConfigError`。用 `ConfigError.knownConfigKeys()` 核对合法键。合并时递归处理普通对象，数组和标量整体替换，合并后再次验证。
 - 优先级：嵌入方 显式注入 > 宿主加载的配置文件 > env 兜底 > `defaults/*.json`；`loadLayered` 内部 用户级 → 项目级 → profile → `bundle-patches` → `ATTESTKERN_*` env（层内最高）。
 - 信任：项目配置、工作区内 profile、bundle 补丁是工作区输入；未信任只应用 `SAFE_KEYS`，权威键记入 `ignored`；`auto`/`passthrough` 这类降权值只能命令行给；信任存 `~/.attestkern/trust.json`（realpath + 指纹，改动需重授）。
 - 凭据：显式配置（`apiKey`/`providerKeys`，Windows 可 DPAPI）> env（`ATTESTKERN_API_KEY`、厂商 `<ID>_API_KEY`）> vault（`CryptoVault` AES-256-GCM / `EnvVault`）；`hydrateEnv` 只补未设置项，vault 读不动即抛。
@@ -74,13 +76,16 @@ curl -sN "http://127.0.0.1:<port>/api/sessions/<id>/events?token=<t>&from=0"
 
 ## 5 常见故障与处置
 
+同一次调用先按 `sessionId` 和 `callId` 关联事件。审批或沙箱出错时检查 `tool_result.errorCode` 与拒绝原因，
+不要通过开启全放行审批重试。工具超时先确认执行端已响应取消，再核对是否有部分写入，避免重复执行。
+
 | 症状 | 判据 | 动作 |
 | --- | --- | --- |
 | 模型 401/403 | `model.http.error` 带 `status`，`retryable=false` | 查凭据链（env→vault→DPAPI）；确认 `baseUrl` 未被未信任工作区改道 |
-| 模型 429/5xx | `status` 429/408/409/5xx 且 `retryable=true`，按 `Retry-After` 退避 | 已重试 3 次；持续看熔断 `retryAfterMs`，降并发或配 `fallbackModel` |
+| 模型限流或服务不可用 | 查看 `status`、`retryable` 与 `Retry-After` | 核对 `modelRetryMaxAttempts` 和本次实际尝试次数，再检查熔断 `retryAfterMs`、并发量与 `fallbackModel` |
 | 上下文超限 | 400 且响应体含 prompt too long / context_length | 已压缩重试一次；再失败收紧 `compactionKeepRecent`、核对 `ATTESTKERN_CONTEXT_WINDOW`、拆任务 |
 | 沙箱拒绝 | 工具结果含 `[category] 原因`；`capabilities().sandbox` 为 `PolicySandbox` 即非隔离 | 注入更严档；放行走 `elevatedSandbox`+`escalation` 白名单；CI 用 strict 模式 |
-| 审批挂起 | 事件停在审批 request（无 answer） | 注入真实 `approvals`（ask 无 `userResponder` 即 deny）；工作台 `POST …/answers` |
+| 审批挂起 | 事件停在审批 request（无 answer） | 核对 `approvals` 与工作台应答链路。`RuleApproval` 命中 `ask` 但没有 `askHandler` 时直接拒绝 |
 | 回执链坏/丢钥 | 启动抛 `SIGNATURE_INVALID@seq`/`CHAIN_BREAK@seq`，或「有签名历史但密钥缺失」 | 别删档；用 `trust.json` 离线复核；丢钥只能换 `issuerId` 重建 |
 | 存储 ENOSPC | `session.persist.failed` warn、`append` 回退全量 | 先 `MaintenanceRunner.run({dryRun:true})`；扩盘或 `ATTESTKERN_HOME` 搬盘 |
 | 工作台端口占用 | `listen` 抛 EADDRINUSE，装配失败并回收 | 用 `port: 0`，读 `capabilities().workbench.url` |

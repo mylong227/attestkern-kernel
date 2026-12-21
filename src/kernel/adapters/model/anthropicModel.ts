@@ -77,8 +77,6 @@ export class AnthropicModel implements ModelPort {
       return this.parseOutput(payload.body as AnthropicResponse, request.responseFormat);
     } catch (error) {
       throw this.guard.wrap(error, guard, `Anthropic 模型请求`);
-    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
-    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -92,8 +90,6 @@ export class AnthropicModel implements ModelPort {
       return await this.streamRequest(request, callbacks, guard);
     } catch (error) {
       throw this.guard.wrap(error, guard, `Anthropic 模型流式请求`);
-    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
-    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }

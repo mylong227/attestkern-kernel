@@ -9,13 +9,20 @@
 - 破坏性变更（含公开符号、子路径、配置默认值）必须在 CHANGELOG 里以 **BREAKING** 标注。
 - 应用仓钉版本；内核发版后由应用仓升级并跑全量回归，不在应用仓直接改内核内部。
 
-## 2. 发布前
+## 2. 准备发布提交
 
-1. `npm run verify` —— 全量门禁绿灯（typecheck×2 / boundary / arch / style / god / maturity /
-   wiring / offpath / test-hygiene / drift / build / conformance / coverage / stress / api / view 等
-   7 段检查；以 `npm run verify` 实际串联为准）。
+1. 同步修改 `package.json`、`package-lock.json` 和 `rust/Cargo.toml` 的 `[workspace.package]` 版本。
+2. 在 `CHANGELOG.md` 顶部记录本版本已交付的变更。
+3. 使用 `chore(release): 0.1.0-alpha.N` 格式提交，替换为实际版本号。
+
+## 3. 验证与打标签
+
+1. 从候选提交按锁文件安装依赖，运行 `npm run verify` 并核对整链退出码。具体顺序由 `package.json` 的
+   `verify` 及其子命令定义。变异守卫、覆盖率和压力测试都要通过。对照[模块手册](modules/README.md)和
+   [覆盖率决策](adr/ADR-008-coverage-evidence.md)复核变更涉及的模块、测试和豁免。
+   `npm run docs:modules:check` 会检查模块说明与索引。更新生成物后必须重新验证候选提交。
 2. `npm run clean:tsc` —— 干净检出编译（HEAD 快照；只在发布前跑，不进日常 verify）。
-3. `npm run publish:check` —— 必须转绿：
+3. 验证通过后在同一提交上执行 `git tag -a v0.1.0-alpha.N -m "..."`，替换为实际版本号。随后运行 `npm run publish:check` 核对以下条件。
    - npm token 有效；
    - `publishConfig` 与包名正确；
    - 版本未在 registry 存在；
@@ -45,13 +52,6 @@
    npm install "$CANDIDATE"/*.tgz
    node node_modules/@attestkern/kernel/examples/headless.mjs
    ```
-
-## 3. 版本收尾
-
-1. `package.json` / `package-lock.json` / `rust/Cargo.toml`（`[workspace.package]`）版本号 +1；
-2. `CHANGELOG.md` 顶部加同版本段（只写已发生的事；不写计划）；
-3. `git commit -m "chore(release): 0.1.0-alpha.N"`；
-4. `git tag -a v0.1.0-alpha.N -m "..."`。
 
 ## 4. 发布
 
@@ -93,8 +93,8 @@ npm view @attestkern/kernel@alpha version dist-tags
   可复核的最小前提（CR §3.4）。
 - CodeQL（JS/TS + Rust）与 dependabot（npm/cargo/actions）各自独立：前者上传安全告警到
   Security 面板（不阻断 verify，避免与三平台全量门禁重复计费），后者每周开升级 PR。
-- npm 依赖在 verify 中做双层审计：`npm audit --omit=dev`（advisories）与 `npm audit signatures`
-  （签名完整性），均指向官方 registry。
+- CI 的依赖审计独立于本地 `npm run verify`。检查工作流中的 `npm audit --omit=dev` 与
+  `npm audit signatures` 结果，分别核对已知风险和签名。
 
 主分支推送后，三端同包验收通过才由独立的 `candidate-provenance` 任务用 GitHub OIDC 签发来源证明。
 核验原包、清单、SBOM、提交和原生摘要后保留 `provenance-<SHA>`。发布前仍须人工核对 token、tag 和版本号。

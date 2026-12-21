@@ -200,6 +200,15 @@ test('staged runner：测试超时 / 执行器抛错都收敛为未通过，真�
   }
 });
 
+test('StagingWorkspace：源目录缺失时保留原始错误，不返回可用的候选树', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'staging-source-'));
+  try {
+    await assert.rejects(StagingWorkspace.create(join(root, 'missing')), { code: 'ENOENT' });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('StagingWorkspace：node_modules 以链接挂到隔离树，cleanup 删除隔离根', async () => {
   const root = await mkdtemp(join(tmpdir(), 'attestkern-pc-stage-'));
   try {

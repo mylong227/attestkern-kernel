@@ -33,3 +33,28 @@
 - 代价：新 fitness functions 需先做“不阻断报告基线”确认数据正确再对新增违规阻断（阶段 0 报告、阶段 3/5 强制）；覆盖率分层调整须谨慎，不能无替代测据直接降。
 - 顺序：阶段 0 只定方向与一次性额度规则；体量指标退役、符号快照、分层覆盖在阶段 5 实施。评审现在即按新规则拒绝新增违规，未机器化规则登记为迁移任务。
 - 实施记录（2026-12-21，体量项退役第一刀）：`DriftMetric.observeOnly` 落地，5 项体量指标（`src.lines/files/exportClasses/docs.bytes/scripts.lines`）转只观察——`problemsOf` 跳过、`nextBudgetOf` 不写回、`render` 标「观察」；预算条目移除，note 提额通道关闭。取代旧规则：体量预算是成功 KPI、可凭理由上调。迁移影响：刚清偿的 `ConfigFactory.build` 透传修复曾为 3 行注释提额，此通道已关闭；风险指标 15 项仍只降不升。待办：阶段 5 继续把 `config.fields` 总数改为「无主字段=0」、覆盖率改分层地板、稳定入口符号快照。
+- 阶段 5 后续决定见 [ADR-008](ADR-008-coverage-evidence.md)。顶层签名已由 `npm run api:check` 校验，当前覆盖率门槛保持不变。
+
+## 历史收敛记录
+
+以下台账保留自旧版 `docs/CONVERGENCE.md`，记录当时的状态。现行入口、配置归属和统计见[架构](../ARCHITECTURE.md)、[收敛基线](../CONVERGENCE.md)和[模块手册](../modules/README.md)。
+
+| # | 事项 | 状态 | 落点 |
+| - | ---- | ---- | ---- |
+| 1 | 删除死代码与未接线栈 | ✅ | `src.*` 预算下降；零入边台账见 [WIRING.md](../WIRING.md) |
+| 2 | 修三条副作用旁路 | ✅ | 长时程验证 / workflow 隔离提交 / `plan_present` 全过门禁且可取消 |
+| 3 | `Session` 聚合根 | ✅ | `SessionSlotRegistry` 已删除；`SessionStateStore` 存 `Session` 聚合，LRU 驱逐真正关闭 |
+| 4 | `TurnPolicy` + `Executor` | ✅ 双入口 | 工具走 `ToolExecutionGate`，非工具走 `EffectExecutor` |
+| 5 | 配置单源 | ✅ | env 单入口、`runtime.config` 裸读 0；配置文件 19 语义段（`ConfigFileCodec`，旧扁平兼容） |
+| 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0，文案在调用点内联 |
+| 7 | 子路径收敛 | ✅ | 18 条（2 根 + 16 curated；深路径 0）；由 `api:check` 与导出闭包检查核对 |
+| 8 | 行为基准 | ✅ | 40 fixture 摘要 + 参考解自检（`bench/behavior-baseline.json`，CI 跑）；真实模型基线 `bench/longtask-model-baseline.json` |
+| 9 | 默认路径外代码 | ✅ | 索引不可达文件（数量以 `offpath:check` 输出为准）由 `offpath-policy.json` 逐文件登记；未登记即红 |
+| 10 | 裸 throw 清零 | ✅ | 512 → 0（`AttestError`）；`errors.bareThrows` 棘轮锁 0 |
+| 11 | 语义错误码 | ✅ | 五批迁移完成，`errors.unknownSites` 已清零并棘轮锁 0（`ErrorCode.UNKNOWN` 新代码禁用） |
+
+**残余**：配置删减需产品决定；真实模型跑分需凭据（CI 不复跑以免产生费用）。
+
+`83e29c96` 接入外部策略、记忆隔离、评测契约与证据绑定，增加源码 1061 行、10 个文件、
+4 个导出类、3 个配置字段及文档 1632 字节的预算。独立运行协议矩阵增加脚本预算 329 行、
+1 个阶段和 1 项检查。

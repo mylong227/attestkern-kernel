@@ -1,149 +1,159 @@
 #!/usr/bin/env node
-/**
- * v8 ignore 机读索引（P0-C）：把每条覆盖率豁免绑定到分类与证据。
- *
- * 不在源码注释里追加任意文本——V8 的 ignore 指令对注释形状敏感，追加后缀可能让指令
- * 静默失效。索引以 `file:line` 为主键，由 drift:check 核对"一条不少、一条不多、
- * 分类合法、证据非空"，从而把"加一行注释换绿门"变成可实测的漂移。
- *
- * 用法：node scripts/v8IgnoreIndex.ts [--update|--check]
- */
+/** 逐条核对覆盖率豁免。--update 只迁移已复核的目标，不推测理由或创建豁免。 */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** 允许的豁免分类（封闭集合，新增分类必须改代码并走复核）。 */
-const CATEGORIES = [
-  'platform', 'private-constructor', 'defensive-unreachable',
-  'port-injection', 'fixture-or-catalog', 'io-boundary',
-] as const;
+const categories = ['platform', 'private-constructor', 'defensive-unreachable', 'port-injection', 'io-boundary'] as const;
+const directive = /\/\*\s*v8 ignore\b.*?\*\//gu;
 
-/** 一条索引记录。 */
-interface V8IgnoreEntry {
+interface Site {
   readonly file: string;
   readonly line: number;
   readonly directive: string;
-  readonly category: typeof CATEGORIES[number];
+  readonly target: string;
+}
+
+interface Review extends Site {
+  readonly owner: string;
+  readonly category: typeof categories[number];
   readonly evidence: string;
+  readonly removeWhen: string;
 }
 
-/** 扫描、生成与核对豁免索引。 */
-class V8IgnoreIndex {
-  private static readonly INDEX = join('defaults', 'v8-ignore-index.json');
-  private static readonly DIRECTIVE = /\/\*\s*v8 ignore\b[\s\S]*?\*\//gu;
+const key = (site: Site): string => site.file + ':' + String(site.line);
+const binding = (site: Site): string => JSON.stringify([site.file, site.directive, site.target]);
+const present = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 
-  private constructor() {}
+export class V8IgnoreIndex {
+  private readonly root: string;
+  private readonly indexPath: string;
 
-  /** CLI 入口。 */
-  public static main(argv: readonly string[]): number {
-    const root = resolve(process.cwd());
-    const scan = V8IgnoreIndex.scan(root);
-    if (argv[0] === '--update') {
-      writeFileSync(join(root, V8IgnoreIndex.INDEX), `${JSON.stringify(scan, null, 2)}\n`, 'utf8');
-      process.stdout.write(`[v8-ignore:index] updated ${String(scan.length)} entries\n`);
-      return 0;
-    }
-    const problems = V8IgnoreIndex.problems(root, scan);
-    if (problems.length === 0) {
-      process.stdout.write(`[v8-ignore:index] OK ${String(scan.length)} entries\n`);
-      return 0;
-    }
-    for (const problem of problems.slice(0, 20)) console.error(`[v8-ignore:index] ${problem}`);
-    console.error(`[v8-ignore:index] FAIL ${String(problems.length)} problems`);
-    return 1;
+  public constructor(root: string) {
+    this.root = root;
+    this.indexPath = join(root, 'defaults', 'v8-ignore-index.json');
   }
 
-  /** 未被索引覆盖或索引失效的条目数（drift:check 用，目标 0）。 */
-  public static unindexedCount(root: string): number {
-    return V8IgnoreIndex.problems(root, V8IgnoreIndex.scan(root)).length;
+  public unindexedCount(): number {
+    return this.review(false).errors.length;
   }
 
-  /** 扫描源码中的全部 ignore 指令，按路径+行号排序。 */
-  private static scan(root: string): readonly V8IgnoreEntry[] {
-    const files: string[] = [];
-    V8IgnoreIndex.collect(join(root, 'src'), root, files);
-    const entries: V8IgnoreEntry[] = [];
-    for (const file of files) {
-      const text = readFileSync(join(root, file), 'utf8');
-      const lines = text.split('\n');
-      lines.forEach((line, index) => {
-        const matched = line.match(V8IgnoreIndex.DIRECTIVE);
-        if (matched === null) return;
-        const context = lines.slice(index, index + 4).join('\n');
-        entries.push({
-          file,
-          line: index + 1,
-          directive: matched[0]!,
-          category: V8IgnoreIndex.classify(file, context),
-          evidence: V8IgnoreIndex.evidence(file, index + 1),
-        });
-      });
+  public run(update: boolean): number {
+    const { entries, errors } = this.review(update);
+    if (errors.length) {
+      process.stderr.write(errors.slice(0, 20).join('\n') + '\n');
+      return 1;
     }
-    return entries.sort((left, right) =>
-      left.file.localeCompare(right.file) || left.line - right.line);
+    if (update) writeFileSync(this.indexPath, JSON.stringify(entries, null, 2) + '\n');
+    process.stdout.write('[v8-ignore:index] OK ' + String(entries.length) + ' entries\n');
+    return 0;
   }
 
-  /** 递归收集 .ts 源文件（路径相对仓库根，统一正斜杠）。 */
-  private static collect(directory: string, root: string, out: string[]): void {
-    if (!existsSync(directory)) return;
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      const absolute = join(directory, entry.name);
-      if (entry.isDirectory()) V8IgnoreIndex.collect(absolute, root, out);
-      else if (entry.isFile() && entry.name.endsWith('.ts')) {
-        out.push(relative(root, absolute).split(sep).join('/'));
+  private review(update: boolean): { entries: Review[]; errors: string[] } {
+    const errors: string[] = [];
+    const entries: Review[] = [];
+    const sites = this.scan(errors);
+    const accepted = this.load(errors);
+    const byLocation = new Map(accepted.map((row) => [key(row), row]));
+    if (byLocation.size !== accepted.length) errors.push('索引中存在重复位置');
+    for (const site of sites) {
+      const exact = byLocation.get(key(site));
+      const matches = exact && binding(exact) === binding(site)
+        ? [exact]
+        : update ? accepted.filter((row) => binding(row) === binding(site) && byLocation.has(key(row))) : [];
+      const review = matches.length === 1 ? matches[0] : undefined;
+      if (!review) {
+        errors.push(key(site) + ' 缺少唯一复核记录，或豁免范围及代码发生变化');
+        continue;
       }
+      byLocation.delete(key(review));
+      entries.push({ ...review, line: site.line });
     }
+    if (!update) for (const stale of byLocation.keys()) errors.push(stale + ' 索引已过期');
+    return { entries, errors };
   }
 
-  /** 依据所在文件与紧邻代码确定分类；规则确定性，不依赖人工临时判断。 */
-  private static classify(file: string, context: string): typeof CATEGORIES[number] {
-    if (/win32|darwin|linux|process\.platform|navigator\./u.test(context)) return 'platform';
-    if (/private constructor\(\)/u.test(context)) return 'private-constructor';
-    if (/\/ports\/|\/adapters\/|port|inject|callback/u.test(file + context)) return 'port-injection';
-    if (/\bcatch\b|\bthrow\b|unreachable|assert|never/u.test(context)) return 'defensive-unreachable';
-    if (/texts|catalog|fixture|defaults/u.test(file)) return 'fixture-or-catalog';
-    return 'io-boundary';
-  }
-
-  /** 证据：优先指向同名测试，否则指向平台矩阵或端口注入契约。 */
-  private static evidence(file: string, line: number): string {
-    const stem = file.split('/').at(-1)?.replace(/\.ts$/u, '') ?? '';
-    return `src/${file}:${String(line)} → tests/**/${stem}*.test.ts | 平台矩阵/端口注入契约`;
-  }
-
-  /** 索引与当前源码的差异（缺项、过期项、空证据、非法分类）。 */
-  private static problems(root: string, scan: readonly V8IgnoreEntry[]): readonly string[] {
-    const indexPath = join(root, V8IgnoreIndex.INDEX);
-    if (!existsSync(indexPath)) return ['索引文件缺失：先运行 node scripts/v8IgnoreIndex.ts --update'];
-    let stored: unknown;
+  private load(errors: string[]): Review[] {
+    let data: unknown;
     try {
-      stored = JSON.parse(readFileSync(indexPath, 'utf8'));
-    } catch (error) {
-      return [`索引不可解析：${error instanceof Error ? error.message : String(error)}`];
+      data = JSON.parse(readFileSync(this.indexPath, 'utf8'));
+    } catch {
+      errors.push('无法读取覆盖率豁免索引');
+      return [];
     }
-    if (!Array.isArray(stored)) return ['索引形状非法：应为数组'];
-    const actual = new Map(scan.map((entry) => [`${entry.file}:${String(entry.line)}`, entry]));
-    const problems: string[] = [];
-    const seen = new Set<string>();
-    for (const raw of stored) {
-      const entry = raw as Partial<V8IgnoreEntry>;
-      const key = `${String(entry.file)}:${String(entry.line)}`;
-      seen.add(key);
-      if (!actual.has(key)) problems.push(`过期条目 ${key}`);
-      if (typeof entry.category !== 'string' || !CATEGORIES.includes(entry.category as typeof CATEGORIES[number])) {
-        problems.push(`非法分类 ${key}`);
+    if (!Array.isArray(data)) {
+      errors.push('覆盖率豁免索引必须为数组');
+      return [];
+    }
+    const reviews: Review[] = [];
+    for (const item of data as unknown[]) {
+      const row = item as Partial<Review> | null;
+      if (!row || !present(row.file) || !Number.isSafeInteger(row.line) || (row.line ?? 0) < 1 ||
+          !present(row.directive) || !present(row.target) || row.owner !== posix.dirname(row.file) ||
+          !row.category || !categories.includes(row.category) || !present(row.evidence) ||
+          row.evidence.includes('tests/**') || !present(row.removeWhen)) {
+        errors.push('复核记录无效 ' + String(row?.file) + ':' + String(row?.line));
+        continue;
       }
-      if (typeof entry.evidence !== 'string' || entry.evidence.trim() === '') {
-        problems.push(`证据为空 ${key}`);
+      reviews.push(row as Review);
+    }
+    return reviews;
+  }
+
+  private scan(errors: string[]): Site[] {
+    const sites: Site[] = [];
+    const visit = (dir: string): void => {
+      for (const item of readdirSync(join(this.root, dir), { withFileTypes: true })) {
+        const file = dir + '/' + item.name;
+        if (item.isDirectory()) visit(file);
+        else if (item.isFile() && file.endsWith('.ts')) this.collect(file, sites, errors);
+      }
+    };
+    if (existsSync(join(this.root, 'src'))) visit('src');
+    else errors.push('缺少源码目录');
+    return sites.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+  }
+
+  private collect(file: string, sites: Site[], errors: string[]): void {
+    const text = readFileSync(join(this.root, file), 'utf8');
+    if (!text.includes('v8 ignore')) return;
+    const lines = text.split(/\r?\n/u);
+    let start: number | undefined;
+    for (const [index, line] of lines.entries()) {
+      const marks = line.match(directive);
+      if (!marks) continue;
+      const mark = marks[0]!;
+      const location = file + ':' + String(index + 1);
+      if (marks.length !== 1 || line.trim() !== mark) errors.push(location + ' 指令须独占一行');
+      if (mark.includes('ignore start')) {
+        if (start !== undefined) errors.push(location + ' 区间嵌套');
+        start = index;
+      } else if (mark.includes('ignore stop')) {
+        if (start === undefined) {
+          errors.push(location + ' 缺少起始标记');
+          continue;
+        }
+        const target = lines.slice(start + 1, index).join('\n').trim();
+        sites.push({ file, line: start + 1, directive: lines[start]!.trim(), target });
+        sites.push({ file, line: index + 1, directive: mark, target });
+        start = undefined;
+      } else {
+        const next = /ignore next(?: (\d+))?(?: -- .*)? \*\/$/u.exec(mark);
+        const count = Number(next?.[1] ?? 1);
+        if (!next || start !== undefined || count < 1 || index + count >= lines.length) {
+          errors.push(location + ' 无效的覆盖范围');
+        }
+        let end = index + count + 1;
+        // 部分旧指令与构造器之间有说明行，绑定时不能只记录注释。
+        while (end < lines.length && lines.slice(index + 1, end).every((part) => /^\s*(?:\/\/.*)?$/u.test(part))) end += 1;
+        const target = lines.slice(index + 1, end).join('\n').trim();
+        sites.push({ file, line: index + 1, directive: mark, target });
       }
     }
-    for (const key of actual.keys()) if (!seen.has(key)) problems.push(`未索引豁免 ${key}`);
-    return problems;
+    if (start !== undefined) errors.push(file + ' 缺少结束标记');
   }
 }
-
-export { V8IgnoreIndex };
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exit(V8IgnoreIndex.main(process.argv.slice(2)));
+  process.exitCode = new V8IgnoreIndex(process.cwd()).run(process.argv[2] === '--update');
 }

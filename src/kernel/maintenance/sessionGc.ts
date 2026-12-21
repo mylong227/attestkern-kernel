@@ -251,7 +251,6 @@ export class SessionGc {
           const stat = statSync(path);
           if (stat.isFile()) candidates.push({ path, mtimeMs: stat.mtimeMs });
           // 竞态：readdir 与 stat 之间附件被别的进程删掉（目录项已消失）——跳过，下一轮再处理。
-          /* v8 ignore next 3 */
         } catch {
           /* 扫描期间被删：下一轮再处理 */
         }

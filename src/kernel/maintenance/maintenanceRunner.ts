@@ -139,7 +139,6 @@ export class MaintenanceRunner {
       sessions = SessionGc.run(gcOptions);
       // 集成兜底：SessionGc.run 内部已逐步 try/catch，只有「目录在扫描中被拔盘」这类
       // 环境级异常才会逃逸到这里；维护是 best-effort，跳过本轮而不是挡住 serve 启动。
-      /* v8 ignore next 3 */
     } catch {
       /* 会话目录不可读等：跳过本轮 */
     }
@@ -149,7 +148,6 @@ export class MaintenanceRunner {
       sessionTempFiles =
         options.dryRun === true ? 0 : SessionArchiveLayout.sweepTempFiles(sessionsDir);
       // 集成兜底：sweepTempFiles 逐文件 try/catch；逃逸的只可能是环境级异常，下轮再清。
-      /* v8 ignore next 3 */
     } catch {
       /* 半截临时文件下轮再清 */
     }
@@ -225,7 +223,6 @@ export class MaintenanceRunner {
         );
         // 集成兜底：TmpSweep.run 自己吞掉逐条 IO 失败；单根不可扫描也只可能由
         // 环境级异常触发。单根失败不挡其余根。
-        /* v8 ignore next 3 */
       } catch {
         /* 单根失败不挡其余根 */
       }

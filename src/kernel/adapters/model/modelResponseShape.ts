@@ -138,8 +138,6 @@ export class ModelResponseShape {
       if (ModelResponseShape.isAbortLike(error)) throw error;
       // 其余读取层错误（对端重置等）：结构错误（2xx 已返回，重放不会更走运）。
       throw ModelResponseShape.malformed(provider, `响应体读取失败（${cause}）`, text);
-    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
-    /* v8 ignore next 1 */
     } finally {
       // 非正常读完（超限 / 超时 / 取消 / 对端重置）必须取消流：只 releaseLock 会留下
       // 一个「读了一半」的连接（每次畸形 2xx 泄漏一个 socket）。
@@ -183,8 +181,6 @@ export class ModelResponseShape {
       }
     } catch {
       return text === '' ? '<unreadable>' : text;
-    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
-    /* v8 ignore next 1 */
     } finally {
       await reader.cancel().catch(() => undefined);
       reader.releaseLock();

@@ -3,6 +3,26 @@ import { join } from 'node:path';
 import type { MutationSite } from '../../../contracts/ports/eval/mutationSite.ts';
 import type { MutationGateReport } from '../../../contracts/ports/eval/mutationGateReport.ts';
 
+/** 同一守卫的所有变异共用源码位置与最低用例数，避免漏改某个变异。 */
+const guardedBy = (source: string, guardTest: string, minCases: number) => (
+  invariant: string, enforcementToken: string, [mutationTarget, mutationReplacement]: readonly [string, string],
+): MutationSite => ({ source, guardTest, minCases, invariant, enforcementToken, mutationTarget, mutationReplacement });
+
+const append = guardedBy('src/kernel/core/appendOnlyEventLog.ts',
+  'tests/property/hashEventLog.property.test.ts', 4);
+const truncateWindow = guardedBy('src/kernel/core/appendOnlyEventLog.ts',
+  'tests/coverage/final2/core/coreSmall.coverage.test.ts', 8);
+const pairing = guardedBy('src/kernel/core/loop/toolCallPairing.ts',
+  'tests/unit/metricsDenialFilter.test.ts', 5);
+const compaction = guardedBy('src/kernel/util/deterministicCompressor.ts',
+  'tests/coverage/core/deterministicCompressor.coverage.test.ts', 1);
+const receipt = guardedBy('src/kernel/receipts/receiptChain.ts',
+  'tests/coverage/wave5/receipts-config/receiptChain.coverage.test.ts', 1);
+const approval = guardedBy('src/kernel/adapters/approval/ruleApproval.ts',
+  'tests/property/approvalPriority.property.test.ts', 2);
+const storage = guardedBy('src/kernel/adapters/storage/memoryStorage.ts',
+  'tests/property/storageAppend.property.test.ts', 2);
+
 /**
  * 变异锚点门禁（2026-12 P0-C）。
  *
@@ -13,116 +33,72 @@ import type { MutationGateReport } from '../../../contracts/ports/eval/mutationG
  * 3. 每个变异目标恰好命中一次，未杀死的变异即整门禁失败。
  */
 export class MutationGate {
-  /** 四个不变量的变异锚点表（数据 + 组合子，判定逻辑在 check 方法）。 */
+  /** 关键域变异锚点。每条变异独立运行对应的行为测试。 */
   public static readonly SITES: readonly MutationSite[] = [
-    {
-      invariant: 'APPEND_ONLY',
-      source: 'src/kernel/core/appendOnlyEventLog.ts',
-      enforcementToken: 'Number.isInteger(size)',
-      mutationTarget: 'if (!Number.isInteger(size) || size < 0 || size > this.events.length) {',
-      mutationReplacement: 'if (!Number.isInteger(size) || size < 0 || size > this.events.length + 1) {',
-      guardTest: 'tests/property/hashEventLog.property.test.ts',
-      minCases: 4,
-    },
-    {
-      invariant: 'APPEND_ONLY:truncate-window',
-      source: 'src/kernel/core/appendOnlyEventLog.ts',
-      enforcementToken: 'eventsFrom',
-      mutationTarget: 'return size >= this.events.length ? [] : this.events.slice(Math.max(0, size));',
-      mutationReplacement: 'return this.events.slice(Math.max(0, size + 1));',
-      guardTest: 'tests/coverage/final2/core/coreSmall.coverage.test.ts',
-      minCases: 8,
-    },
-    {
-      invariant: 'APPEND_ONLY:rewind-off-by-one',
-      source: 'src/kernel/core/appendOnlyEventLog.ts',
-      enforcementToken: 'this.events.length = size;',
-      mutationTarget: 'this.events.length = size;',
-      mutationReplacement: 'this.events.length = Math.max(0, size - 1);',
-      guardTest: 'tests/property/hashEventLog.property.test.ts',
-      minCases: 4,
-    },
-    {
-      invariant: 'TOOL_CALL_PAIR',
-      source: 'src/kernel/core/loop/toolCallPairing.ts',
-      enforcementToken: 'hasCall',
-      mutationTarget: 'this.stageCall(call);\n    this.stageFailure(call, text, errorCode);',
-      mutationReplacement: 'this.stageCall(call);',
-      guardTest: 'tests/unit/metricsDenialFilter.test.ts',
-      minCases: 1,
-    },
-    {
-      invariant: 'TOOL_CALL_PAIR:reject-error-code-dropped',
-      source: 'src/kernel/core/loop/toolCallPairing.ts',
-      enforcementToken: 'hasCall',
-      mutationTarget: 'this.stageCall(call);\n    this.stageFailure(call, text, errorCode);',
-      mutationReplacement: 'this.stageCall(call);\n    this.stageFailure(call, text, undefined);',
-      guardTest: 'tests/unit/metricsDenialFilter.test.ts',
-      minCases: 5,
-    },
-    {
-      invariant: 'TOOL_CALL_PAIR:reject-no-failure',
-      source: 'src/kernel/core/loop/toolCallPairing.ts',
-      enforcementToken: 'hasCall',
-      mutationTarget: 'this.stageCall(call);\n    this.stageFailure(call, text, errorCode);',
-      mutationReplacement: 'this.stageCall(call);',
-      guardTest: 'tests/unit/metricsDenialFilter.test.ts',
-      minCases: 5,
-    },
-    {
-      invariant: 'COMPACTION_DETERMINISM',
-      source: 'src/kernel/util/deterministicCompressor.ts',
-      enforcementToken: 'DeterministicCompressor',
-      mutationTarget: 'if (lines.length <= maxLines) {\n      return text;\n    }',
-      mutationReplacement: "if (lines.length <= maxLines) {\n      return '';\n    }",
-      guardTest: 'tests/coverage/core/deterministicCompressor.coverage.test.ts',
-      minCases: 1,
-    },
-    {
-      invariant: 'COMPACTION_DETERMINISM:budget',
-      source: 'src/kernel/util/deterministicCompressor.ts',
-      enforcementToken: 'DeterministicCompressor',
-      mutationTarget: 'const budget = Math.max(0, maxLines - 1);',
-      mutationReplacement: 'const budget = maxLines;',
-      guardTest: 'tests/coverage/core/deterministicCompressor.coverage.test.ts',
-      minCases: 1,
-    },
-    {
-      invariant: 'COMPACTION_DETERMINISM:dedup',
-      source: 'src/kernel/util/deterministicCompressor.ts',
-      enforcementToken: 'DeterministicCompressor',
-      mutationTarget: 'if (seen.has(fingerprint)) {',
-      mutationReplacement: 'if (false) {',
-      guardTest: 'tests/coverage/core/deterministicCompressor.coverage.test.ts',
-      minCases: 1,
-    },
-    {
-      invariant: 'RECEIPT_CHAIN_LINEAR',
-      source: 'src/kernel/receipts/receiptChain.ts',
-      enforcementToken: 'HashChain.equal(payload.previousReceiptHash, previousHash)',
-      mutationTarget: 'if (!HashChain.equal(payload.previousReceiptHash, previousHash)) {',
-      mutationReplacement: 'if (false) {',
-      guardTest: 'tests/coverage/wave5/receipts-config/receiptChain.coverage.test.ts',
-      minCases: 1,
-    },
-    {
-      invariant: 'RECEIPT_CHAIN_LINEAR:seq',
-      source: 'src/kernel/receipts/receiptChain.ts',
-      enforcementToken: 'payload.seq !== expectedSeq',
-      mutationTarget: 'if (payload.seq !== expectedSeq) {',
-      mutationReplacement: 'if (false) {',
-      guardTest: 'tests/coverage/wave5/receipts-config/receiptChain.coverage.test.ts',
-      minCases: 1,
-    },
-    {
-      invariant: 'RECEIPT_CHAIN_LINEAR:duplicate-id',
-      source: 'src/kernel/receipts/receiptChain.ts',
-      enforcementToken: 'seen.has(payload.receiptId)',
-      mutationTarget: 'if (seen.has(payload.receiptId)) {',
-      mutationReplacement: 'if (false) {',
-      guardTest: 'tests/coverage/wave5/receipts-config/receiptChain.coverage.test.ts',
-      minCases: 1,
-    },
+    append('APPEND_ONLY', 'Number.isInteger(size)', [
+      'if (!Number.isInteger(size) || size < 0 || size > this.events.length) {',
+      'if (!Number.isInteger(size) || size < 0 || size > this.events.length + 1) {',
+    ]),
+    truncateWindow('APPEND_ONLY:truncate-window', 'eventsFrom', [
+      'return size >= this.events.length ? [] : this.events.slice(Math.max(0, size));',
+      'return this.events.slice(Math.max(0, size + 1));',
+    ]),
+    append('APPEND_ONLY:rewind-off-by-one', 'this.events.length = size;', [
+      'this.events.length = size;',
+      'this.events.length = Math.max(0, size - 1);',
+    ]),
+    pairing('TOOL_CALL_PAIR', 'hasCall', [
+      'this.stageCall(call);\n    this.stageFailure(call, text, errorCode);',
+      'this.stageFailure(call, text, errorCode);',
+    ]),
+    pairing('TOOL_CALL_PAIR:reject-error-code-dropped', 'hasCall', [
+      'this.stageCall(call);\n    this.stageFailure(call, text, errorCode);',
+      'this.stageCall(call);\n    this.stageFailure(call, text, undefined);',
+    ]),
+    pairing('TOOL_CALL_PAIR:reject-no-failure', 'hasCall', [
+      'this.stageCall(call);\n    this.stageFailure(call, text, errorCode);',
+      'this.stageCall(call);',
+    ]),
+    compaction('COMPACTION_DETERMINISM', 'DeterministicCompressor', [
+      'if (lines.length <= maxLines) {\n      return text;\n    }',
+      "if (lines.length <= maxLines) {\n      return '';\n    }",
+    ]),
+    compaction('COMPACTION_DETERMINISM:budget', 'DeterministicCompressor', [
+      'const budget = Math.max(0, maxLines - 1);',
+      'const budget = maxLines;',
+    ]),
+    compaction('COMPACTION_DETERMINISM:dedup', 'DeterministicCompressor', [
+      'if (seen.has(fingerprint)) {',
+      'if (false) {',
+    ]),
+    receipt('RECEIPT_CHAIN_LINEAR', 'HashChain.equal(payload.previousReceiptHash, previousHash)', [
+      'if (!HashChain.equal(payload.previousReceiptHash, previousHash)) {',
+      'if (false) {',
+    ]),
+    receipt('RECEIPT_CHAIN_LINEAR:seq', 'payload.seq !== expectedSeq', [
+      'if (payload.seq !== expectedSeq) {',
+      'if (false) {',
+    ]),
+    receipt('RECEIPT_CHAIN_LINEAR:duplicate-id', 'seen.has(payload.receiptId)', [
+      'if (seen.has(payload.receiptId)) {',
+      'if (false) {',
+    ]),
+    approval('APPROVAL:deny-priority', "decisions.includes('deny')", [
+      "if (decisions.includes('deny')) {",
+      "if (decisions[0] === 'deny') {",
+    ]),
+    approval('APPROVAL:command-boundary', 'target !== prefix', [
+      'target.startsWith(`${prefix} `)',
+      'target.startsWith(prefix)',
+    ]),
+    storage('STORAGE_APPEND:prefix-content', 'isDeepStrictEqual(bucket, events.slice(0, fromCount))', [
+      '!isDeepStrictEqual(bucket, events.slice(0, fromCount))',
+      'false',
+    ]),
+    storage('STORAGE_APPEND:stale-writer', 'bucket.length !== fromCount', [
+      'const bucket = this.buckets.get(sessionId) ?? [];',
+      'const bucket = (this.buckets.get(sessionId) ?? []).slice(0, fromCount);',
+    ]),
   ];
 
   /**

@@ -536,7 +536,6 @@ const identityOf = (target: string): string => {
       const lease = leases.get(absolute);
       try {
         // written 的路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
-        /* v8 ignore next 1 */
         if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `补丁目标未持锁: ${String(target)}`);
         if (existing.has(target)) {
           // target 来自 originals 建键的 pending；?? 只为类型收口。

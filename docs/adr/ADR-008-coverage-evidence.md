@@ -1,0 +1,57 @@
+# ADR-008 维持覆盖率门槛，按契约复核豁免
+
+- 状态为 Accepted，2026-12-21
+- 责任方为运行时、策略、审计、持久化模块维护者与测试门禁维护者
+- 延续 [ADR-005](ADR-005-gates-tests-and-budget-migration.md) 的风险门槛和 [ADR-006](ADR-006-port-boundaries-and-sync-semantics.md) 的同步约束
+
+## 背景与决定
+
+覆盖率只能说明哪些代码被执行。一次工具调用缺少结果、错误复用其他会话的状态，都会在执行了相关代码的情况下造成故障。
+本轮保留 `vitest.config.ts` 的全局、目录和文件门槛以及原有统计范围。全局语句、行、函数均需达到 99%，分支需达到 98%。
+下表是将来比较分层方案的基线。本决策没有授权降低任何门槛。
+
+## 可复核证据
+
+| 风险 | 宿主或属性测试 | 必须能发现的错误 |
+| --- | --- | --- |
+| 模型与工具端口 | `tests/contract/runtimePortFailures.test.ts` | 取消原因丢失、并行实例被误停、超时没有通知工具、审批或沙箱故障后仍执行 |
+| 事件与配对 | `tests/property/hashEventLog.property.test.ts`、`tests/unit/metricsDenialFilter.test.ts` | 非法回卷、丢调用、丢结果、拒绝机读码缺失 |
+| 压缩 | `tests/coverage/core/deterministicCompressor.coverage.test.ts` | 预算错位、重复内容处理漂移、短输入改变 |
+| 回执 | `tests/property/receiptsConcurrency.property.test.ts`、`tests/contract/receiptSummary.test.ts`、`tests/contract/sdkPackage.test.ts` | 链序错误、尾条丢失、未查来源却报告已验签 |
+| 审批 | `tests/property/approvalPriority.property.test.ts` | 拒绝被规则顺序覆盖、未授权的同词前缀命中 |
+| 存储 | `tests/property/storageAppend.property.test.ts` | 前缀被替换、过期写者覆盖新事件、同名会话互相污染 |
+
+运行 `npm run mutation:gate` 先验证原版守卫，再在临时副本逐个应用变异并移除守卫做反向检查。实际清单见 `MutationGate.SITES`，数量由[模块索引](../modules/README.md)生成。编译失败、依赖缺失和运行超时均不能作为有效证据。用 `npm run verify` 复核完整链路。
+
+## 无豁免对照
+
+2026-12-21，以 `487643fa` 加阶段 5.6 测试为输入，在 Windows、Node 24.22.1、npm 11.19.1 下按锁文件安装。
+只在工程外副本把索引对应的指令替换成等长空格，以保留原行号。运行 `npm run build` 和
+`npm run coverage -- --coverage.reporter=json --coverage.reporter=text-summary --coverage.reportOnFailure`。
+7,877 项通过、3 项跳过。语句 99.18%、行 99.52%、函数 97.55%、分支 97.34%。
+对照链退出 1，原门槛确实拦住了函数和分支缺口。
+
+把 JSON 中语句、函数声明和分支的位置逐条对回原始范围。原有 407 条指令中，41 处已经覆盖或没有独立执行点，
+同时删除相应的 3 个结束标记。取消等待与工作台事件流各移除一个占位函数。端口文件缺少第二行和候选树复制失败
+增加真实输入的回归测试，再撤掉相应的 3 条指令。合计移除 49 条。保留项包括 130 处私有空构造器，
+以及受前置条件、平台、端口和文件系统时序限制的路径。保留项仍有覆盖缺口。
+
+## 本次验证记录
+
+2026-12-21，原工作区按锁文件补齐依赖后，以相同 Node 和 npm 版本运行 `npm run verify`。
+并发上限为 `VITEST_MAX_WORKERS=5`，未改变测试超时、覆盖范围和阈值。整链退出 0。
+覆盖率测试 7,888 项通过、3 项跳过，压力测试 24 项通过。语句覆盖 47,030/47,312，分支覆盖
+32,826/33,493，函数覆盖 8,771/8,858，行覆盖 43,173/43,327。分支和函数余量很小。
+6 个关键域的 16 个变异均有指定守卫的失败用例。逐一移除守卫文件后，检查均能定位受影响的锚点。
+以上是保留经复核豁免时的结果。无豁免对照使用改动前的输入，不能据此断言未来分层方案已经等效。
+
+## 豁免与后续调整
+
+`defaults/v8-ignore-index.json` 逐项登记文件、行、指令、目标代码、责任目录、类别、依据和移除条件。
+`node scripts/v8IgnoreIndex.ts --check` 校验一一对应，`npm run drift:check` 同时检查总量上限。
+只移动行号或删除指令后可执行 `node scripts/v8IgnoreIndex.ts --update`，再审查差异。未知目标、扩大范围、
+重复位置、未闭合区间和缺少依据都须人工核实。不能用通配测试路径代替证据。
+
+如需比较分层门槛，必须在同一提交、同一依赖与平台矩阵下并行评估新旧方案。
+保留上述拒绝、取消、并发和变异反例，并逐项说明旧门槛会拒绝而新门槛会接受的变化。
+只有关键域的检出能力不退化且新决策获批后才能调整。出现漏检时保留当前门槛。

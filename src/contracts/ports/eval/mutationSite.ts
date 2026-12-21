@@ -1,6 +1,6 @@
 /** 一个不变量的变异锚点：源文件、.fail-closed 判定标记与守卫测试。 */
 export interface MutationSite {
-  /** 不变量短码（四个：APPEND_ONLY / TOOL_CALL_PAIR / COMPACTION_DETERMINISM / RECEIPT_CHAIN_LINEAR）。 */
+  /** 不变量短码，冒号后的名称区分同一契约的不同破坏方式。 */
   readonly invariant: string;
   /** 不变量判定所在的源文件（仓库相对路径）。 */
   readonly source: string;

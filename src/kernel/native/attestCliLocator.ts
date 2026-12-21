@@ -39,7 +39,6 @@ export class AttestCliLocator {
     }
     // 平台/产物：仓内 native/<platform>-<arch>/ 原生产物存在时上面已提前返回；本兜底
     // 只在「无原生产物且进程环境无 PATH」的极端环境可达（单测无法同时满足这两个条件）。
-    /* v8 ignore next */
     const path = KernelEnv.current()['PATH'] ?? '';
     for (const dir of path.split(delimiter)) {
       if (dir === '') continue;

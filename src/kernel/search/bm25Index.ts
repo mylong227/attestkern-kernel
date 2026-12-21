@@ -185,7 +185,6 @@ export class Bm25Index {
       }
       const posting = this.postings.get(termId);
       // 结构不可达：oldIds 里每个 termId 都在 indexTerms 时建过 posting，摘除阶段必然命中。
-      /* v8 ignore next 3 */
       if (posting === undefined) {
         continue;
       }

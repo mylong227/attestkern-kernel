@@ -80,7 +80,6 @@ export class ProcessTreeKiller {
         // 异步 taskkill 会让「已开启的子进程句柄」多存活一小段时间 ⇒ 调用方 `rmdir` 撞 EBUSY。
         // 终止属收尾路径，阻塞几十毫秒可接受，换来的是「kill 返回即已死」的可依赖语义。
         // 注入缝缺省即真实 `execFileSync`（会真跑 taskkill）：单测不触真系统调用。
-        /* v8 ignore next 1 */
         (opts.exec ?? execFileSync)('taskkill', ['/PID', String(pid), '/T', '/F'], {
           stdio: 'ignore',
           timeout: ProcessTreeKiller.TASKKILL_TIMEOUT_MS,
@@ -119,7 +118,6 @@ export class ProcessTreeKiller {
   ): void {
     try {
       // 注入缝缺省即真实 `spawn`（会真起 taskkill）：单测不触真系统调用。
-      /* v8 ignore next 1 */
       const killer = (opts.spawn ?? spawn)('taskkill', ['/PID', String(pid), '/T', '/F'], {
         stdio: 'ignore',
         windowsHide: true,

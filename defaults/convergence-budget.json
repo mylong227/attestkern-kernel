@@ -43,16 +43,16 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 407,
-      "note": "语料遍历改为实例服务后，移除 CorpusWalkGate 私有构造器的覆盖率豁免。"
+      "max": 358,
+      "note": "阶段 5.7 按无豁免对照、回归用例和占位函数清理结果收紧上限。复核方法见 ADR-008。"
     },
     "tests.v8IgnoreUnindexed": {
       "max": 0,
-      "note": "P0-C：408 条覆盖率豁免全部进入 defaults/v8-ignore-index.json（分类+证据）；新增/删除/改分类必须同步索引，未索引即红。"
+      "note": "每条豁免须绑定源码范围、责任目录、分类、依据和移除条件。索引失效即阻断。"
     },
     "verify.gates": {
       "max": 8,
-      "note": "理由：P0-C 将 mutation:gate 并入 verify 唯一门禁（12 个真实变异算子），旧值不可达"
+      "note": "P0-C 将 mutation:gate 并入 verify。真实变异清单由 MutationGate.SITES 管理。"
     },
     "verify.checks": {
       "max": 22,

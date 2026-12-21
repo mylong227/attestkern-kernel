@@ -177,14 +177,19 @@ test('launch：DevToolsActivePort 就绪时返回端点并 detach 子进程', as
 });
 
 test('launch：端口文件缺第二行 / 相对路径 / 第二行无前导斜杠', async () => {
-  const bare = tempDir();
-  writeEndpoint(bare, '9400\n');
-  const bareChrome = new ChromeProcess({ executable: 'chrome', userDataDir: bare });
-  assert.deepEqual(await bareChrome.launch(), {
-    webSocketUrl: 'ws://127.0.0.1:9400/devtools/browser',
-    port: 9_400,
-  });
-  bareChrome.kill();
+  for (const content of ['9400', '9400\n']) {
+    const bare = tempDir();
+    writeEndpoint(bare, content);
+    const bareChrome = new ChromeProcess({ executable: 'chrome', userDataDir: bare });
+    try {
+      assert.deepEqual(await bareChrome.launch(), {
+        webSocketUrl: 'ws://127.0.0.1:9400/devtools/browser',
+        port: 9_400,
+      });
+    } finally {
+      bareChrome.kill();
+    }
+  }
 
   const relative = tempDir();
   writeEndpoint(relative, '9401\ndevtools/browser/uuid-2\n');
