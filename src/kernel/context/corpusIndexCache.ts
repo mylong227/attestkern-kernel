@@ -78,9 +78,12 @@ export class CorpusIndexCache {
   /** 未命中次数（观测用）。 */
   private misses = 0;
   /** 正在后台重建的 root（去重：同一 root 同时只排一次重活）。 */
-  private readonly warming = new Map<string, { ttlMs: number }>();
-  /** 冷启动单飞表（root → 在飞重建 Promise）。 */
-  private readonly coldBuilds = new Map<string, Promise<IndexedCorpus | null>>();
+  private readonly warming = new Map<string, { ttlMs: number; handle: NodeJS.Immediate }>();
+  /** 同一工作区共享冷建任务。清理时摘掉记录，旧请求完成后不可重新写入或覆盖新请求。 */
+  private readonly reads = new Map<string, {
+    active: number;
+    coldBuild: Promise<IndexedCorpus | null> | undefined;
+  }>();
   /** 硬核验周期倍数（M121）：每 10×TTL 强制真 stat 全树一次——防 watcher 丢事件静默陈旧的安全网。 */
   private static readonly TTL_HARD_VERIFY_MULTIPLIER = 10;
   /** 硬核验状态：root → 最近一次真 stat 全树的时刻与签名（对账基准；哨兵态周期的兜底依据）。 */
@@ -145,12 +148,27 @@ export class CorpusIndexCache {
     return total;
   }
 
-  /** 停止空闲淘汰定时器与全部 fs.watch（测试/宿主关停用；不影响已缓存条目）。
+  /** 停止定时器、待执行复核和文件监听，保留已缓存条目。
    * @returns 无返回值。
    */
   public dispose(): void {
     if (this.idleTimer !== undefined) clearInterval(this.idleTimer);
+    this.cancelPending();
     this.watch.closeAll();
+  }
+
+  /** 清理已排队的复核，禁止在途读取重新建立索引或文件监听。 */
+  private cancelPending(root?: string): void {
+    if (root === undefined) {
+      for (const request of this.warming.values()) clearImmediate(request.handle);
+      this.warming.clear();
+      this.reads.clear();
+      return;
+    }
+    const request = this.warming.get(root);
+    if (request !== undefined) clearImmediate(request.handle);
+    this.warming.delete(root);
+    this.reads.delete(root);
   }
 
   /**
@@ -307,9 +325,8 @@ export class CorpusIndexCache {
       pending.ttlMs = Math.min(pending.ttlMs, ttlMs);
       return;
     }
-    const request = { ttlMs };
-    this.warming.set(root, request);
-    setImmediate(() => {
+    const handle = setImmediate(() => {
+      this.warming.delete(root);
       try {
         this.revalidate(root, request.ttlMs);
       } catch (error) {
@@ -317,10 +334,10 @@ export class CorpusIndexCache {
           root,
           error: ErrorMessage.of(error),
         });
-      } finally {
-        this.warming.delete(root);
       }
     });
+    const request = { ttlMs, handle };
+    this.warming.set(root, request);
   }
 
   /**
@@ -419,36 +436,33 @@ export class CorpusIndexCache {
    * @returns 可查询语料；索引不可用时返回 null（fail-closed）。
    */
   public async getAsync(root: string): Promise<IndexedCorpus | null> {
-    if (this.cache.get(root) !== undefined) {
-      // 复核是同步重活：让出一拍事件循环后再做，避免与正在处理的请求抢同一个 tick。
-      await new Promise<void>((resolve) => setImmediate(resolve));
-      return this.revalidate(root);
-    }
-    // 2026-11-07 审计 P2：冷启动此前无单飞——两个并发请求会各自全量重建一次。
-    const inflight = this.coldBuilds.get(root);
-    if (inflight !== undefined) {
-      return inflight;
-    }
-    const building = this.coldBuild(root);
-    this.coldBuilds.set(root, building);
+    const reads = this.reads.get(root) ?? { active: 0, coldBuild: undefined };
+    const current = (): boolean => this.reads.get(root) === reads;
+    this.reads.set(root, reads);
+    reads.active += 1;
     try {
-      return await building;
+      if (this.cache.has(root)) {
+        // 复核前让出一拍，期间工作区可能已经被清理。
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        return current() ? this.revalidate(root) : null;
+      }
+      reads.coldBuild ??= this.coldBuild(root, current);
+      return await reads.coldBuild;
     } finally {
-      this.coldBuilds.delete(root);
+      reads.active -= 1;
+      if (reads.active === 0 && current()) this.reads.delete(root);
     }
   }
 
   /**
    * 冷启动构建（只在单飞窗口内执行一次）。
    * @param root workspace 根路径。
+   * @param current 构建期间工作区是否仍属于本批读取。
    * @returns 可查询语料；构建失败为 null。
    */
-  private async coldBuild(root: string): Promise<IndexedCorpus | null> {
+  private async coldBuild(root: string, current: () => boolean): Promise<IndexedCorpus | null> {
     const built = await this.factory.buildFreshAsync(root);
-    if (built === null) {
-      // 构建失败 ⇒ fail-closed 返回 null（告警已由 buildFreshAsync 记录）。
-      return null;
-    }
+    if (built === null || !current()) return null;
     this.sample(false);
     const now = Date.now();
     // 2026-11-11 审计 P1：contentSig 必须从**构建期产物哈希**派生，而不是构建完成后
@@ -483,6 +497,7 @@ export class CorpusIndexCache {
    * @returns 无返回值。
    */
   public clear(root?: string): void {
+    this.cancelPending(root);
     // M89：硬清同步通知 onEvict（与 sweepIdle/evictIfNeeded 同口径）——硬清后旧语料的
     // 语义索引条目（键含旧 corpusId，永不可命中）若不清，会继续占语义缓存槽位直到被挤出。
     // 2026-12-12 CR5 P2（R4-p14-4）：`hardVerifyState` 必须同清——它与 cache 同键同生命周期，

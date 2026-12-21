@@ -827,6 +827,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 6. **清理泛滥的静态方法，保留必要用法（2026-12-21 追加，进行中）**。按 [ADR-003](docs/adr/ADR-003-static-rules-and-state-ownership.md) 和 §5.1 逐个方法判断。除现有清单外，也检查同时有实例方法和静态方法的类，沿调用链找出间接读写文件、读取环境或共享状态的地方。
    - **首批已实施**。语料遍历、目录项筛选、内容哈希读取和索引构建改为实例方法。每个 `CorpusIndexCache` 将同一遍历器交给索引工厂和文件监听器，每次遍历独立记账。移除 `ContextEngine.walk` 和 `walkAsync` 两个内部转发入口，保留文件类型判断、结果投影和签名计算等纯方法。回归用例见 [遍历等价与隔离](tests/unit/corpusWalkerEquivalence.test.ts) 和 [索引及变更检测](tests/unit/corpusIndexAsync.test.ts)。
    - **第二批已实施**。删除 `CorpusIndexFactory.ttlMs`，启动层用 `repoMapCache` 切片解析环境值。每个运行实例持有自己的间隔，共用索引时将间隔传给前台读取和后台复核。保留显式值优先、零值、非负小数和非法值回退行为。见 [缓存配置](docs/API.md) 与 [运行实例隔离测试](tests/unit/compositionDisposeRepoMap.test.ts)。
+   - **缓存生命周期修复**。复现并修复清理后旧任务重新填入索引的问题。`clear(root)` 只撤销对应工作区的待执行任务，`clear()` 与 `dispose()` 撤销全部待执行任务。已开始的异步构建完成后丢弃过期结果，不影响同一工作区的新请求。见 [清理与并发回归](tests/unit/corpusIndexCacheClear.test.ts)。
    - **归回原有职责**。只操作某个对象数据的方法优先放回该对象。仅供本文件使用的无状态纯逻辑可用私有箭头函数。移除只为凑成工具类而存在的静态包装，先核对调用方和公开契约。
    - **保留必要静态方法**。例如 `Canonical.stableStringify` 和 `Jcs.serialize` 这类输出只取决于输入的纯算法，以及组合根中依赖全部显式传入的纯装配工厂。无需为它们创建空实例。
 

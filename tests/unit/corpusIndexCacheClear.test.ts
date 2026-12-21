@@ -32,6 +32,77 @@ const primeHardVerify = async (cache: CorpusIndexCache, root: string): Promise<v
   assert.notEqual(cache.hardVerifySigFor(root), undefined, '前置：硬核验基线已就位');
 };
 
+test('清理单个工作区会取消待执行的索引任务，其他工作区和新的请求仍能预热', async () => {
+  const first = buildRoot();
+  const second = buildRoot();
+  const cache = new CorpusIndexCache({ idleMs: 0, watch: false });
+  try {
+    assert.equal(cache.get(first, 0), null);
+    assert.equal(cache.get(second), null);
+    cache.clear(first);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(cache.stats().entries, 1);
+    assert.ok(cache.get(second));
+    assert.equal(cache.get(first), null);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.ok(cache.get(first));
+  } finally {
+    cache.dispose();
+    rmSync(first, { recursive: true, force: true });
+    rmSync(second, { recursive: true, force: true });
+  }
+});
+
+test('清理时旧的异步冷建不能写入缓存，也不能占用新请求的构建任务', async () => {
+  const root = buildRoot();
+  const cache = new CorpusIndexCache({ idleMs: 0, watch: false });
+  try {
+    const first = cache.getAsync(root);
+    const joined = cache.getAsync(root);
+    cache.clear(root);
+    const next = cache.getAsync(root);
+    assert.equal(await first, null);
+    assert.equal(await joined, null);
+    assert.ok(await next);
+    assert.deepEqual(cache.stats(), { hits: 0, misses: 1, entries: 1 });
+  } finally {
+    cache.dispose();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('清空全部工作区后，已经让出事件循环的异步复核不得回填', async () => {
+  const root = buildRoot();
+  const cache = new CorpusIndexCache({ idleMs: 0, watch: false });
+  try {
+    assert.ok(await cache.getAsync(root));
+    const pending = cache.getAsync(root);
+    cache.clear();
+    assert.equal(await pending, null);
+    assert.equal(cache.stats().entries, 0);
+  } finally {
+    cache.dispose();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+for (const action of ['clear', 'dispose'] as const) {
+  test(`${action}() 后排队的复核不会重新建立索引`, async () => {
+    const root = buildRoot();
+    const cache = new CorpusIndexCache({ idleMs: 0, watch: false });
+    try {
+      assert.equal(cache.get(root, 5000), null);
+      assert.equal(cache.get(root, 0), null);
+      cache[action]();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.deepEqual(cache.stats(), { hits: 0, misses: 0, entries: 0 });
+    } finally {
+      cache.dispose();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+
 test('clear(root)：同清该 root 的 hardVerifyState（其它 root 不受影响）', async () => {
   const first = buildRoot();
   const second = buildRoot();
