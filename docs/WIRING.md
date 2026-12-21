@@ -48,16 +48,6 @@
 | `src/kernel/eval/longTaskCatalog/longTaskTaskSummary.ts` | **内部保留（评测摘要）** | 任务摘要投影，评测脚本经 dist 消费 |
 | `src/contracts/ports/security/capflow/capFlowRule.ts` | **端口契约（细分类型）** | CapFlow 规则类型，经 `capflow` 端口按需引用 |
 | `src/kernel/context/lexicalCrossEncoder.ts` | **内部保留（检索降级层）** | RerankPort 零依赖词法精排，宿主按检索预算档显式注入替换 ModelReranker；内核不默认装配 |
-| `src/kernel/receipts/jcs/jcsError.ts` | **内部保留（兼容 facade，阶段5退役）** | JcsError 实现归 `src/foundation/jcs/jcsError.ts`；本文件仅薄 re-export 维持旧内部导入路径，生产路径零入边，仅 receipts-imports 契约测试引用 |
-| `src/kernel/util/concurrency/pendingRequests/pendingEntry.ts` | **内部保留（兼容 facade，阶段5退役）** | 阶段3.4-c1 PendingEntry 实现归 `src/foundation/concurrency/pendingRequests/pendingEntry.ts`；本文件仅薄 re-export 维持旧内部导入路径，生产路径零入边，仅由 pendingRequests facade 间接引用 |
-| `src/kernel/config/configSections/configSection.ts` | **内部保留（兼容 facade，阶段5退役）** | 阶段3.4-c3-b 纯类型归 `src/contracts/ports/config/configSections/configSection.ts`；仅薄 re-export，生产路径零入边 |
-| `src/kernel/config/configSections/configSectionView.ts` | **内部保留（兼容 facade，阶段5退役）** | 阶段3.4-c3-b 纯类型归 `src/contracts/ports/config/configSections/configSectionView.ts`；仅薄 re-export，生产路径零入边 |
-| `src/kernel/config/configSections/configView.ts` | **内部保留（兼容 facade，阶段5退役）** | 阶段3.4-c3-b 纯类型归 `src/contracts/ports/config/configSections/configView.ts`；仅薄 re-export，生产路径零入边 |
-| `src/kernel/config/kernelEnv/envName.ts` | **内部保留（兼容 facade，阶段5退役）** | 阶段3.4-c3-b EnvName 归 `src/contracts/ports/config/envName.ts`；仅薄 re-export，生产路径零入边 |
-| `src/kernel/security/autonomyCalibrator/calibrationSnapshot.ts` | **内部保留（兼容 facade，阶段5退役）** | 阶段4-d-6-b 类型真源归 `src/contracts/ports/security/calibrationSnapshot.ts`；仅薄 re-export，生产路径零入边 |
-| `src/kernel/security/conformalEvidenceBuilder/conformalSnapshotInput.ts` | **内部保留（兼容 facade，阶段5退役）** | 阶段4-d-6-b 真源归 `src/contracts/ports/security/conformalSnapshotInput.ts`；仅薄 re-export，生产路径零入边 |
-| `src/kernel/security/conformalRiskCalibrator/calibrationResult.ts` | **内部保留（兼容 facade，阶段5退役）** | 阶段4-d-6-b 真源归 `src/contracts/ports/security/calibrationResult.ts`；仅薄 re-export，生产路径零入边 |
-| `src/kernel/security/taintAttestationBuilder/buildTaintAttestationInput.ts` | **内部保留（兼容 facade，阶段5退役）** | 阶段4-d-6-b 真源归 `src/contracts/ports/security/contextTaint/buildTaintAttestationInput.ts`；仅薄 re-export，生产路径零入边 |
 
 阶段 1 步骤 4 已把 `configComposer.ts` / `moduleManifest.ts` / `moduleContribution.ts` 经
 `configSnapshotComposer.ts` 接入 bootstrap 组合根，三者已转为有入边，故从本表移除

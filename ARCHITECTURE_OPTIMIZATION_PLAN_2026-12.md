@@ -910,6 +910,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 1. **API 分层落地**：
    - 明确 `src/index.ts`（稳定 SDK）、`src/extension.ts`（建议新入口：扩展 SPI）、`src/testing.ts`（可选 test doubles）等少量稳定入口；`runtimePublic.ts`/`adaptersPublic.ts`/`contracts/public.ts` 的 wildcard 停止扩张，写入弃用说明和移除路线。仅对已验证被宿主使用的稳定顶层面提供 semver；迁移 examples/README/客户端可用面。
    - 删除“原路径继续导出”的临时 shim（在没有声明消费者时，按 pre-1.0 alpha 的版本策略一次清理；若有真实消费者，给一个明确 minor 弃用窗口+迁移脚本，不无限期保留）。`runtimePublic` 的 120 export-star 是重点；`ModelAdapterRegistry` 等真正公开的扩展类型放 extension SPI。
+   - **首批已退役**。清除 `docs/WIRING.md` 中已登记且无生产调用方的 10 个内部转发文件，涉及 JCS 错误、并发请求条目、配置和安全契约。原导入测试改从 foundation 和 contracts 加载对应模块。仍有生产引用或对外导出的路径另行迁移。
    - `api:check`/导出闭包检查变为按稳定入口的符号签名快照；新增/删除公开符号需在 PR 中显式 diff/ADR；不在稳定入口的类不再纳入预算数量。
 2. **测试重构**：
    - 保持/扩大 `tests/contract` 与 `tests/property`、新增模块端口消费者契约；每个稳定入口有一套黑盒用例（不 import 内部路径），尤其是配置解析、回执语义、安全 fail-closed、扩展贡献失败行为。

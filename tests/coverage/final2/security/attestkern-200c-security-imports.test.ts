@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import * as mod0 from '../../../../src/kernel/security/autonomyCalibrator.ts';
 import * as mod1 from '../../../../src/kernel/security/autonomyCalibrator/calibrationEffectClass.ts';
-import * as mod2 from '../../../../src/kernel/security/autonomyCalibrator/calibrationSnapshot.ts';
+import * as mod2 from '../../../../src/contracts/ports/security/calibrationSnapshot.ts';
 import * as mod3 from '../../../../src/kernel/security/autonomyCalibrator/classBudget.ts';
 import * as mod4 from '../../../../src/kernel/security/calibrationUnitsJournal.ts';
 import * as mod5 from '../../../../src/kernel/security/calibrationUnitsJournal/journalState.ts';
@@ -10,9 +10,9 @@ import * as mod6 from '../../../../src/kernel/security/capabilityLedger.ts';
 import * as mod7 from '../../../../src/kernel/security/capflowPolicy.ts';
 import * as mod8 from '../../../../src/kernel/security/capflowPolicy/loadedRule.ts';
 import * as mod9 from '../../../../src/kernel/security/conformalEvidenceBuilder.ts';
-import * as mod10 from '../../../../src/kernel/security/conformalEvidenceBuilder/conformalSnapshotInput.ts';
+import * as mod10 from '../../../../src/contracts/ports/security/conformalSnapshotInput.ts';
 import * as mod11 from '../../../../src/kernel/security/conformalRiskCalibrator.ts';
-import * as mod12 from '../../../../src/kernel/security/conformalRiskCalibrator/calibrationResult.ts';
+import * as mod12 from '../../../../src/contracts/ports/security/calibrationResult.ts';
 import * as mod14 from '../../../../src/kernel/security/contextTaint/contextTaint.ts';
 import * as mod15 from '../../../../src/kernel/security/contextTaint/contextTaintAccumulator.ts';
 import * as mod16 from '../../../../src/kernel/composition/mcpCtaContext.ts';
@@ -41,7 +41,7 @@ import * as mod38 from '../../../../src/kernel/security/ssrfGuard/ssrfDnsResolve
 import * as mod39 from '../../../../src/kernel/security/ssrfGuard/ssrfVerdict.ts';
 import * as mod40 from '../../../../src/kernel/security/ssrfPolicy.ts';
 import * as mod41 from '../../../../src/kernel/security/taintAttestationBuilder.ts';
-import * as mod42 from '../../../../src/kernel/security/taintAttestationBuilder/buildTaintAttestationInput.ts';
+import * as mod42 from '../../../../src/contracts/ports/security/contextTaint/buildTaintAttestationInput.ts';
 import * as mod43 from '../../../../src/kernel/security/toolIntentPolicy.ts';
 import * as mod44 from '../../../../src/kernel/security/toolIntentPolicy/toolIntent.ts';
 import * as mod45 from '../../../../src/kernel/security/toolIntentPolicy/toolIntentDecision.ts';
@@ -57,7 +57,7 @@ import * as mod49 from '../../../../src/kernel/security/toolRiskScorer/riskScore
 const MODULES: readonly (readonly [string, object])[] = [
   ['security/autonomyCalibrator.ts', mod0],
   ['security/autonomyCalibrator/calibrationEffectClass.ts', mod1],
-  ['security/autonomyCalibrator/calibrationSnapshot.ts', mod2],
+  ['src/contracts/ports/security/calibrationSnapshot.ts', mod2],
   ['security/autonomyCalibrator/classBudget.ts', mod3],
   ['security/calibrationUnitsJournal.ts', mod4],
   ['security/calibrationUnitsJournal/journalState.ts', mod5],
@@ -65,9 +65,9 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['security/capflowPolicy.ts', mod7],
   ['security/capflowPolicy/loadedRule.ts', mod8],
   ['security/conformalEvidenceBuilder.ts', mod9],
-  ['security/conformalEvidenceBuilder/conformalSnapshotInput.ts', mod10],
+  ['src/contracts/ports/security/conformalSnapshotInput.ts', mod10],
   ['security/conformalRiskCalibrator.ts', mod11],
-  ['security/conformalRiskCalibrator/calibrationResult.ts', mod12],
+  ['src/contracts/ports/security/calibrationResult.ts', mod12],
   ['security/contextTaint/contextTaint.ts', mod14],
   ['security/contextTaint/contextTaintAccumulator.ts', mod15],
   ['composition/mcpCtaContext.ts', mod16],
@@ -96,7 +96,7 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['security/ssrfGuard/ssrfVerdict.ts', mod39],
   ['security/ssrfPolicy.ts', mod40],
   ['security/taintAttestationBuilder.ts', mod41],
-  ['security/taintAttestationBuilder/buildTaintAttestationInput.ts', mod42],
+  ['src/contracts/ports/security/contextTaint/buildTaintAttestationInput.ts', mod42],
   ['security/toolIntentPolicy.ts', mod43],
   ['security/toolIntentPolicy/toolIntent.ts', mod44],
   ['security/toolIntentPolicy/toolIntentDecision.ts', mod45],

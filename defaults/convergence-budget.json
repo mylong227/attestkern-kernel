@@ -59,8 +59,8 @@
       "note": "理由：阶段2步骤5 不纯静态服务机检新增 impure:static:check 叶子检查（并入 verify:surface，拦新增未登记隐藏 I/O/可变状态）；此前 verify 新增 mutation:gate 叶子检查；步骤7 consumer 机检新增 config:consumer:check 叶子检查（并入 verify:surface，真实门禁拦孤儿字段），旧值不可达"
     },
     "reach.indexUnreachableLines": {
-      "max": 32563,
-      "note": "理由：阶段4-d-6-b 四个薄委托类型 facade 失去默认路径入边（已登记 offpath/WIRING，阶段5退役），并随 contracts 新端口行号刷新；零行为变更，未放宽风险阈值。"
+      "max": 32532,
+      "note": "阶段5移除 10 个无生产调用方的内部转发文件，按实际不可达行数下调上限。"
     }
   }
 }

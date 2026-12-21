@@ -88,7 +88,7 @@ import * as mod91 from '../../../../src/kernel/receipts/executionGraph/execution
 import * as mod92 from '../../../../src/kernel/receipts/executionGraph/executionGraphs.ts';
 import * as mod93 from '../../../../src/kernel/receipts/executionGraph/verifyExecutionGraphOptions.ts';
 import * as mod94 from '../../../../src/kernel/receipts/jcs.ts';
-import * as mod95 from '../../../../src/kernel/receipts/jcs/jcsError.ts';
+import * as mod95 from '../../../../src/foundation/jcs/jcsError.ts';
 import * as mod96 from '../../../../src/kernel/receipts/receiptChain.ts';
 import * as mod97 from '../../../../src/kernel/receipts/receiptChain/receiptChainOptions.ts';
 import * as mod98 from '../../../../src/kernel/receipts/receiptChain/receiptSigner.ts';
@@ -190,7 +190,7 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['receipts/executionGraph/executionGraphs.ts', mod92],
   ['receipts/executionGraph/verifyExecutionGraphOptions.ts', mod93],
   ['receipts/jcs.ts', mod94],
-  ['receipts/jcs/jcsError.ts', mod95],
+  ['src/foundation/jcs/jcsError.ts', mod95],
   ['receipts/receiptChain.ts', mod96],
   ['receipts/receiptChain/receiptChainOptions.ts', mod97],
   ['receipts/receiptChain/receiptSigner.ts', mod98],

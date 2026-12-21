@@ -47,7 +47,7 @@ import * as mod43 from '../../../../src/kernel/util/concurrency/lockCompromisedE
 import * as mod44 from '../../../../src/kernel/util/concurrency/lockError.ts';
 import * as mod45 from '../../../../src/kernel/util/concurrency/parallelMap.ts';
 import * as mod46 from '../../../../src/kernel/util/concurrency/pendingRequests.ts';
-import * as mod47 from '../../../../src/kernel/util/concurrency/pendingRequests/pendingEntry.ts';
+import * as mod47 from '../../../../src/foundation/concurrency/pendingRequests/pendingEntry.ts';
 import * as mod48 from '../../../../src/kernel/util/concurrency/retry.ts';
 import * as mod49 from '../../../../src/kernel/util/concurrency/retry/backoffParams.ts';
 import * as mod50 from '../../../../src/kernel/util/concurrency/retry/retryOptions.ts';
@@ -225,7 +225,7 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/concurrency/lockError.ts', mod44],
   ['util/concurrency/parallelMap.ts', mod45],
   ['util/concurrency/pendingRequests.ts', mod46],
-  ['util/concurrency/pendingRequests/pendingEntry.ts', mod47],
+  ['src/foundation/concurrency/pendingRequests/pendingEntry.ts', mod47],
   ['util/concurrency/retry.ts', mod48],
   ['util/concurrency/retry/backoffParams.ts', mod49],
   ['util/concurrency/retry/retryOptions.ts', mod50],
