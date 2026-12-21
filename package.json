@@ -137,12 +137,12 @@
     "sharp": "^0.35.6"
   },
   "devDependencies": {
-    "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
+    "@modelcontextprotocol/conformance": "0.2.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "^7.0.2",
     "typescript-legacy": "npm:typescript@^5.9.3",
-    "vite": "8.4.2",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   }
 }
