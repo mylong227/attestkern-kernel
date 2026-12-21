@@ -25,7 +25,7 @@ import type { CorePorts } from './corePortsAssembler.ts';
 import { CorePortsAssembler } from './corePortsAssembler.ts';
 import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { PluginStackAssembler } from './pluginStackAssembler.ts';
-import { SkillStackAssembler } from './skillStackAssembler.ts';
+import type { SkillStack } from './skillStackAssembler/skillStack.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 export class ToolStackAssembler {
@@ -46,7 +46,7 @@ public static assemble(
     seed: SubagentPortSeed,
     core: ReturnType<typeof CorePortsAssembler.assembleCorePorts>,
     memory: ReturnType<typeof MemoryStackAssembler.assembleMemoryStack>,
-    skills: ReturnType<typeof SkillStackAssembler.assembleSkillStack>,
+    skills: SkillStack,
     costBudget: CostBudget | undefined,
     lsp: LspPort | undefined,
     identity: AgentIdentityPort | undefined,

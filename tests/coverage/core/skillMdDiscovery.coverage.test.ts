@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { ENV } from '../../../src/kernel/config/kernelEnv.ts';
 import { SkillMdDiscovery } from '../../../src/kernel/skill/skillMdDiscovery.ts';
 
 /** 一份合法的 SKILL.md 文本。 */
@@ -28,8 +27,9 @@ const writeSkill = (root: string, relative: string, name: string, description: s
 test('目录不存在是正常情况：discover 为空、list 为空', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
   try {
-    assert.deepEqual(SkillMdDiscovery.discover(root), []);
-    assert.deepEqual(SkillMdDiscovery.list(root), []);
+    const discovery = new SkillMdDiscovery(false);
+    assert.deepEqual(discovery.discover(root), []);
+    assert.deepEqual(discovery.list(root), []);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -50,52 +50,65 @@ test('两档默认目录：解析成功入列，同名只留 .attestkern，坏�
     // SKILL.md 本身是目录 ⇒ statSync().isFile() 为 false，跳过。
     mkdirSync(join(root, '.attestkern', 'skills', 'weird', 'SKILL.md'), { recursive: true });
 
-    const discovered = SkillMdDiscovery.discover(root);
+    const discovery = new SkillMdDiscovery(false);
+    const discovered = discovery.discover(root);
     assert.deepEqual(
       discovered.map((entry) => entry.name).sort(),
       ['alpha', 'beta'],
     );
     assert.equal(discovered.find((entry) => entry.name === 'alpha')?.description, 'first');
 
-    const metadata = SkillMdDiscovery.list(root);
+    const metadata = discovery.list(root);
     const alpha = metadata.find((entry) => entry.name === 'alpha');
     assert.equal(alpha?.trust, 'workspace');
     assert.ok(alpha?.file.endsWith(join('alpha', 'SKILL.md')));
     assert.deepEqual(alpha?.tags, ['a', 'b']);
 
     // load 命中优先目录；未知名/解析失败都返回 undefined。
-    assert.equal(SkillMdDiscovery.load(root, 'alpha')?.description, 'first');
-    assert.equal(SkillMdDiscovery.load(root, 'beta')?.instructions, 'beta instructions');
-    assert.equal(SkillMdDiscovery.load(root, 'missing'), undefined);
-    assert.equal(SkillMdDiscovery.load(root, 'broken'), undefined);
+    assert.equal(discovery.load(root, 'alpha')?.description, 'first');
+    assert.equal(discovery.load(root, 'beta')?.instructions, 'beta instructions');
+    assert.equal(discovery.load(root, 'missing'), undefined);
+    assert.equal(discovery.load(root, 'broken'), undefined);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('.agents/skills 默认关闭，ATTESTKERN_AGENTS_SKILLS=1 才扫描', () => {
+test('只访问获准的目录，注入的读取器独立于真实文件系统', () => {
+  const visited: string[] = [];
+  const root = 'workspace';
+  const file = join(root, '.claude', 'skills', 'local', 'SKILL.md');
+  const discovery = new SkillMdDiscovery(false, {
+    readdirSync: (path) => {
+      visited.push(path);
+      return [{ name: 'local', isDirectory: () => true }];
+    },
+    statSync: () => ({ isFile: () => true }),
+    existsSync: (path) => path === file,
+    readFileSync: (path) => {
+      assert.equal(path, file);
+      return skillMdOf('local', 'virtual');
+    },
+  });
+  assert.equal(discovery.list(root)[0]?.file, file);
+  assert.deepEqual(visited, [join(root, '.attestkern', 'skills'), join(root, '.claude', 'skills')]);
+  assert.equal(discovery.load(root, 'local')?.description, 'virtual');
+});
+
+test('.agents/skills 按实例显式启用，交错扫描和加载互不影响', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-cov-d-'));
-  const previous = process.env[ENV.agentsSkills];
   try {
     writeSkill(root, join('.agents', 'skills'), 'gamma', 'agents skill');
     writeSkill(root, join('.attestkern', 'skills'), 'alpha', 'first');
 
-    delete process.env[ENV.agentsSkills];
-    assert.deepEqual(
-      SkillMdDiscovery.discover(root).map((entry) => entry.name),
-      ['alpha'],
-    );
-    assert.equal(SkillMdDiscovery.load(root, 'gamma'), undefined);
-
-    process.env[ENV.agentsSkills] = '1';
-    assert.deepEqual(
-      SkillMdDiscovery.discover(root).map((entry) => entry.name).sort(),
-      ['alpha', 'gamma'],
-    );
-    assert.equal(SkillMdDiscovery.load(root, 'gamma')?.description, 'agents skill');
+    const disabled = new SkillMdDiscovery(false);
+    const enabled = new SkillMdDiscovery(true);
+    assert.deepEqual(disabled.discover(root).map((entry) => entry.name), ['alpha']);
+    assert.deepEqual(enabled.discover(root).map((entry) => entry.name).sort(), ['alpha', 'gamma']);
+    assert.equal(disabled.load(root, 'gamma'), undefined);
+    assert.equal(enabled.load(root, 'gamma')?.description, 'agents skill');
+    assert.deepEqual(disabled.list(root).map((entry) => entry.name), ['alpha']);
   } finally {
-    if (previous === undefined) delete process.env[ENV.agentsSkills];
-    else process.env[ENV.agentsSkills] = previous;
     rmSync(root, { recursive: true, force: true });
   }
 });

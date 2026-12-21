@@ -455,6 +455,8 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 `ATTESTKERN_REPO_MAP_TTL_MS` 仅从环境读取，主运行实例和子代理各自在启动时确定语料索引的复核间隔。未设置、负数或非有限数值回退到 30 秒。沿用原有数值转换，支持非负小数，空串和纯空白按 0 处理。0 表示每次查询都安排后台复核，前台仍可立即返回旧索引。多个实例共用引擎时，同一工作区待执行的复核合并为一次，采用最短间隔。直接构造 `CorpusIndexCache` 时，显式传入的有限非负 `ttlMs` 向下取整并优先使用。
 
+工作区技能默认关闭。只有宿主明确传入 `allowWorkspaceSkills: true` 才扫描 `.attestkern/skills` 和 `.claude/skills`。还需在启动时设置 `ATTESTKERN_AGENTS_SKILLS=1` 才会追加 `.agents/skills`。显式配置的同名技能优先，随后按上述目录顺序选择。延迟加载正文时沿用本次启动授权的目录。
+
 ## 5. 端口契约速查
 
 签名照 `src/contracts/ports/` 原文；可选方法用 `?` 标注。

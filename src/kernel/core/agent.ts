@@ -150,7 +150,7 @@ export class Agent implements AgentPort {
     // 直接构造 Agent 且无宿主的夹具按确定性空表（全默认口径），core 不再读进程 env。
     this.envPort = runtime.host?.env;
     this.environment = runtime.envSnapshot ?? Object.freeze({ ...(this.envPort?.current() ?? {}) });
-    // 缺省取**运行时组合根里那一份**（`ResolvedConfig.skillRegistry`，由 `assembleSkillStack` 装配）。
+    // 缺省复用启动时装配的 ResolvedConfig.skillRegistry，保持工作区技能授权范围一致。
     // 为什么必须在这里兜底，而不是要求每个调用点显式传：实测 11 个 `new Agent(runtime)` 调用点里
     // **只有 1 个**（server 的 agentRuntimeHost）传了技能注册表 ⇒ 配置文件/CLI 受种的技能在
     // CLI、子代理、工作流、eval 等全部路径上**从不注入**（声明支持、全链路静默失效）。

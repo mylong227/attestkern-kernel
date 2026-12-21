@@ -105,11 +105,6 @@
       "owner": "policy-safety"
     },
     {
-      "path": "src/kernel/skill/skillMdDiscovery.ts",
-      "reason": "skill 文档发现：fs 遍历 skill 目录，结果由调用方持有，本类无可变状态",
-      "owner": "extensions-autonomy"
-    },
-    {
       "path": "src/kernel/subagent/worktreeOps.ts",
       "reason": "worktree git 操作：child_process+fs，逐路径过沙箱；已在 effect-allowlist 登记副作用出口",
       "owner": "extensions-autonomy"

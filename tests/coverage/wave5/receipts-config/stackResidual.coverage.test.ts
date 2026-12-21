@@ -20,6 +20,7 @@ import { CapabilityMetadataTool } from '../../../../src/kernel/adapters/tool/cap
 import { WsServer } from '../../../../src/kernel/transport/wsConnection/wsServer.ts';
 import { WsFrameCodec } from '../../../../src/kernel/transport/wsFrameCodec.ts';
 import { SkillStackAssembler } from '../../../../src/kernel/config/skillStackAssembler.ts';
+import { SkillMdDiscovery } from '../../../../src/kernel/skill/skillMdDiscovery.ts';
 import { MemoryStackAssembler } from '../../../../src/kernel/config/memoryStackAssembler.ts';
 import { CorePortsAssembler } from '../../../../src/kernel/config/corePortsAssembler.ts';
 import { ConfigError } from '../../../../src/kernel/config/configError.ts';
@@ -353,25 +354,26 @@ test('SkillStackAssembler：配置技能池 + 工作区发现（显式同名优�
     allowWorkspaceSkills: true,
   } as unknown as AttestConfig;
 
-  const stack = SkillStackAssembler.assembleSkillStack(config);
+  const assembler = new SkillStackAssembler(new SkillMdDiscovery(false));
+  const stack = assembler.assemble(config);
   assert.deepEqual(stack.skillRegistry.list().map((skill) => skill.name).sort(), ['alpha', 'beta']);
   assert.equal(stack.skillRegistry.get('alpha')?.description, '显式版本', '显式同名优先');
 
-  const withoutWorkspace = SkillStackAssembler.assembleSkillStack({
+  const withoutWorkspace = assembler.assemble({
     ...config,
     allowWorkspaceSkills: false,
   } as AttestConfig);
   assert.deepEqual(withoutWorkspace.skillRegistry.list().map((skill) => skill.name).sort(), ['alpha', 'beta']);
 
   // 缺省（不传）必须**不**发现工作区技能——否则「clone 仓库即注入系统提示」。
-  const defaultOff = SkillStackAssembler.assembleSkillStack({
+  const defaultOff = assembler.assemble({
     ...config,
     allowWorkspaceSkills: undefined,
     skills: undefined,
   } as unknown as AttestConfig);
   assert.deepEqual(defaultOff.skillRegistry.list().map((skill) => skill.name), []);
 
-  const discovered = SkillStackAssembler.assembleSkillStack({
+  const discovered = assembler.assemble({
     ...config,
     skills: undefined,
   } as unknown as AttestConfig);

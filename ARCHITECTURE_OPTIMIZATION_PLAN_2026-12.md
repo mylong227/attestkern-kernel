@@ -828,6 +828,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
    - **首批已实施**。语料遍历、目录项筛选、内容哈希读取和索引构建改为实例方法。每个 `CorpusIndexCache` 将同一遍历器交给索引工厂和文件监听器，每次遍历独立记账。移除 `ContextEngine.walk` 和 `walkAsync` 两个内部转发入口，保留文件类型判断、结果投影和签名计算等纯方法。回归用例见 [遍历等价与隔离](tests/unit/corpusWalkerEquivalence.test.ts) 和 [索引及变更检测](tests/unit/corpusIndexAsync.test.ts)。
    - **第二批已实施**。删除 `CorpusIndexFactory.ttlMs`，启动层用 `repoMapCache` 切片解析环境值。每个运行实例持有自己的间隔，共用索引时将间隔传给前台读取和后台复核。保留显式值优先、零值、非负小数和非法值回退行为。见 [缓存配置](docs/API.md) 与 [运行实例隔离测试](tests/unit/compositionDisposeRepoMap.test.ts)。
    - **缓存生命周期修复**。复现并修复清理后旧任务重新填入索引的问题。`clear(root)` 只撤销对应工作区的待执行任务，`clear()` 与 `dispose()` 撤销全部待执行任务。已开始的异步构建完成后丢弃过期结果，不影响同一工作区的新请求。见 [清理与并发回归](tests/unit/corpusIndexCacheClear.test.ts)。
+   - **第三批已实施**。`SkillMdDiscovery` 和 `SkillStackAssembler` 按配置实例装配。文件读取可注入，工作区技能发现和延迟加载沿用同一目录范围。保留显式授权、同名优先级和坏文件跳过规则。见 [目录隔离](tests/coverage/core/skillMdDiscovery.coverage.test.ts) 和 [启动授权](tests/coverage/final2/config/attestkern-200d-config.test.ts)。
    - **归回原有职责**。只操作某个对象数据的方法优先放回该对象。仅供本文件使用的无状态纯逻辑可用私有箭头函数。移除只为凑成工具类而存在的静态包装，先核对调用方和公开契约。
    - **保留必要静态方法**。例如 `Canonical.stableStringify` 和 `Jcs.serialize` 这类输出只取决于输入的纯算法，以及组合根中依赖全部显式传入的纯装配工厂。无需为它们创建空实例。
 
@@ -1108,7 +1109,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 8. 针对已有失败/安全负例与配置矩阵新增契约测试，确认 `verify` 不因新增豁免或阈值下调而过关。
 9. 开始写模块清单/依赖矩阵检查的“虚拟基线”：先报告不阻断，确认数据正确后对新增违规阻断；把 global 的 lines/files/exportClasses 心态换成这组风险指标。
 10. 在第一个模块迁移前，由安全/回执 owner 完成同步边界评审：哪些观察者必须同步、哪些端口不可 async/不可可选失败；把结论落到 ADR/测试，而不是需要口头记住的惯例。
-11. **追加任务（进行中）**：按 §9.4 第 6 项逐个清理不必要的静态方法。语料遍历、索引构建及缓存 TTL 已迁移。后续按例外清单继续核对带 I/O 或共享状态的服务，保留纯算法。
+11. **追加任务（进行中）**：按 §9.4 第 6 项逐个清理不必要的静态方法。语料遍历、索引构建、缓存 TTL 和工作区技能发现已迁移。后续按例外清单继续核对带 I/O 或共享状态的服务，保留纯算法。
 
 ### 14.3 “到什么程度就停”
 

@@ -1,5 +1,5 @@
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
-import { SkillMdDiscovery } from '../skill/skillMdDiscovery.ts';
+import type { SkillMdDiscovery } from '../skill/skillMdDiscovery.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import type { SkillStack } from "./skillStackAssembler/skillStack.ts";
 
@@ -11,12 +11,14 @@ import type { SkillStack } from "./skillStackAssembler/skillStack.ts";
  * 实现存档于 git 历史 attic/2026-11-03）。
  */
 export class SkillStackAssembler {
+  public constructor(private readonly discovery: SkillMdDiscovery) {}
+
   /**
    * 装配技能栈（组合根一侧）。
    * @param partial 未解析的运行配置。
    * @returns 技能栈切片（技能注册表恒存在）。
    */
-  public static assembleSkillStack(partial: AttestConfig): SkillStack {
+  public assemble(partial: AttestConfig): SkillStack {
     // 受种技能注册表：从配置技能池构造（空池亦安全）。
     const skillRegistry = new SkillRegistry();
     const seen = new Set<string>();
@@ -32,7 +34,8 @@ export class SkillStackAssembler {
     // 全仓没有任何生产接线会传 false——「clone 一个仓库并启动」即可让仓库作者往系统提示
     // 写指令。项目技能注入系统提示必须由宿主显式承认。
     if (partial.allowWorkspaceSkills === true) {
-      for (const meta of SkillMdDiscovery.list(partial.workspaceRoot)) {
+      const root = partial.workspaceRoot;
+      for (const meta of this.discovery.list(root)) {
         if (seen.has(meta.name)) continue;
         // A7：先只登记元数据参与检索，选中时才读正文（避免发现即加载全文）。
         skillRegistry.registerLazy(
@@ -43,7 +46,7 @@ export class SkillStackAssembler {
             trust: 'workspace',
             ...(meta.tags !== undefined ? { tags: meta.tags } : {}),
           },
-          () => SkillMdDiscovery.load(partial.workspaceRoot, meta.name),
+          () => this.discovery.load(root, meta.name),
         );
         seen.add(meta.name);
       }

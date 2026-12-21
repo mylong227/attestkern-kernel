@@ -29,6 +29,7 @@ import { EgressPolicy } from '../security/egressPolicy.ts';
 import { MediaStackAssembler } from './mediaStackAssembler.ts';
 import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { SkillStackAssembler } from './skillStackAssembler.ts';
+import { SkillMdDiscovery } from '../skill/skillMdDiscovery.ts';
 
 export type { DecisionEngineConfig } from '../../contracts/ports/config/decisionEngineConfig.ts';
 export type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
@@ -42,7 +43,7 @@ export type { ResolvedConfig };
  * 只做**编排**，不亲自装配具体端口——四类领域装配函数各司其职（同目录顶层函数范式，与
  * `configToolRegistry.ts` 一致）：
  * `assembleCorePorts`（基础设施）、`assembleMemoryStack`（长期记忆栈 + 知识算子）、
- * `assembleSkillStack`（技能 / 能力算子栈）、`assembleSpark`（燧内核）。
+ * `SkillStackAssembler`（技能 / 能力算子栈）、`assembleSpark`（燧内核）。
  * 本类负责确定装配顺序（记忆封包必须先于蒸馏器 / 燧内核，保证单一状态源）、
  * 构造成本预算与模型，并把各切片拼成 `ResolvedConfig`。
  */
@@ -67,7 +68,7 @@ export class ConfigFactory {
     const { costBudget, budgetDegrade, model, reviewerModel } =
       BudgetModelAssembler.assemble(partial);
     const memory = MemoryStackAssembler.assembleMemoryStack(partial, model);
-    const skills = SkillStackAssembler.assembleSkillStack(partial);
+    const skills = new SkillStackAssembler(new SkillMdDiscovery(KernelEnv.raw(ENV.agentsSkills) === '1')).assemble(partial);
     const goalMaxIterations = partial.goalMaxIterations ?? DEFAULT_GOAL_MAX_ITERATIONS;
     // #S32 LSP 代码导航：配置了服务器命令才构造进程级适配器；否则 undefined（LSP 工具不注册，主循环零侵入）。
     const lsp = configBuilder.buildLsp(partial);

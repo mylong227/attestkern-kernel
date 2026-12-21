@@ -34,6 +34,7 @@ import { MediaConfigResolver } from '../../../../src/kernel/config/mediaConfigRe
 import { MemoryStackAssembler } from '../../../../src/kernel/config/memoryStackAssembler.ts';
 import { PluginStackAssembler } from '../../../../src/kernel/config/pluginStackAssembler.ts';
 import { SkillStackAssembler } from '../../../../src/kernel/config/skillStackAssembler.ts';
+import { SkillMdDiscovery } from '../../../../src/kernel/skill/skillMdDiscovery.ts';
 import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
 import type { ModelPort } from '../../../../src/contracts/ports/model/model.ts';
 import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
@@ -422,6 +423,32 @@ test('MediaConfigResolver.resolve：png 格式 / NaN 小数配置回落 / 非法
   assert.equal(fromEnv.timeoutMs, 30_000);
 });
 
+test('工作区技能与 .agents 目录必须分别显式开启', () => {
+  const root = rootOf();
+  const dir = join(root, '.agents', 'skills', 'sample');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'SKILL.md'), '---\nname: sample\ndescription: local\n---\n\n正文\n');
+  const buildRegistry = (flag: string | undefined, allowWorkspaceSkills: boolean) =>
+    KernelEnv.withSnapshot({ [ENV.agentsSkills]: flag }, () => ConfigFactory.build({
+      workspaceRoot: root,
+      maxSteps: 1,
+      model: stubModel,
+      storage: new MemoryStorage(),
+      events: new SilentEventPort(),
+      approvals: new AutoApproval(),
+      sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
+      tools: emptyTools,
+      allowWorkspaceSkills,
+    }).skillRegistry);
+  const enabled = buildRegistry('1', true);
+  const disabled = buildRegistry(undefined, true);
+  assert.equal(buildRegistry('true', true).get('sample'), undefined);
+  assert.equal(buildRegistry('1', false).get('sample'), undefined);
+  KernelEnv.withSnapshot({}, () => assert.equal(enabled.get('sample')?.instructions, '正文'));
+  KernelEnv.withSnapshot({ [ENV.agentsSkills]: '1' }, () => assert.equal(disabled.get('sample'), undefined));
+});
+
 test('SkillStackAssembler：工作区 SKILL.md 的 tags 透传进注册表', () => {
   const root = rootOf();
   const withTags = join(root, '.attestkern', 'skills', 'cov-skill');
@@ -445,7 +472,8 @@ test('SkillStackAssembler：工作区 SKILL.md 的 tags 透传进注册表', () 
     'utf8',
   );
 
-  const stack = SkillStackAssembler.assembleSkillStack({
+  const assembler = new SkillStackAssembler(new SkillMdDiscovery(false));
+  const stack = assembler.assemble({
     workspaceRoot: root,
     skills: [
       { name: 'configured-skill', description: 'cfg', instructions: '用配置池', trust: 'bundled' },

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SkillEntry } from '../../contracts/ports/skill/skillEntry.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import type { SkillMdFiles } from './skillMdDiscovery/skillMdFiles.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import { SkillMdCodec } from './skillMdCodec.ts';
@@ -25,27 +25,32 @@ export type { SkillMetadata } from "./skillMdDiscovery/skillMetadata.ts";
  *  - 目录不存在是正常情况（零 IO 成本、零行为变更）。
  */
 export class SkillMdDiscovery {
-  /** 扫描目录（相对工作区根；按顺序扫描，后面的同名技能不覆盖前面的）。 */
-  private static readonly DIRS = [join('.attestkern', 'skills'), join('.claude', 'skills')];
+  private readonly directories: readonly string[];
 
-  /** 跨工具约定目录（opt-in，避免默认扩大工作区提示注入面）。 */
-  private static readonly AGENTS_DIR = join('.agents', 'skills');
+  /** 发现和延迟加载共享同一组启动时授权的目录。 */
+  public constructor(
+    includeAgents: boolean,
+    private readonly files: SkillMdFiles = { existsSync, readdirSync, readFileSync, statSync },
+  ) {
+    const directories = [join('.attestkern', 'skills'), join('.claude', 'skills')];
+    if (includeAgents) directories.push(join('.agents', 'skills'));
+    this.directories = directories;
+  }
 
   /**
    * 阶段一：只列元数据（不含正文 instructions）。
    *
-   * A7 两阶段发现：调用方先用它决定要哪个技能，再 {@link load} 取正文；
-   * 当前生产注入仍用 {@link discover} 全量路径，但发现层已可独立懒加载。
+   * 扫描时解析文件，注册表只保留元数据，实际选中时通过 {@link load} 重新取正文。
    * @param workspaceRoot 工作区根。
    * @returns 元数据数组（含来源文件与 trust 档）。
    */
-  public static list(workspaceRoot: string): SkillMetadata[] {
-    return SkillMdDiscovery.discover(workspaceRoot).map((skill) => ({
+  public list(workspaceRoot: string): SkillMetadata[] {
+    return this.discover(workspaceRoot).map((skill) => ({
       name: skill.name,
       description: skill.description,
       ...(skill.tags !== undefined ? { tags: skill.tags } : {}),
       trust: 'workspace',
-      file: SkillMdDiscovery.findFile(workspaceRoot, skill.name) ?? '',
+      file: this.findFile(workspaceRoot, skill.name) ?? '',
     }));
   }
 
@@ -55,11 +60,11 @@ export class SkillMdDiscovery {
    * @param name 技能名。
    * @returns 完整技能；找不到时 undefined。
    */
-  public static load(workspaceRoot: string, name: string): SkillEntry | undefined {
-    const file = SkillMdDiscovery.findFile(workspaceRoot, name);
+  public load(workspaceRoot: string, name: string): SkillEntry | undefined {
+    const file = this.findFile(workspaceRoot, name);
     if (file === undefined) return undefined;
     try {
-      return SkillMdCodec.parse(readFileSync(file, 'utf8'), name, 'workspace');
+      return SkillMdCodec.parse(this.files.readFileSync(file, 'utf8'), name, 'workspace');
     } catch (error) {
       log.warn('skill.discovery.parse_failed', {
         file,
@@ -75,12 +80,10 @@ export class SkillMdDiscovery {
    * @param name 技能名。
    * @returns 绝对路径；不存在时 undefined。
    */
-  private static findFile(workspaceRoot: string, name: string): string | undefined {
-    const dirs = [...SkillMdDiscovery.DIRS];
-    if (KernelEnv.raw(ENV.agentsSkills) === '1') dirs.push(SkillMdDiscovery.AGENTS_DIR);
-    for (const relative of dirs) {
+  private findFile(workspaceRoot: string, name: string): string | undefined {
+    for (const relative of this.directories) {
       const file = join(workspaceRoot, relative, name, 'SKILL.md');
-      if (existsSync(file)) return file;
+      if (this.files.existsSync(file)) return file;
     }
     return undefined;
   }
@@ -90,14 +93,10 @@ export class SkillMdDiscovery {
    * @param workspaceRoot 工作区根目录。
    * @returns 解析出的技能条目（可能为空；同名只保留首次出现）。
    */
-  public static discover(workspaceRoot: string): SkillEntry[] {
-    const dirs = [...SkillMdDiscovery.DIRS];
-    if (KernelEnv.raw(ENV.agentsSkills) === '1') {
-      dirs.push(SkillMdDiscovery.AGENTS_DIR);
-    }
+  public discover(workspaceRoot: string): SkillEntry[] {
     const found = new Map<string, SkillEntry>();
-    for (const relative of dirs) {
-      for (const entry of SkillMdDiscovery.scan(join(workspaceRoot, relative))) {
+    for (const relative of this.directories) {
+      for (const entry of this.scan(join(workspaceRoot, relative))) {
         if (!found.has(entry.name)) found.set(entry.name, entry);
       }
     }
@@ -109,10 +108,10 @@ export class SkillMdDiscovery {
    * @param root 技能根目录（不存在时返回空）。
    * @returns 解析出的技能条目。
    */
-  private static scan(root: string): SkillEntry[] {
+  private scan(root: string): SkillEntry[] {
     let names: string[];
     try {
-      names = readdirSync(root, { withFileTypes: true })
+      names = this.files.readdirSync(root, { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
         .map((entry) => entry.name)
         .sort();
@@ -124,8 +123,8 @@ export class SkillMdDiscovery {
     for (const name of names) {
       const file = join(root, name, 'SKILL.md');
       try {
-        if (!existsSync(file) || !statSync(file).isFile()) continue;
-        out.push(SkillMdCodec.parse(readFileSync(file, 'utf8'), name));
+        if (!this.files.existsSync(file) || !this.files.statSync(file).isFile()) continue;
+        out.push(SkillMdCodec.parse(this.files.readFileSync(file, 'utf8'), name));
       } catch (error) {
         log.warn('skill.discovery.parse_failed', {
           file,
