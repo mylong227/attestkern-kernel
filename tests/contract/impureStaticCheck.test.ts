@@ -1,4 +1,4 @@
-/** 不纯静态服务机检契约：未登记 I/O/可变字段红灯、静态箭头函数不误报、清单理由必填、待清理条目提示。 */
+/** 不纯静态服务机检契约。例外仅适用于登记的文件、类和字段。 */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -62,10 +62,17 @@ const fixture = (opts: {
 };
 
 const emptyAllowlist = {
-  version: 1,
-  ioPrefixes: [],
-  ioFiles: [],
+  version: 2,
+  ioClasses: [],
   mutableFields: [],
+};
+
+const reviewedClass = {
+  file: 'src/sneaky.ts',
+  class: 'SneakyIo',
+  reason: '读取测试文件',
+  owner: 'test',
+  removeWhen: '改由实例读取文件',
 };
 
 test('真实仓库：全部候选已登记，机检绿灯', async () => {
@@ -103,10 +110,70 @@ test('未登记的 I/O 静态类红灯', async () => {
   // 补登记后转绿。
   const allowlist = {
     ...emptyAllowlist,
-    ioFiles: [{ path: 'src/sneaky.ts', reason: '测试夹具', owner: 'test' }],
+    ioClasses: [reviewedClass],
   };
   writeFileSync(join(root, 'defaults', 'impure-static-allowlist.json'), JSON.stringify(allowlist));
   assert.equal(check.check(root).ok, true);
+});
+
+test('旧目录豁免不能放行同目录的新增类', async () => {
+  const check = await load();
+  const root = fixture({
+    allowlist: {
+      version: 1,
+      ioPrefixes: [{ path: 'src/adapters/', reason: '平台探测', owner: 'adapters' }],
+      ioFiles: [],
+      mutableFields: [],
+    },
+    files: {
+      'adapters/new.ts': [
+        "import { existsSync } from 'node:fs';",
+        "export class NewProbe { public static run() { return existsSync('.'); } }",
+      ].join('\n'),
+    },
+  });
+  const result = check.check(root);
+  assert.equal(result.ok, false);
+  assert.ok(result.malformedEntries.length > 0);
+});
+
+test('例外只匹配原文件中的原类，不能覆盖同文件的另一类或另一文件中的同名类', async () => {
+  const check = await load();
+  const original = [
+    "import { existsSync } from 'node:fs';",
+    "export class SneakyIo { public static run() { return existsSync('.'); } }",
+  ].join('\n');
+  const root = fixture({
+    allowlist: { ...emptyAllowlist, ioClasses: [reviewedClass] },
+    files: {
+      'sneaky.ts': original + "\nexport class Extra { public static probe = () => existsSync('.'); }",
+      'moved.ts': original,
+    },
+  });
+  const result = check.check(root);
+  assert.equal(result.ok, false);
+  assert.equal(result.checkedIoClasses, 3);
+  assert.equal(result.unknownIoClasses.length, 2);
+  assert.ok(result.unknownIoClasses.some((line) => line.includes('sneaky.ts') && line.includes('Extra')));
+  assert.ok(result.unknownIoClasses.some((line) => line.includes('moved.ts') && line.includes('SneakyIo')));
+  assert.deepEqual(result.staleEntries, []);
+});
+
+test('类改名后旧条目过时，原文件内的新名称仍需独立复核', async () => {
+  const check = await load();
+  const root = fixture({
+    allowlist: { ...emptyAllowlist, ioClasses: [reviewedClass] },
+    files: {
+      'sneaky.ts': [
+        "import { existsSync } from 'node:fs';",
+        "export class Renamed { public static check() { return existsSync('.'); } }",
+      ].join('\n'),
+    },
+  });
+  const result = check.check(root);
+  assert.equal(result.ok, false);
+  assert.match(result.staleEntries[0] ?? '', /SneakyIo/);
+  assert.match(result.unknownIoClasses[0] ?? '', /Renamed/);
 });
 
 test('未登记的可变静态字段红灯', async () => {
@@ -173,20 +240,21 @@ test('import type 的 I/O 不算运行时依赖，不误报', async () => {
   assert.equal(result.ok, true);
 });
 
-test('allowlist 条目缺 reason/owner 红灯（杜绝静默放行）', async () => {
+test('例外缺少理由、责任方或移除条件时逐项报错', async () => {
   const check = await load();
   const root = fixture({
     allowlist: {
-      version: 1,
-      ioPrefixes: [{ path: 'src/', reason: '', owner: '' }],
-      ioFiles: [],
-      mutableFields: [],
+      ...emptyAllowlist,
+      ioClasses: [{ ...reviewedClass, reason: ' ', owner: '' }],
+      mutableFields: [{ ...reviewedClass, field: 'cache', removeWhen: '' }],
     },
     files: {},
   });
   const result = check.check(root);
   assert.equal(result.ok, false);
-  assert.ok(result.malformedEntries.length >= 2, '空 reason 与空 owner 都要报');
+  assert.ok(result.malformedEntries.some((line) => line.includes('ioClasses.0.reason')));
+  assert.ok(result.malformedEntries.some((line) => line.includes('ioClasses.0.owner')));
+  assert.ok(result.malformedEntries.some((line) => line.includes('mutableFields.0.removeWhen')));
 });
 
 test('缺失 allowlist 文件 fail-closed', async () => {
@@ -202,7 +270,7 @@ test('过时条目只提示不红灯，不阻碍合并', async () => {
   const root = fixture({
     allowlist: {
       ...emptyAllowlist,
-      ioFiles: [{ path: 'src/removed.ts', reason: '历史登记', owner: 'test' }],
+      ioClasses: [{ ...reviewedClass, file: 'src/removed.ts' }],
     },
     files: {},
   });

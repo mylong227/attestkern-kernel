@@ -6,20 +6,19 @@
  * `defaults/impure-static-allowlist.json` 登记理由与 owner。门禁防的是**新增未登记的**
  * 隐藏 I/O 静态服务与隐藏可变状态，不是凑类数——纯静态/math 类不误报，也不设清零目标。
  *
- * ## 判定口径（与取证脚本 architectureAudit.mjs 同源）
+ * ## 判定口径
  *
  * - 静态类：`staticMethods>0 && instanceMethods===0 && instanceProps===0`；
  *   静态箭头函数属性计入方法（防「改写成箭头属性绕过」）。
- * - 直接 I/O：文件有非 `import type` 的 `node:(fs|fs/promises|net|http|https|http2|
- *   child_process|worker_threads|dgram|tls)` 导入。
+ * - I/O 候选：同文件有非纯类型的 Node I/O 导入或转发。类本身是否执行 I/O 需复核。
  * - 可变静态字段：`static` 属性声明且非 `readonly`，且 initializer **不是**箭头函数/
  *   函数表达式（后者是静态箭头函数方法，不是状态，必须排除）。
  * - env 单入口由 `boundary:check` 规则 8 覆盖，不在此重复造门禁。
  *
  * ## 允许清单
  *
- * 前缀目录（`ioPrefixes`）+ 精确文件（`ioFiles`）+ 精确字段（`mutableFields`）混合；
- * 每条必须写非空 reason 与 owner，空理由/未知条目一律红，杜绝静默放行。
+ * 每条精确到文件和类，字段另匹配字段名。理由、责任方和移除条件必填。
+ * 混合类、间接调用、时钟、随机和容器内容变化见 docs/STATIC_REVIEW.md。
  *
  * 用法：`npm run impure:static:check`（并入 `verify:surface`）。
  */
@@ -27,6 +26,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript-legacy';
+import { z } from 'zod';
 
 /** 直接 Node I/O 的模块说明符。 */
 const IO_SPEC = /^node:(fs|fs\/promises|net|http|https|http2|child_process|worker_threads|dgram|tls)(\/|$)/;
@@ -46,28 +46,27 @@ interface MutableFieldSite {
   readonly line: number;
 }
 
-/** 允许清单的前缀/精确文件条目。 */
-interface PathAllowEntry {
-  readonly path: string;
-  readonly reason: string;
-  readonly owner: string;
-}
+const requiredText = z.string().trim().min(1);
+const classEntry = z.strictObject({
+  file: z.string().regex(/^src\/.+\.ts$/u),
+  class: requiredText,
+  owner: requiredText,
+  reason: requiredText,
+  removeWhen: requiredText,
+});
+const allowlistSchema = z.strictObject({
+  version: z.literal(2),
+  note: requiredText.optional(),
+  ioClasses: z.array(classEntry),
+  mutableFields: z.array(classEntry.extend({ field: requiredText })),
+});
+type ImpureAllowlist = z.infer<typeof allowlistSchema>;
 
-/** 允许清单的精确字段条目。 */
-interface FieldAllowEntry {
-  readonly file: string;
-  readonly class: string;
-  readonly field: string;
-  readonly reason: string;
-  readonly owner: string;
-}
+const matchesClass = (site: IoClassSite, entry: ImpureAllowlist['ioClasses'][number]): boolean =>
+  site.file === entry.file && site.className === entry.class;
 
-/** 允许清单形状。 */
-interface ImpureAllowlist {
-  readonly ioPrefixes: readonly PathAllowEntry[];
-  readonly ioFiles: readonly PathAllowEntry[];
-  readonly mutableFields: readonly FieldAllowEntry[];
-}
+const matchesField = (site: MutableFieldSite, entry: ImpureAllowlist['mutableFields'][number]): boolean =>
+  matchesClass(site, entry) && site.field === entry.field;
 
 /** 机检结果。 */
 interface ImpureStaticResult {
@@ -227,48 +226,16 @@ export class ImpureStaticCheck {
    * @param root 仓库根绝对路径。
    * @returns 允许清单与畸形条目理由。
    */
-  public static loadAllowlist(root: string): { allowlist: ImpureAllowlist; malformed: string[] } {
+  public static loadAllowlist(root: string): { allowlist?: ImpureAllowlist; malformed: string[] } {
     const path = join(resolve(root), ImpureStaticCheck.ALLOWLIST_PATH);
     if (!existsSync(path)) {
       throw new Error(`缺少 ${ImpureStaticCheck.ALLOWLIST_PATH}（防新增门禁的单一来源，不允许静默关闭）`);
     }
-    const raw = JSON.parse(readFileSync(path, 'utf8')) as ImpureAllowlist;
-    const malformed: string[] = [];
-    const checkEntry = (entry: PathAllowEntry | FieldAllowEntry, label: string): void => {
-      if (typeof entry.reason !== 'string' || entry.reason.trim() === '') malformed.push(`${label}: 空 reason`);
-      if (typeof entry.owner !== 'string' || entry.owner.trim() === '') malformed.push(`${label}: 空 owner`);
+    const parsed = allowlistSchema.safeParse(JSON.parse(readFileSync(path, 'utf8')));
+    if (parsed.success) return { allowlist: parsed.data, malformed: [] };
+    return {
+      malformed: parsed.error.issues.map((issue) => `${issue.path.join('.') || '清单'}: ${issue.message}`),
     };
-    for (const entry of raw.ioPrefixes ?? []) checkEntry(entry, `ioPrefix[${entry.path}]`);
-    for (const entry of raw.ioFiles ?? []) checkEntry(entry, `ioFile[${entry.path}]`);
-    for (const entry of raw.mutableFields ?? []) {
-      checkEntry(entry, `mutable[${entry.file}#${entry.class}.${entry.field}]`);
-    }
-    return { allowlist: raw, malformed };
-  }
-
-  /**
-   * 判断 I/O 静态类是否在允许清单（前缀或精确文件）。
-   * @param site 候选站点。
-   * @param allowlist 允许清单。
-   * @returns 已登记为 true。
-   */
-  private static ioAllowed(site: IoClassSite, allowlist: ImpureAllowlist): boolean {
-    return (
-      allowlist.ioPrefixes.some((entry) => site.file.startsWith(entry.path)) ||
-      allowlist.ioFiles.some((entry) => entry.path === site.file)
-    );
-  }
-
-  /**
-   * 判断可变静态字段是否在允许清单（精确 file+class+field）。
-   * @param site 候选站点。
-   * @param allowlist 允许清单。
-   * @returns 已登记为 true。
-   */
-  private static fieldAllowed(site: MutableFieldSite, allowlist: ImpureAllowlist): boolean {
-    return allowlist.mutableFields.some(
-      (entry) => entry.file === site.file && entry.class === site.className && entry.field === site.field,
-    );
   }
 
   /**
@@ -278,16 +245,22 @@ export class ImpureStaticCheck {
    */
   public static check(root: string): ImpureStaticResult {
     const { allowlist, malformed } = ImpureStaticCheck.loadAllowlist(root);
+    if (allowlist === undefined) {
+      return {
+        ok: false, malformedEntries: malformed, staleEntries: [],
+        unknownIoClasses: [], unknownMutableFields: [], checkedIoClasses: 0, checkedMutableFields: 0,
+      };
+    }
     const scan = ImpureStaticCheck.collect(root);
     const unknownIoClasses: string[] = [];
     const unknownMutableFields: string[] = [];
     for (const site of scan.ioClasses) {
-      if (!ImpureStaticCheck.ioAllowed(site, allowlist)) {
+      if (!allowlist.ioClasses.some((entry) => matchesClass(site, entry))) {
         unknownIoClasses.push(`${site.file}:${site.line} ${site.className}（未登记的 I/O 静态类）`);
       }
     }
     for (const site of scan.mutableFields) {
-      if (!ImpureStaticCheck.fieldAllowed(site, allowlist)) {
+      if (!allowlist.mutableFields.some((entry) => matchesField(site, entry))) {
         unknownMutableFields.push(
           `${site.file}:${site.line} ${site.className}.${site.field}（未登记的可变静态字段）`,
         );
@@ -295,11 +268,13 @@ export class ImpureStaticCheck {
     }
     // 过时条目提示（不算红）：清单留着但代码已无对应候选，提示 owner 清理，落实「只减不增」。
     const staleEntries: string[] = [];
-    for (const entry of allowlist.ioFiles) {
-      if (!scan.ioClasses.some((site) => site.file === entry.path)) staleEntries.push(`ioFile[${entry.path}]`);
+    for (const entry of allowlist.ioClasses) {
+      if (!scan.ioClasses.some((site) => matchesClass(site, entry))) {
+        staleEntries.push(`ioClass[${entry.file}#${entry.class}]`);
+      }
     }
     for (const entry of allowlist.mutableFields) {
-      if (!scan.mutableFields.some((site) => site.file === entry.file && site.className === entry.class && site.field === entry.field)) {
+      if (!scan.mutableFields.some((site) => matchesField(site, entry))) {
         staleEntries.push(`mutable[${entry.file}#${entry.class}.${entry.field}]`);
       }
     }
@@ -330,7 +305,7 @@ export class ImpureStaticCheck {
             ? ''
             : `（过时条目 ${String(result.staleEntries.length)} 项，建议清理：${result.staleEntries.join(' / ')}）`;
         console.log(
-          `[impure:static] OK —— ${String(result.checkedIoClasses)} 个直接 I/O 静态类、` +
+          `[impure:static] OK —— ${String(result.checkedIoClasses)} 个 I/O 静态类候选、` +
             `${String(result.checkedMutableFields)} 个可变静态字段均已登记${stale}`,
         );
         return 0;
@@ -340,7 +315,7 @@ export class ImpureStaticCheck {
       if (result.unknownIoClasses.length > 0) parts.push(`未登记 I/O 静态类 ${String(result.unknownIoClasses.length)} 项：${result.unknownIoClasses.join(' / ')}`);
       if (result.unknownMutableFields.length > 0) parts.push(`未登记可变静态字段 ${String(result.unknownMutableFields.length)} 项：${result.unknownMutableFields.join(' / ')}`);
       console.error(
-        `[impure:static] 失败 —— ${parts.join('；')}（在 ${ImpureStaticCheck.ALLOWLIST_PATH} 登记理由+owner，或按 §5.2 实例化）`,
+        `[impure:static] 失败 —— ${parts.join('；')}（核对 ${ImpureStaticCheck.ALLOWLIST_PATH}，新增服务按 §5.2 实例化）`,
       );
       return 1;
     } catch (error) {

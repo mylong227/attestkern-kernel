@@ -10,7 +10,7 @@
 - [x] 阶段 4 的核心具体依赖检查已归零。按文件检查的运行时循环和跨层违规也已归零。
 - [x] 阶段 5 已把体量指标改为观察项，冻结运行时宽入口并移除 10 个无生产调用方的内部转发文件。
 
-## 当前主线 · 阶段 5 公开接口、门禁和测试
+## 阶段 5 公开接口、门禁和测试 · 等待弃用期
 
 - [x] 5.1 [顶层 SDK](../src/index.ts) 已改为显式具名导出，区分类型和值。`api:check` 核对原有 60 个符号一致。
 - [x] 5.2 `api:check` 已按[存量清单](../scripts/api-wildcards.json)检查通配转发。覆盖等量替换、类型转发、命名空间别名、重复和退役后重新加入。见[快照校验](../tests/unit/apiSurfaceGate.test.ts)和[入口变异测试](../tests/unit/gateMutation.test.ts)。
@@ -38,15 +38,15 @@
 - [x] 5.7 已补[端口失败与运行实例隔离契约](../tests/contract/runtimePortFailures.test.ts)、[审批](../tests/property/approvalPriority.property.test.ts)与[存储](../tests/property/storageAppend.property.test.ts)属性测试及关键域变异守卫。[豁免索引](../defaults/v8-ignore-index.json)逐项绑定代码、责任目录、依据与移除条件。无豁免对照和分层调整前的等效判据见 [ADR-008](adr/ADR-008-coverage-evidence.md)。覆盖率范围和门槛保持不变。
 - [x] 5.8 已对齐[架构](ARCHITECTURE.md)、[API](API.md)、[运维](OPERATIONS.md)、[发布](RELEASE.md)和[收敛基线](CONVERGENCE.md)。[模块手册](modules/README.md)列出责任、不变量、入口、配置与测试。`npm run docs:modules` 生成索引和引用统计，`npm run docs:modules:check` 校验一致性。历史记录归入 [ADR](adr/README.md) 与[变更记录](../CHANGELOG.md)。
 
-## 阶段 2 遗留 · 清理不必要的静态服务
+## 当前主线 · 阶段 2 清理不必要的静态服务
 
-- [ ] 2.1 逐项复核 [静态例外清单](../defaults/impure-static-allowlist.json)。基线登记了 52 个直接 I/O 静态类、10 个可变字段。逐个判断是否保留，补查混合类、间接 I/O、计时、随机和隐藏缓存。
+- [x] 2.1 已复核[静态例外清单](../defaults/impure-static-allowlist.json)中的 52 个 I/O 候选类和 10 个可变字段，逐项记录责任方、保留原因和移除条件。[复核记录](STATIC_REVIEW.md)列出混合类、间接读写、时间、随机和隐藏缓存。后续按 2.2 至 2.7 迁移和验证。
 - [ ] 2.2 分开插件包字节读取与纯解码，检查 `BundleCodec`、`PrivateSkillSource`、插件加载器和注册源。保留缺文件、损坏包、无清单等拒绝行为，先处理已由 `/runtime` 导出的方法契约。
 - [ ] 2.3 复核配置校验、工作区信任、启动装配、原生探测、评测、网络传输、工具风险规则和工作树操作。平台适配器保留明确理由，其余读取和编排交给实例。
 - [ ] 2.4 逐项检查 10 个字段。沙箱退出钩子、清理注册和子进程控制台策略明确生命周期。哈希链告警去重、CRC 表、启动文案、工具文案与参数、结果文案和工具词典区分纯常量与运行时状态。
 - [ ] 2.5 审计包、审计归档和时间戳验证逐个核查读取、时钟、信任根及验证器注入。先跑正例、篡改、过期、缺字段、锚定失败用例，保持原签名字节及同步拒绝语义。
 - [ ] 2.6 待核验指令加载、模型请求指纹、共享索引池、重试延迟、会话回退注册表的实例隔离、最后引用释放和幂等关闭。去掉仍靠静态覆写或 reset 隔离的测试。
-- [ ] 2.7 逐个说明保留的纯算法、纯值和显式装配工厂。收窄目录级豁免，补足对混合类的检查，避免按静态方法数量机械清零。
+- [ ] 2.7 逐个说明保留的纯算法、纯值和显式装配工厂。目录和文件豁免已收窄到[具体类和字段](../tests/contract/impureStaticCheck.test.ts)，待补足混合类的成员级检查，避免按静态方法数量机械清零。
 
 ## 阶段 1 遗留 · 配置单一来源
 
