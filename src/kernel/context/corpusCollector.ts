@@ -23,6 +23,8 @@ import type { CollectedCorpus } from "./corpusCollector/collectedCorpus.ts";
  * 故此处把"累积"这一个职责单独成类：同步与异步两条驱动都调 {@link addFile}，产物**逐位相同**。
  */
 export class CorpusCollector {
+  public constructor(private readonly readBytes: (path: string) => Buffer = readFileSync) {}
+
   /** 相对路径 → 全文。 */
   private readonly fileText = new Map<string, string>();
   /** 文件记录。 */
@@ -53,7 +55,7 @@ export class CorpusCollector {
   ): void {
     let bytes: Buffer;
     try {
-      bytes = readFileSync(join(root, rel));
+      bytes = this.readBytes(join(root, rel));
     } catch {
       return;
     }

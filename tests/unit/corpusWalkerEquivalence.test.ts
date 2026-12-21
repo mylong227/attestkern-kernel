@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'vitest';
 
+import { ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { CorpusWalker, type WalkLimits, type WalkOutcome } from '../../src/kernel/context/corpusWalker.ts';
 
 /** 文件内容（字节数刻意可数，供 totalBytes 断言）。 */
@@ -97,10 +98,11 @@ const walkBoth = async (
   limits: WalkLimits,
   chunkEntries: number,
 ): Promise<WalkPair> => {
+  const walker = new CorpusWalker();
   const syncFiles: string[] = [];
-  const syncOutcome = CorpusWalker.walk(root, root, syncFiles, limits);
+  const syncOutcome = walker.walk({ root, absRoot: root, out: syncFiles }, limits);
   const asyncFiles: string[] = [];
-  const asyncOutcome = await CorpusWalker.walkAsync(root, root, asyncFiles, limits, chunkEntries);
+  const asyncOutcome = await walker.walkAsync({ root, absRoot: root, out: asyncFiles }, limits, chunkEntries);
   return { syncFiles, asyncFiles, syncOutcome, asyncOutcome };
 };
 
@@ -122,6 +124,76 @@ const LIMIT_CASES: readonly { readonly name: string; readonly limits: WalkLimits
 const CHUNK_CASES: readonly number[] = [0, 1, 2, 3, 7, 256, 10_000];
 
 describe('CorpusWalker 同步 ≡ 可让出（2026-11-08 审计 P2 抽 CorpusWalkGate）', () => {
+  test('两个遍历器的文件来源和让出计数互不影响，跨目录累计让出', async () => {
+    const root = join(tmpdir(), 'virtual-corpus');
+    const files = {
+      statSync: () => ({ isDirectory: () => true }),
+      readdirSync: (path: string) => path === root ? Object.freeze(['z.ts', 'inner']) : ['a.ts'],
+      lstatSync: (path: string) => ({
+        isSymbolicLink: () => false,
+        isDirectory: () => path === join(root, 'inner'),
+        isFile: () => path.endsWith('.ts'),
+        size: 7,
+      }),
+    };
+    const yields: string[] = [];
+    const left = new CorpusWalker(files, async () => { yields.push('left'); });
+    const right = new CorpusWalker(
+      { ...files, readdirSync: () => ['other.ts'] },
+      async () => { yields.push('right'); },
+    );
+    const a: string[] = [];
+    const b: string[] = [];
+    const [one, two] = await Promise.all([
+      left.walkAsync({ root, absRoot: root, out: a }, {}, 2),
+      right.walkAsync({ root, absRoot: root, out: b }, {}, 2),
+    ]);
+    assert.deepEqual(a, ['inner/a.ts', 'z.ts']);
+    assert.deepEqual(b, ['other.ts']);
+    assert.equal(one.totalBytes, 14);
+    assert.equal(two.totalBytes, 7);
+    assert.deepEqual(yields, ['left']);
+    const sync: string[] = [];
+    assert.deepEqual(left.walk({ root, absRoot: root, out: sync }), one);
+    assert.deepEqual(sync, a);
+  });
+
+  test('并发遍历独立记账，子目录相对基准不变，结果追加到调用方已有列表', async () => {
+    const { root } = buildTree();
+    try {
+      const nested = join(root, 'nested');
+      const walker = new CorpusWalker();
+      const limited = ['prior.ts'];
+      const complete: string[] = [];
+      const [first, second] = await Promise.all([
+        walker.walkAsync({ root: nested, absRoot: root, out: limited }, { maxFiles: 1 }, 1),
+        walker.walkAsync({ root: nested, absRoot: nested, out: complete }, {}, 1),
+      ]);
+      assert.deepEqual(limited, ['prior.ts', 'nested/deep/f.ts']);
+      assert.deepEqual(first, { truncated: true, skippedLargeFiles: 0, totalBytes: 20 });
+      assert.deepEqual(complete, ['deep/f.ts', 'e.ts']);
+      assert.deepEqual(second, { truncated: false, skippedLargeFiles: 0, totalBytes: 40 });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('两种遍历均区分根不存在和根为文件，失败时保留已有结果', async () => {
+    const { root } = buildTree();
+    try {
+      const out = ['prior.ts'];
+      const walker = new CorpusWalker();
+      for (const [name, code] of [['absent', ErrorCode.INTERNAL_ERROR], ['a.ts', ErrorCode.NOT_FOUND]] as const) {
+        const target = { root: join(root, name), absRoot: root, out };
+        assert.throws(() => walker.walk(target), { code });
+        await assert.rejects(walker.walkAsync(target), { code });
+        assert.deepEqual(out, ['prior.ts']);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test('表驱动：chunkEntries × limits 下两路文件表与结果逐位相同', async () => {
     const fixture = buildTree();
     try {

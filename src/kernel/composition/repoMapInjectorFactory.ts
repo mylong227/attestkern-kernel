@@ -2,16 +2,30 @@ import type { RepoMapInjectorFactoryPort } from '../../contracts/ports/context/r
 import type { RepoMapInjectorOptions } from '../../contracts/ports/context/repoMapInjectorFactoryPort/repoMapInjectorOptions.ts';
 import type { RepoMapInjectorPort } from '../../contracts/ports/context/repoMapInjectorPort.ts';
 import { RepoMapInjector } from '../context/repoMapInjector.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
+import { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
+import { log } from '../util/logger.ts';
 
 /**
  * 组合根装配的 repo-map 注入器工厂（阶段4-d-3-c，ADR-007 第 2 类）。
  *
  * owner=Runtime：`Runtime.createRuntime` 与子代理运行时工厂装配；core
  * （AgentStepAssembler）每回合经 `RepoMapInjectorFactoryPort` 调 `create`，
- * 不再现场 `new RepoMapInjector`。工厂无状态（引擎/嵌入随选项传入）。
+ * 引擎可跨 Runtime 共享，TTL 快照只属于当前 Runtime。
  */
 export class RepoMapInjectorFactory implements RepoMapInjectorFactoryPort {
   public readonly name = 'repo-map-injector-factory';
+  private readonly cachePolicy: Readonly<ReturnType<typeof repoMapCacheSlice.parse>>;
+
+  /** 启动时读取一次。非安全项沿用旧 Number 转换和非法值回退，日志不包含原始输入。 */
+  public constructor(environment: Readonly<NodeJS.ProcessEnv> = {}) {
+    const raw = environment[ENV.repoMapTtlMs];
+    const parsed = repoMapCacheSlice.tryParse(raw === undefined ? {} : { repoMapTtlMs: Number(raw) });
+    if (parsed === undefined) {
+      log.warn('context.repoMapTtl.invalid', { key: ENV.repoMapTtlMs, source: 'default' });
+    }
+    this.cachePolicy = Object.freeze(parsed ?? repoMapCacheSlice.parse({}));
+  }
 
   /**
    * 构造一次 repo-map 注入器。
@@ -19,6 +33,6 @@ export class RepoMapInjectorFactory implements RepoMapInjectorFactoryPort {
    * @returns repo-map 注入器端口实例。
    */
   public create(options: RepoMapInjectorOptions): RepoMapInjectorPort {
-    return new RepoMapInjector(options);
+    return new RepoMapInjector(options, this.cachePolicy);
   }
 }

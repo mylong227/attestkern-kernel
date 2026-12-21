@@ -78,7 +78,8 @@ describe('corpus 增量 ≡ 全量（2026-11-08 审计）', () => {
       writeFileSync(join(root, 'src', 'alpha.ts'), ALPHA, 'utf8');
       writeFileSync(join(root, 'src', 'beta.ts'), BETA_V1, 'utf8');
       const artifacts = new Map<string, CorpusFileArtifact>();
-      const corpus = ContextEngine.indexCorpus(root, { light: true, artifactSink: artifacts });
+      const engine = new ContextEngine();
+      const corpus = engine.indexCorpus(root, { light: true, artifactSink: artifacts });
       assert.ok(corpus.files.length >= 2);
       assert.equal(artifacts.size, corpus.files.length);
 
@@ -93,7 +94,7 @@ describe('corpus 增量 ≡ 全量（2026-11-08 审计）', () => {
       assert.ok(updated !== null, '文件集合未变时必须可增量');
       assert.equal(updated.reparsed, 1, '只重新解析真正变化的文件');
 
-      const full = ContextEngine.indexCorpus(root, { light: true });
+      const full = engine.indexCorpus(root, { light: true });
       assert.deepEqual(updated.corpus.files, full.files);
       assert.deepEqual(updated.corpus.symbols, full.symbols);
       assert.deepEqual(

@@ -1,5 +1,7 @@
 /** repo-map 生产接入选项（原 repoMapContext.ts 的公开接口，迁移至此以消除循环依赖）。 */
 export interface RepoMapContextOptions {
+  /** 调用方启动时确定的索引复核间隔（毫秒）。共享引擎按本次请求取值。 */
+  readonly repoMapTtlMs?: number;
   /** 是否启用；默认开。env ATTESTKERN_REPO_MAP=0 由调用方显式传 enabled:false。 */
   readonly enabled?: boolean;
   /**

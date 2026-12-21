@@ -32,7 +32,7 @@ const workspaceOf = (): string => {
 
 /** 全量建索引；失败直接让用例红（临时目录必然可索引）。 */
 const freshCorpusOf = (root: string) => {
-  const built = CorpusIndexFactory.buildFresh(root);
+  const built = new CorpusIndexFactory().buildFresh(root);
   assert.notEqual(built, null);
   return built!;
 };
@@ -231,7 +231,7 @@ test('CorpusWalker：根是普通文件时抛可行动错误（不伪装成空�
   const root = workspaceOf();
   try {
     assert.throws(
-      () => CorpusWalker.walk(join(root, 'alpha.ts'), root, [], {}),
+      () => new CorpusWalker().walk({ root: join(root, 'alpha.ts'), absRoot: root, out: [] }),
       /语料根不是目录/u,
     );
   } finally {

@@ -39,7 +39,7 @@ class Fixture {
     for (const [name, content] of Object.entries(files)) {
       writeFileSync(join(dir, name), content, 'utf8');
     }
-    return { dir, corpus: ContextEngine.indexCorpus(dir, { morph: true, light: true }) };
+    return { dir, corpus: new ContextEngine().indexCorpus(dir, { morph: true, light: true }) };
   }
 }
 

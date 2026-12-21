@@ -4,7 +4,7 @@
  * 纯内存 + `attestkern-cov-v-` 临时目录；不触网。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
@@ -45,8 +45,10 @@ test('CorpusIndexCache：后台预热抛错被捕获并清空 warming（不连�
 
 test('CorpusWalkGate：不可读目录返回空表；stat 失败的目录项跳过', () => {
   const root = makeTempDir();
-  assert.deepEqual(CorpusWalkGate.sortedEntries(join(root, 'missing')), []);
+  const gate = new CorpusWalkGate({ readdirSync, lstatSync });
+  assert.deepEqual(gate.sortedEntries(join(root, 'missing')), []);
   const state: WalkState = {
+    absRoot: root,
     out: [],
     remaining: 10,
     bytesLeft: 1_000,
@@ -55,7 +57,7 @@ test('CorpusWalkGate：不可读目录返回空表；stat 失败的目录项跳�
     truncated: false,
     skippedLarge: 0,
   };
-  assert.equal(CorpusWalkGate.step(state, root, root, 'ghost.ts'), 'skip');
+  assert.equal(gate.step(state, root, 'ghost.ts'), 'skip');
   assert.deepEqual(state.out, []);
 });
 

@@ -204,7 +204,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
     if (root === undefined || root === '' || q.trim() === '') {
       return null;
     }
-    const corpus = this.corpusCache.get(root);
+    const corpus = this.corpusCache.get(root, opts.repoMapTtlMs);
     if (corpus === null) {
       return null;
     }
@@ -360,7 +360,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
     // m122-hybrid-cold-degrade（R21）：改走与 BM25 路同型的 **stale-while-revalidate 降档**——
     // 此前 `getAsync` 内联等冷建（本仓 1675 文件实测 6.06s 阻塞首查）；现首查缺失/过期时
     // 立即返回旧语料或 null（本步诚实降档），`get` 内部调度后台重建，建完自动恢复。
-    const corpus = this.corpusCache.get(root);
+    const corpus = this.corpusCache.get(root, opts.repoMapTtlMs);
     if (corpus === null) {
       return null;
     }

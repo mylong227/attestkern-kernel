@@ -1,3 +1,6 @@
+/** 语料索引默认复核间隔，兼容未配置 TTL 的宿主。 */
+export const DEFAULT_TTL_MS = 30_000;
+
 /** 构造选项。 */
 export interface CorpusIndexCacheOptions {
   /** 最多缓存的工作区数量；缺省 2（2026-10-23 从 4 收紧）。 */
@@ -6,7 +9,7 @@ export interface CorpusIndexCacheOptions {
   readonly maxBytes?: number;
   /** 空闲淘汰时长（毫秒）；缺省 10 分钟，`0` = 关闭空闲淘汰。 */
   readonly idleMs?: number;
-  /** TTL 覆盖（毫秒；缺省 env `ATTESTKERN_REPO_MAP_TTL_MS` → 30s；测试用）。 */
+  /** 显式 TTL（毫秒），优先于运行实例的启动快照。 */
   readonly ttlMs?: number;
   /** 是否启用 `fs.watch` 变更信号（缺省 true；不支持递归 watch 的平台自动回落全量哈希）。 */
   readonly watch?: boolean;

@@ -1,6 +1,8 @@
 
 /** 遍历期状态（递归用；`out` 为累积结果）。 */
 export interface WalkState {
+  /** 相对路径基准，允许仅扫描基准下的一棵子树。 */
+  readonly absRoot: string;
   /** 结果累积（相对 POSIX 路径）。 */
   readonly out: string[];
   /** 还能纳入多少文件。 */

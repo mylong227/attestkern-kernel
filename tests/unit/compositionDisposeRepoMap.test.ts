@@ -9,7 +9,7 @@
  * 本文件不再写静态字段、不调用 reset：引用计数用独立池验证，装配链用实例方法 spy 观察。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, vi } from 'vitest';
@@ -35,6 +35,42 @@ const buildConfig = (workspaceRoot: string): ReturnType<typeof ConfigFactory.bui
     sandbox: new PassthroughSandbox(),
     riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
   });
+
+test('两个运行实例共用引擎和工作区时，前台读取各自遵守启动时的 TTL', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'runtime-repo-map-ttl-'));
+  const pool = new RepoMapEnginePool();
+  const engine = pool.engine();
+  const start = (ttlMs: string) => KernelEnv.withSnapshot(
+    { ...KernelEnv.current(), [ENV.repoMapTtlMs]: ttlMs },
+    () => Runtime.createRuntime({ ...buildConfig(root), repoMapContext: engine }),
+  );
+  try {
+    writeFileSync(join(root, 'a.ts'), 'export const a = 1;');
+    const [long, zero] = await Promise.all([start('60000'), start('0')]);
+    try {
+      const options = { workspaceRoot: root, engine };
+      const cached = long.repoMapInjectorFactory?.create(options);
+      const refresh = zero.repoMapInjectorFactory?.create(options);
+      assert.ok(cached && refresh);
+      assert.equal(await cached.build([], '修改 a.ts'), null);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const hits = () => engine.cacheStats()['CorpusIndexCache']?.hits;
+      assert.equal(hits(), 0);
+      await cached.build([], '修改 a.ts');
+      assert.equal(hits(), 1);
+      await refresh.build([], '修改 a.ts');
+      assert.equal(hits(), 1);
+      await cached.build([], '修改 a.ts');
+      assert.equal(hits(), 2);
+    } finally {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      await Promise.all([long.dispose?.(), zero.dispose?.()]);
+    }
+  } finally {
+    engine.clear();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('运行时区分外部代理与自管代理，环境端口只保留有效整数', async () => {
   const root = mkdtempSync(join(tmpdir(), 'runtime-proxy-'));

@@ -1,7 +1,7 @@
-import { lstatSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { WorkspaceFileWalker } from "../../util/workspaceFileWalker.ts";
 import type { CorpusWalkDecision } from "./corpusWalkDecision.ts";
+import type { CorpusWalkFiles } from './corpusWalkFiles.ts';
 import type { WalkState } from "./walkState.ts";
 
 /**
@@ -16,18 +16,16 @@ import type { WalkState } from "./walkState.ts";
  * 并同步扣减 `remaining` / `bytesLeft`、累加 `bytesTaken`——记账与判定同一处，不可能只做一半。
  */
 export class CorpusWalkGate {
-  // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
-  /* v8 ignore next 1 */
-  private constructor() {}
+  public constructor(private readonly files: Pick<CorpusWalkFiles, 'readdirSync' | 'lstatSync'>) {}
 
   /**
    * 读取目录项并排序（`readdir` 失败 fail-closed 返回空表：不可读目录不阻断其余枝）。
    * @param dir 当前目录。
    * @returns 升序目录项（两条驱动共用同一顺序，保证产物确定性）。
    */
-  public static sortedEntries(dir: string): readonly string[] {
+  public sortedEntries(dir: string): readonly string[] {
     try {
-      return readdirSync(dir).sort();
+      return this.files.readdirSync(dir).toSorted();
     } catch {
       return [];
     }
@@ -37,20 +35,18 @@ export class CorpusWalkGate {
    * 判定单个目录项，并在「纳入」时就地记账 / 在「截断」时置位状态。
    * @param state 遍历状态（就地更新）。
    * @param dir 当前目录。
-   * @param absRoot 相对路径基准。
    * @param entry 目录项名。
    * @returns 判定结果（驱动据此递归或停止）。
    */
-  public static step(
+  public step(
     state: WalkState,
     dir: string,
-    absRoot: string,
     entry: string,
   ): CorpusWalkDecision {
     const abs = join(dir, entry);
-    let st: ReturnType<typeof lstatSync>;
+    let st: ReturnType<CorpusWalkFiles['lstatSync']>;
     try {
-      st = lstatSync(abs);
+      st = this.files.lstatSync(abs);
     } catch {
       return 'skip';
     }
@@ -75,7 +71,7 @@ export class CorpusWalkGate {
       state.truncated = true;
       return 'truncate';
     }
-    state.out.push(relative(absRoot, abs).split(sep).join('/'));
+    state.out.push(relative(state.absRoot, abs).split(sep).join('/'));
     state.remaining -= 1;
     state.bytesLeft -= st.size;
     state.bytesTaken += st.size;

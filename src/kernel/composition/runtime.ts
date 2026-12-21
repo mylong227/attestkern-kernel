@@ -118,11 +118,9 @@ export class Runtime {
       if (config.ssrfPolicy?.networkEgress !== undefined) config.ssrfPolicy.networkEgress.proxyPort = egressProxyPort;
     }
     const verificationRunner = new ShellTestCommandRunner(config.sandbox, gate);
-    // R4/p08-3：repo-map 释放闭包装配期 retain(+1)，dispose 归零才 clear(root)；非本池返回 no-op。
-    const releaseRepoMapContext = sharedRepoMapEnginePool.retain(
-      config.repoMapContext,
-      config.workspaceRoot,
-    );
+    // 共享引擎按工作区引用计数，TTL 随本次启动快照隔离。最后一个使用者释放时才清理索引。
+    const releaseRepoMapContext = sharedRepoMapEnginePool.retain(config.repoMapContext, config.workspaceRoot);
+    const envSnapshot = Object.freeze({ ...KernelEnv.current() });
     // 阶段2：指令加载器 owner=Runtime，reader 注入、TTL 缓存随 dispose 关闭。
     const projectInstructionsLoader = new ProjectInstructionsLoader(
       new FilesystemInstructionReader(32 * 1024).read,
@@ -141,10 +139,10 @@ export class Runtime {
       authorizationLedgerFactory: new AuthorizationLedgerFactory(),
       mcpToolObserverFactory: new McpToolObserverFactory(),
       retrievalContextSupplyFactory: new RetrievalContextSupplyFactory(config.model),
-      repoMapInjectorFactory: new RepoMapInjectorFactory(),
+      repoMapInjectorFactory: new RepoMapInjectorFactory(envSnapshot),
       mcpCtaContext: new McpCtaContext(), host: new DefaultHostFacade(), // 3.4-c3-e/f：CTA 上下文 + 宿主能力门面，owner=Runtime
-      flags: RuntimeFlags.fromProcess(KernelEnv.current()), // 阶段1/M1：组合根唯一读取点，核心不再各自重读 env
-      envSnapshot: Object.freeze({ ...KernelEnv.current() }), // 阶段2步骤4子项3：启动期冻结，core 不再自行取 env
+      flags: RuntimeFlags.fromProcess(envSnapshot),
+      envSnapshot,
       // 4-d-6-a/b：校验器启动期 resolve 一次；内置安全类四窄端口由组合根装配，core 只认端口。
       contextPolicy: resolvedContextPolicy,
       retrievalContextPolicy: RetrievalContextConfigValidator.resolve(ConfigSections.of(config, 'tools').retrievalContext),
@@ -163,7 +161,7 @@ export class Runtime {
       gate,
       skillPreapproval,
       verificationRunner,
-      toolResourceGate: new ToolResourceGate(KernelEnv.current()),
+      toolResourceGate: new ToolResourceGate(envSnapshot),
       // CR3：checkpoint 回滚日志的文件侧恢复需快照端口；core 不反向依赖 adapters，
       // 故由组合根注入同源实现（Agent.resume 用）。
       workspaceSnapshot: new GitWorkspaceSnapshot(),

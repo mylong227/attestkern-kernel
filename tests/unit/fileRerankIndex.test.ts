@@ -30,12 +30,12 @@ class Fixture {
   public static build(
     files: Readonly<Record<string, string>>,
     morph = true,
-  ): { dir: string; corpus: ReturnType<typeof ContextEngine.indexCorpus> } {
+  ): { dir: string; corpus: ReturnType<ContextEngine['indexCorpus']> } {
     const dir = mkdtempSync(join(tmpdir(), 'rerank-'));
     for (const [name, content] of Object.entries(files)) {
       writeFileSync(join(dir, name), content, 'utf8');
     }
-    return { dir, corpus: ContextEngine.indexCorpus(dir, { morph, light: true }) };
+    return { dir, corpus: new ContextEngine().indexCorpus(dir, { morph, light: true }) };
   }
 }
 

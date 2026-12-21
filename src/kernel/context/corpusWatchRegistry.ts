@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { statSync, watch, type FSWatcher } from 'node:fs';
 import { join, sep } from 'node:path';
-import { ContextEngine } from './contextEngine.ts';
+import { CorpusWalker } from './corpusWalker.ts';
 import type { CorpusWatchStats } from "./corpusWatchRegistry/corpusWatchStats.ts";
 export type { CorpusWatchStats } from "./corpusWatchRegistry/corpusWatchStats.ts";
 
@@ -36,8 +36,9 @@ export class CorpusWatchRegistry {
 
   /**
    * @param enabled 是否启用 `fs.watch`（缺省 true）。
+   * @param walker 与索引构建共享的遍历器。
    */
-  public constructor(enabled = true) {
+  public constructor(enabled = true, private readonly walker: CorpusWalker = new CorpusWalker()) {
     this.enabled = enabled;
   }
 
@@ -185,11 +186,7 @@ export class CorpusWatchRegistry {
   public statSignature(root: string): string | null {
     try {
       const rels: string[] = [];
-      ContextEngine.walk(root, root, rels, {
-        maxFiles: ContextEngine.MAX_FILES,
-        maxTotalBytes: ContextEngine.MAX_TOTAL_BYTES,
-        maxFileBytes: ContextEngine.MAX_FILE_BYTES,
-      });
+      this.walker.walk({ root, absRoot: root, out: rels });
       const parts: string[] = [];
       for (const rel of rels) {
         const info = statSync(join(root, rel.split('/').join(sep)));

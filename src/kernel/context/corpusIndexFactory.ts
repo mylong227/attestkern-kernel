@@ -1,25 +1,24 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import { ContextEngine, type IndexedCorpus } from './contextEngine.ts';
+import { CorpusWalker } from './corpusWalker.ts';
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
 import { CorpusFileParser } from './corpusFileParser.ts';
 import type { CacheEntry } from "./corpusIndexFactory/cacheEntry.ts";
 
-/**
- * 语料索引条目工厂（R7 上帝类收口，从 `CorpusIndexCache` 尾部纯静态块整体外移）：
- * 选项归一化 / 条目构造 / 字节估算 / TTL / 内容签名 / 冷索引构建（同步与异步）——
- * 全部无实例状态的纯函数族。行为不变承诺：逐字搬迁（`CorpusIndexCache.*` → 
- * `CorpusIndexFactory.*`），既有测试为准。
- */
-export const DEFAULT_TTL_MS = 30_000;
-
+/** 为同一缓存构建索引及内容签名，两条路径复用同一遍历器和字节读取器。 */
 export class CorpusIndexFactory {
-  /** 纯静态类：禁止实例化。 */
-  private constructor() {}
+  private readonly engine: ContextEngine;
+
+  public constructor(
+    private readonly walker: CorpusWalker = new CorpusWalker(),
+    private readonly readBytes: (path: string) => Buffer = readFileSync,
+  ) {
+    this.engine = new ContextEngine(walker, readBytes);
+  }
 
   /** 归一化正数选项（非法/非正回落默认）。
    * @param value 输入值。
@@ -96,45 +95,30 @@ export class CorpusIndexFactory {
     return 1024 * 1024 + chars * 2 + docTokens * 48 + artifactChars * 2 + corpus.symbols.length * 128;
   };
 
-/**
-   * 索引 TTL（毫秒）：显式选项 > env > 默认。
-   * @param override 显式 TTL（undefined = 读 env/default）。
-   * @returns TTL 毫秒数。
-   */
-    public static ttlMs = (override: number | undefined): number => {
-    if (override !== undefined) return override;
-    const raw = Number(KernelEnv.raw(ENV.repoMapTtlMs));
-    return Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_TTL_MS;
-  };
-
-/**
+  /**
    * 计算某 root 下「参与索引的文件集合 + 各自内容哈希」签名。
    *
-   * 用 `ContextEngine.walk`（与 `indexCorpus` 同一套忽略清单与三道上限）枚举文件，
+   * 用与索引构建相同的忽略清单与三道上限枚举文件，
    * 再逐个读取文件内容并哈希。签名相等 ⇒ 语料无需重建。内容哈希而非 mtime：
    * mtime 同毫秒/被保留时会假阴性，touch/git 回写时会假阳性；内容本身才是判据。
    * @param root workspace 根路径。
    * @returns `rel → sha1`；根不可枚举或任一文件不可读时返回 null。
    */
-    public static contentHashes = (root: string): ReadonlyMap<string, string> | null => {
+  public contentHashes(root: string): ReadonlyMap<string, string> | null {
     try {
       const rels: string[] = [];
-      ContextEngine.walk(root, root, rels, {
-        maxFiles: ContextEngine.MAX_FILES,
-        maxTotalBytes: ContextEngine.MAX_TOTAL_BYTES,
-        maxFileBytes: ContextEngine.MAX_FILE_BYTES,
-      });
+      this.walker.walk({ root, absRoot: root, out: rels });
       const hashes = new Map<string, string>();
       for (const rel of rels) {
         // 按原始字节哈希（不先转 utf8）：与 indexCorpus 读同一份磁盘字节。
-        const bytes = readFileSync(join(root, rel.split('/').join(sep)));
+        const bytes = this.readBytes(join(root, rel.split('/').join(sep)));
         hashes.set(rel, CorpusFileParser.hashOfBytes(bytes));
       }
       return hashes;
     } catch {
       return null;
     }
-  };
+  }
 
 /**
    * 由逐文件哈希表算出整体签名（`rel:hash` 排序后连接再哈希）。
@@ -153,16 +137,16 @@ export class CorpusIndexFactory {
    * @param root workspace 根路径。
    * @returns 语料与产物表；失败返回 null（fail-closed）。
    */
-    public static buildFresh = (
+  public buildFresh(
     root: string,
   ): {
     readonly corpus: IndexedCorpus;
     readonly artifacts: Map<string, CorpusFileArtifact>;
-  } | null => {
+  } | null {
     const artifacts = new Map<string, CorpusFileArtifact>();
     try {
       return {
-        corpus: ContextEngine.indexCorpus(root, {
+        corpus: this.engine.indexCorpus(root, {
           morph: true,
           light: true,
           artifactSink: artifacts,
@@ -182,23 +166,23 @@ export class CorpusIndexFactory {
       });
       return null;
     }
-  };
+  }
 
 /**
    * 分块（可让出事件循环）的全量重建：与 `buildFresh` 同产物、同 fail-closed 语义。
    * @param root workspace 根路径。
    * @returns 语料与产物表；失败时为 null。
    */
-    public static buildFreshAsync = async (
+  public async buildFreshAsync(
     root: string,
   ): Promise<{
     readonly corpus: IndexedCorpus;
     readonly artifacts: Map<string, CorpusFileArtifact>;
-  } | null> => {
+  } | null> {
     const artifacts = new Map<string, CorpusFileArtifact>();
     try {
       return {
-        corpus: await ContextEngine.indexCorpusAsync(root, {
+        corpus: await this.engine.indexCorpusAsync(root, {
           morph: true,
           light: true,
           artifactSink: artifacts,
@@ -217,6 +201,6 @@ export class CorpusIndexFactory {
       });
       return null;
     }
-  };
+  }
 }
 export type { CacheEntry } from "./corpusIndexFactory/cacheEntry.ts";

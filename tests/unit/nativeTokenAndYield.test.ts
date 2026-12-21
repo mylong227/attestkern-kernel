@@ -38,10 +38,11 @@ describe('CorpusWalker 同步 ≡ 可让出（2026-11-08 审计）', () => {
     const root = buildTree();
     try {
       const syncFiles: string[] = [];
-      const syncOutcome = CorpusWalker.walk(root, root, syncFiles, {});
+      const walker = new CorpusWalker();
+      const syncOutcome = walker.walk({ root, absRoot: root, out: syncFiles });
       const asyncFiles: string[] = [];
       // chunkEntries=1：强制每处理一个目录项就让出，覆盖最碎的调度路径。
-      const asyncOutcome = await CorpusWalker.walkAsync(root, root, asyncFiles, {}, 1);
+      const asyncOutcome = await walker.walkAsync({ root, absRoot: root, out: asyncFiles }, {}, 1);
       assert.deepEqual(asyncFiles, syncFiles);
       assert.deepEqual(asyncOutcome, syncOutcome);
       assert.ok(syncFiles.includes('a.ts'));

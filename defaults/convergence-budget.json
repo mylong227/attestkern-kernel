@@ -43,8 +43,8 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 408,
-      "note": "理由：阶段4-d-3 检索供给工厂端口化：新增 RetrievalSupplyFormat 纯静态类私有构造守卫 1 处（同 HarnessTexts/Jcs 纪律），`--update` 一进一出。一次性迁移额度（owner=架构负责人，到期=阶段5）。"
+      "max": 407,
+      "note": "语料遍历改为实例服务后，移除 CorpusWalkGate 私有构造器的覆盖率豁免。"
     },
     "tests.v8IgnoreUnindexed": {
       "max": 0,

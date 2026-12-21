@@ -136,6 +136,7 @@ export class SubagentRuntimeFactory {
       ...(ports.turnTokenBudget !== undefined ? { turnTokenBudget: ports.turnTokenBudget } : {}),
       ...(ports.authZenPolicy !== undefined ? { authZenEvaluator: ports.authZenPolicy } : {}),
     };
+    const environment = KernelEnv.current();
     return {
       config,
       model,
@@ -152,10 +153,9 @@ export class SubagentRuntimeFactory {
       retrieval: new Bm25MemoryIndex(),
       // 资源域闸**必须共享父级的进程级单例**（跨会话互斥依赖共享锁表）；父级未注入的
       // 手动/测试形态才回退自建（锁表仅子代内部有效，诚实降级）。
-      toolResourceGate: ports.toolResourceGate ?? new ToolResourceGate(KernelEnv.current()),
-      // 阶段4-d-3-c：repo-map 注入器工厂随 runtime 视图装配（与主运行时同姿势）——
-      // 子代理回合装配经端口构造注入器，缺工厂会在启用态 fail-closed。
-      repoMapInjectorFactory: new RepoMapInjectorFactory(),
+      toolResourceGate: ports.toolResourceGate ?? new ToolResourceGate(environment),
+      // 子代理独立解析一次索引 TTL，后续回合经同一工厂构造注入器。
+      repoMapInjectorFactory: new RepoMapInjectorFactory(environment),
       // 4-d-6-b：四窄端口与主运行时同姿势装配（启用态缺装配 fail-closed）。
       taintEvaluator: new ContextTaintEvaluator(),
       ctaAttestationBuilder: new CtaAttestationBuilder(),

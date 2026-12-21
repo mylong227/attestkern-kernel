@@ -60,21 +60,6 @@
       "owner": "config"
     },
     {
-      "path": "src/kernel/context/corpusIndexFactory.ts",
-      "reason": "语料索引静态工厂：7 个静态箭头函数全部为纯构建/估算，零可变状态；fs 仅用于扫描语料",
-      "owner": "context-memory"
-    },
-    {
-      "path": "src/kernel/context/corpusWalker/corpusWalkGate.ts",
-      "reason": "语料遍历门控：fs 存在性判断，纯谓词无状态",
-      "owner": "context-memory"
-    },
-    {
-      "path": "src/kernel/context/corpusWalker.ts",
-      "reason": "语料遍历器：fs 目录遍历，结果由调用方持有，本类无可变状态",
-      "owner": "context-memory"
-    },
-    {
       "path": "src/kernel/core/snapshotFileIo.ts",
       "reason": "快照文件读写原语：纯 I/O 边界，方法参数显式传路径，core 内唯一此类；不持有状态",
       "owner": "runtime-core"

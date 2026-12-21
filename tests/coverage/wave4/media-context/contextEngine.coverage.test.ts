@@ -68,7 +68,7 @@ const bigFixture = (): { readonly root: string; readonly rels: readonly string[]
 
 test('indexCorpus：light 档产物（空频谱 / 空代码图 / morph 生效）', () => {
   const { root, rels } = fixture();
-  const corpus = ContextEngine.indexCorpus(root);
+  const corpus = new ContextEngine().indexCorpus(root);
   assert.equal(corpus.root, root);
   assert.equal(corpus.morph, true);
   assert.deepEqual([...corpus.files].map((file) => file.rel).sort(), [...rels].sort());
@@ -82,13 +82,13 @@ test('indexCorpus：light 档产物（空频谱 / 空代码图 / morph 生效）
 test('indexCorpus：产物接收器收到逐文件产物', () => {
   const { root } = fixture();
   const sink = new Map<string, { readonly rel: string }>();
-  ContextEngine.indexCorpus(root, { artifactSink: sink as never });
+  new ContextEngine().indexCorpus(root, { artifactSink: sink as never });
   assert.ok(sink.size >= 2);
 });
 
 test('indexCorpus：full 档构建频谱与代码图，并按显式告警阈值触发告警分支', () => {
   const { root } = fixture();
-  const corpus = ContextEngine.indexCorpus(root, {
+  const corpus = new ContextEngine().indexCorpus(root, {
     light: false,
     fullModeWarnBytes: 1,
     bm25K1: 1.2,
@@ -102,14 +102,14 @@ test('indexCorpus：full 档构建频谱与代码图，并按显式告警阈值�
 test('indexCorpus：full 档隐式预算被截断 ⇒ 拒跑（不静默只索引一半）', () => {
   const { root } = fixture();
   assert.throws(
-    () => ContextEngine.indexCorpus(root, { light: false, maxFiles: 1 }),
+    () => new ContextEngine().indexCorpus(root, { light: false, maxFiles: 1 }),
     /full 模式语料超出上限/u,
   );
 });
 
 test('indexCorpus：full 档显式预算允许截断（调用方已确认代价）', () => {
   const { root } = fixture();
-  const corpus = ContextEngine.indexCorpus(root, {
+  const corpus = new ContextEngine().indexCorpus(root, {
     light: false,
     maxFiles: 1,
     maxTotalBytes: 1024,
@@ -121,21 +121,22 @@ test('indexCorpus：full 档显式预算允许截断（调用方已确认代价�
 
 test('indexCorpus：单文件超上限如实计入 skippedLargeFiles', () => {
   const { root } = fixture();
-  const corpus = ContextEngine.indexCorpus(root, { maxFileBytes: 16 });
+  const corpus = new ContextEngine().indexCorpus(root, { maxFileBytes: 16 });
   assert.ok(corpus.skippedLargeFiles >= 2);
 });
 
 test('indexCorpus：full 档小语料不触发告警分支（默认阈值）', () => {
   const { root } = fixture();
-  const corpus = ContextEngine.indexCorpus(root, { light: false, maxTotalBytes: 1024 * 1024 });
+  const corpus = new ContextEngine().indexCorpus(root, { light: false, maxTotalBytes: 1024 * 1024 });
   assert.equal(corpus.truncated, false);
   assert.ok(corpus.symbolSpectra.length > 0);
 });
 
 test('indexCorpusAsync：与同步路径同产物，chunkFiles<=0 按 1 处理；显式单文件上限也转发', async () => {
   const { root } = fixture();
-  const sync = ContextEngine.indexCorpus(root);
-  const asyncCorpus = await ContextEngine.indexCorpusAsync(root, { maxFileBytes: 1024 * 1024 }, 0);
+  const engine = new ContextEngine();
+  const sync = engine.indexCorpus(root);
+  const asyncCorpus = await engine.indexCorpusAsync(root, { maxFileBytes: 1024 * 1024 }, 0);
   assert.deepEqual(
     [...asyncCorpus.files].map((file) => file.rel),
     [...sync.files].map((file) => file.rel),
@@ -149,7 +150,7 @@ test('indexCorpusAsync：与同步路径同产物，chunkFiles<=0 按 1 处理�
 
 test('indexCorpusAsync：大语料跨过两个 BM25 分块边界仍可查询', async () => {
   const { root, rels } = bigFixture();
-  const corpus = await ContextEngine.indexCorpusAsync(root, {}, 2);
+  const corpus = await new ContextEngine().indexCorpusAsync(root, {}, 2);
   assert.equal(corpus.files.length, rels.length);
   assert.ok(corpus.symbols.length > 256);
   assert.ok(corpus.fileIndex.search(Bm25Index.tokenize('bigSymbol0x1'), 5).length > 0);
@@ -158,14 +159,14 @@ test('indexCorpusAsync：大语料跨过两个 BM25 分块边界仍可查询', a
 test('indexCorpusAsync：full 档隐式预算被截断 ⇒ 拒绝（与同步同一护栏）', async () => {
   const { root } = fixture();
   await assert.rejects(
-    () => ContextEngine.indexCorpusAsync(root, { light: false, maxFiles: 1 }),
+    () => new ContextEngine().indexCorpusAsync(root, { light: false, maxFiles: 1 }),
     /full 模式语料超过预算/u,
   );
 });
 
 test('query：默认旋钮产出大纲 + 符号签名 + token 计数', () => {
   const { root } = fixture();
-  const corpus = ContextEngine.indexCorpus(root);
+  const corpus = new ContextEngine().indexCorpus(root);
   const result = ContextEngine.query(corpus, 'alphaRenderer');
   assert.match(result.context, /# Repo Map \(relevant files\)/u);
   assert.match(result.context, /# Relevant Symbols/u);
@@ -176,7 +177,7 @@ test('query：默认旋钮产出大纲 + 符号签名 + token 计数', () => {
 
 test('query：PRF / 图 / 分层 / 精排 / BM25 覆盖 / 预算旋钮全部显式打开', () => {
   const { root } = fixture();
-  const corpus = ContextEngine.indexCorpus(root);
+  const corpus = new ContextEngine().indexCorpus(root);
   const result = ContextEngine.query(corpus, 'renderer beta', {
     prf: true,
     graph: true,
@@ -195,7 +196,7 @@ test('query：PRF / 图 / 分层 / 精排 / BM25 覆盖 / 预算旋钮全部显�
 
 test('query：无命中查询仍返回结构完整的大纲（空符号段）', () => {
   const { root } = fixture();
-  const corpus = ContextEngine.indexCorpus(root);
+  const corpus = new ContextEngine().indexCorpus(root);
   const result = ContextEngine.query(corpus, 'zzzz-unmatched-token');
   assert.ok(result.tokens > 0);
   assert.equal(result.symbols.length, 0);
@@ -204,19 +205,20 @@ test('query：无命中查询仍返回结构完整的大纲（空符号段）', 
 
 test('wholeCorpusTokens：累加全部文件 token', () => {
   const { root } = fixture();
-  const corpus = ContextEngine.indexCorpus(root);
+  const corpus = new ContextEngine().indexCorpus(root);
   const expected = corpus.files.reduce((total, file) => total + file.tokens, 0);
   assert.equal(ContextEngine.wholeCorpusTokens(corpus), expected);
 });
 
 test('grepTopKFiles：默认 k / morph 关 / 缺失正文三条路径', () => {
   const { root } = fixture();
-  const corpus = ContextEngine.indexCorpus(root);
+  const engine = new ContextEngine();
+  const corpus = engine.indexCorpus(root);
   const hits = ContextEngine.grepTopKFiles(corpus, 'export');
   assert.ok(hits.length > 0);
   assert.ok(hits.every((rel) => corpus.fileText.has(rel)));
 
-  const noMorph = ContextEngine.indexCorpus(root, { morph: false });
+  const noMorph = engine.indexCorpus(root, { morph: false });
   assert.equal(noMorph.morph, false);
   assert.ok(ContextEngine.grepTopKFiles(noMorph, 'export').length > 0);
 
@@ -243,7 +245,7 @@ test('grepTopKFiles：默认 k / morph 关 / 缺失正文三条路径', () => {
 
 test('grepTopKWholeFileTokens：按命中文件累加 token', () => {
   const { root } = fixture();
-  const corpus = ContextEngine.indexCorpus(root);
+  const corpus = new ContextEngine().indexCorpus(root);
   const tokens = ContextEngine.grepTopKWholeFileTokens(corpus, 'export');
   assert.ok(tokens > 0);
   assert.ok(tokens <= ContextEngine.wholeCorpusTokens(corpus));

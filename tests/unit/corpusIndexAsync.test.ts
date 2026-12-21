@@ -7,13 +7,15 @@
  *  - `CorpusIndexCache.getAsync` 冷启动结果与同步 `get` 一致，第二次调用命中同一对象。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'vitest';
 
 import { ContextEngine, type IndexedCorpus } from '../../src/kernel/context/contextEngine.ts';
 import { CorpusIndexCache } from '../../src/kernel/context/corpusIndexCache.ts';
+import { CorpusIndexFactory } from '../../src/kernel/context/corpusIndexFactory.ts';
+import { CorpusWalker } from '../../src/kernel/context/corpusWalker.ts';
 
 const FILES: Readonly<Record<string, string>> = {
   'src/alpha.ts': [
@@ -66,8 +68,9 @@ describe('corpus 异步 ≡ 同步（2026-11-08 审计）', () => {
   test('indexCorpusAsync 与 indexCorpus 产出一致', async () => {
     const root = buildRoot();
     try {
-      const sync = ContextEngine.indexCorpus(root, { light: true });
-      const asyncCorpus = await ContextEngine.indexCorpusAsync(root, { light: true });
+      const engine = new ContextEngine();
+      const sync = engine.indexCorpus(root, { light: true });
+      const asyncCorpus = await engine.indexCorpusAsync(root, { light: true });
       assert.deepEqual(asyncCorpus.files, sync.files);
       assert.deepEqual(asyncCorpus.symbols, sync.symbols);
       assert.deepEqual(
@@ -75,6 +78,55 @@ describe('corpus 异步 ≡ 同步（2026-11-08 审计）', () => {
         [...sync.fileText.entries()].sort(),
       );
       assertSameRetrieval(asyncCorpus, sync);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('同一缓存的索引和变更检测使用相同的遍历范围，独立缓存互不影响', async () => {
+    const root = buildRoot();
+    const walker = new CorpusWalker({
+      statSync,
+      lstatSync,
+      readdirSync: (path) => path === root ? ['src'] : ['alpha.ts'],
+    });
+    const options = { watch: false, idleMs: 0 };
+    const selected = new CorpusIndexCache(options, walker);
+    const all = new CorpusIndexCache(options);
+    try {
+      const [subset, complete] = await Promise.all([selected.getAsync(root), all.getAsync(root)]);
+      assert.ok(subset && complete);
+      assert.deepEqual([...subset.fileText.keys()], ['src/alpha.ts']);
+      assert.deepEqual([...complete.fileText.keys()], Object.keys(FILES));
+      const before = selected.watch.statSignature(root);
+      assert.ok(before);
+      const original = all.watch.statSignature(root);
+      writeFileSync(join(root, 'src', 'beta.ts'), 'export const b = 1;');
+      assert.equal(selected.watch.statSignature(root), before);
+      assert.notEqual(all.watch.statSignature(root), original);
+    } finally {
+      selected.dispose();
+      all.dispose();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('内容签名与两种索引使用同一字节来源', async () => {
+    const root = buildRoot();
+    try {
+      const text = 'export const injected = 1;';
+      const factory = new CorpusIndexFactory(new CorpusWalker(), () => Buffer.from(text));
+      const hashes = factory.contentHashes(root);
+      const sync = factory.buildFresh(root);
+      const asyncBuild = await factory.buildFreshAsync(root);
+      assert.ok(hashes && sync && asyncBuild);
+      assert.equal(hashes.size, Object.keys(FILES).length);
+      for (const rel of Object.keys(FILES)) {
+        assert.equal(sync.corpus.fileText.get(rel), text);
+        assert.equal(asyncBuild.corpus.fileText.get(rel), text);
+        assert.equal(hashes.get(rel), sync.artifacts.get(rel)?.hash);
+        assert.equal(hashes.get(rel), asyncBuild.artifacts.get(rel)?.hash);
+      }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

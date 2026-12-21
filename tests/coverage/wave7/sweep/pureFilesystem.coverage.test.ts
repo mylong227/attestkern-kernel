@@ -146,28 +146,30 @@ test('CorpusWalker：根不可读/不是目录 fail-closed；截断后入口短�
   mkdirSync(join(root, 'sub'), { recursive: true });
   writeFileSync(join(root, 'sub', 'b.ts'), 'export const b = 2;\n', 'utf8');
 
-  assert.throws(() => CorpusWalker.walk(join(root, 'absent'), root, []), /语料根不可读/u);
-  assert.throws(() => CorpusWalker.walk(file, root, []), /语料根不是目录/u);
+  const walker = new CorpusWalker();
+  const target = { root, absRoot: root };
+  assert.throws(() => walker.walk({ ...target, root: join(root, 'absent'), out: [] }), /语料根不可读/u);
+  assert.throws(() => walker.walk({ ...target, root: file, out: [] }), /语料根不是目录/u);
 
   const out: string[] = [];
-  const outcome = CorpusWalker.walk(root, root, out);
+  const outcome = walker.walk({ ...target, out });
   assert.equal(outcome.truncated, false);
   assert.ok(out.includes('a.ts'));
   assert.ok(out.includes('sub/b.ts'));
 
   const truncatedOut: string[] = [];
-  const truncated = CorpusWalker.walk(root, root, truncatedOut, { maxFiles: 1 });
+  const truncated = walker.walk({ ...target, out: truncatedOut }, { maxFiles: 1 });
   assert.equal(truncated.truncated, true);
   assert.equal(truncatedOut.length, 1);
 
   const alreadyFull: string[] = ['a.ts'];
-  const shortCircuited = CorpusWalker.walk(root, root, alreadyFull, { maxFiles: 1 });
+  const shortCircuited = walker.walk({ ...target, out: alreadyFull }, { maxFiles: 1 });
   assert.equal(shortCircuited.truncated, true, '入口即截断：不再读目录');
 
   const asyncOut: string[] = ['a.ts'];
-  const asyncShortCircuited = await CorpusWalker.walkAsync(root, root, asyncOut, { maxFiles: 1 }, 1);
+  const asyncShortCircuited = await walker.walkAsync({ ...target, out: asyncOut }, { maxFiles: 1 }, 1);
   assert.equal(asyncShortCircuited.truncated, true);
-  await assert.rejects(CorpusWalker.walkAsync(file, root, []), /语料根不是目录/u);
+  await assert.rejects(walker.walkAsync({ ...target, root: file, out: [] }), /语料根不是目录/u);
 });
 
 test('SelfVerifyPolicy：超时环境变量非法/空/合法三态，显式命令优先，无测试症状 fail-closed', () => {

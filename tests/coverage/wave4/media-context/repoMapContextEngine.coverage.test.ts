@@ -167,7 +167,7 @@ test('withCoverageNote：截断 / 超大文件注记，无标记时逐字返回'
 test('buildChunkItems：由语料产出分块召回项；invalidate / clear 两条失效路径可用', async () => {
   const engine = new RepoMapContextEngine();
   const root = workspaceOf();
-  const corpus = ContextEngine.indexCorpus(root);
+  const corpus = new ContextEngine().indexCorpus(root);
   const items = engine.buildChunkItems(corpus);
   assert.ok(items.length > 0);
 

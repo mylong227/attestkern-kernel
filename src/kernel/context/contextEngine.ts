@@ -25,21 +25,22 @@ import { RepoMap, type SymbolNode } from './repoMap/repoMap.ts';
 export type { IndexedCorpus } from "./contextEngine/indexedCorpus.ts";
 export type { IndexOptions } from "./contextEngine/indexOptions.ts";
 export type { QueryResult } from "./contextEngine/queryResult.ts";
-export type { WalkLimits,WalkOutcome } from './corpusWalker.ts';
 
 import type { IndexedCorpus } from "./contextEngine/indexedCorpus.ts";
-import type { WalkLimits, WalkOutcome } from './corpusWalker.ts';
 import { CorpusWalker } from './corpusWalker.ts';
 
 /**
- * ContextEngine 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
+ * 构建语料索引。查询只依赖已构建的语料，保持纯计算入口。
  */
 export class ContextEngine {
-  /**
-   * 语料遍历相关常量与两条路径（同步 / 可让出）的**实现**已抽到 {@link CorpusWalker}（G8-c 拆类）。
-   * 这里保留同名常量与同名静态方法，是为了**不改变本类的公开 API 面**（调用方与 API 快照都不用动）。
-   */
-  /** 单次索引最多纳入的文件数（转发 {@link CorpusWalker.MAX_FILES}）。 */  public static readonly MAX_FILES = CorpusWalker.MAX_FILES;
+  public constructor(
+    private readonly walker: CorpusWalker = new CorpusWalker(),
+    private readonly readBytes?: (path: string) => Buffer,
+    private readonly yieldTurn: () => Promise<void> = EventLoopYield.turn,
+  ) {}
+
+  /** 单次索引最多纳入的文件数（转发 {@link CorpusWalker.MAX_FILES}）。 */
+  public static readonly MAX_FILES = CorpusWalker.MAX_FILES;
 
   /** 单文件字节上限（转发 {@link CorpusWalker.MAX_FILE_BYTES}）。 */
   public static readonly MAX_FILE_BYTES = CorpusWalker.MAX_FILE_BYTES;
@@ -60,42 +61,6 @@ export class ContextEngine {
   public static readonly FULL_MODE_WARN_BYTES = 2 * 1024 * 1024;
 
   /**
-   * 同步遍历（转发 {@link CorpusWalker.walk}）。
-   * @param root 遍历起点（绝对路径）。
-   * @param absRoot 计算相对路径的基准（通常等于 root）。
-   * @param out 结果累积数组（就地追加相对 POSIX 路径）。
-   * @param limits 上限覆盖（缺省取本类常量）。
-   * @returns 截断标记与「因过大被排除的文件数」。
-   */
-  public static walk(
-    root: string,
-    absRoot: string,
-    out: string[],
-    limits: WalkLimits = {},
-  ): WalkOutcome {
-    return CorpusWalker.walk(root, absRoot, out, limits);
-  }
-
-  /**
-   * **可让出**的目录遍历（转发 {@link CorpusWalker.walkAsync}，G8-c）。
-   * @param root 遍历起点（绝对路径）。
-   * @param absRoot 计算相对路径的基准（通常等于 root）。
-   * @param out 结果累积数组（就地追加相对 POSIX 路径）。
-   * @param limits 上限覆盖（缺省取本类常量）。
-   * @param chunkEntries 让出粒度（跨目录累计的目录项数）。
-   * @returns 截断标记与「因过大被排除的文件数」。
-   */
-  public static async walkAsync(
-    root: string,
-    absRoot: string,
-    out: string[],
-    limits: WalkLimits = {},
-    chunkEntries: number = CorpusWalker.WALK_ASYNC_CHUNK_ENTRIES,
-  ): Promise<WalkOutcome> {
-    return CorpusWalker.walkAsync(root, absRoot, out, limits, chunkEntries);
-  }
-
-  /**
    * 索引某个目录下的源码，构建符号级与文件级双 BM25 索引。
    *
    * **内存有界（2026-09-19 堆爆修复）**：遍历只走 `WorkspaceFileWalker` 的忽略清单
@@ -103,7 +68,7 @@ export class ContextEngine {
    * 且受文件数、单文件字节、语料总字节三道闸约束；被截断或被排除的事实经
    * {@link IndexedCorpus.truncated} / {@link IndexedCorpus.skippedLargeFiles} 如实回报。
    */
-  public static indexCorpus(root: string, opts: IndexOptions = {}): IndexedCorpus {
+  public indexCorpus(root: string, opts: IndexOptions = {}): IndexedCorpus {
     // 解析规则（分词 / 抽符号 / 文档组装）只有一份实现：全量路径与增量重建器共用
     // `CorpusFileParser`，否则两处一旦漂移，增量语料与全量语料会给出不同检索结果（且不报错）。
     const parser = new CorpusFileParser(opts.morph !== false);
@@ -112,7 +77,7 @@ export class ContextEngine {
     const budget =
       opts.maxTotalBytes ??
       (light ? ContextEngine.MAX_TOTAL_BYTES : ContextEngine.MAX_TOTAL_BYTES_FULL);
-    const walked = ContextEngine.walk(root, root, files, {
+    const walked = this.walker.walk({ root, absRoot: root, out: files }, {
       ...(opts.maxFiles !== undefined ? { maxFiles: opts.maxFiles } : {}),
       ...(opts.maxFileBytes !== undefined ? { maxFileBytes: opts.maxFileBytes } : {}),
       maxTotalBytes: budget,
@@ -139,7 +104,7 @@ export class ContextEngine {
         });
       }
     }
-    const { fileText, fileRecords, fileDocs, allSymbols, symbolDocs } = ContextEngine.collectCorpus(
+    const { fileText, fileRecords, fileDocs, allSymbols, symbolDocs } = this.collectCorpus(
       root,
       files,
       parser,
@@ -170,7 +135,7 @@ export class ContextEngine {
    * @param chunkFiles 每块文件数（缺省 {@link EventLoopYield.DEFAULT_CHUNK}）。
    * @returns 与 `indexCorpus` 等价的语料。
    */
-  public static async indexCorpusAsync(
+  public async indexCorpusAsync(
     root: string,
     opts: IndexOptions = {},
     chunkFiles: number = EventLoopYield.DEFAULT_CHUNK,
@@ -182,25 +147,25 @@ export class ContextEngine {
       opts.maxTotalBytes ??
       (light ? ContextEngine.MAX_TOTAL_BYTES : ContextEngine.MAX_TOTAL_BYTES_FULL);
     // G8-c（2026-10-03）：遍历也走**可让出**档（原先这里是同步 `walk`，`src/` 上实测 54 ms 不让出，
-    // 让"单次不让出超过 100 ms"这个上限收不回来）。状态构造共用 `buildWalkState` ⇒ 闸门口径一致。
-    const walked = await ContextEngine.walkAsync(root, root, files, {
+    // 让"单次不让出超过 100 ms"这个上限收不回来）。同步与异步共用遍历器的记账规则。
+    const walked = await this.walker.walkAsync({ root, absRoot: root, out: files }, {
       ...(opts.maxFiles !== undefined ? { maxFiles: opts.maxFiles } : {}),
       ...(opts.maxFileBytes !== undefined ? { maxFileBytes: opts.maxFileBytes } : {}),
       maxTotalBytes: budget,
     });
     ContextEngine.assertFullModeBudget(light, walked.truncated, opts);
-    const collector = new CorpusCollector();
+    const collector = new CorpusCollector(this.readBytes);
     const chunk = Math.max(1, Math.floor(chunkFiles));
     for (let start = 0; start < files.length; start += chunk) {
       for (const rel of files.slice(start, start + chunk)) {
         collector.addFile(root, rel, parser, opts.artifactSink);
       }
-      await EventLoopYield.turn();
+      await this.yieldTurn();
     }
     const collected = collector.result();
     // 装配段同样要分块：实测 `src/`（922 文件）里"文件级 BM25 建索引"单独就是 **730 ms**
     // （正文侧文档很长），只切解析段仍会留下一个远超阈值的同步尾巴。
-    const indexes = await ContextEngine.buildBm25Chunked(opts, collected);
+    const indexes = await this.buildBm25Chunked(opts, collected);
     return ContextEngine.assembleCorpus(root, {
       opts,
       light,
@@ -223,7 +188,7 @@ export class ContextEngine {
    * @param collected 已累积的语料件。
    * @returns 两个已建好的索引（符号级 / 文件级）。
    */
-  private static async buildBm25Chunked(
+  private async buildBm25Chunked(
     opts: IndexOptions,
     collected: CollectedCorpus,
   ): Promise<{ readonly symbolIndex: Bm25Index; readonly fileIndex: Bm25Index }> {
@@ -231,12 +196,12 @@ export class ContextEngine {
     const symbolIndex = new Bm25Index(init);
     for (let start = 0; start < collected.symbolDocs.length; start += 256) {
       symbolIndex.addDocuments(collected.symbolDocs.slice(start, start + 256));
-      await EventLoopYield.turn();
+      await this.yieldTurn();
     }
     const fileIndex = new Bm25Index(init);
     for (let start = 0; start < collected.fileDocs.length; start += 16) {
       fileIndex.addDocuments(collected.fileDocs.slice(start, start + 16));
-      await EventLoopYield.turn();
+      await this.yieldTurn();
     }
     return { symbolIndex, fileIndex };
   }
@@ -356,13 +321,13 @@ export class ContextEngine {
    * @param sink 产物接收器（可选）。
    * @returns 累积出的语料件（正文表 / 文件记录 / 两个 BM25 文档集 / 符号表）。
    */
-  private static collectCorpus(
+  private collectCorpus(
     root: string,
     files: readonly string[],
     parser: CorpusFileParser,
     sink: Map<string, CorpusFileArtifact> | undefined,
   ): CollectedCorpus {
-    const collector = new CorpusCollector();
+    const collector = new CorpusCollector(this.readBytes);
     for (const rel of files) {
       collector.addFile(root, rel, parser, sink);
     }

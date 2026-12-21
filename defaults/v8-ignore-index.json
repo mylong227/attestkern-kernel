@@ -1331,38 +1331,31 @@
   },
   {
     "file": "src/kernel/context/corpusIndexFactory.ts",
-    "line": 175,
+    "line": 159,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/context/corpusIndexFactory.ts:175 → tests/**/corpusIndexFactory*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/kernel/context/corpusIndexFactory.ts:159 → tests/coverage/final2/core/corpusIndexFactory.coverage.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/context/corpusIndexFactory.ts",
-    "line": 180,
+    "line": 164,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/context/corpusIndexFactory.ts:180 → tests/**/corpusIndexFactory*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/kernel/context/corpusIndexFactory.ts:164 → tests/coverage/final2/core/corpusIndexFactory.coverage.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/context/corpusIndexFactory.ts",
-    "line": 210,
+    "line": 194,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/context/corpusIndexFactory.ts:210 → tests/**/corpusIndexFactory*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/kernel/context/corpusIndexFactory.ts:194 → tests/coverage/final2/core/corpusIndexFactory.coverage.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/context/corpusIndexFactory.ts",
-    "line": 215,
+    "line": 199,
     "directive": "/* v8 ignore next 1 */",
     "category": "io-boundary",
-    "evidence": "src/src/kernel/context/corpusIndexFactory.ts:215 → tests/**/corpusIndexFactory*.test.ts | 平台矩阵/端口注入契约"
-  },
-  {
-    "file": "src/kernel/context/corpusWalker/corpusWalkGate.ts",
-    "line": 20,
-    "directive": "/* v8 ignore next 1 */",
-    "category": "private-constructor",
-    "evidence": "src/src/kernel/context/corpusWalker/corpusWalkGate.ts:20 → tests/**/corpusWalkGate*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/kernel/context/corpusIndexFactory.ts:199 → tests/coverage/final2/core/corpusIndexFactory.coverage.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/context/embeddingContentCache.ts",

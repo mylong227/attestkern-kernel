@@ -19,7 +19,7 @@
  * 「是否在目录项之间交回宏任务」。判据：`tests/unit/corpusWalkerEquivalence.test.ts`
  * （chunkEntries × limits 表）与 `tests/unit/nativeTokenAndYield.test.ts`。
  */
-import { statSync } from 'node:fs';
+import { lstatSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { EventLoopYield } from '../util/async/eventLoopYield.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
@@ -30,11 +30,22 @@ export type { WalkOutcome } from "./corpusWalker/walkOutcome.ts";
 
 import type { WalkOutcome } from "./corpusWalker/walkOutcome.ts";
 import type { WalkState } from "./corpusWalker/walkState.ts";
-import { CorpusWalkGate } from "./corpusWalker/corpusWalkGate.ts";
+import { CorpusWalkGate } from './corpusWalker/corpusWalkGate.ts';
+import type { CorpusWalkFiles } from './corpusWalker/corpusWalkFiles.ts';
+import type { WalkTarget } from './corpusWalker/walkTarget.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 语料目录遍历器（同步 + 可让出两条路径，共用同一份闸门口径）。 */
 export class CorpusWalker {
+  private readonly gate: CorpusWalkGate;
+
+  public constructor(
+    private readonly files: CorpusWalkFiles = { statSync, readdirSync, lstatSync },
+    private readonly yieldTurn: () => Promise<void> = EventLoopYield.turn,
+  ) {
+    this.gate = new CorpusWalkGate(files);
+  }
+
   /** 单次索引最多纳入的文件数（与 {@link WorkspaceFileWalker} 同口径，避免两套遍历器各说各话）。 */
   public static readonly MAX_FILES = WorkspaceFileWalker.DEFAULT_MAX_FILES;
 
@@ -68,48 +79,35 @@ export class CorpusWalker {
   /**
    * 同步遍历：忽略清单 + 三道上限 + 跳过符号链接。
    *
-   * @param root 遍历起点（绝对路径）。
-   * @param absRoot 计算相对路径的基准（通常等于 root）。
-   * @param out 结果累积数组（就地追加相对 POSIX 路径）。
+   * @param target 从 root 开始，向 out 追加相对 absRoot 的 POSIX 路径。
    * @param limits 上限覆盖（缺省取本类常量）。
    * @returns 截断标记与「因过大被排除的文件数」（调用方须如实转达，不得静默丢弃）。
    */
-  public static walk(
-    root: string,
-    absRoot: string,
-    out: string[],
-    limits: WalkLimits = {},
-  ): WalkOutcome {
-    CorpusWalker.assertWalkRoot(root);
-    const state = CorpusWalker.buildWalkState(out, limits);
-    CorpusWalker.walkInto(state, root, absRoot);
-    return {
-      truncated: state.truncated,
-      skippedLargeFiles: state.skippedLarge,
-      totalBytes: state.bytesTaken,
-    };
+  public walk(target: WalkTarget, limits: WalkLimits = {}): WalkOutcome {
+    const state = this.start(target, limits);
+    this.walkInto(state, target.root);
+    return CorpusWalker.outcome(state);
   }
 
   /**
    * **可让出**的目录遍历（G8-c）：与 {@link CorpusWalker.walk} **同口径、同产物**，
    * 但每 `chunkEntries` 个目录项交回一次宏任务。
-   * @param root 遍历起点（绝对路径）。
-   * @param absRoot 计算相对路径的基准（通常等于 root）。
-   * @param out 结果累积数组（就地追加相对 POSIX 路径）。
+   * @param target 遍历起点、基准和输出列表，语义同 walk。
    * @param limits 上限覆盖（缺省取本类常量）。
    * @param chunkEntries 让出粒度（**跨目录累计**的目录项数；缺省 {@link CorpusWalker.WALK_ASYNC_CHUNK_ENTRIES}）。
    * @returns 截断标记与「因过大被排除的文件数」（与 `walk` 同）。
    */
-  public static async walkAsync(
-    root: string,
-    absRoot: string,
-    out: string[],
+  public async walkAsync(
+    target: WalkTarget,
     limits: WalkLimits = {},
     chunkEntries: number = CorpusWalker.WALK_ASYNC_CHUNK_ENTRIES,
   ): Promise<WalkOutcome> {
-    CorpusWalker.assertWalkRoot(root);
-    const state = CorpusWalker.buildWalkState(out, limits);
-    await CorpusWalker.walkIntoAsync(state, root, absRoot, chunkEntries, { n: 0 });
+    const state = this.start(target, limits);
+    await this.walkIntoAsync(state, target.root, { every: Math.max(1, chunkEntries), count: 0 });
+    return CorpusWalker.outcome(state);
+  }
+
+  private static outcome(state: WalkState): WalkOutcome {
     return {
       truncated: state.truncated,
       skippedLargeFiles: state.skippedLarge,
@@ -126,10 +124,10 @@ export class CorpusWalker {
    * @param root 遍历起点（绝对路径）。
    * @returns 无返回值（不可读时抛错）。
    */
-  private static assertWalkRoot(root: string): void {
-    let rootStat: ReturnType<typeof statSync>;
+  private assertWalkRoot(root: string): void {
+    let rootStat: ReturnType<CorpusWalkFiles['statSync']>;
     try {
-      rootStat = statSync(root);
+      rootStat = this.files.statSync(root);
     } catch (error) {
       throw new AttestError(ErrorCode.INTERNAL_ERROR, 
         `语料根不可读：${String(root)}（${String(ErrorMessage.of(error))}）`,
@@ -143,13 +141,15 @@ export class CorpusWalker {
   /**
    * 构造遍历状态（`walk` 与 {@link CorpusWalker.walkIntoAsync} **共用同一份**口径，
    * 避免两条路径闸门不一致）。
-   * @param out 结果累积数组（就地追加相对 POSIX 路径）。
+   * @param target 本次遍历的路径和输出列表。
    * @param limits 上限覆盖（缺省取本类常量）。
    * @returns 遍历状态。
    */
-  private static buildWalkState(out: string[], limits: WalkLimits): WalkState {
+  private start(target: WalkTarget, limits: WalkLimits): WalkState {
+    this.assertWalkRoot(target.root);
     return {
-      out,
+      absRoot: target.absRoot,
+      out: target.out,
       remaining: limits.maxFiles ?? CorpusWalker.MAX_FILES,
       bytesLeft: limits.maxTotalBytes ?? CorpusWalker.MAX_TOTAL_BYTES,
       maxFileBytes: limits.maxFileBytes ?? CorpusWalker.MAX_FILE_BYTES,
@@ -167,18 +167,17 @@ export class CorpusWalker {
    *
    * @param state 遍历状态（就地更新）。
    * @param dir 当前目录。
-   * @param absRoot 相对路径基准。
    * @returns 无返回值。
    */
-  private static walkInto(state: WalkState, dir: string, absRoot: string): void {
+  private walkInto(state: WalkState, dir: string): void {
     // 截断检查下沉到循环内（入口检查在唯一调用链上不可达，属死防御）。
-    for (const entry of CorpusWalkGate.sortedEntries(dir)) {
+    for (const entry of this.gate.sortedEntries(dir)) {
       if (state.truncated) {
         return;
       }
-      const decision = CorpusWalkGate.step(state, dir, absRoot, entry);
+      const decision = this.gate.step(state, dir, entry);
       if (decision === 'descend') {
-        CorpusWalker.walkInto(state, join(dir, entry), absRoot);
+        this.walkInto(state, join(dir, entry));
       } else if (decision === 'truncate') {
         return;
       }
@@ -197,29 +196,25 @@ export class CorpusWalker {
    * 遍历 + 首块解析会叠加。本方法把那一段也切成可让出档。
    * @param state 遍历状态（就地更新）。
    * @param dir 当前目录。
-   * @param absRoot 相对路径基准。
-   * @param chunkEntries 每处理多少个（跨目录累计的）目录项让出一次。
-   * @param counter 跨目录累计计数器（**必须跨目录**，理由见 {@link CorpusWalker.WALK_ASYNC_CHUNK_ENTRIES}）。
+   * @param progress 本次遍历的让出间隔和跨目录累计计数。
    * @returns 无返回值（异步）。
    */
-  private static async walkIntoAsync(
+  private async walkIntoAsync(
     state: WalkState,
     dir: string,
-    absRoot: string,
-    chunkEntries: number,
-    counter: { n: number },
+    progress: { readonly every: number; count: number },
   ): Promise<void> {
-    for (const entry of CorpusWalkGate.sortedEntries(dir)) {
+    for (const entry of this.gate.sortedEntries(dir)) {
       if (state.truncated) {
         return;
       }
-      counter.n += 1;
-      if (counter.n % Math.max(1, chunkEntries) === 0) {
-        await EventLoopYield.turn();
+      progress.count += 1;
+      if (progress.count % progress.every === 0) {
+        await this.yieldTurn();
       }
-      const decision = CorpusWalkGate.step(state, dir, absRoot, entry);
+      const decision = this.gate.step(state, dir, entry);
       if (decision === 'descend') {
-        await CorpusWalker.walkIntoAsync(state, join(dir, entry), absRoot, chunkEntries, counter);
+        await this.walkIntoAsync(state, join(dir, entry), progress);
       } else if (decision === 'truncate') {
         return;
       }

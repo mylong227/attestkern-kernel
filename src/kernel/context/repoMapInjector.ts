@@ -1,5 +1,6 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { RepoMapInjectorPort } from '../../contracts/ports/context/repoMapInjectorPort.ts';
+import type { RepoMapContextOptions } from '../../contracts/ports/context/repoMapContextOptions.ts';
 import { log } from '../util/logger.ts';
 import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
 
@@ -21,15 +22,14 @@ import type { RepoMapInjectorOptions } from '../../contracts/ports/context/repoM
 export class RepoMapInjector implements RepoMapInjectorPort {
   public readonly name = 'repo-map-injector';
 
-  /** 装配项。 */
-  private readonly options: RepoMapInjectorOptions;
-
   /**
    * @param options repo-map 引擎、工作区与可选检索/降档端口。
+   * @param cachePolicy 当前 Runtime 的只读复核间隔。
    */
-  public constructor(options: RepoMapInjectorOptions) {
-    this.options = options;
-  }
+  public constructor(
+    private readonly options: RepoMapInjectorOptions,
+    private readonly cachePolicy?: Pick<RepoMapContextOptions, 'repoMapTtlMs'>,
+  ) {}
 
   /**
    * 构建本轮 repo-map 上下文。
@@ -100,18 +100,19 @@ export class RepoMapInjector implements RepoMapInjectorPort {
         queryChars: query.length,
       });
       return engine.getRepoMapContext(root, query, {
+        ...this.cachePolicy,
         rerank: false,
         payloadShape: DEGRADE_PAYLOAD_SHAPE,
       });
     }
     if (this.options.embedding !== undefined) {
       try {
-        return await engine.getHybridRepoMapContext(root, query, this.options.embedding);
+        return await engine.getHybridRepoMapContext(root, query, this.options.embedding, this.cachePolicy);
       } catch {
         // 混合检索异常 → 回落纯 BM25（引擎自身已 fail-closed，双保险）。
-        return engine.getRepoMapContext(root, query);
+        return engine.getRepoMapContext(root, query, this.cachePolicy);
       }
     }
-    return engine.getRepoMapContext(root, query);
+    return engine.getRepoMapContext(root, query, this.cachePolicy);
   }
 }

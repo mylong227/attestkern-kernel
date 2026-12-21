@@ -27,15 +27,15 @@ import { log } from '../util/logger.ts';
 import { ContextEngine, type IndexedCorpus } from './contextEngine.ts';
 import { CorpusFileParser } from './corpusFileParser.ts';
 import { CorpusIncrementalUpdater } from './corpusIncrementalUpdater.ts';
-import type { CorpusIndexCacheOptions } from "./corpusIndexCache/corpusIndexCacheOptions.ts";
+import { DEFAULT_TTL_MS, type CorpusIndexCacheOptions } from './corpusIndexCache/corpusIndexCacheOptions.ts';
 import { CorpusIndexFactory, type CacheEntry } from './corpusIndexFactory.ts';
 import { CorpusWatchRegistry } from './corpusWatchRegistry.ts';
+import { CorpusWalker } from './corpusWalker.ts';
 
 /** 缓存条目：语料 + 索引时间戳 + 文件内容签名（用于 TTL 失效与内容增量复用）。 */
 
 /** 默认最多缓存的工作区数量（多 workspace 会话防内存无限增长）。 */
 const DEFAULT_MAX_ENTRIES = 2;
-/** 默认索引 TTL（毫秒）：超过则下次查询触发重索引。 */
 /**
  * 默认总字节预算（256 MiB）。
  *
@@ -62,10 +62,11 @@ export class CorpusIndexCache {
   private readonly limits: { readonly maxEntries: number; readonly maxBytes: number };
   /** 空闲淘汰时长（毫秒；0 = 关闭）。 */
   private readonly idleMs: number;
-  /** TTL 覆盖（毫秒；undefined = 读 env/default）。 */
+  /** 显式构造值优先，其余请求各自携带启动时的 TTL。 */
   private readonly ttlOverride: number | undefined;
   /** watcher/stat 观测注册表（2026-10-23 拆出，避免本类越过成员数上限）。 */
   public readonly watch: CorpusWatchRegistry;
+  private readonly factory: CorpusIndexFactory;
   /** 空闲淘汰定时器（unref，不阻止进程退出）。 */
   private readonly idleTimer?: ReturnType<typeof setInterval> | undefined;
   /** 驱逐回调（可缺省）。 */
@@ -77,7 +78,7 @@ export class CorpusIndexCache {
   /** 未命中次数（观测用）。 */
   private misses = 0;
   /** 正在后台重建的 root（去重：同一 root 同时只排一次重活）。 */
-  private readonly warming = new Set<string>();
+  private readonly warming = new Map<string, { ttlMs: number }>();
   /** 冷启动单飞表（root → 在飞重建 Promise）。 */
   private readonly coldBuilds = new Map<string, Promise<IndexedCorpus | null>>();
   /** 硬核验周期倍数（M121）：每 10×TTL 强制真 stat 全树一次——防 watcher 丢事件静默陈旧的安全网。 */
@@ -87,8 +88,9 @@ export class CorpusIndexCache {
 
   /**
    * @param options 上限、驱逐回调与命中率上报回调（均可缺省）。
+   * @param walker 本缓存的遍历器，索引与变更检测使用相同的文件选择规则。
    */
-  public constructor(options: CorpusIndexCacheOptions = {}) {
+  public constructor(options: CorpusIndexCacheOptions = {}, walker: CorpusWalker = new CorpusWalker()) {
     this.limits = {
       maxEntries: CorpusIndexFactory.positiveOr(options.maxEntries, DEFAULT_MAX_ENTRIES),
       maxBytes: CorpusIndexFactory.positiveOr(options.maxBytes, DEFAULT_MAX_BYTES),
@@ -98,7 +100,8 @@ export class CorpusIndexCache {
       options.ttlMs !== undefined && Number.isFinite(options.ttlMs) && options.ttlMs >= 0
         ? Math.floor(options.ttlMs)
         : undefined;
-    this.watch = new CorpusWatchRegistry(options.watch !== false);
+    this.factory = new CorpusIndexFactory(walker);
+    this.watch = new CorpusWatchRegistry(options.watch !== false, walker);
     this.onEvict = options.onEvict;
     this.onSample = options.onSample;
     if (this.idleMs > 0) {
@@ -160,16 +163,17 @@ export class CorpusIndexCache {
    * 哈希重建，正确性优先）。
    * @param root 工作区根。
    * @param existing 既有条目。
-   * @param now 当前时刻。
+   * @param check 本次复核的时间和有效 TTL。
    * @returns 已复用返回 true。
    */
-  private tryStatReuse(root: string, existing: CacheEntry, now: number): boolean {
+  private tryStatReuse(root: string, existing: CacheEntry, check: { now: number; ttlMs: number }): boolean {
+    const { now, ttlMs } = check;
     this.watch.ensure(root);
     if (!this.watch.isActive(root) || this.watch.isDirty(root)) return false;
     const hardVerify = this.hardVerifyState.get(root);
     const hardVerifyDue =
       now - (hardVerify?.at ?? 0) >=
-      CorpusIndexFactory.ttlMs(this.ttlOverride) * CorpusIndexCache.TTL_HARD_VERIFY_MULTIPLIER;
+      ttlMs * CorpusIndexCache.TTL_HARD_VERIFY_MULTIPLIER;
     if (existing.statSig !== '') {
       // 非空 statSig（冷建/全量重建后首验）：真 walk 对账——签名不符即有 watcher 漏报的变更。
       const statSig = this.watch.statSignature(root);
@@ -274,37 +278,40 @@ export class CorpusIndexCache {
    * 并调度后台异步重建。第一步可能看不到 repo-map（诚实降级），后续步骤自动恢复。
    *
    * @param root workspace 根路径。
+   * @param runtimeTtlMs 调用方的启动配置。直接使用缓存时沿用默认值。
    * @returns 可查询语料；从未建过索引时返回 null（fail-closed，且不计入命中率样本）。
    */
-  public get(root: string): IndexedCorpus | null {
+  public get(root: string, runtimeTtlMs: number = DEFAULT_TTL_MS): IndexedCorpus | null {
+    const ttlMs = this.ttlOverride ?? runtimeTtlMs;
     const now = Date.now();
     this.sweepIdle(now);
     const existing = this.cache.get(root);
-    if (
-      existing !== undefined &&
-      now - existing.indexedAt < CorpusIndexFactory.ttlMs(this.ttlOverride)
-    ) {
+    if (existing !== undefined && now - existing.indexedAt < ttlMs) {
       this.cache.set(root, { ...existing, lastAccess: now });
       this.sample(true);
       return existing.corpus;
     }
-    this.scheduleWarm(root);
+    this.scheduleWarm(root, ttlMs);
     return existing?.corpus ?? null;
   }
 
   /**
    * 调度一次后台重建（同 root 去重；失败只告警，不连累主流程）。
    * @param root workspace 根路径。
+   * @param ttlMs 多个运行实例同时请求复核时，按最短间隔执行本次任务。
    * @returns 无返回值。
    */
-  private scheduleWarm(root: string): void {
-    if (this.warming.has(root)) {
+  private scheduleWarm(root: string, ttlMs: number): void {
+    const pending = this.warming.get(root);
+    if (pending !== undefined) {
+      pending.ttlMs = Math.min(pending.ttlMs, ttlMs);
       return;
     }
-    this.warming.add(root);
+    const request = { ttlMs };
+    this.warming.set(root, request);
     setImmediate(() => {
       try {
-        this.revalidate(root);
+        this.revalidate(root, request.ttlMs);
       } catch (error) {
         log.warn('corpusIndexCache.warm_failed', {
           root,
@@ -319,19 +326,20 @@ export class CorpusIndexCache {
   /**
    * 复核/重建语料（同步重活；只允许从 `getAsync` 或后台调度进入，不得从主循环同步直调）。
    * @param root workspace 根路径。
+   * @param ttlMs 前台读取与后台复核使用同一有效周期。
    * @returns 可查询语料；索引不可用时返回 null。
    */
-  private revalidate(root: string): IndexedCorpus | null {
+  private revalidate(root: string, ttlMs = this.ttlOverride ?? DEFAULT_TTL_MS): IndexedCorpus | null {
     const now = Date.now();
     this.sweepIdle(now);
     const existing = this.cache.get(root);
-    if (existing !== undefined && now - existing.indexedAt < CorpusIndexFactory.ttlMs(this.ttlOverride)) {
+    if (existing !== undefined && now - existing.indexedAt < ttlMs) {
       this.cache.set(root, { ...existing, lastAccess: now });
       this.sample(true);
       return existing.corpus;
     }
     // stat 预筛：watcher 未脏且 stat 签名未变 ⇒ 不读内容；否则回落内容哈希。
-    if (existing !== undefined && this.tryStatReuse(root, existing, now)) {
+    if (existing !== undefined && this.tryStatReuse(root, existing, { now, ttlMs })) {
       return existing.corpus;
     }
     // watcher 脏但只有少数路径：先只复核这些路径，内容没变就不必全量哈希。
@@ -344,7 +352,7 @@ export class CorpusIndexCache {
     // 若未变则直接复用既有语料（跳过 8.6s 级全量重建），并把这份哈希交给增量重建器复用，
     // 使「真的变了」的情形也不必二次读盘——见 `CorpusIncrementalUpdater`。
     if (existing !== undefined) this.watch.noteFullHash();
-    const hashes = existing === undefined ? null : CorpusIndexFactory.contentHashes(root);
+    const hashes = existing === undefined ? null : this.factory.contentHashes(root);
     if (existing !== undefined && hashes !== null) {
       const sig = CorpusIndexFactory.signatureOf(hashes);
       const statSig = this.watch.statSignature(root) ?? '';
@@ -364,7 +372,7 @@ export class CorpusIndexCache {
         return updated.corpus;
       }
     }
-    const built = CorpusIndexFactory.buildFresh(root);
+    const built = this.factory.buildFresh(root);
     if (built === null) {
       return null;
     }
@@ -436,7 +444,7 @@ export class CorpusIndexCache {
    * @returns 可查询语料；构建失败为 null。
    */
   private async coldBuild(root: string): Promise<IndexedCorpus | null> {
-    const built = await CorpusIndexFactory.buildFreshAsync(root);
+    const built = await this.factory.buildFreshAsync(root);
     if (built === null) {
       // 构建失败 ⇒ fail-closed 返回 null（告警已由 buildFreshAsync 记录）。
       return null;
