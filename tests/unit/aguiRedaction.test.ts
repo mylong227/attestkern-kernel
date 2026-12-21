@@ -9,7 +9,7 @@ import { test } from 'vitest';
 
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { AgUiActivityMapper } from '../../src/protocols/agui/aguiActivityMapper.ts';
-import { AgUiEventMapper } from '../../src/protocols/agui/aguiEventMapper.ts';
+import { AgUiEventMapper } from '../../src/agui.ts';
 
 const mapper = (): AgUiEventMapper => new AgUiEventMapper({ threadId: 't', runId: 'r' });
 

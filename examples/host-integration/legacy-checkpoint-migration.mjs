@@ -11,8 +11,7 @@ import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JsonlStorage } from '@attestkern/kernel';
-import { GitWorkspaceSnapshot } from '@attestkern/kernel/adapters';
-import { CheckpointManager, EventFactory } from '@attestkern/kernel/runtime';
+import { CheckpointManager, GitWorkspaceSnapshot } from '@attestkern/kernel/maintenance';
 
 const workspaceRoot = await mkdtemp(join(tmpdir(), 'attestkern-migrate-example-'));
 const sessions = join(workspaceRoot, 'sessions');
@@ -21,7 +20,6 @@ const sessionId = 'orders';
 const label = 'before-summary';
 const storage = new JsonlStorage(sessions);
 const snapshotter = new GitWorkspaceSnapshot();
-const factory = new EventFactory();
 const gitEnv = {
   ...process.env,
   GIT_CONFIG_NOSYSTEM: '1',
@@ -38,7 +36,15 @@ try {
   git(['commit', '--quiet', '-m', 'baseline']);
   await writeFile(join(workspaceRoot, 'summary.txt'), 'checkpoint draft\n', 'utf8');
 
-  const original = factory.user(sessionId, 'draft the summary');
+  // 固定两条旧版会话记录，演示迁移时不依赖当前运行时如何创建新事件。
+  const original = {
+    id: 'legacy-user', type: 'user', sessionId, timestamp: '2026-01-01T00:00:00.000Z',
+    payload: { content: 'draft the summary' },
+  };
+  const answer = {
+    id: 'legacy-assistant', type: 'assistant', sessionId, timestamp: '2026-01-01T00:00:01.000Z',
+    payload: { content: 'newer answer' },
+  };
   await storage.save(sessionId, [original]);
   // 旧布局把文件快照直接放在 <workspace>/.attestkern-checkpoints 下。
   const legacy = new CheckpointManager(storage, { workspaceRoot, snapshotter, stateDir: legacyDir });
@@ -50,7 +56,7 @@ try {
     ...event, payload: oldMeta,
   })));
   await writeFile(join(workspaceRoot, 'summary.txt'), 'newer work\n', 'utf8');
-  await storage.save(sessionId, [original, factory.assistant(sessionId, 'newer answer')]);
+  await storage.save(sessionId, [original, answer]);
 
   const manager = new CheckpointManager(storage, { workspaceRoot, snapshotter });
   const legacySnapshot = join(legacyDir, sessionId, `${label}.files.json`);

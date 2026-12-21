@@ -15,10 +15,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  Agent, AutoApproval, ConfigFactory, PassthroughSandbox, Runtime, SilentEventPort,
+  Agent, AutoApproval, ConfigFactory, JsonlStorage, PassthroughSandbox, Runtime, SilentEventPort,
 } from '@attestkern/kernel';
-import { JsonlStorage } from '@attestkern/kernel/adapters';
-import { AsyncFileLock } from '@attestkern/kernel/runtime';
+import { FileSessionLease } from '@attestkern/kernel/embed';
 
 const script = fileURLToPath(import.meta.url);
 const SESSION = 'leased-orders';
@@ -26,12 +25,12 @@ const digest = (text) => createHash('sha256').update(text).digest('hex');
 
 /** 宿主自有存储：事件走 JSONL；执行租约是可注入、可与普通写锁分离的端口。 */
 class LeasedStore {
-  constructor(eventDir, lockDir) {
+  constructor(inner, lease) {
     this.name = 'host-leased-jsonl';
-    this.inner = new JsonlStorage(eventDir);
-    this.location = this.inner.location;
-    this.atomicAppend = this.inner.atomicAppend;
-    this.lockDir = lockDir;
+    this.inner = inner;
+    this.location = inner.location;
+    this.atomicAppend = inner.atomicAppend;
+    this.lease = lease;
   }
 
   save(id, events) { return this.inner.save(id, events); }
@@ -43,7 +42,7 @@ class LeasedStore {
 
   /** 必须在读历史、调模型之前取得；同名会话的并发调用方立即得到 SESSION_BUSY。 */
   reserveCreation(sessionId, onLost) {
-    return AsyncFileLock.reserveCreation(join(this.lockDir, digest(sessionId)), onLost);
+    return this.lease.reserveCreation(sessionId, onLost);
   }
 }
 
@@ -72,15 +71,20 @@ class HeldModel {
 
 /** 子进程：独立 Runtime；所有存储句柄与租约均由本进程释放。 */
 class Child {
-  static async main(mode) {
-    const root = process.env.ATTEST_LEASE_ROOT;
+  constructor(env) {
+    this.env = env;
+  }
+
+  async main(mode) {
+    const root = this.env.ATTEST_LEASE_ROOT;
     assert.ok(root, '仅由编排进程启动');
     const workspaceRoot = join(root, 'workspace');
-    const store = new LeasedStore(join(root, 'events'), join(root, 'locks'));
+    const lease = new FileSessionLease((id) => join(root, 'locks', digest(id)));
+    const store = new LeasedStore(new JsonlStorage(join(root, 'events')), lease);
     const model = new HeldModel({
-      callsFile: `${process.env.ATTEST_LEASE_CALLS}-${mode}`,
-      readyFile: process.env.ATTEST_LEASE_READY,
-      releaseFile: process.env.ATTEST_LEASE_RELEASE,
+      callsFile: `${this.env.ATTEST_LEASE_CALLS}-${mode}`,
+      readyFile: this.env.ATTEST_LEASE_READY,
+      releaseFile: this.env.ATTEST_LEASE_RELEASE,
       hold: mode === 'owner',
     });
     const config = ConfigFactory.build({
@@ -108,13 +112,13 @@ class Child {
 }
 
 class Harness {
-  static launched = new Set();
+  #launched = new Set();
 
-  static async launch(mode, env, reject = true) {
+  async launch(mode, env) {
     const child = spawn(process.execPath, [script, mode], {
       env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'],
     });
-    Harness.launched.add(child);
+    this.#launched.add(child);
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
@@ -126,20 +130,20 @@ class Harness {
       }, 45_000);
       child.once('exit', (exitCode, signal) => {
         clearTimeout(timer);
-        Harness.launched.delete(child);
+        this.#launched.delete(child);
         resolve({ exitCode, signal });
       });
-      child.once('error', rejectExit);
+      child.once('error', (error) => {
+        clearTimeout(timer);
+        this.#launched.delete(child);
+        rejectExit(error);
+      });
     });
-    if (reject) assert.equal(code.exitCode, 0, `子进程失败 ${mode}: ${stderr}\n${stdout}`);
+    assert.equal(code.exitCode, 0, `子进程失败 ${mode}: ${stderr}\n${stdout}`);
     return { ...code, stdout, stderr };
   }
 
-  static async exists(path) {
-    return existsSync(path);
-  }
-
-  static async main() {
+  async main() {
     const root = await mkdtemp(join(tmpdir(), 'attestkern-leased-example-'));
     const workspaceRoot = join(root, 'workspace');
     await mkdir(workspaceRoot, { recursive: true });
@@ -153,36 +157,36 @@ class Harness {
       ATTEST_LEASE_CALLS: callsFile,
     };
     try {
-      const owner = Harness.launch('owner', env);
+      const owner = this.launch('owner', env);
       const deadline = Date.now() + 15_000;
-      while (!(await Harness.exists(readyFile))) {
+      while (!existsSync(readyFile)) {
         if (Date.now() >= deadline) throw new Error('持有者未进入模型');
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
-      const blocked = await Harness.launch('blocked', env);
+      const blocked = await this.launch('blocked', env);
       assert.match(blocked.stdout, /SESSION_BUSY/u);
-      assert.equal(await Harness.exists(`${callsFile}-blocked`), false,
+      assert.equal(existsSync(`${callsFile}-blocked`), false,
         '竞争者持有状态不明，绝不能已读历史或进入模型');
       console.log('[lease] second process rejected before model execution');
       await writeFile(releaseFile, 'release\n');
       const done = await owner;
       assert.match(done.stdout, /owner completed/u);
-      const retried = await Harness.launch('retry', env);
+      const retried = await this.launch('retry', env);
       assert.match(retried.stdout, /contender completed/u);
       const ownerCalls = (await readFile(`${callsFile}-owner`, 'utf8')).trim().split('\n');
       const retryCalls = (await readFile(`${callsFile}-retry`, 'utf8')).trim().split('\n');
       assert.equal(ownerCalls.length, 1);
       assert.equal(retryCalls.length, 1);
-      assert.equal(await Harness.exists(`${callsFile}-blocked`), false);
+      assert.equal(existsSync(`${callsFile}-blocked`), false);
       console.log('[lease] released; later process resumed the persisted session');
     } finally {
-      for (const child of Harness.launched) child.kill();
-      Harness.launched.clear();
+      for (const child of this.#launched) child.kill();
+      this.#launched.clear();
       await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     }
   }
 }
 
 const mode = process.argv[2];
-if (mode === undefined) await Harness.main();
-else await Child.main(mode);
+if (mode === undefined) await new Harness().main();
+else await new Child(process.env).main(mode);

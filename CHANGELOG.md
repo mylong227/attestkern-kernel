@@ -1,6 +1,12 @@
 ## Unreleased — 2026-12-15
 
 ### Added
+- `A2aProtocol`、`A2aCardVerifier` 和类型 `A2aAgentCard` 可从 `@attestkern/kernel/embed` 导入。这三项在 `/protocols` 的旧导入随替代入口发布进入弃用期，保留一个完整的 minor 版本。服务端类、选项及任务类型沿用原入口。
+- `Ed25519AgentIdentity` 可与 `DelegationChain` 一起从 `@attestkern/kernel/receipts` 导入。`/adapters` 的原导入随替代入口发布进入弃用期，保留一个完整的 minor 版本。
+- `/embed` 新增 `FileSessionLease`、`WorkflowRunner`、`WorkflowRunnerOptions` 和 `WorkflowStepBinding`。旧检查点迁移所需的 `CheckpointManager`、`CheckpointMeta` 和 `GitWorkspaceSnapshot` 可从 `/maintenance` 导入。
+- 新增[导入迁移对照表](docs/API.md#导入迁移对照表)。默认适配器优先从顶层导入，MCP 任务和恢复接口可从 `/mcp` 导入。本批保留全部原有入口和导出名。
+- 上述工作流、检查点和快照的旧导入，以及 `AsyncFileLock.reserveCreation`，随替代接口发布进入弃用期，保留一个完整的 minor 版本。自定义存储升级时须保持原租约路径，避免新旧进程同时执行同一会话。
+- `npm run api:check` 增加稳定入口签名检查，顶层 60 个符号未变，SDK 调用方无需改动。直接读取 `scripts/api-golden.json` 的工具请将原来的 `symbols` 数组改为读取 `Object.keys(snapshot['src/index.ts'].exports)`，并从同一入口的 `declarations` 查看具体签名。
 - P0-B 配对效应量证据：PairedEffectSizeEstimator（Cohen's dz / Cliff's delta / 配对 t 用零依赖正则化不完全 beta / 1000 次确定性 bootstrap 95% CI），接入 EvalGateVerdict.effectSize；eval:gate 新增 --fixture 真实报告读回路径（passExit=0 / regressionExit=1），CI 双路接线。
 - P0-C 删测试证伪：mutation:gate 新增 guardDeletionProbe，逐个删除 5 个守卫测试验证 MutationGate 锚点判红（broken=2/1/3/3/3），12 变异全 KILLED。
 - P0-A 信任根实时化：TufTrustRootResolver（签名阈值/版本防回滚/有效期 fail-closed）+ TufPinnedBundleVerifier（TUF 动态 pin 替换硬编码 + 证据 tlog 集成时间必须落在根有效期）/receipts。边界外签名已由 EvidenceSignerPort+sealWithSigner 提供。

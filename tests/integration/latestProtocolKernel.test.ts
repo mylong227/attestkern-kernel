@@ -2,13 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AttestKernel } from '../../src/index.ts';
-import type { AgentResult, ModelPort, ModelOutput, ModelRequest, PendingRequest } from '../../src/contracts/public.ts';
-import { PassthroughSandbox, AutoApproval } from '../../src/adaptersPublic.ts';
-import { AdapterCombinationGuard } from '../../src/embed.ts';
+import { AttestKernel, AutoApproval, MemoryStorage, PassthroughSandbox } from '../../src/index.ts';
+import type { AgentResult, ModelPort, ModelOutput, ModelRequest } from '../../src/index.ts';
+import { AdapterCombinationGuard, type A2aAgentCard } from '../../src/embed.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
-import { MemoryStorage } from '../../src/adaptersPublic.ts';
-import type { A2aHttpServer, A2aAgentCard } from '../../src/protocolsPublic.ts';
 import { testHost } from '../fixtures/testHost.ts';
 
 const roots: string[] = []; const kernels: AttestKernel[] = [];
@@ -21,7 +18,8 @@ const create = async (model: ModelPort, config: Parameters<typeof AttestKernel.c
   const kernel = await AttestKernel.create({ workspaceRoot, model, sandbox: new PassthroughSandbox(), approvals: new AutoApproval(), riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE, receipts: false, maxSteps: 8, ...config });
   kernels.push(kernel); return kernel;
 };
-const rpc = async (server: A2aHttpServer, method: string, params: Record<string, unknown> = {}, version: string | null = '1.0'): Promise<Record<string, unknown>> => {
+type A2aServer = Awaited<ReturnType<AttestKernel['serveA2a']>>;
+const rpc = async (server: A2aServer, method: string, params: Record<string, unknown> = {}, version: string | null = '1.0'): Promise<Record<string, unknown>> => {
   const response = await fetch(server.url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(version === null ? {} : { 'A2A-Version': version }) }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
   return await response.json() as Record<string, unknown>;
 };
@@ -103,7 +101,11 @@ describe('官方协议到真实内核的接线', () => {
       vi.useRealTimers();
       // 挂起状态的发布经 turn_interrupted 事件与 A2A 任务状态更新两个异步跳；
       // 高负载下 GetTask 可能先看到 WORKING，等到 INPUT_REQUIRED 再取挂起现场。
-      let task: { id: string; status: { state: string }; metadata: { pendingRequests: PendingRequest[] } } | undefined;
+      let task: {
+        id: string;
+        status: { state: string };
+        metadata: { pendingRequests: NonNullable<AgentResult['pendingRequests']> };
+      } | undefined;
       await vi.waitFor(async () => {
         const current = await rpc(server, 'GetTask', { id });
         task = current['result'] as typeof task;

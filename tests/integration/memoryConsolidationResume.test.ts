@@ -7,8 +7,7 @@ import { JsonFileKv } from '../../src/kernel/adapters/kv/jsonFileKv.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
 import { EventFactory } from '../../src/kernel/core/eventFactory.ts';
 import { MemoryStackAssembler } from '../../src/kernel/config/memoryStackAssembler.ts';
-import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
-import type { ModelOutput, ModelRequest } from '../../src/contracts/ports/model/model.ts';
+import { MemoryStorage, type ModelOutput, type ModelRequest } from '../../src/index.ts';
 import { MemoryConsolidator } from '../../src/kernel/core/memory/memoryConsolidator.ts';
 import { EffectExecutor } from '../../src/kernel/core/effects/effectExecutor.ts';
 

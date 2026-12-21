@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MemoryConsolidator, MemoryDirectoryTool } from '../../src/tools.ts';
-import type { ToolCall, SessionEvent, MemoryExtractorPort } from '../../src/contracts/public.ts';
+import type { ToolCall, SessionEvent } from '../../src/index.ts';
 
 /** R3：/memories 目录式记忆 + 后台固化契约。 */
 describe('MemoryDirectoryTool', () => {
@@ -161,6 +161,8 @@ describe('MemoryDirectoryTool', () => {
 });
 
 describe('MemoryConsolidator', () => {
+  type MemoryExtractorPort = NonNullable<ConstructorParameters<typeof MemoryConsolidator>[0]>;
+
   const effects = {
     writeFiles: async <T>(targets: readonly string[], _purpose: string, body: () => Promise<T>): Promise<T> => {
       expect(targets).toEqual(['/memories']);

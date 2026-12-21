@@ -11,16 +11,15 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { resolve } from 'node:path';
 import { FileLock, type FileLockOwner } from './fileLock.ts';
+import { FileSessionLease } from './fileSessionLease.ts';
+import { RenewingFileLock } from './renewingFileLock.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 异步文件锁（同一 target 的跨进程互斥）。 */
 export class AsyncFileLock {
-  /** 会话执行期间不占用数据库或普通读写锁。沿用已有锁键，与旧版创建者互斥。 */
-  public static async reserveCreation(target: string, onLost?: () => void): Promise<() => void> {
-    const lock = new AsyncFileLock(resolve(target) + '.create', { waitMs: 0 });
-    lock.onLost = onLost;
-    if (!await lock.acquire()) throw new AttestError(ErrorCode.SESSION_BUSY, '同名会话正在执行');
-    return () => lock.release();
+  /** @deprecated 旧宿主兼容入口。新宿主从 /embed 使用 FileSessionLease，迁移期见 docs/API.md。 */
+  public static reserveCreation(target: string, onLost?: () => void): Promise<() => void> {
+    return new FileSessionLease((path) => path).reserveCreation(target, onLost);
   }
 
   private static readonly owners = new AsyncLocalStorage<ReadonlyMap<string, { readonly guard: () => void; active: boolean }>>();
@@ -47,11 +46,7 @@ export class AsyncFileLock {
   }
   /** 底层同步锁（原子获取/接管/fencing 都在它里面）。 */
   private readonly lock: FileLock;
-  private onLost: (() => void) | undefined;
-  /** 心跳定时器（持锁期间存在）。 */
-  private heartbeat: ReturnType<typeof setInterval> | undefined;
-  /** 本实例是否持有锁。 */
-  private held = false;
+  private readonly lease: RenewingFileLock;
 
   /**
    * @param targetPath 被保护的目标路径（或自定义锁目录键；见 `FileLockOptions.lockDir`）。
@@ -59,6 +54,7 @@ export class AsyncFileLock {
    */
   public constructor(targetPath: string, options: ConstructorParameters<typeof FileLock>[1] = {}) {
     this.lock = new FileLock(targetPath, options);
+    this.lease = new RenewingFileLock(this.lock);
   }
 
   /**
@@ -71,11 +67,7 @@ export class AsyncFileLock {
     const slice = Math.max(1, Math.min(25, Math.floor(this.lock.waitMsOf() / 20)));
     for (;;) {
       if (signal?.aborted === true) return false;
-      if (this.lock.tryAcquire()) {
-        this.held = true;
-        this.startHeartbeat();
-        return true;
-      }
+      if (this.lease.tryAcquire()) return true;
       if (Date.now() >= deadline) return false;
       await AsyncFileLock.sleep(slice * (0.5 + Math.random()));
     }
@@ -86,11 +78,7 @@ export class AsyncFileLock {
    * @returns 无返回值。
    */
   public release(): void {
-    this.stopHeartbeat();
-    if (this.held) {
-      this.held = false;
-      this.lock.release();
-    }
+    this.lease.release();
   }
 
   /**
@@ -108,34 +96,6 @@ export class AsyncFileLock {
    */
   public holder(): FileLockOwner | undefined {
     return this.lock.holder();
-  }
-
-  /**
-   * 启动续租心跳；`renew()` 返回 false（已被接管）时自动停止。
-   * @returns 无返回值。
-   */
-  private startHeartbeat(): void {
-    this.stopHeartbeat();
-    const every = Math.max(50, Math.floor(this.lock.leaseMsOf() / 3));
-    this.heartbeat = setInterval(() => {
-      if (!this.lock.renew()) {
-        this.stopHeartbeat();
-        this.onLost?.();
-      }
-    }, every);
-    // 不阻止进程退出（测试/CLI 收尾时定时器不应成为活跃句柄）。
-    this.heartbeat.unref?.();
-  }
-
-  /**
-   * 停止心跳（幂等）。
-   * @returns 无返回值。
-   */
-  private stopHeartbeat(): void {
-    if (this.heartbeat !== undefined) {
-      clearInterval(this.heartbeat);
-      this.heartbeat = undefined;
-    }
   }
 
   /**

@@ -1,9 +1,8 @@
 import { testHost } from '../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { McpMrtrResumeBridge, McpTaskLoop } from '../../src/protocolsPublic.ts';
-import { AttestError } from '../../src/contracts/public.ts';
-import type { McpTaskRecord, McpInputRequest } from '../../src/contracts/public.ts';
+import { McpMrtrResumeBridge, McpTaskLoop, type McpTaskRecord } from '../../src/mcp.ts';
+import { AttestError } from '../../src/index.ts';
 
 /** R4'：Tasks 驱动循环 + MRTR↔R1 桥契约。 */
 describe('McpTaskLoop', () => {
@@ -399,7 +398,8 @@ describe('McpTaskLoop', () => {
 });
 
 describe('McpMrtrResumeBridge', () => {
-  const request = (id: string, prompt?: string): McpInputRequest =>
+  type InputRequest = Parameters<McpMrtrResumeBridge['resolve']>[0][number];
+  const request = (id: string, prompt?: string): InputRequest =>
     ({ id, ...(prompt !== undefined ? { prompt } : {}), raw: {} });
 
   it.each([undefined, null, 'text', []])('格式错误的改答被拒绝（case %#）', async (overrideArgs) => {

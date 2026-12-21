@@ -12,8 +12,8 @@
 
 ## 1. 旧版文件检查点迁移
 
-公共入口：`CheckpointManager.migrateLegacy(sessionId, label, approved?)`（`@attestkern/kernel/runtime`）。
-`CheckpointMeta` 是该入口的返回类型和 `approved` 参数类型，同样从 `/runtime` 导入（仅类型）。
+从 `@attestkern/kernel/maintenance` 导入 `CheckpointManager` 和 `GitWorkspaceSnapshot`。
+`CheckpointManager.migrateLegacy(sessionId, label, approved?)` 的返回值和 `approved` 参数类型都是同一入口的 `CheckpointMeta`。
 
 1. 用**原先生成旧检查点的存储位置、工作区根与快照端口**构造 `CheckpointManager`。
    文件快照默认位于 `<workspace>/.attestkern-checkpoints/<session>/<label>.files.json`；
@@ -48,7 +48,7 @@
 
 ## 2. 自定义存储的执行租约
 
-公共契约是 `StoragePort`（`@attestkern/kernel/contracts`）：`reserveCreation(sessionId, onLost?) => Promise<release>`。
+从 `@attestkern/kernel` 导入 `StoragePort`，通过 `reserveCreation(sessionId, onLost?) => Promise<release>` 申请租约。
 普通 `withSessionLock` 仅缩短读改写临界区，**不能替代**覆盖模型调用整个执行期的租约。
 
 - 新回合/续跑在读历史和调模型前取得；同一存储作用域的另一个进程持有同名会话时须拒绝
@@ -57,18 +57,20 @@
   `onLost` 是租约被接管或失效的通知，内核会取消相应回合（入口/步骤边界检查取消状态）；
   宿主工具和真实 I/O 须观察 `signal` 并停止，不能忽略 onLost 后继续报告成功。
   宿主自己的业务写入也不能依赖内核租约作数据库事务锁；离线迁移在提交前另以 guard 核对。
-- 示例 `LeasedStore` 用公开的 `AsyncFileLock.reserveCreation`（`/runtime`）实现跨进程文件租约：
+- 示例把 `@attestkern/kernel/embed` 的 `FileSessionLease` 实例传给 `LeasedStore`，由它提供跨进程租约。
+  构造时传入会话 ID 到目标路径的映射。升级时必须沿用原目录和文件名算法，保留原来的大小写及哈希规则。
+  传入的路径不含 `.create.lock` 后缀。若新旧进程使用不同的路径，两者可能同时获得同一会话的租约。
   原子 `mkdir` 抢锁、独立心跳续租、租约过期后可接管；它把租约键与实际普通写锁分离，
   后者继续由 `JsonlStorage.withSessionLock` 管理。非内置后端的**持久化与租约必须一起共享**：
   只有进程内 `MemoryStorage` 不能获得跨进程保护；多个节点/容器还须访问同一原子共享锁或宿主系统
   的数据库租约/fencing 服务，单机文件锁不覆盖分布式网络盘。不要把租约设得无穷长：崩溃后其他进程
   只能在过期/释放后接管；也不要后台续租已失主锁。示例串行验证占用/释放，不冒充网络分区或故障注入测试。
-- 使用 `FileLock` 同步 API（`tryAcquire/assertHeld`）会阻塞事件循环；自己实现续租时应异步或如示例复用
-  已验证的 `AsyncFileLock`。`EncryptedStorage` 会转发内层的租约与锁，不是凭空增加跨进程保证。
+- 示例使用的 `FileSessionLease` 会自动续租。`EncryptedStorage` 会转发内层的租约与锁，跨进程保证取决于内层存储。
 
 ## 3. 工作流写步骤的幂等回执
 
-`WorkflowRunner`（`/runtime`）的 `persist: true` + `runId`/`resume` 记录调度状态，
+从 `@attestkern/kernel/embed` 导入 `WorkflowRunner` 和类型 `WorkflowRunnerOptions`、`WorkflowStepBinding`。
+`WorkflowRunner` 的 `persist: true` + `runId`/`resume` 记录调度状态，
 但状态文件不等于宿主业务成功回执。`bindStep(step, runId) => WorkflowStepBinding` 让宿主提供执行环境与语义：
 
 - 键：内核给 `execute`/`reconcile` 第三个参数传确定性幂等键，绑定到 run、step、输入摘要；
@@ -93,7 +95,7 @@
 - `rollbackOnFailure` 只对声明写集中的普通文件做尽力快照/还原，**不覆盖**外部数据库/HTTP 等业务副作用，
   也不能撤销已确认的 `reconcile` 结果。失败可能部分恢复（记录跳过项）。最终一致性靠业务回执和对账，不靠它。
   再次取消/超时仅取消本次信号；宿主回调须观察 `signal` 并自行中止真实 I/O，返回迟到成功不能当作取消后仍可写入的许可。
-- `WorkflowRunLog`（`/runtime`）提供摘要校验、追加与回放；恢复前可先读/核对所需规格。不要删除运行日志或
+- 工作流运行日志用于摘要校验、追加与回放，恢复前可先核对所需规格。不要删除运行日志或
   手工造确认行“绕过对账”；跨进程同 run 的调度锁与宿主业务事务/租约是不同层，均须满足。
 
 示例用 `ConfigFactory.build` + 垫片模型演示，不调用外部模型；真实接入应在 `execute/recover` 中运行自己的

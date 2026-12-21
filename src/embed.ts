@@ -1,5 +1,5 @@
 /**
- * 嵌入子路径（`@attestkern/kernel/embed`）—— **一次接入的类型面**。
+ * 嵌入子路径（`@attestkern/kernel/embed`），提供接入类型、A2A 协议与名片验证、存储租约和宿主工作流。
  *
  * `AttestKernel.create()` 本身在顶层（`@attestkern/kernel`，第 60 个公开符号）；本子路径导出
  * 同一实现的完整选项/句柄类型与 `AttestKernel` 类，供宿主在 TypeScript 里显式标注。
@@ -15,22 +15,15 @@
  * ```
  */
 export { AttestKernel } from './kernel/bootstrap/attestKernel.ts';
+export { A2aProtocol } from './protocols/a2a/a2aProtocol.ts';
+export { A2aCardVerifier } from './protocols/a2a/a2aCardVerifier.ts';
+export type { A2aAgentCard } from './contracts/ports/a2aAgentCard.ts';
 export { AdapterCombinationGuard } from './kernel/security/adapterCombinationGuard.ts';
-export type {
-  AttestKernelCapabilities,
-  AttestKernelAuditBundle,
-  AttestKernelDisclosurePack,
-  AttestKernelDisclosureSelection,
-  AttestKernelInput,
-  AttestKernelMcpHandle,
-  AttestKernelMcpOptions,
-  AttestKernelMcpServeHandle,
-  AttestKernelMcpServeOptions,
-  AttestKernelReceiptOptions,
-  AttestKernelReceiptBundle,
-  AttestKernelReceiptsHandle,
-  AttestKernelTelemetryOptions,
-  AttestKernelWorkbenchHandle,
-  AttestKernelWorkbenchOptions,
-  ReceiptPersistOptions,
-} from './kernel/bootstrap/attestKernel.ts';
+export { FileSessionLease } from './kernel/util/concurrency/fileSessionLease.ts';
+export { WorkflowRunner } from './kernel/autonomy/workflowRunner.ts';
+export type { WorkflowRunnerOptions, WorkflowStepBinding } from './kernel/autonomy/workflowRunner.ts';
+export type { AttestKernelCapabilities, AttestKernelAuditBundle, AttestKernelDisclosurePack,
+  AttestKernelDisclosureSelection, AttestKernelInput, AttestKernelMcpHandle, AttestKernelMcpOptions,
+  AttestKernelMcpServeHandle, AttestKernelMcpServeOptions, AttestKernelReceiptOptions, AttestKernelReceiptBundle,
+  AttestKernelReceiptsHandle, AttestKernelTelemetryOptions, AttestKernelWorkbenchHandle, AttestKernelWorkbenchOptions,
+  ReceiptPersistOptions } from './kernel/bootstrap/attestKernel.ts';

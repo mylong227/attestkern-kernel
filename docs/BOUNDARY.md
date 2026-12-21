@@ -51,19 +51,17 @@ A2A 生命周期由 `kernel/composition/a2aHost.ts` 装配；协议层经单一�
 | 本仓全量门禁：数量以 `drift:check` 输出为准，任一红即整体红 | `npm run verify` |
 ## 3. 公开面契约
 
-**顶层 60 符号 = 唯一稳定承诺面。** `src/index.ts` 只做再导出：`contracts` 与 `kernel` 两个桶，
-外加 `AttestKernel.create`、`ReceiptChain` / `AuditPacks` / `JoseReceiptSigner` 与回执相关的四个类型
-（`ActionReceipt` / `ReceiptPayload` / `AuditPack` / `AuditPackVerdict`）。
-`npm run api:check` 用 TypeScript AST 统计 `export *` 展开后的**真实符号数**（`export * as` 按展开成员计），
-并与 `scripts/api-golden.json` 做 golden 比对：**删除、改名、新增都变红**，必须显式
-`apiSurface.ts --update-golden` 并记 CHANGELOG；golden 缺失同样是红（fail-closed，缺失不等于放行）。
+**顶层 60 个符号是唯一稳定承诺面。** `src/index.ts` 逐名导出宿主入口、端口、默认适配器和回执接口。
+`npm run api:check` 按稳定入口与 `scripts/api-golden.json` 比对导出名、类型与值及可达声明，同时独立核对通配转发清单。
+删除、改名、新增、同名签名变化，以及缺失或无效的快照都会使检查失败。
+有意变更须在 CHANGELOG 记录迁移说明并按 [API 说明](API.md) 显式更新快照。
 
 **子路径 18 条 = 2 根 + 16 curated 语义入口。** `package.json#exports` 分三类：
 
 | 类别 | 数量 | 说明 |
 | ---- | ---- | ---- |
 | `.` 与 `./package.json` | 2 | 包根与元数据 |
-| curated 能力子路径 | 16 | `embed` / `tools` / `receipts` / `sandbox` / `governance` / `mcp` / `agui` / `workbench` / `workbench-view` / `maintenance` / `eval` / `attestError` / `contracts` / `adapters` / `runtime` / `protocols`——稳定入口（再导出桶，桶内承诺的符号同属交付面） |
+| curated 能力子路径 | 16 | 按用途发布。`contracts`、`adapters`、`runtime`、`protocols` 为过渡入口，见[导入迁移对照表](API.md#导入迁移对照表)。其余子路径及兼容入口见 [API 文档第 3 节](API.md)。 |
 | 深路径闭包 | 0 | `contracts/*` / `kernel/*` / `protocols/*` 下的实现文件，逐条显式列出（无通配） |
 
 **深路径闭包已清零。** `exports` 只剩 2 根 + 16 curated；`scripts/exportsClosure.ts`

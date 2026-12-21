@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
-import { AgUiConformanceVerifier } from '../../src/protocols/agui/agUiConformanceVerifier.ts';
-import type { AgUiSchemaBaseline } from '../../src/contracts/ports/protocols/agUiSchemaBaseline.ts';
+import { AgUiConformanceVerifier, type AgUiSchemaBaseline } from '../../src/agui.ts';
 
 const baseline = JSON.parse(readFileSync('defaults/ag-ui-conformance-baseline.json', 'utf8')) as AgUiSchemaBaseline;
 const sha = baseline.tarballSha256;

@@ -8,8 +8,9 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import type { AgentResult, StoragePort } from '../../src/contracts/public.ts';
-import type { CheckpointMeta, WorkflowRunnerOptions, WorkflowStepBinding } from '../../src/runtimePublic.ts';
+import type { AgentResult, StoragePort } from '../../src/index.ts';
+import type { WorkflowRunnerOptions, WorkflowStepBinding } from '../../src/embed.ts';
+import type { CheckpointMeta } from '../../src/maintenance.ts';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const execute = promisify(execFile);

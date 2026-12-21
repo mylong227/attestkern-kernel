@@ -2,8 +2,9 @@
  * 公开 API 面门禁：统计 `src/index.ts` 的导出符号数（含 `export *` 展开、
  * 命名空间导出按成员展开），超过上限即失败；并做 **golden 快照比对**：
  *
- *  - `scripts/api-golden.json` 记录上一版公开符号全集；
- *  - 任何**删除/改名/新增**都使 `--check` 变红——把符号搬进/搬出公开面
+ *  - `scripts/api-golden.json` 按稳定入口记录导出名、类型或值、可达声明；
+ *  - `scripts/api-wildcards.json` 只登记存量通配转发，在更新符号快照前独立核对。
+ *  - 任何**删除/改名/新增/签名变化**都使 `--check` 变红——把符号搬进/搬出公开面
  *    必须显式 `--update-golden`（并记 CHANGELOG），杜绝「顺手删一个公开符号」
  *    不可见的破坏（2026-11-04 M4.7，盘点 §4.4 结构性缺口）。
  *
@@ -18,10 +19,14 @@
  *   node scripts/apiSurface.ts --check         # 超限 / 快照漂移 / 快照缺失 → 退出码 1
  *   node scripts/apiSurface.ts --update-golden # 显式接受当前清单为新快照（超限则拒绝）
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MAX_PUBLIC_SYMBOLS, computePublicSymbols } from './publicSurface.ts';
+import { MAX_PUBLIC_SYMBOLS, PublicSurface, ROOT } from './publicSurface.ts';
+import type { EntrySignatures } from './publicSignatures.ts';
+
+const GOLDEN_PATH = join(ROOT, 'scripts', 'api-golden.json');
+const WILDCARDS_PATH = join(ROOT, 'scripts', 'api-wildcards.json');
 
 /** golden 快照比对结果（三条列表都按符号名给出）。 */
 export interface GoldenComparison {
@@ -33,18 +38,18 @@ export interface GoldenComparison {
   readonly added: string[];
 }
 
-/** 读取 golden 快照的结果：读到符号表或读到问题列表（缺失/坏 JSON/形状不对）。 */
+/** 读取签名快照或返回缺失、坏 JSON 和无效结构等问题。 */
 export type GoldenReadResult =
-  | { readonly symbols: string[] }
+  | { readonly signatures: EntrySignatures }
   | { readonly problems: string[] };
 
 export class ApiSurfaceGate {
-  /** golden 快照路径（唯一事实源；`--check` 缺失即失败）。 */
-  static GOLDEN_PATH = join(dirname(fileURLToPath(import.meta.url)), 'api-golden.json');
+  private readonly readText: (path: string) => string;
+  private readonly writeText: (path: string, text: string) => void;
 
-  /** 纯静态类：禁止实例化。 */
-  constructor() {
-    throw new Error('ApiSurfaceGate 是纯静态类，禁止实例化');
+  public constructor(readText: (path: string) => string, writeText: (path: string, text: string) => void) {
+    this.readText = readText;
+    this.writeText = writeText;
   }
 
   /**
@@ -75,7 +80,7 @@ export class ApiSurfaceGate {
     if (goldenSymbols === undefined) {
       return {
         problems: [
-          `缺少 ${ApiSurfaceGate.GOLDEN_PATH}：无法做公开面快照比对（fail-closed：缺失不等于放行）——` +
+          `缺少 ${GOLDEN_PATH}：无法做公开面快照比对（fail-closed：缺失不等于放行）——` +
             '请从版本库恢复该文件，或显式 --update-golden 重建并记 CHANGELOG',
         ],
         removed: [],
@@ -100,43 +105,98 @@ export class ApiSurfaceGate {
    * 读取 golden 快照（缺失/坏 JSON/形状不对都转成问题列表，不抛裸异常）。
    *
    * @param path 快照路径。
-   * @returns 解析结果（符号表或问题列表）。
+   * @returns 入口签名或问题列表。
    */
-  public static readGolden(path: string): GoldenReadResult {
-    if (!existsSync(path)) {
-      return ApiSurfaceGate.goldenProblems([], undefined);
-    }
+  public readGolden(path: string): GoldenReadResult {
     try {
-      const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
-      if (!ApiSurfaceGate.isGoldenPayload(parsed)) {
-        return { problems: [`${path} 形状不对：缺少 symbols 数组`] };
+      const parsed: unknown = JSON.parse(this.readText(path));
+      const signatures = ApiSurfaceGate.isRecord(parsed) && Object.keys(parsed).length === 1
+        ? parsed[PublicSurface.ENTRY] : undefined;
+      if (!ApiSurfaceGate.isEntry(signatures)) {
+        return { problems: [`${path} 缺少有效的 ${PublicSurface.ENTRY} 签名快照，请检查版本或按迁移说明更新`] };
       }
-      return { symbols: parsed.symbols };
+      return { signatures };
     } catch (error) {
       return { problems: [`读取 ${path} 失败：${error instanceof Error ? error.message : String(error)}`] };
     }
   }
 
-  /**
-   * 判断解析结果是否带符号数组（形状守卫：`symbols` 必须是字符串数组）。
-   *
-   * @param value 已解析 JSON。
-   * @returns 是 golden 形状返回 true。
-   */
-  private static isGoldenPayload(value: unknown): value is { readonly symbols: string[] } {
-    if (typeof value !== 'object' || value === null || !('symbols' in value)) return false;
-    const symbols = value.symbols;
-    return Array.isArray(symbols) && symbols.every((symbol: unknown) => typeof symbol === 'string');
+  private static isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  private static isEntry(value: unknown): value is EntrySignatures {
+    if (!ApiSurfaceGate.isRecord(value)) return false;
+    const { exports, declarations } = value;
+    if (!ApiSurfaceGate.isRecord(exports) || !ApiSurfaceGate.isRecord(declarations)) return false;
+    return Object.keys(exports).length > 0 && Object.values(exports).every((binding) =>
+      typeof binding === 'string' && /^(type|value) .+$/u.test(binding) &&
+      Object.hasOwn(declarations, binding.slice(binding.indexOf(' ') + 1))) &&
+      Object.values(declarations).every((lines) => Array.isArray(lines) && lines.length > 0 &&
+        lines.every((line: unknown) => typeof line === 'string'));
+  }
+
+  /** 比较绑定与声明。保留重载顺序，只打印发生变化的行。 */
+  public static signatureProblems(current: EntrySignatures, previous: EntrySignatures): string[] {
+    const problems: string[] = [];
+    for (const [name, binding] of Object.entries(current.exports)) {
+      if (Object.hasOwn(previous.exports, name) && previous.exports[name] !== binding) {
+        problems.push(`${name} 导出变化  - ${previous.exports[name]}  + ${binding}`);
+      }
+    }
+    const oldTypes = new Map(Object.entries(previous.declarations));
+    const newTypes = new Map(Object.entries(current.declarations));
+    const types = new Set([...oldTypes.keys(), ...newTypes.keys()]);
+    for (const name of types) {
+      const before = oldTypes.get(name) ?? [];
+      const after = newTypes.get(name) ?? [];
+      if (before.length === after.length && before.every((line, i) => line === after[i])) continue;
+      let start = 0;
+      while (start < before.length && before[start] === after[start]) start++;
+      let end = 0;
+      while (end < Math.min(before.length, after.length) - start &&
+          before[before.length - end - 1] === after[after.length - end - 1]) end++;
+      problems.push(`${name} 公开声明变化`,
+        ...before.slice(start, before.length - end).map((line) => `  - ${line}`),
+        ...after.slice(start, after.length - end).map((line) => `  + ${line}`));
+    }
+    return problems;
+  }
+
+  /** 只允许登记的存量路径，移除时必须同步删掉对应登记，防止以后重新引入。 */
+  public wildcardProblems(current: readonly string[]): string[] {
+    try {
+      const baseline: unknown = JSON.parse(this.readText(WILDCARDS_PATH));
+      if (!Array.isArray(baseline) || !baseline.every((item: unknown) => typeof item === 'string' && item.length > 0)) {
+        return ['api-wildcards.json 必须是通配导出路径数组'];
+      }
+      const remaining = new Set<string>(baseline);
+      if (remaining.size !== baseline.length) return ['api-wildcards.json 有重复登记'];
+      const problems: string[] = [];
+      for (const entry of current) {
+        if (!remaining.delete(entry)) problems.push(`禁止新增或重复通配导出，请改用具名导出 ${entry}`);
+      }
+      for (const entry of remaining) problems.push(`请从 api-wildcards.json 删除已退役的转发 ${entry}`);
+      return problems;
+    } catch (error) {
+      return [`读取 api-wildcards.json 失败 ${error instanceof Error ? error.message : String(error)}`];
+    }
   }
 
   /**
    * CLI 入口。
    *
    * @param argv 参数（不含 node 与脚本路径）。
+   * @param surface 同一项目解析得到的符号和转发清单。
    * @returns 退出码（0 绿 / 1 红）。
    */
-  public static run(argv: readonly string[]): number {
-    const exported = computePublicSymbols();
+  public run(argv: readonly string[], surface: Pick<PublicSurface, 'symbols' | 'wildcards' | 'signatures'>): number {
+    const wildcardProblems = this.wildcardProblems(surface.wildcards());
+    if (wildcardProblems.length > 0) {
+      process.stderr.write(wildcardProblems.join('\n') + '\n');
+      return 1;
+    }
+    const exported = surface.symbols();
     console.log(`public symbols: ${exported.length}/${MAX_PUBLIC_SYMBOLS}`);
     console.log(exported.map((name) => `  - ${name}`).join('\n'));
 
@@ -147,39 +207,36 @@ export class ApiSurfaceGate {
       return 1;
     }
 
-    if (argv.includes('--update-golden')) {
-      writeFileSync(ApiSurfaceGate.GOLDEN_PATH, JSON.stringify({ symbols: exported }, null, 2) + '\n');
-      console.log(`\ngolden 快照已更新：${ApiSurfaceGate.GOLDEN_PATH}`);
+    const update = argv.includes('--update-golden');
+    if (!update && !argv.includes('--check')) return 0;
+    const current = surface.signatures();
+    if (!ApiSurfaceGate.isEntry(current) || ApiSurfaceGate.goldenProblems(exported, Object.keys(current.exports)).problems.length > 0) {
+      process.stderr.write(`${PublicSurface.ENTRY} 的签名不完整，拒绝使用该快照\n`);
+      return 1;
+    }
+    if (update) {
+      this.writeText(GOLDEN_PATH, JSON.stringify({ [PublicSurface.ENTRY]: current }, null, 2) + '\n');
+      process.stdout.write(`\ngolden 快照已更新 ${GOLDEN_PATH}\n`);
       return 0;
     }
 
-    if (!argv.includes('--check')) return 0;
-
-    const golden = ApiSurfaceGate.readGolden(ApiSurfaceGate.GOLDEN_PATH);
-    if (!('symbols' in golden)) {
+    const golden = this.readGolden(GOLDEN_PATH);
+    if ('problems' in golden) {
       console.error(`\n${golden.problems.join('\n')}`);
       return 1;
     }
-    const compare = ApiSurfaceGate.goldenProblems(exported, golden.symbols);
-    if (compare.problems.length > 0) {
-      console.error(`\n${compare.problems.join('\n')}`);
+    const compare = ApiSurfaceGate.goldenProblems(exported, Object.keys(golden.signatures.exports));
+    const changes = [...compare.problems, ...ApiSurfaceGate.signatureProblems(current, golden.signatures)];
+    if (changes.length > 0) {
+      process.stderr.write(`\n${PublicSurface.ENTRY}\n${changes.join('\n')}\n请核对兼容性，在 CHANGELOG 记录迁移步骤后显式更新快照。\n`);
       return 1;
     }
-    console.log(`golden 快照一致（${String(exported.length)} 符号）`);
+    process.stdout.write(`golden 快照一致（${exported.length} 符号，${Object.keys(current.declarations).length} 声明）\n`);
     return 0;
-  }
-
-  /**
-   * 判断本模块是否被 `node scripts/apiSurface.ts` 直接执行。
-   *
-   * @returns {boolean} 直接执行返回 true；被 import 返回 false。
-   */
-  static isMain() {
-    if (process.argv[1] === undefined) return false;
-    return resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
   }
 }
 
-if (ApiSurfaceGate.isMain()) {
-  process.exit(ApiSurfaceGate.run(process.argv.slice(2)));
+if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()) {
+  const gate = new ApiSurfaceGate((path) => readFileSync(path, 'utf8'), writeFileSync);
+  process.exitCode = gate.run(process.argv.slice(2), new PublicSurface(ROOT));
 }

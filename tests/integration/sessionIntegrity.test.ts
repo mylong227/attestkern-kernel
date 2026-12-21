@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AttestKernel } from '../../src/index.ts';
-import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
-import type { StoragePort } from '../../src/contracts/ports/memory/storage/storagePort.ts';
-import { EventFactory, PendingRequestFactory } from '../../src/runtimePublic.ts';
-import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
+import { AttestError, AttestKernel, ErrorCode, JsonlStorage, MemoryStorage, type StoragePort } from '../../src/index.ts';
+import { FileSessionLease } from '../../src/embed.ts';
+// 旧宿主租约互斥用例必须走原公开入口。
+import { AsyncFileLock } from '../../src/runtimePublic.ts';
+import { CheckpointManager } from '../../src/maintenance.ts';
+import { EventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { PendingRequestFactory } from '../../src/kernel/core/pendingRequestFactory.ts';
 import { sharedRewindRegistryFactory } from '../../src/kernel/core/liveSessionRewindRegistryFactory.ts';
-import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
-import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { SqliteStorage } from '../../src/kernel/adapters/storage/sqliteStorage.ts';
 import { EncryptedStorage } from '../../src/kernel/adapters/storage/encryptedStorage.ts';
 import { AesGcmTextCodec } from '../../src/kernel/adapters/memory/aesGcmTextCodec.ts';
@@ -22,6 +23,63 @@ const factory = new EventFactory();
 const model = { name: 'local', generate: async () => ({ text: 'done' }) };
 beforeEach(() => { workspaceRoot = mkdtempSync(join(tmpdir(), 'session-integrity-')); });
 afterEach(() => { rmSync(workspaceRoot, { recursive: true, force: true, maxRetries: 5 }); });
+
+it.each(['jsonl', 'sqlite'])('%s 存储与旧宿主互斥，过期的释放操作不能解除新租约', async (kind) => {
+  const id = 'orders';
+  const location = join(workspaceRoot, kind);
+  const storage = kind === 'sqlite' ? new SqliteStorage(location) : new JsonlStorage(location);
+  const target = kind === 'sqlite'
+    ? location + '.' + createHash('sha256').update(id).digest('hex')
+    : SessionArchiveLayout.mainFileOf(location, id);
+  try {
+    const legacyRelease = await AsyncFileLock.reserveCreation(target);
+    try {
+      expect(existsSync(target + '.create.lock')).toBe(true);
+      await expect(storage.reserveCreation!(id)).rejects.toMatchObject({ code: ErrorCode.SESSION_BUSY });
+    } finally {
+      legacyRelease();
+    }
+    const release = await storage.reserveCreation!(id);
+    try {
+      legacyRelease();
+      await expect(AsyncFileLock.reserveCreation(target)).rejects.toMatchObject({ code: ErrorCode.SESSION_BUSY });
+      const releaseOther = await storage.reserveCreation!('other');
+      releaseOther();
+    } finally {
+      release();
+    }
+    expect(existsSync(target + '.create.lock')).toBe(false);
+  } finally {
+    if (storage instanceof SqliteStorage) storage.close();
+  }
+});
+
+it('宿主文件租约被接管后只通知原持有者一次，旧句柄不能解锁新持有者', async () => {
+  const targetOf = (id: string): string => join(workspaceRoot, id);
+  const lease = new FileSessionLease(targetOf);
+  const successor = new FileSessionLease(targetOf);
+  const lost = vi.fn();
+  const otherLost = vi.fn();
+  let release: (() => void) | undefined;
+  let releaseNext: (() => void) | undefined;
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    release = await lease.reserveCreation('orders', lost);
+    await expect(successor.reserveCreation('orders')).rejects.toMatchObject({ code: ErrorCode.SESSION_BUSY });
+    renameSync(targetOf('orders') + '.create.lock', join(workspaceRoot, 'displaced'));
+    releaseNext = await successor.reserveCreation('orders', otherLost);
+    vi.advanceTimersToNextTimer();
+    vi.advanceTimersToNextTimer();
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(otherLost).not.toHaveBeenCalled();
+    release();
+    await expect(lease.reserveCreation('orders')).rejects.toMatchObject({ code: ErrorCode.SESSION_BUSY });
+  } finally {
+    releaseNext?.();
+    release?.();
+    vi.useRealTimers();
+  }
+});
 
 it('相同 ID 的事件和回卷仅在同一存储实例内共享，注销不会误删另一实例', async () => {
   const a = new MemoryStorage();

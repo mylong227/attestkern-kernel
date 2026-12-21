@@ -11,7 +11,35 @@
 export { API_VERSION } from './contracts/version.ts';
 export type { ApiVersion } from './contracts/version.ts';
 
-export * from './contracts/index.ts';
+export { AttestError, BudgetExceededError, ErrorCode, ModelCallError } from './contracts/index.ts';
+export type {
+  AgentPort,
+  AgentResult,
+  ApprovalDecision,
+  ApprovalPort,
+  ApprovalRequest,
+  AttestConfig,
+  AttestRuntime,
+  EscalationPort,
+  EventPort,
+  KvPort,
+  ModelMessage,
+  ModelOutput,
+  ModelPort,
+  ModelRequest,
+  ModelUsage,
+  ResolvedConfig,
+  RuntimeLimitsConfig,
+  SandboxPort,
+  SessionEvent,
+  StoragePort,
+  ToolCall,
+  ToolContext,
+  ToolDefinition,
+  ToolInputSink,
+  ToolPort,
+  ToolResult,
+} from './contracts/index.ts';
 export { Agent } from './kernel/core/agent.ts';
 export { Runtime } from './kernel/composition/runtime.ts';
 export { ConfigFactory } from './kernel/config/configFactory.ts';

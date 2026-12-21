@@ -3,6 +3,7 @@ import { mkdir, open, readdir, readFile, stat, truncate } from 'node:fs/promises
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AsyncFileLock } from '../../util/concurrency/asyncFileLock.ts';
+import { FileSessionLease } from '../../util/concurrency/fileSessionLease.ts';
 import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
 import { DurableJsonlAppender } from '../../util/durableJsonlAppender.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
@@ -29,7 +30,7 @@ export class JsonlStorage implements StoragePort {
     return this.withWriteLock(sessionId, async () => operation());
   }
   public reserveCreation(sessionId: string, onLost?: () => void): Promise<() => void> {
-    return AsyncFileLock.reserveCreation(this.fileOf(sessionId), onLost);
+    return this.lease.reserveCreation(sessionId, onLost);
   }
   /** 存储适配器名称（标识此 JSONL 文件存储实现）。 */
   public readonly name = 'jsonl';
@@ -39,6 +40,7 @@ export class JsonlStorage implements StoragePort {
 
   /** 大附件外置器：落盘副本只留 path，读回时由 ContextAssembler 水合。 */
   private readonly spiller: SessionAttachmentSpiller;
+  private readonly lease = new FileSessionLease((id) => this.fileOf(id));
 
   private readonly written = new Map<string, { count: number; version: string; tailId: string | undefined }>();
 

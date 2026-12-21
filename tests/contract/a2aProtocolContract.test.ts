@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { exportSPKI, generateKeyPair, FlattenedSign } from 'jose';
-import { A2aProtocol, A2aCardVerifier } from '../../src/protocolsPublic.ts';
-import type { A2aAgentCard } from '../../src/protocolsPublic.ts';
+import { A2aProtocol, A2aCardVerifier, type A2aAgentCard } from '../../src/embed.ts';
 import { Jcs } from '../../src/receipts.ts';
 
 const cardOf = (): A2aAgentCard => ({

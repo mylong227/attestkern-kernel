@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AsyncFileLock } from '../../util/concurrency/asyncFileLock.ts';
+import { FileSessionLease } from '../../util/concurrency/fileSessionLease.ts';
 import { AsyncOperationQueue } from '../../util/concurrency/asyncOperationQueue.ts';
 import { log } from '../../util/logger.ts';
 import { SessionEventValidator } from '../../util/sessionEventValidator.ts';
@@ -46,7 +47,8 @@ export class SqliteStorage implements StoragePort {
     const DatabaseSyncImpl = SqliteStorage.loadDatabaseSync();
     this.location = filePath;
     if (filePath !== ':memory:') {
-      this.reserveCreation = (id, onLost) => AsyncFileLock.reserveCreation(filePath + '.' + createHash('sha256').update(id).digest('hex'), onLost);
+      const lease = new FileSessionLease((id) => filePath + '.' + createHash('sha256').update(id).digest('hex'));
+      this.reserveCreation = lease.reserveCreation.bind(lease);
     }
     this.db = new DatabaseSyncImpl(filePath);
     this.db.exec(

@@ -7,8 +7,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { ModelPort } from '../../src/contracts/ports/model/model.ts';
-import { createModelAdapterRegistry } from '../../src/kernel/adapters/model/modelAdapterRegistry.ts';
+import { MockModel, type ModelPort } from '../../src/index.ts';
+import {
+  createModelAdapterRegistry,
+  MOCK_ADAPTER_ID,
+  ModelAdapterRegistry,
+  type ModelAdapterConfig,
+  type ModelAdapterSpec,
+} from '../../src/adaptersPublic.ts';
 import { ConfigBuilder } from '../../src/kernel/config/configBuilder.ts';
 
 const probeOf = (received: { model: string }): ModelPort => ({
@@ -17,6 +23,15 @@ const probeOf = (received: { model: string }): ModelPort => ({
     received.model = 'called';
     return { text: 'ok' };
   },
+});
+
+test('宿主通过 /adapters 查询规格并创建顶层 SDK 的模型', () => {
+  const registry = createModelAdapterRegistry();
+  assert.ok(registry instanceof ModelAdapterRegistry);
+  const spec: ModelAdapterSpec | undefined = registry.get(MOCK_ADAPTER_ID);
+  assert.ok(spec);
+  const config: ModelAdapterConfig = { baseUrl: '', model: MOCK_ADAPTER_ID };
+  assert.ok(spec.create(config) instanceof MockModel);
 });
 
 test('工厂每次返回独立注册表，表体内容一致但无共享可变实例', () => {

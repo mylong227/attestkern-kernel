@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { computePublicSymbols } from '../../scripts/publicSurface.ts';
+import { PublicSurface } from '../../scripts/publicSurface.ts';
 import { SourceTypeBoundary } from '../../scripts/lib/sourceTypeBoundary.ts';
 
 test.each([
@@ -123,6 +123,28 @@ test('绕过#7 变异：新增 spawn 调用点未登记白名单 ⇒ boundary:ch
   }
 });
 
+test('通配检查覆盖新建文件、类型与跨行转发，跳过注释、字符串和具名导出', () => {
+  const root = sandbox();
+  try {
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({ include: ['src/**/*.ts'] }));
+    writeFileSync(join(root, 'src', 'index.ts'), 'export type Example = string;');
+    writeFileSync(join(root, 'src', 'new.ts'), [
+      "// export * from './ignored.ts';",
+      "const text = \"export * from './sample.ts'\";",
+      "export type { Example } from './index.ts';",
+      "export type * from './index.ts';",
+      "export /* multiline */\n * from './index.ts';",
+    ].join('\n'));
+    assert.deepEqual(new PublicSurface(root).wildcards(), [
+      'src/new.ts -> ./index.ts',
+      'src/new.ts type -> ./index.ts',
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('绕过#3 变异：export * as 命名空间 ⇒ 成员逐个计数而非 1 格（m4-gate-bypass）', () => {
   const root = sandbox();
   try {
@@ -136,7 +158,9 @@ test('绕过#3 变异：export * as 命名空间 ⇒ 成员逐个计数而非 1 
       join(root, 'src', 'index.ts'),
       "export * as Internal from './inner.ts';\nexport const top = 0;\n",
     );
-    const names = computePublicSymbols(root);
+    const surface = new PublicSurface(root);
+    const names = surface.symbols();
+    assert.deepEqual(surface.wildcards(), ['src/index.ts as Internal -> ./inner.ts']);
     // 旧实现：['Internal', 'top'] = 2 个符号。新实现：命名空间展开 ⇒ Internal.a/b/c 逐个计入。
     assert.ok(names.includes('top'), '顶层符号必须计入');
     assert.ok(names.includes('a') && names.includes('b') && names.includes('c'),

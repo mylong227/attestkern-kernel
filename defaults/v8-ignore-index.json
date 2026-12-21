@@ -596,17 +596,17 @@
   },
   {
     "file": "src/kernel/adapters/storage/jsonlStorage.ts",
-    "line": 368,
+    "line": 370,
     "directive": "/* v8 ignore next 1 */",
     "category": "port-injection",
-    "evidence": "src/src/kernel/adapters/storage/jsonlStorage.ts:368 → tests/**/jsonlStorage*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/adapters/storage/jsonlStorage.ts:370 → tests/**/jsonlStorage*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/adapters/storage/sqliteStorage.ts",
-    "line": 178,
+    "line": 180,
     "directive": "/* v8 ignore next 2 */",
     "category": "port-injection",
-    "evidence": "src/src/kernel/adapters/storage/sqliteStorage.ts:178 → tests/**/sqliteStorage*.test.ts | 平台矩阵/端口注入契约"
+    "evidence": "src/src/kernel/adapters/storage/sqliteStorage.ts:180 → tests/**/sqliteStorage*.test.ts | 平台矩阵/端口注入契约"
   },
   {
     "file": "src/kernel/adapters/tool/cachedToolPort.ts",

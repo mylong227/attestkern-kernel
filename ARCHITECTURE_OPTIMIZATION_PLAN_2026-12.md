@@ -911,7 +911,8 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
    - 明确 `src/index.ts`（稳定 SDK）、`src/extension.ts`（建议新入口：扩展 SPI）、`src/testing.ts`（可选 test doubles）等少量稳定入口；`runtimePublic.ts`/`adaptersPublic.ts`/`contracts/public.ts` 的 wildcard 停止扩张，写入弃用说明和移除路线。仅对已验证被宿主使用的稳定顶层面提供 semver；迁移 examples/README/客户端可用面。
    - 删除“原路径继续导出”的临时 shim（在没有声明消费者时，按 pre-1.0 alpha 的版本策略一次清理；若有真实消费者，给一个明确 minor 弃用窗口+迁移脚本，不无限期保留）。`runtimePublic` 的 120 export-star 是重点；`ModelAdapterRegistry` 等真正公开的扩展类型放 extension SPI。
    - **首批已退役**。清除 `docs/WIRING.md` 中已登记且无生产调用方的 10 个内部转发文件，涉及 JCS 错误、并发请求条目、配置和安全契约。原导入测试改从 foundation 和 contracts 加载对应模块。仍有生产引用或对外导出的路径另行迁移。
-   - `api:check`/导出闭包检查变为按稳定入口的符号签名快照；新增/删除公开符号需在 PR 中显式 diff/ADR；不在稳定入口的类不再纳入预算数量。
+   - **稳定入口签名已接入检查**。`api:check` 按 `src/index.ts` 核对具名导出及其可达声明，并在更新快照前独立检查通配转发。新增、删除或变更公开签名需记录差异和迁移说明。
+   - **5.4 已完成，5.5 正在迁移**。首批将四个入口的 18 处通配转发改为具名导出。第二批已将三个宿主示例从 `/runtime` 和 `/adapters` 迁至 `/embed` 与 `/maintenance`，保留新旧宿主租约互斥。第三批已将中断恢复契约迁到顶层 SDK，保留内部行为和旧租约兼容测试。第四批已将身份委托契约迁到 `/receipts`。第五批已将挂起请求和 MCP 输入请求的测试改为复用已有公开接口类型。第六批已将 A2A 协议和名片验证迁至 `/embed`。第七批已迁移记忆提取器测试，`/contracts` 现有导出均已具名。第八批已将 `/runtime` 的 116 处通配转发改为具名导出，保留旧租约与子路径兼容测试。第九批已将 `/adapters` 的 44 处通配转发改为具名导出，模型注册测试从公开入口查询规格并创建模型。第十批已将 `/protocols` 的 14 处通配转发改为具名导出，保留 ACP、MCP 和 A2A 接口。第十一批已将 `/agui` 的 41 个名称改为具名导出。第十二批已将插件注册模块最后两处通配转发改为具名导出，`src` 的通配转发已清零。5.5 的旧入口移除仍待弃用期满后复核。下一项按[待办 5.6](docs/OPTIMIZATION_BACKLOG.md)开展包外黑盒测试。
 2. **测试重构**：
    - 保持/扩大 `tests/contract` 与 `tests/property`、新增模块端口消费者契约；每个稳定入口有一套黑盒用例（不 import 内部路径），尤其是配置解析、回执语义、安全 fail-closed、扩展贡献失败行为。
    - 现有 467 个 coverage wave 测试作为迁移期间的 characterization 资产保留；迁移后按模块 API 归并，删除仅断言实现细节/静态入口/文件路径的重复测试；不要把覆盖率当唯一保留理由，也不要在重构 PR 中一边改行为一边大改期望值。
@@ -1099,6 +1100,8 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 - **不要等完全重构才交付**：每个阶段都保留旧 façade、以等价测试护航、按垂直切片释放；先让配置链、前两个模块、三个扩展演练带来可观察收益。
 
 ### 14.2 未来 10 个工作日可以具体启动的事
+
+逐项实施进度见 [未完成项与验收清单](docs/OPTIMIZATION_BACKLOG.md)。本节保留立项时的安排，历史数字不代表当前剩余工作量。
 
 1. 复核时已处于干净、可追溯基线（原未提交改动已进入 `c11f16a1` 等提交，报告/标准提交为 `65e1542f`/`7a1600de`），且完整 `npm run verify` 已通过；执行时先同步选定基线，再跑一次 `npm run verify`、`npm test`/coverage、`bench:cold`/`bench:behavior` 记录耗时/测试数/性能基线。若工作树又不干净，先按 9.1 处理。
 2. 写 ADR-001…005：模块矩阵、配置单源、静态规则、API 三层、门禁/测试方向；约定每个模块一个 owner。

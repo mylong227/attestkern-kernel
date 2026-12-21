@@ -10,7 +10,15 @@
  * 也没有专属判据；本入口把它提升为显式承诺面，判据见
  * `tests/contract/aguiServeWiring.test.ts`。
  *
- * re-export 单一真源：类型与实现的清单只在 `protocols/agui/index.ts` 维护，
- * 避免「同一份导出清单写两遍」的漂移。
+ * 类型和实现来自协议模块。此处逐项声明包的公开接口，模块新增符号需单独评审后再公开。
  */
-export * from './protocols/agui/index.ts';
+export { AgUiConformanceVerifier, AgUiEventMapper, AgUiEventStream, AgUiHttpServer } from './protocols/agui/index.ts';
+export type { AgUiActivityDeltaEvent, AgUiActivitySnapshotEvent, AgUiAgentRunner, AgUiBaseEvent, AgUiConformanceVerdict,
+  AgUiCustomEvent, AgUiEvent, AgUiEventType, AgUiHttpServerOptions, AgUiJsonPatchAddOperation,
+  AgUiJsonPatchCopyOperation, AgUiJsonPatchMoveOperation, AgUiJsonPatchOperation, AgUiJsonPatchRemoveOperation,
+  AgUiJsonPatchReplaceOperation, AgUiJsonPatchTestOperation, AgUiMessagesSnapshotEvent, AgUiRawEvent,
+  AgUiReasoningContentEvent, AgUiReasoningEndEvent, AgUiReasoningStartEvent, AgUiRunErrorEvent, AgUiRunFinishedEvent,
+  AgUiRunInput, AgUiRunStartedEvent, AgUiSchemaBaseline, AgUiStateDeltaEvent, AgUiStateSnapshotEvent,
+  AgUiStepFinishedEvent, AgUiStepStartedEvent, AgUiTextMessageContentEvent, AgUiTextMessageEndEvent,
+  AgUiTextMessageStartEvent, AgUiToolCallArgsEvent, AgUiToolCallEndEvent, AgUiToolCallResultEvent,
+  AgUiToolCallStartEvent } from './protocols/agui/index.ts';

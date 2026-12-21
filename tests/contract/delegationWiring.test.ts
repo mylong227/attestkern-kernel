@@ -15,8 +15,7 @@ import {
   type ModelPort,
   type ModelRequest,
 } from '../../src/index.ts';
-import { DelegationChain } from '../../src/receipts.ts';
-import { Ed25519AgentIdentity } from '../../src/adaptersPublic.ts';
+import { DelegationChain, Ed25519AgentIdentity } from '../../src/receipts.ts';
 import { AdapterCombinationGuard, AttestKernel } from '../../src/embed.ts';
 
 class ShellScriptModel implements ModelPort {

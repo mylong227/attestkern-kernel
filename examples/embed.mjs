@@ -1,5 +1,5 @@
 /**
- * 一行接入全部能力（`@attestkern/kernel/embed`）。
+ * 一行接入全部能力（`@attestkern/kernel` 顶层的 `AttestKernel`）。
  *
  * 对照 `headless.mjs`（手动挑六个端口）：这里只给工作区与模型，工作台、回执链、
  * MCP 客户端（未配置则零连接）全部由 `AttestKernel.create` 一次装配。

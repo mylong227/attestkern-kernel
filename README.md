@@ -82,14 +82,14 @@ Agent.runTask
 `JsonlStorage` / `AutoApproval` / `DenyApproval` / `RuleApproval` / `PolicySandbox` …）、
 回执审计（`ReceiptChain` / `AuditPacks` / `JoseReceiptSigner`）。
 
-语义子路径（curated）：
+以下子路径按用途提供。新接入优先使用顶层已有的接口，旧代码可参照[导入迁移对照表](docs/API.md#导入迁移对照表)。
 
 ```text
 @attestkern/kernel/contracts       端口 / 配置 / 事件等类型契约桶
 @attestkern/kernel/adapters        模型/沙箱/存储/审批/事件/遥测适配器
 @attestkern/kernel/runtime         内核运行时（core/context/config/…，已冻结，1.0 前移除）
-@attestkern/kernel/protocols       MCP / ACP / AG-UI 协议桶
-@attestkern/kernel/embed            AttestKernel 与选项/句柄类型
+@attestkern/kernel/protocols       MCP、ACP 等协议的过渡入口，保留原有 A2A 导出
+@attestkern/kernel/embed            AttestKernel、选项与句柄类型、A2A 协议与名片验证、文件租约、工作流
 @attestkern/kernel/tools            内置工具实现
 @attestkern/kernel/receipts         回执链 / JCS / 审计包完整面
 @attestkern/kernel/sandbox          沙箱实现与隔离阶梯
@@ -98,7 +98,7 @@ Agent.runTask
 @attestkern/kernel/agui             AG-UI HTTP/SSE 适配
 @attestkern/kernel/workbench        工作台 HTTP/SSE 桥
 @attestkern/kernel/workbench-view   浏览器端状态投影（零 node:）
-@attestkern/kernel/maintenance      会话保留 / 临时产物清扫
+@attestkern/kernel/maintenance      检查点迁移 / 会话保留 / 临时产物清扫
 @attestkern/kernel/eval             评测口径库
 @attestkern/kernel/attestError.js     错误目录兼容入口
 ```

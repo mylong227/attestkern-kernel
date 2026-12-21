@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
 import { AdapterCombinationGuard, AttestKernel } from '../../src/embed.ts';
-import type { ApprovalDecision, ApprovalPort } from '../../src/contracts/public.ts';
+import type { ApprovalDecision, ApprovalPort, AttestError } from '../../src/index.ts';
 import {
   AutoApproval,
   ConfigFactory,
@@ -16,7 +16,6 @@ import {
   PassthroughSandbox,
   SilentEventPort,
 } from '../../src/index.ts';
-import type { AttestError } from '../../src/contracts/public.ts';
 
 const roots: string[] = [];
 afterEach(() => {

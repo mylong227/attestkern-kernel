@@ -27,5 +27,10 @@
 
 - 正面：内部可快速演进而不背伪公共 API 兼容义务；公共面可从声明看出；扩展有清晰版本面。
 - 代价：需盘点真实消费者（examples/宿主/集成测试）并迁移；alpha 阶段可较快清理，但仍须避免破坏已验证的稳定顶层契约。
-- 门禁现状：现有 `api:check` 只核顶层 60 与导出闭包；符号签名快照与 wildcard 机检在阶段 5 实施（见 ADR-005）。评审现在即拒绝新增 wildcard/永久 shim。
+- 阶段 5 进展。`api:check` 已按稳定入口检查导出名、类型与值及可达声明，并独立冻结通配转发。当前稳定入口为 `src/index.ts`。
+- [仓内使用情况与迁移顺序](../API_CONSUMERS.md)记录了宿主示例的两批迁移。模型注册先使用 `/adapters` 的具名接口，保留顶层示例适配器，仓内测试夹具继续私有。独立扩展入口仍是提案。
+- [委托契约](../../tests/contract/delegationWiring.test.ts)需要在创建内核前签发委托。`/receipts` 在已有的 `DelegationChain` 旁具名导出 `Ed25519AgentIdentity`，宿主可直接构造签发身份，无需为此装配另一份内核配置。顶层 SDK 和包路径不变。架构负责人在正式发布并公告弃用满一个 minor 版本后复核 `/adapters` 的同名导出。
+- [A2A 契约](../../tests/contract/a2aProtocolContract.test.ts)使用的协议方法、名片验签和名片类型随宿主接入入口 `/embed` 公开，复用原有 `A2aProtocol`、`A2aCardVerifier` 和 `A2aAgentCard` 声明。服务句柄从 `AttestKernel.serveA2a` 推导。旧入口 `/protocols` 的两条 A2A 通配转发改为具名导出。架构负责人在正式发布并公告弃用满一个 minor 版本后复核这三项旧导入，保留尚无等价替代的服务端类、选项和任务类型。
+- 宿主需要跨进程会话租约、工作流对账和检查点恢复。沿用现有子路径，`/embed` 增加 `FileSessionLease`、`WorkflowRunner`、`WorkflowRunnerOptions`、`WorkflowStepBinding`，`/maintenance` 增加 `CheckpointManager`、`CheckpointMeta`、`GitWorkspaceSnapshot`。除文件租约服务外均复用原声明。示例只用两个固定事件演示旧档迁移，无需再公开整套事件工厂。
+- 旧静态方法 `AsyncFileLock.reserveCreation` 只委托给实例租约。会话租约与普通异步锁共用 `RenewingFileLock` 续租和释放，前者竞争时立即拒绝，后者保留原有等待与取消策略。架构负责人在[迁移指南](../API.md#导入迁移对照表)及替代接口正式发布并公告弃用满一个 minor 版本后复核旧调用。
 - 时间：完整退役在阶段 5；阶段 0 只冻结新增并列清单，不立即破坏现有消费者。

@@ -6,18 +6,14 @@ import { join } from 'node:path';
 import type { Transport as SdkTransport } from '@modelcontextprotocol/client';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { AttestKernel } from '../../src/index.ts';
+import { AttestKernel, JsonlStorage, PassthroughSandbox } from '../../src/index.ts';
 import type { RpcMessage } from '../../src/contracts/ports/server/rpcMessage.ts';
-import type { McpTaskRecord } from '../../src/contracts/ports/mcp/mcpTaskPort.ts';
-import type { McpTaskPort } from '../../src/contracts/ports/mcp/mcpTaskPort.ts';
-import type { McpInputRequiredPort } from '../../src/contracts/ports/mcp/mcpInputRequiredPort.ts';
+import type { McpInputRequiredPort, McpTaskPort, McpTaskRecord } from '../../src/mcp.ts';
 import { McpHttpServer } from '../../src/protocols/mcp/mcpHttpServer.ts';
 import { McpGateway } from '../../src/protocols/mcp/mcpGateway.ts';
 import { SdkMcpClientAdapter } from '../../src/protocols/mcpBridge/sdkMcpClientAdapter.ts';
 import { SdkMcpServerAdapter } from '../../src/protocols/mcpBridge/sdkMcpServerAdapter.ts';
 import { RegistryToolPort } from '../../src/kernel/adapters/tool/registryToolPort.ts';
-import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
-import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 
 /** 真实 SDK 的本地线缆服务替身，任务状态在两次 SDK 连接之间保留。 */
 class TaskTransport {

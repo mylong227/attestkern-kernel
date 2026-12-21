@@ -7,8 +7,7 @@
  * AuditBundles / DisclosurePacks / EnvelopeSignature）与锚定细节从本子路径取用
  * ——与 `./tools`、协议子路径同一纪律：子路径不承诺兼容。
  */
-export { ReceiptChain } from './kernel/receipts/receiptChain.ts';
-export type { ReceiptSigner } from './kernel/receipts/receiptChain.ts';
+export { ReceiptChain, type ReceiptSigner } from './kernel/receipts/receiptChain.ts';
 export { AuditLog } from './kernel/receipts/auditLog.ts';
 export type { AuditChainReport } from './contracts/ports/server/auditChainReport.ts';
 export type { AuditLogOptions } from './contracts/ports/server/auditLogOptions.ts';
@@ -18,17 +17,12 @@ export type { ConformalAatProblem } from './contracts/ports/receipts/conformalAa
 export type { ConformalAatProblemCode } from './contracts/ports/receipts/conformalAat/conformalAatProblemCode.ts';
 export type { ConformalAatVerdict } from './contracts/ports/receipts/conformalAat/conformalAatVerdict.ts';
 export { AuditRecorder, AuditChainError } from './kernel/receipts/auditRecorder.ts';
-export {
-  AuthorizationLedger,
-  AuthorizationLedgerError,
-} from './kernel/receipts/authorizationLedger.ts';
-export type { AuthorizationIssueRequest } from './kernel/receipts/authorizationLedger.ts';
+export { AuthorizationLedger, AuthorizationLedgerError,
+  type AuthorizationIssueRequest } from './kernel/receipts/authorizationLedger.ts';
+export { Ed25519AgentIdentity } from './kernel/adapters/identity/ed25519AgentIdentity.ts';
 export { DelegationChain } from './kernel/security/delegationChain.ts';
 export { DelegationTrustRegistry } from './kernel/security/delegationTrustRegistry.ts';
-export type {
-  AttenuateDelegationInput,
-  IssueRootDelegationInput,
-} from './kernel/security/delegationChain.ts';
+export type { AttenuateDelegationInput, IssueRootDelegationInput } from './kernel/security/delegationChain.ts';
 export type { DelegationAuthority } from './contracts/ports/runtime/delegation/delegationAuthority.ts';
 export type { DelegationProblem } from './contracts/ports/runtime/delegation/delegationProblem.ts';
 export type { DelegationProblemCode } from './contracts/ports/runtime/delegation/delegationProblemCode.ts';
@@ -39,11 +33,8 @@ export type { DelegationTrustStore } from './contracts/ports/runtime/delegation/
 export type { DelegationUsage } from './contracts/ports/runtime/delegation/delegationUsage.ts';
 export type { DelegationVerdict } from './contracts/ports/runtime/delegation/delegationVerdict.ts';
 export type { DelegationVerifierPort } from './contracts/ports/runtime/delegation/delegationVerifierPort.ts';
-export type {
-  AuthorizationProblemCode,
-  AuthorizationToken,
-  AuthorizationVerdict,
-} from './contracts/ports/receipts/authorizationToken.ts';
+export type { AuthorizationProblemCode, AuthorizationToken,
+  AuthorizationVerdict } from './contracts/ports/receipts/authorizationToken.ts';
 export { ContextTaint } from './kernel/security/contextTaint/contextTaint.ts';
 export { TaintAttestationBuilder } from './kernel/security/taintAttestationBuilder.ts';
 export type { TaintAttestation } from './contracts/ports/security/contextTaint/taintAttestation.ts';
@@ -67,28 +58,12 @@ export type { AatTrustLevel } from './contracts/ports/receipts/aat/aatTrustLevel
 export type { AatVerdict } from './contracts/ports/receipts/aat/aatVerdict.ts';
 export type { BuildAatOptions } from './contracts/ports/receipts/aat/buildAatOptions.ts';
 export type { BuildAatResult } from './contracts/ports/receipts/aat/buildAatResult.ts';
-export type {
-  AuditApprovalRecord,
-  AuditCalibrationSnapshotRecord,
-  AuditContextTaintRecord,
-  AuditDecisionRecord,
-  AuditDecisionResult,
-  AuditDelegationRecord,
-  AuditEventPayload,
-  AuditEventSink,
-  AuditHeartbeatRecord,
-  AuditPolicySnapshotRecord,
-  AuditRecord,
-  AuditRecordKind,
-  AuditTombstoneRecord,
-  ConformalDecisionRecord,
-} from './contracts/ports/receipts/auditRecord.ts';
+export type { AuditApprovalRecord, AuditCalibrationSnapshotRecord, AuditContextTaintRecord, AuditDecisionRecord,
+  AuditDecisionResult, AuditDelegationRecord, AuditEventPayload, AuditEventSink, AuditHeartbeatRecord,
+  AuditPolicySnapshotRecord, AuditRecord, AuditRecordKind, AuditTombstoneRecord,
+  ConformalDecisionRecord } from './contracts/ports/receipts/auditRecord.ts';
 export type { CalibrationUnit } from './contracts/ports/security/calibrationUnit.ts';
-export type {
-  RiskFeatures,
-  ToolIntentKind,
-  ToolIntentRisk,
-} from './contracts/ports/security/toolIntent.ts';
+export type { RiskFeatures, ToolIntentKind, ToolIntentRisk } from './contracts/ports/security/toolIntent.ts';
 export type { CalibrationUnitsByClass } from './contracts/ports/receipts/calibrationUnits/calibrationUnitsByClass.ts';
 export type { CalibrationUnitsDeltaEvidence } from './contracts/ports/receipts/calibrationUnits/calibrationUnitsDeltaEvidence.ts';
 export type { CalibrationUnitsEvidence } from './contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
@@ -100,110 +75,54 @@ export { JoseReceiptSigner } from './kernel/receipts/anchors/joseSigner/joseRece
 export { Rfc3161Anchor } from './kernel/receipts/anchors/rfc3161Anchor.ts';
 export { Rfc3161Verifier } from './kernel/receipts/anchors/rfc3161Verifier.ts';
 export { Rfc3161Revocation } from './kernel/receipts/anchors/rfc3161Revocation.ts';
-export { ReceiptPolicy } from './kernel/receipts/receiptPolicy.ts';
-export type {
-  ReceiptPolicyOptions,
-  ReceiptWitnessQuorum,
-} from './kernel/receipts/receiptPolicy.ts';
-export type {
-  Rfc3161RevocationEvidence,
-  Rfc3161RevocationInput,
-  Rfc3161RevocationVerdict,
-} from './kernel/receipts/anchors/rfc3161Revocation.ts';
-export { Rfc3161CertificateChain } from './kernel/receipts/anchors/rfc3161CertificateChain.ts';
-export type {
-  Rfc3161ChainInput,
-  Rfc3161ChainVerdict,
-} from './kernel/receipts/anchors/rfc3161CertificateChain.ts';
-export type {
-  Rfc3161Problem,
-  Rfc3161ProblemCode,
-  Rfc3161TrustInput,
-  Rfc3161Verdict,
-  Rfc3161VerdictStatus,
-  Rfc3161VerifyOptions,
-} from './kernel/receipts/anchors/rfc3161Verifier.ts';
+export { ReceiptPolicy, type ReceiptPolicyOptions,
+  type ReceiptWitnessQuorum } from './kernel/receipts/receiptPolicy.ts';
+export type { Rfc3161RevocationEvidence, Rfc3161RevocationInput,
+  Rfc3161RevocationVerdict } from './kernel/receipts/anchors/rfc3161Revocation.ts';
+export { Rfc3161CertificateChain, type Rfc3161ChainInput,
+  type Rfc3161ChainVerdict } from './kernel/receipts/anchors/rfc3161CertificateChain.ts';
+export type { Rfc3161Problem, Rfc3161ProblemCode, Rfc3161TrustInput, Rfc3161Verdict, Rfc3161VerdictStatus,
+  Rfc3161VerifyOptions } from './kernel/receipts/anchors/rfc3161Verifier.ts';
 export { AuditPacks } from './kernel/receipts/auditPack/auditPacks.ts';
 // 阶段3步骤3.2-d：验证工作流实例服务与读取端口显式导出（core 只经端口取用，不 import 实现）。
 export { AuditPackVerifier } from './kernel/receipts/auditPack/auditPackVerifier.ts';
 export type { ArtifactReader } from './contracts/ports/receipts/artifactReader.ts';
 export type { TrustStore } from './kernel/receipts/auditPack/trustStore.ts';
-export type {
-  ActionReceipt,
-  ReceiptAnchor,
-  ReceiptSignature,
-} from './contracts/ports/receipts/actionReceipt.ts';
-export type {
-  ReceiptPayload,
-  ReceiptAction,
-} from './contracts/ports/receipts/receiptPayload.ts';
-export type {
-  ReceiptChainPort,
-  ReceiptAppendRequest,
-} from './contracts/ports/receipts/receiptChainPort.ts';
+export type { ActionReceipt, ReceiptAnchor, ReceiptSignature } from './contracts/ports/receipts/actionReceipt.ts';
+export type { ReceiptPayload, ReceiptAction } from './contracts/ports/receipts/receiptPayload.ts';
+export type { ReceiptChainPort, ReceiptAppendRequest } from './contracts/ports/receipts/receiptChainPort.ts';
 export type { AnchorPort } from './contracts/ports/receipts/anchorPort.ts';
-export type {
-  AuditPack,
-  AuditPackExpectation,
-  AuditPackVerdict,
-  ReceiptProblem,
-  ReceiptProblemCode,
-  ReceiptVerdict,
-} from './contracts/ports/receipts/auditPack.ts';
+export type { AuditPack, AuditPackExpectation, AuditPackVerdict, ReceiptProblem, ReceiptProblemCode,
+  ReceiptVerdict } from './contracts/ports/receipts/auditPack.ts';
 export type { ReceiptChainSummary } from './contracts/ports/receipts/receiptSummary/receiptChainSummary.ts';
 export type { SignedReceiptSummary } from './contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
 export { EventMerkle } from './kernel/receipts/eventMerkle.ts';
 export { ExecutionCertificates } from './kernel/receipts/executionCertificate/executionCertificates.ts';
 export type { BuildExecutionCertificateOptions } from './kernel/receipts/executionCertificate/buildExecutionCertificateOptions.ts';
 export type { VerifyExecutionCertificateOptions } from './kernel/receipts/executionCertificate/verifyExecutionCertificateOptions.ts';
-export type {
-  ExecutionCertificate,
-  ExecutionCertificateProblem,
-  ExecutionCertificateProblemCode,
-  ExecutionCertificateReceiptBinding,
-  ExecutionCertificateVerdict,
-  MerkleInclusionProof,
-  SignedExecutionCertificate,
-} from './contracts/ports/receipts/executionCertificate.ts';
+export type { ExecutionCertificate, ExecutionCertificateProblem, ExecutionCertificateProblemCode,
+  ExecutionCertificateReceiptBinding, ExecutionCertificateVerdict, MerkleInclusionProof,
+  SignedExecutionCertificate } from './contracts/ports/receipts/executionCertificate.ts';
 export { ExecutionGraphs } from './kernel/receipts/executionGraph/executionGraphs.ts';
 export type { BuildExecutionGraphOptions } from './kernel/receipts/executionGraph/buildExecutionGraphOptions.ts';
 export type { ExecutionGraphRun } from './kernel/receipts/executionGraph/executionGraphRun.ts';
 export type { VerifyExecutionGraphOptions } from './kernel/receipts/executionGraph/verifyExecutionGraphOptions.ts';
-export type {
-  ExecutionGraph,
-  ExecutionGraphEdge,
-  ExecutionGraphNode,
-  ExecutionGraphProblem,
-  ExecutionGraphProblemCode,
-  ExecutionGraphVerdict,
-  SignedExecutionGraph,
-} from './contracts/ports/receipts/executionGraph.ts';
+export type { ExecutionGraph, ExecutionGraphEdge, ExecutionGraphNode, ExecutionGraphProblem, ExecutionGraphProblemCode,
+  ExecutionGraphVerdict, SignedExecutionGraph } from './contracts/ports/receipts/executionGraph.ts';
 export { AuditBundles } from './kernel/receipts/auditBundle/auditBundles.ts';
 export type { AuditBundleRun } from './kernel/receipts/auditBundle/auditBundleRun.ts';
 export type { BuildAuditBundleOptions } from './kernel/receipts/auditBundle/buildAuditBundleOptions.ts';
 export type { VerifyAuditBundleOptions } from './kernel/receipts/auditBundle/verifyAuditBundleOptions.ts';
-export type {
-  AuditBundle,
-  AuditBundleProblem,
-  AuditBundleProblemCode,
-  AuditBundleSession,
-  AuditBundleVerdict,
-} from './contracts/ports/receipts/auditBundle.ts';
+export type { AuditBundle, AuditBundleProblem, AuditBundleProblemCode, AuditBundleSession,
+  AuditBundleVerdict } from './contracts/ports/receipts/auditBundle.ts';
 export { DisclosurePacks } from './kernel/receipts/disclosurePack/disclosurePacks.ts';
 export { SelectiveReceiptProofs } from './kernel/receipts/selectiveReceiptProofs.ts';
 export type { BuildDisclosurePackOptions } from './kernel/receipts/disclosurePack/buildDisclosurePackOptions.ts';
 export type { DisclosurePackRun } from './kernel/receipts/disclosurePack/disclosurePackRun.ts';
 export type { VerifyDisclosurePackOptions } from './kernel/receipts/disclosurePack/verifyDisclosurePackOptions.ts';
-export type {
-  DisclosedEvent,
-  DisclosedReceipt,
-  DisclosurePack,
-  DisclosurePackProblem,
-  DisclosurePackProblemCode,
-  DisclosurePackSession,
-  DisclosurePackVerdict,
-  SignedDisclosurePack,
-} from './contracts/ports/receipts/disclosurePack.ts';
+export type { DisclosedEvent, DisclosedReceipt, DisclosurePack, DisclosurePackProblem, DisclosurePackProblemCode,
+  DisclosurePackSession, DisclosurePackVerdict,
+  SignedDisclosurePack } from './contracts/ports/receipts/disclosurePack.ts';
 export { EnvelopeSignature } from './kernel/receipts/envelopeSignature.ts';
 export type { SignedAuditBundle } from './contracts/ports/receipts/auditBundle.ts';
 export { AuditDeliveries } from './kernel/receipts/auditDelivery/auditDeliveries.ts';

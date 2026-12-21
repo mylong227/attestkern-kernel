@@ -13,7 +13,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, SilentEventPort,
 } from '@attestkern/kernel';
-import { WorkflowRunner } from '@attestkern/kernel/runtime';
+import { WorkflowRunner } from '@attestkern/kernel/embed';
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-business-workflow-'));
 const dbPath = join(workspaceRoot, 'host-business.sqlite');

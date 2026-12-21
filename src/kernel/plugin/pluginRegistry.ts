@@ -19,7 +19,15 @@ type RegistrySource
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 export type { PluginRegistryOptions } from "./pluginRegistry/pluginRegistryOptions.ts";
-export * from './registrySources.ts';
+export {
+  BundledSource,
+  DEFAULT_REGISTRY_URL,
+  FileRegistrySource,
+  LocalDirSource,
+  RegistrySourcesShared,
+  RemoteHttpSource,
+} from './registrySources.ts';
+export type { RegistrySource, RemoteDownloader, RemoteFetcher } from './registrySources.ts';
 
 /**
  * @beta

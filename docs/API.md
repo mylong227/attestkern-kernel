@@ -1,7 +1,7 @@
 # API
 
 > 对象：把 AttestKernel 嵌进宿主进程、为它造 UI、或对它的执行做离线复核的开发者。
-> 口径：签名与行为以本仓源码为准；顶层 60 符号由 golden 快照锁定（`npm run api:check`），子路径不承诺
+> 口径：签名与行为以本仓源码为准；顶层 60 个符号及其公开声明由签名快照锁定（`npm run api:check`），子路径不承诺
 > 兼容（见 [BOUNDARY.md](BOUNDARY.md)）；端到端脚本见 [examples/embed.mjs](../examples/embed.mjs)、[examples/headless.mjs](../examples/headless.mjs)。
 
 ## 1. 安装与最小示例
@@ -56,6 +56,10 @@ try {
 发现路径 `/.well-known/agent-card.json` 免鉴权（客户端凭卡片得知鉴权方式与端点），
 其余方法一律校验 Bearer；自定义卡片通过 `card.value/card.trustedSpki`
 验签并复核端点。未声明 streaming/push/extended-card，相关调用返回标准不支持错误。
+
+宿主可从 `@attestkern/kernel/embed` 导入 `A2aProtocol`、`A2aCardVerifier` 和类型 `A2aAgentCard`。
+需要标注已启动的服务句柄时，使用 `Awaited<ReturnType<AttestKernel['serveA2a']>>`。
+
 协议任务索引属于监听实例；Agent 会话经 `StoragePort` 落盘。挂起返回
 `metadata.pendingRequests`，后续 `SendMessage` 用 `data.resumeCommands` 注入裁决；
 恢复失败回滚到挂起现场，`metadata.resumeError` 记录原因。
@@ -96,6 +100,10 @@ console.log(result.finalText);
 `exports` 共 18 条（2 根 + 16 curated）；`api:check` 与构建时导出闭包检查核对本包承诺面。
 
 ## 2.2 顶层公开面（60 符号）
+
+仓库中的 `npm run api:check` 从 `src/index.ts` 出发，读取 TypeScript 生成的声明，核对签名快照 `scripts/api-golden.json`。`exports` 记录导出名称以及能否作为运行时值使用，`declarations` 记录声明和它们引用的项目内类型。类型被记录并不意味着它可以直接从包入口导入。检查保留重载顺序、泛型约束、构造器、参数可选性、返回值与公开字段，忽略注释、实现体和私有字段。
+
+签名变化时，检查会显示入口、声明名和新旧行。先确认调用方是否需要迁移，在 `CHANGELOG.md` 写明受影响接口、旧用法和替代用法。经评审接受后执行 `node scripts/apiSurface.ts --update-golden`，复核快照差异，再执行 `npm run api:check`。声明变化需要人工判断兼容性。此检查不验证运行时行为。
 
 清单来自 `node scripts/apiSurface.ts`，按职责分组，每符号一句话（完整签名以 golden 快照与源码为准）。
 
@@ -167,33 +175,59 @@ console.log(result.finalText);
 | 子路径 | 用途 | 典型导入 |
 | --- | --- | --- |
 | `@attestkern/kernel` | 稳定面：主循环、组合根、默认适配器、回执核心 | `import { AttestKernel } from '@attestkern/kernel'` |
-| `/contracts` | 常用端口与配置类型桶 | `import type { ResolvedConfig } from '@attestkern/kernel/contracts'` |
-| `/adapters` | 可选适配器桶（模型/沙箱/存储/审批/事件/遥测） | `import { OpenAiCompatibleModel } from '@attestkern/kernel/adapters'` |
-| `/runtime` | 内核运行时过渡宽面（阶段 5 起冻结，仅存量消费者可用；1.0 前按能力拆窄入口后移除） | `import { NativeKernel } from '@attestkern/kernel/runtime'` |
-| `/protocols` | MCP / ACP / AG-UI 协议桶 | `import { McpServer } from '@attestkern/kernel/protocols'` |
-| `/embed` | `create` 的完整选项 / 句柄**类型面** | `import type { AttestKernelInput } from '@attestkern/kernel/embed'` |
+| `/contracts` | 过渡入口，顶层已有的端口从 SDK 导入 | `import type { UserResponder } from '@attestkern/kernel/contracts'` |
+| `/adapters` | 模型注册及可选适配器，顶层已有的实现从 SDK 导入 | `import { createModelAdapterRegistry } from '@attestkern/kernel/adapters'` |
+| `/runtime` | 运行时过渡入口，已冻结 | 存量调用见[导入迁移对照表](#导入迁移对照表) |
+| `/protocols` | MCP、ACP 等协议的过渡入口，保留原有 A2A 导出 | `import { McpServer } from '@attestkern/kernel/protocols'` |
+| `/embed` | 宿主接入类型、A2A 协议与名片验证、文件租约和工作流 | `import { A2aProtocol, A2aCardVerifier } from '@attestkern/kernel/embed'` |
 | `/tools` | 内置工具实现（真实系统注入自己的 ToolPort） | `import { ShellTool } from '@attestkern/kernel/tools'` |
-| `/receipts` | 回执完整面：签发、锚定、JCS、执行证书 / 图 / 包 / 披露 | `import { AatExporter, Jcs } from '@attestkern/kernel/receipts'` |
+| `/receipts` | 委托身份、委托链、回执签发、锚定、JCS、执行证书 / 图 / 包 / 披露 | `import { AatExporter, Jcs } from '@attestkern/kernel/receipts'` |
 | `/sandbox` | OS 级隔离后端（Landlock / bwrap / Seatbelt / Windows）与能力表 | `import { SandboxCapabilityTable } from '@attestkern/kernel/sandbox'` |
 | `/governance` | 出处出证、策略快照、记忆治理、长期运行遥测、AuthZEN 标准策略决策端口 | `import { ProvenanceIssuer, AuthZenFloorPolicy } from '@attestkern/kernel/governance'` |
 | `/mcp` | MCP 服务端 HTTP/stdio 装配 + 客户端连接桥 | `import { McpHttpAssembly } from '@attestkern/kernel/mcp'` |
-| `/agui` | AG-UI 事件映射与 HTTP/SSE 端点（runner 由宿主注入） | `import { AgUiHttpServer } from '@attestkern/kernel/agui'` |
+| `/agui` | AG-UI 事件映射、事件流、协议一致性校验及 HTTP/SSE 端点（运行器由宿主注入） | `import { AgUiHttpServer } from '@attestkern/kernel/agui'` |
 | `/workbench` | 工作台服务器 + 事件/提问双端口 Hub（宿主进程，依赖 `node:http`） | `import { WorkbenchServer } from '@attestkern/kernel/workbench'` |
 | `/workbench-view` | 纯投影（零 `node:`，浏览器可打包） | `import { SessionProjector } from '@attestkern/kernel/workbench-view'` |
-| `/maintenance` | 会话保留 / 临时产物清扫 / serve 实例记录 / 巡检编排 | `import { MaintenanceRunner } from '@attestkern/kernel/maintenance'` |
+| `/maintenance` | 检查点迁移、会话保留、临时产物清扫、serve 实例记录和巡检编排 | `import { CheckpointManager, GitWorkspaceSnapshot } from '@attestkern/kernel/maintenance'` |
 | `/eval` | 模型能力探针、注入指标、可靠性报告、轨迹评分、检索增强与投毒防御 | `import { ReliabilityReports, RetrievalAblation } from '@attestkern/kernel/eval'` |
 | `/attestError.js` | 错误目录兼容入口（实现与顶层 `AttestError` 同源） | `import { AttestError } from '@attestkern/kernel/attestError.js'` |
 
+### 导入迁移对照表
+
+只有顶层 SDK 承诺稳定。下表的子路径均相对于 `@attestkern/kernel`，本批保留所有现有入口和导出名。
+
+| 现有导入 | 新代码怎么选 | 使用说明 |
+| --- | --- | --- |
+| `/adapters` 的默认适配器 | 从顶层导入 `JsonlStorage`、`MemoryStorage`、`MockModel`、`SilentEventPort` 等已有实现 | 注册自定义模型仍用 `/adapters` |
+| `/adapters` 的 `Ed25519AgentIdentity` | 从 `/receipts` 一起导入 `Ed25519AgentIdentity` 和 `DelegationChain` | 新旧入口指向同一个类。签发委托后可将同一个身份实例传给 `config.delegationSigner` |
+| `/contracts` 的 SDK 端口和错误 | 用顶层的 `ModelPort`、`ToolPort`、`ApprovalPort`、`StoragePort`、`AttestError` 等。配置记忆提取器时可用顶层的 `NonNullable<ResolvedConfig['memoryExtractor']>` | `/contracts` 继续具名导出 `MemoryExtractorPort` |
+| `/contracts` 的 `PendingRequest` 和 `McpInputRequest` | 挂起请求取自顶层 `AgentResult.pendingRequests`，MCP 输入请求沿用 `/mcp` 的 `McpMrtrResumeBridge.resolve` 首个参数的元素类型 | 两个原类型名仍可导入 |
+| `/protocols` 的 MCP 任务与恢复、`/contracts` 的任务记录 | 从 `/mcp` 导入 `McpTaskLoop`、`McpMrtrResumeBridge` 和 `McpTaskRecord` | 保留原导入 |
+| `/protocols` 的 MCP 协议与输入处理器 | 从 `/mcp` 导入 `McpProtocol`、`McpApprovalInputHandler`、`McpAskUserInputHandler` 和 `McpCompositeInputHandler` | 新旧入口导出同一组类，`McpServer` 仍从 `/protocols` 导入 |
+| `/protocols` 的 `A2aProtocol`、`A2aCardVerifier` 和类型 `A2aAgentCard` | 三者改从 `/embed` 导入，启动服务使用 `kernel.serveA2a()` | 仍需直接构造 `A2aHttpServer` 或引用 `A2aServerOptions`、`A2aTask` 时保留 `/protocols` 导入 |
+| `/runtime` 的 `AsyncFileLock.reserveCreation` | 从 `/embed` 导入 `FileSessionLease` | [自定义存储](../examples/host-integration/leased-session.mjs)保留原租约路径，详见下文 |
+| `/runtime` 的 `WorkflowRunner`、`WorkflowRunnerOptions`、`WorkflowStepBinding` | 三者改从 `/embed` 导入 | [工作流对账](../examples/host-integration/workflow-business-receipts.mjs)沿用原有执行与恢复协议 |
+| `/runtime` 的 `CheckpointManager`、`CheckpointMeta` 及 `/adapters` 的 `GitWorkspaceSnapshot` | 三者改从 `/maintenance` 导入 | [旧检查点迁移](../examples/host-integration/legacy-checkpoint-migration.mjs)仍须预览、独立核对和确认。示例用固定历史记录构造旧数据，无需 `EventFactory` |
+
+**自定义存储租约**。旧调用 `AsyncFileLock.reserveCreation(targetOf(id), onLost)` 可改为在存储构造时创建
+`const lease = new FileSessionLease(targetOf)`，每次执行前调用 `await lease.reserveCreation(id, onLost)`。
+同一会话在所有进程中必须解析到同一个绝对路径。沿用原来的 `targetOf`，不要自行拼接 `.create.lock`。
+占用时调用立即以 `SESSION_BUSY` 失败。取得租约后，在 `finally` 中调用返回的释放函数，收到 `onLost` 时停止执行。
+
+**模型扩展**。宿主已有模型实例时，通过顶层 `ModelPort` 传给 `AttestKernel.create`。需要注册多个适配器时，从 `/adapters` 导入工厂 `createModelAdapterRegistry` 和类型 `ModelAdapterSpec`、`ModelAdapterConfig`。工厂每次返回独立的 `ModelAdapterRegistry` 实例，重复标识会报错。宿主用 `get(id)` 查到规格后调用 `create(config)`，将得到的模型实例传给 SDK。新标识只在该表生效，不能假设默认配置会识别它。注册表类仍可从 `/adapters` 具名导入。
+
 ### `/runtime` 宽面冻结与移除路线（阶段 5）
 
-`src/runtimePublic.ts` 是 pre-1.0 alpha 的过渡宽面：批量 `export *` 把 kernel 内部模块路径
-间接暴露给宿主。阶段 5 起**冻结**——不再新增任何导出，新代码不得再经此入口引入内部符号。
-迁移方向：优先用顶层 `@attestkern/kernel` 稳定入口；确需内部能力时按能力走精确子路径
-（`/eval`、`/receipts`、`/embed` 等），不新增无期限别名。
+`src` 中的通配转发均已改为具名导出。`scripts/api-wildcards.json` 保留空数组，`npm run api:check` 继续检查所有源文件。新增通配转发、类型通配转发或命名空间别名都会触发检查失败。`--update-golden` 只更新稳定入口的签名快照，不能放行新的通配转发。
 
-owner=架构负责人；移除条件：仓内存量消费者（目前仅契约/覆盖测试夹具）全部迁到窄入口，
-且稳定入口符号快照覆盖其所需能力。满足后在 1.0 前删除本文件与 `package.json` 的 `./runtime`
-子路径，属版本化破坏性变更，须在 CHANGELOG 与 ADR 留痕。
+`src/runtimePublic.ts` 是 pre-1.0 alpha 的过渡入口。阶段 5 已冻结该入口，现有导出全部具名列出。
+内部模块新增的符号不会自动对宿主公开。新代码优先用顶层 `@attestkern/kernel` 稳定入口，
+其他能力按用途从 `/eval`、`/receipts`、`/embed` 等子路径导入。
+
+三个[宿主示例](../examples/host-integration/README.md)均已迁离 `/runtime` 和 `/adapters`。测试仍有旧入口引用。
+架构负责人按[导入迁移对照表](#导入迁移对照表)跟进。已列明替代的旧宿主接口从替代方案正式发布并公告弃用起保留一个完整的 minor 版本。其他尚无替代的接口单独评估。
+待存量调用迁完、稳定入口签名快照和宿主用例覆盖所需能力后，计划在 1.0 前移除 `src/runtimePublic.ts` 和
+`package.json` 的 `./runtime` 子路径。此项破坏性变更需在 CHANGELOG 和 ADR 中记录。
 
 ### AuthZEN 标准策略决策端口（P1-E，`/governance`）
 
