@@ -87,7 +87,7 @@ Agent.runTask
 ```text
 @attestkern/kernel/contracts       端口 / 配置 / 事件等类型契约桶
 @attestkern/kernel/adapters        模型/沙箱/存储/审批/事件/遥测适配器
-@attestkern/kernel/runtime         内核运行时（core/context/config/…）
+@attestkern/kernel/runtime         内核运行时（core/context/config/…，已冻结，1.0 前移除）
 @attestkern/kernel/protocols       MCP / ACP / AG-UI 协议桶
 @attestkern/kernel/embed            AttestKernel 与选项/句柄类型
 @attestkern/kernel/tools            内置工具实现

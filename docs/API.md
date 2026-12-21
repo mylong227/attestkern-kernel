@@ -169,7 +169,7 @@ console.log(result.finalText);
 | `@attestkern/kernel` | 稳定面：主循环、组合根、默认适配器、回执核心 | `import { AttestKernel } from '@attestkern/kernel'` |
 | `/contracts` | 常用端口与配置类型桶 | `import type { ResolvedConfig } from '@attestkern/kernel/contracts'` |
 | `/adapters` | 可选适配器桶（模型/沙箱/存储/审批/事件/遥测） | `import { OpenAiCompatibleModel } from '@attestkern/kernel/adapters'` |
-| `/runtime` | 内核运行时桶（core/context/config/plugin/evolution/autonomy/util） | `import { NativeKernel } from '@attestkern/kernel/runtime'` |
+| `/runtime` | 内核运行时过渡宽面（阶段 5 起冻结，仅存量消费者可用；1.0 前按能力拆窄入口后移除） | `import { NativeKernel } from '@attestkern/kernel/runtime'` |
 | `/protocols` | MCP / ACP / AG-UI 协议桶 | `import { McpServer } from '@attestkern/kernel/protocols'` |
 | `/embed` | `create` 的完整选项 / 句柄**类型面** | `import type { AttestKernelInput } from '@attestkern/kernel/embed'` |
 | `/tools` | 内置工具实现（真实系统注入自己的 ToolPort） | `import { ShellTool } from '@attestkern/kernel/tools'` |
@@ -183,6 +183,17 @@ console.log(result.finalText);
 | `/maintenance` | 会话保留 / 临时产物清扫 / serve 实例记录 / 巡检编排 | `import { MaintenanceRunner } from '@attestkern/kernel/maintenance'` |
 | `/eval` | 模型能力探针、注入指标、可靠性报告、轨迹评分、检索增强与投毒防御 | `import { ReliabilityReports, RetrievalAblation } from '@attestkern/kernel/eval'` |
 | `/attestError.js` | 错误目录兼容入口（实现与顶层 `AttestError` 同源） | `import { AttestError } from '@attestkern/kernel/attestError.js'` |
+
+### `/runtime` 宽面冻结与移除路线（阶段 5）
+
+`src/runtimePublic.ts` 是 pre-1.0 alpha 的过渡宽面：批量 `export *` 把 kernel 内部模块路径
+间接暴露给宿主。阶段 5 起**冻结**——不再新增任何导出，新代码不得再经此入口引入内部符号。
+迁移方向：优先用顶层 `@attestkern/kernel` 稳定入口；确需内部能力时按能力走精确子路径
+（`/eval`、`/receipts`、`/embed` 等），不新增无期限别名。
+
+owner=架构负责人；移除条件：仓内存量消费者（目前仅契约/覆盖测试夹具）全部迁到窄入口，
+且稳定入口符号快照覆盖其所需能力。满足后在 1.0 前删除本文件与 `package.json` 的 `./runtime`
+子路径，属版本化破坏性变更，须在 CHANGELOG 与 ADR 留痕。
 
 ### AuthZEN 标准策略决策端口（P1-E，`/governance`）
 
