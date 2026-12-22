@@ -5,6 +5,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
+import { MemoryStorage } from '../../../src/kernel/adapters/storage/memoryStorage.ts';
+import { ConfigFactory } from '../../../src/kernel/config/configFactory.ts';
+import { MANIFEST_SLICES } from '../../../src/kernel/composition/moduleManifest.ts';
+import { toolExecutionSlice } from '../../../src/kernel/config/slices/toolExecutionSlice.ts';
 import { ConfigSnapshotComposer } from '../../../src/kernel/composition/configSnapshotComposer.ts';
 import { CostBudgetProjection } from '../../../src/kernel/config/slices/costBudgetProjection.ts';
 import { ModelAccessProjection } from '../../../src/kernel/config/slices/modelAccessProjection.ts';
@@ -30,7 +34,7 @@ test('快照装配：显式值写回的是 composer 已解析值，与装配器 
   };
   const asConfig = input as AttestConfig;
   const applied = ConfigSnapshotComposer.apply(asConfig);
-  // 写回值 = 各切片解析值（同一 schema 幂等重解析）
+  // 单独解析作为对照，核对旧字段投影。
   assert.equal(applied.modelRetry, ModelAccessProjection.of(asConfig).retryEnabled);
   assert.equal(applied.modelRetryMaxAttempts, ModelAccessProjection.of(asConfig).maxAttempts);
   assert.equal(applied.modelCircuitBreakerThreshold, ModelAccessProjection.of(asConfig).failureThreshold);
@@ -69,4 +73,40 @@ test('快照装配：写回后重复应用幂等（同输入同字节）', () =>
   const once = ConfigSnapshotComposer.apply(input as AttestConfig);
   const twice = ConfigSnapshotComposer.apply(once);
   assert.deepEqual(twice, once);
+});
+
+test('各域切片已登记，工具超时保留 0 关闭，拒绝无效定时器与未知键', () => {
+  const ids = MANIFEST_SLICES.map((slice) => slice.id);
+  for (const id of ['limits', 'toolExecution', 'runtimePolicy', 'repoMapCache', 'costBudget', 'modelAccess']) {
+    assert.ok(ids.includes(id), id);
+  }
+  assert.equal(toolExecutionSlice.parse({}).toolCallTimeoutMs, 600_000);
+  assert.equal(toolExecutionSlice.parse({ toolCallTimeoutMs: 0 }).toolCallTimeoutMs, 0);
+  assert.equal(toolExecutionSlice.tryParse({ timeoutMs: 1 }), undefined);
+  for (const toolCallTimeoutMs of [-1, 0.5, 2_147_483_648, NaN]) {
+    assert.throws(() => ConfigFactory.build({ toolCallTimeoutMs } as AttestConfig), /toolCallTimeoutMs/);
+  }
+});
+
+test('旧配置投影隔离嵌套配置，保留注入端口的身份与可变状态', () => {
+  const limits = { http: { maxConnections: 7 } };
+  const fragments = ['initial'];
+  const model = { name: 'probe', generate: async () => ({ text: 'ok' }) };
+  const projected = ConfigSnapshotComposer.apply({
+    workspaceRoot: '/tmp',
+    maxSteps: 1,
+    storage: new MemoryStorage(),
+    limits,
+    model,
+    fragments,
+  });
+  fragments.push('changed');
+  limits.http.maxConnections = 11;
+  model.name = 'updated';
+  assert.equal(projected.limits?.http?.maxConnections, 7);
+  assert.ok(Object.isFrozen(projected) && Object.isFrozen(projected.limits?.http));
+  assert.deepEqual(projected.fragments, ['initial']);
+  assert.ok(Object.isFrozen(projected.fragments));
+  assert.equal(projected.model, model);
+  assert.equal(projected.model.name, 'updated');
 });

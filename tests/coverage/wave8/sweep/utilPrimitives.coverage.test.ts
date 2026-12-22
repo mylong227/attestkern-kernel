@@ -30,7 +30,8 @@ import { JsonlLines } from '../../../../src/kernel/util/jsonlLines.ts';
 import { PortablePath } from '../../../../src/kernel/util/portablePath.ts';
 import { RuntimeLimits } from '../../../../src/kernel/util/runtimeLimits.ts';
 import { SessionSummarySidecar } from '../../../../src/kernel/util/sessionSummarySidecar.ts';
-import { TextCatalog } from '../../../../src/kernel/util/textCatalog.ts';
+import { BootstrapTexts } from '../../../../src/kernel/util/bootstrapTexts.ts';
+import { textCatalog } from '../../../../src/kernel/util/textCatalog.ts';
 import { TokenCount } from '../../../../src/kernel/util/tokenCount.ts';
 import { WorkspaceFileWalker } from '../../../../src/kernel/util/workspaceFileWalker.ts';
 
@@ -76,47 +77,30 @@ test('TokenCount.mergeUsage：单侧带缓存命中时合并出缓存字段', ()
 
 test('TextCatalog：形状不符时 fail-closed 抛错而非返回半份数据', () => {
   assert.throws(
-    () => TextCatalog.load('bootstrap-texts', (() => false) as never),
+    () => textCatalog.load('bootstrap-texts', (() => false) as never),
     /textCatalog|形状|shape/iu,
   );
 });
 
-test('BootstrapTexts：数据文件不可读时抛机器可读的自举报错', async () => {
-  vi.resetModules();
-  vi.doMock('node:fs', async (importOriginal) => {
-    const actual = await importOriginal<Record<string, unknown>>();
-    return {
-      ...actual,
-      readFileSync: () => {
-        throw new Error('EACCES');
-      },
-    };
-  });
-  try {
-    const module = await import('../../../../src/kernel/util/bootstrapTexts.ts');
-    assert.throws(() => module.BootstrapTexts.get('any.key'), /bootstrap-texts unreadable/u);
-  } finally {
-    vi.doUnmock('node:fs');
-    vi.resetModules();
-  }
+test('BootstrapTexts：数据文件不可读时抛机器可读的自举报错', () => {
+  assert.throws(() => new BootstrapTexts('missing.json', () => assert.fail('EACCES')), /bootstrap-texts unreadable/u);
+  assert.throws(() => new BootstrapTexts('broken.json', () => '{'), /bootstrap-texts unreadable/u);
 });
 
-test('BootstrapTexts：数据文件非对象时抛 malformed 自举报错', async () => {
-  vi.resetModules();
-  vi.doMock('node:fs', async (importOriginal) => {
-    const actual = await importOriginal<Record<string, unknown>>();
-    return {
-      ...actual,
-      readFileSync: () => '"not-an-object"',
-    };
+test('BootstrapTexts：数据文件非对象时抛 malformed 自举报错', () => {
+  assert.throws(() => new BootstrapTexts('text.json', () => '"not-an-object"'), /bootstrap-texts malformed/u);
+});
+
+test('BootstrapTexts：启动时只读一次，缺键回显键名，非字符串不进入表', () => {
+  let reads = 0;
+  const texts = new BootstrapTexts('messages.json', () => {
+    reads += 1;
+    return JSON.stringify({ label: '{tool} {missing}', invalid: 42 });
   });
-  try {
-    const module = await import('../../../../src/kernel/util/bootstrapTexts.ts');
-    assert.throws(() => module.BootstrapTexts.get('any.key'), /bootstrap-texts malformed/u);
-  } finally {
-    vi.doUnmock('node:fs');
-    vi.resetModules();
-  }
+  assert.equal(texts.get('label', { tool: 'read' }), 'read {missing}');
+  assert.equal(texts.get('invalid'), 'invalid');
+  assert.equal(texts.get('toString'), 'toString');
+  assert.equal(reads, 1);
 });
 
 test('FileReadLimit：稀疏文件超过 8 MiB 上限即拒绝整读', async () => {

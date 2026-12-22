@@ -1,3 +1,4 @@
+import type { RuntimeStartupPolicy } from '../runtime/runtimeStartupPolicy.ts';
 import type { ApprovalPort } from '../runtime/approval/approvalPort.ts';
 import type { EventPort } from '../runtime/eventPort.ts';
 import type { ModelPort } from '../model/model.ts';
@@ -32,6 +33,7 @@ import type { AuthZenPolicyEvaluator } from '../security/authzen/authZenPolicyEv
  * 而编排器又依赖工具端口——直接依赖 `AttestRuntime` 会形成循环依赖，故投影为最小集。
  */
 export interface SubagentPortsShape {
+  readonly startup?: RuntimeStartupPolicy | undefined;
   readonly model: ModelPort;
   readonly tools: ToolPort;
   readonly storage: StoragePort;

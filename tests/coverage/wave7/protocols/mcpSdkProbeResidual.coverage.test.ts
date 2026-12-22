@@ -38,14 +38,14 @@ vi.mock('node:module', () => ({
   }),
 }));
 
-const { McpSdkProbe } = await import('../../../../src/protocols/mcpBridge/mcpSdkProbe.ts');
+const { mcpSdkProbe } = await import('../../../../src/protocols/mcpBridge/mcpSdkProbe.ts');
 
 type ProbeInternals = {
   protocolOf(): Promise<{ readonly current?: string; readonly supported?: readonly string[] }>;
   versionOfPackage(packageName: string): string | undefined;
 };
 
-const internals = McpSdkProbe as unknown as ProbeInternals;
+const internals = mcpSdkProbe as unknown as ProbeInternals;
 
 test('McpSdkProbe：保留当前版本，支持列表剔除非字符串条目', async () => {
   state.versions = true;

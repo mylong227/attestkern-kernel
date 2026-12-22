@@ -12,3 +12,10 @@ test('语料缓存配置仅接受非负有限毫秒数，拒绝未知键', () =>
   }
   assert.equal(repoMapCacheSlice.tryParse({ ttlMs: 100 }), undefined);
 });
+
+test('嵌入批量只接受正整数，不改变索引 TTL', () => {
+  assert.deepEqual(repoMapCacheSlice.parse({ embedBatch: 3 }), { repoMapTtlMs: 30_000, embedBatch: 3 });
+  for (const embedBatch of [0, -1, 1.5, NaN, Infinity, '3']) {
+    assert.equal(repoMapCacheSlice.tryParse({ embedBatch }), undefined);
+  }
+});

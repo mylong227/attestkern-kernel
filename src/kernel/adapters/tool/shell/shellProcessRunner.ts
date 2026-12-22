@@ -12,6 +12,7 @@
  */
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
+import { ShellConsolePolicy } from './shellConsolePolicy.ts';
 import { ProcessTreeKiller } from './processTreeKiller.ts';
 import { ShellInvocation } from './shellInvocation.ts';
 import type { ShellRunOptions } from "./shellProcessRunner/shellRunOptions.ts";
@@ -45,6 +46,7 @@ export class ShellProcessRunner {
    */
   public constructor(
     private readonly killTree: (child: ChildProcess) => void = ProcessTreeKiller.kill,
+    private readonly consolePolicy: ShellConsolePolicy = new ShellConsolePolicy(),
   ) {}
 
   /**
@@ -61,20 +63,9 @@ export class ShellProcessRunner {
    */
   private static readonly DLL_INIT_FAILED_CODES: readonly number[] = [-1073741502, 3221225794];
 
-  /**
-   * 本进程内**一次性学习**到的环境事实：带着 `CREATE_NO_WINDOW` 启动的子进程会死在 DLL 初始化。
-   *
-   * 学到之后不再每次都先失败一遍（先失败一遍的代价是每条命令都要多起一次进程），也让
-   * 后台作业注册表（同一父进程下）能直接按正确形态启动。正常环境恒为 `false` ⇒ 零行为变更。
-   */
-  private static consoleInheritRequired = false;
-
-  /**
-   * 是否已证实本进程必须用「继承控制台」的形态启动子进程（见 {@link isDllInitFailure}）。
-   * @returns 需要继承控制台为 true。
-   */
-  public static needsConsoleInheritance(): boolean {
-    return ShellProcessRunner.consoleInheritRequired;
+  /** 只在同一执行环境内复用 DLL 启动探测结果。 */
+  public needsConsoleInheritance(): boolean {
+    return this.consolePolicy.inherit;
   }
 
   /**
@@ -110,14 +101,14 @@ export class ShellProcessRunner {
    * @returns 执行结果；`spawn` 自身失败（如 shell 不存在）时 reject。
    */
   public async run(command: string, options: ShellRunOptions): Promise<ShellRunOutcome> {
-    if (ShellProcessRunner.consoleInheritRequired) {
+    if (this.needsConsoleInheritance()) {
       return this.spawnOnce(command, options, false);
     }
     const first = await this.spawnOnce(command, options, true);
     if (!ShellProcessRunner.isDllInitFailure(first)) {
       return first;
     }
-    ShellProcessRunner.consoleInheritRequired = true;
+    this.consolePolicy.requireInheritance();
     const retry = await this.spawnOnce(command, options, false);
     return { ...retry, consoleFallback: true };
   }

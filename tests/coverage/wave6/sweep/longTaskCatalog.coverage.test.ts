@@ -17,9 +17,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, test } from 'vitest';
 
-import { LongTaskCatalog } from '../../../../src/kernel/eval/longTaskCatalog/longTaskCatalog.ts';
+import { longTaskCatalog } from '../../../../src/kernel/eval/longTaskCatalog/longTaskCatalog.ts';
 import { LongTaskRunPlan } from '../../../../src/kernel/eval/longTaskCatalog/longTaskRunPlan.ts';
-import { LongTaskSessionUsage } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSessionUsage.ts';
+import { longTaskSessionUsage } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSessionUsage.ts';
 import { LongTaskTranscripts } from '../../../../src/kernel/eval/longTaskCatalog/longTaskTranscripts.ts';
 import type { LongTaskSpec } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSpec.ts';
 
@@ -62,19 +62,19 @@ const specOf = (extra: Partial<LongTaskSpec> = {}): LongTaskSpec => ({
 
 test('长任务人工耗时必须是正的有限分钟数，保留小数精度', () => {
   for (const humanMinutes of ['5', 0, -1, Number.NaN, Infinity]) {
-    const result = LongTaskCatalog.validate(taskOf({ humanMinutes }));
+    const result = longTaskCatalog.validate(taskOf({ humanMinutes }));
     assert.equal(result.ok, false);
     assert.match(result.errors.join(' '), /humanMinutes/);
   }
-  assert.equal(LongTaskCatalog.validate(taskOf({ humanMinutes: 1.5 })).spec?.humanMinutes, 1.5);
+  assert.equal(longTaskCatalog.validate(taskOf({ humanMinutes: 1.5 })).spec?.humanMinutes, 1.5);
 });
 
 test('LongTaskCatalog.validate：非对象/非法 id/prompt/repo/verifyCommand 全部报错', () => {
-  const nonObject = LongTaskCatalog.validate([]);
+  const nonObject = longTaskCatalog.validate([]);
   assert.equal(nonObject.ok, false);
   assert.match(nonObject.errors[0] ?? '', /JSON 对象/u);
 
-  const invalid = LongTaskCatalog.validate({
+  const invalid = longTaskCatalog.validate({
     id: 'BAD ID',
     prompt: '   ',
     repo: '中文',
@@ -89,14 +89,14 @@ test('LongTaskCatalog.validate：非对象/非法 id/prompt/repo/verifyCommand �
 });
 
 test('LongTaskCatalog.validate：expectedFiles 非数组/空串/绝对路径/盘符/.. 与空段', () => {
-  const notArray = LongTaskCatalog.validate(taskOf({ expectedFiles: 'x' }));
+  const notArray = longTaskCatalog.validate(taskOf({ expectedFiles: 'x' }));
   assert.equal(notArray.ok, false);
   assert.match(notArray.errors.join('\n'), /expectedFiles 必须是非空数组/u);
 
-  const empty = LongTaskCatalog.validate(taskOf({ expectedFiles: [] }));
+  const empty = longTaskCatalog.validate(taskOf({ expectedFiles: [] }));
   assert.equal(empty.ok, true, '空数组是合法的纯代码修复任务');
 
-  const bad = LongTaskCatalog.validate(
+  const bad = longTaskCatalog.validate(
     taskOf({
       expectedFiles: ['', '  ', '/abs.txt', 'C:/win.txt', 'a/../b', 'a//b', 'ok.txt', 'ok.txt'],
     }),
@@ -108,7 +108,7 @@ test('LongTaskCatalog.validate：expectedFiles 非数组/空串/绝对路径/盘
 });
 
 test('LongTaskCatalog.validate：expectedFiles 反斜杠归一与去重保序', () => {
-  const result = LongTaskCatalog.validate(
+  const result = longTaskCatalog.validate(
     taskOf({ expectedFiles: ['a\\b.txt', 'a/b.txt', 'c.txt'] }),
   );
   assert.equal(result.ok, true);
@@ -116,57 +116,57 @@ test('LongTaskCatalog.validate：expectedFiles 反斜杠归一与去重保序', 
 });
 
 test('LongTaskCatalog.validate：timeoutMs / maxTokens 的整数与区间，tier 三档', () => {
-  const badNumbers = LongTaskCatalog.validate(
+  const badNumbers = longTaskCatalog.validate(
     taskOf({ timeoutMs: 1.5, maxTokens: 999 }),
   );
   assert.equal(badNumbers.ok, false);
   assert.match(badNumbers.errors.join('\n'), /timeoutMs 必须是整数毫秒/u);
   assert.match(badNumbers.errors.join('\n'), /maxTokens 必须在/u);
 
-  const outOfRange = LongTaskCatalog.validate(
+  const outOfRange = longTaskCatalog.validate(
     taskOf({ timeoutMs: 999, maxTokens: 10_000_001 }),
   );
   assert.equal(outOfRange.ok, false);
   assert.match(outOfRange.errors.join('\n'), /timeoutMs 必须在/u);
   assert.match(outOfRange.errors.join('\n'), /maxTokens 必须在/u);
 
-  const badTier = LongTaskCatalog.validate(taskOf({ tier: 'L9' }));
+  const badTier = longTaskCatalog.validate(taskOf({ tier: 'L9' }));
   assert.equal(badTier.ok, false);
   assert.match(badTier.errors.join('\n'), /tier 必须是 L1\/L2\/L3/u);
 
-  const l2 = LongTaskCatalog.validate(taskOf({ tier: 'L2' }));
+  const l2 = longTaskCatalog.validate(taskOf({ tier: 'L2' }));
   assert.equal(l2.ok, true);
   assert.equal(l2.spec?.tier, 'L2');
-  assert.equal(LongTaskCatalog.validate(taskOf())?.spec?.tier, 'L1', '缺省 L1');
+  assert.equal(longTaskCatalog.validate(taskOf())?.spec?.tier, 'L1', '缺省 L1');
 
-  const trimmed = LongTaskCatalog.validate(taskOf({ prompt: '  a  ', verifyCommand: '  node v  ' }));
+  const trimmed = longTaskCatalog.validate(taskOf({ prompt: '  a  ', verifyCommand: '  node v  ' }));
   assert.equal(trimmed.spec?.prompt, 'a');
   assert.equal(trimmed.spec?.verifyCommand, 'node v');
 });
 
 test('LongTaskCatalog.load：缺目录 / 非目录 / 空目录 / 坏 JSON / 重复 id', () => {
   const root = rootOf();
-  assert.throws(() => LongTaskCatalog.load(join(root, 'nope')), /任务目录不存在/u);
+  assert.throws(() => longTaskCatalog.load(join(root, 'nope')), /任务目录不存在/u);
 
   const asFile = join(root, 'file-tasks');
   mkdirSync(asFile, { recursive: true });
   writeFileSync(join(asFile, 'tasks'), 'not a dir');
-  assert.throws(() => LongTaskCatalog.load(asFile), /任务目录不存在/u);
+  assert.throws(() => longTaskCatalog.load(asFile), /任务目录不存在/u);
 
   const empty = join(root, 'empty');
   mkdirSync(join(empty, 'tasks'), { recursive: true });
-  assert.throws(() => LongTaskCatalog.load(empty), /没有 JSON/u);
+  assert.throws(() => longTaskCatalog.load(empty), /没有 JSON/u);
 
   const broken = join(root, 'broken');
   mkdirSync(join(broken, 'tasks'), { recursive: true });
   writeFileSync(join(broken, 'tasks', 'a.json'), '{not json');
-  assert.throws(() => LongTaskCatalog.load(broken), /JSON 解析失败/u);
+  assert.throws(() => longTaskCatalog.load(broken), /JSON 解析失败/u);
 
   const duplicate = join(root, 'duplicate');
   mkdirSync(join(duplicate, 'tasks'), { recursive: true });
   writeFileSync(join(duplicate, 'tasks', 'a.json'), JSON.stringify(taskOf({ id: 'dup' })));
   writeFileSync(join(duplicate, 'tasks', 'b.json'), JSON.stringify(taskOf({ id: 'dup' })));
-  assert.throws(() => LongTaskCatalog.load(duplicate), /重复任务 id/u);
+  assert.throws(() => longTaskCatalog.load(duplicate), /重复任务 id/u);
 });
 
 test('LongTaskCatalog.load：BOM + 按文件名排序 + 忽略非 json；filter 未知 id 抛错', () => {
@@ -179,21 +179,21 @@ test('LongTaskCatalog.load：BOM + 按文件名排序 + 忽略非 json；filter 
   );
   writeFileSync(join(root, 'tasks', 'notes.txt'), 'ignored');
 
-  const specs = LongTaskCatalog.load(root);
+  const specs = longTaskCatalog.load(root);
   assert.deepEqual(specs.map((spec) => spec.id), ['alpha', 'beta']);
   assert.equal(specs[0]?.tier, 'L3');
 
-  assert.deepEqual(LongTaskCatalog.filter(specs).map((spec) => spec.id), ['alpha', 'beta']);
-  assert.deepEqual(LongTaskCatalog.filter(specs, []).length, 2);
-  assert.deepEqual(LongTaskCatalog.filter(specs, ['beta']).map((spec) => spec.id), ['beta']);
-  assert.throws(() => LongTaskCatalog.filter(specs, ['missing']), /未知任务 id/u);
+  assert.deepEqual(longTaskCatalog.filter(specs).map((spec) => spec.id), ['alpha', 'beta']);
+  assert.deepEqual(longTaskCatalog.filter(specs, []).length, 2);
+  assert.deepEqual(longTaskCatalog.filter(specs, ['beta']).map((spec) => spec.id), ['beta']);
+  assert.throws(() => longTaskCatalog.filter(specs, ['missing']), /未知任务 id/u);
 });
 
 test('LongTaskCatalog.load：非法任务项聚合报错（不静默跳过）', () => {
   const root = rootOf();
   mkdirSync(join(root, 'tasks'), { recursive: true });
   writeFileSync(join(root, 'tasks', 'bad.json'), JSON.stringify({ id: 'x' }));
-  assert.throws(() => LongTaskCatalog.load(root), /任务清单非法/u);
+  assert.throws(() => longTaskCatalog.load(root), /任务清单非法/u);
 });
 
 test('LongTaskRunPlan.parseArgs：等号与空格两种取值形态、布尔旗标与缺省值', () => {
@@ -280,21 +280,21 @@ test('LongTaskSessionUsage：坏行/非 model/非数值 usage 跳过，有限数
     JSON.stringify({ type: 'model' }),
     JSON.stringify({ type: 'model', payload: { usage: { totalTokens: 32 } } }),
   ].join('\n');
-  assert.equal(LongTaskSessionUsage.tokensOfJsonl(text), 42);
-  assert.equal(LongTaskSessionUsage.tokensOfJsonl(''), 0);
+  assert.equal(longTaskSessionUsage.tokensOfJsonl(text), 42);
+  assert.equal(longTaskSessionUsage.tokensOfJsonl(''), 0);
 });
 
 test('LongTaskSessionUsage.read：undefined/缺失/正常/目录占位都返回数字', () => {
   const root = rootOf();
-  assert.equal(LongTaskSessionUsage.read(root, undefined), 0);
-  assert.equal(LongTaskSessionUsage.read(root, 'missing'), 0);
+  assert.equal(longTaskSessionUsage.read(root, undefined), 0);
+  assert.equal(longTaskSessionUsage.read(root, 'missing'), 0);
 
   const line = JSON.stringify({ type: 'model', payload: { usage: { totalTokens: 7 } } });
   writeFileSync(join(root, 'sess-1.jsonl'), `${line}\n`);
-  assert.equal(LongTaskSessionUsage.read(root, 'sess-1'), 7);
+  assert.equal(longTaskSessionUsage.read(root, 'sess-1'), 7);
 
   mkdirSync(join(root, 'sess-dir.jsonl'));
-  assert.equal(LongTaskSessionUsage.read(root, 'sess-dir'), 0, '读取失败按 0，不抛');
+  assert.equal(longTaskSessionUsage.read(root, 'sess-dir'), 0, '读取失败按 0，不抛');
 });
 
 test('LongTaskTranscripts：构造即建目录，写入返回绝对路径且运行序号 1 基', () => {

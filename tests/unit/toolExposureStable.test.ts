@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 
 import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.ts';
-import { RuntimeFlags } from '../../src/kernel/core/runtimeFlags.ts';
+import { runtimePolicyResolver } from '../../src/kernel/config/runtimePolicyResolver.ts';
 import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
@@ -168,7 +168,7 @@ test('m93-monotonic: 端到端乒乓——跨回合只增不反转，集合稳�
       sandbox: new PassthroughSandbox(),
       repoMapContext: new RepoMapContextEngine(),
       // 阶段4-d-5：exposeByRelevance 走注入的 flags 快照（core 不读进程 env）。
-      flags: RuntimeFlags.fromProcess(process.env),
+      flags: runtimePolicyResolver.resolve(process.env),
       recorder,
       sessionId: SESSION,
       sessionState: sessionStates.of(SESSION),

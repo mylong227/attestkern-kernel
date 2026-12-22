@@ -67,6 +67,10 @@
       "reason": "插件体系（显式启用 plugin 配置后才装配）"
     },
     {
+      "file": "src/kernel/maintenance/sessionGarbageCollector.ts",
+      "reason": "维护命令经 SessionGc 触发会话与附件清理"
+    },
+    {
       "file": "src/kernel/maintenance/sessionGc.ts",
       "reason": "维护/GC 命令，由 maintenance 入口显式调用"
     },
@@ -151,6 +155,10 @@
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
+      "file": "src/protocols/mcp/mcpAuthorization.ts",
+      "reason": "宿主显式发起 MCP 授权时接管回调服务和令牌保存"
+    },
+    {
       "file": "src/protocols/mcp/mcpAuthFlow.ts",
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
@@ -229,6 +237,10 @@
     {
       "file": "src/protocols/mcp/mcpCimd.ts",
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/maintenance/temporaryFileSweep.ts",
+      "reason": "维护命令经 TmpSweep 清扫过期临时文件"
     },
     {
       "file": "src/kernel/maintenance/tmpSweep.ts",
@@ -324,7 +336,15 @@
     },
     {
       "file": "src/kernel/plugin/bundleCodec.ts",
-      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+      "reason": "/runtime 兼容入口，仅在宿主显式读包时使用"
+    },
+    {
+      "file": "src/kernel/plugin/bundleReader.ts",
+      "reason": "/runtime 的 BundleCodec 与 PrivateSkillSource 共用的 .ohb 文件读取器"
+    },
+    {
+      "file": "src/kernel/plugin/bundleDecoder.ts",
+      "reason": "显式读包时由 BundleReader 调用的 zip-store 纯解码器"
     },
     {
       "file": "src/kernel/adapters/approval/planApproval.ts",
@@ -1805,6 +1825,10 @@
     {
       "file": "src/kernel/eval/statistics/pairedSignificanceTest.ts",
       "reason": "P0-B 配对符号检验（/eval 子路径导出的纯逻辑）"
+    },
+    {
+      "file": "src/kernel/eval/statistics/mutationSiteReader.ts",
+      "reason": "仅供 /eval 的 MutationGate 读取源码与守卫测试"
     },
     {
       "file": "src/kernel/eval/statistics/mutationGate.ts",

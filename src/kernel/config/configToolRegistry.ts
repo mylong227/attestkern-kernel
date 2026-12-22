@@ -2,7 +2,7 @@ import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMe
 import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
 import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPort.ts';
 import type { ToolDiscoveryPort } from '../../contracts/ports/tool/toolDiscoveryPort.ts';
-import { KernelEnv } from './kernelEnv.ts';
+import type { ToolsLimits } from '../../contracts/ports/config/runtimeLimits/toolsLimits.ts';
 import { CostBudget } from '../adapters/model/costBudget.ts';
 import { BrowserActTool } from '../adapters/tool/browser/browserActTool.ts';
 import { BrowserScreenshotTool } from '../adapters/tool/browser/browserScreenshotTool.ts';
@@ -43,9 +43,8 @@ import { WebSearchProviders } from '../adapters/tool/web/webSearchProviders/webS
 import { GitWorkspaceSnapshot } from '../adapters/workspace/gitWorkspaceSnapshot.ts';
 import { CheckpointManager } from '../core/checkpointManager.ts';
 import { eventFactory } from '../core/eventFactory.ts';
-import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { ToolIndex } from '../search/toolIndex.ts';
-import { FairSessionScheduler } from '../util/concurrency/fairSessionScheduler.ts';
+import { FairSessionSchedulerPool } from '../util/concurrency/fairSessionSchedulerPool.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 // web_search 仅当通过 extraTools 注入 search 实现时才注册，默认不暴露未配置的搜索工具，避免模型反复调用导致批量失败。
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
@@ -161,19 +160,20 @@ export class ConfigToolRegistry {
   ): void {
     // P2-⑫ 后台作业：shell 与 shell_job 必须共用同一注册表，否则二者看不到彼此的作业。
     const jobs = new BackgroundJobRegistry(seed.workspaceRoot);
+    const limits = seed.limits ?? runtimeLimits.defaults();
     // 文件/命令工具族的装配（账本、跨会话文件协调器、shell 公平闸门）收在单一 helper 里：
     // 这组工具的并发语义必须**共享同一批实例**，散在 registerCoreTools 里最容易漏掉其中一条。
     const { shell, interactiveShell, reader, writer, editor, lister, patcher, grepper, globber } =
-      ConfigToolRegistry.buildWorkspaceTools(seed, jobs);
+      ConfigToolRegistry.buildWorkspaceTools(seed, jobs, limits.tools);
     // P2-⑬：web_fetch 自带实现（零密钥，故可默认注册）；view_image 走工具结果附件通道；
     // browser_screenshot 把「看一眼自己做的页面」补上（纯 TS CDP，headless Chrome/Edge）。
     // 工具级限额（2026-10-30 数据化）：`limits.tools` 经种子下发，在配置层**解析一次**再交给工具，
     // 避免每个工具各自读环境变量（env 只应在一处解释）。
         // M23：组合根解析的 SSRF 策略表随种子注入（未配置 = undefined ⇒ 内置默认档不变）。
-    const fetcher = new WebFetchTool({ limits: runtimeLimits.resolve(seed.limits).tools, ssrf: seed.ssrf });
+    const fetcher = new WebFetchTool({ limits: limits.tools, ssrf: seed.ssrf });
     const searchTool = WebSearchProviders.fromEnv();
     // 浏览器限额（2026-10-30 数据化）：`limits.browser` 在配置层解析一次，两个浏览器工具共用。
-    const browserLimits = runtimeLimits.resolve(seed.limits).browser;
+    const browserLimits = limits.browser;
     const screenshotTool = new BrowserScreenshotTool(seed.workspaceRoot, {
       limits: browserLimits,
       ...(seed.ssrf !== undefined ? { ssrf: seed.ssrf } : {}),
@@ -220,11 +220,13 @@ export class ConfigToolRegistry {
    *
    * @param seed 子智能体端口种子（工作区根、沙箱包装等）。
    * @param jobs 后台作业注册表（shell 与 shell_job 共享）。
+   * @param limits 当前实例的命令并发与队列限额。
    * @returns 已构造好的工具实例（由调用方注册进 registry）。
    */
   private static buildWorkspaceTools(
     seed: SubagentPortSeed,
     jobs: BackgroundJobRegistry,
+    limits: ToolsLimits,
   ): {
     readonly shell: ShellTool;
     readonly interactiveShell: ShellInteractiveTool;
@@ -243,21 +245,11 @@ export class ConfigToolRegistry {
     // 否则 `config.update` 触发 Agent 重建后账本清空，陈旧读保护会静默失效。
     const coordinator = WorkspaceFileCoordinator.of(seed.workspaceRoot);
     const ledger = coordinator.ledger;
-    // 多会话并发闸门：总量有界（默认 8 个前台 shell）+ 会话公平（不是 FIFO，避免一个会话
-    // 塞满队列让另一个会话的命令长时间拿不到槽位）。2026-10-30 数据化：**配置段 > env > 数据默认值**；
-    // env 仍走 `RuntimeFlags.intEnv`（写错忽略并回落），配置段则已在加载期严格校验。
-    const shellDefaults = runtimeLimits.defaults().tools;
-    const shellConfigured = seed.limits?.tools;
-    const shellGovernor = FairSessionScheduler.shared(`shell:${coordinator.root}`, {
-      limit:
-        shellConfigured?.shellConcurrency ??
-        RuntimeFlags.intEnv('ATTESTKERN_SHELL_CONCURRENCY', shellDefaults.shellConcurrency, 1, KernelEnv.current()),
-      maxQueuePerSession:
-        shellConfigured?.shellQueuePerSession ??
-        RuntimeFlags.intEnv('ATTESTKERN_SHELL_QUEUE_PER_SESSION', shellDefaults.shellQueuePerSession, 1, KernelEnv.current()),
-      maxQueueTotal:
-        shellConfigured?.shellQueueTotal ??
-        RuntimeFlags.intEnv('ATTESTKERN_SHELL_QUEUE_TOTAL', shellDefaults.shellQueueTotal, 1, KernelEnv.current()),
+    // 同一工作区共用公平调度器，三个限额取自同一份启动配置。
+    const shellGovernor = shellSchedulers.shared(`shell:${coordinator.root}`, {
+      limit: limits.shellConcurrency,
+      maxQueuePerSession: limits.shellQueuePerSession,
+      maxQueueTotal: limits.shellQueueTotal,
     });
     // 工具族共用同一策略实例：shell / shell_interactive 的裁决口径不漂移。
     const shellPolicy = new ShellCommandPolicy();
@@ -723,3 +715,6 @@ export class ConfigToolRegistry {
   }
 }
 export type { DefaultToolsResult } from "./configToolRegistry/defaultToolsResult.ts";
+
+// 同一工作区的前台任务和子代理共用调度上限，池只会淘汰空闲调度器。
+const shellSchedulers = new FairSessionSchedulerPool();

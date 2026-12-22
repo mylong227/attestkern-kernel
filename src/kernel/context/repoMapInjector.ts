@@ -24,11 +24,11 @@ export class RepoMapInjector implements RepoMapInjectorPort {
 
   /**
    * @param options repo-map 引擎、工作区与可选检索/降档端口。
-   * @param cachePolicy 当前 Runtime 的只读复核间隔。
+   * @param cachePolicy 当前 Runtime 的只读复核间隔与嵌入批量。
    */
   public constructor(
     private readonly options: RepoMapInjectorOptions,
-    private readonly cachePolicy?: Pick<RepoMapContextOptions, 'repoMapTtlMs'>,
+    private readonly cachePolicy?: Pick<RepoMapContextOptions, 'repoMapTtlMs' | 'embedBatch'>,
   ) {}
 
   /**

@@ -32,18 +32,20 @@ import type { PtyProbe } from "./ptyCapability/ptyProbe.ts";
 import type { PtyReport } from "./ptyCapability/ptyReport.ts";
 
 /**
- * PTY 能力探测器（无状态，纯静态）。
+ * 根据终端和文件探测结果选择 PTY 模式。
  */
 export class PtyCapability {
+  public constructor(
+    private readonly exists: (path: string) => boolean,
+    private readonly environment: () => NodeJS.ProcessEnv,
+    private readonly terminal: { readonly platform: string; readonly isTty: () => boolean },
+  ) {}
+
   /** GNU `script`（util-linux）的可执行文件名。 */
-  public static readonly SCRIPT_BINARY = 'script';
+  public readonly SCRIPT_BINARY = 'script';
 
   /** PATH 之外的兜底查找目录（POSIX 惯例位置）。 */
-  public static readonly FALLBACK_DIRS = ['/usr/bin', '/bin', '/usr/local/bin'] as const;
-
-  /** 纯静态类：全部入口均为 static，任何路径都不会实例化。 */
-  /* v8 ignore next 1 */
-  private constructor() {}
+  public readonly FALLBACK_DIRS = ['/usr/bin', '/bin', '/usr/local/bin'] as const;
 
   /**
    * 父进程是否持有可继承的真终端：stdin 与 stdout **必须同时**是 TTY。
@@ -53,26 +55,26 @@ export class PtyCapability {
    *
    * @returns 两者都是 TTY 时为 true。
    */
-  public static ttyAvailable(): boolean {
-    return process.stdin.isTTY === true && process.stdout.isTTY === true;
+  public ttyAvailable(): boolean {
+    return this.terminal.isTty();
   }
 
   /**
    * 探测 GNU `script` 是否存在于候选目录（**纯文件系统检查，不 spawn 进程**）。
    *
    * @param platform 平台名（`win32` 恒 false——Windows 无 `script`）。
-   * @param searchDirs 候选目录（缺省 PATH + {@link PtyCapability.FALLBACK_DIRS}）。
+   * @param searchDirs 候选目录（缺省 PATH + {@link this.FALLBACK_DIRS}）。
    * @returns 找到 `script` 时为 true。
    */
-  public static scriptAvailable(
-    platform: string = process.platform,
+  public scriptAvailable(
+    platform: string = this.terminal.platform,
     searchDirs?: readonly string[],
   ): boolean {
     if (platform === 'win32') {
       return false;
     }
-    const dirs = searchDirs ?? PtyCapability.defaultSearchDirs();
-    return dirs.some((dir) => dir !== '' && existsSync(join(dir, PtyCapability.SCRIPT_BINARY)));
+    const dirs = searchDirs ?? this.defaultSearchDirs();
+    return dirs.some((dir) => dir !== '' && this.exists(join(dir, this.SCRIPT_BINARY)));
   }
 
   /**
@@ -81,11 +83,11 @@ export class PtyCapability {
    * @param probe 探测输入（不传则按真实进程环境判定）。
    * @returns 探测结论（含 fail-closed 的可执行原因）。
    */
-  public static detect(probe: PtyProbe = {}): PtyReport {
-    const platform = probe.platform ?? process.platform;
-    const hasTty = probe.hasTty ?? PtyCapability.ttyAvailable();
+  public detect(probe: PtyProbe = {}): PtyReport {
+    const platform = probe.platform ?? this.terminal.platform;
+    const hasTty = probe.hasTty ?? this.ttyAvailable();
     const scriptAvailable =
-      probe.scriptAvailable ?? PtyCapability.scriptAvailable(platform, probe.searchDirs);
+      probe.scriptAvailable ?? this.scriptAvailable(platform, probe.searchDirs);
     const common = { platform, hasTty, scriptAvailable };
     if (scriptAvailable) {
       return {
@@ -111,7 +113,7 @@ export class PtyCapability {
       ...common,
       mode: 'unavailable',
       available: false,
-      reason: PtyCapability.failClosedReason(platform),
+      reason: this.failClosedReason(platform),
     };
   }
 
@@ -123,7 +125,7 @@ export class PtyCapability {
    * @param shell shell 可执行文件（缺省 {@link ShellInvocation.path}；测试可显式传入）。
    * @returns `{ bin, args }`；不可用时 null（**绝不**退化成管道 argv）。
    */
-  public static argvOf(
+  public argvOf(
     command: string,
     report: PtyReport,
     shell: string = ShellInvocation.path(),
@@ -143,11 +145,11 @@ export class PtyCapability {
    * @param env 环境变量表（默认 `process.env`）。
    * @returns 候选目录列表。
    */
-  private static defaultSearchDirs(
-    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
+  private defaultSearchDirs(
+    env: Readonly<Record<string, string | undefined>> = this.environment(),
   ): readonly string[] {
     const fromPath = (env['PATH'] ?? '').split(delimiter).filter((dir) => dir !== '');
-    return [...fromPath, ...PtyCapability.FALLBACK_DIRS];
+    return [...fromPath, ...this.FALLBACK_DIRS];
   }
 
   /**
@@ -156,7 +158,7 @@ export class PtyCapability {
    * @param platform 平台名。
    * @returns 人话原因文本（含 `fail-closed` 字样，便于断言与排错）。
    */
-  private static failClosedReason(platform: string): string {
+  private failClosedReason(platform: string): string {
     if (platform === 'win32') {
       return (
         `交互式执行不可用：stdin/stdout 不是 TTY（无终端可继承），且 Windows 原生无 pseudo-terminal` +
@@ -171,3 +173,8 @@ export class PtyCapability {
     );
   }
 }
+
+export const ptyCapability = new PtyCapability(existsSync, () => KernelEnv.current(), {
+  platform: process.platform,
+  isTty: () => process.stdin.isTTY === true && process.stdout.isTTY === true,
+});

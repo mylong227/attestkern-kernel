@@ -12,19 +12,25 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * 边界：仅 Windows 可用；非 Windows 返回 `false`，调用方必须保持明文/其它方案，绝不假装加密。
  */
 export class Dpapi {
+  public constructor(
+    private readonly execute: typeof spawnSync = spawnSync,
+    private readonly environment: () => NodeJS.ProcessEnv = () => KernelEnv.current(),
+    private readonly platform: NodeJS.Platform = process.platform,
+  ) {}
+
   /** 明文 → 密文缓存（同一密钥重复落盘时避免反复起 PowerShell）。 */
-  private static readonly protectCache = new Map<string, string>();
+  private readonly protectCache = new Map<string, string>();
   /** 密文 → 明文缓存（同一配置文件重复读时避免反复起 PowerShell）。 */
-  private static readonly unprotectCache = new Map<string, string>();
+  private readonly unprotectCache = new Map<string, string>();
   /** 缓存条目上限（密钥数量有限；淘汰只影响性能，不影响正确性）。 */
-  private static readonly MAX_CACHE = 128;
+  private readonly MAX_CACHE = 128;
 
   /**
    * 当前平台是否可用。
    * @returns Windows 上为 true。
    */
-  public static available(): boolean {
-    return process.platform === 'win32';
+  public available(): boolean {
+    return this.platform === 'win32';
   }
 
   /**
@@ -33,12 +39,12 @@ export class Dpapi {
    * @returns DPAPI 密文（PowerShell 的十六进制串）。
    * @throws 非 Windows、PowerShell 不可用或加密失败时抛错。
    */
-  public static protect(plaintext: string): string {
-    const hit = Dpapi.protectCache.get(plaintext);
+  public protect(plaintext: string): string {
+    const hit = this.protectCache.get(plaintext);
     if (hit !== undefined) {
       return hit;
     }
-    const cipher = Dpapi.run(
+    const cipher = this.run(
       [
         '$s = [Console]::In.ReadToEnd()',
         'if ($s.Length -eq 0) { exit 2 }',
@@ -47,7 +53,7 @@ export class Dpapi {
       ].join('; '),
       plaintext,
     ).trim();
-    Dpapi.remember(Dpapi.protectCache, plaintext, cipher);
+    this.remember(this.protectCache, plaintext, cipher);
     return cipher;
   }
 
@@ -57,12 +63,12 @@ export class Dpapi {
    * @returns 明文。
    * @throws 非 Windows、PowerShell 不可用或解密失败时抛错。
    */
-  public static unprotect(ciphertext: string): string {
-    const hit = Dpapi.unprotectCache.get(ciphertext);
+  public unprotect(ciphertext: string): string {
+    const hit = this.unprotectCache.get(ciphertext);
     if (hit !== undefined) {
       return hit;
     }
-    const plain = Dpapi.run(
+    const plain = this.run(
       [
         '$h = [Console]::In.ReadToEnd().Trim()',
         'if ($h.Length -eq 0) { exit 2 }',
@@ -72,7 +78,7 @@ export class Dpapi {
       ].join('; '),
       ciphertext,
     );
-    Dpapi.remember(Dpapi.unprotectCache, ciphertext, plain);
+    this.remember(this.unprotectCache, ciphertext, plain);
     return plain;
   }
 
@@ -83,8 +89,8 @@ export class Dpapi {
    * @param value 值。
    * @returns 无返回值。
    */
-  private static remember(cache: Map<string, string>, key: string, value: string): void {
-    if (cache.size >= Dpapi.MAX_CACHE) {
+  private remember(cache: Map<string, string>, key: string, value: string): void {
+    if (cache.size >= this.MAX_CACHE) {
       const oldest = cache.keys().next().value;
       if (typeof oldest === 'string') {
         cache.delete(oldest);
@@ -105,9 +111,9 @@ export class Dpapi {
    * @param systemRoot Windows 系统根（缺省从环境读取，最后回落 `C:\Windows`）。
    * @returns 5.1 模块目录在首位的路径列表。
    */
-  public static modulePathWithWindowsPowerShellFirst(
+  public modulePathWithWindowsPowerShellFirst(
     current: string,
-    systemRoot = KernelEnv.current()['SystemRoot'] ?? KernelEnv.current()['windir'] ?? 'C:\\Windows',
+    systemRoot = this.systemRoot(this.environment()),
   ): string {
     const first = `${systemRoot}\\System32\\WindowsPowerShell\\v1.0\\Modules`;
     const target = first.toLowerCase();
@@ -125,11 +131,11 @@ export class Dpapi {
    * @returns stdout。
    * @throws 进程启动/退出码失败时抛错（带 stderr）。
    */
-  private static run(script: string, input: string): string {
-    if (!Dpapi.available()) {
+  private run(script: string, input: string): string {
+    if (!this.available()) {
       throw new AttestError(ErrorCode.NOT_SUPPORTED, `DPAPI 仅在 Windows 可用`);
     }
-    const source = KernelEnv.current();
+    const source = this.environment();
     // Windows 环境变量名大小写不敏感：进程里实际键名可能是 `PSMODULEPATH`。
     // 直接 `{...source, PSModulePath}` 会留下两个大小写变体，子进程取到原值 ⇒ 归一化静默失效。
     const env: NodeJS.ProcessEnv = { ...source };
@@ -137,8 +143,8 @@ export class Dpapi {
       if (key !== 'PSModulePath' && key.toLowerCase() === 'psmodulepath') delete env[key];
     }
     const modulePath = source['PSModulePath'] ?? source['PSMODULEPATH'] ?? '';
-    env['PSModulePath'] = Dpapi.modulePathWithWindowsPowerShellFirst(modulePath);
-    const result = spawnSync(
+    env['PSModulePath'] = this.modulePathWithWindowsPowerShellFirst(modulePath, this.systemRoot(source));
+    const result = this.execute(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
       {
@@ -158,5 +164,9 @@ export class Dpapi {
       );
     }
     return result.stdout;
+  }
+
+  private systemRoot(env: NodeJS.ProcessEnv): string {
+    return env['SystemRoot'] ?? env['windir'] ?? 'C:\\Windows';
   }
 }

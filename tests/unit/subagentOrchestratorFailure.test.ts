@@ -20,7 +20,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../../src/kernel/subagent/worktreeOps.ts', () => ({
-  WorktreeOps: {
+  worktreeOps: {
     createWorktree: async (): Promise<unknown> => {
       if (state.createError !== undefined) throw state.createError;
       return { path: state.worktreePath, isolated: 'git', cleanup: async () => undefined };

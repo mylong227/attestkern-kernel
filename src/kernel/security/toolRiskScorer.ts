@@ -1,5 +1,5 @@
 /**
- * 工具调用风险打分器（M45 校准自主性的特征面，纯静态、确定性）。
+ * 工具调用风险打分器（M45 校准自主性的特征面，固定权重、确定性）。
  *
  * ## 特征集（全部来自审批请求本身，可审计、可离线重算）
  *
@@ -20,8 +20,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { builtinDefaults } from '../util/builtinDefaults.ts';
 import type { ApprovalRequest } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
 import type {
 RiskFeatures
@@ -32,35 +31,35 @@ import { ToolIntentPolicy } from './toolIntentPolicy.ts';
 import type { RiskScorerWeights } from "./toolRiskScorer/riskScorerWeights.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
-/** 模块级单例：同一份权重全进程只读一次（缺文件/残缺当场抛错，fail-closed）。 */
-const WEIGHTS = (() => {
-  const file = fileURLToPath(new URL('../../../defaults/kernel/riskScorer.json', import.meta.url));
-  const raw = JSON.parse(readFileSync(file, 'utf8')) as RiskScorerWeights;
-  if (
-    typeof raw.base !== 'number' ||
-    typeof raw.mutating !== 'number' ||
-    typeof raw.argsBreadth !== 'number' ||
-    typeof raw.argsBreadthMaxKeys !== 'number' ||
-    raw.kindWeights === undefined ||
-    raw.riskAdder === undefined
-  ) {
-    throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/riskScorer.json 形状非法（需要 base/mutating/argsBreadth/argsBreadthMaxKeys/kindWeights/riskAdder）`);
-  }
-  return raw;
-})();
-
 export class ToolRiskScorer {
-  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
-  /* v8 ignore next */
-  private constructor() {}
+  private readonly weights: RiskScorerWeights;
+
+  public constructor(weights: RiskScorerWeights) {
+    if (
+      weights === null || typeof weights !== 'object' ||
+      typeof weights.base !== 'number' ||
+      typeof weights.mutating !== 'number' ||
+      typeof weights.argsBreadth !== 'number' ||
+      typeof weights.argsBreadthMaxKeys !== 'number' ||
+      typeof weights.kindWeights !== 'object' || weights.kindWeights === null ||
+      typeof weights.riskAdder !== 'object' || weights.riskAdder === null
+    ) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/riskScorer.json 形状非法（需要 base/mutating/argsBreadth/argsBreadthMaxKeys/kindWeights/riskAdder）`);
+    }
+    this.weights = Object.freeze({
+      ...weights,
+      kindWeights: Object.freeze({ ...weights.kindWeights }),
+      riskAdder: Object.freeze({ ...weights.riskAdder }),
+    });
+  }
 
   /**
    * 打一次审批请求的确定性风险分（[0,1]，夹取；同输入同输出）。
    * @param request 审批请求（工具名 + 目标 + 参数）。
    * @returns 共形分数。
    */
-  public static score(request: ApprovalRequest): number {
-    return ToolRiskScorer.scoreOf(ToolRiskScorer.featuresOf(request));
+  public score(request: ApprovalRequest): number {
+    return this.scoreOf(this.featuresOf(request));
   }
 
   /**
@@ -68,7 +67,7 @@ export class ToolRiskScorer {
    * @param request 审批请求（工具名 + 参数）。
    * @returns 特征向量。
    */
-  public static featuresOf(request: ApprovalRequest): RiskFeatures {
+  public featuresOf(request: ApprovalRequest): RiskFeatures {
     const intent = ToolIntentPolicy.classify({
       id: 'risk-score',
       name: request.toolName,
@@ -91,16 +90,16 @@ export class ToolRiskScorer {
    * @param features 特征向量（AAT 记录/内核运行时同源）。
    * @returns 共形分数。
    */
-  public static scoreOf(features: RiskFeatures): number {
+  public scoreOf(features: RiskFeatures): number {
     const kindWeight =
-      WEIGHTS.kindWeights[features.intentKind] ?? WEIGHTS.kindWeights['unknown']!;
+      this.weights.kindWeights[features.intentKind] ?? this.weights.kindWeights['unknown']!;
     const riskAdder =
-      WEIGHTS.riskAdder[features.intentRisk] ?? WEIGHTS.riskAdder['medium']!;
-    const mutating = features.mutating ? WEIGHTS.mutating : 0;
+      this.weights.riskAdder[features.intentRisk] ?? this.weights.riskAdder['medium']!;
+    const mutating = features.mutating ? this.weights.mutating : 0;
     const breadth =
-      (Math.min(features.argKeys, WEIGHTS.argsBreadthMaxKeys) / WEIGHTS.argsBreadthMaxKeys) *
-      WEIGHTS.argsBreadth;
-    const score = WEIGHTS.base + kindWeight + riskAdder + mutating + breadth;
+      (Math.min(features.argKeys, this.weights.argsBreadthMaxKeys) / this.weights.argsBreadthMaxKeys) *
+      this.weights.argsBreadth;
+    const score = this.weights.base + kindWeight + riskAdder + mutating + breadth;
     return Math.min(1, Math.max(0, score));
   }
 
@@ -111,7 +110,9 @@ export class ToolRiskScorer {
    * 而是显式报 `CONFORMAL_RISK_MODEL_MISMATCH`（fail-closed）。
    * @returns 小写十六进制摘要。
    */
-  public static modelDigest(): string {
-    return createHash('sha256').update(Jcs.serialize(WEIGHTS), 'utf8').digest('hex');
+  public modelDigest(): string {
+    return createHash('sha256').update(Jcs.serialize(this.weights), 'utf8').digest('hex');
   }
 }
+
+export const toolRiskScorer = new ToolRiskScorer(builtinDefaults.json('kernel/riskScorer') as RiskScorerWeights);

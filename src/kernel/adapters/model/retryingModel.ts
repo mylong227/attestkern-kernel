@@ -21,7 +21,16 @@ export type { RetryPolicy } from "./retryingModel/retryPolicy.ts";
  * 模块级纯箭头（无状态、不可写），测试经构造参数注入自己的 DelayFn，
  * 不通过改静态字段取得确定性——重试/退避/jitter 算法不受影响。
  */
-const realDelay: DelayFn = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const realDelay = (ms: number, signal?: AbortSignal): Promise<void> => new Promise((resolve) => {
+  const finish = (): void => {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', finish);
+    resolve();
+  };
+  const timer = setTimeout(finish, ms);
+  if (signal?.aborted) finish();
+  else signal?.addEventListener('abort', finish, { once: true });
+});
 
 /**
  * @beta
@@ -42,6 +51,8 @@ export const DEFAULT_RETRY_POLICY: RetryPolicy = {
 export class RetryingModel implements ModelPort {
   /** 适配器名（端口契约），透传内部模型的 name，对上层完全透明。 */
   public readonly name: string;
+  private readonly delay: DelayFn;
+  private readonly random: () => number;
 
   /** 流式生成：仅当内部模型具备 stream 时才定义（避免对 mock 虚假广告）。 */
   public readonly stream?: (
@@ -55,8 +66,10 @@ export class RetryingModel implements ModelPort {
     /** 重试策略（尝试次数、退避与抖动参数）。 */
     private readonly policy: RetryPolicy = DEFAULT_RETRY_POLICY,
     /** 等待函数（生产为真实 setTimeout，测试可注入 no-op）。 */
-    private readonly delay: DelayFn = realDelay,
+    timing: DelayFn | { readonly delay: DelayFn; readonly random: () => number } = realDelay,
   ) {
+    this.delay = typeof timing === 'function' ? timing : timing.delay;
+    this.random = typeof timing === 'function' ? Math.random : timing.random;
     this.name = inner.name;
     if (inner.stream !== undefined) {
       const innerStream = inner.stream.bind(inner);
@@ -147,6 +160,10 @@ export class RetryingModel implements ModelPort {
   /** 退避等待（可取消）：等待期间信号置位即提前返回。 */
   private async waitBackoff(err: unknown, attempt: number, signal?: AbortSignal): Promise<void> {
     const ms = this.delayFor(err, attempt);
+    if (this.delay === realDelay) {
+      await realDelay(ms, signal);
+      return;
+    }
     if (signal === undefined) {
       await this.delay(ms);
       return;
@@ -230,7 +247,7 @@ export class RetryingModel implements ModelPort {
       return Math.min(ModelHttpErrors.MAX_RETRY_AFTER_MS, Math.max(0, err.retryAfterMs));
     }
     const exp = Math.min(this.policy.maxDelayMs, this.policy.baseDelayMs * 2 ** (attempt - 1));
-    const jitter = 1 + (Math.random() * 2 - 1) * this.policy.jitter;
+    const jitter = 1 + (this.random() * 2 - 1) * this.policy.jitter;
     return Math.min(this.policy.maxDelayMs, Math.round(exp * jitter));
   }
   /**

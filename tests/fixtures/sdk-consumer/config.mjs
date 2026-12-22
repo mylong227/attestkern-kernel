@@ -59,6 +59,40 @@ const explicit = await resolveConfig(overrides, 0);
 const configError = (error) => error instanceof AttestError && error.code === ErrorCode.CONFIG_ERROR;
 assert.throws(() => ConfigFactory.build({ ...host(), maxSteps: 1, longTermMemoryScope: ' ' }), configError);
 for (const invalid of [
+  { unknownKey: true },
+  { unknownKey: undefined },
+  { ['__proto__']: {} },
+  { constructor: false },
+  { ['max_steps']: 1 },
+  { [Symbol('hidden')]: true },
+  { promptInjectionGuardWeakPolicy: 'ignore' },
+  { promptInjectionGuardThresholds: { file: 0 } },
+  { promptInjectionGuardThresholds: { other: 1 } },
+  { ctaStepUp: {} },
+  { model: 'mock' },
+  { costBudgetUsd: '-1' },
+  { costBudgetUsd: NaN },
+  { approvalCacheMaxEntries: 0 },
+  { subagentConcurrency: -1 },
+  { riskAcknowledgement: true },
+  { capflow: { mode: 'disable' } },
+  { permission: { defaultDecision: 'unknown' } },
+  { ssrfPolicy: { networkEgress: { allowedHosts: [], mode: 'proxy' } } },
+  { ssrfPolicy: { networkEgress: { allowedHosts: [], allowedPorts: [65536] } } },
+  { ssrfPolicy: { networkEgress: { allowedHosts: [], blockPrivateRange: true } } },
+  { authZenPolicy: { mode: 'ignore', decisionPort: { evaluate() {} }, expectedPolicyHash: 'a'.repeat(64) } },
+  { mcpServers: [{ name: 'both', command: 'local', url: 'https://example.invalid' }] },
+  { skillRegistry: {} },
+  { ctaMode: 'ignore' },
+  { auditRecords: 'false' },
+  { approvalSuspend: null },
+  { maxSteps: -1 },
+  { maxSteps: 1.5 },
+  { planMode: 'false' },
+  { promptInjectionGuard: 'disable' },
+  { modelRetry: 'false' },
+  { limits: { http: { maxConnections: 0 } } },
+  { rbac: { enabled: true, role: 'unknown', extra: true } },
   { longTermMemoryScope: ' ' },
   { costBudgetSoftRatio: '0.5' },
   { costBudgetSoftRatio: 0 },
@@ -68,6 +102,20 @@ for (const invalid of [
   { modelRetryBaseDelayMs: Number.MAX_SAFE_INTEGER },
 ]) {
   await assert.rejects(resolveConfig(invalid), configError, JSON.stringify(invalid));
+}
+
+for (const config of [null, false, [], 'bad']) {
+  await assert.rejects(AttestKernel.create({ ...host(), config }), configError);
+}
+await assert.rejects(resolveConfig({}, null), configError);
+const injected = host();
+const kernel = await AttestKernel.create({ config: injected, receipts: false, telemetry: false });
+try {
+  assert.equal(kernel.config.storage, injected.storage);
+  assert.equal(kernel.config.sandbox, injected.sandbox);
+  assert.equal(kernel.config.approvals, injected.approvals);
+} finally {
+  await kernel.close();
 }
 
 process.stdout.write(JSON.stringify({

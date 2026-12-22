@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ContainerSandbox } from '../src/kernel/adapters/sandbox/containerSandbox.ts';
 import { WindowsNativeSandbox } from '../src/kernel/adapters/sandbox/windowsNativeSandbox.ts';
-import { AttestCliLocator } from '../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../src/kernel/native/attestCliLocator.ts';
 import { ShellChildEnv } from '../src/kernel/adapters/tool/shell/shellChildEnv.ts';
 
 /** 探测结论（可用性 + 可读原因）。 */
@@ -169,7 +169,7 @@ export class SandboxCanary {
     if (platform !== 'win32') {
       return { ok: false, reason: `windows-native 仅支持 win32（当前 ${platform}）` };
     }
-    const binary = AttestCliLocator.tryLocate();
+    const binary = attestCliLocator.tryLocate();
     if (binary === undefined) {
       return {
         ok: false,

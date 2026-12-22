@@ -19,11 +19,15 @@ import { EvidenceVerifier } from '../evidence/evidenceVerifier.ts';
 import { AuditEvidenceComposer } from '../evidence/auditEvidenceComposer.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
-/** 审计包领域类（纯静态：构建/签名/摘要/四层一次复核的唯一实现）。 */
+/** 审计包领域类（公开静态入口复用默认服务，时钟与回执复核器可按实例注入）。 */
 export class AuditBundles {
-  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
-  /* v8 ignore next */
-  private constructor() {}
+  private readonly packs: Pick<typeof AuditPacks, 'verify'>;
+  private readonly now: () => Date;
+
+  public constructor(packs: Pick<typeof AuditPacks, 'verify'> = AuditPacks, now: () => Date = () => new Date()) {
+    this.packs = packs;
+    this.now = now;
+  }
 
   /** 回执信封形状（只核绑定用到的字段；链语义由 `AuditPacks.verify` 判）。 */
   private static readonly receiptShape = Shape.objectOf({
@@ -153,6 +157,10 @@ export class AuditBundles {
    * @returns 未签名审计包。
    */
   public static build(options: BuildAuditBundleOptions): AuditBundle {
+    return defaultBundles.build(options);
+  }
+
+  public build(options: BuildAuditBundleOptions): AuditBundle {
     const sessions: AuditBundleSession[] = options.runs.map((run) => {
       const receipt = AuditBundles.receiptBindingOf(run.receipts);
       const certificate =
@@ -160,7 +168,7 @@ export class AuditBundles {
         ExecutionCertificates.build({
           events: run.events,
           ...(receipt !== undefined ? { receipt } : {}),
-          ...(options.exportedAt !== undefined ? { issuedAt: options.exportedAt } : {}),
+          issuedAt: options.exportedAt ?? this.now().toISOString(),
         });
       if (receipt !== undefined && certificate.receipt === undefined) {
         throw new AttestError(ErrorCode.VERIFICATION_FAILED, 
@@ -177,7 +185,7 @@ export class AuditBundles {
     });
     return {
       version: 1,
-      exportedAt: options.exportedAt ?? new Date().toISOString(),
+      exportedAt: options.exportedAt ?? this.now().toISOString(),
       sessions,
       ...(options.graph !== undefined ? { graph: options.graph } : {}),
       ...(options.receipts !== undefined ? { receipts: options.receipts } : {}),
@@ -216,6 +224,10 @@ export class AuditBundles {
     signed: SignedAuditBundle | AuditBundle,
     options: VerifyAuditBundleOptions = {},
   ): AuditBundleVerdict {
+    return defaultBundles.verify(signed, options);
+  }
+
+  public verify(signed: SignedAuditBundle | AuditBundle, options: VerifyAuditBundleOptions = {}): AuditBundleVerdict {
     if (typeof signed !== 'object' || signed === null) {
       return {
         ok: false,
@@ -291,11 +303,11 @@ export class AuditBundles {
         continue;
       }
       seen.add(session.sessionId);
-      const outcome = AuditBundles.verifySession(session, bundle, options, problems);
+      const outcome = this.verifySession(session, bundle, options, problems);
       certificateClaims += outcome.claims;
       certificateChecked += outcome.checked;
     }
-    AuditBundles.verifyGlobalReceipts(bundle, options.trustStore, options.anchorTrust, problems);
+    this.verifyGlobalReceipts(bundle, options.trustStore, options.anchorTrust, problems);
     const graph = AuditBundles.verifyGraph(bundle, seen, options.trustStore, problems);
     let envelopeClaims = 0;
     let envelopeChecked = 0;
@@ -412,7 +424,7 @@ export class AuditBundles {
    *
    * @returns 证书签名声明数与被真正检查数（`claims`/`checked`）。
    */
-  private static verifySession(
+  private verifySession(
     session: AuditBundleSession,
     bundle: AuditBundle,
     options: VerifyAuditBundleOptions,
@@ -455,7 +467,7 @@ export class AuditBundles {
       }
     }
     if (session.receipts !== undefined) {
-      AuditBundles.verifySessionReceipts(
+      this.verifySessionReceipts(
         session.sessionId,
         certificate,
         session.receipts,
@@ -486,7 +498,7 @@ export class AuditBundles {
   }
 
   /** 会话内回执链：绑定一致性 + 包级复核（含验签）。 */
-  private static verifySessionReceipts(
+  private verifySessionReceipts(
     sessionId: string,
     certificate: ExecutionCertificate,
     receipts: readonly ActionReceipt[],
@@ -516,7 +528,7 @@ export class AuditBundles {
       exportedAt,
       receipts,
     };
-    const receiptVerdict = AuditPacks.verify(
+    const receiptVerdict = this.packs.verify(
       pack,
       trustStore,
       binding !== undefined ? binding : undefined,
@@ -569,7 +581,7 @@ export class AuditBundles {
   }
 
   /** 包级全局回执链复核（含验签）。 */
-  private static verifyGlobalReceipts(
+  private verifyGlobalReceipts(
     bundle: AuditBundle,
     trustStore: TrustStore | undefined,
     anchorTrust: Rfc3161TrustInput | undefined,
@@ -577,7 +589,7 @@ export class AuditBundles {
   ): void {
     if (bundle.receipts === undefined || bundle.receipts.length === 0) return;
     const issuerId = bundle.receipts[0]!.payload.issuerId;
-    const receiptVerdict = AuditPacks.verify(
+    const receiptVerdict = this.packs.verify(
       { issuerId, exportedAt: bundle.exportedAt, receipts: bundle.receipts },
       trustStore,
       undefined,
@@ -650,3 +662,5 @@ export class AuditBundles {
     return Shape.isObject(value) && Object.hasOwn(value, 'graph');
   }
 }
+
+const defaultBundles = new AuditBundles();

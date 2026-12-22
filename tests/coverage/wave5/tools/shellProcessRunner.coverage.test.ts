@@ -276,5 +276,5 @@ test('isDllInitFailure：只有「退出码命中 + 两路全空 + 未超时/取
   assert.equal(ShellProcessRunner.isDllInitFailure({ ...base, timedOut: true }), false);
   assert.equal(ShellProcessRunner.isDllInitFailure({ ...base, aborted: true }), false);
   assert.equal(ShellProcessRunner.isDllInitFailure({ ...base, overflowed: true }), false);
-  assert.equal(ShellProcessRunner.needsConsoleInheritance(), false);
+  assert.equal(new ShellProcessRunner().needsConsoleInheritance(), false);
 });

@@ -1,9 +1,9 @@
-import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS, ZERO_ALLOWED_FIELDS, NETWORK_EGRESS_SHAPE } from "../configFieldSpecs.ts";
+import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS, ZERO_ALLOWED_FIELDS, NETWORK_EGRESS_FIELDS, NETWORK_EGRESS_SHAPE } from "../configFieldSpecs.ts";
 import type { FileConfig } from "../configFile.ts";
 import { Shape } from "../../util/shapeGuard/shape.ts";
 import type { ShapeCheck } from "../../util/shapeGuard/shapeCheck.ts";
 import { ConfigError } from "./configError.ts";
-import { ConfigSliceFieldGuard, SLICE_OWNED_FILE_KEYS } from "./configSliceFieldGuard.ts";
+import { ConfigSliceFieldGuard } from "./configSliceFieldGuard.ts";
 
 /** 必须非空（trim 后）的文本字段：空串在消费点会被解析成目录/空命令，不能按「未配置」放行。 */
 const NON_EMPTY_TEXT_FIELDS: ReadonlySet<string> = new Set(['longTermMemoryKeyFile']);
@@ -35,22 +35,42 @@ const EVOLUTION_RLVR_FIELDS: Readonly<
 };
 
 export class ConfigFieldGuard {
+  /** 完整文件按旧顺序先检查出口策略和切片，再检查尚未迁移的字段。 */
+  public static validateFields(cfg: FileConfig): void {
+    ConfigFieldGuard.validateEnumFields(cfg);
+    ConfigFieldGuard.validateStringFields(cfg);
+    ConfigFieldGuard.validateLegacyNumbers(cfg);
+    ConfigFieldGuard.validateLegacyBooleans(cfg);
+  }
+
+  public static validateEgress(
+    egress: NonNullable<FileConfig['ssrfPolicy']>['networkEgress'],
+    source: 'file' | 'sdk' = 'file',
+  ): void {
+    if (egress === undefined) return;
+    if (!NETWORK_EGRESS_SHAPE(egress)) throw new ConfigError('networkEgress 形状非法或 proxy 缺有效端口');
+    for (const key of Object.keys(egress)) {
+      if (Object.hasOwn(NETWORK_EGRESS_FIELDS, key)) continue;
+      if (source === 'sdk' && (key === 'lookup' || key === 'onEgress' || key === 'policy')) continue;
+      throw new ConfigError(`networkEgress 含未知键 "${key}"`);
+    }
+    if ((egress.mode === 'proxy' && egress.proxyPort === undefined) ||
+        (egress.proxyPort !== undefined && (egress.proxyPort < 1 || egress.proxyPort > 65535)) ||
+        egress.allowedPorts?.some(port => port < 1 || port > 65535)) {
+      throw new ConfigError('networkEgress 形状非法或 proxy 缺有效端口');
+    }
+  }
+
   /**
    * 枚举字段校验。
    * @param cfg 文件配置。
    * @throws ConfigError 越界/非字符串时抛出。
    */
   public static validateEnumFields(cfg: FileConfig): void {
-    const egress = cfg.ssrfPolicy?.networkEgress;
-    if (egress !== undefined && (!NETWORK_EGRESS_SHAPE(egress) || (egress.mode === 'proxy' && (!Number.isInteger(egress.proxyPort) || (egress.proxyPort ?? 0) < 1 || (egress.proxyPort ?? 0) > 65535)))) {
-      throw new ConfigError('networkEgress 形状非法或 proxy 缺有效端口');
-    }
+    ConfigFieldGuard.validateEgress(cfg.ssrfPolicy?.networkEgress);
     // 已迁字段的规则在对应 slice schema，旧手写枚举表不再重复判定。
     ConfigSliceFieldGuard.validate(cfg);
     for (const [field, allowed] of Object.entries(ENUM_VALUES)) {
-      if (SLICE_OWNED_FILE_KEYS.has(field)) {
-        continue;
-      }
       const value = (cfg as Record<string, unknown>)[field];
       if (value === undefined) {
         continue;
@@ -91,13 +111,12 @@ export class ConfigFieldGuard {
    * @throws ConfigError 非有限数/越界时抛出。
    */
   public static validateNumberFields(cfg: FileConfig): void {
-    // 已迁字段的范围/跨字段规则在 slice schema；此处委托后跳过旧清单里的同名键。
-    // 与枚举守卫里的调用幂等（两者都可被单独调用，故各自保证覆盖）。
     ConfigSliceFieldGuard.validate(cfg);
+    ConfigFieldGuard.validateLegacyNumbers(cfg);
+  }
+
+  public static validateLegacyNumbers(cfg: Pick<FileConfig, 'maxSteps'>): void {
     for (const field of NUMBER_FIELDS) {
-      if (SLICE_OWNED_FILE_KEYS.has(field)) {
-        continue;
-      }
       const value = (cfg as Record<string, unknown>)[field];
       if (value === undefined) {
         continue;
@@ -106,13 +125,13 @@ export class ConfigFieldGuard {
       const allowZero = ZERO_ALLOWED_FIELDS.has(field);
       if (
         typeof value !== 'number' ||
-        !Number.isFinite(value) ||
+        !Number.isSafeInteger(value) ||
         (allowZero ? value < 0 : value <= 0)
       ) {
         throw new ConfigError(
           `"${String(field)}" 应为${String(
               allowZero
-                ? `非负数（0 = 不限）`
+                ? `非负数（安全整数，0 = 不限）`
                 : `正数`,
             )}，收到 ${String(value)}`,
         );
@@ -126,6 +145,11 @@ export class ConfigFieldGuard {
    * @throws ConfigError 非布尔时抛出。
    */
   public static validateBooleanFields(cfg: FileConfig): void {
+    ConfigSliceFieldGuard.validate(cfg);
+    ConfigFieldGuard.validateLegacyBooleans(cfg);
+  }
+
+  private static validateLegacyBooleans(cfg: FileConfig): void {
     for (const field of BOOLEAN_FIELDS) {
       const value = (cfg as Record<string, unknown>)[field];
       if (value === undefined) {

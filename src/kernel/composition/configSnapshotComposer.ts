@@ -8,37 +8,133 @@ import { ModuleComposer } from './moduleComposer.ts';
 import { MANIFEST_SLICES, MODULE_MANIFEST } from './moduleManifest.ts';
 import { ServiceKeys } from './serviceKeys.ts';
 
-/**
- * 启动期快照装配（组合根，阶段 1 步骤 4）：调用 {@link ConfigComposer} 把所有已登记切片
- * 按模块分组解析成冻结快照，再把已解析值通过双向投影写回散点配置字段。
- *
- * 这样下游装配器（`configBuilder` / `budgetModelAssembler`）仍消费 legacy projection，
- * 但读到的是 composer 的统一解析结果（同一 schema 幂等重解析），解析 owner 唯一：
- * 任一切片非法即在此 fail-closed，早于任何运行时端口装配。
- * 纯计算（无 I/O、无 env 读取），由 bootstrap 组合根在装配前调用一次。
- */
+import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
+import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
+import type { RuntimeStartupPolicy } from '../../contracts/ports/runtime/runtimeStartupPolicy.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
+import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
+import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
+import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
+import { ConfigValidation } from '../config/configError/configValidation.ts';
+import { runtimePolicyResolver } from '../config/runtimePolicyResolver.ts';
+import type { runtimePolicySlice } from '../config/slices/runtimePolicySlice.ts';
+import type { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
+import type { toolExecutionSlice } from '../config/slices/toolExecutionSlice.ts';
+import { ConfigPolicyDefaults } from '../core/configPolicyDefaults.ts';
+import { NativeTokenAccounting } from '../core/nativeTokenAccounting.ts';
+import { RuntimeFlags } from '../core/runtimeFlags.ts';
+import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { ToolIntentPolicy } from '../util/toolIntentPolicy.ts';
+import { RepoMapInjectorFactory } from './repoMapInjectorFactory.ts';
+
+// 分步创建 Runtime 时按配置实例传递，不进入公开配置字段或 JSON。
+const startupKey = Symbol('runtimeStartupPolicy');
+
+/** 只复制声明式配置。模型、存储、回调等宿主端口保持原有身份与生命周期。 */
+const copyValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) return Object.freeze(value.map(copyValue));
+  if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return value;
+  return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyValue(item)])));
+};
+
+// 供已解析配置及工作区重基保留的声明值。装配产物、凭据和独立生命周期的资源禁止整包展开。
+const declarationKeys = [
+  'allowWorkspaceSkills', 'providerPresets', 'turnCostEnvelopeUsd', 'reasoning', 'fallbackModel',
+  'runtimeTelemetry', 'selfVerify', 'mcpTasks', 'mcpCta', 'compactionMaxTokens', 'compactionKeepRecent',
+  'compactionDeterministicShrink', 'fragments', 'native', 'evolution', 'evolutionRlvr', 'ssrfPolicy',
+  'rbac', 'decisionEngine', 'media', 'plugin', 'capability', 'limits', 'mcpServers', 'interjection',
+  'contextPolicy', 'retrievalContext', 'authZenPolicy', 'promptInjectionGuardWeakPolicy', 'promptInjectionGuardThresholds',
+] as const satisfies readonly (keyof AttestConfig & keyof ResolvedConfig)[];
+
+const valueKeys = [
+  'limits', 'fragments', 'deferredTools', 'contextPolicy', 'retrievalContext', 'semanticRecall',
+  'rbac', 'modelRouter', 'routePricing', 'providerPresets', 'capflow', 'ssrfPolicy', 'interjection',
+  'decisionEngine', 'evolutionRlvr', 'promptInjectionGuardThresholds', 'selfVerify', 'media',
+  'plugin', 'capability', 'mcpServers', 'toolCache', 'lspServer',
+] as const satisfies readonly (keyof AttestConfig)[];
+
+/** 启动时组合所有已登记切片。旧字段只投影显式输入，装配器直接使用切片结果。 */
 export class ConfigSnapshotComposer {
   private constructor() {}
 
-  /**
-   * 组装快照并写回配置。
-   * @param partial 未解析配置（散点字段）。
-   * @returns 字段被已解析值覆盖的新配置（不改原对象）。
-   * @throws AttestError 任一切片非法（未知键/类型/范围/跨字段冲突）。
-   */
+  public static copy<T extends Partial<AttestConfig>>(input: T): Readonly<T> {
+    const copy = { ...input };
+    for (const key of valueKeys) {
+      if (Object.hasOwn(copy, key)) Object.assign(copy, { [key]: copyValue(copy[key]) });
+    }
+    return Object.freeze(copy);
+  }
+
+  public static maxSteps(value: number | undefined, env: Readonly<NodeJS.ProcessEnv>): number {
+    return value ?? ConfigValidation.readEnvConfig({ [ENV.maxSteps]: env[ENV.maxSteps] }).maxSteps
+      ?? ConfigPolicyDefaults.maxSteps;
+  }
+
   public static apply(partial: AttestConfig): AttestConfig {
-    // 阶段3步骤3.1：组合根唯一一处校验静态模块清单（重复/缺失/环/错误 token/未知配置键），
-    // fail-closed，早于任何切片解析与端口装配；清单是代码内静态数据，端口取已登记令牌全集。
+    return ConfigSnapshotComposer.compose(partial, {}).legacy;
+  }
+
+  public static compose(partial: AttestConfig, environment: Readonly<NodeJS.ProcessEnv>) {
     new ModuleComposer(MODULE_MANIFEST, Object.values(ServiceKeys), MANIFEST_SLICES).validate();
-    const composer = new ConfigComposer(MANIFEST_SLICES);
-    const snapshot = composer.compose({
+    const env = Object.isFrozen(environment) ? environment : Object.freeze({ ...environment });
+    runtimePolicyResolver.validateStartup(env);
+    const parsed = new ConfigComposer(MANIFEST_SLICES).compose({
       modelAccess: ModelAccessProjection.rawOf(partial),
       costBudget: CostBudgetProjection.rawOf(partial),
+      limits: runtimeLimits.inputs(partial.limits, env),
+      toolExecution: { toolCallTimeoutMs: partial.toolCallTimeoutMs },
+      runtimePolicy: runtimePolicyResolver.rawOf(env),
+      repoMapCache: RepoMapInjectorFactory.rawOf(env),
     });
-    return {
+    const modelAccess = parsed.modelAccess as ModelAccessConfig;
+    const costBudget = parsed.costBudget as CostBudgetConfig;
+    const limits = parsed.limits as ReturnType<typeof runtimeLimits.resolve>;
+    const execution = parsed.toolExecution as ReturnType<typeof toolExecutionSlice.parse>;
+    const policy = parsed.runtimePolicy as ReturnType<typeof runtimePolicySlice.parse>;
+    const cache = parsed.repoMapCache as ReturnType<typeof repoMapCacheSlice.parse>;
+    const legacy = ConfigSnapshotComposer.copy({
       ...partial,
-      ...ModelAccessProjection.apply(partial, snapshot.modelAccess as ModelAccessConfig),
-      ...CostBudgetProjection.apply(partial, snapshot.costBudget as CostBudgetConfig),
+      // 其余显式输入仅校验，不把切片缺省值写回旧配置。
+      ...(partial.costBudgetUsd === undefined ? {} : { costBudgetUsd: costBudget.costBudgetUsd }),
+    });
+    const context = ContextPolicyConfigValidator.resolve(legacy.contextPolicy);
+    const startup: RuntimeStartupPolicy = {
+      envSnapshot: env,
+      flags: Object.freeze(new RuntimeFlags(env, policy)),
+      intentPolicyMode: ToolIntentPolicy.modeOf(env[ENV.intentPolicy]),
+      repoMapInjectorFactory: Object.freeze(new RepoMapInjectorFactory(env, cache)),
+      contextPolicy: Object.freeze({
+        degradeLadder: Object.freeze(context.degradeLadder),
+        cacheGuard: Object.freeze(context.cacheGuard),
+      }),
+      retrievalContextPolicy: Object.freeze(RetrievalContextConfigValidator.resolve(legacy.retrievalContext)),
+      httpMaxConnections: limits.http.maxConnections,
+      toolCallTimeoutMs: execution.toolCallTimeoutMs,
+      nativeTokenAccounting: partial.nativeTokenAccounting ?? NativeTokenAccounting.resolveFlag(env[ENV.nativeTokenAccounting]),
+      approvalSuspend: partial.approvalSuspend ?? (env[ENV.approvalSuspend] === '1' || undefined),
     };
+    // 子代端口可被宿主记录，完整进程环境不能随端口序列化。
+    Object.defineProperty(startup, 'envSnapshot', { enumerable: false });
+    return Object.freeze({ legacy, modelAccess, costBudget, limits, startup: Object.freeze(startup) });
+  }
+
+  public static declarations(input: AttestConfig) {
+    return Object.fromEntries(declarationKeys.map(key => [key, input[key]])) as
+      Pick<AttestConfig, typeof declarationKeys[number]>;
+  }
+
+  public static bind(
+    config: ResolvedConfig,
+    startup: RuntimeStartupPolicy,
+    toolResourceGate: ToolResourceGatePort,
+  ): ResolvedConfig {
+    Object.defineProperty(config, startupKey, { value: Object.freeze({ startup, toolResourceGate }) });
+    return ConfigSections.freeze(config);
+  }
+
+  public static startupOf(config: ResolvedConfig & {
+    readonly [startupKey]?: { readonly startup: RuntimeStartupPolicy; readonly toolResourceGate: ToolResourceGatePort };
+  }) {
+    return config[startupKey];
   }
 }

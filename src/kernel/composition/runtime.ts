@@ -11,11 +11,10 @@ import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
 import { ShellTestCommandRunner } from '../adapters/tool/verify/shellTestCommandRunner.ts';
 import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletionGateFactory.ts';
 import { ApprovalSuspendPolicy } from '../core/approvalSuspendPolicy.ts';
-import { RuntimeFlags } from '../core/runtimeFlags.ts';
+import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
+import type { RuntimeStartupPolicy } from '../../contracts/ports/runtime/runtimeStartupPolicy.ts';
+import { ConfigSnapshotComposer } from './configSnapshotComposer.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
-import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
-import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
-import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import { CtaAttestationBuilder } from '../security/ctaAttestationBuilder.ts';
 import { ConformalSnapshotIds } from '../security/conformalSnapshotIds.ts';
 import { ContextTaintEvaluator } from '../security/contextTaintEvaluator.ts';
@@ -48,7 +47,7 @@ import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
 import { RbacPolicy } from '../security/rbacPolicy.ts';
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 import { SkillPreapprovalLedger } from '../security/skillPreapprovalLedger.ts';
-import { EgressPolicy } from '../security/egressPolicy.ts';
+import { egressPolicy } from '../security/egressPolicy.ts';
 import { EgressProxy } from '../adapters/sandbox/egressProxy.ts';
 import { EgressProxyLauncher } from '../adapters/sandbox/egressProxyLauncher.ts';
 import { NetworkEgressGuard } from '../adapters/sandbox/networkEgressGuard.ts';
@@ -59,13 +58,7 @@ import { SupervisorKernel } from '../supervisor/supervisorKernel.ts';
 import { log } from '../util/logger.ts';
 import { ToolIntentPolicy } from '../util/toolIntentPolicy.ts';
 import { ServiceKeys } from './serviceKeys.ts';
-import { AuditRecorderFactory } from '../receipts/auditRecorder/auditRecorderFactory.ts';
-import { AuthorizationLedgerFactory } from '../receipts/authorizationLedger/authorizationLedgerFactory.ts';
-import { McpToolObserverFactory } from './mcpToolObserverFactory.ts';
-import { McpCtaContext } from './mcpCtaContext.ts';
-import { DefaultHostFacade } from './defaultHostFacade.ts';
-import { RetrievalContextSupplyFactory } from './retrievalContextSupplyFactory.ts';
-import { RepoMapInjectorFactory } from './repoMapInjectorFactory.ts';
+import { RuntimeStartupPorts } from './runtimeStartupPorts.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -82,6 +75,19 @@ export class Runtime {
   public static async createRuntime(
     config: ResolvedConfig & { supervisor?: SupervisorPort },
   ): Promise<AttestRuntime> {
+    // 直接提供 ResolvedConfig 的宿主也在进入异步启动前固定一次输入。
+    const bound = ConfigSnapshotComposer.startupOf(config);
+    const startup = bound?.startup ?? ConfigSnapshotComposer.compose(config, KernelEnv.capture()).startup;
+    const gate = bound?.toolResourceGate ?? new ToolResourceGate(startup.envSnapshot);
+    return KernelEnv.withSnapshot(startup.envSnapshot, () => Runtime.createCaptured(config, startup, gate));
+  }
+
+  private static async createCaptured(
+    config: ResolvedConfig & { supervisor?: SupervisorPort },
+    startup: RuntimeStartupPolicy,
+    toolResourceGate: ToolResourceGatePort,
+  ): Promise<AttestRuntime> {
+    const { envSnapshot, intentPolicyMode } = startup;
     const container = Runtime.coreContainerOf(config);
     const supervisor =
       config.supervisor ?? new SupervisorKernel({ hazardousTools: MUTATING_TOOLS });
@@ -89,7 +95,6 @@ export class Runtime {
     const rolePolicy = Runtime.rolePolicyOf(config);
     // R7：技能预授权台账（SEP-2640），runtime 级单实例按会话分桶；其余门禁不变。
     const skillPreapproval = new SkillPreapprovalLedger();
-    const intentPolicyMode = ToolIntentPolicy.modeOf(KernelEnv.raw(ENV.intentPolicy));
     const gate = new ToolGate({
       intentPolicy: new ToolIntentPolicy(intentPolicyMode),
       approvals: config.approvals,
@@ -113,14 +118,13 @@ export class Runtime {
     // R2 出口代理档：`ATTESTKERN_EGRESS_PROXY=1` 时启动本地白名单 CONNECT 代理并回填端口——
     // shell / shell_interactive 子进程环境经 seed（egressProxyPort）注入 HTTPS_PROXY。
     // 缺省不启动（guard 档，行为不变）；启动失败 fail-closed 整体抛错（静默降档 = 假隔离）。
-    const egressProxyPort = await Runtime.egressProxyPortOf(config);
+    const egressProxyPort = await Runtime.egressProxyPortOf(config, envSnapshot);
     if (egressProxyPort > 0) {
       if (config.ssrfPolicy?.networkEgress !== undefined) config.ssrfPolicy.networkEgress.proxyPort = egressProxyPort;
     }
     const verificationRunner = new ShellTestCommandRunner(config.sandbox, gate);
     // 共享引擎按工作区引用计数，TTL 随本次启动快照隔离。最后一个使用者释放时才清理索引。
     const releaseRepoMapContext = sharedRepoMapEnginePool.retain(config.repoMapContext, config.workspaceRoot);
-    const envSnapshot = Object.freeze({ ...KernelEnv.current() });
     // 阶段2：指令加载器 owner=Runtime，reader 注入、TTL 缓存随 dispose 关闭。
     const projectInstructionsLoader = new ProjectInstructionsLoader(
       new FilesystemInstructionReader(32 * 1024).read,
@@ -128,24 +132,14 @@ export class Runtime {
       MAX_INSTRUCTIONS_CACHE_KEYS,
     );
     // 阶段4-d-7：配置校验器启动期 resolve 一次；命中率观测器由组合根构造（阈值同源）。
-    const resolvedContextPolicy = Runtime.contextPolicyOf(config);
+    const resolvedContextPolicy = startup.contextPolicy;
     const cacheHitRateWatch = Runtime.cacheWatchOf(resolvedContextPolicy);
     const runtime: AttestRuntime = {
       projectInstructionsLoader,
       ...Runtime.policyPortsOf(intentPolicyMode),
       ...(cacheHitRateWatch !== undefined ? { cacheHitRateWatch } : {}),
       config,
-      auditRecorderFactory: new AuditRecorderFactory(), // 3.2-b 审计 / 3.2-c 授权台账 / 3.4-c3-c MCP 观察者 / 4-d-3 检索供给四工厂由组合根装配
-      authorizationLedgerFactory: new AuthorizationLedgerFactory(),
-      mcpToolObserverFactory: new McpToolObserverFactory(),
-      retrievalContextSupplyFactory: new RetrievalContextSupplyFactory(config.model),
-      repoMapInjectorFactory: new RepoMapInjectorFactory(envSnapshot),
-      mcpCtaContext: new McpCtaContext(), host: new DefaultHostFacade(), // 3.4-c3-e/f：CTA 上下文 + 宿主能力门面，owner=Runtime
-      flags: RuntimeFlags.fromProcess(envSnapshot),
-      envSnapshot,
-      // 4-d-6-a/b：校验器启动期 resolve 一次；内置安全类四窄端口由组合根装配，core 只认端口。
-      contextPolicy: resolvedContextPolicy,
-      retrievalContextPolicy: RetrievalContextConfigValidator.resolve(ConfigSections.of(config, 'tools').retrievalContext),
+      ...RuntimeStartupPorts.assemble(startup, config.model),
       taintEvaluator: new ContextTaintEvaluator(),
       ctaAttestationBuilder: new CtaAttestationBuilder(),
       delegationChain: new DelegationChainVerifier(),
@@ -161,7 +155,7 @@ export class Runtime {
       gate,
       skillPreapproval,
       verificationRunner,
-      toolResourceGate: new ToolResourceGate(envSnapshot),
+      toolResourceGate,
       // CR3：checkpoint 回滚日志的文件侧恢复需快照端口；core 不反向依赖 adapters，
       // 故由组合根注入同源实现（Agent.resume 用）。
       workspaceSnapshot: new GitWorkspaceSnapshot(),
@@ -206,7 +200,7 @@ export class Runtime {
       completionGateFactory: (ctx) => TurnCompletionGateFactory.of(ctx, verificationRunner),
       // VER-06（2026-10-21）：reviewer 默认注入，完成声明且有 diff 时跑一次干净上下文审查。
       // 默认 advisory；`ATTESTKERN_REVIEW_BLOCK=1` 阻断；`ATTESTKERN_REVIEW=off|0` 关闭；
-      ...Runtime.reviewerField(config),
+      ...Runtime.reviewerField(config, envSnapshot[ENV.review]),
       // 生命周期收尾（2026-11-10）：LSP 等常驻子进程由运行时统一释放，直接 `await Runtime.createRuntime()` 的嵌入方也能关干净（幂等，onceDisposer 保证多次 dispose 只关一次）；R2 proxy 档的代理在同一个幂等闭包里一并 stop。
       // R4/p08-3：repo-map **先 acquire 再 release**——旧实现把 `retain(...)` 当成释放动作调完就丢：既让 `owned.clear(root)` 永不发生（最后一个用户离开时清该根语料缓存），又让 users 表随每次 dispose +1（长驻宿主反复 create/close 时无界增长）。
       dispose: Runtime.onceDisposer(
@@ -265,20 +259,11 @@ export class Runtime {
   }
 
   /**
-   * 阶段4-d-7：上下文策略段启动期解析一次（组合根唯一校验点），供 core 与观测端口共用。
-   * @param config 已解析配置。
-   * @returns 不可变解析快照。
-   */
-  private static contextPolicyOf(config: ResolvedConfig) {
-    return ContextPolicyConfigValidator.resolve(ConfigSections.of(config, 'tools').contextPolicy);
-  }
-
-  /**
    * 阶段4-d-7：命中率坍塌观测器按生效门限构造；门限未配置则不构造（观测关闭）。
    * @param policy 已解析的上下文策略快照。
    * @returns 观测端口或 undefined。
    */
-  private static cacheWatchOf(policy: ReturnType<typeof Runtime.contextPolicyOf>) {
+  private static cacheWatchOf(policy: RuntimeStartupPolicy['contextPolicy']) {
     const floor = policy.cacheGuard.hitRateFloor;
     return floor === undefined ? undefined : new CacheHitRateWatch(floor * 100);
   }
@@ -359,8 +344,8 @@ export class Runtime {
    */
   private static reviewerField(
     config: ResolvedConfig,
+    value: string | undefined,
   ): Pick<AttestRuntime, 'reviewer'> | Record<string, never> {
-    const value = KernelEnv.raw(ENV.review);
     if (value === 'off' || value === '0') return {};
     return { reviewer: new ReviewDiffTool(config.reviewerModel ?? config.model) };
   }
@@ -397,18 +382,20 @@ export class Runtime {
    * allowlist 取自 `EgressPolicy` 同一 env 源（一个策略源，不出现第二份白名单）。
    * @returns 代理端口（未启用 0；启动失败抛错——fail-closed，不静默降档）。
    */
-  private static async egressProxyPortOf(config: ResolvedConfig): Promise<number> {
+  private static async egressProxyPortOf(
+    config: ResolvedConfig,
+    env: Readonly<NodeJS.ProcessEnv>,
+  ): Promise<number> {
     const configured = config.ssrfPolicy?.networkEgress;
     if (configured?.mode === 'proxy') {
       new NetworkEgressGuard(configured);
       return configured.proxyPort!;
     }
-    if (configured?.mode !== 'blocked' && KernelEnv.raw(ENV.egressProxy) !== '1') {
+    if (configured?.mode !== 'blocked' && env[ENV.egressProxy] !== '1') {
       return 0;
     }
-    const env = KernelEnv.current();
-    const hosts = EgressPolicy.list(env[ENV.egressAllowHosts]);
-    const ports = EgressPolicy.list(env[ENV.egressAllowPorts])
+    const hosts = egressPolicy.list(env[ENV.egressAllowHosts]);
+    const ports = egressPolicy.list(env[ENV.egressAllowPorts])
       .map(Number)
       .filter((port) => Number.isInteger(port) && port > 0 && port <= 65535);
     const pending = { writes: Promise.resolve() };

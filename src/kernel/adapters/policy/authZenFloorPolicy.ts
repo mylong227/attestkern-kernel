@@ -40,7 +40,7 @@ export class AuthZenFloorPolicy {
   /** 外部 PDP 策略包摘要钉住；有外部 PDP 时缺失即配置非法。 */
   private readonly expectedPolicyHash: string | undefined;
   /** 选项形状/外部摘要钉住是否合法。 */
-  private readonly optionsValid: boolean;
+  public readonly optionsValid: boolean;
 
   /**
    * @param floor 内置 floor 策略端口（必须不可被外部覆盖）。

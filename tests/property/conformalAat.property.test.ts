@@ -16,7 +16,7 @@ import {
   type CalibrationUnit,
 } from '../../src/kernel/security/conformalRiskCalibrator.ts';
 import { ConformalEvidenceBuilder } from '../../src/kernel/security/conformalEvidenceBuilder.ts';
-import { ToolRiskScorer } from '../../src/kernel/security/toolRiskScorer.ts';
+import { toolRiskScorer } from '../../src/kernel/security/toolRiskScorer.ts';
 import { ConformalAatVerifier } from '../../src/kernel/receipts/conformalAatVerifier.ts';
 import type { AatRecord } from '../../src/contracts/ports/receipts/aat/aatRecord.ts';
 import { property, type Random } from './harness.ts';
@@ -103,7 +103,7 @@ const recordsOf = (
         conformal: {
           alpha,
           threshold: result.threshold,
-          risk_score: ToolRiskScorer.scoreOf({
+          risk_score: toolRiskScorer.scoreOf({
             toolName: 'read_file',
             argKeys: 0,
             intentKind: 'read',
@@ -116,7 +116,7 @@ const recordsOf = (
           calibration_snapshot_id: snapshotId,
           unit_count: units.length,
           risk_features: riskFeatures,
-          risk_model_digest: ToolRiskScorer.modelDigest(),
+          risk_model_digest: toolRiskScorer.modelDigest(),
         },
       },
       outcome: 'success',

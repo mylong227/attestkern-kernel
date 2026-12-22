@@ -5,6 +5,8 @@
  * 清单会随会话日志落盘并可能被 OTLP 导出，原文进遥测等于把用户输入带到观测后端。
  */
 import { createHash } from 'node:crypto';
+import { Shape } from '../../foundation/shape/shape.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import type { BuildRunManifestInput } from "./runManifestBuilder/buildRunManifestInput.ts";
@@ -39,6 +41,22 @@ export class RunManifestBuilder {
         ? { policySnapshotHash: input.policySnapshotHash }
         : {}),
     };
+  }
+
+  /** 取上次实际使用的策略。旧存档仅有首回合清单时以它为准。 */
+  public static previousPolicy(events: readonly SessionEvent[]): string | undefined {
+    for (let i = events.length - 1; i >= 0; i--) {
+      const event = events[i]!;
+      if (event.type !== 'audit' && event.type !== 'session_meta') continue;
+      const payload = event.payload;
+      if (!Shape.isObject(payload)) continue;
+      const record = payload.record;
+      const hash = event.type === 'audit' && Shape.isObject(record) && record.kind === 'policy_snapshot'
+        && Shape.isObject(record.snapshot) ? record.snapshot.snapshotHash
+        : event.type === 'session_meta' && Shape.isObject(payload.manifest) ? payload.manifest.policySnapshotHash : undefined;
+      if (typeof hash === 'string' && /^[a-f0-9]{64}$/u.test(hash)) return hash;
+    }
+    return undefined;
   }
 
   /**

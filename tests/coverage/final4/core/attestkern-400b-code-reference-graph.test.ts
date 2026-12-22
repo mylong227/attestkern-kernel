@@ -42,7 +42,7 @@ const corpusOf = (symbols: readonly SymbolLike[], fileText: ReadonlyMap<string, 
   }) as unknown as IndexedCorpus;
 
 test('稀疏图：有文无符号跳过、同文件引用跳过、df 超上限跳过', () => {
-  CodeReferenceGraph.clearGraphSignal('fake-400b');
+  const graph = new CodeReferenceGraph();
   const sharedSymbols = Array.from({ length: 5 }, (_unused, index) =>
     symbolOf(`c${String(index)}.ts`, 'shared'),
   );
@@ -52,15 +52,15 @@ test('稀疏图：有文无符号跳过、同文件引用跳过、df 超上限�
     ['d.ts', 'alpha beta'],
     ...sharedSymbols.map((_entry, index) => [`c${String(index)}.ts`, 'shared'] as const),
   ]);
-  const sig = CodeReferenceGraph.getGraphSignal('fake-400b', corpusOf(symbols, fileText));
+  const sig = graph.getGraphSignal('fake-400b', corpusOf(symbols, fileText));
   // df=5 > MAX_DF_FOR_EDGE ⇒ shared 不连边；d.ts 内部互引也不连边。
   assert.equal(sig.edgeCount, 0);
 });
 
 test('邻域路由：seed 下标越界时静默跳过（fail-closed）', () => {
-  CodeReferenceGraph.clearGraphSignal('fake-400b');
+  const graph = new CodeReferenceGraph();
   const corpus = corpusOf([symbolOf('a.ts', 'alpha')], new Map([['a.ts', 'alpha']]));
-  const sig = CodeReferenceGraph.getGraphSignal('fake-400b', corpus);
+  const sig = graph.getGraphSignal('fake-400b', corpus);
   assert.deepEqual(CodeReferenceGraph.graphNeighborFileRoute(corpus, [99], sig), []);
 });
 

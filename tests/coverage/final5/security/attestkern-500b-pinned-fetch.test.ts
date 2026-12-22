@@ -42,16 +42,16 @@ vi.mock('undici', () => ({
   },
 }));
 
-import { PinnedFetch } from '../../../../src/kernel/security/pinnedFetch.ts';
+import { pinnedFetch } from '../../../../src/kernel/security/pinnedFetch.ts';
 
 test('连接清理错误不会覆盖成功响应或原始请求异常', async () => {
   state.failCleanup = true;
   try {
     const url = 'https://example.invalid';
-    const response = await PinnedFetch.run(url, {}, ['127.0.0.1'], async () => new Response('retained'));
+    const response = await pinnedFetch.run(url, {}, ['127.0.0.1'], async () => new Response('retained'));
     assert.equal(await response.text(), 'retained');
     const original = new Error('request failed');
-    await assert.rejects(PinnedFetch.run(url, {}, ['127.0.0.1'], () => Promise.reject(original)), original);
+    await assert.rejects(pinnedFetch.run(url, {}, ['127.0.0.1'], () => Promise.reject(original)), original);
   } finally {
     state.failCleanup = false;
   }
@@ -64,7 +64,7 @@ const lookupOf = (): NonNullable<typeof state.options>['connect']['lookup'] => {
 };
 
 test('PinnedFetch：lookup 按 family 过滤、all 返回全量、无匹配报错', async () => {
-  const response = await PinnedFetch.run('https://example.invalid', {}, ['127.0.0.1', '::1'], async () =>
+  const response = await pinnedFetch.run('https://example.invalid', {}, ['127.0.0.1', '::1'], async () =>
     new Response('ok'),
   );
   assert.equal(await response.text(), 'ok');
@@ -93,7 +93,7 @@ test('PinnedFetch：lookup 按 family 过滤、all 返回全量、无匹配报�
 });
 
 test('PinnedFetch：无已验证地址与 family 全不匹配都拒绝建连', async () => {
-  await PinnedFetch.run('https://example.invalid', {}, [], async () => new Response('ok'));
+  await pinnedFetch.run('https://example.invalid', {}, [], async () => new Response('ok'));
   const emptyLookup = lookupOf();
   const emptyError = await new Promise<Error | null>((resolve) => {
     emptyLookup('example.invalid', {}, (error) => {
@@ -102,7 +102,7 @@ test('PinnedFetch：无已验证地址与 family 全不匹配都拒绝建连', a
   });
   assert.match(String(emptyError?.message), /没有已验证的地址/u);
 
-  await PinnedFetch.run('https://example.invalid', {}, ['::1'], async () => new Response('ok'));
+  await pinnedFetch.run('https://example.invalid', {}, ['::1'], async () => new Response('ok'));
   const v6Only = lookupOf();
   const mismatch = await new Promise<Error | null>((resolve) => {
     v6Only('example.invalid', { family: 4 }, (error) => {
@@ -117,7 +117,7 @@ test('PinnedFetch：底层 fetch 抛错时原样上抛（dispatcher 已销毁）
     throw new Error('connect failed');
   };
   await assert.rejects(
-    () => PinnedFetch.run('https://example.invalid', {}, ['127.0.0.1'], failing as typeof fetch),
+    () => pinnedFetch.run('https://example.invalid', {}, ['127.0.0.1'], failing as typeof fetch),
     /connect failed/u,
   );
 });

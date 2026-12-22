@@ -6,16 +6,27 @@ export type { RetryOptions } from "./retry/retryOptions.ts";
 import type { BackoffParams } from "./retry/backoffParams.ts";
 
 /**
- * Retry 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
+ * 实例持有等待器和随机源，公开静态入口使用默认实例。
  */
 export class Retry {
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly random: () => number;
+
+  public constructor(
+    sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
+    random: () => number = Math.random,
+  ) {
+    this.sleep = sleep;
+    this.random = random;
+  }
+
   /**
-   * C7 收口：原顶层内部函数迁入宿主类。
+   * 使用默认等待器，即使零延迟也让出当前任务。
    * @param ms 等待毫秒数。
    * @returns 等待完成的 Promise。
    */
   public static defaultSleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+    return defaultRetry.sleep(ms);
   }
 
   /**
@@ -25,10 +36,14 @@ export class Retry {
    * @returns 本次退避毫秒数。
    */
   public static backoffMs(attempt: number, opts: BackoffParams): number {
+    return defaultRetry.backoffMs(attempt, opts);
+  }
+
+  public backoffMs(attempt: number, opts: BackoffParams): number {
     const raw = opts.baseDelayMs * Math.pow(opts.factor, attempt - 1);
     const capped = Math.min(raw, opts.maxDelayMs);
     // 全抖动：[0, capped] 均匀随机，避免重试风暴共振。
-    return Math.random() * capped;
+    return this.random() * capped;
   }
 
   /**
@@ -38,7 +53,11 @@ export class Retry {
    * @param options 重试选项（次数 / 退避 / 可重试判定 / 等待钩子）。
    * @returns `fn` 首次成功时的返回值。
    */
-  public static async withRetry<T>(fn: () => Promise<T>, options: RetryOptions = {}): Promise<T> {
+  public static withRetry<T>(fn: () => Promise<T>, options: RetryOptions = {}): Promise<T> {
+    return defaultRetry.withRetry(fn, options);
+  }
+
+  public async withRetry<T>(fn: () => Promise<T>, options: RetryOptions = {}): Promise<T> {
     const opts = {
       maxAttempts: options.maxAttempts ?? 3,
       baseDelayMs: options.baseDelayMs ?? 200,
@@ -63,7 +82,7 @@ export class Retry {
       );
     }
     const isRetryable = options.isRetryable ?? (() => true);
-    const sleep = options.sleep ?? Retry.defaultSleep;
+    const sleep = options.sleep ?? this.sleep;
 
     let lastError: unknown;
     for (let attempt = 1; attempt <= opts.maxAttempts; attempt += 1) {
@@ -74,10 +93,12 @@ export class Retry {
         if (attempt >= opts.maxAttempts || !isRetryable(error)) {
           throw error;
         }
-        const delay = Retry.backoffMs(attempt, opts);
+        const delay = this.backoffMs(attempt, opts);
         await sleep(delay);
       }
     }
     throw lastError;
   }
 }
+
+const defaultRetry = new Retry();

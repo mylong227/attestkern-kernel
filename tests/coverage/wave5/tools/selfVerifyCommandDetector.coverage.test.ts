@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
-import { SelfVerifyCommandDetector } from '../../../../src/kernel/adapters/tool/verify/selfVerifyCommandDetector.ts';
+import { selfVerifyCommandDetector } from '../../../../src/kernel/adapters/tool/verify/selfVerifyCommandDetector.ts';
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {
@@ -28,20 +28,20 @@ const writeAt = async (root: string, rel: string, content = ''): Promise<void> =
 };
 
 test('空串 / 不存在的工作区根 ⇒ 不启用（undefined）', async () => {
-  assert.equal(SelfVerifyCommandDetector.detect(''), undefined);
-  assert.equal(SelfVerifyCommandDetector.detect('   '), undefined);
-  assert.equal(SelfVerifyCommandDetector.detect(join(tmpdir(), 'attestkern-cov-q-never-exists')), undefined);
+  assert.equal(selfVerifyCommandDetector.detect(''), undefined);
+  assert.equal(selfVerifyCommandDetector.detect('   '), undefined);
+  assert.equal(selfVerifyCommandDetector.detect(join(tmpdir(), 'attestkern-cov-q-never-exists')), undefined);
   // 根是普通文件：existsSync 为 true，但所有读取/列目录失败都被吞掉。
   const root = await tempRoot();
   const file = join(root, 'plain.txt');
   await writeFile(file, 'x', 'utf8');
-  assert.equal(SelfVerifyCommandDetector.detect(file), undefined);
+  assert.equal(selfVerifyCommandDetector.detect(file), undefined);
 });
 
 test('包管理：package.json 声明非空 scripts.test ⇒ npm test', async () => {
   const root = await tempRoot();
   await writeAt(root, 'package.json', JSON.stringify({ scripts: { test: 'vitest run' } }));
-  assert.equal(SelfVerifyCommandDetector.detect(root), 'npm test');
+  assert.equal(selfVerifyCommandDetector.detect(root), 'npm test');
 });
 
 test('package.json 各类非法形状 ⇒ 规则不命中并继续下探', async () => {
@@ -62,7 +62,7 @@ test('package.json 各类非法形状 ⇒ 规则不命中并继续下探', async
     const root = await tempRoot();
     await writeAt(root, 'package.json', content);
     await writeAt(root, 'Cargo.toml', '');
-    assert.equal(SelfVerifyCommandDetector.detect(root), 'cargo test', content);
+    assert.equal(selfVerifyCommandDetector.detect(root), 'cargo test', content);
   }
 });
 
@@ -77,7 +77,7 @@ test('Python：pytest.ini / conftest.py / tox.ini / setup.cfg / pyproject.toml �
   for (const [rel, content] of cases) {
     const root = await tempRoot();
     await writeAt(root, rel, content);
-    assert.equal(SelfVerifyCommandDetector.detect(root), 'pytest -q', rel);
+    assert.equal(selfVerifyCommandDetector.detect(root), 'pytest -q', rel);
   }
 });
 
@@ -90,7 +90,7 @@ test('Python：无 pytest 段 / pytest 字样但非配置 ⇒ 不命中', async 
   for (const [rel, content] of cases) {
     const root = await tempRoot();
     await writeAt(root, rel, content);
-    assert.equal(SelfVerifyCommandDetector.detect(root), undefined, rel);
+    assert.equal(selfVerifyCommandDetector.detect(root), undefined, rel);
   }
 });
 
@@ -103,14 +103,14 @@ test('Python：tests / test 目录下的 test_*.py 与 *_test.py 命中；无关
     const root = await tempRoot();
     await writeAt(root, join(dir, name), '');
     const expected = name === 'helper.py' ? undefined : 'pytest -q';
-    assert.equal(SelfVerifyCommandDetector.detect(root), expected, `${dir}/${name}`);
+    assert.equal(selfVerifyCommandDetector.detect(root), expected, `${dir}/${name}`);
   }
 });
 
 test('Python：tests 是文件而非目录 ⇒ 列目录失败被吞掉', async () => {
   const root = await tempRoot();
   await writeAt(root, 'tests', 'not a dir');
-  assert.equal(SelfVerifyCommandDetector.detect(root), undefined);
+  assert.equal(selfVerifyCommandDetector.detect(root), undefined);
 });
 
 test('Cargo / Go / Maven / Gradle（含 kts）各命中', async () => {
@@ -124,7 +124,7 @@ test('Cargo / Go / Maven / Gradle（含 kts）各命中', async () => {
   for (const [rel, command] of cases) {
     const root = await tempRoot();
     await writeAt(root, rel, '');
-    assert.equal(SelfVerifyCommandDetector.detect(root), command, rel);
+    assert.equal(selfVerifyCommandDetector.detect(root), command, rel);
   }
 });
 
@@ -132,27 +132,27 @@ test('Ruby：Gemfile + .rspec 或 spec 目录 ⇒ rspec；只有 Gemfile 不命�
   const withRspec = await tempRoot();
   await writeAt(withRspec, 'Gemfile', '');
   await writeAt(withRspec, '.rspec', '');
-  assert.equal(SelfVerifyCommandDetector.detect(withRspec), 'bundle exec rspec');
+  assert.equal(selfVerifyCommandDetector.detect(withRspec), 'bundle exec rspec');
 
   const withSpec = await tempRoot();
   await writeAt(withSpec, 'Gemfile', '');
   await mkdir(join(withSpec, 'spec'), { recursive: true });
-  assert.equal(SelfVerifyCommandDetector.detect(withSpec), 'bundle exec rspec');
+  assert.equal(selfVerifyCommandDetector.detect(withSpec), 'bundle exec rspec');
 
   const withGemfileOnly = await tempRoot();
   await writeAt(withGemfileOnly, 'Gemfile', '');
-  assert.equal(SelfVerifyCommandDetector.detect(withGemfileOnly), undefined);
+  assert.equal(selfVerifyCommandDetector.detect(withGemfileOnly), undefined);
 });
 
 test('.NET：根目录 .sln / .csproj（大小写不敏感）⇒ dotnet test', async () => {
   for (const name of ['demo.sln', 'demo.csproj', 'DEMO.SLN']) {
     const root = await tempRoot();
     await writeAt(root, name, '');
-    assert.equal(SelfVerifyCommandDetector.detect(root), 'dotnet test', name);
+    assert.equal(selfVerifyCommandDetector.detect(root), 'dotnet test', name);
   }
   const none = await tempRoot();
   await writeAt(none, 'readme.md', '');
-  assert.equal(SelfVerifyCommandDetector.detect(none), undefined);
+  assert.equal(selfVerifyCommandDetector.detect(none), undefined);
 });
 
 test('Makefile：真实 test 目标命中；变量赋值 / 前缀目标 / 缺失均不命中', async () => {
@@ -167,7 +167,7 @@ test('Makefile：真实 test 目标命中；变量赋值 / 前缀目标 / 缺失
   for (const [content, command] of cases) {
     const root = await tempRoot();
     if (content !== undefined) await writeAt(root, 'Makefile', content);
-    assert.equal(SelfVerifyCommandDetector.detect(root), command, String(content));
+    assert.equal(selfVerifyCommandDetector.detect(root), command, String(content));
   }
 });
 
@@ -188,5 +188,5 @@ test('优先级：npm > python > cargo > go > mvn > gradle > rspec > dotnet > ma
     await writeAt(root, rel, rel === 'package.json' ? JSON.stringify({ scripts: { test: 'x' } }) : '');
   }
   await writeAt(root, 'Makefile', 'test:\n');
-  assert.equal(SelfVerifyCommandDetector.detect(root), 'npm test');
+  assert.equal(selfVerifyCommandDetector.detect(root), 'npm test');
 });

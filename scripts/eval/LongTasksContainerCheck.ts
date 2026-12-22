@@ -1,9 +1,9 @@
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LongTaskAgentRunner } from '../../src/kernel/eval/longTaskAgentRunner.ts';
-import { LongTaskCatalog } from '../../src/kernel/eval/longTaskCatalog/longTaskCatalog.ts';
-import { LongTaskSelfCheck } from '../../src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts';
+import { longTaskAgentRunner } from '../../src/kernel/eval/longTaskAgentRunner.ts';
+import { longTaskCatalog } from '../../src/kernel/eval/longTaskCatalog/longTaskCatalog.ts';
+import { longTaskSelfCheck } from '../../src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts';
 import type { LongTaskRun } from '../../src/kernel/eval/longTaskCatalog/longTaskRun.ts';
 import type { LongTaskSpec } from '../../src/kernel/eval/longTaskCatalog/longTaskSpec.ts';
 import { LongTaskContainerVerifier } from './lib/LongTaskContainerVerifier.ts';
@@ -14,7 +14,7 @@ export class LongTasksContainerCheck {
     LongTasksContainerCheck.validatePlatform();
     console.log('[container-reference] host identity ' + String(process.getuid?.()) + ':' + String(process.getgid?.()));
     const tasksDir = LongTasksContainerCheck.tasksDirectory();
-    const specs = LongTaskCatalog.load(tasksDir);
+    const specs = longTaskCatalog.load(tasksDir);
     let failed = 0;
     for (const spec of specs) failed += await LongTasksContainerCheck.checkOne(spec, tasksDir);
     LongTasksContainerCheck.reportSummary(specs.length, failed);
@@ -30,11 +30,11 @@ export class LongTasksContainerCheck {
   }
 
   private static async checkOne(spec: LongTaskSpec, tasksDir: string): Promise<number> {
-    const report = await LongTaskAgentRunner.run({
+    const report = await longTaskAgentRunner.run({
       specs: [spec], tasksDir, rootDir: tmpdir(), k: 1,
       verify: LongTaskContainerVerifier.run,
       agent: async (input) => {
-        LongTaskSelfCheck.applySolution(tasksDir, spec.id, input.workspaceRoot);
+        longTaskSelfCheck.applySolution(tasksDir, spec.id, input.workspaceRoot);
         return { exitCode: 0, timedOut: false, tokens: 0, wallMs: 0, transcript: '' };
       },
     });

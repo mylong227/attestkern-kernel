@@ -36,11 +36,11 @@
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
-import type { ToolCategory } from './toolExposureLexicon/toolCategory.ts';
-import { ToolExposureLexicon } from './toolExposureLexicon/toolExposureLexicon.ts';
+import type { ToolCategory } from '../util/toolExposureLexicon/toolCategory.ts';
+import type { ToolExposureLexicon } from '../util/toolExposureLexicon/toolExposureLexicon.ts';
 import type { ToolExposureInput } from "./toolExposurePlanner/toolExposureInput.ts";
 
-export type { ToolCategory } from './toolExposureLexicon/toolCategory.ts';
+export type { ToolCategory } from '../util/toolExposureLexicon/toolCategory.ts';
 export type { ToolExposureInput } from "./toolExposurePlanner/toolExposureInput.ts";
 export type { ToolExposureMode } from "./toolExposurePlanner/toolExposureMode.ts";
 export type { ToolExposurePlan } from "./toolExposurePlanner/toolExposurePlan.ts";
@@ -56,6 +56,12 @@ import type { CompiledCategory } from "./toolExposurePlanner/compiledCategory.ts
  * （工具描述每步都相同，重复分词是纯浪费，见 {@link ToolExposurePlanner.tokenCache}）。
  */
 export class ToolExposurePlanner {
+  private readonly lexicon: Pick<ToolExposureLexicon, 'categories' | 'reason'>;
+
+  public constructor(lexicon: ToolExposurePlanner['lexicon']) {
+    this.lexicon = lexicon;
+  }
+
   /** 工具语料/任务文本分词结果缓存（键=原文；有界，避免长会话常驻）。 */
   private static readonly tokenCache = new Map<string, ReadonlySet<string>>();
   /** 分词缓存条目上限。 */
@@ -95,15 +101,9 @@ export class ToolExposurePlanner {
     readonly CompiledCategory[]
   >();
 
-  /**
-   * 默认类别表——从 `defaults/tool-exposure.json` 读取（词表是数据，不是逻辑）。
-   *
-   * 类别 id 必须稳定（进 `reason` 与可观测量）；工具名必须是 `TOOL_NAMES` 的已登记值，
-   * 词表加载时逐条核对，写错名字即 fail-closed（否则该工具会因「未登记 ⇒ 恒可见」而让
-   * 类别表悄悄失真）。
-   */
-  public static get DEFAULT_CATEGORIES(): readonly ToolCategory[] {
-    return ToolExposureLexicon.categories();
+  /** 实例绑定的已校验类别，类别表身份稳定以便复用编译结果。 */
+  public get defaultCategories(): readonly ToolCategory[] {
+    return this.lexicon.categories();
   }
 
   /**
@@ -155,9 +155,9 @@ export class ToolExposurePlanner {
    * @param input 规划输入（任务文本、全部工具名、可选类别表与恒可见表）。
    * @returns 规划结果（可见集、延迟集、命中类别、可读理由）。
    */
-  public static plan(input: ToolExposureInput): ToolExposurePlan {
+  public plan(input: ToolExposureInput): ToolExposurePlan {
     const tools = input.tools;
-    const categories = input.categories ?? ToolExposurePlanner.DEFAULT_CATEGORIES;
+    const categories = input.categories ?? this.defaultCategories;
     const always = new Set(input.alwaysVisible ?? ToolExposurePlanner.DEFAULT_ALWAYS_VISIBLE);
 
     // ① 无工具 ⇒ 无从判定，全部可见。
@@ -166,7 +166,7 @@ export class ToolExposurePlanner {
         visible: tools,
         deferred: [],
         matchedCategories: [],
-        reason: ToolExposureLexicon.reason('noTools'),
+        reason: this.lexicon.reason('noTools'),
       };
     }
 
@@ -180,7 +180,7 @@ export class ToolExposurePlanner {
         visible: ToolExposurePlanner.sorted(tools),
         deferred: [],
         matchedCategories: [],
-        reason: ToolExposureLexicon.reason('noCategoryHit', { count: String(tools.length) }),
+        reason: this.lexicon.reason('noCategoryHit', { count: String(tools.length) }),
       };
     }
 
@@ -221,7 +221,7 @@ export class ToolExposurePlanner {
       visible: ToolExposurePlanner.sorted(visible),
       deferred: ToolExposurePlanner.sorted(deferred),
       matchedCategories: matched.map((c) => c.id),
-      reason: ToolExposureLexicon.reason('matched', {
+      reason: this.lexicon.reason('matched', {
         categories: ids,
         kept: String(visible.length),
         total: String(tools.length),

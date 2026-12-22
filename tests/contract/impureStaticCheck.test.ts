@@ -13,6 +13,8 @@ const REPO = fileURLToPath(new URL('../..', import.meta.url));
 interface CheckResult {
   readonly ok: boolean;
   readonly unknownIoClasses: readonly string[];
+  readonly unknownIoMembers: readonly string[];
+  readonly checkedIoMembers: number;
   readonly unknownMutableFields: readonly string[];
   readonly malformedEntries: readonly string[];
   readonly staleEntries: readonly string[];
@@ -26,7 +28,10 @@ interface CheckLike {
     readonly ioClasses: readonly { file: string; className: string }[];
     readonly mutableFields: readonly { file: string; className: string; field: string }[];
   };
-  loadAllowlist(root: string): { malformed: readonly string[] };
+  loadAllowlist(root: string): {
+    allowlist?: { ioClasses: readonly unknown[]; ioMembers: readonly { members: readonly string[] }[]; mutableFields: readonly unknown[] };
+    malformed: readonly string[];
+  };
   check(root: string): CheckResult;
 }
 
@@ -80,11 +85,17 @@ test('真实仓库：全部候选已登记，机检绿灯', async () => {
   const result = check.check(REPO);
   assert.equal(result.ok, true, `真实仓库应绿灯，实际未登记：${JSON.stringify({
     io: result.unknownIoClasses,
+    members: result.unknownIoMembers,
     fields: result.unknownMutableFields,
     malformed: result.malformedEntries,
   })}`);
-  assert.ok(result.checkedIoClasses >= 50, `I/O 静态类应被实质扫描到，实际 ${result.checkedIoClasses}`);
-  assert.ok(result.checkedMutableFields >= 10, `可变静态字段应被实质扫描到，实际 ${result.checkedMutableFields}`);
+  // 真实清单随迁移缩小。未登记项、漏扫、重复登记和过时例外都应在仓库契约中暴露。
+  const { allowlist } = check.loadAllowlist(REPO);
+  assert.ok(allowlist);
+  assert.deepEqual(result.staleEntries, []);
+  assert.equal(result.checkedIoClasses, allowlist.ioClasses.length);
+  assert.equal(result.checkedIoMembers, allowlist.ioMembers.flatMap((item) => item.members).length);
+  assert.equal(result.checkedMutableFields, allowlist.mutableFields.length);
   // 全量 verify 下 1082 workers 并发，AST 全仓扫描需更长窗口（单跑约 4s，并发争用可超 30s）。
 }, 120_000);
 
@@ -277,4 +288,51 @@ test('过时条目只提示不红灯，不阻碍合并', async () => {
   const result = check.check(root);
   assert.equal(result.ok, true, '过时条目不应让门禁红');
   assert.ok(result.staleEntries.some((entry) => entry.includes('removed.ts')));
+});
+
+test('混合类逐个匹配导入别名、命名空间、箭头属性、访问器及动态加载，登记不能覆盖新成员', async () => {
+  const check = await load();
+  const root = fixture({
+    allowlist: { ...emptyAllowlist, ioMembers: [{ ...reviewedClass, members: ['load', 'removed'] }] },
+    files: {
+      'sneaky.ts': [
+        "import { readFileSync as read } from 'node:fs';",
+        "import * as files from 'node:fs/promises';",
+        'export class SneakyIo {',
+        '  public live(): void {}',
+        '  public static load() { return read("input"); }',
+        '  public static readonly extra = () => files.readFile("input");',
+        '  public static get reader() { return read; }',
+        '  public static async connect() { return import("node:net"); }',
+        '}',
+      ].join('\n'),
+    },
+  });
+  const result = check.check(root);
+  assert.equal(result.ok, false);
+  assert.equal(result.checkedIoMembers, 4);
+  assert.deepEqual(result.unknownIoMembers.map((entry) => entry.split('.').at(-1)), ['extra', 'reader', 'connect']);
+  assert.deepEqual(result.staleEntries, ['ioMember[src/sneaky.ts#SneakyIo.removed]']);
+});
+
+test('混合类的实例读取、类型、同名注入参数和纯 IP 地址解析不算静态 I/O', async () => {
+  const check = await load();
+  const root = fixture({
+    allowlist: emptyAllowlist,
+    files: {
+      'pure.ts': [
+        "import { readFileSync as read } from 'node:fs';",
+        "import { isIP as parse } from 'node:net';",
+        'export class Split {',
+        '  public load() { return read("input"); }',
+        '  public static build(read: () => string) { return read(); }',
+        '  public static parse(ip: string) { return parse(ip); }',
+        '  public static check(input: typeof read) { return { input }; }',
+        '}',
+      ].join('\n'),
+    },
+  });
+  const result = check.check(root);
+  assert.equal(result.ok, true);
+  assert.equal(result.checkedIoMembers, 0);
 });

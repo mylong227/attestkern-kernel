@@ -11,9 +11,19 @@ import { DEFAULT_DIR } from "./receiptPersistenceValues.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 export class ReceiptStore {
-  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
-  /* v8 ignore next */
-  private constructor() {}
+  private readonly files: Pick<typeof import('node:fs'), 'chmodSync' | 'existsSync' | 'mkdirSync' | 'readFileSync' | 'writeFileSync'>;
+  private readonly generate: () => KeyObject;
+  private readonly appender: (path: string) => Pick<DurableJsonlAppender, 'repairSync'>;
+
+  public constructor(
+    files: ReceiptStore['files'] = { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync },
+    generate: () => KeyObject = () => generateKeyPairSync('ed25519').privateKey,
+    appender: ReceiptStore['appender'] = (path) => new DurableJsonlAppender(path),
+  ) {
+    this.files = files;
+    this.generate = generate;
+    this.appender = appender;
+  }
 
   /** 解析 `receipts.persist` 为具体路径。 */
   public static paths(
@@ -55,9 +65,9 @@ export class ReceiptStore {
  * @throws Error 文件存在但任一行非法 JSON / 非对象时抛出（带行号）。
  */
   /** 读取既有回执存档（逐行 JSON；坏行 fail-closed）。 */
-  public static load(path: string): readonly ActionReceipt[] {
+  public load(path: string): readonly ActionReceipt[] {
     const out: ActionReceipt[] = [];
-    ReceiptStore.forEach(path, (receipt) => {
+    this.forEach(path, (receipt) => {
       out.push(receipt);
     });
     return out;
@@ -70,8 +80,8 @@ export class ReceiptStore {
    * @returns 无返回值。
    * @throws Error 任一行非法时抛出（带行号）。
    */
-  public static forEach(path: string, onReceipt: (receipt: ActionReceipt) => void): void {
-    if (!existsSync(path)) return;
+  public forEach(path: string, onReceipt: (receipt: ActionReceipt) => void): void {
+    if (!this.files.existsSync(path)) return;
     let lineNo = 0;
     try {
       JsonlLines.forEach(path, (raw) => {
@@ -110,8 +120,8 @@ export class ReceiptStore {
    * @param path JSONL 路径；不存在时 no-op。
    * @returns 无返回值（修复失败原样上抛，不静默）。
    */
-  public static repair(path: string): void {
-    new DurableJsonlAppender(path).repairSync();
+  public repair(path: string): void {
+    this.appender(path).repairSync();
   }
 
   /**
@@ -119,10 +129,10 @@ export class ReceiptStore {
    * @param path JSONL 路径；不存在返回 `{count:0, hasSigned:false}`。
    * @returns 巡检结果。
    */
-  public static inspect(path: string): { readonly count: number; readonly hasSigned: boolean } {
+  public inspect(path: string): { readonly count: number; readonly hasSigned: boolean } {
     let count = 0;
     let hasSigned = false;
-    ReceiptStore.forEach(path, (receipt) => {
+    this.forEach(path, (receipt) => {
       count += 1;
       if (receipt.signature !== null) hasSigned = true;
     });
@@ -136,10 +146,10 @@ export class ReceiptStore {
  * @throws Error 文件存在但无法解析时抛出。
  */
   /** 读取既有签名私钥。 */
-  public static readKey(path: string): KeyObject | undefined {
+  public readKey(path: string): KeyObject | undefined {
   let pem: string;
   try {
-    pem = readFileSync(path, 'utf8');
+    pem = this.files.readFileSync(path, 'utf8');
   } catch (error) {
     if (ReceiptStore.isNotFound(error)) return undefined;
     throw new AttestError(ErrorCode.INTERNAL_ERROR, `读取回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
@@ -158,16 +168,16 @@ export class ReceiptStore {
  * @throws Error 目录/写入失败，或并发赢家写出的文件不可读时抛出。
  */
   /** 创建并落盘签名私钥（0600；并发首启用 `wx` 保证只有一个赢家，另一个读回）。 */
-  public static createKey(path: string): KeyObject {
-  const { privateKey } = generateKeyPairSync('ed25519');
+  public createKey(path: string): KeyObject {
+  const privateKey = this.generate();
   const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
-  mkdirSync(dirname(path), { recursive: true });
+  this.files.mkdirSync(dirname(path), { recursive: true });
   try {
     // mode 0o600 仅 POSIX 生效；Windows 上由 ACL 决定。
-  writeFileSync(path, pem, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  this.files.writeFileSync(path, pem, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
   } catch (error) {
     if ((error as { code?: unknown }).code === 'EEXIST') {
-      const existing = ReceiptStore.readKey(path);
+      const existing = this.readKey(path);
       // 竞态：EEXIST 后、readKey 前文件被删 ⇒ readKey 返 undefined；重抛原始 EEXIST 错误。
       /* v8 ignore next 2 */
       if (existing === undefined) throw error;
@@ -177,7 +187,7 @@ export class ReceiptStore {
   }
   // 平台：chmod 在 Windows 上语义有限，失败吞掉；CI 无法构造该失败
   try {
-    chmodSync(path, 0o600);
+    this.files.chmodSync(path, 0o600);
   } catch {
     // Windows 上 chmod 语义有限：写失败不阻断（mode 已在创建时给 0600）。
   }

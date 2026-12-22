@@ -2,7 +2,8 @@
  * cov-200b / sandbox 残余缺口：外联凭据拒绝、重定向 fail-closed，以及 Windows 退出清理。
  */
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -10,6 +11,8 @@ import { test } from 'vitest';
 import { DangerousCommands } from '../../../../src/kernel/adapters/sandbox/dangerousCommands.ts';
 import { EgressBlockedError } from '../../../../src/kernel/adapters/sandbox/egressBlockedError.ts';
 import { NetworkEgressGuard } from '../../../../src/kernel/adapters/sandbox/networkEgressGuard.ts';
+import { MacOsSeatbeltSandbox } from '../../../../src/kernel/adapters/sandbox/macosSeatbeltSandbox.ts';
+import { SandboxExitCleanup } from '../../../../src/kernel/adapters/sandbox/sandboxExitCleanup.ts';
 import { WindowsNativeSandbox } from '../../../../src/kernel/adapters/sandbox/windowsNativeSandbox.ts';
 
 const publicGuard = (allowedHosts: readonly string[]): NetworkEgressGuard =>
@@ -42,20 +45,40 @@ test('NetworkEgressGuard：非法 Location 透传响应；redirect=error 与跳�
   await assert.rejects(guard.wrapFetch(loop)('http://example.com/'), /禁止继续重定向/u);
 });
 
-test('WindowsNativeSandbox：退出清理删除待清理命令文件（第二次调用复用已注册状态）', () => {
+const scriptOf = (command: string): string => {
+  const script = /--command-file "([^"]+)"/u.exec(command)?.[1];
+  assert.ok(script);
+  return script;
+};
+
+test('两个沙箱后端共用一个退出监听，各自释放最后一个工件后注销', () => {
   const directory = mkdtempSync(join(tmpdir(), 'attestkern-200b-sandbox-'));
+  const events = new EventEmitter();
+  const exitCleanup = new SandboxExitCleanup(events);
+  const win = new WindowsNativeSandbox(directory, { platform: 'win32', locateCli: () => 'cli', exitCleanup });
+  const mac = new MacOsSeatbeltSandbox(directory, exitCleanup);
   try {
-    const script = join(directory, 'run.cmd');
-    writeFileSync(script, '@echo off\n');
-    const internals = WindowsNativeSandbox as unknown as {
-      trackScript(path: string): void;
-      cleanupPendingScripts(): void;
-    };
-    internals.trackScript(script);
-    internals.trackScript(script);
-    internals.cleanupPendingScripts();
-    assert.equal(existsSync(script), false);
+    const first = scriptOf(win.wrapCommand('one', directory));
+    const second = scriptOf(win.wrapCommand('two', directory));
+    const profile = /sandbox-exec' '-f' '([^']+)'/u.exec(mac.wrapCommand('three', directory))?.[1];
+    assert.ok(profile && existsSync(profile));
+    assert.equal(events.listenerCount('exit'), 1);
+    win.releaseWrappedCommand('one', directory);
+    assert.equal(existsSync(first), false);
+    assert.equal(existsSync(second), true);
+    mac.releaseWrappedCommand('three', directory);
+    assert.equal(events.listenerCount('exit'), 1);
+    assert.equal(existsSync(profile), false);
+    events.emit('exit');
+    assert.equal(existsSync(second), false);
+    assert.equal(events.emit('exit'), false);
+    win.wrapCommand('four', directory);
+    assert.equal(events.listenerCount('exit'), 1);
+    win.dispose();
+    assert.equal(events.listenerCount('exit'), 0);
   } finally {
+    win.dispose();
+    mac.dispose();
     rmSync(directory, { recursive: true, force: true });
   }
 });
@@ -67,10 +90,12 @@ test('DangerousCommands：转义形态在短语层未命中时仍走结构层旗
 });
 
 test('WindowsNativeSandbox：待清理文件已被删除时 exit 清理不抛', () => {
-  const internals = WindowsNativeSandbox as unknown as {
-    trackScript(path: string): void;
-    cleanupPendingScripts(): void;
-  };
-  internals.trackScript(join(tmpdir(), 'attestkern-200b-missing-script.cmd'));
-  internals.cleanupPendingScripts();
+  const events = new EventEmitter();
+  const win = new WindowsNativeSandbox(tmpdir(), {
+    platform: 'win32', locateCli: () => 'cli', exitCleanup: new SandboxExitCleanup(events),
+  });
+  const file = scriptOf(win.wrapCommand('test', tmpdir()));
+  rmSync(file);
+  assert.doesNotThrow(() => events.emit('exit'));
+  assert.equal(events.listenerCount('exit'), 0);
 });

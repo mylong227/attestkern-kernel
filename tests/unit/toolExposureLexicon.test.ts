@@ -8,15 +8,32 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import { ToolExposureLexicon } from '../../src/kernel/core/toolExposureLexicon/toolExposureLexicon.ts';
+import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.ts';
+import { TextCatalog } from '../../src/kernel/util/textCatalog.ts';
+import { ToolExposureLexicon, toolExposureLexicon } from '../../src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts';
+
+test('tool-exposure：各规划器使用独立快照，后续修改源数据不会改写已加载的词表', () => {
+  const keywords = ['alpha'];
+  const reasons = { noTools: 'first', noCategoryHit: 'none', matched: 'match' };
+  const data = { categories: [{ id: 'files', hint: 'files', keywords, tools: ['read_file'] }], reasons };
+  const first = new ToolExposurePlanner(new ToolExposureLexicon(new TextCatalog({ json: () => data })));
+  keywords[0] = 'beta';
+  reasons.noTools = 'second';
+  const second = new ToolExposurePlanner(new ToolExposureLexicon(new TextCatalog({ json: () => data })));
+  assert.deepEqual(first.defaultCategories[0]?.keywords, ['alpha']);
+  assert.ok(Object.isFrozen(first.defaultCategories[0]?.keywords));
+  assert.deepEqual(second.defaultCategories[0]?.keywords, ['beta']);
+  assert.equal(first.plan({ taskText: '', tools: [] }).reason, 'first');
+  assert.equal(second.plan({ taskText: '', tools: [] }).reason, 'second');
+});
 
 test('tool-exposure：类别 id 稳定且每个类别有提示语与关键词', () => {
-  const data = ToolExposureLexicon.load();
+  const categories = toolExposureLexicon.categories();
   assert.deepEqual(
-    data.categories.map((category) => category.id),
+    categories.map((category) => category.id),
     ['files', 'search', 'exec', 'web', 'visual', 'delegate', 'planning', 'memory', 'meta'],
   );
-  for (const category of data.categories) {
+  for (const category of categories) {
     assert.ok(category.hint.length > 0, `类别 ${category.id} 缺提示语`);
     assert.ok(category.keywords.length > 0, `类别 ${category.id} 缺关键词`);
   }
@@ -24,7 +41,7 @@ test('tool-exposure：类别 id 稳定且每个类别有提示语与关键词', 
 
 test('tool-exposure：词表引用的工具名全部已登记', () => {
   const registered = new Set<string>(Object.values(TOOL_NAMES));
-  for (const category of ToolExposureLexicon.categories()) {
+  for (const category of toolExposureLexicon.categories()) {
     for (const tool of category.tools) {
       assert.equal(registered.has(tool), true, `类别 ${category.id} 引用了未登记工具 ${tool}`);
     }
@@ -33,11 +50,11 @@ test('tool-exposure：词表引用的工具名全部已登记', () => {
 
 test('tool-exposure：判定理由模板逐字渲染', () => {
   assert.equal(
-    ToolExposureLexicon.reason('noCategoryHit', { count: '33' }),
+    toolExposureLexicon.reason('noCategoryHit', { count: '33' }),
     '无类别命中 ⇒ 全部 33 个工具可见（fail-safe，不少给）',
   );
   assert.equal(
-    ToolExposureLexicon.reason('matched', {
+    toolExposureLexicon.reason('matched', {
       categories: 'files,exec',
       kept: '13',
       total: '33',

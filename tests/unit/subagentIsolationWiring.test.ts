@@ -10,6 +10,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { ConfigSnapshotComposer } from '../../src/kernel/composition/configSnapshotComposer.ts';
+import { ENV, KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
+import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 import { SubagentRuntimeFactory } from '../../src/kernel/subagent/subagentRuntimeFactory.ts';
 import { SubagentTool } from '../../src/kernel/adapters/tool/workflow/subagentTool.ts';
 import { ToolSubset } from '../../src/kernel/subagent/toolSubset.ts';
@@ -156,4 +159,39 @@ test('R3-U6：ToolSubset 转发装饰端口的 lastFailure', () => {
     execute: async () => ({ callId: 'c1', ok: true }),
   };
   assert.equal(new ToolSubset(bare, new Set(['write_file'])).lastFailure('s'), undefined);
+});
+
+test('子代理继承父级启动策略与超时，独立保留步数，忽略委派时的环境', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'subagent-startup-'));
+  try {
+    const ports = factoryPortsOf(root, { check: async () => ({ allowed: true }) });
+    const startup = ConfigSnapshotComposer.compose({ toolCallTimeoutMs: 0 } as AttestConfig, {
+      [ENV.intentPolicy]: 'enforce',
+      [ENV.loopMaxMs]: '77',
+      PRIVATE_VALUE: 'do-not-serialize',
+      [ENV.approvalSuspend]: '1',
+      [ENV.nativeTokenAccounting]: 'true',
+    }).startup;
+    const runtime = KernelEnv.withSnapshot({ [ENV.intentPolicy]: 'off', [ENV.loopMaxMs]: '99' }, () =>
+      new SubagentRuntimeFactory().build({ ...ports, startup }, ports.tools, ports.events, 2));
+    try {
+      assert.equal(runtime.config.maxSteps, 2);
+      assert.equal(runtime.config.toolCallTimeoutMs, 0);
+      assert.equal(runtime.config.approvalSuspend, true);
+      assert.equal(runtime.config.nativeTokenAccounting, true);
+      assert.equal(runtime.contextPolicy, startup.contextPolicy);
+      assert.equal(runtime.retrievalContextPolicy, startup.retrievalContextPolicy);
+      assert.equal(runtime.flags, startup.flags);
+      assert.equal(runtime.flags?.loopMaxMs, 77);
+      assert.equal(runtime.intentPolicyMode, 'enforce');
+      assert.equal(runtime.envSnapshot, startup.envSnapshot);
+      assert.equal(runtime.envSnapshot?.['PRIVATE_VALUE'], 'do-not-serialize');
+      assert.ok(!JSON.stringify(startup).includes('do-not-serialize'));
+      assert.equal(runtime.repoMapInjectorFactory, startup.repoMapInjectorFactory);
+    } finally {
+      await runtime.dispose?.();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  }
 });

@@ -20,6 +20,15 @@ const ORDER: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 }
 const traceStorage = new AsyncLocalStorage<string | undefined>();
 
 export class Logger {
+  private readonly warned = new WeakSet<object>();
+
+  /** 按事件定义的对象身份去重。不同日志实例互不影响，也不保留已释放的事件。 */
+  public warnOnce(event: { readonly message: string; readonly fields: Readonly<Record<string, unknown>> }): void {
+    if (this.warned.has(event)) return;
+    this.warned.add(event);
+    this.warn(event.message, event.fields);
+  }
+
   public constructor(
     private readonly minLevel: LogLevel = Logger.envLevel(),
     private readonly sink: LogSink = (line) => {

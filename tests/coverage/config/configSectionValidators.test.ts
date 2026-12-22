@@ -19,7 +19,7 @@ import { CapFlowConfigValidator } from '../../../src/kernel/config/capflowConfig
 import { ContextPolicyConfigValidator } from '../../../src/kernel/config/contextPolicyConfigValidator.ts';
 import type { FileConfig } from '../../../src/kernel/config/configFile.ts';
 import { decisionEngineConfigValidator } from '../../../src/kernel/config/decisionEngineConfigValidator.ts';
-import { DpapiConfig } from '../../../src/kernel/config/dpapiConfig.ts';
+import { dpapiConfig } from '../../../src/kernel/config/dpapiConfig.ts';
 import { interjectionConfigValidator } from '../../../src/kernel/config/interjectionConfigValidator.ts';
 import { limitsConfigValidator } from '../../../src/kernel/config/limitsConfigValidator.ts';
 import { McpAuthConfigValidator } from '../../../src/kernel/config/mcpAuthConfigValidator.ts';
@@ -785,9 +785,9 @@ test('providerPresetValidator：未声明 / 非数组 / 非法条目 / 合法追
 
 test('DpapiConfig：非 dpapi 字段的读写路径不改动配置', () => {
   const cfg = asConfig({ model: 'm' });
-  const sealed = DpapiConfig.seal(cfg) as unknown as Record<string, unknown>;
+  const sealed = dpapiConfig.seal(cfg) as unknown as Record<string, unknown>;
   assert.deepEqual(sealed, { model: 'm' });
-  const opened = DpapiConfig.open(cfg) as unknown as Record<string, unknown>;
+  const opened = dpapiConfig.open(cfg) as unknown as Record<string, unknown>;
   assert.deepEqual(opened, { model: 'm' });
 });
 
@@ -795,7 +795,7 @@ test.skipIf(process.platform !== 'win32')(
   'DpapiConfig：密文不可解密时给出可行动的配置错误（不是静默空值）',
   () => {
     assert.throws(
-      () => DpapiConfig.open(asConfig({ apiKeyDpapi: 'not-a-cipher' })),
+      () => dpapiConfig.open(asConfig({ apiKeyDpapi: 'not-a-cipher' })),
       (error: unknown) => {
         assert.ok(error instanceof Error);
         assert.ok(
@@ -813,7 +813,7 @@ test.skipIf(process.platform !== 'win32')(
   () => {
     // `open` 的删密文分支只在 DPAPI 可用（win32）时执行：非 Windows 直接原样返回配置，
     // 明文/密文并存是合法中间态（该不变量由 Windows 侧钉住，POSIX 上跳过）。
-    const opened = DpapiConfig.open(
+    const opened = dpapiConfig.open(
       asConfig({ providerKeys: { deepseek: 'plain' }, providerKeysDpapi: { deepseek: 'cipher' } }),
     ) as unknown as Record<string, unknown>;
     assert.deepEqual(opened['providerKeys'], { deepseek: 'plain' });

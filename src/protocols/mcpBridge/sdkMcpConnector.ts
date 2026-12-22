@@ -33,6 +33,7 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * 官方 SDK MCP 连接器：stdio / 远端 url 二形态，握手失败抛错并关闭底层资源。
  */
 export class SdkMcpConnector implements McpConnectorPort {
+  private readonly auth = new McpAuthProvider();
   /** 缺省客户端元数据。 */
   private static readonly DEFAULT_CLIENT = { name: 'attestkern', version: '0.1.0' };
 
@@ -65,7 +66,7 @@ export class SdkMcpConnector implements McpConnectorPort {
       ...(this.deps.host !== undefined ? { host: this.deps.host } : {}),
     };
     if (server.url !== undefined) {
-      const headers = await McpAuthProvider.headersOf(
+      const headers = await this.auth.headersOf(
         server,
         this.deps.host?.env.current() ?? {},
         undefined,

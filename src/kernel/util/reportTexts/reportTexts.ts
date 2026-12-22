@@ -1,8 +1,8 @@
-import { BootstrapTexts } from "../bootstrapTexts.ts";
+import { bootstrapTexts } from "../bootstrapTexts.ts";
 import type { ModelProbeTextKey } from "../reportTexts/modelProbeTextKey.ts";
 import type { SandboxCapabilityTextKey } from "../reportTexts/sandboxCapabilityTextKey.ts";
 import type { WorkspaceTrustTextKey } from "../reportTexts/workspaceTrustTextKey.ts";
-import { TextCatalog } from "../textCatalog.ts";
+import { TextCatalog, textCatalog } from "../textCatalog.ts";
 import type { ReportTextsData } from "./reportTextsData.ts";
 import { reportTextsShape } from "./reportTextsValues.ts";
 
@@ -13,10 +13,10 @@ export class ReportTexts {
 
   /** 取已校验数据（首次读盘并校验；复用统一缓存的失败语义）。 */
   public static load(): ReportTextsData {
-    return TextCatalog.load(
+    return textCatalog.load(
       'report-texts',
       reportTextsShape,
-      BootstrapTexts.get('reportTexts.shapeHint'),
+      bootstrapTexts.get('reportTexts.shapeHint'),
     );
   }
 

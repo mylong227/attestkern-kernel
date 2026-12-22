@@ -1,4 +1,4 @@
-import { BootstrapTexts } from "../bootstrapTexts.ts";
+import { bootstrapTexts } from "../bootstrapTexts.ts";
 import type { ChecklistTextKey } from "../harnessTexts/checklistTextKey.ts";
 import type { CompactionTextKey } from "../harnessTexts/compactionTextKey.ts";
 import type { CompletionTextKey } from "../harnessTexts/completionTextKey.ts";
@@ -15,7 +15,7 @@ import type { ReviewTextKey } from "../harnessTexts/reviewTextKey.ts";
 import type { RuntimeTextKey } from "../harnessTexts/runtimeTextKey.ts";
 import type { SyntheticMessagesTextKey } from "../harnessTexts/syntheticMessagesTextKey.ts";
 import type { WorkflowTextKey } from "../harnessTexts/workflowTextKey.ts";
-import { TextCatalog } from "../textCatalog.ts";
+import { TextCatalog, textCatalog } from "../textCatalog.ts";
 import type { HarnessTextsData } from "./harnessTextsData.ts";
 import { harnessTextsShape } from "./harnessTextsValues.ts";
 
@@ -26,10 +26,10 @@ export class HarnessTexts {
 
   /** 取文案目录（首次读盘并校验；复用统一文案目录的加载/缓存/失败语义）。 */
   public static load(): HarnessTextsData {
-    return TextCatalog.load(
+    return textCatalog.load(
       'harness-texts',
       harnessTextsShape,
-      BootstrapTexts.get('harnessTexts.shapeHint'),
+      bootstrapTexts.get('harnessTexts.shapeHint'),
     );
   }
 

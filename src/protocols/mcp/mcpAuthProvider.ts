@@ -10,6 +10,7 @@
  */
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 import type { McpProtectedResourceMetadata, McpAuthConfig } from '../../contracts/ports/mcp/mcpAuthConfig.ts';
+import { createHash } from 'node:crypto';
 import { McpOAuthTokenClient, type OAuthAccessToken } from './mcpOAuthTokenClient.ts';
 import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
 import { McpAuthTokenStore } from './mcpAuthTokenStore.ts';
@@ -23,9 +24,13 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export const MCP_AUTH_UNAVAILABLE = 'MCP_AUTH_UNAVAILABLE';
 
 /**
- * MCP 认证解析器（无状态，可并发）。
+ * 每个 SDK 连接器独立持有凭据缓存，连接器释放后缓存随之回收。
  */
 export class McpAuthProvider {
+  public constructor(
+    private readonly storeFor: (path: string) => McpAuthTokenStore = (path) => new McpAuthTokenStore(path),
+  ) {}
+
   /**
    * 解析请求头（async：oauth client credentials 可能需要取令牌）。
    * @param server 服务器配置。
@@ -37,7 +42,7 @@ export class McpAuthProvider {
    * @returns 请求头（含 Authorization，若配置了认证）。
    * @throws 认证令牌缺失/空白时抛 `MCP_AUTH_UNAVAILABLE: ...`；令牌端点失败抛 `MCP_OAUTH_TOKEN_FAILED`。
    */
-  public static async headersOf(
+  public async headersOf(
     server: McpServerConfig,
     env: Record<string, string | undefined>,
     now: number = Date.now(),
@@ -49,7 +54,7 @@ export class McpAuthProvider {
     if (server.auth === undefined || server.auth.type === 'none') {
       return headers;
     }
-    const token = await McpAuthProvider.tokenOf(server, env, now, fetchImpl, logger, homeDir);
+    const token = await this.tokenOf(server, env, now, fetchImpl, logger, homeDir);
     if (token === undefined) {
       throw new AttestError(ErrorCode.NOT_CONFIGURED, 
         `${String(MCP_AUTH_UNAVAILABLE)}: 服务器 "${String(server.name)}" 配置了 ${String(server.auth.type)} 认证，但没有可用令牌；` +
@@ -64,10 +69,10 @@ export class McpAuthProvider {
   }
 
   /** 令牌缓存（按 server + tokenEndpoint + scopes；有界，避免长期运行无限增长）。 */
-  private static readonly tokenCache = new Map<string, OAuthAccessToken>();
+  private readonly tokenCache = new Map<string, OAuthAccessToken>();
 
   /** 缓存上限。 */
-  private static readonly MAX_CACHE = 50;
+  private readonly MAX_CACHE = 50;
 
   /**
    * 通过 RFC 9728 发现受保护资源元数据。
@@ -76,7 +81,7 @@ export class McpAuthProvider {
    * @returns 元数据。
    * @throws HTTP 非 2xx / JSON 非法 / 缺 resource 或 authorization_servers 时抛错。
    */
-  public static async discoverProtectedResource(
+  public async discoverProtectedResource(
     resourceUrl: string,
     fetchImpl: typeof fetch = fetch,
   ): Promise<McpProtectedResourceMetadata> {
@@ -146,7 +151,7 @@ export class McpAuthProvider {
    * @param fetchImpl fetch 注入。
    * @returns 未过期或刷新后的访问令牌；不可用时 undefined。
    */
-  private static async storedOauthToken(
+  private async storedOauthToken(
     server: McpServerConfig,
     auth: McpAuthConfig,
     env: Record<string, string | undefined>,
@@ -158,7 +163,7 @@ export class McpAuthProvider {
     if (auth.type !== 'oauth') return undefined;
     const resource = auth.resource ?? server.url;
     if (resource === undefined) return undefined;
-    const store = new McpAuthTokenStore(
+    const store = this.storeFor(
       env[ENV.mcpTokensFile] ?? McpAuthTokenStore.defaultPath(homeDir ?? env[ENV.home] ?? ''),
     );
     // 2026-07-28：凭据绑定签发它的授权服务器，跨 issuer 一律不复用（fail-closed 重授权）。
@@ -230,7 +235,7 @@ export class McpAuthProvider {
    * @param fetchImpl fetch 注入。
    * @returns 非空令牌或 undefined。
    */
-  private static async tokenOf(
+  private async tokenOf(
     server: McpServerConfig,
     env: Record<string, string | undefined>,
     now: number,
@@ -252,7 +257,7 @@ export class McpAuthProvider {
       if (value !== undefined && value !== '') return value;
     }
     if (auth.type === 'oauth') {
-      const stored = await McpAuthProvider.storedOauthToken(server, auth, env, now, fetchImpl, logger, homeDir);
+      const stored = await this.storedOauthToken(server, auth, env, now, fetchImpl, logger, homeDir);
       if (stored !== undefined) return stored;
     }
     if (auth.type !== 'oauth' || auth.tokenEndpoint === undefined || auth.clientId === undefined) {
@@ -266,18 +271,21 @@ export class McpAuthProvider {
           : undefined;
     const secret = secretRaw?.trim();
     if (secret === undefined || secret === '') return undefined;
-    const key = [
-      server.name,
+    // 凭据变更后不能命中旧令牌，缓存键不保留明文密钥。
+    const key = JSON.stringify([
+      server.name, server.url, homeDir ?? env[ENV.home], env[ENV.mcpTokensFile],
+      createHash('sha256').update(secret).digest('hex'),
       auth.authorizationServer ?? '',
       auth.tokenEndpoint,
       auth.clientId,
       auth.resource ?? '',
-      (auth.scopes ?? []).join(' '),
-    ].join('\0');
-    const cached = McpAuthProvider.tokenCache.get(key);
+      auth.scopes ?? [],
+    ]);
+    const cached = this.tokenCache.get(key);
     if (cached !== undefined && cached.expiresAt > now + 30_000) {
       return cached.accessToken;
     }
+    this.tokenCache.delete(key);
     const token = await McpOAuthTokenClient.clientCredentials(
       {
         tokenEndpoint: auth.tokenEndpoint,
@@ -289,11 +297,11 @@ export class McpAuthProvider {
       },
       now,
     );
-    McpAuthProvider.tokenCache.set(key, token);
-    while (McpAuthProvider.tokenCache.size > McpAuthProvider.MAX_CACHE) {
-      const first = McpAuthProvider.tokenCache.keys().next().value;
+    this.tokenCache.set(key, token);
+    while (this.tokenCache.size > this.MAX_CACHE) {
+      const first = this.tokenCache.keys().next().value;
       if (first === undefined) break;
-      McpAuthProvider.tokenCache.delete(first);
+      this.tokenCache.delete(first);
     }
     return token.accessToken;
   }

@@ -9,7 +9,7 @@ import { BrowserAvailability } from '../../../../src/kernel/adapters/browser/bro
 import { BrowserNavigationGuard } from '../../../../src/kernel/adapters/browser/browserNavigationGuard.ts';
 import { BrowserObservations } from '../../../../src/kernel/adapters/browser/browserObservations.ts';
 import { CdpBrowserActions } from '../../../../src/kernel/adapters/browser/cdpBrowserActions.ts';
-import { ChromeLocator } from '../../../../src/kernel/adapters/browser/chromeLocator.ts';
+import { chromeLocator } from '../../../../src/kernel/adapters/browser/chromeLocator.ts';
 import { DEFAULT_SSRF_POLICY } from '../../../../src/kernel/security/ssrfPolicy.ts';
 
 test('BrowserAvailability：无注入时用环境与默认定位；hostOf/summarize 边界', async () => {
@@ -47,7 +47,7 @@ test('BrowserObservations：console 事件缺 args 时不抛且记录类型', ()
 });
 
 test('ChromeLocator：win32 缺环境变量时回落到标准安装目录', () => {
-  const candidates = ChromeLocator.candidates({ platform: 'win32', env: {}, exists: () => false });
+  const candidates = chromeLocator.candidates({ platform: 'win32', env: {}, exists: () => false });
   assert.equal(candidates.some((candidate) => candidate.includes('C:\\Program Files')), true);
 });
 

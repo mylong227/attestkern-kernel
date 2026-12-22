@@ -31,8 +31,12 @@ export class HashChain {
    */
   public static readonly GENESIS = '0'.repeat(64);
 
-  /** 空串 key 的告警是否已发过（同进程只发一次，避免每行日志都刷）。 */
-  private static emptyKeyWarned = false;
+  private static readonly EMPTY_KEY_WARNING = Object.freeze({
+    message: 'audit.hash_chain.empty_hmac_key',
+    fields: Object.freeze({
+      note: `HMAC key 为空串：按「显式不启用」处理，链只有完整性检测（可整链重算）。要防篡改请配置非空密钥；不想要 HMAC 就传 undefined。`,
+    }),
+  });
 
   /**
    * 常量时间比较两段摘要（单一实现：委托 {@link DigestEquals.same}）。
@@ -63,7 +67,7 @@ export class HashChain {
    *
    * 2026-11-08 审计 P3（空串静默降级）：`key === ''` 曾被与 `undefined` 同等对待而**无任何提示**——
    * 运维把「没配到密钥」的空环境变量传进来，链就静默退回无密钥完整性检测（可整链重算）。
-   * 现在：`undefined` 仍表示「显式不启用」（无噪音）；空串也按禁用处理，但**每次进程告警一次**，
+   * 现在：`undefined` 仍表示「显式不启用」（无噪音）；空串也按禁用处理，但**每个日志实例告警一次**，
    * 让「我以为有 HMAC」的错觉当场暴露。哈希结果与旧实现一致（不改变已落盘链的可验证性）。
    *
    * @param prev 前一条记录的哈希（首条传 {@link HashChain.GENESIS}）。
@@ -75,26 +79,11 @@ export class HashChain {
   public static hash(prev: string, canonical: string, sep: string, key?: string): string {
     if (key !== undefined) {
       if (key === '') {
-        HashChain.warnEmptyKeyOnce();
+        log.warnOnce(HashChain.EMPTY_KEY_WARNING);
       } else {
         return createHmac('sha256', key).update(prev).update(sep).update(canonical).digest('hex');
       }
     }
     return createHash('sha256').update(prev).update(sep).update(canonical).digest('hex');
-  }
-
-  /**
-   * 空串 HMAC key 的**一次性**告警（不改变返回值语义：仍按无密钥链计算）。
-   *
-   * @returns 无返回值。
-   */
-  private static warnEmptyKeyOnce(): void {
-    if (HashChain.emptyKeyWarned) {
-      return;
-    }
-    HashChain.emptyKeyWarned = true;
-    log.warn('audit.hash_chain.empty_hmac_key', {
-      note: `HMAC key 为空串：按「显式不启用」处理，链只有完整性检测（可整链重算）。要防篡改请配置非空密钥；不想要 HMAC 就传 undefined。`,
-    });
   }
 }

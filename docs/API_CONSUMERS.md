@@ -33,7 +33,7 @@
 | 入口 | 其他证据与归属 |
 | --- | --- |
 | 顶层 | SDK 签名快照，README 和一致性脚本 |
-| `/runtime` | 会话租约兼容和[旧子路径导出检查](../tests/contract/bplusRemainderWiring.test.ts) |
+| `/runtime` | 会话租约兼容、[旧子路径导出检查](../tests/contract/bplusRemainderWiring.test.ts)和[插件读包与装载契约](../tests/contract/pluginRuntime.test.ts) |
 | `/adapters` | 模型注册单元测试和存量适配器导入 |
 | `/contracts` | [旧入口兼容测试](../tests/unit/contractsPublic.test.ts)检查运行时导出和类型导入 |
 | `/protocols` | [旧入口覆盖测试](../tests/coverage/wave4/receipts-evolution/zero/rootEntries.zero.test.ts)仍使用 |

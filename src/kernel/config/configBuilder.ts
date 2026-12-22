@@ -1,8 +1,8 @@
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
-import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import { ROUTER_STRATEGIES } from '../../contracts/ports/model/routerStrategy.ts';
 import { RetryingModel } from '../adapters/model/retryingModel.ts';
+import type { ModelAccessConfig } from './slices/modelAccessConfig.ts';
 import { ModelAccessProjection } from './slices/modelAccessProjection.ts';
 import { BudgetedModel } from '../adapters/model/budgetedModel.ts';
 import { CircuitBreakingModel } from '../adapters/model/circuitBreakingModel.ts';
@@ -27,10 +27,9 @@ import type { RoutePrice } from '../../contracts/ports/model/routePrice.ts';
 import { DefaultPromptFragments } from './defaultPromptFragments.ts';
 import type { ModelRouterConfig } from './configFile.ts';
 import { endpointDefaults } from '../util/endpointDefaults.ts';
+import type { LspLimits } from '../../contracts/ports/config/runtimeLimits/lspLimits.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
-import type { EscalationPort } from '../../contracts/ports/runtime/escalation/escalationPort.ts';
-import type { PlanPort } from '../../contracts/ports/runtime/plan/planPort.ts';
 import { join } from 'node:path';
 import type { SpillPort } from '../../contracts/ports/memory/spill/spillPort.ts';
 import { DenyApproval } from '../adapters/approval/denyApproval.ts';
@@ -40,19 +39,16 @@ import { RuleApproval } from '../adapters/approval/ruleApproval.ts';
 import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import { TurnDiffHooks } from '../adapters/diff/turnDiffHooks.ts';
 import { ToolHookRunner } from '../core/toolHookRunner.ts';
-import { FileSpill, DEFAULT_SPILL_MAX_FILES } from '../adapters/spill/fileSpill.ts';
+import { ConfigPolicyDefaults } from '../core/configPolicyDefaults.ts';
+import { FileSpill } from '../adapters/spill/fileSpill.ts';
 import { MemorySpill } from '../adapters/spill/memorySpill.ts';
-import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
-import type { ToolResultSpillerPort } from '../../contracts/ports/context/toolResultSpillerPort.ts';
 import { DEFAULT_GOAL_MAX_ITERATIONS } from '../autonomy/goalRunner.ts';
 import type { LspPort } from '../../contracts/ports/tool/lsp/lspPort.ts';
-import type { AuthZenPolicyEvaluator } from '../../contracts/ports/security/authzen/authZenPolicyEvaluator.ts';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import { Ed25519AgentIdentity } from '../adapters/identity/ed25519AgentIdentity.ts';
 import { LspProcessAdapter } from '../adapters/lsp/lspProcessAdapter.ts';
 import { LspUri } from '../adapters/lsp/lspUri.ts';
 import type { UserResponder } from '../../contracts/ports/runtime/userResponder/userResponder.ts';
-import type { TodoPort } from '../../contracts/ports/runtime/todo/todoPort.ts';
 import { ConsoleUserResponder } from '../adapters/user/consoleUserResponder.ts';
 import { DefaultUserResponder } from '../adapters/user/defaultUserResponder.ts';
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
@@ -79,7 +75,10 @@ export class ConfigBuilder {
   /**
    * @param adapters 模型适配器注册表；缺省为默认表。
    */
-  public constructor(adapters: ModelAdapterRegistry = createModelAdapterRegistry()) {
+  public constructor(
+    adapters: ModelAdapterRegistry = createModelAdapterRegistry(),
+    private readonly modelAccess?: ModelAccessConfig,
+  ) {
     this.adapters = adapters;
   }
 
@@ -193,7 +192,7 @@ export class ConfigBuilder {
     // 阶段 1 首条垂直链：重试/熔断的开关与参数经 modelAccessSlice 单源解析（默认值、
     // 范围、跨字段约束归 schema），本方法只读已解析值，不再有 `?? DEFAULT_*` 散点。
     // 行为等价：retry/circuit 默认开、显式 false 关闭；maxDelayMs/jitter 仍取适配器默认。
-    const access = ModelAccessProjection.of(partial);
+    const access = this.modelAccess ?? ModelAccessProjection.of(partial);
     if (access.retryEnabled) {
       decorated = new RetryingModel(decorated, {
         maxAttempts: access.maxAttempts,
@@ -414,12 +413,12 @@ export class ConfigBuilder {
    * 服务器由用户自备——这是无第三方依赖铁律下接入 LSP 的唯一合规方式；不配则端口为 undefined，LSP 工具不注册。
    * rootUri 缺省用 workspaceRoot 推导的 file:// URI。
    */
-  public buildLsp(partial: AttestConfig): LspPort | undefined {
+  public buildLsp(partial: AttestConfig, limits?: LspLimits): LspPort | undefined {
     if (partial.lspServer === undefined || partial.lspServer.serverCommand.trim() === '') {
       return undefined;
     }
     // 运维限制（2026-10-30 数据化）：请求/诊断超时走 `limits.lsp`（配置 > env > 数据默认值）。
-    const lspLimits = runtimeLimits.resolve(partial.limits).lsp;
+    const lspLimits = limits ?? runtimeLimits.resolve(partial.limits).lsp;
     return new LspProcessAdapter(
       {
         serverCommand: partial.lspServer.serverCommand,
@@ -452,27 +451,19 @@ export class ConfigBuilder {
     return process.stdout.isTTY ? new ConsoleUserResponder() : new DefaultUserResponder();
   }
 
-  /**
-   * 构造子智能体端口种子：`tools` 字段留空，由 `defaultTools` 回填为正在构造的注册表——
-   * 子代工具子集需从父工具集裁剪，故此处存在构造期循环引用（运行时解引用，无害）。
-   */
-  public seedOf(
+  /** 同一次启动只生成一个身份。委派显式签发端口优先，否则沿用这个身份。 */
+  public assembleAgents(
     partial: AttestConfig,
-    approvals: ApprovalPort,
-    sandbox: SandboxPort,
-    events: EventPort,
-    spill: SpillPort,
-    spiller: ToolResultSpillerPort,
-    escalation: EscalationPort,
-    elevatedSandbox: SandboxPort,
-    longTermMemory: LongTermMemoryPort,
+    ports: Pick<SubagentPortSeed,
+      'approvals' | 'sandbox' | 'events' | 'spill' | 'spiller' | 'escalation' | 'elevatedSandbox' |
+      'longTermMemory' | 'plan' | 'planMode' | 'todo' | 'userResponder' | 'authZenPolicy'
+    >,
     costBudget: CostBudget | undefined,
-    plan: PlanPort,
-    planMode: boolean,
-    todo?: TodoPort | undefined,
-    userResponder?: UserResponder | undefined,
-    authZenPolicy?: AuthZenPolicyEvaluator | undefined,
-  ): SubagentPortSeed {
+  ) {
+    const identity = this.buildIdentity(partial);
+    const shared = this.sharedSettings(partial, identity);
+    const { approvals, sandbox, events, spill, spiller, escalation, elevatedSandbox,
+      longTermMemory, plan, planMode, todo, userResponder, authZenPolicy } = ports;
     const rbacRole = partial.rbac?.enabled === true ? partial.rbac.role : undefined;
     const rolePolicy =
       partial.rbac?.enabled === true
@@ -481,29 +472,24 @@ export class ConfigBuilder {
             ...(partial.rbac.roles !== undefined ? { roles: partial.rbac.roles } : {}),
           })
         : undefined;
-    return {
+    const seed: SubagentPortSeed = {
+      ...shared,
+      // 子代独立持有重试和熔断状态，与父级共用解析策略和预算。
       model: this.buildModel(partial, costBudget),
-      storage: partial.storage,
       events,
       sandbox,
       approvals,
       spill,
       spiller,
-      workspaceRoot: partial.workspaceRoot,
-      maxSteps: partial.maxSteps ?? 0,
       escalation,
       elevatedSandbox,
       longTermMemory,
-      ...(partial.longTermMemoryScope !== undefined ? { longTermMemoryScope: partial.longTermMemoryScope } : {}),
       ...(rolePolicy !== undefined ? { rolePolicy, role: rbacRole } : {}),
       ...(authZenPolicy !== undefined ? { authZenPolicy } : {}),
       // todo / responder 透传（2026-11-01 接线收口）：子代「待办未完成」纠偏必须读
       // `todo_write` 写入的同一端口；responder 透传防子代重建工具集时提问退化为占位答案。
       todo,
       userResponder,
-      goalMaxIterations: partial.goalMaxIterations ?? DEFAULT_GOAL_MAX_ITERATIONS,
-      // 运维限制段随种子下发（工具级可配限额，如 web_fetch 的缺省超时/字节上限）。
-      limits: partial.limits,
       // 父子树（alpha.21）：宿主注入则编排器写入同一实例，编队面可查运行中子会话。
       tree: partial.subagentTree,
       // 计划门禁透传（2026-10-01 审计）：子代工具集在装配期就拿不到父级计划状态的话，
@@ -515,8 +501,27 @@ export class ConfigBuilder {
       // 并把「不是内部或外部命令」误判成「隔离 shell 不可用」回传主代理（主代理照抄进最终答复）。
       // 只给环境段而不是整段编码 SOP：子代工具集是裁剪过的，整段 SOP 会指向它没有的工具。
       fragments: DefaultPromptFragments.environmentFragment(),
+      // R2 proxy 档：env 开关下组合根回填的代理端口（子代 shell 与父同源，行为不漂移）。
+      // 未显式声明该字段的 ResolvedConfig 形态按 0 处理（guard 档）。
+      egressProxyPort: () => ({ port: partial.ssrfPolicy?.networkEgress?.proxyPort ?? 0, token: partial.ssrfPolicy?.networkEgress?.proxyToken ?? '' }),
+      subagent: {
+        maxDepth: partial.subagentMaxDepth,
+        maxConcurrency: partial.subagentConcurrency,
+        maxSteps: partial.subagentMaxSteps,
+      },
+    };
+    return { identity, shared, seed };
+  }
+
+  private sharedSettings(partial: AttestConfig, identity: AgentIdentityPort | undefined) {
+    return {
+      workspaceRoot: partial.workspaceRoot,
+      storage: partial.storage,
+      maxSteps: partial.maxSteps ?? ConfigPolicyDefaults.maxSteps,
+      goalMaxIterations: partial.goalMaxIterations ?? DEFAULT_GOAL_MAX_ITERATIONS,
+      longTermMemoryScope: partial.longTermMemoryScope,
       delegation: partial.delegation,
-      delegationSigner: partial.delegationSigner ?? this.buildIdentity(partial),
+      delegationSigner: partial.delegationSigner ?? identity,
       delegationPrincipal: partial.delegationPrincipal,
       delegationTrust: partial.delegationTrust,
       delegationRevocations: partial.delegationRevocations,
@@ -529,14 +534,6 @@ export class ConfigBuilder {
       ctaStepUp: partial.ctaStepUp,
       effectJournal: partial.effectJournal,
       turnTokenBudget: partial.turnTokenBudget,
-      // R2 proxy 档：env 开关下组合根回填的代理端口（子代 shell 与父同源，行为不漂移）。
-      // 未显式声明该字段的 ResolvedConfig 形态按 0 处理（guard 档）。
-      egressProxyPort: () => ({ port: partial.ssrfPolicy?.networkEgress?.proxyPort ?? 0, token: partial.ssrfPolicy?.networkEgress?.proxyToken ?? '' }),
-      subagent: {
-        maxDepth: partial.subagentMaxDepth,
-        maxConcurrency: partial.subagentConcurrency,
-        maxSteps: partial.subagentMaxSteps,
-      },
     };
   }
 
@@ -549,7 +546,7 @@ export class ConfigBuilder {
       return new MemorySpill();
     }
     return new FileSpill(join(partial.workspaceRoot, partial.spillDir ?? DEFAULT_SPILL_DIR), {
-      maxFiles: partial.spillMaxFiles ?? DEFAULT_SPILL_MAX_FILES,
+      maxFiles: partial.spillMaxFiles,
     });
   }
 }

@@ -6,32 +6,38 @@ import { CostBudgetDegradeAdapter } from '../adapters/model/costBudgetDegradeAda
 import { DEFAULT_FALLBACK_PRICE, RoutePricing } from '../adapters/model/routePricing.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
-import { configBuilder } from './configBuilder.ts';
+import { configBuilder, type ConfigBuilder } from './configBuilder.ts';
 import { ENV, KernelEnv } from './kernelEnv.ts';
 import { CostBudgetProjection } from './slices/costBudgetProjection.ts';
 
 export class BudgetModelAssembler {
-public static assemble(partial: AttestConfig): {
+  public static assemble(
+    partial: AttestConfig,
+    builder = configBuilder,
+    policy = CostBudgetProjection.of(partial),
+  ): {
     readonly costBudget: CostBudget | undefined;
     readonly budgetDegrade: BudgetDegradeSignal | undefined;
     readonly model: ModelPort;
     readonly reviewerModel: ModelPort | undefined;
   } {
-    const costBudget = BudgetModelAssembler.buildCostBudget(partial);
+    const costBudget = BudgetModelAssembler.buildCostBudget(partial, policy);
     // P5 自动降档：把预算计量桥成只读端口，注入 core 消费点（守住 `core → adapters` 红线）。
     // 无预算（costBudgetUsd 未设/非正）时不构造 ⇒ budgetDegrade 恒 undefined，零行为变更。
     const budgetDegrade: BudgetDegradeSignal | undefined =
       costBudget !== undefined ? new CostBudgetDegradeAdapter(costBudget) : undefined;
-    const model = configBuilder.buildModel(partial, costBudget);
+    const model = builder.buildModel(partial, costBudget);
     // VER-06：独立审查模型（2026-10-21）。`ATTESTKERN_REVIEW_MODEL` 命中 modelRouter entry 时
     // 单独构造一个 ModelPort，让 reviewer 与主模型**不同源**；未配置/未命中则返回 undefined，
     // Runtime 回退到主模型（仍保持干净上下文，只是不独立）。
-    const reviewerModel = BudgetModelAssembler.buildReviewerModel(partial, costBudget);
+    const reviewerModel = BudgetModelAssembler.buildReviewerModel(partial, costBudget, builder);
     return { costBudget, budgetDegrade, model, reviewerModel };
   }
 
-private static buildCostBudget(partial: AttestConfig): CostBudget | undefined {
-    const budget = CostBudgetProjection.of(partial);
+  private static buildCostBudget(
+    partial: AttestConfig,
+    budget: ReturnType<typeof CostBudgetProjection.of>,
+  ): CostBudget | undefined {
     if (budget.costBudgetUsd === undefined) {
       return undefined;
     }
@@ -67,6 +73,7 @@ private static buildCostBudget(partial: AttestConfig): CostBudget | undefined {
 private static buildReviewerModel(
     partial: AttestConfig,
     budget: CostBudget | undefined,
+    builder: ConfigBuilder,
   ): ModelPort | undefined {
     const requested = KernelEnv.raw(ENV.reviewModel)?.trim();
     if (requested === undefined || requested === '') return undefined;
@@ -80,8 +87,8 @@ private static buildReviewerModel(
     }
     try {
       // 与主模型同一装饰链：审查请求同样计入成本预算，并享有重试/熔断。
-      return configBuilder.decorateModel(
-        configBuilder.buildRouterAdapter(entry, partial.unconfiguredModel, partial.providerPresets),
+      return builder.decorateModel(
+        builder.buildRouterAdapter(entry, partial.unconfiguredModel, partial.providerPresets),
         partial,
         budget,
       );

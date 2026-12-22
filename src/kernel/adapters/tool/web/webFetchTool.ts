@@ -20,8 +20,8 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { EgressPolicy, type EgressPolicyOptions } from '../../../security/egressPolicy.ts';
-import { PinnedFetch } from '../../../security/pinnedFetch.ts';
+import { egressPolicy, type EgressPolicyOptions } from '../../../security/egressPolicy.ts';
+import { pinnedFetch } from '../../../security/pinnedFetch.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { HtmlToText } from '../../../util/htmlToText.ts';
 import { PdfTextExtractor } from '../../../util/pdfTextExtractor.ts';
@@ -140,7 +140,7 @@ export class WebFetchTool {
   }
 
   private fetch(url: string, maxBytes: number, timeoutMs: number, abort?: AbortSignal): Promise<FetchedDocument> {
-    const verdict = EgressPolicy.check(url, this.egressOptions());
+    const verdict = egressPolicy.check(url, this.egressOptions());
     if (verdict.blocked) {
       return Promise.reject(new Error(`egress 拦截: ${String(verdict.reason)}`));
     }
@@ -173,10 +173,10 @@ export class WebFetchTool {
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
     const signal = abort === undefined ? timeoutSignal : AbortSignal.any([timeoutSignal, abort]);
     for (let redirect = 0; redirect <= WebFetchTool.MAX_REDIRECT_HOPS; redirect += 1) {
-      const verdict = await EgressPolicy.resolve(current, this.egressOptions());
+      const verdict = await egressPolicy.resolve(current, this.egressOptions());
       if (verdict.blocked) throw new AttestError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: ${String(verdict.reason)}`);
       signal.throwIfAborted();
-      response = await PinnedFetch.run(current, {
+      response = await pinnedFetch.run(current, {
         headers: { accept: 'text/html,application/json,text/plain,*/*' },
         signal,
       }, verdict.addresses);

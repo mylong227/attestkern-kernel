@@ -8,15 +8,21 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
 import { ErrorMessage } from '../../util/errorMessage.ts';
 
 export class LongTaskCatalog {
+  private readonly files: Pick<typeof import('node:fs'), 'existsSync' | 'readFileSync' | 'readdirSync' | 'statSync'>;
+
+  public constructor(files: LongTaskCatalog['files']) {
+    this.files = files;
+  }
+
   /** 任务目录缺省值（相对仓库根）。 */
-  public static readonly DEFAULT_TASKS_DIR = join('scripts', 'eval', 'long-tasks');
+  public readonly DEFAULT_TASKS_DIR = join('scripts', 'eval', 'long-tasks');
 
   /**
    * 校验一个任务 JSON。
    * @param raw 解析后的 JSON（未知形状一律拒绝）。
    * @returns 校验结果（错误逐条可读）。
    */
-  public static validate(raw: unknown): LongTaskValidation {
+  public validate(raw: unknown): LongTaskValidation {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
       return { ok: false, errors: [`任务必须是 JSON 对象`], spec: undefined };
     }
@@ -40,7 +46,7 @@ export class LongTaskCatalog {
     if (typeof verifyCommand !== 'string' || verifyCommand.trim() === '') {
       errors.push(`verifyCommand 必须是非空字符串（没有机械验收不算成功）`);
     }
-    const files = LongTaskCatalog.expectedFilesOf(expectedFiles, errors);
+    const files = this.expectedFilesOf(expectedFiles, errors);
     if (typeof timeoutMs !== 'number' || !Number.isInteger(timeoutMs)) {
       errors.push(`timeoutMs 必须是整数毫秒`);
     } else if (timeoutMs < MIN_TIMEOUT_MS || timeoutMs > MAX_TIMEOUT_MS) {
@@ -96,12 +102,12 @@ export class LongTaskCatalog {
    * @param tasksDir 目录（通常是 `scripts/eval/long-tasks`，其下 `tasks/`）。
    * @returns 任务数组（id 唯一；任何一项非法即抛错，不跳过）。
    */
-  public static load(tasksDir: string): readonly LongTaskSpec[] {
+  public load(tasksDir: string): readonly LongTaskSpec[] {
     const dir = resolve(tasksDir, 'tasks');
-    if (!existsSync(dir) || !statSync(dir).isDirectory()) {
+    if (!this.files.existsSync(dir) || !this.files.statSync(dir).isDirectory()) {
       throw new AttestError(ErrorCode.NOT_FOUND, `任务目录不存在：${String(dir)}`);
     }
-    const files = readdirSync(dir)
+    const files = this.files.readdirSync(dir)
       .filter((name) => name.endsWith('.json'))
       .sort();
     if (files.length === 0) {
@@ -113,12 +119,12 @@ export class LongTaskCatalog {
       const path = join(dir, name);
       let parsed: unknown;
       try {
-        parsed = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/u, ''));
+        parsed = JSON.parse(this.files.readFileSync(path, 'utf8').replace(/^\uFEFF/u, ''));
       } catch (error) {
         errors.push(`${String(name)}: JSON 解析失败（${ErrorMessage.of(error)}）`);
         continue;
       }
-      const result = LongTaskCatalog.validate(parsed);
+      const result = this.validate(parsed);
       if (!result.ok || result.spec === undefined) {
         errors.push(...result.errors.map((message) => `${name}: ${message}`));
         continue;
@@ -142,7 +148,7 @@ export class LongTaskCatalog {
    * @param only 只跑这些 id（undefined 表示全量）。
    * @returns 过滤后的任务。
    */
-  public static filter(
+  public filter(
     specs: readonly LongTaskSpec[],
     only?: readonly string[],
   ): readonly LongTaskSpec[] {
@@ -160,7 +166,7 @@ export class LongTaskCatalog {
    * @param errors 错误累积数组（就地追加）。
    * @returns 规范化后的文件列表；非法时为空数组。
    */
-  private static expectedFilesOf(raw: unknown, errors: string[]): readonly string[] {
+  private expectedFilesOf(raw: unknown, errors: string[]): readonly string[] {
     if (!Array.isArray(raw)) {
       errors.push(`expectedFiles 必须是非空数组`);
       return [];
@@ -190,3 +196,5 @@ export class LongTaskCatalog {
     return out;
   }
 }
+
+export const longTaskCatalog = new LongTaskCatalog({ existsSync, readFileSync, readdirSync, statSync });

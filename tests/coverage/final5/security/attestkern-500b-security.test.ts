@@ -20,7 +20,7 @@ import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event
 import { AutonomyCalibrator } from '../../../../src/kernel/security/autonomyCalibrator.ts';
 import { ContextTaint } from '../../../../src/kernel/security/contextTaint/contextTaint.ts';
 import { DelegationTrustRegistry } from '../../../../src/kernel/security/delegationTrustRegistry.ts';
-import { ToolRiskScorer } from '../../../../src/kernel/security/toolRiskScorer.ts';
+import { toolRiskScorer } from '../../../../src/kernel/security/toolRiskScorer.ts';
 
 const roots: string[] = [];
 
@@ -124,11 +124,11 @@ test('DelegationTrustRegistry.load：非法快照 fail-closed、缺省字段回�
 });
 
 test('ToolRiskScorer：缺省参数为空对象、未知意图/风险回落基线权重', () => {
-  const noArgs = ToolRiskScorer.featuresOf({ toolName: 'mystery-tool' } as never);
+  const noArgs = toolRiskScorer.featuresOf({ toolName: 'mystery-tool' } as never);
   assert.equal(noArgs.argKeys, 0, '未给 args ⇒ 参数广度为 0');
   assert.equal(noArgs.mutating, false);
 
-  const score = ToolRiskScorer.scoreOf({
+  const score = toolRiskScorer.scoreOf({
     toolName: 'mystery-tool',
     argKeys: 0,
     intentKind: 'weird' as never,

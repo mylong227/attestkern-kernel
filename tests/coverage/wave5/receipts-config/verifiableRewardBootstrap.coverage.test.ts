@@ -12,7 +12,7 @@
  * bootstrap 是纯函数：空样本、分位比例夹取、rounds 下限、同种子可复现。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
@@ -249,4 +249,26 @@ test('Bootstrap.bootstrapInterval：空样本、rounds 下限、种子可复现�
 
   const defaultSeed = Bootstrap.bootstrapInterval(items, mean, { rounds: 32 });
   assert.equal(defaultSeed.rounds, 32);
+});
+
+test('候选代码被沙箱拒绝或裁决抛错时仍清理已写入的文件', async () => {
+  for (const reject of [false, true]) {
+    let path = '';
+    const verdict = VerifiableReward.verifiableVerdictForCode(() => '%CODE_FILE%', {
+      sandbox: {
+        name: 'inspect-file',
+        check: async (action) => {
+          path = String(action.target).slice(1, -1);
+          assert.equal(existsSync(path), true);
+          if (reject) throw new Error('sandbox failed');
+          return { allowed: false, category: 'command', reason: 'denied' };
+        },
+      },
+    });
+    const run = verdict(codeOf('cleanup', 'test'));
+    if (reject) await assert.rejects(run, /sandbox failed/u);
+    else assert.equal((await run).reason, 'unverifiable:sandbox-denied:denied');
+    assert.notEqual(path, '');
+    assert.equal(existsSync(path), false);
+  }
 });

@@ -97,7 +97,7 @@ export class ShellTool {
   public constructor(options: ShellToolOptions = {}) {
     this.runtime = {
       decoder: new OutputDecoder(),
-      runner: options.runner ?? new ShellProcessRunner(),
+      runner: options.runner ?? new ShellProcessRunner(undefined, options.jobs?.consolePolicy),
       governor: options.governor,
     };
     this.timeoutMs = options.timeoutMs ?? 30_000;

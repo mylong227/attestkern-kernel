@@ -1,5 +1,5 @@
 import type { EnvName } from '../../contracts/ports/config/envName.ts';
-import { readFileSync } from 'node:fs';
+import { childProcessEnvironment } from './childProcessEnvironment.ts';
 /**
  * 内核环境变量登记表与唯一读取入口。
  *
@@ -18,7 +18,7 @@ export { ENV } from '../../contracts/ports/config/envName.ts';
 export type { EnvName } from '../../contracts/ports/config/envName.ts';
 
 
-/** 纯静态环境读取器：全仓唯一允许直接读 `process.env` 的类。 */
+/** 环境快照入口：全仓唯一允许直接读 `process.env` 的类。 */
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 export class KernelEnv {
@@ -27,11 +27,15 @@ export class KernelEnv {
   public static withSnapshot<T>(environment: NodeJS.ProcessEnv, execute: () => T): T {
     return KernelEnv.CONTEXT.run(environment, execute);
   }
-  private static readonly CHILD_KEYS = new Set(JSON.parse(readFileSync(new URL('../../../defaults/child-process-environment.json', import.meta.url), 'utf8')) as string[]);
-  public static childProcess(): NodeJS.ProcessEnv {
-    return Object.fromEntries(Object.entries(KernelEnv.current()).filter(
-      ([name]) => KernelEnv.CHILD_KEYS.has(name.toUpperCase()),
-    ));
+
+  /** 启动边界只取一次环境，嵌套装配沿用同一份只读值。 */
+  public static capture(): Readonly<NodeJS.ProcessEnv> {
+    const env = KernelEnv.current();
+    return Object.isFrozen(env) ? env : Object.freeze({ ...env });
+  }
+
+  public static childProcess(environment: Readonly<NodeJS.ProcessEnv> = KernelEnv.current()): NodeJS.ProcessEnv {
+    return childProcessEnvironment.project(environment);
   }
 
   /** 进程环境引用（唯一读取点；不复制，保持运行期可变语义）。 */

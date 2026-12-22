@@ -317,7 +317,9 @@ export class Agent implements AgentPort {
       exposureMode: this.flags.toolExposureMode,
       tools: tools.tools.list().map((tool) => tool.name),
     });
-    const hasMeta = eventLog.all().some((event) => event.type === 'session_meta');
+    const history = eventLog.all();
+    const previous = mode === 'run' ? undefined : RunManifestBuilder.previousPolicy(history);
+    const hasMeta = history.some((event) => event.type === 'session_meta');
     if (mode === 'run' || !hasMeta) {
       // 归属标记**写归一值**：会话存档是全局的，归属只靠这个字符串；本机实测同一项目曾被写成
       // `D:\x` / `D:/x` / 跑测子目录三种拼写，导致侧栏按项目归类失准（2026-10-07 用户报）。
@@ -350,6 +352,9 @@ export class Agent implements AgentPort {
         at: new Date().toISOString(),
         snapshot: policySnapshot,
       });
+    }
+    if (previous !== undefined && previous !== policySnapshot.snapshotHash) {
+      log.info('config.policy.updated', { source: mode, previous, current: policySnapshot.snapshotHash });
     }
     return policySnapshot.snapshotHash;
   }

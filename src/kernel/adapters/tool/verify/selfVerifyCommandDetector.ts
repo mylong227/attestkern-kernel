@@ -21,18 +21,22 @@ import type { TestSymptomRule } from "./selfVerifyCommandDetector/testSymptomRul
  * 测试命令探测器（无状态，纯静态）。
  */
 export class SelfVerifyCommandDetector {
+  public constructor(
+    private readonly files: Pick<typeof import('node:fs'), 'existsSync' | 'readFileSync' | 'readdirSync'>,
+  ) {}
+
   /**
    * 探测某工作区的测试命令。
    *
    * @param workspaceRoot 仓库根目录（空串或不存在时返回 `undefined`）。
    * @returns 探测到的测试命令；无任何测试症状时为 `undefined`（不启用自验证）。
    */
-  public static detect(workspaceRoot: string): string | undefined {
+  public detect(workspaceRoot: string): string | undefined {
     const root = workspaceRoot.trim();
-    if (root === '' || !existsSync(root)) {
+    if (root === '' || !this.files.existsSync(root)) {
       return undefined;
     }
-    for (const rule of SelfVerifyCommandDetector.RULES) {
+    for (const rule of this.rules) {
       try {
         if (rule.matches(root)) {
           return rule.command;
@@ -50,45 +54,45 @@ export class SelfVerifyCommandDetector {
    * 每条规则的证据都可人工复核；`cargo test` / `go test ./...` / `pytest -q` 等
    * 都是各生态的**事实标准**入口，不依赖任何 npm 包或全局工具链之外的东西。
    */
-  private static readonly RULES: readonly TestSymptomRule[] = [
+  private readonly rules: readonly TestSymptomRule[] = [
     {
       command: 'npm test',
-      matches: (root) => SelfVerifyCommandDetector.hasNpmTestScript(root),
+      matches: (root) => this.hasNpmTestScript(root),
     },
     {
       command: 'pytest -q',
-      matches: (root) => SelfVerifyCommandDetector.hasPythonTestSymptom(root),
+      matches: (root) => this.hasPythonTestSymptom(root),
     },
     {
       command: 'cargo test',
-      matches: (root) => existsSync(join(root, 'Cargo.toml')),
+      matches: (root) => this.files.existsSync(join(root, 'Cargo.toml')),
     },
     {
       command: 'go test ./...',
-      matches: (root) => existsSync(join(root, 'go.mod')),
+      matches: (root) => this.files.existsSync(join(root, 'go.mod')),
     },
     {
       command: 'mvn -q test',
-      matches: (root) => existsSync(join(root, 'pom.xml')),
+      matches: (root) => this.files.existsSync(join(root, 'pom.xml')),
     },
     {
       command: 'gradle test',
       matches: (root) =>
-        existsSync(join(root, 'build.gradle')) || existsSync(join(root, 'build.gradle.kts')),
+        this.files.existsSync(join(root, 'build.gradle')) || this.files.existsSync(join(root, 'build.gradle.kts')),
     },
     {
       command: 'bundle exec rspec',
       matches: (root) =>
-        existsSync(join(root, 'Gemfile')) &&
-        SelfVerifyCommandDetector.hasAny(root, ['.rspec', 'spec']),
+        this.files.existsSync(join(root, 'Gemfile')) &&
+        this.hasAny(root, ['.rspec', 'spec']),
     },
     {
       command: 'dotnet test',
-      matches: (root) => SelfVerifyCommandDetector.hasAnySuffix(root, ['.sln', '.csproj']),
+      matches: (root) => this.hasAnySuffix(root, ['.sln', '.csproj']),
     },
     {
       command: 'make test',
-      matches: (root) => SelfVerifyCommandDetector.makefileHasTestTarget(root),
+      matches: (root) => this.makefileHasTestTarget(root),
     },
   ];
 
@@ -98,8 +102,8 @@ export class SelfVerifyCommandDetector {
    * @param root 仓库根目录。
    * @returns 存在测试脚本时为 true（文件缺失/解析失败/脚本为空时为 false，不抛错）。
    */
-  private static hasNpmTestScript(root: string): boolean {
-    const raw = SelfVerifyCommandDetector.read(root, 'package.json');
+  private hasNpmTestScript(root: string): boolean {
+    const raw = this.read(root, 'package.json');
     if (raw === undefined) {
       return false;
     }
@@ -131,25 +135,25 @@ export class SelfVerifyCommandDetector {
    * @param root 仓库根目录。
    * @returns 有 Python 测试症状时为 true。
    */
-  private static hasPythonTestSymptom(root: string): boolean {
-    if (existsSync(join(root, 'pytest.ini')) || existsSync(join(root, 'conftest.py'))) {
+  private hasPythonTestSymptom(root: string): boolean {
+    if (this.files.existsSync(join(root, 'pytest.ini')) || this.files.existsSync(join(root, 'conftest.py'))) {
       return true;
     }
-    const tox = SelfVerifyCommandDetector.read(root, 'tox.ini');
+    const tox = this.read(root, 'tox.ini');
     if (tox !== undefined && /\[(?:pytest|tox)\]/i.test(tox)) {
       return true;
     }
-    const setupCfg = SelfVerifyCommandDetector.read(root, 'setup.cfg');
+    const setupCfg = this.read(root, 'setup.cfg');
     if (setupCfg !== undefined && /\[tool:pytest\]/i.test(setupCfg)) {
       return true;
     }
-    const pyproject = SelfVerifyCommandDetector.read(root, 'pyproject.toml');
+    const pyproject = this.read(root, 'pyproject.toml');
     if (pyproject !== undefined && /pytest/i.test(pyproject)) {
       return true;
     }
     return (
-      SelfVerifyCommandDetector.hasPythonTestFile(root, 'tests') ||
-      SelfVerifyCommandDetector.hasPythonTestFile(root, 'test')
+      this.hasPythonTestFile(root, 'tests') ||
+      this.hasPythonTestFile(root, 'test')
     );
   }
 
@@ -160,8 +164,8 @@ export class SelfVerifyCommandDetector {
    * @param dir 相对目录名（如 `tests`）。
    * @returns 命中测试文件命名约定时为 true。
    */
-  private static hasPythonTestFile(root: string, dir: string): boolean {
-    for (const name of SelfVerifyCommandDetector.listDir(root, dir)) {
+  private hasPythonTestFile(root: string, dir: string): boolean {
+    for (const name of this.listDir(root, dir)) {
       if (/^(?:test_.*|.*_test)\.py$/i.test(name)) {
         return true;
       }
@@ -181,8 +185,8 @@ export class SelfVerifyCommandDetector {
    * @param root 仓库根目录。
    * @returns 存在 `test:` 目标时为 true。
    */
-  private static makefileHasTestTarget(root: string): boolean {
-    const makefile = SelfVerifyCommandDetector.read(root, 'Makefile');
+  private makefileHasTestTarget(root: string): boolean {
+    const makefile = this.read(root, 'Makefile');
     return makefile !== undefined && /^test[ \t]*:(?!=)/m.test(makefile);
   }
 
@@ -193,8 +197,8 @@ export class SelfVerifyCommandDetector {
    * @param candidates 候选相对路径。
    * @returns 任一存在时为 true。
    */
-  private static hasAny(root: string, candidates: readonly string[]): boolean {
-    return candidates.some((rel) => existsSync(join(root, rel)));
+  private hasAny(root: string, candidates: readonly string[]): boolean {
+    return candidates.some((rel) => this.files.existsSync(join(root, rel)));
   }
 
   /**
@@ -204,8 +208,8 @@ export class SelfVerifyCommandDetector {
    * @param suffixes 候选后缀（小写）。
    * @returns 任一命中时为 true。
    */
-  private static hasAnySuffix(root: string, suffixes: readonly string[]): boolean {
-    const names = SelfVerifyCommandDetector.listDir(root, '.');
+  private hasAnySuffix(root: string, suffixes: readonly string[]): boolean {
+    const names = this.listDir(root, '.');
     return names.some((name) => suffixes.some((suffix) => name.toLowerCase().endsWith(suffix)));
   }
 
@@ -216,9 +220,9 @@ export class SelfVerifyCommandDetector {
    * @param rel 相对路径。
    * @returns 文件文本；不存在或读取失败时为 `undefined`（不抛错）。
    */
-  private static read(root: string, rel: string): string | undefined {
+  private read(root: string, rel: string): string | undefined {
     try {
-      return readFileSync(join(root, rel), 'utf8');
+      return this.files.readFileSync(join(root, rel), 'utf8');
     } catch {
       return undefined;
     }
@@ -231,11 +235,13 @@ export class SelfVerifyCommandDetector {
    * @param rel 相对目录（`.` 表示根目录本身）。
    * @returns 条目名数组；目录不存在或读取失败时为空数组（不抛错）。
    */
-  private static listDir(root: string, rel: string): readonly string[] {
+  private listDir(root: string, rel: string): readonly string[] {
     try {
-      return readdirSync(rel === '.' ? root : join(root, rel));
+      return this.files.readdirSync(rel === '.' ? root : join(root, rel));
     } catch {
       return [];
     }
   }
 }
+
+export const selfVerifyCommandDetector = new SelfVerifyCommandDetector({ existsSync, readFileSync, readdirSync });

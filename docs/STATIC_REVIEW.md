@@ -1,13 +1,15 @@
 # 静态服务复核
 
-以 `df3a7f7e` 为基线。阶段 2.1 完成了盘点，运行时代码保持原样。[例外清单](../defaults/impure-static-allowlist.json)逐项列出文件、类、字段、责任方、保留原因及移除条件。`removeWhen` 开头的编号对应[后续任务](OPTIMIZATION_BACKLOG.md)。迁移时先固定对外行为，完成相应条件后删除该条。
+以 `df3a7f7e` 为基线。阶段 2.1 完成了盘点，运行时代码保持原样。[例外清单](../defaults/impure-static-allowlist.json)逐项列出文件、类、字段、责任方、保留原因及移除条件。类级记录的编号对应[后续任务](OPTIMIZATION_BACKLOG.md)，混合类按具名成员登记。迁移时先固定对外行为，完成相应条件后删除该条。
 
-## 机检覆盖的范围
+## 机检范围与迁移进度
+
+下表保留阶段 2.1 的初始分组。2.2 已从清单移除 `BundleCodec`、`PluginLoader`、`RegistrySourcesShared` 和 `PluginStackAssembler`，2.3 移除 28 个，2.4 移除 `BootstrapTexts` 和 10 个可变字段。2.5 再移除 3 个类。原口径剩余 **16 个 I/O 候选类、0 个可变字段**。2.7 新增混合类检查，另核对 **34 个类的 49 个静态成员**。[仓库契约](../tests/contract/impureStaticCheck.test.ts)同时核对遗漏、过时记录和候选数量，允许完成迁移后同步删除对应记录。
 
 | 接续任务 | I/O 候选类 | 可变字段 | 处理决定 |
 | --- | ---: | ---: | --- |
 | 2.2 插件 | 4 | 0 | 分离读包、加载和目录探测，保留字节解码及清单解析 |
-| 2.3 平台、启动与运行服务 | 44 | 0 | 保留平台差异和装配入口，逐项把探测、读写、计时和清理交给有明确生命周期的实例 |
+| 2.3 平台、启动与运行服务 | 44 | 0 | 迁移 28 个，保留 16 个平台适配器，详见下表 |
 | 2.4 共享状态 | 1 | 10 | 启动文案同时涉及读文件和缓存，两个条件分别核销 |
 | 2.5 审计与回执 | 3 | 0 | 分离归档写入、时钟及密钥存储，保持签发顺序和同步拒绝 |
 | 合计 | 52 | 10 | 以类或字段为单位，两列有重叠 |
@@ -15,16 +17,88 @@
 `npm run impure:static:check` 扫描 `src` 下的非声明 TS 文件。现有口径把只有静态方法或静态函数属性且没有实例属性的具名类，与**同一文件**的指定 Node I/O 导入或转发关联。另查所有具名类未标 `readonly` 的静态属性，排除箭头函数和函数表达式。通过仅表示候选已登记。
 
 - 原清单的 7 个目录和 15 个文件均已改为精确匹配。版本 2 要求文件、类名一致，字段还要匹配字段名。旧目录规则、空理由、空责任方、空移除条件均拒绝。类改名后原条目过时，新名称单独检查。[契约测试](../tests/contract/impureStaticCheck.test.ts)覆盖这些边界。
-- [IsolationVmWorker](../src/kernel/adapters/isolation/isolationVmWorker.ts) 与 [CodeSandboxWorker](../src/kernel/adapters/tool/code/codeSandboxWorker.ts) 在模块入口接收线程端口。[ToolRiskScorer](../src/kernel/security/toolRiskScorer.ts) 在模块初始化时读权重。三者都命中同文件规则，后续应拆入口接线或加载过程，保留可独立测试的规则。
-- [KernelEnv](../src/kernel/config/kernelEnv.ts) 读取子进程环境键表。[EmbeddingStackAssembly](../src/kernel/config/embeddingStackAssembly.ts) 创建缓存目录。[WindowsShim](../src/kernel/worker/windowsShim.ts) 查找可执行文件、解析垫片并缓存查找结果。清单已按实际调用修正旧描述。
+
+## 2.3 迁移结果
+
+- 配置入口每次读取一份环境，校验器只解析传入值。子进程环境按启动时加载的键表筛选。[工作区信任](../src/kernel/config/workspaceTrustResolver.ts)由实例读取配置和授权记录，指纹、别名、授权失败及策略下限沿用原有判据。
+- 启动装配、Chrome、PTY、沙箱命令、原生启动器与 SDK 探测改用可注入实例。Windows 命令定位缓存跟随 CLI worker。快照读写仍保留读取上限和原子替换。
+- 长任务评测、变异检查、会话和临时文件清理改用实例。候选程序执行前被沙箱拒绝或裁决抛错时也清理临时文件。对外保留 `WorkspaceTrust.resolve`、`MutationGate.check`、`VerifiableReward`、`SessionGc.run`、`TmpSweep.run` 和 `McpAuthFlow.run`，由各模块维护这些现有入口。公开调用方迁完后才可删除委托。
+- [出站策略](../src/kernel/security/egressPolicy.ts)逐个检查解析地址，[绑定地址的传输](../src/kernel/security/pinnedFetch.ts)管理每次请求的连接代理。授权回调、超时与令牌写入由授权实例管理。风险权重经内建默认值加载器读取，审批和回执复核共用冻结的权重快照。
+- [工作树操作](../src/kernel/subagent/worktreeOps.ts)复用键控读写锁。同一进程的编排器共享仓库互斥，最后一个操作退出即移除键。目录复制失败也会清理已分配的目录。[实例隔离测试](../tests/contract/runtimeServiceIsolation.test.ts)覆盖不同来源、并行出站判定、复制失败和锁释放。
+
+### 保留的 16 个平台适配器
+
+| 入口 | 保留原因 |
+| --- | --- |
+| `BuiltinWasmWorker`、`IsolationVmWorker`、`CodeSandboxWorker` | 每个 Worker 自己接入线程数据和消息端口，入口随线程结束。不得把端口共享到别的线程。 |
+| `ProcessTreeKiller`、`AsyncChildProcess`、`VerifyCommandRunner` | 直接操作平台进程、信号、超时和退出回收。保留进程树终止与取消的现有顺序。 |
+| `WorkerEntryUrl`、`FileReadLimit`、`JsonObjectFile` | 分别探测编译产物、查询文件大小、读取 JSON 对象。保留源文件回退、超限拒绝和缺文件语义。 |
+| `AtomicFileWriter`、`JsonlLines`、`JsonlTailScanner` | 同目录原子替换、逐行读取和尾部扫描直接依赖文件系统，文件句柄和重试范围由单次操作持有。 |
+| `ServeInstance`、`SafePort` | 前者校验进程身份后清理登记文件，后者用临时监听器检查端口，均依赖本机资源。 |
+| `SessionArchiveLayout`、`SessionSummarySidecar` | 存储入口保留跨盘移动与中断恢复、摘要旁文件原子读写及失败降级。清理策略已移出这些适配器。 |
+
+每项的具体移除条件仍在[例外清单](../defaults/impure-static-allowlist.json)。阶段号标识复核批次，保留项仍受逐文件、逐类检查。2.5 已移除当时剩余的 3 个审计与回执类。
+
+## 2.4 共享状态
+
+| 原字段 | 归属和验证 |
+| --- | --- |
+| `MacOsSeatbeltSandbox.exitHookArmed`、`WindowsNativeSandbox.cleanupRegistered` | 两个后端在各自实例中跟踪临时文件。[SandboxExitCleanup](../src/kernel/adapters/sandbox/sandboxExitCleanup.ts) 在第一个实例登记时绑定退出监听，最后一个实例释放时注销。[退出测试](../tests/coverage/final2/adapters/attestkern-200b-sandbox.test.ts)覆盖重设范围、正常释放和进程退出。 |
+| `ShellProcessRunner.consoleInheritRequired` | 同一后台任务注册表下的前后台命令复用控制台策略。独立注册表和独立执行器互不影响。[后台用例](../tests/coverage/wave2/plugin-media/backgroundJobRegistry.test.ts)核对传给子进程的选项。 |
+| `HashChain.emptyKeyWarned` | [Logger.warnOnce](../src/kernel/util/logger.ts) 按日志实例和事件对象去重。空密钥告警内容和哈希输入不变。已有 Logger 增加实例方法，包入口未新增导出名。 |
+| `Crc32.table` | 按固定多项式预计算并冻结查找表。[标准向量](../tests/unit/mediaDomain.test.ts)覆盖完整输入、指定区间和空输入。 |
+| `BootstrapTexts.data` | 装配时通过注入的读取器解析启动文案，冻结字符串表。加载错误仍独立报错，避免递归调用文案目录。 |
+| `ToolTexts.data`、`ToolTexts.params`、`ToolResultTexts.data` | 同一 [TextCatalog](../src/kernel/util/textCatalog.ts) 按名称和形状复用已校验的表。描述、参数和结果各自检查缺键。 |
+| `ToolExposureLexicon.data` | 装配时校验分类、关键词、工具名和理由模板，向规划器传入只读快照。[隔离测试](../tests/unit/toolExposureLexicon.test.ts)验证改写来源不会影响已有规划器。 |
+
+清单中可变字段归零只覆盖上述扫描口径。以 `readonly` 声明的可变集合仍按下方补查范围单独复核。
+
+## 2.5 审计与回执
+
+| 入口 | 依赖与拒绝语义 | 验收 |
+| --- | --- | --- |
+| `AuditPacks.verify`、`verifyFile` | 同一 `AuditPackVerifier` 使用注入的文件读取器和时间戳验证器。签发方公钥、摘要预期及 TSA 信任输入随本次调用传递。分开报告链结构与锚定合规结论，读失败保留机读问题码。 | [读取失败与隔离](../tests/unit/auditPackVerifier.test.ts)、[内存及文件锚定](../tests/unit/rfc3161Audit.test.ts) |
+| `AuditBundles`、`AttestAuditBundleWriter` | 会话链与全局链使用同一回执验证器。显式导出时间优先，预签证据沿用原有时间提取规则。签名后才落盘，裸包、分片、信任文件和摘要共用 [AuditArtifacts](../src/kernel/bootstrap/auditArtifacts.ts) 的时钟、目录及私有写入规则。 | [签名与摘要对照](../tests/contract/auditBundle.test.ts)、[分片与交付](../tests/contract/auditDelivery.test.ts) |
+| `Rfc3161Verifier` | 调用方指定的时间优先于实例时钟。缺信任根、时间无效、过期、签名不符均不能得到已验证结论。原始载荷、JCS 与签名算法保持不变。 | [时间与验签](../tests/unit/rfc3161Verifier.test.ts)、[证书链](../tests/unit/rfc3161Chain.test.ts) |
+| `ReceiptAssembler`、`ReceiptStore` | 先修复再检查历史，校验失败不返回句柄。保留独占创建、权限和并发创建后重读。导出先等待记录器落账，按包、信任文件、签名摘要的顺序写入，失败立即中止。 | [文件和密钥](../tests/coverage/wave5/receipts-config/receiptStore.coverage.test.ts)、[导出失败](../tests/coverage/final/core/receiptAssembler.final.test.ts)、[历史链拒绝](../tests/coverage/wave8/core/receiptsEvidence.coverage.test.ts) |
+
+公开的同步复核入口仍返回原结论类型。`/receipts` 的 `AuditBundles`、`Rfc3161Verifier` 增加可构造的实例入口，`AuditPackVerifier` 的第二个构造参数可选。静态入口委托默认实例。包导出名称不变。
+
+## 2.6 实例隔离与释放
+
+| 状态归属 | 行为与验收 |
+| --- | --- |
+| [指令加载器](../tests/unit/config/projectInstructionsLoader.test.ts) | 按解析后的目录、用户目录与选项组成缓存键，读取和缓存用同一份路径。关闭清空缓存，已开始的读取只能返回给原调用者。保留关闭后可重读的既有约定和[路径保护](../tests/unit/projectInstructionsContainment.test.ts)。 |
+| [模型请求指纹](../tests/unit/modelRequestFingerprint.test.ts) | 现有会话实例各自持有最多四个前缀。共享首消息、后续追加和原位修改均对照完整序列化结果。 |
+| [索引池](../tests/unit/repoMapEnginePool.test.ts) | 只计本池引擎的引用。最后一次释放清理对应根，重复释放无效。关闭会清空并释放引擎，之后拒绝取用和登记。[图信号缓存](../tests/unit/codeReferenceGraph.test.ts)归各引擎的排序器持有。 |
+| [通用重试](../tests/unit/retryInput.test.ts)与[模型重试](../tests/coverage/wave3/models/modelWrappers.coverage.test.ts) | 分别注入延迟和随机源。模型等待取消时清理默认定时器和监听，保留自定义延迟函数及 Retry-After 语义。 |
+| [会话回卷](../tests/coverage/wave6/core/agentSessionRuntime.coverage.test.ts) | 同一工厂按存储对象共享登记表。失效回调不能注销替换后的回调，重复注销无副作用。故障仅注入当前存储对应的实例。 |
+| [公平调度](../tests/coverage/wave5/core-util/fairSessionScheduler.coverage.test.ts)与[文件协调](../tests/coverage/wave5/tools/workspaceFileCoordinator.coverage.test.ts) | 保留同一工作区跨运行实例的调度、锁和账本。首个配置在同一池内生效，独立池互不覆盖。主动释放与容量淘汰都跳过在途任务。 |
+
+## 2.7 静态成员的保留理由
+
+| 保留项 | 判断依据 |
+| --- | --- |
+| [Jcs.serialize](../src/foundation/jcs.ts) | 回执签名所需的规范字节由输入决定，保留深度限制和拒绝条件。 |
+| [Canonical.canonicalize、stableStringify](../src/foundation/canonical.ts) | 确定性地规范化模型请求，不保存会话指纹。 |
+| [Shape](../src/foundation/shape/shape.ts) | 组合结构守卫，返回值只取决于输入和显式传入的判定器。 |
+| [Crc32.of、table](../src/kernel/media/crc32.ts) | 算法使用冻结的固定多项式表，计算无共享写入。 |
+| [HashChain](../src/kernel/util/hashChain.ts) 的摘要运算和告警定义 | 摘要按输入计算，告警内容是冻结值，去重由日志实例持有。 |
+| [Rfc3161Verifier](../src/kernel/receipts/anchors/rfc3161Verifier.ts) 的日期、摘要和 nonce 解析 | 输入是已解析材料及显式时间。实例负责选择复核时间与组织校验。 |
+| [AuditBundles](../src/kernel/receipts/auditBundle/auditBundles.ts) 的形状守卫、链尾绑定、摘要 | 结构、链尾和规范摘要仅依赖材料。信任根及验证器由调用或实例提供。 |
+| [ReceiptAssembler.resolveOptions](../src/kernel/bootstrap/attestKernelReceipts/receiptAssembler.ts) | 布尔开关转选项只依赖参数。文件读取与签发交给实例。 |
+| [McpSessionToolObserver.create](../src/kernel/composition/mcpSessionToolObserver.ts) | 显式装配记录器和审计依赖，工厂本身不注册观察者、不触发写入。 |
+| [WorkspaceFileCoordinator.createPool](../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts) | 创建独立的协调池并传入实例构造器，文件操作发生在实际使用时。 |
+
+公开兼容入口与纯计算分开判断。`AuditPacks`、`AuditBundles`、`Rfc3161Verifier` 和 `Retry` 保留原有调用方式。现有平台适配器的保留条件见上方 16 项和[精确清单](../defaults/impure-static-allowlist.json)。
 
 ## 补查范围与限制
 
-本次按 `tsconfig.json` 创建 TypeScript 程序，检查 3,074 个非声明源文件。沿静态成员引用的导入符号和可解析的调用签名查找文件、网络、进程和线程依赖，另查时间、随机源、模块变量及集合写入。下列结果用于安排复核，**没有加入允许清单**。接口动态分派、回调、反射和别名传递可能遗漏，也不能据此断言某条路径在运行时必然执行。
+阶段 2.1 按 `tsconfig.json` 创建 TypeScript 程序，检查 3,074 个非声明源文件。沿静态成员引用的导入符号和可解析的调用签名查找文件、网络、进程和线程依赖，另查时间、随机源、模块变量及集合写入。下列结果用于安排复核，**没有加入允许清单**。接口动态分派、回调、反射和别名传递可能遗漏，也不能据此断言某条路径在运行时必然执行。
 
 ### 同时有静态和实例成员的类
 
-在静态成员中引用 Node I/O 模块绑定的混合类共 37 个。下表按职责分组。2.7 建立成员级检查时要区分传入函数、实际调用与纯判断。例如 `ServerAuthGuard.bracketedHost` 使用 `isIP` 解析地址，不会发起连接。
+阶段 2.1 初查的 37 个混合类按职责列在下表。2.7 使用 TypeScript 符号解析核对运行时导入，现有 34 个类的 49 个静态成员列在 `ioMembers`。匹配文件、类和成员名，类内新增成员不能沿用相邻成员的登记。方法、箭头属性、访问器和静态初始化块均检查。导入函数作为默认依赖传递也要复核，类型节点、同名局部参数和 `node:net` 的三个纯 IP 解析器排除。检查限于直接导入绑定和字面量动态导入，无法证明间接调用没有 I/O。
 
 | 范围 | 复核位置 | 后续判断 |
 | --- | --- | --- |
@@ -38,13 +112,14 @@
 
 | 已核对的调用路径 | 处理决定 |
 | --- | --- |
-| [PrivateSkillSource.readManifest](../src/kernel/plugin/privateSkillSource.ts) → [BundleCodec.readManifestJson → readFiles](../src/kernel/plugin/bundleCodec.ts) → `readFileSync` | 2.2 先固定 [`/runtime` 导出](../src/runtimePublic.ts)的读包和失败契约。保留缺文件、损坏包、无清单的拒绝行为 |
-| [PluginLoader](../src/kernel/plugin/pluginLoader.ts) → [RegistrySourcesShared](../src/kernel/plugin/registrySourcesShared.ts) | 2.2 拆开目录读取、清单解析与动态导入，保留工作区信任判定 |
-| [ToolExposureLexicon](../src/kernel/core/toolExposureLexicon/toolExposureLexicon.ts) 和 [ToolResultTexts](../src/kernel/util/toolResultTexts.ts) → [TextCatalog.load](../src/kernel/util/textCatalog.ts) → [builtinDefaults.json](../src/kernel/util/builtinDefaults.ts) | 2.4 收回重复缓存，避免核心因首次使用触发文件读取 |
-| [ConfigValidation.readEnvConfig](../src/kernel/config/configError/configValidation.ts) → `KernelEnv.current`， [ProjectInstructions](../src/kernel/context/projectInstructions.ts) → `WorkspaceGuard.resolveSafe` | 2.3 检查环境读取时机，2.6 复核路径保护和加载器隔离 |
-| [AuditPacks.verifyFile](../src/kernel/receipts/auditPack/auditPacks.ts) → [AuditPackVerifier](../src/kernel/receipts/auditPack/auditPackVerifier.ts) → `ArtifactReader` | 已有实例和可替换读取器。保留公开薄委托，2.5 复核信任根及失败传播 |
-| [AuditBundles.build](../src/kernel/receipts/auditBundle/auditBundles.ts) 和 [Rfc3161Verifier.verify](../src/kernel/receipts/anchors/rfc3161Verifier.ts) 在缺省时取当前时间 | 2.5 区分外部传入时间和默认时钟，保留纯日期解析 |
-| [Retry](../src/kernel/util/concurrency/retry.ts) 调用 `setTimeout`、`Math.random`，[Id](../src/kernel/util/id.ts) 读取时钟并递增模块计数器，[ToolCallIdAllocator](../src/kernel/adapters/model/toolCallIdAllocator.ts) 在静态初始化和构造时取随机字节 | 2.6 分别核验延迟、抖动、标识唯一性和运行实例隔离 |
+| [PrivateSkillSource](../src/kernel/plugin/privateSkillSource.ts) 与 [BundleCodec](../src/kernel/plugin/bundleCodec.ts) → [BundleReader](../src/kernel/plugin/bundleReader.ts) → [BundleDecoder](../src/kernel/plugin/bundleDecoder.ts) | 2.2 已分离读取与解码。私有源先检查文件大小，读包失败仍然拒绝安装。保留 [`/runtime` 同步方法](../tests/contract/pluginRuntime.test.ts)供现有宿主调用 |
+| [InstalledPluginLoader](../src/kernel/plugin/installedPluginLoader.ts) → [PluginFiles](../src/kernel/plugin/pluginFiles.ts) 和 [PluginHost](../src/kernel/plugin/pluginHost.ts) | 2.2 已把目录探测移出启动装配。每次装载只读取一次清单原文，工作区信任仍核对原文摘要。内核装配时确定远程开关，旧 `PluginLoader` 独立调用时按调用环境决定 |
+| [RegistrySourcesShared](../src/kernel/plugin/registrySourcesShared.ts) → [RegistryTransport](../src/kernel/plugin/registryTransport.ts) | 2.2 已共用有界传输。兼容入口仍在模块初始化时解析一次响应上限，迁入启动配置快照归 1.3。索引和包分别保留原超时及错误语义 |
+| [ToolExposureLexicon](../src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts) 和 [ToolResultTexts](../src/kernel/util/toolResultTexts.ts) → [TextCatalog.load](../src/kernel/util/textCatalog.ts) → [builtinDefaults.json](../src/kernel/util/builtinDefaults.ts) | 2.4 已移除工具文案的重复缓存，词典在规划前完成加载 |
+| [ConfigValidation.readEnvConfig](../src/kernel/config/configError/configValidation.ts) 接收 [ConfigError](../src/kernel/config/configError.ts) 提供的环境， [ProjectInstructions](../src/kernel/context/projectInstructions.ts) → `WorkspaceGuard.resolveSafe` | 2.3 已将读取移至配置入口，2.6 已复核路径保护和加载器隔离 |
+| [AuditPacks.verifyFile](../src/kernel/receipts/auditPack/auditPacks.ts) → [AuditPackVerifier](../src/kernel/receipts/auditPack/auditPackVerifier.ts) → `ArtifactReader` | 已验证读取失败、逐次传递信任根与同步返回 |
+| [AuditBundles.build](../src/kernel/receipts/auditBundle/auditBundles.ts) 和 [Rfc3161Verifier.verify](../src/kernel/receipts/anchors/rfc3161Verifier.ts) 在缺省时取当前时间 | 2.5 已区分传入时间和实例时钟，保留纯日期解析 |
+| [Retry](../src/kernel/util/concurrency/retry.ts) 调用 `setTimeout`、`Math.random`，[Id](../src/kernel/util/id.ts) 读取时钟并递增模块计数器，[ToolCallIdAllocator](../src/kernel/adapters/model/toolCallIdAllocator.ts) 在静态初始化和构造时取随机字节 | 延迟和抖动可按实例注入。[工具调用标识](../tests/unit/toolCallIdAllocator.test.ts)保留进程域、实例域和递增序号；`Id` 的模块计数器仍是进程状态，不列为纯算法。 |
 
 ### 隐藏状态
 
@@ -52,8 +127,8 @@
 
 | 状态 | 处理决定 |
 | --- | --- |
-| [Dpapi](../src/kernel/util/dpapi.ts) 的两张转换缓存、[McpAuthProvider](../src/protocols/mcp/mcpAuthProvider.ts) 的令牌缓存 | 2.3 核验敏感数据保留时间、身份隔离和失效。容量上限无法证明隔离 |
-| [Runtime](../src/kernel/composition/runtime.ts) 的 `fetchGuards` 与 `egressProxies`、[WorktreeOps](../src/kernel/subagent/worktreeOps.ts) 的模块锁表 | 2.3 核验启动失败和关闭时的释放，保留同仓库互斥 |
-| 沙箱的 `live`、`pendingScripts`，以及 [ShellProcessRunner](../src/kernel/adapters/tool/shell/shellProcessRunner.ts) 的控制台策略 | 2.4 与对应的三个可写标志一起迁移，验证退出只清理一次，避免一个执行环境的失败改变另一个环境的行为 |
-| [FairSessionScheduler](../src/kernel/util/concurrency/fairSessionScheduler.ts)、[WorkspaceFileCoordinator](../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts)、[CodeReferenceGraph](../src/kernel/context/codeReferenceGraph.ts) 共享表 | 2.6 核验不同配置的隔离、最后引用释放及在途任务。保留实测有效的协调和缓存能力 |
-| [CompactionStateCodec](../src/kernel/util/compactionStateCodec.ts)、[RepoMapPayload](../src/kernel/context/repoMap/repoMapPayload.ts)、[ToolExposurePlanner](../src/kernel/core/toolExposurePlanner.ts) 的对象缓存 | 2.6 分开评估弱引用与强引用，验证相同输入输出一致、键的可变性和失效规则 |
+| [Dpapi](../src/kernel/util/dpapi.ts) 的两张转换缓存、[McpAuthProvider](../src/protocols/mcp/mcpAuthProvider.ts) 的令牌缓存 | DPAPI 缓存只在单次配置读写内复用。MCP 缓存按连接器隔离，区分服务、用户目录和凭据摘要，保留提前 30 秒失效及容量上限 |
+| [Runtime](../src/kernel/composition/runtime.ts) 的 `fetchGuards` 与 `egressProxies`、[WorktreeOps](../src/kernel/subagent/worktreeOps.ts) 的仓库锁 | Runtime 关闭时按配置恢复 fetch 并停止代理。工作树锁由实例持有，在 finally 中释放 |
+| 沙箱的 `live`、`pendingScripts`，以及 [ShellProcessRunner](../src/kernel/adapters/tool/shell/shellProcessRunner.ts) 的控制台策略 | 2.4 已移除两个静态集合及三个可写标志，验证退出只清理一次和控制台策略隔离 |
+| [FairSessionScheduler](../src/kernel/util/concurrency/fairSessionScheduler.ts)、[WorkspaceFileCoordinator](../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts)、[CodeReferenceGraph](../src/kernel/context/codeReferenceGraph.ts) 共享表 | 2.6 已核对独立池、最后引用和在途任务，图信号随引擎失效 |
+| [CompactionStateCodec](../src/kernel/util/compactionStateCodec.ts)、[RepoMapPayload](../src/kernel/context/repoMap/repoMapPayload.ts)、[ToolExposurePlanner](../src/kernel/core/toolExposurePlanner.ts) 的对象缓存 | [压缩指纹和工具结构](../tests/unit/perfShortCircuits.test.ts)按对象身份使用弱引用，替换引用触发重算。[语料视图](../tests/unit/repoMapPayload.test.ts)以语料对象为键。调用方须替换已变化的嵌套数组或语料，不能指望弱引用发现原位修改。分词强引用缓存仍受 512 条和单条 16,384 字符限制。 |

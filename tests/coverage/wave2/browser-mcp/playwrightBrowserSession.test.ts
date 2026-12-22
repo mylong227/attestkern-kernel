@@ -10,7 +10,7 @@ import { afterEach, test, vi } from 'vitest';
 
 import { PlaywrightBrowserSession } from '../../../../src/kernel/adapters/browser/playwrightBrowserSession.ts';
 import { BrowserObservationLimits } from '../../../../src/kernel/adapters/browser/browserObservationLimits.ts';
-import { ChromeLocator } from '../../../../src/kernel/adapters/browser/chromeLocator.ts';
+import { chromeLocator } from '../../../../src/kernel/adapters/browser/chromeLocator.ts';
 import { PngEncoder } from '../../../../src/kernel/media/pngEncoder.ts';
 
 /* -------------------------------------------------------------------------- */
@@ -626,7 +626,7 @@ test('act：缺省超时（未配置 actionTimeoutMs）与 goto 缺 url', async 
 });
 
 test('ensurePage：找不到 Chrome 时抛错（不加载 playwright-core）', async () => {
-  const locate = vi.spyOn(ChromeLocator, 'locate').mockReturnValue({ executable: null, searched: [] });
+  const locate = vi.spyOn(chromeLocator, 'locate').mockReturnValue({ executable: null, searched: [] });
   const stub = new PlaywrightStub().install();
   const session = new PlaywrightBrowserSession({});
   await assert.rejects(session.act({ kind: 'console' }), /未找到 Chrome\/Edge/u);

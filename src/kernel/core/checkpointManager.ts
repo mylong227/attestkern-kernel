@@ -16,7 +16,7 @@ import type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts
 import { CheckpointRollbackJournal } from './checkpointRollbackJournal.ts';
 import { sharedRewindRegistryFactory } from './liveSessionRewindRegistryFactory.ts';
 import type { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
-import { SnapshotFileIo } from './snapshotFileIo.ts';
+import { snapshotFileIo } from './snapshotFileIo.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
 export type { CheckpointMeta } from "../../contracts/ports/runtime/checkpointManager/checkpointMeta.ts";
@@ -275,7 +275,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     if (this.snapshotter === undefined || this.workspaceRoot === undefined) return undefined;
     try {
       const snapshot = await this.snapshotter.capture(this.workspaceRoot);
-      await SnapshotFileIo.writeSnapshotFile(this.fileSnapshotPath(sessionId, label), snapshot);
+      await snapshotFileIo.writeSnapshotFile(this.fileSnapshotPath(sessionId, label), snapshot);
       return CheckpointManager.digest(CheckpointManager.checkpointKey(sessionId, label), snapshot);
     } catch (error) {
       // 文件快照失败时降级为纯事件检查点，但显式标记无文件快照（不谎称已捕获）。
@@ -345,7 +345,7 @@ export class CheckpointManager implements CheckpointManagerPort {
           throw new AttestError(ErrorCode.CONFLICT, '仅允许迁移没有待恢复日志的旧检查点');
         }
         const files = target.hasFileSnapshot
-          ? await SnapshotFileIo.readSnapshotFile(this.fileSnapshotPath(sessionId, label, this.legacyDir)) : undefined;
+          ? await snapshotFileIo.readSnapshotFile(this.fileSnapshotPath(sessionId, label, this.legacyDir)) : undefined;
         if (files && (!this.workspaceRoot || resolve(files.root) !== resolve(this.workspaceRoot))) {
           throw new AttestError(ErrorCode.CONFLICT, '旧快照所属工作区不匹配');
         }
@@ -357,10 +357,10 @@ export class CheckpointManager implements CheckpointManagerPort {
         }
         guard();
         if (files && existsSync(path)) {
-          if (CheckpointManager.digest(key, await SnapshotFileIo.readSnapshotFile(path)) !== preview.fileDigest) {
+          if (CheckpointManager.digest(key, await snapshotFileIo.readSnapshotFile(path)) !== preview.fileDigest) {
             throw new AttestError(ErrorCode.CONFLICT, '目标目录已有其他快照');
           }
-        } else if (files) await SnapshotFileIo.writeSnapshotFile(path, files);
+        } else if (files) await snapshotFileIo.writeSnapshotFile(path, files);
         guard();
         await this.saveIndex(sessionId, index.map((m) => m === target ? preview : m));
         return preview;
@@ -376,7 +376,7 @@ export class CheckpointManager implements CheckpointManagerPort {
       throw new AttestError(ErrorCode.CONFLICT, '旧文件快照归属未确认，请核对后重新打点');
     }
     const files = target.hasFileSnapshot && this.snapshotter !== undefined
-      ? await SnapshotFileIo.readSnapshotFile(this.fileSnapshotPath(sessionId, target.label))
+      ? await snapshotFileIo.readSnapshotFile(this.fileSnapshotPath(sessionId, target.label))
       : undefined;
     if (files && CheckpointManager.digest(key, files) !== target.fileDigest) {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点文件与会话或标签不匹配');

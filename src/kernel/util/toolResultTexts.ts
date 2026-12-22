@@ -1,6 +1,6 @@
 import { Shape } from './shapeGuard/shape.ts';
-import { TextCatalog } from './textCatalog.ts';
-import { BootstrapTexts } from './bootstrapTexts.ts';
+import { TextCatalog, textCatalog } from './textCatalog.ts';
+import { bootstrapTexts } from './bootstrapTexts.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
@@ -17,12 +17,13 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * 检测点保留（分层裁决记录入 CHANGELOG 2026-11-08 条目，审计底稿已归档）。
  */
 export class ToolResultTexts {
-  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
-  /* v8 ignore next */
-  private constructor() {}
+  private readonly shape = Shape.recordOf(Shape.isString);
 
-  /** 已校验文案表（进程内只读一次）。 */
-  private static data: Readonly<Record<string, string>> | undefined;
+  private readonly catalog: TextCatalog;
+
+  public constructor(catalog: TextCatalog) {
+    this.catalog = catalog;
+  }
 
   /**
    * 取一条工具文案。
@@ -33,27 +34,16 @@ export class ToolResultTexts {
    * @returns 渲染后的文案。
    * @throws 缺条目/空串时抛出（fail-closed，避免空提示静默进对话）。
    */
-  public static get(tool: string, key: string, values: Record<string, string> = {}): string {
-    const text = ToolResultTexts.load()[`${tool}.${key}`];
+  public get(tool: string, key: string, values: Record<string, string> = {}): string {
+    const table = this.catalog.load('tool-result-texts', this.shape, bootstrapTexts.get('toolResultTexts.shapeHint'));
+    const text = table[`${tool}.${key}`];
     if (text === undefined || text.trim() === '') {
-      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
-        BootstrapTexts.get('toolResultTexts.missingKey', { key: `${tool}.${key}` }),
+      throw new AttestError(ErrorCode.INTERNAL_ERROR,
+        bootstrapTexts.get('toolResultTexts.missingKey', { key: `${tool}.${key}` }),
       );
     }
     return TextCatalog.replace(text, values);
   }
-
-  /** 读取并校验整表（形状：`tool.key` → 字符串）。 */
-  private static load(): Readonly<Record<string, string>> {
-    if (ToolResultTexts.data !== undefined) {
-      return ToolResultTexts.data;
-    }
-    const raw = TextCatalog.load(
-      'tool-result-texts',
-      Shape.recordOf(Shape.isString),
-      BootstrapTexts.get('toolResultTexts.shapeHint'),
-    );
-    ToolResultTexts.data = raw;
-    return raw;
-  }
 }
+
+export const toolResultTexts = new ToolResultTexts(textCatalog);

@@ -3,6 +3,7 @@ import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext
 import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
+import { ConfigPolicyDefaults } from '../configPolicyDefaults.ts';
 import { CancelledError } from './cancelledError.ts';
 import { StepCancellation } from './stepCancellation.ts';
 import { ToolExecutionError } from './toolExecutionError.ts';
@@ -22,9 +23,6 @@ export class ToolExecutionGuard {
     TOOL_NAMES.memorySearch,
     TOOL_NAMES.recall,
   ]);
-
-  /** 看门狗缺省毫秒（10 分钟；0 = 显式关闭）。 */
-  private static readonly DEFAULT_TIMEOUT_MS = 600_000;
 
   /** 工具端口。 */
   private readonly tools: ToolPort;
@@ -87,7 +85,7 @@ export class ToolExecutionGuard {
 
   /** 看门狗毫秒：显式配置优先（含 0=关闭），缺省 10 分钟。 */
   private watchdogMs(): number {
-    return this.timeoutMs ?? ToolExecutionGuard.DEFAULT_TIMEOUT_MS;
+    return this.timeoutMs ?? ConfigPolicyDefaults.toolCallTimeoutMs;
   }
 
   /**

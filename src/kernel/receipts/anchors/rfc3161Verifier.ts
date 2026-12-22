@@ -73,11 +73,13 @@ import type { SignatureFacts } from "./rfc3161Verifier/signatureFacts.ts";
 import type { VerdictDraft } from "./rfc3161Verifier/verdictDraft.ts";
 import type { VerdictBase } from "./rfc3161Verifier/verdictBase.ts";
 
-/** RFC 3161 时间戳令牌验证器（纯静态：无状态、可重复调用）。 */
+/** RFC 3161 时间戳令牌验证器（单次显式时间优先于实例时钟）。 */
 export class Rfc3161Verifier {
-  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
-  /* v8 ignore next */
-  private constructor() {}
+  private readonly now: () => Date;
+
+  public constructor(now: () => Date = () => new Date()) {
+    this.now = now;
+  }
 
   /**
    * 验证一个 RFC 3161 时间戳令牌是否**真实覆盖**给定 payload。
@@ -92,6 +94,10 @@ export class Rfc3161Verifier {
     payload: Buffer,
     options: Rfc3161VerifyOptions = {},
   ): Rfc3161Verdict {
+    return defaultTimestampVerifier.verify(tokenBase64, payload, options);
+  }
+
+  public verify(tokenBase64: string, payload: Buffer, options: Rfc3161VerifyOptions = {}): Rfc3161Verdict {
     try {
       if (!Buffer.isBuffer(payload)) {
         return Rfc3161Verifier.malformed(
@@ -116,7 +122,7 @@ export class Rfc3161Verifier {
       }
       const signedData = Rfc3161TokenParser.parseSignedData(token);
       const tstInfo = Rfc3161TokenParser.parseTstInfo(signedData.eContent);
-      const now = options.now ?? new Date();
+      const now = options.now ?? this.now();
       const genTimeAgeMs = now.getTime() - Rfc3161Verifier.instantOf(tstInfo.genTime).getTime();
       // 2026-12-12 CR4：某串既可能是「十进制写法」也可能是「十六进制写法」（`0123…` 同时合法），
       // 两种解释都算同一个 nonce —— 见 `nonceCandidatesOf`。写入端存的是 hex（`Rfc3161Anchor`），
@@ -578,6 +584,9 @@ export class Rfc3161Verifier {
         signerFingerprint: undefined,
         problems: [{ code, detail }],
       });
+    if (!Number.isFinite(base.genTimeAgeMs)) {
+      return reject('时间戳或复核时钟无效', 'ANCHOR_TIME_INVALID');
+    }
     if (base.genTimeAgeMs < -maxFutureSkewMs) {
       return reject(
         `genTime 在未来 ${String(-base.genTimeAgeMs)}ms（允许偏移 ${String(maxFutureSkewMs)}ms）——` + `拒绝未来令牌`,
@@ -751,3 +760,5 @@ export class Rfc3161Verifier {
     };
   }
 }
+
+const defaultTimestampVerifier = new Rfc3161Verifier();

@@ -1109,3 +1109,17 @@ test('ModelCapabilityProbe：行为不符 fail / 异常 error / 无流式 unsupp
   assert.equal(streaming?.status, 'unsupported');
   assert.match(ModelCapabilityProbe.render(unsupportedCard, false), /未实现 stream/u);
 });
+
+test('RetryingModel：等待器和抖动源按包装器隔离', async () => {
+  const run = async (random: number): Promise<number[]> => {
+    const delays: number[] = [];
+    const generate = vi.fn().mockRejectedValueOnce(new ModelCallError('retry', { retryable: true }))
+      .mockResolvedValueOnce(outputOf('ok'));
+    const model = new RetryingModel({ name: 'local', generate }, {
+      maxAttempts: 2, baseDelayMs: 100, maxDelayMs: 200, jitter: 0.5,
+    }, { delay: async (ms) => { delays.push(ms); }, random: () => random });
+    assert.equal((await model.generate(request())).text, 'ok');
+    return delays;
+  };
+  assert.deepEqual(await Promise.all([run(0.25), run(0.75)]), [[75], [125]]);
+});

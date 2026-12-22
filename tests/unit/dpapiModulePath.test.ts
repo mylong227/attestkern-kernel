@@ -6,8 +6,10 @@ import { test } from 'vitest';
 
 import { Dpapi } from '../../src/kernel/util/dpapi.ts';
 
+const dpapi = new Dpapi();
+
 test('Dpapi：5.1 模块目录提到 PSModulePath 首位（大小写不敏感去重）', () => {
-  const path = Dpapi.modulePathWithWindowsPowerShellFirst(
+  const path = dpapi.modulePathWithWindowsPowerShellFirst(
     'C:\\Program Files\\PowerShell\\7\\Modules;C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\Modules;C:\\Custom',
     'C:\\Windows',
   );
@@ -19,7 +21,7 @@ test('Dpapi：5.1 模块目录提到 PSModulePath 首位（大小写不敏感去
 
 test('Dpapi：空 PSModulePath 只返回 5.1 目录', () => {
   assert.equal(
-    Dpapi.modulePathWithWindowsPowerShellFirst('', 'D:\\Windows'),
+    dpapi.modulePathWithWindowsPowerShellFirst('', 'D:\\Windows'),
     'D:\\Windows\\System32\\WindowsPowerShell\\v1.0\\Modules',
   );
 });

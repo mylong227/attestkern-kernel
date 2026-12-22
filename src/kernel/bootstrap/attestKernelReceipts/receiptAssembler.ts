@@ -1,6 +1,5 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { ReceiptPackExporter } from './receiptPackExporter.ts';
 import { dirname, join, resolve } from "node:path";
-import type { AuditPack } from "../../../contracts/ports/receipts/auditPack.ts";
 import type { SignedReceiptSummary } from '../../../contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
 import { JoseReceiptSigner } from '../../receipts/anchors/joseSigner/joseReceiptSigner.ts';
 import { AuditPacks } from '../../receipts/auditPack/auditPacks.ts';
@@ -8,8 +7,6 @@ import type { ReceiptSigner } from "../../receipts/receiptChain.ts";
 import { ReceiptChain } from "../../receipts/receiptChain.ts";
 import { ActionReceiptRecorder } from '../attestKernelEventPorts/actionReceiptRecorder.ts';
 import type { ReceiptsBundle } from "../attestKernelReceipts/receiptsBundle.ts";
-import { AttestKernelSupport } from "../attestKernelSupport.ts";
-import type { AttestKernelReceiptBundle } from '../attestKernelTypes/attestKernelReceiptBundle.ts';
 import type { AttestKernelReceiptOptions } from '../attestKernelTypes/attestKernelReceiptOptions.ts';
 import type { AttestKernelReceiptsHandle } from '../attestKernelTypes/attestKernelReceiptsHandle.ts';
 import { ReceiptStore } from '../receiptPersistence/receiptStore.ts';
@@ -22,9 +19,19 @@ import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts
  * 工作台/MCP」无关；拆开后 `AttestKernel.create` 只做顺序编排，不必携带 250 行回执细节。
  */
 export class ReceiptAssembler {
-  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
-  /* v8 ignore next */
-  private constructor() {}
+  private readonly store: ReceiptStore;
+  private readonly exporter: ReceiptPackExporter;
+  private readonly verifier: Pick<typeof AuditPacks, 'verifyFile'>;
+
+  public constructor(
+    store: ReceiptStore = new ReceiptStore(),
+    exporter: ReceiptPackExporter = new ReceiptPackExporter(),
+    verifier: Pick<typeof AuditPacks, 'verifyFile'> = AuditPacks,
+  ) {
+    this.store = store;
+    this.exporter = exporter;
+    this.verifier = verifier;
+  }
 
   /**
    * 解析回执开关：`false` 关闭；`true`/缺省 = 全默认（签名 + 自动工具回执）。
@@ -45,7 +52,7 @@ export class ReceiptAssembler {
    * @param workspaceRoot 工作区根。
    * @returns 句柄 + 观察者 + 签名器 + 证书目录。
    */
-  public static async build(
+  public async build(
     options: AttestKernelReceiptOptions,
     workspaceRoot: string,
   ): Promise<ReceiptsBundle> {
@@ -70,12 +77,12 @@ export class ReceiptAssembler {
     // 启动巡检与接管都**流式**读档（2026-11-10 峰值收尾）：不物化全链数组。
     // 巡检前先自愈撕裂尾行：否则掉电留下的半截行会让 inspect 先抛错，构造函数里的自愈永远轮不到。
     if (paths !== undefined) {
-      ReceiptStore.repair(paths.receiptsPath);
+      this.store.repair(paths.receiptsPath);
     }
     const history =
       paths === undefined
         ? { count: 0, hasSigned: false }
-        : ReceiptStore.inspect(paths.receiptsPath);
+        : this.store.inspect(paths.receiptsPath);
     const hasSignedHistory = history.hasSigned;
     // 未持久化时 `history` 恒为 `{count:0,hasSigned:false}` ⇒ 此处 paths 必已定义，
     // 直接读路径（不再保留「(内存)」占位分支——那是结构上不可达的兜底）。
@@ -85,7 +92,7 @@ export class ReceiptAssembler {
           `拒绝在已签名链上追加未签名回执（审计语义会静默降级）。`,
       );
     }
-    const signer = await ReceiptAssembler.resolveSigner(
+    const signer = await this.resolveSigner(
       options,
       sign,
       paths,
@@ -102,7 +109,7 @@ export class ReceiptAssembler {
     const trustStore = ReceiptAssembler.trustStoreOf(signer);
     // 有信任根时对既有链做一次离线复核：签名被改/前驱断裂在这里就红，而不是等到导出后。
     if (history.count > 0 && Object.keys(trustStore).length > 0 && paths !== undefined) {
-      const verdict = AuditPacks.verifyFile(paths.receiptsPath, issuerId, trustStore);
+      const verdict = this.verifier.verifyFile(paths.receiptsPath, issuerId, trustStore);
       if (!verdict.ok) {
         throw new AttestError(ErrorCode.INTERNAL_ERROR, 
           `回执存档复核失败（${String(paths.receiptsPath)}）：` +
@@ -119,48 +126,7 @@ export class ReceiptAssembler {
     // 回执落盘由 `ReceiptChain` 自己完成（persistPath），不再使用独立 appender：
     // 两份写者会让「内存链尾 / 存档条数」出现两个时间点，破坏导出条数校验。
     const recorder = new ActionReceiptRecorder(chain, options.toolCalls !== false);
-    const packOf = (): AuditPack => ({
-      issuerId,
-      exportedAt: new Date().toISOString(),
-      receipts: chain.export(),
-    });
-    const exportBundle = async (directory?: string): Promise<AttestKernelReceiptBundle> => {
-      // 导出前先把在飞回执写完（chain.append 已保证落盘顺序，flush 等待队列收尾）。
-      await recorder.flush();
-      const stamp = AttestKernelSupport.stamp();
-      const target =
-        directory === undefined
-          ? join(
-              workspaceRoot,
-              '.attestkern',
-              'audit-bundles',
-              `${AttestKernelSupport.safeFilePart(issuerId)}-${stamp}`,
-            )
-          : resolve(directory);
-      await mkdir(target, { recursive: true });
-      const pack = packOf();
-      const packPath = join(target, 'pack.json');
-      const trustPath = join(target, 'trust.json');
-      await writeFile(packPath, `${JSON.stringify(pack, null, 2)}\n`, {
-        encoding: 'utf8',
-        mode: 0o600,
-      });
-      await writeFile(
-        trustPath,
-        `${JSON.stringify(ReceiptAssembler.trustStoreOf(signer), null, 2)}\n`,
-        { encoding: 'utf8', mode: 0o600 },
-      );
-      if (signer === undefined) {
-        return { directory: target, packPath, trustPath };
-      }
-      const summary = await chain.signSummary();
-      const summaryPath = join(target, 'summary.json');
-      await writeFile(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, {
-        encoding: 'utf8',
-        mode: 0o600,
-      });
-      return { directory: target, packPath, trustPath, summaryPath };
-    };
+    const currentTrust = (): Readonly<Record<string, string>> => ReceiptAssembler.trustStoreOf(signer);
     const handle: AttestKernelReceiptsHandle = {
       chain,
       issuerId,
@@ -174,10 +140,12 @@ export class ReceiptAssembler {
       flush: async () => {
         await recorder.flush();
       },
-      pack: packOf,
+      pack: () => this.exporter.pack(issuerId, chain),
       signSummary: (): Promise<SignedReceiptSummary> => chain.signSummary(),
-      trustStore: () => ReceiptAssembler.trustStoreOf(signer),
-      exportBundle,
+      trustStore: currentTrust,
+      exportBundle: (directory) => this.exporter.write({
+        workspaceRoot, issuerId, chain, recorder, signed: signer !== undefined, trustStore: currentTrust,
+      }, directory),
     };
     return { handle, recorder, signer, certificatesDir };
   }
@@ -217,7 +185,7 @@ export class ReceiptAssembler {
    * @param issuerId 链身份。
    * @returns 签名器；不签名时为 undefined。
    */
-  private static async resolveSigner(
+  private async resolveSigner(
     options: AttestKernelReceiptOptions,
     sign: boolean,
     paths: ReturnType<typeof ReceiptStore.paths> | undefined,
@@ -228,7 +196,7 @@ export class ReceiptAssembler {
     if (options.signer !== undefined) return options.signer;
     const kid = `${issuerId}-ed25519`;
     if (paths !== undefined) {
-      const existing = ReceiptStore.readKey(paths.keyPath);
+      const existing = this.store.readKey(paths.keyPath);
       if (existing !== undefined) {
         return JoseReceiptSigner.create({ kid, privateKey: existing });
       }
@@ -238,7 +206,7 @@ export class ReceiptAssembler {
             `拒绝新建密钥冒充原签发身份（请恢复密钥，或显式注入原 signer）`,
         );
       }
-      return JoseReceiptSigner.create({ kid, privateKey: ReceiptStore.createKey(paths.keyPath) });
+      return JoseReceiptSigner.create({ kid, privateKey: this.store.createKey(paths.keyPath) });
     }
     return JoseReceiptSigner.create({ kid });
   }

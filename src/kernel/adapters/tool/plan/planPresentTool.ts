@@ -8,7 +8,7 @@ import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts
 import type { UserResponder } from '../../../../contracts/ports/runtime/userResponder/userResponder.ts';
 import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { ToolResultTexts } from '../../../util/toolResultTexts.ts';
+import { toolResultTexts } from '../../../util/toolResultTexts.ts';
 import { ResponderCancellation } from '../../user/responderCancellation.ts';
 
 /**
@@ -46,7 +46,7 @@ export class PlanPresentTool {
       return {
         callId: call.id,
         ok: false,
-        error: ToolResultTexts.get(TOOL_NAMES.planPresent, 'noPlan'),
+        error: toolResultTexts.get(TOOL_NAMES.planPresent, 'noPlan'),
       };
     }
     this.plan.present(ctx.sessionId);
@@ -56,16 +56,16 @@ export class PlanPresentTool {
       [
         {
           id: 'plan_decision',
-          header: ToolResultTexts.get(TOOL_NAMES.planPresent, 'header'),
-          question: ToolResultTexts.get(TOOL_NAMES.planPresent, 'question'),
+          header: toolResultTexts.get(TOOL_NAMES.planPresent, 'header'),
+          question: toolResultTexts.get(TOOL_NAMES.planPresent, 'question'),
           options: [
             {
               label: 'approve',
-              description: ToolResultTexts.get(TOOL_NAMES.planPresent, 'approveDescription'),
+              description: toolResultTexts.get(TOOL_NAMES.planPresent, 'approveDescription'),
             },
             {
               label: 'reject',
-              description: ToolResultTexts.get(TOOL_NAMES.planPresent, 'rejectDescription'),
+              description: toolResultTexts.get(TOOL_NAMES.planPresent, 'rejectDescription'),
             },
           ],
         },
@@ -80,7 +80,7 @@ export class PlanPresentTool {
       return {
         callId: call.id,
         ok: false,
-        error: ToolResultTexts.get(TOOL_NAMES.planPresent, 'answerMissing'),
+        error: toolResultTexts.get(TOOL_NAMES.planPresent, 'answerMissing'),
       };
     }
     // 无人值守（`DefaultUserResponder` 等）返回**空 selected + 说明**：这不是「用户驳回」，
@@ -93,7 +93,7 @@ export class PlanPresentTool {
       return {
         callId: call.id,
         ok: false,
-        error: ToolResultTexts.get(TOOL_NAMES.planPresent, 'unattended'),
+        error: toolResultTexts.get(TOOL_NAMES.planPresent, 'unattended'),
       };
     }
     const decision: 'approve' | 'reject' = answer.selected.includes('approve')
@@ -106,8 +106,8 @@ export class PlanPresentTool {
       ok: true,
       output:
         decision === 'approve'
-          ? ToolResultTexts.get(TOOL_NAMES.planPresent, 'approved')
-          : ToolResultTexts.get(TOOL_NAMES.planPresent, 'rejected'),
+          ? toolResultTexts.get(TOOL_NAMES.planPresent, 'approved')
+          : toolResultTexts.get(TOOL_NAMES.planPresent, 'rejected'),
     };
   }
 }

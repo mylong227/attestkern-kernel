@@ -13,7 +13,7 @@ import { test, vi } from 'vitest';
 
 import { CapabilityLedger } from '../../../../src/kernel/security/capabilityLedger.ts';
 import { ConformalRiskCalibrator } from '../../../../src/kernel/security/conformalRiskCalibrator.ts';
-import { PinnedFetch } from '../../../../src/kernel/security/pinnedFetch.ts';
+import { pinnedFetch } from '../../../../src/kernel/security/pinnedFetch.ts';
 import { PublicKeyDelegationVerifier } from '../../../../src/kernel/security/publicKeyDelegationVerifier.ts';
 import { TaintAttestationBuilder } from '../../../../src/kernel/security/taintAttestationBuilder.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
@@ -73,7 +73,7 @@ test('PinnedFetch：fetch 抛错时原样上抛（dispatcher 已销毁）', asyn
     throw new Error('network down');
   };
   await assert.rejects(
-    () => PinnedFetch.run('https://example.invalid', {}, ['127.0.0.1'], failing as typeof fetch),
+    () => pinnedFetch.run('https://example.invalid', {}, ['127.0.0.1'], failing as typeof fetch),
     /network down/u,
   );
 });
@@ -84,7 +84,7 @@ test('PinnedFetch：无已验证地址时同样不发起连接', async () => {
     called += 1;
     return new Response('ok');
   };
-  await PinnedFetch.run('https://example.invalid', {}, [], fetcher as typeof fetch);
+  await pinnedFetch.run('https://example.invalid', {}, [], fetcher as typeof fetch);
   assert.equal(called, 1);
 });
 

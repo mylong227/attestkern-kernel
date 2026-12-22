@@ -6,9 +6,10 @@
  * 以及任务体抛非 Error 值时的包装。
  */
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'vitest';
+import { test } from 'vitest';
 
 import { FairSessionScheduler } from '../../../../src/kernel/util/concurrency/fairSessionScheduler.ts';
+import { FairSessionSchedulerPool } from '../../../../src/kernel/util/concurrency/fairSessionSchedulerPool.ts';
 import { LockError } from '../../../../src/kernel/util/concurrency/lockError.ts';
 
 /** 一个可手动结算的任务（用于把槽位/队列保持在确定状态）。 */
@@ -28,11 +29,6 @@ const deferred = <T>(): Deferred<T> => {
   });
   return { promise, resolve, reject };
 };
-
-/** 每个用例结束后清空共享实例（静态表是进程级的）。 */
-afterEach(() => {
-  FairSessionScheduler.forgetShared();
-});
 
 /** 断言拒绝是带指定 code 的 LockError。 */
 const rejectsWithCode = async (promise: Promise<unknown>, code: LockError['code']): Promise<void> => {
@@ -231,29 +227,32 @@ test('run：任务体抛非 Error 值 ⇒ 包装成 Error 拒绝', async () => {
 });
 
 test('shared：同 key 返回同一实例；forgetShared(key) 只失效该键', () => {
-  const first = FairSessionScheduler.shared('shell:/a', { limit: 1 });
-  const again = FairSessionScheduler.shared('shell:/a', { limit: 9 });
+  const pool = new FairSessionSchedulerPool();
+  const first = pool.shared('shell:/a', { limit: 1 });
+  const again = pool.shared('shell:/a', { limit: 9 });
   assert.equal(first, again, '首次选项生效，后续调用复用同一实例');
-  FairSessionScheduler.shared('shell:/b', { limit: 1 });
-  FairSessionScheduler.forgetShared('shell:/a');
-  const recreated = FairSessionScheduler.shared('shell:/a', { limit: 2 });
+  pool.shared('shell:/b', { limit: 1 });
+  pool.forgetShared('shell:/a');
+  const recreated = pool.shared('shell:/a', { limit: 2 });
   assert.notEqual(recreated, first);
   assert.equal(recreated.stats().limit, 2);
 });
 
 test('shared：超上限时淘汰最旧的空闲实例', () => {
+  const pool = new FairSessionSchedulerPool();
   const keys = Array.from({ length: FairSessionScheduler.MAX_SHARED_SCHEDULERS }, (_unused, index) => `k${String(index)}`);
-  const created = keys.map((key) => FairSessionScheduler.shared(key, { limit: 1 }));
-  const extra = FairSessionScheduler.shared('extra', { limit: 1 });
+  const created = keys.map((key) => pool.shared(key, { limit: 1 }));
+  const extra = pool.shared('extra', { limit: 1 });
   assert.notEqual(extra, created[0]);
   // k0（最旧的空闲实例）已被淘汰 ⇒ 再次请求得到新实例。
-  assert.notEqual(FairSessionScheduler.shared('k0', { limit: 1 }), created[0]);
+  assert.notEqual(pool.shared('k0', { limit: 1 }), created[0]);
 });
 
 test('shared：全部实例活跃时宁可暂时超限，也不淘汰（不破坏公平性）', async () => {
+  const pool = new FairSessionSchedulerPool();
   const gates: Deferred<void>[] = [];
   const keys = Array.from({ length: FairSessionScheduler.MAX_SHARED_SCHEDULERS }, (_unused, index) => `busy${String(index)}`);
-  const instances = keys.map((key) => FairSessionScheduler.shared(key, { limit: 1 }));
+  const instances = keys.map((key) => pool.shared(key, { limit: 1 }));
   for (const [index, instance] of instances.entries()) {
     const gate = deferred<void>();
     gates.push(gate);
@@ -261,16 +260,25 @@ test('shared：全部实例活跃时宁可暂时超限，也不淘汰（不破�
       await gate.promise;
     });
   }
-  const extra = FairSessionScheduler.shared('busy-extra', { limit: 1 });
+  pool.forgetShared();
+  const extra = pool.shared('busy-extra', { limit: 1 });
   // 活跃实例一个都没被淘汰：原实例仍是同一对象。
-  assert.equal(FairSessionScheduler.shared('busy0', { limit: 1 }), instances[0]);
+  assert.equal(pool.shared('busy0', { limit: 1 }), instances[0]);
   assert.notEqual(extra, instances[0]);
   for (const gate of gates) gate.resolve();
   await Promise.resolve();
 });
 
 test('forgetShared()：无参清空全部共享实例', () => {
-  const a = FairSessionScheduler.shared('clear:a', { limit: 1 });
-  FairSessionScheduler.forgetShared();
-  assert.notEqual(FairSessionScheduler.shared('clear:a', { limit: 1 }), a);
+  const pool = new FairSessionSchedulerPool();
+  const a = pool.shared('clear:a', { limit: 1 });
+  pool.forgetShared();
+  assert.notEqual(pool.shared('clear:a', { limit: 1 }), a);
+});
+
+test('不同调度池中同名资源的并发上限互不覆盖', () => {
+  const a = new FairSessionSchedulerPool().shared('shell', { limit: 1 });
+  const b = new FairSessionSchedulerPool().shared('shell', { limit: 3 });
+  assert.equal(a.stats().limit, 1);
+  assert.equal(b.stats().limit, 3);
 });

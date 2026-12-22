@@ -18,7 +18,7 @@
  * ## 允许清单
  *
  * 每条精确到文件和类，字段另匹配字段名。理由、责任方和移除条件必填。
- * 混合类、间接调用、时钟、随机和容器内容变化见 docs/STATIC_REVIEW.md。
+ * 混合类按静态成员匹配运行时的 Node I/O 导入引用。间接调用、时钟、随机和集合变更另见 docs/STATIC_REVIEW.md。
  *
  * 用法：`npm run impure:static:check`（并入 `verify:surface`）。
  */
@@ -46,6 +46,10 @@ interface MutableFieldSite {
   readonly line: number;
 }
 
+interface IoMemberSite extends IoClassSite {
+  readonly member: string;
+}
+
 const requiredText = z.string().trim().min(1);
 const classEntry = z.strictObject({
   file: z.string().regex(/^src\/.+\.ts$/u),
@@ -58,6 +62,7 @@ const allowlistSchema = z.strictObject({
   version: z.literal(2),
   note: requiredText.optional(),
   ioClasses: z.array(classEntry),
+  ioMembers: z.array(classEntry.extend({ members: z.array(requiredText).min(1) })).default([]),
   mutableFields: z.array(classEntry.extend({ field: requiredText })),
 });
 type ImpureAllowlist = z.infer<typeof allowlistSchema>;
@@ -72,6 +77,8 @@ const matchesField = (site: MutableFieldSite, entry: ImpureAllowlist['mutableFie
 interface ImpureStaticResult {
   readonly ok: boolean;
   readonly unknownIoClasses: readonly string[];
+  readonly unknownIoMembers: readonly string[];
+  readonly checkedIoMembers: number;
   readonly unknownMutableFields: readonly string[];
   readonly malformedEntries: readonly string[];
   readonly staleEntries: readonly string[];
@@ -81,8 +88,62 @@ interface ImpureStaticResult {
 
 /** AST 扫描得到的全部候选。 */
 interface ScanResult {
+  readonly ioMembers: readonly IoMemberSite[];
   readonly ioClasses: readonly IoClassSite[];
   readonly mutableFields: readonly MutableFieldSite[];
+}
+
+/** 按符号识别真实的导入引用，同名参数、局部变量及类型节点不属于运行时依赖。 */
+class StaticMemberIo {
+  private readonly checker: ts.TypeChecker;
+  private readonly bindings = new Map<ts.Symbol, { readonly module: string; readonly name?: string }>();
+
+  public constructor(checker: ts.TypeChecker, source: ts.SourceFile) {
+    this.checker = checker;
+    for (const statement of source.statements) {
+      if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+      const module = statement.moduleSpecifier.text;
+      const clause = statement.importClause;
+      if (!IO_SPEC.test(module) || !clause || clause.isTypeOnly) continue;
+      if (clause.name) this.record(clause.name, module);
+      const bindings = clause.namedBindings;
+      if (!bindings) continue;
+      if (ts.isNamespaceImport(bindings)) {
+        this.record(bindings.name, module);
+        continue;
+      }
+      for (const spec of bindings.elements) {
+        if (!spec.isTypeOnly) this.record(spec.name, module, (spec.propertyName ?? spec.name).text);
+      }
+    }
+  }
+
+  private record(local: ts.Identifier, module: string, name?: string): void {
+    const symbol = this.checker.getSymbolAtLocation(local);
+    if (symbol) this.bindings.set(symbol, name === undefined ? { module } : { module, name });
+  }
+
+  private referencesIo(node: ts.Identifier): boolean {
+    const parent = node.parent;
+    const symbol = ts.isShorthandPropertyAssignment(parent)
+      ? this.checker.getShorthandAssignmentValueSymbol(parent)
+      : this.checker.getSymbolAtLocation(node);
+    const imported = symbol && this.bindings.get(symbol);
+    if (!imported) return false;
+    const name = imported.name ?? (ts.isPropertyAccessExpression(parent) ? parent.name.text : undefined);
+    // net 的三个地址解析器只检查字符串，没有网络操作。
+    return imported.module !== 'node:net' || !['isIP', 'isIPv4', 'isIPv6'].includes(name ?? '');
+  }
+
+  public usesIo(node: ts.Node): boolean {
+    if (ts.isTypeNode(node)) return false;
+    if (ts.isIdentifier(node) && this.referencesIo(node)) return true;
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const spec = node.arguments[0];
+      if (spec && ts.isStringLiteral(spec) && IO_SPEC.test(spec.text)) return true;
+    }
+    return ts.forEachChild(node, (child) => this.usesIo(child) || undefined) === true;
+  }
 }
 
 export class ImpureStaticCheck {
@@ -152,8 +213,14 @@ export class ImpureStaticCheck {
     const abs = resolve(root);
     const ioClasses: IoClassSite[] = [];
     const mutableFields: MutableFieldSite[] = [];
-    for (const rel of ImpureStaticCheck.sourceFiles(abs)) {
-      const source = ts.createSourceFile(join(abs, rel), readFileSync(join(abs, rel), 'utf8'), ts.ScriptTarget.Latest, true);
+    const ioMembers: IoMemberSite[] = [];
+    const program = ts.createProgram(ImpureStaticCheck.sourceFiles(abs).map((rel) => join(abs, rel)), {
+      noResolve: true, noLib: true, types: [], target: ts.ScriptTarget.Latest,
+    });
+    const checker = program.getTypeChecker();
+    for (const source of program.getSourceFiles()) {
+      const rel = relative(abs, source.fileName).replaceAll('\\', '/');
+      const io = new StaticMemberIo(checker, source);
       const ioSpecs: string[] = [];
       for (const stmt of source.statements) {
         if (!ts.isImportDeclaration(stmt) && !ts.isExportDeclaration(stmt)) continue;
@@ -179,6 +246,16 @@ export class ImpureStaticCheck {
           if (staticOnly && ioSpecs.length > 0) {
             ioClasses.push({ file: rel, className: node.name.text, line });
           }
+          if (!staticOnly || ioSpecs.length === 0) {
+            for (const member of members) {
+              const block = ts.isClassStaticBlockDeclaration(member);
+              if ((!block && !ImpureStaticCheck.hasStatic(member)) || !io.usesIo(member)) continue;
+              ioMembers.push({
+                file: rel, className: node.name.text, member: member.name?.getText(source) ?? '<static>',
+                line: source.getLineAndCharacterOfPosition(member.getStart(source)).line + 1,
+              });
+            }
+          }
           for (const prop of props) {
             if (!ImpureStaticCheck.hasStatic(prop)) continue;
             if (ImpureStaticCheck.hasReadonly(prop)) continue;
@@ -196,6 +273,7 @@ export class ImpureStaticCheck {
       visit(source);
     }
     return {
+      ioMembers,
       ioClasses: ioClasses.sort((l, r) => l.file.localeCompare(r.file)),
       mutableFields: mutableFields.sort((l, r) => l.file.localeCompare(r.file) || l.field.localeCompare(r.field)),
     };
@@ -248,12 +326,19 @@ export class ImpureStaticCheck {
     if (allowlist === undefined) {
       return {
         ok: false, malformedEntries: malformed, staleEntries: [],
+        unknownIoMembers: [], checkedIoMembers: 0,
         unknownIoClasses: [], unknownMutableFields: [], checkedIoClasses: 0, checkedMutableFields: 0,
       };
     }
     const scan = ImpureStaticCheck.collect(root);
     const unknownIoClasses: string[] = [];
     const unknownMutableFields: string[] = [];
+    const unknownIoMembers: string[] = [];
+    for (const site of scan.ioMembers) {
+      if (!allowlist.ioMembers.some((entry) => matchesClass(site, entry) && entry.members.includes(site.member))) {
+        unknownIoMembers.push(`${site.file}:${site.line} ${site.className}.${site.member}`);
+      }
+    }
     for (const site of scan.ioClasses) {
       if (!allowlist.ioClasses.some((entry) => matchesClass(site, entry))) {
         unknownIoClasses.push(`${site.file}:${site.line} ${site.className}（未登记的 I/O 静态类）`);
@@ -273,16 +358,25 @@ export class ImpureStaticCheck {
         staleEntries.push(`ioClass[${entry.file}#${entry.class}]`);
       }
     }
+    for (const entry of allowlist.ioMembers) {
+      for (const member of entry.members) {
+        if (!scan.ioMembers.some((site) => matchesClass(site, entry) && site.member === member)) {
+          staleEntries.push(`ioMember[${entry.file}#${entry.class}.${member}]`);
+        }
+      }
+    }
     for (const entry of allowlist.mutableFields) {
       if (!scan.mutableFields.some((site) => matchesField(site, entry))) {
         staleEntries.push(`mutable[${entry.file}#${entry.class}.${entry.field}]`);
       }
     }
     const ok =
-      malformed.length === 0 && unknownIoClasses.length === 0 && unknownMutableFields.length === 0;
+      malformed.length === 0 && unknownIoClasses.length === 0 && unknownIoMembers.length === 0 && unknownMutableFields.length === 0;
     return {
       ok,
       unknownIoClasses,
+      unknownIoMembers,
+      checkedIoMembers: scan.ioMembers.length,
       unknownMutableFields,
       malformedEntries: malformed,
       staleEntries,
@@ -306,13 +400,14 @@ export class ImpureStaticCheck {
             : `（过时条目 ${String(result.staleEntries.length)} 项，建议清理：${result.staleEntries.join(' / ')}）`;
         console.log(
           `[impure:static] OK —— ${String(result.checkedIoClasses)} 个 I/O 静态类候选、` +
-            `${String(result.checkedMutableFields)} 个可变静态字段均已登记${stale}`,
+            `${String(result.checkedIoMembers)} 个静态成员、${String(result.checkedMutableFields)} 个可变静态字段均已登记${stale}`,
         );
         return 0;
       }
       const parts: string[] = [];
       if (result.malformedEntries.length > 0) parts.push(`清单畸形 ${String(result.malformedEntries.length)} 项：${result.malformedEntries.join(' / ')}`);
       if (result.unknownIoClasses.length > 0) parts.push(`未登记 I/O 静态类 ${String(result.unknownIoClasses.length)} 项：${result.unknownIoClasses.join(' / ')}`);
+      if (result.unknownIoMembers.length > 0) parts.push(`未登记 I/O 静态成员 ${String(result.unknownIoMembers.length)} 项：${result.unknownIoMembers.join(' / ')}`);
       if (result.unknownMutableFields.length > 0) parts.push(`未登记可变静态字段 ${String(result.unknownMutableFields.length)} 项：${result.unknownMutableFields.join(' / ')}`);
       console.error(
         `[impure:static] 失败 —— ${parts.join('；')}（核对 ${ImpureStaticCheck.ALLOWLIST_PATH}，新增服务按 §5.2 实例化）`,

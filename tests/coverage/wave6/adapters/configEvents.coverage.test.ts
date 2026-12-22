@@ -22,6 +22,9 @@ import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPor
 import type { FileConfig } from '../../../../src/contracts/ports/config/fileConfig.ts';
 import type { VaultPort } from '../../../../src/contracts/ports/memory/vault/vaultPort.ts';
 
+const dpapi = new Dpapi();
+const dpapiConfig = new DpapiConfig(() => dpapi);
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -47,16 +50,16 @@ const eventOf = (
 });
 
 test('DpapiConfig：非 Windows 原样返回（绝不假装加密）', () => {
-  vi.spyOn(Dpapi, 'available').mockReturnValue(false);
+  vi.spyOn(dpapi, 'available').mockReturnValue(false);
   const config = { apiKey: 'plain', providerKeys: { openai: 'k' } } as FileConfig;
-  assert.equal(DpapiConfig.open(config), config);
-  assert.equal(DpapiConfig.seal(config), config);
+  assert.equal(dpapiConfig.open(config), config);
+  assert.equal(dpapiConfig.seal(config), config);
 });
 
 test('DpapiConfig.open：解出 apiKey / providerKeys 并删除密文形态；已明文的不覆盖', () => {
-  vi.spyOn(Dpapi, 'available').mockReturnValue(true);
-  vi.spyOn(Dpapi, 'unprotect').mockImplementation((cipher: string) => `plain-${cipher}`);
-  const opened = DpapiConfig.open({
+  vi.spyOn(dpapi, 'available').mockReturnValue(true);
+  vi.spyOn(dpapi, 'unprotect').mockImplementation((cipher: string) => `plain-${cipher}`);
+  const opened = dpapiConfig.open({
     apiKeyDpapi: 'c1',
     providerKeysDpapi: { openai: 'c2' },
   } as FileConfig);
@@ -65,7 +68,7 @@ test('DpapiConfig.open：解出 apiKey / providerKeys 并删除密文形态；�
   assert.equal('apiKeyDpapi' in opened, false);
   assert.equal('providerKeysDpapi' in opened, false);
 
-  const alreadyPlain = DpapiConfig.open({
+  const alreadyPlain = dpapiConfig.open({
     apiKey: 'explicit',
     providerKeys: { anthropic: 'keep' },
     apiKeyDpapi: 'c1',
@@ -76,9 +79,9 @@ test('DpapiConfig.open：解出 apiKey / providerKeys 并删除密文形态；�
 });
 
 test('DpapiConfig.seal：明文转密文；空 apiKey 不加密；空 providerKeys 不留字段', () => {
-  vi.spyOn(Dpapi, 'available').mockReturnValue(true);
-  vi.spyOn(Dpapi, 'protect').mockImplementation((plain: string) => `cipher-${plain}`);
-  const sealed = DpapiConfig.seal({
+  vi.spyOn(dpapi, 'available').mockReturnValue(true);
+  vi.spyOn(dpapi, 'protect').mockImplementation((plain: string) => `cipher-${plain}`);
+  const sealed = dpapiConfig.seal({
     apiKey: 'sk-1',
     providerKeys: { openai: 'k1' },
   } as FileConfig);
@@ -87,19 +90,19 @@ test('DpapiConfig.seal：明文转密文；空 apiKey 不加密；空 providerKe
   assert.equal('apiKey' in sealed, false);
   assert.equal('providerKeys' in sealed, false);
 
-  const empty = DpapiConfig.seal({ apiKey: '', providerKeys: {} } as FileConfig);
+  const empty = dpapiConfig.seal({ apiKey: '', providerKeys: {} } as FileConfig);
   assert.equal('apiKeyDpapi' in empty, false);
   assert.equal('providerKeysDpapi' in empty, false);
   assert.equal(empty.apiKey, '');
 });
 
 test('DpapiConfig.open：解密失败 ⇒ 带字段名的可行动错误', () => {
-  vi.spyOn(Dpapi, 'available').mockReturnValue(true);
-  vi.spyOn(Dpapi, 'unprotect').mockImplementation(() => {
+  vi.spyOn(dpapi, 'available').mockReturnValue(true);
+  vi.spyOn(dpapi, 'unprotect').mockImplementation(() => {
     throw new Error('bad cipher');
   });
   assert.throws(
-    () => DpapiConfig.open({ providerKeysDpapi: { openai: 'bad' } } as FileConfig),
+    () => dpapiConfig.open({ providerKeysDpapi: { openai: 'bad' } } as FileConfig),
     /providerKeysDpapi\["openai"\] 解密失败.*bad cipher/u,
   );
 });

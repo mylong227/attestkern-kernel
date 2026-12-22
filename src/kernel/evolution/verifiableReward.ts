@@ -9,12 +9,8 @@
  * @maturity L1 — 可验证奖励结构在；势函数覆盖率未知（T5 待体检）
  * @maturityEvidence tests/unit/rlvr.test.ts
  */
-import { unlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { Candidate } from '../../contracts/ports/runtime/evolution.ts';
-import { PolicySandbox } from '../adapters/sandbox/policySandbox.ts';
-import { AsyncChildProcess } from '../util/asyncChildProcess.ts';
+import { rewardCommandRunner } from './rewardCommandRunner.ts';
 import type { BenchmarkFn } from './failClosedEvolutionGate.ts';
 import {
 FailClosedEvolutionGate,
@@ -37,23 +33,7 @@ export class VerifiableReward {
     commandFor: (candidate: Candidate) => string | undefined,
     cwdFor?: (candidate: Candidate) => string | undefined,
   ): VerifiableRewardFn {
-    return async (candidate) => {
-      const cmd = commandFor(candidate);
-      if (cmd === undefined) return 0;
-      let status = -1;
-      try {
-        const r = await AsyncChildProcess.spawnSyncAsync(cmd, [], {
-          cwd: cwdFor?.(candidate),
-          encoding: 'utf8',
-          shell: true,
-          timeout: 120_000,
-        });
-        status = r.status ?? -1;
-      } catch {
-        status = -1;
-      }
-      return status === 0 ? 1 : 0;
-    };
+    return rewardCommandRunner.fromCommand(commandFor, cwdFor);
   }
 
   /**
@@ -138,82 +118,7 @@ export class VerifiableReward {
     commandFor: (candidate: CodeCandidate) => string | undefined,
     opts: VerifiableCodeRewardOptions = {},
   ): (candidate: CodeCandidate) => Promise<RewardVerdict> {
-    const token = opts.codeFileToken ?? '%CODE_FILE%';
-    const extension = opts.codeFileExtension ?? '.ts';
-    return async (candidate) => {
-      const cmd = commandFor(candidate);
-      if (cmd === undefined) {
-        return { reward: 0, verifiable: false, reason: 'unverifiable:no-command' };
-      }
-      let command = cmd;
-      let tmp: string | undefined;
-      if (command.includes(token)) {
-        // 文件名带 **pid**：`node --test` 每个测试文件一个进程，共用一个临时目录；
-        // 不带 pid 时「验证后无残留」这类判据会看到别的进程正在写的同名前缀文件而误红
-        // （跨进程并发不是被验证行为的一部分）。
-        tmp = join(
-          tmpdir(),
-          `attestkern-rlvr-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}${extension}`,
-        );
-        try {
-          writeFileSync(tmp, candidate.code, 'utf8');
-        } catch (err) {
-          try {
-            unlinkSync(tmp);
-          } catch {
-            // 半写文件清不掉就交给系统临时目录策略
-          }
-          return {
-            reward: 0,
-            verifiable: false,
-            reason: `unverifiable:write-error:${String(err)}`,
-          };
-        }
-        // 路径加双引号再替换（2026-10-27 审计收口）：命令经 `shell:true` 跑，Windows 的
-        // %TEMP% 含空格（用户名带空格极常见）时裸路径被 shell 切成两个参数 ⇒ 命令必然
-        // 非零退出 ⇒ reward 恒 0 且 reason 恒 verified-fail——RLVR 的客观绿度在整类
-        // 环境下静默退化为噪声。生成的文件名不含双引号/$，POSIX sh 下双引号同样安全。
-        command = command.split(token).join(`"${tmp}"`);
-      }
-      let status = -1;
-      // 2026-11-07 审计 P1-5：这里会**真实执行模型生成的候选代码**。注入 OS 沙箱时先过
-      // 沙箱裁决；未注入时至少过 `PolicySandbox` 的策略地板（危险命令黑名单 + 工作区白名单）。
-      // 诚实边界：策略地板不是内核隔离——需要真隔离请注入 `LinuxLandlockSandbox` /
-      // `WindowsNativeSandbox` / `ContainerSandbox` 等 OS 级后端。
-      const cwd = opts.cwdFor?.(candidate);
-      const sandbox =
-        opts.sandbox ?? new PolicySandbox({ workspaceRoot: cwd ?? process.cwd() });
-      const decision = await sandbox.check({ kind: 'command', target: command });
-      if (!decision.allowed) {
-        return {
-          reward: 0,
-          verifiable: false,
-          reason: `unverifiable:sandbox-denied:${decision.reason ?? 'sandbox denied'}`,
-        };
-      }
-      try {
-        const r = await AsyncChildProcess.spawnSyncAsync(command, [], {
-          cwd,
-          encoding: 'utf8',
-          shell: true,
-          timeout: 120_000,
-        });
-        status = r.status ?? -1;
-      } catch (err) {
-        return { reward: 0, verifiable: false, reason: `unverifiable:spawn-error:${String(err)}` };
-      } finally {
-        if (tmp !== undefined) {
-          try {
-            unlinkSync(tmp);
-          } catch {
-            // 清理失败不影响判据（fail-closed 已按退出码定论；垃圾文件交给系统临时目录策略）
-          }
-        }
-      }
-      return status === 0
-        ? { reward: 1, verifiable: true, reason: 'verified-pass' }
-        : { reward: 0, verifiable: true, reason: 'verified-fail' };
-    };
+    return rewardCommandRunner.forCode(commandFor, opts);
   }
 }
 export type { VerifiableCodeRewardOptions } from "./verifiableReward/verifiableCodeRewardOptions.ts";

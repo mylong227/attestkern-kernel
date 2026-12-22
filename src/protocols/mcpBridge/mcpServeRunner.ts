@@ -24,7 +24,7 @@ import { McpServer } from '../mcp/mcpServer.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { GatedToolPort, type ToolGateLike } from './gatedToolPort.ts';
-import { McpSdkProbe, type McpSdkProbeResult } from './mcpSdkProbe.ts';
+import { mcpSdkProbe, type McpSdkProbeResult } from './mcpSdkProbe.ts';
 import { SdkMcpServerAdapter, type SdkServerInfo } from './sdkMcpServerAdapter.ts';
 import type { McpServeProtocolChoice } from "./mcpServeRunner/mcpServeProtocolChoice.ts";
 export type { McpServeDeps } from "./mcpServeRunner/mcpServeDeps.ts";
@@ -93,7 +93,7 @@ export class McpServeRunner {
     // 类型层已不可表达缺省，这里挡住 JS 调用方 / `as` 强转绕过类型的情况。
     McpServeRunner.requireGate(options);
     const choice = this.choiceOf(options.protocol);
-    const probe = await (this.deps.probe ?? McpSdkProbe.check)();
+    const probe = await (this.deps.probe ?? mcpSdkProbe.check)();
     if (!probe.available) {
       onSelect({
         mode: 'fallback',

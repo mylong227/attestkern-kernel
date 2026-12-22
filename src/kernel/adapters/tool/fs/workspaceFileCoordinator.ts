@@ -38,6 +38,7 @@ import { FileContentLedger } from './fileContentLedger.ts';
 import { FileReadLeaseHandle, type FileReadLease } from './fileReadLeaseHandle.ts';
 import { FileWriteLeaseHandle, type FileWriteLease } from './fileWriteLeaseHandle.ts';
 import type { WorkspaceFileCoordinatorStats } from "./workspaceFileCoordinator/workspaceFileCoordinatorStats.ts";
+import { WorkspaceFileCoordinatorPool } from './workspaceFileCoordinatorPool.ts';
 import { WorkspaceFilePath } from './workspaceFilePath.ts';
 
 export type { FileReadLease } from './fileReadLeaseHandle.ts';
@@ -65,9 +66,6 @@ import type { CoordinatorLimits } from "./workspaceFileCoordinator/coordinatorLi
 
 /** 工作区文件访问协调器（每个工作区根一个实例，同进程内共享）。 */
 export class WorkspaceFileCoordinator {
-  /** 已建协调器（按归一化根缓存；跨 Runtime 重建仍共享锁与账本）。 */
-  private static readonly coordinators = new Map<string, WorkspaceFileCoordinator>();
-
   /**
    * 进程内缓存的根数量上限（2026-11-10 内存审计）。
    *
@@ -119,84 +117,25 @@ export class WorkspaceFileCoordinator {
     };
   }
 
-  /**
-   * 取工作区协调器（同一根返回同一实例；第一次调用决定选项）。
-   * @param root 工作区根。
-   * @param options 等待/租约参数（仅首次生效）。
-   * @returns 协调器。
-   */
-  public static of(
-    root: string,
-    options: WorkspaceFileCoordinatorOptions = {},
-  ): WorkspaceFileCoordinator {
-    const absolute = resolve(root);
-    const cacheKey = WorkspaceFilePath.keyOf(absolute);
-    const existing = WorkspaceFileCoordinator.coordinators.get(cacheKey);
-    if (existing !== undefined) {
-      // 命中即续命（Map 插入序即 LRU 顺序）。
-      WorkspaceFileCoordinator.coordinators.delete(cacheKey);
-      WorkspaceFileCoordinator.coordinators.set(cacheKey, existing);
-      return existing;
-    }
-    WorkspaceFileCoordinator.evictIdleIfNeeded();
-    const created = new WorkspaceFileCoordinator(absolute, options);
-    WorkspaceFileCoordinator.coordinators.set(cacheKey, created);
-    return created;
-  }
-
-  /**
-   * 超上限时淘汰最旧的**完全空闲**协调器（2026-11-10 内存审计）。
-   * @returns 无返回值。
-   */
-  private static evictIdleIfNeeded(): void {
-    while (WorkspaceFileCoordinator.coordinators.size >= WorkspaceFileCoordinator.MAX_CACHED_ROOTS) {
-      let victimKey: string | undefined;
-      for (const [key, coordinator] of WorkspaceFileCoordinator.coordinators) {
-        if (WorkspaceFileCoordinator.isIdle(coordinator)) {
-          victimKey = key;
-          break;
-        }
-      }
-      // 全部活跃时循环无法取得淘汰对象；守卫只为类型收口（语义上即「暂时超限」）。
-      if (victimKey === undefined) return; // 全部活跃：宁可暂时超限，也不制造两个账本
-      WorkspaceFileCoordinator.coordinators.delete(victimKey);
-    }
-  }
-
-  /**
-   * 协调器是否完全空闲（无读者/写者/等待者/在飞读）。
-   * @param coordinator 协调器。
-   * @returns 空闲为 true。
-   */
-  private static isIdle(coordinator: WorkspaceFileCoordinator): boolean {
-    const locks = coordinator.locks.stats();
-    return (
-      locks.readers === 0 &&
-      locks.writers === 0 &&
-      locks.waiters === 0 &&
-      coordinator.inflightReads.size === 0
+  /** 创建独立的协调域，生产的同一工作区始终使用共享池。 */
+  public static createPool(): WorkspaceFileCoordinatorPool {
+    return new WorkspaceFileCoordinatorPool(
+      WorkspaceFileCoordinator.MAX_CACHED_ROOTS,
+      (root, options) => new WorkspaceFileCoordinator(root, options),
     );
   }
 
-  /**
-   * 进程内缓存的协调器数量（观测/判据用）。
-   * @returns 当前缓存条数。
-   */
-  public static cachedRootCount(): number {
-    return WorkspaceFileCoordinator.coordinators.size;
+  public static of(root: string, options: WorkspaceFileCoordinatorOptions = {}): WorkspaceFileCoordinator {
+    return workspaceFiles.of(root, options);
   }
 
-  /**
-   * 忘掉某个根的协调器（测试隔离/子代理工作树收尾；生产按需调用）。
-   * @param root 工作区根；缺省清空全部。
-   * @returns 无返回值。
-   */
-  public static forget(root?: string): void {
-    if (root === undefined) {
-      WorkspaceFileCoordinator.coordinators.clear();
-      return;
-    }
-    WorkspaceFileCoordinator.coordinators.delete(WorkspaceFilePath.keyOf(resolve(root)));
+  public static cachedRootCount(): number {
+    return workspaceFiles.cachedRootCount();
+  }
+
+  /** 工作树收尾只释放该根的空闲实例。 */
+  public static forget(root: string): void {
+    workspaceFiles.forget(root);
   }
 
   /**
@@ -574,3 +513,5 @@ export class WorkspaceFileCoordinator {
     await this.lockRootReady;
   }
 }
+
+const workspaceFiles = WorkspaceFileCoordinator.createPool();

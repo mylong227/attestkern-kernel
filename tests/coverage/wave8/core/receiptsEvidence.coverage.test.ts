@@ -598,20 +598,29 @@ test('ProvenanceIssuer：canonical 对缺省字段写 null；快照条目无 ski
 
 test('ReceiptAssembler：已签名存档 + sign:false ⇒ 拒绝静默降级', async () => {
   await withTemp(async (dir) => {
-    const built = await ReceiptAssembler.build({ persist: true, issuerId: 'cov-aa' }, dir);
+    const built = await new ReceiptAssembler().build({ persist: true, issuerId: 'cov-aa' }, dir);
     built.recorder.observe(eventOf('tool_call', { callId: 'c1', name: 'shell', args: { command: 'echo' } }));
     built.recorder.observe(eventOf('tool_result', { callId: 'c1', ok: true, output: 'ok' }));
     await built.recorder.flush();
     assert.ok(built.handle.pack().receipts.length >= 1);
+    const rejectHistory = new ReceiptAssembler(undefined, undefined, {
+      verifyFile: (path, issuerId, trust) => {
+        assert.equal(path, built.handle.receiptsPath);
+        assert.equal(issuerId, 'cov-aa');
+        assert.deepEqual(trust, built.handle.trustStore());
+        throw new RangeError('复核器拒绝历史链');
+      },
+    });
+    await assert.rejects(() => rejectHistory.build({ persist: true, issuerId: 'cov-aa' }, dir), /复核器拒绝历史链/u);
     await assert.rejects(
-      () => ReceiptAssembler.build({ persist: true, sign: false, issuerId: 'cov-aa' }, dir),
+      () => new ReceiptAssembler().build({ persist: true, sign: false, issuerId: 'cov-aa' }, dir),
       /已签名链上追加未签名回执|签名回执/u,
     );
   });
 });
 
 test('ReceiptAssembler：内存未签名 ⇒ exportBundle 不产 summary（如实无签名）', async () => {
-  const built = await ReceiptAssembler.build({ sign: false }, 'ignored-workspace');
+  const built = await new ReceiptAssembler().build({ sign: false }, 'ignored-workspace');
   assert.equal(built.handle.signed, false);
   const bundle = await built.handle.exportBundle(join(tmpdir(), 'attestkern-cov-aa-bundle'));
   assert.equal(bundle.summaryPath, undefined);
@@ -620,25 +629,25 @@ test('ReceiptAssembler：内存未签名 ⇒ exportBundle 不产 summary（如�
 
 test('ReceiptAssembler：sign=false 与 signer / certificates 互斥 ⇒ 抛可读错误', async () => {
   await assert.rejects(
-    () => ReceiptAssembler.build({ sign: false, signer: {} as never }, 'ignored'),
+    () => new ReceiptAssembler().build({ sign: false, signer: {} as never }, 'ignored'),
     /互斥/u,
   );
   await assert.rejects(
-    () => ReceiptAssembler.build({ sign: false, certificates: true }, 'ignored'),
+    () => new ReceiptAssembler().build({ sign: false, certificates: true }, 'ignored'),
     /互斥/u,
   );
 });
 
 test('ReceiptAssembler：证书目录三种口径（true / 字符串 / persist 旁）', async () => {
   await withTemp(async (dir) => {
-    const beside = await ReceiptAssembler.build({ persist: true, certificates: true, issuerId: 'cov-aa' }, dir);
+    const beside = await new ReceiptAssembler().build({ persist: true, certificates: true, issuerId: 'cov-aa' }, dir);
     assert.ok(beside.certificatesDir?.endsWith('certificates'));
-    const explicit = await ReceiptAssembler.build(
+    const explicit = await new ReceiptAssembler().build(
       { certificates: join(dir, 'explicit-certs'), persist: false },
       dir,
     );
     assert.equal(explicit.certificatesDir, join(dir, 'explicit-certs'));
-    const workspaceDefault = await ReceiptAssembler.build({ certificates: true }, dir);
+    const workspaceDefault = await new ReceiptAssembler().build({ certificates: true }, dir);
     assert.ok(workspaceDefault.certificatesDir?.includes('.attestkern'));
   });
 });

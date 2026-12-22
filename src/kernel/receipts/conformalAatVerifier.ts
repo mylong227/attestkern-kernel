@@ -45,7 +45,7 @@ DEFAULT_MAX_UNITS_PER_CLASS,
 } from '../security/autonomyCalibrator.ts';
 import { ConformalEvidenceBuilder } from '../security/conformalEvidenceBuilder.ts';
 import { ConformalRiskCalibrator } from '../security/conformalRiskCalibrator.ts';
-import { ToolRiskScorer } from '../security/toolRiskScorer.ts';
+import { toolRiskScorer } from '../security/toolRiskScorer.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
 import type { SnapshotMeta } from "./conformalAatVerifier/snapshotMeta.ts";
 import type { VerifyBudget } from "./conformalAatVerifier/verifyBudget.ts";
@@ -516,7 +516,7 @@ export class ConformalAatVerifier {
         detail: `risk tool_name ${features.tool_name} != decision ${String(detail['tool_name'])}`,
       };
     }
-    const modelDigest = ToolRiskScorer.modelDigest();
+    const modelDigest = toolRiskScorer.modelDigest();
     if (conformal.risk_model_digest !== modelDigest) {
       return {
         code: 'CONFORMAL_RISK_MODEL_MISMATCH',
@@ -531,7 +531,7 @@ export class ConformalAatVerifier {
       intentRisk: features.intent_risk,
       mutating: features.mutating,
     };
-    const expected = ToolRiskScorer.scoreOf(riskFeatures);
+    const expected = toolRiskScorer.scoreOf(riskFeatures);
     if (expected !== conformal.risk_score) {
       return {
         code: 'CONFORMAL_RISK_SCORE_MISMATCH',

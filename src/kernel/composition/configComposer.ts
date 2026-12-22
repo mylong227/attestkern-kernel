@@ -37,15 +37,7 @@ export class ConfigComposer {
     const snapshot: Record<string, unknown> = {};
     for (const slice of this.slices) {
       const input = raw[slice.id] ?? {};
-      const parsed = slice.tryParse(input);
-      if (parsed === undefined) {
-        const paths = slice.issuePaths(input);
-        throw new AttestError(
-          ErrorCode.CONFIG_ERROR,
-          `ConfigComposer: 切片 ${slice.id} 解析失败: ${paths.join(', ')}`,
-        );
-      }
-      snapshot[slice.id] = Object.freeze(parsed);
+      snapshot[slice.id] = Object.freeze(slice.parseConfig(input));
     }
     return Object.freeze(snapshot);
   }

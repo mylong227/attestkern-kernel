@@ -24,7 +24,6 @@ const tempRoot = async (): Promise<string> => {
   return root;
 };
 afterAll(async () => {
-  WorkspaceFileCoordinator.forget();
   await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
 });
 
@@ -48,42 +47,41 @@ const lockTargetOf = (root: string, file: string): string =>
   join(root, '.attestkern', 'locks', WorkspaceFilePath.hashOf(WorkspaceFilePath.keyOf(file)));
 
 test('of：同根同实例；forget(root) 只删一个；forget() 清空', async () => {
-  WorkspaceFileCoordinator.forget();
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
-  const first = WorkspaceFileCoordinator.of(root);
-  const second = WorkspaceFileCoordinator.of(root);
+  const first = pool.of(root);
+  const second = pool.of(root);
   assert.equal(first, second);
-  assert.equal(WorkspaceFileCoordinator.cachedRootCount(), 1);
+  assert.equal(pool.cachedRootCount(), 1);
 
   const other = await tempRoot();
-  WorkspaceFileCoordinator.of(other);
-  assert.equal(WorkspaceFileCoordinator.cachedRootCount(), 2);
+  pool.of(other);
+  assert.equal(pool.cachedRootCount(), 2);
 
-  WorkspaceFileCoordinator.forget(root);
-  assert.equal(WorkspaceFileCoordinator.cachedRootCount(), 1);
-  WorkspaceFileCoordinator.forget();
-  assert.equal(WorkspaceFileCoordinator.cachedRootCount(), 0);
+  pool.forget(root);
+  assert.equal(pool.cachedRootCount(), 1);
+  pool.forget();
+  assert.equal(pool.cachedRootCount(), 0);
 });
 
 test('缓存上限 32：超限淘汰最旧空闲实例，计数不增长', () => {
-  WorkspaceFileCoordinator.forget();
+  const pool = WorkspaceFileCoordinator.createPool();
   const base = join(tmpdir(), 'attestkern-cov-q-cache', String(Date.now()));
   const keys = Array.from({ length: 32 }, (_, index) => join(base, `r${String(index)}`));
-  for (const key of keys) WorkspaceFileCoordinator.of(key);
-  assert.equal(WorkspaceFileCoordinator.cachedRootCount(), WorkspaceFileCoordinator.MAX_CACHED_ROOTS);
+  for (const key of keys) pool.of(key);
+  assert.equal(pool.cachedRootCount(), WorkspaceFileCoordinator.MAX_CACHED_ROOTS);
 
   const extra = join(base, 'r-extra');
-  WorkspaceFileCoordinator.of(extra);
-  assert.equal(WorkspaceFileCoordinator.cachedRootCount(), 32);
+  pool.of(extra);
+  assert.equal(pool.cachedRootCount(), 32);
   // 最旧（keys[0]）被淘汰：再取它是新实例。
-  assert.notEqual(WorkspaceFileCoordinator.of(keys[0] ?? ''), WorkspaceFileCoordinator.of(extra));
-  WorkspaceFileCoordinator.forget();
+  assert.notEqual(pool.of(keys[0] ?? ''), pool.of(extra));
 });
 
 test('缓存淘汰跳过活跃实例：持有读锁的协调器永不被替换（避免双账本）', async () => {
-  WorkspaceFileCoordinator.forget();
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
-  const active = WorkspaceFileCoordinator.of(root);
+  const active = pool.of(root);
   const gate = deferred();
   let entered = false;
   const holding = active.withRead('a.txt', async () => {
@@ -92,23 +90,24 @@ test('缓存淘汰跳过活跃实例：持有读锁的协调器永不被替换�
     return 'x';
   });
   await until(() => entered);
+  pool.forget(root);
+  assert.equal(pool.of(root), active);
 
   const base = join(tmpdir(), 'attestkern-cov-q-cache-active', String(Date.now()));
   for (let index = 0; index < 40; index += 1) {
-    WorkspaceFileCoordinator.of(join(base, `r${String(index)}`));
-    assert.equal(WorkspaceFileCoordinator.of(root), active, '活跃实例必须仍命中缓存');
+    pool.of(join(base, `r${String(index)}`));
+    assert.equal(pool.of(root), active, '活跃实例必须仍命中缓存');
   }
   gate.resolve();
   assert.equal(await holding, 'x');
-  WorkspaceFileCoordinator.forget();
 });
 
 test('readText：默认/限长读；同一 (路径, 上限) 的并发读单飞共享一次 IO', async () => {
-  WorkspaceFileCoordinator.forget();
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
   const file = join(root, 'a.txt');
   await writeFile(file, 'hello', 'utf8');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   assert.equal(await coordinator.readText(file), 'hello');
   assert.equal(await coordinator.readText(file, 5), 'hello');
 
@@ -121,14 +120,14 @@ test('readText：默认/限长读；同一 (路径, 上限) 的并发读单飞�
   // 不同上限使用不同单飞键（不会互相连坐）。
   await assert.rejects(coordinator.readText(file, 4), /文件过大/);
   assert.equal(await coordinator.readText(file, 5), 'hello');
-  WorkspaceFileCoordinator.forget();
 });
 
 test('readText：stat 预判超限 ⇒ 明确「文件过大」且给出相对路径与字节数', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
   const file = join(root, 'big.txt');
   await writeFile(file, 'x'.repeat(10), 'utf8');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   await assert.rejects(
     coordinator.readText(file, 5),
     (error: unknown) =>
@@ -142,10 +141,11 @@ test('readText：stat 预判超限 ⇒ 明确「文件过大」且给出相对�
 });
 
 test('readText：已取消的信号在开始前直接拒绝；等待中取消拒绝「等待读取时被取消」', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
   const file = join(root, 'a.txt');
   await writeFile(file, 'text', 'utf8');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
 
   await assert.rejects(
     coordinator.readText(file, 1024, AbortSignal.abort()),
@@ -162,10 +162,11 @@ test('readText：已取消的信号在开始前直接拒绝；等待中取消拒
 });
 
 test('withRead：租约读文本（含 maxBytes），任务结束释放读锁', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
   const file = join(root, 'a.txt');
   await writeFile(file, 'lease-text', 'utf8');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   const text = await coordinator.withRead(file, async (lease) => {
     assert.equal(lease.absolutePath, file);
     return lease.readText(10);
@@ -175,9 +176,10 @@ test('withRead：租约读文本（含 maxBytes），任务结束释放读锁', 
 });
 
 test('withWrite：租约读/写/备份/删除/guard；写入计数与代次推进', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
   const file = join(root, 'a.txt');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   const baseline = coordinator.generation;
 
   const readBack = await coordinator.withWrite(file, async (lease) => {
@@ -200,9 +202,10 @@ test('withWrite：租约读/写/备份/删除/guard；写入计数与代次推�
 });
 
 test('withWrite：任务抛错不推进代次，但释放锁且失败写计入次数', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
   const file = join(root, 'a.txt');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   const baseline = coordinator.generation;
   await assert.rejects(
     coordinator.withWrite(file, async (lease) => {
@@ -219,9 +222,10 @@ test('withWrite：任务抛错不推进代次，但释放锁且失败写计入�
 });
 
 test('withWrite 等进程内写锁超过 5ms ⇒ waits 计数 +1', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
   const file = join(root, 'a.txt');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   let started = false;
   const holder = coordinator.withWrite(file, async (lease) => {
     started = true;
@@ -235,10 +239,11 @@ test('withWrite 等进程内写锁超过 5ms ⇒ waits 计数 +1', async () => {
 });
 
 test('withWriteMany：按路径排序一次性持有，租约含全部目标并推进代次', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
   const first = join(root, 'a.txt');
   const second = join(root, 'b.txt');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   const baseline = coordinator.generation;
   const seen: string[] = [];
   await coordinator.withWriteMany([first, second], async (leases) => {
@@ -256,8 +261,9 @@ test('withWriteMany：按路径排序一次性持有，租约含全部目标并�
 });
 
 test('withWriteMany：空路径列表 ⇒ 空租约仍安全执行并推进代次', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   const baseline = coordinator.generation;
   await coordinator.withWriteMany([], async (leases) => {
     assert.equal(leases.size, 0);
@@ -266,8 +272,9 @@ test('withWriteMany：空路径列表 ⇒ 空租约仍安全执行并推进代�
 });
 
 test('withWriteMany：已取消信号 ⇒ 不进入临界区（锁目录都不创建）', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   await assert.rejects(
     coordinator.withWriteMany([join(root, 'a.txt')], async () => undefined, {
       signal: AbortSignal.abort(),
@@ -278,9 +285,10 @@ test('withWriteMany：已取消信号 ⇒ 不进入临界区（锁目录都不�
 });
 
 test('锁目录创建失败（.attestkern 是文件）⇒ LockError unavailable，可恢复重试', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
   await writeFile(join(root, '.attestkern'), 'blocker', 'utf8');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   await assert.rejects(
     coordinator.withWrite(join(root, 'a.txt'), async () => undefined),
     (error: unknown) => error instanceof LockError && error.code === 'unavailable' && /无法创建锁目录/.test(error.message),
@@ -289,10 +297,11 @@ test('锁目录创建失败（.attestkern 是文件）⇒ LockError unavailable�
 });
 
 test('跨进程 busy：持有者信息可读 / 不可读两种文案', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
   const file = join(root, 'a.txt');
   await writeFile(file, 'before', 'utf8');
-  const coordinator = WorkspaceFileCoordinator.of(root, { processWaitMs: 0 });
+  const coordinator = pool.of(root, { processWaitMs: 0 });
   const target = lockTargetOf(root, file);
   await mkdir(join(root, '.attestkern', 'locks'), { recursive: true });
 
@@ -324,10 +333,11 @@ test('跨进程 busy：持有者信息可读 / 不可读两种文案', async () 
 });
 
 test('等跨进程锁期间被取消 ⇒ aborted（该停），不混成 busy（可重试）', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
   const file = join(root, 'a.txt');
   await writeFile(file, 'before', 'utf8');
-  const coordinator = WorkspaceFileCoordinator.of(root, { processWaitMs: 2_000 });
+  const coordinator = pool.of(root, { processWaitMs: 2_000 });
   const target = lockTargetOf(root, file);
   await mkdir(join(root, '.attestkern', 'locks'), { recursive: true });
   const blocker = new AsyncFileLock(target, { waitMs: 100, leaseMs: 30_000, sliceMs: 3 });
@@ -356,8 +366,9 @@ test('等跨进程锁期间被取消 ⇒ aborted（该停），不混成 busy（
 });
 
 test('readText：文件不存在且带未取消信号 ⇒ 拒绝走 awaitAbortable 的失败回调', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = await tempRoot();
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   await assert.rejects(
     coordinator.readText(join(root, 'missing.txt'), 1024, new AbortController().signal),
     /ENOENT/,
@@ -365,8 +376,9 @@ test('readText：文件不存在且带未取消信号 ⇒ 拒绝走 awaitAbortab
 });
 
 test('stats / codeOf：计数形状与错误码单点委托', () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const root = join(tmpdir(), 'attestkern-cov-q-stats', String(Date.now()));
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   assert.deepEqual(coordinator.stats(), {
     locks: { keys: 0, readers: 0, writers: 0, waiters: 0, peakReaders: 0, peakWriters: 0 },
     inflightReads: 0,
@@ -377,5 +389,4 @@ test('stats / codeOf：计数形状与错误码单点委托', () => {
   assert.equal(WorkspaceFileCoordinator.codeOf(new LockError('busy', 'x')), 'busy');
   assert.equal(WorkspaceFileCoordinator.codeOf({ code: 'ENOENT' }), 'ENOENT');
   assert.equal(WorkspaceFileCoordinator.codeOf('plain'), undefined);
-  WorkspaceFileCoordinator.forget();
 });

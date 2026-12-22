@@ -2,6 +2,8 @@
 export interface RepoMapContextOptions {
   /** 调用方启动时确定的索引复核间隔（毫秒）。共享引擎按本次请求取值。 */
   readonly repoMapTtlMs?: number;
+  /** 单次嵌入的文档数。未指定时根据模型维度限制内存占用。 */
+  readonly embedBatch?: number | undefined;
   /** 是否启用；默认开。env ATTESTKERN_REPO_MAP=0 由调用方显式传 enabled:false。 */
   readonly enabled?: boolean;
   /**

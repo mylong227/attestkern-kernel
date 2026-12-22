@@ -528,7 +528,7 @@ test('ConfigBuilder.buildSpill：自定义优先、memory 与 file 两种内置'
   assert.equal(file.name, 'file');
 });
 
-test('ConfigBuilder.seedOf：透传模型/预算/计划/委派等字段', () => {
+test('ConfigBuilder.assembleAgents：透传模型/预算/计划/委派等字段', () => {
   const builder = new ConfigBuilder();
   const partial = configOf({
     maxSteps: 9,
@@ -545,20 +545,21 @@ test('ConfigBuilder.seedOf：透传模型/预算/计划/委派等字段', () => 
   const escalation = {} as EscalationPort;
   const plan = {} as PlanPort;
   const memory = {} as LongTermMemoryPort;
-  const seed = builder.seedOf(
-    partial,
-    approval,
+  const { shared, seed } = builder.assembleAgents(partial, {
+    approvals: approval,
     sandbox,
     events,
     spill,
     spiller,
     escalation,
-    sandbox,
-    memory,
-    undefined,
+    elevatedSandbox: sandbox,
+    longTermMemory: memory,
     plan,
-    true,
-  );
+    planMode: true,
+  }, undefined);
+  assert.equal(shared.goalMaxIterations, seed.goalMaxIterations);
+  assert.equal(shared.delegationPrincipal, seed.delegationPrincipal);
+  assert.equal(seed.plan, plan);
   assert.equal(seed.workspaceRoot, partial.workspaceRoot);
   assert.equal(seed.maxSteps, 9);
   assert.equal(seed.goalMaxIterations, 7);

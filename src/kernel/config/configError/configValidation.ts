@@ -9,7 +9,6 @@ import { ContextPolicyConfigValidator } from "../contextPolicyConfigValidator.ts
 import { decisionEngineConfigValidator } from "../decisionEngineConfigValidator.ts";
 import { interjectionConfigValidator } from "../interjectionConfigValidator.ts";
 import { ModelRouterValidation } from "./modelRouterValidation.ts";
-import { KernelEnv } from "../kernelEnv.ts";
 import { limitsConfigValidator } from "../limitsConfigValidator.ts";
 import { McpAuthConfigValidator } from "../mcpAuthConfigValidator.ts";
 import { mediaConfigValidator } from "../mediaConfigValidator.ts";
@@ -27,121 +26,26 @@ import { ConfigFieldGuard } from "./configFieldGuard.ts";
 import { SkillEntryNormalizer } from "./skillEntryNormalizer.ts";
 import type { SkillManifestLoad } from "./skillManifestLoad.ts";
 
+/** 各段自行校验并返回首个问题，文件入口按原顺序统一转成 ConfigError。 */
+const sectionValidators = [
+  permissionConfigValidator,
+  ssrfPolicyValidator,
+  providerPresetValidator,
+  CapabilityConfigValidator,
+  RbacConfigValidator,
+  decisionEngineConfigValidator,
+  mediaConfigValidator,
+  pluginConfigValidator,
+  interjectionConfigValidator,
+  CalibratedAutonomyConfigValidator,
+  RetrievalContextConfigValidator,
+  SemanticRecallConfigValidator,
+  ContextPolicyConfigValidator,
+  ToolCacheConfigValidator,
+  CapFlowConfigValidator,
+] as const;
+
 export class ConfigValidation {
-  private static fieldValidators(): ReadonlyArray<(cfg: FileConfig) => void> {
-    return [
-  (cfg) => ConfigFieldGuard.validateEnumFields(cfg),
-  (cfg) => ConfigFieldGuard.validateStringFields(cfg),
-  (cfg) => ConfigFieldGuard.validateNumberFields(cfg),
-  (cfg) => ConfigFieldGuard.validateBooleanFields(cfg),
-  ConfigValidation.validateMcpServers,
-  ConfigValidation.validateWorkspaces,
-  ConfigValidation.validateModelRouter,
-  ConfigValidation.validateProviderKeys,
-  ConfigValidation.validateSkills, ConfigFieldGuard.validateEvolutionRlvr, // evolutionRlvr 段（U4）：类型/未知键按 EvolutionRlvrConfig 校验
-  // 跨字段：提权档不得弱于基础档（2026-11-08 审计 P1，fail-closed）。
-  ConfigValidation.validateSandboxEscalation,
-  // permission 段（A2）：校验逻辑在独立类内（避免本文件越「一文件一类」红线），
-  // 此处以箭头注册项接入——抛出统一以 ConfigError 表达，保证 fail-closed 语义一致。
-  (cfg: FileConfig): void => {
-    const message = permissionConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // ssrfPolicy 段（2026-09-22）：SSRF 策略表配置化——元数据主机 / 内网域名后缀 / IPv4 网段。
-  // 校验与运行时解析器同源（`resolveSsrfPolicy`），非法条目一律拒绝而非静默丢弃。
-  (cfg: FileConfig): void => {
-    const message = ssrfPolicyValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // providerPresets 段（2026-09-22 第二轮）：厂商目录覆盖——按 id 整条替换内建预设 / 新 id 追加。
-  // 校验与运行时求解器同源（`providerPresets.resolve`），非法条目一律拒绝而非静默丢弃。
-  (cfg: FileConfig): void => {
-    const message = providerPresetValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // limits 段（2026-10-30 数据化）：与解析器同源校验；未知段/键、非整数、越界一律拒绝启动。
-  (cfg: FileConfig): void => {
-    const message = limitsConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // capability 段（Wave B · ADR-0009 统一资产协议）：只拦「写错了」——未知子键 / 类型不符 /
-  // 档位枚举越界。**落在安全档位上的静默忽略代价最高**（写了 `isolationDefault` 少个 s 会让人
-  // 以为隔离已收紧），故本段与 media 同档严格。
-  (cfg: FileConfig): void => {
-    const message = CapabilityConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // rbac 段（F3 RBAC-lite）：与 capability 同档严格——写错角色名或把 mutating 写成字符串会让人
-  // 以为「权限已收紧」，而安全档位上的静默忽略代价最高（同 capability 段的理由）。
-  (cfg: FileConfig): void => {
-    const message = RbacConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // decisionEngine 段（Laya 战略线）：只拦「写错了」（未知 key / 类型 / 模式枚举）。
-  // 这一段尤其不能静默忽略：它是本仓「声明未接线」事故的原点——配置写错 = 引擎恒不构造，
-  // 而引擎全程 fail-open ⇒ 连一行告警都不会有。
-  (cfg: FileConfig): void => {
-    const message = decisionEngineConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // media 段（M22 迁回）：只拦「写错了」——未知 key / 类型不符；数值越界由 MediaConfigResolver
-  // 收敛并在工具输出回显（与 capability/rbac 同档严格：静默忽略会让人以为媒体行为已收紧）。
-  (cfg: FileConfig): void => {
-    const message = mediaConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // plugin 段（M22 迁回）：只拦「写错了」——未知 key / 类型 / 权限值域；权限白名单写错会
-  // 让人以为插件能力已收紧，静默忽略代价最高（同 media 段的理由）。
-  (cfg: FileConfig): void => {
-    const message = pluginConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // interjection 段（2026-11-07）：插话词表配置化——打断词 / 关联词 / 确认句正则 / 停用词 /
-  // 判定旋钮。校验与运行时解析器同源（`InterjectionLexicon.resolve`），非法条目一律拒绝而非
-  // 静默用默认值顶替（空打断词表等于关掉「算了/停止」判定，用户会以为还在）。
-  (cfg: FileConfig): void => {
-    const message = interjectionConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // calibratedAutonomy 段（M45）：共形放权的 α 预算与最小校准量。α 越界/非法键一律拒绝——
-  // 放权面写错配置等于「以为有保证实际没有」，与 ssrfPolicy 同档严格。
-  (cfg: FileConfig): void => {
-    const message = CalibratedAutonomyConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // retrievalContext 段（M60）：检索供给的 mode 枚举与预算上界。非法键/越界一律拒绝——
-  // 预算上界写错等于「以为有界实际无界」，与 calibratedAutonomy 同档严格。
-  (cfg: FileConfig): void => {
-    const message = RetrievalContextConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // semanticRecall 段（M61）：嵌入适配器开关。非法键/枚举一律拒绝——开关写错等于
-  // 「以为混合检索在位实际 BM25-only」，降档必须在诊断里如实呈现而非靠运气。
-  (cfg: FileConfig): void => {
-    const message = SemanticRecallConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // contextPolicy 段（M63）：降档阶梯。非法键/非布尔一律拒绝——阶梯写错等于
-  // 「以为降档会收紧实际没有」，放权/收紧面与 calibratedAutonomy 同档严格。
-  (cfg: FileConfig): void => {
-    const message = ContextPolicyConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // toolCache 段（M56 文件面补齐，alpha.21）：读缓存开关与 LRU 上限。非法键/类型一律拒绝——
-  // 缓存开关写错会让「以为在读缓存实际每次落盘」或反之，属行为面配置，与其余段同档严格。
-  (cfg: FileConfig): void => {
-    const message = ToolCacheConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // capflow 段（M59 文件面补齐，alpha.21）：三态模式与自定义策略路径。枚举/类型写错一律拒绝——
-  // 把 enforce 写成原样放行 = 安全面静默失效，必须 fail-closed。
-  (cfg: FileConfig): void => {
-    const message = CapFlowConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-];
-  }
-  /** mcpServers 条目允许的键全集（M117：条目内未知键 fail-closed——typo 被静默忽略最危险）。 */
   private static readonly MCP_SERVER_KEYS: ReadonlySet<string> = new Set([
     'name',
     'command',
@@ -481,6 +385,7 @@ export class ConfigValidation {
             (suggestion === undefined ? '' : `（想写的是「${suggestion}」吗？）`),
         );
       }
+      if (Object.hasOwn(out, key)) throw new ConfigError(`重复配置项 "${key}"，请只保留一个规范键`);
       out[key] = value;
     }
     ConfigValidation.validateConfig(out as FileConfig);
@@ -523,7 +428,25 @@ export class ConfigValidation {
    * @throws ConfigError 任一字段族校验失败（fail-closed）
    */
   public static validateConfig(cfg: FileConfig): void {
-    for (const validate of ConfigValidation.fieldValidators()) validate(cfg);
+    ConfigFieldGuard.validateFields(cfg);
+    ConfigValidation.validateWorkspaces(cfg);
+    ConfigValidation.validateProviderKeys(cfg);
+    ConfigValidation.validateSkills(cfg);
+    ConfigValidation.validateSandboxEscalation(cfg);
+    const issue = limitsConfigValidator.validate(cfg);
+    if (issue !== undefined) throw new ConfigError(issue);
+    ConfigValidation.validateSections(cfg);
+  }
+
+  /** 仅处理文件和 SDK 同形的声明段，限额由各自的切片入口校验。 */
+  public static validateSections(cfg: FileConfig): void {
+    ConfigValidation.validateMcpServers(cfg);
+    ConfigValidation.validateModelRouter(cfg);
+    ConfigFieldGuard.validateEvolutionRlvr(cfg);
+    for (const validator of sectionValidators) {
+      const message = validator.validate(cfg);
+      if (message !== undefined) throw new ConfigError(message);
+    }
   }
 
   /**
@@ -538,10 +461,10 @@ export class ConfigValidation {
   }
 
   /** 从环境变量读取配置层（ATTESTKERN_* 映射为标准 key，数字字段做 coerce）。 */
-  public static readEnvConfig(): Partial<FileConfig> {
+  public static readEnvConfig(environment: Readonly<NodeJS.ProcessEnv>): Partial<FileConfig> {
     const coerced: Record<string, unknown> = {};
     for (const [envKey, stdKey] of Object.entries(ENV_MAP)) {
-      const rawValue = KernelEnv.current()[envKey];
+      const rawValue = environment[envKey];
       if (rawValue === undefined) continue;
       // 2026-11-11 审计 P2：空白值必须按「未设置」处理。旧实现只判 `!== ''`，
       // `ATTESTKERN_MAX_STEPS=" "` 会走 `Number(' ') === 0`，而 `maxSteps=0` 的语义是

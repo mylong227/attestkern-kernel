@@ -1,19 +1,19 @@
-import { ZodError, type ZodType } from 'zod';
+import type { ZodType } from 'zod';
 
 import type { FileConfig } from '../configFile.ts';
-import { costBudgetSchema, costBudgetSlice } from '../slices/costBudgetSlice.ts';
+import { ModelAccessProjection } from '../slices/modelAccessProjection.ts';
+import { CostBudgetProjection } from '../slices/costBudgetProjection.ts';
+import { costBudgetSlice } from '../slices/costBudgetSlice.ts';
+import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { modelAccessSlice } from '../slices/modelAccessSlice.ts';
 import { ConfigError } from './configError.ts';
 
-/**
- * 已由 slice 接管的 FileConfig 键（阶段 1 步骤 6）。
- *
- * 集合由切片自身的 `fileKeys` 派生，不再手写第二份——新增切片时自动纳入。
- * 用途：旧 `ConfigFieldGuard` 的手写清单跳过这些键，避免同一字段两套规则。
- */
+/** 文件白名单与旧字段表的互斥检查共用切片声明的键。 */
 export const SLICE_OWNED_FILE_KEYS: ReadonlySet<string> = new Set<string>([
   ...modelAccessSlice.fileKeys,
   ...costBudgetSlice.fileKeys,
+  // 复合段由 LimitsConfigValidator 走同一切片，保留配置错误的路径提示。
+  ...runtimeLimits.slice.fileKeys,
 ]);
 
 /**
@@ -34,21 +34,8 @@ export class ConfigSliceFieldGuard {
    * @throws ConfigError 任一已迁移字段违反其 slice schema。
    */
   public static validate(cfg: FileConfig): void {
-    const raw = cfg as Record<string, unknown>;
-    ConfigSliceFieldGuard.check(modelAccessSlice.schema, {
-      retryEnabled: raw['modelRetry'],
-      maxAttempts: raw['modelRetryMaxAttempts'],
-      baseDelayMs: raw['modelRetryBaseDelayMs'],
-      circuitEnabled: raw['modelCircuitBreaker'],
-      failureThreshold: raw['modelCircuitBreakerThreshold'],
-      openMs: raw['modelCircuitBreakerOpenMs'],
-    });
-    ConfigSliceFieldGuard.check(costBudgetSchema, {
-      costBudgetUsd: raw['costBudgetUsd'],
-      turnCostEnvelopeUsd: raw['turnCostEnvelopeUsd'],
-      costBudgetSoftRatio: raw['costBudgetSoftRatio'],
-      costBudgetOnExceed: raw['costBudgetOnExceed'],
-    });
+    ConfigSliceFieldGuard.check(modelAccessSlice.schema, ModelAccessProjection.rawOf(cfg));
+    ConfigSliceFieldGuard.check(costBudgetSlice.schema, CostBudgetProjection.fileInput(cfg));
   }
 
   /**
@@ -58,17 +45,11 @@ export class ConfigSliceFieldGuard {
    * @throws ConfigError 校验失败。
    */
   private static check(schema: ZodType, value: unknown): void {
-    try {
-      schema.parse(value);
-    } catch (error) {
-      if (error instanceof ZodError) {
-        const issue = error.issues[0];
-        if (issue !== undefined) {
-          const field = issue.path.join('.') || '<root>';
-          throw new ConfigError(`"${field}" ${issue.message}`);
-        }
-      }
-      throw new ConfigError('配置切片校验失败');
-    }
+    const parsed = schema.safeParse(value);
+    if (parsed.success) return;
+    const issue = parsed.error.issues[0];
+    if (issue === undefined) throw new ConfigError('配置切片校验失败');
+    const field = issue.path.join('.') || '<root>';
+    throw new ConfigError(`"${field}" ${issue.message}`);
   }
 }

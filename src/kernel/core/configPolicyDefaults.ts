@@ -17,6 +17,10 @@ import type { RetrievalContextPolicy } from '../../contracts/ports/context/retri
 
 /** 确定性出厂口径快照（组合根缺注入时 core 的唯一兜底真源）。 */
 export const ConfigPolicyDefaults = {
+  /** 主回合缺省不限步数。子任务上限由委派配置单独决定。 */
+  maxSteps: 0,
+  /** 工具单次调用的看门狗，直接构造执行器时与启动配置共用。 */
+  toolCallTimeoutMs: 600_000,
   /** 上下文工程策略缺省快照（出厂 JSON 全关：阶梯两级 false + 无命中率门限）。 */
   contextPolicy: {
     degradeLadder: { shapersAggressive: false, compactionForce: false },

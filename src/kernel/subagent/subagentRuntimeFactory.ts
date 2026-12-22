@@ -7,7 +7,8 @@ import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import { Container } from '../core/container.ts';
 import { ServiceKeys } from '../composition/serviceKeys.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { RuntimeStartupPorts } from '../composition/runtimeStartupPorts.ts';
+import { ApprovalSuspendPolicy } from '../core/approvalSuspendPolicy.ts';
 import { ToolIntentPolicy } from '../util/toolIntentPolicy.ts';
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
@@ -15,7 +16,6 @@ import { CtaAttestationBuilder } from '../security/ctaAttestationBuilder.ts';
 import { ConformalSnapshotIds } from '../security/conformalSnapshotIds.ts';
 import { ContextTaintEvaluator } from '../security/contextTaintEvaluator.ts';
 import { DelegationChainVerifier } from '../security/delegationChainVerifier.ts';
-import { RepoMapInjectorFactory } from '../composition/repoMapInjectorFactory.ts';
 import { ToolGate } from '../core/toolGate.ts';
 import { ToolResourceGate } from '../core/toolResourceGate.ts';
 
@@ -31,6 +31,7 @@ import { JsonlStorage } from '../adapters/storage/jsonlStorage.ts';
 import { SessionAttachmentSpiller } from '../adapters/storage/sessionAttachmentSpiller.ts';
 import { SqliteStorage } from '../adapters/storage/sqliteStorage.ts';
 import { CancellableModel } from './cancellableModel.ts';
+import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
@@ -69,7 +70,10 @@ export class SubagentRuntimeFactory {
     // （StepRunner/EffectExecutor）、`ToolGate.sandbox`（逐工具裁决）与容器注册三处共用同一个；
     // 此前只有 `config.sandbox` 被替换（全仓无读点），执行面仍是父根沙箱。
     const sandbox = ports.sandbox.rescope?.(ports.workspaceRoot) ?? ports.sandbox;
+    const { startup } = ports;
+    const intentPolicyMode = startup?.intentPolicyMode ?? ToolIntentPolicy.modeOf(undefined);
     const config: ResolvedConfig = {
+      ...this.inheritedPolicyOf(ports),
       workspaceRoot: ports.workspaceRoot,
       maxSteps,
       goalMaxIterations: ports.goalMaxIterations,
@@ -126,19 +130,12 @@ export class SubagentRuntimeFactory {
       ...(ports.capflowAssessor !== undefined ? { capflowAssessor: ports.capflowAssessor } : {}),
       // M106：委托边携带父 task 原文（子代 CFI 洗白源；根会话不入源）。
       ...(inheritedTask !== undefined ? { capflowInheritedTask: inheritedTask } : {}),
-      // 审计 / CTA / 效果日志 / 回合预算：必须与父级同姿势。旧实现漏透传，子代作为独立
-      // ResolvedConfig 读到的全是 undefined（审计关闭、CTA off、预算脱钩），委派成为降档通道。
-      ...(ports.auditRecords !== undefined ? { auditRecords: ports.auditRecords } : {}),
-      ...(ports.auditPrincipal !== undefined ? { auditPrincipal: ports.auditPrincipal } : {}),
-      ...(ports.ctaMode !== undefined ? { ctaMode: ports.ctaMode } : {}),
-      ...(ports.ctaStepUp !== undefined ? { ctaStepUp: ports.ctaStepUp } : {}),
-      ...(ports.effectJournal !== undefined ? { effectJournal: ports.effectJournal } : {}),
-      ...(ports.turnTokenBudget !== undefined ? { turnTokenBudget: ports.turnTokenBudget } : {}),
-      ...(ports.authZenPolicy !== undefined ? { authZenEvaluator: ports.authZenPolicy } : {}),
     };
-    const environment = KernelEnv.current();
     return {
-      config,
+      config: ConfigSections.freeze(config),
+      ...RuntimeStartupPorts.assemble(startup, model),
+      toolResourceGate: ports.toolResourceGate ?? new ToolResourceGate(),
+      intentPolicyMode,
       model,
       tools,
       storage,
@@ -151,11 +148,6 @@ export class SubagentRuntimeFactory {
       ...(attachmentSpiller !== undefined ? { attachmentSpiller } : {}),
       discovery: new ToolDiscovery(),
       retrieval: new Bm25MemoryIndex(),
-      // 资源域闸**必须共享父级的进程级单例**（跨会话互斥依赖共享锁表）；父级未注入的
-      // 手动/测试形态才回退自建（锁表仅子代内部有效，诚实降级）。
-      toolResourceGate: ports.toolResourceGate ?? new ToolResourceGate(environment),
-      // 子代理独立解析一次索引 TTL，后续回合经同一工厂构造注入器。
-      repoMapInjectorFactory: new RepoMapInjectorFactory(environment),
       // 4-d-6-b：四窄端口与主运行时同姿势装配（启用态缺装配 fail-closed）。
       taintEvaluator: new ContextTaintEvaluator(),
       ctaAttestationBuilder: new CtaAttestationBuilder(),
@@ -163,7 +155,8 @@ export class SubagentRuntimeFactory {
       conformalSnapshotId: new ConformalSnapshotIds(),
       ...this.policyPortsOf(),
       gate: new ToolGate({
-        intentPolicy: this.intentPolicyOf(),
+        intentPolicy: new ToolIntentPolicy(intentPolicyMode),
+        onApprovalTimeout: ApprovalSuspendPolicy.enabled(config) ? 'suspend' : 'deny',
         approvals: ports.approvals,
         sandbox,
         plan,
@@ -198,9 +191,22 @@ export class SubagentRuntimeFactory {
     };
   }
 
-  /** 工具意图策略（阶段4-d-7）：子代与父运行时同口径，env 在组合根层解析一次。 */
-  private intentPolicyOf(): ToolIntentPolicy {
-    return new ToolIntentPolicy(ToolIntentPolicy.modeOf(KernelEnv.raw(ENV.intentPolicy)));
+  private inheritedPolicyOf(ports: SubagentPortsShape): Partial<ResolvedConfig> {
+    const { startup } = ports;
+    return {
+      toolCallTimeoutMs: startup?.toolCallTimeoutMs,
+      nativeTokenAccounting: startup?.nativeTokenAccounting,
+      approvalSuspend: startup?.approvalSuspend,
+      // 审计 / CTA / 效果日志 / 回合预算：必须与父级同姿势。旧实现漏透传，子代作为独立
+      // ResolvedConfig 读到的全是 undefined（审计关闭、CTA off、预算脱钩），委派成为降档通道。
+      ...(ports.auditRecords !== undefined ? { auditRecords: ports.auditRecords } : {}),
+      ...(ports.auditPrincipal !== undefined ? { auditPrincipal: ports.auditPrincipal } : {}),
+      ...(ports.ctaMode !== undefined ? { ctaMode: ports.ctaMode } : {}),
+      ...(ports.ctaStepUp !== undefined ? { ctaStepUp: ports.ctaStepUp } : {}),
+      ...(ports.effectJournal !== undefined ? { effectJournal: ports.effectJournal } : {}),
+      ...(ports.turnTokenBudget !== undefined ? { turnTokenBudget: ports.turnTokenBudget } : {}),
+      ...(ports.authZenPolicy !== undefined ? { authZenEvaluator: ports.authZenPolicy } : {}),
+    };
   }
 
   /**

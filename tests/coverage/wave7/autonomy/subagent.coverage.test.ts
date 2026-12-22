@@ -35,7 +35,7 @@ vi.mock('../../../../src/kernel/subagent/subagentRunner.ts', () => ({
 }));
 
 vi.mock('../../../../src/kernel/subagent/worktreeOps.ts', () => ({
-  WorktreeOps: {
+  worktreeOps: {
     createWorktree: async (): Promise<unknown> => state.worktree,
     collectChanges: async (): Promise<unknown> => {
       if (state.collectError !== undefined) throw state.collectError;

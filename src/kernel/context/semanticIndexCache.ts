@@ -260,7 +260,7 @@ export class SemanticIndexCache {
         }
       }
       const port = this.cachedPortFor(embedding);
-      const idx = new SemanticIndex(port);
+      const idx = new SemanticIndex(port, knobs.embedBatch);
       // 嵌入内容缓存按代际清扫：构建**成功**后丢弃本次没碰过的向量（失败不清扫，
       // 否则会把上一代可用向量一并丢掉，下次重试又要从零嵌入）。见 `EmbeddingContentCache`。
       this.embeddingVectors.beginGeneration();

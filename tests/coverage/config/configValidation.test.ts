@@ -644,12 +644,12 @@ test('mergeConfigs：跨层组合出「提权弱于基础」时在合并产物�
 
 test('readEnvConfig：空 env / 纯空白值都按未设置处理（不把 maxSteps 静默归零）', () => {
   assert.deepEqual(
-    KernelEnv.withSnapshot({}, () => ConfigValidation.readEnvConfig()),
+    KernelEnv.withSnapshot({}, () => ConfigError.readEnvConfig()),
     {},
   );
   assert.deepEqual(
     KernelEnv.withSnapshot({ ATTESTKERN_MAX_STEPS: '   ' }, () =>
-      ConfigValidation.readEnvConfig(),
+      ConfigError.readEnvConfig(),
     ),
     {},
     'ATTESTKERN_MAX_STEPS=" " 必须按未设置处理（旧实现会 Number(" ")=0 ⇒ 步数上限被关掉）',
@@ -659,7 +659,7 @@ test('readEnvConfig：空 env / 纯空白值都按未设置处理（不把 maxSt
 test('readEnvConfig：数字项按十进制解析，文本项原样收下', () => {
   const layer = KernelEnv.withSnapshot(
     { ATTESTKERN_MAX_STEPS: '12', ATTESTKERN_MODEL: 'mock' },
-    () => ConfigValidation.readEnvConfig(),
+    () => ConfigError.readEnvConfig(),
   ) as unknown as Record<string, unknown>;
   assert.deepEqual(layer, { maxSteps: 12, model: 'mock' });
 });
@@ -667,7 +667,7 @@ test('readEnvConfig：数字项按十进制解析，文本项原样收下', () =
 test('readEnvConfig：非十进制字面量（十六进制 / Infinity）fail-closed', () => {
   const read = (value: string): Partial<FileConfig> =>
     KernelEnv.withSnapshot({ ATTESTKERN_MAX_STEPS: value }, () =>
-      ConfigValidation.readEnvConfig(),
+      ConfigError.readEnvConfig(),
     );
   assertConfigError(() => read('0x20'), '不是合法的十进制数字');
   assertConfigError(() => read('Infinity'), '不是合法的十进制数字');

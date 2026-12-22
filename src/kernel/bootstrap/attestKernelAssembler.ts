@@ -12,7 +12,8 @@ import { MockModel } from '../adapters/model/mockModel.ts';
 import { MemoryStorage } from '../adapters/storage/memoryStorage.ts';
 import { JsonlRuntimeTelemetry } from '../adapters/telemetry/jsonlRuntimeTelemetry.ts';
 import { Runtime } from '../composition/runtime.ts';
-import { ConfigSnapshotComposer } from '../composition/configSnapshotComposer.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
+import { AttestConfigInput } from './attestConfigInput.ts';
 import { ConfigFactory } from '../config/configFactory.ts';
 import { ConfigSections } from '../config/configSections.ts';
 import { Agent } from '../core/agent.ts';
@@ -46,9 +47,11 @@ import type { McpServeStartInput } from "./attestKernelAssembler/mcpServeStartIn
  * 的运行时环；`AttestKernel.create` 传入 `(parts) => new AttestKernel(parts)` 即可。
  */
 export class AttestKernelAssembler {
-  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
-  /* v8 ignore next */
-  private constructor() {}
+  public constructor(
+    private readonly listSessions: (location: string) => Promise<readonly string[]>,
+    private readonly cwd: () => string,
+    private readonly receipts: ReceiptAssembler = new ReceiptAssembler(),
+  ) {}
 
   /**
    * 一次调用装配内核的全部宿主侧能力。
@@ -56,13 +59,22 @@ export class AttestKernelAssembler {
    * @param construct 句柄构造回调（由 `AttestKernel.create` 提供）。
    * @returns 已就绪的内核句柄。
    */
-  public static async assemble<T>(
+  public async assemble<T>(
     input: AttestKernelInput,
     construct: (parts: AttestKernelParts) => T,
   ): Promise<T> {
-    const configPart = input.config ?? {};
+    const env = KernelEnv.capture();
+    return KernelEnv.withSnapshot(env, () => this.assembleCaptured(input, construct));
+  }
+
+  private async assembleCaptured<T>(
+    input: AttestKernelInput,
+    construct: (parts: AttestKernelParts) => T,
+  ): Promise<T> {
+    // 在首次异步操作前固定宿主覆盖项，快捷模型和路由共用相同厂商预设。
+    const { configPart, maxSteps, sources } = new AttestConfigInput().resolve(input, KernelEnv.current());
     const workspaceRoot = resolve(
-      input.workspaceRoot ?? configPart.workspaceRoot ?? process.cwd(),
+      input.workspaceRoot ?? configPart.workspaceRoot ?? this.cwd(),
     );
     const storage =
       input.storage ??
@@ -73,13 +85,13 @@ export class AttestKernelAssembler {
     const rawModel = input.model ?? configPart.model;
     const model =
       typeof rawModel === 'string'
-        ? ModelShortcutResolver.resolve(rawModel, input.providerPresets)
-        : (rawModel ?? AttestKernelAssembler.defaultModel());
+        ? ModelShortcutResolver.resolve(rawModel, configPart.providerPresets)
+        : (rawModel ?? this.defaultModel());
     // review-r20 P3：modelRouter 覆盖显式 model 的可行动告警放**这里**——只有本层知道
     // model 是显式传入（rawModel !== undefined）还是下面 defaultModel() 兜底填充的。
     // 2026-12-12 CR5（回归）：文案改正——`ConfigFactory` 已消费 modelRouter，实际是它**覆盖**显式 model。
     if (rawModel !== undefined && configPart.modelRouter !== undefined) {
-      AttestKernelAssembler.warnRouterOverridesModel(configPart.modelRouter);
+      this.warnRouterOverridesModel(configPart.modelRouter);
     }
 
     // ---- 回执链（先建：事件观察者要挂它） ----
@@ -87,7 +99,7 @@ export class AttestKernelAssembler {
     const receipts =
       receiptOptions === undefined
         ? undefined
-        : await ReceiptAssembler.build(receiptOptions, workspaceRoot);
+        : await this.receipts.build(receiptOptions, workspaceRoot);
 
     // 工作台 hub 先建（配置的 events/userResponder 指向它）；缺省关闭，显式 true/选项对象才启动。
     const workbenchEnabled = input.workbench === true || typeof input.workbench === 'object';
@@ -96,33 +108,26 @@ export class AttestKernelAssembler {
     const hub = workbenchEnabled ? new WorkbenchHub() : undefined;
 
     // 事件出口：显式 events + hub 双写；回执观察者包最外层（只观察，不改变消费者语义）。
-    const fanout = AttestKernelAssembler.buildFanout(configPart.events, hub);
+    const fanout = this.buildFanout(configPart.events, hub);
     const observedEvents =
       receipts === undefined
         ? fanout
         : new ReceiptObservingEventPort(fanout, receipts.recorder);
 
     const userResponder: UserResponder | undefined = configPart.userResponder ?? hub;
-    const mcpServers = input.mcpServers ?? configPart.mcpServers;
     const telemetry =
       input.telemetry === false
         ? undefined
-        : (AttestKernelAssembler.resolveTelemetry(input.telemetry, workspaceRoot) ??
+        : (this.resolveTelemetry(input.telemetry, workspaceRoot) ??
           configPart.runtimeTelemetry);
 
-    // 阶段 1 步骤 4：组合根在唯一一处调用 ConfigComposer 解析全部已登记切片，产出冻结快照；
-    // 已解析值写回散点字段后交给 ConfigFactory，装配器经 legacy projection 读到的是同一结果。
-    // 任一切片非法在此 fail-closed，早于任何运行时端口装配。
-    const composedConfig = ConfigSnapshotComposer.apply({
+    const config = ConfigFactory.build({
       ...configPart,
       workspaceRoot,
-      maxSteps: input.maxSteps ?? configPart.maxSteps ?? 0,
+      maxSteps,
       model,
       storage,
       events: observedEvents,
-      // 2026-12-12 CR4：厂商预设覆盖沿 `modelRouter` 装配路径下传（此前只被模型快捷串消费，
-      // 用户写的自建网关覆盖会被静默忽略 ⇒ 凭据被发往内建公网端点）。
-      ...(input.providerPresets === undefined ? {} : { providerPresets: input.providerPresets }),
       // P0 AAT：一次接入缺省开启执行前审计决策记录；显式 `auditRecords:false` 可关。
       auditRecords: configPart.auditRecords ?? true,
       // P0 CTA：一次接入缺省 shadow（先攒误报证据，不改变行为）；显式 off/enforce 可覆盖。
@@ -130,15 +135,9 @@ export class AttestKernelAssembler {
       // 效果日志：一次接入缺省开（崩溃恢复对账）；显式 false 关。
       effectJournal: configPart.effectJournal ?? true,
       ...(userResponder === undefined ? {} : { userResponder }),
-      ...(mcpServers === undefined ? {} : { mcpServers }),
-      ...(input.approvals === undefined ? {} : { approvals: input.approvals }),
-      ...(input.sandbox === undefined ? {} : { sandbox: input.sandbox }),
-      // S1 风险承认口令透传（组合裁决消费；顶层快捷字段与 config 同义时顶层优先）。
-      riskAcknowledgement: input.riskAcknowledgement ?? configPart.riskAcknowledgement,
       // 显式 undefined 也要写回：`telemetry:false` 必须能压过 `config.runtimeTelemetry`。
       runtimeTelemetry: telemetry,
     });
-    const config = ConfigFactory.build(composedConfig);
     const runtime = await Runtime.createRuntime(config);
 
     // 2026-12-12 CR4：runtime 建好之后的任何一步失败都必须 dispose 它。此前失败路径只回收
@@ -168,7 +167,7 @@ export class AttestKernelAssembler {
 
     // ---- 宿主服务器（listen 失败即整体失败：不返回「看起来有 UI」的半成品） ----
     const pluginStack = config.pluginStack;
-    const { workbench, mcp, mcpServe } = await AttestKernelAssembler.startHosting({
+    const { workbench, mcp, mcpServe } = await this.startHosting({
       runtime,
       workspaceRoot,
       storage,
@@ -179,6 +178,14 @@ export class AttestKernelAssembler {
       mcpServe: input.mcpServe,
     });
 
+    // 只允许输出已验证的标量及其来源，禁止序列化端口、环境或原始配置。
+    log.info('config.resolved', {
+      sources,
+      effective: {
+        maxSteps, ctaMode: config.ctaMode, auditRecords: config.auditRecords,
+        effectJournal: config.effectJournal, intentPolicy: runtime.intentPolicyMode,
+      },
+    });
     return construct({
       workspaceRoot,
       config,
@@ -215,7 +222,7 @@ export class AttestKernelAssembler {
    * @param input 运行时句柄与各面选项。
    * @returns 已启动的宿主面（未启用者为 undefined）。
    */
-  private static async startHosting(input: {
+  private async startHosting(input: {
     readonly runtime: AttestRuntime;
     readonly workspaceRoot: string;
     readonly storage: StoragePort;
@@ -229,18 +236,18 @@ export class AttestKernelAssembler {
     readonly mcp: AttestKernelMcpHandle | undefined;
     readonly mcpServe: AttestKernelMcpServeHandle | undefined;
   }> {
-    const workbench = await AttestKernelAssembler.startWorkbench({
+    const workbench = await this.startWorkbench({
       storage: input.storage,
       hub: input.hub,
       options: input.workbenchOptions,
       pluginStack: input.pluginStack,
     });
-    const mcp = await AttestKernelAssembler.startMcpClient({
+    const mcp = await this.startMcpClient({
       runtime: input.runtime,
       options: input.mcp,
       release: { workbench, pluginStack: input.pluginStack },
     });
-    const mcpServe = await AttestKernelAssembler.publishMcpServe({
+    const mcpServe = await this.publishMcpServe({
       runtime: input.runtime,
       workspaceRoot: input.workspaceRoot,
       mcpServe: input.mcpServe,
@@ -254,7 +261,7 @@ export class AttestKernelAssembler {
    * @param router 路由配置。
    * @returns 无返回值。
    */
-  private static warnRouterOverridesModel(router: {
+  private warnRouterOverridesModel(router: {
     readonly strategy: string;
     readonly entries: readonly unknown[];
   }): void {
@@ -273,7 +280,7 @@ export class AttestKernelAssembler {
    * @returns 工作台句柄；未启用工作台时为 undefined。
    * @throws listen 失败（端口占用、非回环无令牌等）原样抛出。
    */
-  private static async startWorkbench(
+  private async startWorkbench(
     input: WorkbenchStartInput,
   ): Promise<AttestKernelWorkbenchHandle | undefined> {
     if (input.hub === undefined) return undefined;
@@ -301,7 +308,7 @@ export class AttestKernelAssembler {
       ...(options.corsOrigin === undefined ? {} : { corsOrigin: options.corsOrigin }),
       ...(options.authorizeSession === undefined ? {} : { authorizeSession: options.authorizeSession }),
       ...(options.discoverSessions === undefined
-        ? { discoverSessions: () => AttestKernelAssembler.discoverStoredSessions(input.storage) }
+        ? { discoverSessions: () => this.discoverStoredSessions(input.storage) }
         : { discoverSessions: options.discoverSessions }),
     });
     try {
@@ -318,7 +325,7 @@ export class AttestKernelAssembler {
       };
     } catch (error) {
       await server.close().catch(() => undefined);
-      await AttestKernelAssembler.releaseStarted({ pluginStack: input.pluginStack });
+      await this.releaseStarted({ pluginStack: input.pluginStack });
       throw error;
     }
   }
@@ -331,7 +338,7 @@ export class AttestKernelAssembler {
    * @returns MCP 客户端句柄；未配置服务器时为 undefined。
    * @throws 桥启动失败（工具面不可注册等）原样抛出。
    */
-  private static async startMcpClient(
+  private async startMcpClient(
     input: McpClientStartInput,
   ): Promise<AttestKernelMcpHandle | undefined> {
     const options = input.options ?? {};
@@ -345,7 +352,7 @@ export class AttestKernelAssembler {
       });
       return bridge === undefined ? undefined : { bridge, tools: bridge.tools() };
     } catch (error) {
-      await AttestKernelAssembler.releaseStarted(input.release);
+      await this.releaseStarted(input.release);
       throw error;
     }
   }
@@ -362,7 +369,7 @@ export class AttestKernelAssembler {
    * @returns 发布句柄；未开启时为 undefined。
    * @throws listen 失败（非回环无令牌等）原样抛出。
    */
-  private static async publishMcpServe(
+  private async publishMcpServe(
     input: McpServeStartInput,
   ): Promise<AttestKernelMcpServeHandle | undefined> {
     const requested = input.mcpServe;
@@ -370,6 +377,7 @@ export class AttestKernelAssembler {
     const options: AttestKernelMcpServeOptions =
       typeof requested === 'object' ? requested : {};
     const path = options.path ?? '/mcp';
+    const platform = ConfigSections.of(input.runtime.config, 'platform');
     const server = McpHttpAssembly.create(input.runtime, {
       workspaceRoot: input.workspaceRoot,
       http: {
@@ -386,14 +394,14 @@ export class AttestKernelAssembler {
           ? {}
           : { readTimeoutMs: options.readTimeoutMs }),
         // 2026-12-12 CR5：连接上限按「配置 > env > 数据默认」解析（不传则退回 defaults）。
-        limits: ConfigSections.of(input.runtime.config, 'platform').limits,
+        limits: platform.limits,
       },
-      skills: ConfigSections.of(input.runtime.config, 'platform').skillRegistry,
-      ...(ConfigSections.of(input.runtime.config, 'platform').mcpTasks !== undefined
-        ? { tasks: ConfigSections.of(input.runtime.config, 'platform').mcpTasks }
+      skills: platform.skillRegistry,
+      ...(platform.mcpTasks !== undefined
+        ? { tasks: platform.mcpTasks }
         : {}),
-      ...(ConfigSections.of(input.runtime.config, 'platform').mcpCta !== undefined
-        ? { cta: ConfigSections.of(input.runtime.config, 'platform').mcpCta }
+      ...(platform.mcpCta !== undefined
+        ? { cta: platform.mcpCta }
         : {}),
     });
     try {
@@ -405,7 +413,7 @@ export class AttestKernelAssembler {
         url: `http://${address.host}:${String(address.port)}${path}`,
       };
     } catch (error) {
-      await AttestKernelAssembler.releaseStarted(input.release);
+      await this.releaseStarted(input.release);
       throw error;
     }
   }
@@ -417,7 +425,7 @@ export class AttestKernelAssembler {
    * @param resources 已获得的资源（未获得的传 undefined）。
    * @returns 回收完成。
    */
-  private static async releaseStarted(resources: StartedResources): Promise<void> {
+  private async releaseStarted(resources: StartedResources): Promise<void> {
     resources.mcp?.bridge.close();
     await resources.workbench?.server.close().catch(() => undefined);
     await resources.pluginStack?.disposeAll().catch(() => undefined);
@@ -429,12 +437,12 @@ export class AttestKernelAssembler {
    * @param workspaceRoot 工作区根（缺省目录用）。
    * @returns 遥测端口；不启用时为 undefined。
    */
-  private static resolveTelemetry(
+  private resolveTelemetry(
     input: AttestKernelInput['telemetry'],
     workspaceRoot: string,
   ): RuntimeTelemetryPort | undefined {
     if (input === undefined || input === false) return undefined;
-    if (AttestKernelAssembler.isTelemetryPort(input)) return input;
+    if (this.isTelemetryPort(input)) return input;
     if (input === true) {
       return new JsonlRuntimeTelemetry({
         dir: join(workspaceRoot, '.attestkern', 'telemetry'),
@@ -461,7 +469,7 @@ export class AttestKernelAssembler {
    * @param value 任意值。
    * @returns 是端口时为 true。
    */
-  private static isTelemetryPort(value: unknown): value is RuntimeTelemetryPort {
+  private isTelemetryPort(value: unknown): value is RuntimeTelemetryPort {
     if (typeof value !== 'object' || value === null) return false;
     const candidate = value as Partial<RuntimeTelemetryPort>;
     return (
@@ -475,7 +483,7 @@ export class AttestKernelAssembler {
    * 缺省模型：显式说明这是演示适配器（不静默假装能连真实厂商）。
    * @returns MockModel。
    */
-  private static defaultModel(): ModelPort {
+  private defaultModel(): ModelPort {
     log.warn('embed.model.default_mock', {
       note: `未注入 model：使用 MockModel（零凭据演示）。真实接入请传 ModelPort（如 OpenAiCompatibleModel / AnthropicModel）。`,
     });
@@ -487,7 +495,7 @@ export class AttestKernelAssembler {
    * @param storage 当前存储端口。
    * @returns 会话 id 列表（排序稳定）；失败/无位置时为空。
    */
-  private static async discoverStoredSessions(
+  private async discoverStoredSessions(
     storage: StoragePort,
   ): Promise<readonly string[]> {
     if (typeof storage.listSessions === 'function') {
@@ -500,7 +508,7 @@ export class AttestKernelAssembler {
     const location = storage.location;
     if (typeof location !== 'string' || location === '') return [];
     try {
-      const names = await readdir(location);
+      const names = await this.listSessions(location);
       return names
         .filter((name) => name.endsWith('.jsonl'))
         .map((name) => name.slice(0, -'.jsonl'.length))
@@ -516,7 +524,7 @@ export class AttestKernelAssembler {
    * @param hub 工作台 hub（未启用工作台时为 undefined）。
    * @returns 事件端口。
    */
-  private static buildFanout(
+  private buildFanout(
     explicit: EventPort | undefined,
     hub: WorkbenchHub | undefined,
   ): EventPort {
@@ -529,3 +537,5 @@ export class AttestKernelAssembler {
     return new TeeEventPort([explicit, hub]);
   }
 }
+
+export const attestKernelAssembler = new AttestKernelAssembler(readdir, () => process.cwd());

@@ -132,7 +132,7 @@ test('ConfigBuilder.buildRouterAdapter：无 apiKeyEnv 的缺凭据文案不拼�
   );
 });
 
-test('ConfigBuilder.seedOf：RBAC 角色表装配后裁决会真正取工具清单；maxSteps 缺席按 0', () => {
+test('ConfigBuilder.assembleAgents：RBAC 角色表装配后裁决会真正取工具清单；maxSteps 缺席按 0', () => {
   const builder = new ConfigBuilder();
   const partial = {
     workspaceRoot: rootOf(),
@@ -140,20 +140,18 @@ test('ConfigBuilder.seedOf：RBAC 角色表装配后裁决会真正取工具清�
     model: stubModel,
     rbac: { enabled: true, role: 'admin', roles: { admin: { allow: ['read_file'], deny: [] } } },
   } as unknown as AttestConfig;
-  const seed = builder.seedOf(
-    partial,
-    new AutoApproval(),
-    new PassthroughSandbox(),
-    new SilentEventPort(),
-    { name: 'memory' } as never,
-    { name: 'spiller' } as never,
-    { name: 'escalation' } as never,
-    new PassthroughSandbox(),
-    { name: 'memory' } as never,
-    undefined,
-    { name: 'plan' } as never,
-    false,
-  );
+  const { seed } = builder.assembleAgents(partial, {
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    events: new SilentEventPort(),
+    spill: { name: 'memory' } as never,
+    spiller: { name: 'spiller' } as never,
+    escalation: { name: 'escalation' } as never,
+    elevatedSandbox: new PassthroughSandbox(),
+    longTermMemory: { name: 'memory' } as never,
+    plan: { name: 'plan' } as never,
+    planMode: false,
+  }, undefined);
   assert.equal(seed.maxSteps, 0, 'maxSteps 缺席 ⇒ 0（不 undefined）');
   const rolePolicy = seed.rolePolicy as unknown as {
     decide: (role: string, call: { readonly name: string }) => { readonly allow: boolean };

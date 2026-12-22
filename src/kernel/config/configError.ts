@@ -1,6 +1,7 @@
 /** Compatibility facade preserving the public configuration error constructor and validators. */
 import { ConfigError as ConfigErrorBase } from "./configError/configError.ts";
 import { ConfigValidation } from "./configError/configValidation.ts";
+import { KernelEnv } from "./kernelEnv.ts";
 import { BundlePatchLoader } from "./bundlePatchLoader.ts";
 import { FilesystemBundlePatchReader } from "./filesystemBundlePatchReader.ts";
 
@@ -20,7 +21,7 @@ export const ConfigError = Object.assign(ConfigErrorBase, {
   normalizeSkillPackage: ConfigValidation.normalizeSkillPackage,
   validateConfig: ConfigValidation.validateConfig,
   knownKeys: ConfigValidation.knownKeys,
-  readEnvConfig: ConfigValidation.readEnvConfig,
+  readEnvConfig: () => ConfigValidation.readEnvConfig(KernelEnv.current()),
   mergeConfigs: ConfigValidation.mergeConfigs,
   loadBundlePatchLayer: (workspaceDir: string) => bundlePatchLoader.load(workspaceDir),
 });

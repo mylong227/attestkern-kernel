@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { AttestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
 import { SessionSummaryBuilder } from '../../../../src/kernel/util/sessionSummaryBuilder.ts';
 import { WorkerOrchestrator } from '../../../../src/kernel/worker/workerOrchestrator.ts';
 import type { SummaryEvent } from '../../../../src/kernel/util/sessionSummaryBuilder.ts';
@@ -179,13 +179,13 @@ test('attestCliLocator：显式 ATTESTKERN_CLI_BIN 优先；不存在则回落',
     const explicit = join(temp.path, 'attestkern-cli.exe');
     writeFileSync(explicit, '', 'utf8');
     process.env['ATTESTKERN_CLI_BIN'] = explicit;
-    assert.equal(AttestCliLocator.locate(), explicit);
+    assert.equal(attestCliLocator.locate(), explicit);
 
     process.env['ATTESTKERN_CLI_BIN'] = join(temp.path, 'missing.exe');
     process.env['PATH'] = '';
     // 本仓已带 `native/<platform>-<arch>/attestkern-cli.exe` 时，显式覆盖失效后回落仓内产物；
     // 该分支（以及 locate() 的抛错分支）在没有仓内产物的部署上才可达。
-    const fallback = AttestCliLocator.tryLocate();
+    const fallback = attestCliLocator.tryLocate();
     assert.equal(typeof fallback === 'string' || fallback === undefined, true);
   } finally {
     if (previousBin === undefined) delete process.env['ATTESTKERN_CLI_BIN'];
@@ -206,7 +206,7 @@ test('attestCliLocator：仓内产物候选优先于 PATH（PATH 分支被遮蔽
     const bin = join(temp.path, binaryName);
     writeFileSync(bin, '', 'utf8');
     process.env['PATH'] = temp.path;
-    const located = AttestCliLocator.tryLocate();
+    const located = attestCliLocator.tryLocate();
     assert.equal(typeof located === 'string' || located === undefined, true);
   } finally {
     if (previousBin === undefined) delete process.env['ATTESTKERN_CLI_BIN'];

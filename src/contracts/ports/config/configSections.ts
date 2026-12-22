@@ -10,8 +10,8 @@
  *  - 旧字段与旧读取全部保留（零破坏），新代码优先用分区视图；
  *  - 新增分区字段只改这一张表，不需要在调用点重复列字段名。
  *
- * 这不是“再包一层配置对象”：视图不复制端口、不缓存、不改变优先级，只是把
- * “哪些字段属于哪个域”变成可机检的数据。
+ * 启动时把冻结视图保存在其配置实例上。复制配置时不继承视图，防止使用旧的覆盖值。
+ * 未经组合根冻结的配置按调用投影，保留直接构造的读取语义。
  */
 import type { ResolvedConfig } from './resolvedConfig.ts';
 import type { ConfigSection } from "./configSections/configSection.ts";
@@ -100,6 +100,12 @@ export class ConfigSections {
   /* v8 ignore next */
   private constructor() {}
 
+  /** 仅供装配完成时调用。非枚举绑定不进入配置序列化或对象展开。 */
+  public static freeze(config: ResolvedConfig): ResolvedConfig {
+    Object.defineProperty(config, viewKey, { value: ConfigSections.view(config) });
+    return Object.freeze(config);
+  }
+
   /**
    * 取一个分区的只读视图（对象本身冻结；端口引用原样）。
    *
@@ -111,6 +117,8 @@ export class ConfigSections {
     config: ResolvedConfig,
     section: K,
   ): ConfigSectionView<K> {
+    const ready = ConfigSections.boundView(config);
+    if (ready !== undefined) return ready[section];
     const view: Record<string, unknown> = {};
     for (const key of CONFIG_SECTION_KEYS[section]) {
       view[key] = config[key];
@@ -125,10 +133,18 @@ export class ConfigSections {
    * @returns 冻结的全量分区视图。
    */
   public static view(config: ResolvedConfig): ConfigView {
+    const ready = ConfigSections.boundView(config);
+    if (ready !== undefined) return ready;
     const view: Record<string, unknown> = {};
     for (const section of Object.keys(CONFIG_SECTION_KEYS) as ConfigSection[]) {
       view[section] = ConfigSections.of(config, section);
     }
     return Object.freeze(view) as ConfigView;
   }
+
+  private static boundView(config: ResolvedConfig & { readonly [viewKey]?: ConfigView }): ConfigView | undefined {
+    return config[viewKey];
+  }
 }
+
+const viewKey = Symbol('configSections');

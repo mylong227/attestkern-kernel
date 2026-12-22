@@ -12,7 +12,6 @@
 
 import type { Embedding } from '../../contracts/ports/model/embedding/embedding.ts';
 import type { EmbeddingPort } from '../../contracts/ports/model/embedding/embeddingPort.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
 import type { RecallItem } from "./semanticIndex/recallItem.ts";
 export type { RecallHit } from "./semanticIndex/recallHit.ts";
@@ -32,9 +31,11 @@ export class SemanticIndex {
   /** 单次嵌入的最大批大小（按模型维度推算，见 defaultEmbedBatchSize）。 */
   private readonly batchSize: number;
 
-  public constructor(port: EmbeddingPort) {
+  public constructor(port: EmbeddingPort, embedBatch?: number) {
     this.port = port;
-    this.batchSize = SemanticIndex.resolveEmbedBatchSize(port.dim);
+    this.batchSize = embedBatch !== undefined && Number.isSafeInteger(embedBatch) && embedBatch > 0
+      ? embedBatch
+      : SemanticIndex.defaultEmbedBatchSize(port.dim);
   }
 
   /** 构建索引（嵌入全部文档文本）。分块嵌入以控制单批规模，结果等价但更稳健。任何嵌入异常向上抛，由调用方 fail-closed。
@@ -105,18 +106,6 @@ export class SemanticIndex {
     const refDim = 384; // minilm 标定基准：该规模下 256 实测安全
     const scaled = Math.round(256 * (refDim / Math.max(dim, 1)) ** 2);
     return Math.min(256, Math.max(8, scaled));
-  }
-
-  /** 解析批大小：env ATTESTKERN_EMBED_BATCH（应急/调参）> 按维度推算。非法值回落推算值，不产出 NaN。 */
-  public static resolveEmbedBatchSize(dim: number): number {
-    const raw = KernelEnv.raw(ENV.embedBatch);
-    if (raw !== undefined && raw.trim() !== '') {
-      const n = Number(raw);
-      if (Number.isFinite(n) && n >= 1) {
-        return Math.floor(n);
-      }
-    }
-    return SemanticIndex.defaultEmbedBatchSize(dim);
   }
 
   /**

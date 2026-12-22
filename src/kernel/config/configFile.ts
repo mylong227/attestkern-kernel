@@ -14,7 +14,7 @@ import { AttestHome } from '../util/attestHome.ts';
 import { TextBom } from '../util/textBom.ts';
 import { ConfigError } from './configError.ts';
 import { ConfigFileCodec } from './configFileCodec.ts';
-import { DpapiConfig } from './dpapiConfig.ts';
+import { dpapiConfig } from './dpapiConfig.ts';
 import { profileLoader } from './profileLoader.ts';
 import { WorkspaceTrust } from './workspaceTrust.ts';
 
@@ -100,7 +100,7 @@ export class ConfigFile {
       const flat = ConfigFileCodec.flatten(parsed as Record<string, unknown>, String(filePath));
       // 与 `readStrict`/`save` 逐字同一条：别名归一 + 枚举/类型/跨字段校验 + 未知键 fail-closed。
       const normalized = ConfigError.normalizeConfig(flat as Record<string, unknown>);
-      return DpapiConfig.open(normalized);
+      return dpapiConfig.open(normalized);
     } catch (error) {
       const reason = ErrorMessage.of(error);
       throw new ConfigError(`配置文件解析失败: ${String(filePath)} —— ${String(reason)}`);
@@ -119,7 +119,7 @@ export class ConfigFile {
       mkdirSync(dir, { recursive: true });
     }
     const normalized = ConfigError.normalizeConfig(
-      DpapiConfig.seal(cfg) as Record<string, unknown>,
+      dpapiConfig.seal(cfg) as Record<string, unknown>,
     );
     const nested = ConfigFileCodec.nest(normalized);
     // 配置文件可能含 apiKey / providerKeys：POSIX 下按 0600 落盘，且对**已存在**文件补 chmod
@@ -285,7 +285,7 @@ export class ConfigFile {
     const flat = ConfigFileCodec.flatten(parsed as Record<string, unknown>, String(filePath));
     const normalized = ConfigError.normalizeConfig(flat as Record<string, unknown>);
     try {
-      return DpapiConfig.open(normalized);
+      return dpapiConfig.open(normalized);
     } catch (error) {
       const reason = ErrorMessage.of(error);
       throw new ConfigError(`配置文件 ${String(filePath)} 凭据解密失败: ${String(reason)}`);

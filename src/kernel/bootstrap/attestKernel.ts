@@ -43,11 +43,10 @@ import { Jcs } from '../receipts/jcs.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import type { AuditDeliveryOptions } from '../receipts/auditDelivery/auditDeliveryOptions.ts';
 import { DisclosurePacks } from '../receipts/disclosurePack/disclosurePacks.ts';
-import { AttestKernelAssembler } from './attestKernelAssembler.ts';
+import { attestKernelAssembler } from './attestKernelAssembler.ts';
 import { AttestKernelSupport } from './attestKernelSupport.ts';
 import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
 import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
-import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
 import { log } from '../util/logger.ts';
@@ -58,6 +57,7 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 export class AttestKernel {
   private readonly a2aHost: A2aHost;
+  private readonly auditWriter = new AttestAuditBundleWriter();
 
   /** 显式启动 A2A 1.0 HTTP 服务；绑定本内核 Agent 并纳入 close 生命周期。 */
   public serveA2a(options: Omit<A2aServerOptions, 'agent' | 'defaults' | 'hostFacade'> = {}): ReturnType<A2aHost['open']> {
@@ -285,7 +285,7 @@ export class AttestKernel {
       const signedCertificate = await this.signCertificateOf(events, sessionId, exportedAt);
       runs.push({ events, certificate: signedCertificate.certificate });
     }
-    return AttestAuditBundleWriter.write({
+    return this.auditWriter.write({
       exportedAt,
       runs,
       receipts: allReceipts,
@@ -546,7 +546,7 @@ export class AttestKernel {
           this.config.promptInjectionGuard,
         ),
         provenanceGuard: RuntimeFlags.resolve(this.runtime.flags).provenanceGuard,
-        intentPolicy: ToolIntentPolicy.modeFromEnv(),
+        intentPolicy: this.runtime.intentPolicyMode ?? 'shadow',
         ctaMode: this.config.ctaMode ?? 'off',
         calibratedAutonomy: this.config.calibratedApproval !== undefined ? 'on' : 'off',
         approval: this.runtime.approvals.name,
@@ -711,7 +711,7 @@ export class AttestKernel {
    * @returns 已就绪的内核句柄。
    */
   public static create(input: AttestKernelInput = {}): Promise<AttestKernel> {
-    return AttestKernelAssembler.assemble(input, (parts) => new AttestKernel(parts));
+    return attestKernelAssembler.assemble(input, (parts) => new AttestKernel(parts));
   }
 }
 

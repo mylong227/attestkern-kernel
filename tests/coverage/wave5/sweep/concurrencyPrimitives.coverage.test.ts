@@ -12,6 +12,7 @@ import { test } from 'vitest';
 
 import { AtomicFileWriter } from '../../../../src/kernel/util/concurrency/atomicFileWriter.ts';
 import { FairSessionScheduler } from '../../../../src/kernel/util/concurrency/fairSessionScheduler.ts';
+import { FairSessionSchedulerPool } from '../../../../src/kernel/util/concurrency/fairSessionSchedulerPool.ts';
 import { LockError } from '../../../../src/kernel/util/concurrency/lockError.ts';
 
 /** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */
@@ -263,25 +264,21 @@ test('fairScheduler：全局队列上限 / 取消 / 超时 / 权重归一', asyn
 });
 
 test('fairScheduler：共享实例复用 / 淘汰空闲 / forgetShared', () => {
-  FairSessionScheduler.forgetShared();
-  try {
-    const first = FairSessionScheduler.shared('k1', { limit: 2 });
-    assert.equal(FairSessionScheduler.shared('k1', { limit: 9 }), first);
-    FairSessionScheduler.forgetShared('k1');
-    assert.notEqual(FairSessionScheduler.shared('k1', { limit: 2 }), first);
+  const pool = new FairSessionSchedulerPool();
+  const first = pool.shared('k1', { limit: 2 });
+  assert.equal(pool.shared('k1', { limit: 9 }), first);
+  pool.forgetShared('k1');
+  assert.notEqual(pool.shared('k1', { limit: 2 }), first);
 
-    for (let i = 0; i < FairSessionScheduler.MAX_SHARED_SCHEDULERS; i += 1) {
-      FairSessionScheduler.shared(`idle-${String(i)}`, { limit: 1 });
-    }
-    const created = FairSessionScheduler.shared('overflow', { limit: 1 });
-    assert.equal(created.stats().limit, 1);
-
-    for (let i = 0; i < FairSessionScheduler.MAX_SHARED_SCHEDULERS; i += 1) {
-      FairSessionScheduler.shared(`active-${String(i)}`, { limit: 1, maxQueuePerSession: 2 });
-    }
-    const active = FairSessionScheduler.shared('still', { limit: 3 });
-    assert.equal(active.stats().limit, 3);
-  } finally {
-    FairSessionScheduler.forgetShared();
+  for (let i = 0; i < FairSessionScheduler.MAX_SHARED_SCHEDULERS; i += 1) {
+    pool.shared(`idle-${String(i)}`, { limit: 1 });
   }
+  const created = pool.shared('overflow', { limit: 1 });
+  assert.equal(created.stats().limit, 1);
+
+  for (let i = 0; i < FairSessionScheduler.MAX_SHARED_SCHEDULERS; i += 1) {
+    pool.shared(`active-${String(i)}`, { limit: 1, maxQueuePerSession: 2 });
+  }
+  const active = pool.shared('still', { limit: 3 });
+  assert.equal(active.stats().limit, 3);
 });

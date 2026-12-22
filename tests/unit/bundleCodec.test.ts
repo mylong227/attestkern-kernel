@@ -14,6 +14,8 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { BundleCodec, BUNDLE_MANIFEST_ENTRY } from '../../src/kernel/plugin/bundleCodec.ts';
+import { BundleDecoder } from '../../src/kernel/plugin/bundleDecoder.ts';
+import { BundleReader } from '../../src/kernel/plugin/bundleReader.ts';
 import { Zip } from '../../src/kernel/plugin/zip.ts';
 
 /** 在临时目录里写一个包并执行回调。 */
@@ -92,4 +94,20 @@ test('读不到的路径：可读原因（不抛裸异常）', () => {
   const read = BundleCodec.readFiles(join(tmpdir(), 'attestkern-does-not-exist', 'x.ohb'));
   assert.equal(read.ok, false);
   assert.match(read.ok ? '' : read.reason, /无法读取/u);
+});
+
+test('同一路径的两个读取器使用各自的字节来源，清单读取只取一次字节', () => {
+  const bytes = Zip.zipStore([{ name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from('{"name":"demo"}') }]);
+  const original = Buffer.from(bytes);
+  const seen: string[] = [];
+  const good = new BundleReader((path) => {
+    seen.push(path);
+    return bytes;
+  });
+  const bad = new BundleReader(() => Buffer.alloc(0));
+  assert.deepEqual(good.readManifestJson('demo.ohb'), { ok: true, json: { name: 'demo' } });
+  assert.deepEqual(seen, ['demo.ohb']);
+  assert.equal(bad.readManifestJson('demo.ohb').ok, false);
+  assert.deepEqual(good.readFiles('demo.ohb'), BundleDecoder.decode(original));
+  assert.deepEqual(bytes, original);
 });

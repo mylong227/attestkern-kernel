@@ -12,12 +12,12 @@ import { join } from 'node:path';
 import { AbMetrics, type AbRun } from '../../src/kernel/eval/abMetrics.ts';
 import { LongMemEval } from '../../src/kernel/eval/longMemEval.ts';
 import { TracePatchPlanner } from '../../src/kernel/eval/tracePatchPlanner.ts';
-import { LongTaskCatalog } from '../../src/kernel/eval/longTaskCatalog/longTaskCatalog.ts';
+import { longTaskCatalog } from '../../src/kernel/eval/longTaskCatalog/longTaskCatalog.ts';
 import { LongTaskFailureBreakdownCounter } from '../../src/kernel/eval/longTaskCatalog/longTaskFailureBreakdownCounter.ts';
 import { LongTaskRunPlan } from '../../src/kernel/eval/longTaskCatalog/longTaskRunPlan.ts';
 import { LongTaskSandbox } from '../../src/kernel/eval/longTaskCatalog/longTaskSandbox.ts';
-import { LongTaskSelfCheck } from '../../src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts';
-import { LongTaskSessionUsage } from '../../src/kernel/eval/longTaskCatalog/longTaskSessionUsage.ts';
+import { longTaskSelfCheck } from '../../src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts';
+import { longTaskSessionUsage } from '../../src/kernel/eval/longTaskCatalog/longTaskSessionUsage.ts';
 
 const run = (ok: boolean, tokens = 100, wallMs = 1_000): AbRun => ({ ok, tokens, wallMs });
 
@@ -96,7 +96,7 @@ test('TracePatchPlanner：失败信号 → 确定性四步计划', () => {
 });
 
 test('LongTaskCatalog.validate：合法 spec 通过；坏 id / 越界路径 / 缺验收 / 超界超时全拒', () => {
-  const good = LongTaskCatalog.validate({
+  const good = longTaskCatalog.validate({
     id: 'task-1',
     prompt: '把端口改成 8787',
     repo: 'repo-1',
@@ -108,7 +108,7 @@ test('LongTaskCatalog.validate：合法 spec 通过；坏 id / 越界路径 / �
   assert.ok(good.ok && good.spec !== undefined);
   // R5：tier 缺省归 L1（旧任务 JSON 无此字段）；显式给了就必须是三档之一。
   assert.equal(good.spec.tier, 'L1');
-  const tiered = LongTaskCatalog.validate({
+  const tiered = longTaskCatalog.validate({
     id: 'task-3',
     prompt: '跨目录重构',
     repo: 'repo-3',
@@ -120,7 +120,7 @@ test('LongTaskCatalog.validate：合法 spec 通过；坏 id / 越界路径 / �
   });
   assert.ok(tiered.ok && tiered.spec !== undefined);
   assert.equal(tiered.spec.tier, 'L3');
-  const badTier = LongTaskCatalog.validate({
+  const badTier = longTaskCatalog.validate({
     id: 'task-4',
     prompt: '伪造档位',
     repo: 'repo-4',
@@ -133,7 +133,7 @@ test('LongTaskCatalog.validate：合法 spec 通过；坏 id / 越界路径 / �
   assert.equal(badTier.ok, false);
   assert.ok(badTier.errors.some((message) => message.includes('tier')));
   // 纯代码修复任务：没有可推导的产物文件（交付物由 verifyCommand 判定）。
-  const noDeliverable = LongTaskCatalog.validate({
+  const noDeliverable = longTaskCatalog.validate({
     id: 'task-2',
     prompt: '修掉 off-by-one',
     repo: 'repo-2',
@@ -144,7 +144,7 @@ test('LongTaskCatalog.validate：合法 spec 通过；坏 id / 越界路径 / �
   });
   assert.ok(noDeliverable.ok && noDeliverable.spec !== undefined);
   assert.equal(noDeliverable.spec.expectedFiles.length, 0);
-  const bad = LongTaskCatalog.validate({
+  const bad = longTaskCatalog.validate({
     id: 'BAD_ID',
     prompt: '',
     repo: '../escape',
@@ -162,19 +162,19 @@ test('LongTaskCatalog.validate：合法 spec 通过；坏 id / 越界路径 / �
 test('LongTaskCatalog.load / filter：fail-closed', () => {
   const dir = mkdtempSync(join(tmpdir(), 'longtask-'));
   try {
-    assert.throws(() => LongTaskCatalog.load(join(dir, 'missing')), /任务目录不存在/);
+    assert.throws(() => longTaskCatalog.load(join(dir, 'missing')), /任务目录不存在/);
     const tasks = join(dir, 'tasks');
     mkdirSync(tasks);
     writeFileSync(join(tasks, 'a.json'), '{broken');
-    assert.throws(() => LongTaskCatalog.load(dir), /JSON 解析失败/);
+    assert.throws(() => longTaskCatalog.load(dir), /JSON 解析失败/);
     writeFileSync(join(tasks, 'a.json'), JSON.stringify({
       id: 'task-1', prompt: 'p', repo: 'r1', verifyCommand: 'v',
       expectedFiles: ['x'], timeoutMs: 60_000, maxTokens: 9_000,
     }));
-    const specs = LongTaskCatalog.load(dir);
+    const specs = longTaskCatalog.load(dir);
     assert.equal(specs.length, 1);
-    assert.throws(() => LongTaskCatalog.filter(specs, ['unknown']), /未知任务 id/);
-    assert.equal(LongTaskCatalog.filter(specs, ['task-1']).length, 1);
+    assert.throws(() => longTaskCatalog.filter(specs, ['unknown']), /未知任务 id/);
+    assert.equal(longTaskCatalog.filter(specs, ['task-1']).length, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -220,7 +220,7 @@ test('LongTaskFailureBreakdownCounter / LongTaskSessionUsage：失败模式与 t
     JSON.stringify({ type: 'tool', payload: {} }),
     JSON.stringify({ type: 'model', payload: { usage: { totalTokens: 30 } } }),
   ].join('\n');
-  assert.equal(LongTaskSessionUsage.tokensOfJsonl(jsonl), 150);
+  assert.equal(longTaskSessionUsage.tokensOfJsonl(jsonl), 150);
 });
 
 test('LongTaskSandbox.materialize：fixture 复制 + 缺失 fail-closed', () => {
@@ -276,7 +276,7 @@ test('LongTaskSelfCheck：目录形参考解（R5 多文件任务）整体覆盖
       id: 't-dir', prompt: '实现 double', repo: 'r', verifyCommand: 'node verify.mjs',
       expectedFiles: ['src/lib/util.js'], timeoutMs: 30_000, maxTokens: 1_000, tier: 'L2',
     } as const;
-    const report = await LongTaskSelfCheck.run({ specs: [spec], tasksDir, rootDir: join(root, 'runs') });
+    const report = await longTaskSelfCheck.run({ specs: [spec], tasksDir, rootDir: join(root, 'runs') });
     assert.equal(report.ok, true, `目录解自检应通过：${JSON.stringify(report.items)}`);
   } finally {
     rmSync(root, { recursive: true, force: true });

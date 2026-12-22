@@ -21,7 +21,7 @@ vi.mock('node:fs', async (importOriginal) => {
   };
 });
 
-const { SelfVerifyCommandDetector } = await import(
+const { selfVerifyCommandDetector } = await import(
   '../../../../src/kernel/adapters/tool/verify/selfVerifyCommandDetector.ts'
 );
 
@@ -30,7 +30,7 @@ test('单条规则抛错 ⇒ 被吞掉并继续下探（最终无证据时 undef
   try {
     // npm 规则：package.json 不是合法 JSON ⇒ 规则不命中。
     await writeFile(join(root, 'package.json'), '{ not json', 'utf8');
-    assert.equal(SelfVerifyCommandDetector.detect(root), undefined);
+    assert.equal(selfVerifyCommandDetector.detect(root), undefined);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

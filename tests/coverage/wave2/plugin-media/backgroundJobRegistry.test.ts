@@ -115,6 +115,16 @@ test('start：返回 running 快照、建日志文件、spawn 参数带 detached
   assert.equal(registry.status('nope', SESSION), undefined);
 });
 
+test('start：后台命令沿用本注册表的控制台策略，不影响其他注册表', () => {
+  const first = registryOf().registry;
+  const second = registryOf().registry;
+  first.consolePolicy.requireInheritance();
+  first.start('echo one', {}, { sessionId: SESSION });
+  second.start('echo two', {}, { sessionId: SESSION });
+  assert.equal(harness.spawn.mock.calls[0]?.[2].windowsHide, false);
+  assert.equal(harness.spawn.mock.calls[1]?.[2].windowsHide, true);
+});
+
 test('start：pid 缺失时仍登记（kill 返回 false）', () => {
   const { registry } = registryOf();
   harness.spawn.mockImplementation(() => {

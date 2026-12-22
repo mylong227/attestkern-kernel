@@ -23,7 +23,10 @@ export class CliWorker implements Worker {
   /**
    * @param options worker 选项：名称、可执行命令与参数构造器（含是否经 shell 执行与超时）
    */
-  public constructor(private readonly options: CliWorkerOptions) {}
+  public constructor(
+    private readonly options: CliWorkerOptions,
+    private readonly shim: Pick<WindowsShim, 'resolve' | 'isBatch'> = new WindowsShim(),
+  ) {}
 
   /** 子代理名称。 */
   public get name(): string {
@@ -153,7 +156,7 @@ export class CliWorker implements Worker {
     }
     // Windows npm CLI 常是 `.cmd` 垫片：解析成 `node <entry.js>` 直接 spawn，任务文本
     // 永远不经过 cmd/`.cmd` 的 `%*` 解析（审查 P0：`&` 注入）。
-    const shim = WindowsShim.resolve(this.options.command);
+    const shim = this.shim.resolve(this.options.command);
     if (shim !== undefined) {
       return {
         command: shim.command,
@@ -163,7 +166,7 @@ export class CliWorker implements Worker {
         cleanup: (): void => undefined,
       };
     }
-    if (WindowsShim.isBatch(this.options.command)) {
+    if (this.shim.isBatch(this.options.command)) {
       throw new AttestError(ErrorCode.INTERNAL_ERROR, 
         `无法安全解析 Windows 批处理命令（拒绝把 task 交给 cmd 解析）：${this.options.command}`,
       );

@@ -23,7 +23,7 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...actual, existsSync: (path: string): boolean => fsState.exists(path) };
 });
 
-import { AttestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
 import { Bm25Index } from '../../../../src/kernel/search/bm25Index.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 
@@ -44,7 +44,7 @@ test('AttestCliLocator：PATH 首段为空时跳过；命中 PATH 目录即返�
   try {
     const found = KernelEnv.withSnapshot(
       { ATTESTKERN_CLI_BIN: '', PATH: `${delimiter}${delimiter}${binDir}` },
-      () => AttestCliLocator.tryLocate(),
+      () => attestCliLocator.tryLocate(),
     );
     assert.equal(found, fakeBin);
   } finally {
@@ -55,9 +55,9 @@ test('AttestCliLocator：PATH 首段为空时跳过；命中 PATH 目录即返�
 test('AttestCliLocator：PATH 无候选且仓内无产物时 tryLocate=undefined、locate 抛可执行提示', () => {
   onlyTheseExist([]);
   const environment = { ATTESTKERN_CLI_BIN: '', PATH: '' };
-  assert.equal(KernelEnv.withSnapshot(environment, () => AttestCliLocator.tryLocate()), undefined);
+  assert.equal(KernelEnv.withSnapshot(environment, () => attestCliLocator.tryLocate()), undefined);
   assert.throws(
-    () => KernelEnv.withSnapshot(environment, () => AttestCliLocator.locate()),
+    () => KernelEnv.withSnapshot(environment, () => attestCliLocator.locate()),
     /npm run native:build/u,
   );
 });
@@ -67,7 +67,7 @@ test('AttestCliLocator：PATH 目录存在但没有同名可执行文件时继�
   onlyTheseExist([join(other, 'not-attestkern')]);
   const found = KernelEnv.withSnapshot(
     { ATTESTKERN_CLI_BIN: '', PATH: `${other}${delimiter}${other}` },
-    () => AttestCliLocator.tryLocate(),
+    () => attestCliLocator.tryLocate(),
   );
   assert.equal(found, undefined);
 });
@@ -120,12 +120,12 @@ test('AttestCliLocator：源码仓内产物默认不信任；ATTESTKERN_ALLOW_LO
   onlyTheseExist([local, join(repoRoot, 'package.json')]);
   assert.equal(
     KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: '', PATH: '', ATTESTKERN_ALLOW_LOCAL_NATIVE: '1' }, () =>
-      AttestCliLocator.tryLocate(),
+      attestCliLocator.tryLocate(),
     ),
     local,
   );
   assert.equal(
-    KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: '', PATH: '' }, () => AttestCliLocator.tryLocate()),
+    KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: '', PATH: '' }, () => attestCliLocator.tryLocate()),
     undefined,
   );
 });

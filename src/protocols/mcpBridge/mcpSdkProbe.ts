@@ -40,28 +40,34 @@ import type { ProtocolProbe } from "./mcpSdkProbe/protocolProbe.ts";
  * 官方 MCP SDK 可用性探测器（静态方法族，无实例状态）。
  */
 export class McpSdkProbe {
+  public constructor(
+    private readonly files: Pick<typeof import('node:fs'), 'existsSync' | 'readFileSync'>,
+    private readonly resolvePackage: (specifier: string) => string,
+    private readonly loadModule: (specifier: string) => Promise<unknown>,
+  ) {}
+
   /**
    * 探测 SDK 是否可加载（逐条实载适配器真正用到的包/子路径）。
    * @returns 可用性 + 版本 + 不可用原因 + 逐模块明细
    */
-  public static async check(): Promise<McpSdkProbeResult> {
-    const modules = await Promise.all(REQUIRED.map((specifier) => McpSdkProbe.load(specifier)));
-    const version = McpSdkProbe.versionOfPackage(SERVER_PACKAGE);
-    const protocol = await McpSdkProbe.protocolOf();
-    return McpSdkProbe.assemble(modules, version, version !== undefined, protocol);
-  }
+  public readonly check = async (): Promise<McpSdkProbeResult> => {
+    const modules = await Promise.all(REQUIRED.map((specifier) => this.load(specifier)));
+    const version = this.versionOfPackage(SERVER_PACKAGE);
+    const protocol = await this.protocolOf();
+    return this.assemble(modules, version, protocol);
+  };
 
   /**
    * 读取 SDK 的协议版本声明（动态导入，SDK 缺失时返回空）。
    * @returns 当前版本与支持列表。
    */
-  private static async protocolOf(): Promise<ProtocolProbe> {
+  private async protocolOf(): Promise<ProtocolProbe> {
     try {
       // 官方现代服务入口才决定实际可服务的版本；SDK 的旧握手版本常量不包含现代协议。
-      const server = await import(SERVER_PACKAGE) as Record<string, unknown>;
-      const stdio = await import(`${SERVER_PACKAGE}/stdio`) as Record<string, unknown>;
+      const server = await this.loadModule(SERVER_PACKAGE) as Record<string, unknown>;
+      const stdio = await this.loadModule(`${SERVER_PACKAGE}/stdio`) as Record<string, unknown>;
       if (typeof server['createMcpHandler'] === 'function' && typeof stdio['serveStdio'] === 'function') return { current: McpProtocol.PROTOCOL_VERSION_V2, supported: [McpProtocol.PROTOCOL_VERSION_V2] };
-      const types = (await import(CLIENT_PACKAGE)) as {
+      const types = (await this.loadModule(CLIENT_PACKAGE)) as {
         readonly LATEST_PROTOCOL_VERSION?: unknown;
         readonly SUPPORTED_PROTOCOL_VERSIONS?: unknown;
       };
@@ -86,14 +92,12 @@ export class McpSdkProbe {
    * 汇总逐模块结果。
    * @param modules 逐模块装载结果
    * @param version 包版本（可缺省）
-   * @param installed 包声明是否可解析
    * @param protocol SDK 协议版本声明
    * @returns 探测结果（含失败原因汇总）
    */
-  private static assemble(
+  private assemble(
     modules: readonly McpSdkModuleResult[],
     version: string | undefined,
-    installed: boolean,
     protocol: ProtocolProbe,
   ): McpSdkProbeResult {
     const failed = modules.filter((entry) => !entry.ok);
@@ -115,7 +119,7 @@ export class McpSdkProbe {
     const detail = failed
       .map((entry) => `${String(entry.specifier)}（${String(entry.reason ?? `未知原因`)}）`)
       .join(`；`);
-    const head = installed
+    const head = version !== undefined
       ? `MCP SDK v2 已安装但必需模块无法加载`
       : `MCP SDK v2 未安装（@modelcontextprotocol/server + client）`;
     return {
@@ -131,9 +135,9 @@ export class McpSdkProbe {
    * @param specifier 包名或子路径
    * @returns 该模块的装载结果
    */
-  private static async load(specifier: string): Promise<McpSdkModuleResult> {
+  private async load(specifier: string): Promise<McpSdkModuleResult> {
     try {
-      await import(specifier);
+      await this.loadModule(specifier);
       return { specifier, ok: true };
     } catch (error) {
       return { specifier, ok: false, reason: ErrorMessage.of(error) };
@@ -148,19 +152,19 @@ export class McpSdkProbe {
    * @param packageName 包名
    * @returns 版本号；未安装/不可读时 undefined
    */
-  private static versionOfPackage(packageName: string): string | undefined {
-    const require = createRequire(import.meta.url);
+  private versionOfPackage(packageName: string): string | undefined {
     let start: string;
     try {
-      start = require.resolve(packageName);
+      start = this.resolvePackage(packageName);
     } catch {
       return undefined;
     }
     let dir = dirname(start);
     for (let depth = 0; depth < 8; depth += 1) {
       const candidate = join(dir, 'package.json');
-      if (McpSdkProbe.nameOf(candidate) === packageName) {
-        return McpSdkProbe.versionOf(candidate);
+      const manifest = this.manifest(candidate);
+      if (manifest?.name === packageName) {
+        return typeof manifest.version === 'string' ? manifest.version : undefined;
       }
       const parent = dirname(dir);
       // 平台边界：仅当解析结果深到根目录（POSIX `/` 或 Windows 盘根）时才可能相等；
@@ -172,37 +176,19 @@ export class McpSdkProbe {
     return undefined;
   }
 
-  /**
-   * 读取某个 package.json 的 `name` 字段。
-   * @param packageJsonPath 候选 package.json 路径
-   * @returns 包名；文件缺失 / 不可解析 / 无 name 时 undefined
-   */
-  private static nameOf(packageJsonPath: string): string | undefined {
-    if (!existsSync(packageJsonPath)) {
-      return undefined;
-    }
+  /** 名称和版本必须来自同一次读取，避免探测期间包被替换。 */
+  private manifest(path: string): { readonly name?: unknown; readonly version?: unknown } | undefined {
+    if (!this.files.existsSync(path)) return undefined;
     try {
-      const parsed = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as { name?: unknown };
-      // 私有解析器：只用于定位 SDK 包自身 package.json（name 必有值）；
-      // 无名 package.json 只会在损坏安装下出现。
-      /* v8 ignore next 1 */
-      return typeof parsed.name === 'string' ? parsed.name : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  /**
-   * 读取包版本号。
-   * @param packageJsonPath 包的 package.json 绝对路径
-   * @returns 版本号；文件不可读 / 无 version 字段时 undefined
-   */
-  private static versionOf(packageJsonPath: string): string | undefined {
-    try {
-      const parsed = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as { version?: unknown };
-      return typeof parsed.version === 'string' ? parsed.version : undefined;
+      return JSON.parse(this.files.readFileSync(path, 'utf8')) as { name?: unknown; version?: unknown };
     } catch {
       return undefined;
     }
   }
 }
+
+export const mcpSdkProbe = new McpSdkProbe(
+  { existsSync, readFileSync },
+  (specifier) => createRequire(import.meta.url).resolve(specifier),
+  (specifier) => import(specifier),
+);

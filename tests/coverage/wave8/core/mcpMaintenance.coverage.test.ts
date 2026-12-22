@@ -54,9 +54,9 @@ vi.mock('node:fs', async (importOriginal) => {
 });
 
 import { McpServeRunner } from '../../../../src/protocols/mcpBridge/mcpServeRunner.ts';
-import { McpSdkProbe } from '../../../../src/protocols/mcpBridge/mcpSdkProbe.ts';
+import { mcpSdkProbe } from '../../../../src/protocols/mcpBridge/mcpSdkProbe.ts';
 import { TmpSweep } from '../../../../src/kernel/maintenance/tmpSweep.ts';
-import { LongTaskSelfCheck } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts';
+import { longTaskSelfCheck } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts';
 import { LongTaskSandbox } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSandbox.ts';
 import { LongTaskVerify } from '../../../../src/kernel/eval/longTaskCatalog/longTaskVerify.ts';
 import type { LongTaskSpec } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSpec.ts';
@@ -217,7 +217,7 @@ test('McpServeRunner：SDK 可用但不支持现代协议 ⇒ auto 回落 custom
 });
 
 test('McpServeRunner：未注入 probe ⇒ 走缺省探测；回退路径把 skills/tasks/cta/inputRequired 原样透传', async () => {
-  const check = vi.spyOn(McpSdkProbe, 'check').mockResolvedValue({ available: false, reason: 'no-sdk' } as never);
+  const check = vi.spyOn(mcpSdkProbe, 'check').mockResolvedValue({ available: false, reason: 'no-sdk' } as never);
   const captured: McpServeOptions[] = [];
   try {
     const runner = new McpServeRunner({
@@ -347,7 +347,7 @@ test('LongTaskSelfCheck：参考解未通过验证器 ⇒ ok=false 且详情带 
     timedOut: false,
   } as never);
   try {
-    const report = await LongTaskSelfCheck.run({
+    const report = await longTaskSelfCheck.run({
       specs: [specOf()],
       tasksDir,
       rootDir: join(root, 'runs'),
@@ -374,7 +374,7 @@ test('LongTaskSelfCheck：验证通过但缺 expectedFiles ⇒ ok=false 且列�
     timedOut: false,
   } as never);
   try {
-    const report = await LongTaskSelfCheck.run({
+    const report = await longTaskSelfCheck.run({
       specs: [specOf({ expectedFiles: ['out/result.json'] })],
       tasksDir,
       rootDir: join(root, 'runs-missing'),
@@ -405,7 +405,7 @@ test('LongTaskSelfCheck：单文件参考解（solutions/<id>.js）覆盖到 src
     timedOut: false,
   } as never);
   try {
-    const report = await LongTaskSelfCheck.run({
+    const report = await longTaskSelfCheck.run({
       specs: [specOf({ expectedFiles: [] })],
       tasksDir,
       rootDir: join(root, 'runs-file'),

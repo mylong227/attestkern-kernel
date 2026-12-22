@@ -18,7 +18,7 @@ import { afterAll, test, vi } from 'vitest';
 import { BrowserSession } from '../../../../src/kernel/adapters/browser/browserSession.ts';
 import { CdpClient } from '../../../../src/kernel/adapters/browser/cdpClient.ts';
 import { ChromeProcess } from '../../../../src/kernel/adapters/browser/chromeProcess.ts';
-import { ChromeLocator } from '../../../../src/kernel/adapters/browser/chromeLocator.ts';
+import { chromeLocator } from '../../../../src/kernel/adapters/browser/chromeLocator.ts';
 import { PngEncoder } from '../../../../src/kernel/media/pngEncoder.ts';
 import type { ChromeLookup } from '../../../../src/kernel/adapters/browser/chromeLocator.ts';
 import type { ChromeProcessLike } from '../../../../src/kernel/adapters/browser/browserSession.ts';
@@ -333,7 +333,7 @@ test('BrowserSession：缺省 ChromeProcess/CdpClient 装配（伪造 launch/con
 });
 
 test('BrowserSession：未注入定位函数时走缺省 ChromeLocator.locate（spy 固定为未找到）', async () => {
-  const locateSpy = vi.spyOn(ChromeLocator, 'locate').mockReturnValue({ executable: null, searched: ['x'] });
+  const locateSpy = vi.spyOn(chromeLocator, 'locate').mockReturnValue({ executable: null, searched: ['x'] });
   try {
     const session = new BrowserSession();
     await assert.rejects(

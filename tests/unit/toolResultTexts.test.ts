@@ -8,16 +8,16 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import { ToolResultTexts } from '../../src/kernel/util/toolResultTexts.ts';
+import { toolResultTexts } from '../../src/kernel/util/toolResultTexts.ts';
 
 test('tool-result-texts：plan_present 文案逐字可取', () => {
   assert.equal(
-    ToolResultTexts.get(TOOL_NAMES.planPresent, 'header'),
+    toolResultTexts.get(TOOL_NAMES.planPresent, 'header'),
     '计划审批',
   );
   assert.equal(
-    ToolResultTexts.get(TOOL_NAMES.planPresent, 'approved'),
+    toolResultTexts.get(TOOL_NAMES.planPresent, 'approved'),
     '计划已批准，开始执行。',
   );
-  assert.throws(() => ToolResultTexts.get(TOOL_NAMES.planPresent, 'not-a-real-key'));
+  assert.throws(() => toolResultTexts.get(TOOL_NAMES.planPresent, 'not-a-real-key'));
 });

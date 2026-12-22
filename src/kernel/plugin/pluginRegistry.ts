@@ -4,6 +4,7 @@ import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { BUNDLED_PLUGINS } from './bundledRegistry.ts';
 import { Manifest, type PluginDescriptor, type PluginManifest } from './manifest.ts';
 import type { PluginRegistryOptions } from "./pluginRegistry/pluginRegistryOptions.ts";
+import { registryTransport } from './registrySourcesShared.ts';
 import { PluginSignature } from './pluginSignature.ts';
 import { PluginTrustStore } from './pluginTrustStore.ts';
 import { log } from '../util/logger.ts';
@@ -12,7 +13,6 @@ BundledSource,
 DEFAULT_REGISTRY_URL,
 FileRegistrySource,
 LocalDirSource,
-RegistrySourcesShared,
 RemoteHttpSource,
 type RegistrySource
 } from './registrySources.ts';
@@ -146,7 +146,7 @@ export class PluginRegistry {
       }
       PluginRegistry.copyDirRecursive(source, target);
     } else {
-      const buffer = await (this.options.downloader ?? RegistrySourcesShared.httpsBuffer)(
+      const buffer = await (this.options.downloader ?? registryTransport.httpsBuffer)(
         descriptor.installFrom.url,
       );
       const entryRel = PluginRegistry.safeEntry(descriptor.manifest.entry ?? 'index.js');

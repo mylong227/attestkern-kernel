@@ -1,3 +1,4 @@
+import type { RuntimeStartupPolicy } from '../../contracts/ports/runtime/runtimeStartupPolicy.ts';
 import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import type { HostIds } from '../../contracts/ports/host/hostIds.ts';
@@ -131,8 +132,32 @@ const transports: HostTransports = {
 export class DefaultHostFacade implements HostFacade {
   public readonly log = logger;
   public readonly ids = ids;
-  public readonly env = env;
-  public readonly limits = limits;
+  public readonly env: HostEnv;
+  public readonly limits: HostLimits;
+
+  public constructor(startup?: Pick<RuntimeStartupPolicy, 'envSnapshot' | 'httpMaxConnections'>) {
+    if (startup === undefined) {
+      this.env = env;
+      this.limits = limits;
+      return;
+    }
+    const snapshot = startup.envSnapshot;
+    this.env = {
+      current: () => snapshot,
+      raw: (name) => snapshot[name],
+      text: (name, fallback) => KernelEnv.withSnapshot(snapshot, () => KernelEnv.text(name, fallback)),
+      int: (name, fallback, min) => KernelEnv.withSnapshot(snapshot, () => KernelEnv.int(name, fallback, min)),
+      bool: (name, fallback) => KernelEnv.withSnapshot(snapshot, () => KernelEnv.bool(name, fallback)),
+      childProcess: () => KernelEnv.childProcess(snapshot),
+      withSnapshot: env.withSnapshot,
+    };
+    this.limits = {
+      httpMaxConnections: (config) => config?.http?.maxConnections === undefined
+        ? startup.httpMaxConnections
+        : runtimeLimits.httpMaxConnections(config, snapshot),
+    };
+  }
+
   public readonly home = home;
   public readonly ports = ports;
   public readonly processes = processes;

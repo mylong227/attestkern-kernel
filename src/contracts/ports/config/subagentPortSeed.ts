@@ -12,7 +12,7 @@ import type { SubagentPortsShape } from '../subagent/subagentPortsShape.ts';
 import type { SubagentOptions } from '../subagent/subagentOptions.ts';
 import type { MediaStack } from '../media/mediaStack.ts';
 import type { SsrfOptions } from '../security/ssrfOptions.ts';
-import type { RuntimeLimitsConfig } from './runtimeLimits/runtimeLimitsConfig.ts';
+import type { ResolvedRuntimeLimits } from './runtimeLimits/resolvedRuntimeLimits.ts';
 import type { SubagentTreePort } from '../subagent/subagentTreePort.ts';
 
 /** 子智能体端口种子（缺 tools，待注册表构造完成后回填）。 */
@@ -22,13 +22,13 @@ export type SubagentPortSeed = Omit<SubagentPortsShape, 'tools'> & {
   /** 自主目标循环默认最大迭代次数（#S30，供 run_goal 工具读取）。 */
   readonly goalMaxIterations: number;
   /**
-   * 运维限制段（`attestkern.json` 的 `limits`，2026-10-30 数据化）。
+   * 启动层解析并冻结的完整运维限制。
    *
    * 工具级可配限额（如 `web_fetch` 的缺省超时/字节上限）随种子交给工具装配层：
    * 配置 → 种子 → 工具，避免每个工具各自 import 配置模块（那会形成 config ↔ adapters 环）。
    * 缺省 undefined ⇒ 消费者取 `defaults/limits.json` 的出厂值。
    */
-  readonly limits?: RuntimeLimitsConfig | undefined;
+  readonly limits?: ResolvedRuntimeLimits | undefined;
   /**
    * 已装配的媒体抽帧栈（M22 迁回，恢复原设计：`resolveTools` 的种子注释「含媒体抽帧栈」）。
    * 恒装配（GIF 路径零外部依赖），`view_image` / `view_media` 据此注册；缺省 undefined ⇒ 工具不注册。

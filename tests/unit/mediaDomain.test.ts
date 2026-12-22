@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { MediaSniffer } from '../../src/kernel/media/mediaSniffer.ts';
+import { Crc32 } from '../../src/kernel/media/crc32.ts';
 import { GifDecoder } from '../../src/kernel/media/gifDecoder.ts';
 import { PngEncoder } from '../../src/kernel/media/pngEncoder.ts';
 import { MediaStackAssembler } from '../../src/kernel/config/mediaStackAssembler.ts';
@@ -21,6 +22,12 @@ const GIF_1X1 = Buffer.from(
   'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
   'base64',
 );
+
+test('CRC32：标准向量、带偏移区间和空输入使用同一张表', () => {
+  assert.equal(Crc32.of(Buffer.from('123456789')), 0xcbf43926);
+  assert.equal(Crc32.of(Buffer.from('x123456789y'), 1, 10), 0xcbf43926);
+  assert.equal(Crc32.of(new Uint8Array()), 0);
+});
 
 test('MediaSniffer：魔数判定 GIF / PNG / 未知', () => {
   const gif = MediaSniffer.sniff(GIF_1X1, 'a.gif');

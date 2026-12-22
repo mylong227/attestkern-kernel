@@ -12,7 +12,7 @@ import { testHost } from '../fixtures/testHost.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { GatedToolPort } from '../../src/protocols/mcpBridge/gatedToolPort.ts';
-import { McpSdkProbe, type McpSdkProbeResult } from '../../src/protocols/mcpBridge/mcpSdkProbe.ts';
+import { mcpSdkProbe, type McpSdkProbeResult } from '../../src/protocols/mcpBridge/mcpSdkProbe.ts';
 import { McpServeRunner, type McpServeOptions } from '../../src/protocols/mcpBridge/mcpServeRunner.ts';
 import {
   SdkMcpServerAdapter,
@@ -267,7 +267,7 @@ test('④ SDK 可用但启动失败：同样回落并报出失败原因', async 
 });
 
 test('⑤ 真探测：本机官方 SDK 的必需子路径可实载并报出版本', async () => {
-  const probe = await McpSdkProbe.check();
+  const probe = await mcpSdkProbe.check();
   assert.strictEqual(
     probe.available,
     true,

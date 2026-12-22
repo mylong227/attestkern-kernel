@@ -40,18 +40,17 @@ let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'attestkern-cov-aa-coord-'));
   hooks.fakeStatSize = undefined;
-  WorkspaceFileCoordinator.forget();
 });
 
 afterEach(() => {
-  WorkspaceFileCoordinator.forget();
   rmSync(root, { recursive: true, force: true });
 });
 
 test('WorkspaceFileCoordinator：stat 通过但读入后超限 ⇒ 二次上限校验拒绝（竞态分支）', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const file = join(root, 'grow.txt');
   writeFileSync(file, 'x'.repeat(64), 'utf8');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   hooks.fakeStatSize = 1;
   await assert.rejects(() => coordinator.readText(file, 8), (error: unknown) => {
     assert.ok(error instanceof LockError);
@@ -62,11 +61,12 @@ test('WorkspaceFileCoordinator：stat 通过但读入后超限 ⇒ 二次上限�
 });
 
 test('WorkspaceFileCoordinator：批量获锁中途超时 ⇒ 释放已获取的进程内写锁', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const first = join(root, 'a.txt');
   const second = join(root, 'b.txt');
   writeFileSync(first, 'a', 'utf8');
   writeFileSync(second, 'b', 'utf8');
-  const coordinator = WorkspaceFileCoordinator.of(root, { writeWaitMs: 5, processWaitMs: 200 });
+  const coordinator = pool.of(root, { writeWaitMs: 5, processWaitMs: 200 });
   let releaseHolder: (() => void) | undefined;
   const held = new Promise<void>((resolveHeld) => {
     releaseHolder = resolveHeld;
@@ -91,6 +91,7 @@ test('WorkspaceFileCoordinator：批量获锁中途超时 ⇒ 释放已获取的
 });
 
 test('WorkspaceFileCoordinator：32 个全活跃协调器 ⇒ 不淘汰（宁可暂时超限也不造两个账本）', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const base = join(root, 'active');
   mkdirSync(base, { recursive: true });
   const pending: (() => void)[] = [];
@@ -99,7 +100,7 @@ test('WorkspaceFileCoordinator：32 个全活跃协调器 ⇒ 不淘汰（宁可
     mkdirSync(dir, { recursive: true });
     const file = join(dir, 'f.txt');
     writeFileSync(file, 'x', 'utf8');
-    return { dir, file, coordinator: WorkspaceFileCoordinator.of(dir) };
+    return { dir, file, coordinator: pool.of(dir) };
   });
   const tasks = coordinators.map(({ file, coordinator }) =>
     coordinator.withRead(file, async () => new Promise<void>((releaseHeld) => {
@@ -110,16 +111,17 @@ test('WorkspaceFileCoordinator：32 个全活跃协调器 ⇒ 不淘汰（宁可
   await Promise.resolve();
   const overflow = join(base, 'overflow');
   mkdirSync(overflow, { recursive: true });
-  WorkspaceFileCoordinator.of(overflow);
-  assert.equal(WorkspaceFileCoordinator.cachedRootCount(), WorkspaceFileCoordinator.MAX_CACHED_ROOTS + 1);
+  pool.of(overflow);
+  assert.equal(pool.cachedRootCount(), WorkspaceFileCoordinator.MAX_CACHED_ROOTS + 1);
   for (const release of pending) release();
   await Promise.all(tasks);
 });
 
 test('WorkspaceFileCoordinator：写代次只在任务成功后推进', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const file = join(root, 'gen.txt');
   writeFileSync(file, 'g', 'utf8');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   const before = coordinator.generation;
   await coordinator.withWrite(file, async () => undefined);
   assert.equal(coordinator.generation, before + 1);
@@ -132,9 +134,10 @@ test('WorkspaceFileCoordinator：写代次只在任务成功后推进', async ()
 });
 
 test('WorkspaceFileCoordinator：取消等待共享读不取消底层读（awaitAbortable 两分支）', async () => {
+  const pool = WorkspaceFileCoordinator.createPool();
   const file = join(root, 'shared.txt');
   writeFileSync(file, 'shared', 'utf8');
-  const coordinator = WorkspaceFileCoordinator.of(root);
+  const coordinator = pool.of(root);
   const controller = new AbortController();
   controller.abort();
   await assert.rejects(() => coordinator.readText(file, 32, controller.signal), (error: unknown) => {

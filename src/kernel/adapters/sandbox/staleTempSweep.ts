@@ -15,19 +15,23 @@ export type { StaleTempSweepOptions } from "./staleTempSweep/staleTempSweepOptio
  * 两个后端（windows-native、seatbelt）共用本类，避免各写一份 readdir/stat/rm 组合。
  */
 export class StaleTempSweep {
-  // 纯静态类：私有构造器禁止实例化。
-  /* v8 ignore next */
-  private constructor() {}
+  private readonly files: Pick<typeof import('node:fs'), 'readdirSync' | 'rmSync' | 'statSync'>;
+  private readonly now: () => number;
+
+  public constructor(files: StaleTempSweep['files'], now: () => number) {
+    this.files = files;
+    this.now = now;
+  }
 
   /**
    * 执行一次清扫。
    * @param options 目录、前缀、年龄阈值、候选上限与类型。
    * @returns 无返回值（失败静默）。
    */
-  public static sweep(options: StaleTempSweepOptions): void {
+  public sweep(options: StaleTempSweepOptions): void {
     let entries: readonly Dirent[];
     try {
-      entries = readdirSync(options.root, { withFileTypes: true });
+      entries = this.files.readdirSync(options.root, { withFileTypes: true });
     } catch {
       return;
     }
@@ -36,17 +40,19 @@ export class StaleTempSweep {
     const candidates = entries
       .filter((entry) => matchKind(entry) && entry.name.startsWith(options.prefix))
       .slice(0, options.limit);
-    const now = Date.now();
+    const now = this.now();
     for (const entry of candidates) {
       const path = join(options.root, entry.name);
       try {
-        if (now - statSync(path).mtimeMs <= options.ageMs) {
+        if (now - this.files.statSync(path).mtimeMs <= options.ageMs) {
           continue;
         }
-        rmSync(path, { recursive: options.kind === 'directory', force: true });
+        this.files.rmSync(path, { recursive: options.kind === 'directory', force: true });
       } catch {
         // 并发实例可能已删除/仍在使用该工件：清扫失败不影响本实例的隔离语义。
       }
     }
   }
 }
+
+export const staleTempSweep = new StaleTempSweep({ readdirSync, rmSync, statSync }, () => Date.now());

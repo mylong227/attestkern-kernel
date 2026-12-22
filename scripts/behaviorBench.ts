@@ -51,13 +51,13 @@ interface BehaviorBaseline {
 
 /** 长任务模块最小面（dist 产物；避免脚本与 src 内部实现耦合）。 */
 interface LongTaskCatalogModule {
-  readonly LongTaskCatalog: {
+  readonly longTaskCatalog: {
     load(tasksDir: string): readonly { readonly id?: string; readonly tier?: string }[];
   };
 }
 
 interface LongTaskSelfCheckModule {
-  readonly LongTaskSelfCheck: {
+  readonly longTaskSelfCheck: {
     run(options: {
       readonly specs: readonly unknown[];
       readonly tasksDir: string;
@@ -121,10 +121,10 @@ class BehaviorBench {
     const catalogModule = (await import(pathToFileURL(catalogPath).href)) as LongTaskCatalogModule;
     const selfCheckModule = (await import(pathToFileURL(selfCheckPath).href)) as LongTaskSelfCheckModule;
     const tasksDir = join(root, TASKS_DIR);
-    const specs = catalogModule.LongTaskCatalog.load(tasksDir);
+    const specs = catalogModule.longTaskCatalog.load(tasksDir);
     const temp = mkdtempSync(join(tmpdir(), 'attestkern-behavior-bench-'));
     try {
-      const report = await selfCheckModule.LongTaskSelfCheck.run({ specs, tasksDir, rootDir: temp });
+      const report = await selfCheckModule.longTaskSelfCheck.run({ specs, tasksDir, rootDir: temp });
       // R5：按 tier 分桶（spec.tier 缺省 L1；items 与 specs 按 id 对齐——自检含缺参考解任务）。
       const tierOf = new Map(specs.map((spec) => [spec.id ?? '', spec.tier ?? 'L1']));
       const byTier: Record<'L1' | 'L2' | 'L3', { passed: number; failed: number }> = {

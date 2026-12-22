@@ -7,8 +7,8 @@
  * 便于测试与内容寻址）。表在建类时一次性生成（256 项，可忽略成本）。
  */
 export class Crc32 {
-  /** 预生成的查找表（首次使用时构建一次）。 */
-  private static table: Uint32Array | undefined = undefined;
+  /** 固定多项式产生的 256 个只读常量，装载时一次生成。 */
+  private static readonly table = Crc32.buildTable();
 
   /**
    * 计算一段字节的 CRC-32。
@@ -19,7 +19,7 @@ export class Crc32 {
    * @returns 32 位无符号校验值。
    */
   public static of(bytes: Uint8Array, start = 0, end = bytes.length): number {
-    const table = Crc32.ensureTable();
+    const table = Crc32.table;
     let crc = 0xffffffff;
     // 逐字节推进区间；slot 恒为低 8 位，必落在 256 项表内（断言只为去掉不可达兜底）。
     for (const byte of bytes.subarray(start, end)) {
@@ -30,15 +30,12 @@ export class Crc32 {
   }
 
   /**
-   * 取（必要时构建）查找表。
+   * 生成查找表。
    *
    * @returns 256 项查找表。
    */
-  private static ensureTable(): Uint32Array {
-    if (Crc32.table !== undefined) {
-      return Crc32.table;
-    }
-    const table = new Uint32Array(256);
+  private static buildTable(): readonly number[] {
+    const table: number[] = [];
     for (let index = 0; index < 256; index += 1) {
       let value = index;
       for (let bit = 0; bit < 8; bit += 1) {
@@ -46,7 +43,6 @@ export class Crc32 {
       }
       table[index] = value >>> 0;
     }
-    Crc32.table = table;
-    return table;
+    return Object.freeze(table);
   }
 }

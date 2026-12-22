@@ -14,21 +14,21 @@
  * 「提示看着还在、实际已经空了」，正是本仓禁止的假绿。
  */
 import { builtinDefaults } from './builtinDefaults.ts';
-import { BootstrapTexts } from './bootstrapTexts.ts';
+import { bootstrapTexts } from './bootstrapTexts.ts';
 import type { ShapeCheck } from './shapeGuard/shapeCheck.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
-/** 文案目录：无状态（仅进程内缓存），纯静态。 */
+/** 同一来源的校验结果由目录实例持有。模板替换和渲染不依赖目录。 */
 export class TextCatalog {
-  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
-  /* v8 ignore next */
-  private constructor() {}
+  private readonly validated = new Map<string, { readonly shape: ShapeCheck<unknown>; readonly value: unknown }>();
+  private readonly source: Pick<typeof builtinDefaults, 'json'>;
 
-  /** 已校验数据缓存：数据名（不含 `.json`）→ 已校验值。 */
-  private static readonly cache = new Map<string, unknown>();
+  public constructor(source: Pick<typeof builtinDefaults, 'json'>) {
+    this.source = source;
+  }
 
   /**
-   * 读取并校验一个文案目录（同一数据名全进程只校验一次）。
+   * 读取并校验一个文案目录（同名同形状在同一目录中只校验一次）。
    *
    * @param name `defaults/<name>.json` 的数据名（不含扩展名）。
    * @param shape 声明式形状（缺键/错型即拒绝）。
@@ -36,18 +36,18 @@ export class TextCatalog {
    * @returns 已收窄的文案数据。
    * @throws 文件缺失/不可读/非 JSON/形状不符时抛出（fail-closed）。
    */
-  public static load<D>(name: string, shape: ShapeCheck<D>, hint = ''): D {
-    const hit = TextCatalog.cache.get(name);
-    if (hit !== undefined) {
-      return hit as D;
+  public load<D>(name: string, shape: ShapeCheck<D>, hint: string | (() => string) = ''): D {
+    const hit = this.validated.get(name);
+    if (hit?.shape === shape) {
+      return hit.value as D;
     }
-    const raw = builtinDefaults.json(name);
+    const raw = this.source.json(name);
     if (!shape(raw)) {
-      throw new AttestError(ErrorCode.INTERNAL_ERROR, 
-        BootstrapTexts.get('textCatalog.shapeMismatch', { name, hint }),
+      throw new AttestError(ErrorCode.INTERNAL_ERROR,
+        typeof hint === 'function' ? hint() : bootstrapTexts.get('textCatalog.shapeMismatch', { name, hint }),
       );
     }
-    TextCatalog.cache.set(name, raw);
+    this.validated.set(name, { shape, value: raw });
     return raw;
   }
 
@@ -75,3 +75,5 @@ export class TextCatalog {
     return TextCatalog.replace(lines.join('\n'), values);
   }
 }
+
+export const textCatalog = new TextCatalog(builtinDefaults);

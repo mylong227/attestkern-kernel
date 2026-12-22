@@ -10,7 +10,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
+import { toolExposureLexicon } from '../../src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts';
 import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.ts';
+
+const planner = new ToolExposurePlanner(toolExposureLexicon);
 
 test('只有名称的工具也参与预算，重复检索不会因缓存淘汰而改变结果', () => {
   const names = [{ name: 'first' }, { name: 'second' }];
@@ -32,14 +35,14 @@ test('同分工具的补入顺序不受工具表注册顺序影响', () => {
     [TOOL_NAMES.readFile, '读取文件'], [TOOL_NAMES.shell, 'zeta'], [TOOL_NAMES.webFetch, 'zeta'],
   ]);
   const input = { taskText: '读取文件 zeta', toolTexts };
-  const plan = ToolExposurePlanner.plan({ ...input, tools });
-  const reversed = ToolExposurePlanner.plan({ ...input, tools: [...tools].reverse() });
+  const plan = planner.plan({ ...input, tools });
+  const reversed = planner.plan({ ...input, tools: [...tools].reverse() });
   assert.deepEqual([...plan.visible].sort(), [...reversed.visible].sort());
   assert.ok(plan.visible.includes(TOOL_NAMES.shell));
 });
 
 test('ToolExposurePlanner：无工具 ⇒ 全部可见（无可判定对象）', () => {
-  const plan = ToolExposurePlanner.plan({ taskText: '读取文件', tools: [] });
+  const plan = planner.plan({ taskText: '读取文件', tools: [] });
   assert.deepEqual(plan.visible, []);
   assert.deepEqual(plan.deferred, []);
   assert.equal(plan.reason.includes('无已注册工具'), true);
@@ -47,7 +50,7 @@ test('ToolExposurePlanner：无工具 ⇒ 全部可见（无可判定对象）',
 
 test('ToolExposurePlanner：无类别命中 ⇒ fail-safe 全部可见', () => {
   const tools = [TOOL_NAMES.readFile, TOOL_NAMES.shell];
-  const plan = ToolExposurePlanner.plan({ taskText: '今天天气怎么样', tools });
+  const plan = planner.plan({ taskText: '今天天气怎么样', tools });
   assert.deepEqual(plan.visible, [...tools].sort());
   assert.deepEqual(plan.deferred, []);
   assert.equal(plan.reason.includes('无类别命中'), true);
@@ -55,7 +58,7 @@ test('ToolExposurePlanner：无类别命中 ⇒ fail-safe 全部可见', () => {
 
 test('ToolExposurePlanner：命中类别保留该类工具，未登记工具恒可见', () => {
   const tools = [TOOL_NAMES.readFile, TOOL_NAMES.shell, 'plugin_tool'];
-  const plan = ToolExposurePlanner.plan({ taskText: '帮我读取文件', tools });
+  const plan = planner.plan({ taskText: '帮我读取文件', tools });
   assert.deepEqual(plan.matchedCategories, ['files']);
   assert.equal(plan.visible.includes(TOOL_NAMES.readFile), true);
   assert.equal(plan.visible.includes('plugin_tool'), true);
@@ -64,7 +67,7 @@ test('ToolExposurePlanner：命中类别保留该类工具，未登记工具恒�
 
 test('ToolExposurePlanner：DEFAULT_CATEGORIES 来自词表且 id 稳定', () => {
   assert.deepEqual(
-    ToolExposurePlanner.DEFAULT_CATEGORIES.map((category) => category.id),
+    planner.defaultCategories.map((category) => category.id),
     ['files', 'search', 'exec', 'web', 'visual', 'delegate', 'planning', 'memory', 'meta'],
   );
 });
@@ -93,7 +96,7 @@ test('ToolExposurePlanner：BM25 检索把类别未覆盖的工具捞回可见�
     [TOOL_NAMES.shell, '部署 服务器 上线'],
     [TOOL_NAMES.webFetch, '抓取网页'],
   ]);
-  const plan = ToolExposurePlanner.plan({
+  const plan = planner.plan({
     taskText: '读取文件并部署到服务器',
     tools,
     toolTexts,
@@ -104,7 +107,7 @@ test('ToolExposurePlanner：BM25 检索把类别未覆盖的工具捞回可见�
   assert.equal(plan.deferred.includes(TOOL_NAMES.webFetch), true);
   assert.equal(plan.reason.includes('BM25 检索补入'), true);
   // 第二次同文本走 token 缓存（命中分支）。
-  const again = ToolExposurePlanner.plan({
+  const again = planner.plan({
     taskText: '读取文件并部署到服务器',
     tools,
     toolTexts,

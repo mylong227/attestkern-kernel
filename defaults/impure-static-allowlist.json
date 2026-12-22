@@ -1,14 +1,7 @@
 {
   "version": 2,
-  "note": "静态服务复核见 docs/STATIC_REVIEW.md。每项仅覆盖当前文件中的指定类或字段。移除条件对应 docs/OPTIMIZATION_BACKLOG.md 的任务编号，迁移后删除条目。",
+  "note": "静态服务复核见 docs/STATIC_REVIEW.md。每项仅覆盖当前文件中的指定类、具名静态成员或字段。既有混合类按成员登记并列出移除条件，迁移后删除条目。",
   "ioClasses": [
-    {
-      "file": "src/kernel/adapters/browser/chromeLocator.ts",
-      "class": "ChromeLocator",
-      "owner": "adapters",
-      "reason": "探测 Chrome 候选路径是否存在",
-      "removeWhen": "2.3 由浏览器实例接收定位器，保留路径优先级"
-    },
     {
       "file": "src/kernel/adapters/isolation/builtinWasmWorker.ts",
       "class": "BuiltinWasmWorker",
@@ -24,32 +17,11 @@
       "removeWhen": "2.3 保留入口接线，执行实例负责端口和定时器释放"
     },
     {
-      "file": "src/kernel/adapters/sandbox/sandboxCapabilityTable.ts",
-      "class": "SandboxCapabilityTable",
-      "owner": "adapters",
-      "reason": "commandOnPath 检查命令文件",
-      "removeWhen": "2.3 注入平台探测结果，保留能力表的纯判定"
-    },
-    {
-      "file": "src/kernel/adapters/sandbox/staleTempSweep.ts",
-      "class": "StaleTempSweep",
-      "owner": "adapters",
-      "reason": "按当前时间和文件状态删除过期项",
-      "removeWhen": "2.3 清理实例接收时钟和目录操作"
-    },
-    {
       "file": "src/kernel/adapters/tool/code/codeSandboxWorker.ts",
       "class": "CodeSandboxWorker",
       "owner": "adapters",
       "reason": "模块入口接入 parentPort，类内用传入的端口运行沙箱",
       "removeWhen": "2.3 保留线程入口，由执行实例管理消息和上下文"
-    },
-    {
-      "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagedCandidateRunner.ts",
-      "class": "StagedCandidateRunner",
-      "owner": "adapters",
-      "reason": "读取目标内容并计时，判断候选是否过期",
-      "removeWhen": "2.3 候选执行实例接收文件读取器和时钟"
     },
     {
       "file": "src/kernel/adapters/tool/shell/processTreeKiller.ts",
@@ -59,125 +31,6 @@
       "removeWhen": "2.3 进程适配器接管终止操作，保留平台差异"
     },
     {
-      "file": "src/kernel/adapters/tool/shell/ptyCapability.ts",
-      "class": "PtyCapability",
-      "owner": "adapters",
-      "reason": "探测终端及 script 可执行文件",
-      "removeWhen": "2.3 注入终端和文件探测结果，保留选择逻辑"
-    },
-    {
-      "file": "src/kernel/adapters/tool/verify/selfVerifyCommandDetector.ts",
-      "class": "SelfVerifyCommandDetector",
-      "owner": "adapters",
-      "reason": "读取项目目录和清单以选择验证命令",
-      "removeWhen": "2.3 将工作区读取交给实例，保留命令判定顺序"
-    },
-    {
-      "file": "src/kernel/bootstrap/attestAuditBundleWriter.ts",
-      "class": "AttestAuditBundleWriter",
-      "owner": "composition",
-      "reason": "生成导出时间并写入审计归档",
-      "removeWhen": "2.5 归档实例接收时钟和写入器，验证导出字节一致"
-    },
-    {
-      "file": "src/kernel/bootstrap/attestKernelAssembler.ts",
-      "class": "AttestKernelAssembler",
-      "owner": "composition",
-      "reason": "discoverStoredSessions 枚举已有会话目录",
-      "removeWhen": "2.3 装配层接收会话发现服务，保留显式装配"
-    },
-    {
-      "file": "src/kernel/bootstrap/attestKernelReceipts/receiptAssembler.ts",
-      "class": "ReceiptAssembler",
-      "owner": "composition",
-      "reason": "build 生成导出时间并写入回执材料",
-      "removeWhen": "2.5 注入导出服务和时钟，装配层只连接依赖"
-    },
-    {
-      "file": "src/kernel/bootstrap/receiptPersistence/receiptStore.ts",
-      "class": "ReceiptStore",
-      "owner": "composition",
-      "reason": "读取回执、生成密钥并排他写入文件",
-      "removeWhen": "2.5 实例接管回执和密钥存储，保留权限及排他创建"
-    },
-    {
-      "file": "src/kernel/config/embeddingStackAssembly.ts",
-      "class": "EmbeddingStackAssembly",
-      "owner": "config",
-      "reason": "在装配模型和向量缓存时创建目录",
-      "removeWhen": "2.3 目录准备移至启动实例，保留显式装配"
-    },
-    {
-      "file": "src/kernel/config/kernelEnv.ts",
-      "class": "KernelEnv",
-      "owner": "config",
-      "reason": "初始化时读取子进程环境键表，并持有环境上下文",
-      "removeWhen": "2.3 启动加载键表，子进程适配器接收明确的环境快照"
-    },
-    {
-      "file": "src/kernel/config/pluginStackAssembler.ts",
-      "class": "PluginStackAssembler",
-      "owner": "config",
-      "reason": "检查插件目录是否存在",
-      "removeWhen": "2.2 插件发现实例接管目录探测，装配只使用发现结果"
-    },
-    {
-      "file": "src/kernel/config/workspaceTrust.ts",
-      "class": "WorkspaceTrust",
-      "owner": "config",
-      "reason": "读取工作区配置、计算摘要并枚举关联文件",
-      "removeWhen": "2.3 注入文件来源，保留摘要和信任判定规则"
-    },
-    {
-      "file": "src/kernel/core/snapshotFileIo.ts",
-      "class": "SnapshotFileIo",
-      "owner": "runtime-core",
-      "reason": "检查快照大小、读取文件并建目录写入",
-      "removeWhen": "2.3 核心通过注入的快照存储读写，保留大小上限和原子写入"
-    },
-    {
-      "file": "src/kernel/eval/longTaskAgentRunner.ts",
-      "class": "LongTaskAgentRunner",
-      "owner": "evaluation-ops",
-      "reason": "创建和清理评测目录并记录耗时",
-      "removeWhen": "2.3 评测运行实例接收工作目录和计时器"
-    },
-    {
-      "file": "src/kernel/eval/longTaskCatalog/longTaskCatalog.ts",
-      "class": "LongTaskCatalog",
-      "owner": "evaluation-ops",
-      "reason": "扫描评测目录并读取任务定义",
-      "removeWhen": "2.3 目录读取交给实例，保留任务解析"
-    },
-    {
-      "file": "src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts",
-      "class": "LongTaskSelfCheck",
-      "owner": "evaluation-ops",
-      "reason": "检查并复制参考解文件",
-      "removeWhen": "2.3 自检实例负责文件探测和复制"
-    },
-    {
-      "file": "src/kernel/eval/longTaskCatalog/longTaskSessionUsage.ts",
-      "class": "LongTaskSessionUsage",
-      "owner": "evaluation-ops",
-      "reason": "从会话文件读取用量",
-      "removeWhen": "2.3 注入会话读取器，保留用量汇总"
-    },
-    {
-      "file": "src/kernel/eval/statistics/mutationGate.ts",
-      "class": "MutationGate",
-      "owner": "evaluation-ops",
-      "reason": "checkSite 读取源文件和测试文件",
-      "removeWhen": "2.3 检查实例接收文件内容，保留变异判据"
-    },
-    {
-      "file": "src/kernel/evolution/verifiableReward.ts",
-      "class": "VerifiableReward",
-      "owner": "evaluation-ops",
-      "reason": "使用时间和随机数命名临时文件，写入并删除候选代码",
-      "removeWhen": "2.3 验证实例负责临时文件生命周期，保留奖励计算"
-    },
-    {
       "file": "src/kernel/maintenance/serveInstance.ts",
       "class": "ServeInstance",
       "owner": "evaluation-ops",
@@ -185,88 +38,11 @@
       "removeWhen": "2.3 服务实例接管登记文件的原子更新和退出清理"
     },
     {
-      "file": "src/kernel/maintenance/sessionGc.ts",
-      "class": "SessionGc",
-      "owner": "evaluation-ops",
-      "reason": "按文件状态和当前时间清理会话及附件",
-      "removeWhen": "2.3 清理实例接收时钟和会话存储"
-    },
-    {
-      "file": "src/kernel/maintenance/tmpSweep.ts",
-      "class": "TmpSweep",
-      "owner": "evaluation-ops",
-      "reason": "按时间扫描并删除临时文件",
-      "removeWhen": "2.3 清理实例接管文件操作，保留链接检查"
-    },
-    {
-      "file": "src/kernel/native/attestCliLocator.ts",
-      "class": "AttestCliLocator",
-      "owner": "adapters",
-      "reason": "探测原生 CLI 和仓库路径",
-      "removeWhen": "2.3 注入二进制定位器，保留候选顺序"
-    },
-    {
-      "file": "src/kernel/plugin/bundleCodec.ts",
-      "class": "BundleCodec",
-      "owner": "extensions-autonomy",
-      "reason": "readFiles 先同步读包再解码，readManifestJson 复用该路径",
-      "removeWhen": "2.2 注入包读取器，保留纯解码及公开方法的兼容行为"
-    },
-    {
-      "file": "src/kernel/plugin/pluginLoader.ts",
-      "class": "PluginLoader",
-      "owner": "extensions-autonomy",
-      "reason": "枚举目录、读取环境并动态导入插件",
-      "removeWhen": "2.2 加载实例接收来源和策略，保留信任检查"
-    },
-    {
-      "file": "src/kernel/plugin/registrySourcesShared.ts",
-      "class": "RegistrySourcesShared",
-      "owner": "extensions-autonomy",
-      "reason": "读取本地清单和 HTTPS 数据，初始化时取响应上限",
-      "removeWhen": "2.2 实例接收传输、文件读取和上限，保留清单解析"
-    },
-    {
-      "file": "src/kernel/security/egressPolicy.ts",
-      "class": "EgressPolicy",
-      "owner": "policy-safety",
-      "reason": "resolve 使用 DNS 查询和 IP 判定",
-      "removeWhen": "2.3 注入地址解析器，保留全部地址的拒绝判定"
-    },
-    {
-      "file": "src/kernel/security/pinnedFetch.ts",
-      "class": "PinnedFetch",
-      "owner": "policy-safety",
-      "reason": "构造连接代理并将请求定向到已验证地址",
-      "removeWhen": "2.3 传输实例负责代理关闭，保留地址绑定和 TLS 主机名"
-    },
-    {
-      "file": "src/kernel/security/toolRiskScorer.ts",
-      "class": "ToolRiskScorer",
-      "owner": "policy-safety",
-      "reason": "模块初始化读取权重，类内使用已加载规则",
-      "removeWhen": "2.3 启动层加载并校验权重，保留纯评分"
-    },
-    {
-      "file": "src/kernel/subagent/worktreeOps.ts",
-      "class": "WorktreeOps",
-      "owner": "extensions-autonomy",
-      "reason": "执行 Git、操作文件、生成临时路径并共享仓库锁表",
-      "removeWhen": "2.3 实例接管工作树操作，显式管理同仓库互斥和释放"
-    },
-    {
       "file": "src/kernel/util/asyncChildProcess.ts",
       "class": "AsyncChildProcess",
       "owner": "foundation",
       "reason": "通过 spawn 执行子进程",
       "removeWhen": "2.3 注入进程执行器并保留取消与回收"
-    },
-    {
-      "file": "src/kernel/util/bootstrapTexts.ts",
-      "class": "BootstrapTexts",
-      "owner": "foundation",
-      "reason": "首次调用 load 时读取启动文案",
-      "removeWhen": "2.4 启动层提供已校验文案，保留格式化"
     },
     {
       "file": "src/kernel/util/concurrency/atomicFileWriter.ts",
@@ -281,13 +57,6 @@
       "owner": "foundation",
       "reason": "检查编译后的 Worker 文件是否存在",
       "removeWhen": "2.3 注入文件探测，保留入口选择规则"
-    },
-    {
-      "file": "src/kernel/util/dpapi.ts",
-      "class": "Dpapi",
-      "owner": "foundation",
-      "reason": "启动 PowerShell 并在两个 Map 中缓存明密文转换结果",
-      "removeWhen": "2.3 平台实例接管调用，移除共享敏感缓存或限定其生命周期"
     },
     {
       "file": "src/kernel/util/fileReadLimit.ts",
@@ -344,109 +113,281 @@
       "owner": "foundation",
       "reason": "启动验证命令并管理超时终止",
       "removeWhen": "2.3 执行实例接收进程与定时器依赖，保留超时清理"
-    },
-    {
-      "file": "src/kernel/worker/windowsShim.ts",
-      "class": "WindowsShim",
-      "owner": "foundation",
-      "reason": "运行 where.exe 并读取垫片，按命令名缓存成功及失败结果",
-      "removeWhen": "2.3 定位实例管理缓存和失效，保留无法识别时的拒绝行为"
-    },
-    {
-      "file": "src/protocols/mcp/mcpAuthFlow.ts",
-      "class": "McpAuthFlow",
-      "owner": "protocols-host",
-      "reason": "监听本地回调并管理授权等待超时",
-      "removeWhen": "2.3 授权实例接管监听、时钟和退出清理"
-    },
-    {
-      "file": "src/protocols/mcpBridge/mcpSdkProbe.ts",
-      "class": "McpSdkProbe",
-      "owner": "protocols-host",
-      "reason": "读取 SDK 包清单中的名称与版本",
-      "removeWhen": "2.3 注入包信息读取器，保留名称与版本判定"
     }
   ],
-  "mutableFields": [
+  "ioMembers": [
     {
-      "file": "src/kernel/adapters/sandbox/macosSeatbeltSandbox.ts",
-      "class": "MacOsSeatbeltSandbox",
-      "field": "exitHookArmed",
-      "owner": "adapters/sandbox",
-      "reason": "防止重复注册进程退出钩子，与 live 集合共同管理沙箱",
-      "removeWhen": "2.4 由显式共享的退出清理服务管理一次注册和实例移除"
+      "file": "src/kernel/adapters/browser/chromeProcess.ts",
+      "class": "ChromeProcess",
+      "members": ["endpointFromActivePort"],
+      "owner": "adapters/browser",
+      "reason": "从浏览器的活动端口文件读取调试端点",
+      "removeWhen": "浏览器实例接管端口文件读取"
     },
     {
-      "file": "src/kernel/adapters/sandbox/windowsNativeSandbox.ts",
-      "class": "WindowsNativeSandbox",
-      "field": "cleanupRegistered",
-      "owner": "adapters/sandbox",
-      "reason": "防止重复注册退出清理，与 pendingScripts 共同跟踪临时脚本",
-      "removeWhen": "2.4 进程清理服务接管脚本集合和退出钩子"
+      "file": "src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts",
+      "class": "DiskCachedEmbeddingAdapter",
+      "members": ["writeBytesAtomically"],
+      "owner": "adapters/embedding",
+      "reason": "将向量缓存写入临时文件后原子替换",
+      "removeWhen": "缓存实例注入原子写入器"
     },
     {
-      "file": "src/kernel/adapters/tool/shell/shellProcessRunner.ts",
-      "class": "ShellProcessRunner",
-      "field": "consoleInheritRequired",
+      "file": "src/kernel/adapters/media/gifFrameExtractor.ts",
+      "class": "GifFrameExtractor",
+      "members": ["fileSize"],
+      "owner": "adapters/media",
+      "reason": "提帧前查询文件大小",
+      "removeWhen": "媒体读取器统一执行大小检查"
+    },
+    {
+      "file": "src/kernel/adapters/media/pathBinaryResolver.ts",
+      "class": "PathBinaryResolver",
+      "members": ["forEnvironment"],
+      "owner": "adapters/media",
+      "reason": "按平台选择搜索目录并把文件探测函数交给解析器",
+      "removeWhen": "装配层显式提供平台和探测函数"
+    },
+    {
+      "file": "src/kernel/adapters/memory/aesGcmTextCodec.ts",
+      "class": "AesGcmTextCodec",
+      "members": ["readKeyFile"],
+      "owner": "adapters/memory",
+      "reason": "从密钥文件装入编解码材料",
+      "removeWhen": "启动层提供密钥读取器并保留错误处理"
+    },
+    {
+      "file": "src/kernel/adapters/memory/fileLongTermMemory.ts",
+      "class": "FileLongTermMemory",
+      "members": ["ensureTrailingNewline"],
+      "owner": "adapters/memory",
+      "reason": "追加前检查文件尾部换行",
+      "removeWhen": "记忆存储实例接管尾部检查"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/containerSandbox.ts",
+      "class": "ContainerSandbox",
+      "members": ["commandOnPath", "probeServer"],
+      "owner": "adapters/sandbox",
+      "reason": "检查容器命令是否存在并限时探测服务",
+      "removeWhen": "沙箱实例注入命令探测器"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/dangerousCommands.ts",
+      "class": "DangerousCommands",
+      "members": ["loadRules"],
+      "owner": "adapters/sandbox",
+      "reason": "加载命令风险规则文件",
+      "removeWhen": "策略装配时注入规则来源并验证缺配置拒绝"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/linuxLandlockSandbox.ts",
+      "class": "LinuxLandlockSandbox",
+      "members": ["defaultSecurityFsReadable", "defaultHelperExecutable"],
+      "owner": "adapters/sandbox",
+      "reason": "检查安全文件系统读取权限和辅助程序执行权限",
+      "removeWhen": "Linux 后端显式注入权限探测器"
+    },
+    {
+      "file": "src/kernel/adapters/tool/fs/globTool.ts",
+      "class": "GlobTool",
+      "members": ["normalizeSubdir"],
+      "owner": "adapters/tool/fs",
+      "reason": "查询搜索子目录是否存在",
+      "removeWhen": "工具实例注入工作区目录探测器"
+    },
+    {
+      "file": "src/kernel/adapters/tool/fs/grepTool.ts",
+      "class": "GrepTool",
+      "members": ["readText", "resolveScope"],
+      "owner": "adapters/tool/fs",
+      "reason": "确定检索范围并读取目标文本",
+      "removeWhen": "检索实例接管路径校验和限量读取"
+    },
+    {
+      "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/patchedFileJournal.ts",
+      "class": "PatchedFileJournal",
+      "members": ["readOrUndefined"],
+      "owner": "adapters/tool/fs/patchCandidatesTool",
+      "reason": "读取补丁前文件内容，区分不存在和读取失败",
+      "removeWhen": "补丁事务接管文件读取"
+    },
+    {
+      "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
+      "class": "StagingWorkspace",
+      "members": ["create", "copyIfPresent", "linkIfPresent"],
+      "owner": "adapters/tool/fs/patchCandidatesTool",
+      "reason": "创建暂存目录并复制或链接文件",
+      "removeWhen": "暂存实例接管目录和工件生命周期"
+    },
+    {
+      "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
+      "class": "PathSuggestion",
+      "members": ["walk"],
+      "owner": "adapters/tool/fs",
+      "reason": "遍历工作区生成路径建议",
+      "removeWhen": "建议服务注入受限目录读取器"
+    },
+    {
+      "file": "src/kernel/adapters/tool/media/viewMediaTool.ts",
+      "class": "ViewMediaTool",
+      "members": ["fileSize", "readHead"],
+      "owner": "adapters/tool/media",
+      "reason": "读取文件大小和头部用于媒体识别",
+      "removeWhen": "媒体适配器接管大小与限量读取"
+    },
+    {
+      "file": "src/kernel/adapters/tool/shell/shellInteractiveExecutor.ts",
+      "class": "ShellInteractiveExecutor",
+      "members": ["spawnChild"],
       "owner": "adapters/tool/shell",
-      "reason": "DLL 初始化失败会改变后续命令的控制台继承策略",
-      "removeWhen": "2.4 按执行环境持有探测结果并验证不同运行实例的隔离"
+      "reason": "启动交互式子进程",
+      "removeWhen": "执行器实例注入子进程启动器"
     },
     {
-      "file": "src/kernel/util/hashChain.ts",
-      "class": "HashChain",
-      "field": "emptyKeyWarned",
-      "owner": "foundation",
-      "reason": "记录本进程是否已提示过空密钥",
-      "removeWhen": "2.4 将去重移交日志实例，保留哈希计算和告警"
+      "file": "src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts",
+      "class": "GitWorkspaceSnapshot",
+      "members": ["hasLinkInPath", "git", "gitBytes"],
+      "owner": "adapters/workspace",
+      "reason": "检测路径中的链接并调用 Git 获取文本及字节",
+      "removeWhen": "快照实例接管链接检查和 Git 调用"
     },
     {
-      "file": "src/kernel/media/crc32.ts",
-      "class": "Crc32",
-      "field": "table",
-      "owner": "foundation",
-      "reason": "按固定算法惰性生成查找表",
-      "removeWhen": "2.4 改用私有只读预计算表，保留纯算法并核对输出"
+      "file": "src/kernel/autonomy/graphStore.ts",
+      "class": "GraphStore",
+      "members": ["readBounded"],
+      "owner": "autonomy",
+      "reason": "按大小限制读取工作流图",
+      "removeWhen": "图存储实例接管有界读取"
     },
     {
-      "file": "src/kernel/util/bootstrapTexts.ts",
-      "class": "BootstrapTexts",
-      "field": "data",
-      "owner": "foundation",
-      "reason": "首次从文件读取后复用启动文案",
-      "removeWhen": "2.4 启动层提供已校验文案，保留缺失及格式错误处理"
+      "file": "src/kernel/autonomy/workflowIsolation.ts",
+      "class": "WorkflowIsolation",
+      "members": ["create"],
+      "owner": "autonomy",
+      "reason": "为工作流创建隔离工作区",
+      "removeWhen": "工作流实例注入工作区创建器"
     },
     {
-      "file": "src/kernel/util/toolTexts.ts",
-      "class": "ToolTexts",
-      "field": "data",
-      "owner": "foundation",
-      "reason": "缓存 builtinDefaults 加载的工具描述",
-      "removeWhen": "2.4 由文案实例提供已校验描述，移除重复缓存"
+      "file": "src/kernel/autonomy/workflowWriteSnapshot.ts",
+      "class": "WorkflowWriteSnapshot",
+      "members": ["capture"],
+      "owner": "autonomy",
+      "reason": "采集工作流写入前的文件快照",
+      "removeWhen": "工作流实例接管快照读取"
     },
     {
-      "file": "src/kernel/util/toolTexts.ts",
-      "class": "ToolTexts",
-      "field": "params",
-      "owner": "foundation",
-      "reason": "缓存 builtinDefaults 加载的参数文案",
-      "removeWhen": "2.4 由文案实例提供参数表，保留缺键拒绝"
+      "file": "src/kernel/config/configFile.ts",
+      "class": "ConfigFile",
+      "members": ["realOrResolve", "bundlePatchFiles"],
+      "owner": "config",
+      "reason": "解析真实路径并收集配置补丁文件",
+      "removeWhen": "配置入口统一提供路径与文件读取器"
     },
     {
-      "file": "src/kernel/util/toolResultTexts.ts",
-      "class": "ToolResultTexts",
-      "field": "data",
-      "owner": "foundation",
-      "reason": "在 TextCatalog 之外再次缓存工具结果文案",
-      "removeWhen": "2.4 文案实例统一持有结果表，保留缺键拒绝"
+      "file": "src/kernel/config/workspaceTrustStore.ts",
+      "class": "WorkspaceTrustStore",
+      "members": ["normalize", "sweepStaleTemps"],
+      "owner": "config",
+      "reason": "规范化信任路径并清理过期临时文件",
+      "removeWhen": "授权存储实例接管路径和清理操作"
     },
     {
-      "file": "src/kernel/core/toolExposureLexicon/toolExposureLexicon.ts",
-      "class": "ToolExposureLexicon",
-      "field": "data",
-      "owner": "runtime-core",
-      "reason": "缓存经分类、关键词和工具名校验的词典",
-      "removeWhen": "2.4 启动层完成校验后向核心注入只读词典"
+      "file": "src/kernel/core/effectJournal.ts",
+      "class": "EffectJournal",
+      "members": ["open"],
+      "owner": "core",
+      "reason": "打开副作用日志",
+      "removeWhen": "组合根提供已打开的持久化端口并覆盖恢复顺序"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskSandbox.ts",
+      "class": "LongTaskSandbox",
+      "members": ["materialize", "initGit"],
+      "owner": "eval/longTaskCatalog",
+      "reason": "写入评测工作区并初始化 Git",
+      "removeWhen": "评测实例接管材料写入和 Git 操作"
+    },
+    {
+      "file": "src/kernel/plugin/pluginBundler.ts",
+      "class": "PluginBundler",
+      "members": ["downgradeSelfDeclaredTrust", "installPayload"],
+      "owner": "plugin",
+      "reason": "写入插件载荷并降低清单自报的信任级别",
+      "removeWhen": "安装器接管写入和信任降级并保持拒绝语义"
+    },
+    {
+      "file": "src/kernel/plugin/pluginProfileStore.ts",
+      "class": "PluginProfileStore",
+      "members": ["applyProfile"],
+      "owner": "plugin",
+      "reason": "应用插件配置文件",
+      "removeWhen": "配置存储实例接管文件操作"
+    },
+    {
+      "file": "src/kernel/plugin/pluginRegistry.ts",
+      "class": "PluginRegistry",
+      "members": ["copyDirRecursive"],
+      "owner": "plugin",
+      "reason": "递归复制插件目录",
+      "removeWhen": "安装实例接管有界目录复制"
+    },
+    {
+      "file": "src/kernel/plugin/worker/workerCapabilityBroker.ts",
+      "class": "WorkerCapabilityBroker",
+      "members": ["readCapped"],
+      "owner": "plugin/worker",
+      "reason": "按限额读取 worker 文件",
+      "removeWhen": "能力代理实例接管限量读取"
+    },
+    {
+      "file": "src/kernel/receipts/authorizationLedger.ts",
+      "class": "AuthorizationLedger",
+      "members": ["signatureOf"],
+      "owner": "receipts",
+      "reason": "读取授权账本文件元数据判断是否失效",
+      "removeWhen": "账本实例注入文件元数据读取器"
+    },
+    {
+      "file": "src/kernel/security/delegationTrustRegistry.ts",
+      "class": "DelegationTrustRegistry",
+      "members": ["load"],
+      "owner": "security",
+      "reason": "读取委派信任记录",
+      "removeWhen": "装配层注入信任来源并保留失败拒绝"
+    },
+    {
+      "file": "src/kernel/util/builtinDefaults.ts",
+      "class": "BuiltinDefaults",
+      "members": ["locatePackageRoot"],
+      "owner": "util",
+      "reason": "按文件探测随包默认配置所在根目录",
+      "removeWhen": "启动层明确提供包根和探测器"
+    },
+    {
+      "file": "src/kernel/util/concurrency/fileLock.ts",
+      "class": "FileLock",
+      "members": ["writeText", "readTokenNumber", "readOwnerAt"],
+      "owner": "util/concurrency",
+      "reason": "写锁文件并读取令牌与持有者",
+      "removeWhen": "锁实例接管文件操作并验证排他和释放顺序"
+    },
+    {
+      "file": "src/kernel/util/durableJsonlAppender.ts",
+      "class": "DurableJsonlAppender",
+      "members": ["mkdirIfNeeded"],
+      "owner": "util",
+      "reason": "追加前创建父目录",
+      "removeWhen": "追加器实例接管目录准备"
+    },
+    {
+      "file": "src/kernel/util/pathLock.ts",
+      "class": "PathLock",
+      "members": ["restoreClaim", "holderOf"],
+      "owner": "util",
+      "reason": "恢复锁声明并读取路径锁持有者",
+      "removeWhen": "路径锁实例接管恢复和持有者读取"
     }
-  ]
+  ],
+  "mutableFields": []
 }

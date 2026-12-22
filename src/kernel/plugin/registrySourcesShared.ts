@@ -1,91 +1,23 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import type { IncomingMessage } from 'node:http';
-import { get } from 'node:https';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { type PluginManifest } from './manifest.ts';
+import type { PluginManifest } from './manifest.ts';
+import { pluginFiles } from './pluginFiles.ts';
+import { RegistryTransport } from './registryTransport.ts';
 
-/**
- * RegistrySourcesShared —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
- */
+/** 兼容原有加载时机。索引与包共用一次解析的响应上限，传输实例不再读取环境。 */
+export const registryTransport = new RegistryTransport(
+  RuntimeFlags.intEnv('ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES', 16 * 1024 * 1024, 1, KernelEnv.current()),
+);
+
+/** /runtime 现有 registry 入口。保留宿主传递未绑定回调的用法。 */
 export class RegistrySourcesShared {
-  /** 远端响应字节上限（fail-closed，可由 `ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES` 覆盖）：operator 信任的 registry 亦不得借超大响应耗尽内存。 */
-  private static readonly MAX_RESPONSE_BYTES = RuntimeFlags.intEnv(
-    'ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES',
-    16 * 1024 * 1024,
-    1,
-    KernelEnv.current(),
-  );
-
-  /**
-   * @beta
-   * 用 https GET 拉取 JSON（默认 5s 超时）。
-   */
-  public static httpsJson(url: string, timeoutMs = 5000): Promise<unknown> {
-    return new Promise((resolvePromise, rejectPromise) => {
-      const request = get(url, { timeout: timeoutMs }, (response: IncomingMessage) => {
-        const status = response.statusCode ?? 0;
-        if (status < 200 || status >= 300) {
-          response.resume();
-          rejectPromise(new Error(`registry 响应异常: ${String(status)}`));
-          return;
-        }
-        const chunks: Buffer[] = [];
-        let received = 0;
-        response.on('data', (chunk: Buffer) => {
-          received += chunk.length;
-          if (received > RegistrySourcesShared.MAX_RESPONSE_BYTES) {
-            response.destroy();
-            rejectPromise(new Error(`registry 响应过大`));
-            return;
-          }
-          chunks.push(chunk);
-        });
-        response.on('end', () => {
-          try {
-            resolvePromise(JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown);
-          } catch (error) {
-            rejectPromise(
-              new Error(`registry 响应非 JSON: ${String(RegistrySourcesShared.textOf(error))}`),
-            );
-          }
-        });
-      });
-      request.on('timeout', () => request.destroy(new Error(`registry 请求超时`)));
-      request.on('error', rejectPromise);
-    });
+  public static httpsJson(url: string, timeoutMs?: number): Promise<unknown> {
+    return registryTransport.httpsJson(url, timeoutMs);
   }
 
-  /**
-   * @beta
-   * 用 https GET 下载字节。
-   */
-  public static httpsBuffer(url: string, timeoutMs = 10_000): Promise<Buffer> {
-    return new Promise((resolvePromise, rejectPromise) => {
-      const request = get(url, { timeout: timeoutMs }, (response: IncomingMessage) => {
-        const status = response.statusCode ?? 0;
-        if (status < 200 || status >= 300) {
-          response.resume();
-          rejectPromise(new Error(`下载失败: ${String(url)} (${String(status)})`));
-          return;
-        }
-        const chunks: Buffer[] = [];
-        let received = 0;
-        response.on('data', (chunk: Buffer) => {
-          received += chunk.length;
-          if (received > RegistrySourcesShared.MAX_RESPONSE_BYTES) {
-            response.destroy();
-            rejectPromise(new Error(`下载过大: ${String(url)}`));
-            return;
-          }
-          chunks.push(chunk);
-        });
-        response.on('end', () => resolvePromise(Buffer.concat(chunks)));
-      });
-      request.on('timeout', () => request.destroy(new Error(`下载超时: ${String(url)}`)));
-      request.on('error', rejectPromise);
-    });
+  public static httpsBuffer(url: string, timeoutMs?: number): Promise<Buffer> {
+    return registryTransport.httpsBuffer(url, timeoutMs);
   }
 
   /**
@@ -96,33 +28,12 @@ export class RegistrySourcesShared {
    * @returns 原始 UTF-8 文本；读不到为 undefined。
    */
   public static readManifestText(path: string): string | undefined {
-    try {
-      return readFileSync(path, 'utf8');
-    } catch {
-      return undefined;
-    }
+    return pluginFiles.readManifestText(path);
   }
 
-  /**
-   * 容错解析清单：坏 JSON / 非对象 JSON（数组、标量）一律返回空对象。
-   *
-   * 与 `PluginLoader.readManifest` 同口径（同一实现，避免「读清单」两份容错语义）：
-   * 单个坏清单只让**该条目**不可用（调用方跳过并告警），不得让整个源抛错。
-   * @param text 清单正文（可为 undefined：文件不存在/不可读）。
-   * @returns 清单对象；不可解析时为空对象。
-   */
+  /** 坏 JSON 和非对象清单仍返回空对象。 */
   public static parseManifest(text: string | undefined): Partial<PluginManifest> {
-    if (text === undefined) {
-      return {};
-    }
-    try {
-      const parsed: unknown = JSON.parse(text);
-      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-        ? (parsed as Partial<PluginManifest>)
-        : {};
-    } catch {
-      return {};
-    }
+    return pluginFiles.parseManifest(text);
   }
 
   /**
@@ -131,12 +42,12 @@ export class RegistrySourcesShared {
    * @returns 清单对象；坏 JSON/非对象/读不到时为空对象。
    */
   public static readManifest(path: string): Partial<PluginManifest> {
-    return RegistrySourcesShared.parseManifest(RegistrySourcesShared.readManifestText(path));
+    return pluginFiles.readManifest(path);
   }
 
   /** 安全列目录（不存在返回空）。 */
   public static safeReaddir(dir: string): string[] {
-    return existsSync(dir) ? readdirSync(dir) : [];
+    return pluginFiles.entries(dir) ?? [];
   }
 
   /** 错误文本。 */

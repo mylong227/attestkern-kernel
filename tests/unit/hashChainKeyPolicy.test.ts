@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { HashChain } from '../../src/kernel/util/hashChain.ts';
-import { log } from '../../src/kernel/util/logger.ts';
+import { Logger, log } from '../../src/kernel/util/logger.ts';
 
 test("hash：'' 按禁用计算但只告警一次；undefined 无噪音；非空 key 走 HMAC", () => {
   const warnings: string[] = [];
@@ -43,4 +43,18 @@ test("hash：'' 按禁用计算但只告警一次；undefined 无噪音；非空
   } finally {
     log.warn = originalWarn;
   }
+});
+
+test('相同告警在每个日志实例中各输出一次', () => {
+  const first: string[] = [];
+  const second: string[] = [];
+  const a = new Logger('warn', (line) => first.push(line));
+  const b = new Logger('warn', (line) => second.push(line));
+  const event = { message: 'audit.hash_chain.empty_hmac_key', fields: { note: 'empty' } };
+  a.warnOnce(event);
+  a.warnOnce(event);
+  b.warnOnce(event);
+  assert.equal(first.length, 1);
+  assert.equal(second.length, 1);
+  assert.match(first[0]!, /empty_hmac_key/u);
 });

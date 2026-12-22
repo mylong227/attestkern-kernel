@@ -15,12 +15,10 @@
  *
  * 探测**不 spawn 任何进程**（只做文件系统/环境判定），因此该表可以在任何平台、任何权限下安全生成。
  */
-import { existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { sandboxCommandProbe } from './sandboxCommandProbe.ts';
 import type { SandboxCapabilityEntry } from '../../../contracts/ports/runtime/sandbox/sandboxCapabilityEntry.ts';
 import type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sandboxProfile.ts';
-import { KernelEnv } from '../../config/kernelEnv.ts';
-import { AttestCliLocator } from '../../native/attestCliLocator.ts';
+import { attestCliLocator } from '../../native/attestCliLocator.ts';
 import { ReportTexts } from '../../util/reportTexts/reportTexts.ts';
 import type { LandlockProbeReport } from './linuxLandlockSandbox.ts';
 import { LinuxLandlockSandbox } from './linuxLandlockSandbox.ts';
@@ -50,7 +48,7 @@ export class SandboxCapabilityTable {
   public static networkIsolation(
     options: Pick<import('../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts').NetworkEgressOptions, 'mode' | 'proxyPort'> = {},
     platform = process.platform,
-    commandExists: (command: string) => boolean = (command) => SandboxCapabilityTable.commandOnPath(command, platform),
+    commandExists: (command: string) => boolean = (command) => sandboxCommandProbe.commandOnPath(command, platform),
   ): NetworkIsolationCapability {
     const limitations: string[] = [];
     const hardBackend = platform === 'linux' && (commandExists('bwrap') || commandExists('unshare'));
@@ -136,7 +134,7 @@ export class SandboxCapabilityTable {
     const platform = input.platform ?? process.platform;
     const commandExists =
       input.commandExists ??
-      ((command: string): boolean => SandboxCapabilityTable.commandOnPath(command, platform));
+      ((command: string): boolean => sandboxCommandProbe.commandOnPath(command, platform));
     const landlock = input.landlock ?? new LinuxLandlockSandbox(workspaceRoot).probe();
     return [
       ...SandboxCapabilityTable.policyEntries(input.elevated ?? false),
@@ -192,7 +190,7 @@ export class SandboxCapabilityTable {
    * @returns 能力条目。
    */
   private static windowsNativeEntry(platform: string): SandboxCapabilityEntry {
-    const binary = platform === 'win32' ? AttestCliLocator.tryLocate() : undefined;
+    const binary = platform === 'win32' ? attestCliLocator.tryLocate() : undefined;
     const real = platform === 'win32' && binary !== undefined;
     return {
       profile: 'windows-native',
@@ -390,25 +388,5 @@ export class SandboxCapabilityTable {
       basis: ReportTexts.sandboxCapability('osReadyBasis', { platform, binary }),
       actionable: '',
     };
-  }
-
-  /**
-   * 纯文件系统命令存在性判定（不 spawn `which`：Windows 上没有 which，且探测不该引入子进程权限面）。
-   *
-   * @param command 命令名。
-   * @param platform 平台名（决定是否尝试 `.exe`/`.cmd` 后缀）。
-   * @param env 环境变量表（默认 `process.env`，读 PATH）。
-   * @returns 命中时为 true。
-   */
-  private static commandOnPath(
-    command: string,
-    platform: string,
-    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
-  ): boolean {
-    const dirs = (env['PATH'] ?? '').split(delimiter).filter((dir) => dir !== '');
-    const suffixes = platform === 'win32' ? ['', '.exe', '.cmd', '.bat'] : [''];
-    return dirs.some((dir) =>
-      suffixes.some((suffix) => existsSync(join(dir, `${command}${suffix}`))),
-    );
   }
 }

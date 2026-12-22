@@ -1,4 +1,4 @@
-import type { ToolCategory } from '../toolExposureLexicon/toolCategory.ts';
+import type { ToolCategory } from '../../util/toolExposureLexicon/toolCategory.ts';
 
 /** 规划输入。 */
 export interface ToolExposureInput {
@@ -21,7 +21,7 @@ export interface ToolExposureInput {
    * 语义是"**并集**"而非"替换"：检索只增不减 ⇒ 不会因为检索漏召回而丢掉类别该给的工具。
    */
   readonly retrievalTopK?: number | undefined;
-  /** 类别表；缺省用 {@link ToolExposurePlanner.DEFAULT_CATEGORIES}。 */
+  /** 类别表；缺省用 {@link ToolExposurePlanner.defaultCategories}。 */
   readonly categories?: readonly ToolCategory[] | undefined;
   /** 恒可见工具名（找回 / 澄清 / 回读通道）；缺省用 {@link ToolExposurePlanner.DEFAULT_ALWAYS_VISIBLE}。 */
   readonly alwaysVisible?: readonly string[] | undefined;

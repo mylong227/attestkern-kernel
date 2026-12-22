@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { PatchCandidatesTool } from '../../src/kernel/adapters/tool/fs/patchCandidatesTool.ts';
-import { StagedCandidateRunner } from '../../src/kernel/adapters/tool/fs/patchCandidatesTool/stagedCandidateRunner.ts';
+import { stagedCandidateRunner } from '../../src/kernel/adapters/tool/fs/patchCandidatesTool/stagedCandidateRunner.ts';
 import { StagingWorkspace } from '../../src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts';
 import { SelfVerifyPolicy } from '../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';
 import type { TestCommandRunner } from '../../src/contracts/ports/runtime/testCommandRunner.ts';
@@ -142,7 +142,7 @@ test('staged runner：候选计算后目标被外部改动 ⇒ 不建隔离树�
     const realFile = join(root, 'calc.ts');
     await writeFile(realFile, BROKEN, 'utf8');
     const runner = new StagingRunner(realFile, [0]);
-    const outcome = await StagedCandidateRunner.run({
+    const outcome = await stagedCandidateRunner.run({
       root,
       candidate: {
         index: 0,
@@ -184,12 +184,12 @@ test('staged runner：测试超时 / 执行器抛错都收敛为未通过，真�
       deadline: Date.now() + 5_000,
       context: ctxOf(root),
     };
-    const timedOut = await StagedCandidateRunner.run({
+    const timedOut = await stagedCandidateRunner.run({
       ...common,
       runner: { run: async () => ({ exitCode: null, output: '', timedOut: true }) },
     });
     assert.match(timedOut.note, /超时/u);
-    const thrown = await StagedCandidateRunner.run({
+    const thrown = await stagedCandidateRunner.run({
       ...common,
       runner: { run: async () => { throw new Error('runner boom'); } },
     });

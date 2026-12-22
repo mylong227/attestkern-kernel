@@ -15,7 +15,6 @@ import { test, vi } from 'vitest';
 
 import { AgentSessionRuntime } from '../../../../src/kernel/core/agentSessionRuntime.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
-import { LiveSessionRewindRegistry } from '../../../../src/kernel/core/liveSessionRewindRegistry.ts';
 import { LiveSessionRewindRegistryFactory } from '../../../../src/kernel/core/liveSessionRewindRegistryFactory.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
@@ -127,8 +126,9 @@ test('会话运行时：open 中 attachTurn 抛错 ⇒ 回滚 rewinder 与 live 
 test('会话运行时：open 中 rewinder 登记抛错 ⇒ 仅回滚 live 登记', () => {
   const factory = new LiveSessionRewindRegistryFactory();
   const live: string[] = [];
+  const storage = storageOf();
   const runtime = new AgentSessionRuntime(
-    storageOf(),
+    storage,
     new SilentEventPort(),
     checkpointsOf({
       registerLiveEvents: (id) => live.push(`on:${id}`),
@@ -137,7 +137,7 @@ test('会话运行时：open 中 rewinder 登记抛错 ⇒ 仅回滚 live 登记
     factory,
   );
   const register = vi
-    .spyOn(LiveSessionRewindRegistry.prototype, 'register')
+    .spyOn(factory.forScope(storage), 'register')
     .mockImplementation(() => {
       throw new Error('登记表拒绝');
     });
@@ -284,4 +284,23 @@ test('会话运行时：save 的 expectedCount+atomicAppend 走追加通道；�
   assert.equal(await plainRuntime.save('s-b', [eventOf('e1'), eventOf('e2')]), undefined);
   assert.deepEqual(saved, [2]);
   assert.equal(await plainRuntime.save('s-c', [], 0), undefined, '非原子后端忽略 expectedCount 走全量');
+});
+
+test('回卷登记按存储和工厂隔离，旧回调重复注销不会删除替换后的登记', async () => {
+  const factory = new LiveSessionRewindRegistryFactory();
+  const storage = storageOf();
+  const registry = factory.forScope(storage);
+  const calls: number[] = [];
+  const earlier = async (): Promise<void> => undefined;
+  const current = async (size: number): Promise<void> => { calls.push(size); };
+  registry.register('same', earlier);
+  registry.register('same', current);
+  registry.unregister('same', earlier);
+  assert.equal(await factory.forScope(storageOf()).rewind('same', 3), false);
+  assert.equal(await new LiveSessionRewindRegistryFactory().forScope(storage).rewind('same', 3), false);
+  assert.equal(await factory.forScope(storage).rewind('same', 4), true);
+  registry.unregister('same', current);
+  registry.unregister('same', current);
+  assert.equal(registry.size(), 0);
+  assert.deepEqual(calls, [4]);
 });

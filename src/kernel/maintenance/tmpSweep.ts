@@ -8,10 +8,7 @@
  * - 不碰 fresher than threshold（可能是另一个正在运行的进程）；
  * - 符号链接一律跳过（避免 rmSync 跟随到工作区外）。
  */
-import { lstatSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { temporaryFileSweep } from './temporaryFileSweep.ts';
 import type { TmpEntry } from "./tmpSweep/tmpEntry.ts";
 export type { TmpEntry } from "./tmpSweep/tmpEntry.ts";
 export type { TmpSweepOptions } from "./tmpSweep/tmpSweepOptions.ts";
@@ -38,9 +35,6 @@ export class TmpSweep {
     'attestkern-',
     'laya-req-',
   ];
-
-  /** 缺省年龄阈值（`defaults/limits.json` 的 `maintenance.tmpOlderThanMs`，出厂 24h）。 */
-  private static readonly DEFAULT_AGE_MS = runtimeLimits.defaults().maintenance.tmpOlderThanMs;
 
   /**
    * 从条目列表中选出可清理项（纯函数，便于判据）。
@@ -69,74 +63,6 @@ export class TmpSweep {
    * @returns 报告。
    */
   public static run(options: TmpSweepOptions = {}): TmpSweepReport {
-    const root = options.tmpDir ?? tmpdir();
-    const now = options.now ?? Date.now();
-    const olderThanMs = options.olderThanMs ?? TmpSweep.DEFAULT_AGE_MS;
-    const dryRun = options.dryRun ?? false;
-    const prefixes = options.prefixes ?? TmpSweep.DEFAULT_PREFIXES;
-    const entries: TmpEntry[] = [];
-    const errors: string[] = [];
-    const skipped: string[] = [];
-    let names: string[];
-    try {
-      names = readdirSync(root);
-    } catch (error) {
-      return {
-        scanned: 0,
-        matched: [],
-        removed: 0,
-        skipped: [],
-        dryRun,
-        errors: [`无法读取临时目录 ${String(root)}: ${String(error)}`],
-      };
-    }
-    for (const name of names) {
-      const path = join(root, name);
-      try {
-        const stat = lstatSync(path);
-        if (stat.isSymbolicLink()) {
-          skipped.push(path);
-          continue;
-        }
-        entries.push({
-          name,
-          path,
-          mtimeMs: stat.mtimeMs,
-          directory: stat.isDirectory(),
-        });
-      } catch {
-        // 条目在扫描期间被删/无权限：下一次再处理，不当作错误。
-      }
-    }
-    const matched = TmpSweep.select(entries, now, olderThanMs, prefixes);
-    let removed = 0;
-    if (!dryRun) {
-      for (const entry of matched) {
-        try {
-          if (entry.directory) {
-            rmSync(entry.path, { recursive: true, force: true, maxRetries: 3 });
-          } else {
-            unlinkSync(entry.path);
-          }
-          removed += 1;
-        } catch (error) {
-          // 扫描后条目被别人删掉：目标状态已达成，不算失败，也不让 CLI 非零退出。
-          if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-            removed += 1;
-            continue;
-          }
-          skipped.push(entry.path);
-          errors.push(`删除失败 ${String(entry.path)}: ${String(error)}`);
-        }
-      }
-    }
-    return {
-      scanned: entries.length,
-      matched: matched.map((entry) => entry.path),
-      removed,
-      skipped,
-      dryRun,
-      errors,
-    };
+    return temporaryFileSweep.run(options, TmpSweep.select);
   }
 }

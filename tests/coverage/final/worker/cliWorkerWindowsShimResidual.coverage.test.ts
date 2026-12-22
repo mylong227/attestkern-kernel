@@ -17,6 +17,8 @@ import { afterEach, test } from 'vitest';
 import { CliWorker } from '../../../../src/kernel/worker/cliWorker.ts';
 import { WindowsShim } from '../../../../src/kernel/worker/windowsShim.ts';
 
+const windowsShim = new WindowsShim();
+
 const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
@@ -98,7 +100,7 @@ test.skipIf(process.platform !== 'win32')('WindowsShim：未知扩展名不解�
   const dir = makeTempDir();
   const script = join(dir, 'tool.sh');
   writeFileSync(script, '#!/bin/sh\n', 'utf8');
-  assert.equal(WindowsShim.resolve(script), undefined);
+  assert.equal(windowsShim.resolve(script), undefined);
 
   // PATH 里只登记一个 `.cmd`（where 结果没有 .exe）⇒ 覆盖 `files.find(...) ?? files[0]` 的兜底分支。
   // 注意：where.exe 输出按系统 ANSI 编码解码，路径必须纯 ASCII（工作区 .tmp 下建目录）。
@@ -116,7 +118,7 @@ test.skipIf(process.platform !== 'win32')('WindowsShim：未知扩展名不解�
   const originalPath = process.env.PATH;
   process.env.PATH = `${pathDir};${originalPath ?? ''}`;
   try {
-    const resolved = WindowsShim.resolve('only-shim');
+    const resolved = windowsShim.resolve('only-shim');
     assert.notEqual(resolved, undefined);
     assert.equal(resolved?.command, process.execPath);
     assert.deepEqual(resolved?.argsPrefix.map((prefix) => resolve(prefix)), [entry]);

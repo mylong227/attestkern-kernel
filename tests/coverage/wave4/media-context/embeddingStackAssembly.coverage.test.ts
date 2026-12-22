@@ -73,7 +73,7 @@ vi.mock('../../../../src/kernel/adapters/embedding/transformersEmbeddingAdapter.
   },
 }));
 
-import { EmbeddingStackAssembly } from '../../../../src/kernel/config/embeddingStackAssembly.ts';
+import { embeddingStackAssembly } from '../../../../src/kernel/config/embeddingStackAssembly.ts';
 import { DiskCachedEmbeddingAdapter } from '../../../../src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts';
 
 /** 涉及的环境变量（每个用例后恢复）。 */
@@ -117,8 +117,8 @@ const tempDir = (): string => mkdtempSync(join(tmpdir(), 'attestkern-cov-o-'));
 
 test('未请求语义召回 ⇒ 零构造（显式 off 与缺省两种）', () => {
   captureEnv();
-  assert.equal(EmbeddingStackAssembly.buildEmbeddingPort(), undefined);
-  assert.equal(EmbeddingStackAssembly.buildEmbeddingPort({ mode: 'off' }), undefined);
+  assert.equal(embeddingStackAssembly.buildEmbeddingPort(), undefined);
+  assert.equal(embeddingStackAssembly.buildEmbeddingPort({ mode: 'off' }), undefined);
   assert.equal(state.lastOptions, undefined);
 });
 
@@ -131,7 +131,7 @@ test('env 别名开启：注入缓存目录 / 离线 / 远端源，并用磁盘�
     process.env.ATTESTKERN_EMBEDDING_CACHE_DIR = join(base, 'model-cache');
     process.env.ATTESTKERN_EMBEDDING_OFFLINE = '1';
     state.remoteHost = 'https://hf-mirror.example/';
-    const port = EmbeddingStackAssembly.buildEmbeddingPort();
+    const port = embeddingStackAssembly.buildEmbeddingPort();
     assert.ok(port instanceof DiskCachedEmbeddingAdapter);
     assert.deepEqual(state.lastOptions, {
       cacheDir: join(base, 'model-cache'),
@@ -149,7 +149,7 @@ test('显式 mode on 优先于 env；未配置 vec 覆盖时用包根 third-part
   const base = tempDir();
   try {
     state.packageRoot = base;
-    const port = EmbeddingStackAssembly.buildEmbeddingPort({ mode: 'on' });
+    const port = embeddingStackAssembly.buildEmbeddingPort({ mode: 'on' });
     assert.ok(port instanceof DiskCachedEmbeddingAdapter);
     assert.equal(existsSync(join(base, 'third-party', 'vec-cache')), true);
     assert.equal(existsSync(join(base, 'third-party', 'model-cache')), true);
@@ -165,7 +165,7 @@ test('ATTESTKERN_VEC_CACHE 为纯空白 ⇒ 视同未配置，回落包根目录
     state.packageRoot = base;
     process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
     process.env.ATTESTKERN_VEC_CACHE = '   ';
-    const port = EmbeddingStackAssembly.buildEmbeddingPort();
+    const port = embeddingStackAssembly.buildEmbeddingPort();
     assert.ok(port instanceof DiskCachedEmbeddingAdapter);
     assert.equal(existsSync(join(base, 'third-party', 'vec-cache')), true);
   } finally {
@@ -181,7 +181,7 @@ test('ATTESTKERN_VEC_CACHE 不可创建 ⇒ 告警并退化为纯内存缓存（
     writeFileSync(blocker, 'x');
     process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
     process.env.ATTESTKERN_VEC_CACHE = join(blocker, 'nested');
-    const port = EmbeddingStackAssembly.buildEmbeddingPort();
+    const port = embeddingStackAssembly.buildEmbeddingPort();
     assert.ok(port !== undefined);
     assert.equal(port instanceof DiskCachedEmbeddingAdapter, false, '解析不到可写目录 ⇒ 不包磁盘缓存');
   } finally {
@@ -193,7 +193,7 @@ test('包根定位失败 ⇒ 模型缓存与向量缓存都回落 undefined（�
   captureEnv();
   state.locateThrows = true;
   process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
-  const port = EmbeddingStackAssembly.buildEmbeddingPort();
+  const port = embeddingStackAssembly.buildEmbeddingPort();
   assert.ok(port !== undefined);
   assert.equal(port instanceof DiskCachedEmbeddingAdapter, false);
   assert.deepEqual(state.lastOptions, {
@@ -210,7 +210,7 @@ test('ATTESTKERN_EMBED_PRELOAD=1 ⇒ 装配期触发一次预热（不 await 也
     process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
     process.env.ATTESTKERN_VEC_CACHE = join(base, 'vec');
     state.preloadRequested = true;
-    const port = EmbeddingStackAssembly.buildEmbeddingPort();
+    const port = embeddingStackAssembly.buildEmbeddingPort();
     assert.ok(port !== undefined);
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(state.preloadCalls, 1);
@@ -223,6 +223,6 @@ test('适配器构造失败 ⇒ 降档为 BM25-only 并返回 undefined（不抛
   captureEnv();
   state.throwOnConstruct = true;
   process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
-  assert.equal(EmbeddingStackAssembly.buildEmbeddingPort(), undefined);
+  assert.equal(embeddingStackAssembly.buildEmbeddingPort(), undefined);
   assert.equal(state.preloadCalls, 0);
 });

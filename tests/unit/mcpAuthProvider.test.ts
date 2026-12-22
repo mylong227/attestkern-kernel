@@ -16,7 +16,7 @@ import type { McpServerConfig } from '../../src/contracts/ports/mcp/mcpServerCon
 const base: McpServerConfig = { name: 'demo', url: 'https://example.test/mcp' };
 
 test('无认证配置不读取令牌，普通 bearer 不能复用 OAuth 凭据', async () => {
-  const provider = McpAuthProvider as unknown as {
+  const provider = new McpAuthProvider() as unknown as {
     tokenOf(server: McpServerConfig, env: object, now: number, request: typeof fetch): Promise<string | undefined>;
     storedOauthToken(server: McpServerConfig, auth: NonNullable<McpServerConfig['auth']>, env: object,
       now: number, request: typeof fetch): Promise<string | undefined>;
@@ -28,7 +28,7 @@ test('无认证配置不读取令牌，普通 bearer 不能复用 OAuth 凭据',
 });
 
 test('m10-mcp-auth-bearer：auth.token 变成 Authorization，且覆盖静态旧头', async () => {
-  const headers = await McpAuthProvider.headersOf(
+  const headers = await new McpAuthProvider().headersOf(
     {
       ...base,
       headers: { 'X-Trace': '1', Authorization: 'Bearer stale' },
@@ -45,14 +45,14 @@ test('m10-mcp-auth-bearer：auth.token 变成 Authorization，且覆盖静态旧
 });
 
 test('m10-mcp-auth-env：tokenEnv 从环境变量取令牌；缺失时 fail-closed', async () => {
-  const headers = await McpAuthProvider.headersOf(
+  const headers = await new McpAuthProvider().headersOf(
     { ...base, auth: { type: 'bearer', tokenEnv: 'DEMO_MCP_TOKEN' } },
     { DEMO_MCP_TOKEN: 'from-env' },
   );
   assert.equal(headers['Authorization'], 'Bearer from-env');
   await assert.rejects(
     () =>
-      McpAuthProvider.headersOf(
+      new McpAuthProvider().headersOf(
         { ...base, auth: { type: 'bearer', tokenEnv: 'MISSING_TOKEN' } },
         {},
       ),
@@ -63,7 +63,7 @@ test('m10-mcp-auth-env：tokenEnv 从环境变量取令牌；缺失时 fail-clos
 });
 
 test('m10-mcp-auth-oauth：已有 accessToken 可直接消费', async () => {
-  const headers = await McpAuthProvider.headersOf(
+  const headers = await new McpAuthProvider().headersOf(
     {
       ...base,
       auth: {

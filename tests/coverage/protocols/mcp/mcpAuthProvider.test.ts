@@ -68,7 +68,9 @@ const storedTokenOf = (overrides: Partial<McpStoredToken> = {}): McpStoredToken 
 let dir = '';
 let tokenFile = '';
 
+let authProvider: McpAuthProvider;
 beforeEach(() => {
+  authProvider = new McpAuthProvider();
   dir = mkdtempSync(join(tmpdir(), 'attestkern-cov-c-auth-'));
   tokenFile = join(dir, 'mcp-tokens.json');
 });
@@ -80,17 +82,17 @@ afterEach(() => {
 test('无认证 / type=none：静态头原样返回', async () => {
   const headers = { 'X-Trace': '1' };
   assert.deepEqual(
-    await McpAuthProvider.headersOf(serverOf(undefined, { headers }), {}, 0),
+    await authProvider.headersOf(serverOf(undefined, { headers }), {}, 0),
     headers,
   );
   assert.deepEqual(
-    await McpAuthProvider.headersOf(serverOf({ type: 'none' }, { headers }), {}, 0),
+    await authProvider.headersOf(serverOf({ type: 'none' }, { headers }), {}, 0),
     headers,
   );
 });
 
 test('bearer 直接令牌：覆盖大小写不同的旧 Authorization 头', async () => {
-  const headers = await McpAuthProvider.headersOf(
+  const headers = await authProvider.headersOf(
     serverOf(
       { type: 'bearer', token: 'fresh' },
       { headers: { 'X-A': '1', authorization: 'Bearer stale', Authorization: 'Bearer old' } },
@@ -107,7 +109,7 @@ test('bearer 直接令牌：覆盖大小写不同的旧 Authorization 头', asyn
 });
 
 test('bearer：tokenEnv 读取；空/缺失令牌 fail-closed', async () => {
-  const fromEnv = await McpAuthProvider.headersOf(
+  const fromEnv = await authProvider.headersOf(
     serverOf({ type: 'bearer', tokenEnv: 'DEMO_TOKEN' }),
     { DEMO_TOKEN: ' env-token ' },
     0,
@@ -122,14 +124,14 @@ test('bearer：tokenEnv 读取；空/缺失令牌 fail-closed', async () => {
   ];
   for (const server of failures) {
     await assert.rejects(
-      () => McpAuthProvider.headersOf(server, { EMPTY: '   ' }, 0),
+      () => authProvider.headersOf(server, { EMPTY: '   ' }, 0),
       (error: unknown) => (error as Error).message.startsWith(MCP_AUTH_UNAVAILABLE),
     );
   }
 });
 
 test('oauth：直接 accessToken 优先', async () => {
-  const headers = await McpAuthProvider.headersOf(
+  const headers = await authProvider.headersOf(
     serverOf({ type: 'oauth', accessToken: 'direct-oauth', tokenEnv: 'DEMO_TOKEN' }),
     { DEMO_TOKEN: 'from-env' },
     0,
@@ -140,7 +142,7 @@ test('oauth：直接 accessToken 优先', async () => {
 test('oauth 本机令牌：resource + clientId + tokenEndpoint 全部匹配才复用', async () => {
   new McpAuthTokenStore(tokenFile).set(storedTokenOf());
   const env = { [ENV.mcpTokensFile]: tokenFile };
-  const matched = await McpAuthProvider.headersOf(
+  const matched = await authProvider.headersOf(
     serverOf({
       type: 'oauth',
       resource: 'https://mcp.test/mcp',
@@ -162,7 +164,7 @@ test('oauth 本机令牌：resource + clientId + tokenEndpoint 全部匹配才�
     authorizationServer: 'https://auth.test',
   });
   await assert.rejects(
-    () => McpAuthProvider.headersOf(clientMismatch, env, 1_000),
+    () => authProvider.headersOf(clientMismatch, env, 1_000),
     (error: unknown) => (error as Error).message.startsWith(MCP_AUTH_UNAVAILABLE),
   );
 });
@@ -176,7 +178,7 @@ test('oauth 本机令牌：issuer 不匹配 → 拒绝复用（fail-closed）', 
   });
   await assert.rejects(
     () =>
-      McpAuthProvider.headersOf(server, { [ENV.mcpTokensFile]: tokenFile }, 1_000),
+      authProvider.headersOf(server, { [ENV.mcpTokensFile]: tokenFile }, 1_000),
     (error: unknown) => (error as Error).message.startsWith(MCP_AUTH_UNAVAILABLE),
   );
 });
@@ -189,7 +191,7 @@ test('oauth 本机令牌：已过期但有 refresh_token → 刷新并回写存�
   const fetchFake = new FakeFetch(() =>
     jsonResponse({ access_token: 'refreshed', expires_in: 600, refresh_token: 'refresh-2' }),
   );
-  const headers = await McpAuthProvider.headersOf(
+  const headers = await authProvider.headersOf(
     serverOf({
       type: 'oauth',
       resource: 'https://mcp.test/mcp',
@@ -220,7 +222,7 @@ test('oauth 本机令牌：过期且无 refresh_token / 配置端点与存储不
     authorizationServer: 'https://auth.test',
   });
   await assert.rejects(
-    () => McpAuthProvider.headersOf(noRefresh, { [ENV.mcpTokensFile]: tokenFile }, 1_000),
+    () => authProvider.headersOf(noRefresh, { [ENV.mcpTokensFile]: tokenFile }, 1_000),
     (error: unknown) => (error as Error).message.startsWith(MCP_AUTH_UNAVAILABLE),
   );
 
@@ -234,7 +236,7 @@ test('oauth 本机令牌：过期且无 refresh_token / 配置端点与存储不
   });
   await assert.rejects(
     () =>
-      McpAuthProvider.headersOf(endpointMismatch, { [ENV.mcpTokensFile]: tokenFile }, 1_000),
+      authProvider.headersOf(endpointMismatch, { [ENV.mcpTokensFile]: tokenFile }, 1_000),
     (error: unknown) => (error as Error).message.startsWith(MCP_AUTH_UNAVAILABLE),
   );
 });
@@ -248,7 +250,7 @@ test('oauth 本机令牌：刷新失败 → 记 warn 并 fail-closed（错误信
   );
   await assert.rejects(
     () =>
-      McpAuthProvider.headersOf(
+      authProvider.headersOf(
         serverOf({
           type: 'oauth',
           resource: 'https://mcp.test/mcp',
@@ -281,13 +283,13 @@ test('oauth client credentials：取令牌并命中缓存（同一键只请求�
     },
     { name: 'cache-server' },
   );
-  const first = await McpAuthProvider.headersOf(
+  const first = await authProvider.headersOf(
     server,
     { [ENV.mcpTokensFile]: tokenFile },
     1_000,
     fetchFake.fetchImpl,
   );
-  const second = await McpAuthProvider.headersOf(
+  const second = await authProvider.headersOf(
     server,
     { [ENV.mcpTokensFile]: tokenFile },
     1_001,
@@ -300,7 +302,7 @@ test('oauth client credentials：取令牌并命中缓存（同一键只请求�
 
 test('oauth client credentials：secret 走 clientSecretEnv；缺 secret / 缺端点 → fail-closed', async () => {
   const fetchFake = new FakeFetch(() => jsonResponse({ access_token: 'env-secret-token' }));
-  const fromEnv = await McpAuthProvider.headersOf(
+  const fromEnv = await authProvider.headersOf(
     serverOf(
       {
         type: 'oauth',
@@ -344,7 +346,7 @@ test('oauth client credentials：secret 走 clientSecretEnv；缺 secret / 缺�
   for (const server of missing) {
     await assert.rejects(
       () =>
-        McpAuthProvider.headersOf(
+        authProvider.headersOf(
           server,
           { [ENV.mcpTokensFile]: tokenFile },
           1_000,
@@ -366,7 +368,7 @@ test('oauth client credentials：令牌缓存有界（超过 50 条淘汰最旧�
     clientSecret: 'secret-1',
   };
   for (let index = 0; index < 51; index += 1) {
-    const headers = await McpAuthProvider.headersOf(
+    const headers = await authProvider.headersOf(
       serverOf(auth, { name: `bounded-${index}` }),
       { [ENV.mcpTokensFile]: tokenFile },
       1_000,
@@ -376,7 +378,7 @@ test('oauth client credentials：令牌缓存有界（超过 50 条淘汰最旧�
   }
   assert.equal(fetchFake.urls.length, 51);
   // 最旧条目（bounded-0）已被淘汰：再请求会重新打到 token 端点。
-  await McpAuthProvider.headersOf(
+  await authProvider.headersOf(
     serverOf(auth, { name: 'bounded-0' }),
     { [ENV.mcpTokensFile]: tokenFile },
     1_000,
@@ -391,14 +393,14 @@ test('oauth 无 resource 且无 server.url：令牌不可用', async () => {
     auth: { type: 'oauth' },
   };
   await assert.rejects(
-    () => McpAuthProvider.headersOf(server, {}, 1_000),
+    () => authProvider.headersOf(server, {}, 1_000),
     (error: unknown) => (error as Error).message.startsWith(MCP_AUTH_UNAVAILABLE),
   );
 });
 
 test('oauth 本机令牌：缺省路径（注入 homeDir 下的 mcp-tokens.json）', async () => {
   new McpAuthTokenStore(McpAuthTokenStore.defaultPath(dir)).set(storedTokenOf());
-  const headers = await McpAuthProvider.headersOf(
+  const headers = await authProvider.headersOf(
     serverOf({ type: 'oauth', authorizationServer: 'https://auth.test' }),
     {},
     1_000,
@@ -420,7 +422,7 @@ test('oauth 本机令牌刷新：端点/客户端/issuer 缺省时取存储值�
     resource: 'https://mcp.test/mcp',
   });
   const fetchFake = new FakeFetch(() => jsonResponse({ access_token: 'renewed' }));
-  const headers = await McpAuthProvider.headersOf(
+  const headers = await authProvider.headersOf(
     serverOf({ type: 'oauth', clientSecretEnv: 'CLIENT_SECRET' }),
     { [ENV.mcpTokensFile]: tokenFile, CLIENT_SECRET: 'secret-from-env' },
     1_000,
@@ -443,7 +445,7 @@ test('oauth 本机令牌刷新：非 Error 抛出也能脱敏记录（clientSecr
   }) as unknown as typeof fetch;
   await assert.rejects(
     () =>
-      McpAuthProvider.headersOf(
+      authProvider.headersOf(
         serverOf({
           type: 'oauth',
           resource: 'https://mcp.test/mcp',
@@ -470,7 +472,7 @@ test('discoverProtectedResource：RFC 9728 well-known URL 与字段校验', asyn
       scopes_supported: ['read', 'write'],
     }),
   );
-  const metadata = await McpAuthProvider.discoverProtectedResource(
+  const metadata = await authProvider.discoverProtectedResource(
     'https://mcp.test/mcp',
     fetchFake.fetchImpl,
   );
@@ -497,14 +499,14 @@ test('discoverProtectedResource：根路径 / 尾斜杠 / query 的 URL 构造',
     resource: 'https://mcp.test/',
     authorization_servers: ['https://auth.test'],
   });
-  await McpAuthProvider.discoverProtectedResource('https://mcp.test/', root.fetchImpl);
+  await authProvider.discoverProtectedResource('https://mcp.test/', root.fetchImpl);
   assert.equal(root.urls[0], 'https://mcp.test/.well-known/oauth-protected-resource');
 
   const trailing = respond({
     resource: 'https://mcp.test/mcp/',
     authorization_servers: ['https://auth.test'],
   });
-  await McpAuthProvider.discoverProtectedResource('https://mcp.test/mcp/', trailing.fetchImpl);
+  await authProvider.discoverProtectedResource('https://mcp.test/mcp/', trailing.fetchImpl);
   assert.equal(
     trailing.urls[0],
     'https://mcp.test/.well-known/oauth-protected-resource/mcp',
@@ -515,7 +517,7 @@ test('discoverProtectedResource：根路径 / 尾斜杠 / query 的 URL 构造',
     authorization_servers: ['https://auth.test'],
     scopes_supported: 'not-array',
   });
-  const metadata = await McpAuthProvider.discoverProtectedResource(
+  const metadata = await authProvider.discoverProtectedResource(
     'https://mcp.test/mcp?a=1',
     query.fetchImpl,
   );
@@ -530,7 +532,7 @@ test('discoverProtectedResource：根路径 / 尾斜杠 / query 的 URL 构造',
 test('discoverProtectedResource：非 2xx / 非 JSON / 非对象 / 字段缺失 / resource 不匹配', async () => {
   const run = (response: Response): Promise<unknown> => {
     const fake = new FakeFetch(() => response);
-    return McpAuthProvider.discoverProtectedResource('https://mcp.test/mcp', fake.fetchImpl);
+    return authProvider.discoverProtectedResource('https://mcp.test/mcp', fake.fetchImpl);
   };
   await assert.rejects(() => run(jsonResponse({}, 500)), /HTTP 500/);
   await assert.rejects(() => run(new Response('not-json')), /必须是 JSON 对象/);
@@ -568,13 +570,30 @@ test('discoverProtectedResource：非 2xx / 非 JSON / 非对象 / 字段缺失 
 test('discoverProtectedResource：端点不安全 / 响应体超限拒绝', async () => {
   const fake = new FakeFetch(() => jsonResponse({}));
   await assert.rejects(
-    () => McpAuthProvider.discoverProtectedResource('http://mcp.test/mcp', fake.fetchImpl),
+    () => authProvider.discoverProtectedResource('http://mcp.test/mcp', fake.fetchImpl),
     /必须使用 https/,
   );
 
   const huge = new FakeFetch(() => new Response('x'.repeat(1_048_577)));
   await assert.rejects(
-    () => McpAuthProvider.discoverProtectedResource('https://mcp.test/mcp', huge.fetchImpl),
+    () => authProvider.discoverProtectedResource('https://mcp.test/mcp', huge.fetchImpl),
     /响应体超过/,
   );
+});
+
+test('相同服务的不同连接器各自取令牌，切换凭据后原连接器也重新取令牌', async () => {
+  let calls = 0;
+  const fake = new FakeFetch(() => jsonResponse({ access_token: `token-${++calls}`, expires_in: 3600 }));
+  const server = serverOf({
+    type: 'oauth', tokenEndpoint: 'https://auth.test/token', clientId: 'client', clientSecretEnv: 'CLIENT_SECRET',
+  });
+  const get = async (provider: McpAuthProvider, secret: string) => {
+    const env = { CLIENT_SECRET: secret, [ENV.mcpTokensFile]: tokenFile };
+    return (await provider.headersOf(server, env, 1000, fake.fetchImpl))['Authorization'];
+  };
+  assert.equal(await get(authProvider, 'first'), 'Bearer token-1');
+  assert.equal(await get(new McpAuthProvider(), 'first'), 'Bearer token-2');
+  assert.equal(await get(authProvider, 'first'), 'Bearer token-1');
+  assert.equal(await get(authProvider, 'rotated'), 'Bearer token-3');
+  assert.equal(calls, 3);
 });

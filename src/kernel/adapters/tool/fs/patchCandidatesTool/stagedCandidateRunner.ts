@@ -16,8 +16,10 @@ import { StagingWorkspace } from './stagingWorkspace.ts';
  * 真实工作区只读；胜出候选的最终写回仍由 `PatchCandidatesTool` 负责。
  */
 export class StagedCandidateRunner {
-  /** 纯静态类：禁止实例化。 */
-  private constructor() {}
+  public constructor(
+    private readonly readText: (file: string) => Promise<string>,
+    private readonly now: () => number,
+  ) {}
 
   /**
    * 在隔离拷贝里跑一个候选。
@@ -25,7 +27,7 @@ export class StagedCandidateRunner {
    * @param options 候选 / 命令 / 预算 / 上下文 / 执行器。
    * @returns 测试结果。
    */
-  public static async run(options: {
+  public async run(options: {
     readonly root: string;
     readonly candidate: Candidate;
     readonly command: SelfVerifyPolicy;
@@ -35,7 +37,7 @@ export class StagedCandidateRunner {
     readonly runner: TestCommandRunner;
   }): Promise<CandidateRun> {
     const { root, candidate, command, timeoutMs, deadline, context, runner } = options;
-    const remaining = deadline - Date.now();
+    const remaining = deadline - this.now();
     // 时间维度不可稳定构造（前序候选已耗尽 600s 总预算）。
     /* v8 ignore next 8 */
     if (remaining <= 0) {
@@ -47,7 +49,7 @@ export class StagedCandidateRunner {
         note: '总测试预算耗尽，未运行',
       };
     }
-    const stale = await StagedCandidateRunner.staleTarget(root, candidate);
+    const stale = await this.staleTarget(root, candidate);
     if (stale !== undefined) {
       return { index: candidate.index, passed: false, exitCode: null, timedOut: false, note: stale };
     }
@@ -56,7 +58,7 @@ export class StagedCandidateRunner {
       arena = await StagingWorkspace.create(root);
       await arena.apply(candidate.outputs);
       // 拷贝本身也吃总预算：拷贝完成后按**剩余**预算重算，绝不把负值/超预算透给执行器。
-      const effectiveTimeout = Math.max(1, Math.min(timeoutMs, deadline - Date.now()));
+      const effectiveTimeout = Math.max(1, Math.min(timeoutMs, deadline - this.now()));
       const outcome = await runner.run(
         command.command,
         arena.path,
@@ -97,11 +99,11 @@ export class StagedCandidateRunner {
    * @param candidate 已试算候选。
    * @returns 可读原因；未变时为 undefined。
    */
-  private static async staleTarget(root: string, candidate: Candidate): Promise<string | undefined> {
+  private async staleTarget(root: string, candidate: Candidate): Promise<string | undefined> {
     for (const [target, original] of candidate.originals) {
       // 与 `FileWriteLeaseHandle.read` / `prepareCandidate` 同一口径：读入剥掉 UTF-8 BOM。
       // 不剥会把「带 BOM 的目标」误判成“计算后被修改”，隔离试跑对这类文件永远拒绝。
-      const current = await readFile(resolve(root, target), 'utf8')
+      const current = await this.readText(resolve(root, target))
         .then((text) => TextBom.strip(text))
         .catch(() => undefined);
       if (current !== original) {
@@ -111,3 +113,5 @@ export class StagedCandidateRunner {
     return undefined;
   }
 }
+
+export const stagedCandidateRunner = new StagedCandidateRunner((file) => readFile(file, 'utf8'), () => Date.now());

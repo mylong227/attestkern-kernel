@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
 import { test } from 'vitest';
 
-import { AuditPacks, Jcs, JoseReceiptSigner, ReceiptChain } from '../../src/receipts.ts';
+import { AuditPackVerifier, Rfc3161Verifier, AuditPacks, Jcs, JoseReceiptSigner, ReceiptChain } from '../../src/receipts.ts';
 import type { ActionReceipt, AuditPack } from '../../src/receipts.ts';
 import { TstFixture } from './rfc3161Fixture.ts';
 
@@ -188,4 +188,26 @@ test('rfc3161-audit-signature-invalid：信任密钥与签名不符 ⇒ ANCHOR_S
   assert.equal(one.anchorStatus, 'signature-invalid');
   assert.equal(one.anchorVerified, false);
   assert.ok(verdict.problems.some((problem) => problem.code === 'ANCHOR_SIGNATURE_INVALID'));
+});
+
+test('内存与归档复核使用同一验证器，独立时钟和信任根互不影响', async () => {
+  const { signer, receipts } = await AnchorAuditFixture.chainOf(1);
+  const payload = AnchorAuditFixture.payloadOf(receipts[0]!);
+  const receipt = AnchorAuditFixture.anchored(receipts[0]!, AnchorAuditFixture.tokenFor(payload));
+  const pack = AnchorAuditFixture.packOf([receipt]);
+  const trust = { 'anchor-kid': signer.publicSpki() };
+  const tsa = { kind: 'spki' as const, publicKeyPem: rsaPublicKeyPem };
+  const reader = {
+    exists: () => true,
+    forEachLine: (_path: string, accept: (line: string) => void) => accept(JSON.stringify(receipt)),
+  };
+  const accepted = new AuditPackVerifier(reader, new Rfc3161Verifier(() => new Date('2030-01-01T00:00:00Z')));
+  const early = new AuditPackVerifier(reader, new Rfc3161Verifier(() => new Date('2000-01-01T00:00:00Z')));
+  assert.equal(accepted.verify(pack, trust, undefined, tsa).compliant, true);
+  assert.equal(early.verify(pack, trust, undefined, tsa).compliant, false);
+  assert.equal(accepted.verify(pack, trust, undefined, { ...tsa, publicKeyPem: otherRsaPublicKeyPem }).compliant, false);
+  const rejected = early.verifyFile('file', pack.issuerId, trust, undefined, tsa);
+  assert.ok(rejected.problems.some((problem) => problem.code === 'ANCHOR_TIME_INVALID'));
+  const verified = accepted.verifyFile('file', pack.issuerId, trust, undefined, tsa);
+  assert.ok(verified.problems.some((problem) => problem.code === 'ANCHOR_VERIFIED'));
 });

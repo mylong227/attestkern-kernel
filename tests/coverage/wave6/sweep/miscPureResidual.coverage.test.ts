@@ -17,7 +17,7 @@ import { Bm25MemoryIndex } from '../../../../src/kernel/adapters/retrieval/bm25M
 import { CachedToolPort } from '../../../../src/kernel/adapters/tool/cachedToolPort.ts';
 import { InjectionSnapshotAggregator } from '../../../../src/kernel/eval/injectionSnapshotAggregator.ts';
 import { ShellCommandPolicy } from '../../../../src/kernel/adapters/tool/shell/shellCommandPolicy.ts';
-import { AttestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
 import {
   MAX_WASM_SKILL_MODULE_BYTES,
   WasmSkillSchema,
@@ -253,12 +253,12 @@ test('AttestCliLocator：ATTESTKERN_CLI_BIN 优先于仓内原生产物', () => 
   const explicit = join(root, binary);
   writeFileSync(explicit, 'bin');
   assert.equal(
-    KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: explicit }, () => AttestCliLocator.tryLocate()),
+    KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: explicit }, () => attestCliLocator.tryLocate()),
     explicit,
   );
 
   // 仓内已构建原生产物时（本仓现状），默认定位返回内置候选；PATH 扫描与 repoRoot 兜底不可达。
-  const builtin = KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: '' }, () => AttestCliLocator.tryLocate());
+  const builtin = KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: '' }, () => attestCliLocator.tryLocate());
   assert.ok(builtin === undefined || builtin.endsWith(binary));
 });
 

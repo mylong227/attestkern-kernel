@@ -112,3 +112,14 @@ test('close 在未构造引擎时为 no-op（不强制创建）', () => {
   pool.close();
   assert.equal(factory.mock.calls.length, 0, 'close 不得触发懒构造');
 });
+
+test('已关闭的池拒绝重新创建引擎或登记新引用，其他池仍可用', () => {
+  const first = new RepoMapEnginePool();
+  const second = new RepoMapEnginePool();
+  const engine = first.engine();
+  first.close();
+  assert.throws(() => first.engine(), /已关闭/u);
+  assert.throws(() => first.retain(engine, 'root'), /已关闭/u);
+  assert.notEqual(second.engine(), engine);
+  second.close();
+});

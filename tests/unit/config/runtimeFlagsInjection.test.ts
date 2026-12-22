@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { RuntimeFlags } from '../../../src/kernel/core/runtimeFlags.ts';
+import { runtimePolicyResolver } from '../../../src/kernel/config/runtimePolicyResolver.ts';
+import { runtimePolicySlice } from '../../../src/kernel/config/slices/runtimePolicySlice.ts';
 import { AgentLimits } from '../../../src/kernel/core/agentLimits.ts';
 import { LoopGuard } from '../../../src/kernel/core/loop/loopGuard.ts';
 import { PlanningDirective } from '../../../src/kernel/core/planning/taskComplexityClassifier/planningDirective.ts';
@@ -14,8 +16,8 @@ import { PlanningDirective } from '../../../src/kernel/core/planning/taskComplex
  */
 
 /** 构造一份最小快照，覆盖被测旋钮（其余取中性值）。 */
-const snapshotOf = (overrides: Partial<ReturnType<typeof RuntimeFlags.fromProcess>> = {}) => {
-  const base = RuntimeFlags.fromProcess({});
+const snapshotOf = (overrides: Partial<ReturnType<typeof runtimePolicyResolver.resolve>> = {}) => {
+  const base = runtimePolicyResolver.resolve({});
   return {
     trustedMemoryOnly: base.trustedMemoryOnly,
     memoryPrimerEnabled: base.memoryPrimerEnabled,
@@ -38,11 +40,11 @@ const snapshotOf = (overrides: Partial<ReturnType<typeof RuntimeFlags.fromProces
   };
 };
 
-test('resolve：注入快照优先，未注入时回退当前 env', () => {
+test('resolve：注入快照优先，启动时解析传入的环境值', () => {
   const injected = snapshotOf({ skillBudgetChars: 4242 });
   assert.equal(RuntimeFlags.resolve(injected).skillBudgetChars, 4242);
   // 未注入时仍读 env（夹具兼容）；用一份显式 env 构造的解析器验证等价语义。
-  const fromEnv = RuntimeFlags.fromProcess({ ATTESTKERN_SKILL_BUDGET_CHARS: '9999' });
+  const fromEnv = runtimePolicyResolver.resolve({ ATTESTKERN_SKILL_BUDGET_CHARS: '9999' });
   assert.equal(fromEnv.skillBudgetChars, 9999);
 });
 
@@ -93,5 +95,30 @@ test('PlanningDirective：注入快照决定规划强制开关', () => {
   } finally {
     if (previous === undefined) delete process.env.ATTESTKERN_PLANNING_GUARD;
     else process.env.ATTESTKERN_PLANNING_GUARD = previous;
+  }
+});
+
+test('运行策略在启动时独立取值，显式 0 与缺省值区分，非法切片拒绝', () => {
+  const env = {
+    ATTESTKERN_LOOP_SOFT_MS: '0',
+    ATTESTKERN_LOOP_MAX_MS: '100',
+    ATTESTKERN_SKILL_BUDGET_CHARS: '512',
+    ATTESTKERN_TURN_TOKEN_BUDGET: '128',
+    ATTESTKERN_TURN_SOFT_TOKEN_BUDGET: '0',
+  };
+  const first = runtimePolicyResolver.resolve(env);
+  env.ATTESTKERN_LOOP_MAX_MS = '200';
+  env.ATTESTKERN_SKILL_BUDGET_CHARS = '128';
+  env.ATTESTKERN_TURN_TOKEN_BUDGET = '0';
+  const second = runtimePolicyResolver.resolve(env);
+  assert.equal(first.loopSoftMs, 0);
+  assert.equal(first.loopMaxMs, 100);
+  assert.equal(second.loopMaxMs, 200);
+  assert.equal(first.skillBudgetChars, 512);
+  assert.equal(second.skillBudgetChars, 128);
+  assert.equal(AgentLimits.softTokenBudget(undefined, first), 102);
+  assert.equal(AgentLimits.softTokenBudget(undefined, second), 0);
+  for (const invalid of [{ loopMaxMs: -1 }, { skillBudgetChars: 1.5 }, { contextWindow: '8' }, { extra: 1 }]) {
+    assert.equal(runtimePolicySlice.tryParse(invalid), undefined);
   }
 });

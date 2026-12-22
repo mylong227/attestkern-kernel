@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { RuntimeFlags } from '../../src/kernel/core/runtimeFlags.ts';
+import { runtimePolicyResolver } from '../../src/kernel/config/runtimePolicyResolver.ts';
 import { MediaConfigResolver } from '../../src/kernel/config/mediaConfigResolver.ts';
 import { SsrfPolicy } from '../../src/kernel/security/ssrfPolicy.ts';
 import { RuleApproval } from '../../src/kernel/adapters/approval/ruleApproval.ts';
@@ -95,7 +96,7 @@ test('SsrfPolicy：非法条目 fail-closed 且文案点名', () => {
 });
 
 test('RuntimeFlags：provenanceGuard 四档 + 三态回落', () => {
-  const flagOf = (raw: string) => RuntimeFlags.fromProcess({ ATTESTKERN_PROVENANCE_GUARD: raw });
+  const flagOf = (raw: string) => runtimePolicyResolver.resolve({ ATTESTKERN_PROVENANCE_GUARD: raw });
   assert.equal(flagOf('1').provenanceGuard, 'enforce');
   assert.equal(flagOf('true').provenanceGuard, 'enforce');
   assert.equal(flagOf('0').provenanceGuard, 'off');
@@ -106,7 +107,7 @@ test('RuntimeFlags：provenanceGuard 四档 + 三态回落', () => {
 });
 
 test('RuntimeFlags：数值开关的非法/边界值口径（坏值不变成关闭）', () => {
-  const flags = RuntimeFlags.fromProcess({
+  const flags = runtimePolicyResolver.resolve({
     ATTESTKERN_LOOP_MAX_MS: '8h',
     ATTESTKERN_LOOP_SOFT_MS: '0',
     ATTESTKERN_TURN_TOKEN_BUDGET: '-5',
@@ -118,7 +119,7 @@ test('RuntimeFlags：数值开关的非法/边界值口径（坏值不变成关�
   assert.equal(flags.turnTokenBudget, 0, '<=0 视为未配置');
   assert.equal(flags.softTokenBudget, 1, '软预算按 floor 取整');
   assert.equal(flags.contextWindow, undefined);
-  assert.equal(RuntimeFlags.fromProcess({}).loopMaxMs, 8 * 60 * 60 * 1000);
+  assert.equal(runtimePolicyResolver.resolve({}).loopMaxMs, 8 * 60 * 60 * 1000);
 });
 
 test('RuntimeFlags.intEnv：未配置/空白/非整数/小于下限回落，正常值生效', () => {

@@ -38,9 +38,6 @@ import type { SessionState } from "./fairSessionScheduler/sessionState.ts";
 
 /** 会话公平调度器（无模块级可变状态，可多实例使用）。 */
 export class FairSessionScheduler {
-  /** 进程内共享调度器（按资源名缓存；跨 Runtime 重建仍对同一批会话公平）。 */
-  private static readonly sharedSchedulers = new Map<string, FairSessionScheduler>();
-
   /**
    * 共享调度器数量上限（2026-11-10 内存审计）。
    *
@@ -85,51 +82,6 @@ export class FairSessionScheduler {
     this.weightOf = options.weightOf ?? (() => 1);
   }
 
-  /**
-   * 取进程内共享的调度器（同一资源名返回同一实例；第一次调用决定选项）。
-   * @param key 资源名（例如 `shell:<workspaceRoot>`）。
-   * @param options 构造选项（仅首次生效）。
-   * @returns 共享调度器。
-   */
-  public static shared(key: string, options: FairSessionSchedulerOptions): FairSessionScheduler {
-    const existing = FairSessionScheduler.sharedSchedulers.get(key);
-    if (existing !== undefined) return existing;
-    FairSessionScheduler.evictIdleShared();
-    const created = new FairSessionScheduler(options);
-    FairSessionScheduler.sharedSchedulers.set(key, created);
-    return created;
-  }
-
-  /**
-   * 超上限时淘汰最旧的空闲共享调度器。
-   * @returns 无返回值。
-   */
-  private static evictIdleShared(): void {
-    while (FairSessionScheduler.sharedSchedulers.size >= FairSessionScheduler.MAX_SHARED_SCHEDULERS) {
-      let victim: string | undefined;
-      for (const [key, scheduler] of FairSessionScheduler.sharedSchedulers) {
-        if (scheduler.active === 0 && scheduler.waiting === 0) {
-          victim = key;
-          break;
-        }
-      }
-      if (victim === undefined) return; // 全部活跃：宁可暂时超限，也不破坏公平性
-      FairSessionScheduler.sharedSchedulers.delete(victim);
-    }
-  }
-
-  /**
-   * 忘掉共享调度器（测试隔离用；生产不需要）。
-   * @param key 资源名；缺省清空全部。
-   * @returns 无返回值。
-   */
-  public static forgetShared(key?: string): void {
-    if (key === undefined) {
-      FairSessionScheduler.sharedSchedulers.clear();
-      return;
-    }
-    FairSessionScheduler.sharedSchedulers.delete(key);
-  }
 
   /**
    * 以某个会话的身份排队执行任务。

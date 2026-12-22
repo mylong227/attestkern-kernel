@@ -5,6 +5,7 @@ import { ConfigSlice } from './configSlice.ts';
 
 /** 仅在运行实例启动时解析。0 表示每次复核，保留旧环境键允许的非负小数。 */
 export const repoMapCacheSchema = z.strictObject({
+  embedBatch: z.number().int().positive().optional(),
   repoMapTtlMs: z.number().nonnegative().default(DEFAULT_TTL_MS),
 });
 
@@ -13,6 +14,6 @@ export const repoMapCacheSlice = new ConfigSlice(
   'repoMapCache',
   'context-memory',
   repoMapCacheSchema,
-  [ENV.repoMapTtlMs],
+  [ENV.repoMapTtlMs, ENV.embedBatch],
   [],
 );

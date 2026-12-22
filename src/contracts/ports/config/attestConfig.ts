@@ -157,9 +157,9 @@ export interface AttestConfig {
   readonly workers?: WorkerRegistryPort | undefined;
   /** 子智能体最大派生深度（默认 2：允许 1 层子智能体，depth >= 该值即拒绝）。 */
   readonly subagentMaxDepth?: number | undefined;
-  /** 子智能体并发上限（默认 4）。 */
+  /** 子智能体并发上限（默认 16）。 */
   readonly subagentConcurrency?: number | undefined;
-  /** 单个子智能体的步数上限（默认 12）。 */
+  /** 单个子智能体的步数上限（默认 200）。 */
   readonly subagentMaxSteps?: number | undefined;
   /**
    * 子代理父子树（alpha.21，可选）：宿主注入后，编排器把「父 → 子 / 调用 → 子」
@@ -184,7 +184,7 @@ export interface AttestConfig {
   readonly retrieval?: RetrievalPort | undefined;
   /** 升级审批端口（#G3/G4，缺省 DenyEscalation=fail-closed 不提权）。沙箱拒绝时咨询，决定是否提权重试。 */
   readonly escalation?: EscalationPort | undefined;
-  /** 提权后的复核沙箱（缺省 PolicySandbox=fail-closed 收紧）：escalate 裁决后以此复核放行，危险命令/工作区外路径仍拦。 */
+  /** 提权后的复核沙箱。缺省拒绝提权，显式注入后由该端口复核。 */
   readonly elevatedSandbox?: SandboxPort | undefined;
   /** 审批缓存（#M4，默认关）：开启后同一「工具 + 规范化命令 + cwd + 策略指纹」只问一次。 */
   readonly approvalCache?: boolean | undefined;
@@ -301,7 +301,7 @@ export interface AttestConfig {
    * 开启后该回合抽出的事实会被标 `trust: 'untrusted'`，回灌时带来源警示。
    */
   readonly memoryIncludeToolOutput?: boolean | undefined;
-  /** 长期记忆落盘加密（#4.4 Vault 集成，默认关）：开启后用 AES-256-GCM 逐行加密 memory.jsonl。 */
+  /** 长期记忆落盘加密（#4.4 Vault 集成，指定落盘路径时默认开启）：开启后用 AES-256-GCM 逐行加密 memory.jsonl。 */
   readonly longTermMemoryEncryption?: boolean | undefined;
   /** 加密密钥文件路径（#4.4）：缺省为 <workspace>/.attestkern/longterm/memory.key，首次使用自动生成。 */
   readonly longTermMemoryKeyFile?: string | undefined;

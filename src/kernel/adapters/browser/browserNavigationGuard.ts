@@ -1,4 +1,4 @@
-import { EgressPolicy } from '../../security/egressPolicy.ts';
+import { egressPolicy } from '../../security/egressPolicy.ts';
 import type { BrowserNavigationGuardOptions } from "./browserNavigationGuard/browserNavigationGuardOptions.ts";
 export type { BrowserNavigationGuardOptions } from "./browserNavigationGuard/browserNavigationGuardOptions.ts";
 
@@ -56,7 +56,7 @@ export class BrowserNavigationGuard {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return `不支持的地址协议（仅 http/https/data）: ${String(parsed.protocol)}`;
     }
-    const verdict = await EgressPolicy.checkAsync(
+    const verdict = await egressPolicy.checkAsync(
       url,
       this.options.ssrf === undefined ? {} : { ssrf: this.options.ssrf },
     );
@@ -94,7 +94,7 @@ export class BrowserNavigationGuard {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return `不支持的请求协议（仅 http/https/data/blob/about）: ${String(parsed.protocol)}`;
     }
-    const verdict = await EgressPolicy.checkAsync(
+    const verdict = await egressPolicy.checkAsync(
       url,
       this.options.ssrf === undefined ? {} : { ssrf: this.options.ssrf },
     );

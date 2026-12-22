@@ -32,13 +32,16 @@ import { Bm25Index } from '../search/bm25Index.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
 import type { CodeGraph } from './codeGraphIndex.ts';
 import { CodeGraphIndex } from './codeGraphIndex.ts';
+import type { CachedGraphSignal } from './codeReferenceGraph/cachedGraphSignal.ts';
 import type { GraphSignal } from "./codeReferenceGraph/graphSignal.ts";
 import type { IndexedCorpus } from './contextEngine.ts';
 
 /**
- * CodeReferenceGraph — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
+ * 同一引擎按工作区和语料身份复用图信号，清理时只失效本实例。
  */
 export class CodeReferenceGraph {
+  private readonly cache = new Map<string, CachedGraphSignal>();
+
   /**
    * 符号名（小写归一）→ 符号 id 列表。
    * @param {IndexedCorpus['symbols']} symbols - symbols
@@ -97,7 +100,7 @@ export class CodeReferenceGraph {
   }
 
   /**
-   * 进程级图信号缓存的**有界写入**：容量已满且是新 root 时，按插入序淘汰最旧一条。
+   * 单个引擎图信号缓存的**有界写入**：容量已满且是新 root 时，按插入序淘汰最旧一条。
    *
    * 为什么必须做（2026-09-19 堆爆审计）：这是按 root 键的进程级 Map，长驻进程（server /
    * 多工作区）会不断累积「图 + 文件中心性」；无上限即同一类无界增长。
@@ -105,13 +108,13 @@ export class CodeReferenceGraph {
    * @param root 即将写入的根路径。
    * @returns 无返回值。
    */
-  public static evictIfFull(root: string): void {
-    if (cache.has(root) || cache.size < MAX_CACHED_ROOTS) {
+  private evictIfFull(root: string): void {
+    if (this.cache.has(root) || this.cache.size < MAX_CACHED_ROOTS) {
       return;
     }
-    const oldest = cache.keys().next().value;
+    const oldest = this.cache.keys().next().value;
     if (oldest !== undefined) {
-      cache.delete(oldest);
+      this.cache.delete(oldest);
     }
   }
 
@@ -174,10 +177,10 @@ export class CodeReferenceGraph {
    * 构建（或复用按 root 缓存的）稀疏引用图 + 文件中心性。
    * 任意失败向上抛，由调用方 fail-closed 跳过第四路（不污染主检索）。
    */
-  public static getGraphSignal(root: string, corpus: IndexedCorpus): GraphSignal {
-    const existing = cache.get(root);
+  public getGraphSignal(root: string, corpus: IndexedCorpus): GraphSignal {
+    const existing = this.cache.get(root);
     // 实例同一性校验（2026-10-03 修，审计 C7）：语料被 TTL 重建后旧图信号的下标语义已漂移，
-    // 必须重建，绝不复用（详见模块尾 cache 的陈旧防护说明）。
+    // 必须重建，绝不复用（按语料身份判断）。
     if (existing !== undefined && existing.corpus === corpus) {
       return existing.signal;
     }
@@ -213,17 +216,17 @@ export class CodeReferenceGraph {
       for (const [k, v] of fileCen) fileCen.set(k, v / max);
     }
     const sig: GraphSignal = { graph: sparse, edgeCount, fileCentrality: fileCen };
-    CodeReferenceGraph.evictIfFull(root);
-    cache.set(root, { corpus, signal: sig });
+    this.evictIfFull(root);
+    this.cache.set(root, { corpus, signal: sig });
     return sig;
   }
 
   /** 失效按 root 缓存的图信号（文件结构剧变时调用）。 */
-  public static clearGraphSignal(root?: string): void {
+  public clearGraphSignal(root?: string): void {
     if (root === undefined) {
-      cache.clear();
+      this.cache.clear();
     } else {
-      cache.delete(root);
+      this.cache.delete(root);
     }
   }
 
@@ -289,10 +292,6 @@ const DAMPING = 0.85;
 /** 查询邻域扩散跳数：1 跳 = 直接引用邻居（Aider 经验，「先邻居后远亲」）。 */
 const HOP = 1;
 export type { GraphSignal } from "./codeReferenceGraph/graphSignal.ts";
-
-import type { CachedGraphSignal } from "./codeReferenceGraph/cachedGraphSignal.ts";
-
-const cache = new Map<string, CachedGraphSignal>();
 
 /** 进程级图信号缓存的最大 root 数（超出按插入序淘汰最旧）。 */
 export const MAX_CACHED_ROOTS = 8;

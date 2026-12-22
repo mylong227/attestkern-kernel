@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 
 /**
  * 配置切片（阶段 1）：一个 B 类配置域的唯一来源。
@@ -13,7 +14,7 @@ import { z } from 'zod';
  * - 同一字段过渡期只有一个校验 owner：已迁字段由本切片解析，未迁字段走 legacy projection；
  * - 未知键、非法类型、越界、跨字段冲突一律 fail-closed（strictObject + refine）。
  */
-export class ConfigSlice<TSchema extends z.ZodType> {
+export class ConfigSlice<TSchema extends z.ZodType, TFileKey extends string = string> {
   /**
    * @param id 切片标识（如 `modelAccess`，唯一）。
    * @param owner 所有者模块（消费该切片真实配置的应用服务/模块）。
@@ -26,7 +27,7 @@ export class ConfigSlice<TSchema extends z.ZodType> {
     public readonly owner: string,
     public readonly schema: TSchema,
     public readonly envKeys: ReadonlyArray<string>,
-    public readonly fileKeys: ReadonlyArray<string>,
+    public readonly fileKeys: ReadonlyArray<TFileKey>,
   ) {}
 
   /**
@@ -37,6 +38,14 @@ export class ConfigSlice<TSchema extends z.ZodType> {
    */
   public parse(raw: unknown): z.infer<TSchema> {
     return this.schema.parse(raw);
+  }
+
+  /** 启动装配使用统一错误码，只报告路径，避免重复解析或输出原始配置。 */
+  public parseConfig(raw: unknown): z.infer<TSchema> {
+    const result = this.schema.safeParse(raw);
+    if (result.success) return result.data;
+    const paths = result.error.issues.map((issue) => issue.path.join('.') || '<root>');
+    throw new AttestError(ErrorCode.CONFIG_ERROR, `配置切片 ${this.id} 解析失败，字段 ${paths.join(', ')}`);
   }
 
   /**

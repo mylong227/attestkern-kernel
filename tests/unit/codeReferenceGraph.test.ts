@@ -45,8 +45,8 @@ const makeCorpus = (): IndexedCorpus => {
 }
 
 test('稀疏引用图只保留罕见共享标识符边，稠密噪声边被过滤', () => {
-  CodeReferenceGraph.clearGraphSignal('fake');
-  const sig = CodeReferenceGraph.getGraphSignal('fake', makeCorpus());
+  const graph = new CodeReferenceGraph();
+  const sig = graph.getGraphSignal('fake', makeCorpus());
   // a.ts ↔ b.ts 因罕见符号互引连边；config 是噪声名 → 无 c.ts 相关边。
   // 图节点数 = 符号数 = 3；边来自 a↔b（双向各 1）。
   assert.ok(sig.edgeCount >= 2, `应至少有 a↔b 两条边，实际 ${sig.edgeCount}`);
@@ -58,17 +58,18 @@ test('稀疏引用图只保留罕见共享标识符边，稠密噪声边被过�
 });
 
 test('空语料没有中心性，循环图中已访问的种子不重复加入邻域', () => {
+  const graph = new CodeReferenceGraph();
   const corpus = makeCorpus();
-  const empty = CodeReferenceGraph.getGraphSignal('empty', { ...corpus, symbols: [], fileText: new Map() });
+  const empty = graph.getGraphSignal('empty', { ...corpus, symbols: [], fileText: new Map() });
   assert.equal(empty.fileCentrality.size, 0);
-  const sig = CodeReferenceGraph.getGraphSignal('fake', corpus);
+  const sig = graph.getGraphSignal('fake', corpus);
   assert.deepEqual(CodeReferenceGraph.graphNeighborFileRoute(corpus, [0, 1], sig), []);
-  CodeReferenceGraph.clearGraphSignal('empty');
+  graph.clearGraphSignal('empty');
 });
 
 test('查询邻域第四路只返回邻居文件，不含 seed 自身文件', () => {
-  CodeReferenceGraph.clearGraphSignal('fake');
-  const sig = CodeReferenceGraph.getGraphSignal('fake', makeCorpus());
+  const graph = new CodeReferenceGraph();
+  const sig = graph.getGraphSignal('fake', makeCorpus());
   // seed = registerTool（符号下标 0，属 a.ts）→ 1 跳邻居应到 b.ts（execPolicy），不含 a.ts。
   const route = CodeReferenceGraph.graphNeighborFileRoute(makeCorpus(), [0], sig);
   // 路由里不应含 seed 自身文件 a.ts。
@@ -77,41 +78,55 @@ test('查询邻域第四路只返回邻居文件，不含 seed 自身文件', ()
 });
 
 test('seed 为空时邻域路由返回空列表（fail-closed 友好，不抛不崩）', () => {
-  CodeReferenceGraph.clearGraphSignal('fake');
-  const sig = CodeReferenceGraph.getGraphSignal('fake', makeCorpus());
+  const graph = new CodeReferenceGraph();
+  const sig = graph.getGraphSignal('fake', makeCorpus());
   const route = CodeReferenceGraph.graphNeighborFileRoute(makeCorpus(), [], sig);
   assert.deepStrictEqual(route, []);
 });
 
 test('同 root 且同语料实例的图信号按缓存复用，不重复构建', () => {
-  CodeReferenceGraph.clearGraphSignal('fake');
+  const graph = new CodeReferenceGraph();
   const corpus = makeCorpus();
-  const sig1 = CodeReferenceGraph.getGraphSignal('fake', corpus);
-  const sig2 = CodeReferenceGraph.getGraphSignal('fake', corpus);
+  const sig1 = graph.getGraphSignal('fake', corpus);
+  const sig2 = graph.getGraphSignal('fake', corpus);
   assert.strictEqual(sig1, sig2, '同一语料实例应返回同一缓存实例');
 });
 
 test('语料被重建（新实例）后图信号必须重建，不得复用旧下标（2026-10-03 修 C7 陈旧信号）', () => {
+  const graph = new CodeReferenceGraph();
   // 旧实现只按 root 键：TTL 到期重建语料（符号数量/顺序可变）后，旧图下标索引新符号数组
   // 静默错位。新契约：缓存值挂语料实例，实例不同即重建。
-  CodeReferenceGraph.clearGraphSignal('fake');
-  const sig1 = CodeReferenceGraph.getGraphSignal('fake', makeCorpus());
-  const sig2 = CodeReferenceGraph.getGraphSignal('fake', makeCorpus());
+  graph.clearGraphSignal('fake');
+  const sig1 = graph.getGraphSignal('fake', makeCorpus());
+  const sig2 = graph.getGraphSignal('fake', makeCorpus());
   assert.notStrictEqual(sig1, sig2, '语料实例不同 ⇒ 必须重建，不得返回陈旧信号');
-  CodeReferenceGraph.clearGraphSignal('fake');
+  graph.clearGraphSignal('fake');
 });
 
-test('图信号缓存有界：超过 MAX_CACHED_ROOTS 时按插入序淘汰最旧（进程级 Map 不得无界增长）', () => {
-  CodeReferenceGraph.clearGraphSignal();
-  const first = CodeReferenceGraph.getGraphSignal('root-0', makeCorpus());
+test('图信号缓存有界：超过 MAX_CACHED_ROOTS 时按插入序淘汰最旧（实例缓存不得无界增长）', () => {
+  const graph = new CodeReferenceGraph();
+  const corpus = makeCorpus();
+  const first = graph.getGraphSignal('root-0', corpus);
   for (let i = 1; i <= MAX_CACHED_ROOTS; i += 1) {
-    CodeReferenceGraph.getGraphSignal(`root-${String(i)}`, makeCorpus());
+    graph.getGraphSignal(`root-${String(i)}`, makeCorpus());
   }
-  const rebuilt = CodeReferenceGraph.getGraphSignal('root-0', makeCorpus());
+  const rebuilt = graph.getGraphSignal('root-0', corpus);
   assert.notStrictEqual(
     rebuilt,
     first,
     `超上限后 root-0 应被淘汰并重建（上限 ${String(MAX_CACHED_ROOTS)}）`,
   );
-  CodeReferenceGraph.clearGraphSignal();
+  graph.clearGraphSignal();
+});
+
+test('清空一个引擎的图信号不影响另一个引擎的同根缓存', () => {
+  const a = new CodeReferenceGraph();
+  const b = new CodeReferenceGraph();
+  const corpus = makeCorpus();
+  const first = a.getGraphSignal('root', corpus);
+  const second = b.getGraphSignal('root', corpus);
+  assert.notEqual(first, second);
+  a.clearGraphSignal('root');
+  assert.notEqual(a.getGraphSignal('root', corpus), first);
+  assert.equal(b.getGraphSignal('root', corpus), second);
 });

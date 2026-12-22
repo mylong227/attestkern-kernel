@@ -3894,6 +3894,7 @@
       "RepoMapContextOptions": [
         "export interface RepoMapContextOptions {",
         "    readonly repoMapTtlMs?: number;",
+        "    readonly embedBatch?: number | undefined;",
         "    readonly enabled?: boolean;",
         "    readonly fileK?: number;",
         "    readonly payloadShape?: 'full' | 'tiered' | 'degrade';",

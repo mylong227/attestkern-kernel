@@ -22,6 +22,8 @@ export const MAX_INSTRUCTIONS_CACHE_KEYS = 16;
 export class ProjectInstructionsLoader implements ProjectInstructionsLoaderPort {
   private readonly cache = new Map<string, CacheEntry>();
 
+  private generation = 0;
+
   public constructor(
     private readonly read: InstructionReader,
     private readonly ttlMs: number,
@@ -39,19 +41,19 @@ export class ProjectInstructionsLoader implements ProjectInstructionsLoaderPort 
     const cwd = resolve(options.cwd ?? process.cwd());
     const home = ProjectInstructions.homeOf(options.home) ?? '';
     const includeLlmsTxt = options.includeLlmsTxt !== false;
-    const key = `${workspaceRoot}|${cwd}|${home}|${includeLlmsTxt}`;
+    const key = JSON.stringify([workspaceRoot, cwd, home, includeLlmsTxt]);
+    const generation = this.generation;
     const now = this.now();
     const hit = this.cache.get(key);
     if (hit !== undefined && hit.expiresAt > now) {
       return hit.result;
     }
     const result = await ProjectInstructions.loadProjectInstructions({
-      workspaceRoot: options.workspaceRoot,
-      ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
-      ...(options.home !== undefined ? { home: options.home } : {}),
-      ...(options.includeLlmsTxt !== undefined ? { includeLlmsTxt: options.includeLlmsTxt } : {}),
+      workspaceRoot, cwd, home, includeLlmsTxt,
       read: this.read,
     });
+    // close 前发出的读取仍可返回给原调用方，但不能重新填充清空后的缓存。
+    if (generation !== this.generation) return result;
     this.evictIfNeeded(now);
     this.cache.set(key, { result, expiresAt: now + this.ttlMs });
     return result;
@@ -59,6 +61,7 @@ export class ProjectInstructionsLoader implements ProjectInstructionsLoaderPort 
 
   /** 幂等清空实例缓存。 */
   public close(): void {
+    this.generation += 1;
     this.cache.clear();
   }
 

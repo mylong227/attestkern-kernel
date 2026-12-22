@@ -12,10 +12,10 @@ import { test } from 'vitest';
 import { Container } from '../../../../src/kernel/core/container.ts';
 import { AgentCompactor } from '../../../../src/kernel/core/agentCompactor.ts';
 import { PlanningDirective, TaskComplexityClassifier } from '../../../../src/kernel/core/planning/taskComplexityClassifier.ts';
-import { RuntimeFlags } from '../../../../src/kernel/core/runtimeFlags.ts';
+import { runtimePolicyResolver } from '../../../../src/kernel/config/runtimePolicyResolver.ts';
 import { DefaultPromptFragments } from '../../../../src/kernel/config/defaultPromptFragments.ts';
 import { Session } from '../../../../src/kernel/core/session/session.ts';
-import { SnapshotFileIo } from '../../../../src/kernel/core/snapshotFileIo.ts';
+import { snapshotFileIo } from '../../../../src/kernel/core/snapshotFileIo.ts';
 import { ServiceKeys } from '../../../../src/kernel/composition/serviceKeys.ts';
 import { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
 const SESSION = 's-wave6-misc';
@@ -46,9 +46,9 @@ test('PlanningDirective：有理由/无理由都生成指令；enabled 随 ATTES
   try {
     delete process.env.ATTESTKERN_PLANNING_GUARD;
     // 阶段4-d-5：core 不再缺省读进程 env——显式注入当前进程快照。
-    assert.equal(PlanningDirective.enabled(RuntimeFlags.fromProcess(process.env)), true);
+    assert.equal(PlanningDirective.enabled(runtimePolicyResolver.resolve(process.env)), true);
     process.env.ATTESTKERN_PLANNING_GUARD = '0';
-    assert.equal(PlanningDirective.enabled(RuntimeFlags.fromProcess(process.env)), false);
+    assert.equal(PlanningDirective.enabled(runtimePolicyResolver.resolve(process.env)), false);
   } finally {
     if (previous === undefined) delete process.env.ATTESTKERN_PLANNING_GUARD;
     else process.env.ATTESTKERN_PLANNING_GUARD = previous;
@@ -148,19 +148,19 @@ test('SnapshotFileIo：写入/读回往返；坏形状拒绝；超上界读前�
       root: '/ws',
       entries: [{ relPath: 'a.ts', content: 'x', encoding: 'utf8', skipped: false, skipReason: 'none' }],
     } as const;
-    await SnapshotFileIo.writeSnapshotFile(path, snapshot as never);
-    assert.deepEqual(await SnapshotFileIo.readSnapshotFile(path), snapshot);
-    assert.equal(SnapshotFileIo.isSnapshot(snapshot), true);
-    assert.equal(SnapshotFileIo.isSnapshot({ root: '/ws' }), false);
+    await snapshotFileIo.writeSnapshotFile(path, snapshot as never);
+    assert.deepEqual(await snapshotFileIo.readSnapshotFile(path), snapshot);
+    assert.equal(snapshotFileIo.isSnapshot(snapshot), true);
+    assert.equal(snapshotFileIo.isSnapshot({ root: '/ws' }), false);
 
     const bad = join(root, 'bad.json');
     await writeFile(bad, JSON.stringify({ root: 1, entries: [] }), 'utf8');
-    await assert.rejects(SnapshotFileIo.readSnapshotFile(bad), /无效的工作区文件快照/u);
+    await assert.rejects(snapshotFileIo.readSnapshotFile(bad), /无效的工作区文件快照/u);
 
     const huge = join(root, 'huge.json');
     await writeFile(huge, '{}', 'utf8');
     await truncate(huge, 257 * 1024 * 1024);
-    await assert.rejects(SnapshotFileIo.readSnapshotFile(huge), /超过读取上界/u);
+    await assert.rejects(snapshotFileIo.readSnapshotFile(huge), /超过读取上界/u);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

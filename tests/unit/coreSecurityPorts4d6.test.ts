@@ -22,7 +22,7 @@ import { ContextTaint } from '../../src/kernel/security/contextTaint/contextTain
 import { TaintAttestationBuilder } from '../../src/kernel/security/taintAttestationBuilder.ts';
 import { DelegationChain } from '../../src/kernel/security/delegationChain.ts';
 import { ConformalEvidenceBuilder } from '../../src/kernel/security/conformalEvidenceBuilder.ts';
-import { ToolRiskScorer } from '../../src/kernel/security/toolRiskScorer.ts';
+import { toolRiskScorer } from '../../src/kernel/security/toolRiskScorer.ts';
 import {
   taintEvaluator,
   ctaAttestationBuilder,
@@ -150,7 +150,7 @@ test('委托链/快照 id/风险评分端口实现与静态口径逐位同一', 
   assert.equal(conformalSnapshotId.snapshotId(input), ConformalEvidenceBuilder.snapshotId(input));
 
   const request = requestOf('shell');
-  assert.equal(riskScorer.score(request), ToolRiskScorer.score(request));
-  assert.deepEqual(riskScorer.featuresOf(request), ToolRiskScorer.featuresOf(request));
-  assert.equal(riskScorer.modelDigest(), ToolRiskScorer.modelDigest());
+  assert.equal(riskScorer.score(request), toolRiskScorer.score(request));
+  assert.deepEqual(riskScorer.featuresOf(request), toolRiskScorer.featuresOf(request));
+  assert.equal(riskScorer.modelDigest(), toolRiskScorer.modelDigest());
 });

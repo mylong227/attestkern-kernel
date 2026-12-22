@@ -23,7 +23,7 @@ import { RepoMapInjector } from '../../../../src/kernel/context/repoMapInjector.
 import { RetrievalContextSupply } from '../../../../src/kernel/context/retrievalContextSupply.ts';
 import { SemanticIndex } from '../../../../src/kernel/context/semanticIndex.ts';
 import { TokenEstimator } from '../../../../src/kernel/util/tokenEstimator.ts';
-import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { RepoMapInjectorFactory } from '../../../../src/kernel/composition/repoMapInjectorFactory.ts';
 import { HarnessTexts } from '../../../../src/kernel/util/harnessTexts/harnessTexts.ts';
 
 /** 造一条 user 事件。 */
@@ -312,16 +312,32 @@ test('semanticIndex：空索引查询为空；查询向量缺失返回空；批�
 
   assert.equal(SemanticIndex.defaultEmbedBatchSize(384), 256);
   assert.equal(SemanticIndex.defaultEmbedBatchSize(100_000), 8);
-  assert.equal(SemanticIndex.resolveEmbedBatchSize(384), 256);
-  KernelEnv.withSnapshot({ ATTESTKERN_EMBED_BATCH: '3.9' }, () => {
-    assert.equal(SemanticIndex.resolveEmbedBatchSize(384), 3);
-  });
-  KernelEnv.withSnapshot({ ATTESTKERN_EMBED_BATCH: 'bad' }, () => {
-    assert.equal(SemanticIndex.resolveEmbedBatchSize(384), 256);
-  });
-  KernelEnv.withSnapshot({ ATTESTKERN_EMBED_BATCH: '   ' }, () => {
-    assert.equal(SemanticIndex.resolveEmbedBatchSize(384), 256);
-  });
+  for (const [raw, expected] of [
+    [undefined, [7]], ['3.9', [3, 3, 1]], ['bad', [7]], ['   ', [7]], ['0', [7]], ['-2', [7]],
+  ] as const) {
+    const env: NodeJS.ProcessEnv = { ATTESTKERN_EMBED_BATCH: raw, ATTESTKERN_REPO_MAP_TTL_MS: 'bad' };
+    const factory = new RepoMapInjectorFactory(env);
+    env.ATTESTKERN_EMBED_BATCH = '1';
+    const sizes: number[] = [];
+    const injector = factory.create({
+      workspaceRoot: 'root',
+      embedding: { dim: 384, embed: async (items) => {
+        sizes.push(items.length);
+        return items.map(() => [1, 0]);
+      } },
+      engine: {
+        invalidate: () => undefined,
+        getRepoMapContext: () => null,
+        getHybridRepoMapContext: async (_root, _q, embedding, options) => {
+          const idx = new SemanticIndex(embedding, options?.embedBatch);
+          await idx.build(Array.from({ length: 7 }, (_, i) => ({ id: String(i), text: '甲' })));
+          return 'done';
+        },
+      },
+    });
+    assert.equal(await injector.build([], '改代码'), 'done');
+    assert.deepEqual(sizes, expected);
+  }
 });
 
 test('retrievalContextSupply：无查询文本直接空；检索抛错 fail-closed 为空', async () => {

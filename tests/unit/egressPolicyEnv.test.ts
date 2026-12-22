@@ -9,19 +9,19 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ENV } from '../../src/kernel/config/kernelEnv.ts';
-import { EgressPolicy } from '../../src/kernel/security/egressPolicy.ts';
+import { egressPolicy } from '../../src/kernel/security/egressPolicy.ts';
 import { SsrfPolicy } from '../../src/kernel/security/ssrfPolicy.ts';
 
 const policy = SsrfPolicy.resolveSsrfPolicy();
 const local = 'http://127.0.0.1:11434/v1/chat';
 
 test('默认档拒绝私网（web_fetch 的地板）', () => {
-  const verdict = EgressPolicy.check(local, { env: {}, ssrf: { policy } });
+  const verdict = egressPolicy.check(local, { env: {}, ssrf: { policy } });
   assert.equal(verdict.blocked, true);
 });
 
 test('ATTESTKERN_EGRESS_ALLOW_PRIVATE=1 在注入策略表后仍然生效', () => {
-  const verdict = EgressPolicy.check(local, {
+  const verdict = egressPolicy.check(local, {
     env: { [ENV.egressAllowPrivate]: '1' },
     ssrf: { policy },
   });
@@ -29,7 +29,7 @@ test('ATTESTKERN_EGRESS_ALLOW_PRIVATE=1 在注入策略表后仍然生效', () =
 });
 
 test('ATTESTKERN_SSRF_STRICT=1 优先于 allow-private', () => {
-  const verdict = EgressPolicy.check(local, {
+  const verdict = egressPolicy.check(local, {
     env: { [ENV.egressAllowPrivate]: '1', [ENV.ssrfStrict]: '1' },
     ssrf: { policy },
   });

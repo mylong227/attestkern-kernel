@@ -418,11 +418,11 @@ export class LongTaskRunCli {
     }
     process.env.ATTESTKERN_LONG_HORIZON = '0'; // 单回合短任务：跨回合状态件不参与评测（实测占 20-30% 预算）。
     const kernel = await importDist<KernelModule>('index.js');
-    const { LongTaskCatalog } = await importDist<{ readonly LongTaskCatalog: LongTaskCatalogSurface }>(
+    const { longTaskCatalog } = await importDist<{ readonly longTaskCatalog: LongTaskCatalogSurface }>(
       'kernel/eval/longTaskCatalog/longTaskCatalog.js',
     );
-    const { LongTaskAgentRunner } = await importDist<{
-      readonly LongTaskAgentRunner: LongTaskAgentRunnerSurface;
+    const { longTaskAgentRunner } = await importDist<{
+      readonly longTaskAgentRunner: LongTaskAgentRunnerSurface;
     }>('kernel/eval/longTaskAgentRunner.js');
     const { DefaultPromptFragments } = await importDist<{
       readonly DefaultPromptFragments: { environmentFragment(): readonly string[] };
@@ -438,7 +438,7 @@ export class LongTaskRunCli {
     }>('eval.js');
     let specs: readonly LongTaskSpec[];
     try {
-      specs = LongTaskCatalog.filter(LongTaskCatalog.load(args.tasksDir), args.only);
+      specs = longTaskCatalog.filter(longTaskCatalog.load(args.tasksDir), args.only);
     } catch (error) {
       console.error(`[long-tasks] 任务目录不可用：${error instanceof Error ? error.message : String(error)}`);
       return 2;
@@ -474,7 +474,7 @@ export class LongTaskRunCli {
     const rootDir = mkdtempSync(join(tmpdir(), 'attestkern-long-task-run-'));
     const started = performance.now();
     try {
-      const report = await LongTaskAgentRunner.run({
+      const report = await longTaskAgentRunner.run({
         specs,
         tasksDir: args.tasksDir,
         rootDir,

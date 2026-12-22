@@ -19,6 +19,7 @@ export type { RepoMapContextOptions } from '../../contracts/ports/context/repoMa
 
 /** 混合检索的只读旋钮集合（构造即快照，见类注释）。 */
 export class RecallKnobs {
+  public readonly embedBatch?: number | undefined;
   /** 注入碎片的文件预算。 */
   public readonly fileK: number;
   /** 注入碎片的符号预算。 */
@@ -53,6 +54,7 @@ export class RecallKnobs {
    */
   public constructor(opts: RepoMapContextOptions = {}, env: ContextEnv = ContextEnv.defaults()) {
     // 预算默认 20（2026-09-17 两轮决策：10→14→20）。第二轮扩档由梯度投送「买单」，见 fileK 的 JSDoc。
+    this.embedBatch = opts.embedBatch;
     this.fileK = opts.fileK ?? 20;
     this.symK = opts.symK ?? 24;
     this.rrfK = opts.rrfK ?? env.rrfK;

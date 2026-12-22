@@ -1,41 +1,20 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { Plugin } from '../../contracts/ports/plugin/plugin.ts';
 import type { PluginManifest } from './manifest.ts';
 import type { PluginManager } from './pluginManager.ts';
-import { RemotePlugin } from './worker/remotePlugin.ts';
-import { PluginRegistry } from './pluginRegistry.ts';
-import { PluginTrustStore } from './pluginTrustStore.ts';
 import { RegistrySourcesShared } from './registrySourcesShared.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
-import { log } from '../util/logger.ts';
-import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { InstalledPluginLoader } from './installedPluginLoader.ts';
+import { pluginHost } from './pluginHost.ts';
 
-/**
- * PluginLoader — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
- */
+/** 保留 /runtime 的既有静态装载接口。 */
 export class PluginLoader {
-  /** 默认插件目录相对工作区根的路径（`<workspaceRoot>/.attestkern/plugins`）。 */
-  private static readonly WORKSPACE_PLUGINS_REL = ['.attestkern', 'plugins'] as const;
-
   /**
    * 动态导入本地/内置可信插件。
    * @param entryPath - entryPath
    * @returns {Promise<Plugin>} - result
    */
   public static async importPlugin(entryPath: string): Promise<Plugin> {
-    const module = await import(pathToFileURL(entryPath).href);
-    const plugin = module.default as Plugin | undefined;
-    if (
-      plugin === undefined ||
-      plugin === null ||
-      typeof plugin.apply !== 'function' ||
-      typeof plugin.meta?.name !== 'string'
-    ) {
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `默认导出无效（需为 { meta, apply }）`);
-    }
-    return plugin;
+    return pluginHost.importPlugin(entryPath);
   }
 
   /**
@@ -56,7 +35,7 @@ export class PluginLoader {
    * @returns {string[]} - result
    */
   public static safeReaddir(dir: string): string[] {
-    return existsSync(dir) ? readdirSync(dir) : [];
+    return RegistrySourcesShared.safeReaddir(dir);
   }
 
   /**
@@ -104,144 +83,7 @@ export class PluginLoader {
     workspaceRoot?: string,
     trustHome?: string,
   ): Promise<string[]> {
-    if (!existsSync(pluginsDir)) {
-      return [];
-    }
-    const allow = only === undefined ? undefined : new Set(only);
-    const remoteAllowed = PluginLoader.remotePluginsAllowed();
-    const operatorManaged = PluginLoader.isOperatorManagedDir(pluginsDir, workspaceRoot);
-    // 运维托管目录不查记录（本地开发工作流）；默认工作区目录必须凭安装记录。
-    const trustStore = operatorManaged ? undefined : new PluginTrustStore(trustHome);
-    const loaded: string[] = [];
-    const existing = new Set(manager.names());
-    for (const entry of PluginLoader.safeReaddir(pluginsDir)) {
-      if (existing.has(entry)) {
-        continue;
-      }
-      if (allow !== undefined && !allow.has(entry)) {
-        continue;
-      }
-      const dir = join(pluginsDir, entry);
-      const manifestPath = join(dir, 'attestkern.plugin.json');
-      if (!existsSync(manifestPath)) {
-        continue;
-      }
-      const manifestText = RegistrySourcesShared.readManifestText(manifestPath);
-      const manifest = RegistrySourcesShared.parseManifest(manifestText);
-      const entryFile = manifest.entry ?? 'index.js';
-      try {
-        // 2026-11-11 审计 P1：entry 直取自磁盘上的**不可信清单**——绝对路径 / `..` /
-        // 反斜杠 / shell 元字符都会进 spawn 命令行（wrapCommand 场景）或跨目录 import。
-        // 白名单：相对 POSIX 路径段，仅安全字符集（含 `..` 段拒绝）——越界一律拒绝加载。
-        // 注意：校验必须在 try 内，否则一个坏 entry 会让整轮装载直接抛出、onError 收不到。
-        if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*\/?[A-Za-z0-9._-]*$/u.test(entryFile) || entryFile.includes('..') || entryFile.includes('\\')) {
-          throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
-            `插件 entry 非法（含路径穿越、绝对路径、反斜杠或 shell 元字符）：${String(JSON.stringify(entryFile))}`,
-          );
-        }
-        // `remote` 默认拒绝加载（需 `ATTESTKERN_ALLOW_REMOTE_PLUGINS=1` 显式放行）；**缺失/损坏的
-        // source** 按不可信处理但仍在 Worker 中加载——手工放进 pluginsDir 的本地插件通常不写
-        // source，直接拒绝会把「本地开发插件」一并打死（2026-10-21 口径修正）。
-        if (manifest.source === 'remote' && !remoteAllowed) {
-          throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
-            `远程插件默认不加载（需 Worker 进程隔离）；如确需加载请设 ATTESTKERN_ALLOW_REMOTE_PLUGINS=1`,
-          );
-        }
-        // 信任判定：默认工作区目录只认宿主安装记录；运维托管目录认可清单自述 bundled/local。
-        const trust = PluginLoader.hostTrustOf(entry, manifest.source, manifestText ?? '', trustStore);
-        if (trustStore !== undefined && !trust.trusted) {
-          log.warn('plugin.load.untrusted_source', {
-            plugin: entry,
-            isolation: 'worker',
-            reason: trust.reason,
-          });
-        }
-        const plugin: Plugin = trust.trusted
-          ? await PluginLoader.importPlugin(join(dir, entryFile))
-          : new RemotePlugin({
-              // 2026-11-12 审计 P2（M52）：manifest.name 是不可信 JSON——不过 safeName 白名单
-              // 就进 plugin-store 路径（`../` 逃逸）；安装路径已有 safeName，此处对齐。
-              name: PluginRegistry.sanitizeName(manifest.name ?? entry),
-              entryPath: join(dir, entryFile),
-              ...(manifest.version !== undefined ? { version: manifest.version } : {}),
-              ...(manifest.permissions !== undefined ? { permissions: manifest.permissions } : {}),
-              ...(workspaceRoot !== undefined ? { workspaceRoot } : {}),
-            });
-        await manager.register(plugin);
-        loaded.push(entry);
-      } catch (error) {
-        if (onError !== undefined) {
-          onError(entry, error);
-        } else {
-          throw error;
-        }
-      }
-    }
-    return loaded;
-  }
-
-  /**
-   * 目录是否「运维托管」：非默认工作区路径（自定义 `plugin.dir`）或调用方未给工作区根。
-   *
-   * 未给 `workspaceRoot` 时按自定义目录处理是**向后兼容**口径：直接调用本方法的宿主
-   * （CLI/测试/自定义装配）显式传的就是它自管的目录；默认工作区路径的调用方必须传
-   * `workspaceRoot`（运行时经 `PluginStackAssembler` 恒传）。
-   * @param pluginsDir 插件目录。
-   * @param workspaceRoot 工作区根（缺省 = 调用方自管目录）。
-   * @returns 运维托管为 true（不查宿主信任记录）。
-   */
-  private static isOperatorManagedDir(
-    pluginsDir: string,
-    workspaceRoot: string | undefined,
-  ): boolean {
-    if (workspaceRoot === undefined) {
-      return true;
-    }
-    return !PluginLoader.samePath(pluginsDir, join(workspaceRoot, ...PluginLoader.WORKSPACE_PLUGINS_REL));
-  }
-
-  /**
-   * 路径等价（Windows 大小写不敏感）。
-   * @param left 路径 a。
-   * @param right 路径 b。
-   * @returns 等价为 true。
-   */
-  private static samePath(left: string, right: string): boolean {
-    const a = resolve(left);
-    const b = resolve(right);
-    return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
-  }
-
-  /**
-   * 该插件是否可在**宿主进程内** import。
-   *
-   * - 运维托管目录：清单自述 bundled/local 即可（既有本地开发口径）。
-   * - 默认工作区目录：只认宿主安装记录（记录命中 + 摘要一致 + 安装来源为 bundled/local）。
-   *   记录缺失/损坏/摘要不符/来源为 remote ⇒ 不可信（由调用方转 Worker 并留日志）。
-   * @param name 安装目录名（记录键）。
-   * @param declaredSource 磁盘清单自述来源（不可信输入）。
-   * @param manifestText 磁盘清单原文。
-   * @param store 信任记录（运维托管目录为 undefined）。
-   * @returns 是否可信 + 不可信原因。
-   */
-  private static hostTrustOf(
-    name: string,
-    declaredSource: PluginManifest['source'],
-    manifestText: string,
-    store: PluginTrustStore | undefined,
-  ): { readonly trusted: boolean; readonly reason?: string | undefined } {
-    if (store === undefined) {
-      return { trusted: declaredSource === 'bundled' || declaredSource === 'local' };
-    }
-    const decision = store.decide(name, manifestText);
-    if (decision.trusted && (decision.source === 'bundled' || decision.source === 'local')) {
-      return { trusted: true };
-    }
-    return {
-      trusted: false,
-      reason: decision.trusted
-        ? `信任记录来源为 ${String(decision.source)}：非宿主同源（bundled/local）`
-        : `信任记录未背书（${String(decision.code ?? 'unknown')}）：${String(decision.detail)}`,
-    };
+    const loader = new InstalledPluginLoader(PluginLoader.remotePluginsAllowed());
+    return loader.load(manager, pluginsDir, { onError, only, workspaceRoot, trustHome });
   }
 }

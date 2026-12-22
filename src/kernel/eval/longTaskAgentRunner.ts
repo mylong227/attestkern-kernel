@@ -36,26 +36,30 @@ const TRANSCRIPT_LIMIT = 100_000;
  * 编排语义，生产可接内核 `Agent` 或任意外部 harness。
  */
 export class LongTaskAgentRunner {
-  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
-  /* v8 ignore next */
-  private constructor() {}
+  private readonly files: Pick<typeof import('node:fs'), 'existsSync' | 'mkdirSync' | 'rmSync'>;
+  private readonly now: () => number;
+
+  public constructor(files: LongTaskAgentRunner['files'], now: LongTaskAgentRunner['now']) {
+    this.files = files;
+    this.now = now;
+  }
 
   /**
    * 跑一批任务（每任务 k 次）。
    * @param options 任务、目录、注入 runner 与重复次数。
    * @returns 逐任务结果 + 聚合 + 失败拆解。
    */
-  public static async run(options: LongTaskAgentRunnerOptions): Promise<LongTaskAgentReport> {
+  public async run(options: LongTaskAgentRunnerOptions): Promise<LongTaskAgentReport> {
     const k = Math.max(1, options.k ?? 1);
     const scale = options.timeoutScale ?? 1;
     const fixturesRoot = join(options.tasksDir, 'fixtures');
     const verifiersRoot = join(options.tasksDir, 'verifiers');
-    mkdirSync(options.rootDir, { recursive: true });
+    this.files.mkdirSync(options.rootDir, { recursive: true });
     const tasks: LongTaskAgentTaskReport[] = [];
     for (const spec of options.specs) {
       const runs: LongTaskRun[] = [];
       for (let index = 0; index < k; index += 1) {
-        const run = await LongTaskAgentRunner.runOne({
+        const run = await this.runOne({
           spec,
           fixturesRoot,
           verifiersRoot,
@@ -93,7 +97,7 @@ export class LongTaskAgentRunner {
    * @param deps 任务与依赖。
    * @returns 一次运行结果。
    */
-  private static async runOne(deps: {
+  private async runOne(deps: {
     readonly spec: LongTaskSpec;
     readonly fixturesRoot: string;
     readonly verifiersRoot: string;
@@ -111,7 +115,7 @@ export class LongTaskAgentRunner {
       initGit: true,
     });
     const verifier = resolve(deps.verifiersRoot, `${deps.spec.id}.mjs`);
-    const started = performance.now();
+    const started = this.now();
     let outcome: LongTaskAgentOutput;
     try {
       outcome = await deps.agent({
@@ -125,7 +129,7 @@ export class LongTaskAgentRunner {
         exitCode: 1,
         timedOut: false,
         tokens: 0,
-        wallMs: Math.round(performance.now() - started),
+        wallMs: Math.round(this.now() - started),
         transcript: `agent error: ${ErrorMessage.of(error)}`,
       };
     }
@@ -136,7 +140,7 @@ export class LongTaskAgentRunner {
       exitCode: -1,
       output: `verify error: ${ErrorMessage.of(error)}`,
     }));
-    const missingFiles = deps.spec.expectedFiles.filter((file) => !existsSync(join(sandbox.dir, file)));
+    const missingFiles = deps.spec.expectedFiles.filter((file) => !this.files.existsSync(join(sandbox.dir, file)));
     const run: LongTaskRun = {
       // 任务成功 = **机械验收通过且声明产物在位**。退出码/预算截断属于成本与限制信号：
       // 2026-11-15 实测 batch-rename 第 2 次运行已通过 verify、产物齐全，却因 token 预算
@@ -158,8 +162,10 @@ export class LongTaskAgentRunner {
       ),
     };
     if (!deps.keepSandboxes) {
-      rmSync(sandbox.dir, { recursive: true, force: true });
+      this.files.rmSync(sandbox.dir, { recursive: true, force: true });
     }
     return run;
   }
 }
+
+export const longTaskAgentRunner = new LongTaskAgentRunner({ existsSync, mkdirSync, rmSync }, () => performance.now());

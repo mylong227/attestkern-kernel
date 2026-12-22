@@ -18,8 +18,8 @@ import { isIP } from 'node:net';
 import { EgressBlockedError } from './egressBlockedError.ts';
 import { IpAddress } from '../../util/ipAddress.ts';
 import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from '../../security/ssrfPolicy.ts';
-import { EgressPolicy } from '../../security/egressPolicy.ts';
-import { PinnedFetch } from '../../security/pinnedFetch.ts';
+import { egressPolicy } from '../../security/egressPolicy.ts';
+import { pinnedFetch } from '../../security/pinnedFetch.ts';
 import { ConfigError } from '../../config/configError/configError.ts';
 import { NETWORK_EGRESS_SHAPE } from '../../config/configFieldSpecs.ts';
 import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
@@ -120,7 +120,7 @@ export class NetworkEgressGuard {
   public async resolveAllowed(url: string | URL): Promise<readonly string[]> {
     const text = this.stringify(url);
     this.assertAllowed(url);
-    const verdict = await EgressPolicy.resolve(text, {
+    const verdict = await egressPolicy.resolve(text, {
       env: {}, lookup: this.lookup,
       ssrf: { allowPrivate: !this.blockPrivate, allowMetadata: false, policy: this.policy },
     });
@@ -150,7 +150,7 @@ export class NetworkEgressGuard {
       for (let hop = 0; ; hop += 1) {
         current.signal.throwIfAborted();
         const addresses = await this.resolveAllowed(current.url);
-        const response = await PinnedFetch.run(current, {}, addresses, original);
+        const response = await pinnedFetch.run(current, {}, addresses, original);
         const location = response.headers.get('location');
         if (location === null || ![301, 302, 303, 307, 308].includes(response.status) ||
             current.redirect === 'manual') {

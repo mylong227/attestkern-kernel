@@ -1,7 +1,7 @@
-import { existsSync } from 'node:fs';
+import { pluginFiles } from './pluginFiles.ts';
 import { join } from 'node:path';
 import { Manifest, type PluginDescriptor, type PluginManifest } from './manifest.ts';
-import { RegistrySourcesShared, type RegistrySource } from './registrySourcesShared.ts';
+import type { RegistrySource } from './registrySourcesShared.ts';
 import { log } from '../util/logger.ts';
 
 /**
@@ -30,12 +30,12 @@ export class LocalDirSource implements RegistrySource {
    */
   public async search(query?: string): Promise<PluginDescriptor[]> {
     const out: PluginDescriptor[] = [];
-    for (const entry of RegistrySourcesShared.safeReaddir(this.dir)) {
+    for (const entry of pluginFiles.entries(this.dir) ?? []) {
       const manifestPath = join(this.dir, entry, 'attestkern.plugin.json');
-      if (!existsSync(manifestPath)) {
+      if (!pluginFiles.exists(manifestPath)) {
         continue;
       }
-      const manifest = RegistrySourcesShared.readManifest(manifestPath);
+      const manifest = pluginFiles.readManifest(manifestPath);
       // 描述符必须有可比较的 name（`manifestMatches`/`search`/`install` 都按名索引）；
       // 坏清单在这里被就地降级为「该条不可用」，不污染其它条目。
       if (!LocalDirSource.isUsable(manifest)) {

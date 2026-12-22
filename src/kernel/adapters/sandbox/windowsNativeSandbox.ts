@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
 import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
-import { AttestCliLocator } from '../../native/attestCliLocator.ts';
+import { attestCliLocator } from '../../native/attestCliLocator.ts';
 import { RestrictedSandbox } from './restrictedSandbox.ts';
 import { SandboxWritableRoot } from './sandboxWritableRoot.ts';
-import { StaleTempSweep } from './staleTempSweep.ts';
+import { SandboxExitCleanup, processSandboxCleanup } from './sandboxExitCleanup.ts';
+import { staleTempSweep } from './staleTempSweep.ts';
 import type { WindowsNativeSandboxDeps } from "./windowsNativeSandbox/windowsNativeSandboxDeps.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { WindowsNativeSandboxDeps } from "./windowsNativeSandbox/windowsNativeSandboxDeps.ts";
@@ -37,41 +38,7 @@ const STALE_SWEEP_LIMIT = 256;
  * 构造期清扫上次强杀残留。
  */
 export class WindowsNativeSandbox implements SandboxPort {
-  /** 待清理的命令文件（进程退出时删除；Windows 无 delete-on-close 语义）。 */
-  private static readonly pendingScripts = new Set<string>();
-  /** 是否已注册退出清理（只注册一次）。 */
-  private static cleanupRegistered = false;
-
-  /**
-   * 登记命令文件并在首次使用时注册退出清理。
-   * @param script 命令文件绝对路径。
-   * @returns 无返回值。
-   */
-  private static trackScript(script: string): void {
-    WindowsNativeSandbox.pendingScripts.add(script);
-    if (WindowsNativeSandbox.cleanupRegistered) return;
-    WindowsNativeSandbox.cleanupRegistered = true;
-    process.once('exit', () => {
-      // 集成边界：退出钩子只在进程真正退出时执行；清理逻辑由 cleanupPendingScripts 直接覆盖。
-      /* v8 ignore next 1 */
-      WindowsNativeSandbox.cleanupPendingScripts();
-    });
-  }
-
-  /**
-   * 删除全部待清理命令文件（进程退出钩子调用；独立成方法以便单测直接驱动）。
-   * @returns 无返回值
-   */
-  private static cleanupPendingScripts(): void {
-    for (const file of WindowsNativeSandbox.pendingScripts) {
-      try {
-        unlinkSync(file);
-      } catch {
-        /* 已删/不可删：退出阶段不抛。 */
-      }
-    }
-    WindowsNativeSandbox.pendingScripts.clear();
-  }
+  private readonly exitCleanup: SandboxExitCleanup;
 
   /** 端口名（与 profile 一致）。 */
   public readonly name = 'windows-native';
@@ -93,9 +60,10 @@ export class WindowsNativeSandbox implements SandboxPort {
    */
   public constructor(workspaceRoot: string, deps: WindowsNativeSandboxDeps = {}) {
     this.workspaceRoot = workspaceRoot;
+    this.exitCleanup = deps.exitCleanup ?? processSandboxCleanup;
     this.policy = new RestrictedSandbox({ workspaceRoot });
     this.platform = deps.platform ?? process.platform;
-    this.locateCli = deps.locateCli ?? (() => AttestCliLocator.locate());
+    this.locateCli = deps.locateCli ?? (() => attestCliLocator.locate());
     WindowsNativeSandbox.sweepStaleScripts();
   }
 
@@ -105,7 +73,9 @@ export class WindowsNativeSandbox implements SandboxPort {
    * @returns 绑定新根的 sandbox。
    */
   public rescope(workspaceRoot: string): SandboxPort {
-    return new WindowsNativeSandbox(workspaceRoot, { platform: this.platform, locateCli: this.locateCli });
+    return new WindowsNativeSandbox(workspaceRoot, {
+      platform: this.platform, locateCli: this.locateCli, exitCleanup: this.exitCleanup,
+    });
   }
 
   /**
@@ -139,8 +109,8 @@ export class WindowsNativeSandbox implements SandboxPort {
     // 随机后缀 + `wx`：文件名不可预测，且不跟随预放置的同名链接/文件。
     const script = join(SCRIPT_DIR, `${SCRIPT_PREFIX}${hash}-${randomUUID().slice(0, 8)}.txt`);
     writeFileSync(script, command, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
-    WindowsNativeSandbox.trackScript(script);
     this.trackArtifact(command, cwd, script);
+    this.exitCleanup.track(this);
     const commandSha256 = createHash('sha256').update(command, 'utf8').digest('hex');
     return [
       WindowsNativeSandbox.quote(binary),
@@ -169,8 +139,9 @@ export class WindowsNativeSandbox implements SandboxPort {
       return;
     }
     for (const script of scripts) {
-      WindowsNativeSandbox.removeScript(script);
+      this.removeScript(script);
     }
+    if (this.artifacts.size === 0) this.exitCleanup.release(this);
   }
 
   /**
@@ -180,19 +151,19 @@ export class WindowsNativeSandbox implements SandboxPort {
   public dispose(): void {
     for (const scripts of this.artifacts.values()) {
       for (const script of scripts) {
-        WindowsNativeSandbox.removeScript(script);
+        this.removeScript(script);
       }
     }
     this.artifacts.clear();
+    this.exitCleanup.release(this);
   }
 
-  /** 删除一个命令文件并从全局待清理集合摘除（失败静默）。 */
-  private static removeScript(script: string): void {
-    WindowsNativeSandbox.pendingScripts.delete(script);
+  /** 删除本实例的命令文件，失败时交给下次启动的陈旧文件清扫。 */
+  private removeScript(script: string): void {
     try {
       unlinkSync(script);
     } catch {
-      // 已被删除/被占用：退出钩子还会兜底，不改变命令结果。
+      // 已被删除/被占用：不改变命令结果。
     }
   }
 
@@ -211,7 +182,7 @@ export class WindowsNativeSandbox implements SandboxPort {
 
   /** 构造期 best-effort 清扫上次强杀残留的命令文件。 */
   private static sweepStaleScripts(): void {
-    StaleTempSweep.sweep({
+    staleTempSweep.sweep({
       root: SCRIPT_DIR,
       prefix: SCRIPT_PREFIX,
       ageMs: STALE_SCRIPT_AGE_MS,

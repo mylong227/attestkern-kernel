@@ -1,10 +1,10 @@
 /**
  * 覆盖补测（续）：`ShellProcessRunner` 的「DLL 初始化失败 → 继承控制台重试」两段式。
  *
- * 单独成文件：`consoleInheritRequired` 是**进程内一次性静态状态**，与常规用例隔离才能
- * 断言「首次 false → 失败后 true → 后续直走继承形态」。spawn 全程是假子进程。
+ * 使用假子进程验证首次回退、同环境复用和跨环境隔离。
  */
 import assert from 'node:assert/strict';
+import { ShellConsolePolicy } from '../../../../src/kernel/adapters/tool/shell/shellConsolePolicy.ts';
 import { EventEmitter } from 'node:events';
 import { beforeEach, test, vi } from 'vitest';
 
@@ -48,10 +48,11 @@ const options = {
 } as const;
 
 test('首次 DLL 初始化失败 ⇒ 不带 windowsHide 重试一次，并如实标记 consoleFallback', async () => {
-  assert.equal(ShellProcessRunner.needsConsoleInheritance(), false);
   const first = nextChild();
   const second = nextChild();
-  const runner = new ShellProcessRunner(vi.fn());
+  const policy = new ShellConsolePolicy();
+  const runner = new ShellProcessRunner(vi.fn(), policy);
+  assert.equal(runner.needsConsoleInheritance(), false);
 
   const pending = runner.run('echo hi', options);
   first.emit('close', -1073741502, null);
@@ -70,23 +71,26 @@ test('首次 DLL 初始化失败 ⇒ 不带 windowsHide 重试一次，并如实
   const secondOptions = (core.spawn.mock.calls[1] as unknown[])[2] as { windowsHide?: boolean };
   assert.equal(firstOptions.windowsHide, true);
   assert.equal(secondOptions.windowsHide, false);
-  assert.equal(ShellProcessRunner.needsConsoleInheritance(), true);
+  assert.equal(runner.needsConsoleInheritance(), true);
+  assert.equal(new ShellProcessRunner(vi.fn(), policy).needsConsoleInheritance(), true);
+  assert.equal(new ShellProcessRunner(vi.fn()).needsConsoleInheritance(), false);
 });
 
 test('学习到环境事实后：后续执行直接走继承控制台（只 spawn 一次）', async () => {
   const child = nextChild();
-  const runner = new ShellProcessRunner(vi.fn());
+  const policy = new ShellConsolePolicy();
+  policy.requireInheritance();
+  const runner = new ShellProcessRunner(vi.fn(), policy);
   const pending = runner.run('echo hi', options);
   child.emit('close', 0, null);
   await pending;
   assert.equal(core.spawn.mock.calls.length, 1);
   const spawnOptions = (core.spawn.mock.calls[0] as unknown[])[2] as { windowsHide?: boolean };
   assert.equal(spawnOptions.windowsHide, false);
-  assert.equal(ShellProcessRunner.needsConsoleInheritance(), true);
+  assert.equal(runner.needsConsoleInheritance(), true);
 });
 
 test('非 DLL 形态（有输出 / 超时 / 截断）不触发重试', async () => {
-  // 静态状态已被前序用例置 true，本用例先按「已学习」路径直接返回，验证不再二段。
   const child = nextChild();
   const runner = new ShellProcessRunner(vi.fn());
   const pending = runner.run('x', options);
@@ -94,5 +98,6 @@ test('非 DLL 形态（有输出 / 超时 / 截断）不触发重试', async () 
   child.emit('close', 3221225794, null);
   const result = await pending;
   assert.equal(result.consoleFallback, undefined);
+  assert.equal(runner.needsConsoleInheritance(), false);
   assert.equal(core.spawn.mock.calls.length, 1);
 });

@@ -6,19 +6,25 @@
  * - 直接构造 `AttestRuntime` 且不注入 envSnapshot 的测试夹具仍可工作（Agent 回退当前 env）。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { AutoApproval, MemoryStorage, MockModel, PassthroughSandbox, SilentEventPort } from '../../../src/index.ts';
-import { ConfigFactory } from '../../../src/kernel/config/configFactory.ts';
+import { AttestKernel, AutoApproval, MemoryStorage, MockModel, PassthroughSandbox, SilentEventPort } from '../../../src/index.ts';
+import { configFile } from '../../../src/kernel/config/configFile.ts';
+import { ConfigSections } from '../../../src/kernel/config/configSections.ts';
+import { ConfigFactory, type AttestConfig } from '../../../src/kernel/config/configFactory.ts';
 import { Runtime } from '../../../src/kernel/composition/runtime.ts';
 import { ENV, KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';
 import { AdapterCombinationGuard } from '../../../src/embed.ts';
 
-const buildConfig = (workspaceRoot: string): ReturnType<typeof ConfigFactory.build> =>
+const buildConfig = (
+  workspaceRoot: string,
+  options: Pick<AttestConfig, 'agentIdentity' | 'delegationSigner' | 'longTermMemoryGovernance'> = {},
+): ReturnType<typeof ConfigFactory.build> =>
   ConfigFactory.build({
+    ...options,
     workspaceRoot,
     maxSteps: 1,
     model: new MockModel(),
@@ -57,6 +63,75 @@ test('组合根冻结 env 快照：快照值来自创建时环境，运行期改
   }
 });
 
+test('真实主回合和委派回合使用同一份启动环境与 HTTP 限额', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'runtime-turn-snapshot-'));
+  const observed: Array<string | undefined> = [];
+  try {
+    const env = { [ENV.home]: root, [ENV.review]: 'off', ATTESTKERN_HTTP_MAX_CONNECTIONS: '23' };
+    const kernel = await KernelEnv.withSnapshot(env, () => AttestKernel.create({
+      workspaceRoot: root,
+      receipts: false,
+      telemetry: false,
+      storage: new MemoryStorage(),
+      config: { events: new SilentEventPort(), modelRetry: false },
+      model: {
+        name: 'observe-startup',
+        generate: async () => {
+          observed.push(KernelEnv.raw(ENV.home));
+          return { text: 'ok' };
+        },
+      },
+    }));
+    try {
+      env[ENV.home] = 'changed';
+      await KernelEnv.withSnapshot({ [ENV.home]: 'another', ATTESTKERN_HTTP_MAX_CONNECTIONS: '55' }, async () => {
+        assert.equal(kernel.runtime.host?.limits.httpMaxConnections(), 23);
+        await kernel.runTask('Reply with ok.');
+        const parentCalls = observed.length;
+        assert.ok(parentCalls > 0);
+        const result = await kernel.runtime.tools.execute(
+          { id: 'delegate', name: 'subagent', arguments: { task: 'Reply with ok.' } },
+          { workspaceRoot: root, sessionId: 'parent' },
+        );
+        assert.ok(result.ok, JSON.stringify(result));
+        assert.ok(observed.length > parentCalls);
+        assert.ok(observed.every((value) => value === root));
+      });
+    } finally {
+      await kernel.close();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
+test('分步启动沿用构建配置时的环境，并隔离并发实例', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'runtime-env-snapshot-'));
+  const start = async (name: string, ms: number): Promise<void> => {
+    const env = { [ENV.home]: name, [ENV.loopMaxMs]: String(ms), [ENV.intentPolicy]: 'enforce' };
+    const config = KernelEnv.withSnapshot(env, () => buildConfig(root));
+    env[ENV.home] = 'changed-after-build';
+    const runtime = await KernelEnv.withSnapshot({}, () => Runtime.createRuntime(config));
+    try {
+      assert.equal(runtime.envSnapshot?.[ENV.home], name);
+      assert.equal(runtime.host?.env.raw(ENV.home), name);
+      assert.equal(runtime.host?.env.current(), runtime.envSnapshot);
+      assert.equal(runtime.flags?.loopMaxMs, ms);
+      assert.equal(runtime.intentPolicyMode, 'enforce');
+      assert.equal(Object.isFrozen(runtime.flags), true);
+      assert.equal(Object.isFrozen(config), true);
+      assert.equal(Object.hasOwn(config, 'envSnapshot'), false);
+    } finally {
+      await runtime.dispose?.();
+    }
+  };
+  try {
+    await Promise.all([start('first-home', 111), start('second-home', 222)]);
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
 test('组合根 env 快照含完整环境表（继承 process.env 而非仅 ATTESTKERN_*）', async () => {
   const root = mkdtempSync(join(tmpdir(), 'runtime-env-snapshot-'));
   try {
@@ -69,6 +144,117 @@ test('组合根 env 快照含完整环境表（继承 process.env 而非仅 ATTE
     assert.equal(snapshot.PATH, '/probe/path', '非 ATTESTKERN_* 的键也须进快照（子进程环境契约需要）');
     assert.equal(snapshot[ENV.repoMap], '1');
     await runtime.dispose?.();
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
+test('SDK 启动优先级为显式参数、文件配置、环境、默认值，保留零值与 false', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'runtime-priority-'));
+  try {
+    const path = join(root, 'attestkern.json');
+    writeFileSync(path, JSON.stringify({ maxSteps: 8 }));
+    const file = configFile.load(path);
+    const cases = [
+      { explicit: 0, file: file.maxSteps, env: 'invalid', expected: 0 },
+      { explicit: 3, file: file.maxSteps, env: '13', expected: 3 },
+      { explicit: undefined, file: file.maxSteps, env: '13', expected: 8 },
+      { explicit: undefined, file: undefined, env: '13', expected: 13 },
+      { explicit: undefined, file: undefined, env: '  ', expected: 0 },
+      { explicit: undefined, file: undefined, env: undefined, expected: 0 },
+    ];
+    for (const row of cases) {
+      const env = { [ENV.maxSteps]: row.env, [ENV.approvalSuspend]: '1', [ENV.nativeTokenAccounting]: '1' };
+      const kernel = await KernelEnv.withSnapshot(env, () => AttestKernel.create({
+        workspaceRoot: root,
+        ...(row.explicit === undefined ? {} : { maxSteps: row.explicit }),
+        model: new MockModel(),
+        storage: new MemoryStorage(),
+        config: {
+          ...(row.file === undefined ? {} : { maxSteps: row.file }),
+          events: new SilentEventPort(),
+          approvalSuspend: false,
+          nativeTokenAccounting: false,
+        },
+        receipts: false,
+        telemetry: false,
+      }));
+      try {
+        assert.equal(kernel.config.maxSteps, row.expected);
+        assert.equal(kernel.config.auditRecords, true);
+        assert.equal(kernel.config.effectJournal, true);
+        assert.equal(kernel.config.ctaMode, 'shadow');
+        assert.equal(kernel.config.approvalSuspend, false);
+        assert.equal(kernel.config.nativeTokenAccounting, false);
+      } finally {
+        await kernel.close();
+      }
+    }
+    await assert.rejects(KernelEnv.withSnapshot({ [ENV.maxSteps]: 'invalid' }, () =>
+      AttestKernel.create({ workspaceRoot: root, receipts: false, telemetry: false })), /MAX_STEPS/);
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
+test('每次启动只构造一个默认签发身份和一份配置视图，不同实例互不共享', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'config-sections-'));
+  try {
+    const agentIdentity = { agentRuntimeId: 'config-snapshot' };
+    const config = buildConfig(root, { agentIdentity });
+    const second = buildConfig(root, { agentIdentity, delegationSigner: config.identity });
+    const runtime = await Runtime.createRuntime(config);
+    const other = await Runtime.createRuntime(second);
+    try {
+      assert.ok(config.identity);
+      assert.equal(config.delegationSigner, config.identity);
+      assert.ok(second.identity);
+      assert.notEqual(second.identity, config.identity);
+      assert.equal(second.delegationSigner, config.identity);
+      assert.equal(config.auditRecords, undefined);
+      assert.equal(config.effectJournal, undefined);
+      assert.equal(config.ctaMode, undefined);
+      const view = ConfigSections.view(config);
+      assert.equal(ConfigSections.view(config), view);
+      assert.equal(ConfigSections.of(config, 'security'), view.security);
+      assert.equal(view.security.delegationSigner, config.identity);
+      assert.notEqual(ConfigSections.view(second), view);
+      const changed = { ...config, maxSteps: 42 };
+      assert.equal(ConfigSections.of(changed, 'tools').maxSteps, 42);
+      assert.equal(view.tools.maxSteps, 1);
+    } finally {
+      await Promise.all([runtime.dispose?.(), other.dispose?.()]);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
+test('运行配置默认保留记忆准入保护，独立存储的环境回退不改变主实例', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'config-memory-'));
+  try {
+    const fact = {
+      id: 'start', text: 'workspace policy', source: 'tool' as const, importance: 3,
+      sessionId: 'config-memory', createdAt: '2026-11-09T00:00:00.000Z',
+    };
+    for (const governance of [undefined, true, false]) {
+      const config = KernelEnv.withSnapshot(
+        { [ENV.memoryGovernance]: governance === false ? '1' : '0' },
+        () => buildConfig(root, { longTermMemoryGovernance: governance }),
+      );
+      const runtime = await Runtime.createRuntime(config);
+      try {
+        config.longTermMemory.remember(fact);
+        const stored = config.longTermMemory.get(fact.id);
+        assert.ok(stored);
+        assert.equal(stored.provenance !== undefined, governance !== false);
+        if (governance !== false) {
+          assert.throws(() => config.longTermMemory.remember({ ...fact, id: 'copy' }), /MEMORY_REJECTED/);
+        }
+      } finally {
+        await runtime.dispose?.();
+      }
+    }
   } finally {
     rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }

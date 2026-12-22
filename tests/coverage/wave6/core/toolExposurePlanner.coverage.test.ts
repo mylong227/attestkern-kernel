@@ -9,9 +9,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ToolExposurePlanner } from '../../../../src/kernel/core/toolExposurePlanner.ts';
-import { ToolExposureLexicon } from '../../../../src/kernel/core/toolExposureLexicon/toolExposureLexicon.ts';
+import { TextCatalog } from '../../../../src/kernel/util/textCatalog.ts';
+import { ToolExposureLexicon, toolExposureLexicon } from '../../../../src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts';
 import { ENV } from '../../../../src/kernel/config/kernelEnv.ts';
-import type { ToolCategory } from '../../../../src/kernel/core/toolExposureLexicon/toolCategory.ts';
+import type { ToolCategory } from '../../../../src/kernel/util/toolExposureLexicon/toolCategory.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 
 /** 造工具定义。 */
@@ -27,6 +28,8 @@ const categoriesOf = (): readonly ToolCategory[] => [
   { id: 'media', hint: 'media', keywords: ['media', '媒体'], tools: ['image_resize'] },
 ];
 
+const planner = new ToolExposurePlanner(toolExposureLexicon);
+
 test('ToolExposurePlanner.modeFromEnv：off/monotonic/其它归一 plan（大小写/空白不敏感）', () => {
   assert.equal(ToolExposurePlanner.modeFromEnv({}), 'plan');
   assert.equal(ToolExposurePlanner.modeFromEnv({ [ENV.toolExposure]: ' OFF ' }), 'off');
@@ -35,19 +38,19 @@ test('ToolExposurePlanner.modeFromEnv：off/monotonic/其它归一 plan（大小
 });
 
 test('ToolExposurePlanner.plan：空工具表与无类别命中都 fail-safe 全量可见', () => {
-  const empty = ToolExposurePlanner.plan({ taskText: '任意', tools: [] });
+  const empty = planner.plan({ taskText: '任意', tools: [] });
   assert.deepEqual(empty.visible, []);
   assert.deepEqual(empty.deferred, []);
   assert.match(empty.reason, /无工具|全部/u);
 
-  const noHit = ToolExposurePlanner.plan({ taskText: '完全无关的文本', tools: ['read_file', 'shell'] });
+  const noHit = planner.plan({ taskText: '完全无关的文本', tools: ['read_file', 'shell'] });
   assert.deepEqual(noHit.visible, ['read_file', 'shell']);
   assert.deepEqual(noHit.deferred, []);
   assert.deepEqual(noHit.matchedCategories, []);
 });
 
 test('ToolExposurePlanner.plan：类别命中 + 未登记恒可见 + alwaysVisible 恒可见；输出升序', () => {
-  const plan = ToolExposurePlanner.plan({
+  const plan = planner.plan({
     taskText: '请读取文件并修改',
     tools: ['write_file', 'shell', 'read_file', 'mystery', 'tool_search'],
     categories: categoriesOf(),
@@ -64,7 +67,7 @@ test('ToolExposurePlanner.plan：BM25 检索只增不减；topK<=0 或缺文本�
     ['shell', 'run shell command'],
     ['image_resize', 'resize image media'],
   ]);
-  const retrieved = ToolExposurePlanner.plan({
+  const retrieved = planner.plan({
     taskText: 'resize image file',
     tools,
     categories: categoriesOf(),
@@ -72,7 +75,7 @@ test('ToolExposurePlanner.plan：BM25 检索只增不减；topK<=0 或缺文本�
   });
   assert.ok(retrieved.visible.includes('image_resize'), '检索必须把描述相关但类别未命中的工具捞回');
 
-  const noTopK = ToolExposurePlanner.plan({
+  const noTopK = planner.plan({
     taskText: 'resize image file',
     tools,
     categories: categoriesOf(),
@@ -81,12 +84,12 @@ test('ToolExposurePlanner.plan：BM25 检索只增不减；topK<=0 或缺文本�
   });
   assert.equal(noTopK.visible.includes('image_resize'), false);
 
-  const noTexts = ToolExposurePlanner.plan({ taskText: 'resize image file', tools, categories: categoriesOf() });
+  const noTexts = planner.plan({ taskText: 'resize image file', tools, categories: categoriesOf() });
   assert.equal(noTexts.visible.includes('image_resize'), false);
 });
 
 test('ToolExposurePlanner.plan：CJK 关键词按子串命中（二元组分词不丢中文）', () => {
-  const plan = ToolExposurePlanner.plan({
+  const plan = planner.plan({
     taskText: '执行命令',
     tools: ['shell', 'read_file'],
     categories: categoriesOf(),
@@ -111,7 +114,7 @@ test('ToolExposurePlanner.retrieve 边界：空文本语料 / 无有效词元 / 
     { id: 'shellcat', hint: 'shell', keywords: ['shell'], tools: ['shell'] },
   ];
   // toolTexts 为空 Map（已定义但无文档）⇒ 不检索。
-  const emptyTexts = ToolExposurePlanner.plan({
+  const emptyTexts = planner.plan({
     taskText: '读取文件',
     tools: ['read_file', 'shell'],
     categories,
@@ -120,7 +123,7 @@ test('ToolExposurePlanner.retrieve 边界：空文本语料 / 无有效词元 / 
   assert.equal(emptyTexts.deferred.includes('shell'), true);
 
   // 关键词是非字母数字：类别命中但查询词元为空 ⇒ 检索短路。
-  const punctuation = ToolExposurePlanner.plan({
+  const punctuation = planner.plan({
     taskText: '!!',
     tools: ['shell', 'read_file'],
     categories: [{ id: 'punctuation', hint: 'punctuation', keywords: ['!!'], tools: ['shell'] }],
@@ -129,7 +132,7 @@ test('ToolExposurePlanner.retrieve 边界：空文本语料 / 无有效词元 / 
   assert.equal(punctuation.matchedCategories.includes('punctuation'), true);
 
   // 空关键词跳过 + 纯 CJK 关键词（ascii 正则为 null 的分支）。
-  const cjkOnly = ToolExposurePlanner.plan({
+  const cjkOnly = planner.plan({
     taskText: '执行命令',
     tools: ['shell', 'read_file'],
     categories: [{ id: 'cn', hint: 'cn', keywords: ['', '命令'], tools: ['shell'] }],
@@ -138,7 +141,7 @@ test('ToolExposurePlanner.retrieve 边界：空文本语料 / 无有效词元 / 
 
   // 分词缓存超 512 条淘汰最旧（不抛、结果仍正确）。
   for (let index = 0; index < 513; index += 1) {
-    ToolExposurePlanner.plan({
+    planner.plan({
       taskText: `文件${index} 处理`,
       tools: ['read_file'],
       categories,
@@ -193,30 +196,21 @@ test('ToolExposurePlanner.schemaTextOf：undefined/null/原始值/对象与身�
 });
 
 test('ToolExposureLexicon：默认词表可加载；reason 占位符替换；非法词表 fail-closed', async () => {
-  assert.ok(ToolExposureLexicon.categories().length > 0);
-  assert.equal(typeof ToolExposureLexicon.reason('matched', { categories: 'x', kept: '1', total: '2', supplement: '0', deferred: '1' }), 'string');
+  assert.ok(toolExposureLexicon.categories().length > 0);
+  assert.equal(typeof toolExposureLexicon.reason('matched', { categories: 'x', kept: '1', total: '2', supplement: '0', deferred: '1' }), 'string');
 
-  const { TextCatalog } = await import('../../../../src/kernel/util/textCatalog.ts');
-  const store = ToolExposureLexicon as unknown as { data: unknown };
-  const original = store.data;
-  try {
-    const invalidCases = [
-      { categories: [{ id: ' ', keywords: ['x'], tools: [] }], reasons: {} },
-      { categories: [{ id: 'dup', keywords: ['x'], tools: [] }, { id: 'dup', keywords: ['y'], tools: [] }], reasons: {} },
-      { categories: [{ id: 'nokw', keywords: [], tools: [] }], reasons: {} },
-      { categories: [{ id: 'unknown', keywords: ['x'], tools: ['not_a_tool'] }], reasons: {} },
-      { categories: [], reasons: {} },
-    ];
-    for (const invalid of invalidCases) {
-      store.data = undefined;
-      const spy = (await import('vitest')).vi.spyOn(TextCatalog, 'load').mockReturnValue(invalid as never);
-      try {
-        assert.throws(() => ToolExposureLexicon.load());
-      } finally {
-        spy.mockRestore();
-      }
-    }
-  } finally {
-    store.data = original;
+  const reasons = { noTools: 'none', matched: 'match', noCategoryHit: 'other' };
+  const valid = { id: 'x', hint: 'example', keywords: ['x'], tools: ['read_file'] };
+  const invalidCases = [
+    [{ ...valid, id: ' ' }],
+    [valid, { ...valid, keywords: ['y'] }],
+    [{ ...valid, keywords: [] }],
+    [{ ...valid, tools: ['not_a_tool'] }],
+    [],
+  ];
+  for (const categories of invalidCases) {
+    const catalog = new TextCatalog({ json: () => ({ categories, reasons }) });
+    assert.throws(() => new ToolExposureLexicon(catalog));
   }
+  assert.throws(() => new ToolExposureLexicon(new TextCatalog({ json: () => ({}) })));
 });

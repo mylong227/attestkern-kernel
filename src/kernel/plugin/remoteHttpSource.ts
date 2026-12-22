@@ -1,6 +1,6 @@
 import { Manifest, type PluginDescriptor, type PluginManifest } from './manifest.ts';
 import {
-  RegistrySourcesShared,
+  registryTransport,
   type RemoteFetcher,
   type RegistrySource,
 } from './registrySourcesShared.ts';
@@ -16,7 +16,7 @@ export class RemoteHttpSource implements RegistrySource {
   /** @param indexUrl 索引地址 @param fetcher 可注入拉取器（测试用） */
   public constructor(
     private readonly indexUrl: string,
-    private readonly fetcher: RemoteFetcher = RegistrySourcesShared.httpsJson,
+    private readonly fetcher: RemoteFetcher = registryTransport.httpsJson,
   ) {}
 
   /**

@@ -19,7 +19,7 @@ import { BudgetStatusTool } from '../../../../src/kernel/adapters/tool/meta/budg
 import { ToolSearchTool } from '../../../../src/kernel/adapters/tool/meta/toolSearchTool.ts';
 import { MemorySearchTool } from '../../../../src/kernel/adapters/tool/memory/memorySearchTool.ts';
 import { ProcessTreeKiller } from '../../../../src/kernel/adapters/tool/shell/processTreeKiller.ts';
-import { PtyCapability } from '../../../../src/kernel/adapters/tool/shell/ptyCapability.ts';
+import { ptyCapability } from '../../../../src/kernel/adapters/tool/shell/ptyCapability.ts';
 import { ShellChildEnv } from '../../../../src/kernel/adapters/tool/shell/shellChildEnv.ts';
 import { ShellCommandPolicy } from '../../../../src/kernel/adapters/tool/shell/shellCommandPolicy.ts';
 import { ShellInteractiveTool } from '../../../../src/kernel/adapters/tool/shell/shellInteractiveTool.ts';
@@ -249,11 +249,11 @@ test('ShellChildEnv：紧随 --require 的代理 shim 被整对剔除', async ()
 
 test('PtyCapability：PATH 缺省为空串时候选目录仅剩兜底目录', () => {
   const dirs = (
-    PtyCapability as unknown as {
+    ptyCapability as unknown as {
       defaultSearchDirs(env: Readonly<Record<string, string | undefined>>): readonly string[];
     }
   ).defaultSearchDirs({});
-  assert.deepEqual(dirs, [...PtyCapability.FALLBACK_DIRS]);
+  assert.deepEqual(dirs, [...ptyCapability.FALLBACK_DIRS]);
 });
 
 test('ShellInteractiveTool：缺省 executor/policy 可构造，PTY 不可用即 fail-closed 且命令包装取原命令', async () => {

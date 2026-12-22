@@ -190,16 +190,6 @@
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/adapters/browser/chromeLocator.ts",
-    "line": 35,
-    "directive": "/* v8 ignore next 2 */",
-    "target": "// 纯静态类：私有构造器，实例化路径刻意不可达。\n  private constructor() {}",
-    "owner": "src/kernel/adapters/browser",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/adapters/browser/chromeProcess.ts",
     "line": 234,
     "directive": "/* v8 ignore next 1 */",
@@ -501,7 +491,7 @@
   },
   {
     "file": "src/kernel/adapters/model/retryingModel.ts",
-    "line": 160,
+    "line": 177,
     "directive": "/* v8 ignore next 4 */",
     "target": "if (signal.aborted) {\n        resolve();\n        return;\n      }",
     "owner": "src/kernel/adapters/model",
@@ -641,7 +631,7 @@
   },
   {
     "file": "src/kernel/adapters/sandbox/sandboxCapabilityTable.ts",
-    "line": 121,
+    "line": 119,
     "directive": "/* v8 ignore next 2 */",
     "target": "// 纯静态类：私有构造器，实例化路径刻意不可达。\n  private constructor() {}",
     "owner": "src/kernel/adapters/sandbox",
@@ -658,26 +648,6 @@
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/adapters/sandbox/staleTempSweep.ts",
-    "line": 19,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/adapters/sandbox",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/adapters/sandbox/windowsNativeSandbox.ts",
-    "line": 56,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "WindowsNativeSandbox.cleanupPendingScripts();",
-    "owner": "src/kernel/adapters/sandbox",
-    "category": "platform",
-    "evidence": "集成边界：退出钩子只在进程真正退出时执行；清理逻辑由 cleanupPendingScripts 直接覆盖。",
-    "removeWhen": "对应平台的独立用例能稳定触发该分支后移除，并复核其他平台的覆盖率。"
   },
   {
     "file": "src/kernel/adapters/storage/jsonlStorage.ts",
@@ -941,7 +911,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagedCandidateRunner.ts",
-    "line": 40,
+    "line": 42,
     "directive": "/* v8 ignore next 8 */",
     "target": "if (remaining <= 0) {\n      return {\n        index: candidate.index,\n        passed: false,\n        exitCode: null,\n        timedOut: true,\n        note: '总测试预算耗尽，未运行',\n      };",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
@@ -1081,7 +1051,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts",
-    "line": 324,
+    "line": 263,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lock === undefined) continue;",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1168,16 +1138,6 @@
     "category": "platform",
     "evidence": "注入缝缺省即真实 `process.kill`：单测不触发真实系统调用，故该默认臂不可判。",
     "removeWhen": "对应平台的独立用例能稳定触发该分支后移除，并复核其他平台的覆盖率。"
-  },
-  {
-    "file": "src/kernel/adapters/tool/shell/ptyCapability.ts",
-    "line": 45,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/adapters/tool/shell",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
     "file": "src/kernel/adapters/tool/shell/shellCommandParser.ts",
@@ -1290,36 +1250,6 @@
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/bootstrap/attestAuditBundleWriter.ts",
-    "line": 29,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/bootstrap",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/bootstrap/attestKernelAssembler.ts",
-    "line": 50,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/bootstrap",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/bootstrap/attestKernelReceipts/receiptAssembler.ts",
-    "line": 26,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/bootstrap/attestKernelReceipts",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/bootstrap/attestKernelSupport.ts",
     "line": 13,
     "directive": "/* v8 ignore next */",
@@ -1341,17 +1271,7 @@
   },
   {
     "file": "src/kernel/bootstrap/receiptPersistence/receiptStore.ts",
-    "line": 15,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/bootstrap/receiptPersistence",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/bootstrap/receiptPersistence/receiptStore.ts",
-    "line": 172,
+    "line": 182,
     "directive": "/* v8 ignore next 2 */",
     "target": "if (existing === undefined) throw error;\n      return existing;",
     "owner": "src/kernel/bootstrap/receiptPersistence",
@@ -1401,7 +1321,7 @@
   },
   {
     "file": "src/kernel/config/configBuilder.ts",
-    "line": 331,
+    "line": 330,
     "directive": "/* v8 ignore start */",
     "target": "if (defaults === undefined) {\n      throw new ConfigError(`modelRouter 的 adapter \"${String(type)}\" 未登记于 defaults/endpoints.json`);\n    }",
     "owner": "src/kernel/config",
@@ -1411,7 +1331,7 @@
   },
   {
     "file": "src/kernel/config/configBuilder.ts",
-    "line": 335,
+    "line": 334,
     "directive": "/* v8 ignore stop */",
     "target": "if (defaults === undefined) {\n      throw new ConfigError(`modelRouter 的 adapter \"${String(type)}\" 未登记于 defaults/endpoints.json`);\n    }",
     "owner": "src/kernel/config",
@@ -1441,7 +1361,7 @@
   },
   {
     "file": "src/kernel/config/configFileCodec.ts",
-    "line": 69,
+    "line": 72,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",
@@ -1480,18 +1400,8 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/config/embeddingStackAssembly.ts",
-    "line": 25,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/config",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/config/kernelEnv.ts",
-    "line": 41,
+    "line": 45,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",
@@ -1741,7 +1651,7 @@
   },
   {
     "file": "src/kernel/core/agent.ts",
-    "line": 712,
+    "line": 717,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {\n      persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);\n    }",
     "owner": "src/kernel/core",
@@ -1870,16 +1780,6 @@
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/core/toolExposureLexicon/toolExposureLexicon.ts",
-    "line": 11,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/core/toolExposureLexicon",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/core/toolTargets.ts",
     "line": 25,
     "directive": "/* v8 ignore next 1 */",
@@ -1912,16 +1812,6 @@
   {
     "file": "src/kernel/eval/decompositionBench.ts",
     "line": 84,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/eval",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/eval/longTaskAgentRunner.ts",
-    "line": 40,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/eval",
@@ -2040,8 +1930,8 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/maintenance/sessionGc.ts",
-    "line": 186,
+    "file": "src/kernel/maintenance/sessionGarbageCollector.ts",
+    "line": 95,
     "directive": "/* v8 ignore next 2 */",
     "target": "if (files.length === 0) continue;\n        groups.push({ base: name, dir, files, mtimeMs, bytes });",
     "owner": "src/kernel/maintenance",
@@ -2050,24 +1940,14 @@
     "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
   },
   {
-    "file": "src/kernel/maintenance/sessionGc.ts",
-    "line": 311,
+    "file": "src/kernel/maintenance/sessionGarbageCollector.ts",
+    "line": 182,
     "directive": "/* v8 ignore next 4 */",
     "target": "} catch (error) {\n          skipped.push(`附件删除失败 ${String(candidate.path)}: ${String(error)}`);\n          continue;\n        }",
     "owner": "src/kernel/maintenance",
     "category": "io-boundary",
     "evidence": "集成：Windows 下被杀软/serve 临时持有会 EBUSY/EPERM——单条失败进 skipped，不让 GC 崩；下一轮再试（与组删除同口径）。",
     "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
-  },
-  {
-    "file": "src/kernel/native/attestCliLocator.ts",
-    "line": 13,
-    "directive": "/* v8 ignore next */",
-    "target": "private static readonly BINARY_NAME = process.platform === 'win32' ? 'attestkern-cli.exe' : 'attestkern-cli';",
-    "owner": "src/kernel/native",
-    "category": "platform",
-    "evidence": "平台专属：Windows 主机上非 win32 取值不可达（Linux CI 走该分支）。",
-    "removeWhen": "对应平台的独立用例能稳定触发该分支后移除，并复核其他平台的覆盖率。"
   },
   {
     "file": "src/kernel/observability/attributeCoalescer.ts",
@@ -2081,7 +1961,7 @@
   },
   {
     "file": "src/kernel/plugin/bundleCodec.ts",
-    "line": 30,
+    "line": 9,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/plugin",
@@ -2211,17 +2091,7 @@
   },
   {
     "file": "src/kernel/receipts/anchors/rfc3161Verifier.ts",
-    "line": 79,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/receipts/anchors",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/receipts/anchors/rfc3161Verifier.ts",
-    "line": 323,
+    "line": 329,
     "directive": "/* v8 ignore next 1 */",
     "target": "detail: `TSA 证书链校验未通过：${String(chain.detail ?? `未知原因`)}`,",
     "owner": "src/kernel/receipts/anchors",
@@ -2231,7 +2101,7 @@
   },
   {
     "file": "src/kernel/receipts/anchors/rfc3161Verifier.ts",
-    "line": 506,
+    "line": 512,
     "directive": "/* v8 ignore next 1 */",
     "target": "detail: `TSA 证书已吊销：${String(revocation.detail ?? `CRL/OCSP 命中`)}`,",
     "owner": "src/kernel/receipts/anchors",
@@ -2241,23 +2111,13 @@
   },
   {
     "file": "src/kernel/receipts/anchors/rfc3161Verifier.ts",
-    "line": 684,
+    "line": 693,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (match === null) return new Date(Number.NaN);",
     "owner": "src/kernel/receipts/anchors",
     "category": "defensive-unreachable",
     "evidence": "调用方传的是 Rfc3161TokenParser 已按同一正则校验过的 genTime 原文；此处恒命中。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/receipts/auditBundle/auditBundles.ts",
-    "line": 25,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/receipts/auditBundle",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
     "file": "src/kernel/receipts/auditDelivery/auditDeliveries.ts",
@@ -2281,7 +2141,7 @@
   },
   {
     "file": "src/kernel/receipts/auditPack/auditPackVerifier.ts",
-    "line": 84,
+    "line": 87,
     "directive": "/* v8 ignore next 3 */",
     "target": "} catch {\n      return false;\n    }",
     "owner": "src/kernel/receipts/auditPack",
@@ -2291,7 +2151,7 @@
   },
   {
     "file": "src/kernel/receipts/auditPack/auditPackVerifier.ts",
-    "line": 317,
+    "line": 320,
     "directive": "/* v8 ignore next 2 */",
     "target": "(genTime !== undefined ? `（genTime=${String(genTime)}）` : '') +\n          (signerFingerprint !== undefined ? `，signer=${String(signerFingerprint)}` : ''),",
     "owner": "src/kernel/receipts/auditPack",
@@ -2620,16 +2480,6 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/security/toolRiskScorer.ts",
-    "line": 54,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/security",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/skill/skillMdCodec.ts",
     "line": 142,
     "directive": "/* v8 ignore next 4 */",
@@ -2732,16 +2582,6 @@
   {
     "file": "src/kernel/util/aesGcmSealer.ts",
     "line": 28,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/bootstrapTexts.ts",
-    "line": 25,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/util",
@@ -3050,16 +2890,6 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/util/textCatalog.ts",
-    "line": 24,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/util/textCharacterMerge.ts",
     "line": 69,
     "directive": "/* v8 ignore next 3 */",
@@ -3128,26 +2958,6 @@
     "category": "defensive-unreachable",
     "evidence": "循环条件保证 entries 非空 ⇒ 迭代器必有值，`done` 分支不可达（类型收口）。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/toolResultTexts.ts",
-    "line": 21,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/toolTexts.ts",
-    "line": 10,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
     "file": "src/kernel/util/workspaceSafeFs.ts",
@@ -3258,26 +3068,6 @@
     "category": "defensive-unreachable",
     "evidence": "结构不可达：正则捕获组在 match !== null 时必有值。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/worker/windowsShim.ts",
-    "line": 39,
-    "directive": "/* v8 ignore next 2 */",
-    "target": "// 平台专属：非 Windows 无 `.cmd` 垫片语义（Windows 主机上该早退不可达，Linux CI 走本分支）。\n    if (process.platform !== 'win32') return undefined;",
-    "owner": "src/kernel/worker",
-    "category": "platform",
-    "evidence": "非 Windows 平台不解析命令垫片。当前基线在 Windows 上测量。",
-    "removeWhen": "对应平台的独立用例能稳定触发该分支后移除，并复核其他平台的覆盖率。"
-  },
-  {
-    "file": "src/kernel/worker/windowsShim.ts",
-    "line": 55,
-    "directive": "/* v8 ignore next 2 */",
-    "target": "// 平台专属：非 Windows 不存在批处理垫片（Windows 主机上该早退不可达，Linux CI 走本分支）。\n    if (process.platform !== 'win32') return false;",
-    "owner": "src/kernel/worker",
-    "category": "platform",
-    "evidence": "非 Windows 平台无需识别批处理垫片。当前基线在 Windows 上测量。",
-    "removeWhen": "对应平台的独立用例能稳定触发该分支后移除，并复核其他平台的覆盖率。"
   },
   {
     "file": "src/protocols/agui/aguiEventMapper.ts",
@@ -3521,7 +3311,7 @@
   },
   {
     "file": "src/protocols/mcpBridge/mcpSdkProbe.ts",
-    "line": 106,
+    "line": 110,
     "directive": "/* v8 ignore next 2 */",
     "target": "...(version !== undefined ? { version } : {}),\n        ...(protocol.current !== undefined ? { protocolVersion: protocol.current } : {}),",
     "owner": "src/protocols/mcpBridge",
@@ -3531,22 +3321,12 @@
   },
   {
     "file": "src/protocols/mcpBridge/mcpSdkProbe.ts",
-    "line": 168,
+    "line": 172,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (parent === dir) return undefined;",
     "owner": "src/protocols/mcpBridge",
     "category": "io-boundary",
     "evidence": "平台边界：仅当解析结果深到根目录（POSIX `/` 或 Windows 盘根）时才可能相等；私有调用链只对已安装的 SDK 包调用，命中发生在包根，故该出口不可达。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
-  },
-  {
-    "file": "src/protocols/mcpBridge/mcpSdkProbe.ts",
-    "line": 188,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "return typeof parsed.name === 'string' ? parsed.name : undefined;",
-    "owner": "src/protocols/mcpBridge",
-    "category": "io-boundary",
-    "evidence": "私有解析器：只用于定位 SDK 包自身 package.json（name 必有值）；无名 package.json 只会在损坏安装下出现。",
     "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
   },
   {
@@ -3571,7 +3351,7 @@
   },
   {
     "file": "src/protocols/mcpBridge/sdkMcpConnector.ts",
-    "line": 145,
+    "line": 146,
     "directive": "/* v8 ignore next 4 */",
     "target": "if (!/^https?:\\/\\//i.test(url ?? '')) {\n      throw new AttestError(ErrorCode.INVALID_ARGUMENT, \n        `MCP 服务器 \"${String(server.name)}\" 的 url 必须是 http/https（实际: ${String(url ?? `缺失`)}）`,\n      );",
     "owner": "src/protocols/mcpBridge",

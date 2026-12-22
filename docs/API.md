@@ -474,7 +474,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 **合计 132 个字段（110 个用户可写 + 22 个仅解析后存在）。**
 
-**已迁移配置切片（13 个字段；生成自 `src/kernel/config/slices/*.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
+**已迁移配置切片（30 个字段；生成自 `src/kernel/config/slices/*.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
 
 | 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 文件键 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -482,6 +482,13 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `costBudget` | `model-access` | `costBudgetSoftRatio` | `number` | `gt=0 max=1` | `DEFAULT_SOFT_RATIO` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `costBudget` | `model-access` | `costBudgetUsd` | `number` | `positive` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
 | `costBudget` | `model-access` | `turnCostEnvelopeUsd` | `number` | `positive` | `` | `costBudgetUsd, turnCostEnvelopeUsd, costBudgetSoftRatio, costBudgetOnExceed` |
+| `limits` | `tools` | `browser` | `section('browser', entries)` | `prefault` | `` | `limits` |
+| `limits` | `tools` | `http` | `section('http', entries)` | `prefault` | `` | `limits` |
+| `limits` | `tools` | `lsp` | `section('lsp', entries)` | `prefault` | `` | `limits` |
+| `limits` | `tools` | `maintenance` | `section('maintenance', entries)` | `prefault` | `` | `limits` |
+| `limits` | `tools` | `media` | `section('media', entries)` | `prefault` | `` | `limits` |
+| `limits` | `tools` | `preview` | `section('preview', entries)` | `prefault` | `` | `limits` |
+| `limits` | `tools` | `tools` | `section('tools', entries)` | `prefault` | `` | `limits` |
 | `modelAccess` | `model-access` | `baseDelayMs` | `number` | `int min=0` | `DEFAULT_RETRY_POLICY.baseDelayMs` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
 | `modelAccess` | `model-access` | `circuitEnabled` | `boolean` | `` | `true` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
 | `modelAccess` | `model-access` | `failureThreshold` | `number` | `int min=1` | `DEFAULT_FAILURE_THRESHOLD` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
@@ -490,7 +497,17 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `modelAccess` | `model-access` | `maxDelayMs` | `number` | `int min=0` | `DEFAULT_RETRY_POLICY.maxDelayMs` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
 | `modelAccess` | `model-access` | `openMs` | `number` | `int min=1` | `DEFAULT_OPEN_MS` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
 | `modelAccess` | `model-access` | `retryEnabled` | `boolean` | `` | `true` | `modelRetry, modelRetryMaxAttempts, modelRetryBaseDelayMs, modelCircuitBreaker, modelCircuitBreakerThreshold, modelCircuitBreakerOpenMs` |
+| `repoMapCache` | `context-memory` | `embedBatch` | `number` | `int positive` | `` | `` |
 | `repoMapCache` | `context-memory` | `repoMapTtlMs` | `number` | `nonnegative` | `DEFAULT_TTL_MS` | `` |
+| `runtimePolicy` | `runtime-core` | `contextWindow` | `count` | `` | `` | `` |
+| `runtimePolicy` | `runtime-core` | `loopGuardEnabled` | `boolean` | `` | `DEFAULT_RUNTIME_POLICY.loopGuardEnabled` | `` |
+| `runtimePolicy` | `runtime-core` | `loopMaxMs` | `count` | `` | `DEFAULT_RUNTIME_POLICY.loopMaxMs` | `` |
+| `runtimePolicy` | `runtime-core` | `loopSoftMs` | `count` | `` | `DEFAULT_RUNTIME_POLICY.loopSoftMs` | `` |
+| `runtimePolicy` | `runtime-core` | `maxOutputTokens` | `count` | `` | `` | `` |
+| `runtimePolicy` | `runtime-core` | `skillBudgetChars` | `count` | `` | `DEFAULT_RUNTIME_POLICY.skillBudgetChars` | `` |
+| `runtimePolicy` | `runtime-core` | `softTokenBudget` | `count` | `` | `` | `` |
+| `runtimePolicy` | `runtime-core` | `turnTokenBudget` | `count` | `` | `DEFAULT_RUNTIME_POLICY.turnTokenBudget` | `` |
+| `toolExecution` | `tools` | `toolCallTimeoutMs` | `number` | `int min=0 max=2147483647` | `ConfigPolicyDefaults.toolCallTimeoutMs` | `` |
 <!-- config-table:end -->
 
 `ATTESTKERN_REPO_MAP_TTL_MS` 仅从环境读取，主运行实例和子代理各自在启动时确定语料索引的复核间隔。未设置、负数或非有限数值回退到 30 秒。沿用原有数值转换，支持非负小数，空串和纯空白按 0 处理。0 表示每次查询都安排后台复核，前台仍可立即返回旧索引。多个实例共用引擎时，同一工作区待执行的复核合并为一次，采用最短间隔。直接构造 `CorpusIndexCache` 时，显式传入的有限非负 `ttlMs` 向下取整并优先使用。

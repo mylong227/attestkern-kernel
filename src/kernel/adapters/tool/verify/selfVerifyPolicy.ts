@@ -19,7 +19,7 @@
  */
 import { extname } from 'node:path';
 import { KernelEnv } from '../../../config/kernelEnv.ts';
-import { SelfVerifyCommandDetector } from './selfVerifyCommandDetector.ts';
+import { selfVerifyCommandDetector } from './selfVerifyCommandDetector.ts';
 import type { SelfVerifyPolicyOptions } from "./selfVerifyPolicy/selfVerifyPolicyOptions.ts";
 import { TestCommandNarrower } from './testCommandNarrower.ts';
 export type { SelfVerifyPolicyOptions } from "./selfVerifyPolicy/selfVerifyPolicyOptions.ts";
@@ -168,7 +168,7 @@ export class SelfVerifyPolicy {
     if (explicit !== undefined && explicit !== '') {
       return SelfVerifyPolicy.from({ ...options, command: explicit });
     }
-    const detected = SelfVerifyCommandDetector.detect(workspaceRoot);
+    const detected = selfVerifyCommandDetector.detect(workspaceRoot);
     if (detected === undefined) {
       return undefined;
     }

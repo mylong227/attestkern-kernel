@@ -67,7 +67,6 @@ type CacheHitStats,
 import { Bm25Index } from '../../search/bm25Index.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
-import { CodeReferenceGraph } from '../codeReferenceGraph.ts';
 import { ContextEngine, type IndexedCorpus } from '../contextEngine.ts';
 import { ContextEnv } from '../contextEnv.ts';
 import { CorpusIndexCache } from '../corpusIndexCache.ts';
@@ -459,7 +458,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
 
   /**
    * 手动失效缓存（某个 workspace 文件结构剧变时调用，可选）。同时清语义索引缓存与图信号缓存。
-   * @param root 指定则只失效该工作区；缺省清空全部（不含图信号，图按 workspace 独立缓存）。
+   * @param root 指定则只失效该工作区；缺省清空本引擎的全部工作区。
    
    * @returns 无返回值。
    */
@@ -467,13 +466,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
     this.memo.invalidate();
     this.corpusCache.clear(root);
     this.semanticCache.clear(root);
-    // 图信号缓存同步失效（2026-10-03 修不对称：旧代码只在指定 root 时清图，清空全部时
-    // 图缓存残留——图按 workspace 独立缓存没错，但「清空全部」理应连它一起清）。
-    if (root !== undefined) {
-      CodeReferenceGraph.clearGraphSignal(root);
-    } else {
-      CodeReferenceGraph.clearGraphSignal();
-    }
+    this.ranker.clearGraphSignal(root);
   }
 
   /**

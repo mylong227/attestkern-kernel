@@ -3,6 +3,10 @@ import { z } from 'zod';
 import type { ConfigSlice } from '../config/slices/configSlice.ts';
 import type { ModuleContribution } from './moduleContribution.ts';
 import { costBudgetSlice } from '../config/slices/costBudgetSlice.ts';
+import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { runtimePolicySlice } from '../config/slices/runtimePolicySlice.ts';
+import { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
+import { toolExecutionSlice } from '../config/slices/toolExecutionSlice.ts';
 import { modelAccessSlice } from '../config/slices/modelAccessSlice.ts';
 
 /**
@@ -21,6 +25,27 @@ export const MODULE_MANIFEST: ReadonlyArray<ModuleContribution> = Object.freeze(
     id: 'cost-control',
     requires: Object.freeze([]),
     configSlices: Object.freeze([costBudgetSlice]),
+    requiredPorts: Object.freeze([]),
+    optionalPorts: Object.freeze([]),
+  }),
+  Object.freeze({
+    id: 'tools',
+    requires: Object.freeze([]),
+    configSlices: Object.freeze([runtimeLimits.slice, toolExecutionSlice]),
+    requiredPorts: Object.freeze([]),
+    optionalPorts: Object.freeze([]),
+  }),
+  Object.freeze({
+    id: 'runtime-core',
+    requires: Object.freeze([]),
+    configSlices: Object.freeze([runtimePolicySlice]),
+    requiredPorts: Object.freeze([]),
+    optionalPorts: Object.freeze([]),
+  }),
+  Object.freeze({
+    id: 'context-memory',
+    requires: Object.freeze([]),
+    configSlices: Object.freeze([repoMapCacheSlice]),
     requiredPorts: Object.freeze([]),
     optionalPorts: Object.freeze([]),
   }),

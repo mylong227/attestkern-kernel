@@ -10,7 +10,7 @@ import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { SessionEventValidator } from '../util/sessionEventValidator.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import type { CheckpointRollbackState } from './checkpointRollbackState.ts';
-import { SnapshotFileIo } from './snapshotFileIo.ts';
+import { snapshotFileIo } from './snapshotFileIo.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** Durable before-images allow an interrupted rollback to be retried safely. */
@@ -133,8 +133,8 @@ export class CheckpointRollbackJournal {
           !Shape.literal('prepared', 'committed')(state['phase']) ||
           !Shape.arrayOf(SessionEventValidator.isEvent)(state['beforeEvents']) ||
           !Shape.arrayOf(SessionEventValidator.isEvent)(state['afterEvents']) ||
-          (state['beforeFiles'] !== undefined && !SnapshotFileIo.isSnapshot(state['beforeFiles'])) ||
-          (state['afterFiles'] !== undefined && !SnapshotFileIo.isSnapshot(state['afterFiles']))) {
+          (state['beforeFiles'] !== undefined && !snapshotFileIo.isSnapshot(state['beforeFiles'])) ||
+          (state['afterFiles'] !== undefined && !snapshotFileIo.isSnapshot(state['afterFiles']))) {
         throw new AttestError(ErrorCode.INVALID_ARGUMENT, '无效的检查点恢复日志');
       }
       const journal = state as unknown as CheckpointRollbackState;

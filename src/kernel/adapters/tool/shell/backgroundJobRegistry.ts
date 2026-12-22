@@ -23,7 +23,7 @@ import type { BackgroundJob } from "./backgroundJobRegistry/backgroundJob.ts";
 import type { BackgroundJobStartOptions } from "./backgroundJobRegistry/backgroundJobStartOptions.ts";
 import { ProcessTreeKiller } from './processTreeKiller.ts';
 import { ShellInvocation } from './shellInvocation.ts';
-import { ShellProcessRunner } from './shellProcessRunner.ts';
+import { ShellConsolePolicy } from './shellConsolePolicy.ts';
 export type { BackgroundJob } from "./backgroundJobRegistry/backgroundJob.ts";
 export type { BackgroundJobStartOptions } from "./backgroundJobRegistry/backgroundJobStartOptions.ts";
 
@@ -55,7 +55,10 @@ export class BackgroundJobRegistry {
   /**
    * @param workRoot 工作区根（未按调用指定 cwd 时日志落在其下 `.attestkern/jobs/`）。
    */
-  public constructor(private readonly workRoot: string) {
+  public constructor(
+    private readonly workRoot: string,
+    public readonly consolePolicy: ShellConsolePolicy = new ShellConsolePolicy(),
+  ) {
     this.logDir = join(workRoot, '.attestkern', 'jobs');
   }
 
@@ -92,7 +95,7 @@ export class BackgroundJobRegistry {
         // 受限令牌沙箱下 `CREATE_NO_WINDOW` 子进程会死在 DLL 初始化（0xC0000142，见
         // `ShellProcessRunner.isDllInitFailure`）。前台执行器学到该事实后这里一并改口径——
         // 后台作业是脱离父进程跑的，等不到「重试一次」的机会，只能一次就起对。
-        windowsHide: !ShellProcessRunner.needsConsoleInheritance(),
+        windowsHide: !this.consolePolicy.inherit,
         // 与前台同一口径：cmd 形态的命令串自带引号，须原样传递（审计 §1.9）。
         windowsVerbatimArguments: ShellInvocation.needsVerbatimArgs(shell),
         stdio: ['ignore', fd, fd],

@@ -5,12 +5,18 @@ import { join } from "node:path";
  * 会话 token 读取（与 `harnessAb.parseSession` 同一求和口径：仅累加模型 usage 事件）。
  */
 export class LongTaskSessionUsage {
+  private readonly files: Pick<typeof import('node:fs'), 'existsSync' | 'readFileSync'>;
+
+  public constructor(files: LongTaskSessionUsage['files']) {
+    this.files = files;
+  }
+
   /**
    * 从 JSONL 文本累加 token（坏行跳过）。
    * @param text 会话 JSONL 全文。
    * @returns token 总量；无 usage 时为 0（不臆造估算）。
    */
-  public static tokensOfJsonl(text: string): number {
+  public tokensOfJsonl(text: string): number {
     let tokens = 0;
     for (const line of text.split('\n')) {
       if (line.trim() === '') continue;
@@ -34,14 +40,16 @@ export class LongTaskSessionUsage {
    * @param sessionId 会话 id（undefined 时按 0）。
    * @returns token 总量。
    */
-  public static read(storeDir: string, sessionId: string | undefined): number {
+  public read(storeDir: string, sessionId: string | undefined): number {
     if (sessionId === undefined) return 0;
     const path = join(storeDir, `${sessionId}.jsonl`);
-    if (!existsSync(path)) return 0;
+    if (!this.files.existsSync(path)) return 0;
     try {
-      return LongTaskSessionUsage.tokensOfJsonl(readFileSync(path, 'utf8'));
+      return this.tokensOfJsonl(this.files.readFileSync(path, 'utf8'));
     } catch {
       return 0;
     }
   }
 }
+
+export const longTaskSessionUsage = new LongTaskSessionUsage({ existsSync, readFileSync });

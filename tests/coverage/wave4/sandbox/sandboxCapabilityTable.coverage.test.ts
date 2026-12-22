@@ -12,7 +12,7 @@ import { afterEach, test, vi } from 'vitest';
 import type { SandboxCapabilityEntry } from '../../../../src/kernel/adapters/sandbox/sandboxCapabilityTable.ts';
 import { SandboxCapabilityTable } from '../../../../src/kernel/adapters/sandbox/sandboxCapabilityTable.ts';
 import type { LandlockProbeReport } from '../../../../src/kernel/adapters/sandbox/linuxLandlockSandbox.ts';
-import { AttestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
 import { EnvOverrides, TempWorkspace } from './sandboxTestKit.ts';
 
 const workspaces = new TempWorkspace();
@@ -101,7 +101,7 @@ test('windowsNativeEntry：非 Windows 恒不可达；Windows 按 attestkern-cli
   assert.equal(missingPlatform.real, false);
   assert.notEqual(missingPlatform.actionable, '');
 
-  const locate = vi.spyOn(AttestCliLocator, 'tryLocate').mockReturnValue(undefined);
+  const locate = vi.spyOn(attestCliLocator, 'tryLocate').mockReturnValue(undefined);
   const missingBinary = entryOf(
     SandboxCapabilityTable.describe('/ws', {
       platform: 'win32',

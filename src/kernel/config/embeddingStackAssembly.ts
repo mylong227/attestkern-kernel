@@ -21,9 +21,10 @@ import { KernelEnv, ENV } from './kernelEnv.ts';
  * 行为不变承诺：装配体逐字搬迁（`ConfigFactory.*` → 本类），既有测试为准。
  */
 export class EmbeddingStackAssembly {
-  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
-  /* v8 ignore next */
-  private constructor() {}
+  public constructor(
+    private readonly ensureDirectory: (path: string) => void,
+    private readonly environment: () => NodeJS.ProcessEnv,
+  ) {}
 
   /**
    * 构造语义嵌入端口（U3 混合检索），并按需触发 L5 预热。
@@ -45,21 +46,22 @@ export class EmbeddingStackAssembly {
    *   为兼容别名；判定单一真源在 `SemanticRecallConfigValidator.requested`。
    * @returns 嵌入端口；未请求时为 `undefined`（纯 BM25、零开销）。
    */
-  public static buildEmbeddingPort(config?: SemanticRecallConfig): EmbeddingPort | undefined {
+  public buildEmbeddingPort(config?: SemanticRecallConfig): EmbeddingPort | undefined {
     if (!SemanticRecallConfigValidator.requested(config)) {
       return undefined;
     }
+    const env = this.environment();
     let adapter: TransformersEmbeddingAdapter;
     try {
       adapter = new TransformersEmbeddingAdapter({
-        cacheDir: KernelEnv.raw(ENV.embeddingCacheDir) ?? EmbeddingStackAssembly.defaultModelCacheDir(),
-        localFilesOnly: KernelEnv.raw(ENV.embeddingOffline) === '1',
+        cacheDir: env[ENV.embeddingCacheDir] ?? this.defaultModelCacheDir(),
+        localFilesOnly: env[ENV.embeddingOffline] === '1',
         // 模型下载源：`ATTESTKERN_HF_ENDPOINT` 优先、回落 `HF_ENDPOINT`（见 resolveRemoteHostFromEnv）。
         // 此前**只有评测脚本**（evals/recall-*-real.mjs）自行设 `env.remoteHost`，生产装配路径
         // 没有任何旋钮 ⇒ 无法直连 huggingface.co 的网络上语义检索**必然不可达**——典型的
         // 「基准脚本绕过装配层给假绿灯」（缺陷形态④）。此处补齐生产入口，使该能力可真正部署。
         // 未配置时为 undefined ⇒ 沿用该库默认源，零行为变更。
-        remoteHost: TransformersEmbeddingAdapter.resolveRemoteHostFromEnv(),
+        remoteHost: TransformersEmbeddingAdapter.resolveRemoteHostFromEnv(env),
       });
     } catch (error) {
       // M61 降档链：构造失败 ⇒ BM25-only 照常 + 告警；哨兵 context 分区如实报
@@ -70,13 +72,13 @@ export class EmbeddingStackAssembly {
       });
       return undefined;
     }
-    if (TransformersEmbeddingAdapter.shouldPreloadEmbedding()) {
+    if (TransformersEmbeddingAdapter.shouldPreloadEmbedding(env)) {
       // L5 预热：把冷启动成本从「首个用户查询」提前到「启动后、接流量前」。
       // **刻意不 await**：装配是同步路径，预热不得阻塞启动；失败由 preload() 自身兜成
       // `{ok:false}` 并落观测（契约保证不抛错），可用性判断仍由首次真实 embed 的 fail-closed 决定。
       void adapter.preload();
     }
-    const vecCacheDir = EmbeddingStackAssembly.resolveVectorCacheDir();
+    const vecCacheDir = this.resolveVectorCacheDir(env[ENV.vecCache]);
     if (vecCacheDir === undefined) {
       // 解析不到可写目录 ⇒ 诚实退化为纯内存缓存（本地 .f32 缓存文件更大、更易超配额）。
       return adapter;
@@ -98,8 +100,8 @@ export class EmbeddingStackAssembly {
    *
    * @returns 缓存目录绝对路径；包根不可定位时为 `undefined`。
    */
-  private static defaultModelCacheDir(): string | undefined {
-    return EmbeddingStackAssembly.defaultThirdPartyDir('model-cache', 'embedding.cacheDir.resolveFailed');
+  private defaultModelCacheDir(): string | undefined {
+    return this.defaultThirdPartyDir('model-cache', 'embedding.cacheDir.resolveFailed');
   }
 
   /**
@@ -111,8 +113,8 @@ export class EmbeddingStackAssembly {
    *
    * @returns 目录绝对路径；包根不可定位时为 `undefined`（调用方退化为纯内存缓存）。
    */
-  private static defaultVectorCacheDir(): string | undefined {
-    return EmbeddingStackAssembly.defaultThirdPartyDir('vec-cache', 'embedding.vecCacheDir.resolveFailed');
+  private defaultVectorCacheDir(): string | undefined {
+    return this.defaultThirdPartyDir('vec-cache', 'embedding.vecCacheDir.resolveFailed');
   }
 
   /**
@@ -121,12 +123,12 @@ export class EmbeddingStackAssembly {
    * @param warnEvent 定位/创建失败的告警事件名（便于按来源定位）。
    * @returns 目录绝对路径；包根不可定位或创建失败时为 `undefined`。
    */
-  private static defaultThirdPartyDir(name: string, warnEvent: string): string | undefined {
+  private defaultThirdPartyDir(name: string, warnEvent: string): string | undefined {
     try {
       const moduleDir = dirname(fileURLToPath(import.meta.url));
       const packageRoot = BuiltinDefaults.locatePackageRoot(moduleDir);
       const cacheDir = join(packageRoot, 'third-party', name);
-      mkdirSync(cacheDir, { recursive: true });
+      this.ensureDirectory(cacheDir);
       return cacheDir;
     } catch (error) {
       log.warn(warnEvent, {
@@ -140,11 +142,10 @@ export class EmbeddingStackAssembly {
    * 解析向量缓存目录（`ATTESTKERN_VEC_CACHE` 覆盖 > 包根 `third-party/vec-cache`）。
    * @returns 可写目录绝对路径；两者都不可用时为 `undefined`（退化为纯内存缓存）。
    */
-  private static resolveVectorCacheDir(): string | undefined {
-    const configured = KernelEnv.raw(ENV.vecCache);
+  private resolveVectorCacheDir(configured: string | undefined): string | undefined {
     if (configured !== undefined && configured.trim() !== '') {
       try {
-        mkdirSync(configured, { recursive: true });
+        this.ensureDirectory(configured);
         return configured;
       } catch (error) {
         log.warn('embedding.vecCacheDir.configuredUnusable', {
@@ -154,6 +155,11 @@ export class EmbeddingStackAssembly {
         return undefined;
       }
     }
-    return EmbeddingStackAssembly.defaultVectorCacheDir();
+    return this.defaultVectorCacheDir();
   }
 }
+
+export const embeddingStackAssembly = new EmbeddingStackAssembly(
+  (path) => mkdirSync(path, { recursive: true }),
+  () => KernelEnv.current(),
+);

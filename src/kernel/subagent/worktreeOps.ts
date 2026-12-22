@@ -1,41 +1,54 @@
 import { execFile } from 'node:child_process';
-import { cpSync, promises as fsp, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, promises as fsp, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
+import { KeyedReadWriteLock } from '../util/concurrency/keyedReadWriteLock.ts';
 import { log } from '../util/logger.ts';
 import { CancelledError } from '../core/loop/cancelledError.ts';
 import type { Worktree } from "./worktreeOps/worktree.ts";
 import type { WorktreeChanges } from "./worktreeOps/worktreeChanges.ts";
 
 /**
- * WorktreeOps 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
+ * 管理子代理隔离工作树的创建、改动收集与清理。
  */
 export class WorktreeOps {
+  public constructor(
+    private readonly locks: KeyedReadWriteLock,
+    private readonly execute: (
+      command: 'git',
+      args: readonly string[],
+      options: { readonly cwd: string; readonly timeout: number; readonly signal?: AbortSignal | undefined; readonly maxBuffer?: number },
+    ) => Promise<{ readonly stdout: string }>,
+    private readonly files: {
+      readonly createCopyDirectory: (name: string) => string;
+      readonly copy: typeof cpSync;
+      readonly remove: typeof fsp.rm;
+      readonly mkdir: typeof mkdirSync;
+      readonly write: typeof writeFileSync;
+    },
+  ) {}
+
   /**
-   * C7 收口：原顶层内部函数迁入宿主类。
+   * 同仓库的创建和清理按顺序执行。最后一个等待者退出时释放锁记录。
    * @param repoRoot string
    * @param fn () => Promise<T>
    * @returns Promise<T>
    */
-  public static withWorktreeLock<T>(repoRoot: string, fn: () => Promise<T>): Promise<T> {
-    const prev = worktreeLocks.get(repoRoot) ?? Promise.resolve();
-    let release!: () => void;
-    const ticket = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    worktreeLocks.set(
-      repoRoot,
-      prev.then(() => ticket).catch(() => undefined),
-    );
-    return prev.then(fn).finally(release);
+  public async withWorktreeLock<T>(repoRoot: string, fn: () => Promise<T>): Promise<T> {
+    const release = await this.locks.acquireWrite(repoRoot);
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
   }
   /**
    * 清洗为 git 分支安全字符（仅保留字母数字、点、下划线、连字符）。
    * @param name string
    * @returns string
    */
-  public static sanitizeName(name: string): string {
+  public sanitizeName(name: string): string {
     return name.replace(/[^a-zA-Z0-9._-]/g, '-');
   }
   /**
@@ -52,17 +65,17 @@ export class WorktreeOps {
    * @param signal AbortSignal | undefined
    * @returns Promise<Worktree>
    */
-  public static async createWorktreeUnsafe(
+  public async createWorktreeUnsafe(
     repoRoot: string,
     name: string,
     signal?: AbortSignal | undefined,
   ): Promise<Worktree> {
-    const safe = WorktreeOps.sanitizeName(name);
+    const safe = this.sanitizeName(name);
     const wtPath = join(repoRoot, WORKTREE_DIR, safe);
     const branch = `attestkern-sub-${safe}`;
     try {
       signal?.throwIfAborted();
-      await execFileAsync('git', ['worktree', 'add', '-b', branch, wtPath], {
+      await this.execute('git', ['worktree', 'add', '-b', branch, wtPath], {
         cwd: repoRoot,
         timeout: GIT_TIMEOUT_MS,
         signal,
@@ -74,8 +87,8 @@ export class WorktreeOps {
           // 2026-09-22 修（审计 P3）：清理此前**在锁外**跑、且失败被静默吞掉
           // ⇒ 并发派生/结束时抢 git 锁会残留 `.attestkern-worktrees/<id>` 与 `attestkern-sub-*` 分支，
           // 而且没有任何日志可归因。现与创建共用同一把按 repoRoot 的锁，失败一律 log.warn。
-          await WorktreeOps.withWorktreeLock(repoRoot, async () => {
-            await execFileAsync('git', ['worktree', 'remove', '--force', wtPath], {
+          await this.withWorktreeLock(repoRoot, async () => {
+            await this.execute('git', ['worktree', 'remove', '--force', wtPath], {
               cwd: repoRoot,
               timeout: GIT_TIMEOUT_MS,
             }).catch((error: unknown) => {
@@ -86,7 +99,7 @@ export class WorktreeOps {
                 error: String(error),
               });
             });
-            await execFileAsync('git', ['branch', '-D', branch], {
+            await this.execute('git', ['branch', '-D', branch], {
               cwd: repoRoot,
               timeout: GIT_TIMEOUT_MS,
             }).catch((error: unknown) => {
@@ -111,34 +124,33 @@ export class WorktreeOps {
       // ERR_FS_CP_EINVAL 自拷贝错误；同时过滤运行时/依赖目录（.git / .attestkern-* /
       // node_modules / dist），既不污染隔离区，也避免并发派生时拷到别的子智能体
       // 仍在占用的 .attestkern-storage 而 EIO（Access is denied）。
-      // 2026-11-07 审计 P2：临时目录只按名字拼——同名子智能体并发派生会互相踩同一目录。
-      // 加 pid + 时间戳 + 随机段保证唯一。
-      const copyPath = join(
-        tmpdir(),
-        `attestkern-wt-${safe}-${String(process.pid)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-      );
-      mkdirSync(copyPath, { recursive: true });
-      cpSync(repoRoot, copyPath, {
-        recursive: true,
-        // 2026-11-11 审计 P2：按路径**段**（basename）匹配，不用子串——`.github`
-        // 曾被 `includes('.git')` 误伤整目录排除（`distribution` 同理误中 `dist`）。
-        filter: (src) => {
-          const base = basename(src);
-          return (
-            base !== '.git' &&
-            base !== WORKTREE_DIR &&
-            base !== '.attestkern-storage' &&
-            base !== 'node_modules' &&
-            base !== 'dist'
-          );
-        },
-      });
+      // 由目录适配器原子分配唯一目录，同名并发任务互不覆盖。
+      const copyPath = this.files.createCopyDirectory(safe);
+      const cleanup = async (): Promise<void> => this.files.remove(copyPath, { recursive: true, force: true });
+      try {
+        this.files.copy(repoRoot, copyPath, {
+          recursive: true,
+          // 2026-11-11 审计 P2：按路径**段**（basename）匹配，不用子串——`.github`
+          // 曾被 `includes('.git')` 误伤整目录排除（`distribution` 同理误中 `dist`）。
+          filter: (src) => {
+            const base = basename(src);
+            return (
+              base !== '.git' &&
+              base !== WORKTREE_DIR &&
+              base !== '.attestkern-storage' &&
+              base !== 'node_modules' &&
+              base !== 'dist'
+            );
+          },
+        });
+      } catch (copyError) {
+        await cleanup();
+        throw copyError;
+      }
       return {
         path: copyPath,
         isolated: 'copy',
-        cleanup: async () => {
-          await fsp.rm(copyPath, { recursive: true, force: true });
-        },
+        cleanup,
       };
     }
   }
@@ -153,25 +165,25 @@ export class WorktreeOps {
    * @param signal 会话取消信号（可选）：给出时在飞 git 命令随取消中止，不再等其自然完成。
    * @returns 隔离工作树（含清理回调）。
    */
-  public static async createWorktree(
+  public async createWorktree(
     repoRoot: string,
     name: string,
     signal?: AbortSignal | undefined,
   ): Promise<Worktree> {
-    return WorktreeOps.withWorktreeLock(repoRoot, () =>
-      WorktreeOps.createWorktreeUnsafe(repoRoot, name, signal),
+    return this.withWorktreeLock(repoRoot, () =>
+      this.createWorktreeUnsafe(repoRoot, name, signal),
     );
   }
 
   /**
    * 创建隔离工作树 → 执行 fn(path) → 无论成败均 cleanup（finally）。
    */
-  public static async withWorktree<T>(
+  public async withWorktree<T>(
     repoRoot: string,
     name: string,
     fn: (path: string) => Promise<T>,
   ): Promise<T> {
-    const worktree = await WorktreeOps.createWorktree(repoRoot, name);
+    const worktree = await this.createWorktree(repoRoot, name);
     try {
       return await fn(worktree.path);
     } finally {
@@ -191,7 +203,7 @@ export class WorktreeOps {
    * 与 `.gitignore` 的分工：这**不能**只靠用户的 `.gitignore`——它未必覆盖 `.attestkern-storage/`
    * （本仓 `.gitignore` 就只写了 `.attestkern/`），而采集是对**任意用户工作区**都要成立的机制。
    */
-  private static readonly RUNTIME_EXCLUDE: readonly string[] = [
+  private readonly RUNTIME_EXCLUDE: readonly string[] = [
     '.attestkern-storage',
     '.attestkern',
     '.attestkern-worktrees',
@@ -205,7 +217,7 @@ export class WorktreeOps {
    * 逐个 token 扫，遇到**模板字面量里的**注释起始符号会误判成注释起点、把后面的真 JSDoc 一起吞掉
    * （该规则已修，见 `jsdocIndentViolations` 的模板分支）；这里同时用常量拼接，让后缀只有一处定义。
    */
-  private static readonly PATHSPEC_GLOB = `/${'**'}`;
+  private readonly PATHSPEC_GLOB = `/${'**'}`;
 
   /**
    * 采集隔离工作树里的**改动**为 unified patch（2026-10-03 第六轮修看板 §8.1）。
@@ -225,15 +237,15 @@ export class WorktreeOps {
    * @param wtPath 隔离工作树路径。
    * @returns 改动文件列表 + patch（无改动时两者皆空）。
    */
-  public static async collectChanges(wtPath: string): Promise<WorktreeChanges> {
-    const exclude = WorktreeOps.RUNTIME_EXCLUDE.map(
-      (dir) => `:(exclude)${dir}${WorktreeOps.PATHSPEC_GLOB}`,
+  public async collectChanges(wtPath: string): Promise<WorktreeChanges> {
+    const exclude = this.RUNTIME_EXCLUDE.map(
+      (dir) => `:(exclude)${dir}${this.PATHSPEC_GLOB}`,
     );
-    await execFileAsync('git', ['add', '-A', '--', '.', ...exclude], {
+    await this.execute('git', ['add', '-A', '--', '.', ...exclude], {
       cwd: wtPath,
       timeout: GIT_TIMEOUT_MS,
     });
-    const status = await execFileAsync('git', ['status', '--porcelain', '--', '.', ...exclude], {
+    const status = await this.execute('git', ['status', '--porcelain', '--', '.', ...exclude], {
       cwd: wtPath,
       timeout: GIT_TIMEOUT_MS,
       maxBuffer: STATUS_MAX_BYTES,
@@ -247,7 +259,7 @@ export class WorktreeOps {
       return { files: [], patch: '', truncated: false };
     }
     try {
-      const diff = await execFileAsync('git', ['diff', '--cached', '--binary', 'HEAD'], {
+      const diff = await this.execute('git', ['diff', '--cached', '--binary', 'HEAD'], {
         cwd: wtPath,
         timeout: GIT_TIMEOUT_MS,
         maxBuffer: PATCH_MAX_BYTES * 2,
@@ -269,21 +281,21 @@ export class WorktreeOps {
    * @param changes 采集到的改动。
    * @returns 落盘信息（相对路径在 POSIX 分隔口径下）。
    */
-  public static async persistChanges(
+  public async persistChanges(
     workspaceRoot: string,
     sessionId: string,
     changes: WorktreeChanges,
   ): Promise<{ readonly relativePath: string; readonly bytes: number }> {
     const dir = join(workspaceRoot, SUBAGENT_PATCH_DIR);
-    mkdirSync(dir, { recursive: true });
-    const name = `${WorktreeOps.sanitizeName(sessionId)}.patch`;
+    this.files.mkdir(dir, { recursive: true });
+    const name = `${this.sanitizeName(sessionId)}.patch`;
     const abs = join(dir, name);
     const body =
       `${changes.patch}\n` +
       (changes.truncated
         ? `# [attestkern] patch 因超过上限被截断（上方为前一段），完整改动请查子会话轨迹\n`
         : '');
-    writeFileSync(abs, body, 'utf8');
+    this.files.write(abs, body, 'utf8');
     return {
       relativePath: `${SUBAGENT_PATCH_DIR}/${name}`,
       bytes: Buffer.byteLength(body, 'utf8'),
@@ -315,9 +327,11 @@ const STATUS_MAX_BYTES = 1024 * 1024;
 /** 子智能体隔离工作树根目录名。 */
 const WORKTREE_DIR = '.attestkern-worktrees';
 
-/**
- * 按 repoRoot 串行化工作树创建/清理，避免多个子智能体并发派生时
- * 对同一个 .attestkern-worktrees 目录的创建与拷贝竞态（Windows 下表现为 EIO/Access denied）。
- * 返回一条 promise 链，每次调用挂在上一次之后执行。
- */
-const worktreeLocks = new Map<string, Promise<unknown>>();
+// 所有编排器共用进程内的仓库锁。锁只持有活跃操作，空闲键由 KeyedReadWriteLock 回收。
+export const worktreeOps = new WorktreeOps(new KeyedReadWriteLock(), execFileAsync, {
+  createCopyDirectory: (name) => mkdtempSync(join(tmpdir(), `attestkern-wt-${name}-${process.pid}-`)),
+  copy: cpSync,
+  remove: fsp.rm,
+  mkdir: mkdirSync,
+  write: writeFileSync,
+});

@@ -21,7 +21,7 @@ import type { ScreenshotRequest } from '../../../src/kernel/adapters/browser/bro
 import { CdpBrowserActions } from '../../../src/kernel/adapters/browser/cdpBrowserActions.ts';
 import { CdpClient } from '../../../src/kernel/adapters/browser/cdpClient.ts';
 import type { WebSocketLike } from '../../../src/kernel/adapters/browser/cdpClient.ts';
-import { ChromeLocator } from '../../../src/kernel/adapters/browser/chromeLocator.ts';
+import { chromeLocator } from '../../../src/kernel/adapters/browser/chromeLocator.ts';
 import type { ChromeLookup } from '../../../src/kernel/adapters/browser/chromeLocator.ts';
 import { ChromeProcess } from '../../../src/kernel/adapters/browser/chromeProcess.ts';
 import { PngEncoder } from '../../../src/kernel/media/pngEncoder.ts';
@@ -684,7 +684,7 @@ test('BrowserAvailability：versionUrl 换算 / 分类 / 默认自检走 fetch',
 // ------------------------------ ChromeLocator ------------------------------
 
 test('ChromeLocator：候选顺序 / 去重 / 平台已知路径 / PATH 扫描', () => {
-  const win = ChromeLocator.candidates({
+  const win = chromeLocator.candidates({
     explicit: ' C:/explicit/chrome.exe ',
     env: {
       ATTESTKERN_CHROME_PATH: 'C:/env/chrome.exe',
@@ -700,24 +700,24 @@ test('ChromeLocator：候选顺序 / 去重 / 平台已知路径 / PATH 扫描',
   assert.equal(win[2], 'C:/env2/chrome.exe');
   assert.ok(win.some((path) => path.includes('LOCALAPPDATA') === false && path.endsWith('chrome.exe')));
 
-  const winLocalMissing = ChromeLocator.candidates({
+  const winLocalMissing = chromeLocator.candidates({
     env: { PROGRAMFILES: 'C:/PF', 'PROGRAMFILES(X86)': 'C:/PF86' },
     platform: 'win32',
   });
   assert.ok(winLocalMissing.every((path) => path !== ''));
 
-  const mac = ChromeLocator.candidates({ env: {}, platform: 'darwin' });
+  const mac = chromeLocator.candidates({ env: {}, platform: 'darwin' });
   assert.ok(mac.some((path) => path.includes('Google Chrome.app')));
 
   const linuxBin = join('/usr/local/bin');
-  const linux = ChromeLocator.candidates({
+  const linux = chromeLocator.candidates({
     env: { PATH: linuxBin },
     platform: 'linux',
     pathCommands: ['chrome-x'],
   });
   assert.ok(linux.includes(join(linuxBin, 'chrome-x')));
 
-  const dup = ChromeLocator.candidates({
+  const dup = chromeLocator.candidates({
     explicit: join('/usr/bin', 'chromium'),
     env: { PATH: '' },
     platform: 'linux',
@@ -726,7 +726,7 @@ test('ChromeLocator：候选顺序 / 去重 / 平台已知路径 / PATH 扫描',
 });
 
 test('ChromeLocator：locate 命中 / 未命中；注入存在性判定', () => {
-  const hit = ChromeLocator.locate({
+  const hit = chromeLocator.locate({
     explicit: '/opt/chrome',
     env: {},
     platform: 'linux',
@@ -735,7 +735,7 @@ test('ChromeLocator：locate 命中 / 未命中；注入存在性判定', () => 
   assert.equal(hit.executable, '/opt/chrome');
   assert.ok(hit.searched.includes('/opt/chrome'));
 
-  const miss = ChromeLocator.locate({
+  const miss = chromeLocator.locate({
     env: {},
     platform: 'linux',
     exists: () => false,

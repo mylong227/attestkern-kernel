@@ -4,7 +4,7 @@ import { SubagentToolScope } from './subagentToolScope.ts';
 import { log } from '../util/logger.ts';
 import { Id } from '../util/id.ts';
 import { SubagentRunner } from './subagentRunner.ts';
-import { WorktreeOps, type Worktree } from './worktreeOps.ts';
+import { worktreeOps, type Worktree } from './worktreeOps.ts';
 import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
 import { CancelledError } from '../core/loop/cancelledError.ts';
 
@@ -76,7 +76,7 @@ export class SubagentOrchestrator {
         // 2026-12-12 CR R4/p09-6：创建也必须在 try 内——取消/拷贝失败（cpSync EACCES/ENOSPC）
         // 原先直接 reject 整个 run（与「执行异常均转为 ok:false 结果」的契约相反），
         // 调用方拿不到可渲染的失败结果，`runAll` 的兄弟结果也会被整体丢弃。
-        worktree = await WorktreeOps.createWorktree(
+        worktree = await worktreeOps.createWorktree(
           this.ports.workspaceRoot,
           Id.id('wt'),
           request.signal,
@@ -201,11 +201,11 @@ export class SubagentOrchestrator {
       return result;
     }
     try {
-      const changes = await WorktreeOps.collectChanges(worktree.path);
+      const changes = await worktreeOps.collectChanges(worktree.path);
       if (changes.files.length === 0) {
         return result;
       }
-      const artifact = await WorktreeOps.persistChanges(
+      const artifact = await worktreeOps.persistChanges(
         this.ports.workspaceRoot,
         result.sessionId,
         changes,

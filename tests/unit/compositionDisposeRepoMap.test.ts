@@ -80,7 +80,7 @@ test('运行时区分外部代理与自管代理，环境端口只保留有效�
     return undefined;
   });
   try {
-    const base = buildConfig(root);
+    const base = KernelEnv.withSnapshot({}, () => buildConfig(root));
     const external = { mode: 'proxy' as const, proxyPort: 12345, proxyToken: 'a'.repeat(64), allowedHosts: [] };
     const runtime = await Runtime.createRuntime({
       ...base, native: true, ssrfPolicy: { ...base.ssrfPolicy, networkEgress: external },
@@ -91,7 +91,11 @@ test('运行时区分外部代理与自管代理，环境端口只保留有效�
     await KernelEnv.withSnapshot({
       [ENV.egressProxy]: '1', [ENV.egressAllowPorts]: '80,bad,0,70000,443', [ENV.egressAllowHosts]: 'local.test',
     }, async () => {
-      const implicit = await Runtime.createRuntime(base);
+      // 先前构建的实例不受新环境影响。新启动的实例按本次环境过滤端口。
+      const previous = await Runtime.createRuntime(base);
+      await previous.dispose?.();
+      assert.equal(launch.mock.calls.length, 0);
+      const implicit = await Runtime.createRuntime(buildConfig(root));
       assert.deepEqual(launch.mock.calls[0]?.[0].allowedPorts, [80, 443]);
       assert.deepEqual(launch.mock.calls[0]?.[0].allowedHosts, ['local.test']);
       await implicit.dispose?.();

@@ -34,7 +34,7 @@ import { join } from 'node:path';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
-import { BundleCodec } from './bundleCodec.ts';
+import { bundleReader } from './bundleReader.ts';
 import type { BundleManifest } from './pluginBundler.ts';
 import { PluginBundler } from './pluginBundler.ts';
 import type { SkillSourceDenialCode } from "./privateSkillSource/skillSourceDenialCode.ts";
@@ -203,7 +203,8 @@ export class PrivateSkillSource {
           `包体积超限（${String(size)} > ${String(this.maxBundleBytes)} 字节）：上限见 maxBundleBytes`,
         );
       }
-      const manifest = PrivateSkillSource.readManifest(path);
+      const read = bundleReader.readManifestJson(path);
+      const manifest = read.ok ? (read.json as BundleManifest) : undefined;
       return manifest ?? refuse('manifest-missing', `包内缺 bundle.json 清单（不是合法 .ohb）`);
     } catch (err) {
       return refuse(
@@ -294,18 +295,6 @@ export class PrivateSkillSource {
   private static signatureKindOf(manifest: BundleManifest): SkillSourceEntry['signatureKind'] {
     if (manifest.signatureEd25519 !== undefined) return 'ed25519';
     return manifest.signature !== undefined ? 'hmac' : 'none';
-  }
-
-  /**
-   * 读包内清单（`.ohb` = 无压缩 zip store；复用具名条目读取）。
-   * @param path 包路径
-   * @returns 清单；包内无清单时为 undefined
-   */
-  private static readManifest(path: string): BundleManifest | undefined {
-    // 复用共享读取器（zip-store 解析的唯一出处）；缺清单/畸形包一律返回 undefined，
-    // 由调用方给出可读拒绝原因（不在这里抛，保持"拒绝"与"异常"分离）。
-    const read = BundleCodec.readManifestJson(path);
-    return read.ok ? (read.json as BundleManifest) : undefined;
   }
 
   /**

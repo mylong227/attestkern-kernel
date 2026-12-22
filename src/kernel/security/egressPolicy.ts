@@ -20,28 +20,34 @@ export type { EgressVerdict } from "./egressPolicy/egressVerdict.ts";
 import type { EgressPolicyOptions } from "./egressPolicy/egressPolicyOptions.ts";
 
 /**
- * 出站策略（纯同步判定，无 IO）。
+ * 出站策略。同步检查 URL，异步解析时逐个检查返回的地址。
  */
 export class EgressPolicy {
+  public constructor(
+    private readonly guard: Pick<SsrfGuard, 'inspectUrl' | 'inspectHost'>,
+    private readonly resolveHost: NonNullable<EgressPolicyOptions['lookup']>,
+    private readonly environment: () => NodeJS.ProcessEnv,
+  ) {}
+
   /**
    * 判定 URL 是否允许出站。
    * @param rawUrl 目标 URL。
    * @param options 环境/SSRF 覆盖。
    * @returns 允许或拒绝原因。
    */
-  public static check(rawUrl: string, options: EgressPolicyOptions = {}): EgressVerdict {
-    const env = options.env ?? KernelEnv.current();
-    const url = EgressPolicy.parse(rawUrl);
+  public check(rawUrl: string, options: EgressPolicyOptions = {}): EgressVerdict {
+    const env = options.env ?? this.environment();
+    const url = this.parse(rawUrl);
     if (url === undefined) return { blocked: true, reason: `非法 URL（${String(rawUrl)}）` };
     if (url.username !== '' || url.password !== '') {
       return { blocked: true, reason: `URL 不得内嵌用户名/密码` };
     }
-    const ssrf = new SsrfGuard().inspectUrl(
+    const ssrf = this.guard.inspectUrl(
       url.href,
-      EgressPolicy.ssrfOptionsOf(options, env),
+      this.ssrfOptionsOf(options, env),
     );
     if (ssrf.blocked) return { blocked: true, reason: ssrf.reason };
-    const hosts = EgressPolicy.list(env[ENV.egressAllowHosts]);
+    const hosts = this.list(env[ENV.egressAllowHosts]);
     if (hosts.length > 0) {
       const host = url.hostname.toLowerCase();
       const allowed = hosts.some((entry) =>
@@ -49,7 +55,7 @@ export class EgressPolicy {
       );
       if (!allowed) return { blocked: true, reason: `主机不在 egress 允许清单: ${String(host)}` };
     }
-    const ports = EgressPolicy.list(env[ENV.egressAllowPorts]).map(Number);
+    const ports = this.list(env[ENV.egressAllowPorts]).map(Number);
     if (ports.length > 0) {
       const port = Number(url.port === '' ? (url.protocol === 'https:' ? '443' : '80') : url.port);
       if (!ports.includes(port))
@@ -64,46 +70,42 @@ export class EgressPolicy {
    * @param options 环境/DNS 覆盖。
    * @returns 允许或拒绝原因。
    */
-  public static async checkAsync(
+  public async checkAsync(
     rawUrl: string,
     options: EgressPolicyOptions = {},
   ): Promise<EgressVerdict> {
-    const resolved = await EgressPolicy.resolve(rawUrl, options);
+    const resolved = await this.resolve(rawUrl, options);
     return resolved.blocked ? resolved : { blocked: false };
   }
 
   /** Resolves the exact addresses a transport is allowed to connect to. */
-  public static async resolve(
+  public async resolve(
     rawUrl: string,
     options: EgressPolicyOptions = {},
   ): Promise<
     { readonly blocked: false; readonly addresses: readonly string[] } |
     { readonly blocked: true; readonly reason: string }
   > {
-    const env = { ...(options.env ?? KernelEnv.current()) };
-    const sync = EgressPolicy.check(rawUrl, { ...options, env });
+    const env = { ...(options.env ?? this.environment()) };
+    const sync = this.check(rawUrl, { ...options, env });
     if (sync.blocked) return sync;
-    const url = EgressPolicy.parse(rawUrl);
+    const url = this.parse(rawUrl);
     if (url === undefined) return { blocked: true, reason: `非法 URL（${String(rawUrl)}）` };
     const host = url.hostname.replace(/^[\[]|[\]]$|\.$/gu, '');
     if (isIP(host) !== 0) return { blocked: false, addresses: [host] };
     let addresses: readonly string[];
     try {
-      addresses =
-        options.lookup !== undefined
-          ? await options.lookup(host)
-          : (await lookup(host, { all: true, verbatim: true })).map((entry) => entry.address);
+      addresses = await (options.lookup ?? this.resolveHost)(host);
     } catch {
       return { blocked: true, reason: `DNS 解析失败（fail-closed）: ${String(host)}` };
     }
-    const ssrfOptions: SsrfOptions = EgressPolicy.ssrfOptionsOf(
+    const ssrfOptions: SsrfOptions = this.ssrfOptionsOf(
       { ...options, env },
       env,
     );
-    const guard = new SsrfGuard();
     for (const address of addresses) {
       if (isIP(address) === 0) return { blocked: true, reason: 'DNS 返回非 IP 地址' };
-      const verdict = guard.inspectHost(address, ssrfOptions);
+      const verdict = this.guard.inspectHost(address, ssrfOptions);
       if (verdict.blocked) return { blocked: true, reason: verdict.reason };
     }
     if (addresses.length === 0) {
@@ -124,7 +126,7 @@ export class EgressPolicy {
    * @param env 环境变量表（缺省取进程环境）。
    * @returns 供 `inspectUrl` / `inspectHost` 使用的选项。
    */
-  private static ssrfOptionsOf(
+  private ssrfOptionsOf(
     options: EgressPolicyOptions,
     env: Readonly<Record<string, string | undefined>>,
   ): SsrfOptions {
@@ -146,7 +148,7 @@ export class EgressPolicy {
    * @param rawUrl 原始 URL。
    * @returns 合法 http(s) URL；否则 undefined。
    */
-  private static parse(rawUrl: string): URL | undefined {
+  private parse(rawUrl: string): URL | undefined {
     try {
       const url = new URL(rawUrl);
       if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
@@ -161,7 +163,7 @@ export class EgressPolicy {
    * @param value 原始值。
    * @returns 规范化条目。
    */
-  public static list(value: string | undefined): string[] {
+  public list(value: string | undefined): string[] {
     if (value === undefined || value.trim() === '') return [];
     return value
       .split(',')
@@ -169,3 +171,9 @@ export class EgressPolicy {
       .filter((entry) => entry !== '');
   }
 }
+
+export const egressPolicy = new EgressPolicy(
+  new SsrfGuard(),
+  async (host) => (await lookup(host, { all: true, verbatim: true })).map((entry) => entry.address),
+  () => KernelEnv.current(),
+);

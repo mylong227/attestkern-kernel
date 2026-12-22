@@ -26,6 +26,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript-legacy';
+import { ConfigOwnershipCheck } from './configOwnershipCheck.ts';
 
 /** 一个已迁 slice 字段的来源信息。 */
 interface SliceFieldSite {
@@ -40,6 +41,7 @@ interface ConsumerCheckResult {
   readonly orphanFields: readonly string[];
   readonly waivedFields: readonly string[];
   readonly checkedFields: number;
+  readonly environmentNames: ReadonlySet<string>;
 }
 
 export class ConfigConsumerCheck {
@@ -49,7 +51,7 @@ export class ConfigConsumerCheck {
   /**
    * 静态确无读取点、但确属动态消费的字段白名单：`field -> 理由`。
    *
-   * 当前为空——18 个已迁字段全部有源码内消费点。新增条目必须写明为何静态不可见
+   * 当前为空——已迁字段全部有源码内消费点。新增条目必须写明为何静态不可见
    * （如运行时反射、外部消费者、协议字段），并经评审；禁止空理由。
    */
   public static readonly WAIVERS: Readonly<Record<string, string>> = {};
@@ -151,10 +153,11 @@ export class ConfigConsumerCheck {
     root: string,
     files: readonly string[],
     wanted: ReadonlySet<string>,
-  ): Map<string, Set<string>> {
+  ) {
     const index = new Map<string, Set<string>>();
+    const environmentNames = new Set<string>();
     for (const rel of files) {
-      if (ConfigConsumerCheck.isDefinitionFile(rel)) continue;
+      const definition = ConfigConsumerCheck.isDefinitionFile(rel);
       const source = ts.createSourceFile(
         join(root, rel),
         readFileSync(join(root, rel), 'utf8'),
@@ -172,7 +175,9 @@ export class ConfigConsumerCheck {
         ) {
           field = node.argumentExpression.text;
         }
-        if (field !== undefined && wanted.has(field)) {
+        const name = ts.isStringLiteralLike(node) ? node.text : field;
+        if (name && /^ATTESTKERN_[A-Z0-9_]*[A-Z0-9]$/u.test(name)) environmentNames.add(name);
+        if (!definition && field !== undefined && wanted.has(field)) {
           let readers = index.get(field);
           if (readers === undefined) {
             readers = new Set<string>();
@@ -184,7 +189,7 @@ export class ConfigConsumerCheck {
       };
       visit(source);
     }
-    return index;
+    return { index, environmentNames };
   }
 
   /**
@@ -197,7 +202,7 @@ export class ConfigConsumerCheck {
     const sites = ConfigConsumerCheck.collectSliceFields(abs);
     const wanted = new Set(sites.map((s) => s.field));
     const files = ConfigConsumerCheck.sourceFiles(join(abs, ConfigConsumerCheck.SRC_DIR), abs);
-    const consumerIndex = ConfigConsumerCheck.buildConsumerIndex(abs, files, wanted);
+    const { index: consumerIndex, environmentNames } = ConfigConsumerCheck.buildConsumerIndex(abs, files, wanted);
     const orphanFields: string[] = [];
     const waivedFields: string[] = [];
     for (const site of sites) {
@@ -216,6 +221,7 @@ export class ConfigConsumerCheck {
       orphanFields: uniqueOrphans,
       waivedFields: uniqueWaived,
       checkedFields: wanted.size,
+      environmentNames,
     };
   }
 
@@ -229,13 +235,18 @@ export class ConfigConsumerCheck {
     const root = resolve(process.argv[1] === undefined ? '.' : join(process.argv[1], '..', '..'));
     try {
       const result = ConfigConsumerCheck.check(root);
+      const issues = new ConfigOwnershipCheck(root).check(undefined, result.environmentNames);
+      if (issues.length > 0) {
+        console.error('[config:consumer] 配置清单不一致 ' + issues.join(' / '));
+        return 1;
+      }
       if (result.ok) {
         const waived =
           result.waivedFields.length === 0
             ? ''
             : `（白名单 ${String(result.waivedFields.length)} 项：${result.waivedFields.join(' / ')}）`;
         console.log(
-          `[config:consumer] OK —— ${String(result.checkedFields)} 个已迁 slice 字段均有 consumer${waived}`,
+          `[config:consumer] OK —— ${String(result.checkedFields)} 个已迁 slice 字段均有 consumer，配置归属表已核对${waived}`,
         );
         return 0;
       }

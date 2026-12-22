@@ -22,7 +22,7 @@ import { ErrorMessage } from '../../util/errorMessage.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import type { BrowserUnavailableKind } from "./browserAvailability/browserUnavailableKind.ts";
 import type { ChromeLookup } from './chromeLocator.ts';
-import { ChromeLocator } from './chromeLocator.ts';
+import { chromeLocator } from './chromeLocator.ts';
 export type { BrowserAvailabilityInput } from "./browserAvailability/browserAvailabilityInput.ts";
 export type { BrowserAvailabilityReport } from "./browserAvailability/browserAvailabilityReport.ts";
 export type { BrowserUnavailableKind } from "./browserAvailability/browserUnavailableKind.ts";
@@ -57,7 +57,7 @@ export class BrowserAvailability {
   ): Promise<BrowserAvailabilityReport> {
     const env = input.env ?? KernelEnv.current();
     const endpoint = BrowserAvailability.endpointOf(input, env);
-    const locate = input.locate ?? ChromeLocator.locate;
+    const locate = input.locate ?? chromeLocator.locate;
     const lookup = locate(input.locator ?? {});
     if (endpoint !== null) {
       return await BrowserAvailability.probeEndpoint(endpoint, lookup, input);

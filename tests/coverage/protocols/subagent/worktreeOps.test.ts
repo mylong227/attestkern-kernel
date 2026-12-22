@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { WorktreeOps } from '../../../../src/kernel/subagent/worktreeOps.ts';
+import { worktreeOps } from '../../../../src/kernel/subagent/worktreeOps.ts';
 
 /** 跑一条 git 命令（固定身份/禁签名/禁 hooks）。 */
 const git = (cwd: string, args: readonly string[]): string =>
@@ -65,33 +65,33 @@ const gitRepo = (): string => {
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 test('sanitizeName：只保留字母数字与 . _ -', () => {
-  assert.equal(WorktreeOps.sanitizeName('feat/abc def@1'), 'feat-abc-def-1');
-  assert.equal(WorktreeOps.sanitizeName('a.b_c-d'), 'a.b_c-d');
-  assert.equal(WorktreeOps.sanitizeName('中文'), '--');
+  assert.equal(worktreeOps.sanitizeName('feat/abc def@1'), 'feat-abc-def-1');
+  assert.equal(worktreeOps.sanitizeName('a.b_c-d'), 'a.b_c-d');
+  assert.equal(worktreeOps.sanitizeName('中文'), '--');
 });
 
 test('withWorktreeLock：同一 repoRoot 串行，抛错也释放锁', async () => {
   const root = tempRoot();
   try {
     const order: string[] = [];
-    const first = WorktreeOps.withWorktreeLock(root, async () => {
+    const first = worktreeOps.withWorktreeLock(root, async () => {
       order.push('a-start');
       await delay(30);
       order.push('a-end');
     });
-    const second = WorktreeOps.withWorktreeLock(root, async () => {
+    const second = worktreeOps.withWorktreeLock(root, async () => {
       order.push('b-start');
     });
     await Promise.all([first, second]);
     assert.deepEqual(order, ['a-start', 'a-end', 'b-start']);
 
     await assert.rejects(
-      WorktreeOps.withWorktreeLock(root, async () => {
+      worktreeOps.withWorktreeLock(root, async () => {
         throw new Error('boom');
       }),
       /boom/u,
     );
-    assert.equal(await WorktreeOps.withWorktreeLock(root, async () => 'ok'), 'ok');
+    assert.equal(await worktreeOps.withWorktreeLock(root, async () => 'ok'), 'ok');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -108,7 +108,7 @@ test('createWorktreeUnsafe：非 git 目录降级为目录拷贝（排除运行�
     mkdirSync(join(root, '.github'), { recursive: true });
     writeFileSync(join(root, '.github', 'workflow.yml'), 'on: push', 'utf8');
 
-    const worktree = await WorktreeOps.createWorktreeUnsafe(root, 'agent/one');
+    const worktree = await worktreeOps.createWorktreeUnsafe(root, 'agent/one');
     try {
       assert.equal(worktree.isolated, 'copy');
       assert.ok(worktree.path.startsWith(tmpdir()));
@@ -135,7 +135,7 @@ test.each([undefined, 'shutdown'] as const)('createWorktreeUnsafe：已取消信
     controller.abort(reason);
     hook.enable();
     await assert.rejects(
-      () => WorktreeOps.createWorktreeUnsafe(root, 'cancelled', controller.signal),
+      () => worktreeOps.createWorktreeUnsafe(root, 'cancelled', controller.signal),
       { name: 'CancelledError', reason: reason ?? 'user' },
     );
     assert.equal(spawned, 0, '已取消的请求不能创建子进程');
@@ -148,7 +148,7 @@ test.each([undefined, 'shutdown'] as const)('createWorktreeUnsafe：已取消信
 test.skipIf(!gitAvailable)('createWorktree：真实 git worktree 成功路径与幂等清理', async () => {
   const root = gitRepo();
   try {
-    const worktree = await WorktreeOps.createWorktree(root, 'sub one');
+    const worktree = await worktreeOps.createWorktree(root, 'sub one');
     assert.equal(worktree.isolated, 'worktree');
     assert.equal(worktree.path, join(root, '.attestkern-worktrees', 'sub-one'));
     assert.equal(existsSync(join(worktree.path, 'base.txt')), true);
@@ -169,7 +169,7 @@ test.skipIf(!gitAvailable)('withWorktree：执行回调并保证清理；回调�
   const root = gitRepo();
   try {
     let seen = '';
-    const value = await WorktreeOps.withWorktree(root, 'ok-run', async (path) => {
+    const value = await worktreeOps.withWorktree(root, 'ok-run', async (path) => {
       seen = path;
       writeFileSync(join(path, 'inside.txt'), 'x', 'utf8');
       return 42;
@@ -179,7 +179,7 @@ test.skipIf(!gitAvailable)('withWorktree：执行回调并保证清理；回调�
 
     let failing = '';
     await assert.rejects(
-      WorktreeOps.withWorktree(root, 'fail-run', async (path) => {
+      worktreeOps.withWorktree(root, 'fail-run', async (path) => {
         failing = path;
         throw new Error('callback boom');
       }),
@@ -194,7 +194,7 @@ test.skipIf(!gitAvailable)('withWorktree：执行回调并保证清理；回调�
 test.skipIf(!gitAvailable)('collectChanges：无改动 → 空清单；未跟踪/修改文件进入清单与 patch', async () => {
   const root = gitRepo();
   try {
-    assert.deepEqual(await WorktreeOps.collectChanges(root), {
+    assert.deepEqual(await worktreeOps.collectChanges(root), {
       files: [],
       patch: '',
       truncated: false,
@@ -207,7 +207,7 @@ test.skipIf(!gitAvailable)('collectChanges：无改动 → 空清单；未跟踪
     mkdirSync(join(root, 'node_modules'), { recursive: true });
     writeFileSync(join(root, 'node_modules', 'dep.js'), 'x', 'utf8');
 
-    const changes = await WorktreeOps.collectChanges(root);
+    const changes = await worktreeOps.collectChanges(root);
     assert.deepEqual([...changes.files].sort(), ['base.txt', 'new.txt']);
     assert.match(changes.patch, /new\.txt/u);
     assert.equal(changes.truncated, false);
@@ -224,7 +224,7 @@ test.skipIf(!gitAvailable)('collectChanges：超过 4 MiB 的 patch 截断并标
       lines.push(`line-${String(index).padStart(7, '0')}`);
     }
     writeFileSync(join(root, 'huge.txt'), lines.join('\n'), 'utf8');
-    const changes = await WorktreeOps.collectChanges(root);
+    const changes = await worktreeOps.collectChanges(root);
     assert.deepEqual(changes.files, ['huge.txt']);
     assert.equal(changes.truncated, true);
     assert.equal(Buffer.byteLength(changes.patch, 'utf8'), 4 * 1024 * 1024);
@@ -238,7 +238,7 @@ test.skipIf(!gitAvailable)('collectChanges：git diff 失败（无 HEAD）→ �
   try {
     git(root, ['init', '-q']);
     writeFileSync(join(root, 'untracked.txt'), 'x', 'utf8');
-    const changes = await WorktreeOps.collectChanges(root);
+    const changes = await worktreeOps.collectChanges(root);
     assert.deepEqual(changes.files, ['untracked.txt']);
     assert.equal(changes.patch, '');
     assert.equal(changes.truncated, true);
@@ -250,7 +250,7 @@ test.skipIf(!gitAvailable)('collectChanges：git diff 失败（无 HEAD）→ �
 test('persistChanges：写到工作区运行目录并回报相对路径/字节数（含截断说明）', async () => {
   const root = tempRoot();
   try {
-    const plain = await WorktreeOps.persistChanges(root, 'sess/one', {
+    const plain = await worktreeOps.persistChanges(root, 'sess/one', {
       files: ['a.txt'],
       patch: 'diff --git a/a.txt b/a.txt',
       truncated: false,
@@ -260,7 +260,7 @@ test('persistChanges：写到工作区运行目录并回报相对路径/字节�
     assert.equal(plainBody, 'diff --git a/a.txt b/a.txt\n');
     assert.equal(plain.bytes, Buffer.byteLength(plainBody, 'utf8'));
 
-    const truncated = await WorktreeOps.persistChanges(root, 'sess2', {
+    const truncated = await worktreeOps.persistChanges(root, 'sess2', {
       files: ['big.txt'],
       patch: 'partial',
       truncated: true,

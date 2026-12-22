@@ -1,5 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mutationSiteReader } from './mutationSiteReader.ts';
 import type { MutationSite } from '../../../contracts/ports/eval/mutationSite.ts';
 import type { MutationGateReport } from '../../../contracts/ports/eval/mutationGateReport.ts';
 
@@ -107,7 +106,7 @@ export class MutationGate {
    * @returns 门禁报告。
    */
   public static check(root: string): MutationGateReport {
-    const sites = MutationGate.SITES.map((site) => MutationGate.checkSite(root, site));
+    const sites = MutationGate.SITES.map((site) => mutationSiteReader.check(root, site, MutationGate.apply));
     return { ok: sites.every((site) => site.ok), sites };
   }
 
@@ -121,29 +120,5 @@ export class MutationGate {
     const count = sourceText.split(site.mutationTarget).length - 1;
     if (site.mutationTarget === '' || count !== 1 || site.mutationReplacement === site.mutationTarget) return undefined;
     return sourceText.replace(site.mutationTarget, () => site.mutationReplacement);
-  }
-
-  /** 单锚点检查：判定标记存在 + 守卫测试用例数达标。 */
-  private static checkSite(
-    root: string,
-    site: MutationSite,
-  ): MutationGateReport['sites'][number] {
-    const sourcePath = join(root, site.source);
-    const testPath = join(root, site.guardTest);
-    const sourceText = existsSync(sourcePath) ? readFileSync(sourcePath, 'utf8') : '';
-    const tokenFound = sourceText.includes(site.enforcementToken);
-    const mutationReady = MutationGate.apply(sourceText, site) !== undefined;
-    const testExists = existsSync(testPath);
-    const caseCount = testExists
-      ? (readFileSync(testPath, 'utf8').match(/\b(?:test|it)\s*\(/gu) ?? []).length
-      : 0;
-    return {
-      invariant: site.invariant,
-      tokenFound,
-      mutationReady,
-      testExists,
-      caseCount,
-      ok: tokenFound && mutationReady && testExists && caseCount >= site.minCases,
-    };
   }
 }

@@ -26,6 +26,12 @@ export type { RankedRepoMap } from "./hybridRanker/rankedRepoMap.ts";
 import type { HybridRankInput } from "./hybridRanker/hybridRankInput.ts";
 
 export class HybridRanker {
+  private readonly graph = new CodeReferenceGraph();
+
+  public clearGraphSignal(root?: string): void {
+    this.graph.clearGraphSignal(root);
+  }
+
   /**
    * 融合排序。
    * @param input 语料 + 旋钮 + 三路命中。
@@ -175,7 +181,7 @@ export class HybridRanker {
       if (seedSymIdx.length === 0) {
         return [];
       }
-      const sig = CodeReferenceGraph.getGraphSignal(root, corpus);
+      const sig = this.graph.getGraphSignal(root, corpus);
       return CodeReferenceGraph.graphNeighborFileRoute(corpus, seedSymIdx, sig);
     } catch {
       return [];

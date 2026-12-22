@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
-import { AttestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 
 const roots: string[] = [];
@@ -29,7 +29,7 @@ afterAll(() => {
 
 test('AttestCliLocator：PATH 缺席时按空 PATH 搜索（不抛，结果由仓内产物决定）', () => {
   KernelEnv.withSnapshot({}, () => {
-    const found = AttestCliLocator.tryLocate();
+    const found = attestCliLocator.tryLocate();
     assert.equal(found === undefined || typeof found === 'string', true);
   });
 });
@@ -39,7 +39,7 @@ test('AttestCliLocator：ATTESTKERN_CLI_BIN 指向真实文件时直接命中', 
   const binary = join(root, 'attestkern-cli');
   writeFileSync(binary, 'stub', 'utf8');
   KernelEnv.withSnapshot({ ATTESTKERN_CLI_BIN: binary }, () => {
-    assert.equal(AttestCliLocator.tryLocate(), binary);
-    assert.equal(AttestCliLocator.locate(), binary);
+    assert.equal(attestCliLocator.tryLocate(), binary);
+    assert.equal(attestCliLocator.locate(), binary);
   });
 });

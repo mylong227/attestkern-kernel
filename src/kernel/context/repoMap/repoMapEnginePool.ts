@@ -1,3 +1,4 @@
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 import { RepoMapContextEngine } from './repoMapContextEngine.ts';
 
 /**
@@ -41,6 +42,7 @@ export class RepoMapEnginePool {
    * @returns 本池唯一的 `RepoMapContextEngine`。
    */
   public engine(): RepoMapContextEngine {
+    if (this.closed) throw new AttestError(ErrorCode.NOT_READY, '工作区索引池已关闭');
     this.engineInstance ??= this.engineFactory();
     return this.engineInstance;
   }
@@ -57,6 +59,7 @@ export class RepoMapEnginePool {
    * @returns 幂等的释放闭包。
    */
   public retain(engine: unknown, root: string): () => void {
+    if (this.closed) throw new AttestError(ErrorCode.NOT_READY, '工作区索引池已关闭');
     if (this.engineInstance === undefined || engine !== this.engineInstance) return () => undefined;
     this.users.set(root, (this.users.get(root) ?? 0) + 1);
     let released = false;
@@ -83,7 +86,9 @@ export class RepoMapEnginePool {
     if (this.closed) return;
     this.closed = true;
     this.users.clear();
-    this.engineInstance?.clear();
+    const engine = this.engineInstance;
+    this.engineInstance = undefined;
+    engine?.clear();
   }
 }
 

@@ -11,21 +11,17 @@ import { test } from 'vitest';
 import { WorkspaceFileCoordinator } from '../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
 
 test('缓存根数量有上限；活跃实例不被淘汰', () => {
-  WorkspaceFileCoordinator.forget();
-  try {
-    const first = WorkspaceFileCoordinator.of(process.cwd());
-    for (let i = 0; i < 100; i += 1) {
-      WorkspaceFileCoordinator.of(`C:/tmp/attestkern-coord-${String(i)}`);
-    }
-    assert.ok(
-      WorkspaceFileCoordinator.cachedRootCount() <= WorkspaceFileCoordinator.MAX_CACHED_ROOTS,
-      `缓存根必须 ≤ ${String(WorkspaceFileCoordinator.MAX_CACHED_ROOTS)}（实际 ${String(WorkspaceFileCoordinator.cachedRootCount())}）`,
-    );
-    // 最早创建且在循环前已被 LRU 续命过的实例：第 0 个根在 100 次插入后应已淘汰，
-    // 但再次 of() 会重新创建（不抛错、不返回失效实例）。
-    const again = WorkspaceFileCoordinator.of(process.cwd());
-    assert.equal(again.root, first.root);
-  } finally {
-    WorkspaceFileCoordinator.forget();
+  const pool = WorkspaceFileCoordinator.createPool();
+  const first = pool.of(process.cwd());
+  for (let i = 0; i < 100; i += 1) {
+    pool.of(`C:/tmp/attestkern-coord-${String(i)}`);
   }
+  assert.ok(
+    pool.cachedRootCount() <= WorkspaceFileCoordinator.MAX_CACHED_ROOTS,
+    `缓存根必须 ≤ ${String(WorkspaceFileCoordinator.MAX_CACHED_ROOTS)}（实际 ${String(pool.cachedRootCount())}）`,
+  );
+  // 最早创建且在循环前已被 LRU 续命过的实例：第 0 个根在 100 次插入后应已淘汰，
+  // 但再次 of() 会重新创建（不抛错、不返回失效实例）。
+  const again = pool.of(process.cwd());
+  assert.equal(again.root, first.root);
 });

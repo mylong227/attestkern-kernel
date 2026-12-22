@@ -13,9 +13,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ENV } from '../../../../src/kernel/config/kernelEnv.ts';
-import { RuntimeFlags } from '../../../../src/kernel/core/runtimeFlags.ts';
+import type { RuntimeFlags } from '../../../../src/kernel/core/runtimeFlags.ts';
+import { runtimePolicyResolver } from '../../../../src/kernel/config/runtimePolicyResolver.ts';
 
-const flagsOf = (env: Readonly<Record<string, string>>): RuntimeFlags => RuntimeFlags.fromProcess(env);
+const flagsOf = (env: Readonly<Record<string, string>>): RuntimeFlags => runtimePolicyResolver.resolve(env);
 
 test('布尔开关：缺省全开，显式开关按语义翻转', () => {
   const defaults = flagsOf({});

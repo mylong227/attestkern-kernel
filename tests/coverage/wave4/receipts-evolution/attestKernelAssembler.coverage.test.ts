@@ -16,7 +16,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { AttestKernelAssembler } from '../../../../src/kernel/bootstrap/attestKernelAssembler.ts';
+import { attestKernelAssembler } from '../../../../src/kernel/bootstrap/attestKernelAssembler.ts';
 import { Runtime } from '../../../../src/kernel/composition/runtime.ts';
 import { ConfigPathResolver } from '../../../../src/kernel/config/configPathResolver.ts';
 import { PluginManager } from '../../../../src/kernel/plugin/pluginManager.ts';
@@ -43,7 +43,7 @@ afterAll(() => {
 
 /** 装配并直接拿 parts（构造回调就是身份函数）。 */
 const assembleParts = async (input: AttestKernelInput): Promise<AttestKernelParts> =>
-  await AttestKernelAssembler.assemble(input, (parts) => parts);
+  await attestKernelAssembler.assemble(input, (parts) => parts);
 
 /** 关掉装配产物里可能占端口的资源。 */
 const closeParts = async (parts: AttestKernelParts): Promise<void> => {
@@ -373,8 +373,14 @@ test('MCP 服务端发布：全部可选参数与 tasks/cta 注入都能装配�
       authorize: async () => true,
     },
     config: {
-      mcpTasks: {} as never,
-      mcpCta: {} as never,
+      mcpTasks: {
+        accepts: () => false,
+        create: async () => assert.fail('未接受任务不应创建'),
+        get: async () => undefined,
+        update: async () => undefined,
+        cancel: async () => undefined,
+      },
+      mcpCta: { verify: () => ({ ok: false, code: 'MISSING' }) },
     },
   });
   try {

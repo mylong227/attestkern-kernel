@@ -22,9 +22,9 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { LongTaskCatalog } from '../../dist/kernel/eval/longTaskCatalog/longTaskCatalog.js';
+import { longTaskCatalog } from '../../dist/kernel/eval/longTaskCatalog/longTaskCatalog.js';
 import { LongTaskRunPlan } from '../../dist/kernel/eval/longTaskCatalog/longTaskRunPlan.js';
-import { LongTaskSelfCheck } from '../../dist/kernel/eval/longTaskCatalog/longTaskSelfCheck.js';
+import { longTaskSelfCheck } from '../../dist/kernel/eval/longTaskCatalog/longTaskSelfCheck.js';
 
 const main = async () => {
   const argv = process.argv.slice(2);
@@ -33,7 +33,7 @@ const main = async () => {
   });
   let specs;
   try {
-    specs = LongTaskCatalog.filter(LongTaskCatalog.load(options.tasksDir), options.only);
+    specs = longTaskCatalog.filter(longTaskCatalog.load(options.tasksDir), options.only);
   } catch (error) {
     // M23：目录缺失从「裸抛错」改为可行动指引——任务目录/fixture 未随档幸存，重建待办在案。
     process.stderr.write(
@@ -58,7 +58,7 @@ const main = async () => {
   if (options.selfCheck) {
     // 沙箱放系统临时目录：避免落在仓库内被根 package.json 的 "type":"module" 波及成 ESM。
     const rootDir = mkdtempSync(join(tmpdir(), 'long-tasks-selfcheck-'));
-    const report = await LongTaskSelfCheck.run({
+    const report = await longTaskSelfCheck.run({
       specs,
       tasksDir: options.tasksDir,
       rootDir,

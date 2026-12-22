@@ -8,7 +8,7 @@ import { CalibratedApprovalPort } from '../../src/kernel/core/loop/stepCalibrate
 import { ToolRiskScorerPort } from '../../src/kernel/security/toolRiskScorerPort.ts';
 import { ContextTaintEvaluator } from '../../src/kernel/security/contextTaintEvaluator.ts';
 import { AutonomyCalibrator } from '../../src/kernel/security/autonomyCalibrator.ts';
-import { ToolRiskScorer } from '../../src/kernel/security/toolRiskScorer.ts';
+import { toolRiskScorer } from '../../src/kernel/security/toolRiskScorer.ts';
 import { CalibratedAutonomyConfigValidator } from '../../src/kernel/config/calibratedAutonomyConfigValidator.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import type { ApprovalDecision } from '../../src/contracts/ports/runtime/approval/approvalDecision.ts';
@@ -110,24 +110,24 @@ test('校准观测：审批拒绝与执行失败入集（adverse=1），完成�
 });
 
 test('风险分：确定性 + 夹取 [0,1] + 权重来自 defaults', () => {
-  const s1 = ToolRiskScorer.score(requestOf('read_file'));
-  const s2 = ToolRiskScorer.score(requestOf('read_file'));
+  const s1 = toolRiskScorer.score(requestOf('read_file'));
+  const s2 = toolRiskScorer.score(requestOf('read_file'));
   assert.equal(s1, s2, '同输入同分');
-  const shell = ToolRiskScorer.score(requestOf('shell', { command: 'ls' }));
+  const shell = toolRiskScorer.score(requestOf('shell', { command: 'ls' }));
   assert.ok(shell > s1, 'exec 类分数高于只读');
   assert.ok(shell >= 0 && shell <= 1);
 });
 
 test('风险特征：featuresOf/scoreOf 与 score 同源，模型摘要稳定', () => {
   const request = requestOf('shell', { command: 'ls' });
-  const features = ToolRiskScorer.featuresOf(request);
+  const features = toolRiskScorer.featuresOf(request);
   assert.equal(features.toolName, 'shell');
   assert.equal(features.argKeys, 1);
   assert.equal(features.intentKind, 'exec');
   assert.equal(features.mutating, true);
-  assert.equal(ToolRiskScorer.scoreOf(features), ToolRiskScorer.score(request));
-  assert.match(ToolRiskScorer.modelDigest(), /^[0-9a-f]{64}$/u);
-  assert.equal(ToolRiskScorer.modelDigest(), ToolRiskScorer.modelDigest(), '模型摘要确定性');
+  assert.equal(toolRiskScorer.scoreOf(features), toolRiskScorer.score(request));
+  assert.match(toolRiskScorer.modelDigest(), /^[0-9a-f]{64}$/u);
+  assert.equal(toolRiskScorer.modelDigest(), toolRiskScorer.modelDigest(), '模型摘要确定性');
 });
 
 test('配置校验：未知键/α 越界/非法 minCalibration 拒绝；合法段通过；resolve 出厂回落', () => {

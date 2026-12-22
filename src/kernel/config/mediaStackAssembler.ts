@@ -14,7 +14,6 @@ import type { MediaAnalysisConfig } from './mediaConfigResolver.ts';
 import type { MediaStack } from '../../contracts/ports/media/mediaStack.ts';
 
 export type { MediaStack } from '../../contracts/ports/media/mediaStack.ts';
-import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { KernelEnv } from './kernelEnv.ts';
 
@@ -62,15 +61,7 @@ export class MediaStackAssembler {
     processConcurrency?: number,
   ): MediaStack {
     const options = MediaConfigResolver.resolve(config, env);
-    // 并发闸的层级（2026-10-30 数据化）：配置段 > env（RuntimeFlags.intEnv 宽松解释）> 数据默认值。
-    const concurrency =
-      processConcurrency ??
-      RuntimeFlags.intEnv(
-        'ATTESTKERN_MEDIA_PROCESS_CONCURRENCY',
-        runtimeLimits.defaults().media.processConcurrency,
-        1,
-        env,
-      );
+    const concurrency = processConcurrency ?? runtimeLimits.resolve(undefined, env).media.processConcurrency;
     // 并发闸：裸 spawn 对并发无上限，多 agent 并发抽视频会同时拉起任意多个 ffmpeg；
     // 包一层有界执行器，超过上限的请求排队，前面的进程退场后 FIFO 补位。
     const runner = new BoundedMediaProcessRunner(new SpawnMediaProcessRunner(), concurrency);

@@ -22,8 +22,8 @@ import { AbMetrics } from '../../../../src/kernel/eval/abMetrics.ts';
 import { DecompositionBench } from '../../../../src/kernel/eval/decompositionBench.ts';
 import { InjectionMetric } from '../../../../src/kernel/eval/injectionMetric.ts';
 import { LongMemEval } from '../../../../src/kernel/eval/longMemEval.ts';
-import { LongTaskAgentRunner } from '../../../../src/kernel/eval/longTaskAgentRunner.ts';
-import { LongTaskCatalog } from '../../../../src/kernel/eval/longTaskCatalog/longTaskCatalog.ts';
+import { longTaskAgentRunner } from '../../../../src/kernel/eval/longTaskAgentRunner.ts';
+import { longTaskCatalog } from '../../../../src/kernel/eval/longTaskCatalog/longTaskCatalog.ts';
 import { LongTaskMetrics } from '../../../../src/kernel/eval/longTaskCatalog/longTaskMetrics.ts';
 import { LongTaskRunPlan } from '../../../../src/kernel/eval/longTaskCatalog/longTaskRunPlan.ts';
 import { LongTaskSandbox } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSandbox.ts';
@@ -446,7 +446,7 @@ const longTaskFixture = () => {
 };
 
 test('LongTaskAgentRunner：agent 和 verifier 抛错时保留两份诊断', async () => {
-  const report = await LongTaskAgentRunner.run({
+  const report = await longTaskAgentRunner.run({
     ...longTaskFixture(),
     agent: async () => {
       throw 'plain-string-error';
@@ -466,7 +466,7 @@ test('LongTaskAgentRunner：agent 和 verifier 抛错时保留两份诊断', asy
 });
 
 test('LongTaskAgentRunner：verifier 抛出字符串时保留原始原因', async () => {
-  const nonErrorVerify = await LongTaskAgentRunner.run({
+  const nonErrorVerify = await longTaskAgentRunner.run({
     ...longTaskFixture(),
     agent: async () => ({
       exitCode: 0,
@@ -487,7 +487,7 @@ test('LongTaskAgentRunner：verifier 抛出字符串时保留原始原因', asyn
 
 test('LongTaskAgentRunner：两次运行分别判断缺少产物并通知宿主', async () => {
   const workspaces = new Set<string>();
-  const withCallback = await LongTaskAgentRunner.run({
+  const withCallback = await longTaskAgentRunner.run({
     ...longTaskFixture(),
     k: 2,
     agent: async ({ workspaceRoot }) => {
@@ -564,6 +564,6 @@ test('LongTaskCatalog：tier 缺省与非法档位的报错分支', () => {
     timeoutMs: 30_000,
     maxTokens: 1_000,
   };
-  assert.equal(LongTaskCatalog.validate(base).spec?.tier, 'L1');
-  assert.equal(LongTaskCatalog.validate({ ...base, tier: null }).ok, false);
+  assert.equal(longTaskCatalog.validate(base).spec?.tier, 'L1');
+  assert.equal(longTaskCatalog.validate({ ...base, tier: null }).ok, false);
 });

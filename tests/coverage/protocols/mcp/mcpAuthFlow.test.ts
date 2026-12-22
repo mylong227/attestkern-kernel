@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
+import { mcpAuthorization } from '../../../../src/protocols/mcp/mcpAuthorization.ts';
 import { McpAuthFlow } from '../../../../src/protocols/mcp/mcpAuthFlow.ts';
 import { McpAuthTokenStore } from '../../../../src/protocols/mcp/mcpAuthTokenStore.ts';
 
@@ -394,7 +395,7 @@ test('非本流程请求一律拒：其它路径 404 且不影响登录', async 
 });
 
 test('缺少 state 或 code 的授权回调不能用于换取令牌', () => {
-  const flow = McpAuthFlow as unknown as {
+  const flow = mcpAuthorization as unknown as {
     stateMatches(state: string | undefined, expected: string): boolean;
     codeOf(callback: { code?: string }, issuer: string, strict: boolean): string;
   };

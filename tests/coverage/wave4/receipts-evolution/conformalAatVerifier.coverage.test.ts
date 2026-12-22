@@ -17,7 +17,7 @@ import { test } from 'vitest';
 import { ConformalAatVerifier } from '../../../../src/kernel/receipts/conformalAatVerifier.ts';
 import { ConformalEvidenceBuilder } from '../../../../src/kernel/security/conformalEvidenceBuilder.ts';
 import { ConformalRiskCalibrator } from '../../../../src/kernel/security/conformalRiskCalibrator.ts';
-import { ToolRiskScorer } from '../../../../src/kernel/security/toolRiskScorer.ts';
+import { toolRiskScorer } from '../../../../src/kernel/security/toolRiskScorer.ts';
 import { CALIBRATION_CLASSES } from '../../../../src/kernel/security/autonomyCalibrator.ts';
 import type { AatRecord } from '../../../../src/contracts/ports/receipts/aat/aatRecord.ts';
 import type { CalibrationUnit } from '../../../../src/contracts/ports/security/calibrationUnit.ts';
@@ -99,7 +99,7 @@ const validTriple = (): {
     units: readOnly,
     globalDigest,
   });
-  const features = ToolRiskScorer.featuresOf({ toolName: 'read_file', args: { path: 'a.txt' } } as never);
+  const features = toolRiskScorer.featuresOf({ toolName: 'read_file', args: { path: 'a.txt' } } as never);
   const decision = recordOf(
     {
       evaluator_id: 'tool-gate+conformal',
@@ -107,7 +107,7 @@ const validTriple = (): {
       conformal: {
         alpha,
         threshold,
-        risk_score: ToolRiskScorer.scoreOf(features),
+        risk_score: toolRiskScorer.scoreOf(features),
         effect_class: 'READ_ONLY',
         calibration_digest: globalDigest,
         class_digest: classDigest,
@@ -120,7 +120,7 @@ const validTriple = (): {
           intent_risk: features.intentRisk,
           mutating: features.mutating,
         },
-        risk_model_digest: ToolRiskScorer.modelDigest(),
+        risk_model_digest: toolRiskScorer.modelDigest(),
       },
     },
     'decision',

@@ -8,11 +8,11 @@
  */
 
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { log } from '../util/logger.ts';
 import { Container } from '../core/container.ts';
 import { ALL_PERMISSIONS } from '../plugin/permission.ts';
+import { InstalledPluginLoader } from '../plugin/installedPluginLoader.ts';
 import { PluginLoader } from '../plugin/pluginLoader.ts';
 import { PluginManager } from '../plugin/pluginManager.ts';
 import { PermissionGate } from '../plugin/permissionGate.ts';
@@ -66,31 +66,24 @@ export class PluginStackAssembler {
           )
         : ConfigPathResolver.resolve('plugin.dir', plugin.dir, partial.workspaceRoot);
     const only = plugin.only;
+    const workspaceRoot = partial.workspaceRoot;
+    const loader = new InstalledPluginLoader(PluginLoader.remotePluginsAllowed());
     return {
       pluginsDir,
-      loadInstalled: async () => {
-        if (!existsSync(pluginsDir)) {
-          // 目录缺失时装载结果是空（`loadInstalledPlugins` 的既有语义）：必须留一条可观测
-          // 告警——「插件配了但从不生效」的排障入口就是这一行。
+      loadInstalled: () => loader.load(manager, pluginsDir, {
+        only,
+        workspaceRoot,
+        onMissing: () => {
           log.warn('plugin.dir.missing', {
             pluginsDir,
             note: '插件目录不存在：本次装载为空（路径按工作区根解析，见 config plugin.dir）',
           });
-        }
-        return PluginLoader.loadInstalledPlugins(
-          manager,
-          pluginsDir,
-          // 逐件告警不断链：单个坏插件不该杀死内核启动（fail-closed 收敛到「不装载该件」）。
-          (name, error) => {
-            log.warn('plugin.load.failed', {
-              plugin: name,
-              error: ErrorMessage.of(error),
-            });
-          },
-          only,
-          partial.workspaceRoot,
-        );
-      },
+        },
+        // 逐件告警，单个坏插件不影响其他条目。
+        onError: (name, error) => {
+          log.warn('plugin.load.failed', { plugin: name, error: ErrorMessage.of(error) });
+        },
+      }),
       registerService: (name, service) => manager.registerService(name, service),
       names: () => manager.names(),
       uninstall: (name) => manager.uninstall(name),

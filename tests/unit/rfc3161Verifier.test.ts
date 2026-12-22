@@ -194,6 +194,12 @@ test('rfc3161-time：未来 genTime 超偏移 / 超过 maxAge ⇒ ANCHOR_TIME_IN
   assert.equal(preciseVerdict.status, 'verified');
   assert.equal(preciseVerdict.genTimePrecisionMs, 1);
   assert.equal(preciseVerdict.genTimeAgeMs, 377);
+
+  const verifier = new Rfc3161Verifier(() => new Date(Number.NaN));
+  const token = TstFixture.token({ eContent: precise, signature: cryptoSign('sha256', precise, rsaKeys.privateKey) }).toString('base64');
+  assert.equal(verifier.verify(token, payload, { trust }).problems[0]?.code, 'ANCHOR_TIME_INVALID');
+  const explicit = verifier.verify(token, payload, { trust, now: new Date('2026-11-08T12:00:00.500Z') });
+  assert.deepEqual(explicit, preciseVerdict);
 });
 
 test('rfc3161-verified-rsa：真实 RSA-SHA256/384/512 签名 + imprint 匹配 ⇒ verified', () => {

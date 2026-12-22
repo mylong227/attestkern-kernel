@@ -1,7 +1,6 @@
 import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS } from "../configFieldSpecs.ts";
 import { ENV } from "../kernelEnv.ts";
-import { costBudgetSlice } from "../slices/costBudgetSlice.ts";
-import { modelAccessSlice } from "../slices/modelAccessSlice.ts";
+import { SLICE_OWNED_FILE_KEYS } from "./configSliceFieldGuard.ts";
 
 export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -10,13 +9,8 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   ...STRING_FIELDS,
   ...NUMBER_FIELDS,
   ...BOOLEAN_FIELDS,
-  // 阶段 1（步骤 6）：已迁切片声明的 fileKeys 自动进入文件面白名单——此前
-  // `modelRetryMaxAttempts` 等被 slice 声明为可配，文件层却按未知键拒绝（声明-校验不一致）。
-  // 值仍由所属 slice 唯一校验（`ConfigSliceFieldGuard` 在 validateConfig 中委托），此处只管键。
-  ...modelAccessSlice.fileKeys,
-  ...costBudgetSlice.fileKeys,
+  ...SLICE_OWNED_FILE_KEYS,
   'mcpServers',
-  'elevatedSandbox',
   'longTermMemoryKeyFile',
   'modelRouter',
   'providerKeys',
@@ -24,9 +18,6 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   'workspaces',
   'permission',
   'ssrfPolicy',
-  // 运维限制段（2026-10-30 数据化）：`limits.http` / `limits.preview` 的超时/连接数/体积上限。
-  // 出厂值在 `defaults/limits.json`；本键只承载用户覆盖。
-  'limits',
   'providerPresets',
   'evolutionRlvr',
   'skills',

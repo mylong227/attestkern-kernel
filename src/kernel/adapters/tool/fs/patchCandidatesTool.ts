@@ -23,7 +23,7 @@ import { FileContentLedger } from './fileContentLedger.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
 import type { CandidateRun } from "./patchCandidatesTool/candidateRun.ts";
 import { PatchedFileJournal, type PatchedFileJournalEntry } from './patchCandidatesTool/patchedFileJournal.ts';
-import { StagedCandidateRunner } from './patchCandidatesTool/stagedCandidateRunner.ts';
+import { stagedCandidateRunner } from './patchCandidatesTool/stagedCandidateRunner.ts';
 import type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 export type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
@@ -323,7 +323,7 @@ export class PatchCandidatesTool {
     }
     // 生产路径：候选写入隔离拷贝，真实工作区在试验期间不被改动。
     if (this.staging) {
-      return await StagedCandidateRunner.run({
+      return await stagedCandidateRunner.run({
         root,
         candidate,
         command,

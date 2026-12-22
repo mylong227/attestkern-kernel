@@ -18,6 +18,8 @@ import { dirname, join, resolve } from 'node:path';
 import { afterAll, test } from 'vitest';
 
 import { ReceiptStore } from '../../../../src/kernel/bootstrap/receiptPersistence/receiptStore.ts';
+
+const store = new ReceiptStore();
 import { DEFAULT_DIR } from '../../../../src/kernel/bootstrap/receiptPersistence/receiptPersistenceValues.ts';
 import { DurableJsonlAppender } from '../../../../src/kernel/util/durableJsonlAppender.ts';
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
@@ -97,7 +99,7 @@ test('safeName：路径分隔符/空白清洗、前导点划线下划线剔除�
 test('load/forEach：文件不存在为空、空行与 tombstone 跳过', () => {
   const dir = workspace();
   const missing = join(dir, 'absent.jsonl');
-  assert.deepEqual(ReceiptStore.load(missing), []);
+  assert.deepEqual(store.load(missing), []);
 
   const path = join(dir, 'receipts.jsonl');
   const tombstone = JSON.stringify({ kind: DurableJsonlAppender.TOMBSTONE_KIND, at: 't', bytes: 1 });
@@ -106,13 +108,13 @@ test('load/forEach：文件不存在为空、空行与 tombstone 跳过', () => 
     `${JSON.stringify(receiptOf('r1'))}\n\n${tombstone}\n${JSON.stringify(receiptOf('r2'))}\n`,
     'utf8',
   );
-  const loaded = ReceiptStore.load(path);
+  const loaded = store.load(path);
   assert.deepEqual(
     loaded.map((receipt) => receipt.payload.receiptId),
     ['r1', 'r2'],
   );
   let seen = 0;
-  ReceiptStore.forEach(path, () => {
+  store.forEach(path, () => {
     seen += 1;
   });
   assert.equal(seen, 2);
@@ -123,21 +125,21 @@ test('forEach：坏 JSON / 非对象 / 数组三形态都 fail-closed 且带行�
   const badJson = join(dir, 'bad-json.jsonl');
   writeFileSync(badJson, `${JSON.stringify(receiptOf('ok'))}\n{"payload":`, 'utf8');
   assert.throws(
-    () => ReceiptStore.forEach(badJson, () => undefined),
+    () => store.forEach(badJson, () => undefined),
     /回执存档损坏: .* 第 2 行不是合法 JSON/u,
   );
 
   const primitive = join(dir, 'primitive.jsonl');
   writeFileSync(primitive, `${JSON.stringify(42)}\n`, 'utf8');
   assert.throws(
-    () => ReceiptStore.forEach(primitive, () => undefined),
+    () => store.forEach(primitive, () => undefined),
     /第 1 行不是回执对象/u,
   );
 
   const array = join(dir, 'array.jsonl');
   writeFileSync(array, `${JSON.stringify([receiptOf('r1')])}\n`, 'utf8');
   assert.throws(
-    () => ReceiptStore.forEach(array, () => undefined),
+    () => store.forEach(array, () => undefined),
     /第 1 行不是回执对象/u,
   );
 });
@@ -148,7 +150,7 @@ test('forEach：回调抛出的错误被包装为「读取回执存档失败」'
   writeFileSync(path, `${JSON.stringify(receiptOf('r1'))}\n`, 'utf8');
   assert.throws(
     () =>
-      ReceiptStore.forEach(path, () => {
+      store.forEach(path, () => {
         throw new Error('callback boom');
       }),
     /读取回执存档失败: .*callback boom/u,
@@ -163,8 +165,8 @@ test('inspect：条数与「是否含签名回执」', () => {
     `${JSON.stringify(receiptOf('r1'))}\n${JSON.stringify(receiptOf('r2', true))}\n`,
     'utf8',
   );
-  assert.deepEqual(ReceiptStore.inspect(path), { count: 2, hasSigned: true });
-  assert.deepEqual(ReceiptStore.inspect(join(dir, 'absent.jsonl')), {
+  assert.deepEqual(store.inspect(path), { count: 2, hasSigned: true });
+  assert.deepEqual(store.inspect(join(dir, 'absent.jsonl')), {
     count: 0,
     hasSigned: false,
   });
@@ -172,56 +174,56 @@ test('inspect：条数与「是否含签名回执」', () => {
 
 test('repair：不存在的路径是 no-op，撕裂尾行修复后可继续读取', () => {
   const dir = workspace();
-  ReceiptStore.repair(join(dir, 'absent.jsonl'));
+  store.repair(join(dir, 'absent.jsonl'));
 
   const path = join(dir, 'receipts.jsonl');
   writeFileSync(path, `${JSON.stringify(receiptOf('r1'))}\n{"payload":`, 'utf8');
-  ReceiptStore.repair(path);
-  assert.equal(ReceiptStore.inspect(path).count, 1);
+  store.repair(path);
+  assert.equal(store.inspect(path).count, 1);
 });
 
 test('readKey：缺失 → undefined；合法 PEM → 可解析；坏 PEM / 目录 → 类型化错误', () => {
   const dir = workspace();
-  assert.equal(ReceiptStore.readKey(join(dir, 'absent.pem')), undefined);
+  assert.equal(store.readKey(join(dir, 'absent.pem')), undefined);
 
   const validPath = join(dir, 'valid.pem');
   const { privateKey } = generateKeyPairSync('ed25519');
   writeFileSync(validPath, privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), 'utf8');
-  const loaded = ReceiptStore.readKey(validPath);
+  const loaded = store.readKey(validPath);
   assert.equal(loaded?.asymmetricKeyType, 'ed25519');
 
   const brokenPath = join(dir, 'broken.pem');
   writeFileSync(brokenPath, 'not-a-pem', 'utf8');
-  assert.throws(() => ReceiptStore.readKey(brokenPath), /回执签名密钥不可解析/u);
+  assert.throws(() => store.readKey(brokenPath), /回执签名密钥不可解析/u);
 
   const asDirectory = join(dir, 'directory.pem');
   mkdirSync(asDirectory);
-  assert.throws(() => ReceiptStore.readKey(asDirectory), /读取回执签名密钥失败/u);
+  assert.throws(() => store.readKey(asDirectory), /读取回执签名密钥失败/u);
 });
 
 test('createKey：首次创建 0600 私钥；并发首建 EEXIST 读回同一把', () => {
   const dir = workspace();
   const path = join(dir, 'nested', 'issuer.key.pem');
-  const first = ReceiptStore.createKey(path);
+  const first = store.createKey(path);
   assert.equal(first.asymmetricKeyType, 'ed25519');
-  const second = ReceiptStore.createKey(path);
+  const second = store.createKey(path);
   assert.equal(second.asymmetricKeyType, 'ed25519');
   assert.ok(second.equals(first), 'EEXIST 路径必须读回同一把私钥');
-  assert.equal(ReceiptStore.readKey(path)?.asymmetricKeyType, 'ed25519');
+  assert.equal(store.readKey(path)?.asymmetricKeyType, 'ed25519');
 });
 
 test('createKey：写失败转类型化错误（非 EEXIST）；已存在为目录走 EEXIST 读回失败', () => {
   const dir = workspace();
   // 非法路径（含 NUL 字节）：mkdir 父目录成功后写文件抛非 EEXIST 错误 ⇒ 包装为 AttestError。
   assert.throws(
-    () => ReceiptStore.createKey(join(dir, 'bad\0name.pem')),
+    () => store.createKey(join(dir, 'bad\0name.pem')),
     /写入回执签名密钥失败/u,
   );
 
   // 已存在的目录：`wx` 抛 EEXIST ⇒ 转读回，而读目录失败 ⇒ 读取密钥错误。
   const asDirectory = join(dir, 'key-as-dir');
   mkdirSync(asDirectory);
-  assert.throws(() => ReceiptStore.createKey(asDirectory), /读取回执签名密钥失败/u);
+  assert.throws(() => store.createKey(asDirectory), /读取回执签名密钥失败/u);
 });
 
 test('load：与 forEach 同口径返回链序数组', () => {
@@ -233,7 +235,7 @@ test('load：与 forEach 同口径返回链序数组', () => {
     'utf8',
   );
   assert.deepEqual(
-    ReceiptStore.load(path).map((receipt) => receipt.payload.receiptId),
+    store.load(path).map((receipt) => receipt.payload.receiptId),
     ['a', 'b'],
   );
   assert.ok(asReceipt(receiptOf('probe')).payload.receiptId === 'probe');

@@ -1,0 +1,70 @@
+/**
+ * `.ohb` 包读取器（G2/H1 共用的**唯一** zip-store 解析点）。
+ *
+ * 格式：本仓 `.ohb` 用的是**无压缩 zip store**（`Zip.zipStore`），故按本地文件头顺序解析即可，
+ * 不需要 inflate。读取器对**畸形包**必须给出可读原因而不是抛不可读的错误。
+ *
+ * @maturity L1 — 多条目往返 / 缺清单可读拒 / 非法 JSON 可读拒 / 非 zip 与空包不假成功
+ * @maturityEvidence tests/unit/bundleCodec.test.ts
+ */
+import type { BundleReadResult } from './bundleCodec/bundleReadResult.ts';
+
+/** 本地文件头（zip local file header）签名。 */
+const LOCAL_HEADER_SIGNATURE = 0x04034b50;
+
+/** 包内清单文件名。 */
+export const BUNDLE_MANIFEST_ENTRY = 'bundle.json';
+
+/** 仅解析传入的 zip-store 字节，保留条目顺序和畸形包的拒绝原因。 */
+export class BundleDecoder {
+  public static decode(raw: Buffer): BundleReadResult {
+    const files = new Map<string, string>();
+    let offset = 0;
+    while (offset + 30 <= raw.length) {
+      if (raw.readUInt32LE(offset) !== LOCAL_HEADER_SIGNATURE) {
+        return files.size === 0
+          ? { ok: false, reason: `不是合法的 .ohb（未找到 zip 本地文件头）` }
+          : { ok: true, files };
+      }
+      // zip 有压缩方式字段：store ⇒ 内容原样；非 store ⇒ 本仓不产出、也不假装能读。
+      const method = raw.readUInt16LE(offset + 8);
+      const compressedSize = raw.readUInt32LE(offset + 18);
+      const nameLength = raw.readUInt16LE(offset + 26);
+      const extraLength = raw.readUInt16LE(offset + 28);
+      const nameStart = offset + 30;
+      const name = raw.subarray(nameStart, nameStart + nameLength).toString('utf8');
+      const dataStart = nameStart + nameLength + extraLength;
+      if (dataStart + compressedSize > raw.length) {
+        return { ok: false, reason: `包内条目 ${String(name)} 长度越界（文件被截断）` };
+      }
+      if (method !== 0) {
+        return {
+          ok: false,
+          reason: `包内条目 ${String(name)} 使用压缩方式 ${String(method)}（本仓只产 store）`,
+        };
+      }
+      files.set(name, raw.subarray(dataStart, dataStart + compressedSize).toString('utf8'));
+      offset = dataStart + compressedSize;
+    }
+    // 零条目 ⇒ **不是**合法包（打包器必定写入 bundle.json）。这条必须显式判：
+    // 短于一个本地文件头的垃圾文件会让上面的循环一次都不执行，不判就会"成功返回空包"——
+    // 那等于把"读不出任何东西"当成"包是空的"，而空包在分级与验签里会一路静默通过。
+    if (files.size === 0) {
+      return { ok: false, reason: `不是合法的 .ohb（未解析到任何条目）` };
+    }
+    return { ok: true, files };
+  }
+
+  public static manifest(files: ReadonlyMap<string, string>):
+    | { readonly ok: true; readonly json: unknown }
+    | { readonly ok: false; readonly reason: string } {
+    const text = files.get(BUNDLE_MANIFEST_ENTRY);
+    if (text === undefined)
+      return { ok: false, reason: `包内缺 bundle.json 清单（不是合法 .ohb）` };
+    try {
+      return { ok: true, json: JSON.parse(text) as unknown };
+    } catch {
+      return { ok: false, reason: `包内 bundle.json 不是合法 JSON` };
+    }
+  }
+}

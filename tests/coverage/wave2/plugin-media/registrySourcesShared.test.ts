@@ -26,6 +26,7 @@ process.env['ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES'] = '8';
 const { RegistrySourcesShared } = await import(
   '../../../../src/kernel/plugin/registrySourcesShared.ts'
 );
+const { RegistryTransport } = await import('../../../../src/kernel/plugin/registryTransport.ts');
 delete process.env['ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES'];
 
 class FakeRequest extends EventEmitter {
@@ -156,6 +157,27 @@ test('httpsJson：超时 / 连接错误分别以可读原因拒绝', async () =>
   const rejected = RegistrySourcesShared.httpsJson('https://registry.example/down');
   failure.emit('error', new Error('ECONNREFUSED'));
   await assert.rejects(() => rejected, /ECONNREFUSED/u);
+});
+
+test('两个传输实例各自限制累计字节，响应中断不会返回部分内容', async () => {
+  const small = new RegistryTransport(2);
+  const large = new RegistryTransport(3);
+  const first = new FakeResponse(200);
+  const second = new FakeResponse(200);
+  requestOf(first);
+  requestOf(second);
+  const rejected = small.httpsBuffer('https://registry.example/first');
+  const accepted = large.httpsBuffer('https://registry.example/second');
+  first.body(['ab', 'c']);
+  second.body(['ab', 'c']);
+  await assert.rejects(rejected, /下载过大/u);
+  assert.deepEqual(await accepted, Buffer.from('abc'));
+  const interrupted = new FakeResponse(200);
+  requestOf(interrupted);
+  const pending = large.httpsJson('https://registry.example/index');
+  interrupted.emit('data', Buffer.from('{}'));
+  interrupted.emit('error', new Error('ECONNRESET'));
+  await assert.rejects(pending, /ECONNRESET/u);
 });
 
 test('httpsBuffer：2xx ⇒ Buffer；默认超时 10000ms', async () => {

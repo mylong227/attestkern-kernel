@@ -9,14 +9,14 @@ import { test } from 'vitest';
 import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
-import { EgressPolicy } from '../../../../src/kernel/security/egressPolicy.ts';
+import { egressPolicy } from '../../../../src/kernel/security/egressPolicy.ts';
 import { PromptInjectionGuard } from '../../../../src/kernel/util/promptInjectionGuard.ts';
 import { SsrfPolicy } from '../../../../src/kernel/security/ssrfPolicy.ts';
 import { SsrfGuard } from '../../../../src/kernel/security/ssrfGuard.ts';
 import { ToolIntentPolicy } from '../../../../src/kernel/security/toolIntentPolicy.ts';
 import { ToolOutputTrust } from '../../../../src/kernel/util/toolOutputTrust.ts';
 import { TaintAttestationBuilder } from '../../../../src/kernel/security/taintAttestationBuilder.ts';
-import { ToolRiskScorer } from '../../../../src/kernel/security/toolRiskScorer.ts';
+import { toolRiskScorer } from '../../../../src/kernel/security/toolRiskScorer.ts';
 import { DelegationChain } from '../../../../src/kernel/security/delegationChain.ts';
 
 const identityOf = (kid: string): AgentIdentityPort =>
@@ -42,62 +42,62 @@ const callOf = (name: string, args: Record<string, unknown> = {}): ToolCall => (
 
 test('egress-check-sync：非法 URL/内嵌凭据/SSRF/主机清单/端口清单', () => {
   const env = (values: Record<string, string>): NodeJS.ProcessEnv => values as NodeJS.ProcessEnv;
-  assert.equal(EgressPolicy.check('not-a-url').blocked, true);
-  assert.equal(EgressPolicy.check('ftp://example.com').blocked, true);
-  assert.equal(EgressPolicy.check('https://user:pass@example.com').blocked, true);
+  assert.equal(egressPolicy.check('not-a-url').blocked, true);
+  assert.equal(egressPolicy.check('ftp://example.com').blocked, true);
+  assert.equal(egressPolicy.check('https://user:pass@example.com').blocked, true);
 
-  const allowed = EgressPolicy.check('https://example.com', { env: env({}) });
+  const allowed = egressPolicy.check('https://example.com', { env: env({}) });
   assert.equal(allowed.blocked, false);
 
-  const hostMiss = EgressPolicy.check('https://example.com', {
+  const hostMiss = egressPolicy.check('https://example.com', {
     env: env({ ATTESTKERN_EGRESS_ALLOW_HOSTS: 'other.com,.internal' }),
   });
   assert.equal(hostMiss.blocked, true);
   assert.match(hostMiss.reason ?? '', /主机不在/u);
-  const hostExact = EgressPolicy.check('https://other.com', {
+  const hostExact = egressPolicy.check('https://other.com', {
     env: env({ ATTESTKERN_EGRESS_ALLOW_HOSTS: 'other.com' }),
   });
   assert.equal(hostExact.blocked, false);
-  const hostSuffix = EgressPolicy.check('https://api.example', {
+  const hostSuffix = egressPolicy.check('https://api.example', {
     env: env({ ATTESTKERN_EGRESS_ALLOW_HOSTS: '.example' }),
   });
   assert.equal(hostSuffix.blocked, false);
-  const hostSuffixApex = EgressPolicy.check('https://example', {
+  const hostSuffixApex = egressPolicy.check('https://example', {
     env: env({ ATTESTKERN_EGRESS_ALLOW_HOSTS: '.example' }),
   });
   assert.equal(hostSuffixApex.blocked, false);
 
-  const portMiss = EgressPolicy.check('http://example.com:8080', {
+  const portMiss = egressPolicy.check('http://example.com:8080', {
     env: env({ ATTESTKERN_EGRESS_ALLOW_PORTS: '443' }),
   });
   assert.equal(portMiss.blocked, true);
   assert.match(portMiss.reason ?? '', /端口不在/u);
-  const portDefault = EgressPolicy.check('https://example.com', {
+  const portDefault = egressPolicy.check('https://example.com', {
     env: env({ ATTESTKERN_EGRESS_ALLOW_PORTS: '443' }),
   });
   assert.equal(portDefault.blocked, false);
-  const portDefault80 = EgressPolicy.check('http://example.com', {
+  const portDefault80 = egressPolicy.check('http://example.com', {
     env: env({ ATTESTKERN_EGRESS_ALLOW_PORTS: '80' }),
   });
   assert.equal(portDefault80.blocked, false);
 });
 
 test('egress-resolve：IPv4 字面量/自定义 DNS/非 IP/空地址/DNS 失败', async () => {
-  assert.deepEqual(await EgressPolicy.resolve('http://93.184.216.34/x'), {
+  assert.deepEqual(await egressPolicy.resolve('http://93.184.216.34/x'), {
     blocked: false,
     addresses: ['93.184.216.34'],
   });
-  assert.equal((await EgressPolicy.resolve('http://127.0.0.1', { ssrf: { allowPrivate: false }, lookup: async () => ['93.184.216.34'] })).blocked, true);
-  const resolved = await EgressPolicy.resolve('https://example.com', {
+  assert.equal((await egressPolicy.resolve('http://127.0.0.1', { ssrf: { allowPrivate: false }, lookup: async () => ['93.184.216.34'] })).blocked, true);
+  const resolved = await egressPolicy.resolve('https://example.com', {
     lookup: async () => ['93.184.216.34', '2606:2800:220:1:248:1893:25c8:1946'],
   });
   assert.equal(resolved.blocked, false);
-  assert.equal((await EgressPolicy.resolve('https://example.com', { lookup: async () => ['not-an-ip'] })).blocked, true);
-  assert.equal((await EgressPolicy.resolve('https://example.com', { lookup: async () => [] })).blocked, true);
-  assert.equal((await EgressPolicy.resolve('https://example.com', { lookup: async () => { throw new Error('dns'); } })).blocked, true);
-  const blocked = await EgressPolicy.resolve('http://10.0.0.1', { ssrf: { allowPrivate: false }, lookup: async () => [] });
+  assert.equal((await egressPolicy.resolve('https://example.com', { lookup: async () => ['not-an-ip'] })).blocked, true);
+  assert.equal((await egressPolicy.resolve('https://example.com', { lookup: async () => [] })).blocked, true);
+  assert.equal((await egressPolicy.resolve('https://example.com', { lookup: async () => { throw new Error('dns'); } })).blocked, true);
+  const blocked = await egressPolicy.resolve('http://10.0.0.1', { ssrf: { allowPrivate: false }, lookup: async () => [] });
   assert.equal(blocked.blocked, true);
-  assert.equal((await EgressPolicy.checkAsync('https://example.com', { lookup: async () => ['93.184.216.34'] })).blocked, false);
+  assert.equal((await egressPolicy.checkAsync('https://example.com', { lookup: async () => ['93.184.216.34'] })).blocked, false);
 });
 
 // ---------------------------------------------------------------------------
@@ -263,16 +263,16 @@ test('tool-intent：模式 off/shadow/enforce 与各分类分支', () => {
 
 test('tool-risk-scorer：特征抽取/分数夹取/未知档回落/模型摘要稳定', () => {
   const request = { sessionId: 's', toolName: 'shell', target: '/', args: { command: 'ls' } };
-  const features = ToolRiskScorer.featuresOf(request);
+  const features = toolRiskScorer.featuresOf(request);
   assert.equal(features.intentKind, 'exec');
   assert.equal(features.argKeys, 1);
   assert.equal(features.mutating, true);
-  const score = ToolRiskScorer.score(request);
+  const score = toolRiskScorer.score(request);
   assert.ok(score >= 0 && score <= 1);
-  assert.equal(score, ToolRiskScorer.scoreOf(features));
-  assert.ok(ToolRiskScorer.scoreOf({ ...features, intentKind: 'unknown' as never, intentRisk: 'unknown' as never, argKeys: 100 }) <= 1);
-  assert.match(ToolRiskScorer.modelDigest(), /^[0-9a-f]{64}$/);
-  const noArgs = ToolRiskScorer.featuresOf({ sessionId: 's', toolName: 'unknown_tool', target: 't' });
+  assert.equal(score, toolRiskScorer.scoreOf(features));
+  assert.ok(toolRiskScorer.scoreOf({ ...features, intentKind: 'unknown' as never, intentRisk: 'unknown' as never, argKeys: 100 }) <= 1);
+  assert.match(toolRiskScorer.modelDigest(), /^[0-9a-f]{64}$/);
+  const noArgs = toolRiskScorer.featuresOf({ sessionId: 's', toolName: 'unknown_tool', target: 't' });
   assert.equal(noArgs.argKeys, 0);
 });
 

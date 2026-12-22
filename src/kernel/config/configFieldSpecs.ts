@@ -3,13 +3,14 @@ import { REASONING_EFFORTS } from '../../contracts/ports/model/reasoningEffort.t
 import { Shape } from '../util/shapeGuard/shape.ts';
 
 /** 出口配置的结构守卫；跨字段端口约束由消费端复核。 */
-export const NETWORK_EGRESS_SHAPE = Shape.objectOf({
+export const NETWORK_EGRESS_FIELDS = {
   allowedHosts: Shape.arrayOf(Shape.isString), allowedPorts: Shape.optional(Shape.arrayOf(Shape.isInteger)),
   mode: Shape.optional(Shape.literal('guard', 'proxy', 'blocked')), proxyPort: Shape.optional(Shape.isInteger),
   blockPrivateRanges: Shape.optional(Shape.isBoolean),
   idleTimeoutMs: Shape.optional(Shape.isInteger), proxyToken: Shape.optional(Shape.matching(/^[a-f0-9]{64}$/)),
   injectCredentials: Shape.optional(Shape.recordOf(Shape.recordOf(Shape.matching(/^[^\r\n]*$/)))),
-});
+};
+export const NETWORK_EGRESS_SHAPE = Shape.objectOf(NETWORK_EGRESS_FIELDS);
 
 /** 标准配置项及其允许值集合（用于枚举校验与未知 key 拦截）。 */
 export const ENUM_VALUES: Readonly<Record<string, readonly string[]>> = {
@@ -48,8 +49,6 @@ export const ENUM_VALUES: Readonly<Record<string, readonly string[]>> = {
   locale: ['zh', 'en'],
   // 聊天模式（Web UI 设置「常规」栏切换）：queue=任务中发送排队 / steer=插话或开新任务。
   chatMode: ['queue', 'steer'],
-  // P5：成本预算耗尽行为（'fail' 硬阻断 / 'warn' 软预算仅观测）。
-  costBudgetOnExceed: ['fail', 'warn'],
 };
 
 /** 允许的字符串字段（非枚举、非数字）。 */
@@ -67,12 +66,6 @@ export const STRING_FIELDS: ReadonlySet<string> = new Set([
 /** 允许的数字字段。 */
 export const NUMBER_FIELDS: ReadonlySet<string> = new Set([
   'maxSteps',
-  'modelCircuitBreakerThreshold',
-  'modelCircuitBreakerOpenMs',
-  // P5：成本预算（USD）与软阈值比例（相对硬预算，0<r≤1）。
-  'costBudgetUsd',
-  'turnCostEnvelopeUsd',
-  'costBudgetSoftRatio',
 ]);
 
 /** 允许 **0** 的数值字段（0 有明确语义，不是「没配」）。 */
@@ -82,7 +75,6 @@ export const ZERO_ALLOWED_FIELDS: ReadonlySet<string> = new Set(['maxSteps']);
 export const BOOLEAN_FIELDS: ReadonlySet<string> = new Set([
   'longTermMemoryEncryption',
   'longTermMemoryGovernance',
-  'modelCircuitBreaker',
   // R1 挂起协议声明式开关（approvalSuspend=true 时审批超时挂起而非 deny）。
   'approvalSuspend',
 ]);

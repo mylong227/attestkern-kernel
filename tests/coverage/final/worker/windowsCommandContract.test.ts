@@ -9,6 +9,8 @@ import { CliWorker } from '../../../../src/kernel/worker/cliWorker.ts';
 import { WindowsShim } from '../../../../src/kernel/worker/windowsShim.ts';
 import { ProcessPlatform, TempWorkspace } from '../../wave4/sandbox/sandboxTestKit.ts';
 
+const windowsShim = new WindowsShim();
+
 // 只替代 Windows 专有的 where.exe 查询。垫片、入口文件和 Node 子进程均使用当前主机。
 const where = vi.hoisted(() => vi.fn<() => string>());
 vi.mock('node:child_process', async (original) => ({
@@ -45,8 +47,8 @@ test('批处理的相对入口按垫片目录解析，空格和标点作为单�
   assert.equal(result.ok, true, result.output);
   assert.equal(result.output, JSON.stringify([task]));
   WindowsCommand.withPlatform(() => {
-    assert.equal(WindowsShim.isBatch(shim), true);
-    assert.deepEqual(WindowsShim.resolve(shim), { command: process.execPath, argsPrefix: [entry] });
+    assert.equal(windowsShim.isBatch(shim), true);
+    assert.deepEqual(windowsShim.resolve(shim), { command: process.execPath, argsPrefix: [entry] });
   });
   assert.equal(where.mock.calls.length, 0);
 });
@@ -58,7 +60,7 @@ test.each(['@echo off', '"node" "missing.mjs" %*', '"node" "other.txt" %*', '"no
     const result = await WindowsCommand.run(shim, 'task');
     assert.equal(result.ok, false);
     assert.match(result.output, /无法安全解析 Windows 批处理命令/u);
-    assert.equal(WindowsCommand.withPlatform(() => WindowsShim.resolve(shim)), undefined);
+    assert.equal(WindowsCommand.withPlatform(() => windowsShim.resolve(shim)), undefined);
   },
 );
 
@@ -69,12 +71,12 @@ test('只接受已知后缀，拒绝以命令文件命名的目录和不可定�
   const absent = join(root, 'absent');
   where.mockImplementation(() => { throw new Error('command not found'); });
   WindowsCommand.withPlatform(() => {
-    assert.equal(WindowsShim.resolve(directory), undefined);
-    assert.equal(WindowsShim.resolve(unknown), undefined);
-    assert.equal(WindowsShim.isBatch(unknown), false);
-    assert.equal(WindowsShim.resolve(absent), undefined);
-    assert.equal(WindowsShim.isBatch(absent), false);
-    assert.equal(WindowsShim.resolve(absent), undefined);
+    assert.equal(windowsShim.resolve(directory), undefined);
+    assert.equal(windowsShim.resolve(unknown), undefined);
+    assert.equal(windowsShim.isBatch(unknown), false);
+    assert.equal(windowsShim.resolve(absent), undefined);
+    assert.equal(windowsShim.isBatch(absent), false);
+    assert.equal(windowsShim.resolve(absent), undefined);
   });
   assert.equal(where.mock.calls.length, 2);
 });
@@ -86,10 +88,10 @@ test('命令查询优先选宿主，只有批处理时才解析绝对入口，�
   where.mockReturnValueOnce([shim, host].join('\r\n'))
     .mockReturnValueOnce(['', entry, ' ' + shim + ' ', ''].join('\n')).mockReturnValue('');
   WindowsCommand.withPlatform(() => {
-    assert.deepEqual(WindowsShim.resolve(join(root, 'both')), { command: host, argsPrefix: [] });
-    assert.deepEqual(WindowsShim.resolve(join(root, 'batch')), { command: process.execPath, argsPrefix: [entry] });
-    assert.equal(WindowsShim.resolve(join(root, 'empty')), undefined);
-    assert.equal(WindowsShim.isBatch(host), false);
+    assert.deepEqual(windowsShim.resolve(join(root, 'both')), { command: host, argsPrefix: [] });
+    assert.deepEqual(windowsShim.resolve(join(root, 'batch')), { command: process.execPath, argsPrefix: [entry] });
+    assert.equal(windowsShim.resolve(join(root, 'empty')), undefined);
+    assert.equal(windowsShim.isBatch(host), false);
   });
   assert.equal(where.mock.calls.length, 3);
 });

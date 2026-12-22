@@ -10,7 +10,16 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * SnapshotFileIo —— 工作区文件快照的落盘/读回（原子写 + 读侧 fail-closed 归因）。
  */
 export class SnapshotFileIo {
-  private static readonly snapshotShape = Shape.objectOf({
+  public constructor(
+    private readonly files: {
+      readonly stat: (path: string) => Promise<{ readonly size: number }>;
+      readonly read: (path: string) => Promise<string>;
+      readonly mkdir: (path: string) => Promise<void>;
+      readonly write: typeof AtomicFileWriter.write;
+    },
+  ) {}
+
+  private readonly snapshotShape = Shape.objectOf({
     root: Shape.isString,
     entries: Shape.arrayOf(Shape.objectOf({
       relPath: Shape.isString,
@@ -21,14 +30,14 @@ export class SnapshotFileIo {
     })),
   });
 
-  public static isSnapshot(value: unknown): value is FileSnapshot {
-    return SnapshotFileIo.snapshotShape(value);
+  public isSnapshot(value: unknown): value is FileSnapshot {
+    return this.snapshotShape(value);
   }
   /** 单快照文件读取上界（写侧预算 256 MiB/会话，读侧同口径 fail-closed）。 */
-  private static readonly MAX_SNAPSHOT_BYTES = 256 * 1024 * 1024;
+  private readonly MAX_SNAPSHOT_BYTES = 256 * 1024 * 1024;
 
   /** 机读码：快照文件存在但不是完整快照（半截 JSON / 形状不符）。 */
-  private static readonly CORRUPT_CODE = 'checkpoint.snapshot.corrupt';
+  private readonly CORRUPT_CODE = 'checkpoint.snapshot.corrupt';
 
   /**
    * 从磁盘读取已保存的快照 JSON。
@@ -42,25 +51,25 @@ export class SnapshotFileIo {
    * @returns 快照。
    * @throws AttestError 超上界（LIMIT_EXCEEDED）/ 非法形状或半截 JSON（STORAGE_CORRUPT）。
    */
-  public static async readSnapshotFile(path: string): Promise<FileSnapshot> {
-    const stat = await statFile(path);
-    if (stat.size > SnapshotFileIo.MAX_SNAPSHOT_BYTES) {
+  public async readSnapshotFile(path: string): Promise<FileSnapshot> {
+    const stat = await this.files.stat(path);
+    if (stat.size > this.MAX_SNAPSHOT_BYTES) {
       throw new AttestError(ErrorCode.LIMIT_EXCEEDED,
         `快照文件超过读取上界（${String(stat.size)} 字节）——异常膨胀的快照拒绝整读`,
       );
     }
-    const raw = await readFile(path, 'utf8');
+    const raw = await this.files.read(path);
     let snapshot: unknown;
     try {
       snapshot = JSON.parse(raw);
     } catch (error) {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT,
-        `检查点文件快照损坏（[${SnapshotFileIo.CORRUPT_CODE}]）：${path} 不是完整 JSON（${ErrorMessage.of(error)}）；` +
+        `检查点文件快照损坏（[${this.CORRUPT_CODE}]）：${path} 不是完整 JSON（${ErrorMessage.of(error)}）；` +
           `该检查点的文件影像不可用（事件回滚不受影响），请重新打点或删除该快照文件`,
         { cause: error },
       );
     }
-    if (!SnapshotFileIo.isSnapshot(snapshot)) {
+    if (!this.isSnapshot(snapshot)) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, '无效的工作区文件快照');
     }
     return snapshot;
@@ -77,8 +86,15 @@ export class SnapshotFileIo {
    * @param snapshot 快照内容。
    * @returns 写入完成（rename 已落地，durable 已 fsync）。
    */
-  public static async writeSnapshotFile(path: string, snapshot: FileSnapshot): Promise<void> {
-    await mkdir(dirname(path), { recursive: true });
-    await AtomicFileWriter.write(path, JSON.stringify(snapshot), { mode: 0o600, durable: true });
+  public async writeSnapshotFile(path: string, snapshot: FileSnapshot): Promise<void> {
+    await this.files.mkdir(dirname(path));
+    await this.files.write(path, JSON.stringify(snapshot), { mode: 0o600, durable: true });
   }
 }
+
+export const snapshotFileIo = new SnapshotFileIo({
+  stat: statFile,
+  read: (path) => readFile(path, 'utf8'),
+  mkdir: async (path) => { await mkdir(path, { recursive: true }); },
+  write: (path, data, options) => AtomicFileWriter.write(path, data, options),
+});

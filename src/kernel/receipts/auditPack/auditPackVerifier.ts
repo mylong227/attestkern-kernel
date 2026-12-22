@@ -23,8 +23,11 @@ export class AuditPackVerifier {
   /** 工件读取端口（构造注入，默认由组合根提供 fs 实现）。 */
   private readonly reader: ArtifactReader;
 
-  public constructor(reader: ArtifactReader) {
+  private readonly timestamp: Pick<Rfc3161Verifier, 'verify'>;
+
+  public constructor(reader: ArtifactReader, timestamp: Pick<Rfc3161Verifier, 'verify'> = Rfc3161Verifier) {
     this.reader = reader;
+    this.timestamp = timestamp;
   }
   /** 锚定类问题码：只压合规档（`compliant`），不翻结构层 `ok`。 */
   private static readonly ANCHOR_PROBLEM_CODES: ReadonlySet<ReceiptProblemCode> = new Set([
@@ -93,7 +96,7 @@ export class AuditPackVerifier {
    * @param context 前驱哈希、期望序号、回执/TSA 信任输入。
    * @returns 该条的 verdict + 追加问题。
    */
-  private static verifyOne(
+  private verifyOne(
     receipt: ActionReceipt,
     context: VerifyOneContext,
   ): { verdict: ReceiptVerdict; problems: ReceiptProblem[] } {
@@ -172,7 +175,7 @@ export class AuditPackVerifier {
     //    （真实重算；伪造/畸形令牌没有 imprint ⇒ false）；
     //  - `anchored` 只认「imprint 匹配 + CMS 签名在调用方 TSA 信任输入下验证通过」；
     //  - 锚定类问题码只压合规档，不翻结构层 `ok`（真回执可以没有可验证的锚）。
-    const anchorOutcome = AuditPackVerifier.verifyAnchors(receipt, seq, context.anchorTrust);
+    const anchorOutcome = this.verifyAnchors(receipt, seq, context.anchorTrust);
     problems.push(...anchorOutcome.problems);
     const unproven: string[] = [...anchorOutcome.unproven];
     if (receipt.signature === null) {
@@ -212,7 +215,7 @@ export class AuditPackVerifier {
    * @param anchorTrust 可选的 TSA 信任输入。
    * @returns 聚合结论。
    */
-  private static verifyAnchors(
+  private verifyAnchors(
     receipt: ActionReceipt,
     seq: number,
     anchorTrust: Rfc3161TrustInput | undefined,
@@ -273,7 +276,7 @@ export class AuditPackVerifier {
         unproven.push(`anchor:${String(anchor.kind)}(无验签器)`);
         continue;
       }
-      const verdict = Rfc3161Verifier.verify(
+      const verdict = this.timestamp.verify(
         anchor.token,
         payload,
         anchorTrust === undefined
@@ -476,7 +479,7 @@ export class AuditPackVerifier {
         });
         continue;
       }
-      const { verdict, problems: one } = AuditPackVerifier.verifyOne(receipt, {
+      const { verdict, problems: one } = this.verifyOne(receipt, {
         previousHash,
         expectedSeq: i + 1,
         trustStore,
@@ -630,7 +633,7 @@ export class AuditPackVerifier {
           });
           return;
         }
-        const one = AuditPackVerifier.verifyOne(receipt, {
+        const one = this.verifyOne(receipt, {
           previousHash,
           expectedSeq: count,
           trustStore,

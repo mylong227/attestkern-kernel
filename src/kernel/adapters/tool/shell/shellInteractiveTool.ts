@@ -29,7 +29,7 @@ import { log } from '../../../util/logger.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { WorkspaceFileCoordinator } from '../fs/workspaceFileCoordinator.ts';
 import type { PtyProbe, PtyReport } from './ptyCapability.ts';
-import { PtyCapability } from './ptyCapability.ts';
+import { ptyCapability } from './ptyCapability.ts';
 import { ShellChildEnv } from './shellChildEnv.ts';
 import { ShellCommandPolicy } from './shellCommandPolicy.ts';
 import type { InteractiveRunOutcome } from './shellInteractiveExecutor.ts';
@@ -119,7 +119,7 @@ export class ShellInteractiveTool {
    * @returns PTY 分级探测结论。
    */
   public capability(): PtyReport {
-    return PtyCapability.detect(this.probe ?? {});
+    return ptyCapability.detect(this.probe ?? {});
   }
 
   /**
@@ -158,7 +158,7 @@ export class ShellInteractiveTool {
     // 顺序与 shell 工具一致：先按**原始命令**过策略/裁决，再把通过的文本包进 OS 沙箱。
     // 包装后仍走 PTY 分级（bwrap/seatbelt 的包装文本同样能交给 `script -qec` / 交互 shell）。
     const executable = this.commandWrapper?.(command, cwd ?? process.cwd()) ?? command;
-    const argv = PtyCapability.argvOf(executable, report);
+    const argv = ptyCapability.argvOf(executable, report);
     if (argv === null) {
       // fail-closed：无 TTY 且无 `script` ⇒ 明确失败，绝不退化成管道执行（那会让交互式命令挂死整轮）。
       this.commandWrapperRelease?.(executable);

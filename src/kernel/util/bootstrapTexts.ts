@@ -21,12 +21,24 @@ const FILE = fileURLToPath(new URL('../../../defaults/bootstrap-texts.json', imp
  * 仅配置加载层使用；业务文案直接写在调用点（TS 模板字面量），不再经通用键目录。
  */
 export class BootstrapTexts {
-  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
-  /* v8 ignore next */
-  private constructor() {}
+  private readonly data: Readonly<Record<string, string>>;
 
-  /** 已加载的扁平文案表。 */
-  private static data: Readonly<Record<string, string>> | undefined;
+  public constructor(file: string, read: (path: string) => string) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(read(file));
+    } catch (error) {
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `bootstrap-texts unreadable: ${file} (${String(error)})`);
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new AttestError(ErrorCode.INTERNAL_ERROR, `bootstrap-texts malformed: ${file}`);
+    }
+    const table: Record<string, string> = Object.create(null) as Record<string, string>;
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === 'string') table[key] = value;
+    }
+    this.data = Object.freeze(table);
+  }
 
   /**
    * 取一条自举报错文案。
@@ -34,30 +46,12 @@ export class BootstrapTexts {
    * @param values `{name}` 占位符变量。
    * @returns 渲染后的文本；缺键时返回键名本身（便于定位，不静默成空串）。
    */
-  public static get(key: string, values: Record<string, string> = {}): string {
-    const text = BootstrapTexts.load()[key] ?? key;
+  public get(key: string, values: Record<string, string> = {}): string {
+    const text = this.data[key] ?? key;
     return text.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/gu, (match, name: string) =>
       Object.hasOwn(values, name) ? (values[name] ?? match) : match,
     );
   }
-
-  /** 读取并缓存扁平表；文件不可读/坏 JSON 抛机器可读错误。 */
-  private static load(): Readonly<Record<string, string>> {
-    if (BootstrapTexts.data !== undefined) return BootstrapTexts.data;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(readFileSync(FILE, 'utf8'));
-    } catch (error) {
-      throw new AttestError(ErrorCode.INTERNAL_ERROR, `bootstrap-texts unreadable: ${FILE} (${String(error)})`);
-    }
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new AttestError(ErrorCode.INTERNAL_ERROR, `bootstrap-texts malformed: ${FILE}`);
-    }
-    const table: Record<string, string> = {};
-    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof value === 'string') table[key] = value;
-    }
-    BootstrapTexts.data = table;
-    return table;
-  }
 }
+
+export const bootstrapTexts = new BootstrapTexts(FILE, (file) => readFileSync(file, 'utf8'));

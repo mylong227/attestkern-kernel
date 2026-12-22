@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
 import { GatedToolPort } from '../../../../src/protocols/mcpBridge/gatedToolPort.ts';
-import { McpSdkProbe } from '../../../../src/protocols/mcpBridge/mcpSdkProbe.ts';
+import { mcpSdkProbe } from '../../../../src/protocols/mcpBridge/mcpSdkProbe.ts';
 import { McpServeRunner } from '../../../../src/protocols/mcpBridge/mcpServeRunner.ts';
 import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import type { McpServeOptions } from '../../../../src/protocols/mcpBridge/mcpServeRunner/mcpServeOptions.ts';
@@ -216,43 +216,40 @@ test('McpSdkProbe：真实探测可用；私有辅助对缺包/坏 JSON 的 fail
   const noVersion = join(temp, 'no-version.json');
   writeFileSync(noVersion, JSON.stringify({ name: 'x' }), 'utf8');
 
-  const priv = McpSdkProbe as unknown as {
+  const priv = mcpSdkProbe as unknown as {
     load(specifier: string): Promise<{ readonly ok: boolean }>;
     versionOfPackage(name: string): string | undefined;
-    nameOf(path: string): string | undefined;
-    versionOf(path: string): string | undefined;
+    manifest(path: string): { readonly name?: unknown; readonly version?: unknown } | undefined;
     assemble(
       modules: readonly { readonly specifier: string; readonly ok: boolean; readonly reason?: string }[],
       version: string | undefined,
-      installed: boolean,
       protocol: { readonly current?: string; readonly supported?: readonly string[] },
     ): McpSdkProbeResult;
   };
-  return McpSdkProbe.check().then(async (result) => {
+  return mcpSdkProbe.check().then(async (result) => {
     assert.equal(result.available, true);
     assert.ok(typeof result.version === 'string');
     const missingModule = await priv.load('attestkern-cov-v-package-that-does-not-exist');
     assert.equal(missingModule.ok, false);
     assert.equal(priv.versionOfPackage('attestkern-cov-v-package-that-does-not-exist'), undefined);
-    assert.equal(priv.nameOf(brokenJson), undefined);
-    assert.equal(priv.versionOf(brokenJson), undefined);
-    assert.equal(priv.versionOf(noVersion), undefined);
+    assert.equal(priv.manifest(brokenJson)?.name, undefined);
+    assert.equal(priv.manifest(brokenJson)?.version, undefined);
+    assert.equal(priv.manifest(noVersion)?.version, undefined);
 
     const notInstalled = priv.assemble(
       [{ specifier: 'a', ok: false }],
       undefined,
-      false,
       {},
     );
     assert.equal(notInstalled.available, false);
     assert.match(notInstalled.reason ?? '', /未安装.*未知原因/u);
-    const installed = priv.assemble([{ specifier: 'b', ok: false, reason: 'boom' }], '1.0.0', true, {
+    const installed = priv.assemble([{ specifier: 'b', ok: false, reason: 'boom' }], '1.0.0', {
       supported: ['2025-11-25'],
     });
     assert.match(installed.reason ?? '', /已安装.*boom/u);
     assert.equal(installed.supports20260728, false);
 
-    const modern = priv.assemble([], '2.4.0', true, {
+    const modern = priv.assemble([], '2.4.0', {
       current: '2026-07-28',
       supported: ['2026-07-28'],
     });
@@ -261,7 +258,7 @@ test('McpSdkProbe：真实探测可用；私有辅助对缺包/坏 JSON 的 fail
     assert.deepEqual(modern.supportedProtocolVersions, ['2026-07-28']);
     assert.equal(modern.supports20260728, true);
 
-    const withoutSupported = priv.assemble([], '2.4.0', true, { current: '2025-11-25' });
+    const withoutSupported = priv.assemble([], '2.4.0', { current: '2025-11-25' });
     assert.equal(withoutSupported.available, true);
     assert.equal('supportedProtocolVersions' in withoutSupported, false);
     assert.equal(withoutSupported.supports20260728, false);

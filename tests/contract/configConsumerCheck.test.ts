@@ -1,6 +1,6 @@
 /** 配置键 consumer 机检契约：孤儿字段红灯、消费证据绿灯、定义文件不算消费、白名单需理由。 */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -120,4 +120,27 @@ test('collectSliceFields 同时提取 schema 字段与 fileKeys', async () => {
   assert.equal(sites.length, 1);
   assert.equal(sites[0]?.slice, 'demo');
   assert.equal(sites[0]?.field, 'dualField');
+});
+
+test('完整配置清单拒绝遗漏、重复、无实际读取、失效测试和错误映射', async () => {
+  const { ConfigOwnershipCheck } = await GateScriptLoader.load<{
+    ConfigOwnershipCheck: new (root: string) => { check(document: string): string[] };
+  }>(REPO, 'scripts/configOwnershipCheck.ts');
+  const check = new ConfigOwnershipCheck(REPO);
+  const document = readFileSync(join(REPO, 'docs/CONFIG_OWNERSHIP.md'), 'utf8');
+  assert.deepEqual(check.check(document), []);
+  const field = document.split(/\r?\n/u).find(line => line.startsWith('| `workspaceRoot`'))!;
+  const bad = [
+    [document.replace(field, ''), '用户 缺少 workspaceRoot'],
+    [document.replace(field, field + '\n' + field), '用户 重复或未知 workspaceRoot'],
+    [document.replace(field, field.replace('启动 A', '')), 'workspaceRoot 缺归属'],
+    [document.replace(field, field.replace('memoryStackAssembler.ts', 'configKeyAliases.ts')), 'workspaceRoot 无对应读取'],
+    [document.replace(field, field.replace('.test.ts', '.removed.test.ts')), 'workspaceRoot 缺测试'],
+    [document.replace('`model_adapter`、', ''), '别名 缺少 model_adapter'],
+    [document.replace('defaults/ssrf.json)', 'defaults/other.json)'), '默认文件 缺少 defaults/ssrf.json'],
+    [document.replace('`ATTESTKERN_MAX_STEPS` | `maxSteps`', '`ATTESTKERN_MAX_STEPS` | `model`'), '环境映射 缺少'],
+  ] as const;
+  for (const [changed, reason] of bad) {
+    assert.ok(check.check(changed).some(issue => issue.includes(reason)), reason);
+  }
 });

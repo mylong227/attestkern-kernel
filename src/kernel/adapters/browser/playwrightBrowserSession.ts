@@ -13,7 +13,7 @@ BrowserRequestGuard,
 type PlaywrightRouteCapablePage,
 } from './browserRequestGuard.ts';
 import type { ScreenshotRequest, ScreenshotResult } from './browserSession.ts';
-import { ChromeLocator } from './chromeLocator.ts';
+import { chromeLocator } from './chromeLocator.ts';
 import type { PlaywrightConsoleMessage } from "./playwrightBrowserSession/playwrightConsoleMessage.ts";
 import type { PlaywrightResponse } from "./playwrightBrowserSession/playwrightResponse.ts";
 import type { PlaywrightPage } from "./playwrightBrowserSession/playwrightPage.ts";
@@ -158,7 +158,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
    */
   private async ensurePage(): Promise<PlaywrightPage> {
     if (this.page !== undefined) return this.page;
-    const chrome = ChromeLocator.locate();
+    const chrome = chromeLocator.locate();
     const executablePath = this.options.executablePath ?? chrome.executable;
     if (executablePath === null) throw new AttestError(ErrorCode.NOT_FOUND, `未找到 Chrome/Edge，无法启动浏览器`);
     const require = createRequire(import.meta.url);

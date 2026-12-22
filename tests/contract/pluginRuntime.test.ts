@@ -1,0 +1,80 @@
+/** 固定 /runtime 的包读取、私有源拒绝与插件装载行为。 */
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, test } from 'vitest';
+import {
+  BUNDLE_MANIFEST_ENTRY, BundleCodec, Container, PluginLoader, PluginManager,
+  PrivateSkillSource, RegistrySourcesShared, type BundleReadResult,
+} from '../../src/runtimePublic.ts';
+import { Zip } from '../../src/kernel/plugin/zip.ts';
+
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'attestkern-plugin-runtime-'));
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+test('/runtime 读包方法可独立传递，保留同步返回值和原始清单文本', () => {
+  const { readFiles, readManifestJson } = BundleCodec;
+  const path = join(dir, 'demo.ohb');
+  const text = '{ "name": "示例", "version": "1" }\n';
+  assert.equal(BUNDLE_MANIFEST_ENTRY, 'bundle.json');
+  writeFileSync(path, Zip.zipStore([{ name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from(text) }]));
+  const result: BundleReadResult = readFiles(path);
+  assert.deepEqual(result, { ok: true, files: new Map([['bundle.json', text]]) });
+  assert.deepEqual(readManifestJson(path), { ok: true, json: { name: '示例', version: '1' } });
+  const missing = readManifestJson(join(dir, 'missing.ohb'));
+  assert.equal(missing.ok, false);
+  assert.match(missing.reason, /^无法读取包文件/u);
+});
+
+test('/runtime 损坏、缺清单和非法 JSON 均拒绝，宽松私有源也不会安装', async () => {
+  const invalid = [
+    ['a.ohb', Buffer.alloc(0), /未解析到任何条目/u],
+    ['b.ohb', Zip.zipStore([{ name: 'index.js', data: Buffer.from('x') }]), /缺 bundle\.json/u],
+    ['c.ohb', Zip.zipStore([{ name: 'bundle.json', data: Buffer.from('{') }]), /不是合法 JSON/u],
+    ['d.ohb', Zip.zipStore([{ name: 'bundle.json', data: Buffer.from('{}') }]).subarray(0, 41), /长度越界/u],
+  ] as const;
+  for (const [name, bytes, reason] of invalid) {
+    const path = join(dir, name);
+    writeFileSync(path, bytes);
+    const manifest = BundleCodec.readManifestJson(path);
+    assert.equal(manifest.ok, false);
+    assert.match(manifest.reason, reason);
+  }
+  const source = new PrivateSkillSource({
+    sourceDir: dir, trustedPublicKeys: [], strict: false,
+    observer: () => undefined,
+    install: async () => assert.fail('拒绝的包不得进入安装回调'),
+  });
+  const report = await source.sync();
+  assert.deepEqual(report.installed, []);
+  assert.deepEqual(report.refused, invalid.map(([name]) => name));
+  assert.deepEqual(report.entries.map((item) => item.code), invalid.map(() => 'manifest-missing'));
+});
+
+test('/runtime 装载器和注册源共享清单容错语义，保留原文并按白名单装载', async () => {
+  const manager = new PluginManager(new Container());
+  const { loadInstalledPlugins, readManifest } = PluginLoader;
+  const { safeReaddir, readManifestText, parseManifest } = RegistrySourcesShared;
+  const missing = join(dir, 'missing');
+  assert.deepEqual(safeReaddir(missing), []);
+  assert.deepEqual(await loadInstalledPlugins(manager, missing), []);
+  assert.equal(readManifestText(missing), undefined);
+  assert.deepEqual(readManifest(missing), {});
+  const plugin = join(dir, 'demo');
+  mkdirSync(plugin);
+  const file = join(plugin, 'attestkern.plugin.json');
+  const raw = '{ "name": "demo", "source": "local", "entry": "index.mjs" }\n';
+  writeFileSync(file, raw);
+  writeFileSync(join(plugin, 'index.mjs'), 'export default { meta: { name: "demo" }, apply() {} };');
+  assert.equal(readManifestText(file), raw);
+  assert.deepEqual(readManifest(file), parseManifest(raw));
+  assert.deepEqual(RegistrySourcesShared.readManifest(file), readManifest(file));
+  assert.deepEqual(await loadInstalledPlugins(manager, dir, undefined, []), []);
+  assert.deepEqual(await loadInstalledPlugins(manager, dir, undefined, ['demo']), ['demo']);
+  assert.deepEqual(await loadInstalledPlugins(manager, dir), []);
+  await manager.disposeAll();
+});

@@ -92,3 +92,16 @@ test('CircuitBreaker：半开多探针竞态——迟到的成功不再直转 cl
   breaker.recordSuccess();
   assert.equal(breaker.allowRequest(), false, 'late probe success must not close the breaker');
 });
+
+test('两个重试实例分别使用自己的等待器和抖动源', async () => {
+  const run = async (random: number): Promise<number[]> => {
+    const delays: number[] = [];
+    const retry = new Retry(async (ms) => { delays.push(ms); }, () => random);
+    let attempts = 0;
+    await retry.withRetry(async () => {
+      if (++attempts === 1) throw new RangeError('retry');
+    }, { maxAttempts: 2, baseDelayMs: 100 });
+    return delays;
+  };
+  assert.deepEqual(await Promise.all([run(0.25), run(0.75)]), [[25], [75]]);
+});

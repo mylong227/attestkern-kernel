@@ -68,7 +68,7 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { CancellationToken } from '../../src/kernel/core/loop/cancellationToken.ts';
 import { EventPersister } from '../../src/kernel/core/loop/eventPersister.ts';
-import { RuntimeFlags } from '../../src/kernel/core/runtimeFlags.ts';
+import { runtimePolicyResolver } from '../../src/kernel/config/runtimePolicyResolver.ts';
 import { LongHorizonCoordinator } from '../../src/kernel/core/longHorizonCoordinator.ts';
 import { SteeringQueue } from '../../src/kernel/core/steering/steeringQueue.ts';
 import { TokenEstimatorCalibrator } from '../../src/foundation/tokenEstimatorCalibrator.ts';
@@ -250,8 +250,8 @@ const replayRolledBackStep = async (
       calibrationUnitsJournal: new CalibrationUnitsJournal(),
       // 与 `Agent.buildTurnRunner` 同源：读同一个进程开关，回放侧不另立口径。
       // 阶段4-d-5：fromProcess/env 必填，测试显式传进程环境表。
-      repoMapEnabled: RuntimeFlags.fromProcess(process.env).repoMapEnabled,
-      reviewBlock: RuntimeFlags.fromProcess(process.env).reviewBlock,
+      repoMapEnabled: runtimePolicyResolver.resolve(process.env).repoMapEnabled,
+      reviewBlock: runtimePolicyResolver.resolve(process.env).reviewBlock,
       autoCheckpoints: new CheckpointManager(storage, { workspaceRoot }),
       longHorizon: new LongHorizonCoordinator({ workspaceRoot, env: process.env }),
       steering: new SteeringQueue(),

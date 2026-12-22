@@ -8,13 +8,19 @@ import type { LongTaskSpec } from "../longTaskCatalog/longTaskSpec.ts";
 import { LongTaskVerify } from "./longTaskVerify.ts";
 
 export class LongTaskSelfCheck {
+  private readonly files: Pick<typeof import('node:fs'), 'cpSync' | 'existsSync' | 'statSync'>;
+
+  public constructor(files: LongTaskSelfCheck['files']) {
+    this.files = files;
+  }
+
   /** Copy either reference-solution layout into the prepared task workspace. */
-  public static applySolution(tasksDir: string, id: string, workspaceRoot: string): void {
+  public applySolution(tasksDir: string, id: string, workspaceRoot: string): void {
     const directory = join(tasksDir, 'solutions', id);
-    const multiFile = existsSync(directory) && statSync(directory).isDirectory();
-    cpSync(multiFile ? directory : join(tasksDir, 'solutions', `${id}.js`),
+    const multiFile = this.files.existsSync(directory) && this.files.statSync(directory).isDirectory();
+    this.files.cpSync(multiFile ? directory : join(tasksDir, 'solutions', `${id}.js`),
       multiFile ? workspaceRoot : join(workspaceRoot, 'src', 'index.js'), { recursive: true });
-    cpSync(join(tasksDir, 'solutions', `${id}.README.md`), join(workspaceRoot, 'README.md'));
+    this.files.cpSync(join(tasksDir, 'solutions', `${id}.README.md`), join(workspaceRoot, 'README.md'));
   }
 
   /**
@@ -22,14 +28,14 @@ export class LongTaskSelfCheck {
    * @param deps 任务、任务目录与临时父目录。
    * @returns 自检报告（逐任务 ok/detail）。
    */
-  public static async run(deps: {
+  public async run(deps: {
     readonly specs: readonly LongTaskSpec[];
     readonly tasksDir: string;
     readonly rootDir: string;
   }): Promise<LongTaskSelfCheckReport> {
     const items: LongTaskSelfCheckItem[] = [];
     for (const spec of deps.specs) {
-      items.push(await LongTaskSelfCheck.checkOne(spec, deps.tasksDir, deps.rootDir));
+      items.push(await this.checkOne(spec, deps.tasksDir, deps.rootDir));
     }
     return {
       ok: items.every((item) => item.ok),
@@ -46,7 +52,7 @@ export class LongTaskSelfCheck {
    * @param rootDir 临时父目录。
    * @returns 自检结果。
    */
-  private static async checkOne(
+  private async checkOne(
     spec: LongTaskSpec,
     tasksDir: string,
     rootDir: string,
@@ -56,8 +62,8 @@ export class LongTaskSelfCheck {
     const solutionFile = join(tasksDir, 'solutions', `${spec.id}.js`);
     const solutionDir = join(tasksDir, 'solutions', spec.id);
     const readme = join(tasksDir, 'solutions', `${spec.id}.README.md`);
-    const hasDirSolution = existsSync(solutionDir) && statSync(solutionDir).isDirectory();
-    if ((!existsSync(solutionFile) && !hasDirSolution) || !existsSync(readme)) {
+    const hasDirSolution = this.files.existsSync(solutionDir) && this.files.statSync(solutionDir).isDirectory();
+    if ((!this.files.existsSync(solutionFile) && !hasDirSolution) || !this.files.existsSync(readme)) {
       return { id: spec.id, ok: false, detail: `缺少参考解/参考 README（无法自检）` };
     }
     try {
@@ -68,8 +74,8 @@ export class LongTaskSelfCheck {
         // 自检只验证参考解/验收器，不需要 git；受限环境（禁用 spawn）下也能跑。
         initGit: false,
       });
-      LongTaskSelfCheck.applySolution(tasksDir, spec.id, sandbox.dir);
-      cpSync(join(tasksDir, 'verifiers', `${spec.id}.mjs`), join(sandbox.dir, 'verify.mjs'));
+      this.applySolution(tasksDir, spec.id, sandbox.dir);
+      this.files.cpSync(join(tasksDir, 'verifiers', `${spec.id}.mjs`), join(sandbox.dir, 'verify.mjs'));
       const verify = await LongTaskVerify.run(spec, sandbox.dir);
       if (!verify.ok) {
         return {
@@ -78,7 +84,7 @@ export class LongTaskSelfCheck {
           detail: `参考解未通过验证器（exit=${String(verify.exitCode)}）：${String(verify.output.slice(-400))}`,
         };
       }
-      const missing = spec.expectedFiles.filter((file) => !existsSync(join(sandbox.dir, file)));
+      const missing = spec.expectedFiles.filter((file) => !this.files.existsSync(join(sandbox.dir, file)));
       return {
         id: spec.id,
         ok: missing.length === 0,
@@ -93,3 +99,5 @@ export class LongTaskSelfCheck {
     }
   }
 }
+
+export const longTaskSelfCheck = new LongTaskSelfCheck({ cpSync, existsSync, statSync });

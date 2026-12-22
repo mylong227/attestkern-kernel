@@ -11,6 +11,7 @@ import { test } from 'vitest';
 import { JoseReceiptSigner, ReceiptChain, type SessionEvent } from '../../src/index.ts';
 import {
   AuditEvidenceComposer,
+  AuditPacks,
   AuditBundles,
   ExecutionCertificates,
   ExecutionGraphs,
@@ -376,4 +377,30 @@ test('R4/p02-4：包级 signatureChecked 计入图签名（图验过不能被汇
   const checked = AuditBundles.verify(bundle, { trustStore });
   assert.equal(checked.ok, true, JSON.stringify(checked.problems));
   assert.equal(checked.signatureChecked, true, '唯一签名材料是图签名：查过即应计为 true');
+});
+
+test('审计归档：固定时间下签名字节一致，会话和全局回执均经注入的验证器同步复核', async () => {
+  const signer = await JoseReceiptSigner.create({ kid: 'bundle-instance' });
+  const trustStore = { [signer.kid]: signer.publicSpki() };
+  const anchorTrust = { kind: 'spki' as const, publicKeyPem: signer.publicSpki() };
+  const receipts = (await chainFor('isolated', 1, signer)).export();
+  const input = { runs: [{ events: [eventOf('isolated', 1)], receipts }], receipts };
+  const exportedAt = '2026-11-06T12:00:00.000Z';
+  let calls = 0;
+  const service = new AuditBundles({
+    verify: (pack, trust, expected, tsa) => {
+      calls += 1;
+      assert.equal(trust, trustStore);
+      assert.equal(tsa, anchorTrust);
+      return AuditPacks.verify(pack, trust, expected, tsa);
+    },
+  }, () => new Date(exportedAt));
+  const built = service.build(input);
+  const reference = AuditBundles.build({ ...input, exportedAt });
+  assert.deepEqual(built, reference);
+  assert.equal(AuditBundles.digest(built), AuditBundles.digest(reference));
+  const signed = await AuditBundles.sign(built, signer);
+  assert.deepEqual(signed.signature, (await AuditBundles.sign(reference, signer)).signature);
+  assert.equal(service.verify(signed, { trustStore, anchorTrust }).ok, true);
+  assert.equal(calls, 2);
 });

@@ -27,7 +27,7 @@ import { BrowserRequestGuard } from './browserRequestGuard.ts';
 import type { ChromeProcessLike } from "./browserSession/chromeProcessLike.ts";
 import { CdpBrowserActions } from './cdpBrowserActions.ts';
 import { CdpClient } from './cdpClient.ts';
-import { ChromeLocator } from './chromeLocator.ts';
+import { chromeLocator } from './chromeLocator.ts';
 import type { ChromeProcessOptions } from './chromeProcess.ts';
 import { ChromeProcess } from './chromeProcess.ts';
 export type { BrowserSessionOptions } from "./browserSession/browserSessionOptions.ts";
@@ -201,7 +201,7 @@ export class BrowserSession implements BrowserActionPort {
    * @returns 启动完成。
    */
   private async startSession(): Promise<void> {
-    const locate = this.options.locate ?? ChromeLocator.locate;
+    const locate = this.options.locate ?? chromeLocator.locate;
     const lookup = locate({ explicit: this.options.chromePath });
     if (lookup.executable === null) {
       throw new AttestError(ErrorCode.NOT_FOUND, 

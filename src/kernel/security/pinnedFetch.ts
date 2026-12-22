@@ -3,16 +3,20 @@ import { Agent, fetch as undiciFetch } from 'undici';
 
 /** Opens a connection using the verified addresses while retaining the URL's TLS identity. */
 export class PinnedFetch {
-  private static readonly NODE_FETCH: typeof fetch = globalThis.fetch;
-  private static readonly UNDICI_FETCH: typeof fetch = undiciFetch as unknown as typeof fetch;
-  public static async run(
+  public constructor(
+    private readonly createAgent: (options: Agent.Options) => Pick<Agent, 'close' | 'destroy'>,
+    private readonly nodeFetch: typeof fetch,
+    private readonly transport: typeof fetch,
+  ) {}
+
+  public async run(
     input: Parameters<typeof fetch>[0],
     init: RequestInit,
     addresses: readonly string[],
     fetcher: typeof fetch = globalThis.fetch,
   ): Promise<Response> {
     const entries = addresses.map((address) => ({ address, family: isIP(address) }));
-    const dispatcher = new Agent({
+    const dispatcher = this.createAgent({
       pipelining: 0,
       connect: {
         lookup: (_hostname, options, callback) => {
@@ -38,11 +42,11 @@ export class PinnedFetch {
         redirect: 'manual',
         dispatcher: dispatcher as unknown as NonNullable<RequestInit['dispatcher']>,
       };
-      const transport = fetcher === PinnedFetch.NODE_FETCH ? PinnedFetch.UNDICI_FETCH : fetcher;
-      const request = transport === PinnedFetch.UNDICI_FETCH && input instanceof Request
+      const transport = fetcher === this.nodeFetch ? this.transport : fetcher;
+      const request = transport === this.transport && input instanceof Request
         ? new Request(input, init) : undefined;
       const response = await transport(request?.url ?? input,
-        request === undefined ? options : PinnedFetch.undiciInitOf(request, options));
+        request === undefined ? options : this.undiciInitOf(request, options));
       // Closing waits for the streamed body; the caller must be able to read it first.
       void dispatcher.close().catch(() => undefined);
       return response;
@@ -51,7 +55,7 @@ export class PinnedFetch {
       throw error;
     }
   }
-  private static undiciInitOf(request: Request, options: RequestInit): RequestInit {
+  private undiciInitOf(request: Request, options: RequestInit): RequestInit {
     const init: RequestInit & { duplex?: 'half' } = {
       ...options, method: request.method, headers: request.headers, signal: request.signal,
       ...(request.body === null ? {} : { body: request.body, duplex: 'half' }),
@@ -59,3 +63,7 @@ export class PinnedFetch {
     return init;
   }
 }
+
+export const pinnedFetch = new PinnedFetch(
+  (options) => new Agent(options), globalThis.fetch, undiciFetch as unknown as typeof fetch,
+);

@@ -35,47 +35,49 @@ vi.mock('node:child_process', () => ({
 }));
 
 const { Dpapi } = await import('../../../../src/kernel/util/dpapi.ts');
+
+const dpapi = new Dpapi();
 const { ImageProbe } = await import('../../../../src/kernel/util/imageProbe.ts');
 
 test('dpapi：PSModulePath 归一化（去空白 / 去重 / 大小写不敏感 / 首位置顶）', () => {
   const first = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\Modules';
   assert.equal(
-    Dpapi.modulePathWithWindowsPowerShellFirst(`${first};d:\\ps7\\Modules`, 'C:\\Windows'),
+    dpapi.modulePathWithWindowsPowerShellFirst(`${first};d:\\ps7\\Modules`, 'C:\\Windows'),
     `${first};d:\\ps7\\Modules`,
   );
   assert.equal(
-    Dpapi.modulePathWithWindowsPowerShellFirst('d:\\ps7\\Modules; ;c:\\windows\\system32\\windowspowershell\\v1.0\\modules', 'C:\\Windows'),
+    dpapi.modulePathWithWindowsPowerShellFirst('d:\\ps7\\Modules; ;c:\\windows\\system32\\windowspowershell\\v1.0\\modules', 'C:\\Windows'),
     `${first};d:\\ps7\\Modules`,
   );
-  assert.equal(Dpapi.modulePathWithWindowsPowerShellFirst('', 'D:\\Win'), 'D:\\Win\\System32\\WindowsPowerShell\\v1.0\\Modules');
+  assert.equal(dpapi.modulePathWithWindowsPowerShellFirst('', 'D:\\Win'), 'D:\\Win\\System32\\WindowsPowerShell\\v1.0\\Modules');
 });
 
 test('dpapi：available 反映运行平台', () => {
-  assert.equal(Dpapi.available(), process.platform === 'win32');
+  assert.equal(dpapi.available(), process.platform === 'win32');
 });
 
 test('dpapi：protect/unprotect 走 PowerShell 桩、trim、失败语义、缓存淘汰', () => {
   if (process.platform !== 'win32') {
-    assert.throws(() => Dpapi.protect('secret'), /DPAPI 仅在 Windows 可用/u);
-    assert.throws(() => Dpapi.unprotect('cipher'), /DPAPI 仅在 Windows 可用/u);
+    assert.throws(() => dpapi.protect('secret'), /DPAPI 仅在 Windows 可用/u);
+    assert.throws(() => dpapi.unprotect('cipher'), /DPAPI 仅在 Windows 可用/u);
     return;
   }
   lane.lane.results = [];
   lane.lane.calls.length = 0;
   lane.lane.push({ status: 0, stdout: ' A1B2 \n', stderr: '' });
-  assert.equal(Dpapi.protect('secret-1'), 'A1B2');
+  assert.equal(dpapi.protect('secret-1'), 'A1B2');
   assert.equal(lane.lane.calls.length, 1);
-  assert.equal(Dpapi.protect('secret-1'), 'A1B2');
+  assert.equal(dpapi.protect('secret-1'), 'A1B2');
   assert.equal(lane.lane.calls.length, 1);
 
   lane.lane.push({ status: 0, stdout: 'plain', stderr: '' });
-  assert.equal(Dpapi.unprotect('cipher-1'), 'plain');
-  assert.equal(Dpapi.unprotect('cipher-1'), 'plain');
+  assert.equal(dpapi.unprotect('cipher-1'), 'plain');
+  assert.equal(dpapi.unprotect('cipher-1'), 'plain');
   assert.equal(lane.lane.calls.length, 2);
 
   const invokeWith = (result: unknown): (() => unknown) => {
     lane.lane.push(result);
-    return () => Dpapi.protect(`boom-${lane.lane.calls.length}`);
+    return () => dpapi.protect(`boom-${lane.lane.calls.length}`);
   };
   assert.throws(invokeWith({ error: new Error('spawn ENOENT') }), /DPAPI PowerShell 启动失败/u);
   assert.throws(invokeWith({ status: 2, stdout: '', stderr: ' bad ' }), /退出码 2: bad/u);
@@ -85,10 +87,10 @@ test('dpapi：protect/unprotect 走 PowerShell 桩、trim、失败语义、缓�
   lane.lane.calls.length = 0;
   for (let i = 0; i < 129; i += 1) {
     lane.lane.push({ status: 0, stdout: `cipher-${i}`, stderr: '' });
-    assert.equal(Dpapi.protect(`key-${i}`), `cipher-${i}`);
+    assert.equal(dpapi.protect(`key-${i}`), `cipher-${i}`);
   }
   lane.lane.push({ status: 0, stdout: 'again', stderr: '' });
-  assert.equal(Dpapi.protect('key-0'), 'again');
+  assert.equal(dpapi.protect('key-0'), 'again');
   assert.equal(lane.lane.calls.length, 130);
 });
 

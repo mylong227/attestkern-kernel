@@ -77,3 +77,22 @@ test('默认 TTL/上限常量有确定值（生产路径由组合根注入）', 
   assert.equal(DEFAULT_INSTRUCTIONS_TTL_MS, 30_000);
   assert.equal(MAX_INSTRUCTIONS_CACHE_KEYS, 16);
 });
+
+test('close 与读取并发时，旧读取完成后不能覆盖新缓存', async () => {
+  const blocked = Promise.withResolvers<void>();
+  const options = { workspaceRoot: '/ws', home: '' };
+  let first = true;
+  const loader = new ProjectInstructionsLoader(async () => {
+    if (first) {
+      first = false;
+      await blocked.promise;
+    }
+    return 'rule';
+  }, 100, 16, () => 0);
+  const pending = loader.loadCached(options);
+  loader.close();
+  const current = await loader.loadCached(options);
+  blocked.resolve();
+  assert.notEqual(await pending, current);
+  assert.equal(await loader.loadCached(options), current);
+});

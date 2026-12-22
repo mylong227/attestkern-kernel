@@ -1,19 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
+import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS } from '../../../src/kernel/config/configFieldSpecs.ts';
 import { ConfigFieldGuard } from '../../../src/kernel/config/configError/configFieldGuard.ts';
 import { ConfigError } from '../../../src/kernel/config/configError/configError.ts';
 import { SLICE_OWNED_FILE_KEYS } from '../../../src/kernel/config/configError/configSliceFieldGuard.ts';
 import { ConfigValidation } from '../../../src/kernel/config/configError/configValidation.ts';
 import type { FileConfig } from '../../../src/kernel/config/configFile.ts';
 import { costBudgetSlice } from '../../../src/kernel/config/slices/costBudgetSlice.ts';
+import { CONFIG_FILE_GROUPS } from '../../../src/kernel/config/configFileCodec.ts';
+import { runtimeLimits } from '../../../src/kernel/util/runtimeLimits.ts';
 import { modelAccessSlice } from '../../../src/kernel/config/slices/modelAccessSlice.ts';
 
 const asConfig = (raw: Record<string, unknown>): FileConfig => raw as unknown as FileConfig;
 
 test('已迁字段集合由 slice 的 fileKeys 派生，未硬编码第二份清单', () => {
-  for (const key of [...modelAccessSlice.fileKeys, ...costBudgetSlice.fileKeys]) {
+  for (const key of [...modelAccessSlice.fileKeys, ...costBudgetSlice.fileKeys, ...runtimeLimits.slice.fileKeys]) {
     assert.ok(SLICE_OWNED_FILE_KEYS.has(key), `应包含 ${key}`);
+    const grouped: readonly string[] = Object.values(CONFIG_FILE_GROUPS).flat();
+    assert.equal(grouped.filter((field) => field === key).length, 1, `${key} 必须恰好属于一个文件分组`);
   }
   assert.ok(SLICE_OWNED_FILE_KEYS.has('costBudgetSoftRatio'));
   assert.ok(SLICE_OWNED_FILE_KEYS.has('modelCircuitBreakerThreshold'));
@@ -101,4 +106,32 @@ test('文件面放行切片键后，非法值仍由切片 schema fail-closed', (
     () => ConfigValidation.normalizeConfig({ costBudgetOnExceed: 'ignore' }),
     (error: unknown) => error instanceof ConfigError && error.message.includes('costBudgetOnExceed'),
   );
+});
+
+test('已迁字段退出旧类型表，每次文件校验只向所属切片投影一次', () => {
+  const legacy = new Set([...Object.keys(ENUM_VALUES), ...NUMBER_FIELDS, ...STRING_FIELDS, ...BOOLEAN_FIELDS]);
+  const overlap = [...SLICE_OWNED_FILE_KEYS].filter((key) => legacy.has(key));
+  assert.deepEqual(overlap, []);
+  const reads = { retry: 0, budget: 0 };
+  ConfigValidation.validateConfig({
+    get modelRetry() { reads.retry += 1; return false; },
+    get costBudgetUsd() { reads.budget += 1; return 2; },
+  });
+  assert.deepEqual(reads, { retry: 1, budget: 1 });
+});
+
+test('直接布尔校验与完整文件校验使用同一套重试和熔断规则', () => {
+  for (const key of ['modelRetry', 'modelCircuitBreaker']) {
+    const invalid = asConfig({ [key]: 'false' });
+    assert.throws(() => ConfigFieldGuard.validateBooleanFields(invalid), ConfigError);
+    assert.throws(() => ConfigValidation.validateConfig(invalid), ConfigError);
+  }
+});
+
+test('文件层保留原始预算数值，切片校验不向文件写回缺省值', () => {
+  for (const costBudgetUsd of [0, -1, NaN, Infinity]) {
+    assert.throws(() => ConfigValidation.normalizeConfig({ costBudgetUsd }), /costBudgetUsd/);
+  }
+  assert.deepEqual(ConfigValidation.normalizeConfig({ modelRetry: false }), { modelRetry: false });
+  assert.throws(() => ConfigValidation.mergeConfigs({ modelRetryBaseDelayMs: 20_000 }), /maxDelayMs/);
 });

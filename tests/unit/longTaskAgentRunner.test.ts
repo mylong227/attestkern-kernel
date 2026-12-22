@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { LongTaskAgentRunner } from '../../src/kernel/eval/longTaskAgentRunner.ts';
+import { longTaskAgentRunner } from '../../src/kernel/eval/longTaskAgentRunner.ts';
 import type { LongTaskSpec } from '../../src/kernel/eval/longTaskCatalog/longTaskSpec.ts';
 
 /** 夹具：一个 fixture 仓库 + 一个验证器（检查 out/ok.txt）。 */
@@ -48,7 +48,7 @@ const fixtureRoot = (): { root: string; tasksDir: string; spec: LongTaskSpec } =
 test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解', { timeout: 60_000 }, async () => {
   const { root, tasksDir, spec } = fixtureRoot();
   try {
-    const passing = await LongTaskAgentRunner.run({
+    const passing = await longTaskAgentRunner.run({
       specs: [spec],
       tasksDir,
       rootDir: join(root, 'runs'),
@@ -67,7 +67,7 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
       '用量拆分（prompt / cached / completion）应原样落到运行记录');
 
     let seenBudget = 0;
-    const overridden = await LongTaskAgentRunner.run({
+    const overridden = await longTaskAgentRunner.run({
       specs: [spec],
       tasksDir,
       rootDir: join(root, 'runs'),
@@ -82,7 +82,7 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
     assert.equal(seenBudget, 1_234, '预算覆盖应传给 agent');
     assert.equal(overridden.aggregate.passAt1, 1);
 
-    const missing = await LongTaskAgentRunner.run({
+    const missing = await longTaskAgentRunner.run({
       specs: [spec],
       tasksDir,
       rootDir: join(root, 'runs'),
@@ -94,7 +94,7 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
     assert.equal('usage' in (missing.tasks[0]?.runs[0] ?? {}), false, 'agent 没给用量拆分时记录不带该字段（不臆造）');
 
     // 预算/限制导致的非零退出不再否定「机械验收已通过」：成功看验收 + 产物，成本信号单列。
-    const overBudget = await LongTaskAgentRunner.run({
+    const overBudget = await longTaskAgentRunner.run({
       specs: [spec],
       tasksDir,
       rootDir: join(root, 'runs'),
@@ -107,7 +107,7 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
     assert.equal(overBudget.aggregate.passAt1, 1, '验收通过 + 产物在位 = 成功');
     assert.equal(overBudget.breakdown.nonzeroExit, 1, '预算/异常信号仍单列');
 
-    const thrown = await LongTaskAgentRunner.run({
+    const thrown = await longTaskAgentRunner.run({
       specs: [spec],
       tasksDir,
       rootDir: join(root, 'runs'),
@@ -117,7 +117,7 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
     });
     assert.equal(thrown.breakdown.nonzeroExit, 1, 'agent 抛错按非零退出计');
 
-    const timedOut = await LongTaskAgentRunner.run({
+    const timedOut = await longTaskAgentRunner.run({
       specs: [spec],
       tasksDir,
       rootDir: join(root, 'runs'),
@@ -144,7 +144,7 @@ test('LongTaskAgentRunner：tiers 按难度分桶聚合（R5 P2-4 补）', async
       writeFileSync(join(input.workspaceRoot, 'out', 'ok.txt'), 'ok');
       return { exitCode: 0, timedOut: false, tokens: 10, wallMs: 5, transcript: 'done', steps: 1 };
     };
-    const report = await LongTaskAgentRunner.run({
+    const report = await longTaskAgentRunner.run({
       specs: [spec, l2Spec],
       tasksDir,
       rootDir: join(root, 'runs'),

@@ -10,22 +10,25 @@ import { DpapiConfig } from '../../../../src/kernel/config/dpapiConfig.ts';
 import { Dpapi } from '../../../../src/kernel/util/dpapi.ts';
 import type { FileConfig } from '../../../../src/contracts/ports/config/fileConfig.ts';
 
+const dpapi = new Dpapi();
+const dpapiConfig = new DpapiConfig(() => dpapi);
+
 test('DpapiConfig：非 Windows 下 open/seal 都原样返回（不假装已加密）', () => {
-  const available = vi.spyOn(Dpapi, 'available').mockReturnValue(false);
+  const available = vi.spyOn(dpapi, 'available').mockReturnValue(false);
   try {
     const config = { apiKey: 'plain', providerKeys: { a: 'k' } } as unknown as FileConfig;
-    assert.equal(DpapiConfig.open(config), config);
-    assert.equal(DpapiConfig.seal(config), config);
+    assert.equal(dpapiConfig.open(config), config);
+    assert.equal(dpapiConfig.seal(config), config);
   } finally {
     available.mockRestore();
   }
 });
 
 test('DpapiConfig.open：解密缺失明文字段；明文已在位时不覆盖；错误转配置错误', () => {
-  const available = vi.spyOn(Dpapi, 'available').mockReturnValue(true);
-  const unprotect = vi.spyOn(Dpapi, 'unprotect').mockImplementation((cipher: string) => `plain:${cipher}`);
+  const available = vi.spyOn(dpapi, 'available').mockReturnValue(true);
+  const unprotect = vi.spyOn(dpapi, 'unprotect').mockImplementation((cipher: string) => `plain:${cipher}`);
   try {
-    const opened = DpapiConfig.open({
+    const opened = dpapiConfig.open({
       apiKeyDpapi: 'enc-api',
       providerKeysDpapi: { openai: 'enc-a', anthropic: 'enc-b' },
     } as unknown as FileConfig) as unknown as Record<string, unknown>;
@@ -34,7 +37,7 @@ test('DpapiConfig.open：解密缺失明文字段；明文已在位时不覆盖�
     assert.equal(opened['apiKeyDpapi'], undefined);
     assert.equal(opened['providerKeysDpapi'], undefined);
 
-    const preserved = DpapiConfig.open({
+    const preserved = dpapiConfig.open({
       apiKey: 'explicit',
       apiKeyDpapi: 'enc-api',
       providerKeys: { openai: 'explicit-key' },
@@ -47,7 +50,7 @@ test('DpapiConfig.open：解密缺失明文字段；明文已在位时不覆盖�
       throw new Error('另一用户');
     });
     assert.throws(
-      () => DpapiConfig.open({ apiKeyDpapi: 'enc-api' } as unknown as FileConfig),
+      () => dpapiConfig.open({ apiKeyDpapi: 'enc-api' } as unknown as FileConfig),
       /解密失败.*另一用户|apiKeyDpapi 解密失败/u,
     );
   } finally {
@@ -57,10 +60,10 @@ test('DpapiConfig.open：解密缺失明文字段；明文已在位时不覆盖�
 });
 
 test('DpapiConfig.seal：仅加密非空凭据；空 apiKey/空 providerKeys 不产生密文字段', () => {
-  const available = vi.spyOn(Dpapi, 'available').mockReturnValue(true);
-  const protect = vi.spyOn(Dpapi, 'protect').mockImplementation((plain: string) => `enc:${plain}`);
+  const available = vi.spyOn(dpapi, 'available').mockReturnValue(true);
+  const protect = vi.spyOn(dpapi, 'protect').mockImplementation((plain: string) => `enc:${plain}`);
   try {
-    const sealed = DpapiConfig.seal({
+    const sealed = dpapiConfig.seal({
       apiKey: 'secret',
       providerKeys: { openai: 'k1', anthropic: 'k2' },
     } as unknown as FileConfig) as unknown as Record<string, unknown>;
@@ -69,7 +72,7 @@ test('DpapiConfig.seal：仅加密非空凭据；空 apiKey/空 providerKeys 不
     assert.deepEqual(sealed['providerKeysDpapi'], { openai: 'enc:k1', anthropic: 'enc:k2' });
     assert.equal(sealed['providerKeys'], undefined);
 
-    const empty = DpapiConfig.seal({ apiKey: '', providerKeys: {} } as unknown as FileConfig) as unknown as Record<string, unknown>;
+    const empty = dpapiConfig.seal({ apiKey: '', providerKeys: {} } as unknown as FileConfig) as unknown as Record<string, unknown>;
     assert.equal(empty['apiKey'], '');
     assert.deepEqual(empty['providerKeys'], {});
     assert.equal(empty['apiKeyDpapi'], undefined);

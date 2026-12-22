@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
-import { LongTaskSelfCheck } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts';
+import { longTaskSelfCheck } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts';
 import { MaintenanceRunner } from '../../../../src/kernel/maintenance/maintenanceRunner.ts';
 import type { LongTaskSpec } from '../../../../src/kernel/eval/longTaskCatalog/longTaskSpec.ts';
 import type { MaintenanceReport } from '../../../../src/kernel/maintenance/maintenanceRunner.ts';
@@ -47,7 +47,7 @@ const specOf = (extra: Partial<LongTaskSpec> = {}): LongTaskSpec => ({
 test('LongTaskSelfCheck：缺参考解/README 逐任务如实失败', async () => {
   const root = rootOf();
   const tasksDir = join(root, 'tasks');
-  const report = await LongTaskSelfCheck.run({
+  const report = await longTaskSelfCheck.run({
     specs: [specOf()],
     tasksDir,
     rootDir: join(root, 'work'),
@@ -63,7 +63,7 @@ test('LongTaskSelfCheck：fixture 缺失时整体兜错（返回 detail，不向
   mkdirSync(join(tasksDir, 'solutions'), { recursive: true });
   writeFileSync(join(tasksDir, 'solutions', 'task-a.js'), 'module.exports = {};\n');
   writeFileSync(join(tasksDir, 'solutions', 'task-a.README.md'), '# 参考解\n');
-  const report = await LongTaskSelfCheck.run({
+  const report = await longTaskSelfCheck.run({
     specs: [specOf({ repo: 'missing-fixture' })],
     tasksDir,
     rootDir: join(root, 'work'),

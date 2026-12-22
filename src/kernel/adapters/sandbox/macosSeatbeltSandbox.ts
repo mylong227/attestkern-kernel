@@ -8,7 +8,8 @@ import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandb
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
 import { SandboxWritableRoot } from './sandboxWritableRoot.ts';
-import { StaleTempSweep } from './staleTempSweep.ts';
+import { SandboxExitCleanup, processSandboxCleanup } from './sandboxExitCleanup.ts';
+import { staleTempSweep } from './staleTempSweep.ts';
 
 /** 每条命令的临时 profile 目录前缀（目录唯一 ⇒ profile 路径唯一）。 */
 const PROFILE_DIR_PREFIX = 'attestkern-seatbelt-';
@@ -44,18 +45,16 @@ const STALE_SWEEP_LIMIT = 256;
  *    唯一文件消除了跨命令改写窗口；残留目录由构造期 best-effort 清扫（> 1 小时）兜底。
  */
 export class MacOsSeatbeltSandbox implements SandboxPort {
-  /** 全部仍有临时 profile 的实例（静态单例 exit 钩子统一清理，2026-12-12 CR R4/p22-5）。 */
-  private static readonly live = new Set<MacOsSeatbeltSandbox>();
-  /** 是否已注册全局退出清理（**只注册一次**；早先的实现每个实例各挂一个监听）。 */
-  private static exitHookArmed = false;
-
   /** 沙箱后端标识名（SandboxPort 注册键，用于诊断）。 */
   public readonly name = 'macos-seatbelt';
 
   /**
    * @param workspace 受限写入的 workspace 根目录（profile 中唯一可写子路径）。
    */
-  public constructor(private readonly workspace: string) {
+  public constructor(
+    private readonly workspace: string,
+    private readonly exitCleanup: SandboxExitCleanup = processSandboxCleanup,
+  ) {
     MacOsSeatbeltSandbox.sweepStaleProfiles();
   }
 
@@ -179,7 +178,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
    * @returns 绑定新根的 sandbox。
    */
   public rescope(workspaceRoot: string): SandboxPort {
-    return new MacOsSeatbeltSandbox(workspaceRoot);
+    return new MacOsSeatbeltSandbox(workspaceRoot, this.exitCleanup);
   }
 
   public async check(action: SandboxAction): Promise<SandboxDecision> {
@@ -226,7 +225,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
    * 2026-12-12 CR R4/p22-4：`cwd` 会写进「唯一可写子路径」，故先校验它落在构造期
    * `workspace` 内（词法 + realpath）；子代理要按自己的根执行时必须先 `rescope(子根)`。
    * 2026-12-12 CR R4/p22-5：临时 profile 由 `releaseWrappedCommand`（命令结束后）或
-   * `cleanup()`（实例/进程收尾）删除；退出钩子收敛为静态单例，实例可被回收。
+   * `cleanup()`（实例/进程收尾）删除；最后一个 profile 释放时即注销本实例。
    *
    * @param command 原始 shell 命令
    * @param cwd 命令工作目录（须在沙箱根内；同时作为 profile 中唯一可写子路径）
@@ -239,8 +238,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
     writeFileSync(profilePath, this.profileText(writable), { encoding: 'utf8', mode: 0o600 });
     this.temporaryProfiles.add(profilePath);
     MacOsSeatbeltSandbox.trackArtifact(this.artifacts, command, cwd, profilePath);
-    MacOsSeatbeltSandbox.live.add(this);
-    MacOsSeatbeltSandbox.armExitCleanup();
+    this.exitCleanup.track(this);
     return PosixShell.command(this.dryRun('/bin/sh', ['-c', command], writable, profilePath));
   }
 
@@ -259,8 +257,9 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
     }
     for (const profilePath of profiles) {
       this.temporaryProfiles.delete(profilePath);
-      MacOsSeatbeltSandbox.removeDirectoryOf(profilePath);
+      this.removeDirectoryOf(profilePath);
     }
+    if (this.temporaryProfiles.size === 0) this.exitCleanup.release(this);
   }
 
   /**
@@ -269,11 +268,11 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
    */
   public cleanup(): void {
     for (const profilePath of this.temporaryProfiles) {
-      MacOsSeatbeltSandbox.removeDirectoryOf(profilePath);
+      this.removeDirectoryOf(profilePath);
     }
     this.temporaryProfiles.clear();
     this.artifacts.clear();
-    MacOsSeatbeltSandbox.live.delete(this);
+    this.exitCleanup.release(this);
   }
 
   /**
@@ -285,7 +284,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
   }
 
   /** 删除 profile 所在临时目录（失败静默：0600 临时目录不是策略注入面）。 */
-  private static removeDirectoryOf(profilePath: string): void {
+  private removeDirectoryOf(profilePath: string): void {
     try {
       rmSync(dirname(profilePath), { recursive: true, force: true });
     } catch {
@@ -319,25 +318,12 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
    * @returns 无返回值。
    */
   private static sweepStaleProfiles(): void {
-    StaleTempSweep.sweep({
+    staleTempSweep.sweep({
       root: tmpdir(),
       prefix: PROFILE_DIR_PREFIX,
       ageMs: STALE_PROFILE_AGE_MS,
       limit: STALE_SWEEP_LIMIT,
       kind: 'directory',
-    });
-  }
-
-  /** 挂进程退出清理钩子（**静态单例**；每个实例不再各挂一个）。 */
-  private static armExitCleanup(): void {
-    if (MacOsSeatbeltSandbox.exitHookArmed) {
-      return;
-    }
-    MacOsSeatbeltSandbox.exitHookArmed = true;
-    process.once('exit', () => {
-      for (const sandbox of MacOsSeatbeltSandbox.live) {
-        sandbox.cleanup();
-      }
     });
   }
 
