@@ -37,5 +37,5 @@
 核对允许与拒绝的实际执行次数、超时终止及请求结果配对。[目录工具包演练](../API_CONSUMERS.md#三项扩展演练)通过宿主端口验证审批结果。
 
 ```sh
-npm test -- tests/contract/agentGateContract.test.ts tests/contract/runtimePortFailures.test.ts tests/property/toolRoundSanitizer.property.test.ts tests/unit/capabilityPorts.test.ts tests/contract/toolPackages.test.ts tests/contract/toolPackageExtension.test.ts tests/coverage/wave2/assembly-memory/configToolRegistry.coverage.test.ts tests/unit/adapterCompletions.test.ts tests/unit/loopResilience.test.ts
+npm test -- tests/contract/agentGateContract.test.ts tests/contract/runtimePortFailures.test.ts tests/property/toolRoundSanitizer.property.test.ts tests/unit/capabilityPorts.test.ts tests/unit/toolPackages.test.ts tests/integration/toolPackageExtension.test.ts tests/coverage/wave2/assembly-memory/configToolRegistry.coverage.test.ts tests/unit/adapterCompletions.test.ts tests/unit/loopResilience.test.ts
 ```

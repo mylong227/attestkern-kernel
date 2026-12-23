@@ -4,7 +4,7 @@
  * 进程级用例只 spawn **本机 Node 跑临时脚本**（前缀 `attestkern-cov-a-`），不依赖任何语言服务器。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +19,9 @@ import { LspProcessAdapter } from '../../../src/kernel/adapters/lsp/lspProcessAd
 import { LspResultNormalizer } from '../../../src/kernel/adapters/lsp/lspResultNormalizer.ts';
 import { LspSymbolNormalizer } from '../../../src/kernel/adapters/lsp/lspSymbolNormalizer.ts';
 import { LspUri } from '../../../src/kernel/adapters/lsp/lspUri.ts';
+import { MockModel } from '../../../src/kernel/adapters/model/mockModel.ts';
+import { MemoryStorage } from '../../../src/kernel/adapters/storage/memoryStorage.ts';
+import { ConfigBuilder } from '../../../src/kernel/config/configBuilder.ts';
 
 const tempDirs: string[] = [];
 
@@ -676,6 +679,51 @@ const writeSource = (name: string): string => {
   writeFileSync(file, 'const value = 1;\n', 'utf8');
   return file;
 };
+
+test('配置的 LSP 端口并发首用只启动一个进程，关闭后可重新建立会话', async () => {
+  const workspaceRoot = makeTempDir();
+  const starts = join(workspaceRoot, 'starts.txt');
+  const script = writeScript(`
+import { appendFileSync } from 'node:fs';
+appendFileSync(process.argv[2], '1');
+${ADAPTER_FIXTURE}
+`);
+  const serverArgs = [script, starts];
+  const port = new ConfigBuilder().buildLsp({
+    workspaceRoot, maxSteps: 1, model: new MockModel(), storage: new MemoryStorage(),
+    lspServer: { serverCommand: process.execPath, serverArgs },
+  });
+  assert.ok(port?.symbols && port.diagnostics && port.workspaceSymbols && port.codeActions);
+  // 宿主改动原始参数数组不应影响稍后启动的服务。
+  serverArgs.length = 0;
+  const file = join(workspaceRoot, 'probe.ts');
+  writeFileSync(file, 'const probe = 1;\n', 'utf8');
+  try {
+    assert.equal(port.ready, false);
+    await port.shutdown();
+    assert.equal(existsSync(starts), false);
+    const [definition, references, hover] = await Promise.all([
+      port.definition(file, 1, 1), port.references(file, 1, 1), port.hover(file, 1, 1),
+    ]);
+    assert.equal(port.ready, true);
+    assert.ok(definition[0]);
+    assert.equal(definition[0].uri, LspUri.uriToFile('file:///repo/def.ts'));
+    assert.equal(references.length, 2);
+    assert.equal(hover, 'hover: ' + LspUri.fileToUri(file));
+    assert.equal((await port.symbols(file))[0]?.name, 'Root');
+    assert.equal((await port.codeActions(file, definition[0].range))[0]?.title, 'apply fix');
+    assert.equal(readFileSync(starts, 'utf8'), '1');
+
+    await Promise.all([port.shutdown(), port.shutdown()]);
+    assert.equal(port.ready, false);
+    assert.equal((await port.diagnostics(file)).status, 'fresh');
+    assert.equal((await port.workspaceSymbols('reopened'))[0]?.name, 'ws-reopened');
+    assert.equal(readFileSync(starts, 'utf8'), '11');
+  } finally {
+    await port.shutdown();
+  }
+  assert.equal(port.ready, false);
+});
 
 test('LspProcessAdapter：导航 / 悬停 / 符号 / 代码操作全链路', async () => {
   const script = writeScript(ADAPTER_FIXTURE);

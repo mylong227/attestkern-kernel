@@ -42,6 +42,29 @@ test('LoopbackHost：归一与回环判定覆盖空白 / 大小写 / IPv6 方括
   assert.equal(LoopbackHost.isLoopback('127.0.0.2'), false);
 });
 
+test('协议宿主只读取本实例的启动快照，子进程仅继承允许的键', () => {
+  const envSnapshot = Object.freeze({
+    [ENV.mcpAllowlist]: '  local-service  ', [ENV.maxSteps]: '9', [ENV.repoMap]: '1',
+    PATH: 'host-bin', PRIVATE_HOST_VALUE: 'host-only',
+  });
+  const host = new DefaultHostFacade({ envSnapshot, httpMaxConnections: 31 });
+  const other = new DefaultHostFacade({ envSnapshot: { [ENV.repoMap]: '0' }, httpMaxConnections: 12 });
+  host.env.withSnapshot({ [ENV.maxSteps]: '999', PATH: 'ambient-bin' }, () => {
+    assert.equal(host.env.current(), envSnapshot);
+    assert.equal(host.env.raw(ENV.mcpAllowlist), '  local-service  ');
+    assert.equal(host.env.text(ENV.mcpAllowlist), 'local-service');
+    assert.equal(host.env.int(ENV.maxSteps, 5), 9);
+    assert.equal(host.env.int(ENV.maxSteps, 5, 10), 5);
+    assert.equal(host.env.bool(ENV.repoMap, false), true);
+    assert.equal(other.env.bool(ENV.repoMap, true), false);
+    assert.equal(other.env.int(ENV.maxSteps, 5), 5);
+    assert.deepEqual(host.env.childProcess(), { PATH: 'host-bin' });
+  });
+  assert.equal(host.limits.httpMaxConnections({ http: { maxConnections: 45 } }), 45);
+  assert.equal(host.limits.httpMaxConnections(undefined), 31);
+  assert.equal(other.limits.httpMaxConnections(undefined), 12);
+});
+
 test('DefaultHostFacade：日志 / ID / 环境 / 限制 / 归属目录端口委托 kernel 实现', () => {
   const host = new DefaultHostFacade();
   host.log.debug('host.debug');

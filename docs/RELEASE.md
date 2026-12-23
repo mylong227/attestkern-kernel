@@ -12,7 +12,7 @@
 ## 2. 准备发布提交
 
 1. 同步修改 `package.json`、`package-lock.json` 和 `rust/Cargo.toml` 的 `[workspace.package]` 版本。
-2. 在 `CHANGELOG.md` 顶部记录本版本已交付的变更。
+2. 按[模块变更评审](CONVERGENCE.md#模块变更评审)复核接口迁移、兼容期和存量例外，在 `CHANGELOG.md` 顶部记录本版本已交付的变更。
 3. 使用 `chore(release): 0.1.0-alpha.N` 格式提交，替换为实际版本号。
 
 ## 3. 验证与打标签

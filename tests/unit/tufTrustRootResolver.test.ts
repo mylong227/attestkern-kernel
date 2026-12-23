@@ -71,3 +71,26 @@ test('TufPinnedBundleVerifier：TUF 根无效或证据超出根有效期即 fail
   const rollback = TufPinnedBundleVerifier.verify(wideRoot, bundleOf(2_000_000_000), identity, issuer, now, verifySig, verifyTlog, 6);
   assert.equal(rollback.valid, false, 'TUF 版本低于已知最低值必须拒绝');
 });
+
+test('TufPinnedBundleVerifier：未提供可选日志时仍须验签，有日志时逐条检查半开时间窗', () => {
+  const atStart = bundleOf(1000);
+  const material = atStart.verificationMaterial;
+  const verify = (bundle: unknown) =>
+    TufPinnedBundleVerifier.verify(root(), bundle, identity, issuer, 2_000_000, verifySig, verifyTlog);
+  const withoutLog = {
+    ...atStart, verificationMaterial: { certificate: material.certificate, trustRootDigest: rootDigest },
+  };
+  const verdict = verify(withoutLog);
+  assert.equal(verdict.valid, true);
+  assert.equal(verdict.tlogVerified, false);
+  assert.deepEqual(TufPinnedBundleVerifier.verify(
+    root(), withoutLog, identity, issuer, 2_000_000, () => false,
+  ).reasons, ['BAD_SIGNATURE']);
+  assert.equal(verify(atStart).valid, true);
+  for (const seconds of [999, 9000]) {
+    const tlogEntries = [...material.tlogEntries, ...bundleOf(seconds).verificationMaterial.tlogEntries];
+    const mixed = verify({ ...atStart, verificationMaterial: { ...material, tlogEntries } });
+    assert.equal(mixed.valid, false);
+    assert.deepEqual(mixed.reasons, ['TRUST_ROOT_EXPIRED_FOR_EVIDENCE']);
+  }
+});

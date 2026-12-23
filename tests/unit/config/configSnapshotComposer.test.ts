@@ -5,6 +5,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
+import { ErrorCode } from '../../../src/contracts/errors/attestError.ts';
+import { ENV } from '../../../src/contracts/ports/config/envName.ts';
 import { MemoryStorage } from '../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { ConfigFactory } from '../../../src/kernel/config/configFactory.ts';
 import { MANIFEST_SLICES } from '../../../src/kernel/composition/moduleManifest.ts';
@@ -109,4 +111,28 @@ test('旧配置投影隔离嵌套配置，保留注入端口的身份与可变�
   assert.ok(Object.isFrozen(projected.fragments));
   assert.equal(projected.model, model);
   assert.equal(projected.model.name, 'updated');
+});
+
+test('启动快照拒绝拼错的安全开关和策略档位，保留各自的合法格式', () => {
+  const input = {
+    workspaceRoot: '/tmp', maxSteps: 1, storage: new MemoryStorage(),
+    model: { name: 'probe', generate: async () => ({ text: 'ok' }) },
+  };
+  for (const [key, raw] of [
+    [ENV.allowRemotePlugins, 'true'], [ENV.egressAllowPrivate, 'yes'],
+    [ENV.sandboxStrict, ''], [ENV.intentPolicy, 'disabled'],
+    [ENV.shellPolicy, 'off'], [ENV.toolExposure, 'all'],
+  ] as const) {
+    assert.throws(() => ConfigSnapshotComposer.compose(input, { [key]: raw }), {
+      code: ErrorCode.CONFIG_ERROR, message: new RegExp(key, 'u'),
+    });
+  }
+  for (const shell of ['audit', 'enforce']) {
+    const { startup } = ConfigSnapshotComposer.compose(input, {
+      [ENV.shellPolicy]: shell, [ENV.allowRemotePlugins]: '0', [ENV.sandboxStrict]: '1',
+      [ENV.toolExposure]: ' PLAN ', [ENV.intentPolicy]: 'enforce',
+    });
+    assert.equal(startup.intentPolicyMode, 'enforce');
+    assert.equal(startup.flags.toolExposureMode, 'plan');
+  }
 });

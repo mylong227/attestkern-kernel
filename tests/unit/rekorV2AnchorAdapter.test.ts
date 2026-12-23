@@ -55,11 +55,17 @@ test('TransparencyCheckpointRecorder：只回写合法 checkpoint，非法证明
     length: () => actions.length,
     export: () => actions,
   };
+  const anchoredAt = '2026-12-18T00:00:00.000Z';
+  assert.equal(await TransparencyCheckpointRecorder.record(chain, ' ', [
+    { payloadHash: hash, anchors: [{ kind: 'rekor', value: checkpoint, anchoredAt }] },
+  ]), 0);
   const written = await TransparencyCheckpointRecorder.record(chain, 'session', [
     { payloadHash: hash, anchors: [
-      { kind: 'rekor', value: checkpoint, anchoredAt: '2026-12-18T00:00:00.000Z' },
-      { kind: 'ots', value: checkpoint, anchoredAt: '2026-12-18T00:00:00.000Z' },
-      { kind: 'rekor', value: 'not-json', anchoredAt: '2026-12-18T00:00:00.000Z' },
+      { kind: 'rekor', value: checkpoint, anchoredAt },
+      { kind: 'ots', value: checkpoint, anchoredAt },
+      { kind: 'rekor', value: 'not-json', anchoredAt },
+      { kind: 'rekor', value: ' ', anchoredAt },
+      { kind: 'rekor', value: JSON.stringify({ logIndex: -1 }), anchoredAt },
     ] },
   ]);
   assert.equal(written, 1);
@@ -86,7 +92,22 @@ test('SigstoreBundleVerifier：信任根/身份/签名/tlog 任一不满足即 f
       tlogEntries: [{ logIndex: 1, logId: 'd'.repeat(64), inclusionProof: {}, integratedTime: 1 }],
     },
   };
-  const verifySig = (): boolean => true;
+  let calls = 0;
+  const verifySig = (): boolean => { calls += 1; return true; };
+  const invalidPolicy = SigstoreBundleVerifier.verify(bundle, { ...policy, identity: ' ' }, verifySig);
+  assert.deepEqual(invalidPolicy.reasons, ['INVALID_POLICY']);
+  const malformed = SigstoreBundleVerifier.verify({
+    ...bundle, dsseEnvelope: { ...bundle.dsseEnvelope, signatures: [] },
+  }, policy, verifySig);
+  assert.deepEqual(malformed.reasons, ['MALFORMED_BUNDLE']);
+  assert.equal(calls, 0, '结构和策略校验失败时不能调用验签端口');
+
+  const unsignedIdentity = SigstoreBundleVerifier.verify({
+    ...bundle, verificationMaterial: { trustRootDigest: policy.trustedRootDigest },
+  }, policy, verifySig);
+  assert.equal(unsignedIdentity.valid, false);
+  assert.equal(unsignedIdentity.signatureValid, true);
+  assert.deepEqual(unsignedIdentity.reasons, ['IDENTITY_NOT_BOUND', 'MISSING_TLOG', 'TLOG_NOT_VERIFIED']);
   const verifyTlog = (): boolean => true;
   const passed = SigstoreBundleVerifier.verify(bundle, policy, verifySig, verifyTlog);
   assert.equal(passed.valid, true);

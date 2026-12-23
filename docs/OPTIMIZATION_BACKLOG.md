@@ -1,6 +1,6 @@
 # 架构优化待办与验收
 
-以 `cf0f71ce` 为本次盘点基线，按[优化方案](../ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md)第 9 至 11 节、14.2 和 14.3 节合并重复事项。里程碑已进入阶段 5，前几个阶段还有需要补齐的内容。勾选表示已完成该行的验收，未勾选表示尚有工作或缺少验收证据。标注“待核验”的项目先查已有实现和测试，避免重复开发。
+首次盘点使用 `cf0f71ce`，当前[模块基线](CONVERGENCE.md#模块责任与依赖基线)使用 `b6c05dfa` 的源码，按[优化方案](../ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md)第 9 至 11 节、14.2 和 14.3 节合并重复事项。里程碑已进入阶段 5，前几个阶段还有需要补齐的内容。勾选表示已完成该行的验收，未勾选表示尚有工作或缺少验收证据。标注“待核验”的项目先查已有实现和测试，避免重复开发。
 
 ## 已确认的基础
 
@@ -72,14 +72,14 @@
 
 - [x] 4.1 [单步装配](modules/runtime-core.md)按模型调用、上下文、工具执行、安全证据和结果处理分别绑定端口，明确会话、预算和流式观察的归属。生产装配移除条件展开，`StepRunnerDeps` 仅保留给旧 `/runtime` 单参数入口。[两轮会话测试](../tests/unit/stepAssembly.test.ts)核对重建与复用，[旧入口测试](../tests/unit/stepFinalizeTools.test.ts)核对收尾与工具声明。
 - [x] 4.2 [回合执行](modules/runtime-core.md)按会话、回合和工具批次划分状态。Agent 与 AgentStepAssembler 分开绑定常驻依赖和本轮输入，[会话测试](../tests/unit/agentSessionResourceCleanup.test.ts)核对同名会话的验证失败记录隔离与计量失败不重复入账。[回合进度](../tests/coverage/wave6/core/turnRunner.coverage.test.ts)逐轮重建重试额度与费用基线，保留预算通知顺序。[工具取消](../tests/unit/toolCancellationFlush.test.ts)覆盖审批、能力确认和执行前钩子，按模型顺序提交已完成的配对。
-- [x] 4.3 [工具包贡献](modules/tools.md)取代 `ConfigToolRegistry` 集中注册。[安装契约](../tests/contract/toolPackages.test.ts)验证重名拒绝和派生任务的诊断、自验顺序。[注册回归](../tests/coverage/wave2/assembly-memory/configToolRegistry.coverage.test.ts)核对条件启用、同名覆盖、延迟暴露与搜索。落盘、状态修改、联网、只读、审批、计划模式和串行屏障仍按各自规则执行。
+- [x] 4.3 [工具包贡献](modules/tools.md)取代 `ConfigToolRegistry` 集中注册。[安装契约](../tests/unit/toolPackages.test.ts)验证重名拒绝和派生任务的诊断、自验顺序。[注册回归](../tests/coverage/wave2/assembly-memory/configToolRegistry.coverage.test.ts)核对条件启用、同名覆盖、延迟暴露与搜索。落盘、状态修改、联网、只读、审批、计划模式和串行屏障仍按各自规则执行。
 - [x] 4.4 [核心端口](modules/runtime-core.md)由组合根按类型绑定。容器移到组合层，字符串服务名保留给[扩展接口](modules/extensions-autonomy.md)。插件直接读取与订阅共用受限视图，不能抢注或替换宿主工具和沙箱。[浏览器、LSP 和媒体](modules/tools.md)按首次需要加载对应实现，[评测摘要](modules/evaluation-ops.md)只随报告加载。[包外测试](../tests/contract/sdkPackage.test.ts)核对加载时机、取消及缺依赖行为。
 - [x] 4.5 [三项扩展演练](API_CONSUMERS.md#三项扩展演练)记录模型提供方、目录工具包和问答协议的文件清单及测试数。三项均未改核心、中央配置或中央注册表，没有新增公开导出。核对重复注册、缺依赖、审批和权限拒绝、调用结果配对与协议卸载。
 
 ## 阶段 0、6 与最终验收
 
-- [ ] 0.1 更新模块责任人、依赖基线、配置与静态服务台账，关联可追溯的提交和验证记录。核验历史基线是否仍可复现。
-- [ ] 0.2 在同环境对照冷启动、每回合耗时、内存、验证时长及行为基线，记录多次采样的中位数、p95 和容差，分析共享缓存改造的影响。
-- [ ] 6.1 固化模块责任人评审、接口变更记录及提供方、工具、协议三套扩展示例。每次新增门禁明确防止的回归和维护成本。
-- [ ] 6.2 持续复核安全、并发、压缩、回执、协议、变异和压力检查。在阶段验收时执行完整验证并区分原工程与隔离环境结果。
+- [x] 0.1 [主责岗位与存量](CONVERGENCE.md#模块责任与依赖基线)已关联依赖矩阵、[配置字段](CONFIG_OWNERSHIP.md#字段复核基线)与[静态服务](STATIC_REVIEW.md#责任归属)。[历史复核](CONVERGENCE.md#历史复核)列出四份归档的提交与检查结果，原审计未提交部分无法精确还原。[原工程验证记录](CONVERGENCE.md#验证记录)保留失败项，完整验收仍见 6.2。
+- [x] 0.2 [同机对照](PERFORMANCE_BASELINE.md)记录冷导入、单步回合、内存、类型与行为检查的中位数、p95 和容差。20 轮配对确认共享索引保留到最后一个引用释放。两版行为均为 40/40。副本编译条件、冷导入尾部波动和启动堆增量已单列，完整验证仍见 6.2。
+- [x] 6.1 [合并请求模板](../.github/pull_request_template.md)按[模块分工](CONVERGENCE.md#模块变更评审)记录提供方与消费方的实际意见。[接口记录](CONVERGENCE.md#接口变更记录)以 A2A 导入迁移为例，[门禁评审](CONVERGENCE.md#门禁评审)列出回归、反例和维护成本。[三套扩展示例](API_CONSUMERS.md#三项扩展演练)分项及合并复测均通过。
+- [x] 6.2 [原工程完整验证](CONVERGENCE.md#阶段-62-原工程验收)退出 0。安全、并发、压缩、回执和协议契约通过，16 个变异全部检出，24 项压力测试通过。维持原门槛，函数覆盖率 99.08%，分支 98.04%。隔离副本的性能对照单列于 0.2。
 - [ ] 6.3 按方案 14.3 验收。检查模块无环、配置单源、静态例外、稳定接口、三类扩展和性能。连续 2 至 3 个真实扩展不再改核心与中央装配后，转入常规维护。

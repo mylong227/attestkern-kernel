@@ -66,15 +66,40 @@
 | 演练 | 文件及数量 | 测试数 | 核心改动 | 中央配置或注册表改动 | 新增公开导出 |
 | --- | --- | ---: | ---: | ---: | ---: |
 | 模型提供方 | 2 个，[modelRegistry.mjs](../tests/fixtures/sdk-consumer/modelRegistry.mjs) 与包外测试入口 | 1 | 0 | 0 | 0 |
-| 目录工具包 | 1 个，[toolPackageExtension.test.ts](../tests/contract/toolPackageExtension.test.ts) | 3 | 0 | 0 | 0 |
+| 目录工具包 | 1 个，[toolPackageExtension.test.ts](../tests/integration/toolPackageExtension.test.ts) | 3 | 0 | 0 | 0 |
 | 问答协议 | 2 个，[askProtocol.mjs](../tests/fixtures/sdk-consumer/askProtocol.mjs) 与包外测试入口 | 1 | 0 | 0 | 0 |
 
-- **模型**在宿主独立注册表创建 `sdk-probe` 并完成任务。缺工厂和标识冲突均被拒绝，默认表不受影响。自定义模型也不能搭配自动放行审批和无隔离沙箱。
-- **工具**通过仓内 `ToolPackageInstaller` 安装，再把得到的 `ToolPort` 交给宿主。重复包名、同名工具、缺查询端口及错误参数均被拒绝。允许时查询一次，拒绝时零次，两次任务各记录一对调用和结果。安装器没有成为公开导出，测试工具也没有加入内置工具或免审批清单。
-- **协议**通过插件的 `registerRpc` 注册 `probe.v1.ask`，只接收 `prompt`，调用 `AgentPort.runTask` 并返回会话标识和答复。缺端口、缺注册权限、重名和夹带审批参数均被拒绝，卸载后查不到方法。本例验证进程内 RPC，未启动网络监听。
+提交扩展时，从下面选一项填入[合并请求模板](../.github/pull_request_template.md)，把示例标识、安装点和用例换成本次实际值。按上表列出文件与测试数。若涉及核心、中央配置、注册表或公开入口，附上具体差异并按[模块变更评审](CONVERGENCE.md#模块变更评审)说明原因。
 
-在仓库根目录用当前构建产物复测。首次运行或源码变更后先运行 `npm run build`。
+三例都由宿主显式传入依赖，没有新增部署或运维配置。新扩展确需可调参数时，在所属模块的[配置切片](CONFIG_OWNERSHIP.md)中记录字段、默认值、校验、来源和消费点，补缺省、覆盖及拒绝测试。协议方法名、工具参数和模型标识按各自契约定义。
+
+以下命令均在仓库根目录运行。包外测试使用当前构建产物，首次运行或源码变更后先运行 `npm run build`。
+
+### 模型提供方示例
+
+- **入口与配置**。参考 [`sdk-probe`](../tests/fixtures/sdk-consumer/modelRegistry.mjs)，以 `id` 和 `create` 描述提供方。宿主传入模型名 `probe-model`，工厂返回带 `generate` 的模型。示例只返回固定文本，不需要密钥或网络。
+- **安装**。宿主从 `/adapters` 导入 `createModelAdapterRegistry`，单独建立含本项的注册表。用标识查到工厂，将创建的模型传入 `AttestKernel.create` 的 `model` 参数。模型接入维护者复核工厂，宿主核对调用和关闭。
+- **契约**。缺工厂、与内置项或同批扩展重名时均拒绝。失败后已有和新建默认表都不含扩展，单独重试成功。修改原描述对象不改变已注册的工厂。危险的审批与沙箱组合仍被拒绝。正常任务返回 `ok`，最后关闭内核。
+- **单独复测**。运行 `npm test -- tests/contract/sdkPackage.test.ts -t "注册重名模型"`，应命中 1 项。
+
+### 工具包示例
+
+- **入口与配置**。参考 [`CatalogPackage`](../tests/integration/toolPackageExtension.test.ts)，包名 `probe-catalog`，工具名 `probe_catalog_lookup`。宿主注入查询端口，参数只要求字符串 `sku`。工具包维护者复核业务处理，权限策略交给宿主。
+- **安装**。仓内由 `ToolPackage.install` 向 `ToolRegistryPort` 注册定义和处理器。用 `ToolPackageInstaller` 安装后把 `ToolPort` 传给 `config.tools`。安装器是仓内实现。包外宿主只交付工具端口，无需深层导入，也不把工具加入免审批清单。
+- **契约**。拒绝缺端口、重复包名、同名工具和非字符串货号。失败后可在同一注册表重试。审批允许时只查询一次，拒绝时零次。两条路径都要按同一调用标识记录一对 `tool_call` 和 `tool_result`，最后关闭内核。
+- **单独复测**。运行 `npm test -- tests/integration/toolPackageExtension.test.ts -t "扩展工具包"`，应命中 3 项。
+
+### 协议示例
+
+- **入口与配置**。参考 [`AskProtocol`](../tests/fixtures/sdk-consumer/askProtocol.mjs)，只向协议注入 `AgentPort.runTask`。方法 `probe.v1.ask` 只接受一个非空字符串字段 `prompt`，返回 `sessionId` 与 `answer`。这是进程内 RPC，无网络监听。
+- **安装**。宿主通过 `/runtime` 的插件管理器授予 `rpc.register`，由插件在 `apply` 中调用 `context.registerRpc`。扩展维护者核对权限与卸载，宿主维护者核对任务端口。调用方不能指定工作区、审批策略或已有会话。
+- **契约**。缺权限或任务端口时不留下方法。拒绝重复注册、空白请求、错误类型及附带审批参数的请求。非法请求零次调用模型，合法请求只调用一次。卸载后方法不可查，最后释放插件并关闭内核。
+- **单独复测**。运行 `npm test -- tests/contract/sdkPackage.test.ts -t "包外问答协议"`，应命中 1 项。
+
+### 合并复测
+
+下列命令应命中上表的全部 5 项。
 
 ```sh
-npm test -- tests/contract/toolPackageExtension.test.ts tests/contract/sdkPackage.test.ts -t "扩展工具包|注册重名模型|包外问答协议"
+npm test -- tests/integration/toolPackageExtension.test.ts tests/contract/sdkPackage.test.ts -t "扩展工具包|注册重名模型|包外问答协议"
 ```

@@ -6,6 +6,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 
+import { ErrorCode } from '../../../../src/contracts/errors/attestError.ts';
+import { RequiredObserverError } from '../../../../src/contracts/errors/requiredObserverError.ts';
 import { ActionReceiptRecorder } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/actionReceiptRecorder.ts';
 import { ReceiptObservingEventPort } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/receiptObservingEventPort.ts';
 import { TeeEventPort } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/teeEventPort.ts';
@@ -164,7 +166,16 @@ class ThrowingRecorder {
   }
 }
 
-test('ReceiptObservingEventPort：observe 抛错不阻断转发；flush 先记录器再内层', async () => {
+const requiredFailure = (stage: 'observe' | 'flush', message: string) => (error: unknown): boolean => {
+  assert.ok(error instanceof RequiredObserverError);
+  assert.equal(error.code, ErrorCode.VERIFICATION_FAILED);
+  assert.ok(error.message.includes(stage));
+  assert.ok(error.cause instanceof Error);
+  assert.equal(error.cause.message, message);
+  return true;
+};
+
+test('ReceiptObservingEventPort：普通事件继续转发，必需观察失败和回执刷新失败阻断下游', async () => {
   const inner = new RecordingPort('inner');
   const recorder = new ThrowingRecorder(true);
   const port = new ReceiptObservingEventPort(
@@ -174,12 +185,21 @@ test('ReceiptObservingEventPort：observe 抛错不阻断转发；flush 先记�
   assert.equal(port.name, 'receipts:inner');
   port.emit(eventOf('system', 's1', {}));
   assert.equal(inner.events.length, 1);
+  for (const type of ['tool_call', 'tool_result'] as const) {
+    assert.throws(
+      () => port.emit(eventOf(type, 's1', {})),
+      requiredFailure('observe', 'observe-boom'),
+    );
+  }
+  assert.equal(inner.events.length, 1);
 
+  const downstream = new RecordingPort('inner2');
   const failing = new ReceiptObservingEventPort(
-    new RecordingPort('inner2'),
+    downstream,
     new ThrowingRecorder(false, true) as unknown as ActionReceiptRecorder,
   );
-  await assert.rejects(failing.flush(), /recorder-flush-boom/u);
+  await assert.rejects(failing.flush(), requiredFailure('flush', 'recorder-flush-boom'));
+  assert.equal(downstream.flushes, 0);
   const ok = new ReceiptObservingEventPort(inner, recorder as unknown as ActionReceiptRecorder);
   await ok.flush();
   assert.equal(recorder.flushes, 1);

@@ -3,7 +3,7 @@
 // MediaStackAssembler（恒装配产物形状）、registerAuxiliaryTools（view_image / view_media 注册）。
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -75,6 +75,41 @@ test('MediaStackAssembler.assemble：恒装配，栈形状完整（不 spawn、�
     {},
   );
   assert.ok(configured.extractor !== undefined);
+});
+
+test('首次抽帧期间取消只影响当前请求，视频依赖缺失不阻断 GIF', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'media-routing-'));
+  try {
+    const absolutePath = join(root, 'single.gif');
+    writeFileSync(absolutePath, GIF_1X1);
+    const { extractor } = MediaStackAssembler.assemble({ ffmpegPath: join(root, 'missing-ffmpeg') }, {});
+    const request = {
+      absolutePath,
+      probe: MediaSniffer.sniff(GIF_1X1, absolutePath),
+      selection: {
+        strategy: 'uniform' as const, maxFrames: 1, startMs: 0, endMs: undefined,
+        maxDimension: 64, maxFrameBytes: 4096, maxTotalBytes: 4096, sceneThreshold: 0.5,
+      },
+      timeoutMs: 2000,
+    };
+    const controller = new AbortController();
+    const cancelled = extractor.extract({ ...request, signal: controller.signal });
+    const other = extractor.extract(request);
+    controller.abort();
+    await assert.rejects(cancelled, { name: 'AbortError' });
+    assert.equal((await other).frames.length, 1);
+
+    const video = await extractor.extract({
+      ...request,
+      absolutePath: join(root, 'clip.mp4'),
+      probe: { ...request.probe, kind: 'video', container: 'mp4' },
+    });
+    assert.deepEqual(video.frames, []);
+    assert.match(video.notes.join(' '), /missing-ffmpeg/u);
+    assert.equal((await extractor.extract(request)).frames.length, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('媒体包注册 view_image / view_media', () => {

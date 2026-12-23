@@ -107,7 +107,7 @@ try {
 
 仓库中的 `npm run api:check` 从 `src/index.ts` 出发，读取 TypeScript 生成的声明，核对签名快照 `scripts/api-golden.json`。`exports` 记录导出名称以及能否作为运行时值使用，`declarations` 记录声明和它们引用的项目内类型。类型被记录并不意味着它可以直接从包入口导入。检查保留重载顺序、泛型约束、构造器、参数可选性、返回值与公开字段，忽略注释、实现体和私有字段。
 
-签名变化时，检查会显示入口、声明名和新旧行。先确认调用方是否需要迁移，在 `CHANGELOG.md` 写明受影响接口、旧用法和替代用法。经评审接受后执行 `node scripts/apiSurface.ts --update-golden`，复核快照差异，再执行 `npm run api:check`。声明变化需要人工判断兼容性。此检查不验证运行时行为。
+签名变化时，检查会显示入口、声明名和新旧行。按[接口变更记录](CONVERGENCE.md#接口变更记录)列出受影响的调用方，在 `CHANGELOG.md` 写明受影响接口、旧用法和替代用法。经提供方与消费方评审接受后执行 `node scripts/apiSurface.ts --update-golden`，复核快照差异，再执行 `npm run api:check`。声明变化需要人工判断兼容性。此检查不验证运行时行为。
 
 清单来自 `node scripts/apiSurface.ts`，按职责分组，每符号一句话（完整签名以 golden 快照与源码为准）。
 
