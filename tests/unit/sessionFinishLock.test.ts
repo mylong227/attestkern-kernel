@@ -14,7 +14,7 @@ import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.t
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AgentSessionRuntime } from '../../src/kernel/core/agentSessionRuntime.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 
 /** 首次写入被闸门挡住的后端：用于观察 finish 在落盘期间是否仍持有单飞锁。 */
 class GatedStorage implements StoragePort {

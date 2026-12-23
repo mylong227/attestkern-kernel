@@ -2,7 +2,7 @@ import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import { EvidenceLedger } from '../core/api/workflow.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
-import { HarnessTexts } from '../util/api/messages.ts';
+import { HarnessTexts } from '../core/api/messages.ts';
 import { GoalChecker } from './goalChecker.ts';
 
 /**

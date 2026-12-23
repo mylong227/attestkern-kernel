@@ -22,7 +22,7 @@
  *   node scripts/reachability.ts .            # 打印摘要与 Top 表（不写盘）
  *   node scripts/reachability.ts . --write    # 额外写 .audit/reach.json（显式要求才写）
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SourceGraph } from './lib/sourceGraph.ts';
@@ -202,7 +202,13 @@ export class ReachabilityAudit {
         if (!spec.startsWith('.')) continue;
         const hit = SourceGraph.resolveSpecifier(file, spec, byPath);
         if (hit !== undefined) set.add(hit);
-        else unresolved.push({ from: relative(projectRoot, file), spec });
+        else {
+          // 默认文案通过 ESM 引入。检查资源文件本身，保持源码图只统计代码。
+          const asset = resolve(dirname(file), spec);
+          if (spec.endsWith('.json') && dirname(asset) === join(projectRoot, 'defaults') &&
+              statSync(asset, { throwIfNoEntry: false })?.isFile()) continue;
+          unresolved.push({ from: relative(projectRoot, file), spec });
+        }
       }
       edges.set(file, set);
     }

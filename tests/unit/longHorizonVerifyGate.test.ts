@@ -12,7 +12,7 @@ import { test } from 'vitest';
 import type { SandboxAction } from '../../src/contracts/ports/runtime/sandbox/sandboxAction.ts';
 import type { SandboxDecision } from '../../src/contracts/ports/runtime/sandbox/sandboxDecision.ts';
 import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
-import { LongHorizonProtocol } from '../../src/kernel/util/longHorizonProtocol.ts';
+import { LongHorizonProtocol } from '../../src/kernel/autonomy/longHorizonProtocol.ts';
 
 /** 记录裁决动作并恒拒的沙箱。 */
 class DenyingSandbox implements SandboxPort {

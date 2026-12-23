@@ -133,8 +133,6 @@ const cycles = DependencyCycles.components(edges);
 const combinedCycles = DependencyCycles.components(allEdges);
 const violations: string[] = [];
 for (const { from, to, kind } of dependencies) {
-  // foundation 的纯算法沿用 contracts 的类型，不引入运行时实现。
-  if (kind === 'type' && from.startsWith('src/foundation/') && to.startsWith('src/contracts/')) continue;
   const violation = violationOf(resolve(ROOT, from), resolve(ROOT, to));
   if (violation) violations.push(`${kind} ${from} → ${to}：${violation}`);
 }

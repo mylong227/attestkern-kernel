@@ -27,7 +27,7 @@ import { ApplyPatchTool } from '../../../../src/kernel/adapters/tool/fs/applyPat
 import { PatchApplier } from '../../../../src/kernel/adapters/tool/fs/patchApplier.ts';
 import { PatchCandidatesTool } from '../../../../src/kernel/adapters/tool/fs/patchCandidatesTool.ts';
 import { AsyncFileLock } from '../../../../src/kernel/util/concurrency/asyncFileLock.ts';
-import { KeyedReadWriteLock } from '../../../../src/kernel/util/concurrency/keyedReadWriteLock.ts';
+import { KeyedReadWriteLock } from '../../../../src/foundation/concurrency/keyedReadWriteLock.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import type { FileWriteLease } from '../../../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';

@@ -15,9 +15,9 @@ import type {
   ModelUsage,
 } from '../../contracts/ports/model/model.ts';
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
-import { eventFactory } from './eventFactory.ts';
+import type { EventFactory } from './eventFactory.ts';
 import { ArrayAt } from '../../foundation/arrayAt.ts';
-import { log } from '../util/logger.ts';
+import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import { SessionRetrievalIndex } from './sessionRetrievalIndex.ts';
 
 /** 会话记录器：统一"写入日志 + 广播事件"，保证可观测性不遗漏。 */
@@ -53,10 +53,12 @@ export class SessionRecorder {
     /** 会话 ID：构造期一次性绑定到 sid。 */
     sessionId: string,
     /** 检索端口（#M2，可选）：记录事件时同步索引可检索文本，支持跨长对话 recall。 */
+    private readonly eventFactory: EventFactory,
+    public readonly diagnostics: HostLogger,
     retrieval?: RetrievalPort,
   ) {
     this.sid = sessionId;
-    this.indexer = new SessionRetrievalIndex(this.sid, retrieval);
+    this.indexer = new SessionRetrievalIndex(this.sid, retrieval, diagnostics);
     // hydrate 的历史可能已有 seq（新存档）或没有（旧存档）：都从「长度/最大值 + 1」续编。
     const history = log.all();
     let maxSeq = 0;
@@ -89,7 +91,7 @@ export class SessionRecorder {
     files?: readonly FileAttachment[],
     synthetic = false,
   ): SessionEvent {
-    return this.record(eventFactory.user(this.sid, content, images, files, synthetic));
+    return this.record(this.eventFactory.user(this.sid, content, images, files, synthetic));
   }
 
   /**
@@ -100,7 +102,7 @@ export class SessionRecorder {
    * @returns 落盘并广播后的 assistant 事件。
    */
   public assistant(content: string, reasoning?: string, signature?: string): SessionEvent {
-    return this.record(eventFactory.assistant(this.sid, content, reasoning, signature));
+    return this.record(this.eventFactory.assistant(this.sid, content, reasoning, signature));
   }
 
   /**
@@ -121,7 +123,7 @@ export class SessionRecorder {
     requestHash?: string,
     timing?: import('../../contracts/ports/model/modelCallTiming.ts').ModelCallTiming,
   ): SessionEvent {
-    return this.record(eventFactory.model(this.sid, usage, modelName, context, requestHash, timing));
+    return this.record(this.eventFactory.model(this.sid, usage, modelName, context, requestHash, timing));
   }
 
   /**
@@ -132,7 +134,7 @@ export class SessionRecorder {
    * @returns 落盘并广播后的 session_meta 事件。
    */
   public sessionMeta(workspace: string, model?: string, manifest?: RunManifest): SessionEvent {
-    return this.record(eventFactory.sessionMeta(this.sid, workspace, model, manifest));
+    return this.record(this.eventFactory.sessionMeta(this.sid, workspace, model, manifest));
   }
 
   /**
@@ -141,7 +143,7 @@ export class SessionRecorder {
    * @returns 落盘并广播后的 reasoning 事件。
    */
   public reasoning(content: string): SessionEvent {
-    return this.record(eventFactory.reasoning(this.sid, content));
+    return this.record(this.eventFactory.reasoning(this.sid, content));
   }
 
   /**
@@ -158,7 +160,7 @@ export class SessionRecorder {
     args: Record<string, unknown>,
     thoughtSignature?: string,
   ): SessionEvent {
-    return this.record(eventFactory.toolCall(this.sid, callId, name, args, thoughtSignature));
+    return this.record(this.eventFactory.toolCall(this.sid, callId, name, args, thoughtSignature));
   }
 
   /**
@@ -167,7 +169,7 @@ export class SessionRecorder {
    * @returns 落盘并广播后的 system 事件。
    */
   public system(content: string): SessionEvent {
-    return this.record(eventFactory.system(this.sid, content));
+    return this.record(this.eventFactory.system(this.sid, content));
   }
 
   /**
@@ -177,7 +179,7 @@ export class SessionRecorder {
    */
   public audit(payload: AuditEventPayload | { readonly effect: Readonly<Record<string, unknown>> }): SessionEvent {
     if ('effect' in payload) return this.record({ id: crypto.randomUUID(), type: 'effect', sessionId: this.sid, timestamp: new Date().toISOString(), payload: payload.effect });
-    return this.record(eventFactory.audit(this.sid, payload));
+    return this.record(this.eventFactory.audit(this.sid, payload));
   }
 
   /**
@@ -186,7 +188,7 @@ export class SessionRecorder {
    * @returns 落盘并广播后的 calibration_units 事件。
    */
   public calibrationUnits(payload: CalibrationUnitsEvidence): SessionEvent {
-    return this.record(eventFactory.calibrationUnits(this.sid, payload));
+    return this.record(this.eventFactory.calibrationUnits(this.sid, payload));
   }
 
   /**
@@ -202,7 +204,7 @@ export class SessionRecorder {
    * @returns 落盘并广播后的 rollback 事件。
    */
   public rollback(callId: string, ok: boolean, note: string): SessionEvent {
-    return this.record(eventFactory.rollback(this.sid, callId, ok, note));
+    return this.record(this.eventFactory.rollback(this.sid, callId, ok, note));
   }
 
   /**
@@ -211,7 +213,7 @@ export class SessionRecorder {
    * @returns 落盘并广播后的 turn_diff 事件。
    */
   public turnDiff(diff: string): SessionEvent {
-    return this.record(eventFactory.turnDiff(this.sid, diff));
+    return this.record(this.eventFactory.turnDiff(this.sid, diff));
   }
 
   /**
@@ -227,7 +229,7 @@ export class SessionRecorder {
     pendingRequests: readonly PendingRequest[],
     reason: string,
   ): SessionEvent {
-    return this.record(eventFactory.turnInterrupted(this.sid, pendingRequests, reason));
+    return this.record(this.eventFactory.turnInterrupted(this.sid, pendingRequests, reason));
   }
 
   /**
@@ -242,7 +244,7 @@ export class SessionRecorder {
     action: string,
     overrideApplied?: Readonly<Record<string, unknown>> | undefined,
   ): SessionEvent {
-    return this.record(eventFactory.turnResumed(this.sid, requestId, action, overrideApplied));
+    return this.record(this.eventFactory.turnResumed(this.sid, requestId, action, overrideApplied));
   }
 
   /**
@@ -267,7 +269,7 @@ export class SessionRecorder {
     machine?: ToolResultMachineFields,
   ): SessionEvent {
     return this.record(
-      eventFactory.toolResult(this.sid, callId, ok, output, error, files, machine),
+      this.eventFactory.toolResult(this.sid, callId, ok, output, error, files, machine),
     );
   }
 
@@ -414,7 +416,7 @@ export class SessionRecorder {
       this.events.emit(structuredClone(recorded));
     } catch (error) {
       if (error instanceof RequiredObserverError) throw error;
-      log.warn('session.event.emit.failed', {
+      this.diagnostics.warn('session.event.emit.failed', {
         type: recorded.type,
         error: ErrorMessage.of(error),
       });

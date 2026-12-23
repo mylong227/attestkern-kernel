@@ -13,7 +13,7 @@ import { test } from 'vitest';
 import { AtomicFileWriter } from '../../../../src/kernel/util/concurrency/atomicFileWriter.ts';
 import { FairSessionScheduler } from '../../../../src/kernel/util/concurrency/fairSessionScheduler.ts';
 import { FairSessionSchedulerPool } from '../../../../src/kernel/util/concurrency/fairSessionSchedulerPool.ts';
-import { LockError } from '../../../../src/kernel/util/concurrency/lockError.ts';
+import { LockError } from '../../../../src/foundation/concurrency/lockError.ts';
 
 /** 临时目录夹具（前缀 `attestkern-cov-t-`）。 */
 class TempDir {

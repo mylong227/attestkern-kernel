@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import {
   MESSAGE_OVERHEAD_TOKENS,
   TokenEstimator,
-} from '../../src/kernel/util/tokenEstimator.ts';
+} from '../../src/foundation/tokenEstimator.ts';
 import { property } from './harness.ts';
 
 test('math.tokens.monotonic：追加字符不会让估算值下降', () => {

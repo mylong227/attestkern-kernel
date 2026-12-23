@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { EffectJournal } from '../../../../src/kernel/core/effectJournal.ts';
+import { EffectJournal } from '../../../../src/kernel/adapters/storage/effectJournal.ts';
 import { TurnFailureLedger } from '../../../../src/kernel/core/turnFailureLedger.ts';
 import type { EffectIntent } from '../../../../src/contracts/ports/runtime/effectJournal/effectIntent.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';

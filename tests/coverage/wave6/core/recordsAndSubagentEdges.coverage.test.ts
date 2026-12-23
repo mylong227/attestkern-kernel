@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import { ToolCallPairs } from '../../../../src/kernel/core/toolCallPairs.ts';
 import { StepAuthorizationGate } from '../../../../src/kernel/core/loop/stepAuthorizationGate.ts';
 import { SubagentEventBridge } from '../../../../src/kernel/subagent/subagentEventBridge.ts';

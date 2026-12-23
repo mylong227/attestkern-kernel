@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { MemoryExtractor } from '../../src/kernel/adapters/memory/memoryExtractor.ts';
 import { JsonFileKv } from '../../src/kernel/adapters/kv/jsonFileKv.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
-import { EventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { EventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import { MemoryStackAssembler } from '../../src/kernel/config/memoryStackAssembler.ts';
 import { MemoryStorage, type ModelOutput, type ModelRequest } from '../../src/index.ts';
 import { MemoryConsolidator } from '../../src/kernel/core/memory/memoryConsolidator.ts';

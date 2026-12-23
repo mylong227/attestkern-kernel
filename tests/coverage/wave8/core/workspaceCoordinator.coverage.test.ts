@@ -33,7 +33,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 });
 
 import { WorkspaceFileCoordinator } from '../../../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
-import { LockError } from '../../../../src/kernel/util/concurrency/lockError.ts';
+import { LockError } from '../../../../src/foundation/concurrency/lockError.ts';
 
 let root: string;
 

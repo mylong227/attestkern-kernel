@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import { ModelCallError } from '../../../../src/contracts/errors/modelCallError.ts';
 import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 import { EventPersister } from '../../../../src/kernel/core/loop/eventPersister.ts';
@@ -23,7 +23,7 @@ import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEve
 import type { CheckpointManagerPort } from '../../../../src/contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { MemoryExtractorPort } from '../../../../src/contracts/ports/memory/memoryExtractor/memoryExtractorPort.ts';
-import type { StepOutcome, StepRunner } from '../../../../src/kernel/core/stepRunner.ts';
+import type { StepOutcome, StepRunner } from '../../../../src/kernel/composition/stepRunner.ts';
 
 const SESSION = 's-wave6-turn';
 

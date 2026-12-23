@@ -19,7 +19,7 @@ import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroug
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { Runtime } from '../../src/kernel/composition/runtime.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
-import { Agent } from '../../src/kernel/core/agent.ts';
+import { Agent } from '../../src/kernel/composition/agent.ts';
 import { StepAuthorizationGate } from '../../src/kernel/core/loop/stepAuthorizationGate.ts';
 import { AuthorizationLedgerFactory } from '../../src/kernel/receipts/authorizationLedger/authorizationLedgerFactory.ts';
 

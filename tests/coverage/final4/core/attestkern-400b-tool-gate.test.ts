@@ -14,7 +14,7 @@ import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/ap
 import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox/sandboxAction.ts';
 import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
-import { ToolGate } from '../../../../src/kernel/core/toolGate.ts';
+import { ToolGate } from '../../../../src/kernel/composition/toolGate.ts';
 
 const callOf = (name: string, args: Record<string, unknown> = {}): ToolCall => ({
   id: `call-${name}`,

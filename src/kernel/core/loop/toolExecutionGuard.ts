@@ -7,8 +7,8 @@ import { ConfigPolicyDefaults } from '../configPolicyDefaults.ts';
 import { CancelledError } from './cancelledError.ts';
 import { StepCancellation } from './stepCancellation.ts';
 import { ToolExecutionError } from './toolExecutionError.ts';
-import { log } from '../../util/logger.ts';
-import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
+import type { HostLogger } from '../../../contracts/ports/host/hostLogger.ts';
+import { HarnessTexts } from '../harnessTexts/harnessTexts.ts';
 
 /** 工具执行护栏：只读瞬态重试、看门狗墙钟（到点 abort 调用）、取消竞速。 */
 export class ToolExecutionGuard {
@@ -33,7 +33,7 @@ export class ToolExecutionGuard {
    * @param tools 工具端口。
    * @param timeoutMs 看门狗毫秒（缺省 10 分钟；0 = 关闭）。
    */
-  public constructor(tools: ToolPort, timeoutMs?: number | undefined) {
+  public constructor(tools: ToolPort, timeoutMs?: number | undefined, private readonly diagnostics?: Pick<HostLogger, 'warn'>) {
     this.tools = tools;
     this.timeoutMs = timeoutMs;
   }
@@ -58,7 +58,7 @@ export class ToolExecutionGuard {
         const signal = context.signal === undefined
           ? controller.signal
           : AbortSignal.any([context.signal, controller.signal]);
-        return await ToolExecutionGuard.raceDeadline(
+        return await this.raceDeadline(
           ToolExecutionGuard.raceAbort(
             this.tools.execute(call, StepCancellation.withSignal(context, signal)),
             signal,
@@ -77,7 +77,7 @@ export class ToolExecutionGuard {
           // 由执行器用 `ToolExecutionError.codeOf` 归为 `execution-error`。
           throw error;
         }
-        log.warn('tool.retry.transient', { tool: call.name, callId: call.id, attempt });
+        this.diagnostics?.warn('tool.retry.transient', { tool: call.name, callId: call.id, attempt });
       }
     }
     throw lastError;
@@ -97,7 +97,7 @@ export class ToolExecutionGuard {
    * @param onDeadline 到点后的取消动作（abort 调用级控制器）。
    * @returns 工具结果；超时时抛 Error。
    */
-  private static raceDeadline<T>(
+  private raceDeadline<T>(
     raced: { readonly promise: Promise<T>; readonly dispose: () => void },
     timeoutMs: number,
     toolName: string,
@@ -108,7 +108,7 @@ export class ToolExecutionGuard {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        log.warn('tool.watchdog.deadline', { tool: toolName, callId, timeoutMs });
+        this.diagnostics?.warn('tool.watchdog.deadline', { tool: toolName, callId, timeoutMs });
         // R4/p03-3：看门狗超时是「真实失败」但**没有正常退出码**，必须带 `timeout` 机读码
         // 落到 tool_result.errorCode；文案仍走 HarnessTexts（模型可见原因不变）。
         reject(

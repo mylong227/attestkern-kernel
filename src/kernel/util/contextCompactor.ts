@@ -15,7 +15,7 @@ import { CompactionTriggerSignals } from './compactionTriggerSignals.ts';
 import type { RequestOverhead } from "./contextCompactor/requestOverhead.ts";
 import { ContextImageBudget } from '../util/contextImageBudget.ts';
 import { DeterministicCompressor } from './deterministicCompressor.ts';
-import { TokenEstimator, type TokenAccountableMessage } from '../util/tokenEstimator.ts';
+import { TokenEstimator, type TokenAccountableMessage } from '../../foundation/tokenEstimator.ts';
 export type { CompactionOptions } from "./contextCompactor/compactionOptions.ts";
 export type { RequestOverhead } from "./contextCompactor/requestOverhead.ts";
 export type { ShrinkReport } from "./contextCompactor/shrinkReport.ts";

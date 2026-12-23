@@ -26,7 +26,7 @@ import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { FailClosedEvolutionGate } from './failClosedEvolutionGate.ts';
 import { Benchmark } from './benchmark.ts';
 import { ArrayAt } from '../../foundation/arrayAt.ts';
-import { HarnessTexts } from '../util/api/messages.ts';
+import { HarnessTexts } from '../core/api/messages.ts';
 import { log } from '../util/api/logging.ts';
 import { BucketedCoverageMeter } from './bucketedCoverageMeter.ts';
 import { CascadeReward } from './cascadeReward.ts';

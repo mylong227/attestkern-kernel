@@ -14,8 +14,8 @@ import { test } from 'vitest';
 
 import { SessionStateStore } from '../../src/kernel/core/session/sessionStateStore.ts';
 import type { SessionScopedState } from '../../src/kernel/core/session/sessionScopedState.ts';
-import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { StepRunner } from '../../src/kernel/composition/stepRunner.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';

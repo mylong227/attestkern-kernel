@@ -1,6 +1,5 @@
 import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
-import type { AgentResult } from '../core/api/agent.ts';
-import { Agent } from '../core/api/agent.ts';
+import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import { SubagentEventBridge } from './subagentEventBridge.ts';
 import { ToolSubset } from './toolSubset.ts';
 import { RECURSION_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
@@ -58,7 +57,7 @@ export class SubagentRunner {
       request.task,
     );
     try {
-      const outcome = await new Agent(runtime).runTask(request.task);
+      const outcome = await this.ports.childRuntime.createAgent(runtime).runTask(request.task);
       return this.resultOf(request, outcome, bridge, startedAt);
     } catch (error) {
       // 2026-11-11 审计 P2：子代理抛错原先一路冒泡到编排器，由 `failure()` 造一个**伪造**

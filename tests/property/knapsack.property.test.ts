@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { BudgetedKnapsack } from '../../src/kernel/util/budgetedKnapsack.ts';
+import { BudgetedKnapsack } from '../../src/foundation/budgetedKnapsack.ts';
 import { property, type Random } from './harness.ts';
 
 const bruteForce = (items: readonly { weight: number; value: number }[], capacity: number): number => {

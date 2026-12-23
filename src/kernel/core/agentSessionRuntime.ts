@@ -4,7 +4,7 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEv
 import { RequiredObserverError } from '../../contracts/errors/requiredObserverError.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
-import { log } from '../util/logger.ts';
+import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import type { AgentSessionOpen } from "./agentSessionRuntime/agentSessionOpen.ts";
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import { LiveSessionRewindRegistryFactory, sharedRewindRegistryFactory } from './liveSessionRewindRegistryFactory.ts';
@@ -59,11 +59,12 @@ export class AgentSessionRuntime {
     private readonly checkpoints: CheckpointManagerPort,
     /** 回卷登记表工厂（构造注入；缺省用进程级共享实例，与既有装配兼容）。 */
     private readonly rewindFactory: LiveSessionRewindRegistryFactory = sharedRewindRegistryFactory,
+    private readonly diagnostics?: HostLogger,
   ) {}
 
   /** 本运行时按存储取用的回卷登记表（同一 storage 恒得同一实例）。 */
   private get rewindRegistry(): LiveSessionRewindRegistry {
-    return this.rewindFactory.forScope(this.storage);
+    return this.rewindFactory.forScope(this.storage, this.diagnostics);
   }
 
   /**
@@ -174,7 +175,7 @@ export class AgentSessionRuntime {
     try {
       await this.checkpoints.recover?.(sessionId);
     } catch (error) {
-      log.warn('session.recover.deferred', { sessionId, error: ErrorMessage.of(error) });
+      this.diagnostics?.warn('session.recover.deferred', { sessionId, error: ErrorMessage.of(error) });
     }
     return this.storage.load(sessionId);
   }
@@ -208,7 +209,7 @@ export class AgentSessionRuntime {
       const live: { runner?: TurnRunner } = {};
       const persister = new EventPersister(this.storage, sessionId, () => eventLog.all(), {
         persistedEventCount,
-      });
+      }, this.diagnostics);
       rewinder = this.registerRewinder(sessionId, recorder, persister, () => live.runner);
       const entry: SessionRunEntry = {
         cancel: reservation?.cancel ?? new CancellationToken(),
@@ -280,7 +281,7 @@ export class AgentSessionRuntime {
         await this.events.flush?.();
       } catch (error) {
         if (error instanceof RequiredObserverError) throw error;
-        log.warn('session.events.flush.failed', {
+        this.diagnostics?.warn('session.events.flush.failed', {
           sessionId,
           error: ErrorMessage.of(error),
         });
@@ -335,7 +336,7 @@ export class AgentSessionRuntime {
     try {
       await writeSummary.call(this.storage, sessionId, events);
     } catch (error) {
-      log.warn('session.summary.failed', { sessionId, error: ErrorMessage.of(error) });
+      this.diagnostics?.warn('session.summary.failed', { sessionId, error: ErrorMessage.of(error) });
     }
   }
 
@@ -359,7 +360,7 @@ export class AgentSessionRuntime {
       return undefined;
     } catch (error) {
       const message = ErrorMessage.of(error);
-      log.warn('session.persist.failed', { sessionId, error: message });
+      this.diagnostics?.warn('session.persist.failed', { sessionId, error: message });
       return message;
     }
   }

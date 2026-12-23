@@ -8,7 +8,7 @@ import type { SubagentOrchestrator } from '../../src/kernel/subagent/subagentOrc
 import type { SubagentResult } from '../../src/kernel/subagent/subagentTypes.ts';
 import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 import { SubagentTool } from '../../src/kernel/autonomy/tools/workflow/subagentTool.ts';
-import { TokenEstimator } from '../../src/kernel/util/tokenEstimator.ts';
+import { TokenEstimator } from '../../src/foundation/tokenEstimator.ts';
 import { TurnTokenBudget } from '../../src/kernel/core/turn/turnTokenBudget.ts';
 
 const resultOf = (usageTokens?: number): SubagentResult => ({

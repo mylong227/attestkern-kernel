@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WorkspaceFileCoordinator } from '../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
 import { WorkspaceFilePath } from '../../src/kernel/adapters/tool/fs/workspaceFilePath.ts';
 import { AsyncFileLock } from '../../src/kernel/util/concurrency/asyncFileLock.ts';
-import { LockError } from '../../src/kernel/util/concurrency/lockError.ts';
+import { LockError } from '../../src/foundation/concurrency/lockError.ts';
 import { ReadFileTool } from '../../src/kernel/adapters/tool/fs/readFileTool.ts';
 import { WriteFileTool } from '../../src/kernel/adapters/tool/fs/writeFileTool.ts';
 import { EditFileTool } from '../../src/kernel/adapters/tool/fs/editFileTool.ts';

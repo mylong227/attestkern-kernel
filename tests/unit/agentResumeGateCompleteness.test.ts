@@ -8,10 +8,10 @@ import { test } from 'vitest';
 import { AgentResumeGate } from '../../src/kernel/core/agent/agentResumeGate.ts';
 import { AgentTurnSetup } from '../../src/kernel/core/agentTurnSetup.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { PendingRequestFactory } from '../../src/kernel/core/pendingRequestFactory.ts';
-import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { eventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import type { ResumeCommand } from '../../src/contracts/ports/runtime/agent/resumeCommand.ts';
 
 test('普通续聊保留待审批调用，显式恢复拒绝重复裁决、原始调用丢失和摘要漂移', async () => {

@@ -10,10 +10,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
-import { TokenEstimator, type TokenAccountableMessage } from '../../src/kernel/util/tokenEstimator.ts';
-import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
+import { TokenEstimator, type TokenAccountableMessage } from '../../src/foundation/tokenEstimator.ts';
+import { StepRunner } from '../../src/kernel/composition/stepRunner.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';

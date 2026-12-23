@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
-import { log } from '../../util/logger.ts';
 import { Jcs } from '../../../foundation/jcs.ts';
 import type { AuditRecorderPort } from '../../../contracts/ports/receipts/auditRecorderPort.ts';
 import type { ConformalSnapshotIdPort } from '../../../contracts/ports/security/conformalSnapshotIdPort.ts';
@@ -148,7 +147,7 @@ export class ToolCallAuditTrail {
     const taken = this.conformalEvidence?.takeEvidence(sessionId, callId);
     if (taken === undefined) return undefined;
     if (taken.toolName !== toolName) {
-      log.warn('approval.conformal.evidence_mismatch', {
+      this.recorder.diagnostics?.warn('approval.conformal.evidence_mismatch', {
         callId,
         expected: toolName,
         actual: taken.toolName,

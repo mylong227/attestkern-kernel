@@ -1,4 +1,4 @@
-import { TokenCount } from '../../util/api/tokens.ts';
+import { TokenCount } from '../../core/api/tokens.ts';
 
 /**
  * 提示缓存（prompt cache）命中量读取器。

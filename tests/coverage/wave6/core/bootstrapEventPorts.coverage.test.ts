@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ReceiptChain } from '../../../../src/kernel/receipts/receiptChain.ts';
-import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { ActionReceiptRecorder } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/actionReceiptRecorder.ts';
 import { ReceiptObservingEventPort } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/receiptObservingEventPort.ts';

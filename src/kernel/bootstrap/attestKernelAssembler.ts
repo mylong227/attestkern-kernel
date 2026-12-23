@@ -16,7 +16,7 @@ import { KernelEnv } from '../config/kernelEnv.ts';
 import { AttestConfigInput } from './attestConfigInput.ts';
 import { ConfigFactory } from '../config/configFactory.ts';
 import { ConfigSections } from '../config/configSections.ts';
-import { Agent } from '../core/agent.ts';
+import { Agent } from '../composition/agent.ts';
 import { log } from '../util/logger.ts';
 import { WorkbenchHub } from '../workbench/workbenchHub.ts';
 import { WorkbenchServer } from '../workbench/workbenchServer.ts';

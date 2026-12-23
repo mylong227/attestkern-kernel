@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import type { IncomingMessage } from 'node:http';
 import { describe, test } from 'vitest';
 
-import type { RpcMessage } from '../../../../src/foundation/jsonRpc.ts';
+import type { RpcMessage } from '../../../../src/contracts/server/jsonRpc.ts';
 import { McpHttp } from '../../../../src/protocols/mcp/mcpHttpSupport/mcpHttp.ts';
 import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';
 

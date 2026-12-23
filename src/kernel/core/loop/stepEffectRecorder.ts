@@ -1,4 +1,4 @@
-import { EffectJournal } from '../effectJournal.ts';
+import type { EffectJournalPort } from '../../../contracts/ports/runtime/effectJournal/effectJournalPort.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 
 /**
@@ -11,7 +11,7 @@ export class StepEffectRecorder {
   /**
    * @param journal 效果日志（未启用时 undefined）。
    */
-  public constructor(private readonly journal: EffectJournal | undefined) {}
+  public constructor(private readonly journal: EffectJournalPort | undefined) {}
 
   /**
    * 执行前写 intent。
@@ -20,23 +20,7 @@ export class StepEffectRecorder {
    * @returns 效果 ID；pure/未启用时为 undefined。
    */
   public begin(call: ToolCall, sessionId: string): string | undefined {
-    if (this.journal === undefined) return undefined;
-    const effectClass = EffectJournal.effectClassOf(call);
-    if (effectClass === 'pure') return undefined;
-    const effectId = `${sessionId}:${call.id}`;
-    if (this.journal.hasIntent(effectId)) return effectId;
-    this.journal.recordIntent({
-      effectId,
-      sessionId,
-      toolCallId: call.id,
-      toolName: call.name,
-      effectClass,
-      ...(effectClass === 'idempotent'
-        ? { idempotencyKey: EffectJournal.idempotencyKeyOf(call) }
-        : {}),
-      at: new Date().toISOString(),
-    });
-    return effectId;
+    return this.journal?.begin(call, sessionId);
   }
 
   /**

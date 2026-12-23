@@ -5,9 +5,10 @@ import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memory
 import type { ModelPort, ModelRequest } from '../../../contracts/ports/model/model.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
-import { HarnessTexts } from '../../util/api/messages.ts';
+import { HarnessTexts } from '../../core/api/messages.ts';
 import { log } from '../../util/api/logging.ts';
-import { ReasoningBudget } from '../../util/api/tokens.ts';
+import { ReasoningBudget } from '../../core/api/tokens.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import { StepCancellation } from '../../../foundation/stepCancellation.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
@@ -205,7 +206,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
       messages: [{ role: 'user', content: prompt }],
       tools: [],
       role: 'memory',
-      reasoningEffort: ReasoningBudget.auxiliary('memory', undefined),
+      reasoningEffort: ReasoningBudget.auxiliary('memory', undefined, adapterEnvironment.current()),
       maxOutputTokens: 1_500,
       ...(signal === undefined ? {} : { signal }),
     };

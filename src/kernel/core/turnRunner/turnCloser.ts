@@ -1,7 +1,7 @@
 import type { VerificationState } from '../../../contracts/ports/runtime/completionGate/verificationState.ts';
 import type { PendingRequest } from '../../../contracts/ports/runtime/agent/pendingRequest.ts';
 import type { TurnOutcome } from './turnOutcome.ts';
-import { log } from '../../util/logger.ts';
+import type { HostLogger } from '../../../contracts/ports/host/hostLogger.ts';
 
 /**
  * 回合收尾组装（P3 上帝类棘轮的拆出段）：`closeTurn` 的「diff 广播 → 记忆固化 →
@@ -25,7 +25,7 @@ export class TurnCloser {
   public constructor(input: {
     readonly emitTurnDiff: (sessionId: string) => void;
     readonly consolidateMemory: () => Promise<void>;
-  }) {
+  }, private readonly diagnostics?: Pick<HostLogger, 'info'>) {
     this.emitTurnDiff = input.emitTurnDiff;
     this.consolidateMemory = input.consolidateMemory;
   }
@@ -56,7 +56,7 @@ export class TurnCloser {
     /** P3：结构化停止原因（评测回执与运维诊断的机读归因）。 */
     readonly stopReason?: string | undefined;
   }): Promise<TurnOutcome> {
-    log.info('turn.end', {
+    this.diagnostics?.info('turn.end', {
       steps: summary.steps,
       hasText: summary.finalText !== undefined,
       aborted: summary.aborted,

@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import { RetryingModel } from '../../src/kernel/adapters/model/retryingModel.ts';
-import { TokenCount } from '../../src/kernel/util/tokenCount.ts';
+import { TokenCount } from '../../src/kernel/core/turn/tokenCount.ts';
 
 test('mergeUsage 保留归一字段 cacheWritePromptTokens（含旧字段回退）', () => {
   const merged = TokenCount.mergeUsage(

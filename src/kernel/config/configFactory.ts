@@ -6,7 +6,7 @@ import { AuthZenCoreFloor, CapabilityLedger, CapFlowPolicy, SsrfPolicy } from '.
 import { AuthZenFloorPolicy } from '../security/api/authorization.ts';
 import { CompositeLiveView, ConsoleLiveView } from '../adapters/live/install/views.ts';
 import { SessionAttachmentSpiller } from '../adapters/storage/install/session.ts';
-import { EnforcementModeResolver } from '../util/api/enforcement.ts';
+import { EnforcementModeResolver } from '../core/api/enforcement.ts';
 import { BudgetModelAssembler } from './budgetModelAssembler.ts';
 import { embeddingStackAssembly } from './embeddingStackAssembly.ts';
 import { ToolStackAssembler } from './toolStackAssembler.ts';

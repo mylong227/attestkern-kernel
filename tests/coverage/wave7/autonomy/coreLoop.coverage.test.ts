@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { ToolCallAuditTrail } from '../../../../src/kernel/core/loop/toolCallAuditTrail.ts';
 import { CalibratedApprovalPort } from '../../../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';

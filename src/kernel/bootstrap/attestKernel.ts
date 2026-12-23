@@ -32,7 +32,7 @@ import type { AttestKernelReceiptsHandle } from './attestKernelTypes/attestKerne
 import type { AttestKernelWorkbenchHandle } from './attestKernelTypes/attestKernelWorkbenchHandle.ts';
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
-import type { Agent } from '../core/agent.ts';
+import type { Agent } from '../composition/agent.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate/executionCertificates.ts';
 import { EventMerkle } from '../receipts/eventMerkle.ts';
 import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
@@ -47,7 +47,7 @@ import { DisclosurePacks } from '../receipts/disclosurePack/disclosurePacks.ts';
 import { attestKernelAssembler } from './attestKernelAssembler.ts';
 import { AttestKernelSupport } from './attestKernelSupport.ts';
 import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
-import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
+import { EnforcementModeResolver } from '../core/turn/enforcementModeResolver.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
 import { log } from '../util/logger.ts';

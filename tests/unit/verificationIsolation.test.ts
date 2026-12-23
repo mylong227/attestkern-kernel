@@ -4,7 +4,7 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { DenyApproval } from '../../src/kernel/adapters/approval/denyApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { ShellTestCommandRunner } from '../../src/kernel/adapters/tool/verify/shellTestCommandRunner.ts';
-import { ToolGate } from '../../src/kernel/core/toolGate.ts';
+import { ToolGate } from '../../src/kernel/composition/toolGate.ts';
 
 test('verification starts only with a granted command and a sandbox wrapper', async () => {
   const launches: string[] = [];

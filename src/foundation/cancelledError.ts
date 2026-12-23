@@ -1,9 +1,5 @@
 /** foundation 归属（阶段3步骤3.4-a）：取消异常（CancelledError），零依赖纯算法叶子，不碰 I/O/env/时钟/业务实现。 */
-import type { CancelReason } from '../contracts/ports/core/cancelReason.ts';
-
-/** 取消原因分类（契约唯一声明见 `src/contracts/ports/core/cancelReason.ts`；此处为原路径再导出，调用点零改动）。 */
-export type { CancelReason } from '../contracts/ports/core/cancelReason.ts';
-
+import type { CancelReason } from './cancelReason.ts';
 /** 取消异常：throwIfAborted 抛出，catch 侧可精确识别「取消」与一般错误。 */
 export class CancelledError extends Error {
   /** 取消原因（结构化分类，供 catch 侧区分「取消」与一般错误并做重试/UI 决策）。 */

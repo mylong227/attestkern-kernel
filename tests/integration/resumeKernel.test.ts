@@ -8,11 +8,11 @@ import type { ApprovalDecision, ApprovalPort, ToolCall, ToolPort } from '../../s
 import { KernelEnv, ENV } from '../../src/kernel/config/kernelEnv.ts';
 import { CachedApproval } from '../../src/kernel/adapters/approval/cachedApproval.ts';
 import { AskUserTool } from '../../src/kernel/adapters/tool/plan/askUserTool.ts';
-import { EventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { EventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import { PendingRequestFactory } from '../../src/kernel/core/pendingRequestFactory.ts';
 import { ResumeCommandResolver } from '../../src/kernel/core/resumeCommandResolver.ts';
 import { ToolCallPairs } from '../../src/kernel/core/toolCallPairs.ts';
-import { ToolGate } from '../../src/kernel/core/toolGate.ts';
+import { ToolGate } from '../../src/kernel/composition/toolGate.ts';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 
 const cache = process.platform === 'win32' ? 'D:/CodexData/.codex/project-temp-cache/attestkern-kernel' : tmpdir();

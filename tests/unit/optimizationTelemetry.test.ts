@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { LongTaskMetrics } from '../../src/kernel/eval/longTaskCatalog/longTaskMetrics.ts';
 import { TraceSpanBuilder } from '../../src/kernel/observability/traceSpanBuilder.ts';
-import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { eventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import { RetryingModel } from '../../src/kernel/adapters/model/retryingModel.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import type { ModelPort } from '../../src/contracts/ports/model/model.ts';

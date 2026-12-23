@@ -4,8 +4,9 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ModelPort } from '../../../../contracts/ports/model/model.ts';
-import { ReasoningBudget } from '../../../util/api/tokens.ts';
-import { HarnessTexts } from '../../../util/api/messages.ts';
+import { ReasoningBudget } from '../../../core/api/tokens.ts';
+import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
+import { HarnessTexts } from '../../../core/api/messages.ts';
 import type {
   ReviewFinding,
   ReviewPort,
@@ -97,7 +98,7 @@ export class ReviewDiffTool implements ReviewPort {
       ],
       tools: [],
       role: 'reviewer',
-      reasoningEffort: ReasoningBudget.auxiliary('reviewer', undefined),
+      reasoningEffort: ReasoningBudget.auxiliary('reviewer', undefined, adapterEnvironment.current()),
       maxOutputTokens: 4_000,
     });
     const raw = output.text ?? '';

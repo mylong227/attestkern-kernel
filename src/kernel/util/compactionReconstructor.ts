@@ -1,5 +1,5 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from '../core/api/messages.ts';
 import { SyntheticUserMessages } from '../util/syntheticUserMessages.ts';
 
 /**

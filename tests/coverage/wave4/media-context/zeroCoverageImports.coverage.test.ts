@@ -14,7 +14,7 @@ import * as resolvedKnobs from '../../../../src/kernel/context/repoMap/repoMapCo
 import * as assetPackInstallerOptions from '../../../../src/kernel/asset/assetPackInstaller/assetPackInstallerOptions.ts';
 import * as preparedAsset from '../../../../src/kernel/asset/assetPackInstaller/preparedAsset.ts';
 import * as capabilityRegistryOptions from '../../../../src/kernel/capability/capabilityRegistry/capabilityRegistryOptions.ts';
-import * as longHorizonTurnRecord from '../../../../src/kernel/core/longHorizonCoordinator/longHorizonTurnRecord.ts';
+import * as longHorizonTurnRecord from '../../../../src/kernel/autonomy/longHorizonCoordinator/longHorizonTurnRecord.ts';
 
 test('目标目录的纯类型模块可运行期加载，且不泄漏运行期导出', () => {
   const modules: readonly [string, Record<string, unknown>][] = [

@@ -19,7 +19,7 @@ import { WorkflowIsolatedRun } from '../../workflowIsolatedRun.ts';
 import type { SubagentExecutionPorts } from '../../../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import { ToolOutputLeak } from '../../../core/api/toolPolicy.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
-import { HarnessTexts } from '../../../util/api/messages.ts';
+import { HarnessTexts } from '../../../core/api/messages.ts';
 import { log } from '../../../util/api/logging.ts';
 
 /** 模型面 run_workflow 工具：派生一次进程内 DAG 工作流（多步依赖编排 + 受控条件 + 断点续跑）。 */

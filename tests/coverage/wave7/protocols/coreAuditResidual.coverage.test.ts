@@ -17,8 +17,8 @@ import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event
 import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
 import type { StepAccountingDeps } from '../../../../src/kernel/core/stepTypes/stepAccountingDeps.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
-import { CheckpointRollbackJournal } from '../../../../src/kernel/core/checkpointRollbackJournal.ts';
-import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import { CheckpointRollbackJournal } from '../../../../src/kernel/adapters/storage/checkpointRollbackJournal.ts';
+import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import { ToolCallAuditTrail } from '../../../../src/kernel/core/loop/toolCallAuditTrail.ts';
 import { CalibratedApprovalPort } from '../../../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
 import { ToolRiskScorerPort } from '../../../../src/kernel/security/toolRiskScorerPort.ts';

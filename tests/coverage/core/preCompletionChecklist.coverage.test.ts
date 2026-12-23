@@ -14,8 +14,8 @@ import { test } from 'vitest';
 import type { CompletionGate } from '../../../src/contracts/ports/runtime/completionGate/completionGate.ts';
 import type { TestCommandRunner } from '../../../src/contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../src/contracts/ports/runtime/testRunOutcome.ts';
-import { LongHorizonProtocol } from '../../../src/kernel/util/longHorizonProtocol.ts';
-import { PreCompletionChecklist } from '../../../src/kernel/core/preCompletionChecklist.ts';
+import { LongHorizonProtocol } from '../../../src/kernel/autonomy/longHorizonProtocol.ts';
+import { PreCompletionChecklist } from '../../../src/kernel/autonomy/preCompletionChecklist.ts';
 
 /** 固定结论的内层闸门。 */
 class FixedGate implements CompletionGate {

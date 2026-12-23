@@ -27,14 +27,14 @@ import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDef
 import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
-import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
-import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
+import { StepRunner } from '../../src/kernel/composition/stepRunner.ts';
+import { eventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import { EvidenceLedger, type EvidenceSummary } from '../../src/kernel/core/evidenceLedger.ts';
 import {
   LongHorizonCoordinator,
   type LongHorizonToolFailures,
-} from '../../src/kernel/core/longHorizonCoordinator.ts';
+} from '../../src/kernel/autonomy/longHorizonCoordinator.ts';
 import {
   InterruptedToolCalls,
   type InterruptedToolCall,

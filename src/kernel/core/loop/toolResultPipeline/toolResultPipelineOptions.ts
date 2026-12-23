@@ -1,7 +1,7 @@
 import type { AttachmentSpillPort } from "../../../../contracts/ports/context/attachmentSpillPort.ts";
 import type { ToolResultSpillerPort } from "../../../../contracts/ports/context/toolResultSpillerPort.ts";
 import type { SupervisorPort } from '../../../../contracts/ports/runtime/supervisor/supervisorPort.ts';
-import type { ToolResultBudgetMeter } from "../../../../foundation/toolResultBudgetMeter.ts";
+import type { ToolResultBudgetMeter } from "../../turn/toolResultBudgetMeter.ts";
 import type { EnforcementMode } from "../../../../contracts/ports/security/enforcementMode.ts";
 import type { ContentTrustTier } from "../../../../contracts/ports/security/trustTier/contentTrustTier.ts";
 

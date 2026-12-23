@@ -8,11 +8,8 @@ export interface ToolCapflowDeps {
   readonly approvals: ApprovalPort;
   /** 由启动策略决定是否挂起，门禁与指令通道读取同一值。 */
   readonly approvalSuspend: boolean | undefined;
-  /**
-   * 统一门禁（审批 + 沙箱 + 计划态）。不传则由 approvals/sandbox 造默认，
-   * 但会丢失计划门禁——运行时装配应传入 `runtime.gate`（plan-aware）。
-   */
-  readonly gate: ToolGatePort | undefined;
+  /** 装配层提供完整的执行门禁。 */
+  readonly gate: ToolGatePort;
   /**
    * 继承指令信道原文（M106，可选）：委托边显式携带的父代指令信道文本——subagent 边 =
    * task（subagentRunner 装配注入）、goal 边 = goal（runGoalTool 注入，M108）、

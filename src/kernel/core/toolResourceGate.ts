@@ -22,8 +22,8 @@
  *
  * 进程级单例由组合根持有（`ResolvedConfig.toolResourceGate`），全会话共享同一张锁表。
  */
-import { KeyedReadWriteLock, type LockRelease } from '../util/concurrency/keyedReadWriteLock.ts';
-import { LockError } from '../util/concurrency/lockError.ts';
+import { KeyedReadWriteLock, type LockRelease } from '../../foundation/concurrency/keyedReadWriteLock.ts';
+import { LockError } from '../../foundation/concurrency/lockError.ts';
 import {
   TOOL_RESOURCE_DOMAINS,
   type ToolResourceDomainBinding,

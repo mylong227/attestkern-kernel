@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { BudgetedKnapsack } from '../../src/kernel/util/budgetedKnapsack.ts';
+import { BudgetedKnapsack } from '../../src/foundation/budgetedKnapsack.ts';
 
 test('空输入：不选任何项', () => {
   assert.deepEqual(BudgetedKnapsack.select([], 10), { indices: [], value: 0, weight: 0 });

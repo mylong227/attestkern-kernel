@@ -13,7 +13,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, vi } from 'vitest';
-import { Agent } from '../../src/kernel/core/agent.ts';
+import { Agent } from '../../src/kernel/composition/agent.ts';
 
 import { SubagentOrchestrator } from '../../src/kernel/subagent/subagentOrchestrator.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';

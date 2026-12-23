@@ -2,7 +2,7 @@ import type { EscalationPort } from '../../../contracts/ports/runtime/escalation
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { CapFlowPort } from '../../../contracts/ports/security/capflow/capFlowPort.ts';
 import type { AuthorizationLedgerPort } from '../../../contracts/ports/receipts/authorizationLedgerPort.ts';
-import type { EffectJournal } from '../effectJournal.ts';
+import type { EffectJournalPort } from '../../../contracts/ports/runtime/effectJournal/effectJournalPort.ts';
 import type { StepCtaEnforcerOptions } from '../loop/stepCtaEnforcer/stepCtaEnforcerOptions.ts';
 import type { StepAccountingDeps } from './stepAccountingDeps.ts';
 
@@ -20,7 +20,7 @@ export interface ToolSecurityDeps {
    */
   readonly capflow: CapFlowPort | undefined;
   /** 效果日志（可选；有副作用工具执行前 intent / 执行后 result）。 */
-  readonly effectJournal: EffectJournal | undefined;
+  readonly effectJournal: EffectJournalPort | undefined;
   /** 单次授权台账（可选；auditRecords 开启时由 Agent 注入）。 */
   readonly authorizationLedger: AuthorizationLedgerPort | undefined;
   readonly accounting: StepAccountingDeps;

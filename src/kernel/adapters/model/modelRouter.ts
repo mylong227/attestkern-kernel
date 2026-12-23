@@ -8,7 +8,8 @@ import type {
 } from '../../../contracts/ports/model/model.ts';
 import { CancelledModelCallError } from './cancelledModelCallError.ts';
 import { RetryingModel } from './retryingModel.ts';
-import { TokenCount, TokenEstimator } from '../../util/api/tokens.ts';
+import { TokenCount } from '../../core/api/tokens.ts';
+import { TokenEstimator } from '../../../foundation/tokenEstimator.ts';
 import { BudgetExceededError } from '../../../contracts/ports/model/model.ts';
 import { ArrayAt } from '../../../foundation/arrayAt.ts';
 

@@ -7,7 +7,7 @@
  *
  * 所有阈值可经环境变量覆盖；默认值集中在本类，避免散落在调用点。
  */
-import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from '../harnessTexts/harnessTexts.ts';
 import { RuntimeFlags } from '../runtimeFlags.ts';
 import type { RuntimeFlagsPort } from '../../../contracts/ports/runtime/runtimeFlagsPort.ts';
 import { ENV } from '../../../contracts/ports/config/envName.ts';

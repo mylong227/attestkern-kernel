@@ -13,6 +13,7 @@
  * 文件缺失、不可解析、形状不符一律抛错——文案表是提示词与报告的一部分，静默退化成空串会让
  * 「提示看着还在、实际已经空了」，正是本仓禁止的假绿。
  */
+import { TextTemplate } from '../../foundation/textTemplate.ts';
 import { builtinDefaults } from './builtinDefaults.ts';
 import { bootstrapTexts } from './bootstrapTexts.ts';
 import type { ShapeCheck } from './shapeGuard/shapeCheck.ts';
@@ -59,9 +60,7 @@ export class TextCatalog {
    * @returns 替换后的文本。
    */
   public static replace(text: string, values: Readonly<Record<string, string>>): string {
-    return text.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/gu, (match, name: string) =>
-      Object.hasOwn(values, name) ? (values[name] ?? match) : match,
-    );
+    return TextTemplate.replace(text, values);
   }
 
   /**
@@ -72,7 +71,7 @@ export class TextCatalog {
    * @returns 以 `\n` 连接后的文本。
    */
   public static render(lines: readonly string[], values: Readonly<Record<string, string>>): string {
-    return TextCatalog.replace(lines.join('\n'), values);
+    return TextTemplate.render(lines, values);
   }
 }
 

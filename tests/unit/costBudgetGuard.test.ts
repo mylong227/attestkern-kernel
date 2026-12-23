@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { CostBudget } from '../../src/kernel/adapters/model/costBudget.ts';
-import { TokenCount } from '../../src/kernel/util/tokenCount.ts';
+import { TokenCount } from '../../src/kernel/core/turn/tokenCount.ts';
 import { BudgetedModel } from '../../src/kernel/adapters/model/budgetedModel.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import type { ModelUsage, RoutePrice } from '../../src/contracts/ports/model/model.ts';

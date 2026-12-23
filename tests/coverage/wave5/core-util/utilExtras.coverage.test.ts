@@ -17,9 +17,9 @@ import { afterEach, test } from 'vitest';
 import { BuiltinDefaults } from '../../../../src/kernel/util/builtinDefaults.ts';
 import { GlobMatcher } from '../../../../src/kernel/util/globMatcher.ts';
 import { OutputDecoder } from '../../../../src/kernel/util/outputDecoder.ts';
-import { ReasoningBudget } from '../../../../src/kernel/util/reasoningBudget.ts';
+import { ReasoningBudget } from '../../../../src/kernel/core/turn/reasoningBudget.ts';
 import { ToolTexts } from '../../../../src/kernel/util/toolTexts.ts';
-import { UnifiedDiff } from '../../../../src/kernel/util/unifiedDiff.ts';
+import { UnifiedDiff } from '../../../../src/foundation/unifiedDiff.ts';
 import { WorkspaceIdentity } from '../../../../src/kernel/util/workspaceIdentity.ts';
 
 const roots: string[] = [];

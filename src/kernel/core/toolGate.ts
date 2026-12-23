@@ -1,7 +1,7 @@
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { ApprovalDecision } from '../../contracts/ports/runtime/approval/approvalDecision.ts';
 import type { ApprovalRequest } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
-import { log } from '../util/logger.ts';
+import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import type { EscalationPort } from '../../contracts/ports/runtime/escalation/escalationPort.ts';
 import type { PlanPort } from '../../contracts/ports/runtime/plan/planPort.ts';
 import type { SandboxAction } from '../../contracts/ports/runtime/sandbox/sandboxAction.ts';
@@ -22,7 +22,6 @@ import { MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/tool
 
 export { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import type { ToolIntentPolicyPort } from '../../contracts/ports/security/toolIntent/toolIntentPolicyPort.ts';
-import { ToolIntentPolicy } from '../util/toolIntentPolicy.ts';
 import type { ToolGateOptions } from "./toolGate/toolGateOptions.ts";
 import { ToolTargets } from './toolTargets.ts';
 import type { AuthZenPolicyEvaluator } from '../../contracts/ports/security/authzen/authZenPolicyEvaluator.ts';
@@ -117,7 +116,10 @@ export class ToolGate implements ToolGatePort {
   /**
    * @param options 门禁装配项（审批 / 沙箱 / 计划 / 升级 / 监督 / 角色）。
    */
-  public constructor(options: ToolGateOptions) {
+  public constructor(
+    options: ToolGateOptions & { readonly intentPolicy: ToolIntentPolicyPort },
+    private readonly diagnostics: Pick<HostLogger, 'warn'>,
+  ) {
     this.approvals = options.approvals;
     this.sandbox = options.sandbox;
     this.plan = options.plan;
@@ -131,7 +133,7 @@ export class ToolGate implements ToolGatePort {
     this.onApprovalTimeout = options.onApprovalTimeout ?? 'deny';
     this.skillPreapproval = options.skillPreapproval;
     this.authZenPolicy = options.authZenPolicy;
-    this.intentPolicy = options.intentPolicy ?? new ToolIntentPolicy();
+    this.intentPolicy = options.intentPolicy;
   }
 
   /**
@@ -193,7 +195,7 @@ export class ToolGate implements ToolGatePort {
 
   /** 所有外部裁决共用安全超时与挂起构造。 */
   private timeoutDecision(request: ApprovalRequest, kind: 'approval' | 'escalation'): 'deny' {
-    log.warn('approval.timeout', { sessionId: request.sessionId, tool: request.toolName, timeoutMs: this.approvalTimeoutMs });
+    this.diagnostics.warn('approval.timeout', { sessionId: request.sessionId, tool: request.toolName, timeoutMs: this.approvalTimeoutMs });
     if (this.onApprovalTimeout === 'suspend') {
       throw new ApprovalSuspendedError(PendingRequestFactory.approval({
         requestId: request.callId ?? `${request.sessionId}:${request.toolName}:${Date.now()}`,
@@ -240,7 +242,7 @@ export class ToolGate implements ToolGatePort {
     try {
       const verdict = await this.authZenPolicy.decide(AuthZenToolRequestBuilder.build(call, sessionId));
       if (verdict.divergence) {
-        log.warn('tool.authzen.divergence', {
+        this.diagnostics.warn('tool.authzen.divergence', {
           tool: call.name,
           callId: call.id,
           mode: verdict.mode,
@@ -253,7 +255,7 @@ export class ToolGate implements ToolGatePort {
       return `AuthZEN 策略${action}（${String(call.name)}）：${source.reasons.join('；') || '无理由'}；` +
         `policy=${source.policyVersion}#${source.policyHash.slice(0, 12)}`;
     } catch (error) {
-      log.warn('tool.authzen.error', {
+      this.diagnostics.warn('tool.authzen.error', {
         tool: call.name,
         callId: call.id,
         error: error instanceof Error ? error.message : String(error),
@@ -427,7 +429,7 @@ export class ToolGate implements ToolGatePort {
     const elevated = await this.elevatedSandbox.check(action);
     if (!elevated.allowed) {
       // 提权被 fail-closed 复核拒绝：留痕，避免最终错误只报基础沙箱原因、看不出「曾尝试升级」。
-      log.warn('toolGate.escalation_rejected', {
+      this.diagnostics.warn('toolGate.escalation_rejected', {
         tool: call.name,
         reason: elevated.reason,
       });

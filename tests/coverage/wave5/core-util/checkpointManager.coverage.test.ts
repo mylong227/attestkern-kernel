@@ -22,7 +22,7 @@ import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event
 import type { WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import { ErrorCode, AttestError } from '../../../../src/contracts/errors/attestError.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
-import { CheckpointManager } from '../../../../src/kernel/core/checkpointManager.ts';
+import { CheckpointManager } from '../../../../src/kernel/adapters/storage/checkpointManager.ts';
 
 const roots: string[] = [];
 

@@ -1,4 +1,4 @@
-/** 全局递增计数器（事件/会话/调用 ID 生成）。 */
+import type { HostIds } from '../../contracts/ports/host/hostIds.ts';
 
 /**
  * Id —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -12,3 +12,6 @@ export class Id {
 }
 
 let counter = 0;
+
+/** 单个进程内事件与会话共用编号序列。 */
+export const hostIds: HostIds = { next: (prefix) => Id.id(prefix) };

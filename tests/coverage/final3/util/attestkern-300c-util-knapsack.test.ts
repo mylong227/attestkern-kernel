@@ -10,8 +10,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { KnapsackItem } from '../../../../src/kernel/util/budgetedKnapsack.ts';
-import { BudgetedKnapsack } from '../../../../src/kernel/util/budgetedKnapsack.ts';
+import type { KnapsackItem } from '../../../../src/foundation/budgetedKnapsack.ts';
+import { BudgetedKnapsack } from '../../../../src/foundation/budgetedKnapsack.ts';
 
 test('空输入：无 fallback 项时返回空选择（atLeastOne 开关不影响）', () => {
   assert.deepEqual(BudgetedKnapsack.select([], 10), { indices: [], value: 0, weight: 0 });

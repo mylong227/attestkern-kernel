@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { TokenEstimator, type TokenAccountableMessage } from '../../src/kernel/util/tokenEstimator.ts';
+import { TokenEstimator, type TokenAccountableMessage } from '../../src/foundation/tokenEstimator.ts';
 import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.ts';
 import { property, rng, type Random } from './harness.ts';
 

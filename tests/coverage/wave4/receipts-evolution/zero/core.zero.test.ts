@@ -11,7 +11,7 @@ import * as msrc_kernel_core_agentSessionRuntime_agentSessionOpen_ts from '../..
 import * as msrc_kernel_core_agentSessionRuntime_sessionReservation_ts from '../../../../../src/kernel/core/agentSessionRuntime/sessionReservation.ts';
 import * as msrc_kernel_core_agentStepAssembler_agentStepAssemblerDeps_ts from '../../../../../src/kernel/core/agentStepAssembler/agentStepAssemblerDeps.ts';
 import * as msrc_kernel_core_agentTurnFinalizer_agentTurnFinalizerOptions_ts from '../../../../../src/kernel/core/agentTurnFinalizer/agentTurnFinalizerOptions.ts';
-import * as msrc_kernel_core_longHorizonCoordinator_longHorizonTurnRecord_ts from '../../../../../src/kernel/core/longHorizonCoordinator/longHorizonTurnRecord.ts';
+import * as msrc_kernel_core_longHorizonCoordinator_longHorizonTurnRecord_ts from '../../../../../src/kernel/autonomy/longHorizonCoordinator/longHorizonTurnRecord.ts';
 import * as msrc_kernel_core_loop_cancellationToken_abortListener_ts from '../../../../../src/kernel/core/loop/cancellationToken/abortListener.ts';
 import * as msrc_kernel_core_loop_stepCalibratedApproval_calibratedApprovalOptions_ts from '../../../../../src/kernel/core/loop/stepCalibratedApproval/calibratedApprovalOptions.ts';
 import * as msrc_kernel_core_loop_stepCtaEnforcer_stepCtaEnforcerOptions_ts from '../../../../../src/kernel/core/loop/stepCtaEnforcer/stepCtaEnforcerOptions.ts';

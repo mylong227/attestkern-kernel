@@ -9,7 +9,7 @@ import { test } from 'vitest';
 import { CompactionComposer } from '../../src/kernel/util/compactionComposer.ts';
 import { HeadTailTrimmer } from '../../src/kernel/util/headTailTrimmer.ts';
 import { ContextShapers } from '../../src/kernel/util/contextShapers.ts';
-import { TokenEstimator } from '../../src/kernel/util/tokenEstimator.ts';
+import { TokenEstimator } from '../../src/foundation/tokenEstimator.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
 
 /** CJK 字符串生成（每字符按 ~1 token 估）：长度可控，方便构造「单条超预算」场景。 */

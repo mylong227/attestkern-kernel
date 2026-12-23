@@ -22,7 +22,7 @@ import {
   DEFAULT_INSTRUCTIONS_TTL_MS,
   MAX_INSTRUCTIONS_CACHE_KEYS,
 } from '../context/projectInstructions/projectInstructionsLoader.ts';
-import { MUTATING_TOOLS, ToolGate } from '../core/toolGate.ts';
+import { MUTATING_TOOLS, ToolGate } from './toolGate.ts';
 import { ToolResourceGate } from '../core/toolResourceGate.ts';
 import { BucketedCandidateArchive } from '../evolution/bucketedCandidateArchive.ts';
 import { EliteReentryDiscovery } from '../evolution/eliteReentryDiscovery.ts';

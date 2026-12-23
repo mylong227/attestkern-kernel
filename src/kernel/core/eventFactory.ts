@@ -12,7 +12,7 @@ import type { TodoStatus } from '../../contracts/ports/runtime/todo/todoStatus.t
 import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord/auditEventPayload.ts';
 import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
 import type { ToolResultMachineFields } from '../../contracts/ports/tool/tool/toolResultMachineFields.ts';
-import { Id } from '../util/id.ts';
+import type { HostIds } from '../../contracts/ports/host/hostIds.ts';
 
 /**
  * 事件工厂：统一构造各类会话事件，保证结构一致。
@@ -21,6 +21,8 @@ import { Id } from '../util/id.ts';
  * 无隐式状态，同一实例可并发复用（默认实例见文件末尾组合根门面）。
  */
 export class EventFactory implements EventFactoryPort {
+  public constructor(private readonly ids: HostIds) {}
+
   /**
    * 构造一条用户事件（images/files 可选，多模态输入，#B1/#B5）。
    * @param sessionId 事件归属的会话 ID。
@@ -359,7 +361,7 @@ export class EventFactory implements EventFactoryPort {
    */
   private base(sessionId: string, type: SessionEvent['type'], payload: unknown): SessionEvent {
     return {
-      id: Id.id(),
+      id: this.ids.next(),
       type,
       sessionId,
       timestamp: new Date().toISOString(),
@@ -367,6 +369,3 @@ export class EventFactory implements EventFactoryPort {
     };
   }
 }
-
-/** 默认事件工厂实例（无状态，调用点以 `eventFactory.xxx(...)` 零构造复用）。 */
-export const eventFactory = new EventFactory();

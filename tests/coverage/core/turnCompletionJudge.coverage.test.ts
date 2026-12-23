@@ -21,7 +21,7 @@ import type { TurnDiffTrackerPort } from '../../../src/contracts/ports/runtime/t
 import { AppendOnlyEventLog } from '../../../src/kernel/core/appendOnlyEventLog.ts';
 import { CancelledError } from '../../../src/kernel/core/loop/cancelledError.ts';
 import { TurnCompletionJudge } from '../../../src/kernel/core/loop/turnCompletionJudge.ts';
-import { SessionRecorder } from '../../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../../src/kernel/composition/sessionRecorder.ts';
 import { TurnFailureLedger } from '../../../src/kernel/core/turnFailureLedger.ts';
 import { TokenBudgetExceededError } from '../../../src/kernel/core/turn/tokenBudgetExceededError.ts';
 import { SilentEventPort } from '../../../src/kernel/adapters/event/silentEventPort.ts';

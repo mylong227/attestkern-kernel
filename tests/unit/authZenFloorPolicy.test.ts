@@ -13,7 +13,7 @@ import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroug
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { MockModel } from '../../src/kernel/adapters/model/mockModel.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
-import { ToolGate } from '../../src/kernel/core/toolGate.ts';
+import { ToolGate } from '../../src/kernel/composition/toolGate.ts';
 import { AuthZenToolRequestBuilder } from '../../src/kernel/core/authZenToolRequestBuilder.ts';
 
 const request = (overrides: Partial<AuthZenRequest> = {}): AuthZenRequest => {

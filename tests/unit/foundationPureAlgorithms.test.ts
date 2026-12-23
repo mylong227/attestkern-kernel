@@ -34,7 +34,7 @@ import { Canonical } from '../../src/foundation/canonical.ts';
 import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import { CancellationClassifier } from '../../src/foundation/cancellationClassifier.ts';
 import { ErrorMessage } from '../../src/foundation/errorMessage.ts';
-import { JsonRpc, jsonRpc } from '../../src/foundation/jsonRpc.ts';
+import { JsonRpc, jsonRpc } from '../../src/contracts/server/jsonRpc.ts';
 import { PendingRequests } from '../../src/foundation/concurrency/pendingRequests.ts';
 import { SecretRedactor } from '../../src/foundation/secretRedactor.ts';
 import { Shape } from '../../src/foundation/shape/shape.ts';
@@ -44,7 +44,7 @@ import { WorkflowCompletion } from '../../src/foundation/workflowCompletion.ts';
 const ROOT = resolve('.');
 const SRC = join(ROOT, 'src');
 
-test('旧 kernel facade 与 foundation 实现是同一对象（行为等价由 identity 证明）', () => {
+test('旧 kernel facade 与基础算法及协议契约是同一对象（行为等价由 identity 证明）', () => {
   assert.equal(ApprovalSuspendedErrorFacade, ApprovalSuspendedError);
   assert.equal(ConfigSectionsFacade, ConfigSections);
   assert.equal(EnvFacade, ENV);

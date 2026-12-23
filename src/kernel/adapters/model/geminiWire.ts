@@ -6,7 +6,8 @@ import type {
   ModelToolSpec,
   ModelUsage,
 } from '../../../contracts/ports/model/model.ts';
-import { ModelFinishReasons, TokenCount } from '../../util/api/tokens.ts';
+import { ModelFinishReasons } from '../../../foundation/modelFinishReasons.ts';
+import { TokenCount } from '../../core/api/tokens.ts';
 import { log } from '../../util/api/logging.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ToolArgumentParser, type ParsedToolArguments } from './toolArgumentParser.ts';

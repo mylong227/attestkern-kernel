@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/subagentExecutionPorts.ts';
+import { log } from '../util/api/logging.ts';
 import { EffectExecutor } from '../core/api/workflow.ts';
 import type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
 import { WorkflowIsolation } from './workflowIsolation.ts';
@@ -34,7 +35,7 @@ export class WorkflowIsolatedRun {
     const guard = async (paths: readonly string[]): Promise<void> => {
       // 2026-12-12 CR2 M8：只读/报告型工作流没有改动，空写集不得被判「写入目标不能为空」。
       if (paths.length === 0) return;
-      const effects = new EffectExecutor({ sandbox: ports.sandbox });
+      const effects = new EffectExecutor({ sandbox: ports.sandbox }, log);
       await effects.writeFiles(
         paths.map((path) => join(ports.workspaceRoot, path)),
         'workflow 隔离提交',

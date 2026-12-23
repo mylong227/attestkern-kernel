@@ -1,5 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from './harnessTexts/harnessTexts.ts';
 import type { InterruptedToolCall } from "./interruptedToolCalls/interruptedToolCall.ts";
 import { ToolCallPairs } from './toolCallPairs.ts';
 import { Shape } from '../../foundation/shape/shape.ts';

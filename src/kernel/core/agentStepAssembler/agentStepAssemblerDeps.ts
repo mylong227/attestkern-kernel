@@ -3,8 +3,8 @@ import type { CheckpointManagerPort } from '../../../contracts/ports/runtime/che
 import type { CapFlowPort } from '../../../contracts/ports/security/capflow/capFlowPort.ts';
 import type { TokenEstimatorCalibrator } from "../../../foundation/tokenEstimatorCalibrator.ts";
 import type { CalibrationUnitsJournalPort } from "../../../contracts/ports/receipts/calibrationUnits/calibrationUnitsJournalPort.ts";
-import type { LongHorizonCoordinator } from "../longHorizonCoordinator.ts";
 import type { SteeringQueue } from "../steering/steeringQueue.ts";
+import type { LongHorizonPort } from './longHorizonPort.ts';
 
 /** 装配依赖束（Agent 侧协作者单例；`this.*` 的显式形态）。 */
 export interface AgentStepAssemblerDeps {
@@ -25,7 +25,7 @@ export interface AgentStepAssemblerDeps {
   /** 自动检查点管理器（LR-06；每 20 步落一次事件检查点）。 */
   readonly autoCheckpoints: CheckpointManagerPort;
   /** 长时程协议协调器（完成闸门外层检查清单）。 */
-  readonly longHorizon: LongHorizonCoordinator;
+  readonly longHorizon: LongHorizonPort;
   /** 插话队列（TurnRunner 的 take 回调）。 */
   readonly steering: SteeringQueue;
 }

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ContextPrefixMeter } from '../../src/kernel/util/contextPrefixMeter.ts';
+import { ContextPrefixMeter } from '../../src/kernel/core/session/contextPrefixMeter.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
 import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
 

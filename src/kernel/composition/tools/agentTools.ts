@@ -5,7 +5,7 @@ import { PlanWriteTool } from '../../adapters/tool/plan/planWriteTool.ts';
 import { TodoReadTool } from '../../adapters/tool/plan/todoReadTool.ts';
 import { TodoWriteTool } from '../../adapters/tool/plan/todoWriteTool.ts';
 import { ReviewDiffTool } from '../../adapters/tool/verify/reviewDiffTool.ts';
-import { eventFactory } from '../../core/eventFactory.ts';
+import { eventFactory } from '../eventFactory.ts';
 import type { SubagentPortSeed } from '../../../contracts/ports/config/subagentPortSeed.ts';
 import type { WorkerRegistryPort } from '../../../contracts/ports/worker/workerRegistryPort.ts';
 import { DelegateTool } from '../../autonomy/tools/workflow/delegateTool.ts';

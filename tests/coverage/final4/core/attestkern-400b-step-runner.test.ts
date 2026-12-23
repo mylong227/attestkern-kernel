@@ -15,8 +15,8 @@ import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoAppro
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
-import { StepRunner } from '../../../../src/kernel/core/stepRunner.ts';
+import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
+import { StepRunner } from '../../../../src/kernel/composition/stepRunner.ts';
 import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import { RepoMapContextEngine } from '../../../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 import { ContextCompactor } from '../../../../src/kernel/util/contextCompactor.ts';

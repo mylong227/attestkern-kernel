@@ -17,7 +17,7 @@
  */
 
 import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
-import type { EnforcementMode } from './enforcementModeResolver.ts';
+import type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
 import { ToolOutputTrust, type ContentTrustTier } from './toolOutputTrust.ts';
 
 /**

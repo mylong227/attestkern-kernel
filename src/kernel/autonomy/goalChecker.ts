@@ -1,6 +1,7 @@
 import type { ModelMessage, ModelPort } from '../../contracts/ports/model/model.ts';
-import { HarnessTexts } from '../util/api/messages.ts';
-import { ReasoningBudget } from '../util/api/tokens.ts';
+import { HarnessTexts } from '../core/api/messages.ts';
+import { ReasoningBudget } from '../core/api/tokens.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import type { GoalCheck } from "./goalChecker/goalCheck.ts";
 export type { GoalCheck } from "./goalChecker/goalCheck.ts";
 export type { GoalCheckContext } from "./goalChecker/goalCheckContext.ts";
@@ -53,7 +54,7 @@ export class GoalChecker {
       messages,
       tools: [],
       role: 'goal',
-      reasoningEffort: ReasoningBudget.auxiliary('goal', undefined),
+      reasoningEffort: ReasoningBudget.auxiliary('goal', undefined, adapterEnvironment.current()),
       maxOutputTokens: 800,
     });
     const raw = (output.text ?? '').trim();

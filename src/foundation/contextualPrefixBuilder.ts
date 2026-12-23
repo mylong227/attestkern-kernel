@@ -1,5 +1,6 @@
-import type { RetrievalDoc } from '../contracts/ports/retrieval/retrievalDoc.ts';
-import type { ContextualPrefixOptions } from '../contracts/ports/retrieval/contextualPrefixOptions.ts';
+import type { ContextualPrefixOptions } from './contextualPrefixOptions.ts';
+
+import type { PrefixSource } from './prefixSource.ts';
 
 /**
  * 情境前缀化（contextual retrieval 的内核侧形态）：把文档的结构化元数据拼成一段
@@ -15,7 +16,7 @@ export class ContextualPrefixBuilder {
   public static readonly DEFAULT_MAX_CHARS = 200;
 
   /** 生成情境前缀（含「非指令」声明）；选项缺省时全开。 */
-  public static build(doc: RetrievalDoc, options: ContextualPrefixOptions = {}): string {
+  public static build(doc: PrefixSource, options: ContextualPrefixOptions = {}): string {
     const maxChars = ContextualPrefixBuilder.positiveOr(options.maxChars, ContextualPrefixBuilder.DEFAULT_MAX_CHARS);
     const parts: string[] = [ContextualPrefixBuilder.MARKER];
     if (options.includeSession !== false) {
@@ -31,7 +32,7 @@ export class ContextualPrefixBuilder {
   }
 
   /** 生成「前缀 + 正文」的完整可检索/可注入文本。 */
-  public static withContext(doc: RetrievalDoc, options: ContextualPrefixOptions = {}): string {
+  public static withContext(doc: PrefixSource, options: ContextualPrefixOptions = {}): string {
     return `${ContextualPrefixBuilder.build(doc, options)}${doc.text}`;
   }
 

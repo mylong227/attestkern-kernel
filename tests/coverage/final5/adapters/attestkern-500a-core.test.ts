@@ -14,7 +14,7 @@ import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event
 import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
 import { CancellationToken } from '../../../../src/kernel/core/loop/cancellationToken.ts';
-import { EffectJournal } from '../../../../src/kernel/core/effectJournal.ts';
+import { EffectJournal } from '../../../../src/kernel/adapters/storage/effectJournal.ts';
 import { EventPersister } from '../../../../src/kernel/core/loop/eventPersister.ts';
 import { LoopGuard } from '../../../../src/kernel/core/loop/loopGuard.ts';
 import { NativeTokenAccounting } from '../../../../src/kernel/core/nativeTokenAccounting.ts';
@@ -34,7 +34,7 @@ import { RunManifestBuilder } from '../../../../src/kernel/core/runManifestBuild
 import { PoisonToolTracker } from '../../../../src/kernel/core/loop/poisonToolTracker.ts';
 import { AgentTurnSetup } from '../../../../src/kernel/core/agentTurnSetup.ts';
 import { EffectExecutor } from '../../../../src/kernel/core/effects/effectExecutor.ts';
-import { ToolResultPipeline } from '../../../../src/kernel/core/loop/toolResultPipeline.ts';
+import { ToolResultPipeline } from '../../../../src/kernel/security/toolResultPipeline.ts';
 
 const tempDirs: string[] = [];
 

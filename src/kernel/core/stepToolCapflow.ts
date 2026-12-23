@@ -6,8 +6,7 @@ import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts
 import { IN_PROCESS_DERIVED_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { TOOL_ERROR_CODE } from '../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolErrorCode } from '../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
-import { log } from '../util/logger.ts';
+import { HarnessTexts } from './harnessTexts/harnessTexts.ts';
 import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
@@ -64,7 +63,7 @@ export class StepToolCapflow {
     try {
       decision = this.capflow?.assess({ name: call.name });
     } catch (error) {
-      log.warn('tool.capflow.assess_failed', { tool: call.name, error: String(error) });
+      this.deps.recorder.diagnostics?.warn('tool.capflow.assess_failed', { tool: call.name, error: String(error) });
       this.pairing.stageCall(call);
       this.pairing.stageFailure(
         call,
@@ -82,7 +81,7 @@ export class StepToolCapflow {
     // 审批者点 allow 即执行。拒绝优先 = fail-closed。
     if (decision.blocked) {
       const reason = HarnessTexts.runtime('capflowDenied', { detail: decision.detail ?? decision.ruleId ?? '' });
-      log.warn('tool.capflow.blocked', { tool: call.name, callId: call.id, rule: decision.ruleId });
+      this.deps.recorder.diagnostics?.warn('tool.capflow.blocked', { tool: call.name, callId: call.id, rule: decision.ruleId });
       this.pairing.stageCall(call);
       this.pairing.stageFailure(call, reason, StepToolCapflow.POLICY_DENIAL_CODE);
       return true;
@@ -93,7 +92,7 @@ export class StepToolCapflow {
       return this.confirmCapflow(call, context, decision);
     }
     if (decision.ruleId !== undefined) {
-      log.warn('tool.capflow.shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
+      this.deps.recorder.diagnostics?.warn('tool.capflow.shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
     }
     return false;
   }
@@ -188,12 +187,12 @@ private async assessInstructionChannel(call: ToolCall, _sessionId: string, task:
       });
       if (decision === undefined || !decision.blocked) {
         if (decision?.ruleId !== undefined) {
-          log.warn('tool.capflow.cfi_shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
+          this.deps.recorder.diagnostics?.warn('tool.capflow.cfi_shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
         }
         return false;
       }
       const reason = decision.detail ?? decision.ruleId ?? 'cfi';
-      log.warn('tool.capflow.cfi_blocked', { tool: call.name, callId: call.id, rule: decision.ruleId });
+      this.deps.recorder.diagnostics?.warn('tool.capflow.cfi_blocked', { tool: call.name, callId: call.id, rule: decision.ruleId });
       this.pairing.stageCall(call);
       this.pairing.stageFailure(
         call,
@@ -202,7 +201,7 @@ private async assessInstructionChannel(call: ToolCall, _sessionId: string, task:
       );
       return true;
     } catch (error) {
-      log.warn('tool.capflow.cfi_assess_failed', { tool: call.name, error: String(error) });
+      this.deps.recorder.diagnostics?.warn('tool.capflow.cfi_assess_failed', { tool: call.name, error: String(error) });
       this.pairing.stageCall(call);
       this.pairing.stageFailure(
         call,
@@ -233,7 +232,7 @@ private async assessInstructionChannel(call: ToolCall, _sessionId: string, task:
         try {
           observer({ phase: 'request', sessionId, callId: call.id, toolName: call.name, target });
         } catch (error) {
-          log.warn('tool.capflow.approval_observer_failed', { error: String(error) });
+          this.deps.recorder.diagnostics?.warn('tool.capflow.approval_observer_failed', { error: String(error) });
         }
       }
       let approved: boolean;
@@ -269,7 +268,7 @@ private async assessInstructionChannel(call: ToolCall, _sessionId: string, task:
           throw error;
         }
         // fail-closed：确认门的审批端口故障按拒绝（不静默放行）。
-        log.warn('tool.capflow.approval_failed', {
+        this.deps.recorder.diagnostics?.warn('tool.capflow.approval_failed', {
           tool: call.name,
           callId: call.id,
           rule: decision.ruleId,
@@ -289,17 +288,17 @@ private async assessInstructionChannel(call: ToolCall, _sessionId: string, task:
             reason: decision.ruleId,
           });
         } catch (error) {
-          log.warn('tool.capflow.approval_observer_failed', { error: String(error) });
+          this.deps.recorder.diagnostics?.warn('tool.capflow.approval_observer_failed', { error: String(error) });
         }
       }
       if (approved) {
-        log.warn('tool.capflow.approved', { tool: call.name, callId: call.id, rule: decision.ruleId });
+        this.deps.recorder.diagnostics?.warn('tool.capflow.approved', { tool: call.name, callId: call.id, rule: decision.ruleId });
         return false;
       }
       const reason = HarnessTexts.runtime('capflowApprovalDenied', {
         detail: decision.detail ?? decision.ruleId ?? '',
       });
-      log.warn('tool.capflow.approval_denied', { tool: call.name, callId: call.id, rule: decision.ruleId });
+      this.deps.recorder.diagnostics?.warn('tool.capflow.approval_denied', { tool: call.name, callId: call.id, rule: decision.ruleId });
       this.pairing.stageCall(call);
       this.pairing.stageFailure(call, reason, StepToolCapflow.POLICY_DENIAL_CODE);
       return true;

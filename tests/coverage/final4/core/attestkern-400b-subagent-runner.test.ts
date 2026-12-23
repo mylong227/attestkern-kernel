@@ -29,7 +29,7 @@ import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPor
 
 const hoisted = vi.hoisted(() => ({ outcome: undefined as unknown }));
 
-vi.mock('../../../../src/kernel/core/agent.ts', () => ({
+vi.mock('../../../../src/kernel/composition/agent.ts', () => ({
   Agent: class {
     public async runTask(): Promise<unknown> {
       if (hoisted.outcome instanceof Error) throw hoisted.outcome;

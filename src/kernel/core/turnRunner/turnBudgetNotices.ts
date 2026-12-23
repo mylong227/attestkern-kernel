@@ -1,5 +1,5 @@
-import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
-import { log } from '../../util/logger.ts';
+import { HarnessTexts } from '../harnessTexts/harnessTexts.ts';
+import type { HostLogger } from '../../../contracts/ports/host/hostLogger.ts';
 
 /**
  * TurnRunner 预算提醒的文案落账协作者（R1 上帝类收口）：软预算提醒 / 硬预算熔断 /
@@ -19,12 +19,12 @@ export class TurnBudgetNotices {
    * @param softBudget 软预算上限。
    */
   public static softNudge(
-    recorder: { system(text: string): unknown },
+    recorder: { readonly diagnostics?: Pick<HostLogger, 'warn'>; system(text: string): unknown },
     wrapUp: (() => void) | undefined,
     usageTokens: number,
     softBudget: number,
   ): void {
-    log.warn('turn.soft_token_budget_nudge', {
+    recorder.diagnostics?.warn('turn.soft_token_budget_nudge', {
       usageTokens,
       softBudget,
     });
@@ -44,11 +44,11 @@ export class TurnBudgetNotices {
    * @param budget 硬预算上限。
    */
   public static hardStop(
-    recorder: { system(text: string): unknown },
+    recorder: { readonly diagnostics?: Pick<HostLogger, 'warn'>; system(text: string): unknown },
     usageTokens: number,
     budget: number,
   ): void {
-    log.warn('turn.token_budget_reached', { usageTokens, budget });
+    recorder.diagnostics?.warn('turn.token_budget_reached', { usageTokens, budget });
     recorder.system(
       HarnessTexts.runtime('hardBudgetNotice', {
         usage: String(usageTokens),

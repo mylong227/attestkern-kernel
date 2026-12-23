@@ -77,7 +77,7 @@ export class CorePortsAssembler {
           // 阶段4-d-6-b（ADR-007）：风险评分/污点评估经端口注入（实现住 security，组合根装配）。
           riskScorer: new ToolRiskScorerPort(),
           taint: new ContextTaintEvaluator(),
-        })
+        }, log)
       : undefined;
     const effectiveApprovals: ApprovalPort = calibratedApproval ?? approvals;
     // M94「spill 与 trim 不叠加」的语义复核（review-r13 P1-1，跨字段 fail-closed）：

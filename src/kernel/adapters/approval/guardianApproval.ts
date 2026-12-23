@@ -1,7 +1,8 @@
 import type { ApprovalDecision } from '../../../contracts/ports/runtime/approval/approvalDecision.ts';
 import type { ApprovalPort } from '../../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { ApprovalRequest } from '../../../contracts/ports/runtime/approval/approvalRequest.ts';
-import { ReasoningBudget } from '../../util/api/tokens.ts';
+import { ReasoningBudget } from '../../core/api/tokens.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import type { GuardianApprovalOptions } from "./guardianApproval/guardianApprovalOptions.ts";
 import type { GuardianPreAllowRule } from "./guardianApproval/guardianPreAllowRule.ts";
 import { guardianPrompt } from './guardianPrompt.ts';
@@ -124,7 +125,7 @@ export class GuardianApproval implements ApprovalPort {
         messages: guardianPrompt.build(request),
         tools: [],
         role: 'guardian',
-        reasoningEffort: ReasoningBudget.auxiliary('guardian', undefined),
+        reasoningEffort: ReasoningBudget.auxiliary('guardian', undefined, adapterEnvironment.current()),
         maxOutputTokens: 800,
       });
       return this.parseVerdict(output.text);

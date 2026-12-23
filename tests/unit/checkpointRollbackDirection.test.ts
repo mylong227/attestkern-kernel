@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
+import { CheckpointManager } from '../../src/kernel/adapters/storage/checkpointManager.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import type { LiveSessionRewindPort } from '../../src/contracts/ports/runtime/liveSessionRewindPort.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';

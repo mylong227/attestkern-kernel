@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
+import { CheckpointManager } from '../../src/kernel/adapters/storage/checkpointManager.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 
 test('第 51 个不同 label 被拒绝；复用已有 label 仍可覆盖', async () => {

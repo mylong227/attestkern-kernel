@@ -13,7 +13,8 @@ import type { QueryRewriterPort } from '../../contracts/ports/context/queryRewri
 import type { RerankPort } from '../../contracts/ports/context/rerankPort.ts';
 import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPort.ts';
 import { RetrievalContextSupply } from '../context/api/supply.ts';
-import { eventFactory } from '../core/api/workflow.ts';
+import { EventFactory } from '../core/api/workflow.ts';
+import { hostIds } from '../util/api/identifiers.ts';
 export type { LongMemEvalCase } from "./longMemEval/longMemEvalCase.ts";
 export type { LongMemEvalCaseResult } from "./longMemEval/longMemEvalCaseResult.ts";
 export type { LongMemEvalFact } from "./longMemEval/longMemEvalFact.ts";
@@ -101,6 +102,7 @@ export class LongMemEval {
     rewriter?: QueryRewriterPort,
     reranker?: RerankPort,
   ): Promise<LongMemEvalInjectionReport> {
+    const eventFactory = new EventFactory(hostIds);
     const results: LongMemEvalCaseResult[] = [];
     for (const testCase of cases) {
       const retrieval = newRetrieval();

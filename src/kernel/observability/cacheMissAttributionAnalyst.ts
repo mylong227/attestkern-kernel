@@ -16,7 +16,7 @@
  * 本仓已有 `PrefixStability.prefixReuse`（前缀复用率）与 `CacheHitRateWatch`（坍塌告警）——
  * 缺的正是把两者**合成一句可行动结论**的这一层。判定优先级见 {@link CacheMissAttributionAnalyst.attribute}。
  */
-import { PrefixStability } from '../util/api/prefix.ts';
+import { PrefixStability } from '../../foundation/prefixStability.ts';
 export type { CacheMissAttribution } from "./cacheMissAttributionAnalyst/cacheMissAttribution.ts";
 export type { CacheMissCause } from "./cacheMissAttributionAnalyst/cacheMissCause.ts";
 export type { CacheMissSignals } from "./cacheMissAttributionAnalyst/cacheMissSignals.ts";

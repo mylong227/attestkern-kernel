@@ -21,7 +21,7 @@ import { ConfigError } from '../../src/kernel/config/configError.ts';
 import { RbacConfigValidator } from '../../src/kernel/config/rbacConfigValidator.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import { RbacPolicy } from '../../src/kernel/security/rbacPolicy.ts';
-import { ToolGate } from '../../src/kernel/core/toolGate.ts';
+import { ToolGate } from '../../src/kernel/composition/toolGate.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';

@@ -1,12 +1,11 @@
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
-import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
-import { log } from '../../util/logger.ts';
+import { HarnessTexts } from '../harnessTexts/harnessTexts.ts';
 import type { ToolResultRecorderDeps } from '../stepTypes/toolResultRecorderDeps.ts';
 import { REPO_MAP_INVALIDATING_TOOLS } from '../toolGate.ts';
 import type { ToolCallPairing } from './toolCallPairing.ts';
-import type { ToolResultPipeline } from './toolResultPipeline.ts';
+import type { ToolResultPipelinePort } from '../stepTypes/toolResultPipelinePort.ts';
 import type { ToolHookContext } from "./toolResultRecorder/toolHookContext.ts";
 export type { ToolHookContext } from "./toolResultRecorder/toolHookContext.ts";
 
@@ -25,7 +24,7 @@ export class ToolResultRecorder {
    */
   public constructor(
     private readonly deps: ToolResultRecorderDeps,
-    private readonly pipeline: ToolResultPipeline,
+    private readonly pipeline: ToolResultPipelinePort,
     private readonly pairing: ToolCallPairing,
   ) {}
 
@@ -55,7 +54,7 @@ export class ToolResultRecorder {
     // 成功回滚已还原工作区：此前累积的 turn_diff 快照不再代表磁盘事实，且
     // changedCount 会驱动回合末验证/引用检查对已还原的工作区误跑。失效到本回合 reset。
     if (result.ok) this.deps.turnDiff?.invalidate(sessionId);
-    log.info('tool.rollback.tombstone', { tool: call.name, callId: call.id, sessionId });
+    this.pairing.diagnostics?.info('tool.rollback.tombstone', { tool: call.name, callId: call.id, sessionId });
     this.deps.supervisor?.report(call.name, result.ok ? 'success' : 'failure', note);
   }
 
@@ -78,7 +77,7 @@ export class ToolResultRecorder {
       await this.deps.hooks.post(hookContext, result);
     } catch (hookError) {
       const message = ErrorMessage.of(hookError);
-      log.warn('tool.hook.post.failed', { tool: call.name, callId: call.id, error: message });
+      this.pairing.diagnostics?.warn('tool.hook.post.failed', { tool: call.name, callId: call.id, error: message });
     }
   }
 

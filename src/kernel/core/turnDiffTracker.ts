@@ -1,5 +1,5 @@
 import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
-import { unifiedDiff } from '../util/unifiedDiff.ts';
+import { unifiedDiff } from '../../foundation/unifiedDiff.ts';
 import type { TurnDiffState } from "./turnDiffTracker/turnDiffState.ts";
 
 /**

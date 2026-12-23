@@ -8,7 +8,7 @@ import { FileSessionLease } from '../../src/embed.ts';
 // 旧宿主租约互斥用例必须走原公开入口。
 import { AsyncFileLock } from '../../src/runtimePublic.ts';
 import { CheckpointManager } from '../../src/maintenance.ts';
-import { EventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { EventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import { PendingRequestFactory } from '../../src/kernel/core/pendingRequestFactory.ts';
 import { sharedRewindRegistryFactory } from '../../src/kernel/core/liveSessionRewindRegistryFactory.ts';
 import { SqliteStorage } from '../../src/kernel/adapters/storage/sqliteStorage.ts';

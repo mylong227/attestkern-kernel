@@ -94,7 +94,7 @@ export default defineConfig({
         'src/kernel/adapters/tool/fs/fileContentLedger.ts': { lines: 85, functions: 85 },
         'src/kernel/adapters/tool/verify/selfVerifyingToolPort.ts': { lines: 97, functions: 92 },
         'src/kernel/util/textThreeWayMerge.ts': { lines: 91, functions: 97 },
-        'src/kernel/util/concurrency/keyedReadWriteLock.ts': { lines: 97, functions: 97 },
+        'src/foundation/concurrency/keyedReadWriteLock.ts': { lines: 97, functions: 97 },
       },
     },
   },

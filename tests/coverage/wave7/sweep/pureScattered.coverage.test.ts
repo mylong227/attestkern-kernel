@@ -16,7 +16,7 @@ import { afterEach, test } from 'vitest';
 import { AesGcmTextCodec } from '../../../../src/kernel/adapters/memory/aesGcmTextCodec.ts';
 import { TimeDecay } from '../../../../src/kernel/adapters/memory/timeDecay.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
-import { PrefixStability } from '../../../../src/kernel/util/prefixStability.ts';
+import { PrefixStability } from '../../../../src/foundation/prefixStability.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
 import { EvidenceLedger } from '../../../../src/kernel/core/evidenceLedger.ts';
 import { AesGcmSealer } from '../../../../src/kernel/util/aesGcmSealer.ts';

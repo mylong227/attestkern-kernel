@@ -29,8 +29,8 @@ import { test } from 'vitest';
 import type { SandboxPort } from '../../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../../src/contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../src/contracts/ports/runtime/testRunOutcome.ts';
-import { LongHorizonProtocol } from '../../../src/kernel/util/longHorizonProtocol.ts';
-import { LongHorizonStateStore } from '../../../src/kernel/util/longHorizonStateStore.ts';
+import { LongHorizonProtocol } from '../../../src/kernel/autonomy/longHorizonProtocol.ts';
+import { LongHorizonStateStore } from '../../../src/kernel/autonomy/longHorizonStateStore.ts';
 
 /** 拒绝一切动作的沙箱。 */
 class DenyingSandbox implements SandboxPort {

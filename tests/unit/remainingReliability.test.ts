@@ -8,7 +8,7 @@ import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { CostBudget } from '../../src/kernel/adapters/model/costBudget.ts';
-import { CheckpointRollbackJournal } from '../../src/kernel/core/checkpointRollbackJournal.ts';
+import { CheckpointRollbackJournal } from '../../src/kernel/adapters/storage/checkpointRollbackJournal.ts';
 import { SessionRetrievalIndex } from '../../src/kernel/core/sessionRetrievalIndex.ts';
 import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';

@@ -2,7 +2,6 @@
  * 阶段3步骤3.4-c1：会话取消信号簿记实现归位 foundation（纯算法，零 I/O/env）。
  * 旧 kernel 路径降薄 facade 维持公开 API，声明周期内逐步退役（阶段5）。实现见 src/foundation/。
  */
-import type { ToolContext } from '../contracts/ports/tool/tool/toolContext.ts';
 import { CancelledError } from './cancelledError.ts';
 
 /** 会话取消信号注入、边界断言与异步等待竞速的统一入口。 */
@@ -21,7 +20,7 @@ export class StepCancellation {
    * @param signal 生效信号（缺省时保留上下文原信号）。
    * @returns 带信号的新上下文（信号相同则原样返回，避免无谓拷贝）。
    */
-  public static withSignal(context: ToolContext, signal: AbortSignal | undefined): ToolContext {
+  public static withSignal<T extends { readonly signal?: AbortSignal | undefined }>(context: T, signal: AbortSignal | undefined): T {
     if (signal === undefined || context.signal === signal) return context;
     return { ...context, signal };
   }

@@ -2,7 +2,7 @@ import type { McpToolObserverFactoryPort } from '../../contracts/ports/mcp/mcpTo
 import type { McpToolObserverFactoryOptions } from '../../contracts/ports/mcp/mcpToolObserverFactoryPort.ts';
 import type { McpToolObserverPort } from '../../contracts/ports/mcp/mcpToolObserverPort.ts';
 import { AppendOnlyEventLog } from '../core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../core/sessionRecorder.ts';
+import { SessionRecorder } from './sessionRecorder.ts';
 import { AuditRecorder } from '../receipts/auditRecorder.ts';
 import { McpSessionToolObserver } from './mcpSessionToolObserver.ts';
 

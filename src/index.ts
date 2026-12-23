@@ -40,7 +40,7 @@ export type {
   ToolPort,
   ToolResult,
 } from './contracts/index.ts';
-export { Agent } from './kernel/core/agent.ts';
+export { Agent } from './kernel/composition/agent.ts';
 export { Runtime } from './kernel/composition/runtime.ts';
 export { ConfigFactory } from './kernel/config/configFactory.ts';
 export { AttestHome } from './kernel/util/attestHome.ts';

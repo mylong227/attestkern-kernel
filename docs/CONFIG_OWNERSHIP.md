@@ -51,10 +51,10 @@
 
 | 字段 | 归属 | 文件组 | 默认与优先级 | 消费点 | 相关测试 |
 | --- | --- | --- | --- | --- | --- |
-| `compactionMaxTokens` | 上下文 B | — | 8000，压缩阈值还受窗口约束 | [agentCompactor](../src/kernel/core/agentCompactor.ts) 设置上下文压缩预算 | [compactionDeterminism](../tests/contract/compactionDeterminism.test.ts) |
-| `compactionKeepRecent` | 上下文 B | — | 6 | [agentCompactor](../src/kernel/core/agentCompactor.ts) 保留尾部消息 | [compactionDeterminism](../tests/contract/compactionDeterminism.test.ts) |
-| `compactionDeterministicShrink` | 上下文 B | — | true | [agentCompactor](../src/kernel/core/agentCompactor.ts) 选择确定性缩短策略 | [coreMisc.coverage](../tests/coverage/wave6/core/coreMisc.coverage.test.ts) |
-| `nativeTokenAccounting` | 上下文 B | — | 显式布尔 > 同名环境开关 > 关闭 | [agentCompactor](../src/kernel/core/agentCompactor.ts) 选择原生计数路径 | [coreMisc.coverage](../tests/coverage/wave6/core/coreMisc.coverage.test.ts) |
+| `compactionMaxTokens` | 上下文 B | — | 8000，压缩阈值还受窗口约束 | [agentCompactor](../src/kernel/composition/agentCompactor.ts) 设置上下文压缩预算 | [compactionDeterminism](../tests/contract/compactionDeterminism.test.ts) |
+| `compactionKeepRecent` | 上下文 B | — | 6 | [agentCompactor](../src/kernel/composition/agentCompactor.ts) 保留尾部消息 | [compactionDeterminism](../tests/contract/compactionDeterminism.test.ts) |
+| `compactionDeterministicShrink` | 上下文 B | — | true | [agentCompactor](../src/kernel/composition/agentCompactor.ts) 选择确定性缩短策略 | [coreMisc.coverage](../tests/coverage/wave6/core/coreMisc.coverage.test.ts) |
+| `nativeTokenAccounting` | 上下文 B | — | 显式布尔 > 同名环境开关 > 关闭 | [agentCompactor](../src/kernel/composition/agentCompactor.ts) 选择原生计数路径 | [coreMisc.coverage](../tests/coverage/wave6/core/coreMisc.coverage.test.ts) |
 | `spill` | 存储 A | — | 外部端口 > 按适配器创建 | [toolResultSpiller](../src/kernel/context/toolResultSpiller.ts) 保存超长工具结果 | [configToolRegistryLateBinding](../tests/unit/configToolRegistryLateBinding.test.ts) |
 | `spillAdapter` | 存储 B | — | 显式 memory 用内存，否则 FileSpill。已注入 spill 时无效 | [configBuilder](../src/kernel/config/configBuilder.ts) 创建外溢存储 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `spillDir` | 存储 A | — | 文件适配器使用工作区下 .attestkern/spill | [configBuilder](../src/kernel/config/configBuilder.ts) 决定外溢文件目录 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
@@ -71,7 +71,7 @@
 
 | 字段 | 归属 | 文件组 | 默认与优先级 | 消费点 | 相关测试 |
 | --- | --- | --- | --- | --- | --- |
-| `fragments` | 上下文 D | — | 无调用方附加片段，保留内建提示 | [stepContextBuilder](../src/kernel/core/stepContextBuilder.ts) 构造上下文片段 | [stepFinalizeTools](../tests/unit/stepFinalizeTools.test.ts) |
+| `fragments` | 上下文 D | — | 无调用方附加片段，保留内建提示 | [stepContextBuilder](../src/kernel/context/stepContextBuilder.ts) 构造上下文片段 | [stepFinalizeTools](../tests/unit/stepFinalizeTools.test.ts) |
 | `native` | 工具 B | — | 未显式启用不走原生工具后端 | [runtime](../src/kernel/composition/runtime.ts) 决定是否创建原生后端 | [compositionDisposeRepoMap](../tests/unit/compositionDisposeRepoMap.test.ts) |
 | `planMode` | 安全 B | — | false | [toolGate](../src/kernel/core/toolGate.ts) 按计划状态限制写操作 | [embedOneCall](../tests/contract/embedOneCall.test.ts) |
 | `userResponder` | 宿主 A | — | 显式端口 > 已启用的工作台 > 按 TTY 选 Console 或 Default | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) → [askUserTool](../src/kernel/adapters/tool/plan/askUserTool.ts) 获取用户答复 | [cancellationPropagation](../tests/contract/cancellationPropagation.test.ts) |
@@ -107,8 +107,8 @@
 | `turnDiff` | 工具 B | — | 除显式 false 外开启 | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 决定是否创建变更跟踪器与钩子 | [turnDiffReset](../tests/unit/turnDiffReset.test.ts) |
 | `auditRecords` | 审计 B | — | AttestKernel 缺省 true，直接核心路径按显式 true 判断 | [toolCallAuditTrail](../src/kernel/core/loop/toolCallAuditTrail.ts) 按开关启用工具审计 | [auditWiring](../tests/contract/auditWiring.test.ts) |
 | `auditPrincipal` | 审计 A | — | 未提供标记主体缺失 | [toolCallAuditTrail](../src/kernel/core/loop/toolCallAuditTrail.ts) 写入工具审计的主体信息 | [auditWiring](../tests/contract/auditWiring.test.ts) |
-| `ctaMode` | 安全 B | — | AttestKernel 缺省 shadow，未指定时由装配层设为 off | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 确定上下文隔离裁决模式 | [auditWiring](../tests/contract/auditWiring.test.ts) |
-| `ctaStepUp` | 安全 A | — | 无外部升级回执。强制模式不得代为批准 | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 为隔离裁决提供升级凭据 | [auditWiring](../tests/contract/auditWiring.test.ts) |
+| `ctaMode` | 安全 B | — | AttestKernel 缺省 shadow，未指定时由装配层设为 off | [agentStepAssembler](../src/kernel/composition/agentStepAssembler.ts) 确定上下文隔离裁决模式 | [auditWiring](../tests/contract/auditWiring.test.ts) |
+| `ctaStepUp` | 安全 A | — | 无外部升级回执。强制模式不得代为批准 | [agentStepAssembler](../src/kernel/composition/agentStepAssembler.ts) 为隔离裁决提供升级凭据 | [auditWiring](../tests/contract/auditWiring.test.ts) |
 | `effectJournal` | 审计 B | — | AttestKernel 缺省 true，核心按显式 true 启用 | [agent](../src/kernel/core/agent.ts) 启用副作用记录与恢复 | [configOrphansWiring](../tests/unit/configOrphansWiring.test.ts) |
 | `mcpTasks` | 宿主 A | — | 未注入不声明任务能力 | [attestKernelAssembler](../src/kernel/bootstrap/attestKernelAssembler.ts) 向 MCP 服务提供任务端口 | [attestKernelAssembler.coverage](../tests/coverage/wave4/receipts-evolution/attestKernelAssembler.coverage.test.ts) |
 | `mcpCta` | 宿主 A | — | 无额外 CTA 端口 | [attestKernelAssembler](../src/kernel/bootstrap/attestKernelAssembler.ts) 向 MCP 服务提供隔离校验器 | [attestKernelAssembler.coverage](../tests/coverage/wave4/receipts-evolution/attestKernelAssembler.coverage.test.ts) |
@@ -134,7 +134,7 @@
 | `longTermMemoryKeyFile` | 上下文 A | `memory` | 工作区下 .attestkern/longterm/memory.key，受路径守卫限制 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 定位密钥文件 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
 | `costBudgetUsd` | 模型 B | `cost` | costBudget 同名字段，无缺省总额，正值启用 | [budgetModelAssembler](../src/kernel/config/budgetModelAssembler.ts) 创建累计费用预算 | [costBudgetSlice](../tests/unit/config/costBudgetSlice.test.ts) |
 | `toolCache` | 工具 B | `tools` | 标准工具路径显式启用，CachedToolPort 默认上限 128 | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) 决定是否缓存工具结果 | [configSectionValidators](../tests/coverage/config/configSectionValidators.test.ts) |
-| `turnCostEnvelopeUsd` | 模型 B | `cost` | costBudget 同名字段，无缺省额度，正值启用 | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 为本回合设置费用上限 | [turnCostEnvelope](../tests/unit/turnCostEnvelope.test.ts) |
+| `turnCostEnvelopeUsd` | 模型 B | `cost` | costBudget 同名字段，无缺省额度，正值启用 | [agentStepAssembler](../src/kernel/composition/agentStepAssembler.ts) 为本回合设置费用上限 | [turnCostEnvelope](../tests/unit/turnCostEnvelope.test.ts) |
 | `routePricing` | 模型 B | — | 显式定价 > 路由条目定价 > pricing.json > DEFAULT_FALLBACK_PRICE | [routePricing](../src/kernel/adapters/model/routePricing.ts) 计算路由对应费用 | [routePricingDefaults](../tests/unit/routePricingDefaults.test.ts) |
 | `costBudgetOnExceed` | 模型 B | `cost` | costBudget 同名字段，缺省 fail，可选 warn | [budgetModelAssembler](../src/kernel/config/budgetModelAssembler.ts) 决定超支时拒绝或警告 | [costBudgetSlice](../tests/unit/config/costBudgetSlice.test.ts) |
 | `costBudgetSoftRatio` | 模型 B | `cost` | costBudget 同名字段，0.8，范围 (0,1] | [budgetModelAssembler](../src/kernel/config/budgetModelAssembler.ts) 计算软预算阈值 | [costBudgetSlice](../tests/unit/config/costBudgetSlice.test.ts) |
@@ -148,13 +148,13 @@
 | `live` | 宿主 A | — | 显式端口 > 包含 ConsoleLiveView 的 CompositeLiveView | [stepRunner](../src/kernel/core/stepRunner.ts) 接收流式输出 | [workbenchBridge](../tests/contract/workbenchBridge.test.ts) |
 | `evolution` | 扩展 A | — | 可直接注入，启用 RLVR 时由运行时构建 | [runtime](../src/kernel/composition/runtime.ts) 提供演化控制端口 | [runtimeEvolution.coverage](../tests/coverage/wave8/core/runtimeEvolution.coverage.test.ts) |
 | `evolutionRlvr` | 扩展 B | `evolution` | 显式 enabled 才装配，autoRun 需另开 | [runtime](../src/kernel/composition/runtime.ts) 配置自动演化 | [runtimeEvolution.coverage](../tests/coverage/wave8/core/runtimeEvolution.coverage.test.ts) |
-| `promptInjectionGuard` | 安全 B | — | 缺省 off，由 EnforcementModeResolver 解释开关和模式 | [toolResultPipeline](../src/kernel/core/loop/toolResultPipeline.ts) 按模式处理可疑工具结果 | [promptInjectionThreshold](../tests/unit/promptInjectionThreshold.test.ts) |
+| `promptInjectionGuard` | 安全 B | — | 缺省 off，由 EnforcementModeResolver 解释开关和模式 | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 按模式处理可疑工具结果 | [promptInjectionThreshold](../tests/unit/promptInjectionThreshold.test.ts) |
 | `capflow` | 安全 B | `capflow` | 缺省或 off 不建评估器，按 policyPath 解析策略 | [configFactory](../src/kernel/config/configFactory.ts) 构造信息流策略评估器 | [capflowWiring](../tests/unit/capflowWiring.test.ts) |
 | `retrievalContext` | 上下文 B | `context` | kernel/retrieval-context.json，缺省 off | [configSnapshotComposer](../src/kernel/composition/configSnapshotComposer.ts) → [retrievalContextSupply](../src/kernel/context/retrievalContextSupply.ts) 控制检索结果注入 | [configSectionValidators](../tests/coverage/config/configSectionValidators.test.ts) |
 | `semanticRecall` | 上下文 B | `context` | mode > 环境值 1 > kernel/semantic-recall.json 的 off | [configFactory](../src/kernel/config/configFactory.ts) → [embeddingStackAssembly](../src/kernel/config/embeddingStackAssembly.ts) 决定是否装配向量召回 | [semanticRecallConfig](../tests/unit/semanticRecallConfig.test.ts) |
-| `contextPolicy` | 上下文 B | `context` | kernel/context-policy.json | [stepContextBuilder](../src/kernel/core/stepContextBuilder.ts) 应用上下文裁剪与选择规则 | [contextPolicyConfig](../tests/unit/contextPolicyConfig.test.ts) |
-| `promptInjectionGuardWeakPolicy` | 安全 B | — | 缺省 block，可指定 observe | [toolResultPipeline](../src/kernel/core/loop/toolResultPipeline.ts) 应用弱信号处置策略 | [toolResultPipeline.coverage](../tests/coverage/wave6/core/toolResultPipeline.coverage.test.ts) |
-| `promptInjectionGuardThresholds` | 安全 B | — | 外部与未知来源 1，文件 2，本地 3 | [toolResultPipeline](../src/kernel/core/loop/toolResultPipeline.ts) 按来源应用判定阈值 | [promptInjectionThreshold](../tests/unit/promptInjectionThreshold.test.ts) |
+| `contextPolicy` | 上下文 B | `context` | kernel/context-policy.json | [stepContextBuilder](../src/kernel/context/stepContextBuilder.ts) 应用上下文裁剪与选择规则 | [contextPolicyConfig](../tests/unit/contextPolicyConfig.test.ts) |
+| `promptInjectionGuardWeakPolicy` | 安全 B | — | 缺省 block，可指定 observe | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 应用弱信号处置策略 | [toolResultPipeline.coverage](../tests/coverage/wave6/core/toolResultPipeline.coverage.test.ts) |
+| `promptInjectionGuardThresholds` | 安全 B | — | 外部与未知来源 1，文件 2，本地 3 | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 按来源应用判定阈值 | [promptInjectionThreshold](../tests/unit/promptInjectionThreshold.test.ts) |
 | `selfVerify` | 安全 B | — | 显式 enabled 才创建策略 | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) 决定是否启用自验证 | [configResidual.coverage](../tests/coverage/wave7/protocols/configResidual.coverage.test.ts) |
 | `decisionEngine` | 工具 B | `decision` | 缺省关闭，shadow 和 enforce 下 trace 缺省开启 | [patchCandidatesTool](../src/kernel/adapters/tool/fs/patchCandidatesTool.ts) 决定候选补丁的裁决模式与记录 | [decisionEngineInjection](../tests/unit/decisionEngineInjection.test.ts) |
 | `decisionEnginePort` | 工具 A | — | 未提供且已开启决策模式时启动拒绝 | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) 注入候选裁决端口 | [decisionEngineInjection](../tests/unit/decisionEngineInjection.test.ts) |
@@ -183,20 +183,20 @@
 | 字段 | 归属 | 生成条件或来源 | 消费点 | 相关测试 |
 | --- | --- | --- | --- | --- |
 | `authZenEvaluator` | 安全 A | authZenPolicy 通过校验后由 ConfigFactory 构造 | [runtime](../src/kernel/composition/runtime.ts) 接入外部授权策略 | [authZenFloorPolicy](../tests/unit/authZenFloorPolicy.test.ts) |
-| `calibratedApproval` | 安全 A | CorePortsAssembler 按 calibratedAutonomy 装配 | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 裁决经过校准的审批 | [calibratedAutonomy](../tests/unit/calibratedAutonomy.test.ts) |
+| `calibratedApproval` | 安全 A | CorePortsAssembler 按 calibratedAutonomy 装配 | [agentStepAssembler](../src/kernel/composition/agentStepAssembler.ts) 裁决经过校准的审批 | [calibratedAutonomy](../tests/unit/calibratedAutonomy.test.ts) |
 | `capflowAssessor` | 安全 A | ConfigFactory 按 capflow 模式与策略装配 | [runWorkflowTool](../src/kernel/autonomy/tools/workflow/runWorkflowTool.ts) 评估工作流的信息流 | [configPathAndLoad](../tests/unit/configPathAndLoad.test.ts) |
 | `capflowInheritedTask` | 安全 C | 子任务从 SubagentRuntimeFactory 继承，执行时截断 | [stepToolCapflow](../src/kernel/core/stepToolCapflow.ts) 约束下级任务的输入 | [inheritedCfiWindow](../tests/unit/inheritedCfiWindow.test.ts) |
-| `spiller` | 工具 A | CorePortsAssembler 用 spill 和内联阈值创建 ToolResultSpiller | [toolResultPipeline](../src/kernel/core/loop/toolResultPipeline.ts) 外置过长工具结果 | [toolResultSpillFailSoft](../tests/unit/toolResultSpillFailSoft.test.ts) |
-| `attachmentSpiller` | 存储 A | 仅有 JSONL 存储位置时构造 SessionAttachmentSpiller | [toolResultPipeline](../src/kernel/core/loop/toolResultPipeline.ts) 外置会话附件 | [toolResultPipeline](../tests/unit/toolResultPipeline.test.ts) |
+| `spiller` | 工具 A | CorePortsAssembler 用 spill 和内联阈值创建 ToolResultSpiller | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 外置过长工具结果 | [toolResultSpillFailSoft](../tests/unit/toolResultSpillFailSoft.test.ts) |
+| `attachmentSpiller` | 存储 A | 仅有 JSONL 存储位置时构造 SessionAttachmentSpiller | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 外置会话附件 | [toolResultPipeline](../tests/unit/toolResultPipeline.test.ts) |
 | `discovery` | 工具 A | CorePortsAssembler 构造发现端口 | [toolSearchTool](../src/kernel/adapters/tool/meta/toolSearchTool.ts) 检索可用工具 | [toolSearch](../tests/unit/toolSearch.test.ts) |
 | `turnDiffTracker` | 工具 A | CorePortsAssembler 依 turnDiff 创建，false 时省略 | [runtime](../src/kernel/composition/runtime.ts) → [turnCompletionJudge](../src/kernel/core/loop/turnCompletionJudge.ts) 根据本轮变更执行完成检查 | [turnDiffReset](../tests/unit/turnDiffReset.test.ts) |
 | `hooks` | 工具 A | 随 turnDiff 装配的工具钩子 | [stepToolExecutor](../src/kernel/core/stepToolExecutor.ts) 在执行时运行钩子 | [turnDiffReset](../tests/unit/turnDiffReset.test.ts) |
-| `repoMapContext` | 上下文 A | 由共享索引池取得工作区引擎 | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) → [repoMapInjector](../src/kernel/context/repoMapInjector.ts) 生成仓库结构上下文 | [compositionDisposeRepoMap](../tests/unit/compositionDisposeRepoMap.test.ts) |
+| `repoMapContext` | 上下文 A | 由共享索引池取得工作区引擎 | [agentStepAssembler](../src/kernel/composition/agentStepAssembler.ts) → [repoMapInjector](../src/kernel/context/repoMapInjector.ts) 生成仓库结构上下文 | [compositionDisposeRepoMap](../tests/unit/compositionDisposeRepoMap.test.ts) |
 | `scratchpad` | 上下文 A | 工作区 FileScratchpad | [contextCompactor](../src/kernel/util/contextCompactor.ts) 压缩时保存草稿信息 | [configToolRegistryLateBinding](../tests/unit/configToolRegistryLateBinding.test.ts) |
-| `memoryExtractor` | 上下文 A | MemoryStackAssembler 按 memoryConsolidate 和模型装配 | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 提取并整理记忆 | [memoryExtractorPrompts](../tests/unit/memoryExtractorPrompts.test.ts) |
+| `memoryExtractor` | 上下文 A | MemoryStackAssembler 按 memoryConsolidate 和模型装配 | [agentStepAssembler](../src/kernel/composition/agentStepAssembler.ts) 提取并整理记忆 | [memoryExtractorPrompts](../tests/unit/memoryExtractorPrompts.test.ts) |
 | `budgetDegrade` | 模型 C | 预算路径提供的降级信号 | [repoMapInjector](../src/kernel/context/repoMapInjector.ts) 预算紧张时收缩仓库地图与检索 | [contextPolicyDegrade](../tests/unit/contextPolicyDegrade.test.ts) |
 | `lsp` | 工具 A | ConfigBuilder 从 lspServer 创建 | [configBuilder](../src/kernel/config/configBuilder.ts) → [writeChecks](../src/kernel/composition/tools/writeChecks.ts) 注册语言服务工具 | [lspWorkspaceBoundary](../tests/unit/lspWorkspaceBoundary.test.ts) |
-| `identity` | 安全 A | ConfigBuilder 从 agentIdentity 创建 | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 作为 CTA 签名器并支持身份工具 | [delegationWiring](../tests/contract/delegationWiring.test.ts) |
+| `identity` | 安全 A | ConfigBuilder 从 agentIdentity 创建 | [agentStepAssembler](../src/kernel/composition/agentStepAssembler.ts) 作为 CTA 签名器并支持身份工具 | [delegationWiring](../tests/contract/delegationWiring.test.ts) |
 | `reviewerModel` | 模型 A | reviewModel 指定路由，缺省使用主模型 | [runtime](../src/kernel/composition/runtime.ts) 为审查工具选择模型 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `embedding` | 上下文 A | EmbeddingStackAssembly 按语义召回配置创建 | [repoMapInjector](../src/kernel/context/repoMapInjector.ts) 为语义召回提供向量 | [semanticRecallConfig](../tests/unit/semanticRecallConfig.test.ts) |
 | `skillRegistry` | 扩展 A | SkillStackAssembler 注册显式和可发现技能 | [capabilityStackAssembler](../src/kernel/config/capabilityStackAssembler.ts) 查找可用技能 | [capabilityRegistry](../tests/unit/capabilityRegistry.test.ts) |
@@ -305,11 +305,11 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | 登记键 | 运行时成员 | 归属 | 默认与优先级 | 消费点 |
 | --- | --- | --- | --- | --- |
 | `ATTESTKERN_MEMORY_TRUSTED_ONLY` | `trustedMemoryOnly` | 上下文 B | 1 开启，缺省关闭 | [agent](../src/kernel/core/agent.ts) 仅采用可信记忆 |
-| `ATTESTKERN_MEMORY_PRIMER` | `memoryPrimerEnabled` | 上下文 B | 1 开启，缺省关闭 | [sessionInjector](../src/kernel/core/sessionInjector.ts) 决定是否加入记忆提示 |
-| `ATTESTKERN_SKILL_BUDGET_CHARS` | `skillBudgetChars` | 扩展 B | 注入预算优先，环境整数回退 12000 | [sessionInjector](../src/kernel/core/sessionInjector.ts) 限制技能注入字符数 |
-| `ATTESTKERN_REPO_MAP` | `repoMapEnabled` | 上下文 B | 0 关闭，缺省开启 | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 决定是否注入仓库地图 |
+| `ATTESTKERN_MEMORY_PRIMER` | `memoryPrimerEnabled` | 上下文 B | 1 开启，缺省关闭 | [sessionInjector](../src/kernel/context/sessionInjector.ts) 决定是否加入记忆提示 |
+| `ATTESTKERN_SKILL_BUDGET_CHARS` | `skillBudgetChars` | 扩展 B | 注入预算优先，环境整数回退 12000 | [sessionInjector](../src/kernel/context/sessionInjector.ts) 限制技能注入字符数 |
+| `ATTESTKERN_REPO_MAP` | `repoMapEnabled` | 上下文 B | 0 关闭，缺省开启 | [agentStepAssembler](../src/kernel/composition/agentStepAssembler.ts) 决定是否注入仓库地图 |
 | `ATTESTKERN_REVIEW_BLOCK` | `reviewBlock` | 核心 B | 1 开启，缺省关闭 | [turnCompletionJudge](../src/kernel/core/loop/turnCompletionJudge.ts) 控制审查对完成的阻断 |
-| `ATTESTKERN_CONTEXT_SHAPERS` | `contextShapersEnabled` | 上下文 B | 0 关闭，缺省开启 | [stepContextBuilder](../src/kernel/core/stepContextBuilder.ts) 决定是否整形上下文 |
+| `ATTESTKERN_CONTEXT_SHAPERS` | `contextShapersEnabled` | 上下文 B | 0 关闭，缺省开启 | [stepContextBuilder](../src/kernel/context/stepContextBuilder.ts) 决定是否整形上下文 |
 | `ATTESTKERN_PLANNING_GUARD` | `planningGuardEnabled` | 核心 B | 0 关闭，缺省开启 | [planningDirective](../src/kernel/core/planning/taskComplexityClassifier/planningDirective.ts) 控制计划提示 |
 | `ATTESTKERN_LOOPGUARD` | `loopGuardEnabled` | 核心 B | 0 关闭，缺省开启 | [loopGuard](../src/kernel/core/loop/loopGuard.ts) 控制循环保护 |
 | `ATTESTKERN_LOOP_MAX_MS` | `loopMaxMs` | 核心 B | 28800000，0 关闭，非法值警告回退 | [loopGuard](../src/kernel/core/loop/loopGuard.ts) 硬时限 |
@@ -317,9 +317,9 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | `ATTESTKERN_MAX_OUTPUT_TOKENS` | `maxOutputTokens` | 模型 B | 可选正整数，缺省未指定 | [agentLimits](../src/kernel/core/agentLimits.ts) 限制模型输出 |
 | `ATTESTKERN_TURN_TOKEN_BUDGET` | `turnTokenBudget` | 核心 B | 正的 SDK 值 > 环境正整数 > 0 | [agentLimits](../src/kernel/core/agentLimits.ts) 回合硬预算 |
 | `ATTESTKERN_TURN_SOFT_TOKEN_BUDGET` | `softTokenBudget` | 核心 B | 有硬限时取其 80% 向下取整且至少 1，否则环境非负数向下取整，回退 5000000 | [agentLimits](../src/kernel/core/agentLimits.ts) 回合软预算 |
-| `ATTESTKERN_CONTEXT_WINDOW` | `contextWindow` | 上下文 B | 可选正整数，缺省未指定 | [agentCompactor](../src/kernel/core/agentCompactor.ts) 约束压缩阈值 |
+| `ATTESTKERN_CONTEXT_WINDOW` | `contextWindow` | 上下文 B | 可选正整数，缺省未指定 | [agentCompactor](../src/kernel/composition/agentCompactor.ts) 约束压缩阈值 |
 | `ATTESTKERN_PROVENANCE_GUARD` | `provenanceGuard` | 安全 B | 空、0、false 关闭，1、true 强制，其他按模式解析，未知拒绝 | [stepToolExecutor](../src/kernel/core/stepToolExecutor.ts) 来源保护 |
-| `ATTESTKERN_TOOL_EXPOSURE` | `toolExposureMode` | 工具 B | 去空白转小写，off、monotonic 以外取 plan | [stepContextBuilder](../src/kernel/core/stepContextBuilder.ts) 控制工具暴露 |
+| `ATTESTKERN_TOOL_EXPOSURE` | `toolExposureMode` | 工具 B | 去空白转小写，off、monotonic 以外取 plan | [stepContextBuilder](../src/kernel/context/stepContextBuilder.ts) 控制工具暴露 |
 | `ATTESTKERN_PLANNING_MIN_CHARS` | `int` | 核心 B | 调用方回退 240 | [taskComplexityClassifier](../src/kernel/core/planning/taskComplexityClassifier.ts) 判定复杂任务的最少字符数 |
 | `ATTESTKERN_PLANNING_MIN_ACTIONS` | `int` | 核心 B | 调用方回退 1 | [taskComplexityClassifier](../src/kernel/core/planning/taskComplexityClassifier.ts) 判定复杂任务的最少动作数 |
 
@@ -357,9 +357,9 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | `ATTESTKERN_HOME` | 启动 A | [attestHome](../src/kernel/util/attestHome.ts) | 指定数据根目录，影响令牌文件等路径 |
 | `ATTESTKERN_INTENT_POLICY` | 安全 B | [configSnapshotComposer](../src/kernel/composition/configSnapshotComposer.ts) | off、shadow、enforce，缺省 shadow，未知档位启动拒绝 |
 | `ATTESTKERN_LOG_LEVEL` | 观测 B | [logger](../src/kernel/util/logger.ts) | 缺省 info，转为小写后选择级别 |
-| `ATTESTKERN_LONG_HORIZON` | 核心 B | [longHorizonCoordinator](../src/kernel/core/longHorizonCoordinator.ts) | 1 开，0 关，其他按任务复杂度判断 |
-| `ATTESTKERN_LONG_HORIZON_TASK` | 核心 A | [longHorizonCoordinator](../src/kernel/core/longHorizonCoordinator.ts) | 合法任务标识优先，否则由会话 ID 生成 |
-| `ATTESTKERN_LONG_HORIZON_VERIFY` | 核心 A | [longHorizonCoordinator](../src/kernel/core/longHorizonCoordinator.ts) | 可选验证命令，缺省无外加命令 |
+| `ATTESTKERN_LONG_HORIZON` | 核心 B | [longHorizonCoordinator](../src/kernel/autonomy/longHorizonCoordinator.ts) | 1 开，0 关，其他按任务复杂度判断 |
+| `ATTESTKERN_LONG_HORIZON_TASK` | 核心 A | [longHorizonCoordinator](../src/kernel/autonomy/longHorizonCoordinator.ts) | 合法任务标识优先，否则由会话 ID 生成 |
+| `ATTESTKERN_LONG_HORIZON_VERIFY` | 核心 A | [longHorizonCoordinator](../src/kernel/autonomy/longHorizonCoordinator.ts) | 可选验证命令，缺省无外加命令 |
 | `ATTESTKERN_MAINTENANCE` | 运维 B | [maintenanceRunner](../src/kernel/maintenance/maintenanceRunner.ts) | off、0、false 禁用维护，否则开启 |
 | `ATTESTKERN_MAINTENANCE_INTERVAL_HOURS` | 运维 B | [maintenanceRunner](../src/kernel/maintenance/maintenanceRunner.ts) | 有效环境值可覆盖巡检基值 6 小时 |
 | `ATTESTKERN_MCP_ALLOW_TOOL_CHANGES` | 宿主 B | [mcpToolIntegrity](../src/protocols/mcp/mcpToolIntegrity.ts) | 显式参数优先，1 允许工具变化，缺省拒绝变化 |
@@ -441,7 +441,7 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | 额外固定名称 | 归属 | 读取、声明或写入点 | 默认与用途 |
 | --- | --- | --- | --- |
 | `ATTESTKERN_SERVE_HOST` | 宿主 A | [serverAuthGuard](../src/kernel/security/serverAuthGuard.ts) | 守卫声明 HOST_ENV 和默认地址 127.0.0.1，未定位到该键读取 |
-| `ATTESTKERN_REASONING_POLICY` | 模型 B | [reasoningBudget](../src/kernel/util/reasoningBudget.ts) | off 关闭推理预算调节，默认 balanced |
+| `ATTESTKERN_REASONING_POLICY` | 模型 B | [reasoningBudget](../src/kernel/core/turn/reasoningBudget.ts) | off 关闭推理预算调节，默认 balanced |
 | `ATTESTKERN_MEDIA_PROCESS_CONCURRENCY` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/schema/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式配置优先，缺省 4，主装配路径也读取该环境键 |
 | `ATTESTKERN_MEDIA_MAX_FRAMES` | 工具 B | [mediaConfigResolver](../src/kernel/config/mediaConfigResolver.ts) | 显式优先，缺省 8 帧 |
 | `ATTESTKERN_MEDIA_MAX_DIMENSION` | 工具 B | [mediaConfigResolver](../src/kernel/config/mediaConfigResolver.ts) | 显式优先，缺省最大边 1024 |
@@ -475,7 +475,7 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | [egress-proxy.json](../defaults/egress-proxy.json) | 安全 B | [egressProxy](../src/kernel/adapters/sandbox/egressProxy.ts) | 出口代理基础参数 |
 | [endpoints.json](../defaults/endpoints.json) | 模型 A | [endpointDefaults](../src/kernel/util/endpointDefaults.ts) | 服务端点及适配器默认地址 |
 | [god-class-budget.json](../defaults/god-class-budget.json) | 门禁 B | [godClassCheck](../scripts/godClassCheck.ts) | 类职责检查的预算 |
-| [harness-texts.json](../defaults/harness-texts.json) | 展示 D | [harnessTexts](../src/kernel/util/harnessTexts/harnessTexts.ts) | 核心提示和运行文案 |
+| [harness-texts.json](../defaults/harness-texts.json) | 展示 D | [harnessTexts](../src/kernel/core/harnessTexts/harnessTexts.ts) | 核心提示和运行文案 |
 | [impure-static-allowlist.json](../defaults/impure-static-allowlist.json) | 门禁 C | [impureStaticCheck](../scripts/impureStaticCheck.ts) | 按名称核对静态成员例外 |
 | [injection-snapshot.json](../defaults/injection-snapshot.json) | 评估 C | — | 注入样例快照，只定位到注释引用，未确认自动执行 |
 | [interjection.json](../defaults/interjection.json) | 核心 D | [interjectionLexicon](../src/kernel/core/steering/interjectionLexicon.ts) | 插话词表，支持配置覆盖 |

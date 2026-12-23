@@ -8,7 +8,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 
-import { SkillSparsifier } from '../../src/foundation/skillSparsifier.ts';
+import { SkillSparsifier } from '../../src/kernel/context/skillSparsifier.ts';
 import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 
 const skill = (name: string, tags?: readonly string[]): Skill => {

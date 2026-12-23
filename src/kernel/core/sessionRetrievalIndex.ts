@@ -3,7 +3,7 @@ import type { RetrievalDoc } from '../../contracts/ports/retrieval/retrievalDoc.
 import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPort.ts';
 import type { RetrievalRole } from '../../contracts/ports/retrieval/retrievalRole.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
-import { log } from '../util/logger.ts';
+import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import { ContextualPrefixBuilder } from '../../foundation/contextualPrefixBuilder.ts';
 
 /**
@@ -28,6 +28,7 @@ export class SessionRetrievalIndex {
   public constructor(
     private readonly sessionId: string,
     private readonly retrieval?: RetrievalPort,
+    private readonly diagnostics?: Pick<HostLogger, 'warn'>,
   ) {}
 
   /**
@@ -105,7 +106,7 @@ export class SessionRetrievalIndex {
     if (ids.length === 0) return;
     if (this.retrieval.remove === undefined) {
       // fail-soft 但**不静默**：不能闭合就如实说，避免「已彻底回滚」被当成事实。
-      log.warn('session.retrieval.rewind_unsupported', {
+      this.diagnostics?.warn('session.retrieval.rewind_unsupported', {
         sessionId: this.sessionId,
         staleDocs: ids.length,
         backend: this.retrieval.name,
@@ -115,7 +116,7 @@ export class SessionRetrievalIndex {
     try {
       this.retrieval.remove(ids);
     } catch (error) {
-      log.warn('session.retrieval.rewind_failed', {
+      this.diagnostics?.warn('session.retrieval.rewind_failed', {
         sessionId: this.sessionId,
         staleDocs: ids.length,
         error: ErrorMessage.of(error),

@@ -11,8 +11,8 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
-import { StepContextBuilder } from '../../src/kernel/core/stepContextBuilder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
+import { StepContextBuilder } from '../../src/kernel/context/stepContextBuilder.ts';
 import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.ts';
 import type { ContextProjectionDeps } from '../../src/kernel/core/stepTypes/contextProjectionDeps.ts';
 import type { SessionEvent } from '../../src/index.ts';

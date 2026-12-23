@@ -10,11 +10,11 @@
 
 ## 入口
 
-宿主通过 `AttestKernel.create` 与 `runTask` 进入。`src/kernel/core/agent.ts` 持有会话，`src/kernel/core/stepRunner.ts` 负责模型调用边界。
+宿主通过 `AttestKernel.create` 与 `runTask` 进入。[组合层](../../src/kernel/composition/agent.ts)按实例绑定日志、编号、存储和回合装配服务，`src/kernel/core/agent.ts` 持有会话，`src/kernel/core/stepRunner.ts` 负责模型调用边界。
 
 [RuntimeStartupPorts](../../src/kernel/composition/runtimeStartupPorts.ts) 在启动时按类型化令牌绑定端口。核心直接使用装配结果。组合层提供 [Container](../../src/kernel/composition/container.ts)，宿主与扩展共享契约层的 [ServiceKey](../../src/contracts/ports/composition/serviceKey.ts) 和 [ServiceKeys](../../src/contracts/ports/composition/serviceKeys.ts)，保留 `/runtime` 入口。扩展自定义服务名只在扩展接口内解析。
 
-[AgentStepAssembler](../../src/kernel/core/agentStepAssembler.ts) 在每个回合分别装配模型调用、上下文投影和工具执行。内部契约要求写出每个字段。可选端口未启用时显式传入 `undefined`，漏传字段会导致类型检查失败。
+[AgentStepAssembler](../../src/kernel/composition/agentStepAssembler.ts) 在每个回合分别装配模型调用、上下文投影和工具执行。内部契约要求写出每个字段。可选端口未启用时显式传入 `undefined`，漏传字段会导致类型检查失败。
 
 | 消费者 | 依赖与生命周期 |
 | --- | --- |
@@ -22,7 +22,7 @@
 | `StepContextBuilder` | [投影](../../src/kernel/core/stepTypes/contextProjectionDeps.ts)只接收已装配的检索、代码图和指令服务。与模型共用[会话状态](../../src/kernel/core/stepTypes/stepSessionDeps.ts)和[本轮预算](../../src/kernel/core/stepTypes/stepBudgetDeps.ts)，续跑时复用请求指纹，新建工具结果计量器。 |
 | `StepToolExecutor` | [执行端口](../../src/kernel/core/stepTypes/toolBatchDeps.ts)、[安全证据](../../src/kernel/core/stepTypes/toolSecurityDeps.ts)和[输出处理](../../src/kernel/core/stepTypes/toolOutputDeps.ts)分别绑定。审批与指令通道共用挂起策略，审计和结果记录各自只接收所需字段。 |
 
-`/runtime` 的旧单参数构造器经 [LegacyStepBindings](../../src/kernel/core/legacyStepBindings.ts) 转换一次。生产装配直接传入模型参数和两个已装配的协作者。
+`/runtime` 的旧单参数构造器经 [LegacyStepBindings](../../src/kernel/composition/legacyStepBindings.ts) 转换一次。生产装配直接传入模型参数和两个已装配的协作者。
 
 ### 状态与收尾
 

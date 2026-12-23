@@ -35,7 +35,7 @@
       "reason": "/eval 提供检索融合与消融实验。"
     },
     {
-      "file": "src/kernel/core/api/checkpoint.ts",
+      "file": "src/kernel/adapters/storage/api/checkpoint.ts",
       "reason": "/maintenance 提供检查点管理。"
     },
     {

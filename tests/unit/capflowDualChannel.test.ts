@@ -18,8 +18,8 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { CapabilityLedger } from '../../src/kernel/security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../../src/kernel/security/capflowPolicy.ts';
-import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { LegacyStepBindings } from '../../src/kernel/composition/legacyStepBindings.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { ToolOutputLeak } from '../../src/kernel/core/loop/toolOutputLeak.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';

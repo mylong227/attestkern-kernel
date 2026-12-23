@@ -96,6 +96,30 @@ test('基线只减不增，等量替换不得抵消，修复后更新快照撤�
   assert.equal(app.check().status, 1);
 });
 
+test('核心到工具层和基础层到契约的引用不能靠存量表放行', () => {
+  const runner = 'src/kernel/core/runner.ts';
+  const leaf = 'src/foundation/pure.ts';
+  const app = fixture({
+    [runner]: "import '../util/logger.ts'; export type { Log } from '../util/logger.ts';",
+    'src/kernel/util/logger.ts': 'export type Log = string;',
+    [leaf]: "import type { Port } from '../contracts/port.ts';",
+    'src/contracts/port.ts': 'export type Port = string;',
+  });
+  const previous = [
+    `support runtime ${runner} -> src/kernel/util/logger.ts`,
+    `support type ${runner} -> src/kernel/util/logger.ts`,
+    `contract type ${leaf} -> src/contracts/port.ts`,
+  ].join('\n') + '\n';
+  app.write(baseline, previous);
+  const result = app.check('--update');
+  assert.equal(result.status, 1, result.text);
+  assert.match(result.text, /core 不得 import 具体实现 runtime/u);
+  assert.match(result.text, /core 不得 import 具体实现 type/u);
+  assert.match(result.text, /foundation 只能依赖 foundation/u);
+  assert.equal(app.read(baseline), previous);
+  assert.equal(app.read(doc), initial);
+});
+
 test('核心可用纯算法和契约，静态示例文本不计边，具体实现和未解析的实现路径均不能入基线', () => {
   const from = 'src/kernel/core/runner.ts';
   const app = fixture({

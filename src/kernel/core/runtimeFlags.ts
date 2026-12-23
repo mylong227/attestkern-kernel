@@ -3,8 +3,8 @@ import type { RuntimeFlagsPort } from '../../contracts/ports/runtime/runtimeFlag
 import {
 EnforcementModeResolver,
 type EnforcementMode,
-} from '../util/enforcementModeResolver.ts';
-import { log } from '../util/logger.ts';
+} from './turn/enforcementModeResolver.ts';
+import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import { ToolExposurePlanner, type ToolExposureMode } from './toolExposurePlanner.ts';
 
 /** 直接构造核心服务时与启动切片共用的策略缺省值。 */
@@ -135,12 +135,13 @@ export class RuntimeFlags implements RuntimeFlagsPort {
     fallback: number,
     min: number,
     env: NodeJS.ProcessEnv,
+    diagnostics?: Pick<HostLogger, 'warn'>,
   ): number {
     const raw = env[name];
     if (raw === undefined || raw.trim() === '') return fallback;
     const parsed = Number(raw);
     if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < min) {
-      log.warn('limitEnv.invalid', { name, raw, fallback });
+      diagnostics?.warn('limitEnv.invalid', { name, raw, fallback });
       return fallback;
     }
     return parsed;

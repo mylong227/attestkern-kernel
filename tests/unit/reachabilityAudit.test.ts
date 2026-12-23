@@ -67,6 +67,23 @@ const fixture = (): string => {
   return root;
 };
 
+test('默认 JSON 资源须真实存在，且不计入源码闭包', async () => {
+  const audit = await loadReachability();
+  const root = fixture();
+  try {
+    mkdirSync(join(root, 'defaults'));
+    writeFileSync(join(root, 'src', 'kernel', 'b.ts'),
+      "import data from '../../defaults/messages.json' with { type: 'json' };\nexport const b = data;\n");
+    assert.equal(audit.build(root).unresolvedSpecifiers, 1);
+    writeFileSync(join(root, 'defaults', 'messages.json'), '{}');
+    const report = audit.build(root);
+    assert.equal(report.unresolvedSpecifiers, 0);
+    assert.equal(report.entries[0]?.reachableFiles, 3);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('ReachabilityAudit：两套口径 / 入口映射 / 缺失 exports 目标 / 零入边', async () => {
   const audit = await loadReachability();
   const root = fixture();

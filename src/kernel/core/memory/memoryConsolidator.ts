@@ -1,6 +1,6 @@
 import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memoryExtractor/memoryExtractorPort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { log } from '../../util/logger.ts';
+import type { HostLogger } from '../../../contracts/ports/host/hostLogger.ts';
 import { EffectExecutor } from '../effects/effectExecutor.ts';
 
 /** 回合间增量记忆固化：复用抽取游标，先经 EffectExecutor，再记录效果事件。 */
@@ -14,6 +14,7 @@ export class MemoryConsolidator {
   public constructor(private readonly extractor: MemoryExtractorPort | undefined, private readonly options: {
     readonly effects?: Pick<EffectExecutor, 'writeFiles'>;
     readonly target?: string;
+    readonly diagnostics?: Pick<HostLogger, 'warn' | 'info'> | undefined;
     readonly onEvent?: (record: Readonly<Record<string, unknown>>) => void;
   } = {}) {}
 
@@ -33,7 +34,7 @@ export class MemoryConsolidator {
     if (events.length === 0) return 0;
     if (signal?.aborted === true) return 0;
     try {
-      const effects = this.options.effects ?? new EffectExecutor({});
+      const effects = this.options.effects ?? new EffectExecutor({}, this.options.diagnostics);
       const targets = this.options.target === undefined ? extractor.writeTargets ?? [] : [this.options.target];
       const added = await effects.writeFiles(targets, 'memory-consolidation', () =>
         extractor.consolidate(events, sessionId, { maxEvents: MemoryConsolidator.MAX_EVENTS_PER_RUN, signal }), sessionId);
@@ -42,7 +43,7 @@ export class MemoryConsolidator {
     } catch (error) {
       this.options.onEvent?.({ kind: 'memory-consolidation', outcome: 'failed' });
       // fail-soft：蒸馏失败不动游标（下次重试同段），但必须可观测。
-      log.warn('memory.background_consolidate.failed', {
+      this.options.diagnostics?.warn('memory.background_consolidate.failed', {
         sessionId,
         error: error instanceof Error ? error.message : String(error),
       });

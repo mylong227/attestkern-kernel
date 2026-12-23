@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
 import { testHost } from '../../../fixtures/testHost.ts';
-import type { RpcMessage } from '../../../../src/foundation/jsonRpc.ts';
+import type { RpcMessage } from '../../../../src/contracts/server/jsonRpc.ts';
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import { McpServer } from '../../../../src/protocols/mcp/mcpServer.ts';

@@ -79,7 +79,7 @@ export type { MutationGateReport } from './contracts/ports/eval/mutationGateRepo
 export { ContextualPrefixBuilder } from './foundation/contextualPrefixBuilder.ts';
 export { RetrievalFusion, RetrievalAblation } from './kernel/context/api/experiments.ts';
 export { RetrievalPoisoningGate } from './kernel/util/api/retrieval.ts';
-export type { ContextualPrefixOptions } from './contracts/ports/retrieval/contextualPrefixOptions.ts';
+export type { ContextualPrefixOptions } from './foundation/contextualPrefixOptions.ts';
 export type { GateCandidate } from './contracts/ports/retrieval/gateCandidate.ts';
 export type { RetrievalGatePolicy } from './contracts/ports/retrieval/retrievalGatePolicy.ts';
 export type { RetrievalGateProblemCode } from './contracts/ports/retrieval/retrievalGateProblemCode.ts';

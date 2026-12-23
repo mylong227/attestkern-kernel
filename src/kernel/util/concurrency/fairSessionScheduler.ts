@@ -26,7 +26,7 @@
  * @maturityEvidence tests/unit/fairSessionScheduler.test.ts
  */
 import type { FairSessionSchedulerOptions } from "./fairSessionScheduler/fairSessionSchedulerOptions.ts";
-import { LockError } from './lockError.ts';
+import { LockError } from '../../../foundation/concurrency/lockError.ts';
 export type { FairRunOptions } from "./fairSessionScheduler/fairRunOptions.ts";
 export type { FairSchedulerStats } from "./fairSessionScheduler/fairSchedulerStats.ts";
 export type { FairSessionSchedulerOptions } from "./fairSessionScheduler/fairSessionSchedulerOptions.ts";

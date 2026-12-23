@@ -7,7 +7,7 @@ StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
-import { TokenCount } from '../../util/api/tokens.ts';
+import { TokenCount } from '../../core/api/tokens.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { CancelledModelCallError } from './cancelledModelCallError.ts';
 import type { DelayFn } from "./retryingModel/delayFn.ts";

@@ -12,10 +12,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
+import { LegacyStepBindings } from '../../src/kernel/composition/legacyStepBindings.ts';
 import { MockModel } from '../../src/kernel/adapters/model/mockModel.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';

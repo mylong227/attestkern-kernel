@@ -1,4 +1,4 @@
-import { ContextPrefixMeter } from '../../util/contextPrefixMeter.ts';
+import { ContextPrefixMeter } from './contextPrefixMeter.ts';
 import { ModelRequestFingerprint } from '../modelRequestFingerprint.ts';
 import { TurnFailureLedger } from '../turnFailureLedger.ts';
 import type { ToolPlanState } from "./sessionScopedState/toolPlanState.ts";

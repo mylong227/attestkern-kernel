@@ -12,7 +12,7 @@ import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
 import { TextDiffSummary } from '../../../../foundation/textDiffSummary.ts';
 import { TextThreeWayMerge, TextMergeConflictMessage } from '../../../util/api/merge.ts';
 import { TextBom } from '../../../../foundation/textBom.ts';
-import { LockError } from '../../../util/api/readWriteLock.ts';
+import { LockError } from '../../../../foundation/concurrency/lockError.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { StringReplaceEditor } from './stringReplaceEditor.ts';
 import type { StringReplaceFailure, StringReplaceSuccess } from './stringReplaceEditor.ts';

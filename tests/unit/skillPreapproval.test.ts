@@ -34,7 +34,7 @@ import {
   Runtime,
   SilentEventPort,
 } from '../../src/index.ts';
-import { ToolGate } from '../../src/kernel/core/toolGate.ts';
+import { ToolGate } from '../../src/kernel/composition/toolGate.ts';
 import { SkillPreapprovalLedger } from '../../src/kernel/security/skillPreapprovalLedger.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';

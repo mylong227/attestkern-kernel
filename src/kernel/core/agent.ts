@@ -13,22 +13,16 @@ import type { HostEnv } from '../../contracts/ports/host/hostEnv.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { ConfigView } from '../../contracts/ports/config/configSections/configView.ts';
 import { TokenEstimatorCalibrator } from '../../foundation/tokenEstimatorCalibrator.ts';
-import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
-import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
-import { Id } from '../util/id.ts';
-import { log, Logger } from '../util/logger.ts';
-import { WorkspaceIdentity } from '../util/workspaceIdentity.ts';
+import { EnforcementModeResolver } from './turn/enforcementModeResolver.ts';
 import type { SessionTurnInput } from "./agent/sessionTurnInput.ts";
 import { AgentSessionRuntime } from './agentSessionRuntime.ts';
-import { AgentStepAssembler, type AgentStepAssemblerDeps } from './agentStepAssembler.ts';
+import type { AgentStepAssemblerDeps } from './agentStepAssembler/agentStepAssemblerDeps.ts';
+import type { AgentBindings } from './agent/agentBindings.ts';
 import { AgentTurnFinalizer } from './agentTurnFinalizer.ts';
 import { AgentTurnSetup } from './agentTurnSetup.ts';
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import { AgentResultMapper } from './agent/agentResultMapper.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
-import { CheckpointManager } from './checkpointManager.ts';
-import { EffectJournal } from './effectJournal.ts';
-import { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
 import {
 PlanningDirective,
 TaskComplexityClassifier,
@@ -37,7 +31,7 @@ import { RunManifestBuilder } from './runManifestBuilder.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
 import type { Session } from './session/session.ts';
 import { SessionStateStore } from './session/sessionStateStore.ts';
-import { SessionInjector } from './sessionInjector.ts';
+import { EventFactory } from './eventFactory.ts';
 import { SessionRecorder } from './sessionRecorder.ts';
 import { InterjectionClassifier, type InterjectionDecision } from './steering/interjectionClassifier.ts';
 import { InterjectionLexicon } from './steering/interjectionLexicon.ts';
@@ -83,28 +77,11 @@ export class Agent implements AgentPort {
    * 会话级跨回合状态（前缀计量 / 工具稳定集）。Agent 实例持有，无进程级静态状态；
    * Runtime 之间、Agent 之间天然隔离。
    */
-  private readonly sessionStates = new SessionStateStore(
-    SessionStateStore.MAX_SESSIONS,
-    (sessionId) => this.sessions.has(sessionId),
-  );
+  private readonly sessionStates: SessionStateStore;
   /** 回合中 steering 队列（A8）：只入队，TurnRunner 在步边界消费。 */
   public readonly steering = new SteeringQueue();
-  /**
-   * 会话开场注入器（技能 + 可选长期记忆 primer）。
-   *
-   * 2026-10-03 拆分：这三项注入此前是本类的 5 个私有方法，把 `Agent` 推过编码标准的上帝类阈值
-   * （>25 方法）。它们只做「往 recorder 追加 system 事件」、依赖面只有技能注册表与长期记忆端口，
-   * 与主循环无耦合 ⇒ 拆到 `SessionInjector`，`Agent` 回到 23 个方法。
-   */
-  private readonly injector: SessionInjector;
   /** 跨回合复用的装配依赖。会话状态、取消信号和持久化器在 open 后绑定。 */
   private readonly stepAssembly: AgentStepAssemblerDeps;
-  /**
-   * 长时程协议协调器（P0-2/P1-2，2026-10-24）：复杂任务开场 ensure 状态件并注入极简 primer，
-   * 回合末把进度追加到 `.attestkern/tasks/<slug>/progress.md`，完成闸门外层补一道收尾检查清单。
-   * 每会话记录在回合结束即释放（不跨回合持有状态）。
-   */
-  private readonly longHorizon: LongHorizonCoordinator;
   /** 委托调用预算（每个 Agent 一份；无 token 时 undefined）。 */
   private readonly delegationUsage: DelegationUsage | undefined;
   /** 回合收尾协作者（R7 上帝类收口）：缓存读数/守卫、落盘反登记、进化闭环、失败留痕。 */
@@ -118,8 +95,7 @@ export class Agent implements AgentPort {
   public constructor(
     /** 运行时组合根：提供模型、工具、审批、沙箱、存储、事件总线等全部依赖。 */
     private readonly runtime: AttestRuntime,
-    /** 可选技能注册表：会话启动时按 prompt 匹配命中技能，渲染为 system 事件注入。 */
-    skills?: SkillRegistryPort,
+    private readonly bindings: AgentBindings,
   ) {
     // 阶段 1 / M1：运维旋钮取组合根注入的启动期快照；缺注入按确定性空表解析（全默认口径）。
     this.flags = RuntimeFlags.resolve(runtime.flags);
@@ -127,41 +103,10 @@ export class Agent implements AgentPort {
     // 阶段4-d-5-c（最终批）：env 读取只走宿主端口（runtime.host.env）/ envSnapshot 注入；
     // 直接构造 Agent 且无宿主的夹具按确定性空表（全默认口径），core 不再读进程 env。
     this.envPort = runtime.host?.env;
-    this.environment = runtime.envSnapshot ?? Object.freeze({ ...(this.envPort?.current() ?? {}) });
-    // 缺省复用启动时装配的 ResolvedConfig.skillRegistry，保持工作区技能授权范围一致。
-    // 为什么必须在这里兜底，而不是要求每个调用点显式传：实测 11 个 `new Agent(runtime)` 调用点里
-    // **只有 1 个**（server 的 agentRuntimeHost）传了技能注册表 ⇒ 配置文件/CLI 受种的技能在
-    // CLI、子代理、工作流、eval 等全部路径上**从不注入**（声明支持、全链路静默失效）。
-    // 默认取运行时这份之后，任何新增调用点都不会再漏，也不需要各自记住这件事。
-    this.injector = new SessionInjector({
-      skills: skills ?? this.sections.platform.skillRegistry,
-      longTermMemory: runtime.longTermMemory,
-      ...(this.sections.memory.longTermMemoryScope !== undefined
-        ? { memoryScopeId: this.sections.memory.longTermMemoryScope }
-        : {}),
-      trustedOnly: this.flags.trustedMemoryOnly,
-      flags: this.flags,
-      // R7 技能预授权（SEP-2640 `allowed-tools`）：运行时组合根持有的台账，
-      // 每回合注入后登记受信技能的预授权；未接线时零行为变更。
-      ...(runtime.skillPreapproval !== undefined
-        ? { skillPreapproval: runtime.skillPreapproval }
-        : {}),
-    });
-    const autoCheckpoints = new CheckpointManager(runtime.storage, {
-      workspaceRoot: this.sections.workspace.workspaceRoot,
-      // 2026-12-12 CR3：自动恢复（`resume` 里的 `autoCheckpoints.recover`）必须能重放**文件**侧
-      // 回滚。检查点回滚日志可能是带 `GitWorkspaceSnapshot` 的 checkpoint 工具写下的
-      // （beforeFiles/afterFiles 非空）；这里不注入快照端口时，`restore` 必抛 NOT_CONFIGURED，
-      // 日志永不删除 ⇒ 该会话此后每次 resume 都在开场失败（只能手工删日志）。
-      ...(runtime.workspaceSnapshot !== undefined ? { snapshotter: runtime.workspaceSnapshot } : {}),
-    });
-    this.sessions = new AgentSessionRuntime(runtime.storage, runtime.events, autoCheckpoints);
-    this.longHorizon = new LongHorizonCoordinator({
-      workspaceRoot: this.sections.workspace.workspaceRoot,
-      verificationRunner: runtime.verificationRunner,
-      // 阶段4-d-5：生效环境取注入快照（envSnapshot / 宿主端口），core 不再自行读进程 env。
-      env: this.environment,
-    });
+    this.environment = bindings.environment;
+    const autoCheckpoints = bindings.checkpoints;
+    this.sessions = new AgentSessionRuntime(runtime.storage, runtime.events, autoCheckpoints, undefined, bindings.log);
+    this.sessionStates = new SessionStateStore(SessionStateStore.MAX_SESSIONS, (id) => this.sessions.has(id), bindings.log);
     this.delegationUsage =
       this.sections.security.delegationUsage ??
       AgentResultMapper.delegationUsageOf(this.sections.security.delegation);
@@ -174,7 +119,7 @@ export class Agent implements AgentPort {
       capflowInheritedTask: this.sections.security.capflowInheritedTask,
       repoMapEnabled: this.flags.repoMapEnabled,
       reviewBlock: this.flags.reviewBlock,
-      longHorizon: this.longHorizon,
+      longHorizon: this.bindings.longHorizon,
       steering: this.steering,
     };
     // M117 配置孤儿清偿：interjection 段解析成唯一词表实例（缺省纯出厂词表，行为不变）；
@@ -183,8 +128,9 @@ export class Agent implements AgentPort {
     // R7 上帝类收口：回合收尾横切面（缓存读数/守卫、落盘反登记、进化闭环、失败留痕）
     // 收进独立协作者——Agent 只保留编排。
     this.finalizer = new AgentTurnFinalizer({
+      diagnostics: bindings.log,
       runtime,
-      longHorizon: this.longHorizon,
+      longHorizon: this.bindings.longHorizon,
       sessions: this.sessions,
       steering: this.steering,
     });
@@ -271,7 +217,7 @@ export class Agent implements AgentPort {
     sessionId: string,
     mode: 'run' | 'resume' | 'fork',
   ): string {
-    this.injector.open(recorder, eventLog, prompt, sessionId);
+    this.bindings.injector.open(recorder, eventLog, prompt, sessionId);
     const { security, tools, workspace, model } = this.sections;
     const rbac = security.rbac;
     const builder = this.runtime.policySnapshotBuilder;
@@ -305,7 +251,7 @@ export class Agent implements AgentPort {
       // `D:\x` / `D:/x` / 跑测子目录三种拼写，导致侧栏按项目归类失准（2026-10-07 用户报）。
       // 同时记模型名：`mock` 会话必须能在列表/统计里被识别出来（本机 152 个会话里 144 个是 mock）。
       const manifest = RunManifestBuilder.build({
-        workspace: WorkspaceIdentity.normalize(workspace.workspaceRoot),
+        workspace: this.bindings.workspace,
         model: this.runtime.model.name,
         ...(model.reasoning !== undefined ? { reasoning: model.reasoning } : {}),
         planMode: workspace.planMode === true,
@@ -315,7 +261,7 @@ export class Agent implements AgentPort {
         policySnapshotHash: policySnapshot.snapshotHash,
       });
       recorder.sessionMeta(
-        WorkspaceIdentity.normalize(workspace.workspaceRoot),
+        this.bindings.workspace,
         this.runtime.model.name,
         manifest,
       );
@@ -334,7 +280,7 @@ export class Agent implements AgentPort {
       });
     }
     if (previous !== undefined && previous !== policySnapshot.snapshotHash) {
-      log.info('config.policy.updated', { source: mode, previous, current: policySnapshot.snapshotHash });
+      this.bindings.log.info('config.policy.updated', { source: mode, previous, current: policySnapshot.snapshotHash });
     }
     return policySnapshot.snapshotHash;
   }
@@ -369,7 +315,7 @@ export class Agent implements AgentPort {
     files?: readonly FileAttachment[],
     sessionId?: string,
   ): Promise<AgentResult> {
-    return this.continueSession({ prompt, sessionId: sessionId ?? Id.id('sess'), images, files, explicit: sessionId !== undefined });
+    return this.continueSession({ prompt, sessionId: sessionId ?? this.bindings.ids.next('sess'), images, files, explicit: sessionId !== undefined });
   }
 
   /**
@@ -429,7 +375,7 @@ export class Agent implements AgentPort {
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
-    return this.continueSession({ sourceId: sourceSessionId, prompt, sessionId: Id.id('sess'), images, files });
+    return this.continueSession({ sourceId: sourceSessionId, prompt, sessionId: this.bindings.ids.next('sess'), images, files });
   }
 
   /**
@@ -494,8 +440,8 @@ export class Agent implements AgentPort {
     const { sourceId, prompt, sessionId, images, files, resumes } = input;
     const mode: 'run' | 'resume' | 'fork' =
       sourceId === undefined ? 'run' : sessionId === sourceId ? 'resume' : 'fork';
-    const run = () => this.withEnvSnapshot(this.environment, () => log.withTrace(Logger.nextTraceId(sessionId), async () => {
-      log.info('session.start', { sessionId, mode, sourceId });
+    const run = () => this.withEnvSnapshot(this.environment, () => this.bindings.log.withTrace(this.bindings.log.nextTraceId(sessionId), async () => {
+      this.bindings.log.info('session.start', { sessionId, mode, sourceId });
       const eventLog = new AppendOnlyEventLog();
       if (input.explicit && (await this.runtime.storage.load(sessionId)).length > 0) {
         throw new AttestError(ErrorCode.CONFLICT, '会话已存在，请使用 resume 续跑');
@@ -521,14 +467,14 @@ export class Agent implements AgentPort {
         eventLog,
         this.runtime.events,
         sessionId,
+        new EventFactory(this.bindings.ids),
+        this.bindings.log,
         this.runtime.retrieval,
       );
       // 效果日志：崩溃恢复对账（一次接入缺省开；Agent 直构默认关）。
       const effectJournal =
         this.sections.security.effectJournal === true
-          ? EffectJournal.open(
-              EffectJournal.pathFor(this.sections.workspace.workspaceRoot, sessionId),
-            )
+          ? this.bindings.openEffects(sessionId)
           : undefined;
       // 阶段3.2-c：台账从注入工厂开启（AAT §6.4；缺工厂即 fail-closed，不静默跳过单次授权）。
       const ledgerFactory = this.runtime.authorizationLedgerFactory;
@@ -545,7 +491,7 @@ export class Agent implements AgentPort {
             policySnapshotHash = this.openSession(rec, log, text, id, turnMode);
           },
           requirePlanning: (text, rec) => this.maybeRequirePlanning(text, rec),
-          beginLongHorizon: (text, rec, id) => this.longHorizon.begin(text, rec, id),
+          beginLongHorizon: (text, rec, id) => this.bindings.longHorizon.begin(text, rec, id),
           resolveInterrupted: (call) => effectJournal?.explain(call.callId),
           approvals: this.runtime.approvals,
         },
@@ -554,6 +500,7 @@ export class Agent implements AgentPort {
       const effort = AgentTurnSetup.executorReasoningEffort(
         this.sections.model.reasoning,
         effectivePrompt,
+        this.environment,
       );
       // 开场信息就绪。登记、装配、执行和收尾共用一个资源生命周期。
       const finished = await this.runSessionTurn({
@@ -563,7 +510,7 @@ export class Agent implements AgentPort {
       }, persistedEventCount);
       const outcome = finished.outcome;
       const persistenceError = finished.persistenceError;
-      log.info('session.end', {
+      this.bindings.log.info('session.end', {
         sessionId,
         steps: outcome.steps,
         hasText: outcome.finalText !== undefined,
@@ -605,7 +552,7 @@ export class Agent implements AgentPort {
       this.runtime.retrieval.retainSession?.(sessionId);
       session.beginTurn();
       const signal = opened.entry.cancel.toAbortSignal();
-      runner = AgentStepAssembler.assemble(this.stepAssembly, {
+      runner = this.bindings.assemble(this.stepAssembly, {
         ...turn, signal, persister: opened.entry.persister, sessionState: session.state,
       });
       opened.bindRunner(runner);

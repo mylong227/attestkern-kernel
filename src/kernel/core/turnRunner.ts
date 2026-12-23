@@ -10,8 +10,7 @@ import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiff
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
-import { log } from '../util/logger.ts';
+import { HarnessTexts } from './harnessTexts/harnessTexts.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { EvidenceLedger } from './evidenceLedger.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
@@ -127,7 +126,7 @@ export class TurnRunner {
     this.closer = new TurnCloser({
       emitTurnDiff: (sessionId) => this.emitTurnDiff(sessionId),
       consolidateMemory: () => this.consolidateMemory(),
-    });
+    }, this.recorder.diagnostics);
     this.autoCheckpoints = services.autoCheckpoints;
     this.steering = options.steering;
     this.completionJudge = new TurnCompletionJudge({
@@ -151,7 +150,7 @@ export class TurnRunner {
 
   /** 运行一个回合。 */
   public async run(context: ToolContext): Promise<TurnOutcome> {
-    log.debug('turn.start', { maxSteps: this.maxSteps });
+    this.recorder.diagnostics?.debug('turn.start', { maxSteps: this.maxSteps });
     // 2026-11-11 审计 P1：取消可能发生在** hydrate/构造阶段**（resume 在 `await storage.load`
     // 时按 Stop、或进程 shutdown），此时令牌在回合开始前就已取消。旧实现只在模型/工具适配器
     // 内部看 signal，而本地模型/mock 未必看 ⇒ 取消被静默吞掉、回合照常产出「完成」结果。
@@ -247,7 +246,7 @@ export class TurnRunner {
       );
       if (!verdict.ok) {
         claim.verificationState = 'unverified';
-        log.warn('turn.citation.missing', { reason: verdict.reason ?? 'no-citation' });
+        this.recorder.diagnostics?.warn('turn.citation.missing', { reason: verdict.reason ?? 'no-citation' });
       }
     }
     return this.closer.close({
@@ -273,7 +272,7 @@ export class TurnRunner {
         return await this.stepRunner.run(context);
       } catch (err) {
         if (err instanceof BudgetExceededError || err instanceof TokenBudgetExceededError) {
-          log.warn('turn.budget_exceeded', { steps: progress.steps, usageTokens: this.spentTokens });
+          this.recorder.diagnostics?.warn('turn.budget_exceeded', { steps: progress.steps, usageTokens: this.spentTokens });
           this.recorder.system(HarnessTexts.runtime('budgetExceededNotice'));
           return { reason: err instanceof BudgetExceededError ? TurnStopReason.usdBudget : TurnStopReason.tokenBudget };
         }
@@ -284,7 +283,7 @@ export class TurnRunner {
         const attempt = progress.reserveRetry();
         if (attempt === undefined) throw err;
         this.stepRunner.resetStream?.(attempt + 1);
-        log.warn('turn.step_retry', { steps: progress.steps, attempt, status: err.status });
+        this.recorder.diagnostics?.warn('turn.step_retry', { steps: progress.steps, attempt, status: err.status });
         this.recorder.system(HarnessTexts.runtime('stepRetryNotice', {
           message: err.message,
           attempt: String(attempt),
@@ -314,7 +313,7 @@ export class TurnRunner {
       return false;
     }
     envelope.markStopped();
-    log.warn('turn.envelope_exceeded', { envelopeUsd: envelope.limit });
+    this.recorder.diagnostics?.warn('turn.envelope_exceeded', { envelopeUsd: envelope.limit });
     this.recorder.system(
       HarnessTexts.runtime('turnEnvelopeExceeded', { envelope: String(envelope.limit) }),
     );
@@ -328,7 +327,7 @@ export class TurnRunner {
    * @returns 达到止损线为 true。
    */
   private emptyStallReached(consecutiveEmpty: number, steps: number): boolean {
-    log.warn('turn.empty_step', {
+    this.recorder.diagnostics?.warn('turn.empty_step', {
       step: steps,
       consecutiveEmpty,
       maxConsecutiveEmpty: TurnProgress.MAX_CONSECUTIVE_EMPTY,
@@ -445,7 +444,7 @@ export class TurnRunner {
     try {
       await this.autoCheckpoints.snapshot(sessionId, 'auto');
     } catch (error) {
-      log.warn('turn.autocheckpoint.failed', {
+      this.recorder.diagnostics?.warn('turn.autocheckpoint.failed', {
         steps,
         error: ErrorMessage.of(error),
       });
@@ -505,12 +504,12 @@ export class TurnRunner {
         return false;
       }
       nudgedViolations.add(decision.violation);
-      log.warn('turn.loopguard.nudge', { violation: decision.violation });
+      this.recorder.diagnostics?.warn('turn.loopguard.nudge', { violation: decision.violation });
       // synthetic=true：模型要看到 nudge，但工具暴露 / repo-map 的「任务文本」推导必须跳过它。
       this.recorder.user(decision.message, undefined, undefined, true);
       return false;
     }
-    log.warn('turn.loopguard.abort', { violation: decision.violation });
+    this.recorder.diagnostics?.warn('turn.loopguard.abort', { violation: decision.violation });
     return true;
   }
 
@@ -545,7 +544,7 @@ export class TurnRunner {
       // 蒸馏失败（模型错误/解析失败）不致命：手动 remember 仍可用，跳过本回合自动沉淀。
       // 但必须可观测（2026-10-27 审计收口）：否则「记忆在沉淀」是假象，配置错/持续 4xx
       // 会长期无声失败。
-      log.warn('memory.consolidate.failed', {
+      this.recorder.diagnostics?.warn('memory.consolidate.failed', {
         error: ErrorMessage.of(error),
       });
     }

@@ -13,7 +13,7 @@ import { ToolCallPairing } from '../../../../src/kernel/core/loop/toolCallPairin
 import { ToolTargets } from '../../../../src/kernel/core/toolTargets.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
-import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import type { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 
 /** 记录落盘调用的会话记录器桩。 */
 class RecorderStub {

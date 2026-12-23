@@ -7,7 +7,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { FairSessionScheduler } from '../../src/kernel/util/concurrency/fairSessionScheduler.ts';
-import { LockError } from '../../src/kernel/util/concurrency/lockError.ts';
+import { LockError } from '../../src/foundation/concurrency/lockError.ts';
 
 /** 可手动兑现的闸门。 */
 const deferred = (): { readonly promise: Promise<void>; readonly resolve: () => void } => {

@@ -7,7 +7,7 @@ import { ChildProcessEnvironment } from '../../src/kernel/config/childProcessEnv
 import { EgressPolicy } from '../../src/kernel/security/egressPolicy.ts';
 import { SsrfGuard } from '../../src/kernel/security/ssrfGuard.ts';
 import { WorktreeOps } from '../../src/kernel/subagent/worktreeOps.ts';
-import { KeyedReadWriteLock } from '../../src/kernel/util/concurrency/keyedReadWriteLock.ts';
+import { KeyedReadWriteLock } from '../../src/foundation/concurrency/keyedReadWriteLock.ts';
 import { AttestCliLocator } from '../../src/kernel/security/attestCliLocator.ts';
 
 test('同一路径的信任决策按读取内容和授权记录隔离，授权写入失败保持受限', () => {

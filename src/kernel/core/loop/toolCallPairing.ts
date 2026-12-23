@@ -1,7 +1,6 @@
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolErrorCode } from '../../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
 import type { ToolResultMachineFields } from '../../../contracts/ports/tool/tool/toolResultMachineFields.ts';
-import { log } from '../../util/logger.ts';
 import type { SessionRecorder } from '../sessionRecorder.ts';
 import type { RecordableToolResult } from "./toolCallPairing/recordableToolResult.ts";
 import { ToolCallStager } from './toolCallStager.ts';
@@ -22,6 +21,10 @@ export class ToolCallPairing {
    * @param recorder 会话记录器（真正落事件）。
    */
   public constructor(private readonly recorder: SessionRecorder) {}
+
+  public get diagnostics(): SessionRecorder['diagnostics'] {
+    return this.recorder.diagnostics;
+  }
 
   /**
    * 暂存 tool_call 事件。
@@ -116,7 +119,7 @@ export class ToolCallPairing {
    * @returns 恒 false（调用方直接 return）。
    */
   public reject(call: ToolCall, text: string, event: string, errorCode?: ToolErrorCode): false {
-    log.warn(event, { tool: call.name, callId: call.id, error: text });
+    this.recorder.diagnostics?.warn(event, { tool: call.name, callId: call.id, error: text });
     this.stageCall(call);
     this.stageFailure(call, text, errorCode);
     return false;

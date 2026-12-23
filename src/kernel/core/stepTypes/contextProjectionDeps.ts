@@ -8,9 +8,11 @@ import type { ResolvedContextPolicy } from '../../../contracts/ports/config/reso
 import type { ProjectInstructionsLoaderPort } from '../../../contracts/ports/context/projectInstructionsLoaderPort.ts';
 import type { StepSessionDeps } from './stepSessionDeps.ts';
 import type { StepBudgetDeps } from './stepBudgetDeps.ts';
+import type { MessageCompactor } from './messageCompactor.ts';
 
 /** 构造上下文时可见的工具、检索和指令来源。 */
-export interface ContextProjectionDeps extends StepSessionDeps, StepBudgetDeps {
+export interface ContextProjectionDeps extends StepSessionDeps, Omit<StepBudgetDeps, 'compactor'> {
+  readonly compactor: MessageCompactor | undefined;
   /** 工具端口（列举 + 执行）。 */
   readonly tools: ToolPort;
   /**

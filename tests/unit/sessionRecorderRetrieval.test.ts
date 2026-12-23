@@ -12,10 +12,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { Bm25MemoryIndex } from '../../src/kernel/adapters/retrieval/bm25MemoryIndex.ts';
-import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { eventFactory } from '../../src/kernel/composition/eventFactory.ts';
 
 test('resume：构造时回填历史检索索引（memory_search 能召回旧会话内容）', () => {
   const log = new AppendOnlyEventLog();

@@ -4,7 +4,7 @@ import { BackgroundJobRegistry } from '../../adapters/tool/shell/backgroundJobRe
 import { ShellJobTool } from '../../adapters/tool/shell/shellJobTool.ts';
 import type { SubagentPortSeed } from '../../../contracts/ports/config/subagentPortSeed.ts';
 import { CodeExecutorTool } from '../../adapters/tool/code/codeExecutorTool.ts';
-import { ToolGate } from '../../core/toolGate.ts';
+import { ToolGate } from '../toolGate.ts';
 import type { ToolPackage } from '../../adapters/tool/toolPackage.ts';
 import { ToolPackageInstaller } from '../../adapters/tool/toolPackageInstaller.ts';
 

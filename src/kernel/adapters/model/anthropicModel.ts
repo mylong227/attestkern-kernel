@@ -10,7 +10,7 @@ ModelToolSpec,
 ModelUsage,
 StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
-import { ModelFinishReasons } from '../../util/api/tokens.ts';
+import { ModelFinishReasons } from '../../../foundation/modelFinishReasons.ts';
 import {
 AnthropicCacheBreakpoints,
 type AnthropicWireBlock,

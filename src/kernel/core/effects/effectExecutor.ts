@@ -13,7 +13,7 @@
  * 工具路径不重复包一层：`ShellTool` 已由 `ToolExecutionGate` 统一门禁，重复裁决只会
  * 让“同一命令两次 check”成为新的不一致源。
  */
-import { log } from '../../util/logger.ts';
+import type { HostLogger } from '../../../contracts/ports/host/hostLogger.ts';
 export type { EffectDecisionRecord } from "./effectExecutor/effectDecisionRecord.ts";
 export { EffectDeniedError } from "./effectExecutor/effectDeniedError.ts";
 export type { EffectExecutorOptions } from "./effectExecutor/effectExecutorOptions.ts";
@@ -30,7 +30,7 @@ export class EffectExecutor {
   /**
    * @param options 沙箱与审计出口。
    */
-  public constructor(private readonly options: EffectExecutorOptions = {}) {}
+  public constructor(private readonly options: EffectExecutorOptions = {}, private readonly diagnostics?: Pick<HostLogger, 'info'>) {}
 
   /**
    * 裁决一个副作用；拒绝即抛 `EffectDeniedError`。
@@ -108,7 +108,7 @@ export class EffectExecutor {
       this.options.onDecision(record);
       return;
     }
-    log.info('effect.decision', {
+    this.diagnostics?.info('effect.decision', {
       kind: record.kind,
       purpose: record.purpose,
       target: record.target,

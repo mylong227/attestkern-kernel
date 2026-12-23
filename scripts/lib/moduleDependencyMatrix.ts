@@ -112,8 +112,13 @@ export class ModuleDependencyMatrix {
       const mode = graph === 'runtime' || graph === 'capabilities' ? '运行时' : '计入类型后';
       lines.push(`- ${scope}，${mode}有 ${components.length} 个多模块强连通分量${names.length ? '，涉及 ' + names.join(' | ') : ''}。`);
     }
+    const total = (from: string, to: string): number => {
+      const edges = this.rows.get(from)?.get(to);
+      return edges ? edges.runtime + edges.type : 0;
+    };
+    lines.push(`- 核心到旧工具层 ${total('runtime-core', 'kernel-util')} 条，基础层到契约 ${total('foundation', 'contracts')} 条。两项均含类型引用，不能登记为存量。`);
     const count = (prefix: string) => this.baseline.filter(line => line.startsWith(prefix)).length;
-    lines.push(`- [存量明细](../scripts/module-dependencies.baseline.txt)含 ${count('internal ')} 条内部路径引用、${count('support ')} 条核心对既有工具层的引用、${count('contract ')} 条基础层对契约类型的引用、${count('cycle ')} 条分图登记的成环模块边。`);
+    lines.push(`- [存量明细](../scripts/module-dependencies.baseline.txt)含 ${count('internal ')} 条内部路径引用、${count('cycle ')} 条分图登记的成环模块边。`);
     return lines;
   }
 
@@ -123,8 +128,7 @@ export class ModuleDependencyMatrix {
     const target = owner(to);
     const key = `${kind} ${from} -> ${to}`;
     if (source === 'runtime-core' && target !== 'runtime-core' && target !== 'contracts' && target !== 'foundation') {
-      if (target === 'kernel-util') this.debt.add('support ' + key);
-      else this.coreViolations.push(`core 不得 import 具体实现 ${key}`);
+      this.coreViolations.push(`core 不得 import 具体实现 ${key}`);
     }
     if (!source || !target) {
       this.violations.push('依赖未登记模块 ' + key);
@@ -147,7 +151,6 @@ export class ModuleDependencyMatrix {
     const counts = row.get(target) ?? { runtime: 0, type: 0 };
     counts[kind]++;
     row.set(target, counts);
-    if (source === 'foundation' && target === 'contracts' && kind === 'type') this.debt.add('contract ' + key);
     if (surface) {
       if (!manifest.namedEntries.has(to) || !surface.consumers.some(id => id === source)) this.debt.add('internal ' + key);
       return;

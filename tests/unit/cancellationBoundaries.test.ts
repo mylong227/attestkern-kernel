@@ -12,17 +12,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
-import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
+import { LegacyStepBindings } from '../../src/kernel/composition/legacyStepBindings.ts';
+import { StepRunner } from '../../src/kernel/composition/stepRunner.ts';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/core/harnessTexts/harnessTexts.ts';
 import { ToolExecutionGuard } from '../../src/kernel/core/loop/toolExecutionGuard.ts';
 import { ToolScheduler } from '../../src/kernel/core/loop/toolScheduler.ts';
 import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';

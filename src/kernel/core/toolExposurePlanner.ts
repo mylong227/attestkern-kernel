@@ -36,11 +36,11 @@
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
-import type { ToolCategory } from '../util/toolExposureLexicon/toolCategory.ts';
-import type { ToolExposureLexicon } from '../util/toolExposureLexicon/toolExposureLexicon.ts';
+import type { ToolCategory } from './toolExposurePlanner/toolCategory.ts';
+import type { ExposureLexicon } from './toolExposurePlanner/exposureLexicon.ts';
 import type { ToolExposureInput } from "./toolExposurePlanner/toolExposureInput.ts";
 
-export type { ToolCategory } from '../util/toolExposureLexicon/toolCategory.ts';
+export type { ToolCategory } from './toolExposurePlanner/toolCategory.ts';
 export type { ToolExposureInput } from "./toolExposurePlanner/toolExposureInput.ts";
 export type { ToolExposureMode } from "./toolExposurePlanner/toolExposureMode.ts";
 export type { ToolExposurePlan } from "./toolExposurePlanner/toolExposurePlan.ts";
@@ -56,9 +56,9 @@ import type { CompiledCategory } from "./toolExposurePlanner/compiledCategory.ts
  * （工具描述每步都相同，重复分词是纯浪费，见 {@link ToolExposurePlanner.tokenCache}）。
  */
 export class ToolExposurePlanner {
-  private readonly lexicon: Pick<ToolExposureLexicon, 'categories' | 'reason'>;
+  private readonly lexicon: ExposureLexicon;
 
-  public constructor(lexicon: ToolExposurePlanner['lexicon']) {
+  public constructor(lexicon: ExposureLexicon) {
     this.lexicon = lexicon;
   }
 

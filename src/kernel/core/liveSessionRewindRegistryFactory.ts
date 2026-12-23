@@ -1,3 +1,4 @@
+import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
 
 /**
@@ -22,11 +23,11 @@ export class LiveSessionRewindRegistryFactory {
    * 取 scope 对应的 registry；不存在则创建并登记（同一 scope 恒得同一实例）。
    * 非对象 scope 回退到 factory 自身的默认 key（WeakMap 不接受基本类型/undefined 作 key）。
    */
-  public forScope(scope: object | undefined): LiveSessionRewindRegistry {
+  public forScope(scope: object | undefined, diagnostics?: Pick<HostLogger, 'warn'>): LiveSessionRewindRegistry {
     const key = typeof scope === 'object' && scope !== null ? scope : this.defaultScope;
     let registry = this.scopes.get(key);
     if (registry === undefined) {
-      registry = new LiveSessionRewindRegistry();
+      registry = new LiveSessionRewindRegistry(diagnostics);
       this.scopes.set(key, registry);
     }
     return registry;

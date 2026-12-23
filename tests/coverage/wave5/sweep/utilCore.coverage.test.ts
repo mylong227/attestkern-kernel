@@ -11,10 +11,10 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { BuiltinDefaults, builtinDefaults } from '../../../../src/kernel/util/builtinDefaults.ts';
-import { BudgetedKnapsack } from '../../../../src/kernel/util/budgetedKnapsack.ts';
+import { BudgetedKnapsack } from '../../../../src/foundation/budgetedKnapsack.ts';
 import { GlobMatcher } from '../../../../src/kernel/util/globMatcher.ts';
 import { IpAddress } from '../../../../src/foundation/ipAddress.ts';
-import { DEFAULT_CONTEXT_LINES, UnifiedDiff } from '../../../../src/kernel/util/unifiedDiff.ts';
+import { DEFAULT_CONTEXT_LINES, UnifiedDiff } from '../../../../src/foundation/unifiedDiff.ts';
 
 /** 临时目录夹具：前缀固定 `attestkern-cov-t-`，用例结束统一删除。 */
 class TempDir {

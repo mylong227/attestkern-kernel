@@ -14,7 +14,7 @@ import { test } from 'vitest';
 
 import { GoalRunner } from '../../src/kernel/autonomy/goalRunner.ts';
 import { GoalChecker } from '../../src/kernel/autonomy/goalChecker.ts';
-import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { eventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../../src/kernel/subagent/subagentTypes.ts';
 import type { AgentPort } from '../../src/contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentResult } from '../../src/contracts/ports/runtime/agent/agentResult.ts';

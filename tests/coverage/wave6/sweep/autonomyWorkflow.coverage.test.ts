@@ -20,7 +20,7 @@ import { WorkflowLayerPolicy } from '../../../../src/kernel/autonomy/workflowLay
 import { WorkflowWriteSnapshot } from '../../../../src/kernel/autonomy/workflowWriteSnapshot.ts';
 import { WorkflowRunLock } from '../../../../src/kernel/autonomy/workflowRunLock.ts';
 import { WorkflowIsolatedRun } from '../../../../src/kernel/autonomy/workflowIsolatedRun.ts';
-import { MUTATING_TOOLS } from '../../../../src/kernel/core/toolGate.ts';
+import { MUTATING_TOOLS } from '../../../../src/kernel/composition/toolGate.ts';
 import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/workflowStep.ts';
 import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowRunnerOptions } from '../../../../src/kernel/autonomy/workflowRunner.ts';

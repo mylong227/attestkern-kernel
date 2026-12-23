@@ -1,6 +1,6 @@
 import { bootstrapTexts } from '../bootstrapTexts.ts';
 import { TextCatalog, textCatalog } from '../textCatalog.ts';
-import type { ToolCategory } from './toolCategory.ts';
+import type { ToolCategory } from '../../core/api/projection.ts';
 import type { ToolExposureReasonKey } from './toolExposureReasonKey.ts';
 import type { ToolExposureLexiconData } from './toolExposureLexiconData.ts';
 import { REGISTERED_TOOL_NAMES, toolExposureShape } from './toolExposureLexiconValues.ts';

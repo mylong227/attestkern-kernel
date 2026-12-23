@@ -7,6 +7,7 @@
  * - traceId：通过 AsyncLocalStorage 在当前异步上下文自动传播，无需逐层透传形参；
  *   也可由 `X-Trace-Id` 请求头注入，便于跨服务串联。
  */
+import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { ENV } from '../../contracts/ports/config/envName.ts';
@@ -102,3 +103,14 @@ export class Logger {
 
 /** 默认单例：级别取自环境变量，写入 stderr。 */
 export const log = new Logger();
+
+/** 日志能力：委托 kernel 日志基座单例。 */
+export const hostLogger: HostLogger = {
+  debug: (msg, fields) => log.debug(msg, fields),
+  info: (msg, fields) => log.info(msg, fields),
+  warn: (msg, fields) => log.warn(msg, fields),
+  error: (msg, fields) => log.error(msg, fields),
+  currentTrace: () => Logger.currentTrace(),
+  nextTraceId: (provided) => Logger.nextTraceId(provided),
+  withTrace: (traceId, fn) => log.withTrace(traceId, fn),
+};

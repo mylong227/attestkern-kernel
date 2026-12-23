@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import type { McpHttpServerConfig } from '../../../../src/protocols/mcp/mcpHttpSupport/mcpHttpServerConfig.ts';
 import type { McpHttpServerOptions } from '../../../../src/protocols/mcp/mcpHttpServer.ts';
 import type { McpInputHandler } from '../../../../src/contracts/ports/mcp/mcpInputHandler.ts';
-import type { RpcMessage } from '../../../../src/foundation/jsonRpc.ts';
+import type { RpcMessage } from '../../../../src/contracts/server/jsonRpc.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
 import { McpHttpServer } from '../../../../src/protocols/mcp/mcpHttpServer.ts';

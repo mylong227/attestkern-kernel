@@ -28,8 +28,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { randomUUID } from 'node:crypto';
 import type { McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
-import type { RpcMessage, RpcRequest } from '../../foundation/jsonRpc.ts';
-import { jsonRpc } from '../../foundation/jsonRpc.ts';
+import type { RpcMessage, RpcRequest } from '../../contracts/server/jsonRpc.ts';
+import { jsonRpc } from '../../contracts/server/jsonRpc.ts';
 import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
 import type { HostAuthGuard } from '../../contracts/ports/host/hostAuthGuard.ts';
 import type { McpHttpServerOptions } from "./mcpHttpServer/mcpHttpServerOptions.ts";

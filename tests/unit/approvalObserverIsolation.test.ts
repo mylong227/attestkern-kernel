@@ -10,10 +10,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ToolGate } from '../../src/kernel/core/toolGate.ts';
+import { ToolGate } from '../../src/kernel/composition/toolGate.ts';
 import type { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
-import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { LegacyStepBindings } from '../../src/kernel/composition/legacyStepBindings.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';

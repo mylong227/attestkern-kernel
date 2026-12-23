@@ -14,7 +14,7 @@ import { test, vi } from 'vitest';
 
 import type { WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
-import { CheckpointManager } from '../../../../src/kernel/core/checkpointManager.ts';
+import { CheckpointManager } from '../../../../src/kernel/adapters/storage/checkpointManager.ts';
 
 const snapshotterOf = (): WorkspaceSnapshotPort => ({
   name: 'cov-400b-snapshot',

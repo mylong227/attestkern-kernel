@@ -10,9 +10,9 @@ import { test } from 'vitest';
 
 import { MetricsCollectingEventPort } from '../../src/kernel/observability/metricsCollectingEventPort.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
-import { EventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { EventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { ToolCallPairing } from '../../src/kernel/core/loop/toolCallPairing.ts';
 import type { OtlpMetricsExporter } from '../../src/kernel/observability/otlpMetricsExporter.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';

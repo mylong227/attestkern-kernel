@@ -1,4 +1,4 @@
-import type { ToolCategory } from '../../util/toolExposureLexicon/toolCategory.ts';
+import type { ToolCategory } from './toolCategory.ts';
 
 /** 规划输入。 */
 export interface ToolExposureInput {

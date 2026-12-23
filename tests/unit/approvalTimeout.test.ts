@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ApprovalTimeout } from '../../src/kernel/core/approvalTimeout.ts';
-import { ToolGate } from '../../src/kernel/core/toolGate.ts';
+import { ToolGate } from '../../src/kernel/composition/toolGate.ts';
 import { MemoryPlan } from '../../src/kernel/adapters/plan/memoryPlan.ts';
 import { AgentResumeGate } from '../../src/kernel/core/agent/agentResumeGate.ts';
 import { ApprovalSuspendedError } from '../../src/kernel/core/approvalSuspendedError.ts';

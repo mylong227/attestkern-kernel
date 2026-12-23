@@ -19,7 +19,7 @@ import type { ToolResultBudgetReadout } from '../../../../src/contracts/ports/co
 import { AgentTurnFinalizer } from '../../../../src/kernel/core/agentTurnFinalizer.ts';
 import { CancellationToken } from '../../../../src/kernel/core/loop/cancellationToken.ts';
 import { CacheHitRateWatch } from '../../../../src/kernel/observability/cacheHitRateWatch.ts';
-import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import type { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import { SteeringQueue } from '../../../../src/kernel/core/steering/steeringQueue.ts';
 
 /** 一条缓存读数。 */

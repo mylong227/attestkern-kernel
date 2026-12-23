@@ -14,10 +14,10 @@ import { test } from 'vitest';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import { TurnDiffTracker } from '../../src/kernel/core/turnDiffTracker.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
-import type { StepRunner } from '../../src/kernel/core/stepRunner.ts';
+import type { StepRunner } from '../../src/kernel/composition/stepRunner.ts';
 import { TurnDiffHooks } from '../../src/kernel/adapters/diff/turnDiffHooks.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 

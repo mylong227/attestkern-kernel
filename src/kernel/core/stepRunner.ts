@@ -2,7 +2,7 @@ import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { MemoryConsolidator } from './memory/memoryConsolidator.ts';
 import { EffectExecutor } from './effects/effectExecutor.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from './harnessTexts/harnessTexts.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
@@ -15,16 +15,14 @@ import type {
   ModelToolSpec,
   ModelUsage,
 } from '../../contracts/ports/model/model.ts';
-import { ModelFinishReasons } from '../util/modelFinishReasons.ts';
+import { ModelFinishReasons } from '../../foundation/modelFinishReasons.ts';
 import { ModelCallError } from '../../contracts/errors/modelCallError.ts';
-import { ContextBreakdownEstimator } from '../util/contextBreakdownEstimator.ts';
-import { TokenEstimator } from '../util/tokenEstimator.ts';
-import type { StepContextBuilder } from './stepContextBuilder.ts';
+import { ContextBreakdownEstimator } from './turn/contextBreakdownEstimator.ts';
+import { TokenEstimator } from '../../foundation/tokenEstimator.ts';
+import type { StepContextPort } from './stepTypes/stepContextPort.ts';
 import { TurnTokenBudget, type TurnCallKind } from './turn/turnTokenBudget.ts';
 import { TokenBudgetExceededError } from './turn/tokenBudgetExceededError.ts';
 import type { StepToolExecutor } from './stepToolExecutor.ts';
-import { LegacyStepBindings } from './legacyStepBindings.ts';
-import type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
 import type { ModelInvocationDeps } from './stepTypes/modelInvocationDeps.ts';
 import type { StepOutcome } from './stepTypes/stepOutcome.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
@@ -32,8 +30,7 @@ import type { LoopResultObservation } from './loop/loopGuard.ts';
 import { CancelledError } from './loop/cancelledError.ts';
 import { StepCancellation } from './loop/stepCancellation.ts';
 import { ModelRequestFingerprint } from './modelRequestFingerprint.ts';
-import { log } from '../util/logger.ts';
-import { TokenCount } from '../util/tokenCount.ts';
+import { TokenCount } from './turn/tokenCount.ts';
 
 /** 单步运行依赖（全部来自端口）。定义已迁至 `stepTypes.ts`，此处再导出以稳定公共 API。 */
 export type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
@@ -45,16 +42,17 @@ export type { StepOutcome } from './stepTypes/stepOutcome.ts';
  * 单步执行器：一次模型请求 + 经 审批→沙箱→执行 链路的工具调用。
  *
  * P6.3 职责缝拆分后，本类**只负责编排**，两个协作者各承担一件事：
- *  - 上下文组装（常驻指令 / repo-map / 压缩游标）→ {@link StepContextBuilder}
+ *  - 上下文组装（常驻指令 / repo-map / 压缩游标）→ {@link StepContextPort}
  *  - 工具调用链路（门禁 → pre → 执行 → post → 记录）→ {@link StepToolExecutor}
  *
- * 生产装配传入模型依赖和已经绑定的协作者。旧 /runtime 调用方仍可传入单个参数。
+ * 生产装配传入模型依赖和已经绑定的协作者。单参数构造只由 /runtime 装配入口适配。
  */
 export class StepRunner {
   /** 通过当前回合的沙箱与事件记录器执行空闲固化。 */
   public async consolidateMemory(extractor: import('../../contracts/ports/memory/memoryExtractor/memoryExtractorPort.ts').MemoryExtractorPort): Promise<void> {
     const consolidator = new MemoryConsolidator(extractor, {
-      effects: new EffectExecutor({ sandbox: this.deps.sandbox }),
+      effects: new EffectExecutor({ sandbox: this.deps.sandbox }, this.deps.recorder.diagnostics),
+      diagnostics: this.deps.recorder.diagnostics,
       onEvent: (record) => this.deps.recorder.audit({ effect: record }),
     });
     await consolidator.runOnce(this.deps.recorder.sessionId(), this.deps.recorder.allEvents(), this.deps.signal);
@@ -194,15 +192,11 @@ export class StepRunner {
   }
 
   private readonly deps: ModelInvocationDeps;
-  private readonly contextBuilder: StepContextBuilder;
+  private readonly contextBuilder: StepContextPort;
   private readonly toolExecutor: StepToolExecutor;
 
   /** @internal 生产装配只交付模型调用参数与两个已绑定的协作者。 */
-  public constructor(deps: ModelInvocationDeps, context: StepContextBuilder, tools: StepToolExecutor);
-  /** 旧 /runtime 单参数入口。仅在构造时投影一次，不保留旧输入。 */
-  public constructor(input: StepRunnerDeps);
-  public constructor(...args: [StepRunnerDeps] | [ModelInvocationDeps, StepContextBuilder, StepToolExecutor]) {
-    const [deps, context, tools] = args.length === 1 ? LegacyStepBindings.bind(args[0]) : args;
+  public constructor(deps: ModelInvocationDeps, context: StepContextPort, tools: StepToolExecutor) {
     this.deps = deps;
     this.contextBuilder = context;
     this.toolExecutor = tools;
@@ -292,7 +286,7 @@ export class StepRunner {
       // 兜底摘要同样是发给模型的请求，但它**不是本步的主请求**：把它的哈希写进同名
       // `requestHash` 会让消费方无法区分「本步请求」与「兜底摘要请求」（R10 review P1）。
       // 因此这里不留 `requestHash`；`requestHash` 的语义固定为「本步首个主请求」。
-      log.info('step.finalize', { messageCount: messages.length });
+      this.deps.recorder.diagnostics?.info('step.finalize', { messageCount: messages.length });
       // M92 二轮 P2-1：兜底请求同样进读数 Σ——完成后写 lastContext/lastUsage（两段式两段用量合并），
       // `TurnRunner` 的捕获闸门按 `completedRequests` 推进补捕获（跑满步数/空转止损/失控熔断的回合不再偏样）。
       this.beginRequestGap();
@@ -306,7 +300,7 @@ export class StepRunner {
         output.toolCalls.length > 0
       ) {
         // P3-5：第一段的违规工具调用留痕（此前静默丢弃，排障看不到「模型曾试图调工具」）。
-        log.warn('step.finalize.tool_call_fallback', {
+        this.deps.recorder.diagnostics?.warn('step.finalize.tool_call_fallback', {
           toolCalls: output.toolCalls.length,
           names: output.toolCalls.map((call) => call.name).join(','),
         });
@@ -329,7 +323,7 @@ export class StepRunner {
       }
       // 兜底收尾失败必须**留痕**：吞掉异常后本回合会以「没有任何输出」结束，用户与事后排障都
       // 看不到原因（本文件其他失败路径均有日志，唯独这里没有）。
-      log.warn('step.finalize.failed', {
+      this.deps.recorder.diagnostics?.warn('step.finalize.failed', {
         error: ErrorMessage.of(error),
       });
       return undefined;
@@ -381,7 +375,7 @@ export class StepRunner {
         break;
       }
       recoveries += 1;
-      log.warn('model.output.truncated', { recoveries, maxRecoveries });
+      this.deps.recorder.diagnostics?.warn('model.output.truncated', { recoveries, maxRecoveries });
       this.deps.recorder.system(
         HarnessTexts.runtime('outputTruncatedNotice', {
           recoveries: String(recoveries),
@@ -407,7 +401,7 @@ export class StepRunner {
     }
     if (ModelFinishReasons.isTruncated(finishReason)) {
       // 续写次数用尽仍截断：如实保留 finishReason，但**绝不执行半截工具调用**（参数可能不完整）。
-      log.warn('model.output.truncated_exhausted', { recoveries, maxRecoveries });
+      this.deps.recorder.diagnostics?.warn('model.output.truncated_exhausted', { recoveries, maxRecoveries });
       this.deps.recorder.system(HarnessTexts.runtime('outputTruncatedExhausted'));
       output = { ...output, toolCalls: undefined };
     }
@@ -440,7 +434,7 @@ export class StepRunner {
     } catch (error) {
       const budgetBlocked = error instanceof TokenBudgetExceededError;
       if (StepRunner.isPromptTooLong(error) && this.deps.compactor !== undefined) {
-        log.warn('model.context_overflow.recovering', { messageCount: messages.length });
+        this.deps.recorder.diagnostics?.warn('model.context_overflow.recovering', { messageCount: messages.length });
         this.deps.recorder.system(HarnessTexts.runtime('contextOverflowNotice'));
         const forced = await this.contextBuilder.buildMessages({ tools }, true);
         return await this.invoke(this.deps.model, forced, tools);
@@ -451,12 +445,12 @@ export class StepRunner {
       if (budgetBlocked && this.deps.compactor !== undefined) {
         const maxTokens = this.tokenBudget.contextLimit(this.deps.maxOutputTokens);
         if (maxTokens === undefined || maxTokens <= 0) throw error;
-        log.warn('model.budget_exhausted.recovering', { messageCount: messages.length, maxTokens });
+        this.deps.recorder.diagnostics?.warn('model.budget_exhausted.recovering', { messageCount: messages.length, maxTokens });
         const forced = await this.contextBuilder.buildEphemeralMessages({ tools, maxTokens });
         return await this.invoke(this.deps.model, forced, tools);
       }
       if (StepRunner.isOverload(error) && this.deps.fallbackModel !== undefined) {
-        log.warn('model.overload.fallback', { fallback: this.deps.fallbackModel.name });
+        this.deps.recorder.diagnostics?.warn('model.overload.fallback', { fallback: this.deps.fallbackModel.name });
         this.deps.recorder.system(
           HarnessTexts.runtime('modelOverloadNotice', { fallback: this.deps.fallbackModel.name }),
         );
@@ -482,7 +476,7 @@ export class StepRunner {
     kind: TurnCallKind = 'step',
     auxiliary?: ModelRequest,
   ): Promise<ModelOutput> {
-    log.debug('model.request', {
+    this.deps.recorder.diagnostics?.debug('model.request', {
       messageCount: messages.length,
       toolCount: tools.length,
       model: model.name,
@@ -626,7 +620,7 @@ export class StepRunner {
     }
     calibrator.observe({ estimated, actual: usage.promptTokens });
     const report = calibrator.report();
-    log.debug('context.token_calibration', {
+    this.deps.recorder.diagnostics?.debug('context.token_calibration', {
       samples: report.samples,
       medianErrorPct: Number(report.medianErrorPct.toFixed(2)),
       p90ErrorPct: Number(report.p90ErrorPct.toFixed(2)),
@@ -673,7 +667,7 @@ export class StepRunner {
     }
   }
   /**
-   * 回滚后重新对齐压缩游标（透传给 {@link StepContextBuilder.rewindCompactionState}）。
+   * 回滚后重新对齐压缩游标（透传给 {@link StepContextPort.rewindCompactionState}）。
    * @returns 无返回值。
    */
   public rewindCompactionState(): void {

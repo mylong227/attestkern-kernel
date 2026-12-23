@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { KernelSentinel } from '../../../../src/kernel/bootstrap/kernelSentinel.ts';
-import { ToolGate } from '../../../../src/kernel/core/toolGate.ts';
+import { ToolGate } from '../../../../src/kernel/composition/toolGate.ts';
 import { ToolIntentPolicy } from '../../../../src/kernel/util/toolIntentPolicy.ts';
 import type { ApprovalDecision } from '../../../../src/contracts/ports/runtime/approval/approvalDecision.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { eventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import type { SessionEvent } from '../../src/index.ts';
 
 test('m8-eventlog-snapshot: 无写入间快照身份稳定；append 后失效重建', () => {

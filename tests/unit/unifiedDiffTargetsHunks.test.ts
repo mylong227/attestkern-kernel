@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { PatchApplier } from '../../src/kernel/adapters/tool/fs/patchApplier.ts';
-import { UnifiedDiffTargets } from '../../src/kernel/util/unifiedDiffTargets.ts';
+import { UnifiedDiffTargets } from '../../src/foundation/unifiedDiffTargets.ts';
 
 const applier = new PatchApplier();
 

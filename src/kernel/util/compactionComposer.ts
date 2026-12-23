@@ -1,8 +1,8 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 import { log } from '../util/logger.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
-import type { TokenEstimator } from '../util/tokenEstimator.ts';
+import { HarnessTexts } from '../core/api/messages.ts';
+import type { TokenEstimator } from '../../foundation/tokenEstimator.ts';
 import { HeadTailTrimmer } from '../util/headTailTrimmer.ts';
 
 /**

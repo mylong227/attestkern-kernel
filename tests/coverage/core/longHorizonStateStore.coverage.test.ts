@@ -49,7 +49,7 @@ vi.mock('node:fs', async (importOriginal) => {
   };
 });
 
-import { LongHorizonStateStore } from '../../../src/kernel/util/longHorizonStateStore.ts';
+import { LongHorizonStateStore } from '../../../src/kernel/autonomy/longHorizonStateStore.ts';
 
 /** 建一个有效 store + 任务目录。 */
 const withStore = async (

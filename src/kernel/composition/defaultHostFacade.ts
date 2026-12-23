@@ -11,7 +11,7 @@ import type { HostTransports } from '../../contracts/ports/host/hostTransports.t
 import type { RuntimeLimitsConfig } from '../../contracts/ports/config/runtimeLimits/runtimeLimitsConfig.ts';
 import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
-import { Id } from '../util/id.ts';
+import { hostIds } from '../util/id.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { AttestHome } from '../util/attestHome.ts';
@@ -20,11 +20,6 @@ import { PendingRequestFactory } from '../core/pendingRequestFactory.ts';
 import { AgentResumeGate } from '../core/agent/agentResumeGate.ts';
 import { hostServices } from './workbenchHostFactory.ts';
 import { LineTransport } from '../transport/lineTransport.ts';
-
-/** ID 能力：委托 Id 静态实现（进程级 counter 单一 owner 不变）。 */
-const ids: HostIds = {
-  next: (prefix) => Id.id(prefix),
-};
 
 /** 限制能力：委托 runtimeLimits 单例。 */
 const limits: HostLimits = {
@@ -72,7 +67,7 @@ const transports: HostTransports = {
  */
 export class DefaultHostFacade implements HostFacade {
   public readonly log = hostServices.log;
-  public readonly ids = ids;
+  public readonly ids: HostIds = hostIds;
   public readonly env: HostEnv;
   public readonly limits: HostLimits;
 

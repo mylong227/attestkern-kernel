@@ -23,7 +23,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
-import { Agent } from '../../src/kernel/core/agent.ts';
+import { Agent } from '../../src/kernel/composition/agent.ts';
 import { Runtime } from '../../src/kernel/composition/runtime.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import { ConfigError } from '../../src/kernel/config/configError.ts';

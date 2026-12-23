@@ -293,10 +293,10 @@
       "removeWhen": "授权存储实例接管路径和清理操作"
     },
     {
-      "file": "src/kernel/core/effectJournal.ts",
+      "file": "src/kernel/adapters/storage/effectJournal.ts",
       "class": "EffectJournal",
       "members": ["open"],
-      "owner": "runtime-core",
+      "owner": "persistence",
       "reason": "打开副作用日志",
       "removeWhen": "组合根提供已打开的持久化端口并覆盖恢复顺序"
     },

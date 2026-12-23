@@ -1,4 +1,4 @@
-import type { RpcNotification } from '../../../foundation/jsonRpc.ts';
+import type { RpcNotification } from '../../../contracts/server/jsonRpc.ts';
 
 /** 订阅回调。 */
 export interface McpSubscriptionHandlers {

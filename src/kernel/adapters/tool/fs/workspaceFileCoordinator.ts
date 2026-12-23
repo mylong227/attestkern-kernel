@@ -26,7 +26,8 @@
 import { mkdir, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { AsyncFileLock } from '../../../util/api/locks.ts';
-import { KeyedReadWriteLock, type LockRelease, LockError } from '../../../util/api/readWriteLock.ts';
+import { LockError } from '../../../../foundation/concurrency/lockError.ts';
+import { KeyedReadWriteLock, type LockRelease } from '../../../../foundation/concurrency/keyedReadWriteLock.ts';
 import { FileErrorCode } from '../../../../foundation/fileErrorCode.ts';
 import { log } from '../../../util/api/logging.ts';
 import { TextBom } from '../../../../foundation/textBom.ts';

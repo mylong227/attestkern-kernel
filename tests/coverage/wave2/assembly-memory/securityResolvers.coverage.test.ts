@@ -9,9 +9,9 @@ import { test } from 'vitest';
 import {
   EnforcementModeResolver,
   type EnforcementMode,
-} from '../../../../src/kernel/util/enforcementModeResolver.ts';
-import { SandboxDenial } from '../../../../src/foundation/sandboxDenial.ts';
-import { ProvenanceTracker } from '../../../../src/kernel/util/provenanceTracker.ts';
+} from '../../../../src/kernel/core/turn/enforcementModeResolver.ts';
+import { SandboxDenial } from '../../../../src/kernel/security/sandboxDenial.ts';
+import { ProvenanceTracker } from '../../../../src/kernel/core/session/provenanceTracker.ts';
 import type { RuntimeFailure } from '../../../../src/contracts/ports/runtime/sandboxDenial/runtimeFailure.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 

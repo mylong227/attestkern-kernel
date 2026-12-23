@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { StepToolCapflow } from '../../src/kernel/core/stepToolCapflow.ts';
 import { AgentResumeGate } from '../../src/kernel/core/agent/agentResumeGate.ts';
 import { ApprovalSuspendedError } from '../../src/kernel/core/approvalSuspendedError.ts';

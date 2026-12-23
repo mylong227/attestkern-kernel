@@ -16,7 +16,7 @@ import { test, vi } from 'vitest';
 import { AgentSessionRuntime } from '../../../../src/kernel/core/agentSessionRuntime.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { LiveSessionRewindRegistryFactory } from '../../../../src/kernel/core/liveSessionRewindRegistryFactory.ts';
-import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import type { CheckpointManagerPort } from '../../../../src/contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';

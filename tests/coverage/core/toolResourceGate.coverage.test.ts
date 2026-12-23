@@ -16,7 +16,7 @@ import { test } from 'vitest';
 import type { ToolResourceDomainBinding } from '../../../src/contracts/ports/tool/toolResourceDomains.ts';
 import { ENV } from '../../../src/kernel/config/kernelEnv.ts';
 import { ToolResourceGate } from '../../../src/kernel/core/toolResourceGate.ts';
-import { LockError } from '../../../src/kernel/util/concurrency/lockError.ts';
+import { LockError } from '../../../src/foundation/concurrency/lockError.ts';
 
 /** 域绑定表桩类型（与 ports 单一来源同形）。 */
 type Domains = Readonly<Record<string, readonly ToolResourceDomainBinding[]>>;

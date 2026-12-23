@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ModelUsage } from '../../../../src/contracts/ports/model/modelUsage.ts';
-import { TokenCount } from '../../../../src/kernel/util/tokenCount.ts';
+import { TokenCount } from '../../../../src/kernel/core/turn/tokenCount.ts';
 
 /** 基础用量。 */
 const usage = (patch: Partial<ModelUsage> = {}): ModelUsage => ({

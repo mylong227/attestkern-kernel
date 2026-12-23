@@ -9,7 +9,7 @@ ModelUsage,
 StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { log } from '../../util/api/logging.ts';
-import { TokenCount } from '../../util/api/tokens.ts';
+import { TokenCount } from '../../core/api/tokens.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ModelRequestGuard } from './modelRequestGuard.ts';

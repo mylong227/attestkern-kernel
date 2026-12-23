@@ -18,7 +18,7 @@
  * @maturity L2 — 真实实现 LCS 差分 + 区间合并；与 GNU diff3 的边界排序未做逐例对照
  * @maturityEvidence tests/unit/textThreeWayMerge.test.ts
  */
-import { LcsTable } from './lcsTable.ts';
+import { LcsTable } from '../../foundation/lcsTable.ts';
 import { TextCharacterMerge } from './textCharacterMerge.ts';
 import type { TextMergeConflict } from "./textThreeWayMerge/textMergeConflict.ts";
 export type { TextMergeConflict } from "./textThreeWayMerge/textMergeConflict.ts";

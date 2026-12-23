@@ -1,6 +1,6 @@
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import { ConfigError } from '../../contracts/errors/configError.ts';
-import { EnforcementModeResolver } from '../util/api/enforcement.ts';
+import { EnforcementModeResolver } from '../core/api/enforcement.ts';
 import { RuntimeFlags } from '../core/api/policy.ts';
 import { log } from '../util/api/logging.ts';
 import { runtimePolicySlice } from './slices/runtimePolicySlice.ts';

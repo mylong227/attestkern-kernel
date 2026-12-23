@@ -4,7 +4,7 @@ import type { StoragePort } from '../../../contracts/ports/memory/storage/storag
 import type { ModelPort } from "../../../contracts/ports/model/model.ts";
 import type { EventPort } from "../../../contracts/ports/runtime/eventPort.ts";
 import type { RuntimeTelemetryPort } from '../../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
-import type { Agent } from "../../core/agent.ts";
+import type { Agent } from "../../composition/agent.ts";
 import type { ReceiptSigner } from "../../receipts/receiptChain.ts";
 import type { AttestKernelMcpHandle } from "./attestKernelMcpHandle.ts";
 import type { AttestKernelMcpServeHandle } from "./attestKernelMcpServeHandle.ts";

@@ -47,14 +47,14 @@ export { CompactionStateCodec } from './kernel/util/compactionStateCodec.ts';
 export { ContextAssembler } from './kernel/util/contextAssembler.ts';
 export { CONTEXT_CATEGORIES, ContextBreakdownEstimator, type ContextBreakdown, type ContextBreakdownInput,
   type ContextBreakdownRow, type ContextCategoryKey, type ContextCategoryMeta,
-  type ModelContextSnapshot } from './kernel/util/contextBreakdownEstimator.ts';
+  type ModelContextSnapshot } from './kernel/core/turn/contextBreakdownEstimator.ts';
 export { COMPACTION_MARKER, ContextCompactor, type CompactionOptions, type CompactionResult, type CompactionState,
   type RequestOverhead, type ShrinkReport } from './kernel/util/contextCompactor.ts';
 export { ContextWindowCatalog, DEFAULT_CONTEXT_WINDOW } from './foundation/contextWindowCatalog.ts';
 export { SpillPolicy, type SpillPolicyOptions } from './kernel/context/spillPolicy.ts';
-export { MESSAGE_OVERHEAD_TOKENS, TokenEstimator, type TokenAccountableMessage } from './kernel/util/tokenEstimator.ts';
+export { MESSAGE_OVERHEAD_TOKENS, TokenEstimator, type TokenAccountableMessage } from './foundation/tokenEstimator.ts';
 export { ToolResultSpiller, type SpillerOptions } from './kernel/context/toolResultSpiller.ts';
-export { Agent, type AgentResult } from './kernel/core/agent.ts';
+export { Agent, type AgentResult } from './kernel/composition/agent.ts';
 // Durable 三语义（B+ 方案 P2，语义显式化、不绑定外部引擎）。
 export { DurableResumeGuard } from './kernel/core/durable/durableResumeGuard.ts';
 export type { RecoveryUnit } from './contracts/ports/runtime/durable/recoveryUnit.ts';
@@ -64,20 +64,20 @@ export type { DurableResumeRequest } from './contracts/ports/runtime/durable/dur
 export type { DurableResumeReport } from './contracts/ports/runtime/durable/durableResumeReport.ts';
 export type { DurableResumeProblemCode } from './contracts/ports/runtime/durable/durableResumeProblemCode.ts';
 export { AppendOnlyEventLog } from './kernel/core/appendOnlyEventLog.ts';
-export { CheckpointManager, type CheckpointMeta, type CheckpointOptions } from './kernel/core/checkpointManager.ts';
+export { CheckpointManager, type CheckpointMeta, type CheckpointOptions } from './kernel/adapters/storage/checkpointManager.ts';
 export { Container, type ContainerPort } from './kernel/composition/container.ts';
-export { EventFactory, eventFactory } from './kernel/core/eventFactory.ts';
+export { EventFactory, eventFactory } from './kernel/composition/eventFactory.ts';
 export { PendingRequestFactory } from './kernel/core/pendingRequestFactory.ts';
 export { ToolCallPairs } from './kernel/core/toolCallPairs.ts';
 export type { ToolCallEntry, ToolCallPair, ToolResultEntry } from './kernel/core/toolCallPairs.ts';
 export { InterruptedToolCalls, type InterruptedToolCall } from './kernel/core/interruptedToolCalls.ts';
 export { ResumeCommandResolver } from './kernel/core/resumeCommandResolver.ts';
-export { SessionRecorder } from './kernel/core/sessionRecorder.ts';
+export { SessionRecorder } from './kernel/composition/sessionRecorder.ts';
 export { InterjectionClassifier } from './kernel/core/steering/interjectionClassifier.ts';
 export type { InterjectionDecision, InterjectionReason } from './kernel/core/steering/interjectionClassifier.ts';
-export { StepRunner, type StepOutcome, type StepRunnerDeps } from './kernel/core/stepRunner.ts';
+export { StepRunner, type StepOutcome, type StepRunnerDeps } from './kernel/composition/stepRunner.ts';
 export { ApprovalSuspendedError, FAIL_CLOSED_ELEVATED_SANDBOX, MUTATING_TOOLS, REPO_MAP_INVALIDATING_TOOLS, ToolGate,
-  type ToolGateOptions, type ToolGatePort } from './kernel/core/toolGate.ts';
+  type ToolGateOptions, type ToolGatePort } from './kernel/composition/toolGate.ts';
 export { TurnRunner, TurnStopReason, type CompletionGate, type TurnCompletionServices, type TurnOutcome,
   type TurnRunnerOptions, type TurnServices } from './kernel/core/turnRunner.ts';
 export { InjectionMetric } from './kernel/eval/injectionMetric.ts';
@@ -140,7 +140,7 @@ export { Jcs, JcsError } from './kernel/receipts/jcs.ts';
 export { JsonRpc, jsonRpc } from './kernel/rpc/jsonRpc.ts';
 export type { RpcError, RpcMessage, RpcNotification, RpcRequest, RpcResponse } from './kernel/rpc/jsonRpc.ts';
 export { SdkClient, type SdkClientOptions } from './kernel/rpc/sdkClient.ts';
-export { EnforcementModeResolver, type EnforcementMode } from './kernel/util/enforcementModeResolver.ts';
+export { EnforcementModeResolver, type EnforcementMode } from './kernel/core/turn/enforcementModeResolver.ts';
 export { SsrfGuard, type SsrfDnsResolver, type SsrfOptions, type SsrfVerdict } from './kernel/security/ssrfGuard.ts';
 export { DEFAULT_SSRF_POLICY, SsrfPolicy } from './kernel/security/ssrfPolicy.ts';
 export type { ResolvedSsrfPolicy, SsrfPolicyConfig } from './kernel/security/ssrfPolicy.ts';

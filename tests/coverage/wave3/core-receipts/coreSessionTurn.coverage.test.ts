@@ -11,13 +11,13 @@ import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTerm
 import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
 import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
-import type { StepRunner } from '../../../../src/kernel/core/stepRunner.ts';
+import type { StepRunner } from '../../../../src/kernel/composition/stepRunner.ts';
 import type { StepOutcome } from '../../../../src/kernel/core/stepTypes/stepOutcome.ts';
 import { BudgetExceededError } from '../../../../src/contracts/errors/budgetExceededError.ts';
 import { ModelCallError } from '../../../../src/contracts/errors/modelCallError.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
-import { SessionInjector } from '../../../../src/kernel/core/sessionInjector.ts';
+import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
+import { SessionInjector } from '../../../../src/kernel/context/sessionInjector.ts';
 import { runtimePolicyResolver } from '../../../../src/kernel/config/runtimePolicyResolver.ts';
 import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../../../src/kernel/core/turn/turnPolicy.ts';

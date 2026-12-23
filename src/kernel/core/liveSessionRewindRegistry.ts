@@ -3,7 +3,7 @@ import type { StoragePort } from '../../contracts/ports/memory/storage/storagePo
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { randomUUID } from 'node:crypto';
 import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSessionRewindPort.ts';
-import { log } from '../util/logger.ts';
+import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
@@ -14,6 +14,8 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * 事件源，否则回滚只改磁盘、下一步 write-behind 把回滚覆盖回去）。
  */
 export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
+  public constructor(private readonly diagnostics?: Pick<HostLogger, 'warn'>) {}
+
   private readonly sources = new Map<string, LiveEventSourceEntry>();
   public readonly volatileScope = randomUUID();
   private readonly executing = new Set<string>();
@@ -99,7 +101,7 @@ export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
     } catch (error) {
       // 端口契约：`false` 只表示「本进程没在跑该会话」，不是「回卷失败」。回卷失败意味着
       // 磁盘与内存已分叉（下一步落盘可能把回滚覆盖），必须抛错让调用方拒绝报「回滚成功」。
-      log.warn('session.rewind.failed', {
+      this.diagnostics?.warn('session.rewind.failed', {
         sessionId,
         size,
         error: ErrorMessage.of(error),

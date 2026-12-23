@@ -16,7 +16,7 @@ import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { Jcs } from '../../../foundation/jcs.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
-import { log } from '../../util/logger.ts';
+import type { HostLogger } from '../../../contracts/ports/host/hostLogger.ts';
 import type { StepCtaEnforcerOptions } from "./stepCtaEnforcer/stepCtaEnforcerOptions.ts";
 export type { StepCtaEnforcerOptions } from "./stepCtaEnforcer/stepCtaEnforcerOptions.ts";
 
@@ -50,7 +50,7 @@ export class StepCtaEnforcer {
   /**
    * @param options 模式 / 审计链 / step-up 端口 / 签名身份 / 污点评估与信封构建端口。
    */
-  public constructor(options: StepCtaEnforcerOptions) {
+  public constructor(options: StepCtaEnforcerOptions, private readonly diagnostics?: Pick<HostLogger, 'warn'>) {
     this.mode = options.mode;
     this.audit = options.audit;
     this.stepUp = options.stepUp;
@@ -121,7 +121,7 @@ export class StepCtaEnforcer {
           effectClass,
         });
       } catch (error) {
-        log.warn('tool.cta.stepup_failed', {
+        this.diagnostics?.warn('tool.cta.stepup_failed', {
           tool: call.name,
           callId: call.id,
           error: ErrorMessage.of(error),
@@ -132,7 +132,7 @@ export class StepCtaEnforcer {
     this.recordTaint(call, effectClass, receipt);
     if (!needsStepUp) return undefined;
     if (this.mode === 'shadow') {
-      log.warn('tool.cta.shadow', {
+      this.diagnostics?.warn('tool.cta.shadow', {
         tool: call.name,
         callId: call.id,
         taint: this.taint.level,

@@ -17,9 +17,9 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 import type { CompletionGate } from '../../../../src/contracts/ports/runtime/completionGate/completionGate.ts';
-import { AgentStepAssembler } from '../../../../src/kernel/core/agentStepAssembler.ts';
+import { AgentStepAssembler } from '../../../../src/kernel/composition/agentStepAssembler.ts';
 import { CancellationToken } from '../../../../src/kernel/core/loop/cancellationToken.ts';
-import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import type { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import { SteeringQueue } from '../../../../src/kernel/core/steering/steeringQueue.ts';
 import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
 import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';

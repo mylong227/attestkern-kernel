@@ -11,7 +11,7 @@ import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { StepCtaEnforcer } from '../../src/kernel/core/loop/stepCtaEnforcer.ts';
 import { StepDelegationGate } from '../../src/kernel/core/loop/stepDelegationGate.ts';
 import { ToolCallAuditTrail } from '../../src/kernel/core/loop/toolCallAuditTrail.ts';

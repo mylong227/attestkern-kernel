@@ -9,7 +9,7 @@ ModelMessage,
 ModelToolCallRef,
 } from '../../contracts/ports/model/model.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from '../core/api/messages.ts';
 import { log } from '../util/logger.ts';
 import { WorkspaceGuard } from '../util/workspaceGuard.ts';
 import { AttachmentContentAddress } from './attachmentContentAddress.ts';

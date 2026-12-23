@@ -1,4 +1,4 @@
-import { log } from '../../util/logger.ts';
+import type { HostLogger } from '../../../contracts/ports/host/hostLogger.ts';
 import type { Session } from './session.ts';
 import { Session as SessionAggregate } from './session.ts';
 import type { SessionScopedState } from './sessionScopedState.ts';
@@ -20,6 +20,7 @@ export class SessionStateStore {
   public constructor(
     private readonly maxSessions: number = SessionStateStore.MAX_SESSIONS,
     private readonly isPinned?: (sessionId: string) => boolean,
+    private readonly diagnostics?: Pick<HostLogger, 'debug'>,
   ) {
     this.maxSessions = Number.isFinite(maxSessions) ? Math.max(1, Math.floor(maxSessions)) : SessionStateStore.MAX_SESSIONS;
   }
@@ -109,7 +110,7 @@ export class SessionStateStore {
       const session = this.sessions.get(victim);
       this.sessions.delete(victim);
       session?.close();
-      log.debug('sessionState.evicted', { sessionId: victim });
+      this.diagnostics?.debug('sessionState.evicted', { sessionId: victim });
     }
   }
 }

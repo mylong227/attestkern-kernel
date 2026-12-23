@@ -11,8 +11,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { LegacyStepBindings } from '../../src/kernel/composition/legacyStepBindings.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';

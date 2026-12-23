@@ -1,3 +1,4 @@
+import { Agent } from './agent.ts';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
@@ -9,7 +10,7 @@ import { RuntimeStartupPorts } from './runtimeStartupPorts.ts';
 import { ApprovalSuspendPolicy } from '../core/approvalSuspendPolicy.ts';
 import { log } from '../util/logger.ts';
 import { ToolIntentPolicy } from '../util/toolIntentPolicy.ts';
-import { ToolGate } from '../core/toolGate.ts';
+import { ToolGate } from './toolGate.ts';
 import { ToolResourceGate } from '../core/toolResourceGate.ts';
 
 import { ToolDiscovery } from '../search/toolDiscovery.ts';
@@ -39,6 +40,11 @@ import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagent
  * Spill、FFI 原生后端等全部既有能力，同时避免多个子代并发改写共享存储。
  */
 export class SubagentRuntimeFactory {
+  /** 工作流和子任务共用公开 Agent 装配。 */
+  public createAgent(runtime: AttestRuntime): Agent {
+    return new Agent(runtime);
+  }
+
   /** 构造子代 runtime 视图。 */
   public build(
     ports: SubagentPortsShape,

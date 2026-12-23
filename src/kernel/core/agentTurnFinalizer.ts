@@ -4,12 +4,11 @@ import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/
 import type { CacheHitRateWatchPort } from '../../contracts/ports/telemetry/cacheHitRate/cacheHitRateWatchPort.ts';
 import type { EvolutionController } from '../../contracts/ports/runtime/evolution.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
-import { log } from '../util/logger.ts';
+import { HarnessTexts } from './harnessTexts/harnessTexts.ts';
 import type { AgentSessionOpen, AgentSessionRuntime } from './agentSessionRuntime.ts';
 import type { TurnFinalizeResult } from "./agentTurnFinalizer/turnFinalizeResult.ts";
 import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
-import type { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
+import type { LongHorizonPort } from './agentStepAssembler/longHorizonPort.ts';
 import type { CancellationToken } from './loop/cancellationToken.ts';
 import type { SessionRecorder } from './sessionRecorder.ts';
 import { SteeringQueue } from './steering/steeringQueue.ts';
@@ -29,8 +28,9 @@ import type { AgentTurnFinalizerOptions } from "./agentTurnFinalizer/agentTurnFi
 export class AgentTurnFinalizer {
   /** 预算降级等运行时读数（只读子集）。 */
   private readonly runtime: AttestRuntime;
+  private readonly diagnostics: AgentTurnFinalizerOptions['diagnostics'];
   /** 长时程协议协调器。 */
-  private readonly longHorizon: LongHorizonCoordinator;
+  private readonly longHorizon: LongHorizonPort;
   /** 会话资源运行时。 */
   private readonly sessions: AgentSessionRuntime;
   /** 插话队列。 */
@@ -43,6 +43,7 @@ export class AgentTurnFinalizer {
    */
   public constructor(options: AgentTurnFinalizerOptions) {
     this.runtime = options.runtime;
+    this.diagnostics = options.diagnostics ?? options.runtime.host?.log;
     this.longHorizon = options.longHorizon;
     this.sessions = options.sessions;
     this.steering = options.steering;
@@ -135,7 +136,7 @@ export class AgentTurnFinalizer {
       // 对未在跑会话 enqueue 的项会永久驻留（2026-11-10 内存审计）。丢弃要留痕，不静默。
       const droppedSteering = this.steering.clear(sessionId);
       if (droppedSteering > 0) {
-        log.warn('session.steering.dropped', { sessionId, count: droppedSteering });
+        this.diagnostics?.warn('session.steering.dropped', { sessionId, count: droppedSteering });
       }
       // 回合结束：本会话文档重新进入检索索引的可淘汰集合。
       this.runtime.retrieval.releaseSession?.(sessionId);
@@ -159,14 +160,15 @@ export class AgentTurnFinalizer {
     try {
       const verdicts = await evo.cycle();
       const promoted = verdicts.filter((v) => v.promoted).length;
-      log.info('evolution.cycle', {
+      const budget = evo.budgetUsed();
+      this.diagnostics?.info('evolution.cycle', {
         sessionId,
         evaluated: verdicts.length,
         promoted,
-        budget: evo.budgetUsed(),
+        budget,
       });
     } catch (err) {
-      log.warn('evolution.cycle.failed', { sessionId, error: String(err) });
+      this.diagnostics?.warn('evolution.cycle.failed', { sessionId, error: String(err) });
     }
   }
 
@@ -186,7 +188,7 @@ export class AgentTurnFinalizer {
   ): void {
     if (cancel.isCancelled) return;
     const message = ErrorMessage.of(error);
-    log.warn('session.turn.failed', { sessionId, error: message });
+    recorder.diagnostics?.warn('session.turn.failed', { sessionId, error: message });
     recorder.system(HarnessTexts.turnFailure(message));
   }
 }

@@ -13,8 +13,8 @@ import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/t
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolDiscoveryPort } from '../../../../src/contracts/ports/tool/toolDiscoveryPort.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
-import { StepContextBuilder } from '../../../../src/kernel/core/stepContextBuilder.ts';
+import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
+import { StepContextBuilder } from '../../../../src/kernel/context/stepContextBuilder.ts';
 import { ToolDiscovery } from '../../../../src/kernel/search/toolDiscovery.ts';
 import { CompactionStateCodec } from '../../../../src/kernel/util/compactionStateCodec.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';

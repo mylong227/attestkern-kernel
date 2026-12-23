@@ -1,0 +1,498 @@
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { rm, stat } from 'node:fs/promises';
+import { Jcs } from '../../../foundation/jcs.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
+import { join, resolve, sep } from 'node:path';
+import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
+import type { CheckpointManagerPort } from '../../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
+import type { CheckpointMeta } from '../../../contracts/ports/runtime/checkpointManager/checkpointMeta.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
+import type { LiveSessionRewindPort } from '../../../contracts/ports/runtime/liveSessionRewindPort.ts';
+import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { log } from '../../util/api/logging.ts';
+import type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
+import { CheckpointRollbackJournal } from './checkpointRollbackJournal.ts';
+import { sharedRewindRegistryFactory } from '../../core/api/rewind.ts';
+import type { LiveSessionRewindRegistry } from '../../core/api/rewind.ts';
+import { snapshotFileIo } from './snapshotFileIo.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
+export type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
+export type { CheckpointMeta } from "../../../contracts/ports/runtime/checkpointManager/checkpointMeta.ts";
+
+/** 索引键前缀：用于在该 session 下登记全部检查点 meta（StoragePort 无 list，故自管索引）。 */
+const INDEX_PREFIX = 'checkpoint_index:';
+/** 检查点事件键前缀：以合成 sessionId 作为独立 key 落盘事件。 */
+const CK_PREFIX = 'checkpoint:';
+
+/**
+ * 标签/会话 id 白名单（**fail-closed**）：只允许字母数字与 `_`/`-`，长度 1–64。
+ *
+ * 为什么必须校验（2026-09-22 修，审计 P2）：`fileSnapshotPath` 用
+ * `join(base, sessionId, `${label}.files.json`)` 直接拼路径，而 `label` 来自**模型可控的工具参数**
+ * ⇒ `checkpoint{label:"../../../../x/y"}` 可把「含工作区文件内容的快照 JSON」写到工作区外任意可写路径，
+ * `rollback` 取路径同源，配合快照还原构成越界读写。白名单 `..`、`/`、`\` 一律被拒。
+ */
+const SAFE_CHECKPOINT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * 会话检查点管理器：把当前事件日志快照，之后可回滚（Escape 式安全网）。
+ *
+ * StoragePort 仅暴露 `save(sessionId, events)` / `load(sessionId)`，且按 sessionId 寻址，
+ * 因此这里用合成 key 把检查点事件与索引分别存为独立"会话"，从而不污染主会话日志。
+ *
+ * 若注入 `snapshotter` + `workspaceRoot`，则额外捕获工作区文件快照，回滚时**同时回滚对话与代码**
+ * （对话 + 代码双回滚），而非仅回滚事件流。
+ */
+export class CheckpointManager implements CheckpointManagerPort {
+  private static readonly DIGEST = Shape.optional(Shape.matching(/^v1:[a-f0-9]{64}$/u));
+  private static readonly META = Shape.objectOf({
+    label: Shape.matching(SAFE_CHECKPOINT_ID), ts: Shape.isString, eventCount: Shape.isNonNegativeInt,
+    hasFileSnapshot: Shape.isBoolean, eventDigest: CheckpointManager.DIGEST, fileDigest: CheckpointManager.DIGEST,
+  });
+  /** 每会话默认保留 20 个文件快照。 */
+  public static readonly DEFAULT_MAX_FILE_SNAPSHOTS = 20;
+
+  /** 每会话默认文件快照总预算：256 MiB。 */
+  public static readonly DEFAULT_MAX_FILE_SNAPSHOT_BYTES = 256 * 1024 * 1024;
+
+  /** 工作区快照端口（可选）：具备时检查点附带文件级快照，支持代码回滚。 */
+  private readonly snapshotter?: WorkspaceSnapshotPort | undefined;
+  /** 工作区根：文件快照的捕获与还原范围。 */
+  private readonly workspaceRoot?: string | undefined;
+  /** 文件与恢复日志共用存档命名空间；无持久位置的存储使用实例身份。 */
+  private readonly stateDir: string;
+  private readonly legacyDir: string;
+  /** 恢复日志与检查点共用文件目录，创建和迁移都必须拒绝该名称及其大小写变体。 */
+  public static readonly RECOVERY_JOURNAL_LABEL = 'rollback-recovery';
+  /** 每会话文件快照保留个数（≥1）。 */
+  private readonly maxFileSnapshots: number;
+  /** 每会话文件快照总字节上限（≥1）。 */
+  private readonly maxFileSnapshotBytes: number;
+  private readonly rewind: LiveSessionRewindPort;
+  private readonly registry: LiveSessionRewindRegistry;
+
+  public constructor(
+    /** 存储端口：检查点事件与索引都以合成 key 借其 events 通道落盘。 */
+    private readonly storage: StoragePort,
+    /** 可选配置：文件快照端口、工作区根与落盘目录。 */
+    options: CheckpointOptions = {},
+  ) {
+    this.snapshotter = options.snapshotter;
+    this.workspaceRoot = options.workspaceRoot;
+    this.registry = (options.registryFactory ?? sharedRewindRegistryFactory).forScope(storage, log);
+    const location = storage?.location;
+    const scope = location && location !== ':memory:'
+      ? createHash('sha256').update(resolve(location)).digest('hex') : this.registry.volatileScope;
+    this.legacyDir = options.stateDir ?? join(options.workspaceRoot ?? process.cwd(), '.attestkern-checkpoints');
+    this.stateDir = options.stateDir ?? join(this.legacyDir, scope);
+    this.maxFileSnapshots = CheckpointManager.positiveOr(
+      options.maxFileSnapshots,
+      CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOTS,
+    );
+    this.maxFileSnapshotBytes = CheckpointManager.positiveOr(
+      options.maxFileSnapshotBytes,
+      CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOT_BYTES,
+    );
+    this.rewind = options.rewind ?? this.registry;
+  }
+
+  /**
+   * 文件快照落盘路径（含**越界断言**）。
+   * @param sessionId 检查点所属会话 ID（白名单校验）。
+   * @param label 检查点标签（白名单校验）。
+   * @returns `<stateDir>/<sessionId>/<label>.files.json` 形式的绝对路径。
+   * @throws Error 标识非法或结果路径逃出 stateDir 时抛出（fail-closed）
+   */
+  private fileSnapshotPath(sessionId: string, label: string, dir = this.stateDir): string {
+    CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
+    CheckpointManager.assertSafeCheckpointId(label, 'label');
+    const base = resolve(dir);
+    const target = resolve(join(base, sessionId, `${label}.files.json`));
+    // 双保险：即便白名单未来被放宽，也断言最终路径仍在 base 之内（防「词法在内、真实在外」）。
+    if (target !== base && !target.startsWith(base + sep)) {
+      throw new AttestError(ErrorCode.PATH_OUTSIDE_WORKSPACE, `检查点路径越界：${String(target)}`);
+    }
+    return target;
+  }
+
+  /**
+   * 每会话允许的**不同 label** 检查点上限（2026-11-10 内存审计）。
+   *
+   * 每个新 label 都在 storage 里写一份**完整事件数组**（合成键 `checkpoint:<sid>:<label>`），
+   * 而 label 由模型提供（语法白名单只限长度、不限个数）⇒ 一个回合一串新 label 就是 N 份
+   * 事件载荷常驻 + 随会话变长二次增长。`StoragePort` 没有 delete 通道，载荷无法回收，
+   * 故在入口 fail-closed：超过上限必须复用已有 label（同 label 语义本就是覆盖）。
+   */
+  public static readonly MAX_LABELS_PER_SESSION = 50;
+
+  /**
+   * 为当前 session 打快照；返回 meta。已存在同 label 则覆盖。
+   * @param sessionId 要打快照的会话 ID。
+   * @param label 检查点标签（同 label 覆盖旧快照）。
+   * @returns 本检查点的元信息（标签、时间、事件数、是否含文件快照）。
+   * @throws Error label 数量已达上限且不是复用既有 label 时。
+   */
+  public async snapshot(sessionId: string, label: string): Promise<CheckpointMeta> {
+    // 入口即校验（fail-closed）：不能只在 `fileSnapshotPath` 里校验——那条路径仅在注入了
+    // workspaceSnapshot 时才走到，纯事件检查点会**跳过校验**（2026-09-22 由回归测试暴露）。
+    // 非法标识还会被写进 storage 的合成 key（`checkpoint:<sid>:<label>`），故此处必须拦。
+    CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
+    CheckpointManager.assertSafeCheckpointId(label, 'label');
+    // 保留名 fail-closed（R4/p12-2）：恢复日志就住在 `<label>.files.json` 命名空间里，
+    // 允许用同名 label 打点 = 允许覆盖未完成回滚的现场（崩溃后恢复永久不可能）。
+    if (label.toLowerCase() === CheckpointManager.RECOVERY_JOURNAL_LABEL) {
+      throw new AttestError(
+        ErrorCode.INVALID_ARGUMENT,
+        `检查点 label "${CheckpointManager.RECOVERY_JOURNAL_LABEL}" 是崩溃恢复日志的保留名（[checkpoint.label.reserved]）：请换一个 label——该名被占用会覆盖未完成回滚的恢复影像`,
+      );
+    }
+    const currentIndex = await this.loadIndex(sessionId);
+    if (
+      currentIndex.length >= CheckpointManager.MAX_LABELS_PER_SESSION &&
+      !currentIndex.some((entry) => entry.label === label)
+    ) {
+      throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 
+        `本会话检查点数量已达上限 ${String(CheckpointManager.MAX_LABELS_PER_SESSION)}（每个新 label 都会存一份完整事件载荷）；请复用已有 label 或在新的会话里打点。`,
+      );
+    }
+    // 有在跑会话的内存事件源就用它（权威）；否则回落到磁盘快照（跨进程/未开回合的形态）。
+    const live = this.registry.sourceOf(sessionId);
+    const events = live === undefined ? await this.storage.load(sessionId) : [...live()];
+    const key = CheckpointManager.checkpointKey(sessionId, label);
+    const stored = await this.storage.persistedView?.(key, events) ?? events;
+    const fileDigest = await this.snapshotFiles(sessionId, label);
+    const meta: CheckpointMeta = {
+      label,
+      ts: new Date().toISOString(),
+      eventCount: events.length,
+      eventDigest: CheckpointManager.digest(key, stored),
+      hasFileSnapshot: fileDigest !== undefined,
+      ...(fileDigest === undefined ? {} : { fileDigest }),
+    };
+    await this.storage.save(key, stored);
+    const index = await this.loadIndex(sessionId);
+    const next = index.filter((m) => m.label !== label).concat(meta);
+    const kept = await this.pruneFileSnapshots(sessionId, next);
+    await this.saveIndex(sessionId, kept);
+    return meta;
+  }
+
+  /**
+   * 登记在跑会话的内存事件源（同一存储的工具和会话共享）。
+   *
+   * @param sessionId 会话 id。
+   * @param source 返回当前内存事件流的函数。
+   * @returns 无返回值。
+   */
+  public registerLiveEvents(sessionId: string, source: () => readonly SessionEvent[]): void {
+    this.registry.attach(sessionId, { source, owner: this });
+  }
+
+  /**
+   * 注销在跑会话的内存事件源（仅当登记项仍属于本实例时删除）。
+   * @param sessionId 会话 id。
+   * @returns 无返回值。
+   */
+  public unregisterLiveEvents(sessionId: string): void {
+    this.registry.detach(sessionId, this);
+  }
+
+  /**
+   * 按「每会话文件快照个数 + 总字节」淘汰最旧的文件快照。
+   *
+   * 为什么只在有 `snapshotter` 时生效：自动检查点（无 snapshotter、纯事件）也会调用
+   * `snapshot()`；若它来清理文件，会把用户显式打的文件快照一并删掉。这里只让显式检查点
+   * 路径承担保留策略，自动检查点只写自己的事件索引。
+   *
+   * 淘汰的是**文件快照**与索引项；事件载荷（`checkpoint:<sid>:<label>`）留在存储里
+   * （StoragePort 没有 delete 通道），体量小，不影响正确性。文件删除失败只告警并保留索引，
+   * 下次再试，不静默丢历史。
+   * @param sessionId 会话 ID。
+   * @param meta 待写入的完整索引。
+   * @returns 保留的索引（已按时间升序）。
+   */
+  private async pruneFileSnapshots(
+    sessionId: string,
+    meta: readonly CheckpointMeta[],
+  ): Promise<CheckpointMeta[]> {
+    if (this.snapshotter === undefined || meta.length === 0) {
+      return [...meta];
+    }
+    const kept = [...meta].sort(CheckpointManager.compareTimestampAsc);
+    const sizes = new Map<string, number>();
+    let total = 0;
+    for (const item of kept) {
+      const size = await this.fileSnapshotSize(sessionId, item);
+      sizes.set(item.label, size);
+      total += size;
+    }
+    const dropped: CheckpointMeta[] = [];
+    // 同时满足数量与字节预算，至少保留最新的一份。
+    while (kept.length > this.maxFileSnapshots || (total > this.maxFileSnapshotBytes && kept.length > 1)) {
+      const oldest = kept.shift()!;
+      dropped.push(oldest);
+      total -= sizes.get(oldest.label)!;
+    }
+    for (const item of dropped) {
+      if (!item.hasFileSnapshot) continue;
+      try {
+        await rm(this.fileSnapshotPath(sessionId, item.label), { force: true });
+      } catch (error) {
+        log.warn('checkpoint.prune.file_failed', {
+          sessionId,
+          label: item.label,
+          error: ErrorMessage.of(error),
+        });
+      }
+    }
+    return kept;
+  }
+
+  /**
+   * 文件快照的字节数（无文件/读不到按 0）。
+   * @param sessionId 会话 ID。
+   * @param meta 检查点元信息。
+   * @returns 字节数。
+   */
+  private async fileSnapshotSize(sessionId: string, meta: CheckpointMeta): Promise<number> {
+    if (!meta.hasFileSnapshot) return 0;
+    try {
+      return (await stat(this.fileSnapshotPath(sessionId, meta.label))).size;
+    } catch {
+      return 0;
+    }
+  }
+
+  /**
+   * 捕获并落盘工作区文件快照；无 snapshotter/workspaceRoot 时仅保存事件。
+   * @param sessionId 检查点所属会话 ID（决定落盘子目录）。
+   * @param label 检查点标签（决定落盘文件名）。
+   * @returns 已保存文件的摘要。捕获失败时仅保留事件。
+   */
+  private async snapshotFiles(sessionId: string, label: string): Promise<string | undefined> {
+    if (this.snapshotter === undefined || this.workspaceRoot === undefined) return undefined;
+    try {
+      const snapshot = await this.snapshotter.capture(this.workspaceRoot);
+      await snapshotFileIo.writeSnapshotFile(this.fileSnapshotPath(sessionId, label), snapshot);
+      return CheckpointManager.digest(CheckpointManager.checkpointKey(sessionId, label), snapshot);
+    } catch (error) {
+      // 文件快照失败时降级为纯事件检查点，但显式标记无文件快照（不谎称已捕获）。
+      log.warn('checkpoint.file_snapshot.failed', {
+        sessionId,
+        label,
+        error: ErrorMessage.of(error),
+      });
+      return undefined;
+    }
+  }
+
+  private static digest(key: string, payload: unknown): string {
+    return 'v1:' + createHash('sha256').update(Jcs.serialize({ key, payload })).digest('hex');
+  }
+
+  /**
+   * 列出该 session 的全部检查点（按 ts 升序）。
+   * @param sessionId 目标会话 ID。
+   * @returns 检查点 meta 数组（时间升序，供 UI 展示选择）。
+   */
+  public async list(sessionId: string): Promise<CheckpointMeta[]> {
+    const index = await this.loadIndex(sessionId);
+    return [...index].sort(CheckpointManager.compareTimestampAsc);
+  }
+
+  /** 迁移和回滚共用同一份会话、标签、数量及内容校验。 */
+  private async readCheckpoint(sessionId: string, label?: string, strict = false): Promise<{
+    index: CheckpointMeta[]; target: CheckpointMeta; key: string; events: readonly SessionEvent[];
+  }> {
+    CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
+    if (label !== undefined) CheckpointManager.assertSafeCheckpointId(label, 'label');
+    const index = await this.loadIndex(sessionId, strict);
+    if (!index.length) throw new AttestError(ErrorCode.NOT_FOUND, '无可用检查点');
+    const target = label === undefined
+      ? index.reduce((latest, item) => item.ts > latest.ts ? item : latest)
+      : index.find((m) => m.label === label);
+    if (!target) throw new AttestError(ErrorCode.NOT_FOUND, `无可用检查点: ${String(label)}`);
+    const key = CheckpointManager.checkpointKey(sessionId, target.label);
+    const events = await this.storage.load(key);
+    // 后端缺键可返回空数组，只有索引也声明零事件才是合法的纯文件检查点。
+    if (events.length !== target.eventCount) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT,
+        `检查点载荷缺失或损坏: ${String(target.label)}（索引记录 ${String(target.eventCount)} 条事件，` +
+          `实际载得 ${String(events.length)} 条，拒绝用残缺快照覆盖主会话）`,
+      );
+    }
+    if (events.some((event) => event.sessionId !== sessionId) ||
+        (target.eventDigest !== undefined && target.eventDigest !== CheckpointManager.digest(key, events))) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点事件与会话或标签不匹配');
+    }
+    return { index, target, key, events };
+  }
+
+  /** 省略 approved 只预览。宿主独立确认旧档归属后传回预览，迁移不覆盖主历史或删除原文件。 */
+  public async migrateLegacy(sessionId: string, label: string, approved?: CheckpointMeta): Promise<CheckpointMeta> {
+    const path = this.fileSnapshotPath(sessionId, label);
+    if (label.toLowerCase() === CheckpointManager.RECOVERY_JOURNAL_LABEL) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, '恢复日志不能作为检查点迁移');
+    }
+    return this.registry.exclusive(this.storage, sessionId, async (guard) => {
+      const migrate = async (): Promise<CheckpointMeta> => {
+        const { index, target, key, events } = await this.readCheckpoint(sessionId, label, true);
+        const pending = [this.legacyDir, this.stateDir].some((dir) =>
+          existsSync(this.fileSnapshotPath(sessionId, CheckpointManager.RECOVERY_JOURNAL_LABEL, dir)));
+        if (target.eventDigest || pending || this.registry.sourceOf(sessionId)) {
+          throw new AttestError(ErrorCode.CONFLICT, '仅允许迁移没有待恢复日志的旧检查点');
+        }
+        const files = target.hasFileSnapshot
+          ? await snapshotFileIo.readSnapshotFile(this.fileSnapshotPath(sessionId, label, this.legacyDir)) : undefined;
+        if (files && (!this.workspaceRoot || resolve(files.root) !== resolve(this.workspaceRoot))) {
+          throw new AttestError(ErrorCode.CONFLICT, '旧快照所属工作区不匹配');
+        }
+        const preview = { ...target, eventDigest: CheckpointManager.digest(key, events),
+          ...(files ? { fileDigest: CheckpointManager.digest(key, files) } : {}) };
+        if (approved === undefined) return preview;
+        if (!CheckpointManager.META(approved) || Jcs.serialize(approved) !== Jcs.serialize(preview)) {
+          throw new AttestError(ErrorCode.CONFLICT, '旧检查点与已核对的摘要不符');
+        }
+        guard();
+        if (files && existsSync(path)) {
+          if (CheckpointManager.digest(key, await snapshotFileIo.readSnapshotFile(path)) !== preview.fileDigest) {
+            throw new AttestError(ErrorCode.CONFLICT, '目标目录已有其他快照');
+          }
+        } else if (files) await snapshotFileIo.writeSnapshotFile(path, files);
+        guard();
+        await this.saveIndex(sessionId, index.map((m) => m === target ? preview : m));
+        return preview;
+      };
+      return this.storage.withSessionLock ? this.storage.withSessionLock(CheckpointManager.indexKey(sessionId), migrate) : migrate();
+    });
+  }
+
+  /** 回滚指定或最近的检查点。事件和文件核对无误后再更新主会话。 */
+  public async rollback(sessionId: string, label?: string): Promise<CheckpointMeta> {
+    const { target, key, events } = await this.readCheckpoint(sessionId, label);
+    if (target.hasFileSnapshot && this.snapshotter && !target.fileDigest) {
+      throw new AttestError(ErrorCode.CONFLICT, '旧文件快照归属未确认，请核对后重新打点');
+    }
+    const files = target.hasFileSnapshot && this.snapshotter !== undefined
+      ? await snapshotFileIo.readSnapshotFile(this.fileSnapshotPath(sessionId, target.label))
+      : undefined;
+    if (files && CheckpointManager.digest(key, files) !== target.fileDigest) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点文件与会话或标签不匹配');
+    }
+    // 2026-12-12 CR5：回卷只能**向后截断**。目标检查点晚于当前历史时（先 checkpoint{a}（早）、
+    // 再 checkpoint{b}（晚），回滚到 a 之后又去回滚 b），旧实现会先把工作区文件与存档「前进」到
+    // b，再由 `rewind` 抛「事件日志回卷长度非法」⇒ 磁盘/工作区已是 b、内存停在 a 之后，
+    // 而回滚日志已被删除，无补偿手段。判定放在提交之前：一个字节都不写。
+    const liveSource = this.registry.sourceOf(sessionId);
+    if (liveSource !== undefined) {
+      const currentCount = liveSource().length;
+      if (events.length > currentCount) {
+        throw new AttestError(
+          ErrorCode.INVALID_ARGUMENT,
+          `检查点 ${String(target.label)} 晚于当前历史（${String(events.length)} > ${String(currentCount)} 条事件）：` +
+            `回滚只能回到更早的点，未做任何改动`,
+        );
+      }
+    }
+    await this.rollbackJournal(sessionId).apply(sessionId, events, files);
+    // 内存侧对齐（2026-10-03 修 P1）：**必须**在磁盘写回之后紧接执行，否则运行中会话的
+    // write-behind 会把刚写好的回滚覆盖回全量（旧行为：用户看到「已回滚」而历史没变）。
+    // 未命中在跑会话（false）是合法形态——离线/服务端回滚本就没有内存态要同步，不视为失败。
+    await this.rewind.rewind(sessionId, events.length);
+    return target;
+  }
+
+  /**
+   * 还原文件快照（失败抛错，不掩盖代码回滚失败）。
+   * @param sessionId 检查点所属会话 ID（定位快照文件）。
+   * @param label 检查点标签（定位快照文件）。
+   
+   * @returns 无返回值。
+   */
+  public async recover(sessionId: string): Promise<void> {
+    CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
+    await this.rollbackJournal(sessionId).recover(sessionId);
+  }
+
+  private rollbackJournal(sessionId: string): CheckpointRollbackJournal {
+    return new CheckpointRollbackJournal(
+      this.fileSnapshotPath(sessionId, CheckpointManager.RECOVERY_JOURNAL_LABEL), this.storage, this.snapshotter, this.workspaceRoot,
+    );
+  }
+
+  /**
+   * 读取索引（无则返回空数组）。
+   * @param sessionId 目标会话 ID。
+   * @returns 该会话全部检查点 meta（StoragePort 无 list，故以索引数组自管）。
+   */
+  private async loadIndex(sessionId: string, strict = false): Promise<CheckpointMeta[]> {
+    const raw = await this.storage.load(CheckpointManager.indexKey(sessionId));
+    const index = raw.filter((e) => e.sessionId === sessionId && e.type === 'system')
+      .map((e) => e.payload)
+      .filter((p): p is CheckpointMeta => CheckpointManager.META(p) &&
+        (p.fileDigest === undefined || (p.hasFileSnapshot && p.eventDigest !== undefined)));
+    if (strict && new Set(index.map((m) => m.label)).size !== raw.length) {
+      throw new AttestError(ErrorCode.STORAGE_CORRUPT, '检查点索引损坏或标签重复');
+    }
+    return index;
+  }
+
+  /** 用系统事件全量保存索引，业务会话与检查点各自独立寻址。 */
+  private async saveIndex(sessionId: string, meta: readonly CheckpointMeta[]): Promise<void> {
+    const events: readonly SessionEvent[] = meta.map((m, i) => ({
+      id: `ckpt-index-${i}`,
+      type: 'system',
+      sessionId,
+      timestamp: m.ts,
+      payload: m,
+    }));
+    await this.storage.save(CheckpointManager.indexKey(sessionId), events);
+  }
+  /**
+   * 检查点按时间升序比较（同刻视为相等，保持稳定）。
+   * @param a 左检查点。
+   * @param b 右检查点。
+   * @returns 负数/0/正数。
+   */
+  private static compareTimestampAsc(a: CheckpointMeta, b: CheckpointMeta): number {
+    if (a.ts < b.ts) return -1;
+    if (a.ts > b.ts) return 1;
+    return 0;
+  }
+
+  /** 同一会话的所有标签共用索引键和迁移锁。 */
+  private static indexKey(sessionId: string): string {
+    return `${INDEX_PREFIX}${sessionId}`;
+  }
+  /** 存档和内容摘要共用完整的会话、标签键。 */
+  private static checkpointKey(sessionId: string, label: string): string {
+    return `${CK_PREFIX}${sessionId}:${label}`;
+  }
+
+  /**
+   * 校验检查点标识（标签或会话 id）。
+   * @param value 待校验值
+   * @param field 出错信息中的字段名
+   * @throws Error 不符合白名单时抛出（调用方按 fail-closed 返回失败）
+   */
+  public static assertSafeCheckpointId(value: string, field: string): void {
+    if (!SAFE_CHECKPOINT_ID.test(value)) {
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
+        `${String(field)} 非法（仅允许字母数字与 _ -，长度 1–64）：${String(value.replace(/[\r\n]/g, ' ').slice(0, 80))}`,
+      );
+    }
+  }
+
+  /** 归一化正数选项（非法/非正回落默认）。
+   * @param value 输入值。
+   * @param fallback 默认值。
+   * @returns 正数。
+   */
+  private static positiveOr(value: number | undefined, fallback: number): number {
+    return value !== undefined && Number.isFinite(value) && value > 0
+      ? Math.floor(value)
+      : fallback;
+  }
+}

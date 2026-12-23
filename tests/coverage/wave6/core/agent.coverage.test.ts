@@ -23,7 +23,7 @@ import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/pass
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { Runtime } from '../../../../src/kernel/composition/runtime.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
-import { Agent } from '../../../../src/kernel/core/agent.ts';
+import { Agent } from '../../../../src/kernel/composition/agent.ts';
 import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';
 import type { AttestConfig } from '../../../../src/contracts/ports/config/attestConfig.ts';
 

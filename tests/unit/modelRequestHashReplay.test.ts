@@ -50,7 +50,7 @@ import {
   SilentEventPort,
 } from '../../src/index.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
-import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
+import { CheckpointManager } from '../../src/kernel/adapters/storage/checkpointManager.ts';
 import { GitWorkspaceSnapshot } from '../../src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts';
 
 /** git 不可用时跳过依赖 git 的判据（不把环境缺失当成红）。 */
@@ -63,13 +63,13 @@ const gitAvailable = ((): boolean => {
   }
 })();
 import { ModelRequestFingerprint } from '../../src/kernel/core/modelRequestFingerprint.ts';
-import { AgentStepAssembler } from '../../src/kernel/core/agentStepAssembler.ts';
+import { AgentStepAssembler } from '../../src/kernel/composition/agentStepAssembler.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { CancellationToken } from '../../src/kernel/core/loop/cancellationToken.ts';
 import { EventPersister } from '../../src/kernel/core/loop/eventPersister.ts';
 import { runtimePolicyResolver } from '../../src/kernel/config/runtimePolicyResolver.ts';
-import { LongHorizonCoordinator } from '../../src/kernel/core/longHorizonCoordinator.ts';
+import { LongHorizonCoordinator } from '../../src/kernel/autonomy/longHorizonCoordinator.ts';
 import { SteeringQueue } from '../../src/kernel/core/steering/steeringQueue.ts';
 import { TokenEstimatorCalibrator } from '../../src/foundation/tokenEstimatorCalibrator.ts';
 import { CalibrationUnitsJournal } from '../../src/kernel/security/calibrationUnitsJournal.ts';

@@ -32,7 +32,7 @@ import { RuntimeLimits } from '../../../../src/kernel/util/runtimeLimits.ts';
 import { SessionSummarySidecar } from '../../../../src/kernel/util/sessionSummarySidecar.ts';
 import { BootstrapTexts } from '../../../../src/kernel/util/bootstrapTexts.ts';
 import { textCatalog } from '../../../../src/kernel/util/textCatalog.ts';
-import { TokenCount } from '../../../../src/kernel/util/tokenCount.ts';
+import { TokenCount } from '../../../../src/kernel/core/turn/tokenCount.ts';
 import { WorkspaceFileWalker } from '../../../../src/kernel/util/workspaceFileWalker.ts';
 
 const tempDirs: string[] = [];

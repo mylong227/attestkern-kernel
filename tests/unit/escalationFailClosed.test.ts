@@ -23,7 +23,7 @@ import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroug
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { CorePortsAssembler } from '../../src/kernel/config/corePortsAssembler.ts';
 import { ConfigError } from '../../src/kernel/config/configError.ts';
-import { ToolGate } from '../../src/kernel/core/toolGate.ts';
+import { ToolGate } from '../../src/kernel/composition/toolGate.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';

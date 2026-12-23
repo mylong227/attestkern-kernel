@@ -1,4 +1,4 @@
-import { ReasoningBudget, type ReasoningEffort } from '../util/reasoningBudget.ts';
+import { ReasoningBudget, type ReasoningEffort } from './turn/reasoningBudget.ts';
 import type { AgentTurnSetupDeps } from "./agentTurnSetup/agentTurnSetupDeps.ts";
 import { InterruptedToolCalls } from './interruptedToolCalls.ts';
 import { ResumeCommandResolver } from './resumeCommandResolver.ts';
@@ -83,7 +83,8 @@ export class AgentTurnSetup {
   public static executorReasoningEffort(
     configured: ReasoningEffort | undefined,
     prompt: string,
+    environment: NodeJS.ProcessEnv = {},
   ): ReasoningEffort | undefined {
-    return ReasoningBudget.executor(configured, TaskComplexityClassifier.assess(prompt).complex);
+    return ReasoningBudget.executor(configured, TaskComplexityClassifier.assess(prompt).complex, environment);
   }
 }

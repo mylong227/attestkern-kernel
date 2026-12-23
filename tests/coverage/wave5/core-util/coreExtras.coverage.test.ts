@@ -11,7 +11,7 @@ import { test } from 'vitest';
 
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
-import { EventFactory } from '../../../../src/kernel/core/eventFactory.ts';
+import { EventFactory } from '../../../../src/kernel/composition/eventFactory.ts';
 import { InterruptedToolCalls } from '../../../../src/kernel/core/interruptedToolCalls.ts';
 import { EventPersister } from '../../../../src/kernel/core/loop/eventPersister.ts';
 import { LiveSessionRewindRegistryFactory } from '../../../../src/kernel/core/liveSessionRewindRegistryFactory.ts';

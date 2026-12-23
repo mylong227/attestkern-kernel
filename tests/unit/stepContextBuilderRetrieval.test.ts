@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
-import { StepContextBuilder } from '../../src/kernel/core/stepContextBuilder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
+import { StepContextBuilder } from '../../src/kernel/context/stepContextBuilder.ts';
 import type { ContextProjectionDeps } from '../../src/kernel/core/stepTypes/contextProjectionDeps.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { RetrievalHit } from '../../src/contracts/ports/retrieval/retrievalHit.ts';
@@ -15,7 +15,7 @@ import type { RetrievalPort } from '../../src/contracts/ports/retrieval/retrieva
 import { RETRIEVAL_SUPPLY_MARKER } from '../../src/contracts/ports/context/retrievalContextPort.ts';
 import { RetrievalContextSupply } from '../../src/kernel/context/retrievalContextSupply.ts';
 import { RepoMapInjector } from '../../src/kernel/context/repoMapInjector.ts';
-import { RetrievalSupplyFormat } from '../../src/kernel/util/retrievalSupplyFormat.ts';
+import { RetrievalSupplyFormat } from '../../src/kernel/core/turn/retrievalSupplyFormat.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 
 /** 事件构造器（payload 形状与投影侧一致）。 */

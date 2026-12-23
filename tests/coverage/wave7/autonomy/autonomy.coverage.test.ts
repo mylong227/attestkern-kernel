@@ -34,7 +34,7 @@ import { WorkflowRunner } from '../../../../src/kernel/composition/workflowRunne
 import { WorkflowRunLock } from '../../../../src/kernel/autonomy/workflowRunLock.ts';
 import { WorkflowRunLog } from '../../../../src/kernel/autonomy/workflowRunLog.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../../../../src/kernel/subagent/subagentTypes.ts';
-import { eventFactory } from '../../../../src/kernel/core/eventFactory.ts';
+import { eventFactory } from '../../../../src/kernel/composition/eventFactory.ts';
 import type { AgentPort } from '../../../../src/contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentResult } from '../../../../src/contracts/ports/runtime/agent/agentResult.ts';
 import type { GoalChecker } from '../../../../src/kernel/autonomy/goalChecker.ts';

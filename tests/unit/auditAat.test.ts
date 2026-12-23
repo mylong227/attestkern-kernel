@@ -14,9 +14,9 @@ import { test } from 'vitest';
 import { AatExporter, AuditChainError, AuditRecorder } from '../../src/receipts.ts';
 import { PolicySnapshotBuilder } from '../../src/governance.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
-import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { eventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import type { AatRecord } from '../../src/receipts.ts';
 
 const AT = new Date(Date.now() + 60_000).toISOString();

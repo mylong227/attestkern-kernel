@@ -11,13 +11,12 @@ import { WorkflowSpecError } from './workflowSpecError.ts';
 import { WorkflowStepStatuses } from './workflowStepStatuses.ts';
 
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
-import { Agent } from '../core/api/agent.ts';
 import { PromptInjectionGuard } from '../util/api/inputSafety.ts';
 import { SubagentEventBridge } from '../subagent/subagentEventBridge.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
 import { ToolSubset } from '../subagent/toolSubset.ts';
 import { ConcurrencyLimiter } from '../util/api/scheduling.ts';
-import { HarnessTexts } from '../util/api/messages.ts';
+import { HarnessTexts } from '../core/api/messages.ts';
 import { log } from '../util/api/logging.ts';
 import { WorkflowLayerPolicy } from './workflowLayerPolicy.ts';
 import { WorkflowPriority } from './workflowPriority.ts';
@@ -649,7 +648,7 @@ export class WorkflowRunner {
     const runtime = this.childRuntime.build(this.ports, this.toolViewOf(step), bridge,
       this.ports.maxSteps, signal, prompt);
     try {
-      return await new Agent(runtime).runTask(prompt);
+      return await this.childRuntime.createAgent(runtime).runTask(prompt);
     } finally {
       // 2026-12-12 CR P1-5：workflow 步骤运行时的自建存储句柄随步骤结束释放。
       await runtime.dispose?.();

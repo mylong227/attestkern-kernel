@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'vitest';
 
-import { LongHorizonProtocol } from '../../src/kernel/util/longHorizonProtocol.ts';
+import { LongHorizonProtocol } from '../../src/kernel/autonomy/longHorizonProtocol.ts';
 
 const MAX_PROGRESS_BYTES = 256 * 1024;
 

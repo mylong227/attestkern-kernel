@@ -18,7 +18,7 @@
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
-import { log } from '../../util/logger.ts';
+import type { HostLogger } from '../../../contracts/ports/host/hostLogger.ts';
 import type { EventPersisterOptions } from "./eventPersister/eventPersisterOptions.ts";
 export type { EventPersisterOptions } from "./eventPersister/eventPersisterOptions.ts";
 
@@ -63,6 +63,7 @@ export class EventPersister {
     private readonly getEvents: () => readonly SessionEvent[],
     /** 可选配置：批量延迟等。 */
     options: EventPersisterOptions = {},
+    private readonly diagnostics?: Pick<HostLogger, 'warn' | 'debug'>,
   ) {
     this.delayMs = options.batchDelayMs ?? 200;
     if (this.requiresAtomicAppend) this.lastSavedCount = options.persistedEventCount ?? 0;
@@ -167,7 +168,7 @@ export class EventPersister {
     try {
       events = this.getEvents();
     } catch (err) {
-      log.warn('session.persist.get_events.failed', {
+      this.diagnostics?.warn('session.persist.get_events.failed', {
         sessionId: this.sessionId,
         error: String(err),
       });
@@ -208,14 +209,14 @@ export class EventPersister {
       } catch (err) {
         if (this.requiresAtomicAppend) {
           this.persistFailure = ErrorMessage.of(err);
-          log.warn('session.persist.append_conflict', {
+          this.diagnostics?.warn('session.persist.append_conflict', {
             sessionId: this.sessionId, fromCount: this.lastSavedCount, error: this.persistFailure,
           });
           return;
         }
         // 追加失败 ⇒ 回退全量（fail-safe）。这里刻意用 debug 而非 warn：契约明确允许回退，
         // 「第一次没有可比对前缀」这类正常情形也会走到这里，记 warn 会制造噪声。
-        log.debug('session.persist.append_fallback', {
+        this.diagnostics?.debug('session.persist.append_fallback', {
           sessionId: this.sessionId,
           fromCount: this.lastSavedCount,
           error: String(err),
@@ -228,7 +229,7 @@ export class EventPersister {
       this.forceWrite = false;
     } catch (err) {
       this.persistFailure = ErrorMessage.of(err);
-      log.warn('session.persist.failed', { sessionId: this.sessionId, error: String(err) });
+      this.diagnostics?.warn('session.persist.failed', { sessionId: this.sessionId, error: String(err) });
     }
   }
 

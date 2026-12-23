@@ -14,7 +14,7 @@ import { test } from 'vitest';
 import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
 import type { FileSnapshot } from '../../../../src/contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
 import type { WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
-import { CheckpointRollbackJournal } from '../../../../src/kernel/core/checkpointRollbackJournal.ts';
+import { CheckpointRollbackJournal } from '../../../../src/kernel/adapters/storage/checkpointRollbackJournal.ts';
 import { AsyncFileLock } from '../../../../src/kernel/util/concurrency/asyncFileLock.ts';
 
 /** 无会话锁的存储桩（走 journal 自己的文件锁）。 */

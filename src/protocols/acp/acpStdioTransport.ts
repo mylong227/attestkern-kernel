@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline';
-import type { RpcMessage } from '../../foundation/jsonRpc.ts';
-import { jsonRpc } from '../../foundation/jsonRpc.ts';
+import type { RpcMessage } from '../../contracts/server/jsonRpc.ts';
+import { jsonRpc } from '../../contracts/server/jsonRpc.ts';
 import type { HostLogger } from '../../contracts/ports/host/hostLogger.ts';
 import type { AcpTransport } from "./acpStdioTransport/acpTransport.ts";
 export type { AcpTransport } from "./acpStdioTransport/acpTransport.ts";

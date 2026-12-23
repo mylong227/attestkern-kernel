@@ -1,4 +1,4 @@
-import { CheckpointRollbackJournal } from '../../src/kernel/core/checkpointRollbackJournal.ts';
+import { CheckpointRollbackJournal } from '../../src/kernel/adapters/storage/checkpointRollbackJournal.ts';
 import type { WorkspaceSnapshotPort } from '../../src/contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import assert from 'node:assert/strict';

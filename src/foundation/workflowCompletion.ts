@@ -1,5 +1,5 @@
 /** 阶段3步骤3.4-c3-a：工作流完成判定（纯判定，零运行时依赖）归位 foundation。 */
-import type { AgentResult } from '../contracts/ports/runtime/agent/agentResult.ts';
+import type { CompletionStatus } from './completionStatus.ts';
 
 /**
  * 回合、协议与工作流共用的完成判定。
@@ -9,14 +9,14 @@ import type { AgentResult } from '../contracts/ports/runtime/agent/agentResult.t
  */
 export class WorkflowCompletion {
   /** 未保存的挂起现场不可承诺能够恢复。 */
-  public static recoveryReason(out: Pick<AgentResult, 'interrupted' | 'persisted'>): string | undefined {
+  public static recoveryReason(out: Pick<CompletionStatus, 'interrupted' | 'persisted'>): string | undefined {
     if (out.persisted === false) return '会话未保存，请先核对执行结果';
     return out.interrupted ? '会话已挂起，等待宿主裁决' : undefined;
   }
 
   /** 回合、协议与工作流统一判定是否可作为完成结果。 */
   public static isIncomplete(
-    out: Pick<AgentResult, 'truncated' | 'aborted' | 'verificationState' | 'interrupted' | 'persisted'>,
+    out: CompletionStatus,
   ): boolean {
     return this.recoveryReason(out) !== undefined || out.truncated === true
       || out.aborted === true

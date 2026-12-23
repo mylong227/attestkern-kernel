@@ -1,4 +1,4 @@
-import type { RpcMessage } from '../../../foundation/jsonRpc.ts';
+import type { RpcMessage } from '../../../contracts/server/jsonRpc.ts';
 
 /** 已解析的 HTTP 请求体。 */
 export interface ParsedHttpBody {

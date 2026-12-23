@@ -16,13 +16,13 @@ import { afterEach, test } from 'vitest';
 import {
   LongHorizonCoordinator,
   type LongHorizonCoordinatorOptions,
-} from '../../../../src/kernel/core/longHorizonCoordinator.ts';
-import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+} from '../../../../src/kernel/autonomy/longHorizonCoordinator.ts';
+import type { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { SandboxPort } from '../../../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../../../src/contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../../src/contracts/ports/runtime/testRunOutcome.ts';
-import { PreCompletionChecklist } from '../../../../src/kernel/core/preCompletionChecklist.ts';
+import { PreCompletionChecklist } from '../../../../src/kernel/autonomy/preCompletionChecklist.ts';
 
 const roots: string[] = [];
 

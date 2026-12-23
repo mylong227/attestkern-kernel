@@ -1,7 +1,7 @@
 import type { McpCacheableResult, McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpServerOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
-import type { RpcMessage, RpcNotification, RpcRequest, RpcResponse } from '../../foundation/jsonRpc.ts';
-import { jsonRpc } from '../../foundation/jsonRpc.ts';
+import type { RpcMessage, RpcNotification, RpcRequest, RpcResponse } from '../../contracts/server/jsonRpc.ts';
+import { jsonRpc } from '../../contracts/server/jsonRpc.ts';
 import { McpCachePolicy } from './mcpCachePolicy.ts';
 import { McpError } from './mcpError.ts';
 import { McpMethodService } from './mcpMethodService.ts';

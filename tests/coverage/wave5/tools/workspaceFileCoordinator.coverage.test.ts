@@ -15,7 +15,7 @@ import { afterAll, test } from 'vitest';
 import { WorkspaceFileCoordinator } from '../../../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
 import { WorkspaceFilePath } from '../../../../src/kernel/adapters/tool/fs/workspaceFilePath.ts';
 import { AsyncFileLock } from '../../../../src/kernel/util/concurrency/asyncFileLock.ts';
-import { LockError } from '../../../../src/kernel/util/concurrency/lockError.ts';
+import { LockError } from '../../../../src/foundation/concurrency/lockError.ts';
 
 const roots: string[] = [];
 const tempRoot = async (): Promise<string> => {

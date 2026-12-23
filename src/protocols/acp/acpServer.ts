@@ -5,9 +5,9 @@ import type { ApprovalRequest } from '../../contracts/ports/runtime/approval/app
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { API_VERSION } from '../../contracts/version.ts';
-import type { RpcMessage } from '../../foundation/jsonRpc.ts';
+import type { RpcMessage } from '../../contracts/server/jsonRpc.ts';
 import { Canonical } from '../../foundation/canonical.ts';
-import { jsonRpc } from '../../foundation/jsonRpc.ts';
+import { jsonRpc } from '../../contracts/server/jsonRpc.ts';
 import { PendingRequests } from '../../foundation/concurrency/pendingRequests.ts';
 import { createHash } from 'node:crypto';
 import { AcpAuthentication } from './acpAuthentication.ts';

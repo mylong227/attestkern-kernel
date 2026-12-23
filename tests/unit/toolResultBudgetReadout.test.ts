@@ -6,9 +6,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ToolResultBudgetMeter } from '../../src/foundation/toolResultBudgetMeter.ts';
+import { ToolResultBudgetMeter } from '../../src/kernel/core/turn/toolResultBudgetMeter.ts';
 import { ToolResultBudgetLedger } from '../../src/kernel/observability/toolResultBudgetLedger.ts';
-import { ToolResultPipeline } from '../../src/kernel/core/loop/toolResultPipeline.ts';
+import { ToolResultPipeline } from '../../src/kernel/security/toolResultPipeline.ts';
 import { ToolResultSpiller } from '../../src/kernel/context/toolResultSpiller.ts';
 import { SpillPolicy } from '../../src/kernel/context/spillPolicy.ts';
 import { KernelSentinel } from '../../src/kernel/bootstrap/kernelSentinel.ts';

@@ -14,17 +14,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
+import { CheckpointManager } from '../../src/kernel/adapters/storage/checkpointManager.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
-import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { eventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import type { StoragePort } from '../../src/contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
-import type { StepRunner } from '../../src/kernel/core/stepRunner.ts';
+import type { StepRunner } from '../../src/kernel/composition/stepRunner.ts';
 
 const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-checkpoint-'));
 

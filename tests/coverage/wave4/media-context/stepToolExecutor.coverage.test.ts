@@ -12,15 +12,15 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { StepToolExecutor } from '../../../../src/kernel/core/stepToolExecutor.ts';
-import { LegacyStepBindings } from '../../../../src/kernel/core/legacyStepBindings.ts';
+import { LegacyStepBindings } from '../../../../src/kernel/composition/legacyStepBindings.ts';
 import { runtimePolicyResolver } from '../../../../src/kernel/config/runtimePolicyResolver.ts';
-import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
-import { LockError } from '../../../../src/kernel/util/concurrency/lockError.ts';
+import { LockError } from '../../../../src/foundation/concurrency/lockError.ts';
 import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import { taintEvaluator, ctaAttestationBuilder, delegationChain, conformalSnapshotId } from '../../../fixtures/corePorts4d6.ts';
 import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';

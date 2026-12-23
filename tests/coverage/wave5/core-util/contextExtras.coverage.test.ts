@@ -17,14 +17,14 @@ import { Canonical } from '../../../../src/kernel/context/canonical.ts';
 import { CompactionComposer } from '../../../../src/kernel/util/compactionComposer.ts';
 import { CompactionStateCodec } from '../../../../src/kernel/util/compactionStateCodec.ts';
 import { CompactionToolLedger } from '../../../../src/kernel/util/compactionToolLedger.ts';
-import { ContextBreakdownEstimator } from '../../../../src/kernel/util/contextBreakdownEstimator.ts';
+import { ContextBreakdownEstimator } from '../../../../src/kernel/core/turn/contextBreakdownEstimator.ts';
 import { ContextShapers } from '../../../../src/kernel/util/contextShapers.ts';
 import { RepoMapInjector } from '../../../../src/kernel/context/repoMapInjector.ts';
 import { RetrievalContextSupply } from '../../../../src/kernel/context/retrievalContextSupply.ts';
 import { SemanticIndex } from '../../../../src/kernel/context/semanticIndex.ts';
-import { TokenEstimator } from '../../../../src/kernel/util/tokenEstimator.ts';
+import { TokenEstimator } from '../../../../src/foundation/tokenEstimator.ts';
 import { RepoMapInjectorFactory } from '../../../../src/kernel/composition/repoMapInjectorFactory.ts';
-import { HarnessTexts } from '../../../../src/kernel/util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from '../../../../src/kernel/core/harnessTexts/harnessTexts.ts';
 
 /** 造一条 user 事件。 */
 const userEventOf = (text: string): SessionEvent => ({

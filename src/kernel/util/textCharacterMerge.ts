@@ -17,7 +17,7 @@
  * @maturity L2 — 真实实现字符级 LCS + 区间合并；未做 Unicode 组合字符的 grapheme 对齐
  * @maturityEvidence tests/unit/textCharacterMerge.test.ts
  */
-import { LcsTable } from './lcsTable.ts';
+import { LcsTable } from '../../foundation/lcsTable.ts';
 import type { CharacterMergeResult } from "./textCharacterMerge/characterMergeResult.ts";
 export type { CharacterMergeResult } from "./textCharacterMerge/characterMergeResult.ts";
 

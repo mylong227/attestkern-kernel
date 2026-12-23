@@ -16,7 +16,7 @@ import { CompactionStateAudit } from '../../src/kernel/util/compactionStateAudit
 import { CompactionStateCodec } from '../../src/kernel/util/compactionStateCodec.ts';
 import { CompactionTriggerSignals } from '../../src/kernel/util/compactionTriggerSignals.ts';
 import { CompactionReconstructor } from '../../src/kernel/util/compactionReconstructor.ts';
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/core/harnessTexts/harnessTexts.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';
 
 /** 目标段标记（与重建器同一文案源；占位符留空即可取出标签行）。 */

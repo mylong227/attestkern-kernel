@@ -13,7 +13,7 @@ import {
   RetrievalContextSupply,
   type RetrievalSupplyReport,
 } from '../../src/kernel/context/retrievalContextSupply.ts';
-import { RetrievalSupplyFormat } from '../../src/kernel/util/retrievalSupplyFormat.ts';
+import { RetrievalSupplyFormat } from '../../src/kernel/core/turn/retrievalSupplyFormat.ts';
 import { RetrievalContextConfigValidator } from '../../src/kernel/config/retrievalContextConfigValidator.ts';
 import { TaskQueryDeriver } from '../../src/foundation/taskQueryDeriver.ts';
 import { MemorySearchTool } from '../../src/kernel/adapters/tool/memory/memorySearchTool.ts';

@@ -32,12 +32,12 @@
  * 唯一的例外由调用方造成且被显式记录：**同一 key 重复登记会覆盖旧条目**（见 {@link register}）。
  */
 
-import type { PendingHandlers } from '../../contracts/ports/util/pendingHandlers.ts';
-import type { PendingTimeout } from '../../contracts/ports/util/pendingTimeout.ts';
+import type { PendingHandlers } from './pendingRequests/pendingHandlers.ts';
+import type { PendingTimeout } from './pendingRequests/pendingTimeout.ts';
 import type { PendingEntry } from "./pendingRequests/pendingEntry.ts";
 
-export type { PendingHandlers } from '../../contracts/ports/util/pendingHandlers.ts';
-export type { PendingTimeout } from '../../contracts/ports/util/pendingTimeout.ts';
+export type { PendingHandlers } from './pendingRequests/pendingHandlers.ts';
+export type { PendingTimeout } from './pendingRequests/pendingTimeout.ts';
 
 /**
  * 在途请求表：key（JSON-RPC id / 审批 requestId）→ 收尾通道。

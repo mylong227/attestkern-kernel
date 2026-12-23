@@ -22,7 +22,7 @@ import { StepToolCapflow } from '../../src/kernel/core/stepToolCapflow.ts';
 import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
 import { ToolExecutionError } from '../../src/kernel/core/loop/toolExecutionError.ts';
 import { ToolExecutionGuard } from '../../src/kernel/core/loop/toolExecutionGuard.ts';
-import { ToolResultPipeline } from '../../src/kernel/core/loop/toolResultPipeline.ts';
+import { ToolResultPipeline } from '../../src/kernel/security/toolResultPipeline.ts';
 
 /**
  * 值表 → 生产者常量的登记表（`Record` 标注即编译期穷尽检查）。

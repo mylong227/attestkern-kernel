@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { EffectJournal, EffectJournalError } from '../../src/kernel/core/effectJournal.ts';
+import { EffectJournal, EffectJournalError } from '../../src/kernel/adapters/storage/effectJournal.ts';
 import { StepEffectRecorder } from '../../src/kernel/core/loop/stepEffectRecorder.ts';
 import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';

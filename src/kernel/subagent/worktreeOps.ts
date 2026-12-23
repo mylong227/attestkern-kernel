@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, promises as fsp, mkdirSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
-import { KeyedReadWriteLock } from '../util/api/readWriteLock.ts';
+import { KeyedReadWriteLock } from '../../foundation/concurrency/keyedReadWriteLock.ts';
 import { log } from '../util/api/logging.ts';
 import { CancelledError } from '../../foundation/cancelledError.ts';
 import type { Worktree } from "./worktreeOps/worktree.ts";

@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { TokenEstimator, type TokenAccountableMessage } from '../../src/kernel/util/tokenEstimator.ts';
+import { TokenEstimator, type TokenAccountableMessage } from '../../src/foundation/tokenEstimator.ts';
 import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.ts';
 
 /** `JSON.stringify` 碰到 {@link CountedMessage} 的累计次数（模块级：计数若是消息的自有字段，会被守卫当成改写）。 */

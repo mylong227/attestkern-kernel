@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server } from "node:http";
 import type { RpcRequest } from "../../../contracts/ports/server/rpcRequest.ts";
-import type { RpcMessage } from '../../../foundation/jsonRpc.ts';
+import type { RpcMessage } from '../../../contracts/server/jsonRpc.ts';
 import { LoopbackHost } from '../../../foundation/loopbackHost.ts';
 import type { HeaderFailure } from "../mcpHttpSupport/headerFailure.ts";
 import type { McpHttpListenAddress } from "../mcpHttpSupport/mcpHttpListenAddress.ts";

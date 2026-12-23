@@ -1,5 +1,3 @@
-import type { SessionEvent } from '../contracts/ports/runtime/event/sessionEvent.ts';
-
 /**
  * 任务查询派生（**共享单一真源**）。
  *
@@ -21,7 +19,7 @@ export class TaskQueryDeriver {
    * @param events 会话事件日志（倒序扫描）。
    * @returns 按时间正序拼接的查询文本；无真实 user 文本时为空串。
    */
-  public static derive(events: readonly SessionEvent[]): string {
+  public static derive(events: readonly { readonly type: string; readonly payload: unknown }[]): string {
     const texts: string[] = [];
     for (let i = events.length - 1; i >= 0 && texts.length < TaskQueryDeriver.MAX_USER_MESSAGES; i--) {
       const event = events[i];

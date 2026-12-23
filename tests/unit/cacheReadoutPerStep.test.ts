@@ -11,9 +11,9 @@ import { test } from 'vitest';
 
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
-import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
+import { StepRunner } from '../../src/kernel/composition/stepRunner.ts';
 import { AgentTurnFinalizer } from '../../src/kernel/core/agentTurnFinalizer.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { SteeringQueue } from '../../src/kernel/core/steering/steeringQueue.ts';

@@ -9,11 +9,11 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
-import { KeyedReadWriteLock } from '../../src/kernel/util/concurrency/keyedReadWriteLock.ts';
-import { LockError } from '../../src/kernel/util/concurrency/lockError.ts';
-import type { LockRelease } from '../../src/kernel/util/concurrency/keyedReadWriteLock.ts';
-import type { LockEntry } from '../../src/kernel/util/concurrency/keyedReadWriteLock/lockEntry.ts';
-import type { Waiter } from '../../src/kernel/util/concurrency/keyedReadWriteLock/waiter.ts';
+import { KeyedReadWriteLock } from '../../src/foundation/concurrency/keyedReadWriteLock.ts';
+import { LockError } from '../../src/foundation/concurrency/lockError.ts';
+import type { LockRelease } from '../../src/foundation/concurrency/keyedReadWriteLock.ts';
+import type { LockEntry } from '../../src/foundation/concurrency/keyedReadWriteLock/lockEntry.ts';
+import type { Waiter } from '../../src/foundation/concurrency/keyedReadWriteLock/waiter.ts';
 
 /** 排空微任务：让已兑现的等待者跑完它的 then 回调。 */
 const settle = async (): Promise<void> => {

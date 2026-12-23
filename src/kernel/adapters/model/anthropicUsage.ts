@@ -1,5 +1,5 @@
 import type { ModelUsage } from '../../../contracts/ports/model/model.ts';
-import { TokenCount } from '../../util/api/tokens.ts';
+import { TokenCount } from '../../core/api/tokens.ts';
 import type { AnthropicUsageState } from "./anthropicUsage/anthropicUsageState.ts";
 export type { AnthropicUsageEvent } from "./anthropicUsage/anthropicUsageEvent.ts";
 export type { AnthropicUsageState } from "./anthropicUsage/anthropicUsageState.ts";

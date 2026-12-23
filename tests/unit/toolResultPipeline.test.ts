@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ToolResultPipeline } from '../../src/kernel/core/loop/toolResultPipeline.ts';
+import { ToolResultPipeline } from '../../src/kernel/security/toolResultPipeline.ts';
 import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { FileAttachment } from '../../src/contracts/ports/model/model.ts';
 import type { ToolResultSpillerPort } from '../../src/contracts/ports/context/toolResultSpillerPort.ts';

@@ -10,7 +10,7 @@ import type { RiskScoringPort } from '../../../../contracts/ports/security/riskS
 import type { TaintEvaluatorPort } from '../../../../contracts/ports/security/contextTaint/taintEvaluatorPort.ts';
 import type { CalibrationEffectClass } from '../../../../contracts/ports/security/calibrationSnapshot.ts';
 import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
-import { log } from "../../../util/logger.ts";
+import type { HostLogger } from '../../../../contracts/ports/host/hostLogger.ts';
 import type { CalibratedApprovalOptions } from "../stepCalibratedApproval/calibratedApprovalOptions.ts";
 import { MAX_PENDING_PER_SESSION } from "./stepCalibratedApprovalValues.ts";
 
@@ -35,6 +35,7 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
   public constructor(
     private readonly inner: ApprovalPort,
     options: CalibratedApprovalOptions,
+    private readonly diagnostics?: Pick<HostLogger, 'info' | 'warn'>,
   ) {
     this.name = `${inner.name}+conformal`;
     this.calibrator = options.calibrator;
@@ -58,7 +59,7 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
     // 审计面看不出「本该问人却没问」。确认门的裁决只能来自真人/宿主：这里原样委托内层
     // 审批端口（不产生证据、不消耗校准单元、不改写裁决）。
     if (request.source === APPROVAL_SOURCE_CAPFLOW_CONFIRM) {
-      log.info('approval.conformal.skipped_capflow_confirm', {
+      this.diagnostics?.info('approval.conformal.skipped_capflow_confirm', {
         sessionId: request.sessionId,
         callId: request.callId ?? '',
         tool: request.toolName,
@@ -93,7 +94,7 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
       const remembered = this.remember(evidence);
       if (remembered === 'overflow') {
         // 无法暂存证据就不放行：宁可退回审批，也不产生「没有证据的统计放行」。
-        log.warn('approval.conformal.evidence_overflow', {
+        this.diagnostics?.warn('approval.conformal.evidence_overflow', {
           sessionId: evidence.sessionId,
           callId: evidence.toolCallId,
         });
@@ -101,12 +102,12 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
       }
       if (remembered === 'unavailable') {
         // 旧调用方未提供 callId：M45 行为保持不变（仍放行），但 AAT 无法归因。
-        log.warn('approval.conformal.evidence_unavailable', {
+        this.diagnostics?.warn('approval.conformal.evidence_unavailable', {
           sessionId: evidence.sessionId,
           tool: evidence.toolName,
         });
       }
-      log.info('approval.conformal.relaxed', {
+      this.diagnostics?.info('approval.conformal.relaxed', {
         sessionId: evidence.sessionId,
         tool: evidence.toolName,
         callId: evidence.toolCallId,

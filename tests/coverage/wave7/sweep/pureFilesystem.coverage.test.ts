@@ -19,7 +19,7 @@ import { PathSuggestion } from '../../../../src/kernel/adapters/tool/fs/pathSugg
 import { SelfVerifyPolicy } from '../../../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';
 import { CorpusWalker } from '../../../../src/kernel/context/corpusWalker.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
-import { HarnessTexts } from '../../../../src/kernel/util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from '../../../../src/kernel/core/harnessTexts/harnessTexts.ts';
 import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval/approvalRequest.ts';
 
 const tempDirs: string[] = [];

@@ -12,7 +12,7 @@ import { ToolExposurePlanner } from '../../../../src/kernel/core/toolExposurePla
 import { TextCatalog } from '../../../../src/kernel/util/textCatalog.ts';
 import { ToolExposureLexicon, toolExposureLexicon } from '../../../../src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts';
 import { ENV } from '../../../../src/kernel/config/kernelEnv.ts';
-import type { ToolCategory } from '../../../../src/kernel/util/toolExposureLexicon/toolCategory.ts';
+import type { ToolCategory } from '../../../../src/kernel/core/toolExposurePlanner/toolCategory.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 
 /** 造工具定义。 */

@@ -13,7 +13,8 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { Agent } from '../../src/kernel/core/agent.ts';
+import { Agent } from '../../src/kernel/composition/agent.ts';
+import { DefaultHostFacade } from '../../src/kernel/composition/defaultHostFacade.ts';
 import { Runtime } from '../../src/kernel/composition/runtime.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import { MockModel } from '../../src/kernel/adapters/model/mockModel.ts';
@@ -21,13 +22,13 @@ import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.t
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
-import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
+import { StepRunner } from '../../src/kernel/composition/stepRunner.ts';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { ToolHookRunner } from '../../src/kernel/core/toolHookRunner.ts';
-import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from '../../src/kernel/core/harnessTexts/harnessTexts.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import type { ModelPort, ModelOutput, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
@@ -43,13 +44,13 @@ process.env.ATTESTKERN_REPO_MAP = '0';
 /** 审计专用空工作区（避免 AGENTS.md / repo-map 等外部输入干扰控制流断言）。 */
 const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-audit-'));
 
-/** 构造 Agent（内存存储，模型可注入；`configExtra` 透传任意 AttestConfig 字段）。 */
-const buildAgent = async (
+/** 构造独立运行时，模型和存储由用例传入。 */
+const buildRuntime = async (
   storage: StoragePort,
   model: ModelPort,
   maxSteps = 4,
   configExtra: Record<string, unknown> = {},
-): Promise<Agent> => {
+) => {
   const config = ConfigFactory.build({
     workspaceRoot: WS_ROOT,
     maxSteps,
@@ -61,8 +62,36 @@ const buildAgent = async (
     events: new SilentEventPort(),
     ...configExtra,
   });
-  return new Agent(await Runtime.createRuntime(config));
-}
+  return Runtime.createRuntime(config);
+};
+
+const buildAgent = async (...args: Parameters<typeof buildRuntime>): Promise<Agent> =>
+  new Agent(await buildRuntime(...args));
+
+test('并发 Agent 只使用各自宿主的编号和诊断日志', async () => {
+  const run = async (name: string): Promise<void> => {
+    const runtime = await buildRuntime(new MemoryStorage(), new MockModel());
+    const host = new DefaultHostFacade();
+    const traces: string[] = [];
+    let sequence = 0;
+    const agent = new Agent({
+      ...runtime,
+      host: {
+        ...host,
+        ids: { next: (prefix = 'evt') => [name, prefix, ++sequence].join('_') },
+        log: { ...host.log, debug: (message) => {
+          if (message === 'turn.start') traces.push(host.log.currentTrace() ?? '');
+        } },
+      },
+    });
+    const result = await agent.runTask('隔离测试');
+    assert.equal(result.sessionId, name + '_sess_1');
+    assert.deepEqual(traces, [result.sessionId]);
+    assert.ok(result.events.length > 0);
+    assert.ok(result.events.every(event => event.id.startsWith(name + '_evt_')));
+  };
+  await Promise.all([run('left'), run('right')]);
+});
 
 const allowApproval: ApprovalPort = { name: 'allow', decide: async () => 'allow' };
 const sandboxOk: SandboxPort = { name: 'ok', check: async () => ({ allowed: true }) };

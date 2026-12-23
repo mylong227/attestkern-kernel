@@ -9,9 +9,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { StepToolCapflow } from '../../src/kernel/core/stepToolCapflow.ts';
-import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
+import { LegacyStepBindings } from '../../src/kernel/composition/legacyStepBindings.ts';
 import { ToolCallAuditTrail } from '../../src/kernel/core/loop/toolCallAuditTrail.ts';
 import { ToolCallPairing } from '../../src/kernel/core/loop/toolCallPairing.ts';
 import { ResourceLockFailure } from '../../src/kernel/core/loop/resourceLockFailure.ts';
@@ -24,7 +24,7 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { APPROVAL_SOURCE_CAPFLOW_CONFIRM } from '../../src/contracts/ports/runtime/approval/approvalRequest.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { AutonomyCalibrator } from '../../src/kernel/security/autonomyCalibrator.ts';
-import { LockError } from '../../src/kernel/util/concurrency/lockError.ts';
+import { LockError } from '../../src/foundation/concurrency/lockError.ts';
 import type { ApprovalDecision } from '../../src/contracts/ports/runtime/approval/approvalDecision.ts';
 import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
 import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval/approvalRequest.ts';

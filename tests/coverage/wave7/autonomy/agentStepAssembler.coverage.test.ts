@@ -13,11 +13,11 @@ import { test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ options: undefined as Record<string, unknown> | undefined }));
 
-import { AgentStepAssembler } from '../../../../src/kernel/core/agentStepAssembler.ts';
+import { AgentStepAssembler } from '../../../../src/kernel/composition/agentStepAssembler.ts';
 import { CancellationToken } from '../../../../src/kernel/core/loop/cancellationToken.ts';
 import { SteeringQueue } from '../../../../src/kernel/core/steering/steeringQueue.ts';
 import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
-import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import type { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import type { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
 
 /** 记录器桩（只统计 system 文本）。 */

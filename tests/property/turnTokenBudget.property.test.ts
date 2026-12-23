@@ -18,7 +18,7 @@ import { test } from 'vitest';
 
 import { TurnTokenBudget, type TurnCallKind } from '../../src/kernel/core/turn/turnTokenBudget.ts';
 import { TokenBudgetExceededError } from '../../src/kernel/core/turn/tokenBudgetExceededError.ts';
-import { TokenEstimator } from '../../src/kernel/util/tokenEstimator.ts';
+import { TokenEstimator } from '../../src/foundation/tokenEstimator.ts';
 import type { ModelOutput } from '../../src/contracts/ports/model/model.ts';
 import { property, rng, type Random } from './harness.ts';
 

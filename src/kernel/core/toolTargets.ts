@@ -1,7 +1,7 @@
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { TOOL_TARGET_ARGUMENTS } from '../../contracts/ports/tool/toolTargetArguments.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
-import { UnifiedDiffTargets } from '../util/unifiedDiffTargets.ts';
+import { UnifiedDiffTargets } from '../../foundation/unifiedDiffTargets.ts';
 
 /**
  * 工具调用目标提取（M99 review-r14 P1-1 从 `ToolGate` 收敛抽出；2026-12-11 CR 修目标抢占）：

@@ -1,10 +1,10 @@
-import type { ToolResultBudgetMeter } from '../../../foundation/toolResultBudgetMeter.ts';
-import type { AgentCompactor } from '../agentCompactor.ts';
+import type { ToolResultBudgetMeter } from '../turn/toolResultBudgetMeter.ts';
+import type { TokenEstimator } from '../../../foundation/tokenEstimator.ts';
 
 /** 模型计量与上下文投影共用同一压缩器、窗口和工具结果账本。 */
 export interface StepBudgetDeps {
   /** 上下文压缩器（可选）：超预算时折叠较早历史。 */
-  readonly compactor: ReturnType<typeof AgentCompactor.build> | undefined;
+  readonly compactor: { estimatorOf(): TokenEstimator } | undefined;
   /**
    * 工具结果预算计量器（M94，可选）：回合级累加器（spill + trim/snip 统一账目），
    * `AgentStepAssembler` 每回合新建、`StepRunner.budgetReadoutOfTurn` 收尾快照。

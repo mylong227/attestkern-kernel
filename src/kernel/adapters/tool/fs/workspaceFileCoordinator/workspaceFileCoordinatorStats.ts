@@ -1,4 +1,4 @@
-import { KeyedReadWriteLock } from "../../../../util/api/readWriteLock.ts";
+import { KeyedReadWriteLock } from '../../../../../foundation/concurrency/keyedReadWriteLock.ts';
 
 /** 观测快照。 */
 export interface WorkspaceFileCoordinatorStats {

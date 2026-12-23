@@ -10,6 +10,56 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
+    "file": "src/foundation/budgetedKnapsack.ts",
+    "line": 64,
+    "directive": "/* v8 ignore next 1 */",
+    "target": "const skip = dp[(i - 1) * width + b] ?? 0;",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "Float64Array 下标由循环界保证在界内，?? 0 右臂不可达。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/foundation/budgetedKnapsack.ts",
+    "line": 75,
+    "directive": "/* v8 ignore next 1 */",
+    "target": "let bestValue = dp[n * width] ?? 0;",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "末尾行下标由 n*width 构造保证在界内。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/foundation/budgetedKnapsack.ts",
+    "line": 79,
+    "directive": "/* v8 ignore next 1 */",
+    "target": "const value = dp[n * width + b] ?? 0;",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "b <= capacity ⇒ 下标恒在界内。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/foundation/budgetedKnapsack.ts",
+    "line": 91,
+    "directive": "/* v8 ignore next 1 */",
+    "target": "const skip = dp[(i - 1) * width + b] ?? 0;",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "回溯下标由 width/权重推进保证在界内。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/foundation/budgetedKnapsack.ts",
+    "line": 93,
+    "directive": "/* v8 ignore next 1 */",
+    "target": "const current = dp[i * width + b] ?? 0;",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "动态规划表按行宽与物品数建立，回溯读取的下标由当前行和剩余容量约束。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
     "file": "src/foundation/cancellationClassifier.ts",
     "line": 15,
     "directive": "/* v8 ignore next */",
@@ -150,6 +200,16 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
+    "file": "src/foundation/lcsTable.ts",
+    "line": 12,
+    "directive": "/* v8 ignore next */",
+    "target": "private constructor() {}",
+    "owner": "src/foundation",
+    "category": "private-constructor",
+    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
+    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+  },
+  {
     "file": "src/foundation/loopbackHost.ts",
     "line": 12,
     "directive": "/* v8 ignore next */",
@@ -161,7 +221,7 @@
   },
   {
     "file": "src/foundation/stepCancellation.ts",
-    "line": 11,
+    "line": 10,
     "directive": "/* v8 ignore next 1 */",
     "target": "private constructor() {}",
     "owner": "src/foundation",
@@ -171,13 +231,23 @@
   },
   {
     "file": "src/foundation/taskQueryDeriver.ts",
-    "line": 13,
+    "line": 11,
     "directive": "/* v8 ignore next 1 */",
     "target": "private constructor() {}",
     "owner": "src/foundation",
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+  },
+  {
+    "file": "src/foundation/tokenCountCache.ts",
+    "line": 60,
+    "directive": "/* v8 ignore next 1 */",
+    "target": "if (oldest.done === true) return;",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "循环条件保证 entries 非空 ⇒ 迭代器必有值，`done` 分支不可达（类型收口）。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
     "file": "src/foundation/tokenEstimatorCalibrator.ts",
@@ -551,7 +621,7 @@
   },
   {
     "file": "src/kernel/adapters/memory/memoryExtractor.ts",
-    "line": 296,
+    "line": 297,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (!Array.isArray(arr)) {\n        return [];\n      }",
     "owner": "src/kernel/adapters/memory",
@@ -758,6 +828,16 @@
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+  },
+  {
+    "file": "src/kernel/adapters/storage/effectJournal.ts",
+    "line": 351,
+    "directive": "/* v8 ignore next 1 */",
+    "target": "if (oldest === undefined) break;",
+    "owner": "src/kernel/adapters/storage",
+    "category": "defensive-unreachable",
+    "evidence": "结构不可达：循环条件保证队列非空，shift 必有值。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
     "file": "src/kernel/adapters/storage/jsonlStorage.ts",
@@ -1161,7 +1241,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts",
-    "line": 259,
+    "line": 260,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lock === undefined) continue;",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1761,7 +1841,7 @@
   },
   {
     "file": "src/kernel/core/agent.ts",
-    "line": 634,
+    "line": 581,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {\n      persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);\n    }",
     "owner": "src/kernel/core",
@@ -1810,14 +1890,14 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/core/effectJournal.ts",
-    "line": 330,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "if (oldest === undefined) break;",
-    "owner": "src/kernel/core",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：循环条件保证队列非空，shift 必有值。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+    "file": "src/kernel/core/harnessTexts/harnessTexts.ts",
+    "line": 33,
+    "directive": "/* v8 ignore next */",
+    "target": "private constructor() {}",
+    "owner": "src/kernel/core/harnessTexts",
+    "category": "private-constructor",
+    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
+    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
     "file": "src/kernel/core/loop/stepDelegationGate.ts",
@@ -1871,7 +1951,7 @@
   },
   {
     "file": "src/kernel/core/session/sessionStateStore.ts",
-    "line": 107,
+    "line": 108,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (victim === undefined) return;",
     "owner": "src/kernel/core/session",
@@ -1895,6 +1975,26 @@
     "directive": "/* v8 ignore next 1 */",
     "target": "private constructor() {}",
     "owner": "src/kernel/core",
+    "category": "private-constructor",
+    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
+    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+  },
+  {
+    "file": "src/kernel/core/turn/retrievalSupplyFormat.ts",
+    "line": 9,
+    "directive": "/* v8 ignore next */",
+    "target": "private constructor() {}",
+    "owner": "src/kernel/core/turn",
+    "category": "private-constructor",
+    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
+    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+  },
+  {
+    "file": "src/kernel/core/turn/tokenCount.ts",
+    "line": 19,
+    "directive": "/* v8 ignore next */",
+    "target": "private constructor() {}",
+    "owner": "src/kernel/core/turn",
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
@@ -2700,56 +2800,6 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/util/budgetedKnapsack.ts",
-    "line": 64,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const skip = dp[(i - 1) * width + b] ?? 0;",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "Float64Array 下标由循环界保证在界内，?? 0 右臂不可达。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/budgetedKnapsack.ts",
-    "line": 75,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "let bestValue = dp[n * width] ?? 0;",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "末尾行下标由 n*width 构造保证在界内。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/budgetedKnapsack.ts",
-    "line": 79,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const value = dp[n * width + b] ?? 0;",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "b <= capacity ⇒ 下标恒在界内。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/budgetedKnapsack.ts",
-    "line": 91,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const skip = dp[(i - 1) * width + b] ?? 0;",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "回溯下标由 width/权重推进保证在界内。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/budgetedKnapsack.ts",
-    "line": 93,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const current = dp[i * width + b] ?? 0;",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "动态规划表按行宽与物品数建立，回溯读取的下标由当前行和剩余容量约束。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
     "file": "src/kernel/util/compactionStateCodec.ts",
     "line": 22,
     "directive": "/* v8 ignore next 1 */",
@@ -2775,16 +2825,6 @@
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/harnessTexts/harnessTexts.ts",
-    "line": 24,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util/harnessTexts",
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
@@ -2820,16 +2860,6 @@
     "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
   },
   {
-    "file": "src/kernel/util/lcsTable.ts",
-    "line": 12,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/util/pathBoundary.ts",
     "line": 25,
     "directive": "/* v8 ignore next */",
@@ -2862,16 +2892,6 @@
   {
     "file": "src/kernel/util/retrievalLimits.ts",
     "line": 13,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/retrievalSupplyFormat.ts",
-    "line": 19,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/util",
@@ -2937,26 +2957,6 @@
     "owner": "src/kernel/util",
     "category": "defensive-unreachable",
     "evidence": "结构不可达：all 按 baseStart 升序排列，插入段（baseStart==baseEnd）恒排在区间段之前，\u0007 不可能是插入。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/tokenCount.ts",
-    "line": 19,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/tokenCountCache.ts",
-    "line": 60,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "if (oldest.done === true) return;",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "循环条件保证 entries 非空 ⇒ 迭代器必有值，`done` 分支不可达（类型收口）。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {

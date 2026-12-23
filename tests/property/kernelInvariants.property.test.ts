@@ -17,7 +17,7 @@ import { test } from 'vitest';
 
 import { rng, type Random } from './harness.ts';
 import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
-import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
+import { CheckpointManager } from '../../src/kernel/adapters/storage/checkpointManager.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { ToolArgumentParser } from '../../src/kernel/adapters/model/toolArgumentParser.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/model.ts';

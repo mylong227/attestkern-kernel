@@ -7,7 +7,7 @@ import type { EnforcementMode } from '../../contracts/ports/security/enforcement
 import { ToolOutputLeak } from '../core/api/toolPolicy.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import type { LoadedRule } from "./capflowPolicy/loadedRule.ts";
-import { EnforcementModeResolver } from '../util/api/enforcement.ts';
+import { EnforcementModeResolver } from '../core/api/enforcement.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 默认策略文件名（`defaults/capflow-policy.json`；加载器为 `BuiltinDefaults`）。 */

@@ -3,8 +3,7 @@ import type { TodoPort } from '../../../contracts/ports/runtime/todo/todoPort.ts
 import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import type { ReviewPort } from '../../../contracts/ports/tool/review.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
-import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
-import { log } from '../../util/logger.ts';
+import { HarnessTexts } from '../harnessTexts/harnessTexts.ts';
 import { StepCancellation } from './stepCancellation.ts';
 import { CancelledError } from './cancelledError.ts';
 import { TokenBudgetExceededError } from '../turn/tokenBudgetExceededError.ts';
@@ -122,7 +121,7 @@ export class TurnCompletionJudge {
       !EvidenceLedger.hasCompletionEvidence(this.recorder.eventsSinceTurnStart())
     ) {
       claim.verificationState = 'unverified';
-      log.warn('turn.evidence.missing', { steps, sessionId });
+      this.recorder.diagnostics?.warn('turn.evidence.missing', { steps, sessionId });
     }
     // R10/A2：结论引用检查——写类工具成功、收尾文本却零引用 ⇒ 假完成，记 unverified。
     // 只改验证状态、不阻断收尾（CompletionGate 语义与重试次数不变）：引用缺失是质量信号，
@@ -135,7 +134,7 @@ export class TurnCompletionJudge {
       );
       if (!verdict.ok) {
         claim.verificationState = 'unverified';
-        log.warn('turn.citation.missing', {
+        this.recorder.diagnostics?.warn('turn.citation.missing', {
           steps,
           sessionId,
           reason: verdict.reason ?? '',
@@ -150,14 +149,14 @@ export class TurnCompletionJudge {
       if (signature !== '' && this.failureLedger.sameAsLast(sessionId, signature)) {
         claim.gated = true;
         claim.verificationState = 'failed';
-        log.warn('turn.completion_gate.vrr_stop', { steps, sessionId });
+        this.recorder.diagnostics?.warn('turn.completion_gate.vrr_stop', { steps, sessionId });
         this.recorder.system(HarnessTexts.completion('vrrStop', { digest }));
         return 'close';
       }
       this.failureLedger.record(sessionId, signature);
       claim.gated = true;
       claim.verificationState = 'failed';
-      log.warn('turn.completion_gate.blocked', { steps, sessionId });
+      this.recorder.diagnostics?.warn('turn.completion_gate.blocked', { steps, sessionId });
       // 2026-12-12 CR3：闸门回灌必须标 synthetic——否则 `TaskQueryDeriver.derive`（只跳过 synthetic）
       // 会把它当成本回合任务文本，repo-map / 工具暴露 / 检索在本回合余下步骤按「验证未通过」检索。
       this.recorder.user(HarnessTexts.completion('gateBlocked', { digest }), undefined, undefined, true);
@@ -180,18 +179,18 @@ export class TurnCompletionJudge {
       if (review !== undefined && review !== '') {
         if (this.reviewBlock) {
           claim.verificationState = 'failed';
-          log.warn('turn.review.blocked', { steps, sessionId });
+          this.recorder.diagnostics?.warn('turn.review.blocked', { steps, sessionId });
           this.recorder.user(HarnessTexts.completion('reviewBlocked', { review }), undefined, undefined, true);
           return 'retry';
         }
         // advisory：不阻断、不改变验证状态，但必须留痕。
-        log.warn('turn.review.advisory', { steps, sessionId });
+        this.recorder.diagnostics?.warn('turn.review.advisory', { steps, sessionId });
         this.recorder.system(HarnessTexts.completion('reviewAdvisory', { review }));
       }
     }
     if (claim.gated) {
       claim.verificationState = 'unverified';
-      log.warn('turn.completion_gate.unverified', { steps, sessionId });
+      this.recorder.diagnostics?.warn('turn.completion_gate.unverified', { steps, sessionId });
       this.recorder.system(HarnessTexts.completion('unverified', {}));
     }
     return 'close';
@@ -251,8 +250,8 @@ export class TurnCompletionJudge {
     } catch (error) {
       StepCancellation.throwIfCancelled(signal);
       if (CancelledError.is(error)) throw error;
-      if (error instanceof TokenBudgetExceededError) log.warn('turn.review.budget_skipped', { sessionId });
-      log.warn('turn.review.failed', { error: ErrorMessage.of(error) });
+      if (error instanceof TokenBudgetExceededError) this.recorder.diagnostics?.warn('turn.review.budget_skipped', { sessionId });
+      this.recorder.diagnostics?.warn('turn.review.failed', { error: ErrorMessage.of(error) });
       return this.reviewBlock ? ErrorMessage.of(error) : undefined;
     }
   }

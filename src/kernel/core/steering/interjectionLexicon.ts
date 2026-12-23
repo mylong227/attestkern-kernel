@@ -1,6 +1,6 @@
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import type { InterjectionConfig } from '../../../contracts/ports/config/interjectionConfig.ts';
-import { builtinDefaults } from '../../util/builtinDefaults.ts';
+import interjection from '../../../../defaults/interjection.json' with { type: 'json' };
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
@@ -106,7 +106,7 @@ export class InterjectionLexicon {
    * @throws Error 配置段非法时抛出（消息点名 `interjection.<key>`，与出厂档同一口径）
    */
   public static resolve(config?: InterjectionConfig): InterjectionLexicon {
-    const builtin = InterjectionLexicon.builtinDefaults();
+    const builtin = interjection;
     if (config === undefined) {
       return new InterjectionLexicon(builtin);
     }
@@ -130,9 +130,6 @@ export class InterjectionLexicon {
    * `defaults/interjection.json` 的原始内容（模块加载期读出；缺失/残缺由 constructor 当场抛错）。
    * @returns 出厂数据（未知形状会在 {@link InterjectionLexicon.resolve} 内被拒绝）。
    */
-  private static builtinDefaults(): Record<string, unknown> {
-    return builtinDefaults.json('interjection') as Record<string, unknown>;
-  }
 
   /**
    * 解析词表类键：字符串数组，元素非空且不重复。
@@ -221,5 +218,5 @@ export class InterjectionLexicon {
  * （fail-closed——空打断词表意味着「算了/停止」全部失效，绝不静默退化）。
  */
 export const defaultInterjectionLexicon = new InterjectionLexicon(
-  builtinDefaults.json('interjection'),
+  interjection,
 );

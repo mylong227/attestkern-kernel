@@ -2,7 +2,7 @@ import type { CostBudget } from '../../adapters/model/costBudget.ts';
 import { CheckpointTool } from '../../adapters/tool/git/checkpointTool.ts';
 import { BudgetStatusTool } from '../../adapters/tool/meta/budgetStatusTool.ts';
 import { GitWorkspaceSnapshot } from '../../adapters/workspace/gitWorkspaceSnapshot.ts';
-import { CheckpointManager } from '../../core/checkpointManager.ts';
+import { CheckpointManager } from '../../adapters/storage/checkpointManager.ts';
 import type { SubagentPortSeed } from '../../../contracts/ports/config/subagentPortSeed.ts';
 import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import { ViewImageTool } from '../../adapters/tool/media/viewImageTool.ts';

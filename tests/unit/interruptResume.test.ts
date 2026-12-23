@@ -4,11 +4,11 @@ import type { SessionEvent, ApprovalPort, ApprovalRequest, ApprovalDecision } fr
 import { ApprovalSuspendedError } from '../../src/contracts/errors/approvalSuspendedError.ts';
 import type { ResumeCommand } from '../../src/contracts/ports/runtime/agent/resumeCommand.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
-import { EventFactory } from '../../src/kernel/core/eventFactory.ts';
+import { EventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import { InterruptedToolCalls } from '../../src/kernel/core/interruptedToolCalls.ts';
 import { PendingRequestFactory } from '../../src/kernel/core/pendingRequestFactory.ts';
 import { ResumeCommandResolver } from '../../src/kernel/core/resumeCommandResolver.ts';
-import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { ToolCallPairs } from '../../src/kernel/core/toolCallPairs.ts';
 import { SessionEventValidator } from '../../src/kernel/util/sessionEventValidator.ts';
 

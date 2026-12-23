@@ -10,7 +10,7 @@ import { testHost } from '../fixtures/testHost.ts';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { RpcMessage } from '../../src/foundation/jsonRpc.ts';
+import type { RpcMessage } from '../../src/contracts/server/jsonRpc.ts';
 import type {
   AcpRunResult,
   AcpSessionFactory,
