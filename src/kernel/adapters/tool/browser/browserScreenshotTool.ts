@@ -43,14 +43,11 @@ BrowserAvailabilityReport,
 } from '../../browser/browserAvailability.ts';
 import { BrowserAvailability } from '../../browser/browserAvailability.ts';
 import type { ScreenshotRequest, ScreenshotResult } from '../../browser/browserSession.ts';
-import { BrowserSession } from '../../browser/browserSession.ts';
-import { PlaywrightBrowserSession } from '../../browser/playwrightBrowserSession.ts';
 import type { ScreenshotSession } from "./browserScreenshotTool/screenshotSession.ts";
 export type { BrowserScreenshotToolOptions } from "./browserScreenshotTool/browserScreenshotToolOptions.ts";
 export type { ScreenshotSession } from "./browserScreenshotTool/screenshotSession.ts";
 export type { ScreenshotSessionFactory } from "./browserScreenshotTool/screenshotSessionFactory.ts";
 
-import type { ScreenshotSessionFactory } from "./browserScreenshotTool/screenshotSessionFactory.ts";
 import type { BrowserScreenshotToolOptions } from "./browserScreenshotTool/browserScreenshotToolOptions.ts";
 
 /**
@@ -124,7 +121,7 @@ export class BrowserScreenshotTool {
   };
 
   /** 懒建的浏览器会话（跨调用复用；同一工具实例只起一个浏览器）。 */
-  private session: ScreenshotSession | undefined;
+  private session: Promise<ScreenshotSession> | undefined;
 
   /**
    * 空闲自动关闭定时器（见 {@link BrowserScreenshotTool.IDLE_CLOSE_MS}）。
@@ -165,22 +162,22 @@ export class BrowserScreenshotTool {
   ) {
     this.limits = options.limits;
     this.resizer = options.resizer;
-    this.factory =
-      options.factory ??
-      ((): ScreenshotSession =>
-        BrowserScreenshotTool.defaultSession(options.limits, options.ssrf, options.chromiumSandbox));
-    this.cdpFactory =
-      options.cdpSessionFactory ??
-      ((): ScreenshotSession => BrowserScreenshotTool.cdpSession(options.limits, options.ssrf));
+    const useCdp = KernelEnv.raw(ENV.browserEngine) === 'cdp';
+    this.factory = options.factory ?? (() => useCdp
+      ? BrowserScreenshotTool.cdpSession(options.limits, options.ssrf)
+      : BrowserScreenshotTool.playwrightSession(options.limits, options.ssrf, options.chromiumSandbox));
+    this.cdpFactory = options.cdpSessionFactory ??
+      (() => BrowserScreenshotTool.cdpSession(options.limits, options.ssrf));
   }
 
   /**
-   * 显式 CDP 会话（零依赖回退专用；与 `defaultSession` 的 cdp 分支同一构造口径）。
+   * 显式 CDP 和 Playwright 回退共用同一组限制。
    * @param limits 浏览器限额。
    * @param ssrf SSRF 策略。
    * @returns CDP 截图会话。
    */
-  private static cdpSession(limits?: BrowserLimits, ssrf?: SsrfOptions): ScreenshotSession {
+  private static async cdpSession(limits?: BrowserLimits, ssrf?: SsrfOptions): Promise<ScreenshotSession> {
+    const { BrowserSession } = await import('../../browser/browserSession.ts');
     return new BrowserSession({
       ...(limits?.commandTimeoutMs !== undefined ? { timeoutMs: limits.commandTimeoutMs } : {}),
       ...(limits?.launchTimeoutMs !== undefined
@@ -198,10 +195,10 @@ export class BrowserScreenshotTool {
   private readonly resizer: ImageResizerPort | undefined;
 
   /** 生效的会话工厂（注入优先；缺省按引擎选择真实会话）。 */
-  private readonly factory: ScreenshotSessionFactory;
+  private readonly factory: () => ScreenshotSession | Promise<ScreenshotSession>;
   /** CDP 回退会话工厂（2026-11-12 审计 P1：`factory()` 恒回当前引擎——Playwright 失败后
    * 再造一个 Playwright 是死代码；真回退必须显式降级到零依赖 CDP 会话）。 */
-  private readonly cdpFactory: ScreenshotSessionFactory;
+  private readonly cdpFactory: () => ScreenshotSession | Promise<ScreenshotSession>;
 
   /**
    * 默认引擎：Playwright（商用可靠性：actionability/自动等待），`ATTESTKERN_BROWSER_ENGINE=cdp` 可降级。
@@ -209,17 +206,10 @@ export class BrowserScreenshotTool {
    * @param ssrf SSRF 策略（导航守卫注入点，2026-11-07 审计 P0）。
    * @returns 截图会话。
    */
-  private static defaultSession(limits?: BrowserLimits, ssrf?: SsrfOptions, chromiumSandbox?: boolean): ScreenshotSession {
-    if (KernelEnv.raw(ENV.browserEngine) === 'cdp') {
-      return new BrowserSession({
-        ...(limits?.commandTimeoutMs !== undefined ? { timeoutMs: limits.commandTimeoutMs } : {}),
-        ...(limits?.launchTimeoutMs !== undefined
-          ? { launchTimeoutMs: limits.launchTimeoutMs }
-          : {}),
-        ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
-        ...(ssrf !== undefined ? { ssrf } : {}),
-      });
-    }
+  private static async playwrightSession(
+    limits?: BrowserLimits, ssrf?: SsrfOptions, chromiumSandbox?: boolean,
+  ): Promise<ScreenshotSession> {
+    const { PlaywrightBrowserSession } = await import('../../browser/playwrightBrowserSession.ts');
     return new PlaywrightBrowserSession({
       ...(limits?.actionTimeoutMs !== undefined ? { actionTimeoutMs: limits.actionTimeoutMs } : {}),
       ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
@@ -282,10 +272,18 @@ export class BrowserScreenshotTool {
   private async screenshotOrFallback(
     request: ScreenshotRequest,
   ): Promise<ScreenshotResult | { readonly error: string }> {
+    let session: ScreenshotSession | undefined;
     try {
-      return await this.requireSession().screenshot(request);
+      this.session ??= Promise.resolve(this.factory());
+      session = await this.session;
+      return await session.screenshot(request);
     } catch (error) {
-      if (!(this.session instanceof PlaywrightBrowserSession)) {
+      if (session === undefined) {
+        this.session = undefined;
+        return { error: BrowserScreenshotTool.failure(error) };
+      }
+      const { PlaywrightBrowserSession } = await import('../../browser/playwrightBrowserSession.ts');
+      if (!(session instanceof PlaywrightBrowserSession)) {
         return { error: BrowserScreenshotTool.failure(error) };
       }
       await this.close();
@@ -297,9 +295,9 @@ export class BrowserScreenshotTool {
       // 2026-11-12 审计 P1（M52）：回退必须**真的换引擎**——旧实现 `this.factory()` 恒回
       // 当前引擎（Playwright 失败后再造一个 Playwright，同样方式失败），日志谎报
       // `to: 'cdp'`。显式 CDP 工厂（注入 ssrf/limits 同口径）才是可用的降级路径。
-      this.session = this.cdpFactory();
       try {
-        return await this.session.screenshot(request);
+        this.session = Promise.resolve(this.cdpFactory());
+        return await (await this.session).screenshot(request);
       } catch (fallbackError) {
         return { error: BrowserScreenshotTool.failure(fallbackError) };
       }
@@ -436,7 +434,7 @@ export class BrowserScreenshotTool {
     this.disarmIdleClose();
     const session = this.session;
     this.session = undefined;
-    await session?.close();
+    await (await session)?.close();
   }
 
   /**
@@ -454,17 +452,6 @@ export class BrowserScreenshotTool {
   ): Promise<BrowserAvailabilityReport> {
     return await BrowserAvailability.probe(input);
   }
-
-  /**
-   * 懒建并返回会话。
-   *
-   * @returns 会话实例。
-   */
-  private requireSession(): ScreenshotSession {
-    this.session ??= this.factory();
-    return this.session;
-  }
-
   /**
    * 解析落盘路径：缺省给时间戳文件；给了路径则必须落在工作区内。
    *

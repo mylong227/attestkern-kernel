@@ -15,7 +15,7 @@ import { CompositeLiveView } from '../../../../src/kernel/adapters/live/composit
 import { ConsoleEventPort } from '../../../../src/kernel/adapters/event/consoleEventPort.ts';
 import { DefaultUserResponder } from '../../../../src/kernel/adapters/user/defaultUserResponder.ts';
 import { RepoMapMemo } from '../../../../src/kernel/context/repoMap/repoMapMemo.ts';
-import { ServiceKey } from '../../../../src/kernel/core/serviceKey.ts';
+import { ServiceKey } from '../../../../src/kernel/composition/serviceKey.ts';
 import { SessionRunTable } from '../../../../src/kernel/core/sessionRunTable.ts';
 import type { SessionRunEntry } from '../../../../src/kernel/core/sessionRunTable.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';

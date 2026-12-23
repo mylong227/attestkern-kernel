@@ -8,23 +8,19 @@ import type { AttestRuntime } from '../../contracts/ports/composition/attestRunt
 import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
-import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
-import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlowPort.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import type { HostEnv } from '../../contracts/ports/host/hostEnv.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { ConfigView } from '../../contracts/ports/config/configSections/configView.ts';
 import { TokenEstimatorCalibrator } from '../../foundation/tokenEstimatorCalibrator.ts';
-import type { AuthorizationLedgerPort } from '../../contracts/ports/receipts/authorizationLedgerPort.ts';
-import type { CalibrationUnitsJournalPort } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsJournalPort.ts';
 import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { Id } from '../util/id.ts';
 import { log, Logger } from '../util/logger.ts';
-import type { ReasoningEffort } from '../util/reasoningBudget.ts';
 import { WorkspaceIdentity } from '../util/workspaceIdentity.ts';
 import type { SessionTurnInput } from "./agent/sessionTurnInput.ts";
 import { AgentSessionRuntime } from './agentSessionRuntime.ts';
-import { AgentStepAssembler } from './agentStepAssembler.ts';
+import { AgentStepAssembler, type AgentStepAssemblerDeps } from './agentStepAssembler.ts';
 import { AgentTurnFinalizer } from './agentTurnFinalizer.ts';
 import { AgentTurnSetup } from './agentTurnSetup.ts';
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
@@ -33,8 +29,6 @@ import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import { CheckpointManager } from './checkpointManager.ts';
 import { EffectJournal } from './effectJournal.ts';
 import { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
-import { CancellationToken } from './loop/cancellationToken.ts';
-import type { EventPersister } from './loop/eventPersister.ts';
 import {
 PlanningDirective,
 TaskComplexityClassifier,
@@ -42,15 +36,13 @@ TaskComplexityClassifier,
 import { RunManifestBuilder } from './runManifestBuilder.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
 import type { Session } from './session/session.ts';
-import type { SessionScopedState } from './session/sessionScopedState.ts';
 import { SessionStateStore } from './session/sessionStateStore.ts';
 import { SessionInjector } from './sessionInjector.ts';
 import { SessionRecorder } from './sessionRecorder.ts';
 import { InterjectionClassifier, type InterjectionDecision } from './steering/interjectionClassifier.ts';
 import { InterjectionLexicon } from './steering/interjectionLexicon.ts';
 import { SteeringQueue } from './steering/steeringQueue.ts';
-import type { TurnOutcome } from './turnRunner.ts';
-import { TurnRunner } from './turnRunner.ts';
+import type { TurnOutcome, TurnRunner } from './turnRunner.ts';
 
 /**
  * 回合时限默认值：30 分钟软提醒 + 8 小时硬熔断（LR-05，2026-10-20 从 1 小时提高）。
@@ -105,15 +97,8 @@ export class Agent implements AgentPort {
    * 与主循环无耦合 ⇒ 拆到 `SessionInjector`，`Agent` 回到 23 个方法。
    */
   private readonly injector: SessionInjector;
-  /** 自动检查点（LR-06）：每 20 步落一次事件检查点；失败只告警，不阻断主流程。 */
-  private readonly autoCheckpoints: CheckpointManagerPort;
-  /**
-   * token 估算校准器（CTX-02，2026-10-21）：同一实例同时喂给 `StepRunner`（记录
-   * 估算 vs 实际）与 `ContextCompactor`（按 factor 修正自动窗口阈值）。
-   */
-  private readonly calibration = new TokenEstimatorCalibrator();
-  /** 校准单元 sidecar 增量状态（M47；会话级，跨回合保留基线）。 */
-  private readonly calibrationUnitsJournal: CalibrationUnitsJournalPort | undefined;
+  /** 跨回合复用的装配依赖。会话状态、取消信号和持久化器在 open 后绑定。 */
+  private readonly stepAssembly: AgentStepAssemblerDeps;
   /**
    * 长时程协议协调器（P0-2/P1-2，2026-10-24）：复杂任务开场 ensure 状态件并注入极简 primer，
    * 回合末把进度追加到 `.attestkern/tasks/<slug>/progress.md`，完成闸门外层补一道收尾检查清单。
@@ -122,13 +107,6 @@ export class Agent implements AgentPort {
   private readonly longHorizon: LongHorizonCoordinator;
   /** 委托调用预算（每个 Agent 一份；无 token 时 undefined）。 */
   private readonly delegationUsage: DelegationUsage | undefined;
-  /**
-   * 能力数据流防火墙（M59，每个 Agent 一份台账 + 一份策略）：`capflow.mode` 配置且非 off
-   * 时构造；off/未配置为 undefined（零行为变更）。台账跨回合累积（会话事实源）。
-   */
-  private readonly capflowAssessor: CapFlowPort | undefined;
-  /** 继承指令信道原文（M106，可选）：委托边显式携带的父代 task——子代 CFI 洗白源；根会话恒 undefined。 */
-  private readonly capflowInheritedTask: string | undefined;
   /** 回合收尾协作者（R7 上帝类收口）：缓存读数/守卫、落盘反登记、进化闭环、失败留痕。 */
   private readonly finalizer: AgentTurnFinalizer;
   /**
@@ -155,8 +133,6 @@ export class Agent implements AgentPort {
     // **只有 1 个**（server 的 agentRuntimeHost）传了技能注册表 ⇒ 配置文件/CLI 受种的技能在
     // CLI、子代理、工作流、eval 等全部路径上**从不注入**（声明支持、全链路静默失效）。
     // 默认取运行时这份之后，任何新增调用点都不会再漏，也不需要各自记住这件事。
-    // 阶段4-d-7：校准台账由组合根注入（有状态服务），core 不现场 new。
-    this.calibrationUnitsJournal = runtime.calibrationUnitsJournal;
     this.injector = new SessionInjector({
       skills: skills ?? this.sections.platform.skillRegistry,
       longTermMemory: runtime.longTermMemory,
@@ -171,7 +147,7 @@ export class Agent implements AgentPort {
         ? { skillPreapproval: runtime.skillPreapproval }
         : {}),
     });
-    this.autoCheckpoints = new CheckpointManager(runtime.storage, {
+    const autoCheckpoints = new CheckpointManager(runtime.storage, {
       workspaceRoot: this.sections.workspace.workspaceRoot,
       // 2026-12-12 CR3：自动恢复（`resume` 里的 `autoCheckpoints.recover`）必须能重放**文件**侧
       // 回滚。检查点回滚日志可能是带 `GitWorkspaceSnapshot` 的 checkpoint 工具写下的
@@ -179,7 +155,7 @@ export class Agent implements AgentPort {
       // 日志永不删除 ⇒ 该会话此后每次 resume 都在开场失败（只能手工删日志）。
       ...(runtime.workspaceSnapshot !== undefined ? { snapshotter: runtime.workspaceSnapshot } : {}),
     });
-    this.sessions = new AgentSessionRuntime(runtime.storage, runtime.events, this.autoCheckpoints);
+    this.sessions = new AgentSessionRuntime(runtime.storage, runtime.events, autoCheckpoints);
     this.longHorizon = new LongHorizonCoordinator({
       workspaceRoot: this.sections.workspace.workspaceRoot,
       verificationRunner: runtime.verificationRunner,
@@ -189,14 +165,18 @@ export class Agent implements AgentPort {
     this.delegationUsage =
       this.sections.security.delegationUsage ??
       AgentResultMapper.delegationUsageOf(this.sections.security.delegation);
-    // M59 能力数据流防火墙 + M100 污点跨委托传播：assessor 由组合根装配点单点构造
-    // （configFactory 含树级能力台账，同一实例进 config 与 seed——父/子/孙共享台账）。
-    // 阶段4-d-3（ADR-007 第 2 类）：core 现场 `new CapFlowPolicy/CapabilityLedger` 的
-    // 兜底装配已迁组合根，core 只收端口实例；off/未配置 ⇒ undefined（全链零行为变更）。
-    // M106 继承指令信道：委托边显式携带（subagentRunner 装配时注入；与 assessor 装配
-    // 路径无关），根会话恒 undefined = 洗白源不扩大。
-    this.capflowInheritedTask = this.sections.security.capflowInheritedTask;
-    this.capflowAssessor = this.sections.security.capflowAssessor;
+    this.stepAssembly = {
+      runtime,
+      autoCheckpoints,
+      calibration: new TokenEstimatorCalibrator(),
+      calibrationUnitsJournal: runtime.calibrationUnitsJournal,
+      capflowAssessor: this.sections.security.capflowAssessor,
+      capflowInheritedTask: this.sections.security.capflowInheritedTask,
+      repoMapEnabled: this.flags.repoMapEnabled,
+      reviewBlock: this.flags.reviewBlock,
+      longHorizon: this.longHorizon,
+      steering: this.steering,
+    };
     // M117 配置孤儿清偿：interjection 段解析成唯一词表实例（缺省纯出厂词表，行为不变）；
     // 消费点 = classifyInterjection（宿主拿判定结果自决「并入 vs 新任务」，内核不自动改道）。
     this.interjectionLexicon = InterjectionLexicon.resolve(this.sections.tools.interjection);
@@ -575,17 +555,11 @@ export class Agent implements AgentPort {
         this.sections.model.reasoning,
         effectivePrompt,
       );
-      // V2：会话级取消令牌（贯穿模型请求 fetch）+ 增量持久化器（write-behind）+ 回卷回调，按 sessionId 登记。
-      // 回合主体（open → run → finalize → 进化闭环 → 收尾保存）收进 runSessionTurn，
-      // 让本方法只保留「开场 → 跑回合 → 结果面」三段，避免单方法越过行数预算。
+      // 开场信息就绪。登记、装配、执行和收尾共用一个资源生命周期。
       const finished = await this.runSessionTurn({
         sessionId,
-        recorder,
         eventLog,
-        effort,
-        policySnapshotHash,
-        ...(effectJournal !== undefined ? { effectJournal } : {}),
-        ...(authorizationLedger !== undefined ? { authorizationLedger } : {}),
+        turn: { recorder, reasoningEffort: effort, policySnapshotHash, effectJournal, authorizationLedger },
       }, persistedEventCount);
       const outcome = finished.outcome;
       const persistenceError = finished.persistenceError;
@@ -608,107 +582,50 @@ export class Agent implements AgentPort {
   }
 
   /**
-   * 回合主体：open → build → run → finalize → 进化闭环 → 收尾保存。
-   *
-   * 从 `continueSession` 抽出（2026-11-14 上帝类收口：单方法行数回到预算内）。
-   * 行为逐字保留——尤其是 2026-11-10 审计的「open 与 build 都进 try、finally 统一 finish」
-   * 与「evolution 之后再按事件增量决定是否回写」两条。
-   * @param input 会话/记录器/回合参数与可选副作用日志。
+   * 在会话登记期间装配执行器，记录读数并完成进化回写，最后统一落盘和释放资源。
+   * @param input 会话、事件日志和开场时确定的回合输入。
+   * @param persistedEventCount 恢复时已经持久化的事件数。
    * @returns 回合产出与最终落盘结论。
    */
   private async runSessionTurn(
     input: SessionTurnInput, persistedEventCount: number,
   ): Promise<SessionTurnFinish> {
+    const { sessionId, eventLog, turn } = input;
+    const { recorder } = turn;
     let outcome: TurnOutcome | undefined;
     let persistedAt = 0;
-    /** 本回合最后一次落盘失败原因（P1-19：fail-soft 不得静默）。 */
     let persistenceError: string | undefined;
-    /**
-     * 2026-11-10 审计：`open()` 会登记三处进程级资源（liveEventSources / rewind / running），
-     * 而 `buildTurnRunner` 可能调用**注入端口**（`completionGateFactory` 等）抛错。旧实现把
-     * open + build 放在 try 之外 ⇒ 抛错时三处登记永不注销：会话在本进程内永久「已有回合在跑」
-     * （再也不能 resume），且 `liveEventSources` 的闭包钉住整份事件数组。现在两者都进 try，
-     * finally 统一走 `sessions.finish` 收尾（open 自身也已做成事务式，见 `AgentSessionRuntime`）。
-     */
     let opened: ReturnType<AgentSessionRuntime['open']> | undefined;
-    // M88 逐步入账：回合失败（catch）也要冲账已完成步骤的读数——runner 声明提到 try 外。
     let runner: TurnRunner | undefined;
-    /** 本回合所属会话聚合（回合计数/关闭状态；收尾在 finally 结束回合）。 */
     let session: Session | undefined;
     try {
-      session = this.sessionStates.sessionOf(input.sessionId);
-      opened = this.sessions.open(input.sessionId, input.recorder, input.eventLog, session, persistedEventCount);
-      // 信息保全：本回合的历史文档不参与检索索引淘汰（会话结束才释放）。
-      this.runtime.retrieval.retainSession?.(input.sessionId);
+      // 装配可能调用会抛错的完成闸门工厂，必须与登记、索引保全共用清理出口。
+      session = this.sessionStates.sessionOf(sessionId);
+      opened = this.sessions.open(sessionId, recorder, eventLog, session, persistedEventCount);
+      this.runtime.retrieval.retainSession?.(sessionId);
       session.beginTurn();
-      const sessionState = session.state;
-      runner = this.buildTurnRunner(
-        input.recorder,
-        opened.entry.cancel,
-        opened.entry.persister,
-        input.effort,
-        input.policySnapshotHash,
-        input.effectJournal,
-        input.authorizationLedger,
-        sessionState,
-      );
-      opened.bindRunner(runner);
-      outcome = await runner.run({
-        sessionId: input.sessionId,
-        workspaceRoot: this.sections.workspace.workspaceRoot,
-        // 2026-11-12 审计 P1：回合级取消断言此前是死代码——context.signal 从未被接线，
-        // signal 忽略型（本地/mock）模型的回合在 Stop 后照常产出「完成」结果。
-        // 现在把会话令牌的 AbortSignal 传入回合上下文，回合起点/步边界的 assertNotAborted 生效。
-        signal: opened.entry.cancel.toAbortSignal(),
-        ...(this.sections.security.delegation !== undefined
-          ? { delegation: this.sections.security.delegation }
-          : {}),
-        ...(this.sections.security.delegationSigner !== undefined
-          ? { delegationSigner: this.sections.security.delegationSigner }
-          : {}),
-        ...(this.delegationUsage !== undefined
-          ? { delegationUsage: this.delegationUsage }
-          : {}),
-        ...(this.sections.security.delegationTrust !== undefined
-          ? { delegationTrust: this.sections.security.delegationTrust }
-          : {}),
-        ...(this.sections.security.delegationRevocations !== undefined
-          ? { delegationRevocations: this.sections.security.delegationRevocations }
-          : {}),
+      const signal = opened.entry.cancel.toAbortSignal();
+      runner = AgentStepAssembler.assemble(this.stepAssembly, {
+        ...turn, signal, persister: opened.entry.persister, sessionState: session.state,
       });
-      // M64/M65/M88：读数入账 + 缓存守卫判定收进回合收尾协作者。
-      // M88 逐步入账：本回合**全部**请求的读数进 Σ（旧口径只记最后一步）。
-      this.finalizer.recordCacheReadouts(runner.readoutsOfTurn);
-      // M94：回合级工具结果预算读数入账（spill/trim/snip 统一账目）。
-      this.finalizer.recordBudgetReadout(runner.budgetReadoutOfTurn);
-      // P1 进化闭环（可选）：在单飞锁仍持有、finalize 之前跑——产物随同一次收尾落盘，
-      // 收尾阶段不再有「锁已释放但还在写盘」的窗口。
-      await this.finalizer.runEvolutionIfEnabled(input.sessionId);
+      opened.bindRunner(runner);
+      outcome = await runner.run(this.toolContext(sessionId, signal));
+      this.recordTurnReadouts(runner);
+      // 在单飞锁释放前执行，产物随本回合一起落盘。
+      await this.finalizer.runEvolutionIfEnabled(sessionId);
     } catch (error) {
-      // 回合失败必须留痕（语义见 AgentTurnFinalizer.noteTurnFailure）；异常本身仍按原语义向上抛。
-      // open 之前的失败没有取消令牌，也就没有「回合」可留痕。
       if (opened !== undefined) {
-        AgentTurnFinalizer.noteTurnFailure(input.sessionId, input.recorder, opened.entry.cancel, error);
+        AgentTurnFinalizer.noteTurnFailure(sessionId, recorder, opened.entry.cancel, error);
       }
-      // M88 逐步入账：失败回合已完成步骤的读数同样冲账（观测面不做成功偏采样）。
-      if (runner !== undefined) {
-        this.finalizer.recordCacheReadouts(runner.readoutsOfTurn);
-        this.finalizer.recordBudgetReadout(runner.budgetReadoutOfTurn);
-      }
+      // 执行失败也要记已完成步骤的用量。正常返回后若计量端口自身抛错，不能再交付一次。
+      if (runner !== undefined && outcome === undefined) this.recordTurnReadouts(runner);
       throw error;
     } finally {
       session?.endTurn();
-      // 回合收尾横切面（落盘反登记 / 长时程进度 / 插话释放 / 检索保全释放 / 读数入账）
-      // 收进 AgentTurnFinalizer——此处只保留结果面（persistedAt / persistenceError）。
-      const finishResult = await this.finalizer.finalize({
-        sessionId: input.sessionId,
-        recorder: input.recorder,
-        eventLog: input.eventLog,
-        opened,
-      });
-      if (finishResult !== undefined) {
-        persistedAt = finishResult.persistedAt;
-        persistenceError = finishResult.error;
+      const finish = await this.finalizer.finalize({ sessionId, recorder, eventLog, opened });
+      if (finish !== undefined) {
+        persistedAt = finish.persistedAt;
+        persistenceError = finish.error;
       }
     }
     // 仅当收尾阶段（spark 等）又产生了新事件时才回写，避免长会话重复全量落盘。
@@ -718,56 +635,26 @@ export class Agent implements AgentPort {
     if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {
       persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);
     }
-    // runner.run 正常返回必有 outcome；异常路径已在上方重抛（try/catch 已收口）。
-    return { outcome: outcome!, persistenceError };
+    return { outcome, persistenceError };
   }
 
-  /**
-   * 构建回合执行器（V2：注入取消信号 + 失控检测 + 增量持久化）。
-   * @param recorder 会话记录器，回合内全部事件经其写入事件流并广播。
-   * @param cancel 会话级取消令牌，其 AbortSignal 贯穿模型请求 fetch。
-   * @param persister 增量持久化器（write-behind）。
-   * @param reasoningEffort 本回合推理强度。
-   * @param policySnapshotHash 本会话策略快照哈希（审计决策记录绑定用）。
-   * @param effectJournal 效果日志（崩溃恢复对账；未启用时 undefined）。
-   * @param authorizationLedger 单次授权台账（AAT §6.4；未启用时 undefined）。
-   * @param sessionState 会话级跨回合状态（前缀计量 / 工具稳定集）。
-   * @returns 装配好的 TurnRunner，负责驱动 step 循环直到任务完成或熔断。
-   */
-  private buildTurnRunner(
-    recorder: SessionRecorder,
-    cancel: CancellationToken,
-    persister: EventPersister,
-    reasoningEffort: ReasoningEffort | undefined,
-    policySnapshotHash: string,
-    effectJournal: EffectJournal | undefined,
-    authorizationLedger: AuthorizationLedgerPort | undefined,
-    sessionState: SessionScopedState,
-  ): TurnRunner {
-    return AgentStepAssembler.assemble(
-      {
-        runtime: this.runtime,
-        capflowAssessor: this.capflowAssessor,
-        capflowInheritedTask: this.capflowInheritedTask,
-        calibration: this.calibration,
-        calibrationUnitsJournal: this.calibrationUnitsJournal,
-        repoMapEnabled: this.flags.repoMapEnabled,
-        reviewBlock: this.flags.reviewBlock,
-        autoCheckpoints: this.autoCheckpoints,
-        longHorizon: this.longHorizon,
-        steering: this.steering,
-      },
-      {
-        recorder,
-        cancel,
-        persister,
-        reasoningEffort,
-        policySnapshotHash,
-        effectJournal,
-        authorizationLedger,
-        sessionState,
-      },
-    );
+  private recordTurnReadouts(runner: TurnRunner): void {
+    this.finalizer.recordCacheReadouts(runner.readoutsOfTurn);
+    this.finalizer.recordBudgetReadout(runner.budgetReadoutOfTurn);
+  }
+
+  private toolContext(sessionId: string, signal: AbortSignal): ToolContext {
+    const { workspace, security } = this.sections;
+    return {
+      sessionId,
+      workspaceRoot: workspace.workspaceRoot,
+      signal,
+      delegation: security.delegation,
+      delegationSigner: security.delegationSigner,
+      delegationUsage: this.delegationUsage,
+      delegationTrust: security.delegationTrust,
+      delegationRevocations: security.delegationRevocations,
+    };
   }
 }
 

@@ -35,9 +35,25 @@ test('包外宿主从顶层 SDK 解析配置，保留显式覆盖并拒绝非法
   assert.deepEqual(result, { defaultSteps: 0, configuredSteps: 7, explicitSteps: 0 });
 }, 40_000);
 
+test('包外宿主按需加载可选实现，缺少语言服务器和 FFmpeg 时报告失败', async () => {
+  const result = await runConsumer('optionalCapabilities.mjs');
+  assert.deepEqual(result, {
+    beforeUse: [],
+    afterUse: [
+      'media/gifDecoder.js', 'adapters/media/ffmpegFrameExtractor.js',
+      'adapters/lsp/lspProcessAdapter.js', 'plugin/installedPluginLoader.js',
+    ],
+  });
+}, 40_000);
+
 test('包外宿主通过 /adapters 注册重名模型失败后，默认表保持隔离且可重试', async () => {
   const result = await runConsumer('modelRegistry.mjs');
   assert.deepEqual(result, { model: 'probe-model', inDefaults: false });
+}, 40_000);
+
+test('包外问答协议只调用公开任务端口，拒绝冲突、缺依赖和越权请求，卸载后回收方法', async () => {
+  const result = await runConsumer('askProtocol.mjs');
+  assert.deepEqual(result, { method: 'probe.v1.ask', answer: '已收到', remaining: [] });
 }, 40_000);
 
 test('包外宿主通过 /receipts 复核签名回执，识别来源未证实、断链和尾截断', async () => {

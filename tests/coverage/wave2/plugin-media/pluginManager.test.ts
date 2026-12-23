@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { Plugin } from '../../../../src/contracts/ports/plugin/plugin.ts';
-import { Container as RealContainer } from '../../../../src/kernel/core/container.ts';
+import { Container as RealContainer } from '../../../../src/kernel/composition/container.ts';
 import { PermissionGate } from '../../../../src/kernel/plugin/permissionGate.ts';
 import { PluginManager } from '../../../../src/kernel/plugin/pluginManager.ts';
 import { RegistryToolPort } from '../../../../src/kernel/adapters/tool/registryToolPort.ts';
@@ -46,6 +46,45 @@ test('依赖注入：inject 未就绪不启动，registerService 后立即启动
     () => manager.registerService('dep.service', { ready: false }),
     /服务重复注册: dep\.service/u,
   );
+});
+
+for (const ready of [true, false]) {
+  test(`onService：${ready ? '立即' : '延迟'}通知只交付同一份受限工具视图`, async () => {
+    const manager = new PluginManager(new RealContainer());
+    const registry = new RegistryToolPort();
+    if (ready) await manager.registerService('port.tools', registry);
+    const seen: ToolPort[] = [];
+    await manager.register(pluginOf('listener', (context) => {
+      context.onService('port.tools', (value) => {
+        const tools = context.services.get<ToolPort>('port.tools');
+        assert.equal(value, tools);
+        seen.push(tools);
+      });
+    }));
+    if (!ready) await manager.registerService('port.tools', registry);
+    assert.equal(seen.length, 1);
+    const [tools] = seen;
+    assert.ok(tools);
+    assert.notEqual(tools, registry);
+    await assert.rejects(
+      tools.execute({ id: 'c', name: 'sample', arguments: {} }, { sessionId: 's', workspaceRoot: '' }),
+      /插件不得直接执行工具/u,
+    );
+  });
+}
+
+test('插件不能抢注或替换宿主的工具和沙箱端口', async () => {
+  const container = new RealContainer();
+  const manager = new PluginManager(container);
+  await manager.register(pluginOf('listener', (context) => {
+    for (const name of ['port.tools', 'port.sandbox']) {
+      assert.throws(() => context.services.register(name, {}), /宿主端口/u);
+      assert.throws(() => context.services.overwrite({ name }, {}), /宿主端口/u);
+      assert.throws(() => context.registerService(name, {}), /宿主端口/u);
+      assert.equal(container.has(name), false);
+    }
+  }));
+  assert.equal(manager.isStarted('listener'), true);
 });
 
 test('onService：服务已就绪立即回调；未就绪排队，registerService 时一次性唤醒', async () => {

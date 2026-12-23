@@ -12,14 +12,32 @@
 
 宿主通过 `AttestKernel.create` 与 `runTask` 进入。`src/kernel/core/agent.ts` 持有会话，`src/kernel/core/stepRunner.ts` 负责模型调用边界。
 
+[RuntimeStartupPorts](../../src/kernel/composition/runtimeStartupPorts.ts) 在启动时按类型化令牌绑定端口。核心直接使用装配结果。为兼容 `/runtime` 和扩展接口，[Container](../../src/kernel/composition/container.ts) 与 [ServiceKey](../../src/kernel/composition/serviceKey.ts) 由组合层提供。扩展自定义服务名只在扩展接口内解析。
+
+[AgentStepAssembler](../../src/kernel/core/agentStepAssembler.ts) 在每个回合分别装配模型调用、上下文投影和工具执行。内部契约要求写出每个字段。可选端口未启用时显式传入 `undefined`，漏传字段会导致类型检查失败。
+
+| 消费者 | 依赖与生命周期 |
+| --- | --- |
+| `StepRunner` | [模型调用](../../src/kernel/core/stepTypes/modelInvocationDeps.ts)使用主备模型、输出限制、流式观察和估算校准。与工具共用本轮取消信号。 |
+| `StepContextBuilder` | [投影](../../src/kernel/core/stepTypes/contextProjectionDeps.ts)只接收已装配的检索、代码图和指令服务。与模型共用[会话状态](../../src/kernel/core/stepTypes/stepSessionDeps.ts)和[本轮预算](../../src/kernel/core/stepTypes/stepBudgetDeps.ts)，续跑时复用请求指纹，新建工具结果计量器。 |
+| `StepToolExecutor` | [执行端口](../../src/kernel/core/stepTypes/toolBatchDeps.ts)、[安全证据](../../src/kernel/core/stepTypes/toolSecurityDeps.ts)和[输出处理](../../src/kernel/core/stepTypes/toolOutputDeps.ts)分别绑定。审批与指令通道共用挂起策略，审计和结果记录各自只接收所需字段。 |
+
+`/runtime` 的旧单参数构造器经 [LegacyStepBindings](../../src/kernel/core/legacyStepBindings.ts) 转换一次。生产装配直接传入模型参数和两个已装配的协作者。
+
+### 状态与收尾
+
+- [Agent](../../src/kernel/core/agent.ts) 持有跨回合共享的校准器、检查点和策略端口。登记会话后才绑定取消信号、持久化器和会话状态。装配失败也释放登记。已完成请求的读数只交付一次，计量端口抛错时向上传递。 [验证失败记录](../../src/kernel/core/session/sessionScopedState.ts)随会话保存。只有同一会话连续出现相同失败才提前停止修复，独立实例使用相同会话名也互不影响。
+- [TurnRunner](../../src/kernel/core/turnRunner.ts) 为每次执行创建[回合进度](../../src/kernel/core/turnRunner/turnProgress.ts)。同一回合的各步共享两次重试额度，重试不增加已完成步数。每次尝试前先检查取消。每回合费用重新计量。步后依次检查自动快照、安排落盘、核对令牌和费用。两者同时超限时保留两种通知，停止原因优先记令牌超限。审批挂起保留待处理请求，跳过兜底总结。
+- [StepToolExecutor](../../src/kernel/core/stepToolExecutor.ts) 每次调度创建[工具批次](../../src/kernel/core/loop/toolBatch.ts)。调度、审批、能力策略确认和执行共用生效的取消信号。执行前钩子返回后再次检查取消。正常结束按模型顺序写入调用与结果，取消或挂起只提交已完成的配对。每批结束时清空暂存并解除审批观察。
+
 ## 配置
 
 通过 `maxSteps` 限制步数，通过 `config.turnCostEnvelopeUsd` 传入回合费用上限。已解析配置由运行实例持有。
 
 ## 测试
 
-检查事件追加、取消传播、端口失败与并行实例隔离。
+检查事件追加、取消传播、端口失败与并行实例隔离。两轮会话用例核对模型收到的工具结果、流式输出归属、钩子顺序、审计主体和预算重建。
 
 ```sh
-npm test -- tests/contract/runtimePortFailures.test.ts tests/property/hashEventLog.property.test.ts tests/unit/turnCancellation.test.ts
+npm test -- tests/contract/runtimePortFailures.test.ts tests/property/hashEventLog.property.test.ts tests/unit/turnCancellation.test.ts tests/unit/stepAssembly.test.ts tests/unit/stepFinalizeTools.test.ts tests/unit/agentSessionResourceCleanup.test.ts tests/coverage/wave6/core/turnRunner.coverage.test.ts tests/unit/toolCancellationFlush.test.ts tests/unit/toolCallPairs.test.ts tests/unit/interruptResume.test.ts tests/contract/replayDeterminism.test.ts
 ```

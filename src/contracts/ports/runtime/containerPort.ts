@@ -4,13 +4,13 @@ import type { ServiceKeyLike } from './serviceKeyLike.ts';
  * @beta
  * 服务容器端口：注册/覆盖/获取任意端口实现（定制接入的入口）。
  *
- * 由 `core/container.ts` 的 `Container` 实现；插件上下文、组合根、子代理运行时等仅依赖本端口契约，
+ * 由 `composition/container.ts` 的 `Container` 实现；插件上下文、组合根、子代理运行时等仅依赖本端口契约，
  * 不再反向依赖 core 层，从而解除 `ports→core` 的 `[3.5]` 禁边。
  *
  * ## 两种键形态（G26/TS2，2026-10-03 第十三轮）
  *
  * 每个方法都有**两条重载**：
- *  1. **泛型令牌**（{@link ServiceKeyLike}，实现类是 `core/serviceKey.ts` 的 `ServiceKey<T>`）——
+ *  1. **泛型令牌**（{@link ServiceKeyLike}，实现类是 `composition/serviceKey.ts` 的 `ServiceKey<T>`）——
  *     **推荐**：键与值类型绑定，注册类型不符即**编译失败**，取用无需调用点断言；
  *  2. **字符串键**——保留给第三方插件作者用自造键扩展（此时类型由调用方负责，容器无法校验）。
  * 新增令牌形态是**加法式**改动：既有字符串调用点零改动。

@@ -27,7 +27,7 @@ import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/appro
 import type { AutonomyCalibrator } from '../../../../src/kernel/security/autonomyCalibrator.ts';
 import type { ConformalDecisionEvidence } from '../../../../src/contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
 import type { ConformalEvidenceSource } from '../../../../src/contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { StepAccountingDeps } from '../../../../src/kernel/core/stepTypes/stepAccountingDeps.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 
 const SESSION = 's-core-loop';
@@ -64,7 +64,7 @@ test('ToolCallAuditTrail：共形证据工具名不匹配 ⇒ 告警并丢弃（
     auditRecords: true,
     auditRecorderFactory: new AuditRecorderFactory(),
     conformalEvidence: source,
-  } as unknown as StepRunnerDeps);
+  } as unknown as StepAccountingDeps);
   assert.equal(trail.takeConformal(SESSION, 'c1', 'read_file'), undefined);
   assert.equal(trail.takeConformal(SESSION, 'c2', 'shell'), evidence);
 });
@@ -76,7 +76,7 @@ test('ToolCallAuditTrail：同批快照只落一次；超过 256 个快照 FIFO 
     auditRecords: true,
     auditRecorderFactory: new AuditRecorderFactory(),
     conformalSnapshotId: new ConformalSnapshotIds(),
-  } as unknown as StepRunnerDeps);
+  } as unknown as StepAccountingDeps);
   const write = (units: readonly unknown[]): void => {
     const evidence = evidenceOf({
       unitsByClass: {
@@ -107,7 +107,7 @@ test('ToolCallAuditTrail：旧调用方缺 callId ⇒ approval 记录摘要为�
     recorder,
     auditRecords: true,
     auditRecorderFactory: new AuditRecorderFactory(),
-  } as unknown as StepRunnerDeps);
+  } as unknown as StepAccountingDeps);
   const observer = trail.approvalObserver();
   observer({ phase: 'request', sessionId: SESSION, callId: 'missing', toolName: 'read_file', target: 'a.ts' });
   assert.ok(recorder.allEvents().length >= 0);

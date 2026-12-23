@@ -64,7 +64,7 @@ export type { DurableResumeReport } from './contracts/ports/runtime/durable/dura
 export type { DurableResumeProblemCode } from './contracts/ports/runtime/durable/durableResumeProblemCode.ts';
 export { AppendOnlyEventLog } from './kernel/core/appendOnlyEventLog.ts';
 export { CheckpointManager, type CheckpointMeta, type CheckpointOptions } from './kernel/core/checkpointManager.ts';
-export { Container, type ContainerPort } from './kernel/core/container.ts';
+export { Container, type ContainerPort } from './kernel/composition/container.ts';
 export { EventFactory, eventFactory } from './kernel/core/eventFactory.ts';
 export { PendingRequestFactory } from './kernel/core/pendingRequestFactory.ts';
 export { ToolCallPairs } from './kernel/core/toolCallPairs.ts';

@@ -1,5 +1,4 @@
 import type { SessionRecorder } from '../sessionRecorder.ts';
-import type { CancellationToken } from '../loop/cancellationToken.ts';
 import type { EventPersister } from '../loop/eventPersister.ts';
 import type { AuthorizationLedgerPort } from '../../../contracts/ports/receipts/authorizationLedgerPort.ts';
 import type { EffectJournal } from '../effectJournal.ts';
@@ -9,7 +8,7 @@ import type { SessionScopedState } from '../session/sessionScopedState.ts';
 /** 回合输入（`AgentStepAssembler.assemble` 与 `buildStepRunner` 共用；只列装配需要的字段）。 */
 export interface TurnInput {
   readonly recorder: SessionRecorder;
-  readonly cancel: CancellationToken;
+  readonly signal: AbortSignal;
   readonly persister: EventPersister;
   readonly reasoningEffort: ReasoningEffort | undefined;
   readonly policySnapshotHash: string;

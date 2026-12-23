@@ -1,5 +1,6 @@
 import { ContextPrefixMeter } from '../../util/contextPrefixMeter.ts';
 import { ModelRequestFingerprint } from '../modelRequestFingerprint.ts';
+import { TurnFailureLedger } from '../turnFailureLedger.ts';
 import type { ToolPlanState } from "./sessionScopedState/toolPlanState.ts";
 export type { ToolPlanState } from "./sessionScopedState/toolPlanState.ts";
 
@@ -21,6 +22,8 @@ export class SessionScopedState {
    * 同一会话跨回合共享；不同会话/不同 Runtime 天然隔离，测试不再靠全局 reset。
    */
   public readonly requestFingerprint = new ModelRequestFingerprint();
+  /** 仅同一会话续跑时比较上轮验证失败，关闭或淘汰会话时随状态释放。 */
+  public readonly failureLedger = new TurnFailureLedger();
   /** 工具暴露稳定集（跨回合 only-grow）。 */
   public readonly toolPlan: ToolPlanState = { orderedVisible: [] };
 }

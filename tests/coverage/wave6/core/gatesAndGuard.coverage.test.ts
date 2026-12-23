@@ -22,7 +22,7 @@ import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecor
 import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { StepAccountingDeps } from '../../../../src/kernel/core/stepTypes/stepAccountingDeps.ts';
 
 /** 确定性身份桩。 */
 const identityOf = (id: string): AgentIdentityPort => {
@@ -173,7 +173,7 @@ test('ToolCallAuditTrail：审计关闭时全零开销；开启后 heartbeat/决
   const off = new ToolCallAuditTrail({
     recorder: recorderOf(),
     auditRecords: false,
-  } as unknown as StepRunnerDeps);
+  } as unknown as StepAccountingDeps);
   assert.equal(off.auditRecorder, undefined);
   off.beginBatch('s');
   off.recordDecision({ id: 'c', name: 'read_file', arguments: {} }, 'allow', 'd', 's');
@@ -187,7 +187,7 @@ test('ToolCallAuditTrail：审计关闭时全零开销；开启后 heartbeat/决
     auditRecorderFactory: new AuditRecorderFactory(),
     policySnapshotHash: 'hash-1',
     auditPrincipal: 'tester',
-  } as unknown as StepRunnerDeps);
+  } as unknown as StepAccountingDeps);
   assert.ok(on.auditRecorder !== undefined);
   on.beginBatch('s');
   const before = recorder.allEvents().length;

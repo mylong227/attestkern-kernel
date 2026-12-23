@@ -474,10 +474,8 @@ export class AcpServer {
   private approvalPortFor(sessionId: string): ApprovalPort {
     return {
       name: 'acp',
-      // 行为自述（2026-12-12 CR4/p01-1 的守卫消费位）：`permissionMode:'auto'` 时本端口对一切
-      // 调用放行，与 AutoApproval 行为等价；不声明这个位会让「放权审批 × 非隔离沙箱」守卫
-      // 按端口名（'acp'）判成「不放权」而静默放过。
-      ...(this.deps.permissionMode === 'auto' ? { permitsEverything: true } : {}),
+      // 自动模式对全部调用放行。客户端模式只直接放行只读集合，其余请求仍须客户端裁决。
+      permitsEverything: this.deps.permissionMode === 'auto',
       decide: async (request: ApprovalRequest): Promise<ApprovalDecision> => {
         if (this.deps.permissionMode === 'auto') return 'allow';
         if (ACP_READ_ONLY.has(request.toolName)) return 'allow';

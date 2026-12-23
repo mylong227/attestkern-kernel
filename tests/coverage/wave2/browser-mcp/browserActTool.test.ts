@@ -57,6 +57,23 @@ class FakeActionPort {
   }
 }
 
+test('Playwright 取消时拒绝本次动作，不启动 CDP 重试', async () => {
+  const session = new FakeActionPort();
+  session.error = new DOMException('cancelled', 'AbortError');
+  const cdp = new FakeActionPort();
+  const tool = new BrowserActTool({
+    playwrightFactory: () => session,
+    cdpFactory: () => cdp as unknown as BrowserSession,
+  });
+  try {
+    await assert.rejects(tool.handle(callOf({ action: 'goto' }), contextOf()), { name: 'AbortError' });
+    assert.equal(cdp.requests.length, 0);
+  } finally {
+    await tool.close();
+  }
+  assert.equal(session.closes, 1);
+});
+
 test('handle：未知 / 缺失动作直接拒绝', async () => {
   const session = new FakeActionPort();
   const tool = new BrowserActTool({ session });

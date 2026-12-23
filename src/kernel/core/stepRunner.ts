@@ -19,11 +19,13 @@ import { ModelFinishReasons } from '../util/modelFinishReasons.ts';
 import { ModelCallError } from '../../contracts/errors/modelCallError.ts';
 import { ContextBreakdownEstimator } from '../util/contextBreakdownEstimator.ts';
 import { TokenEstimator } from '../util/tokenEstimator.ts';
-import { StepContextBuilder } from './stepContextBuilder.ts';
+import type { StepContextBuilder } from './stepContextBuilder.ts';
 import { TurnTokenBudget, type TurnCallKind } from './turn/turnTokenBudget.ts';
 import { TokenBudgetExceededError } from './turn/tokenBudgetExceededError.ts';
-import { StepToolExecutor } from './stepToolExecutor.ts';
+import type { StepToolExecutor } from './stepToolExecutor.ts';
+import { LegacyStepBindings } from './legacyStepBindings.ts';
 import type { StepRunnerDeps } from './stepTypes/stepRunnerDeps.ts';
+import type { ModelInvocationDeps } from './stepTypes/modelInvocationDeps.ts';
 import type { StepOutcome } from './stepTypes/stepOutcome.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { LoopResultObservation } from './loop/loopGuard.ts';
@@ -46,8 +48,7 @@ export type { StepOutcome } from './stepTypes/stepOutcome.ts';
  *  - 上下文组装（常驻指令 / repo-map / 压缩游标）→ {@link StepContextBuilder}
  *  - 工具调用链路（门禁 → pre → 执行 → post → 记录）→ {@link StepToolExecutor}
  *
- * 导出路径、构造签名与公开成员（`run` / `finalize` / `usageOfLastStep` / `toolCallsOfLastStep`）
- * 一律不变，调用点零改动。
+ * 生产装配传入模型依赖和已经绑定的协作者。旧 /runtime 调用方仍可传入单个参数。
  */
 export class StepRunner {
   /** 通过当前回合的沙箱与事件记录器执行空闲固化。 */
@@ -65,8 +66,6 @@ export class StepRunner {
   public get measuredTokensOfTurn(): number { return this.tokenBudget.measuredTokens; }
   public get nearSoftTokenBudget(): boolean { return this.tokenBudget.nearSoftLimit; }
   public enterBudgetWrapUp(): void { this.tokenBudget.enterWrapUp(); }
-  private readonly contextBuilder: StepContextBuilder;
-  private readonly toolExecutor: StepToolExecutor;
   /** 上下文容量分解器：在发请求的同一位置对「实际送出的消息 + 工具」取实测快照。 */
   private readonly breakdown: ContextBreakdownEstimator;
   /** 本步模型发出的工具调用（V2 失控检测观测用；text/empty 步为空数组）。 */
@@ -194,14 +193,20 @@ export class StepRunner {
     return results;
   }
 
-  /**
-   * @param deps 单步依赖契约（见 `StepRunnerDeps`）；本类直接消费 model / recorder / live /
-   *   signal / reasoningEffort，其余字段转发给两个协作者。
-   */
-  public constructor(private readonly deps: StepRunnerDeps) {
+  private readonly deps: ModelInvocationDeps;
+  private readonly contextBuilder: StepContextBuilder;
+  private readonly toolExecutor: StepToolExecutor;
+
+  /** @internal 生产装配只交付模型调用参数与两个已绑定的协作者。 */
+  public constructor(deps: ModelInvocationDeps, context: StepContextBuilder, tools: StepToolExecutor);
+  /** 旧 /runtime 单参数入口。仅在构造时投影一次，不保留旧输入。 */
+  public constructor(input: StepRunnerDeps);
+  public constructor(...args: [StepRunnerDeps] | [ModelInvocationDeps, StepContextBuilder, StepToolExecutor]) {
+    const [deps, context, tools] = args.length === 1 ? LegacyStepBindings.bind(args[0]) : args;
+    this.deps = deps;
+    this.contextBuilder = context;
+    this.toolExecutor = tools;
     this.requestFingerprint = deps.sessionState?.requestFingerprint ?? new ModelRequestFingerprint();
-    this.contextBuilder = new StepContextBuilder(deps);
-    this.toolExecutor = new StepToolExecutor(deps);
     // 与压缩器共享同一 TokenEstimator：容量分解器、压缩路径与回合预算的三套并行缓存栈合一
     // （M8-P2，见 ContextCompactor.estimatorOf 说明）；无压缩器的退路保持原行为（同样三者共用）。
     const estimator = deps.compactor?.estimatorOf() ?? new TokenEstimator();

@@ -4,6 +4,7 @@ import type { FrameExtractionResult } from '../../../contracts/ports/media/frame
 import type { MediaFrameExtractor } from '../../../contracts/ports/media/frameExtractor/mediaFrameExtractor.ts';
 import type { MediaFrame } from '../../../contracts/ports/media/mediaTypes/mediaFrame.ts';
 import type { MediaKind } from '../../../contracts/ports/media/mediaTypes/mediaKind.ts';
+import { gifFrames } from './routingFrameExtractor.ts';
 import type { MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes/mediaProbeInfo.ts';
 import { FrameEncoder, MediaFrameBudget } from '../../media/frameEncoder.ts';
 import { FrameSceneSelector } from '../../media/frameSceneSelector.ts';
@@ -44,7 +45,7 @@ import type { SampleWindow } from "./gifFrameExtractor/sampleWindow.ts";
  */
 export class GifFrameExtractor implements MediaFrameExtractor {
   /** 实现名。 */
-  public readonly name = 'gif-decoder';
+  public readonly name = gifFrames.name;
 
   /**
    * @param maxInputBytes 源文件体积上限（字节）。
@@ -62,7 +63,7 @@ export class GifFrameExtractor implements MediaFrameExtractor {
    * @returns 仅 `gif` 为 true。
    */
   public supports(kind: MediaKind): boolean {
-    return kind === 'gif';
+    return gifFrames.supports(kind);
   }
 
   /**

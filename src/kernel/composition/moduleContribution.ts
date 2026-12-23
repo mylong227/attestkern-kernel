@@ -1,4 +1,6 @@
-import { z } from 'zod';
+import type { RuntimeStartupPolicy } from '../../contracts/ports/runtime/runtimeStartupPolicy.ts';
+import type { RuntimeModulePorts } from '../../contracts/ports/composition/runtimeModulePorts.ts';
+import type { z } from 'zod';
 
 import type { ModuleContext } from '../../contracts/ports/composition/moduleContext.ts';
 import type { ServiceKeyLike } from '../../contracts/ports/runtime/serviceKeyLike.ts';
@@ -16,15 +18,14 @@ export interface ModuleContribution {
   readonly id: string;
   /** 依赖的模块 id（无环，由组合根拓扑校验）。 */
   readonly requires: ReadonlyArray<string>;
+  /** 在场时必须先安装，未启用时不产生依赖边。 */
+  readonly optionalRequires?: readonly string[];
   /** 本模块拥有的配置切片。 */
   readonly configSlices: ReadonlyArray<ConfigSlice<z.ZodType>>;
   /** 必需端口令牌（缺失或重复即启动失败）。 */
   readonly requiredPorts: ReadonlyArray<ServiceKeyLike<unknown>>;
   /** 可选端口令牌（缺失时 fail-closed 降级，不静默放宽）。 */
   readonly optionalPorts: ReadonlyArray<ServiceKeyLike<unknown>>;
-  /**
-   * 安装器：把已装配的端口视图落成本模块贡献（阶段 3.2+ 逐步填充）。
-   * 骨架阶段缺省 undefined（只校验清单，不建空壳安装器）。
-   */
-  readonly installer?: ((context: ModuleContext) => void) | undefined;
+  /** 安装器只返回本模块的具名贡献。资源在组合根按运行时生命周期持有。 */
+  readonly installer?: (context: ModuleContext, startup?: RuntimeStartupPolicy) => Partial<RuntimeModulePorts> | void;
 }

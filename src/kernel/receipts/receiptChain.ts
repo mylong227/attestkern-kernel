@@ -3,7 +3,7 @@
  * 每条 `previousReceiptHash` = 追加时刻链尾（创世 = 64 个 '0'）。进程内并发由 promise 队列
  * 序列化，跨进程由文件锁 + 追加前与存档对齐；signer/anchor 未注入时如实为 null/空数组。
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { ActionReceipt, ReceiptAnchor, ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type {
@@ -18,7 +18,6 @@ import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
 import { HashChain } from '../util/hashChain.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
-import { Jcs } from './jcs.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
 import type { ReceiptChainOptions } from "./receiptChain/receiptChainOptions.ts";
 import { ReceiptPrefixSignature } from "./receiptChain/receiptPrefixSignature.ts";
@@ -54,7 +53,7 @@ export class ReceiptChain implements ReceiptChainPort {
 
   /** 计算回执载荷哈希（全链的链接字节；收证方用同一函数重算）。 */
   public static hashOf(payload: ReceiptPayload): string {
-    return createHash('sha256').update(Buffer.from(Jcs.serialize(payload), 'utf8')).digest('hex');
+    return EnvelopeSignature.digest(payload);
   }
 
   /**
@@ -98,7 +97,10 @@ export class ReceiptChain implements ReceiptChainPort {
    */
   private verifiedPrefix: ReceiptPrefixSignature | undefined;
 
-  public constructor(private readonly options: ReceiptChainOptions) {
+  private readonly options: ReceiptChainOptions;
+
+  public constructor(options: ReceiptChainOptions) {
+    this.options = Object.freeze({ ...options });
     if (options.issuerId.trim() === '') {
       throw new AttestError(ErrorCode.VERIFICATION_FAILED, `ReceiptChain 需要非空 issuerId（单 issuer 线性链的身份）`);
     }
@@ -210,14 +212,16 @@ export class ReceiptChain implements ReceiptChainPort {
   }
 
   /** {@inheritdoc ReceiptChainPort.append} */
-  public append(request: ReceiptAppendRequest): Promise<ActionReceipt> {
+  public async append(request: ReceiptAppendRequest): Promise<ActionReceipt> {
+    // 在进入队列前截取动作及绑定，等待签名和锚定期间不再引用调用方对象。
+    const snapshot = structuredClone(request);
     // 互斥序列化：链式 promise 保证本进程并发 append 的前驱哈希取值与落链原子；
     // 持久化模式下再叠一层**跨进程**文件锁（CLI + 桌面同 workspace 指向同一回执文件时，
     // 仅进程内队列会让两个进程各自以旧链尾追加 ⇒ 同 seq 分叉）。
     const run = this.queue.then(() =>
       this.persistPath === undefined
-        ? this.appendSync(request)
-        : AsyncFileLock.run(this.persistPath, (guard) => this.appendUnderLock(request, guard)),
+        ? this.appendSync(snapshot)
+        : AsyncFileLock.run(this.persistPath, (guard) => this.appendUnderLock(snapshot, guard)),
     );
     // 队尾前移：`appendSync` 可能因 signer/anchor 抛错，队列本身必须继续（失败的那条由调用方接住）。
     this.queue = run.then(
@@ -334,7 +338,7 @@ export class ReceiptChain implements ReceiptChainPort {
    */
   public export(): readonly ActionReceipt[] {
     if (this.persistPath === undefined) {
-      return [...this.receipts];
+      return structuredClone(this.receipts);
     }
     // 跨进程：别的进程可能已追加，导出前先把存档里的新回执接进内存链尾。
     this.reconcileWithDisk();
@@ -459,13 +463,14 @@ export class ReceiptChain implements ReceiptChainPort {
     if (signer !== undefined) {
       signature = await EnvelopeSignature.sign(payload, signer);
     }
+    const payloadHash = ReceiptChain.hashOf(payload);
     let anchors: readonly ReceiptAnchor[] = [];
     const anchorPort = this.options.anchor;
     if (anchorPort !== undefined) {
       // 锚定失败（无网/拒答）不抛错：空数组如实落账（m5-anchor-honest）。
-      anchors = await anchorPort.anchor(ReceiptChain.hashOf(payload));
+      anchors = await anchorPort.anchor(payloadHash);
     }
-    const receipt: ActionReceipt = { payload, signature, anchors };
+    const receipt: ActionReceipt = { payload, signature, anchors: structuredClone(anchors) };
     // 持久化模式：先落盘（fsync）再推进内存链尾（写失败则链不前进，避免内存与存档分叉）。
     if (this.persistPath !== undefined && this.appender !== undefined) {
       // fencing 必须发生在 appendSync 的「截断残行 + 追加」之前：锁租约过期被接管后，
@@ -475,7 +480,7 @@ export class ReceiptChain implements ReceiptChainPort {
     }
     this.receipts.push(receipt);
     this.count = seq;
-    this.lastHash = ReceiptChain.hashOf(payload);
+    this.lastHash = payloadHash;
     this.trimHotWindow();
     // R4/p04-5：追加成功后把「已整体复核过的前缀」推进到新条数/字节数/mtime。
     // 旧实现只在 `reconcileWithDisk` 的全量复核后写缓存，而每次 append 前 mtime/字节数
@@ -484,7 +489,7 @@ export class ReceiptChain implements ReceiptChainPort {
     // 刚写入的这一条由本方法构造并接在已复核前缀之后（seq/prev 由链自身保证），
     // 因此新前缀仍属「已复核」；stat 失败则丢弃缓存，退回保守全量复核。
     this.advanceVerifiedPrefixAfterAppend();
-    return receipt;
+    return structuredClone(receipt);
   }
 
   /**

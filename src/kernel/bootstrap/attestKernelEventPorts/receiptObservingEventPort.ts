@@ -1,4 +1,5 @@
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
+import { RequiredObserverError } from "../../../contracts/errors/requiredObserverError.ts";
 import type { EventPort } from "../../../contracts/ports/runtime/eventPort.ts";
 import { log } from "../../util/logger.ts";
 import { AttestKernelSupport } from "../attestKernelSupport.ts";
@@ -13,7 +14,7 @@ export class ReceiptObservingEventPort implements EventPort {
    */
   public constructor(
     private readonly inner: EventPort,
-    private readonly recorder: ActionReceiptRecorder,
+    private readonly recorder: Pick<ActionReceiptRecorder, 'observe' | 'flush'>,
   ) {
     this.name = `receipts:${inner.name}`;
   }
@@ -27,6 +28,7 @@ export class ReceiptObservingEventPort implements EventPort {
     try {
       this.recorder.observe(event);
     } catch (error) {
+      if (event.type === 'tool_call' || event.type === 'tool_result') throw new RequiredObserverError('observe', error);
       log.warn('embed.receipts.observe_failed', {
         error: AttestKernelSupport.messageOf(error),
       });
@@ -43,7 +45,11 @@ export class ReceiptObservingEventPort implements EventPort {
    * @returns 无返回值。
    */
   public async flush(): Promise<void> {
-    await this.recorder.flush();
+    try {
+      await this.recorder.flush();
+    } catch (error) {
+      throw new RequiredObserverError('flush', error);
+    }
     await this.inner.flush?.();
   }
 }

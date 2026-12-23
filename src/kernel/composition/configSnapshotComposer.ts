@@ -6,7 +6,7 @@ import { ModelAccessProjection } from '../config/slices/modelAccessProjection.ts
 import { ConfigComposer } from './configComposer.ts';
 import { ModuleComposer } from './moduleComposer.ts';
 import { MANIFEST_SLICES, MODULE_MANIFEST } from './moduleManifest.ts';
-import { ServiceKeys } from './serviceKeys.ts';
+import { modulePortKeys } from './serviceKeys.ts';
 
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
@@ -75,7 +75,7 @@ export class ConfigSnapshotComposer {
   }
 
   public static compose(partial: AttestConfig, environment: Readonly<NodeJS.ProcessEnv>) {
-    new ModuleComposer(MODULE_MANIFEST, Object.values(ServiceKeys), MANIFEST_SLICES).validate();
+    new ModuleComposer(MODULE_MANIFEST, modulePortKeys, MANIFEST_SLICES).validate();
     const env = Object.isFrozen(environment) ? environment : Object.freeze({ ...environment });
     runtimePolicyResolver.validateStartup(env);
     const parsed = new ConfigComposer(MANIFEST_SLICES).compose({
@@ -100,6 +100,7 @@ export class ConfigSnapshotComposer {
     const context = ContextPolicyConfigValidator.resolve(legacy.contextPolicy);
     const startup: RuntimeStartupPolicy = {
       envSnapshot: env,
+      slices: parsed,
       flags: Object.freeze(new RuntimeFlags(env, policy)),
       intentPolicyMode: ToolIntentPolicy.modeOf(env[ENV.intentPolicy]),
       repoMapInjectorFactory: Object.freeze(new RepoMapInjectorFactory(env, cache)),
@@ -115,6 +116,7 @@ export class ConfigSnapshotComposer {
     };
     // 子代端口可被宿主记录，完整进程环境不能随端口序列化。
     Object.defineProperty(startup, 'envSnapshot', { enumerable: false });
+    Object.defineProperty(startup, 'slices', { enumerable: false });
     return Object.freeze({ legacy, modelAccess, costBudget, limits, startup: Object.freeze(startup) });
   }
 

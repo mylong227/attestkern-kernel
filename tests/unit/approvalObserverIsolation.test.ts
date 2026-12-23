@@ -11,7 +11,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ToolGate } from '../../src/kernel/core/toolGate.ts';
-import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import type { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -53,7 +54,7 @@ const approvalCallIds = (events: readonly SessionEvent[]): string[] =>
 
 /** 构造共享同一门禁的单步执行器。 */
 const executorOf = (gate: ToolGate, recorder: SessionRecorder): StepToolExecutor =>
-  new StepToolExecutor({
+  LegacyStepBindings.tools({
     gate,
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),

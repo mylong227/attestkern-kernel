@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { CompactionState } from '../../../../src/contracts/ports/context/compactionState.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { ContextProjectionDeps } from '../../../../src/kernel/core/stepTypes/contextProjectionDeps.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolDiscoveryPort } from '../../../../src/contracts/ports/tool/toolDiscoveryPort.ts';
@@ -25,7 +25,7 @@ const toolOf = (name: string): ToolDefinition => ({
   parameters: { type: 'object', properties: {} },
 });
 
-const depsOf = (tools: ToolPort, extra: Partial<StepRunnerDeps> = {}): StepRunnerDeps => {
+const depsOf = (tools: ToolPort, extra: Partial<ContextProjectionDeps> = {}): ContextProjectionDeps => {
   const log = new AppendOnlyEventLog();
   const recorder = new SessionRecorder(log, new SilentEventPort(), 'sess-cov-x');
   return {
@@ -36,7 +36,7 @@ const depsOf = (tools: ToolPort, extra: Partial<StepRunnerDeps> = {}): StepRunne
     recorder,
     sessionId: 'sess-cov-x',
     ...extra,
-  } as unknown as StepRunnerDeps;
+  } as unknown as ContextProjectionDeps;
 };
 
 test('StepContextBuilder：工具目录不可查时保留已发现工具（能核对才绑定，不能核对不丢能力）', () => {
@@ -103,7 +103,7 @@ test('StepContextBuilder：压缩游标从事件日志恢复；状态内容未�
         messages: [{ role: 'user', content: '最近一条' }],
       };
     },
-  } as unknown as NonNullable<StepRunnerDeps['compactor']>;
+  } as unknown as NonNullable<ContextProjectionDeps['compactor']>;
   const tools = {
     name: 'empty-tools',
     list: () => [],

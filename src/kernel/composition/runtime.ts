@@ -15,11 +15,6 @@ import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolRes
 import type { RuntimeStartupPolicy } from '../../contracts/ports/runtime/runtimeStartupPolicy.ts';
 import { ConfigSnapshotComposer } from './configSnapshotComposer.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
-import { CtaAttestationBuilder } from '../security/ctaAttestationBuilder.ts';
-import { ConformalSnapshotIds } from '../security/conformalSnapshotIds.ts';
-import { ContextTaintEvaluator } from '../security/contextTaintEvaluator.ts';
-import { DelegationChainVerifier } from '../security/delegationChainVerifier.ts';
-import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import { sharedRepoMapEnginePool } from '../context/repoMap/repoMapEnginePool.ts';
 import { FilesystemInstructionReader } from '../context/projectInstructions/filesystemInstructionReader.ts';
 import {
@@ -27,7 +22,6 @@ import {
   DEFAULT_INSTRUCTIONS_TTL_MS,
   MAX_INSTRUCTIONS_CACHE_KEYS,
 } from '../context/projectInstructions/projectInstructionsLoader.ts';
-import { Container } from '../core/container.ts';
 import { MUTATING_TOOLS, ToolGate } from '../core/toolGate.ts';
 import { ToolResourceGate } from '../core/toolResourceGate.ts';
 import { BucketedCandidateArchive } from '../evolution/bucketedCandidateArchive.ts';
@@ -41,11 +35,8 @@ import { NativeBackend } from '../native/nativeBackend.ts';
 import { PathSuggestion } from '../adapters/tool/fs/pathSuggestion.ts';
 import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
 import { GitWorkspaceSnapshot } from '../adapters/workspace/gitWorkspaceSnapshot.ts';
-import { ContextCacheReadoutLedger } from '../observability/contextCacheReadoutLedger.ts';
-import { ToolResultBudgetLedger } from '../observability/toolResultBudgetLedger.ts';
 import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
 import { RbacPolicy } from '../security/rbacPolicy.ts';
-import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
 import { SkillPreapprovalLedger } from '../security/skillPreapprovalLedger.ts';
 import { egressPolicy } from '../security/egressPolicy.ts';
 import { EgressProxy } from '../adapters/sandbox/egressProxy.ts';
@@ -59,6 +50,7 @@ import { log } from '../util/logger.ts';
 import { ToolIntentPolicy } from '../util/toolIntentPolicy.ts';
 import { ServiceKeys } from './serviceKeys.ts';
 import { RuntimeStartupPorts } from './runtimeStartupPorts.ts';
+import { RuntimeResources } from './runtimeResources.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -75,20 +67,27 @@ export class Runtime {
   public static async createRuntime(
     config: ResolvedConfig & { supervisor?: SupervisorPort },
   ): Promise<AttestRuntime> {
-    // 直接提供 ResolvedConfig 的宿主也在进入异步启动前固定一次输入。
-    const bound = ConfigSnapshotComposer.startupOf(config);
-    const startup = bound?.startup ?? ConfigSnapshotComposer.compose(config, KernelEnv.capture()).startup;
-    const gate = bound?.toolResourceGate ?? new ToolResourceGate(startup.envSnapshot);
-    return KernelEnv.withSnapshot(startup.envSnapshot, () => Runtime.createCaptured(config, startup, gate));
+    const resources = new RuntimeResources();
+    resources.retain(() => config.lsp?.shutdown());
+    try {
+      const bound = ConfigSnapshotComposer.startupOf(config);
+      const startup = bound?.startup ?? ConfigSnapshotComposer.compose(config, KernelEnv.capture()).startup;
+      const toolResourceGate = bound?.toolResourceGate ?? new ToolResourceGate(startup.envSnapshot);
+      return await KernelEnv.withSnapshot(startup.envSnapshot, () =>
+        Runtime.createCaptured(config, { startup, toolResourceGate }, resources));
+    } catch (error) {
+      await resources.close().catch(() => log.warn('runtime.startup.cleanup_failed'));
+      throw error;
+    }
   }
 
   private static async createCaptured(
     config: ResolvedConfig & { supervisor?: SupervisorPort },
-    startup: RuntimeStartupPolicy,
-    toolResourceGate: ToolResourceGatePort,
+    { startup, toolResourceGate }: { startup: RuntimeStartupPolicy; toolResourceGate: ToolResourceGatePort },
+    resources: RuntimeResources,
   ): Promise<AttestRuntime> {
     const { envSnapshot, intentPolicyMode } = startup;
-    const container = Runtime.coreContainerOf(config);
+    const installed = new RuntimeStartupPorts().assemble(startup, config);
     const supervisor =
       config.supervisor ?? new SupervisorKernel({ hazardousTools: MUTATING_TOOLS });
     // (F3 RBAC-lite) 角色门禁：仅配置显式开启时注入，缺省跳过；校验已保证"开了必给 role"，无需兜隐式默认（静默提权源）。
@@ -97,8 +96,8 @@ export class Runtime {
     const skillPreapproval = new SkillPreapprovalLedger();
     const gate = new ToolGate({
       intentPolicy: new ToolIntentPolicy(intentPolicyMode),
-      approvals: config.approvals,
-      sandbox: config.sandbox,
+      approvals: installed.approvals,
+      sandbox: installed.sandbox,
       plan: config.plan,
       planMode: config.planMode,
       escalation: config.escalation,
@@ -118,13 +117,13 @@ export class Runtime {
     // R2 出口代理档：`ATTESTKERN_EGRESS_PROXY=1` 时启动本地白名单 CONNECT 代理并回填端口——
     // shell / shell_interactive 子进程环境经 seed（egressProxyPort）注入 HTTPS_PROXY。
     // 缺省不启动（guard 档，行为不变）；启动失败 fail-closed 整体抛错（静默降档 = 假隔离）。
-    const egressProxyPort = await Runtime.egressProxyPortOf(config, envSnapshot);
+    const egressProxyPort = await Runtime.egressProxyPortOf(config, envSnapshot, resources);
     if (egressProxyPort > 0) {
       if (config.ssrfPolicy?.networkEgress !== undefined) config.ssrfPolicy.networkEgress.proxyPort = egressProxyPort;
     }
-    const verificationRunner = new ShellTestCommandRunner(config.sandbox, gate);
+    const verificationRunner = new ShellTestCommandRunner(installed.sandbox, gate);
     // 共享引擎按工作区引用计数，TTL 随本次启动快照隔离。最后一个使用者释放时才清理索引。
-    const releaseRepoMapContext = sharedRepoMapEnginePool.retain(config.repoMapContext, config.workspaceRoot);
+    resources.retain(sharedRepoMapEnginePool.retain(config.repoMapContext, config.workspaceRoot));
     // 阶段2：指令加载器 owner=Runtime，reader 注入、TTL 缓存随 dispose 关闭。
     const projectInstructionsLoader = new ProjectInstructionsLoader(
       new FilesystemInstructionReader(32 * 1024).read,
@@ -132,24 +131,15 @@ export class Runtime {
       MAX_INSTRUCTIONS_CACHE_KEYS,
     );
     // 阶段4-d-7：配置校验器启动期 resolve 一次；命中率观测器由组合根构造（阈值同源）。
+    resources.retain(() => projectInstructionsLoader.close());
     const resolvedContextPolicy = startup.contextPolicy;
     const cacheHitRateWatch = Runtime.cacheWatchOf(resolvedContextPolicy);
     const runtime: AttestRuntime = {
       projectInstructionsLoader,
-      ...Runtime.policyPortsOf(intentPolicyMode),
+      ...installed,
+      intentPolicyMode,
       ...(cacheHitRateWatch !== undefined ? { cacheHitRateWatch } : {}),
       config,
-      ...RuntimeStartupPorts.assemble(startup, config.model),
-      taintEvaluator: new ContextTaintEvaluator(),
-      ctaAttestationBuilder: new CtaAttestationBuilder(),
-      delegationChain: new DelegationChainVerifier(),
-      conformalSnapshotId: new ConformalSnapshotIds(),
-      model: config.model,
-      tools: config.tools,
-      storage: config.storage,
-      events: config.events,
-      sandbox: config.sandbox,
-      approvals: config.approvals,
       escalation: config.escalation,
       elevatedSandbox: config.elevatedSandbox,
       gate,
@@ -166,16 +156,14 @@ export class Runtime {
         : {}),
       discovery: config.discovery,
       retrieval: config.retrieval,
-      container,
       // R32：失败自纠建议器（ENOENT 族注入工作区近似候选，JS/native 统一增强点）。
       failureAdvisor: new PathSuggestion(),
-            // R10-R12：native 路径放行 fs 三工具时注入**账本解析器**（P1-3 审查修复：按当前内核根
+      // R10-R12：native 路径放行 fs 三工具时注入**账本解析器**（P1-3 审查修复：按当前内核根
       // 动态取账本——子代理 worktree 场景固定主根账本会让预检/补记落错实例）。
       native: config.native
         ? NativeBackend.tryCreate((root) => WorkspaceFileCoordinator.of(root).ledger)
         : undefined,
       turnDiff: config.turnDiffTracker,
-      hooks: config.hooks,
       longTermMemory: config.longTermMemory,
       memoryExtractor: config.memoryExtractor,
       // P4：自动 workflow memory（仅自验证开启时启用；成功轨迹沉淀 + 下一回合召回）。
@@ -186,76 +174,16 @@ export class Runtime {
       // #B3 web：live 默认组合视图由 ConfigFactory 装配（内置 ConsoleLiveView，TTY 实时刷新）；serve 模式下 CLI 再注入 WebLiveView 广播给 Web UI，实现同一份增量多端呈现。
       // config.live 非空则优先（用户自定义则仅用其，绕过内置组合）。
       live: config.live,
-      // U3 混合检索：semanticRecall 段（或 env 别名）请求时由 ConfigFactory 构造本地 ONNX 嵌入适配器
-      // （懒加载，首次 embed 才下载模型），结果经 config.embedding 注入。缺省 undefined → 纯 BM25，零破坏、零开销。
-      embedding: config.embedding,
       evolution: evolutionController,
-      // P5 自动降档：预算计量桥成的只读端口，透传给 StepRunnerDeps（core 消费点）。
-      budgetDegrade: config.budgetDegrade,
-      // M64 prompt cache 一等公民：内核级读数台账（Agent 回合收尾写、哨兵 context 分区读）。
-      contextCacheReadout: new ContextCacheReadoutLedger(),
-      // M94 统一工具结果预算读数：回合级台账（Agent 回合收尾写、哨兵 context 分区读）。
-      toolResultBudgetReadout: new ToolResultBudgetLedger(),
       // A1 回合完成闸门：组合根注入实现（core 只认端口 `CompletionGateFactory`），口径见其模块头。
       completionGateFactory: (ctx) => TurnCompletionGateFactory.of(ctx, verificationRunner),
       // VER-06（2026-10-21）：reviewer 默认注入，完成声明且有 diff 时跑一次干净上下文审查。
       // 默认 advisory；`ATTESTKERN_REVIEW_BLOCK=1` 阻断；`ATTESTKERN_REVIEW=off|0` 关闭；
       ...Runtime.reviewerField(config, envSnapshot[ENV.review]),
-      // 生命周期收尾（2026-11-10）：LSP 等常驻子进程由运行时统一释放，直接 `await Runtime.createRuntime()` 的嵌入方也能关干净（幂等，onceDisposer 保证多次 dispose 只关一次）；R2 proxy 档的代理在同一个幂等闭包里一并 stop。
-      // R4/p08-3：repo-map **先 acquire 再 release**——旧实现把 `retain(...)` 当成释放动作调完就丢：既让 `owned.clear(root)` 永不发生（最后一个用户离开时清该根语料缓存），又让 users 表随每次 dispose +1（长驻宿主反复 create/close 时无界增长）。
-      dispose: Runtime.onceDisposer(
-        () => config.lsp,
-        releaseRepoMapContext,
-        async () => {
-          await Runtime.stopEgress(config);
-          projectInstructionsLoader.close();
-        },
-      ),
-    } as AttestRuntime;
-    try {
-      Runtime.installFetchGuard(config);
-    } catch (error) {
-      // 装配尾部失败也不泄漏已取得的上下文占用（释放闭包幂等，重复调用无副作用）。
-      releaseRepoMapContext();
-      throw error;
-    }
-    return runtime;
-  }
-
-  /**
-   * 构造幂等释放器（同一运行时重复调用只释放一次）。
-   * @param lspOf 取 LSP 端口的访问器（延迟读取，允许装配后注入）。
-   * @param releaseContext 上下文释放（repo-map 等）。
-   * @param extra 附加释放步骤（R2 代理 stop 等；同闭包幂等）。
-   * @returns 释放函数。
-   */
-  /**
-   * 阶段4-d-7：意图模式快照与策略快照构建端口（组合根装配）。
-   * @param mode 已解析的意图策略模式。
-   * @returns 端口字段。
-   */
-  private static policyPortsOf(mode: ReturnType<typeof ToolIntentPolicy.modeOf>) {
-    return {
-      intentPolicyMode: mode,
-      policySnapshotBuilder: { build: (input: Parameters<typeof PolicySnapshotBuilder.build>[0]) => PolicySnapshotBuilder.build(input) },
-      calibrationUnitsJournal: new CalibrationUnitsJournal(),
+      dispose: () => resources.close(),
     };
-  }
-
-  /**
-   * 核心端口注册（组合根装配）：仅注册模型/工具/存储/事件/沙箱/审批六个基础端口。
-   * @param config 已解析配置。
-   * @returns 注册完毕的容器。
-   */
-  private static coreContainerOf(config: ResolvedConfig): Container {
-    const container = new Container();
-    container.register(ServiceKeys.model, config.model);
-    container.register(ServiceKeys.tools, config.tools);
-    container.register(ServiceKeys.storage, config.storage);
-    container.register(ServiceKeys.events, config.events);
-    container.register(ServiceKeys.sandbox, config.sandbox);
-    container.register(ServiceKeys.approvals, config.approvals);
-    return container;
+    Runtime.installFetchGuard(config, resources);
+    return runtime;
   }
 
   /**
@@ -266,25 +194,6 @@ export class Runtime {
   private static cacheWatchOf(policy: RuntimeStartupPolicy['contextPolicy']) {
     const floor = policy.cacheGuard.hitRateFloor;
     return floor === undefined ? undefined : new CacheHitRateWatch(floor * 100);
-  }
-
-  private static onceDisposer(
-    lspOf: () => ResolvedConfig['lsp'],
-    releaseContext: () => void,
-    extra?: () => Promise<void>,
-  ): () => Promise<void> {
-    let pending: Promise<void> | undefined;
-    return (): Promise<void> => {
-      pending ??= (async (): Promise<void> => {
-        try {
-          await lspOf()?.shutdown();
-        } finally {
-          releaseContext();
-          await extra?.();
-        }
-      })();
-      return pending;
-    };
   }
 
   /**
@@ -385,6 +294,7 @@ export class Runtime {
   private static async egressProxyPortOf(
     config: ResolvedConfig,
     env: Readonly<NodeJS.ProcessEnv>,
+    resources: RuntimeResources,
   ): Promise<number> {
     const configured = config.ssrfPolicy?.networkEgress;
     if (configured?.mode === 'proxy') {
@@ -413,6 +323,7 @@ export class Runtime {
       },
     });
     Runtime.egressProxies.set(config, { proxy, flush: () => pending.writes });
+    resources.retain(() => Runtime.stopEgressProxy(config));
     if (configured !== undefined) configured.proxyToken = proxy.token;
     return proxy.port;
   }
@@ -434,7 +345,7 @@ export class Runtime {
    * @returns 无返回值。
    * @throws AttestError 同进程已有另一个 guard 运行时（无法保证还原顺序）。
    */
-  private static installFetchGuard(config: ResolvedConfig): void {
+  private static installFetchGuard(config: ResolvedConfig, resources: RuntimeResources): void {
     const options = config.ssrfPolicy?.networkEgress;
     if (options?.mode !== 'guard' || Runtime.fetchGuards.has(config)) return;
     if (Runtime.fetchGuards.size > 0) {
@@ -453,6 +364,7 @@ export class Runtime {
         Runtime.fetchGuards.delete(config);
       },
     });
+    resources.retain(() => Runtime.stopFetchGuard(config));
   }
 
   /**

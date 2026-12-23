@@ -10,12 +10,16 @@ import { z } from 'zod';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import type { ModuleContext } from '../../src/contracts/ports/composition/moduleContext.ts';
 import type { ServiceKeyLike } from '../../src/contracts/ports/runtime/serviceKeyLike.ts';
-import { ServiceKey } from '../../src/kernel/core/serviceKey.ts';
+import { ServiceKey } from '../../src/kernel/composition/serviceKey.ts';
 import { ConfigSlice } from '../../src/kernel/config/slices/configSlice.ts';
 import { ModuleComposer } from '../../src/kernel/composition/moduleComposer.ts';
 import type { ModuleContribution } from '../../src/kernel/composition/moduleContribution.ts';
 import { MODULE_MANIFEST, MANIFEST_SLICES } from '../../src/kernel/composition/moduleManifest.ts';
-import { ServiceKeys } from '../../src/kernel/composition/serviceKeys.ts';
+import { ConfigComposer } from '../../src/kernel/composition/configComposer.ts';
+import { RuntimeStartupPorts } from '../../src/kernel/composition/runtimeStartupPorts.ts';
+import { RuntimeResources } from '../../src/kernel/composition/runtimeResources.ts';
+import { ConfigFactory, MemoryStorage, MockModel } from '../../src/index.ts';
+import { modulePortKeys, ServiceKeys } from '../../src/kernel/composition/serviceKeys.ts';
 
 interface Fixture {
   readonly knownPorts: ReadonlyArray<ServiceKeyLike<unknown>>;
@@ -190,7 +194,98 @@ test('fail-closed：模块内重复端口声明（含既必需又可选）→ AL
 });
 
 test('真实清单：MODULE_MANIFEST 校验通过（组合根接线不破坏启动）', () => {
-  const composer = new ModuleComposer(MODULE_MANIFEST, Object.values(ServiceKeys), MANIFEST_SLICES);
+  const composer = new ModuleComposer(MODULE_MANIFEST, modulePortKeys, MANIFEST_SLICES);
   composer.validate();
   assert.ok(composer.installOrder().length >= 2);
+});
+
+test('同名伪造令牌、重复注册或重复依赖在安装前拒绝', () => {
+  const fx = fixture();
+  const impostor = new ServiceKey<string>(fx.modelPort.name);
+  assert.equal(codeOf(() => composerOf(fx, [moduleOf('fake', { requiredPorts: [impostor] })]).validate()), ErrorCode.NOT_CONFIGURED);
+  assert.equal(codeOf(() => new ModuleComposer([], [...fx.knownPorts, impostor], []).validate()), ErrorCode.ALREADY_EXISTS);
+  assert.equal(codeOf(() => new ModuleComposer([], [], [...fx.knownSlices, fx.sliceA])), ErrorCode.ALREADY_EXISTS);
+  assert.equal(codeOf(() => composerOf(fx, [moduleOf('fake', { configSlices: [fixture().sliceA] })]).validate()), ErrorCode.CONFIG_ERROR);
+  assert.equal(codeOf(() => composerOf(fx, [
+    moduleOf('a'), moduleOf('b', { requires: ['a', 'a'] }),
+  ]).installOrder()), ErrorCode.ALREADY_EXISTS);
+});
+
+test('安装器只能读取当前模块声明的端口，其他模块声明同一令牌也不能越界读取', () => {
+  const fx = fixture();
+  const portOf = <T>(): T => 7 as T;
+  const consumer = moduleOf('consumer', { installer: ctx => { ctx.port(fx.modelPort); } });
+  const owner = moduleOf('owner', { requiredPorts: [fx.modelPort] });
+  assert.equal(codeOf(() => composerOf(fx, [owner, consumer]).install({}, portOf)), ErrorCode.NOT_CONFIGURED);
+  const result = composerOf(fx, [owner, { ...consumer, optionalPorts: [fx.modelPort] }]).install({}, portOf);
+  assert.ok(Object.isFrozen(result.config) && Object.isFrozen(result.ports));
+  assert.equal(codeOf(() => result.port(new ServiceKey(fx.modelPort.name))), ErrorCode.NOT_CONFIGURED);
+});
+
+test('安装前拒绝未知配置和缺失的实际端口，可选端口未绑定时仍能安装', () => {
+  const fx = fixture();
+  const calls: string[] = [];
+  const first = moduleOf('first', { installer: () => { calls.push('first'); } });
+  const missing = <T>(): T => undefined as T;
+  const composer = composerOf(fx, [first, moduleOf('consumer', { requiredPorts: [fx.modelPort] })]);
+  assert.equal(codeOf(() => composer.install({ typo: {} }, missing)), ErrorCode.CONFIG_ERROR);
+  assert.equal(codeOf(() => composer.install({}, missing)), ErrorCode.NOT_CONFIGURED);
+  assert.deepEqual(calls, []);
+  composerOf(fx, [first, moduleOf('optional', { optionalPorts: [fx.toolsPort] })]).install({}, missing);
+  assert.deepEqual(calls, ['first']);
+});
+
+test('可选依赖只在安装时生效，拓扑同层保持声明顺序，可选边参与环检测', () => {
+  const fx = fixture();
+  const consumer = moduleOf('app', { optionalRequires: ['metrics'] });
+  assert.deepEqual(composerOf(fx, [consumer]).installOrder(), ['app']);
+  const metrics = moduleOf('metrics', { requires: ['b'] });
+  const order = composerOf(fx, [consumer, metrics, moduleOf('last', { requires: ['a'] }), moduleOf('a'), moduleOf('b')]);
+  assert.deepEqual(order.installOrder(), ['a', 'b', 'metrics', 'last', 'app']);
+  assert.equal(codeOf(() => composerOf(fx, [
+    consumer, moduleOf('metrics', { requires: ['app'] }),
+  ]).validate()), ErrorCode.CONFIG_ERROR);
+});
+
+test('真实清单按依赖交付主实例端口，未安装观测模块时仍保留审计与策略', () => {
+  const config = ConfigFactory.build({ workspaceRoot: process.cwd(), maxSteps: 1, model: new MockModel(), storage: new MemoryStorage() });
+  const installed = new RuntimeStartupPorts().assemble(undefined, config);
+  assert.equal(installed.container.get(ServiceKeys.model), config.model);
+  assert.equal(installed.container.get(ServiceKeys.storage), config.storage);
+  assert.equal(installed.container.get(ServiceKeys.events), config.events);
+  assert.ok(installed.contextCacheReadout && installed.toolResultBudgetReadout);
+  const withoutMetrics = new RuntimeStartupPorts(MODULE_MANIFEST.filter(item => item.id !== 'evaluation-ops'));
+  const next = withoutMetrics.assemble(undefined, config);
+  assert.equal(next.contextCacheReadout, undefined);
+  assert.ok(next.auditRecorderFactory && next.policySnapshotBuilder && next.authorizationLedgerFactory);
+  assert.notEqual(next.auditRecorderFactory, installed.auditRecorderFactory);
+  assert.notEqual(next.container, installed.container);
+  const noAudit = MODULE_MANIFEST.map(item => item.id === 'audit-receipts'
+    ? { ...item, installer: () => ({ events: config.events }) } : item);
+  assert.throws(() => new RuntimeStartupPorts(noAudit).assemble(undefined, config),
+    (error: unknown) => error instanceof AttestError && error.code === ErrorCode.NOT_CONFIGURED && /auditRecorderFactory/u.test(error.message));
+  const duplicate = moduleOf('duplicate', { installer: () => ({ events: config.events }) });
+  assert.equal(codeOf(() => new RuntimeStartupPorts([...MODULE_MANIFEST, duplicate]).assemble(undefined, config)), ErrorCode.ALREADY_EXISTS);
+  assert.equal(codeOf(() => new RuntimeStartupPorts().assemble(undefined, { ...config, events: config.storage as never })), ErrorCode.NOT_CONFIGURED);
+  assert.equal(codeOf(() => new RuntimeStartupPorts().assemble(undefined, { ...config, hooks: {} as never })), ErrorCode.NOT_CONFIGURED);
+});
+
+test('组合配置拒绝未知切片、显式 null 和已知切片内的未知键', () => {
+  const composer = new ConfigComposer(MANIFEST_SLICES);
+  for (const raw of [{ typo: {} }, { modelAccess: null }, { modelAccess: { typo: 1 } }]) {
+    assert.equal(codeOf(() => composer.compose(raw)), ErrorCode.CONFIG_ERROR);
+  }
+});
+
+test('清理按持有顺序逆序执行，中间一项失败也释放其余资源，并发关闭复用相同结果', async () => {
+  const resources = new RuntimeResources();
+  const calls: string[] = [];
+  const failure = new AttestError(ErrorCode.CONFIG_ERROR, '关闭失败');
+  resources.retain(() => { calls.push('storage'); });
+  resources.retain(async () => { calls.push('proxy'); throw failure; });
+  resources.retain(() => { calls.push('guard'); });
+  const close = resources.close();
+  assert.equal(resources.close(), close);
+  await assert.rejects(close, (error: unknown) => error === failure);
+  assert.deepEqual(calls, ['guard', 'proxy', 'storage']);
 });

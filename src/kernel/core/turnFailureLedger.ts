@@ -17,9 +17,8 @@
  *
  * ## 生命周期
  *
- * 会话级（跨回合）：以 sessionId 为键存**最近一次**签名，由 `Agent` 持有单例、逐回合透传给
- * `TurnRunner`。表有界（512 会话，Map 插入序淘汰最旧），不提供显式清除——会话结束后条目
- * 只等淘汰，无泄漏面。
+ * 生产装配由 SessionScopedState 持有，随会话关闭或淘汰而释放。直接构造执行器时也可以
+ * 显式传入跨回合复用的台账，以 sessionId 为键，最多保留 512 个会话最近一次失败的签名。
  */
 export class TurnFailureLedger {
   /** 有界上限：超过即淘汰最早写入的会话（长驻服务防泄漏）。 */
@@ -81,11 +80,3 @@ export class TurnFailureLedger {
     this.last.delete(sessionId);
   }
 }
-
-/**
- * 进程级共享单例：`Agent.buildTurnRunner` 逐回合新建 `TurnRunner`，而失败签名必须**跨回合**
- * 存续（同一会话的上一回合失败 ↔ 本回合比对）。放在 Agent 上会把它推过上帝类成员上限
- * （25→26，实测被增量门禁拦），故改为模块级单例、`TurnRunner` 构造参数缺省取它——
- * 测试仍可注入独立实例做隔离。
- */
-export const sharedTurnFailureLedger = new TurnFailureLedger();

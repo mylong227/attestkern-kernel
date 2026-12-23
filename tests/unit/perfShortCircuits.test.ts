@@ -14,7 +14,7 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { StepContextBuilder } from '../../src/kernel/core/stepContextBuilder.ts';
 import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { ContextProjectionDeps } from '../../src/kernel/core/stepTypes/contextProjectionDeps.ts';
 import type { SessionEvent } from '../../src/index.ts';
 import { ContextCompactor } from '../../src/kernel/util/contextCompactor.ts';
 import { CompactionStateCodec } from '../../src/kernel/util/compactionStateCodec.ts';
@@ -40,7 +40,7 @@ const makeBuilder = (events: readonly SessionEvent[]): { builder: StepContextBui
     recorder,
     sessionId: 'sess',
     compactor: fakeCompactor,
-  } as unknown as StepRunnerDeps;
+  } as unknown as ContextProjectionDeps;
   return { builder: new StepContextBuilder(deps), log };
 }
 

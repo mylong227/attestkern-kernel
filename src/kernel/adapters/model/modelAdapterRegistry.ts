@@ -41,13 +41,16 @@ export class ModelAdapterRegistry {
   public constructor(specs: readonly ModelAdapterSpec[]) {
     const map = new Map<string, ModelAdapterSpec>();
     for (const spec of specs) {
-      if (spec.id.trim() === '') {
+      if (typeof spec?.id !== 'string' || spec.id.trim() === '') {
         throw new AttestError(ErrorCode.CONFIG_ERROR, `模型适配器注册表存在空 id`);
       }
       if (map.has(spec.id)) {
         throw new AttestError(ErrorCode.CONFIG_ERROR, `模型适配器注册表存在重复 id：${String(spec.id)}`);
       }
-      map.set(spec.id, spec);
+      if (typeof spec.create !== 'function') {
+        throw new AttestError(ErrorCode.CONFIG_ERROR, `模型适配器缺少构造器：${spec.id}`);
+      }
+      map.set(spec.id, Object.freeze({ ...spec, id: spec.id, create: spec.create }));
     }
     this.specs = map;
   }

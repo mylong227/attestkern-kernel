@@ -11,8 +11,7 @@ import { InTotoStatements } from '../receipts/evidence/inTotoStatements.ts';
 import type { EvidenceEnvelope } from '../../contracts/ports/receipts/evidenceEnvelope.ts';
 import { AuditDeliveries } from '../receipts/auditDelivery/auditDeliveries.ts';
 import type { AuditDeliveryOptions } from '../receipts/auditDelivery/auditDeliveryOptions.ts';
-import type { ReliabilityReport } from '../eval/reliabilityReport.ts';
-import { ReliabilityReports } from '../eval/reliabilityReport.ts';
+import type { AatReliabilitySummary } from '../../contracts/ports/receipts/aat/aatReliabilitySummary.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
@@ -40,7 +39,7 @@ export class AttestAuditBundleWriter {
     readonly exportedAt?: string | undefined;
     readonly runs: readonly { readonly events: readonly SessionEvent[]; readonly certificate: unknown }[];
     readonly receipts: readonly unknown[];
-    readonly reliability: ReliabilityReport | undefined;
+    readonly reliability: AatReliabilitySummary | undefined;
     readonly signer: ReceiptSigner;
     readonly workspaceRoot: string;
     readonly issuerId: string;
@@ -55,9 +54,7 @@ export class AttestAuditBundleWriter {
       exportedAt: input.exportedAt
         ?? (input.options?.evidence && AuditEvidenceComposer.exportedAtOf(input.options.evidence))
         ?? this.artifacts.now().toISOString(),
-      ...(input.reliability !== undefined
-        ? { reliability: ReliabilityReports.summaryForAat(input.reliability) }
-        : {}),
+      ...(input.reliability !== undefined ? { reliability: input.reliability } : {}),
     });
     const evidence = await this.prepareEvidence(baseBundle, input.options);
     const bundle = evidence === undefined ? baseBundle : { ...baseBundle, evidence };

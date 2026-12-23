@@ -38,7 +38,8 @@ import { EventMerkle } from '../receipts/eventMerkle.ts';
 import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
 import { AatExporter } from '../receipts/aatExporter.ts';
 import { ConformalAatVerifier } from '../receipts/conformalAatVerifier.ts';
-import { ReliabilityReports, type ReliabilityReport } from '../eval/reliabilityReport.ts';
+import type { AatReliabilitySummary } from '../../contracts/ports/receipts/aat/aatReliabilitySummary.ts';
+import type { ReliabilityReport } from '../eval/reliabilityReport.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import type { AuditDeliveryOptions } from '../receipts/auditDelivery/auditDeliveryOptions.ts';
@@ -289,7 +290,7 @@ export class AttestKernel {
       exportedAt,
       runs,
       receipts: allReceipts,
-      reliability,
+      reliability: await this.reliabilitySummary(reliability),
       signer,
       workspaceRoot: this.workspaceRoot,
       issuerId: receipts.issuerId,
@@ -298,6 +299,13 @@ export class AttestKernel {
       delivery,
       options,
     });
+  }
+
+  /** 审计包与 AAT 共用同一份摘要规则，未附报告时不加载评测实现。 */
+  private async reliabilitySummary(report?: ReliabilityReport): Promise<AatReliabilitySummary | undefined> {
+    if (report === undefined) return undefined;
+    const { ReliabilityReports } = await import('../eval/reliabilityReport.ts');
+    return ReliabilityReports.summaryForAat(report);
   }
 
   /**
@@ -324,14 +332,13 @@ export class AttestKernel {
     }
     const principal = this.config.auditPrincipal;
     const agentId = this.config.identity?.runtimeId() ?? 'urn:agent:attestkern';
+    const summary = await this.reliabilitySummary(reliability);
     const built = AatExporter.build(events, {
       agentId,
       agentVersion: API_VERSION,
       trustLevel: this.config.identity === undefined ? 'L0' : 'L1',
       ...(principal !== undefined ? { principal } : {}),
-      ...(reliability !== undefined
-        ? { reliability: ReliabilityReports.summaryForAat(reliability) }
-        : {}),
+      ...(summary !== undefined ? { reliability: summary } : {}),
     });
     const verdict = AatExporter.verify(built.records, {
       requirePrincipal: principal !== undefined,

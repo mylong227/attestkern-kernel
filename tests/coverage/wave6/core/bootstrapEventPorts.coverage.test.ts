@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ReceiptChain } from '../../../../src/kernel/receipts/receiptChain.ts';
+import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { ActionReceiptRecorder } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/actionReceiptRecorder.ts';
 import { ReceiptObservingEventPort } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/receiptObservingEventPort.ts';
 import { TeeEventPort } from '../../../../src/kernel/bootstrap/attestKernelEventPorts/teeEventPort.ts';
@@ -180,4 +182,26 @@ test('ActionReceiptRecorder：回执记录形状符合 chain 契约；持久化�
   assert.equal(appended[0]?.action.toolName, 'edit');
   assert.match(String(appended[0]?.action.argsDigest), /^[0-9a-f]{64}$/u);
   assert.equal(persisted.length, 1, '持久化回调必须收到回执');
+});
+
+test('回执先于转发，关键失败同步返回，回放不再次观察，落链失败不伪报冲刷成功', async () => {
+  const order: string[] = [];
+  const refused = new Error('观察被拒绝');
+  const observer = {
+    observe: (event: SessionEvent) => {
+      order.push(event.type);
+      if (event.type === 'tool_call') throw refused;
+    },
+    flush: async () => { order.push('receipt-flush'); throw refused; },
+  };
+  const port = new ReceiptObservingEventPort({
+    name: 'listener', emit: () => { order.push('emit'); }, replay: () => { order.push('replay'); },
+    flush: async () => { order.push('inner-flush'); },
+  }, observer);
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), port, 's');
+  recorder.system('before');
+  assert.throws(() => recorder.toolCall('c', 'read_file', {}), (error: unknown) => error instanceof Error && error.cause === refused);
+  port.replay(eventOf('tool_call', {}));
+  await assert.rejects(port.flush(), error => error instanceof Error && error.cause === refused);
+  assert.deepEqual(order, ['system', 'emit', 'tool_call', 'replay', 'receipt-flush']);
 });

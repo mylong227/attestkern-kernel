@@ -12,7 +12,7 @@ export class ApprovalSuspendPolicy {
 
   /**
    * 判定审批等待超时应挂起还是拒绝。
-   * @param source 携带 `approvalSuspend` 声明式值的载体（ResolvedConfig / StepRunnerDeps；
+   * @param source 携带 `approvalSuspend` 声明式值的载体（ResolvedConfig / ToolCapflowDeps；
    *   字段为 `boolean | undefined`）。可缺省。
    * @returns true = 超时挂起（interrupted 收尾）；false = 超时 deny（既有行为）。
    */

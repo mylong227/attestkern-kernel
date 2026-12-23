@@ -1,5 +1,5 @@
 /**
- * 装配层晚绑定（2026-12-12 CR R4/p09-1）：`configToolRegistry` 交给 shell 的是
+ * 装配层晚绑定（2026-12-12 CR R4/p09-1）：`WorkspaceTools` 交给 shell 的是
  * 「按 ctx 根解析 wrapper 的函数」而不是装配期绑定实例。判据：
  *  - 父会话（ctx 根 == 装配根）直接用装配期沙箱；
  *  - 子会话（ctx 根 == 隔离树）先 `rescope(隔离树)` 再包装命令，输出来自子根沙箱。
@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { ConfigToolRegistry } from '../../src/kernel/config/configToolRegistry.ts';
+import { BuiltinTools } from '../../src/kernel/composition/tools/builtinTools.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { AutoEscalation } from '../../src/kernel/adapters/escalation/autoEscalation.ts';
@@ -62,25 +62,14 @@ test('子会话 shell 的 wrapper 按隔离树重建（不是装配期父根实�
       longTermMemory: undefined,
       subagent: {},
     } as unknown as SubagentPortSeed;
-    const tools = ConfigToolRegistry.defaultTools(
-      seed,
-      undefined,
-      undefined,
-      {
-        todo: new MemoryTodo(),
-        plan: new MemoryPlan(),
-        userResponder: new DefaultUserResponder(),
-        planMode: false,
-        scratchpad: new FileScratchpad(() => workspace),
-      },
-      new ToolDiscovery(),
-      new Bm25MemoryIndex(),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    );
+    const tools = new BuiltinTools().assemble(seed, {
+      todo: new MemoryTodo(),
+      plan: new MemoryPlan(),
+      userResponder: new DefaultUserResponder(),
+      scratchpad: new FileScratchpad(() => workspace),
+      discovery: new ToolDiscovery(),
+      retrieval: new Bm25MemoryIndex(),
+    });
     const call = {
       id: 'call-shell',
       name: TOOL_NAMES.shell,

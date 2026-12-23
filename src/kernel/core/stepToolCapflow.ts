@@ -2,6 +2,7 @@ import type { CapFlowDecision } from '../../contracts/ports/security/capflow/cap
 import type { CapFlowPort } from '../../contracts/ports/security/capflow/capFlowPort.ts';
 import { APPROVAL_SOURCE_CAPFLOW_CONFIRM } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import { IN_PROCESS_DERIVED_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { TOOL_ERROR_CODE } from '../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolErrorCode } from '../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
@@ -35,10 +36,10 @@ export class StepToolCapflow {
     private readonly inheritedSourceMaxChars: number,
     private readonly capflow: CapFlowPort | undefined,
   ) {}
-  public async blocked(call: ToolCall, sessionId: string): Promise<boolean> {
+  public async blocked(call: ToolCall, sessionId: string, signal = this.deps.signal): Promise<boolean> {
     if (this.capflow === undefined) return false;
-if (await this.assessCapflow(call, sessionId)) return true;
-if (IN_PROCESS_DERIVED_TOOL_NAMES.has(call.name)) {
+    if (await this.assessCapflow(call, { sessionId, signal })) return true;
+    if (IN_PROCESS_DERIVED_TOOL_NAMES.has(call.name)) {
         // M103/M108 指令信道完整性：派生调用的自由文本（task/goal/spec 步骤 prompts）
         // 携带本会话工具输出 verbatim 片段 ⇒ boundary laundering，enforce 拒 / shadow
         // 留证。逐条查，首条命中即拒（可选端口方法——第三方实现省略时零行为）。
@@ -58,7 +59,7 @@ if (IN_PROCESS_DERIVED_TOOL_NAMES.has(call.name)) {
       }
     return false;
   }
-private async assessCapflow(call: ToolCall, sessionId: string): Promise<boolean> {
+  private async assessCapflow(call: ToolCall, context: Pick<ToolContext, 'sessionId' | 'signal'>): Promise<boolean> {
     let decision;
     try {
       decision = this.capflow?.assess({ name: call.name });
@@ -89,7 +90,7 @@ private async assessCapflow(call: ToolCall, sessionId: string): Promise<boolean>
     // M99 确认门：require-approval ⇒ 审批端口裁决（裁决与执行按 callId + 请求摘要绑定，
     // 复用审批审计通道——防「批准 A、执行 B」的 TOCTOU 劫持）。
     if (decision.requireApproval === true) {
-      return await this.confirmCapflow(call, sessionId, decision);
+      return this.confirmCapflow(call, context, decision);
     }
     if (decision.ruleId !== undefined) {
       log.warn('tool.capflow.shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
@@ -212,9 +213,9 @@ private async assessInstructionChannel(call: ToolCall, _sessionId: string, task:
     }
   }
 
-private async confirmCapflow(
+  private async confirmCapflow(
     call: ToolCall,
-    sessionId: string,
+    { sessionId, signal }: Pick<ToolContext, 'sessionId' | 'signal'>,
     decision: CapFlowDecision,
   ): Promise<boolean> {
     const observer = this.auditTrail.approvalObserver();
@@ -255,7 +256,7 @@ private async confirmCapflow(
             } }, 'deny' as const,
           ),
           // 与门禁审批同口径：Stop 必须能打断确认门等待（只等人 / 5 分钟窗口内都要可取消）。
-          this.deps.signal,
+          signal,
         );
         approved = verdict === 'allow';
       } catch (error) {

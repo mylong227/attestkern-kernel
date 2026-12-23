@@ -36,7 +36,7 @@ export class SandboxManager {
    * 已声明 `wrapCommand`、但**执行包装未接线**的 profile 集合（能力自述面）。
    *
    * 2026-11-08 起为**空集**：`shell` 与 `shell_interactive` 两条执行路径都在
-   * `configToolRegistry` 单点注入 `commandWrapper`；容器 / 远程插件另经 `wrapCommand` /
+   * `WorkspaceTools` 单点注入 `commandWrapper`；容器 / 远程插件另经 `wrapCommand` /
    * `wrapArgv` 启动。保留这个查询面是因为宿主（doctor / CLI 启动检查）要用它表达
    * 「选了 profile 却只裁决、不隔离」这一失败模式——集合变化即能力变化，调用方无需改动。
    *

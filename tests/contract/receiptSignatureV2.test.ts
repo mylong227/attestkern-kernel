@@ -5,6 +5,7 @@
  * v2 签 JCS({v,alg,kid,payload})；`version===2` 时禁止回退 v1（剥版本字段即降级攻击）。
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'vitest';
 
 import { AuditPacks, JoseReceiptSigner, ReceiptChain } from '../../src/index.ts';
@@ -98,4 +99,62 @@ test('v1 兼容：历史「只签 payload」的回执仍可复核', async () => 
   );
   assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
   assert.equal(verdict.signatureChecked, true);
+});
+
+test('签发快照固定签发方与入队动作，签名、锚定和后继前哈希对应同一份规范载荷', async () => {
+  const signer = await JoseReceiptSigner.create({ kid: 'issuer-key' });
+  const signed: string[] = [];
+  const anchored: string[] = [];
+  const options = {
+    issuerId: 'issuer',
+    signer: { alg: signer.alg, kid: signer.kid, sign: async (bytes: Uint8Array) => {
+      signed.push(Buffer.from(bytes).toString('utf8'));
+      return signer.sign(bytes);
+    } },
+    anchor: { anchor: async (hash: string) => { anchored.push(hash); return []; } },
+  };
+  const chain = new ReceiptChain(options);
+  const action = actionOf('原始输入');
+  const pending = chain.append({ sessionId: 's', action });
+  options.issuerId = 'other';
+  action.argsDigest = '已更改';
+  const first = await pending;
+  assert.equal(first.payload.issuerId, 'issuer');
+  assert.deepEqual(first.payload.action, actionOf('原始输入'));
+  const digest = createHash('sha256').update(Jcs.serialize(first.payload)).digest('hex');
+  assert.equal(anchored[0], digest);
+  assert.equal(signed[0], Jcs.serialize({ v: 2, alg: signer.alg, kid: signer.kid, payload: first.payload }));
+  Object.assign(first.payload, { seq: 900 });
+  Object.assign(chain.export()[0]!.payload, { issuerId: 'forged' });
+  const second = await chain.append({ sessionId: 's', action: actionOf('b') });
+  assert.equal(second.payload.seq, 2);
+  assert.equal(second.payload.previousReceiptHash, digest);
+  assert.equal(anchored[1], chain.tailHash());
+  const verdict = AuditPacks.verify({ issuerId: 'issuer', exportedAt: 'x', receipts: chain.export() }, { [signer.kid]: signer.publicSpki() });
+  assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
+});
+
+test('签名或锚定拒绝时不占用序号，不改变链尾，也不阻塞下一条', async () => {
+  const signer = await JoseReceiptSigner.create({ kid: 'failure' });
+  const refusal = new Error('拒绝');
+  const chain = new ReceiptChain({
+    issuerId: 'issuer', signer,
+    anchor: { anchor: async () => { throw refusal; } },
+  });
+  const request = { sessionId: 's', action: actionOf('a') };
+  await assert.rejects(chain.append(request), error => error === refusal);
+  assert.equal(chain.tailHash(), ReceiptChain.GENESIS);
+  assert.equal(chain.length(), 0);
+  let calls = 0;
+  const recovering = new ReceiptChain({ issuerId: 'issuer', signer: {
+    kid: signer.kid, alg: signer.alg, sign: async bytes => {
+      if (++calls === 1) throw refusal;
+      return signer.sign(bytes);
+    },
+  } });
+  const rejected = recovering.append(request);
+  const next = recovering.append(request);
+  await assert.rejects(rejected, error => error === refusal);
+  assert.equal((await next).payload.seq, 1);
+  assert.equal(recovering.length(), 1);
 });

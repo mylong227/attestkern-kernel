@@ -12,7 +12,8 @@ import { test } from 'vitest';
 
 import { RunWorkflowTool } from '../../src/kernel/adapters/tool/workflow/runWorkflowTool.ts';
 import { WorkflowRunLog } from '../../src/kernel/autonomy/workflowRunLog.ts';
-import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import type { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { CapabilityLedger } from '../../src/kernel/security/capabilityLedger.ts';
@@ -108,7 +109,7 @@ const makeFixture = (options: { readonly capflowInheritedTask?: string | undefin
     // ToolGatePort 契约：undefined = 放行（review-r16 P3-5 口径）。
     gate: { gate: async () => undefined },
   } as unknown as StepRunnerDeps;
-  return { executor: new StepToolExecutor(deps), recorder, storage, runWorkflowTool };
+  return { executor: LegacyStepBindings.tools(deps), recorder, storage, runWorkflowTool };
 };
 
 test('m112-session-context-threading: 实时闭包+批缓冲——同批早序 web_fetch 输出即刻入预检（review-r19 P1-1 暂存盲区闭合）', async () => {

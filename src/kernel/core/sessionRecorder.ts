@@ -3,6 +3,7 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEv
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord.ts';
 import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
+import { RequiredObserverError } from '../../contracts/errors/requiredObserverError.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
 import type { ToolResultMachineFields } from '../../contracts/ports/tool/tool/toolResultMachineFields.ts';
@@ -398,7 +399,7 @@ export class SessionRecorder {
    * 广播逐次隔离（2026-10-03 修）：`events.emit` 是同步直调，任一监听器抛错（事件总线的
    * consumer 是外部注入，如 hooksCompat 适配器）会让 record() 在 append 之后、检索索引之前
    * 中断——事件已入日志却未索引，且异常冒进步执行器打断主流程。日志写入不可回滚，故
-   * 广播异常只告警不传播（对齐 `CancellationToken.cancel` 的逐监听器隔离做法）。
+   * 普通广播异常只告警，必需的审计失败完成索引后再传播（对齐 `CancellationToken.cancel` 的逐监听器隔离做法）。
    *
    * @param event 待记录的会话事件（通常由 eventFactory 构造）。
    * @returns 原样返回该事件（append → emit → 索引 三步完成后）。
@@ -412,12 +413,14 @@ export class SessionRecorder {
     try {
       this.events.emit(structuredClone(recorded));
     } catch (error) {
+      if (error instanceof RequiredObserverError) throw error;
       log.warn('session.event.emit.failed', {
         type: recorded.type,
         error: ErrorMessage.of(error),
       });
+    } finally {
+      this.indexer.index(recorded);
     }
-    this.indexer.index(recorded);
     return recorded;
   }
 }

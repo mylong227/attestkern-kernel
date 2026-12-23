@@ -106,10 +106,14 @@ test('Agent：capflow 装配只归组合根——assessor 缺席 + mode 配置 �
     assert.ok(config.capflowAssessor !== undefined, '组合根装配点单点构造共享实例');
     // 阶段4-d-3（ADR-007 第 2 类）：core 现场 `new CapFlowPolicy` 兜底已迁组合根——
     // 擦除 assessor 模拟「未经装配点的 runtime」，Agent 只收端口实例、不再自建。
-    (config as { capflowAssessor?: unknown }).capflowAssessor = undefined;
-    const agent = new Agent(await Runtime.createRuntime(config));
-    const result = await agent.runTask('跑通即可');
-    assert.equal(result.steps > 0, true);
+    const runtime = await Runtime.createRuntime({ ...config, capflowAssessor: undefined });
+    try {
+      assert.equal(runtime.config.capflowAssessor, undefined);
+      const result = await new Agent(runtime).runTask('跑通即可');
+      assert.equal(result.steps > 0, true);
+    } finally {
+      await runtime.dispose?.();
+    }
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

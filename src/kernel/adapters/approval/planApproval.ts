@@ -57,7 +57,7 @@ export const PLAN_ALLOWED_TOOLS = new Set<string>([
   TOOL_NAMES.policyEval,
   TOOL_NAMES.agentIdentity,
   // LSP 查询（只读）。全族必须齐：漏登记即被 fail-closed 误拒（`lsp_workspace_symbols`
-  // 由 `ConfigToolRegistry.registerAuxiliaryTools` 在 `lsp.workspaceSymbols` 存在时注册，
+  // 由 `WriteChecks.language` 在 `lsp.workspaceSymbols` 存在时注册，
   // 曾漏登记——回归判据见 `tests/unit/adapterCompletions.test.ts`）。
   TOOL_NAMES.lspGoToDefinition,
   TOOL_NAMES.lspFindReferences,

@@ -248,7 +248,7 @@ const replayRolledBackStep = async (
       capflowAssessor: undefined,
       calibration: new TokenEstimatorCalibrator(),
       calibrationUnitsJournal: new CalibrationUnitsJournal(),
-      // 与 `Agent.buildTurnRunner` 同源：读同一个进程开关，回放侧不另立口径。
+      // 与 Agent 的常驻装配依赖同源，回放侧不另立口径。
       // 阶段4-d-5：fromProcess/env 必填，测试显式传进程环境表。
       repoMapEnabled: runtimePolicyResolver.resolve(process.env).repoMapEnabled,
       reviewBlock: runtimePolicyResolver.resolve(process.env).reviewBlock,
@@ -258,7 +258,7 @@ const replayRolledBackStep = async (
     },
     {
       recorder,
-      cancel: new CancellationToken(),
+      signal: new CancellationToken().toAbortSignal(),
       persister,
       reasoningEffort: undefined,
       policySnapshotHash: 'replay-policy',

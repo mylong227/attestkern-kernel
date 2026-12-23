@@ -8,7 +8,7 @@ import { PluginLoader } from '../../src/kernel/plugin/pluginLoader.ts';
 import { InstalledPluginLoader } from '../../src/kernel/plugin/installedPluginLoader.ts';
 import { PluginManager } from '../../src/kernel/plugin/pluginManager.ts';
 import { pluginFiles } from '../../src/kernel/plugin/pluginFiles.ts';
-import { Container } from '../../src/kernel/core/container.ts';
+import { Container } from '../../src/kernel/composition/container.ts';
 
 test('两个装载器可并行使用相反的远程策略，放行也只创建 Worker', async () => {
   const workers: string[] = [];

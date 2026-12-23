@@ -57,3 +57,24 @@
 - [模型扩展宿主](../tests/fixtures/sdk-consumer/modelRegistry.mjs)还从 `@attestkern/kernel/adapters` 导入注册表工厂，验证重名失败后默认表不受影响。
 - [回执宿主](../tests/fixtures/sdk-consumer/receipts.mjs)只从 `@attestkern/kernel/receipts` 导入签发与复核接口，验证 JSON 传递后的签名、链顺序和摘要。
 - [安全拒绝宿主](../tests/fixtures/sdk-consumer/safety.mjs)从顶层 SDK 装配审批和沙箱，用记录调用的工具核对执行次数及 `tool_call` 与 `tool_result` 的配对，不启动真实命令。
+- [问答协议宿主](../tests/fixtures/sdk-consumer/askProtocol.mjs)从 `/runtime` 取得插件管理器和权限门禁，使用顶层 SDK 启动任务。
+
+## 三项扩展演练
+
+下表按每项演练需要的实现和测试文件计数。模型和协议共用[包外测试入口](../tests/contract/sdkPackage.test.ts)，合计四个不同的文件、五个测试。文档、生成的引用统计和既有装配设施不计入扩展文件数。
+
+| 演练 | 文件及数量 | 测试数 | 核心改动 | 中央配置或注册表改动 | 新增公开导出 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 模型提供方 | 2 个，[modelRegistry.mjs](../tests/fixtures/sdk-consumer/modelRegistry.mjs) 与包外测试入口 | 1 | 0 | 0 | 0 |
+| 目录工具包 | 1 个，[toolPackageExtension.test.ts](../tests/contract/toolPackageExtension.test.ts) | 3 | 0 | 0 | 0 |
+| 问答协议 | 2 个，[askProtocol.mjs](../tests/fixtures/sdk-consumer/askProtocol.mjs) 与包外测试入口 | 1 | 0 | 0 | 0 |
+
+- **模型**在宿主独立注册表创建 `sdk-probe` 并完成任务。缺工厂和标识冲突均被拒绝，默认表不受影响。自定义模型也不能搭配自动放行审批和无隔离沙箱。
+- **工具**通过仓内 `ToolPackageInstaller` 安装，再把得到的 `ToolPort` 交给宿主。重复包名、同名工具、缺查询端口及错误参数均被拒绝。允许时查询一次，拒绝时零次，两次任务各记录一对调用和结果。安装器没有成为公开导出，测试工具也没有加入内置工具或免审批清单。
+- **协议**通过插件的 `registerRpc` 注册 `probe.v1.ask`，只接收 `prompt`，调用 `AgentPort.runTask` 并返回会话标识和答复。缺端口、缺注册权限、重名和夹带审批参数均被拒绝，卸载后查不到方法。本例验证进程内 RPC，未启动网络监听。
+
+在仓库根目录用当前构建产物复测。首次运行或源码变更后先运行 `npm run build`。
+
+```sh
+npm test -- tests/contract/toolPackageExtension.test.ts tests/contract/sdkPackage.test.ts -t "扩展工具包|注册重名模型|包外问答协议"
+```

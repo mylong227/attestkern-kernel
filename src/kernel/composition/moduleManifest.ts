@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import type { ConfigSlice } from '../config/slices/configSlice.ts';
 import type { ModuleContribution } from './moduleContribution.ts';
@@ -9,62 +9,97 @@ import { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
 import { toolExecutionSlice } from '../config/slices/toolExecutionSlice.ts';
 import { modelAccessSlice } from '../config/slices/modelAccessSlice.ts';
 
-/**
- * 已登记模块清单（显式、具名、静态；不扫描目录、不靠导入副作用自注册）。
- * 阶段 1 只登记首条垂直链；后续模块按 ADR-001 的临时归属逐项加入。
- */
-export const MODULE_MANIFEST: ReadonlyArray<ModuleContribution> = Object.freeze([
-  Object.freeze({
-    id: 'model-access',
-    requires: Object.freeze([]),
-    configSlices: Object.freeze([modelAccessSlice]),
-    requiredPorts: Object.freeze([]),
-    optionalPorts: Object.freeze([]),
+import { ToolContribution } from '../adapters/tool/toolContribution.ts';
+import { StorageContribution } from '../adapters/storage/storageContribution.ts';
+import { PolicySafetyContribution } from '../security/policySafetyContribution.ts';
+import { ContextMemoryContribution } from '../context/contextMemoryContribution.ts';
+import { ExtensionContribution } from '../plugin/extensionContribution.ts';
+import { EvaluationContribution } from '../observability/evaluationContribution.ts';
+import { RuntimeFlags } from '../core/runtimeFlags.ts';
+import { AuditRecorderFactory } from '../receipts/auditRecorder/auditRecorderFactory.ts';
+import { AuthorizationLedgerFactory } from '../receipts/authorizationLedger/authorizationLedgerFactory.ts';
+import { DefaultHostFacade } from './defaultHostFacade.ts';
+import { McpCtaContext } from './mcpCtaContext.ts';
+import { McpToolObserverFactory } from './mcpToolObserverFactory.ts';
+import { RepoMapInjectorFactory } from './repoMapInjectorFactory.ts';
+import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
+import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
+import { optionalModuleKeys, ServiceKeys } from './serviceKeys.ts';
+
+const moduleOf = (input: ModuleContribution): ModuleContribution => Object.freeze({
+  ...input,
+  requires: Object.freeze(input.requires),
+  optionalRequires: Object.freeze(input.optionalRequires ?? []),
+  configSlices: Object.freeze(input.configSlices),
+  requiredPorts: Object.freeze(input.requiredPorts),
+  optionalPorts: Object.freeze(input.optionalPorts),
+});
+
+/** 主运行时和子代理使用同一清单。依赖声明决定安装顺序，清单不持有服务实例。 */
+export const MODULE_MANIFEST = Object.freeze([
+  moduleOf({
+    id: 'model-access', requires: [], configSlices: [modelAccessSlice],
+    requiredPorts: [ServiceKeys.model], optionalPorts: [],
+    installer: ctx => ({ model: ctx.port(ServiceKeys.model) }),
   }),
-  Object.freeze({
-    id: 'cost-control',
-    requires: Object.freeze([]),
-    configSlices: Object.freeze([costBudgetSlice]),
-    requiredPorts: Object.freeze([]),
-    optionalPorts: Object.freeze([]),
+  moduleOf({
+    id: 'cost-control', requires: ['model-access'], configSlices: [costBudgetSlice],
+    requiredPorts: [], optionalPorts: [optionalModuleKeys.budgetDegrade],
+    installer: ctx => ({ budgetDegrade: ctx.port(optionalModuleKeys.budgetDegrade) }),
   }),
-  Object.freeze({
-    id: 'tools',
-    requires: Object.freeze([]),
-    configSlices: Object.freeze([runtimeLimits.slice, toolExecutionSlice]),
-    requiredPorts: Object.freeze([]),
-    optionalPorts: Object.freeze([]),
+  moduleOf({
+    id: 'tools', requires: ['policy-safety'], configSlices: [runtimeLimits.slice, toolExecutionSlice],
+    ...ToolContribution.bind(ServiceKeys.tools),
   }),
-  Object.freeze({
-    id: 'runtime-core',
-    requires: Object.freeze([]),
-    configSlices: Object.freeze([runtimePolicySlice]),
-    requiredPorts: Object.freeze([]),
-    optionalPorts: Object.freeze([]),
+  moduleOf({
+    id: 'runtime-core', requires: ['audit-receipts', 'context-memory', 'cost-control', 'extensions-autonomy', 'protocols-host'],
+    optionalRequires: ['evaluation-ops'], configSlices: [runtimePolicySlice], requiredPorts: [], optionalPorts: [],
+    installer: (_ctx, startup) => ({ flags: RuntimeFlags.resolve(startup?.flags) }),
   }),
-  Object.freeze({
-    id: 'context-memory',
-    requires: Object.freeze([]),
-    configSlices: Object.freeze([repoMapCacheSlice]),
-    requiredPorts: Object.freeze([]),
-    optionalPorts: Object.freeze([]),
+  moduleOf({
+    id: 'context-memory', requires: ['model-access', 'persistence'], configSlices: [repoMapCacheSlice],
+    ...ContextMemoryContribution.bind(ServiceKeys.model, optionalModuleKeys.embedding, () => new RepoMapInjectorFactory()),
+  }),
+  moduleOf({
+    id: 'persistence', requires: [], configSlices: [],
+    ...StorageContribution.bind(ServiceKeys.storage),
+  }),
+  moduleOf({
+    id: 'policy-safety', requires: [], configSlices: [],
+    ...PolicySafetyContribution.bind(ServiceKeys.sandbox, ServiceKeys.approvals, input => PolicySnapshotBuilder.build(input)),
+  }),
+  moduleOf({
+    id: 'audit-receipts', requires: ['persistence', 'policy-safety'], configSlices: [],
+    requiredPorts: [ServiceKeys.events], optionalPorts: [],
+    installer: ctx => ({
+      events: ctx.port(ServiceKeys.events),
+      auditRecorderFactory: new AuditRecorderFactory(),
+      authorizationLedgerFactory: new AuthorizationLedgerFactory(),
+      calibrationUnitsJournal: new CalibrationUnitsJournal(),
+    }),
+  }),
+  moduleOf({
+    id: 'extensions-autonomy', requires: ['tools'], configSlices: [],
+    ...ExtensionContribution.bind(optionalModuleKeys.hooks),
+  }),
+  moduleOf({
+    id: 'evaluation-ops', requires: ['context-memory', 'tools'], configSlices: [],
+    ...EvaluationContribution.bind(),
+  }),
+  moduleOf({
+    id: 'protocols-host', requires: ['tools', 'audit-receipts'], configSlices: [],
+    requiredPorts: [], optionalPorts: [],
+    installer: (_ctx, startup) => ({
+      host: new DefaultHostFacade(startup),
+      mcpToolObserverFactory: new McpToolObserverFactory(),
+      mcpCtaContext: new McpCtaContext(),
+    }),
   }),
 ]);
 
-/**
- * 汇总清单里的全部分片（去重，供 ConfigComposer 构造；唯一组装点）。
- * 纯值计算：模块清单是静态冻结常量，此处一次性归并，无运行时可变状态。
- */
-export const MANIFEST_SLICES: ReadonlyArray<ConfigSlice<z.ZodType>> = (() => {
-  const seen = new Set<string>();
-  const out: ConfigSlice<z.ZodType>[] = [];
-  for (const module of MODULE_MANIFEST) {
-    for (const slice of module.configSlices) {
-      if (!seen.has(slice.id)) {
-        seen.add(slice.id);
-        out.push(slice);
-      }
-    }
-  }
-  return Object.freeze(out);
-})();
+/** 子代沿用主实例的观测边界，不能为每个子任务重复计量。 */
+export const SUBAGENT_MODULES = Object.freeze(MODULE_MANIFEST.filter(module => module.id !== EvaluationContribution.id));
+
+/** 不在此去重，重复归属必须由组合器拒绝。 */
+export const MANIFEST_SLICES: ReadonlyArray<ConfigSlice<z.ZodType>> =
+  Object.freeze(MODULE_MANIFEST.flatMap(module => module.configSlices));

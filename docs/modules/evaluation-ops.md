@@ -12,6 +12,10 @@
 
 评测和维护分别通过 `@attestkern/kernel/eval`、`@attestkern/kernel/maintenance` 接入。变异清单见 `src/kernel/eval/statistics/mutationGate.ts`。
 
+仓内装配入口 [EvaluationContribution.bind](../../src/kernel/observability/evaluationContribution.ts) 依赖上下文记忆和工具。主运行时分别创建上下文缓存与工具结果预算的计量账本，缺任一记录端口都拒绝启动。子代理清单不重复安装。
+
+[审计包和 AAT 导出](../../src/kernel/bootstrap/attestKernel.ts)共用可靠性摘要，只在宿主传入报告时加载评测实现。启动仍会检查运行时需要的计量端口。
+
 ## 配置
 
 宿主用 `telemetry` 选择运行观测。仓库的覆盖门槛由 `vitest.config.ts` 管理，变异测试使用独立临时副本。
@@ -21,5 +25,5 @@
 先检查守卫存在性和统计性质，再运行 `npm run mutation:gate` 验证真实变异。
 
 ```sh
-npm test -- tests/unit/mutationGate.test.ts tests/property/gkQuantile.property.test.ts
+npm test -- tests/unit/mutationGate.test.ts tests/property/gkQuantile.property.test.ts tests/unit/capabilityPorts.test.ts
 ```

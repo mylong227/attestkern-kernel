@@ -1,3 +1,4 @@
+import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { ContainerPort } from '../../contracts/ports/runtime/containerPort.ts';
 import type { ServiceKeyLike } from '../../contracts/ports/runtime/serviceKeyLike.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
@@ -17,10 +18,20 @@ export class PluginServiceContainer implements ContainerPort {
   /** 注册-只读工具视图（懒建；底层端口可能尚未注册）。 */
   private toolView: ToolPort | undefined;
 
-  /**
-   * @param inner 真实容器。
-   */
-  public constructor(private readonly inner: ContainerPort) {}
+  public constructor(
+    private readonly inner: ContainerPort,
+    private readonly host: {
+      readonly tools: ServiceKeyLike<ToolPort>;
+      readonly sandbox: ServiceKeyLike<unknown>;
+    },
+  ) {}
+
+  /** 插件可发布自己的服务，禁止抢注尚未就绪的宿主端口。 */
+  public assertWritable(name: string): void {
+    if (name === this.host.tools.name || name === this.host.sandbox.name) {
+      throw new AttestError(ErrorCode.CONFLICT, `插件不得注册或替换宿主端口 ${name}`);
+    }
+  }
 
   /**
    * 注册服务（委托真实容器）。
@@ -29,11 +40,9 @@ export class PluginServiceContainer implements ContainerPort {
    * @returns 无返回值。
    */
   public register(key: ServiceKeyLike<unknown> | string, instance: unknown): void {
-    if (typeof key === 'string') {
-      this.inner.register(key, instance);
-    } else {
-      this.inner.register(key, instance);
-    }
+    const name = typeof key === 'string' ? key : key.name;
+    this.assertWritable(name);
+    this.inner.register(name, instance);
   }
 
   /**
@@ -43,11 +52,9 @@ export class PluginServiceContainer implements ContainerPort {
    * @returns 无返回值。
    */
   public overwrite(key: ServiceKeyLike<unknown> | string, instance: unknown): void {
-    if (typeof key === 'string') {
-      this.inner.overwrite(key, instance);
-    } else {
-      this.inner.overwrite(key, instance);
-    }
+    const name = typeof key === 'string' ? key : key.name;
+    this.assertWritable(name);
+    this.inner.overwrite(name, instance);
   }
 
   /**
@@ -66,12 +73,10 @@ export class PluginServiceContainer implements ContainerPort {
    */
   public get<T>(key: ServiceKeyLike<T> | string): T {
     const name = typeof key === 'string' ? key : key.name;
-    if (name !== 'port.tools') {
-      return typeof key === 'string'
-        ? this.inner.get<T>(key)
-        : this.inner.get<T>(key as ServiceKeyLike<T>);
+    if (name !== this.host.tools.name) {
+      return this.inner.get<T>(name);
     }
-    this.toolView ??= PluginServiceContainer.registerOnlyView(this.inner.get<ToolPort>(name));
+    this.toolView ??= PluginServiceContainer.registerOnlyView(this.inner.get(this.host.tools));
     return this.toolView as T;
   }
 
@@ -87,7 +92,7 @@ export class PluginServiceContainer implements ContainerPort {
       list: () => tools.list(),
       execute: () =>
         Promise.reject(
-          new Error(`插件不得直接执行工具（会绕过审批/沙箱）；请注册工具由 Agent 调用`),
+          new AttestError(ErrorCode.CONFLICT, '插件不得直接执行工具（会绕过审批/沙箱）；请注册工具由 Agent 调用'),
         ),
       ...(registrar.unregister !== undefined
         ? { unregister: (name: string) => registrar.unregister?.(name) ?? false }

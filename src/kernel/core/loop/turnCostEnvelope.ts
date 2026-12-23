@@ -33,6 +33,7 @@ export class TurnCostEnvelope {
    */
   public begin(): void {
     this.baseline = this.signal.spentUsd;
+    this.stopped = false;
   }
 
   /**

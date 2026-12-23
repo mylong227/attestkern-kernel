@@ -6,7 +6,6 @@ import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMe
 import type { MemoryExtractorPort } from '../../contracts/ports/memory/memoryExtractor/memoryExtractorPort.ts';
 import { BudgetExceededError } from '../../contracts/ports/model/model.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
-import type { VerificationState } from '../../contracts/ports/runtime/completionGate/verificationState.ts';
 import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts';
 import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
@@ -18,10 +17,7 @@ import { EvidenceLedger } from './evidenceLedger.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { LoopGuard, type LoopDecision } from './loop/loopGuard.ts';
 import { StepCancellation } from './loop/stepCancellation.ts';
-import {
-TurnCompletionJudge,
-type CompletionClaim,
-} from './loop/turnCompletionJudge.ts';
+import { TurnCompletionJudge } from './loop/turnCompletionJudge.ts';
 import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
 import type { SessionRecorder } from './sessionRecorder.ts';
 import type { SteeringItem } from './steering/steeringQueue.ts';
@@ -29,7 +25,7 @@ import type { StepOutcome, StepRunner } from './stepRunner.ts';
 import type { TurnOutcome } from "./turnRunner/turnOutcome.ts";
 import { TurnStopReason } from "./turnRunner/turnOutcome.ts";
 import { TurnCloser } from "./turnRunner/turnCloser.ts";
-import { WorkflowStepResults } from '../autonomy/workflowStepResults.ts';
+import { WorkflowCompletion } from '../../foundation/workflowCompletion.ts';
 import { WorkflowMemoryRecorder } from './workflowMemoryRecorder.ts';
 
 // 完成闸门契约已下沉到 `ports/runtime/completionGate.ts`（2026-09-27，修架构违规：契约留在 core
@@ -41,24 +37,14 @@ export { TurnStopReason } from "./turnRunner/turnOutcome.ts";
 export type { TurnRunnerOptions } from "./turnRunner/turnRunnerOptions.ts";
 export type { TurnServices } from "./turnRunner/turnServices.ts";
 
-/**
- * 连续空响应（模型既无文本也无工具调用）的重试上限。 * 设有限值：空响应重试是有界的，避免整份步数预算被空转烧光；
- * 达上限即退出并由兜底总结收尾。
- */
-const MAX_CONSECUTIVE_EMPTY = 3;
-
+import type { TurnExit } from './turnRunner/turnExit.ts';
+import { TurnProgress } from './turnRunner/turnProgress.ts';
 import { TurnBudgetNotices } from "./turnRunner/turnBudgetNotices.ts";
 import type { TurnRunnerOptions } from "./turnRunner/turnRunnerOptions.ts";
 import { TurnReadoutCapture } from "./turnRunner/turnReadoutCapture.ts";
 
 /** 回合执行器：0..n 步，直到模型输出文本（任务完成）；`maxSteps > 0` 时才额外受步数上限约束。 */
 export class TurnRunner {
-  /**
-   * 步级重试预算（M19-b）：`ModelCallError.retryable === true` 且已耗尽模型层重试时，
-   * 在步级再给整个 step 一次数机会（重建上下文 + 重新调用）。每回合上限 2 次。
-   */
-  private static readonly MAX_STEP_RETRIES = 2;
-
   /** 单步执行器。 */
   private readonly stepRunner: StepRunner;
   /** 会话记录器。 */
@@ -117,14 +103,6 @@ export class TurnRunner {
   private readonly steering: (() => SteeringItem | undefined) | undefined;
   /** Workflow Memory 自动沉淀/召回器（未注入为 undefined）。 */
   private readonly workflowRecorder: WorkflowMemoryRecorder | undefined;
-  /** 已用步级重试次数。 */
-  private stepRetries = 0;
-  /**
-   * R1：本回合的挂起异常（审批等待超时且挂起模式时非空）。
-   * TurnRunner 每回合新建，实例字段即回合级归属——`stepOnce` 写入、`run` 读取，
-   * 不新增 TurnRunnerOptions 装配字段（`core.turnWiringFields` 预算 0 增量的前提）。
-   */
-  private suspension: ApprovalSuspendedError | undefined;
 
   /**
    * @param options 回合执行器装配项（协作者、预算、闸门、持久化与记忆端口）。
@@ -171,25 +149,14 @@ export class TurnRunner {
         : new WorkflowMemoryRecorder(services.workflowMemory);
   }
 
-  /**
-   * 取消断言（回合起点/步边界的公共入口；实现收敛在 `StepCancellation`）。
-   * @param signal 取消信号（缺省视为未提供，不抛）。
-   * @returns 无返回值（未取消时静默返回）。
-   * @throws CancelledError signal 已取消时。
-   */
-  private static assertNotAborted(signal: AbortSignal | undefined): void {
-    StepCancellation.throwIfCancelled(signal);
-  }
-
   /** 运行一个回合。 */
-
   public async run(context: ToolContext): Promise<TurnOutcome> {
     log.debug('turn.start', { maxSteps: this.maxSteps });
     // 2026-11-11 审计 P1：取消可能发生在** hydrate/构造阶段**（resume 在 `await storage.load`
     // 时按 Stop、或进程 shutdown），此时令牌在回合开始前就已取消。旧实现只在模型/工具适配器
     // 内部看 signal，而本地模型/mock 未必看 ⇒ 取消被静默吞掉、回合照常产出「完成」结果。
     // 回合起点先验一次，把取消变成结构化 `CancelledError`（Agent 侧据此跳过「回合失败」留痕）。
-    TurnRunner.assertNotAborted(context.signal);
+    StepCancellation.throwIfCancelled(context.signal);
     // 2026-11-08 审计 P1（失败回合的基线泄漏）：`turnDiff` 经 `runtime.turnDiff` **跨回合共享**，
     // 而旧实现只在 `closeTurn`（：573）里重置——回合抛异常时那条路径根本不会执行。于是失败
     // 回合留下的 baseline/current 会带进下一回合：下一回合哪怕**一个文件都没写**，回合末也会
@@ -205,152 +172,64 @@ export class TurnRunner {
     const workflow = await this.prepareWorkflow();
     // 标记回合起点：finalText 只认本回合产出的 assistant，避免 resume 时串到历史答案（#OBS-10）。
     this.recorder.markTurnStart();
-    let steps = 0;
-    let consecutiveEmpty = 0;
-    let aborted = false;
-    /** 是否**由模型产出结论**而结束（自然收敛）；`truncated` 取它的反。 */
-    let converged = false;
-    /** 结构化停止原因（P3 可观测性）：各退出分支赋值，closeTurn 透出到 AgentResult。 */
-    let stopReason: string | undefined;
-    /** 待办纠偏是否已用过（每回合至多一次，避免把收尾卡死）。 */
-    let todoReminded = false;
-    /** 软 token 预算提醒是否已用过（每回合至多一次）。 */
-    let softBudgetNudged = false;
-    /** 本回合的完成判定状态（就地更新；用对象承载以便抽方法传引用）。 */
-    const claim: CompletionClaim = { gated: false, reviewed: false, verificationState: 'not-run' };
-    /** 本回合已发过的 nudge 类型（同一违规每回合至多提醒一次，见 P1-22）。 */
-    const nudgedViolations = new Set<string>();
-    /**
-     * R1 一等 interrupt/resume：本回合的挂起项（审批等待超时且挂起模式时非空）。
-     * 挂起是**新增退出路径**——不触碰 truncated/aborted 语义：挂起回合如实上报
-     * `interrupted:true + pendingRequests`，`truncated/aborted` 均为 false。
-     * D7 复位：读后即清（挂起收尾消费完就复位）——同一 TurnRunner 实例虽每回合新建，
-     * 但防御性复位保证挂起状态绝不跨回合/跨收尾路径泄漏。
-     */
-    const suspended = (): ApprovalSuspendedError | undefined => this.suspension;
-    /** R1：消费挂起项并复位（收尾路径专用——读完即清，防状态泄漏）。 */
-    const takeSuspension = (): ApprovalSuspendedError | undefined => {
-      const value = this.suspension;
-      this.suspension = undefined;
-      return value;
-    };
-    // 不限步数（0/undefined/负数都按不限处理）：终止由「模型产出结论 / 预算 / 行为护栏 / 取消」决定。
+    const progress = new TurnProgress();
+    let exit: TurnExit;
     try {
-      while (!(this.maxSteps > 0) || steps < this.maxSteps) {
-      // 步边界取消断言：上一步结束时按了 Stop 就不再发起下一步（不能指望模型适配器都看 signal）。
-      TurnRunner.assertNotAborted(context.signal);
-      const stepped = await this.stepOnce(context, steps);
-      // M88 逐步入账：本步一旦确有请求完成就捕获读数（预算熔断的半途返回被闸门挡住）。
-      this.readoutCapture.capture();
-      if (suspended() !== undefined) {
-        // R1：挂起退出——直接跳出回合循环走挂起收尾（不走 truncated/aborted/兜底总结）。
-        stopReason = TurnStopReason.approvalSuspended;
-        break;
-      }
-      if (stepped.stopReason !== undefined) {
-        stopReason = stepped.stopReason;
-        break;
-      }
-      steps += 1;
-      const post = await this.postStep(steps, context, softBudgetNudged);
-      softBudgetNudged = post.softBudgetNudged;
-      if (post.stopReason !== undefined) {
-        stopReason = post.stopReason;
-        break;
-      }
-      // 2026-11-07 审计 P1-21：插话消费旧实现直接 `continue`——该步的失控检测被整体跳过。
-      // 现在只把「用户插话」记为一步信号，随后仍走同一套 outcome 处理（tool 步照常采样）。
-      const steered = this.consumeSteering();
-      if (stepped.outcome === 'tool') {
-        consecutiveEmpty = 0;
-        // V2 失控检测：观测本步工具调用，决定 放行/纠偏/熔断。
-        if (this.observeLoopGuard(nudgedViolations)) {
-          aborted = true;
-          stopReason = TurnStopReason.loopGuard;
-          break;
-        }
-        continue;
-      }
-      if (stepped.outcome === 'text') {
-        // 2026-11-11 审计 P2：文本步同样证明「模型有产出」——连续空响应计数必须
-        // 归零，否则 empty/text/empty/text 交错时会被误判成「连续空转」提前止损。
-        consecutiveEmpty = 0;
-        // 用户刚插话：本步的「完成」不再可信，继续下一轮听用户的。
-        if (steered) continue;
-        const action = await this.completionJudge.judge(
-          claim,
-          context.sessionId,
-          steps,
-          todoReminded,
-          context.signal,
-        );
-        const budget = this.applyTokenBudgets(this.spentTokens, softBudgetNudged);
-        softBudgetNudged = budget.softNudged;
-        if (budget.stop || this.applyCostEnvelope()) {
-          stopReason = budget.stop ? TurnStopReason.tokenBudget : TurnStopReason.costEnvelope;
-          break;
-        }
-        if (action !== 'done') {
-          todoReminded ||= action === 'nudge';
-          continue;
-        }
-        converged = true;
-        stopReason = TurnStopReason.converged;
-        break;
-      } // 'empty'：模型既没给文本也没调工具（空响应/被安全过滤/上游截断）。
-      // 旧行为是一步即 break —— 一轮昂贵的工具探索后只要模型吐个空响应就整轮没结果。
-      // 改为有限重试；连续空转达上限则止损（避免把整个步数预算烧在空响应上）。
-      consecutiveEmpty += 1;
-      if (this.emptyStallReached(consecutiveEmpty, steps)) {
-        stopReason = TurnStopReason.emptyStall;
-        break;
-      }
-      }
+      exit = await this.runSteps(context, progress);
     } finally {
-      // M92 二轮 P2-5：「请求完成但步后段抛错」（工具取消/审批路径）的读数经闸门补捕获——
-      // 正常路径此处 serial 已一致（循环内已捕获）⇒ no-op；异常路径 serial 前进 ⇒ 补上。
+      // 失败、取消和挂起也可能已有计费请求。按请求序号去重。
       this.readoutCapture.capture();
     }
-    // R1 挂起收尾：审批等待挂起时，回合以 interrupted 收尾——不生成兜底总结、不判引用，
-    // 落 turn_interrupted 事件（登记全部挂起项与 token），truncated/aborted 均为 false
-    //（挂起不是「没做完」，是等待外部裁决的控制流暂停）。读后即清（D7）。
-    if (suspended() !== undefined) {
-      const outcome = await this.closeSuspended(context.sessionId, steps, claim.verificationState, takeSuspension()!.pendingRequests);
-      await this.captureWorkflow(workflow.task, workflow.start, outcome);
-      return outcome;
-    }
-    return this.finalizeTurn({
-      sessionId: context.sessionId,
-      steps,
-      converged,
-      aborted,
-      claim,
-      stopReason,
-      workflow,
-    });
+    const outcome = exit.reason === TurnStopReason.approvalSuspended
+      ? await this.closeSuspended(context.sessionId, progress, exit.pendingRequests)
+      : await this.finalizeTurn(context.sessionId, progress, exit.reason);
+    await this.captureWorkflow(workflow.task, workflow.start, outcome);
+    return outcome;
   }
 
-  /**
-   * 回合收尾（B4 类内收敛，自 run 尾段抽出）：兜底总结 → 引用补检 → closer.close → workflow 沉淀。
-   * 挂起路径不走这里（closeSuspended 直接收尾——不生成兜底总结、不判引用）。
-   * @param input 回合收尾输入（会话/步数/收敛与中止标记/判定状态/停止原因/workflow 锚点）。
-   * @returns 回合结果。
-   */
-  private async finalizeTurn(input: {
-    readonly sessionId: string;
-    readonly steps: number;
-    readonly converged: boolean;
-    readonly aborted: boolean;
-    readonly claim: CompletionClaim;
-    readonly stopReason: string | undefined;
-    readonly workflow: { readonly task?: string; readonly start: number };
-  }): Promise<TurnOutcome> {
-    // while 条件失败退出（无 break）= 显式步数上限耗尽（P3：与预算/失控/空转同属结构化停止原因）。
-    const stopReason = input.stopReason ?? TurnStopReason.maxSteps;
+  private async runSteps(context: ToolContext, progress: TurnProgress): Promise<TurnExit> {
+    while (!(this.maxSteps > 0) || progress.steps < this.maxSteps) {
+      const stepped = await this.stepOnce(context, progress);
+      this.readoutCapture.capture();
+      if (typeof stepped !== 'string') return stepped;
+
+      progress.recordStep(stepped);
+      await this.maybeAutoCheckpoint(progress.steps, context.sessionId);
+      this.persister?.schedule();
+      const stop = this.checkBudget(progress, 'step');
+      if (stop !== undefined) return stop;
+
+      const steered = this.consumeSteering();
+      if (stepped === 'tool') {
+        if (this.observeLoopGuard(progress.nudgedViolations)) return { reason: TurnStopReason.loopGuard };
+      } else if (stepped === 'text') {
+        // 插话已经入事件流，需要下一步响应，不能用上一条文本判定完成。
+        if (steered) continue;
+        const action = await this.completionJudge.judge(
+          progress.claim, context.sessionId, progress.steps, progress.todoReminded, context.signal,
+        );
+        const reviewStop = this.checkBudget(progress, 'completion');
+        if (reviewStop !== undefined) return reviewStop;
+        if (action === 'done') return { reason: TurnStopReason.converged };
+        progress.todoReminded ||= action === 'nudge';
+      } else if (this.emptyStallReached(progress.consecutiveEmpty, progress.steps)) {
+        return { reason: TurnStopReason.emptyStall };
+      }
+    }
+    return { reason: TurnStopReason.maxSteps };
+  }
+
+  /** 正常停止或截断后总结、补检引用并收尾。 */
+  private async finalizeTurn(
+    sessionId: string,
+    { claim, steps }: TurnProgress,
+    stopReason: Exclude<TurnExit['reason'], typeof TurnStopReason.approvalSuspended>,
+  ): Promise<TurnOutcome> {
+    const converged = stopReason === TurnStopReason.converged;
     // 中断后生成交接；自然收敛时复用结论，不增加模型调用。
     let finalText: string | undefined;
     try {
-      finalText = await this.finalTextOf(input.converged);
+      finalText = await this.finalTextOf(converged);
     } finally {
       // M92 二轮 P2-1：finalize 兜底请求（含两段式回退）的读数经闸门补捕获——
       // finalize 完成后已写 lastContext/lastUsage/gap（completedRequests 推进）；
@@ -360,122 +239,68 @@ export class TurnRunner {
     // R10/A2（review P1）：兜底总结（步数耗尽 / 空转 / 失控）不经过
     // `CompletionJudge.handleClaim`，引用检查要在这里补一次：有文件写类成功 + 文本零引用
     // ⇒ unverified。只从 `not-run` 升级，不覆盖既有的 failed/gated 结论。
-    if (finalText !== undefined && finalText.trim() !== '' && input.claim.verificationState === 'not-run') {
+    if (finalText !== undefined && finalText.trim() !== '' && claim.verificationState === 'not-run') {
       const verdict = EvidenceLedger.citationVerdictOf(
         this.recorder.eventsSinceTurnStart(),
         finalText,
-        { workspaceChanged: (this.turnDiff?.changedCount(input.sessionId) ?? 0) > 0 },
+        { workspaceChanged: (this.turnDiff?.changedCount(sessionId) ?? 0) > 0 },
       );
       if (!verdict.ok) {
-        input.claim.verificationState = 'unverified';
+        claim.verificationState = 'unverified';
         log.warn('turn.citation.missing', { reason: verdict.reason ?? 'no-citation' });
       }
     }
-    const outcome = await this.closer.close({
-      sessionId: input.sessionId,
-      steps: input.steps,
+    return this.closer.close({
+      sessionId,
+      steps,
       usageTokens: this.spentTokens,
-      aborted: input.aborted,
+      aborted: stopReason === TurnStopReason.loopGuard,
       // 未自然收敛（预算/失控/空转/步数上限任一）都要如实上报"没做完"。
-      truncated: !input.converged,
+      truncated: !converged,
       finalText,
-      verificationState: input.claim.verificationState,
+      verificationState: claim.verificationState,
       // P3 可观测性：结构化停止原因（评测回执归因 agent-stopped 不再解析文本）。
       stopReason,
     });
-    await this.captureWorkflow(input.workflow.task, input.workflow.start, outcome);
-    return outcome;
   }
 
-  /**
-   * 步进一次（run 的循环体抽出）：BudgetedModel 抛 BudgetExceededError 时不再让整回合硬崩
-   * （异常冒泡 → 用户颗粒无收），而是记录事件、报告熔断；调用方跳出循环，交由 finalize 兜底。
-   * @param context 工具上下文。
-   * @param steps 当前步号（日志用）。
-   * @returns 本步产出；`stopReason` 非空时调用方应止损退出（token/USD 预算分开归因）。
-   */
-  private async stepOnce(
-    context: ToolContext,
-    steps: number,
-  ): Promise<{ outcome: StepOutcome; stopReason: string | undefined }> {
-    try {
-      return { outcome: await this.stepRunner.run(context), stopReason: undefined };
-    } catch (err) {
-      if (err instanceof BudgetExceededError || err instanceof TokenBudgetExceededError) {
-        log.warn('turn.budget_exceeded', { steps, usageTokens: this.spentTokens });
-        this.recorder.system(HarnessTexts.runtime('budgetExceededNotice'));
-        // R3-U1：USD 预算熔断 ≠ token 预算（旧实现一律记 token_budget，评测归因全错）。
-        return {
-          outcome: 'empty',
-          stopReason: err instanceof BudgetExceededError
-            ? TurnStopReason.usdBudget
-            : TurnStopReason.tokenBudget,
-        };
+  /** 预算耗尽和审批挂起都直接停止，只有真正完成的步骤才进入步后记账。 */
+  private async stepOnce(context: ToolContext, progress: TurnProgress): Promise<StepOutcome | TurnExit> {
+    for (;;) {
+      // 每次重新派发前都检查，取消可能发生在流重置或重试通知期间。
+      StepCancellation.throwIfCancelled(context.signal);
+      try {
+        return await this.stepRunner.run(context);
+      } catch (err) {
+        if (err instanceof BudgetExceededError || err instanceof TokenBudgetExceededError) {
+          log.warn('turn.budget_exceeded', { steps: progress.steps, usageTokens: this.spentTokens });
+          this.recorder.system(HarnessTexts.runtime('budgetExceededNotice'));
+          return { reason: err instanceof BudgetExceededError ? TurnStopReason.usdBudget : TurnStopReason.tokenBudget };
+        }
+        if (err instanceof ApprovalSuspendedError) {
+          return { reason: TurnStopReason.approvalSuspended, pendingRequests: err.pendingRequests };
+        }
+        if (!(err instanceof ModelCallError) || !err.retryable || err.attemptsExhausted) throw err;
+        const attempt = progress.reserveRetry();
+        if (attempt === undefined) throw err;
+        this.stepRunner.resetStream?.(attempt + 1);
+        log.warn('turn.step_retry', { steps: progress.steps, attempt, status: err.status });
+        this.recorder.system(HarnessTexts.runtime('stepRetryNotice', {
+          message: err.message,
+          attempt: String(attempt),
+          max: String(TurnProgress.MAX_STEP_RETRIES),
+        }));
       }
-      // R1 一等 interrupt/resume：审批挂起不是失败——登记挂起项并退出回合循环，
-      // 由 run() 的挂起收尾路径落 turn_interrupted 事件与 interrupted outcome。
-      if (err instanceof ApprovalSuspendedError) {
-        this.suspension = err;
-        return { outcome: 'empty', stopReason: undefined };
-      }
-      // M19-b：可重试的模型错误（429/5xx/网络抖动，模型层退避已耗尽）不再杀死整个回合——
-      // 步级限额重试（重建上下文 + 重新调用）；超限走既有回合失败落账（fail-closed 不变）。
-      if (
-        this.stepRetries < TurnRunner.MAX_STEP_RETRIES &&
-        err instanceof ModelCallError &&
-        err.retryable && !err.attemptsExhausted
-      ) {
-        this.stepRetries += 1;
-        this.stepRunner.resetStream?.(this.stepRetries + 1);
-        log.warn('turn.step_retry', {
-          steps,
-          attempt: this.stepRetries,
-          status: err.status,
-        });
-        this.recorder.system(
-          HarnessTexts.runtime('stepRetryNotice', {
-            message: err.message,
-            attempt: String(this.stepRetries),
-            max: String(TurnRunner.MAX_STEP_RETRIES),
-          }),
-        );
-        return this.stepOnce(context, steps);
-      }
-      throw err;
     }
   }
 
-  /**
-   * 单步之后的记账段（run 的循环体抽出）：checkpoint / write-behind / 软硬预算。
-   * @param steps 当前步号。
-   * @param context 工具上下文（checkpoint 用 sessionId）。
-   * @param softBudgetNudged 软预算提醒是否已用过。
-   * @returns 软预算提醒态与硬停原因（token 预算 / 成本信封；未停为 undefined）。
-   */
-  private async postStep(
-    steps: number,
-    context: ToolContext,
-    softBudgetNudged: boolean,
-  ): Promise<{ softBudgetNudged: boolean; stopReason?: string | undefined }> {
-    await this.maybeAutoCheckpoint(steps, context.sessionId);
-    // V2 增量持久化：每步安排 write-behind 落盘（崩溃最多丢一个批量窗口）。
-    this.persister?.schedule();
-    // 软预算只提醒、硬预算才停止：两步都集中在一个方法里，避免 run() 继续膨胀。
-    // 用量读账本（{@link spentTokens}）：兜底 / 辅助 / 失败调用与主请求同源，不再另加一份逐步累加。
-    const budget = this.applyTokenBudgets(this.spentTokens, softBudgetNudged);
-    // M57 回合成本信封：基线差分超限即停（硬门；事件如实留痕，不与 token 预算混算）。
-    const envelopeStop = this.applyCostEnvelope();
-    // 2026-12-12 CR P2-2：两种硬停必须给出**不同的机读归因**——旧实现把 envelopeStop 也记成
-    // token_budget，评测回执与运维会把「USD 信封超限」误判成「token 预算配小了」。
-    const stopReason = budget.stop
-      ? TurnStopReason.tokenBudget
-      : envelopeStop
-        ? TurnStopReason.costEnvelope
-        : undefined;
-    return {
-      softBudgetNudged: budget.softNudged,
-      ...(stopReason === undefined ? {} : { stopReason }),
-    };
+  private checkBudget(progress: TurnProgress, stage: 'step' | 'completion'): TurnExit | undefined {
+    const tokens = this.applyTokenBudgets(this.spentTokens, progress.softBudgetNudged);
+    progress.softBudgetNudged = tokens.softNudged;
+    // 步后两种超额都通知，token 优先归因。完成闸门后沿用硬限短路语义。
+    const costExceeded = (stage === 'step' || !tokens.stop) && this.applyCostEnvelope();
+    if (tokens.stop) return { reason: TurnStopReason.tokenBudget };
+    return costExceeded ? { reason: TurnStopReason.costEnvelope } : undefined;
   }
 
   /**
@@ -506,9 +331,9 @@ export class TurnRunner {
     log.warn('turn.empty_step', {
       step: steps,
       consecutiveEmpty,
-      maxConsecutiveEmpty: MAX_CONSECUTIVE_EMPTY,
+      maxConsecutiveEmpty: TurnProgress.MAX_CONSECUTIVE_EMPTY,
     });
-    return consecutiveEmpty >= MAX_CONSECUTIVE_EMPTY;
+    return consecutiveEmpty >= TurnProgress.MAX_CONSECUTIVE_EMPTY;
   }
 
   /**
@@ -542,7 +367,7 @@ export class TurnRunner {
   public static isWorkflowSuccess(
     outcome: Pick<TurnOutcome, 'truncated' | 'aborted' | 'verificationState' | 'interrupted'>,
   ): boolean {
-    return !WorkflowStepResults.isIncomplete(outcome);
+    return !WorkflowCompletion.isIncomplete(outcome);
   }
 
   /**
@@ -631,15 +456,13 @@ export class TurnRunner {
    * R1 挂起收尾（run 的挂起退出路径抽出）：落 turn_interrupted 事件并以 interrupted
    * outcome 关回合（不走 truncated/aborted/兜底总结语义）。
    * @param sessionId 会话 id。
-   * @param steps 已用步数。
-   * @param verificationState 本回合验证状态。
-   * @param pending 挂起项列表（读后即清后的快照；并行批内可能有多项）。
+   * @param progress 本回合进度。
+   * @param pending 挂起项列表（并行批内可能有多项）。
    * @returns interrupted 回合结果。
    */
   private async closeSuspended(
     sessionId: string,
-    steps: number,
-    verificationState: VerificationState | undefined,
+    { steps, claim }: TurnProgress,
     pending: readonly PendingRequest[],
   ): Promise<TurnOutcome> {
     this.recorder.turnInterrupted(pending, 'approval-suspended');
@@ -650,7 +473,7 @@ export class TurnRunner {
       aborted: false,
       truncated: false,
       finalText: undefined,
-      verificationState,
+      verificationState: claim.verificationState,
       interrupted: true,
       pendingRequests: pending,
       stopReason: TurnStopReason.approvalSuspended,

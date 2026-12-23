@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
 import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
@@ -111,7 +111,7 @@ test('StepToolExecutor：批次开始前已取消 ⇒ 零工具启动、零事�
     tools,
     signal: controller.signal,
   } as unknown as StepRunnerDeps;
-  const executor = new StepToolExecutor(deps);
+  const executor = LegacyStepBindings.tools(deps);
   await assert.rejects(
     executor.run([{ id: 'call-1', name: 'read_file', arguments: {} }], {
       sessionId: 's-exec-cancel',

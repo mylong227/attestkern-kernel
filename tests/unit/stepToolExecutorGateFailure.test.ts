@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -32,7 +32,7 @@ test('门禁抛异常：仍补录 tool_call + tool_result（不得零痕迹消�
       },
     },
   } as unknown as StepRunnerDeps;
-  const executor = new StepToolExecutor(deps);
+  const executor = LegacyStepBindings.tools(deps);
   await executor.run(
     [{ id: 'call-1', name: 'read_file', arguments: { path: 'a.ts' } }],
     { sessionId: 'sess-gate-boom', workspaceRoot: process.cwd() },

@@ -1,3 +1,4 @@
+/** 内部适配器的实例隔离。对外契约仅通过公开入口验证。 */
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test } from 'vitest';

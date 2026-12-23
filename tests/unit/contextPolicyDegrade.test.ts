@@ -9,7 +9,7 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { StepContextBuilder } from '../../src/kernel/core/stepContextBuilder.ts';
 import { ContextShapers } from '../../src/kernel/util/contextShapers.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { ContextProjectionDeps } from '../../src/kernel/core/stepTypes/contextProjectionDeps.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ResolvedContextPolicy } from '../../src/contracts/ports/config/resolvedContextPolicy.ts';
 import type { BudgetDegradeSignal } from '../../src/contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
@@ -40,12 +40,12 @@ const makeBuilder = (
     sandbox: {},
     recorder,
     sessionId: 'sess',
-    compactor: { compact } as unknown as StepRunnerDeps['compactor'],
+    compactor: { compact } as unknown as ContextProjectionDeps['compactor'],
     ...(options.degrade === true
       ? { budgetDegrade: { shouldDegrade: true } as BudgetDegradeSignal }
       : {}),
     ...(options.policy !== undefined ? { contextPolicy: options.policy } : {}),
-  } as unknown as StepRunnerDeps;
+  } as unknown as ContextProjectionDeps;
   return { builder: new StepContextBuilder(deps), compact };
 };
 

@@ -17,7 +17,7 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { CapabilityLedger } from '../../src/kernel/security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../../src/kernel/security/capflowPolicy.ts';
-import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { ToolOutputLeak } from '../../src/kernel/core/loop/toolOutputLeak.ts';
@@ -149,7 +149,7 @@ test('m103-dual-channel: 指令信道完整性拒绝——task 含工具输出 v
       gate: async () => ({ status: 'approved' as const }),
     },
   } as unknown as StepRunnerDeps;
-  const executor = new StepToolExecutor(deps);
+  const executor = LegacyStepBindings.tools(deps);
   await executor.run(
     [{
       id: 'call-sub',

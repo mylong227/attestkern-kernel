@@ -12,10 +12,9 @@ import { Crc32 } from '../../src/kernel/media/crc32.ts';
 import { GifDecoder } from '../../src/kernel/media/gifDecoder.ts';
 import { PngEncoder } from '../../src/kernel/media/pngEncoder.ts';
 import { MediaStackAssembler } from '../../src/kernel/config/mediaStackAssembler.ts';
-import { ConfigToolRegistry } from '../../src/kernel/config/configToolRegistry.ts';
-import type { RegistryToolPort } from '../../src/kernel/adapters/tool/registryToolPort.ts';
-import type { SubagentPortSeed } from '../../src/contracts/ports/config/subagentPortSeed.ts';
-import type { ToolDefinition } from '../../src/contracts/ports/tool/tool/toolDefinition.ts';
+import { RegistryToolPort } from '../../src/kernel/adapters/tool/registryToolPort.ts';
+import { ToolPackageInstaller } from '../../src/kernel/adapters/tool/toolPackageInstaller.ts';
+import { SupportTools } from '../../src/kernel/composition/tools/supportTools.ts';
 
 /** 经典 1×1 透明 GIF87a（43 字节，自带 LZW 最小码流）。 */
 const GIF_1X1 = Buffer.from(
@@ -78,22 +77,14 @@ test('MediaStackAssembler.assemble：恒装配，栈形状完整（不 spawn、�
   assert.ok(configured.extractor !== undefined);
 });
 
-test('registerAuxiliaryTools：种子带媒体栈时注册 view_image / view_media', () => {
+test('媒体包注册 view_image / view_media', () => {
   const stack = MediaStackAssembler.assemble(undefined, {});
-  const registered: ToolDefinition[] = [];
-  const registry = {
-    register: (definition: ToolDefinition) => {
-      registered.push(definition);
-    },
-  } as unknown as RegistryToolPort;
+  assert.ok(stack);
+  const registry = new RegistryToolPort();
   const root = mkdtempSync(join(tmpdir(), 'media-seed-'));
   try {
-    const seed = {
-      workspaceRoot: root,
-      media: stack,
-    } as unknown as SubagentPortSeed;
-    ConfigToolRegistry.registerAuxiliaryTools(registry, seed, undefined, undefined as never, undefined, undefined, undefined);
-    const names = registered.map((definition) => definition.name);
+    const port = new ToolPackageInstaller(registry).install([SupportTools.media(root, stack)]);
+    const names = port.list().map(definition => definition.name);
     assert.ok(names.includes('view_image'));
     assert.ok(names.includes('view_media'));
   } finally {

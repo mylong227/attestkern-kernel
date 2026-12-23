@@ -1,7 +1,7 @@
 /**
- * 覆盖补测：`config/configToolRegistry.ts`（默认工具面装配，条件注册与两个装饰器）。
+ * 覆盖补测：`composition/tools/builtinTools.ts`（默认工具面装配，条件注册与两个装饰器）。
  *
- * 直接调用 `ConfigToolRegistry.defaultTools`（生产路径同一入口），用 `ConfigFactory.build`
+ * 直接调用 `BuiltinTools.assemble`（生产路径同一入口），用 `ConfigFactory.build`
  * 产出的端口做种子；两轮装配分别覆盖「最小面」与「全开面」（workers / longTerm / budget /
  * LSP 全能力 / identity / extraTools / deferredTools / selfVerify）。
  *
@@ -15,7 +15,9 @@ import { afterEach, beforeEach, test } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
-import { ConfigToolRegistry } from '../../../../src/kernel/config/configToolRegistry.ts';
+import { BuiltinTools } from '../../../../src/kernel/composition/tools/builtinTools.ts';
+import { WriteChecks } from '../../../../src/kernel/composition/tools/writeChecks.ts';
+import { AgentTools } from '../../../../src/kernel/composition/tools/agentTools.ts';
 import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
@@ -146,19 +148,9 @@ test('defaultTools：最小面（无 workers / longTerm / budget / LSP / extra /
     planMode: false,
     scratchpad: config.scratchpad,
   };
-  const result = ConfigToolRegistry.defaultTools(
-    seed,
-    undefined,
-    undefined,
-    planning,
-    discoveryOf(),
-    retrievalOf(),
-    undefined,
-    config.longTermMemory,
-    undefined,
-    undefined,
-    undefined,
-  );
+  const result = new BuiltinTools().assemble(seed, {
+    ...planning, discovery: discoveryOf(), retrieval: retrievalOf(), longTermMemory: config.longTermMemory,
+  });
   const names = result.registry.list().map((definition) => definition.name);
   assert.ok(names.includes('read_file'));
   assert.ok(names.includes('write_file'));
@@ -195,26 +187,17 @@ test('defaultTools：全开面注册并通过同一入口分发，响应保持�
     shouldDegrade: false,
     usdOf: () => 0,
   } as never;
+  const workers = AgentTools.demoWorkers();
   const result = KernelEnv.withSnapshot(
     { [ENV.home]: join(workspaceRoot, 'attestkern-home'), BRAVE_API_KEY: 'brave-key-h' },
-    () =>
-      ConfigToolRegistry.defaultTools(
-        seed,
-        [extraToolOf('extra_h'), extraToolOf('web_fetch')],
-        ConfigToolRegistry.demoWorkers(),
-        planning,
-        discoveryOf(),
-        retrievalOf(),
-        ['web_fetch'],
-        config.longTermMemory,
-        costBudget,
-        lspOf(),
-        identity,
-        SelfVerifyPolicy.from({ command: 'node -e 0' }),
-        undefined,
-        'shadow',
-        undefined,
-      ),
+    () => new BuiltinTools().assemble(seed, {
+      ...planning, discovery: discoveryOf(), retrieval: retrievalOf(), longTermMemory: config.longTermMemory,
+      workers, costBudget, lsp: lspOf(), identity,
+    }, {
+      extraTools: [extraToolOf('extra_h'), extraToolOf('web_fetch')],
+      deferredTools: ['web_fetch'],
+      verification: { policy: SelfVerifyPolicy.from({ command: 'node -e 0' }), verdictMode: 'shadow' },
+    }),
   );
   const names = result.registry.list().map((definition) => definition.name);
   assert.ok(names.includes('delegate'), '有 worker 时必须注册委派工具');
@@ -232,6 +215,25 @@ test('defaultTools：全开面注册并通过同一入口分发，响应保持�
   assert.ok(names.includes('patch_candidates'), 'selfVerify 开启时注册多候选补丁');
   assert.ok(names.includes('workflow_memory'));
   const context = { sessionId: 'registry', workspaceRoot };
+  assert.deepEqual(names, [
+    'delegate', 'shell', 'shell_interactive', 'read_file', 'write_file', 'edit', 'list_dir', 'apply_patch',
+    'grep', 'glob', 'web_search', 'browser_screenshot', 'browser_act', 'shell_job', 'run_code', 'spill_read',
+    'sketch_write', 'subagent', 'run_goal', 'run_workflow', 'run_plan', 'todo_write', 'todo_read', 'ask_user',
+    'plan_write', 'plan_present', 'plan_read', 'review_diff', 'tool_search', 'memory_search', 'remember',
+    'recall', 'memory', 'scratchpad', 'budget_status', 'view_image', 'view_media', 'lsp_go_to_definition',
+    'lsp_find_references', 'lsp_hover', 'lsp_status', 'lsp_diagnostics', 'lsp_document_symbols',
+    'lsp_code_action', 'lsp_workspace_symbols', 'agent_identity', 'policy_eval', 'checkpoint', 'rollback',
+    'patch_candidates', 'workflow_memory', 'extra_h', 'web_fetch',
+  ]);
+  assert.deepEqual(result.port.list().map(tool => tool.name), names);
+  assert.deepEqual(result.port.listDirect?.().map(tool => tool.name), names.slice(0, -1));
+  const override = await result.port.execute({ id: 'overridden', name: 'web_fetch', arguments: {} }, context);
+  assert.equal(override.output, 'extra');
+  const search = await result.port.execute({
+    id: 'find-extra', name: 'tool_search', arguments: { query: 'extra_h' },
+  }, context);
+  assert.equal(search.ok, true);
+  assert.match(String(search.output), /extra_h 覆盖用/u);
   const position = { file: 'missing.ts', line: 1, character: 1 };
   const cases: Readonly<Record<string, Record<string, unknown>>> = {
     delegate: { worker: 'missing', task: '' }, edit: { path: 'missing', old_string: 'a', new_string: 'b' },
@@ -261,13 +263,13 @@ test('defaultTools：全开面注册并通过同一入口分发，响应保持�
 
 test('withPostWriteDiagnostics：无 diagnostics 能力时原样返回内层端口', () => {
   const inner = emptyTools;
-  const passthrough = ConfigToolRegistry.withPostWriteDiagnostics(
+  const passthrough = WriteChecks.withPostWriteDiagnostics(
     inner,
     { name: 'lsp-no-diag' } as unknown as LspPort,
     root,
   );
   assert.equal(passthrough, inner);
-  const wrapped = ConfigToolRegistry.withPostWriteDiagnostics(inner, lspOf(), root);
+  const wrapped = WriteChecks.withPostWriteDiagnostics(inner, lspOf(), root);
   assert.notEqual(wrapped, inner);
 });
 
@@ -277,14 +279,10 @@ test('withSelfVerify：装配装饰器且不改变端口名；无 mutation 时�
     list: () => [],
     execute: async (call) => ({ callId: call.id, ok: true, output: 'inner' }),
   };
-  const decorated = ConfigToolRegistry.withSelfVerify(
-    inner,
-    SelfVerifyPolicy.from({ command: 'node -e 0' }),
-    root,
-    {
-      run: async () => ({ ok: true, output: '', timedOut: false }),
-    } as unknown as Parameters<typeof ConfigToolRegistry.withSelfVerify>[3],
-  );
+  const decorated = WriteChecks.withSelfVerify(inner, root, {
+    policy: SelfVerifyPolicy.from({ command: 'node -e 0' }),
+    runner: { run: async () => ({ exitCode: 0, output: '', timedOut: false }) },
+  });
   assert.equal(decorated.name, inner.name);
   const result = await decorated.execute(
     { id: 'call-1', name: 'list_dir', arguments: { path: 'src' } },
@@ -300,17 +298,15 @@ test('withSelfVerify：写源码后跑受限测试并把假完成探测结果回
     list: () => [],
     execute: async (call) => ({ callId: call.id, ok: true, output: 'written' }),
   };
-  const decorated = ConfigToolRegistry.withSelfVerify(
-    inner,
-    SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 60_000 }),
-    join(root, 'self-verify'),
-    {
+  const decorated = WriteChecks.withSelfVerify(inner, join(root, 'self-verify'), {
+    policy: SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 60_000 }),
+    runner: {
       run: async (command: string) => {
         runs.push(command);
         return { exitCode: 0, output: 'all tests passed', timedOut: false };
       },
-    } as unknown as Parameters<typeof ConfigToolRegistry.withSelfVerify>[3],
-  );
+    },
+  });
   const context = { sessionId: 'session-h', workspaceRoot: root, cwd: root } as never;
   const withPlaceholder = await decorated.execute(
     {
@@ -351,7 +347,7 @@ test('withPostWriteDiagnostics：写源码后取诊断（shouldCheck / diagnosti
       },
     },
   } as unknown as LspPort;
-  const wrapped = ConfigToolRegistry.withPostWriteDiagnostics(inner, lsp, root);
+  const wrapped = WriteChecks.withPostWriteDiagnostics(inner, lsp, root);
   const result = await wrapped.execute(
     {
       id: 'call-diag',

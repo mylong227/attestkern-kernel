@@ -6,7 +6,7 @@ import type { EvolutionController } from '../../contracts/ports/runtime/evolutio
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
-import type { AgentSessionFinish, AgentSessionOpen, AgentSessionRuntime } from './agentSessionRuntime.ts';
+import type { AgentSessionOpen, AgentSessionRuntime } from './agentSessionRuntime.ts';
 import type { TurnFinalizeResult } from "./agentTurnFinalizer/turnFinalizeResult.ts";
 import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import type { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
@@ -24,8 +24,7 @@ import type { AgentTurnFinalizerOptions } from "./agentTurnFinalizer/agentTurnFi
  * 长时程进度、插话释放、检索索引保全释放、失败留痕、进化闭环。
  *
  * 职责单一：只做「回合边界之后」的事，不做回合本身（`TurnRunner`）与装配
- * （`Agent.buildTurnRunner`）。全部方法 fail-soft 口径与抽取前逐字一致
- * （纯机械搬迁，行为不变——既有测试为准）。
+ * （`AgentStepAssembler.assemble`）。计量端口的拒绝由 Agent 处理，释放登记后向上传递。
  */
 export class AgentTurnFinalizer {
   /** 预算降级等运行时读数（只读子集）。 */
@@ -128,23 +127,23 @@ export class AgentTurnFinalizer {
     // 长时程进度：只 append 一行摘要（用户提示 / 工具失败 / verify 结论），不写回上下文。
     await this.longHorizon.finish(sessionId, recorder, opened?.entry.cancel.toAbortSignal());
     // 只有真正登记成功的会话才需要（也才能）反登记；open 抛错时它已自行回滚。
-    let finished: AgentSessionFinish | undefined;
-    if (opened !== undefined) {
-      finished = await this.sessions.finish(sessionId, opened.entry, eventLog, opened.entry.persister);
+    try {
+      if (opened === undefined) return undefined;
+      return await this.sessions.finish(sessionId, opened.entry, eventLog, opened.entry.persister);
+    } finally {
+      // 回合结束仍未消费的 steering（含图片/附件）必须释放：旧实现只在 `take` 抽空时删键，
+      // 对未在跑会话 enqueue 的项会永久驻留（2026-11-10 内存审计）。丢弃要留痕，不静默。
+      const droppedSteering = this.steering.clear(sessionId);
+      if (droppedSteering > 0) {
+        log.warn('session.steering.dropped', { sessionId, count: droppedSteering });
+      }
+      // 回合结束：本会话文档重新进入检索索引的可淘汰集合。
+      this.runtime.retrieval.releaseSession?.(sessionId);
+      // 回合结束：技能预授权（R7）**一轮即失效**——`SessionInjector` 已按本回合 prompt 重新登记，
+      // 不清就会让某回合注入过的技能在整个会话里持续免审批（任务早已转向，旧授权还挂着）。
+      // 放在 finally 收尾的公共路径上：成功、失败、挂起三种回合出口都会走到这里。
+      this.runtime.skillPreapproval?.clear(sessionId);
     }
-    // 回合结束仍未消费的 steering（含图片/附件）必须释放：旧实现只在 `take` 抽空时删键，
-    // 对未在跑会话 enqueue 的项会永久驻留（2026-11-10 内存审计）。丢弃要留痕，不静默。
-    const droppedSteering = this.steering.clear(sessionId);
-    if (droppedSteering > 0) {
-      log.warn('session.steering.dropped', { sessionId, count: droppedSteering });
-    }
-    // 回合结束：本会话文档重新进入检索索引的可淘汰集合。
-    this.runtime.retrieval.releaseSession?.(sessionId);
-    // 回合结束：技能预授权（R7）**一轮即失效**——`SessionInjector` 已按本回合 prompt 重新登记，
-    // 不清就会让某回合注入过的技能在整个会话里持续免审批（任务早已转向，旧授权还挂着）。
-    // 放在 finally 收尾的公共路径上：成功、失败、挂起三种回合出口都会走到这里。
-    this.runtime.skillPreapproval?.clear(sessionId);
-    return finished;
   }
 
   /**

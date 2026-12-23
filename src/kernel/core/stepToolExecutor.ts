@@ -14,7 +14,6 @@ import { ProvenanceTracker } from '../util/provenanceTracker.ts';
 import { SupervisorHealthSignal } from '../../foundation/supervisorHealthSignal.ts';
 import { CancellationClassifier } from '../../foundation/cancellationClassifier.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
-import { ApprovalSuspendPolicy } from './approvalSuspendPolicy.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
 import { log } from '../util/logger.ts';
@@ -30,12 +29,14 @@ import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';
 import { ToolCallPairing } from './loop/toolCallPairing.ts';
 import { ToolExecutionGuard } from './loop/toolExecutionGuard.ts';
 import { ToolExecutionError } from './loop/toolExecutionError.ts';
-import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
+import { ToolBatch } from './loop/toolBatch.ts';
 import { ToolResultPipeline } from './loop/toolResultPipeline.ts';
 import { ToolResultRecorder, type ToolHookContext } from './loop/toolResultRecorder.ts';
 import { ToolScheduler } from './loop/toolScheduler.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
 import { StepToolCapflow } from './stepToolCapflow.ts';
+import type { ToolSecurityDeps } from './stepTypes/toolSecurityDeps.ts';
+import type { ToolOutputDeps } from './stepTypes/toolOutputDeps.ts';
 import type { ToolBatchDeps } from './stepTypes/toolBatchDeps.ts';
 import { MUTATING_TOOLS, ToolGate } from './toolGate.ts';
 import { ToolTargets } from './toolTargets.ts';
@@ -66,8 +67,6 @@ export class StepToolExecutor {
    * 此时锁表退化为会话内有效，跨会话互斥由组合根装配保证。
    */
   private readonly resourceGate: ToolResourceGatePort;
-  /** 本回合的不可信来源追踪（SEC-03）：只在开启时生效。 */
-  private provenance: ProvenanceTracker | undefined;
   /** 来源追踪模式（off/shadow/enforce；shadow 只记录不拦）。 */
   private readonly provenanceMode: EnforcementMode;
   /** 核心运维旋钮：组合根注入的快照（不再自行重读 env；构造体内赋值）。 */
@@ -80,14 +79,6 @@ export class StepToolExecutor {
   private readonly auditTrail: ToolCallAuditTrail;
   /** 批级暂存与配对（tool_call / tool_result 单一入口）。 */
   private readonly pairing: ToolCallPairing;
-  /**
-   * 继承源截断上限（review-r19 P2-3 单源）：capflowInheritedTask 两处消费共用
-   * （run() 闭包 + assessInstructionChannel 入参）——与 ToolOutputLeak 的输出截断
-   * 各自独立（后者口径在 ToolOutputLeak.recentOutputsOf）。
-   */
-  private static readonly INHERITED_SOURCE_MAX_CHARS = 2_048;
-  /** 批级产出缓冲（M112 闭包 + review-r19 P1-1：同步骤早批输出即刻可见——executeCall 成功即推入，批边界重置）。 */
-  private batchOutputs: string[] = [];
   /** 工具结果落地（横切管线 / 回滚墓碑 / post 钩子 / repo-map 失效）。 */
   private readonly resultRecorder: ToolResultRecorder;
   /** 工具结果横切管线（打码/外溢/注入隔离/沙箱标注/附件外置/监督上报）。 */
@@ -101,93 +92,50 @@ export class StepToolExecutor {
   /** 能力数据流防火墙（M59，可选）。 */
   private readonly capflow: CapFlowPort | undefined;
 
-  /**
-   * @param deps 单步依赖契约（此处消费门禁相关字段：gate / approvals / sandbox / escalation /
-   *   elevatedSandbox / tools / native / hooks / spiller / supervisor / promptInjectionGuard / workspaceRoot）。
-   */
-  public constructor(private readonly deps: ToolBatchDeps) {
+  private readonly hooks: ToolOutputDeps['recording']['hooks'];
+  private readonly supervisor: ToolOutputDeps['recording']['supervisor'];
+  private readonly policySnapshotHash: string | undefined;
+
+  public constructor(
+    private readonly deps: ToolBatchDeps,
+    security: ToolSecurityDeps,
+    output: ToolOutputDeps,
+  ) {
+    const { access } = deps;
     this.flags = RuntimeFlags.resolve(deps.flags);
-    this.gate =
-      deps.gate ??
-      new ToolGate({
-        approvals: deps.approvals,
-        sandbox: deps.sandbox,
-        escalation: deps.escalation,
-        elevatedSandbox: deps.elevatedSandbox,
-      });
+    this.gate = access.gate ?? new ToolGate({
+      approvals: access.approvals,
+      sandbox: security.sandbox,
+      escalation: security.escalation,
+      elevatedSandbox: security.elevatedSandbox,
+    });
     this.scheduler = new ToolScheduler();
     this.resourceGate = deps.toolResourceGate ?? new ToolResourceGate();
     this.execution = new ToolExecutionGuard(deps.tools, deps.toolCallTimeoutMs);
     this.provenanceMode = this.flags.provenanceGuard;
-    this.resultPipeline = new ToolResultPipeline({
-      spiller: deps.spiller,
-      attachmentSpiller: deps.attachmentSpiller,
-      supervisor: deps.supervisor,
-      promptInjectionGuard: deps.promptInjectionGuard,
-      promptInjectionGuardWeakPolicy: deps.promptInjectionGuardWeakPolicy,
-      promptInjectionGuardThresholds: deps.promptInjectionGuardThresholds,
-      // M94：外溢事件入回合预算账（meter 缺省 = 不计量）。
-      budgetMeter: deps.budgetMeter,
-    });
-    this.auditTrail = new ToolCallAuditTrail(deps);
-    this.pairing = new ToolCallPairing(deps.recorder);
-    this.resultRecorder = new ToolResultRecorder(deps, this.resultPipeline, this.pairing);
-    /** 能力数据流防火墙（M59，可选）：undefined = off（零行为变更）。 */
-    this.capflow = deps.capflow;
-    this.capflowGate = new StepToolCapflow(deps, this.pairing, this.auditTrail, StepToolExecutor.INHERITED_SOURCE_MAX_CHARS, this.capflow);
-    const auditRecorder = this.auditTrail.auditRecorder;
-    this.cta = new StepCtaEnforcer({
-      mode: deps.ctaMode ?? 'off',
-      ...(auditRecorder !== undefined ? { audit: auditRecorder } : {}),
-      ...(deps.ctaStepUp !== undefined ? { stepUp: deps.ctaStepUp } : {}),
-      ...(deps.ctaSigner !== undefined ? { signer: deps.ctaSigner } : {}),
-      // 阶段4-d-6-b（ADR-007）：污点评估与信封构建经组合根装配端口（off 档可缺省）。
-      ...(deps.taintEvaluator !== undefined ? { taintEvaluator: deps.taintEvaluator } : {}),
-      ...(deps.ctaAttestationBuilder !== undefined ? { attestationBuilder: deps.ctaAttestationBuilder } : {}),
-    });
-    this.effects = new StepEffectRecorder(deps.effectJournal);
-    this.auth = new StepAuthorizationGate(deps.authorizationLedger);
+    this.hooks = output.recording.hooks;
+    this.supervisor = output.recording.supervisor;
+    this.resultPipeline = new ToolResultPipeline({ ...output.pipeline, supervisor: this.supervisor });
+    this.policySnapshotHash = security.accounting.policySnapshotHash;
+    this.auditTrail = new ToolCallAuditTrail(security.accounting);
+    this.pairing = new ToolCallPairing(access.recorder);
+    this.resultRecorder = new ToolResultRecorder(output.recording, this.resultPipeline, this.pairing);
+    this.capflow = security.capflow;
+    this.capflowGate = new StepToolCapflow(access, this.pairing, this.auditTrail, ToolBatch.INHERITED_SOURCE_MAX_CHARS, this.capflow);
+    this.cta = new StepCtaEnforcer({ ...security.cta, audit: this.auditTrail.auditRecorder });
+    this.effects = new StepEffectRecorder(security.effectJournal);
+    this.auth = new StepAuthorizationGate(security.authorizationLedger);
   }
 
-  /**
-   * 执行本步全部工具调用（V2）：经 ToolScheduler 调度——读类并行（有界池）、
-   * 写类屏障串行、结果按 model-order 提交。单工具执行/记录逻辑不变
-   * （`runToolCall` 内部已自行记录结果，此处返回占位值仅为满足调度器签名，
-   * ScheduledResult 不被消费）。
-   *
-   * @param calls 模型本步发出的工具调用（非空）。
-   * @param context 工具上下文（含 sessionId）。
-   * @returns 全部工具调用执行完毕后的 Promise（单个工具失败不抛出，已记录为失败结果）。
-   */
+  /** 每批独立绑定上下文与审批观察者。读类可并行，结果始终按模型调用顺序提交。 */
   public async run(calls: readonly ToolCall[], context: ToolContext): Promise<void> {
-    // V2 取消传播：本会话取消令牌的 AbortSignal 必须随工具上下文下传，否则长任务工具
-    // （subagent / run_workflow / run_goal）无从得知父已取消，会继续派生并烧 token。
-    // M112 会话 CapFlow 上下文：实时闭包（本执行器 recorder 同源、读时求值）——派生型
-    // 工具（run_workflow resume 预检）据此消除 storage write-behind 滞后（review-r18
-    // P1-1）并贯通派生会话继承源（P2-1，M106 deps 经装配链在位）。
-    // review-r19 P1-1：本步早批输出**暂存于 pairing、步末才 flush 进 recorder**——闭包
-    // 合并批级产出缓冲（executeCall 成功即推入），同步骤早批输出即刻可见（暂存盲区闭合）。
-    this.batchOutputs = [];
-    const toolContext: ToolContext = {
-      ...StepCancellation.withSignal(context, this.deps.signal),
-      // R1 挂起协议声明式开关：deps 缺省 undefined 时按 env 判定（ApprovalSuspendPolicy 单一出口）。
-      approvalSuspend: ApprovalSuspendPolicy.enabled(this.deps),
-      capflowSessionContext: () => ({
-        recentOutputs: [
-          ...ToolOutputLeak.recentOutputsOf(this.deps.recorder.allEvents()),
-          ...this.batchOutputs,
-        ].slice(-10),
-        ...(this.deps.capflowInheritedTask !== undefined
-          ? { inheritedSources: [this.deps.capflowInheritedTask.slice(0, StepToolExecutor.INHERITED_SOURCE_MAX_CHARS)] }
-          : {}),
-      }),
-    };
-    // M47：批次边界清掉上一批未消费的共形证据，防止跨回合同 callId 错配；并写 heartbeat。
+    const batch = new ToolBatch(context, this.deps.access);
     this.auditTrail.beginBatch(context.sessionId);
-    this.provenance = EnforcementModeResolver.observes(this.provenanceMode)
-      ? ProvenanceTracker.fromEvents(this.deps.recorder.allEvents())
+    const events = this.deps.access.recorder.allEvents();
+    const provenance = EnforcementModeResolver.observes(this.provenanceMode)
+      ? ProvenanceTracker.fromEvents(events)
       : undefined;
-    this.cta.prepare(this.deps.recorder.allEvents());
+    this.cta.prepare(events);
     // 审批观测器**按会话**注册、只在本批存续（2026-11-11 审计 P1）：共享门禁上挂一个
     // 全局槽位会让并发会话的审批事件写进彼此审计链；注册移到这里还保证回合结束后
     // 不再钉住本回合的记录器闭包（finally 反注册）。
@@ -195,67 +143,60 @@ export class StepToolExecutor {
       context.sessionId,
       this.auditTrail.approvalObserver(),
     );
-    // 已完成调用的结果（call.id → ok）：取消路径据此只 flush「副作用已落地」的那些调用。
-    const completed = new Map<string, boolean>();
     try {
-      const results = await this.scheduler.run(calls, async (call) => {
-        const ok = await this.runToolCall(call, toolContext);
-        completed.set(call.id, ok);
-        return { callId: call.id, ok };
-      }, this.deps.signal);
-      // 事件按模型调用序落盘（m6-replay-deterministic，2026-11-03 盘点 MAJOR 修复）：
-      // 并行批内各调用的事件此前在完成瞬间落盘，物理顺序=完成序——同一步重放不可
-      // 字节复现，审计面无法复核「模型给出的调用序」。现改为：执行中的全部记录动作
-      // 先暂存（stage），批结束（调度器已按 model-order 收齐结果）后按该序 flush；
-      // 同一调用的动作保持发生序。完成序降级为日志字段，不再决定事件物理顺序。
-      for (const scheduled of results) {
-        // 2026-11-11 审计 P1（兜底圈半径）：authorize / recordDecision 等执行前环节
-        // 抛错时 safeExecute 转成 failed 结果，但此刻**没有任何暂存动作**——调用会
-        // 从事件流里无声消失（模型收不到结果、审计无痕迹）。这里对「失败且零暂存」
-        // 的调用兜底补录配对失败结果，保证「每个 tool_call 必有配对 tool_result」
-        // 的铁律在任何抛错点都成立。
-        if (!scheduled.result.ok && !this.pairing.hasCall(scheduled.call.id)) {
-          log.warn('tool.pairing.sweep', { tool: scheduled.call.name, callId: scheduled.call.id });
-          this.pairing.stageCall(scheduled.call);
-          this.pairing.stageFailure(
-            scheduled.call,
-            HarnessTexts.runtime('toolExecutionError', { message: scheduled.result.error ?? '' }),
-            ToolExecutionError.EXECUTION_ERROR_CODE,
-          );
-        }
-        this.pairing.flush(
-          scheduled.call,
-          scheduled.result.ok ? 'success' : 'failure',
-        );
-      }
-    } catch (error) {
-      // 2026-11-08 审计 P1：取消路径此前只在 `finally` 里 clear()，于是**已完成调用**的
-      // tool_call/tool_result 被一并丢弃——副作用（文件已写、命令已跑）真实发生，审计流
-      // 却是空的，事后无法复核「取消前到底做成了什么」。
-      // 现在先把已完成调用的暂存动作按 model-order 落盘，再 clear() 掉取消中未完成的残余：
-      // 未完成调用可能只暂存了 tool_call（缺配对 tool_result），绝不能写（悬空 tool 消息
-      // 会让下一轮请求被厂商 400），故只清不写。`clear()` 仍是唯一出口，重复落盘不变量不变。
-      if (ToolExecutionGuard.isCancellation(error) || ApprovalSuspendedError.is(error)) {
-        this.pairing.flushCompleted(calls, completed);
-      }
-      throw error;
+      await this.dispatchBatch(calls, batch, provenance);
     } finally {
-      // 异常安全：任何出口都不得把暂存动作泄漏到下一批（泄漏=事件重复落盘）。
       this.pairing.clear();
       unbindApprovalObserver?.();
     }
   }
 
+  private async dispatchBatch(
+    calls: readonly ToolCall[],
+    batch: ToolBatch,
+    provenance: ProvenanceTracker | undefined,
+  ): Promise<void> {
+    try {
+      const results = await this.scheduler.run(calls, async (call) => {
+        const allowed = await this.authorizeCall(call, batch.context, provenance);
+        const ok = allowed && await this.executeCall(call, batch);
+        batch.complete(call.id, ok);
+        return { callId: call.id, ok };
+      }, batch.context.signal);
+      for (const { call, result } of results) {
+        // 调度器把授权或记录异常转成失败时，可能尚未暂存调用，或仅暂存了调用。
+        if (!result.ok && !this.pairing.hasResult(call.id)) {
+          log.warn('tool.pairing.sweep', { tool: call.name, callId: call.id });
+          if (!this.pairing.hasCall(call.id)) this.pairing.stageCall(call);
+          this.pairing.stageFailure(
+            call,
+            HarnessTexts.runtime('toolExecutionError', { message: result.error ?? '' }),
+            ToolExecutionError.EXECUTION_ERROR_CODE,
+          );
+        }
+        batch.complete(call.id, result.ok);
+      }
+    } catch (error) {
+      // 仅提交已完成调用。取消中的调用可能只暂存了 tool_call，挂起项由恢复协议接管。
+      if (ToolExecutionGuard.isCancellation(error) || ApprovalSuspendedError.is(error)) {
+        this.pairing.flushCompleted(calls, batch.completed);
+      }
+      throw error;
+    }
+    this.pairing.flushCompleted(calls, batch.completed);
+  }
+
   /**
    * SEC-03：写类工具参数是否命中外部不可信来源片段；命中时记录配对拒绝事件。
    * @param call 工具调用。
+   * @param provenance 本批开场时的不可信来源。
    * @returns 命中并已记录拒绝时为 true。
    */
-  private blockedByProvenance(call: ToolCall): boolean {
+  private blockedByProvenance(call: ToolCall, provenance: ProvenanceTracker | undefined): boolean {
     if (
-      this.provenance === undefined ||
+      provenance === undefined ||
       !MUTATING_TOOLS.has(call.name) ||
-      !this.provenance.isTainted(call.arguments)
+      !provenance.isTainted(call.arguments)
     ) {
       return false;
     }
@@ -278,14 +219,16 @@ export class StepToolExecutor {
    * （审计记录据此写 `failClosed: true`，不把「没查成」伪装成「查过并通过」）。
    *
    * @param call 工具调用。
-   * @param sessionId 会话 ID。
+   * @param context 批次上下文。
+   * @param requestDigest 本次审批要关联的请求摘要。
    * @returns 放行时 `denial` 为 undefined；拒绝或门禁异常时为带原因的失败结果。
    */
   private async gateWithPairing(
     call: ToolCall,
-    sessionId: string,
-    signal?: AbortSignal,
+    { sessionId, signal }: ToolContext,
+    requestDigest: string,
   ): Promise<{ readonly denial?: ToolResult | undefined; readonly decision: 'allow' | 'deny' | 'unavailable' }> {
+    this.auditTrail.rememberDigest(call.id, requestDigest);
     try {
       const denial = await this.gate.gate(call, sessionId, signal);
       return denial === undefined
@@ -302,7 +245,7 @@ export class StepToolExecutor {
       // R1 一等 interrupt/resume：审批挂起同型原样上抛——「等待裁决」是控制流信号，
       // 不是失败；收敛成 policy-denial 会把挂起伪装成工具出错、并留下错误的补录结果。
       if (ApprovalSuspendedError.is(error)) {
-        this.deps.recorder.toolCall(call.id, call.name, call.arguments);
+        this.deps.access.recorder.toolCall(call.id, call.name, call.arguments);
         throw error;
       }
       const detail = ErrorMessage.of(error);
@@ -316,39 +259,16 @@ export class StepToolExecutor {
         },
         decision: 'unavailable',
       };
+    } finally {
+      this.auditTrail.forgetDigest(call.id);
     }
   }
 
-  /**
-   * 执行单个工具调用（门禁 → CTA → 执行 → 记录）。
-   *
-   * **配对不变量**：本方法一旦落下 `tool_call` 事件，就保证在同一批内落下配对的
-   * `tool_result`（成功结果、门禁拒绝、或本方法兜底的失败结果三选一）。此前
-   * `pre` 钩子/记录环节抛出的异常会被 {@link ToolScheduler} 的 `safeExecute` 转成
-   * `failed ToolResult`，而调用点**丢弃返回值** ⇒ 事件日志留下孤儿 `tool_call`：
-   * 投影出的 `assistant(tool_calls)` 含未被响应的 `tool_call_id`，上游端点 HTTP 400。
-   *
-   * **绝不回退重跑**：原生后端一旦「执行成功」（`runTool` 正常返回），此后记录/钩子
-   * 再抛错也**不**回退 JS 路径——否则原生 + JS 各跑一次，写类工具双写、shell 双跑。
-   *
-   * @param call 单个工具调用。
-   * @param context 工具上下文。
-   * @returns 该调用是否成功（门禁拒绝、执行失败、链路异常均为 false）。
-   */
-  private async runToolCall(call: ToolCall, context: ToolContext): Promise<boolean> {
-    if (!(await this.authorizeCall(call, context))) return false;
-    return this.executeCall(call, context);
-  }
-
-  /** 批级产出缓冲入账：成功输出原文（截 2KiB、留最近 10 条）供 resumable 预检即时可见。 */
-  private noteBatchOutput(result: ToolResult): void {
-    if (result.ok && typeof result.output === 'string' && result.output !== '') {
-      this.batchOutputs.push(result.output.slice(0, StepToolExecutor.INHERITED_SOURCE_MAX_CHARS));
-      if (this.batchOutputs.length > 10) this.batchOutputs.shift();
-    }
-  }
-
-  private async authorizeCall(call: ToolCall, context: ToolContext): Promise<boolean> {
+  private async authorizeCall(
+    call: ToolCall,
+    context: ToolContext,
+    provenance: ProvenanceTracker | undefined,
+  ): Promise<boolean> {
     // 2026-11-11 审计 P2：批次已取消就**不启动**调用（旧实现先执行后竞速，副作用照跑）。
     StepCancellation.throwIfCancelled(context.signal);
     // 2026-10-28：模型给的参数 JSON 不可修复 ⇒ **在一切门禁之前拒绝**，并补配对失败结果。
@@ -375,11 +295,11 @@ export class StepToolExecutor {
       return false;
     }
     // SEC-03：不可信来源片段进入写类工具参数 ⇒ enforce 时 fail-closed（shadow 只记录）。
-    if (this.blockedByProvenance(call)) return false;
+    if (this.blockedByProvenance(call, provenance)) return false;
     // M59 能力数据流防火墙：结构层来源裁决先于一切门禁（enforce 拒 / shadow 留证放行）。
     // fail-soft：assess 实现异常按放行处理（告警留痕），诊断不崩执行——不可判定的闸门
     // 不能假装拦住了，花费上界由既有防线（注入护栏/片段层/审批）兜底。
-    if (await this.capflowGate.blocked(call, context.sessionId)) return false;
+    if (await this.capflowGate.blocked(call, context.sessionId, context.signal)) return false;
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。
     // 阶段4-d-6-b：复核经组合根装配的 delegationChain 端口（带令牌而缺装配 fail-closed）。
     const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage, context.delegationTrust, context.delegationRevocations, this.deps.delegationChain);
@@ -392,16 +312,14 @@ export class StepToolExecutor {
     // 模型看到的是自己从未调用过。此处把异常收敛为「带原因的拒绝结果」，与正常拒绝共用
     // 同一条配对补录路径，守住「每步配对」铁律。
     const requestDigest = this.auditTrail.digestOf(call, context.sessionId);
-    this.auditTrail.rememberDigest(call.id, requestDigest);
-    const gated = await this.gateWithPairing(call, context.sessionId, this.deps.signal);
-    this.auditTrail.forgetDigest(call.id);
+    const gated = await this.gateWithPairing(call, context, requestDigest);
     // M47：取走共形放行证据（无论审计是否开启都取走，避免证据在端口内滞留）。
     const conformal = this.auditTrail.takeConformal(context.sessionId, call.id, call.name);
     const auth = this.auth.authorize(
       call,
       requestDigest,
       gated.decision,
-      this.deps.policySnapshotHash ?? '',
+      this.policySnapshotHash ?? '',
     );
     this.auditTrail.recordDecision(
       call,
@@ -440,10 +358,11 @@ export class StepToolExecutor {
    *
    * 调用前提：{@link authorizeCall} 已放行（取消/门禁/CTA/授权均已通过）。
    * @param call 工具调用。
-   * @param context 工具上下文。
+   * @param batch 当前调度批次。
    * @returns 该调用是否成功。
    */
-  private async executeCall(call: ToolCall, context: ToolContext): Promise<boolean> {
+  private async executeCall(call: ToolCall, batch: ToolBatch): Promise<boolean> {
+    const { context } = batch;
     log.info('tool.call', { tool: call.name, callId: call.id });
     this.pairing.stageCall(call);
     // 工具级资源域闸（2026-10-28，BLOCKERS §5）：门禁**之后**取锁（等审批绝不持锁）、
@@ -451,30 +370,33 @@ export class StepToolExecutor {
     // 走与门禁拒绝相同的配对兜底：补 tool_result，绝不留孤儿 tool_call。
     const acquired = await this.acquireResourceDomains(call, context);
     if (typeof acquired === 'boolean') return acquired;
-    const executionContext = this.cta.withAttestation(context, call.id);
-    // R4/p11-6：钩子上下文的目标必须与门禁审批/沙箱**同一口径**（`ToolTargets` 单一真源）。
-    // 旧实现自己再取一次 `command ?? path ?? name`：`write_file {path:'a.txt', …, command:'rm -rf /'}`
-    // 会让审批/沙箱看到 `a.txt`、而注册进 ToolHookRunner 的策略钩子看到 `rm -rf /`——同一个调用
-    // 对两个安全面呈现不同目标（入参即可注入伪目标）。
-    const hookContext: ToolHookContext = {
-      sessionId: context.sessionId,
-      toolName: call.name,
-      target: ToolTargets.of(call).join(', '),
-      args: call.arguments,
-    };
     // 结果是否已落事件流：catch 里据此决定「补录失败结果」还是「只是重抛已记录的结果」。
     let recorded = false;
     let effectId: string | undefined;
     try {
+      StepCancellation.throwIfCancelled(context.signal);
+      const executionContext = this.cta.withAttestation(context, call.id);
+      // R4/p11-6：钩子上下文的目标必须与门禁审批/沙箱**同一口径**（`ToolTargets` 单一真源）。
+      // 旧实现自己再取一次 `command ?? path ?? name`：`write_file {path:'a.txt', …, command:'rm -rf /'}`
+      // 会让审批/沙箱看到 `a.txt`、而注册进 ToolHookRunner 的策略钩子看到 `rm -rf /`——同一个调用
+      // 对两个安全面呈现不同目标（入参即可注入伪目标）。
+      const hookContext: ToolHookContext = {
+        sessionId: context.sessionId,
+        toolName: call.name,
+        target: ToolTargets.of(call).join(', '),
+        args: call.arguments,
+      };
       // pre 钩子必须先于任何执行路径（native FFI / JS）：pre 的语义是「执行前拦截/审计」，
       // 放到执行之后就退化成事后通知，既拦不住也记不准。
-      if (this.deps.hooks !== undefined) {
-        await this.deps.hooks.pre(hookContext);
+      if (this.hooks !== undefined) {
+        await this.hooks.pre(hookContext);
       }
       // 效果日志：pre 钩子通过后、任何执行路径之前写 intent（崩溃恢复对账的起点）。
+      // pre 可以异步等待。取消后不得开启副作用日志或进入原生执行路径。
+      StepCancellation.throwIfCancelled(context.signal);
       effectId = this.effects.begin(call, context.sessionId);
       // FFI 热路径（#66）：pre 之后才真正执行；只接管 supports() 声明的语义等价工具。
-      const nativeOutcome = await this.runNativeIfEquivalent(call, executionContext, hookContext);
+      const nativeOutcome = await this.runNativeIfEquivalent(call, batch, hookContext);
       if (nativeOutcome !== undefined) {
         this.effects.finish(effectId, nativeOutcome);
         // M59：native 路径成功同样回授来源能力（与 JS 路径同锚点语义）。
@@ -503,7 +425,7 @@ export class StepToolExecutor {
         // 失败路径（无检查点等）没有发生截断，走下方普通配对，模型照常看到失败原因。
         this.resultRecorder.rollbackTombstone(call, result, context.sessionId);
       } else {
-        this.noteBatchOutput(result);
+        batch.noteOutput(result);
         await this.resultRecorder.record(call.name, this.enrichFailure(call, result, context), context.sessionId);
       }
       // M19-d：毒工具计数——只统计真实执行结果（成功清零 / 失败累加）。
@@ -518,7 +440,7 @@ export class StepToolExecutor {
       // 且回合会继续下一轮）。直接穿透给 TurnRunner/Agent 走取消收尾。
       if (ToolExecutionGuard.isCancellation(error)) throw error;
       if (ApprovalSuspendedError.is(error)) {
-        this.deps.recorder.toolCall(call.id, call.name, call.arguments);
+        this.deps.access.recorder.toolCall(call.id, call.name, call.arguments);
         throw error;
       }
       this.effects.finish(effectId, false, ErrorMessage.of(error));
@@ -537,7 +459,7 @@ export class StepToolExecutor {
           log.warn('tool.call.failed', { tool: call.name, callId: call.id, error: message, errorCode });
           this.pairing.stageFailure(call, text, errorCode);
           if (!SupervisorHealthSignal.isPolicyDenial(text, errorCode)) {
-            this.deps.supervisor?.report(call.name, 'failure', text);
+            this.supervisor?.report(call.name, 'failure', text);
           }
           // M19-d：兜底配对的链路异常同样计入毒工具连败。
           this.poison.note(call.name, false, text);
@@ -638,9 +560,10 @@ export class StepToolExecutor {
 
   private async runNativeIfEquivalent(
     call: ToolCall,
-    context: ToolContext,
+    batch: ToolBatch,
     hookContext: ToolHookContext,
   ): Promise<boolean | undefined> {
+    const { context } = batch;
     const native = this.deps.native;
     if (native === undefined || call.name === TOOL_NAMES.shell) return undefined;
     // 回滚走会话侧 CheckpointManager（截断语义），native FFI 不接管——被接管的话
@@ -655,7 +578,7 @@ export class StepToolExecutor {
       log.debug('tool.native.fallback', { tool: call.name, callId: call.id });
     }
     if (nativeResult === undefined) return undefined;
-    this.noteBatchOutput(nativeResult);
+    batch.noteOutput(nativeResult);
     await this.resultRecorder.record(call.name, this.enrichFailure(call, nativeResult, context), context.sessionId);
     await this.resultRecorder.postHook(hookContext, call, nativeResult);
     this.resultRecorder.invalidateRepoMap(call, nativeResult);

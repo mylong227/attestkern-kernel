@@ -1,10 +1,11 @@
-import { ServiceKey } from '../core/serviceKey.ts';
-import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
-import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
-import type { ModelPort } from '../../contracts/ports/model/model.ts';
-import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
-import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
+import { ServiceKey } from './serviceKey.ts';
+import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
+
+// 令牌携带类型化选择器。只有清单登记的同一对象可用，名称只用于报错与扩展 SPI。
+const keyOf = <K extends keyof ResolvedConfig>(field: K): ServiceKey<ResolvedConfig[K]> =>
+  Object.freeze(Object.assign(new ServiceKey<ResolvedConfig[K]>(`port.${field}`), {
+    read: (config: ResolvedConfig) => config[field],
+  }));
 
 /**
  * 端口服务键（容器内标准键）——**独立模块以打断组合根 ↔ 子代理的真值环**。
@@ -29,11 +30,20 @@ import type { StoragePort } from '../../contracts/ports/memory/storage/storagePo
  * 仅当外部代码把该值**当作字符串**使用（拼日志/做 Map 键）时才会收到编译错误——那正是希望它发生的地方
  * （令牌有 `name` 与 `toString()`，改写成本极低）。容器仍保留字符串键重载，第三方扩展不受影响。
  */
-export const ServiceKeys = {
-  model: new ServiceKey<ModelPort>('port.model'),
-  tools: new ServiceKey<ToolPort>('port.tools'),
-  storage: new ServiceKey<StoragePort>('port.storage'),
-  events: new ServiceKey<EventPort>('port.events'),
-  sandbox: new ServiceKey<SandboxPort>('port.sandbox'),
-  approvals: new ServiceKey<ApprovalPort>('port.approvals'),
-} as const;
+export const ServiceKeys = Object.freeze({
+  model: keyOf('model'),
+  tools: keyOf('tools'),
+  storage: keyOf('storage'),
+  events: keyOf('events'),
+  sandbox: keyOf('sandbox'),
+  approvals: keyOf('approvals'),
+});
+
+/** 只供内部装配，不扩大插件容器可见范围。 */
+export const optionalModuleKeys = Object.freeze({
+  budgetDegrade: keyOf('budgetDegrade'),
+  embedding: keyOf('embedding'),
+  hooks: keyOf('hooks'),
+});
+
+export const modulePortKeys = Object.freeze([...Object.values(ServiceKeys), ...Object.values(optionalModuleKeys)]);

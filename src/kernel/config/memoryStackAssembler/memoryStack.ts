@@ -14,7 +14,7 @@ export interface MemoryStack {
   readonly memoryExtractor: MemoryExtractor | undefined;
   /**
    * repo-map 上下文引擎（P2.2 单例收敛）：组合根唯一构造点，经 `ResolvedConfig`
-   * 注入 `StepRunnerDeps`；进程内 TTL 缓存状态随实例走组合根生命周期。
+   * 供代码图注入和工具结果记录共用，进程内 TTL 缓存状态随实例走组合根生命周期。
    */
   readonly repoMapContext: RepoMapContextEngine;
   /** 跨重置便签（T3.4）：组合根构造，上下文重置后读回交接物恢复任务。 */

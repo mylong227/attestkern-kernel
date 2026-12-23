@@ -159,7 +159,7 @@ export class ToolCallPairing {
   }
 
   /**
-   * 取消出口：按模型调用序落盘**已完成**调用的暂存事件。
+   * 正常收尾和取消出口都按模型调用序落盘**已完成**调用的暂存事件。
    *
    * 「已完成」判据双重：在 `completed` 里，或虽未返回但已暂存 tool_result。
    * 只暂存了 tool_call 的调用不写——悬空 tool 消息会让下一轮请求被厂商 400。
@@ -168,16 +168,6 @@ export class ToolCallPairing {
    * @returns 无返回值。
    */
   public flushCompleted(calls: readonly ToolCall[], completed: ReadonlyMap<string, boolean>): void {
-    for (const call of calls) {
-      const ok = completed.get(call.id);
-      if (ok === undefined) {
-        if (!this.hasResult(call.id)) {
-          continue;
-        }
-        this.flush(call, 'failure');
-        continue;
-      }
-      this.flush(call, ok ? 'success' : 'failure');
-    }
+    this.stager.flushCompleted(calls, completed);
   }
 }

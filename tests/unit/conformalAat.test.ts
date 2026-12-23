@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -97,7 +97,7 @@ const runRelaxed = async (
       ? { calibration: port, conformalEvidence: port, conformalSnapshotId: new ConformalSnapshotIds() }
       : {}),
   } as unknown as StepRunnerDeps;
-  const executor = new StepToolExecutor(deps);
+  const executor = LegacyStepBindings.tools(deps);
   await executor.run(
     [{ id: 'call-1', name: 'read_file', arguments: { path: 'a.txt' } }],
     { sessionId, workspaceRoot: '' },
@@ -524,7 +524,7 @@ test('m47：unit sidecar 全量+增量，全类摘要可重算', async () => {
     conformalSnapshotId: new ConformalSnapshotIds(),
     calibrationUnitsJournal: journal,
   } as unknown as StepRunnerDeps;
-  const executor = new StepToolExecutor(deps);
+  const executor = LegacyStepBindings.tools(deps);
   await executor.run(
     [{ id: 'call-1', name: 'read_file', arguments: { path: 'a.txt' } }],
     { sessionId, workspaceRoot: '' },

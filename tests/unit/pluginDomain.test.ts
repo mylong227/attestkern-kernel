@@ -12,7 +12,7 @@ import { PackGrader } from '../../src/kernel/plugin/packGrader.ts';
 import { WorkerCapabilityBroker } from '../../src/kernel/plugin/worker/workerCapabilityBroker.ts';
 import { PluginStackAssembler } from '../../src/kernel/config/pluginStackAssembler.ts';
 import { pluginConfigValidator } from '../../src/kernel/config/pluginConfigValidator.ts';
-import { Container } from '../../src/kernel/core/container.ts';
+import { Container } from '../../src/kernel/composition/container.ts';
 import { RegistryToolPort } from '../../src/kernel/adapters/tool/registryToolPort.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';

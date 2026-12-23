@@ -187,7 +187,7 @@ description: AttestKernel 项目代码标准（架构边界、依赖注入、配
 ### 8.1 迁移期落地规则（目标设施尚不存在时怎么办）
 
 - 当前仓库没有目标 `foundation`/`runtime-core` 等目录，也没有 `ConfigSlice`、`ConfigComposer`、`ModuleContext`、`ToolContribution`/`HostFacade` 实现。**不得**为了"符合标准"创建空壳类、假模块接口或第二套临时框架；这些名称只用于设计讨论，直到 ADR/对应迁移提交真正定义它们。现有真实端口（如 `AgentPort`、`ModelPort`、`ToolPort`）仍继续使用。
-- 新 **B 类配置字段**：若能在所属模块新建 slice 就按 §4.2；slice 基础设施还没落地时，只扩展现有唯一校验/装配 owner 的最小必要接线，登记 owner、移除条件与迁移任务，不在两个地方同时校验/给默认。新 **工具**：在模块贡献落地前，现行必要接线仍是 `TOOL_NAMES` 名称来源、工具适配器、`configToolRegistry`，以及按安全轴对应的现有 plan/ask/mutating/write 集合；这是临时流程，不新增平行 Set/手写枚举/通用字段分支，PR 记录 owner 与删除条件，安全轴必须各自正确。新 **provider**：先沿用现有 `ModelAdapterRegistry` 表与配置 owner，不改 core；不要复制其枚举到新位置。
+- 新 **B 类配置字段**：若能在所属模块新建 slice 就按 §4.2；slice 基础设施还没落地时，只扩展现有唯一校验/装配 owner 的最小必要接线，登记 owner、移除条件与迁移任务，不在两个地方同时校验/给默认。新 **工具**：在 `TOOL_NAMES` 登记，工具适配器由所属 `ToolPackage` 贡献。新增包接入 `composition/tools/builtinTools.ts` 的有序清单，逐轴核对现有 plan/ask/mutating/write 和串行屏障规则。不新增平行 Set/手写枚举/通用字段分支，PR 记录 owner 与删除条件，安全轴必须各自正确。新 **provider**：先沿用现有 `ModelAdapterRegistry` 表与配置 owner，不改 core；不要复制其枚举到新位置。
 - 未迁移设施缺失不能成为新增**已被明确禁止**内容的理由：核心→具体实现依赖、运行时 env 读取、静态 I/O 服务/可变静态、无主配置、内部 wildcard、无限期 shim 仍一律禁止。最小临时接线只解决"现有机制在哪接"，不能扩大耦合或复制真相源；它必须可被后续模块贡献替换。
 
 ## 9. 完成定义（每次改动提交前逐项问）

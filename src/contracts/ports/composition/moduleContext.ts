@@ -9,7 +9,7 @@ import type { ServiceKeyLike } from '../runtime/serviceKeyLike.ts';
  * - 端口访问按**泛型令牌** `ServiceKeyLike<T>` 取，令牌决定返回类型，不用字符串 map 隐藏依赖；
  * - `config` 是启动期冻结的配置快照（按 slice id 分组），模块只读、不在运行时重解析。
  *
- * 阶段 3.2–3.4 的模块安装器经此上下文消费端口；骨架阶段只定义 typed 访问入口。
+ * 安装期间只能读取当前模块声明的必需或可选端口，令牌必须与清单登记的对象相同。
  */
 export interface ModuleContext {
   /** 启动期冻结的配置快照（按 config slice id 分组，只读）。 */

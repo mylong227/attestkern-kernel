@@ -8,7 +8,7 @@ import { test } from 'vitest';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { StepContextBuilder } from '../../src/kernel/core/stepContextBuilder.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { ContextProjectionDeps } from '../../src/kernel/core/stepTypes/contextProjectionDeps.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { RetrievalHit } from '../../src/contracts/ports/retrieval/retrievalHit.ts';
 import type { RetrievalPort } from '../../src/contracts/ports/retrieval/retrievalPort.ts';
@@ -67,7 +67,7 @@ const makeBuilder = (
     recorder,
     sessionId: 'sess',
     ...(supply !== undefined ? { retrievalContext: supply } : {}),
-  } as unknown as StepRunnerDeps;
+  } as unknown as ContextProjectionDeps;
   return { builder: new StepContextBuilder(deps), log };
 };
 
@@ -128,7 +128,7 @@ test('m60-retrieval-context: 单尾消息不变量（repo-map 在位）——sys
     // 4-d-3-c：注入器随 deps 注入（core 不再现场 new；等价于组合根工厂 create 的产物）。
     repoMap: new RepoMapInjector({ workspaceRoot: '/tmp/fake-root', engine: fakeEngine as never }),
     retrievalContext: supply,
-  } as unknown as StepRunnerDeps;
+  } as unknown as ContextProjectionDeps;
   const messages = await new StepContextBuilder(deps).buildMessages();
   const systemMessages = messages.filter((m) => m.role === 'system');
   assert.equal(systemMessages.length, 1); // 唯一尾消息：repo-map 与检索片段不得各占一条

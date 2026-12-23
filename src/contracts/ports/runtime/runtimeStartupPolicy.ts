@@ -6,6 +6,8 @@ import type { RuntimeFlagsPort } from './runtimeFlagsPort.ts';
 
 /** 一次启动共享的只读策略。子代保留自己的步数、沙箱与会话资源。 */
 export interface RuntimeStartupPolicy {
+  /** 组合根传递已解析的分组配置，旧的手工端口可省略。 */
+  readonly slices?: Readonly<Record<string, unknown>>;
   readonly envSnapshot: Readonly<NodeJS.ProcessEnv>;
   readonly flags: RuntimeFlagsPort;
   readonly intentPolicyMode: ToolIntentMode;

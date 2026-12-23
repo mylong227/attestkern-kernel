@@ -66,8 +66,7 @@ export class StepContextBuilder {
   private lastDeferredTools: readonly string[] = [];
 
   /**
-   * @param deps 单步依赖契约（此处消费上下文相关字段：recorder / compactor / fragments /
-   *   workspaceRoot / repoMapEnabled / embedding / projectInstructionsEnabled）。
+   * @param deps 上下文投影输入。代码图和检索服务已按回合装配。
    */
   public constructor(
     private readonly deps: ContextProjectionDeps,

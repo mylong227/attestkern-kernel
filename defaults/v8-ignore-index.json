@@ -1321,7 +1321,7 @@
   },
   {
     "file": "src/kernel/config/configBuilder.ts",
-    "line": 330,
+    "line": 329,
     "directive": "/* v8 ignore start */",
     "target": "if (defaults === undefined) {\n      throw new ConfigError(`modelRouter 的 adapter \"${String(type)}\" 未登记于 defaults/endpoints.json`);\n    }",
     "owner": "src/kernel/config",
@@ -1331,7 +1331,7 @@
   },
   {
     "file": "src/kernel/config/configBuilder.ts",
-    "line": 334,
+    "line": 333,
     "directive": "/* v8 ignore stop */",
     "target": "if (defaults === undefined) {\n      throw new ConfigError(`modelRouter 的 adapter \"${String(type)}\" 未登记于 defaults/endpoints.json`);\n    }",
     "owner": "src/kernel/config",
@@ -1651,7 +1651,7 @@
   },
   {
     "file": "src/kernel/core/agent.ts",
-    "line": 717,
+    "line": 634,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {\n      persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);\n    }",
     "owner": "src/kernel/core",
@@ -2251,7 +2251,7 @@
   },
   {
     "file": "src/kernel/receipts/receiptChain.ts",
-    "line": 352,
+    "line": 356,
     "directive": "/* v8 ignore next 5 */",
     "target": "if (all.length !== this.count) {\n      throw new AttestError(ErrorCode.INTERNAL_ERROR, \n        `回执存档条数（${String(all.length)}）与链内存记账（${String(this.count)}）不一致：拒绝导出残缺审计包`,\n      );\n    }",
     "owner": "src/kernel/receipts",
@@ -2261,7 +2261,7 @@
   },
   {
     "file": "src/kernel/receipts/receiptChain.ts",
-    "line": 510,
+    "line": 515,
     "directive": "/* v8 ignore next 3 */",
     "target": "} catch {\n      this.verifiedPrefix = undefined;\n    }",
     "owner": "src/kernel/receipts",
@@ -3001,7 +3001,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchHub.ts",
-    "line": 138,
+    "line": 140,
     "directive": "/* v8 ignore next 2 */",
     "target": "if (current === undefined || current.length === 0) return;\n      current.shift();",
     "owner": "src/kernel/workbench",
@@ -3011,7 +3011,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchHub.ts",
-    "line": 165,
+    "line": 167,
     "directive": "/* v8 ignore next */",
     "target": "this.bufferedEvents -= dropped?.length ?? 0;",
     "owner": "src/kernel/workbench",
@@ -3021,7 +3021,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchHub.ts",
-    "line": 180,
+    "line": 182,
     "directive": "/* v8 ignore next 2 */",
     "target": "if (info.sessionId === exceptSessionId) continue;\n        if ((this.listeners.get(info.sessionId)?.size ?? 0) > 0) continue;",
     "owner": "src/kernel/workbench",
@@ -3031,7 +3031,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchServer.ts",
-    "line": 235,
+    "line": 242,
     "directive": "/* v8 ignore next */",
     "target": "this.http.close((error) => (error === undefined ? resolve() : reject(error)));",
     "owner": "src/kernel/workbench",
@@ -3041,7 +3041,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchServer.ts",
-    "line": 252,
+    "line": 259,
     "directive": "/* v8 ignore next 2 */",
     "target": "if (origin === undefined) return false;\n    if (this.corsOrigin === '*') return true;",
     "owner": "src/kernel/workbench",
@@ -3051,7 +3051,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchServer.ts",
-    "line": 293,
+    "line": 300,
     "directive": "/* v8 ignore next */",
     "target": "url = new URL(request.url ?? '/', 'http://localhost');",
     "owner": "src/kernel/workbench",
@@ -3061,7 +3061,7 @@
   },
   {
     "file": "src/kernel/workbench/workbenchServer.ts",
-    "line": 327,
+    "line": 334,
     "directive": "/* v8 ignore next */",
     "target": "sessionId = decodeURIComponent(sessionMatch[1] ?? '');",
     "owner": "src/kernel/workbench",

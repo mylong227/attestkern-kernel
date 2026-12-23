@@ -2,7 +2,7 @@
  * Agent 会话资源在「登记后、进 try 前」抛错时也必须回收（2026-11-10 内存审计回归）。
  *
  * `sessions.open()` 会登记三处进程级资源（liveEventSources / rewind / running），而
- * `buildTurnRunner` 会调用注入端口（`completionGateFactory` 等）。旧实现把 open + build
+ * `AgentStepAssembler.assemble` 会调用注入端口（`completionGateFactory` 等）。旧实现把 open + build
  * 放在 try 之外 ⇒ 端口抛错时三处登记永不注销：会话永久「已有回合在跑」（不能再 resume），
  * 且 liveEventSources 的闭包钉住整份事件数组。
  */
@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
+import { ReceiptObservingEventPort } from '../../src/kernel/bootstrap/attestKernelEventPorts/receiptObservingEventPort.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { Agent, AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort, type ModelPort, type ToolPort } from '../../src/index.ts';
 /** 最小模型：总是回一句文本。 */
@@ -57,6 +58,148 @@ test('completionGateFactory 抛错后：在跑登记释放，同一会话可再�
     mutable.completionGateFactory = undefined;
     const resumed = await agent.resume('sess-cleanup', '第二次应当成功');
     assert.equal(resumed.finalText, 'done');
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test('回合计量端口拒绝后不重复入账，释放运行登记并保留原始失败', async () => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-readout-failure-'));
+  const failure = new Error('readout rejected');
+  let records = 0;
+  try {
+    const runtime = await Runtime.createRuntime(ConfigFactory.build({
+      workspaceRoot, maxSteps: 2, model, tools, storage: new MemoryStorage(), events: new SilentEventPort(),
+    }));
+    try {
+      const agent = new Agent({
+        ...runtime,
+        contextCacheReadout: {
+          record: () => { records++; throw failure; },
+          latest: () => undefined,
+          totals: () => undefined,
+        },
+      });
+      await assert.rejects(agent.runTask('first', undefined, undefined, 'readout'), error => error === failure);
+      assert.equal(records, 1);
+      assert.deepEqual(agent.runningSessionIds(), []);
+      assert.deepEqual(agent.reservedSessionIds(), []);
+    } finally {
+      await runtime.dispose?.();
+    }
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test('必需观察者同步拒绝时，已执行的工具仍按调用顺序成对保存，回合不再继续', async () => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-receipt-pairs-'));
+  const storage = new MemoryStorage();
+  const failure = new Error('observer rejected');
+  let steps = 0;
+  const events = new ReceiptObservingEventPort(new SilentEventPort(), {
+    observe: event => { if (event.type === 'tool_call') throw failure; },
+    flush: async () => undefined,
+  });
+  const calls = ['first', 'second'].map(id => ({ id, name: 'probe', arguments: { id } }));
+  const executed: string[] = [];
+  try {
+    const runtime = await Runtime.createRuntime(ConfigFactory.build({
+      workspaceRoot, maxSteps: 3, storage, events,
+      model: { name: 'probe', generate: async () => ++steps === 1 ? { toolCalls: calls } : { text: 'done' } },
+      tools: {
+        name: 'probe',
+        list: () => [{ name: 'probe', description: 'probe', parameters: { type: 'object', properties: {} } }],
+        execute: async call => {
+          executed.push(call.id);
+          return { callId: call.id, ok: true, output: call.id };
+        },
+      },
+      approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+      riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
+    }));
+    try {
+      const agent = new Agent(runtime);
+      await assert.rejects(agent.runTask('probe', undefined, undefined, 'audit-pairs'),
+        error => error instanceof Error && error.cause === failure);
+      assert.deepEqual(agent.runningSessionIds(), []);
+      assert.equal(steps, 1);
+      assert.deepEqual(executed.sort(), ['first', 'second']);
+      const pairs = (await storage.load('audit-pairs')).filter(e => e.type === 'tool_call' || e.type === 'tool_result');
+      assert.deepEqual(pairs.map(({ type, payload }) => {
+        assert.ok(payload && typeof payload === 'object' && 'callId' in payload);
+        return [type, payload.callId];
+      }), [
+        ['tool_call', 'first'], ['tool_result', 'first'], ['tool_call', 'second'], ['tool_result', 'second'],
+      ]);
+    } finally {
+      await runtime.dispose?.();
+    }
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test('回执落链拒绝穿过回合收尾，释放登记后同会话可以恢复', async () => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-receipt-cleanup-'));
+  const failure = new Error('receipt rejected');
+  let first = true;
+  const events = new ReceiptObservingEventPort(new SilentEventPort(), {
+    observe: () => undefined,
+    flush: async () => {
+      if (!first) return;
+      first = false;
+      throw failure;
+    },
+  });
+  try {
+    const runtime = await Runtime.createRuntime(ConfigFactory.build({
+      workspaceRoot, maxSteps: 3, model, tools, events, storage: new MemoryStorage(),
+    }));
+    try {
+      const agent = new Agent(runtime);
+      await assert.rejects(agent.runTask('first', undefined, undefined, 'audit-fail'),
+        error => error instanceof Error && error.cause === failure);
+      assert.deepEqual(agent.runningSessionIds(), []);
+      assert.equal((await agent.resume('audit-fail', 'next')).finalText, 'done');
+    } finally {
+      await runtime.dispose?.();
+    }
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test('同名会话只在自身续跑时复用验证失败记录，独立运行实例仍有一次修复机会', async () => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-gate-isolation-'));
+  const start = async () => Runtime.createRuntime(ConfigFactory.build({
+    workspaceRoot, maxSteps: 3, model, tools, storage: new MemoryStorage(), events: new SilentEventPort(),
+  }));
+  const sessionId = 'same-session';
+  const completionGateFactory = () => ({
+    kind: 'status' as const,
+    verify: async () => 'verification failed on line 12',
+  });
+  try {
+    const first = await start();
+    try {
+      const a = new Agent({ ...first, completionGateFactory });
+      const initial = await a.runTask('first', undefined, undefined, sessionId);
+      assert.equal(initial.steps, 2);
+      const second = await start();
+      try {
+        const b = new Agent({ ...second, completionGateFactory });
+        const independent = await b.runTask('independent', undefined, undefined, sessionId);
+        assert.equal(independent.steps, 2);
+        const repeated = await a.resume(sessionId, 'repeat');
+        assert.equal(repeated.steps, 1);
+        assert.equal(repeated.verificationState, 'failed');
+      } finally {
+        await second.dispose?.();
+      }
+    } finally {
+      await first.dispose?.();
+    }
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });
   }

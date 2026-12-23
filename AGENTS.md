@@ -33,7 +33,7 @@
 - 模块用显式、有类型/具名的静态清单与贡献安装器（id、requires、config slice、ports/tools/eventObservers/hostAdapters）；**不得用 `ReadonlyMap<PortId, unknown>`/字符串 map 隐藏依赖**，必需与可选端口明确，缺失必需的审计/策略/安全端口必须启动失败。不扫描目录、不靠导入副作用自注册；组合根检查重复/缺失依赖、重复/缺失端口、未知配置并 fail-closed。模块可按 `api/domain/application/adapters/config/install/internal` 组织，不强制空壳分层。
 - 模型：协议 codec 独立；HTTP/重试/熔断/计费/SSE/取消等复用共享机制。工具：只做工具贡献，审批/沙箱/调度/配对/打码/审计走共享执行链；安全策略是多个独立轴（落盘、改状态、只读、联网、plan 允许、需审批、串行屏障等），不得压成单一“只读/风险”枚举；每轴各自单一来源并保留已证实差异（plan 内写工具不是只读，联网工具 AskApproval 不放行，变更集与写文件集不同）。协议：只走公开宿主端口。存储：按真实替换边界定义小端口，不接口爆炸。
 - 可选/重能力（浏览器、LSP、媒体、插件、eval）由自己的模块入口延迟加载、显式安装；缺依赖不得 fail-open，不停留在“声明了但没实现”的半接线。
-- **目标设施尚不存在时**不得建空壳模块/假接口；只扩展现有 owner 的最小接线并登记 owner、移除条件与迁移任务，不新增平行 Set/枚举、第二框架或第二真相源。新工具在贡献机制落地前仍须改现有 `TOOL_NAMES`/适配器/`configToolRegistry`/对应安全轴集合；这是临时流程，保留全部安全轴差异。
+- **目标设施尚不存在时**不得建空壳模块/假接口；只扩展现有 owner 的最小接线并登记 owner、移除条件与迁移任务，不新增平行 Set/枚举、第二框架或第二真相源。新增内置工具在 `TOOL_NAMES` 登记，由所属 `ToolPackage` 贡献。新增包接入 `composition/tools/builtinTools.ts` 的有序清单，逐轴核对已有安全规则。
 - 公共面三层：Stable SDK / Extension SPI / Internal。**禁止向内部或等价 barrel 新增 `export *`**；`runtimePublic.ts`、`adaptersPublic.ts`、`contracts/public.ts` 冻结新增并逐步退役。不新增无期限别名/兼容 re-export；过渡只允许真实消费者+owner+移除条件/版本的薄委托，alpha 未承诺内部路径优先直接迁移。
 - 契约只放跨模块/公开稳定类型；不要为每个内部 DTO/字段建中央微文件。出口只显式具名导出；公开符号变更需 API 分层/差异记录。
 

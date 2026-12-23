@@ -25,6 +25,7 @@ import {
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { InterjectionClassifier } from '../../src/kernel/core/steering/interjectionClassifier.ts';
 import { ConfigError } from '../../src/kernel/config/configError.ts';
+import { ConfigSections } from '../../src/contracts/ports/config/configSections.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
@@ -275,8 +276,8 @@ test('④ 消费点确实读配置：注入词表后判定改变 + configFactory
     () => ConfigError.validateConfig(JSON.parse(JSON.stringify({ interjection: [] })) as FileConfig),
     (error: unknown) => error instanceof ConfigError && /interjection 应为对象/.test((error as Error).message),
   );
-  // 装配透传：ResolvedConfig.interjection 与输入同引用（「声明未接线」判据同款）。
-  const section = { relatedMarkers: ['自定义'] } as InterjectionConfig;
+  // 启动快照隔离调用方的可变输入，消费分区直接引用快照，不二次复制。
+  const section = { relatedMarkers: ['自定义'] };
   const resolved = ConfigFactory.build({
     workspaceRoot: process.cwd(),
     maxSteps: 2,
@@ -288,5 +289,9 @@ test('④ 消费点确实读配置：注入词表后判定改变 + configFactory
     events: new SilentEventPort(),
     interjection: section,
   });
-  assert.strictEqual(resolved.interjection, section);
+  assert.deepEqual(resolved.interjection, section);
+  assert.strictEqual(ConfigSections.of(resolved, 'tools').interjection, resolved.interjection);
+  section.relatedMarkers[0] = '变更';
+  assert.deepEqual(resolved.interjection?.relatedMarkers, ['自定义']);
+  assert.ok(Object.isFrozen(resolved.interjection?.relatedMarkers));
 });

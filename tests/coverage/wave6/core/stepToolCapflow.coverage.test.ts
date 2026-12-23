@@ -21,7 +21,8 @@ import { TOOL_NAMES } from '../../../../src/contracts/ports/tool/toolNames.ts';
 import type { CapFlowDecision } from '../../../../src/contracts/ports/security/capflow/capFlowDecision.ts';
 import type { CapFlowPort } from '../../../../src/contracts/ports/security/capflow/capFlowPort.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { StepAccountingDeps } from '../../../../src/kernel/core/stepTypes/stepAccountingDeps.ts';
+import type { ToolCapflowDeps } from '../../../../src/kernel/core/stepTypes/toolCapflowDeps.ts';
 
 const SESSION = 's-capflow';
 
@@ -37,7 +38,7 @@ const recorderOf = (): SessionRecorder =>
   new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), SESSION);
 
 /** 造一组 capflow 组件（deps/pairing/audit/capflow）。 */
-const rigOf = (capflow: CapFlowPort | undefined, overrides: Partial<StepRunnerDeps> = {}): {
+const rigOf = (capflow: CapFlowPort | undefined, overrides: Partial<ToolCapflowDeps & StepAccountingDeps> = {}): {
   readonly enforcer: StepToolCapflow;
   readonly recorder: SessionRecorder;
   readonly pairing: ToolCallPairing;
@@ -47,7 +48,7 @@ const rigOf = (capflow: CapFlowPort | undefined, overrides: Partial<StepRunnerDe
     recorder,
     approvals: { name: 'allow', decide: async () => 'allow' },
     ...overrides,
-  } as unknown as StepRunnerDeps;
+  } as unknown as ToolCapflowDeps & StepAccountingDeps;
   const pairing = new ToolCallPairing(recorder);
   const auditTrail = new ToolCallAuditTrail(deps);
   return { enforcer: new StepToolCapflow(deps, pairing, auditTrail, 64, capflow), recorder, pairing };
@@ -89,7 +90,7 @@ test('StepToolCapflow：requireApproval ⇒ 审批 allow 放行 / deny 拒绝 / 
   const capflow = {
     assess: (): CapFlowDecision => ({ blocked: false, requireApproval: true, ruleId: 'R3' }),
   } as unknown as CapFlowPort;
-  const approvalOf = (decide: () => Promise<'allow' | 'deny'>): Partial<StepRunnerDeps> => ({
+  const approvalOf = (decide: () => Promise<'allow' | 'deny'>): Partial<ToolCapflowDeps & StepAccountingDeps> => ({
     approvals: { name: 'stub', decide } as never,
   });
 
@@ -154,7 +155,7 @@ test('StepToolCapflow：指令信道策略抛错按拒绝；继承任务截断�
       throw new Error('CFI 策略异常');
     },
   } as unknown as CapFlowPort;
-  const runner = rigOf(capflow, { capflowInheritedTask: 'x'.repeat(100) } as Partial<StepRunnerDeps>);
+  const runner = rigOf(capflow, { capflowInheritedTask: 'x'.repeat(100) } as Partial<ToolCapflowDeps & StepAccountingDeps>);
   assert.equal(await runner.enforcer.blocked(callOf(TOOL_NAMES.subagent, { task: '任务文本' }), SESSION), true);
   assert.equal(inherited.length, 1);
   assert.equal(inherited[0]?.length, 64, '继承源必须按构造上限截断');
@@ -191,7 +192,7 @@ test('StepToolCapflow：确认门的审批观测器抛错不阻断裁决；委�
   const deps = {
     recorder,
     approvals: { name: 'allow', decide: async () => 'allow' },
-  } as unknown as StepRunnerDeps;
+  } as unknown as ToolCapflowDeps & StepAccountingDeps;
   const auditTrail = new ToolCallAuditTrail(deps);
   // 观测器抛错：直接替换审计轨迹的 approvalObserver 返回会抛的回调。
   const original = auditTrail.approvalObserver.bind(auditTrail);

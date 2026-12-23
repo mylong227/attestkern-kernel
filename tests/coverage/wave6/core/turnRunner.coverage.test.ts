@@ -12,6 +12,11 @@ import { test, vi } from 'vitest';
 
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import { ModelCallError } from '../../../../src/contracts/errors/modelCallError.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
+import { EventPersister } from '../../../../src/kernel/core/loop/eventPersister.ts';
+import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
+import { TurnCostEnvelope } from '../../../../src/kernel/core/loop/turnCostEnvelope.ts';
 import { TurnPolicy } from '../../../../src/kernel/core/turn/turnPolicy.ts';
 import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
@@ -122,4 +127,79 @@ test('TurnRunner.rewindCompactionState：透传给 StepRunner（回滚后压缩�
   });
   run.rewindCompactionState();
   assert.equal(rewind.mock.calls.length, 1);
+});
+
+test('同一回合最多重试两次，不计入完成步数，下一回合独立计数', async () => {
+  const resets: number[] = [];
+  let calls = 0;
+  const { runner } = runnerOf([], {
+    run: async () => {
+      calls++;
+      if (calls % 3 !== 0) throw new ModelCallError('rate limited', { status: 429, retryable: true });
+      return 'tool';
+    },
+    resetStream: (attempt: number) => resets.push(attempt),
+  });
+  const turn = new TurnRunner({ stepRunner: runner, recorder: recorderOf(), policy: TurnPolicy.of({ maxSteps: 1 }) });
+  for (let index = 0; index < 2; index++) {
+    const outcome = await turn.run({ sessionId: SESSION, workspaceRoot: '/ws' });
+    assert.equal(outcome.steps, 1);
+    assert.equal(outcome.stopReason, 'max_steps');
+  }
+  assert.deepEqual(resets, [2, 3, 2, 3]);
+  assert.equal(calls, 6);
+});
+
+test('重试通知期间取消，在下一次模型调用之前停止', async () => {
+  const controller = new AbortController();
+  const invoke = vi.fn(async () => {
+    throw new ModelCallError('retry', { status: 503, retryable: true });
+  });
+  const { runner } = runnerOf([], { run: invoke, resetStream: () => controller.abort() });
+  const turn = new TurnRunner({ stepRunner: runner, recorder: recorderOf(), policy: TurnPolicy.of({ maxSteps: 2 }) });
+  await assert.rejects(turn.run({ sessionId: SESSION, workspaceRoot: '/ws', signal: controller.signal }), CancelledError);
+  assert.equal(invoke.mock.calls.length, 1);
+});
+
+test('步后先冲刷调度再检查预算，Token 与成本同时触顶时保留两份通知并优先归因 Token', async () => {
+  const order: string[] = [];
+  const cost = { spentUsd: 0 };
+  const recorder = recorderOf();
+  const persister = new EventPersister(new MemoryStorage(), SESSION, () => recorder.allEvents());
+  vi.spyOn(persister, 'schedule').mockImplementation(() => { order.push('persist'); });
+  const { runner } = runnerOf([], {
+    measuredTokensOfTurn: 10,
+    run: async () => { cost.spentUsd = 2; return 'tool'; },
+    enterBudgetWrapUp: () => order.push('wrap-up'),
+    finalize: async () => { order.push('finalize'); return 'summary'; },
+  });
+  const turn = new TurnRunner({
+    stepRunner: runner, recorder,
+    policy: TurnPolicy.of({ maxSteps: 2, tokenBudget: 10, softTokenBudget: 8, turnCostEnvelope: new TurnCostEnvelope(cost, 1) }),
+    services: { persister },
+  });
+  const result = await turn.run({ sessionId: SESSION, workspaceRoot: '/ws' });
+  assert.equal(result.stopReason, 'token_budget');
+  assert.equal(result.steps, 1);
+  assert.equal(result.truncated, true);
+  assert.equal(result.aborted, false);
+  assert.deepEqual(order, ['persist', 'wrap-up', 'finalize']);
+  assert.equal(recorder.allEvents().filter(event => event.type === 'system').length, 3);
+});
+
+test('复用执行器时，上一回合费用超限不应使下一回合失去费用保护', async () => {
+  const cost = { spentUsd: 0 };
+  const { runner } = runnerOf([], {
+    run: async () => { cost.spentUsd += 1; return 'tool'; },
+  });
+  const turn = new TurnRunner({
+    stepRunner: runner, recorder: recorderOf(),
+    policy: TurnPolicy.of({ maxSteps: 3, turnCostEnvelope: new TurnCostEnvelope(cost, 2) }),
+  });
+  for (let index = 0; index < 2; index++) {
+    const result = await turn.run({ sessionId: SESSION, workspaceRoot: '/ws' });
+    assert.equal(result.stopReason, 'cost_envelope');
+    assert.equal(result.steps, 2);
+  }
+  assert.equal(cost.spentUsd, 4);
 });

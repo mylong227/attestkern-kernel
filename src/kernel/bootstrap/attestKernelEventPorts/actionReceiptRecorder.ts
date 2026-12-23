@@ -10,7 +10,7 @@ export class ActionReceiptRecorder {
     string,
     { readonly toolName: string; readonly argsDigest: string }
   >();
-  /** 串行追加队列（回执链要求全序；失败只告警，绝不打断回合）。 */
+  /** 串行追加队列（回执链要求全序，首个失败由回合收尾的 flush 传播）。 */
   private tail: Promise<void> = Promise.resolve();
   /** 首个追加/落盘失败（`flush()` 据此如实 reject，避免「内存有、盘上没有」静默）。 */
   private failure: Error | undefined;

@@ -68,3 +68,15 @@ test('扩展注册重复 id ⇒ fail-closed（不让后写静默覆盖先写）'
     /重复 id/u,
   );
 });
+
+test('注册表拒绝非法规格且扩展对象修改不能改变已注册的工厂', () => {
+  for (const spec of [{ id: 'broken' }, { id: null }, { id: 'bad', create: true }]) {
+    assert.throws(() => createModelAdapterRegistry([spec as never]), { code: 'CONFIG_ERROR' });
+  }
+  const extra = { id: 'probe', create: () => probeOf({ model: '' }) };
+  const registered = createModelAdapterRegistry([extra]);
+  extra.id = 'mutated';
+  extra.create = () => new MockModel();
+  assert.equal(registered.get('probe')?.create({ baseUrl: '', model: 'test' }).name, 'probe-test-model');
+  assert.equal(registered.get('mutated'), undefined);
+});

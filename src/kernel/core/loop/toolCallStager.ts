@@ -1,3 +1,4 @@
+import { RequiredObserverError } from '../../../contracts/errors/requiredObserverError.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import type { StagedRecord } from "./toolCallStager/stagedRecord.ts";
@@ -42,18 +43,30 @@ export class ToolCallStager {
    * @returns 无返回值。
    */
   public flush(call: ToolCall, outcome: 'success' | 'failure'): void {
-    const actions = this.staged.get(call.id);
-    if (actions === undefined) {
-      return;
-    }
-    this.staged.delete(call.id);
-    const tombstoneOnly = call.name === TOOL_NAMES.rollback && outcome === 'success';
-    for (const action of actions) {
-      if (tombstoneOnly && action.kind !== 'rollback') {
-        continue;
+    this.flushCompleted([call], new Map([[call.id, outcome === 'success']]));
+  }
+
+  /** 工具副作用已经发生。先按原序记全本批的调用与结果，再同步抛出首次必需观察失败。 */
+  public flushCompleted(calls: readonly ToolCall[], completed: ReadonlyMap<string, boolean>): void {
+    let failure: RequiredObserverError | undefined;
+    for (const call of calls) {
+      const actions = this.staged.get(call.id);
+      if (actions === undefined) continue;
+      const ok = completed.get(call.id);
+      if (ok === undefined && !this.hasToolResult(call.id)) continue;
+      this.staged.delete(call.id);
+      const tombstoneOnly = call.name === TOOL_NAMES.rollback && ok === true;
+      for (const action of actions) {
+        if (tombstoneOnly && action.kind !== 'rollback') continue;
+        try {
+          action.run();
+        } catch (error) {
+          if (!(error instanceof RequiredObserverError)) throw error;
+          failure ??= error;
+        }
       }
-      action.run();
     }
+    if (failure !== undefined) throw failure;
   }
 
   /**

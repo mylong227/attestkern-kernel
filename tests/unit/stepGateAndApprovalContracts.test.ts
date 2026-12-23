@@ -11,7 +11,7 @@ import { test } from 'vitest';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { StepToolCapflow } from '../../src/kernel/core/stepToolCapflow.ts';
-import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
 import { ToolCallAuditTrail } from '../../src/kernel/core/loop/toolCallAuditTrail.ts';
 import { ToolCallPairing } from '../../src/kernel/core/loop/toolCallPairing.ts';
 import { ResourceLockFailure } from '../../src/kernel/core/loop/resourceLockFailure.ts';
@@ -31,6 +31,8 @@ import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval
 import type { CapFlowDecision } from '../../src/contracts/ports/security/capflow/capFlowDecision.ts';
 import type { CapFlowPort } from '../../src/contracts/ports/security/capflow/capFlowPort.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { StepAccountingDeps } from '../../src/kernel/core/stepTypes/stepAccountingDeps.ts';
+import type { ToolCapflowDeps } from '../../src/kernel/core/stepTypes/toolCapflowDeps.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 import type { RecordableToolResult } from '../../src/kernel/core/loop/toolCallPairing.ts';
@@ -118,7 +120,7 @@ const capflowRigOf = (
     ...(approvalTimeoutMs !== undefined
       ? { gate: { approvalTimeoutMs, gate: async () => undefined } }
       : {}),
-  } as unknown as StepRunnerDeps;
+  } as unknown as ToolCapflowDeps & StepAccountingDeps;
   const pairing = new ToolCallPairing(recorder);
   const auditTrail = new ToolCallAuditTrail(deps);
   const capflow = capflowOf({ blocked: false, requireApproval: true, ruleId: 'cfi-test' });
@@ -180,7 +182,7 @@ test('R4/p11-5：执行器把锁超时写成配对失败结果（机读码 + 未
       },
     },
   } as unknown as StepRunnerDeps;
-  const executor = new StepToolExecutor(deps);
+  const executor = LegacyStepBindings.tools(deps);
   await executor.run(
     [{ id: 'call-lock', name: TOOL_NAMES.browserAct, arguments: { action: 'goto', url: 'https://example.com' } }],
     { sessionId: SESSION, workspaceRoot: process.cwd() } as unknown as ToolContext,
@@ -219,7 +221,7 @@ test('R4/p11-6：钩子看到的目标与审批同口径（write_file 的伪 com
     },
     repoMapContext: { invalidate: (): void => undefined },
   } as unknown as StepRunnerDeps;
-  const executor = new StepToolExecutor(deps);
+  const executor = LegacyStepBindings.tools(deps);
   await executor.run(
     [
       {

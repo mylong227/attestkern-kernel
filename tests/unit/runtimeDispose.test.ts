@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../src/embed.ts';
-import { AutoApproval, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort, type ModelPort, type ToolPort } from '../../src/index.ts';
+import { AttestError, AutoApproval, ErrorCode, ConfigFactory, MemoryStorage, PassthroughSandbox, Runtime, SilentEventPort, type ModelPort, type ToolPort } from '../../src/index.ts';
 test('runtime.dispose：关闭 LSP 且幂等；无 LSP 时安全空操作', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-runtime-dispose-'));
   try {
@@ -32,19 +32,38 @@ test('runtime.dispose：关闭 LSP 且幂等；无 LSP 时安全空操作', asyn
       riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
       tools,
     });
-    const runtime = await Runtime.createRuntime(config);
+    const withoutLsp = await Runtime.createRuntime(config);
+    await withoutLsp.dispose?.();
     let shutdowns = 0;
-    const mutable = runtime.config as unknown as {
-      lsp?: { shutdown: () => Promise<void> };
+    const lsp = {
+      name: 'test-lsp',
+      definition: async () => [], references: async () => [], hover: async () => undefined,
+      shutdown: async () => { shutdowns += 1; },
     };
-    mutable.lsp = {
-      shutdown: async (): Promise<void> => {
-        shutdowns += 1;
-      },
-    };
-    await runtime.dispose?.();
+    const runtime = await Runtime.createRuntime({ ...config, lsp });
+    await Promise.all([runtime.dispose?.(), runtime.dispose?.()]);
     await runtime.dispose?.();
     assert.equal(shutdowns, 1, '重复 dispose 只能关闭一次（幂等）');
+
+    const failingLsp = { ...lsp, shutdown: async () => {
+      shutdowns += 1;
+      throw new AttestError(ErrorCode.CONFIG_ERROR, '关闭失败');
+    } };
+    await assert.rejects(Runtime.createRuntime({ ...config, lsp: failingLsp, events: undefined as never }),
+      (error: unknown) => error instanceof AttestError && error.code === ErrorCode.NOT_CONFIGURED && /port.events/u.test(error.message));
+    assert.equal(shutdowns, 2, '关闭失败仍保留缺少端口的原始错误');
+
+    const first = await Runtime.createRuntime({
+      ...config, ssrfPolicy: { networkEgress: { mode: 'guard', allowedHosts: [] } },
+    });
+    try {
+      await assert.rejects(Runtime.createRuntime({
+        ...config, lsp, ssrfPolicy: { networkEgress: { mode: 'guard', allowedHosts: [] } },
+      }), /已有 guard/u);
+      assert.equal(shutdowns, 3, '启动失败必须关闭本次 LSP，保留已安装的守卫');
+    } finally {
+      await first.dispose?.();
+    }
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });
   }

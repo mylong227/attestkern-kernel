@@ -3,8 +3,8 @@
 > AttestKernel 由宿主装配，模型、工具、存储和策略通过端口接入。
 > 按责任查找源码、配置和测试，请看[模块手册](modules/README.md)。逻辑归属见 [ADR-001](adr/ADR-001-module-map-and-core-isolation.md)。
 >
-> 机检：`npm run boundary:check`（源码文本规则）、`npm run arch:check`（运行时依赖图：环 / 跨层边 /
-> 本文件快照一致）。刷新本文快照：`npm run arch:update`。
+> `npm run boundary:check` 检查源码规则，`npm run arch:check` 核对文件图、[模块依赖矩阵](#模块依赖矩阵)和存量明细。
+> `npm run arch:update` 刷新本文快照，只能移除已修复的存量记录。
 
 ## 1. 源码分层与依赖方向
 
@@ -23,9 +23,11 @@ contracts   src/contracts      端口、类型和错误契约
 | 3 | `kernel` 不依赖 `protocols`；例外仅组合根 `src/kernel/composition/`（装配层）与 `src/kernel/bootstrap/`（启动装配层）；MCP 桥已物理归位 `src/protocols/mcpBridge/` | 同上规则 3 |
 | 4 | `src` 内不得出现 `apps/` 引用（应用层不在本仓） | 同上规则 4 |
 
-两份脚本分工明确：`boundary:check` 看**文本**（import 写法、契约纯度、apps 引用），`arch:check` 看**图**
-（Tarjan SCC 找运行时环、跨层边是否落在声明例外里、`import type` 不计运行时边）。两者都是 fail-closed：
-违规即退出码 1。
+`arch:check` 用 TypeScript 语法树提取导入和重导出，按实际文件和包公开入口解析目标。
+`import type` 只计类型边。当前编译设置会保留 `import { type T }` 的空导入，所以它同时计入运行时图。
+文件运行时环、跨层违规和核心对能力实现的引用必须为零。模块图分别检查运行时边和加入类型后的全部边。
+历史引用按文件和类型比对，成环依赖按图及有向模块对比对。任何新增违规都会使检查和快照更新以退出码 1 结束。
+具体归属与移除条件见 [ADR-001](adr/ADR-001-module-map-and-core-isolation.md#阶段-32-的模块检查)。
 
 ## 1.1 横切入口
 
@@ -163,28 +165,56 @@ R1–R5 的执行路径与边界：
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 16 | 1,081 | 0 | 356 |
-| contracts | 844 | 18,227 | 29 | 0 |
+| contracts | 848 | 18,272 | 27 | 0 |
 | foundation | 28 | 1,974 | 3 | 0 |
-| kernel | 1965 | 167,883 | 2393 | 433 |
-| protocols | 250 | 16,926 | 158 | 105 |
+| kernel | 1993 | 167,653 | 2416 | 431 |
+| protocols | 250 | 16,924 | 157 | 98 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
 - runtime-core 具体依赖：**0**（含 `import type`；阶段4-d-7 / M3 硬门禁）
 - 公开入口/根文件（`src/*.ts`，16 个）：`src/adaptersPublic.ts` · `src/agui.ts` · `src/attestError.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/protocolsPublic.ts` · `src/receipts.ts` · `src/runtimePublic.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/workbench.ts` · `src/workbenchView.ts`
 
+### 模块依赖矩阵
+
+每项为目标模块及运行时边数 / 类型边数。按源文件、目标文件和边类型去重，省略模块内依赖和零值。
+
+| 来源 | 依赖目标（运行时 / 类型） |
+| --- | --- |
+| audit-receipts | context-memory (1 / 1) · contracts (14 / 277) · evaluation-ops (2 / 1) · extensions-autonomy (2 / 1) · foundation (1 / 0) · kernel-util (67 / 0) · policy-safety (14 / 2) |
+| composition | audit-receipts (25 / 12) · context-memory (24 / 1) · contracts (47 / 284) · evaluation-ops (6 / 1) · extensions-autonomy (32 / 2) · foundation (1 / 0) · kernel-util (84 / 4) · model-access (13 / 5) · persistence (7 / 0) · policy-safety (37 / 1) · protocols-host (11 / 6) · runtime-core (29 / 3) · tools (102 / 12) |
+| context-memory | composition (3 / 0) · contracts (14 / 93) · evaluation-ops (1 / 1) · foundation (6 / 0) · kernel-util (56 / 0) · runtime-core (1 / 0) |
+| contracts | — |
+| entry | audit-receipts (11 / 2) · composition (17 / 8) · context-memory (3 / 2) · contracts (3 / 43) · evaluation-ops (9 / 5) · extensions-autonomy (40 / 32) · foundation (1 / 0) · kernel-util (39 / 15) · model-access (13 / 10) · persistence (11 / 2) · policy-safety (27 / 13) · protocols-host (14 / 5) · runtime-core (15 / 8) · tools (7 / 4) |
+| evaluation-ops | audit-receipts (3 / 3) · composition (5 / 0) · context-memory (3 / 0) · contracts (4 / 114) · foundation (2 / 0) · kernel-util (29 / 1) · model-access (1 / 1) · runtime-core (2 / 1) · tools (1 / 0) |
+| extensions-autonomy | composition (11 / 1) · context-memory (7 / 0) · contracts (48 / 258) · foundation (1 / 0) · kernel-util (88 / 0) · persistence (3 / 0) · policy-safety (2 / 0) · protocols-host (1 / 0) · runtime-core (13 / 2) · tools (5 / 0) |
+| foundation | contracts (0 / 19) |
+| kernel-util | composition (9 / 0) · contracts (34 / 62) · evaluation-ops (0 / 1) · foundation (7 / 4) |
+| model-access | composition (2 / 0) · contracts (27 / 38) · kernel-util (37 / 1) |
+| persistence | audit-receipts (1 / 0) · contracts (5 / 23) · kernel-util (25 / 0) |
+| policy-safety | audit-receipts (8 / 0) · composition (11 / 0) · contracts (26 / 237) · foundation (1 / 0) · kernel-util (48 / 1) · runtime-core (1 / 0) · tools (2 / 0) |
+| protocols-host | audit-receipts (1 / 0) · composition (1 / 0) · contracts (68 / 276) · foundation (41 / 12) · kernel-util (5 / 0) · policy-safety (1 / 0) · runtime-core (1 / 0) |
+| runtime-core | contracts (57 / 379) · foundation (46 / 7) · kernel-util (99 / 12) |
+| tools | audit-receipts (1 / 0) · composition (16 / 2) · context-memory (6 / 0) · contracts (77 / 467) · extensions-autonomy (13 / 6) · kernel-util (226 / 4) · model-access (0 / 1) · policy-safety (4 / 1) · protocols-host (2 / 0) · runtime-core (6 / 0) |
+
+- 含组合层和工具层，运行时有 1 个多模块强连通分量，涉及 audit-receipts、composition、context-memory、evaluation-ops、extensions-autonomy、kernel-util、model-access、persistence、policy-safety、protocols-host、runtime-core、tools。
+- 含组合层和工具层，计入类型后有 1 个多模块强连通分量，涉及 audit-receipts、composition、context-memory、evaluation-ops、extensions-autonomy、kernel-util、model-access、persistence、policy-safety、protocols-host、runtime-core、tools。
+- 只看能力模块，运行时有 1 个多模块强连通分量，涉及 audit-receipts、context-memory、evaluation-ops、extensions-autonomy、persistence、policy-safety、protocols-host、tools。
+- 只看能力模块，计入类型后有 1 个多模块强连通分量，涉及 audit-receipts、context-memory、evaluation-ops、extensions-autonomy、persistence、policy-safety、protocols-host、tools。
+- [存量明细](../scripts/module-dependencies.baseline.txt)含 939 条内部路径引用、111 条核心对既有工具层的引用、19 条基础层对契约类型的引用、120 条分图登记的成环模块边。
+
 ### 高扇入模块 Top 10
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/attestError.ts` | 221 |
-| `src/kernel/util/logger.ts` | 136 |
-| `src/kernel/util/errorMessage.ts` | 117 |
+| `src/contracts/errors/attestError.ts` | 225 |
+| `src/kernel/util/logger.ts` | 135 |
+| `src/kernel/util/errorMessage.ts` | 116 |
 | `src/contracts/ports/tool/toolNames.ts` | 89 |
 | `src/kernel/config/kernelEnv.ts` | 66 |
-| `src/kernel/util/shapeGuard/shape.ts` | 60 |
+| `src/kernel/util/shapeGuard/shape.ts` | 59 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/util/harnessTexts/harnessTexts.ts` | 45 |
 | `src/kernel/util/workspaceGuard.ts` | 28 |
-| `src/kernel/receipts/jcs.ts` | 26 |
+| `src/foundation/errorMessage.ts` | 25 |
 <!-- arch:report:end -->

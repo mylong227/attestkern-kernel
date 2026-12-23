@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { Container } from '../../../../src/kernel/core/container.ts';
+import { Container } from '../../../../src/kernel/composition/container.ts';
 import { AgentCompactor } from '../../../../src/kernel/core/agentCompactor.ts';
 import { PlanningDirective, TaskComplexityClassifier } from '../../../../src/kernel/core/planning/taskComplexityClassifier.ts';
 import { runtimePolicyResolver } from '../../../../src/kernel/config/runtimePolicyResolver.ts';

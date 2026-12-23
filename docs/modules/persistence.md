@@ -12,6 +12,8 @@
 
 从顶层通过 `StoragePort` 注入。内存实现见 `src/kernel/adapters/storage/memoryStorage.ts`。使用可选能力前检查后端声明。
 
+仓内装配入口 [StorageContribution.bind](../../src/kernel/adapters/storage/storageContribution.ts) 直接绑定宿主存储，无前置模块。读写是最低要求，声明 `atomicAppend` 为真时必须有 `append`。可选会话锁与关闭方法在启动时检查，装配不转移资源所有权。
+
 ## 配置
 
 通过 `storage` 选择后端。`MemoryStorage` 只在当前实例保存数据。需要跨进程恢复时选择持久化后端并配置独占写入或会话租约。
@@ -21,5 +23,5 @@
 检查前缀冲突、并发追加、同名会话隔离和恢复时的租约约束。
 
 ```sh
-npm test -- tests/property/storageAppend.property.test.ts tests/integration/sessionIntegrity.test.ts
+npm test -- tests/property/storageAppend.property.test.ts tests/integration/sessionIntegrity.test.ts tests/unit/capabilityPorts.test.ts
 ```

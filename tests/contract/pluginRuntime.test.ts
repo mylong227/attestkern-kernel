@@ -8,7 +8,15 @@ import {
   BUNDLE_MANIFEST_ENTRY, BundleCodec, Container, PluginLoader, PluginManager,
   PrivateSkillSource, RegistrySourcesShared, type BundleReadResult,
 } from '../../src/runtimePublic.ts';
-import { Zip } from '../../src/kernel/plugin/zip.ts';
+
+// 独立 ZIP_STORED 样本由 Python zipfile 生成，避免读写两端共用内核实现。
+// 依次为原始中文清单、仅 index.js、非法 JSON “{” 和将在数据区截断的空对象。
+const bundles = [
+  'UEsDBBQAAAAAAAAAIVyPk8kxJQAAACUAAAALAAAAYnVuZGxlLmpzb257ICJuYW1lIjogIuekuuS+iyIsICJ2ZXJzaW9uIjogIjEiIH0KUEsBAhQAFAAAAAAAAAAhXI+TyTElAAAAJQAAAAsAAAAAAAAAAAAAAIABAAAAAGJ1bmRsZS5qc29uUEsFBgAAAAABAAEAOQAAAE4AAAAAAA==',
+  'UEsDBBQAAAAAAAAAIVyDFtyMAQAAAAEAAAAIAAAAaW5kZXguanN4UEsBAhQAFAAAAAAAAAAhXIMW3IwBAAAAAQAAAAgAAAAAAAAAAAAAAIABAAAAAGluZGV4LmpzUEsFBgAAAAABAAEANgAAACcAAAAAAA==',
+  'UEsDBBQAAAAAAAAAIVw5R9UVAQAAAAEAAAALAAAAYnVuZGxlLmpzb257UEsBAhQAFAAAAAAAAAAhXDlH1RUBAAAAAQAAAAsAAAAAAAAAAAAAAIABAAAAAGJ1bmRsZS5qc29uUEsFBgAAAAABAAEAOQAAACoAAAAAAA==',
+  'UEsDBBQAAAAAAAAAIVxDv6ajAgAAAAIAAAALAAAAYnVuZGxlLmpzb257fVBLAQIUABQAAAAAAAAAIVxDv6ajAgAAAAIAAAALAAAAAAAAAAAAAACAAQAAAABidW5kbGUuanNvblBLBQYAAAAAAQABADkAAAArAAAAAAA=',
+].map(value => Buffer.from(value, 'base64'));
 
 let dir: string;
 beforeEach(() => {
@@ -21,7 +29,7 @@ test('/runtime 读包方法可独立传递，保留同步返回值和原始清�
   const path = join(dir, 'demo.ohb');
   const text = '{ "name": "示例", "version": "1" }\n';
   assert.equal(BUNDLE_MANIFEST_ENTRY, 'bundle.json');
-  writeFileSync(path, Zip.zipStore([{ name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from(text) }]));
+  writeFileSync(path, bundles[0]!);
   const result: BundleReadResult = readFiles(path);
   assert.deepEqual(result, { ok: true, files: new Map([['bundle.json', text]]) });
   assert.deepEqual(readManifestJson(path), { ok: true, json: { name: '示例', version: '1' } });
@@ -33,9 +41,9 @@ test('/runtime 读包方法可独立传递，保留同步返回值和原始清�
 test('/runtime 损坏、缺清单和非法 JSON 均拒绝，宽松私有源也不会安装', async () => {
   const invalid = [
     ['a.ohb', Buffer.alloc(0), /未解析到任何条目/u],
-    ['b.ohb', Zip.zipStore([{ name: 'index.js', data: Buffer.from('x') }]), /缺 bundle\.json/u],
-    ['c.ohb', Zip.zipStore([{ name: 'bundle.json', data: Buffer.from('{') }]), /不是合法 JSON/u],
-    ['d.ohb', Zip.zipStore([{ name: 'bundle.json', data: Buffer.from('{}') }]).subarray(0, 41), /长度越界/u],
+    ['b.ohb', bundles[1]!, /缺 bundle\.json/u],
+    ['c.ohb', bundles[2]!, /不是合法 JSON/u],
+    ['d.ohb', bundles[3]!.subarray(0, 41), /长度越界/u],
   ] as const;
   for (const [name, bytes, reason] of invalid) {
     const path = join(dir, name);

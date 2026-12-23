@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
+import { AutoApproval, MemoryStorage, PassthroughSandbox } from '../../src/index.ts';
 import { CapabilityLedger } from '../../src/kernel/security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../../src/kernel/security/capflowPolicy.ts';
 import { subagentRuntimeFactory } from '../../src/kernel/subagent/subagentRuntimeFactory.ts';
@@ -73,9 +74,9 @@ test('m106-inherited-cfi-window: 委托边携带接线——factory 注入 capfl
     model: { name: 'stub', generate: async () => ({ text: '', toolCalls: [], finishReason: 'stop', usageTokens: 1 }) },
     tools: { name: 'stub', list: () => [], execute: async (c: { id: string }) => ({ callId: c.id, ok: true, output: '' }) },
     events: new SilentEventPort(),
-    approvals: { decide: async () => ({ status: 'approved' as const }) },
-    sandbox: { wrap: async (cmd: string) => cmd },
-    storage: { name: 'memory', append: async () => {}, eventsOf: async () => [] },
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    storage: new MemoryStorage(),
     spill: { name: 'stub', spill: async () => ({ id: 's', bytes: 0 }), read: async () => undefined },
     spiller: { apply: async (_t: string, r: unknown) => r },
   } as unknown as SubagentPortsShape;

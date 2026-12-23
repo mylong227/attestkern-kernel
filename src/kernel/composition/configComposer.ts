@@ -15,6 +15,8 @@ import type { ConfigSlice } from '../config/slices/configSlice.ts';
  * 错误带机读码 CONFIG_ERROR 并附切片 id 便于定位。相同输入产出相同的冻结快照。
  */
 export class ConfigComposer {
+  private readonly ids: ReadonlySet<string>;
+
   /**
    * @param slices 已登记切片（id 唯一；重复 id 启动即失败）。
    */
@@ -26,6 +28,7 @@ export class ConfigComposer {
       }
       ids.add(slice.id);
     }
+    this.ids = ids;
   }
 
   /**
@@ -34,9 +37,12 @@ export class ConfigComposer {
    * @returns 只读快照（每字段已解析、已填默认、已跨字段校验）。
    */
   public compose(raw: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+    for (const id of Object.keys(raw)) {
+      if (!this.ids.has(id)) throw new AttestError(ErrorCode.CONFIG_ERROR, `未知配置切片: ${id}`);
+    }
     const snapshot: Record<string, unknown> = {};
     for (const slice of this.slices) {
-      const input = raw[slice.id] ?? {};
+      const input = raw[slice.id] === undefined ? {} : raw[slice.id];
       snapshot[slice.id] = Object.freeze(slice.parseConfig(input));
     }
     return Object.freeze(snapshot);

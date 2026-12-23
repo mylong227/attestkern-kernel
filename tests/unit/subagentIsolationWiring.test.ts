@@ -42,6 +42,25 @@ const factoryPortsOf = (workspaceRoot: string, sandbox: unknown): SubagentPortsS
     longTermMemory: undefined,
   }) as unknown as SubagentPortsShape;
 
+test('子代理在安装失败和正常关闭时都保留父级存储', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-subagent-ports-'));
+  try {
+    let closes = 0;
+    const storage = Object.assign(new MemoryStorage(), { close: () => { closes += 1; } });
+    const ports = { ...factoryPortsOf(root, { check: async () => ({ allowed: true }) }), storage };
+    const factory = new SubagentRuntimeFactory();
+    assert.throws(() => factory.build(ports, ports.tools, undefined as never, 2), /port.events/u);
+    const child = factory.build(ports, ports.tools, ports.events, 2);
+    assert.equal(child.storage, storage);
+    assert.equal(child.contextCacheReadout, undefined);
+    assert.equal(child.budgetDegrade, undefined);
+    await child.dispose?.();
+    assert.equal(closes, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('R4/p09-1：rescope 后的沙箱是 runtime/gate/container 的同一实例', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-subagent-sandbox-'));
   try {

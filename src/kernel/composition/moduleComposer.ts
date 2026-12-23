@@ -1,4 +1,6 @@
-import { z } from 'zod';
+import type { RuntimeStartupPolicy } from '../../contracts/ports/runtime/runtimeStartupPolicy.ts';
+import type { RuntimeModulePorts } from '../../contracts/ports/composition/runtimeModulePorts.ts';
+import type { z } from 'zod';
 
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { ModuleContext } from '../../contracts/ports/composition/moduleContext.ts';
@@ -18,8 +20,8 @@ import type { ModuleContribution } from './moduleContribution.ts';
  * 不读 env、不 import 具体 adapter/receipts/context 实现（AGENTS.md §2/§3、ADR-001）。
  */
 export class ModuleComposer {
-  private readonly portNames: ReadonlySet<string>;
-  private readonly sliceIds: ReadonlySet<string>;
+  private readonly ports: ReadonlySet<ServiceKeyLike<unknown>>;
+  private readonly slices: ReadonlySet<ConfigSlice<z.ZodType>>;
 
   /**
    * @param manifest 静态清单（代码内 frozen 数据，不扫描目录）。
@@ -31,8 +33,14 @@ export class ModuleComposer {
     knownPorts: ReadonlyArray<ServiceKeyLike<unknown>>,
     knownSlices: ReadonlyArray<ConfigSlice<z.ZodType>>,
   ) {
-    this.portNames = new Set(knownPorts.map((port) => port.name));
-    this.sliceIds = new Set(knownSlices.map((slice) => slice.id));
+    if (knownPorts.length !== new Set(knownPorts.map(port => port.name)).size) {
+      throw new AttestError(ErrorCode.ALREADY_EXISTS, '端口令牌重复注册');
+    }
+    if (knownSlices.length !== new Set(knownSlices.map(slice => slice.id)).size) {
+      throw new AttestError(ErrorCode.ALREADY_EXISTS, '配置切片重复注册');
+    }
+    this.ports = new Set(knownPorts);
+    this.slices = new Set(knownSlices);
   }
 
   /**
@@ -40,6 +48,11 @@ export class ModuleComposer {
    * @throws AttestError 重复/缺失/环/错误 token/未知配置键。
    */
   public validate(): void {
+    this.installOrder();
+  }
+
+  /** 有环、重复或缺失的依赖不能产生可用的安装顺序。 */
+  public installOrder(): ReadonlyArray<string> {
     const ids = new Set<string>();
     const sliceOwners = new Set<string>();
     for (const module of this.manifest) {
@@ -51,17 +64,6 @@ export class ModuleComposer {
       this.validatePorts(module);
     }
     this.validateDependencies(ids);
-    if (ModuleComposer.topoOrder(this.manifest) === undefined) {
-      throw new AttestError(ErrorCode.CONFIG_ERROR, '模块依赖存在环');
-    }
-  }
-
-  /**
-   * 依赖拓扑序（Kahn）——先依赖、后消费者；同层保持清单声明序。
-   * @throws AttestError 清单非法（validate 未通过或存在环）。
-   * @returns 模块 id 安装顺序。
-   */
-  public installOrder(): ReadonlyArray<string> {
     const order = ModuleComposer.topoOrder(this.manifest);
     if (order === undefined) {
       throw new AttestError(ErrorCode.CONFIG_ERROR, '模块依赖存在环或缺失依赖');
@@ -78,13 +80,51 @@ export class ModuleComposer {
   public install(
     config: Readonly<Record<string, unknown>>,
     portOf: <T>(token: ServiceKeyLike<T>) => T,
-  ): ModuleContext {
-    this.validate();
-    const context: ModuleContext = Object.freeze({ config, port: portOf });
-    const byId = new Map(this.manifest.map((module) => [module.id, module]));
-    for (const id of this.installOrder()) {
-      byId.get(id)?.installer?.(context);
+    startup?: RuntimeStartupPolicy,
+  ) {
+    const order = this.installOrder();
+    const ids = new Set(Array.from(this.slices, slice => slice.id));
+    for (const id of Object.keys(config)) {
+      if (!ids.has(id)) throw new AttestError(ErrorCode.CONFIG_ERROR, `未知配置切片: ${id}`);
     }
+    let active: ModuleContribution | undefined;
+    const port = <T>(token: ServiceKeyLike<T>): T => {
+      if (!this.ports.has(token)) throw new AttestError(ErrorCode.NOT_CONFIGURED, `未知端口令牌: ${token.name}`);
+      if (active && !active.requiredPorts.includes(token) && !active.optionalPorts.includes(token)) {
+        throw new AttestError(ErrorCode.NOT_CONFIGURED, `模块 ${active.id} 未声明端口: ${token.name}`);
+      }
+      return portOf(token);
+    };
+    for (const module of this.manifest) {
+      for (const token of module.requiredPorts) {
+        if (port(token) == null) {
+          throw new AttestError(ErrorCode.NOT_CONFIGURED, `模块 ${module.id} 必需端口未绑定: ${token.name}`);
+        }
+      }
+    }
+    const ports: Partial<RuntimeModulePorts> = {};
+    const context: ModuleContext & { readonly ports: Partial<RuntimeModulePorts> } = Object.freeze({
+      config: Object.isFrozen(config) ? config : Object.freeze({ ...config }),
+      port,
+      get ports() {
+        if (active) throw new AttestError(ErrorCode.NOT_CONFIGURED, '安装期间不能读取未完成的端口集合');
+        return ports;
+      },
+    });
+    const byId = new Map(this.manifest.map(module => [module.id, module]));
+    for (const id of order) {
+      active = byId.get(id);
+      const contribution = active?.installer?.(context, startup);
+      active = undefined;
+      if (contribution === undefined) continue;
+      for (const key of Object.keys(contribution)) {
+        if (Object.hasOwn(ports, key)) {
+          throw new AttestError(ErrorCode.ALREADY_EXISTS, `模块 ${id} 重复提供端口: ${key}`);
+        }
+      }
+      Object.assign(ports, contribution);
+    }
+    Object.freeze(ports);
     return context;
   }
 
@@ -94,7 +134,7 @@ export class ModuleComposer {
       if (seen.has(slice.id)) {
         throw new AttestError(ErrorCode.ALREADY_EXISTS, `配置切片重复归属: ${slice.id}`);
       }
-      if (!this.sliceIds.has(slice.id)) {
+      if (!this.slices.has(slice)) {
         throw new AttestError(ErrorCode.CONFIG_ERROR, `模块 ${module.id} 引用未知配置切片: ${slice.id}`);
       }
       seen.add(slice.id);
@@ -103,23 +143,13 @@ export class ModuleComposer {
 
   /** 校验单模块端口：模块内不重复、required/optional 不重叠、token 已注册（错误 token fail-closed）。 */
   private validatePorts(module: ModuleContribution): void {
-    const requiredNames = module.requiredPorts.map((port) => port.name);
-    const optionalNames = module.optionalPorts.map((port) => port.name);
-    // 先按原始长度查重（Set 会抹掉重复，不能先去重再比）。
-    const allNames = [...requiredNames, ...optionalNames];
-    if (allNames.length !== new Set(allNames).size) {
+    const declared = [...module.requiredPorts, ...module.optionalPorts];
+    if (declared.length !== new Set(declared.map(port => port.name)).size) {
       throw new AttestError(ErrorCode.ALREADY_EXISTS, `模块 ${module.id} 端口声明重复`);
     }
-    const required = new Set(requiredNames);
-    const optional = new Set(optionalNames);
-    for (const name of required) {
-      if (!this.portNames.has(name)) {
-        throw new AttestError(ErrorCode.NOT_CONFIGURED, `模块 ${module.id} 必需端口未注册: ${name}`);
-      }
-    }
-    for (const name of optional) {
-      if (!this.portNames.has(name)) {
-        throw new AttestError(ErrorCode.NOT_CONFIGURED, `模块 ${module.id} 可选端口令牌未注册: ${name}`);
+    for (const token of declared) {
+      if (!this.ports.has(token)) {
+        throw new AttestError(ErrorCode.NOT_CONFIGURED, `模块 ${module.id} 端口令牌未注册: ${token.name}`);
       }
     }
   }
@@ -127,6 +157,10 @@ export class ModuleComposer {
   /** 校验依赖：每条 requires 指向已登记模块（缺失依赖 fail-closed）。 */
   private validateDependencies(ids: ReadonlySet<string>): void {
     for (const module of this.manifest) {
+      const dependencies = [...module.requires, ...(module.optionalRequires ?? [])];
+      if (new Set(dependencies).size !== dependencies.length) {
+        throw new AttestError(ErrorCode.ALREADY_EXISTS, `模块 ${module.id} 依赖重复`);
+      }
       for (const dep of module.requires) {
         if (!ids.has(dep)) {
           throw new AttestError(ErrorCode.NOT_CONFIGURED, `模块 ${module.id} 依赖未知模块: ${dep}`);
@@ -148,22 +182,26 @@ export class ModuleComposer {
       outgoing.set(id, []);
     }
     for (const module of manifest) {
-      for (const dep of module.requires) {
+      for (const dep of [...module.requires, ...(module.optionalRequires ?? []).filter(id => indegree.has(id))]) {
         if (!indegree.has(dep)) return undefined;
         indegree.set(module.id, (indegree.get(module.id) ?? 0) + 1);
         outgoing.get(dep)?.push(module.id);
       }
     }
-    const ready = ids.filter((id) => indegree.get(id) === 0);
+    let ready = ids.filter(id => indegree.get(id) === 0);
     const order: string[] = [];
-    for (let index = 0; index < ready.length; index += 1) {
-      const id = ready[index] as string;
-      order.push(id);
-      for (const next of outgoing.get(id) ?? []) {
-        const remaining = (indegree.get(next) ?? 0) - 1;
-        indegree.set(next, remaining);
-        if (remaining === 0) ready.push(next);
+    const rank = new Map(ids.map((id, index) => [id, index]));
+    while (ready.length > 0) {
+      const layer: string[] = [];
+      for (const id of ready) {
+        order.push(id);
+        for (const next of outgoing.get(id) ?? []) {
+          const remaining = indegree.get(next)! - 1;
+          indegree.set(next, remaining);
+          if (remaining === 0) layer.push(next);
+        }
       }
+      ready = layer.sort((a, b) => rank.get(a)! - rank.get(b)!);
     }
     return order.length === ids.length ? order : undefined;
   }

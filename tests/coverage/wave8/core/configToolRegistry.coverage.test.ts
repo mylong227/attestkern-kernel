@@ -1,5 +1,5 @@
 /**
- * wave8 / core：`ConfigToolRegistry` 的条件装配分支与装饰器探针盲区。
+ * wave8 / core：内置工具包的条件装配分支与装饰器探针盲区。
  *
  * 只装配、不执行真实副作用工具；被调用的两个 handler 分别是「空命令的交互 shell」
  * 与「LSP 能力桩」，都不起子进程 / 不联网。临时目录前缀 `attestkern-cov-aa-`。
@@ -12,7 +12,8 @@ import { afterEach, beforeEach, test } from 'vitest';
 
 import { AdapterCombinationGuard } from '../../../../src/embed.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
-import { ConfigToolRegistry } from '../../../../src/kernel/config/configToolRegistry.ts';
+import { BuiltinTools } from '../../../../src/kernel/composition/tools/builtinTools.ts';
+import { WriteChecks } from '../../../../src/kernel/composition/tools/writeChecks.ts';
 import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
@@ -122,25 +123,12 @@ const lspOf = (): LspPort => {
 test('defaultTools：缺 planMode / 无 diagnostics 的 LSP ⇒ 条件注册不抛（缺省 false）', () => {
   const workspaceRoot = join(root, 'minimal');
   const config = configOf(workspaceRoot);
-  const result = ConfigToolRegistry.defaultTools(
-    seedOf(config, workspaceRoot),
-    undefined,
-    undefined,
-    {
-      todo: config.todo,
-      plan: config.plan,
-      userResponder: config.userResponder,
-      planMode: false,
-      scratchpad: config.scratchpad,
-    },
-    discoveryOf(),
-    retrievalOf(),
-    undefined,
-    config.longTermMemory,
-    undefined,
-    { name: 'lsp-min' } as unknown as LspPort,
-    undefined,
-  );
+  const result = new BuiltinTools().assemble(seedOf(config, workspaceRoot), {
+    todo: config.todo, plan: config.plan, userResponder: config.userResponder,
+    scratchpad: config.scratchpad, longTermMemory: config.longTermMemory,
+    discovery: discoveryOf(), retrieval: retrievalOf(),
+    lsp: { name: 'lsp-min' } as unknown as LspPort,
+  });
   const names = result.registry.list().map((definition) => definition.name);
   assert.ok(names.includes('lsp_go_to_definition'));
   assert.equal(names.some((name) => name === 'lsp_diagnostics'), false, '无 diagnostics 能力时不得挂死工具');
@@ -150,25 +138,11 @@ test('defaultTools：LSP 全能力 ⇒ diagnostics/code_actions/workspace_symbol
   const workspaceRoot = join(root, 'full');
   const config = configOf(workspaceRoot);
   const lsp = lspOf();
-  const result = ConfigToolRegistry.defaultTools(
-    seedOf(config, workspaceRoot),
-    undefined,
-    undefined,
-    {
-      todo: config.todo,
-      plan: config.plan,
-      userResponder: config.userResponder,
-      planMode: false,
-      scratchpad: config.scratchpad,
-    },
-    discoveryOf(),
-    retrievalOf(),
-    undefined,
-    config.longTermMemory,
-    undefined,
-    lsp,
-    undefined,
-  );
+  const result = new BuiltinTools().assemble(seedOf(config, workspaceRoot), {
+    todo: config.todo, plan: config.plan, userResponder: config.userResponder,
+    scratchpad: config.scratchpad, longTermMemory: config.longTermMemory,
+    discovery: discoveryOf(), retrieval: retrievalOf(), lsp,
+  });
   const context = { sessionId: 'sess-aa', workspaceRoot, cwd: workspaceRoot } as never;
   const calls: readonly { readonly name: string; readonly args: Record<string, unknown> }[] = [
     { name: 'lsp_diagnostics', args: { file: join(workspaceRoot, 'src', 'a.ts') } },
@@ -185,25 +159,11 @@ test('defaultTools：LSP 全能力 ⇒ diagnostics/code_actions/workspace_symbol
 test('registerCoreTools：空命令的交互 shell handler 可调用且返回失败（不起进程）', async () => {
   const workspaceRoot = join(root, 'shell');
   const config = configOf(workspaceRoot);
-  const result = ConfigToolRegistry.defaultTools(
-    seedOf(config, workspaceRoot),
-    undefined,
-    undefined,
-    {
-      todo: config.todo,
-      plan: config.plan,
-      userResponder: config.userResponder,
-      planMode: false,
-      scratchpad: config.scratchpad,
-    },
-    discoveryOf(),
-    retrievalOf(),
-    undefined,
-    config.longTermMemory,
-    undefined,
-    undefined,
-    undefined,
-  );
+  const result = new BuiltinTools().assemble(seedOf(config, workspaceRoot), {
+    todo: config.todo, plan: config.plan, userResponder: config.userResponder,
+    scratchpad: config.scratchpad, longTermMemory: config.longTermMemory,
+    discovery: discoveryOf(), retrieval: retrievalOf(),
+  });
   const context = { sessionId: 'sess-aa', workspaceRoot, cwd: workspaceRoot } as never;
   const outcome = await result.port.execute(
     { id: 'call-aa', name: 'shell_interactive', arguments: { command: '' } } as never,
@@ -219,12 +179,10 @@ test('withSelfVerify：写源码但缺 content ⇒ 假完成探针直接放行�
     list: () => [],
     execute: async (call) => ({ callId: call.id, ok: true, output: 'written' }),
   };
-  const decorated = ConfigToolRegistry.withSelfVerify(
-    inner,
-    SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 0 }),
-    join(root, 'self-verify'),
-    { run: async () => ({ exitCode: 0, output: 'ok', timedOut: false }) } as never,
-  );
+  const decorated = WriteChecks.withSelfVerify(inner, join(root, 'self-verify'), {
+    policy: SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 0 }),
+    runner: { run: async () => ({ exitCode: 0, output: 'ok', timedOut: false }) },
+  });
   const outcome = await decorated.execute(
     { id: 'call-1', name: 'write_file', arguments: { path: join(root, 'self-verify', 'src', 'a.ts') } },
     { sessionId: 'sess-aa', workspaceRoot: join(root, 'self-verify'), cwd: root } as never,
@@ -240,19 +198,12 @@ test('withSelfVerify：注入 verdictTrace + 占位符内容 ⇒ 假完成回灌
     list: () => [],
     execute: async (call) => ({ callId: call.id, ok: true, output: 'written' }),
   };
-  const decorated = ConfigToolRegistry.withSelfVerify(
-    inner,
-    SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 0 }),
-    join(root, 'trace-verify'),
-    { run: async () => ({ exitCode: 0, output: 'ok', timedOut: false }) } as never,
-    undefined,
-    'shadow',
-    {
-      record: (entry: unknown) => {
-        records.push(entry);
-      },
-    } as never,
-  );
+  const decorated = WriteChecks.withSelfVerify(inner, join(root, 'trace-verify'), {
+    policy: SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 0 }),
+    runner: { run: async () => ({ exitCode: 0, output: 'ok', timedOut: false }) },
+    verdictMode: 'shadow',
+    verdictTrace: { name: 'probe', record: entry => { records.push(entry); } },
+  });
   const outcome = await decorated.execute(
     {
       id: 'call-3',
@@ -274,12 +225,10 @@ test('withSelfVerify：干净源码 ⇒ 假完成探针返回 undefined（无回
     list: () => [],
     execute: async (call) => ({ callId: call.id, ok: true, output: 'written' }),
   };
-  const decorated = ConfigToolRegistry.withSelfVerify(
-    inner,
-    SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 0 }),
-    join(root, 'clean-verify'),
-    { run: async () => ({ exitCode: 0, output: 'ok', timedOut: false }) } as never,
-  );
+  const decorated = WriteChecks.withSelfVerify(inner, join(root, 'clean-verify'), {
+    policy: SelfVerifyPolicy.from({ command: 'node -e 0', cooldownMs: 0 }),
+    runner: { run: async () => ({ exitCode: 0, output: 'ok', timedOut: false }) },
+  });
   const outcome = await decorated.execute(
     {
       id: 'call-2',

@@ -29,13 +29,14 @@ export class EnvelopeSignature {
    * 复核方只能从**未受保护**的信封读算法/密钥标识。v2 把两者纳入签名输入。
    */
   public static async sign(value: unknown, signer: ReceiptSigner): Promise<ReceiptSignature> {
+    const { alg, kid } = signer;
     const signature = await signer.sign(
-      Buffer.from(Jcs.serialize(EnvelopeSignature.coveredValue(value, signer.alg, signer.kid)), 'utf8'),
+      Buffer.from(Jcs.serialize(EnvelopeSignature.coveredValue(value, alg, kid)), 'utf8'),
     );
     return {
       version: 2,
-      alg: signer.alg,
-      kid: signer.kid,
+      alg,
+      kid,
       value: Buffer.from(signature).toString('base64url'),
     };
   }

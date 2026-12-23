@@ -228,6 +228,8 @@ try {
 内部模块新增的符号不会自动对宿主公开。新代码优先用顶层 `@attestkern/kernel` 稳定入口，
 其他能力按用途从 `/eval`、`/receipts`、`/embed` 等子路径导入。
 
+阶段 4.1 保留 `new StepRunner(input: StepRunnerDeps)` 的旧调用方式与可选字段。声明文件中的三参数重载标为 `@internal`，只用于内核回合装配。宿主通过 `AttestKernel.create` 和 `runTask` 执行任务。运行时维护者在旧入口调用方迁完、弃用期结束后移除单参数转换。参见[回合执行](modules/runtime-core.md)。
+
 [宿主示例](../examples/host-integration/README.md)已迁离 `/runtime` 和 `/adapters`。测试仍有旧入口引用，见[使用统计](modules/README.md#仓内入口引用)。
 架构负责人按[导入迁移对照表](#导入迁移对照表)跟进。已列明替代的旧宿主接口从替代方案正式发布并公告弃用起保留一个完整的 minor 版本。其他尚无替代的接口单独评估。
 待存量调用迁完、稳定入口签名快照和宿主用例覆盖所需能力后，计划在 1.0 前移除 `src/runtimePublic.ts` 和

@@ -78,7 +78,9 @@ export class RuntimeLimits {
       for (const [key, bounds] of Object.entries(LIMIT_SCHEMA[section])) {
         if (values[key] !== undefined) continue;
         const path = `${section}.${key}`;
-        const strict = this.entries.get(path)?.env;
+        const entry = this.entries.get(path);
+        if (!entry) throw new AttestError(ErrorCode.CONFIG_ERROR, `defaults/limits.json 缺少 ${path}`);
+        const strict = entry.env;
         const name = strict ?? LEGACY_LIMIT_ENV[path];
         if (name === undefined) continue;
         const raw = env[name]?.trim();

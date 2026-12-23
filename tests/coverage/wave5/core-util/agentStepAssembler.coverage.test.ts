@@ -23,7 +23,7 @@ import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorde
 import { SteeringQueue } from '../../../../src/kernel/core/steering/steeringQueue.ts';
 import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
 import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
-import { RetrievalContextSupplyFactory } from '../../../../src/kernel/composition/retrievalContextSupplyFactory.ts';
+import { RetrievalContextSupplyFactory } from '../../../../src/kernel/context/retrievalContextSupplyFactory.ts';
 import { RepoMapInjectorFactory } from '../../../../src/kernel/composition/repoMapInjectorFactory.ts';
 import { taintEvaluator, ctaAttestationBuilder, delegationChain, conformalSnapshotId, riskScorer } from '../../../fixtures/corePorts4d6.ts';
 import type { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
@@ -91,7 +91,7 @@ const recorderOf = (): SessionRecorder =>
 const turnOf = (overrides: Record<string, unknown> = {}): never =>
   ({
     recorder: recorderOf(),
-    cancel: new CancellationToken(),
+    signal: new CancellationToken().toAbortSignal(),
     persister: {},
     reasoningEffort: 'high',
     policySnapshotHash: 'policy-hash',

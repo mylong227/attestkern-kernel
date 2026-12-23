@@ -55,7 +55,7 @@
 | `spillMaxInlineBytes` | 工具 B | — | 16384 字节。两项均未设时 read_file 特例 49152 | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 创建 ToolResultSpiller 的内联阈值 | [toolResultSpillerFailureSemantics](../tests/unit/toolResultSpillerFailureSemantics.test.ts)（间接） |
 | `spillPreviewBytes` | 工具 B | — | 2048 字节。两项均未设时 read_file 特例 8192，另检查预览上限 | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 配置外溢结果预览长度 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
 | `spillMaxFiles` | 存储 B | — | FileSpill 的 DEFAULT_SPILL_MAX_FILES 为 512 | [configBuilder](../src/kernel/config/configBuilder.ts) → [fileSpill](../src/kernel/adapters/spill/fileSpill.ts) 限制保留文件数 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
-| `workers` | 扩展 A | — | 未注入不注册 delegate | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) → [configToolRegistry](../src/kernel/config/configToolRegistry.ts) 决定委派工具可用性 | [configToolRegistry.coverage](../tests/coverage/wave2/assembly-memory/configToolRegistry.coverage.test.ts) |
+| `workers` | 扩展 A | — | 未注入不注册 delegate | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) → [agentTools](../src/kernel/composition/tools/agentTools.ts) 决定委派工具可用性 | [configToolRegistry.coverage](../tests/coverage/wave2/assembly-memory/configToolRegistry.coverage.test.ts) |
 | `subagentMaxDepth` | 扩展 B | — | subagentTypes 默认 2 | [configBuilder](../src/kernel/config/configBuilder.ts) → [subagentOrchestrator](../src/kernel/subagent/subagentOrchestrator.ts) 限制委派深度 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `subagentConcurrency` | 扩展 B | — | subagentTypes 默认 16 | [configBuilder](../src/kernel/config/configBuilder.ts) → [subagentOrchestrator](../src/kernel/subagent/subagentOrchestrator.ts) 限制子任务并发 | [subagentOrchestrator.coverage](../tests/coverage/wave2/protocols-derive/subagentOrchestrator.coverage.test.ts) |
 | `subagentMaxSteps` | 扩展 B | — | subagentTypes 默认 200，与主任务 maxSteps 分开 | [configBuilder](../src/kernel/config/configBuilder.ts) → [subagentOrchestrator](../src/kernel/subagent/subagentOrchestrator.ts) 决定子任务步数 | [subagentIsolationWiring](../tests/unit/subagentIsolationWiring.test.ts)（间接） |
@@ -69,11 +69,11 @@
 | `native` | 工具 B | — | 未显式启用不走原生工具后端 | [runtime](../src/kernel/composition/runtime.ts) 决定是否创建原生后端 | [compositionDisposeRepoMap](../tests/unit/compositionDisposeRepoMap.test.ts) |
 | `planMode` | 安全 B | — | false | [toolGate](../src/kernel/core/toolGate.ts) 按计划状态限制写操作 | [embedOneCall](../tests/contract/embedOneCall.test.ts) |
 | `userResponder` | 宿主 A | — | 显式端口 > 已启用的工作台 > 按 TTY 选 Console 或 Default | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) → [askUserTool](../src/kernel/adapters/tool/plan/askUserTool.ts) 获取用户答复 | [cancellationPropagation](../tests/contract/cancellationPropagation.test.ts) |
-| `todo` | 工具 A | — | MemoryTodo | [configToolRegistry](../src/kernel/config/configToolRegistry.ts) 提供待办读写工具 | [configToolRegistry.coverage](../tests/coverage/wave8/core/configToolRegistry.coverage.test.ts) |
-| `plan` | 工具 A | — | MemoryPlan | [configToolRegistry](../src/kernel/config/configToolRegistry.ts) 提供计划和审批工具 | [planToolFamily.coverage](../tests/coverage/wave5/tools/planToolFamily.coverage.test.ts) |
-| `deferredTools` | 工具 B | — | 仅传入非空清单时调用 markDeferred | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) → [configToolRegistry](../src/kernel/config/configToolRegistry.ts) 确定延迟暴露的工具 | [configToolRegistry.coverage](../tests/coverage/wave2/assembly-memory/configToolRegistry.coverage.test.ts) |
+| `todo` | 工具 A | — | MemoryTodo | [agentTools](../src/kernel/composition/tools/agentTools.ts) 提供待办读写工具 | [configToolRegistry.coverage](../tests/coverage/wave8/core/configToolRegistry.coverage.test.ts) |
+| `plan` | 工具 A | — | MemoryPlan | [agentTools](../src/kernel/composition/tools/agentTools.ts) 提供计划和审批工具 | [planToolFamily.coverage](../tests/coverage/wave5/tools/planToolFamily.coverage.test.ts) |
+| `deferredTools` | 工具 B | — | 仅传入非空清单时调用 markDeferred | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) → [builtinTools](../src/kernel/composition/tools/builtinTools.ts) 确定延迟暴露的工具 | [configToolRegistry.coverage](../tests/coverage/wave2/assembly-memory/configToolRegistry.coverage.test.ts) |
 | `retrieval` | 上下文 A | — | Bm25MemoryIndex | [retrievalContextSupply](../src/kernel/context/retrievalContextSupply.ts) 按查询检索候选内容 | [bm25MemoryIndexIdempotent](../tests/unit/bm25MemoryIndexIdempotent.test.ts) |
-| `escalation` | 安全 A | `approval` | 缺省 DenyEscalation，文件同名值是策略名 | [configToolRegistry](../src/kernel/config/configToolRegistry.ts) 配置提权请求的裁决端口 | [approvalTimeout](../tests/unit/approvalTimeout.test.ts) |
+| `escalation` | 安全 A | `approval` | 缺省 DenyEscalation，文件同名值是策略名 | [executionTools](../src/kernel/composition/tools/executionTools.ts) 配置提权请求的裁决端口 | [approvalTimeout](../tests/unit/approvalTimeout.test.ts) |
 | `elevatedSandbox` | 安全 A | `sandbox` | 未注入使用 FAIL_CLOSED_ELEVATED_SANDBOX | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 阻止无提权沙箱时放行 | [approvalTimeout](../tests/unit/approvalTimeout.test.ts) |
 | `approvalCache` | 安全 B | — | 只有 true 才包装审批端口 | [configBuilder](../src/kernel/config/configBuilder.ts) 决定是否使用 CachedApproval | [adapterCombinationGuard](../tests/contract/adapterCombinationGuard.test.ts) |
 | `approvalCacheMaxEntries` | 安全 B | — | 仅启用缓存时有效，CachedApproval 默认 256 | [configBuilder](../src/kernel/config/configBuilder.ts) → [cachedApproval](../src/kernel/adapters/approval/cachedApproval.ts) 限制审批缓存条数 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
@@ -101,8 +101,8 @@
 | `turnDiff` | 工具 B | — | 除显式 false 外开启 | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 决定是否创建变更跟踪器与钩子 | [turnDiffReset](../tests/unit/turnDiffReset.test.ts) |
 | `auditRecords` | 审计 B | — | AttestKernel 缺省 true，直接核心路径按显式 true 判断 | [toolCallAuditTrail](../src/kernel/core/loop/toolCallAuditTrail.ts) 按开关启用工具审计 | [auditWiring](../tests/contract/auditWiring.test.ts) |
 | `auditPrincipal` | 审计 A | — | 未提供标记主体缺失 | [toolCallAuditTrail](../src/kernel/core/loop/toolCallAuditTrail.ts) 写入工具审计的主体信息 | [auditWiring](../tests/contract/auditWiring.test.ts) |
-| `ctaMode` | 安全 B | — | AttestKernel 缺省 shadow，执行器未收到值时 off | [stepToolExecutor](../src/kernel/core/stepToolExecutor.ts) 确定上下文隔离裁决模式 | [auditWiring](../tests/contract/auditWiring.test.ts) |
-| `ctaStepUp` | 安全 A | — | 无外部升级回执。强制模式不得代为批准 | [stepToolExecutor](../src/kernel/core/stepToolExecutor.ts) 为隔离裁决提供升级凭据 | [auditWiring](../tests/contract/auditWiring.test.ts) |
+| `ctaMode` | 安全 B | — | AttestKernel 缺省 shadow，未指定时由装配层设为 off | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 确定上下文隔离裁决模式 | [auditWiring](../tests/contract/auditWiring.test.ts) |
+| `ctaStepUp` | 安全 A | — | 无外部升级回执。强制模式不得代为批准 | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 为隔离裁决提供升级凭据 | [auditWiring](../tests/contract/auditWiring.test.ts) |
 | `effectJournal` | 审计 B | — | AttestKernel 缺省 true，核心按显式 true 启用 | [agent](../src/kernel/core/agent.ts) 启用副作用记录与恢复 | [configOrphansWiring](../tests/unit/configOrphansWiring.test.ts) |
 | `mcpTasks` | 宿主 A | — | 未注入不声明任务能力 | [attestKernelAssembler](../src/kernel/bootstrap/attestKernelAssembler.ts) 向 MCP 服务提供任务端口 | [attestKernelAssembler.coverage](../tests/coverage/wave4/receipts-evolution/attestKernelAssembler.coverage.test.ts) |
 | `mcpCta` | 宿主 A | — | 无额外 CTA 端口 | [attestKernelAssembler](../src/kernel/bootstrap/attestKernelAssembler.ts) 向 MCP 服务提供隔离校验器 | [attestKernelAssembler.coverage](../tests/coverage/wave4/receipts-evolution/attestKernelAssembler.coverage.test.ts) |
@@ -120,7 +120,7 @@
 | `longTermMemory` | 上下文 A | — | 注入端口优先，否则创建 FileLongTermMemory，未给路径时不持久化 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 选择记忆后端 | [memoryGovernance](../tests/unit/memoryGovernance.test.ts) |
 | `longTermMemoryPath` | 上下文 A | — | 路径回退 .attestkern/longterm/memory.jsonl，只有显式指定才持久化 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 定位记忆文件及同目录的整理游标 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
 | `longTermMemoryGovernance` | 上下文 B | `memory` | 装配时除 false 外开启，覆盖存储层的环境回退 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 控制记忆治理 | [workspaceTrust](../tests/unit/workspaceTrust.test.ts) |
-| `longTermMemoryScope` | 上下文 B | — | 可省略，指定时不能是空白字符串 | [configToolRegistry](../src/kernel/config/configToolRegistry.ts) 约束记忆工具与提取器的作用域 | [subagentIsolationWiring](../tests/unit/subagentIsolationWiring.test.ts) |
+| `longTermMemoryScope` | 上下文 B | — | 可省略，指定时不能是空白字符串 | [memoryTools](../src/kernel/composition/tools/memoryTools.ts) 约束记忆工具与提取器的作用域 | [subagentIsolationWiring](../tests/unit/subagentIsolationWiring.test.ts) |
 | `memoryConsolidate` | 上下文 B | — | 显式 true 且有模型时创建提取器 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 控制自动整理记忆 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
 | `memoryConsolidateMaxFacts` | 上下文 B | — | MemoryExtractor 默认 8 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) → [memoryExtractor](../src/kernel/adapters/memory/memoryExtractor.ts) 限制每次提取的事实条数 | [memoryGovernance](../tests/unit/memoryGovernance.test.ts)（间接） |
 | `memoryIncludeToolOutput` | 上下文 B | — | false | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) → [memoryExtractor](../src/kernel/adapters/memory/memoryExtractor.ts) 决定提取时是否包含工具输出 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
@@ -137,7 +137,7 @@
 
 | 字段 | 归属 | 文件组 | 默认与优先级 | 消费点 | 相关测试 |
 | --- | --- | --- | --- | --- | --- |
-| `goalMaxIterations` | 扩展 B | — | goalRunner 的 DEFAULT_GOAL_MAX_ITERATIONS 为 10 | [configToolRegistry](../src/kernel/config/configToolRegistry.ts) 限制目标迭代次数 | [configToolRegistryLateBinding](../tests/unit/configToolRegistryLateBinding.test.ts) |
+| `goalMaxIterations` | 扩展 B | — | goalRunner 的 DEFAULT_GOAL_MAX_ITERATIONS 为 10 | [agentTools](../src/kernel/composition/tools/agentTools.ts) 限制目标迭代次数 | [configToolRegistryLateBinding](../tests/unit/configToolRegistryLateBinding.test.ts) |
 | `lspServer` | 工具 A | — | 不配置则不建服务，命令非空，根 URI 默认取工作区 | [configBuilder](../src/kernel/config/configBuilder.ts) 创建语言服务并应用 limits.lsp | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `live` | 宿主 A | — | 显式端口 > 包含 ConsoleLiveView 的 CompositeLiveView | [stepRunner](../src/kernel/core/stepRunner.ts) 接收流式输出 | [workbenchBridge](../tests/contract/workbenchBridge.test.ts) |
 | `evolution` | 扩展 A | — | 可直接注入，启用 RLVR 时由运行时构建 | [runtime](../src/kernel/composition/runtime.ts) 提供演化控制端口 | [runtimeEvolution.coverage](../tests/coverage/wave8/core/runtimeEvolution.coverage.test.ts) |
@@ -147,8 +147,8 @@
 | `retrievalContext` | 上下文 B | `context` | kernel/retrieval-context.json，缺省 off | [configSnapshotComposer](../src/kernel/composition/configSnapshotComposer.ts) → [retrievalContextSupply](../src/kernel/context/retrievalContextSupply.ts) 控制检索结果注入 | [configSectionValidators](../tests/coverage/config/configSectionValidators.test.ts) |
 | `semanticRecall` | 上下文 B | `context` | mode > 环境值 1 > kernel/semantic-recall.json 的 off | [configFactory](../src/kernel/config/configFactory.ts) → [embeddingStackAssembly](../src/kernel/config/embeddingStackAssembly.ts) 决定是否装配向量召回 | [semanticRecallConfig](../tests/unit/semanticRecallConfig.test.ts) |
 | `contextPolicy` | 上下文 B | `context` | kernel/context-policy.json | [stepContextBuilder](../src/kernel/core/stepContextBuilder.ts) 应用上下文裁剪与选择规则 | [contextPolicyConfig](../tests/unit/contextPolicyConfig.test.ts) |
-| `promptInjectionGuardWeakPolicy` | 安全 B | — | 缺省 block，可指定 observe | [stepToolExecutor](../src/kernel/core/stepToolExecutor.ts) 传递弱信号处置策略 | [toolResultPipeline.coverage](../tests/coverage/wave6/core/toolResultPipeline.coverage.test.ts) |
-| `promptInjectionGuardThresholds` | 安全 B | — | 外部与未知来源 1，文件 2，本地 3 | [stepToolExecutor](../src/kernel/core/stepToolExecutor.ts) 按来源传递判定阈值 | [promptInjectionThreshold](../tests/unit/promptInjectionThreshold.test.ts) |
+| `promptInjectionGuardWeakPolicy` | 安全 B | — | 缺省 block，可指定 observe | [toolResultPipeline](../src/kernel/core/loop/toolResultPipeline.ts) 应用弱信号处置策略 | [toolResultPipeline.coverage](../tests/coverage/wave6/core/toolResultPipeline.coverage.test.ts) |
+| `promptInjectionGuardThresholds` | 安全 B | — | 外部与未知来源 1，文件 2，本地 3 | [toolResultPipeline](../src/kernel/core/loop/toolResultPipeline.ts) 按来源应用判定阈值 | [promptInjectionThreshold](../tests/unit/promptInjectionThreshold.test.ts) |
 | `selfVerify` | 安全 B | — | 显式 enabled 才创建策略 | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) 决定是否启用自验证 | [configResidual.coverage](../tests/coverage/wave7/protocols/configResidual.coverage.test.ts) |
 | `decisionEngine` | 工具 B | `decision` | 缺省关闭，shadow 和 enforce 下 trace 缺省开启 | [patchCandidatesTool](../src/kernel/adapters/tool/fs/patchCandidatesTool.ts) 决定候选补丁的裁决模式与记录 | [decisionEngineInjection](../tests/unit/decisionEngineInjection.test.ts) |
 | `decisionEnginePort` | 工具 A | — | 未提供且已开启决策模式时启动拒绝 | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) 注入候选裁决端口 | [decisionEngineInjection](../tests/unit/decisionEngineInjection.test.ts) |
@@ -181,7 +181,7 @@
 | `capflowAssessor` | 安全 A | ConfigFactory 按 capflow 模式与策略装配 | [runWorkflowTool](../src/kernel/adapters/tool/workflow/runWorkflowTool.ts) 评估工作流的信息流 | [configPathAndLoad](../tests/unit/configPathAndLoad.test.ts) |
 | `capflowInheritedTask` | 安全 C | 子任务从 SubagentRuntimeFactory 继承，执行时截断 | [stepToolCapflow](../src/kernel/core/stepToolCapflow.ts) 约束下级任务的输入 | [inheritedCfiWindow](../tests/unit/inheritedCfiWindow.test.ts) |
 | `spiller` | 工具 A | CorePortsAssembler 用 spill 和内联阈值创建 ToolResultSpiller | [toolResultPipeline](../src/kernel/core/loop/toolResultPipeline.ts) 外置过长工具结果 | [toolResultSpillFailSoft](../tests/unit/toolResultSpillFailSoft.test.ts) |
-| `attachmentSpiller` | 存储 A | 仅有 JSONL 存储位置时构造 SessionAttachmentSpiller | [stepToolExecutor](../src/kernel/core/stepToolExecutor.ts) 外置会话附件 | [toolResultPipeline](../tests/unit/toolResultPipeline.test.ts) |
+| `attachmentSpiller` | 存储 A | 仅有 JSONL 存储位置时构造 SessionAttachmentSpiller | [toolResultPipeline](../src/kernel/core/loop/toolResultPipeline.ts) 外置会话附件 | [toolResultPipeline](../tests/unit/toolResultPipeline.test.ts) |
 | `discovery` | 工具 A | CorePortsAssembler 构造发现端口 | [toolSearchTool](../src/kernel/adapters/tool/meta/toolSearchTool.ts) 检索可用工具 | [toolSearch](../tests/unit/toolSearch.test.ts) |
 | `turnDiffTracker` | 工具 A | CorePortsAssembler 依 turnDiff 创建，false 时省略 | [runtime](../src/kernel/composition/runtime.ts) → [turnCompletionJudge](../src/kernel/core/loop/turnCompletionJudge.ts) 根据本轮变更执行完成检查 | [turnDiffReset](../tests/unit/turnDiffReset.test.ts) |
 | `hooks` | 工具 A | 随 turnDiff 装配的工具钩子 | [stepToolExecutor](../src/kernel/core/stepToolExecutor.ts) 在执行时运行钩子 | [turnDiffReset](../tests/unit/turnDiffReset.test.ts) |
@@ -189,13 +189,13 @@
 | `scratchpad` | 上下文 A | 工作区 FileScratchpad | [contextCompactor](../src/kernel/util/contextCompactor.ts) 压缩时保存草稿信息 | [configToolRegistryLateBinding](../tests/unit/configToolRegistryLateBinding.test.ts) |
 | `memoryExtractor` | 上下文 A | MemoryStackAssembler 按 memoryConsolidate 和模型装配 | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 提取并整理记忆 | [memoryExtractorPrompts](../tests/unit/memoryExtractorPrompts.test.ts) |
 | `budgetDegrade` | 模型 C | 预算路径提供的降级信号 | [repoMapInjector](../src/kernel/context/repoMapInjector.ts) 预算紧张时收缩仓库地图与检索 | [contextPolicyDegrade](../tests/unit/contextPolicyDegrade.test.ts) |
-| `lsp` | 工具 A | ConfigBuilder 从 lspServer 创建 | [configBuilder](../src/kernel/config/configBuilder.ts) → [configToolRegistry](../src/kernel/config/configToolRegistry.ts) 注册语言服务工具 | [lspWorkspaceBoundary](../tests/unit/lspWorkspaceBoundary.test.ts) |
+| `lsp` | 工具 A | ConfigBuilder 从 lspServer 创建 | [configBuilder](../src/kernel/config/configBuilder.ts) → [writeChecks](../src/kernel/composition/tools/writeChecks.ts) 注册语言服务工具 | [lspWorkspaceBoundary](../tests/unit/lspWorkspaceBoundary.test.ts) |
 | `identity` | 安全 A | ConfigBuilder 从 agentIdentity 创建 | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 作为 CTA 签名器并支持身份工具 | [delegationWiring](../tests/contract/delegationWiring.test.ts) |
 | `reviewerModel` | 模型 A | reviewModel 指定路由，缺省使用主模型 | [runtime](../src/kernel/composition/runtime.ts) 为审查工具选择模型 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `embedding` | 上下文 A | EmbeddingStackAssembly 按语义召回配置创建 | [repoMapInjector](../src/kernel/context/repoMapInjector.ts) 为语义召回提供向量 | [semanticRecallConfig](../tests/unit/semanticRecallConfig.test.ts) |
 | `skillRegistry` | 扩展 A | SkillStackAssembler 注册显式和可发现技能 | [capabilityStackAssembler](../src/kernel/config/capabilityStackAssembler.ts) 查找可用技能 | [capabilityRegistry](../tests/unit/capabilityRegistry.test.ts) |
 | `crispr` | 扩展 A | 仅有可选声明，未定位到生产赋值 | — 未定位到消费，待决定保留或移除 | — |
-| `capabilityStack` | 扩展 A | 按 capability.enabled 装配 | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) 向注册表添加能力元数据 | [capabilityMetadataLoopback](../tests/unit/capabilityMetadataLoopback.test.ts) |
+| `capabilityStack` | 扩展 A | 按 capability.enabled 装配 | [configFactory](../src/kernel/config/configFactory.ts) 写入解析结果，[attestKernel](../src/kernel/bootstrap/attestKernel.ts) 通过 capabilities() 报告启用状态 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
 | `mediaStack` | 工具 A | MediaStackAssembler 按 media 配置装配 | [attestKernel](../src/kernel/bootstrap/attestKernel.ts) 向宿主暴露媒体能力 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
 | `pluginStack` | 扩展 A | 标准注册表分支按 plugin 配置安装 | [attestKernelAssembler](../src/kernel/bootstrap/attestKernelAssembler.ts) 启动失败或关闭时释放插件 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
 
@@ -287,7 +287,7 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | `ATTESTKERN_APPROVAL` | `approval` | 安全 B | [configValidation](../src/kernel/config/configError/configValidation.ts) 校验审批策略名 |
 | `ATTESTKERN_REASONING` | `reasoning` | 模型 B | [agent](../src/kernel/core/agent.ts) 形成回合推理配置 |
 | `ATTESTKERN_SANDBOX` | `sandbox` | 安全 A | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 选择平台后端并校验组合 |
-| `ATTESTKERN_ESCALATION` | `escalation` | 安全 A | [configToolRegistry](../src/kernel/config/configToolRegistry.ts) 配置提权请求的裁决端口 |
+| `ATTESTKERN_ESCALATION` | `escalation` | 安全 A | [executionTools](../src/kernel/composition/tools/executionTools.ts) 配置提权请求的裁决端口 |
 | `ATTESTKERN_ELEVATED_SANDBOX` | `elevatedSandbox` | 安全 A | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 阻止无提权沙箱时放行 |
 | `ATTESTKERN_WORKSPACE` | `workspace` | 启动 A | [configValidation](../src/kernel/config/configError/configValidation.ts) 接受工作区选择，调用方决定转换 |
 | `ATTESTKERN_MAX_STEPS` | `maxSteps` | 核心 B | [turnPolicy](../src/kernel/core/turn/turnPolicy.ts) 设定本轮步数上限 |
@@ -412,9 +412,9 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | `media.processConcurrency` | 工具 | 4 | — | [mediaStackAssembler](../src/kernel/config/mediaStackAssembler.ts) |
 | `tools.webFetchTimeoutMs` | 工具 | 30000 | `ATTESTKERN_WEB_FETCH_TIMEOUT_MS` | [webFetchTool](../src/kernel/adapters/tool/web/webFetchTool.ts) |
 | `tools.webFetchMaxBytes` | 工具 | 200000 | `ATTESTKERN_WEB_FETCH_MAX_BYTES` | [webFetchTool](../src/kernel/adapters/tool/web/webFetchTool.ts) |
-| `tools.shellConcurrency` | 工具 | 8 | — | [configToolRegistry](../src/kernel/config/configToolRegistry.ts) |
-| `tools.shellQueuePerSession` | 工具 | 64 | — | [configToolRegistry](../src/kernel/config/configToolRegistry.ts) |
-| `tools.shellQueueTotal` | 工具 | 256 | — | [configToolRegistry](../src/kernel/config/configToolRegistry.ts) |
+| `tools.shellConcurrency` | 工具 | 8 | — | [workspaceTools](../src/kernel/composition/tools/workspaceTools.ts) |
+| `tools.shellQueuePerSession` | 工具 | 64 | — | [workspaceTools](../src/kernel/composition/tools/workspaceTools.ts) |
+| `tools.shellQueueTotal` | 工具 | 256 | — | [workspaceTools](../src/kernel/composition/tools/workspaceTools.ts) |
 | `browser.actionTimeoutMs` | 工具 | 10000 | `ATTESTKERN_BROWSER_ACTION_TIMEOUT_MS` | [playwrightBrowserSession](../src/kernel/adapters/browser/playwrightBrowserSession.ts) |
 | `browser.loadTimeoutMs` | 工具 | 30000 | `ATTESTKERN_BROWSER_LOAD_TIMEOUT_MS` | [browserSession](../src/kernel/adapters/browser/browserSession.ts) |
 | `browser.commandTimeoutMs` | 工具 | 20000 | `ATTESTKERN_BROWSER_COMMAND_TIMEOUT_MS` | [cdpClient](../src/kernel/adapters/browser/cdpClient.ts) |

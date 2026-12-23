@@ -7,7 +7,7 @@
  *    文档里的依赖快照是否与代码一致。
  *
  * 口径：
- *  - 只统计**运行时**边（`import type` / `export type` 不产生运行时依赖，忽略）；
+ *  - 文件环统计运行时边，能力模块矩阵同时检查类型边，存量只能减少。
  *  - 层划分：contracts / protocols / kernel / entry（`src/` 根入口与兼容再导出）；
  *  - 层规则：
  *      contracts → 只允许 contracts；
@@ -18,8 +18,11 @@
  *
  * 用法：`npm run arch:check` / `npm run arch:update`。
  */
-import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { DependencyCycles } from './lib/dependencyCycles.ts';
+import { ModuleDependencyMatrix } from './lib/moduleDependencyMatrix.ts';
+import { SourceDependencies, type SourceDependency } from './lib/sourceDependencies.ts';
 import { SourceGraph } from './lib/sourceGraph.ts';
 
 const ROOT = resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '.');
@@ -66,57 +69,30 @@ if (files.length === 0) {
 }
 
 const byPath = new Set(files);
-const lineCount = new Map(files.map((file) => [file, readFileSync(file, 'utf8').split('\n').length]));
-
-/** 去掉注释与 `import type` / `export type`（类型依赖不进入运行时图）。 */
-const runtimeSource = (text: string): string => {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '')
-    .replace(/^\s*(?:import|export)\s+type\b[^;]*;?/gm, '');
-}
-
+const scanner = new SourceDependencies(ROOT, byPath);
+const lineCount = new Map<string, number>();
+const dependencies: SourceDependency[] = [];
 const edges = new Map<string, Set<string>>();
 for (const file of files) {
-  const text = runtimeSource(readFileSync(file, 'utf8'));
+  const text = readFileSync(file, 'utf8');
+  lineCount.set(file, text.split('\n').length);
   const targets = new Set<string>();
-  for (const spec of SourceGraph.importSpecifiers(text)) {
-    if (!spec.startsWith('.')) continue;
-    const resolved = SourceGraph.resolveSpecifier(file, spec, byPath);
-    if (resolved !== undefined) targets.add(resolved);
+  for (const edge of scanner.read(file, text)) {
+    dependencies.push(edge);
+    const target = resolve(ROOT, edge.to);
+    if (edge.kind === 'runtime' && byPath.has(target)) targets.add(target);
   }
   edges.set(file, targets);
 }
 
-/**
- * runtime-core 具体依赖硬门禁（阶段4-d-7 / M3，ADR-007）：
- * `src/kernel/core/**` 的所有静态 import（含 `import type`）目标若落在
- * `src/kernel/{config,security,context,receipts,adapters,governance,skill,retrieval,native,supervisor,observability}/**`
- * 即红；允许 `src/contracts/**` 与 `src/foundation/**`（含 util 层）。
- * 与层图不同，此处刻意计入 `import type`——类型穿透同样是边界泄漏（M3 白名单透明）。
- */
-const CORE_IMPL_DOMAINS = new Set([
-  'config', 'security', 'context', 'receipts', 'adapters',
-  'governance', 'skill', 'retrieval', 'native', 'supervisor', 'observability',
-]);
-const coreConcreteViolations: string[] = [];
-for (const file of files) {
-  const rel = relative(ROOT, file).replace(/\\/g, '/');
-  if (!rel.startsWith('src/kernel/core/')) continue;
-  const text = readFileSync(file, 'utf8');
-  for (const spec of SourceGraph.importSpecifiers(text)) {
-    if (!spec.startsWith('.')) continue;
-    const resolved = SourceGraph.resolveSpecifier(file, spec, byPath);
-    // fail-closed：解析不到也按 spec 文本判目录（新增文件的 import 不得借「未解析」逃过门禁）
-    const targetRel = resolved === undefined
-      ? relative(ROOT, resolve(dirname(file), spec)).replace(/\\/g, '/')
-      : relative(ROOT, resolved).replace(/\\/g, '/');
-    const match = /^src\/kernel\/([^/]+)\//.exec(targetRel);
-    if (match !== null && CORE_IMPL_DOMAINS.has(match[1] ?? '')) {
-      coreConcreteViolations.push(`${rel} → ${targetRel}：core 不得 import 具体实现目录（阶段4-d-7 / M3，ADR-007）`);
-    }
-  }
-}
+const paths = files.map(file => relative(ROOT, file).replaceAll('\\', '/'));
+const matrix = new ModuleDependencyMatrix(paths, dependencies, scanner);
+const coreConcreteViolations = matrix.coreViolations;
+const baselineFile = join(ROOT, 'scripts/module-dependencies.baseline.txt');
+const baseline = existsSync(baselineFile) ? normalizeEol(readFileSync(baselineFile, 'utf8')) : '';
+const allowed = new Set(baseline.split('\n').filter(Boolean));
+const additions = matrix.baseline.filter(key => !allowed.has(key));
+const remaining = matrix.baseline.map(key => key + '\n').join('');
 
 /** 层归属。 */
 const layerOf = (file: string): LayerName => {
@@ -148,63 +124,13 @@ const violationOf = (from: string, to: string): string | undefined => {
   return undefined;
 }
 
-// Tarjan SCC（运行时图）
-let index = 0;
-const stack: string[] = [];
-const onStack = new Set<string>();
-const indices = new Map<string, number>();
-const lows = new Map<string, number>();
-const cycles: string[][] = [];
-/** 读取已写入的 Tarjan 索引（未写入即图遍历回归，fail-closed）。 */
-const indexOf = (node: string): number => {
-  const value = indices.get(node);
-  if (value === undefined) throw new Error(`Tarjan index 未初始化：${node}`);
-  return value;
-};
-/** 读取已写入的 Tarjan low-link（未写入即图遍历回归，fail-closed）。 */
-const lowOf = (node: string): number => {
-  const value = lows.get(node);
-  if (value === undefined) throw new Error(`Tarjan low 未初始化：${node}`);
-  return value;
-};
-const strongConnect = (node: string): void => {
-  indices.set(node, index);
-  lows.set(node, index);
-  index += 1;
-  stack.push(node);
-  onStack.add(node);
-  for (const next of edges.get(node) ?? []) {
-    if (!indices.has(next)) {
-      strongConnect(next);
-      lows.set(node, Math.min(lowOf(node), lowOf(next)));
-    } else if (onStack.has(next)) {
-      lows.set(node, Math.min(lowOf(node), indexOf(next)));
-    }
-  }
-  if (lows.get(node) === indices.get(node)) {
-    const component: string[] = [];
-    let current: string | undefined;
-    do {
-      current = stack.pop();
-      if (current === undefined) throw new Error('Tarjan 栈下溢');
-      onStack.delete(current);
-      component.push(current);
-    } while (current !== node);
-    if (component.length > 1) cycles.push(component);
-  }
-};
-for (const file of files) if (!indices.has(file)) strongConnect(file);
-
+const cycles = DependencyCycles.components(edges);
 const violations: string[] = [];
-for (const [from, targets] of edges) {
-  for (const to of targets) {
-    const violation = violationOf(from, to);
-    if (violation !== undefined) {
-      violations.push(
-        `${relative(ROOT, from).replace(/\\/g, '/')} → ${relative(ROOT, to).replace(/\\/g, '/')}：${violation}`,
-      );
-    }
-  }
+for (const { from, to, kind } of dependencies) {
+  // foundation 的纯算法沿用 contracts 的类型，不引入运行时实现。
+  if (kind === 'type' && from.startsWith('src/foundation/') && to.startsWith('src/contracts/')) continue;
+  const violation = violationOf(resolve(ROOT, from), resolve(ROOT, to));
+  if (violation) violations.push(`${kind} ${from} → ${to}：${violation}`);
 }
 
 const layerStats: Record<LayerName, LayerStat> = {
@@ -257,6 +183,8 @@ const report = [
   `- runtime-core 具体依赖：**${String(coreConcreteViolations.length)}**（含 \`import type\`；阶段4-d-7 / M3 硬门禁）`,
   `- 公开入口/根文件（\`src/*.ts\`，${String(entrypoints.length)} 个）：${entrypoints.map((entry) => `\`${entry}\``).join(' · ')}`,
   '',
+  ...matrix.report(),
+  '',
   '### 高扇入模块 Top 10',
   '',
   '| 模块 | 入边 |',
@@ -280,6 +208,21 @@ if (coreConcreteViolations.length > 0) {
   for (const violation of coreConcreteViolations) console.error(`  - ${violation}`);
 }
 
+if (matrix.violations.length || additions.length) {
+  console.error(`arch:check 失败 —— 模块归属错误 ${matrix.violations.length} 处，新增模块违规 ${additions.length} 处`);
+  for (const error of matrix.violations) console.error('  - ' + error);
+  for (const key of additions) console.error('  + ' + key);
+}
+const blocked = cycles.length + violations.length + coreConcreteViolations.length + matrix.violations.length + additions.length > 0;
+if (blocked) {
+  if (UPDATE) console.error('arch:check 失败 —— 存在新增违规，拒绝更新快照或扩大存量');
+  process.exit(1);
+}
+if (!UPDATE && baseline !== remaining) {
+  console.error('arch:check 失败 —— 模块存量已变化，运行 npm run arch:update 移除已修复的边');
+  process.exit(1);
+}
+
 let docText;
 try {
   docText = readFileSync(DOC, 'utf8');
@@ -295,11 +238,8 @@ if (startAt < 0 || endAt < 0) {
 }
 const currentBlock = docText.slice(startAt, endAt + END.length);
 if (UPDATE) {
-  // 只在图干净时写快照：否则会把「本应拦截的违规」固化进文档快照。
-  if (cycles.length > 0 || violations.length > 0 || coreConcreteViolations.length > 0) {
-    console.error('arch:check 失败 —— 存在环/跨层违规/core 具体依赖，拒绝更新快照');
-    process.exit(1);
-  }
+  // 新增边已经拒绝，更新只能撤销历史许可。
+  if (baseline !== remaining) writeFileSync(baselineFile, remaining, 'utf8');
   writeFileSync(
     DOC,
     normalizeEol(docText.slice(0, startAt) + report + docText.slice(endAt + END.length)),
@@ -308,11 +248,9 @@ if (UPDATE) {
   console.log(`[arch:check] 已更新 docs/ARCHITECTURE.md 快照（${String(files.length)} 文件）`);
 } else if (normalizeEol(currentBlock) !== normalizeEol(report)) {
   console.error('arch:check 失败 —— docs/ARCHITECTURE.md 的依赖快照已过期（运行 npm run arch:update）');
-  if (cycles.length > 0 || violations.length > 0 || coreConcreteViolations.length > 0) process.exit(1);
   process.exit(1);
 }
 
-if (cycles.length > 0 || violations.length > 0 || coreConcreteViolations.length > 0) process.exit(1);
 console.log(
-  `[arch:check] OK —— ${String(files.length)} 文件 / 运行时环 0 / 跨层违规 0 / core 具体依赖 0 / 快照一致（入口 ${String(entrypoints.length)} 个）`,
+  `[arch:check] OK —— ${String(files.length)} 文件 / 运行时环 0 / 跨层违规 0 / core 具体依赖 0 / 模块新增违规 0 / 快照一致（入口 ${String(entrypoints.length)} 个）`,
 );

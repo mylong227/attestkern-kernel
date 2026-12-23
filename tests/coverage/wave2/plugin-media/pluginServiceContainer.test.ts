@@ -10,6 +10,7 @@ import { test, vi } from 'vitest';
 import type { ContainerPort } from '../../../../src/contracts/ports/runtime/containerPort.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
+import { ServiceKeys } from '../../../../src/kernel/composition/serviceKeys.ts';
 import { PluginServiceContainer } from '../../../../src/kernel/plugin/pluginServiceContainer.ts';
 
 interface ToolRegistrarPort extends ToolPort {
@@ -58,7 +59,7 @@ const toolsOf = (): ToolRegistrarPort =>
 
 test('register/overwrite：字符串键与令牌键都委托内层容器', () => {
   const inner = new InnerContainer();
-  const container = new PluginServiceContainer(inner);
+  const container = new PluginServiceContainer(inner, ServiceKeys);
   const token = { name: 'port.token' } as const;
   container.register('a', 1);
   container.register(token, 2);
@@ -77,7 +78,7 @@ test('get(port.tools)：返回降级视图且懒建缓存（内层只取一次�
   const inner = new InnerContainer();
   const real = toolsOf();
   inner.values.set('port.tools', real);
-  const container = new PluginServiceContainer(inner);
+  const container = new PluginServiceContainer(inner, ServiceKeys);
   const first = container.get<ToolPort>('port.tools');
   const second = container.get<ToolPort>({ name: 'port.tools' });
   assert.equal(first, second);
@@ -102,7 +103,7 @@ test('降级视图完整透传注册器能力（unregister/listDirect/register/m
     markDeferred,
   };
   inner.values.set('port.tools', real);
-  const view = new PluginServiceContainer(inner).get<ToolRegistrarPort>('port.tools');
+  const view = new PluginServiceContainer(inner, ServiceKeys).get<ToolRegistrarPort>('port.tools');
   assert.equal(view.unregister?.('x'), true);
   assert.deepEqual(view.listDirect?.(), [{ name: 'x' }]);
   view.register?.({ name: 'y', description: 'd', parameters: { type: 'object', properties: {} } }, vi.fn());
@@ -122,7 +123,7 @@ test('降级视图：底层可选方法返回 undefined 时回落到安全缺省
     unregister: () => undefined,
     listDirect: () => undefined,
   });
-  const view = new PluginServiceContainer(inner).get<ToolRegistrarPort>('port.tools');
+  const view = new PluginServiceContainer(inner, ServiceKeys).get<ToolRegistrarPort>('port.tools');
   assert.equal(view.unregister?.('x'), false);
   assert.deepEqual(view.listDirect?.(), [{ name: 'fallback' }]);
 });
@@ -131,7 +132,7 @@ test('降级视图：底层缺可选能力时不暴露对应方法（不留半�
   const inner = new InnerContainer();
   const real = toolsOf();
   inner.values.set('port.tools', real);
-  const view = new PluginServiceContainer(inner).get<ToolRegistrarPort>('port.tools');
+  const view = new PluginServiceContainer(inner, ServiceKeys).get<ToolRegistrarPort>('port.tools');
   assert.equal(view.unregister, undefined);
   assert.equal(view.listDirect, undefined);
   assert.equal(view.register, undefined);

@@ -15,7 +15,7 @@ import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/appro
 import type { ApprovalRequest } from '../../../../src/contracts/ports/runtime/approval/approvalRequest.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
-import type { StepRunnerDeps } from '../../../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { StepAccountingDeps } from '../../../../src/kernel/core/stepTypes/stepAccountingDeps.ts';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { CheckpointRollbackJournal } from '../../../../src/kernel/core/checkpointRollbackJournal.ts';
 import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
@@ -116,7 +116,7 @@ test('ToolCallAuditTrail：共形证据的工具名不匹配时丢弃（不把 A
       takeEvidence: () => ({ toolName: 'actual_tool' }),
       discardSession: () => undefined,
     },
-  } as unknown as StepRunnerDeps;
+  } as unknown as StepAccountingDeps;
   const trail = new ToolCallAuditTrail(deps);
   assert.equal(trail.takeConformal('sess-cov-x', 'call-1', 'expected_tool'), undefined);
 });

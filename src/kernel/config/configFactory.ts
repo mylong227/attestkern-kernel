@@ -37,11 +37,13 @@ export type { SelfVerifyConfig } from '../../contracts/ports/config/selfVerifyCo
 export type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 export type { ResolvedConfig };
 
+// 在组合根持有工具装配器，同一工作区的前台和子代理共用有界的 shell 调度池。
+const toolStackAssembler = new ToolStackAssembler();
+
 /**
  * 配置装配器（组合根）：填默认端口，未注入的用内置实现。
  *
- * 只做**编排**，不亲自装配具体端口——四类领域装配函数各司其职（同目录顶层函数范式，与
- * `configToolRegistry.ts` 一致）：
+ * 具体端口由各领域装配器提供，包括工具包及以下各栈：
  * `assembleCorePorts`（基础设施）、`assembleMemoryStack`（长期记忆栈 + 知识算子）、
  * `SkillStackAssembler`（技能 / 能力算子栈）、`assembleSpark`（燧内核）。
  * 本类负责确定装配顺序（记忆封包必须先于蒸馏器 / 燧内核，保证单一状态源）、
@@ -123,16 +125,9 @@ export class ConfigFactory {
       ssrf: ssrfOptions,
       ...(capflowAssessor !== undefined ? { capflowAssessor } : {}),
     };
-    const toolStack = ToolStackAssembler.assemble(
-      partial,
-      seed,
-      core,
-      memory,
-      skills,
-      costBudget,
-      lsp,
-      identity,
-    );
+    const toolStack = toolStackAssembler.assemble(partial, seed, {
+      ports: core.ports, memory, skillRegistry: skills.skillRegistry, costBudget, lsp, identity,
+    });
     // JSONL 的 location 是目录；sqlite 是库文件，不能拼 attachments（自定义存储暂不接线）。
     const attachmentSpiller = ConfigFactory.buildAttachmentSpiller(partial);
     return ConfigSnapshotComposer.bind({

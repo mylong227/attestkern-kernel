@@ -24,7 +24,7 @@
 - 启动装配、Chrome、PTY、沙箱命令、原生启动器与 SDK 探测改用可注入实例。Windows 命令定位缓存跟随 CLI worker。快照读写仍保留读取上限和原子替换。
 - 长任务评测、变异检查、会话和临时文件清理改用实例。候选程序执行前被沙箱拒绝或裁决抛错时也清理临时文件。对外保留 `WorkspaceTrust.resolve`、`MutationGate.check`、`VerifiableReward`、`SessionGc.run`、`TmpSweep.run` 和 `McpAuthFlow.run`，由各模块维护这些现有入口。公开调用方迁完后才可删除委托。
 - [出站策略](../src/kernel/security/egressPolicy.ts)逐个检查解析地址，[绑定地址的传输](../src/kernel/security/pinnedFetch.ts)管理每次请求的连接代理。授权回调、超时与令牌写入由授权实例管理。风险权重经内建默认值加载器读取，审批和回执复核共用冻结的权重快照。
-- [工作树操作](../src/kernel/subagent/worktreeOps.ts)复用键控读写锁。同一进程的编排器共享仓库互斥，最后一个操作退出即移除键。目录复制失败也会清理已分配的目录。[实例隔离测试](../tests/contract/runtimeServiceIsolation.test.ts)覆盖不同来源、并行出站判定、复制失败和锁释放。
+- [工作树操作](../src/kernel/subagent/worktreeOps.ts)复用键控读写锁。同一进程的编排器共享仓库互斥，最后一个操作退出即移除键。目录复制失败也会清理已分配的目录。[实例隔离测试](../tests/unit/runtimeServiceIsolation.test.ts)覆盖不同来源、并行出站判定、复制失败和锁释放。
 
 ### 保留的 16 个平台适配器
 

@@ -3,6 +3,17 @@ import type { FrameExtractionResult } from '../../../contracts/ports/media/frame
 import type { MediaFrameExtractor } from '../../../contracts/ports/media/frameExtractor/mediaFrameExtractor.ts';
 import type { MediaKind } from '../../../contracts/ports/media/mediaTypes/mediaKind.ts';
 
+/** 注册时只需格式描述，具体解码器和进程依赖可等到首次提取。 */
+export const gifFrames = Object.freeze({
+  name: 'gif-decoder',
+  supports: (kind: MediaKind): boolean => kind === 'gif',
+});
+
+export const videoFrames = Object.freeze({
+  name: 'ffmpeg',
+  supports: (kind: MediaKind): boolean => kind === 'video',
+});
+
 /**
  * 帧提取路由：按媒体大类把请求分发给具备对应能力的实现。
  *

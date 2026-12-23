@@ -46,7 +46,6 @@ import { DEFAULT_GOAL_MAX_ITERATIONS } from '../autonomy/goalRunner.ts';
 import type { LspPort } from '../../contracts/ports/tool/lsp/lspPort.ts';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import { Ed25519AgentIdentity } from '../adapters/identity/ed25519AgentIdentity.ts';
-import { LspProcessAdapter } from '../adapters/lsp/lspProcessAdapter.ts';
 import { LspUri } from '../adapters/lsp/lspUri.ts';
 import type { UserResponder } from '../../contracts/ports/runtime/userResponder/userResponder.ts';
 import { ConsoleUserResponder } from '../adapters/user/consoleUserResponder.ts';
@@ -409,8 +408,8 @@ export class ConfigBuilder {
   }
 
   /**
-   * 装配 LSP 端口（#S32）：仅当配置了 `lsp.serverCommand` 时构造 `LspProcessAdapter`（外启语言服务器子进程）。
-   * 服务器由用户自备——这是无第三方依赖铁律下接入 LSP 的唯一合规方式；不配则端口为 undefined，LSP 工具不注册。
+   * 配置了服务器命令时提供 LSP 端口，首次查询时才加载进程适配器。
+   * 查询就绪状态、关闭未使用的端口均不会加载进程模块。
    * rootUri 缺省用 workspaceRoot 推导的 file:// URI。
    */
   public buildLsp(partial: AttestConfig, limits?: LspLimits): LspPort | undefined {
@@ -419,17 +418,44 @@ export class ConfigBuilder {
     }
     // 运维限制（2026-10-30 数据化）：请求/诊断超时走 `limits.lsp`（配置 > env > 数据默认值）。
     const lspLimits = limits ?? runtimeLimits.resolve(partial.limits).lsp;
-    return new LspProcessAdapter(
-      {
-        serverCommand: partial.lspServer.serverCommand,
-        serverArgs: partial.lspServer.serverArgs,
-        rootUri: partial.lspServer.rootUri ?? LspUri.fileToUri(partial.workspaceRoot),
+    const server = {
+      serverCommand: partial.lspServer.serverCommand,
+      serverArgs: partial.lspServer.serverArgs?.slice(),
+      rootUri: partial.lspServer.rootUri ?? LspUri.fileToUri(partial.workspaceRoot),
+    };
+    const timeouts = {
+      requestTimeoutMs: lspLimits.requestTimeoutMs,
+      diagnosticsTimeoutMs: lspLimits.diagnosticsTimeoutMs,
+    };
+    let active: Required<LspPort> | undefined;
+    let loading: Promise<Required<LspPort>> | undefined;
+    const open = (): Promise<Required<LspPort>> => {
+      loading ??= import('../adapters/lsp/lspProcessAdapter.ts').then(({ LspProcessAdapter }) => {
+        active = new LspProcessAdapter(server, timeouts);
+        return active;
+      });
+      return loading;
+    };
+    return {
+      name: 'lsp-process',
+      get ready() { return active?.ready ?? false; },
+      definition: async (...args) => (await open()).definition(...args),
+      references: async (...args) => (await open()).references(...args),
+      hover: async (...args) => (await open()).hover(...args),
+      diagnostics: async (file) => (await open()).diagnostics(file),
+      symbols: async (file) => (await open()).symbols(file),
+      workspaceSymbols: async (query) => (await open()).workspaceSymbols(query),
+      codeActions: async (...args) => (await open()).codeActions(...args),
+      shutdown: async () => {
+        const current = loading;
+        if (current === undefined) return;
+        const port = await current;
+        if (current !== loading) return;
+        loading = undefined;
+        active = undefined;
+        await port.shutdown();
       },
-      {
-        requestTimeoutMs: lspLimits.requestTimeoutMs,
-        diagnosticsTimeoutMs: lspLimits.diagnosticsTimeoutMs,
-      },
-    );
+    };
   }
 
   /**

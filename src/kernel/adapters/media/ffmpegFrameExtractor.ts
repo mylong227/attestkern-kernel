@@ -3,6 +3,7 @@ import type { FrameExtractionResult } from '../../../contracts/ports/media/frame
 import type { MediaFrameExtractor } from '../../../contracts/ports/media/frameExtractor/mediaFrameExtractor.ts';
 import type { MediaFrame } from '../../../contracts/ports/media/mediaTypes/mediaFrame.ts';
 import type { MediaKind } from '../../../contracts/ports/media/mediaTypes/mediaKind.ts';
+import { videoFrames } from './routingFrameExtractor.ts';
 import type { MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes/mediaProbeInfo.ts';
 import type { VideoFrameFormat } from '../../../contracts/ports/media/mediaTypes/videoFrameFormat.ts';
 import { MediaFrameBudget } from '../../media/frameEncoder.ts';
@@ -46,7 +47,7 @@ const SHOWINFO_ENTRY = /(?:^|\s)n:\s*(\d+)\s+pts:\s*(-?\d+)\s+pts_time:(\S+)/g;
  */
 export class FfmpegFrameExtractor implements MediaFrameExtractor {
   /** 实现名。 */
-  public readonly name = 'ffmpeg';
+  public readonly name = videoFrames.name;
 
   /**
    * @param options 定位器、执行器、探测端口与输出格式。
@@ -60,7 +61,7 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
    * @returns 仅 `video` 为 true。
    */
   public supports(kind: MediaKind): boolean {
-    return kind === 'video';
+    return videoFrames.supports(kind);
   }
 
   /**

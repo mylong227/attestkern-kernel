@@ -10,7 +10,7 @@ import { CancelledError } from './cancelledError.ts';
 import { TokenBudgetExceededError } from '../turn/tokenBudgetExceededError.ts';
 import { EvidenceLedger } from '../evidenceLedger.ts';
 import type { SessionRecorder } from '../sessionRecorder.ts';
-import { TurnFailureLedger, sharedTurnFailureLedger } from '../turnFailureLedger.ts';
+import { TurnFailureLedger } from '../turnFailureLedger.ts';
 import type { CompletionClaim } from "./turnCompletionJudge/completionClaim.ts";
 export type { CompletionAction } from "./turnCompletionJudge/completionAction.ts";
 export type { CompletionClaim } from "./turnCompletionJudge/completionClaim.ts";
@@ -57,7 +57,7 @@ export class TurnCompletionJudge {
     this.reviewer = options.reviewer;
     this.reviewBlock = options.reviewBlock === true;
     this.todo = options.todo;
-    this.failureLedger = options.failureLedger ?? sharedTurnFailureLedger;
+    this.failureLedger = options.failureLedger ?? new TurnFailureLedger();
   }
 
   /**

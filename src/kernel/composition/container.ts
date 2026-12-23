@@ -2,7 +2,7 @@ import type { ContainerPort } from '../../contracts/ports/runtime/containerPort.
 import type { ServiceKeyLike } from '../../contracts/ports/runtime/serviceKeyLike.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
-/** 服务容器：注册/覆盖/获取任意端口实现（定制接入的入口）。 */
+/** 组合根提供的扩展服务容器，运行时内部直接使用已装配端口。 */
 export class Container implements ContainerPort {
   /** 服务注册表（键名 → 实例），定制接入的端口实现都挂在这里。 */
   private readonly services = new Map<string, unknown>();

@@ -1,6 +1,5 @@
 import { generateKeyPair } from "jose";
-import type { KeyObject } from "node:crypto";
-import { createPublicKey, sign as signSync, verify as verifySync } from "node:crypto";
+import { KeyObject, createPublicKey, sign as signSync, verify as verifySync } from "node:crypto";
 import { ErrorMessage } from "../../../util/errorMessage.ts";
 import type { ReceiptSigner } from "../../receiptChain.ts";
 import type { JoseReceiptSignerOptions } from "../joseSigner/joseReceiptSignerOptions.ts";
@@ -9,11 +8,11 @@ import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError
 export class JoseReceiptSigner implements ReceiptSigner {
   public readonly alg = 'EdDSA' as const;
   public readonly kid: string;
-  private readonly privateKey: KeyObject | Uint8Array;
+  private readonly privateKey: KeyObject | Buffer;
 
   private constructor(kid: string, privateKey: KeyObject | Uint8Array) {
     this.kid = kid;
-    this.privateKey = privateKey;
+    this.privateKey = privateKey instanceof Uint8Array ? Buffer.from(privateKey) : privateKey;
   }
 
   /**
@@ -25,10 +24,8 @@ export class JoseReceiptSigner implements ReceiptSigner {
     if (options.privateKey !== undefined) {
       return new JoseReceiptSigner(options.kid, options.privateKey);
     }
-    const pair = (await generateKeyPair('EdDSA', { extractable: true })) as unknown as {
-      privateKey: KeyObject;
-    };
-    return new JoseReceiptSigner(options.kid, pair.privateKey);
+    const pair = await generateKeyPair('EdDSA', { extractable: true });
+    return new JoseReceiptSigner(options.kid, KeyObject.from(pair.privateKey));
   }
 
   /**
@@ -38,8 +35,7 @@ export class JoseReceiptSigner implements ReceiptSigner {
    */
   public publicSpki(): string {
     try {
-      // 私钥可能是 node KeyObject 或 jose/webcrypto CryptoKey——两者 createPublicKey 都接受。
-      return createPublicKey(this.privateKey as never).export({ type: 'spki', format: 'pem' }).toString();
+      return createPublicKey(this.privateKey).export({ type: 'spki', format: 'pem' }).toString();
     } catch (error) {
       throw new AttestError(ErrorCode.INTERNAL_ERROR, 
         `publicSpki() 无法从当前私钥形态导出公钥：${String(ErrorMessage.of(error))}`,
@@ -52,14 +48,7 @@ export class JoseReceiptSigner implements ReceiptSigner {
     // 语义（与 ReceiptSignature.value 的契约一致）：**对 payload 裸字节**直接签名。
     // 不用 JWS FlattenedSign——它签的是 signing input（base64url(header).base64url(payload)），
     // 与复核端「重算 JCS 字节 → one-shot 验签」的口径不一致（首版实测验签全败的根因）。
-    const key: unknown = this.privateKey;
-    if (typeof key === 'object' && key !== null && 'algorithm' in key && 'type' in key) {
-      // webcrypto CryptoKey（jose generateKeyPair 的形态）
-      const bytes = new Uint8Array(payloadBytes);
-      const sig = await crypto.subtle.sign('Ed25519', key as never, bytes);
-      return new Uint8Array(sig);
-    }
-    return new Uint8Array(signSync(null, payloadBytes, key as never));
+    return new Uint8Array(signSync(null, payloadBytes, this.privateKey));
   }
 
   /** 导出公钥的验签自检（构造期冒烟，帮助诊断密钥形态问题）。 */

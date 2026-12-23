@@ -64,7 +64,7 @@ export interface ResolvedConfig extends RequiredConfig {
   readonly turnDiffTracker?: TurnDiffTrackerPort | undefined;
   /** 工具钩子运行器（#M5）：变更追踪钩子注册于此；无追踪需求时为 undefined。 */
   readonly hooks?: ToolHookRunnerPort | undefined;
-  /** repo-map 上下文引擎（P2.2 单例收敛）：组合根唯一构造点，注入 StepRunnerDeps。 */
+  /** repo-map 上下文引擎由组合根创建，供代码图注入和工具写入后的缓存失效共用。 */
   readonly repoMapContext: RepoMapContextEnginePort;
   /** 跨重置便签（T3.4）：重置后读回交接物恢复任务。 */
   readonly scratchpad: ScratchpadPort;

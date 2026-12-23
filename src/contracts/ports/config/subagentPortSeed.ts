@@ -2,10 +2,10 @@ import type { EgressProxyEndpoint } from '../runtime/sandbox/egressProxyEndpoint
 /**
  * 子智能体端口种子（**端口契约**，G25-b/2026-10-03 从 `config/configFactory.ts` 迁入）。
  *
- * 为什么类型要住在 ports：`configBuilder` 与 `configToolRegistry` 需要它来装配工具集，
+ * 为什么类型要住在 ports：`ConfigBuilder` 与 `BuiltinTools` 需要它来装配工具集，
  * 类型若留在 `configFactory.ts`，这两个文件就得反向 import `configFactory` ⇒ 配置子环
  * （架构门禁 [5] 的第 6 组）。把契约搬进 ports 后，依赖方向重新变成单向：
- * `configFactory → {configBuilder, configToolRegistry, corePortsAssembler}` 与 `corePortsAssembler → configBuilder`。
+ * `configFactory → {configBuilder, toolStackAssembler, corePortsAssembler}` 与 `corePortsAssembler → configBuilder`。
  */
 
 import type { SubagentPortsShape } from '../subagent/subagentPortsShape.ts';

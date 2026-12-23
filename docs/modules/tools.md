@@ -12,14 +12,30 @@
 
 通过顶层 `ToolPort` 注入，内置工具从 `@attestkern/kernel/tools` 选取。执行保护见 `src/kernel/core/loop/toolExecutionGuard.ts`。
 
+仓内装配入口 [ToolContribution.bind](../../src/kernel/adapters/tool/toolContribution.ts) 在策略安全模块之后绑定宿主工具。必须能列举和执行工具，声明的直接列表、卸载和失败查询方法必须可调用。执行时仍由统一工具链做授权和结果配对。
+
+### 内置工具包
+
+[ToolStackAssembler](../../src/kernel/config/toolStackAssembler.ts) 先校验决策引擎。自备工具端口保留宿主清单，只按需追加能力元数据。内置路径由 [BuiltinTools](../../src/kernel/composition/tools/builtinTools.ts) 组装，替代原先的 `ConfigToolRegistry`。这两个入口仅供仓内装配。
+
+1. 实现放在 `src/kernel/adapters/tool`。工具名取自 `TOOL_NAMES`，定义和处理器由所属 [ToolPackage](../../src/kernel/adapters/tool/toolPackage.ts) 提供。新包在有序清单里显式接入，不通过导入副作用注册。
+2. [安装器](../../src/kernel/adapters/tool/toolPackageInstaller.ts) 先拒绝重复包名，再从内到外组合装饰器，最后按清单顺序注册工具。父子任务写源码均先执行、再诊断、最后自验。[写后检查](../../src/kernel/composition/tools/writeChecks.ts) 只在对应能力可用时接入。
+3. 内置工具重名会拒绝启动。`extraTools` 允许覆盖同名项，替换项移到表尾。全部注册后统一重建搜索索引，再标记延迟暴露。插件增删操作使用原表，读缓存只包在宿主执行端口外层。
+
+工具包不裁决权限。落盘目标用 `FILE_WRITE_TOOL_NAMES`，状态修改按 `MUTATING_TOOL_NAMES` 及各工具语义核对。计划内可写计划，计划允许不能用来推断只读。联网检索和抓取仍须经过请求批准。调度器对变更工具和命中串行规则的工具设置屏障。
+
+### 可选实现
+
+工具清单只需声明。浏览器通过参数检查后才创建会话，Playwright 取消时不会切到 CDP 重试。未配置语言服务器时不注册 LSP 工具，首次查询才加载进程适配器，缺失命令会使查询失败。[媒体路由](../../src/kernel/config/mediaStackAssembler.ts)按格式分别加载 GIF 解码器和视频进程，指定的 FFmpeg 路径不可用时报告失败。主任务和子任务共用视频并发上限。加载边界由[包外宿主测试](../../tests/contract/sdkPackage.test.ts)核对。
+
 ## 配置
 
 `config.tools` 提供工具端口，`config.extraTools` 提供附加工具，`config.toolCallTimeoutMs` 约束单次执行。
 
 ## 测试
 
-核对允许与拒绝的实际执行次数、超时终止及请求结果配对。
+核对允许与拒绝的实际执行次数、超时终止及请求结果配对。[目录工具包演练](../API_CONSUMERS.md#三项扩展演练)通过宿主端口验证审批结果。
 
 ```sh
-npm test -- tests/contract/agentGateContract.test.ts tests/contract/runtimePortFailures.test.ts tests/property/toolRoundSanitizer.property.test.ts
+npm test -- tests/contract/agentGateContract.test.ts tests/contract/runtimePortFailures.test.ts tests/property/toolRoundSanitizer.property.test.ts tests/unit/capabilityPorts.test.ts tests/contract/toolPackages.test.ts tests/contract/toolPackageExtension.test.ts tests/coverage/wave2/assembly-memory/configToolRegistry.coverage.test.ts tests/unit/adapterCompletions.test.ts tests/unit/loopResilience.test.ts
 ```

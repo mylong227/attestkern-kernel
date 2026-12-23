@@ -19,6 +19,6 @@ export interface TurnCompletionJudgeOptions {
   readonly reviewBlock?: boolean | undefined;
   /** 待办端口（可选）：未完成时注入一次纠偏。 */
   readonly todo?: TodoPort | undefined;
-  /** 验证失败签名台账（缺省取跨回合共享单例）。 */
+  /** 生产装配传入本会话的验证失败记录。直接构造时缺省由当前判定器独享。 */
   readonly failureLedger?: TurnFailureLedger | undefined;
 }

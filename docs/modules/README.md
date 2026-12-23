@@ -7,16 +7,16 @@
 | 模块 | 对应测试 |
 | --- | --- |
 | [纯计算基础（foundation）](foundation.md) | `jcs.property.test.ts`、`jcsConformance.test.ts` |
-| [回合执行（runtime-core）](runtime-core.md) | `runtimePortFailures.test.ts`、`hashEventLog.property.test.ts`、`turnCancellation.test.ts` |
-| [模型接入（model-access）](model-access.md) | `modelAdapterRegistryInjection.test.ts`、`modelAdapterContract.test.ts`、`sdkPackage.test.ts` |
-| [工具执行（tools）](tools.md) | `agentGateContract.test.ts`、`runtimePortFailures.test.ts`、`toolRoundSanitizer.property.test.ts` |
-| [上下文与记忆（context-memory）](context-memory.md) | `layeredCodeGraphScope.test.ts`、`deterministicCompressor.coverage.test.ts`、`modelRequestHash.property.test.ts` |
-| [审批与隔离（policy-safety）](policy-safety.md) | `approvalPriority.property.test.ts`、`adapterCombinationGuard.test.ts`、`agentGateContract.test.ts` |
-| [审计与回执（audit-receipts）](audit-receipts.md) | `receiptSummary.test.ts`、`receiptTamper.test.ts`、`receiptsConcurrency.property.test.ts` |
-| [存储与恢复（persistence）](persistence.md) | `storageAppend.property.test.ts`、`sessionIntegrity.test.ts` |
-| [扩展与自治（extensions-autonomy）](extensions-autonomy.md) | `pluginRegistry.test.ts`、`pluginRegistryProfile.test.ts` |
-| [协议与宿主（protocols-host）](protocols-host.md) | `a2aProtocolContract.test.ts`、`agUiConformanceVerifier.test.ts`、`hostIntegrationExamples.test.ts` |
-| [评测与维护（evaluation-ops）](evaluation-ops.md) | `mutationGate.test.ts`、`gkQuantile.property.test.ts` |
+| [回合执行（runtime-core）](runtime-core.md) | `runtimePortFailures.test.ts`、`hashEventLog.property.test.ts`、`turnCancellation.test.ts`、`stepAssembly.test.ts`、`stepFinalizeTools.test.ts`、`agentSessionResourceCleanup.test.ts`、`turnRunner.coverage.test.ts`、`toolCancellationFlush.test.ts`、`toolCallPairs.test.ts`、`interruptResume.test.ts`、`replayDeterminism.test.ts` |
+| [模型接入（model-access）](model-access.md) | `modelAdapterRegistryInjection.test.ts`、`modelAdapterContract.test.ts`、`sdkPackage.test.ts`、`modelStreamIntegrity.test.ts`、`retryUsageMerge.test.ts`、`routePricingDefaults.test.ts`、`sseParser.test.ts` |
+| [工具执行（tools）](tools.md) | `agentGateContract.test.ts`、`runtimePortFailures.test.ts`、`toolRoundSanitizer.property.test.ts`、`capabilityPorts.test.ts`、`toolPackages.test.ts`、`toolPackageExtension.test.ts`、`configToolRegistry.coverage.test.ts`、`adapterCompletions.test.ts`、`loopResilience.test.ts` |
+| [上下文与记忆（context-memory）](context-memory.md) | `layeredCodeGraphScope.test.ts`、`deterministicCompressor.coverage.test.ts`、`modelRequestHash.property.test.ts`、`capabilityPorts.test.ts` |
+| [审批与隔离（policy-safety）](policy-safety.md) | `approvalPriority.property.test.ts`、`adapterCombinationGuard.test.ts`、`agentGateContract.test.ts`、`capabilityPorts.test.ts` |
+| [审计与回执（audit-receipts）](audit-receipts.md) | `receiptSummary.test.ts`、`receiptTamper.test.ts`、`receiptsConcurrency.property.test.ts`、`receiptSignatureV2.test.ts`、`bootstrapEventPorts.coverage.test.ts`、`agentSessionResourceCleanup.test.ts` |
+| [存储与恢复（persistence）](persistence.md) | `storageAppend.property.test.ts`、`sessionIntegrity.test.ts`、`capabilityPorts.test.ts` |
+| [扩展与自治（extensions-autonomy）](extensions-autonomy.md) | `pluginRegistry.test.ts`、`pluginRegistryProfile.test.ts`、`capabilityPorts.test.ts` |
+| [协议与宿主（protocols-host）](protocols-host.md) | `a2aProtocolContract.test.ts`、`agUiConformanceVerifier.test.ts`、`hostIntegrationExamples.test.ts`、`sdkPackage.test.ts`、`mcpTasksKernel.test.ts`、`latestProtocolKernel.test.ts`、`aguiServeWiring.test.ts`、`acpStdioKernel.test.ts`、`workbenchBridge.test.ts`、`moduleDependencyMatrix.test.ts` |
+| [评测与维护（evaluation-ops）](evaluation-ops.md) | `mutationGate.test.ts`、`gkQuantile.property.test.ts`、`capabilityPorts.test.ts` |
 
 ## 仓内入口引用
 
@@ -24,12 +24,12 @@
 
 | 入口 | 示例 | 集成测试 | 契约测试 |
 | --- | ---: | ---: | ---: |
-| 顶层 | 8 | 7 | 39 |
+| 顶层 | 8 | 8 | 40 |
 | `/package.json` | 0 | 0 | 0 |
 | `/contracts` | 0 | 0 | 0 |
 | `/adapters` | 0 | 0 | 0 |
 | `/runtime` | 0 | 1 | 2 |
-| `/protocols` | 0 | 0 | 0 |
+| `/protocols` | 0 | 1 | 0 |
 | `/embed` | 2 | 2 | 20 |
 | `/tools` | 0 | 0 | 1 |
 | `/receipts` | 0 | 0 | 22 |

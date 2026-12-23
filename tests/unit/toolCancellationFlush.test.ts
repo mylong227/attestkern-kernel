@@ -12,7 +12,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
+import { MockModel } from '../../src/kernel/adapters/model/mockModel.ts';
+import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -81,7 +83,7 @@ test('工具批取消：已完成调用保留配对事件，未完成调用不�
     tools,
   } as unknown as StepRunnerDeps;
 
-  const executor = new StepToolExecutor(deps);
+  const executor = LegacyStepBindings.tools(deps);
   await assert.rejects(
     executor.run(
       [
@@ -112,4 +114,107 @@ test('工具批取消：已完成调用保留配对事件，未完成调用不�
     true,
     '已完成的成功结果不得被取消改写成失败',
   );
+});
+
+test('仅在批次上下文注入信号时，审批收到同一信号，取消后解除观察且下一批仍可配对', async () => {
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), 'batch');
+  const tools = new TwoCallToolPort();
+  const controller = new AbortController();
+  const signals: Array<AbortSignal | undefined> = [];
+  const order: string[] = [];
+  const gate: NonNullable<StepRunnerDeps['gate']> = {
+    setApprovalObserver: () => {
+      order.push('bind');
+      return () => { order.push('release'); };
+    },
+    gate: async (_call, _id, signal) => {
+      order.push('gate');
+      signals.push(signal);
+      if (signals.length === 1) controller.abort();
+      return undefined;
+    },
+  };
+  const executor = LegacyStepBindings.tools({
+    model: new MockModel(), repoMapContext: new RepoMapContextEngine(), sessionId: 'batch',
+    recorder, tools, gate, approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+  });
+  const context = { sessionId: 'batch', workspaceRoot: process.cwd() };
+  const call = { id: 'approved', name: 'read_file', arguments: {} };
+  await assert.rejects(executor.run([call], { ...context, signal: controller.signal }), CancelledError);
+  assert.deepEqual(tools.calls, []);
+  await executor.run([call], context);
+  assert.equal(signals[0], controller.signal);
+  assert.equal(signals[1], undefined);
+  assert.deepEqual(order, ['bind', 'gate', 'release', 'bind', 'gate', 'release']);
+  assert.deepEqual(EventPayloads.callIdsOf(recorder.allEvents(), 'tool_call'), ['approved']);
+  assert.deepEqual(EventPayloads.callIdsOf(recorder.allEvents(), 'tool_result'), ['approved']);
+});
+
+test('能力策略确认期间取消批次，撤销待审批请求并跳过执行门禁', async () => {
+  const controller = new AbortController();
+  const events: string[] = [];
+  const tools = new TwoCallToolPort();
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), 'confirm');
+  const executor = LegacyStepBindings.tools({
+    model: new MockModel(), repoMapContext: new RepoMapContextEngine(), sessionId: 'confirm',
+    recorder, tools, sandbox: new PassthroughSandbox(),
+    capflow: {
+      assess: () => ({ blocked: false, requireApproval: true }),
+      observe: () => { events.push('executed'); },
+    },
+    approvals: {
+      name: 'cancel-confirm',
+      decide: async () => {
+        events.push('decide');
+        controller.abort();
+        return 'allow';
+      },
+      discard: () => { events.push('discard'); },
+    },
+    gate: { gate: async () => { events.push('gate'); return undefined; } },
+  });
+  await assert.rejects(executor.run(
+    [{ id: 'confirm-1', name: 'read_file', arguments: {} }],
+    { sessionId: 'confirm', workspaceRoot: process.cwd(), signal: controller.signal },
+  ), CancelledError);
+  assert.deepEqual(events, ['decide', 'discard']);
+  assert.deepEqual(tools.calls, []);
+  assert.deepEqual(EventPayloads.callIdsOf(recorder.allEvents(), 'tool_call'), []);
+});
+
+test('执行前钩子取消时，不调用原生工具、不落孤立调用，并释放资源锁', async () => {
+  const controller = new AbortController();
+  const events: string[] = [];
+  const tools = new TwoCallToolPort();
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), 'hook');
+  const executor = LegacyStepBindings.tools({
+    model: new MockModel(), repoMapContext: new RepoMapContextEngine(), sessionId: 'hook',
+    recorder, tools, approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+    native: {
+      runTool: call => {
+        events.push('native');
+        return { callId: call.id, ok: true };
+      },
+    },
+    hooks: {
+      add: () => undefined,
+      pre: async () => { events.push('pre'); controller.abort(); },
+      post: async () => { events.push('post'); },
+    },
+    toolResourceGate: {
+      name: 'test-gate',
+      acquire: async () => {
+        events.push('acquire');
+        return () => { events.push('release'); };
+      },
+      stats: () => assert.fail('unexpected stats call'),
+    },
+  });
+  await assert.rejects(executor.run(
+    [{ id: 'hook-1', name: 'read_file', arguments: { path: 'example.txt' } }],
+    { sessionId: 'hook', workspaceRoot: process.cwd(), signal: controller.signal },
+  ), CancelledError);
+  assert.deepEqual(events, ['acquire', 'pre', 'release']);
+  assert.deepEqual(tools.calls, []);
+  assert.deepEqual(EventPayloads.callIdsOf(recorder.allEvents(), 'tool_call'), []);
 });

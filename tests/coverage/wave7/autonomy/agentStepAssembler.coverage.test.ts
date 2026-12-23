@@ -90,7 +90,7 @@ const depsOf = (observeInjection: () => void): never =>
 const turnOf = (recorder: SessionRecorder): never =>
   ({
     recorder,
-    cancel: new CancellationToken(),
+    signal: new CancellationToken().toAbortSignal(),
     persister: {},
     reasoningEffort: 'high',
     policySnapshotHash: 'policy-hash',

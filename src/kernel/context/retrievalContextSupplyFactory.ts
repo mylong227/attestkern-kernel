@@ -2,9 +2,9 @@ import type { RetrievalContextPort } from '../../contracts/ports/context/retriev
 import type { RetrievalContextSupplyFactoryPort } from '../../contracts/ports/context/retrievalContextSupplyFactoryPort.ts';
 import type { RetrievalContextSupplyOptions } from '../../contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalContextSupplyOptions.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
-import { ModelQueryRewriter } from '../context/modelQueryRewriter.ts';
-import { ModelReranker } from '../context/modelReranker.ts';
-import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
+import { ModelQueryRewriter } from './modelQueryRewriter.ts';
+import { ModelReranker } from './modelReranker.ts';
+import { RetrievalContextSupply } from './retrievalContextSupply.ts';
 
 /**
  * 组合根装配的检索供给工厂（阶段4-d-3，ADR-007 第 2 类）。

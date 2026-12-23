@@ -1,6 +1,6 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { ServiceKeys } from '../composition/serviceKeys.ts';
-import type { Container } from '../core/container.ts';
+import type { ContainerPort } from '../../contracts/ports/runtime/containerPort.ts';
 import type { Plugin } from '../../contracts/ports/plugin/plugin.ts';
 import type { PluginApplyContext } from '../../contracts/ports/plugin/pluginApplyContext.ts';
 import type { PermissionGate } from './permissionGate.ts';
@@ -17,7 +17,7 @@ export class PluginManager {
   private readonly plugins = new Map<string, Plugin>();
   private readonly started = new Set<string>();
   private readonly starting = new Set<string>();
-  private readonly pending = new Map<string, ((service: unknown) => void)[]>();
+  private readonly pending = new Map<string, (() => void)[]>();
   /** 记录每个插件 apply 期间注册的工具名（用于卸载时精准回收，避免孤儿工具残留）。 */
   private readonly pluginTools = new Map<string, Set<string>>();
   /** 插件贡献的 RPC 方法（manifest 须声明 'rpc.register' 危险权限；卸载时随插件回收）。 */
@@ -33,7 +33,7 @@ export class PluginManager {
    * @param gate 可选权限门禁；提供则注册时校验插件声明的权限，超白名单即拒绝（fail-closed）。
    */
   public constructor(
-    private readonly container: Container,
+    private readonly container: ContainerPort,
     private readonly gate?: PermissionGate,
   ) {}
 
@@ -69,10 +69,9 @@ export class PluginManager {
    */
   public async registerService(name: string, service: unknown): Promise<void> {
     this.container.register(name, service);
-    for (const handler of this.pending.get(name) ?? []) {
-      handler(service);
-    }
+    const waiting = this.pending.get(name) ?? [];
     this.pending.delete(name);
+    for (const notify of waiting) notify();
     await this.tryStartAll();
   }
 
@@ -203,12 +202,13 @@ export class PluginManager {
 
   /** 构造插件上下文。 */
   private createContext(plugin: Plugin): PluginApplyContext {
+    // 主动读取和订阅通知共用受限视图，回调绝不接收原始工具端口。
+    const services = new PluginServiceContainer(this.container, ServiceKeys);
     return {
-      // 2026-10-21：插件拿到的是**降级容器**——`port.tools.execute` 会绕过审批/沙箱，
-      // 只能注册/列举工具；其余服务原样透传。
-      services: new PluginServiceContainer(this.container),
-      onService: (name, handler) => this.onService(name, handler),
+      services,
+      onService: (name, handler) => this.onService(name, () => handler(services.get(name))),
       registerService: (name, service) => {
+        services.assertWritable(name);
         // 必须接住拒绝：`Container.register` 对重名服务**直接抛错**（fail-closed），而这里若是
         // 火忘式 `void`，插件重复注册就是一条 unhandledRejection —— Node 22 默认**终止进程**。
         // 插件注册失败应记成一条可观测告警，而不是把宿主带走。
@@ -246,9 +246,9 @@ export class PluginManager {
   /** 订阅服务就绪：已注册立即回调，否则挂起等待。
    * @returns 无返回值。
    */
-  private onService(name: string, handler: (service: unknown) => void): void {
+  private onService(name: string, handler: () => void): void {
     if (this.container.has(name)) {
-      handler(this.container.get(name));
+      handler();
       return;
     }
     const queue = this.pending.get(name) ?? [];

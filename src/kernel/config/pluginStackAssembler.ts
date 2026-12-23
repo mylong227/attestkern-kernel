@@ -10,10 +10,10 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { join } from 'node:path';
 import { log } from '../util/logger.ts';
-import { Container } from '../core/container.ts';
+import { Container } from '../composition/container.ts';
 import { ALL_PERMISSIONS } from '../plugin/permission.ts';
-import { InstalledPluginLoader } from '../plugin/installedPluginLoader.ts';
-import { PluginLoader } from '../plugin/pluginLoader.ts';
+import { ServiceKeys } from '../composition/serviceKeys.ts';
+import { KernelEnv } from './kernelEnv.ts';
 import { PluginManager } from '../plugin/pluginManager.ts';
 import { PermissionGate } from '../plugin/permissionGate.ts';
 import type { PluginPermission } from '../../contracts/ports/plugin/pluginPermission.ts';
@@ -45,11 +45,8 @@ export class PluginStackAssembler {
       return undefined;
     }
     const container = new Container();
-    container.register('port.tools', tools);
-    // 远程插件宿主（不可信代码）必须能拿到 OS 沙箱；旧装配只注册 port.tools，
-    // 导致 RemotePlugin 在默认 requireOsSandbox 下恒抛 SANDBOX_UNAVAILABLE，
-    // 「插件 Worker 隔离」整链事实上从未被执行。
-    container.register('port.sandbox', sandbox);
+    container.register(ServiceKeys.tools, tools);
+    container.register(ServiceKeys.sandbox, sandbox);
     // 配置里的权限串已由 `PluginConfigValidator` 对 ALL_PERMISSIONS 核对；此处再收敛一次（防绕过校验直调工厂）。
     const requested = (plugin.permissions ?? []).filter(
       (value): value is PluginPermission => (ALL_PERMISSIONS as readonly string[]).includes(value),
@@ -67,10 +64,13 @@ export class PluginStackAssembler {
         : ConfigPathResolver.resolve('plugin.dir', plugin.dir, partial.workspaceRoot);
     const only = plugin.only;
     const workspaceRoot = partial.workspaceRoot;
-    const loader = new InstalledPluginLoader(PluginLoader.remotePluginsAllowed());
-    return {
-      pluginsDir,
-      loadInstalled: () => loader.load(manager, pluginsDir, {
+    // 安装时固定权限和沙箱策略。延迟导入不能让后续环境变更放宽限制。
+    const env = KernelEnv.capture();
+    const load = async (): Promise<readonly string[]> => {
+      const { InstalledPluginLoader } = await import('../plugin/installedPluginLoader.ts');
+      const { PluginLoader } = await import('../plugin/pluginLoader.ts');
+      const loader = new InstalledPluginLoader(PluginLoader.remotePluginsAllowed(env));
+      return KernelEnv.withSnapshot(env, () => loader.load(manager, pluginsDir, {
         only,
         workspaceRoot,
         onMissing: () => {
@@ -83,11 +83,25 @@ export class PluginStackAssembler {
         onError: (name, error) => {
           log.warn('plugin.load.failed', { plugin: name, error: ErrorMessage.of(error) });
         },
-      }),
+      }));
+    };
+    let loading: Promise<readonly string[]> | undefined;
+    return {
+      pluginsDir,
+      loadInstalled: () => {
+        loading ??= load().finally(() => { loading = undefined; });
+        return loading;
+      },
       registerService: (name, service) => manager.registerService(name, service),
       names: () => manager.names(),
       uninstall: (name) => manager.uninstall(name),
-      disposeAll: () => manager.disposeAll(),
+      disposeAll: async () => {
+        try {
+          await loading;
+        } finally {
+          await manager.disposeAll();
+        }
+      },
     };
   }
 }

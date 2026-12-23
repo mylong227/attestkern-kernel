@@ -25,13 +25,12 @@ import type { StoragePort } from '../../contracts/ports/memory/storage/storagePo
 import type { AuditPack, AuditPackVerdict } from '../../contracts/ports/receipts/auditPack.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askAnswer.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
-import { AuditPacks } from '../receipts/auditPack/auditPacks.ts';
-import { ServerAuthGuard } from '../security/serverAuthGuard.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { log } from '../util/logger.ts';
-import { SafePort } from '../util/safePort.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import type { WorkbenchHost } from '../../contracts/ports/host/workbenchHost.ts';
+import { WorkbenchHostFactory } from '../composition/workbenchHostFactory.ts';
+import type { WorkbenchTokenSource } from './workbenchServer/workbenchTokenSource.ts';
+import type { HostAuthGuard } from '../../contracts/ports/host/hostAuthGuard.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import { SessionProjector } from './projectSession/sessionProjector.ts';
 import type { ProjectSessionLabels } from './projectSession/projectSessionLabels.ts';
 import { WorkbenchHub } from './workbenchHub.ts';
@@ -43,7 +42,6 @@ export type { WorkbenchTokenSource } from "./workbenchServer/workbenchTokenSourc
 
 import { HttpError } from "./workbenchServer/httpError.ts";
 import type { WorkbenchListenAddress } from "./workbenchServer/workbenchListenAddress.ts";
-import type { WorkbenchTokenSource } from "./workbenchServer/workbenchTokenSource.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 const HEARTBEAT_MS = 15_000;
@@ -69,7 +67,7 @@ export class WorkbenchServer {
   private readonly requestedPort: number;
   private readonly corsOrigin: string;
   private readonly discoverSessions: (() => Promise<readonly string[]>) | undefined;
-  private readonly guard: ServerAuthGuard;
+  private readonly guard: HostAuthGuard;
   private readonly authorizeSession: WorkbenchSessionAuthorizer | undefined;
   private readonly http: Server;
   /** `close()` 的幂等缓存（与 McpHttpServer 同口径：重复/并发 close 共用同一个 promise）。 */
@@ -77,8 +75,12 @@ export class WorkbenchServer {
   /** 活跃 SSE 的清理函数，关闭服务器时统一解除订阅并结束响应。 */
   private readonly activeSse = new Set<() => void>();
 
-  private constructor(options: WorkbenchServerOptions, hub: WorkbenchHub, token: string) {
-    this.hub = hub;
+  private constructor(
+    options: WorkbenchServerOptions & { readonly hub: WorkbenchHub },
+    private readonly services: WorkbenchHost,
+    token: string,
+  ) {
+    this.hub = options.hub;
     this.storage = options.storage;
     this.host = options.http.host;
     this.requestedPort = options.http.port;
@@ -87,11 +89,11 @@ export class WorkbenchServer {
     this.authorizeSession = options.authorizeSession;
     // 显式 corsOrigin 必须同时进入 Origin 防线（MCP-3 同型缺陷）：否则 CORS 头放行了、
     // ServerAuthGuard 仍按「非回环 Origin」401，选项等于装饰品。
-    this.guard = new ServerAuthGuard(
+    this.guard = services.auth.create(
       token,
       this.corsOrigin === CORS_LOOPBACK_ECHO ? [] : [this.corsOrigin],
       // DNS rebinding 防线：Host 白名单跟随实际绑定地址（通配绑定交给 `'*'`）。
-      ServerAuthGuard.bindHostAllowList(this.host),
+      services.auth.bindHostAllowList(this.host),
     );
     this.http = createServer((request, response) => {
       response.on('error', () => {
@@ -106,7 +108,7 @@ export class WorkbenchServer {
     // 转成可观测告警（listen 期的错误仍由 `listen()` 自己的 once 监听器负责拒启动）。
     this.http.on('error', (error: unknown) => {
       if (!this.http.listening) return;
-      log.warn('workbench.server.error', { error: ErrorMessage.of(error) });
+      this.services.log.warn('workbench.server.error', { error: ErrorMessage.of(error) });
     });
   }
 
@@ -116,8 +118,9 @@ export class WorkbenchServer {
    * @returns 服务器实例（`.hub` 供内核配置注入 `events` 与 `userResponder`）。
    */
   public static create(options: WorkbenchServerOptions): WorkbenchServer {
-    const token = WorkbenchServer.effectiveTokenOf(options.http.token).token;
-    return new WorkbenchServer(options, options.hub ?? new WorkbenchHub(), token);
+    const host = new WorkbenchHostFactory().create();
+    const { token } = WorkbenchServer.resolveToken(options.http.token, host);
+    return new WorkbenchServer({ ...options, hub: options.hub ?? new WorkbenchHub() }, host, token);
   }
 
   /**
@@ -133,11 +136,15 @@ export class WorkbenchServer {
     readonly token: string;
     readonly source: WorkbenchTokenSource;
   } {
+    return WorkbenchServer.resolveToken(explicit, new WorkbenchHostFactory().create());
+  }
+
+  private static resolveToken(explicit: string | undefined, host: WorkbenchHost): { token: string; source: WorkbenchTokenSource } {
     if (explicit !== undefined) {
       const trimmed = explicit.trim();
       return trimmed === '' ? { token: '', source: 'none' } : { token: trimmed, source: 'option' };
     }
-    const fromEnv = (KernelEnv.current()[ServerAuthGuard.TOKEN_ENV] ?? '').trim();
+    const fromEnv = (host.env.current()[host.auth.tokenEnv] ?? '').trim();
     return fromEnv === ''
       ? { token: '', source: 'none' }
       : { token: fromEnv, source: 'env' };
@@ -149,13 +156,13 @@ export class WorkbenchServer {
    * @throws Error 非回环绑定且未配令牌时拒绝启动（fail-closed）；端口占用/权限问题时抛可行动消息。
    */
   public async listen(): Promise<WorkbenchListenAddress> {
-    ServerAuthGuard.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
-    if (!ServerAuthGuard.isLoopback(this.host) && this.authorizeSession === undefined) {
+    this.services.auth.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
+    if (!this.services.auth.isLoopback(this.host) && this.authorizeSession === undefined) {
       throw new AttestError(ErrorCode.NOT_CONFIGURED, '非回环工作台需要配置 authorizeSession');
     }
-    if (this.http.listening) return WorkbenchServer.listenAddressOf(this.http, this.host);
+    if (this.http.listening) return this.listenAddressOf(this.http, this.host);
     // 端口 0：先取一个 Fetch 可连接的临时端口（避免落到 6000 等坏端口，浏览器 SSE 连不上）。
-    const port = this.requestedPort === 0 ? await SafePort.acquire(this.host) : this.requestedPort;
+    const port = this.requestedPort === 0 ? await this.services.ports.acquire(this.host) : this.requestedPort;
     return new Promise<WorkbenchListenAddress>((resolve, reject) => {
       // R4/p08-2：与 `McpHttpServer.listen` 同口径——**两个**监听器都在 settled 后摘除，
       // 运行期 error 交给构造器里注册的常驻告警监听器。
@@ -175,7 +182,7 @@ export class WorkbenchServer {
       const onListening = (): void => {
         cleanup();
         try {
-          resolve(WorkbenchServer.listenAddressOf(this.http, this.host));
+          resolve(this.listenAddressOf(this.http, this.host));
         } catch (error) {
           reject(error);
         }
@@ -199,13 +206,13 @@ export class WorkbenchServer {
    *     （`new URL()` 抛 ERR_INVALID_URL），宿主按 `${host}:${port}` 拼也不可用；
    *  2. `host: 'localhost'` 时 `address.address` 会变成 `127.0.0.1`，与调用方声明不一致
    *     （与 `McpHttp.listenAddressOf` 同口径：返回配置值）。
-   * 展示层加方括号（{@link ServerAuthGuard.bracketedHost}），比较层仍用裸主机名。
+   * 展示层加方括号（{@link WorkbenchHost.bracketedHost}），比较层仍用裸主机名。
    * @param server 已监听的 HTTP 服务器。
    * @param host 配置的绑定主机。
    * @returns 监听地址。
    * @throws AttestError 底层地址为空（未监听 / 管道地址）时——绝不返回假端口。
    */
-  private static listenAddressOf(server: Server, host: string): WorkbenchListenAddress {
+  private listenAddressOf(server: Server, host: string): WorkbenchListenAddress {
     const address = server.address();
     if (address === null || typeof address === 'string') {
       throw new AttestError(
@@ -213,7 +220,7 @@ export class WorkbenchServer {
         '工作台服务器监听地址异常（address 为空或为 pipe 路径）',
       );
     }
-    const displayHost = ServerAuthGuard.bracketedHost(host);
+    const displayHost = this.services.bracketedHost(host);
     return {
       host: displayHost,
       port: address.port,
@@ -254,7 +261,7 @@ export class WorkbenchServer {
     if (this.corsOrigin === '*') return true;
     if (this.corsOrigin === CORS_LOOPBACK_ECHO) {
       try {
-        return ServerAuthGuard.isLoopback(new URL(origin).hostname);
+        return this.services.auth.isLoopback(new URL(origin).hostname);
       } catch {
         return false;
       }
@@ -307,7 +314,7 @@ export class WorkbenchServer {
         this.json(response, 200, { ok: true, service: 'attestkern-workbench' });
         return;
       }
-      if (!this.guard.verify(request, ServerAuthGuard.isLoopback(this.host))) {
+      if (!this.guard.verify({ url: request.url, headers: request.headers }, this.services.auth.isLoopback(this.host))) {
         this.json(response, 401, { error: '未授权' });
         return;
       }
@@ -404,7 +411,7 @@ export class WorkbenchServer {
         if (!Shape.isObject(body) || !WorkbenchServer.isAuditPack(body['pack'])) {
           throw new HttpError(400, `body 必须是 {pack, trustStore?}（pack.receipts 必须是数组）`);
         }
-        const verdict: AuditPackVerdict = AuditPacks.verify(
+        const verdict: AuditPackVerdict = this.services.verifyAudit(
           body['pack'],
           Shape.isObject(body['trustStore']) ? (body['trustStore'] as Record<string, string>) : undefined,
         );
@@ -416,7 +423,7 @@ export class WorkbenchServer {
       const status = error instanceof HttpError ? error.status : 500;
       const message = ErrorMessage.of(error);
       if (status >= 500) {
-        log.warn('workbench.request.failed', { path, error: message });
+        this.services.log.warn('workbench.request.failed', { path, error: message });
       }
       this.json(response, status, { error: message });
     }
@@ -443,7 +450,7 @@ export class WorkbenchServer {
       return [...live, ...extra];
     } catch (error) {
       // 发现钩子是旁路优化：失败不拖垮列表（fail-soft 但不静默）。
-      log.warn('workbench.discover.failed', {
+      this.services.log.warn('workbench.discover.failed', {
         error: ErrorMessage.of(error),
       });
       return live;
@@ -456,7 +463,7 @@ export class WorkbenchServer {
     try {
       history = await this.storage.load(sessionId);
     } catch (error) {
-      log.warn('workbench.storage.load_failed', {
+      this.services.log.warn('workbench.storage.load_failed', {
         sessionId,
         error: ErrorMessage.of(error),
       });
@@ -513,7 +520,7 @@ export class WorkbenchServer {
       const accepted = response.write(`${idLine}event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
       if (!accepted && response.writableLength > SSE_MAX_BACKLOG_BYTES) {
         // 慢客户端积压超限：断开而不是无限缓冲（重连由 EventSource 自动完成）。
-        log.warn('workbench.sse.backpressure', {
+        this.services.log.warn('workbench.sse.backpressure', {
           sessionId,
           bufferedBytes: response.writableLength,
         });
@@ -530,7 +537,7 @@ export class WorkbenchServer {
       }
       // 回放期缓冲必须有界：慢存储 + 高频事件会把「等待回放」变成无界内存放大。
       if (buffered.length >= SSE_REPLAY_BUFFER_LIMIT) {
-        log.warn('workbench.sse.replay_buffer_overflow', { sessionId, limit: SSE_REPLAY_BUFFER_LIMIT });
+        this.services.log.warn('workbench.sse.replay_buffer_overflow', { sessionId, limit: SSE_REPLAY_BUFFER_LIMIT });
         finish();
         return;
       }
@@ -559,7 +566,7 @@ export class WorkbenchServer {
         for (const event of buffered.splice(0)) send(event);
         sentIds.clear(); // 回放期去重集到此为止；之后的直播事件不会与历史重叠
       } catch (error) {
-        log.warn('workbench.sse.replay_failed', {
+        this.services.log.warn('workbench.sse.replay_failed', {
           sessionId,
           error: ErrorMessage.of(error),
         });

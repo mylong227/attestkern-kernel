@@ -1,11 +1,4 @@
-/**
- * 观测出口 flush 失败不得吃掉回合结果（2026-11-08 审计 P2 回归）。
- *
- * 旧实现：`AgentSessionRuntime.finish` 直接 `await this.events.flush?.()`。而
- * `ReceiptObservingEventPort.flush` 在收据持久化失败时 **reject** ⇒ 一个已经跑完的回合
- * 既拿不到 `AgentResult`，其真实错误/结果还被侧信道错误覆盖。观测收尾与 writeSummary
- * 同属 fail-soft：只告警，绝不影响回合结果。
- */
+/** 普通观测出口的 flush 失败只告警。必需回执失败的传播由 agentSessionResourceCleanup 覆盖。 */
 import assert from 'node:assert/strict';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -27,7 +20,7 @@ process.env.ATTESTKERN_REPO_MAP = '0';
 
 const WS_ROOT = await mkdtemp(join(tmpdir(), 'attestkern-flush-failsoft-'));
 
-/** 观测出口：flush 恒失败（模拟收据持久化故障），emit 照常。 */
+/** 观测出口：flush 恒失败（模拟旁路遥测故障），emit 照常。 */
 class FailingFlushEventPort extends SilentEventPort {
   public emitted = 0;
   public flushCalls = 0;

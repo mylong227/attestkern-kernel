@@ -8,7 +8,7 @@ import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
 import * as msrc_kernel_bootstrap_attestKernelAssembler_workbenchStartInput_ts from '../../../../../src/kernel/bootstrap/attestKernelAssembler/workbenchStartInput.ts';
 import * as msrc_kernel_bootstrap_attestKernelReceipts_receiptsBundle_ts from '../../../../../src/kernel/bootstrap/attestKernelReceipts/receiptsBundle.ts';
-import * as msrc_kernel_config_configToolRegistry_defaultToolsResult_ts from '../../../../../src/kernel/config/configToolRegistry/defaultToolsResult.ts';
+import * as msrc_kernel_composition_tools_defaultToolsResult_ts from '../../../../../src/kernel/composition/tools/defaultToolsResult.ts';
 import * as msrc_kernel_config_memoryStackAssembler_memoryStack_ts from '../../../../../src/kernel/config/memoryStackAssembler/memoryStack.ts';
 import * as msrc_kernel_config_skillStackAssembler_skillStack_ts from '../../../../../src/kernel/config/skillStackAssembler/skillStack.ts';
 import * as msrc_kernel_plugin_pluginRegistry_pluginRegistryOptions_ts from '../../../../../src/kernel/plugin/pluginRegistry/pluginRegistryOptions.ts';
@@ -26,8 +26,8 @@ const specs: readonly ZeroModuleSpec[] = [
     runtimeExports: [],
   },
   {
-    modulePath: 'src/kernel/config/configToolRegistry/defaultToolsResult.ts',
-    namespace: msrc_kernel_config_configToolRegistry_defaultToolsResult_ts,
+    modulePath: 'src/kernel/composition/tools/defaultToolsResult.ts',
+    namespace: msrc_kernel_composition_tools_defaultToolsResult_ts,
     runtimeExports: [],
   },
   {

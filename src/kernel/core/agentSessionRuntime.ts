@@ -1,6 +1,7 @@
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager/checkpointManagerPort.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
+import { RequiredObserverError } from '../../contracts/errors/requiredObserverError.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { log } from '../util/logger.ts';
@@ -274,10 +275,11 @@ export class AgentSessionRuntime {
       } else {
         await this.writeSummary(sessionId, eventLog.all());
       }
-      // 观测端口收尾（OTLP span 等）：fail-soft，旁路失败只告警，绝不影响回合结果。
+      // 必需回执失败必须传给调用方，普通遥测（如 OTLP span）冲刷失败只告警。
       try {
         await this.events.flush?.();
       } catch (error) {
+        if (error instanceof RequiredObserverError) throw error;
         log.warn('session.events.flush.failed', {
           sessionId,
           error: ErrorMessage.of(error),

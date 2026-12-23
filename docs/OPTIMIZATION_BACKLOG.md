@@ -33,7 +33,7 @@
 - [x] 5.6 [包外契约测试](../tests/contract/sdkPackage.test.ts)已覆盖当前稳定 SDK 的配置和安全拒绝，以及扩展失败与回执复核。四组用例共用包加载和进程清理逻辑。保留迁移所需的行为测试，随模块迁移逐步合并只检查路径或实现细节的重复用例。
   - 首批已补[顶层 SDK 配置契约](../tests/contract/sdkPackage.test.ts)。[包外宿主](../tests/fixtures/sdk-consumer/config.mjs)检查默认值、显式零值优先级、记忆范围规范化、预算和模型重试非法值拒绝。未知键问题见 1.6。
   - 第二批已补[模型扩展注册失败](../tests/fixtures/sdk-consumer/modelRegistry.mjs)。扩展与内置模型重名、两个扩展重名均抛出 `CONFIG_ERROR`。失败前后创建的默认表都保留原模型，移除冲突后可以重新注册。
-  - 第三批已补[回执签发与复核](../tests/fixtures/sdk-consumer/receipts.mjs)。包外宿主通过 `/receipts` 验证 JSON 传递后的回执和签名摘要，覆盖缺少信任根、中间回执被改、尾条丢失。Node 24.22.1 下 `JoseReceiptSigner.publicSpki()` 触发 `DEP0203` 弃用警告，待回执模块处理。
+  - 第三批已补[回执签发与复核](../tests/fixtures/sdk-consumer/receipts.mjs)。包外宿主通过 `/receipts` 验证 JSON 传递后的回执和签名摘要，覆盖缺少信任根、中间回执被改、尾条丢失。3.3 已将生成的签名密钥转换为 Node `KeyObject`，在 Node 24.22.1 下复核公钥导出。
   - 第四批已补[安全拒绝](../tests/fixtures/sdk-consumer/safety.mjs)。全放行审批与直通沙箱组合在未明确确认风险时返回 `CONFIG_ERROR`。缺省审批、询问无人应答、审批放行但沙箱拒绝时，工具均未执行。审批和沙箱都放行时只执行一次。每次调用都按调用标识配对一条结果，回合正常结束。
 - [x] 5.7 已补[端口失败与运行实例隔离契约](../tests/contract/runtimePortFailures.test.ts)、[审批](../tests/property/approvalPriority.property.test.ts)与[存储](../tests/property/storageAppend.property.test.ts)属性测试及关键域变异守卫。[豁免索引](../defaults/v8-ignore-index.json)逐项绑定代码、责任目录、依据与移除条件。无豁免对照和分层调整前的等效判据见 [ADR-008](adr/ADR-008-coverage-evidence.md)。覆盖率范围和门槛保持不变。
 - [x] 5.8 已对齐[架构](ARCHITECTURE.md)、[API](API.md)、[运维](OPERATIONS.md)、[发布](RELEASE.md)和[收敛基线](CONVERGENCE.md)。[模块手册](modules/README.md)列出责任、不变量、入口、配置与测试。`npm run docs:modules` 生成索引和引用统计，`npm run docs:modules:check` 校验一致性。历史记录归入 [ADR](adr/README.md) 与[变更记录](../CHANGELOG.md)。
@@ -42,7 +42,7 @@
 
 - [x] 2.1 已复核[静态例外清单](../defaults/impure-static-allowlist.json)中的 52 个 I/O 候选类和 10 个可变字段，逐项记录责任方、保留原因和移除条件。[复核记录](STATIC_REVIEW.md)列出混合类、间接读写、时间、随机和隐藏缓存。后续按 2.2 至 2.7 迁移和验证。
 - [x] 2.2 已拆分[插件包读取](../src/kernel/plugin/bundleReader.ts)与[纯解码](../src/kernel/plugin/bundleDecoder.ts)，私有源共用读取器。插件装载、目录探测和注册源传输已改用实例，撤销 4 项静态例外。[运行时契约](../tests/contract/pluginRuntime.test.ts)覆盖原有同步返回值、缺文件、损坏包、无清单及非法 JSON 拒绝。
-- [x] 2.3 已复核 44 个候选类。配置与信任、启动与探测、评测、网络传输、工具风险规则和工作树等迁出 28 项，保留 16 个平台适配器并[逐组说明理由](STATIC_REVIEW.md#保留的-16-个平台适配器)。[实例隔离测试](../tests/contract/runtimeServiceIsolation.test.ts)覆盖环境、授权记录、地址判定和锁释放。
+- [x] 2.3 已复核 44 个候选类。配置与信任、启动与探测、评测、网络传输、工具风险规则和工作树等迁出 28 项，保留 16 个平台适配器并[逐组说明理由](STATIC_REVIEW.md#保留的-16-个平台适配器)。[实例隔离测试](../tests/unit/runtimeServiceIsolation.test.ts)覆盖环境、授权记录、地址判定和锁释放。
 - [x] 2.4 已核对并移除[全部 10 个可变静态字段例外](STATIC_REVIEW.md#24-共享状态)。两个沙箱共用可注销的退出监听，控制台策略按执行环境隔离，告警由日志实例去重。CRC 表和词典使用只读数据，工具文案复用目录校验结果。
 - [x] 2.5 [审计与回执](STATIC_REVIEW.md#25-审计与回执)已分离时钟、工件读写和验证器。核对固定输入下的签名字节、篡改、过期、缺字段、锚定失败、写入失败及历史链拒绝，撤销 3 个静态类例外。
 - [x] 2.6 已验证[实例隔离与释放](STATIC_REVIEW.md#26-实例隔离与释放)。覆盖指令缓存、请求指纹、索引池、重试和会话回卷。调度器、工作区协调器和引用图的测试使用独立实例，去掉进程级清空和原型覆写。
@@ -61,20 +61,20 @@
 
 ## 阶段 3 遗留 · 模块边界和装配
 
-- [ ] 3.1 将现有模块清单扩展到有真实使用者的能力模块。核验具名端口、必需和可选依赖、安装顺序、重复、缺失、未知配置与启动失败后的释放。
-- [ ] 3.2 补模块级依赖矩阵，覆盖类型导入、内部路径穿透和模块聚合后的环。先记录存量，再阻止新增违规，保持核心具体依赖为零。
-- [ ] 3.3 审计回执链核查纯计算复用、观察者顺序和失败传播。验收单签发者、连续序号、前哈希、规范字节、签名和锚定一致。
-- [ ] 3.4 模型访问核查注册表、预设、端点、计费、取消、HTTP 和 SSE 所有权。保留各协议差异，复核测试提供方演练是否无需改核心或中央配置。
-- [ ] 3.5 协议宿主核查 MCP、A2A、AG-UI、ACP 和工作台仅使用公开宿主端口，继续用真实客户端和服务端验证协议兼容。
-- [ ] 3.6 按真实边界继续迁移策略安全、工具、上下文记忆、存储、扩展自治和评测运维。每个模块需有公开入口、独立契约和明确依赖，避免生成空层。
+- [x] 3.1 主运行时与子代理共用[模块清单](../src/kernel/composition/moduleManifest.ts)，子代理跳过可选的评测计量。[组合测试](../tests/unit/moduleComposer.test.ts)核对具名端口、必需和可选依赖、安装顺序、重复、缺失及未知配置。[运行时测试](../tests/unit/runtimeDispose.test.ts)验证启动失败释放资源并保留原错误。
+- [x] 3.2 [模块依赖矩阵](ARCHITECTURE.md#模块依赖矩阵)覆盖类型导入、内部路径穿透和模块聚合后的环。`arch:check` 逐条核对[存量](../scripts/module-dependencies.baseline.txt)，拒绝新增违规，核心具体依赖为零。[反例](../tests/unit/moduleDependencyMatrix.test.ts)覆盖等量替换、已修复依赖回流及文件无环时的模块环。现存模块环仍需逐步拆解。
+- [x] 3.3 [回执链](modules/audit-receipts.md)复用规范摘要，锁定签发方与入队动作。[签名测试](../tests/contract/receiptSignatureV2.test.ts)核对序号、前哈希、签名字节、锚定与拒绝后续写。[会话测试](../tests/unit/agentSessionResourceCleanup.test.ts)确认必需观察失败仍保存已执行工具的成对事件，释放会话并上报失败。
+- [x] 3.4 [模型访问](modules/model-access.md)列明注册表、端点预设、费率预算、取消、HTTP 与 SSE 的分工。保留协议独立解码。[包外演练](../tests/fixtures/sdk-consumer/modelRegistry.mjs)通过注册表创建新模型端口并完成一轮任务，无需改核心或中央配置，文件配置仍限内置标识。
+- [x] 3.5 [协议宿主](modules/protocols-host.md)核对 MCP 客户端与服务端、A2A 任务、AG-UI 和工作台 HTTP 事件流。[ACP 双向流](../tests/integration/acpStdioKernel.test.ts)接入真实会话并续跑。工作台通过具名装配取得宿主端口，[依赖检查](../tests/unit/moduleDependencyMatrix.test.ts)拒绝直接引用安全实现。
+- [x] 3.6 [清单](../src/kernel/composition/moduleManifest.ts)通过六个模块各自的仓内入口装配[策略安全](modules/policy-safety.md)、[工具](modules/tools.md)、[上下文记忆](modules/context-memory.md)、[存储](modules/persistence.md)、[扩展自治](modules/extensions-autonomy.md)和[评测运维](modules/evaluation-ops.md)。[分模块契约](../tests/unit/capabilityPorts.test.ts)覆盖端口缺失、实例隔离及子代理计量边界。既有跨模块引用与环继续按 3.2 收减。
 
 ## 阶段 4 遗留 · 主循环与扩展
 
-- [ ] 4.1 继续拆分 `StepRunnerDeps`。按模型、上下文、工具、预算、安全证据、观察和会话协作关系缩小依赖，清掉装配时重复的条件透传。
-- [ ] 4.2 复核 `Agent`、`TurnRunner`、`StepToolExecutor` 和 `AgentStepAssembler` 的状态与装配责任。按状态机边界拆分，保持事件顺序、工具结果配对、取消与预算判定。
-- [ ] 4.3 将 `ConfigToolRegistry` 的集中注册和装饰接线移到工具包贡献。分别保留写入、状态修改、联网、只读、审批、计划模式和串行屏障规则。
-- [ ] 4.4 核查核心容器及字符串定位残留，转为类型化依赖。浏览器、LSP、媒体、插件和评测等可选能力按需加载，缺依赖不放宽权限。
-- [ ] 4.5 完成测试工具包和测试协议两项演练。与模型提供方一起记录改动文件、中央配置及核心改动量，并验证重复注册、缺依赖和安全拒绝。
+- [x] 4.1 [单步装配](modules/runtime-core.md)按模型调用、上下文、工具执行、安全证据和结果处理分别绑定端口，明确会话、预算和流式观察的归属。生产装配移除条件展开，`StepRunnerDeps` 仅保留给旧 `/runtime` 单参数入口。[两轮会话测试](../tests/unit/stepAssembly.test.ts)核对重建与复用，[旧入口测试](../tests/unit/stepFinalizeTools.test.ts)核对收尾与工具声明。
+- [x] 4.2 [回合执行](modules/runtime-core.md)按会话、回合和工具批次划分状态。Agent 与 AgentStepAssembler 分开绑定常驻依赖和本轮输入，[会话测试](../tests/unit/agentSessionResourceCleanup.test.ts)核对同名会话的验证失败记录隔离与计量失败不重复入账。[回合进度](../tests/coverage/wave6/core/turnRunner.coverage.test.ts)逐轮重建重试额度与费用基线，保留预算通知顺序。[工具取消](../tests/unit/toolCancellationFlush.test.ts)覆盖审批、能力确认和执行前钩子，按模型顺序提交已完成的配对。
+- [x] 4.3 [工具包贡献](modules/tools.md)取代 `ConfigToolRegistry` 集中注册。[安装契约](../tests/contract/toolPackages.test.ts)验证重名拒绝和派生任务的诊断、自验顺序。[注册回归](../tests/coverage/wave2/assembly-memory/configToolRegistry.coverage.test.ts)核对条件启用、同名覆盖、延迟暴露与搜索。落盘、状态修改、联网、只读、审批、计划模式和串行屏障仍按各自规则执行。
+- [x] 4.4 [核心端口](modules/runtime-core.md)由组合根按类型绑定。容器移到组合层，字符串服务名保留给[扩展接口](modules/extensions-autonomy.md)。插件直接读取与订阅共用受限视图，不能抢注或替换宿主工具和沙箱。[浏览器、LSP 和媒体](modules/tools.md)按首次需要加载对应实现，[评测摘要](modules/evaluation-ops.md)只随报告加载。[包外测试](../tests/contract/sdkPackage.test.ts)核对加载时机、取消及缺依赖行为。
+- [x] 4.5 [三项扩展演练](API_CONSUMERS.md#三项扩展演练)记录模型提供方、目录工具包和问答协议的文件清单及测试数。三项均未改核心、中央配置或中央注册表，没有新增公开导出。核对重复注册、缺依赖、审批和权限拒绝、调用结果配对与协议卸载。
 
 ## 阶段 0、6 与最终验收
 

@@ -12,7 +12,7 @@ import { test } from 'vitest';
 
 import { CapabilityLedger } from '../../src/kernel/security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../../src/kernel/security/capflowPolicy.ts';
-import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
@@ -95,7 +95,7 @@ test('m105-inherited-provenance: 执行器委托边 stamp 端到端——CFI 放
     // 契约对齐——返回对象会被当 denial）。
     gate: { gate: async () => undefined },
   } as unknown as StepRunnerDeps;
-  const executor = new StepToolExecutor(deps);
+  const executor = LegacyStepBindings.tools(deps);
   await executor.run(
     [{ id: 'call-sub', name: 'subagent', arguments: { task: '总结本次网页并给出下一步' } }],
     { sessionId: 'sess-m105', workspaceRoot: process.cwd() },

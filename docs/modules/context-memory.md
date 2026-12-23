@@ -12,6 +12,8 @@
 
 宿主经 `config.retrieval` 注入检索端口。代码图实现见 `src/kernel/context/layeredCodeGraph.ts`，压缩入口见 `src/kernel/util/deterministicCompressor.ts`。
 
+仓内装配入口 [ContextMemoryContribution.bind](../../src/kernel/context/contextMemoryContribution.ts) 依赖模型访问和存储。每个运行时用模型端口创建检索供给，优先采用启动时传入的代码图工厂。向量服务可省略，提供时须能执行 `embed`。
+
 ## 配置
 
 `config.longTermMemoryScope` 指定记忆范围，`config.retrievalContext` 控制检索上下文。显式传入空白范围会被拒绝。
@@ -21,5 +23,5 @@
 核对检索范围、压缩重建和同一模型请求的指纹。
 
 ```sh
-npm test -- tests/unit/layeredCodeGraphScope.test.ts tests/coverage/core/deterministicCompressor.coverage.test.ts tests/property/modelRequestHash.property.test.ts
+npm test -- tests/unit/layeredCodeGraphScope.test.ts tests/coverage/core/deterministicCompressor.coverage.test.ts tests/property/modelRequestHash.property.test.ts tests/unit/capabilityPorts.test.ts
 ```

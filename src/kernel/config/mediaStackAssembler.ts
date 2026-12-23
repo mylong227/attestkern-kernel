@@ -1,14 +1,4 @@
-import { FfmpegFrameExtractor } from '../adapters/media/ffmpegFrameExtractor.ts';
-import { FfmpegLocator } from '../adapters/media/ffmpegLocator.ts';
-import { FfmpegStderrMediaProbe } from '../adapters/media/ffmpegStderrMediaProbe.ts';
-import { FfprobeMediaProbe } from '../adapters/media/ffprobeMediaProbe.ts';
-import { GifFrameExtractor } from '../adapters/media/gifFrameExtractor.ts';
-import { MediaProbeChain } from '../adapters/media/mediaProbeChain.ts';
-import { PathBinaryResolver } from '../adapters/media/pathBinaryResolver.ts';
-import { RoutingFrameExtractor } from '../adapters/media/routingFrameExtractor.ts';
-import { BoundedMediaProcessRunner } from '../adapters/media/boundedMediaProcessRunner.ts';
-import { SpawnMediaProcessRunner } from '../adapters/media/spawnMediaProcessRunner.ts';
-import { FrameEncoder } from '../media/frameEncoder.ts';
+import { gifFrames, RoutingFrameExtractor, videoFrames } from '../adapters/media/routingFrameExtractor.ts';
 import { MediaConfigResolver } from './mediaConfigResolver.ts';
 import type { MediaAnalysisConfig } from './mediaConfigResolver.ts';
 import type { MediaStack } from '../../contracts/ports/media/mediaStack.ts';
@@ -16,9 +6,6 @@ import type { MediaStack } from '../../contracts/ports/media/mediaStack.ts';
 export type { MediaStack } from '../../contracts/ports/media/mediaStack.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { KernelEnv } from './kernelEnv.ts';
-
-/** 二进制定位验证超时（毫秒）：`-version` 是毫秒级动作，10s 已是极宽松上界。 */
-const VERIFY_TIMEOUT_MS = 10_000;
 
 /**
  * 媒体抽帧栈装配器（组合根）。
@@ -29,10 +16,7 @@ const VERIFY_TIMEOUT_MS = 10_000;
  * - 动画 GIF ⇒ 纯 TypeScript 解码（零外部二进制，任何机器可用）；
  * - 视频 ⇒ 本机 ffmpeg（`ffmpeg` 抽帧 + `ffprobe`/stderr 探测元数据）。
  *
- * 差别只应体现在「谁被注册进路由」，而不该让工具、配置、错误文案各判一次。
- * 本类把「选项收敛 → 二进制定位 → 探测链 → 编码器 → 提取器路由」一次装好，
- * 让工具层与子智能体装配层共享**同一份已装配产物**（而不是各自 `new` 一遍，
- * 那会得到两个独立的定位缓存与两套预算口径）。
+ * 路由先按格式选定实现，首次命中才装配。主会话和子会话共用同一个定位缓存与进程并发闸。
  *
  * ## 为什么不做「无 ffmpeg 就不装配」的开关
  *
@@ -42,8 +26,7 @@ const VERIFY_TIMEOUT_MS = 10_000;
  *
  * ## 惰性
  *
- * 构造本栈**不做任何进程 I/O**：`FfmpegLocator` 的定位结果是惰性 promise，
- * 首次抽帧才跑一次 `-version`（并缓存）。故「装配了但从不看视频」零成本。
+ * 查询支持的格式不会加载解码器。GIF 不加载视频进程，视频不加载 GIF 编码器。
  */
 export class MediaStackAssembler {
   /**
@@ -62,33 +45,37 @@ export class MediaStackAssembler {
   ): MediaStack {
     const options = MediaConfigResolver.resolve(config, env);
     const concurrency = processConcurrency ?? runtimeLimits.resolve(undefined, env).media.processConcurrency;
-    // 并发闸：裸 spawn 对并发无上限，多 agent 并发抽视频会同时拉起任意多个 ffmpeg；
-    // 包一层有界执行器，超过上限的请求排队，前面的进程退场后 FIFO 补位。
-    const runner = new BoundedMediaProcessRunner(new SpawnMediaProcessRunner(), concurrency);
-    const locator = new FfmpegLocator({
-      configuredFfmpegPath: options.ffmpegPath,
-      configuredFfprobePath: options.ffprobePath,
-      env: options.env,
-      resolver: PathBinaryResolver.forEnvironment(options.env, options.extraSearchPaths),
-      runner,
-      verifyTimeoutMs: VERIFY_TIMEOUT_MS,
-    });
-    // 探测链顺序即优先级：ffprobe JSON 字段最全；它不可用时退化到解析 `ffmpeg -i` 的 stderr。
-    const probe = new MediaProbeChain([
-      new FfprobeMediaProbe(locator, runner),
-      new FfmpegStderrMediaProbe(locator, runner),
-    ]);
-    const encoder = new FrameEncoder(options.maxDimension, options.maxFrameBytes);
-    // 注册顺序即优先级（路由取第一个 `supports` 命中的实现）；当前两类互斥，顺序仅作声明。
+    const createGif = async (): Promise<MediaStack['extractor']> => {
+      const [{ GifFrameExtractor }, { FrameEncoder }] = await Promise.all([
+        import('../adapters/media/gifFrameExtractor.ts'),
+        import('../media/frameEncoder.ts'),
+      ]);
+      const encoder = new FrameEncoder(options.maxDimension, options.maxFrameBytes);
+      return new GifFrameExtractor(options.maxInputBytes, encoder);
+    };
+    const createVideo = async (): Promise<MediaStack['extractor']> => {
+      const { VideoFrameAssembly } = await import('../composition/videoFrameAssembly.ts');
+      return VideoFrameAssembly.create(options, concurrency);
+    };
+    const defer = (
+      format: Pick<MediaStack['extractor'], 'name' | 'supports'>,
+      create: () => Promise<MediaStack['extractor']>,
+    ): MediaStack['extractor'] => {
+      let loaded: Promise<MediaStack['extractor']> | undefined;
+      return {
+        ...format,
+        extract: async (request) => {
+          request.signal?.throwIfAborted();
+          loaded ??= create();
+          const extractor = await loaded;
+          request.signal?.throwIfAborted();
+          return extractor.extract(request);
+        },
+      };
+    };
     const extractor = new RoutingFrameExtractor([
-      new GifFrameExtractor(options.maxInputBytes, encoder),
-      new FfmpegFrameExtractor({
-        locator,
-        runner,
-        probe,
-        videoFormat: options.videoFormat,
-        jpegQuality: options.jpegQuality,
-      }),
+      defer(gifFrames, createGif),
+      defer(videoFrames, createVideo),
     ]);
     return { extractor, options };
   }

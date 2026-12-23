@@ -12,9 +12,8 @@ import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { log } from '../../../util/logger.ts';
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { BrowserSession } from '../../browser/browserSession.ts';
+import type { BrowserSession } from '../../browser/browserSession.ts';
 import { BrowserAbort } from '../../browser/browserAbort.ts';
-import { PlaywrightBrowserSession } from '../../browser/playwrightBrowserSession.ts';
 import { BrowserActionTimeout } from "./browserActTool/browserActionTimeout.ts";
 import type { BrowserActToolOptions } from "./browserActTool/browserActToolOptions.ts";
 
@@ -70,14 +69,12 @@ export class BrowserActTool {
     },
   };
 
-  /** 执行体（懒建或注入）。 */
-  private lazy: BrowserActionPort | undefined;
   /** 自建的浏览器执行体（close 用）。 */
   private owned: (BrowserActionPort & { close(): Promise<void> }) | undefined;
   /** CDP 回退执行体（Playwright 不可用/启动失败时懒建）。 */
   private cdp: BrowserSession | undefined;
   /** 是否已切到 CDP 回退（后续动作直接走 CDP，避免每次先撞一次 Playwright 失败）。 */
-  private usingCdp = false;
+  private usingCdp: boolean;
   /** 空闲关闭定时器。 */
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   /** 是否已关闭。 */
@@ -86,7 +83,9 @@ export class BrowserActTool {
   /**
    * @param options 注入执行体与空闲关闭时间。
    */
-  public constructor(private readonly options: BrowserActToolOptions = {}) {}
+  public constructor(private readonly options: BrowserActToolOptions = {}) {
+    this.usingCdp = options.session === undefined && KernelEnv.raw(ENV.browserEngine) === 'cdp';
+  }
 
   /**
    * 执行动作。
@@ -151,12 +150,9 @@ export class BrowserActTool {
       await this.owned?.close();
       await this.cdp?.close();
     } finally {
-      // 2026-10-21 修：空闲关闭是「省资源」，不是「销毁工具」。此前置 closed=true 后不复位
-      // lazy，下次动作会复用已关闭的会话再拉起浏览器，而后续 close 直接早退 ⇒ 浏览器永不关闭。
-      // 这里清掉 lazy 并复位 closed，使下一次动作重新懒建、下一次空闲关闭仍然生效。
+      // 空闲关闭后允许后续动作按需重新创建会话。
       this.owned = undefined;
       this.cdp = undefined;
-      this.lazy = undefined;
       this.closed = false;
     }
   }
@@ -167,18 +163,15 @@ export class BrowserActTool {
    * @returns 动作结果。
    */
   private async run(request: BrowserActionRequest): Promise<BrowserActionResult> {
-    // 显式降级：`ATTESTKERN_BROWSER_ENGINE=cdp` 直接在 CDP 上跑，不先尝试 Playwright。
-    if (this.options.session === undefined && KernelEnv.raw(ENV.browserEngine) === 'cdp') {
-      this.usingCdp = true;
-    }
-    if (this.usingCdp) {
-      return await this.cdpPort().act(request);
-    }
+    if (this.options.session !== undefined) return this.options.session.act(request);
+    if (this.usingCdp) return this.runCdp(request);
     try {
-      return await this.actionPort().act(request);
+      const port = await this.actionPort();
+      request.signal?.throwIfAborted();
+      return await port.act(request);
     } catch (error) {
-      // 注入执行体时不回退（测试/调用方明确指定了引擎）。
-      if (this.options.session !== undefined) throw error;
+      BrowserAbort.rethrowIfCancellation(error);
+      request.signal?.throwIfAborted();
       // Playwright 启动失败：`ensurePage` 抛错（缺 optional 依赖/缺 Chrome/启动崩溃）。
       // 动作级失败在 `PlaywrightBrowserSession.act` 内已转成 ok:false，不会走到这里。
       log.warn('browser.engine.fallback', {
@@ -189,20 +182,18 @@ export class BrowserActTool {
       this.usingCdp = true;
       await this.owned?.close();
       this.owned = undefined;
-      this.lazy = undefined;
-      return await this.cdpPort().act(request);
+      return this.runCdp(request);
     }
   }
 
-  /**
-   * 取 CDP 回退执行体（懒建）。
-   * @returns 动作端口。
-   */
-  private cdpPort(): BrowserSession {
-    const limits = this.options.limits;
-    this.cdp ??=
-      this.options.cdpFactory?.() ??
-      new BrowserSession({
+  private async runCdp(request: BrowserActionRequest): Promise<BrowserActionResult> {
+    if (this.cdp === undefined) {
+      this.cdp = this.options.cdpFactory?.();
+    }
+    if (this.cdp === undefined) {
+      const { BrowserSession } = await import('../../browser/browserSession.ts');
+      const limits = this.options.limits;
+      this.cdp ??= new BrowserSession({
         ...(limits?.commandTimeoutMs !== undefined ? { timeoutMs: limits.commandTimeoutMs } : {}),
         ...(limits?.launchTimeoutMs !== undefined
           ? { launchTimeoutMs: limits.launchTimeoutMs }
@@ -210,35 +201,35 @@ export class BrowserActTool {
         ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
         ...(this.options.ssrf !== undefined ? { ssrf: this.options.ssrf } : {}),
       });
-    return this.cdp;
+    }
+    request.signal?.throwIfAborted();
+    return this.cdp.act(request);
   }
 
   /**
    * 取执行体：注入优先；否则懒建 Playwright 引擎（复用本机 Chrome）。
    * @returns 动作端口。
    */
-  private actionPort(): BrowserActionPort {
-    if (this.options.session !== undefined) {
-      return this.options.session;
+  private async actionPort(): Promise<BrowserActionPort> {
+    if (this.owned === undefined) {
+      this.owned = this.options.playwrightFactory?.();
     }
-    if (this.lazy === undefined) {
+    if (this.owned === undefined) {
+      const { PlaywrightBrowserSession } = await import('../../browser/playwrightBrowserSession.ts');
       const limits = this.options.limits;
-      this.owned =
-        this.options.playwrightFactory?.() ??
-        new PlaywrightBrowserSession({
-          ...(this.options.browserExecutablePath !== undefined
-            ? { executablePath: this.options.browserExecutablePath }
-            : {}),
-          ...(limits?.actionTimeoutMs !== undefined
-            ? { actionTimeoutMs: limits.actionTimeoutMs }
-            : {}),
-          ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
-          ...(this.options.ssrf !== undefined ? { ssrf: this.options.ssrf } : {}),
-          ...(this.options.chromiumSandbox !== undefined ? { chromiumSandbox: this.options.chromiumSandbox } : {}),
-        });
-      this.lazy = this.owned;
+      this.owned ??= new PlaywrightBrowserSession({
+        ...(this.options.browserExecutablePath !== undefined
+          ? { executablePath: this.options.browserExecutablePath }
+          : {}),
+        ...(limits?.actionTimeoutMs !== undefined
+          ? { actionTimeoutMs: limits.actionTimeoutMs }
+          : {}),
+        ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
+        ...(this.options.ssrf !== undefined ? { ssrf: this.options.ssrf } : {}),
+        ...(this.options.chromiumSandbox !== undefined ? { chromiumSandbox: this.options.chromiumSandbox } : {}),
+      });
     }
-    return this.lazy;
+    return this.owned;
   }
 
   /**

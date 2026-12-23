@@ -14,7 +14,7 @@
  * 去掉执行器的抑制分支（变异）⇒ 本文件的配对断言变红（自证）。
  *
  * 只经公开入口（`src/index.ts`）导入；checkpoint/rollback 走默认注册表
- * （`configToolRegistry` 对二者无条件注册），`shell` 充当回滚前活动。
+ * （`SupportTools.governance` 对二者无条件注册），`shell` 充当回滚前活动。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';

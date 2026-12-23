@@ -20,7 +20,8 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import type { CapFlowDecision } from '../../src/contracts/ports/security/capflow/capFlowDecision.ts';
 import type { CapFlowPort } from '../../src/contracts/ports/security/capflow/capFlowPort.ts';
-import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
+import type { StepAccountingDeps } from '../../src/kernel/core/stepTypes/stepAccountingDeps.ts';
+import type { ToolCapflowDeps } from '../../src/kernel/core/stepTypes/toolCapflowDeps.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { TodoStatus } from '../../src/contracts/ports/runtime/todo/todoStatus.ts';
 
@@ -60,7 +61,7 @@ const rigOf = (
   const deps = {
     recorder,
     approvals: { name: 'stub', decide: async () => 'allow' },
-  } as unknown as StepRunnerDeps;
+  } as unknown as ToolCapflowDeps & StepAccountingDeps;
   const pairing = new ToolCallPairing(recorder);
   const auditTrail = new ToolCallAuditTrail(deps);
   return { enforcer: new StepToolCapflow(deps, pairing, auditTrail, 64, capflow) };
@@ -84,7 +85,7 @@ test('能力审批超时可挂起，恢复许可仅消费一次，未附原因�
       decide: () => { requested++; return new Promise<string>(() => undefined); },
       discard: () => { discarded++; },
     },
-  } as unknown as StepRunnerDeps;
+  } as unknown as ToolCapflowDeps & StepAccountingDeps;
   const enforcer = (decision: CapFlowDecision) => new StepToolCapflow(
     deps, new ToolCallPairing(recorder), new ToolCallAuditTrail(deps), 64,
     { assess: () => decision, observe: () => undefined },

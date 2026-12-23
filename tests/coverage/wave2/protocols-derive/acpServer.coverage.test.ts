@@ -555,8 +555,8 @@ describe('AcpServer 权限与提问上行', () => {
       const approvals = harness.factory.options[0]?.approvals;
       assert.ok(approvals !== undefined);
       assert.equal(approvals.name, 'acp');
-      // 行为自述：client 档不放权（缺省 undefined = fail-closed 解读）
-      assert.equal(approvals.permitsEverything, undefined);
+      // 未声明的第三方端口会被组合守卫保守拒绝。client 必须显式声明，并实际向客户端请求写权限。
+      assert.equal(approvals.permitsEverything, false);
       assert.equal(await approvals.decide({ sessionId, toolName: 'read_file', target: 'a' }), 'allow');
       const first = approvals.decide({ sessionId, toolName: 'write_file', target: 'b' });
       await waitFor(() => harness.transport.requests().some((request) => request.method === 'session/request_permission'), '权限请求');

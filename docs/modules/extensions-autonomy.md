@@ -12,6 +12,12 @@
 
 宿主通过 `AttestKernel.create` 传入已选择的能力。插件登记实现见 `src/kernel/plugin/pluginRegistry.ts`。内部注册表不作为 SDK 入口。
 
+仓内装配入口 [ExtensionContribution.bind](../../src/kernel/plugin/extensionContribution.ts) 在工具模块之后安装。没有钩子时可启动，提供钩子时须同时支持 `add`、`pre` 和 `post`，保留宿主注入的实例。
+
+[插件装配](../../src/kernel/config/pluginStackAssembler.ts)在启动时固定权限和环境。仅显式启用后才提供装载句柄，调用 `loadInstalled()` 时加载目录读取器和 Worker 实现。远程插件仍受来源、权限与沙箱检查，缺失必需沙箱时拒绝启动。
+
+插件可以按名称发布和订阅自有服务。`port.tools` 和 `port.sandbox` 由宿主注册，插件不能抢注或替换。直接读取工具和通过 `onService` 立即或稍后收到工具，拿到的是同一份[受限视图](../../src/kernel/plugin/pluginServiceContainer.ts)，禁止直接执行。详见[通知与权限测试](../../tests/coverage/wave2/plugin-media/pluginManager.test.ts)。
+
 ## 配置
 
 `config.skills` 传入技能集合。工作区发现的扩展还要受宿主信任与审批策略限制。
@@ -21,5 +27,5 @@
 核对插件登记、重复项和配置档位的可见范围。
 
 ```sh
-npm test -- tests/unit/pluginRegistry.test.ts tests/coverage/adapters/pluginRegistryProfile.test.ts
+npm test -- tests/unit/pluginRegistry.test.ts tests/coverage/adapters/pluginRegistryProfile.test.ts tests/unit/capabilityPorts.test.ts
 ```

@@ -8,7 +8,8 @@ import { test } from 'vitest';
 
 import { CapabilityLedger } from '../../src/kernel/security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../../src/kernel/security/capflowPolicy.ts';
-import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import type { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
@@ -41,7 +42,7 @@ const makeExecutor = (ledger: CapabilityLedger): { executor: StepToolExecutor; r
     // ToolGatePort 契约：undefined = 放行（review-r16 P3-5 口径）。
     gate: { gate: async () => undefined },
   } as unknown as StepRunnerDeps;
-  return { executor: new StepToolExecutor(deps), recorder };
+  return { executor: LegacyStepBindings.tools(deps), recorder };
 };
 
 const lastResult = (recorder: SessionRecorder): { ok?: boolean; error?: string } => {

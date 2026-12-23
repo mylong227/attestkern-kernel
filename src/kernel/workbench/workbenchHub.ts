@@ -24,8 +24,8 @@ import type { UserResponder } from '../../contracts/ports/runtime/userResponder/
 import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askAnswer.ts';
 import type { AskContext } from '../../contracts/ports/runtime/userResponder/askContext.ts';
 import type { AskQuestion } from '../../contracts/ports/runtime/userResponder/askQuestion.ts';
-import { CancelledError } from '../core/loop/cancelledError.ts';
-import { log } from '../util/logger.ts';
+import { CancelledError } from '../../foundation/cancelledError.ts';
+import { WorkbenchHostFactory } from '../composition/workbenchHostFactory.ts';
 import type { PendingAsk } from "./workbenchHub/pendingAsk.ts";
 export type { PendingAsk } from "./workbenchHub/pendingAsk.ts";
 export type { SessionInfo } from "./workbenchHub/sessionInfo.ts";
@@ -54,6 +54,8 @@ export class WorkbenchHub implements EventPort, UserResponder {
   private readonly nowMs: () => number;
   /** 当前全部会话缓冲的事件总数（全局硬上限的记账，恒 ≤ `maxBufferedEvents`）。 */
   private bufferedEvents = 0;
+
+  private readonly logger = new WorkbenchHostFactory().create().log;
 
   public constructor(options: WorkbenchHubOptions = {}) {
     this.bufferLimit = Math.max(1, Math.floor(options.bufferLimit ?? 10_000));
@@ -107,7 +109,7 @@ export class WorkbenchHub implements EventPort, UserResponder {
         } catch (error) {
           // per-listener 隔离：一个订阅者抛错不得中断扇出，更不得把异常抛回事件产生方
           // （emit 位于记录/落盘路径上，冒泡会让回合失败）。
-          log.warn('workbench.listener.failed', { error: error instanceof Error ? error.message : String(error) });
+          this.logger.warn('workbench.listener.failed', { error: error instanceof Error ? error.message : String(error) });
         }
       }
     }
@@ -242,7 +244,7 @@ export class WorkbenchHub implements EventPort, UserResponder {
     const previous = this.pendingBySession.get(sessionId);
     if (previous !== undefined) {
       // 同会话新提问覆盖旧 pending：旧的以空回答放行（模型侧串行等待下不应发生；发生了也如实放行）。
-      log.warn('workbench.ask.superseded', { sessionId });
+      this.logger.warn('workbench.ask.superseded', { sessionId });
       previous.resolve([]);
     }
     return new Promise<readonly AskAnswer[]>((resolve, reject) => {
