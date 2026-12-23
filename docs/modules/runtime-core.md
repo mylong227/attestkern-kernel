@@ -12,7 +12,7 @@
 
 宿主通过 `AttestKernel.create` 与 `runTask` 进入。`src/kernel/core/agent.ts` 持有会话，`src/kernel/core/stepRunner.ts` 负责模型调用边界。
 
-[RuntimeStartupPorts](../../src/kernel/composition/runtimeStartupPorts.ts) 在启动时按类型化令牌绑定端口。核心直接使用装配结果。为兼容 `/runtime` 和扩展接口，[Container](../../src/kernel/composition/container.ts) 与 [ServiceKey](../../src/kernel/composition/serviceKey.ts) 由组合层提供。扩展自定义服务名只在扩展接口内解析。
+[RuntimeStartupPorts](../../src/kernel/composition/runtimeStartupPorts.ts) 在启动时按类型化令牌绑定端口。核心直接使用装配结果。组合层提供 [Container](../../src/kernel/composition/container.ts)，宿主与扩展共享契约层的 [ServiceKey](../../src/contracts/ports/composition/serviceKey.ts) 和 [ServiceKeys](../../src/contracts/ports/composition/serviceKeys.ts)，保留 `/runtime` 入口。扩展自定义服务名只在扩展接口内解析。
 
 [AgentStepAssembler](../../src/kernel/core/agentStepAssembler.ts) 在每个回合分别装配模型调用、上下文投影和工具执行。内部契约要求写出每个字段。可选端口未启用时显式传入 `undefined`，漏传字段会导致类型检查失败。
 

@@ -3,8 +3,8 @@ import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessio
 import type { TaintLevel } from '../../../contracts/ports/security/contextTaint/taintLevel.ts';
 import type { ToolEffectClass } from '../../../contracts/ports/security/contextTaint/toolEffectClass.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
-import { EventMerkle } from "../../receipts/eventMerkle.ts";
-import { Jcs } from "../../receipts/jcs.ts";
+import { MerkleTree } from '../../../foundation/merkleTree.ts';
+import { Jcs } from "../../../foundation/jcs.ts";
 import { ToolIntentPolicy } from "../toolIntentPolicy.ts";
 import { type ContentTrustTier } from "../../util/toolOutputTrust.ts";
 import { ContextTaintAccumulator } from "./contextTaintAccumulator.ts";
@@ -35,7 +35,7 @@ export class ContextTaint {
    * 同一个根（不需要哈希碰撞）。逐段折链后，任何一段内容/顺序/段数差异都会改变承诺，
    * 且内存恒定 32 字节。
    */
-  private chainDigest: string = EventMerkle.EMPTY_ROOT;
+  private chainDigest: string = MerkleTree.EMPTY_ROOT;
   /** 已摄入段数（含已被窗口淘汰的；单调递增）。 */
   private observedChunks = 0;
   /** 是否发生过内容截断或窗口淘汰（= 根不覆盖全部原始内容的如实标志）。 */
@@ -60,7 +60,7 @@ export class ContextTaint {
    * 折叠语义**单源**：{@link fromEvents} 与增量路径共用同一 fold 实现。
    * @returns 就绪的累积器（内部污点实例从 TRUSTED_ONLY 起步）。
    */
-  public static accumulator(): ContextTaintAccumulator {
+  public static accumulator(): ContextTaintAccumulator<ContextTaint> {
     return new ContextTaintAccumulator(new ContextTaint(), () => new ContextTaint());
   }
 
@@ -139,7 +139,7 @@ export class ContextTaint {
   public merkleRoot(): string {
     const leaves = this.chunks.map((chunk) => ContextTaint.leafOf(chunk));
     leaves.push(ContextTaint.commitmentLeafOf(this.chainDigest, this.observedChunks, this.truncated));
-    return EventMerkle.rootOf(leaves);
+    return MerkleTree.rootOf(leaves);
   }
 
   /** 单段叶子：`SHA256(0x00 ‖ JCS(text))`（域分离，避免把内部节点当叶子重放）。 */

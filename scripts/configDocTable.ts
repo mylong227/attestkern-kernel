@@ -9,10 +9,11 @@
  * 前两段字段数之和即 `config.fields`，防止「只登记用户面」或「只登记派生面」的半张表漂移；
  * 切片段不计入该口径，用于证明「文档是 schema 的影子」（步骤 7）。
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript-legacy';
+import { ConfigSliceSources } from './lib/configSliceSources.ts';
 
 /** 一个字段的展示行。 */
 interface ConfigFieldRow {
@@ -47,8 +48,7 @@ export class ConfigDocTable {
   public static readonly CONFIG_SOURCE = 'src/contracts/ports/config/attestConfig.ts';
   public static readonly RESOLVED_SOURCE = 'src/contracts/ports/config/resolvedConfig.ts';
   public static readonly DOC_PATH = 'docs/API.md';
-  /** 已迁移切片源码目录（第三段「切片配置表」的真相源）。 */
-  public static readonly SLICE_DIR = 'src/kernel/config/slices';
+  public static readonly SLICE_DIR = ConfigSliceSources.directories[0];
   public static readonly BEGIN_MARK = '<!-- config-table:begin（scripts/configDocTable.ts 生成，勿手改；漂移跑 npm run docs:config:check） -->';
   public static readonly END_MARK = '<!-- config-table:end -->';
 
@@ -172,12 +172,8 @@ export class ConfigDocTable {
    * @returns 切片字段行（按 slice id + 字段名排序，保证 diff 稳定）；目录缺失时为空。
    */
   public static extractSliceRows(root: string): readonly SliceFieldRow[] {
-    const dir = join(resolve(root), ConfigDocTable.SLICE_DIR);
-    if (!existsSync(dir)) return [];
     const rows: SliceFieldRow[] = [];
-    const files = readdirSync(dir).filter((name) => name.endsWith('Slice.ts')).sort();
-    for (const name of files) {
-      const file = join(dir, name);
+    for (const file of new ConfigSliceSources(root).files()) {
       const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
       let sliceId = '';
       let owner = '';
@@ -391,8 +387,9 @@ export class ConfigDocTable {
    * @returns 表格文本。
    */
   private static renderSliceSection(rows: readonly SliceFieldRow[]): string {
+    const sources = ConfigSliceSources.directories.map(dir => `\`${dir}/*Slice.ts\``).join(' 和 ');
     const lines = [
-      `**已迁移配置切片（${String(rows.length)} 个字段；生成自 \`${ConfigDocTable.SLICE_DIR}/*.ts\` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**`,
+      `**已迁移配置切片（${String(rows.length)} 个字段；生成自 ${sources} 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**`,
       '',
       '| 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 文件键 |',
       '| --- | --- | --- | --- | --- | --- | --- |',

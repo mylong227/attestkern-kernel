@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { attestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../../../../src/kernel/security/attestCliLocator.ts';
 import { SessionSummaryBuilder } from '../../../../src/kernel/util/sessionSummaryBuilder.ts';
 import { WorkerOrchestrator } from '../../../../src/kernel/worker/workerOrchestrator.ts';
 import type { SummaryEvent } from '../../../../src/kernel/util/sessionSummaryBuilder.ts';

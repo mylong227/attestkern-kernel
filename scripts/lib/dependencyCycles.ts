@@ -39,7 +39,7 @@ export class DependencyCycles {
           onStack.delete(current);
           component.push(current);
         } while (current !== node);
-        if (component.length > 1) cycles.push(component);
+        if (component.length > 1 || edges.get(node)?.has(node)) cycles.push(component);
       }
     };
     for (const file of edges.keys()) if (!indices.has(file)) strongConnect(file);

@@ -1,5 +1,5 @@
 import { ENV } from '../../contracts/ports/config/envName.ts';
-import { ConfigError } from './configError/configError.ts';
+import { ConfigError } from '../../contracts/errors/configError.ts';
 import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { log } from '../util/logger.ts';

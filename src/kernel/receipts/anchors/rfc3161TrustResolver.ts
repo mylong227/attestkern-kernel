@@ -8,7 +8,7 @@ X509Certificate,
 import { DerError } from './derError.ts';
 import type { Rfc3161SignatureAlgorithm } from './rfc3161Oids.ts';
 import type { TrustMaterial } from "./rfc3161TrustResolver/trustMaterial.ts";
-import type { Rfc3161TrustInput } from './rfc3161Verifier.ts';
+import type { Rfc3161TrustInput } from './rfc3161Verifier/rfc3161TrustInput.ts';
 export type { TrustMaterial } from "./rfc3161TrustResolver/trustMaterial.ts";
 
 /**

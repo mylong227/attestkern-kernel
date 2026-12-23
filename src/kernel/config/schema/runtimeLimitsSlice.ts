@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import type { ResolvedRuntimeLimits } from '../../../contracts/ports/config/runtimeLimits/resolvedRuntimeLimits.ts';
-import type { LimitEntry } from '../../util/runtimeLimits/limitEntry.ts';
-import { LIMIT_SCHEMA, type LimitBound, type LimitSection } from '../../util/runtimeLimitsSchema.ts';
+import type { LimitEntry } from '../../../contracts/ports/config/runtimeLimits/limitEntry.ts';
+import { LIMIT_SCHEMA, type LimitBound, type LimitSection } from './runtimeLimitsSchema.ts';
 import { ConfigSlice } from './configSlice.ts';
+
+// 解析 JSON 默认值和构造 schema 必须共用同一份键集合与范围。
+export { LIMIT_ENTRY_KEYS, LIMIT_ENV_NAME, LIMIT_SCHEMA, LIMIT_SECTIONS } from './runtimeLimitsSchema.ts';
 
 /** 历史宽松入口与 JSON 中的严格入口分开处理，显式配置始终严格。 */
 export const LEGACY_LIMIT_ENV: Readonly<Record<string, string>> = Object.freeze({

@@ -1,5 +1,5 @@
 import type { TelemetryProvenance } from "../../runtimeTelemetry/telemetryProvenance.ts";
-import type { EvolutionSignalKind } from "../signalSource.ts";
+import type { EvolutionSignalKind } from './evolutionSignalKind.ts';
 
 /**
  * 进化信号（GEE Kernel ① ingest 环的数据契约）。

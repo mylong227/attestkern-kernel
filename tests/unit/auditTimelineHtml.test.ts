@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AuditTimelineHtml } from '../../src/kernel/receipts/auditTimelineHtml.ts';
-import type { SignedAuditBundle } from '../../src/contracts/ports/receipts/auditBundle.ts';
+import type { SignedAuditBundle } from '../../src/contracts/ports/receipts/auditBundle/signedAuditBundle.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 
 const event = (seq: number, type: SessionEvent['type'], payload: unknown): SessionEvent =>

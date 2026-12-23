@@ -10,7 +10,7 @@ import { McpHttpAssembly } from '../../protocols/mcpBridge/mcpHttpAssembly.ts';
 import { McpServersBridge } from '../../protocols/mcpBridge/mcpServersBridge.ts';
 import { MockModel } from '../adapters/model/mockModel.ts';
 import { MemoryStorage } from '../adapters/storage/memoryStorage.ts';
-import { JsonlRuntimeTelemetry } from '../adapters/telemetry/jsonlRuntimeTelemetry.ts';
+import { JsonlRuntimeTelemetry } from '../governance/telemetry/jsonlRuntimeTelemetry.ts';
 import { Runtime } from '../composition/runtime.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { AttestConfigInput } from './attestConfigInput.ts';

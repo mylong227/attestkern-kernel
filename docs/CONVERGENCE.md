@@ -4,7 +4,7 @@
 
 ## 模块责任与依赖基线
 
-2026-12-23 按 `b6c05dfa` 的源码复核。[ADR-001](adr/ADR-001-module-map-and-core-isolation.md) 规定依赖方向，[扫描规则](../scripts/lib/moduleDependencyMatrix.ts)确定文件归属。下表前 11 行是能力和基础模块，后 4 行是扫描中单列的组合层、共享契约、旧工具层和通用入口。跨模块引用由引用方负责消减。
+2026-12-23 在 `690674de` 基础上完成文件和模块拆环，复核下表。[ADR-001](adr/ADR-001-module-map-and-core-isolation.md) 规定依赖方向，[扫描规则](../scripts/lib/moduleDependencyMatrix.ts)确定文件归属。下表前 11 行是能力和基础模块，后 6 行是组合、契约、环境、共享配置、旧工具和通用入口。跨模块引用由引用方负责消减。
 
 仓库没有指定个人的 `CODEOWNERS`。表中按维护职责分工，跨模块争议交架构负责人。可用 `git log -1 --format="%h %an" b6c05dfa -- src/kernel/core` 追溯改动。该目录、`src/foundation` 和 `src/index.ts` 当时的最近提交作者均为 `longlong`，对应 `b6c05dfa`、`bdebbf73`、`487643fa`。提交记录仅作联络线索。
 
@@ -13,25 +13,27 @@
 | [基础层](modules/foundation.md) `foundation` | 基础原语维护者 | 纯计算与值类型，清除向契约层的反向类型引用 | 0 / 19 | — | — |
 | [回合执行](modules/runtime-core.md) `runtime-core` | 运行时维护者 | 会话、回合、单步端口与取消，消减对旧工具层的引用 | 202 / 398 | 3 / 0 / 0 | 0 / 1 |
 | [模型访问](modules/model-access.md) `model-access` | 模型接入维护者 | 模型注册、协议编解码、传输和计费 | 66 / 39 | 17 / 2 / 6 | — |
-| [工具执行](modules/tools.md) `tools` | 工具包维护者 | 工具声明、安装与执行配对，权限判决交给策略端口 | 351 / 481 | 15 / 6 / 0 | 2 / 17 |
-| [上下文记忆](modules/context-memory.md) `context-memory` | 上下文维护者 | 检索、嵌入、记忆、共享索引与释放 | 81 / 94 | 18 / 4 / 0 | 0 / 3 |
-| [策略安全](modules/policy-safety.md) `policy-safety` | 安全策略维护者 | 审批、沙箱、出站访问和缺依赖拒绝 | 97 / 238 | 28 / 5 / 1 | 2 / 6 |
-| [审计回执](modules/audit-receipts.md) `audit-receipts` | 审计维护者 | 回执签发、验证、锚定和必需观察失败传播 | 101 / 282 | 4 / 0 / 0 | 0 / 1 |
+| [工具执行](modules/tools.md) `tools` | 工具包维护者 | 工具声明、安装与执行配对，权限判决交给策略端口 | 321 / 445 | 15 / 6 / 0 | 2 / 17 |
+| [上下文记忆](modules/context-memory.md) `context-memory` | 上下文维护者 | 检索、嵌入、记忆、共享索引与释放 | 80 / 94 | 18 / 4 / 0 | 0 / 3 |
+| [策略安全](modules/policy-safety.md) `policy-safety` | 安全策略维护者 | 审批、沙箱、出站访问和缺依赖拒绝 | 96 / 239 | 28 / 5 / 1 | 2 / 6 |
+| [审计回执](modules/audit-receipts.md) `audit-receipts` | 审计维护者 | 回执签发、验证、锚定和必需观察失败传播 | 109 / 310 | 4 / 0 / 0 | 0 / 1 |
 | [存储恢复](modules/persistence.md) `persistence` | 存储维护者 | 事件持久化、会话恢复与外溢存储 | 31 / 23 | 5 / 1 / 2 | — |
-| [扩展自治](modules/extensions-autonomy.md) `extensions-autonomy` | 扩展维护者 | 插件注册、技能、子任务和工作进程 | 179 / 261 | 12 / 4 / 1 | 0 / 8 |
-| [协议宿主](modules/protocols-host.md) `protocols-host` | 宿主维护者 | 协议适配、工作台、鉴权和宿主端口 | 118 / 288 | 5 / 0 / 2 | — |
-| [评测运维](modules/evaluation-ops.md) `evaluation-ops` | 评测维护者 | 观测、评测、维护和计量端口 | 50 / 120 | 1 / 0 / 0 | 1 / 2 |
-| [组合与启动](../src/kernel/composition) `composition` | 启动配置维护者 | 输入校验、配置快照、模块清单与装配顺序 | 418 / 331 | 2 / 0 / 3 | 0 / 4 |
+| [扩展自治](modules/extensions-autonomy.md) `extensions-autonomy` | 扩展维护者 | 插件注册、技能、子任务和工作进程 | 169 / 282 | 12 / 4 / 1 | 0 / 8 |
+| [协议宿主](modules/protocols-host.md) `protocols-host` | 宿主维护者 | 协议适配、工作台、鉴权和宿主端口 | 121 / 295 | 5 / 0 / 2 | — |
+| [评测运维](modules/evaluation-ops.md) `evaluation-ops` | 评测维护者 | 观测、评测、维护和计量端口 | 46 / 118 | 1 / 0 / 0 | 1 / 2 |
+| [组合与启动](../src/kernel/composition) `composition` | 启动配置维护者 | 输入校验、配置快照、模块清单与装配顺序 | 465 / 350 | 2 / 0 / 3 | 0 / 4 |
 | [跨模块契约](../src/contracts) `contracts` | 端口消费方维护者 | 只保留共享契约，由消费方复核变更 | — | — | — |
-| [旧工具层](../src/kernel/util) `kernel-util` | 共用设施维护者 | 进程、文件等通用设施，逐项迁回所属能力 | 50 / 67 | — | 11 / 7 |
-| [通用公开入口](../src/index.ts) `entry` | 架构负责人 | 审核已发布符号、包导出和兼容期 | 210 / 149 | — | — |
-| **合计** | | | **1954 / 2790** | **110 / 22 / 15** | **16 / 49** |
+| [环境入口](../src/kernel/config/kernelEnv.ts) `environment` | 启动配置维护者 | 环境快照和子进程环境 | 2 / 1 | — | — |
+| [共享配置](../src/kernel/config/schema) `config-schema` | 启动配置维护者 | 字段结构与限额规则 | 2 / 4 | — | — |
+| [旧工具层](../src/kernel/util) `kernel-util` | 共用设施维护者 | 进程、文件等通用设施，逐项迁回所属能力 | 50 / 70 | — | 11 / 7 |
+| [通用公开入口](../src/index.ts) `entry` | 架构负责人 | 审核已发布符号、包导出和兼容期 | 211 / 149 | — | — |
+| **合计** | | | **1971 / 2836** | **110 / 22 / 15** | **16 / 49** |
 
 横线代表这一组均为零。按[依赖矩阵](ARCHITECTURE.md#模块依赖矩阵)逐行汇总跨模块出边，类型与运行时分列。同一来源、目标和类型只算一次。[配置字段表](CONFIG_OWNERSHIP.md)按顶层字段主责计数，40 个与用户字段同名的文件键不重复计入。[静态清单](STATIC_REVIEW.md)只按登记范围计数，混合类按成员逐个计算。
 
-**还存在模块循环。** 文件级运行时环、跨层违规和核心具体依赖均为 0。去掉组合层等支撑代码后，审计、上下文、评测、扩展、存储、安全、协议与工具这 8 个能力模块仍形成一个强连通分量。计入类型后成员相同。含支撑代码时为 12 个模块。
+**文件和模块的循环依赖均已清零。** [拆环复核](#63-拆环复核)记录各项依赖方向和迁移依据。
 
-[逐条存量](../scripts/module-dependencies.baseline.txt)登记 939 条内部路径引用、111 条核心对 `kernel-util` 的引用、19 条基础层对契约的类型引用。另有 120 条按图登记的成环模块边，不能与文件引用直接相加。核心的 111 条旧工具层引用含 99 条运行时和 12 条类型引用。新增具体实现依赖仍由 `arch:check` 拒绝。
+[逐条存量](../scripts/module-dependencies.baseline.txt)登记 871 条内部路径引用、111 条核心对 `kernel-util` 的引用、19 条基础层对契约的类型引用。已删除所有成环模块边的旧记录。核心的 111 条旧工具层引用含 99 条运行时和 12 条类型引用。新增具体实现依赖仍由 `arch:check` 拒绝。
 
 ## 模块变更评审
 
@@ -110,6 +112,51 @@ npm run stress && npm run verify:surface && npm run arch:check && npm run docs:m
 ```
 
 两次完整验证从日志创建到最后写入分别约 773 秒和 800 秒，均在覆盖率阶段结束。第二次运行期间另有历史归档检查。这两个时长仅供排查，性能对照另见[性能与行为基线](PERFORMANCE_BASELINE.md)。
+
+## 阶段 6.3 架构验收
+
+**暂不转入常规维护。** 按[优化方案](../ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md)第 14.3 节复核 `690674de`，拆环后已复验模块边界。内部路径迁移尚未结束，插件指标仍靠静态清空隔离测试。三项扩展演练通过，尚缺连续 2 至 3 个真实功能 PR 的对照记录。
+
+| 条件 | 本轮判定与证据 |
+| --- | --- |
+| 模块边界 | **无环通过，公开入口待迁**。3,140 个文件的运行时图和合并类型后的图均无环。核心对受限实现的直接依赖为 0。[模块矩阵](ARCHITECTURE.md#模块依赖矩阵)无环，仍有 871 条内部路径引用。 |
+| 配置单源 | **已迁范围通过**。[字段表](CONFIG_OWNERSHIP.md#字段复核基线)核对了 110 个可写字段与 22 个派生字段，37 个已迁字段均有消费者。核心未发现直接读取环境的调用。安全档位、缺省与非法值见 [6.2](#阶段-62-原工程验收)。[宿主 HTTP 部分限额和 preview](CONFIG_OWNERSHIP.md#保留范围与移除条件)只确认了解析，未验证宿主执行限额。 |
+| 静态状态 | **未通过**。清单覆盖 16 个 I/O 候选类、49 个静态成员。可重新赋值的静态字段为 0，仍有[插件指标表](STATIC_REVIEW.md#隐藏状态)在进程内共享，两个测试文件在用例前调用静态 `reset()`。 |
+| 模型、工具、协议 | **演练通过**。[三项扩展](API_CONSUMERS.md#三项扩展演练)共 4 个实现与测试文件，5 项测试通过。核心、中央配置与注册表均未改动。模型和问答协议从包外调用，目录工具包在仓内经真实宿主执行。 |
+| 公开接口与质量门禁 | **现有契约通过，旧入口待迁**。SDK 快照 60 个符号、613 条声明一致。安全、一致性、变异与压力测试沿用 6.2 的原工程结果。[旧入口](API.md#导入迁移对照表)按 5.5 在替代入口发布、公告弃用并保留一个完整的 minor 版本后复核消费者。 |
+| 真实变更成本与性能 | **证据不足**。[同机对照](PERFORMANCE_BASELINE.md)中预热后回合 p95 从 7.355 降至 6.675 毫秒，冷导入 p95 从 2435 升至 3426 毫秒，另一组首次导入样本方向相反。首回合前堆占用增加约 0.33 MiB。尚不能据此认定启动性能稳定。后续真实 PR 按[评审模板](../.github/pull_request_template.md)逐次记录改动文件、核心与装配改动、测试成本和同机性能。 |
+
+### 6.3 拆环复核
+
+| 原来的回路 | 现在的依赖方向 |
+| --- | --- |
+| 工具与扩展自治、子代理与装配 | [工作流工具](../src/kernel/autonomy/tools/workflow)归扩展自治。[主装配](../src/kernel/composition/tools/agentTools.ts)和 [`/runtime` 工作流入口](../src/kernel/composition/workflowRunner.ts)注入子代工厂。扩展只使用[子代执行端口](../src/contracts/ports/subagent/subagentExecutionPorts.ts)，不再导入启动清单。 |
+| 审计、策略、存储、评测 | 缓存、存储与策略直接使用基础层 JCS，事件证明和污点承诺共用 [Merkle 树](../src/foundation/merkleTree.ts)。[治理入口](../src/kernel/governance/wasmPolicyEvaluator.ts)绑定签名验证，策略适配器保留检查顺序。晋升账本、遥测链、审计字段守卫归审计模块。 |
+| 工作台与完整宿主 | [工作台宿主](../src/kernel/composition/workbenchHostFactory.ts)提供所需的鉴权、日志、环境和端口服务。完整宿主复用这些服务，工作台无需创建完整宿主。 |
+| 运行时、配置与共享工具 | 共享令牌与错误类型进入契约层。环境入口和共享 schema [分别计入矩阵](adr/ADR-001-module-map-and-core-isolation.md#阶段-63-的依赖方向)，两者只可依赖自身、契约和纯算法。 |
+| 文件内的反向类型引用 | 类型直接引用定义处，常量与其派生类型放在一起。协调器池和污点累加器按需要的行为约束类型。哨兵只读取诊断字段。 |
+
+第一次复核时，8 个能力模块互相可达，包含支撑代码时为 12 个。先拆除上下文与评测的回路，再拆除剩下的 7 个能力模块之间的回路。文件级补查另发现 32 组包含类型引用的循环。现在[架构快照](ARCHITECTURE.md#依赖图快照机检)中的文件图、完整模块图和能力模块子图，单看运行时或加入类型后均无环。
+
+相对于 `690674de`，成环模块边从 120 条减到 0，内部路径引用从 939 条减到 871。24 条保留的旧引用随调用方或定义文件迁移，逐条对应原记录，未把旧路径留作第二份许可。两个包外装配入口已在[可选路径登记](../defaults/offpath-policy.json)列明用途。原有 336 处覆盖率豁免只同步位置，未增加豁免或提高风险上限。
+
+**拆环后的整体验收。** 2026-12-23 在 Windows 原工程使用 Node 24.22.1、npm 11.19.1 运行 `npm run verify`。首次在配置文档检查退出 1，原因是限额定义迁移后生成器漏读了 7 个字段。[文档生成与消费检查](../scripts/lib/configSliceSources.ts)现共用目录清单，[配置表](API.md)保留原有 30 个切片字段。[回归测试](../tests/contract/configDocTable.test.ts)覆盖只有共享定义目录及两个目录同时存在的情况。
+
+重新执行完整 `npm run verify` 退出 **0**。常规测试 8,007 项通过、3 项跳过，压力测试 24 项全部通过。复核 3,140 个源码文件和 9,936 条依赖，未解析引用、自引用、文件环及模块环均为 0。
+
+**上下文与评测的首轮复核。** [命中率统计](../src/kernel/context/repoMap/cacheHitRateCollector.ts)由唯一的生产使用方[仓库地图引擎](../src/kernel/context/repoMap/repoMapContextEngine.ts)持有。上下文到评测的运行时和类型引用各从 1 降到 0。反向保留 3 条运行时引用，包括[长记忆评测](../src/kernel/eval/longMemEval.ts)的检索供给和[评测入口](../src/eval.ts)的检索融合、消融评测导出。此步将涉及循环的能力模块从 8 个减到 7 个。
+
+在 Windows 原工程使用 Node 24.22.1、npm 11.19.1。改动前先经 `cacheStats()` 验证空快照、命中率、不同引擎隔离与清理缓存后的累计读数。改动后以下整链退出 **0**，7 个文件的 60 项测试通过。
+
+```sh
+npm run arch:update && npm run arch:check && npm run boundary:check && npm run style:check && npm run verify:types && npm run typecheck:scripts && npm run api:check && npm test -- tests/coverage/wave4/media-context/repoMapContextEngine.coverage.test.ts tests/coverage/config/observabilityExporters.test.ts tests/unit/repoMapEnginePool.test.ts tests/unit/compositionDisposeRepoMap.test.ts tests/unit/longMemEvalInjection.test.ts tests/unit/moduleDependencyMatrix.test.ts tests/unit/capabilityPorts.test.ts
+```
+
+**扩展演练复验**。在 `690674de` 上使用 Node 24.22.1、npm 11.19.1，以下整链退出 **0**。定向测试另有 5 项未匹配名称。完整 `npm run verify` 的执行时点和结果见 [6.2](#阶段-62-原工程验收)。
+
+```sh
+npm run arch:check && npm run docs:modules:check && npm run verify:surface && npm test -- tests/integration/toolPackageExtension.test.ts tests/contract/sdkPackage.test.ts -t "扩展工具包|注册重名模型|包外问答协议"
+```
 
 ## 结构约束
 

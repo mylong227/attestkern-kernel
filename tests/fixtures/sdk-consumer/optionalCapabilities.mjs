@@ -30,6 +30,7 @@ const plugins = 'plugin/installedPluginLoader.js';
 const heavy = [
   gif, video, lsp, plugins, 'adapters/browser/browserSession.js',
   'adapters/browser/playwrightBrowserSession.js', 'eval/reliabilityReport.js',
+  'eval/reliabilityReport/reliabilityReports.js',
 ];
 const defaultConfig = ConfigFactory.build(host());
 assert.ok(defaultConfig.tools.list().length > 0);

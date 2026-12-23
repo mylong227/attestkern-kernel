@@ -54,7 +54,7 @@ vi.mock('../../../../src/kernel/autonomy/workflowRunner.ts', () => {
 });
 
 const { RunPlanTool } = await import(
-  '../../../../src/kernel/adapters/tool/workflow/runPlanTool.ts'
+  '../../../../src/kernel/autonomy/tools/workflow/runPlanTool.ts'
 );
 const { WorkflowCycleError, WorkflowSpecError } = await import(
   '../../../../src/kernel/autonomy/workflowRunner.ts'

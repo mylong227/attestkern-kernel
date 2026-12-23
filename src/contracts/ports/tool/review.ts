@@ -6,7 +6,7 @@
  */
 
 /** 审查严重度。 */
-export const REVIEW_SEVERITIES = ['blocker', 'major', 'minor', 'nit'] as const;
+export { REVIEW_SEVERITIES } from './review/reviewSeverity.ts';
 export type { ReviewSeverity } from "./review/reviewSeverity.ts";
 
 export type { ReviewFinding } from "./review/reviewFinding.ts";

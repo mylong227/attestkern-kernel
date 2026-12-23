@@ -54,7 +54,7 @@ import { AutoEscalation } from '../../src/kernel/adapters/escalation/autoEscalat
 import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { MemorySpill } from '../../src/kernel/adapters/spill/memorySpill.ts';
-import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentExecutionPorts } from '../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { SubagentRequest } from '../../src/kernel/subagent/subagentTypes.ts';
 import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 
@@ -80,7 +80,7 @@ const sandboxOf = (rescopes: string[]): SandboxPort => ({
   },
 });
 
-const portsOf = (workspaceRoot: string, sandbox: SandboxPort): SubagentPortsShape =>
+const portsOf = (workspaceRoot: string, sandbox: SandboxPort): SubagentExecutionPorts =>
   ({
     workspaceRoot,
     storage: new MemoryStorage(),
@@ -94,7 +94,7 @@ const portsOf = (workspaceRoot: string, sandbox: SandboxPort): SubagentPortsShap
     spiller: { apply: async (_tool: string, result: unknown) => result },
     longTermMemory: undefined,
     model: { name: 'm', generate: async () => ({ text: '' }) },
-  }) as unknown as SubagentPortsShape;
+  }) as unknown as SubagentExecutionPorts;
 
 const requestOf = (): SubagentRequest => ({ task: 'do', parentSessionId: 'p', depth: 0 });
 

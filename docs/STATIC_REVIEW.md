@@ -139,3 +139,8 @@
 | 沙箱的 `live`、`pendingScripts`，以及 [ShellProcessRunner](../src/kernel/adapters/tool/shell/shellProcessRunner.ts) 的控制台策略 | 2.4 已移除两个静态集合及三个可写标志，验证退出只清理一次和控制台策略隔离 |
 | [FairSessionScheduler](../src/kernel/util/concurrency/fairSessionScheduler.ts)、[WorkspaceFileCoordinator](../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts)、[CodeReferenceGraph](../src/kernel/context/codeReferenceGraph.ts) 共享表 | 2.6 已核对独立池、最后引用和在途任务，图信号随引擎失效 |
 | [CompactionStateCodec](../src/kernel/util/compactionStateCodec.ts)、[RepoMapPayload](../src/kernel/context/repoMap/repoMapPayload.ts)、[ToolExposurePlanner](../src/kernel/core/toolExposurePlanner.ts) 的对象缓存 | [压缩指纹和工具结构](../tests/unit/perfShortCircuits.test.ts)按对象身份使用弱引用，替换引用触发重算。[语料视图](../tests/unit/repoMapPayload.test.ts)以语料对象为键。调用方须替换已变化的嵌套数组或语料，不能指望弱引用发现原位修改。分词强引用缓存仍受 512 条和单条 16,384 字符限制。 |
+| [PluginWorkerMetrics](../src/kernel/plugin/worker/pluginWorkerMetrics.ts) 的 `counters` | **6.3 未通过**。`static readonly` 的 Map 仍由 `record()` 写入、`reset()` 清空。[监督器](../src/kernel/plugin/worker/pluginWorkerSupervisor.ts)读写同一张表，[计数测试](../tests/coverage/wave2/plugin-media/pluginWorkerMetrics.test.ts)和[监督器测试](../tests/coverage/wave2/plugin-media/pluginWorkerSupervisor.test.ts)在每个用例前清空全表。 |
+
+**插件指标复核**。两个独立 Node 进程各自加载两次构建后的 [`/runtime`](../src/runtimePublic.ts)，两次导入分别为同名插件记录一次激活。每个进程内的读数都依次为 0、1、2，另一插件始终为 0。此项验证了同一进程内按名称共享计数，未启动真实 Worker。
+
+[现有诊断约定](../src/kernel/plugin/worker/pluginWorkerMetrics/pluginWorkerMetricsSnapshot.ts)要求按进程汇总。由扩展模块在装配时显式提供计数实例，分别验证独立宿主的同名插件隔离、显式共享时的汇总和重启后的累计。测试改用独立实例后移除静态清空依赖。旧入口按 5.5 核对使用方及兼容期，避免直接改变诊断结果。

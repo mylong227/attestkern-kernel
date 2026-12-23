@@ -30,7 +30,7 @@ vi.mock('node:fs', async (importOriginal) => {
 });
 
 import { GoalRunner } from '../../../../src/kernel/autonomy/goalRunner.ts';
-import { WorkflowRunner } from '../../../../src/kernel/autonomy/workflowRunner.ts';
+import { WorkflowRunner } from '../../../../src/kernel/composition/workflowRunner.ts';
 import { WorkflowRunLock } from '../../../../src/kernel/autonomy/workflowRunLock.ts';
 import { WorkflowRunLog } from '../../../../src/kernel/autonomy/workflowRunLog.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../../../../src/kernel/subagent/subagentTypes.ts';

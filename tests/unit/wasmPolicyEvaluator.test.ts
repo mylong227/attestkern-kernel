@@ -7,7 +7,7 @@ import type { AuthZenRequest } from '../../src/contracts/ports/security/authzen/
 import type { IsolationRequest } from '../../src/contracts/ports/runtime/isolation/isolationRequest.ts';
 import type { IsolationResult } from '../../src/contracts/ports/runtime/isolation/isolationResult.ts';
 import type { WasmRunnerPort } from '../../src/contracts/ports/security/authzen/wasmRunnerPort.ts';
-import { WasmPolicyEvaluator } from '../../src/kernel/adapters/policy/wasmPolicyEvaluator.ts';
+import { WasmPolicyEvaluator } from '../../src/governance.ts';
 import { AuthZenFloorPolicy } from '../../src/kernel/adapters/policy/authZenFloorPolicy.ts';
 
 const verifyPolicy = {

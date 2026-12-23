@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 import { ConfigComposer } from '../../../src/kernel/composition/configComposer.ts';
 import { MANIFEST_SLICES } from '../../../src/kernel/composition/moduleManifest.ts';
-import { ConfigSlice } from '../../../src/kernel/config/slices/configSlice.ts';
+import { ConfigSlice } from '../../../src/kernel/config/schema/configSlice.ts';
 import { ModelAccessProjection } from '../../../src/kernel/config/slices/modelAccessProjection.ts';
 import { modelAccessSchema, modelAccessSlice } from '../../../src/kernel/config/slices/modelAccessSlice.ts';
 import type { AttestConfig } from '../../../src/contracts/ports/config/attestConfig.ts';

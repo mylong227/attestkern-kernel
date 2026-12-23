@@ -1,6 +1,6 @@
 import type { DecisionEngine } from '../../../../../contracts/ports/decision/decisionEngine/decisionEngine.ts';
 import type { DecisionTracePort } from '../../../../../contracts/ports/decision/decisionTrace/decisionTracePort.ts';
-import type { FailureReflectionPort } from "../../../../../contracts/ports/memory/failureReflection.ts";
+import type { FailureReflectionPort } from '../../../../../contracts/ports/memory/failureReflection/failureReflectionPort.ts';
 import type { ProcessRewardPort } from '../../../../../contracts/ports/memory/processReward/processRewardPort.ts';
 import type { TestCommandRunner } from "../../../../../contracts/ports/runtime/testCommandRunner.ts";
 import type { SelfVerifyPolicy } from "../selfVerifyPolicy.ts";

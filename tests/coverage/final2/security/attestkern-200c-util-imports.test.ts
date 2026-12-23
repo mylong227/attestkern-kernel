@@ -125,10 +125,10 @@ import * as mod125 from '../../../../src/kernel/util/reportTexts/sandboxCapabili
 import * as mod126 from '../../../../src/kernel/util/reportTexts/workspaceTrustTextKey.ts';
 import * as mod127 from '../../../../src/kernel/util/retrievalLimits.ts';
 import * as mod128 from '../../../../src/kernel/util/runtimeLimits.ts';
-import * as mod129 from '../../../../src/kernel/util/runtimeLimitsSchema.ts';
-import * as mod130 from '../../../../src/kernel/util/runtimeLimitsSchema/limitBound.ts';
-import * as mod131 from '../../../../src/kernel/util/runtimeLimitsSchema/limitSection.ts';
-import * as mod132 from '../../../../src/kernel/util/runtimeLimits/limitEntry.ts';
+import * as mod129 from '../../../../src/kernel/config/schema/runtimeLimitsSchema.ts';
+import * as mod130 from '../../../../src/contracts/ports/config/runtimeLimits/limitBound.ts';
+import * as mod131 from '../../../../src/contracts/ports/config/runtimeLimits/limitSection.ts';
+import * as mod132 from '../../../../src/contracts/ports/config/runtimeLimits/limitEntry.ts';
 import * as mod133 from '../../../../src/kernel/util/safePort.ts';
 import * as mod134 from '../../../../src/kernel/util/secretRedactor.ts';
 import * as mod135 from '../../../../src/kernel/util/sessionArchiveLayout.ts';

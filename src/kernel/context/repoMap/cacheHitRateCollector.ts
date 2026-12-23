@@ -5,7 +5,7 @@ export type { CacheHitStats } from "./cacheHitRateCollector/cacheHitStats.ts";
 import type { Counter } from "./cacheHitRateCollector/counter.ts";
 
 /**
- * 命名缓存的命中率聚合器（进程内、无第三方依赖、非全局单例）。
+ * 每个仓库地图引擎独立汇总语料索引、语义索引和查询结果缓存的命中率。
  */
 export class CacheHitRateCollector {
   /** 缓存名 -> 累加槽。 */

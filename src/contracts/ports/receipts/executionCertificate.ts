@@ -20,7 +20,6 @@ export type { ExecutionCertificateReceiptBinding } from "./executionCertificate/
 export type { ExecutionCertificateVerdict } from "./executionCertificate/executionCertificateVerdict.ts";
 export type { MerkleInclusionProof } from "./executionCertificate/merkleInclusionProof.ts";
 export type { MerkleLeaf } from "./executionCertificate/merkleLeaf.ts";
-export type { SignedExecutionCertificate } from "./executionCertificate/signedExecutionCertificate.ts";
 
 import type { ExecutionCertificateReceiptBinding } from "./executionCertificate/executionCertificateReceiptBinding.ts";
 

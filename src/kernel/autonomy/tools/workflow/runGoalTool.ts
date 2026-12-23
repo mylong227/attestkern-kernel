@@ -4,14 +4,13 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 
 import type { AgentFactoryPort } from '../../../../contracts/ports/runtime/agent/agentFactoryPort.ts';
-import { subagentRuntimeFactory } from '../../../subagent/subagentRuntimeFactory.ts';
 import { SubagentEventBridge } from '../../../subagent/subagentEventBridge.ts';
 import { ToolSubset } from '../../../subagent/toolSubset.ts';
-import { GoalRunner, type GoalRunnerOptions } from '../../../autonomy/goalRunner.ts';
-import { GoalChecker } from '../../../autonomy/goalChecker.ts';
-import { RUN_GOAL_TOOL_NAME } from '../../../autonomy/goalToolNames.ts';
+import { GoalRunner, type GoalRunnerOptions } from '../../goalRunner.ts';
+import { GoalChecker } from '../../goalChecker.ts';
+import { RUN_GOAL_TOOL_NAME } from '../../goalToolNames.ts';
 import { RECURSION_TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import type { SubagentPortsShape } from '../../../../contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentExecutionPorts } from '../../../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 模型面 run_goal 工具：派生一个进程内自主目标循环完成子目标。 */
@@ -56,7 +55,7 @@ export class RunGoalTool {
    * @param agentFactory 智能体工厂（由目标循环运行时创建 Agent）。
    */
   public constructor(
-    private readonly ports: SubagentPortsShape,
+    private readonly ports: SubagentExecutionPorts,
     private readonly options: GoalRunnerOptions = {},
     private readonly agentFactory: AgentFactoryPort,
   ) {}
@@ -72,7 +71,7 @@ export class RunGoalTool {
       return { callId: call.id, ok: false, error: `缺少子目标描述: goal` };
     }
     const bridge = new SubagentEventBridge();
-    const runtime = subagentRuntimeFactory.build(
+    const runtime = this.ports.childRuntime.build(
       this.ports,
       this.toolViewOf(call),
       bridge,

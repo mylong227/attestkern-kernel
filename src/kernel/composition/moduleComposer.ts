@@ -5,7 +5,7 @@ import type { z } from 'zod';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { ModuleContext } from '../../contracts/ports/composition/moduleContext.ts';
 import type { ServiceKeyLike } from '../../contracts/ports/runtime/serviceKeyLike.ts';
-import type { ConfigSlice } from '../config/slices/configSlice.ts';
+import type { ConfigSlice } from '../config/schema/configSlice.ts';
 import type { ModuleContribution } from './moduleContribution.ts';
 
 /**

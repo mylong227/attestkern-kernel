@@ -1,4 +1,4 @@
-import type { LongHorizonFeature } from "../longHorizonProtocol.ts";
+import type { LongHorizonFeature } from '../longHorizonProtocol/longHorizonFeature.ts';
 
 /** `features.json` 的落盘形态（内部使用，读侧容错）。 */
 export interface FeaturesFile {

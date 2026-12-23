@@ -54,17 +54,17 @@ vi.mock('../../../../src/kernel/autonomy/workflowRunner.ts', () => ({
 }));
 
 import { WorkflowIsolatedRun } from '../../../../src/kernel/autonomy/workflowIsolatedRun.ts';
-import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentExecutionPorts } from '../../../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 
 /** 端口桩：只提供外壳与守卫用到的字段。 */
-const portsOf = (workspaceRoot: string, rescope: boolean): SubagentPortsShape => {
+const portsOf = (workspaceRoot: string, rescope: boolean): SubagentExecutionPorts => {
   const sandbox = { check: async () => ({ allowed: true }) };
   return {
     workspaceRoot,
     sandbox: rescope ? { ...sandbox, rescope: () => sandbox } : sandbox,
     tools: { name: 'stub', list: () => [], execute: async () => ({ ok: true }) },
-  } as unknown as SubagentPortsShape;
+  } as unknown as SubagentExecutionPorts;
 };
 
 const def: WorkflowDef = { steps: [] };
@@ -143,7 +143,7 @@ test('WorkflowIsolatedRun.runWorkflow：隔离根重建 sandbox（rescope）并�
     workspaceRoot: '/repo4',
     sandbox,
     tools: { name: 'stub', list: () => [], execute: async () => ({ ok: true }) },
-  } as unknown as SubagentPortsShape;
+  } as unknown as SubagentExecutionPorts;
   let rescoped = 0;
   const originalRescope = sandbox.rescope;
   sandbox.rescope = (root: string) => {
@@ -169,7 +169,7 @@ test('WorkflowIsolatedRun.runWorkflow：sandbox 不支持 rescope 时按原端�
       },
     },
     tools: { name: 'stub', list: () => [], execute: async () => ({ ok: true }) },
-  } as unknown as SubagentPortsShape;
+  } as unknown as SubagentExecutionPorts;
   await WorkflowIsolatedRun.runWorkflow(ports, {}, def);
   assert.equal(checks.length, 1);
 });

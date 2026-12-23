@@ -1,6 +1,6 @@
 /**
  * 覆盖补测：`src/kernel/transport/wsConnection/wsConnection.ts`（RFC6455 连接生命周期）
- * 与 `src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts`（哈希链遥测 sink）。
+ * 与 `src/kernel/governance/telemetry/jsonlRuntimeTelemetry.ts`（哈希链遥测 sink）。
  *
  * WS 面用**注入式假 socket**（EventEmitter + 记录写出的字节）覆盖协议边缘，不出网：
  *  - 分片重组 / 续帧无起点 / 分片途中新数据帧 / 二进制与非数据 opcode / 非法 UTF-8；
@@ -20,8 +20,8 @@ import type { Duplex } from 'node:stream';
 import { afterAll, test } from 'vitest';
 
 import { WsConnection } from '../../../../src/kernel/transport/wsConnection/wsConnection.ts';
-import { JsonlRuntimeTelemetry } from '../../../../src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
-import { AuditChainFieldGuard } from '../../../../src/kernel/observability/auditChainFieldGuard.ts';
+import { JsonlRuntimeTelemetry } from '../../../../src/kernel/governance/telemetry/jsonlRuntimeTelemetry.ts';
+import { AuditChainFieldGuard } from '../../../../src/kernel/receipts/auditChainFieldGuard.ts';
 import { DurableJsonlAppender } from '../../../../src/kernel/util/durableJsonlAppender.ts';
 import { HashChain } from '../../../../src/kernel/util/hashChain.ts';
 import type { RuntimeTelemetryInput } from '../../../../src/contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryInput.ts';

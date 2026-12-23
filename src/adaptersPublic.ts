@@ -57,8 +57,8 @@ export { EncryptedStorage } from './kernel/adapters/storage/encryptedStorage.ts'
 export { JsonlStorage } from './kernel/adapters/storage/jsonlStorage.ts';
 export { MemoryStorage } from './kernel/adapters/storage/memoryStorage.ts';
 export { SqliteStorage } from './kernel/adapters/storage/sqliteStorage.ts';
-export { JsonlRuntimeTelemetry } from './kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
-export type { JsonlRuntimeTelemetryOptions } from './kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
+export { JsonlRuntimeTelemetry } from './kernel/governance/telemetry/jsonlRuntimeTelemetry.ts';
+export type { JsonlRuntimeTelemetryOptions } from './kernel/governance/telemetry/jsonlRuntimeTelemetry.ts';
 export { ReadonlyTraceReader } from './kernel/adapters/telemetry/readonlyTraceReader.ts';
 export { SessionEventReader, type SessionEventReaderPort } from './kernel/adapters/telemetry/sessionEventReader.ts';
 export { CodeExecutorTool, type CodeExecutorOptions } from './kernel/adapters/tool/code/codeExecutorTool.ts';
@@ -66,7 +66,7 @@ export { CodeInterpreter } from './kernel/adapters/tool/code/codeInterpreter.ts'
 export type { CodeInterpreterDeps, CodeRunResult } from './kernel/adapters/tool/code/codeInterpreter.ts';
 export { SpillReadTool } from './kernel/adapters/tool/meta/spillReadTool.ts';
 export { RegistryToolPort } from './kernel/adapters/tool/registryToolPort.ts';
-export { DelegateTool } from './kernel/adapters/tool/workflow/delegateTool.ts';
+export { DelegateTool } from './kernel/autonomy/tools/workflow/delegateTool.ts';
 export { DefaultUserResponder } from './kernel/adapters/user/defaultUserResponder.ts';
 export { CryptoVault } from './kernel/adapters/vault/cryptoVault.ts';
 export { EnvVault } from './kernel/adapters/vault/envVault.ts';

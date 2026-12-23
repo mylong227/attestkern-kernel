@@ -2,7 +2,6 @@ import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
 import type { AgentResult } from '../core/agent.ts';
 import { Agent } from '../core/agent.ts';
 import { SubagentEventBridge } from './subagentEventBridge.ts';
-import { subagentRuntimeFactory } from './subagentRuntimeFactory.ts';
 import { ToolSubset } from './toolSubset.ts';
 import { RECURSION_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { VariableChannelCompose, VariableChannelTool } from './variableChannelTool.ts';
@@ -11,7 +10,7 @@ import { Id } from '../util/id.ts';
 
 import { WorkflowStepResults } from '../autonomy/workflowStepResults.ts';
 import type { SubagentRequest, SubagentResult } from './subagentTypes.ts';
-import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { DelegationToken } from '../../contracts/ports/runtime/delegation/delegationToken.ts';
 import { DelegationChain } from '../security/delegationChain.ts';
 
@@ -33,7 +32,7 @@ export class SubagentRunner {
   private static readonly RECURSION_TOOLS: ReadonlySet<string> = RECURSION_TOOL_NAMES;
 
   public constructor(
-    private readonly ports: SubagentPortsShape,
+    private readonly ports: SubagentExecutionPorts,
     private readonly maxSteps: number,
   ) {}
 
@@ -42,7 +41,7 @@ export class SubagentRunner {
     const startedAt = Date.now();
     const bridge = new SubagentEventBridge();
     const delegation = this.delegationFor(request);
-    const runtime = subagentRuntimeFactory.build(
+    const runtime = this.ports.childRuntime.build(
       {
         ...this.ports,
         ...(delegation !== undefined ? { delegation } : {}),

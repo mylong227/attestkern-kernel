@@ -5,7 +5,7 @@
  * `enabled` 布尔、`maxEntries` 正整数。缺省不配置 = 不包装读缓存（零行为变更）。
  */
 
-import type { FileConfig } from './configFile.ts';
+import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 
 /** 段规格（键即允许 key 全集）。 */

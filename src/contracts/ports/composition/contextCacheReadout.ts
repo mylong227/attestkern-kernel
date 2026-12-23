@@ -24,5 +24,4 @@ export interface ContextCacheReadout {
    */
   readonly gapMs?: number | undefined;
 }
-export type { ContextCacheReadoutStore } from "./contextCacheReadout/contextCacheReadoutStore.ts";
 export type { ContextCacheReadoutTotals } from "./contextCacheReadout/contextCacheReadoutTotals.ts";

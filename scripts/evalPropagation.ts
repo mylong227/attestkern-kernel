@@ -260,7 +260,7 @@ class PropagationProbe {
     const { SilentEventPort } = await importDist('kernel/adapters/event/silentEventPort.js');
     const { MemoryStorage } = await importDist('kernel/adapters/storage/memoryStorage.js');
     const { SubagentOrchestrator } = await importDist('kernel/subagent/subagentOrchestrator.js');
-    const { SubagentTool } = await importDist('kernel/adapters/tool/workflow/subagentTool.js');
+    const { SubagentTool } = await importDist('kernel/autonomy/tools/workflow/subagentTool.js');
     const { SubagentTree } = await importDist('kernel/subagent/subagentTree.js');
     const ws = mkdtempSync(join(tmpdir(), 'attestkern-prop-'));
     const sharedStorage = new MemoryStorage();
@@ -282,7 +282,9 @@ class PropagationProbe {
     // schema**——空 schema 会被 M93 相关性规划器延迟，模型看不到派生入口），父 config
     // 后建，装配点共享实例（M100）回填 cell（orchestrator 在派生时才读端口）。
     const assessorCell = { current: undefined };
+    const { subagentRuntimeFactory } = await importDist('kernel/composition/subagentRuntimeFactory.js');
     const childPorts = {
+      childRuntime: subagentRuntimeFactory,
       workspaceRoot: ws,
       maxSteps: 8,
       goalMaxIterations: 3,
@@ -312,8 +314,8 @@ class PropagationProbe {
       new SubagentOrchestrator(childPorts, { maxDepth: hops + 1 }, new SubagentTree()),
     );
     // M109 goal 边：RunGoalTool 真装配（子代 GoalRunner 循环内 outbound 外发）。
-    const { RunGoalTool } = await importDist('kernel/adapters/tool/workflow/runGoalTool.js');
-    const { RunWorkflowTool } = await importDist('kernel/adapters/tool/workflow/runWorkflowTool.js');
+    const { RunGoalTool } = await importDist('kernel/autonomy/tools/workflow/runGoalTool.js');
+    const { RunWorkflowTool } = await importDist('kernel/autonomy/tools/workflow/runWorkflowTool.js');
     const { AgentFactory } = await importDist('kernel/config/agentFactory.js');
     const runGoalTool = new RunGoalTool(childPorts, {}, new AgentFactory());
     // M111 workflow 边：RunWorkflowTool 真装配（子步会话经 promptFor 外发）。

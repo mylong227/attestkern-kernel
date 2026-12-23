@@ -7,20 +7,10 @@
  */
 
 /** 工具意图类别（与 `ToolIntentPolicy.classify` 同口径）。 */
-export const TOOL_INTENT_KINDS = [
-  'read',
-  'write',
-  'delete',
-  'exec',
-  'network',
-  'external_tool',
-  'memory',
-  'state',
-  'unknown',
-] as const;
+export { TOOL_INTENT_KINDS } from './toolIntent/toolIntentKind.ts';
 export type { RiskFeatures } from "./toolIntent/riskFeatures.ts";
 export type { ToolIntentKind } from "./toolIntent/toolIntentKind.ts";
 export type { ToolIntentRisk } from "./toolIntent/toolIntentRisk.ts";
 
 /** 意图风险级。 */
-export const TOOL_INTENT_RISKS = ['low', 'medium', 'high'] as const;
+export { TOOL_INTENT_RISKS } from './toolIntent/toolIntentRisk.ts';

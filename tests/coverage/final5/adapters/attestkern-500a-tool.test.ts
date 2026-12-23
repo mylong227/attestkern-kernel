@@ -24,7 +24,7 @@ import { ShellChildEnv } from '../../../../src/kernel/adapters/tool/shell/shellC
 import { ShellCommandPolicy } from '../../../../src/kernel/adapters/tool/shell/shellCommandPolicy.ts';
 import { ShellInteractiveTool } from '../../../../src/kernel/adapters/tool/shell/shellInteractiveTool.ts';
 import { ShellInvocation } from '../../../../src/kernel/adapters/tool/shell/shellInvocation.ts';
-import { RunGoalTool } from '../../../../src/kernel/adapters/tool/workflow/runGoalTool.ts';
+import { RunGoalTool } from '../../../../src/kernel/autonomy/tools/workflow/runGoalTool.ts';
 import { TestFailureDigest } from '../../../../src/kernel/adapters/tool/verify/testFailureDigest.ts';
 import { SelfVerifyingToolPort } from '../../../../src/kernel/adapters/tool/verify/selfVerifyingToolPort.ts';
 import { SelfVerifyPolicy } from '../../../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';

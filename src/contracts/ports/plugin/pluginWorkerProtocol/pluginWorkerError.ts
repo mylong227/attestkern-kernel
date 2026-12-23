@@ -1,4 +1,4 @@
-import type { PluginWorkerErrorCode } from "../pluginWorkerProtocol.ts";
+import type { PluginWorkerErrorCode } from './pluginWorkerErrorCode.ts';
 
 /** 协议错误对象。 */
 export interface PluginWorkerError {

@@ -6,7 +6,7 @@ import { CONTENT_TRUST_TIERS } from '../../contracts/ports/security/trustTier.ts
 import { REASONING_EFFORTS } from '../../contracts/ports/model/reasoningEffort.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
-import { ConfigError } from '../config/configError/configError.ts';
+import { ConfigError } from '../../contracts/errors/configError.ts';
 import { ConfigFieldGuard } from '../config/configError/configFieldGuard.ts';
 import { ConfigValidation } from '../config/configError/configValidation.ts';
 import type { FileConfig } from '../config/configFile.ts';

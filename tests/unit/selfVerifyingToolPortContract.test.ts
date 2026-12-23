@@ -19,10 +19,8 @@ import type { DecisionRequest } from '../../src/contracts/ports/decision/decisio
 import type { DecisionResponse } from '../../src/contracts/ports/decision/decisionEngine/decisionResponse.ts';
 import type { DecisionTrace } from '../../src/contracts/ports/decision/decisionTrace/decisionTrace.ts';
 import type { DecisionTracePort } from '../../src/contracts/ports/decision/decisionTrace/decisionTracePort.ts';
-import type {
-  FailureReflection,
-  FailureReflectionPort,
-} from '../../src/contracts/ports/memory/failureReflection.ts';
+import type { FailureReflection } from '../../src/contracts/ports/memory/failureReflection.ts';
+import type { FailureReflectionPort } from '../../src/contracts/ports/memory/failureReflection/failureReflectionPort.ts';
 import type { ProcessRewardPort } from '../../src/contracts/ports/memory/processReward/processRewardPort.ts';
 import type { StepRewardSample } from '../../src/contracts/ports/memory/processReward/stepRewardSample.ts';
 import type { StepRewardStats } from '../../src/contracts/ports/memory/processReward/stepRewardStats.ts';

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
 import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
-import { attestCliLocator } from '../../native/attestCliLocator.ts';
+import { attestCliLocator } from '../../security/attestCliLocator.ts';
 import { RestrictedSandbox } from './restrictedSandbox.ts';
 import { SandboxWritableRoot } from './sandboxWritableRoot.ts';
 import { SandboxExitCleanup, processSandboxCleanup } from './sandboxExitCleanup.ts';

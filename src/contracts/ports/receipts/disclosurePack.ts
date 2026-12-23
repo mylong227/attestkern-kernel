@@ -23,7 +23,6 @@ export type { DisclosurePackProblem } from "./disclosurePack/disclosurePackProbl
 export type { DisclosurePackProblemCode } from "./disclosurePack/disclosurePackProblemCode.ts";
 export type { DisclosurePackSession } from "./disclosurePack/disclosurePackSession.ts";
 export type { DisclosurePackVerdict } from "./disclosurePack/disclosurePackVerdict.ts";
-export type { SignedDisclosurePack } from "./disclosurePack/signedDisclosurePack.ts";
 
 import type { DisclosurePackSession } from "./disclosurePack/disclosurePackSession.ts";
 

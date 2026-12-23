@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import type {
-FailureReflection,
-FailureReflectionPort,
-} from '../../../contracts/ports/memory/failureReflection.ts';
+import type { FailureReflection } from '../../../contracts/ports/memory/failureReflection.ts';
+import type { FailureReflectionPort } from '../../../contracts/ports/memory/failureReflection/failureReflectionPort.ts';
 import { JsonlBoundedLog } from '../../util/jsonlBoundedLog.ts';
 import type { FailureReflectionStoreOptions } from "./failureReflectionStore/failureReflectionStoreOptions.ts";
 export type { FailureReflectionStoreOptions } from "./failureReflectionStore/failureReflectionStoreOptions.ts";

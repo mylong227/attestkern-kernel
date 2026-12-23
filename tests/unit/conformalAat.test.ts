@@ -34,7 +34,7 @@ import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';
 import type { AatRecord } from '../../src/contracts/ports/receipts/aat/aatRecord.ts';
-import type { AuditEventPayload } from '../../src/contracts/ports/receipts/auditRecord.ts';
+import type { AuditEventPayload } from '../../src/contracts/ports/receipts/auditRecord/auditEventPayload.ts';
 
 /** 记录调用次数的内层审批（共形放行时不应被咨询）。 */
 class CountingApproval implements ApprovalPort {

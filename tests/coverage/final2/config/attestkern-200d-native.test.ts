@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
-import { attestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../../../../src/kernel/security/attestCliLocator.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 
 const roots: string[] = [];

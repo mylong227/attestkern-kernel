@@ -5,14 +5,8 @@ import type { AatTrustLevel } from '../../contracts/ports/receipts/aat/aatTrustL
 import type { AatVerdict } from '../../contracts/ports/receipts/aat/aatVerdict.ts';
 import type { BuildAatOptions } from '../../contracts/ports/receipts/aat/buildAatOptions.ts';
 import type { BuildAatResult } from '../../contracts/ports/receipts/aat/buildAatResult.ts';
-import type {
-AuditApprovalRecord,
-AuditCalibrationSnapshotRecord,
-AuditDecisionRecord,
-AuditDelegationRecord,
-AuditEventPayload,
-AuditPolicySnapshotRecord,
-} from '../../contracts/ports/receipts/auditRecord.ts';
+import type { AuditApprovalRecord, AuditCalibrationSnapshotRecord, AuditDecisionRecord, AuditDelegationRecord, AuditPolicySnapshotRecord } from '../../contracts/ports/receipts/auditRecord.ts';
+import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord/auditEventPayload.ts';
 import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { API_VERSION } from '../../contracts/version.ts';

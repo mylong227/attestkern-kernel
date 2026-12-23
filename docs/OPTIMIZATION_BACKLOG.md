@@ -1,6 +1,6 @@
 # 架构优化待办与验收
 
-首次盘点使用 `cf0f71ce`，当前[模块基线](CONVERGENCE.md#模块责任与依赖基线)使用 `b6c05dfa` 的源码，按[优化方案](../ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md)第 9 至 11 节、14.2 和 14.3 节合并重复事项。里程碑已进入阶段 5，前几个阶段还有需要补齐的内容。勾选表示已完成该行的验收，未勾选表示尚有工作或缺少验收证据。标注“待核验”的项目先查已有实现和测试，避免重复开发。
+首次盘点使用 `cf0f71ce`，当前[模块基线](CONVERGENCE.md#模块责任与依赖基线)已纳入 `690674de` 之后的循环依赖修复，按[优化方案](../ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md)第 9 至 11 节、14.2 和 14.3 节合并重复事项。里程碑已进入阶段 5，前几个阶段还有需要补齐的内容。勾选表示已完成该行的验收，未勾选表示尚有工作或缺少验收证据。标注“待核验”的项目先查已有实现和测试，避免重复开发。
 
 ## 已确认的基础
 
@@ -62,7 +62,7 @@
 ## 阶段 3 遗留 · 模块边界和装配
 
 - [x] 3.1 主运行时与子代理共用[模块清单](../src/kernel/composition/moduleManifest.ts)，子代理跳过可选的评测计量。[组合测试](../tests/unit/moduleComposer.test.ts)核对具名端口、必需和可选依赖、安装顺序、重复、缺失及未知配置。[运行时测试](../tests/unit/runtimeDispose.test.ts)验证启动失败释放资源并保留原错误。
-- [x] 3.2 [模块依赖矩阵](ARCHITECTURE.md#模块依赖矩阵)覆盖类型导入、内部路径穿透和模块聚合后的环。`arch:check` 逐条核对[存量](../scripts/module-dependencies.baseline.txt)，拒绝新增违规，核心具体依赖为零。[反例](../tests/unit/moduleDependencyMatrix.test.ts)覆盖等量替换、已修复依赖回流及文件无环时的模块环。现存模块环仍需逐步拆解。
+- [x] 3.2 [模块依赖矩阵](ARCHITECTURE.md#模块依赖矩阵)覆盖类型导入、内部路径穿透和模块聚合后的环。`arch:check` 逐条核对[存量](../scripts/module-dependencies.baseline.txt)，拒绝新增违规，核心具体依赖为零。[反例](../tests/unit/moduleDependencyMatrix.test.ts)覆盖等量替换、已修复依赖回流及文件无环时的模块环。文件和模块在运行时及合并类型后均无环。
 - [x] 3.3 [回执链](modules/audit-receipts.md)复用规范摘要，锁定签发方与入队动作。[签名测试](../tests/contract/receiptSignatureV2.test.ts)核对序号、前哈希、签名字节、锚定与拒绝后续写。[会话测试](../tests/unit/agentSessionResourceCleanup.test.ts)确认必需观察失败仍保存已执行工具的成对事件，释放会话并上报失败。
 - [x] 3.4 [模型访问](modules/model-access.md)列明注册表、端点预设、费率预算、取消、HTTP 与 SSE 的分工。保留协议独立解码。[包外演练](../tests/fixtures/sdk-consumer/modelRegistry.mjs)通过注册表创建新模型端口并完成一轮任务，无需改核心或中央配置，文件配置仍限内置标识。
 - [x] 3.5 [协议宿主](modules/protocols-host.md)核对 MCP 客户端与服务端、A2A 任务、AG-UI 和工作台 HTTP 事件流。[ACP 双向流](../tests/integration/acpStdioKernel.test.ts)接入真实会话并续跑。工作台通过具名装配取得宿主端口，[依赖检查](../tests/unit/moduleDependencyMatrix.test.ts)拒绝直接引用安全实现。
@@ -82,4 +82,4 @@
 - [x] 0.2 [同机对照](PERFORMANCE_BASELINE.md)记录冷导入、单步回合、内存、类型与行为检查的中位数、p95 和容差。20 轮配对确认共享索引保留到最后一个引用释放。两版行为均为 40/40。副本编译条件、冷导入尾部波动和启动堆增量已单列，完整验证仍见 6.2。
 - [x] 6.1 [合并请求模板](../.github/pull_request_template.md)按[模块分工](CONVERGENCE.md#模块变更评审)记录提供方与消费方的实际意见。[接口记录](CONVERGENCE.md#接口变更记录)以 A2A 导入迁移为例，[门禁评审](CONVERGENCE.md#门禁评审)列出回归、反例和维护成本。[三套扩展示例](API_CONSUMERS.md#三项扩展演练)分项及合并复测均通过。
 - [x] 6.2 [原工程完整验证](CONVERGENCE.md#阶段-62-原工程验收)退出 0。安全、并发、压缩、回执和协议契约通过，16 个变异全部检出，24 项压力测试通过。维持原门槛，函数覆盖率 99.08%，分支 98.04%。隔离副本的性能对照单列于 0.2。
-- [ ] 6.3 按方案 14.3 验收。检查模块无环、配置单源、静态例外、稳定接口、三类扩展和性能。连续 2 至 3 个真实扩展不再改核心与中央装配后，转入常规维护。
+- [ ] 6.3 [按方案 14.3 逐项验收](CONVERGENCE.md#阶段-63-架构验收)后暂不转入常规维护。三项扩展演练和[文件及模块拆环复核](CONVERGENCE.md#63-拆环复核)通过。仍需收敛内部路径引用，处理[插件指标共享与静态清空](STATIC_REVIEW.md#隐藏状态)。后续连续 2 至 3 个真实功能 PR 须验证无需改核心或中央装配，并对照改动范围、测试成本、冷启动和回合延迟。

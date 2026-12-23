@@ -10,5 +10,5 @@
  *（`core`/`signed`/`evolved`/`external`，回答「谁签的字」）同名却语义不同，
  * 同名双义是配置/治理面最容易看错的坑。
  */
-export const CONTENT_TRUST_TIERS = ['external', 'file', 'local', 'memory', 'unknown'] as const;
+export { CONTENT_TRUST_TIERS } from './trustTier/contentTrustTier.ts';
 export type { ContentTrustTier } from "./trustTier/contentTrustTier.ts";

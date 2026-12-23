@@ -16,7 +16,7 @@ import { runtimePolicyResolver } from '../../../../src/kernel/config/runtimePoli
 import { DefaultPromptFragments } from '../../../../src/kernel/config/defaultPromptFragments.ts';
 import { Session } from '../../../../src/kernel/core/session/session.ts';
 import { snapshotFileIo } from '../../../../src/kernel/core/snapshotFileIo.ts';
-import { ServiceKeys } from '../../../../src/kernel/composition/serviceKeys.ts';
+import { ServiceKeys } from '../../../../src/contracts/ports/composition/serviceKeys.ts';
 import { TokenEstimatorCalibrator } from '../../../../src/foundation/tokenEstimatorCalibrator.ts';
 const SESSION = 's-wave6-misc';
 

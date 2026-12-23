@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { RecallTool } from '../../../../src/kernel/adapters/tool/memory/recallTool.ts';
-import { DelegateTool } from '../../../../src/kernel/adapters/tool/workflow/delegateTool.ts';
+import { DelegateTool } from '../../../../src/kernel/autonomy/tools/workflow/delegateTool.ts';
 import type { LongTermMemoryPort } from '../../../../src/contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
 import type { MemoryFactPatch } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFactPatch.ts';

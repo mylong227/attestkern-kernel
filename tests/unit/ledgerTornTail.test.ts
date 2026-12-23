@@ -11,7 +11,7 @@ import { test } from 'vitest';
 
 import { ReceiptChain } from '../../src/kernel/receipts/receiptChain.ts';
 import { AuthorizationLedger } from '../../src/kernel/receipts/authorizationLedger.ts';
-import { JsonlRuntimeTelemetry } from '../../src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
+import { JsonlRuntimeTelemetry } from '../../src/kernel/governance/telemetry/jsonlRuntimeTelemetry.ts';
 import { DurableJsonlAppender } from '../../src/kernel/util/durableJsonlAppender.ts';
 
 const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'attestkern-torn-'));

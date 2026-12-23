@@ -14,48 +14,8 @@ import type { ConfigFileGroup } from "./configFileCodec/configFileGroup.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 段名 → 该段允许的扁平字段。 */
-export const CONFIG_FILE_GROUPS = {
-  model: [
-    'modelAdapter',
-    'baseUrl',
-    'apiKey',
-    'apiKeyDpapi',
-    'model',
-    'reasoning',
-    'providerPresets',
-    'modelRouter',
-    'providerKeys',
-    'providerKeysDpapi',
-    'modelRetry',
-    'modelRetryMaxAttempts',
-    'modelRetryBaseDelayMs',
-    'modelCircuitBreaker',
-    'modelCircuitBreakerThreshold',
-    'modelCircuitBreakerOpenMs',
-  ],
-  storage: ['storageAdapter', 'storageDir'],
-  workspace: ['workspace', 'workspaces'],
-  profile: ['extends'],
-  approval: ['approval', 'approvalSuspend', 'permission', 'escalation', 'calibratedAutonomy', 'rbac'],
-  sandbox: ['sandbox', 'elevatedSandbox', 'ssrfPolicy'],
-  tools: ['toolCache', 'limits'],
-  context: ['retrievalContext', 'semanticRecall', 'contextPolicy', 'interjection'],
-  memory: [
-    'longTermMemoryEncryption',
-    'longTermMemoryGovernance',
-    'longTermMemoryKeyFile',
-  ],
-  cost: ['costBudgetUsd', 'costBudgetOnExceed', 'costBudgetSoftRatio', 'turnCostEnvelopeUsd'],
-  mcp: ['mcpServers'],
-  plugins: ['plugin', 'pluginProfile', 'capability'],
-  skills: ['skills'],
-  media: ['media'],
-  evolution: ['evolutionRlvr'],
-  decision: ['decisionEngine'],
-  capflow: ['capflow'],
-  ui: ['locale', 'chatMode'],
-  agent: ['maxSteps'],
-} as const satisfies Record<string, readonly (keyof FileConfig)[]>;
+import { CONFIG_FILE_GROUPS } from './configFileCodec/configFileGroup.ts';
+export { CONFIG_FILE_GROUPS };
 export type { ConfigFileGroup } from "./configFileCodec/configFileGroup.ts";
 
 /** 所有扁平键（用于识别旧格式与严格校验）。 */

@@ -24,7 +24,8 @@ import { MemorySpill } from '../../src/kernel/adapters/spill/memorySpill.ts';
 import type { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
-import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import { subagentRuntimeFactory } from '../../src/kernel/composition/subagentRuntimeFactory.ts';
+import type { SubagentExecutionPorts } from '../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 
 /** 恒抛错的模型（模拟上游 500 / 适配器崩溃）。 */
@@ -63,7 +64,8 @@ const emptyTools: ToolPort = {
   execute: async (call) => ({ callId: call.id, ok: true, output: '' }),
 };
 
-const portsOf = (workspace: string, storage: RecordingStorage): SubagentPortsShape => ({
+const portsOf = (workspace: string, storage: RecordingStorage): SubagentExecutionPorts => ({
+    childRuntime: subagentRuntimeFactory,
   model: new FailingModel(),
   tools: emptyTools,
   storage: storage as unknown as MemoryStorage,
@@ -78,7 +80,7 @@ const portsOf = (workspace: string, storage: RecordingStorage): SubagentPortsSha
   maxSteps: 2,
   longTermMemory: {},
   goalMaxIterations: 1,
-} as unknown as SubagentPortsShape);
+} as unknown as SubagentExecutionPorts);
 
 test.each([{ aborted: true }, { truncated: true }, { verificationState: 'failed' as const },
   { verificationState: 'unverified' as const }, { interrupted: true }, { persisted: false }])(

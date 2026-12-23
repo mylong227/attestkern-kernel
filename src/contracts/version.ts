@@ -9,5 +9,5 @@
  * 位置口径（M12）：契约常量住 `contracts`（根 `src/version.ts` 的兼容再导出已随 facade 收口删除），
  * 这样 kernel/protocols 引用版本时不产生「实现层 → 根入口」的回指。
  */
-export const API_VERSION = '0.1.0' as const;
+export { API_VERSION } from './version/apiVersion.ts';
 export type { ApiVersion } from "./version/apiVersion.ts";

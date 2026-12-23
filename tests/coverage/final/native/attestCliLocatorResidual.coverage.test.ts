@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { AttestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
+import { AttestCliLocator } from '../../../../src/kernel/security/attestCliLocator.ts';
 
 test('AttestCliLocator：全空文件系统且缺少 PATH 时定位失败并给出构建指引', () => {
   const locator = new AttestCliLocator(() => false, () => ({}), process);

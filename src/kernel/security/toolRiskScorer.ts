@@ -26,7 +26,7 @@ import type {
 RiskFeatures
 } from '../../contracts/ports/security/toolIntent.ts';
 import { MUTATING_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { Jcs } from '../receipts/jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 import { ToolIntentPolicy } from './toolIntentPolicy.ts';
 import type { RiskScorerWeights } from "./toolRiskScorer/riskScorerWeights.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

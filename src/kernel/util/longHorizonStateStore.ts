@@ -9,7 +9,8 @@ writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
-import type { LongHorizonFeature, LongHorizonProtocolOptions } from './longHorizonProtocol.ts';
+import type { LongHorizonFeature } from './longHorizonProtocol/longHorizonFeature.ts';
+import type { LongHorizonProtocolOptions } from './longHorizonProtocol/longHorizonProtocolOptions.ts';
 import type { FeaturesFile } from "./longHorizonStateStore/featuresFile.ts";
 
 /** 功能清单文件名。 */

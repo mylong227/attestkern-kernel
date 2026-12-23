@@ -7,7 +7,7 @@
 
 ## Context
 
-当前 `arch:check` 在文件级报 0 环、0 跨层违规，但把运行时依赖聚合到 `kernel/<领域>` 后有 27 个子系统落在同一强连通分量，`kernel/core` 直接 import config、context、security、receipts、skill、governance 等具体实现。文档宣称“core 只认端口”，实际主循环把安全台账、校准器、审批策略、回执记录器、技能注册表等具体类型 new 进字段。`StepRunnerDeps` 57 个字段是这一模式的结果。
+决策时，`arch:check` 在文件级报 0 环、0 跨层违规，但把运行时依赖聚合到 `kernel/<领域>` 后有 27 个子系统落在同一强连通分量，`kernel/core` 直接 import config、context、security、receipts、skill、governance 等具体实现。文档宣称“core 只认端口”，实际主循环把安全台账、校准器、审批策略、回执记录器、技能注册表等具体类型 new 进字段。`StepRunnerDeps` 57 个字段是这一模式的结果。
 
 粗层四层（contracts/kernel/protocols/host）的划分不足以表达子域边界：只要不跨层，任何 kernel 模块都能互相 import。需要在“目录暂不搬迁”的前提下，先定义可执行的逻辑模块边界与允许依赖方向。
 
@@ -24,7 +24,7 @@
 3. 当前目录到逻辑模块的**临时归属**（过渡清单，不是已搬迁）：
    - `src/kernel/core/**` → runtime-core
    - `src/contracts/**` → 跨模块纯契约/端口
-   - `config/**`、`composition/**`、`bootstrap/**` → 启动/组合层
+   - `config/**`、`composition/**`、`bootstrap/**` → 启动/组合层，环境与共享 schema 的独立归属见[阶段 6.3](#阶段-63-的依赖方向)
    - `adapters/model/**` → model-access；`adapters/tool/**` → tools
    - `context|retrieval|search/**` → context-memory
    - `security/**` 及 approval/sandbox/policy 适配器 → policy-safety
@@ -53,8 +53,14 @@
 
 [存量明细](../../scripts/module-dependencies.baseline.txt)由引用方负责消减。每条内部引用迁至公开入口或契约后即移除，核心对 `kernel/util` 的已有引用、基础层对契约类型的已有引用也按文件逐条收紧。运行时图与合并类型的图分别登记处在强连通分量内的有向模块边。拆环后对应记录随 `npm run arch:update` 撤销，已修复的旧许可不能留在表中。检查同时展示排除组合层及工具层后的能力模块子图。实际计数见[架构快照](../ARCHITECTURE.md#模块依赖矩阵)，反例见[门禁测试](../../tests/unit/moduleDependencyMatrix.test.ts)。
 
+## 阶段 6.3 的依赖方向
+
+[环境入口](../../src/kernel/config/kernelEnv.ts)和[子进程环境](../../src/kernel/config/childProcessEnvironment.ts)仍按规则 8 使用唯一环境读取点。扫描时两者组成 `environment`，将[共享配置定义](../../src/kernel/config/schema)计入 `config-schema`。原先将这两组文件与创建完整运行时的组合根合并，会把读取基础配置也算作调用组合根。两组文件仍计入全部图，现额外拒绝它们对装配层和能力模块的任何反向引用，包括类型引用。配置启动代码使用环境入口、配置切片与出站字段定义。其余历史调用继续按文件核对。
+
+工作流和子代理从[子代执行端口](../../src/contracts/ports/subagent/subagentExecutionPorts.ts)取得工厂，只有[组合层](../../src/kernel/composition/subagentRuntimeFactory.ts)接触子代安装清单。工作台的独立宿主向完整宿主提供共用资源，依赖方向不再返回完整宿主。文件图与模块图均检查运行时边、合并类型后的边，文件自引用也会阻止更新快照。迁移结果见[拆环复核](../CONVERGENCE.md#63-拆环复核)。
+
 ## Consequences
 
 - 正面：给出可执行的边界判据，让阶段 3–4 的 core 隔离有明确终点；扩展演练（provider/tool/protocol）可用“是否修改 core/中央注册”验收。
 - 代价：迁移期需为未切模块保留旧装配与对照测试；目录归属是临时的，后续搬目录须 `git mv` 保持历史、且一模块一 PR。
-- `arch:check` 保留文件层的硬性检查，阻止新增模块违规。运行时与类型图的现存模块环仍须随各能力迁移拆解，最终目标是零环。
+- 阶段 6.3 已清除文件和模块的全部循环依赖。`arch:check` 会拒绝运行时或计入类型后的新增依赖环，`arch:update` 也不能将它们写入基线。

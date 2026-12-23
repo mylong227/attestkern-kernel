@@ -31,19 +31,19 @@ export type {
   PolicyRuleRef,
   PolicySnapshot,
 } from './contracts/ports/runtime/policySnapshot.ts';
-export { JsonlRuntimeTelemetry } from './kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
-export type { JsonlRuntimeTelemetryOptions } from './kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
+export { JsonlRuntimeTelemetry } from './kernel/governance/telemetry/jsonlRuntimeTelemetry.ts';
+export type { JsonlRuntimeTelemetryOptions } from './kernel/governance/telemetry/jsonlRuntimeTelemetry.ts';
 export { PromotionHistoryService } from './kernel/governance/promotionHistoryService.ts';
 export type {
   PromotionHistoryRow,
   PromotionHistoryView,
   RollbackTarget,
 } from './kernel/governance/promotionHistoryService.ts';
-export { HashChainPromotionLedger } from './kernel/evolution/hashChainPromotionLedger.ts';
+export { HashChainPromotionLedger } from './kernel/governance/hashChainPromotionLedger.ts';
 export type {
   HashChainPromotionLedgerOptions,
   LedgerObserver,
-} from './kernel/evolution/hashChainPromotionLedger.ts';
+} from './kernel/governance/hashChainPromotionLedger.ts';
 export type {
   ProvenanceAsset,
   ProvenanceBuildRequest,
@@ -60,7 +60,7 @@ export type { PolicyMappingAudit } from './contracts/ports/security/authzen/poli
 export { AuthZenRequestGuard } from './kernel/adapters/policy/authZenRequestGuard.ts';
 export { AuthZenFactsProjector } from './kernel/adapters/policy/authZenFactsProjector.ts';
 // P1-E Wasm 内嵌形态：宿主注入签名策略包，内核可证伪验签/钉住/隔离执行/fail-closed。
-export { WasmPolicyEvaluator } from './kernel/adapters/policy/wasmPolicyEvaluator.ts';
+export { WasmPolicyEvaluator } from './kernel/governance/wasmPolicyEvaluator.ts';
 export type { WasmRunnerPort } from './contracts/ports/security/authzen/wasmRunnerPort.ts';
 export type { WasmPolicyBundle } from './contracts/ports/security/authzen/wasmPolicyBundle.ts';
 export type { AuthZenActor } from './contracts/ports/security/authzen/authZenActor.ts';

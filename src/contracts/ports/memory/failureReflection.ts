@@ -22,4 +22,3 @@ export interface FailureReflection {
   /** 记录时间（ISO）。 */
   readonly at: string;
 }
-export type { FailureReflectionPort } from "./failureReflection/failureReflectionPort.ts";

@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test } from 'vitest';
-import { WorkflowRunner } from '../../src/kernel/autonomy/workflowRunner.ts';
+import { WorkflowRunner } from '../../src/kernel/composition/workflowRunner.ts';
 import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { AgentResult } from '../../src/contracts/ports/runtime/agent/agentResult.ts';
 

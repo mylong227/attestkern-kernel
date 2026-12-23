@@ -3,7 +3,7 @@ import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
-import type { SubagentPortsShape } from '../../../../contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentExecutionPorts } from '../../../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { TodoItem } from '../../../../contracts/ports/runtime/todo/todoItem.ts';
 import type { TodoPort } from '../../../../contracts/ports/runtime/todo/todoPort.ts';
 import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts';
@@ -13,9 +13,9 @@ import {
   DEFAULT_WORKFLOW_CONCURRENCY,
   WorkflowCycleError,
   WorkflowSpecError,
-} from '../../../autonomy/workflowRunner.ts';
+} from '../../workflowRunner.ts';
 import type { WorkflowDef } from '../../../../contracts/ports/autonomy/workflowDef.ts';
-import type { WorkflowResult } from '../../../autonomy/workflowTypes/workflowResult.ts';
+import type { WorkflowResult } from '../../workflowTypes/workflowResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 
@@ -50,7 +50,7 @@ export class RunPlanTool {
    * @param eventFactory 事件工厂。
    */
   public constructor(
-    private readonly ports: SubagentPortsShape,
+    private readonly ports: SubagentExecutionPorts,
     private readonly todo: TodoPort,
     private readonly events: EventPort | undefined,
     private readonly eventFactory: EventFactoryPort,
@@ -81,7 +81,7 @@ export class RunPlanTool {
         maxConcurrency: DEFAULT_WORKFLOW_CONCURRENCY,
         signal: context.signal,
         persist: true,
-      });
+      }, this.ports.childRuntime);
       const result = await runner.run(def);
       this.writeBack(context.sessionId, all, pending, steps, result);
       const rendered = RunPlanTool.render(result);

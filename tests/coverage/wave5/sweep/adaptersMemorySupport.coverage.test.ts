@@ -12,7 +12,7 @@ import { test } from 'vitest';
 
 import { FileDecisionTraceAdapter } from '../../../../src/kernel/adapters/decision/fileDecisionTraceAdapter.ts';
 import { MemorySpill } from '../../../../src/kernel/adapters/spill/memorySpill.ts';
-import { JsonlRuntimeTelemetry } from '../../../../src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
+import { JsonlRuntimeTelemetry } from '../../../../src/kernel/governance/telemetry/jsonlRuntimeTelemetry.ts';
 import { MemoryTodo } from '../../../../src/kernel/adapters/todo/memoryTodo.ts';
 import { TemporalGraphScorer } from '../../../../src/kernel/adapters/memory/temporalGraphScorer.ts';
 import type { DecisionTrace } from '../../../../src/contracts/ports/decision/decisionTrace/decisionTrace.ts';

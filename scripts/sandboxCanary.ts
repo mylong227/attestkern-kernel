@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ContainerSandbox } from '../src/kernel/adapters/sandbox/containerSandbox.ts';
 import { WindowsNativeSandbox } from '../src/kernel/adapters/sandbox/windowsNativeSandbox.ts';
-import { attestCliLocator } from '../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../src/kernel/security/attestCliLocator.ts';
 import { ShellChildEnv } from '../src/kernel/adapters/tool/shell/shellChildEnv.ts';
 
 /** 探测结论（可用性 + 可读原因）。 */

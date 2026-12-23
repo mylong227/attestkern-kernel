@@ -16,7 +16,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { HashChainPromotionLedger } from '../../src/kernel/evolution/hashChainPromotionLedger.ts';
+import { HashChainPromotionLedger } from '../../src/kernel/governance/hashChainPromotionLedger.ts';
 import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 
 /** 固定时钟（确定性）。 */

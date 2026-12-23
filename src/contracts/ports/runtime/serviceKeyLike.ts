@@ -14,7 +14,7 @@
  * ## 为什么这里只有接口、没有类
  *
  * 端口层纪律：`src/contracts/ports/**` 不允许出现 `class`（`architectureGate` 的 `[3] ports 纯度` 规则）——
- * 端口只声明契约不提供实现。故令牌的**实现类**在 `src/kernel/composition/serviceKey.ts`，本文件只给结构契约；
+ * 端口只声明契约不提供实现。故令牌的**实现类**在 `src/contracts/ports/composition/serviceKey.ts`，本文件只给结构契约；
  * 类在结构上满足本接口，两侧零耦合。
  *
  * ## 类型烙印为什么是可选属性

@@ -1,9 +1,9 @@
 
-import type { LimitBound } from "./runtimeLimitsSchema/limitBound.ts";
-export type { LimitBound } from "./runtimeLimitsSchema/limitBound.ts";
-export type { LimitSection } from "./runtimeLimitsSchema/limitSection.ts";
+import type { LimitBound } from "../../../contracts/ports/config/runtimeLimits/limitBound.ts";
+export type { LimitBound } from "../../../contracts/ports/config/runtimeLimits/limitBound.ts";
+export type { LimitSection } from "../../../contracts/ports/config/runtimeLimits/limitSection.ts";
 
-import type { LimitSection } from "./runtimeLimitsSchema/limitSection.ts";
+import type { LimitSection } from "../../../contracts/ports/config/runtimeLimits/limitSection.ts";
 
 /** 结构定义：段 → 键 → 合法区间。 */
 export const LIMIT_SCHEMA: Readonly<Record<LimitSection, Readonly<Record<string, LimitBound>>>> =

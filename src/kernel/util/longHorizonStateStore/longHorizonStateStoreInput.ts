@@ -1,4 +1,4 @@
-import type { LongHorizonProtocolOptions } from "../longHorizonProtocol.ts";
+import type { LongHorizonProtocolOptions } from '../longHorizonProtocol/longHorizonProtocolOptions.ts';
 
 /** 状态件存储所需的最小输入（与协议选项解耦，便于单测注入）。 */
 export interface LongHorizonStateStoreInput {

@@ -1,3 +1,3 @@
-import type { WORKSPACE_TRUST_SOURCES } from '../workspaceTrust.ts';
+export const WORKSPACE_TRUST_SOURCES = ['project', 'profile', 'bundle'] as const;
 
 export type WorkspaceTrustSource = (typeof WORKSPACE_TRUST_SOURCES)[number];

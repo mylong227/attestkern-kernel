@@ -4,8 +4,6 @@ export type { AuditContextTaintRecord } from "./auditRecord/auditContextTaintRec
 export type { AuditDecisionRecord } from "./auditRecord/auditDecisionRecord.ts";
 export type { AuditDecisionResult } from "./auditRecord/auditDecisionResult.ts";
 export type { AuditDelegationRecord } from "./auditRecord/auditDelegationRecord.ts";
-export type { AuditEventPayload } from "./auditRecord/auditEventPayload.ts";
-export type { AuditEventSink } from "./auditRecord/auditEventSink.ts";
 export type { AuditHeartbeatRecord } from "./auditRecord/auditHeartbeatRecord.ts";
 export type { AuditPolicySnapshotRecord } from "./auditRecord/auditPolicySnapshotRecord.ts";
 export type { AuditRecordKind } from "./auditRecord/auditRecordKind.ts";

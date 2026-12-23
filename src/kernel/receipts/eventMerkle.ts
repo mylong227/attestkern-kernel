@@ -13,6 +13,7 @@
  * 内容真实性由回执签名/审批/外部锚定承担（见 RECEIPTS.md）。
  */
 import { createHash } from 'node:crypto';
+import { MerkleTree } from '../../foundation/merkleTree.ts';
 
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { MerkleInclusionProof } from '../../contracts/ports/receipts/executionCertificate.ts';
@@ -26,7 +27,7 @@ export class EventMerkle {
   private constructor() {}
 
   /** 空事件流的固定根。 */
-  public static readonly EMPTY_ROOT: string = createHash('sha256').update(Buffer.from([0])).digest('hex');
+  public static readonly EMPTY_ROOT: string = MerkleTree.EMPTY_ROOT;
 
   /** 规范化事件的哈希输入（只取协议字段，未知字段不参与——避免序列化层噪声影响根）。 */
   private static canonicalEvent(event: SessionEvent): string {
@@ -48,30 +49,9 @@ export class EventMerkle {
       .digest('hex');
   }
 
-  /** 内部节点哈希（hex）。 */
-  private static nodeHash(leftHex: string, rightHex: string): string {
-    return createHash('sha256')
-      .update(Buffer.from([1]))
-      .update(Buffer.from(leftHex, 'hex'))
-      .update(Buffer.from(rightHex, 'hex'))
-      .digest('hex');
-  }
-
   /** 由叶子哈希计算根（奇数上提）。 */
   public static rootOf(leaves: readonly string[]): string {
-    if (leaves.length === 0) return EventMerkle.EMPTY_ROOT;
-    let level = [...leaves];
-    while (level.length > 1) {
-      const next: string[] = [];
-      for (let index = 0; index < level.length; index += 2) {
-        const left = level[index]!;
-        const right = level[index + 1];
-        // 奇数节点直接上提（不复制末项）。
-        next.push(right === undefined ? left : EventMerkle.nodeHash(left, right));
-      }
-      level = next;
-    }
-    return level[0]!;
+    return MerkleTree.rootOf(leaves);
   }
 
   /** 计算事件流的根与叶子。 */
@@ -117,7 +97,7 @@ export class EventMerkle {
       for (let at = 0; at < level.length; at += 2) {
         const left = level[at]!;
         const right = level[at + 1];
-        next.push(right === undefined ? left : EventMerkle.nodeHash(left, right));
+        next.push(right === undefined ? left : MerkleTree.nodeHash(left, right));
       }
       level = next;
       cursor = Math.floor(cursor / 2);
@@ -145,7 +125,7 @@ export class EventMerkle {
         const sibling = proof.siblings[siblingAt];
         if (sibling === undefined || !/^[0-9a-f]{64}$/u.test(sibling)) return false;
         siblingAt += 1;
-        hash = index % 2 === 0 ? EventMerkle.nodeHash(hash, sibling) : EventMerkle.nodeHash(sibling, hash);
+        hash = index % 2 === 0 ? MerkleTree.nodeHash(hash, sibling) : MerkleTree.nodeHash(sibling, hash);
       }
       index = Math.floor(index / 2);
       count = Math.ceil(count / 2);

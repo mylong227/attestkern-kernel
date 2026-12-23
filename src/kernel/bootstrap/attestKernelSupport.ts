@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
-import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
+import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate/signedExecutionCertificate.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate/executionCertificates.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

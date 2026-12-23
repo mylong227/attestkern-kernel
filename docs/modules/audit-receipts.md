@@ -16,6 +16,8 @@
 
 工具调用和结果先交给回执观察者，再分发到内层端口。回放不重复签发。收尾先等回执队列，再冲刷内层缓冲。同批工具已经执行时，按模型调用顺序记全调用与结果，再同步抛出首次必需观察失败。回执冲刷失败也会上报并释放会话登记。
 
+[审计字段守卫](../../src/kernel/receipts/auditChainFieldGuard.ts)同时服务于审计日志和[遥测链](../../src/kernel/governance/telemetry/jsonlRuntimeTelemetry.ts)。[策略验签](../../src/kernel/governance/wasmPolicyEvaluator.ts)由治理入口绑定，策略适配器先检查形状和字节摘要，验签通过才执行。事件树和污点承诺共用[根哈希计算](../../src/foundation/merkleTree.ts)，各自保留叶子编码。
+
 ## 配置
 
 启动时传入 `receipts`。导出前等待 `flush()`。复核方显式提供信任根和独立取得的摘要，不能单看 `ok` 判断来源。

@@ -1,5 +1,5 @@
 /**
- * 覆盖补测：`src/kernel/evolution/hashChainPromotionLedger.ts`（哈希链晋升台账）。
+ * 覆盖补测：`src/kernel/governance/hashChainPromotionLedger.ts`（哈希链晋升台账）。
  *
  * 既有判据钉的是「正常链 + 重启续链 + 中间条目篡改」；这里补**损坏与恢复面**：
  *  - 坏行 / 前驱不连续 / 哈希不匹配 在 `load` 与 `verify` 两条读路径上分别报码；
@@ -22,7 +22,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { HashChainPromotionLedger } from '../../../../src/kernel/evolution/hashChainPromotionLedger.ts';
+import { HashChainPromotionLedger } from '../../../../src/kernel/governance/hashChainPromotionLedger.ts';
 import { HashChain } from '../../../../src/kernel/util/hashChain.ts';
 import type {
   PromotionLedgerEntry,

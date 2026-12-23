@@ -17,7 +17,7 @@ import { Bm25MemoryIndex } from '../../../../src/kernel/adapters/retrieval/bm25M
 import { CachedToolPort } from '../../../../src/kernel/adapters/tool/cachedToolPort.ts';
 import { InjectionSnapshotAggregator } from '../../../../src/kernel/eval/injectionSnapshotAggregator.ts';
 import { ShellCommandPolicy } from '../../../../src/kernel/adapters/tool/shell/shellCommandPolicy.ts';
-import { attestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../../../../src/kernel/security/attestCliLocator.ts';
 import {
   MAX_WASM_SKILL_MODULE_BYTES,
   WasmSkillSchema,

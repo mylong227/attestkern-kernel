@@ -10,8 +10,8 @@ import { z } from 'zod';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import type { ModuleContext } from '../../src/contracts/ports/composition/moduleContext.ts';
 import type { ServiceKeyLike } from '../../src/contracts/ports/runtime/serviceKeyLike.ts';
-import { ServiceKey } from '../../src/kernel/composition/serviceKey.ts';
-import { ConfigSlice } from '../../src/kernel/config/slices/configSlice.ts';
+import { ServiceKey } from '../../src/contracts/ports/composition/serviceKey.ts';
+import { ConfigSlice } from '../../src/kernel/config/schema/configSlice.ts';
 import { ModuleComposer } from '../../src/kernel/composition/moduleComposer.ts';
 import type { ModuleContribution } from '../../src/kernel/composition/moduleContribution.ts';
 import { MODULE_MANIFEST, MANIFEST_SLICES } from '../../src/kernel/composition/moduleManifest.ts';
@@ -19,7 +19,7 @@ import { ConfigComposer } from '../../src/kernel/composition/configComposer.ts';
 import { RuntimeStartupPorts } from '../../src/kernel/composition/runtimeStartupPorts.ts';
 import { RuntimeResources } from '../../src/kernel/composition/runtimeResources.ts';
 import { ConfigFactory, MemoryStorage, MockModel } from '../../src/index.ts';
-import { modulePortKeys, ServiceKeys } from '../../src/kernel/composition/serviceKeys.ts';
+import { modulePortKeys, ServiceKeys } from '../../src/contracts/ports/composition/serviceKeys.ts';
 
 interface Fixture {
   readonly knownPorts: ReadonlyArray<ServiceKeyLike<unknown>>;

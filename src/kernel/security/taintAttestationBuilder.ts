@@ -4,7 +4,7 @@ import type { TaintProblem } from '../../contracts/ports/security/contextTaint/t
 import type { TaintSignature } from '../../contracts/ports/security/contextTaint/taintSignature.ts';
 import type { TaintVerdict } from '../../contracts/ports/security/contextTaint/taintVerdict.ts';
 import type { BuildTaintAttestationInput } from '../../contracts/ports/security/contextTaint/buildTaintAttestationInput.ts';
-import { Jcs } from '../receipts/jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 export type { BuildTaintAttestationInput } from "../../contracts/ports/security/contextTaint/buildTaintAttestationInput.ts";
 
 /**

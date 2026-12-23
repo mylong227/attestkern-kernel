@@ -1,11 +1,11 @@
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import type { AuditChainFieldProblem } from "./auditChainFieldGuard/auditChainFieldProblem.ts";
 import type { AuditChainFieldVerdict } from "./auditChainFieldGuard/auditChainFieldVerdict.ts";
-import type { ChainFields } from "./auditChainFieldGuard/chainFields.ts";
+import type { ChainFields } from "../../contracts/ports/runtime/runtimeTelemetry/chainFields.ts";
 export type { AuditChainFieldProblem } from "./auditChainFieldGuard/auditChainFieldProblem.ts";
 export type { AuditChainFieldProblemCode } from "./auditChainFieldGuard/auditChainFieldProblemCode.ts";
 export type { AuditChainFieldVerdict } from "./auditChainFieldGuard/auditChainFieldVerdict.ts";
-export type { ChainFields } from "./auditChainFieldGuard/chainFields.ts";
+export type { ChainFields } from "../../contracts/ports/runtime/runtimeTelemetry/chainFields.ts";
 
 /**
  * 链字段读取守卫（R4/p01-4）：**有内容必须带链字段**。

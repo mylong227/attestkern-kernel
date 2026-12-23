@@ -1,4 +1,4 @@
-import type { IndexedCorpus } from "../contextEngine.ts";
+import type { IndexedCorpus } from '../contextEngine/indexedCorpus.ts';
 
 /** 重排输入。 */
 export interface FileRerankInput {

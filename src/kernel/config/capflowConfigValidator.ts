@@ -6,7 +6,7 @@
  * `CapFlowPolicy` 构造期 fail-closed 完成——这里只校验配置段形状。
  */
 
-import type { FileConfig } from './configFile.ts';
+import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { ENFORCEMENT_MODES } from '../../contracts/ports/security/enforcementMode.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 

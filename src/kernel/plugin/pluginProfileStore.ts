@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import type { ApplyProfileResult } from '../../contracts/ports/plugin/applyProfileResult.ts';
 import type { PluginProfile } from '../../contracts/ports/plugin/pluginProfile.ts';
-import type { FileConfig } from '../config/configFile.ts';
+import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { PluginLoader } from './pluginLoader.ts';
 import type { PluginManager } from './pluginManager.ts';
 import type { ApplyProfileOptions } from "./pluginProfileStore/applyProfileOptions.ts";

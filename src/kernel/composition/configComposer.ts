@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
-import type { ConfigSlice } from '../config/slices/configSlice.ts';
+import type { ConfigSlice } from '../config/schema/configSlice.ts';
 
 /**
  * 启动期配置组合器：按已登记的切片把「合并后的输入」解析成只读配置快照。

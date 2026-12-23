@@ -1,4 +1,4 @@
-import type { McpInputSchema } from "../mcpProtocolTypes.ts";
+import type { McpInputSchema } from './mcpInputSchema.ts';
 
 /**
  * @beta

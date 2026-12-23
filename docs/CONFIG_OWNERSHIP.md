@@ -184,7 +184,7 @@
 | --- | --- | --- | --- | --- |
 | `authZenEvaluator` | 安全 A | authZenPolicy 通过校验后由 ConfigFactory 构造 | [runtime](../src/kernel/composition/runtime.ts) 接入外部授权策略 | [authZenFloorPolicy](../tests/unit/authZenFloorPolicy.test.ts) |
 | `calibratedApproval` | 安全 A | CorePortsAssembler 按 calibratedAutonomy 装配 | [agentStepAssembler](../src/kernel/core/agentStepAssembler.ts) 裁决经过校准的审批 | [calibratedAutonomy](../tests/unit/calibratedAutonomy.test.ts) |
-| `capflowAssessor` | 安全 A | ConfigFactory 按 capflow 模式与策略装配 | [runWorkflowTool](../src/kernel/adapters/tool/workflow/runWorkflowTool.ts) 评估工作流的信息流 | [configPathAndLoad](../tests/unit/configPathAndLoad.test.ts) |
+| `capflowAssessor` | 安全 A | ConfigFactory 按 capflow 模式与策略装配 | [runWorkflowTool](../src/kernel/autonomy/tools/workflow/runWorkflowTool.ts) 评估工作流的信息流 | [configPathAndLoad](../tests/unit/configPathAndLoad.test.ts) |
 | `capflowInheritedTask` | 安全 C | 子任务从 SubagentRuntimeFactory 继承，执行时截断 | [stepToolCapflow](../src/kernel/core/stepToolCapflow.ts) 约束下级任务的输入 | [inheritedCfiWindow](../tests/unit/inheritedCfiWindow.test.ts) |
 | `spiller` | 工具 A | CorePortsAssembler 用 spill 和内联阈值创建 ToolResultSpiller | [toolResultPipeline](../src/kernel/core/loop/toolResultPipeline.ts) 外置过长工具结果 | [toolResultSpillFailSoft](../tests/unit/toolResultSpillFailSoft.test.ts) |
 | `attachmentSpiller` | 存储 A | 仅有 JSONL 存储位置时构造 SessionAttachmentSpiller | [toolResultPipeline](../src/kernel/core/loop/toolResultPipeline.ts) 外置会话附件 | [toolResultPipeline](../tests/unit/toolResultPipeline.test.ts) |
@@ -245,7 +245,7 @@
 | [costBudget](../src/kernel/config/slices/costBudgetSlice.ts) | `costBudgetUsd`、`turnCostEnvelopeUsd`、`costBudgetSoftRatio`、`costBudgetOnExceed` 维持同名，由 [CostBudgetProjection](../src/kernel/config/slices/costBudgetProjection.ts) 提供 | BudgetModelAssembler 与 AgentStepAssembler 分别使用总预算和回合额度。[切片测试](../tests/unit/config/costBudgetSlice.test.ts) |
 | [repoMapCache](../src/kernel/config/slices/repoMapCacheSlice.ts) | 环境映射 `repoMapTtlMs` 与 `embedBatch`，默认分别取索引缓存的 DEFAULT_TTL_MS 和按模型维度推算的批量 | RepoMapInjectorFactory 传给当前实例的索引请求。[批量行为测试](../tests/coverage/wave5/core-util/contextExtras.coverage.test.ts)与[缓存测试](../tests/unit/config/repoMapCacheSlice.test.ts) |
 | [runtimePolicy](../src/kernel/config/slices/runtimePolicySlice.ts) | 启动时按下表解析循环开关、软硬时限、技能字符数、输出上限、回合软硬预算与上下文窗口，沿用各键的零值与非法值语义 | [RuntimePolicyResolver](../src/kernel/config/runtimePolicyResolver.ts) 创建只读策略供主循环读取。[隔离测试](../tests/unit/config/runtimeFlagsInjection.test.ts) |
-| [limits](../src/kernel/config/slices/runtimeLimitsSlice.ts) | 7 组 29 项。键和范围来自 [LIMIT_SCHEMA](../src/kernel/util/runtimeLimitsSchema.ts)，基值来自 [limits.json](../defaults/limits.json) | ConfigFactory 将同一份解析结果交给 LSP、媒体和工具。独立 HTTP 服务仅读本组。[限额测试](../tests/unit/runtimeLimitsFullResolution.test.ts) |
+| [limits](../src/kernel/config/schema/runtimeLimitsSlice.ts) | 7 组 29 项。键和范围来自 [LIMIT_SCHEMA](../src/kernel/config/schema/runtimeLimitsSchema.ts)，基值来自 [limits.json](../defaults/limits.json) | ConfigFactory 将同一份解析结果交给 LSP、媒体和工具。独立 HTTP 服务仅读本组。[限额测试](../tests/unit/runtimeLimitsFullResolution.test.ts) |
 | [toolExecution](../src/kernel/config/slices/toolExecutionSlice.ts) | SDK 的 `toolCallTimeoutMs`，与直接构造执行器共用 ConfigPolicyDefaults 的默认值。未开放文件键 | ToolExecutionGuard 为单次工具调用设置超时。[边界测试](../tests/unit/config/configSnapshotComposer.test.ts) |
 
 扩展接口的 [RepoMapContextOptions](../src/contracts/ports/context/repoMapContextOptions.ts) 新增可选的 `embedBatch`。未传时按维度推算，原有调用方无需修改。顶层 SDK 保持原有符号。
@@ -330,14 +330,14 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | 登记键 | 归属 | 读取、声明或写入点 | 默认与用途 |
 | --- | --- | --- | --- |
 | `ATTESTKERN_AGENTS_SKILLS` | 扩展 B | [configFactory](../src/kernel/config/configFactory.ts) | 1 开启额外技能发现，仍受 allowWorkspaceSkills 限制 |
-| `ATTESTKERN_ALLOW_LOCAL_NATIVE` | 工具 B | [attestCliLocator](../src/kernel/native/attestCliLocator.ts) | 已安装或显式为 1 才允许本地原生程序 |
+| `ATTESTKERN_ALLOW_LOCAL_NATIVE` | 工具 B | [attestCliLocator](../src/kernel/security/attestCliLocator.ts) | 已安装或显式为 1 才允许本地原生程序 |
 | `ATTESTKERN_ALLOW_REMOTE_PLUGINS` | 扩展 B | [pluginLoader](../src/kernel/plugin/pluginLoader.ts) | 1 允许远程插件，缺省不允许 |
 | `ATTESTKERN_APPROVAL_SUSPEND` | 安全 B | [configFactory](../src/kernel/config/configFactory.ts) | 配置优先，1 开启审批暂停。独立调用 AskUserTool 且未注入审批值时保留环境回退 |
 | `ATTESTKERN_BROWSER_ENGINE` | 工具 B | [browserScreenshotTool](../src/kernel/adapters/tool/browser/browserScreenshotTool.ts) | cdp 选择 CDP，其他走默认浏览器路径 |
 | `ATTESTKERN_CACHE_HIT_WARN` | 观测 B | [cacheHitRateWatch](../src/kernel/observability/cacheHitRateWatch.ts) | 缓存命中率告警阈值，缺省 50 |
 | `ATTESTKERN_CDP_ENDPOINT` | 工具 A | [browserAvailability](../src/kernel/adapters/browser/browserAvailability.ts) | 可指定 CDP 端点，缺省走浏览器可用性探测 |
 | `ATTESTKERN_CHROME_PATH` | 工具 A | [chromeLocator](../src/kernel/adapters/browser/chromeLocator.ts) | 优先于 CHROME_PATH，再自动定位 |
-| `ATTESTKERN_CLI_BIN` | 工具 A | [attestCliLocator](../src/kernel/native/attestCliLocator.ts) | 显式指定原生程序位置，缺省按安装位置查找 |
+| `ATTESTKERN_CLI_BIN` | 工具 A | [attestCliLocator](../src/kernel/security/attestCliLocator.ts) | 显式指定原生程序位置，缺省按安装位置查找 |
 | `ATTESTKERN_CONTAINER_BIN` | 安全 A | [containerSandbox](../src/kernel/adapters/sandbox/containerSandbox.ts) | 指定容器程序，缺省探测可用后端 |
 | `ATTESTKERN_CONTAINER_IMAGE` | 安全 A | [containerSandbox](../src/kernel/adapters/sandbox/containerSandbox.ts) | 非空值覆盖 node:22-alpine |
 | `ATTESTKERN_EGRESS_ALLOW_HOSTS` | 安全 B | [egressPolicy](../src/kernel/security/egressPolicy.ts) | 出口主机列表，未设置时无额外主机 |
@@ -442,14 +442,14 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | --- | --- | --- | --- |
 | `ATTESTKERN_SERVE_HOST` | 宿主 A | [serverAuthGuard](../src/kernel/security/serverAuthGuard.ts) | 守卫声明 HOST_ENV 和默认地址 127.0.0.1，未定位到该键读取 |
 | `ATTESTKERN_REASONING_POLICY` | 模型 B | [reasoningBudget](../src/kernel/util/reasoningBudget.ts) | off 关闭推理预算调节，默认 balanced |
-| `ATTESTKERN_MEDIA_PROCESS_CONCURRENCY` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/slices/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式配置优先，缺省 4，主装配路径也读取该环境键 |
+| `ATTESTKERN_MEDIA_PROCESS_CONCURRENCY` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/schema/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式配置优先，缺省 4，主装配路径也读取该环境键 |
 | `ATTESTKERN_MEDIA_MAX_FRAMES` | 工具 B | [mediaConfigResolver](../src/kernel/config/mediaConfigResolver.ts) | 显式优先，缺省 8 帧 |
 | `ATTESTKERN_MEDIA_MAX_DIMENSION` | 工具 B | [mediaConfigResolver](../src/kernel/config/mediaConfigResolver.ts) | 显式优先，缺省最大边 1024 |
 | `ATTESTKERN_MEDIA_TIMEOUT_MS` | 工具 B | [mediaConfigResolver](../src/kernel/config/mediaConfigResolver.ts) | 显式优先，缺省 120000 ms |
 | `ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES` | 扩展 B | [registrySourcesShared](../src/kernel/plugin/registrySourcesShared.ts) | 注册表响应上限，缺省 16777216 字节 |
-| `ATTESTKERN_SHELL_CONCURRENCY` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/slices/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式优先，宽松解析，缺省 8 |
-| `ATTESTKERN_SHELL_QUEUE_PER_SESSION` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/slices/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式优先，缺省每会话 64 |
-| `ATTESTKERN_SHELL_QUEUE_TOTAL` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/slices/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式优先，缺省总计 256 |
+| `ATTESTKERN_SHELL_CONCURRENCY` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/schema/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式优先，宽松解析，缺省 8 |
+| `ATTESTKERN_SHELL_QUEUE_PER_SESSION` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/schema/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式优先，缺省每会话 64 |
+| `ATTESTKERN_SHELL_QUEUE_TOTAL` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/schema/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式优先，缺省总计 256 |
 | `ATTESTKERN_OTLP_SERVICE_NAME` | 观测 A | [traceExporterAssembly](../src/kernel/observability/traceExporterAssembly.ts) | 追踪服务名，缺省 attestkern |
 | `ATTESTKERN_VAULT_KEY` | 安全 A | [cryptoVault](../src/kernel/adapters/vault/cryptoVault.ts) | 默认主密钥环境入口，先于文件来源，可改键名 |
 | `ATTESTKERN_LANDLOCK_HELPER` | 安全 A | [linuxLandlockSandbox](../src/kernel/adapters/sandbox/linuxLandlockSandbox.ts) | 指定可执行程序，缺失时该隔离后端不可用 |

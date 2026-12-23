@@ -10,7 +10,7 @@ import { test, vi } from 'vitest';
 import type { ContainerPort } from '../../../../src/contracts/ports/runtime/containerPort.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
-import { ServiceKeys } from '../../../../src/kernel/composition/serviceKeys.ts';
+import { ServiceKeys } from '../../../../src/contracts/ports/composition/serviceKeys.ts';
 import { PluginServiceContainer } from '../../../../src/kernel/plugin/pluginServiceContainer.ts';
 
 interface ToolRegistrarPort extends ToolPort {

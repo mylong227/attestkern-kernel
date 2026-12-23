@@ -1,3 +1,4 @@
+import type { SubagentExecutionPorts } from '../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 /**
  * Multi-CaMeL 双通道子代理契约判据（M103）：variables 数据信道端到端（父传 → 子代
  * get_variable 按键读回，读取即工具调用可审计）+ 指令信道完整性（task 携带工具输出
@@ -10,7 +11,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { SubagentOrchestrator } from '../../src/kernel/subagent/subagentOrchestrator.ts';
-import { subagentRuntimeFactory } from '../../src/kernel/subagent/subagentRuntimeFactory.ts';
+import { subagentRuntimeFactory } from '../../src/kernel/composition/subagentRuntimeFactory.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -59,8 +60,9 @@ const makeStubTools = () => ({
   execute: async (c: { id: string; name: string }) => ({ callId: c.id, ok: true, output: `ok:${c.name}` }),
 });
 
-const minimalPorts = (model: ModelPort): Parameters<typeof subagentRuntimeFactory.build>[0] =>
+const minimalPorts = (model: ModelPort): SubagentExecutionPorts =>
   ({
+    childRuntime: subagentRuntimeFactory,
     workspaceRoot: WS_ROOT,
     maxSteps: 8,
     goalMaxIterations: 3,
@@ -75,7 +77,7 @@ const minimalPorts = (model: ModelPort): Parameters<typeof subagentRuntimeFactor
     spill: { name: 'stub', spill: async () => ({ id: 's', bytes: 0 }), read: async () => undefined },
     spiller: { apply: async (_t: string, r: { callId: string; ok: boolean }) => r },
     longTermMemory: undefined,
-  }) as unknown as Parameters<typeof subagentRuntimeFactory.build>[0];
+  }) as unknown as SubagentExecutionPorts;
 
 test('m103-dual-channel: 父传 variables 子代读回——get_variable 按键读取且调用落事件流', async () => {
   const orchestrator = new SubagentOrchestrator(

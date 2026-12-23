@@ -1,5 +1,5 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
-import type { FileConfig } from './configFile.ts';
+import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { providerPresets } from './providerPresets.ts';
 
 /**

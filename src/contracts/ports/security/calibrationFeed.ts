@@ -18,4 +18,3 @@ export interface CalibrationFeed {
    */
   observeCall(call: ToolCall, adverse: 0 | 1): void;
 }
-export type { CalibratedAutonomyPort } from "./calibrationFeed/calibratedAutonomyPort.ts";

@@ -1,5 +1,5 @@
 import type { CorePorts } from "../../../contracts/ports/config/corePorts.ts";
-import type { CalibratedAutonomyPort } from "../../../contracts/ports/security/calibrationFeed.ts";
+import type { CalibratedAutonomyPort } from '../../../contracts/ports/security/calibrationFeed/calibratedAutonomyPort.ts';
 
 /** 基础设施端口的装配结果：切片 + 燧专用内部件。 */
 export interface CorePortsAssembly {

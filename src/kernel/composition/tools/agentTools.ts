@@ -8,16 +8,17 @@ import { ReviewDiffTool } from '../../adapters/tool/verify/reviewDiffTool.ts';
 import { eventFactory } from '../../core/eventFactory.ts';
 import type { SubagentPortSeed } from '../../../contracts/ports/config/subagentPortSeed.ts';
 import type { WorkerRegistryPort } from '../../../contracts/ports/worker/workerRegistryPort.ts';
-import { DelegateTool } from '../../adapters/tool/workflow/delegateTool.ts';
-import { RunGoalTool } from '../../adapters/tool/workflow/runGoalTool.ts';
-import { RunPlanTool } from '../../adapters/tool/workflow/runPlanTool.ts';
-import { RunWorkflowTool } from '../../adapters/tool/workflow/runWorkflowTool.ts';
-import { SubagentTool } from '../../adapters/tool/workflow/subagentTool.ts';
+import { DelegateTool } from '../../autonomy/tools/workflow/delegateTool.ts';
+import { RunGoalTool } from '../../autonomy/tools/workflow/runGoalTool.ts';
+import { RunPlanTool } from '../../autonomy/tools/workflow/runPlanTool.ts';
+import { RunWorkflowTool } from '../../autonomy/tools/workflow/runWorkflowTool.ts';
+import { SubagentTool } from '../../autonomy/tools/workflow/subagentTool.ts';
 import { SubagentOrchestrator } from '../../subagent/subagentOrchestrator.ts';
 import { DEFAULT_SUBAGENT_MAX_STEPS } from '../../subagent/subagentTypes.ts';
 import { SimpleWorker } from '../../worker/simpleWorker.ts';
 import { WorkerRegistry } from '../../worker/workerRegistry.ts';
 import { WorkerOrchestrator } from '../../worker/workerOrchestrator.ts';
+import { subagentRuntimeFactory } from '../subagentRuntimeFactory.ts';
 import { AgentFactory } from '../../config/agentFactory.ts';
 import type { CorePorts } from '../../../contracts/ports/config/corePorts.ts';
 import type { ToolPackage } from '../../adapters/tool/toolPackage.ts';
@@ -52,6 +53,7 @@ export class AgentTools {
         const { subagent, tree, ...ports } = seed;
         const childPorts = {
           ...ports,
+          childRuntime: subagentRuntimeFactory,
           tools: port,
           maxSteps: subagent.maxSteps ?? DEFAULT_SUBAGENT_MAX_STEPS,
         };

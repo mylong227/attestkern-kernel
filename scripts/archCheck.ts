@@ -7,7 +7,7 @@
  *    文档里的依赖快照是否与代码一致。
  *
  * 口径：
- *  - 文件环统计运行时边，能力模块矩阵同时检查类型边，存量只能减少。
+ *  - 文件和模块都分别检查运行时图、合并类型引用的图，存量只能减少。
  *  - 层划分：contracts / protocols / kernel / entry（`src/` 根入口与兼容再导出）；
  *  - 层规则：
  *      contracts → 只允许 contracts；
@@ -73,16 +73,21 @@ const scanner = new SourceDependencies(ROOT, byPath);
 const lineCount = new Map<string, number>();
 const dependencies: SourceDependency[] = [];
 const edges = new Map<string, Set<string>>();
+const allEdges = new Map<string, Set<string>>();
 for (const file of files) {
   const text = readFileSync(file, 'utf8');
   lineCount.set(file, text.split('\n').length);
   const targets = new Set<string>();
+  const allTargets = new Set<string>();
   for (const edge of scanner.read(file, text)) {
     dependencies.push(edge);
     const target = resolve(ROOT, edge.to);
-    if (edge.kind === 'runtime' && byPath.has(target)) targets.add(target);
+    if (!byPath.has(target)) continue;
+    allTargets.add(target);
+    if (edge.kind === 'runtime') targets.add(target);
   }
   edges.set(file, targets);
+  allEdges.set(file, allTargets);
 }
 
 const paths = files.map(file => relative(ROOT, file).replaceAll('\\', '/'));
@@ -125,6 +130,7 @@ const violationOf = (from: string, to: string): string | undefined => {
 }
 
 const cycles = DependencyCycles.components(edges);
+const combinedCycles = DependencyCycles.components(allEdges);
 const violations: string[] = [];
 for (const { from, to, kind } of dependencies) {
   // foundation 的纯算法沿用 contracts 的类型，不引入运行时实现。
@@ -179,6 +185,7 @@ const report = [
   }),
   '',
   `- 运行时依赖环：**${String(cycles.length)}**（Tarjan SCC，` + '`import type` 不计）',
+  `- 文件依赖环（含类型）：**${String(combinedCycles.length)}**`,
   `- 跨层违规：**${String(violations.length)}**`,
   `- runtime-core 具体依赖：**${String(coreConcreteViolations.length)}**（含 \`import type\`；阶段4-d-7 / M3 硬门禁）`,
   `- 公开入口/根文件（\`src/*.ts\`，${String(entrypoints.length)} 个）：${entrypoints.map((entry) => `\`${entry}\``).join(' · ')}`,
@@ -199,6 +206,12 @@ if (cycles.length > 0) {
     console.error(`  - ${cycle.map((file) => relative(ROOT, file).replace(/\\/g, '/')).join(' → ')}`);
   }
 }
+if (combinedCycles.length > 0) {
+  console.error(`arch:check 失败 —— ${combinedCycles.length} 个文件依赖环（含类型）：`);
+  for (const group of combinedCycles) {
+    console.error('  - ' + group.map(file => relative(ROOT, file).replaceAll('\\', '/')).sort().join('、'));
+  }
+}
 if (violations.length > 0) {
   console.error(`arch:check 失败 —— ${String(violations.length)} 处跨层违规：`);
   for (const violation of violations) console.error(`  - ${violation}`);
@@ -213,7 +226,7 @@ if (matrix.violations.length || additions.length) {
   for (const error of matrix.violations) console.error('  - ' + error);
   for (const key of additions) console.error('  + ' + key);
 }
-const blocked = cycles.length + violations.length + coreConcreteViolations.length + matrix.violations.length + additions.length > 0;
+const blocked = cycles.length + combinedCycles.length + violations.length + coreConcreteViolations.length + matrix.violations.length + additions.length > 0;
 if (blocked) {
   if (UPDATE) console.error('arch:check 失败 —— 存在新增违规，拒绝更新快照或扩大存量');
   process.exit(1);
@@ -252,5 +265,5 @@ if (UPDATE) {
 }
 
 console.log(
-  `[arch:check] OK —— ${String(files.length)} 文件 / 运行时环 0 / 跨层违规 0 / core 具体依赖 0 / 模块新增违规 0 / 快照一致（入口 ${String(entrypoints.length)} 个）`,
+  `[arch:check] OK —— ${String(files.length)} 文件 / 运行时环 0 / 含类型文件环 0 / 跨层违规 0 / core 具体依赖 0 / 模块新增违规 0 / 快照一致（入口 ${String(entrypoints.length)} 个）`,
 );

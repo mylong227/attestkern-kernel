@@ -35,7 +35,7 @@ test('KernelSentinel：遥测链破损 ⇒ degraded + TELEMETRY_CHAIN_BROKEN（�
   const root = await mkdtemp(join(tmpdir(), 'attestkern-sentinel-telemetry-'));
   const logPath = join(root, 'runtime-telemetry.log');
   // 写两条带链记录，然后撕掉最后两字节（模拟掉电半截写入——哨兵验证必须报 degraded）。
-  const { JsonlRuntimeTelemetry } = await import('../../src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts');
+  const { JsonlRuntimeTelemetry } = await import('../../src/kernel/governance/telemetry/jsonlRuntimeTelemetry.ts');
   const { readFile } = await import('node:fs/promises');
   const telemetry = new JsonlRuntimeTelemetry({ path: logPath });
   telemetry.record({ id: 'a', ts: '2026-11-13T00:00:00.000Z', kind: 'cycle', operator: 'probe', configSnapshot: {}, metrics: { a: 1 }, provenance: 'production' });

@@ -8,7 +8,7 @@
 
 import type { ContextPolicyConfig } from '../../contracts/ports/config/contextPolicyConfig.ts';
 import type { ResolvedContextPolicy } from '../../contracts/ports/config/resolvedContextPolicy.ts';
-import type { FileConfig } from './configFile.ts';
+import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import type { FactoryDefaults } from "./contextPolicyConfigValidator/factoryDefaults.ts";
 import { Shape } from '../util/shapeGuard/shape.ts';

@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { describe, test } from 'vitest';
 
 import type { ModelOutput, ModelPort, ModelRequest } from '../../../../src/contracts/ports/model/model.ts';
-import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentExecutionPorts } from '../../../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/workflowStep.ts';
 import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowStepGuard } from '../../../../src/contracts/ports/autonomy/workflowStepGuard.ts';
@@ -308,7 +308,7 @@ describe('WorkflowIsolation / WorkflowIsolatedRun', () => {
   test('runWorkflow：persist 显式拒绝；非 git 工作区 fail-closed', async () => {
     const workspace = await workspaceOf('attestkern-cov-g-isowf-');
     try {
-      const ports = { workspaceRoot: workspace, sandbox: new PassthroughSandbox() } as unknown as SubagentPortsShape;
+      const ports = { workspaceRoot: workspace, sandbox: new PassthroughSandbox() } as unknown as SubagentExecutionPorts;
       await assert.rejects(
         WorkflowIsolatedRun.runWorkflow(ports, { persist: true }, { name: 'x', steps: [] }),
         /不支持 persist/u,

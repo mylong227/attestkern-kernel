@@ -1,8 +1,8 @@
 import type { ResolvedConfig } from '../config/resolvedConfig.ts';
 import type { ResolvedContextPolicy } from '../config/resolvedContextPolicy.ts';
 import type { RetrievalContextPolicy } from '../context/retrievalContextPort/retrievalContextPolicy.ts';
-import type { ContextCacheReadoutStore } from './contextCacheReadout.ts';
-import type { ToolResultBudgetReadoutStore } from './toolResultBudgetReadout.ts';
+import type { ContextCacheReadoutStore } from './contextCacheReadout/contextCacheReadoutStore.ts';
+import type { ToolResultBudgetReadoutStore } from './toolResultBudgetReadout/toolResultBudgetReadoutStore.ts';
 
 import type { ModelPort } from '../model/model.ts';
 import type { ToolPort } from '../tool/tool/toolPort.ts';

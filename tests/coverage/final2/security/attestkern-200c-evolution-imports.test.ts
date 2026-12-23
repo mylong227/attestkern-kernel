@@ -44,10 +44,10 @@ import * as mod40 from '../../../../src/kernel/evolution/failurePatternMiner/ado
 import * as mod41 from '../../../../src/kernel/evolution/failurePatternMiner/failureRecord.ts';
 import * as mod42 from '../../../../src/kernel/evolution/failurePatternMiner/failureSignature.ts';
 import * as mod43 from '../../../../src/kernel/evolution/failurePatternMiner/improvementProposal.ts';
-import * as mod44 from '../../../../src/kernel/evolution/hashChainPromotionLedger.ts';
-import * as mod45 from '../../../../src/kernel/evolution/hashChainPromotionLedger/entryDraft.ts';
-import * as mod46 from '../../../../src/kernel/evolution/hashChainPromotionLedger/hashChainPromotionLedgerOptions.ts';
-import * as mod47 from '../../../../src/kernel/evolution/hashChainPromotionLedger/ledgerObserver.ts';
+import * as mod44 from '../../../../src/kernel/governance/hashChainPromotionLedger.ts';
+import * as mod45 from '../../../../src/kernel/governance/hashChainPromotionLedger/entryDraft.ts';
+import * as mod46 from '../../../../src/kernel/governance/hashChainPromotionLedger/hashChainPromotionLedgerOptions.ts';
+import * as mod47 from '../../../../src/kernel/governance/hashChainPromotionLedger/ledgerObserver.ts';
 import * as mod48 from '../../../../src/kernel/evolution/inMemoryReplayBuffer.ts';
 import * as mod49 from '../../../../src/kernel/evolution/promotionAdmission.ts';
 import * as mod50 from '../../../../src/kernel/evolution/promotionAdmission/admissionBlock.ts';

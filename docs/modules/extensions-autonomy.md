@@ -14,6 +14,8 @@
 
 仓内装配入口 [ExtensionContribution.bind](../../src/kernel/plugin/extensionContribution.ts) 在工具模块之后安装。没有钩子时可启动，提供钩子时须同时支持 `add`、`pre` 和 `post`，保留宿主注入的实例。
 
+[工作流工具](../../src/kernel/autonomy/tools/workflow)由扩展模块实现，经 [AgentTools](../../src/kernel/composition/tools/agentTools.ts) 注册到统一执行链。子代理和工作流经 [SubagentExecutionPorts](../../src/contracts/ports/subagent/subagentExecutionPorts.ts) 取得子代工厂。独立宿主仍以 `new WorkflowRunner(ports, options)` 创建工作流，由 [`/runtime` 入口](../../src/kernel/composition/workflowRunner.ts)注入同一装配逻辑。
+
 [插件装配](../../src/kernel/config/pluginStackAssembler.ts)在启动时固定权限和环境。仅显式启用后才提供装载句柄，调用 `loadInstalled()` 时加载目录读取器和 Worker 实现。远程插件仍受来源、权限与沙箱检查，缺失必需沙箱时拒绝启动。
 
 插件可以按名称发布和订阅自有服务。`port.tools` 和 `port.sandbox` 由宿主注册，插件不能抢注或替换。直接读取工具和通过 `onService` 立即或稍后收到工具，拿到的是同一份[受限视图](../../src/kernel/plugin/pluginServiceContainer.ts)，禁止直接执行。详见[通知与权限测试](../../tests/coverage/wave2/plugin-media/pluginManager.test.ts)。

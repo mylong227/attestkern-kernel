@@ -10,7 +10,7 @@
  */
 
 /** 信任模式：trusted 应用工作区权威键；restricted 只应用只读语义键。 */
-export const WORKSPACE_TRUST_MODES = ['trusted', 'restricted'] as const;
+export { WORKSPACE_TRUST_MODES } from './workspaceTrust/workspaceTrustMode.ts';
 export type { WorkspaceTrustDecision } from "./workspaceTrust/workspaceTrustDecision.ts";
 export type { WorkspaceTrustIgnoredKey } from "./workspaceTrust/workspaceTrustIgnoredKey.ts";
 export type { WorkspaceTrustIgnoreReason } from "./workspaceTrust/workspaceTrustIgnoreReason.ts";
@@ -18,7 +18,7 @@ export type { WorkspaceTrustMode } from "./workspaceTrust/workspaceTrustMode.ts"
 export type { WorkspaceTrustSource } from "./workspaceTrust/workspaceTrustSource.ts";
 
 /** 被忽略键的来源层。 */
-export const WORKSPACE_TRUST_SOURCES = ['project', 'profile', 'bundle'] as const;
+export { WORKSPACE_TRUST_SOURCES } from './workspaceTrust/workspaceTrustSource.ts';
 
 /** 忽略原因：未信任工作区，或触碰不可降级的策略地板。 */
-export const WORKSPACE_TRUST_IGNORE_REASONS = ['untrusted', 'policy-floor'] as const;
+export { WORKSPACE_TRUST_IGNORE_REASONS } from './workspaceTrust/workspaceTrustIgnoreReason.ts';

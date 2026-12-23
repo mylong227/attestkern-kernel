@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-import type { ConfigSlice } from '../config/slices/configSlice.ts';
+import type { ConfigSlice } from '../config/schema/configSlice.ts';
 import type { ModuleContribution } from './moduleContribution.ts';
 import { costBudgetSlice } from '../config/slices/costBudgetSlice.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
@@ -24,7 +24,7 @@ import { McpToolObserverFactory } from './mcpToolObserverFactory.ts';
 import { RepoMapInjectorFactory } from './repoMapInjectorFactory.ts';
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
-import { optionalModuleKeys, ServiceKeys } from './serviceKeys.ts';
+import { optionalModuleKeys, ServiceKeys } from '../../contracts/ports/composition/serviceKeys.ts';
 
 const moduleOf = (input: ModuleContribution): ModuleContribution => Object.freeze({
   ...input,

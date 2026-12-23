@@ -15,7 +15,7 @@ import {
   DEFAULT_MAX_DEPTH,
   DEFAULT_SUBAGENT_MAX_STEPS,
 } from './subagentTypes.ts';
-import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { SubagentTreePort } from '../../contracts/ports/subagent/subagentTreePort.ts';
 import { SubagentTree } from './subagentTree.ts';
 
@@ -35,7 +35,7 @@ export class SubagentOrchestrator {
   private readonly tree: SubagentTreePort;
 
   public constructor(
-    private readonly ports: SubagentPortsShape,
+    private readonly ports: SubagentExecutionPorts,
     private readonly options: SubagentOptions = {},
     tree?: SubagentTreePort,
   ) {
@@ -141,7 +141,7 @@ export class SubagentOrchestrator {
    * @param root 隔离工作树根。
    * @returns 子代端口视图。
    */
-  private isolatedPortsFor(root: string): SubagentPortsShape {
+  private isolatedPortsFor(root: string): SubagentExecutionPorts {
     const rescoped = this.ports.sandbox.rescope?.(root);
     if (rescoped !== undefined) {
       return { ...this.ports, workspaceRoot: root, sandbox: rescoped };

@@ -10,7 +10,7 @@ import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefi
 import type { ToolParametersSchema } from '../../../contracts/ports/tool/tool/toolParametersSchema.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { ENV, KernelEnv } from '../../config/kernelEnv.ts';
-import { ServiceKeys } from '../../composition/serviceKeys.ts';
+import { ServiceKeys } from '../../../contracts/ports/composition/serviceKeys.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { PluginWorkerSupervisor } from './pluginWorkerSupervisor.ts';
 import type { RegistrarToolPort } from "./remotePlugin/registrarToolPort.ts";

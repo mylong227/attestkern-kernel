@@ -99,7 +99,7 @@
  * @maturityEvidence tests/unit/fileReranker.test.ts
  */
 
-import type { IndexedCorpus } from './contextEngine.ts';
+import type { IndexedCorpus } from './contextEngine/indexedCorpus.ts';
 import { FileRerankIndex } from './fileRerankIndex.ts';
 import type { FileRerankInput } from "./fileReranker/fileRerankInput.ts";
 export type { FileRerankInput } from "./fileReranker/fileRerankInput.ts";

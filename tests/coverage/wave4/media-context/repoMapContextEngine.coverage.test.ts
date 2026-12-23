@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, test, vi } from 'vitest';
 
+import { CacheHitRateCollector } from '../../../../src/kernel/context/repoMap/cacheHitRateCollector.ts';
 import { RepoMapContextEngine } from '../../../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 import { ContextEngine } from '../../../../src/kernel/context/contextEngine.ts';
 import type { IndexedCorpus } from '../../../../src/kernel/context/contextEngine.ts';
@@ -117,6 +118,42 @@ test('getRepoMapContext：默认载荷产出上下文，重复查询命中 memo'
   const stats = engine.cacheStats();
   assert.ok((stats['RepoMapMemo']?.hits ?? 0) >= 1);
   assert.ok((stats['CorpusIndexCache']?.samples ?? 0) >= 2);
+});
+
+test('CacheHitRateCollector：按缓存名聚合命中率，快照按名排序', () => {
+  const collector = new CacheHitRateCollector();
+  assert.deepEqual(collector.snapshot(), {});
+
+  collector.record('b', true);
+  collector.record('b', false);
+  collector.record('a', true);
+  const snapshot = collector.snapshot();
+  assert.deepEqual(Object.keys(snapshot), ['a', 'b']);
+  assert.deepEqual(snapshot['a'], { hits: 1, misses: 0, samples: 1, hitRate: 1 });
+  assert.deepEqual(snapshot['b'], { hits: 1, misses: 1, samples: 2, hitRate: 0.5 });
+});
+
+test('CacheHitRateCollector.reset：清空全部计数', () => {
+  const collector = new CacheHitRateCollector();
+  collector.record('a', true);
+  collector.reset();
+  assert.deepEqual(collector.snapshot(), {});
+});
+
+test('cacheStats：每个引擎独立计数，命中和缓存清理不改写历史快照', async () => {
+  const engine = new RepoMapContextEngine();
+  const other = new RepoMapContextEngine();
+  const root = workspaceOf();
+  assert.deepEqual(engine.cacheStats(), {});
+  const text = await warmCorpus(engine, root);
+  const first = engine.cacheStats();
+  assert.equal(engine.getRepoMapContext(root, 'warmup'), text);
+  const second = engine.cacheStats();
+  assert.deepEqual(first['RepoMapMemo'], { hits: 0, misses: 1, samples: 1, hitRate: 0 });
+  assert.deepEqual(second['RepoMapMemo'], { hits: 1, misses: 1, samples: 2, hitRate: 0.5 });
+  assert.deepEqual(other.cacheStats(), {});
+  engine.clear();
+  assert.deepEqual(engine.cacheStats(), second);
 });
 
 test('getRepoMapContext：full / degrade / tiered 三种载荷档位与显式旋钮', async () => {

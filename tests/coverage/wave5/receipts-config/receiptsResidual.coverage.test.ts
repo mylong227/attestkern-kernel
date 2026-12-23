@@ -25,7 +25,7 @@ import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
 import type { ReceiptPayload } from '../../../../src/contracts/ports/receipts/receiptPayload.ts';
 import type { AuditPack } from '../../../../src/contracts/ports/receipts/auditPack.ts';
-import type { SignedAuditBundle } from '../../../../src/contracts/ports/receipts/auditBundle.ts';
+import type { SignedAuditBundle } from '../../../../src/contracts/ports/receipts/auditBundle/signedAuditBundle.ts';
 
 /** 临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];

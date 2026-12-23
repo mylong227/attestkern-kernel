@@ -3,8 +3,6 @@ import type { TimeHorizonReport } from "./longTaskCatalog/timeHorizonReport.ts";
 export type { ReliabilityInjection } from "./reliabilityReport/reliabilityInjection.ts";
 export type { ReliabilityInput } from "./reliabilityReport/reliabilityInput.ts";
 export type { ReliabilityMemory } from "./reliabilityReport/reliabilityMemory.ts";
-export { ReliabilityReports } from "./reliabilityReport/reliabilityReports.ts";
-export type { SignedReliabilityReport } from "./reliabilityReport/signedReliabilityReport.ts";
 
 import type { ReliabilityMemory } from "./reliabilityReport/reliabilityMemory.ts";
 

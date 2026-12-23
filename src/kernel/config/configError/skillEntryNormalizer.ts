@@ -1,6 +1,6 @@
 import type { SkillEntry } from "../../../contracts/ports/skill/skillEntry.ts";
 import { ConfigFieldGuard } from "./configFieldGuard.ts";
-import { ConfigError } from "./configError.ts";
+import { ConfigError } from "../../../contracts/errors/configError.ts";
 import { SkillManifestGuard } from "./skillManifestGuard.ts";
 import type { SkillManifestLoad } from "./skillManifestLoad.ts";
 import { log } from "../../util/logger.ts";

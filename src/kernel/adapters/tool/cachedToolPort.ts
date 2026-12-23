@@ -5,7 +5,7 @@ import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefi
 import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { MUTATING_TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
-import { Jcs } from '../../receipts/jcs.ts';
+import { Jcs } from '../../../foundation/jcs.ts';
 import type { CacheEntry } from "./cachedToolPort/cacheEntry.ts";
 import type { ToolCacheOptions } from "./cachedToolPort/toolCacheOptions.ts";
 export type { ToolCacheOptions } from "./cachedToolPort/toolCacheOptions.ts";

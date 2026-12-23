@@ -1,15 +1,15 @@
 import { resolve } from 'node:path';
 import { WorkspaceFilePath } from './workspaceFilePath.ts';
-import type { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
+import type { WorkspaceFileCoordinatorStats } from './workspaceFileCoordinator/workspaceFileCoordinatorStats.ts';
 import type { WorkspaceFileCoordinatorOptions } from './workspaceFileCoordinator/workspaceFileCoordinatorOptions.ts';
 
 /** 按规范路径持有工作区账本和锁。在途读写结束前不能换掉对应实例。 */
-export class WorkspaceFileCoordinatorPool {
-  private readonly coordinators = new Map<string, WorkspaceFileCoordinator>();
+export class WorkspaceFileCoordinatorPool<T extends { stats(): WorkspaceFileCoordinatorStats }> {
+  private readonly coordinators = new Map<string, T>();
   private readonly maxRoots: number;
-  private readonly create: (root: string, options: WorkspaceFileCoordinatorOptions) => WorkspaceFileCoordinator;
+  private readonly create: (root: string, options: WorkspaceFileCoordinatorOptions) => T;
 
-  public constructor(maxRoots: number, create: WorkspaceFileCoordinatorPool['create']) {
+  public constructor(maxRoots: number, create: WorkspaceFileCoordinatorPool<T>['create']) {
     this.maxRoots = maxRoots;
     this.create = create;
   }
@@ -23,7 +23,7 @@ export class WorkspaceFileCoordinatorPool {
   public of(
     root: string,
     options: WorkspaceFileCoordinatorOptions = {},
-  ): WorkspaceFileCoordinator {
+  ): T {
     const absolute = resolve(root);
     const cacheKey = WorkspaceFilePath.keyOf(absolute);
     const existing = this.coordinators.get(cacheKey);
@@ -63,7 +63,7 @@ export class WorkspaceFileCoordinatorPool {
    * @param coordinator 协调器。
    * @returns 空闲为 true。
    */
-  private isIdle(coordinator: WorkspaceFileCoordinator): boolean {
+  private isIdle(coordinator: T): boolean {
     const { locks, inflightReads } = coordinator.stats();
     return (
       locks.readers === 0 &&

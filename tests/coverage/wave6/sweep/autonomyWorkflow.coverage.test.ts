@@ -24,7 +24,7 @@ import { MUTATING_TOOLS } from '../../../../src/kernel/core/toolGate.ts';
 import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/workflowStep.ts';
 import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowRunnerOptions } from '../../../../src/kernel/autonomy/workflowRunner.ts';
-import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentExecutionPorts } from '../../../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { WorkflowResult } from '../../../../src/kernel/autonomy/workflowTypes/workflowResult.ts';
 
 const roots: string[] = [];
@@ -266,7 +266,7 @@ test('WorkflowRunLock：超过 6 小时的锁按年龄接管（不依赖 PID 探
 
 test('WorkflowIsolatedRun：persist 显式 fail-closed；非隔离路径把主仓根透传给运行体', async () => {
   const root = rootOf();
-  const ports = { workspaceRoot: root } as unknown as SubagentPortsShape;
+  const ports = { workspaceRoot: root } as unknown as SubagentExecutionPorts;
   const def: WorkflowDef = { steps: [stepOf()] };
   await assert.rejects(
     WorkflowIsolatedRun.runWorkflow(ports, { persist: true } as WorkflowRunnerOptions, def),

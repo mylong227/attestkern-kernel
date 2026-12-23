@@ -15,7 +15,8 @@ import { EventMerkle } from '../../../../src/kernel/receipts/eventMerkle.ts';
 import { AuditBundles } from '../../../../src/kernel/receipts/auditBundle/auditBundles.ts';
 import { AuditRecorder, AuditChainError } from '../../../../src/kernel/receipts/auditRecorder.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
-import type { AuditEventPayload, AuditEventSink } from '../../../../src/contracts/ports/receipts/auditRecord.ts';
+import type { AuditEventPayload } from '../../../../src/contracts/ports/receipts/auditRecord/auditEventPayload.ts';
+import type { AuditEventSink } from '../../../../src/contracts/ports/receipts/auditRecord/auditEventSink.ts';
 
 /** 造会话事件。 */
 const eventOf = (sessionId: string, seq: number): SessionEvent => ({

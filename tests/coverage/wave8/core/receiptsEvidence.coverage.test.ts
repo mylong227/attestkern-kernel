@@ -18,7 +18,7 @@ import { test } from 'vitest';
 import { Rfc3161CertificateChain } from '../../../../src/kernel/receipts/anchors/rfc3161CertificateChain.ts';
 import { AatExporter } from '../../../../src/kernel/receipts/aatExporter.ts';
 import { ProvenanceIssuer } from '../../../../src/kernel/governance/provenanceIssuer.ts';
-import { HashChainPromotionLedger } from '../../../../src/kernel/evolution/hashChainPromotionLedger.ts';
+import { HashChainPromotionLedger } from '../../../../src/kernel/governance/hashChainPromotionLedger.ts';
 import { ReceiptAssembler } from '../../../../src/kernel/bootstrap/attestKernelReceipts/receiptAssembler.ts';
 import { TestX509, type TestCert } from '../../../unit/rfc3161CertificateFixture.ts';
 import { TestDer } from '../../../unit/rfc3161Fixture.ts';

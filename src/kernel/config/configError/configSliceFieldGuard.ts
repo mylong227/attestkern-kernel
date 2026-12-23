@@ -1,12 +1,12 @@
 import type { ZodType } from 'zod';
 
-import type { FileConfig } from '../configFile.ts';
+import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
 import { ModelAccessProjection } from '../slices/modelAccessProjection.ts';
 import { CostBudgetProjection } from '../slices/costBudgetProjection.ts';
 import { costBudgetSlice } from '../slices/costBudgetSlice.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { modelAccessSlice } from '../slices/modelAccessSlice.ts';
-import { ConfigError } from './configError.ts';
+import { ConfigError } from '../../../contracts/errors/configError.ts';
 
 /** 文件白名单与旧字段表的互斥检查共用切片声明的键。 */
 export const SLICE_OWNED_FILE_KEYS: ReadonlySet<string> = new Set<string>([

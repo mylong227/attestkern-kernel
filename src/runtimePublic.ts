@@ -12,7 +12,8 @@ export type { GoalResult, GoalRunnerOptions } from './kernel/autonomy/goalRunner
 export { GraphStore, type GraphSummary } from './kernel/autonomy/graphStore.ts';
 export { WorkflowRunLog, type WorkflowRunEndLine, type WorkflowRunHeader, type WorkflowRunLine, type WorkflowRunReplay,
   type WorkflowStepEndLine, type WorkflowStepStartLine } from './kernel/autonomy/workflowRunLog.ts';
-export { DEFAULT_WORKFLOW_CONCURRENCY, WorkflowCycleError, WorkflowRunner, WorkflowSpecError } from './kernel/autonomy/workflowRunner.ts';
+export { WorkflowRunner } from './kernel/composition/workflowRunner.ts';
+export { DEFAULT_WORKFLOW_CONCURRENCY, WorkflowCycleError, WorkflowSpecError } from './kernel/autonomy/workflowRunner.ts';
 export type { GraphNodeStatus, GraphNodeUpdate, WorkflowRunnerOptions, WorkflowStepBinding } from './kernel/autonomy/workflowRunner.ts';
 export type { WorkflowDef } from './contracts/ports/autonomy/workflowDef.ts';
 export type { WorkflowStep } from './contracts/ports/autonomy/workflowStep.ts';
@@ -25,7 +26,7 @@ export { MAX_WASM_SKILL_MODULE_BYTES, WasmSkillSchema } from './kernel/capabilit
 export type { WasmSkillAsset } from './kernel/capability/schemas/wasmSkillSchema.ts';
 export { Runtime, type AttestRuntime } from './kernel/composition/runtime.ts';
 export { DoctorReportBuilder } from './kernel/composition/doctorReportBuilder.ts';
-export { ServiceKeys } from './kernel/composition/serviceKeys.ts';
+export { ServiceKeys } from './contracts/ports/composition/serviceKeys.ts';
 export type { DoctorReport } from './contracts/ports/runtime/doctorReport.ts';
 export type { DoctorCheck } from './contracts/ports/runtime/doctorCheck.ts';
 export { ConfigError, ConfigFieldGuard } from './kernel/config/configError.ts';
@@ -86,8 +87,8 @@ export { Benchmark } from './kernel/evolution/benchmark.ts';
 export { EvolutionControllerImpl, type RlvrStage } from './kernel/evolution/evolutionControllerImpl.ts';
 export { FailClosedEvolutionGate, type BenchmarkFn, type FailClosedEvolutionGateOptions,
   type SafetyCheck } from './kernel/evolution/failClosedEvolutionGate.ts';
-export { HashChainPromotionLedger } from './kernel/evolution/hashChainPromotionLedger.ts';
-export type { HashChainPromotionLedgerOptions, LedgerObserver } from './kernel/evolution/hashChainPromotionLedger.ts';
+export { HashChainPromotionLedger } from './kernel/governance/hashChainPromotionLedger.ts';
+export type { HashChainPromotionLedgerOptions, LedgerObserver } from './kernel/governance/hashChainPromotionLedger.ts';
 export { RlvrController, RlvrEvolutionController } from './kernel/evolution/rlvrController.ts';
 export type { RlvrCycleReport, RlvrEvolutionBundle, RlvrEvolutionOptions } from './kernel/evolution/rlvrController.ts';
 export { TwistDiscoveryEngine, type TwistDiscoveryOptions } from './kernel/evolution/twistDiscoveryEngine.ts';

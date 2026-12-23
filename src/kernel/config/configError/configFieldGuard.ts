@@ -1,8 +1,9 @@
-import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS, ZERO_ALLOWED_FIELDS, NETWORK_EGRESS_FIELDS, NETWORK_EGRESS_SHAPE } from "../configFieldSpecs.ts";
-import type { FileConfig } from "../configFile.ts";
+import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS, ZERO_ALLOWED_FIELDS } from "../configFieldSpecs.ts";
+import { NETWORK_EGRESS_FIELDS, NETWORK_EGRESS_SHAPE } from '../schema/networkEgressShape.ts';
+import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
 import { Shape } from "../../util/shapeGuard/shape.ts";
 import type { ShapeCheck } from "../../util/shapeGuard/shapeCheck.ts";
-import { ConfigError } from "./configError.ts";
+import { ConfigError } from "../../../contracts/errors/configError.ts";
 import { ConfigSliceFieldGuard } from "./configSliceFieldGuard.ts";
 
 /** 必须非空（trim 后）的文本字段：空串在消费点会被解析成目录/空命令，不能按「未配置」放行。 */

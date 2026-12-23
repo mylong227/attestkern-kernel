@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { RunWorkflowTool } from '../../src/kernel/adapters/tool/workflow/runWorkflowTool.ts';
+import { RunWorkflowTool } from '../../src/kernel/autonomy/tools/workflow/runWorkflowTool.ts';
 import { WorkflowRunLog } from '../../src/kernel/autonomy/workflowRunLog.ts';
 import { CapabilityLedger } from '../../src/kernel/security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../../src/kernel/security/capflowPolicy.ts';
@@ -18,7 +18,8 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
-import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import { subagentRuntimeFactory } from '../../src/kernel/composition/subagentRuntimeFactory.ts';
+import type { SubagentExecutionPorts } from '../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { WorkflowDef } from '../../src/contracts/ports/autonomy/workflowDef.ts';
@@ -60,6 +61,7 @@ const buildArchive = (def: WorkflowDef): string => {
 
 const makeTool = (assessor: CapFlowPolicy | undefined, storage: MemoryStorage): RunWorkflowTool => {
   const ports = {
+    childRuntime: subagentRuntimeFactory,
     workspaceRoot: WS,
     maxSteps: 8,
     goalMaxIterations: 3,
@@ -76,7 +78,7 @@ const makeTool = (assessor: CapFlowPolicy | undefined, storage: MemoryStorage): 
     ...(assessor !== undefined ? { capflowAssessor: assessor } : {}),
     spill: { name: 'stub', spill: async () => ({ id: 's', bytes: 0 }), read: async () => undefined },
     spiller: { apply: async (_t: string, r: unknown) => r },
-  } as unknown as SubagentPortsShape;
+  } as unknown as SubagentExecutionPorts;
   return new RunWorkflowTool(ports);
 };
 

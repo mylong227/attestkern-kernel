@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { PromotionHistoryService } from '../../src/kernel/governance/promotionHistoryService.ts';
-import { HashChainPromotionLedger } from '../../src/kernel/evolution/hashChainPromotionLedger.ts';
+import { HashChainPromotionLedger } from '../../src/kernel/governance/hashChainPromotionLedger.ts';
 import type {
   PromotionLedgerEntry,
   PromotionLedgerPort,

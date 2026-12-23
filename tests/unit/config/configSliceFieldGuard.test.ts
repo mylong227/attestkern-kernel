@@ -3,7 +3,7 @@ import { test } from 'vitest';
 
 import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS } from '../../../src/kernel/config/configFieldSpecs.ts';
 import { ConfigFieldGuard } from '../../../src/kernel/config/configError/configFieldGuard.ts';
-import { ConfigError } from '../../../src/kernel/config/configError/configError.ts';
+import { ConfigError } from '../../../src/contracts/errors/configError.ts';
 import { SLICE_OWNED_FILE_KEYS } from '../../../src/kernel/config/configError/configSliceFieldGuard.ts';
 import { ConfigValidation } from '../../../src/kernel/config/configError/configValidation.ts';
 import type { FileConfig } from '../../../src/kernel/config/configFile.ts';

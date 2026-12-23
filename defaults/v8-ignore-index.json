@@ -1,7 +1,7 @@
 [
   {
     "file": "src/contracts/ports/config/configSections.ts",
-    "line": 100,
+    "line": 33,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/contracts/ports/config",
@@ -1210,11 +1210,11 @@
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/adapters/tool/workflow/runPlanTool.ts",
+    "file": "src/kernel/autonomy/tools/workflow/runPlanTool.ts",
     "line": 172,
     "directive": "/* v8 ignore next 1 */",
     "target": "const step = stepId === undefined ? undefined : resultById.get(stepId);",
-    "owner": "src/kernel/adapters/tool/workflow",
+    "owner": "src/kernel/autonomy/tools/workflow",
     "category": "defensive-unreachable",
     "evidence": "结构不可达：pending 与 steps 同源且等长，pending 命中即 steps 同下标必有 id。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
@@ -1361,7 +1361,7 @@
   },
   {
     "file": "src/kernel/config/configFileCodec.ts",
-    "line": 72,
+    "line": 32,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",
@@ -1981,7 +1981,7 @@
   },
   {
     "file": "src/kernel/receipts/aatExporter.ts",
-    "line": 29,
+    "line": 23,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/receipts",
@@ -2181,7 +2181,7 @@
   },
   {
     "file": "src/kernel/receipts/disclosurePack/disclosurePacks.ts",
-    "line": 18,
+    "line": 19,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/receipts/disclosurePack",
@@ -2191,7 +2191,7 @@
   },
   {
     "file": "src/kernel/receipts/disclosurePack/disclosurePacks.ts",
-    "line": 142,
+    "line": 143,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (receipts.some((entry) => !disclosedIds.has(entry.payload.sessionId))) {\n        throw new AttestError(ErrorCode.VERIFICATION_FAILED, '披露包回执包含未选择的会话');\n      }",
     "owner": "src/kernel/receipts/disclosurePack",
@@ -2211,7 +2211,7 @@
   },
   {
     "file": "src/kernel/receipts/eventMerkle.ts",
-    "line": 25,
+    "line": 26,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/receipts",
@@ -2221,7 +2221,7 @@
   },
   {
     "file": "src/kernel/receipts/executionCertificate/executionCertificates.ts",
-    "line": 23,
+    "line": 24,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/receipts/executionCertificate",
@@ -2231,7 +2231,7 @@
   },
   {
     "file": "src/kernel/receipts/executionCertificate/executionCertificates.ts",
-    "line": 266,
+    "line": 267,
     "directive": "/* v8 ignore next 6 */",
     "target": "} catch (error) {\n      problems.push({\n        code: 'SIGNATURE_INVALID',\n        detail: `证书验签异常：${String(ErrorMessage.of(error))}`,\n      });\n    }",
     "owner": "src/kernel/receipts/executionCertificate",
@@ -2241,7 +2241,7 @@
   },
   {
     "file": "src/kernel/receipts/executionGraph/executionGraphs.ts",
-    "line": 14,
+    "line": 15,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/receipts/executionGraph",

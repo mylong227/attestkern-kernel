@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, parse } from 'node:path';
 import { test } from 'vitest';
-import { WorkflowRunner } from '../../src/kernel/autonomy/workflowRunner.ts';
+import { WorkflowRunner } from '../../src/kernel/composition/workflowRunner.ts';
 import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
 
 test('host-bound writing steps run concurrently only in distinct real workspaces; dependencies consume completed output', async () => {

@@ -16,9 +16,9 @@ import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/work
 import type { WorkflowStepBinding } from '../../../../src/contracts/ports/autonomy/workflowStepBinding.ts';
 import {
   WorkflowCycleError,
-  WorkflowRunner,
   WorkflowSpecError,
 } from '../../../../src/kernel/autonomy/workflowRunner.ts';
+import { WorkflowRunner } from '../../../../src/kernel/composition/workflowRunner.ts';
 import { WorkflowRunLog } from '../../../../src/kernel/autonomy/workflowRunLog.ts';
 import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 

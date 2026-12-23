@@ -19,7 +19,7 @@
 
 import { Bm25Index } from '../search/bm25Index.ts';
 import { ContentStopWords } from './contentStopWords.ts';
-import type { IndexedCorpus } from './contextEngine.ts';
+import type { IndexedCorpus } from './contextEngine/indexedCorpus.ts';
 import type { CorpusRerankView } from "./fileRerankIndex/corpusRerankView.ts";
 import type { SymbolNode } from './repoMap/repoMap.ts';
 

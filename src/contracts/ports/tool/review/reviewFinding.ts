@@ -1,4 +1,4 @@
-import type { ReviewSeverity } from "../review.ts";
+import type { ReviewSeverity } from './reviewSeverity.ts';
 
 /** 一条审查发现。 */
 export interface ReviewFinding {

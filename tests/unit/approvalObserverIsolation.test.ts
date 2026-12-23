@@ -20,7 +20,7 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { AuditRecorderFactory } from '../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
-import type { AuditEventPayload } from '../../src/contracts/ports/receipts/auditRecord.ts';
+import type { AuditEventPayload } from '../../src/contracts/ports/receipts/auditRecord/auditEventPayload.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';

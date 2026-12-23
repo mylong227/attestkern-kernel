@@ -1,5 +1,5 @@
 import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
-import { ConfigError } from './configError.ts';
+import { ConfigError } from '../../../contracts/errors/configError.ts';
 
 /**
  * `modelRouter` 段的声明式校验（2026-12-12 CR4 从 `ConfigValidation` 拆出）。

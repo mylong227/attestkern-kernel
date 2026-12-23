@@ -16,10 +16,11 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
-import { RunGoalTool } from '../../src/kernel/adapters/tool/workflow/runGoalTool.ts';
+import { RunGoalTool } from '../../src/kernel/autonomy/tools/workflow/runGoalTool.ts';
 import { AgentFactory } from '../../src/kernel/config/agentFactory.ts';
 import { IN_PROCESS_DERIVED_TOOL_NAMES, RECURSION_TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import { subagentRuntimeFactory } from '../../src/kernel/composition/subagentRuntimeFactory.ts';
+import type { SubagentExecutionPorts } from '../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 
@@ -148,6 +149,7 @@ test('m108-derived-edge-coverage: goal 边继承源端到端——子代再派�
     },
   };
   const ports = {
+    childRuntime: subagentRuntimeFactory,
     workspaceRoot: process.cwd(),
     maxSteps: 8,
     goalMaxIterations: 3,
@@ -160,7 +162,7 @@ test('m108-derived-edge-coverage: goal 边继承源端到端——子代再派�
     capflowAssessor: new CapFlowPolicy('enforce', undefined, ledger),
     spill: { name: 'stub', spill: async () => ({ id: 's', bytes: 0 }), read: async () => undefined },
     spiller: { apply: async (_t: string, r: unknown) => r },
-  } as unknown as SubagentPortsShape;
+  } as unknown as SubagentExecutionPorts;
   const tool = new RunGoalTool(ports, {}, new AgentFactory());
   const result = await tool.handle(
     { id: 'call-g', name: 'run_goal', arguments: { goal: GOAL_TEXT } },

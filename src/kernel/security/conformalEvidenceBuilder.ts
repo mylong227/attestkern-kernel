@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
 import type { ConformalSnapshotInput } from "../../contracts/ports/security/conformalSnapshotIdPort.ts";
-import { Jcs } from '../receipts/jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 export type { ConformalSnapshotInput } from "../../contracts/ports/security/conformalSnapshotIdPort.ts";
 
 /** 共形证据摘要工具（纯静态、无状态）。 */

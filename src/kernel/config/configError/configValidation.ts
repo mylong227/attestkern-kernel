@@ -3,7 +3,7 @@ import { CalibratedAutonomyConfigValidator } from "../calibratedAutonomyConfigVa
 import { CapabilityConfigValidator } from "../capabilityConfigValidator.ts";
 import { CapFlowConfigValidator } from "../capflowConfigValidator.ts";
 import { NUMBER_FIELDS } from "../configFieldSpecs.ts";
-import type { FileConfig } from "../configFile.ts";
+import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
 import { ConfigKeyAliases } from "../configKeyAliases.ts";
 import { ContextPolicyConfigValidator } from "../contextPolicyConfigValidator.ts";
 import { decisionEngineConfigValidator } from "../decisionEngineConfigValidator.ts";
@@ -20,7 +20,7 @@ import { RetrievalContextConfigValidator } from "../retrievalContextConfigValida
 import { SemanticRecallConfigValidator } from "../semanticRecallConfigValidator.ts";
 import { ssrfPolicyValidator } from "../ssrfPolicyValidator.ts";
 import { ToolCacheConfigValidator } from "../toolCacheConfigValidator.ts";
-import { ConfigError } from "./configError.ts";
+import { ConfigError } from "../../../contracts/errors/configError.ts";
 import { ENV_MAP, isPlainObject, KNOWN_KEYS, LEGAL_KEY_HINT_LIMIT, SANDBOX_STRENGTH } from "./configErrorValues.ts";
 import { ConfigFieldGuard } from "./configFieldGuard.ts";
 import { SkillEntryNormalizer } from "./skillEntryNormalizer.ts";

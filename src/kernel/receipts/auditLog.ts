@@ -5,7 +5,7 @@ import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { AuditChainReport } from '../../contracts/ports/server/auditChainReport.ts';
 import type { AuditEvent } from '../../contracts/ports/server/auditEvent.ts';
 import type { AuditLogOptions } from '../../contracts/ports/server/auditLogOptions.ts';
-import { AuditChainFieldGuard } from '../observability/auditChainFieldGuard.ts';
+import { AuditChainFieldGuard } from './auditChainFieldGuard.ts';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { FileLock } from '../util/concurrency/fileLock.ts';
 import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';

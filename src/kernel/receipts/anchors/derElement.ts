@@ -224,7 +224,7 @@ export class DerElement {
     offset: number,
     depth: number,
     budget: DerParseBudget,
-  ): DerParseResult {
+  ): DerParseResult<DerElement> {
     if (depth > DerElement.MAX_DEPTH) {
       throw new DerError(`DER 嵌套超过 ${String(DerElement.MAX_DEPTH)} 层上限`);
     }

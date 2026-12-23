@@ -14,7 +14,6 @@ import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflow
 import { Agent } from '../core/agent.ts';
 import { PromptInjectionGuard } from '../util/promptInjectionGuard.ts';
 import { SubagentEventBridge } from '../subagent/subagentEventBridge.ts';
-import { subagentRuntimeFactory } from '../subagent/subagentRuntimeFactory.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
 import { ToolSubset } from '../subagent/toolSubset.ts';
 import { ConcurrencyLimiter } from '../util/concurrency/concurrencyLimiter.ts';
@@ -42,6 +41,7 @@ export const DEFAULT_WORKFLOW_CONCURRENCY = 4;
  * 工作流 DAG 中存在环。
  */
 
+import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
 
 export type { GraphNodeStatus } from '../../contracts/ports/autonomy/graphNodeStatus.ts';
@@ -77,7 +77,8 @@ export class WorkflowRunner {
 
   public constructor(
     private readonly ports: SubagentPortsShape,
-    private readonly options: WorkflowRunnerOptions = {},
+    private readonly options: WorkflowRunnerOptions,
+    private readonly childRuntime: SubagentExecutionPorts['childRuntime'],
   ) {
     // 非法并发上限 fail-closed：非法值会让闸门永不放行（调用方永久挂起），
     // 故在构造期就拒绝并给出可执行信息，而不是留给 run() 挂死。
@@ -645,7 +646,7 @@ export class WorkflowRunner {
 
   /** Preserve the original shared-workspace execution when no host binding is supplied. */
   private async defaultStep(step: WorkflowStep, prompt: string, bridge: SubagentEventBridge, signal: AbortSignal): Promise<AgentResult> {
-    const runtime = subagentRuntimeFactory.build(this.ports, this.toolViewOf(step), bridge,
+    const runtime = this.childRuntime.build(this.ports, this.toolViewOf(step), bridge,
       this.ports.maxSteps, signal, prompt);
     try {
       return await new Agent(runtime).runTask(prompt);

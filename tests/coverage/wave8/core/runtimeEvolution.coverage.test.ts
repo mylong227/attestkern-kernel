@@ -21,7 +21,7 @@ import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memorySto
 import { Runtime } from '../../../../src/kernel/composition/runtime.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
 import { EvolutionKernel } from '../../../../src/kernel/evolution/evolutionKernel.ts';
-import { HashChainPromotionLedger } from '../../../../src/kernel/evolution/hashChainPromotionLedger.ts';
+import { HashChainPromotionLedger } from '../../../../src/kernel/governance/hashChainPromotionLedger.ts';
 import { MoireComposer } from '../../../../src/kernel/skill/moireComposer.ts';
 import { RlvrController } from '../../../../src/kernel/evolution/rlvrController.ts';
 import type { ResolvedConfig } from '../../../../src/contracts/ports/config/resolvedConfig.ts';

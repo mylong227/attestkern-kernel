@@ -9,14 +9,14 @@ import {
   DEFAULT_WORKFLOW_CONCURRENCY,
   WorkflowCycleError,
   WorkflowSpecError,
-} from '../../../autonomy/workflowRunner.ts';
-import { WorkflowRunLog } from '../../../autonomy/workflowRunLog.ts';
-import { WorkflowStepStatuses } from '../../../autonomy/workflowStepStatuses.ts';
+} from '../../workflowRunner.ts';
+import { WorkflowRunLog } from '../../workflowRunLog.ts';
+import { WorkflowStepStatuses } from '../../workflowStepStatuses.ts';
 import type { WorkflowDef } from '../../../../contracts/ports/autonomy/workflowDef.ts';
-import type { WorkflowResult } from '../../../autonomy/workflowTypes/workflowResult.ts';
-import { RUN_WORKFLOW_TOOL_NAME } from '../../../autonomy/workflowToolNames.ts';
-import { WorkflowIsolatedRun } from '../../../autonomy/workflowIsolatedRun.ts';
-import type { SubagentPortsShape } from '../../../../contracts/ports/subagent/subagentPortsShape.ts';
+import type { WorkflowResult } from '../../workflowTypes/workflowResult.ts';
+import { RUN_WORKFLOW_TOOL_NAME } from '../../workflowToolNames.ts';
+import { WorkflowIsolatedRun } from '../../workflowIsolatedRun.ts';
+import type { SubagentExecutionPorts } from '../../../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import { ToolOutputLeak } from '../../../core/loop/toolOutputLeak.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { HarnessTexts } from '../../../util/harnessTexts/harnessTexts.ts';
@@ -57,7 +57,7 @@ export class RunWorkflowTool {
   /**
    * @param ports 子智能体端口束（工作流各步骤以受限会话运行所需依赖）。
    */
-  public constructor(private readonly ports: SubagentPortsShape) {}
+  public constructor(private readonly ports: SubagentExecutionPorts) {}
 
   /**
    * resume 续跑档指令信道完整性预检（M110，review-r17 P2-1 盲区收口）：存档 step
@@ -187,8 +187,8 @@ export class RunWorkflowTool {
         isolate && def !== undefined
           ? await WorkflowIsolatedRun.runWorkflow(this.ports, options, def)
           : await (resumeArg !== undefined
-              ? new WorkflowRunner(this.ports, options).resume(resumeArg, def, requireSpecHash)
-              : new WorkflowRunner(this.ports, options).run(def as WorkflowDef));
+              ? new WorkflowRunner(this.ports, options, this.ports.childRuntime).resume(resumeArg, def, requireSpecHash)
+              : new WorkflowRunner(this.ports, options, this.ports.childRuntime).run(def as WorkflowDef));
       // `run()` 正常返回 ≠ 全部步骤成功：成败事实是 `result.ok`（含「上游依赖失败被跳过」的传递失败，
       // 但不含「条件未满足」的设计内跳过）。失败时把同一份渲染文本放进 `error`——
       // `ContextAssembler.toolContentOf` 对 ok=false 只渲染 error，放进 output 模型就看不到失败原因

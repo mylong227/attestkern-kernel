@@ -1,4 +1,4 @@
-import type { ChainFields } from '../observability/auditChainFieldGuard/chainFields.ts';
+import type { ChainFields } from '../../contracts/ports/runtime/runtimeTelemetry/chainFields.ts';
 import { DigestEquals } from './digestEquals.ts';
 import { HashChain } from './hashChain.ts';
 

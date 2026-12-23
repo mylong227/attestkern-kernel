@@ -23,7 +23,8 @@ import { SubagentRunner } from '../../../../src/kernel/subagent/subagentRunner.t
 import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';
 import type { ModelOutput, ModelPort } from '../../../../src/contracts/ports/model/model.ts';
-import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import { subagentRuntimeFactory } from '../../../../src/kernel/composition/subagentRuntimeFactory.ts';
+import type { SubagentExecutionPorts } from '../../../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
@@ -61,8 +62,9 @@ const toolsOf = (): ToolPort => ({
 });
 
 /** 组装最小端口集（可覆盖委托字段）。 */
-const portsOf = (workspaceRoot: string, overrides: Partial<SubagentPortsShape>): SubagentPortsShape =>
+const portsOf = (workspaceRoot: string, overrides: Partial<SubagentExecutionPorts>): SubagentExecutionPorts =>
   ({
+    childRuntime: subagentRuntimeFactory,
     model: finalModel(),
     tools: toolsOf(),
     storage: new MemoryStorage(),
@@ -78,7 +80,7 @@ const portsOf = (workspaceRoot: string, overrides: Partial<SubagentPortsShape>):
     longTermMemory: {},
     goalMaxIterations: 1,
     ...overrides,
-  }) as unknown as SubagentPortsShape;
+  }) as unknown as SubagentExecutionPorts;
 
 test('SubagentRunner：有父令牌 + parentSigner ⇒ 衰减出子令牌；无父令牌 ⇒ 签发根令牌', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-subagent-'));

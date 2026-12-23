@@ -13,7 +13,7 @@ import { ModuleComposer } from './moduleComposer.ts';
 import { MANIFEST_SLICES, MODULE_MANIFEST } from './moduleManifest.ts';
 import type { ModuleContribution } from './moduleContribution.ts';
 import type { RuntimeModulePorts } from '../../contracts/ports/composition/runtimeModulePorts.ts';
-import { modulePortKeys, ServiceKeys } from './serviceKeys.ts';
+import { modulePortKeys, ServiceKeys } from '../../contracts/ports/composition/serviceKeys.ts';
 
 /** 主实例与子代理共用安装顺序，各自持有装配结果。 */
 export class RuntimeStartupPorts {

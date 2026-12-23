@@ -28,7 +28,7 @@ import { BucketedCandidateArchive } from '../evolution/bucketedCandidateArchive.
 import { EliteReentryDiscovery } from '../evolution/eliteReentryDiscovery.ts';
 import { EvolutionKernel } from '../evolution/evolutionKernel.ts';
 import { EvolutionSignalCollector } from '../evolution/evolutionSignalCollector.ts';
-import { HashChainPromotionLedger } from '../evolution/hashChainPromotionLedger.ts';
+import { HashChainPromotionLedger } from '../governance/hashChainPromotionLedger.ts';
 import { RlvrController } from '../evolution/rlvrController.ts';
 import { TwistDiscoveryEngine } from '../evolution/twistDiscoveryEngine.ts';
 import { NativeBackend } from '../native/nativeBackend.ts';
@@ -48,7 +48,7 @@ import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { SupervisorKernel } from '../supervisor/supervisorKernel.ts';
 import { log } from '../util/logger.ts';
 import { ToolIntentPolicy } from '../util/toolIntentPolicy.ts';
-import { ServiceKeys } from './serviceKeys.ts';
+import { ServiceKeys } from '../../contracts/ports/composition/serviceKeys.ts';
 import { RuntimeStartupPorts } from './runtimeStartupPorts.ts';
 import { RuntimeResources } from './runtimeResources.ts';
 

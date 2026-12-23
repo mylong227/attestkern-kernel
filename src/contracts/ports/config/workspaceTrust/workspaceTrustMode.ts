@@ -1,3 +1,3 @@
-import type { WORKSPACE_TRUST_MODES } from "../workspaceTrust.ts";
+export const WORKSPACE_TRUST_MODES = ['trusted', 'restricted'] as const;
 
 export type WorkspaceTrustMode = (typeof WORKSPACE_TRUST_MODES)[number];

@@ -17,7 +17,6 @@ export type { ExecutionGraphNode } from "./executionGraph/executionGraphNode.ts"
 export type { ExecutionGraphProblem } from "./executionGraph/executionGraphProblem.ts";
 export type { ExecutionGraphProblemCode } from "./executionGraph/executionGraphProblemCode.ts";
 export type { ExecutionGraphVerdict } from "./executionGraph/executionGraphVerdict.ts";
-export type { SignedExecutionGraph } from "./executionGraph/signedExecutionGraph.ts";
 
 import type { ExecutionGraphEdge } from "./executionGraph/executionGraphEdge.ts";
 

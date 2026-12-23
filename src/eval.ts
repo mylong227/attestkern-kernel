@@ -18,14 +18,9 @@ export type {
   ModelProbeOutcome,
 } from './kernel/adapters/model/modelCapabilityProbe.ts';
 export { InjectionMetric } from './kernel/eval/injectionMetric.ts';
-export { ReliabilityReports } from './kernel/eval/reliabilityReport.ts';
-export type {
-  ReliabilityInput,
-  ReliabilityInjection,
-  ReliabilityMemory,
-  ReliabilityReport,
-  SignedReliabilityReport,
-} from './kernel/eval/reliabilityReport.ts';
+export { ReliabilityReports } from './kernel/eval/reliabilityReport/reliabilityReports.ts';
+export type { ReliabilityInput, ReliabilityInjection, ReliabilityMemory, ReliabilityReport } from './kernel/eval/reliabilityReport.ts';
+export type { SignedReliabilityReport } from './kernel/eval/reliabilityReport/signedReliabilityReport.ts';
 export { TraceFold } from './kernel/eval/trajectoryScorer/traceFold.ts';
 export { TrajectoryRules } from './kernel/eval/trajectoryScorer/trajectoryRules.ts';
 export { TraceMatch } from './kernel/eval/trajectoryScorer/traceMatch.ts';

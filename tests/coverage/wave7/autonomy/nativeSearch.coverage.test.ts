@@ -23,7 +23,7 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...actual, existsSync: (path: string): boolean => fsState.exists(path) };
 });
 
-import { attestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../../../../src/kernel/security/attestCliLocator.ts';
 import { Bm25Index } from '../../../../src/kernel/search/bm25Index.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 

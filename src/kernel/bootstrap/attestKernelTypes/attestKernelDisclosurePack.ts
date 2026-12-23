@@ -1,4 +1,4 @@
-import type { SignedDisclosurePack } from "../../../contracts/ports/receipts/disclosurePack.ts";
+import type { SignedDisclosurePack } from '../../../contracts/ports/receipts/disclosurePack/signedDisclosurePack.ts';
 
 /** 选择性披露包导出结果（M18：子集事件 + 包含证明 + 必需回执前缀）。 */
 export interface AttestKernelDisclosurePack {

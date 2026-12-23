@@ -8,7 +8,7 @@
  */
 
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
-import type { FileConfig } from './configFile.ts';
+import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import { ENV, KernelEnv } from './kernelEnv.ts';
 import type { FactoryDefaults } from "./semanticRecallConfigValidator/factoryDefaults.ts";

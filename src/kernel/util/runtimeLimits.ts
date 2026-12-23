@@ -1,19 +1,15 @@
 import type { ResolvedRuntimeLimits } from '../../contracts/ports/config/runtimeLimits/resolvedRuntimeLimits.ts';
 import type { RuntimeLimitsConfig } from '../../contracts/ports/config/runtimeLimits/runtimeLimitsConfig.ts';
+import type { LimitBound } from '../../contracts/ports/config/runtimeLimits/limitBound.ts';
+import type { LimitSection } from '../../contracts/ports/config/runtimeLimits/limitSection.ts';
+import type { LimitEntry } from '../../contracts/ports/config/runtimeLimits/limitEntry.ts';
 import type { z } from 'zod';
-import { LEGACY_LIMIT_ENV, RuntimeLimitsSlice } from '../config/slices/runtimeLimitsSlice.ts';
+import {
+  LEGACY_LIMIT_ENV, LIMIT_ENTRY_KEYS, LIMIT_ENV_NAME, LIMIT_SCHEMA, LIMIT_SECTIONS, RuntimeLimitsSlice,
+} from '../config/schema/runtimeLimitsSlice.ts';
 import { log } from './logger.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { builtinDefaults } from './builtinDefaults.ts';
-import type { LimitEntry } from "./runtimeLimits/limitEntry.ts";
-import {
-LIMIT_ENTRY_KEYS,
-LIMIT_ENV_NAME,
-LIMIT_SCHEMA,
-LIMIT_SECTIONS,
-type LimitBound,
-type LimitSection,
-} from './runtimeLimitsSchema.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 运维限制的数据化实现（构造期读数据并校验；无状态之外只持不可变表）。 */

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { HashChainPromotionLedger } from '../../src/kernel/evolution/hashChainPromotionLedger.ts';
+import { HashChainPromotionLedger } from '../../src/kernel/governance/hashChainPromotionLedger.ts';
 import { ProcessRewardStore } from '../../src/kernel/adapters/memory/processRewardStore.ts';
 
 test('压力：8 实例并发写晋升台账——零丢失、seq 全局连续、链可 verify', async () => {

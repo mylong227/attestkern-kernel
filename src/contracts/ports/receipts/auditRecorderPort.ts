@@ -1,4 +1,5 @@
-import type { AuditEventPayload, AuditRecord } from './auditRecord.ts';
+import type { AuditEventPayload } from './auditRecord/auditEventPayload.ts';
+import type { AuditRecord } from './auditRecord.ts';
 
 /**
  * 审计记录器端口（阶段3步骤3.2-b，runtime-core 消费面）：core 只认 append 这一动作，

@@ -201,6 +201,27 @@ test('切片配置表从 zod schema 派生：字段/类型/约束/默认值/file
   assert.equal(optional.default, '');
 });
 
+test('配置表合并两个目录的切片，单独存在的限额定义也能触发漂移', async () => {
+  const table = await load();
+  const { root } = await fixture('\n');
+  const dir = join(root, 'src', 'kernel', 'config', 'schema');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'runtimeLimitsSlice.ts'), [
+    'const schema = z.strictObject({ http: z.number(), tools: z.number() });',
+    "export const limits = new ConfigSlice('limits', 'tools', schema, [], ['limits']);",
+  ].join('\n'));
+  assert.equal(table.check(root).ok, false);
+  await withSlice(table, root, [
+    'const schema = z.strictObject({ enabled: z.boolean() });',
+    "export const demo = new ConfigSlice('demo', 'demo-owner', schema, [], ['enabled']);",
+  ].join('\n'));
+  assert.deepEqual(table.extractSliceRows(root).map(row => [row.slice, row.field]), [
+    ['demo', 'enabled'], ['limits', 'http'], ['limits', 'tools'],
+  ]);
+  table.generate(root);
+  assert.equal(table.check(root).ok, true);
+});
+
 test('切片配置表计入生成区：新增切片后 check 必红，重生成后转绿', async () => {
   const table = await load();
   const { root, docPath } = await fixture('\n');

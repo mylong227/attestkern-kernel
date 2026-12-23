@@ -2123,6 +2123,14 @@
       "reason": "可选外部证据离线验证器（/receipts 子路径显式引用）"
     },
     {
+      "file": "src/kernel/governance/wasmPolicyEvaluator.ts",
+      "reason": "/governance 公开构造入口，绑定宿主的签名与透明日志验证器后才交给 Wasm 策略适配器"
+    },
+    {
+      "file": "src/kernel/composition/workflowRunner.ts",
+      "reason": "/runtime 独立工作流入口为包外宿主绑定子代运行时工厂，主运行时通过 AgentTools 注入"
+    },
+    {
       "file": "src/kernel/adapters/policy/wasmPolicyEvaluator.ts",
       "reason": "P1-E 可选 Wasm 策略执行器（宿主注入签名策略包，/governance 子路径显式引用）"
     },

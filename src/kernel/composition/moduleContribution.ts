@@ -4,7 +4,7 @@ import type { z } from 'zod';
 
 import type { ModuleContext } from '../../contracts/ports/composition/moduleContext.ts';
 import type { ServiceKeyLike } from '../../contracts/ports/runtime/serviceKeyLike.ts';
-import type { ConfigSlice } from '../config/slices/configSlice.ts';
+import type { ConfigSlice } from '../config/schema/configSlice.ts';
 
 /**
  * 模块登记项：id、依赖模块、配置切片、必需/可选端口、安装器（阶段 3 步骤 3.1）。

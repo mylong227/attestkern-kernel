@@ -1,4 +1,4 @@
-import type { ServiceKeyLike } from '../../contracts/ports/runtime/serviceKeyLike.ts';
+import type { ServiceKeyLike } from '../runtime/serviceKeyLike.ts';
 
 /**
  * 组合根和扩展 SPI 共享的服务令牌。

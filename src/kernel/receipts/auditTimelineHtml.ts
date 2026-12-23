@@ -15,7 +15,7 @@
  * 3. **无外链**：`<style>` 内联，不引用任何外部资源（离线可读 + 无资源加载面）。
  */
 import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
-import type { SignedAuditBundle } from '../../contracts/ports/receipts/auditBundle.ts';
+import type { SignedAuditBundle } from '../../contracts/ports/receipts/auditBundle/signedAuditBundle.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 
 /** 事件行的摘要截断上限（时间线是索引不是全文；全文在 JSON 包里）。 */

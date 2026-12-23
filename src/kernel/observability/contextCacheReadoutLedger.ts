@@ -1,8 +1,5 @@
-import type {
-  ContextCacheReadout,
-  ContextCacheReadoutStore,
-  ContextCacheReadoutTotals,
-} from '../../contracts/ports/composition/contextCacheReadout.ts';
+import type { ContextCacheReadout, ContextCacheReadoutTotals } from '../../contracts/ports/composition/contextCacheReadout.ts';
+import type { ContextCacheReadoutStore } from '../../contracts/ports/composition/contextCacheReadout/contextCacheReadoutStore.ts';
 
 /**
  * 上下文缓存读数台账（M64）：内核级**单槽最新值 + 累计面**（`Agent` 回合收尾写、

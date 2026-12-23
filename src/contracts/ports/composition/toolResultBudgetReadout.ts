@@ -36,5 +36,4 @@ export interface ToolResultBudgetReadout {
   /** 构建期削减节省的字符数（before − after，Σ，按构建次数计）。 */
   readonly trimmedCharsSaved?: number | undefined;
 }
-export type { ToolResultBudgetReadoutStore } from "./toolResultBudgetReadout/toolResultBudgetReadoutStore.ts";
 export type { ToolResultBudgetReadoutTotals } from "./toolResultBudgetReadout/toolResultBudgetReadoutTotals.ts";

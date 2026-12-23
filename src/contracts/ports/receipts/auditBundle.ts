@@ -23,7 +23,6 @@ export type { AuditBundleProblem } from "./auditBundle/auditBundleProblem.ts";
 export type { AuditBundleProblemCode } from "./auditBundle/auditBundleProblemCode.ts";
 export type { AuditBundleSession } from "./auditBundle/auditBundleSession.ts";
 export type { AuditBundleVerdict } from "./auditBundle/auditBundleVerdict.ts";
-export type { SignedAuditBundle } from "./auditBundle/signedAuditBundle.ts";
 
 /** 审计包（未签名）。 */
 export interface AuditBundle {

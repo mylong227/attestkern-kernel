@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { log } from '../util/logger.ts';
 import { Container } from '../composition/container.ts';
 import { ALL_PERMISSIONS } from '../plugin/permission.ts';
-import { ServiceKeys } from '../composition/serviceKeys.ts';
+import { ServiceKeys } from '../../contracts/ports/composition/serviceKeys.ts';
 import { KernelEnv } from './kernelEnv.ts';
 import { PluginManager } from '../plugin/pluginManager.ts';
 import { PermissionGate } from '../plugin/permissionGate.ts';

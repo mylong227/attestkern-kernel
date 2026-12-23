@@ -9,7 +9,7 @@ import type { EventFactoryPort } from '../../contracts/ports/runtime/eventFactor
 import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import type { TodoStatus } from '../../contracts/ports/runtime/todo/todoStatus.ts';
-import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord.ts';
+import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord/auditEventPayload.ts';
 import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
 import type { ToolResultMachineFields } from '../../contracts/ports/tool/tool/toolResultMachineFields.ts';
 import { Id } from '../util/id.ts';

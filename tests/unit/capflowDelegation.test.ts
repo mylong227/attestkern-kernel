@@ -1,3 +1,4 @@
+import type { SubagentExecutionPorts } from '../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 /**
  * 污点跨委托传播判据（M100）：CapFlow 执法面闭合进子代理树——装配点**单点构造**共享
  * assessor（含树级能力台账）：父能力集对子可见（污点跨边界传播）、子 observe 感染整树
@@ -12,7 +13,7 @@ import { test } from 'vitest';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { AutoApproval, ConfigFactory, PassthroughSandbox } from '../../src/index.ts';
 import { SubagentOrchestrator } from '../../src/kernel/subagent/subagentOrchestrator.ts';
-import { subagentRuntimeFactory } from '../../src/kernel/subagent/subagentRuntimeFactory.ts';
+import { subagentRuntimeFactory } from '../../src/kernel/composition/subagentRuntimeFactory.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { CapFlowPolicy } from '../../src/kernel/security/capflowPolicy.ts';
@@ -137,8 +138,9 @@ const writeDenyPolicy = async (): Promise<string> => {
 };
 
 /** 工厂/编排器消费的最小端口集（capflowAssessor 为被测共享实例）。 */
-const minimalPorts = (assessor: CapFlowPolicy, model: ModelPort): Parameters<typeof subagentRuntimeFactory.build>[0] =>
+const minimalPorts = (assessor: CapFlowPolicy, model: ModelPort): SubagentExecutionPorts =>
   ({
+    childRuntime: subagentRuntimeFactory,
     workspaceRoot: WS_ROOT,
     maxSteps: 8,
     goalMaxIterations: 3,
@@ -155,4 +157,4 @@ const minimalPorts = (assessor: CapFlowPolicy, model: ModelPort): Parameters<typ
     spiller: { apply: async (_t: string, r: { callId: string; ok: boolean }) => r },
     longTermMemory: undefined,
     capflowAssessor: assessor,
-  }) as unknown as Parameters<typeof subagentRuntimeFactory.build>[0];
+  }) as unknown as SubagentExecutionPorts;

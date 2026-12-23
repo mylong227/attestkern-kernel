@@ -13,7 +13,8 @@ import { describe, test } from 'vitest';
 
 import type { ModelOutput, ModelPort } from '../../../../src/contracts/ports/model/model.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
-import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import { subagentRuntimeFactory } from '../../../../src/kernel/composition/subagentRuntimeFactory.ts';
+import type { SubagentExecutionPorts } from '../../../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { SubagentTreePort } from '../../../../src/contracts/ports/subagent/subagentTreePort.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 import { SubagentOrchestrator } from '../../../../src/kernel/subagent/subagentOrchestrator.ts';
@@ -150,8 +151,9 @@ class PortsFixture {
 
   public constructor(public readonly workspaceRoot: string) {}
 
-  public build(): SubagentPortsShape {
+  public build(): SubagentExecutionPorts {
     return {
+      childRuntime: subagentRuntimeFactory,
       model: this.model,
       tools: this.tools,
       storage: this.storage as unknown as MemoryStorage,
@@ -166,7 +168,7 @@ class PortsFixture {
       maxSteps: 2,
       longTermMemory: {},
       goalMaxIterations: 1,
-    } as unknown as SubagentPortsShape;
+    } as unknown as SubagentExecutionPorts;
   }
 }
 

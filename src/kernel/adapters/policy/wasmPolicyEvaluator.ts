@@ -1,12 +1,11 @@
 import { createHash } from 'node:crypto';
-import type { SigstoreTlogEntry } from '../../../contracts/ports/receipts/sigstoreTlogEntry.ts';
+import type { SigstoreBundleVerdict } from '../../../contracts/ports/receipts/sigstoreBundleVerdict.ts';
 import type { AuthZenDecisionPort } from '../../../contracts/ports/security/authzen/authZenDecisionPort.ts';
 import type { AuthZenDecisionResponse } from '../../../contracts/ports/security/authzen/authZenDecisionResponse.ts';
 import type { AuthZenRequest } from '../../../contracts/ports/security/authzen/authZenRequest.ts';
 import type { WasmPolicyBundle } from '../../../contracts/ports/security/authzen/wasmPolicyBundle.ts';
 import type { CapabilityRecord } from '../../../contracts/ports/capability/capabilityRecord.ts';
 import type { WasmRunnerPort } from '../../../contracts/ports/security/authzen/wasmRunnerPort.ts';
-import { SigstoreBundleVerifier } from '../../receipts/evidence/sigstoreBundleVerifier.ts';
 import { BuiltinWasmRunner } from '../isolation/builtinWasmRunner.ts';
 import { AuthZenRequestGuard } from './authZenRequestGuard.ts';
 import { Shape } from '../../util/shapeGuard/shape.ts';
@@ -31,7 +30,7 @@ const ASSET = { asset: {}, schemaKind: 'wasm-policy' } as unknown as CapabilityR
  * 1. 包形状（模块字节非空 / 摘要 64 hex / 版本非空 / fuel 正 / entry 非空）；
  * 2. **字节钉住**：moduleBytes 的 SHA-256 必须等于 pinnedSha256，且 DSSE payload 解码后
  *    逐字节等于 moduleBytes —— 防"签名的是 A、执行的是 B"与旧签名 bundle 重放；
- * 3. bundle 验签：{@link SigstoreBundleVerifier} 校验签名 / 信任根 / identity+issuer 绑定 / tlog；
+ * 3. bundle 验签：治理入口的 Sigstore 验证器 校验签名 / 信任根 / identity+issuer 绑定 / tlog；
  * 4. 隔离执行 + 决策白名单：{@link BuiltinWasmRunner} 带 fuel 执行，入口返回值只能是
  *    permit/deny/ask，非法值（含 trap / 越界 / 超时）一律拒绝。
  *
@@ -48,36 +47,11 @@ export class WasmPolicyEvaluator implements AuthZenDecisionPort {
     fuel: Shape.optional(Shape.isNonNegativeInt),
   });
 
-  private readonly bundle: WasmPolicyBundle;
-  private readonly verifySignature: (
-    material: unknown,
-    signingBytes: Uint8Array,
-    signature: Uint8Array,
-  ) => boolean;
-  private readonly verifyTlog: ((entry: SigstoreTlogEntry, payloadHash: string) => boolean) | undefined;
-  private readonly runner: WasmRunnerPort;
-
-  /**
-   * @param bundle 宿主注入的签名策略包
-   * @param verifySignature 验签端口（宿主实现；返回 true 才算签名有效）
-   * @param verifyTlog 透明日志校验端口（可选；bundlePolicy.requireTlog 时必需）
-   * @param runner 隔离执行端口（缺省内置 wasm 档）
-   */
   public constructor(
-    bundle: WasmPolicyBundle,
-    verifySignature: (
-      material: unknown,
-      signingBytes: Uint8Array,
-      signature: Uint8Array,
-    ) => boolean,
-    verifyTlog?: (entry: SigstoreTlogEntry, payloadHash: string) => boolean,
-    runner: WasmRunnerPort = new BuiltinWasmRunner(),
-  ) {
-    this.bundle = bundle;
-    this.verifySignature = verifySignature;
-    this.verifyTlog = verifyTlog;
-    this.runner = runner;
-  }
+    private readonly bundle: WasmPolicyBundle,
+    private readonly verifyBundle: () => SigstoreBundleVerdict,
+    private readonly runner: WasmRunnerPort = new BuiltinWasmRunner(),
+  ) {}
 
   /** 对授权请求给出决策；任一门禁不过即 fail-closed（deny/error）。 */
   public async evaluate(request: AuthZenRequest): Promise<AuthZenDecisionResponse> {
@@ -91,12 +65,7 @@ export class WasmPolicyEvaluator implements AuthZenDecisionPort {
     if (!WasmPolicyEvaluator.bytesPinned(this.bundle)) {
       return WasmPolicyEvaluator.reject('WASM_POLICY_TAMPERED', '模块字节与钉住摘要/DSSE payload 不符');
     }
-    const verdict = SigstoreBundleVerifier.verify(
-      this.bundle.bundle,
-      this.bundle.verifyPolicy,
-      this.verifySignature,
-      this.verifyTlog,
-    );
+    const verdict = this.verifyBundle();
     if (!verdict.valid) {
       return WasmPolicyEvaluator.reject('WASM_BUNDLE_UNVERIFIED', `bundle 验签失败：${verdict.reasons.join('；')}`);
     }

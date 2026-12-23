@@ -1,4 +1,4 @@
-import type { WorkspaceTrustMode } from "../workspaceTrust.ts";
+import type { WorkspaceTrustMode } from './workspaceTrustMode.ts';
 import type { WorkspaceTrustIgnoredKey } from "./workspaceTrustIgnoredKey.ts";
 
 /** 工作区信任决策。 */

@@ -60,10 +60,6 @@
 import type { RepoMapContextEnginePort } from '../../../contracts/ports/context/repoMapContextEnginePort.ts';
 import type { RepoMapContextOptions } from '../../../contracts/ports/context/repoMapContextOptions.ts';
 import type { EmbeddingPort } from '../../../contracts/ports/model/embedding/embeddingPort.ts';
-import {
-CacheHitRateCollector,
-type CacheHitStats,
-} from '../../observability/cacheHitRateCollector.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
@@ -75,6 +71,7 @@ import { HybridRanker, type RankedRepoMap } from '../hybridRanker.ts';
 import { RecallKnobs } from '../recallKnobs.ts';
 import type { RecallItem } from '../semanticIndex.ts';
 import { SemanticIndexCache } from '../semanticIndexCache.ts';
+import { CacheHitRateCollector, type CacheHitStats } from './cacheHitRateCollector.ts';
 import type { ResolvedRepoMapKnobs } from "./repoMapContextEngine/resolvedRepoMapKnobs.ts";
 import { RepoMapMemo } from './repoMapMemo.ts';
 import { RepoMapPayload, type RepoMapPayloadPlan } from './repoMapPayload.ts';

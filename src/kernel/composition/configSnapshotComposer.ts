@@ -6,7 +6,7 @@ import { ModelAccessProjection } from '../config/slices/modelAccessProjection.ts
 import { ConfigComposer } from './configComposer.ts';
 import { ModuleComposer } from './moduleComposer.ts';
 import { MANIFEST_SLICES, MODULE_MANIFEST } from './moduleManifest.ts';
-import { modulePortKeys } from './serviceKeys.ts';
+import { modulePortKeys } from '../../contracts/ports/composition/serviceKeys.ts';
 
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';

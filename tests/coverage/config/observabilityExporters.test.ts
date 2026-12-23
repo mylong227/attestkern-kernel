@@ -1,5 +1,5 @@
 /**
- * 域 B 覆盖补测：observability 导出与接线（OTLP trace / OTLP metrics / 装配 / 命中率聚合）。
+ * 域 B 覆盖补测：observability 导出与接线（OTLP trace / OTLP metrics / 装配）。
  *
  * 判据的共同口径：**可观测性不得反噬业务**——发送失败必须静默，但「静默」必须变成
  * 可断言的计数（`stats()`）与明确的丢弃原因；未配置端点时必须零行为变更（原端口原样返回）。
@@ -12,7 +12,6 @@ import { test, vi } from 'vitest';
 import type { EventPort } from '../../../src/contracts/ports/runtime/eventPort.ts';
 import type { SessionEvent } from '../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { log } from '../../../src/kernel/util/logger.ts';
-import { CacheHitRateCollector } from '../../../src/kernel/observability/cacheHitRateCollector.ts';
 import { MetricsCollectingEventPort } from '../../../src/kernel/observability/metricsCollectingEventPort.ts';
 import { NoopTraceExporter } from '../../../src/kernel/observability/otlpTraceExporter.ts';
 import { OtlpMetricsExporter } from '../../../src/kernel/observability/otlpMetricsExporter.ts';
@@ -409,28 +408,4 @@ test('MetricsCollectingEventPort：达到 flushEvery 时触发批量 flush，flu
   await port.flush();
   assert.equal(flushes, 2);
   assert.equal(inner.flushed, 1, '显式 flush 必须连内层端口一起冲刷');
-});
-
-// ---------------------------------------------------------------------------
-// CacheHitRateCollector
-// ---------------------------------------------------------------------------
-
-test('CacheHitRateCollector：按缓存名聚合命中率，快照按名排序', () => {
-  const collector = new CacheHitRateCollector();
-  assert.deepEqual(collector.snapshot(), {});
-
-  collector.record('b', true);
-  collector.record('b', false);
-  collector.record('a', true);
-  const snapshot = collector.snapshot();
-  assert.deepEqual(Object.keys(snapshot), ['a', 'b']);
-  assert.deepEqual(snapshot['a'], { hits: 1, misses: 0, samples: 1, hitRate: 1 });
-  assert.deepEqual(snapshot['b'], { hits: 1, misses: 1, samples: 2, hitRate: 0.5 });
-});
-
-test('CacheHitRateCollector.reset：清空全部计数', () => {
-  const collector = new CacheHitRateCollector();
-  collector.record('a', true);
-collector.reset();
-  assert.deepEqual(collector.snapshot(), {});
 });

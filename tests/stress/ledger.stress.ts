@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { JsonlBoundedLog } from '../../src/kernel/util/jsonlBoundedLog.ts';
-import { HashChainPromotionLedger } from '../../src/kernel/evolution/hashChainPromotionLedger.ts';
+import { HashChainPromotionLedger } from '../../src/kernel/governance/hashChainPromotionLedger.ts';
 import { DurableJsonlAppender } from '../../src/kernel/util/durableJsonlAppender.ts';
 
 interface Sample {

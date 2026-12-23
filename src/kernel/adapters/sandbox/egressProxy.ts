@@ -9,7 +9,7 @@ import { EgressBlockedError } from './egressBlockedError.ts';
 import { log } from '../../util/logger.ts';
 import { builtinDefaults } from '../../util/builtinDefaults.ts';
 import { Shape } from '../../util/shapeGuard/shape.ts';
-import { ConfigError } from '../../config/configError/configError.ts';
+import { ConfigError } from '../../../contracts/errors/configError.ts';
 
 /** 白名单出口代理：HTTP 中转与透明 CONNECT，凭证只在代理层注入。 */
 export class EgressProxy {

@@ -21,7 +21,7 @@
  * @maturityEvidence tests/unit/provenanceCertificate.test.ts
  */
 import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
-import { HashChainPromotionLedger } from '../evolution/hashChainPromotionLedger.ts';
+import { HashChainPromotionLedger } from './hashChainPromotionLedger.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { log } from '../util/logger.ts';

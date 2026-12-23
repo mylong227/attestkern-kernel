@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ConfigSlice } from './configSlice.ts';
+import { ConfigSlice } from '../schema/configSlice.ts';
 import { DEFAULT_RETRY_POLICY } from '../../adapters/model/retryingModel.ts';
 import { DEFAULT_FAILURE_THRESHOLD, DEFAULT_OPEN_MS } from '../../util/concurrency/circuitBreaker.ts';
 

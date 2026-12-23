@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import { EffectExecutor } from '../core/effects/effectExecutor.ts';
 import type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
 import { WorkflowIsolation } from './workflowIsolation.ts';
@@ -24,7 +24,7 @@ export class WorkflowIsolatedRun {
    * @returns 工作流结果。
    */
   public static async runWorkflow(
-    ports: SubagentPortsShape,
+    ports: SubagentExecutionPorts,
     options: WorkflowRunnerOptions,
     def: WorkflowDef,
   ): Promise<WorkflowResult> {
@@ -49,7 +49,7 @@ export class WorkflowIsolatedRun {
           workspaceRoot: root,
           // 隔离树的根与主工作区不同：沙箱必须按隔离根重建，否则真沙箱下写操作全被父根边界拒绝。
           sandbox: ports.sandbox.rescope?.(root) ?? ports.sandbox,
-        }, options);
+        }, options, ports.childRuntime);
         return await runner.run(def);
       },
     );

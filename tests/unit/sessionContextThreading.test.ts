@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { RunWorkflowTool } from '../../src/kernel/adapters/tool/workflow/runWorkflowTool.ts';
+import { RunWorkflowTool } from '../../src/kernel/autonomy/tools/workflow/runWorkflowTool.ts';
 import { WorkflowRunLog } from '../../src/kernel/autonomy/workflowRunLog.ts';
 import type { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
 import { LegacyStepBindings } from '../../src/kernel/core/legacyStepBindings.ts';
@@ -22,7 +22,8 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
-import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import { subagentRuntimeFactory } from '../../src/kernel/composition/subagentRuntimeFactory.ts';
+import type { SubagentExecutionPorts } from '../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 
 process.env.ATTESTKERN_REPO_MAP = '0';
@@ -68,6 +69,7 @@ const makeFixture = (options: { readonly capflowInheritedTask?: string | undefin
   ledger.observe('web_fetch');
   const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), PARENT_SESSION);
   const ports = {
+    childRuntime: subagentRuntimeFactory,
     workspaceRoot: WS,
     maxSteps: 8,
     goalMaxIterations: 3,
@@ -80,7 +82,7 @@ const makeFixture = (options: { readonly capflowInheritedTask?: string | undefin
     capflowAssessor: new CapFlowPolicy('enforce', undefined, ledger),
     spill: { name: 'stub', spill: async () => ({ id: 's', bytes: 0 }), read: async () => undefined },
     spiller: { apply: async (_t: string, r: unknown) => r },
-  } as unknown as SubagentPortsShape;
+  } as unknown as SubagentExecutionPorts;
   const runWorkflowTool = new RunWorkflowTool(ports);
   const deps = {
     model: { name: 'm112-stub', generate: async () => ({ text: '', toolCalls: [], finishReason: 'stop', usageTokens: 1 }) },

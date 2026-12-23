@@ -12,7 +12,7 @@ import { afterEach, test, vi } from 'vitest';
 import type { SandboxCapabilityEntry } from '../../../../src/kernel/adapters/sandbox/sandboxCapabilityTable.ts';
 import { SandboxCapabilityTable } from '../../../../src/kernel/adapters/sandbox/sandboxCapabilityTable.ts';
 import type { LandlockProbeReport } from '../../../../src/kernel/adapters/sandbox/linuxLandlockSandbox.ts';
-import { attestCliLocator } from '../../../../src/kernel/native/attestCliLocator.ts';
+import { attestCliLocator } from '../../../../src/kernel/security/attestCliLocator.ts';
 import { EnvOverrides, TempWorkspace } from './sandboxTestKit.ts';
 
 const workspaces = new TempWorkspace();

@@ -1,7 +1,7 @@
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
-import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord.ts';
+import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord/auditEventPayload.ts';
 import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';
 import { RequiredObserverError } from '../../contracts/errors/requiredObserverError.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';

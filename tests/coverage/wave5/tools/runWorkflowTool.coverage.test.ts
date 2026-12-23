@@ -11,7 +11,7 @@ import { test, vi } from 'vitest';
 import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowResult } from '../../../../src/kernel/autonomy/workflowTypes/workflowResult.ts';
 import type { WorkflowRunReplay } from '../../../../src/kernel/autonomy/workflowRunLog.ts';
-import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentExecutionPorts } from '../../../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { CapFlowDecision } from '../../../../src/contracts/ports/security/capflow/capFlowDecision.ts';
 import type { CapFlowInstructionInput } from '../../../../src/contracts/ports/security/capflow/capFlowInstructionInput.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
@@ -113,7 +113,7 @@ vi.mock('../../../../src/kernel/core/loop/toolOutputLeak.ts', () => ({
 }));
 
 const { RunWorkflowTool } = await import(
-  '../../../../src/kernel/adapters/tool/workflow/runWorkflowTool.ts'
+  '../../../../src/kernel/autonomy/tools/workflow/runWorkflowTool.ts'
 );
 const { WorkflowCycleError, WorkflowSpecError } = await import(
   '../../../../src/kernel/autonomy/workflowRunner.ts'
@@ -137,7 +137,7 @@ class StubAssessor {
 
 const events: readonly SessionEvent[] = [];
 
-const portsOf = (assessor?: StubAssessor): SubagentPortsShape =>
+const portsOf = (assessor?: StubAssessor): SubagentExecutionPorts =>
   ({
     workspaceRoot: process.cwd(),
     storage: {
@@ -146,7 +146,7 @@ const portsOf = (assessor?: StubAssessor): SubagentPortsShape =>
       save: () => Promise.resolve(),
     },
     capflowAssessor: assessor,
-  }) as unknown as SubagentPortsShape;
+  }) as unknown as SubagentExecutionPorts;
 
 const context: ToolContext = { sessionId: 'sess-workflow', workspaceRoot: process.cwd() };
 const call = (args: Record<string, unknown>): ToolCall => ({

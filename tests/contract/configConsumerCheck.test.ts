@@ -46,12 +46,13 @@ afterEach(() => {
  */
 const fixture = (opts: {
   readonly field: string;
+  readonly directory?: 'slices' | 'schema';
   readonly withConsumer: boolean;
   readonly consumerIsDefinition?: boolean;
 }): string => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-consumer-'));
   roots.push(root);
-  const sliceDir = join(root, 'src', 'kernel', 'config', 'slices');
+  const sliceDir = join(root, 'src', 'kernel', 'config', opts.directory ?? 'slices');
   mkdirSync(sliceDir, { recursive: true });
   writeFileSync(
     join(sliceDir, 'demoSlice.ts'),
@@ -79,7 +80,7 @@ const fixture = (opts: {
 
 test('真实仓库：collectSliceFields 从真实 schema 提取到全部已迁字段', async () => {
   const check = await load();
-  // 只读 slices 目录（快）；全量 consumer 判定由 CLI 门禁 config:consumer:check 在 verify:surface 承担，
+  // 只读 slices 和 schema 目录（快）；全量 consumer 判定由 CLI 门禁 config:consumer:check 在 verify:surface 承担，
   // 避免测试内重复全仓 AST 扫描与 coverage 阶段并发争用 CPU。
   const sites = check.collectSliceFields(REPO);
   const fields = new Set(sites.map((s) => s.field));
@@ -143,4 +144,12 @@ test('完整配置清单拒绝遗漏、重复、无实际读取、失效测试�
   for (const [changed, reason] of bad) {
     assert.ok(check.check(changed).some(issue => issue.includes(reason)), reason);
   }
+});
+
+test('共享 schema 同样检查真实消费，定义文件的读取不能充当消费点', async () => {
+  const check = await load();
+  const root = fixture({ directory: 'schema', field: 'sharedFlag', withConsumer: true, consumerIsDefinition: true });
+  assert.deepEqual(check.check(root).orphanFields, ['demo.sharedFlag']);
+  const used = fixture({ directory: 'schema', field: 'sharedFlag', withConsumer: true });
+  assert.equal(check.check(used).ok, true);
 });

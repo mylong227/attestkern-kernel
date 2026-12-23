@@ -49,7 +49,7 @@ vi.mock('../../../../src/kernel/subagent/worktreeOps.ts', () => ({
 }));
 
 import { SubagentOrchestrator } from '../../../../src/kernel/subagent/subagentOrchestrator.ts';
-import { SubagentRuntimeFactory } from '../../../../src/kernel/subagent/subagentRuntimeFactory.ts';
+import { SubagentRuntimeFactory } from '../../../../src/kernel/composition/subagentRuntimeFactory.ts';
 import { JsonlStorage } from '../../../../src/kernel/adapters/storage/jsonlStorage.ts';
 import { SqliteStorage } from '../../../../src/kernel/adapters/storage/sqliteStorage.ts';
 import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
@@ -58,7 +58,7 @@ import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoAppro
 import { AutoEscalation } from '../../../../src/kernel/adapters/escalation/autoEscalation.ts';
 import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { MemorySpill } from '../../../../src/kernel/adapters/spill/memorySpill.ts';
-import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentExecutionPorts } from '../../../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { SubagentRequest, SubagentResult } from '../../../../src/kernel/subagent/subagentTypes.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 
@@ -89,7 +89,7 @@ const resultOf = (extra: Partial<SubagentResult> = {}): SubagentResult => ({
 });
 
 /** 编排端口桩。 */
-const portsOf = (workspaceRoot: string): SubagentPortsShape =>
+const portsOf = (workspaceRoot: string): SubagentExecutionPorts =>
   ({
     workspaceRoot,
     storage: { name: 'stub', save: async () => undefined, load: async () => [] },
@@ -102,7 +102,7 @@ const portsOf = (workspaceRoot: string): SubagentPortsShape =>
     sandbox: new PassthroughSandbox(),
     approvals: new AutoApproval(),
     escalation: new AutoEscalation(),
-  }) as unknown as SubagentPortsShape;
+  }) as unknown as SubagentExecutionPorts;
 
 /** 工作树桩（isolated 档可切）。 */
 const worktreeOf = (isolated: 'git' | 'copy'): unknown => ({
@@ -195,7 +195,7 @@ test('SubagentOrchestrator：copy 模式禁止写类工具并标记 writesForbid
 });
 
 /** 工厂端口桩。 */
-const factoryPortsOf = (workspaceRoot: string, storage: unknown): SubagentPortsShape =>
+const factoryPortsOf = (workspaceRoot: string, storage: unknown): SubagentExecutionPorts =>
   ({
     workspaceRoot,
     storage,
@@ -210,7 +210,7 @@ const factoryPortsOf = (workspaceRoot: string, storage: unknown): SubagentPortsS
     spiller: { apply: async (_tool: string, result: unknown) => result },
     longTermMemory: undefined,
     fragments: 'frag',
-  }) as unknown as SubagentPortsShape;
+  }) as unknown as SubagentExecutionPorts;
 
 test('SubagentRuntimeFactory：JSONL 存储重定位到子根 .attestkern-storage 并挂附件外置器', () => {
   const root = rootOf();

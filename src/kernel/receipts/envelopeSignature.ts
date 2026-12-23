@@ -14,7 +14,7 @@ import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import type { TrustStore } from './auditPack/trustStore.ts';
 import type { EnvelopeSignatureVerdict } from "./envelopeSignature/envelopeSignatureVerdict.ts";
 import { Jcs } from './jcs.ts';
-import type { ReceiptSigner } from './receiptChain.ts';
+import type { ReceiptSigner } from './receiptChain/receiptSigner.ts';
 export type { EnvelopeSignatureVerdict } from "./envelopeSignature/envelopeSignatureVerdict.ts";
 
 /** JCS 信封签名约定（纯静态：同一份 sign/verify/digest 语义服务全部审计交付物）。 */

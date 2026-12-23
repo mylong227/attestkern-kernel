@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { DEFAULT_SOFT_RATIO } from '../../adapters/model/costBudget.ts';
-import { ConfigSlice } from './configSlice.ts';
+import { ConfigSlice } from '../schema/configSlice.ts';
 
 /**
  * 成本预算配置切片（阶段 1 第二条垂直链）。

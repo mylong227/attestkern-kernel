@@ -14,7 +14,7 @@ import type { StoragePort } from '../../contracts/ports/memory/storage/storagePo
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
+import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate/signedExecutionCertificate.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
@@ -304,7 +304,7 @@ export class AttestKernel {
   /** 审计包与 AAT 共用同一份摘要规则，未附报告时不加载评测实现。 */
   private async reliabilitySummary(report?: ReliabilityReport): Promise<AatReliabilitySummary | undefined> {
     if (report === undefined) return undefined;
-    const { ReliabilityReports } = await import('../eval/reliabilityReport.ts');
+    const { ReliabilityReports } = await import('../eval/reliabilityReport/reliabilityReports.ts');
     return ReliabilityReports.summaryForAat(report);
   }
 

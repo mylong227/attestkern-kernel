@@ -31,7 +31,12 @@ const folders = new Map<string, string>(Object.entries(domains).flatMap(([id, di
 // 工作台的独立 SDK 和内嵌启动入口共用同一个宿主装配，归属协议宿主。
 const workbenchBinding = 'src/kernel/composition/workbenchHostFactory.ts';
 
+// 环境入口必须保留在规则 8 指定的唯一路径。环境读取与字段 schema 均不能装配运行时。
+const environment = new Set(['src/kernel/config/kernelEnv.ts', 'src/kernel/config/childProcessEnvironment.ts']);
+
 const owner = (file: string): string | undefined => {
+  if (environment.has(file)) return 'environment';
+  if (file.startsWith('src/kernel/config/schema/')) return 'config-schema';
   if (file === workbenchBinding) return 'protocols-host';
   const [, layer, domain, adapter] = file.split('/');
   if (!domain) return publicOwners.get(file) ?? 'entry';
@@ -119,12 +124,18 @@ export class ModuleDependencyMatrix {
       this.violations.push('工作台只能经宿主端口访问内核 ' + key);
     }
     if (source === target) return;
+    if ((source === 'environment' || source === 'config-schema') && target !== 'contracts' && target !== 'foundation') {
+      this.violations.push('环境和配置 schema 不得依赖装配或能力实现 ' + key);
+    }
     const row = this.rows.get(source)!;
     const counts = row.get(target) ?? { runtime: 0, type: 0 };
     counts[kind]++;
     row.set(target, counts);
     if (source === 'foundation' && target === 'contracts' && kind === 'type') this.debt.add('contract ' + key);
     if (source === 'runtime-core' || source === 'entry' || target === 'foundation' || target === 'contracts') return;
+    // 启动层只调用环境入口和 schema 公开面，不能访问子进程实现或内部范围表。
+    if (source === 'composition' && (to === 'src/kernel/config/kernelEnv.ts' ||
+      to === 'src/kernel/config/schema/configSlice.ts' || to === 'src/kernel/config/schema/networkEgressShape.ts')) return;
     if (from.startsWith('src/kernel/composition/') || from.startsWith('src/kernel/bootstrap/')) return;
     if (publicOwners.has(to) && manifest.publicEntries.has(to) && manifest.declared.get(source)?.has(target)) return;
     this.debt.add('internal ' + key);

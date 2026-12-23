@@ -9,7 +9,7 @@
 import type { CalibratedAutonomyConfig } from '../../contracts/ports/config/calibratedAutonomyConfig.ts';
 import type { FactoryDefaults } from "./calibratedAutonomyConfigValidator/factoryDefaults.ts";
 import type { ResolvedCalibratedAutonomy } from "./calibratedAutonomyConfigValidator/resolvedCalibratedAutonomy.ts";
-import type { FileConfig } from './configFile.ts';
+import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import { Shape } from '../util/shapeGuard/shape.ts';
 

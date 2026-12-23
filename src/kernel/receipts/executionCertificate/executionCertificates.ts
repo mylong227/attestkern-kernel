@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { HashChain } from "../../util/hashChain.ts";
 import type { ReceiptSignature } from "../../../contracts/ports/receipts/actionReceipt.ts";
-import type { ExecutionCertificate, ExecutionCertificateProblem, ExecutionCertificateVerdict, MerkleInclusionProof, SignedExecutionCertificate } from "../../../contracts/ports/receipts/executionCertificate.ts";
+import type { ExecutionCertificate, ExecutionCertificateProblem, ExecutionCertificateVerdict, MerkleInclusionProof } from '../../../contracts/ports/receipts/executionCertificate.ts';
+import type { SignedExecutionCertificate } from '../../../contracts/ports/receipts/executionCertificate/signedExecutionCertificate.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
 import { CanonicalOrder } from "../../util/canonicalOrder.ts";

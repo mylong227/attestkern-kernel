@@ -1,4 +1,4 @@
-import type { ToolIntentKind } from "../toolIntent.ts";
+import type { ToolIntentKind } from './toolIntentKind.ts';
 import type { ToolIntentRisk } from "./toolIntentRisk.ts";
 
 /** 风险分特征向量（`ToolRiskScorer` 的全部输入）。 */

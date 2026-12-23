@@ -12,7 +12,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { AttestHome } from '../util/attestHome.ts';
-import type { FileConfig } from './configFile.ts';
+import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { ConfigError } from './configError.ts';
 import { TextBom } from '../util/textBom.ts';
 

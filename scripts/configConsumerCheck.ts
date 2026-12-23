@@ -9,7 +9,7 @@
  *
  * ## 判定口径
  *
- * - 真相源：`src/kernel/config/slices/*Slice.ts` 的 `z.strictObject({...})` 字段与
+ * - 真相源：`src/kernel/config/{slices,schema}/*Slice.ts` 的 `z.strictObject({...})` 字段与
  *   `new ConfigSlice(..., fileKeys)` 第五参数，复用 `configDocTable` 的同一套 AST 提取规则。
  * - 消费证据：字段在任意 `.ts` 中以属性访问 `.field` 或元素访问 `['field']` / `["field"]`
  *   被读取，且不在定义文件（`*Slice.ts` / `*Config.ts`）内。投影（`*Projection.ts`）、
@@ -22,11 +22,12 @@
  *
  * 用法：`npm run config:consumer:check`（并入 `verify:surface`）。
  */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript-legacy';
 import { ConfigOwnershipCheck } from './configOwnershipCheck.ts';
+import { ConfigSliceSources } from './lib/configSliceSources.ts';
 
 /** 一个已迁 slice 字段的来源信息。 */
 interface SliceFieldSite {
@@ -45,7 +46,7 @@ interface ConsumerCheckResult {
 }
 
 export class ConfigConsumerCheck {
-  public static readonly SLICE_DIR = 'src/kernel/config/slices';
+  public static readonly SLICE_DIR = ConfigSliceSources.directories[0];
   public static readonly SRC_DIR = 'src';
 
   /**
@@ -62,12 +63,8 @@ export class ConfigConsumerCheck {
    * @returns 字段站点列表（按 slice/字段排序）。
    */
   public static collectSliceFields(root: string): readonly SliceFieldSite[] {
-    const dir = join(resolve(root), ConfigConsumerCheck.SLICE_DIR);
-    if (!existsSync(dir)) return [];
     const sites: SliceFieldSite[] = [];
-    const files = readdirSync(dir).filter((name) => name.endsWith('Slice.ts')).sort();
-    for (const name of files) {
-      const file = join(dir, name);
+    for (const file of new ConfigSliceSources(root).files()) {
       const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
       let sliceId = '';
       const fields = new Set<string>();
@@ -111,10 +108,8 @@ export class ConfigConsumerCheck {
    * @returns 定义文件为 true。
    */
   private static isDefinitionFile(rel: string): boolean {
-    const prefix = ConfigConsumerCheck.SLICE_DIR + '/';
-    if (!rel.startsWith(prefix)) return false;
-    const base = rel.slice(prefix.length);
-    return base.endsWith('Slice.ts') || base.endsWith('Config.ts');
+    if (!ConfigSliceSources.directories.some(dir => rel.startsWith(dir + '/'))) return false;
+    return rel.endsWith('Slice.ts') || rel.endsWith('Config.ts');
   }
 
   /**

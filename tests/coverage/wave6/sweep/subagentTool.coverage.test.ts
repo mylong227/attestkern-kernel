@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { SubagentTool } from '../../../../src/kernel/adapters/tool/workflow/subagentTool.ts';
+import { SubagentTool } from '../../../../src/kernel/autonomy/tools/workflow/subagentTool.ts';
 import type { SubagentOrchestrator } from '../../../../src/kernel/subagent/subagentOrchestrator.ts';
 import type { SubagentRequest } from '../../../../src/kernel/subagent/subagentTypes.ts';
 import type { SubagentResult } from '../../../../src/contracts/ports/subagent/subagentResult.ts';

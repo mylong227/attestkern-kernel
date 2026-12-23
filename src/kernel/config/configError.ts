@@ -1,5 +1,5 @@
 /** Compatibility facade preserving the public configuration error constructor and validators. */
-import { ConfigError as ConfigErrorBase } from "./configError/configError.ts";
+import { ConfigError as ConfigErrorBase } from "../../contracts/errors/configError.ts";
 import { ConfigValidation } from "./configError/configValidation.ts";
 import { KernelEnv } from "./kernelEnv.ts";
 import { BundlePatchLoader } from "./bundlePatchLoader.ts";

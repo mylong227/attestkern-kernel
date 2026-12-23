@@ -1,5 +1,5 @@
 import { ServiceKey } from './serviceKey.ts';
-import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
+import type { ResolvedConfig } from '../config/resolvedConfig.ts';
 
 // 令牌携带类型化选择器。只有清单登记的同一对象可用，名称只用于报错与扩展 SPI。
 const keyOf = <K extends keyof ResolvedConfig>(field: K): ServiceKey<ResolvedConfig[K]> =>

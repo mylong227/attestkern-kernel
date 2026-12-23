@@ -6,7 +6,7 @@ import type { DelegationToken } from '../../contracts/ports/runtime/delegation/d
 import type { DelegationTrustStore } from '../../contracts/ports/runtime/delegation/delegationTrustStore.ts';
 import type { DelegationVerdict } from '../../contracts/ports/runtime/delegation/delegationVerdict.ts';
 import type { DelegationVerifierPort } from '../../contracts/ports/runtime/delegation/delegationVerifierPort.ts';
-import { Jcs } from '../receipts/jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 import type { IssueRootDelegationInput } from "./delegationChain/issueRootDelegationInput.ts";
 export type { AttenuateDelegationInput } from "./delegationChain/attenuateDelegationInput.ts";
 export type { IssueRootDelegationInput } from "./delegationChain/issueRootDelegationInput.ts";

@@ -1,5 +1,6 @@
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
-import type { DisclosedEvent, DisclosurePack, DisclosurePackProblem, DisclosurePackSession, DisclosurePackVerdict, SignedDisclosurePack } from "../../../contracts/ports/receipts/disclosurePack.ts";
+import type { DisclosedEvent, DisclosurePack, DisclosurePackProblem, DisclosurePackSession, DisclosurePackVerdict } from '../../../contracts/ports/receipts/disclosurePack.ts';
+import type { SignedDisclosurePack } from '../../../contracts/ports/receipts/disclosurePack/signedDisclosurePack.ts';
 import { Shape } from '../../util/shapeGuard/shape.ts';
 import type { TrustStore } from '../auditPack/trustStore.ts';
 import { AuditPacks } from '../auditPack/auditPacks.ts';

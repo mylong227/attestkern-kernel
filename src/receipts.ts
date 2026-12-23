@@ -58,10 +58,9 @@ export type { AatTrustLevel } from './contracts/ports/receipts/aat/aatTrustLevel
 export type { AatVerdict } from './contracts/ports/receipts/aat/aatVerdict.ts';
 export type { BuildAatOptions } from './contracts/ports/receipts/aat/buildAatOptions.ts';
 export type { BuildAatResult } from './contracts/ports/receipts/aat/buildAatResult.ts';
-export type { AuditApprovalRecord, AuditCalibrationSnapshotRecord, AuditContextTaintRecord, AuditDecisionRecord,
-  AuditDecisionResult, AuditDelegationRecord, AuditEventPayload, AuditEventSink, AuditHeartbeatRecord,
-  AuditPolicySnapshotRecord, AuditRecord, AuditRecordKind, AuditTombstoneRecord,
-  ConformalDecisionRecord } from './contracts/ports/receipts/auditRecord.ts';
+export type { AuditApprovalRecord, AuditCalibrationSnapshotRecord, AuditContextTaintRecord, AuditDecisionRecord, AuditDecisionResult, AuditDelegationRecord, AuditHeartbeatRecord, AuditPolicySnapshotRecord, AuditRecord, AuditRecordKind, AuditTombstoneRecord, ConformalDecisionRecord } from './contracts/ports/receipts/auditRecord.ts';
+export type { AuditEventPayload } from './contracts/ports/receipts/auditRecord/auditEventPayload.ts';
+export type { AuditEventSink } from './contracts/ports/receipts/auditRecord/auditEventSink.ts';
 export type { CalibrationUnit } from './contracts/ports/security/calibrationUnit.ts';
 export type { RiskFeatures, ToolIntentKind, ToolIntentRisk } from './contracts/ports/security/toolIntent.ts';
 export type { CalibrationUnitsByClass } from './contracts/ports/receipts/calibrationUnits/calibrationUnitsByClass.ts';
@@ -100,15 +99,14 @@ export { EventMerkle } from './kernel/receipts/eventMerkle.ts';
 export { ExecutionCertificates } from './kernel/receipts/executionCertificate/executionCertificates.ts';
 export type { BuildExecutionCertificateOptions } from './kernel/receipts/executionCertificate/buildExecutionCertificateOptions.ts';
 export type { VerifyExecutionCertificateOptions } from './kernel/receipts/executionCertificate/verifyExecutionCertificateOptions.ts';
-export type { ExecutionCertificate, ExecutionCertificateProblem, ExecutionCertificateProblemCode,
-  ExecutionCertificateReceiptBinding, ExecutionCertificateVerdict, MerkleInclusionProof,
-  SignedExecutionCertificate } from './contracts/ports/receipts/executionCertificate.ts';
+export type { ExecutionCertificate, ExecutionCertificateProblem, ExecutionCertificateProblemCode, ExecutionCertificateReceiptBinding, ExecutionCertificateVerdict, MerkleInclusionProof } from './contracts/ports/receipts/executionCertificate.ts';
+export type { SignedExecutionCertificate } from './contracts/ports/receipts/executionCertificate/signedExecutionCertificate.ts';
 export { ExecutionGraphs } from './kernel/receipts/executionGraph/executionGraphs.ts';
 export type { BuildExecutionGraphOptions } from './kernel/receipts/executionGraph/buildExecutionGraphOptions.ts';
 export type { ExecutionGraphRun } from './kernel/receipts/executionGraph/executionGraphRun.ts';
 export type { VerifyExecutionGraphOptions } from './kernel/receipts/executionGraph/verifyExecutionGraphOptions.ts';
-export type { ExecutionGraph, ExecutionGraphEdge, ExecutionGraphNode, ExecutionGraphProblem, ExecutionGraphProblemCode,
-  ExecutionGraphVerdict, SignedExecutionGraph } from './contracts/ports/receipts/executionGraph.ts';
+export type { ExecutionGraph, ExecutionGraphEdge, ExecutionGraphNode, ExecutionGraphProblem, ExecutionGraphProblemCode, ExecutionGraphVerdict } from './contracts/ports/receipts/executionGraph.ts';
+export type { SignedExecutionGraph } from './contracts/ports/receipts/executionGraph/signedExecutionGraph.ts';
 export { AuditBundles } from './kernel/receipts/auditBundle/auditBundles.ts';
 export type { AuditBundleRun } from './kernel/receipts/auditBundle/auditBundleRun.ts';
 export type { BuildAuditBundleOptions } from './kernel/receipts/auditBundle/buildAuditBundleOptions.ts';
@@ -120,11 +118,10 @@ export { SelectiveReceiptProofs } from './kernel/receipts/selectiveReceiptProofs
 export type { BuildDisclosurePackOptions } from './kernel/receipts/disclosurePack/buildDisclosurePackOptions.ts';
 export type { DisclosurePackRun } from './kernel/receipts/disclosurePack/disclosurePackRun.ts';
 export type { VerifyDisclosurePackOptions } from './kernel/receipts/disclosurePack/verifyDisclosurePackOptions.ts';
-export type { DisclosedEvent, DisclosedReceipt, DisclosurePack, DisclosurePackProblem, DisclosurePackProblemCode,
-  DisclosurePackSession, DisclosurePackVerdict,
-  SignedDisclosurePack } from './contracts/ports/receipts/disclosurePack.ts';
+export type { DisclosedEvent, DisclosedReceipt, DisclosurePack, DisclosurePackProblem, DisclosurePackProblemCode, DisclosurePackSession, DisclosurePackVerdict } from './contracts/ports/receipts/disclosurePack.ts';
+export type { SignedDisclosurePack } from './contracts/ports/receipts/disclosurePack/signedDisclosurePack.ts';
 export { EnvelopeSignature } from './kernel/receipts/envelopeSignature.ts';
-export type { SignedAuditBundle } from './contracts/ports/receipts/auditBundle.ts';
+export type { SignedAuditBundle } from './contracts/ports/receipts/auditBundle/signedAuditBundle.ts';
 export { AuditDeliveries } from './kernel/receipts/auditDelivery/auditDeliveries.ts';
 export type { AuditDeliveryArtifact } from './kernel/receipts/auditDelivery/auditDeliveryArtifact.ts';
 export type { AuditDeliveryDecodeOptions } from './kernel/receipts/auditDelivery/auditDeliveryDecodeOptions.ts';

@@ -11,7 +11,7 @@
  */
 
 import { ErrorMessage } from '../util/errorMessage.ts';
-import type { FileConfig } from './configFile.ts';
+import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import type { InterjectionConfig } from '../../contracts/ports/config/interjectionConfig.ts';
 import { InterjectionLexicon } from '../core/steering/interjectionLexicon.ts';
 

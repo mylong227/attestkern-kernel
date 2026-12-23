@@ -118,7 +118,7 @@ export class WorkspaceFileCoordinator {
   }
 
   /** 创建独立的协调域，生产的同一工作区始终使用共享池。 */
-  public static createPool(): WorkspaceFileCoordinatorPool {
+  public static createPool(): WorkspaceFileCoordinatorPool<WorkspaceFileCoordinator> {
     return new WorkspaceFileCoordinatorPool(
       WorkspaceFileCoordinator.MAX_CACHED_ROOTS,
       (root, options) => new WorkspaceFileCoordinator(root, options),

@@ -17,75 +17,8 @@ import type { ResolvedConfig } from './resolvedConfig.ts';
 import type { ConfigSection } from "./configSections/configSection.ts";
 
 /** 分区 → 字段白名单（顺序即视图键序）。 */
-export const CONFIG_SECTION_KEYS = {
-  model: [
-    'model',
-    'reasoning',
-    'fallbackModel',
-    'turnTokenBudget',
-    'turnCostEnvelopeUsd',
-  ],
-  workspace: ['workspaceRoot', 'planMode', 'auditRecords', 'auditPrincipal'],
-  tools: [
-    'tools',
-    'interjection',
-    'retrievalContext',
-    'contextPolicy',
-    'toolCallTimeoutMs',
-    'promptInjectionGuardWeakPolicy',
-    'repoMapContext',
-    'todo',
-    'maxSteps',
-    'promptInjectionGuard',
-    'promptInjectionGuardThresholds',
-    'selfVerify',
-    'semanticRecall',
-    'compactionMaxTokens',
-    'compactionKeepRecent',
-    'compactionDeterministicShrink',
-    'nativeTokenAccounting',
-  ],
-  security: [
-    'approvals',
-    'approvalSuspend',
-    'delegation',
-    'delegationSigner',
-    'delegationTrust',
-    'delegationRevocations',
-    'delegationUsage',
-    'capflow',
-    'capflowAssessor',
-    'capflowInheritedTask',
-    'calibratedApproval',
-    'effectJournal',
-    'sandbox',
-    'elevatedSandbox',
-    'rbac',
-    'ctaStepUp',
-    'ctaMode',
-    'authZenPolicy',
-    'authZenEvaluator',
-  ],
-  memory: [
-    'longTermMemory',
-    'longTermMemoryScope',
-    'scratchpad',
-    'memoryExtractor',
-    'retrieval',
-    'spill',
-  ],
-  platform: [
-    'pluginStack',
-    'skillRegistry',
-    'mcpServers',
-    'identity',
-    'mcpTasks',
-    'mcpCta',
-    'fragments',
-    'mediaStack',
-    'limits',
-  ],
-} as const satisfies Record<string, readonly (keyof ResolvedConfig)[]>;
+import { CONFIG_SECTION_KEYS } from './configSections/configSection.ts';
+export { CONFIG_SECTION_KEYS };
 export type { ConfigSection } from "./configSections/configSection.ts";
 export type { ConfigSectionView } from "./configSections/configSectionView.ts";
 export type { ConfigView } from "./configSections/configView.ts";

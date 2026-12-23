@@ -167,5 +167,48 @@ test('verbatimModuleSyntax 保留行内 type 产生的空导入，整条 import 
   assert.equal(result.status, 1);
   assert.match(result.text, /1 个运行时依赖环/u);
   app.write('src/kernel/context/a.ts', "import type { B } from './b.ts';");
+  const combined = app.check('--update');
+  assert.equal(combined.status, 1);
+  assert.doesNotMatch(combined.text, /个运行时依赖环/u);
+  assert.match(combined.text, /1 个文件依赖环（含类型）/u);
+  assert.equal(app.read(doc), initial);
+  app.write('src/kernel/context/b.ts', 'export type B = string;');
   assert.equal(app.check('--update').status, 0);
+});
+
+test('环境入口和配置 schema 只依赖纯值与契约，运行时与类型反向依赖均拒绝', () => {
+  const env = 'src/kernel/config/kernelEnv.ts';
+  const schema = 'src/kernel/config/schema/configSlice.ts';
+  const app = fixture({
+    [env]: "import '../../contracts/environment.ts';",
+    [schema]: "import '../../../foundation/shape.ts';",
+    'src/contracts/environment.ts': 'export {};',
+    'src/foundation/shape.ts': 'export {};',
+    'src/kernel/config/reader.ts': "import './kernelEnv.ts'; import './schema/configSlice.ts';",
+    'src/kernel/composition/runtime.ts': 'export interface Host {}',
+  });
+  assert.equal(app.check('--update').status, 0);
+  assert.match(app.read(doc), /composition \| config-schema \(1 \/ 0\) · environment \(1 \/ 0\)/u);
+  app.write(env, "import '../composition/runtime.ts';");
+  app.write(schema, "import type { Host } from '../../composition/runtime.ts';");
+  const rejected = app.check('--update');
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.text, /环境和配置 schema 不得依赖装配或能力实现 runtime/u);
+  assert.match(rejected.text, /环境和配置 schema 不得依赖装配或能力实现 type/u);
+  assert.match(rejected.text, /cycle runtime environment -> composition/u);
+  assert.match(rejected.text, /cycle all config-schema -> composition/u);
+  assert.equal(app.read(baseline), '');
+});
+
+test('同一模块内的纯类型重导出环和自引用均不能写入快照', () => {
+  const app = fixture({
+    'src/contracts/a.ts': "export type { B } from './b.ts'; export type A = string;",
+    'src/contracts/b.ts': "import type { A } from './a.ts'; export type B = A;",
+    'src/contracts/c.ts': "export type { C } from './c.ts';",
+  });
+  const result = app.check('--update');
+  assert.equal(result.status, 1);
+  assert.match(result.text, /2 个文件依赖环（含类型）/u);
+  assert.doesNotMatch(result.text, /个运行时依赖环/u);
+  assert.equal(app.read(doc), initial);
 });

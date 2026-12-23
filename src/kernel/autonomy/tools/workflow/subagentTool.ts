@@ -5,7 +5,7 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { SubagentOrchestrator } from '../../../subagent/subagentOrchestrator.ts';
 import type { SubagentResult } from '../../../subagent/subagentTypes.ts';
-import { WorkflowStepResults } from '../../../autonomy/workflowStepResults.ts';
+import { WorkflowStepResults } from '../../workflowStepResults.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 主会话派生子智能体时所在的深度（第一层子智能体为 1）。 */

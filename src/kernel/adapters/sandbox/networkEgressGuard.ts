@@ -20,8 +20,8 @@ import { IpAddress } from '../../util/ipAddress.ts';
 import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from '../../security/ssrfPolicy.ts';
 import { egressPolicy } from '../../security/egressPolicy.ts';
 import { pinnedFetch } from '../../security/pinnedFetch.ts';
-import { ConfigError } from '../../config/configError/configError.ts';
-import { NETWORK_EGRESS_SHAPE } from '../../config/configFieldSpecs.ts';
+import { ConfigError } from '../../../contracts/errors/configError.ts';
+import { NETWORK_EGRESS_SHAPE } from '../../config/schema/networkEgressShape.ts';
 import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
 
 export type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';

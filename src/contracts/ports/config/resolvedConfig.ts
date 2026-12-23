@@ -11,7 +11,7 @@ import type { PluginStackHandle } from '../plugin/pluginStack/pluginStackHandle.
 import type { AgentIdentityPort } from '../runtime/agentIdentity/agentIdentityPort.ts';
 import type { CRISPRSkillEditorPort } from '../runtime/skillEdit/crisprSkillEditorPort.ts';
 import type { TurnDiffTrackerPort } from '../runtime/turnDiffTracker/turnDiffTrackerPort.ts';
-import type { CalibratedAutonomyPort } from '../security/calibrationFeed.ts';
+import type { CalibratedAutonomyPort } from '../security/calibrationFeed/calibratedAutonomyPort.ts';
 import type { CapFlowPort } from '../security/capflow/capFlowPort.ts';
 import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
 import type { LspPort } from '../tool/lsp/lspPort.ts';

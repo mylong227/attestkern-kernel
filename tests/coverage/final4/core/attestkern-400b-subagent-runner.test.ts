@@ -23,7 +23,8 @@ import { DelegationChain } from '../../../../src/kernel/security/delegationChain
 import { SubagentRunner } from '../../../../src/kernel/subagent/subagentRunner.ts';
 import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { ModelOutput, ModelPort } from '../../../../src/contracts/ports/model/model.ts';
-import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import { subagentRuntimeFactory } from '../../../../src/kernel/composition/subagentRuntimeFactory.ts';
+import type { SubagentExecutionPorts } from '../../../../src/contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';
 
 const hoisted = vi.hoisted(() => ({ outcome: undefined as unknown }));
@@ -64,8 +65,9 @@ const toolsOf = (): ToolPort => ({
   execute: async (call) => ({ callId: call.id, ok: true, output: `ok:${call.name}` }),
 });
 
-const portsOf = (workspaceRoot: string, overrides: Partial<SubagentPortsShape> = {}): SubagentPortsShape =>
+const portsOf = (workspaceRoot: string, overrides: Partial<SubagentExecutionPorts> = {}): SubagentExecutionPorts =>
   ({
+    childRuntime: subagentRuntimeFactory,
     model: modelOf(),
     tools: toolsOf(),
     storage: new MemoryStorage(),
@@ -81,7 +83,7 @@ const portsOf = (workspaceRoot: string, overrides: Partial<SubagentPortsShape> =
     longTermMemory: {},
     goalMaxIterations: 1,
     ...overrides,
-  }) as unknown as SubagentPortsShape;
+  }) as unknown as SubagentExecutionPorts;
 
 test('结果汇总：空轨迹/无文本/无派生用量/无验证状态时逐项缺省', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'attestkern-400b-subagent-empty-'));

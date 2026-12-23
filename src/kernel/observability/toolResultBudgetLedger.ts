@@ -1,8 +1,5 @@
-import type {
-  ToolResultBudgetReadout,
-  ToolResultBudgetReadoutStore,
-  ToolResultBudgetReadoutTotals,
-} from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
+import type { ToolResultBudgetReadout, ToolResultBudgetReadoutTotals } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
+import type { ToolResultBudgetReadoutStore } from '../../contracts/ports/composition/toolResultBudgetReadout/toolResultBudgetReadoutStore.ts';
 
 /**
  * 工具结果预算读数台账（M94）：内核级**单槽最新值 + 累计面**（`AgentTurnFinalizer`

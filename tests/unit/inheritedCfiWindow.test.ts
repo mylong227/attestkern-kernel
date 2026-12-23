@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import { AutoApproval, MemoryStorage, PassthroughSandbox } from '../../src/index.ts';
 import { CapabilityLedger } from '../../src/kernel/security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../../src/kernel/security/capflowPolicy.ts';
-import { subagentRuntimeFactory } from '../../src/kernel/subagent/subagentRuntimeFactory.ts';
+import { subagentRuntimeFactory } from '../../src/kernel/composition/subagentRuntimeFactory.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
 

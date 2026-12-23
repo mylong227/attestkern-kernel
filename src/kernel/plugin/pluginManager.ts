@@ -1,5 +1,5 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { ServiceKeys } from '../composition/serviceKeys.ts';
+import { ServiceKeys } from '../../contracts/ports/composition/serviceKeys.ts';
 import type { ContainerPort } from '../../contracts/ports/runtime/containerPort.ts';
 import type { Plugin } from '../../contracts/ports/plugin/plugin.ts';
 import type { PluginApplyContext } from '../../contracts/ports/plugin/pluginApplyContext.ts';

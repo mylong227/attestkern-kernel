@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
-import type {
-AuditEventPayload,
-AuditEventSink,
-AuditRecord,
-} from '../../contracts/ports/receipts/auditRecord.ts';
+import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord/auditEventPayload.ts';
+import type { AuditEventSink } from '../../contracts/ports/receipts/auditRecord/auditEventSink.ts';
+import type { AuditRecord } from '../../contracts/ports/receipts/auditRecord.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AuditChainError } from "./auditRecorder/auditChainError.ts";
 import { Jcs } from './jcs.ts';
