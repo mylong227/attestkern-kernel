@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/subagentExecutionPorts.ts';
-import { EffectExecutor } from '../core/effects/effectExecutor.ts';
+import { EffectExecutor } from '../core/api/workflow.ts';
 import type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
 import { WorkflowIsolation } from './workflowIsolation.ts';
 import { WorkflowRunner, type WorkflowRunnerOptions } from './workflowRunner.ts';

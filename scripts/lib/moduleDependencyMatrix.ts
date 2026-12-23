@@ -1,4 +1,5 @@
 import { DependencyCycles } from './dependencyCycles.ts';
+import { moduleInterfaces } from './moduleInterfaces.ts';
 import type { SourceDependencies, SourceDependency } from './sourceDependencies.ts';
 
 /** ADR-001 的扫描归属。目录按完整路径段匹配，未登记目录不能静默落入相邻模块。 */
@@ -32,7 +33,9 @@ const folders = new Map<string, string>(Object.entries(domains).flatMap(([id, di
 const workbenchBinding = 'src/kernel/composition/workbenchHostFactory.ts';
 
 // 环境入口必须保留在规则 8 指定的唯一路径。环境读取与字段 schema 均不能装配运行时。
-const environment = new Set(['src/kernel/config/kernelEnv.ts', 'src/kernel/config/childProcessEnvironment.ts']);
+const environment = new Set([
+  'src/kernel/config/kernelEnv.ts', 'src/kernel/config/childProcessEnvironment.ts', 'src/kernel/config/api/adapterEnvironment.ts',
+]);
 
 const owner = (file: string): string | undefined => {
   if (environment.has(file)) return 'environment';
@@ -46,7 +49,12 @@ const owner = (file: string): string | undefined => {
   return folders.get(domain === 'adapters' ? 'adapters/' + adapter : domain);
 };
 
-type ModuleDeclarations = Pick<SourceDependencies, 'declared' | 'publicEntries'>;
+type ModuleDeclarations = Pick<SourceDependencies, 'declared' | 'publicEntries' | 'namedEntries'>;
+interface ModuleInterface {
+  readonly consumers: readonly (keyof typeof domains)[];
+  readonly deferred?: boolean;
+}
+const interfaces: ReadonlyMap<string, ModuleInterface> = new Map(Object.entries(moduleInterfaces));
 
 interface Counts {
   runtime: number;
@@ -66,6 +74,9 @@ export class ModuleDependencyMatrix {
       const id = owner(file);
       if (!id) this.violations.push(`文件未登记模块归属 ${file}`);
       else if (!this.rows.has(id)) this.rows.set(id, new Map());
+      if (interfaces.has(file) && !manifest.namedEntries.has(file)) {
+        this.violations.push(`仓内入口只允许具名转发 ${file}`);
+      }
     }
     for (const edge of edges) this.record(edge, manifest);
     this.findCycles('runtime');
@@ -119,11 +130,16 @@ export class ModuleDependencyMatrix {
       this.violations.push('依赖未登记模块 ' + key);
       return;
     }
+    const surface = interfaces.get(to);
+    if (surface?.deferred && kind === 'runtime' && !edge.deferred) {
+      this.violations.push('装配入口必须按需加载 ' + key);
+    }
     if (from.startsWith('src/kernel/workbench/') && !to.startsWith('src/kernel/workbench/') &&
       target !== 'foundation' && target !== 'contracts' && to !== workbenchBinding) {
       this.violations.push('工作台只能经宿主端口访问内核 ' + key);
     }
     if (source === target) return;
+    if (interfaces.has(from)) this.violations.push('仓内入口不得转发其他模块 ' + key);
     if ((source === 'environment' || source === 'config-schema') && target !== 'contracts' && target !== 'foundation') {
       this.violations.push('环境和配置 schema 不得依赖装配或能力实现 ' + key);
     }
@@ -132,6 +148,10 @@ export class ModuleDependencyMatrix {
     counts[kind]++;
     row.set(target, counts);
     if (source === 'foundation' && target === 'contracts' && kind === 'type') this.debt.add('contract ' + key);
+    if (surface) {
+      if (!manifest.namedEntries.has(to) || !surface.consumers.some(id => id === source)) this.debt.add('internal ' + key);
+      return;
+    }
     if (source === 'runtime-core' || source === 'entry' || target === 'foundation' || target === 'contracts') return;
     // 启动层只调用环境入口和 schema 公开面，不能访问子进程实现或内部范围表。
     if (source === 'composition' && (to === 'src/kernel/config/kernelEnv.ts' ||

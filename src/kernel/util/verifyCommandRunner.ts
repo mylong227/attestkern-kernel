@@ -13,7 +13,7 @@
 
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import { ErrorMessage } from './errorMessage.ts';
 import { AsyncChildProcess } from './asyncChildProcess.ts';
 import type { VerifyCommandOutcome } from "./verifyCommandRunner/verifyCommandOutcome.ts";
@@ -60,7 +60,7 @@ export class VerifyCommandRunner {
       try {
         child = spawn(command, args ?? [], {
           cwd,
-          env: KernelEnv.childProcess(),
+          env: adapterEnvironment.childProcess(),
           shell: args === undefined,
           stdio: ['ignore', 'pipe', 'pipe'],
           detached: process.platform !== 'win32',

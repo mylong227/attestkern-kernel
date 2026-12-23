@@ -11,10 +11,10 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { AttestHome } from '../util/attestHome.ts';
+import { AttestHome } from '../util/api/home.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { ConfigError } from './configError.ts';
-import { TextBom } from '../util/textBom.ts';
+import { TextBom } from '../../foundation/textBom.ts';
 
 /** 继承链最大深度（防深层 / 环形 extends 造成的无限递归）。 */
 const MAX_EXTENDS_DEPTH = 8;

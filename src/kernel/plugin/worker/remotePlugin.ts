@@ -9,9 +9,10 @@ import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext
 import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolParametersSchema } from '../../../contracts/ports/tool/tool/toolParametersSchema.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
-import { ENV, KernelEnv } from '../../config/kernelEnv.ts';
+import { ENV } from '../../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import { ServiceKeys } from '../../../contracts/ports/composition/serviceKeys.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { PluginWorkerSupervisor } from './pluginWorkerSupervisor.ts';
 import type { RegistrarToolPort } from "./remotePlugin/registrarToolPort.ts";
 import { WorkerCapabilityBroker } from './workerCapabilityBroker.ts';
@@ -77,7 +78,7 @@ export class RemotePlugin implements Plugin {
         ? context.services.get(ServiceKeys.sandbox)
         : undefined);
     const requireSandbox =
-      this.options.requireOsSandbox ?? KernelEnv.raw(ENV.pluginRequireOsSandbox) !== '0';
+      this.options.requireOsSandbox ?? adapterEnvironment.raw(ENV.pluginRequireOsSandbox) !== '0';
     if (requireSandbox && sandbox?.wrapArgv === undefined && sandbox?.wrapCommand === undefined) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         'SANDBOX_UNAVAILABLE: ' + `远程插件必须配置 OS 沙箱（wrapArgv/wrapCommand）；` +

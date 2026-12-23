@@ -4,11 +4,11 @@ import type { EvidenceAnchor } from '../../../contracts/ports/receipts/evidenceA
 import type { EvidencePolicy } from '../../../contracts/ports/receipts/evidencePolicy.ts';
 import type { EvidenceVerdict } from '../../../contracts/ports/receipts/evidenceVerdict.ts';
 import { Jcs } from '../jcs.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { EvidenceEnvelopeBuilder } from './evidenceEnvelopeBuilder.ts';
 import { EvidenceEnvelopeGuard } from './evidenceEnvelopeGuard.ts';
 import { InTotoStatements } from './inTotoStatements.ts';
-import { Ed25519PublicKey } from '../../util/ed25519PublicKey.ts';
+import { Ed25519PublicKey } from '../../../foundation/ed25519PublicKey.ts';
 
 /**
  * 证据信封离线验证器（fail-closed）。

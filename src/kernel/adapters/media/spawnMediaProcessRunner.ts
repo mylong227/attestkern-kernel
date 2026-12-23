@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { KernelEnv } from '../../config/kernelEnv.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import { MediaCommandCarrier } from './mediaCommandCarrier.ts';
 import type {
 MediaProcessOutcome,
@@ -29,7 +29,7 @@ const spawnRealChild: MediaChildSpawner = (command, args, options) =>
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
     // CR P2：媒体子进程不再继承完整宿主环境（与 shell 工具同一白名单）。
-    env: KernelEnv.childProcess(),
+    env: adapterEnvironment.childProcess(),
     // R5/p24-5：`.cmd`/`.bat` 垫片经 cmd.exe 承载时，argv 由 `ShellInvocation.args` 自行加引号，
     // Node 不得再转义一次（与 shell 工具同一口径）。
     ...(options?.windowsVerbatimArguments === true ? { windowsVerbatimArguments: true } : {}),

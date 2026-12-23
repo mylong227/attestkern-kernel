@@ -1,9 +1,9 @@
-import { SessionEventValidator } from '../../util/sessionEventValidator.ts';
+import { SessionEventValidator } from '../../util/api/sessionArchive.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { TextCodec } from '../../../contracts/ports/memory/textCodec.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { Jcs } from '../../../foundation/jcs.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** Encrypts event payloads while retaining the backend's concurrency contract. */

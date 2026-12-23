@@ -1,6 +1,6 @@
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
-import type { SkillMdDiscovery } from '../skill/skillMdDiscovery.ts';
-import { SkillRegistry } from '../skill/skillRegistry.ts';
+import type { SkillMdDiscovery } from '../skill/install/registry.ts';
+import { SkillRegistry } from '../skill/install/registry.ts';
 import type { SkillStack } from "./skillStackAssembler/skillStack.ts";
 
 /**

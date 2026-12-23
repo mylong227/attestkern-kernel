@@ -23,8 +23,8 @@ import { extname, join } from 'node:path';
 import type { AttachmentSpillPort } from '../../../contracts/ports/context/attachmentSpillPort.ts';
 import type { FileAttachment } from '../../../contracts/ports/model/fileAttachment.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { AttachmentContentAddress } from '../../util/attachmentContentAddress.ts';
-import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
+import { AttachmentContentAddress } from '../../util/api/identifiers.ts';
+import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
 import type { FilesPayload } from "./sessionAttachmentSpiller/filesPayload.ts";
 
 /** 触发外置的最小 base64 字符数：256K 字符 ≈ 192 KiB 原始字节。 */

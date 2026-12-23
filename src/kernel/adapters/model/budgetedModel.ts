@@ -5,8 +5,8 @@ ModelRequest,
 ModelUsage,
 StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
-import { TokenEstimator } from '../../util/tokenEstimator.ts';
-import { log } from '../../util/logger.ts';
+import { TokenEstimator } from '../../util/api/tokens.ts';
+import { log } from '../../util/api/logging.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import type { CostBudget } from './costBudget.ts';
 

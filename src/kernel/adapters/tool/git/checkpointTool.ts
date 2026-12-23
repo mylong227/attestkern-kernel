@@ -7,7 +7,7 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolHandler } from '../../../../contracts/ports/tool/toolHandler.ts';
 import { rollbackDefinition, RollbackTool } from './rollbackTool.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /**
  * CheckpointTool —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。

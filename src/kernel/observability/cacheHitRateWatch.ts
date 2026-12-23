@@ -22,8 +22,8 @@
  *  设成 20% 则要等成本几乎全损才报，设成 80% 会让所有正当会话常年飘红。
  */
 
-import { KernelEnv } from '../config/kernelEnv.ts';
-import { log } from '../util/logger.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
+import { log } from '../util/api/logging.ts';
 import type { CacheHitRateSample } from '../../contracts/ports/telemetry/cacheHitRate/cacheHitRateSample.ts';
 import type { CacheHitRateWatchPort } from '../../contracts/ports/telemetry/cacheHitRate/cacheHitRateWatchPort.ts';
 import { CacheMissAttributionAnalyst } from './cacheMissAttributionAnalyst.ts';
@@ -60,7 +60,7 @@ export class CacheHitRateWatch implements CacheHitRateWatchPort {
    * @returns 生效阈值（0–100）。
    */
   public static thresholdFromEnv(): number {
-    const raw = KernelEnv.current()[LOW_HIT_RATE_ENV_KEY];
+    const raw = adapterEnvironment.current()[LOW_HIT_RATE_ENV_KEY];
     if (raw === undefined) return DEFAULT_LOW_HIT_RATE_THRESHOLD;
     const trimmed = raw.trim();
     if (trimmed === '') return DEFAULT_LOW_HIT_RATE_THRESHOLD;

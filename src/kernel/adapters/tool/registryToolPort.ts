@@ -5,9 +5,9 @@ import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolHandler } from '../../../contracts/ports/tool/toolHandler.ts';
 import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
-import { ApprovalSuspendedError } from '../../core/approvalSuspendedError.ts';
-import { CancellationClassifier } from '../../util/cancellationClassifier.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ApprovalSuspendedError } from '../../../contracts/errors/approvalSuspendedError.ts';
+import { CancellationClassifier } from '../../../foundation/cancellationClassifier.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import type { RegisteredTool } from "./registryToolPort/registeredTool.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 

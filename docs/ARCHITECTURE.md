@@ -164,10 +164,10 @@ R1–R5 的执行路径与边界：
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 16 | 1,074 | 0 | 357 |
-| contracts | 856 | 18,464 | 42 | 0 |
-| foundation | 29 | 2,007 | 3 | 0 |
-| kernel | 1989 | 167,478 | 2387 | 460 |
+| entry | 16 | 1,036 | 0 | 352 |
+| contracts | 860 | 18,519 | 42 | 0 |
+| foundation | 37 | 2,601 | 4 | 0 |
+| kernel | 2087 | 167,258 | 2291 | 712 |
 | protocols | 250 | 16,924 | 157 | 98 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -182,42 +182,42 @@ R1–R5 的执行路径与边界：
 
 | 来源 | 依赖目标（运行时 / 类型） |
 | --- | --- |
-| audit-receipts | context-memory (1 / 1) · contracts (15 / 307) · foundation (3 / 0) · kernel-util (76 / 0) · policy-safety (14 / 2) |
-| composition | audit-receipts (27 / 12) · config-schema (6 / 4) · context-memory (28 / 1) · contracts (57 / 300) · environment (17 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (39 / 3) · foundation (1 / 0) · kernel-util (82 / 2) · model-access (13 / 5) · persistence (10 / 0) · policy-safety (36 / 1) · protocols-host (13 / 6) · runtime-core (32 / 3) · tools (99 / 12) |
+| audit-receipts | context-memory (1 / 1) · contracts (15 / 255) · foundation (46 / 0) · kernel-util (33 / 0) · policy-safety (7 / 1) |
+| composition | audit-receipts (27 / 12) · config-schema (6 / 4) · context-memory (21 / 1) · contracts (57 / 300) · environment (17 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (31 / 3) · foundation (23 / 2) · kernel-util (60 / 0) · model-access (9 / 4) · persistence (9 / 0) · policy-safety (25 / 1) · protocols-host (11 / 6) · runtime-core (31 / 3) · tools (95 / 12) |
 | config-schema | contracts (1 / 4) · foundation (1 / 0) |
-| context-memory | contracts (14 / 94) · environment (3 / 0) · foundation (6 / 0) · kernel-util (56 / 0) · runtime-core (1 / 0) |
+| context-memory | contracts (15 / 94) · environment (3 / 0) · foundation (25 / 0) · kernel-util (38 / 0) |
 | contracts | — |
-| entry | audit-receipts (13 / 4) · composition (17 / 8) · context-memory (3 / 2) · contracts (4 / 43) · evaluation-ops (8 / 4) · extensions-autonomy (40 / 31) · foundation (1 / 0) · kernel-util (39 / 15) · model-access (13 / 10) · persistence (11 / 2) · policy-safety (27 / 13) · protocols-host (14 / 5) · runtime-core (15 / 8) · tools (6 / 4) |
+| entry | audit-receipts (13 / 4) · composition (17 / 8) · context-memory (3 / 2) · contracts (4 / 43) · evaluation-ops (8 / 4) · extensions-autonomy (40 / 31) · foundation (3 / 0) · kernel-util (37 / 15) · model-access (13 / 10) · persistence (11 / 2) · policy-safety (27 / 13) · protocols-host (14 / 5) · runtime-core (15 / 8) · tools (6 / 4) |
 | environment | contracts (2 / 1) |
-| evaluation-ops | audit-receipts (3 / 3) · context-memory (3 / 0) · contracts (4 / 112) · environment (5 / 0) · foundation (2 / 0) · kernel-util (25 / 1) · model-access (1 / 1) · runtime-core (2 / 1) · tools (1 / 0) |
-| extensions-autonomy | context-memory (3 / 0) · contracts (52 / 280) · environment (7 / 0) · foundation (1 / 0) · kernel-util (90 / 0) · policy-safety (2 / 0) · runtime-core (11 / 2) · tools (3 / 0) |
+| evaluation-ops | audit-receipts (3 / 1) · context-memory (2 / 0) · contracts (6 / 112) · environment (5 / 0) · foundation (10 / 0) · kernel-util (17 / 1) · model-access (1 / 1) · runtime-core (2 / 1) · tools (1 / 0) |
+| extensions-autonomy | context-memory (1 / 0) · contracts (57 / 280) · environment (7 / 0) · foundation (47 / 1) · kernel-util (48 / 0) · policy-safety (2 / 0) · runtime-core (8 / 1) · tools (3 / 0) |
 | foundation | contracts (0 / 19) |
-| kernel-util | config-schema (1 / 0) · contracts (34 / 66) · environment (8 / 0) · foundation (7 / 4) |
-| model-access | contracts (27 / 38) · environment (2 / 0) · kernel-util (37 / 1) |
-| persistence | contracts (5 / 23) · foundation (1 / 0) · kernel-util (25 / 0) |
-| policy-safety | config-schema (1 / 0) · contracts (29 / 238) · environment (9 / 0) · foundation (8 / 0) · kernel-util (48 / 1) · runtime-core (1 / 0) |
-| protocols-host | audit-receipts (1 / 0) · contracts (69 / 283) · environment (1 / 0) · foundation (41 / 12) · kernel-util (7 / 0) · policy-safety (1 / 0) · runtime-core (1 / 0) |
-| runtime-core | contracts (57 / 379) · foundation (46 / 7) · kernel-util (99 / 12) |
-| tools | context-memory (6 / 0) · contracts (72 / 438) · environment (15 / 1) · foundation (1 / 0) · kernel-util (216 / 4) · model-access (0 / 1) · policy-safety (4 / 1) · protocols-host (2 / 0) · runtime-core (5 / 0) |
+| kernel-util | config-schema (1 / 0) · contracts (35 / 66) · environment (8 / 0) · foundation (16 / 4) |
+| model-access | contracts (27 / 38) · environment (2 / 0) · foundation (6 / 0) · kernel-util (27 / 1) |
+| persistence | contracts (5 / 23) · foundation (3 / 0) · kernel-util (18 / 0) |
+| policy-safety | config-schema (1 / 0) · contracts (34 / 207) · environment (9 / 0) · foundation (21 / 0) · kernel-util (35 / 1) · runtime-core (1 / 0) |
+| protocols-host | audit-receipts (1 / 0) · contracts (69 / 283) · environment (1 / 0) · foundation (44 / 12) · kernel-util (5 / 0) · policy-safety (1 / 0) |
+| runtime-core | contracts (57 / 379) · foundation (50 / 7) · kernel-util (95 / 12) |
+| tools | context-memory (6 / 0) · contracts (77 / 440) · environment (15 / 0) · foundation (60 / 0) · kernel-util (150 / 4) · policy-safety (3 / 1) · protocols-host (2 / 0) · runtime-core (3 / 0) |
 
 - 含组合层和工具层，运行时有 0 个多模块强连通分量。
 - 含组合层和工具层，计入类型后有 0 个多模块强连通分量。
 - 只看能力模块，运行时有 0 个多模块强连通分量。
 - 只看能力模块，计入类型后有 0 个多模块强连通分量。
-- [存量明细](../scripts/module-dependencies.baseline.txt)含 871 条内部路径引用、111 条核心对既有工具层的引用、19 条基础层对契约类型的引用、0 条分图登记的成环模块边。
+- [存量明细](../scripts/module-dependencies.baseline.txt)含 0 条内部路径引用、107 条核心对既有工具层的引用、19 条基础层对契约类型的引用、0 条分图登记的成环模块边。
 
 ### 高扇入模块 Top 10
 
 | 模块 | 入边 |
 | ---- | ---- |
 | `src/contracts/errors/attestError.ts` | 225 |
-| `src/kernel/util/logger.ts` | 135 |
-| `src/kernel/util/errorMessage.ts` | 116 |
+| `src/foundation/errorMessage.ts` | 132 |
 | `src/contracts/ports/tool/toolNames.ts` | 89 |
-| `src/kernel/config/kernelEnv.ts` | 67 |
-| `src/kernel/util/shapeGuard/shape.ts` | 57 |
-| `src/kernel/util/toolTexts.ts` | 52 |
-| `src/kernel/util/harnessTexts/harnessTexts.ts` | 45 |
-| `src/kernel/util/workspaceGuard.ts` | 28 |
-| `src/foundation/errorMessage.ts` | 25 |
+| `src/kernel/util/api/logging.ts` | 84 |
+| `src/foundation/shape/shape.ts` | 75 |
+| `src/kernel/util/api/toolMessages.ts` | 52 |
+| `src/kernel/util/logger.ts` | 52 |
+| `src/kernel/config/api/adapterEnvironment.ts` | 49 |
+| `src/contracts/ports/config/envName.ts` | 40 |
+| `src/kernel/util/harnessTexts/harnessTexts.ts` | 31 |
 <!-- arch:report:end -->

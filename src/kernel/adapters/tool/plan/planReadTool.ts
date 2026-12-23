@@ -4,7 +4,7 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { PlanPort } from '../../../../contracts/ports/runtime/plan/planPort.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /**
  * @beta

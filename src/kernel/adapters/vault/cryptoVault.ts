@@ -3,10 +3,10 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { KvPort } from '../../../contracts/ports/memory/kv/kvPort.ts';
 import type { VaultPort } from '../../../contracts/ports/memory/vault/vaultPort.ts';
-import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { log } from '../../util/logger.ts';
-import { KernelEnv } from '../../config/kernelEnv.ts';
+import { AesGcmSealer } from '../../util/api/secrets.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { log } from '../../util/api/logging.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
@@ -84,7 +84,7 @@ export class CryptoVault implements VaultPort {
    * @returns 主密钥。
    */
   private async loadKey(): Promise<Buffer> {
-    const fromEnv = KernelEnv.current()[this.envVar];
+    const fromEnv = adapterEnvironment.current()[this.envVar];
     if (fromEnv !== undefined && fromEnv.length > 0) {
       return this.assignKey(fromEnv);
     }

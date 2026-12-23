@@ -8,7 +8,7 @@
  *
  * @beta
  */
-import { ArrayAt } from '../util/arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 import type { Resolved } from "./moireComposer/resolved.ts";
 import type { MoireMeta } from '../../contracts/ports/skill/moireMeta.ts';
 import type { MoireOptions } from '../../contracts/ports/skill/moireOptions.ts';

@@ -13,12 +13,12 @@ ReceiptChainPort,
 import type { ReceiptAction, ReceiptPayload } from '../../contracts/ports/receipts/receiptPayload.ts';
 import type { ReceiptChainSummary } from '../../contracts/ports/receipts/receiptSummary/receiptChainSummary.ts';
 import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
-import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
-import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
-import { HashChain } from '../util/hashChain.ts';
-import { JsonlLines } from '../util/jsonlLines.ts';
+import { DurableJsonlAppender } from '../util/api/jsonl.ts';
+import { AsyncFileLock } from '../util/api/locks.ts';
+import { HashChain } from '../util/api/chain.ts';
+import { JsonlLines } from '../util/api/lines.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import type { ReceiptChainOptions } from "./receiptChain/receiptChainOptions.ts";
 import { ReceiptPrefixSignature } from "./receiptChain/receiptPrefixSignature.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

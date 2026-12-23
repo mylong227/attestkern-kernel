@@ -1,12 +1,12 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { ConcurrencyLimiter } from '../util/concurrency/concurrencyLimiter.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { ConcurrencyLimiter } from '../util/api/scheduling.ts';
 import { SubagentToolScope } from './subagentToolScope.ts';
-import { log } from '../util/logger.ts';
-import { Id } from '../util/id.ts';
+import { log } from '../util/api/logging.ts';
+import { Id } from '../util/api/identifiers.ts';
 import { SubagentRunner } from './subagentRunner.ts';
 import { worktreeOps, type Worktree } from './worktreeOps.ts';
-import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
-import { CancelledError } from '../core/loop/cancelledError.ts';
+import { WorkspaceFileCoordinator } from '../adapters/tool/api/workspace.ts';
+import { CancelledError } from '../../foundation/cancelledError.ts';
 
 import type { SubagentOptions, SubagentRequest, SubagentResult } from './subagentTypes.ts';
 import {

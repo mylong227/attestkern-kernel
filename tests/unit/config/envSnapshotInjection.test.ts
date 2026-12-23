@@ -17,6 +17,7 @@ import { ConfigSections } from '../../../src/kernel/config/configSections.ts';
 import { ConfigFactory, type AttestConfig } from '../../../src/kernel/config/configFactory.ts';
 import { Runtime } from '../../../src/kernel/composition/runtime.ts';
 import { ENV, KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';
+import { adapterEnvironment } from '../../../src/kernel/config/api/adapterEnvironment.ts';
 import { AdapterCombinationGuard } from '../../../src/embed.ts';
 
 const buildConfig = (
@@ -34,6 +35,20 @@ const buildConfig = (
     sandbox: new PassthroughSandbox(),
     riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
   });
+
+test('适配器环境只读取当前异步上下文，子进程投影不携带宿主凭据', async () => {
+  assert.equal('withSnapshot' in adapterEnvironment, false);
+  assert.equal('capture' in adapterEnvironment, false);
+  await Promise.all(['first', 'second'].map(home =>
+    KernelEnv.withSnapshot({ [ENV.home]: home, PATH: home, PRIVATE_TOKEN: 'private' }, async () => {
+      await Promise.resolve();
+      assert.equal(adapterEnvironment.raw(ENV.home), home);
+      assert.equal(adapterEnvironment.current().PATH, home);
+      const child = adapterEnvironment.childProcess();
+      assert.equal(child.PATH, home);
+      assert.equal(child.PRIVATE_TOKEN, undefined);
+    })));
+});
 
 test('组合根冻结 env 快照：快照值来自创建时环境，运行期改 process.env 不暗改', async () => {
   const root = mkdtempSync(join(tmpdir(), 'runtime-env-snapshot-'));

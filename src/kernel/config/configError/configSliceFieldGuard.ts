@@ -4,7 +4,7 @@ import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
 import { ModelAccessProjection } from '../slices/modelAccessProjection.ts';
 import { CostBudgetProjection } from '../slices/costBudgetProjection.ts';
 import { costBudgetSlice } from '../slices/costBudgetSlice.ts';
-import { runtimeLimits } from '../../util/runtimeLimits.ts';
+import { runtimeLimits } from '../../util/api/limits.ts';
 import { modelAccessSlice } from '../slices/modelAccessSlice.ts';
 import { ConfigError } from '../../../contracts/errors/configError.ts';
 

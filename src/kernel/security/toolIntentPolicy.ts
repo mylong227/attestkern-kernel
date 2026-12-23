@@ -1,6 +1,7 @@
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import type { ToolIntentMode } from './toolIntentPolicy/toolIntentMode.ts';
-import { ToolIntentPolicy as ToolIntentPolicyCore } from '../util/toolIntentPolicy.ts';
+import { ToolIntentPolicy as ToolIntentPolicyCore } from '../util/api/toolIntent.ts';
 
 /**
  * 工具意图策略公开面（阶段4-d-7，ADR-007）：
@@ -21,7 +22,7 @@ export class ToolIntentPolicy extends ToolIntentPolicyCore {
    * @returns 模式。
    */
   public static modeFromEnv(): ToolIntentMode {
-    const raw = KernelEnv.raw(ENV.intentPolicy);
+    const raw = adapterEnvironment.raw(ENV.intentPolicy);
     if (raw === 'off' || raw === 'shadow' || raw === 'enforce') return raw;
     return 'shadow';
   }

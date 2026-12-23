@@ -1,4 +1,4 @@
-import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -6,20 +6,19 @@ import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
-import { FileReadLimit } from '../../../util/fileReadLimit.ts';
-import { TextBom } from '../../../util/textBom.ts';
-import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
-import { TextDiffSummary } from '../../../util/textDiffSummary.ts';
-import { TextThreeWayMerge } from '../../../util/textThreeWayMerge.ts';
-import { TextMergeConflictMessage } from '../../../util/textMergeConflictMessage.ts';
-import { log } from '../../../util/logger.ts';
+import { WorkspaceGuard } from '../../../util/api/workspace.ts';
+import { FileReadLimit } from '../../../util/api/readLimit.ts';
+import { TextBom } from '../../../../foundation/textBom.ts';
+import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
+import { TextDiffSummary } from '../../../../foundation/textDiffSummary.ts';
+import { TextThreeWayMerge, TextMergeConflictMessage } from '../../../util/api/merge.ts';
+import { log } from '../../../util/api/logging.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { PatchApplier } from './patchApplier.ts';
 import type { FilePatch } from './patchApplier.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
 import { WorkspaceFilePath } from './workspaceFilePath.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 
 /**

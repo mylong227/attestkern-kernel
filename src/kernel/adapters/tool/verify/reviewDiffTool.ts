@@ -4,8 +4,8 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ModelPort } from '../../../../contracts/ports/model/model.ts';
-import { ReasoningBudget } from '../../../util/reasoningBudget.ts';
-import { HarnessTexts } from '../../../util/harnessTexts/harnessTexts.ts';
+import { ReasoningBudget } from '../../../util/api/tokens.ts';
+import { HarnessTexts } from '../../../util/api/messages.ts';
 import type {
   ReviewFinding,
   ReviewPort,
@@ -13,8 +13,8 @@ import type {
   ReviewRequest,
   ReviewSeverity,
 } from '../../../../contracts/ports/tool/review.ts';
-import { log } from '../../../util/logger.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { log } from '../../../util/api/logging.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /**
  * `review_diff` 工具（VER-01）：干净上下文的独立审查者。

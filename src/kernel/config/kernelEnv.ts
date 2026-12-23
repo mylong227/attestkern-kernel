@@ -104,3 +104,10 @@ export class KernelEnv {
     return fallback;
   }
 }
+
+/** 适配器沿用当前异步上下文。建立和切换环境快照只属于启动层。 */
+export const adapterEnvironment = Object.freeze({
+  current: KernelEnv.current,
+  raw: KernelEnv.raw,
+  childProcess: KernelEnv.childProcess,
+});

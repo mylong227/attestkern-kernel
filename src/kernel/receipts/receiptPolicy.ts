@@ -23,7 +23,7 @@ import type { TrustStore } from './auditPack/trustStore.ts';
 import { AuditPacks } from './auditPack/auditPacks.ts';
 import { Jcs } from './jcs.ts';
 import { WitnessThreshold } from './witness/witnessThreshold.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 export type { ReceiptPolicyOptions } from "./receiptPolicy/receiptPolicyOptions.ts";
 export type { ReceiptWitnessQuorum } from "./receiptPolicy/receiptWitnessQuorum.ts";
 

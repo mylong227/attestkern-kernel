@@ -12,7 +12,7 @@
 
 import type { Embedding } from '../../contracts/ports/model/embedding/embedding.ts';
 import type { EmbeddingPort } from '../../contracts/ports/model/embedding/embeddingPort.ts';
-import { ArrayAt } from '../util/arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 import type { RecallItem } from "./semanticIndex/recallItem.ts";
 export type { RecallHit } from "./semanticIndex/recallHit.ts";
 export type { RecallItem } from "./semanticIndex/recallItem.ts";

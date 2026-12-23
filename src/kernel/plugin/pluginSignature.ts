@@ -1,5 +1,6 @@
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
-import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
+import { Ed25519PublicKey } from '../../foundation/ed25519PublicKey.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { PluginManifest } from './manifest.ts';
 import type { SignedPluginManifest } from "./pluginSignature/signedPluginManifest.ts";
@@ -56,7 +57,7 @@ export class PluginSignature {
    * @param env 环境变量（测试可注入）。
    * @returns 强制时为 true。
    */
-  public static required(env: NodeJS.ProcessEnv = KernelEnv.current()): boolean {
+  public static required(env: NodeJS.ProcessEnv = adapterEnvironment.current()): boolean {
     return env[ENV.pluginRequireSignature] === '1';
   }
 }

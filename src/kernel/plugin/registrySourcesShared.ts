@@ -1,13 +1,13 @@
-import { RuntimeFlags } from '../core/runtimeFlags.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { RuntimeFlags } from '../core/api/policy.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { PluginManifest } from './manifest.ts';
 import { pluginFiles } from './pluginFiles.ts';
 import { RegistryTransport } from './registryTransport.ts';
 
 /** 兼容原有加载时机。索引与包共用一次解析的响应上限，传输实例不再读取环境。 */
 export const registryTransport = new RegistryTransport(
-  RuntimeFlags.intEnv('ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES', 16 * 1024 * 1024, 1, KernelEnv.current()),
+  RuntimeFlags.intEnv('ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES', 16 * 1024 * 1024, 1, adapterEnvironment.current()),
 );
 
 /** /runtime 现有 registry 入口。保留宿主传递未绑定回调的用法。 */

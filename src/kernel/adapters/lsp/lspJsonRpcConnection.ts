@@ -1,8 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { KernelEnv } from '../../config/kernelEnv.ts';
-import { PendingRequests } from '../../util/concurrency/pendingRequests.ts';
-import { log } from '../../util/logger.ts';
-import { runtimeLimits } from '../../util/runtimeLimits.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
+import { PendingRequests } from '../../../foundation/concurrency/pendingRequests.ts';
+import { log } from '../../util/api/logging.ts';
+import { runtimeLimits } from '../../util/api/limits.ts';
 import { LspFramingError, type LspFramingErrorCode } from './lspFramingError.ts';
 import type { JsonRpcMessage } from "./lspJsonRpcConnection/jsonRpcMessage.ts";
 
@@ -76,7 +76,7 @@ export class LspJsonRpcConnection {
     this.proc = spawn(this.options.command, [...this.options.args], {
       stdio: ['pipe', 'pipe', 'inherit'],
       // CR P2：LSP 子进程不再继承完整宿主环境（与 shell 工具同一白名单）。
-      env: KernelEnv.childProcess(),
+      env: adapterEnvironment.childProcess(),
       shell: process.platform === 'win32' && !this.options.command.toLowerCase().endsWith('.exe'),
     });
     // 吞掉断开后的 EPIPE/ENOPIPE：关闭阶段向已退出的子进程写入属正常竞态，不应上抛。

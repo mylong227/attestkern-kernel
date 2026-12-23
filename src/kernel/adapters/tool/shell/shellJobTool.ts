@@ -5,7 +5,7 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { BackgroundJob } from './backgroundJobRegistry.ts';
 import { BackgroundJobRegistry } from './backgroundJobRegistry.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /** `shell_job` 的合法动作。 */
 const ACTIONS = ['list', 'status', 'output', 'kill'] as const;

@@ -1,7 +1,7 @@
 import type { ExecutionGraph, ExecutionGraphNode, ExecutionGraphProblem, ExecutionGraphVerdict } from '../../../contracts/ports/receipts/executionGraph.ts';
 import type { SignedExecutionGraph } from '../../../contracts/ports/receipts/executionGraph/signedExecutionGraph.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { EventMerkle } from "../eventMerkle.ts";
 import { ExecutionCertificates } from '../executionCertificate/executionCertificates.ts';

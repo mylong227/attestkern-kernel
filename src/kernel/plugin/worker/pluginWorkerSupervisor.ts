@@ -13,9 +13,9 @@ PluginWorkerToolRegistration,
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
-import { ProcessTreeKiller } from '../../adapters/tool/shell/processTreeKiller.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { log } from '../../util/logger.ts';
+import { ProcessTreeKiller } from '../../adapters/tool/api/process.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { log } from '../../util/api/logging.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
 import { PluginWorkerMetrics } from './pluginWorkerMetrics.ts';
 import type { PluginWorkerSupervisorOptions } from "./pluginWorkerSupervisor/pluginWorkerSupervisorOptions.ts";

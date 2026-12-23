@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { AatOutcome } from '../../contracts/ports/receipts/aat/aatOutcome.ts';
-import type { AatRecord } from '../../contracts/ports/receipts/aat/aatRecord.ts';
-import type { AatTrustLevel } from '../../contracts/ports/receipts/aat/aatTrustLevel.ts';
-import type { AatVerdict } from '../../contracts/ports/receipts/aat/aatVerdict.ts';
-import type { BuildAatOptions } from '../../contracts/ports/receipts/aat/buildAatOptions.ts';
-import type { BuildAatResult } from '../../contracts/ports/receipts/aat/buildAatResult.ts';
+import type {
+  AatOutcome, AatRecord, AatTrustLevel, AatVerdict, BuildAatOptions, BuildAatResult,
+} from '../../contracts/ports/receipts/aat/evidence.ts';
 import type { AuditApprovalRecord, AuditCalibrationSnapshotRecord, AuditDecisionRecord, AuditDelegationRecord, AuditPolicySnapshotRecord } from '../../contracts/ports/receipts/auditRecord.ts';
 import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord/auditEventPayload.ts';
 import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits/calibrationUnitsEvidence.ts';

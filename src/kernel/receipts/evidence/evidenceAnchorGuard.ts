@@ -1,5 +1,5 @@
 import type { EvidenceAnchor } from '../../../contracts/ports/receipts/evidenceAnchor.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 /** EvidenceAnchor 形状的唯一守卫，供构建器与验证器共用。 */
 export class EvidenceAnchorGuard {

@@ -4,7 +4,7 @@ import type { PluginManifest } from './manifest.ts';
 import type { PluginManager } from './pluginManager.ts';
 import { pluginFiles, type PluginFiles } from './pluginFiles.ts';
 import { PluginRegistry } from './pluginRegistry.ts';
-import { log } from '../util/logger.ts';
+import { log } from '../util/api/logging.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { pluginHost, type PluginHost } from './pluginHost.ts';
 import type { PluginTrustStore } from './pluginTrustStore.ts';

@@ -5,7 +5,7 @@
  * 与 decisionEngine 校验器同一约定：返回错误消息而非抛 `ConfigError`，避免循环依赖。
  */
 
-import { ALL_PERMISSIONS } from '../plugin/permission.ts';
+import { ALL_PERMISSIONS } from '../plugin/install/permissions.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 
 /** `plugin` 段允许的 key 全集（新增配置项必须同时加到 `PluginConfig` 与本表）。 */

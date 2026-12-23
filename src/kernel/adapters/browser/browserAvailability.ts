@@ -16,10 +16,10 @@
  * 探测输入全部可注入（定位函数、端点自检函数、环境变量表），故单测**不需要真浏览器、
  * 也不需要真 CDP 端点**；探测本身**不 spawn 任何进程**。
  */
-import { KernelEnv } from '../../config/kernelEnv.ts';
-import { endpointDefaults } from '../../util/endpointDefaults.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { runtimeLimits } from '../../util/runtimeLimits.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
+import { endpointDefaults } from '../../util/api/endpoints.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { runtimeLimits } from '../../util/api/limits.ts';
 import type { BrowserUnavailableKind } from "./browserAvailability/browserUnavailableKind.ts";
 import type { ChromeLookup } from './chromeLocator.ts';
 import { chromeLocator } from './chromeLocator.ts';
@@ -55,7 +55,7 @@ export class BrowserAvailability {
   public static async probe(
     input: BrowserAvailabilityInput = {},
   ): Promise<BrowserAvailabilityReport> {
-    const env = input.env ?? KernelEnv.current();
+    const env = input.env ?? adapterEnvironment.current();
     const endpoint = BrowserAvailability.endpointOf(input, env);
     const locate = input.locate ?? chromeLocator.locate;
     const lookup = locate(input.locator ?? {});

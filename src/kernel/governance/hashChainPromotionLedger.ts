@@ -35,12 +35,12 @@ PromotionRecord,
 SkillRestorePlan,
 } from '../../contracts/ports/runtime/evolution.ts';
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
-import { DigestEquals } from '../util/digestEquals.ts';
-import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
-import { HashChain } from '../util/hashChain.ts';
-import { JsonlLines } from '../util/jsonlLines.ts';
-import { log } from '../util/logger.ts';
-import { PathLock } from '../util/pathLock.ts';
+import { DigestEquals } from '../../foundation/digestEquals.ts';
+import { DurableJsonlAppender } from '../util/api/jsonl.ts';
+import { HashChain } from '../util/api/chain.ts';
+import { JsonlLines } from '../util/api/lines.ts';
+import { log } from '../util/api/logging.ts';
+import { PathLock } from '../util/api/pathLock.ts';
 import type { LedgerObserver } from "./hashChainPromotionLedger/ledgerObserver.ts";
 
 /** 链分隔符（见模块注释：与审计 NUL / 遥测空格刻意区分）。 */

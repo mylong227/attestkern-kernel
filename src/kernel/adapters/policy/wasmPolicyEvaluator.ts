@@ -1,14 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { SigstoreBundleVerdict } from '../../../contracts/ports/receipts/sigstoreBundleVerdict.ts';
-import type { AuthZenDecisionPort } from '../../../contracts/ports/security/authzen/authZenDecisionPort.ts';
-import type { AuthZenDecisionResponse } from '../../../contracts/ports/security/authzen/authZenDecisionResponse.ts';
-import type { AuthZenRequest } from '../../../contracts/ports/security/authzen/authZenRequest.ts';
+import type { AuthZenDecisionPort, AuthZenDecisionResponse, AuthZenRequest } from '../../../contracts/ports/security/authzen/policy.ts';
 import type { WasmPolicyBundle } from '../../../contracts/ports/security/authzen/wasmPolicyBundle.ts';
 import type { CapabilityRecord } from '../../../contracts/ports/capability/capabilityRecord.ts';
 import type { WasmRunnerPort } from '../../../contracts/ports/security/authzen/wasmRunnerPort.ts';
 import { BuiltinWasmRunner } from '../isolation/builtinWasmRunner.ts';
 import { AuthZenRequestGuard } from './authZenRequestGuard.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 /** 缺省 fuel（>0；执行器只把它当"已声明预算"的开关，真实中止靠时间预算）。 */
 const DEFAULT_FUEL = 1_000_000;

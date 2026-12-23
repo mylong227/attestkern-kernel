@@ -2,7 +2,7 @@ import type { EvidenceAnchorBatchResult } from '../../../contracts/ports/receipt
 import type { EvidenceAnchorReceipt } from '../../../contracts/ports/receipts/evidenceAnchorReceipt.ts';
 import type { EvidenceEnvelope } from '../../../contracts/ports/receipts/evidenceEnvelope.ts';
 import type { TransparencyAnchorPort } from '../../../contracts/ports/receipts/transparencyAnchorPort.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { EvidenceAnchorGuard } from './evidenceAnchorGuard.ts';
 import { EvidenceEnvelopeGuard } from './evidenceEnvelopeGuard.ts';
 

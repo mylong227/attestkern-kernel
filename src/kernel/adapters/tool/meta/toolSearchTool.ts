@@ -3,9 +3,9 @@ import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
-import { ToolIndex } from '../../../search/toolIndex.ts';
+import { ToolIndex } from '../../../context/api/retrieval.ts';
 import type { ToolDiscoveryPort } from '../../../../contracts/ports/tool/toolDiscoveryPort.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /** tool_search 默认返回工具数上限。 */
 const DEFAULT_LIMIT = 5;

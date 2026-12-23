@@ -1,4 +1,4 @@
-import { egressPolicy } from '../../security/egressPolicy.ts';
+import { egressPolicy } from '../../security/api/egress.ts';
 import type { BrowserNavigationGuardOptions } from "./browserNavigationGuard/browserNavigationGuardOptions.ts";
 export type { BrowserNavigationGuardOptions } from "./browserNavigationGuard/browserNavigationGuardOptions.ts";
 

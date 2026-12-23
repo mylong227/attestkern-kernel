@@ -5,9 +5,9 @@ import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.t
 import type { ToolHookContext } from '../../../contracts/ports/tool/toolHook/toolHookContext.ts';
 import type { ToolHooks } from '../../../contracts/ports/tool/toolHook/toolHooks.ts';
 import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
-import { TextBom } from '../../util/textBom.ts';
-import { ShellInterpreter } from '../../util/shellInterpreter.ts';
-import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
+import { TextBom } from '../../../foundation/textBom.ts';
+import { ShellInterpreter } from '../../util/api/interpreter.ts';
+import { WorkspaceGuard } from '../../util/api/workspace.ts';
 import type { ShellEffect } from "./turnDiffHooks/shellEffect.ts";
 
 /**

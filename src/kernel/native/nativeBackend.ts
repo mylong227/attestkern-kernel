@@ -16,8 +16,8 @@ import type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRu
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { FileContentLedger } from '../adapters/tool/fs/fileContentLedger.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { log } from '../util/logger.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { log } from '../util/api/logging.ts';
 import type { NativeDecision } from './nativeKernel.ts';
 import { NativeKernel } from './nativeKernel.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

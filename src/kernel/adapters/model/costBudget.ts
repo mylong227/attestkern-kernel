@@ -2,8 +2,8 @@ import type { BudgetSnapshot } from '../../../contracts/ports/model/budgetSnapsh
 import type { CostBudgetPort } from '../../../contracts/ports/model/costBudgetPort.ts';
 import type { ModelUsage, RoutePrice } from '../../../contracts/ports/model/model.ts';
 import { BudgetExceededError } from '../../../contracts/ports/model/model.ts';
-import { log } from '../../util/logger.ts';
-import { TokenCount } from '../../util/tokenCount.ts';
+import { log } from '../../util/api/logging.ts';
+import { TokenCount } from '../../util/api/tokens.ts';
 import type { PriceResolution, PriceSource } from './routePricing.ts';
 import { DEFAULT_FALLBACK_PRICE, RoutePricing } from './routePricing.ts';
 

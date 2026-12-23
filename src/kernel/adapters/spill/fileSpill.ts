@@ -2,8 +2,8 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path';
 import type { SpillHandle } from '../../../contracts/ports/memory/spill/spillHandle.ts';
 import type { SpillPort } from '../../../contracts/ports/memory/spill/spillPort.ts';
-import { Id } from '../../util/id.ts';
-import { log } from '../../util/logger.ts';
+import { Id } from '../../util/api/identifiers.ts';
+import { log } from '../../util/api/logging.ts';
 import type { FileSpillOptions } from "./fileSpill/fileSpillOptions.ts";
 
 /** 合法外溢 ID（防目录穿越：id 会被拼进文件路径）。 */

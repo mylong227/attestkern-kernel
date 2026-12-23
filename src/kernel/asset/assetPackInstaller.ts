@@ -39,8 +39,8 @@ import { TRUST_TIER_ORDER, type TrustTier } from '../../contracts/ports/capabili
 import type { PromotionLedgerPort } from '../../contracts/ports/runtime/evolution/promotionLedger/promotionLedgerPort.ts';
 import type { IsolationPayload } from '../../contracts/ports/runtime/isolation/isolationPayload.ts';
 import type { IsolationPort } from '../../contracts/ports/runtime/isolation/isolationPort.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { log } from '../util/logger.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { log } from '../util/api/logging.ts';
 import { AssetPackCodec, type PublisherTrust } from './assetPackCodec.ts';
 import type { AssetPackInstallerOptions } from "./assetPackInstaller/assetPackInstallerOptions.ts";
 export type { AssetPackInstallerOptions } from "./assetPackInstaller/assetPackInstallerOptions.ts";

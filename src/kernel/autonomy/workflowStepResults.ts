@@ -1,6 +1,6 @@
 import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResult.ts';
 import { WorkflowCompletion } from '../../foundation/workflowCompletion.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from '../util/api/messages.ts';
 import type { WorkflowRunReplay } from "./workflowRunLog/workflowRunReplay.ts";
 import type { WorkflowNodeUpdate } from "./workflowStepResults/workflowNodeUpdate.ts";
 import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';

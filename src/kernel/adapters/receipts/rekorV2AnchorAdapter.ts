@@ -2,7 +2,7 @@ import type { EvidenceAnchorReceipt } from '../../../contracts/ports/receipts/ev
 import type { TransparencyAnchorPort } from '../../../contracts/ports/receipts/transparencyAnchorPort.ts';
 import type { RekorV2AnchorOptions } from '../../../contracts/ports/receipts/rekorV2AnchorOptions.ts';
 import type { RekorV2Transport } from '../../../contracts/ports/receipts/rekorV2Transport.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 /**
  * Rekor v2 / SCITT 批量透明锚适配器（P0-A）。

@@ -13,11 +13,11 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { AtomicFileWriter } from '../../../../util/concurrency/atomicFileWriter.ts';
-import { ErrorMessage } from '../../../../util/errorMessage.ts';
-import { log } from '../../../../util/logger.ts';
-import { TextBom } from '../../../../util/textBom.ts';
-import { WorkspaceGuard } from '../../../../util/workspaceGuard.ts';
+import { AtomicFileWriter } from '../../../../util/api/fileAccess.ts';
+import { ErrorMessage } from '../../../../../foundation/errorMessage.ts';
+import { log } from '../../../../util/api/logging.ts';
+import { TextBom } from '../../../../../foundation/textBom.ts';
+import { WorkspaceGuard } from '../../../../util/api/workspace.ts';
 
 import type { PatchedFileJournalEntry } from "./patchedFileJournal/patchedFileJournalEntry.ts";
 import type { JournalDocument } from "./patchedFileJournal/journalDocument.ts";

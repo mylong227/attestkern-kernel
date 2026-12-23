@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { AsyncOperationQueue } from '../../util/concurrency/asyncOperationQueue.ts';
+import { AsyncOperationQueue } from '../../util/api/operationQueue.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 内存存储适配器：会话事件仅存于进程内（不落盘）。 */

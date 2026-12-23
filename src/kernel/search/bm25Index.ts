@@ -20,7 +20,7 @@
  * @maturityEvidence tests/unit/toolSearch.test.ts
  */
 
-import { ArrayAt } from '../util/arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 import type { Bm25Options } from "./bm25Index/bm25Options.ts";
 export type { Bm25Hit } from "./bm25Index/bm25Hit.ts";
 export type { Bm25Options } from "./bm25Index/bm25Options.ts";

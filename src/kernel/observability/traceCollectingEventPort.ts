@@ -14,8 +14,8 @@
  */
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { log } from '../util/logger.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { log } from '../util/api/logging.ts';
 import type { TraceExporterPort } from './otlpTraceExporter.ts';
 import type { TraceCollectingOptions } from "./traceCollectingEventPort/traceCollectingOptions.ts";
 import { TraceSpanBuilder } from './traceSpanBuilder.ts';

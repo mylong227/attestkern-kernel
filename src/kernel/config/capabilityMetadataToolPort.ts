@@ -3,7 +3,7 @@ import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
-import type { CapabilityMetadataTool } from '../adapters/tool/capability/capabilityMetadataTool.ts';
+import type { CapabilityMetadataTool } from '../adapters/tool/install/turn.ts';
 
 /**
  * 宿主自备工具端口的 `capability_metadata` 装饰器（2026-11-07 审计 P1-46）。

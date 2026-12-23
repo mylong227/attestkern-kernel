@@ -2,7 +2,7 @@ import type { ToolResultSpillerPort } from '../../contracts/ports/context/toolRe
 import type { SpillPort } from '../../contracts/ports/memory/spill/spillPort.ts';
 import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from '../util/api/messages.ts';
 import { ObservationCompressor } from './observationCompressor.ts';
 import { SpillPolicy } from './spillPolicy.ts';
 import type { SpillerOptions } from "./toolResultSpiller/spillerOptions.ts";

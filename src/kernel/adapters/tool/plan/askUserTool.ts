@@ -8,12 +8,12 @@ import type { EventFactoryPort } from '../../../../contracts/ports/runtime/event
 import type { AskOption } from '../../../../contracts/ports/runtime/userResponder/askOption.ts';
 import type { AskQuestion } from '../../../../contracts/ports/runtime/userResponder/askQuestion.ts';
 import type { UserResponder } from '../../../../contracts/ports/runtime/userResponder/userResponder.ts';
-import { ResponderCancellation } from '../../user/responderCancellation.ts';
-import { ApprovalTimeout } from '../../../core/approvalTimeout.ts';
-import { AgentResumeGate } from '../../../core/agent/agentResumeGate.ts';
-import { Shape } from '../../../util/shapeGuard/shape.ts';
-import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ResponderCancellation } from '../../user/api/cancellation.ts';
+import { ApprovalTimeout, AgentResumeGate } from '../../../core/api/approval.ts';
+import { Shape } from '../../../../foundation/shape/shape.ts';
+import { ENV } from '../../../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /**
  * @beta
@@ -121,7 +121,7 @@ export class AskUserTool {
     // P2-3（审查修复）：提问事件移到 ask 建立之后——R17 能力门抛错时不再产生
     // 一个从未向客户端发出的幽灵提问（事件流/UI 不再显示等不到回答的题）。
     // R1 挂起协议：声明式 `approvalSuspend`（经 ctx 注入）或 env=1 时超时挂起而非丢答案。
-    const suspendOnNoResponse = ctx.approvalSuspend ?? KernelEnv.raw(ENV.approvalSuspend) === '1';
+    const suspendOnNoResponse = ctx.approvalSuspend ?? adapterEnvironment.raw(ENV.approvalSuspend) === '1';
     const answers = await ApprovalTimeout.decision(ResponderCancellation.ask(this.responder, questions, {
       sessionId: ctx.sessionId,
       ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),

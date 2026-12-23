@@ -6,15 +6,15 @@ import type { AuditChainReport } from '../../contracts/ports/server/auditChainRe
 import type { AuditEvent } from '../../contracts/ports/server/auditEvent.ts';
 import type { AuditLogOptions } from '../../contracts/ports/server/auditLogOptions.ts';
 import { AuditChainFieldGuard } from './auditChainFieldGuard.ts';
-import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
-import { FileLock } from '../util/concurrency/fileLock.ts';
-import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { HashChainSequenceVerifier } from '../util/hashChainSequenceVerifier.ts';
-import { HashChain } from '../util/hashChain.ts';
-import { JsonlTailScanner } from '../util/jsonlTailScanner.ts';
-import { log } from '../util/logger.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { AtomicFileWriter } from '../util/api/fileAccess.ts';
+import { FileLock } from '../util/api/locks.ts';
+import { DurableJsonlAppender } from '../util/api/jsonl.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { HashChainSequenceVerifier } from '../util/api/sequence.ts';
+import { HashChain } from '../util/api/chain.ts';
+import { JsonlTailScanner } from '../util/api/tail.ts';
+import { log } from '../util/api/logging.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import type { AuditWindow } from './auditLog/auditWindow.ts';
 import { AuditSegmentManifestStore } from './auditLog/auditSegmentManifestStore.ts';
 

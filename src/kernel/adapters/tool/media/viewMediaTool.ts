@@ -11,9 +11,9 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { MediaSniffer } from '../../../media/mediaSniffer.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
-import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
+import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
+import { WorkspaceGuard } from '../../../util/api/workspace.ts';
 import { RoutingFrameExtractor } from '../../media/routingFrameExtractor.ts';
 import type { ViewMediaToolOptions } from "./viewMediaTool/viewMediaToolOptions.ts";
 

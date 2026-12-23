@@ -1,5 +1,5 @@
 import type { CapabilityConfig } from "../../../contracts/ports/config/capabilityConfig.ts";
-import type { SkillRegistry } from "../../skill/skillRegistry.ts";
+import type { SkillRegistry } from "../../skill/install/registry.ts";
 
 /** 装配选项。 */
 export interface CapabilityStackOptions {

@@ -16,12 +16,12 @@
  */
 import { isIP } from 'node:net';
 import { EgressBlockedError } from './egressBlockedError.ts';
-import { IpAddress } from '../../util/ipAddress.ts';
+import { IpAddress } from '../../../foundation/ipAddress.ts';
 import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from '../../security/ssrfPolicy.ts';
 import { egressPolicy } from '../../security/egressPolicy.ts';
 import { pinnedFetch } from '../../security/pinnedFetch.ts';
 import { ConfigError } from '../../../contracts/errors/configError.ts';
-import { NETWORK_EGRESS_SHAPE } from '../../config/schema/networkEgressShape.ts';
+import { NETWORK_EGRESS_SHAPE } from '../../config/schema/api/network.ts';
 import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
 
 export type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';

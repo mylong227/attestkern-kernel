@@ -6,9 +6,8 @@ import type {
   ModelToolSpec,
   ModelUsage,
 } from '../../../contracts/ports/model/model.ts';
-import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
-import { log } from '../../util/logger.ts';
-import { TokenCount } from '../../util/tokenCount.ts';
+import { ModelFinishReasons, TokenCount } from '../../util/api/tokens.ts';
+import { log } from '../../util/api/logging.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ToolArgumentParser, type ParsedToolArguments } from './toolArgumentParser.ts';
 import type { GeminiErrorPayload } from './geminiTypes/geminiErrorPayload.ts';

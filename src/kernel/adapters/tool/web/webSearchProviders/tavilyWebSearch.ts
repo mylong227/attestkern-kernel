@@ -1,5 +1,5 @@
 import type { WebSearchProvider, WebSearchResult } from "../../../../../contracts/ports/tool/webSearchProvider.ts";
-import { endpointDefaults } from "../../../../util/endpointDefaults.ts";
+import { endpointDefaults } from "../../../../util/api/endpoints.ts";
 import { MAX_RESULTS, SEARCH_TIMEOUT_MS } from "./webSearchProvidersValues.ts";
 import { ErrorCode, AttestError } from '../../../../../contracts/errors/attestError.ts';
 

@@ -10,11 +10,11 @@ rmSync,
 writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { DigestEquals } from '../util/digestEquals.ts';
-import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
-import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { DigestEquals } from '../../foundation/digestEquals.ts';
+import { Ed25519PublicKey } from '../../foundation/ed25519PublicKey.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
+import { AtomicFileWriter } from '../util/api/fileAccess.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { BundlePluginRef } from "./pluginBundler/bundlePluginRef.ts";
 import { Zip, type ZipEntry } from './zip.ts';

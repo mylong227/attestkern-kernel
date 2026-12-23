@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import type { Worker, WorkerRequest, WorkerResult } from '../../contracts/ports/worker/worker.ts';
-import { ProcessTreeKiller } from '../adapters/tool/shell/processTreeKiller.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { ProcessTreeKiller } from '../adapters/tool/api/process.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import type { CliWorkerOptions } from "./cliWorker/cliWorkerOptions.ts";
 import { WindowsShim } from './windowsShim.ts';
 export type { CliWorkerOptions } from "./cliWorker/cliWorkerOptions.ts";
@@ -142,8 +142,8 @@ export class CliWorker implements Worker {
    */
   private spawnSpec(args: readonly string[]): SpawnSpec {
     // 2026-12-12 CR2 H2：外部 harness 子进程只拿 `defaults/child-process-environment.json` 白名单，
-    // 与 git/chrome/mcp/shell 同口径——旧实现传 `KernelEnv.current()`，把宿主全部凭据交给子进程。
-    const env = { ...KernelEnv.childProcess(), ...this.options.env };
+    // 与 git/chrome/mcp/shell 同口径——旧实现传 `adapterEnvironment.current()`，把宿主全部凭据交给子进程。
+    const env = { ...adapterEnvironment.childProcess(), ...this.options.env };
     const direct = (): SpawnSpec => ({
       command: this.options.command,
       args: [...args],

@@ -1,6 +1,6 @@
 import { cpSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { ErrorMessage } from "../../util/errorMessage.ts";
+import { ErrorMessage } from "../../../foundation/errorMessage.ts";
 import { LongTaskSandbox } from "../longTaskCatalog/longTaskSandbox.ts";
 import type { LongTaskSelfCheckItem } from "../longTaskCatalog/longTaskSelfCheckItem.ts";
 import type { LongTaskSelfCheckReport } from "../longTaskCatalog/longTaskSelfCheckReport.ts";

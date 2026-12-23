@@ -20,6 +20,36 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
+    "file": "src/foundation/canonicalOrder.ts",
+    "line": 10,
+    "directive": "/* v8 ignore next */",
+    "target": "private constructor() {}",
+    "owner": "src/foundation",
+    "category": "private-constructor",
+    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
+    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+  },
+  {
+    "file": "src/foundation/digestEquals.ts",
+    "line": 21,
+    "directive": "/* v8 ignore next */",
+    "target": "private constructor() {}",
+    "owner": "src/foundation",
+    "category": "private-constructor",
+    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
+    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+  },
+  {
+    "file": "src/foundation/ed25519PublicKey.ts",
+    "line": 33,
+    "directive": "/* v8 ignore next */",
+    "target": "private constructor() {}",
+    "owner": "src/foundation",
+    "category": "private-constructor",
+    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
+    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+  },
+  {
     "file": "src/foundation/errorMessage.ts",
     "line": 11,
     "directive": "/* v8 ignore next */",
@@ -28,6 +58,86 @@
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+  },
+  {
+    "file": "src/foundation/ipAddress.ts",
+    "line": 96,
+    "directive": "/* v8 ignore next */",
+    "target": "const parts = [m[2] ?? '', m[3] ?? '', m[4] ?? '', m[5] ?? ''];",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "2026-11-12 审计 P1（M52）：前导零按十进制读会把八进制形字面量判成公网（`::ffff:0177.000.000.001` → 177.0.0.1 放行，真解析器按 inet_aton 语义是 127.0.0.1）——与 ipv4ToInt 的同类修复（2026-11-11）口径一致：带前导零的多位八进制组一律拒绝。结构不可达：正则的 4 个捕获组在 match 非空时必有值（noUncheckedIndexedAccess 的防御回退）。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/foundation/ipAddress.ts",
+    "line": 106,
+    "directive": "/* v8 ignore next */",
+    "target": "const hi = ((nums[0] ?? 0) * 256 + (nums[1] ?? 0)).toString(16);",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "结构不可达：parts 由 4 个已校验元素构成 ⇒ 下标 0/1 恒有值。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/foundation/ipAddress.ts",
+    "line": 109,
+    "directive": "/* v8 ignore next */",
+    "target": "const lo = ((nums[2] ?? 0) * 256 + (nums[3] ?? 0)).toString(16);",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "结构不可达：同上，下标 2/3 恒有值。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/foundation/ipAddress.ts",
+    "line": 112,
+    "directive": "/* v8 ignore next */",
+    "target": "return `${m[1] ?? ''}${hi}:${lo}`;",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "结构不可达：正则第 1 组在 match 非空时必有值。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/foundation/ipAddress.ts",
+    "line": 123,
+    "directive": "/* v8 ignore next */",
+    "target": "const clean = (ip.split('%')[0] ?? ip).toLowerCase();",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "结构不可达：String.split 恒返回至少一个元素。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/foundation/ipAddress.ts",
+    "line": 143,
+    "directive": "/* v8 ignore next */",
+    "target": "const left = parseSide(halves[0] ?? '');",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "结构不可达：halves 由 split 产生 ⇒ 首元素恒存在。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/foundation/ipAddress.ts",
+    "line": 146,
+    "directive": "/* v8 ignore next */",
+    "target": "const right = parseSide(halves.length === 2 ? (halves[1] ?? '') : '');",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "结构不可达：halves.length === 2 时第二元素恒存在。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/foundation/ipAddress.ts",
+    "line": 209,
+    "directive": "/* v8 ignore next */",
+    "target": "const h0 = groups[0] ?? 0;",
+    "owner": "src/foundation",
+    "category": "defensive-unreachable",
+    "evidence": "结构不可达：parseIpv6Groups 非空时恒返回 8 组。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
     "file": "src/foundation/jcs.ts",
@@ -431,7 +541,7 @@
   },
   {
     "file": "src/kernel/adapters/memory/fileLongTermMemory.ts",
-    "line": 351,
+    "line": 352,
     "directive": "/* v8 ignore next 1 */",
     "target": "fact === undefined ? 0 : SpacingEffect.stabilityOf(fact),",
     "owner": "src/kernel/adapters/memory",
@@ -601,7 +711,7 @@
   },
   {
     "file": "src/kernel/adapters/sandbox/linuxLandlockSandbox.ts",
-    "line": 234,
+    "line": 232,
     "directive": "/* v8 ignore next 2 */",
     "target": "const major = Number(match[1] ?? '0');\n    const minor = Number(match[2] ?? '0');",
     "owner": "src/kernel/adapters/sandbox",
@@ -611,7 +721,7 @@
   },
   {
     "file": "src/kernel/adapters/sandbox/linuxLandlockSandbox.ts",
-    "line": 320,
+    "line": 318,
     "directive": "/* v8 ignore next 1 */",
     "target": "`${String(LinuxLandlockSandbox.HELPER_ENV)}=${String(parts.helperPath ?? '')} 可执行 ⇒ 经 helper 走内核态路径 ACL。`",
     "owner": "src/kernel/adapters/sandbox",
@@ -651,7 +761,7 @@
   },
   {
     "file": "src/kernel/adapters/storage/jsonlStorage.ts",
-    "line": 370,
+    "line": 366,
     "directive": "/* v8 ignore next 1 */",
     "target": "const line = lines[i] ?? '';",
     "owner": "src/kernel/adapters/storage",
@@ -661,7 +771,7 @@
   },
   {
     "file": "src/kernel/adapters/storage/sqliteStorage.ts",
-    "line": 180,
+    "line": 179,
     "directive": "/* v8 ignore next 2 */",
     "target": "if ((existing?.n ?? 0) !== fromCount || events.length < fromCount) {\n      throw new AttestError(ErrorCode.INTERNAL_ERROR, `sqlite 追加前缀不符（库内=${existing?.n ?? 0}，声明=${fromCount}）`);",
     "owner": "src/kernel/adapters/storage",
@@ -691,7 +801,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 249,
+    "line": 248,
     "directive": "/* v8 ignore next 1 */",
     "target": "`${String(target)}：${String(TextDiffSummary.of(originals.get(target) ?? '', currents.get(target) ?? ''))}`,",
     "owner": "src/kernel/adapters/tool/fs",
@@ -701,7 +811,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 324,
+    "line": 323,
     "directive": "/* v8 ignore next 1 */",
     "target": "baseMap.set(target, base ?? '');",
     "owner": "src/kernel/adapters/tool/fs",
@@ -711,7 +821,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 337,
+    "line": 336,
     "directive": "/* v8 ignore next 1 */",
     "target": "FileContentLedger.shortHash(FileContentLedger.hashOf(currents.get(target) ?? '')),",
     "owner": "src/kernel/adapters/tool/fs",
@@ -721,7 +831,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 349,
+    "line": 348,
     "directive": "/* v8 ignore next 1 */",
     "target": "const current = currents.get(output.targetFile) ?? '';",
     "owner": "src/kernel/adapters/tool/fs",
@@ -731,7 +841,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 507,
+    "line": 506,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `补丁目标未持锁: ${String(output.targetFile)}`);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -741,7 +851,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 542,
+    "line": 541,
     "directive": "/* v8 ignore next 1 */",
     "target": "await lease.write(originals.get(target) ?? '');",
     "owner": "src/kernel/adapters/tool/fs",
@@ -751,7 +861,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 549,
+    "line": 548,
     "directive": "/* v8 ignore next 1 */",
     "target": "ledger.remember(absolute, originals.get(target) ?? '', owner);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -771,7 +881,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/grepTool.ts",
-    "line": 223,
+    "line": 222,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (regex.test(lines[i] ?? '')) {",
     "owner": "src/kernel/adapters/tool/fs",
@@ -781,7 +891,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/grepTool.ts",
-    "line": 264,
+    "line": 263,
     "directive": "/* v8 ignore next 1 */",
     "target": "out.push(`${file}${marker}${current}${marker}${lines[current - 1] ?? ''}`);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -791,7 +901,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/grepTool.ts",
-    "line": 306,
+    "line": 305,
     "directive": "/* v8 ignore next 3 */",
     "target": "} catch {\n      return undefined;\n    }",
     "owner": "src/kernel/adapters/tool/fs",
@@ -801,7 +911,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/grepTool.ts",
-    "line": 360,
+    "line": 359,
     "directive": "/* v8 ignore next 1 */",
     "target": "for (const flag of leading[1] ?? '') {",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1051,7 +1161,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts",
-    "line": 263,
+    "line": 259,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lock === undefined) continue;",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1201,22 +1311,12 @@
   },
   {
     "file": "src/kernel/adapters/tool/web/webFetchTool.ts",
-    "line": 192,
+    "line": 190,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (response === undefined) throw new AttestError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: 无响应`);",
     "owner": "src/kernel/adapters/tool/web",
     "category": "defensive-unreachable",
     "evidence": "结构不可达：do/while 至少执行一轮并赋值 response（失败在循环内抛错）。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/autonomy/tools/workflow/runPlanTool.ts",
-    "line": 172,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "const step = stepId === undefined ? undefined : resultById.get(stepId);",
-    "owner": "src/kernel/autonomy/tools/workflow",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：pending 与 steps 同源且等长，pending 命中即 steps 同下标必有 id。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
@@ -1247,6 +1347,16 @@
     "owner": "src/kernel/adapters/workspace",
     "category": "defensive-unreachable",
     "evidence": "index < parts.length，下标必命中；`?? ''` 只为类型收口。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/kernel/autonomy/tools/workflow/runPlanTool.ts",
+    "line": 172,
+    "directive": "/* v8 ignore next 1 */",
+    "target": "const step = stepId === undefined ? undefined : resultById.get(stepId);",
+    "owner": "src/kernel/autonomy/tools/workflow",
+    "category": "defensive-unreachable",
+    "evidence": "结构不可达：pending 与 steps 同源且等长，pending 命中即 steps 同下标必有 id。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
@@ -1301,7 +1411,7 @@
   },
   {
     "file": "src/kernel/config/capabilityStackAssembler.ts",
-    "line": 40,
+    "line": 42,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",
@@ -1321,7 +1431,7 @@
   },
   {
     "file": "src/kernel/config/configBuilder.ts",
-    "line": 329,
+    "line": 322,
     "directive": "/* v8 ignore start */",
     "target": "if (defaults === undefined) {\n      throw new ConfigError(`modelRouter 的 adapter \"${String(type)}\" 未登记于 defaults/endpoints.json`);\n    }",
     "owner": "src/kernel/config",
@@ -1331,7 +1441,7 @@
   },
   {
     "file": "src/kernel/config/configBuilder.ts",
-    "line": 333,
+    "line": 326,
     "directive": "/* v8 ignore stop */",
     "target": "if (defaults === undefined) {\n      throw new ConfigError(`modelRouter 的 adapter \"${String(type)}\" 未登记于 defaults/endpoints.json`);\n    }",
     "owner": "src/kernel/config",
@@ -1411,7 +1521,7 @@
   },
   {
     "file": "src/kernel/config/pluginStackAssembler.ts",
-    "line": 28,
+    "line": 26,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",
@@ -1831,7 +1941,7 @@
   },
   {
     "file": "src/kernel/eval/reliabilityReport/reliabilityReports.ts",
-    "line": 13,
+    "line": 12,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/eval/reliabilityReport",
@@ -1911,7 +2021,7 @@
   },
   {
     "file": "src/kernel/maintenance/maintenanceRunner.ts",
-    "line": 293,
+    "line": 294,
     "directive": "/* v8 ignore next 2 */",
     "target": "(maintenance.sessions?.deletedGroups.length ?? 0) +\n      (maintenance.sessions?.deletedAttachments.length ?? 0);",
     "owner": "src/kernel/maintenance",
@@ -1981,7 +2091,7 @@
   },
   {
     "file": "src/kernel/receipts/aatExporter.ts",
-    "line": 23,
+    "line": 20,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/receipts",
@@ -2001,7 +2111,7 @@
   },
   {
     "file": "src/kernel/receipts/aatVerifier.ts",
-    "line": 47,
+    "line": 44,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/receipts",
@@ -2461,7 +2571,7 @@
   },
   {
     "file": "src/kernel/security/delegationChain.ts",
-    "line": 26,
+    "line": 24,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/security",
@@ -2471,7 +2581,7 @@
   },
   {
     "file": "src/kernel/security/taintAttestationBuilder.ts",
-    "line": 18,
+    "line": 16,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/security",
@@ -2640,16 +2750,6 @@
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/util/canonicalOrder.ts",
-    "line": 10,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/util/compactionStateCodec.ts",
     "line": 22,
     "directive": "/* v8 ignore next 1 */",
@@ -2668,26 +2768,6 @@
     "category": "defensive-unreachable",
     "evidence": "循环条件保证 cache.size > 1 ⇒ 迭代器必有值，`done` 的假分支不可达（类型收口）。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/digestEquals.ts",
-    "line": 21,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/ed25519PublicKey.ts",
-    "line": 33,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
     "file": "src/kernel/util/fileReadLimit.ts",
@@ -2718,86 +2798,6 @@
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/ipAddress.ts",
-    "line": 96,
-    "directive": "/* v8 ignore next */",
-    "target": "const parts = [m[2] ?? '', m[3] ?? '', m[4] ?? '', m[5] ?? ''];",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "2026-11-12 审计 P1（M52）：前导零按十进制读会把八进制形字面量判成公网（`::ffff:0177.000.000.001` → 177.0.0.1 放行，真解析器按 inet_aton 语义是 127.0.0.1）——与 ipv4ToInt 的同类修复（2026-11-11）口径一致：带前导零的多位八进制组一律拒绝。结构不可达：正则的 4 个捕获组在 match 非空时必有值（noUncheckedIndexedAccess 的防御回退）。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/ipAddress.ts",
-    "line": 106,
-    "directive": "/* v8 ignore next */",
-    "target": "const hi = ((nums[0] ?? 0) * 256 + (nums[1] ?? 0)).toString(16);",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：parts 由 4 个已校验元素构成 ⇒ 下标 0/1 恒有值。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/ipAddress.ts",
-    "line": 109,
-    "directive": "/* v8 ignore next */",
-    "target": "const lo = ((nums[2] ?? 0) * 256 + (nums[3] ?? 0)).toString(16);",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：同上，下标 2/3 恒有值。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/ipAddress.ts",
-    "line": 112,
-    "directive": "/* v8 ignore next */",
-    "target": "return `${m[1] ?? ''}${hi}:${lo}`;",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：正则第 1 组在 match 非空时必有值。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/ipAddress.ts",
-    "line": 123,
-    "directive": "/* v8 ignore next */",
-    "target": "const clean = (ip.split('%')[0] ?? ip).toLowerCase();",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：String.split 恒返回至少一个元素。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/ipAddress.ts",
-    "line": 143,
-    "directive": "/* v8 ignore next */",
-    "target": "const left = parseSide(halves[0] ?? '');",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：halves 由 split 产生 ⇒ 首元素恒存在。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/ipAddress.ts",
-    "line": 146,
-    "directive": "/* v8 ignore next */",
-    "target": "const right = parseSide(halves.length === 2 ? (halves[1] ?? '') : '');",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：halves.length === 2 时第二元素恒存在。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/ipAddress.ts",
-    "line": 209,
-    "directive": "/* v8 ignore next */",
-    "target": "const h0 = groups[0] ?? 0;",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：parseIpv6Groups 非空时恒返回 8 组。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
     "file": "src/kernel/util/jsonlLines.ts",

@@ -15,7 +15,7 @@
  * - 超大图片：装配了缩放端口（sharp 适配器）时按「长边 + 单图字节」预算收敛后再交付
  *   （并如实说明缩过）；未装配或缩放不可行时**拒绝而不是静默压缩**。
  */
-import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
@@ -26,10 +26,10 @@ import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResul
 import type { FileAttachment } from '../../../../contracts/ports/model/model.ts';
 import type { ImageResizeOutcome } from '../../../../contracts/ports/media/imageResizer/imageResizeOutcome.ts';
 import type { ImageResizerPort } from '../../../../contracts/ports/media/imageResizer/imageResizerPort.ts';
-import { ImageProbe } from '../../../util/imageProbe.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
-import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ImageProbe } from '../../../util/api/content.ts';
+import { WorkspaceGuard } from '../../../util/api/workspace.ts';
+import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /** 单张图片的字节上限：5 MiB（base64 后约 6.7 MiB，是常见端点单图上限之内的保守值）。 */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

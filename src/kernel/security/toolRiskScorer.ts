@@ -20,7 +20,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { builtinDefaults } from '../util/builtinDefaults.ts';
+import { builtinDefaults } from '../util/api/defaults.ts';
 import type { ApprovalRequest } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
 import type {
 RiskFeatures

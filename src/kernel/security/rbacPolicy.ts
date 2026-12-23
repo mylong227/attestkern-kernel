@@ -36,7 +36,7 @@ import type { RoleName } from '../../contracts/ports/security/rolePolicy/roleNam
 import type { RolePolicyPort } from '../../contracts/ports/security/rolePolicy/rolePolicyPort.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import { MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { log } from '../util/logger.ts';
+import { log } from '../util/api/logging.ts';
 import type { RoleSpec } from "./rbacPolicy/roleSpec.ts";
 export type { RbacPolicyOptions } from "./rbacPolicy/rbacPolicyOptions.ts";
 export type { RoleSpec } from "./rbacPolicy/roleSpec.ts";

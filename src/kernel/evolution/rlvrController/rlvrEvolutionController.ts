@@ -1,5 +1,5 @@
 import type { Candidate, EvolutionController, PromotionVerdict } from "../../../contracts/ports/runtime/evolution.ts";
-import { log } from "../../util/logger.ts";
+import { log } from "../../util/api/logging.ts";
 import type { AdmissionResult } from "../promotionAdmission.ts";
 import { PromotionAdmission } from "../promotionAdmission.ts";
 import type { CoverageMeter, CoverageReportSurface, CoverageSnapshot } from "../rewardCoverageMeter.ts";

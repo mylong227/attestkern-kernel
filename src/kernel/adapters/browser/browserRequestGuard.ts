@@ -26,7 +26,7 @@
  *    允许判定**不缓存**（DNS rebinding：先解析公网、后改到内网时缓存会把第二次请求直接放行）；
  *    缓存上限 {@link BrowserRequestGuard.MAX_CACHED_URLS}，超限清空。
  */
-import { log } from '../../util/logger.ts';
+import { log } from '../../util/api/logging.ts';
 import type { BrowserNavigationGuard } from './browserNavigationGuard.ts';
 import type { FetchRequestPaused } from "./browserRequestGuard/fetchRequestPaused.ts";
 import type { CdpClient } from './cdpClient.ts';

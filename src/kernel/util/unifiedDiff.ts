@@ -1,4 +1,4 @@
-import { ArrayAt } from './arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 import { LcsTable } from './lcsTable.ts';
 import type { DiffOp } from "./unifiedDiff/diffOp.ts";
 export type { DiffHunk } from "./unifiedDiff/diffHunk.ts";

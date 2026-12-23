@@ -29,7 +29,7 @@
  * @maturityEvidence tests/unit/codeReferenceGraph.test.ts
  */
 import { Bm25Index } from '../search/bm25Index.ts';
-import { ArrayAt } from '../util/arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 import type { CodeGraph } from './codeGraphIndex.ts';
 import { CodeGraphIndex } from './codeGraphIndex.ts';
 import type { CachedGraphSignal } from './codeReferenceGraph/cachedGraphSignal.ts';

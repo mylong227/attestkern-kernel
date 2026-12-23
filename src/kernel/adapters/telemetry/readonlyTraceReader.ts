@@ -11,7 +11,7 @@
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { TraceEntry } from '../../../contracts/ports/telemetry/traceIntrospection/traceEntry.ts';
 import type { TraceIntrospectionPort } from '../../../contracts/ports/telemetry/traceIntrospection/traceIntrospectionPort.ts';
-import { ArrayAt } from '../../util/arrayAt.ts';
+import { ArrayAt } from '../../../foundation/arrayAt.ts';
 import type { IndexedEvent } from "./readonlyTraceReader/indexedEvent.ts";
 
 /**

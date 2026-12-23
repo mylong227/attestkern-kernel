@@ -1,6 +1,6 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { SpillPort } from '../../../../contracts/ports/memory/spill/spillPort.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';

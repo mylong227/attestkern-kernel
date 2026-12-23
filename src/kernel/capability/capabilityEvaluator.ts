@@ -23,7 +23,7 @@ CapabilitySchemaRegistryPort,
 EvalContext,
 } from '../../contracts/ports/capability.ts';
 import type { EvaluatorPort, RewardVerdict } from '../../contracts/ports/runtime/evolution.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { CapabilityEvaluatorOptions } from "./capabilityEvaluator/capabilityEvaluatorOptions.ts";
 export type { CapabilityEvaluatorOptions } from "./capabilityEvaluator/capabilityEvaluatorOptions.ts";
 

@@ -9,9 +9,9 @@ ModelUsage,
 StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
-import { KernelEnv } from '../../config/kernelEnv.ts';
-import { endpointDefaults } from '../../util/endpointDefaults.ts';
-import { ToolRoundSanitizer } from '../../util/toolRoundSanitizer.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
+import { endpointDefaults } from '../../util/api/endpoints.ts';
+import { ToolRoundSanitizer } from '../../util/api/toolRounds.ts';
 import type { GeminiModelConfig } from "./geminiModel/geminiModelConfig.ts";
 import type { GeminiContent } from './geminiTypes/geminiContent.ts';
 import type { GeminiResponse } from './geminiTypes/geminiResponse.ts';
@@ -87,7 +87,7 @@ export class GeminiModel implements ModelPort {
         `defaults/endpoints.json 未登记 "${ADAPTER_ID}" 适配器兜底值（模型/端点/凭据 env 名的单一来源）`,
       );
     }
-    const aliasKey = API_KEY_ALIASES.map((key) => (KernelEnv.current()[key] ?? '').trim()).find(
+    const aliasKey = API_KEY_ALIASES.map((key) => (adapterEnvironment.current()[key] ?? '').trim()).find(
       (value) => value !== '',
     );
     const apiKey = (config.apiKey ?? '').trim() || (defaults.apiKey ?? '') || aliasKey || '';

@@ -1,6 +1,6 @@
 import type { RoutePrice } from '../../../contracts/ports/model/model.ts';
-import { builtinDefaults } from '../../util/builtinDefaults.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { builtinDefaults } from '../../util/api/defaults.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { PriceResolution } from "./routePricing/priceResolution.ts";
 export type { PriceSource } from "./routePricing/priceSource.ts";

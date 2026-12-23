@@ -14,7 +14,7 @@
  */
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
-import { ArrayAt } from '../../util/arrayAt.ts';
+import { ArrayAt } from '../../../foundation/arrayAt.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { MUTATING_TOOLS } from '../toolGate.ts';
 import { CancelledError } from './cancelledError.ts';

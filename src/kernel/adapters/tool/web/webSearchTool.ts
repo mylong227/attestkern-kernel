@@ -3,8 +3,8 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { ErrorMessage } from '../../../util/errorMessage.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import type { WebSearchToolOptions } from "./webSearchTool/webSearchToolOptions.ts";
 export type { WebSearchToolOptions } from "./webSearchTool/webSearchToolOptions.ts";
 

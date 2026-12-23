@@ -6,7 +6,7 @@ import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResul
 import type { SubagentOrchestrator } from '../../../subagent/subagentOrchestrator.ts';
 import type { SubagentResult } from '../../../subagent/subagentTypes.ts';
 import { WorkflowStepResults } from '../../workflowStepResults.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /** 主会话派生子智能体时所在的深度（第一层子智能体为 1）。 */
 const ROOT_DEPTH = 1;

@@ -1,11 +1,11 @@
-import { HashChain } from "../../util/hashChain.ts";
+import { HashChain } from "../../util/api/chain.ts";
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
 import type { ArtifactReader } from "../../../contracts/ports/receipts/artifactReader.ts";
 import type { AnchorVerificationStatus, AuditPack, AuditPackExpectation, AuditPackVerdict, ReceiptProblem, ReceiptProblemCode, ReceiptVerdict } from "../../../contracts/ports/receipts/auditPack.ts";
 import type { SignedReceiptSummary } from '../../../contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
-import { Ed25519PublicKey } from "../../util/ed25519PublicKey.ts";
-import { ErrorMessage } from "../../util/errorMessage.ts";
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Ed25519PublicKey } from "../../../foundation/ed25519PublicKey.ts";
+import { ErrorMessage } from "../../../foundation/errorMessage.ts";
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { AuditPackShapes } from './auditPackShapes.ts';
 import type { Rfc3161TrustInput } from "../anchors/rfc3161Verifier.ts";
 import { Rfc3161Verifier } from "../anchors/rfc3161Verifier.ts";
@@ -16,7 +16,7 @@ import type { VerifyOneContext } from "../auditPack/verifyOneContext.ts";
 import { Jcs } from "../jcs.ts";
 import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { ReceiptChain } from "../receiptChain.ts";
-import { DurableJsonlAppender } from "../../util/durableJsonlAppender.ts";
+import { DurableJsonlAppender } from "../../util/api/jsonl.ts";
 
 /** 审计包复核实例服务：verifyFile 的工作流经构造注入 ArtifactReader；纯算法委托静态 helper。 */
 export class AuditPackVerifier {

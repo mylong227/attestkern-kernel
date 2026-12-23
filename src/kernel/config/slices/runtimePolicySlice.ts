@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ENV } from '../../../contracts/ports/config/envName.ts';
-import { DEFAULT_RUNTIME_POLICY } from '../../core/runtimeFlags.ts';
+import { DEFAULT_RUNTIME_POLICY } from '../../core/api/policy.ts';
 import { ConfigSlice } from '../schema/configSlice.ts';
 
 // 旧环境入口先按各键语义转换，切片只接受已归一的整数。0 对时限表示显式关闭。

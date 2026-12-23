@@ -17,7 +17,7 @@
  */
 import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import type { SkillEntry } from '../../contracts/ports/skill/skillEntry.ts';
-import { CanonicalOrder } from '../util/canonicalOrder.ts';
+import { CanonicalOrder } from '../../foundation/canonicalOrder.ts';
 import type { SignedSkillManifest } from "./skillManifestSigner/signedSkillManifest.ts";
 export type { SignedSkillManifest } from "./skillManifestSigner/signedSkillManifest.ts";
 

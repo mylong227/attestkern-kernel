@@ -7,13 +7,13 @@ import type { RetrievalPort } from '../../../../contracts/ports/retrieval/retrie
 import type { RetrievalHit } from '../../../../contracts/ports/retrieval/retrievalHit.ts';
 import type { StoragePort } from '../../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { SessionRetrievalIndex } from '../../../core/sessionRetrievalIndex.ts';
-import { Bm25Index } from '../../../search/bm25Index.ts';
-import { log } from '../../../util/logger.ts';
-import { ErrorMessage } from '../../../util/errorMessage.ts';
-import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
-import { RetrievalPoisoningGate } from '../../../util/retrievalPoisoningGate.ts';
+import { SessionRetrievalIndex } from '../../../core/api/session.ts';
+import { Bm25Index } from '../../../context/api/retrieval.ts';
+import { log } from '../../../util/api/logging.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
+import { RetrievalLimits } from '../../../util/api/spectrum.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
+import { RetrievalPoisoningGate } from '../../../util/api/retrieval.ts';
 
 /** memory_search 默认返回片段数上限。 */
 const DEFAULT_LIMIT = 5;

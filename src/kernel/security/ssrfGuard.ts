@@ -1,8 +1,9 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import type { SsrfOptions } from '../../contracts/ports/security/ssrfOptions.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
-import { IpAddress } from '../util/ipAddress.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
+import { IpAddress } from '../../foundation/ipAddress.ts';
 import type { SsrfVerdict } from "./ssrfGuard/ssrfVerdict.ts";
 import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from './ssrfPolicy.ts';
 
@@ -63,7 +64,7 @@ export class SsrfGuard {
    *   严格模式下连「域名→内网 IP」一并拦住；残余的 rebinding 风险已在端口层如实登记。
    */
   public defaultOptions(): SsrfOptions {
-    const strict = KernelEnv.raw(ENV.ssrfStrict) === '1';
+    const strict = adapterEnvironment.raw(ENV.ssrfStrict) === '1';
     return { allowPrivate: !strict, allowMetadata: false, resolveDns: true };
   }
 

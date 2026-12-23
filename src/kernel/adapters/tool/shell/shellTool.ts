@@ -4,10 +4,10 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { ErrorMessage } from '../../../util/errorMessage.ts';
-import { log } from '../../../util/logger.ts';
-import { OutputDecoder } from '../../../util/outputDecoder.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
+import { log } from '../../../util/api/logging.ts';
+import { OutputDecoder } from '../../../util/api/output.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import { StackFrameParser } from '../verify/stackFrameParser.ts';
 import { WorkspaceFileCoordinator } from '../fs/workspaceFileCoordinator.ts';
 import type { BackgroundJobRegistry } from './backgroundJobRegistry.ts';

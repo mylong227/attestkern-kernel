@@ -24,9 +24,9 @@ import type { Embedding } from '../../../contracts/ports/model/embedding/embeddi
 import type { EmbeddingPort } from '../../../contracts/ports/model/embedding/embeddingPort.ts';
 import type { EmbeddingPreloadOutcome } from '../../../contracts/ports/model/embedding/embeddingPreloadOutcome.ts';
 import type { EmbedOptions } from '../../../contracts/ports/model/embedding/embedOptions.ts';
-import { KernelEnv } from '../../config/kernelEnv.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { log } from '../../util/logger.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { log } from '../../util/api/logging.ts';
 import type { PrefixMode } from "./transformersEmbeddingAdapter/prefixMode.ts";
 import type { ModelSpec } from "./transformersEmbeddingAdapter/modelSpec.ts";
 import type { EmbeddingModelPreset } from "./transformersEmbeddingAdapter/embeddingModelPreset.ts";
@@ -336,7 +336,7 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
    * @returns 归一化后的镜像 host，或 `undefined`。
    */
   public static resolveRemoteHostFromEnv(
-    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
+    env: Readonly<Record<string, string | undefined>> = adapterEnvironment.current(),
   ): string | undefined {
     return TransformersEmbeddingAdapter.normalizeRemoteHost(
       env.ATTESTKERN_HF_ENDPOINT ?? env.HF_ENDPOINT,
@@ -354,7 +354,7 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
    * @returns 显式取值 `1` 时为 true，其余一律 false。
    */
   public static shouldPreloadEmbedding(
-    env: Record<string, string | undefined> = KernelEnv.current(),
+    env: Record<string, string | undefined> = adapterEnvironment.current(),
   ): boolean {
     return env.ATTESTKERN_EMBED_PRELOAD === '1';
   }

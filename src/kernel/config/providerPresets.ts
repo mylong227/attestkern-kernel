@@ -1,4 +1,4 @@
-import { builtinDefaults } from '../util/builtinDefaults.ts';
+import { builtinDefaults } from '../util/api/defaults.ts';
 import type { ProviderPresetConfig } from '../../contracts/ports/config/providerPresetConfig.ts';
 import type { ProviderPreset } from '../../contracts/ports/config/providerPreset.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

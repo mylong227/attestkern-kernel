@@ -1,4 +1,4 @@
-import { AatHashing } from "../../receipts/aatHashing.ts";
+import { AatHashing } from "../../receipts/api/verification.ts";
 import type { ExpectedTrajectory } from "./expectedTrajectory.ts";
 import type { TraceMatchOptions } from "./traceMatchOptions.ts";
 import type { Trajectory } from "./trajectory.ts";

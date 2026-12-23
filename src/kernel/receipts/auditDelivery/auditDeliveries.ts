@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { ErrorMessage } from "../../util/errorMessage.ts";
+import { ErrorMessage } from "../../../foundation/errorMessage.ts";
 import type { AuditDeliveryArtifact } from "../auditDelivery/auditDeliveryArtifact.ts";
 import type { AuditDeliveryDecodeOptions } from "../auditDelivery/auditDeliveryDecodeOptions.ts";
 import type { AuditDeliveryManifest } from "../auditDelivery/auditDeliveryManifest.ts";

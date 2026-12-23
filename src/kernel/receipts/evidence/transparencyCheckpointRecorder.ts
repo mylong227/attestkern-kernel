@@ -1,6 +1,6 @@
 import type { EvidenceAnchorReceipt } from '../../../contracts/ports/receipts/evidenceAnchorReceipt.ts';
 import type { ReceiptChainPort } from '../../../contracts/ports/receipts/receiptChainPort.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 /**
  * 透明锚回写（P0-A）：把批量锚定成功的 Rekor/SCITT 证明写成回执链上的

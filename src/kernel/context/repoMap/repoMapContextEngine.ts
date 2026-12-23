@@ -61,8 +61,8 @@ import type { RepoMapContextEnginePort } from '../../../contracts/ports/context/
 import type { RepoMapContextOptions } from '../../../contracts/ports/context/repoMapContextOptions.ts';
 import type { EmbeddingPort } from '../../../contracts/ports/model/embedding/embeddingPort.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { log } from '../../util/logger.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { log } from '../../util/api/logging.ts';
 import { ContextEngine, type IndexedCorpus } from '../contextEngine.ts';
 import { ContextEnv } from '../contextEnv.ts';
 import { CorpusIndexCache } from '../corpusIndexCache.ts';

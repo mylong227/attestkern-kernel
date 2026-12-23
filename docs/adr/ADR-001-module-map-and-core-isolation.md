@@ -59,6 +59,17 @@
 
 工作流和子代理从[子代执行端口](../../src/contracts/ports/subagent/subagentExecutionPorts.ts)取得工厂，只有[组合层](../../src/kernel/composition/subagentRuntimeFactory.ts)接触子代安装清单。工作台的独立宿主向完整宿主提供共用资源，依赖方向不再返回完整宿主。文件图与模块图均检查运行时边、合并类型后的边，文件自引用也会阻止更新快照。迁移结果见[拆环复核](../CONVERGENCE.md#63-拆环复核)。
 
+## 仓内模块入口
+
+包的 `exports` 决定外部宿主可见的路径。[安装清单](../../src/kernel/composition/moduleManifest.ts)的 `requires` 和 `optionalRequires` 决定启动顺序。例如运行时安装需要工具和审计能力，而能力实现可以使用运行时提供的端口。把源码依赖强行写成安装依赖会改变启动顺序。
+
+仓内使用[入口清单](../../scripts/lib/moduleInterfaces.ts)声明确切的文件及消费模块。各能力维护者负责自己的 `api`、`install` 和具名导出。新增入口需有实际消费方。最后一个消费方迁走时同步删除对应声明和无用入口。登记目录名、使用类型引用或声明安装依赖均不能开放实现路径。
+
+- [扫描器](../../scripts/lib/sourceDependencies.ts)验证入口只从已解析的本地文件具名转发。[依赖矩阵](../../scripts/lib/moduleDependencyMatrix.ts)要求转发目标属于同一模块。原有核心、工作台、环境和共享配置边界仍独立检查。文件图和模块图使用完整的运行时及类型边。
+- LSP 进程、GIF 帧编解码和插件装载器使用独立的按需装配入口。同一调用文件只要还存在一条静态运行时引用，检查就会拒绝。[门禁反例](../../tests/unit/moduleDependencyMatrix.test.ts)同时覆盖未登记调用、缺失目标、通配转发与跨模块转发。
+- 适配器只获得读取当前上下文、读取登记键和投影子进程环境的操作。建立与切换快照仍由启动层掌握。现有适配器读取环境的责任仍需逐项迁至启动配置或显式注入。
+- 维护者按需要合并加载的实现划分入口，避免经主入口加载仅供评测、治理和审计子路径使用的能力。入口本身会增加模块加载次数，后续性能复核需包含冷启动。
+
 ## Consequences
 
 - 正面：给出可执行的边界判据，让阶段 3–4 的 core 隔离有明确终点；扩展演练（provider/tool/protocol）可用“是否修改 core/中央注册”验收。

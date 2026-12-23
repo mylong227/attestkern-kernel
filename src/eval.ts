@@ -12,11 +12,9 @@
  * `RetrievalPoisoningGate` / `RetrievalAblation` —— 情境前缀、多路 RRF 融合、
  * 检索期投毒闸门与逐层消融评测，复用既有 BM25/注入扫描/RRF 单一真源。
  */
-export { ModelCapabilityProbe } from './kernel/adapters/model/modelCapabilityProbe.ts';
-export type {
-  ModelCapabilityCard,
-  ModelProbeOutcome,
-} from './kernel/adapters/model/modelCapabilityProbe.ts';
+export {
+  ModelCapabilityProbe, type ModelCapabilityCard, type ModelProbeOutcome,
+} from './kernel/adapters/model/api/probe.ts';
 export { InjectionMetric } from './kernel/eval/injectionMetric.ts';
 export { ReliabilityReports } from './kernel/eval/reliabilityReport/reliabilityReports.ts';
 export type { ReliabilityInput, ReliabilityInjection, ReliabilityMemory, ReliabilityReport } from './kernel/eval/reliabilityReport.ts';
@@ -79,9 +77,8 @@ export type { MutationSite } from './contracts/ports/eval/mutationSite.ts';
 export type { MutationGateReport } from './contracts/ports/eval/mutationGateReport.ts';
 // P1-F 检索增强与投毒防御（2026-12）。
 export { ContextualPrefixBuilder } from './foundation/contextualPrefixBuilder.ts';
-export { RetrievalFusion } from './kernel/retrieval/retrievalFusion.ts';
-export { RetrievalPoisoningGate } from './kernel/util/retrievalPoisoningGate.ts';
-export { RetrievalAblation } from './kernel/retrieval/retrievalAblation.ts';
+export { RetrievalFusion, RetrievalAblation } from './kernel/context/api/experiments.ts';
+export { RetrievalPoisoningGate } from './kernel/util/api/retrieval.ts';
 export type { ContextualPrefixOptions } from './contracts/ports/retrieval/contextualPrefixOptions.ts';
 export type { GateCandidate } from './contracts/ports/retrieval/gateCandidate.ts';
 export type { RetrievalGatePolicy } from './contracts/ports/retrieval/retrievalGatePolicy.ts';

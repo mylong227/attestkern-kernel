@@ -27,7 +27,7 @@ WorkspaceTrustDecision,
 WorkspaceTrustIgnoredKey,
 WorkspaceTrustSource,
 } from '../../contracts/ports/config/workspaceTrust.ts';
-import { ReportTexts } from '../util/reportTexts/reportTexts.ts';
+import { ReportTexts } from '../util/api/reports.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import type { WorkspaceTrustResolveOptions } from "./workspaceTrust/workspaceTrustResolveOptions.ts";
 import { workspaceTrustResolver } from './workspaceTrustResolver.ts';

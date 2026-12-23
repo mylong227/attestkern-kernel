@@ -5,7 +5,7 @@ import { APPROVAL_SOURCE_CAPFLOW_CONFIRM } from '../../../contracts/ports/runtim
 import { createHash } from 'node:crypto';
 import { Jcs } from '../../../foundation/jcs.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
-import { commandCanonicalizer } from '../../util/commandCanonicalizer.ts';
+import { commandCanonicalizer } from '../../util/api/commandSyntax.ts';
 import type { CachedApprovalOptions } from "./cachedApproval/cachedApprovalOptions.ts";
 export type { CachedApprovalOptions } from "./cachedApproval/cachedApprovalOptions.ts";
 

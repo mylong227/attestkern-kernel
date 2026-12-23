@@ -1,5 +1,5 @@
 import type { ResolvedAdapterDefaults } from '../../contracts/ports/util/resolvedAdapterDefaults.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import { builtinDefaults } from './builtinDefaults.ts';
 import type { ModelAdapterDefaults } from "./endpointDefaults/modelAdapterDefaults.ts";
 export type { ModelAdapterDefaults } from "./endpointDefaults/modelAdapterDefaults.ts";
@@ -84,7 +84,7 @@ export class EndpointDefaults {
    */
   public resolveAdapter(
     id: string,
-    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
+    env: Readonly<Record<string, string | undefined>> = adapterEnvironment.current(),
   ): ResolvedAdapterDefaults | undefined {
     const record = this.adapters.get(id);
     if (record === undefined) {
@@ -109,7 +109,7 @@ export class EndpointDefaults {
    */
   public urlOf(
     id: string,
-    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
+    env: Readonly<Record<string, string | undefined>> = adapterEnvironment.current(),
   ): string {
     const record = this.services.get(id);
     if (record === undefined) {

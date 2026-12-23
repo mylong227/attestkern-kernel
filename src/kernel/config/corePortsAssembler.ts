@@ -1,30 +1,26 @@
-import { DenyEscalation } from '../adapters/escalation/denyEscalation.ts';
-import { AdapterCombinationGuard } from '../security/adapterCombinationGuard.ts';
-import { ConsoleEventPort } from '../adapters/event/consoleEventPort.ts';
-import { MemoryPlan } from '../adapters/plan/memoryPlan.ts';
-import { Bm25MemoryIndex } from '../adapters/retrieval/bm25MemoryIndex.ts';
-import { LinuxLandlockSandbox } from '../adapters/sandbox/linuxLandlockSandbox.ts';
-import { MacOsSeatbeltSandbox } from '../adapters/sandbox/macosSeatbeltSandbox.ts';
-import { PolicySandbox } from '../adapters/sandbox/policySandbox.ts';
-import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
-import { WindowsNativeSandbox } from '../adapters/sandbox/windowsNativeSandbox.ts';
-import { MemoryTodo } from '../adapters/todo/memoryTodo.ts';
-import { ToolResultSpiller } from '../context/toolResultSpiller.ts';
-import { FAIL_CLOSED_ELEVATED_SANDBOX } from '../core/toolGate.ts';
-import { TurnDiffTracker } from '../core/turnDiffTracker.ts';
-import { TraceExporterAssembly } from '../observability/traceExporterAssembly.ts';
-import { ToolDiscovery } from '../search/toolDiscovery.ts';
-import { log } from '../util/logger.ts';
+import { DenyEscalation } from '../security/install/approval.ts';
+import { AdapterCombinationGuard, ContextTaintEvaluator, ToolRiskScorerPort } from '../security/install/policies.ts';
+import { ConsoleEventPort } from '../receipts/install/events.ts';
+import { MemoryPlan, MemoryTodo } from '../adapters/tool/install/turn.ts';
+import { Bm25MemoryIndex, ToolResultSpiller, ToolDiscovery } from '../context/install/search.ts';
+import {
+  LinuxLandlockSandbox,
+  MacOsSeatbeltSandbox,
+  SandboxCapabilityTable,
+  WindowsNativeSandbox,
+} from '../security/install/sandboxes.ts';
+import { PolicySandbox } from '../security/api/sandbox.ts';
+import { FAIL_CLOSED_ELEVATED_SANDBOX } from '../core/api/toolPolicy.ts';
+import { TurnDiffTracker, CalibratedApprovalPort } from '../core/install/turn.ts';
+import { TraceExporterAssembly } from '../observability/install/tracing.ts';
+import { log } from '../util/api/logging.ts';
 import { ConfigError } from './configError.ts';
 
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { CalibratedApprovalPort } from '../core/loop/stepCalibratedApproval/calibratedApprovalPort.ts';
-import { AutonomyCalibrator } from '../security/autonomyCalibrator.ts';
-import { ContextTaintEvaluator } from '../security/contextTaintEvaluator.ts';
-import { ToolRiskScorerPort } from '../security/toolRiskScorerPort.ts';
+import { AutonomyCalibrator } from '../security/api/risk.ts';
 import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
 import { configBuilder } from './configBuilder.ts';
 import type { CorePortsAssembly } from "./corePortsAssembler/corePortsAssembly.ts";

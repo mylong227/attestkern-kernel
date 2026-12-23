@@ -20,10 +20,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test, vi } from 'vitest';
 
-import { ArrayAt } from '../../../../src/kernel/util/arrayAt.ts';
+import { ArrayAt } from '../../../../src/foundation/arrayAt.ts';
 import { builtinDefaults } from '../../../../src/kernel/util/builtinDefaults.ts';
 import { BuiltinDefaults } from '../../../../src/kernel/util/builtinDefaults.ts';
-import { CanonicalOrder } from '../../../../src/kernel/util/canonicalOrder.ts';
+import { CanonicalOrder } from '../../../../src/foundation/canonicalOrder.ts';
 import { FileReadLimit } from '../../../../src/kernel/util/fileReadLimit.ts';
 import { JsonlBoundedLog } from '../../../../src/kernel/util/jsonlBoundedLog.ts';
 import { JsonlLines } from '../../../../src/kernel/util/jsonlLines.ts';

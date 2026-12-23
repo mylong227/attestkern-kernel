@@ -14,7 +14,7 @@ import { PassAtKEstimator } from './passAtKEstimator.ts';
 import { StratifiedBootstrapEstimator } from './stratifiedBootstrapEstimator.ts';
 import { EvalBudgetProfilePolicy } from './evalBudgetProfilePolicy.ts';
 import { TrajectoryRules } from '../trajectoryScorer/trajectoryRules.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import type { EvalGateEvidence } from '../../../contracts/ports/eval/evalGateEvidence.ts';
 import type { Trajectory } from '../trajectoryScorer/trajectory.ts';
 

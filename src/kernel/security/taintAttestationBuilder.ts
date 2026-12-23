@@ -1,9 +1,7 @@
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
-import type { TaintAttestation } from '../../contracts/ports/security/contextTaint/taintAttestation.ts';
-import type { TaintProblem } from '../../contracts/ports/security/contextTaint/taintProblem.ts';
-import type { TaintSignature } from '../../contracts/ports/security/contextTaint/taintSignature.ts';
-import type { TaintVerdict } from '../../contracts/ports/security/contextTaint/taintVerdict.ts';
-import type { BuildTaintAttestationInput } from '../../contracts/ports/security/contextTaint/buildTaintAttestationInput.ts';
+import type {
+  BuildTaintAttestationInput, TaintAttestation, TaintProblem, TaintSignature, TaintVerdict,
+} from '../../contracts/ports/security/contextTaint/attestation.ts';
 import { Jcs } from '../../foundation/jcs.ts';
 export type { BuildTaintAttestationInput } from "../../contracts/ports/security/contextTaint/buildTaintAttestationInput.ts";
 

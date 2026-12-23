@@ -1,12 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, join, relative, resolve, sep } from 'node:path';
-import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
-import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
-import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
-import { ENV, KernelEnv } from '../../config/kernelEnv.ts';
-import { PathBoundary } from '../../util/pathBoundary.ts';
-import { PosixShell } from '../../util/posixShell.ts';
+import type { SandboxPort, SandboxAction, SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
+import { ENV } from '../../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
+import { PathBoundary } from '../../util/api/boundary.ts';
+import { PosixShell } from '../../util/api/commands.ts';
 import type { ContainerSandboxOptions } from "./containerSandbox/containerSandboxOptions.ts";
 import { HostCommandBuilder } from './hostCommandBuilder.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
@@ -252,7 +251,7 @@ export class ContainerSandbox implements SandboxPort {
    * @returns 镜像名。
    */
   private static imageFromEnv(): string {
-    const configured = KernelEnv.raw(ENV.containerImage);
+    const configured = adapterEnvironment.raw(ENV.containerImage);
     return configured !== undefined && configured.trim() !== '' ? configured : DEFAULT_IMAGE;
   }
 
@@ -264,7 +263,7 @@ export class ContainerSandbox implements SandboxPort {
    * @returns 运行时命令名（找不到任何候选时仍返回 `docker`，让后续探测给出可行动失败）。
    */
   private static resolveDockerBin(): string {
-    const configured = KernelEnv.raw(ENV.containerBin);
+    const configured = adapterEnvironment.raw(ENV.containerBin);
     if (configured !== undefined && configured.trim() !== '') {
       return configured;
     }
@@ -285,7 +284,7 @@ export class ContainerSandbox implements SandboxPort {
    */
   private static commandOnPath(
     command: string,
-    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
+    env: Readonly<Record<string, string | undefined>> = adapterEnvironment.current(),
   ): boolean {
     const dirs = (env['PATH'] ?? '').split(delimiter).filter((dir) => dir !== '');
     const suffixes = process.platform === 'win32' ? ['', '.exe', '.cmd', '.bat'] : [''];

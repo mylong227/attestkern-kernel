@@ -1,6 +1,6 @@
 import type { InTotoDigest } from '../../../contracts/ports/receipts/inTotoDigest.ts';
 import type { InTotoStatement } from '../../../contracts/ports/receipts/inTotoStatement.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 /** in-toto Statement v1 的唯一形状守卫与 DSSE payloadType 常量。 */
 export class InTotoStatements {

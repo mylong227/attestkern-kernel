@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { BundleDecoder } from './bundleDecoder.ts';
 import type { BundleReadResult } from './bundleCodec/bundleReadResult.ts';
 

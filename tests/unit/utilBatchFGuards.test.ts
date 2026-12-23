@@ -13,7 +13,7 @@ import { join, parse } from 'node:path';
 import { afterAll, test } from 'vitest';
 
 import { builtinDefaults } from '../../src/kernel/util/builtinDefaults.ts';
-import { DigestEquals } from '../../src/kernel/util/digestEquals.ts';
+import { DigestEquals } from '../../src/foundation/digestEquals.ts';
 import { HashChain } from '../../src/kernel/util/hashChain.ts';
 import { HarnessTexts } from '../../src/kernel/util/harnessTexts/harnessTexts.ts';
 import { harnessTextsShape } from '../../src/kernel/util/harnessTexts/harnessTextsValues.ts';

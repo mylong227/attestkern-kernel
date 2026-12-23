@@ -4,12 +4,12 @@ import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory/
 import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memoryExtractor/memoryExtractorPort.ts';
 import type { ModelPort, ModelRequest } from '../../../contracts/ports/model/model.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
-import { log } from '../../util/logger.ts';
-import { ReasoningBudget } from '../../util/reasoningBudget.ts';
-import { StepCancellation } from '../../core/loop/stepCancellation.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { HarnessTexts } from '../../util/api/messages.ts';
+import { log } from '../../util/api/logging.ts';
+import { ReasoningBudget } from '../../util/api/tokens.ts';
+import { StepCancellation } from '../../../foundation/stepCancellation.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 import { MemoryGovernance } from './memoryGovernance.ts';
 import type { MemoryExtractorOptions } from "./memoryExtractor/memoryExtractorOptions.ts";

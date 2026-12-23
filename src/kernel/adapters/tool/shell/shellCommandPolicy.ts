@@ -15,10 +15,11 @@
  * 只有 audit 时名单只用于审计记录。
  */
 
-import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
-import type { EnvName } from '../../../config/kernelEnv.ts';
-import { log } from '../../../util/logger.ts';
-import { ShellInterpreter } from '../../../util/shellInterpreter.ts';
+import { ENV } from '../../../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
+import type { EnvName } from '../../../../contracts/ports/config/envName.ts';
+import { log } from '../../../util/api/logging.ts';
+import { ShellInterpreter } from '../../../util/api/interpreter.ts';
 import type { ShellCommandPlan } from './shellCommandParser.ts';
 import { ShellCommandParser } from './shellCommandParser.ts';
 import type { ShellPolicyMode } from "./shellCommandPolicy/shellPolicyMode.ts";
@@ -69,7 +70,7 @@ export class ShellCommandPolicy {
    * @param options 策略选项（模式/替换开关/程序名单，全有安全默认）。
    */
   public constructor(options: ShellCommandPolicyOptions = {}) {
-    this.mode = options.mode ?? (KernelEnv.raw(ENV.shellPolicy) === 'enforce' ? 'enforce' : 'audit');
+    this.mode = options.mode ?? (adapterEnvironment.raw(ENV.shellPolicy) === 'enforce' ? 'enforce' : 'audit');
     this.denySubstitution = options.denySubstitution ?? true;
     const deny = options.denyPrograms ?? ShellCommandPolicy.listFromEnv(ENV.shellDeny);
     const allow = options.allowPrograms ?? ShellCommandPolicy.listFromEnv(ENV.shellAllow);
@@ -93,7 +94,7 @@ export class ShellCommandPolicy {
    * @returns 名单；未配置或全空时为 undefined。
    */
   private static listFromEnv(name: EnvName): readonly string[] | undefined {
-    const raw = KernelEnv.raw(name);
+    const raw = adapterEnvironment.raw(name);
     if (raw === undefined) return undefined;
     const values = raw.split(',').map((value) => value.trim()).filter((value) => value !== '');
     return values.length === 0 ? undefined : values;
@@ -130,7 +131,7 @@ export class ShellCommandPolicy {
     }
     for (const name of effective) {
       // SEC-02：一旦配置了网络白名单，shell 子进程的带外通道必须一起收口（不能只包 fetch）。
-      if (KernelEnv.raw(ENV.networkAllow) !== undefined && NETWORK_PROGRAMS.has(name)) {
+      if (adapterEnvironment.raw(ENV.networkAllow) !== undefined && NETWORK_PROGRAMS.has(name)) {
         return (
           `命令被工具层策略拒绝：\`${String(name)}\` 属带外网络通道，不在 fetch 守卫覆盖范围内；` +
           `请在白名单内使用受管 fetch，或改用 wget/curl 之外的工具。`

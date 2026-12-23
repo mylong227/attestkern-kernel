@@ -20,8 +20,8 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolPort } from '../../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
-import { ErrorMessage } from '../../../util/errorMessage.ts';
-import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
+import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
 import { MutationTargets } from './mutationTargets.ts';
 import { StackFrameParser } from './stackFrameParser.ts';
 import { TestEvidenceVerdict } from './testEvidenceVerdict.ts';

@@ -11,7 +11,7 @@ import type { PatchApplierResult } from "./patchApplier/patchApplierResult.ts";
 import type { MultiApplyResult } from "./patchApplier/multiApplyResult.ts";
 import type { MatchLevel } from "./patchApplier/matchLevel.ts";
 import type { ApplyContext } from "./patchApplier/applyContext.ts";
-import { UnifiedDiffTargets } from '../../../util/unifiedDiffTargets.ts';
+import { UnifiedDiffTargets } from '../../../util/api/patch.ts';
 
 /** 单文件行数上限（防超大文件把 ±偏移搜索拖成线性爆炸）。 */
 const SEARCH_WINDOW_LINES = 200;

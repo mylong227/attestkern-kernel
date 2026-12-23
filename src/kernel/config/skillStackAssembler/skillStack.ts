@@ -1,4 +1,4 @@
-import { SkillRegistry } from "../../skill/skillRegistry.ts";
+import { SkillRegistry } from "../../skill/install/registry.ts";
 
 /**
  * 技能栈切片：直接并入 `ResolvedConfig` 的字段子集。

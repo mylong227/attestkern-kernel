@@ -1,13 +1,14 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import { BUNDLED_PLUGINS } from './bundledRegistry.ts';
 import { Manifest, type PluginDescriptor, type PluginManifest } from './manifest.ts';
 import type { PluginRegistryOptions } from "./pluginRegistry/pluginRegistryOptions.ts";
 import { registryTransport } from './registrySourcesShared.ts';
 import { PluginSignature } from './pluginSignature.ts';
 import { PluginTrustStore } from './pluginTrustStore.ts';
-import { log } from '../util/logger.ts';
+import { log } from '../util/api/logging.ts';
 import {
 BundledSource,
 DEFAULT_REGISTRY_URL,
@@ -47,7 +48,7 @@ export class PluginRegistry {
     // R18（PLAN-2026-11-M E8）：缺省 registryUrl 为空 ⇒ **仅本地源**（占位域名不可达，
     // 缺省不再构造必死的 RemoteHttpSource）；显式 registryUrl / ATTESTKERN_REGISTRY_URL 才启用远程。
     const resolvedRegistryUrl =
-      options.registryUrl ?? KernelEnv.raw(ENV.registryUrl) ?? DEFAULT_REGISTRY_URL;
+      options.registryUrl ?? adapterEnvironment.raw(ENV.registryUrl) ?? DEFAULT_REGISTRY_URL;
     (options as { registryUrl: string }).registryUrl = resolvedRegistryUrl;
 
     this.sources = options.sources ?? [

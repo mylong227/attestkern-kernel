@@ -22,7 +22,7 @@
  */
 import { parentPort, workerData, type MessagePort } from 'node:worker_threads';
 import { createContext, Script } from 'node:vm';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import type { IsolationVmWorkerData } from './isolationVmWorker/isolationVmWorkerData.ts';
 import type { IsolationVmWorkerMessage } from './isolationVmWorker/isolationVmWorkerMessage.ts';
 

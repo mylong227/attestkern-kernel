@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
-import { ENV, KernelEnv } from "../../config/kernelEnv.ts";
+import { ENV } from '../../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import type { LongTaskCliOptions } from "./longTaskCliOptions.ts";
 import type { LongTaskSpec } from "./longTaskSpec.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
@@ -79,7 +80,7 @@ export class LongTaskRunPlan {
    * @param env 进程环境（缺省 `process.env`）。
    * @returns skip 理由；有 key 时 undefined。
    */
-  public static skipReason(env: NodeJS.ProcessEnv = KernelEnv.current()): string | undefined {
+  public static skipReason(env: NodeJS.ProcessEnv = adapterEnvironment.current()): string | undefined {
     const key = env[ENV.apiKey];
     if (typeof key === 'string' && key.trim() !== '') return undefined;
     return `ATTESTKERN_API_KEY 未设置（显式 skipped，不用 mock 冒充真实长任务跑分）`;

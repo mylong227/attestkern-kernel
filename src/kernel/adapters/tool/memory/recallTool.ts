@@ -4,11 +4,11 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { LongTermMemoryPort } from '../../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
-import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
-import { MemoryGovernance } from '../../memory/memoryGovernance.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
-import { Shape } from '../../../util/shapeGuard/shape.ts';
-import { RetrievalPoisoningGate } from '../../../util/retrievalPoisoningGate.ts';
+import { RetrievalLimits } from '../../../util/api/spectrum.ts';
+import { MemoryGovernance } from '../../../context/api/memory.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
+import { Shape } from '../../../../foundation/shape/shape.ts';
+import { RetrievalPoisoningGate } from '../../../util/api/retrieval.ts';
 
 /** 默认召回条数。 */
 const DEFAULT_RECALL_LIMIT = 5;

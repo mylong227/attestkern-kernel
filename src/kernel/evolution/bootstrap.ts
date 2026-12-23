@@ -1,4 +1,4 @@
-import { ArrayAt } from '../util/arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 import type { BootstrapResult } from "./bootstrap/bootstrapResult.ts";
 
 /**

@@ -2,10 +2,10 @@ import { execFile } from 'node:child_process';
 import { lstat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { KernelEnv } from '../../config/kernelEnv.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { log } from '../../util/logger.ts';
-import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { log } from '../../util/api/logging.ts';
+import { WorkspaceGuard } from '../../util/api/workspace.ts';
 import type { FileSnapshot } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshot.ts';
 import type { FileSnapshotEntry } from '../../../contracts/ports/tool/workspaceSnapshot/fileSnapshotEntry.ts';
 import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
@@ -26,7 +26,7 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
 
   /** git 子进程环境：只带系统变量，不继承宿主密钥。 */
   private static gitEnv(): NodeJS.ProcessEnv {
-    return { ...KernelEnv.childProcess(), GIT_CONFIG_NOSYSTEM: '1', GIT_OPTIONAL_LOCKS: '0' };
+    return { ...adapterEnvironment.childProcess(), GIT_CONFIG_NOSYSTEM: '1', GIT_OPTIONAL_LOCKS: '0' };
   }
 
   /** 适配器名，与端口契约一致：固定为 'git'。 */

@@ -1,4 +1,4 @@
-import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
@@ -17,10 +17,10 @@ import type { WorkflowResult } from '../../workflowTypes/workflowResult.ts';
 import { RUN_WORKFLOW_TOOL_NAME } from '../../workflowToolNames.ts';
 import { WorkflowIsolatedRun } from '../../workflowIsolatedRun.ts';
 import type { SubagentExecutionPorts } from '../../../../contracts/ports/subagent/subagentExecutionPorts.ts';
-import { ToolOutputLeak } from '../../../core/loop/toolOutputLeak.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
-import { HarnessTexts } from '../../../util/harnessTexts/harnessTexts.ts';
-import { log } from '../../../util/logger.ts';
+import { ToolOutputLeak } from '../../../core/api/toolPolicy.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
+import { HarnessTexts } from '../../../util/api/messages.ts';
+import { log } from '../../../util/api/logging.ts';
 
 /** 模型面 run_workflow 工具：派生一次进程内 DAG 工作流（多步依赖编排 + 受控条件 + 断点续跑）。 */
 export class RunWorkflowTool {

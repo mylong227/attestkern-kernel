@@ -3,7 +3,7 @@ import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ScratchpadPort } from '../../../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /** read 动作缺省取的条数（与 ScratchpadPort.recent 的端口缺省一致）。 */
 const DEFAULT_READ_K = 10;

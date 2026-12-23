@@ -1,5 +1,5 @@
 import type { WorkerRegistryPort } from '../../contracts/ports/worker/workerRegistryPort.ts';
-import { ParallelMap } from '../util/concurrency/parallelMap.ts';
+import { ParallelMap } from '../util/api/scheduling.ts';
 import type { WorkerResult } from '../../contracts/ports/worker/worker.ts';
 import type { DelegateTask } from "./workerOrchestrator/delegateTask.ts";
 export type { DelegateTask } from "./workerOrchestrator/delegateTask.ts";

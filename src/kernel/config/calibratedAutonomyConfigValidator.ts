@@ -11,7 +11,7 @@ import type { FactoryDefaults } from "./calibratedAutonomyConfigValidator/factor
 import type { ResolvedCalibratedAutonomy } from "./calibratedAutonomyConfigValidator/resolvedCalibratedAutonomy.ts";
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
 const FACTORY: FactoryDefaults = ConfigSectionGuard.loadDefaults(

@@ -1,7 +1,7 @@
 import { lstatSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { runtimeLimits } from '../util/api/limits.ts';
 import type { TmpEntry } from "./tmpSweep/tmpEntry.ts";
 import type { TmpSweepOptions } from "./tmpSweep/tmpSweepOptions.ts";
 import type { TmpSweepReport } from "./tmpSweep/tmpSweepReport.ts";

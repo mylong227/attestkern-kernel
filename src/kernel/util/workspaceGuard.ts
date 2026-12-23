@@ -1,7 +1,7 @@
 import { PathTraversalError } from './pathTraversalError.ts';
 import { realpathSync, existsSync } from 'node:fs';
 import { resolve, sep, dirname } from 'node:path';
-import { FileErrorCode } from './fileErrorCode.ts';
+import { FileErrorCode } from '../../foundation/fileErrorCode.ts';
 
 /** 路径越界 / 符号链接逃逸错误。 */
 

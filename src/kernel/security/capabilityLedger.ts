@@ -1,6 +1,6 @@
 import type { SourceCapability } from '../../contracts/ports/security/capflow/sourceCapability.ts';
 import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
-import { ToolOutputTrust } from '../util/toolOutputTrust.ts';
+import { ToolOutputTrust } from '../util/api/toolPolicy.ts';
 
 /**
  * 能力台账（M59 CapFlow）：会话级来源能力集合——CapFlow 的结构化事实源。

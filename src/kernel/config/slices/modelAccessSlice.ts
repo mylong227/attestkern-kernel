@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import { ConfigSlice } from '../schema/configSlice.ts';
-import { DEFAULT_RETRY_POLICY } from '../../adapters/model/retryingModel.ts';
-import { DEFAULT_FAILURE_THRESHOLD, DEFAULT_OPEN_MS } from '../../util/concurrency/circuitBreaker.ts';
+import { DEFAULT_RETRY_POLICY } from '../../adapters/model/install/routing.ts';
+import { DEFAULT_FAILURE_THRESHOLD, DEFAULT_OPEN_MS } from '../../util/api/resilience.ts';
 
 /**
  * 模型访问配置切片：重试与熔断的开关/参数（阶段 1 首条垂直链）。

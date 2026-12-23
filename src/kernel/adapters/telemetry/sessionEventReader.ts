@@ -15,7 +15,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { SessionArchiveLayout } from '../../util/sessionArchiveLayout.ts';
+import { SessionArchiveLayout } from '../../util/api/sessionArchive.ts';
 import type { SessionEventReaderPort } from "./sessionEventReader/sessionEventReaderPort.ts";
 
 /** 合法的会话 id 形态（与 `SessionArchiveLayout.mainFileOf` 同一口径）。 */

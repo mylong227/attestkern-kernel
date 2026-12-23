@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { KernelEnv } from '../../config/kernelEnv.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 
 /** 只检查 PATH 上的命令文件，不启动子进程。 */
 export class SandboxCommandProbe {
@@ -25,4 +25,4 @@ export class SandboxCommandProbe {
   }
 }
 
-export const sandboxCommandProbe = new SandboxCommandProbe(existsSync, () => KernelEnv.current());
+export const sandboxCommandProbe = new SandboxCommandProbe(existsSync, () => adapterEnvironment.current());

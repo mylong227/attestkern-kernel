@@ -1,6 +1,6 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
-import { ConcurrencyLimiter } from '../util/concurrency/concurrencyLimiter.ts';
+import { ConcurrencyLimiter } from '../util/api/scheduling.ts';
 
 /**
  * @beta

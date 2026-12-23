@@ -12,8 +12,8 @@ import type { PolicyEffect } from '../../../../contracts/ports/runtime/policy/po
 import type { PolicyPort } from '../../../../contracts/ports/runtime/policy/policyPort.ts';
 import type { PolicyRule } from '../../../../contracts/ports/runtime/policy/policyRule.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { SafePolicyEvaluator } from '../../policy/safePolicyEvaluator.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { SafePolicyEvaluator } from '../../../security/api/evaluation.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /**
  * @beta

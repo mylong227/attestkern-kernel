@@ -14,8 +14,8 @@
 import { randomBytes } from 'node:crypto';
 import type { ReceiptAnchor } from '../../../contracts/ports/receipts/actionReceipt.ts';
 import type { AnchorPort } from '../../../contracts/ports/receipts/anchorPort.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { log } from '../../util/logger.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { log } from '../../util/api/logging.ts';
 import type { Rfc3161AnchorOptions } from "./rfc3161Anchor/rfc3161AnchorOptions.ts";
 import { Rfc3161TokenParser } from './rfc3161TokenParser.ts';
 export type { Rfc3161AnchorOptions } from "./rfc3161Anchor/rfc3161AnchorOptions.ts";

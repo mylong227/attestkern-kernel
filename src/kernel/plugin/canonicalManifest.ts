@@ -1,4 +1,4 @@
-import { Canonical } from '../context/canonical.ts';
+import { Canonical } from '../../foundation/canonical.ts';
 
 /**
  * 清单规范化（2026-10-21 从 `PluginBundler` 拆出，供 bundle 与插件安装验签共用）。

@@ -6,9 +6,9 @@ import type { Duplex } from 'node:stream';
 import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
 import { NetworkEgressGuard } from './networkEgressGuard.ts';
 import { EgressBlockedError } from './egressBlockedError.ts';
-import { log } from '../../util/logger.ts';
-import { builtinDefaults } from '../../util/builtinDefaults.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { log } from '../../util/api/logging.ts';
+import { builtinDefaults } from '../../util/api/defaults.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { ConfigError } from '../../../contracts/errors/configError.ts';
 
 /** 白名单出口代理：HTTP 中转与透明 CONNECT，凭证只在代理层注入。 */

@@ -1,4 +1,4 @@
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 
 /**

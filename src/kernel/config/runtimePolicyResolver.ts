@@ -1,8 +1,8 @@
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import { ConfigError } from '../../contracts/errors/configError.ts';
-import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
-import { RuntimeFlags } from '../core/runtimeFlags.ts';
-import { log } from '../util/logger.ts';
+import { EnforcementModeResolver } from '../util/api/enforcement.ts';
+import { RuntimeFlags } from '../core/api/policy.ts';
+import { log } from '../util/api/logging.ts';
 import { runtimePolicySlice } from './slices/runtimePolicySlice.ts';
 
 /** 在启动边界解释旧环境值。保留空串、0 和小数在各键上的不同含义。 */

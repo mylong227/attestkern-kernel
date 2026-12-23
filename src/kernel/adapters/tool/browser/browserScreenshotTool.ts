@@ -27,16 +27,17 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import type { ImageResizerPort } from "./browserScreenshotTool/imageResizerPort.ts";
 import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits/browserLimits.ts';
 import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
-import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
-import { log } from '../../../util/logger.ts';
-import { runtimeLimits } from '../../../util/runtimeLimits.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
-import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import { ENV } from '../../../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
+import { log } from '../../../util/api/logging.ts';
+import { runtimeLimits } from '../../../util/api/limits.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
+import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
+import { WorkspaceGuard } from '../../../util/api/workspace.ts';
 import type {
 BrowserAvailabilityInput,
 BrowserAvailabilityReport,
@@ -162,7 +163,7 @@ export class BrowserScreenshotTool {
   ) {
     this.limits = options.limits;
     this.resizer = options.resizer;
-    const useCdp = KernelEnv.raw(ENV.browserEngine) === 'cdp';
+    const useCdp = adapterEnvironment.raw(ENV.browserEngine) === 'cdp';
     this.factory = options.factory ?? (() => useCdp
       ? BrowserScreenshotTool.cdpSession(options.limits, options.ssrf)
       : BrowserScreenshotTool.playwrightSession(options.limits, options.ssrf, options.chromiumSandbox));

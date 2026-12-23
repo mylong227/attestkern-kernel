@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { CanonicalManifest } from '../../src/kernel/plugin/canonicalManifest.ts';
-import { DigestEquals } from '../../src/kernel/util/digestEquals.ts';
+import { DigestEquals } from '../../src/foundation/digestEquals.ts';
 
 test('CanonicalManifest.of：剔除签名字段 + 每层键排序 + undefined 省略', () => {
   const value = {

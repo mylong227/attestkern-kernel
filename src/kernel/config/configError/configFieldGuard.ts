@@ -1,8 +1,8 @@
 import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS, ZERO_ALLOWED_FIELDS } from "../configFieldSpecs.ts";
 import { NETWORK_EGRESS_FIELDS, NETWORK_EGRESS_SHAPE } from '../schema/networkEgressShape.ts';
 import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
-import { Shape } from "../../util/shapeGuard/shape.ts";
-import type { ShapeCheck } from "../../util/shapeGuard/shapeCheck.ts";
+import { Shape } from "../../../foundation/shape/shape.ts";
+import type { ShapeCheck } from "../../../foundation/shape/shapeCheck.ts";
 import { ConfigError } from "../../../contracts/errors/configError.ts";
 import { ConfigSliceFieldGuard } from "./configSliceFieldGuard.ts";
 

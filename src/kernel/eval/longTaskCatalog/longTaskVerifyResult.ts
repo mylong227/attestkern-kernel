@@ -1,4 +1,4 @@
-import { type VerifyCommandOutcome } from "../../util/verifyCommandRunner.ts";
+import { type VerifyCommandOutcome } from "../../util/api/process.ts";
 
 /** 验证执行结果（在通用命令结果上补充命令文本）。 */
 export interface LongTaskVerifyResult extends VerifyCommandOutcome {

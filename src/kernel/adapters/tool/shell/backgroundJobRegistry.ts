@@ -18,7 +18,7 @@
 import { spawn } from 'node:child_process';
 import { closeSync, fstatSync, mkdirSync, openSync, readSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { log } from '../../../util/logger.ts';
+import { log } from '../../../util/api/logging.ts';
 import type { BackgroundJob } from "./backgroundJobRegistry/backgroundJob.ts";
 import type { BackgroundJobStartOptions } from "./backgroundJobRegistry/backgroundJobStartOptions.ts";
 import { ProcessTreeKiller } from './processTreeKiller.ts';

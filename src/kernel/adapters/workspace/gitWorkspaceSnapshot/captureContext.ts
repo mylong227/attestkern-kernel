@@ -1,4 +1,4 @@
-import type { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import type { WorkspaceGuard } from '../../../util/api/workspace.ts';
 import type { CaptureBudget } from "./captureBudget.ts";
 
 /** 一次捕获的上下文（根、预算、真实路径守卫）。 */

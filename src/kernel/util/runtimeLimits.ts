@@ -6,9 +6,9 @@ import type { LimitEntry } from '../../contracts/ports/config/runtimeLimits/limi
 import type { z } from 'zod';
 import {
   LEGACY_LIMIT_ENV, LIMIT_ENTRY_KEYS, LIMIT_ENV_NAME, LIMIT_SCHEMA, LIMIT_SECTIONS, RuntimeLimitsSlice,
-} from '../config/schema/runtimeLimitsSlice.ts';
+} from '../config/schema/api/limits.ts';
 import { log } from './logger.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import { builtinDefaults } from './builtinDefaults.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
@@ -27,7 +27,7 @@ export class RuntimeLimits {
   /** 优先级为显式配置、环境、实例数据默认值。未知键与非法显式值在入口拒绝。 */
   public resolve(
     config?: RuntimeLimitsConfig,
-    env: Readonly<NodeJS.ProcessEnv> = KernelEnv.current(),
+    env: Readonly<NodeJS.ProcessEnv> = adapterEnvironment.current(),
   ): ResolvedRuntimeLimits {
     return this.parse(this.inputs(config, env));
   }
@@ -35,7 +35,7 @@ export class RuntimeLimits {
   /** 独立 HTTP 服务仅消费 HTTP 限额，不因其它模块的环境值启动失败。 */
   public httpMaxConnections(
     config?: RuntimeLimitsConfig,
-    env: Readonly<NodeJS.ProcessEnv> = KernelEnv.current(),
+    env: Readonly<NodeJS.ProcessEnv> = adapterEnvironment.current(),
   ): number {
     return this.parse(this.inputs({ http: config?.http }, env, 'http')).http.maxConnections;
   }

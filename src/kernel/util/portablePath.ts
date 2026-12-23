@@ -22,7 +22,7 @@
  * 由调用方回落并如实说明。
  */
 import { homedir } from 'node:os';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 
 /**
  * 可移植路径工具（纯静态）：expand 展开模板、compact 压回家目录相对形态。
@@ -39,7 +39,7 @@ export class PortablePath {
     const text = raw.trim();
     if (text === '') return text;
     const base = home ?? PortablePath.defaultHome();
-    const vars = env ?? KernelEnv.current();
+    const vars = env ?? adapterEnvironment.current();
     let out = text;
     // `~` 只在**开头**展开（路径中间的 `~` 是普通字符，不当家目录替换）。
     if (out === '~') return PortablePath.normalize(base);

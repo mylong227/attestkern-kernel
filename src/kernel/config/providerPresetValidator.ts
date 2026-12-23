@@ -1,4 +1,4 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { providerPresets } from './providerPresets.ts';
 

@@ -1,4 +1,4 @@
-import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
+import { Ed25519PublicKey } from '../../foundation/ed25519PublicKey.ts';
 import type { DelegationVerifierPort } from '../../contracts/ports/runtime/delegation/delegationVerifierPort.ts';
 
 /**

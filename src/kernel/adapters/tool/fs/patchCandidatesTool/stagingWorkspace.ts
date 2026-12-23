@@ -2,9 +2,9 @@ import { constants, existsSync, symlinkSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { ErrorMessage } from '../../../../util/errorMessage.ts';
-import { log } from '../../../../util/logger.ts';
-import { WorkspaceGuard } from '../../../../util/workspaceGuard.ts';
+import { ErrorMessage } from '../../../../../foundation/errorMessage.ts';
+import { log } from '../../../../util/api/logging.ts';
+import { WorkspaceGuard } from '../../../../util/api/workspace.ts';
 
 /**
  * `patch_candidates` 的**隔离试验工作区**（copy-on-write 的简化实现）。

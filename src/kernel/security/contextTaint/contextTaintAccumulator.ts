@@ -1,5 +1,5 @@
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { ToolOutputTrust } from "../../util/toolOutputTrust.ts";
+import { ToolOutputTrust } from "../../util/api/toolPolicy.ts";
 import type { ContentTrustTier } from '../../../contracts/ports/security/trustTier.ts';
 
 /** 累加器只负责事件顺序与游标，污点状态及重建由调用方提供。 */

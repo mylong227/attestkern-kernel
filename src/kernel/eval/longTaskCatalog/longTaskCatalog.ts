@@ -5,7 +5,7 @@ import type { LongTaskTier } from "../longTaskCatalog/longTaskTier.ts";
 import type { LongTaskValidation } from "../longTaskCatalog/longTaskValidation.ts";
 import { ID_PATTERN, MAX_MAX_TOKENS, MAX_TIMEOUT_MS, MIN_MAX_TOKENS, MIN_TIMEOUT_MS } from "./longTaskCatalogValues.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 
 export class LongTaskCatalog {
   private readonly files: Pick<typeof import('node:fs'), 'existsSync' | 'readFileSync' | 'readdirSync' | 'statSync'>;

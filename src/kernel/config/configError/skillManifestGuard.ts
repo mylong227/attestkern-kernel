@@ -1,5 +1,5 @@
 import { ENV, KernelEnv } from "../kernelEnv.ts";
-import { SkillManifestSigner } from "../../skill/skillManifestSigner.ts";
+import { SkillManifestSigner } from "../../skill/install/registry.ts";
 import { ConfigError } from "../../../contracts/errors/configError.ts";
 import type { SkillSignatureState } from "./skillSignatureState.ts";
 

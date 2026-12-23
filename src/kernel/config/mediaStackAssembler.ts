@@ -1,10 +1,10 @@
-import { gifFrames, RoutingFrameExtractor, videoFrames } from '../adapters/media/routingFrameExtractor.ts';
+import { gifFrames, RoutingFrameExtractor, videoFrames } from '../adapters/media/install/routing.ts';
 import { MediaConfigResolver } from './mediaConfigResolver.ts';
 import type { MediaAnalysisConfig } from './mediaConfigResolver.ts';
 import type { MediaStack } from '../../contracts/ports/media/mediaStack.ts';
 
 export type { MediaStack } from '../../contracts/ports/media/mediaStack.ts';
-import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { runtimeLimits } from '../util/api/limits.ts';
 import { KernelEnv } from './kernelEnv.ts';
 
 /**
@@ -46,10 +46,7 @@ export class MediaStackAssembler {
     const options = MediaConfigResolver.resolve(config, env);
     const concurrency = processConcurrency ?? runtimeLimits.resolve(undefined, env).media.processConcurrency;
     const createGif = async (): Promise<MediaStack['extractor']> => {
-      const [{ GifFrameExtractor }, { FrameEncoder }] = await Promise.all([
-        import('../adapters/media/gifFrameExtractor.ts'),
-        import('../media/frameEncoder.ts'),
-      ]);
+      const { GifFrameExtractor, FrameEncoder } = await import('../adapters/media/install/gif.ts');
       const encoder = new FrameEncoder(options.maxDimension, options.maxFrameBytes);
       return new GifFrameExtractor(options.maxInputBytes, encoder);
     };

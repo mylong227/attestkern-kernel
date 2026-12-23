@@ -1,5 +1,6 @@
 import { dirname } from 'node:path';
-import { ENV, KernelEnv } from '../../config/kernelEnv.ts';
+import { ENV } from '../../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
 import type { WorkerSpawnSpec } from "./workerSpawnSpecBuilder/workerSpawnSpec.ts";
 export type { WorkerSpawnSpec } from "./workerSpawnSpecBuilder/workerSpawnSpec.ts";
@@ -21,7 +22,7 @@ export class WorkerSpawnSpecBuilder {
    */
   public static build(options: WorkerSpawnSpecOptions): WorkerSpawnSpec {
     const permissionArgs =
-      KernelEnv.raw(ENV.pluginWorkerPermission) === '0'
+      adapterEnvironment.raw(ENV.pluginWorkerPermission) === '0'
         ? []
         : [
             '--permission',
@@ -34,10 +35,10 @@ export class WorkerSpawnSpecBuilder {
       [ENV.pluginEntry]: options.entryPath,
       [ENV.pluginName]: options.pluginName,
       [ENV.pluginWorkerMaxFrameBytes]: String(PluginWorkerLimits.MAX_FRAME_BYTES),
-      SYSTEMROOT: KernelEnv.current()['SystemRoot'] ?? '',
-      TEMP: KernelEnv.current()['TEMP'] ?? '',
-      TMP: KernelEnv.current()['TMP'] ?? '',
-      PATH: KernelEnv.current()['PATH'] ?? '',
+      SYSTEMROOT: adapterEnvironment.current()['SystemRoot'] ?? '',
+      TEMP: adapterEnvironment.current()['TEMP'] ?? '',
+      TMP: adapterEnvironment.current()['TMP'] ?? '',
+      PATH: adapterEnvironment.current()['PATH'] ?? '',
     };
     const wrapped = WorkerSpawnSpecBuilder.wrap(options, args);
     return { ...wrapped, env, verbatim: wrapped.verbatim };
@@ -72,7 +73,7 @@ export class WorkerSpawnSpecBuilder {
       const command = sandbox.wrapCommand(inner, dirname(options.entryPath));
       if (process.platform === 'win32') {
         return {
-          bin: KernelEnv.current()['ComSpec'] ?? 'cmd.exe',
+          bin: adapterEnvironment.current()['ComSpec'] ?? 'cmd.exe',
           args: ['/d', '/s', '/c', command],
           verbatim: true,
         };

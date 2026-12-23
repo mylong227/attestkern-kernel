@@ -1,4 +1,4 @@
-import { KernelEnv } from '../../../config/kernelEnv.ts';
+import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 /**
  * shell 调用形态的唯一来源：`shell` 工具与后台作业注册表**共用**同一套
@@ -20,10 +20,10 @@ export class ShellInvocation {
    */
   public static path(platform: string = process.platform): string {
     if (platform === 'win32') {
-      const comspec = KernelEnv.current()['ComSpec'];
+      const comspec = adapterEnvironment.current()['ComSpec'];
       return comspec !== undefined && comspec !== '' ? comspec : 'cmd.exe';
     }
-    const shell = KernelEnv.current()['SHELL'];
+    const shell = adapterEnvironment.current()['SHELL'];
     return shell !== undefined && shell !== '' ? shell : '/bin/sh';
   }
 

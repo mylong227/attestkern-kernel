@@ -42,7 +42,7 @@
  * 所有解析都有深度/节点/字节上限；`verify` 不向外抛裸异常，畸形输入一律转成结构化问题。
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import {
 Rfc3161CertificateChain
 } from './rfc3161CertificateChain.ts';

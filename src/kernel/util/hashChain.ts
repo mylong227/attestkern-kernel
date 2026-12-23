@@ -1,6 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 
-import { DigestEquals } from './digestEquals.ts';
+import { DigestEquals } from '../../foundation/digestEquals.ts';
 import { log } from './logger.ts';
 
 /**

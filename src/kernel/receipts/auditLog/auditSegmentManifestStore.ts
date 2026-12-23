@@ -1,8 +1,8 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
 import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
-import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import type { AuditSegment } from './auditSegment.ts';
 import type { AuditSegmentManifest } from './auditSegmentManifest.ts';
 

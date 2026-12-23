@@ -157,6 +157,55 @@ test('只能访问已声明依赖的真实公开入口，声明依赖不开放�
   assert.equal(app.check('--update').status, 1);
 });
 
+test('仓内入口只允许登记的消费方和本模块具名转发，不能凭目录名或声明穿透实现', () => {
+  const entry = 'src/kernel/util/api/logging.ts';
+  const from = 'src/kernel/context/use.ts';
+  const app = fixture({
+    [entry]: "export { log } from '../logger.ts';",
+    [from]: "import { log } from '../util/api/logging.ts';",
+    'src/kernel/util/logger.ts': 'export const log = 1;',
+  });
+  const ok = app.check('--update');
+  assert.equal(ok.status, 0, ok.text);
+  assert.match(app.read(doc), /context-memory \| kernel-util \(1 \/ 0\)/u);
+  app.write(entry, "export * from '../logger.ts';");
+  assert.match(app.check('--update').text, /入口只允许具名转发/u);
+  app.write(entry, "export { log } from '../missing.ts';");
+  assert.match(app.check('--update').text, /入口只允许具名转发/u);
+  app.write('src/kernel/security/private.ts', 'export const log = 2;');
+  app.write(entry, "export { log } from '../../security/private.ts';");
+  assert.match(app.check('--update').text, /入口不得转发其他模块/u);
+  app.write(entry, "export { log } from '../logger.ts';");
+  app.write('src/kernel/util/api/unlisted.ts', "export { log } from '../logger.ts';");
+  app.write(from, "import '../util/api/unlisted.ts'; import type { log } from '../util/logger.ts';");
+  app.write('src/kernel/security/use.ts', "import type { TrustStore } from '../receipts/api/verification.ts';");
+  app.write('src/kernel/receipts/api/verification.ts', "export type { TrustStore } from '../store.ts';");
+  app.write('src/kernel/receipts/store.ts', 'export type TrustStore = string;');
+  const blocked = app.check('--update');
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.text, /internal runtime .*unlisted\.ts/u);
+  assert.match(blocked.text, /internal type .*logger\.ts/u);
+  assert.match(blocked.text, /internal type .*verification\.ts/u);
+  assert.equal(app.read(baseline), '');
+});
+
+test('可选装配入口必须按需加载，同一文件混用静态引用也会被拒绝', () => {
+  const from = 'src/kernel/config/load.ts';
+  const spec = '../plugin/install/loaders.ts';
+  const app = fixture({
+    [from]: `const load = () => import('${spec}');`,
+    'src/kernel/plugin/install/loaders.ts': "export { PluginLoader } from '../pluginLoader.ts';",
+    'src/kernel/plugin/pluginLoader.ts': 'export class PluginLoader {}',
+  });
+  const ok = app.check('--update');
+  assert.equal(ok.status, 0, ok.text);
+  app.write(from, `import '${spec}'; const load = () => import('${spec}');`);
+  const blocked = app.check('--update');
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.text, /装配入口必须按需加载/u);
+  assert.equal(app.read(baseline), '');
+});
+
 test('verbatimModuleSyntax 保留行内 type 产生的空导入，整条 import type 不参与文件运行时环', () => {
   const app = fixture({
     'tsconfig.json': JSON.stringify({ compilerOptions: { verbatimModuleSyntax: true } }),

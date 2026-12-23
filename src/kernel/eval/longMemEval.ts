@@ -12,8 +12,8 @@
 import type { QueryRewriterPort } from '../../contracts/ports/context/queryRewriterPort.ts';
 import type { RerankPort } from '../../contracts/ports/context/rerankPort.ts';
 import type { RetrievalPort } from '../../contracts/ports/retrieval/retrievalPort.ts';
-import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
-import { eventFactory } from '../core/eventFactory.ts';
+import { RetrievalContextSupply } from '../context/api/supply.ts';
+import { eventFactory } from '../core/api/workflow.ts';
 export type { LongMemEvalCase } from "./longMemEval/longMemEvalCase.ts";
 export type { LongMemEvalCaseResult } from "./longMemEval/longMemEvalCaseResult.ts";
 export type { LongMemEvalFact } from "./longMemEval/longMemEvalFact.ts";

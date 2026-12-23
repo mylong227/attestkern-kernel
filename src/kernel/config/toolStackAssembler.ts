@@ -3,12 +3,10 @@ import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts'
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack/pluginStackHandle.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
-import { FileDecisionTraceAdapter } from '../adapters/decision/fileDecisionTraceAdapter.ts';
+import { FileDecisionTraceAdapter } from '../security/install/approval.ts';
 import type { BuiltinToolPorts } from '../composition/tools/builtinToolPorts.ts';
-import { CachedToolPort } from '../adapters/tool/cachedToolPort.ts';
-import { CapabilityMetadataTool } from '../adapters/tool/capability/capabilityMetadataTool.ts';
-import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
-import { SelfVerifyPolicy } from '../adapters/tool/verify/selfVerifyPolicy.ts';
+import { CachedToolPort, CapabilityMetadataTool, SelfVerifyPolicy } from '../adapters/tool/install/turn.ts';
+import { WorkspaceFileCoordinator } from '../adapters/tool/api/workspace.ts';
 import { CapabilityMetadataToolPort } from './capabilityMetadataToolPort.ts';
 import { CapabilityStackAssembler } from './capabilityStackAssembler.ts';
 import { BuiltinTools } from '../composition/tools/builtinTools.ts';

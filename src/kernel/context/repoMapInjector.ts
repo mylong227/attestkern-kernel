@@ -1,7 +1,7 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { RepoMapInjectorPort } from '../../contracts/ports/context/repoMapInjectorPort.ts';
 import type { RepoMapContextOptions } from '../../contracts/ports/context/repoMapContextOptions.ts';
-import { log } from '../util/logger.ts';
+import { log } from '../util/api/logging.ts';
 import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
 
 /** 自动降档时的载荷形态：只保留 Top-1 的完整符号大纲。 */

@@ -21,8 +21,8 @@
  *   存储端口本身的 `location`），与本类的语义不同，故不强行合并——差异在本注释里写明。
  */
 import { resolve } from 'node:path';
-import { AttestHome } from '../util/attestHome.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { AttestHome } from '../util/api/home.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 
 /** 会话落盘位置解析（无状态）。 */
 export class SessionStorageLocation {
@@ -35,7 +35,7 @@ export class SessionStorageLocation {
    * @returns 绝对路径。
    */
   public static defaultDir(): string {
-    const configured = KernelEnv.current()[SessionStorageLocation.ENV_DIR];
+    const configured = adapterEnvironment.current()[SessionStorageLocation.ENV_DIR];
     if (configured !== undefined && configured.trim() !== '') return configured;
     return AttestHome.sessionsDir();
   }

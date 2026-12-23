@@ -1,4 +1,4 @@
-import { MUTATING_TOOLS } from '../core/toolGate.ts';
+import { MUTATING_TOOLS } from '../core/api/toolPolicy.ts';
 import type { SubagentRequest } from './subagentTypes.ts';
 
 /**

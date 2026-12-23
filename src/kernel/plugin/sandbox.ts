@@ -1,4 +1,4 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { Script, createContext } from 'node:vm';
 import type { Plugin } from '../../contracts/ports/plugin/plugin.ts';
 import type { PluginApplyContext } from '../../contracts/ports/plugin/pluginApplyContext.ts';

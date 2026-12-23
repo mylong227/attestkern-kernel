@@ -1,12 +1,11 @@
 import { createHash } from "node:crypto";
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import type { TaintLevel } from '../../../contracts/ports/security/contextTaint/taintLevel.ts';
-import type { ToolEffectClass } from '../../../contracts/ports/security/contextTaint/toolEffectClass.ts';
+import type { TaintLevel, ToolEffectClass } from '../../../contracts/ports/security/contextTaint/attestation.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import { MerkleTree } from '../../../foundation/merkleTree.ts';
 import { Jcs } from "../../../foundation/jcs.ts";
 import { ToolIntentPolicy } from "../toolIntentPolicy.ts";
-import { type ContentTrustTier } from "../../util/toolOutputTrust.ts";
+import { type ContentTrustTier } from "../../util/api/toolPolicy.ts";
 import { ContextTaintAccumulator } from "./contextTaintAccumulator.ts";
 
 export class ContextTaint {

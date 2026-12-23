@@ -4,7 +4,7 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { LspPort } from '../../../../contracts/ports/tool/lsp/lspPort.ts';
 import { LSP_STATUS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /**
  * @beta

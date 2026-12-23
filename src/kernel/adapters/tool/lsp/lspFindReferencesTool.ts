@@ -1,4 +1,4 @@
-import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
@@ -6,7 +6,7 @@ import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResul
 import type { LspPort } from '../../../../contracts/ports/tool/lsp/lspPort.ts';
 import { LSP_FIND_REFERENCES_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspToolsShared } from './lspToolsShared.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /**
  * @beta

@@ -14,13 +14,13 @@
 import { ShellProcessRunner } from '../shell/shellProcessRunner.ts';
 import { ShellChildEnv } from '../shell/shellChildEnv.ts';
 import { ShellOutputComposer } from '../shell/shellOutputComposer.ts';
-import { OutputDecoder } from '../../../util/outputDecoder.ts';
+import { OutputDecoder } from '../../../util/api/output.ts';
 import type { SandboxPort } from '../../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../../contracts/ports/runtime/testRunOutcome.ts';
 import type { ToolGatePort } from '../../../../contracts/ports/runtime/toolGatePort.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { Id } from '../../../util/id.ts';
+import { Id } from '../../../util/api/identifiers.ts';
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 
 /** 合并 stdout 与 stderr 的文本视图（截断标记由 runner 的 overflowed 语义承担）。 */

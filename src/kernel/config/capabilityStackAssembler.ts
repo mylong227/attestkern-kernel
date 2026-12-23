@@ -23,12 +23,14 @@ import type { IsolationLevel, TrustTier } from '../../contracts/ports/capability
 import { ISOLATION_LEVEL_ORDER, TRUST_TIER_ORDER } from '../../contracts/ports/capability.ts';
 import type { CapabilityConfig } from '../../contracts/ports/config/capabilityConfig.ts';
 import type { CapabilityStack } from '../../contracts/ports/config/capabilityStack.ts';
-import { CapabilityEvaluator } from '../capability/capabilityEvaluator.ts';
-import { CapabilityRegistry } from '../capability/capabilityRegistry.ts';
-import { CapabilitySchemaRegistry } from '../capability/capabilitySchemaRegistry.ts';
-import { SkillSchema } from '../capability/schemas/skillSchema.ts';
-import { WasmSkillSchema } from '../capability/schemas/wasmSkillSchema.ts';
-import { WorkflowTemplateSchema } from '../capability/schemas/workflowTemplateSchema.ts';
+import {
+  CapabilityEvaluator,
+  CapabilityRegistry,
+  CapabilitySchemaRegistry,
+  SkillSchema,
+  WasmSkillSchema,
+  WorkflowTemplateSchema,
+} from '../capability/install/registry.ts';
 import type { CapabilityStackOptions } from "./capabilityStackAssembler/capabilityStackOptions.ts";
 
 export type { CapabilityStackOptions } from "./capabilityStackAssembler/capabilityStackOptions.ts";

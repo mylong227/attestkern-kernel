@@ -1,8 +1,8 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { AttestHome } from '../util/attestHome.ts';
+import { AttestHome } from '../util/api/home.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**

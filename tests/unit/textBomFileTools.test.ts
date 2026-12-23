@@ -17,7 +17,7 @@ import { test } from 'vitest';
 import { ApplyPatchTool } from '../../src/kernel/adapters/tool/fs/applyPatchTool.ts';
 import { EditFileTool } from '../../src/kernel/adapters/tool/fs/editFileTool.ts';
 import { WorkspaceFileCoordinator } from '../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
-import { TextBom } from '../../src/kernel/util/textBom.ts';
+import { TextBom } from '../../src/foundation/textBom.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 

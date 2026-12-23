@@ -1,4 +1,4 @@
-import { KernelEnv } from "../../../../config/kernelEnv.ts";
+import { adapterEnvironment } from '../../../../config/api/adapterEnvironment.ts';
 import { WebSearchTool } from "../webSearchTool.ts";
 import { BraveWebSearch } from "./braveWebSearch.ts";
 import { TavilyWebSearch } from "./tavilyWebSearch.ts";
@@ -11,7 +11,7 @@ export class WebSearchProviders {
    * @returns 搜索工具；无 key 时为 undefined。
    */
   public static fromEnv(
-    env: NodeJS.ProcessEnv = KernelEnv.current(),
+    env: NodeJS.ProcessEnv = adapterEnvironment.current(),
     fetchImpl: typeof fetch = fetch,
   ): WebSearchTool | undefined {
     const brave = env['BRAVE_API_KEY'];

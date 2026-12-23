@@ -1,11 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
-import type { DelegationProblem } from '../../contracts/ports/runtime/delegation/delegationProblem.ts';
-import type { DelegationRevocationPort } from '../../contracts/ports/runtime/delegation/delegationRevocationPort.ts';
-import type { DelegationToken } from '../../contracts/ports/runtime/delegation/delegationToken.ts';
-import type { DelegationTrustStore } from '../../contracts/ports/runtime/delegation/delegationTrustStore.ts';
-import type { DelegationVerdict } from '../../contracts/ports/runtime/delegation/delegationVerdict.ts';
-import type { DelegationVerifierPort } from '../../contracts/ports/runtime/delegation/delegationVerifierPort.ts';
+import type {
+  DelegationProblem, DelegationRevocationPort, DelegationToken, DelegationTrustStore,
+  DelegationVerdict, DelegationVerifierPort,
+} from '../../contracts/ports/runtime/delegation/delegation.ts';
 import { Jcs } from '../../foundation/jcs.ts';
 import type { IssueRootDelegationInput } from "./delegationChain/issueRootDelegationInput.ts";
 export type { AttenuateDelegationInput } from "./delegationChain/attenuateDelegationInput.ts";

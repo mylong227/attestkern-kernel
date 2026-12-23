@@ -2,14 +2,13 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { BuiltinDefaults } from '../util/builtinDefaults.ts';
+import { BuiltinDefaults } from '../util/api/defaults.ts';
 import { SemanticRecallConfigValidator } from './semanticRecallConfigValidator.ts';
-import { TransformersEmbeddingAdapter } from '../adapters/embedding/transformersEmbeddingAdapter.ts';
-import { DiskCachedEmbeddingAdapter } from '../adapters/embedding/diskCachedEmbeddingAdapter.ts';
+import { TransformersEmbeddingAdapter, DiskCachedEmbeddingAdapter } from '../context/install/embeddings.ts';
 import type { EmbeddingPort } from '../../contracts/ports/model/embedding/embeddingPort.ts';
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { log } from '../util/logger.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { log } from '../util/api/logging.ts';
 import { KernelEnv, ENV } from './kernelEnv.ts';
 
 /**

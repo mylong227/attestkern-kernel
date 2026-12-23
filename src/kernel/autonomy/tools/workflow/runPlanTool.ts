@@ -1,4 +1,4 @@
-import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
@@ -17,7 +17,7 @@ import {
 import type { WorkflowDef } from '../../../../contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowResult } from '../../workflowTypes/workflowResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /**
  * `run_plan`：把当前会话的 todo DAG 交给 WorkflowRunner 执行。

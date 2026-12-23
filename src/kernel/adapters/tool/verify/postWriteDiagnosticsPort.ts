@@ -23,7 +23,7 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolPort } from '../../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { LspDiagnosticsRenderer } from '../lsp/lspDiagnosticsRenderer.ts';
-import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
 import { MutationTargets } from './mutationTargets.ts';
 import type { PostWriteDiagnosticsWiring } from "./postWriteDiagnosticsPort/postWriteDiagnosticsWiring.ts";
 import { SelfVerifyPolicy } from './selfVerifyPolicy.ts';

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { log } from '../util/logger.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { log } from '../util/api/logging.ts';
 import { ContextEngine, type IndexedCorpus } from './contextEngine.ts';
 import { CorpusWalker } from './corpusWalker.ts';
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';

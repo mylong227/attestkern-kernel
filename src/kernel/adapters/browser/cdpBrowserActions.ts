@@ -10,7 +10,7 @@
  */
 import type { BrowserActionRequest } from '../../../contracts/ports/tool/browserAction/browserActionRequest.ts';
 import type { BrowserActionResult } from '../../../contracts/ports/tool/browserAction/browserActionResult.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { BrowserAbort } from './browserAbort.ts';
 import { BrowserObservationLimits } from './browserObservationLimits.ts';
 

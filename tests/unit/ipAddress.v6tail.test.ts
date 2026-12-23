@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { IpAddress } from '../../src/kernel/util/ipAddress.ts';
+import { IpAddress } from '../../src/foundation/ipAddress.ts';
 
 test('expandTrailingIpv4：前导零八进制形组一律拒绝展开（原样返回）', () => {
   assert.equal(IpAddress.expandTrailingIpv4('::ffff:0177.0.0.1'), '::ffff:0177.0.0.1');

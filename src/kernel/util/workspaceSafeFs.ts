@@ -2,7 +2,7 @@ import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import { WorkspaceGuard } from './workspaceGuard.ts';
 import { PathTraversalError } from './pathTraversalError.ts';
-import { FileErrorCode } from './fileErrorCode.ts';
+import { FileErrorCode } from '../../foundation/fileErrorCode.ts';
 
 import type { WorkspaceSafeFsErrorCode } from './workspaceSafeFs/workspaceSafeFsErrorCode.ts';
 import type { WorkspaceSafeFsOptions } from './workspaceSafeFs/workspaceSafeFsOptions.ts';

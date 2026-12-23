@@ -25,8 +25,8 @@ import type { IsolationDenial } from '../../../contracts/ports/runtime/isolation
 import type { IsolationPort } from '../../../contracts/ports/runtime/isolation/isolationPort.ts';
 import type { IsolationRequest } from '../../../contracts/ports/runtime/isolation/isolationRequest.ts';
 import type { IsolationResult } from '../../../contracts/ports/runtime/isolation/isolationResult.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { WorkerEntryUrl } from '../../util/concurrency/workerEntryUrl.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { WorkerEntryUrl } from '../../util/api/worker.ts';
 import type { IsolationVmWorkerData } from './isolationVmWorker/isolationVmWorkerData.ts';
 import type { IsolationVmWorkerMessage } from './isolationVmWorker/isolationVmWorkerMessage.ts';
 import type { OsSandboxRunner } from "./isolationLadder/osSandboxRunner.ts";

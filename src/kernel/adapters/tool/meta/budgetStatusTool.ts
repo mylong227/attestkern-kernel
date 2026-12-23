@@ -3,8 +3,8 @@ import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
-import type { CostBudget } from '../../model/costBudget.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import type { CostBudgetPort } from '../../../../contracts/ports/model/costBudgetPort.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /**
  * 成本预算状态工具（#S29 / P5）：让模型随时自查当前花费 / 剩余 / token 累计 / 缓存折抵 /
@@ -28,7 +28,7 @@ export class BudgetStatusTool {
   /**
    * @param budget 成本预算端口（快照只读，不产生调用花费）。
    */
-  public constructor(private readonly budget: CostBudget) {}
+  public constructor(private readonly budget: Pick<CostBudgetPort, 'snapshot'>) {}
 
   /** 返回当前预算快照。
    * @param call 工具调用（本工具无参数）。

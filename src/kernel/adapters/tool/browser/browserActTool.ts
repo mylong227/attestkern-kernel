@@ -7,11 +7,12 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
-import { ErrorMessage } from '../../../util/errorMessage.ts';
-import { log } from '../../../util/logger.ts';
-import { runtimeLimits } from '../../../util/runtimeLimits.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ENV } from '../../../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
+import { log } from '../../../util/api/logging.ts';
+import { runtimeLimits } from '../../../util/api/limits.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import type { BrowserSession } from '../../browser/browserSession.ts';
 import { BrowserAbort } from '../../browser/browserAbort.ts';
 import { BrowserActionTimeout } from "./browserActTool/browserActionTimeout.ts";
@@ -84,7 +85,7 @@ export class BrowserActTool {
    * @param options 注入执行体与空闲关闭时间。
    */
   public constructor(private readonly options: BrowserActToolOptions = {}) {
-    this.usingCdp = options.session === undefined && KernelEnv.raw(ENV.browserEngine) === 'cdp';
+    this.usingCdp = options.session === undefined && adapterEnvironment.raw(ENV.browserEngine) === 'cdp';
   }
 
   /**

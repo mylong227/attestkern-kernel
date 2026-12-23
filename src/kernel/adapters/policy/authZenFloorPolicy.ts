@@ -1,13 +1,10 @@
-import type { AuthZenDecision } from '../../../contracts/ports/security/authzen/authZenDecision.ts';
-import type { AuthZenDecisionPort } from '../../../contracts/ports/security/authzen/authZenDecisionPort.ts';
-import type { AuthZenDecisionResponse } from '../../../contracts/ports/security/authzen/authZenDecisionResponse.ts';
-import type { AuthZenFloorOptions } from '../../../contracts/ports/security/authzen/authZenFloorOptions.ts';
-import type { AuthZenFloorMode } from '../../../contracts/ports/security/authzen/authZenFloorMode.ts';
-import type { AuthZenRequest } from '../../../contracts/ports/security/authzen/authZenRequest.ts';
-import type { AuthZenVerdict } from '../../../contracts/ports/security/authzen/authZenVerdict.ts';
+import type {
+  AuthZenDecision, AuthZenDecisionPort, AuthZenDecisionResponse, AuthZenFloorOptions,
+  AuthZenFloorMode, AuthZenRequest, AuthZenVerdict,
+} from '../../../contracts/ports/security/authzen/policy.ts';
 
 import { AuthZenRequestGuard } from './authZenRequestGuard.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 /**
  * AuthZEN 策略 floor 组合器：内置不可覆盖策略 + 可选外部 PDP。

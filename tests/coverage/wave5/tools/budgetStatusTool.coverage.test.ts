@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { BudgetStatusTool } from '../../../../src/kernel/adapters/tool/meta/budgetStatusTool.ts';
-import type { CostBudget } from '../../../../src/kernel/adapters/model/costBudget.ts';
 import type { BudgetSnapshot } from '../../../../src/contracts/ports/model/budgetSnapshot.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
@@ -32,7 +31,7 @@ const snapshot = (overrides: Partial<BudgetSnapshot> = {}): BudgetSnapshot => ({
   ...overrides,
 });
 
-const budgetOf = (snap: BudgetSnapshot): CostBudget => ({ snapshot: () => snap }) as unknown as CostBudget;
+const budgetOf = (snap: BudgetSnapshot) => ({ snapshot: (): BudgetSnapshot => snap });
 
 const outputOf = async (snap: BudgetSnapshot): Promise<Record<string, unknown>> => {
   const tool = new BudgetStatusTool(budgetOf(snap));

@@ -1,6 +1,6 @@
 import type { SpillHandle } from '../../../contracts/ports/memory/spill/spillHandle.ts';
 import type { SpillPort } from '../../../contracts/ports/memory/spill/spillPort.ts';
-import { Id } from '../../util/id.ts';
+import { Id } from '../../util/api/identifiers.ts';
 import type { MemorySpillOptions } from "./memorySpill/memorySpillOptions.ts";
 
 /** 内存外溢默认总字节上限：64 MiB。 */

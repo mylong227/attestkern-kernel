@@ -26,7 +26,7 @@
  * @maturityEvidence tests/unit/promotionHistoryService.test.ts
  */
 import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
-import { HashChain } from '../util/hashChain.ts';
+import { HashChain } from '../util/api/chain.ts';
 import type { PromotionHistoryRow } from "./promotionHistoryService/promotionHistoryRow.ts";
 export type { PromotionHistoryRow } from "./promotionHistoryService/promotionHistoryRow.ts";
 export type { PromotionHistoryView } from "./promotionHistoryService/promotionHistoryView.ts";

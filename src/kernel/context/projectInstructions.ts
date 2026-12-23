@@ -1,8 +1,8 @@
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { AttestHome } from '../util/attestHome.ts';
-import { log } from '../util/logger.ts';
-import { WorkspaceGuard } from '../util/workspaceGuard.ts';
+import { AttestHome } from '../util/api/home.ts';
+import { log } from '../util/api/logging.ts';
+import { WorkspaceGuard } from '../util/api/workspace.ts';
 import type { InstructionReader } from "./projectInstructions/instructionReader.ts";
 import { FilesystemInstructionReader } from "./projectInstructions/filesystemInstructionReader.ts";
 

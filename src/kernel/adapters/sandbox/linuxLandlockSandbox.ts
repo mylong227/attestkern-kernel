@@ -22,12 +22,10 @@
  */
 import { accessSync, constants } from 'node:fs';
 import { release } from 'node:os';
-import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
-import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
-import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
-import { KernelEnv } from '../../config/kernelEnv.ts';
-import { PathBoundary } from '../../util/pathBoundary.ts';
-import { PosixShell } from '../../util/posixShell.ts';
+import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
+import { PathBoundary } from '../../util/api/boundary.ts';
+import { PosixShell } from '../../util/api/commands.ts';
 import { SandboxWritableRoot } from './sandboxWritableRoot.ts';
 import type { LandlockProbeReport } from "./linuxLandlockSandbox/landlockProbeReport.ts";
 export type { LandlockProbeInput } from "./linuxLandlockSandbox/landlockProbeInput.ts";
@@ -281,7 +279,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
    * @returns 绝对路径或 null。
    */
   private static defaultHelperPath(): string | null {
-    const raw = KernelEnv.current()[LinuxLandlockSandbox.HELPER_ENV] ?? '';
+    const raw = adapterEnvironment.current()[LinuxLandlockSandbox.HELPER_ENV] ?? '';
     const trimmed = raw.trim();
     return trimmed === '' ? null : trimmed;
   }

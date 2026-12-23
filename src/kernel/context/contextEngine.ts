@@ -8,9 +8,9 @@
  */
 import type { Spectrum } from '../../contracts/ports/util/spectrum.ts';
 import { Bm25Index } from '../search/bm25Index.ts';
-import { EventLoopYield } from '../util/async/eventLoopYield.ts';
-import { eigenSpectrum, RESONANCE_BINS } from '../util/eigenspectrum.ts';
-import { log } from '../util/logger.ts';
+import { EventLoopYield } from '../util/api/scheduling.ts';
+import { eigenSpectrum, RESONANCE_BINS } from '../util/api/spectrum.ts';
+import { log } from '../util/api/logging.ts';
 import { CodeGraphIndex, type CodeGraph } from './codeGraphIndex.ts';
 import { CorpusCollector, type CollectedCorpus } from './corpusCollector.ts';
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';

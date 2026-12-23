@@ -10,9 +10,8 @@ ModelToolSpec,
 ModelUsage,
 StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
-import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
-import { TokenCount } from '../../util/tokenCount.ts';
-import { ToolRoundSanitizer } from '../../util/toolRoundSanitizer.ts';
+import { ModelFinishReasons, TokenCount } from '../../util/api/tokens.ts';
+import { ToolRoundSanitizer } from '../../util/api/toolRounds.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import {

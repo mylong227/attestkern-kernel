@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { DEFAULT_SOFT_RATIO } from '../../adapters/model/costBudget.ts';
+import { DEFAULT_SOFT_RATIO } from '../../adapters/model/api/budget.ts';
 import { ConfigSlice } from '../schema/configSlice.ts';
 
 /**

@@ -1,6 +1,6 @@
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import type { ModelUsage } from '../../../contracts/ports/model/modelUsage.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 
 /**
  * 「已发生用量」的取消错误（R4/p21-2 单一出口）。

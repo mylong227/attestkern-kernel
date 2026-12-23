@@ -1,6 +1,6 @@
 import type { EvidenceAnchor } from '../../../contracts/ports/receipts/evidenceAnchor.ts';
 import type { EvidenceEnvelope } from '../../../contracts/ports/receipts/evidenceEnvelope.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { EvidenceAnchorGuard } from './evidenceAnchorGuard.ts';
 import { InTotoStatements } from './inTotoStatements.ts';
 

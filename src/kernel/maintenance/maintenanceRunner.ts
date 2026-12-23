@@ -29,10 +29,11 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MaintenanceLimits } from '../../contracts/ports/config/runtimeLimits/maintenanceLimits.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
-import { AttestHome } from '../util/attestHome.ts';
-import { runtimeLimits } from '../util/runtimeLimits.ts';
-import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
+import { AttestHome } from '../util/api/home.ts';
+import { runtimeLimits } from '../util/api/limits.ts';
+import { SessionArchiveLayout } from '../util/api/sessionArchive.ts';
 import type { MaintenanceOptions } from "./maintenanceRunner/maintenanceOptions.ts";
 import { ServeInstance, type ServeInstanceRecord } from './serveInstance.ts';
 import { SessionGc, type SessionGcOptions, type SessionGcReport } from './sessionGc.ts';
@@ -84,7 +85,7 @@ export class MaintenanceRunner {
    * @returns 报告。
    */
   public static run(options: MaintenanceOptions = {}): MaintenanceReport {
-    const env = options.env ?? KernelEnv.current();
+    const env = options.env ?? adapterEnvironment.current();
     const disabled = /^(off|0|false)$/i.test((env[ENV.maintenance] ?? '').trim());
     const empty: MaintenanceReport = {
       enabled: false,
@@ -298,7 +299,7 @@ export class MaintenanceRunner {
     }
     MaintenanceRunner.schedule(
       () => MaintenanceRunner.run(runOptions),
-      overrides?.env ?? KernelEnv.current(),
+      overrides?.env ?? adapterEnvironment.current(),
       limits?.intervalHours,
     );
   }
@@ -312,7 +313,7 @@ export class MaintenanceRunner {
    */
   public static schedule(
     run: () => MaintenanceReport,
-    env: NodeJS.ProcessEnv = KernelEnv.current(),
+    env: NodeJS.ProcessEnv = adapterEnvironment.current(),
     intervalHours?: number,
   ): NodeJS.Timeout {
     const fromEnv = Number(env[ENV.maintenanceIntervalHours]);

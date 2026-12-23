@@ -33,7 +33,7 @@
  * @maturityEvidence tests/unit/skillRetriever.test.ts
  */
 import type { SkillRetrieveHit } from '../../contracts/ports/skill/skillRetrieveHit.ts';
-import { Bm25Index } from '../search/bm25Index.ts';
+import { Bm25Index } from '../context/api/retrieval.ts';
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import type { SkillRetrieveOptions } from "./skillRetriever/skillRetrieveOptions.ts";
 

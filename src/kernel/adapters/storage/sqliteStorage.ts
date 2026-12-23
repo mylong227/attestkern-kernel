@@ -3,11 +3,10 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
-import { AsyncFileLock } from '../../util/concurrency/asyncFileLock.ts';
-import { FileSessionLease } from '../../util/concurrency/fileSessionLease.ts';
-import { AsyncOperationQueue } from '../../util/concurrency/asyncOperationQueue.ts';
-import { log } from '../../util/logger.ts';
-import { SessionEventValidator } from '../../util/sessionEventValidator.ts';
+import { AsyncFileLock, FileSessionLease } from '../../util/api/locks.ts';
+import { AsyncOperationQueue } from '../../util/api/operationQueue.ts';
+import { log } from '../../util/api/logging.ts';
+import { SessionEventValidator } from '../../util/api/sessionArchive.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**

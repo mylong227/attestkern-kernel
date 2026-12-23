@@ -1,7 +1,7 @@
 import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { ScratchpadPort } from '../../../contracts/ports/memory/scratchpad/scratchpadPort.ts';
-import { MemoryExtractor } from "../../adapters/memory/memoryExtractor.ts";
-import type { RepoMapContextEngine } from "../../context/repoMap/repoMapContextEngine.ts";
+import { MemoryExtractor } from "../../context/install/memory.ts";
+import type { RepoMapContextEngine } from "../../context/install/memory.ts";
 
 /**
  * 长期记忆栈切片：直接并入 `ResolvedConfig` 的字段子集。

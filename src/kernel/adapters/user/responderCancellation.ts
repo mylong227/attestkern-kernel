@@ -1,7 +1,7 @@
 import type { AskAnswer } from '../../../contracts/ports/runtime/userResponder/askAnswer.ts';
 import type { AskQuestion } from '../../../contracts/ports/runtime/userResponder/askQuestion.ts';
 import type { UserResponder } from '../../../contracts/ports/runtime/userResponder/userResponder.ts';
-import { CancelledError } from '../../core/loop/cancelledError.ts';
+import { CancelledError } from '../../../foundation/cancelledError.ts';
 import type { ResponderWaitOptions } from "./responderCancellation/responderWaitOptions.ts";
 export type { ResponderWaitOptions } from "./responderCancellation/responderWaitOptions.ts";
 

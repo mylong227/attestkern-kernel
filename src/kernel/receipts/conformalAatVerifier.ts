@@ -40,13 +40,13 @@ TOOL_INTENT_KINDS,
 TOOL_INTENT_RISKS,
 } from '../../contracts/ports/security/toolIntent.ts';
 import {
-CALIBRATION_CLASSES,
-DEFAULT_MAX_UNITS_PER_CLASS,
-} from '../security/autonomyCalibrator.ts';
-import { ConformalEvidenceBuilder } from '../security/conformalEvidenceBuilder.ts';
-import { ConformalRiskCalibrator } from '../security/conformalRiskCalibrator.ts';
-import { toolRiskScorer } from '../security/toolRiskScorer.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+  CALIBRATION_CLASSES,
+  DEFAULT_MAX_UNITS_PER_CLASS,
+  ConformalEvidenceBuilder,
+  ConformalRiskCalibrator,
+  toolRiskScorer,
+} from '../security/api/risk.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import type { SnapshotMeta } from "./conformalAatVerifier/snapshotMeta.ts";
 import type { VerifyBudget } from "./conformalAatVerifier/verifyBudget.ts";
 

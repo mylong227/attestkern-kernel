@@ -2,7 +2,8 @@ import type { Plugin } from '../../contracts/ports/plugin/plugin.ts';
 import type { PluginManifest } from './manifest.ts';
 import type { PluginManager } from './pluginManager.ts';
 import { RegistrySourcesShared } from './registrySourcesShared.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import { InstalledPluginLoader } from './installedPluginLoader.ts';
 import { pluginHost } from './pluginHost.ts';
 
@@ -47,7 +48,7 @@ export class PluginLoader {
    * @param env 环境变量（测试可注入）。
    * @returns 允许远程插件时为 true。
    */
-  public static remotePluginsAllowed(env: NodeJS.ProcessEnv = KernelEnv.current()): boolean {
+  public static remotePluginsAllowed(env: NodeJS.ProcessEnv = adapterEnvironment.current()): boolean {
     return env[ENV.allowRemotePlugins] === '1';
   }
 

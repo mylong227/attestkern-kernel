@@ -1,11 +1,11 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { ServiceKeys } from '../../contracts/ports/composition/serviceKeys.ts';
 import type { ContainerPort } from '../../contracts/ports/runtime/containerPort.ts';
 import type { Plugin } from '../../contracts/ports/plugin/plugin.ts';
 import type { PluginApplyContext } from '../../contracts/ports/plugin/pluginApplyContext.ts';
 import type { PermissionGate } from './permissionGate.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
-import { log } from '../util/logger.ts';
+import { log } from '../util/api/logging.ts';
 import { PluginServiceContainer } from './pluginServiceContainer.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 

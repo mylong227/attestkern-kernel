@@ -1,5 +1,5 @@
 import type { VaultPort } from '../../../contracts/ports/memory/vault/vaultPort.ts';
-import { KernelEnv } from '../../config/kernelEnv.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 
 /**
  * 环境变量凭据适配器：直接读进程环境变量，写操作记录到内存（不落盘）。
@@ -46,7 +46,7 @@ export class EnvVault implements VaultPort {
     if (this.overrides.has(name)) {
       return this.overrides.get(name);
     }
-    return KernelEnv.current()[this.envKey(name)];
+    return adapterEnvironment.current()[this.envKey(name)];
   }
 
   /** 写入进程内覆盖映射并撤销其删除标记（不写真实环境变量，重启即失）。
@@ -65,7 +65,7 @@ export class EnvVault implements VaultPort {
    * @returns 删除前是否存在（覆盖映射或环境变量中有值）。
    */
   public async deleteSecret(name: string): Promise<boolean> {
-    const existed = this.overrides.has(name) || KernelEnv.current()[this.envKey(name)] !== undefined;
+    const existed = this.overrides.has(name) || adapterEnvironment.current()[this.envKey(name)] !== undefined;
     this.overrides.delete(name);
     this.removed.add(name);
     return existed;
@@ -79,7 +79,7 @@ export class EnvVault implements VaultPort {
     if (this.removed.has(name)) {
       return false;
     }
-    return this.overrides.has(name) || KernelEnv.current()[this.envKey(name)] !== undefined;
+    return this.overrides.has(name) || adapterEnvironment.current()[this.envKey(name)] !== undefined;
   }
 
   /** 列出全部凭据名（覆盖映射 + 带前缀环境变量去除前缀，剔除已删除项，排序返回；不泄露值）。
@@ -87,7 +87,7 @@ export class EnvVault implements VaultPort {
    */
   public async listSecrets(): Promise<readonly string[]> {
     const names = new Set<string>(this.overrides.keys());
-    for (const key of Object.keys(KernelEnv.current())) {
+    for (const key of Object.keys(adapterEnvironment.current())) {
       if (key.startsWith(this.prefix)) {
         names.add(key.slice(this.prefix.length).toLowerCase());
       }

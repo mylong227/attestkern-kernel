@@ -24,8 +24,8 @@
  */
 import type { ResolvedSsrfPolicy } from '../../contracts/ports/security/ssrfPolicy/resolvedSsrfPolicy.ts';
 import type { SsrfPolicyConfig } from '../../contracts/ports/security/ssrfPolicyConfig.ts';
-import { builtinDefaults } from '../util/builtinDefaults.ts';
-import { IpAddress } from '../util/ipAddress.ts';
+import { builtinDefaults } from '../util/api/defaults.ts';
+import { IpAddress } from '../../foundation/ipAddress.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**

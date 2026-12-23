@@ -2,7 +2,7 @@ import type { SigstoreBundleVerdict } from '../../../contracts/ports/receipts/si
 import type { SigstoreBundlePolicy } from '../../../contracts/ports/receipts/sigstoreBundlePolicy.ts';
 import type { SigstoreTlogEntry } from '../../../contracts/ports/receipts/sigstoreTlogEntry.ts';
 import type { TufTrustRoot } from '../../../contracts/ports/receipts/tufTrustRoot.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { TufTrustRootResolver } from './tufTrustRootResolver.ts';
 import { SigstoreBundleVerifier } from './sigstoreBundleVerifier.ts';
 

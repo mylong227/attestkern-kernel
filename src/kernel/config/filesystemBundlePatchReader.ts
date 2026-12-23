@@ -10,8 +10,8 @@ import { join } from 'node:path';
 
 import type { BundlePatchFile } from '../../contracts/ports/config/bundlePatchFile.ts';
 import type { BundlePatchReader } from '../../contracts/ports/config/bundlePatchReader.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { TextBom } from '../util/textBom.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { TextBom } from '../../foundation/textBom.ts';
 
 /** 补丁目录相对工作区的路径片段。 */
 const PATCH_DIR = '.attestkern/bundle-patches';

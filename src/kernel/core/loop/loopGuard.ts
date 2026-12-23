@@ -1,5 +1,5 @@
 import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
-import { ArrayAt } from '../../util/arrayAt.ts';
+import { ArrayAt } from '../../../foundation/arrayAt.ts';
 import { HarnessTexts } from '../../util/harnessTexts/harnessTexts.ts';
 import { RuntimeFlags } from '../runtimeFlags.ts';
 import type { RuntimeFlagsPort } from '../../../contracts/ports/runtime/runtimeFlagsPort.ts';

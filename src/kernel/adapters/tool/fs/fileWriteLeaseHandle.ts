@@ -10,10 +10,10 @@
  * 否则一次补丁会把 Windows 上常见的 BOM 文件悄悄改成无 BOM 形态。
  */
 import { open, readFile, type FileHandle } from 'node:fs/promises';
-import type { AsyncFileLock } from '../../../util/concurrency/asyncFileLock.ts';
-import { AtomicFileWriter } from '../../../util/concurrency/atomicFileWriter.ts';
-import { FileErrorCode } from '../../../util/fileErrorCode.ts';
-import { TextBom } from '../../../util/textBom.ts';
+import type { AsyncFileLock } from '../../../util/api/locks.ts';
+import { AtomicFileWriter } from '../../../util/api/fileAccess.ts';
+import { FileErrorCode } from '../../../../foundation/fileErrorCode.ts';
+import { TextBom } from '../../../../foundation/textBom.ts';
 import type { FileWriteLease } from "./fileWriteLeaseHandle/fileWriteLease.ts";
 export type { FileWriteLease } from "./fileWriteLeaseHandle/fileWriteLease.ts";
 

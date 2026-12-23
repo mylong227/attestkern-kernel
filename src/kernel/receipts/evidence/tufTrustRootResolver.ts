@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { TufTrustRoot } from '../../../contracts/ports/receipts/tufTrustRoot.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 /**
  * TUF 信任根解析器：把宿主从 Sigstore TUF 仓库取回的 trusted_root 元数据，

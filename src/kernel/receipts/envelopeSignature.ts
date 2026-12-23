@@ -7,10 +7,10 @@
  * 各自映射到自己的类型。
  */
 import { createHash } from 'node:crypto';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 
 import type { ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
-import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
+import { Ed25519PublicKey } from '../../foundation/ed25519PublicKey.ts';
 import type { TrustStore } from './auditPack/trustStore.ts';
 import type { EnvelopeSignatureVerdict } from "./envelopeSignature/envelopeSignatureVerdict.ts";
 import { Jcs } from './jcs.ts';

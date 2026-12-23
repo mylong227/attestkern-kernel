@@ -1,18 +1,18 @@
 import type { ToolPort } from '../../contracts/ports/tool/tool/toolPort.ts';
-import type { AgentResult } from '../core/agent.ts';
-import { Agent } from '../core/agent.ts';
+import type { AgentResult } from '../core/api/agent.ts';
+import { Agent } from '../core/api/agent.ts';
 import { SubagentEventBridge } from './subagentEventBridge.ts';
 import { ToolSubset } from './toolSubset.ts';
 import { RECURSION_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { VariableChannelCompose, VariableChannelTool } from './variableChannelTool.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { Id } from '../util/id.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { Id } from '../util/api/identifiers.ts';
 
 import { WorkflowStepResults } from '../autonomy/workflowStepResults.ts';
 import type { SubagentRequest, SubagentResult } from './subagentTypes.ts';
 import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/subagentExecutionPorts.ts';
 import type { DelegationToken } from '../../contracts/ports/runtime/delegation/delegationToken.ts';
-import { DelegationChain } from '../security/delegationChain.ts';
+import { DelegationChain } from '../security/api/delegation.ts';
 
 /**
  * @beta

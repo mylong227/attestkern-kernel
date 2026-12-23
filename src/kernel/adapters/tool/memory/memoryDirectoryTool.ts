@@ -7,12 +7,12 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { MemoryFact } from '../../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
-import { MemoryGovernance } from '../../memory/memoryGovernance.ts';
-import { AtomicFileWriter } from '../../../util/concurrency/atomicFileWriter.ts';
-import { builtinDefaults } from '../../../util/builtinDefaults.ts';
-import { log } from '../../../util/logger.ts';
-import { Shape } from '../../../util/shapeGuard/shape.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import { MemoryGovernance } from '../../../context/api/memory.ts';
+import { AtomicFileWriter } from '../../../util/api/fileAccess.ts';
+import { builtinDefaults } from '../../../util/api/defaults.ts';
+import { log } from '../../../util/api/logging.ts';
+import { Shape } from '../../../../foundation/shape/shape.ts';
+import { WorkspaceGuard } from '../../../util/api/workspace.ts';
 
 /** /memories 六命令；路径约束、目录治理锁、目标写锁与写入准入在同一入口执行。 */
 export class MemoryDirectoryTool {

@@ -8,13 +8,12 @@ import type {
 } from '../../../contracts/ports/model/model.ts';
 import { CancelledModelCallError } from './cancelledModelCallError.ts';
 import { RetryingModel } from './retryingModel.ts';
-import { TokenCount } from '../../util/tokenCount.ts';
+import { TokenCount, TokenEstimator } from '../../util/api/tokens.ts';
 import { BudgetExceededError } from '../../../contracts/ports/model/model.ts';
-import { ArrayAt } from '../../util/arrayAt.ts';
+import { ArrayAt } from '../../../foundation/arrayAt.ts';
 
 import type { ModelRouterOptions } from '../../../contracts/ports/model/modelRouterOptions.ts';
-import { Ucb1Bandit } from '../../util/concurrency/ucb1Bandit.ts';
-import { TokenEstimator } from '../../util/tokenEstimator.ts';
+import { Ucb1Bandit } from '../../util/api/resilience.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 

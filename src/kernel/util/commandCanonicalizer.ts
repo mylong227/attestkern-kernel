@@ -1,4 +1,4 @@
-import { ArrayAt } from './arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 /**
  * 命令规范化。
  *

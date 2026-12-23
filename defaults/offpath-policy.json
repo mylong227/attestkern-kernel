@@ -3,6 +3,58 @@
   "note": "索引不可达文件的逐文件登记（2026-12-05 由 prefix 改为 file：大前缀会把任何新不可达文件自动放行）。新增可选文件必须显式登记理由，否则 offpath:check 红。",
   "allowed": [
     {
+      "file": "src/kernel/util/concurrency/pendingRequests.ts",
+      "reason": "阶段 5 兼容入口。/runtime 仍从这里转发请求表，默认调用方已使用 foundation。"
+    },
+    {
+      "file": "src/kernel/context/canonical.ts",
+      "reason": "模型指纹兼容测试仍核对旧路径。阶段 5 由上下文维护者迁完测试后移除。"
+    },
+    {
+      "file": "src/kernel/util/cancellationClassifier.ts",
+      "reason": "取消分类兼容测试仍核对旧路径。阶段 5 由共用设施维护者迁完测试后移除。"
+    },
+    {
+      "file": "src/kernel/security/api/attestation.ts",
+      "reason": "/receipts 使用污点证明构造入口。"
+    },
+    {
+      "file": "src/kernel/security/api/delegationTrust.ts",
+      "reason": "/receipts 独立提供委托信任注册。"
+    },
+    {
+      "file": "src/kernel/util/api/tail.ts",
+      "reason": "/receipts 的文件审计日志使用尾读入口。"
+    },
+    {
+      "file": "src/kernel/adapters/model/api/probe.ts",
+      "reason": "/eval 运行模型能力探测。"
+    },
+    {
+      "file": "src/kernel/context/api/experiments.ts",
+      "reason": "/eval 提供检索融合与消融实验。"
+    },
+    {
+      "file": "src/kernel/core/api/checkpoint.ts",
+      "reason": "/maintenance 提供检查点管理。"
+    },
+    {
+      "file": "src/kernel/adapters/tool/api/snapshot.ts",
+      "reason": "/maintenance 提供 Git 工作区快照。"
+    },
+    {
+      "file": "src/kernel/core/api/memory.ts",
+      "reason": "/tools 提供独立的会话记忆整理入口。"
+    },
+    {
+      "file": "src/kernel/security/api/policyMapping.ts",
+      "reason": "/governance 提供授权事实投影与外部决策映射。"
+    },
+    {
+      "file": "src/kernel/security/api/wasm.ts",
+      "reason": "/governance 装配签名策略包的 Wasm 执行器。"
+    },
+    {
       "file": "src/kernel/plugin/worker/pluginWorkerMain.mjs",
       "reason": "插件 Worker 独立进程入口：由 WorkerSpawnSpecBuilder 以子进程方式拉起（静态图看不到 spawn），不属任何公开入口闭包"
     },

@@ -8,7 +8,7 @@
  */
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { KernelEnv } from '../../config/kernelEnv.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import type { ChromeLookup } from "./chromeLocator/chromeLookup.ts";
 export type { ChromeLocatorOptions } from "./chromeLocator/chromeLocatorOptions.ts";
 export type { ChromeLookup } from "./chromeLocator/chromeLookup.ts";
@@ -162,4 +162,4 @@ export class ChromeLocator {
   }
 }
 
-export const chromeLocator = new ChromeLocator(existsSync, () => KernelEnv.current(), process.platform);
+export const chromeLocator = new ChromeLocator(existsSync, () => adapterEnvironment.current(), process.platform);

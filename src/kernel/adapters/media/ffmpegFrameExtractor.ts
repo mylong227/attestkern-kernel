@@ -9,7 +9,7 @@ import type { VideoFrameFormat } from '../../../contracts/ports/media/mediaTypes
 import { MediaFrameBudget } from '../../media/frameEncoder.ts';
 import { ImageStreamSplitter } from '../../media/imageStreamSplitter.ts';
 import { MediaFrameSampler } from '../../media/mediaFrameSampler.ts';
-import { ImageProbe } from '../../util/imageProbe.ts';
+import { ImageProbe } from '../../util/api/content.ts';
 import type { FfmpegFrameExtractorOptions } from "./ffmpegFrameExtractor/ffmpegFrameExtractorOptions.ts";
 import type { MediaProcessOutcome } from './mediaProcessRunner.ts';
 

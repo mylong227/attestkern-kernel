@@ -49,17 +49,17 @@ import type { Embedding } from '../../../contracts/ports/model/embedding/embeddi
 import type { EmbeddingPort } from '../../../contracts/ports/model/embedding/embeddingPort.ts';
 import type { EmbedOptions } from '../../../contracts/ports/model/embedding/embedOptions.ts';
 import type { EmbeddingPreloadOutcome } from '../../../contracts/ports/model/embedding/embeddingPreloadOutcome.ts';
-import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
+import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { log } from '../../util/logger.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { log } from '../../util/api/logging.ts';
 import type { DiskCachedEmbeddingOptions } from "./diskCachedEmbeddingAdapter/diskCachedEmbeddingOptions.ts";
 export type { DiskCachedEmbeddingOptions } from "./diskCachedEmbeddingAdapter/diskCachedEmbeddingOptions.ts";
 export type { DiskCachedEmbeddingStats } from "./diskCachedEmbeddingAdapter/diskCachedEmbeddingStats.ts";
 
 import type { DiskCachedEmbeddingStats } from "./diskCachedEmbeddingAdapter/diskCachedEmbeddingStats.ts";
 
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 /**
  * 磁盘缓存嵌入适配器：包装任意 {@link EmbeddingPort}，按文本粒度持久化向量。

@@ -10,10 +10,10 @@
  * 插话词表不是安全放宽面（只影响话题分流的启发词表），故**不入** `workspaceTrust` 敏感键清单。
  */
 
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import type { InterjectionConfig } from '../../contracts/ports/config/interjectionConfig.ts';
-import { InterjectionLexicon } from '../core/steering/interjectionLexicon.ts';
+import { InterjectionLexicon } from '../core/install/turn.ts';
 
 /** `interjection` 段允许的 key 全集。 */
 const INTERJECTION_KEYS: ReadonlySet<string> = new Set([

@@ -37,7 +37,7 @@ import type { KeyObject } from 'node:crypto';
 import { createHash, X509Certificate } from 'node:crypto';
 import { DerElement } from './derElement.ts';
 import { DerError } from './derError.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import type { Rfc3161ChainInput } from "./rfc3161CertificateChain/rfc3161ChainInput.ts";
 
 /** EKU：id-kp-timeStamping（RFC 3161 §2.3）。 */

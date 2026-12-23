@@ -10,15 +10,15 @@
  *  - 存 Promise 以便并发请求复用同一次构建；构建失败缓存 null，下次重新尝试（仍 fail-closed）。
  */
 
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { EmbeddingPort } from '../../contracts/ports/model/embedding/embeddingPort.ts';
 import type { IndexedCorpus } from './contextEngine.ts';
 import { SemanticIndex, type RecallItem } from './semanticIndex.ts';
 import { EmbeddingContentCache, type EmbeddingCacheStats } from './embeddingContentCache.ts';
 import { CachedEmbeddingPort } from './cachedEmbeddingPort.ts';
 import type { RecallKnobs } from './recallKnobs.ts';
-import { ArrayAt } from '../util/arrayAt.ts';
-import { log } from '../util/logger.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
+import { log } from '../util/api/logging.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 全文文件文档最大字符数（约 8K token 内，留余量；ALiBi 可外推但质量在训练窗口内最佳）。 */

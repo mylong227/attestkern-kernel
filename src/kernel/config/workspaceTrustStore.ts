@@ -24,10 +24,10 @@ unlinkSync,
 writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { AttestHome } from '../util/attestHome.ts';
-import { ReportTexts } from '../util/reportTexts/reportTexts.ts';
-import { TextBom } from '../util/textBom.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { AttestHome } from '../util/api/home.ts';
+import { ReportTexts } from '../util/api/reports.ts';
+import { TextBom } from '../../foundation/textBom.ts';
 import type { TrustEntry } from "./workspaceTrustStore/trustEntry.ts";
 
 /** 信任条目上限（超出按 trustedAt 淘汰最旧）。 */

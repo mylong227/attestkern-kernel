@@ -1,22 +1,20 @@
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approvalPort.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import { ROUTER_STRATEGIES } from '../../contracts/ports/model/routerStrategy.ts';
-import { RetryingModel } from '../adapters/model/retryingModel.ts';
-import type { ModelAccessConfig } from './slices/modelAccessConfig.ts';
-import { ModelAccessProjection } from './slices/modelAccessProjection.ts';
-import { BudgetedModel } from '../adapters/model/budgetedModel.ts';
-import { CircuitBreakingModel } from '../adapters/model/circuitBreakingModel.ts';
-import { CircuitBreaker } from '../util/concurrency/circuitBreaker.ts';
-import { CostBudget } from '../adapters/model/costBudget.ts';
 import {
+  RetryingModel,
+  CircuitBreakingModel,
   createModelAdapterRegistry,
   type ModelAdapterRegistry,
-} from '../adapters/model/modelAdapterRegistry.ts';
-import {
   ModelRouter,
   type ModelRouterOptions,
   type RouterStrategy,
-} from '../adapters/model/modelRouter.ts';
+} from '../adapters/model/install/routing.ts';
+import type { ModelAccessConfig } from './slices/modelAccessConfig.ts';
+import { ModelAccessProjection } from './slices/modelAccessProjection.ts';
+import { BudgetedModel } from '../adapters/model/install/pricing.ts';
+import { CircuitBreaker } from '../util/api/resilience.ts';
+import { CostBudget } from '../adapters/model/api/budget.ts';
 import { ConfigError } from './configError.ts';
 import { providerPresets, type ProviderPreset } from './providerPresets.ts';
 import { KernelEnv } from './kernelEnv.ts';
@@ -26,32 +24,27 @@ import type { ModelRouterEntryConfig } from '../../contracts/ports/config/modelR
 import type { RoutePrice } from '../../contracts/ports/model/routePrice.ts';
 import { DefaultPromptFragments } from './defaultPromptFragments.ts';
 import type { ModelRouterConfig } from './configFile.ts';
-import { endpointDefaults } from '../util/endpointDefaults.ts';
+import { endpointDefaults } from '../util/api/endpoints.ts';
 import type { LspLimits } from '../../contracts/ports/config/runtimeLimits/lspLimits.ts';
-import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { runtimeLimits } from '../util/api/limits.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { join } from 'node:path';
 import type { SpillPort } from '../../contracts/ports/memory/spill/spillPort.ts';
-import { DenyApproval } from '../adapters/approval/denyApproval.ts';
-import { CachedApproval } from '../adapters/approval/cachedApproval.ts';
-import { BUILTIN_APPROVAL_RULES } from '../adapters/approval/builtinApprovalRules.ts';
-import { RuleApproval } from '../adapters/approval/ruleApproval.ts';
+import { DenyApproval, CachedApproval, BUILTIN_APPROVAL_RULES, RuleApproval } from '../security/install/approval.ts';
 import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
-import { TurnDiffHooks } from '../adapters/diff/turnDiffHooks.ts';
-import { ToolHookRunner } from '../core/toolHookRunner.ts';
-import { ConfigPolicyDefaults } from '../core/configPolicyDefaults.ts';
-import { FileSpill } from '../adapters/spill/fileSpill.ts';
-import { MemorySpill } from '../adapters/spill/memorySpill.ts';
-import { DEFAULT_GOAL_MAX_ITERATIONS } from '../autonomy/goalRunner.ts';
+import { TurnDiffHooks } from '../adapters/tool/install/turn.ts';
+import { ToolHookRunner } from '../core/install/turn.ts';
+import { ConfigPolicyDefaults } from '../core/api/policy.ts';
+import { FileSpill, MemorySpill } from '../adapters/storage/install/session.ts';
+import { DEFAULT_GOAL_MAX_ITERATIONS } from '../autonomy/install/goal.ts';
 import type { LspPort } from '../../contracts/ports/tool/lsp/lspPort.ts';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
-import { Ed25519AgentIdentity } from '../adapters/identity/ed25519AgentIdentity.ts';
-import { LspUri } from '../adapters/lsp/lspUri.ts';
+import { Ed25519AgentIdentity } from '../security/api/delegation.ts';
+import { LspUri } from '../adapters/lsp/install/uri.ts';
 import type { UserResponder } from '../../contracts/ports/runtime/userResponder/userResponder.ts';
-import { ConsoleUserResponder } from '../adapters/user/consoleUserResponder.ts';
-import { DefaultUserResponder } from '../adapters/user/defaultUserResponder.ts';
+import { ConsoleUserResponder, DefaultUserResponder } from '../adapters/user/install/responders.ts';
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
-import { RbacPolicy } from '../security/rbacPolicy.ts';
+import { RbacPolicy } from '../security/install/policies.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 
@@ -430,7 +423,7 @@ export class ConfigBuilder {
     let active: Required<LspPort> | undefined;
     let loading: Promise<Required<LspPort>> | undefined;
     const open = (): Promise<Required<LspPort>> => {
-      loading ??= import('../adapters/lsp/lspProcessAdapter.ts').then(({ LspProcessAdapter }) => {
+      loading ??= import('../adapters/lsp/install/client.ts').then(({ LspProcessAdapter }) => {
         active = new LspProcessAdapter(server, timeouts);
         return active;
       });

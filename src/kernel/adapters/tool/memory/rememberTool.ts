@@ -5,10 +5,10 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { LongTermMemoryPort } from '../../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
-import { MemoryGovernance } from '../../memory/memoryGovernance.ts';
-import { MemoryValueSlot } from '../../memory/memoryValueSlot.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
-import { Shape } from '../../../util/shapeGuard/shape.ts';
+import { MemoryGovernance } from '../../../context/api/memory.ts';
+import { MemoryValueSlot } from '../../../context/api/supply.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
+import { Shape } from '../../../../foundation/shape/shape.ts';
 
 /**
  * 长期记忆写入工具（#S28）：模型显式沉淀一条跨会话持久的 durable fact

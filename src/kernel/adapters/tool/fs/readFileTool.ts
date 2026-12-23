@@ -1,4 +1,4 @@
-import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -8,13 +8,13 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import { TOOL_ERROR_CODE } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolErrorCode } from '../../../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import { WorkspaceGuard } from '../../../util/api/workspace.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { FileLineWindow } from './fileLineWindow.ts';
 import type { LineWindowResult } from './fileLineWindow.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
-import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
+import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
 
 /** 读入内存的字节硬上限（64 MiB；2026-10-03 修，审计 T1）：此前 readFile 无任何上界，
  *  模型对巨型日志/构建产物调 read_file 可能把数 GB 灌进内存（OOM）。与 grepTool 的

@@ -4,7 +4,7 @@ import type { WitnessProfile } from '../../../contracts/ports/receipts/witnessPr
 import type { WitnessQuorumOptions } from '../../../contracts/ports/receipts/witnessQuorumOptions.ts';
 import type { WitnessVerdict } from '../../../contracts/ports/receipts/witnessVerdict.ts';
 import type { WitnessPort } from '../../../contracts/ports/receipts/witnessPort.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { WitnessProfilePolicy } from './witnessProfilePolicy.ts';
 import { WitnessThreshold } from './witnessThreshold.ts';
 

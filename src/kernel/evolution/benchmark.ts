@@ -11,7 +11,7 @@
  */
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { MoireComposer } from '../skill/moireComposer.ts';
-import { ArrayAt } from '../util/arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 
 /**
  * BenchmarkFn 相关纯函数工具（C7 收口：原顶层内部函数迁入）。

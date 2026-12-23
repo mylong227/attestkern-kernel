@@ -7,7 +7,7 @@
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
+import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
 
 import type { ScratchpadNote } from '../../../contracts/ports/memory/scratchpad/scratchpadNote.ts';
 import type { ScratchpadPort } from '../../../contracts/ports/memory/scratchpad/scratchpadPort.ts';

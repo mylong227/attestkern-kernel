@@ -1,4 +1,4 @@
-import { VerifyCommandRunner } from "../../util/verifyCommandRunner.ts";
+import { VerifyCommandRunner } from "../../util/api/process.ts";
 import type { LongTaskSpec } from "../longTaskCatalog/longTaskSpec.ts";
 import type { LongTaskVerifyResult } from "../longTaskCatalog/longTaskVerifyResult.ts";
 import { VERIFY_OUTPUT_BYTES } from "./longTaskCatalogValues.ts";

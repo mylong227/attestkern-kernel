@@ -6,7 +6,7 @@ import type { SignedExecutionGraph } from '../../../contracts/ports/receipts/exe
 import type { AuditPack } from "../../../contracts/ports/receipts/auditPack.ts";
 import type { ExecutionCertificate } from '../../../contracts/ports/receipts/executionCertificate.ts';
 import type { SignedExecutionCertificate } from '../../../contracts/ports/receipts/executionCertificate/signedExecutionCertificate.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import type { Rfc3161TrustInput } from "../anchors/rfc3161Verifier.ts";
 import type { AuditBundleExpectation } from "../auditBundle/auditBundleExpectation.ts";
 import type { BuildAuditBundleOptions } from "../auditBundle/buildAuditBundleOptions.ts";

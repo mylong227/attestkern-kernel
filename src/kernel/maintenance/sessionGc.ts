@@ -33,7 +33,7 @@
  * 绝不让 GC 让 serve 起不来；被锁的组下一次 GC 再试。dry-run 全程不删，报告里给"将会删除"清单。
  */
 import { sessionGarbageCollector } from './sessionGarbageCollector.ts';
-import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { runtimeLimits } from '../util/api/limits.ts';
 import type { SessionGcOptions } from "./sessionGc/sessionGcOptions.ts";
 export type { SessionGcOptions } from "./sessionGc/sessionGcOptions.ts";
 export type { SessionGcReport } from "./sessionGc/sessionGcReport.ts";

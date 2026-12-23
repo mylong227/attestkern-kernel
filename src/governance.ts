@@ -19,11 +19,7 @@
 export { ProvenanceIssuer } from './kernel/governance/provenanceIssuer.ts';
 export { PolicySnapshotBuilder } from './kernel/governance/policySnapshotBuilder.ts';
 export type { BuildPolicySnapshotInput } from './kernel/governance/policySnapshotBuilder.ts';
-export { MemoryGovernance } from './kernel/adapters/memory/memoryGovernance.ts';
-export type {
-  MemoryAdmission,
-  MemoryProvenanceInput,
-} from './kernel/adapters/memory/memoryGovernance.ts';
+export { MemoryGovernance, type MemoryAdmission, type MemoryProvenanceInput } from './kernel/context/api/memory.ts';
 export type {
   MemoryProvenance,
 } from './contracts/ports/memory/longTermMemory/memoryFact.ts';
@@ -53,27 +49,16 @@ export type {
 } from './kernel/governance/provenanceIssuer.ts';
 
 // P1-E：AuthZEN 决策端口的 floor 组合器与请求守卫（types 供宿主实现外部 PDP 使用）。
-export { AuthZenFloorPolicy } from './kernel/adapters/policy/authZenFloorPolicy.ts';
-export { ExternalPdpResultNormalizer } from './kernel/adapters/policy/externalPdpResultNormalizer.ts';
+export { AuthZenFloorPolicy, AuthZenRequestGuard } from './kernel/security/api/authorization.ts';
+export { ExternalPdpResultNormalizer, AuthZenFactsProjector } from './kernel/security/api/policyMapping.ts';
 export type { ExternalPdpResult } from './contracts/ports/security/authzen/externalPdpResult.ts';
 export type { PolicyMappingAudit } from './contracts/ports/security/authzen/policyMappingAudit.ts';
-export { AuthZenRequestGuard } from './kernel/adapters/policy/authZenRequestGuard.ts';
-export { AuthZenFactsProjector } from './kernel/adapters/policy/authZenFactsProjector.ts';
 // P1-E Wasm 内嵌形态：宿主注入签名策略包，内核可证伪验签/钉住/隔离执行/fail-closed。
 export { WasmPolicyEvaluator } from './kernel/governance/wasmPolicyEvaluator.ts';
 export type { WasmRunnerPort } from './contracts/ports/security/authzen/wasmRunnerPort.ts';
 export type { WasmPolicyBundle } from './contracts/ports/security/authzen/wasmPolicyBundle.ts';
-export type { AuthZenActor } from './contracts/ports/security/authzen/authZenActor.ts';
-export type { AuthZenAction } from './contracts/ports/security/authzen/authZenAction.ts';
-export type { AuthZenResource } from './contracts/ports/security/authzen/authZenResource.ts';
-export type { AuthZenContext } from './contracts/ports/security/authzen/authZenContext.ts';
-export type { AuthZenRequest } from './contracts/ports/security/authzen/authZenRequest.ts';
-export type { AuthZenDecision } from './contracts/ports/security/authzen/authZenDecision.ts';
-export type { AuthZenEvaluationStatus } from './contracts/ports/security/authzen/authZenEvaluationStatus.ts';
-export type { AuthZenDecisionResponse } from './contracts/ports/security/authzen/authZenDecisionResponse.ts';
-export type { AuthZenDecisionPort } from './contracts/ports/security/authzen/authZenDecisionPort.ts';
-export type { AuthZenFloorMode } from './contracts/ports/security/authzen/authZenFloorMode.ts';
-export type { AuthZenFloorOptions } from './contracts/ports/security/authzen/authZenFloorOptions.ts';
-export type { AuthZenVerdict } from './contracts/ports/security/authzen/authZenVerdict.ts';
-export type { AuthZenPolicyConfig } from './contracts/ports/security/authzen/authZenPolicyConfig.ts';
-export type { AuthZenPolicyEvaluator } from './contracts/ports/security/authzen/authZenPolicyEvaluator.ts';
+export type {
+  AuthZenActor, AuthZenAction, AuthZenResource, AuthZenContext, AuthZenRequest, AuthZenDecision,
+  AuthZenEvaluationStatus, AuthZenDecisionResponse, AuthZenDecisionPort, AuthZenFloorMode,
+  AuthZenFloorOptions, AuthZenVerdict, AuthZenPolicyConfig, AuthZenPolicyEvaluator,
+} from './contracts/ports/security/authzen/policy.ts';

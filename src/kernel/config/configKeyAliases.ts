@@ -1,4 +1,4 @@
-import { log } from '../util/logger.ts';
+import { log } from '../util/api/logging.ts';
 
 /**
  * 配置键别名（snake/kebab → camelCase）的**唯一**实现。

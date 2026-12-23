@@ -1,16 +1,18 @@
 import { dirname, join } from 'node:path';
-import { JsonFileKv } from '../adapters/kv/jsonFileKv.ts';
-import { WorkspaceGuard } from '../util/workspaceGuard.ts';
+import { JsonFileKv } from '../adapters/storage/install/session.ts';
+import { WorkspaceGuard } from '../util/api/workspace.ts';
 
 import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
-import { AesGcmTextCodec } from '../adapters/memory/aesGcmTextCodec.ts';
-import { FileLongTermMemory } from '../adapters/memory/fileLongTermMemory.ts';
-import { FileScratchpad } from '../adapters/memory/fileScratchpad.ts';
-import { MemoryExtractor } from '../adapters/memory/memoryExtractor.ts';
-import { sharedRepoMapEnginePool } from '../context/repoMap/repoMapEnginePool.ts';
+import {
+  AesGcmTextCodec,
+  FileLongTermMemory,
+  FileScratchpad,
+  MemoryExtractor,
+  sharedRepoMapEnginePool,
+} from '../context/install/memory.ts';
 import type { MemoryStack } from "./memoryStackAssembler/memoryStack.ts";
 
 /**

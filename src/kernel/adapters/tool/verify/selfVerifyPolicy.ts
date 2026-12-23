@@ -18,7 +18,7 @@
  * 定向收窄交给 `TestCommandNarrower`（各自一类、各自可单测）。
  */
 import { extname } from 'node:path';
-import { KernelEnv } from '../../../config/kernelEnv.ts';
+import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
 import { selfVerifyCommandDetector } from './selfVerifyCommandDetector.ts';
 import type { SelfVerifyPolicyOptions } from "./selfVerifyPolicy/selfVerifyPolicyOptions.ts";
 import { TestCommandNarrower } from './testCommandNarrower.ts';
@@ -138,7 +138,7 @@ export class SelfVerifyPolicy {
    * @returns 生效的超时毫秒数（严格正有限数，否则默认）。
    */
   public static resolveTimeoutMs(): number {
-    const raw = KernelEnv.current()[SelfVerifyPolicy.TIMEOUT_ENV_KEY];
+    const raw = adapterEnvironment.current()[SelfVerifyPolicy.TIMEOUT_ENV_KEY];
     if (raw !== undefined && raw.trim() !== '') {
       const parsed = Number(raw);
       if (Number.isFinite(parsed) && parsed > 0) {

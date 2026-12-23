@@ -7,8 +7,8 @@ import type {
   RpcValidationLimits,
 } from '../../contracts/ports/protocol/rpcProtocol.ts';
 import type { RpcValidationIssue } from '../../contracts/ports/protocol/rpcValidationIssue.ts';
-import { builtinDefaults } from '../util/builtinDefaults.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { builtinDefaults } from '../util/api/defaults.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import type { RpcValidationCursor } from './rpcProtocolSchema/rpcValidationCursor.ts';
 
 /** RPC 协议 schema 的唯一校验器：递归校验参数、必填、枚举、格式与资源边界。 */

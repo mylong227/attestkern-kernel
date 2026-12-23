@@ -19,45 +19,25 @@ export type { ConformalAatVerdict } from './contracts/ports/receipts/conformalAa
 export { AuditRecorder, AuditChainError } from './kernel/receipts/auditRecorder.ts';
 export { AuthorizationLedger, AuthorizationLedgerError,
   type AuthorizationIssueRequest } from './kernel/receipts/authorizationLedger.ts';
-export { Ed25519AgentIdentity } from './kernel/adapters/identity/ed25519AgentIdentity.ts';
-export { DelegationChain } from './kernel/security/delegationChain.ts';
-export { DelegationTrustRegistry } from './kernel/security/delegationTrustRegistry.ts';
-export type { AttenuateDelegationInput, IssueRootDelegationInput } from './kernel/security/delegationChain.ts';
-export type { DelegationAuthority } from './contracts/ports/runtime/delegation/delegationAuthority.ts';
-export type { DelegationProblem } from './contracts/ports/runtime/delegation/delegationProblem.ts';
-export type { DelegationProblemCode } from './contracts/ports/runtime/delegation/delegationProblemCode.ts';
-export type { DelegationRevocationPort } from './contracts/ports/runtime/delegation/delegationRevocationPort.ts';
-export type { DelegationSignature } from './contracts/ports/runtime/delegation/delegationSignature.ts';
-export type { DelegationToken } from './contracts/ports/runtime/delegation/delegationToken.ts';
-export type { DelegationTrustStore } from './contracts/ports/runtime/delegation/delegationTrustStore.ts';
-export type { DelegationUsage } from './contracts/ports/runtime/delegation/delegationUsage.ts';
-export type { DelegationVerdict } from './contracts/ports/runtime/delegation/delegationVerdict.ts';
-export type { DelegationVerifierPort } from './contracts/ports/runtime/delegation/delegationVerifierPort.ts';
+export { Ed25519AgentIdentity, DelegationChain } from './kernel/security/api/delegation.ts';
+export { DelegationTrustRegistry } from './kernel/security/api/delegationTrust.ts';
+export type { AttenuateDelegationInput, IssueRootDelegationInput } from './kernel/security/api/delegation.ts';
+export type {
+  DelegationAuthority, DelegationProblem, DelegationProblemCode, DelegationRevocationPort,
+  DelegationSignature, DelegationToken, DelegationTrustStore, DelegationUsage, DelegationVerdict,
+  DelegationVerifierPort,
+} from './contracts/ports/runtime/delegation/delegation.ts';
 export type { AuthorizationProblemCode, AuthorizationToken,
   AuthorizationVerdict } from './contracts/ports/receipts/authorizationToken.ts';
-export { ContextTaint } from './kernel/security/contextTaint/contextTaint.ts';
-export { TaintAttestationBuilder } from './kernel/security/taintAttestationBuilder.ts';
-export type { TaintAttestation } from './contracts/ports/security/contextTaint/taintAttestation.ts';
-export type { TaintLevel } from './contracts/ports/security/contextTaint/taintLevel.ts';
-export type { TaintProblem } from './contracts/ports/security/contextTaint/taintProblem.ts';
-export type { TaintProblemCode } from './contracts/ports/security/contextTaint/taintProblemCode.ts';
-export type { TaintSignature } from './contracts/ports/security/contextTaint/taintSignature.ts';
-export type { TaintVerdict } from './contracts/ports/security/contextTaint/taintVerdict.ts';
-export type { ToolEffectClass } from './contracts/ports/security/contextTaint/toolEffectClass.ts';
-export type { StepUpReceipt } from './contracts/ports/security/contextTaint/stepUpReceipt.ts';
-export type { BuildTaintAttestationInput } from './kernel/security/taintAttestationBuilder.ts';
-export type { AatActionType } from './contracts/ports/receipts/aat/aatActionType.ts';
-export type { AatOutcome } from './contracts/ports/receipts/aat/aatOutcome.ts';
-export type { AatProblem } from './contracts/ports/receipts/aat/aatProblem.ts';
-export type { AatProblemCode } from './contracts/ports/receipts/aat/aatProblemCode.ts';
-export type { AatRecord } from './contracts/ports/receipts/aat/aatRecord.ts';
-export type { AatRecordPhase } from './contracts/ports/receipts/aat/aatRecordPhase.ts';
-export type { AatReliabilitySummary } from './contracts/ports/receipts/aat/aatReliabilitySummary.ts';
-export type { AatSignature } from './contracts/ports/receipts/aat/aatSignature.ts';
-export type { AatTrustLevel } from './contracts/ports/receipts/aat/aatTrustLevel.ts';
-export type { AatVerdict } from './contracts/ports/receipts/aat/aatVerdict.ts';
-export type { BuildAatOptions } from './contracts/ports/receipts/aat/buildAatOptions.ts';
-export type { BuildAatResult } from './contracts/ports/receipts/aat/buildAatResult.ts';
+export { ContextTaint, TaintAttestationBuilder } from './kernel/security/api/attestation.ts';
+export type {
+  TaintAttestation, TaintLevel, TaintProblem, TaintProblemCode, TaintSignature, TaintVerdict,
+  ToolEffectClass, StepUpReceipt, BuildTaintAttestationInput,
+} from './contracts/ports/security/contextTaint/attestation.ts';
+export type {
+  AatActionType, AatOutcome, AatProblem, AatProblemCode, AatRecord, AatRecordPhase,
+  AatReliabilitySummary, AatSignature, AatTrustLevel, AatVerdict, BuildAatOptions, BuildAatResult,
+} from './contracts/ports/receipts/aat/evidence.ts';
 export type { AuditApprovalRecord, AuditCalibrationSnapshotRecord, AuditContextTaintRecord, AuditDecisionRecord, AuditDecisionResult, AuditDelegationRecord, AuditHeartbeatRecord, AuditPolicySnapshotRecord, AuditRecord, AuditRecordKind, AuditTombstoneRecord, ConformalDecisionRecord } from './contracts/ports/receipts/auditRecord.ts';
 export type { AuditEventPayload } from './contracts/ports/receipts/auditRecord/auditEventPayload.ts';
 export type { AuditEventSink } from './contracts/ports/receipts/auditRecord/auditEventSink.ts';
@@ -129,7 +109,7 @@ export type { AuditDeliveryManifest } from './kernel/receipts/auditDelivery/audi
 export type { AuditDeliveryOptions } from './kernel/receipts/auditDelivery/auditDeliveryOptions.ts';
 export type { AuditDeliveryPart } from './kernel/receipts/auditDelivery/auditDeliveryPart.ts';
 export type { AuditDeliveryPayload } from './kernel/receipts/auditDelivery/auditDeliveryPayload.ts';
-export { Shape } from './kernel/util/shapeGuard/shape.ts';
+export { Shape } from './foundation/shape/shape.ts';
 export { HmacWitness } from './kernel/receipts/witness/hmacWitness.ts';
 export { WitnessQuorumVerifier } from './kernel/receipts/witness/witnessQuorumVerifier.ts';
 export type { WitnessPort } from './contracts/ports/receipts/witnessPort.ts';

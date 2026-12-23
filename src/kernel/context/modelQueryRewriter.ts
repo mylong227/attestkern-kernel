@@ -4,7 +4,7 @@ import type {
   QueryRewriterPort,
 } from '../../contracts/ports/context/queryRewriterPort.ts';
 import type { ModelPort } from '../../contracts/ports/model/modelPort.ts';
-import { HarnessTexts } from '../util/harnessTexts/harnessTexts.ts';
+import { HarnessTexts } from '../util/api/messages.ts';
 import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
 
 /**

@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { AttestHome } from '../util/attestHome.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
-import { TextBom } from '../util/textBom.ts';
+import { AttestHome } from '../util/api/home.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
+import { TextBom } from '../../foundation/textBom.ts';
 import type { PluginDescriptor } from './manifest/pluginDescriptor.ts';
 import type { PluginTrustDecision } from "./pluginTrustStore/pluginTrustDecision.ts";
 import type { PluginTrustEntry } from "./pluginTrustStore/pluginTrustEntry.ts";

@@ -16,7 +16,7 @@ import type {
 } from '../../contracts/ports/model/model.ts';
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import { eventFactory } from './eventFactory.ts';
-import { ArrayAt } from '../util/arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 import { log } from '../util/logger.ts';
 import { SessionRetrievalIndex } from './sessionRetrievalIndex.ts';
 

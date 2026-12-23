@@ -8,9 +8,9 @@
  * 本模块因此无需 import `configError.ts` 的值，从根上避免 `configError ↔ 本模块` 的循环依赖。
  */
 
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
-import { SsrfPolicy } from '../security/ssrfPolicy.ts';
+import { SsrfPolicy } from '../security/install/policies.ts';
 
 /** `ssrfPolicy` 段允许的 key 全集。 */
 const SSRF_POLICY_KEYS: ReadonlySet<string> = new Set([

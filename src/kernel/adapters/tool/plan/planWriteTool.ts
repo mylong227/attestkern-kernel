@@ -8,7 +8,7 @@ import type { PlanPort } from '../../../../contracts/ports/runtime/plan/planPort
 import type { PlanStep } from '../../../../contracts/ports/runtime/plan/planStep.ts';
 import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts';
 import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /**
  * @beta

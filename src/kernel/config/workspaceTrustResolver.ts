@@ -7,7 +7,7 @@ WorkspaceTrustDecision,
 WorkspaceTrustIgnoredKey,
 WorkspaceTrustSource,
 } from '../../contracts/ports/config/workspaceTrust.ts';
-import { TextBom } from '../util/textBom.ts';
+import { TextBom } from '../../foundation/textBom.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { dpapiConfig } from './dpapiConfig.ts';
 import type { WorkspaceTrustResolveOptions } from "./workspaceTrust/workspaceTrustResolveOptions.ts";

@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads';
-import { WorkerEntryUrl } from '../../../util/concurrency/workerEntryUrl.ts';
-import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { WorkerEntryUrl } from '../../../util/api/worker.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import type { CodeInterpreterDeps } from "./codeInterpreter/codeInterpreterDeps.ts";
 export type { CodeInterpreterDeps } from "./codeInterpreter/codeInterpreterDeps.ts";
 export type { CodeRunResult } from "./codeInterpreter/codeRunResult.ts";

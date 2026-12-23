@@ -1,4 +1,4 @@
-import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -6,9 +6,9 @@ import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
-import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { WorkspaceGuard } from '../../../util/api/workspace.ts';
+import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /** 草图目录（相对工作区，与 `.attestkern/sessions` 同约定）。 */
 const SKETCH_DIR = '.attestkern/sketches';

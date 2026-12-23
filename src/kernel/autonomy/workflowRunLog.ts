@@ -13,8 +13,8 @@ import { join } from 'node:path';
 import type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
 import type { VerificationState } from '../../contracts/ports/runtime/completionGate/verificationState.ts';
-import { Canonical } from '../context/canonical.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { Canonical } from '../../foundation/canonical.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { WorkflowRunHeader } from "./workflowRunLog/workflowRunHeader.ts";
 import { WorkflowSpecError } from './workflowSpecError.ts';
 

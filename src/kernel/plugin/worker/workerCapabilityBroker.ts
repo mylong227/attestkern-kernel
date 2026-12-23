@@ -12,8 +12,8 @@ writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { PluginPermission } from '../../../contracts/ports/plugin/pluginPermission.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { WorkspaceGuard } from '../../util/api/workspace.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
 import type { SafeReadResult } from "./workerCapabilityBroker/safeReadResult.ts";
 

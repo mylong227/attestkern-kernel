@@ -1,9 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
-import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
-import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
-import { PosixShell } from '../../util/posixShell.ts';
-import { PathBoundary } from '../../util/pathBoundary.ts';
+import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
+import { PosixShell } from '../../util/api/commands.ts';
+import { PathBoundary } from '../../util/api/boundary.ts';
 import { SandboxWritableRoot } from './sandboxWritableRoot.ts';
 
 /**

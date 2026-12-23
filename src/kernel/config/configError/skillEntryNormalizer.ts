@@ -3,7 +3,7 @@ import { ConfigFieldGuard } from "./configFieldGuard.ts";
 import { ConfigError } from "../../../contracts/errors/configError.ts";
 import { SkillManifestGuard } from "./skillManifestGuard.ts";
 import type { SkillManifestLoad } from "./skillManifestLoad.ts";
-import { log } from "../../util/logger.ts";
+import { log } from "../../util/api/logging.ts";
 
 /**
  * 技能清单归一化 + 验签接线（R4/p09-5）。

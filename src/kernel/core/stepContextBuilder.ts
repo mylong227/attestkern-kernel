@@ -18,7 +18,7 @@ import { RuntimeFlags } from './runtimeFlags.ts';
 import { toolExposureLexicon } from '../util/toolExposureLexicon/toolExposureLexicon.ts';
 import { ToolExposurePlanner } from './toolExposurePlanner.ts';
 import { log } from '../util/logger.ts';
-import { ArrayAt } from '../util/arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 
 const defaultExposurePlanner = new ToolExposurePlanner(toolExposureLexicon);
 

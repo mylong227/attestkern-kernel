@@ -1,7 +1,6 @@
 import type { AatReliabilitySummary } from '../../../contracts/ports/receipts/aat/aatReliabilitySummary.ts';
-import type { TrustStore } from '../../receipts/auditPack/trustStore.ts';
-import { EnvelopeSignature, type EnvelopeSignatureVerdict } from "../../receipts/envelopeSignature.ts";
-import type { ReceiptSigner } from "../../receipts/receiptChain.ts";
+import type { TrustStore, ReceiptSigner } from '../../receipts/api/verification.ts';
+import { EnvelopeSignature, type EnvelopeSignatureVerdict } from "../../receipts/api/verification.ts";
 import { AbMetrics } from "../abMetrics.ts";
 import type { ReliabilityReport } from "../reliabilityReport.ts";
 import type { ReliabilityInput } from "./reliabilityInput.ts";

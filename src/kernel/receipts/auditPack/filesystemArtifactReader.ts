@@ -6,7 +6,7 @@
  */
 import { existsSync } from 'node:fs';
 import type { ArtifactReader } from '../../../contracts/ports/receipts/artifactReader.ts';
-import { JsonlLines } from '../../util/jsonlLines.ts';
+import { JsonlLines } from '../../util/api/lines.ts';
 
 /** 真实 fs 工件读取器。 */
 export class FilesystemArtifactReader implements ArtifactReader {

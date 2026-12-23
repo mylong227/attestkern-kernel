@@ -1,4 +1,4 @@
-import { log } from '../../util/logger.ts';
+import { log } from '../../util/api/logging.ts';
 import { TOOL_ERROR_CODE } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolErrorCode } from '../../../contracts/ports/tool/tool/toolResult/toolErrorCode.ts';
 import type { ParsedToolArguments } from "./toolArgumentParser/parsedToolArguments.ts";

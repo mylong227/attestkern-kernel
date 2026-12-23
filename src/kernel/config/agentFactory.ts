@@ -1,4 +1,4 @@
-import { Agent } from '../core/agent.ts';
+import { Agent } from '../core/api/agent.ts';
 import type { AgentFactoryPort } from '../../contracts/ports/runtime/agent/agentFactoryPort.ts';
 import type { AgentPort } from '../../contracts/ports/runtime/agent/agentPort.ts';
 import type { AttestRuntime } from '../../contracts/ports/composition/attestRuntime.ts';

@@ -32,7 +32,7 @@ rmSync,
 writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { AttestHome } from '../util/attestHome.ts';
+import { AttestHome } from '../util/api/home.ts';
 import type { ServeInstanceRecord } from "./serveInstance/serveInstanceRecord.ts";
 export type { ServeInstanceRecord } from "./serveInstance/serveInstanceRecord.ts";
 

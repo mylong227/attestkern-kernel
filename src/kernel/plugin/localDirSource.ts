@@ -2,7 +2,7 @@ import { pluginFiles } from './pluginFiles.ts';
 import { join } from 'node:path';
 import { Manifest, type PluginDescriptor, type PluginManifest } from './manifest.ts';
 import type { RegistrySource } from './registrySourcesShared.ts';
-import { log } from '../util/logger.ts';
+import { log } from '../util/api/logging.ts';
 
 /**
  * @beta

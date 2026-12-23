@@ -27,7 +27,7 @@
  * @maturity L1 — A/B/C 四档出口 / 未声明能力一票 C / critical 一票 C / 最小权限封顶 B / 多问题不短路
  * @maturityEvidence tests/unit/packGrader.test.ts
  */
-import { log } from '../util/logger.ts';
+import { log } from '../util/api/logging.ts';
 import type { PackGradeCode } from "./packGrader/packGradeCode.ts";
 import type { PackCapability, PackScanReport } from './packStaticScanner.ts';
 import { PackStaticScanner } from './packStaticScanner.ts';

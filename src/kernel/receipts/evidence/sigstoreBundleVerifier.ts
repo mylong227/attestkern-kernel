@@ -2,7 +2,7 @@ import type { SigstoreBundleVerdict } from '../../../contracts/ports/receipts/si
 import type { SigstoreBundlePolicy } from '../../../contracts/ports/receipts/sigstoreBundlePolicy.ts';
 import type { SigstoreBundleV03 } from '../../../contracts/ports/receipts/sigstoreBundleV03.ts';
 import type { SigstoreTlogEntry } from '../../../contracts/ports/receipts/sigstoreTlogEntry.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import { EvidenceEnvelopeBuilder } from './evidenceEnvelopeBuilder.ts';
 
 /**

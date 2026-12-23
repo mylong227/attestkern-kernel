@@ -26,7 +26,7 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import type { CapabilityStackLikeProvider } from "./capabilityMetadataTool/capabilityStackLikeProvider.ts";
 export type { CapabilityStackLikeProvider } from "./capabilityMetadataTool/capabilityStackLikeProvider.ts";
 

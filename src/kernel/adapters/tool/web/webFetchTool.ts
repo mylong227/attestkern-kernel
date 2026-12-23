@@ -20,13 +20,11 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { egressPolicy, type EgressPolicyOptions } from '../../../security/egressPolicy.ts';
-import { pinnedFetch } from '../../../security/pinnedFetch.ts';
-import { ErrorMessage } from '../../../util/errorMessage.ts';
-import { HtmlToText } from '../../../util/htmlToText.ts';
-import { PdfTextExtractor } from '../../../util/pdfTextExtractor.ts';
-import { runtimeLimits } from '../../../util/runtimeLimits.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { egressPolicy, type EgressPolicyOptions, pinnedFetch } from '../../../security/api/egress.ts';
+import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
+import { HtmlToText, PdfTextExtractor } from '../../../util/api/content.ts';
+import { runtimeLimits } from '../../../util/api/limits.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import type { FetchedDocument } from "./webFetchTool/fetchedDocument.ts";
 import type { WebFetchLimits } from "./webFetchTool/webFetchLimits.ts";
 

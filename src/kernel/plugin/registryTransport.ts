@@ -1,5 +1,5 @@
 import { get } from 'node:https';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 
 /** 共用有界的 HTTPS 读取，索引和安装包保留各自的超时及错误语义。 */
 export class RegistryTransport {

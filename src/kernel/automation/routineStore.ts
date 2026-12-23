@@ -4,8 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { Routine } from '../../contracts/ports/schedule/routine.ts';
 import type { RoutineSchedule } from '../../contracts/ports/schedule/routineSchedule.ts';
-import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { AtomicFileWriter } from '../util/api/fileAccess.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import type { RoutineStoreData } from './routineStore/routineStoreData.ts';
 
 /** routine 文件持久化：异步读、原子写、结构复核与损坏隔离。 */

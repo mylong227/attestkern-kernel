@@ -11,9 +11,8 @@ ModelToolSpec,
 ModelUsage,
 StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
-import { log } from '../../util/logger.ts';
-import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
-import { TokenCount } from '../../util/tokenCount.ts';
+import { log } from '../../util/api/logging.ts';
+import { ModelFinishReasons, TokenCount } from '../../util/api/tokens.ts';
 import type { LlamaCppConfig } from "./llamaCppModel/llamaCppConfig.ts";
 import type { OllamaChatResponse } from "./llamaCppModel/ollamaChatResponse.ts";
 import { ModelHttpErrors } from './modelHttpErrors.ts';

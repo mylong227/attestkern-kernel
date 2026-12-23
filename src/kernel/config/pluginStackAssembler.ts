@@ -7,15 +7,13 @@
  * 装载时机由宿主驱动（`loadInstalled()`，async IO 不进同步工厂），与原应用侧 pluginHost 形态一致。
  */
 
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { join } from 'node:path';
-import { log } from '../util/logger.ts';
+import { log } from '../util/api/logging.ts';
 import { Container } from '../composition/container.ts';
-import { ALL_PERMISSIONS } from '../plugin/permission.ts';
+import { ALL_PERMISSIONS, PluginManager, PermissionGate } from '../plugin/install/permissions.ts';
 import { ServiceKeys } from '../../contracts/ports/composition/serviceKeys.ts';
 import { KernelEnv } from './kernelEnv.ts';
-import { PluginManager } from '../plugin/pluginManager.ts';
-import { PermissionGate } from '../plugin/permissionGate.ts';
 import type { PluginPermission } from '../../contracts/ports/plugin/pluginPermission.ts';
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack/pluginStackHandle.ts';
@@ -67,8 +65,7 @@ export class PluginStackAssembler {
     // 安装时固定权限和沙箱策略。延迟导入不能让后续环境变更放宽限制。
     const env = KernelEnv.capture();
     const load = async (): Promise<readonly string[]> => {
-      const { InstalledPluginLoader } = await import('../plugin/installedPluginLoader.ts');
-      const { PluginLoader } = await import('../plugin/pluginLoader.ts');
+      const { InstalledPluginLoader, PluginLoader } = await import('../plugin/install/loaders.ts');
       const loader = new InstalledPluginLoader(PluginLoader.remotePluginsAllowed(env));
       return KernelEnv.withSnapshot(env, () => loader.load(manager, pluginsDir, {
         only,

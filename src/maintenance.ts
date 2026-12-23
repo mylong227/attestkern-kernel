@@ -13,8 +13,8 @@
  * 运维旋钮（`defaults/limits.json` 的 `maintenance` 段）为准；宿主只负责决定何时跑、
  * 是否 dry-run，不该各自再写一份目录口径。
  */
-export { CheckpointManager, type CheckpointMeta } from './kernel/core/checkpointManager.ts';
-export { GitWorkspaceSnapshot } from './kernel/adapters/workspace/gitWorkspaceSnapshot.ts';
+export { CheckpointManager, type CheckpointMeta } from './kernel/core/api/checkpoint.ts';
+export { GitWorkspaceSnapshot } from './kernel/adapters/tool/api/snapshot.ts';
 export { SessionStorageLocation } from './kernel/maintenance/sessionStorageLocation.ts';
 export { SessionGc, type SessionGcOptions, type SessionGcReport } from './kernel/maintenance/sessionGc.ts';
 export { TmpSweep, type TmpEntry, type TmpSweepOptions, type TmpSweepReport } from './kernel/maintenance/tmpSweep.ts';

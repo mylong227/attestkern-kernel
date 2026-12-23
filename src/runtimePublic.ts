@@ -158,7 +158,7 @@ export { LineTransport, type Transport } from './kernel/transport/lineTransport.
 export { WebSocketSdkSocket, type MinimalWebSocket, type SdkSocket } from './kernel/transport/webSocketSdkSocket.ts';
 export { WsConnection } from './kernel/transport/wsConnection/wsConnection.ts';
 export { WsServer } from './kernel/transport/wsConnection/wsServer.ts';
-export { ArrayAt } from './kernel/util/arrayAt.ts';
+export { ArrayAt } from './foundation/arrayAt.ts';
 export { AsyncChildProcess, type RunProcessOptions, type SpawnSyncLikeResult,
   type SpawnSyncLikeUtf8Result } from './kernel/util/asyncChildProcess.ts';
 export { BuiltinDefaults, builtinDefaults } from './kernel/util/builtinDefaults.ts';
@@ -167,7 +167,7 @@ export { AsyncFileLock } from './kernel/util/concurrency/asyncFileLock.ts';
 export { PendingRequests } from './kernel/util/concurrency/pendingRequests.ts';
 export type { PendingHandlers, PendingTimeout } from './kernel/util/concurrency/pendingRequests.ts';
 export { Retry, type BackoffParams, type RetryOptions } from './kernel/util/concurrency/retry.ts';
-export { Ed25519PublicKey } from './kernel/util/ed25519PublicKey.ts';
+export { Ed25519PublicKey } from './foundation/ed25519PublicKey.ts';
 export { EigenSpectrum, RESONANCE_BINS, eigenSpectrum } from './kernel/util/eigenspectrum.ts';
 export { EndpointDefaults, endpointDefaults, type ModelAdapterDefaults, type ResolvedAdapterDefaults,
   type ServiceEndpointDefaults } from './kernel/util/endpointDefaults.ts';

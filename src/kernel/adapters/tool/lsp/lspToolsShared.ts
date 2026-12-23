@@ -1,6 +1,6 @@
 import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts';
 import type { LspLocation } from '../../../../contracts/ports/tool/lsp/lspLocation.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import { WorkspaceGuard } from '../../../util/api/workspace.ts';
 
 /**
  * LspToolsShared —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。

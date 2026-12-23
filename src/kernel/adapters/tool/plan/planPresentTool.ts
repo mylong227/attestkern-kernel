@@ -7,9 +7,9 @@ import type { PlanPort } from '../../../../contracts/ports/runtime/plan/planPort
 import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts';
 import type { UserResponder } from '../../../../contracts/ports/runtime/userResponder/userResponder.ts';
 import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
-import { toolResultTexts } from '../../../util/toolResultTexts.ts';
-import { ResponderCancellation } from '../../user/responderCancellation.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
+import { toolResultTexts } from '../../../util/api/resultMessages.ts';
+import { ResponderCancellation } from '../../user/api/cancellation.ts';
 
 /**
  * @beta

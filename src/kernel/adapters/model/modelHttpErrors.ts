@@ -1,6 +1,6 @@
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import type { ModelRequest, ModelUsage } from '../../../contracts/ports/model/model.ts';
-import { log } from '../../util/logger.ts';
+import { log } from '../../util/api/logging.ts';
 import { ModelResponseShape } from './modelResponseShape.ts';
 
 /**

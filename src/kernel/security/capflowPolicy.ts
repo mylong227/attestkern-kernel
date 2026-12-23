@@ -4,10 +4,10 @@ import type { CapFlowDecision } from '../../contracts/ports/security/capflow/cap
 import type { CapFlowInstructionInput } from '../../contracts/ports/security/capflow/capFlowInstructionInput.ts';
 import type { SourceCapability } from '../../contracts/ports/security/capflow/sourceCapability.ts';
 import type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
-import { ToolOutputLeak } from '../core/loop/toolOutputLeak.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { ToolOutputLeak } from '../core/api/toolPolicy.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import type { LoadedRule } from "./capflowPolicy/loadedRule.ts";
-import { EnforcementModeResolver } from '../util/enforcementModeResolver.ts';
+import { EnforcementModeResolver } from '../util/api/enforcement.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 默认策略文件名（`defaults/capflow-policy.json`；加载器为 `BuiltinDefaults`）。 */

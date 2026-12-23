@@ -11,7 +11,7 @@ import { GoalChecker } from '../../goalChecker.ts';
 import { RUN_GOAL_TOOL_NAME } from '../../goalToolNames.ts';
 import { RECURSION_TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { SubagentExecutionPorts } from '../../../../contracts/ports/subagent/subagentExecutionPorts.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /** 模型面 run_goal 工具：派生一个进程内自主目标循环完成子目标。 */
 export class RunGoalTool {

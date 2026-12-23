@@ -25,15 +25,11 @@
  */
 import { mkdir, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
-import { AsyncFileLock } from '../../../util/concurrency/asyncFileLock.ts';
-import {
-KeyedReadWriteLock,
-type LockRelease,
-} from '../../../util/concurrency/keyedReadWriteLock.ts';
-import { LockError } from '../../../util/concurrency/lockError.ts';
-import { FileErrorCode } from '../../../util/fileErrorCode.ts';
-import { log } from '../../../util/logger.ts';
-import { TextBom } from '../../../util/textBom.ts';
+import { AsyncFileLock } from '../../../util/api/locks.ts';
+import { KeyedReadWriteLock, type LockRelease, LockError } from '../../../util/api/readWriteLock.ts';
+import { FileErrorCode } from '../../../../foundation/fileErrorCode.ts';
+import { log } from '../../../util/api/logging.ts';
+import { TextBom } from '../../../../foundation/textBom.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { FileReadLeaseHandle, type FileReadLease } from './fileReadLeaseHandle.ts';
 import { FileWriteLeaseHandle, type FileWriteLease } from './fileWriteLeaseHandle.ts';

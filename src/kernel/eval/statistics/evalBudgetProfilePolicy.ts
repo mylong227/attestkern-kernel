@@ -2,7 +2,7 @@ import type { EvalBudgetProfile } from '../../../contracts/ports/eval/evalBudget
 import type { EvalBudgetProblemCode } from '../../../contracts/ports/eval/evalBudgetProblemCode.ts';
 import type { EvalBudgetRequest } from '../../../contracts/ports/eval/evalBudgetRequest.ts';
 import type { EvalBudgetVerdict } from '../../../contracts/ports/eval/evalBudgetVerdict.ts';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 /**
  * 多模型 k≥5 评测预算准入策略（B+ 方案 P2，触发条件：模型评测凭据与预算获批）。

@@ -1,4 +1,4 @@
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 /**
  * 审计包复核用的声明式形状（2026-12-12 CR5 从 `AuditPacks` 拆出）。

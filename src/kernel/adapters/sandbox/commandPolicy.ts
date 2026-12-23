@@ -1,7 +1,7 @@
 import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
 import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
 import type { SandboxDenialCategory } from '../../../contracts/ports/runtime/sandbox/sandboxDenialCategory.ts';
-import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
+import { WorkspaceGuard } from '../../util/api/workspace.ts';
 import type { CommandRule } from "./commandPolicy/commandRule.ts";
 import { dangerousCommands } from './dangerousCommands.ts';
 export type { CommandPolicyOptions } from "./commandPolicy/commandPolicyOptions.ts";

@@ -9,7 +9,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 
-import { Ed25519PublicKey } from '../../src/kernel/util/ed25519PublicKey.ts';
+import { Ed25519PublicKey } from '../../src/foundation/ed25519PublicKey.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
 
 test('AgentIdentityPort：运行期消费面不暴露私钥导出（审计 P1-7）', () => {

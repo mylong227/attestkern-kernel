@@ -25,7 +25,7 @@
  * @maturity L1 — 短路与口径一致性判据钉死（spawn 次数 = 0 断言）；净省成本未实测
  * @maturityEvidence tests/unit/cascadeReward.test.ts
  */
-import { log } from '../util/logger.ts';
+import { log } from '../util/api/logging.ts';
 import type { StaticCheck } from "./cascadeReward/staticCheck.ts";
 import type { RewardVerdict } from './rewardCoverageMeter.ts';
 import type { CodeCandidate } from './rlvrLoop.ts';

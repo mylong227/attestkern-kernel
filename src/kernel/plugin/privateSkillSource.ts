@@ -31,9 +31,9 @@
  */
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { log } from '../util/logger.ts';
+import { Ed25519PublicKey } from '../../foundation/ed25519PublicKey.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { log } from '../util/api/logging.ts';
 import { bundleReader } from './bundleReader.ts';
 import type { BundleManifest } from './pluginBundler.ts';
 import { PluginBundler } from './pluginBundler.ts';

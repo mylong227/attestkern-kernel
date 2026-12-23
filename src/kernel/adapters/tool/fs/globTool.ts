@@ -5,10 +5,9 @@ import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
-import { GlobMatcher } from '../../../util/globMatcher.ts';
-import { WorkspaceFileWalker } from '../../../util/workspaceFileWalker.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { GlobMatcher, WorkspaceFileWalker } from '../../../util/api/workspaceFiles.ts';
+import { WorkspaceGuard } from '../../../util/api/workspace.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /**
  * 内置 `glob` 工具（无第三方依赖，纯 TS）：按通配符找文件。

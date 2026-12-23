@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { DelegationRevocationPort } from '../../contracts/ports/runtime/delegation/delegationRevocationPort.ts';
+import type {
+  DelegationRevocationPort, DelegationTrustStore, DelegationVerifierPort,
+} from '../../contracts/ports/runtime/delegation/delegation.ts';
 import type { DelegationTrustSnapshot } from '../../contracts/ports/runtime/delegation/delegationTrustSnapshot.ts';
-import type { DelegationTrustStore } from '../../contracts/ports/runtime/delegation/delegationTrustStore.ts';
-import type { DelegationVerifierPort } from '../../contracts/ports/runtime/delegation/delegationVerifierPort.ts';
-import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
-import { Shape } from '../util/shapeGuard/shape.ts';
+import { AtomicFileWriter } from '../util/api/fileAccess.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import { PublicKeyDelegationVerifier } from './publicKeyDelegationVerifier.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 

@@ -8,7 +8,7 @@ import type { TodoItem } from '../../../../contracts/ports/runtime/todo/todoItem
 import type { TodoPort } from '../../../../contracts/ports/runtime/todo/todoPort.ts';
 import type { TodoStatus } from '../../../../contracts/ports/runtime/todo/todoStatus.ts';
 import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory/eventFactoryPort.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 const STATUSES: readonly TodoStatus[] = ['pending', 'in_progress', 'completed'];
 

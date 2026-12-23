@@ -25,8 +25,8 @@ import { verify as cryptoVerify, type KeyObject } from 'node:crypto';
 import type { AssetPackManifest } from '../../contracts/ports/asset/assetPack/assetPackManifest.ts';
 import type { PackPublisher } from '../../contracts/ports/asset/assetPack/packPublisher.ts';
 import { Zip, type ZipEntry } from '../plugin/zip.ts';
-import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { Ed25519PublicKey } from '../../foundation/ed25519PublicKey.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { PackVerification } from "./assetPackCodec/packVerification.ts";
 
 /** 包内清单条目名（与插件包的 `bundle.json` 语义隔离）。 */

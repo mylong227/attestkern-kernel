@@ -9,7 +9,7 @@ import { LongTaskVerify } from './longTaskCatalog/longTaskVerify.ts';
 import type { LongTaskAggregate } from './longTaskCatalog/longTaskAggregate.ts';
 import type { LongTaskRun } from './longTaskCatalog/longTaskRun.ts';
 import type { LongTaskSpec } from './longTaskCatalog/longTaskSpec.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 export type { LongTaskAgent } from "./longTaskAgentRunner/longTaskAgent.ts";
 export type { LongTaskAgentInput } from "./longTaskAgentRunner/longTaskAgentInput.ts";
 export type { LongTaskAgentOutput } from "./longTaskAgentRunner/longTaskAgentOutput.ts";

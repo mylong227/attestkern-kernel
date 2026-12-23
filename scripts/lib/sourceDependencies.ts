@@ -9,12 +9,15 @@ export interface SourceDependency {
   readonly from: string;
   readonly to: string;
   readonly kind: 'runtime' | 'type';
+  /** 同一文件对目标的全部运行时引用都是动态 import。 */
+  readonly deferred?: boolean;
 }
 
 /** 将实际语法节点解析为仓库相对路径。文件图与模块图只扫描一次，注释和字符串示例不产生边。 */
 export class SourceDependencies {
   public readonly declared = new Map<string, ReadonlySet<string>>();
   public readonly publicEntries = new Set<string>();
+  public readonly namedEntries = new Set<string>();
   private readonly root: string;
   private readonly files: ReadonlySet<string>;
   private readonly options: ts.CompilerOptions;
@@ -48,12 +51,13 @@ export class SourceDependencies {
     const from = this.relativePath(file);
     if (from === 'src/kernel/composition/moduleManifest.ts') this.readManifest(source);
     const edges = new Map<string, SourceDependency>();
-    const add = (name: ts.Node | undefined, typeOnly: boolean): void => {
+    const add = (name: ts.Node | undefined, typeOnly: boolean, deferred = false): void => {
       if (!name || !ts.isStringLiteralLike(name)) return;
       const to = this.target(file, name.text);
       if (!to) return;
       const kind = typeOnly ? 'type' : 'runtime';
-      edges.set(kind + ':' + to, { from, to, kind });
+      const key = kind + ':' + to;
+      if (!deferred || !edges.has(key)) edges.set(key, { from, to, kind, deferred });
     };
     const visit = (node: ts.Node): void => {
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
@@ -70,12 +74,26 @@ export class SourceDependencies {
         add(node.moduleReference.expression, node.isTypeOnly);
       } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) {
-        add(node.arguments[0], false);
+        add(node.arguments[0], false, node.expression.kind === ts.SyntaxKind.ImportKeyword);
       }
       ts.forEachChild(node, visit);
     };
     visit(source);
+    if (source.statements.length && source.statements.every(statement => this.isLocalExport(file, statement))) {
+      this.namedEntries.add(from);
+    }
     return [...edges.values()];
+  }
+
+  /** 入口必须指向真实源码，不能借通配转发、缺失文件或第三方包绕过模块归属检查。 */
+  private isLocalExport(file: string, statement: ts.Statement): boolean {
+    if (!ts.isExportDeclaration(statement) || !statement.exportClause ||
+      !ts.isNamedExports(statement.exportClause) || !statement.exportClause.elements.length ||
+      !statement.moduleSpecifier || !ts.isStringLiteral(statement.moduleSpecifier)) return false;
+    const specifier = statement.moduleSpecifier.text;
+    if (!specifier.startsWith('./') && !specifier.startsWith('../')) return false;
+    const target = this.target(file, specifier);
+    return target !== undefined && this.files.has(resolve(this.root, target));
   }
 
   /** 只读静态清单，不在门禁进程执行启动代码。 */

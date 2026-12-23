@@ -1,6 +1,6 @@
 import { generateKeyPair } from "jose";
 import { KeyObject, createPublicKey, sign as signSync, verify as verifySync } from "node:crypto";
-import { ErrorMessage } from "../../../util/errorMessage.ts";
+import { ErrorMessage } from "../../../../foundation/errorMessage.ts";
 import type { ReceiptSigner } from "../../receiptChain.ts";
 import type { JoseReceiptSignerOptions } from "../joseSigner/joseReceiptSignerOptions.ts";
 import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';

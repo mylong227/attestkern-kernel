@@ -1,10 +1,8 @@
 import type { SigstoreTlogEntry } from '../../contracts/ports/receipts/sigstoreTlogEntry.ts';
-import type { AuthZenDecisionPort } from '../../contracts/ports/security/authzen/authZenDecisionPort.ts';
-import type { AuthZenDecisionResponse } from '../../contracts/ports/security/authzen/authZenDecisionResponse.ts';
-import type { AuthZenRequest } from '../../contracts/ports/security/authzen/authZenRequest.ts';
+import type { AuthZenDecisionPort, AuthZenDecisionResponse, AuthZenRequest } from '../../contracts/ports/security/authzen/policy.ts';
 import type { WasmPolicyBundle } from '../../contracts/ports/security/authzen/wasmPolicyBundle.ts';
 import type { WasmRunnerPort } from '../../contracts/ports/security/authzen/wasmRunnerPort.ts';
-import { WasmPolicyEvaluator as PolicyAdapter } from '../adapters/policy/wasmPolicyEvaluator.ts';
+import { WasmPolicyEvaluator as PolicyAdapter } from '../security/api/wasm.ts';
 import { SigstoreBundleVerifier } from '../receipts/evidence/sigstoreBundleVerifier.ts';
 
 /** 治理入口将宿主的验签和透明日志端口绑定到同一份策略包。 */

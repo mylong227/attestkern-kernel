@@ -30,7 +30,7 @@
  */
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 
 /** AttestKernel 用户级归属根解析（无状态）。 */
 export class AttestHome {
@@ -48,7 +48,7 @@ export class AttestHome {
    */
   public static dir(
     explicitHome: string | undefined = undefined,
-    env: NodeJS.ProcessEnv = KernelEnv.current(),
+    env: NodeJS.ProcessEnv = adapterEnvironment.current(),
   ): string {
     if (explicitHome !== undefined && explicitHome.trim() !== '') {
       return join(explicitHome, '.attestkern');
@@ -66,7 +66,7 @@ export class AttestHome {
    */
   public static sessionsDir(
     explicitHome: string | undefined = undefined,
-    env: NodeJS.ProcessEnv = KernelEnv.current(),
+    env: NodeJS.ProcessEnv = adapterEnvironment.current(),
   ): string {
     return join(AttestHome.dir(explicitHome, env), 'sessions');
   }
@@ -84,7 +84,7 @@ export class AttestHome {
    */
   public static tmpRoot(
     explicitHome: string | undefined = undefined,
-    env: NodeJS.ProcessEnv = KernelEnv.current(),
+    env: NodeJS.ProcessEnv = adapterEnvironment.current(),
   ): string {
     const configured = env[AttestHome.ENV_TMP];
     if (configured !== undefined && configured.trim() !== '') return resolve(configured.trim());

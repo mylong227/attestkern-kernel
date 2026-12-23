@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
@@ -14,7 +14,7 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export class Dpapi {
   public constructor(
     private readonly execute: typeof spawnSync = spawnSync,
-    private readonly environment: () => NodeJS.ProcessEnv = () => KernelEnv.current(),
+    private readonly environment: () => NodeJS.ProcessEnv = () => adapterEnvironment.current(),
     private readonly platform: NodeJS.Platform = process.platform,
   ) {}
 

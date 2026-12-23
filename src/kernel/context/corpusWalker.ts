@@ -21,9 +21,9 @@
  */
 import { lstatSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { EventLoopYield } from '../util/async/eventLoopYield.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { WorkspaceFileWalker } from '../util/workspaceFileWalker.ts';
+import { EventLoopYield } from '../util/api/scheduling.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { WorkspaceFileWalker } from '../util/api/workspaceFiles.ts';
 import type { WalkLimits } from "./corpusWalker/walkLimits.ts";
 export type { WalkLimits } from "./corpusWalker/walkLimits.ts";
 export type { WalkOutcome } from "./corpusWalker/walkOutcome.ts";

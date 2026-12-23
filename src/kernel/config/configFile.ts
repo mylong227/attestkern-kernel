@@ -8,10 +8,10 @@ realpathSync,
 writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import type { SsrfPolicyConfig } from '../security/ssrfPolicy.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { AttestHome } from '../util/attestHome.ts';
-import { TextBom } from '../util/textBom.ts';
+import type { SsrfPolicyConfig } from '../security/install/policies.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { AttestHome } from '../util/api/home.ts';
+import { TextBom } from '../../foundation/textBom.ts';
 import { ConfigError } from './configError.ts';
 import { ConfigFileCodec } from './configFileCodec.ts';
 import { dpapiConfig } from './dpapiConfig.ts';

@@ -4,9 +4,9 @@ import type {
 AuthorizationToken,
 AuthorizationVerdict,
 } from '../../contracts/ports/receipts/authorizationToken.ts';
-import { FileLock } from '../util/concurrency/fileLock.ts';
-import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
-import { JsonlLines } from '../util/jsonlLines.ts';
+import { FileLock } from '../util/api/locks.ts';
+import { DurableJsonlAppender } from '../util/api/jsonl.ts';
+import { JsonlLines } from '../util/api/lines.ts';
 import { AuthorizationLedgerError } from "./authorizationLedger/authorizationLedgerError.ts";
 export type { AuthorizationIssueRequest } from "./authorizationLedger/authorizationIssueRequest.ts";
 export { AuthorizationLedgerError } from "./authorizationLedger/authorizationLedgerError.ts";

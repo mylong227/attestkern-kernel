@@ -1,7 +1,7 @@
 
 import type { SectionFieldType } from "./configSectionGuard/sectionFieldType.ts";
-import type { ShapeCheck } from '../util/shapeGuard/shapeCheck.ts';
-import { builtinDefaults } from '../util/builtinDefaults.ts';
+import type { ShapeCheck } from '../../foundation/shape/shapeCheck.ts';
+import { builtinDefaults } from '../util/api/defaults.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { SectionFieldType } from "./configSectionGuard/sectionFieldType.ts";
 export type { SectionSpec } from "./configSectionGuard/sectionSpec.ts";

@@ -19,7 +19,7 @@ import { sandboxCommandProbe } from './sandboxCommandProbe.ts';
 import type { SandboxCapabilityEntry } from '../../../contracts/ports/runtime/sandbox/sandboxCapabilityEntry.ts';
 import type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sandboxProfile.ts';
 import { attestCliLocator } from '../../security/attestCliLocator.ts';
-import { ReportTexts } from '../../util/reportTexts/reportTexts.ts';
+import { ReportTexts } from '../../util/api/reports.ts';
 import type { LandlockProbeReport } from './linuxLandlockSandbox.ts';
 import { LinuxLandlockSandbox } from './linuxLandlockSandbox.ts';
 import type { SandboxCapabilityInput } from "./sandboxCapabilityTable/sandboxCapabilityInput.ts";

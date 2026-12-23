@@ -11,7 +11,7 @@
 import type { BundlePatchFile } from '../../contracts/ports/config/bundlePatchFile.ts';
 import type { BundlePatchReader } from '../../contracts/ports/config/bundlePatchReader.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { ConfigValidation } from './configError/configValidation.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 

@@ -21,7 +21,7 @@
  */
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { KernelEnv } from '../../../config/kernelEnv.ts';
+import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
 import { ShellInvocation } from './shellInvocation.ts';
 export type { PtyMode } from "./ptyCapability/ptyMode.ts";
 export type { PtyProbe } from "./ptyCapability/ptyProbe.ts";
@@ -174,7 +174,7 @@ export class PtyCapability {
   }
 }
 
-export const ptyCapability = new PtyCapability(existsSync, () => KernelEnv.current(), {
+export const ptyCapability = new PtyCapability(existsSync, () => adapterEnvironment.current(), {
   platform: process.platform,
   isTty: () => process.stdin.isTTY === true && process.stdout.isTTY === true,
 });

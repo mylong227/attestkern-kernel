@@ -1,16 +1,17 @@
 import { appendFileSync, closeSync, existsSync, openSync, readFileSync, readSync, statSync, writeSync } from 'node:fs';
-import { FileLock } from '../../util/concurrency/fileLock.ts';
+import { FileLock } from '../../util/api/locks.ts';
 import { dirname } from 'node:path';
-import { Shape } from '../../util/shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory/longTermMemoryPort.ts';
 import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory/memoryFact.ts';
 import type { MemoryFactPatch } from '../../../contracts/ports/memory/longTermMemory/memoryFactPatch.ts';
-import { ENV, KernelEnv } from '../../config/kernelEnv.ts';
+import { ENV } from '../../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
-import { ArrayAt } from '../../util/arrayAt.ts';
-import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { log } from '../../util/logger.ts';
+import { ArrayAt } from '../../../foundation/arrayAt.ts';
+import { AtomicFileWriter } from '../../util/api/fileAccess.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { log } from '../../util/api/logging.ts';
 import type { TextCodec } from './aesGcmTextCodec.ts';
 import type { FileLongTermMemoryOptions } from "./fileLongTermMemory/fileLongTermMemoryOptions.ts";
 import { MemoryGovernance } from './memoryGovernance.ts';
@@ -97,12 +98,12 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     this.persistenceEnabled = options.persist !== false;
     this.migratePlaintext = options.migratePlaintext === true;
     this.graph = temporalGraph ? new TemporalFactGraph() : undefined;
-    this.spacing = KernelEnv.raw(ENV.memoryForgetting) === '1';
+    this.spacing = adapterEnvironment.raw(ENV.memoryForgetting) === '1';
     this.maxFacts = Math.max(0, Math.floor(options.maxFacts ?? 2_000));
     this.maxRecallTokens = Math.max(0, Math.floor(options.maxRecallTokens ?? 4_000));
     this.governance =
       options.governance ??
-      (KernelEnv.raw(ENV.memoryGovernance) === '0' ? false : true);
+      (adapterEnvironment.raw(ENV.memoryGovernance) === '0' ? false : true);
     this.scopeId = MemoryGovernance.scope(options.scopeId);
     this.refresh();
   }

@@ -15,7 +15,7 @@
  * 让关联符号的分值沿边传播，再按文件聚合重排。
  */
 import { Bm25Index } from '../search/bm25Index.ts';
-import { ArrayAt } from '../util/arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 import type { GraphSource } from "./codeGraphIndex/graphSource.ts";
 import type { SymbolNode } from './repoMap/repoMap.ts';
 

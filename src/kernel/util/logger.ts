@@ -9,7 +9,8 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import type { LogLevel } from "./logger/logLevel.ts";
 import type { LogSink } from "./logger/logSink.ts";
 export type { LogLevel } from "./logger/logLevel.ts";
@@ -84,7 +85,7 @@ export class Logger {
    * @returns {LogLevel} - result
    */
   private static envLevel(): LogLevel {
-    const v = (KernelEnv.raw(ENV.logLevel) ?? 'info').toLowerCase();
+    const v = (adapterEnvironment.raw(ENV.logLevel) ?? 'info').toLowerCase();
     return v in ORDER ? (v as LogLevel) : 'info';
   }
 

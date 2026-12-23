@@ -1,11 +1,10 @@
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
-import { CostBudget } from '../adapters/model/costBudget.ts';
-import { CostBudgetDegradeAdapter } from '../adapters/model/costBudgetDegradeAdapter.ts';
-import { DEFAULT_FALLBACK_PRICE, RoutePricing } from '../adapters/model/routePricing.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { log } from '../util/logger.ts';
+import { CostBudget } from '../adapters/model/api/budget.ts';
+import { CostBudgetDegradeAdapter, DEFAULT_FALLBACK_PRICE, RoutePricing } from '../adapters/model/install/pricing.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { log } from '../util/api/logging.ts';
 import { configBuilder, type ConfigBuilder } from './configBuilder.ts';
 import { ENV, KernelEnv } from './kernelEnv.ts';
 import { CostBudgetProjection } from './slices/costBudgetProjection.ts';

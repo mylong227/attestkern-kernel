@@ -1,5 +1,5 @@
 import type { ChainFields } from '../../contracts/ports/runtime/runtimeTelemetry/chainFields.ts';
-import { DigestEquals } from './digestEquals.ts';
+import { DigestEquals } from '../../foundation/digestEquals.ts';
 import { HashChain } from './hashChain.ts';
 
 /** 已通过字段守卫的哈希链顺序、前驱与摘要复核器。 */

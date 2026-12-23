@@ -1,7 +1,7 @@
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { EventPort } from '../../../contracts/ports/runtime/eventPort.ts';
-import { log } from '../../util/logger.ts';
+import { log } from '../../util/api/logging.ts';
 
 /**
  * 事件端口**扇出**：同一条会话事件按序送给多个出口。

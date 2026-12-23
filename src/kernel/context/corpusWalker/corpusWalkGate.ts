@@ -1,5 +1,5 @@
 import { join, relative, sep } from "node:path";
-import { WorkspaceFileWalker } from "../../util/workspaceFileWalker.ts";
+import { WorkspaceFileWalker } from "../../util/api/workspaceFiles.ts";
 import type { CorpusWalkDecision } from "./corpusWalkDecision.ts";
 import type { CorpusWalkFiles } from './corpusWalkFiles.ts';
 import type { WalkState } from "./walkState.ts";

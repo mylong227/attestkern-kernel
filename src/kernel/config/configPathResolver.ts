@@ -1,8 +1,8 @@
 import { isAbsolute, resolve } from 'node:path';
 import { ConfigError } from './configError.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { log } from '../util/logger.ts';
-import { WorkspaceGuard } from '../util/workspaceGuard.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
+import { log } from '../util/api/logging.ts';
+import { WorkspaceGuard } from '../util/api/workspace.ts';
 
 /**
  * 配置里「路径型字段」的统一解析器（R4/p07-6）。

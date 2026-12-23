@@ -4,7 +4,7 @@ import type {
   ModelRequest,
   StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
-import type { CircuitBreaker } from '../../util/concurrency/circuitBreaker.ts';
+import type { CircuitBreaker } from '../../util/api/resilience.ts';
 
 /**
  * 模型调用熔断装饰器（F3）：把任意 `ModelPort` 包一层三态熔断。

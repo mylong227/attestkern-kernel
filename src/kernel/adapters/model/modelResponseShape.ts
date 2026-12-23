@@ -1,5 +1,5 @@
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import type { ModelReadContext } from "./modelResponseShape/modelReadContext.ts";
 import type { ModelResponsePayload } from "./modelResponseShape/modelResponsePayload.ts";
 export type { ModelReadContext } from "./modelResponseShape/modelReadContext.ts";

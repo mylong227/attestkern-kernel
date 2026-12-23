@@ -13,4 +13,4 @@ export { EditFileTool } from './kernel/adapters/tool/fs/editFileTool.ts';
 export { GlobTool } from './kernel/adapters/tool/fs/globTool.ts';
 export { GrepTool } from './kernel/adapters/tool/fs/grepTool.ts';
 export { MemoryDirectoryTool } from './kernel/adapters/tool/memory/memoryDirectoryTool.ts';
-export { MemoryConsolidator } from './kernel/core/memory/memoryConsolidator.ts';
+export { MemoryConsolidator } from './kernel/core/api/memory.ts';

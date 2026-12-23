@@ -28,7 +28,7 @@ import type { HealthSnapshot } from '../../contracts/ports/runtime/supervisor/he
 import type { SafeMode } from '../../contracts/ports/runtime/supervisor/safeMode.ts';
 import type { SupervisorOptions } from '../../contracts/ports/runtime/supervisor/supervisorOptions.ts';
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor/supervisorPort.ts';
-import { log } from '../util/logger.ts';
+import { log } from '../util/api/logging.ts';
 import type { ToolStat } from "./supervisorKernel/toolStat.ts";
 
 const DEFAULT_WINDOW = 32;

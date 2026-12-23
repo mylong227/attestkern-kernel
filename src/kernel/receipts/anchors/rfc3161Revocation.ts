@@ -16,7 +16,7 @@
  */
 import type { KeyObject } from 'node:crypto';
 import { createHash, verify as cryptoVerify, X509Certificate } from 'node:crypto';
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { DerElement } from './derElement.ts';
 import { Rfc3161Oids } from './rfc3161Oids.ts';
 import type { Rfc3161RevocationEvidence } from "./rfc3161Revocation/rfc3161RevocationEvidence.ts";

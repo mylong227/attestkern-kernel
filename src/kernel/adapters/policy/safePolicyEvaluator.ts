@@ -13,7 +13,7 @@ import type { PolicyRule } from '../../../contracts/ports/runtime/policy/policyR
 import type { Ast } from "./safePolicyEvaluator/ast.ts";
 
 import { Parser } from "./safePolicyEvaluator/parser.ts";
-import { ReDoSScreen } from '../../util/reDoSScreen.ts';
+import { ReDoSScreen } from '../../util/api/patternSafety.ts';
 
 /**
  * @beta
