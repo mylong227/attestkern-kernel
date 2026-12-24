@@ -65,7 +65,7 @@ test.skipIf(process.platform !== 'win32')('WorkerSpawnSpecBuilder：wrapCommand 
   // cmd 分支（bin=ComSpec、verbatim、/d /s /c 前缀）仅 win32 可达；POSIX 走 /bin/sh 单引号形态，
   // 由下方「双引号转义」用例的 else 臂覆盖。
   const dir = tempOf('spawn');
-  const spec = WorkerSpawnSpecBuilder.build({
+  const spec = new WorkerSpawnSpecBuilder().build({
     entryPath: join(dir, 'entry.mjs'),
     pluginName: 'demo',
     workerEntry: join(dir, 'worker.mjs'),
@@ -82,7 +82,7 @@ test.skipIf(process.platform !== 'win32')('WorkerSpawnSpecBuilder：wrapCommand 
 test('WorkerSpawnSpecBuilder：wrapCommand 输入含双引号时按平台转义且不丢参数', () => {
   const dir = tempOf('spawn');
   let captured = '';
-  WorkerSpawnSpecBuilder.build({
+  new WorkerSpawnSpecBuilder().build({
     entryPath: join(dir, 'e.mjs'),
     pluginName: 'demo',
     workerEntry: join(dir, 'w "quoted".mjs'),

@@ -1,24 +1,15 @@
-import { log } from '../util/api/logging.ts';
-import { RuntimeFlags } from '../core/api/policy.ts';
-import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
+import { registryTransports } from './registryTransportFactory.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import type { PluginManifest } from './manifest.ts';
 import { pluginFiles } from './pluginFiles.ts';
-import { RegistryTransport } from './registryTransport.ts';
-
-/** 兼容原有加载时机。索引与包共用一次解析的响应上限，传输实例不再读取环境。 */
-export const registryTransport = new RegistryTransport(
-  RuntimeFlags.intEnv('ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES', 16 * 1024 * 1024, 1, adapterEnvironment.current(), log),
-);
-
 /** /runtime 现有 registry 入口。保留宿主传递未绑定回调的用法。 */
 export class RegistrySourcesShared {
   public static httpsJson(url: string, timeoutMs?: number): Promise<unknown> {
-    return registryTransport.httpsJson(url, timeoutMs);
+    return registryTransports.create().httpsJson(url, timeoutMs);
   }
 
   public static httpsBuffer(url: string, timeoutMs?: number): Promise<Buffer> {
-    return registryTransport.httpsBuffer(url, timeoutMs);
+    return registryTransports.create().httpsBuffer(url, timeoutMs);
   }
 
   /**

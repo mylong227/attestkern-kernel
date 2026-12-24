@@ -64,9 +64,11 @@ export class PluginStackAssembler {
     const workspaceRoot = partial.workspaceRoot;
     // 安装时固定权限和沙箱策略。延迟导入不能让后续环境变更放宽限制。
     const env = KernelEnv.capture();
+    // 重复装载时重读目录和信任记录，沿用本宿主的 Worker 计数。
+    let installed: import('../plugin/install/loaders.ts').InstalledPluginLoader | undefined;
     const load = async (): Promise<readonly string[]> => {
       const { InstalledPluginLoader, PluginLoader } = await import('../plugin/install/loaders.ts');
-      const loader = new InstalledPluginLoader(PluginLoader.remotePluginsAllowed(env));
+      const loader = installed ??= new InstalledPluginLoader(PluginLoader.remotePluginsAllowed(env));
       return KernelEnv.withSnapshot(env, () => loader.load(manager, pluginsDir, {
         only,
         workspaceRoot,

@@ -1,3 +1,4 @@
+import { RouterEntryPricing } from './routerEntryPricing.ts';
 import type { RoutePrice } from '../../../contracts/ports/model/model.ts';
 import { builtinDefaults } from '../../util/api/defaults.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
@@ -9,17 +10,7 @@ export type { UnpricedDefault } from "./routePricing/unpricedDefault.ts";
 import type { PriceResolution } from "./routePricing/priceResolution.ts";
 import type { UnpricedDefault } from "./routePricing/unpricedDefault.ts";
 
-/** 单档价目形状：三个必填有限数 + 两个可选缓存价（语义复核另查非负）。 */
-const ROUTE_PRICE_SHAPE = Shape.objectOf({
-  inputPer1M: Shape.isNumber,
-  outputPer1M: Shape.isNumber,
-  cachedInputPer1M: Shape.optional(Shape.isNumber),
-  cacheWriteInputPer1M: Shape.optional(Shape.isNumber),
-});
-
-/**
- * RoutePricing —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
- */
+/** 合并定价表并解析路由的实际单价。 */
 export class RoutePricing {
   /**
    * @beta
@@ -94,7 +85,7 @@ export class RoutePricing {
       throw new AttestError(ErrorCode.CONFIG_ERROR, 'defaults/pricing.json 顶层应为对象');
     }
     const fallback = raw['fallbackPrice'];
-    if (!ROUTE_PRICE_SHAPE(fallback)) {
+    if (!RouterEntryPricing.isPrice(fallback)) {
       throw new AttestError(ErrorCode.CONFIG_ERROR, 'defaults/pricing.json 缺少合法的 fallbackPrice');
     }
     const table = raw['routePricing'];
@@ -103,29 +94,18 @@ export class RoutePricing {
     }
     const routePricing: Record<string, RoutePrice> = {};
     for (const [model, price] of Object.entries(table)) {
-      if (!ROUTE_PRICE_SHAPE(price)) {
+      if (!RouterEntryPricing.isPrice(price)) {
         throw new AttestError(ErrorCode.CONFIG_ERROR, `defaults/pricing.json 的 routePricing["${model}"] 形状非法`);
       }
-      if (RoutePricing.hasNegativePrice(price)) {
+      if (RouterEntryPricing.hasNegativePrice(price)) {
         throw new AttestError(ErrorCode.CONFIG_ERROR, `defaults/pricing.json 的 routePricing["${model}"] 含负价`);
       }
       routePricing[model] = price;
     }
-    if (RoutePricing.hasNegativePrice(fallback)) {
+    if (RouterEntryPricing.hasNegativePrice(fallback)) {
       throw new AttestError(ErrorCode.CONFIG_ERROR, 'defaults/pricing.json 的 fallbackPrice 含负价');
     }
     return { routePricing, fallbackPrice: fallback };
-  }
-
-  /**
-   * 任一计价字段为负即非法（价格是成本，负值只能来自数据错误）。
-   * @param price 已过形状守卫的价目。
-   * @returns 存在负值为 true。
-   */
-  private static hasNegativePrice(price: RoutePrice): boolean {
-    return [price.inputPer1M, price.outputPer1M, price.cachedInputPer1M, price.cacheWriteInputPer1M].some(
-      (value) => value !== undefined && value < 0,
-    );
   }
 
   /**

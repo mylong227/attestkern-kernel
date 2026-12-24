@@ -536,6 +536,10 @@ test('ConfigBuilder.assembleAgents：透传模型/预算/计划/委派等字段'
     planMode: true,
     subagentMaxDepth: 3,
     delegationPrincipal: 'user:alice',
+    auditRecords: false,
+    effectJournal: false,
+    turnTokenBudget: 0,
+    longTermMemoryScope: 'tenant-a',
   });
   const approval = new DenyApproval();
   const sandbox = sandboxStub();
@@ -559,6 +563,13 @@ test('ConfigBuilder.assembleAgents：透传模型/预算/计划/委派等字段'
   }, undefined);
   assert.equal(shared.goalMaxIterations, seed.goalMaxIterations);
   assert.equal(shared.delegationPrincipal, seed.delegationPrincipal);
+  for (const settings of [shared, seed]) {
+    assert.equal(settings.auditRecords, false);
+    assert.equal(settings.effectJournal, false);
+    assert.equal(settings.turnTokenBudget, 0);
+    assert.equal(settings.longTermMemoryScope, 'tenant-a');
+    assert.ok(Object.hasOwn(settings, 'auditPrincipal'));
+  }
   assert.equal(seed.plan, plan);
   assert.equal(seed.workspaceRoot, partial.workspaceRoot);
   assert.equal(seed.maxSteps, 9);

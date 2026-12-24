@@ -33,6 +33,7 @@ const defaults = await resolveConfig({});
 assert.equal(defaults.auditRecords, true);
 assert.equal(defaults.effectJournal, true);
 assert.equal(defaults.ctaMode, 'shadow');
+assert.equal(defaults.crispr, undefined);
 
 const overrides = {
   maxSteps: 7,
@@ -83,6 +84,12 @@ for (const invalid of [
   { authZenPolicy: { mode: 'ignore', decisionPort: { evaluate() {} }, expectedPolicyHash: 'a'.repeat(64) } },
   { mcpServers: [{ name: 'both', command: 'local', url: 'https://example.invalid' }] },
   { skillRegistry: {} },
+  { crispr: {
+    edit: () => assert.fail('不能调用派生端口'),
+    queue: () => undefined,
+    flush: () => [],
+    appliedCount: () => 0,
+  } },
   { ctaMode: 'ignore' },
   { auditRecords: 'false' },
   { approvalSuspend: null },
@@ -92,6 +99,8 @@ for (const invalid of [
   { promptInjectionGuard: 'disable' },
   { modelRetry: 'false' },
   { limits: { http: { maxConnections: 0 } } },
+  { limits: { http: { maxBodyBytes: 1023 } } },
+  { limits: { preview: { maxConnections: 100001 } } },
   { rbac: { enabled: true, role: 'unknown', extra: true } },
   { longTermMemoryScope: ' ' },
   { costBudgetSoftRatio: '0.5' },

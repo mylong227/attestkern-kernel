@@ -20,7 +20,7 @@ export { A2aCardVerifier } from './protocols/a2a/a2aCardVerifier.ts';
 export type { A2aAgentCard } from './contracts/ports/a2aAgentCard.ts';
 export { AdapterCombinationGuard } from './kernel/security/adapterCombinationGuard.ts';
 export { FileSessionLease } from './kernel/util/concurrency/fileSessionLease.ts';
-export { WorkflowRunner } from './kernel/autonomy/workflowRunner.ts';
+export { WorkflowRunner } from './kernel/composition/workflowRunner.ts';
 export type { WorkflowRunnerOptions, WorkflowStepBinding } from './kernel/autonomy/workflowRunner.ts';
 export type { AttestKernelCapabilities, AttestKernelAuditBundle, AttestKernelDisclosurePack,
   AttestKernelDisclosureSelection, AttestKernelInput, AttestKernelMcpHandle, AttestKernelMcpOptions,

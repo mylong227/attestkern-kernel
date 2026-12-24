@@ -305,9 +305,7 @@ export class Runtime {
       return 0;
     }
     const hosts = egressPolicy.list(env[ENV.egressAllowHosts]);
-    const ports = egressPolicy.list(env[ENV.egressAllowPorts])
-      .map(Number)
-      .filter((port) => Number.isInteger(port) && port > 0 && port <= 65535);
+    const ports = egressPolicy.ports(env[ENV.egressAllowPorts]);
     const pending = { writes: Promise.resolve() };
     const { proxy } = await EgressProxyLauncher.launch({
       ...configured,

@@ -25,6 +25,8 @@ import { ToolTexts } from '../../../util/api/toolMessages.ts';
  * 输出结构化 findings，主循环可据此决定是否阻断/告警。
  */
 export class ReviewDiffTool implements ReviewPort {
+  private readonly reasoningEffort = ReasoningBudget.auxiliary('reviewer', undefined, adapterEnvironment.current());
+
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.reviewDiff,
@@ -98,7 +100,7 @@ export class ReviewDiffTool implements ReviewPort {
       ],
       tools: [],
       role: 'reviewer',
-      reasoningEffort: ReasoningBudget.auxiliary('reviewer', undefined, adapterEnvironment.current()),
+      reasoningEffort: this.reasoningEffort,
       maxOutputTokens: 4_000,
     });
     const raw = output.text ?? '';

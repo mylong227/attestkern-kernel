@@ -14,6 +14,8 @@
 
 仓内装配入口 [PolicySafetyContribution.bind](../../src/kernel/security/policySafetyContribution.ts) 需要审批、沙箱和策略快照构建器。每个运行时单独创建污染评估、证明、委托链和快照标识服务。审批或沙箱缺少判定方法时拒绝启动。
 
+[AgentPolicyInstaller](../../src/kernel/security/install/agentPolicyInstaller.ts) 在启动时装配代理的安全策略。相对策略路径通过工作区解析器检查，关闭 CapFlow 时仍限制路径，但不加载策略文件。父级和子代复用同一个评估器，新的宿主独立创建台账。代理端点只允许在本次启动的副本上写回端口与令牌。见[真实委派测试](../../tests/unit/config/configConsumers.test.ts)。
+
 ## 配置
 
 宿主显式传入 `approvals` 与 `sandbox`。缺省审批拒绝。`PolicySandbox` 的 `allowCommands: false` 禁止命令，不提供操作系统隔离。

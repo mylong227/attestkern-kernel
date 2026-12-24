@@ -16,6 +16,8 @@ import type { GoalCheckContext } from "./goalChecker/goalCheckContext.ts";
  * 宁可多跑几轮，也不因模型一句含糊的「完成」提前终止（自主循环里过早停止比多花几轮更危险）。
  */
 export class GoalChecker {
+  private readonly reasoningEffort = ReasoningBudget.auxiliary('goal', undefined, adapterEnvironment.current());
+
   public constructor(private readonly model: ModelPort) {}
 
   /**
@@ -54,7 +56,7 @@ export class GoalChecker {
       messages,
       tools: [],
       role: 'goal',
-      reasoningEffort: ReasoningBudget.auxiliary('goal', undefined, adapterEnvironment.current()),
+      reasoningEffort: this.reasoningEffort,
       maxOutputTokens: 800,
     });
     const raw = (output.text ?? '').trim();

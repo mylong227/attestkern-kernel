@@ -12,6 +12,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
+import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 
 const core = vi.hoisted(() => ({
   spawn: vi.fn(),
@@ -38,8 +39,8 @@ vi.mock('../../../../src/kernel/adapters/tool/shell/processTreeKiller.ts', () =>
 const { PluginWorkerSupervisor } = await import(
   '../../../../src/kernel/plugin/worker/pluginWorkerSupervisor.ts'
 );
-const { PluginWorkerMetrics } = await import(
-  '../../../../src/kernel/plugin/worker/pluginWorkerMetrics.ts'
+const { PluginWorkerCounters } = await import(
+  '../../../../src/kernel/plugin/worker/pluginWorkerCounters.ts'
 );
 const { PluginWorkerLimits } = await import(
   '../../../../src/kernel/plugin/worker/pluginWorkerLimits.ts'
@@ -98,7 +99,6 @@ class FakeChild extends EventEmitter {
 const children: FakeChild[] = [];
 
 beforeEach(() => {
-  PluginWorkerMetrics.reset();
   killer.kill.mockClear();
   killer.killPid.mockClear();
   children.splice(0);
@@ -121,12 +121,13 @@ afterEach(() => {
 
 const supervisorOf = (
   overrides: Record<string, unknown> = {},
+  metrics = new PluginWorkerCounters(),
 ): InstanceType<typeof PluginWorkerSupervisor> =>
   new PluginWorkerSupervisor({
     pluginName: 'demo-plugin',
     entryPath: 'C:/tmp/plugin/index.js',
     ...overrides,
-  });
+  }, metrics);
 
 const childOf = (): FakeChild => {
   const child = children[0];
@@ -159,8 +160,7 @@ const nextOf = async (
   return found;
 };
 
-const handshake = async (cursor: { value: number }): Promise<void> => {
-  const child = childOf();
+const handshake = async (cursor: { value: number }, child = childOf()): Promise<void> => {
   const hello = await nextOf(child, (message) => message.kind === 'hello', cursor);
   child.send({
     v: 1,
@@ -171,8 +171,7 @@ const handshake = async (cursor: { value: number }): Promise<void> => {
   });
 };
 
-const activate = async (cursor: { value: number }): Promise<ProtocolMessage> => {
-  const child = childOf();
+const activate = async (cursor: { value: number }, child = childOf()): Promise<ProtocolMessage> => {
   const request = await nextOf(
     child,
     (message) => message.kind === 'req' && message.method === 'plugin.activate',
@@ -188,14 +187,53 @@ const startReady = async (
 ): Promise<{ readonly hello: ProtocolMessage; readonly cursor: { value: number } }> => {
   const cursor = { value: 0 };
   const starting = supervisor.start(onTool);
-  await handshake(cursor);
-  await activate(cursor);
+  const child = children.at(-1);
+  assert.ok(child);
+  await handshake(cursor, child);
+  await activate(cursor, child);
   await starting;
   assert.equal(supervisor.state, 'ready');
-  const child = childOf();
   const hello = await nextOf(child, (message) => message.kind === 'hello', { value: 0 });
   return { hello, cursor };
 };
+
+test('Worker 重启沿用创建时的权限，不能被另一个宿主关闭', async () => {
+  const restricted = KernelEnv.withSnapshot({}, () => supervisorOf());
+  const other = { [ENV.pluginWorkerPermission]: '0' };
+  const relaxed = KernelEnv.withSnapshot(other, () => supervisorOf());
+  await KernelEnv.withSnapshot(other, () => startReady(restricted));
+  childOf().exit(1);
+  await restricted.stop();
+  await KernelEnv.withSnapshot(other, () => startReady(restricted));
+  await KernelEnv.withSnapshot({}, () => startReady(relaxed));
+  const permissions = core.spawn.mock.calls.map(([, args]) => Array.isArray(args) && args.includes('--permission'));
+  assert.deepEqual(permissions, [true, true, false]);
+  children[1]?.exit(0);
+  children[2]?.exit(0);
+  await Promise.all([restricted.stop(), relaxed.stop()]);
+});
+
+test('同名插件并行启动时各自计数，重启累加，显式共享的汇总只记录一次', async () => {
+  const total = new PluginWorkerCounters();
+  const first = new PluginWorkerCounters(total);
+  const second = new PluginWorkerCounters(total);
+  const a = supervisorOf({}, first);
+  const b = supervisorOf({}, second);
+  await Promise.all([startReady(a), startReady(b)]);
+  const name = 'demo-plugin';
+  assert.equal(first.snapshot(name).activations, 1);
+  assert.equal(second.snapshot(name).activations, 1);
+  assert.equal(total.snapshot(name).activations, 2);
+  childOf().exit(1);
+  await a.stop();
+  await startReady(a);
+  assert.deepEqual(first.snapshot(name), { activations: 2, calls: 0, failures: 0, crashes: 1 });
+  assert.deepEqual(second.snapshot(name), { activations: 1, calls: 0, failures: 0, crashes: 0 });
+  assert.deepEqual(total.snapshot(name), { activations: 3, calls: 0, failures: 0, crashes: 1 });
+  children[1]?.exit(0);
+  children[2]?.exit(0);
+  await Promise.all([a.stop(), b.stop()]);
+});
 
 const contextOf = (): ToolContext => ({ sessionId: 's-1', workspaceRoot: 'C:/ws' });
 
@@ -237,7 +275,7 @@ test('start：spawn 默认 worker 入口 + 握手 ready + activate ⇒ ready，p
   await starting;
   assert.equal(supervisor.state, 'ready');
   assert.equal(supervisor.pid, 7777);
-  assert.equal(PluginWorkerMetrics.snapshot('demo-plugin').activations, 1);
+  assert.equal(supervisor.snapshot().activations, 1);
 
   const spawnArgs = core.spawn.mock.calls[0] as unknown as [
     string,
@@ -300,7 +338,7 @@ test('start：activate 失败 ⇒ state=failed、抛错、metrics 记 crash，st
   });
   await assert.rejects(starting, /ACTIVATE_DENIED: 被拒绝/u);
   assert.equal(supervisor.state, 'failed');
-  assert.equal(PluginWorkerMetrics.snapshot('demo-plugin').crashes, 1);
+  assert.equal(supervisor.snapshot().crashes, 1);
   assert.equal(killer.kill.mock.calls.length, 1);
   const stopping = supervisor.stop();
   assert.equal(killer.kill.mock.calls.length, 2);
@@ -314,7 +352,7 @@ test('start：握手超时 ⇒ ACTIVATION_TIMEOUT（spawnWorker 内计时器）'
   const starting = supervisor.start(() => undefined);
   await assert.rejects(starting, /ACTIVATION_TIMEOUT: 握手超时/u);
   assert.equal(supervisor.state, 'failed');
-  assert.equal(PluginWorkerMetrics.snapshot('demo-plugin').crashes, 1);
+  assert.equal(supervisor.snapshot().crashes, 1);
 });
 
 test('start：ready 的 nonce 不匹配 ⇒ VERSION_MISMATCH', async () => {
@@ -359,7 +397,7 @@ test('invoke：ready 后转发参数（只带可序列化上下文）并返回 W
   });
   const result = await invoking;
   assert.deepEqual(result, { callId: 'call-1', ok: true, output: 'done' });
-  assert.equal(PluginWorkerMetrics.snapshot('demo-plugin').calls, 1);
+  assert.equal(supervisor.snapshot().calls, 1);
 });
 
 test('invoke：非 ready 直接拒绝（不排请求）', async () => {
@@ -386,7 +424,7 @@ test('invoke：Worker 回 ok:false ⇒ 失败结果 + metrics failure（不重�
   const result = await invoking;
   assert.equal(result.ok, false);
   assert.equal(result.error, '插件调用失败: TOOL_FAILED: 炸了');
-  assert.equal(PluginWorkerMetrics.snapshot('demo-plugin').failures, 1);
+  assert.equal(supervisor.snapshot().failures, 1);
 });
 
 test('invoke：调用超时 ⇒ fail(CALL_TIMEOUT)、state=failed、失败结果', async () => {
@@ -398,7 +436,7 @@ test('invoke：调用超时 ⇒ fail(CALL_TIMEOUT)、state=failed、失败结果
   assert.equal(result.ok, false);
   assert.match(result.error ?? '', /插件调用失败: CALL_TIMEOUT: tool.invoke/u);
   assert.equal(supervisor.state, 'failed');
-  assert.equal(PluginWorkerMetrics.snapshot('demo-plugin').crashes, 1);
+  assert.equal(supervisor.snapshot().crashes, 1);
   const stopping = supervisor.stop();
   childOf().exit(0);
   await stopping;
@@ -504,7 +542,7 @@ test('fail 幂等：已 failed 后再收到非法帧不再重复记 crash', asyn
   await vi.waitFor(() => assert.equal(supervisor.state, 'failed'));
   childOf().sendRaw('{bad-again}\n');
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(PluginWorkerMetrics.snapshot('demo-plugin').crashes, 1);
+  assert.equal(supervisor.snapshot().crashes, 1);
 });
 
 test('cap：无 broker ⇒ capres ok:false UNAUTHORIZED_CAPABILITY', async () => {
@@ -617,7 +655,7 @@ test('evt tool.register：注册回调抛错 ⇒ state=failed', async () => {
     params: { definition: { name: 'echo' }, handler: 'h1' },
   });
   await vi.waitFor(() => assert.equal(supervisor.state, 'failed'));
-  assert.equal(PluginWorkerMetrics.snapshot('demo-plugin').crashes, 1);
+  assert.equal(supervisor.snapshot().crashes, 1);
 });
 
 test('evt log/fault：日志事件不改变状态；故障事件收敛为 WORKER_CRASHED', async () => {
@@ -751,7 +789,7 @@ test('子进程在 ready 后崩溃 ⇒ state=failed 并结算 exitPromise（stop
   await startReady(supervisor);
   childOf().exit(3, 'SIGSEGV');
   await vi.waitFor(() => assert.equal(supervisor.state, 'failed'));
-  assert.equal(PluginWorkerMetrics.snapshot('demo-plugin').crashes, 1);
+  assert.equal(supervisor.snapshot().crashes, 1);
   const stopping = supervisor.stop();
   await stopping;
   assert.equal(supervisor.state, 'failed');

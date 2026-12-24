@@ -25,6 +25,18 @@ export class EmbeddingStackAssembly {
     private readonly environment: () => NodeJS.ProcessEnv,
   ) {}
 
+  /** 请求档位与实际端口一起返回。适配器构造失败时仍保留请求档位，供能力报告标出降级。 */
+  public assemble(config?: SemanticRecallConfig) {
+    const requested = SemanticRecallConfigValidator.requested(config);
+    const semanticRecall = Object.freeze({ mode: requested ? 'on' as const : 'off' as const });
+    return { semanticRecall, embedding: requested ? this.createEmbeddingPort() : undefined };
+  }
+
+  /** 单独装配嵌入端口与完整启动走相同的模式选择。 */
+  public buildEmbeddingPort(config?: SemanticRecallConfig): EmbeddingPort | undefined {
+    return this.assemble(config).embedding;
+  }
+
   /**
    * 构造语义嵌入端口（U3 混合检索），并按需触发 L5 预热。
    *
@@ -41,14 +53,9 @@ export class EmbeddingStackAssembly {
    * 而它最贵的部分就是嵌入编码；把向量落盘后，进程重启、换旋钮都不会重付整份编码成本
    * （符号文本逐字不变 ⇒ 直接命中）。缓存不可写时降级为纯内存，**绝不让缓存问题变成功能故障**。
    *
-   * @param config 语义召回段（M61）：显式 `mode` 恒优先；段缺省时 env `ATTESTKERN_SEMANTIC_RECALL=1`
-   *   为兼容别名；判定单一真源在 `SemanticRecallConfigValidator.requested`。
-   * @returns 嵌入端口；未请求时为 `undefined`（纯 BM25、零开销）。
+   * @returns 嵌入端口；适配器构造失败时返回 undefined。
    */
-  public buildEmbeddingPort(config?: SemanticRecallConfig): EmbeddingPort | undefined {
-    if (!SemanticRecallConfigValidator.requested(config)) {
-      return undefined;
-    }
+  private createEmbeddingPort(): EmbeddingPort | undefined {
     const env = this.environment();
     let adapter: TransformersEmbeddingAdapter;
     try {

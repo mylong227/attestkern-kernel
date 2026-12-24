@@ -18,7 +18,7 @@
 
 ## 配置
 
-`config.longTermMemoryScope` 指定记忆范围，`config.retrievalContext` 控制检索上下文。显式传入空白范围会被拒绝。
+[MemoryGovernance](../../src/kernel/adapters/memory/memoryGovernance.ts) 在启动配置中规范化 `config.longTermMemoryScope`，去除首尾空白并拒绝空值。父子代理、记忆存储、工具和提取器使用同一作用域。`config.retrievalContext` 控制检索上下文。
 
 ## 测试
 

@@ -40,10 +40,12 @@ export class MemoryGovernance {
     };
   }
 
-  public static scope(value: string | undefined): string | undefined {
+  public static scope(value: string | undefined, source: 'config' | 'input' = 'input'): string | undefined {
     if (value === undefined) return undefined;
-    if (!value.trim()) throw new AttestError(ErrorCode.INVALID_ARGUMENT, '记忆作用域不能为空');
-    return value.trim();
+    const scope = typeof value === 'string' ? value.trim() : '';
+    if (scope) return scope;
+    if (source === 'config') throw new AttestError(ErrorCode.CONFIG_ERROR, 'longTermMemoryScope 不能为空');
+    throw new AttestError(ErrorCode.INVALID_ARGUMENT, '记忆作用域不能为空');
   }
 
   /** 旧端口可能忽略新增的 scope 参数，读取结果必须再次限定。 */

@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { delimiter, join, relative, resolve, sep } from 'node:path';
+import { relative, resolve, sep } from 'node:path';
+import { sandboxCommandProbe } from './sandboxCommandProbe.ts';
 import type { SandboxPort, SandboxAction, SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { ENV } from '../../../contracts/ports/config/envName.ts';
 import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
@@ -80,13 +80,13 @@ export class ContainerSandbox implements SandboxPort {
    */
   private readonly user: string | undefined;
 
-  public constructor(options: ContainerSandboxOptions) {
+  public constructor(options: ContainerSandboxOptions, env = adapterEnvironment.current()) {
     ContainerSandbox.validateUser(options.user);
     this.user = options.user;
     this.readOnlyMounts = ContainerSandbox.mountArguments(options.readOnlyFiles);
     this.workspaceRoot = resolve(options.workspaceRoot);
-    this.image = options.image ?? ContainerSandbox.imageFromEnv();
-    this.dockerBin = options.dockerBin ?? ContainerSandbox.resolveDockerBin();
+    this.image = options.image ?? ContainerSandbox.imageFromEnv(env);
+    this.dockerBin = options.dockerBin ?? this.resolveDockerBin(env);
     this.memory = options.memory ?? DEFAULT_MEMORY;
     this.pidsLimit = options.pidsLimit ?? DEFAULT_PIDS_LIMIT;
     this.network = options.network ?? DEFAULT_NETWORK;
@@ -250,8 +250,8 @@ export class ContainerSandbox implements SandboxPort {
    * 解析默认镜像：`ATTESTKERN_CONTAINER_IMAGE` 非空时优先，否则 `node:22-alpine`。
    * @returns 镜像名。
    */
-  private static imageFromEnv(): string {
-    const configured = adapterEnvironment.raw(ENV.containerImage);
+  private static imageFromEnv(env: Readonly<NodeJS.ProcessEnv>): string {
+    const configured = env[ENV.containerImage];
     return configured !== undefined && configured.trim() !== '' ? configured : DEFAULT_IMAGE;
   }
 
@@ -262,35 +262,11 @@ export class ContainerSandbox implements SandboxPort {
    * 的后端」不会一个选 docker、一个硬编码 docker 而在 podman-only 机器上互相矛盾。
    * @returns 运行时命令名（找不到任何候选时仍返回 `docker`，让后续探测给出可行动失败）。
    */
-  private static resolveDockerBin(): string {
-    const configured = adapterEnvironment.raw(ENV.containerBin);
-    if (configured !== undefined && configured.trim() !== '') {
-      return configured;
-    }
-    if (ContainerSandbox.commandOnPath('docker')) {
-      return 'docker';
-    }
-    if (ContainerSandbox.commandOnPath('podman')) {
-      return 'podman';
-    }
-    return 'docker';
-  }
-
-  /**
-   * 纯文件系统命令存在性判定（不 spawn `which`：Windows 无 which，且探测不该引入额外权限面）。
-   * @param command 命令名。
-   * @param env 环境变量表（默认 `process.env`，读 PATH）。
-   * @returns PATH 上命中时为 true。
-   */
-  private static commandOnPath(
-    command: string,
-    env: Readonly<Record<string, string | undefined>> = adapterEnvironment.current(),
-  ): boolean {
-    const dirs = (env['PATH'] ?? '').split(delimiter).filter((dir) => dir !== '');
-    const suffixes = process.platform === 'win32' ? ['', '.exe', '.cmd', '.bat'] : [''];
-    return dirs.some((dir) =>
-      suffixes.some((suffix) => existsSync(join(dir, `${command}${suffix}`))),
-    );
+  private resolveDockerBin(env: Readonly<NodeJS.ProcessEnv>): string {
+    const configured = env[ENV.containerBin];
+    if (configured?.trim()) return configured;
+    if (sandboxCommandProbe.commandOnPath('docker', process.platform, env)) return 'docker';
+    return sandboxCommandProbe.commandOnPath('podman', process.platform, env) ? 'podman' : 'docker';
   }
 
   /**

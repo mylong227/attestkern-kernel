@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { EnvName } from '../../contracts/ports/config/envName.ts';
 import { childProcessEnvironment } from './childProcessEnvironment.ts';
 /**
@@ -11,21 +12,18 @@ import { childProcessEnvironment } from './childProcessEnvironment.ts';
  *  - 调用方只写 `KernelEnv.raw(ENV.repoMap)` 这类带类型的读取，变量名拼错 = 编译错。
  *
  * 读取**不缓存**：测试与宿主仍可在运行期改 `process.env`（既有判据依赖这一点）；
- * 需要快照语义的调用方自己取 `KernelEnv.current()` 保存。
+ * 启动层通过 `KernelEnv.capture()` 固定环境，适配器只保存自己需要的策略值。
  */
 /** 阶段3步骤3.4-c3-b：环境变量名登记表归契约层；旧路径保留兼容 facade，阶段5退役。 */
 export { ENV } from '../../contracts/ports/config/envName.ts';
 export type { EnvName } from '../../contracts/ports/config/envName.ts';
 
+const environmentContext = new AsyncLocalStorage<NodeJS.ProcessEnv>();
 
 /** 环境快照入口：全仓唯一允许直接读 `process.env` 的类。 */
-import { AsyncLocalStorage } from 'node:async_hooks';
-
 export class KernelEnv {
-  private static readonly CONTEXT = new AsyncLocalStorage<NodeJS.ProcessEnv>();
-
   public static withSnapshot<T>(environment: NodeJS.ProcessEnv, execute: () => T): T {
-    return KernelEnv.CONTEXT.run(environment, execute);
+    return environmentContext.run(environment, execute);
   }
 
   /** 启动边界只取一次环境，嵌套装配沿用同一份只读值。 */
@@ -50,7 +48,7 @@ export class KernelEnv {
    * @returns 进程环境对象。
    */
   public static current(): NodeJS.ProcessEnv {
-    return KernelEnv.CONTEXT.getStore() ?? KernelEnv.SOURCE;
+    return environmentContext.getStore() ?? KernelEnv.SOURCE;
   }
 
   /**
@@ -109,5 +107,7 @@ export class KernelEnv {
 export const adapterEnvironment = Object.freeze({
   current: KernelEnv.current,
   raw: KernelEnv.raw,
+  /** 仅查询调用方显式传入的策略，未绑定时不回读进程环境。 */
+  scopedValue: (name: EnvName) => environmentContext.getStore()?.[name],
   childProcess: KernelEnv.childProcess,
 });

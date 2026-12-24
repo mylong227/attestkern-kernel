@@ -54,6 +54,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
 
   /** 沙箱后端名称（区别于 profile 名 `landlock`，表明是真实现而非占位）。 */
   public readonly name = 'linux-landlock';
+  private readonly probeInput: LandlockProbeInput & { readonly helperPath: string | null };
 
   /**
    * @param workspace 受限写入的 workspace 根目录。
@@ -61,8 +62,13 @@ export class LinuxLandlockSandbox implements SandboxPort {
    */
   public constructor(
     private readonly workspace: string,
-    private readonly probeInput: LandlockProbeInput = {},
-  ) {}
+    probeInput: LandlockProbeInput = {},
+  ) {
+    const helperPath = probeInput.helperPath === undefined
+      ? LinuxLandlockSandbox.defaultHelperPath(adapterEnvironment.current())
+      : probeInput.helperPath;
+    this.probeInput = { ...probeInput, helperPath };
+  }
 
   /**
    * 严格探测本机 Landlock 能力。
@@ -76,10 +82,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
     const securityFsReadable =
       this.probeInput.securityFsReadable ??
       LinuxLandlockSandbox.defaultSecurityFsReadable(platform, securityFsPath);
-    const helperPath =
-      this.probeInput.helperPath === undefined
-        ? LinuxLandlockSandbox.defaultHelperPath()
-        : this.probeInput.helperPath;
+    const { helperPath } = this.probeInput;
     const helperExecutable =
       this.probeInput.helperExecutable ??
       LinuxLandlockSandbox.defaultHelperExecutable(platform, helperPath);
@@ -278,8 +281,8 @@ export class LinuxLandlockSandbox implements SandboxPort {
    *
    * @returns 绝对路径或 null。
    */
-  private static defaultHelperPath(): string | null {
-    const raw = adapterEnvironment.current()[LinuxLandlockSandbox.HELPER_ENV] ?? '';
+  public static defaultHelperPath(env: Readonly<NodeJS.ProcessEnv>): string | null {
+    const raw = env[LinuxLandlockSandbox.HELPER_ENV] ?? '';
     const trimmed = raw.trim();
     return trimmed === '' ? null : trimmed;
   }

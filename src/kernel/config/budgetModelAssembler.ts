@@ -2,7 +2,7 @@ import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts'
 import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import { CostBudget } from '../adapters/model/api/budget.ts';
-import { CostBudgetDegradeAdapter, DEFAULT_FALLBACK_PRICE, RoutePricing } from '../adapters/model/install/pricing.ts';
+import { CostBudgetDegradeAdapter, DEFAULT_FALLBACK_PRICE, RoutePricing, RouterEntryPricing } from '../adapters/model/install/pricing.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { log } from '../util/api/logging.ts';
 import { configBuilder, type ConfigBuilder } from './configBuilder.ts';
@@ -46,8 +46,9 @@ export class BudgetModelAssembler {
     return new CostBudget(
       budget.costBudgetUsd,
       RoutePricing.mergeRoutePricing({
-        ...Object.fromEntries((partial.modelRouter?.entries ?? []).filter((entry) => entry.pricing)
-          .map((entry) => [entry.model, configBuilder.routePriceOf(entry.pricing!)])),
+        ...Object.fromEntries((partial.modelRouter?.entries ?? []).flatMap((entry) =>
+          entry.pricing === undefined ? [] : [[entry.model, RouterEntryPricing.normalize(entry.pricing)]],
+        )),
         ...partial.routePricing,
       }),
       DEFAULT_FALLBACK_PRICE,

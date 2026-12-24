@@ -4,6 +4,8 @@
 > 代码快照：**审计时点** 2026-12-19，HEAD `93ebd836` + 当时工作区的未提交改动（这些改动随后进入 `c11f16a1` 等后续提交；本报告保留审计快照口径）。复核时工作树已干净、完整 `npm run verify` 通过，后续事实以复核记录为准。
 > 报告性质：只读审计与实施方案，不改产品源码；除明确标注“复核时”的数字外，下文行号/计数以审计快照为准，执行前必须先按阶段 0 重跑基线
 > 结论口径：源码事实、静态度量、只读门禁与公开架构方法的交叉验证；不是完整运行态安全评审
+>
+> **当前进度**　先看[后续工作和验收条件](docs/OPTIMIZATION_BACKLOG.md#后续工作)。`b59b5b36` 已清零文件环、模块环、跨模块内部路径引用和核心具体依赖。[最终验收记录](docs/CONVERGENCE.md#阶段-63-架构验收)已补插件指标隔离证据，仍缺连续真实功能 PR 的对照记录。下文保留原审计快照和分阶段方案。
 
 ---
 
@@ -467,7 +469,7 @@ interface ModuleContribution {
 
 - 1005 commits / 47 天，说明功能速度很高；`docs/ARCHITECTURE.md` 被改 349 次、`CHANGELOG.md` 233 次、`convergence-budget.json` 176 次、历史 `planCheck.mjs` 147 次（该脚本后来已清退，这里只作 churn 数据）、`WIRING.md` 105 次。高 churn 不必然是坏事，但结合“每次新增类/文件都要再加一条预算与台账”，说明维护的很大一部分在维持元数据，而非行为本身。
 - 源码约 68k 行注释性内容（粗口径含 JSDoc/文档行），生产代码中大量“2026-xx-xx 审计 P1、曾经漏了、第九处、为什么又回来”的叙事；这些历史对理解有价值，但写在业务代码里会不断复制、过期，也偏离“短 ADR 记录**决策**、代码注释记录**不变量/为何**”的分工。
-- 已有文档出现滞后：字段数 128 vs 132、zod 单源声明未落地；旧 `docs/ROADMAP.md` 在历史中被改 184 次后当前 docs 目录已无该文件（Git 历史有、工作树无）。这不是说文档无用，而是**同一事实被多个手写位置重复**就一定会漂移。文档中应由代码生成的数字/图/API 表，应生成而不是手写。
+- 初审时文档出现滞后：字段数 128 vs 132、zod 单源声明当时尚未落地；旧 `docs/ROADMAP.md` 在历史中被改 184 次后当前 docs 目录已无该文件（Git 历史有、工作树无）。这不是说文档无用，而是**同一事实被多个手写位置重复**就一定会漂移。文档中应由代码生成的数字/图/API 表，应生成而不是手写。
 
 **处理原则**：保留 ADR（架构显著决定，1–2 页，状态/替换链）；生成配置表、依赖图、公开 API 报告；删除不再有效的 narrative 预算注释（转为决策记录 + 机检指标）；简短的“为什么/不变量”注释保留，修复历史细节进提交/CHANGELOG/ADR；不再为“增长”本身写解释。
 
@@ -517,7 +519,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 | 内容 | 例子（仅示意） | 备注 |
 | ---- | -------------- | ---- |
 | slice id/owner | `tools.timeouts` | 每个字段只有一个模块所有者 |
-| schema & 类型 | `modelRetryMaxAttempts: integer 1..10` | **已决定**：新 slice/迁入字段用仓库已依赖的 zod（配置当前尚未使用）；内部 wire 继续 Shape，不再造第三套。zod 依赖放启动配置模块而非 foundation；同一字段过渡期只能有一个校验 owner。类型由 schema 推导，避免 `AttestConfig`/`FileConfig` 手写两份 |
+| schema & 类型 | `modelRetryMaxAttempts: integer 1..10` | **已决定**：新 slice/迁入字段用仓库已依赖的 zod（已用于[模型访问切片](src/kernel/config/slices/modelAccessSlice.ts)）；内部 wire 继续 Shape，不再造第三套。zod 依赖放启动配置模块而非 foundation；同一字段过渡期只能有一个校验 owner。类型由 schema 推导，避免 `AttestConfig`/`FileConfig` 手写两份 |
 | 默认值 | `maxAttempts=3`，依据写在定义处 | 不再散落 `DEFAULT_RETRY_POLICY`/调用点 |
 | 外部覆盖映射 | file key、env 名、程序参数优先级 | env 只声明一次；核心不直接认识 env |
 | 规范化 | trim、大小写、单位换算、空串语义 | 必须确定 `undefined/0/空串` 的区别；对安全项非法值不静默回落 |
@@ -750,7 +752,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 1. **重基与冻结基线**：复核时已经在干净树跑过完整 `npm run verify`（原审计当时只跑了四项静态门禁）；执行前在选定基线再跑一次并保存尾部、耗时、失败/跳过，记录 `npm test`/coverage 的耗时、测试总数、冷启动与 `bench:cold`/`bench:behavior` 的真实基线。后续若有改动/合并先解决冲突再测。所有性能阈值从这次实测出发，不在本报告里拍脑袋定数字。
 2. **写 4–6 个短 ADR**（建议新目录 `docs/adr/`，一页两页，含 Context/Decision/Status/Consequences）：
    - ADR-001：能力模块清单、允许依赖矩阵、`runtime-core` 只依赖端口；ADR 记录为什么不在这一阶段拆微服务。
-   - ADR-002：配置单一来源：模块拥有 slice；**已选定**对外 slice 用已有 zod（当前配置尚未使用，Shape 留内部 wire），zod/启动配置层不能放进只依赖自己的 foundation；优先级/秘密/fail-closed、单字段单校验 owner、原 `AttestConfig` 输入类型迁移与过渡期例外。
+   - ADR-002：配置单一来源：模块拥有 slice；**已选定**对外 slice 用已有 zod（已用于迁入字段，Shape 留内部 wire），zod/启动配置层不能放进只依赖自己的 foundation；优先级/秘密/fail-closed、单字段单校验 owner、原 `AttestConfig` 输入类型迁移与过渡期例外。
    - ADR-003：静态规则与项目标准：纯计算允许；静态服务禁止；状态生命周期归属；已在 `7a1600de` 发布的 `.agents/skills/coding-style/SKILL.md`/`AGENTS.md` 修订取代“禁 function/一文件一类/第二份即抽”的机械表述；本 ADR 补记迁移影响与后续例外，不重复另立一套规则。
    - ADR-004：公开 API 三层与 `runtimePublic` 退役策略、过渡适配器删除条件。
    - ADR-005：门禁/测试方向：哪些体量指标退役/降级，哪些风险 fitness functions 取代；性能/覆盖率验收口径。
@@ -1104,7 +1106,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 
 ### 14.2 未来 10 个工作日可以具体启动的事
 
-逐项实施进度见 [未完成项与验收清单](docs/OPTIMIZATION_BACKLOG.md)。本节保留立项时的安排，历史数字不代表当前剩余工作量。
+实施进度见[后续工作和验收条件](docs/OPTIMIZATION_BACKLOG.md#后续工作)。本节保留立项时的安排，历史数字不代表当前剩余工作量。
 
 1. 复核时已处于干净、可追溯基线（原未提交改动已进入 `c11f16a1` 等提交，报告/标准提交为 `65e1542f`/`7a1600de`），且完整 `npm run verify` 已通过；执行时先同步选定基线，再跑一次 `npm run verify`、`npm test`/coverage、`bench:cold`/`bench:behavior` 记录耗时/测试数/性能基线。若工作树又不干净，先按 9.1 处理。
 2. 写 ADR-001…005：模块矩阵、配置单源、静态规则、API 三层、门禁/测试方向；约定每个模块一个 owner。
@@ -1116,7 +1118,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 8. 针对已有失败/安全负例与配置矩阵新增契约测试，确认 `verify` 不因新增豁免或阈值下调而过关。
 9. 开始写模块清单/依赖矩阵检查的“虚拟基线”：先报告不阻断，确认数据正确后对新增违规阻断；把 global 的 lines/files/exportClasses 心态换成这组风险指标。
 10. 在第一个模块迁移前，由安全/回执 owner 完成同步边界评审：哪些观察者必须同步、哪些端口不可 async/不可可选失败；把结论落到 ADR/测试，而不是需要口头记住的惯例。
-11. **追加任务（进行中）**：按 §9.4 第 6 项逐个清理不必要的静态方法。语料遍历、索引构建、缓存 TTL 和工作区技能发现已迁移。后续按例外清单继续核对带 I/O 或共享状态的服务，保留纯算法。
+11. 按 §9.4 第 6 项逐个清理不必要的静态方法。语料遍历、索引构建、缓存 TTL 和工作区技能发现已迁移。插件指标改由各加载器独立计数。缓存、进程编号与诊断汇总的保留条件见[共享状态复核](docs/STATIC_REVIEW.md#隐藏状态)。
 
 ### 14.3 “到什么程度就停”
 
@@ -1162,7 +1164,7 @@ attestkern.json ──┼─▶ ConfigComposer（启动一次，按模块 slices
 3. **工期与人周**：删除“12–16 周”的无依据承诺。阶段预算合计 38 人周；串行关键路径 23–25 周；3 人并行只能在依赖允许处压缩且需资源计划。A 是较早退出（8–12 人周），B 总预算 36–48 人周且已包含 A 的产出，不再把 A/B 当独立项目重复相加。
 4. **优先级与顺序一致**：明确先配置治理、再做限定范围内静态实例化、随后模块贡献与 core 隔离的实际顺序；core 隔离是终局硬约束，阶段 1–2 不得新增 core 对具体实现的依赖。
 5. **预算迁移规则**：指出体量预算零余量与新增 slice 文件的矛盾；阶段 0 以 ADR 设定仅针对结构性体量指标的一次性、有 owner/到期/旧值不可达说明的迁移额度；安全/风险指标不得上调，优先同 PR 净零，禁止 `drift:update` 自动提额。阶段 5 退役体量指标时同步清理额度。
-6. **配置过渡闭环**：确定新 slice/迁入字段用仓库已依赖的 zod（当前配置尚未使用），zod/schema 放启动配置层而不放进只依赖自己的 foundation；同一字段只能有一个校验 owner，未迁字段沿用旧 Shape owner；启动层只解析一次形成唯一 `ConfigSnapshot`，未迁字段生成无默认/无校验/无 env 的只读 legacy projection；回滚改为 revert 提交/部署，不再声称同一进程可自然回退“旧读取路径”；补入脱敏有效配置来源摘要与显式热更新语义。
+6. **配置过渡闭环**：确定新 slice/迁入字段用仓库已依赖的 zod（初审时尚未启用，现已接入配置切片），zod/schema 放启动配置层而不放进只依赖自己的 foundation；同一字段只能有一个校验 owner，未迁字段沿用旧 Shape owner；启动层只解析一次形成唯一 `ConfigSnapshot`，未迁字段生成无默认/无校验/无 env 的只读 legacy projection；回滚改为 revert 提交/部署，不再声称同一进程可自然回退“旧读取路径”；补入脱敏有效配置来源摘要与显式热更新语义。
 7. **模块贡献类型安全**：删除 `ReadonlyMap<PortId, unknown>` 匿名端口表；贡献改为具名强类型字段或泛型 token，required/optional 明确，缺失/重复必需审计/策略/安全端口启动失败；端口归消费方公开面所有。另加当前目录→逻辑模块的过渡归属，明确目标组件尚不存在、不得伪造或引用不存在 ADR。
 8. **迁移方法安全**：区分“纯读取/校验/投影只读 shadow 对比（双算不双写）”与有副作用路径——签发/append/事件/计量/工具/网络等始终只能一个 authoritative writer；原子切换后停旧，失败 fail-closed，绝不自动启用第二 writer。删除会破坏单 issuer/seq 链的泛化“双跑”说法。
 9. **路径与事实**：修正 `src/kernel/container.ts` → `src/kernel/core/container.ts`、`config/configErrorValues.ts` → `config/configError/configErrorValues.ts`、`FileConfig` 定义应归 `contracts/ports/config/fileConfig.ts`；纠正 `Canonical` 实际在 `context`、receipts 中是 `Jcs` 的归属；把已清退的 `scripts/planCheck.mjs` 从现存改造对象中移除（仅保留历史 churn 数字）。

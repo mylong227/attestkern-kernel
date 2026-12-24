@@ -20,8 +20,7 @@ import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from './ssrfPolicy.ts';
  *
  * OOP 收口：原模块级常量与纯函数归拢为 `SsrfGuard` 类（常量挂 private static readonly，
  * 判定逻辑为实例方法）；保留 `inspectHost` / `inspectUrl` / `assertNotSsrf` /
- * `defaultSsrfOptions` 同名门面（委托默认实例），既有调用点（a2aTransportHttp.ts、
- * providerProbe.ts、tests/unit/ssrfGuard.test.ts）无需改动。
+ * `defaultSsrfOptions` 同名门面。实例保存构造时的默认策略，直接调用静态方法按当次环境取值。
  */
 
 export type { SsrfOptions } from '../../contracts/ports/security/ssrfOptions.ts';
@@ -41,6 +40,7 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export class SsrfGuard {
   /** DNS 解析实现（构造器注入；缺省绑 `node:dns/promises` 的 `lookup(all:true)`）。 */
   private readonly resolveDnsEntries: SsrfDnsResolver;
+  private readonly defaults: SsrfOptions;
 
   /**
    * @param dnsResolver DNS 解析实现；缺省绑 `node:dns/promises` 的 `lookup(all:true)`。
@@ -48,6 +48,7 @@ export class SsrfGuard {
    */
   public constructor(dnsResolver?: SsrfDnsResolver) {
     this.resolveDnsEntries = dnsResolver ?? ((hostname) => lookup(hostname, { all: true }));
+    this.defaults = SsrfGuard.defaultSsrfOptions();
   }
 
   /**
@@ -64,8 +65,7 @@ export class SsrfGuard {
    *   严格模式下连「域名→内网 IP」一并拦住；残余的 rebinding 风险已在端口层如实登记。
    */
   public defaultOptions(): SsrfOptions {
-    const strict = adapterEnvironment.raw(ENV.ssrfStrict) === '1';
-    return { allowPrivate: !strict, allowMetadata: false, resolveDns: true };
+    return { ...this.defaults };
   }
 
   /** 纯字面量判定（不发起网络请求）。 */
@@ -192,7 +192,8 @@ export class SsrfGuard {
 
   /** 默认 SSRF 策略（见 SsrfGuard.defaultOptions 注释）。 */
   public static defaultSsrfOptions(): SsrfOptions {
-    return ssrfGuard.defaultOptions();
+    const strict = adapterEnvironment.raw(ENV.ssrfStrict) === '1';
+    return { allowPrivate: !strict, allowMetadata: false, resolveDns: true };
   }
 
   /**
@@ -210,7 +211,7 @@ export class SsrfGuard {
    */
   public static ssrfOptionsFor(
     policy?: SsrfPolicy,
-    base: SsrfOptions = ssrfGuard.defaultOptions(),
+    base: SsrfOptions = SsrfGuard.defaultSsrfOptions(),
   ): SsrfOptions {
     return { ...base, policy: policy ?? DEFAULT_SSRF_POLICY };
   }

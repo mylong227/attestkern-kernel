@@ -1,4 +1,4 @@
-import { egressPolicy } from '../../security/api/egress.ts';
+import { egressPolicy, type EgressPolicyOptions } from '../../security/api/egress.ts';
 import type { BrowserNavigationGuardOptions } from "./browserNavigationGuard/browserNavigationGuardOptions.ts";
 export type { BrowserNavigationGuardOptions } from "./browserNavigationGuard/browserNavigationGuardOptions.ts";
 
@@ -27,10 +27,14 @@ export type { BrowserNavigationGuardOptions } from "./browserNavigationGuard/bro
  * 不另写一套 SSRF 规则。
  */
 export class BrowserNavigationGuard {
+  private readonly egress: EgressPolicyOptions;
+
   /**
    * @param options 出站选项（SSRF 策略注入点）。
    */
-  public constructor(private readonly options: BrowserNavigationGuardOptions = {}) {}
+  public constructor(options: BrowserNavigationGuardOptions = {}) {
+    this.egress = egressPolicy.capture(options.ssrf);
+  }
 
   /**
    * 判定一个导航目标是否允许。
@@ -56,10 +60,7 @@ export class BrowserNavigationGuard {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return `不支持的地址协议（仅 http/https/data）: ${String(parsed.protocol)}`;
     }
-    const verdict = await egressPolicy.checkAsync(
-      url,
-      this.options.ssrf === undefined ? {} : { ssrf: this.options.ssrf },
-    );
+    const verdict = await egressPolicy.checkAsync(url, this.egress);
     return verdict.blocked ? `egress 拦截: ${String(verdict.reason)}` : undefined;
   }
 
@@ -94,10 +95,7 @@ export class BrowserNavigationGuard {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return `不支持的请求协议（仅 http/https/data/blob/about）: ${String(parsed.protocol)}`;
     }
-    const verdict = await egressPolicy.checkAsync(
-      url,
-      this.options.ssrf === undefined ? {} : { ssrf: this.options.ssrf },
-    );
+    const verdict = await egressPolicy.checkAsync(url, this.egress);
     return verdict.blocked ? `egress 拦截: ${String(verdict.reason)}` : undefined;
   }
 }

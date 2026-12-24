@@ -6,6 +6,17 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+test('模型没有已登记的默认端点时，拒绝装配且不调用适配器工厂', () => {
+  const registry = new ModelAdapterRegistry([{
+    id: MOCK_ADAPTER_ID,
+    defaultsId: 'nonexistent-adapter-endpoint',
+    create: () => assert.fail('缺少端点时不能构造适配器'),
+  }]);
+  assert.throws(() => new ConfigBuilder(registry).buildRouterAdapter({ model: 'test' }), {
+    code: 'CONFIG_ERROR', message: /未登记于 defaults\/endpoints\.json/u,
+  });
+});
+
 
 import { MockModel, type ModelPort } from '../../src/index.ts';
 import {

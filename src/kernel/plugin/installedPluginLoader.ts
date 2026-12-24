@@ -7,10 +7,14 @@ import { PluginRegistry } from './pluginRegistry.ts';
 import { log } from '../util/api/logging.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { pluginHost, type PluginHost } from './pluginHost.ts';
+import { PluginWorkerMetrics } from './worker/pluginWorkerMetrics.ts';
+import { PluginWorkerCounters } from './worker/pluginWorkerCounters.ts';
 import type { PluginTrustStore } from './pluginTrustStore.ts';
 
 /** 按本次装配的远程策略装载插件。目录、清单原文和信任记录每次重新读取。 */
 export class InstalledPluginLoader {
+  private readonly metrics = new PluginWorkerCounters(PluginWorkerMetrics);
+
   public constructor(
     private readonly remoteAllowed: boolean,
     private readonly files: Pick<PluginFiles, 'entries' | 'exists' | 'readManifestText' | 'parseManifest'> = pluginFiles,
@@ -74,7 +78,7 @@ export class InstalledPluginLoader {
               ...(manifest.version !== undefined ? { version: manifest.version } : {}),
               ...(manifest.permissions !== undefined ? { permissions: manifest.permissions } : {}),
               ...(workspaceRoot !== undefined ? { workspaceRoot } : {}),
-            });
+            }, this.metrics);
         await manager.register(plugin);
         loaded.push(entry);
       } catch (error) {

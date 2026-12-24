@@ -292,12 +292,15 @@ test('CronExpression：缓存、严格字段边界与非法日期', () => {
   }
   const original = CronExpression.parse('*/5 * * * *');
   assert.ok(original !== undefined);
+  assert.notEqual(original, first);
+  assert.equal(original.matches(new Date('2026-12-14T00:05:00Z'), 'UTC'), true);
   const zones = (Intl as unknown as { supportedValuesOf(key: string): string[] })
     .supportedValuesOf('timeZone')
     .slice(0, 65);
   for (const zone of zones) {
-    CronExpression.parse('* * * * *')?.matches(new Date('2026-12-14T00:00:00.000Z'), zone);
+    assert.equal(original.matches(new Date('2026-12-14T00:00:00.000Z'), zone), true);
   }
+  assert.equal(original.matches(new Date('2026-12-14T00:06:00Z'), 'UTC'), false);
 });
 
 test('RoutineScheduler：新增时严格拒绝非法 cron 并调用注入端口校验', () => {

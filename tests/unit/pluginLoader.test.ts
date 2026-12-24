@@ -7,6 +7,8 @@ import { describe, test } from 'vitest';
 import { PluginLoader } from '../../src/kernel/plugin/pluginLoader.ts';
 import { InstalledPluginLoader } from '../../src/kernel/plugin/installedPluginLoader.ts';
 import { PluginManager } from '../../src/kernel/plugin/pluginManager.ts';
+import type { PluginWorkerCounters } from '../../src/kernel/plugin/worker/pluginWorkerCounters.ts';
+import { PluginWorkerMetrics } from '../../src/kernel/plugin/worker/pluginWorkerMetrics.ts';
 import { pluginFiles } from '../../src/kernel/plugin/pluginFiles.ts';
 import { Container } from '../../src/kernel/composition/container.ts';
 
@@ -40,6 +42,34 @@ test('两个装载器可并行使用相反的远程策略，放行也只创建 W
     assert.deepEqual(workers, ['demo']);
   } finally {
     await Promise.all([blocked.disposeAll(), enabled.disposeAll()]);
+  }
+});
+
+test('两个宿主并行加载同名插件，各计一次，进程诊断汇总两次', async () => {
+  const name = 'loader-metrics';
+  const before = PluginWorkerMetrics.snapshot(name).activations;
+  const counters: PluginWorkerCounters[] = [];
+  const files = {
+    entries: () => [name],
+    exists: () => true,
+    readManifestText: () => JSON.stringify({ name, source: 'remote' }),
+    parseManifest: pluginFiles.parseManifest,
+  };
+  const host = {
+    trustStore: () => undefined,
+    importPlugin: async () => assert.fail('不在宿主执行'),
+    createWorker: (_options: unknown, metrics: PluginWorkerCounters) => {
+      counters.push(metrics);
+      return { meta: { name }, apply: () => metrics.record(name, 'activation') };
+    },
+  };
+  const managers = [new PluginManager(new Container()), new PluginManager(new Container())];
+  try {
+    await Promise.all(managers.map(manager => new InstalledPluginLoader(true, files, host).load(manager, 'plugins')));
+    assert.deepEqual(counters.map(metrics => metrics.snapshot(name).activations), [1, 1]);
+    assert.equal(PluginWorkerMetrics.snapshot(name).activations, before + 2);
+  } finally {
+    await Promise.all(managers.map(manager => manager.disposeAll()));
   }
 });
 

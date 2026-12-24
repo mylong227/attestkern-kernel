@@ -30,7 +30,7 @@ import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import type { ImageResizerPort } from "./browserScreenshotTool/imageResizerPort.ts";
 import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits/browserLimits.ts';
-import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
+import { BrowserNavigationGuard } from '../../browser/browserNavigationGuard.ts';
 import { ENV } from '../../../../contracts/ports/config/envName.ts';
 import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
 import { log } from '../../../util/api/logging.ts';
@@ -164,20 +164,21 @@ export class BrowserScreenshotTool {
     this.limits = options.limits;
     this.resizer = options.resizer;
     const useCdp = adapterEnvironment.raw(ENV.browserEngine) === 'cdp';
+    const navigation = new BrowserNavigationGuard(options);
     this.factory = options.factory ?? (() => useCdp
-      ? BrowserScreenshotTool.cdpSession(options.limits, options.ssrf)
-      : BrowserScreenshotTool.playwrightSession(options.limits, options.ssrf, options.chromiumSandbox));
+      ? BrowserScreenshotTool.cdpSession(navigation, options.limits)
+      : BrowserScreenshotTool.playwrightSession(navigation, options.limits, options.chromiumSandbox));
     this.cdpFactory = options.cdpSessionFactory ??
-      (() => BrowserScreenshotTool.cdpSession(options.limits, options.ssrf));
+      (() => BrowserScreenshotTool.cdpSession(navigation, options.limits));
   }
 
   /**
    * 显式 CDP 和 Playwright 回退共用同一组限制。
+   * @param navigation 与动作工具相同，切换引擎时保持已有导航策略。
    * @param limits 浏览器限额。
-   * @param ssrf SSRF 策略。
    * @returns CDP 截图会话。
    */
-  private static async cdpSession(limits?: BrowserLimits, ssrf?: SsrfOptions): Promise<ScreenshotSession> {
+  private static async cdpSession(navigation: BrowserNavigationGuard, limits?: BrowserLimits): Promise<ScreenshotSession> {
     const { BrowserSession } = await import('../../browser/browserSession.ts');
     return new BrowserSession({
       ...(limits?.commandTimeoutMs !== undefined ? { timeoutMs: limits.commandTimeoutMs } : {}),
@@ -185,8 +186,7 @@ export class BrowserScreenshotTool {
         ? { launchTimeoutMs: limits.launchTimeoutMs }
         : {}),
       ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
-      ...(ssrf !== undefined ? { ssrf } : {}),
-    });
+    }, navigation);
   }
 
   /** 生效的浏览器限额（空闲关闭、加载/动作超时）。 */
@@ -203,20 +203,19 @@ export class BrowserScreenshotTool {
 
   /**
    * 默认引擎：Playwright（商用可靠性：actionability/自动等待），`ATTESTKERN_BROWSER_ENGINE=cdp` 可降级。
-   * @param limits 浏览器限额（决定会话的加载/动作/CDP 超时）。
-   * @param ssrf SSRF 策略（导航守卫注入点，2026-11-07 审计 P0）。
+   * @param navigation 工具创建时确定的导航策略。
+   * @param limits 浏览器限额。
    * @returns 截图会话。
    */
   private static async playwrightSession(
-    limits?: BrowserLimits, ssrf?: SsrfOptions, chromiumSandbox?: boolean,
+    navigation: BrowserNavigationGuard, limits?: BrowserLimits, chromiumSandbox?: boolean,
   ): Promise<ScreenshotSession> {
     const { PlaywrightBrowserSession } = await import('../../browser/playwrightBrowserSession.ts');
     return new PlaywrightBrowserSession({
       ...(limits?.actionTimeoutMs !== undefined ? { actionTimeoutMs: limits.actionTimeoutMs } : {}),
       ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
-      ...(ssrf !== undefined ? { ssrf } : {}),
       ...(chromiumSandbox !== undefined ? { chromiumSandbox } : {}),
-    });
+    }, navigation);
   }
 
   /**

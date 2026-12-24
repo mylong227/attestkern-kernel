@@ -1,7 +1,9 @@
 import { ENV } from '../../contracts/ports/config/envName.ts';
+import { REASONING_POLICY_ENV } from '../../contracts/ports/model/reasoningEffort.ts';
 import { ConfigError } from '../../contracts/errors/configError.ts';
 import { EnforcementModeResolver } from '../core/api/enforcement.ts';
 import { RuntimeFlags } from '../core/api/policy.ts';
+import { egressPolicy } from '../security/api/egress.ts';
 import { log } from '../util/api/logging.ts';
 import { runtimePolicySlice } from './slices/runtimePolicySlice.ts';
 
@@ -20,6 +22,7 @@ export class RuntimePolicyResolver {
       ENV.memoryTrustedOnly, ENV.planningGuard, ENV.reviewBlock, ENV.sandboxStrict,
       ENV.ssrfStrict, ENV.loopguard, ENV.allowLocalNative, ENV.allowRemotePlugins,
       ENV.pluginRequireOsSandbox, ENV.pluginRequireSignature, ENV.pluginWorkerPermission,
+      ENV.memoryGovernance, ENV.memoryForgetting, ENV.embedPreload,
     ]) {
       const raw = env[name];
       // 旧 .agents 入口只承认字面量 1，历史字符串 true 仍明确表示不授权。
@@ -37,6 +40,31 @@ export class RuntimePolicyResolver {
     const exposure = env[ENV.toolExposure]?.trim().toLowerCase();
     if (exposure !== undefined && !['off', 'plan', 'monotonic'].includes(exposure)) {
       throw new ConfigError(`${ENV.toolExposure} 工具暴露档位非法`);
+    }
+    this.validateAdapters(env);
+  }
+
+  /** 独立构造器仍兼容旧回退，宿主启动时拒绝无法生效的显式值。 */
+  private validateAdapters(env: Readonly<NodeJS.ProcessEnv>): void {
+    const engine = env[ENV.browserEngine];
+    if (engine && engine !== 'cdp' && engine !== 'playwright') {
+      throw new ConfigError(`${ENV.browserEngine} 必须是 cdp 或 playwright`);
+    }
+    const reasoning = env[REASONING_POLICY_ENV]?.trim().toLowerCase();
+    if (reasoning && reasoning !== 'balanced' && reasoning !== 'off') {
+      throw new ConfigError(`${REASONING_POLICY_ENV} 必须是 balanced 或 off`);
+    }
+    const ports = env[ENV.egressAllowPorts];
+    if (ports?.trim() && egressPolicy.ports(ports).length === 0) {
+      throw new ConfigError(`${ENV.egressAllowPorts} 必须包含 1 至 65535 范围内的端口`);
+    }
+    for (const name of [ENV.modelRequestTimeoutMs, ENV.selfVerifyTimeoutMs]) {
+      const raw = env[name]?.trim();
+      if (!raw) continue;
+      const ms = Number(raw);
+      if (!Number.isFinite(ms) || (name === ENV.selfVerifyTimeoutMs && ms < 1)) {
+        throw new ConfigError(`${name} 超时毫秒数非法`);
+      }
     }
   }
 

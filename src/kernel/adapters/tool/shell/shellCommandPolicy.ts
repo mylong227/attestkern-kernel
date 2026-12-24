@@ -17,7 +17,6 @@
 
 import { ENV } from '../../../../contracts/ports/config/envName.ts';
 import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
-import type { EnvName } from '../../../../contracts/ports/config/envName.ts';
 import { log } from '../../../util/api/logging.ts';
 import { ShellInterpreter } from '../../../util/api/interpreter.ts';
 import type { ShellCommandPlan } from './shellCommandParser.ts';
@@ -65,15 +64,18 @@ export class ShellCommandPolicy {
   private readonly allowPrograms: ReadonlySet<string> | undefined;
   /** 命令解析器（本策略只依赖其窄接口）。 */
   private readonly parser = new ShellCommandParser();
+  private readonly networkRestricted: boolean;
 
   /**
    * @param options 策略选项（模式/替换开关/程序名单，全有安全默认）。
    */
   public constructor(options: ShellCommandPolicyOptions = {}) {
-    this.mode = options.mode ?? (adapterEnvironment.raw(ENV.shellPolicy) === 'enforce' ? 'enforce' : 'audit');
+    const env = adapterEnvironment.current();
+    this.networkRestricted = env[ENV.networkAllow] !== undefined;
+    this.mode = options.mode ?? (env[ENV.shellPolicy] === 'enforce' ? 'enforce' : 'audit');
     this.denySubstitution = options.denySubstitution ?? true;
-    const deny = options.denyPrograms ?? ShellCommandPolicy.listFromEnv(ENV.shellDeny);
-    const allow = options.allowPrograms ?? ShellCommandPolicy.listFromEnv(ENV.shellAllow);
+    const deny = options.denyPrograms ?? ShellCommandPolicy.parseList(env[ENV.shellDeny]);
+    const allow = options.allowPrograms ?? ShellCommandPolicy.parseList(env[ENV.shellAllow]);
     this.denyPrograms = new Set((deny ?? []).map((p) => this.normalize(p)));
     this.allowPrograms =
       allow === undefined
@@ -90,11 +92,10 @@ export class ShellCommandPolicy {
   /**
    * 读逗号分隔的程序名单环境变量（去空白、丢空项；全空即未配置）。
    *
-   * @param name 登记名（`ENV.shellAllow` / `ENV.shellDeny`）。
+   * @param raw 启动时的名单原文。
    * @returns 名单；未配置或全空时为 undefined。
    */
-  private static listFromEnv(name: EnvName): readonly string[] | undefined {
-    const raw = adapterEnvironment.raw(name);
+  private static parseList(raw: string | undefined): readonly string[] | undefined {
     if (raw === undefined) return undefined;
     const values = raw.split(',').map((value) => value.trim()).filter((value) => value !== '');
     return values.length === 0 ? undefined : values;
@@ -131,7 +132,7 @@ export class ShellCommandPolicy {
     }
     for (const name of effective) {
       // SEC-02：一旦配置了网络白名单，shell 子进程的带外通道必须一起收口（不能只包 fetch）。
-      if (adapterEnvironment.raw(ENV.networkAllow) !== undefined && NETWORK_PROGRAMS.has(name)) {
+      if (this.networkRestricted && NETWORK_PROGRAMS.has(name)) {
         return (
           `命令被工具层策略拒绝：\`${String(name)}\` 属带外网络通道，不在 fetch 守卫覆盖范围内；` +
           `请在白名单内使用受管 fetch，或改用 wget/curl 之外的工具。`

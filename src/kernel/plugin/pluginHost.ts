@@ -2,6 +2,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Plugin } from '../../contracts/ports/plugin/plugin.ts';
 import { RemotePlugin, type RemotePluginOptions } from './worker/remotePlugin.ts';
+import type { PluginWorkerCounters } from './worker/pluginWorkerCounters.ts';
 import { PluginTrustStore } from './pluginTrustStore.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
@@ -23,8 +24,8 @@ export class PluginHost {
     return plugin;
   }
 
-  public createWorker(options: RemotePluginOptions): Plugin {
-    return new RemotePlugin(options);
+  public createWorker(options: RemotePluginOptions, metrics: PluginWorkerCounters): Plugin {
+    return new RemotePlugin(options, metrics);
   }
 
   public trustStore(dir: string, workspaceRoot?: string, home?: string): Pick<PluginTrustStore, 'decide'> | undefined {

@@ -89,7 +89,7 @@ export interface ResolvedConfig extends RequiredConfig {
   readonly embedding?: EmbeddingPort | undefined;
   /** (P2, I-P2-4/5) 受种技能注册表；同时可注入 Agent 增强技能匹配。 */
   readonly skillRegistry: SkillRegistryPort;
-  /** (P2, I-P2-4) CRISPR 精确技能编辑器（对外 SPI：可注入第三方实现）；缺省 undefined。 */
+  /** (P2, I-P2-4) 保留已解析配置的可选 CRISPR 编辑器类型。SDK 启动不接受此字段，内核默认不装配编辑器。 */
   readonly crispr?: CRISPRSkillEditorPort | undefined;
   /**
    * （Wave B · ADR-0009）统一资产协议切片：`capability.enabled === true` 时由

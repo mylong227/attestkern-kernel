@@ -15,7 +15,8 @@
 [包外演练](../../tests/fixtures/sdk-consumer/modelRegistry.mjs)在独立注册表注册 `sdk-probe`，取出工厂创建模型，交给 `AttestKernel.create` 运行一轮。无需修改核心和中央配置。注册表固定每条规格并拒绝重复标识。文件配置里的内置标识仍由 `MODEL_ADAPTER_IDS` 约束，新增内置协议需同步 [适配器清单](../../src/kernel/adapters/model/modelAccessContribution.ts)及端点数据。
 
 - [ConfigBuilder.buildRouterAdapter](../../src/kernel/config/configBuilder.ts) 按路由条目、`providerPresets`、`endpointDefaults` 的顺序选择端点。预设与缺省端点分别读取 `defaults/providers.json` 和 `defaults/endpoints.json`。
-- `BudgetModelAssembler` 装配预算，`RoutePricing` 选费率，`BudgetedModel` 和 `CostBudget` 管理预留与结算。`RetryingModel` 合并重试用量，取消走 `CancelledModelCallError`。
+- [RouterEntryPricing](../../src/kernel/adapters/model/routerEntryPricing.ts)归一化每千或每百万 token 的价格。路由与预算都调用它，随包价格表也复用其有限数和非负检查。`RoutePricing` 选费率，`BudgetedModel` 和 `CostBudget` 管理预留与结算。
+- [ModelTransportStack](../../src/kernel/adapters/model/modelTransportStack.ts)按已解析选项先包装重试，再包装熔断。预算在两者之外结算。取消走 `CancelledModelCallError`。缺省适配器标识沿用模型注册表的 `MOCK_ADAPTER_ID`。
 - `ModelRequestGuard`、`RequestStallGuard` 管请求与停滞，`ModelHttpErrors` 归类 HTTP 错误，`SseParser`、`SseFrames` 解析事件流。聊天补全、Responses、Anthropic、Gemini 和 llama.cpp 各自保留请求格式、工具增量、结束标识与用量解码。
 
 ## 配置

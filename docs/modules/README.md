@@ -47,6 +47,6 @@
 
 - `package.json` 声明 18 个导出键，含包元数据。顶层签名快照锁定 60 个符号。运行 `npm run api:check` 核验。
 - `npm run mutation:gate` 在 6 个关键域运行 16 个变异。
-- `defaults/v8-ignore-index.json` 登记 336 条指令，起止标记分别计数。运行 `npm run drift:check` 核对源码和索引。
+- `defaults/v8-ignore-index.json` 登记 334 条指令，起止标记分别计数。运行 `npm run drift:check` 核对源码和索引。
 
 参考[架构](../ARCHITECTURE.md)、[运维](../OPERATIONS.md)、[发布](../RELEASE.md)和[覆盖率决策](../adr/ADR-008-coverage-evidence.md)。

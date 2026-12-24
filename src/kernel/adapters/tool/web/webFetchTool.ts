@@ -50,11 +50,13 @@ export class WebFetchTool {
   public readonly definition: ToolDefinition;
   /** 生效限额（构造期解析一次，全程只读）。 */
   private readonly limits: WebFetchLimits;
+  private readonly egress: EgressPolicyOptions;
 
   /**
    * @param options 工具选项（可注入抓取实现 / 限额，便于离线单测）。
    */
   public constructor(private readonly options: WebFetchToolOptions = {}) {
+    this.egress = egressPolicy.capture(options.ssrf);
     this.limits = options.limits ?? runtimeLimits.defaults().tools;
     this.definition = {
       name: TOOL_NAMES.webFetch,
@@ -129,16 +131,8 @@ export class WebFetchTool {
    * @param timeoutMs 超时毫秒数。
    * @returns 抓取结果。
    */
-  /**
-   * 出站校验选项：注入的 SSRF 选项原样透传；未注入时 undefined ⇒ EgressPolicy 走
-   * env 判定 + 内置默认档（与 M23 之前逐字一致）。
-   */
-  private egressOptions(): EgressPolicyOptions {
-    return this.options.ssrf === undefined ? {} : { ssrf: this.options.ssrf };
-  }
-
   private fetch(url: string, maxBytes: number, timeoutMs: number, abort?: AbortSignal): Promise<FetchedDocument> {
-    const verdict = egressPolicy.check(url, this.egressOptions());
+    const verdict = egressPolicy.check(url, this.egress);
     if (verdict.blocked) {
       return Promise.reject(new Error(`egress 拦截: ${String(verdict.reason)}`));
     }
@@ -171,7 +165,7 @@ export class WebFetchTool {
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
     const signal = abort === undefined ? timeoutSignal : AbortSignal.any([timeoutSignal, abort]);
     for (let redirect = 0; redirect <= WebFetchTool.MAX_REDIRECT_HOPS; redirect += 1) {
-      const verdict = await egressPolicy.resolve(current, this.egressOptions());
+      const verdict = await egressPolicy.resolve(current, this.egress);
       if (verdict.blocked) throw new AttestError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: ${String(verdict.reason)}`);
       signal.throwIfAborted();
       response = await pinnedFetch.run(current, {

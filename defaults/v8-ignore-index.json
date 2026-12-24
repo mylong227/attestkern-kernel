@@ -611,7 +611,7 @@
   },
   {
     "file": "src/kernel/adapters/memory/fileLongTermMemory.ts",
-    "line": 352,
+    "line": 351,
     "directive": "/* v8 ignore next 1 */",
     "target": "fact === undefined ? 0 : SpacingEffect.stabilityOf(fact),",
     "owner": "src/kernel/adapters/memory",
@@ -621,7 +621,7 @@
   },
   {
     "file": "src/kernel/adapters/memory/memoryExtractor.ts",
-    "line": 297,
+    "line": 299,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (!Array.isArray(arr)) {\n        return [];\n      }",
     "owner": "src/kernel/adapters/memory",
@@ -781,7 +781,7 @@
   },
   {
     "file": "src/kernel/adapters/sandbox/linuxLandlockSandbox.ts",
-    "line": 232,
+    "line": 235,
     "directive": "/* v8 ignore next 2 */",
     "target": "const major = Number(match[1] ?? '0');\n    const minor = Number(match[2] ?? '0');",
     "owner": "src/kernel/adapters/sandbox",
@@ -791,7 +791,7 @@
   },
   {
     "file": "src/kernel/adapters/sandbox/linuxLandlockSandbox.ts",
-    "line": 318,
+    "line": 321,
     "directive": "/* v8 ignore next 1 */",
     "target": "`${String(LinuxLandlockSandbox.HELPER_ENV)}=${String(parts.helperPath ?? '')} 可执行 ⇒ 经 helper 走内核态路径 ACL。`",
     "owner": "src/kernel/adapters/sandbox",
@@ -1051,7 +1051,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 338,
+    "line": 340,
     "directive": "/* v8 ignore next 8 */",
     "target": "if (remaining <= 0) {\n      return {\n        index: candidate.index,\n        passed: false,\n        exitCode: null,\n        timedOut: true,\n        note: '总测试预算耗尽，未运行',\n      };",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1061,7 +1061,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 452,
+    "line": 454,
     "directive": "/* v8 ignore next 1 */",
     "target": "return candidatesByIndex.get(passed[0]?.index ?? -1);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1071,7 +1071,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 524,
+    "line": 526,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) return `目标未持锁: ${String(target)}`;",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1081,7 +1081,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 662,
+    "line": 664,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1091,7 +1091,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 672,
+    "line": 674,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1391,7 +1391,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/web/webFetchTool.ts",
-    "line": 190,
+    "line": 184,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (response === undefined) throw new AttestError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: 无响应`);",
     "owner": "src/kernel/adapters/tool/web",
@@ -1510,26 +1510,6 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/config/configBuilder.ts",
-    "line": 322,
-    "directive": "/* v8 ignore start */",
-    "target": "if (defaults === undefined) {\n      throw new ConfigError(`modelRouter 的 adapter \"${String(type)}\" 未登记于 defaults/endpoints.json`);\n    }",
-    "owner": "src/kernel/config",
-    "category": "io-boundary",
-    "evidence": "集成：defaults/endpoints.json 与适配器表同批发布，缺项属发布包数据漂移（单测不可构造）。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
-  },
-  {
-    "file": "src/kernel/config/configBuilder.ts",
-    "line": 326,
-    "directive": "/* v8 ignore stop */",
-    "target": "if (defaults === undefined) {\n      throw new ConfigError(`modelRouter 的 adapter \"${String(type)}\" 未登记于 defaults/endpoints.json`);\n    }",
-    "owner": "src/kernel/config",
-    "category": "io-boundary",
-    "evidence": "集成：defaults/endpoints.json 与适配器表同批发布，缺项属发布包数据漂移（单测不可构造）。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
-  },
-  {
     "file": "src/kernel/config/configError/skillEntryNormalizer.ts",
     "line": 20,
     "directive": "/* v8 ignore next */",
@@ -1591,7 +1571,7 @@
   },
   {
     "file": "src/kernel/config/kernelEnv.ts",
-    "line": 45,
+    "line": 43,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",

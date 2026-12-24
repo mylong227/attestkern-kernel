@@ -98,12 +98,11 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     this.persistenceEnabled = options.persist !== false;
     this.migratePlaintext = options.migratePlaintext === true;
     this.graph = temporalGraph ? new TemporalFactGraph() : undefined;
-    this.spacing = adapterEnvironment.raw(ENV.memoryForgetting) === '1';
+    const env = adapterEnvironment.current();
+    this.spacing = env[ENV.memoryForgetting] === '1';
     this.maxFacts = Math.max(0, Math.floor(options.maxFacts ?? 2_000));
     this.maxRecallTokens = Math.max(0, Math.floor(options.maxRecallTokens ?? 4_000));
-    this.governance =
-      options.governance ??
-      (adapterEnvironment.raw(ENV.memoryGovernance) === '0' ? false : true);
+    this.governance = options.governance ?? env[ENV.memoryGovernance] !== '0';
     this.scopeId = MemoryGovernance.scope(options.scopeId);
     this.refresh();
   }

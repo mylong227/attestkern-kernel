@@ -14,6 +14,8 @@
 
 仓内装配入口 [StorageContribution.bind](../../src/kernel/adapters/storage/storageContribution.ts) 直接绑定宿主存储，无前置模块。读写是最低要求，声明 `atomicAppend` 为真时必须有 `append`。可选会话锁与关闭方法在启动时检查，装配不转移资源所有权。
 
+[SessionStorageInstaller](../../src/kernel/adapters/storage/install/sessionStorageInstaller.ts) 为隔离子任务重建 JSONL 或 SQLite 存储。JSONL 的会话目录可存放附件，SQLite 的库文件不能作为附件目录。宿主注入的其他存储保持原引用，子代只负责关闭自己创建的存储。见[子任务存储测试](../../tests/coverage/wave7/autonomy/subagent.coverage.test.ts)。
+
 ## 配置
 
 通过 `storage` 选择后端。`MemoryStorage` 只在当前实例保存数据。需要跨进程恢复时选择持久化后端并配置独占写入或会话租约。

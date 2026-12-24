@@ -1,6 +1,6 @@
 # 配置字段归属与读取路径
 
-对应[优化待办 1.1 至 1.7](OPTIMIZATION_BACKLOG.md)与[优化方案第 9.3 节](../ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md)。这里记录当前实现，默认值仍以链接中的代码和数据文件为准。查某项时可直接搜索字段名或完整环境键。
+对应[优化待办 1.1 至 1.9](OPTIMIZATION_BACKLOG.md)与[优化方案第 9.3 节](../ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md)。这里记录当前实现，默认值仍以链接中的代码和数据文件为准。查某项时可直接搜索字段名或完整环境键。
 
 | 范围 | 当前数量 | 如何核对 |
 | --- | --- | --- |
@@ -16,13 +16,13 @@
 - 启动指配置与组合层，核心指 runtime-core，模型指 model-access，上下文指 context-memory，工具指 tools，安全指 policy-safety，存储指 persistence，审计指 audit-receipts，扩展指 extensions-autonomy，宿主指 protocols-host，观测、运维与评估指 evaluation-ops。
 - `>` 表示左边优先。宿主指 [AttestKernel 的装配入口](../src/kernel/bootstrap/attestKernelAssembler.ts)，config 指传入的 SDK 配置。一般按显式输入、[ConfigFactory](../src/kernel/config/configFactory.ts) 与[各装配器](../src/kernel/config/configBuilder.ts)的取值、末端默认值依次查找。特殊分支写在对应行。
 - 文件列为分组名，完整保存路径是 `分组.字段`。横线表示无同名文件键。消费点列给出实际执行行为或作出装配决定的位置。相关测试列是回归入口，标为“间接”的入口仅涉及相关功能，在测试中未检出完整字段名。字段名出现也不代表已覆盖非法输入与优先级。
-- 下文未另标的字段均保留原名。已迁的键按[切片对应关系](#切片对应关系)查找。其余 B 类的候选归属为表中模块下的同名键，尚未迁移的项目沿用原有入口。A、C、D 沿用端口、领域类型或资源。尚未找到实际使用者的项列入[待决定事项](#待决定事项)，本次不删键。
+- 下文未另标的字段均保留原名。已迁的键按[切片对应关系](#切片对应关系)查找。其余 B 类的候选归属为表中模块下的同名键，尚未迁移的项目沿用原有入口。A、C、D 沿用端口、领域类型或资源。尚未确认实际使用者的项见[保留范围与移除条件](#保留范围与移除条件)。宿主限额与包外调用核对见[内核限额契约](#内核限额契约)。
 
 ## 字段复核基线
 
 按 `b6c05dfa` 的接口和消费路径复核。[模块责任表](CONVERGENCE.md#模块责任与依赖基线)按本页的归属列分别统计 110 个用户字段、22 个新增派生字段和 15 个文件独有字段。映射到用户字段的 40 个文件键只在用户列计一次。启动项归组合层，宿主项归协议宿主，成本控制由模型访问与组合层按[装配清单](../src/kernel/composition/moduleManifest.ts)绑定。
 
-`82df68b6` 已将[消费检查](../scripts/configConsumerCheck.ts)覆盖到 37 个不同的切片字段名。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 仍标为间接测试。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
+`82df68b6` 已将[消费检查](../scripts/configConsumerCheck.ts)覆盖到 37 个不同的切片字段名。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
 
 ## 用户字段
 
@@ -36,7 +36,7 @@
 | `toolCallTimeoutMs` | 工具 B | — | toolExecution 缺省 600000 ms，0 关闭，最大 2147483647，非法值启动拒绝 | [toolExecutionGuard](../src/kernel/core/loop/toolExecutionGuard.ts) 单次工具调用超时控制 | [runtimePortFailures](../tests/contract/runtimePortFailures.test.ts) |
 | `model` | 模型 A | `model` | 路由存在时覆盖单模型，否则宿主 > config > MockModel。文件同名值是模型名 | [configBuilder](../src/kernel/config/configBuilder.ts) 选择内层模型，再装重试、熔断和预算 | [modelRouterUnconfigured](../tests/unit/modelRouterUnconfigured.test.ts) |
 | `fallbackModel` | 模型 A | — | 无备用端口 | [stepRunner](../src/kernel/core/stepRunner.ts) 模型失败时判断能否切换 | [agentLoopAudit](../tests/unit/agentLoopAudit.test.ts) |
-| `unconfiguredModel` | 模型 A | — | 缺凭据时用指定工厂，未注入沿用路由建模错误处理 | [configBuilder](../src/kernel/config/configBuilder.ts) 构造缺凭据的模型占位端口 | [modelRouterUnconfigured](../tests/unit/modelRouterUnconfigured.test.ts)（间接） |
+| `unconfiguredModel` | 模型 A | — | 缺凭据时用指定工厂，未注入沿用路由建模错误处理 | [configBuilder](../src/kernel/config/configBuilder.ts) 构造缺凭据的模型占位端口 | [modelRouterUnconfigured](../tests/unit/modelRouterUnconfigured.test.ts)、[configConsumers](../tests/unit/config/configConsumers.test.ts) |
 | `storage` | 存储 A | — | 宿主 > config > MemoryStorage，文件存储类型不等于端口 | [eventPersister](../src/kernel/core/loop/eventPersister.ts) 按后端能力追加或保存事件 | [attestKernelAssembler.coverage](../tests/coverage/wave4/receipts-evolution/attestKernelAssembler.coverage.test.ts) |
 | `approvals` | 安全 A | — | 宿主 > config，和 permission 互斥，均未给则 DenyApproval | [toolGate](../src/kernel/core/toolGate.ts) 执行审批判定 | [runtimePortFailures](../tests/contract/runtimePortFailures.test.ts) |
 | `riskAcknowledgement` | 安全 C | — | 宿主声明优先，不自动确认危险组合 | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) → [adapterCombinationGuard](../src/kernel/security/adapterCombinationGuard.ts) 拦截未经确认的审批与沙箱组合 | [configResidual.coverage](../tests/coverage/wave7/protocols/configResidual.coverage.test.ts) |
@@ -58,13 +58,13 @@
 | `spill` | 存储 A | — | 外部端口 > 按适配器创建 | [toolResultSpiller](../src/kernel/context/toolResultSpiller.ts) 保存超长工具结果 | [configToolRegistryLateBinding](../tests/unit/configToolRegistryLateBinding.test.ts) |
 | `spillAdapter` | 存储 B | — | 显式 memory 用内存，否则 FileSpill。已注入 spill 时无效 | [configBuilder](../src/kernel/config/configBuilder.ts) 创建外溢存储 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `spillDir` | 存储 A | — | 文件适配器使用工作区下 .attestkern/spill | [configBuilder](../src/kernel/config/configBuilder.ts) 决定外溢文件目录 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
-| `spillMaxInlineBytes` | 工具 B | — | 16384 字节。两项均未设时 read_file 特例 49152 | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 创建 ToolResultSpiller 的内联阈值 | [toolResultSpillerFailureSemantics](../tests/unit/toolResultSpillerFailureSemantics.test.ts)（间接） |
+| `spillMaxInlineBytes` | 工具 B | — | 16384 字节。两项均未设时 read_file 特例 49152 | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 创建 ToolResultSpiller 的内联阈值 | [toolResultSpillerFailureSemantics](../tests/unit/toolResultSpillerFailureSemantics.test.ts)、[configConsumers](../tests/unit/config/configConsumers.test.ts) |
 | `spillPreviewBytes` | 工具 B | — | 2048 字节。两项均未设时 read_file 特例 8192，另检查预览上限 | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 配置外溢结果预览长度 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
 | `spillMaxFiles` | 存储 B | — | FileSpill 的 DEFAULT_SPILL_MAX_FILES 为 512 | [configBuilder](../src/kernel/config/configBuilder.ts) → [fileSpill](../src/kernel/adapters/spill/fileSpill.ts) 限制保留文件数 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `workers` | 扩展 A | — | 未注入不注册 delegate | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) → [agentTools](../src/kernel/composition/tools/agentTools.ts) 决定委派工具可用性 | [configToolRegistry.coverage](../tests/coverage/wave2/assembly-memory/configToolRegistry.coverage.test.ts) |
 | `subagentMaxDepth` | 扩展 B | — | subagentTypes 默认 2 | [configBuilder](../src/kernel/config/configBuilder.ts) → [subagentOrchestrator](../src/kernel/subagent/subagentOrchestrator.ts) 限制委派深度 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `subagentConcurrency` | 扩展 B | — | subagentTypes 默认 16 | [configBuilder](../src/kernel/config/configBuilder.ts) → [subagentOrchestrator](../src/kernel/subagent/subagentOrchestrator.ts) 限制子任务并发 | [subagentOrchestrator.coverage](../tests/coverage/wave2/protocols-derive/subagentOrchestrator.coverage.test.ts) |
-| `subagentMaxSteps` | 扩展 B | — | subagentTypes 默认 200，与主任务 maxSteps 分开 | [configBuilder](../src/kernel/config/configBuilder.ts) → [subagentOrchestrator](../src/kernel/subagent/subagentOrchestrator.ts) 决定子任务步数 | [subagentIsolationWiring](../tests/unit/subagentIsolationWiring.test.ts)（间接） |
+| `subagentMaxSteps` | 扩展 B | — | subagentTypes 默认 200，与主任务 maxSteps 分开 | [configBuilder](../src/kernel/config/configBuilder.ts) → [subagentOrchestrator](../src/kernel/subagent/subagentOrchestrator.ts) 决定子任务步数 | [subagentIsolationWiring](../tests/unit/subagentIsolationWiring.test.ts)、[configConsumers](../tests/unit/config/configConsumers.test.ts) |
 | `subagentTree` | 扩展 A | — | 优先外部任务树，否则编排器创建 | [configBuilder](../src/kernel/config/configBuilder.ts) → [subagentOrchestrator](../src/kernel/subagent/subagentOrchestrator.ts) 记录子会话状态 | [subagentTree](../tests/unit/subagentTree.test.ts) |
 
 ### 工具与审批
@@ -126,9 +126,9 @@
 | `longTermMemory` | 上下文 A | — | 注入端口优先，否则创建 FileLongTermMemory，未给路径时不持久化 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 选择记忆后端 | [memoryGovernance](../tests/unit/memoryGovernance.test.ts) |
 | `longTermMemoryPath` | 上下文 A | — | 路径回退 .attestkern/longterm/memory.jsonl，只有显式指定才持久化 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 定位记忆文件及同目录的整理游标 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
 | `longTermMemoryGovernance` | 上下文 B | `memory` | 装配时除 false 外开启，覆盖存储层的环境回退 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 控制记忆治理 | [workspaceTrust](../tests/unit/workspaceTrust.test.ts) |
-| `longTermMemoryScope` | 上下文 B | — | 可省略，指定时不能是空白字符串 | [memoryTools](../src/kernel/composition/tools/memoryTools.ts) 约束记忆工具与提取器的作用域 | [subagentIsolationWiring](../tests/unit/subagentIsolationWiring.test.ts) |
+| `longTermMemoryScope` | 上下文 B | — | 启动时去除首尾空白，拒绝空作用域 | [MemoryGovernance](../src/kernel/adapters/memory/memoryGovernance.ts) 规范化作用域，[memoryTools](../src/kernel/composition/tools/memoryTools.ts) 约束记忆工具与提取器的作用域 | [subagentIsolationWiring](../tests/unit/subagentIsolationWiring.test.ts) |
 | `memoryConsolidate` | 上下文 B | — | 显式 true 且有模型时创建提取器 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 控制自动整理记忆 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
-| `memoryConsolidateMaxFacts` | 上下文 B | — | MemoryExtractor 默认 8 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) → [memoryExtractor](../src/kernel/adapters/memory/memoryExtractor.ts) 限制每次提取的事实条数 | [memoryGovernance](../tests/unit/memoryGovernance.test.ts)（间接） |
+| `memoryConsolidateMaxFacts` | 上下文 B | — | MemoryExtractor 默认 8 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) → [memoryExtractor](../src/kernel/adapters/memory/memoryExtractor.ts) 限制每次提取的事实条数 | [memoryGovernance](../tests/unit/memoryGovernance.test.ts)、[configConsumers](../tests/unit/config/configConsumers.test.ts) |
 | `memoryIncludeToolOutput` | 上下文 B | — | false | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) → [memoryExtractor](../src/kernel/adapters/memory/memoryExtractor.ts) 决定提取时是否包含工具输出 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
 | `longTermMemoryEncryption` | 上下文 B | `memory` | 文件持久化时除 false 外加密 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 为文件记忆配置加密编码器 | [configValidation](../tests/coverage/config/configValidation.test.ts) |
 | `longTermMemoryKeyFile` | 上下文 A | `memory` | 工作区下 .attestkern/longterm/memory.key，受路径守卫限制 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 定位密钥文件 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
@@ -149,16 +149,16 @@
 | `evolution` | 扩展 A | — | 可直接注入，启用 RLVR 时由运行时构建 | [runtime](../src/kernel/composition/runtime.ts) 提供演化控制端口 | [runtimeEvolution.coverage](../tests/coverage/wave8/core/runtimeEvolution.coverage.test.ts) |
 | `evolutionRlvr` | 扩展 B | `evolution` | 显式 enabled 才装配，autoRun 需另开 | [runtime](../src/kernel/composition/runtime.ts) 配置自动演化 | [runtimeEvolution.coverage](../tests/coverage/wave8/core/runtimeEvolution.coverage.test.ts) |
 | `promptInjectionGuard` | 安全 B | — | 缺省 off，由 EnforcementModeResolver 解释开关和模式 | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 按模式处理可疑工具结果 | [promptInjectionThreshold](../tests/unit/promptInjectionThreshold.test.ts) |
-| `capflow` | 安全 B | `capflow` | 缺省或 off 不建评估器，按 policyPath 解析策略 | [configFactory](../src/kernel/config/configFactory.ts) 构造信息流策略评估器 | [capflowWiring](../tests/unit/capflowWiring.test.ts) |
+| `capflow` | 安全 B | `capflow` | 缺省或 off 不建评估器，相对策略路径限制在工作区内 | [AgentPolicyInstaller](../src/kernel/security/install/agentPolicyInstaller.ts) 构造信息流策略评估器 | [capflowWiring](../tests/unit/capflowWiring.test.ts) |
 | `retrievalContext` | 上下文 B | `context` | kernel/retrieval-context.json，缺省 off | [configSnapshotComposer](../src/kernel/composition/configSnapshotComposer.ts) → [retrievalContextSupply](../src/kernel/context/retrievalContextSupply.ts) 控制检索结果注入 | [configSectionValidators](../tests/coverage/config/configSectionValidators.test.ts) |
-| `semanticRecall` | 上下文 B | `context` | mode > 环境值 1 > kernel/semantic-recall.json 的 off | [configFactory](../src/kernel/config/configFactory.ts) → [embeddingStackAssembly](../src/kernel/config/embeddingStackAssembly.ts) 决定是否装配向量召回 | [semanticRecallConfig](../tests/unit/semanticRecallConfig.test.ts) |
+| `semanticRecall` | 上下文 B | `context` | mode > 环境值 1 > kernel/semantic-recall.json 的 off | [configFactory](../src/kernel/config/configFactory.ts) 传入配置，[embeddingStackAssembly](../src/kernel/config/embeddingStackAssembly.ts) 决定是否装配向量召回 | [semanticRecallConfig](../tests/unit/semanticRecallConfig.test.ts) |
 | `contextPolicy` | 上下文 B | `context` | kernel/context-policy.json | [stepContextBuilder](../src/kernel/context/stepContextBuilder.ts) 应用上下文裁剪与选择规则 | [contextPolicyConfig](../tests/unit/contextPolicyConfig.test.ts) |
 | `promptInjectionGuardWeakPolicy` | 安全 B | — | 缺省 block，可指定 observe | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 应用弱信号处置策略 | [toolResultPipeline.coverage](../tests/coverage/wave6/core/toolResultPipeline.coverage.test.ts) |
 | `promptInjectionGuardThresholds` | 安全 B | — | 外部与未知来源 1，文件 2，本地 3 | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 按来源应用判定阈值 | [promptInjectionThreshold](../tests/unit/promptInjectionThreshold.test.ts) |
 | `selfVerify` | 安全 B | — | 显式 enabled 才创建策略 | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) 决定是否启用自验证 | [configResidual.coverage](../tests/coverage/wave7/protocols/configResidual.coverage.test.ts) |
 | `decisionEngine` | 工具 B | `decision` | 缺省关闭，shadow 和 enforce 下 trace 缺省开启 | [patchCandidatesTool](../src/kernel/adapters/tool/fs/patchCandidatesTool.ts) 决定候选补丁的裁决模式与记录 | [decisionEngineInjection](../tests/unit/decisionEngineInjection.test.ts) |
 | `decisionEnginePort` | 工具 A | — | 未提供且已开启决策模式时启动拒绝 | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) 注入候选裁决端口 | [decisionEngineInjection](../tests/unit/decisionEngineInjection.test.ts) |
-| `authZenPolicy` | 安全 A | — | 未配置无附加策略，配置须含 evaluate 和 64 位小写十六进制摘要 | [configFactory](../src/kernel/config/configFactory.ts) 构造 AuthZenFloorPolicy | [authZenFloorPolicy](../tests/unit/authZenFloorPolicy.test.ts) |
+| `authZenPolicy` | 安全 A | — | 未配置无附加策略，配置须含 evaluate 和 64 位小写十六进制摘要 | [AgentPolicyInstaller](../src/kernel/security/install/agentPolicyInstaller.ts) 构造 AuthZenFloorPolicy | [authZenFloorPolicy](../tests/unit/authZenFloorPolicy.test.ts) |
 
 ### 技能、媒体与运行配置
 
@@ -169,7 +169,7 @@
 | `media` | 工具 B | `media` | 参数优先，帧数 8，最大边 1024，超时 120000 ms 均有环境入口 | [configFactory](../src/kernel/config/configFactory.ts) → [mediaConfigResolver](../src/kernel/config/mediaConfigResolver.ts) 解析媒体处理参数 | [mediaDomain](../tests/unit/mediaDomain.test.ts) |
 | `plugin` | 扩展 B | `plugins` | 显式启用，默认拒绝，自定义工具路径跳过安装 | [pluginStackAssembler](../src/kernel/config/pluginStackAssembler.ts) 加载插件并检查权限 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
 | `capability` | 扩展 B | `plugins` | 仅 enabled 为 true 时组装 | [toolStackAssembler](../src/kernel/config/toolStackAssembler.ts) → [capabilityStackAssembler](../src/kernel/config/capabilityStackAssembler.ts) 启用能力栈与元数据工具 | [capabilityMetadataLoopback](../tests/unit/capabilityMetadataLoopback.test.ts) |
-| `ssrfPolicy` | 安全 B | `sandbox` | ssrf.json 为基础，另有出口代理约束 | [configBuilder](../src/kernel/config/configBuilder.ts) 构造网络访问策略 | [ssrfWiring](../tests/unit/ssrfWiring.test.ts) |
+| `ssrfPolicy` | 安全 B | `sandbox` | ssrf.json 为基础，另有出口代理约束 | [AgentPolicyInstaller](../src/kernel/security/install/agentPolicyInstaller.ts) 构造网络策略，父子工具共用本实例的代理端点 | [ssrfWiring](../tests/unit/ssrfWiring.test.ts) |
 | `limits` | 启动 B | `tools` | 逐项显式值 > 环境 > limits.json，特殊读取点见下表 | [configSnapshotComposer](../src/kernel/composition/configSnapshotComposer.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 解析各域的资源限制 | [runtimeLimitsFullResolution](../tests/unit/runtimeLimitsFullResolution.test.ts) |
 | `interjection` | 核心 D | `context` | interjection.json，按配置生成词表 | [agent](../src/kernel/core/agent.ts) 识别用户插话 | [configSectionValidators](../tests/coverage/config/configSectionValidators.test.ts) |
 | `calibratedAutonomy` | 安全 B | `approval` | kernel/calibratedAutonomy.json | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) 装配校准审批 | [calibratedAutonomy](../tests/unit/calibratedAutonomy.test.ts) |
@@ -182,12 +182,12 @@
 
 | 字段 | 归属 | 生成条件或来源 | 消费点 | 相关测试 |
 | --- | --- | --- | --- | --- |
-| `authZenEvaluator` | 安全 A | authZenPolicy 通过校验后由 ConfigFactory 构造 | [runtime](../src/kernel/composition/runtime.ts) 接入外部授权策略 | [authZenFloorPolicy](../tests/unit/authZenFloorPolicy.test.ts) |
+| `authZenEvaluator` | 安全 A | 由 AgentPolicyInstaller 校验配置并构造 | [runtime](../src/kernel/composition/runtime.ts) 接入外部授权策略 | [authZenFloorPolicy](../tests/unit/authZenFloorPolicy.test.ts) |
 | `calibratedApproval` | 安全 A | CorePortsAssembler 按 calibratedAutonomy 装配 | [agentStepAssembler](../src/kernel/composition/agentStepAssembler.ts) 裁决经过校准的审批 | [calibratedAutonomy](../tests/unit/calibratedAutonomy.test.ts) |
-| `capflowAssessor` | 安全 A | ConfigFactory 按 capflow 模式与策略装配 | [runWorkflowTool](../src/kernel/autonomy/tools/workflow/runWorkflowTool.ts) 评估工作流的信息流 | [configPathAndLoad](../tests/unit/configPathAndLoad.test.ts) |
+| `capflowAssessor` | 安全 A | 每棵代理树只装配一个评估器和一份台账 | [runWorkflowTool](../src/kernel/autonomy/tools/workflow/runWorkflowTool.ts) 评估工作流的信息流 | [委派隔离](../tests/unit/config/configConsumers.test.ts) |
 | `capflowInheritedTask` | 安全 C | 子任务从 SubagentRuntimeFactory 继承，执行时截断 | [stepToolCapflow](../src/kernel/core/stepToolCapflow.ts) 约束下级任务的输入 | [inheritedCfiWindow](../tests/unit/inheritedCfiWindow.test.ts) |
 | `spiller` | 工具 A | CorePortsAssembler 用 spill 和内联阈值创建 ToolResultSpiller | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 外置过长工具结果 | [toolResultSpillFailSoft](../tests/unit/toolResultSpillFailSoft.test.ts) |
-| `attachmentSpiller` | 存储 A | 仅有 JSONL 存储位置时构造 SessionAttachmentSpiller | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 外置会话附件 | [toolResultPipeline](../tests/unit/toolResultPipeline.test.ts) |
+| `attachmentSpiller` | 存储 A | [SessionStorageInstaller](../src/kernel/adapters/storage/install/sessionStorageInstaller.ts) 只为有目录的 JSONL 存储创建，子代使用自己的会话目录 | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 外置会话附件 | [toolResultPipeline](../tests/unit/toolResultPipeline.test.ts) |
 | `discovery` | 工具 A | CorePortsAssembler 构造发现端口 | [toolSearchTool](../src/kernel/adapters/tool/meta/toolSearchTool.ts) 检索可用工具 | [toolSearch](../tests/unit/toolSearch.test.ts) |
 | `turnDiffTracker` | 工具 A | CorePortsAssembler 依 turnDiff 创建，false 时省略 | [runtime](../src/kernel/composition/runtime.ts) → [turnCompletionJudge](../src/kernel/core/loop/turnCompletionJudge.ts) 根据本轮变更执行完成检查 | [turnDiffReset](../tests/unit/turnDiffReset.test.ts) |
 | `hooks` | 工具 A | 随 turnDiff 装配的工具钩子 | [stepToolExecutor](../src/kernel/core/stepToolExecutor.ts) 在执行时运行钩子 | [turnDiffReset](../tests/unit/turnDiffReset.test.ts) |
@@ -200,7 +200,7 @@
 | `reviewerModel` | 模型 A | reviewModel 指定路由，缺省使用主模型 | [runtime](../src/kernel/composition/runtime.ts) 为审查工具选择模型 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `embedding` | 上下文 A | EmbeddingStackAssembly 按语义召回配置创建 | [repoMapInjector](../src/kernel/context/repoMapInjector.ts) 为语义召回提供向量 | [semanticRecallConfig](../tests/unit/semanticRecallConfig.test.ts) |
 | `skillRegistry` | 扩展 A | SkillStackAssembler 注册显式和可发现技能 | [capabilityStackAssembler](../src/kernel/config/capabilityStackAssembler.ts) 查找可用技能 | [capabilityRegistry](../tests/unit/capabilityRegistry.test.ts) |
-| `crispr` | 扩展 A | 仅有可选声明，未定位到生产赋值 | — 未定位到消费，待决定保留或移除 | — |
+| `crispr` | 扩展 A | [已解析配置](../src/contracts/ports/config/resolvedConfig.ts)的可选类型 | — 内核未定位到消费，[保留兼容](#保留范围与移除条件)，SDK 拒绝传入 | — |
 | `capabilityStack` | 扩展 A | 按 capability.enabled 装配 | [configFactory](../src/kernel/config/configFactory.ts) 写入解析结果，[attestKernel](../src/kernel/bootstrap/attestKernel.ts) 通过 capabilities() 报告启用状态 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
 | `mediaStack` | 工具 A | MediaStackAssembler 按 media 配置装配 | [attestKernel](../src/kernel/bootstrap/attestKernel.ts) 向宿主暴露媒体能力 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
 | `pluginStack` | 扩展 A | 标准注册表分支按 plugin 配置安装 | [attestKernelAssembler](../src/kernel/bootstrap/attestKernelAssembler.ts) 启动失败或关闭时释放插件 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
@@ -219,7 +219,7 @@
 | `baseUrl` | 模型 A | `model` | 无文件层缺省地址 | [configFieldSpecs](../src/kernel/config/configFieldSpecs.ts) 接收服务地址，模型路由有独立地址 | [configLayering](../tests/unit/configLayering.test.ts) |
 | `apiKey` | 模型 A | `model` | 无密钥，文件内明文存在时优先 | [dpapiConfig](../src/kernel/config/dpapiConfig.ts) 处理密钥存取，环境层可再覆盖 | [dpapiConfig.coverage](../tests/coverage/wave6/core/dpapiConfig.coverage.test.ts) |
 | `apiKeyDpapi` | 模型 A | `model` | 无密文，仅在相应明文缺失时解封 | [dpapiConfig](../src/kernel/config/dpapiConfig.ts) 还原 apiKey | [dpapiConfig.coverage](../tests/coverage/wave6/core/dpapiConfig.coverage.test.ts) |
-| `storageAdapter` | 存储 B | `storage` | 未指定，选项 memory、jsonl、sqlite | [configFieldSpecs](../src/kernel/config/configFieldSpecs.ts) 校验存储类型，SDK 需要端口 | [configLayering](../tests/unit/configLayering.test.ts)（间接） |
+| `storageAdapter` | 存储 B | `storage` | 未指定，选项 memory、jsonl、sqlite | [configFieldSpecs](../src/kernel/config/configFieldSpecs.ts) 校验存储类型，SDK 需要端口 | [configLayering](../tests/unit/configLayering.test.ts)、[configConsumers](../tests/unit/config/configConsumers.test.ts) |
 | `storageDir` | 存储 A | `storage` | 未指定目录 | [configFieldSpecs](../src/kernel/config/configFieldSpecs.ts) 接收存储路径，不代替 storage 端口 | [workspaceTrust](../tests/coverage/config/workspaceTrust.test.ts) |
 | `approval` | 安全 B | `approval` | 未指定审批模式，区别于 approvals 端口 | [configFieldSpecs](../src/kernel/config/configFieldSpecs.ts) 校验审批策略名 | [configValidation](../tests/coverage/config/configValidation.test.ts) |
 | `extends` | 启动 A | `profile` | 无继承，先读父配置 | [profileLoader](../src/kernel/config/profileLoader.ts) 加载配置继承链 | [profileLoader](../tests/coverage/config/profileLoader.test.ts) |
@@ -268,6 +268,8 @@
 | [ConfigValidation](../src/kernel/config/configError/configValidation.ts) 与 [ConfigFieldGuard](../src/kernel/config/configError/configFieldGuard.ts) | 文件归一化后检查出口和基础字段，再按既定顺序检查跨字段约束及各配置段。每次完整校验只投影一次模型访问和成本预算，旧枚举、数字、布尔表不重复登记已迁字段。合并多层配置后仍校验最终值 | [字段归属、读取次数与非法输入](../tests/unit/config/configSliceFieldGuard.test.ts) |
 | [ConfigSliceFieldGuard](../src/kernel/config/configError/configSliceFieldGuard.ts) | 文件与启动装配共用模型和预算字段映射及切片规则。文件中的非正预算会被拒绝，SDK 传入非正预算保留关闭预算的旧语义。文件校验不写回切片默认值。限额段仍由 [LimitsConfigValidator](../src/kernel/config/limitsConfigValidator.ts) 转交限额切片，保留路径提示 | [预算投影](../tests/unit/config/costBudgetSlice.test.ts)与[限额解析](../tests/unit/runtimeLimitsFullResolution.test.ts) |
 | [ConfigBuilder](../src/kernel/config/configBuilder.ts) 与 [ConfigFactory](../src/kernel/config/configFactory.ts) | 父子共享的工作区、步数、目标迭代上限、审计、委派与回合预算只装配一次。显式委派签发器优先，缺省复用本次创建的身份。子代沿用父级计划和角色约束，独立持有模型包装器，按子任务上限执行 | [装配与身份隔离](../tests/unit/config/envSnapshotInjection.test.ts)及[角色与步数](../tests/coverage/final2/config/attestkern-200d-config.test.ts) |
+| [ConfigSnapshotComposer.inherited](../src/kernel/composition/configSnapshotComposer.ts) | 父级配置与子代重建共用 13 个字段的白名单，覆盖记忆作用域、委派、审计、CTA、效果日志和回合预算。保留显式 false 和 0。代理的工作区、工具、存储和模型另行装配 | [子代配置与隔离](../tests/unit/subagentIsolationWiring.test.ts) |
+| [AgentPolicyInstaller](../src/kernel/security/install/agentPolicyInstaller.ts) | 按工作区解析策略文件，装配 CapFlow、AuthZEN、提示注入防护与出站访问策略。台账由执行端口持有，配置声明保持只读 | [策略路径](../tests/unit/configPathAndLoad.test.ts)、[同树共享与跨树隔离](../tests/unit/config/configConsumers.test.ts) |
 | [ConfigSections](../src/contracts/ports/config/configSections.ts) | 主实例和子代理各自在配置定稿时生成一次冻结视图。读取分区复用本实例的视图。展开复制配置后重新投影，手工构造的可变配置仍按调用投影 | [分区白名单与只读契约](../tests/unit/configSections.test.ts) |
 
 SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `ConfigFactory.build` 保留未指定的值。运行实例默认开启记忆治理，只有显式 `longTermMemoryGovernance: false` 关闭。独立构造 [FileLongTermMemory](../src/kernel/adapters/memory/fileLongTermMemory.ts) 且没有传治理选项时，仍可通过环境值 `0` 关闭。两条路径分别由[运行配置测试](../tests/unit/config/envSnapshotInjection.test.ts)和[存储测试](../tests/coverage/wave2/assembly-memory/fileLongTermMemory.coverage.test.ts)验证。
@@ -332,8 +334,8 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | `ATTESTKERN_AGENTS_SKILLS` | 扩展 B | [configFactory](../src/kernel/config/configFactory.ts) | 1 开启额外技能发现，仍受 allowWorkspaceSkills 限制 |
 | `ATTESTKERN_ALLOW_LOCAL_NATIVE` | 工具 B | [attestCliLocator](../src/kernel/security/attestCliLocator.ts) | 已安装或显式为 1 才允许本地原生程序 |
 | `ATTESTKERN_ALLOW_REMOTE_PLUGINS` | 扩展 B | [pluginLoader](../src/kernel/plugin/pluginLoader.ts) | 1 允许远程插件，缺省不允许 |
-| `ATTESTKERN_APPROVAL_SUSPEND` | 安全 B | [configFactory](../src/kernel/config/configFactory.ts) | 配置优先，1 开启审批暂停。独立调用 AskUserTool 且未注入审批值时保留环境回退 |
-| `ATTESTKERN_BROWSER_ENGINE` | 工具 B | [browserScreenshotTool](../src/kernel/adapters/tool/browser/browserScreenshotTool.ts) | cdp 选择 CDP，其他走默认浏览器路径 |
+| `ATTESTKERN_APPROVAL_SUSPEND` | 安全 B | [configFactory](../src/kernel/config/configFactory.ts) | `AskUserTool` 优先用调用方的审批值，再看显式上下文，缺省用构造时的值 |
+| `ATTESTKERN_BROWSER_ENGINE` | 工具 B | [browserScreenshotTool](../src/kernel/adapters/tool/browser/browserScreenshotTool.ts) | cdp 使用 CDP，playwright 或空值使用默认路径，其他值在启动时拒绝 |
 | `ATTESTKERN_CACHE_HIT_WARN` | 观测 B | [cacheHitRateWatch](../src/kernel/observability/cacheHitRateWatch.ts) | 缓存命中率告警阈值，缺省 50 |
 | `ATTESTKERN_CDP_ENDPOINT` | 工具 A | [browserAvailability](../src/kernel/adapters/browser/browserAvailability.ts) | 可指定 CDP 端点，缺省走浏览器可用性探测 |
 | `ATTESTKERN_CHROME_PATH` | 工具 A | [chromeLocator](../src/kernel/adapters/browser/chromeLocator.ts) | 优先于 CHROME_PATH，再自动定位 |
@@ -341,7 +343,7 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | `ATTESTKERN_CONTAINER_BIN` | 安全 A | [containerSandbox](../src/kernel/adapters/sandbox/containerSandbox.ts) | 指定容器程序，缺省探测可用后端 |
 | `ATTESTKERN_CONTAINER_IMAGE` | 安全 A | [containerSandbox](../src/kernel/adapters/sandbox/containerSandbox.ts) | 非空值覆盖 node:22-alpine |
 | `ATTESTKERN_EGRESS_ALLOW_HOSTS` | 安全 B | [egressPolicy](../src/kernel/security/egressPolicy.ts) | 出口主机列表，未设置时无额外主机 |
-| `ATTESTKERN_EGRESS_ALLOW_PORTS` | 安全 B | [egressPolicy](../src/kernel/security/egressPolicy.ts) | 出口端口列表，未指定走策略默认 |
+| `ATTESTKERN_EGRESS_ALLOW_PORTS` | 安全 B | [egressPolicy](../src/kernel/security/egressPolicy.ts) | 未指定走策略默认。混合列表只保留 1 至 65535 的整数，非空列表无可用端口时拒绝启动 |
 | `ATTESTKERN_EGRESS_ALLOW_PRIVATE` | 安全 B | [egressPolicy](../src/kernel/security/egressPolicy.ts) | 1 允许访问私网，默认不允许 |
 | `ATTESTKERN_EGRESS_PROXY` | 安全 B | [runtime](../src/kernel/composition/runtime.ts) | 1 请求启用出口代理，另受沙箱模式约束 |
 | `ATTESTKERN_EMBED_BATCH` | 上下文 B | [repoMapInjectorFactory](../src/kernel/composition/repoMapInjectorFactory.ts) | 至少 1 时向下取整，超出安全整数范围或无效则由 SemanticIndex 按维度推算 |
@@ -370,12 +372,12 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | `ATTESTKERN_MCP_TOKENS_FILE` | 宿主 A | [mcpAuthProvider](../src/protocols/mcp/mcpAuthProvider.ts) | 显式令牌文件 > 由 homeDir 或 home 推导的位置 |
 | `ATTESTKERN_MEMORY_FORGETTING` | 上下文 B | [fileLongTermMemory](../src/kernel/adapters/memory/fileLongTermMemory.ts) | 1 启用记忆间隔策略 |
 | `ATTESTKERN_MEMORY_GOVERNANCE` | 上下文 B | [fileLongTermMemory](../src/kernel/adapters/memory/fileLongTermMemory.ts) | 存储构造参数优先，独立使用时 0 关闭，默认开启 |
-| `ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS` | 模型 B | [modelRequestGuard](../src/kernel/adapters/model/modelRequestGuard.ts) | 显式超时 > 有限环境数值 > 300000 ms |
+| `ATTESTKERN_MODEL_REQUEST_TIMEOUT_MS` | 模型 B | [modelRequestGuard](../src/kernel/adapters/model/modelRequestGuard.ts) | 显式超时 > 有限环境数值 > 300000 ms。非正数关闭空闲超时 |
 | `ATTESTKERN_NATIVE_TOKEN_ACCOUNTING` | 上下文 B | [configFactory](../src/kernel/config/configFactory.ts) | 显式值优先，环境值 1 或 true 开启原生计数 |
 | `ATTESTKERN_NETWORK_ALLOW` | 安全 B | [shellCommandPolicy](../src/kernel/adapters/tool/shell/shellCommandPolicy.ts) | 存在时对网络程序触发附加检查，独立于 shell 白名单 |
 | `ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX` | 扩展 B | [remotePlugin](../src/kernel/plugin/worker/remotePlugin.ts) | 显式选项优先，缺省要求系统沙箱，0 关闭该要求 |
-| `ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE` | 扩展 B | [pluginSignature](../src/kernel/plugin/pluginSignature.ts) | 1 要求插件签名，另有注册表检查 |
-| `ATTESTKERN_PLUGIN_WORKER_PERMISSION` | 扩展 B | [workerSpawnSpecBuilder](../src/kernel/plugin/worker/workerSpawnSpecBuilder.ts) | 0 关闭工作进程权限参数，默认启用 |
+| `ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE` | 扩展 B | [pluginSignature](../src/kernel/plugin/pluginSignature.ts) | 1 要求远程插件签名，安装时可显式加严，不能撤销注册表创建时的要求 |
+| `ATTESTKERN_PLUGIN_WORKER_PERMISSION` | 扩展 B | [workerSpawnSpecBuilder](../src/kernel/plugin/worker/workerSpawnSpecBuilder.ts) | 默认启用，0 关闭。Worker 重启沿用原值 |
 | `ATTESTKERN_PLUGIN_WORKER_SESSION` | 扩展 C | [workerSpawnSpecBuilder](../src/kernel/plugin/worker/workerSpawnSpecBuilder.ts) | 父进程写入会话，内部传输字段，无用户默认值 |
 | `ATTESTKERN_PLUGIN_ENTRY` | 扩展 C | [workerSpawnSpecBuilder](../src/kernel/plugin/worker/workerSpawnSpecBuilder.ts) | 父进程写入插件入口，内部传输字段 |
 | `ATTESTKERN_PLUGIN_NAME` | 扩展 C | [workerSpawnSpecBuilder](../src/kernel/plugin/worker/workerSpawnSpecBuilder.ts) | 父进程写入插件名称，内部传输字段 |
@@ -385,7 +387,7 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | `ATTESTKERN_REVIEW` | 核心 B | [runtime](../src/kernel/composition/runtime.ts) | off 或 0 关闭审查，缺省走审查装配 |
 | `ATTESTKERN_REVIEW_MODEL` | 模型 B | [budgetModelAssembler](../src/kernel/config/budgetModelAssembler.ts) | 按名称匹配路由，未命中或创建失败则使用主模型 |
 | `ATTESTKERN_SANDBOX_STRICT` | 安全 B | [corePortsAssembler](../src/kernel/config/corePortsAssembler.ts) | 1 要求可用沙箱，否则按平台能力降级 |
-| `ATTESTKERN_SELF_VERIFY_TIMEOUT_MS` | 安全 B | [selfVerifyPolicy](../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts) | 显式超时 > 环境正数 > 300000 ms |
+| `ATTESTKERN_SELF_VERIFY_TIMEOUT_MS` | 安全 B | [selfVerifyPolicy](../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts) | 显式超时 > 环境毫秒数 > 300000 ms。启动要求有限数且至少 1 ms，小数向下取整 |
 | `ATTESTKERN_SEMANTIC_RECALL` | 上下文 B | [semanticRecallConfigValidator](../src/kernel/config/semanticRecallConfigValidator.ts) | 显式 mode 优先，1 开启语义召回，默认文件为 off |
 | `ATTESTKERN_SESSIONS_DIR` | 存储 A | [sessionStorageLocation](../src/kernel/maintenance/sessionStorageLocation.ts) | 可指定会话目录，缺省由存储定位器决定 |
 | `ATTESTKERN_SHELL_POLICY` | 安全 B | [shellCommandPolicy](../src/kernel/adapters/tool/shell/shellCommandPolicy.ts) | 显式模式优先，环境 enforce 才强制，缺省 audit |
@@ -406,15 +408,15 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 
 | 相对路径 | 归属 | 默认值 | JSON 声明的环境键 | 核对位置 |
 | --- | --- | --- | --- | --- |
-| `http.headersTimeoutMs` | 宿主 | 30000 | `ATTESTKERN_HTTP_HEADERS_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 仅确认解析 |
-| `http.requestTimeoutMs` | 宿主 | 60000 | `ATTESTKERN_HTTP_REQUEST_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 仅确认解析 |
+| `http.headersTimeoutMs` | 宿主 | 30000 | `ATTESTKERN_HTTP_HEADERS_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
+| `http.requestTimeoutMs` | 宿主 | 60000 | `ATTESTKERN_HTTP_REQUEST_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
 | `http.maxConnections` | 宿主 | 2048 | `ATTESTKERN_HTTP_MAX_CONNECTIONS` | [mcpHttpServer](../src/protocols/mcp/mcpHttpServer.ts) |
-| `http.maxBodyBytes` | 宿主 | 8388608 | `ATTESTKERN_HTTP_MAX_BODY_BYTES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 仅确认解析 |
-| `http.staticCacheMaxEntries` | 宿主 | 64 | `ATTESTKERN_HTTP_STATIC_CACHE_MAX_ENTRIES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 仅确认解析 |
-| `http.staticCacheMaxBytes` | 宿主 | 67108864 | `ATTESTKERN_HTTP_STATIC_CACHE_MAX_BYTES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 仅确认解析 |
-| `preview.headersTimeoutMs` | 宿主 | 15000 | `ATTESTKERN_PREVIEW_HEADERS_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 仅确认解析 |
-| `preview.requestTimeoutMs` | 宿主 | 30000 | `ATTESTKERN_PREVIEW_REQUEST_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 仅确认解析 |
-| `preview.maxConnections` | 宿主 | 64 | `ATTESTKERN_PREVIEW_MAX_CONNECTIONS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 仅确认解析 |
+| `http.maxBodyBytes` | 宿主 | 8388608 | `ATTESTKERN_HTTP_MAX_BODY_BYTES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
+| `http.staticCacheMaxEntries` | 宿主 | 64 | `ATTESTKERN_HTTP_STATIC_CACHE_MAX_ENTRIES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
+| `http.staticCacheMaxBytes` | 宿主 | 67108864 | `ATTESTKERN_HTTP_STATIC_CACHE_MAX_BYTES` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
+| `preview.headersTimeoutMs` | 宿主 | 15000 | `ATTESTKERN_PREVIEW_HEADERS_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
+| `preview.requestTimeoutMs` | 宿主 | 30000 | `ATTESTKERN_PREVIEW_REQUEST_TIMEOUT_MS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
+| `preview.maxConnections` | 宿主 | 64 | `ATTESTKERN_PREVIEW_MAX_CONNECTIONS` | [runtimeLimits](../src/kernel/util/runtimeLimits.ts) 和[包外契约](#内核限额契约) |
 | `media.processConcurrency` | 工具 | 4 | — | [mediaStackAssembler](../src/kernel/config/mediaStackAssembler.ts) |
 | `tools.webFetchTimeoutMs` | 工具 | 30000 | `ATTESTKERN_WEB_FETCH_TIMEOUT_MS` | [webFetchTool](../src/kernel/adapters/tool/web/webFetchTool.ts) |
 | `tools.webFetchMaxBytes` | 工具 | 200000 | `ATTESTKERN_WEB_FETCH_MAX_BYTES` | [webFetchTool](../src/kernel/adapters/tool/web/webFetchTool.ts) |
@@ -440,13 +442,13 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 
 | 额外固定名称 | 归属 | 读取、声明或写入点 | 默认与用途 |
 | --- | --- | --- | --- |
-| `ATTESTKERN_SERVE_HOST` | 宿主 A | [serverAuthGuard](../src/kernel/security/serverAuthGuard.ts) | 守卫声明 HOST_ENV 和默认地址 127.0.0.1，未定位到该键读取 |
-| `ATTESTKERN_REASONING_POLICY` | 模型 B | [reasoningBudget](../src/kernel/core/turn/reasoningBudget.ts) | off 关闭推理预算调节，默认 balanced |
+| `ATTESTKERN_SERVE_HOST` | 宿主 A | [serverAuthGuard](../src/kernel/security/serverAuthGuard.ts) | `HOST_ENV` 只声明键名。绑定地址由调用方选择，内核守卫的回环默认值为 `127.0.0.1` |
+| `ATTESTKERN_REASONING_POLICY` | 模型 B | [策略键](../src/contracts/ports/model/reasoningEffort.ts) 与 [reasoningBudget](../src/kernel/core/turn/reasoningBudget.ts) | off 关闭推理预算调节，默认 balanced，去除首尾空白后忽略大小写 |
 | `ATTESTKERN_MEDIA_PROCESS_CONCURRENCY` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/schema/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式配置优先，缺省 4，主装配路径也读取该环境键 |
 | `ATTESTKERN_MEDIA_MAX_FRAMES` | 工具 B | [mediaConfigResolver](../src/kernel/config/mediaConfigResolver.ts) | 显式优先，缺省 8 帧 |
 | `ATTESTKERN_MEDIA_MAX_DIMENSION` | 工具 B | [mediaConfigResolver](../src/kernel/config/mediaConfigResolver.ts) | 显式优先，缺省最大边 1024 |
 | `ATTESTKERN_MEDIA_TIMEOUT_MS` | 工具 B | [mediaConfigResolver](../src/kernel/config/mediaConfigResolver.ts) | 显式优先，缺省 120000 ms |
-| `ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES` | 扩展 B | [registrySourcesShared](../src/kernel/plugin/registrySourcesShared.ts) | 注册表响应上限，缺省 16777216 字节 |
+| `ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES` | 扩展 B | [registryTransportFactory](../src/kernel/plugin/registryTransportFactory.ts) | 注册表创建时固定索引与包下载的响应上限，缺省 16777216 字节 |
 | `ATTESTKERN_SHELL_CONCURRENCY` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/schema/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式优先，宽松解析，缺省 8 |
 | `ATTESTKERN_SHELL_QUEUE_PER_SESSION` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/schema/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式优先，缺省每会话 64 |
 | `ATTESTKERN_SHELL_QUEUE_TOTAL` | 工具 B | [runtimeLimitsSlice](../src/kernel/config/schema/runtimeLimitsSlice.ts) → [runtimeLimits](../src/kernel/util/runtimeLimits.ts) | 显式优先，缺省总计 256 |
@@ -527,13 +529,36 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 [SDK 输入](../src/kernel/bootstrap/attestConfigInput.ts)按可写字段检查，派生字段、拼错的键、无效类型和安全档位返回 `CONFIG_ERROR`。注入端口保留实例，文件同形段复用文件校验器。SDK 的 `config` 与直接调用 `ConfigFactory.build` 的内部重建路径分开。缺省时的审计、效果日志和 CTA 只在 SDK 装配时确定。
 
 - 安全开关仅接受各自的合法形式。来源护栏保留布尔字符串和 0/1 转换，工具暴露档位沿用去空白与小写转换，旧 `.agents` 开关只有 `1` 授权，历史字符串 `true` 明确不授权。意图策略、命令策略、SSRF、沙箱与代理开关配置错误时拒绝启动。
+- [启动校验](../src/kernel/config/runtimePolicyResolver.ts)还检查记忆准入、间隔重复和嵌入预热的 0/1 开关，以及浏览器、推理档位、出站端口和两种超时。独立调用模型和自检的超时解析方法仍保留原回退规则。
 - 宽松数字兼容仅用于非安全的循环时长、技能与输出长度、回合软硬令牌数、上下文窗口、仓库地图 TTL、向量批量和限额表外的四项旧并发键。无效时记录键名、来源 `env` 和生效来源 `default`，不写输入内容。限额表声明的环境键仍严格拒绝。空值、取整和 0 的含义按各自条目保留。
 - [包外测试](../tests/contract/sdkPackage.test.ts)复核 `config.resolved` 的步数、审计、效果日志、CTA 和意图策略以及来源。摘要不包含原始环境、密钥、端口、路径或主体。运行中沿用冻结策略，续跑或分叉时将已有策略快照与本次策略比较，变化时写 `config.policy.updated`，仅含触发方式及前后摘要。保持审计记录和签名字节格式不变。
 
+## 适配器环境读取复核
+
+2026-12-24 复核 `src` 中的 `adapterEnvironment` 调用，去掉一行说明性注释。`current()`、`raw(...)`、`childProcess()` 和 `scopedValue(...)` 分别有 53、8、7、2 处。前两项可用于装配期读取，[最后一项](../src/kernel/config/kernelEnv.ts)只读显式异步上下文，缺失时不会读取进程环境。以下按值的生效时间区分。
+
+| 读取范围 | 生效时间与验证 |
+| --- | --- |
+| [注册表](../src/kernel/plugin/pluginRegistry.ts)、[传输工厂](../src/kernel/plugin/registryTransportFactory.ts) | 构造注册表时从同一环境取地址和响应上限，索引与包共用传输实例。[测试](../tests/coverage/wave2/plugin-media/registrySourcesShared.test.ts)覆盖默认、非法、超限和环境切换。直接调用旧静态方法只固定本次请求。 |
+| [启动](../src/kernel/bootstrap/attestKernelAssembler.ts)、[配置](../src/kernel/config/configFactory.ts)、[运行时](../src/kernel/composition/runtime.ts)、[插件加载](../src/kernel/config/pluginStackAssembler.ts) | 建立或恢复环境快照。`runtimeLimits`、`endpointDefaults`、`traceExporterAssembly`、`webSearchProviders` 等已有显式环境参数，独立入口仍可取默认环境。迁移新调用时传入本次启动值。 |
+| 出站与浏览器 | [抓取](../tests/coverage/wave3/tools/webFetchTool.coverage.test.ts)和[浏览器](../tests/unit/config/adapterPolicySnapshot.test.ts)各自保存主机、端口和私网策略。严格模式优先于显式放行。重定向、导航、子请求及延后创建的 CDP 和 Playwright 会话复用本工具的策略。单次调用出站检查或静态 SSRF 默认值仍以当次输入为准。 |
+| Shell、审批与沙箱 | [实例测试](../tests/unit/config/adapterPolicySnapshot.test.ts)覆盖空网络名单、Landlock 路径和容器后端延后构造。Shell 的额外限制取决于是否配置网络名单。沙箱能力和 helper 是否可执行仍在使用时探测。意图档位在启动时解析，[问答工具](../tests/integration/resumeKernel.test.ts)保留显式调用限制。 |
+| 插件 | 装载方传入本次启动允许的来源。[签名要求](../tests/coverage/adapters/pluginRegistryProfile.test.ts)、[系统沙箱](../tests/coverage/wave2/plugin-media/remotePlugin.test.ts)和[Worker 权限](../tests/coverage/wave2/plugin-media/pluginWorkerSupervisor.test.ts)在创建相应实例时确定。安装可加严签名要求，重启不重读进程权限开关。 |
+| 超时、记忆与推理 | 模型守卫在构造时确定超时，[候选验证](../tests/unit/patchCandidatesToolContract.test.ts)即使延后探测测试命令也沿用原超时。[记忆存储](../tests/unit/config/envSnapshotInjection.test.ts)优先采用配置，辅助推理在创建目标检查、记忆提取、审批及评审实例时确定。嵌入装配已有显式环境参数。日志级别和命中率阈值在各自构造时确定，共用日志实例仍是进程级。 |
+| 子进程与平台 | `cliWorker`、`verifyCommandRunner`、`gitWorkspaceSnapshot`、`shellChildEnv`、`spawnMediaProcessRunner`、`chromeProcess`、`lspJsonRpcConnection` 使用子进程投影。保留解释器、系统目录与启动参数的按需读取。Worker 仅投影现有系统路径和协议字段。 |
+| 凭据、路径与探测 | `envVault`、`cryptoVault`、`aesGcmTextCodec`、`geminiModel` 在凭据边界处理，不把秘密写入配置摘要。主机路径与能力由 `portablePath`、`attestHome`、`dpapi`、`attestCliLocator`、`sandboxCommandProbe`、`linuxLandlockSandbox`、`ptyCapability`、`chromeLocator`、`browserAvailability` 负责。维护和评测入口为 `sessionStorageLocation`、`maintenanceRunner`、`longTaskRunPlan`。 |
+
+## 内核限额契约
+
+内核交给调用方的是显式配置。只有在调用 `runtimeLimits.resolve(config.limits, env)` 后，未配置的键才会补入环境值和默认值。需要固定启动策略时，调用方应保留这次解析的结果。
+
+- [启动快照](../tests/unit/config/configSnapshotComposer.test.ts)逐项检查非默认环境值和上下越界拒绝。[包外契约](../tests/fixtures/sdk-consumer/hostLimits.mjs)由[独立进程](../tests/contract/sdkPackage.test.ts)按包名加载构建产物。HTTP 的请求头超时、请求超时、请求体字节上限、静态缓存条数和字节上限，以及预览的两项超时和连接上限共 8 项，均验证了显式配置的只读副本、逐键环境覆盖、显式值优先、最小值和最大值可用、上下越界被拒绝。
+- [HTTP 连接数](../src/protocols/mcp/mcpHttpServer.ts)另有内核消费者，不计入上述 8 项。这些契约只验证内核交给调用方的值和错误，未验证服务端的真实超时、请求拒绝、缓存逐出或预览连接控制。
+
 ## 保留范围与移除条件
 
-- 宿主维护文件选择项，包括 locale、chatMode、pluginProfile。服务器的 SERVE_HOST 目前仅声明，扩展的 crispr 仅保留类型。移除须先核对包外调用、提供替代入口并通过公开面检查。未确认外部读取的项不计作运行时功能。
-- 宿主负责 HTTP 除连接数外的限额及 preview 全段。当前只确认解析，启用时须在具体服务端口验证上限生效，移除则需协调宿主和数据表迁移。
+- 宿主维护文件选择项，包括 locale、chatMode、pluginProfile。已确认包外有调用方读取 `ATTESTKERN_SERVE_HOST`。内核没有据此选择监听地址的读取点，保留键名以兼容既有约定。移除前要确认调用方有替代配置。
+- `ResolvedConfig.crispr` 属于[公开类型快照](../scripts/api-golden.json)，不属于 SDK 启动输入。[配置契约](../tests/fixtures/sdk-consumer/config.mjs)确认默认值为 `undefined`，即使传入具备编辑、排队、刷新和计数方法的对象，启动也返回 `CONFIG_ERROR`。当前保留可选类型，不承诺运行时注入。删除前须确认没有外部类型依赖，并按公开接口迁移规则处理。
 - 一致性基线模板、注入快照和随包技能语料由门禁、测试与扩展维护者分别确认替代数据、打包清单及外部引用后才可删除。保留全部默认文件，特别是沙箱、出站策略、能力流、风险和信任配置。默认提权拒绝，显式指定长期记忆落盘路径时默认加密，子任务并发和步数缺省为 16 和 200。
 
 ## 如何复核

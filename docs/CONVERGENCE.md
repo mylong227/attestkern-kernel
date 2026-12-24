@@ -4,30 +4,30 @@
 
 ## 模块责任与依赖基线
 
-2026-12-23 在 `1272cadc` 基础上清除最后两类存量引用，按当前依赖图复核下表。[ADR-001](adr/ADR-001-module-map-and-core-isolation.md) 规定依赖方向，[扫描规则](../scripts/lib/moduleDependencyMatrix.ts)确定文件归属。下表前 11 行是能力和基础模块，后 6 行是组合、契约、环境、共享配置、旧工具和通用入口。跨模块引用由引用方负责消减。
+2026-12-23 在 `1272cadc` 基础上清除最后两类存量引用，下表按 `b59b5b36` 上本轮工作树的依赖图复核。[ADR-001](adr/ADR-001-module-map-and-core-isolation.md) 规定依赖方向，[扫描规则](../scripts/lib/moduleDependencyMatrix.ts)确定文件归属。下表前 11 行是能力和基础模块，后 6 行是组合、契约、环境、共享配置、旧工具和通用入口。跨模块引用由引用方负责消减。
 
 仓库没有指定个人的 `CODEOWNERS`。表中按维护职责分工，跨模块争议交架构负责人。可用 `git log -1 --format="%h %an" b6c05dfa -- src/kernel/core` 追溯改动。该目录、`src/foundation` 和 `src/index.ts` 当时的最近提交作者均为 `longlong`，对应 `b6c05dfa`、`bdebbf73`、`487643fa`。提交记录仅作联络线索。
 
 | 模块 | 主责岗位 | 复核范围 | 跨模块引用<br>运行时 / 类型 | 配置<br>用户 / 派生 / 文件独有 | 静态例外<br>类 / 混合类成员 |
 | --- | --- | --- | ---: | ---: | ---: |
 | [基础层](modules/foundation.md) `foundation` | 基础原语维护者 | 纯计算与值类型，只能依赖基础层 | — | — | — |
-| [回合执行](modules/runtime-core.md) `runtime-core` | 运行时维护者 | 会话、回合、单步端口与取消 | 97 / 374 | 3 / 0 / 0 | — |
-| [模型访问](modules/model-access.md) `model-access` | 模型接入维护者 | 模型注册、协议编解码、传输和计费 | 66 / 39 | 17 / 2 / 6 | — |
-| [工具执行](modules/tools.md) `tools` | 工具包维护者 | 工具声明、安装与执行配对，权限判决交给策略端口 | 318 / 445 | 15 / 6 / 0 | 2 / 17 |
+| [回合执行](modules/runtime-core.md) `runtime-core` | 运行时维护者 | 会话、回合、单步端口与取消 | 98 / 374 | 3 / 0 / 0 | — |
+| [模型访问](modules/model-access.md) `model-access` | 模型接入维护者 | 模型注册、协议编解码、传输和计费 | 69 / 43 | 17 / 2 / 6 | — |
+| [工具执行](modules/tools.md) `tools` | 工具包维护者 | 工具声明、安装与执行配对，权限判决交给策略端口 | 318 / 444 | 15 / 6 / 0 | 2 / 17 |
 | [上下文记忆](modules/context-memory.md) `context-memory` | 上下文维护者 | 检索、嵌入、记忆、共享索引与释放 | 94 / 117 | 18 / 4 / 0 | 0 / 3 |
-| [策略安全](modules/policy-safety.md) `policy-safety` | 安全策略维护者 | 审批、沙箱、出站访问和缺依赖拒绝 | 111 / 219 | 28 / 5 / 1 | 2 / 6 |
+| [策略安全](modules/policy-safety.md) `policy-safety` | 安全策略维护者 | 审批、沙箱、出站访问和缺依赖拒绝 | 116 / 223 | 28 / 5 / 1 | 2 / 5 |
 | [审计回执](modules/audit-receipts.md) `audit-receipts` | 审计维护者 | 回执签发、验证、锚定和必需观察失败传播 | 102 / 257 | 4 / 0 / 0 | 0 / 1 |
-| [存储恢复](modules/persistence.md) `persistence` | 存储维护者 | 事件持久化、会话恢复与外溢存储 | 49 / 49 | 5 / 1 / 2 | 0 / 1 |
+| [存储恢复](modules/persistence.md) `persistence` | 存储维护者 | 事件持久化、会话恢复与外溢存储 | 49 / 50 | 5 / 1 / 2 | 0 / 1 |
 | [扩展自治](modules/extensions-autonomy.md) `extensions-autonomy` | 扩展维护者 | 插件注册、技能、子任务和工作进程 | 182 / 294 | 12 / 4 / 1 | 0 / 8 |
 | [协议宿主](modules/protocols-host.md) `protocols-host` | 宿主维护者 | 协议适配、工作台、鉴权和宿主端口 | 121 / 294 | 5 / 0 / 2 | — |
 | [评测运维](modules/evaluation-ops.md) `evaluation-ops` | 评测维护者 | 观测、评测、维护和计量端口 | 48 / 116 | 1 / 0 / 0 | 1 / 2 |
-| [组合与启动](../src/kernel/composition) `composition` | 启动配置维护者 | 输入校验、配置快照、模块清单与装配顺序 | 460 / 376 | 2 / 0 / 3 | 0 / 4 |
+| [组合与启动](../src/kernel/composition) `composition` | 启动配置维护者 | 输入校验、配置快照、模块清单与装配顺序 | 456 / 373 | 2 / 0 / 3 | 0 / 4 |
 | [跨模块契约](../src/contracts) `contracts` | 端口消费方维护者 | 只保留共享契约，由消费方复核变更 | — | — | — |
 | [环境入口](../src/kernel/config/kernelEnv.ts) `environment` | 启动配置维护者 | 环境快照和子进程环境 | 2 / 1 | — | — |
 | [共享配置](../src/kernel/config/schema) `config-schema` | 启动配置维护者 | 字段结构与限额规则 | 2 / 4 | — | — |
 | [旧工具层](../src/kernel/util) `kernel-util` | 共用设施维护者 | 进程、文件等通用设施，逐项迁回所属能力 | 66 / 58 | — | 11 / 7 |
 | [通用公开入口](../src/index.ts) `entry` | 架构负责人 | 审核已发布符号、包导出和兼容期 | 211 / 149 | — | — |
-| **合计** | | | **1929 / 2792** | **110 / 22 / 15** | **16 / 49** |
+| **合计** | | | **1934 / 2797** | **110 / 22 / 15** | **16 / 48** |
 
 横线代表这一组均为零。按[依赖矩阵](ARCHITECTURE.md#模块依赖矩阵)逐行汇总跨模块出边，类型与运行时分列。同一来源、目标和类型只算一次。[配置字段表](CONFIG_OWNERSHIP.md)按顶层字段主责计数，40 个与用户字段同名的文件键不重复计入。[静态清单](STATIC_REVIEW.md)只按登记范围计数，混合类按成员逐个计算。
 
@@ -115,16 +115,140 @@ npm run stress && npm run verify:surface && npm run arch:check && npm run docs:m
 
 ## 阶段 6.3 架构验收
 
-**暂不转入常规维护。** 按[优化方案](../ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md)第 14.3 节复核 `690674de`，拆环及内部路径迁移后已复验模块边界。[最后两类存量引用](#运行时核心与基础层解耦)已清零，插件指标仍靠静态清空隔离测试。三项扩展演练通过，尚缺连续 2 至 3 个真实功能 PR 的对照记录。
+**暂不转入常规维护。** 第一次按[优化方案](../ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md)第 14.3 节复核的是 `690674de`。截至 `b59b5b36`，[最后两类存量引用](#运行时核心与基础层解耦)已清零。本轮已隔离插件计数，旧进程诊断保留。三项扩展演练通过，尚缺连续 2 至 3 个真实功能 PR 的对照记录。具体分工和验收条件见[后续工作](OPTIMIZATION_BACKLOG.md#后续工作)。
 
 | 条件 | 本轮判定与证据 |
 | --- | --- |
-| 模块边界 | **无环，跨模块内部路径已清零**。3,267 个文件的运行时图和合并类型后的图均无环。核心对受限实现的直接依赖为 0。[模块矩阵](ARCHITECTURE.md#模块依赖矩阵)保留入口及其转发边。 |
-| 配置单源 | **已迁范围通过**。[字段表](CONFIG_OWNERSHIP.md#字段复核基线)核对了 110 个可写字段与 22 个派生字段，37 个已迁字段均有消费者。核心未发现直接读取环境的调用。安全档位、缺省与非法值见 [6.2](#阶段-62-原工程验收)。[宿主 HTTP 部分限额和 preview](CONFIG_OWNERSHIP.md#保留范围与移除条件)只确认了解析，未验证宿主执行限额。 |
-| 静态状态 | **未通过**。清单覆盖 16 个 I/O 候选类、49 个静态成员。可重新赋值的静态字段为 0，仍有[插件指标表](STATIC_REVIEW.md#隐藏状态)在进程内共享，两个测试文件在用例前调用静态 `reset()`。 |
+| 模块边界 | **无环，跨模块内部路径已清零**。3,271 个文件的运行时图和合并类型后的图均无环。核心对受限实现的直接依赖为 0。[模块矩阵](ARCHITECTURE.md#模块依赖矩阵)保留入口及其转发边。 |
+| 配置单源 | **已迁范围通过**。[字段表](CONFIG_OWNERSHIP.md#字段复核基线)核对了 110 个可写字段与 22 个派生字段，37 个已迁字段均有消费者。核心未发现直接读取环境的调用。安全档位、缺省与非法值见 [6.2](#阶段-62-原工程验收)。[HTTP 与预览的 8 项限额](CONFIG_OWNERSHIP.md#内核限额契约)已验证 SDK 交付、环境覆盖和上下界。实际服务端执行效果不在内核验证范围内。 |
+| 静态状态 | **插件计数隔离通过**。按加载器持有计数器，独立计数不读进程汇总，测试已移除静态清空依赖。进程诊断、缓存、编号和资源释放逐项见[隐藏状态](STATIC_REVIEW.md#隐藏状态)。 |
 | 模型、工具、协议 | **演练通过**。[三项扩展](API_CONSUMERS.md#三项扩展演练)共 4 个实现与测试文件，5 项测试通过。核心、中央配置与注册表均未改动。模型和问答协议从包外调用，目录工具包在仓内经真实宿主执行。 |
-| 公开接口与质量门禁 | **现有契约通过，旧入口待迁**。SDK 快照 60 个符号、613 条声明一致。安全、一致性、变异与压力测试沿用 6.2 的原工程结果。[旧入口](API.md#导入迁移对照表)按 5.5 在替代入口发布、公告弃用并保留一个完整的 minor 版本后复核消费者。 |
-| 真实变更成本与性能 | **证据不足**。[同机对照](PERFORMANCE_BASELINE.md)中预热后回合 p95 从 7.355 降至 6.675 毫秒，冷导入 p95 从 2435 升至 3426 毫秒，另一组首次导入样本方向相反。首回合前堆占用增加约 0.33 MiB。尚不能据此认定启动性能稳定。后续真实 PR 按[评审模板](../.github/pull_request_template.md)逐次记录改动文件、核心与装配改动、测试成本和同机性能。 |
+| 公开接口与质量门禁 | **现有契约通过，旧入口待迁**。SDK 快照 60 个符号、613 条声明一致。[本轮完整验证](#本轮工作树验证)已通过。[旧入口](API.md#导入迁移对照表)按 5.5 在替代入口发布、公告弃用并保留一个完整的 minor 版本后复核消费者。 |
+| 真实变更成本与性能 | **待真实 PR 复核**。本次同机对照见[工作树复测](PERFORMANCE_BASELINE.md#工作树复测)。本批涉及中央配置，不能计入真实功能扩展样本。后续按[评审模板](../.github/pull_request_template.md)逐次记录改动文件、核心与装配改动、测试成本和同机性能。 |
+
+### 本轮工作树验证
+
+2026-12-24 在 Windows 原工程对照 `b59b5b36` 复核未提交的工作树。使用 Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。临时目录和 npm 缓存在工程外。未修改锁文件、覆盖门槛、变异规则或风险预算。
+
+- `npm run verify:static` 退出 0，架构与模块文档快照已同步。新依赖只经具名入口跨模块，所有模块合计 1,931 条运行时引用和 2,795 条类型引用。
+- 下列 `npm test` 退出 0，24 个文件 219 项通过，Vitest 耗时 20.84 秒。`npm run build` 退出 0。插件网络和监督器隔离用例使用可控响应与模拟进程，未连接实际插件仓库。
+- 首次 `npm run verify` 在文件边界检查退出 1。已将计数器、传输工厂、定价规则拆到独立文件。首次 `npm run verify:surface` 因环境键指向原文件退出 1，已将[登记位置](CONFIG_OWNERSHIP.md#适配器环境读取复核)同步到传输工厂。
+- 修正后在原工程运行 `npm run verify`，09:52:41 至 10:17:44，默认并行，整链退出 **0**，耗时约 25 分 02 秒。以下为本次整链结果，不与单独计时的命令相加。
+
+| 检查 | 原工程结果 |
+| --- | --- |
+| 类型、静态、构建 | 通过。风险预算未增加，覆盖豁免从 336 条降至 334 条。 |
+| 一致性、变异 | 75 项检查通过，39 个预期失败得到确认。16 个变异全部检出，删除守卫测试的反向检查通过。 |
+| 常规测试 | 1,112 个文件，8,026 项通过、3 项跳过，耗时 1,093.21 秒。 |
+| 覆盖率 | 语句 99.40%，行 99.64%，函数 99.06%（9,005/9,090），分支 98.02%（33,037/33,702）。 |
+| 压力测试 | 9 个文件共 24 项全部通过，耗时 50.14 秒。 |
+| 公开面与配置 | 脚本类型、SDK 签名、视图、配置文档、37 个已迁字段的消费检查与静态例外检查通过。 |
+
+单独计时的定向测试命令如下。
+
+```sh
+npm test -- \
+  tests/coverage/wave2/plugin-media/pluginWorkerMetrics.test.ts \
+  tests/coverage/wave2/plugin-media/pluginWorkerSupervisor.test.ts \
+  tests/coverage/wave2/plugin-media/remotePlugin.test.ts \
+  tests/coverage/wave2/plugin-media/registrySourcesShared.test.ts \
+  tests/unit/pluginLoader.test.ts \
+  tests/contract/pluginRuntime.test.ts \
+  tests/unit/pluginRegistry.test.ts \
+  tests/coverage/adapters/pluginRegistryProfile.test.ts \
+  tests/unit/pluginTrust.test.ts \
+  tests/coverage/wave2/plugin-media/remoteHttpSource.test.ts \
+  tests/unit/config/configConsumers.test.ts \
+  tests/unit/modelAdapterRegistryInjection.test.ts \
+  tests/unit/routerPricingValidation.test.ts \
+  tests/coverage/wave3/models/modelWrappers.coverage.test.ts \
+  tests/unit/modelRouterUnconfigured.test.ts \
+  tests/unit/pathSuggestion.test.ts \
+  tests/unit/eventFactoryIds.test.ts \
+  tests/unit/routineScheduler.test.ts \
+  tests/unit/config/configSnapshotComposer.test.ts \
+  tests/unit/compositionDisposeRepoMap.test.ts \
+  tests/unit/networkEgressGuardInstall.test.ts \
+  tests/unit/toolExposurePlanner.test.ts \
+  tests/unit/perfShortCircuits.test.ts \
+  tests/unit/configLayering.test.ts
+```
+
+### 1.9 内核限额契约
+
+2026-12-24 在 `b59b5b36` 基础上的原工程工作树补测，使用 Windows、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。测试先通过顶层 SDK 取得只读配置，再通过包的 `/runtime` 导出解析 [8 项限额](CONFIG_OWNERSHIP.md#内核限额契约)。另测 `crispr` 默认未设置，作为启动输入会收到 `CONFIG_ERROR`。保留公开类型，未改变运行逻辑。
+
+- 首次联跑退出 1，配置进程约 30 秒后退出，未显示断言失败。原用例单跑通过。将限额用例和只导入顶层 SDK 的用例分开，未调整超时。拆分后两次联跑均退出 0。
+- 在原工程执行 `npm run build` 退出 0。随后执行下列命令退出 0，4 个文件共 23 项通过，耗时 21.09 秒。
+
+```sh
+npm test -- tests/contract/sdkPackage.test.ts tests/unit/config/configSnapshotComposer.test.ts tests/unit/runtimeLimitsFullResolution.test.ts tests/unit/runtimeLimitsHttpConnections.test.ts
+```
+
+`npm run typecheck:tests`、`npm run api:check`、`npm run config:consumer:check`、`npm run docs:config:check`、`npm run test:hygiene` 与 `npm run style:check` 均退出 0。公开快照仍为 60 个符号、613 条声明。上方完整验证早于这次补测。本次没有重跑整链，也未验收外部服务的限额执行效果。
+
+### 1.10 适配器策略隔离
+
+2026-12-24 在基于 `b59b5b36` 的内核工作树验证，使用 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2 和 Vitest 5.1.2。Node 和 npm 来自 `C:\nvm4w\nodejs`。改动尚未提交。
+
+- 改动前，单跑 [4 个复现用例](../tests/unit/config/adapterPolicySnapshot.test.ts)全部失败，退出 1。改动后，同一组测试通过，并补测容器延后构造、模型超时和 SSRF。插件安装和重启、候选验证及网页抓取另有[专项测试](CONFIG_OWNERSHIP.md#适配器环境读取复核)。
+- 架构检查发现启动层引用了未开放的推理入口。现由启动层和推理预算共用[原有键名](../src/contracts/ports/model/reasoningEffort.ts)。容器探测复用现有实例，删除已失效的静态例外。更新架构快照和覆盖率索引后，环境登记仍为 99 项，未索引豁免为 0。未提高预算。
+- 以下命令从原工程根目录串行执行，整链退出 0。第一组 4 个文件 32 项通过，第二组 29 个文件 420 项通过。包外用例加载本次构建产物，验证无效策略通过 SDK 启动时返回 `CONFIG_ERROR`。
+
+```powershell
+npm run verify:types &&
+npm run verify:static &&
+npm run build &&
+npm test -- tests/contract/sdkPackage.test.ts tests/unit/config/configSnapshotComposer.test.ts tests/unit/compositionDisposeRepoMap.test.ts tests/unit/config/envSnapshotInjection.test.ts &&
+npm test -- adapterPolicySnapshot patchCandidatesToolContract webFetchTool.coverage egressPolicyEnv ssrfGuard browserNavigationGuard browserActTool browserScreenshotTool playwrightBrowserSession shellPolicyWrappers shellPolicyBypass shellSandboxWrapping linuxLandlockSandbox.coverage containerSandbox.coverage sandboxPolicies.coverage resumeKernel pluginWorkerSupervisor pluginRegistryProfile remotePlugin.test attestkern-900b-plugin windowsCommandContract goalCheckerParse memoryExtractor.coverage fileLongTermMemory.coverage approvalTelemetry.coverage reviewDiffTool modelCore.test tests/contract/impureStaticCheck.test.ts &&
+npm run verify:surface
+```
+
+本次覆盖内核策略与参数传递。浏览器、容器和 Worker 隔离使用离线用例核对，没有启动真实浏览器或容器验证系统隔离效果。未重跑包含变异、全量覆盖率和压力测试的完整 `npm run verify`。
+
+### 4.6 代理装配职责
+
+2026-12-24 在基于 `b59b5b36` 的内核工作树验证，使用 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2 和 Vitest 5.1.2。Node 和 npm 来自 `C:\nvm4w\nodejs`。尚未提交。
+
+- [安全装配](../src/kernel/security/install/agentPolicyInstaller.ts)复用工作区路径解析器。解析后的策略路径写入只读副本，子代从执行端口继承父级台账。[委派测试](../tests/unit/config/configConsumers.test.ts)在启动后删除临时策略文件，再委派子代理列出目录。按测试配置，父级随后拒绝写文件，另一宿主仍可通过同一判定。
+- [父子配置](../src/kernel/composition/configSnapshotComposer.ts)共用 13 个字段的白名单，保留显式关闭和零预算。记忆作用域在构造快照时去除首尾空白，[子代存储](../src/kernel/adapters/storage/install/sessionStorageInstaller.ts)按子工作区选取附件目录。内置工具清单与安装顺序未改。
+- 迁移前后单跑 `npm test -- tests/unit/config/configConsumers.test.ts tests/unit/subagentIsolationWiring.test.ts tests/unit/configPathAndLoad.test.ts tests/unit/capflowDelegation.test.ts` 均通过 23 项，退出 0。首次架构检查指出记忆模块入口不匹配，改用装配入口。默认入口可达性检查发现授权接口失去调用方，策略装配已复用授权接口。语义召回文档补齐配置读取位置。未增加豁免或提高预算。
+
+本次定向验证在原工程根目录串行执行，整链退出 0。第一组 18 个文件通过 151 项，包外 SDK 通过 8 项。另跑 `npm run docs:modules:check` 退出 0，核对 11 个模块。
+
+```powershell
+npm run verify:types &&
+npm run verify:static &&
+npm run build &&
+npm test -- tests/unit/config/configConsumers.test.ts tests/unit/subagentIsolationWiring.test.ts tests/unit/configPathAndLoad.test.ts tests/unit/capflowDelegation.test.ts capflowWiring capflowDualChannel authZenFloorPolicy ssrfWiring memoryScope configSnapshotComposer envSnapshotInjection compositionDisposeRepoMap subagent.coverage semanticRecallConfig embeddingStackAssembly.coverage attestkern-200d-config providerPresetsBudgetConfig toolPackageExtension &&
+npm test -- tests/contract/sdkPackage.test.ts &&
+npm run verify:surface
+```
+
+[扩展演练](API_CONSUMERS.md#合并复测)的 5 项另行筛选复跑通过，退出 0，已包含在上述测试中。6.3 仍需连续真实功能 PR 的对照证据。旧键兼容和未迁移的文件校验规则保持不变。未重跑完整 `npm run verify`。
+
+### 5.5 旧入口迁移复核
+
+2026-12-24 在基于 `b59b5b36` 的内核工作树验证。Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。Node 和 npm 位于 `C:\nvm4w\nodejs`。本批尚未提交。
+
+- [包外迁移用例](../tests/fixtures/sdk-consumer/legacyEntries.mts)用固定文本模型运行同一个未绑定步骤。修复前 `/runtime` 成功，`/embed` 在调用 `childRuntime.build` 时失败。两个入口改为共用[组合层构造器](../src/kernel/composition/workflowRunner.ts)后都返回 `reply`。[宿主对账示例](../examples/host-integration/workflow-business-receipts.mjs)继续覆盖自定义绑定。
+- 严格类型检查区分配置和执行端口。两份宿主代码把 `authZenEvaluator` 传给 `authZenPolicy`，未启用原生执行器。迁移用例核对 16 个同名值、12 组类型双向赋值和旧 `StepRunner` 单参数签名。原有[单步行为测试](../tests/unit/stepFinalizeTools.test.ts)继续通过。
+- 首次架构检查提示快照过期。`npm run arch:update` 退出 0，入口的一条值依赖从自治模块转到组合层，内核增加一行内部重载说明。未调整依赖许可、风险预算或 SDK 签名快照。
+- 在原工程根目录执行 `npm pack --pack-destination $env:TEMP`，将压缩包写入工程外临时目录，退出 0。包含原生 `prepack` 的构建和导出检查，17 个显式目标及 24 个默认资源齐全。另将该压缩包解到独立宿主的 `node_modules/@attestkern/kernel`，链接本机已安装的依赖。对复制的迁移用例执行 `tsc --noEmit --strict --exactOptionalPropertyTypes --module NodeNext --target ES2023 --types node legacyEntries.mts` 和 `node legacyEntries.mts`，整链退出 0。
+
+原工程定向验证整链退出 0，11 个文件的 108 项测试全部通过，稳定 SDK 的 60 个符号与快照一致。
+
+```powershell
+npm run verify:types && npm run verify:static && npm run verify:surface && npm run docs:modules:check && `
+  npm test -- tests/contract/sdkPackage.test.ts tests/contract/hostIntegrationExamples.test.ts `
+    tests/integration/sessionIntegrity.test.ts tests/integration/acpStdioKernel.test.ts `
+    tests/unit/stepFinalizeTools.test.ts tests/unit/contractsPublic.test.ts `
+    tests/unit/workflowBindings.test.ts tests/unit/workflowHostBinding.test.ts `
+    tests/contract/mcpTaskLoop.test.ts tests/contract/a2aProtocolContract.test.ts `
+    tests/contract/delegationWiring.test.ts
+```
+
+未重跑完整 `npm run verify`，未发布包，未核验外部项目。四个旧入口的[分组记录](API_CONSUMERS.md#替代与弃用版本)中尚无同时具备替代发布与弃用公告的批次。5.5 继续跟踪兼容期和使用方迁移。
 
 ### 运行时核心与基础层解耦
 

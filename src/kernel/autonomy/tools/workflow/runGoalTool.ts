@@ -15,6 +15,8 @@ import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /** 模型面 run_goal 工具：派生一个进程内自主目标循环完成子目标。 */
 export class RunGoalTool {
+  private readonly checker: GoalChecker;
+
   /**
    * 单次 `run_goal` 的迭代上限（硬夹）。
    *
@@ -58,7 +60,9 @@ export class RunGoalTool {
     private readonly ports: SubagentExecutionPorts,
     private readonly options: GoalRunnerOptions = {},
     private readonly agentFactory: AgentFactoryPort,
-  ) {}
+  ) {
+    this.checker = new GoalChecker(ports.model);
+  }
 
   /** 派生并运行自主目标循环。
    * @param call 工具调用（实参含 goal，可选 tools/maxIterations）。
@@ -83,7 +87,7 @@ export class RunGoalTool {
       goal,
     );
     const agent = this.agentFactory.create(runtime);
-    const runner = new GoalRunner(agent, new GoalChecker(this.ports.model), {
+    const runner = new GoalRunner(agent, this.checker, {
       ...this.options,
       maxIterations: this.maxIterationsOf(call),
       // 父取消后不再开启下一轮迭代（每轮都是一次完整回合，不提前收手会继续烧 token）。

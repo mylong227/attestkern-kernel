@@ -4,7 +4,7 @@
 
 ## 机检范围与迁移进度
 
-下表保留阶段 2.1 的初始分组。2.2 已从清单移除 `BundleCodec`、`PluginLoader`、`RegistrySourcesShared` 和 `PluginStackAssembler`，2.3 移除 28 个，2.4 移除 `BootstrapTexts` 和 10 个可变字段。2.5 再移除 3 个类。原口径剩余 **16 个 I/O 候选类、0 个可变字段**。2.7 新增混合类检查，另核对 **34 个类的 49 个静态成员**。[仓库契约](../tests/contract/impureStaticCheck.test.ts)同时核对遗漏、过时记录和候选数量，允许完成迁移后同步删除对应记录。
+下表保留阶段 2.1 的初始分组。2.2 已从清单移除 `BundleCodec`、`PluginLoader`、`RegistrySourcesShared` 和 `PluginStackAssembler`，2.3 移除 28 个，2.4 移除 `BootstrapTexts` 和 10 个可变字段。2.5 再移除 3 个类。原口径剩余 **16 个 I/O 候选类、0 个可变字段**。2.7 新增混合类检查，另核对 **34 个类的 48 个静态成员**。[仓库契约](../tests/contract/impureStaticCheck.test.ts)同时核对遗漏、过时记录和候选数量，允许完成迁移后同步删除对应记录。
 
 | 接续任务 | I/O 候选类 | 可变字段 | 处理决定 |
 | --- | ---: | ---: | --- |
@@ -23,7 +23,7 @@
 `82df68b6` 和 `b6c05dfa` 使用相同的例外清单。按 [ADR-001 的归属规则](../scripts/lib/moduleDependencyMatrix.ts)复核后，清单的 `owner` 统一指[责任模块](CONVERGENCE.md#模块责任与依赖基线)。源码路径、类、具名成员、保留原因及移除条件均保持不变。
 
 - 16 个整类例外中，`src/kernel/util` 的 11 个归 `kernel-util`。隔离适配器的 2 个归策略安全，工具适配器的 2 个归工具执行，另 1 个归评测运维。`src/foundation` 没有登记 I/O 例外。
-- 34 个混合类逐成员核对，共 49 个成员。复核时按 `file` 确定责任模块，按 `members` 数组长度统计。由该模块维护者在移除条件满足时删除对应条目。
+- 34 个混合类逐成员核对，共 48 个成员。复核时按 `file` 确定责任模块，按 `members` 数组长度统计。由该模块维护者在移除条件满足时删除对应条目。 容器沙箱已复用 [SandboxCommandProbe](../src/kernel/adapters/sandbox/sandboxCommandProbe.ts)，移除 `commandOnPath`，保留服务可用性检查 `probeServer`。
 
 ## 2.3 迁移结果
 
@@ -105,7 +105,7 @@
 
 ### 同时有静态和实例成员的类
 
-阶段 2.1 初查的 37 个混合类按职责列在下表。2.7 使用 TypeScript 符号解析核对运行时导入，现有 34 个类的 49 个静态成员列在 `ioMembers`。匹配文件、类和成员名，类内新增成员不能沿用相邻成员的登记。方法、箭头属性、访问器和静态初始化块均检查。导入函数作为默认依赖传递也要复核，类型节点、同名局部参数和 `node:net` 的三个纯 IP 解析器排除。检查限于直接导入绑定和字面量动态导入，无法证明间接调用没有 I/O。
+阶段 2.1 初查的 37 个混合类按职责列在下表。2.7 使用 TypeScript 符号解析核对运行时导入，现有 34 个类的 48 个静态成员列在 `ioMembers`。匹配文件、类和成员名，类内新增成员不能沿用相邻成员的登记。方法、箭头属性、访问器和静态初始化块均检查。导入函数作为默认依赖传递也要复核，类型节点、同名局部参数和 `node:net` 的三个纯 IP 解析器排除。检查限于直接导入绑定和字面量动态导入，无法证明间接调用没有 I/O。
 
 | 范围 | 复核位置 | 后续判断 |
 | --- | --- | --- |
@@ -121,7 +121,7 @@
 | --- | --- |
 | [PrivateSkillSource](../src/kernel/plugin/privateSkillSource.ts) 与 [BundleCodec](../src/kernel/plugin/bundleCodec.ts) → [BundleReader](../src/kernel/plugin/bundleReader.ts) → [BundleDecoder](../src/kernel/plugin/bundleDecoder.ts) | 2.2 已分离读取与解码。私有源先检查文件大小，读包失败仍然拒绝安装。保留 [`/runtime` 同步方法](../tests/contract/pluginRuntime.test.ts)供现有宿主调用 |
 | [InstalledPluginLoader](../src/kernel/plugin/installedPluginLoader.ts) → [PluginFiles](../src/kernel/plugin/pluginFiles.ts) 和 [PluginHost](../src/kernel/plugin/pluginHost.ts) | 2.2 已把目录探测移出启动装配。每次装载只读取一次清单原文，工作区信任仍核对原文摘要。内核装配时确定远程开关，旧 `PluginLoader` 独立调用时按调用环境决定 |
-| [RegistrySourcesShared](../src/kernel/plugin/registrySourcesShared.ts) → [RegistryTransport](../src/kernel/plugin/registryTransport.ts) | 2.2 已共用有界传输。兼容入口仍在模块初始化时解析一次响应上限，迁入启动配置快照归 1.3。索引和包分别保留原超时及错误语义 |
+| [RegistryTransportFactory](../src/kernel/plugin/registryTransportFactory.ts) → [RegistryTransport](../src/kernel/plugin/registryTransport.ts) | 1.8 已移除模块初始化时的环境读取。每个注册表在创建时解析一次响应上限，索引与安装复用。独立远程源以构造为界，旧静态方法以本次请求为界。 |
 | [ToolExposureLexicon](../src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts) 和 [ToolResultTexts](../src/kernel/util/toolResultTexts.ts) → [TextCatalog.load](../src/kernel/util/textCatalog.ts) → [builtinDefaults.json](../src/kernel/util/builtinDefaults.ts) | 2.4 已移除工具文案的重复缓存，词典在规划前完成加载 |
 | [ConfigValidation.readEnvConfig](../src/kernel/config/configError/configValidation.ts) 接收 [ConfigError](../src/kernel/config/configError.ts) 提供的环境， [ProjectInstructions](../src/kernel/context/projectInstructions.ts) → `WorkspaceGuard.resolveSafe` | 2.3 已将读取移至配置入口，2.6 已复核路径保护和加载器隔离 |
 | [AuditPacks.verifyFile](../src/kernel/receipts/auditPack/auditPacks.ts) → [AuditPackVerifier](../src/kernel/receipts/auditPack/auditPackVerifier.ts) → `ArtifactReader` | 已验证读取失败、逐次传递信任根与同步返回 |
@@ -135,12 +135,15 @@
 | 状态 | 处理决定 |
 | --- | --- |
 | [Dpapi](../src/kernel/util/dpapi.ts) 的两张转换缓存、[McpAuthProvider](../src/protocols/mcp/mcpAuthProvider.ts) 的令牌缓存 | DPAPI 缓存只在单次配置读写内复用。MCP 缓存按连接器隔离，区分服务、用户目录和凭据摘要，保留提前 30 秒失效及容量上限 |
-| [Runtime](../src/kernel/composition/runtime.ts) 的 `fetchGuards` 与 `egressProxies`、[WorktreeOps](../src/kernel/subagent/worktreeOps.ts) 的仓库锁 | Runtime 关闭时按配置恢复 fetch 并停止代理。工作树锁由实例持有，在 finally 中释放 |
+| [Runtime](../src/kernel/composition/runtime.ts) 的 `fetchGuards` 与 `egressProxies`、[WorktreeOps](../src/kernel/subagent/worktreeOps.ts) 的仓库锁 | [进程 fetch 守卫](../tests/unit/networkEgressGuardInstall.test.ts)只允许一个配置安装，拒绝第二个并在释放时恢复。[代理](../tests/unit/compositionDisposeRepoMap.test.ts)按配置停止、移除并等待未完成写入，写入失败向调用方报告。工作树锁由实例持有，操作结束后释放。 |
 | 沙箱的 `live`、`pendingScripts`，以及 [ShellProcessRunner](../src/kernel/adapters/tool/shell/shellProcessRunner.ts) 的控制台策略 | 2.4 已移除两个静态集合及三个可写标志，验证退出只清理一次和控制台策略隔离 |
 | [FairSessionScheduler](../src/kernel/util/concurrency/fairSessionScheduler.ts)、[WorkspaceFileCoordinator](../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts)、[CodeReferenceGraph](../src/kernel/context/codeReferenceGraph.ts) 共享表 | 2.6 已核对独立池、最后引用和在途任务，图信号随引擎失效 |
-| [CompactionStateCodec](../src/kernel/util/compactionStateCodec.ts)、[RepoMapPayload](../src/kernel/context/repoMap/repoMapPayload.ts)、[ToolExposurePlanner](../src/kernel/core/toolExposurePlanner.ts) 的对象缓存 | [压缩指纹和工具结构](../tests/unit/perfShortCircuits.test.ts)按对象身份使用弱引用，替换引用触发重算。[语料视图](../tests/unit/repoMapPayload.test.ts)以语料对象为键。调用方须替换已变化的嵌套数组或语料，不能指望弱引用发现原位修改。分词强引用缓存仍受 512 条和单条 16,384 字符限制。 |
-| [PluginWorkerMetrics](../src/kernel/plugin/worker/pluginWorkerMetrics.ts) 的 `counters` | **6.3 未通过**。`static readonly` 的 Map 仍由 `record()` 写入、`reset()` 清空。[监督器](../src/kernel/plugin/worker/pluginWorkerSupervisor.ts)读写同一张表，[计数测试](../tests/coverage/wave2/plugin-media/pluginWorkerMetrics.test.ts)和[监督器测试](../tests/coverage/wave2/plugin-media/pluginWorkerSupervisor.test.ts)在每个用例前清空全表。 |
+| [CompactionStateCodec](../src/kernel/util/compactionStateCodec.ts)、[RepoMapPayload](../src/kernel/context/repoMap/repoMapPayload.ts)、[ToolExposurePlanner](../src/kernel/core/toolExposurePlanner.ts) 的对象缓存 | [压缩指纹和工具结构](../tests/unit/perfShortCircuits.test.ts)按对象身份使用弱引用，替换引用触发重算。[语料视图](../tests/unit/repoMapPayload.test.ts)以语料对象为键。调用方须替换已变化的嵌套数组或语料，不能指望弱引用发现原位修改。[分词强引用缓存](../tests/unit/toolExposurePlanner.test.ts)仍受 512 条和单条 16,384 字符限制。 |
+| [CronExpression](../src/kernel/automation/cronExpression.ts) | 共用已解析的表达式和时区格式器，只含表达式、时区信息，分别按插入顺序保留 512、64 项。[调度测试](../tests/unit/routineScheduler.test.ts)插入 513 项后确认旧对象被替换，遍历 65 个时区再回到 UTC 复查匹配。时区验证只观察结果。 |
+| [PathSuggestion](../src/kernel/adapters/tool/fs/pathSuggestion.ts) | 按工作区根分隔，只为路径提示缓存文件名，最多 8 个根，30 秒后重扫。期间同根新增文件可能暂时不出现在建议中。[测试](../tests/unit/pathSuggestion.test.ts)验证不同根、时间到期与第九个根触发逐出。 |
+| [Id](../src/kernel/util/id.ts) | 同一进程中的事件工厂共享递增序号，避免同时创建时各自从零开始。[固定时间交错生成](../tests/unit/eventFactoryIds.test.ts)的 200 个标识无重复。此项不承诺跨进程唯一。 |
+| [PluginWorkerCounters](../src/kernel/plugin/worker/pluginWorkerCounters.ts) | [加载器](../src/kernel/plugin/installedPluginLoader.ts)持有本地计数，同一宿主的监督器重启后保留累计。不同加载器不会读到彼此的数值。可选汇总端只接收事件。 |
 
-**插件指标复核**。两个独立 Node 进程各自加载两次构建后的 [`/runtime`](../src/runtimePublic.ts)，两次导入分别为同名插件记录一次激活。每个进程内的读数都依次为 0、1、2，另一插件始终为 0。此项验证了同一进程内按名称共享计数，未启动真实 Worker。
+**插件指标复核**　改动前同一进程内两次导入旧入口，同名插件读数依次为 0、1、2。现在 [计数测试](../tests/coverage/wave2/plugin-media/pluginWorkerMetrics.test.ts)覆盖快照与汇总，[加载器测试](../tests/unit/pluginLoader.test.ts)验证同名插件在两个宿主各计一次、汇总增加两次。[监督器测试](../tests/coverage/wave2/plugin-media/pluginWorkerSupervisor.test.ts)通过模拟子进程验证并行隔离与崩溃重启。
 
-[现有诊断约定](../src/kernel/plugin/worker/pluginWorkerMetrics/pluginWorkerMetricsSnapshot.ts)要求按进程汇总。由扩展模块在装配时显式提供计数实例，分别验证独立宿主的同名插件隔离、显式共享时的汇总和重启后的累计。测试改用独立实例后移除静态清空依赖。旧入口按 5.5 核对使用方及兼容期，避免直接改变诊断结果。
+[旧诊断入口](../src/kernel/plugin/worker/pluginWorkerMetrics.ts)仍保留按插件名汇总的进程计数，随 5.5 评估退役。清空旧汇总不改变宿主计数，测试无需重置进程状态。

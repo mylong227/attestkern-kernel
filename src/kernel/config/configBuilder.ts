@@ -2,8 +2,8 @@ import type { ApprovalPort } from '../../contracts/ports/runtime/approval/approv
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import { ROUTER_STRATEGIES } from '../../contracts/ports/model/routerStrategy.ts';
 import {
-  RetryingModel,
-  CircuitBreakingModel,
+  ModelTransportStack,
+  MOCK_ADAPTER_ID,
   createModelAdapterRegistry,
   type ModelAdapterRegistry,
   ModelRouter,
@@ -12,16 +12,13 @@ import {
 } from '../adapters/model/install/routing.ts';
 import type { ModelAccessConfig } from './slices/modelAccessConfig.ts';
 import { ModelAccessProjection } from './slices/modelAccessProjection.ts';
-import { BudgetedModel } from '../adapters/model/install/pricing.ts';
-import { CircuitBreaker } from '../util/api/resilience.ts';
+import { BudgetedModel, RouterEntryPricing } from '../adapters/model/install/pricing.ts';
 import { CostBudget } from '../adapters/model/api/budget.ts';
 import { ConfigError } from './configError.ts';
 import { providerPresets, type ProviderPreset } from './providerPresets.ts';
 import { KernelEnv } from './kernelEnv.ts';
 import type { UnconfiguredModelInfo } from '../../contracts/ports/config/unconfiguredModelInfo.ts';
 import type { ProviderPresetConfig } from '../../contracts/ports/config/providerPresetConfig.ts';
-import type { ModelRouterEntryConfig } from '../../contracts/ports/config/modelRouterEntryConfig.ts';
-import type { RoutePrice } from '../../contracts/ports/model/routePrice.ts';
 import { DefaultPromptFragments } from './defaultPromptFragments.ts';
 import type { ModelRouterConfig } from './configFile.ts';
 import { endpointDefaults } from '../util/api/endpoints.ts';
@@ -47,6 +44,7 @@ import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPort
 import { RbacPolicy } from '../security/install/policies.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
+import { ConfigSnapshotComposer } from '../composition/configSnapshotComposer.ts';
 
 /** Spill 默认目录（#74：超大工具输出外溢，避免撑爆上下文）。 */
 const DEFAULT_SPILL_DIR = '.attestkern/spill';
@@ -180,72 +178,19 @@ export class ConfigBuilder {
     partial: AttestConfig,
     budget: CostBudget | undefined,
   ): ModelPort {
-    let decorated = inner;
-    // 阶段 1 首条垂直链：重试/熔断的开关与参数经 modelAccessSlice 单源解析（默认值、
-    // 范围、跨字段约束归 schema），本方法只读已解析值，不再有 `?? DEFAULT_*` 散点。
-    // 行为等价：retry/circuit 默认开、显式 false 关闭；maxDelayMs/jitter 仍取适配器默认。
     const access = this.modelAccess ?? ModelAccessProjection.of(partial);
-    if (access.retryEnabled) {
-      decorated = new RetryingModel(decorated, {
-        maxAttempts: access.maxAttempts,
-        baseDelayMs: access.baseDelayMs,
-        maxDelayMs: access.maxDelayMs,
-        jitter: access.jitter,
-      });
-    }
-    if (access.circuitEnabled) {
-      decorated = new CircuitBreakingModel(
-        decorated,
-        new CircuitBreaker('model', {
-          failureThreshold: access.failureThreshold,
-          openMs: access.openMs,
-        }),
-      );
-    }
-    if (budget !== undefined && budget.limitUsd > 0) {
-      decorated = new BudgetedModel(decorated, budget);
-    }
-    return decorated;
-  }
-
-  /**
-   * 归一化路由条目定价为统一的每百万 token 形状。
-   *
-   * 2026-11-07 审计 P2：旧配置用 `inputPer1k/outputPer1k`（与预算面的 per1M 混用）。
-   * 读取时 ×1000 迁移；新配置直接写 `inputPer1M/outputPer1M`，两种写法不会同时生效。
-   * @param pricing 配置里的定价（两种形状之一）。
-   * @returns 统一后的 {@link RoutePrice}。
-   */
-  public routePriceOf(
-    pricing: NonNullable<ModelRouterEntryConfig['pricing']>,
-  ): RoutePrice {
-    const normalized: RoutePrice =
-      'inputPer1M' in pricing
-        ? pricing
-        : {
-            inputPer1M: pricing.inputPer1k * 1_000,
-            outputPer1M: pricing.outputPer1k * 1_000,
-          };
-    // 2026-11-07 审计 P2：定价来自外部 JSON，NaN/Infinity/负数会让 least-cost 选中错误模型
-    // 或把预算永久算成 0。校验放在归一之后（per1k 迁移也走同一道闸）。
-    const values = [
-      normalized.inputPer1M,
-      normalized.outputPer1M,
-      ...(normalized.cachedInputPer1M === undefined ? [] : [normalized.cachedInputPer1M]),
-      ...(normalized.cacheWriteInputPer1M === undefined ? [] : [normalized.cacheWriteInputPer1M]),
-    ];
-    if (values.some((value) => !Number.isFinite(value) || value < 0)) {
-      throw new ConfigError(
-        `modelRouter 定价非法（input/output/cached 必须是有限非负数）：${String(JSON.stringify(normalized))}`,
-      );
-    }
-    return normalized;
+    const decorated = ModelTransportStack.wrap(
+      inner,
+      access.retryEnabled ? access : undefined,
+      access.circuitEnabled ? access : undefined,
+    );
+    return budget !== undefined && budget.limitUsd > 0 ? new BudgetedModel(decorated, budget) : decorated;
   }
 
   /**
    * 装配模型路由（#B4）：按 modelRouter 配置把多个底层适配器包成单一 ModelRouter。
    * 条目可只写「模型名 + 适配器」，也可声明 `provider` / `baseUrl` / `apiKey`（端点与凭据随条目走，
-   * 见 {@link ModelRouterEntryConfig}）。缺凭据时：给了宿主占位工厂则 fail-soft，否则 fail-closed。
+   * 缺凭据时由宿主提供占位工厂，否则拒绝装配。
    *
    * 2026-12-12 CR4：`providerPresets` 覆盖必须沿本条路径下传（此前只被
    * `ModelShortcutResolver` 消费）——否则用户写的自建网关覆盖被静默忽略，条目仍取内建公网端点。
@@ -277,7 +222,7 @@ export class ConfigBuilder {
       return {
         adapter: budget ? new BudgetedModel(adapter, budget, undefined, entry.model) : adapter,
         model: entry.model, maxContextTokens: entry.maxContextTokens,
-        ...(entry.pricing === undefined ? {} : { pricing: this.routePriceOf(entry.pricing) }),
+        ...(entry.pricing === undefined ? {} : { pricing: RouterEntryPricing.normalize(entry.pricing) }),
       };
     });
     return new ModelRouter({
@@ -309,7 +254,7 @@ export class ConfigBuilder {
     providerPresetOverrides?: readonly ProviderPresetConfig[],
   ): ModelPort {
     const preset = this.providerPresetOf(entry, providerPresetOverrides);
-    const type = entry.adapter ?? preset?.adapter ?? 'mock';
+    const type = entry.adapter ?? preset?.adapter ?? MOCK_ADAPTER_ID;
     const spec = this.adapters.get(type);
     if (spec === undefined) {
       throw new ConfigError(`modelRouter 未知 adapter 类型 "${String(type)}"`);
@@ -318,12 +263,9 @@ export class ConfigBuilder {
       return spec.create({ baseUrl: '', model: entry.model }); // mock：无端点、无凭据
     }
     const defaults = endpointDefaults.resolveAdapter(spec.defaultsId);
-    // 集成：defaults/endpoints.json 与适配器表同批发布，缺项属发布包数据漂移（单测不可构造）。
-    /* v8 ignore start */
     if (defaults === undefined) {
       throw new ConfigError(`modelRouter 的 adapter "${String(type)}" 未登记于 defaults/endpoints.json`);
     }
-    /* v8 ignore stop */
     const baseUrl = entry.baseUrl ?? preset?.baseUrl ?? defaults.baseUrl;
     const apiKeyEnv = entry.apiKeyEnv ?? defaults.apiKeyEnv;
     const apiKey = entry.apiKey ?? this.readCredential(apiKeyEnv);
@@ -538,21 +480,8 @@ export class ConfigBuilder {
       storage: partial.storage,
       maxSteps: partial.maxSteps ?? ConfigPolicyDefaults.maxSteps,
       goalMaxIterations: partial.goalMaxIterations ?? DEFAULT_GOAL_MAX_ITERATIONS,
-      longTermMemoryScope: partial.longTermMemoryScope,
-      delegation: partial.delegation,
+      ...ConfigSnapshotComposer.inherited(partial, 'parent'),
       delegationSigner: partial.delegationSigner ?? identity,
-      delegationPrincipal: partial.delegationPrincipal,
-      delegationTrust: partial.delegationTrust,
-      delegationRevocations: partial.delegationRevocations,
-      delegationUsage: partial.delegationUsage,
-      // 审计 / CTA / 效果日志 / 回合 token 预算：子代是独立 ResolvedConfig，缺这些字段
-      // 会在委派一步静默清掉父级的安全与审计姿势（见 SubagentPortsShape 对应注释）。
-      auditRecords: partial.auditRecords,
-      auditPrincipal: partial.auditPrincipal,
-      ctaMode: partial.ctaMode,
-      ctaStepUp: partial.ctaStepUp,
-      effectJournal: partial.effectJournal,
-      turnTokenBudget: partial.turnTokenBudget,
     };
   }
 

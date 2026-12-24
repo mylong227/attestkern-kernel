@@ -3,11 +3,11 @@
 > 完整规范：`.agents/skills/coding-style/SKILL.md`（必须加载，`name: coding-style`）；本文件是其同步摘要，修改时两处同步。随包技能 `defaults/skills/harness-core.json` 的 `attestkern-coding-standard` 同步精简规则。
 > 用户级 `universal-coding-standard` 的通用原则继续适用；本仓规则（尤其类/文件内聚、静态函数、模块边界、配置、第二份共享分级）以项目规定为准。
 > 新代码与本次改动必须达标；既有违规是迁移债务，不能作为新增违规的理由。安全/正确性不变量优先于解耦、复用、精简。
-> 文中 `foundation`/`runtime-core`/`ConfigSlice`/`ConfigComposer`/`ModuleContext`/`HostFacade`/`ToolContribution` 等是目标设计词汇，多数尚未在代码中存在，不是可 import 的 API；按后续 ADR/迁移实现，不得伪造空层并把计划当现状。
+> 模块名称按职责划分。`foundation` 位于 `src/foundation`，`runtime-core` 对应 `src/kernel/core`。配置切片和模块清单已经接入启动层。按[模块手册](docs/modules/README.md)查实际入口，禁止把逻辑名称拼成导入路径或伪造空层。
 
 ## 1. 职责、文件与对象
 
-1. 一个类一句职责且不含“和/或”；一个文件表达一个内聚概念，文件以主类 camelCase 命名。**不再强制一文件一主类/一类型一文件**：同一概念的值对象与小类型可同文件；不得为绕体量指标拆碎文件/类。
+1. 一个类一句职责且不含“和/或”；一个文件表达一个内聚概念，文件以主类 camelCase 命名。**不再强制一文件一主类/一类型一文件**：同一概念的值对象与小类型可同文件；不得为绕体量指标拆碎文件/类。当前 `boundary:check` 对受检源码仍限制每个文件至多一个顶层类、接口、类型别名或枚举，文件名与类型名对应。
 2. 领域行为住类/值对象；禁止 `function` 关键字（含嵌套）；不导出自由函数。仅本模块使用的无状态纯 helper 可用私有 `const` 箭头函数；不得仅因语法规则把函数套成“命名空间静态类”。只有无状态、无依赖、确定性的纯值/纯计算才允许纯静态类。
 3. 成员修饰符全显式（public 不省略）、禁 `any`/`var`、不可变优先、组合优于继承；方法名即契约，单一抽象层次、尽量一屏。常规参数 ≤3；禁止几十字段的 deps/options 参数袋靠条件 spread 兜底。方法内不得偷 new 具体 I/O/适配器（组合根/工厂除外）。
 4. 端口只在真实可替换的边界定义，不搞“每类一接口”；内部 DTO 留在模块，只有跨模块/公开稳定类型才进 contracts。
@@ -40,10 +40,10 @@
 ## 4. 配置与硬编码
 
 - 值分类：**A** 部署/环境/秘密（env/密钥管理，启动层读）；**B** 运维/产品可调（超时、重试、TTL、批大小、并发、预算、开关）进 `ConfigSlice`；**C** 协议/领域常量（method/header/字段/错误码/RFC/枚举）用命名常量/字面量类型，**不进配置**；**D** 文案/模板归展示层。不是所有字面量都配置化。
-- 每项 B 类配置唯一 owner、唯一 `ConfigSlice`（待迁移实现）：schema/类型、默认及依据、范围/枚举/跨字段校验、文件键/env 映射、文档、真实消费者、测试全部同源。
-- **zod 尚未用于当前配置**，但仓库已依赖它；新 slice/迁入字段统一用 zod（不再引第三套引擎），schema/启动配置层不属于 foundation（foundation 仍只依赖自己的纯原语），内部 wire shape 继续用 Shape。同一字段任何时刻只有一个校验 owner：未迁旧字段沿用现有 Shape/configValidation owner，不得并行再写 zod/双校验；slice 基础设施未落地时只扩展现有 owner 最小接线并登记迁移任务；新 B 字段应建 slice。类型由 schema 推导，不手写多份同字段接口。`ResolvedConfig` 由 slices 组合；内部只注入窄类型，禁止大而全可选对象贯穿并手工透传。
+- 每项 B 类配置由一个模块负责。用 `ConfigSlice` 集中定义 schema、默认值及依据、范围与跨字段校验、文件和环境映射、文档、真实消费者及测试。
+- 已迁配置切片使用 zod，新字段和迁入字段沿用该机制。未迁字段只用原有 Shape/configValidation 校验，禁止双重校验或引入第三套引擎。内部 wire shape 继续用 Shape。schema 位于启动配置层，foundation 只依赖自身。类型由 schema 推导，内部注入窄类型，避免手工同步多份字段清单。
 - **一次启动一个 `ConfigSnapshot`**：已迁字段由 slice 解析；未迁字段由旧解析器/旧 codec 在启动层解析一次，生成无默认、无校验、无 env 读取的只读 legacy projection 供旧模块使用；运行时不得再次 `fromProcess()`/重读 env。回滚是回退提交/部署；若要运行时双路径必须两套完整启动路径且安全字段不得运行时双解析。优先级统一（建议显式参数 > 文件 > env 覆盖 > 模块默认），秘密只走 env/密钥管理。**运行时/核心不得读 env**；`KernelEnv` 仅限启动解析及确实构造子进程环境的适配器。启动层保留脱敏后的有效配置/来源摘要供回放审计；热更新只能是显式事件/策略快照替换，不得由后台 env 或被隐式重读改变运行策略。
-- 新代码禁止在 `src/kernel/core/**` 等运行时新增 `RuntimeFlags.fromProcess()`；现有多处（Agent/StepToolExecutor/agentCompactor/agentLimits/sessionInjector/stepContextBuilder/loopGuard/taskComplexityClassifier/bootstrap 等）都是迁移债务，只减不增，不得复制为新模板。
+- `src/kernel/core/**` 通过注入取得启动策略，禁止重新引入 `RuntimeFlags.fromProcess()`。适配器中剩余的策略读取按 [ADR-001](docs/adr/ADR-001-module-map-and-core-isolation.md) 迁移。
 - 未知键、非法类型、越界、跨字段冲突启动期 fail-closed；安全项/安全档位非法绝不静默回落；只对明确标注的非安全项显式回退并记录来源。
 - 默认值只能在 schema/owner 定义一次，不得同时出现在适配器常量、ConfigBuilder、调用点 `??` 和 JSON。新增字段无 owner/consumer/测试/文档不得合入；旧键 codec 只能启动层只读投影，有弃用与删除计划。
 - 禁止全局正则“字面量→配置”；按 A/B/C/D 分类迁移并测行为等价。协议常量命名不等于进配置。
@@ -60,6 +60,7 @@
 - 行为/契约测试经公开端口观察；配置 slice 有缺省/覆盖/非法/未知键/跨字段/安全回退矩阵；新服务测失败/超时/取消/拒绝/并发隔离；fake 构造注入，不靠静态 reset。重构前先写 characterization，结构迁移与行为修改分开提交；新模块先有消费者契约测试。
 - 不得靠放水过门禁：不新增 any/裸 throw/console；不以新增 v8 ignore、降覆盖/安全阈值、上调 drift 预算、删失败测试/改期望过关。临时豁免需 owner/理由/到期条件，安全/fail-closed 不豁免（风险指标永不上调；体量项已退役为观察，不再有可提的预算）。
 - 门禁防真实风险不是凑体量：不以 `src.lines/files/exportClasses` 或静态类数量为目标；优先模块依赖矩阵、core 具体依赖 0、配置 owner/consumer、公开面显式、扩展变更面、端口契约、性能基线。`src.lines/files/exportClasses/docs.bytes/scripts.lines` 已退役为 **只观察**（`drift:check` 仍打印实测但不阻断、不写回预算、不接受 note 提额），不再作为成功指标；风险指标（envSites/bareReads/bareThrows/unknownSites/sourceText/v8Ignores 等）仍只降不升。尚未机器强制的规则，评审现在即按其拒绝新增违规，登记迁移 fitness function。
+- `arch:check` 检查模块边界、内部路径和含类型的环，`api:check` 核对稳定签名与通配转发，`config:consumer:check` 核对归属和已迁字段读取点，`impure:static:check` 检查静态例外。间接 I/O、只读集合内部写入、宿主实际执行和真实扩展改动范围仍需行为测试与评审。
 - 性能先基线与容差：保持进程内直接引用，不引入反射/运行时构造；冷启动、每回合 p95、内存无无解释回退；静态缓存迁实例时保留实测收益（显式共享池/端口），不丢缓存；可选重包延迟加载。
 - 每项工作一个 conventional commit；提交前干净树跑完整 `npm run verify` 并看尾部；同步导出/类型/配置/测试/脚本/文档/预算。规则变更同步本文件、skill、随包 harness-core 技能，并在 ADR 或 PR/变更说明记录取代的旧规则、迁移影响与待办；不引用不存在的 ADR 当依据。Win32/Git Bash 写文件按工具约定防 CRLF；复杂替换写脚本文件再执行，禁内联 `node -e` 转义。
 

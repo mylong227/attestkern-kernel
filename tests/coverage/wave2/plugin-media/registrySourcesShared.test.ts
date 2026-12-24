@@ -2,8 +2,7 @@
  * Wave2 / plugin：`RegistrySourcesShared` 的远程源与本地源。
  *
  * 判据口径：`node:https.get` 换成假 request/response（EventEmitter + 可编排 data/end），
- * 响应上限通过 `ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES` 在 import 前压到 8 字节——
- * **不发起任何真实网络请求**。
+ * 通过启动快照分别设置响应上限，不修改进程环境或发送真实请求。
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -22,12 +21,14 @@ vi.mock('node:https', async (importOriginal) => {
   };
 });
 
-process.env['ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES'] = '8';
+import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+
+const limitKey = 'ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES';
 const { RegistrySourcesShared } = await import(
   '../../../../src/kernel/plugin/registrySourcesShared.ts'
 );
 const { RegistryTransport } = await import('../../../../src/kernel/plugin/registryTransport.ts');
-delete process.env['ATTESTKERN_REGISTRY_MAX_RESPONSE_BYTES'];
+const { PluginRegistry } = await import('../../../../src/kernel/plugin/pluginRegistry.ts');
 
 class FakeRequest extends EventEmitter {
   public destroyed = false;
@@ -98,6 +99,44 @@ afterEach(() => {
   }
 });
 
+test('注册表创建时确定响应上限，索引和安装包共用同一配置', async () => {
+  const home = tempRoot();
+  const url = 'https://registry.example/index.json';
+  const payload = JSON.stringify({ plugins: [{ name: 'sample', version: '1', downloadUrl: url }] });
+  const bytes = Buffer.byteLength(payload);
+  const create = (value: string | undefined) => KernelEnv.withSnapshot(
+    { [limitKey]: value },
+    () => new PluginRegistry({ pluginsDir: join(home, 'plugins'), home, registryUrl: url, bundledPlugins: [] }),
+  );
+  const small = create(String(bytes - 1));
+  const exact = create(String(bytes));
+  const fetchIndex = async (registry: InstanceType<typeof PluginRegistry>): Promise<number> => {
+    const response = new FakeResponse(200);
+    requestOf(response);
+    const search = registry.search();
+    response.body([payload]);
+    return (await search).length;
+  };
+  await KernelEnv.withSnapshot({ [limitKey]: '1' }, async () => {
+    assert.deepEqual(await Promise.all([fetchIndex(small), fetchIndex(exact)]), [0, 1]);
+    assert.equal(await fetchIndex(create(undefined)), 1);
+    assert.equal(await fetchIndex(create('invalid')), 1);
+  });
+  const index = new FakeResponse(200);
+  const bundle = new FakeResponse(200);
+  requestOf(index);
+  requestOf(bundle);
+  const calls = net.get.mock.calls.length;
+  const install = KernelEnv.withSnapshot({ [limitKey]: String(bytes + 1) }, () => exact.install('sample'));
+  await vi.waitFor(() => assert.equal(net.get.mock.calls.length, calls + 1));
+  index.body([payload]);
+  await vi.waitFor(() => assert.equal(net.get.mock.calls.length, calls + 2));
+  bundle.body([payload, 'x']);
+  await assert.rejects(install, /下载过大/u);
+  assert.equal(bundle.destroy.mock.calls.length, 1);
+  assert.deepEqual(await exact.list(), []);
+});
+
 test('httpsJson：2xx + 合法 JSON ⇒ 解析结果；默认超时 5000ms', async () => {
   const response = new FakeResponse(200);
   requestOf(response);
@@ -130,7 +169,9 @@ test('httpsJson：statusCode 缺失按 0 处理', async () => {
 test('httpsJson：响应超过上限（本测试压到 8 字节）⇒ 立即拒绝并 destroy', async () => {
   const response = new FakeResponse(200);
   requestOf(response);
-  const pending = RegistrySourcesShared.httpsJson('https://registry.example/big');
+  const pending = KernelEnv.withSnapshot({ [limitKey]: '8' }, () =>
+    RegistrySourcesShared.httpsJson('https://registry.example/big'),
+  );
   response.emit('data', Buffer.from('123456789', 'utf8'));
   await assert.rejects(() => pending, /registry 响应过大/u);
   assert.equal(response.destroy.mock.calls.length, 1);
@@ -211,7 +252,9 @@ test('httpsBuffer：statusCode 缺失按 0 处理', async () => {
 test('httpsBuffer：超过上限 ⇒ 下载过大并 destroy', async () => {
   const response = new FakeResponse(200);
   requestOf(response);
-  const pending = RegistrySourcesShared.httpsBuffer('https://registry.example/big');
+  const pending = KernelEnv.withSnapshot({ [limitKey]: '8' }, () =>
+    RegistrySourcesShared.httpsBuffer('https://registry.example/big'),
+  );
   response.emit('data', Buffer.from('123456789', 'utf8'));
   await assert.rejects(() => pending, /下载过大/u);
   assert.equal(response.destroy.mock.calls.length, 1);

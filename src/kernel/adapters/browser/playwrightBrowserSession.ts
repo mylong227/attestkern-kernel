@@ -56,10 +56,11 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
   /**
    * @param options 浏览器可执行文件/headless 选项。
    */
-  public constructor(private readonly options: PlaywrightBrowserSessionOptions = {}) {
-    this.navigation = new BrowserNavigationGuard(
-      options.ssrf === undefined ? {} : { ssrf: options.ssrf },
-    );
+  public constructor(
+    private readonly options: PlaywrightBrowserSessionOptions = {},
+    navigation = new BrowserNavigationGuard(options),
+  ) {
+    this.navigation = navigation;
     this.requests = new BrowserRequestGuard(this.navigation);
   }
 

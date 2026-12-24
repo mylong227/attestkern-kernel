@@ -2,6 +2,38 @@
 
 当前只有 `@attestkern/kernel` 顶层是稳定 SDK。子路径仍可使用，具体用途见 [API 文档](API.md)。
 
+## 旧入口复核
+
+2026-12-24 按[导入迁移表](API.md#导入迁移对照表)逐组核对。**四个入口都继续保留。** 仓内宿主示例已迁走，包外测试模拟宿主接入，外部项目是否迁完仍需各使用方确认。
+
+### 替代与弃用版本
+
+下表的 `alpha.63` 指现包名首版 `0.1.0-alpha.63`，依据[发布记录](../CHANGELOG.md#010-alpha63--2026-12-13)和版本提交 `b22b2a58` 的顶层、契约及 MCP 导出。标为待发布的接口只见于 [Unreleased](../CHANGELOG.md#unreleased)。版本字段按符号更新，同一行内进度不同时拆行。
+
+| 旧导入或调用 | 替代入口 | 替代发布版本 | 弃用公告版本 | 最早移除版本 |
+| --- | --- | --- | --- | --- |
+| `/adapters` 的 `JsonlStorage`、`MemoryStorage`、`MockModel`、`SilentEventPort` | 顶层同名类 | alpha.63 | 未公告 | 未定 |
+| `/contracts` 的 `AttestError`、`ModelPort`、`ToolPort`、`ApprovalPort`、`StoragePort` | 顶层同名导出 | alpha.63 | 未公告 | 未定 |
+| `/contracts` 的 `PendingRequest`、`MemoryExtractorPort`、`McpInputRequest` | 分别从顶层 `AgentResult`、`ResolvedConfig` 和 `/mcp` 的 `McpMrtrResumeBridge.resolve` 推导 | alpha.63 | 未公告 | 未定 |
+| `/contracts` 的 `McpTaskRecord` 和 `/protocols` 的 `McpTaskLoop`、`McpMrtrResumeBridge` | `/mcp` | alpha.63 | 未公告 | 未定 |
+| `/protocols` 的 `McpProtocol`、`McpApprovalInputHandler`、`McpAskUserInputHandler`、`McpCompositeInputHandler` | `/mcp` | alpha.63 | 未公告 | 未定 |
+| `/protocols` 的 `A2aProtocol`、`A2aCardVerifier`、`A2aAgentCard` | `/embed` | 待发布 | 待随版本公告 | 未定 |
+| `/adapters` 的 `Ed25519AgentIdentity` | `/receipts` | 待发布 | 待随版本公告 | 未定 |
+| `/runtime` 的 `AsyncFileLock.reserveCreation` | `/embed` 的 `FileSessionLease`，沿用原路径 | 待发布 | 待随版本公告 | 未定 |
+| `/runtime` 的 `WorkflowRunner`、`WorkflowRunnerOptions`、`WorkflowStepBinding` | `/embed` | 待发布 | 待随版本公告 | 未定 |
+| `/runtime` 的 `CheckpointManager`、`CheckpointMeta` 和 `/adapters` 的 `GitWorkspaceSnapshot` | `/maintenance` | 待发布 | 待随版本公告 | 未定 |
+
+架构与接口维护者从替代发布和弃用公告两者中较晚的版本起，保留一个完整的 minor 版本。当前没有一组可以开始计时。期满后逐组核对实际使用方、打包导出、稳定签名和包外用例，再决定移除版本。移除计划需列出破坏性变更与继续保留的接口。
+
+### 仍需保留的能力
+
+| 入口 | 消费者与保留条件 |
+| --- | --- |
+| `/runtime` | [旧构造器测试](../tests/unit/stepFinalizeTools.test.ts)仍单参数调用 `StepRunner`。内核[回合装配](../src/kernel/composition/agentStepAssembler.ts)已用三参数，宿主执行整项任务可走顶层 SDK。单步调用没有等价的公开替代或弃用公告，继续保留[转换](../src/kernel/composition/legacyStepBindings.ts)。限额解析、插件管理、进程诊断、恢复守卫和字段归并也有存量使用。 |
+| `/adapters` | [模型扩展](../tests/fixtures/sdk-consumer/modelRegistry.mjs)仍使用 `createModelAdapterRegistry` 和模型规格。独立 `/extension` 尚为提案。 |
+| `/contracts` | [契约兼容测试](../tests/unit/contractsPublic.test.ts)仍验证原有值与类型导出。仅上表的类型已核对替代，其他具名类型需单独确认。 |
+| `/protocols` | [ACP 标准流集成](../tests/integration/acpStdioKernel.test.ts)仍使用 `AcpServer`、`AcpStdioTransport`、`AgentAcpSession`。直接构造 `McpServer`、`A2aHttpServer` 或使用 `A2aServerOptions`、`A2aTask` 的宿主也保留原入口。 |
+
 ## 宿主接入
 
 宿主示例已按[导入迁移对照表](API.md#导入迁移对照表)改用 `/embed` 和 `/maintenance`。工作台示例继续使用 `/workbench`。
@@ -53,7 +85,9 @@
 
 集成测试仍有直接引用内部源码的情况。[包外契约测试](../tests/contract/sdkPackage.test.ts)在临时目录链接构建好的包，让独立 Node 进程按包名加载。统计按导入文件去重，未计入以下外部宿主。验收记录见[待办 5.6](OPTIMIZATION_BACKLOG.md)。
 
+- [迁移宿主](../tests/fixtures/sdk-consumer/legacyEntries.mts)从构建产物检查上表的具名类型、推导类型和旧单参数构造签名。独立进程核对同名类，并通过两个工作流入口执行未绑定的默认步骤。旧租约与新租约的互斥另见[会话完整性测试](../tests/integration/sessionIntegrity.test.ts)。
 - [配置宿主](../tests/fixtures/sdk-consumer/config.mjs)只从 `@attestkern/kernel` 导入 SDK。
+- [限额契约](../tests/fixtures/sdk-consumer/hostLimits.mjs)从顶层 SDK 取得显式配置，另从 `/runtime` 导入 `runtimeLimits` 核对 HTTP 与预览限额的优先级和边界。旧入口退役前需要覆盖该解析能力的替代入口。
 - [模型扩展宿主](../tests/fixtures/sdk-consumer/modelRegistry.mjs)还从 `@attestkern/kernel/adapters` 导入注册表工厂，验证重名失败后默认表不受影响。
 - [回执宿主](../tests/fixtures/sdk-consumer/receipts.mjs)只从 `@attestkern/kernel/receipts` 导入签发与复核接口，验证 JSON 传递后的签名、链顺序和摘要。
 - [安全拒绝宿主](../tests/fixtures/sdk-consumer/safety.mjs)从顶层 SDK 装配审批和沙箱，用记录调用的工具核对执行次数及 `tool_call` 与 `tool_result` 的配对，不启动真实命令。

@@ -78,10 +78,11 @@ export class BrowserSession implements BrowserActionPort {
   /** 页面内请求守卫（CDP Fetch 域；会话期常驻）。 */
   private readonly requests: BrowserRequestGuard;
 
-  public constructor(private readonly options: BrowserSessionOptions = {}) {
-    this.navigation = new BrowserNavigationGuard(
-      options.ssrf === undefined ? {} : { ssrf: options.ssrf },
-    );
+  public constructor(
+    private readonly options: BrowserSessionOptions = {},
+    navigation = new BrowserNavigationGuard(options),
+  ) {
+    this.navigation = navigation;
     this.requests = new BrowserRequestGuard(this.navigation);
   }
 

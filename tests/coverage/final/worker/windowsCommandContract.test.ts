@@ -107,7 +107,7 @@ test('显式工具目录优先于 PATH，同目录按 Windows 扩展名顺序选
 });
 
 test.each([{}, { ComSpec: 'custom-cmd.exe' }])('插件的命令包装保留双引号和解释器配置 %o', (env) => {
-  const spec = WindowsCommand.withPlatform(() => KernelEnv.withSnapshot(env, () => WorkerSpawnSpecBuilder.build({
+  const spec = WindowsCommand.withPlatform(() => KernelEnv.withSnapshot(env, () => new WorkerSpawnSpecBuilder().build({
     pluginName: 'test', session: 's', workerEntry: 'worker "with spaces".mjs', entryPath: join(root, 'plugin.mjs'),
     sandbox: { name: 'capture', check: async () => ({ allowed: true }), wrapCommand: (cmd) => cmd },
   })));

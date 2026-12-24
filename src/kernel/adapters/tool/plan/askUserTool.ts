@@ -24,6 +24,8 @@ import { ToolTexts } from '../../../util/api/toolMessages.ts';
  * 走 DefaultUserResponder（fail-soft 返回空选择），测试/前端可注入自定义实现。
  */
 export class AskUserTool {
+  private readonly suspendByDefault = adapterEnvironment.raw(ENV.approvalSuspend) === '1';
+
   /**
    * 工具定义：ask_user 工具的名称、描述与参数 schema。
    * 让模型向用户抛出结构化单选/多选/开放问题，等回答后回灌循环。
@@ -120,8 +122,9 @@ export class AskUserTool {
     });
     // P2-3（审查修复）：提问事件移到 ask 建立之后——R17 能力门抛错时不再产生
     // 一个从未向客户端发出的幽灵提问（事件流/UI 不再显示等不到回答的题）。
-    // R1 挂起协议：声明式 `approvalSuspend`（经 ctx 注入）或 env=1 时超时挂起而非丢答案。
-    const suspendOnNoResponse = ctx.approvalSuspend ?? adapterEnvironment.raw(ENV.approvalSuspend) === '1';
+    // 显式上下文优先；独立调用只回退到构造时的挂起策略。
+    const scoped = adapterEnvironment.scopedValue(ENV.approvalSuspend);
+    const suspendOnNoResponse = ctx.approvalSuspend ?? (scoped === undefined ? this.suspendByDefault : scoped === '1');
     const answers = await ApprovalTimeout.decision(ResponderCancellation.ask(this.responder, questions, {
       sessionId: ctx.sessionId,
       ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),

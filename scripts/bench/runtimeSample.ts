@@ -31,8 +31,11 @@ class RuntimeSample {
     const sdk: Sdk = await import(pathToFileURL(join(this.dist, 'index.js')).href);
     const importMs = performance.now() - start;
     const turns = await this.turns(sdk, workspaceRoot);
+    const scenarios = process.argv.includes('--scenarios')
+      ? await this.scenarios(sdk, mkdtempSync(join(workspaceRoot, 'tasks-')))
+      : undefined;
     const index = await this.index(mkdtempSync(join(workspaceRoot, 'corpus-')));
-    return { importMs, ...turns, index };
+    return { importMs, ...turns, scenarios, index };
   }
 
   private async turns(sdk: Sdk, workspaceRoot: string) {
@@ -73,6 +76,62 @@ class RuntimeSample {
     } finally {
       // 两版都在下一轮事件循环预热工作区。释放前等待已排队的任务，避免串入索引计数。
       await new Promise<void>((resolve) => setImmediate(resolve));
+      await kernel.close();
+    }
+  }
+
+  /** 同一内核先执行独立的两步任务，再连续追加到一个会话。 */
+  private async scenarios(sdk: Sdk, workspaceRoot: string) {
+    let calls = 0;
+    let list = false;
+    const kernel = await sdk.AttestKernel.create({
+      workspaceRoot,
+      model: {
+        name: 'bench',
+        generate: async () => {
+          calls += 1;
+          if (!list) return { text: 'ok' };
+          list = false;
+          return { toolCalls: [{ id: 'list-' + calls, name: 'list_dir', arguments: { path: '.' } }] };
+        },
+      },
+      storage: new sdk.MemoryStorage(),
+      sandbox: new sdk.PolicySandbox({ workspaceRoot }),
+      approvals: new sdk.RuleApproval({ rules: [{ toolName: 'list_dir', decision: 'allow' }] }),
+      config: { events: new sdk.SilentEventPort() },
+      workbench: false,
+      receipts: false,
+      telemetry: false,
+      maxSteps: 3,
+    });
+    try {
+      const multiMs: number[] = [];
+      for (let i = 0; i < 11; i += 1) {
+        list = true;
+        const start = performance.now();
+        const result = await kernel.runTask('List the current directory and reply with ok.');
+        multiMs.push(performance.now() - start);
+        assert.equal(result.steps, 2);
+        assert.equal(result.finalText, 'ok');
+        assert.equal(calls, (i + 1) * 2);
+      }
+      const before = memory();
+      const longMs: number[] = [];
+      const initial = await kernel.runTask('Reply with ok.');
+      assert.equal(initial.steps, 1);
+      assert.equal(initial.finalText, 'ok');
+      const previousCalls = calls;
+      for (let i = 1; i < 50; i += 1) {
+        const start = performance.now();
+        const result = await kernel.resume(initial.sessionId, 'Reply with ok.');
+        longMs.push(performance.now() - start);
+        assert.equal(result.sessionId, initial.sessionId);
+        assert.equal(result.steps, 1);
+        assert.equal(result.finalText, 'ok');
+        assert.equal(calls, previousCalls + i);
+      }
+      return { multiMs: multiMs.slice(1), longMs: longMs.slice(-10), before, after: memory() };
+    } finally {
       await kernel.close();
     }
   }

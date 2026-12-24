@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 import { WebFetchTool } from '../../../../src/kernel/adapters/tool/web/webFetchTool.ts';
+import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 
@@ -131,6 +132,28 @@ test('URL 校验：非 http(s) / 非法 URL / 空串 ⇒ ok:false（不发起请
   assert.equal(missing.ok, false);
   assert.match(String(missing.error), /仅支持 http\/https URL/);
   assert.equal(fetched, 0);
+});
+
+test('两个抓取工具分别保留各自主机名单和严格策略，拒绝时不调用传输', async () => {
+  const seen: string[] = [];
+  const create = (env: NodeJS.ProcessEnv) => KernelEnv.withSnapshot(env, () => new WebFetchTool({
+    trustedTransport: true, ssrf: localSsrf,
+    fetchDocument: async url => {
+      seen.push(url);
+      return { status: 200, contentType: 'text/plain', body: 'ok', truncated: false };
+    },
+  }));
+  const strict = create({ [ENV.ssrfStrict]: '1', [ENV.egressAllowPrivate]: '1' });
+  const local = create({ [ENV.egressAllowHosts]: '127.0.0.1' });
+  const url = 'http://127.0.0.1/';
+  await KernelEnv.withSnapshot({}, async () => {
+    assert.equal((await strict.handle(call(url), context)).ok, false);
+    assert.equal((await local.handle(call('https://example.org/'), context)).ok, false);
+  });
+  await KernelEnv.withSnapshot({ [ENV.ssrfStrict]: '1' }, async () => {
+    assert.equal((await local.handle(call(url), context)).ok, true);
+  });
+  assert.deepEqual(seen, [url]);
 });
 
 test('注入通道：参数钳制（默认回落 / 硬上限）透传给抓取实现', async () => {

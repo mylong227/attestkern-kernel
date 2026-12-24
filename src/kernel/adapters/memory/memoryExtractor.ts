@@ -28,6 +28,8 @@ export type { MemoryExtractorOptions } from "./memoryExtractor/memoryExtractorOp
  * 通过内部游标避免每回合重复蒸馏同一段历史。
  */
 export class MemoryExtractor implements MemoryExtractorPort {
+  private readonly reasoningEffort = ReasoningBudget.auxiliary('memory', undefined, adapterEnvironment.current());
+
   /** 适配器标识：用于端口注册与诊断日志归组（固定值 'memory-extractor'）。 */
   public readonly name = 'memory-extractor';
 
@@ -206,7 +208,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
       messages: [{ role: 'user', content: prompt }],
       tools: [],
       role: 'memory',
-      reasoningEffort: ReasoningBudget.auxiliary('memory', undefined, adapterEnvironment.current()),
+      reasoningEffort: this.reasoningEffort,
       maxOutputTokens: 1_500,
       ...(signal === undefined ? {} : { signal }),
     };

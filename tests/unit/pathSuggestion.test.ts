@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, test } from 'vitest';
+import { afterEach, describe, test, vi } from 'vitest';
 
 import { PathSuggestion } from '../../src/kernel/adapters/tool/fs/pathSuggestion.ts';
 
@@ -33,6 +33,35 @@ describe('PathSuggestion：ENOENT 近似候选（R32 快准收敛）', () => {
     assert.ok(hits.length <= 3);
     // 确定性：同输入两次调用逐字节一致。
     assert.deepEqual(PathSuggestion.suggest(root, 'redme.txt', 'file'), hits);
+  });
+
+  test('不同根目录隔离，过期或超过 8 个根时重新读取目录', () => {
+    const root = fixture();
+    roots.push(root);
+    const list = (dir: string) => PathSuggestion.suggest(dir, 'redme.txt', 'file');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      assert.ok(list(root).includes('readme.txt'));
+      const empty = join(root, 'empty-dir');
+      assert.deepEqual(list(empty), []);
+      writeFileSync(join(empty, 'readme.txt'), 'new');
+      assert.deepEqual(list(empty), []);
+      vi.advanceTimersByTime(30_000);
+      assert.ok(list(empty).includes('readme.txt'));
+      const next = join(root, 'next');
+      mkdirSync(next);
+      assert.deepEqual(list(next), []);
+      writeFileSync(join(next, 'readme.txt'), 'updated');
+      for (let index = 0; index < 8; index += 1) {
+        const dir = join(root, String(index));
+        mkdirSync(dir);
+        assert.deepEqual(list(dir), []);
+        if (index === 6) assert.deepEqual(list(next), []);
+      }
+      assert.ok(list(next).includes('readme.txt'));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('annotate：有候选时追加文案，无候选时原样返回', () => {

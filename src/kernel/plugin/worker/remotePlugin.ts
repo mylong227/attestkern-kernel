@@ -13,7 +13,9 @@ import { ENV } from '../../../contracts/ports/config/envName.ts';
 import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import { ServiceKeys } from '../../../contracts/ports/composition/serviceKeys.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
+import { PluginWorkerCounters } from './pluginWorkerCounters.ts';
 import { PluginWorkerSupervisor } from './pluginWorkerSupervisor.ts';
+import { WorkerSpawnSpecBuilder } from './workerSpawnSpecBuilder.ts';
 import type { RegistrarToolPort } from "./remotePlugin/registrarToolPort.ts";
 import { WorkerCapabilityBroker } from './workerCapabilityBroker.ts';
 
@@ -48,10 +50,17 @@ export class RemotePlugin implements Plugin {
   private stopping = false;
   /** 重启策略（0 = 关闭）。 */
   private readonly restartPolicy: Required<RemotePluginRestartPolicy>;
+  private readonly requireOsSandbox: boolean;
+  private readonly spawnSpec = new WorkerSpawnSpecBuilder();
   /**
    * @param options 远程插件配置。
+   * @param metrics 由宿主显式传入，独立使用时只记录本实例。
    */
-  public constructor(private readonly options: RemotePluginOptions) {
+  public constructor(
+    private readonly options: RemotePluginOptions,
+    private readonly metrics = new PluginWorkerCounters(),
+  ) {
+    this.requireOsSandbox = options.requireOsSandbox ?? adapterEnvironment.raw(ENV.pluginRequireOsSandbox) !== '0';
     this.meta = {
       name: options.name,
       permissions: options.permissions as readonly PluginPermission[] | undefined,
@@ -77,9 +86,7 @@ export class RemotePlugin implements Plugin {
       (context.services.has(ServiceKeys.sandbox)
         ? context.services.get(ServiceKeys.sandbox)
         : undefined);
-    const requireSandbox =
-      this.options.requireOsSandbox ?? adapterEnvironment.raw(ENV.pluginRequireOsSandbox) !== '0';
-    if (requireSandbox && sandbox?.wrapArgv === undefined && sandbox?.wrapCommand === undefined) {
+    if (this.requireOsSandbox && sandbox?.wrapArgv === undefined && sandbox?.wrapCommand === undefined) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
         'SANDBOX_UNAVAILABLE: ' + `远程插件必须配置 OS 沙箱（wrapArgv/wrapCommand）；` +
           `请选择 wsl-bwrap / container 沙箱，或显式设置 ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX=0。`,
@@ -109,7 +116,7 @@ export class RemotePlugin implements Plugin {
         ),
       ),
       ...(sandbox !== undefined ? { sandbox } : {}),
-    });
+    }, this.metrics, this.spawnSpec);
     try {
       await this.supervisor.start((registration) => this.registerTool(registration));
     } catch (error) {

@@ -2,4 +2,4 @@
 export { JsonFileKv } from '../../kv/jsonFileKv.ts';
 export { FileSpill } from '../../spill/fileSpill.ts';
 export { MemorySpill } from '../../spill/memorySpill.ts';
-export { SessionAttachmentSpiller } from '../sessionAttachmentSpiller.ts';
+export { sessionStorageInstaller } from './sessionStorageInstaller.ts';

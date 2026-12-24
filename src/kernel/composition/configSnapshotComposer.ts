@@ -1,4 +1,6 @@
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
+import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
+import { MemoryGovernance } from '../context/install/memory.ts';
 import type { CostBudgetConfig } from '../config/slices/costBudgetConfig.ts';
 import type { ModelAccessConfig } from '../config/slices/modelAccessConfig.ts';
 import { CostBudgetProjection } from '../config/slices/costBudgetProjection.ts';
@@ -45,6 +47,13 @@ const declarationKeys = [
   'rbac', 'decisionEngine', 'media', 'plugin', 'capability', 'limits', 'mcpServers', 'interjection',
   'contextPolicy', 'retrievalContext', 'authZenPolicy', 'promptInjectionGuardWeakPolicy', 'promptInjectionGuardThresholds',
 ] as const satisfies readonly (keyof AttestConfig & keyof ResolvedConfig)[];
+
+// 只传递父子必须共享的声明与端口。工作区、工具、模型、存储和执行状态由各自的装配器决定。
+const inheritedKeys = [
+  'longTermMemoryScope', 'delegation', 'delegationSigner', 'delegationPrincipal', 'delegationTrust',
+  'delegationRevocations', 'delegationUsage', 'auditRecords', 'auditPrincipal', 'ctaMode', 'ctaStepUp',
+  'effectJournal', 'turnTokenBudget',
+] as const satisfies readonly (keyof AttestConfig & keyof ResolvedConfig & keyof SubagentPortsShape)[];
 
 const valueKeys = [
   'limits', 'fragments', 'deferredTools', 'contextPolicy', 'retrievalContext', 'semanticRecall',
@@ -94,6 +103,9 @@ export class ConfigSnapshotComposer {
     const cache = parsed.repoMapCache as ReturnType<typeof repoMapCacheSlice.parse>;
     const legacy = ConfigSnapshotComposer.copy({
       ...partial,
+      ...(partial.longTermMemoryScope === undefined
+        ? {}
+        : { longTermMemoryScope: MemoryGovernance.scope(partial.longTermMemoryScope, 'config') }),
       // 其余显式输入仅校验，不把切片缺省值写回旧配置。
       ...(partial.costBudgetUsd === undefined ? {} : { costBudgetUsd: costBudget.costBudgetUsd }),
     });
@@ -123,6 +135,16 @@ export class ConfigSnapshotComposer {
   public static declarations(input: AttestConfig) {
     return Object.fromEntries(declarationKeys.map(key => [key, input[key]])) as
       Pick<AttestConfig, typeof declarationKeys[number]>;
+  }
+
+  /** 父级保留原有可枚举字段，子代只接收有值的项。两者均保留显式 false 和 0。 */
+  public static inherited(
+    input: Pick<SubagentPortsShape, typeof inheritedKeys[number]>,
+    target: 'parent' | 'child',
+  ) {
+    const entries = inheritedKeys.map(key => [key, input[key]] as const);
+    const selected = target === 'parent' ? entries : entries.filter(([, value]) => value !== undefined);
+    return Object.fromEntries(selected) as Pick<SubagentPortsShape, typeof inheritedKeys[number]>;
   }
 
   public static bind(

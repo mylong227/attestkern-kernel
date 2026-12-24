@@ -30,6 +30,20 @@ export class EgressPolicy {
     private readonly environment: () => NodeJS.ProcessEnv,
   ) {}
 
+  /** 同一工具的所有请求、重定向和 DNS 校验共用这些值，不保留进程环境或凭据。 */
+  public capture(ssrf?: SsrfOptions): EgressPolicyOptions {
+    const env = this.environment();
+    return Object.freeze({
+      env: Object.freeze({
+        [ENV.egressAllowHosts]: env[ENV.egressAllowHosts],
+        [ENV.egressAllowPorts]: env[ENV.egressAllowPorts],
+        [ENV.egressAllowPrivate]: env[ENV.egressAllowPrivate],
+        [ENV.ssrfStrict]: env[ENV.ssrfStrict],
+      }),
+      ...(ssrf === undefined ? {} : { ssrf: Object.freeze({ ...ssrf }) }),
+    });
+  }
+
   /**
    * 判定 URL 是否允许出站。
    * @param rawUrl 目标 URL。
@@ -56,8 +70,9 @@ export class EgressPolicy {
       );
       if (!allowed) return { blocked: true, reason: `主机不在 egress 允许清单: ${String(host)}` };
     }
-    const ports = this.list(env[ENV.egressAllowPorts]).map(Number);
-    if (ports.length > 0) {
+    const rawPorts = env[ENV.egressAllowPorts];
+    if (rawPorts?.trim()) {
+      const ports = this.ports(rawPorts);
       const port = Number(url.port === '' ? (url.protocol === 'https:' ? '443' : '80') : url.port);
       if (!ports.includes(port))
         return { blocked: true, reason: `端口不在 egress 允许清单: ${String(port)}` };
@@ -157,6 +172,11 @@ export class EgressPolicy {
     } catch {
       return undefined;
     }
+  }
+
+  /** 代理与直接出站沿用同一端口范围，混合名单保留可用项。 */
+  public ports(value: string | undefined): number[] {
+    return this.list(value).map(Number).filter(port => Number.isInteger(port) && port > 0 && port <= 65535);
   }
 
   /**

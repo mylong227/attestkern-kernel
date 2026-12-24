@@ -79,6 +79,7 @@ export class PatchCandidatesTool {
   private readonly decisionEngine: DecisionEngine | undefined;
   /** 配置层测试策略（模型不可自带测试命令，避免把补丁审批变成任意命令执行）。 */
   private readonly policy: SelfVerifyPolicy | undefined;
+  private readonly timeoutMs: number;
   /** 候选试跑是否使用隔离拷贝（生产组合根开启）。 */
   private readonly staging: boolean;
 
@@ -93,6 +94,7 @@ export class PatchCandidatesTool {
     this.runner = options.runner;
     this.decisionEngine = options.decisionEngine;
     this.policy = options.policy;
+    this.timeoutMs = options.policy?.timeoutMs ?? SelfVerifyPolicy.resolveTimeoutMs();
     this.staging = options.staging === true;
   }
 
@@ -290,7 +292,7 @@ export class PatchCandidatesTool {
   private resolveCommand(root: string): SelfVerifyPolicy | string {
     return (
       this.policy ??
-      SelfVerifyPolicy.forWorkspace(root) ??
+      SelfVerifyPolicy.forWorkspace(root, { timeoutMs: this.timeoutMs }) ??
       `仓库没有可探测的测试命令；请启用 selfVerify 或配置测试命令`
     );
   }

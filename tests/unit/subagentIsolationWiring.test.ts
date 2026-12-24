@@ -79,6 +79,8 @@ test('R4/p09-1：rescope 后的沙箱是 runtime/gate/container 的同一实例'
     const ports = factoryPortsOf(root, parent);
     const extra = {
       longTermMemoryScope: 'local',
+      auditRecords: false, auditPrincipal: 'explicit-agent', effectJournal: false,
+      ctaMode: 'off' as const, turnTokenBudget: 0, delegationPrincipal: 'parent',
       ctaStepUp: { authorize: async () => undefined },
       authZenPolicy: { decide: async () => { throw new Error('policy unavailable'); } },
     };
@@ -89,6 +91,13 @@ test('R4/p09-1：rescope 后的沙箱是 runtime/gate/container 的同一实例'
       2,
     );
     assert.equal(runtime.config.longTermMemoryScope, extra.longTermMemoryScope);
+    assert.equal(runtime.config.auditRecords, false);
+    assert.equal(runtime.config.auditPrincipal, 'explicit-agent');
+    assert.equal(runtime.config.effectJournal, false);
+    assert.equal(runtime.config.ctaMode, 'off');
+    assert.equal(runtime.config.turnTokenBudget, 0);
+    assert.equal(runtime.config.delegationPrincipal, 'parent');
+    assert.equal(Object.hasOwn(runtime.config, 'delegationTrust'), false);
     assert.equal(runtime.config.ctaStepUp, extra.ctaStepUp);
     assert.equal(runtime.config.authZenEvaluator, extra.authZenPolicy);
     assert.equal(runtime.config.sandbox, rescoped, 'config.sandbox 必须是重建实例');

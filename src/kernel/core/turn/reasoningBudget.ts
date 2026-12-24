@@ -1,5 +1,5 @@
 import type { ModelRole } from '../../../contracts/ports/model/modelRole.ts';
-import type { ReasoningEffort } from '../../../contracts/ports/model/reasoningEffort.ts';
+import { REASONING_POLICY_ENV, type ReasoningEffort } from '../../../contracts/ports/model/reasoningEffort.ts';
 
 /** 推理强度合法档位（统一来源见 contracts/ports/model/reasoningEffort.ts）。 */
 export type { ReasoningEffort };
@@ -27,7 +27,7 @@ export type { ReasoningEffort };
  */
 export class ReasoningBudget {
   /** 环境变量名：`balanced`（缺省）/ `off`。 */
-  public static readonly ENV = 'ATTESTKERN_REASONING_POLICY';
+  public static readonly ENV = REASONING_POLICY_ENV;
 
   /** 低强度档集合（辅助角色可保留的档位）。 */
   private static readonly LOW_TIERS: ReadonlySet<string> = new Set(['none', 'minimal', 'low']);

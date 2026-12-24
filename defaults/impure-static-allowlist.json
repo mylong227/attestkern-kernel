@@ -167,10 +167,10 @@
     {
       "file": "src/kernel/adapters/sandbox/containerSandbox.ts",
       "class": "ContainerSandbox",
-      "members": ["commandOnPath", "probeServer"],
+      "members": ["probeServer"],
       "owner": "policy-safety",
-      "reason": "检查容器命令是否存在并限时探测服务",
-      "removeWhen": "沙箱实例注入命令探测器"
+      "reason": "限时探测容器服务是否可用",
+      "removeWhen": "沙箱实例注入容器服务探测器"
     },
     {
       "file": "src/kernel/adapters/sandbox/dangerousCommands.ts",

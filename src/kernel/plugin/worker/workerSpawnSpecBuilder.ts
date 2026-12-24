@@ -12,35 +12,37 @@ import type { WorkerSpawnSpecOptions } from "./workerSpawnSpecBuilder/workerSpaw
  * 构造 Worker 的 spawn 参数（ADR-0012）。
  *
  * 单独成类的原因：沙箱 argv 包装、Node 权限参数、最小环境三件事叠加后会让
- * `spawnWorker` 超过函数体上限；这里只做纯参数构造，便于单测与审阅。
+ * `spawnWorker` 超过函数体上限。实例只保存权限开关，子进程环境仍按白名单投影。
  */
 export class WorkerSpawnSpecBuilder {
+  private readonly permission = adapterEnvironment.raw(ENV.pluginWorkerPermission) !== '0';
+
   /**
    * 构造参数。
    * @param options 构造选项。
    * @returns bin/args/env/verbatim。
    */
-  public static build(options: WorkerSpawnSpecOptions): WorkerSpawnSpec {
-    const permissionArgs =
-      adapterEnvironment.raw(ENV.pluginWorkerPermission) === '0'
-        ? []
-        : [
-            '--permission',
-            `--allow-fs-read=${dirname(options.entryPath)}`,
-            `--allow-fs-read=${options.workerEntry}`,
-          ];
+  public build(options: WorkerSpawnSpecOptions): WorkerSpawnSpec {
+    const permissionArgs = this.permission
+      ? [
+          '--permission',
+          `--allow-fs-read=${dirname(options.entryPath)}`,
+          `--allow-fs-read=${options.workerEntry}`,
+        ]
+      : [];
     const args = [...permissionArgs, options.workerEntry, '--plugin-worker'];
+    const parent = adapterEnvironment.current();
     const env: NodeJS.ProcessEnv = {
       [ENV.pluginWorkerSession]: options.session,
       [ENV.pluginEntry]: options.entryPath,
       [ENV.pluginName]: options.pluginName,
       [ENV.pluginWorkerMaxFrameBytes]: String(PluginWorkerLimits.MAX_FRAME_BYTES),
-      SYSTEMROOT: adapterEnvironment.current()['SystemRoot'] ?? '',
-      TEMP: adapterEnvironment.current()['TEMP'] ?? '',
-      TMP: adapterEnvironment.current()['TMP'] ?? '',
-      PATH: adapterEnvironment.current()['PATH'] ?? '',
+      SYSTEMROOT: parent['SystemRoot'] ?? '',
+      TEMP: parent['TEMP'] ?? '',
+      TMP: parent['TMP'] ?? '',
+      PATH: parent['PATH'] ?? '',
     };
-    const wrapped = WorkerSpawnSpecBuilder.wrap(options, args);
+    const wrapped = this.wrap(options, args, parent);
     return { ...wrapped, env, verbatim: wrapped.verbatim };
   }
 
@@ -48,11 +50,13 @@ export class WorkerSpawnSpecBuilder {
    * 应用沙箱包装（优先无 shell 的 wrapArgv）。
    * @param options 构造选项。
    * @param args 原始 Worker argv。
+   * @param parent 本次子进程的环境来源。
    * @returns bin/args/verbatim。
    */
-  private static wrap(
+  private wrap(
     options: WorkerSpawnSpecOptions,
     args: readonly string[],
+    parent: Readonly<NodeJS.ProcessEnv>,
   ): { bin: string; args: string[]; verbatim: boolean } {
     const sandbox = options.sandbox;
     if (sandbox?.wrapArgv !== undefined) {
@@ -73,7 +77,7 @@ export class WorkerSpawnSpecBuilder {
       const command = sandbox.wrapCommand(inner, dirname(options.entryPath));
       if (process.platform === 'win32') {
         return {
-          bin: adapterEnvironment.current()['ComSpec'] ?? 'cmd.exe',
+          bin: parent['ComSpec'] ?? 'cmd.exe',
           args: ['/d', '/s', '/c', command],
           verbatim: true,
         };

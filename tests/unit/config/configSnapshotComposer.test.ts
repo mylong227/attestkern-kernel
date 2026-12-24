@@ -7,6 +7,7 @@ import { test } from 'vitest';
 
 import { ErrorCode } from '../../../src/contracts/errors/attestError.ts';
 import { ENV } from '../../../src/contracts/ports/config/envName.ts';
+import { REASONING_POLICY_ENV } from '../../../src/contracts/ports/model/reasoningEffort.ts';
 import { MemoryStorage } from '../../../src/kernel/adapters/storage/memoryStorage.ts';
 import { ConfigFactory } from '../../../src/kernel/config/configFactory.ts';
 import { MANIFEST_SLICES } from '../../../src/kernel/composition/moduleManifest.ts';
@@ -15,6 +16,40 @@ import { ConfigSnapshotComposer } from '../../../src/kernel/composition/configSn
 import { CostBudgetProjection } from '../../../src/kernel/config/slices/costBudgetProjection.ts';
 import { ModelAccessProjection } from '../../../src/kernel/config/slices/modelAccessProjection.ts';
 import type { AttestConfig } from '../../../src/contracts/ports/config/attestConfig.ts';
+
+test('HTTP 与 preview 限额逐项读取环境值，显式配置优先，非法上限在启动时拒绝', () => {
+  const input = { workspaceRoot: '/tmp' } as AttestConfig;
+  const env = {
+    ATTESTKERN_HTTP_HEADERS_TIMEOUT_MS: '101',
+    ATTESTKERN_HTTP_REQUEST_TIMEOUT_MS: '102',
+    ATTESTKERN_HTTP_MAX_BODY_BYTES: '2048',
+    ATTESTKERN_HTTP_STATIC_CACHE_MAX_ENTRIES: '103',
+    ATTESTKERN_HTTP_STATIC_CACHE_MAX_BYTES: '4096',
+    ATTESTKERN_PREVIEW_HEADERS_TIMEOUT_MS: '104',
+    ATTESTKERN_PREVIEW_REQUEST_TIMEOUT_MS: '105',
+    ATTESTKERN_PREVIEW_MAX_CONNECTIONS: '106',
+  };
+  const { http, preview } = ConfigSnapshotComposer.compose(input, env).limits;
+  assert.equal(http.headersTimeoutMs, 101);
+  assert.equal(http.requestTimeoutMs, 102);
+  assert.equal(http.maxBodyBytes, 2048);
+  assert.equal(http.staticCacheMaxEntries, 103);
+  assert.equal(http.staticCacheMaxBytes, 4096);
+  assert.equal(preview.headersTimeoutMs, 104);
+  assert.equal(preview.requestTimeoutMs, 105);
+  assert.equal(preview.maxConnections, 106);
+  const limits = { http: { maxBodyBytes: 1024 }, preview: { maxConnections: 1 } };
+  const explicit = ConfigSnapshotComposer.compose({ ...input, limits }, env).limits;
+  assert.equal(explicit.http.maxBodyBytes, 1024);
+  assert.equal(explicit.preview.maxConnections, 1);
+  for (const key of Object.keys(env)) {
+    for (const invalid of ['0', '1073741825']) {
+      assert.throws(() => ConfigSnapshotComposer.compose(input, { [key]: invalid }), {
+        code: ErrorCode.INVALID_ARGUMENT,
+      });
+    }
+  }
+});
 
 test('快照装配：缺省配置下写回不改变任何散点字段（未配置=走默认，默认值仍唯一在 schema）', () => {
   const input = { workspaceRoot: '/tmp' };
@@ -122,6 +157,9 @@ test('启动快照拒绝拼错的安全开关和策略档位，保留各自的�
     [ENV.allowRemotePlugins, 'true'], [ENV.egressAllowPrivate, 'yes'],
     [ENV.sandboxStrict, ''], [ENV.intentPolicy, 'disabled'],
     [ENV.shellPolicy, 'off'], [ENV.toolExposure, 'all'],
+    [ENV.memoryForgetting, 'true'], [ENV.memoryGovernance, 'false'], [ENV.embedPreload, 'yes'],
+    [ENV.modelRequestTimeoutMs, 'Infinity'], [ENV.selfVerifyTimeoutMs, '0'], [ENV.selfVerifyTimeoutMs, '0.9'],
+    [ENV.egressAllowPorts, '0,65536,2.5'], [ENV.browserEngine, 'unavailable'], [REASONING_POLICY_ENV, 'always'],
   ] as const) {
     assert.throws(() => ConfigSnapshotComposer.compose(input, { [key]: raw }), {
       code: ErrorCode.CONFIG_ERROR, message: new RegExp(key, 'u'),
@@ -131,6 +169,9 @@ test('启动快照拒绝拼错的安全开关和策略档位，保留各自的�
     const { startup } = ConfigSnapshotComposer.compose(input, {
       [ENV.shellPolicy]: shell, [ENV.allowRemotePlugins]: '0', [ENV.sandboxStrict]: '1',
       [ENV.toolExposure]: ' PLAN ', [ENV.intentPolicy]: 'enforce',
+      [ENV.memoryForgetting]: '0', [ENV.memoryGovernance]: '1', [ENV.embedPreload]: '0',
+      [ENV.modelRequestTimeoutMs]: '-1', [ENV.selfVerifyTimeoutMs]: '1.5', [ENV.egressAllowPorts]: '1,65535',
+      [ENV.browserEngine]: 'playwright', [REASONING_POLICY_ENV]: ' OFF ',
     });
     assert.equal(startup.intentPolicyMode, 'enforce');
     assert.equal(startup.flags.toolExposureMode, 'plan');

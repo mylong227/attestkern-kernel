@@ -19,6 +19,7 @@ import {
 } from '../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
 import { log } from '../../src/kernel/util/logger.ts';
 import { SelfVerifyPolicy } from '../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';
+import { ENV, KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
 import type { DecisionEngine } from '../../src/contracts/ports/decision/decisionEngine/decisionEngine.ts';
 import type { DecisionRequest } from '../../src/contracts/ports/decision/decisionEngine/decisionRequest.ts';
 import type { DecisionResponse } from '../../src/contracts/ports/decision/decisionEngine/decisionResponse.ts';
@@ -450,6 +451,20 @@ test('⑨ 同体量平局 + 决策引擎：noul 高者胜；不可用 / 抛错 /
         assert.equal(request?.questions['passTest']?.kind, 'noul');
         assert.match(request?.state ?? '', /^candidate patch \(0 chars changed\):\n/);
       }
+    }
+  });
+});
+
+test('延后检测测试命令时，候选验证使用各自工具创建时的超时', async () => {
+  await withTemp(async (dir, file) => {
+    await writeFile(join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
+    for (const timeoutMs of [2_000, 7_000]) {
+      const runner = new FakeRunner(file, [{ exitCode: 1 }, { exitCode: 1 }]);
+      const tool = KernelEnv.withSnapshot({ [ENV.selfVerifyTimeoutMs]: String(timeoutMs) }, () =>
+        new PatchCandidatesTool(dir, { runner }));
+      await KernelEnv.withSnapshot({ [ENV.selfVerifyTimeoutMs]: '9000' }, () =>
+        tool.handle(callOf('timeout', [patchOf(PLUS_LINE), patchOf(SWAPPED_LINE)]), ctxOf(dir)));
+      assert.deepEqual(runner.observed.map(item => item.timeoutMs), [timeoutMs, timeoutMs]);
     }
   });
 });

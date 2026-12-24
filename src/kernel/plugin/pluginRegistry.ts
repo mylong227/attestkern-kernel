@@ -5,7 +5,8 @@ import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
 import { BUNDLED_PLUGINS } from './bundledRegistry.ts';
 import { Manifest, type PluginDescriptor, type PluginManifest } from './manifest.ts';
 import type { PluginRegistryOptions } from "./pluginRegistry/pluginRegistryOptions.ts";
-import { registryTransport } from './registrySourcesShared.ts';
+import { registryTransports } from './registryTransportFactory.ts';
+import type { RemoteDownloader } from './registrySourcesShared.ts';
 import { PluginSignature } from './pluginSignature.ts';
 import { PluginTrustStore } from './pluginTrustStore.ts';
 import { log } from '../util/api/logging.ts';
@@ -41,14 +42,19 @@ export type { RegistrySource, RemoteDownloader, RemoteFetcher } from './registry
  */
 export class PluginRegistry {
   private readonly sources: readonly RegistrySource[];
+  private readonly download: RemoteDownloader;
+  private readonly requireSignature: boolean;
 
   public constructor(public readonly options: PluginRegistryOptions) {
     // registryUrl 缺省时落回「env 覆盖后的默认值」：env > DEFAULT_REGISTRY_URL。
     // 固化回 options，便于调用方与测试核对解析结果（接口字段为 readonly，此处做一次规范化赋值）。
     // R18（PLAN-2026-11-M E8）：缺省 registryUrl 为空 ⇒ **仅本地源**（占位域名不可达，
     // 缺省不再构造必死的 RemoteHttpSource）；显式 registryUrl / ATTESTKERN_REGISTRY_URL 才启用远程。
-    const resolvedRegistryUrl =
-      options.registryUrl ?? adapterEnvironment.raw(ENV.registryUrl) ?? DEFAULT_REGISTRY_URL;
+    const env = adapterEnvironment.current();
+    this.requireSignature = PluginSignature.required(env);
+    const transport = registryTransports.create(env);
+    this.download = options.downloader ?? transport.httpsBuffer;
+    const resolvedRegistryUrl = options.registryUrl ?? env[ENV.registryUrl] ?? DEFAULT_REGISTRY_URL;
     (options as { registryUrl: string }).registryUrl = resolvedRegistryUrl;
 
     this.sources = options.sources ?? [
@@ -60,7 +66,7 @@ export class PluginRegistry {
       ...(options.registryFile !== undefined
         ? [new FileRegistrySource(options.registryFile, options.registryBaseDir)]
         : []),
-      ...(resolvedRegistryUrl !== '' ? [new RemoteHttpSource(resolvedRegistryUrl)] : []),
+      ...(resolvedRegistryUrl !== '' ? [new RemoteHttpSource(resolvedRegistryUrl, transport.httpsJson)] : []),
     ];
   }
 
@@ -126,7 +132,7 @@ export class PluginRegistry {
     PluginSignature.assert(descriptor.manifest);
     const signature = (descriptor.manifest as { signatureEd25519?: unknown }).signatureEd25519;
     if (
-      PluginSignature.required() &&
+      (this.requireSignature || adapterEnvironment.scopedValue(ENV.pluginRequireSignature) === '1') &&
       descriptor.source === 'remote' &&
       (typeof signature !== 'string' || signature === '')
     ) {
@@ -147,9 +153,7 @@ export class PluginRegistry {
       }
       PluginRegistry.copyDirRecursive(source, target);
     } else {
-      const buffer = await (this.options.downloader ?? registryTransport.httpsBuffer)(
-        descriptor.installFrom.url,
-      );
+      const buffer = await this.download(descriptor.installFrom.url);
       const entryRel = PluginRegistry.safeEntry(descriptor.manifest.entry ?? 'index.js');
       const entryPath = join(target, entryRel);
       mkdirSync(dirname(entryPath), { recursive: true });

@@ -588,6 +588,12 @@ test('PluginRegistry：远程签名强制档 / remove / sanitizeName', async () 
     await assert.rejects(requiredRegistry.install('remote-unsigned-2'), /未带 Ed25519 签名/u);
   });
 
+  const strict = KernelEnv.withSnapshot({ ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE: '1' }, () =>
+    registryOfManifest(manifestOf('remote-strict'), 'remote'));
+  await KernelEnv.withSnapshot({ ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE: '0' }, async () => {
+    await assert.rejects(strict.install('remote-strict'), /未带 Ed25519 签名/u);
+  });
+
   const signedRegistry = registryOfManifest(signed, 'remote');
   await KernelEnv.withSnapshot({ ATTESTKERN_PLUGIN_REQUIRE_SIGNATURE: '1' }, async () => {
     await signedRegistry.install('remote-signed');
@@ -770,7 +776,7 @@ test('WorkerSpawnSpecBuilder：权限参数 / 沙箱包装 / 最小环境', () =
     session: 'session-1',
   };
   KernelEnv.withSnapshot({}, () => {
-    const spec = WorkerSpawnSpecBuilder.build(base);
+    const spec = new WorkerSpawnSpecBuilder().build(base);
     assert.equal(spec.bin, process.execPath);
     assert.deepEqual(spec.args, [
       '--permission',
@@ -784,15 +790,17 @@ test('WorkerSpawnSpecBuilder：权限参数 / 沙箱包装 / 最小环境', () =
     assert.equal(spec.env['ATTESTKERN_PLUGIN_WORKER_SESSION'], 'session-1');
     assert.equal(spec.env['ATTESTKERN_PLUGIN_ENTRY'], base.entryPath);
   });
+  const restricted = KernelEnv.withSnapshot({}, () => new WorkerSpawnSpecBuilder());
   KernelEnv.withSnapshot({ ATTESTKERN_PLUGIN_WORKER_PERMISSION: '0' }, () => {
-    const spec = WorkerSpawnSpecBuilder.build(base);
+    assert.equal(restricted.build(base).args[0], '--permission');
+    const spec = new WorkerSpawnSpecBuilder().build(base);
     assert.deepEqual(spec.args, [base.workerEntry, '--plugin-worker']);
   });
 
   const sandboxArgv = {
     wrapArgv: (argv: readonly string[]) => ({ bin: '/sandbox/bin', args: [...argv, 'extra'] }),
   };
-  const wrappedArgv = WorkerSpawnSpecBuilder.build({
+  const wrappedArgv = new WorkerSpawnSpecBuilder().build({
     ...base,
     sandbox: sandboxArgv as never,
   });
@@ -803,7 +811,7 @@ test('WorkerSpawnSpecBuilder：权限参数 / 沙箱包装 / 最小环境', () =
   const sandboxCommand = {
     wrapCommand: (inner: string) => `sandbox-run ${inner}`,
   };
-  const wrappedCommand = WorkerSpawnSpecBuilder.build({
+  const wrappedCommand = new WorkerSpawnSpecBuilder().build({
     ...base,
     sandbox: sandboxCommand as never,
   });

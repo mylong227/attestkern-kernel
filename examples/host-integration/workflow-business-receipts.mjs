@@ -27,6 +27,8 @@ const config = ConfigFactory.build({
   sandbox: new PassthroughSandbox(),
   riskAcknowledgement: 'unsafe-adapter-combination',
 });
+// 工作流需要已装配的策略与执行器。本例只用宿主绑定，不启用原生执行器。
+const ports = { ...config, native: undefined, authZenPolicy: config.authZenEvaluator };
 
 /** 宿主业务账本：订单存在与“该幂等键已确认回执”只能同事务一起出现。 */
 class HostReceipts {
@@ -152,7 +154,7 @@ const definition = (id, writes) => ({
   name: 'place-order',
   steps: [{ id, prompt: '为订单写入一条已付款发货记录', tools: ['write_file'], writes: [writes] }],
 });
-const runnerOf = (runId, binding, signal) => new WorkflowRunner(config, {
+const runnerOf = (runId, binding, signal) => new WorkflowRunner(ports, {
   persist: true, runId, ...(signal === undefined ? {} : { signal }), bindStep: () => binding,
 });
 const stepOf = (result) => result.steps[0];

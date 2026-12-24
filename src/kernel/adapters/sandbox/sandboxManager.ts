@@ -11,6 +11,8 @@ import { MacOsSeatbeltSandbox } from './macosSeatbeltSandbox.ts';
 import { WslBwrapSandbox } from './wslBwrapSandbox.ts';
 import { WindowsNativeSandbox } from './windowsNativeSandbox.ts';
 import { ContainerSandbox } from './containerSandbox.ts';
+import { ENV } from '../../../contracts/ports/config/envName.ts';
+import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 
 export type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sandboxProfile.ts';
 
@@ -52,12 +54,19 @@ export class SandboxManager {
    * @param workspaceRoot 工作区根目录（传给各策略后端作为路径白名单基准）。
    */
   public constructor(private readonly workspaceRoot: string) {
+    const env = adapterEnvironment.current();
+    const helperPath = LinuxLandlockSandbox.defaultHelperPath(env);
+    const containerEnv = {
+      [ENV.containerImage]: env[ENV.containerImage],
+      [ENV.containerBin]: env[ENV.containerBin],
+      PATH: env['PATH'],
+    };
     this.register('passthrough', () => new PassthroughSandbox());
     this.register('policy', () => new PolicySandbox({ workspaceRoot: this.workspaceRoot }));
     this.register('restricted', () => new RestrictedSandbox({ workspaceRoot: this.workspaceRoot }));
     // 原生 Windows 写隔离：策略面同 restricted，执行面走 attestkern-cli + WRITE_RESTRICTED。
     this.register('windows-native', () => new WindowsNativeSandbox(this.workspaceRoot));
-    this.register('landlock', () => new LinuxLandlockSandbox(this.workspaceRoot));
+    this.register('landlock', () => new LinuxLandlockSandbox(this.workspaceRoot, { helperPath }));
     this.register('bwrap', () => new LinuxBwrapSandbox(this.workspaceRoot));
     this.register('unshare', () => new LinuxUnshareSandbox(this.workspaceRoot));
     this.register('seatbelt', () => new MacOsSeatbeltSandbox(this.workspaceRoot));
@@ -65,7 +74,7 @@ export class SandboxManager {
     this.register('wsl-bwrap', () => new WslBwrapSandbox(this.workspaceRoot));
     // P2-2：容器沙箱（可选档、非默认）。Docker/Podman 需外部安装；缺运行时/镜像由后端自身 fail-closed，
     // 绝不回退 policy 冒充隔离。默认镜像 node:22-alpine，可用 ATTESTKERN_CONTAINER_IMAGE 覆盖。
-    this.register('container', () => new ContainerSandbox({ workspaceRoot: this.workspaceRoot }));
+    this.register('container', () => new ContainerSandbox({ workspaceRoot: this.workspaceRoot }, containerEnv));
   }
 
   /** 注册后端（工厂延迟实例化，避免无谓构造）。

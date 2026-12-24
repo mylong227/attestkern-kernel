@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import type { PluginApplyContext } from '../../../../src/contracts/ports/plugin/pluginApplyContext.ts';
+import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
@@ -210,6 +211,20 @@ test('meta：权限原样带入；未声明权限时为 undefined', () => {
   const withoutPermissions = pluginOf();
   assert.equal(withoutPermissions.meta.name, 'demo-plugin');
   assert.equal(withoutPermissions.meta.permissions, undefined);
+});
+
+test('延后启用远程插件仍按构造时的 OS 沙箱要求，显式配置优先', async () => {
+  const strict = KernelEnv.withSnapshot({}, () => pluginOf({ requireOsSandbox: undefined }));
+  const relaxed = KernelEnv.withSnapshot({ [ENV.pluginRequireOsSandbox]: '0' }, () =>
+    pluginOf({ requireOsSandbox: undefined }));
+  const override = KernelEnv.withSnapshot({ [ENV.pluginRequireOsSandbox]: '0' }, () =>
+    pluginOf({ requireOsSandbox: true }));
+  await KernelEnv.withSnapshot({ [ENV.pluginRequireOsSandbox]: '0' }, async () => {
+    await assert.rejects(strict.apply(contextOf(new ToolRegistry())), /SANDBOX_UNAVAILABLE/u);
+    await assert.rejects(override.apply(contextOf(new ToolRegistry())), /SANDBOX_UNAVAILABLE/u);
+  });
+  await KernelEnv.withSnapshot({ [ENV.pluginRequireOsSandbox]: '1' }, () => apply(relaxed, new ToolRegistry()));
+  assert.equal(harness.instances.length, 1);
 });
 
 test('apply：缺省要求 OS 沙箱 ⇒ 无 wrapArgv/wrapCommand 时 fail-closed', async () => {

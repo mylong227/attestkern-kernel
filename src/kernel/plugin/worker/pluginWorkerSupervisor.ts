@@ -17,7 +17,8 @@ import { ProcessTreeKiller } from '../../adapters/tool/api/process.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { log } from '../../util/api/logging.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
-import { PluginWorkerMetrics } from './pluginWorkerMetrics.ts';
+import type { PluginWorkerCounters } from './pluginWorkerCounters.ts';
+import type { PluginWorkerMetricsSnapshot } from './pluginWorkerMetrics.ts';
 import type { PluginWorkerSupervisorOptions } from "./pluginWorkerSupervisor/pluginWorkerSupervisorOptions.ts";
 import type { WorkerCapabilityBroker } from './workerCapabilityBroker.ts';
 import { WorkerSpawnSpecBuilder } from './workerSpawnSpecBuilder.ts';
@@ -73,8 +74,13 @@ export class PluginWorkerSupervisor {
 
   /**
    * @param options 插件/Worker 配置。
+   * @param metrics 宿主的计数实例，Worker 重启时沿用。
    */
-  public constructor(private readonly options: PluginWorkerSupervisorOptions) {
+  public constructor(
+    private readonly options: PluginWorkerSupervisorOptions,
+    private readonly metrics: PluginWorkerCounters,
+    private readonly spawnSpec = new WorkerSpawnSpecBuilder(),
+  ) {
     this.callTimeoutMs = options.callTimeoutMs ?? PluginWorkerLimits.DEFAULT_CALL_TIMEOUT_MS;
     this.activationTimeoutMs =
       options.activationTimeoutMs ?? PluginWorkerLimits.DEFAULT_ACTIVATION_TIMEOUT_MS;
@@ -82,6 +88,11 @@ export class PluginWorkerSupervisor {
     this.exitPromise = new Promise<void>((resolve) => {
       this.exitResolve = resolve;
     });
+  }
+
+  /** 读取此宿主内同名插件的累计值。 */
+  public snapshot(): PluginWorkerMetricsSnapshot {
+    return this.metrics.snapshot(this.options.pluginName);
   }
 
   /**
@@ -95,7 +106,7 @@ export class PluginWorkerSupervisor {
     try {
       await this.request('plugin.activate', {}, this.activationTimeoutMs);
       this.state = 'ready';
-      PluginWorkerMetrics.record(this.options.pluginName, 'activation');
+      this.metrics.record(this.options.pluginName, 'activation');
     } catch (error) {
       this.fail(`ACTIVATION_TIMEOUT: ${ErrorMessage.of(error)}`);
       throw error;
@@ -120,11 +131,11 @@ export class PluginWorkerSupervisor {
       context: { sessionId: context.sessionId, workspaceRoot: context.workspaceRoot },
     };
     try {
-      PluginWorkerMetrics.record(this.options.pluginName, 'call');
+      this.metrics.record(this.options.pluginName, 'call');
       const result = (await this.request('tool.invoke', params, this.callTimeoutMs)) as ToolResult;
       return result;
     } catch (error) {
-      PluginWorkerMetrics.record(this.options.pluginName, 'failure');
+      this.metrics.record(this.options.pluginName, 'failure');
       const message = ErrorMessage.of(error);
       return { callId: call.id, ok: false, error: `插件调用失败: ${String(message)}` };
     }
@@ -162,7 +173,7 @@ export class PluginWorkerSupervisor {
     this.state = 'stopped';
     log.info('plugin.worker.metrics', {
       plugin: this.options.pluginName,
-      ...PluginWorkerMetrics.snapshot(this.options.pluginName),
+      ...this.snapshot(),
     });
   }
 
@@ -173,7 +184,7 @@ export class PluginWorkerSupervisor {
   private async spawnWorker(): Promise<void> {
     const workerEntry =
       this.options.workerEntry ?? fileURLToPath(new URL('./pluginWorkerMain.mjs', import.meta.url));
-    const spec = WorkerSpawnSpecBuilder.build({
+    const spec = this.spawnSpec.build({
       entryPath: this.options.entryPath,
       pluginName: this.options.pluginName,
       workerEntry,
@@ -417,7 +428,7 @@ export class PluginWorkerSupervisor {
   private fail(reason: string): void {
     if (this.state === 'failed' || this.state === 'stopped') return;
     this.state = 'failed';
-    PluginWorkerMetrics.record(this.options.pluginName, 'crash');
+    this.metrics.record(this.options.pluginName, 'crash');
     this.readyReject?.(new Error(reason));
     for (const [id, entry] of this.pending) {
       this.pending.delete(id);

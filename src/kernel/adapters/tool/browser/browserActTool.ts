@@ -9,6 +9,7 @@ import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResul
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ENV } from '../../../../contracts/ports/config/envName.ts';
 import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
+import { BrowserNavigationGuard } from '../../browser/browserNavigationGuard.ts';
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import { log } from '../../../util/api/logging.ts';
 import { runtimeLimits } from '../../../util/api/limits.ts';
@@ -74,6 +75,7 @@ export class BrowserActTool {
   private owned: (BrowserActionPort & { close(): Promise<void> }) | undefined;
   /** CDP 回退执行体（Playwright 不可用/启动失败时懒建）。 */
   private cdp: BrowserSession | undefined;
+  private readonly navigation: BrowserNavigationGuard;
   /** 是否已切到 CDP 回退（后续动作直接走 CDP，避免每次先撞一次 Playwright 失败）。 */
   private usingCdp: boolean;
   /** 空闲关闭定时器。 */
@@ -85,6 +87,7 @@ export class BrowserActTool {
    * @param options 注入执行体与空闲关闭时间。
    */
   public constructor(private readonly options: BrowserActToolOptions = {}) {
+    this.navigation = new BrowserNavigationGuard(options);
     this.usingCdp = options.session === undefined && adapterEnvironment.raw(ENV.browserEngine) === 'cdp';
   }
 
@@ -200,8 +203,7 @@ export class BrowserActTool {
           ? { launchTimeoutMs: limits.launchTimeoutMs }
           : {}),
         ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
-        ...(this.options.ssrf !== undefined ? { ssrf: this.options.ssrf } : {}),
-      });
+      }, this.navigation);
     }
     request.signal?.throwIfAborted();
     return this.cdp.act(request);
@@ -226,9 +228,8 @@ export class BrowserActTool {
           ? { actionTimeoutMs: limits.actionTimeoutMs }
           : {}),
         ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
-        ...(this.options.ssrf !== undefined ? { ssrf: this.options.ssrf } : {}),
         ...(this.options.chromiumSandbox !== undefined ? { chromiumSandbox: this.options.chromiumSandbox } : {}),
-      });
+      }, this.navigation);
     }
     return this.owned;
   }

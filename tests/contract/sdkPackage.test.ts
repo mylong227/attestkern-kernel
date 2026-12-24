@@ -14,9 +14,18 @@ const runConsumer = async (script: string, inspect?: (stderr: string) => void): 
     // 模拟本地链接安装，交给宿主进程的 Node 按 package.json#exports 解析包名。
     const scope = join(consumer, 'node_modules', '@attestkern');
     await mkdir(scope, { recursive: true });
-    await symlink(join(import.meta.dirname, '../..'), join(scope, 'kernel'), 'junction');
+    const root = join(import.meta.dirname, '../..');
+    await symlink(root, join(scope, 'kernel'), 'junction');
     const fixture = new URL(`../fixtures/sdk-consumer/${script}`, import.meta.url);
     await copyFile(fixture, join(consumer, script));
+    if (script.endsWith('.mts')) {
+      // 在包外只解析构建产物的声明，避免仓内源码掩盖类型导出缺失。
+      await execute(process.execPath, [
+        join(root, 'node_modules/typescript/bin/tsc'), '--noEmit', '--strict', '--exactOptionalPropertyTypes',
+        '--module', 'NodeNext', '--target', 'ES2023', '--typeRoots', join(root, 'node_modules/@types'),
+        '--types', 'node', script,
+      ], { cwd: consumer, timeout: 60_000 });
+    }
     const { stdout, stderr } = await execute(process.execPath, [script], {
       cwd: consumer,
       env: { ...process.env, ATTESTKERN_LOG_LEVEL: 'info' },
@@ -30,9 +39,17 @@ const runConsumer = async (script: string, inspect?: (stderr: string) => void): 
   }
 };
 
+test('包外宿主按迁移表切换四个旧入口，默认工作流步骤仍能执行', async () => {
+  assert.deepEqual(await runConsumer('legacyEntries.mts'), { status: 'done' });
+}, 100_000);
+
 test('包外宿主从顶层 SDK 解析配置，保留显式覆盖并拒绝非法值', async () => {
   const result = await runConsumer('config.mjs');
   assert.deepEqual(result, { defaultSteps: 0, configuredSteps: 7, explicitSteps: 0 });
+}, 40_000);
+
+test('包外调用方经 /runtime 解析 SDK 传出的 HTTP 和预览限额，显式值优先且越界拒绝', async () => {
+  assert.deepEqual(await runConsumer('hostLimits.mjs'), { http: 5, preview: 3 });
 }, 40_000);
 
 test('包外宿主按需加载可选实现，缺少语言服务器和 FFmpeg 时报告失败', async () => {
