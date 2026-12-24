@@ -273,6 +273,17 @@ npm run verify:types && npm run verify:static && npm run verify:surface && npm r
 
 未重跑完整 `npm run verify`，未发布包，未核验外部项目。四个旧入口的[分组记录](API_CONSUMERS.md#替代与弃用版本)中尚无同时具备替代发布与弃用公告的批次。5.5 继续跟踪兼容期和使用方迁移。
 
+### 阶段 5 内部薄转发退役与 ENV 归位
+
+2026-12-24 在 Windows 原工程按依赖顺序完成两批清理，未删改任何公开导出、`package.json` 导出子路径或稳定 SDK 签名。
+
+- 提交 `3c44da0a`（上一提交 `971055e9`）：删除 23 个只做转发的内部文件与 1 个带环境解析的兼容壳，共 24 个文件。所有仓内消费者直接指向真源：`src/foundation/`、`src/contracts/`。`ToolIntentPolicy` 的 env 模式解析由契约表 `ENV.intentPolicy` 与启动层 `ConfigSnapshotComposer` 负责，测试不再改真实进程环境。`src/runtimePublic.ts`、`src/receipts.ts` 等公开入口的导出名保持不变，仅更新内部来源。`docs/WIRING.md` 的旧零入边行、`defaults/offpath-policy.json` 的 4 条旧路径已移除；`docs/SECURITY.md` 的实现路径更新为 `src/kernel/util/toolIntentPolicy.ts` 与启动解析器。覆盖率探针改为从真源加载，未增加豁免。
+- 提交 `0288c9df`：`ENV`、`EnvName` 的读取方共 35 个文件改从 `src/contracts/ports/config/envName.ts` 导入，移除 `src/kernel/config/kernelEnv.ts` 的兼容 re-export，仅保留唯一环境读取类；同时删除 `contextPolicyConfigValidator.ts`、`repoMapInjector.ts`、`retrievalContextSupply.ts` 三个实现类上的过渡类型 re-export，3 个测试改从 `src/contracts/ports/context/...` 直接导入。行为与配置优先级未变。
+- 测试侧：`maintenanceRunner.test.ts` 的 schedule 用例不再在 fake interval 中同步触发整个维护巡检，只记录周期并补测无配置段时取 env 间隔；避免并行负载下巡检 I/O 放大造成的 30 秒超时。未调整任何超时或覆盖率门槛。
+- `npm run arch:update` 同步了 `docs/ARCHITECTURE.md` 依赖快照（3,248 个源码文件、运行时与含类型图均 0 环、跨层违规 0）；`defaults/v8-ignore-index.json` 仅重定位 2 行因注释/import 变动漂移的豁免位置，条数不变（334）。
+- 2026-12-24 18:42–18:55 在本树运行完整 `npm run verify`，整链退出 **0**（默认并行，日志 `.tmp/verify-post-facades.log`）。类型与静态（boundary/arch/style/god/maturity/wiring/offpath/test:hygiene/drift 20 项均过）、build、一致性 75 项确认 39 个预期失败、16 个变异全部 KILLED 且删守卫反向检查通过；常规测试 1,113 个文件、8,039 项通过、3 项跳过（耗时 561.14 秒）；语句 99.40%、分支 98.02%、函数 99.06%、行 99.64%；压力测试 9 个文件 24 项通过（20.64 秒）；`verify:surface` 通过，稳定 SDK 60 个符号、613 条声明与快照一致。测试总数较上一基线少 1 项，是退役 facade 的重复探针与 identity 断言随文件删除，未删其他行为用例；后续已补回被误删的 `foundation/concurrency/pendingRequests/pendingEntry.ts` 探针（util harness 由 172→165），该单文件定向重跑 3 个入口 harness 退出 0，未改变行为覆盖要求。
+- 仍未完成（需发布或外部输入）：`alpha.66` 仅为候选提交 `900ef1bf`，未发布、未打 tag；5.5 的四个公开子路径与旧导入全部保留，兼容期未开始；6.3 的 PR 复核 2026-12-24 再次查询 GitHub，仍为 20 个 PR（#1 早于架构改造、其余 19 个为依赖或 CI 更新），真实功能样本仍为 0。
+
 ### 运行时核心与基础层解耦
 
 相对 `1272cadc`，核心到 `kernel-util` 的 107 条引用（95 条运行时、12 条类型）与基础层到 `contracts` 的 19 条类型引用均降至 0。原有跨模块内部路径与模块环保持为 0。
