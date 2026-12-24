@@ -1,5 +1,7 @@
 ## 0.1.0-alpha.66 — 2026-12-24
 
+> 发布回执（2026-12-24）：registry 回读 `alpha` → `0.1.0-alpha.66`；`latest` → `0.1.0-alpha.63`。
+
 ### 2026-12-24 · 工作流入口
 
 - 修复从 `/runtime` 切换到 `/embed` 后，未指定 `bindStep` 时默认步骤无法执行的问题。两个入口共用 `WorkflowRunner(ports, options?)`，宿主无需提供内部子任务工厂。原有导入继续可用。
