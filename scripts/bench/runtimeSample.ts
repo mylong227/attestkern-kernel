@@ -40,6 +40,7 @@ class RuntimeSample {
 
   private async turns(sdk: Sdk, workspaceRoot: string) {
     let calls = 0;
+    const createStart = performance.now();
     const kernel = await sdk.AttestKernel.create({
       workspaceRoot,
       model: {
@@ -59,6 +60,7 @@ class RuntimeSample {
       maxSteps: 3,
     });
     try {
+      const createMs = performance.now() - createStart;
       const before = memory();
       const sessions = new Set<string>();
       const times: number[] = [];
@@ -72,7 +74,7 @@ class RuntimeSample {
         sessions.add(result.sessionId);
       }
       assert.equal(sessions.size, times.length);
-      return { firstMs: times[0], turnMs: times.slice(3), calls, before, after: memory() };
+      return { createMs, firstMs: times[0], turnMs: times.slice(3), calls, before, after: memory() };
     } finally {
       // 两版都在下一轮事件循环预热工作区。释放前等待已排队的任务，避免串入索引计数。
       await new Promise<void>((resolve) => setImmediate(resolve));
