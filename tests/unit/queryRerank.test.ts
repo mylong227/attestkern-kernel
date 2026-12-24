@@ -10,10 +10,8 @@ import type { RetrievalPort } from '../../src/contracts/ports/retrieval/retrieva
 import type { BudgetDegradeSignal } from '../../src/contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
 import type { ModelPort } from '../../src/index.ts';
 import { ModelReranker } from '../../src/kernel/context/modelReranker.ts';
-import {
-  RetrievalContextSupply,
-  type RetrievalSupplyReport,
-} from '../../src/kernel/context/retrievalContextSupply.ts';
+import { RetrievalContextSupply } from '../../src/kernel/context/retrievalContextSupply.ts';
+import type { RetrievalSupplyReport } from '../../src/contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalSupplyReport.ts';
 import type { SessionEvent } from '../../src/index.ts';
 
 const userEvent = (content: string): SessionEvent =>

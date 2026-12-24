@@ -6,10 +6,6 @@ import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
 
 /** 自动降档时的载荷形态：只保留 Top-1 的完整符号大纲。 */
 const DEGRADE_PAYLOAD_SHAPE = 'degrade' as const;
-// 阶段4-d-3-c（ADR-007 第 2 类）：装配项契约归 contracts 真源；旧路径已物理迁移，
-// 本文件保留 re-export 兼容外部/测试路径（阶段5退役）。
-export type { RepoMapInjectorOptions } from '../../contracts/ports/context/repoMapInjectorFactoryPort/repoMapInjectorOptions.ts';
-
 import type { RepoMapInjectorOptions } from '../../contracts/ports/context/repoMapInjectorFactoryPort/repoMapInjectorOptions.ts';
 
 /**

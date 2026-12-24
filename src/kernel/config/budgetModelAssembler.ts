@@ -6,7 +6,8 @@ import { CostBudgetDegradeAdapter, DEFAULT_FALLBACK_PRICE, RoutePricing, RouterE
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { log } from '../util/api/logging.ts';
 import { configBuilder, type ConfigBuilder } from './configBuilder.ts';
-import { ENV, KernelEnv } from './kernelEnv.ts';
+import { KernelEnv } from './kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
 import { CostBudgetProjection } from './slices/costBudgetProjection.ts';
 
 export class BudgetModelAssembler {

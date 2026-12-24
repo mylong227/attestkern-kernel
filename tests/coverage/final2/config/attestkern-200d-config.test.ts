@@ -29,7 +29,8 @@ import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEve
 import { ConfigBuilder } from '../../../../src/kernel/config/configBuilder.ts';
 import { ConfigFactory } from '../../../../src/kernel/config/configFactory.ts';
 import { ConfigFile } from '../../../../src/kernel/config/configFile.ts';
-import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
 import { MediaConfigResolver } from '../../../../src/kernel/config/mediaConfigResolver.ts';
 import { MemoryStackAssembler } from '../../../../src/kernel/config/memoryStackAssembler.ts';
 import { PluginStackAssembler } from '../../../../src/kernel/config/pluginStackAssembler.ts';

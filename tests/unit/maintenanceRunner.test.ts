@@ -130,9 +130,8 @@ test('summarize / formatBytes：一行人话（数字口径钉住）', () => {
 test('schedule：配置段 intervalHours 高于 env / unref 不挡退出', () => {
   const calls: number[] = [];
   const originalSetInterval = globalThis.setInterval;
-  const fakeSetInterval = ((handler: () => void, ms: number) => {
+  const fakeSetInterval = ((_handler: () => void, ms: number) => {
     calls.push(ms);
-    handler();
     return { unref: (): void => undefined } as unknown as NodeJS.Timeout;
   }) as typeof setInterval;
   globalThis.setInterval = fakeSetInterval;
@@ -144,6 +143,12 @@ test('schedule：配置段 intervalHours 高于 env / unref 不挡退出', () =>
     );
     assert.equal(calls[0], 9 * 60 * 60 * 1000, '配置段 intervalHours 高于 env');
     assert.ok(timer !== undefined);
+    const envTimer = MaintenanceRunner.schedule(
+      () => MaintenanceRunner.run({}),
+      { ATTESTKERN_MAINTENANCE_INTERVAL_HOURS: '2' },
+    );
+    assert.equal(calls[1], 2 * 60 * 60 * 1000, '无配置段时取 env');
+    assert.ok(envTimer !== undefined);
   } finally {
     globalThis.setInterval = originalSetInterval;
   }

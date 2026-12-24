@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { ENV, KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../src/contracts/ports/config/envName.ts';
 import { BrowserNavigationGuard } from '../../../src/kernel/adapters/browser/browserNavigationGuard.ts';
 import { ShellCommandPolicy } from '../../../src/kernel/adapters/tool/shell/shellCommandPolicy.ts';
 import { LinuxLandlockSandbox } from '../../../src/kernel/adapters/sandbox/linuxLandlockSandbox.ts';

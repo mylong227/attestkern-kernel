@@ -14,7 +14,8 @@ import { ConfigSnapshotComposer } from '../composition/configSnapshotComposer.ts
 import { ConfigBuilder } from './configBuilder.ts';
 import { ConfigPathResolver } from './configPathResolver.ts';
 import { CorePortsAssembler } from './corePortsAssembler.ts';
-import { KernelEnv, ENV } from './kernelEnv.ts';
+import { KernelEnv } from './kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
 import { MediaStackAssembler } from './mediaStackAssembler.ts';
 import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { SkillStackAssembler } from './skillStackAssembler.ts';

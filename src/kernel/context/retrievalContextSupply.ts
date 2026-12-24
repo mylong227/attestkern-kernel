@@ -12,11 +12,6 @@ import { RetrievalPoisoningGate } from '../util/api/retrieval.ts';
 import { RetrievalFusion } from '../retrieval/retrievalFusion.ts';
 import { log } from '../util/api/logging.ts';
 import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';
-// 阶段4-d-3（ADR-007 第 2 类）：装配项/审计报告契约归 contracts 真源，实现只消费；
-// 旧类型文件已物理迁移，本文件保留 re-export 兼容外部/测试路径（阶段5退役）。
-export type { RetrievalContextSupplyOptions } from '../../contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalContextSupplyOptions.ts';
-export type { RetrievalSupplyReport } from '../../contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalSupplyReport.ts';
-
 import type { RetrievalContextSupplyOptions } from '../../contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalContextSupplyOptions.ts';
 import type { RetrievalSupplyReport } from '../../contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalSupplyReport.ts';
 

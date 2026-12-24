@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ENV } from '../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../src/contracts/ports/config/envName.ts';
 import { egressPolicy } from '../../src/kernel/security/egressPolicy.ts';
 import { SsrfPolicy } from '../../src/kernel/security/ssrfPolicy.ts';
 

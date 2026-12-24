@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import type { PluginApplyContext } from '../../../../src/contracts/ports/plugin/pluginApplyContext.ts';
-import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';

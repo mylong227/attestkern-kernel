@@ -14,7 +14,8 @@ import { ApprovalSuspendPolicy } from '../core/approvalSuspendPolicy.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
 import type { RuntimeStartupPolicy } from '../../contracts/ports/runtime/runtimeStartupPolicy.ts';
 import { ConfigSnapshotComposer } from './configSnapshotComposer.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
 import { sharedRepoMapEnginePool } from '../context/repoMap/repoMapEnginePool.ts';
 import { FilesystemInstructionReader } from '../context/projectInstructions/filesystemInstructionReader.ts';
 import {

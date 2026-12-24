@@ -15,7 +15,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'vitest';
 
 import { FileLongTermMemory } from '../../../../src/kernel/adapters/memory/fileLongTermMemory.ts';
-import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
 import type { TextCodec } from '../../../../src/kernel/adapters/memory/aesGcmTextCodec.ts';
 import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
 

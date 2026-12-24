@@ -12,7 +12,8 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
-import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
 
 const core = vi.hoisted(() => ({
   spawn: vi.fn(),

@@ -20,7 +20,7 @@ import { MaintenanceRunner } from '../../../../src/kernel/maintenance/maintenanc
 import { ServeInstance } from '../../../../src/kernel/maintenance/serveInstance.ts';
 import { SessionGc } from '../../../../src/kernel/maintenance/sessionGc.ts';
 import { SessionStorageLocation } from '../../../../src/kernel/maintenance/sessionStorageLocation.ts';
-import { ENV } from '../../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
 import { AttestHome } from '../../../../src/kernel/util/attestHome.ts';
 
 const roots: string[] = [];

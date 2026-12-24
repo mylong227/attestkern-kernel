@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ENV } from '../../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
 import type { RuntimeFlags } from '../../../../src/kernel/core/runtimeFlags.ts';
 import { runtimePolicyResolver } from '../../../../src/kernel/config/runtimePolicyResolver.ts';
 

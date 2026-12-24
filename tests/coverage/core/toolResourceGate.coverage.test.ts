@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { ToolResourceDomainBinding } from '../../../src/contracts/ports/tool/toolResourceDomains.ts';
-import { ENV } from '../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../src/contracts/ports/config/envName.ts';
 import { ToolResourceGate } from '../../../src/kernel/core/toolResourceGate.ts';
 import { LockError } from '../../../src/foundation/concurrency/lockError.ts';
 

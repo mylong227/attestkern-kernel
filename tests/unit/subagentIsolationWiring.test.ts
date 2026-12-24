@@ -11,7 +11,8 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { ConfigSnapshotComposer } from '../../src/kernel/composition/configSnapshotComposer.ts';
-import { ENV, KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../src/contracts/ports/config/envName.ts';
 import type { AttestConfig } from '../../src/contracts/ports/config/attestConfig.ts';
 import { SubagentRuntimeFactory } from '../../src/kernel/composition/subagentRuntimeFactory.ts';
 import { SubagentTool } from '../../src/kernel/autonomy/tools/workflow/subagentTool.ts';

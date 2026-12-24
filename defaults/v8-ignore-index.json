@@ -1521,7 +1521,7 @@
   },
   {
     "file": "src/kernel/config/configError/skillManifestGuard.ts",
-    "line": 21,
+    "line": 22,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config/configError",
@@ -1571,7 +1571,7 @@
   },
   {
     "file": "src/kernel/config/kernelEnv.ts",
-    "line": 43,
+    "line": 39,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",
@@ -1611,7 +1611,7 @@
   },
   {
     "file": "src/kernel/config/semanticRecallConfigValidator.ts",
-    "line": 33,
+    "line": 34,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",

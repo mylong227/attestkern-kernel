@@ -9,10 +9,8 @@ import type { RetrievalPort } from '../../src/contracts/ports/retrieval/retrieva
 import type { BudgetDegradeSignal } from '../../src/contracts/ports/model/budgetDegrade/budgetDegradeSignal.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { RETRIEVAL_SUPPLY_MARKER } from '../../src/contracts/ports/context/retrievalContextPort.ts';
-import {
-  RetrievalContextSupply,
-  type RetrievalSupplyReport,
-} from '../../src/kernel/context/retrievalContextSupply.ts';
+import { RetrievalContextSupply } from '../../src/kernel/context/retrievalContextSupply.ts';
+import type { RetrievalSupplyReport } from '../../src/contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalSupplyReport.ts';
 import { RetrievalSupplyFormat } from '../../src/kernel/core/turn/retrievalSupplyFormat.ts';
 import { RetrievalContextConfigValidator } from '../../src/kernel/config/retrievalContextConfigValidator.ts';
 import { TaskQueryDeriver } from '../../src/foundation/taskQueryDeriver.ts';

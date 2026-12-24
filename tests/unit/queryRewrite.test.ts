@@ -10,10 +10,8 @@ import type { RetrievalPort } from '../../src/contracts/ports/retrieval/retrieva
 import type { FileConfig } from '../../src/kernel/config/configFile.ts';
 import type { ModelPort } from '../../src/index.ts';
 import { ModelQueryRewriter } from '../../src/kernel/context/modelQueryRewriter.ts';
-import {
-  RetrievalContextSupply,
-  type RetrievalSupplyReport,
-} from '../../src/kernel/context/retrievalContextSupply.ts';
+import { RetrievalContextSupply } from '../../src/kernel/context/retrievalContextSupply.ts';
+import type { RetrievalSupplyReport } from '../../src/contracts/ports/context/retrievalContextSupplyFactoryPort/retrievalSupplyReport.ts';
 import { RetrievalContextConfigValidator } from '../../src/kernel/config/retrievalContextConfigValidator.ts';
 import { TaskQueryDeriver } from '../../src/foundation/taskQueryDeriver.ts';
 import { LongMemEval } from '../../src/kernel/eval/longMemEval.ts';

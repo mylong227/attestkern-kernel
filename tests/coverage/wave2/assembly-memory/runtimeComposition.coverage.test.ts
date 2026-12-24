@@ -23,7 +23,8 @@ import {
   type ToolPort,
 } from '../../../../src/index.ts';
 import { AdapterCombinationGuard } from '../../../../src/embed.ts';
-import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
 import type { EvolutionController, SkillRestorePlan } from '../../../../src/contracts/ports/runtime/evolution.ts';
 import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
 import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';

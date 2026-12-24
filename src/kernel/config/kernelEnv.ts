@@ -14,10 +14,6 @@ import { childProcessEnvironment } from './childProcessEnvironment.ts';
  * 读取**不缓存**：测试与宿主仍可在运行期改 `process.env`（既有判据依赖这一点）；
  * 启动层通过 `KernelEnv.capture()` 固定环境，适配器只保存自己需要的策略值。
  */
-/** 阶段3步骤3.4-c3-b：环境变量名登记表归契约层；旧路径保留兼容 facade，阶段5退役。 */
-export { ENV } from '../../contracts/ports/config/envName.ts';
-export type { EnvName } from '../../contracts/ports/config/envName.ts';
-
 const environmentContext = new AsyncLocalStorage<NodeJS.ProcessEnv>();
 
 /** 环境快照入口：全仓唯一允许直接读 `process.env` 的类。 */

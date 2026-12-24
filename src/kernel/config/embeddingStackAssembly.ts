@@ -9,7 +9,8 @@ import type { EmbeddingPort } from '../../contracts/ports/model/embedding/embedd
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { log } from '../util/api/logging.ts';
-import { KernelEnv, ENV } from './kernelEnv.ts';
+import { KernelEnv } from './kernelEnv.ts';
+import { ENV } from '../../contracts/ports/config/envName.ts';
 
 /**
  * 嵌入栈装配（R7 上帝类收口，从 `ConfigFactory` 按职责缝外移）：语义召回的

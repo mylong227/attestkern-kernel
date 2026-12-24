@@ -19,7 +19,8 @@ import {
 } from '../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
 import { log } from '../../src/kernel/util/logger.ts';
 import { SelfVerifyPolicy } from '../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';
-import { ENV, KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../src/contracts/ports/config/envName.ts';
 import type { DecisionEngine } from '../../src/contracts/ports/decision/decisionEngine/decisionEngine.ts';
 import type { DecisionRequest } from '../../src/contracts/ports/decision/decisionEngine/decisionRequest.ts';
 import type { DecisionResponse } from '../../src/contracts/ports/decision/decisionEngine/decisionResponse.ts';

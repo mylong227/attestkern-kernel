@@ -72,5 +72,3 @@ export class ContextPolicyConfigValidator {
     };
   }
 }
-/** 值对象真源已迁 contracts/ports/config（阶段4-d-6-a，ADR-007）；此处 re-export 为过渡委托（阶段5退役）。 */
-export type { ResolvedContextPolicy } from "../../contracts/ports/config/resolvedContextPolicy.ts";

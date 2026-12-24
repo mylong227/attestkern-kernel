@@ -1,5 +1,5 @@
 import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS } from "../configFieldSpecs.ts";
-import { ENV } from "../kernelEnv.ts";
+import { ENV } from "../../../contracts/ports/config/envName.ts";
 import { SLICE_OWNED_FILE_KEYS } from "./configSliceFieldGuard.ts";
 
 export const isPlainObject = (value: unknown): value is Record<string, unknown> =>

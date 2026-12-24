@@ -13,7 +13,8 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 import { WebFetchTool } from '../../../../src/kernel/adapters/tool/web/webFetchTool.ts';
-import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 

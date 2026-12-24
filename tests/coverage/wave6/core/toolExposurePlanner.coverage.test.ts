@@ -11,7 +11,7 @@ import { test } from 'vitest';
 import { ToolExposurePlanner } from '../../../../src/kernel/core/toolExposurePlanner.ts';
 import { TextCatalog } from '../../../../src/kernel/util/textCatalog.ts';
 import { ToolExposureLexicon, toolExposureLexicon } from '../../../../src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts';
-import { ENV } from '../../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
 import type { ToolCategory } from '../../../../src/kernel/core/toolExposurePlanner/toolCategory.ts';
 import type { ToolDefinition } from '../../../../src/contracts/ports/tool/tool/toolDefinition.ts';
 

@@ -16,7 +16,8 @@ import { configFile } from '../../../src/kernel/config/configFile.ts';
 import { ConfigSections } from '../../../src/contracts/ports/config/configSections.ts';
 import { ConfigFactory, type AttestConfig } from '../../../src/kernel/config/configFactory.ts';
 import { Runtime } from '../../../src/kernel/composition/runtime.ts';
-import { ENV, KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../src/contracts/ports/config/envName.ts';
 import { adapterEnvironment } from '../../../src/kernel/config/api/adapterEnvironment.ts';
 import { AdapterCombinationGuard } from '../../../src/embed.ts';
 

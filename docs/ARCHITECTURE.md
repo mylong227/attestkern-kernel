@@ -33,7 +33,7 @@ contracts   src/contracts      端口、类型和错误契约
 
 | 入口 | 类 / 位置 | 纪律 |
 | ---- | --------- | ---- |
-| 配置 | `KernelEnv`、`ENV`、`ConfigSections` | `src` 中只有 `src/kernel/config/kernelEnv.ts` 可直接读取 `process.env`。变量名由 `ENV` 登记。`CONFIG_SECTION_KEYS` 将 `ResolvedConfig` 映射到只读分区，归属由 `tests/unit/configSections.test.ts` 校验。用 `npm run boundary:check` 和 `npm run drift:check` 检查越界读取。 |
+| 配置 | `KernelEnv`、`ENV`（契约层）、`ConfigSections` | `src` 中只有 `src/kernel/config/kernelEnv.ts` 可直接读取 `process.env`。变量名由 `ENV` 在契约层登记。`CONFIG_SECTION_KEYS` 将 `ResolvedConfig` 映射到只读分区，归属由 `tests/unit/configSections.test.ts` 校验。用 `npm run boundary:check` 和 `npm run drift:check` 检查越界读取。 |
 | 工具副作用 | `StepToolExecutor`（`src/kernel/core/stepToolExecutor.ts`） | 经 `ToolGate` 审批和沙箱裁决，再检查授权与 CTA。拒绝和异常均需返回配对结果。 |
 | 非工具副作用 | `EffectExecutor`（`src/kernel/core/effects/effectExecutor.ts`） | 长时程验证 / workflow 隔离提交统一走“裁决 → 审计 → 执行”；拒绝抛 `EffectDeniedError` |
 | 会话 | `Session` + `SessionStateStore`（`src/kernel/core/session/`） | 身份 / 跨回合状态 / 回合计数 / close 生命周期 / 当前回合租约由 Agent 持有，无静态可变状态 |
@@ -167,7 +167,7 @@ R1–R5 的执行路径与边界：
 | entry | 16 | 1,036 | 0 | 352 |
 | contracts | 858 | 18,611 | 42 | 0 |
 | foundation | 63 | 3,890 | 9 | 0 |
-| kernel | 2062 | 166,058 | 2214 | 787 |
+| kernel | 2062 | 166,050 | 2213 | 794 |
 | protocols | 250 | 16,924 | 157 | 98 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -183,12 +183,12 @@ R1–R5 的执行路径与边界：
 | 来源 | 依赖目标（运行时 / 类型） |
 | --- | --- |
 | audit-receipts | context-memory (1 / 1) · contracts (15 / 255) · foundation (60 / 0) · kernel-util (33 / 0) · policy-safety (7 / 1) |
-| composition | audit-receipts (26 / 12) · config-schema (6 / 4) · context-memory (25 / 1) · contracts (61 / 308) · environment (17 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (32 / 4) · foundation (28 / 3) · kernel-util (59 / 1) · model-access (9 / 4) · persistence (10 / 0) · policy-safety (26 / 1) · protocols-host (11 / 6) · runtime-core (46 / 15) · tools (95 / 12) |
+| composition | audit-receipts (26 / 12) · config-schema (6 / 4) · context-memory (25 / 1) · contracts (69 / 308) · environment (16 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (32 / 4) · foundation (28 / 3) · kernel-util (59 / 1) · model-access (9 / 4) · persistence (10 / 0) · policy-safety (26 / 1) · protocols-host (11 / 6) · runtime-core (46 / 15) · tools (95 / 12) |
 | config-schema | contracts (1 / 4) · foundation (1 / 0) |
 | context-memory | contracts (15 / 115) · environment (4 / 0) · foundation (27 / 0) · kernel-util (37 / 0) · runtime-core (10 / 2) |
 | contracts | — |
 | entry | audit-receipts (12 / 4) · composition (24 / 11) · context-memory (3 / 2) · contracts (5 / 44) · evaluation-ops (8 / 4) · extensions-autonomy (39 / 31) · foundation (7 / 2) · kernel-util (32 / 11) · model-access (13 / 10) · persistence (12 / 3) · policy-safety (27 / 13) · protocols-host (13 / 4) · runtime-core (10 / 6) · tools (6 / 4) |
-| environment | contracts (2 / 1) |
+| environment | contracts (1 / 1) |
 | evaluation-ops | audit-receipts (3 / 1) · context-memory (2 / 0) · contracts (6 / 110) · environment (5 / 0) · foundation (11 / 1) · kernel-util (17 / 1) · model-access (1 / 1) · persistence (1 / 1) · runtime-core (1 / 0) · tools (1 / 0) |
 | extensions-autonomy | context-memory (1 / 0) · contracts (59 / 291) · environment (8 / 0) · foundation (49 / 1) · kernel-util (44 / 1) · policy-safety (2 / 0) · runtime-core (16 / 1) · tools (3 / 0) |
 | foundation | — |
@@ -218,7 +218,7 @@ R1–R5 的执行路径与边界：
 | `src/foundation/shape/shape.ts` | 80 |
 | `src/kernel/config/api/adapterEnvironment.ts` | 52 |
 | `src/kernel/util/api/toolMessages.ts` | 52 |
-| `src/contracts/ports/config/envName.ts` | 41 |
+| `src/contracts/ports/config/envName.ts` | 48 |
 | `src/foundation/jcs.ts` | 31 |
 | `src/kernel/core/api/messages.ts` | 27 |
 <!-- arch:report:end -->

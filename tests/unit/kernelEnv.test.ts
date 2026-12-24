@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ENV, KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../src/contracts/ports/config/envName.ts';
 import { ENV_MAP } from '../../src/kernel/config/configError/configErrorValues.ts';
 
 const KEY = ENV.agentsSkills;

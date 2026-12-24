@@ -22,7 +22,8 @@ import {
   MAX_INSTRUCTIONS_CACHE_KEYS,
 } from '../../../../src/kernel/context/projectInstructions/projectInstructionsLoader.ts';
 import { FilesystemInstructionReader } from '../../../../src/kernel/context/projectInstructions/filesystemInstructionReader.ts';
-import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../../src/contracts/ports/config/envName.ts';
 
 let root: string;
 

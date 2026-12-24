@@ -7,7 +7,8 @@ import { afterEach, test } from 'vitest';
 import { AttestKernel, ConfigFactory, MemoryStorage, MockModel, RuleApproval, SilentEventPort } from '../../../src/index.ts';
 import { eventFactory } from '../../../src/kernel/composition/eventFactory.ts';
 import { ConfigError } from '../../../src/kernel/config/configError.ts';
-import { ENV, KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';
+import { KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';
+import { ENV } from '../../../src/contracts/ports/config/envName.ts';
 
 const roots: string[] = [];
 const workspace = (): string => {
