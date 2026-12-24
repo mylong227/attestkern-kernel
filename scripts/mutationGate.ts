@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** 真实变异门禁：临时副本应用变异并运行守卫测试，存活变异即失败。 */
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import type { JsonTestResults } from 'vitest/node';
@@ -16,8 +16,9 @@ class MutationRunner {
 
   /** @param root 仓库根。 */
   public constructor(root: string) {
-    this.root = root;
-    this.copy = mkdtempSync(join(tmpdir(), 'attestkern-mutation-'));
+    this.root = realpathSync.native(root);
+    // Vitest 在报告里给出真实路径；Windows 8.3 短路径与真实路径比较会让有效变异被误判为失败。
+    this.copy = realpathSync.native(mkdtempSync(join(tmpdir(), 'attestkern-mutation-')));
     this.vitest = join(this.copy, 'node_modules', 'vitest', 'vitest.mjs');
   }
 
