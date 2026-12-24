@@ -14,13 +14,13 @@ import type { SkillPreapprovalPort } from '../../contracts/ports/security/skillP
 import type { ToolCall } from '../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolResult } from '../../contracts/ports/tool/tool/toolResult.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
-import { StepCancellation } from './loop/stepCancellation.ts';
-import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
+import { StepCancellation } from '../../foundation/stepCancellation.ts';
+import { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
 import { PendingRequestFactory } from './pendingRequestFactory.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import { MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 
-export { ApprovalSuspendedError } from './approvalSuspendedError.ts';
+export { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
 import type { ToolIntentPolicyPort } from '../../contracts/ports/security/toolIntent/toolIntentPolicyPort.ts';
 import type { ToolGateOptions } from "./toolGate/toolGateOptions.ts";
 import { ToolTargets } from './toolTargets.ts';

@@ -9,9 +9,9 @@ import type { ToolErrorCode } from '../../contracts/ports/tool/tool/toolResult/t
 import { HarnessTexts } from './harnessTexts/harnessTexts.ts';
 import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
-import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
-import { CancelledError } from './loop/cancelledError.ts';
-import { StepCancellation } from './loop/stepCancellation.ts';
+import { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
+import { CancelledError } from '../../foundation/cancelledError.ts';
+import { StepCancellation } from '../../foundation/stepCancellation.ts';
 import { ApprovalSuspendPolicy } from './approvalSuspendPolicy.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import { ToolCallPairing } from './loop/toolCallPairing.ts';

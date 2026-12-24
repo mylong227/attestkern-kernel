@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import { Jcs, JcsError } from '../../src/kernel/receipts/jcs.ts';
+import { Jcs, JcsError } from '../../src/foundation/jcs.ts';
 
 describe('JCS RFC 8785 conformance', () => {
   test('向量 1（附录 B）：数字 / 字符串 / 字面量混合对象逐字节一致', () => {

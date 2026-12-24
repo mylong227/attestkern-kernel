@@ -12,7 +12,6 @@ import * as mod8 from '../../../../src/foundation/budgetedKnapsack.ts';
 import * as mod9 from '../../../../src/foundation/budgetedKnapsack/knapsackItem.ts';
 import * as mod10 from '../../../../src/foundation/budgetedKnapsack/knapsackSelection.ts';
 import * as mod11 from '../../../../src/kernel/util/builtinDefaults.ts';
-import * as mod12 from '../../../../src/kernel/util/cancellationClassifier.ts';
 import * as mod13 from '../../../../src/foundation/canonicalOrder.ts';
 import * as mod14 from '../../../../src/kernel/util/commandCanonicalizer.ts';
 import * as mod15 from '../../../../src/kernel/util/commandCanonicalizer/shellAtom.ts';
@@ -46,8 +45,6 @@ import * as mod42 from '../../../../src/foundation/concurrency/keyedReadWriteLoc
 import * as mod43 from '../../../../src/kernel/util/concurrency/lockCompromisedError.ts';
 import * as mod44 from '../../../../src/foundation/concurrency/lockError.ts';
 import * as mod45 from '../../../../src/kernel/util/concurrency/parallelMap.ts';
-import * as mod46 from '../../../../src/kernel/util/concurrency/pendingRequests.ts';
-import * as mod47 from '../../../../src/foundation/concurrency/pendingRequests/pendingEntry.ts';
 import * as mod48 from '../../../../src/kernel/util/concurrency/retry.ts';
 import * as mod49 from '../../../../src/kernel/util/concurrency/retry/backoffParams.ts';
 import * as mod50 from '../../../../src/kernel/util/concurrency/retry/retryOptions.ts';
@@ -64,7 +61,6 @@ import * as mod60 from '../../../../src/kernel/util/eigenspectrum.ts';
 import * as mod61 from '../../../../src/kernel/util/endpointDefaults.ts';
 import * as mod62 from '../../../../src/kernel/util/endpointDefaults/modelAdapterDefaults.ts';
 import * as mod63 from '../../../../src/kernel/util/endpointDefaults/serviceEndpointDefaults.ts';
-import * as mod64 from '../../../../src/kernel/util/errorMessage.ts';
 import * as mod65 from '../../../../src/foundation/fileErrorCode.ts';
 import * as mod66 from '../../../../src/kernel/util/fileReadLimit.ts';
 import * as mod67 from '../../../../src/kernel/util/globMatcher.ts';
@@ -130,7 +126,6 @@ import * as mod130 from '../../../../src/contracts/ports/config/runtimeLimits/li
 import * as mod131 from '../../../../src/contracts/ports/config/runtimeLimits/limitSection.ts';
 import * as mod132 from '../../../../src/contracts/ports/config/runtimeLimits/limitEntry.ts';
 import * as mod133 from '../../../../src/kernel/util/safePort.ts';
-import * as mod134 from '../../../../src/kernel/util/secretRedactor.ts';
 import * as mod135 from '../../../../src/kernel/util/sessionArchiveLayout.ts';
 import * as mod136 from '../../../../src/kernel/util/sessionArchiveLayout/archiveMoveResult.ts';
 import * as mod137 from '../../../../src/kernel/util/sessionEventValidator.ts';
@@ -141,9 +136,6 @@ import * as mod141 from '../../../../src/kernel/util/sessionSummaryBuilder/summa
 import * as mod142 from '../../../../src/kernel/util/sessionSummarySidecar.ts';
 import * as mod143 from '../../../../src/kernel/util/sessionSummarySidecar/storedSessionSummary.ts';
 import * as mod144 from '../../../../src/kernel/util/sessionSummarySidecar/summaryPayload.ts';
-import * as mod146 from '../../../../src/kernel/util/shapeGuard/infer.ts';
-import * as mod147 from '../../../../src/kernel/util/shapeGuard/shape.ts';
-import * as mod148 from '../../../../src/kernel/util/shapeGuard/shapeCheck.ts';
 import * as mod149 from '../../../../src/foundation/textBom.ts';
 import * as mod150 from '../../../../src/kernel/util/textCatalog.ts';
 import * as mod151 from '../../../../src/kernel/util/textCharacterMerge.ts';
@@ -190,7 +182,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/budgetedKnapsack/knapsackItem.ts', mod9],
   ['util/budgetedKnapsack/knapsackSelection.ts', mod10],
   ['util/builtinDefaults.ts', mod11],
-  ['util/cancellationClassifier.ts', mod12],
   ['util/canonicalOrder.ts', mod13],
   ['util/commandCanonicalizer.ts', mod14],
   ['util/commandCanonicalizer/shellAtom.ts', mod15],
@@ -224,8 +215,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/concurrency/lockCompromisedError.ts', mod43],
   ['util/concurrency/lockError.ts', mod44],
   ['util/concurrency/parallelMap.ts', mod45],
-  ['util/concurrency/pendingRequests.ts', mod46],
-  ['src/foundation/concurrency/pendingRequests/pendingEntry.ts', mod47],
   ['util/concurrency/retry.ts', mod48],
   ['util/concurrency/retry/backoffParams.ts', mod49],
   ['util/concurrency/retry/retryOptions.ts', mod50],
@@ -242,7 +231,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/endpointDefaults.ts', mod61],
   ['util/endpointDefaults/modelAdapterDefaults.ts', mod62],
   ['util/endpointDefaults/serviceEndpointDefaults.ts', mod63],
-  ['util/errorMessage.ts', mod64],
   ['util/fileErrorCode.ts', mod65],
   ['util/fileReadLimit.ts', mod66],
   ['util/globMatcher.ts', mod67],
@@ -308,7 +296,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/runtimeLimitsSchema/limitSection.ts', mod131],
   ['util/runtimeLimits/limitEntry.ts', mod132],
   ['util/safePort.ts', mod133],
-  ['util/secretRedactor.ts', mod134],
   ['util/sessionArchiveLayout.ts', mod135],
   ['util/sessionArchiveLayout/archiveMoveResult.ts', mod136],
   ['util/sessionEventValidator.ts', mod137],
@@ -319,9 +306,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/sessionSummarySidecar.ts', mod142],
   ['util/sessionSummarySidecar/storedSessionSummary.ts', mod143],
   ['util/sessionSummarySidecar/summaryPayload.ts', mod144],
-  ['util/shapeGuard/infer.ts', mod146],
-  ['util/shapeGuard/shape.ts', mod147],
-  ['util/shapeGuard/shapeCheck.ts', mod148],
   ['util/textBom.ts', mod149],
   ['util/textCatalog.ts', mod150],
   ['util/textCharacterMerge.ts', mod151],
@@ -354,7 +338,7 @@ const MODULES: readonly (readonly [string, object])[] = [
 
 describe('attestkern-200c util import harness', () => {
   it('loads every module in the domain', () => {
-    expect(MODULES.length).toBe(172);
+    expect(MODULES.length).toBe(164);
     for (const [name, mod] of MODULES) {
       expect(typeof name).toBe('string');
       expect(mod).toBeTypeOf('object');

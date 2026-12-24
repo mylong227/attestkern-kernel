@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ErrorMessage } from '../../src/kernel/util/errorMessage.ts';
+import { ErrorMessage } from '../../src/foundation/errorMessage.ts';
 
 test('ErrorMessage.of：Error / 字符串 / 带 message 对象 / 原始值', () => {
   assert.equal(ErrorMessage.of(new Error('boom')), 'boom');

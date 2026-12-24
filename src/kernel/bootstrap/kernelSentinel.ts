@@ -229,4 +229,4 @@ export class KernelSentinel {
   }
 }
 
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';

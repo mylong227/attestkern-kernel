@@ -7,7 +7,7 @@ import type { AuditDeliveryManifest } from "../auditDelivery/auditDeliveryManife
 import type { AuditDeliveryOptions } from "../auditDelivery/auditDeliveryOptions.ts";
 import type { AuditDeliveryPart } from "../auditDelivery/auditDeliveryPart.ts";
 import type { AuditDeliveryPayload } from "../auditDelivery/auditDeliveryPayload.ts";
-import { Jcs } from "../jcs.ts";
+import { Jcs } from "../../../foundation/jcs.ts";
 import { AUTH_TAG_BYTES, IV_BYTES, KDF_MAXMEM, KDF_N, KDF_P, KDF_R, KEY_BYTES, PART_PAD, SALT_BYTES } from "./auditDeliveryValues.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 

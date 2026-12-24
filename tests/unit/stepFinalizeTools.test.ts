@@ -26,7 +26,7 @@ import { TokenBudgetExceededError } from '../../src/kernel/core/turn/tokenBudget
 import { SessionProjector } from '../../src/kernel/workbench/projectSession/sessionProjector.ts';
 import { ReviewDiffTool } from '../../src/kernel/adapters/tool/verify/reviewDiffTool.ts';
 import { TurnDiffTracker } from '../../src/kernel/core/turnDiffTracker.ts';
-import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';

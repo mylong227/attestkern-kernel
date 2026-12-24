@@ -27,8 +27,8 @@ import type { ModelInvocationDeps } from './stepTypes/modelInvocationDeps.ts';
 import type { StepOutcome } from './stepTypes/stepOutcome.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { LoopResultObservation } from './loop/loopGuard.ts';
-import { CancelledError } from './loop/cancelledError.ts';
-import { StepCancellation } from './loop/stepCancellation.ts';
+import { CancelledError } from '../../foundation/cancelledError.ts';
+import { StepCancellation } from '../../foundation/stepCancellation.ts';
 import { ModelRequestFingerprint } from './modelRequestFingerprint.ts';
 import { TokenCount } from './turn/tokenCount.ts';
 

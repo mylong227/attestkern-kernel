@@ -13,7 +13,7 @@ import { test } from 'vitest';
 import { CircuitOpenError } from '../../../src/contracts/errors/circuitOpenError.ts';
 import { CircuitBreaker } from '../../../src/kernel/util/concurrency/circuitBreaker.ts';
 import { ConcurrencyLimiter } from '../../../src/kernel/util/concurrency/concurrencyLimiter.ts';
-import { PendingRequests } from '../../../src/kernel/util/concurrency/pendingRequests.ts';
+import { PendingRequests } from '../../../src/foundation/concurrency/pendingRequests.ts';
 
 /** 让出事件循环一次（配合短超时/微任务）。 */
 const tick = (ms = 0): Promise<void> =>

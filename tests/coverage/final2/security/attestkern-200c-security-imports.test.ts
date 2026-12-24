@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import * as mod0 from '../../../../src/kernel/security/autonomyCalibrator.ts';
-import * as mod1 from '../../../../src/kernel/security/autonomyCalibrator/calibrationEffectClass.ts';
 import * as mod2 from '../../../../src/contracts/ports/security/calibrationSnapshot.ts';
 import * as mod3 from '../../../../src/kernel/security/autonomyCalibrator/classBudget.ts';
 import * as mod4 from '../../../../src/kernel/security/calibrationUnitsJournal.ts';
@@ -42,10 +41,6 @@ import * as mod39 from '../../../../src/kernel/security/ssrfGuard/ssrfVerdict.ts
 import * as mod40 from '../../../../src/kernel/security/ssrfPolicy.ts';
 import * as mod41 from '../../../../src/kernel/security/taintAttestationBuilder.ts';
 import * as mod42 from '../../../../src/contracts/ports/security/contextTaint/buildTaintAttestationInput.ts';
-import * as mod43 from '../../../../src/kernel/security/toolIntentPolicy.ts';
-import * as mod44 from '../../../../src/kernel/security/toolIntentPolicy/toolIntent.ts';
-import * as mod45 from '../../../../src/kernel/security/toolIntentPolicy/toolIntentDecision.ts';
-import * as mod46 from '../../../../src/kernel/security/toolIntentPolicy/toolIntentMode.ts';
 import * as mod47 from '../../../../src/kernel/util/toolOutputTrust.ts';
 import * as mod48 from '../../../../src/kernel/security/toolRiskScorer.ts';
 import * as mod49 from '../../../../src/kernel/security/toolRiskScorer/riskScorerWeights.ts';
@@ -56,7 +51,6 @@ import * as mod49 from '../../../../src/kernel/security/toolRiskScorer/riskScore
  */
 const MODULES: readonly (readonly [string, object])[] = [
   ['security/autonomyCalibrator.ts', mod0],
-  ['security/autonomyCalibrator/calibrationEffectClass.ts', mod1],
   ['src/contracts/ports/security/calibrationSnapshot.ts', mod2],
   ['security/autonomyCalibrator/classBudget.ts', mod3],
   ['security/calibrationUnitsJournal.ts', mod4],
@@ -97,10 +91,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['security/ssrfPolicy.ts', mod40],
   ['security/taintAttestationBuilder.ts', mod41],
   ['src/contracts/ports/security/contextTaint/buildTaintAttestationInput.ts', mod42],
-  ['security/toolIntentPolicy.ts', mod43],
-  ['security/toolIntentPolicy/toolIntent.ts', mod44],
-  ['security/toolIntentPolicy/toolIntentDecision.ts', mod45],
-  ['security/toolIntentPolicy/toolIntentMode.ts', mod46],
   ['security/toolOutputTrust.ts', mod47],
   ['security/toolRiskScorer.ts', mod48],
   ['security/toolRiskScorer/riskScorerWeights.ts', mod49],
@@ -108,7 +98,7 @@ const MODULES: readonly (readonly [string, object])[] = [
 
 describe('attestkern-200c security import harness', () => {
   it('loads every module in the domain', () => {
-    expect(MODULES.length).toBe(49);
+    expect(MODULES.length).toBe(44);
     for (const [name, mod] of MODULES) {
       expect(typeof name).toBe('string');
       expect(mod).toBeTypeOf('object');

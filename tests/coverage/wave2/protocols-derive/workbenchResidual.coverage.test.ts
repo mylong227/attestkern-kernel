@@ -11,7 +11,7 @@ import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event
 import type { AskAnswer } from '../../../../src/contracts/ports/runtime/userResponder/askAnswer.ts';
 import { MemoryStorage } from '../../../../src/index.ts';
 import { WorkbenchHub, WorkbenchServer } from '../../../../src/workbench.ts';
-import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 import { SessionProjector } from '../../../../src/kernel/workbench/projectSession/sessionProjector.ts';
 import { COMPACTION_MARKER } from '../../../../src/contracts/ports/context/compactionMarker.ts';
 import { RETRIEVAL_SUPPLY_MARKER } from '../../../../src/contracts/ports/context/retrievalContextPort.ts';

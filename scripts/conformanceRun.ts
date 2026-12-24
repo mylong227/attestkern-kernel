@@ -28,7 +28,7 @@ import type {
   ConformanceObservation,
   ConformanceReport,
 } from '../dist/eval.js';
-import { Shape } from '../dist/kernel/util/shapeGuard/shape.js';
+import { Shape } from '../dist/foundation/shape/shape.js';
 
 /** 官方实机 conformance 运行与基线核对。 */
 class OfficialConformanceRun {

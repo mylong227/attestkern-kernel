@@ -4,8 +4,8 @@ import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnD
 import type { ReviewPort } from '../../../contracts/ports/tool/review.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { HarnessTexts } from '../harnessTexts/harnessTexts.ts';
-import { StepCancellation } from './stepCancellation.ts';
-import { CancelledError } from './cancelledError.ts';
+import { StepCancellation } from '../../../foundation/stepCancellation.ts';
+import { CancelledError } from '../../../foundation/cancelledError.ts';
 import { TokenBudgetExceededError } from '../turn/tokenBudgetExceededError.ts';
 import { EvidenceLedger } from '../evidenceLedger.ts';
 import type { SessionRecorder } from '../sessionRecorder.ts';

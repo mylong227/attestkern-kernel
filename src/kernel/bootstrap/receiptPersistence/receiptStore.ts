@@ -2,7 +2,7 @@ import { createPrivateKey, generateKeyPairSync, type KeyObject } from "node:cryp
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
-import { ErrorMessage } from "../../util/errorMessage.ts";
+import { ErrorMessage } from "../../../foundation/errorMessage.ts";
 import { JsonlLines } from "../../util/jsonlLines.ts";
 import { DurableJsonlAppender } from "../../util/durableJsonlAppender.ts";
 import type { ReceiptPaths } from "../receiptPersistence/receiptPaths.ts";

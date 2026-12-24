@@ -49,7 +49,7 @@ export type { CalibrationUnitsEvidence } from './contracts/ports/receipts/calibr
 export type { CalibrationUnitsFullEvidence } from './contracts/ports/receipts/calibrationUnits/calibrationUnitsFullEvidence.ts';
 export type { ConformalDecisionEvidence } from './contracts/ports/security/conformalEvidence/conformalDecisionEvidence.ts';
 export type { ConformalEvidenceSource } from './contracts/ports/security/conformalEvidence/conformalEvidenceSource.ts';
-export { Jcs, JcsError } from './kernel/receipts/jcs.ts';
+export { Jcs, JcsError } from './foundation/jcs.ts';
 export { JoseReceiptSigner } from './kernel/receipts/anchors/joseSigner/joseReceiptSigner.ts';
 export { Rfc3161Anchor } from './kernel/receipts/anchors/rfc3161Anchor.ts';
 export { Rfc3161Verifier } from './kernel/receipts/anchors/rfc3161Verifier.ts';

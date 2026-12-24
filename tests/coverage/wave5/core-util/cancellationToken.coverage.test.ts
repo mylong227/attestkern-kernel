@@ -8,8 +8,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { CancelReason } from '../../../../src/kernel/core/loop/cancelledError.ts';
-import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import type { CancelReason } from '../../../../src/foundation/cancelReason.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 import { CancellationToken } from '../../../../src/kernel/core/loop/cancellationToken.ts';
 
 test('初始态：未取消、无原因、throwIfAborted 不抛', () => {

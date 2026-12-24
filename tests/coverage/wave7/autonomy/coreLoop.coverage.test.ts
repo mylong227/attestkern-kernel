@@ -21,7 +21,7 @@ import { ToolRiskScorerPort } from '../../../../src/kernel/security/toolRiskScor
 import { ContextTaintEvaluator } from '../../../../src/kernel/security/contextTaintEvaluator.ts';
 import { ConformalSnapshotIds } from '../../../../src/kernel/security/conformalSnapshotIds.ts';
 import { ToolExecutionGuard } from '../../../../src/kernel/core/loop/toolExecutionGuard.ts';
-import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import type { ApprovalPort } from '../../../../src/contracts/ports/runtime/approval/approvalPort.ts';
 import type { AutonomyCalibrator } from '../../../../src/kernel/security/autonomyCalibrator.ts';

@@ -11,7 +11,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-import { Jcs, JcsError } from '../../src/kernel/receipts/jcs.ts';
+import { Jcs, JcsError } from '../../src/foundation/jcs.ts';
 
 test('Jcs：JSON 合法边缘矩阵逐字 golden（= 历史 AuditCanonical 语义的产物，审计输入全值域）', () => {
   // 期望值按历史 AuditCanonical 的规则独立推导（键序 UTF-16 sort / JSON.stringify 转义与数字）。

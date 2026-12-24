@@ -4,7 +4,7 @@ import type { EvidenceAnchor } from '../../../contracts/ports/receipts/evidenceA
 import type { EvidenceSealInput } from '../../../contracts/ports/receipts/evidenceSealInput.ts';
 import type { EvidenceSignerPort } from '../../../contracts/ports/receipts/evidenceSignerPort.ts';
 import type { EvidenceSigningRequest } from '../../../contracts/ports/receipts/evidenceSigningRequest.ts';
-import { Jcs } from '../jcs.ts';
+import { Jcs } from '../../../foundation/jcs.ts';
 import { EvidenceAnchorGuard } from './evidenceAnchorGuard.ts';
 import { InTotoStatements } from './inTotoStatements.ts';
 

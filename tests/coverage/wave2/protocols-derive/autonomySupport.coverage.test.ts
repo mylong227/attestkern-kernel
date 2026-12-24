@@ -26,7 +26,7 @@ import { WorkflowIsolation } from '../../../../src/kernel/autonomy/workflowIsola
 import { WorkflowIsolatedRun } from '../../../../src/kernel/autonomy/workflowIsolatedRun.ts';
 import { WorkflowSpecError } from '../../../../src/kernel/autonomy/workflowSpecError.ts';
 import { CancellableModel } from '../../../../src/kernel/subagent/cancellableModel.ts';
-import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 
 const workspaceOf = async (prefix: string): Promise<string> => mkdtemp(join(tmpdir(), prefix));

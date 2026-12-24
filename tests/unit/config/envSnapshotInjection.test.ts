@@ -13,7 +13,7 @@ import { test } from 'vitest';
 
 import { AttestKernel, AutoApproval, MemoryStorage, MockModel, PassthroughSandbox, SilentEventPort } from '../../../src/index.ts';
 import { configFile } from '../../../src/kernel/config/configFile.ts';
-import { ConfigSections } from '../../../src/kernel/config/configSections.ts';
+import { ConfigSections } from '../../../src/contracts/ports/config/configSections.ts';
 import { ConfigFactory, type AttestConfig } from '../../../src/kernel/config/configFactory.ts';
 import { Runtime } from '../../../src/kernel/composition/runtime.ts';
 import { ENV, KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';

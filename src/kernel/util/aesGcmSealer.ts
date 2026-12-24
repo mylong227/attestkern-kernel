@@ -1,4 +1,4 @@
-import { ErrorMessage } from './errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 

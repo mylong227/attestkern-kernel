@@ -6,8 +6,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ZeroModuleProbe, type ZeroModuleSpec } from './zeroModuleProbe.ts';
-import * as msrc_kernel_observability_cacheHitRateWatch_cacheHitRateBreach_ts from '../../../../../src/kernel/observability/cacheHitRateWatch/cacheHitRateBreach.ts';
-import * as msrc_kernel_observability_cacheHitRateWatch_cacheHitRateSample_ts from '../../../../../src/kernel/observability/cacheHitRateWatch/cacheHitRateSample.ts';
+import * as msrc_kernel_observability_cacheHitRateWatch_cacheHitRateBreach_ts from '../../../../../src/contracts/ports/telemetry/cacheHitRate/cacheHitRateBreach.ts';
+import * as msrc_kernel_observability_cacheHitRateWatch_cacheHitRateSample_ts from '../../../../../src/contracts/ports/telemetry/cacheHitRate/cacheHitRateSample.ts';
 import * as msrc_kernel_observability_traceCollectingEventPort_traceCollectingOptions_ts from '../../../../../src/kernel/observability/traceCollectingEventPort/traceCollectingOptions.ts';
 import * as msrc_kernel_security_egressPolicy_egressPolicyOptions_ts from '../../../../../src/kernel/security/egressPolicy/egressPolicyOptions.ts';
 import * as msrc_kernel_security_promptInjectionGuard_injectionScan_ts from '../../../../../src/kernel/util/promptInjectionGuard/injectionScan.ts';
@@ -16,12 +16,12 @@ import * as msrc_kernel_maintenance_maintenanceRunner_maintenanceReport_ts from 
 
 const specs: readonly ZeroModuleSpec[] = [
   {
-    modulePath: 'src/kernel/observability/cacheHitRateWatch/cacheHitRateBreach.ts',
+    modulePath: 'src/contracts/ports/telemetry/cacheHitRate/cacheHitRateBreach.ts',
     namespace: msrc_kernel_observability_cacheHitRateWatch_cacheHitRateBreach_ts,
     runtimeExports: [],
   },
   {
-    modulePath: 'src/kernel/observability/cacheHitRateWatch/cacheHitRateSample.ts',
+    modulePath: 'src/contracts/ports/telemetry/cacheHitRate/cacheHitRateSample.ts',
     namespace: msrc_kernel_observability_cacheHitRateWatch_cacheHitRateSample_ts,
     runtimeExports: [],
   },

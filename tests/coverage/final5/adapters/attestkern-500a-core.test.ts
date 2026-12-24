@@ -12,7 +12,7 @@ import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCal
 import type { ToolContext } from '../../../../src/contracts/ports/tool/tool/toolContext.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
-import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 import { CancellationToken } from '../../../../src/kernel/core/loop/cancellationToken.ts';
 import { EffectJournal } from '../../../../src/kernel/adapters/storage/effectJournal.ts';
 import { EventPersister } from '../../../../src/kernel/core/loop/eventPersister.ts';

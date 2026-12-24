@@ -32,7 +32,7 @@ import { RetrievalContextConfigValidator } from '../../../src/kernel/config/retr
 import { SemanticRecallConfigValidator } from '../../../src/kernel/config/semanticRecallConfigValidator.ts';
 import { ssrfPolicyValidator } from '../../../src/kernel/config/ssrfPolicyValidator.ts';
 import { ToolCacheConfigValidator } from '../../../src/kernel/config/toolCacheConfigValidator.ts';
-import { Shape } from '../../../src/kernel/util/shapeGuard/shape.ts';
+import { Shape } from '../../../src/foundation/shape/shape.ts';
 
 /** 把任意字面量当作分层配置（只测运行时校验）。 */
 const asConfig = (raw: Record<string, unknown>): FileConfig => raw as unknown as FileConfig;

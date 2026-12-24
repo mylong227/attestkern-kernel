@@ -7,7 +7,7 @@ import type { McpCallToolResult } from '../../src/contracts/ports/mcp/mcpProtoco
 import type { McpTaskRecord } from '../../src/contracts/ports/mcp/mcpTaskPort.ts';
 import type { ResumeCommand } from '../../src/contracts/ports/runtime/agent/resumeCommand.ts';
 import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
-import { ApprovalSuspendedError } from '../../src/kernel/core/approvalSuspendedError.ts';
+import { ApprovalSuspendedError } from '../../src/contracts/errors/approvalSuspendedError.ts';
 import { AgentResumeGate } from '../../src/kernel/core/agent/agentResumeGate.ts';
 import { PendingRequestFactory } from '../../src/kernel/core/pendingRequestFactory.ts';
 import { McpTaskDriver } from '../../src/protocols/mcp/mcpTaskDriver.ts';

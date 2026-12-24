@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { SecretRedactor } from '../../src/kernel/util/secretRedactor.ts';
+import { SecretRedactor } from '../../src/foundation/secretRedactor.ts';
 
 const PEM = '-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\n-----END PRIVATE KEY-----';
 

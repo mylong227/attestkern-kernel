@@ -24,7 +24,7 @@ import { Rfc3161TokenParser } from '../../../../src/kernel/receipts/anchors/rfc3
 import { Rfc3161TrustResolver } from '../../../../src/kernel/receipts/anchors/rfc3161TrustResolver.ts';
 import { Rfc3161Verifier } from '../../../../src/kernel/receipts/anchors/rfc3161Verifier.ts';
 import { EnvelopeSignature } from '../../../../src/kernel/receipts/envelopeSignature.ts';
-import { Jcs } from '../../../../src/kernel/receipts/jcs.ts';
+import { Jcs } from '../../../../src/foundation/jcs.ts';
 import { ReceiptChain } from '../../../../src/kernel/receipts/receiptChain.ts';
 import { TestDer, TstFixture } from '../../../unit/rfc3161Fixture.ts';
 import { TestX509, type TestCert } from '../../../unit/rfc3161CertificateFixture.ts';

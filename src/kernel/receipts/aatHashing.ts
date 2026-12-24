@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Jcs } from './jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 import type { AatRecord } from '../../contracts/ports/receipts/aat/aatRecord.ts';
 
 /**

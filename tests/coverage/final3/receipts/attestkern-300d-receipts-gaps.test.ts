@@ -6,7 +6,7 @@ import { EnvelopeSignature } from '../../../../src/kernel/receipts/envelopeSigna
 import { EventMerkle } from '../../../../src/kernel/receipts/eventMerkle.ts';
 import { ExecutionCertificates } from '../../../../src/kernel/receipts/executionCertificate/executionCertificates.ts';
 import { ExecutionGraphs } from '../../../../src/kernel/receipts/executionGraph/executionGraphs.ts';
-import { Jcs } from '../../../../src/kernel/receipts/jcs.ts';
+import { Jcs } from '../../../../src/foundation/jcs.ts';
 import { ReceiptPolicy } from '../../../../src/kernel/receipts/receiptPolicy.ts';
 import { SelectiveReceiptProofs } from '../../../../src/kernel/receipts/selectiveReceiptProofs.ts';
 import type { AuditPack } from '../../../../src/contracts/ports/receipts/auditPack.ts';

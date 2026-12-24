@@ -10,7 +10,7 @@ import { McpGateway } from '../../src/protocols/mcp/mcpGateway.ts';
 import { McpStatelessClient } from '../../src/protocols/mcp/mcpStatelessClient.ts';
 import { RegistryToolPort } from '../../src/kernel/adapters/tool/registryToolPort.ts';
 import { ENV, KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
-import { Shape } from '../../src/kernel/util/shapeGuard/shape.ts';
+import { Shape } from '../../src/foundation/shape/shape.ts';
 import { ToolCallPairs } from '../../src/kernel/core/toolCallPairs.ts';
 import type { RpcMessage } from '../../src/contracts/ports/server/rpcMessage.ts';
 import type { Transport } from '../../src/contracts/ports/server/transport.ts';

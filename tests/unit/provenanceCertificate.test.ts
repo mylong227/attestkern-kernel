@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { ProvenanceIssuer } from '../../src/kernel/governance/provenanceIssuer.ts';
 import { HashChainPromotionLedger } from '../../src/kernel/governance/hashChainPromotionLedger.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
-import { Jcs } from '../../src/kernel/receipts/jcs.ts';
+import { Jcs } from '../../src/foundation/jcs.ts';
 import type { ProvenanceCertificate } from '../../src/kernel/governance/provenanceIssuer.ts';
 import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 

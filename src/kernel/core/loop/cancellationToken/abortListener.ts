@@ -1,4 +1,4 @@
-import { type CancelReason } from "../cancelledError.ts";
+import type { CancelReason } from "../../../../foundation/cancelReason.ts";
 
 /**
  * CancellationToken（Agent Loop V2，CancellationToken 树思想，无第三方依赖）。

@@ -20,7 +20,7 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
-import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolPort } from '../../src/contracts/ports/tool/tool/toolPort.ts';

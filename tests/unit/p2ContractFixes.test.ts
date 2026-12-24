@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ToolIntentPolicy } from '../../src/kernel/security/toolIntentPolicy.ts';
+import { ToolIntentPolicy } from '../../src/kernel/util/toolIntentPolicy.ts';
 import { ProvenanceTracker } from '../../src/kernel/core/session/provenanceTracker.ts';
 
 test('ToolIntentPolicy：plan_/todo_ 归 state；checkpoint/rollback 仍归 delete（死分支修复）', () => {

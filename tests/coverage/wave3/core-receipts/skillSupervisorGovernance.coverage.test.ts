@@ -14,7 +14,7 @@ import { SkillRegistry } from '../../../../src/kernel/skill/skillRegistry.ts';
 import { SupervisorKernel } from '../../../../src/kernel/supervisor/supervisorKernel.ts';
 import { PolicySnapshotBuilder } from '../../../../src/kernel/governance/policySnapshotBuilder.ts';
 import { PromotionHistoryService } from '../../../../src/kernel/governance/promotionHistoryService.ts';
-import { Jcs } from '../../../../src/kernel/receipts/jcs.ts';
+import { Jcs } from '../../../../src/foundation/jcs.ts';
 
 const skillOf = (name: string, overrides: Partial<Skill> = {}): Skill => ({
   name,

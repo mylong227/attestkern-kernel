@@ -1,7 +1,7 @@
 import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool/toolDefinition.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 import { CompactionComposer } from './compactionComposer.ts';

@@ -67,8 +67,6 @@ import * as mod67 from '../../../../src/kernel/receipts/auditRecorder/auditChain
 import * as mod68 from '../../../../src/kernel/receipts/auditTimelineHtml.ts';
 import * as mod69 from '../../../../src/kernel/receipts/authorizationLedger.ts';
 import * as mod70 from '../../../../src/kernel/receipts/authorizationLedger/authorizationEntry.ts';
-import * as mod71 from '../../../../src/kernel/receipts/authorizationLedger/authorizationIssueRequest.ts';
-import * as mod72 from '../../../../src/kernel/receipts/authorizationLedger/authorizationLedgerError.ts';
 import * as mod73 from '../../../../src/kernel/receipts/conformalAatVerifier.ts';
 import * as mod74 from '../../../../src/kernel/receipts/conformalAatVerifier/snapshotMeta.ts';
 import * as mod75 from '../../../../src/kernel/receipts/conformalAatVerifier/verifiedSnapshot.ts';
@@ -87,7 +85,6 @@ import * as mod90 from '../../../../src/kernel/receipts/executionGraph/buildExec
 import * as mod91 from '../../../../src/kernel/receipts/executionGraph/executionGraphRun.ts';
 import * as mod92 from '../../../../src/kernel/receipts/executionGraph/executionGraphs.ts';
 import * as mod93 from '../../../../src/kernel/receipts/executionGraph/verifyExecutionGraphOptions.ts';
-import * as mod94 from '../../../../src/kernel/receipts/jcs.ts';
 import * as mod95 from '../../../../src/foundation/jcs/jcsError.ts';
 import * as mod96 from '../../../../src/kernel/receipts/receiptChain.ts';
 import * as mod97 from '../../../../src/kernel/receipts/receiptChain/receiptChainOptions.ts';
@@ -169,8 +166,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['receipts/auditTimelineHtml.ts', mod68],
   ['receipts/authorizationLedger.ts', mod69],
   ['receipts/authorizationLedger/authorizationEntry.ts', mod70],
-  ['receipts/authorizationLedger/authorizationIssueRequest.ts', mod71],
-  ['receipts/authorizationLedger/authorizationLedgerError.ts', mod72],
   ['receipts/conformalAatVerifier.ts', mod73],
   ['receipts/conformalAatVerifier/snapshotMeta.ts', mod74],
   ['receipts/conformalAatVerifier/verifiedSnapshot.ts', mod75],
@@ -189,7 +184,6 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['receipts/executionGraph/executionGraphRun.ts', mod91],
   ['receipts/executionGraph/executionGraphs.ts', mod92],
   ['receipts/executionGraph/verifyExecutionGraphOptions.ts', mod93],
-  ['receipts/jcs.ts', mod94],
   ['src/foundation/jcs/jcsError.ts', mod95],
   ['receipts/receiptChain.ts', mod96],
   ['receipts/receiptChain/receiptChainOptions.ts', mod97],
@@ -202,7 +196,7 @@ const MODULES: readonly (readonly [string, object])[] = [
 
 describe('attestkern-200c receipts import harness', () => {
   it('loads every module in the domain', () => {
-    expect(MODULES.length).toBe(96);
+    expect(MODULES.length).toBe(93);
     for (const [name, mod] of MODULES) {
       expect(typeof name).toBe('string');
       expect(mod).toBeTypeOf('object');

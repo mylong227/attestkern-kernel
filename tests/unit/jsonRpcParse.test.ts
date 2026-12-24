@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { JsonRpc, jsonRpc } from '../../src/kernel/rpc/jsonRpc.ts';
+import { JsonRpc, jsonRpc } from '../../src/contracts/server/jsonRpc.ts';
 
 test('JsonRpc.parse：合法请求 / 通知 / 响应', () => {
   const request = jsonRpc.parse('{"jsonrpc":"2.0","id":1,"method":"tools/list"}');

@@ -40,7 +40,7 @@ import { AatExporter } from '../receipts/aatExporter.ts';
 import { ConformalAatVerifier } from '../receipts/conformalAatVerifier.ts';
 import type { AatReliabilitySummary } from '../../contracts/ports/receipts/aat/aatReliabilitySummary.ts';
 import type { ReliabilityReport } from '../eval/reliabilityReport.ts';
-import { Jcs } from '../receipts/jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import type { AuditDeliveryOptions } from '../receipts/auditDelivery/auditDeliveryOptions.ts';
 import { DisclosurePacks } from '../receipts/disclosurePack/disclosurePacks.ts';

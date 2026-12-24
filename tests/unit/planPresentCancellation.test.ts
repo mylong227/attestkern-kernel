@@ -16,7 +16,7 @@ import type { PlanStatus } from '../../src/contracts/ports/runtime/plan/planStat
 import type { AskAnswer } from '../../src/contracts/ports/runtime/userResponder/askAnswer.ts';
 import type { AskQuestion } from '../../src/contracts/ports/runtime/userResponder/askQuestion.ts';
 import type { UserResponder } from '../../src/contracts/ports/runtime/userResponder/userResponder.ts';
-import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import { PlanPresentTool } from '../../src/kernel/adapters/tool/plan/planPresentTool.ts';
 
 /** 最小计划端口（只实现本工具用到的生命周期）。 */

@@ -13,7 +13,7 @@ import { egressPolicy } from '../../../../src/kernel/security/egressPolicy.ts';
 import { PromptInjectionGuard } from '../../../../src/kernel/util/promptInjectionGuard.ts';
 import { SsrfPolicy } from '../../../../src/kernel/security/ssrfPolicy.ts';
 import { SsrfGuard } from '../../../../src/kernel/security/ssrfGuard.ts';
-import { ToolIntentPolicy } from '../../../../src/kernel/security/toolIntentPolicy.ts';
+import { ToolIntentPolicy } from '../../../../src/kernel/util/toolIntentPolicy.ts';
 import { ToolOutputTrust } from '../../../../src/kernel/util/toolOutputTrust.ts';
 import { TaintAttestationBuilder } from '../../../../src/kernel/security/taintAttestationBuilder.ts';
 import { toolRiskScorer } from '../../../../src/kernel/security/toolRiskScorer.ts';
@@ -252,13 +252,8 @@ test('tool-intent：模式 off/shadow/enforce 与各分类分支', () => {
     assert.equal(ToolIntentPolicy.classify(callOf('shell', { command })).risk, 'high', command);
   }
   assert.equal(ToolIntentPolicy.classify(callOf('shell', { command: 'ls -la' })).risk, 'medium');
-  const old = process.env.ATTESTKERN_INTENT_POLICY;
-  process.env.ATTESTKERN_INTENT_POLICY = 'bogus';
-  assert.equal(ToolIntentPolicy.modeFromEnv(), 'shadow');
-  process.env.ATTESTKERN_INTENT_POLICY = 'enforce';
-  assert.equal(ToolIntentPolicy.modeFromEnv(), 'enforce');
-  if (old === undefined) delete process.env.ATTESTKERN_INTENT_POLICY;
-  else process.env.ATTESTKERN_INTENT_POLICY = old;
+  assert.equal(ToolIntentPolicy.modeOf('bogus'), 'shadow');
+  assert.equal(ToolIntentPolicy.modeOf('enforce'), 'enforce');
 });
 
 test('tool-risk-scorer：特征抽取/分数夹取/未知档回落/模型摘要稳定', () => {

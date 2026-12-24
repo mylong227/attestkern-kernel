@@ -12,8 +12,8 @@ import { createHash, createPrivateKey, createPublicKey, sign as signCrypto, veri
 import { existsSync, readFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Jcs } from '../src/kernel/receipts/jcs.ts';
-import { Shape } from '../src/kernel/util/shapeGuard/shape.ts';
+import { Jcs } from '../src/foundation/jcs.ts';
+import { Shape } from '../src/foundation/shape/shape.ts';
 
 /** 一份可离线复核的发布清单。 */
 interface ReleaseAttestation {

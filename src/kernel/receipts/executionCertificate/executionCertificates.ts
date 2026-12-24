@@ -14,7 +14,7 @@ import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { EventMerkle } from "../eventMerkle.ts";
 import type { BuildExecutionCertificateOptions } from "../executionCertificate/buildExecutionCertificateOptions.ts";
 import type { VerifyExecutionCertificateOptions } from "../executionCertificate/verifyExecutionCertificateOptions.ts";
-import { Jcs } from "../jcs.ts";
+import { Jcs } from "../../../foundation/jcs.ts";
 import type { ReceiptSigner } from "../receiptChain.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 

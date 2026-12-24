@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AuditBundle } from '../../../contracts/ports/receipts/auditBundle.ts';
 import type { EvidenceEnvelope } from '../../../contracts/ports/receipts/evidenceEnvelope.ts';
 import type { InTotoStatement } from '../../../contracts/ports/receipts/inTotoStatement.ts';
-import { Jcs } from '../jcs.ts';
+import { Jcs } from '../../../foundation/jcs.ts';
 import { InTotoStatements } from './inTotoStatements.ts';
 
 /** 审计包 → in-toto Statement v1 的唯一绑定器；核心摘要排除 evidence 字段防自指循环。 */

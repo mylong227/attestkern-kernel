@@ -14,7 +14,7 @@ import { AdapterCombinationGuard } from '../../src/embed.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { Agent, AutoApproval, ConfigFactory, PassthroughSandbox, Runtime } from '../../src/index.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
-import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import type { ModelPort, ModelOutput, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';
 import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';

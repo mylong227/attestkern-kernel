@@ -10,7 +10,7 @@ import { LoopGuard } from '../../src/kernel/core/loop/loopGuard.ts';
 import { ToolScheduler } from '../../src/kernel/core/loop/toolScheduler.ts';
 import { RetryingModel } from '../../src/kernel/adapters/model/retryingModel.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
-import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import type { LoopObservation } from '../../src/kernel/core/loop/loopGuard.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolResult } from '../../src/contracts/ports/tool/tool/toolResult.ts';

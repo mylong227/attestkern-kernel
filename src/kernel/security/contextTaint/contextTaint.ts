@@ -4,7 +4,7 @@ import type { TaintLevel, ToolEffectClass } from '../../../contracts/ports/secur
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import { MerkleTree } from '../../../foundation/merkleTree.ts';
 import { Jcs } from "../../../foundation/jcs.ts";
-import { ToolIntentPolicy } from "../toolIntentPolicy.ts";
+import { ToolIntentPolicy } from "../../util/api/toolIntent.ts";
 import { type ContentTrustTier } from "../../util/api/toolPolicy.ts";
 import { ContextTaintAccumulator } from "./contextTaintAccumulator.ts";
 

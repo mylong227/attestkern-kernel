@@ -51,7 +51,7 @@ import { SubagentOrchestrator } from '../../src/kernel/subagent/subagentOrchestr
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { AutoEscalation } from '../../src/kernel/adapters/escalation/autoEscalation.ts';
-import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { MemorySpill } from '../../src/kernel/adapters/spill/memorySpill.ts';
 import type { SubagentExecutionPorts } from '../../src/contracts/ports/subagent/subagentExecutionPorts.ts';

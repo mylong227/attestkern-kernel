@@ -1,5 +1,5 @@
 import { bootstrapTexts } from './bootstrapTexts.ts';
-import { ErrorMessage } from './errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

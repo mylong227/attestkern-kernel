@@ -12,9 +12,9 @@ import {
   WebSocketSdkSocket,
   type MinimalWebSocket,
 } from '../../src/kernel/transport/webSocketSdkSocket.ts';
-import { SecretRedactor } from '../../src/kernel/util/secretRedactor.ts';
+import { SecretRedactor } from '../../src/foundation/secretRedactor.ts';
 import type { SdkSocket } from '../../src/contracts/ports/server/sdkSocket.ts';
-import { jsonRpc } from '../../src/kernel/rpc/jsonRpc.ts';
+import { jsonRpc } from '../../src/contracts/server/jsonRpc.ts';
 
 /** 内存假 socket（可编程回放：服务端按注册的处理器应答 / 推通知）。 */
 class FakeSocket implements SdkSocket {

@@ -1,4 +1,4 @@
-import { jsonRpc } from '../rpc/jsonRpc.ts';
+import { jsonRpc } from '../../contracts/server/jsonRpc.ts';
 import { log } from '../util/api/logging.ts';
 import type { RpcMessage } from '../../contracts/ports/server/rpcMessage.ts';
 import type { Transport } from '../../contracts/ports/server/transport.ts';

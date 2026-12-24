@@ -1,4 +1,4 @@
-import type { CacheMissCause } from "./cacheMissCause.ts";
+import type { CacheMissCause } from "../../../contracts/ports/telemetry/cacheHitRate/cacheMissCause.ts";
 
 /** 一次分因结果（结论 + 一句话理由 + 原始证据）。 */
 export interface CacheMissAttribution {

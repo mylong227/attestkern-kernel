@@ -19,7 +19,7 @@
  * 分布漂移（工具面变更、用户偏好变化）会削弱可交换性前提（显式不做漂移检测，记账）。
  */
 
-import type { CalibrationEffectClass } from "./autonomyCalibrator/calibrationEffectClass.ts";
+import type { CalibrationEffectClass } from "../../contracts/ports/security/calibrationEffectClass.ts";
 import type { ClassBudget } from "./autonomyCalibrator/classBudget.ts";
 import { ConformalEvidenceBuilder } from './conformalEvidenceBuilder.ts';
 import {
@@ -27,7 +27,7 @@ ConformalRiskCalibrator,
 type CalibrationResult,
 type CalibrationUnit,
 } from './conformalRiskCalibrator.ts';
-export type { CalibrationEffectClass } from "./autonomyCalibrator/calibrationEffectClass.ts";
+export type { CalibrationEffectClass } from "../../contracts/ports/security/calibrationEffectClass.ts";
 export type { CalibrationSnapshot } from "../../contracts/ports/security/calibrationSnapshot.ts";
 export type { ClassBudget } from "./autonomyCalibrator/classBudget.ts";
 

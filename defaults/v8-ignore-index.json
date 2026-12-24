@@ -191,7 +191,7 @@
   },
   {
     "file": "src/foundation/jcs.ts",
-    "line": 14,
+    "line": 13,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/foundation",

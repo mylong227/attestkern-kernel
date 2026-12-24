@@ -13,7 +13,7 @@ import type { ReceiptSignature } from '../../contracts/ports/receipts/actionRece
 import { Ed25519PublicKey } from '../../foundation/ed25519PublicKey.ts';
 import type { TrustStore } from './auditPack/trustStore.ts';
 import type { EnvelopeSignatureVerdict } from "./envelopeSignature/envelopeSignatureVerdict.ts";
-import { Jcs } from './jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 import type { ReceiptSigner } from './receiptChain/receiptSigner.ts';
 export type { EnvelopeSignatureVerdict } from "./envelopeSignature/envelopeSignatureVerdict.ts";
 

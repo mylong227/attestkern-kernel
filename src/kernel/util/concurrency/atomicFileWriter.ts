@@ -31,7 +31,7 @@ writeFileSync,
 } from 'node:fs';
 import { chmod, mkdir, open, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { ErrorMessage } from '../errorMessage.ts';
+import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 export type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.ts";

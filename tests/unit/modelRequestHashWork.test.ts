@@ -27,7 +27,7 @@ import {
   type ToolPort,
 } from '../../src/index.ts';
 import { AdapterCombinationGuard } from '../../src/embed.ts';
-import { Canonical } from '../../src/kernel/context/canonical.ts';
+import { Canonical } from '../../src/foundation/canonical.ts';
 import { ModelRequestFingerprint } from '../../src/kernel/core/modelRequestFingerprint.ts';
 import type { ModelMessage } from '../../src/contracts/ports/model/modelMessage.ts';
 

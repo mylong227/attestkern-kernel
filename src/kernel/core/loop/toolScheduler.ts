@@ -17,9 +17,9 @@ import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.t
 import { ArrayAt } from '../../../foundation/arrayAt.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { MUTATING_TOOLS } from '../toolGate.ts';
-import { CancelledError } from './cancelledError.ts';
-import { ApprovalSuspendedError } from '../approvalSuspendedError.ts';
-import { StepCancellation } from './stepCancellation.ts';
+import { CancelledError } from '../../../foundation/cancelledError.ts';
+import { ApprovalSuspendedError } from '../../../contracts/errors/approvalSuspendedError.ts';
+import { StepCancellation } from '../../../foundation/stepCancellation.ts';
 import type { ToolExecutor } from "./toolScheduler/toolExecutor.ts";
 export type { ScheduledResult } from "./toolScheduler/scheduledResult.ts";
 export type { ToolExecutor } from "./toolScheduler/toolExecutor.ts";

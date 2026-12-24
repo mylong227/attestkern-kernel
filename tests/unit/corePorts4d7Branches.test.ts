@@ -10,7 +10,6 @@ import { test } from 'vitest';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import { ToolIntentClassifier } from '../../src/kernel/util/toolIntentClassifier.ts';
 import { ToolIntentPolicy } from '../../src/kernel/util/toolIntentPolicy.ts';
-import { ToolIntentPolicy as LegacyToolIntentPolicy } from '../../src/kernel/security/toolIntentPolicy.ts';
 
 const callOf = (name: string, args: Record<string, unknown> = {}): ToolCall => ({
   id: 'c-4d7',
@@ -65,9 +64,9 @@ test('classifier：破坏性命令升 high 并留证；普通命令维持 medium
   assert.equal(safe.risk, 'medium');
 });
 
-test('薄委托：Legacy ToolIntentPolicy.classify 与 classifier 逐位等价', () => {
+test('ToolIntentPolicy.classify 与 classifier 逐位等价', () => {
   for (const name of ['read_file', 'write_file', 'subagent', 'rollback', 'shell', 'web_fetch', 'mcp__x', 'remember', 'plan_write', 'weird']) {
     const call = callOf(name, { command: 'echo hi' });
-    assert.deepEqual(LegacyToolIntentPolicy.classify(call), ToolIntentClassifier.classify(call), name);
+    assert.deepEqual(ToolIntentPolicy.classify(call), ToolIntentClassifier.classify(call), name);
   }
 });

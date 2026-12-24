@@ -13,7 +13,7 @@ import { createHash, type Hash } from 'node:crypto';
 import { test } from 'vitest';
 
 import { ModelRequestFingerprint } from '../../src/kernel/core/modelRequestFingerprint.ts';
-import { Canonical } from '../../src/kernel/context/canonical.ts';
+import { Canonical } from '../../src/foundation/canonical.ts';
 import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.ts';
 
 const messagesOf = (count: number, prefix: string): ModelRequest['messages'] =>

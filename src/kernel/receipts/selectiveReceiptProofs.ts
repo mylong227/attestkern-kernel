@@ -3,7 +3,7 @@ import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt
 import type { DisclosedReceipt } from '../../contracts/ports/receipts/disclosurePack/disclosedReceipt.ts';
 import type { ExecutionCertificateReceiptBinding } from '../../contracts/ports/receipts/executionCertificate.ts';
 import { EventMerkle } from './eventMerkle.ts';
-import { Jcs } from './jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 
 /** Receipt leaves have a distinct hash domain from session-event leaves. */
 export class SelectiveReceiptProofs {

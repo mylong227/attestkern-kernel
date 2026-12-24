@@ -6,8 +6,7 @@ export { JcsError } from './jcs/jcsError.ts';
  *
  * foundation 归属（阶段3步骤3.2）：零依赖纯算法（唯一依赖 JcsError 同属 foundation），
  * 不碰 I/O / env / 时钟 / 业务实现。任何层均可依赖 foundation，core 因纯算法依赖本类
- * 不再反向穿透 receipts。原 `src/kernel/receipts/jcs.ts` 保留薄 facade 维持公开 API，
- * 声明周期内逐步退役（阶段5），不新建别名。
+ * 不再反向穿透 receipts；调用方直接使用本真源，不保留旧路径别名。
  */
 export class Jcs {
   // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。

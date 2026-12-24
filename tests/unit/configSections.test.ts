@@ -8,7 +8,7 @@ import type { ResolvedConfig } from '../../src/contracts/ports/config/resolvedCo
 import {
   CONFIG_SECTION_KEYS,
   ConfigSections,
-} from '../../src/kernel/config/configSections.ts';
+} from '../../src/contracts/ports/config/configSections.ts';
 
 const config = {
   model: { name: 'm' },

@@ -3,18 +3,6 @@
   "note": "索引不可达文件的逐文件登记（2026-12-05 由 prefix 改为 file：大前缀会把任何新不可达文件自动放行）。新增可选文件必须显式登记理由，否则 offpath:check 红。",
   "allowed": [
     {
-      "file": "src/kernel/util/concurrency/pendingRequests.ts",
-      "reason": "阶段 5 兼容入口。/runtime 仍从这里转发请求表，默认调用方已使用 foundation。"
-    },
-    {
-      "file": "src/kernel/context/canonical.ts",
-      "reason": "模型指纹兼容测试仍核对旧路径。阶段 5 由上下文维护者迁完测试后移除。"
-    },
-    {
-      "file": "src/kernel/util/cancellationClassifier.ts",
-      "reason": "取消分类兼容测试仍核对旧路径。阶段 5 由共用设施维护者迁完测试后移除。"
-    },
-    {
       "file": "src/kernel/security/api/attestation.ts",
       "reason": "/receipts 使用污点证明构造入口。"
     },
@@ -2257,10 +2245,6 @@
     {
       "file": "src/kernel/transport/wsFrameCodec/wsParsedFrame.ts",
       "reason": "WS 解析帧值对象，随 WS 传输按需启用"
-    },
-    {
-      "file": "src/kernel/util/secretRedactor.ts",
-      "reason": "阶段4步骤4-d 纯算法归位：真源在 foundation/secretRedactor.ts，core 切真源后本 facade 仅保留公开 API 路径，阶段5统一退役"
     }
   ]
 }

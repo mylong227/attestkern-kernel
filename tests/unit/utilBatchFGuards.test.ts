@@ -17,8 +17,8 @@ import { DigestEquals } from '../../src/foundation/digestEquals.ts';
 import { HashChain } from '../../src/kernel/util/hashChain.ts';
 import { HarnessTexts } from '../../src/kernel/core/harnessTexts/harnessTexts.ts';
 import { harnessTextsShape } from '../../src/kernel/core/harnessTexts/harnessTextsValues.ts';
-import { SecretRedactor } from '../../src/kernel/util/secretRedactor.ts';
-import { Shape } from '../../src/kernel/util/shapeGuard/shape.ts';
+import { SecretRedactor } from '../../src/foundation/secretRedactor.ts';
+import { Shape } from '../../src/foundation/shape/shape.ts';
 import { WorkspaceFileWalker } from '../../src/kernel/util/workspaceFileWalker.ts';
 import { WorkspaceGuard } from '../../src/kernel/util/workspaceGuard.ts';
 

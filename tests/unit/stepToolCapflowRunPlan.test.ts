@@ -13,7 +13,7 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { StepToolCapflow } from '../../src/kernel/core/stepToolCapflow.ts';
 import { AgentResumeGate } from '../../src/kernel/core/agent/agentResumeGate.ts';
-import { ApprovalSuspendedError } from '../../src/kernel/core/approvalSuspendedError.ts';
+import { ApprovalSuspendedError } from '../../src/contracts/errors/approvalSuspendedError.ts';
 import { ToolCallAuditTrail } from '../../src/kernel/core/loop/toolCallAuditTrail.ts';
 import { ToolCallPairing } from '../../src/kernel/core/loop/toolCallPairing.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';

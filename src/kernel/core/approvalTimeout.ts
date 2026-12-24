@@ -1,7 +1,7 @@
 import type { PendingRequestKind } from '../../contracts/ports/runtime/agent/pendingRequestKind.ts';
 import type { ApprovalRequest } from '../../contracts/ports/runtime/approval/approvalRequest.ts';
 import { PendingRequestFactory } from './pendingRequestFactory.ts';
-import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
+import { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
 
 /** 外部裁决的单一超时实现；定时回调异常转换为 Promise 拒绝。 */
 export class ApprovalTimeout {

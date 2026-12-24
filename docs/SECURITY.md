@@ -36,7 +36,7 @@
 | # | 门禁 | 拒绝条件 | 缺省与配置开关 | 实现 |
 | --- | --- | --- | --- | --- |
 | 1 | 监督否决 | `supervisor.intercept(name)` 返回理由 | 组合根缺省构造 `SupervisorKernel({ hazardousTools: MUTATING_TOOLS })`；`nominal` / `degraded` 不拦，`safe` 拦危险工具，`locked` 全拦；可用 `supervisor` 端口替换 | `src/kernel/core/toolGate.ts`、`src/kernel/supervisor/supervisorKernel.ts` |
-| 2 | 意图策略 | `intent.allow === false` | 缺省 `shadow`：只记录高风险，不改变行为；`ATTESTKERN_INTENT_POLICY=enforce` 才拒绝；未知取值回落 `shadow`，不回落 `enforce` | `src/kernel/security/toolIntentPolicy.ts` |
+| 2 | 意图策略 | `intent.allow === false` | 缺省 `shadow`：只记录高风险，不改变行为；`ATTESTKERN_INTENT_POLICY=enforce` 才拒绝；未知取值回落 `shadow`，不回落 `enforce` | `src/kernel/util/toolIntentPolicy.ts`、`src/kernel/config/runtimePolicyResolver.ts` |
 | 3 | 角色 | 未知角色、未登记工具、显式 deny、写类被禁、不在 allowlist | 缺省不启用（`rolePolicy` 与 `role` 任一缺失即跳过）；`rbac.enabled` 时注入 `RbacPolicy`；拒绝时审批端口零调用 | `src/kernel/security/rbacPolicy.ts` |
 | 4 | 计划 | `planMode && MUTATING_TOOLS.has(name)` 且计划端口缺失、无计划、状态非 `approved` | 缺省 `planMode=false`；**计划模式但未接计划端口时写类工具一律拒绝** | `src/kernel/core/toolGate.ts` |
 | 5 | 审批 | 审批端口返回 `deny` | 缺省 `DenyApproval`（全拒）；策略拒绝**不升级** | `src/kernel/config/configBuilder.ts`、`src/kernel/adapters/approval/*` |

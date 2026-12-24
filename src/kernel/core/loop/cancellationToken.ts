@@ -1,5 +1,6 @@
 import type { AbortListener } from "./cancellationToken/abortListener.ts";
-import { CancelledError, type CancelReason } from './cancelledError.ts';
+import { CancelledError } from '../../../foundation/cancelledError.ts';
+import type { CancelReason } from '../../../foundation/cancelReason.ts';
 
 export class CancellationToken {
   /** 是否已取消（一次性翻转，不可逆）。 */
@@ -146,4 +147,4 @@ export class CancellationToken {
   }
 }
 
-export { CancelledError } from './cancelledError.ts';
+export { CancelledError } from '../../../foundation/cancelledError.ts';

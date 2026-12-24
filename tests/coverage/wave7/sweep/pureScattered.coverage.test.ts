@@ -17,7 +17,7 @@ import { AesGcmTextCodec } from '../../../../src/kernel/adapters/memory/aesGcmTe
 import { TimeDecay } from '../../../../src/kernel/adapters/memory/timeDecay.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { PrefixStability } from '../../../../src/foundation/prefixStability.ts';
-import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 import { EvidenceLedger } from '../../../../src/kernel/core/evidenceLedger.ts';
 import { AesGcmSealer } from '../../../../src/kernel/util/aesGcmSealer.ts';
 import type { MemoryFact } from '../../../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';

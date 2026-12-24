@@ -1,6 +1,6 @@
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
 import type { BootstrapTexts } from './bootstrapTexts.ts';
-import { Shape } from './shapeGuard/shape.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import { TextCatalog } from './textCatalog.ts';
 
 const stringTable = Shape.recordOf(Shape.isString);

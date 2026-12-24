@@ -27,7 +27,7 @@ import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto
 import { TsaVerifier } from './tsaVerifier.ts';
 import type { TsaVerdict } from './tsaVerifier.ts';
 
-// ---- 最小 JCS（RFC 8785）：与 src/kernel/receipts/jcs.ts 独立同义 ----
+// ---- 最小 JCS（RFC 8785）：与 src/foundation/jcs.ts 独立同义 ----
 
 /** JSON 字符串转义表（RFC 8785 §3.2.2.2 的必转字符）。 */
 const ESCAPES: Readonly<Record<string, string>> = { '"': '\\"', '\\': '\\\\', '\b': '\\b', '\f': '\\f', '\n': '\\n', '\r': '\\r', '\t': '\\t' };

@@ -17,7 +17,7 @@ import { ToolExecutionGuard } from '../../../../src/kernel/core/loop/toolExecuti
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import { DelegationChain } from '../../../../src/kernel/security/delegationChain.ts';
 import { delegationChain } from '../../../fixtures/corePorts4d6.ts';
-import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 import { AuditRecorderFactory } from '../../../../src/kernel/receipts/auditRecorder/auditRecorderFactory.ts';
 import type { AgentIdentityPort } from '../../../../src/contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import type { DelegationToken } from '../../../../src/contracts/ports/runtime/delegation/delegationToken.ts';

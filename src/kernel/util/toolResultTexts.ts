@@ -1,4 +1,4 @@
-import { Shape } from './shapeGuard/shape.ts';
+import { Shape } from '../../foundation/shape/shape.ts';
 import { TextCatalog, textCatalog } from './textCatalog.ts';
 import { bootstrapTexts } from './bootstrapTexts.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';

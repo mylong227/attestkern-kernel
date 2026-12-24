@@ -13,14 +13,14 @@ import { EnforcementModeResolver, type EnforcementMode } from './turn/enforcemen
 import { ProvenanceTracker } from './session/provenanceTracker.ts';
 import { SupervisorHealthSignal } from '../../foundation/supervisorHealthSignal.ts';
 import { CancellationClassifier } from '../../foundation/cancellationClassifier.ts';
-import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
+import { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { HarnessTexts } from './harnessTexts/harnessTexts.ts';
-import { CancelledError } from './loop/cancelledError.ts';
+import { CancelledError } from '../../foundation/cancelledError.ts';
 import { PoisonToolTracker } from './loop/poisonToolTracker.ts';
 import { ResourceLockFailure } from './loop/resourceLockFailure.ts';
 import { StepAuthorizationGate } from './loop/stepAuthorizationGate.ts';
-import { StepCancellation } from './loop/stepCancellation.ts';
+import { StepCancellation } from '../../foundation/stepCancellation.ts';
 import { StepCtaEnforcer } from './loop/stepCtaEnforcer.ts';
 import { StepDelegationGate } from './loop/stepDelegationGate.ts';
 import { StepEffectRecorder } from './loop/stepEffectRecorder.ts';

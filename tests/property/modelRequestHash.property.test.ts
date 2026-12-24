@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'vitest';
 
-import { Canonical } from '../../src/kernel/context/canonical.ts';
+import { Canonical } from '../../src/foundation/canonical.ts';
 import { ModelRequestFingerprint } from '../../src/kernel/core/modelRequestFingerprint.ts';
 import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.ts';
 import { property, rng, type Random } from './harness.ts';

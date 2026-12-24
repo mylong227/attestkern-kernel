@@ -12,7 +12,7 @@ import type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
 import { PendingRequests } from '../../foundation/concurrency/pendingRequests.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 import { log } from '../util/api/logging.ts';
-import { jsonRpc, type RpcMessage, type RpcNotification, type RpcRequest, type RpcResponse } from './jsonRpc.ts';
+import { jsonRpc, type RpcMessage, type RpcNotification, type RpcRequest, type RpcResponse } from '../../contracts/server/jsonRpc.ts';
 import type { SdkClientOptions } from "./sdkClient/sdkClientOptions.ts";
 export type { SdkClientOptions } from "./sdkClient/sdkClientOptions.ts";
 

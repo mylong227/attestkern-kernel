@@ -25,7 +25,7 @@ import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapCo
 import { HarnessTexts } from '../../src/kernel/core/harnessTexts/harnessTexts.ts';
 import { ToolExecutionGuard } from '../../src/kernel/core/loop/toolExecutionGuard.ts';
 import { ToolScheduler } from '../../src/kernel/core/loop/toolScheduler.ts';
-import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../src/foundation/cancelledError.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes/stepRunnerDeps.ts';
 import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';

@@ -18,7 +18,7 @@
  */
 import { PrefixStability } from '../../foundation/prefixStability.ts';
 export type { CacheMissAttribution } from "./cacheMissAttributionAnalyst/cacheMissAttribution.ts";
-export type { CacheMissCause } from "./cacheMissAttributionAnalyst/cacheMissCause.ts";
+export type { CacheMissCause } from "../../contracts/ports/telemetry/cacheHitRate/cacheMissCause.ts";
 export type { CacheMissSignals } from "./cacheMissAttributionAnalyst/cacheMissSignals.ts";
 
 import type { CacheMissSignals } from "./cacheMissAttributionAnalyst/cacheMissSignals.ts";

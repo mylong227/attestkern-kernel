@@ -5,7 +5,7 @@ import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/
 import { ExecutionCertificates } from '../receipts/executionCertificate/executionCertificates.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 
 /** AttestKernel 装配与回执共用的纯工具（静态、无状态）。 */
 export class AttestKernelSupport {

@@ -16,7 +16,7 @@
 import { TextTemplate } from '../../foundation/textTemplate.ts';
 import { builtinDefaults } from './builtinDefaults.ts';
 import { bootstrapTexts } from './bootstrapTexts.ts';
-import type { ShapeCheck } from './shapeGuard/shapeCheck.ts';
+import type { ShapeCheck } from '../../foundation/shape/shapeCheck.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 同一来源的校验结果由目录实例持有。模板替换和渲染不依赖目录。 */

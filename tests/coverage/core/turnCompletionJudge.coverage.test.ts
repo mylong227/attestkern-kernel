@@ -19,7 +19,7 @@ import type { TodoItem } from '../../../src/contracts/ports/runtime/todo/todoIte
 import type { TodoPort } from '../../../src/contracts/ports/runtime/todo/todoPort.ts';
 import type { TurnDiffTrackerPort } from '../../../src/contracts/ports/runtime/turnDiffTracker/turnDiffTrackerPort.ts';
 import { AppendOnlyEventLog } from '../../../src/kernel/core/appendOnlyEventLog.ts';
-import { CancelledError } from '../../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../../src/foundation/cancelledError.ts';
 import { TurnCompletionJudge } from '../../../src/kernel/core/loop/turnCompletionJudge.ts';
 import { SessionRecorder } from '../../../src/kernel/composition/sessionRecorder.ts';
 import { TurnFailureLedger } from '../../../src/kernel/core/turnFailureLedger.ts';

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { SecretRedactor } from '../../src/kernel/util/secretRedactor.ts';
+import { SecretRedactor } from '../../src/foundation/secretRedactor.ts';
 
 test('redactText：厂商令牌 / 私钥块 / Bearer / 键值赋值都被遮', () => {
   const cases = [

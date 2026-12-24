@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import type { AskAnswer } from '../../../../src/contracts/ports/runtime/userResponder/askAnswer.ts';
 import type { UserResponder } from '../../../../src/contracts/ports/runtime/userResponder/userResponder.ts';
 import { ResponderCancellation } from '../../../../src/kernel/adapters/user/responderCancellation.ts';
-import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 
 const QUESTIONS = [{ id: 'q1', question: '继续吗？' }];
 const ANSWERS: readonly AskAnswer[] = [{ id: 'q1', selected: ['yes'] }];

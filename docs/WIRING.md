@@ -26,8 +26,6 @@
 
 | 路径 | 处置 | 依据 |
 | ---- | ---- | ---- |
-| `src/kernel/context/canonical.ts` | 旧入口兼容 | 上下文维护者在阶段 5 迁完模型指纹测试后移除。生产调用方已直连基础层，`tests/unit/foundationPureAlgorithms.test.ts` 验证对象一致。 |
-| `src/kernel/util/cancellationClassifier.ts` | 旧入口兼容 | 共用设施维护者在阶段 5 迁完取消分类测试后移除。生产调用方已直连基础层，`tests/unit/foundationPureAlgorithms.test.ts` 验证对象一致。 |
 | `src/protocols/mcp/mcpAuthFlow.ts` | **内部保留（交互式 OAuth 回环）** | `auth` 已由 `McpAuthProvider` 消费成 Authorization 头；浏览器授权码流需宿主显式跑 `mcp auth` |
 | `src/protocols/acp/index.ts` | **协议桶成员** | 经 `@attestkern/kernel/protocols` 语义桶导出；由编辑器宿主直接装配，内核不自动启动；判据 `tests/unit/acpServer.test.ts` |
 | `src/kernel/adapters/tool/code/codeSandboxWorker.ts` | **Worker 入口（运行时加载）** | `CodeInterpreter.run` 经 `WorkerEntryUrl` 拉起；静态图看不见 `new Worker(URL)` |

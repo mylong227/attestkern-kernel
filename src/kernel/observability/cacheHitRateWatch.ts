@@ -39,8 +39,8 @@ export const LOW_HIT_RATE_ENV_KEY = 'ATTESTKERN_CACHE_HIT_WARN';
 
 /** 命中率坍塌观测事件名（结构化日志字段 `msg`）。 */
 export const LOW_HIT_RATE_EVENT = 'model.cache.lowHitRate';
-export type { CacheHitRateBreach } from "./cacheHitRateWatch/cacheHitRateBreach.ts";
-export type { CacheHitRateSample } from "./cacheHitRateWatch/cacheHitRateSample.ts";
+export type { CacheHitRateBreach } from "../../contracts/ports/telemetry/cacheHitRate/cacheHitRateBreach.ts";
+export type { CacheHitRateSample } from "../../contracts/ports/telemetry/cacheHitRate/cacheHitRateSample.ts";
 
 import type { CacheHitRateBreach } from '../../contracts/ports/telemetry/cacheHitRate/cacheHitRateBreach.ts';
 

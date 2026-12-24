@@ -17,7 +17,7 @@ import { AuditTimelineHtml } from '../../../../src/kernel/receipts/auditTimeline
 import { ReceiptPolicy } from '../../../../src/kernel/receipts/receiptPolicy.ts';
 import { ReceiptChain } from '../../../../src/kernel/receipts/receiptChain.ts';
 import { AuthorizationLedger } from '../../../../src/kernel/receipts/authorizationLedger.ts';
-import { AuthorizationLedgerError } from '../../../../src/kernel/receipts/authorizationLedger/authorizationLedgerError.ts';
+import { AuthorizationLedgerError } from '../../../../src/contracts/errors/authorizationLedgerError.ts';
 import { CorePortsAssembler } from '../../../../src/kernel/config/corePortsAssembler.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 import { ConfigError } from '../../../../src/kernel/config/configError.ts';

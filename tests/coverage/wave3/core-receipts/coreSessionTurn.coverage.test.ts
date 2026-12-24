@@ -22,7 +22,7 @@ import { runtimePolicyResolver } from '../../../../src/kernel/config/runtimePoli
 import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../../../src/kernel/core/turn/turnPolicy.ts';
 import { TurnCostEnvelope } from '../../../../src/kernel/core/loop/turnCostEnvelope.ts';
-import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 import { TokenBudgetExceededError } from '../../../../src/kernel/core/turn/tokenBudgetExceededError.ts';
 
 const originalEnv = { ...process.env };

@@ -13,7 +13,7 @@ import type { AnchorOutcome } from "../auditPack/anchorOutcome.ts";
 import type { AuditArchiveVerdict } from "../auditPack/auditArchiveVerdict.ts";
 import type { TrustStore } from "../auditPack/trustStore.ts";
 import type { VerifyOneContext } from "../auditPack/verifyOneContext.ts";
-import { Jcs } from "../jcs.ts";
+import { Jcs } from "../../../foundation/jcs.ts";
 import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { ReceiptChain } from "../receiptChain.ts";
 import { DurableJsonlAppender } from "../../util/api/jsonl.ts";

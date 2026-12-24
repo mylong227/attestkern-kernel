@@ -13,7 +13,7 @@ import { test } from 'vitest';
 import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../../../src/kernel/composition/sessionRecorder.ts';
 import { StepToolCapflow } from '../../../../src/kernel/core/stepToolCapflow.ts';
-import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
 import { ToolCallAuditTrail } from '../../../../src/kernel/core/loop/toolCallAuditTrail.ts';
 import { ToolCallPairing } from '../../../../src/kernel/core/loop/toolCallPairing.ts';
 import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';

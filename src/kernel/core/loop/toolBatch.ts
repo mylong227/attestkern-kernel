@@ -2,7 +2,7 @@ import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { ApprovalSuspendPolicy } from '../approvalSuspendPolicy.ts';
 import type { ToolCapflowDeps } from '../stepTypes/toolCapflowDeps.ts';
-import { StepCancellation } from './stepCancellation.ts';
+import { StepCancellation } from '../../../foundation/stepCancellation.ts';
 import { ToolOutputLeak } from './toolOutputLeak.ts';
 
 /** 一次调度的完成记录和未落盘输出。派生调用可以在整批提交之前读取早先的输出。 */

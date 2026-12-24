@@ -3,7 +3,7 @@ import type { EvidenceEnvelope } from '../../../contracts/ports/receipts/evidenc
 import type { EvidenceAnchor } from '../../../contracts/ports/receipts/evidenceAnchor.ts';
 import type { EvidencePolicy } from '../../../contracts/ports/receipts/evidencePolicy.ts';
 import type { EvidenceVerdict } from '../../../contracts/ports/receipts/evidenceVerdict.ts';
-import { Jcs } from '../jcs.ts';
+import { Jcs } from '../../../foundation/jcs.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
 import { EvidenceEnvelopeBuilder } from './evidenceEnvelopeBuilder.ts';
 import { EvidenceEnvelopeGuard } from './evidenceEnvelopeGuard.ts';

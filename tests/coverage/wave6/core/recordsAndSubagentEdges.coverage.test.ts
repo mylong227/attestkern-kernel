@@ -19,7 +19,7 @@ import { SubagentTree } from '../../../../src/kernel/subagent/subagentTree.ts';
 import { ToolSubset } from '../../../../src/kernel/subagent/toolSubset.ts';
 // import removed '../../../../src/kernel/adapters/event/silentEventPort.ts';
 import type { AuthorizationLedger } from '../../../../src/kernel/receipts/authorizationLedger.ts';
-import { AuthorizationLedgerError } from '../../../../src/kernel/receipts/authorizationLedger/authorizationLedgerError.ts';
+import { AuthorizationLedgerError } from '../../../../src/contracts/errors/authorizationLedgerError.ts';
 import type { EventPort } from '../../../../src/contracts/ports/runtime/eventPort.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { ToolPort } from '../../../../src/contracts/ports/tool/tool/toolPort.ts';

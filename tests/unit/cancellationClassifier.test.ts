@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
-import { CancellationClassifier } from '../../src/kernel/util/cancellationClassifier.ts';
+import { CancelledError } from '../../src/foundation/cancelledError.ts';
+import { CancellationClassifier } from '../../src/foundation/cancellationClassifier.ts';
 
 test('CancellationClassifier：结构化 CancelledError 判为取消（无信号）', () => {
   const error = new CancelledError('user');

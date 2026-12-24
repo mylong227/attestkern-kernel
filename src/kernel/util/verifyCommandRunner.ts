@@ -14,7 +14,7 @@
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
 import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
-import { ErrorMessage } from './errorMessage.ts';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { AsyncChildProcess } from './asyncChildProcess.ts';
 import type { VerifyCommandOutcome } from "./verifyCommandRunner/verifyCommandOutcome.ts";
 export type { VerifyCommandOutcome } from "./verifyCommandRunner/verifyCommandOutcome.ts";

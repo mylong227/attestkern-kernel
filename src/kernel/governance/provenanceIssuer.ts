@@ -22,7 +22,7 @@
  */
 import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
 import { HashChainPromotionLedger } from './hashChainPromotionLedger.ts';
-import { Jcs } from '../receipts/jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 import { Ed25519PublicKey } from '../../foundation/ed25519PublicKey.ts';
 import { log } from '../util/api/logging.ts';
 import { Shape } from '../../foundation/shape/shape.ts';

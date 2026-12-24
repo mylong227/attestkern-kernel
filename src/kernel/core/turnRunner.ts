@@ -11,11 +11,11 @@ import type { ToolContext } from '../../contracts/ports/tool/tool/toolContext.ts
 import type { PendingRequest } from '../../contracts/ports/runtime/agent/pendingRequest.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { HarnessTexts } from './harnessTexts/harnessTexts.ts';
-import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
+import { ApprovalSuspendedError } from '../../contracts/errors/approvalSuspendedError.ts';
 import { EvidenceLedger } from './evidenceLedger.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { LoopGuard, type LoopDecision } from './loop/loopGuard.ts';
-import { StepCancellation } from './loop/stepCancellation.ts';
+import { StepCancellation } from '../../foundation/stepCancellation.ts';
 import { TurnCompletionJudge } from './loop/turnCompletionJudge.ts';
 import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
 import type { SessionRecorder } from './sessionRecorder.ts';

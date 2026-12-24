@@ -1,4 +1,4 @@
-import { Shape } from '../shapeGuard/shape.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
 
 export const reportTextsShape = Shape.objectOf({
   sandboxCapability: Shape.objectOf({

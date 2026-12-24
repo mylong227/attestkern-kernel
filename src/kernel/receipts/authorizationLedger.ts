@@ -7,11 +7,11 @@ AuthorizationVerdict,
 import { FileLock } from '../util/api/locks.ts';
 import { DurableJsonlAppender } from '../util/api/jsonl.ts';
 import { JsonlLines } from '../util/api/lines.ts';
-import { AuthorizationLedgerError } from "./authorizationLedger/authorizationLedgerError.ts";
-export type { AuthorizationIssueRequest } from "./authorizationLedger/authorizationIssueRequest.ts";
-export { AuthorizationLedgerError } from "./authorizationLedger/authorizationLedgerError.ts";
+import { AuthorizationLedgerError } from "../../contracts/errors/authorizationLedgerError.ts";
+export type { AuthorizationIssueRequest } from "../../contracts/ports/receipts/authorizationIssueRequest.ts";
+export { AuthorizationLedgerError } from "../../contracts/errors/authorizationLedgerError.ts";
 
-import type { AuthorizationIssueRequest } from "./authorizationLedger/authorizationIssueRequest.ts";
+import type { AuthorizationIssueRequest } from "../../contracts/ports/receipts/authorizationIssueRequest.ts";
 
 import type { AuthorizationEntry } from "./authorizationLedger/authorizationEntry.ts";
 

@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ToolScheduler } from '../../../../src/kernel/core/loop/toolScheduler.ts';
-import { CancelledError } from '../../../../src/kernel/core/loop/cancelledError.ts';
-import { ApprovalSuspendedError } from '../../../../src/kernel/core/approvalSuspendedError.ts';
+import { CancelledError } from '../../../../src/foundation/cancelledError.ts';
+import { ApprovalSuspendedError } from '../../../../src/contracts/errors/approvalSuspendedError.ts';
 import { PendingRequestFactory } from '../../../../src/kernel/core/pendingRequestFactory.ts';
 import { EffectExecutor } from '../../../../src/kernel/core/effects/effectExecutor.ts';
 import { EffectDeniedError } from '../../../../src/kernel/core/effects/effectExecutor.ts';

@@ -22,7 +22,7 @@ import { AuditPacks } from '../../../../src/kernel/receipts/auditPack/auditPacks
 import { EventMerkle } from '../../../../src/kernel/receipts/eventMerkle.ts';
 import { ExecutionCertificates } from '../../../../src/kernel/receipts/executionCertificate/executionCertificates.ts';
 import { ExecutionGraphs } from '../../../../src/kernel/receipts/executionGraph/executionGraphs.ts';
-import { Jcs,JcsError } from '../../../../src/kernel/receipts/jcs.ts';
+import { Jcs,JcsError } from '../../../../src/foundation/jcs.ts';
 import { ReceiptChain } from '../../../../src/kernel/receipts/receiptChain.ts';
 import { JoseReceiptSigner } from '../../../../src/kernel/receipts/anchors/joseSigner/joseReceiptSigner.ts';
 import { ReceiptPolicy } from '../../../../src/kernel/receipts/receiptPolicy.ts';

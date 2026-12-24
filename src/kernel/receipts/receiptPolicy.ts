@@ -21,7 +21,7 @@ import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receip
 import { Rfc3161Verifier, type Rfc3161TrustInput } from './anchors/rfc3161Verifier.ts';
 import type { TrustStore } from './auditPack/trustStore.ts';
 import { AuditPacks } from './auditPack/auditPacks.ts';
-import { Jcs } from './jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 import { WitnessThreshold } from './witness/witnessThreshold.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 export type { ReceiptPolicyOptions } from "./receiptPolicy/receiptPolicyOptions.ts";

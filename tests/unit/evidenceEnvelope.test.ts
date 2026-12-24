@@ -4,7 +4,7 @@ import { test } from 'vitest';
 import { EvidenceEnvelopeBuilder } from '../../src/kernel/receipts/evidence/evidenceEnvelopeBuilder.ts';
 import { EvidenceVerifier } from '../../src/kernel/receipts/evidence/evidenceVerifier.ts';
 import { WitnessThreshold } from '../../src/kernel/receipts/witness/witnessThreshold.ts';
-import { Jcs } from '../../src/kernel/receipts/jcs.ts';
+import { Jcs } from '../../src/foundation/jcs.ts';
 
 const pair = generateKeyPairSync('ed25519');
 const sign = (bytes: Uint8Array): Uint8Array => signSync(null, bytes, pair.privateKey);

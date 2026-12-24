@@ -13,7 +13,7 @@ import { test } from 'vitest';
 import type { ModelMessage } from '../../../../src/contracts/ports/model/model.ts';
 import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import type { EmbeddingPort } from '../../../../src/contracts/ports/model/embedding/embeddingPort.ts';
-import { Canonical } from '../../../../src/kernel/context/canonical.ts';
+import { Canonical } from '../../../../src/foundation/canonical.ts';
 import { CompactionComposer } from '../../../../src/kernel/util/compactionComposer.ts';
 import { CompactionStateCodec } from '../../../../src/kernel/util/compactionStateCodec.ts';
 import { CompactionToolLedger } from '../../../../src/kernel/util/compactionToolLedger.ts';

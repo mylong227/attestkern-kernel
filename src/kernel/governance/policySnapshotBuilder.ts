@@ -3,7 +3,7 @@ import type {
 PolicyRuleRef,
 PolicySnapshot,
 } from '../../contracts/ports/runtime/policySnapshot.ts';
-import { Jcs } from '../receipts/jcs.ts';
+import { Jcs } from '../../foundation/jcs.ts';
 import { CanonicalOrder } from '../../foundation/canonicalOrder.ts';
 import type { BuildPolicySnapshotInput } from "./policySnapshotBuilder/buildPolicySnapshotInput.ts";
 export type { BuildPolicySnapshotInput } from "./policySnapshotBuilder/buildPolicySnapshotInput.ts";
