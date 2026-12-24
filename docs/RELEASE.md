@@ -11,8 +11,8 @@
 
 ## 2. 准备发布提交
 
-1. 同步修改 `package.json`、`package-lock.json` 和 `rust/Cargo.toml` 的 `[workspace.package]` 版本。
-2. 按[模块变更评审](CONVERGENCE.md#模块变更评审)复核接口迁移、兼容期和存量例外，在 `CHANGELOG.md` 顶部记录本版本已交付的变更。
+1. 同步修改 `package.json`、`package-lock.json`、`rust/Cargo.toml` 的 `[workspace.package]` 和 `rust/Cargo.lock` 中三个工作区包的版本。按锁文件重建原生组件，核对命令行版本。
+2. 按[模块变更评审](CONVERGENCE.md#模块变更评审)复核接口迁移、兼容期和存量例外，在 `CHANGELOG.md` 顶部记录本版本已交付的变更。涉及旧入口时，按[迁移表](API.md#导入迁移对照表)列出旧名、替代入口、例外和兼容期。以实际发布包的导出和类型声明判定已发布范围，单列仅开发版存在的用法。
 3. 使用 `chore(release): 0.1.0-alpha.N` 格式提交，替换为实际版本号。
 
 ## 3. 验证与打标签
@@ -69,7 +69,7 @@ npm publish "$CANDIDATE"/*.tgz --tag alpha
 npm view @attestkern/kernel@alpha version dist-tags
 ```
 
-把版本与回读结果写入 `CHANGELOG.md`（不写进其它文档：会过期的数字不落文档）。
+把版本与回读结果写入 `CHANGELOG.md`。候选包不会使弃用公告生效。正式发布并公告后，在仓库的 `docs/API_CONSUMERS.md` 中分别记录每组替代发布和弃用公告的历史版本，再核算最早移除版本。不要把会变化的 npm 标签作为版本依据。
 
 ## 5. 发布后验证
 

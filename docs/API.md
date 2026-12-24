@@ -198,7 +198,7 @@ try {
 
 ### 导入迁移对照表
 
-只有顶层 SDK 承诺稳定。下表的子路径均相对于 `@attestkern/kernel`，本批保留所有现有入口和导出名。
+只有顶层 SDK 承诺稳定。下表的子路径均相对于 `@attestkern/kernel`，本批保留所有现有入口和导出名。[弃用公告](../CHANGELOG.md#旧入口弃用公告)按符号生效，候选包不启动兼容期。
 
 | 现有导入 | 新代码怎么选 | 使用说明 |
 | --- | --- | --- |
@@ -209,11 +209,24 @@ try {
 | `/protocols` 的 MCP 任务与恢复、`/contracts` 的任务记录 | 从 `/mcp` 导入 `McpTaskLoop`、`McpMrtrResumeBridge` 和 `McpTaskRecord` | 保留原导入 |
 | `/protocols` 的 MCP 协议与输入处理器 | 从 `/mcp` 导入 `McpProtocol`、`McpApprovalInputHandler`、`McpAskUserInputHandler` 和 `McpCompositeInputHandler` | 新旧入口导出同一组类，`McpServer` 仍从 `/protocols` 导入 |
 | `/protocols` 的 `A2aProtocol`、`A2aCardVerifier` 和类型 `A2aAgentCard` | 三者改从 `/embed` 导入，启动服务使用 `kernel.serveA2a()` | 仍需直接构造 `A2aHttpServer` 或引用 `A2aServerOptions`、`A2aTask` 时保留 `/protocols` 导入 |
-| `/runtime` 的 `AsyncFileLock.reserveCreation` | 从 `/embed` 导入 `FileSessionLease` | [自定义存储](../examples/host-integration/leased-session.mjs)保留原租约路径，详见下文 |
+| 开发版 `/runtime` 的 `AsyncFileLock.reserveCreation` | 从 `/embed` 导入 `FileSessionLease` | [自定义存储](../examples/host-integration/leased-session.mjs)保留原租约路径，详见下文 |
 | `/runtime` 的 `WorkflowRunner`、`WorkflowRunnerOptions`、`WorkflowStepBinding` | 三者改从 `/embed` 导入 | 两个入口使用同一构造器。可继续调用 `new WorkflowRunner(ports)`，也可传入 `bindStep` 做[工作流对账](../examples/host-integration/workflow-business-receipts.mjs) |
-| `/runtime` 的 `CheckpointManager`、`CheckpointMeta` 及 `/adapters` 的 `GitWorkspaceSnapshot` | 三者改从 `/maintenance` 导入 | [旧检查点迁移](../examples/host-integration/legacy-checkpoint-migration.mjs)仍须预览、独立核对和确认。示例用固定历史记录构造旧数据，无需 `EventFactory` |
+| `/runtime` 的 `CheckpointManager`、开发版的 `CheckpointMeta` 及 `/adapters` 的 `GitWorkspaceSnapshot` | 三者改从 `/maintenance` 导入 | [旧检查点迁移](../examples/host-integration/legacy-checkpoint-migration.mjs)仍须预览、独立核对和确认。示例用固定历史记录构造旧数据，无需 `EventFactory` |
 
 **工作流端口**。省略 `bindStep` 时，入口负责装配默认子任务运行时。第一参数接收执行端口。用 `ConfigFactory.build` 准备配置时，`native` 是开关，`authZenPolicy` 是策略配置。像对账示例那样传入已装配的 `config.authZenEvaluator` 作为 `authZenPolicy`，`native` 传原生执行器实例，未启用时传 `undefined`。
+
+**从 alpha.63 迁移类型**。三个旧类型可以直接从已有的公开签名取得，编译时无需导入内核源码。
+
+```ts
+import type { AgentResult, ResolvedConfig } from '@attestkern/kernel';
+import type { McpMrtrResumeBridge } from '@attestkern/kernel/mcp';
+
+type PendingRequest = NonNullable<AgentResult['pendingRequests']>[number];
+type MemoryExtractorPort = NonNullable<ResolvedConfig['memoryExtractor']>;
+type McpInputRequest = Parameters<McpMrtrResumeBridge['resolve']>[0][number];
+```
+
+`alpha.63` 的 `/runtime` 没有具名导出 `AsyncFileLock` 或 `CheckpointMeta`。当时可由 `Awaited<ReturnType<CheckpointManager['list']>>[number]` 推导检查点类型。升级后可直接从 `/maintenance` 导入该类型。
 
 **自定义存储租约**。旧调用 `AsyncFileLock.reserveCreation(targetOf(id), onLost)` 可改为在存储构造时创建
 `const lease = new FileSessionLease(targetOf)`，每次执行前调用 `await lease.reserveCreation(id, onLost)`。

@@ -30,7 +30,7 @@
 
 ### 需要发布或真实需求
 
-- [ ] 5.5 **按消费者分批退役旧入口**（架构与接口维护者）。[四个入口的消费者与版本表](API_CONSUMERS.md#旧入口复核)已复核。顶层和 MCP 的部分替代在 `0.1.0-alpha.63` 已提供，尚缺弃用公告。其余替代仍在 [Unreleased](../CHANGELOG.md#unreleased)，独立 `/extension` 仍是提案。当前保留全部旧导入。
+- [ ] 5.5 **按消费者分批退役旧入口**（架构与接口维护者）。已复核[四个入口的消费者与版本表](API_CONSUMERS.md#旧入口复核)，准备了 [`alpha.66` 候选版公告](../CHANGELOG.md#旧入口弃用公告)。`alpha.63` 实包已提供前五组替代。开发版 `/runtime` 的 `AsyncFileLock` 和 `CheckpointMeta` 单列。当前保留全部旧导入，兼容期尚未开始。独立 `/extension` 仍是提案。
   - 发布时按[导入迁移表](API.md#导入迁移对照表)逐组登记实际发布与弃用公告版本，确定最早移除版本。两者都生效并保留一个完整的 minor 版本后，再复核真实使用方、打包导出、签名快照和包外宿主测试。
   - 满足条件后逐批删除旧别名和转发，包括 [StepRunner 单参数转换](../src/kernel/composition/legacyStepBindings.ts)。按 [API 迁移计划](API.md)在消费者迁完且宿主用例覆盖所需能力后，于 1.0 前移除 `./runtime`，记录破坏性变更及仍需保留的接口。
 

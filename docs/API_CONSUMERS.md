@@ -8,22 +8,25 @@
 
 ### 替代与弃用版本
 
-下表的 `alpha.63` 指现包名首版 `0.1.0-alpha.63`，依据[发布记录](../CHANGELOG.md#010-alpha63--2026-12-13)和版本提交 `b22b2a58` 的顶层、契约及 MCP 导出。标为待发布的接口只见于 [Unreleased](../CHANGELOG.md#unreleased)。版本字段按符号更新，同一行内进度不同时拆行。
+下表的 `alpha.63` 指 `0.1.0-alpha.63`。2026-12-24 从 npm 官方仓库核对了 `mylong228` 所发 `@attestkern/kernel` 的版本记录和实包声明，`gitHead` 对应 `b22b2a58`。前五组共 19 个值和类型可通过该版公开入口使用或推导。该版 `/runtime` 未直接导出 `AsyncFileLock` 和 `CheckpointMeta`，两项单列为开发版兼容用法。
+
+[`alpha.66` 的公告草案](../CHANGELOG.md#旧入口弃用公告)已列出本批迁移范围。候选包不计入正式发布或弃用公告。正式发布后按实际生效的符号填写版本，进度不同时拆行。
 
 | 旧导入或调用 | 替代入口 | 替代发布版本 | 弃用公告版本 | 最早移除版本 |
 | --- | --- | --- | --- | --- |
-| `/adapters` 的 `JsonlStorage`、`MemoryStorage`、`MockModel`、`SilentEventPort` | 顶层同名类 | alpha.63 | 未公告 | 未定 |
-| `/contracts` 的 `AttestError`、`ModelPort`、`ToolPort`、`ApprovalPort`、`StoragePort` | 顶层同名导出 | alpha.63 | 未公告 | 未定 |
-| `/contracts` 的 `PendingRequest`、`MemoryExtractorPort`、`McpInputRequest` | 分别从顶层 `AgentResult`、`ResolvedConfig` 和 `/mcp` 的 `McpMrtrResumeBridge.resolve` 推导 | alpha.63 | 未公告 | 未定 |
-| `/contracts` 的 `McpTaskRecord` 和 `/protocols` 的 `McpTaskLoop`、`McpMrtrResumeBridge` | `/mcp` | alpha.63 | 未公告 | 未定 |
-| `/protocols` 的 `McpProtocol`、`McpApprovalInputHandler`、`McpAskUserInputHandler`、`McpCompositeInputHandler` | `/mcp` | alpha.63 | 未公告 | 未定 |
+| `/adapters` 的 `JsonlStorage`、`MemoryStorage`、`MockModel`、`SilentEventPort` | 顶层同名类 | alpha.63 | 待随版本公告 | 未定 |
+| `/contracts` 的 `AttestError`、`ModelPort`、`ToolPort`、`ApprovalPort`、`StoragePort` | 顶层同名导出 | alpha.63 | 待随版本公告 | 未定 |
+| `/contracts` 的 `PendingRequest`、`MemoryExtractorPort`、`McpInputRequest` | 分别从顶层 `AgentResult`、`ResolvedConfig` 和 `/mcp` 的 `McpMrtrResumeBridge.resolve` 推导 | alpha.63 | 待随版本公告 | 未定 |
+| `/contracts` 的 `McpTaskRecord` 和 `/protocols` 的 `McpTaskLoop`、`McpMrtrResumeBridge` | `/mcp` | alpha.63 | 待随版本公告 | 未定 |
+| `/protocols` 的 `McpProtocol`、`McpApprovalInputHandler`、`McpAskUserInputHandler`、`McpCompositeInputHandler` | `/mcp` | alpha.63 | 待随版本公告 | 未定 |
 | `/protocols` 的 `A2aProtocol`、`A2aCardVerifier`、`A2aAgentCard` | `/embed` | 待发布 | 待随版本公告 | 未定 |
 | `/adapters` 的 `Ed25519AgentIdentity` | `/receipts` | 待发布 | 待随版本公告 | 未定 |
-| `/runtime` 的 `AsyncFileLock.reserveCreation` | `/embed` 的 `FileSessionLease`，沿用原路径 | 待发布 | 待随版本公告 | 未定 |
+| 开发版 `/runtime` 的 `AsyncFileLock.reserveCreation` | `/embed` 的 `FileSessionLease`，沿用原路径 | 待发布 | 待随版本公告 | 未定 |
 | `/runtime` 的 `WorkflowRunner`、`WorkflowRunnerOptions`、`WorkflowStepBinding` | `/embed` | 待发布 | 待随版本公告 | 未定 |
-| `/runtime` 的 `CheckpointManager`、`CheckpointMeta` 和 `/adapters` 的 `GitWorkspaceSnapshot` | `/maintenance` | 待发布 | 待随版本公告 | 未定 |
+| `/runtime` 的 `CheckpointManager` 和 `/adapters` 的 `GitWorkspaceSnapshot` | `/maintenance` | 待发布 | 待随版本公告 | 未定 |
+| 开发版 `/runtime` 的 `CheckpointMeta` | `/maintenance` 的 `CheckpointMeta` | 待发布 | 待随版本公告 | 未定 |
 
-架构与接口维护者从替代发布和弃用公告两者中较晚的版本起，保留一个完整的 minor 版本。当前没有一组可以开始计时。期满后逐组核对实际使用方、打包导出、稳定签名和包外用例，再决定移除版本。移除计划需列出破坏性变更与继续保留的接口。
+架构与接口维护者从替代发布和弃用公告两者中较晚的版本起，保留一个完整的 minor 版本。当前所有批次均未开始计时。若两者均在 0.1 系列生效，至少保留整个 0.2 系列，在 0.3 系列再评估。期满后逐组核对实际使用方、打包导出、稳定签名和包外用例，再决定移除版本。移除计划需列出破坏性变更与继续保留的接口。
 
 ### 仍需保留的能力
 

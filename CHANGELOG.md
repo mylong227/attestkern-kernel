@@ -1,5 +1,29 @@
 ## Unreleased
 
+## 0.1.0-alpha.66 — 2026-12-24（候选，未发布）
+
+### 旧入口弃用公告
+
+本公告随版本正式发布后生效。四个子路径 `/runtime`、`/adapters`、`/contracts`、`/protocols` 继续可用。弃用范围限于下表及表后的两项开发版用法。从替代接口发布和公告生效两者中较晚的版本起，至少保留一个完整的 minor 版本。移除时间另行公告。
+
+从 `@attestkern/kernel@0.1.0-alpha.63` 升级时，前五组可提前迁移。表中子路径均相对于 `@attestkern/kernel`。
+
+| 原用法 | 推荐用法 | 何时可迁移 |
+| --- | --- | --- |
+| `/adapters` 的 `JsonlStorage`、`MemoryStorage`、`MockModel`、`SilentEventPort` | 顶层同名导出 | alpha.63 已提供 |
+| `/contracts` 的 `AttestError`、`ModelPort`、`ToolPort`、`ApprovalPort`、`StoragePort` | 顶层同名导出 | alpha.63 已提供 |
+| `/contracts` 的 `PendingRequest`、`MemoryExtractorPort`、`McpInputRequest` | 分别从 `AgentResult.pendingRequests`、`ResolvedConfig.memoryExtractor` 和 `McpMrtrResumeBridge.resolve` 参数推导 | alpha.63 已提供 |
+| `/contracts` 的 `McpTaskRecord` 和 `/protocols` 的 `McpTaskLoop`、`McpMrtrResumeBridge` | `/mcp` 同名导出 | alpha.63 已提供 |
+| `/protocols` 的 `McpProtocol`、`McpApprovalInputHandler`、`McpAskUserInputHandler`、`McpCompositeInputHandler` | `/mcp` 同名导出 | alpha.63 已提供 |
+| `/protocols` 的 `A2aProtocol`、`A2aCardVerifier`、`A2aAgentCard` | `/embed` 同名导出 | 本次候选版 |
+| `/adapters` 的 `Ed25519AgentIdentity` | `/receipts` 同名导出 | 本次候选版 |
+| `/runtime` 的 `WorkflowRunner`、`WorkflowRunnerOptions`、`WorkflowStepBinding` | `/embed` 同名导出 | 本次候选版 |
+| `/runtime` 的 `CheckpointManager` 和 `/adapters` 的 `GitWorkspaceSnapshot` | `/maintenance` 同名导出 | 本次候选版 |
+
+使用开发版的宿主还需留意两个兼容导出。`alpha.63` 的 `/runtime` 没有具名导出 `AsyncFileLock` 和 `CheckpointMeta`。使用过 `AsyncFileLock.reserveCreation` 的宿主改用 `/embed` 的 `FileSessionLease`，沿用原租约路径，避免两个进程并发执行同一会话。检查点类型改从 `/maintenance` 导入 `CheckpointMeta`。这两种开发版用法按相同期限保留。
+
+单参数 `StepRunner`、模型注册表、直接构造协议服务器等未列出的能力继续沿用现有入口。详见[导入迁移对照表](docs/API.md#导入迁移对照表)。
+
 ### 2026-12-24 · 工作流入口
 
 - 修复从 `/runtime` 切换到 `/embed` 后，未指定 `bindStep` 时默认步骤无法执行的问题。两个入口共用 `WorkflowRunner(ports, options?)`，宿主无需提供内部子任务工厂。原有导入继续可用。
@@ -22,11 +46,7 @@
 - [模块手册](docs/modules/README.md)统一列出各责任边界、测试入口和自动生成的统计。架构、API、运维和发布文档改为引用现行契约，历史覆盖率基线见 [ADR-008](docs/adr/ADR-008-coverage-evidence.md)。
 
 ### Added
-- `A2aProtocol`、`A2aCardVerifier` 和类型 `A2aAgentCard` 可从 `@attestkern/kernel/embed` 导入。这三项在 `/protocols` 的旧导入随替代入口发布进入弃用期，保留一个完整的 minor 版本。服务端类、选项及任务类型沿用原入口。
-- `Ed25519AgentIdentity` 可与 `DelegationChain` 一起从 `@attestkern/kernel/receipts` 导入。`/adapters` 的原导入随替代入口发布进入弃用期，保留一个完整的 minor 版本。
-- `/embed` 新增 `FileSessionLease`、`WorkflowRunner`、`WorkflowRunnerOptions` 和 `WorkflowStepBinding`。旧检查点迁移所需的 `CheckpointManager`、`CheckpointMeta` 和 `GitWorkspaceSnapshot` 可从 `/maintenance` 导入。
-- 新增[导入迁移对照表](docs/API.md#导入迁移对照表)。默认适配器优先从顶层导入，MCP 任务和恢复接口可从 `/mcp` 导入。本批保留全部原有入口和导出名。
-- 上述工作流、检查点和快照的旧导入，以及 `AsyncFileLock.reserveCreation`，随替代接口发布进入弃用期，保留一个完整的 minor 版本。自定义存储升级时须保持原租约路径，避免新旧进程同时执行同一会话。
+- `/embed` 提供 A2A 名片验证、会话租约和独立工作流。`/maintenance` 提供旧检查点迁移和工作区快照。`/receipts` 可同时导入 `Ed25519AgentIdentity` 和 `DelegationChain`。
 - `npm run api:check` 增加稳定入口签名检查，顶层 60 个符号未变，SDK 调用方无需改动。直接读取 `scripts/api-golden.json` 的工具请将原来的 `symbols` 数组改为读取 `Object.keys(snapshot['src/index.ts'].exports)`，并从同一入口的 `declarations` 查看具体签名。
 - P0-B 配对效应量证据：PairedEffectSizeEstimator（Cohen's dz / Cliff's delta / 配对 t 用零依赖正则化不完全 beta / 1000 次确定性 bootstrap 95% CI），接入 EvalGateVerdict.effectSize；eval:gate 新增 --fixture 真实报告读回路径（passExit=0 / regressionExit=1），CI 双路接线。
 - P0-C 删测试证伪：mutation:gate 新增 guardDeletionProbe，逐个删除 5 个守卫测试验证 MutationGate 锚点判红（broken=2/1/3/3/3），12 变异全 KILLED。
@@ -61,7 +81,7 @@
 - `RoutineScheduler` 增加失败退避、最大尝试次数、终态隔离和续租失败中止信号；routine 名称与 scope 拒绝控制字符。
 - Windows 插件目录换入复用有界 rename 重试，避免瞬时 `EPERM/EBUSY` 导致安装失败。
 - `AuditLog` 构造期修复与状态恢复进入文件锁，避免与活动写者竞态。
-- MCP stdio 超时测试移除不稳定墙钟上限；Rust workspace 版本同步到 `0.1.0-alpha.65`。
+- MCP stdio 超时测试移除不稳定墙钟上限；Rust workspace 版本同步到 `0.1.0-alpha.66`。
 
 ### Added
 - B+ 方案剩余内核侧能力（P2 三语义 + 默认见证档 + 字段漂移）：
