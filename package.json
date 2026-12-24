@@ -1,6 +1,6 @@
 {
   "name": "@attestkern/kernel",
-  "version": "0.1.0-alpha.65",
+  "version": "0.1.0-alpha.66",
   "private": false,
   "description": "AttestKernel —— 可嵌入的 agent 内核：可审计、fail-closed、模型中立",
   "type": "module",
