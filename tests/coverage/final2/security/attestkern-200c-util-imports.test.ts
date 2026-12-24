@@ -45,6 +45,7 @@ import * as mod42 from '../../../../src/foundation/concurrency/keyedReadWriteLoc
 import * as mod43 from '../../../../src/kernel/util/concurrency/lockCompromisedError.ts';
 import * as mod44 from '../../../../src/foundation/concurrency/lockError.ts';
 import * as mod45 from '../../../../src/kernel/util/concurrency/parallelMap.ts';
+import * as mod47 from '../../../../src/foundation/concurrency/pendingRequests/pendingEntry.ts';
 import * as mod48 from '../../../../src/kernel/util/concurrency/retry.ts';
 import * as mod49 from '../../../../src/kernel/util/concurrency/retry/backoffParams.ts';
 import * as mod50 from '../../../../src/kernel/util/concurrency/retry/retryOptions.ts';
@@ -215,6 +216,7 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/concurrency/lockCompromisedError.ts', mod43],
   ['util/concurrency/lockError.ts', mod44],
   ['util/concurrency/parallelMap.ts', mod45],
+  ['src/foundation/concurrency/pendingRequests/pendingEntry.ts', mod47],
   ['util/concurrency/retry.ts', mod48],
   ['util/concurrency/retry/backoffParams.ts', mod49],
   ['util/concurrency/retry/retryOptions.ts', mod50],
@@ -338,7 +340,7 @@ const MODULES: readonly (readonly [string, object])[] = [
 
 describe('attestkern-200c util import harness', () => {
   it('loads every module in the domain', () => {
-    expect(MODULES.length).toBe(164);
+    expect(MODULES.length).toBe(165);
     for (const [name, mod] of MODULES) {
       expect(typeof name).toBe('string');
       expect(mod).toBeTypeOf('object');
