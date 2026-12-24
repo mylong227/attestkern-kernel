@@ -1,6 +1,6 @@
 /**
  * 阶段3步骤3.4-c1：在途请求表实现归位 foundation（纯簿记/定时器，零 env/业务实现）。
- * 旧 kernel 路径降薄 facade 维持公开 API，声明周期内逐步退役（阶段5）。实现见 src/foundation/。
+ * 旧 kernel 薄转发文件已退役，调用方直接使用本文件。
  */
 /**
  * 在途请求表：**JSON-RPC 类协议的 pending / 超时 / id→Promise 关联的唯一实现**。

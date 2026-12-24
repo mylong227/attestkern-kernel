@@ -1,6 +1,6 @@
 /**
  * 阶段3步骤3.4-c1：会话取消信号簿记实现归位 foundation（纯算法，零 I/O/env）。
- * 旧 kernel 路径降薄 facade 维持公开 API，声明周期内逐步退役（阶段5）。实现见 src/foundation/。
+ * 旧 kernel 薄转发文件已退役，调用方直接使用本文件。
  */
 import { CancelledError } from './cancelledError.ts';
 

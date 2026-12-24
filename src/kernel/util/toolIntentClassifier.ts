@@ -6,7 +6,7 @@ import type { ToolIntent } from '../../contracts/ports/security/toolIntent/toolI
  * 工具意图分类器（阶段4-d-7，ADR-007）：纯静态算法，从 ToolIntentPolicy 拆出。
  *
  * 单一真源：ToolIntentPolicy.classify / contextTaint / toolRiskScorer / core 均委托本类，
- * 不复制第二份分类口径。原类保留薄委托维持公开 API（阶段5退役）。
+ * 不复制第二份分类口径。分类器为单一真源。
  */
 export class ToolIntentClassifier {
   /**
