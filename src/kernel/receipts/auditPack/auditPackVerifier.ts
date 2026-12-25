@@ -1,19 +1,18 @@
 import { HashChain } from "../../util/api/chain.ts";
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
 import type { ArtifactReader } from "../../../contracts/ports/receipts/artifactReader.ts";
-import type { AnchorVerificationStatus, AuditPack, AuditPackExpectation, AuditPackVerdict, ReceiptProblem, ReceiptProblemCode, ReceiptVerdict } from "../../../contracts/ports/receipts/auditPack.ts";
+import type { AuditPack, AuditPackExpectation, AuditPackVerdict, ReceiptProblem, ReceiptProblemCode, ReceiptVerdict } from "../../../contracts/ports/receipts/auditPack.ts";
 import type { SignedReceiptSummary } from '../../../contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
 import { Ed25519PublicKey } from "../../../foundation/ed25519PublicKey.ts";
 import { ErrorMessage } from "../../../foundation/errorMessage.ts";
 import { Shape } from '../../../foundation/shape/shape.ts';
-import { AuditPackShapes } from './auditPackShapes.ts';
+import { AuditPackChecks } from './auditPackChecks.ts';
+import { AuditPackAnchorVerifier } from './auditPackAnchorVerifier.ts';
 import type { Rfc3161TrustInput } from "../anchors/rfc3161Verifier.ts";
 import { Rfc3161Verifier } from "../anchors/rfc3161Verifier.ts";
-import type { AnchorOutcome } from "../auditPack/anchorOutcome.ts";
 import type { AuditArchiveVerdict } from "../auditPack/auditArchiveVerdict.ts";
 import type { TrustStore } from "../auditPack/trustStore.ts";
 import type { VerifyOneContext } from "../auditPack/verifyOneContext.ts";
-import { Jcs } from "../../../foundation/jcs.ts";
 import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { ReceiptChain } from "../receiptChain.ts";
 import { DurableJsonlAppender } from "../../util/api/jsonl.ts";
@@ -23,71 +22,11 @@ export class AuditPackVerifier {
   /** 工件读取端口（构造注入，默认由组合根提供 fs 实现）。 */
   private readonly reader: ArtifactReader;
 
-  private readonly timestamp: Pick<Rfc3161Verifier, 'verify'>;
+  private readonly anchors: AuditPackAnchorVerifier;
 
   public constructor(reader: ArtifactReader, timestamp: Pick<Rfc3161Verifier, 'verify'> = Rfc3161Verifier) {
     this.reader = reader;
-    this.timestamp = timestamp;
-  }
-  /** 锚定类问题码：只压合规档（`compliant`），不翻结构层 `ok`。 */
-  private static readonly ANCHOR_PROBLEM_CODES: ReadonlySet<ReceiptProblemCode> = new Set([
-    'NOT_ANCHORED',
-    'ANCHOR_MISMATCH',
-    'ANCHOR_UNVERIFIED',
-    'ANCHOR_MALFORMED',
-    'ANCHOR_IMPRINT_MISMATCH',
-    'ANCHOR_SIGNATURE_INVALID',
-    'ANCHOR_UNTRUSTED',
-    'ANCHOR_UNSUPPORTED_HASH',
-    'ANCHOR_NONCE_MISMATCH',
-    'ANCHOR_TIME_INVALID',
-    'ANCHOR_REVOKED',
-    'ANCHOR_VERIFIED',
-  ]);
-
-  /**
-   * 回执信封的形状守卫（fail-closed：形状非法 ⇒ MALFORMED_PACK，不抛裸异常）。
-   *
-   * 复核器是公开 API、且工作台 `/api/audit/verify` 直接喂外部 JSON——裸解引用会把
-   * 客户端错误变成 500。形状检查只做**结构**，语义仍由 verifyOne 判定。
-   */
-  private static isReceiptShape(value: unknown): value is ActionReceipt {
-    return AuditPackShapes.receiptShape(value);
-  }
-
-  /**
-   * 尝试把不可信载荷规范化；不可规范（NaN/Infinity/超深嵌套/循环…）时返回 undefined。
-   *
-   * 复核器是公开 API 且被工作台 `/api/audit/verify` 直接喂外部 JSON——`Jcs.serialize`
-   * 对畸形值抛 `JcsError`，裸抛会穿透「形状守卫 → 语义复核」分层，把客户端错误变成 500。
-   * 故此处把「能否规范化」收敛为可判定的布尔信号（2026-11-07 审计 P0）。
-   *
-   * @param value 待规范化的不可信值。
-   * @returns 规范 JSON 文本；不可规范化时为 undefined。
-   */
-  private static canonicalOf(value: unknown): string | undefined {
-    try {
-      return Jcs.serialize(value);
-    } catch {
-      return undefined;
-    }
-  }
-
-  /** 重算 payload 的 JCS 字节并比哈希；同时检查信封内 payload 是规范形态。 */
-  private static hasCanonicalForm(receipt: ActionReceipt): boolean {
-    // 规范形态检查：重放 JCS→parse→JCS 必须不动（幂等 ⇒ 包内 payload 没有被非规范改写）。
-    const canonical = AuditPackVerifier.canonicalOf(receipt.payload);
-    if (canonical === undefined) {
-      return false;
-    }
-    try {
-      const round: unknown = JSON.parse(canonical) as unknown;
-      return AuditPackVerifier.canonicalOf(round) === canonical;
-      // 结构不可达：`canonical` 是 `Jcs.serialize` 的产物（合法 JSON），JSON.parse 不会再抛。
-      /* v8 ignore next 3 */
-    } catch {
-      return false;
-    }
+    this.anchors = new AuditPackAnchorVerifier(timestamp);
   }
 
   /**
@@ -126,7 +65,7 @@ export class AuditPackVerifier {
       );
     }
     // 3) 规范形态与哈希重算
-    const isCanonical = AuditPackVerifier.hasCanonicalForm(receipt);
+    const isCanonical = AuditPackChecks.hasCanonicalForm(receipt);
     if (!isCanonical) {
       push('NOT_CANONICAL', `payload 不是 JCS 幂等形态（被非规范化改写）`);
     }
@@ -175,7 +114,7 @@ export class AuditPackVerifier {
     //    （真实重算；伪造/畸形令牌没有 imprint ⇒ false）；
     //  - `anchored` 只认「imprint 匹配 + CMS 签名在调用方 TSA 信任输入下验证通过」；
     //  - 锚定类问题码只压合规档，不翻结构层 `ok`（真回执可以没有可验证的锚）。
-    const anchorOutcome = this.verifyAnchors(receipt, seq, context.anchorTrust);
+    const anchorOutcome = this.anchors.verify(receipt, seq, context.anchorTrust);
     problems.push(...anchorOutcome.problems);
     const unproven: string[] = [...anchorOutcome.unproven];
     if (receipt.signature === null) {
@@ -202,221 +141,6 @@ export class AuditPackVerifier {
   }
 
   /**
-   * 汇总一条回执的锚定验证结论（每个 anchor 都调用一次 `Rfc3161Verifier.verify`）。
-   *
-   * 口径：
-   *  - 没有锚 ⇒ `ANCHOR_MISMATCH` 之外的 `NOT_ANCHORED`（合规档必填）；
-   *  - 载荷不可规范化 ⇒ 无法重算 imprint，按 `malformed` 如实判不可验证（已另记 NOT_CANONICAL）；
-   *  - 有多个锚时**全部**必须验证通过，`anchored` 才为 true（不挑一个 OK 的就放行）；
-   *  - `ots` 等没有验签器的类型 ⇒ `ANCHOR_UNVERIFIED`（存在但未证明，绝不判锚定）。
-   *
-   * @param receipt 回执（只读 payload 与 anchors）。
-   * @param seq 回执序号（问题码定位用）。
-   * @param anchorTrust 可选的 TSA 信任输入。
-   * @returns 聚合结论。
-   */
-  private verifyAnchors(
-    receipt: ActionReceipt,
-    seq: number,
-    anchorTrust: Rfc3161TrustInput | undefined,
-  ): AnchorOutcome {
-    const anchors = receipt.anchors;
-    if (anchors.length === 0) {
-      return {
-        verified: false,
-        containsDigest: false,
-        status: 'none',
-        genTime: undefined,
-        signerFingerprint: undefined,
-        problems: [
-          {
-            code: 'NOT_ANCHORED',
-            seq,
-            detail: `无外部锚定——不满足合规档（锚定必填），如实判不合规`,
-          },
-        ],
-        unproven: ['anchor:none'],
-      };
-    }
-    const canonical = AuditPackVerifier.canonicalOf(receipt.payload);
-    if (canonical === undefined) {
-      return {
-        verified: false,
-        containsDigest: false,
-        status: 'malformed',
-        genTime: undefined,
-        signerFingerprint: undefined,
-        problems: [
-          {
-            code: 'ANCHOR_MALFORMED',
-            seq,
-            detail: `载荷不可规范化，无法重算 messageImprint——锚定不可验证（另见 NOT_CANONICAL）`,
-          },
-        ],
-        unproven: [`anchor:payload-unavailable(不可验证)`],
-      };
-    }
-    const payload = Buffer.from(canonical, 'utf8');
-    const problems: ReceiptProblem[] = [];
-    const unproven: string[] = [];
-    const statuses: AnchorVerificationStatus[] = [];
-    const contains: boolean[] = [];
-    const genTimes: string[] = [];
-    const fingerprints: string[] = [];
-    for (const [index, anchor] of anchors.entries()) {
-      const label = anchors.length > 1 ? `锚[${String(index + 1)}]` : `锚`;
-      if (anchor.kind !== 'rfc3161') {
-        statuses.push('unsupported');
-        contains.push(false);
-        problems.push({
-          code: 'ANCHOR_UNVERIFIED',
-          seq,
-          detail: `${String(label)}：kind=${String(anchor.kind)} 尚无验签器（本复核器只实现 RFC 3161）——锚定未证明`,
-        });
-        unproven.push(`anchor:${String(anchor.kind)}(无验签器)`);
-        continue;
-      }
-      const verdict = this.timestamp.verify(
-        anchor.token,
-        payload,
-        anchorTrust === undefined
-          ? anchor.nonce === undefined
-            ? {}
-            : { expectedNonce: anchor.nonce }
-          : { ...(anchor.nonce !== undefined ? { expectedNonce: anchor.nonce } : {}), trust: anchorTrust },
-      );
-      statuses.push(verdict.status);
-      contains.push(verdict.imprintMatched);
-      if (verdict.genTime !== undefined) genTimes.push(verdict.genTime);
-      if (verdict.signerFingerprint !== undefined) fingerprints.push(verdict.signerFingerprint);
-      for (const problem of verdict.problems) {
-        problems.push({ code: problem.code, seq, detail: `${String(label)}：${String(problem.detail)}` });
-      }
-      if (verdict.status !== 'verified') {
-        unproven.push(`anchor:${verdict.status}(${verdict.statusName})`);
-      }
-    }
-    const verified = statuses.length > 0 && statuses.every((status) => status === 'verified');
-    const containsDigest = contains.length > 0 && contains.every((matched) => matched);
-    // 状态归并：verified ⇒ 'verified'；否则取首个非 verified 的状态；无状态 ⇒ 'malformed'。
-    // 三种取值都由可达输入决定（空锚列表 / 部分失败 / 全部通过），不留 `??` 的结构分支。
-    let status: AnchorVerificationStatus = 'malformed';
-    if (verified) {
-      status = 'verified';
-    } else {
-      const firstUnverified = statuses.find((entry) => entry !== 'verified');
-      if (firstUnverified !== undefined) status = firstUnverified;
-    }
-    const genTime = genTimes[0];
-    const signerFingerprint = fingerprints[0];
-    if (verified) {
-      problems.push({
-        code: 'ANCHOR_VERIFIED',
-        seq,
-        detail:
-          `RFC 3161 令牌已验证：messageImprint 匹配 + CMS 签名在给定 TSA 信任输入下有效` +
-          // 结构不可达：Rfc3161Verifier 的 `verified` 结论由定义必带 genTime 与
-          // signerFingerprint；这里的空串分支只是 `genTimes[0]` 的类型收窄。
-          /* v8 ignore next 2 */
-          (genTime !== undefined ? `（genTime=${String(genTime)}）` : '') +
-          (signerFingerprint !== undefined ? `，signer=${String(signerFingerprint)}` : ''),
-      });
-    }
-    return {
-      verified,
-      containsDigest,
-      status,
-      genTime,
-      signerFingerprint,
-      problems,
-      unproven,
-    };
-  }
-
-  /** 包级形状非法时的统一结论（ok/compliant 双 false，问题码可机读）。 */
-  private static malformed(detail: string): AuditPackVerdict {
-    return {
-      ok: false,
-      receiptCount: 0,
-      compliant: false,
-      signatureChecked: false,
-      commitmentChecked: false,
-      problems: [{ code: 'MALFORMED_PACK', seq: 0, detail }],
-      verdicts: [],
-    };
-  }
-
-  /**
-   * 带外承诺材料形状守卫（R4/p04-3）。
-   *
-   * 接受两种形态：裸承诺 `{receiptCount,tailHash,issuerId?}` 与已签名摘要
-   * `{summary,signature}`（后者按 `'summary'` 键判别，与 {@link verify} 同一判别式）。
-   * @param value 调用方给出的期望值。
-   * @returns 形状合法时为 true（深一层的签名有效性仍由 verifySummarySignature 判）。
-   */
-  private static isExpectationMaterial(value: unknown): boolean {
-    if (!Shape.isObject(value)) return false;
-    return Object.hasOwn(value, 'summary')
-      ? AuditPackShapes.signedSummaryShape(value)
-      : AuditPackShapes.expectationShape(value);
-  }
-
-  /**
-   * 校验已签名摘要（对 `JCS(summary)` 的 Ed25519/ES256 签名）。
-   * @param signed 已签名摘要。
-   * @param trustStore 信任根（kid → 公钥）；缺省时签名只能标「未查」。
-   * @param problems 问题收集器。
-   * @returns 签名是否被检查、是否验证通过（调用方据此填 `commitmentChecked`）。
-   */
-  private static verifySummarySignature(
-    signed: SignedReceiptSummary,
-    trustStore: TrustStore | undefined,
-    pushProblem: (problem: ReceiptProblem) => void,
-  ): { readonly checked: boolean; readonly valid: boolean } {
-    const signature = signed.signature;
-    // 2026-12-12 CR2 M3：算法标签必须与验签实现一致（形状允许 ES256；本方法只做 Ed25519）。
-    if (signature.alg !== 'EdDSA') {
-      pushProblem({
-        code: 'SIGNATURE_INVALID',
-        seq: 0,
-        detail: `摘要签名算法标签非 EdDSA（${String(signature.alg)}）——算法标签不能形同虚设`,
-      });
-      return { checked: true, valid: false };
-    }
-    const keyMaterial = trustStore?.[signature.kid];
-    if (keyMaterial === undefined) {
-      pushProblem({
-        code: 'UNPROVEN_ORIGIN',
-        seq: 0,
-        detail: `摘要签名存在但信任根没有 kid=${String(signature.kid)} 的公钥——来源未证明`,
-      });
-      return { checked: false, valid: false };
-    }
-    try {
-      const valid = Ed25519PublicKey.verifyMaterial(
-        EnvelopeSignature.signedBytesOf(signed.summary, signature),
-        signature.value,
-        typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
-      );
-      if (!valid) {
-        pushProblem({
-          code: 'SIGNATURE_INVALID',
-          seq: 0,
-          detail: `摘要签名验证失败（kid=${String(signature.kid)}）——摘要被改或签名不匹配`,
-        });
-      }
-      return { checked: true, valid };
-    } catch (error) {
-      pushProblem({
-        code: 'SIGNATURE_INVALID',
-        seq: 0,
-        detail: `摘要验签异常：${String(ErrorMessage.of(error))}`,
-      });
-      return { checked: true, valid: false };
-    }
-  }
-
-  /**
    * 离线复核一个审计包（零出网）。
    *
    * 信任边界（2026-11-08 审计 P1）：不给 `expected` 时只做**结构/链自洽**复核；
@@ -438,13 +162,13 @@ export class AuditPackVerifier {
   ): AuditPackVerdict {
     // 公开 API 的运行时兜底：TS 调用方受类型保护，JS/HTTP 调用方不受——形状非法必须 fail-closed。
     if (!Shape.isObject(pack) || !Array.isArray(pack.receipts)) {
-      return AuditPackVerifier.malformed(`审计包必须是 {receipts: ActionReceipt[]}（收到 null/非数组）`);
+      return AuditPackChecks.malformed(`审计包必须是 {receipts: ActionReceipt[]}（收到 null/非数组）`);
     }
     // R4/p04-3：`expected` 同属公开入口的不可信材料——旧实现直接 `'summary' in expected`
     // 与 `expectation.tailHash.slice`，传 null / 缺 tailHash 即抛裸 TypeError（工作台
     // `/api/audit/verify` 会把客户端错误变成 500）。畸形统一归 MALFORMED_PACK。
-    if (expected !== undefined && !AuditPackVerifier.isExpectationMaterial(expected)) {
-      return AuditPackVerifier.malformed(
+    if (expected !== undefined && !AuditPackChecks.isExpectationMaterial(expected)) {
+      return AuditPackChecks.malformed(
         `expected 形状非法：须为 {receiptCount,tailHash,issuerId?} 或 {summary,signature}（拒绝裸解引用）`,
       );
     }
@@ -471,7 +195,7 @@ export class AuditPackVerifier {
     let tailHash = ReceiptChain.GENESIS;
     for (let i = 0; i < receipts.length; i++) {
       const receipt = receipts[i];
-      if (!AuditPackVerifier.isReceiptShape(receipt)) {
+      if (!AuditPackChecks.isReceiptShape(receipt)) {
         problems.push({
           code: 'MALFORMED_PACK',
           seq: i + 1,
@@ -490,7 +214,7 @@ export class AuditPackVerifier {
       problems.push(...one);
       // 载荷不可规范化时 verifyOne 已记 NOT_CANONICAL；保持 previousHash 不动，
       // 让后续条目必然 chain-break，而不是抛裸异常中断整包复核。
-      if (AuditPackVerifier.canonicalOf(receipt.payload) !== undefined) {
+      if (AuditPackChecks.canonicalOf(receipt.payload) !== undefined) {
         tailHash = ReceiptChain.hashOf(receipt.payload);
         previousHash = tailHash;
       }
@@ -521,7 +245,7 @@ export class AuditPackVerifier {
     }
     let commitment: { readonly checked: boolean; readonly valid: boolean } | undefined;
     if (expected !== undefined && 'summary' in expected) {
-      commitment = AuditPackVerifier.verifySummarySignature(expected, trustStore, (problem) => problems.push(problem));
+      commitment = AuditPackChecks.verifySummarySignature(expected, trustStore, (problem) => problems.push(problem));
     }
     const chainOkAll = verdicts.every((v) => v.chainOk);
     // `anchored` 只认 Rfc3161Verifier 的 verified 结论（imprint + CMS 签名都过）；
@@ -531,7 +255,7 @@ export class AuditPackVerifier {
     // 问题分两层：结构类（链/哈希/验签/形状）决定 ok；合规档类（锚定/来源未证明）只压 compliant——
     // 一条「链完整但没锚定」的包是**真包**（ok），只是不满足合规档。
     const structural = problems.filter(
-      (p) => !AuditPackVerifier.ANCHOR_PROBLEM_CODES.has(p.code) && p.code !== 'UNPROVEN_ORIGIN',
+      (p) => !AuditPackChecks.ANCHOR_PROBLEM_CODES.has(p.code) && p.code !== 'UNPROVEN_ORIGIN',
     );
     // ANCHOR_VERIFIED 是正面的机读记录，不是「待修问题」——不参与 compliant 的阻塞判断。
     const blocking = problems.filter((p) => p.code !== 'ANCHOR_VERIFIED');
@@ -567,7 +291,7 @@ export class AuditPackVerifier {
   ): AuditArchiveVerdict {
     const MAX_PROBLEMS = 500;
     // R4/p04-3：与 `verify` 同一道形状守卫（畸形 expected 不得在这里裸解引用）。
-    if (expected !== undefined && !AuditPackVerifier.isExpectationMaterial(expected)) {
+    if (expected !== undefined && !AuditPackChecks.isExpectationMaterial(expected)) {
       return {
         ok: false,
         receiptCount: 0,
@@ -624,7 +348,7 @@ export class AuditPackVerifier {
           });
           return;
         }
-        if (!AuditPackVerifier.isReceiptShape(receipt)) {
+        if (!AuditPackChecks.isReceiptShape(receipt)) {
           chainOkAll = false;
           push({
             code: 'MALFORMED_PACK',
@@ -644,7 +368,7 @@ export class AuditPackVerifier {
         verdictCount += 1;
         chainOkAll = chainOkAll && one.verdict.chainOk;
         anchoredAll = anchoredAll && one.verdict.anchored;
-        if (AuditPackVerifier.canonicalOf(receipt.payload) !== undefined) {
+        if (AuditPackChecks.canonicalOf(receipt.payload) !== undefined) {
           tailHash = ReceiptChain.hashOf(receipt.payload);
           previousHash = tailHash;
         }
@@ -684,10 +408,10 @@ export class AuditPackVerifier {
       }
     }
     if (expected !== undefined && 'summary' in expected) {
-      AuditPackVerifier.verifySummarySignature(expected, trustStore, (problem) => push(problem));
+      AuditPackChecks.verifySummarySignature(expected, trustStore, (problem) => push(problem));
     }
     const structural = problems.filter(
-      (problem) => !AuditPackVerifier.ANCHOR_PROBLEM_CODES.has(problem.code) && problem.code !== 'UNPROVEN_ORIGIN',
+      (problem) => !AuditPackChecks.ANCHOR_PROBLEM_CODES.has(problem.code) && problem.code !== 'UNPROVEN_ORIGIN',
     );
     // anchoredAll 只影响 compliant；启动只关心 ok（结构 + 链 + 验签）。
     void anchoredAll;

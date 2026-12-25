@@ -6,14 +6,12 @@ import { log } from '../util/logger.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 import { CompactionComposer } from './compactionComposer.ts';
 import { CompactionReconstructor } from './compactionReconstructor.ts';
-import type { CompactionStateAuditResult } from './compactionStateAudit.ts';
 import { CompactionStateAudit } from './compactionStateAudit.ts';
 import { CompactionStateCodec } from '../util/compactionStateCodec.ts';
 import { CompactionToolLedger } from './compactionToolLedger.ts';
-import type { CompactionTriggerSignalsResult } from './compactionTriggerSignals.ts';
 import { CompactionTriggerSignals } from './compactionTriggerSignals.ts';
+import type { CompactionTriggerSignalsResult } from './compactionTriggerSignals.ts';
 import type { RequestOverhead } from "./contextCompactor/requestOverhead.ts";
-import { ContextImageBudget } from '../util/contextImageBudget.ts';
 import { DeterministicCompressor } from './deterministicCompressor.ts';
 import { TokenEstimator, type TokenAccountableMessage } from '../../foundation/tokenEstimator.ts';
 export type { CompactionOptions } from "./contextCompactor/compactionOptions.ts";
@@ -22,6 +20,7 @@ export type { ShrinkReport } from "./contextCompactor/shrinkReport.ts";
 
 import type { CompactionOptions } from "./contextCompactor/compactionOptions.ts";
 import type { FoldedSummary } from "./contextCompactor/foldedSummary.ts";
+import { CompactionBoundaries } from "./contextCompactor/compactionBoundaries.ts";
 import type { ShrinkReport } from "./contextCompactor/shrinkReport.ts";
 
 /**
@@ -76,29 +75,6 @@ export class ContextCompactor {
   }
 
   /**
-   * 可收缩角色判定：会话内容（user / assistant / tool）可收缩；system 由 harness 精心编排，不动。
-   * @param message 待判定消息。
-   * @returns 该消息是否属于可收缩角色。
-   */
-  private static isShrinkable(message: ModelMessage): boolean {
-    return message.role === 'user' || message.role === 'assistant' || message.role === 'tool';
-  }
-
-  /**
-   * head 里是否有**值得折叠的对话内容**（至少一条非空 user / assistant 消息）。
-   *
-   * head = [system]（边界落在 1）时拿去调摘要模型，只会得到「任务目标：无（历史为空…）」的
-   * 零信息摘要还被当成正式折叠结果（2026-10-07 真机实测）——摘要的前提是**有对话可摘**。
-   * @param head 候选折叠段。
-   * @returns 存在可折叠对话为 true。
-   */
-  private static hasFoldableConversation(head: readonly ModelMessage[]): boolean {
-    return head.some(
-      (m) => (m.role === 'user' || m.role === 'assistant') && m.content.trim() !== '',
-    );
-  }
-
-  /**
    * 对消息施加**确定性无损收缩**：只改 `content`，不动 toolCalls / reasoningContent /
    * images / files / toolCallId（这些是 wire 层结构与思考模式回传硬要求）。
    * @param messages 待收缩的消息列表。
@@ -114,7 +90,7 @@ export class ContextCompactor {
     let beforeBytes = 0;
     let afterBytes = 0;
     const out = messages.map((message) => {
-      if (!ContextCompactor.isShrinkable(message)) {
+      if (!CompactionBoundaries.isShrinkable(message)) {
         return message;
       }
       const before = message.content;
@@ -274,7 +250,7 @@ export class ContextCompactor {
       // 能重新折叠就交给主路径：真实 boundary 还能前移时，把旧 tail 纳入新 head，
       // 生成覆盖更长的摘要并写回游标。用 roundAlignedBoundary 而不是裸下标，
       // 否则「边界被工具轮对齐左移」会让同一 boundary 反复触发重折叠。
-      const foldableUpTo = ContextCompactor.roundAlignedBoundary(
+      const foldableUpTo = CompactionBoundaries.roundAlignedBoundary(
         messages,
         messages.length - Math.max(0, this.options.keepRecent),
       );
@@ -332,7 +308,7 @@ export class ContextCompactor {
     // 是确定的：按保守常数从预算里扣掉，避免「本地算 83k、provider 报 120k」时才发现超窗。
     const budget = Math.max(
       100,
-      this.effectiveThreshold(overhead) - ContextCompactor.imageTokensOf(messages),
+      this.effectiveThreshold(overhead) - CompactionBoundaries.imageTokensOf(messages),
     );
     // 前导 system 段是**常驻指令**（world_state / AGENTS.md / 技能注入），必须钉在头部：
     // 它是 harness 编排的一部分，不属于「可折叠的历史」。折进摘要后模型只会看到摘要模型
@@ -368,13 +344,13 @@ export class ContextCompactor {
     const keepCount = force
       ? Math.min(this.options.keepRecent, Math.max(2, messages.length - 1))
       : Math.min(this.options.keepRecent, messages.length);
-    const headEnd = ContextCompactor.roundAlignedBoundary(messages, messages.length - keepCount);
+    const headEnd = CompactionBoundaries.roundAlignedBoundary(messages, messages.length - keepCount);
     // 切 tail 时边界**必须落在工具轮之外**（2026-10-03 修，轮对齐）：边界算法见
     // `roundAlignedBoundary`——tail 起点落在轮中间会让摘要请求以「有 tool_calls 无响应」
     // 收尾：宽容端点剥掉 tool_calls（摘要看不到那轮调用），严格端点直接 400。
     const tail = this.shrink(ToolRoundSanitizer.sanitizeToolRounds(messages.slice(headEnd)));
     const head = messages.slice(0, headEnd);
-    if (head.length === 0 || !ContextCompactor.hasFoldableConversation(head)) {
+    if (head.length === 0 || !CompactionBoundaries.hasFoldableConversation(head)) {
       return this.compactWithoutHead(messages, head, budget);
     }
     const folded = await this.summarizeFolded(messages, state, head, headEnd, budget, sessionId);
@@ -519,7 +495,7 @@ export class ContextCompactor {
       extraDroppedMessages: composed.dropped,
     });
     // 确定性重建路径恒写游标/恒不降级（`summarizeFolded` 是唯一生产者）。
-    const state = ContextCompactor.withEvidence(folded.newState!, folded.stateAudit!, signals);
+    const state = CompactionBoundaries.withEvidence(folded.newState!, folded.stateAudit!, signals);
     return {
       messages: final,
       compacted: true,
@@ -529,40 +505,6 @@ export class ContextCompactor {
       stateAudit: folded.stateAudit!,
       signals,
       ...(tail.report !== undefined ? { shrink: tail.report } : {}),
-    };
-  }
-
-  /**
-   * 把压缩时的 shadow 证据挂到写回游标上（alpha.21）：状态审计与触发信号随
-   * `ATTESTKERN_COMPACTION_V1` 事件持久化，上下文面板无需重算即可如实呈现。
-   *
-   * shadow 语义不变——证据只存不改，压缩产物/时机零变化。审计/信号缺省时原样返回。
-   * @param state 新游标
-   * @param audit 状态审计结论
-   * @param signals 触发信号
-   * @returns 带证据的游标（不修改入参）
-   */
-  private static withEvidence(
-    state: CompactionState,
-    audit: CompactionStateAuditResult,
-    signals: CompactionTriggerSignalsResult,
-  ): CompactionState {
-    return {
-      compactedUpTo: state.compactedUpTo,
-      headHash: state.headHash,
-      summary: state.summary,
-      audit: {
-        ok: audit.ok,
-        missing: [...audit.missing],
-        checked: { ...audit.checked },
-      },
-      signals: {
-        budgetRatio: signals.budgetRatio,
-        turns: signals.turns,
-        toolResultShare: signals.toolResultShare,
-        repetitionRate: signals.repetitionRate,
-        combinedWouldTrigger: signals.combinedWouldTrigger,
-      },
     };
   }
 
@@ -643,27 +585,6 @@ export class ContextCompactor {
   }
 
   /**
-   * 消息里图片附件的**保守 token 估算**（每张 {@link ContextImageBudget.IMAGE_TOKEN_ESTIMATE}）。
-   *
-   * 为什么不改 `TokenEstimator`：它的记账口径被 Rust 原生实现逐位镜像
-   *（`crates/attestkern-napi/src/handler.rs::accountable_text`），单边改动会让「原生开/关」给出
-   * 不同的压缩时机。这里只在**压缩预算**上扣减，不改变对外记账口径。
-   *
-   * @param messages 待压缩消息。
-   * @returns 图片附件对应的 token 估算（无图为 0）。
-   */
-  private static imageTokensOf(messages: readonly ModelMessage[]): number {
-    let count = 0;
-    for (const message of messages) {
-      count += message.images?.length ?? 0;
-      for (const file of message.files ?? []) {
-        if (file.mediaType.startsWith('image/')) count += 1;
-      }
-    }
-    return count * ContextImageBudget.IMAGE_TOKEN_ESTIMATE;
-  }
-
-  /**
    * 解析二次折叠的摘要种子：游标前缀 hash 仍有效时返回「旧摘要 + 新增段」，否则回退全量 head。
    * @param messages 全部消息。
    * @param state 上一条压缩游标（可能 undefined）。
@@ -694,35 +615,4 @@ export class ContextCompactor {
     return { seed: state.summary, fresh };
   }
 
-  /**
-   * 把候选边界左移到**工具轮之外**：tail 不得从 tool 消息开始（assistant 已进 head），
-   * 也不得从 assistant(tool_calls) 开始（其结果必在 tail）——两者都是把一个工具轮切两半。
-   * @param messages 全量消息（良构投影：tool 消息的配对 assistant 必在其前）。
-   * @param start 初始候选边界（`messages.length - keepCount`，可为负/越界）。
-   * @returns 轮对齐后的边界（≥ 0；0 表示无可折叠 head，走丢弃兜底）。
-   */
-  private static roundAlignedBoundary(messages: readonly ModelMessage[], start: number): number {
-    let headEnd = Math.max(0, Math.min(start, messages.length));
-    while (headEnd > 0) {
-      // 直接下标读取：`ArrayAt.at` 在 headEnd === messages.length（keepRecent=0 的合法配置）
-      // 时会抛 RangeError，把「不保留最近消息」变成整个压缩流程失败。这里用越界即 undefined
-      // 的普通读取，让下面的守卫真正生效。
-      const message = messages[headEnd];
-      if (message === undefined) {
-        break;
-      }
-      if (message.role === 'tool') {
-        // 左移穿过结果，去认领其 assistant（下一轮迭代命中下方分支）。
-        headEnd -= 1;
-        continue;
-      }
-      if (message.role === 'assistant' && (message.toolCalls?.length ?? 0) > 0) {
-        // 工具轮整体让给 tail（结果必在该 assistant 之后、全在 tail 侧）。
-        headEnd -= 1;
-        continue;
-      }
-      break;
-    }
-    return headEnd;
-  }
 }

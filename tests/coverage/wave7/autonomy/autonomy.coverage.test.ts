@@ -40,9 +40,12 @@ import type { AgentResult } from '../../../../src/contracts/ports/runtime/agent/
 import type { GoalChecker } from '../../../../src/kernel/autonomy/goalChecker.ts';
 import type { SubagentPortsShape } from '../../../../src/contracts/ports/subagent/subagentPortsShape.ts';
 import type { WorkflowStep } from '../../../../src/contracts/ports/autonomy/workflowStep.ts';
+import type { WorkflowStepResult } from '../../../../src/kernel/autonomy/workflowTypes/workflowStepResult.ts';
 import type { WorkflowStepBinding } from '../../../../src/contracts/ports/autonomy/workflowStepBinding.ts';
 import type { WorkflowDef } from '../../../../src/contracts/ports/autonomy/workflowDef.ts';
 import type { RunContext } from '../../../../src/kernel/autonomy/workflowRunner/runContext.ts';
+import { WorkflowLedger } from '../../../../src/kernel/autonomy/workflowRunner/workflowLedger.ts';
+import type { WorkflowStepStatus } from '../../../../src/contracts/ports/autonomy/workflowStepStatus.ts';
 import type { WorkflowRunReplay } from '../../../../src/kernel/autonomy/workflowRunLog.ts';
 
 const roots: string[] = [];
@@ -396,22 +399,9 @@ test('WorkflowRunner：有宿主绑定时回滚快照取绑定根；依赖有产
 });
 
 test('WorkflowRunner：回放 done 步骤时通知宿主节点事件', () => {
-  const root = rootOf();
   const updates: string[] = [];
-  const runner = new WorkflowRunner(portsOf(root), {
-    onNodeUpdate: (update) => updates.push(update.id),
-  });
-  const internals = runner as unknown as {
-    replayDone(
-      replay: WorkflowRunReplay | undefined,
-      byId: ReadonlyMap<string, { id: string; prompt: string }>,
-      statuses: Map<string, string>,
-      blackboard: Record<string, string>,
-      results: unknown[],
-      resumed: string[],
-    ): void;
-  };
-  internals.replayDone(
+  const ledger = new WorkflowLedger((update) => updates.push(update.id));
+  ledger.replayDone(
     {
       statuses: new Map([['a', 'done']]),
       outputs: new Map([['a', 'out']]),
@@ -420,8 +410,8 @@ test('WorkflowRunner：回放 done 步骤时通知宿主节点事件', () => {
       aborted: new Set<string>(),
       verification: new Map(),
     } as unknown as WorkflowRunReplay,
-    new Map([['a', { id: 'a', prompt: 'A' }]]),
-    new Map(),
+    new Map<string, WorkflowStep>([['a', { id: 'a', prompt: 'A' }]]),
+    new Map<string, WorkflowStepStatus>(),
     {},
     [],
     [],
@@ -466,29 +456,12 @@ test('WorkflowRunLock：锁内规格复验（expectedSpec / requireSpecHash 不�
 });
 
 test('WorkflowRunner：续跑回放「done 但无产出」与重复记账守卫（白盒）', () => {
-  const root = rootOf();
-  const runner = new WorkflowRunner(portsOf(root), {});
-  const internals = runner as unknown as {
-    replayDone(
-      replay: WorkflowRunReplay | undefined,
-      byId: ReadonlyMap<string, { id: string; prompt: string }>,
-      statuses: Map<string, string>,
-      blackboard: Record<string, string>,
-      results: unknown[],
-      resumed: string[],
-    ): void;
-    recordSettled(
-      records: readonly { readonly id: string; readonly status: string; readonly error: string }[],
-      statuses: Map<string, string>,
-      results: unknown[],
-      context: RunContext,
-    ): void;
-  };
-  const statuses = new Map<string, string>();
+  const ledger = new WorkflowLedger(undefined);
+  const statuses = new Map<string, WorkflowStepStatus>();
   const blackboard: Record<string, string> = {};
-  const results: unknown[] = [];
+  const results: WorkflowStepResult[] = [];
   const resumed: string[] = [];
-  internals.replayDone(
+  ledger.replayDone(
     {
       statuses: new Map([['a', 'done']]),
       outputs: new Map(),
@@ -497,7 +470,7 @@ test('WorkflowRunner：续跑回放「done 但无产出」与重复记账守卫�
       aborted: new Set<string>(),
       verification: new Map(),
     } as unknown as WorkflowRunReplay,
-    new Map([['a', { id: 'a', prompt: 'A' }]]),
+    new Map<string, WorkflowStep>([['a', { id: 'a', prompt: 'A' }]]),
     statuses,
     blackboard,
     results,
@@ -506,7 +479,7 @@ test('WorkflowRunner：续跑回放「done 但无产出」与重复记账守卫�
   assert.deepEqual(resumed, ['a']);
   assert.equal(results.length, 1);
   const context: RunContext = { bindings: new Map(), partial: new Set(), waiting: new Set(), runId: 'r', log: undefined, attemptBase: new Map() };
-  internals.recordSettled([{ id: 'a', status: 'blocked', error: 'x' }], statuses, results, context);
+  ledger.recordSettled([{ id: 'a', status: 'blocked', error: 'x' }], statuses, results, context);
   assert.equal(results.length, 1, '已终态 id 的重复记账必须被守卫拦下');
 });
 

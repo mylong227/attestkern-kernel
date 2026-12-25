@@ -11,12 +11,10 @@ import { WorkflowSpecError } from './workflowSpecError.ts';
 import { WorkflowStepStatuses } from './workflowStepStatuses.ts';
 
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
-import { PromptInjectionGuard } from '../util/api/inputSafety.ts';
 import { SubagentEventBridge } from '../subagent/subagentEventBridge.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
 import { ToolSubset } from '../subagent/toolSubset.ts';
 import { ConcurrencyLimiter } from '../util/api/scheduling.ts';
-import { HarnessTexts } from '../core/api/messages.ts';
 import { log } from '../util/api/logging.ts';
 import { WorkflowLayerPolicy } from './workflowLayerPolicy.ts';
 import { WorkflowPriority } from './workflowPriority.ts';
@@ -28,6 +26,9 @@ import type { WorkflowResult } from './workflowTypes/workflowResult.ts';
 import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
 import type { WorkflowStepResult } from './workflowTypes/workflowStepResult.ts';
 import { WorkflowWriteSnapshot } from './workflowWriteSnapshot.ts';
+import { WorkflowLedger } from './workflowRunner/workflowLedger.ts';
+import { WorkflowPrompts } from './workflowRunner/workflowPrompts.ts';
+import { WorkflowTopology } from './workflowRunner/workflowTopology.ts';
 
 /**
  * @beta
@@ -73,6 +74,7 @@ import { createHash } from 'node:crypto';
  */
 export class WorkflowRunner {
   private readonly maxConcurrency: number;
+  private readonly ledger: WorkflowLedger;
 
   public constructor(
     private readonly ports: SubagentPortsShape,
@@ -85,6 +87,7 @@ export class WorkflowRunner {
       options.maxConcurrency,
       DEFAULT_WORKFLOW_CONCURRENCY,
     );
+    this.ledger = new WorkflowLedger(options.onNodeUpdate);
   }
 
   /**
@@ -232,7 +235,7 @@ export class WorkflowRunner {
     const blackboard: Record<string, string> = {};
     const results: WorkflowStepResult[] = [];
     const resumed: string[] = [];
-    this.replayDone(replay, byId, statuses, blackboard, results, resumed);
+    this.ledger.replayDone(replay, byId, statuses, blackboard, results, resumed);
 
     const readOnly = def.steps.every((step) => !WorkflowLayerPolicy.mayWrite(step));
     if (this.options.scheduling !== 'levels' && readOnly && this.options.signal === undefined) {
@@ -249,7 +252,7 @@ export class WorkflowRunner {
     } else {
       for (const level of levels) {
         if (this.isCancelled()) {
-          this.recordSettled(
+          this.ledger.recordSettled(
             level.map((id) => ({
               id,
               status: 'cancelled' as const,
@@ -268,7 +271,7 @@ export class WorkflowRunner {
           blackboard,
           WorkflowReadyScheduler.blockedReason,
         );
-        this.recordSettled(verdict.settled, statuses, results, context);
+        this.ledger.recordSettled(verdict.settled, statuses, results, context);
         if (verdict.runnable.length === 0) {
           continue;
         }
@@ -279,7 +282,7 @@ export class WorkflowRunner {
             : WorkflowPriority.order(verdict.runnable, priority);
         const outs = await this.runLayer(ordered, byId, blackboard, limiter, context);
         for (const out of outs) {
-          this.recordExecuted(out, statuses, blackboard, results, context);
+          this.ledger.recordExecuted(out, statuses, blackboard, results, context);
         }
       }
     }
@@ -330,8 +333,8 @@ export class WorkflowRunner {
       priority,
       isCancelled: () => this.isCancelled(),
       execute: (id) => this.execute(byId.get(id)!, blackboard, context),
-      onSettled: (records) => this.recordSettled(records, statuses, results, context),
-      onExecuted: (result) => this.recordExecuted(result, statuses, blackboard, results, context),
+      onSettled: (records) => this.ledger.recordSettled(records, statuses, results, context),
+      onExecuted: (result) => this.ledger.recordExecuted(result, statuses, blackboard, results, context),
       classify: (pending) =>
         WorkflowReadyScheduler.classify(
           pending,
@@ -342,131 +345,6 @@ export class WorkflowRunner {
         ),
     });
     await scheduler.run(def.steps.map((step) => step.id).filter((id) => !statuses.has(id)));
-  }
-
-  /** 按最后完成顺序复用。依赖尚未被复用，说明它失效或在下游之后重算过。 */
-  private replayDone(
-    replay: WorkflowRunReplay | undefined,
-    byId: ReadonlyMap<string, WorkflowStep>,
-    statuses: Map<string, WorkflowStepStatus>,
-    blackboard: Record<string, string>,
-    results: WorkflowStepResult[],
-    resumed: string[],
-  ): void {
-    if (replay === undefined) {
-      return;
-    }
-    for (const id of replay.statuses.keys()) {
-      const step = byId.get(id);
-      if (!step || step.dependsOn?.some((dep) => !statuses.has(dep))) {
-        if (step && WorkflowLayerPolicy.requiresConfirmedInput(step) && replay.statuses.get(id) === 'done') {
-          throw new AttestError(ErrorCode.CONFLICT, `步骤 ${id} 的输入已失效，请核对先前写入后重新安排执行`);
-        }
-        continue;
-      }
-      const result = WorkflowStepResults.reused(replay, id);
-      if (result === undefined) {
-        continue;
-      }
-      statuses.set(id, 'done');
-      resumed.push(id);
-      const injected = WorkflowStepResults.blackboardValueOf(result);
-      if (injected !== undefined) {
-        blackboard[id] = injected;
-      }
-      results.push(result);
-      this.options.onNodeUpdate?.({ id, status: 'done', steps: 0, durationMs: 0 });
-    }
-  }
-
-  /**
-   * 记账「本轮未执行」的步骤（blocked / skipped / cancelled）：写终态、写日志、发节点事件。
-   *
-   * @param records 待记账项（保序）。
-   * @param statuses 终态表（就地写入）。
-   * @param results 结果数组（就地追加）。
-   * @param context 调度上下文。
-   * @returns 无返回值。
-   */
-  private recordSettled(
-    records: readonly {
-      readonly id: string;
-      readonly status: WorkflowStepStatus;
-      readonly error: string;
-    }[],
-    statuses: Map<string, WorkflowStepStatus>,
-    results: WorkflowStepResult[],
-    context: RunContext,
-  ): void {
-    for (const record of records) {
-      if (statuses.has(record.id)) {
-        continue;
-      }
-      statuses.set(record.id, record.status);
-      this.inheritState(record.id, context.steps?.get(record.id)?.dependsOn, context);
-      results.push({
-        id: record.id,
-        // 2026-12-12 CR5：与 `WorkflowStepStatuses` 同一口径——设计内跳过（`skipped`）算成功。
-        // 旧实现只认 `done`，与 `countsAsSuccess` 及 `WorkflowStepResult.ok` 的注释相反。
-        ok: WorkflowStepStatuses.countsAsSuccess(record.status),
-        status: record.status,
-        error: record.error,
-        steps: 0,
-        durationMs: 0,
-      });
-      this.options.onNodeUpdate?.({
-        id: record.id,
-        status: record.status === 'skipped' ? 'skipped' : 'failed',
-        error: record.error,
-        durationMs: 0,
-      });
-      context.log?.appendStepEnd(context.runId, {
-        id: record.id,
-        status: record.status,
-        attempt: (context.attemptBase.get(record.id) ?? 0) + 1,
-        error: record.error,
-        steps: 0,
-        durationMs: 0,
-      });
-    }
-  }
-
-  /** 跳过的条件节点同样依赖上游，不能把未确认的输入变成已确认。 */
-  private inheritState(id: string, deps: readonly string[] | undefined, context: RunContext): void {
-    for (const set of [context.partial, context.waiting]) {
-      if (deps?.some((dep) => set.has(dep))) set.add(id);
-    }
-  }
-
-  /** 写入终态、下游输入和恢复记录。 */
-  private recordExecuted(
-    out: WorkflowStepResult,
-    statuses: Map<string, WorkflowStepStatus>,
-    blackboard: Record<string, string>,
-    results: WorkflowStepResult[],
-    context: RunContext,
-  ): void {
-    statuses.set(out.id, out.status);
-    results.push(out);
-    if (out.recovery) context.waiting.add(out.id);
-    if (out.status === 'done' && !out.ok) context.partial.add(out.id);
-    const blackboardValue = WorkflowStepResults.blackboardValueOf(out);
-    if (blackboardValue !== undefined) {
-      blackboard[out.id] = blackboardValue;
-    }
-    context.log?.appendStepEnd(context.runId, {
-      id: out.id,
-      status: out.status,
-      attempt: (context.attemptBase.get(out.id) ?? 0) + 1,
-      ...(out.output !== undefined ? { output: out.output } : {}),
-      ...(out.error !== undefined ? { error: out.error } : {}),
-      steps: out.steps,
-      durationMs: out.durationMs,
-      ...(out.recovery ? { recovery: out.recovery } : {}),
-      ...(out.truncated === true ? { truncated: true } : {}),
-      ...(out.aborted === true ? { aborted: true } : {}),
-      ...(out.verificationState === undefined ? {} : { verificationState: out.verificationState }),
-    });
   }
 
   /**
@@ -528,10 +406,10 @@ export class WorkflowRunner {
   ): Promise<WorkflowStepResult> {
     const startedAt = Date.now();
     const recovery = context.replay?.recovery?.get(step.id);
-    const stepPrompt = this.promptFor(step, blackboard);
+    const stepPrompt = WorkflowPrompts.promptFor(step, blackboard);
     const inputHash = createHash('sha256').update(stepPrompt).digest('hex');
     const deps = step.dependsOn ?? [];
-    this.inheritState(step.id, deps, context);
+    this.ledger.inheritState(step.id, deps, context);
     const writes = WorkflowLayerPolicy.requiresConfirmedInput(step);
     if (context.waiting.has(step.id) || (context.partial.has(step.id) && writes)) {
       const failure = WorkflowStepResults.failed(step, '上游结果未确认，禁止继续执行该步骤', startedAt, this.options.onNodeUpdate);
@@ -656,44 +534,6 @@ export class WorkflowRunner {
   }
 
   /**
-   * 构造带前序产出的提示词。
-   * @param step 当前步骤
-   * @param blackboard 前序产出（仅取 dependsOn 引用的条目）
-   * @returns 注入依赖产出后的提示词
-   */
-  private promptFor(step: WorkflowStep, blackboard: Record<string, string>): string {
-    const deps = step.dependsOn ?? [];
-    if (deps.length === 0) {
-      return step.prompt;
-    }
-    // 2026-11-07 审计 P1-56：前序产出是不可信文本（子回合可能读了网页/外部内容），
-    // 直接拼进下游 prompt 等于把间接提示注入传下去。逐条过确定性注入扫描，命中即隔离。
-    const context = deps
-      .map((dep) =>
-        HarnessTexts.workflow('dependencyBlock', {
-          dep,
-          text: WorkflowRunner.sanitizeUpstream(
-            blackboard[dep] ?? HarnessTexts.workflow('noUpstreamOutput'),
-          ),
-        }),
-      )
-      .join('\n\n');
-    return `${step.prompt}\n\n${HarnessTexts.workflow('stepContextHeader')}\n${context}`;
-  }
-
-  /**
-   * 下游 prompt 的前序产出消毒：疑似指令注入整段隔离，正常文本原样返回。
-   * @param text 前序步骤产出。
-   * @returns 可安全拼接的文本。
-   */
-  private static sanitizeUpstream(text: string): string {
-    const scan = PromptInjectionGuard.scanForInjection(text, 'unknown');
-    return scan.blocked
-      ? HarnessTexts.workflow('upstreamIsolated')
-      : text;
-  }
-
-  /**
    * 把工作流步骤投给模型可读的工具视图（隐藏实现细节，仅暴露名称/意图）。
    *
    * 递归口径单一来源 `RECURSION_TOOL_NAMES`（2026-11-01 收口）：此前只剔
@@ -707,63 +547,14 @@ export class WorkflowRunner {
     return new ToolSubset(this.ports.tools, allowed);
   }
 
+
   /**
    * @beta
    * 拓扑分层（Kahn 算法）：返回按依赖顺序排列的层级（同层步骤互不依赖，可并发）。
    * 存在环时抛 {@link WorkflowCycleError}（fail-closed，不偷偷按错误顺序跑）。
    */
   public static computeLevels(steps: readonly WorkflowStep[]): readonly (readonly string[])[] {
-    const byId = new Map(steps.map((step) => [step.id, step]));
-    if (new Set(steps.map((step) => step.id)).size !== steps.length) {
-      const seen = new Set<string>();
-      const dupes = new Set<string>();
-      for (const step of steps) {
-        if (seen.has(step.id)) dupes.add(step.id);
-        seen.add(step.id);
-      }
-      throw new WorkflowCycleError(`步骤 id 重复：${String([...dupes].join(`、`))}`);
-    }
-    const indegree = new Map<string, number>();
-    const dependents = new Map<string, string[]>();
-    for (const step of steps) {
-      indegree.set(step.id, step.dependsOn?.length ?? 0);
-      for (const dep of step.dependsOn ?? []) {
-        if (!byId.has(dep)) {
-          throw new WorkflowCycleError(
-            `步骤「${String(step.id)}」依赖不存在的步骤「${String(dep)}」（可用步骤：${String([...byId.keys()].join(`、`))}）`,
-          );
-        }
-        dependents.set(dep, [...(dependents.get(dep) ?? []), step.id]);
-      }
-    }
-    const levels: string[][] = [];
-    let current = steps
-      .filter((step) => (step.dependsOn?.length ?? 0) === 0)
-      .map((step) => step.id);
-    // 种子层（无依赖的起点）同样计入已访问，否则会漏算导致误判成环。
-    const visited = new Set<string>(current);
-    while (current.length > 0) {
-      levels.push(current);
-      const next: string[] = [];
-      for (const id of current) {
-        for (const dependent of dependents.get(id) ?? []) {
-          const remaining = (indegree.get(dependent) ?? 0) - 1;
-          indegree.set(dependent, remaining);
-          if (remaining === 0 && !visited.has(dependent)) {
-            visited.add(dependent);
-            next.push(dependent);
-          }
-        }
-      }
-      current = next;
-    }
-    if (visited.size !== steps.length) {
-      const stuck = steps.filter((step) => !visited.has(step.id)).map((step) => step.id);
-      throw new WorkflowCycleError(
-        `依赖成环，无法排序的步骤：${String(stuck.join(`、`))}（请检查这些步骤之间的 dependsOn）`,
-      );
-    }
-    return levels;
+    return WorkflowTopology.computeLevels(steps);
   }
 }
 

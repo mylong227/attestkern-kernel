@@ -2280,33 +2280,33 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/receipts/anchors/rfc3161Verifier.ts",
-    "line": 329,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "detail: `TSA 证书链校验未通过：${String(chain.detail ?? `未知原因`)}`,",
-    "owner": "src/kernel/receipts/anchors",
-    "category": "defensive-unreachable",
-    "evidence": "Rfc3161CertificateChain 的 fail() 恒给 detail；`??` 只为类型收口。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/receipts/anchors/rfc3161Verifier.ts",
-    "line": 512,
+    "file": "src/kernel/receipts/anchors/rfc3161Verifier/rfc3161Checks.ts",
+    "line": 283,
     "directive": "/* v8 ignore next 1 */",
     "target": "detail: `TSA 证书已吊销：${String(revocation.detail ?? `CRL/OCSP 命中`)}`,",
-    "owner": "src/kernel/receipts/anchors",
+    "owner": "src/kernel/receipts/anchors/rfc3161Verifier",
     "category": "defensive-unreachable",
     "evidence": "吊销命中结论恒带 detail（CRL/OCSP 命中序列号）；`??` 只为类型收口。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/receipts/anchors/rfc3161Verifier.ts",
-    "line": 693,
+    "file": "src/kernel/receipts/anchors/rfc3161Verifier/rfc3161Checks.ts",
+    "line": 464,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (match === null) return new Date(Number.NaN);",
-    "owner": "src/kernel/receipts/anchors",
+    "owner": "src/kernel/receipts/anchors/rfc3161Verifier",
     "category": "defensive-unreachable",
     "evidence": "调用方传的是 Rfc3161TokenParser 已按同一正则校验过的 genTime 原文；此处恒命中。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/kernel/receipts/anchors/rfc3161Verifier/rfc3161Checks.ts",
+    "line": 572,
+    "directive": "/* v8 ignore next 1 */",
+    "target": "detail: `TSA 证书链校验未通过：${String(chain.detail ?? `未知原因`)}`,",
+    "owner": "src/kernel/receipts/anchors/rfc3161Verifier",
+    "category": "defensive-unreachable",
+    "evidence": "Rfc3161CertificateChain 的 fail() 恒给 detail；`??` 只为类型收口。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
@@ -2320,18 +2320,18 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/receipts/auditPack/auditPacks.ts",
-    "line": 22,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
+    "file": "src/kernel/receipts/auditPack/auditPackAnchorVerifier.ts",
+    "line": 128,
+    "directive": "/* v8 ignore next 2 */",
+    "target": "(genTime !== undefined ? `（genTime=${String(genTime)}）` : '') +\n          (signerFingerprint !== undefined ? `，signer=${String(signerFingerprint)}` : ''),",
     "owner": "src/kernel/receipts/auditPack",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+    "category": "defensive-unreachable",
+    "evidence": "结构不可达：Rfc3161Verifier 的 `verified` 结论由定义必带 genTime 与signerFingerprint；这里的空串分支只是 `genTimes[0]` 的类型收窄。",
+    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/receipts/auditPack/auditPackVerifier.ts",
-    "line": 87,
+    "file": "src/kernel/receipts/auditPack/auditPackChecks.ts",
+    "line": 69,
     "directive": "/* v8 ignore next 3 */",
     "target": "} catch {\n      return false;\n    }",
     "owner": "src/kernel/receipts/auditPack",
@@ -2340,14 +2340,14 @@
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/receipts/auditPack/auditPackVerifier.ts",
-    "line": 320,
-    "directive": "/* v8 ignore next 2 */",
-    "target": "(genTime !== undefined ? `（genTime=${String(genTime)}）` : '') +\n          (signerFingerprint !== undefined ? `，signer=${String(signerFingerprint)}` : ''),",
+    "file": "src/kernel/receipts/auditPack/auditPacks.ts",
+    "line": 22,
+    "directive": "/* v8 ignore next */",
+    "target": "private constructor() {}",
     "owner": "src/kernel/receipts/auditPack",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：Rfc3161Verifier 的 `verified` 结论由定义必带 genTime 与signerFingerprint；这里的空串分支只是 `genTimes[0]` 的类型收窄。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+    "category": "private-constructor",
+    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
+    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
     "file": "src/kernel/receipts/auditTimelineHtml.ts",

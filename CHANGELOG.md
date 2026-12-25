@@ -11,6 +11,8 @@
 - 将 `WorkerEntryUrl` 改为按调用模块扩展名推导的纯路径规则，`FileReadLimit` 与 `SafePort` 改为构造注入的实例服务；静态 I/O 例外从 16 个平台适配器降至 13 个。`FileReadLimit` 原私有构造器豁免撤销，覆盖率豁免登记 334 → 333，预算同步收紧。
 - 同步发布、边界、接线与 API 文档的入口计数（14 条 exports、610 条顶层声明）、退役入口替代路径和验证项计数；README 不再引用已删除的迁移表。
 
+- 将五个超大服务拆成内聚协作者：`WorkflowRunner` → `WorkflowLedger` / `WorkflowPrompts` / `WorkflowTopology`，`Rfc3161Verifier` 的静态阶段检查 → `Rfc3161Checks`，`AuditPackVerifier` → `AuditPackChecks` / `AuditPackAnchorVerifier`，`ContextCompactor` 的纯边界与证据 → `CompactionBoundaries`，`AnthropicModel` 的协议 wire 映射 → `AnthropicWireMapper`。`god:check` 基线收紧到 maxLines 670 / maxMethodLines 148；公开签名、行为与覆盖率豁免条数不变。
+
 ## 0.1.0-alpha.66 — 2026-12-24
 
 > 发布回执（2026-12-24）：registry 回读 `alpha` → `0.1.0-alpha.66`；`latest` → `0.1.0-alpha.63`。
