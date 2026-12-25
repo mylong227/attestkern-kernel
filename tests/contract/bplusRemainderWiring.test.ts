@@ -1,9 +1,8 @@
 /**
- * 契约测试：B+ 方案剩余内核侧能力经公开子路径可发现、可构造、可执行。
+ * 契约测试：保留的公开子路径导出可直接发现与执行。
  *
- * 钉死「声明 → 可用」：witness profile 从 /receipts、网络隔离后端从 /sandbox、
- * Durable 三语义与字段归并从 /runtime 导入并实际执行，而不是从内部路径——
- * 否则公开 API 文档写了却没人能按文档拿到。
+ * WitnessProfilePolicy 从 /receipts，NetworkIsolationBackendResolver 从 /sandbox 导入。
+ * 已退役的 /runtime 能力不再属于公开契约，其行为由实现单元测试覆盖。
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -15,13 +14,6 @@ import {
   NetworkIsolationBackendResolver,
   type NetworkIsolationProbe,
 } from '../../src/sandbox.ts';
-import {
-  DurableResumeGuard,
-  AttributeCoalescer,
-  MIGRATING_GEN_AI_KEYS,
-  type DurableResumeRequest,
-  type CoalescableAttribute,
-} from '../../src/runtimePublic.ts';
 
 test('/receipts：默认见证策略档可从公开子路径导入并执行', () => {
   const request: WitnessProfileRequest = {
@@ -50,28 +42,4 @@ test('/sandbox：网络隔离后端解析器可从公开子路径导入并执行
   );
   assert.equal(verdict.promoted, false);
   assert.ok(verdict.reasons.includes('NO_BACKEND'));
-});
-
-test('/runtime：Durable 三语义守卫可从公开子路径导入并执行', () => {
-  const request: DurableResumeRequest = {
-    unit: { unitId: 'u-1', completed: true, effectIds: [] },
-    effects: [],
-    version: { checkpointVersion: 'v1', currentVersion: 'v2', compatible: false },
-  };
-  const report = DurableResumeGuard.evaluate(request);
-  assert.equal(report.canResume, false);
-  assert.ok(report.problems.includes('VERSION_INCOMPATIBLE'));
-});
-
-test('/runtime：字段归并器可从公开子路径导入并执行（不求和）', () => {
-  const attributes: CoalescableAttribute[] = [
-    { key: MIGRATING_GEN_AI_KEYS.providerName, value: { stringValue: 'anthropic' } },
-    { key: MIGRATING_GEN_AI_KEYS.system, value: { stringValue: 'openai' } },
-  ];
-  const result = AttributeCoalescer.coalesce(attributes, {
-    primary: MIGRATING_GEN_AI_KEYS.providerName,
-    legacy: MIGRATING_GEN_AI_KEYS.system,
-  });
-  assert.equal(result.value, 'anthropic');
-  assert.equal(result.conflict, true);
 });

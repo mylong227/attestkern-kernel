@@ -85,10 +85,6 @@ Agent.runTask
 以下子路径按用途提供。新接入优先使用顶层已有的接口，旧代码可参照[导入迁移对照表](docs/API.md#导入迁移对照表)。
 
 ```text
-@attestkern/kernel/contracts       端口 / 配置 / 事件等类型契约桶
-@attestkern/kernel/adapters        模型/沙箱/存储/审批/事件/遥测适配器
-@attestkern/kernel/runtime         内核运行时（core/context/config/…，已冻结，1.0 前移除）
-@attestkern/kernel/protocols       MCP、ACP 等协议的过渡入口，保留原有 A2A 导出
 @attestkern/kernel/embed            AttestKernel、选项与句柄类型、A2A 协议与名片验证、文件租约、工作流
 @attestkern/kernel/tools            内置工具实现
 @attestkern/kernel/receipts         回执链 / JCS / 审计包完整面

@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import {
-  AttributeCoalescer,
-  MIGRATING_GEN_AI_KEYS,
-  type CoalescableAttribute,
-} from '../../src/runtimePublic.ts';
+import { AttributeCoalescer } from '../../src/kernel/observability/attributeCoalescer.ts';
+import type { CoalescableAttribute } from '../../src/contracts/ports/telemetry/coalescableAttribute.ts';
+import { MIGRATING_GEN_AI_KEYS } from '../../src/kernel/observability/genAiSemconv.ts';
 
 const FIELD = {
   primary: MIGRATING_GEN_AI_KEYS.providerName,

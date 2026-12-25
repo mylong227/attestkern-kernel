@@ -1,5 +1,5 @@
 /**
- * 大一统公开面判据：`package.json` exports（18 条）必须与 `docs/API.md`、`README.md`
+ * 大一统公开面判据：`package.json` exports（14 条）必须与 `docs/API.md`、`README.md`
  * 的 curated 清单一致，且 `pkg.subpaths` 预算不得高于实际条数——文档/预算/代码三处漂移即红。
  */
 import assert from 'node:assert/strict';
@@ -32,8 +32,8 @@ const suffixes = Object.keys(pkg.exports)
   .map((key) => (key === '.' ? '@attestkern/kernel' : key.slice(1)));
 
 test('公开面大一统：exports / docs/API / README / 预算四处一致', () => {
-  assert.equal(Object.keys(pkg.exports).length, 18, 'exports 必须是 18 条（2 根 + 16 curated）');
-  assert.equal(budget.metrics['pkg.subpaths'].max, 18, 'pkg.subpaths 预算必须与实际条数一致');
+  assert.equal(Object.keys(pkg.exports).length, 14, 'exports 必须是 14 条（2 根 + 12 curated）');
+  assert.equal(budget.metrics['pkg.subpaths'].max, 14, 'pkg.subpaths 预算必须与实际条数一致');
   for (const suffix of suffixes) {
     assert.ok(api.includes(suffix), `docs/API.md 缺少子路径：${suffix}`);
   }

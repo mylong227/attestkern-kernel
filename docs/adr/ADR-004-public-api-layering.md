@@ -1,5 +1,7 @@
 # ADR-004: 公开 API 三层与 runtimePublic 退役
 
+> **2026-12-25 更新（已执行）**：`src/runtimePublic.ts`、`src/adaptersPublic.ts`、`src/contracts/public.ts`、`src/protocolsPublic.ts` 及 `package.json` 的四个对应 exports 已删除；本 ADR 的退役目标已经落地，以下保留原始审计和决策记录。`/runtime` 的单参数 `StepRunner` 转换仅留作仓内实现测试，不再作为公开入口。
+
 - 状态：Accepted（2026-12-19）
 - 决策者：架构负责人
 - 关联：ARCHITECTURE_OPTIMIZATION_PLAN_2026-12.md §3 P1-2、§9.7；AGENTS.md §3

@@ -179,10 +179,6 @@ try {
 | 子路径 | 用途 | 典型导入 |
 | --- | --- | --- |
 | `@attestkern/kernel` | 稳定面：主循环、组合根、默认适配器、回执核心 | `import { AttestKernel } from '@attestkern/kernel'` |
-| `/contracts` | 过渡入口，顶层已有的端口从 SDK 导入 | `import type { UserResponder } from '@attestkern/kernel/contracts'` |
-| `/adapters` | 模型注册及可选适配器，顶层已有的实现从 SDK 导入 | `import { createModelAdapterRegistry } from '@attestkern/kernel/adapters'` |
-| `/runtime` | 运行时过渡入口，已冻结 | 存量调用见[导入迁移对照表](#导入迁移对照表) |
-| `/protocols` | MCP、ACP 等协议的过渡入口，保留原有 A2A 导出 | `import { McpServer } from '@attestkern/kernel/protocols'` |
 | `/embed` | 宿主接入类型、A2A 协议与名片验证、文件租约和工作流 | `import { A2aProtocol, A2aCardVerifier } from '@attestkern/kernel/embed'` |
 | `/tools` | 内置工具实现（真实系统注入自己的 ToolPort） | `import { ShellTool } from '@attestkern/kernel/tools'` |
 | `/receipts` | 委托身份、委托链、回执签发、锚定、JCS、执行证书 / 图 / 包 / 披露 | `import { AatExporter, Jcs } from '@attestkern/kernel/receipts'` |
@@ -196,59 +192,29 @@ try {
 | `/eval` | 模型能力探针、注入指标、可靠性报告、轨迹评分、检索增强与投毒防御 | `import { ReliabilityReports, RetrievalAblation } from '@attestkern/kernel/eval'` |
 | `/attestError.js` | 错误目录兼容入口（实现与顶层 `AttestError` 同源） | `import { AttestError } from '@attestkern/kernel/attestError.js'` |
 
-### 导入迁移对照表
+### 已退役入口（`alpha.66` 之后）
 
-只有顶层 SDK 承诺稳定。下表的子路径均相对于 `@attestkern/kernel`，本批保留所有现有入口和导出名。已发布的 [alpha.66 发布说明](../CHANGELOG.md)对 A2A、身份、工作流、检查点和快照的旧导入声明进入弃用期，保留完整 minor。`alpha.63` 已提供前五组替代，其弃用公告仍为[待发布草案](../CHANGELOG.md#旧入口弃用公告)。
+以下四个旧公开子路径及其全部导出已移除，`package.json#exports` 不再包含它们，旧的 `import` 或 `require` 会解析失败：
 
-| 现有导入 | 新代码怎么选 | 使用说明 |
-| --- | --- | --- |
-| `/adapters` 的默认适配器 | 从顶层导入 `JsonlStorage`、`MemoryStorage`、`MockModel`、`SilentEventPort` 等已有实现 | 注册自定义模型仍用 `/adapters` |
-| `/adapters` 的 `Ed25519AgentIdentity` | 从 `/receipts` 一起导入 `Ed25519AgentIdentity` 和 `DelegationChain` | 新旧入口指向同一个类。签发委托后可将同一个身份实例传给 `config.delegationSigner` |
-| `/contracts` 的 SDK 端口和错误 | 用顶层的 `ModelPort`、`ToolPort`、`ApprovalPort`、`StoragePort`、`AttestError` 等。配置记忆提取器时可用顶层的 `NonNullable<ResolvedConfig['memoryExtractor']>` | `/contracts` 继续具名导出 `MemoryExtractorPort` |
-| `/contracts` 的 `PendingRequest` 和 `McpInputRequest` | 挂起请求取自顶层 `AgentResult.pendingRequests`，MCP 输入请求沿用 `/mcp` 的 `McpMrtrResumeBridge.resolve` 首个参数的元素类型 | 两个原类型名仍可导入 |
-| `/protocols` 的 MCP 任务与恢复、`/contracts` 的任务记录 | 从 `/mcp` 导入 `McpTaskLoop`、`McpMrtrResumeBridge` 和 `McpTaskRecord` | 保留原导入 |
-| `/protocols` 的 MCP 协议与输入处理器 | 从 `/mcp` 导入 `McpProtocol`、`McpApprovalInputHandler`、`McpAskUserInputHandler` 和 `McpCompositeInputHandler` | 新旧入口导出同一组类，`McpServer` 仍从 `/protocols` 导入 |
-| `/protocols` 的 `A2aProtocol`、`A2aCardVerifier` 和类型 `A2aAgentCard` | 三者改从 `/embed` 导入，启动服务使用 `kernel.serveA2a()` | 仍需直接构造 `A2aHttpServer` 或引用 `A2aServerOptions`、`A2aTask` 时保留 `/protocols` 导入 |
-| 开发版 `/runtime` 的 `AsyncFileLock.reserveCreation` | 从 `/embed` 导入 `FileSessionLease` | [自定义存储](../examples/host-integration/leased-session.mjs)保留原租约路径，详见下文 |
-| `/runtime` 的 `WorkflowRunner`、`WorkflowRunnerOptions`、`WorkflowStepBinding` | 三者改从 `/embed` 导入 | 两个入口使用同一构造器。可继续调用 `new WorkflowRunner(ports)`，也可传入 `bindStep` 做[工作流对账](../examples/host-integration/workflow-business-receipts.mjs) |
-| `/runtime` 的 `CheckpointManager`、开发版的 `CheckpointMeta` 及 `/adapters` 的 `GitWorkspaceSnapshot` | 三者改从 `/maintenance` 导入 | [旧检查点迁移](../examples/host-integration/legacy-checkpoint-migration.mjs)仍须预览、独立核对和确认。示例用固定历史记录构造旧数据，无需 `EventFactory` |
+- `@attestkern/kernel/contracts`
+- `@attestkern/kernel/adapters`
+- `@attestkern/kernel/runtime`
+- `@attestkern/kernel/protocols`
 
-**工作流端口**。省略 `bindStep` 时，入口负责装配默认子任务运行时。第一参数接收执行端口。用 `ConfigFactory.build` 准备配置时，`native` 是开关，`authZenPolicy` 是策略配置。像对账示例那样传入已装配的 `config.authZenEvaluator` 作为 `authZenPolicy`，`native` 传原生执行器实例，未启用时传 `undefined`。
+保留的公开入口是顶层 `@attestkern/kernel` 以及 `/embed`、`/maintenance`、`/receipts`、`/mcp`、`/tools`、`/sandbox`、`/governance`、`/agui`、`/workbench`、`/workbench-view`、`/eval`、`/attestError.js`。仓内实现测试直接导入对应源码模块。
 
-**从 alpha.63 迁移类型**。三个旧类型可以直接从已有的公开签名取得，编译时无需导入内核源码。
+| 原导入 | 当前入口或替代 |
+| --- | --- |
+| `/adapters` 的默认适配器 | 顶层同名类：`JsonlStorage`、`MemoryStorage`、`MockModel`、`SilentEventPort` |
+| `/adapters` 的 `Ed25519AgentIdentity` | `/receipts` 的 `Ed25519AgentIdentity`、`DelegationChain` |
+| `/protocols` 的 `A2aProtocol`、`A2aCardVerifier`、`A2aAgentCard` | `/embed`；服务端用 `kernel.serveA2a()` |
+| `/protocols` 的 MCP 类与输入处理器 | `/mcp` 的具名导出；`McpStatelessClient`、`McpConnector` 从实现模块按需使用 |
+| `/contracts` 的端口和错误类型 | 顶层 `AttestError`、`ModelPort`、`ToolPort`、`ApprovalPort`、`StoragePort` 等；其余从对应源码契约模块或返回类型推导 |
+| `/runtime` 的 `AsyncFileLock.reserveCreation` | `/embed` 的 `FileSessionLease` 或 `StoragePort.reserveCreation` |
+| `/runtime` 的 `WorkflowRunner`、`WorkflowRunnerOptions`、`WorkflowStepBinding` | `/embed` |
+| `/runtime` 的 `CheckpointManager`、`CheckpointMeta` 与 `/adapters` 的 `GitWorkspaceSnapshot` | `/maintenance` |
 
-```ts
-import type { AgentResult, ResolvedConfig } from '@attestkern/kernel';
-import type { McpMrtrResumeBridge } from '@attestkern/kernel/mcp';
-
-type PendingRequest = NonNullable<AgentResult['pendingRequests']>[number];
-type MemoryExtractorPort = NonNullable<ResolvedConfig['memoryExtractor']>;
-type McpInputRequest = Parameters<McpMrtrResumeBridge['resolve']>[0][number];
-```
-
-`alpha.63` 的 `/runtime` 没有具名导出 `AsyncFileLock` 或 `CheckpointMeta`。当时可由 `Awaited<ReturnType<CheckpointManager['list']>>[number]` 推导检查点类型。升级后可直接从 `/maintenance` 导入该类型。
-
-**自定义存储租约**。旧调用 `AsyncFileLock.reserveCreation(targetOf(id), onLost)` 可改为在存储构造时创建
-`const lease = new FileSessionLease(targetOf)`，每次执行前调用 `await lease.reserveCreation(id, onLost)`。
-同一会话在所有进程中必须解析到同一个绝对路径。沿用原来的 `targetOf`，不要自行拼接 `.create.lock`。
-占用时调用立即以 `SESSION_BUSY` 失败。取得租约后，在 `finally` 中调用返回的释放函数，收到 `onLost` 时停止执行。
-
-**模型扩展**。宿主已有模型实例时，通过顶层 `ModelPort` 传给 `AttestKernel.create`。需要注册多个适配器时，从 `/adapters` 导入工厂 `createModelAdapterRegistry` 和类型 `ModelAdapterSpec`、`ModelAdapterConfig`。工厂每次返回独立的 `ModelAdapterRegistry` 实例，重复标识会报错。宿主用 `get(id)` 查到规格后调用 `create(config)`，将得到的模型实例传给 SDK。新标识只在该表生效，不能假设默认配置会识别它。注册表类仍可从 `/adapters` 具名导入。
-
-### `/runtime` 宽面冻结与移除路线（阶段 5）
-
-`src` 中的通配转发均已改为具名导出。`scripts/api-wildcards.json` 保留空数组，`npm run api:check` 继续检查所有源文件。新增通配转发、类型通配转发或命名空间别名都会触发检查失败。`--update-golden` 只更新稳定入口的签名快照，不能放行新的通配转发。
-
-`src/runtimePublic.ts` 是 pre-1.0 alpha 的过渡入口。阶段 5 已冻结该入口，现有导出全部具名列出。
-内部模块新增的符号不会自动对宿主公开。新代码优先用顶层 `@attestkern/kernel` 稳定入口，
-其他能力按用途从 `/eval`、`/receipts`、`/embed` 等子路径导入。
-
-阶段 4.1 保留 `new StepRunner(input: StepRunnerDeps)` 的旧调用方式与可选字段。声明文件中的三参数重载标为 `@internal`，只用于内核回合装配。宿主通过 `AttestKernel.create` 和 `runTask` 执行任务。运行时维护者在旧入口调用方迁完、弃用期结束后移除单参数转换。参见[回合执行](modules/runtime-core.md)。
-
-[宿主示例](../examples/host-integration/README.md)已迁离 `/runtime` 和 `/adapters`。测试仍有旧入口引用，见[使用统计](modules/README.md#仓内入口引用)。
-架构负责人按[导入迁移对照表](#导入迁移对照表)跟进。已列明替代的旧宿主接口从替代方案正式发布并公告弃用起保留一个完整的 minor 版本。其他尚无替代的接口单独评估。
-待存量调用迁完、稳定入口签名快照和宿主用例覆盖所需能力后，计划在 1.0 前移除 `src/runtimePublic.ts` 和
-`package.json` 的 `./runtime` 子路径。此项破坏性变更需在 CHANGELOG 和 ADR 中记录。
+此前在 `alpha.66` 声明弃用的旧导入已随四个入口一并终结，不再保留兼容层。独立的 `/extension` 入口仍是提案，当前不提供。
 
 ### AuthZEN 标准策略决策端口（P1-E，`/governance`）
 
@@ -307,7 +273,7 @@ assistant/system 输出，显式 opt-in 的工具/助手来源事实统一标 `u
 诚实边界：这证明条目在日志中且日志为其签名，不证明 entry body 声明的被签内容为真（那是上层证据责任）。
 Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线验证仍需部署批准。
 
-### B+ 方案剩余内核侧能力（`/receipts` / `/sandbox` / `/runtime`）
+### B+ 方案剩余内核侧能力（`/receipts` / `/sandbox` 与仓内实现）
 
 - **默认见证策略档**（`WitnessProfilePolicy`，`/receipts`）：叠加在 `WitnessQuorumVerifier` 上，档位只降不升。
   `strict`（默认）缺独立外部时间锚时把 `witnessed` 封顶为 `anchored`；`balanced` 保留 `witnessed` 但标注
@@ -317,11 +283,11 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
   Landlock TCP / netns-proxy 由边界外实现），内核只做 fail-closed 判定。无后端、平台不符、探针异常、
   无证据、证据过期（>5 分钟）、未通过均保留基线档（advisory/none），不伪造 OS 级 hard-block；
   与只接受裸布尔的 `SandboxCapabilityTable.withCanary` 互补（本解析器带证据链）。
-- **Durable 三语义**（`DurableResumeGuard`，`/runtime`）：把恢复单元（recovery unit）、效果歧义
+- **Durable 三语义**（`DurableResumeGuard`，仓内实现，不再公开导出）：把恢复单元（recovery unit）、效果歧义
   （effect ambiguity，复用 `EffectState` 单一真源）、版本契约（version contract）显式化。任一
   `unknown` 效果、单元未宣告完成、代码版本变更且未声明兼容、形状非法 → `canResume=false` 并给出
   机读问题码与歧义 effectId。不绑定 Temporal/DBOS，外部引擎仍需产品裁决。
-- **可观测性字段归并**（`AttributeCoalescer` / `MIGRATING_GEN_AI_KEYS`，`/runtime`）：应对 P1-D
+- **可观测性字段归并**（`AttributeCoalescer` / `MIGRATING_GEN_AI_KEYS`，仓内实现，不再公开导出）：应对 P1-D
   字段漂移 `gen_ai.system` → `gen_ai.provider.name`。新键非空即取新值，只有新键缺失才回落旧键，
   两键并存取值相同即无冲突、值不同取**新值**并标 `conflict=true`——**COALESCE 不求和、不拼接**。
   本仓不发这两个键（历史/外部 trace 才可能带），故只提供消费侧归并，不新增 emit 键（标准键集仍逐字钉死）。
@@ -337,7 +303,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 `ResolvedConfig`（端口与默认值全部就位），此后各层只读已解析结果；`AttestKernel.create(input)` 先把顶层
 旋钮（workspaceRoot / model / storage / approvals / sandbox / maxSteps）取走，再把 `input.config` 透传进同一解析器。
 默认会话与未指定路径的长期记忆只保存在内存；需要重启恢复时显式注入持久存储和记忆路径。
-`/adapters` 导出 `EncryptedStorage`，加密 payload 并保持后端追加锁语义；解密迁移需显式允许旧明文。
+`EncryptedStorage` 已不再由公开子路径导出；仓内实现模块保持后端追加锁语义，解密迁移仍需显式允许旧明文。
 
 **默认 fail-closed**（不配置也不放开）：审批缺省 `DenyApproval`；提权缺省 `DenyEscalation`；
 沙箱缺省**探测** OS 级隔离，探测不到落 `PolicySandbox` 并 warn，不静默当成已隔离；
@@ -590,14 +556,14 @@ interface RetrievalPort { // @beta
 }
 ```
 
-`UserResponder`、`SandboxAction`、`SandboxDecision` 类型经 `@attestkern/kernel/contracts` 取；
+`UserResponder`、`SandboxAction`、`SandboxDecision` 类型从源码契约模块或保留的公开入口取；
 `RetrievalPort` 未开 deep export，只能按结构注入 `config.retrieval`（`{ name, index, search }`）。
 
 ### 5.1 宿主接入
 
 [指南与示例](../examples/host-integration/README.md)。
 
-- `migrateLegacy(sessionId,label,approved?)`（`/runtime`）：缺 `approved` 仅预览；原样回传预览才提交，摘要不符或重复确认 `CONFLICT`；不改主历史、不删旧快照。
+- `CheckpointManager.migrateLegacy(sessionId,label,approved?)`（`/maintenance`）：缺 `approved` 仅预览；原样回传预览才提交，摘要不符或重复确认 `CONFLICT`；不改主历史、不删旧快照。
 - `StoragePort.reserveCreation(sessionId,onLost?)`：跨进程互斥、幂等释放；覆盖执行期，丢失即取消；`MemoryStorage` 不跨进程。
 - `bindStep`：`execute/reconcile(prompt,signal,key)` 共用键；`reconcile` 返回回执，或确无写入才 `'retry'`；`recover(sessionId,signal)` 无键。业务写入与回执由宿主原子保存，文件回滚不撤销外部效果。
 
@@ -701,7 +667,7 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调逐�
 
 ## 9. 自动化、RPC 与文件审计扩展
 
-- `RoutineScheduler`（`/runtime`）用持久化 fencing 租约认领任务，同周期重试复用 `idempotencyKey`、
+- `RoutineScheduler`（仓内实现，不再公开导出）用持久化 fencing 租约认领任务，同周期重试复用 `idempotencyKey`、
   每次认领生成不同 `attemptId`；只有成功回调才提交 `lastRun`。完成写回失败或租约过期但结果未知时
   进入 `reconcileRequired`，**不自动重跑**，宿主必须用 `reconcile()` 对账后才恢复调度。
 - `EvidenceEnvelopeBuilder` / `EvidenceVerifier`（`/receipts`）固定 in-toto Statement v1 与
@@ -745,7 +711,7 @@ AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调逐�
 - `NetworkIsolationCapability` 随 `capabilities().networkIsolation` 输出，区分 `hard-block` /
   `proxy-enforced` / `advisory` / `none`：只有 Linux bwrap/unshare 且 `mode=blocked` 才申报硬阻断，
   代理变量不冒充 OS 强制；宿主用真实 canary 经 `SandboxCapabilityTable.withCanary` 显式升级。
-- `DoctorReportBuilder`（`/runtime`）由 `capabilities()` 生成内核自诊断报告（机读 checks + 同源
+- `DoctorReportBuilder`（仓内实现，不再公开导出）由 `capabilities()` 生成内核自诊断报告（机读 checks + 同源
   人可读摘要），宿主 CLI 只展示，不重复判定。
 - `BinomialIntervalEstimator`（`/eval`）给出 pass@1 的固定种子 bootstrap 95% 区间与样本充分性；
   `npm run redteam:check` 对固定红队语料回归 FPR/FNR/bypass 基线。

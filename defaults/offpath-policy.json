@@ -347,10 +347,6 @@
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "file": "src/runtimePublic.ts",
-      "reason": "公开入口（runtime 子路径）"
-    },
-    {
       "file": "src/kernel/adapters/approval/guardianPrompt.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
@@ -423,10 +419,6 @@
       "reason": "通用支撑工具（由上游入口/适配器使用）"
     },
     {
-      "file": "src/contracts/public.ts",
-      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
-    },
-    {
       "file": "src/kernel/eval/trajectoryScorer/trajectoryRules.ts",
       "reason": "离线评测与长任务跑批，不进入默认运行时"
     },
@@ -473,10 +465,6 @@
     {
       "file": "src/protocols/acp/agentAcpSession.ts",
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
-    },
-    {
-      "file": "src/adaptersPublic.ts",
-      "reason": "公开入口（adapters 子路径）"
     },
     {
       "file": "src/contracts/ports/runtime/isolation/isolationPayload.ts",
@@ -921,10 +909,6 @@
     {
       "file": "src/kernel/maintenance/tmpSweep/tmpSweepReport.ts",
       "reason": "维护/GC 命令，由 maintenance 入口显式调用"
-    },
-    {
-      "file": "src/protocolsPublic.ts",
-      "reason": "公开入口（adapters 子路径）"
     },
     {
       "file": "src/contracts/ports/telemetry/traceIntrospection/traceReadResult.ts",

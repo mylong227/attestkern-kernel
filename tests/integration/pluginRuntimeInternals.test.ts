@@ -1,13 +1,15 @@
-/** 固定 /runtime 的包读取、私有源拒绝与插件装载行为。 */
+/** 内部集成测试：固定插件包读取、私有源拒绝与装载行为（旧公开入口已退役）。 */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'vitest';
-import {
-  BUNDLE_MANIFEST_ENTRY, BundleCodec, Container, PluginLoader, PluginManager,
-  PrivateSkillSource, RegistrySourcesShared, type BundleReadResult,
-} from '../../src/runtimePublic.ts';
+import { BUNDLE_MANIFEST_ENTRY, BundleCodec, type BundleReadResult } from '../../src/kernel/plugin/bundleCodec.ts';
+import { Container } from '../../src/kernel/composition/container.ts';
+import { PluginLoader } from '../../src/kernel/plugin/pluginLoader.ts';
+import { PluginManager } from '../../src/kernel/plugin/pluginManager.ts';
+import { PrivateSkillSource } from '../../src/kernel/plugin/privateSkillSource.ts';
+import { RegistrySourcesShared } from '../../src/kernel/plugin/registrySourcesShared.ts';
 
 // 独立 ZIP_STORED 样本由 Python zipfile 生成，避免读写两端共用内核实现。
 // 依次为原始中文清单、仅 index.js、非法 JSON “{” 和将在数据区截断的空对象。
@@ -24,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-test('/runtime 读包方法可独立传递，保留同步返回值和原始清单文本', () => {
+test('读包方法可独立传递，保留同步返回值和原始清单文本', () => {
   const { readFiles, readManifestJson } = BundleCodec;
   const path = join(dir, 'demo.ohb');
   const text = '{ "name": "示例", "version": "1" }\n';
@@ -38,7 +40,7 @@ test('/runtime 读包方法可独立传递，保留同步返回值和原始清�
   assert.match(missing.reason, /^无法读取包文件/u);
 });
 
-test('/runtime 损坏、缺清单和非法 JSON 均拒绝，宽松私有源也不会安装', async () => {
+test('损坏、缺清单和非法 JSON 均拒绝，宽松私有源也不会安装', async () => {
   const invalid = [
     ['a.ohb', Buffer.alloc(0), /未解析到任何条目/u],
     ['b.ohb', bundles[1]!, /缺 bundle\.json/u],
@@ -63,7 +65,7 @@ test('/runtime 损坏、缺清单和非法 JSON 均拒绝，宽松私有源也�
   assert.deepEqual(report.entries.map((item) => item.code), invalid.map(() => 'manifest-missing'));
 });
 
-test('/runtime 装载器和注册源共享清单容错语义，保留原文并按白名单装载', async () => {
+test('装载器和注册源共享清单容错语义，保留原文并按白名单装载', async () => {
   const manager = new PluginManager(new Container());
   const { loadInstalledPlugins, readManifest } = PluginLoader;
   const { safeReaddir, readManifestText, parseManifest } = RegistrySourcesShared;

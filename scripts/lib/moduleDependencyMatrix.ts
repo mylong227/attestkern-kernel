@@ -24,7 +24,7 @@ const publicOwners = new Map([
   ['src/tools.ts', 'tools'], ['src/sandbox.ts', 'policy-safety'],
   ['src/receipts.ts', 'audit-receipts'], ['src/governance.ts', 'audit-receipts'],
   ['src/maintenance.ts', 'evaluation-ops'], ['src/eval.ts', 'evaluation-ops'],
-  ['src/mcp.ts', 'protocols-host'], ['src/agui.ts', 'protocols-host'], ['src/protocolsPublic.ts', 'protocols-host'],
+  ['src/mcp.ts', 'protocols-host'], ['src/agui.ts', 'protocols-host'],
   ['src/workbench.ts', 'protocols-host'], ['src/workbenchView.ts', 'protocols-host'],
 ]);
 const folders = new Map<string, string>(Object.entries(domains).flatMap(([id, dirs]) => dirs.map(dir => [dir, id] as const)));

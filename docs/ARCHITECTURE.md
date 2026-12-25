@@ -164,8 +164,8 @@ R1–R5 的执行路径与边界：
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 16 | 1,036 | 0 | 352 |
-| contracts | 858 | 18,611 | 42 | 0 |
+| entry | 13 | 691 | 0 | 151 |
+| contracts | 857 | 18,432 | 32 | 0 |
 | foundation | 63 | 3,890 | 9 | 0 |
 | kernel | 2062 | 166,050 | 2213 | 794 |
 | protocols | 250 | 16,924 | 157 | 98 |
@@ -174,7 +174,7 @@ R1–R5 的执行路径与边界：
 - 文件依赖环（含类型）：**0**
 - 跨层违规：**0**
 - runtime-core 具体依赖：**0**（含 `import type`；阶段4-d-7 / M3 硬门禁）
-- 公开入口/根文件（`src/*.ts`，16 个）：`src/adaptersPublic.ts` · `src/agui.ts` · `src/attestError.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/protocolsPublic.ts` · `src/receipts.ts` · `src/runtimePublic.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/workbench.ts` · `src/workbenchView.ts`
+- 公开入口/根文件（`src/*.ts`，13 个）：`src/agui.ts` · `src/attestError.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/receipts.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/workbench.ts` · `src/workbenchView.ts`
 
 ### 模块依赖矩阵
 
@@ -187,7 +187,7 @@ R1–R5 的执行路径与边界：
 | config-schema | contracts (1 / 4) · foundation (1 / 0) |
 | context-memory | contracts (15 / 115) · environment (4 / 0) · foundation (27 / 0) · kernel-util (37 / 0) · runtime-core (10 / 2) |
 | contracts | — |
-| entry | audit-receipts (12 / 4) · composition (24 / 11) · context-memory (3 / 2) · contracts (5 / 44) · evaluation-ops (8 / 4) · extensions-autonomy (39 / 31) · foundation (7 / 2) · kernel-util (32 / 11) · model-access (13 / 10) · persistence (12 / 3) · policy-safety (27 / 13) · protocols-host (13 / 4) · runtime-core (10 / 6) · tools (6 / 4) |
+| entry | audit-receipts (4 / 0) · composition (6 / 1) · contracts (3 / 7) · extensions-autonomy (0 / 1) · kernel-util (3 / 0) · model-access (3 / 2) · persistence (2 / 0) · policy-safety (6 / 2) · protocols-host (2 / 0) |
 | environment | contracts (1 / 1) |
 | evaluation-ops | audit-receipts (3 / 1) · context-memory (2 / 0) · contracts (6 / 110) · environment (5 / 0) · foundation (11 / 1) · kernel-util (17 / 1) · model-access (1 / 1) · persistence (1 / 1) · runtime-core (1 / 0) · tools (1 / 0) |
 | extensions-autonomy | context-memory (1 / 0) · contracts (59 / 291) · environment (8 / 0) · foundation (49 / 1) · kernel-util (44 / 1) · policy-safety (2 / 0) · runtime-core (16 / 1) · tools (3 / 0) |
@@ -196,7 +196,7 @@ R1–R5 的执行路径与边界：
 | model-access | contracts (28 / 41) · environment (2 / 0) · foundation (13 / 0) · kernel-util (15 / 2) · runtime-core (11 / 0) |
 | persistence | contracts (9 / 48) · foundation (11 / 0) · kernel-util (28 / 0) · runtime-core (1 / 2) |
 | policy-safety | config-schema (1 / 0) · contracts (37 / 217) · environment (10 / 0) · foundation (24 / 0) · kernel-util (36 / 1) · runtime-core (7 / 1) |
-| protocols-host | audit-receipts (1 / 0) · contracts (78 / 294) · environment (1 / 0) · foundation (36 / 0) · kernel-util (5 / 0) · policy-safety (1 / 0) |
+| protocols-host | audit-receipts (1 / 0) · contracts (78 / 291) · environment (1 / 0) · foundation (36 / 0) · kernel-util (5 / 0) · policy-safety (1 / 0) |
 | runtime-core | contracts (58 / 368) · foundation (59 / 7) |
 | tools | context-memory (6 / 0) · contracts (77 / 438) · environment (16 / 0) · foundation (65 / 1) · kernel-util (144 / 3) · policy-safety (3 / 2) · protocols-host (2 / 0) · runtime-core (5 / 0) |
 
@@ -211,7 +211,7 @@ R1–R5 的执行路径与边界：
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/attestError.ts` | 226 |
+| `src/contracts/errors/attestError.ts` | 225 |
 | `src/foundation/errorMessage.ts` | 140 |
 | `src/kernel/util/api/logging.ts` | 91 |
 | `src/contracts/ports/tool/toolNames.ts` | 89 |
@@ -219,6 +219,6 @@ R1–R5 的执行路径与边界：
 | `src/kernel/config/api/adapterEnvironment.ts` | 52 |
 | `src/kernel/util/api/toolMessages.ts` | 52 |
 | `src/contracts/ports/config/envName.ts` | 48 |
-| `src/foundation/jcs.ts` | 31 |
+| `src/foundation/jcs.ts` | 30 |
 | `src/kernel/core/api/messages.ts` | 27 |
 <!-- arch:report:end -->

@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { StepRunner } from '../../src/runtimePublic.ts';
+import { StepRunner } from '../../src/kernel/composition/stepRunner.ts';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';

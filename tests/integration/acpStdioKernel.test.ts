@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { test } from 'vitest';
 import { Agent, ConfigFactory, MemoryStorage, Runtime } from '../../src/index.ts';
-import { AcpServer, AcpStdioTransport, AgentAcpSession } from '../../src/protocolsPublic.ts';
+import { AcpServer, AcpStdioTransport, AgentAcpSession } from '../../src/protocols/acp/index.ts';
 
 test('ACP 双向 JSON-RPC 流完成协商、建会、提示、续跑和关闭，更新归属同一真实内核会话', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'attestkern-acp-'));

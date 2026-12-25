@@ -10,9 +10,9 @@
 
 ## 入口
 
-从 `@attestkern/kernel` 注入 `ModelPort`。注册表工厂由 `@attestkern/kernel/adapters` 导出，实现见 `src/kernel/adapters/model/modelAdapterRegistry.ts`。
+从 `@attestkern/kernel` 注入 `ModelPort`。模型注册表实现见 `src/kernel/adapters/model/modelAdapterRegistry.ts`，旧的 `/adapters` 公开入口已退役；仓内扩展和诊断测试直接导入实现。
 
-[包外演练](../../tests/fixtures/sdk-consumer/modelRegistry.mjs)在独立注册表注册 `sdk-probe`，取出工厂创建模型，交给 `AttestKernel.create` 运行一轮。无需修改核心和中央配置。注册表固定每条规格并拒绝重复标识。文件配置里的内置标识仍由 `MODEL_ADAPTER_IDS` 约束，新增内置协议需同步 [适配器清单](../../src/kernel/adapters/model/modelAccessContribution.ts)及端点数据。
+[单元演练](../../tests/unit/modelAdapterRegistryInjection.test.ts)在独立注册表注册 `sdk-probe`，取出工厂创建模型；[包外测试](../../tests/contract/sdkPackage.test.ts)验证宿主经顶层 SDK 运行。无需修改核心和中央配置。注册表固定每条规格并拒绝重复标识。文件配置里的内置标识仍由 `MODEL_ADAPTER_IDS` 约束，新增内置协议需同步 [适配器清单](../../src/kernel/adapters/model/modelAccessContribution.ts)及端点数据。
 
 - [ConfigBuilder.buildRouterAdapter](../../src/kernel/config/configBuilder.ts) 按路由条目、`providerPresets`、`endpointDefaults` 的顺序选择端点。预设与缺省端点分别读取 `defaults/providers.json` 和 `defaults/endpoints.json`。
 - [RouterEntryPricing](../../src/kernel/adapters/model/routerEntryPricing.ts)归一化每千或每百万 token 的价格。路由与预算都调用它，随包价格表也复用其有限数和非负检查。`RoutePricing` 选费率，`BudgetedModel` 和 `CostBudget` 管理预留与结算。

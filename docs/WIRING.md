@@ -49,6 +49,48 @@
 | `src/contracts/ports/security/capflow/capFlowRule.ts` | **端口契约（细分类型）** | CapFlow 规则类型，经 `capflow` 端口按需引用 |
 | `src/kernel/context/lexicalCrossEncoder.ts` | **内部保留（检索降级层）** | RerankPort 零依赖词法精排，宿主按检索预算档显式注入替换 ModelReranker；内核不默认装配 |
 
+以下模块原先仅通过已退役的 /runtime、/adapters、/contracts 或 /protocols 暴露给测试与可选宿主；入口移除后静态零入边。保留为内部实现，等真实消费者迁完或删除；现有单元、覆盖率和契约测试仍是判据。
+
+| 路径 | 处置 | 依据 |
+| --- | --- | --- |
+| `src/kernel/automation/routineScheduler.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/asset/assetPackInstaller.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/vault/cryptoVault.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/plugin/privateSkillSource.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/util/workspaceSafeFs.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/rpc/sdkClient.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/plugin/packGrader.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/approval/guardianApproval.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/util/quantileSketch.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/autonomy/graphStore.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/kv/sqliteKv.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/storage/encryptedStorage.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/telemetry/readonlyTraceReader.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/transport/wsConnection/wsServer.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/worker/externalCliWorker.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/protocol/rpcClientGenerator.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/composition/doctorReportBuilder.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/util/portablePath.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/vault/envVault.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/util/concurrency/retry.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/transport/webSocketSdkSocket.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/telemetry/sessionEventReader.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/core/durable/durableResumeGuard.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/util/mimeType.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/config/credentialResolver.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/kv/memoryKv.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/receipts/rekorV2AnchorAdapter.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/event/compositeEventPort.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/approval/askApproval.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/config/configRebase.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/escalation/autoEscalation.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/util/localDay.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/adapters/escalation/askEscalation.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/util/jsonObjectFile.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/kernel/plugin/bundleCodec.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/contracts/ports/telemetry/traceIntrospection/traceReadResult.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+| `src/contracts/ports/telemetry/traceIntrospection/traceReadRequest.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
+
 阶段 1 步骤 4 已把 `configComposer.ts` / `moduleManifest.ts` / `moduleContribution.ts` 经
 `configSnapshotComposer.ts` 接入 bootstrap 组合根，三者已转为有入边，故从本表移除
 （判据见 `tests/unit/config/configSnapshotComposer.test.ts`）。

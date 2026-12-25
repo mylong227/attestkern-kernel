@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { AttestError, AttestKernel, ErrorCode, JsonlStorage, MemoryStorage, type StoragePort } from '../../src/index.ts';
 import { FileSessionLease } from '../../src/embed.ts';
 // 旧宿主租约互斥用例必须走原公开入口。
-import { AsyncFileLock } from '../../src/runtimePublic.ts';
+import { AsyncFileLock } from '../../src/kernel/util/concurrency/asyncFileLock.ts';
 import { CheckpointManager } from '../../src/maintenance.ts';
 import { EventFactory } from '../../src/kernel/composition/eventFactory.ts';
 import { PendingRequestFactory } from '../../src/kernel/core/pendingRequestFactory.ts';

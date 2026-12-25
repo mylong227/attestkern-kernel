@@ -25,7 +25,7 @@ import {
   ModelAdapterRegistry,
   type ModelAdapterConfig,
   type ModelAdapterSpec,
-} from '../../src/adaptersPublic.ts';
+} from '../../src/kernel/adapters/model/modelAdapterRegistry.ts';
 import { ConfigBuilder } from '../../src/kernel/config/configBuilder.ts';
 
 const probeOf = (received: { model: string }): ModelPort => ({
@@ -36,7 +36,7 @@ const probeOf = (received: { model: string }): ModelPort => ({
   },
 });
 
-test('宿主通过 /adapters 查询规格并创建顶层 SDK 的模型', () => {
+test('宿主通过模型注册表查询规格并创建顶层 SDK 的模型', () => {
   const registry = createModelAdapterRegistry();
   assert.ok(registry instanceof ModelAdapterRegistry);
   const spec: ModelAdapterSpec | undefined = registry.get(MOCK_ADAPTER_ID);

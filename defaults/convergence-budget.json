@@ -3,8 +3,8 @@
   "updatedAt": "2026-12-21",
   "metrics": {
     "pkg.subpaths": {
-      "max": 18,
-      "note": "exports 显式子路径数（真实公开面）。"
+      "max": 14,
+      "note": "移除已退役的 /runtime、/adapters、/contracts、/protocols 四个旧公开入口后，exports 为 14 条（2 根 + 12 curated）。"
     },
     "config.envNames": {
       "max": 99,
