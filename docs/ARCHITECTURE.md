@@ -167,7 +167,7 @@ R1–R5 的执行路径与边界：
 | entry | 13 | 691 | 0 | 151 |
 | contracts | 854 | 18,380 | 32 | 0 |
 | foundation | 63 | 3,890 | 9 | 0 |
-| kernel | 2070 | 166,065 | 2227 | 799 |
+| kernel | 2075 | 166,118 | 2233 | 801 |
 | protocols | 250 | 16,924 | 157 | 98 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -193,12 +193,12 @@ R1–R5 的执行路径与边界：
 | extensions-autonomy | context-memory (1 / 0) · contracts (60 / 295) · environment (8 / 0) · foundation (49 / 1) · kernel-util (44 / 1) · policy-safety (2 / 0) · runtime-core (16 / 1) · tools (3 / 0) |
 | foundation | — |
 | kernel-util | config-schema (1 / 0) · contracts (31 / 52) · environment (7 / 0) · foundation (24 / 7) · runtime-core (7 / 1) |
-| model-access | contracts (28 / 42) · environment (2 / 0) · foundation (13 / 0) · kernel-util (15 / 2) · runtime-core (11 / 0) |
+| model-access | contracts (29 / 45) · environment (2 / 0) · foundation (13 / 0) · kernel-util (15 / 2) · runtime-core (11 / 0) |
 | persistence | contracts (9 / 48) · foundation (11 / 0) · kernel-util (28 / 0) · runtime-core (1 / 2) |
 | policy-safety | config-schema (1 / 0) · contracts (37 / 217) · environment (10 / 0) · foundation (24 / 0) · kernel-util (36 / 1) · runtime-core (7 / 1) |
 | protocols-host | audit-receipts (1 / 0) · contracts (78 / 291) · environment (1 / 0) · foundation (36 / 0) · kernel-util (6 / 0) · policy-safety (1 / 0) |
 | runtime-core | contracts (58 / 368) · foundation (59 / 7) |
-| tools | context-memory (6 / 0) · contracts (77 / 438) · environment (16 / 0) · foundation (65 / 1) · kernel-util (144 / 3) · policy-safety (3 / 2) · protocols-host (2 / 0) · runtime-core (5 / 0) |
+| tools | context-memory (6 / 0) · contracts (77 / 438) · environment (16 / 0) · foundation (66 / 1) · kernel-util (145 / 3) · policy-safety (3 / 2) · protocols-host (2 / 0) · runtime-core (5 / 0) |
 
 - 含组合层和工具层，运行时有 0 个多模块强连通分量。
 - 含组合层和工具层，计入类型后有 0 个多模块强连通分量。
@@ -211,9 +211,9 @@ R1–R5 的执行路径与边界：
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/attestError.ts` | 226 |
-| `src/foundation/errorMessage.ts` | 142 |
-| `src/kernel/util/api/logging.ts` | 90 |
+| `src/contracts/errors/attestError.ts` | 227 |
+| `src/foundation/errorMessage.ts` | 143 |
+| `src/kernel/util/api/logging.ts` | 91 |
 | `src/contracts/ports/tool/toolNames.ts` | 89 |
 | `src/foundation/shape/shape.ts` | 81 |
 | `src/kernel/config/api/adapterEnvironment.ts` | 52 |

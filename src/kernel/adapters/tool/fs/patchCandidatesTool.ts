@@ -9,7 +9,6 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { AtomicFileWriter } from '../../../util/api/fileAccess.ts';
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import { FileReadLimit } from '../../../util/api/readLimit.ts';
 import { log } from '../../../util/api/logging.ts';
@@ -20,7 +19,7 @@ import { WorkspaceGuard } from '../../../util/api/workspace.ts';
 import { SelfVerifyPolicy } from '../verify/selfVerifyPolicy.ts';
 import { PatchApplier } from './patchApplier.ts';
 import type { Candidate } from "./patchCandidatesTool/candidate.ts";
-import { FileContentLedger } from './fileContentLedger.ts';
+import { PatchCandidateArchive } from "./patchCandidatesTool/patchCandidateArchive.ts";
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
 import type { CandidateRun } from "./patchCandidatesTool/candidateRun.ts";
 import { PatchedFileJournal, type PatchedFileJournalEntry } from './patchCandidatesTool/patchedFileJournal.ts';
@@ -51,8 +50,8 @@ const MAX_TOTAL_TEST_MS = 600_000;
 export class PatchCandidatesTool {
   /** 文本读取前大小闸（实例持有，不通过静态 I/O）。 */
   private readonly readLimit = new FileReadLimit(stat);
-  /** 留档目录（工作区内、通常被 gitignore；文件名 = 目标 + 候选序号 + 内容摘要；不自动回收）。 */
-  private static readonly ARCHIVE_DIR = '.attestkern/patch-candidates/';
+  /** 留档与原文判定协作者。 */
+  private readonly archive = new PatchCandidateArchive();
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.patchCandidates,
@@ -148,7 +147,7 @@ export class PatchCandidatesTool {
       runs.push(await this.runCandidate(root, candidate, command, timeoutMs, deadline, context));
     }
     const chosen = await this.choose(parsed, runs);
-    const archiveNote = PatchCandidatesTool.archiveNote(runs) + recoveryNote;
+    const archiveNote = PatchCandidateArchive.note(runs) + recoveryNote;
     if (chosen === undefined) {
       const restoreFailures = runs.flatMap((run) => run.restoreFailures ?? []);
       const verdict =
@@ -189,32 +188,6 @@ export class PatchCandidatesTool {
           : '') +
         archiveNote,
     };
-  }
-
-  /**
-   * 留档提示（验证期间目标被改动过的候选：恢复前的内容留在哪里）与恢复日志提示。
-   *
-   * @param runs 候选运行结果。
-   * @returns 追加到结果的说明（没有留档/未完成恢复时为空串）。
-   */
-  private static archiveNote(runs: readonly CandidateRun[]): string {
-    const archived = runs.flatMap((run) => run.archived ?? []);
-    const journals = [
-      ...new Set(
-        runs
-          .filter((run) => (run.restoreFailures ?? []).length > 0 && run.journal !== undefined)
-          .map((run) => run.journal as string),
-      ),
-    ];
-    const archivedNote =
-      archived.length === 0
-        ? ''
-        : `\n注意：验证期间目标被改动，恢复前的内容已留档到 ${archived.join('、')}`;
-    const journalNote =
-      journals.length === 0
-        ? ''
-        : `\n注意：恢复未完成，原内容已留在 ${journals.join('、')}（下次调用 patch_candidates 会自动还原）`;
-    return archivedNote + journalNote;
   }
 
   /**
@@ -502,11 +475,6 @@ export class PatchCandidatesTool {
     }
   }
 
-  /** 目标当前内容是否就是候选基于的原文（新建文件的原文为 undefined）。 */
-  private static isOriginal(candidate: Candidate, target: string, current: string | undefined): boolean {
-    return current === candidate.originals.get(target);
-  }
-
   /**
    * 写入前逐目标核对「当前内容 == 候选基于的原文」：不一致说明候选是在旧内容上算出来的，
    * 直接写会把别人的改动覆盖掉——此时整批不写，让该候选判为未运行。
@@ -528,7 +496,7 @@ export class PatchCandidatesTool {
       // outputs 的路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
       /* v8 ignore next 1 */
       if (lease === undefined) return `目标未持锁: ${String(target)}`;
-      if (!PatchCandidatesTool.isOriginal(candidate, target, await lease.read())) {
+      if (!PatchCandidateArchive.isOriginal(candidate, target, await lease.read())) {
         return `目标 ${String(target)} 在候选计算后被修改，已放弃写入（请重读后重发候选）`;
       }
     }
@@ -560,7 +528,7 @@ export class PatchCandidatesTool {
       const lease = deps.leases.get(resolve(deps.root, target));
       try {
         if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);
-        const archive = await this.archiveIfTouched(deps.root, deps.candidate, { name: target, lease });
+        const archive = await this.archive.archiveIfTouched(deps.root, deps.candidate, { name: target, lease });
         if (archive !== undefined) archived.push(archive);
         if (content === undefined) await lease.remove(); else await lease.write(content);
       } catch (error) {
@@ -603,44 +571,6 @@ export class PatchCandidatesTool {
   }
 
   /**
-   * 窗口内目标被改过（既不是原文、也不是本候选写入的内容）⇒ 把当前内容留档并返回路径。
-   *
-   * 读取/留档失败只告警并返回 undefined：留档是附带保护，不能挡住随后的恢复。已有文件在
-   * 窗口内被删除时没有内容可留档，但同样记一条告警——它会被随后的恢复「复活」，不该静默。
-   * @param root 工作区根。
-   * @param candidate 候选。
-   * @param target 目标相对路径与写租约。
-   * @returns 留档路径（相对工作区根）；未改动或留档失败时为 undefined。
-   */
-  private async archiveIfTouched(
-    root: string,
-    candidate: Candidate,
-    target: { readonly name: string; readonly lease: FileWriteLease },
-  ): Promise<string | undefined> {
-    try {
-      const current = await target.lease.read();
-      if (current === undefined) {
-        if (!PatchCandidatesTool.isOriginal(candidate, target.name, undefined)) {
-          log.warn('tool.patch_candidates.restore.deleted', { target: target.name });
-        }
-        return undefined;
-      }
-      if (PatchCandidatesTool.isOriginal(candidate, target.name, current) || current === candidate.outputs.get(target.name)) return undefined;
-      const digest = FileContentLedger.shortHash(FileContentLedger.hashOf(current));
-      const archive = `${PatchCandidatesTool.ARCHIVE_DIR}${target.name}.${String(candidate.index)}.${digest}.bak`;
-      await AtomicFileWriter.write(resolve(root, archive), current, { preserveMode: false });
-      log.warn('tool.patch_candidates.restore.archived', { target: target.name, archive });
-      return archive;
-    } catch (error) {
-      log.warn('tool.patch_candidates.restore.archive_failed', {
-        target: target.name,
-        error: ErrorMessage.of(error),
-      });
-      return undefined;
-    }
-  }
-
-  /**
    * 把胜出候选正式写回工作区（含 `.bak` 备份；失败回滚）。
    *
    * 与临时验证阶段同一把锁（同样受会话取消信号约束）：写回前核对「当前内容 == 候选原文」，
@@ -666,7 +596,7 @@ export class PatchCandidatesTool {
             // 路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
             /* v8 ignore next 1 */
             if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);
-            if (!PatchCandidatesTool.isOriginal(chosen, target, await lease.read())) {
+            if (!PatchCandidateArchive.isOriginal(chosen, target, await lease.read())) {
               throw new AttestError(ErrorCode.CONFLICT, `目标 ${String(target)} 在候选验证期间被其他会话修改，已放弃写回`);
             }
           }

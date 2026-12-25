@@ -352,14 +352,6 @@
       "removeWhen": "锁实例接管文件操作并验证排他和释放顺序"
     },
     {
-      "file": "src/kernel/util/durableJsonlAppender.ts",
-      "class": "DurableJsonlAppender",
-      "members": ["mkdirIfNeeded"],
-      "owner": "kernel-util",
-      "reason": "追加前创建父目录",
-      "removeWhen": "追加器实例接管目录准备"
-    },
-    {
       "file": "src/kernel/util/pathLock.ts",
       "class": "PathLock",
       "members": ["restoreClaim", "holderOf"],

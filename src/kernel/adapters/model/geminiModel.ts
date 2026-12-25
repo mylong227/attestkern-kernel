@@ -1,6 +1,5 @@
 import { ModelEndpointGuard } from './modelEndpointGuard.ts';
 import type {
-ModelMessage,
 ModelOutput,
 ModelPort,
 ModelRequest,
@@ -11,26 +10,21 @@ StreamCallbacks,
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
 import { adapterEnvironment } from '../../config/api/adapterEnvironment.ts';
 import { endpointDefaults } from '../../util/api/endpoints.ts';
-import { ToolRoundSanitizer } from '../../util/api/toolRounds.ts';
 import type { GeminiModelConfig } from "./geminiModel/geminiModelConfig.ts";
-import type { GeminiContent } from './geminiTypes/geminiContent.ts';
 import type { GeminiResponse } from './geminiTypes/geminiResponse.ts';
-import type { GeminiRole } from './geminiTypes/geminiRole.ts';
 import type { GeminiStreamFrame } from './geminiTypes/geminiStreamFrame.ts';
 import type { GeminiStreamState } from './geminiTypes/geminiStreamState.ts';
-import type { GeminiWirePart } from './geminiTypes/geminiWirePart.ts';
-import type { MessageWithAttachments } from './geminiTypes/messageWithAttachments.ts';
 import { GeminiWire } from './geminiWire.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { CancelledModelCallError } from './cancelledModelCallError.ts';
 import { ModelRequestGuard } from './modelRequestGuard.ts';
 import type { ModelResponsePayload } from './modelResponseShape.ts';
 import { ModelResponseShape } from './modelResponseShape.ts';
-import type { RequestStallGuard } from './requestStallGuard.ts';
 import { SseFrames } from './sseFrames.ts';
 import { sseParser } from './sseParser.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
 import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
+import { GeminiWireMapper } from './geminiWireMapper.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 适配器标识（`defaults/endpoints.json#modelAdapters` 的兜底值按它取）。 */
@@ -60,20 +54,16 @@ export type { GeminiModelConfig } from "./geminiModel/geminiModelConfig.ts";
 export class GeminiModel implements ModelPort {
   /** 适配器名（端口契约；本适配器固定为 `gemini`）。 */
   public readonly name = 'gemini';
-  /** 解析后的 API Key（构造期已 trim 并完成 fail-closed 校验）。 */
-  private readonly apiKey: string;
   /** 解析后的基址（已去尾部斜杠）。 */
   private readonly baseUrl: string;
   /** 生效模型标识（已按「配置 > GEMINI_MODEL > 兜底」解析）。 */
   private readonly model: string;
-  /** 请求未显式给出时使用的输出上限。 */
-  private readonly maxOutputTokens: number | undefined;
-  /** 请求未显式给出时使用的推理档位。 */
-  private readonly reasoningEffort: string | undefined;
   /** 请求空闲超时装配器（与 OpenAI / Anthropic / Responses / llama.cpp 共用同一份语义）。 */
   private readonly guard: ModelRequestGuard;
   /** 端点漏发 functionCall.id 时的合成 id 分配器（M51 单一真源，实例级单调）。 */
   private readonly toolIds = new ToolCallIdAllocator();
+  /** 请求体与 wire 映射器（纯协议 codec）。 */
+  private readonly wire: GeminiWireMapper;
 
   /**
    * @param config 适配器配置（Key / 基址 / 模型 / 超时 / 输出上限 / 推理档位）。
@@ -97,13 +87,16 @@ export class GeminiModel implements ModelPort {
           `或通过 --api-key / attestkern.json 的 apiKey 传入（fail-closed，不会发出无凭据请求）`,
       );
     }
-    this.apiKey = apiKey;
     const rawBase = (config.baseUrl ?? '').trim() || defaults.baseUrl;
     this.baseUrl = rawBase.replace(/\/+$/u, '');
     const configuredModel = config.model.trim();
     this.model = configuredModel !== '' ? configuredModel : defaults.model;
-    this.maxOutputTokens = GeminiWire.positiveInt(config.maxOutputTokens);
-    this.reasoningEffort = config.reasoningEffort;
+    this.wire = new GeminiWireMapper({
+      apiKey,
+      model: this.model,
+      maxOutputTokens: GeminiWire.positiveInt(config.maxOutputTokens),
+      reasoningEffort: config.reasoningEffort,
+    });
     this.guard = new ModelRequestGuard(config.timeoutMs ?? config.requestTimeoutMs);
   }
 
@@ -115,7 +108,7 @@ export class GeminiModel implements ModelPort {
   public async generate(request: ModelRequest): Promise<ModelOutput> {
     const guard = this.guard.open(request);
     try {
-      const response = await fetch(this.endpoint(false), this.buildRequest(request, guard, false));
+      const response = await fetch(this.endpoint(false), this.wire.buildRequest(request, guard, false));
       // 响应头到达即算「有进展」：为紧随其后的响应体读取续期。
       guard?.touch();
       if (!response.ok) {
@@ -136,7 +129,7 @@ export class GeminiModel implements ModelPort {
   public async stream(request: ModelRequest, callbacks: StreamCallbacks): Promise<ModelOutput> {
     const guard = this.guard.open(request);
     try {
-      const response = await fetch(this.endpoint(true), this.buildRequest(request, guard, true));
+      const response = await fetch(this.endpoint(true), this.wire.buildRequest(request, guard, true));
       guard?.touch();
       if (!response.ok) {
         throw await ModelHttpErrors.from(response, `Gemini 流式请求失败`);
@@ -207,230 +200,6 @@ export class GeminiModel implements ModelPort {
       .map((segment) => encodeURIComponent(segment))
       .join('/');
     return ModelEndpointGuard.assert(`${versioned}/${path}:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`);
-  }
-
-  /**
-   * 构造 fetch 请求。
-   * @param request 模型请求。
-   * @param guard 本次请求的空闲超时守卫（可为 undefined）。
-   * @param stream 是否流式。
-   * @returns POST RequestInit（JSON 请求体、`x-goog-api-key` 鉴权与可选取消信号）。
-   */
-  private buildRequest(
-    request: ModelRequest,
-    guard: RequestStallGuard | undefined,
-    stream: boolean,
-  ): RequestInit {
-    const headers: Record<string, string> = {
-      'content-type': 'application/json',
-      'x-goog-api-key': this.apiKey,
-    };
-    if (stream) {
-      headers['accept'] = 'text/event-stream';
-    }
-    return {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(this.bodyOf(request)),
-      // 结构事实：守卫未定义 ⟺ 调用方没有 signal（ModelRequestGuard.open 的契约），
-      // 因此不需要再回退 `request.signal`（该分支不可达）。
-      ...(guard !== undefined ? { signal: guard.signal } : {}),
-    };
-  }
-
-  /**
-   * 组装 `generateContent` / `streamGenerateContent` 请求体。
-   * @param request 模型请求。
-   * @returns 可直接 JSON 序列化的请求体。
-   * @throws Error contents 为空或推理档位未登记时抛出（fail-closed）。
-   */
-  private bodyOf(request: ModelRequest): Record<string, unknown> {
-    const { system, contents } = this.contentsOf(request.messages);
-    if (contents.length === 0) {
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT, `Gemini 请求缺少可发送的 messages（contents 为空，fail-closed）`);
-    }
-    const body: Record<string, unknown> = { contents };
-    if (system !== undefined) {
-      body['systemInstruction'] = { parts: [{ text: system }] };
-    }
-    if (request.tools.length > 0) {
-      body['tools'] = [{ functionDeclarations: GeminiWire.functionDeclarations(request.tools) }];
-    }
-    const generation = this.generationConfigOf(request);
-    if (generation !== undefined) {
-      body['generationConfig'] = generation;
-    }
-    return body;
-  }
-
-  /**
-   * 把统一消息转换为 Gemini `contents`。
-   *
-   * 与 Anthropic 适配器同一口径：**只有开头连续的 system 消息**提升到 `systemInstruction`；
-   * 事件历史之后的 system 消息留在原位降级为 user 内容，以保住可复用的字节级公共前缀。
-   * 工具轮次先经 `ToolRoundSanitizer` 规整（丢弃孤儿 tool 结果），避免上游 400。
-   * @param messages 统一消息列表。
-   * @returns system 指令（无则 undefined）与已按角色合并相邻项的 contents。
-   */
-  private contentsOf(messages: readonly ModelMessage[]): {
-    system?: string | undefined;
-    contents: GeminiContent[];
-  } {
-    const sanitized = ToolRoundSanitizer.sanitizeToolRounds(messages);
-    let head = 0;
-    while (head < sanitized.length && sanitized[head]?.role === 'system') {
-      head += 1;
-    }
-    const systemText = sanitized
-      .slice(0, head)
-      .map((message) => message.content)
-      .join('\n')
-      .trim();
-    const nameById = new Map<string, string>();
-    for (const message of sanitized) {
-      for (const call of message.toolCalls ?? []) {
-        nameById.set(call.id, call.name);
-      }
-    }
-    const contents: GeminiContent[] = [];
-    for (const message of sanitized.slice(head)) {
-      const role: GeminiRole = message.role === 'assistant' ? 'model' : 'user';
-      const parts = this.partsOf(message, nameById);
-      if (parts.length === 0) {
-        continue;
-      }
-      const previous = contents[contents.length - 1];
-      if (previous !== undefined && previous.role === role) {
-        previous.parts.push(...parts);
-      } else {
-        contents.push({ role, parts });
-      }
-    }
-    return {
-      ...(systemText === '' ? {} : { system: systemText }),
-      contents,
-    };
-  }
-
-  /**
-   * 转换单条消息的内容分片。
-   * @param message 统一消息。
-   * @param nameById 工具调用 id → 工具名（供 functionResponse 与前置 functionCall 配对）。
-   * @returns Gemini parts（空数组表示该消息无需发送）。
-   */
-  private partsOf(message: ModelMessage, nameById: ReadonlyMap<string, string>): GeminiWirePart[] {
-    if (message.role === 'assistant') {
-      const parts: GeminiWirePart[] = [];
-      if (message.content !== '') {
-        parts.push({ text: message.content });
-      }
-      for (const call of message.toolCalls ?? []) {
-        parts.push({
-          functionCall: {
-            id: call.id,
-            name: call.name,
-            args: call.arguments,
-            ...(call.thinkingSignature !== undefined && call.thinkingSignature !== ''
-              ? { thoughtSignature: call.thinkingSignature }
-              : call.thoughtSignature !== undefined && call.thoughtSignature !== ''
-                ? { thoughtSignature: call.thoughtSignature }
-                : {}),
-          },
-        });
-      }
-      return parts;
-    }
-    if (message.role === 'tool') {
-      const id = message.toolCallId;
-      // 结构不可达：sanitizeToolRounds 只重放与 assistant.toolCalls 配对的 tool 响应，
-      // 因此重放到这里的 tool 消息必然带 id、且 id 必然在 nameById 中命中。
-      /* v8 ignore next 3 */
-      if (id === undefined) {
-        return [{ text: `[工具结果] ${String(message.content)}` }];
-      }
-      const name = nameById.get(id) as string;
-      return [
-        {
-          functionResponse: {
-            id,
-            name,
-            response: { result: message.content },
-          },
-        },
-      ];
-    }
-    const parts: GeminiWirePart[] = [];
-    if (message.content !== '') {
-      parts.push({ text: message.content });
-    }
-    parts.push(...this.attachmentParts(message));
-    return parts;
-  }
-
-  /**
-   * 把图像 / 文件附件转换为 Gemini 的 `inlineData` 分片。
-   *
-   * 诚实边界：Gemini 原生 API 只接受**内联 base64** 或 Files API 上传后的 `fileData`，
-   * 因此 http(s) / file:// 形式的附件在此降级为文本说明（不伪装成可用输入）。
-   * @param message 统一消息（可能携带 images / files）。
-   * @returns inlineData 或降级说明文本分片。
-   */
-  private attachmentParts(message: MessageWithAttachments): GeminiWirePart[] {
-    const parts: GeminiWirePart[] = [];
-    for (const image of message.images ?? []) {
-      const inline = GeminiWire.inlineDataOf(image.url, image.data, image.mediaType);
-      parts.push(
-        inline === undefined
-          ? { text: `[图片不可用] 仅支持内联 base64；请重新附加或上传到 Gemini Files API。` }
-          : { inlineData: inline },
-      );
-    }
-    for (const file of message.files ?? []) {
-      if (file.mediaType.startsWith('image/') || file.mediaType === 'application/pdf') {
-        const inline = GeminiWire.inlineDataOf(file.url, file.data, file.mediaType);
-        parts.push(
-          inline === undefined
-            ? {
-                text: `[附件不可用] ${String(file.name)}（${String(file.mediaType)}）：仅支持内联 base64。`,
-              }
-            : { inlineData: inline },
-        );
-        continue;
-      }
-      // 非视觉文件无法作为 Gemini 原生输入：保留文件名 + MIME 的文本说明，上下文不丢。
-      parts.push({ text: `[附件] ${String(file.name)}（${String(file.mediaType)}）` });
-    }
-    return parts;
-  }
-
-  /**
-   * 组装 `generationConfig`（温度 / 输出上限 / 思考预算 / 结构化输出）。
-   * @param request 模型请求。
-   * @returns 配置对象；没有任何字段时不发该字段。
-   * @throws Error 推理档位未登记时抛出（fail-closed）。
-   */
-  private generationConfigOf(request: ModelRequest): Record<string, unknown> | undefined {
-    const config: Record<string, unknown> = {};
-    const maxOutputTokens = GeminiWire.positiveInt(request.maxOutputTokens) ?? this.maxOutputTokens;
-    if (maxOutputTokens !== undefined) {
-      config['maxOutputTokens'] = maxOutputTokens;
-    }
-    if (typeof request.temperature === 'number' && Number.isFinite(request.temperature)) {
-      config['temperature'] = request.temperature;
-    }
-    const effort = request.reasoningEffort ?? this.reasoningEffort;
-    const thinking = GeminiWire.thinkingConfigOf(
-      effort,
-      GeminiWire.thinkingBudgetCapFor(this.model),
-    );
-    if (thinking !== undefined) {
-      config['thinkingConfig'] = thinking;
-    }
-    const format = GeminiWire.responseFormatOf(request.responseFormat);
-    if (format !== undefined) {
-      Object.assign(config, format);
-    }
-    return Object.keys(config).length > 0 ? config : undefined;
   }
 
   /**

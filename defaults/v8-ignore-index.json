@@ -640,8 +640,8 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/adapters/model/geminiModel.ts",
-    "line": 347,
+    "file": "src/kernel/adapters/model/geminiWireMapper.ts",
+    "line": 151,
     "directive": "/* v8 ignore next 3 */",
     "target": "if (id === undefined) {\n        return [{ text: `[工具结果] ${String(message.content)}` }];\n      }",
     "owner": "src/kernel/adapters/model",
@@ -1051,7 +1051,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 343,
+    "line": 316,
     "directive": "/* v8 ignore next 8 */",
     "target": "if (remaining <= 0) {\n      return {\n        index: candidate.index,\n        passed: false,\n        exitCode: null,\n        timedOut: true,\n        note: '总测试预算耗尽，未运行',\n      };",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1061,7 +1061,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 457,
+    "line": 430,
     "directive": "/* v8 ignore next 1 */",
     "target": "return candidatesByIndex.get(passed[0]?.index ?? -1);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1071,7 +1071,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 529,
+    "line": 497,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) return `目标未持锁: ${String(target)}`;",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1081,7 +1081,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 667,
+    "line": 597,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1091,7 +1091,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 677,
+    "line": 607,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);",
     "owner": "src/kernel/adapters/tool/fs",

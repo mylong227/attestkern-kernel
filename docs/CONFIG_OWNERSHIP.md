@@ -538,8 +538,7 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 
 ## 保留范围与移除条件
 
-- 宿主维护文件选择项，包括 locale、chatMode、pluginProfile。`ResolvedConfig.crispr` 可选类型和旧配置别名已删除。
-- `ResolvedConfig.crispr` 已从公开类型删除；内核从未据此装配编辑器。
+- 宿主维护文件选择项，包括 locale、chatMode、pluginProfile。`ResolvedConfig.crispr` 未消费的可选类型和旧配置别名已删除；内核从未据此装配编辑器。
 - 一致性基线模板、注入快照和随包技能语料由门禁、测试与扩展维护者分别确认替代数据、打包清单及外部引用后才可删除。保留全部默认文件，特别是沙箱、出站策略、能力流、风险和信任配置。默认提权拒绝，显式指定长期记忆落盘路径时默认加密，子任务并发和步数缺省为 16 和 200。
 
 ## 如何复核

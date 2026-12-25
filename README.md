@@ -107,7 +107,7 @@ Agent.runTask
 
 ```bash
 npm ci
-npm run verify          # 一键机检（8 阶段 / 22 项叶子检查）
+npm run verify          # 一键机检（8 阶段 / 23 项叶子检查）
 npm run drift:check     # 漂移预算：20 项指标（风险项只降不升）
 npm run conformance:run # 官方 MCP 2026-07-28 conformance 实机矩阵 + 固定哈希基线守卫
 npm run bench:behavior  # 行为基准：40 个 fixture 摘要 + 参考解自检（CI 跑；不测模型质量）

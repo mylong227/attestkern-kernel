@@ -55,8 +55,8 @@
       "note": "P0-C 将 mutation:gate 并入 verify。真实变异清单由 MutationGate.SITES 管理。"
     },
     "verify.checks": {
-      "max": 22,
-      "note": "理由：阶段2步骤5 不纯静态服务机检新增 impure:static:check 叶子检查（并入 verify:surface，拦新增未登记隐藏 I/O/可变状态）；此前 verify 新增 mutation:gate 叶子检查；步骤7 consumer 机检新增 config:consumer:check 叶子检查（并入 verify:surface，真实门禁拦孤儿字段），旧值不可达"
+      "max": 23,
+      "note": "2026-12-25 将 docs:modules:check 并入 verify:surface，叶子检查 22→23；此前阶段2步骤5 新增 impure:static:check、verify 新增 mutation:gate、步骤7 新增 config:consumer:check。"
     },
     "reach.indexUnreachableLines": {
       "max": 31969,
