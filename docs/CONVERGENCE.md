@@ -232,6 +232,10 @@ npm test -- \
 
 继续迁移自用静态 I/O 入口：`ViewMediaTool.readHead`、`PathLock.restoreClaim`/`holderOf`、`WorkspaceTrustStore.normalize` 改为实例方法；混合静态例外降至 **10 类 / 11 成员**。完整 `npm run verify` 退出 **0**（日志 `.tmp/verify-static-batch4.log`）：1110 个测试文件、8025 项通过、3 项跳过（625.26 秒），语句 99.40%、分支 98.01%、函数 99.07%、行 99.63%，16 个变异全部 KILLED，9 个压力文件 24 项通过（14.53 秒）。
 
+### 2026-12-25 静态 I/O 成员续批（PackageRootLocator）
+
+`PluginProfileStore.applyProfile`、`DelegationTrustRegistry.load` 改为实例方法；`BuiltinDefaults.locatePackageRoot` 保留同签名公开兼容入口，委托给构造注入文件探测器的 `PackageRootLocator` 实例。`EmbeddingStackAssembly` 通过构造注入定位器，经由 `util/api/defaults.ts` 公开具名入口引用。混合静态例外降至 **7 类 / 8 成员**，新增 `PackageRootLocator` 后 `arch:update` 的快照为 3256 个源码文件。完整 `npm run verify` 退出 **0**（日志 `.tmp/verify-static-batch5.log`）：1110 个测试文件、8025 项通过、3 项跳过（646.36 秒），语句 99.40%（47611/47897）、分支 98.02%（33007/33673）、函数 99.07%（9020/9104）、行 99.64%（43657/43814），16 个变异全部 KILLED，9 个压力文件 24 项通过（23.95 秒）；`api:check` 快照 60 符号、610 条声明。6.3 仍需连续真实功能 PR 对照。
+
 ### 1.9 内核限额契约
 
 2026-12-24 在 `b59b5b36` 基础上的原工程工作树补测，使用 Windows、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。测试先通过顶层 SDK 取得只读配置，再通过当时包的 `/runtime` 导出解析 [8 项限额](CONFIG_OWNERSHIP.md#内核限额契约)。另测 `crispr` 默认未设置，作为启动输入会收到 `CONFIG_ERROR`。保留公开类型，未改变运行逻辑。

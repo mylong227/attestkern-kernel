@@ -150,30 +150,6 @@
       "owner": "evaluation-ops",
       "reason": "写入评测工作区并初始化 Git",
       "removeWhen": "评测实例接管材料写入和 Git 操作"
-    },
-    {
-      "file": "src/kernel/plugin/pluginProfileStore.ts",
-      "class": "PluginProfileStore",
-      "members": ["applyProfile"],
-      "owner": "extensions-autonomy",
-      "reason": "应用插件配置文件",
-      "removeWhen": "配置存储实例接管文件操作"
-    },
-    {
-      "file": "src/kernel/security/delegationTrustRegistry.ts",
-      "class": "DelegationTrustRegistry",
-      "members": ["load"],
-      "owner": "policy-safety",
-      "reason": "读取委派信任记录",
-      "removeWhen": "装配层注入信任来源并保留失败拒绝"
-    },
-    {
-      "file": "src/kernel/util/builtinDefaults.ts",
-      "class": "BuiltinDefaults",
-      "members": ["locatePackageRoot"],
-      "owner": "kernel-util",
-      "reason": "按文件探测随包默认配置所在根目录",
-      "removeWhen": "启动层明确提供包根和探测器"
     }
   ],
   "mutableFields": []

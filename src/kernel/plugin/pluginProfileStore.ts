@@ -177,7 +177,7 @@ export class PluginProfileStore {
    *
    * @returns 激活结果（含缺失项）；若 profile 引用了无法解析的插件，抛出含清单的错误。
    */
-  public static async applyProfile(
+  public async applyProfile(
     manager: PluginManager,
     pluginsDir: string,
     registry: PluginRegistry,

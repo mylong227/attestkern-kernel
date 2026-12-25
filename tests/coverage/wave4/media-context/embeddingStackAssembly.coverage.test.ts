@@ -23,13 +23,16 @@ const state = vi.hoisted(() => ({
   lastOptions: undefined as unknown,
 }));
 
-vi.mock('../../../../src/kernel/util/builtinDefaults.ts', () => ({
-  BuiltinDefaults: {
-    locatePackageRoot: (): string => {
+vi.mock('../../../../src/kernel/util/packageRootLocator.ts', () => ({
+  PackageRootLocator: class {
+    public locate(): string {
       if (state.locateThrows) throw new Error('layout broken');
       return state.packageRoot;
-    },
+    }
   },
+}));
+
+vi.mock('../../../../src/kernel/util/builtinDefaults.ts', () => ({
   // 2026-12-12 CR P2-9：段校验器改走 `ConfigSectionGuard.loadDefaults`（内部用该单例）。
   builtinDefaults: {
     json: (name: string): unknown => {

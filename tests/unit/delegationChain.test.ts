@@ -261,7 +261,7 @@ test('DelegationTrustRegistry：save/load 快照跨进程复核（公钥）', ()
     registry.register(root);
     registry.revoke(token.tokenId);
     registry.save(path);
-    const loaded = DelegationTrustRegistry.load(path);
+    const loaded = new DelegationTrustRegistry().load(path);
     assert.equal(loaded.isRevoked(token.tokenId), true);
     const verdict = DelegationChain.verifyWithTrust(token, loaded);
     assert.equal(verdict.ok, false);

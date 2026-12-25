@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { BuiltinDefaults } from '../util/api/defaults.ts';
+import { PackageRootLocator } from '../util/api/defaults.ts';
 import { SemanticRecallConfigValidator } from './semanticRecallConfigValidator.ts';
 import { TransformersEmbeddingAdapter, DiskCachedEmbeddingAdapter } from '../context/install/embeddings.ts';
 import type { EmbeddingPort } from '../../contracts/ports/model/embedding/embeddingPort.ts';
@@ -24,6 +24,7 @@ export class EmbeddingStackAssembly {
   public constructor(
     private readonly ensureDirectory: (path: string) => void,
     private readonly environment: () => NodeJS.ProcessEnv,
+    private readonly packageRootLocator: Pick<PackageRootLocator, 'locate'> = new PackageRootLocator(),
   ) {}
 
   /** 请求档位与实际端口一起返回。适配器构造失败时仍保留请求档位，供能力报告标出降级。 */
@@ -101,7 +102,7 @@ export class EmbeddingStackAssembly {
   /**
    * 解析模型权重缓存缺省目录：包根下 `third-party/model-cache`（存在则建目录后返回）。
    *
-   * 包根经 `BuiltinDefaults.locatePackageRoot`（package.json + defaults/ 双锚点）向上定位，
+   * 包根经 `PackageRootLocator.locate`（package.json + defaults/ 双锚点）向上定位，
    * 对源码仓与 npm 安装形态同一语义。定位失败（异常布局）返回 `undefined`——
    * 调用方退回 HF 库默认缓存，不让缓存位置问题阻断能力本身。
    *
@@ -133,7 +134,7 @@ export class EmbeddingStackAssembly {
   private defaultThirdPartyDir(name: string, warnEvent: string): string | undefined {
     try {
       const moduleDir = dirname(fileURLToPath(import.meta.url));
-      const packageRoot = BuiltinDefaults.locatePackageRoot(moduleDir);
+      const packageRoot = this.packageRootLocator.locate(moduleDir);
       const cacheDir = join(packageRoot, 'third-party', name);
       this.ensureDirectory(cacheDir);
       return cacheDir;

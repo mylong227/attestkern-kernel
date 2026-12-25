@@ -1,12 +1,10 @@
 import { bootstrapTexts } from './bootstrapTexts.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
-
-/** 向上查找包根的级数上限（随包布局 `dist/src/util` 需 3 级；留 1 级余量）。 */
-const MAX_UPWARD_LEVELS = 6;
+import { PackageRootLocator } from './packageRootLocator.ts';
 
 /**
  * 内建默认数据加载器（`defaults/*.json`）——把此前写死在 `.ts` 里的「策略表 / 厂商目录」
@@ -27,15 +25,15 @@ const MAX_UPWARD_LEVELS = 6;
  *
  * ## 路径口径（包根锚点，非「写死几级」）
  *
- * 数据目录由 {@link BuiltinDefaults.locatePackageRoot} 从**模块自身目录**向上逐级查找
+ * 数据目录由 {@link PackageRootLocator.locate} 从**模块自身目录**向上逐级查找
  * **同时含 `package.json` 与 `defaults/`** 的那一级（最近者胜）：随包布局
  * （`dist/src/kernel/util/` → 向上 4 级）与源码布局（`src/kernel/util/` → 向上 3 级）都命中，不依赖编译产物层级。
  * 不做 cwd 推断（否则从任意目录启动会读到别的 defaults）。
  *
  * **为什么要求同级有 `package.json`（这决定了它不是 fail-open）**：若只找名为 `defaults/` 的目录，
  * 一旦某一级父目录碰巧存在同名目录，就会**静默读到别的数据**——正是本项目禁止的「看着还在、实际更松」。
- * 以 `package.json` 为包根身份锚点后，命中的必然是本包根；向上 {@link MAX_UPWARD_LEVELS} 级仍找不到
- * 就**当场抛错**（fail-closed，而不是退化成相对路径硬猜）。
+ * 以 `package.json` 为包根身份锚点后，命中的必然是本包根；向上
+ * {@link PackageRootLocator} 的级数上限仍找不到就**当场抛错**（fail-closed，而不是退化成相对路径硬猜）。
  *
  * ## 为什么在公共层 `util/` 而不是 `config/`
  *
@@ -53,7 +51,7 @@ export class BuiltinDefaults {
   private readonly cache = new Map<string, unknown>();
 
   /**
-   * @param dir 数据目录绝对路径（默认实例由 {@link BuiltinDefaults.locatePackageRoot} 解析；
+   * @param dir 数据目录绝对路径（默认实例由 {@link PackageRootLocator.locate} 解析；
    *   测试可直接给临时目录，构造期不做存在性校验——校验在 {@link BuiltinDefaults.json} 读取时进行）。
    */
   public constructor(dir: string) {
@@ -61,30 +59,14 @@ export class BuiltinDefaults {
   }
 
   /**
-   * 由模块自身目录向上定位包根下的 `defaults/`（要求同级存在 `package.json` 作为包根身份锚点）。
-   * @param start 起始目录（通常是 `dirname(fileURLToPath(import.meta.url))`）
-   * @returns `defaults/` 的绝对路径（最近的一个包根）
-   * @throws Error 向上 {@link MAX_UPWARD_LEVELS} 级内找不到「`package.json` + `defaults/`」时抛出
+   * 公开兼容入口：委托给显式实例 {@link PackageRootLocator}（定位规则与错误语义不在本类实现）。
+   * 新代码应构造注入定位器；已有宿主调用保持原签名与异常。
+   * @param start 起始目录（通常是 `dirname(fileURLToPath(import.meta.url))`）。
+   * @returns 最近一个同时含 `package.json` 与 `defaults/` 的目录。
+   * @throws AttestError 向上级数内找不到时抛出。
    */
   public static locatePackageRoot(start: string): string {
-    let dir = resolve(start);
-    for (let depth = 0; depth < MAX_UPWARD_LEVELS; depth += 1) {
-      const defaults = join(dir, 'defaults');
-      if (existsSync(join(dir, 'package.json')) && existsSync(defaults)) {
-        return dir;
-      }
-      const parent = dirname(dir);
-      if (parent === dir) {
-        break;
-      }
-      dir = parent;
-    }
-    throw new AttestError(ErrorCode.NOT_FOUND, 
-      bootstrapTexts.get('builtinDefaults.locateRoot', {
-        start,
-        levels: String(MAX_UPWARD_LEVELS),
-      }),
-    );
+    return new PackageRootLocator().locate(start);
   }
 
   /**
@@ -134,5 +116,5 @@ export class BuiltinDefaults {
  * 数据目录＝由本模块位置向上定位的**包根**下的 `defaults/`（见类注释的路径口径）。
  */
 export const builtinDefaults = new BuiltinDefaults(
-  join(BuiltinDefaults.locatePackageRoot(dirname(fileURLToPath(import.meta.url))), 'defaults'),
+  join(new PackageRootLocator().locate(dirname(fileURLToPath(import.meta.url))), 'defaults'),
 );

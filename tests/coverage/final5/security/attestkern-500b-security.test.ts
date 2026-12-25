@@ -81,22 +81,23 @@ test('AutonomyCalibrator：非法观测早退、FIFO 截断、阈值记忆化命
 
 test('DelegationTrustRegistry.load：非法快照 fail-closed、缺省字段回落空表', () => {
   const dir = rootOf();
-  assert.equal(DelegationTrustRegistry.load(join(dir, 'missing.json')).issuers().length, 0);
+  const registry = new DelegationTrustRegistry();
+  assert.equal(registry.load(join(dir, 'missing.json')).issuers().length, 0);
 
   const arrayPath = join(dir, 'array.json');
   writeFileSync(arrayPath, '[]', 'utf8');
-  assert.throws(() => DelegationTrustRegistry.load(arrayPath), /DELEGATION_TRUST_SNAPSHOT_INVALID/u);
+  assert.throws(() => registry.load(arrayPath), /DELEGATION_TRUST_SNAPSHOT_INVALID/u);
 
   const nullPath = join(dir, 'null.json');
   writeFileSync(nullPath, 'null', 'utf8');
-  assert.throws(() => DelegationTrustRegistry.load(nullPath), /DELEGATION_TRUST_SNAPSHOT_INVALID/u);
+  assert.throws(() => registry.load(nullPath), /DELEGATION_TRUST_SNAPSHOT_INVALID/u);
 
   // 2026-12-12 CR P1-2：字段存在但形状不符一律 fail-closed（旧实现静默过滤，
   // 漂移的吊销表会被读成「没有任何吊销」⇒ 已吊销令牌重新可用）。
   const nonArrayPath = join(dir, 'non-array.json');
   writeFileSync(nonArrayPath, JSON.stringify({ issuers: 'nope', revoked: 7 }), 'utf8');
   assert.throws(
-    () => DelegationTrustRegistry.load(nonArrayPath),
+    () => registry.load(nonArrayPath),
     /DELEGATION_TRUST_SNAPSHOT_INVALID/u,
   );
 
@@ -110,7 +111,7 @@ test('DelegationTrustRegistry.load：非法快照 fail-closed、缺省字段回�
     'utf8',
   );
   assert.throws(
-    () => DelegationTrustRegistry.load(mixedPath),
+    () => registry.load(mixedPath),
     /DELEGATION_TRUST_SNAPSHOT_INVALID/u,
     '非法 issuer / 非字符串吊销项不得被静默过滤',
   );
@@ -118,7 +119,7 @@ test('DelegationTrustRegistry.load：非法快照 fail-closed、缺省字段回�
   // 字段整体缺失仍按空表兼容（旧快照）。
   const minimalPath = join(dir, 'minimal.json');
   writeFileSync(minimalPath, JSON.stringify({}), 'utf8');
-  const empty = DelegationTrustRegistry.load(minimalPath);
+  const empty = registry.load(minimalPath);
   assert.deepEqual(empty.issuers(), []);
   assert.deepEqual(empty.revokedTokens(), []);
 });

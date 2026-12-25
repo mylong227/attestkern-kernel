@@ -132,7 +132,7 @@ export class DelegationTrustRegistry implements DelegationTrustStore, Delegation
    * @returns 注册表。
    * @throws AttestError 文件存在但不是合法快照（`DELEGATION_TRUST_SNAPSHOT_INVALID`）。
    */
-  public static load(path: string): DelegationTrustRegistry {
+  public load(path: string): DelegationTrustRegistry {
     if (!existsSync(path)) return new DelegationTrustRegistry();
     const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
     if (!Shape.isObject(parsed)) {

@@ -343,7 +343,8 @@ test('PluginProfileStore.applyProfile：安装缺失 / 卸载非目标 / 加载�
     },
   };
   const events: string[] = [];
-  const result = await PluginProfileStore.applyProfile(
+  const profileStore = new PluginProfileStore(workspace);
+  const result = await profileStore.applyProfile(
     manager as never,
     pluginsDir,
     registry as never,
@@ -366,7 +367,7 @@ test('PluginProfileStore.applyProfile：安装缺失 / 卸载非目标 / 加载�
   const missingManager = managerOf([]);
   const installCalls: string[] = [];
   await assert.rejects(
-    PluginProfileStore.applyProfile(
+    profileStore.applyProfile(
       missingManager as never,
       pluginsDir,
       {
@@ -385,7 +386,7 @@ test('PluginProfileStore.applyProfile：安装缺失 / 卸载非目标 / 加载�
 
   const installManager = managerOf([]);
   const installs: string[] = [];
-  const installedResult = await PluginProfileStore.applyProfile(
+  const installedResult = await profileStore.applyProfile(
     installManager as never,
     pluginsDir,
     {
@@ -402,7 +403,7 @@ test('PluginProfileStore.applyProfile：安装缺失 / 卸载非目标 / 加载�
   assert.deepEqual(installedResult.activated, ['fresh']);
   assert.ok(events.includes('install:fresh'));
 
-  const emptyLoad = await PluginProfileStore.applyProfile(
+  const emptyLoad = await profileStore.applyProfile(
     managerOf(['keep']) as never,
     pluginsDir,
     { install: async () => undefined } as never,
