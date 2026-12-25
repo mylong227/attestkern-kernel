@@ -1,16 +1,16 @@
 ## Unreleased
 
-### 旧入口弃用公告
+### Removed — breaking
 
-> 草案，待发布：本草案仅列尚未公告的旧入口，尚未生效。前五组替代已由 `0.1.0-alpha.63` 提供，但弃用公告尚未发布。公告随后续正式版本发布生效后，这些入口进入弃用期，并至少保留一个完整的 minor 版本；移除时间另行公告。`alpha.66` 已正式发布的弃用声明见下方该版本发布说明。
+- 依用户明确要求立即移除四个旧公开子路径 `./contracts`、`./adapters`、`./runtime`、`./protocols` 及 `package.json#exports` 条目（`949202e5`）。保留的公开入口为顶层与十二个具名子路径，共 14 条 exports。旧 import 将解析失败，不再保留兼容转发、过渡期或完整 minor 版本。
+- 删除旧配置键别名映射（`ConfigKeyAliases`）及 `ResolvedConfig.crispr` 未消费的可选类型（`9e37aa20`）。配置解析、bundle 补丁与工作区信任过滤只接受规范键，旧 snake_case/kebab-case 键按未知键报错；SDK 拒绝传入已删除的 `crispr` 字段。
+- 同步更新 API/配置文档、包外配置测试与 API 金丝雀快照。上述变更未发布新版本；已正式发布的 `0.1.0-alpha.66` 历史说明保留原文，其弃用兼容承诺被本次明确指示的破坏性移除取代。
 
-| 原用法 | 推荐用法 | 何时可迁移 |
-| --- | --- | --- |
-| `/adapters` 的 `JsonlStorage`、`MemoryStorage`、`MockModel`、`SilentEventPort` | 顶层同名导出 | alpha.63 已提供 |
-| `/contracts` 的 `AttestError`、`ModelPort`、`ToolPort`、`ApprovalPort`、`StoragePort` | 顶层同名导出 | alpha.63 已提供 |
-| `/contracts` 的 `PendingRequest`、`MemoryExtractorPort`、`McpInputRequest` | 分别从 `AgentResult.pendingRequests`、`ResolvedConfig.memoryExtractor` 和 `McpMrtrResumeBridge.resolve` 参数推导 | alpha.63 已提供 |
-| `/contracts` 的 `McpTaskRecord` 和 `/protocols` 的 `McpTaskLoop`、`McpMrtrResumeBridge` | `/mcp` 同名导出 | alpha.63 已提供 |
-| `/protocols` 的 `McpProtocol`、`McpApprovalInputHandler`、`McpAskUserInputHandler`、`McpCompositeInputHandler` | `/mcp` 同名导出 | alpha.63 已提供 |
+### Changed
+
+- 将 `WorkerEntryUrl` 改为按调用模块扩展名推导的纯路径规则，`FileReadLimit` 与 `SafePort` 改为构造注入的实例服务；静态 I/O 例外从 16 个平台适配器降至 13 个。`FileReadLimit` 原私有构造器豁免撤销，覆盖率豁免登记 334 → 333，预算同步收紧。
+- 同步发布、边界、接线与 API 文档的入口计数（14 条 exports、610 条顶层声明）、退役入口替代路径和验证项计数；README 不再引用已删除的迁移表。
+
 ## 0.1.0-alpha.66 — 2026-12-24
 
 > 发布回执（2026-12-24）：registry 回读 `alpha` → `0.1.0-alpha.66`；`latest` → `0.1.0-alpha.63`。

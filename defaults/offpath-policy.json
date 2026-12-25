@@ -2216,7 +2216,7 @@
     },
     {
       "file": "src/kernel/transport/wsConnection/wsConnection.ts",
-      "reason": "阶段3.4 HostFacade 大工程：原经 kernel/protocolsSupport.ts re-export 获得默认路径入边；支撑面删除后由 runtimePublic.ts 显式导出，属宿主按需启用的 WS 传输实现"
+      "reason": "阶段3.4 HostFacade 大工程：原经 kernel/protocolsSupport.ts re-export 获得默认路径入边；支撑面与 runtimePublic.ts 删除后保留为内部实现，属宿主按需启用的 WS 传输实现"
     },
     {
       "file": "src/kernel/transport/wsFrameCodec.ts",

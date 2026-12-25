@@ -44,7 +44,7 @@ A2A 生命周期由 `kernel/composition/a2aHost.ts` 装配；协议层经单一�
 | `contracts` → `kernel` / `protocols` 反向依赖：0 | `npm run boundary:check` |
 | 运行时依赖环：0；跨层违规：0；runtime-core 具体依赖：0（含 `import type`） | `npm run arch:check` |
 | 顶层公开符号：60 / 60，且与 golden 快照逐字一致 | `npm run api:check` |
-| `exports` 子路径：18 条（只降不升） | `npm run drift:check`（`pkg.subpaths`） |
+| `exports` 子路径：14 条（只降不升） | `npm run drift:check`（`pkg.subpaths`） |
 | 默认路径外文件：索引不可达文件（数量以检查输出为准）全部有显式分类 | `npm run offpath:check` |
 | 测试套件：全绿；**规模以 `npm test` 尾部输出为准**（文档不写死用例数） | `npm test` |
 | 打包后独立可用：见 §4 冒烟步骤 | 手工 / 发布前 |
@@ -56,15 +56,15 @@ A2A 生命周期由 `kernel/composition/a2aHost.ts` 装配；协议层经单一�
 删除、改名、新增、同名签名变化，以及缺失或无效的快照都会使检查失败。
 有意变更须在 CHANGELOG 记录迁移说明并按 [API 说明](API.md) 显式更新快照。
 
-**子路径 18 条 = 2 根 + 16 curated 语义入口。** `package.json#exports` 分三类：
+**子路径 14 条 = 2 根 + 12 curated 语义入口。** `package.json#exports` 分三类：
 
 | 类别 | 数量 | 说明 |
 | ---- | ---- | ---- |
 | `.` 与 `./package.json` | 2 | 包根与元数据 |
-| curated 能力子路径 | 16 | 按用途发布。`contracts`、`adapters`、`runtime`、`protocols` 为过渡入口，见[导入迁移对照表](API.md#导入迁移对照表)。其余子路径及兼容入口见 [API 文档第 3 节](API.md)。 |
+| curated 能力子路径 | 12 | 按用途发布。`contracts`、`adapters`、`runtime`、`protocols` 四个过渡入口已于 2026-12-25 删除，见[已退役入口](API.md#已退役入口alpha66-之后)。其余子路径及兼容入口见 [API 文档第 3 节](API.md)。 |
 | 深路径闭包 | 0 | `contracts/*` / `kernel/*` / `protocols/*` 下的实现文件，逐条显式列出（无通配） |
 
-**深路径闭包已清零。** `exports` 只剩 2 根 + 16 curated；`scripts/exportsClosure.ts`
+**深路径闭包已清零。** `exports` 只剩 2 根 + 12 curated；`scripts/exportsClosure.ts`
 校验每条导出指向存在的 dist 产物，不生成深路径。新代码不得新增深路径依赖，
 `pkg.subpaths` 预算只降不升。
 

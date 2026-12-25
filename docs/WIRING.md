@@ -10,7 +10,7 @@
 ## 1. 口径
 
 模块图由 `scripts/reachability.ts` 从 `src/**/*.ts` 的静态 `import` / `export ... from` /
-字面量 `import()` 构建；**根 = `package.json` exports 的 18 条显式键**（2 根 + 16 curated；深路径闭包 0）。
+字面量 `import()` 构建；**根 = `package.json` exports 的 14 条显式键**（2 根 + 12 curated；深路径闭包 0）。
 
 - 行数按 `split('\n').length` 计（每文件比 `wc -l` 多 1）；
 - 零入边只由 `src` 内导入边计算：**「零入边」= src 内没有导入者**，不排除它有独立判据；
@@ -27,7 +27,7 @@
 | 路径 | 处置 | 依据 |
 | ---- | ---- | ---- |
 | `src/protocols/mcp/mcpAuthFlow.ts` | **内部保留（交互式 OAuth 回环）** | `auth` 已由 `McpAuthProvider` 消费成 Authorization 头；浏览器授权码流需宿主显式跑 `mcp auth` |
-| `src/protocols/acp/index.ts` | **协议桶成员** | 经 `@attestkern/kernel/protocols` 语义桶导出；由编辑器宿主直接装配，内核不自动启动；判据 `tests/unit/acpServer.test.ts` |
+| `src/protocols/acp/index.ts` | **内部协议入口（非包 exports）** | 原 `/protocols` 语义桶已于 2026-12-25 删除；由编辑器宿主按需直接装配，内核不自动启动；判据 `tests/unit/acpServer.test.ts` 与 ACP 集成测试 |
 | `src/kernel/adapters/tool/code/codeSandboxWorker.ts` | **Worker 入口（运行时加载）** | `CodeInterpreter.run` 经 `WorkerEntryUrl` 拉起；静态图看不见 `new Worker(URL)` |
 | `src/kernel/adapters/isolation/isolationVmWorker.ts` | **Worker 入口（运行时加载）** | `IsolationLadder.runInVm` 经 `WorkerEntryUrl` 拉起；静态图看不见 `new Worker(URL)`；宿主级未处理 rejection / 动态 import 崩溃只终止执行线程 |
 | `src/kernel/plugin/worker/pluginWorkerMain.mjs` | **子进程入口（运行时 spawn）** | 不可信插件的唯一执行宿主：`PluginWorkerSupervisor` 经 `WorkerSpawnSpecBuilder` spawn；静态图看不见子进程边界 |
@@ -49,7 +49,7 @@
 | `src/contracts/ports/security/capflow/capFlowRule.ts` | **端口契约（细分类型）** | CapFlow 规则类型，经 `capflow` 端口按需引用 |
 | `src/kernel/context/lexicalCrossEncoder.ts` | **内部保留（检索降级层）** | RerankPort 零依赖词法精排，宿主按检索预算档显式注入替换 ModelReranker；内核不默认装配 |
 
-以下模块原先仅通过已退役的 /runtime、/adapters、/contracts 或 /protocols 暴露给测试与可选宿主；入口移除后静态零入边。保留为内部实现，等真实消费者迁完或删除；现有单元、覆盖率和契约测试仍是判据。
+以下模块原先仅通过已退役的 `/runtime`、`/adapters`、`/contracts` 或 `/protocols` 暴露给测试与可选宿主；入口移除后静态零入边。保留为内部实现，等真实消费者迁完或删除；现有单元、覆盖率和契约测试仍是判据。
 
 | 路径 | 处置 | 依据 |
 | --- | --- | --- |
@@ -105,7 +105,7 @@
 ```bash
 node scripts/reachability.ts .   # 入口/可达性摘要（不写盘）
 npm run wiring:check             # 入口完整 / 零入边落账 / 文档路径不悬空
-npm run drift:check              # 不可达行等 19 项预算（只降不升）
+npm run drift:check              # 不可达行等 20 项指标（风险项只降不升）
 ```
 
 ---

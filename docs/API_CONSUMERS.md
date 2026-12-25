@@ -13,7 +13,7 @@
 | `@attestkern/kernel/runtime` | 运行时过渡宽桶 | 顶层 SDK 和保留的具名入口（`/embed`、`/maintenance`、`/mcp` 等）；其余实现留内部，不承诺路径 |
 | `@attestkern/kernel/protocols` | MCP/ACP/A2A 过渡桶 | `/mcp`、`/embed`；ACP 仅仓内集成测试直接导入实现 |
 
-不保留源码转发壳、弃用期兼容路径或 `/extension` 空入口。顶层 SDK 未变，仍为 60 个符号，`api:check` 的 613 条声明快照保持一致；`pkg.subpaths` 从 18 调整为 14（2 根 + 12 curated），预算上限同步收紧为 14。
+不保留源码转发壳、弃用期兼容路径或 `/extension` 空入口。顶层 SDK 未变，仍为 60 个符号，`api:check` 的 610 条声明快照保持一致；`pkg.subpaths` 从 18 调整为 14（2 根 + 12 curated），预算上限同步收紧为 14。
 
 ## 保留入口与仓内证据
 

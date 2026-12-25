@@ -82,7 +82,7 @@ Agent.runTask
 `JsonlStorage` / `AutoApproval` / `DenyApproval` / `RuleApproval` / `PolicySandbox` …）、
 回执审计（`ReceiptChain` / `AuditPacks` / `JoseReceiptSigner`）。
 
-以下子路径按用途提供。新接入优先使用顶层已有的接口，旧代码可参照[导入迁移对照表](docs/API.md#导入迁移对照表)。
+以下子路径按用途提供。新接入优先使用顶层已有的接口；已移除的旧入口与替代路径见[已退役入口](docs/API.md#已退役入口alpha66-之后)。
 
 ```text
 @attestkern/kernel/embed            AttestKernel、选项与句柄类型、A2A 协议与名片验证、文件租约、工作流
@@ -107,8 +107,8 @@ Agent.runTask
 
 ```bash
 npm ci
-npm run verify          # 一键机检（7 阶段 / 19 项叶子检查）
-npm run drift:check     # 漂移预算：19 项指标只降不升
+npm run verify          # 一键机检（8 阶段 / 22 项叶子检查）
+npm run drift:check     # 漂移预算：20 项指标（风险项只降不升）
 npm run conformance:run # 官方 MCP 2026-07-28 conformance 实机矩阵 + 固定哈希基线守卫
 npm run bench:behavior  # 行为基准：40 个 fixture 摘要 + 参考解自检（CI 跑；不测模型质量）
 npm run boundary:check  # 分层边界（contracts 叶子 / protocols 单一支撑面）
