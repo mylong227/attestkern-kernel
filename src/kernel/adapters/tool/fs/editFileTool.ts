@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile } from 'node:fs/promises';
@@ -44,6 +45,8 @@ const MAX_PREVIEW_LINES = 6;
  * 绝不做猜测性改写（细节见 {@link StringReplaceEditor}）。
  */
 export class EditFileTool {
+  /** 文本读取前大小闸（实例持有，不通过静态 I/O）。 */
+  private readonly readLimit = new FileReadLimit(stat);
   /** 替换内核（无状态）。 */
   private readonly editor = new StringReplaceEditor();
 
@@ -106,7 +109,7 @@ export class EditFileTool {
     const ledger = this.ledger ?? coordinator.ledger;
     const owner = context.sessionId;
     try {
-      await FileReadLimit.assertWithin(absolute);
+      await this.readLimit.assertWithin(absolute);
     const intent = TextBom.strip(await readFile(absolute, 'utf8'));
       return await coordinator.withWrite(
         absolute,

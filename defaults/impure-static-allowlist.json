@@ -52,20 +52,6 @@
       "removeWhen": "2.3 文件适配器接管写入和重试，保留同步与异步原子语义"
     },
     {
-      "file": "src/kernel/util/concurrency/workerEntryUrl.ts",
-      "class": "WorkerEntryUrl",
-      "owner": "kernel-util",
-      "reason": "检查编译后的 Worker 文件是否存在",
-      "removeWhen": "2.3 注入文件探测，保留入口选择规则"
-    },
-    {
-      "file": "src/kernel/util/fileReadLimit.ts",
-      "class": "FileReadLimit",
-      "owner": "kernel-util",
-      "reason": "通过 stat 查询实际文件大小",
-      "removeWhen": "2.3 文件读取实例提供大小，保留超限拒绝"
-    },
-    {
       "file": "src/kernel/util/jsonlLines.ts",
       "class": "JsonlLines",
       "owner": "kernel-util",
@@ -85,13 +71,6 @@
       "owner": "kernel-util",
       "reason": "检查文件是否存在并读取 JSON",
       "removeWhen": "2.3 注入文件读取器，保留对象解析及错误语义"
-    },
-    {
-      "file": "src/kernel/util/safePort.ts",
-      "class": "SafePort",
-      "owner": "kernel-util",
-      "reason": "创建临时监听服务探测端口",
-      "removeWhen": "2.3 网络适配器负责监听和关闭，保留禁用端口规则"
     },
     {
       "file": "src/kernel/util/sessionArchiveLayout.ts",

@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile } from 'node:fs/promises';
@@ -33,6 +34,8 @@ import { ToolTexts } from '../../../util/api/toolMessages.ts';
  * 内容相同（逐字节）时**不写盘、不生成 .bak**，如实回报"无变化"——避免把空操作伪装成修改。
  */
 export class WriteFileTool {
+  /** 文本读取前大小闸（实例持有，不通过静态 I/O）。 */
+  private readonly readLimit = new FileReadLimit(stat);
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.writeFile,
@@ -282,7 +285,7 @@ export class WriteFileTool {
    */
   private async readIfExists(file: string): Promise<string | undefined> {
     try {
-      await FileReadLimit.assertWithin(file);
+      await this.readLimit.assertWithin(file);
       return TextBom.strip(await readFile(file, 'utf8'));
     } catch (error) {
       const code = WorkspaceFileCoordinator.codeOf(error);

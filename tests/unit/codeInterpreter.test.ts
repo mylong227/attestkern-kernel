@@ -29,6 +29,17 @@ const echoExecute = async (call: {
   output: `echo:${call.name}:${JSON.stringify(call.arguments)}`,
 });
 
+test('WorkerEntryUrl：按调用模块扩展名选择同产物入口', () => {
+  assert.equal(
+    WorkerEntryUrl.resolve('file:///pkg/dist/kernel/a.js', 'worker').href,
+    'file:///pkg/dist/kernel/worker.js',
+  );
+  assert.equal(
+    WorkerEntryUrl.resolve('file:///pkg/src/kernel/a.ts', 'worker').href,
+    'file:///pkg/src/kernel/worker.ts',
+  );
+});
+
 test('Worker 入口文件必须存在（防再次丢失）', () => {
   const entry = WorkerEntryUrl.resolve(
     new URL('../../src/kernel/adapters/tool/code/codeInterpreter.ts', import.meta.url).href,

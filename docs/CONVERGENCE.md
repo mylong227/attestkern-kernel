@@ -52,7 +52,7 @@
 
 在合并请求中逐项写明稳定 SDK、扩展接口或内部契约的入口、符号、旧用法与新用法。签名未变时也要检查默认值、权限、错误码、取消、顺序和关闭语义。对外变化同步到 [CHANGELOG 的 Unreleased](../CHANGELOG.md#unreleased)，破坏性变化按[发布约定](RELEASE.md#1-版本策略)标明 **BREAKING**。稳定入口按[签名检查说明](API.md#22-顶层公开面)复核差异。子路径和运行行为另用消费方测试确认。
 
-**记录示例**。提交 `487643fa` 在 [`/embed`](../src/embed.ts) 增加 `A2aProtocol`、`A2aCardVerifier` 和类型 `A2aAgentCard`。宿主维护者核对[导入迁移](API.md#导入迁移对照表)，消费方核对[协议与名片验证](../tests/contract/a2aProtocolContract.test.ts)。原 [`/protocols`](../src/protocolsPublic.ts) 导入从替代入口发布时起保留一个完整的 minor 版本。到期后先复核[使用方](API_CONSUMERS.md#宿主接入)再决定删除，直接构造服务端的宿主仍用原入口。过渡期用[入口兼容测试](../tests/coverage/wave4/receipts-evolution/zero/rootEntries.zero.test.ts)确认两个入口共用同一实现。这里记录可复现的差异，不推定历史审批人。
+**记录示例**。提交 `487643fa` 在 [`/embed`](../src/embed.ts) 增加 `A2aProtocol`、`A2aCardVerifier` 和类型 `A2aAgentCard`。宿主维护者核对[导入迁移的历史对照](API.md#已退役入口alpha66-之后)（原表已删除），消费方核对[协议与名片验证](../tests/contract/a2aProtocolContract.test.ts)。原 `/protocols` 导入的历史兼容期安排（相关源码已删除）。到期后先复核[使用方](API_CONSUMERS.md#宿主接入)再决定删除，直接构造服务端的宿主仍用原入口。过渡期用[入口兼容测试](../tests/coverage/wave4/receipts-evolution/zero/rootEntries.zero.test.ts)确认两个入口共用同一实现。这里记录可复现的差异，不推定历史审批人。
 
 ## 门禁评审
 
@@ -123,7 +123,7 @@ npm run stress && npm run verify:surface && npm run arch:check && npm run docs:m
 | 配置单源 | **已迁范围通过**。[字段表](CONFIG_OWNERSHIP.md#字段复核基线)核对了 110 个可写字段与 22 个派生字段，37 个已迁字段均有消费者。核心未发现直接读取环境的调用。安全档位、缺省与非法值见 [6.2](#阶段-62-原工程验收)。[HTTP 与预览的 8 项限额](CONFIG_OWNERSHIP.md#内核限额契约)已验证 SDK 交付、环境覆盖和上下界。实际服务端执行效果不在内核验证范围内。 |
 | 静态状态 | **插件计数隔离通过**。按加载器持有计数器，独立计数不读进程汇总，测试已移除静态清空依赖。进程诊断、缓存、编号和资源释放逐项见[隐藏状态](STATIC_REVIEW.md#隐藏状态)。 |
 | 模型、工具、协议 | **演练通过**。[三项扩展](API_CONSUMERS.md#三项扩展演练)共 4 个实现与测试文件，5 项测试通过。核心、中央配置与注册表均未改动。模型和问答协议从包外调用，目录工具包在仓内经真实宿主执行。 |
-| 公开接口与质量门禁 | **现有契约通过，旧入口待迁**。SDK 快照 60 个符号、613 条声明一致。[本轮完整验证](#提交前完整验证)已通过。[旧入口](API.md#导入迁移对照表)按 5.5 在替代入口发布、公告弃用并保留一个完整的 minor 版本后复核消费者。 |
+| 公开接口与质量门禁 | **公开入口已收敛**。SDK 快照 60 个符号、610 条声明一致；四个旧公开子路径及对应导出已删除，最终保留 14 条 exports。2026-12-25 的入口、配置与静态 I/O 清理完成完整验证：1110 个测试文件、8025 项通过、3 项跳过，语句 99.40%、分支 98.01%、函数 99.07%、行 99.63%，16 个变异全部检出，24 项压力测试通过，退出 0。旧入口记录见[退役清单](API_CONSUMERS.md#已退役入口)。 |
 | 真实变更成本与性能 | **符合条件的样本为 0**。见[真实功能 PR 复核](#真实功能-pr-复核)。[两轮复测](PERFORMANCE_BASELINE.md#8f2673e2-慢回合复测)中长会话 p95 的变化方向相反，首回合前的堆占用均增加约 52 至 59 KiB。后续对照需分别观察启动和会话增长。 |
 
 ### 真实功能 PR 复核
@@ -176,7 +176,7 @@ npm test -- \
   tests/coverage/wave2/plugin-media/remotePlugin.test.ts \
   tests/coverage/wave2/plugin-media/registrySourcesShared.test.ts \
   tests/unit/pluginLoader.test.ts \
-  tests/contract/pluginRuntime.test.ts \
+  tests/integration/pluginRuntimeInternals.test.ts \
   tests/unit/pluginRegistry.test.ts \
   tests/coverage/adapters/pluginRegistryProfile.test.ts \
   tests/unit/pluginTrust.test.ts \
@@ -197,9 +197,17 @@ npm test -- \
   tests/unit/configLayering.test.ts
 ```
 
+### 2026-12-25 静态 I/O 与覆盖率豁免清理
+
+2026-12-25 在原工程 Windows、Node 24.22.1、npm 11.19.1 下运行完整 `npm run verify`，整链退出 **0**（日志 `.tmp/verify-static-final.log`）。
+
+- 将 `WorkerEntryUrl` 改为纯路径规则、`FileReadLimit` 与 `SafePort` 改为构造注入的实例服务，并从[静态例外清单](../defaults/impure-static-allowlist.json)移除对应 3 项；保留 13 个整类平台适配器与 34 个混合类的 48 个成员。`FileReadLimit` 原私有构造器的 1 条覆盖率豁免撤销，[豁免索引](../defaults/v8-ignore-index.json)登记 333 条，预算同步收紧为 333。
+- 定向测试覆盖 `SafePort`/`SafePortProbe`、`WorkerEntryUrl`、`FileReadLimit`、LSP 与文件工具的读取上限、静态例外机检和豁免索引；`npm run verify:surface` 通过，SDK 快照仍为 60 个符号、610 条声明。
+- 完整验证：类型、静态 9 项、构建、一致性（75 项，39 个预期失败）、16 个变异全部 KILLED、常规测试 1110 个文件 8025 项通过、3 项跳过（耗时 759.34 秒）、语句 99.40%（47590/47877）、分支 98.01%（33002/33669）、函数 99.07%（9010/9094）、行 99.63%（43637/43795）、压力测试 9 个文件 24 项通过（27.79 秒）、公开面与配置检查通过。6.3 仍需真实功能 PR 对照，不在本次验证范围。
+
 ### 1.9 内核限额契约
 
-2026-12-24 在 `b59b5b36` 基础上的原工程工作树补测，使用 Windows、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。测试先通过顶层 SDK 取得只读配置，再通过包的 `/runtime` 导出解析 [8 项限额](CONFIG_OWNERSHIP.md#内核限额契约)。另测 `crispr` 默认未设置，作为启动输入会收到 `CONFIG_ERROR`。保留公开类型，未改变运行逻辑。
+2026-12-24 在 `b59b5b36` 基础上的原工程工作树补测，使用 Windows、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。测试先通过顶层 SDK 取得只读配置，再通过当时包的 `/runtime` 导出解析 [8 项限额](CONFIG_OWNERSHIP.md#内核限额契约)。另测 `crispr` 默认未设置，作为启动输入会收到 `CONFIG_ERROR`。保留公开类型，未改变运行逻辑。
 
 - 首次联跑退出 1，配置进程约 30 秒后退出，未显示断言失败。原用例单跑通过。将限额用例和只导入顶层 SDK 的用例分开，未调整超时。拆分后两次联跑均退出 0。
 - 在原工程执行 `npm run build` 退出 0。随后执行下列命令退出 0，4 个文件共 23 项通过，耗时 21.09 秒。
@@ -248,16 +256,16 @@ npm test -- tests/contract/sdkPackage.test.ts &&
 npm run verify:surface
 ```
 
-[扩展演练](API_CONSUMERS.md#合并复测)的 5 项另行筛选复跑通过，退出 0，已包含在上述测试中。6.3 仍需连续真实功能 PR 的对照证据。旧键兼容和未迁移的文件校验规则保持不变。未重跑完整 `npm run verify`。
+[扩展演练](API_CONSUMERS.md#合并复测)的 5 项另行筛选复跑通过，退出 0，已包含在上述测试中。6.3 仍需连续真实功能 PR 的对照证据。旧键别名和未消费 CRISPR 兼容类型已按用户要求删除，未迁移的文件校验规则保持不变。以上为当时定向验证记录；随后入口清理与配置清理分别完成过完整 `npm run verify`。
 
 ### 5.5 旧入口迁移复核
 
 2026-12-24 在基于 `b59b5b36` 的内核工作树验证。Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。Node 和 npm 位于 `C:\nvm4w\nodejs`。本批尚未提交。
 
-- [包外迁移用例](../tests/fixtures/sdk-consumer/legacyEntries.mts)用固定文本模型运行同一个未绑定步骤。修复前 `/runtime` 成功，`/embed` 在调用 `childRuntime.build` 时失败。两个入口改为共用[组合层构造器](../src/kernel/composition/workflowRunner.ts)后都返回 `reply`。[宿主对账示例](../examples/host-integration/workflow-business-receipts.mjs)继续覆盖自定义绑定。
+- 历史包外迁移用例（`legacyEntries.mts` 已随旧入口删除）当时用固定文本模型运行同一个未绑定步骤。当时修复前旧 `/runtime` 成功，`/embed` 在调用 `childRuntime.build` 时失败；共用[组合层构造器](../src/kernel/composition/workflowRunner.ts)后两个入口都返回 `reply`。当前保留入口以[宿主绑定测试](../tests/unit/workflowHostBinding.test.ts)为准。[宿主对账示例](../examples/host-integration/workflow-business-receipts.mjs)继续覆盖自定义绑定。
 - 严格类型检查区分配置和执行端口。两份宿主代码把 `authZenEvaluator` 传给 `authZenPolicy`，未启用原生执行器。迁移用例核对 16 个同名值、12 组类型双向赋值和旧 `StepRunner` 单参数签名。原有[单步行为测试](../tests/unit/stepFinalizeTools.test.ts)继续通过。
 - 首次架构检查提示快照过期。`npm run arch:update` 退出 0，入口的一条值依赖从自治模块转到组合层，内核增加一行内部重载说明。未调整依赖许可、风险预算或 SDK 签名快照。
-- 在原工程根目录执行 `npm pack --pack-destination $env:TEMP`，将压缩包写入工程外临时目录，退出 0。包含原生 `prepack` 的构建和导出检查，17 个显式目标及 24 个默认资源齐全。另将该压缩包解到独立宿主的 `node_modules/@attestkern/kernel`，链接本机已安装的依赖。对复制的迁移用例执行 `tsc --noEmit --strict --exactOptionalPropertyTypes --module NodeNext --target ES2023 --types node legacyEntries.mts` 和 `node legacyEntries.mts`，整链退出 0。
+- 在原工程根目录执行 `npm pack --pack-destination $env:TEMP`，将压缩包写入工程外临时目录，退出 0。包含原生 `prepack` 的构建和导出检查，当时 17 个显式目标及 24 个默认资源齐全（该历史计数已被后续删除取代，最终为 14 条 exports）。另将该压缩包解到独立宿主的 `node_modules/@attestkern/kernel`，链接本机已安装的依赖。对复制的迁移用例执行 `tsc --noEmit --strict --exactOptionalPropertyTypes --module NodeNext --target ES2023 --types node legacyEntries.mts` 和 `node legacyEntries.mts`，整链退出 0。
 
 原工程定向验证整链退出 0，11 个文件的 108 项测试全部通过，稳定 SDK 的 60 个符号与快照一致。
 
@@ -265,13 +273,13 @@ npm run verify:surface
 npm run verify:types && npm run verify:static && npm run verify:surface && npm run docs:modules:check && `
   npm test -- tests/contract/sdkPackage.test.ts tests/contract/hostIntegrationExamples.test.ts `
     tests/integration/sessionIntegrity.test.ts tests/integration/acpStdioKernel.test.ts `
-    tests/unit/stepFinalizeTools.test.ts tests/unit/contractsPublic.test.ts `
+    tests/unit/stepFinalizeTools.test.ts `
     tests/unit/workflowBindings.test.ts tests/unit/workflowHostBinding.test.ts `
     tests/contract/mcpTaskLoop.test.ts tests/contract/a2aProtocolContract.test.ts `
     tests/contract/delegationWiring.test.ts
 ```
 
-未重跑完整 `npm run verify`，未发布包，未核验外部项目。四个旧入口的[分组记录](API_CONSUMERS.md#替代与弃用版本)中尚无同时具备替代发布与弃用公告的批次。5.5 继续跟踪兼容期和使用方迁移。
+当时未重跑完整 `npm run verify`、未发布包、未核验外部项目。该历史验证之后，用户明确要求不再预留，四个旧入口及其兼容导出已全部删除；[已退役入口](API_CONSUMERS.md#已退役入口)是最终状态，5.5 不再跟踪兼容期。
 
 ### 阶段 5 内部薄转发退役与 ENV 归位
 
@@ -282,7 +290,7 @@ npm run verify:types && npm run verify:static && npm run verify:surface && npm r
 - 测试侧：`maintenanceRunner.test.ts` 的 schedule 用例不再在 fake interval 中同步触发整个维护巡检，只记录周期并补测无配置段时取 env 间隔；避免并行负载下巡检 I/O 放大造成的 30 秒超时。未调整任何超时或覆盖率门槛。
 - `npm run arch:update` 同步了 `docs/ARCHITECTURE.md` 依赖快照（3,248 个源码文件、运行时与含类型图均 0 环、跨层违规 0）；`defaults/v8-ignore-index.json` 仅重定位 2 行因注释/import 变动漂移的豁免位置，条数不变（334）。
 - 2026-12-24 18:42–18:55 在本树运行完整 `npm run verify`，整链退出 **0**（默认并行，日志 `.tmp/verify-post-facades.log`）。类型与静态（boundary/arch/style/god/maturity/wiring/offpath/test:hygiene/drift 20 项均过）、build、一致性 75 项确认 39 个预期失败、16 个变异全部 KILLED 且删守卫反向检查通过；常规测试 1,113 个文件、8,039 项通过、3 项跳过（耗时 561.14 秒）；语句 99.40%、分支 98.02%、函数 99.06%、行 99.64%；压力测试 9 个文件 24 项通过（20.64 秒）；`verify:surface` 通过，稳定 SDK 60 个符号、613 条声明与快照一致。测试总数较上一基线少 1 项，是退役 facade 的重复探针与 identity 断言随文件删除，未删其他行为用例；后续已补回被误删的 `foundation/concurrency/pendingRequests/pendingEntry.ts` 探针（util harness 由 172→165），该单文件定向重跑 3 个入口 harness 退出 0，未改变行为覆盖要求。
-- 合并后状态（2026-12-25）：上游已于 2026-12-24 发布 `alpha.66`，`v0.1.0-alpha.66` 标签指向 `1da48bdb`，registry 回读 `alpha` → `0.1.0-alpha.66`、`latest` → `0.1.0-alpha.63`。本地 `git pull` 以合并提交 `9fd7fa1b` 纳入上游发布提交，原生二进制采用已发布标签中的版本，保留本轮内部清理。官方发布说明已声明部分旧入口自 `alpha.66` 进入弃用期，仍须保留完整 minor；全部公开子路径和旧导入未移除（5.5 仍未完成，最早移除版本未定）。6.3 的 PR 复核 2026-12-24 再次查询 GitHub，仍为 20 个 PR（#1 早于架构改造、其余 19 个为依赖或 CI 更新），真实功能样本仍为 0。
+- 合并后状态（2026-12-25）：上游已于 2026-12-24 发布 `alpha.66`，`v0.1.0-alpha.66` 标签指向 `1da48bdb`，registry 回读 `alpha` → `0.1.0-alpha.66`、`latest` → `0.1.0-alpha.63`。本地 `git pull` 以合并提交 `9fd7fa1b` 纳入上游发布提交，原生二进制采用已发布标签中的版本，保留本轮内部清理。官方发布说明已声明部分旧入口自 `alpha.66` 进入弃用期，仍须保留完整 minor；该合并时的全部公开子路径和旧导入尚未移除（其后于 2026-12-25 由入口清理提交取代，5.5 已完成）。6.3 的 PR 复核 2026-12-24 再次查询 GitHub，仍为 20 个 PR（#1 早于架构改造、其余 19 个为依赖或 CI 更新），真实功能样本仍为 0。
 
 ### 运行时核心与基础层解耦
 
@@ -290,7 +298,7 @@ npm run verify:types && npm run verify:static && npm run verify:surface && npm r
 
 - [Agent 装配入口](../src/kernel/composition/agent.ts)按实例传入日志、编号、检查点、记忆注入和长任务服务。上下文模块负责压缩与投影，安全模块在结果落账前处理打码、隔离与外溢，存储模块维护检查点与副作用日志。
 - 基础层保留纯算法与最小输入类型。沙箱拒绝归安全模块，技能筛选归上下文模块，工具结果预算归回合。JSON-RPC 的消息构造与守卫随协议契约维护。
-- 保留包导出和 `/runtime` 的原构造入口。内部直接引用按所属模块迁移。核心提示与插话词表通过包内 JSON 资源载入，缺失资源会阻止模块加载。
+- 该历史节点曾保留包导出和 `/runtime` 的原构造入口；随后旧入口已删除，内部直接引用按所属模块迁移。核心提示与插话词表通过包内 JSON 资源载入，缺失资源会阻止模块加载。
 - `npm run arch:check` 与 `npm run arch:update` 都拒绝这两类依赖。[负例](../tests/unit/moduleDependencyMatrix.test.ts)预填旧存量后再次检查，防止通过更新快照放行。
 
 ### 跨模块内部路径迁移
@@ -309,7 +317,7 @@ npm run verify:types && npm run verify:static && npm run verify:surface && npm r
 
 | 原来的回路 | 现在的依赖方向 |
 | --- | --- |
-| 工具与扩展自治、子代理与装配 | [工作流工具](../src/kernel/autonomy/tools/workflow)归扩展自治。[主装配](../src/kernel/composition/tools/agentTools.ts)和 [`/runtime` 工作流入口](../src/kernel/composition/workflowRunner.ts)注入子代工厂。扩展只使用[子代执行端口](../src/contracts/ports/subagent/subagentExecutionPorts.ts)，不再导入启动清单。 |
+| 工具与扩展自治、子代理与装配 | [工作流工具](../src/kernel/autonomy/tools/workflow)归扩展自治。[主装配](../src/kernel/composition/tools/agentTools.ts)和 当时 `/runtime` 的工作流入口（现仅内部测试使用 [workflowRunner](../src/kernel/composition/workflowRunner.ts)）注入子代工厂。扩展只使用[子代执行端口](../src/contracts/ports/subagent/subagentExecutionPorts.ts)，不再导入启动清单。 |
 | 审计、策略、存储、评测 | 缓存、存储与策略直接使用基础层 JCS，事件证明和污点承诺共用 [Merkle 树](../src/foundation/merkleTree.ts)。[治理入口](../src/kernel/governance/wasmPolicyEvaluator.ts)绑定签名验证，策略适配器保留检查顺序。晋升账本、遥测链、审计字段守卫归审计模块。 |
 | 工作台与完整宿主 | [工作台宿主](../src/kernel/composition/workbenchHostFactory.ts)提供所需的鉴权、日志、环境和端口服务。完整宿主复用这些服务，工作台无需创建完整宿主。 |
 | 运行时、配置与共享工具 | 共享令牌与错误类型进入契约层。环境入口和共享 schema [分别计入矩阵](adr/ADR-001-module-map-and-core-isolation.md#阶段-63-的依赖方向)，两者只可依赖自身、契约和纯算法。 |

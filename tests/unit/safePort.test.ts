@@ -10,18 +10,31 @@ import { test, vi } from 'vitest';
 import { Server } from 'node:net';
 
 import { SafePort } from '../../src/kernel/util/safePort.ts';
+import { SafePortProbe } from '../../src/kernel/util/safePortProbe.ts';
 
-test('探测不返回有效端口时有界重试并报告不可用', async () => {
-  const address = vi.spyOn(Server.prototype, 'address').mockReturnValueOnce(null).mockReturnValue('pipe');
+test('分配器不返回有效端口时有界重试并报告不可用', async () => {
+  let attempts = 0;
+  const port = new SafePort(async () => { attempts += 1; return 0; });
+  await assert.rejects(port.acquire('127.0.0.1'), /SAFE_PORT_UNAVAILABLE/u);
+  assert.equal(attempts, 32);
+});
+
+test('分配器失败应原样拒绝，不应返回未绑定的端口', async () => {
+  const failure = new Error('listen failed');
+  const port = new SafePort(async () => { throw failure; });
+  await assert.rejects(port.acquire('127.0.0.1'), failure);
+});
+
+test('SafePortProbe：监听地址不可读时回落为 0', async () => {
+  const address = vi.spyOn(Server.prototype, 'address').mockReturnValueOnce(null);
   try {
-    await assert.rejects(SafePort.acquire('127.0.0.1'), /SAFE_PORT_UNAVAILABLE/u);
-    assert.ok(address.mock.calls.length >= 32);
+    assert.equal(await new SafePortProbe().allocate('127.0.0.1'), 0);
   } finally {
     address.mockRestore();
   }
 });
 
-test('探测监听失败应原样拒绝，不应返回未绑定的端口', async () => {
+test('SafePortProbe：监听失败原样拒绝', async () => {
   const failure = new Error('listen failed');
   const listen = vi.spyOn(Server.prototype, 'listen');
   listen.mockImplementationOnce(() => {
@@ -30,7 +43,7 @@ test('探测监听失败应原样拒绝，不应返回未绑定的端口', async
     return server;
   });
   try {
-    await assert.rejects(SafePort.acquire('127.0.0.1'), failure);
+    await assert.rejects(new SafePortProbe().allocate('127.0.0.1'), failure);
   } finally {
     listen.mockRestore();
   }
@@ -46,7 +59,7 @@ test('SafePort：Fetch 坏端口表边界', () => {
 });
 
 test('SafePort：获取的临时端口永远不在坏端口表里', async () => {
-  const port = await SafePort.acquire('127.0.0.1');
+  const port = await new SafePort(new SafePortProbe().allocate).acquire('127.0.0.1');
   assert.ok(port > 0, `应拿到真实端口，实际 ${String(port)}`);
   assert.equal(SafePort.isBlocked(port), false, `${port} 不应是坏端口`);
 });

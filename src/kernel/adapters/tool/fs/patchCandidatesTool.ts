@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -48,6 +49,8 @@ const MAX_TOTAL_TEST_MS = 600_000;
  * 工具本身是写类（进 `MUTATING_TOOL_NAMES`，受审批/沙箱/串行屏障约束）。
  */
 export class PatchCandidatesTool {
+  /** 文本读取前大小闸（实例持有，不通过静态 I/O）。 */
+  private readonly readLimit = new FileReadLimit(stat);
   /** 留档目录（工作区内、通常被 gitignore；文件名 = 目标 + 候选序号 + 内容摘要；不自动回收）。 */
   private static readonly ARCHIVE_DIR = '.attestkern/patch-candidates/';
   /** 工具定义。 */
@@ -263,7 +266,7 @@ export class PatchCandidatesTool {
         // 读前上限（2026-11-10 内存审计）：同族 edit/write/apply_patch 都已接 FileReadLimit，
         // 本工具命中的目标文件大小不受补丁大小约束（可为 GB 级），必须先 stat 再读。
         if (existsSync(absolute)) {
-          await FileReadLimit.assertWithin(absolute);
+          await this.readLimit.assertWithin(absolute);
         }
         originals.set(target, existsSync(absolute) ? TextBom.strip(await readFile(absolute, 'utf8')) : undefined);
       } catch (error) {

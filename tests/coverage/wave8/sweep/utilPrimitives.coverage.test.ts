@@ -1,3 +1,4 @@
+import { stat as statForLimit } from 'node:fs/promises';
 /**
  * wave8 / cov-ab 清扫 · util 长尾一批（临时目录 `attestkern-cov-ab-`，全部注入桩）：
  *
@@ -108,7 +109,7 @@ test('FileReadLimit：稀疏文件超过 8 MiB 上限即拒绝整读', async () 
   const file = join(dir, 'huge.txt');
   writeFileSync(file, 'x');
   truncateSync(file, FileReadLimit.MAX_TEXT_BYTES + 1);
-  await assert.rejects(() => FileReadLimit.assertWithin(file), /文件过大/u);
+  await assert.rejects(() => new FileReadLimit(statForLimit).assertWithin(file), /文件过大/u);
 });
 
 test('JsonlLines：单行超过上限时报错并点名上限', () => {
@@ -197,7 +198,7 @@ test('RuntimeLimits：未知配置段/键由 validateConfig 机读拒绝', () =>
 test('FileReadLimit：字符设备/FIFO 拒绝整读（目录仍交给 readFile 抛 EISDIR）', async () => {
   const dir = makeTempDir();
   // 目录不在这里拒绝：保持 write_file「读不到 ≠ 新建」的既有 EISDIR 口径。
-  await assert.doesNotReject(() => FileReadLimit.assertWithin(dir));
+  await assert.doesNotReject(() => new FileReadLimit(statForLimit).assertWithin(dir));
   const device = process.platform === 'win32' ? '\\\\.\\NUL' : '/dev/null';
-  await assert.rejects(() => FileReadLimit.assertWithin(device), /不是常规文件/u);
+  await assert.rejects(() => new FileReadLimit(statForLimit).assertWithin(device), /不是常规文件/u);
 });

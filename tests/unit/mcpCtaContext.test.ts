@@ -8,6 +8,7 @@ import { test } from 'vitest';
 import { McpCtaContext } from '../../src/kernel/composition/mcpCtaContext.ts';
 import { NoopMcpCtaContext } from '../../src/contracts/ports/mcp/noopMcpCtaContext.ts';
 import { SafePort } from '../../src/kernel/util/safePort.ts';
+import { SafePortProbe } from '../../src/kernel/util/safePortProbe.ts';
 import { MCP_CTX_ISOLATION_HEADER } from '../../src/contracts/ports/mcp/mcpProtocolTypes.ts';
 
 test('McpCtaContext：并发 async 上下文互不串台', async () => {
@@ -18,7 +19,7 @@ test('McpCtaContext：并发 async 上下文互不串台', async () => {
     response.statusCode = 204;
     response.end();
   });
-  const port = await SafePort.acquire('127.0.0.1');
+  const port = await new SafePort(new SafePortProbe().allocate).acquire('127.0.0.1');
   await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
   try {
     const url = `http://127.0.0.1:${String(port)}/`;
@@ -45,7 +46,7 @@ test('McpCtaContext.fetch：当前上下文有信封时附加 mcp-ctx-isolation 
     response.statusCode = 204;
     response.end();
   });
-  const port = await SafePort.acquire('127.0.0.1');
+  const port = await new SafePort(new SafePortProbe().allocate).acquire('127.0.0.1');
   await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
   try {
     const url = `http://127.0.0.1:${String(port)}/`;
@@ -73,7 +74,7 @@ test('NoopMcpCtaContext：run 直接执行、fetch 不加头（无信封直连�
     response.statusCode = 204;
     response.end();
   });
-  const port = await SafePort.acquire('127.0.0.1');
+  const port = await new SafePort(new SafePortProbe().allocate).acquire('127.0.0.1');
   await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
   try {
     await ctx.run({ cta: 'ignored' }, () => ctx.fetch(`http://127.0.0.1:${String(port)}/`));

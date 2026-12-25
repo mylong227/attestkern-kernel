@@ -167,7 +167,7 @@ R1–R5 的执行路径与边界：
 | entry | 13 | 691 | 0 | 151 |
 | contracts | 854 | 18,380 | 32 | 0 |
 | foundation | 63 | 3,890 | 9 | 0 |
-| kernel | 2061 | 165,961 | 2208 | 794 |
+| kernel | 2062 | 165,944 | 2209 | 794 |
 | protocols | 250 | 16,924 | 157 | 98 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -196,7 +196,7 @@ R1–R5 的执行路径与边界：
 | model-access | contracts (28 / 41) · environment (2 / 0) · foundation (13 / 0) · kernel-util (15 / 2) · runtime-core (11 / 0) |
 | persistence | contracts (9 / 48) · foundation (11 / 0) · kernel-util (28 / 0) · runtime-core (1 / 2) |
 | policy-safety | config-schema (1 / 0) · contracts (37 / 217) · environment (10 / 0) · foundation (24 / 0) · kernel-util (36 / 1) · runtime-core (7 / 1) |
-| protocols-host | audit-receipts (1 / 0) · contracts (78 / 291) · environment (1 / 0) · foundation (36 / 0) · kernel-util (5 / 0) · policy-safety (1 / 0) |
+| protocols-host | audit-receipts (1 / 0) · contracts (78 / 291) · environment (1 / 0) · foundation (36 / 0) · kernel-util (6 / 0) · policy-safety (1 / 0) |
 | runtime-core | contracts (58 / 368) · foundation (59 / 7) |
 | tools | context-memory (6 / 0) · contracts (77 / 438) · environment (16 / 0) · foundation (65 / 1) · kernel-util (144 / 3) · policy-safety (3 / 2) · protocols-host (2 / 0) · runtime-core (5 / 0) |
 

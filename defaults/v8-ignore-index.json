@@ -541,7 +541,7 @@
   },
   {
     "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
-    "line": 311,
+    "line": 314,
     "directive": "/* v8 ignore next 1 */",
     "target": "args: this.cfg.serverArgs ?? [],",
     "owner": "src/kernel/adapters/lsp",
@@ -551,7 +551,7 @@
   },
   {
     "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
-    "line": 316,
+    "line": 319,
     "directive": "/* v8 ignore next 1 */",
     "target": "...(this.requestTimeoutMs !== undefined ? { requestTimeoutMs: this.requestTimeoutMs } : {}),",
     "owner": "src/kernel/adapters/lsp",
@@ -561,7 +561,7 @@
   },
   {
     "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
-    "line": 324,
+    "line": 327,
     "directive": "/* v8 ignore next 1 */",
     "target": "processId: process.pid ?? 0,",
     "owner": "src/kernel/adapters/lsp",
@@ -571,7 +571,7 @@
   },
   {
     "file": "src/kernel/adapters/lsp/lspProcessAdapter.ts",
-    "line": 392,
+    "line": 395,
     "directive": "/* v8 ignore next 1 */",
     "target": "const version = (this.versions.get(file) ?? 1) + 1;",
     "owner": "src/kernel/adapters/lsp",
@@ -881,7 +881,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 248,
+    "line": 251,
     "directive": "/* v8 ignore next 1 */",
     "target": "`${String(target)}：${String(TextDiffSummary.of(originals.get(target) ?? '', currents.get(target) ?? ''))}`,",
     "owner": "src/kernel/adapters/tool/fs",
@@ -891,7 +891,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 323,
+    "line": 326,
     "directive": "/* v8 ignore next 1 */",
     "target": "baseMap.set(target, base ?? '');",
     "owner": "src/kernel/adapters/tool/fs",
@@ -901,7 +901,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 336,
+    "line": 339,
     "directive": "/* v8 ignore next 1 */",
     "target": "FileContentLedger.shortHash(FileContentLedger.hashOf(currents.get(target) ?? '')),",
     "owner": "src/kernel/adapters/tool/fs",
@@ -911,7 +911,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 348,
+    "line": 351,
     "directive": "/* v8 ignore next 1 */",
     "target": "const current = currents.get(output.targetFile) ?? '';",
     "owner": "src/kernel/adapters/tool/fs",
@@ -921,7 +921,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 506,
+    "line": 509,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `补丁目标未持锁: ${String(output.targetFile)}`);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -931,7 +931,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 541,
+    "line": 544,
     "directive": "/* v8 ignore next 1 */",
     "target": "await lease.write(originals.get(target) ?? '');",
     "owner": "src/kernel/adapters/tool/fs",
@@ -941,7 +941,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 548,
+    "line": 551,
     "directive": "/* v8 ignore next 1 */",
     "target": "ledger.remember(absolute, originals.get(target) ?? '', owner);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1051,7 +1051,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 340,
+    "line": 343,
     "directive": "/* v8 ignore next 8 */",
     "target": "if (remaining <= 0) {\n      return {\n        index: candidate.index,\n        passed: false,\n        exitCode: null,\n        timedOut: true,\n        note: '总测试预算耗尽，未运行',\n      };",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1061,7 +1061,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 454,
+    "line": 457,
     "directive": "/* v8 ignore next 1 */",
     "target": "return candidatesByIndex.get(passed[0]?.index ?? -1);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1071,7 +1071,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 526,
+    "line": 529,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) return `目标未持锁: ${String(target)}`;",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1081,7 +1081,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 664,
+    "line": 667,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1091,7 +1091,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool.ts",
-    "line": 674,
+    "line": 677,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `目标未持锁: ${String(target)}`);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -2798,16 +2798,6 @@
     "category": "defensive-unreachable",
     "evidence": "循环条件保证 cache.size > 1 ⇒ 迭代器必有值，`done` 的假分支不可达（类型收口）。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/fileReadLimit.ts",
-    "line": 17,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
     "file": "src/kernel/util/headTailTrimmer.ts",

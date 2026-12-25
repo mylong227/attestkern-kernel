@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile } from 'node:fs/promises';
@@ -38,6 +39,8 @@ import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError
  * - `path` 参数仅在**单文件补丁**时用于覆盖头里的目标路径（保持既有用法），多文件补丁以头为准。
  */
 export class ApplyPatchTool {
+  /** 文本读取前大小闸（实例持有，不通过静态 I/O）。 */
+  private readonly readLimit = new FileReadLimit(stat);
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.applyPatch,
@@ -598,7 +601,7 @@ const identityOf = (target: string): string => {
     target: string,
   ): Promise<{ readonly content: string; readonly existed: boolean }> {
     try {
-      await FileReadLimit.assertWithin(file);
+      await this.readLimit.assertWithin(file);
       return { content: TextBom.strip(await readFile(file, 'utf8')), existed: true };
     } catch (error) {
       if (ApplyPatchTool.isMissing(error)) {

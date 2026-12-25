@@ -12,6 +12,7 @@ import type { HostAuthRequest } from '../../contracts/ports/host/hostAuthRequest
 import { hostLogger } from '../util/logger.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
 import { SafePort } from '../util/safePort.ts';
+import { SafePortProbe } from '../util/safePortProbe.ts';
 
 /** 环境能力：委托 KernelEnv（env 单入口不变）。 */
 const env: HostEnv = {
@@ -26,7 +27,7 @@ const env: HostEnv = {
 
 /** 端口能力：委托 SafePort。 */
 const ports: HostPorts = {
-  acquire: (host) => SafePort.acquire(host),
+  acquire: (host) => new SafePort(new SafePortProbe().allocate).acquire(host),
   isBlocked: (port) => SafePort.isBlocked(port),
 };
 

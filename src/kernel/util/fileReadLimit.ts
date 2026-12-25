@@ -1,4 +1,3 @@
-import { stat } from 'node:fs/promises';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
@@ -9,13 +8,16 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  * 仍能把宿主读爆。本类提供**读前 stat 检查**（8 MiB 文本上限；超过即 fail-closed，
  * 由调用方转成可行动错误）。
  */
+import type { Stats } from 'node:fs';
+
+/** 读取前大小闸：构造时注入 stat，调用方持有一个实例。 */
 export class FileReadLimit {
-  /** 单文件文本读取上限（8 MiB）：代码/配置远小于此，超过应走流式工具。 */
+  /** 单文件文本读取上限（8 MiB）。 */
   public static readonly MAX_TEXT_BYTES = 8 * 1024 * 1024;
 
-  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
-  /* v8 ignore next */
-  private constructor() {}
+  public constructor(
+    private readonly statFile: (file: string) => Promise<Pick<Stats, 'isDirectory' | 'isFile' | 'size'>>,
+  ) {}
 
   /**
    * 读前检查文件体积（不存在时静默通过——由后续 readFile 按原语义报 ENOENT）。
@@ -24,10 +26,10 @@ export class FileReadLimit {
    * @returns 无返回值（在限内时静默通过）。
    * @throws Error 超过 {@link FileReadLimit.MAX_TEXT_BYTES}。
    */
-  public static async assertWithin(absolutePath: string): Promise<void> {
-    let info: Awaited<ReturnType<typeof stat>>;
+  public async assertWithin(absolutePath: string): Promise<void> {
+    let info: Awaited<ReturnType<typeof this.statFile>>;
     try {
-      info = await stat(absolutePath);
+      info = await this.statFile(absolutePath);
     } catch {
       // 不存在/不可 stat：交给实际读取路径报原始错误（保持既有错误语义）。
       return;

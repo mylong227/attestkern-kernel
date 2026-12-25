@@ -12,6 +12,7 @@
 import { createServer, type Server } from 'node:http';
 
 import { SafePort } from '../../../src/kernel/util/safePort.ts';
+import { SafePortProbe } from '../../../src/kernel/util/safePortProbe.ts';
 
 /** 假端点：`start()` 后从 `baseUrl` 取 OpenAI 兼容根。 */
 export class FakeOpenAiServer {
@@ -50,7 +51,7 @@ export class FakeOpenAiServer {
         );
       });
     });
-    const port = await SafePort.acquire('127.0.0.1');
+    const port = await new SafePort(new SafePortProbe().allocate).acquire('127.0.0.1');
     await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
     return new FakeOpenAiServer(server, `http://127.0.0.1:${String(port)}/v1`);
   }

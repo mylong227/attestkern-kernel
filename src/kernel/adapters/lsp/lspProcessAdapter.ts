@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import { readFile } from 'node:fs/promises';
 import type { LspCodeAction } from '../../../contracts/ports/tool/lsp/lspCodeAction.ts';
 import type { LspDiagnosticReport } from '../../../contracts/ports/tool/lsp/lspDiagnosticReport.ts';
@@ -41,6 +42,8 @@ export type { LspProcessAdapterOptions } from "./lspProcessAdapter/lspProcessAda
  * 这正是无第三方依赖铁律下接入 LSP 的唯一合规方式。
  */
 export class LspProcessAdapter implements LspPort {
+  /** 文本读取前大小闸（实例持有，不通过静态 I/O）。 */
+  private readonly readLimit = new FileReadLimit(stat);
   /** 端口名（便于调试/状态展示）：固定为 'lsp-process'。 */
   public readonly name = 'lsp-process';
 
@@ -359,7 +362,7 @@ export class LspProcessAdapter implements LspPort {
     try {
       // 读前上限（2026-11-10 内存审计）：模型给的路径可能是 GB 级文件，整读会 OOM；
       // 超限时按既有 fail-soft 语义发空文本，让服务器按磁盘自行解析。
-      await FileReadLimit.assertWithin(file);
+      await this.readLimit.assertWithin(file);
       text = await readFile(file, 'utf8');
     } catch {
       // 读不到内容也照常发 didOpen（空文本），让服务器按磁盘文件自行解析。
@@ -394,7 +397,7 @@ export class LspProcessAdapter implements LspPort {
     this.versions.set(file, version);
     let text = '';
     try {
-      await FileReadLimit.assertWithin(file);
+      await this.readLimit.assertWithin(file);
       text = await readFile(file, 'utf8');
     } catch {
       // 读不到内容时发空文本，交由服务器按磁盘状态判定。
