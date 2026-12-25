@@ -471,7 +471,7 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
       // 顺序：先 keys（共享写入器）、后带摘要头的 vectors（本地原子字节写）。
       // 任一步失败都让磁盘态不一致 ⇒ 读取侧整体拒用，不存在「读到错位缓存」的窗口。
       AtomicFileWriter.writeSync(keysPath, keysText, { mode: 0o600 });
-      DiskCachedEmbeddingAdapter.writeBytesAtomically(vectorsPath, vectors);
+      this.writeBytesAtomically(vectorsPath, vectors);
       this.pending = 0;
       return true;
     } catch (error) {
@@ -495,7 +495,7 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
    * @param bytes 完整字节。
    * @returns 无返回值。
    */
-  private static writeBytesAtomically(target: string, bytes: Buffer): void {
+  private writeBytesAtomically(target: string, bytes: Buffer): void {
     const dir = dirname(target);
     mkdirSync(dir, { recursive: true });
     const temp = join(dir, `.${basename(target)}.attestkern-${String(process.pid)}-${randomBytes(6).toString('hex')}.tmp`);

@@ -82,7 +82,7 @@ export class GlobTool {
     if (subdir !== '' && subdir !== '.' && !guard.isInside(subdir)) {
       return { callId: call.id, ok: false, error: `路径越界: "${String(subdir)}" 不在工作区内` };
     }
-    const scope = await GlobTool.normalizeSubdir(root, subdir);
+    const scope = await this.normalizeSubdir(root, subdir);
     if (scope === undefined) {
       return { callId: call.id, ok: false, error: `路径不存在: ${String(subdir)}` };
     }
@@ -127,7 +127,7 @@ export class GlobTool {
    * @param raw 原始子目录（可为空 / `.`）。
    * @returns 归一后的相对子目录（空串表示全工作区）；路径不存在或非目录时为 undefined。
    */
-  private static async normalizeSubdir(root: string, raw: string): Promise<string | undefined> {
+  private async normalizeSubdir(root: string, raw: string): Promise<string | undefined> {
     const trimmed = raw.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
     if (trimmed === '' || trimmed === '.') {
       return '';

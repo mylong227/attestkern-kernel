@@ -63,8 +63,8 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
    */
   public async capture(root: string): Promise<FileSnapshot> {
     // 校验为 git 仓库（非仓库则下面的命令会抛错，fail-closed）。
-    await GitWorkspaceSnapshot.git(['rev-parse', '--is-inside-work-tree'], root);
-    const porcelain = await GitWorkspaceSnapshot.git(['status', '--porcelain', '-z'], root);
+    await this.git(['rev-parse', '--is-inside-work-tree'], root);
+    const porcelain = await this.git(['status', '--porcelain', '-z'], root);
     const context: CaptureContext = {
       root,
       budget: {
@@ -157,7 +157,7 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
     }
     try {
       // 链接（含中间目录的 junction）不按普通文件采集：既不读穿到别处，也不让回滚把链接实体化。
-      if (await GitWorkspaceSnapshot.hasLinkInPath(context.root, relPath)) {
+      if (await this.hasLinkInPath(context.root, relPath)) {
         log.warn('workspace.snapshot.capture.symlink_skipped', { root: context.root, relPath });
         return GitWorkspaceSnapshot.skipped(relPath, 'symbolic-link');
       }
@@ -179,7 +179,7 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
       try {
         return this.captureBytes(
           relPath,
-          await GitWorkspaceSnapshot.gitBytes(['show', `HEAD:${relPath}`], context.root),
+          await this.gitBytes(['show', `HEAD:${relPath}`], context.root),
           context.budget,
         );
       } catch {
@@ -264,7 +264,7 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
         continue;
       }
       const full = resolve(rootNorm, entry.relPath);
-      if (await GitWorkspaceSnapshot.hasLinkInPath(rootNorm, entry.relPath)) {
+      if (await this.hasLinkInPath(rootNorm, entry.relPath)) {
         linked += 1;
         log.warn('workspace.snapshot.restore.symlink_skipped', { root: rootNorm, relPath: entry.relPath });
         continue;
@@ -294,7 +294,7 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
    * @param relPath 相对路径。
    * @returns 任一段是链接（或不可判定）时为 true；路径尚不存在时为 false。
    */
-  private static async hasLinkInPath(root: string, relPath: string): Promise<boolean> {
+  private async hasLinkInPath(root: string, relPath: string): Promise<boolean> {
     const segments = relPath.split(/[\\/]+/u).filter((segment) => segment !== '' && segment !== '.');
     let current = root;
     for (const segment of segments) {
@@ -317,7 +317,7 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
    * @param cwd 工作树目录（git 执行上下文）。
    * @returns git 标准输出文本；命令失败（含非仓库）时 reject（fail-closed）。
    */
-  private static git(args: readonly string[], cwd: string): Promise<string> {
+  private git(args: readonly string[], cwd: string): Promise<string> {
     return new Promise((resolvePromise, reject) => {
       execFile('git', [...GitWorkspaceSnapshot.HARDENING, ...args], {
         cwd,
@@ -339,7 +339,7 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
    * @param cwd 工作树目录。
    * @returns stdout 字节；失败 reject。
    */
-  private static gitBytes(args: readonly string[], cwd: string): Promise<Buffer> {
+  private gitBytes(args: readonly string[], cwd: string): Promise<Buffer> {
     return new Promise((resolvePromise, reject) => {
       execFile(
         'git',

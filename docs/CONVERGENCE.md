@@ -221,6 +221,13 @@ npm test -- \
 - `docs:modules:check` 并入 `verify:surface`，叶子检查 22 → 23；`defaults/convergence-budget.json` 与 README 同步。删除 `docs/CONFIG_OWNERSHIP.md` 重复的 `ResolvedConfig.crispr` 记录；`docs/ARCHITECTURE.md` 依赖快照更新为 3255 个源码文件、运行时与含类型图均 0 环。
 - 完整验证：类型、静态 9 项、构建、一致性（75 项，39 个预期失败）、16 个变异全部 KILLED、常规测试 1110 个文件 8025 项通过、3 项跳过（耗时 1187.14 秒）、语句 99.40%（47607/47893）、分支 98.02%（33005/33671）、函数 99.07%（9018/9102）、行 99.64%（43653/43810）、压力测试 9 个文件 24 项通过（28.83 秒）、公开面与配置文档检查通过。6.3 的真实功能 PR 对照仍不在本地验证范围。
 
+### 2026-12-25 自用静态 I/O helper 实例化
+
+2026-12-25 继续收敛静态 I/O 例外，完整 `npm run verify` 退出 **0**（日志 `.tmp/verify-static-batch3.log`）。
+
+- 将 24 个类的自用静态 I/O helper 改为实例方法（`ChromeProcess`、`AesGcmTextCodec`、`FileLongTermMemory`、`ContainerSandbox`、`DangerousCommands`、`LinuxLandlockSandbox`、`GlobTool`、`GrepTool`、`PatchedFileJournal`、`StagingWorkspace`、`GitWorkspaceSnapshot`、`GraphStore`、`ConfigFile`、`WorkspaceTrustStore`、`PluginBundler`、`PluginRegistry`、`WorkerCapabilityBroker`、`AuthorizationLedger`、`FileLock` 等），混合静态例外从 33 类 / 47 成员降到 **13 类 / 15 成员**；`impure:static:check` 通过。
+- 完整验证：1110 个测试文件、8025 项通过、3 项跳过（1483.87 秒），语句 99.40%、分支 98.01%、函数 99.07%、行 99.64%，16 个变异全部 KILLED，9 个压力文件 24 项通过（20.90 秒），conformance、surface 与 `docs:modules:check` 通过。6.3 仍需真实功能 PR 对照。
+
 ### 1.9 内核限额契约
 
 2026-12-24 在 `b59b5b36` 基础上的原工程工作树补测，使用 Windows、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。测试先通过顶层 SDK 取得只读配置，再通过当时包的 `/runtime` 导出解析 [8 项限额](CONFIG_OWNERSHIP.md#内核限额契约)。另测 `crispr` 默认未设置，作为启动输入会收到 `CONFIG_ERROR`。保留公开类型，未改变运行逻辑。

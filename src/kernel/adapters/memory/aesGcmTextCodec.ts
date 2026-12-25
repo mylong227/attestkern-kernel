@@ -54,7 +54,7 @@ export class AesGcmTextCodec implements TextCodec {
       return this.assignKey(fromEnv);
     }
     if (this.keyFile !== undefined) {
-      const existing = AesGcmTextCodec.readKeyFile(this.keyFile);
+      const existing = this.readKeyFile(this.keyFile);
       if (existing !== undefined) {
         return this.assignKey(existing);
       }
@@ -68,7 +68,7 @@ export class AesGcmTextCodec implements TextCodec {
         return this.assignKey(generated);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-        const raced = AesGcmTextCodec.readKeyFile(this.keyFile);
+        const raced = this.readKeyFile(this.keyFile);
         if (raced !== undefined) {
           return this.assignKey(raced);
         }
@@ -90,7 +90,7 @@ export class AesGcmTextCodec implements TextCodec {
    * @param path 密钥文件路径。
    * @returns 密钥文本。
    */
-  private static readKeyFile(path: string): string | undefined {
+  private readKeyFile(path: string): string | undefined {
     if (!existsSync(path)) return undefined;
     const raw = readFileSync(path, 'utf8').trim();
     return raw.length > 0 ? raw : undefined;

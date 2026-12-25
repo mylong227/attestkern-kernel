@@ -1111,7 +1111,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 101,
+    "line": 102,
     "directive": "/* v8 ignore start */",
     "target": "} catch (error) {\n      log.warn('tool.patch_candidates.staging.cleanup_failed', {\n        path: this.path,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
@@ -1121,7 +1121,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 108,
+    "line": 109,
     "directive": "/* v8 ignore stop */",
     "target": "} catch (error) {\n      log.warn('tool.patch_candidates.staging.cleanup_failed', {\n        path: this.path,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
@@ -1131,7 +1131,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 140,
+    "line": 141,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (existsSync(destination)) return;",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
@@ -1141,7 +1141,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 144,
+    "line": 145,
     "directive": "/* v8 ignore start */",
     "target": "} catch (error) {\n      // 链接失败不阻断：没有依赖目录时测试会自己报「找不到模块」，比拒绝整个候选更可诊断。\n      log.warn('tool.patch_candidates.staging.link_failed', {\n        source,\n        destination,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
@@ -1151,7 +1151,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 153,
+    "line": 154,
     "directive": "/* v8 ignore stop */",
     "target": "} catch (error) {\n      // 链接失败不阻断：没有依赖目录时测试会自己报「找不到模块」，比拒绝整个候选更可诊断。\n      log.warn('tool.patch_candidates.staging.link_failed', {\n        source,\n        destination,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",

@@ -4,7 +4,7 @@
 
 ## 机检范围与迁移进度
 
-下表保留阶段 2.1 的初始分组。2.2 已从清单移除 `BundleCodec`、`PluginLoader`、`RegistrySourcesShared` 和 `PluginStackAssembler`，2.3 移除 28 个，2.4 移除 `BootstrapTexts` 和 10 个可变字段。2.5 再移除 3 个类；2026-12-25 又迁出 `WorkerEntryUrl`、`FileReadLimit`、`SafePort` 三个入口，剩余 **13 个 I/O 候选类、0 个可变字段**。2.7 新增混合类检查，另核对 **33 个类的 47 个静态成员**。[仓库契约](../tests/contract/impureStaticCheck.test.ts)同时核对遗漏、过时记录和候选数量，允许完成迁移后同步删除对应记录。
+下表保留阶段 2.1 的初始分组。2.2 已从清单移除 `BundleCodec`、`PluginLoader`、`RegistrySourcesShared` 和 `PluginStackAssembler`，2.3 移除 28 个，2.4 移除 `BootstrapTexts` 和 10 个可变字段。2.5 再移除 3 个类；2026-12-25 又迁出 `WorkerEntryUrl`、`FileReadLimit`、`SafePort` 三个入口，剩余 **13 个 I/O 候选类、0 个可变字段**。2.7 新增混合类检查，另核对 **13 个类的 15 个静态成员**（2026-12-25 又迁出 24 个类的 32 个成员为实例方法）。[仓库契约](../tests/contract/impureStaticCheck.test.ts)同时核对遗漏、过时记录和候选数量，允许完成迁移后同步删除对应记录。
 
 | 接续任务 | I/O 候选类 | 可变字段 | 处理决定 |
 | --- | ---: | ---: | --- |
@@ -23,7 +23,7 @@
 `82df68b6` 和 `b6c05dfa` 使用相同的例外清单。按 [ADR-001 的归属规则](../scripts/lib/moduleDependencyMatrix.ts)复核后，清单的 `owner` 统一指[责任模块](CONVERGENCE.md#模块责任与依赖基线)。源码路径、类、具名成员、保留原因及移除条件均保持不变。
 
 - 13 个整类例外中，`src/kernel/util` 的 8 个归 `kernel-util`。隔离适配器的 2 个归策略安全，工具适配器的 2 个归工具执行，另 1 个归评测运维。`src/foundation` 没有登记 I/O 例外。
-- 33 个混合类逐成员核对，共 47 个成员（`DurableJsonlAppender.mkdirIfNeeded` 已改为实例方法）。复核时按 `file` 确定责任模块，按 `members` 数组长度统计。由该模块维护者在移除条件满足时删除对应条目。容器沙箱已复用 [SandboxCommandProbe](../src/kernel/adapters/sandbox/sandboxCommandProbe.ts)，移除 `commandOnPath`，保留服务可用性检查 `probeServer`。
+- 13 个混合类逐成员核对，共 15 个成员；其余成员已在 2026-12-25 迁移为实例方法（含 `DurableJsonlAppender.mkdirIfNeeded` 与模型/文件/锁工具的静态 I/O helper）。复核时按 `file` 确定责任模块，按 `members` 数组长度统计。由该模块维护者在移除条件满足时删除对应条目。容器沙箱已复用 [SandboxCommandProbe](../src/kernel/adapters/sandbox/sandboxCommandProbe.ts)，移除 `commandOnPath`，保留服务可用性检查 `probeServer`。
 
 ## 2.3 迁移结果
 
@@ -106,7 +106,7 @@
 
 ### 同时有静态和实例成员的类
 
-阶段 2.1 初查的 37 个混合类按职责列在下表。2.7 使用 TypeScript 符号解析核对运行时导入，现有 33 个类的 47 个静态成员列在 `ioMembers`。匹配文件、类和成员名，类内新增成员不能沿用相邻成员的登记。方法、箭头属性、访问器和静态初始化块均检查。导入函数作为默认依赖传递也要复核，类型节点、同名局部参数和 `node:net` 的三个纯 IP 解析器排除。检查限于直接导入绑定和字面量动态导入，无法证明间接调用没有 I/O。
+阶段 2.1 初查的 37 个混合类按职责列在下表。2.7 使用 TypeScript 符号解析核对运行时导入，现有 13 个类的 15 个静态成员列在 `ioMembers`。匹配文件、类和成员名，类内新增成员不能沿用相邻成员的登记。方法、箭头属性、访问器和静态初始化块均检查。导入函数作为默认依赖传递也要复核，类型节点、同名局部参数和 `node:net` 的三个纯 IP 解析器排除。检查限于直接导入绑定和字面量动态导入，无法证明间接调用没有 I/O。
 
 | 范围 | 复核位置 | 后续判断 |
 | --- | --- | --- |

@@ -263,12 +263,12 @@ export class ChromeProcess {
         if (fromStderr !== undefined) {
           return fromStderr;
         }
-        const fromFile = ChromeProcess.endpointFromActivePort(userDataDir);
+        const fromFile = this.endpointFromActivePort(userDataDir);
         if (fromFile !== null) {
           return fromFile;
         }
         if (exitCode !== undefined) {
-          const grace = await ChromeProcess.pollEndpoint(
+          const grace = await this.pollEndpoint(
             userDataDir,
             EXIT_GRACE_MS,
             () => fromStderr,
@@ -301,7 +301,7 @@ export class ChromeProcess {
    * @param stderrEndpoint 取 stderr 已解析端点的回调（可能始终为 undefined）。
    * @returns 端点；宽限内没等到为 null。
    */
-  private static async pollEndpoint(
+  private async pollEndpoint(
     userDataDir: string,
     graceMs: number,
     stderrEndpoint: () => ChromeLaunchResult | undefined,
@@ -315,7 +315,7 @@ export class ChromeProcess {
       if (quick !== undefined) {
         return quick;
       }
-      const fromFile = ChromeProcess.endpointFromActivePort(userDataDir);
+      const fromFile = this.endpointFromActivePort(userDataDir);
       if (fromFile !== null) {
         return fromFile;
       }
@@ -335,7 +335,7 @@ export class ChromeProcess {
    * @param userDataDir user-data-dir。
    * @returns 端点信息；文件未写/内容不合法时为 null（属正常的「还没起来」）。
    */
-  private static endpointFromActivePort(userDataDir: string): ChromeLaunchResult | null {
+  private endpointFromActivePort(userDataDir: string): ChromeLaunchResult | null {
     const file = join(userDataDir, ACTIVE_PORT_FILE);
     if (!existsSync(file)) {
       return null;

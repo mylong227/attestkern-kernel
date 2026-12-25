@@ -81,11 +81,11 @@ export class LinuxLandlockSandbox implements SandboxPort {
     const securityFsPath = this.probeInput.securityFsPath ?? LinuxLandlockSandbox.SECURITY_FS_PATH;
     const securityFsReadable =
       this.probeInput.securityFsReadable ??
-      LinuxLandlockSandbox.defaultSecurityFsReadable(platform, securityFsPath);
+      this.defaultSecurityFsReadable(platform, securityFsPath);
     const { helperPath } = this.probeInput;
     const helperExecutable =
       this.probeInput.helperExecutable ??
-      LinuxLandlockSandbox.defaultHelperExecutable(platform, helperPath);
+      this.defaultHelperExecutable(platform, helperPath);
     const landlockAbi = LinuxLandlockSandbox.abiOf(kernelRelease);
     // 四个条件缺一不可：平台是 Linux、内核提供 Landlock、LSM 真的启用、且有一个可执行的 helper。
     // 前三条是「内核能力」，第四条是「本仓的执行路径」——只有后者成立我们才真的能施加限制；
@@ -264,7 +264,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
    * @param path 判定路径。
    * @returns 可读时为 true。
    */
-  private static defaultSecurityFsReadable(platform: string, path: string): boolean {
+  private defaultSecurityFsReadable(platform: string, path: string): boolean {
     if (platform !== 'linux') {
       return false;
     }
@@ -294,7 +294,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
    * @param helperPath helper 路径（可为 null）。
    * @returns 可执行时为 true。
    */
-  private static defaultHelperExecutable(platform: string, helperPath: string | null): boolean {
+  private defaultHelperExecutable(platform: string, helperPath: string | null): boolean {
     if (platform !== 'linux' || helperPath === null) {
       return false;
     }

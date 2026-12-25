@@ -100,7 +100,7 @@ export class GrepTool {
       return { callId: call.id, ok: false, error: regex.error };
     }
     const root = context.workspaceRoot === '' ? this.workspaceRoot : context.workspaceRoot;
-    const scope = await GrepTool.resolveScope(root, String(call.arguments['path'] ?? ''));
+    const scope = await this.resolveScope(root, String(call.arguments['path'] ?? ''));
     if (!scope.ok) {
       return { callId: call.id, ok: false, error: scope.error };
     }
@@ -188,7 +188,7 @@ export class GrepTool {
       if (filter !== undefined && !filter.test(file)) {
         continue;
       }
-      const content = await GrepTool.readText(root, file);
+      const content = await this.readText(root, file);
       if (content === undefined) {
         skipped += 1;
         continue;
@@ -292,7 +292,7 @@ export class GrepTool {
    * @param file 相对 root 的 POSIX 路径。
    * @returns 文件文本；不可读 / 二进制 / 超限时为 undefined。
    */
-  private static async readText(root: string, file: string): Promise<string | undefined> {
+  private async readText(root: string, file: string): Promise<string | undefined> {
     const absolute = resolve(root, file);
     try {
       const info = await stat(absolute);
@@ -315,7 +315,7 @@ export class GrepTool {
    * @param raw 用户给出的 `path` 参数（可为空）。
    * @returns 成功时给出子目录 / 单文件标记；越界 / 不存在时给出错误。
    */
-  private static async resolveScope(root: string, raw: string): Promise<ScopeResult> {
+  private async resolveScope(root: string, raw: string): Promise<ScopeResult> {
     const trimmed = raw.trim().replace(/\\/g, '/').replace(/\/+$/, '');
     if (trimmed === '' || trimmed === '.') {
       return { ok: true, root };

@@ -151,7 +151,7 @@ export class PluginRegistry {
       if (!existsSync(source)) {
         throw new AttestError(ErrorCode.NOT_FOUND, `插件源目录不存在: ${String(source)}`);
       }
-      PluginRegistry.copyDirRecursive(source, target);
+      this.copyDirRecursive(source, target);
     } else {
       const buffer = await this.download(descriptor.installFrom.url);
       const entryRel = PluginRegistry.safeEntry(descriptor.manifest.entry ?? 'index.js');
@@ -270,13 +270,13 @@ export class PluginRegistry {
    * @param {string} target - target
    * @returns {void} - result
    */
-  public static copyDirRecursive(source: string, target: string): void {
+  public copyDirRecursive(source: string, target: string): void {
     mkdirSync(target, { recursive: true });
     for (const entry of readdirSync(source, { withFileTypes: true })) {
       const sourcePath = join(source, entry.name);
       const targetPath = join(target, entry.name);
       if (entry.isDirectory()) {
-        PluginRegistry.copyDirRecursive(sourcePath, targetPath);
+        this.copyDirRecursive(sourcePath, targetPath);
       } else {
         copyFileSync(sourcePath, targetPath);
       }

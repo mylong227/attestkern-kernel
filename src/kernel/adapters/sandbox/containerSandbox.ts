@@ -108,7 +108,7 @@ export class ContainerSandbox implements SandboxPort {
     if (this.availableOverride !== undefined) {
       return this.availableOverride;
     }
-    this.detected ??= ContainerSandbox.probeServer(this.dockerBin);
+    this.detected ??= this.probeServer(this.dockerBin);
     return this.detected;
   }
 
@@ -277,7 +277,7 @@ export class ContainerSandbox implements SandboxPort {
    * @param bin 容器运行时二进制。
    * @returns 探测成功（退出码 0 且无 spawn 错误）时为 true。
    */
-  private static probeServer(bin: string): boolean {
+  private probeServer(bin: string): boolean {
     try {
       const result = spawnSync(bin, ['version', '--format', '{{.Server.Version}}'], {
         timeout: PROBE_TIMEOUT_MS,

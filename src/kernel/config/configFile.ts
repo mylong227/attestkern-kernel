@@ -172,10 +172,10 @@ export class ConfigFile {
       );
     }
     const profileInWorkspace =
-      profilePath !== undefined && ConfigFile.isUnder(profilePath, opts.workspace);
+      profilePath !== undefined && this.isUnder(profilePath, opts.workspace);
     // 先加载（并合并 extends）profile：信任判定需要看**继承后**的权威键，否则父 profile 可绕过。
     const profileLayer = profilePath === undefined ? undefined : profileLoader.load(profilePath);
-    const bundleFiles = ConfigFile.bundlePatchFiles(opts.workspace);
+    const bundleFiles = this.bundlePatchFiles(opts.workspace);
     const trust =
       opts.trust === undefined
         ? undefined
@@ -223,9 +223,9 @@ export class ConfigFile {
    * @param workspace 工作区根。
    * @returns 位于工作区内为 true。
    */
-  private static isUnder(candidate: string, workspace: string): boolean {
-    const root = ConfigFile.realOrResolve(workspace);
-    const target = ConfigFile.realOrResolve(candidate);
+  private isUnder(candidate: string, workspace: string): boolean {
+    const root = this.realOrResolve(workspace);
+    const target = this.realOrResolve(candidate);
     const rel = relative(root, target);
     return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
   }
@@ -236,7 +236,7 @@ export class ConfigFile {
    * @param path 路径。
    * @returns 规范化绝对路径。
    */
-  private static realOrResolve(path: string): string {
+  private realOrResolve(path: string): string {
     try {
       return realpathSync.native(path);
     } catch {
@@ -249,7 +249,7 @@ export class ConfigFile {
    * @param workspaceDir 工作区根。
    * @returns 绝对路径数组；目录不存在为空。
    */
-  private static bundlePatchFiles(workspaceDir: string): readonly string[] {
+  private bundlePatchFiles(workspaceDir: string): readonly string[] {
     const dir = join(workspaceDir, '.attestkern', 'bundle-patches');
     if (!existsSync(dir)) {
       return [];

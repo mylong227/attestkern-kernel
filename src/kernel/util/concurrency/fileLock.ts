@@ -99,7 +99,7 @@ export class FileLock {
     }
     // 续租写不进去 = 无法再证明租约有效：立即放弃本地持有（guard 随即拒绝写入），
     // 而不是继续持有一个随时可能被接管的名义锁。
-    if (!FileLock.writeText(this.leasePath(this.token), String(Date.now()) + '\n')) {
+    if (!this.writeText(this.leasePath(this.token), String(Date.now()) + '\n')) {
       this.token = 0;
       return false;
     }
@@ -213,7 +213,7 @@ export class FileLock {
       if ((err as NodeJS.ErrnoException).code === 'EEXIST') return false;
       throw err;
     }
-    this.token = FileLock.readTokenNumber(this.watermarkPath) + 1;
+    this.token = this.readTokenNumber(this.watermarkPath) + 1;
     this.writeWatermark();
     this.writeOwner();
     return true;
@@ -235,7 +235,7 @@ export class FileLock {
     } catch {
       return false; // 别人已经接管 / 锁刚被释放
     }
-    const moved = FileLock.readOwnerAt(graveyard);
+    const moved = this.readOwnerAt(graveyard);
     if (!FileLock.sameOwner(moved, observed)) {
       // 挪走的是别人刚建好的活锁：放回原位并放弃接管，绝不吞掉活锁。
       try {
@@ -246,7 +246,7 @@ export class FileLock {
       return false;
     }
     const token =
-      Math.max(moved?.token ?? 0, FileLock.readTokenNumber(this.watermarkPath)) + 1;
+      Math.max(moved?.token ?? 0, this.readTokenNumber(this.watermarkPath)) + 1;
     rmSync(graveyard, { recursive: true, force: true });
     try {
       mkdirSync(this.lockDir);
@@ -284,7 +284,7 @@ export class FileLock {
         return false;
       }
     }
-    const heartbeat = FileLock.readTokenNumber(this.leasePath(owner.token));
+    const heartbeat = this.readTokenNumber(this.leasePath(owner.token));
     const at = heartbeat > 0 ? heartbeat : owner.at;
     return Date.now() - at > this.timing.leaseMs;
   }
@@ -304,7 +304,7 @@ export class FileLock {
    * @param text 内容
    * @returns 写入成功 true；失败 false（不抛）
    */
-  private static writeText(file: string, text: string): boolean {
+  private writeText(file: string, text: string): boolean {
     try {
       writeFileSync(file, text, 'utf8');
       return true;
@@ -318,7 +318,7 @@ export class FileLock {
    * @param file 水位文件路径
    * @returns token；缺失/损坏返回 0
    */
-  private static readTokenNumber(file: string): number {
+  private readTokenNumber(file: string): number {
     try {
       const value = Number.parseInt(readFileSync(file, 'utf8').trim(), 10);
       return Number.isFinite(value) && value >= 0 ? value : 0;
@@ -344,7 +344,7 @@ export class FileLock {
    * @returns token
    */
   private currentToken(): number {
-    return FileLock.readToken(this.lockDir);
+    return this.readToken(this.lockDir);
   }
 
   /**
@@ -352,8 +352,8 @@ export class FileLock {
    * @param dir 锁目录
    * @returns token；缺失/损坏返回 0
    */
-  private static readToken(dir: string): number {
-    const owner = FileLock.readOwnerAt(dir);
+  private readToken(dir: string): number {
+    const owner = this.readOwnerAt(dir);
     return owner === undefined ? 0 : owner.token;
   }
 
@@ -362,7 +362,7 @@ export class FileLock {
    * @returns 持有者信息；缺失/损坏返回 undefined
    */
   private readOwner(): FileLockOwner | undefined {
-    return FileLock.readOwnerAt(this.lockDir);
+    return this.readOwnerAt(this.lockDir);
   }
 
   /**
@@ -370,7 +370,7 @@ export class FileLock {
    * @param dir 锁目录
    * @returns 持有者信息；缺失/损坏返回 undefined
    */
-  private static readOwnerAt(dir: string): FileLockOwner | undefined {
+  private readOwnerAt(dir: string): FileLockOwner | undefined {
     const file = `${dir}/owner.json`;
     if (!existsSync(file)) return undefined;
     try {

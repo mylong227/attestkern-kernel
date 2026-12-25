@@ -214,7 +214,7 @@ export class WorkspaceTrustStore {
     if (!existsSync(dir)) {
       mkdirSync(dir, { recursive: true });
     }
-    WorkspaceTrustStore.sweepStaleTemps(dir, this.path);
+    this.sweepStaleTemps(dir, this.path);
     const payload: TrustFile = { version: 1, workspaces };
     const tmp = `${this.path}.tmp-${String(process.pid)}-${String(Date.now())}`;
     try {
@@ -242,7 +242,7 @@ export class WorkspaceTrustStore {
    * @param target 主文件路径（用于匹配前缀）。
    * @returns 无返回值。
    */
-  private static sweepStaleTemps(dir: string, target: string): void {
+  private sweepStaleTemps(dir: string, target: string): void {
     // split 恒返回至少一项 ⇒ pop() 恒有值（断言只为去掉不可达兜底）。
     const prefix = `${target.split(/[\\/]/u).pop() as string}.tmp-`;
     const cutoff = Date.now() - 60 * 60 * 1000;

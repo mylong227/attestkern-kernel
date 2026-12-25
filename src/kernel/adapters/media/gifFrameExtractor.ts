@@ -74,7 +74,7 @@ export class GifFrameExtractor implements MediaFrameExtractor {
    */
   public async extract(request: FrameExtractionRequest): Promise<FrameExtractionResult> {
     const notes: string[] = [];
-    const size = await GifFrameExtractor.fileSize(request.absolutePath);
+    const size = await this.fileSize(request.absolutePath);
     if (size === undefined) {
       return GifFrameExtractor.failure(
         request.probe,
@@ -412,7 +412,7 @@ export class GifFrameExtractor implements MediaFrameExtractor {
    * @param path 绝对路径。
    * @returns 字节数；读取失败时为 `undefined`。
    */
-  private static async fileSize(path: string): Promise<number | undefined> {
+  private async fileSize(path: string): Promise<number | undefined> {
     try {
       return (await stat(path)).size;
     } catch {

@@ -95,7 +95,7 @@ export class ViewMediaTool {
       };
     }
     const absolute = guard.resolveSafe(relative);
-    const size = await ViewMediaTool.fileSize(absolute);
+    const size = await this.fileSize(absolute);
     if (size === undefined) {
       return {
         callId: call.id,
@@ -316,7 +316,7 @@ export class ViewMediaTool {
    * @param absolute 绝对路径。
    * @returns 字节数；读取失败时为 `undefined`。
    */
-  private static async fileSize(absolute: string): Promise<number | undefined> {
+  private async fileSize(absolute: string): Promise<number | undefined> {
     try {
       return (await stat(absolute)).size;
     } catch {

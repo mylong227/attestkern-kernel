@@ -46,7 +46,7 @@ export class ShellInteractiveExecutor {
     return new Promise<InteractiveRunOutcome>((resolve, reject) => {
       let child: ChildProcess;
       try {
-        child = ShellInteractiveExecutor.spawnChild(bin, args, options);
+        child = this.spawnChild(bin, args, options);
       } catch (error) {
         reject(error instanceof Error ? error : new Error(String(error)));
         return;
@@ -122,7 +122,7 @@ export class ShellInteractiveExecutor {
    * @param options 执行参数。
    * @returns 子进程实例；spawn 同步失败时抛出。
    */
-  private static spawnChild(
+  private spawnChild(
     bin: string,
     args: readonly string[],
     options: InteractiveRunOptions,

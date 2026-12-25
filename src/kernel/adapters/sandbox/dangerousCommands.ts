@@ -49,7 +49,7 @@ export class DangerousCommands {
    * 构造时从单一真源 JSON 载入规则；JSON 缺失 / 非法 / 结构不符即抛错（fail-closed）。
    */
   public constructor() {
-    const rules = DangerousCommands.loadRules();
+    const rules = this.loadRules();
     this.patterns = rules.patterns;
     this.flagSets = rules.flagSets;
   }
@@ -224,7 +224,7 @@ export class DangerousCommands {
    * @returns 已校验的短语表与旗标集。
    * @throws Error 文件不可读、非法 JSON 或结构不符时抛出（fail-closed）。
    */
-  private static loadRules(): DangerousRules {
+  private loadRules(): DangerousRules {
     const here = dirname(fileURLToPath(import.meta.url));
     const jsonPath = join(here, 'dangerous-commands.json');
     const raw = readFileSync(jsonPath, 'utf8');

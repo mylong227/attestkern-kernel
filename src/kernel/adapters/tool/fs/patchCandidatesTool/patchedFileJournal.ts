@@ -166,7 +166,7 @@ export class PatchedFileJournal {
       return 'skipped';
     }
     const absolute = resolve(this.root, entry.target);
-    const raw = await PatchedFileJournal.readOrUndefined(absolute);
+    const raw = await this.readOrUndefined(absolute);
     const current = raw === undefined ? undefined : TextBom.strip(raw);
     if (current !== entry.patched) {
       // 内容既不是候选写入的、也不是原文：别人改过（或已恢复），绝不再碰。
@@ -195,7 +195,7 @@ export class PatchedFileJournal {
    * @param absolute 绝对路径。
    * @returns 内容或 undefined。
    */
-  private static async readOrUndefined(absolute: string): Promise<string | undefined> {
+  private async readOrUndefined(absolute: string): Promise<string | undefined> {
     try {
       return await readFile(absolute, 'utf8');
     } catch {

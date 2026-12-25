@@ -86,7 +86,7 @@ export class AuthorizationLedger {
     this.tokens.clear();
     this.seenIds.clear();
     // 先取签名再读：读期间别的进程若追加，下一次 reloadIfChanged 会因签名变化再重放。
-    this.signature = AuthorizationLedger.signatureOf(this.path);
+    this.signature = this.signatureOf(this.path);
     if (!existsSync(this.path)) return;
     const path = this.path;
     JsonlLines.forEach(path, (line) => {
@@ -135,7 +135,7 @@ export class AuthorizationLedger {
    * @param path 台账路径。
    * @returns 签名字符串或 undefined。
    */
-  private static signatureOf(path: string): string | undefined {
+  private signatureOf(path: string): string | undefined {
     try {
       const info = statSync(path);
       return `${String(info.size)}:${String(info.mtimeMs)}`;
@@ -149,7 +149,7 @@ export class AuthorizationLedger {
    * @returns 无返回值。
    */
   private reloadIfChanged(): void {
-    if (AuthorizationLedger.signatureOf(this.path) === this.signature) return;
+    if (this.signatureOf(this.path) === this.signature) return;
     this.replay();
   }
 
@@ -308,6 +308,6 @@ export class AuthorizationLedger {
    */
   private append(entry: AuthorizationEntry): void {
     this.appender.appendSync(JSON.stringify(entry));
-    this.signature = AuthorizationLedger.signatureOf(this.path);
+    this.signature = this.signatureOf(this.path);
   }
 }

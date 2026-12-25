@@ -54,7 +54,7 @@ export class GraphStore {
       }
       const id = file.slice(0, -'.json'.length);
       try {
-        const def = GraphStore.readBounded(join(dir, file));
+        const def = this.readBounded(join(dir, file));
         out.push({ id, name: def.name ?? id, stepCount: def.steps?.length ?? 0 });
       } catch {
         // 坏文件 / 超大文件跳过：不污染列表，也不静默覆盖（由 get 显式暴露错误）。
@@ -77,7 +77,7 @@ export class GraphStore {
     if (!existsSync(path)) {
       return undefined;
     }
-    return GraphStore.readBounded(path);
+    return this.readBounded(path);
   }
 
   /**
@@ -86,7 +86,7 @@ export class GraphStore {
    * @param path 图文件路径
    * @returns 解析后的工作流定义
    */
-  private static readBounded(path: string): WorkflowDef {
+  private readBounded(path: string): WorkflowDef {
     const size = statSync(path).size;
     if (size > MAX_GRAPH_BYTES) {
       throw new AttestError(ErrorCode.LIMIT_EXCEEDED, 

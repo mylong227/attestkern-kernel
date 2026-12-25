@@ -79,7 +79,7 @@ export class WorkerCapabilityBroker {
     // + 体积上限 fail-closed，与原 SafeFs.safeReadFile 逐条同义。
     let result: SafeReadResult;
     try {
-      result = WorkerCapabilityBroker.readCapped(
+      result = this.readCapped(
         new WorkspaceGuard(this.workspaceRoot).resolveSafe(path),
         PluginWorkerLimits.CAPABILITY_READ_MAX_BYTES,
       );
@@ -98,7 +98,7 @@ export class WorkerCapabilityBroker {
    * @param maxBytes 本次调用的体积上限。
    * @returns 读取结果（不抛 IO 错误，失败走 `ok:false`）。
    */
-  private static readCapped(absolutePath: string, maxBytes: number): SafeReadResult {
+  private readCapped(absolutePath: string, maxBytes: number): SafeReadResult {
     if (!existsSync(absolutePath)) {
       return { ok: false, error: `文件不存在` };
     }

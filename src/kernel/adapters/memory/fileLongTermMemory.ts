@@ -251,7 +251,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
         if (guard) {
           const line = this.codec.encode(JSON.stringify(governed));
           guard();
-          FileLongTermMemory.ensureTrailingNewline(this.path);
+          this.ensureTrailingNewline(this.path);
           appendFileSync(this.path, line + '\n', { mode: 0o600 });
         }
         this.graph?.ingest(governed, this.clock());
@@ -265,7 +265,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
   }) as (value: unknown) => value is MemoryFact;
 
   /** 崩溃留下的半截行必须隔离，不能截掉末尾恰好没有换行的完整记录。 */
-  private static ensureTrailingNewline(path: string): void {
+  private ensureTrailingNewline(path: string): void {
     if (!existsSync(path)) return;
     const size = statSync(path).size;
     if (size === 0) return;

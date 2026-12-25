@@ -67,9 +67,10 @@ export class StagingWorkspace {
         mode: constants.COPYFILE_FICLONE,
         filter: (source: string) => !StagingWorkspace.EXCLUDED_DIRS.has(basename(source)),
       });
-      await StagingWorkspace.copyIfPresent(root, path, 'dist');
-      StagingWorkspace.linkIfPresent(root, path, 'node_modules');
-      return new StagingWorkspace(path);
+      const workspace = new StagingWorkspace(path);
+      await workspace.copyIfPresent(root, path, 'dist');
+      workspace.linkIfPresent(root, path, 'node_modules');
+      return workspace;
     } catch (error) {
       await rm(path, { recursive: true, force: true }).catch(() => undefined);
       throw error;
@@ -116,7 +117,7 @@ export class StagingWorkspace {
    * @param name 目录名（`dist`）。
    * @returns 无返回值。
    */
-  private static async copyIfPresent(root: string, staging: string, name: string): Promise<void> {
+  private async copyIfPresent(root: string, staging: string, name: string): Promise<void> {
     const source = join(root, name);
     if (!existsSync(source)) return;
     await cp(source, join(staging, name), {
@@ -133,7 +134,7 @@ export class StagingWorkspace {
    * @param name 目录名（`node_modules`）。
    * @returns 无返回值。
    */
-  private static linkIfPresent(root: string, staging: string, name: string): void {
+  private linkIfPresent(root: string, staging: string, name: string): void {
     const source = join(root, name);
     if (!existsSync(source)) return;
     const destination = join(staging, name);

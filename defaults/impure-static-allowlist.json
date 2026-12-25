@@ -96,30 +96,6 @@
   ],
   "ioMembers": [
     {
-      "file": "src/kernel/adapters/browser/chromeProcess.ts",
-      "class": "ChromeProcess",
-      "members": ["endpointFromActivePort"],
-      "owner": "tools",
-      "reason": "从浏览器的活动端口文件读取调试端点",
-      "removeWhen": "浏览器实例接管端口文件读取"
-    },
-    {
-      "file": "src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts",
-      "class": "DiskCachedEmbeddingAdapter",
-      "members": ["writeBytesAtomically"],
-      "owner": "context-memory",
-      "reason": "将向量缓存写入临时文件后原子替换",
-      "removeWhen": "缓存实例注入原子写入器"
-    },
-    {
-      "file": "src/kernel/adapters/media/gifFrameExtractor.ts",
-      "class": "GifFrameExtractor",
-      "members": ["fileSize"],
-      "owner": "tools",
-      "reason": "提帧前查询文件大小",
-      "removeWhen": "媒体读取器统一执行大小检查"
-    },
-    {
       "file": "src/kernel/adapters/media/pathBinaryResolver.ts",
       "class": "PathBinaryResolver",
       "members": ["forEnvironment"],
@@ -128,73 +104,9 @@
       "removeWhen": "装配层显式提供平台和探测函数"
     },
     {
-      "file": "src/kernel/adapters/memory/aesGcmTextCodec.ts",
-      "class": "AesGcmTextCodec",
-      "members": ["readKeyFile"],
-      "owner": "context-memory",
-      "reason": "从密钥文件装入编解码材料",
-      "removeWhen": "启动层提供密钥读取器并保留错误处理"
-    },
-    {
-      "file": "src/kernel/adapters/memory/fileLongTermMemory.ts",
-      "class": "FileLongTermMemory",
-      "members": ["ensureTrailingNewline"],
-      "owner": "context-memory",
-      "reason": "追加前检查文件尾部换行",
-      "removeWhen": "记忆存储实例接管尾部检查"
-    },
-    {
-      "file": "src/kernel/adapters/sandbox/containerSandbox.ts",
-      "class": "ContainerSandbox",
-      "members": ["probeServer"],
-      "owner": "policy-safety",
-      "reason": "限时探测容器服务是否可用",
-      "removeWhen": "沙箱实例注入容器服务探测器"
-    },
-    {
-      "file": "src/kernel/adapters/sandbox/dangerousCommands.ts",
-      "class": "DangerousCommands",
-      "members": ["loadRules"],
-      "owner": "policy-safety",
-      "reason": "加载命令风险规则文件",
-      "removeWhen": "策略装配时注入规则来源并验证缺配置拒绝"
-    },
-    {
-      "file": "src/kernel/adapters/sandbox/linuxLandlockSandbox.ts",
-      "class": "LinuxLandlockSandbox",
-      "members": ["defaultSecurityFsReadable", "defaultHelperExecutable"],
-      "owner": "policy-safety",
-      "reason": "检查安全文件系统读取权限和辅助程序执行权限",
-      "removeWhen": "Linux 后端显式注入权限探测器"
-    },
-    {
-      "file": "src/kernel/adapters/tool/fs/globTool.ts",
-      "class": "GlobTool",
-      "members": ["normalizeSubdir"],
-      "owner": "tools",
-      "reason": "查询搜索子目录是否存在",
-      "removeWhen": "工具实例注入工作区目录探测器"
-    },
-    {
-      "file": "src/kernel/adapters/tool/fs/grepTool.ts",
-      "class": "GrepTool",
-      "members": ["readText", "resolveScope"],
-      "owner": "tools",
-      "reason": "确定检索范围并读取目标文本",
-      "removeWhen": "检索实例接管路径校验和限量读取"
-    },
-    {
-      "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/patchedFileJournal.ts",
-      "class": "PatchedFileJournal",
-      "members": ["readOrUndefined"],
-      "owner": "tools",
-      "reason": "读取补丁前文件内容，区分不存在和读取失败",
-      "removeWhen": "补丁事务接管文件读取"
-    },
-    {
       "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
       "class": "StagingWorkspace",
-      "members": ["create", "copyIfPresent", "linkIfPresent"],
+      "members": ["create"],
       "owner": "tools",
       "reason": "创建暂存目录并复制或链接文件",
       "removeWhen": "暂存实例接管目录和工件生命周期"
@@ -210,34 +122,10 @@
     {
       "file": "src/kernel/adapters/tool/media/viewMediaTool.ts",
       "class": "ViewMediaTool",
-      "members": ["fileSize", "readHead"],
+      "members": ["readHead"],
       "owner": "tools",
       "reason": "读取文件大小和头部用于媒体识别",
       "removeWhen": "媒体适配器接管大小与限量读取"
-    },
-    {
-      "file": "src/kernel/adapters/tool/shell/shellInteractiveExecutor.ts",
-      "class": "ShellInteractiveExecutor",
-      "members": ["spawnChild"],
-      "owner": "tools",
-      "reason": "启动交互式子进程",
-      "removeWhen": "执行器实例注入子进程启动器"
-    },
-    {
-      "file": "src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts",
-      "class": "GitWorkspaceSnapshot",
-      "members": ["hasLinkInPath", "git", "gitBytes"],
-      "owner": "tools",
-      "reason": "检测路径中的链接并调用 Git 获取文本及字节",
-      "removeWhen": "快照实例接管链接检查和 Git 调用"
-    },
-    {
-      "file": "src/kernel/autonomy/graphStore.ts",
-      "class": "GraphStore",
-      "members": ["readBounded"],
-      "owner": "extensions-autonomy",
-      "reason": "按大小限制读取工作流图",
-      "removeWhen": "图存储实例接管有界读取"
     },
     {
       "file": "src/kernel/autonomy/workflowIsolation.ts",
@@ -256,17 +144,9 @@
       "removeWhen": "工作流实例接管快照读取"
     },
     {
-      "file": "src/kernel/config/configFile.ts",
-      "class": "ConfigFile",
-      "members": ["realOrResolve", "bundlePatchFiles"],
-      "owner": "composition",
-      "reason": "解析真实路径并收集配置补丁文件",
-      "removeWhen": "配置入口统一提供路径与文件读取器"
-    },
-    {
       "file": "src/kernel/config/workspaceTrustStore.ts",
       "class": "WorkspaceTrustStore",
-      "members": ["normalize", "sweepStaleTemps"],
+      "members": ["normalize"],
       "owner": "composition",
       "reason": "规范化信任路径并清理过期临时文件",
       "removeWhen": "授权存储实例接管路径和清理操作"
@@ -288,44 +168,12 @@
       "removeWhen": "评测实例接管材料写入和 Git 操作"
     },
     {
-      "file": "src/kernel/plugin/pluginBundler.ts",
-      "class": "PluginBundler",
-      "members": ["downgradeSelfDeclaredTrust", "installPayload"],
-      "owner": "extensions-autonomy",
-      "reason": "写入插件载荷并降低清单自报的信任级别",
-      "removeWhen": "安装器接管写入和信任降级并保持拒绝语义"
-    },
-    {
       "file": "src/kernel/plugin/pluginProfileStore.ts",
       "class": "PluginProfileStore",
       "members": ["applyProfile"],
       "owner": "extensions-autonomy",
       "reason": "应用插件配置文件",
       "removeWhen": "配置存储实例接管文件操作"
-    },
-    {
-      "file": "src/kernel/plugin/pluginRegistry.ts",
-      "class": "PluginRegistry",
-      "members": ["copyDirRecursive"],
-      "owner": "extensions-autonomy",
-      "reason": "递归复制插件目录",
-      "removeWhen": "安装实例接管有界目录复制"
-    },
-    {
-      "file": "src/kernel/plugin/worker/workerCapabilityBroker.ts",
-      "class": "WorkerCapabilityBroker",
-      "members": ["readCapped"],
-      "owner": "extensions-autonomy",
-      "reason": "按限额读取 worker 文件",
-      "removeWhen": "能力代理实例接管限量读取"
-    },
-    {
-      "file": "src/kernel/receipts/authorizationLedger.ts",
-      "class": "AuthorizationLedger",
-      "members": ["signatureOf"],
-      "owner": "audit-receipts",
-      "reason": "读取授权账本文件元数据判断是否失效",
-      "removeWhen": "账本实例注入文件元数据读取器"
     },
     {
       "file": "src/kernel/security/delegationTrustRegistry.ts",
@@ -342,14 +190,6 @@
       "owner": "kernel-util",
       "reason": "按文件探测随包默认配置所在根目录",
       "removeWhen": "启动层明确提供包根和探测器"
-    },
-    {
-      "file": "src/kernel/util/concurrency/fileLock.ts",
-      "class": "FileLock",
-      "members": ["writeText", "readTokenNumber", "readOwnerAt"],
-      "owner": "kernel-util",
-      "reason": "写锁文件并读取令牌与持有者",
-      "removeWhen": "锁实例接管文件操作并验证排他和释放顺序"
     },
     {
       "file": "src/kernel/util/pathLock.ts",

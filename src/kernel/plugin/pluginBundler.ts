@@ -375,7 +375,7 @@ export class PluginBundler {
 
     // 还原插件目录（仅 plugins/ 前缀的条目）：CR2 H1 载荷完整性、CR2 M18 staging、CR3 换入顺序，
     // 详见 `installPayload`。
-    const installed = PluginBundler.installPayload(entries, manifest.plugins, options.pluginsDir, publisherAnchored);
+    const installed = this.installPayload(entries, manifest.plugins, options.pluginsDir, publisherAnchored);
 
     // 写入补丁层（config 覆盖），供运行时合并
     const patchDir = join(options.workspaceDir, '.attestkern', 'bundle-patches');
@@ -401,7 +401,7 @@ export class PluginBundler {
    * @param manifestPath 载荷内插件清单路径。
    * @returns 无返回值。
    */
-  private static downgradeSelfDeclaredTrust(manifestPath: string): void {
+  private downgradeSelfDeclaredTrust(manifestPath: string): void {
     if (!existsSync(manifestPath)) return;
     let parsed: unknown;
     try {
@@ -433,7 +433,7 @@ export class PluginBundler {
    * @param publisherAnchored 发布者公钥是否命中调用方的信任清单。
    * @returns 本次安装的插件名列表。
    */
-  private static installPayload(
+  private installPayload(
     entries: readonly ZipEntry[],
     refs: readonly BundlePluginRef[],
     pluginsDir: string,
@@ -512,7 +512,7 @@ export class PluginBundler {
       // 自家产物恒带 source，拒绝会误伤正常 pack→unpack），但绝不放行进进程内执行。
       if (!publisherAnchored) {
         for (const pluginName of installed) {
-          PluginBundler.downgradeSelfDeclaredTrust(join(stagingRoot, pluginName, 'attestkern.plugin.json'));
+          this.downgradeSelfDeclaredTrust(join(stagingRoot, pluginName, 'attestkern.plugin.json'));
         }
       }
       for (const pluginName of installed) {
