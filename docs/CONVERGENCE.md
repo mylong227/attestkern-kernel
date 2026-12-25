@@ -282,7 +282,7 @@ npm run verify:types && npm run verify:static && npm run verify:surface && npm r
 - 测试侧：`maintenanceRunner.test.ts` 的 schedule 用例不再在 fake interval 中同步触发整个维护巡检，只记录周期并补测无配置段时取 env 间隔；避免并行负载下巡检 I/O 放大造成的 30 秒超时。未调整任何超时或覆盖率门槛。
 - `npm run arch:update` 同步了 `docs/ARCHITECTURE.md` 依赖快照（3,248 个源码文件、运行时与含类型图均 0 环、跨层违规 0）；`defaults/v8-ignore-index.json` 仅重定位 2 行因注释/import 变动漂移的豁免位置，条数不变（334）。
 - 2026-12-24 18:42–18:55 在本树运行完整 `npm run verify`，整链退出 **0**（默认并行，日志 `.tmp/verify-post-facades.log`）。类型与静态（boundary/arch/style/god/maturity/wiring/offpath/test:hygiene/drift 20 项均过）、build、一致性 75 项确认 39 个预期失败、16 个变异全部 KILLED 且删守卫反向检查通过；常规测试 1,113 个文件、8,039 项通过、3 项跳过（耗时 561.14 秒）；语句 99.40%、分支 98.02%、函数 99.06%、行 99.64%；压力测试 9 个文件 24 项通过（20.64 秒）；`verify:surface` 通过，稳定 SDK 60 个符号、613 条声明与快照一致。测试总数较上一基线少 1 项，是退役 facade 的重复探针与 identity 断言随文件删除，未删其他行为用例；后续已补回被误删的 `foundation/concurrency/pendingRequests/pendingEntry.ts` 探针（util harness 由 172→165），该单文件定向重跑 3 个入口 harness 退出 0，未改变行为覆盖要求。
-- 仍未完成（需发布或外部输入）：`alpha.66` 仅为候选提交 `900ef1bf`，未发布、未打 tag；5.5 的四个公开子路径与旧导入全部保留，兼容期未开始；6.3 的 PR 复核 2026-12-24 再次查询 GitHub，仍为 20 个 PR（#1 早于架构改造、其余 19 个为依赖或 CI 更新），真实功能样本仍为 0。
+- 合并后状态（2026-12-25）：上游已于 2026-12-24 发布 `alpha.66`，`v0.1.0-alpha.66` 标签指向 `1da48bdb`，registry 回读 `alpha` → `0.1.0-alpha.66`、`latest` → `0.1.0-alpha.63`。本地 `git pull` 以合并提交 `9fd7fa1b` 纳入上游发布提交，原生二进制采用已发布标签中的版本，保留本轮内部清理。官方发布说明已声明部分旧入口自 `alpha.66` 进入弃用期，仍须保留完整 minor；全部公开子路径和旧导入未移除（5.5 仍未完成，最早移除版本未定）。6.3 的 PR 复核 2026-12-24 再次查询 GitHub，仍为 20 个 PR（#1 早于架构改造、其余 19 个为依赖或 CI 更新），真实功能样本仍为 0。
 
 ### 运行时核心与基础层解耦
 

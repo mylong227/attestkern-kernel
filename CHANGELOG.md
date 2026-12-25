@@ -1,3 +1,16 @@
+## Unreleased
+
+### 旧入口弃用公告
+
+> 草案，待发布：本草案仅列尚未公告的旧入口，尚未生效。前五组替代已由 `0.1.0-alpha.63` 提供，但弃用公告尚未发布。公告随后续正式版本发布生效后，这些入口进入弃用期，并至少保留一个完整的 minor 版本；移除时间另行公告。`alpha.66` 已正式发布的弃用声明见下方该版本发布说明。
+
+| 原用法 | 推荐用法 | 何时可迁移 |
+| --- | --- | --- |
+| `/adapters` 的 `JsonlStorage`、`MemoryStorage`、`MockModel`、`SilentEventPort` | 顶层同名导出 | alpha.63 已提供 |
+| `/contracts` 的 `AttestError`、`ModelPort`、`ToolPort`、`ApprovalPort`、`StoragePort` | 顶层同名导出 | alpha.63 已提供 |
+| `/contracts` 的 `PendingRequest`、`MemoryExtractorPort`、`McpInputRequest` | 分别从 `AgentResult.pendingRequests`、`ResolvedConfig.memoryExtractor` 和 `McpMrtrResumeBridge.resolve` 参数推导 | alpha.63 已提供 |
+| `/contracts` 的 `McpTaskRecord` 和 `/protocols` 的 `McpTaskLoop`、`McpMrtrResumeBridge` | `/mcp` 同名导出 | alpha.63 已提供 |
+| `/protocols` 的 `McpProtocol`、`McpApprovalInputHandler`、`McpAskUserInputHandler`、`McpCompositeInputHandler` | `/mcp` 同名导出 | alpha.63 已提供 |
 ## 0.1.0-alpha.66 — 2026-12-24
 
 > 发布回执（2026-12-24）：registry 回读 `alpha` → `0.1.0-alpha.66`；`latest` → `0.1.0-alpha.63`。
