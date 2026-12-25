@@ -71,9 +71,9 @@ test('ProfileLoader.find：未注入 userHome 时回落归属根（仍能按名�
   assert.equal(loader.find(join(root, 'proj'), 'ci'), projectProfile);
 });
 
-test('ProfileLoader.load：读取 + BOM + 键别名归一化', () => {
+test('ProfileLoader.load：读取 + BOM，只接受规范键', () => {
   const loader = new ProfileLoader();
-  const file = writeJson(join(root, 'profiles', 'dev.json'), { max_steps: 3, model: 'm' }, true);
+  const file = writeJson(join(root, 'profiles', 'dev.json'), { maxSteps: 3, model: 'm' }, true);
   assert.deepEqual(loader.load(file), { maxSteps: 3, model: 'm' });
 });
 

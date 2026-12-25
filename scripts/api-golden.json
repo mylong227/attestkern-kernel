@@ -1642,31 +1642,6 @@
         "    readonly cacheGuard?: CacheGuardConfig | undefined;",
         "}"
       ],
-      "CrisprEditReport": [
-        "export interface CrisprEditReport {",
-        "    readonly applied: boolean;",
-        "    readonly skillName?: string;",
-        "    readonly semanticAddress: boolean;",
-        "    readonly rolledBack: boolean;",
-        "    readonly reason?: string;",
-        "}"
-      ],
-      "CrisprEditSpec": [
-        "export interface CrisprEditSpec {",
-        "    readonly target: string;",
-        "    readonly patch: (instructions: string) => string;",
-        "    readonly differentialTest?: (original: Skill, patched: Skill) => boolean;",
-        "    readonly addressThreshold?: number;",
-        "}"
-      ],
-      "CRISPRSkillEditorPort": [
-        "export interface CRISPRSkillEditorPort {",
-        "    edit(spec: CrisprEditSpec): CrisprEditReport;",
-        "    queue(spec: CrisprEditSpec): void;",
-        "    flush(): readonly CrisprEditReport[];",
-        "    appliedCount(): number;",
-        "}"
-      ],
       "CtaAttestationBuilderPort": [
         "export interface CtaAttestationBuilderPort {",
         "    build(input: BuildTaintAttestationInput): TaintAttestation;",
@@ -3978,7 +3953,6 @@
         "    readonly reviewerModel?: ModelPort | undefined;",
         "    readonly embedding?: EmbeddingPort | undefined;",
         "    readonly skillRegistry: SkillRegistryPort;",
-        "    readonly crispr?: CRISPRSkillEditorPort | undefined;",
         "    readonly capabilityStack?: CapabilityStack | undefined;",
         "    readonly mediaStack?: MediaStack | undefined;",
         "    readonly pluginStack?: PluginStackHandle | undefined;",

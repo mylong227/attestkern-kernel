@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-25",
   "metrics": {
     "pkg.subpaths": {
       "max": 14,
@@ -19,7 +19,7 @@
       "note": "未走 ConfigSections 分区的 runtime.config 直读（AST，目标 0）。"
     },
     "config.fields": {
-      "max": 132,
+      "max": 131,
       "note": "理由：B+闭环落地：新增 AuthZEN 运行期配置与 longTermMemoryScope（3 个配置字段）、官方 MCP 2026-07-28 conformance 实机 runner/固定哈希基线、eval 公开类型与证据重绑定；源码/脚本行数、4 个导出类与 verify 第 7 段无法回到旧预算，原预算不可达"
     },
     "core.turnWiringFields": {
@@ -43,7 +43,7 @@
       "note": "读源码文本做断言的测试文件数（目标 0）。"
     },
     "tests.v8Ignores": {
-      "max": 358,
+      "max": 334,
       "note": "阶段 5.7 按无豁免对照、回归用例和占位函数清理结果收紧上限。复核方法见 ADR-008。"
     },
     "tests.v8IgnoreUnindexed": {
@@ -59,7 +59,7 @@
       "note": "理由：阶段2步骤5 不纯静态服务机检新增 impure:static:check 叶子检查（并入 verify:surface，拦新增未登记隐藏 I/O/可变状态）；此前 verify 新增 mutation:gate 叶子检查；步骤7 consumer 机检新增 config:consumer:check 叶子检查（并入 verify:surface，真实门禁拦孤儿字段），旧值不可达"
     },
     "reach.indexUnreachableLines": {
-      "max": 32532,
+      "max": 31969,
       "note": "阶段5移除 10 个无生产调用方的内部转发文件，按实际不可达行数下调上限。"
     }
   }

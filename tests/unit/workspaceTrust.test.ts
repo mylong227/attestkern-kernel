@@ -71,11 +71,12 @@ test('WorkspaceTrust：trusted 模式保留权威键，但降权值仍被策略�
   assert.equal('approval' in filtered, false, 'approval=auto 属策略地板，信任也不放行');
 });
 
-test('WorkspaceTrust：别名键按规范键过滤（base_url ⇒ baseUrl）', () => {
+test('WorkspaceTrust：restricted 删除规范权威键，旧别名不再需要别名特判', () => {
   const filtered = WorkspaceTrust.filter(
-    { base_url: 'https://gw.internal/v1' } as unknown as Record<string, never>,
+    { baseUrl: 'https://gw.internal/v1' } as unknown as Record<string, never>,
     'project',
     decisionOf('restricted'),
   ) as Record<string, unknown>;
-  assert.equal('base_url' in filtered, false, '别名形态不得绕过权威键过滤');
+  assert.equal('baseUrl' in filtered, false, '规范权威键必须被删除');
+  assert.deepEqual(Object.keys(filtered), []);
 });

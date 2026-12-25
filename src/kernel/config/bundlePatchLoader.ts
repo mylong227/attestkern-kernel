@@ -13,7 +13,6 @@ import type { BundlePatchReader } from '../../contracts/ports/config/bundlePatch
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { ConfigValidation } from './configError/configValidation.ts';
-import { ConfigKeyAliases } from './configKeyAliases.ts';
 
 /** Bundle 补丁层加载器（无状态，依赖来自构造参数）。 */
 export class BundlePatchLoader {
@@ -36,11 +35,9 @@ export class BundlePatchLoader {
         if (typeof patch.key !== 'string') {
           continue;
         }
-        // 回写用规范键（别名键经 normalizeConfig 归一后取值，否则补丁被静默丢弃）。
-        const canonicalKey = ConfigKeyAliases.canonical(patch.key);
         try {
-          const single = ConfigValidation.normalizeConfig({ [canonicalKey]: patch.value });
-          out[canonicalKey] = (single as Record<string, unknown>)[canonicalKey];
+          const single = ConfigValidation.normalizeConfig({ [patch.key]: patch.value });
+          out[patch.key] = (single as Record<string, unknown>)[patch.key];
         } catch (error) {
           const reason = ErrorMessage.of(error);
           process.stderr.write(

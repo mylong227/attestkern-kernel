@@ -48,12 +48,14 @@ const assertConfigError = (run: () => void, needle: string): void => {
 // normalizeConfig / 未知键自愈
 // ---------------------------------------------------------------------------
 
-test('normalizeConfig：空对象合法，键别名归一到规范键', () => {
+test('normalizeConfig：空对象合法，规范键归一往返，旧别名 fail-closed', () => {
   assert.deepEqual(ConfigValidation.normalizeConfig({}), {});
   assert.deepEqual(
-    ConfigValidation.normalizeConfig({ max_steps: 7, base_url: 'https://x/v1' }),
+    ConfigValidation.normalizeConfig({ maxSteps: 7, baseUrl: 'https://x/v1' }),
     { maxSteps: 7, baseUrl: 'https://x/v1' },
   );
+  assertConfigError(() => ConfigValidation.normalizeConfig({ max_steps: 7 }), '未知配置项');
+  assertConfigError(() => ConfigValidation.normalizeConfig({ base_url: 'https://x/v1' }), '未知配置项');
 });
 
 test('normalizeConfig：值为 undefined 的键被丢弃（不当作非法值）', () => {
@@ -682,14 +684,15 @@ test('loadBundlePatchLayer：目录不存在返回空层', () => {
   assert.deepEqual(ConfigError.loadBundlePatchLayer(join(root, 'absent')), {});
 });
 
-test('loadBundlePatchLayer：别名键回写为规范键；非法键/非字符串键跳过并告警', () => {
+test('loadBundlePatchLayer：规范键写入补丁层；旧别名/非法键/非字符串键跳过并告警', () => {
   const dir = join(root, '.attestkern', 'bundle-patches');
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, 'a.json'),
     JSON.stringify({
       patches: [
-        { key: 'max_steps', value: 9 },
+        { key: 'maxSteps', value: 9 },
+        { key: 'max_steps', value: 7 },
         { key: 'nopeKey', value: 1 },
         { key: 42, value: 1 },
       ],
@@ -699,7 +702,7 @@ test('loadBundlePatchLayer：别名键回写为规范键；非法键/非字符�
   const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
   try {
     const layer = ConfigError.loadBundlePatchLayer(root) as unknown as Record<string, unknown>;
-    assert.deepEqual(layer, { maxSteps: 9 }, '别名补丁必须按规范键生效（否则会静默丢失）');
+    assert.deepEqual(layer, { maxSteps: 9 }, '规范键补丁生效，旧别名不进入运行配置');
     const told = stderr.mock.calls.map((call) => String(call[0])).join('');
     assert.ok(told.includes('忽略非法配置项: nopeKey'), `告警应点名被跳过的键，实际：${told}`);
     assert.ok(told.includes('原因：'), '告警必须说出为什么被跳过');

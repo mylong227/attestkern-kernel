@@ -4,7 +4,6 @@ import { CapabilityConfigValidator } from "../capabilityConfigValidator.ts";
 import { CapFlowConfigValidator } from "../capflowConfigValidator.ts";
 import { NUMBER_FIELDS } from "../configFieldSpecs.ts";
 import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
-import { ConfigKeyAliases } from "../configKeyAliases.ts";
 import { ContextPolicyConfigValidator } from "../contextPolicyConfigValidator.ts";
 import { decisionEngineConfigValidator } from "../decisionEngineConfigValidator.ts";
 import { interjectionConfigValidator } from "../interjectionConfigValidator.ts";
@@ -368,14 +367,14 @@ export class ConfigValidation {
     return previous[right.length] as number;
   }
 
-  /** 把任意层原始对象归一化为标准 FileConfig（别名映射 + 类型/枚举校验 + 未知 key 拦截）。 */
+  /** 把任意层原始对象归一化为标准 FileConfig（类型/枚举校验 + 未知 key 拦截）。 */
   public static normalizeConfig(raw: Record<string, unknown>): FileConfig {
     const out: Record<string, unknown> = {};
     for (const [rawKey, value] of Object.entries(raw)) {
       if (value === undefined) {
         continue;
       }
-      const key = ConfigKeyAliases.canonical(rawKey);
+      const key = rawKey;
       if (!KNOWN_KEYS.has(key)) {
         // 报错必须**可行动**：点名非法键 + 给出合法键出口（此前只有前半句，用户无处可查）；
         // M118 起再附 did-you-mean（编辑距离 ≤2 的最接近合法键——typo 一眼可修）。

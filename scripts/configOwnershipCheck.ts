@@ -44,7 +44,7 @@ export class ConfigOwnershipCheck {
       if (row.length === 6 && nameOf(row[2]!) !== (mapping.get(key) ?? '—')) issues.push(key + ' 文件组不符');
       issues.push(...this.field(row));
     }
-    issues.push(...this.environment(document, environmentNames), ...this.defaults(document), ...this.aliases(document));
+    issues.push(...this.environment(document, environmentNames), ...this.defaults(document));
     return issues;
   }
 
@@ -58,7 +58,6 @@ export class ConfigOwnershipCheck {
   private field(row: Row): string[] {
     const key = nameOf(row[0]!);
     if (!/\S+ [ABCD]$/u.test(row[1] ?? '') || !row.at(-3)) return [key + ' 缺归属或来源'];
-    if (key === 'crispr' && row.at(-2)?.includes('未定位到消费') && row.at(-1) === '—') return [];
     const issues: string[] = [];
     const consumers = links(row.at(-2)!);
     const tests = links(row.at(-1)!);
@@ -127,12 +126,6 @@ export class ConfigOwnershipCheck {
       }
     }
     return issues;
-  }
-
-  private aliases(document: string): string[] {
-    const table = rows(document, '旧键兼容');
-    const pairs = table.flatMap(row => nameOf(row[1]!).split('、').map(name => name + '=' + nameOf(row[0]!)));
-    return this.compare('别名', Array.from(this.facts('src/kernel/config/configKeyAliases.ts').pairs, pair => pair.join('=')), pairs);
   }
 
   private exists(path: string): boolean {

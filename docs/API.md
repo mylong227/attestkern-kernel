@@ -428,7 +428,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `workers` | 可选 | `WorkerRegistryPort \| undefined` |
 | `workspaceRoot` | 必填 | `string` |
 
-**`ResolvedConfig` 派生字段（22 个；生成自 `src/contracts/ports/config/resolvedConfig.ts`，此表由脚本生成勿手改）。仅组合根解析后存在、用户不可写；由 `ConfigFactory.build` 填充的端口/切片不是配置项，`extends RequiredConfig` 收紧的 `AttestConfig` 字段仍在上表，不重复计数：**
+**`ResolvedConfig` 派生字段（21 个；生成自 `src/contracts/ports/config/resolvedConfig.ts`，此表由脚本生成勿手改）。仅组合根解析后存在、用户不可写；由 `ConfigFactory.build` 填充的端口/切片不是配置项，`extends RequiredConfig` 收紧的 `AttestConfig` 字段仍在上表，不重复计数：**
 
 | 字段 | 必选 | 类型 |
 | --- | --- | --- |
@@ -439,7 +439,6 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `capabilityStack` | 可选 | `CapabilityStack \| undefined` |
 | `capflowAssessor` | 可选 | `CapFlowPort \| undefined` |
 | `capflowInheritedTask` | 可选 | `string \| undefined` |
-| `crispr` | 可选 | `CRISPRSkillEditorPort \| undefined` |
 | `discovery` | 必填 | `ToolDiscoveryPort` |
 | `embedding` | 可选 | `EmbeddingPort \| undefined` |
 | `hooks` | 可选 | `ToolHookRunnerPort \| undefined` |
@@ -455,7 +454,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `spiller` | 必填 | `ToolResultSpillerPort` |
 | `turnDiffTracker` | 可选 | `TurnDiffTrackerPort \| undefined` |
 
-**合计 132 个字段（110 个用户可写 + 22 个仅解析后存在）。**
+**合计 131 个字段（110 个用户可写 + 21 个仅解析后存在）。**
 
 **已迁移配置切片（30 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
 

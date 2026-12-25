@@ -28,7 +28,6 @@ WorkspaceTrustIgnoredKey,
 WorkspaceTrustSource,
 } from '../../contracts/ports/config/workspaceTrust.ts';
 import { ReportTexts } from '../util/api/reports.ts';
-import { ConfigKeyAliases } from './configKeyAliases.ts';
 import type { WorkspaceTrustResolveOptions } from "./workspaceTrust/workspaceTrustResolveOptions.ts";
 import { workspaceTrustResolver } from './workspaceTrustResolver.ts';
 export type { WorkspaceTrustResolveOptions } from "./workspaceTrust/workspaceTrustResolveOptions.ts";
@@ -246,7 +245,7 @@ export class WorkspaceTrust {
     // decision.ignored 仍保留为可读报告（键/来源/原因），但不作为安全性的唯一依据。
     const actual = layer as Record<string, unknown>;
     for (const [rawKey, value] of Object.entries(actual)) {
-      const canonical = ConfigKeyAliases.canonical(rawKey);
+      const canonical = rawKey;
       if (decision.mode === 'restricted' && canonical in AUTHORITY_SUMMARIES) {
         keys.add(canonical);
         // 2026-11-11 审计 P1：层里可能用**别名**存储（`base_url` / bundle 补丁层），
@@ -341,7 +340,7 @@ export class WorkspaceTrust {
   ): WorkspaceTrustIgnoredKey[] {
     const out: WorkspaceTrustIgnoredKey[] = [];
     for (const [rawKey, value] of Object.entries(layer)) {
-      const key = ConfigKeyAliases.canonical(rawKey);
+      const key = rawKey;
       if (!(key in AUTHORITY_SUMMARIES)) continue;
       const floor = POLICY_FLOOR[key];
       if (reason === 'policy-floor') {

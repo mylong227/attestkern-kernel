@@ -8,7 +8,6 @@ WorkspaceTrustIgnoredKey,
 WorkspaceTrustSource,
 } from '../../contracts/ports/config/workspaceTrust.ts';
 import { TextBom } from '../../foundation/textBom.ts';
-import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { dpapiConfig } from './dpapiConfig.ts';
 import type { WorkspaceTrustResolveOptions } from "./workspaceTrust/workspaceTrustResolveOptions.ts";
 import { WorkspaceTrustStore } from './workspaceTrustStore.ts';
@@ -149,7 +148,7 @@ export class WorkspaceTrustResolver {
       if (typeof entry !== 'object' || entry === null) continue;
       const record = entry as Record<string, unknown>;
       if (typeof record['key'] === 'string') {
-        out[ConfigKeyAliases.canonical(record['key'])] = record['value'];
+        out[record['key']] = record['value'];
       }
     }
     try {
@@ -179,10 +178,7 @@ export class WorkspaceTrustResolver {
   }
 
   /**
-   * 读取并归一化一层 JSON（BOM + 键别名 + DPAPI 解密）。
-   *
-   * 必须与 `ConfigFile.readStrict` 走同一条归一化：否则 BOM/`base_url`/`apiKeyDpapi`
-   * 会出现「实际加载了、决策没看见」的绕过（2026-10-22 评审实测）。
+   * 读取一层 JSON（BOM + DPAPI 解密），键名不做旧别名改写。
    * 缺失/非法返回 undefined；真正的 fail-closed 由随后的 `readStrict` 负责。
    * @param file 文件路径。
    * @returns 归一化后的对象或 undefined。
@@ -193,15 +189,11 @@ export class WorkspaceTrustResolver {
       return undefined;
     }
     try {
-      const canonical: Record<string, unknown> = {};
-      for (const [rawKey, value] of Object.entries(parsed)) {
-        canonical[ConfigKeyAliases.canonical(rawKey)] = value;
-      }
-      const opened = this.open(canonical as unknown as FileConfig) as unknown as Record<
+      const opened = this.open(parsed as unknown as FileConfig) as unknown as Record<
         string,
         unknown
       >;
-      return this.restoreDpapiDeclarations(opened, canonical);
+      return this.restoreDpapiDeclarations(opened, parsed);
     } catch {
       return undefined;
     }

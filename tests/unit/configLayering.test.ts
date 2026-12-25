@@ -4,8 +4,7 @@
  * 三条：
  *  1. **profile 的用户级查找跟随注入 home**：否则隔离实例（测试/宿主指定 userHomedir）
  *     会被真实 `~/.attestkern` 的机器级 profile 静默污染；
- *  2. **bundle 补丁的别名键落规范键**：旧实现校验后按原键回写 ⇒ `base_url` 取回 undefined，
- *     补丁被静默丢弃（文件与启动日志都像已应用）；
+ *  2. **bundle 补丁只接受规范键**：旧键别名已移除，规范键补丁生效，旧键按未知键 fail-closed 跳过；
  *  3. **空白数值 env 不是 0**：`ATTESTKERN_MAX_STEPS=" "` 曾走 `Number(' ') === 0`，而
  *     `maxSteps=0` 的语义是「不限步数」——引号写歪就把步数上限关掉（env 是最高层）。
  */
@@ -55,13 +54,16 @@ test('ProfileLoader：用户级 profile 只读注入的 home（不再回落到�
   );
 });
 
-test('bundle 补丁：别名键（base_url）按规范键落盘，不得静默丢弃', () => {
+test('bundle 补丁：规范键生效，旧别名键不再被接受', () => {
   const workspace = tempDir();
   const patches = join(workspace, '.attestkern', 'bundle-patches');
   mkdirSync(patches, { recursive: true });
   writeFileSync(
     join(patches, 'x.json'),
-    JSON.stringify({ patches: [{ key: 'base_url', value: 'https://gw.internal/v1' }] }),
+    JSON.stringify({ patches: [
+      { key: 'baseUrl', value: 'https://gw.internal/v1' },
+      { key: 'base_url', value: 'https://old.internal/v1' },
+    ] }),
     'utf8',
   );
   const layer = ConfigError.loadBundlePatchLayer(workspace) as Record<string, unknown>;
@@ -70,7 +72,7 @@ test('bundle 补丁：别名键（base_url）按规范键落盘，不得静默�
     'https://gw.internal/v1',
     `别名键必须落成规范键（实际：${JSON.stringify(layer)}）`,
   );
-  assert.equal('base_url' in layer, false, '不得留下无法被消费的原始别名键');
+  assert.equal('base_url' in layer, false, '旧别名不得进入配置层');
 });
 
 test('env 数值项：空白按未设置处理；非法十进制字面量 fail-closed', () => {

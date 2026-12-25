@@ -287,7 +287,7 @@ test('loadLayered：bundle 补丁层叠在 profile 之上、env 之下', () => {
   writeJson(join(workspace, '.attestkern', 'bundle-patches', 'a.json'), {
     patches: [
       { key: 'model', value: 'bundle' },
-      { key: 'base_url', value: 'https://gw.internal/v1' },
+      { key: 'baseUrl', value: 'https://gw.internal/v1' },
     ],
   });
 
@@ -296,7 +296,7 @@ test('loadLayered：bundle 补丁层叠在 profile 之上、env 之下', () => {
   ) as unknown as Record<string, unknown>;
 
   assert.equal(merged['model'], 'bundle', 'bundle 补丁覆盖 profile');
-  assert.equal(merged['baseUrl'], 'https://gw.internal/v1', '别名补丁按规范键生效');
+  assert.equal(merged['baseUrl'], 'https://gw.internal/v1', '规范键补丁生效');
   assert.equal(merged['reasoning'], 'low');
 });
 

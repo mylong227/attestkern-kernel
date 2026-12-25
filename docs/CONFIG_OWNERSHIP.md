@@ -200,7 +200,6 @@
 | `reviewerModel` | 模型 A | reviewModel 指定路由，缺省使用主模型 | [runtime](../src/kernel/composition/runtime.ts) 为审查工具选择模型 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `embedding` | 上下文 A | EmbeddingStackAssembly 按语义召回配置创建 | [repoMapInjector](../src/kernel/context/repoMapInjector.ts) 为语义召回提供向量 | [semanticRecallConfig](../tests/unit/semanticRecallConfig.test.ts) |
 | `skillRegistry` | 扩展 A | SkillStackAssembler 注册显式和可发现技能 | [capabilityStackAssembler](../src/kernel/config/capabilityStackAssembler.ts) 查找可用技能 | [capabilityRegistry](../tests/unit/capabilityRegistry.test.ts) |
-| `crispr` | 扩展 A | [已解析配置](../src/contracts/ports/config/resolvedConfig.ts)的可选类型 | — 内核未定位到消费，[保留兼容](#保留范围与移除条件)，SDK 拒绝传入 | — |
 | `capabilityStack` | 扩展 A | 按 capability.enabled 装配 | [configFactory](../src/kernel/config/configFactory.ts) 写入解析结果，[attestKernel](../src/kernel/bootstrap/attestKernel.ts) 通过 capabilities() 报告启用状态 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
 | `mediaStack` | 工具 A | MediaStackAssembler 按 media 配置装配 | [attestKernel](../src/kernel/bootstrap/attestKernel.ts) 向宿主暴露媒体能力 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
 | `pluginStack` | 扩展 A | 标准注册表分支按 plugin 配置安装 | [attestKernelAssembler](../src/kernel/bootstrap/attestKernelAssembler.ts) 启动失败或关闭时释放插件 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
@@ -504,25 +503,7 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 
 ## 旧键兼容
 
-[兼容映射](../src/kernel/config/configKeyAliases.ts)用于规范化、补丁和工作区信任过滤。兼容入口先换键名，再按规范键校验，不转换值类型。同一对象中两个键指向同一字段会被拒绝。不同配置层仍按顺序覆盖。文件只接受规范的扁平键或分组，写入统一分组，SDK 不接受旧别名。[逐键正反例](../tests/unit/config/configKeyAliasDeprecation.test.ts)覆盖下表。
-
-| 规范字段 | 旧键 | 值与迁移 |
-| --- | --- | --- |
-| `modelAdapter` | `model_adapter`、`model-adapter` | 模型适配器 ID，未知值拒绝 |
-| `baseUrl` | `base_url`、`base-url` | 字符串地址，不把数字转成文本 |
-| `apiKey` | `api_key`、`api-key` | 字符串密钥，告警只记键名 |
-| `storageAdapter` | `storage_adapter`、`storage-adapter` | memory、jsonl 或 sqlite |
-| `storageDir` | `storage_dir`、`storage-dir` | 存储目录字符串 |
-| `elevatedSandbox` | `elevated_sandbox`、`elevated-sandbox` | 仅文件档位且强度不得低于基础沙箱 |
-| `maxSteps` | `max_steps`、`max-steps` | 非负安全整数，0 表示不限步数 |
-| `modelCircuitBreaker` | `model_circuit_breaker`、`model-circuit-breaker` | 只接受布尔值 |
-| `modelCircuitBreakerThreshold` | `model_circuit_breaker_threshold`、`model-circuit-breaker-threshold` | 按模型切片的正整数范围 |
-| `modelCircuitBreakerOpenMs` | `model_circuit_breaker_open_ms`、`model-circuit-breaker-open-ms` | 按模型切片的冷却时长范围 |
-| `costBudgetUsd` | `cost_budget_usd`、`cost-budget-usd`、`cost_budget`、`cost-budget` | 文件预算必须为正，SDK 有限非正数表示关闭 |
-| `costBudgetOnExceed` | `cost_budget_on_exceed`、`cost-budget-on-exceed` | fail 或 warn |
-| `costBudgetSoftRatio` | `cost_budget_soft_ratio`、`cost-budget-soft-ratio` | 大于 0 且不超过 1 |
-
-启动层负责迁移。命中时以 `config.alias.deprecated` 告警，名称与退役目标取自同一张表。目标版本为 `0.3.0`，日期为 `2027-06-30`。删除前须确认宿主、补丁和信任过滤均改用规范键，旧输入有明确拒绝提示，往返、权限过滤和负例通过。时间到达本身不触发删除。
+已移除旧键别名映射。启动解析、bundle 补丁和工作区信任过滤只接受规范配置键；旧 snake_case/kebab-case 键按未知键 fail-closed 报错，文件往返只写规范键。逐键负例见[配置归一化测试](../tests/coverage/config/configValidation.test.ts)与[信任过滤测试](../tests/coverage/config/workspaceTrust.test.ts)。
 
 ## 启动拒绝与来源
 
@@ -557,8 +538,8 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 
 ## 保留范围与移除条件
 
-- 宿主维护文件选择项，包括 locale、chatMode、pluginProfile。已确认包外有调用方读取 `ATTESTKERN_SERVE_HOST`。内核没有据此选择监听地址的读取点，保留键名以兼容既有约定。移除前要确认调用方有替代配置。
-- `ResolvedConfig.crispr` 属于[公开类型快照](../scripts/api-golden.json)，不属于 SDK 启动输入。[配置契约](../tests/fixtures/sdk-consumer/config.mjs)确认默认值为 `undefined`，即使传入具备编辑、排队、刷新和计数方法的对象，启动也返回 `CONFIG_ERROR`。当前保留可选类型，不承诺运行时注入。删除前须确认没有外部类型依赖，并按公开接口迁移规则处理。
+- 宿主维护文件选择项，包括 locale、chatMode、pluginProfile。`ResolvedConfig.crispr` 可选类型和旧配置别名已删除。
+- `ResolvedConfig.crispr` 已从公开类型删除；内核从未据此装配编辑器。
 - 一致性基线模板、注入快照和随包技能语料由门禁、测试与扩展维护者分别确认替代数据、打包清单及外部引用后才可删除。保留全部默认文件，特别是沙箱、出站策略、能力流、风险和信任配置。默认提权拒绝，显式指定长期记忆落盘路径时默认加密，子任务并发和步数缺省为 16 和 200。
 
 ## 如何复核

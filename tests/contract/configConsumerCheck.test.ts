@@ -137,7 +137,7 @@ test('完整配置清单拒绝遗漏、重复、无实际读取、失效测试�
     [document.replace(field, field.replace('启动 A', '')), 'workspaceRoot 缺归属'],
     [document.replace(field, field.replace('memoryStackAssembler.ts', 'configKeyAliases.ts')), 'workspaceRoot 无对应读取'],
     [document.replace(field, field.replace('.test.ts', '.removed.test.ts')), 'workspaceRoot 缺测试'],
-    [document.replace('`model_adapter`、', ''), '别名 缺少 model_adapter'],
+    [document.replace(field, ''), '用户 缺少 workspaceRoot'],
     [document.replace('defaults/ssrf.json)', 'defaults/other.json)'), '默认文件 缺少 defaults/ssrf.json'],
     [document.replace('`ATTESTKERN_MAX_STEPS` | `maxSteps`', '`ATTESTKERN_MAX_STEPS` | `model`'), '环境映射 缺少'],
   ] as const;

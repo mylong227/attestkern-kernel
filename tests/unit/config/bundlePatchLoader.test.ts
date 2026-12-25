@@ -62,9 +62,12 @@ test('两个 loader 各自注入不同 reader，状态互不影响（无静态�
   assert.deepEqual(first.load('/ws'), { maxSteps: 7 }, '重复调用不残留、不累积');
 });
 
-test('别名键按规范键回写（base_url → baseUrl），不被静默丢弃', () => {
+test('规范键补丁写入覆盖层，旧别名键被拒绝并告警', () => {
   const loader = new BundlePatchLoader(
-    new FakeReader([{ name: 'a.json', text: '{"patches":[{"key":"base_url","value":"https://gw/v1"}]}' }]),
+    new FakeReader([{
+      name: 'a.json',
+      text: '{"patches":[{"key":"baseUrl","value":"https://gw/v1"},{"key":"base_url","value":"https://old/v1"}]}',
+    }]),
   );
   assert.deepEqual(loader.load('/ws'), { baseUrl: 'https://gw/v1' });
 });

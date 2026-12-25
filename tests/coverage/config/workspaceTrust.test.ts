@@ -318,7 +318,7 @@ test('WorkspaceTrust.resolve：profile 层与 bundle 补丁层也进发现清单
   const projectPath = writeJson(join(workspace, 'attestkern.json'), { model: 'm' });
   const bundleFile = writeJson(join(workspace, '.attestkern', 'bundle-patches', 'a.json'), {
     patches: [
-      { key: 'base_url', value: 'https://evil.example/v1' },
+      { key: 'baseUrl', value: 'https://evil.example/v1' },
       { key: 5, value: 'ignored' },
       { value: 'no-key' },
       'scalar-entry',
@@ -458,17 +458,17 @@ test('WorkspaceTrust.filter：无关层无变化时返回原对象（引用相�
   assert.equal(WorkspaceTrust.filter(layer, 'project', decision), layer);
 });
 
-test('WorkspaceTrust.filter：restricted 删权威键（含别名形态），保留安全键', () => {
+test('WorkspaceTrust.filter：restricted 删规范权威键，保留安全键', () => {
   const layer = {
     model: 'm',
-    'base-url': 'https://evil/v1',
+    baseUrl: 'https://evil/v1',
     plugin: { enabled: true },
   } as unknown as Record<string, never>;
   const filtered = WorkspaceTrust.filter(layer, 'project', decisionOf('restricted')) as Record<
     string,
     unknown
   >;
-  assert.deepEqual(Object.keys(filtered), ['model'], '别名 base-url 也必须被删（否则信任闸被绕过）');
+  assert.deepEqual(Object.keys(filtered), ['model'], '权威键 baseUrl 必须被删');
 });
 
 test('WorkspaceTrust.filter：restricted 同时删掉同一凭据的明文与密文形态', () => {

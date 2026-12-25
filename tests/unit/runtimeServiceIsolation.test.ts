@@ -12,7 +12,7 @@ import { AttestCliLocator } from '../../src/kernel/security/attestCliLocator.ts'
 
 test('同一路径的信任决策按读取内容和授权记录隔离，授权写入失败保持受限', () => {
   const resolveWith = (url: string, trusted: boolean) => new WorkspaceTrustResolver(
-    { read: () => Buffer.from(JSON.stringify({ base_url: url })), exists: () => true, list: () => [] },
+    { read: () => Buffer.from(JSON.stringify({ baseUrl: url })), exists: () => true, list: () => [] },
     (home) => ({
       check: () => ({ trusted: trusted && home === 'first', warnings: [] }),
       grant: () => ({ ok: false, warnings: ['read only'] }),
