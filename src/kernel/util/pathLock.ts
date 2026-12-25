@@ -154,10 +154,10 @@ export class PathLock {
     } catch {
       return false; // 已被别的进程挪走或删除：本次不接管。
     }
-    const moved = PathLock.holderOf(claimed, this.targetPath);
+    const moved = this.holderOf(claimed, this.targetPath);
     if (!PathLock.sameHolder(moved, expected)) {
       // 挪走的是别人刚建的新锁：放回原位并放弃，绝不吞掉活锁。
-      PathLock.restoreClaim(claimed, this.lockPath);
+      this.restoreClaim(claimed, this.lockPath);
       return false;
     }
     try {
@@ -182,7 +182,7 @@ export class PathLock {
    * @param lockPath 原锁文件路径。
    * @returns 无返回值。
    */
-  private static restoreClaim(claimed: string, lockPath: string): void {
+  private restoreClaim(claimed: string, lockPath: string): void {
     if (existsSync(lockPath)) {
       log.warn('pathlock.claim.restore_conflict', {
         claimed,
@@ -220,7 +220,7 @@ export class PathLock {
    * @param resource 资源标识（仅用于哨兵的 `resource` 字段）。
    * @returns 锁信息；文件不存在时 undefined。
    */
-  private static holderOf(path: string, resource: string): PathLockInfo | undefined {
+  private holderOf(path: string, resource: string): PathLockInfo | undefined {
     if (!existsSync(path)) return undefined;
     try {
       return JSON.parse(readFileSync(path, 'utf8')) as PathLockInfo;
@@ -234,7 +234,7 @@ export class PathLock {
    * @returns 锁信息或 undefined（半截写入视为 1970 哨兵，交由年龄判定接管）。
    */
   private readHolder(): PathLockInfo | undefined {
-    return PathLock.holderOf(this.lockPath, this.targetPath);
+    return this.holderOf(this.lockPath, this.targetPath);
   }
 
   /**

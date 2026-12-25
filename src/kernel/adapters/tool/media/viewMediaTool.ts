@@ -103,7 +103,7 @@ export class ViewMediaTool {
         error: `${String(relative)} 不存在或不可读（请先用 glob/list_dir 确认路径）`,
       };
     }
-    const head = await ViewMediaTool.readHead(absolute);
+    const head = await this.readHead(absolute);
     if (head === undefined) {
       return { callId: call.id, ok: false, error: `${String(relative)} 读取失败（前 64KB 未能读出）` };
     }
@@ -330,7 +330,7 @@ export class ViewMediaTool {
    * @param absolute 绝对路径。
    * @returns 头部字节；读取失败时为 `undefined`。
    */
-  private static async readHead(absolute: string): Promise<Buffer | undefined> {
+  private async readHead(absolute: string): Promise<Buffer | undefined> {
     let handle: Awaited<ReturnType<typeof open>> | undefined;
     try {
       handle = await open(absolute, 'r');

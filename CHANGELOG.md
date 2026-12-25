@@ -16,6 +16,7 @@
 - 拆分其余模型适配器协议映射：`OpenAiCompatibleModel` → `OpenAiWireMapper`、`GeminiModel` → `GeminiWireMapper`、`LlamaCppModel` → `LlamaCppWireMapper`；`PatchCandidatesTool` 抽离 `PatchCandidateArchive`（留档与原文判定）。`god:check` 基线收紧至 maxLines 665 / maxMethodLines 148；`verify:surface` 纳入 `docs:modules:check`（22 → 23 项叶子检查）。
 - 将 `DurableJsonlAppender.mkdirIfNeeded` 改为实例方法，混合静态成员 48 → 47；清理 `docs/CONFIG_OWNERSHIP.md` 中重复的 `ResolvedConfig.crispr` 记录。
 - 批量迁移自用静态 I/O helper 为实例方法（ChromeProcess、AesGcmTextCodec、FileLongTermMemory、ContainerSandbox、DangerousCommands、LinuxLandlockSandbox、GlobTool、GrepTool、PatchedFileJournal、StagingWorkspace、GitWorkspaceSnapshot、GraphStore、ConfigFile、WorkspaceTrustStore、PluginBundler、PluginRegistry、WorkerCapabilityBroker、AuthorizationLedger、FileLock 等）：混合静态例外 33 类 / 47 成员 → 13 类 / 15 成员。
+- 继续迁移剩余自用静态 I/O 入口：`ViewMediaTool.readHead`、`PathLock.restoreClaim`/`holderOf`、`WorkspaceTrustStore.normalize` 改为实例方法，混合静态例外 13 类 / 15 成员 → 10 类 / 11 成员。
 
 - 将五个超大服务拆成内聚协作者：`WorkflowRunner` → `WorkflowLedger` / `WorkflowPrompts` / `WorkflowTopology`，`Rfc3161Verifier` 的静态阶段检查 → `Rfc3161Checks`，`AuditPackVerifier` → `AuditPackChecks` / `AuditPackAnchorVerifier`，`ContextCompactor` 的纯边界与证据 → `CompactionBoundaries`，`AnthropicModel` 的协议 wire 映射 → `AnthropicWireMapper`。`god:check` 基线收紧到 maxLines 670 / maxMethodLines 148；公开签名、行为与覆盖率豁免条数不变。
 

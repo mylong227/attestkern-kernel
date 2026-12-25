@@ -120,14 +120,6 @@
       "removeWhen": "建议服务注入受限目录读取器"
     },
     {
-      "file": "src/kernel/adapters/tool/media/viewMediaTool.ts",
-      "class": "ViewMediaTool",
-      "members": ["readHead"],
-      "owner": "tools",
-      "reason": "读取文件大小和头部用于媒体识别",
-      "removeWhen": "媒体适配器接管大小与限量读取"
-    },
-    {
       "file": "src/kernel/autonomy/workflowIsolation.ts",
       "class": "WorkflowIsolation",
       "members": ["create"],
@@ -142,14 +134,6 @@
       "owner": "extensions-autonomy",
       "reason": "采集工作流写入前的文件快照",
       "removeWhen": "工作流实例接管快照读取"
-    },
-    {
-      "file": "src/kernel/config/workspaceTrustStore.ts",
-      "class": "WorkspaceTrustStore",
-      "members": ["normalize"],
-      "owner": "composition",
-      "reason": "规范化信任路径并清理过期临时文件",
-      "removeWhen": "授权存储实例接管路径和清理操作"
     },
     {
       "file": "src/kernel/adapters/storage/effectJournal.ts",
@@ -190,14 +174,6 @@
       "owner": "kernel-util",
       "reason": "按文件探测随包默认配置所在根目录",
       "removeWhen": "启动层明确提供包根和探测器"
-    },
-    {
-      "file": "src/kernel/util/pathLock.ts",
-      "class": "PathLock",
-      "members": ["restoreClaim", "holderOf"],
-      "owner": "kernel-util",
-      "reason": "恢复锁声明并读取路径锁持有者",
-      "removeWhen": "路径锁实例接管恢复和持有者读取"
     }
   ],
   "mutableFields": []

@@ -72,7 +72,7 @@ export class WorkspaceTrustStore {
     workspace: string,
     configHash: string,
   ): { readonly trusted: boolean; readonly warnings: readonly string[] } {
-    const key = WorkspaceTrustStore.normalize(workspace);
+    const key = this.normalize(workspace);
     const loaded = this.load();
     const entry = loaded.workspaces[key];
     return {
@@ -93,7 +93,7 @@ export class WorkspaceTrustStore {
     configHash: string,
     now: Date = new Date(),
   ): { readonly ok: boolean; readonly warnings: readonly string[] } {
-    const key = WorkspaceTrustStore.normalize(workspace);
+    const key = this.normalize(workspace);
     const loaded = this.load();
     const workspaces: Record<string, TrustEntry> = { ...loaded.workspaces };
     workspaces[key] = { configHash, trustedAt: now.toISOString() };
@@ -157,7 +157,7 @@ export class WorkspaceTrustStore {
    * @param workspace 工作区路径。
    * @returns 绝对路径。
    */
-  public static normalize(workspace: string): string {
+  public normalize(workspace: string): string {
     try {
       return realpathSync.native(workspace);
     } catch {

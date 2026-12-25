@@ -113,7 +113,7 @@ test('WorkspaceTrustStore：反序列化过滤非法条目与原型污染键', (
   const home = homeOf();
   // 条目键 = realpath（Win32 下 mkdtemp 可能拿到 8.3 短名如 CODEXD~1，normalize 会展开）。
   const goodDir = mkdtempSync(join(root, 'good-'));
-  const goodKey = WorkspaceTrustStore.normalize(goodDir);
+  const goodKey = new WorkspaceTrustStore(home).normalize(goodDir);
   const file = trustFileOf(home);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(
@@ -164,8 +164,9 @@ test('WorkspaceTrustStore：条目有界——超过上限按 trustedAt 淘汰�
 
 test('WorkspaceTrustStore.normalize：存在路径取 realpath，不存在回退 resolve', () => {
   const existing = mkdtempSync(join(root, 'ws-'));
-  assert.equal(WorkspaceTrustStore.normalize(existing), WorkspaceTrustStore.normalize(existing));
-  assert.equal(typeof WorkspaceTrustStore.normalize(join(root, 'absent-dir')), 'string');
+  const store = new WorkspaceTrustStore(homeOf());
+  assert.equal(store.normalize(existing), store.normalize(existing));
+  assert.equal(typeof store.normalize(join(root, 'absent-dir')), 'string');
 });
 
 test('WorkspaceTrustStore：写盘失败时 grant 返回 ok=false 并告警（调用方按未信任处理）', () => {

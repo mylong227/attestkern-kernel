@@ -228,6 +228,10 @@ npm test -- \
 - 将 24 个类的自用静态 I/O helper 改为实例方法（`ChromeProcess`、`AesGcmTextCodec`、`FileLongTermMemory`、`ContainerSandbox`、`DangerousCommands`、`LinuxLandlockSandbox`、`GlobTool`、`GrepTool`、`PatchedFileJournal`、`StagingWorkspace`、`GitWorkspaceSnapshot`、`GraphStore`、`ConfigFile`、`WorkspaceTrustStore`、`PluginBundler`、`PluginRegistry`、`WorkerCapabilityBroker`、`AuthorizationLedger`、`FileLock` 等），混合静态例外从 33 类 / 47 成员降到 **13 类 / 15 成员**；`impure:static:check` 通过。
 - 完整验证：1110 个测试文件、8025 项通过、3 项跳过（1483.87 秒），语句 99.40%、分支 98.01%、函数 99.07%、行 99.64%，16 个变异全部 KILLED，9 个压力文件 24 项通过（20.90 秒），conformance、surface 与 `docs:modules:check` 通过。6.3 仍需真实功能 PR 对照。
 
+### 2026-12-25 静态 I/O 混合成员续批
+
+继续迁移自用静态 I/O 入口：`ViewMediaTool.readHead`、`PathLock.restoreClaim`/`holderOf`、`WorkspaceTrustStore.normalize` 改为实例方法；混合静态例外降至 **10 类 / 11 成员**。完整 `npm run verify` 退出 **0**（日志 `.tmp/verify-static-batch4.log`）：1110 个测试文件、8025 项通过、3 项跳过（625.26 秒），语句 99.40%、分支 98.01%、函数 99.07%、行 99.63%，16 个变异全部 KILLED，9 个压力文件 24 项通过（14.53 秒）。
+
 ### 1.9 内核限额契约
 
 2026-12-24 在 `b59b5b36` 基础上的原工程工作树补测，使用 Windows、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。测试先通过顶层 SDK 取得只读配置，再通过当时包的 `/runtime` 导出解析 [8 项限额](CONFIG_OWNERSHIP.md#内核限额契约)。另测 `crispr` 默认未设置，作为启动输入会收到 `CONFIG_ERROR`。保留公开类型，未改变运行逻辑。

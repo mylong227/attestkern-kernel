@@ -33,7 +33,7 @@ afterAll(() => {
 
 /** 直接调私有静态放回入口（真文件系统，无 mock）。 */
 const restoreClaimOf = (): ((claimed: string, lockPath: string) => void) =>
-  (PathLock as unknown as { restoreClaim(claimed: string, lockPath: string): void }).restoreClaim;
+  (new PathLock('unused') as unknown as { restoreClaim(claimed: string, lockPath: string): void }).restoreClaim;
 
 /** 接管 `log.warn` 收集事件名。 */
 const captureWarnings = (): { readonly events: string[]; readonly restore: () => void } => {

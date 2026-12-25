@@ -37,7 +37,7 @@
 - [ ] CR-3 **测试分层与白盒收敛**：1129 个测试文件、469 个覆盖率文件、1069 处 `as unknown as`；建立快/深两层门禁，优先把白盒用例迁到公开端口或新协作者，并评估 Vitest worker 复用/分片提速。
 - [ ] CR-4 **审计并合并 `src/contracts` 微文件**：854 文件 / 18,380 行，339 个文件小于 500 字节；保留跨模块稳定端口，内部 DTO 迁回所属模块或按概念合并。
 - [ ] CR-6 **继续拆分启动与回执大类**：`AttestKernel` 665 行、`AttestKernelAssembler` 491 行（最长方法 146 行）、`AuditBundles` 642 行、`AuditLog` 624 行、`AcpServer` 611 行；先抽纯计算/阶段结果对象，保持 fail-closed 与顺序。
-- [ ] CR-8 **继续减少混合静态 I/O 与覆盖率豁免**：本轮后又将 24 个自用静态 helper 实例化，混合静态例外 33 类 / 47 成员 → **13 类 / 15 成员**；余下 13 类 15 个成员与 333 条覆盖率豁免按各自移除条件分批处理。
+- [ ] CR-8 **继续减少混合静态 I/O 与覆盖率豁免**：又迁移 `ViewMediaTool.readHead`、`PathLock` 的 `restoreClaim`/`holderOf`、`WorkspaceTrustStore.normalize`；混合静态例外 33 类 / 47 成员 → **10 类 / 11 成员**；余下 10 类 11 个成员与 333 条覆盖率豁免按各自移除条件分批处理。
 - [ ] CR-9 **子路径签名门禁或收敛承诺**：`api:check` 只覆盖顶层 `src/index.ts`；若 12 个 curated 子路径继续作为宿主契约，应补声明快照，否则在发布文档明确仅顶层稳定。`docs:modules:check` 已在本轮并入 `verify:surface`。
 
 ### 需要发布或真实需求

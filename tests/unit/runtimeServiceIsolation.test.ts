@@ -16,6 +16,7 @@ test('同一路径的信任决策按读取内容和授权记录隔离，授权�
     (home) => ({
       check: () => ({ trusted: trusted && home === 'first', warnings: [] }),
       grant: () => ({ ok: false, warnings: ['read only'] }),
+      normalize: (workspace: string) => workspace,
     }),
     (config) => config,
   );

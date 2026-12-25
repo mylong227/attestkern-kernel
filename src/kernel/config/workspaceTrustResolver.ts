@@ -20,7 +20,7 @@ export class WorkspaceTrustResolver {
       readonly exists: (file: string) => boolean;
       readonly list: (dir: string) => readonly string[];
     },
-    private readonly storeFor: (home?: string) => Pick<WorkspaceTrustStore, 'check' | 'grant'>,
+    private readonly storeFor: (home?: string) => Pick<WorkspaceTrustStore, 'check' | 'grant' | 'normalize'>,
     private readonly open: typeof dpapiConfig.open,
   ) {}
 
@@ -33,7 +33,7 @@ export class WorkspaceTrustResolver {
     ) => WorkspaceTrustIgnoredKey[],
   ): WorkspaceTrustDecision {
     const store = this.storeFor(options.userHomedir);
-    const configHash = this.hashOf(options);
+    const configHash = this.hashOf(options, store);
     const check = store.check(options.workspace, configHash);
     const warnings: string[] = [...check.warnings];
     let granted = false;
@@ -69,7 +69,7 @@ export class WorkspaceTrustResolver {
    * @param options 路径信息。
    * @returns sha256 十六进制。
    */
-  private hashOf(options: WorkspaceTrustResolveOptions): string {
+  private hashOf(options: WorkspaceTrustResolveOptions, store: Pick<WorkspaceTrustStore, 'normalize'>): string {
     const files = new Set<string>();
     if (options.projectPath !== undefined) {
       files.add(resolve(options.projectPath));
@@ -85,7 +85,7 @@ export class WorkspaceTrustResolver {
     }
     const hash = createHash('sha256');
     hash.update('attestkern-workspace-trust-v1\0');
-    hash.update(WorkspaceTrustStore.normalize(options.workspace));
+    hash.update(store.normalize(options.workspace));
     for (const file of [...files].sort()) {
       hash.update('\0');
       hash.update(file);
