@@ -21,9 +21,9 @@ const isolationState = vi.hoisted(() => ({
   runnerArgs: [] as unknown[][],
 }));
 
-vi.mock('../../../../src/kernel/autonomy/workflowIsolation.ts', () => ({
-  WorkflowIsolation: {
-    create: (repoRoot: string): unknown => {
+vi.mock('../../../../src/kernel/autonomy/workflowIsolation/workflowIsolationCreator.ts', () => ({
+  WorkflowIsolationCreator: class {
+    public create(repoRoot: string): unknown {
       isolationState.created += 1;
       isolationState.roots.push(`${repoRoot}-iso`);
       return {
@@ -37,7 +37,7 @@ vi.mock('../../../../src/kernel/autonomy/workflowIsolation.ts', () => ({
           isolationState.discarded += 1;
         },
       };
-    },
+    }
   },
 }));
 

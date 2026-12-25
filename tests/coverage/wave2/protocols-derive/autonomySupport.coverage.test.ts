@@ -22,7 +22,7 @@ import type { WorkflowStepStatus } from '../../../../src/contracts/ports/autonom
 import { WorkflowGuard } from '../../../../src/kernel/autonomy/workflowGuard.ts';
 import { WorkflowRunLock } from '../../../../src/kernel/autonomy/workflowRunLock.ts';
 import { WorkflowRunLog } from '../../../../src/kernel/autonomy/workflowRunLog.ts';
-import { WorkflowIsolation } from '../../../../src/kernel/autonomy/workflowIsolation.ts';
+import { WorkflowIsolationCreator } from '../../../../src/kernel/autonomy/workflowIsolation/workflowIsolationCreator.ts';
 import { WorkflowIsolatedRun } from '../../../../src/kernel/autonomy/workflowIsolatedRun.ts';
 import { WorkflowSpecError } from '../../../../src/kernel/autonomy/workflowSpecError.ts';
 import { CancellableModel } from '../../../../src/kernel/subagent/cancellableModel.ts';
@@ -299,7 +299,7 @@ describe('WorkflowIsolation / WorkflowIsolatedRun', () => {
       );
       assert.equal(plain.root, repo);
 
-      assert.throws(() => WorkflowIsolation.create(join(repo, 'not-a-repo')), /需要可用的 git 仓库/u);
+      assert.throws(() => new WorkflowIsolationCreator().create(join(repo, 'not-a-repo')), /需要可用的 git 仓库/u);
     } finally {
       await rm(repo, { recursive: true, force: true });
     }

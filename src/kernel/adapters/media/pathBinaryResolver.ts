@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs';
-import { delimiter, isAbsolute, join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type { PathBinaryResolverOptions } from "./pathBinaryResolver/pathBinaryResolverOptions.ts";
+import { BinaryPathEnvironment } from './binaryPathEnvironment.ts';
 export type { PathBinaryResolverOptions } from "./pathBinaryResolver/pathBinaryResolverOptions.ts";
 
 /**
@@ -26,7 +26,8 @@ export class PathBinaryResolver {
   public constructor(private readonly options: PathBinaryResolverOptions) {}
 
   /**
-   * 按当前平台构造默认解析器（生产用）。
+   * 按当前平台构造默认解析器（薄兼容入口，委托给实例 {@link BinaryPathEnvironment}）。
+   * 新代码应构造注入 {@link BinaryPathEnvironment}；保留原签名与平台判定口径。
    *
    * @param env 环境变量表（缺省用 `process.env`）。
    * @param extraDirectories 追加搜索目录（配置项，优先于 PATH）。
@@ -36,15 +37,7 @@ export class PathBinaryResolver {
     env: Readonly<Record<string, string | undefined>>,
     extraDirectories: readonly string[],
   ): PathBinaryResolver {
-    const windows = process.platform === 'win32';
-    const searchPath = env['PATH'] ?? '';
-    const fromPath = searchPath.split(delimiter).filter((entry) => entry !== '');
-    const extra = extraDirectories.filter((entry) => entry !== '');
-    return new PathBinaryResolver({
-      directories: [...extra, ...fromPath],
-      suffixes: windows ? ['.exe', '.cmd', '.bat', ''] : [''],
-      exists: (candidate) => existsSync(candidate),
-    });
+    return new PathBinaryResolver(new BinaryPathEnvironment().optionsFor(env, extraDirectories));
   }
 
   /**

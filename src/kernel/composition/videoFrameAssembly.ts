@@ -5,6 +5,7 @@ import { FfmpegStderrMediaProbe } from '../adapters/media/ffmpegStderrMediaProbe
 import { FfprobeMediaProbe } from '../adapters/media/ffprobeMediaProbe.ts';
 import { MediaProbeChain } from '../adapters/media/mediaProbeChain.ts';
 import { PathBinaryResolver } from '../adapters/media/pathBinaryResolver.ts';
+import { BinaryPathEnvironment } from '../adapters/media/binaryPathEnvironment.ts';
 import { BoundedMediaProcessRunner } from '../adapters/media/boundedMediaProcessRunner.ts';
 import { SpawnMediaProcessRunner } from '../adapters/media/spawnMediaProcessRunner.ts';
 
@@ -21,7 +22,9 @@ export class VideoFrameAssembly {
       configuredFfmpegPath: options.ffmpegPath,
       configuredFfprobePath: options.ffprobePath,
       env: options.env,
-      resolver: PathBinaryResolver.forEnvironment(options.env, options.extraSearchPaths),
+      resolver: new PathBinaryResolver(
+        new BinaryPathEnvironment().optionsFor(options.env, options.extraSearchPaths),
+      ),
       runner,
       verifyTimeoutMs: VERIFY_TIMEOUT_MS,
     });

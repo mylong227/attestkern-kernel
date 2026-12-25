@@ -13,13 +13,25 @@ import type { PathSuggestionPort } from '../../../../contracts/ports/tool/pathSu
  * (得分降序, 名典序) 排序，同输入同输出。
  */
 export class PathSuggestion implements PathSuggestionPort {
-  /** 端口实例入口（委托静态实现；R32 组合根以实例注入）。 */
-  public annotate(error: string, workspaceRoot: string, missingPath: string, kind: 'file' | 'dir'): string {
-    return PathSuggestion.annotateStatic(error, workspaceRoot, missingPath, kind);
-  }
-
   /** 单例缓存键：workspaceRoot → { 路径清单, 过期时刻 }。 */
-  private static readonly cache = new Map<string, { readonly files: readonly string[]; readonly expiresAt: number }>();
+  private readonly cache = new Map<string, { readonly files: readonly string[]; readonly expiresAt: number }>();
+
+  /**
+   * @param now 当前毫秒时钟（缺省读取 `Date.now`，可注入以便验证缓存过期）。
+   * @param readEntries 目录项读取器（缺省 `readdirSync`；读取失败由遍历静默截断）。
+   */
+  public constructor(
+    private readonly now: () => number = () => Date.now(),
+    private readonly readEntries: (path: string) => readonly { readonly name: string; readonly isDirectory: () => boolean }[] = (path) =>
+      readdirSync(path, { withFileTypes: true }),
+  ) {}
+
+  /** 端口实例入口：给失败文案追加近似候选。 */
+  public annotate(error: string, workspaceRoot: string, missingPath: string, kind: 'file' | 'dir'): string {
+    const candidates = this.suggest(workspaceRoot, missingPath, kind);
+    if (candidates.length === 0) return error;
+    return `${error}工作区内近似路径候选：${candidates.join('、')}（按名称相似度排序，最多 3 条）。`;
+  }
 
   /** 缓存有效期（毫秒）。 */
   private static readonly CACHE_TTL_MS = 30_000;
@@ -37,35 +49,16 @@ export class PathSuggestion implements PathSuggestionPort {
   ]);
 
   /**
-   * 给 ENOENT 失败文案追加近似候选（无候选/非失败场景原样返回）。
-   * @param error 原始失败文案。
-   * @param workspaceRoot 工作区根。
-   * @param missingPath 模型给的相对路径。
-   * @param kind 目标类型（file=找文件，dir=找目录）。
-   * @returns 追加候选后的文案（无候选时原样）。
-   */
-  public static annotateStatic(
-    error: string,
-    workspaceRoot: string,
-    missingPath: string,
-    kind: 'file' | 'dir',
-  ): string {
-    const candidates = PathSuggestion.suggest(workspaceRoot, missingPath, kind);
-    if (candidates.length === 0) return error;
-    return `${error}工作区内近似路径候选：${candidates.join('、')}（按名称相似度排序，最多 3 条）。`;
-  }
-
-  /**
    * 计算近似候选（确定性：得分降序 → 名典序）。
    * @param workspaceRoot 工作区根。
    * @param missingPath 缺失路径。
    * @param kind 目标类型。
    * @returns 候选相对路径（≤3 条）。
    */
-  public static suggest(workspaceRoot: string, missingPath: string, kind: 'file' | 'dir'): readonly string[] {
+  public suggest(workspaceRoot: string, missingPath: string, kind: 'file' | 'dir'): readonly string[] {
     const normalized = missingPath.replace(/\\/gu, '/').replace(/^\.?\/+/u, '').trim();
     if (normalized === '') return [];
-    const files = PathSuggestion.inventoryOf(workspaceRoot);
+    const files = this.inventoryOf(workspaceRoot);
     if (files.length === 0) return [];
     // split 结果至少一个元素；?? 只为类型收口。
     /* v8 ignore next 1 */
@@ -98,22 +91,22 @@ export class PathSuggestion implements PathSuggestionPort {
    * @param root 工作区根。
    * @returns 相对路径数组（失败/超限截断为已收集部分）。
    */
-  private static inventoryOf(root: string): readonly string[] {
-    const cached = PathSuggestion.cache.get(root);
-    const now = Date.now();
+  private inventoryOf(root: string): readonly string[] {
+    const cached = this.cache.get(root);
+    const now = this.now();
     if (cached !== undefined && cached.expiresAt > now) return cached.files;
     const files: string[] = [];
-    PathSuggestion.walk(root, '', 0, files);
+    this.walk(root, '', 0, files);
     const snapshot = [...files];
     // 缓存有界：最多留 8 个根（评测/多会话场景），插序淘汰。
-    while (PathSuggestion.cache.size >= 8) {
-      const oldest = PathSuggestion.cache.keys().next().value;
+    while (this.cache.size >= 8) {
+      const oldest = this.cache.keys().next().value;
       // 循环条件保证 size ≥ 8 > 0，keys().next() 必非空；守卫只为类型收口。
       /* v8 ignore next 1 */
       if (oldest === undefined) break;
-      PathSuggestion.cache.delete(oldest);
+      this.cache.delete(oldest);
     }
-    PathSuggestion.cache.set(root, { files: snapshot, expiresAt: now + PathSuggestion.CACHE_TTL_MS });
+    this.cache.set(root, { files: snapshot, expiresAt: now + PathSuggestion.CACHE_TTL_MS });
     return snapshot;
   }
 
@@ -124,12 +117,12 @@ export class PathSuggestion implements PathSuggestionPort {
    * @param depth 当前深度。
    * @param out 收集器。
    */
-  private static walk(absoluteRoot: string, prefix: string, depth: number, out: string[]): void {
+  private walk(absoluteRoot: string, prefix: string, depth: number, out: string[]): void {
     if (depth > PathSuggestion.MAX_DEPTH || out.length >= PathSuggestion.MAX_ENTRIES) return;
     let entries: readonly string[] = [];
     let dirs: readonly string[] = [];
     try {
-      const raw = readdirSync(absoluteRoot === '' ? '.' : absoluteRoot, { withFileTypes: true });
+      const raw = this.readEntries(absoluteRoot === '' ? '.' : absoluteRoot);
       if (raw.length > PathSuggestion.MAX_PER_DIR) return;
       // 只把**文件**放进裸名清单：目录另有带 / 的形态，双写会让目录名成为文件候选。
       entries = raw.filter((entry) => !entry.isDirectory()).map((entry) => entry.name);
@@ -144,7 +137,7 @@ export class PathSuggestion implements PathSuggestionPort {
     for (const name of dirs) {
       if (out.length >= PathSuggestion.MAX_ENTRIES) return;
       out.push(`${prefix}${name}/`);
-      PathSuggestion.walk(`${absoluteRoot}/${name}`, `${prefix}${name}/`, depth + 1, out);
+      this.walk(`${absoluteRoot}/${name}`, `${prefix}${name}/`, depth + 1, out);
     }
   }
 

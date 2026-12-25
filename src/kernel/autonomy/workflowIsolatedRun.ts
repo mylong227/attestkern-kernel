@@ -3,7 +3,7 @@ import type { SubagentExecutionPorts } from '../../contracts/ports/subagent/suba
 import { log } from '../util/api/logging.ts';
 import { EffectExecutor } from '../core/api/workflow.ts';
 import type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
-import { WorkflowIsolation } from './workflowIsolation.ts';
+import { WorkflowIsolationCreator } from './workflowIsolation/workflowIsolationCreator.ts';
 import { WorkflowRunner, type WorkflowRunnerOptions } from './workflowRunner.ts';
 import type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowResult } from './workflowTypes/workflowResult.ts';
@@ -66,7 +66,9 @@ export class WorkflowIsolatedRun {
     options: WorkflowIsolatedRunOptions,
     body: (root: string) => Promise<T>,
   ): Promise<T> {
-    const isolation = options.isolate ? WorkflowIsolation.create(options.repoRoot) : undefined;
+    const isolation = options.isolate
+      ? new WorkflowIsolationCreator().create(options.repoRoot)
+      : undefined;
     try {
       const result = await body(isolation?.root ?? options.repoRoot);
       if (isolation !== undefined) {

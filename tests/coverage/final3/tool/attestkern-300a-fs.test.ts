@@ -380,7 +380,7 @@ test('path_suggestion：空根按当前目录遍历（不因 root="" 崩溃）',
     await writeFile(join(dir, 'needle.ts'), 'x', 'utf8');
     process.chdir(dir);
     try {
-      const suggestions = PathSuggestion.suggest('', 'niddle.ts', 'file');
+      const suggestions = new PathSuggestion().suggest('', 'niddle.ts', 'file');
       assert.ok(Array.isArray(suggestions));
       assert.ok(suggestions.includes('needle.ts'), suggestions.join(','));
     } finally {

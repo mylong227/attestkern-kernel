@@ -106,58 +106,66 @@ export class EffectJournal implements EffectJournalPort {
   /** 最近一次本实例确认过的文件字节数；未变化时无需重扫全文件查重。 */
   private observedSize = 0;
 
-  private constructor(
+  /**
+   * @param path JSONL 路径。
+   * @param appender 持久追加器（缺省绑定同路径的真实追加器）。
+   * @param lock 跨进程租约锁（缺省等待 2s、租约 10s）。
+   * @param intentFilter 有界 effectId 过滤器（缺省新实例）。
+   */
+  public constructor(
     private readonly path: string,
-    private readonly appender: DurableJsonlAppender,
-    private readonly lock: FileLock,
-    private readonly intentFilter: EffectIdFilter,
+    private readonly appender: DurableJsonlAppender = new DurableJsonlAppender(path),
+    private readonly lock: FileLock = new FileLock(path, { waitMs: 2_000, leaseMs: 10_000 }),
+    private readonly intentFilter: EffectIdFilter = new EffectIdFilter(),
   ) {}
 
   /**
-   * 打开（或创建）效果日志。
+   * 持锁修复尾部并流式重放既有条目（重复条目跳过并告警；坏行 fail-closed）。
+   * 重放直接落到本实例的有界状态，不另建无界去重集合。
+   *
+   * @returns 本实例（已载入既有条目与文件大小）。
+   * @throws EffectJournalError 日志被锁、坏行、超长行或未知条目。
+   */
+  public load(): EffectJournal {
+    const loaded = this.lock.withLock((guard) => {
+      guard();
+      this.appender.repairSync();
+      if (!existsSync(this.path)) return;
+      JsonlLines.forEach(
+        this.path,
+        (line) => {
+          if (line.trim() === '' || DurableJsonlAppender.isTombstone(line)) return;
+          const entry = EffectJournal.parseEntry(line, this.path);
+          if (entry.kind === 'intent') {
+            if (this.intents.has(entry.effectId)) {
+              EffectJournal.warnDuplicate(this.path, entry.effectId, 'intent');
+              return;
+            }
+            this.registerIntent(entry);
+          } else {
+            if (this.results.has(entry.effectId)) {
+              EffectJournal.warnDuplicate(this.path, entry.effectId, 'result');
+              return;
+            }
+            this.registerResult(entry);
+          }
+        },
+        EffectJournal.MAX_LINE_BYTES,
+      );
+      this.observedSize = existsSync(this.path) ? statSync(this.path).size : 0;
+    });
+    if (!loaded) throw new EffectJournalError(`effect journal is locked: ${this.path}`);
+    return this;
+  }
+
+  /**
+   * 打开（或创建）效果日志（薄兼容入口，委托给显式实例 {@link EffectJournal.load}）。
    * @param path JSONL 路径。
    * @returns 日志实例（已流式载入既有条目）。
    * @throws EffectJournalError 有坏行/超长行/重复条目。
    */
   public static open(path: string): EffectJournal {
-    const appender = new DurableJsonlAppender(path);
-    const lock = new FileLock(path, { waitMs: 2_000, leaseMs: 10_000 });
-    const journal = new EffectJournal(path, appender, lock, new EffectIdFilter());
-    const loaded = lock.withLock((guard) => {
-      guard();
-      appender.repairSync();
-      if (!existsSync(path)) return;
-      EffectJournal.replay(path, (line) => {
-        if (line.trim() === '' || DurableJsonlAppender.isTombstone(line)) return;
-        const entry = EffectJournal.parseEntry(line, path);
-        if (entry.kind === 'intent') {
-          if (journal.intents.has(entry.effectId)) {
-            EffectJournal.warnDuplicate(path, entry.effectId, 'intent');
-            return;
-          }
-          journal.registerIntent(entry);
-        } else {
-          if (journal.results.has(entry.effectId)) {
-            EffectJournal.warnDuplicate(path, entry.effectId, 'result');
-            return;
-          }
-          journal.registerResult(entry);
-        }
-      });
-      journal.observedSize = existsSync(path) ? statSync(path).size : 0;
-    });
-    if (!loaded) throw new EffectJournalError(`effect journal is locked: ${path}`);
-    return journal;
-  }
-
-  /**
-   * 分块流式重放 JSONL（共享 {@link JsonlLines}，内存上限 = 单行 + 读缓冲）。
-   * @param path 日志路径。
-   * @param onLine 每行回调（不含行终止符）。
-   * @returns 无返回值。
-   */
-  private static replay(path: string, onLine: (line: string) => void): void {
-    JsonlLines.forEach(path, onLine, EffectJournal.MAX_LINE_BYTES);
+    return new EffectJournal(path).load();
   }
 
   /**

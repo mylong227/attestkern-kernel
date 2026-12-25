@@ -1,7 +1,7 @@
 import { cpSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { ErrorMessage } from "../../../foundation/errorMessage.ts";
-import { LongTaskSandbox } from "../longTaskCatalog/longTaskSandbox.ts";
+import { LongTaskSandbox } from "./longTaskSandbox.ts";
 import type { LongTaskSelfCheckItem } from "../longTaskCatalog/longTaskSelfCheckItem.ts";
 import type { LongTaskSelfCheckReport } from "../longTaskCatalog/longTaskSelfCheckReport.ts";
 import type { LongTaskSpec } from "../longTaskCatalog/longTaskSpec.ts";
@@ -9,9 +9,12 @@ import { LongTaskVerify } from "./longTaskVerify.ts";
 
 export class LongTaskSelfCheck {
   private readonly files: Pick<typeof import('node:fs'), 'cpSync' | 'existsSync' | 'statSync'>;
+  private readonly sandboxes: Pick<LongTaskSandbox, 'build'>;
 
-  public constructor(files: LongTaskSelfCheck['files']) {
+  public constructor(files: LongTaskSelfCheck['files'],
+    sandboxes: Pick<LongTaskSandbox, 'build'> = new LongTaskSandbox()) {
     this.files = files;
+    this.sandboxes = sandboxes;
   }
 
   /** Copy either reference-solution layout into the prepared task workspace. */
@@ -67,7 +70,7 @@ export class LongTaskSelfCheck {
       return { id: spec.id, ok: false, detail: `缺少参考解/参考 README（无法自检）` };
     }
     try {
-      const sandbox = LongTaskSandbox.materialize({
+      const sandbox = this.sandboxes.build({
         spec,
         fixturesRoot: join(tasksDir, 'fixtures'),
         rootDir,

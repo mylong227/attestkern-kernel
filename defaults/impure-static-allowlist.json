@@ -94,63 +94,6 @@
       "removeWhen": "2.3 执行实例接收进程与定时器依赖，保留超时清理"
     }
   ],
-  "ioMembers": [
-    {
-      "file": "src/kernel/adapters/media/pathBinaryResolver.ts",
-      "class": "PathBinaryResolver",
-      "members": ["forEnvironment"],
-      "owner": "tools",
-      "reason": "按平台选择搜索目录并把文件探测函数交给解析器",
-      "removeWhen": "装配层显式提供平台和探测函数"
-    },
-    {
-      "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-      "class": "StagingWorkspace",
-      "members": ["create"],
-      "owner": "tools",
-      "reason": "创建暂存目录并复制或链接文件",
-      "removeWhen": "暂存实例接管目录和工件生命周期"
-    },
-    {
-      "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
-      "class": "PathSuggestion",
-      "members": ["walk"],
-      "owner": "tools",
-      "reason": "遍历工作区生成路径建议",
-      "removeWhen": "建议服务注入受限目录读取器"
-    },
-    {
-      "file": "src/kernel/autonomy/workflowIsolation.ts",
-      "class": "WorkflowIsolation",
-      "members": ["create"],
-      "owner": "extensions-autonomy",
-      "reason": "为工作流创建隔离工作区",
-      "removeWhen": "工作流实例注入工作区创建器"
-    },
-    {
-      "file": "src/kernel/autonomy/workflowWriteSnapshot.ts",
-      "class": "WorkflowWriteSnapshot",
-      "members": ["capture"],
-      "owner": "extensions-autonomy",
-      "reason": "采集工作流写入前的文件快照",
-      "removeWhen": "工作流实例接管快照读取"
-    },
-    {
-      "file": "src/kernel/adapters/storage/effectJournal.ts",
-      "class": "EffectJournal",
-      "members": ["open"],
-      "owner": "persistence",
-      "reason": "打开副作用日志",
-      "removeWhen": "组合根提供已打开的持久化端口并覆盖恢复顺序"
-    },
-    {
-      "file": "src/kernel/eval/longTaskCatalog/longTaskSandbox.ts",
-      "class": "LongTaskSandbox",
-      "members": ["materialize", "initGit"],
-      "owner": "evaluation-ops",
-      "reason": "写入评测工作区并初始化 Git",
-      "removeWhen": "评测实例接管材料写入和 Git 操作"
-    }
-  ],
+  "ioMembers": [],
   "mutableFields": []
 }

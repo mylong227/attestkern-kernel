@@ -72,7 +72,7 @@ export class Agent implements AgentPort {
       injector,
       checkpoints: autoCheckpoints,
       longHorizon,
-      openEffects: (sessionId) => EffectJournal.open(EffectJournal.pathFor(root, sessionId)),
+      openEffects: (sessionId) => new EffectJournal(EffectJournal.pathFor(root, sessionId)).load(),
       assemble: AgentStepAssembler.assemble,
     });
     this.steering = this.loop.steering;

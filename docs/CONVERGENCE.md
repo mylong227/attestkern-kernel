@@ -383,6 +383,12 @@ npm run arch:check && npm run docs:modules:check && npm run verify:surface && np
 - 配置按字段确定唯一校验方，已迁入切片的字段由切片负责。配置表由源码生成，`npm run config:consumer:check` 校验消费者。
 - 行为变更需要契约和失败场景验证。按[模块手册](modules/README.md)查找对应测试。
 
+### 2026-12-25 迁尽混合静态 I/O 例外
+
+本批在 `c50da4d6` 基础上迁尽剩余 7 个混合类 / 8 个静态成员：`PathSuggestion` 改为实例（可注入时钟/目录读取/cache 实例化）；`PathBinaryResolver.forEnvironment` 委托 `BinaryPathEnvironment.optionsFor`；`StagingWorkspace.create` 委托 `StagingWorkspaceProvisioner.provision`；`WorkflowIsolation.create` 迁出为 `WorkflowIsolationCreator.create`（`WorkflowIsolatedRun` 改调实例，git 子进程留在实例 `WorkflowIsolation.initializeGit`）；`WorkflowWriteSnapshot.capture` 委托 `WorkflowWriteSnapshotCapturer.capture`（工作流实例经协作者取 `CapturedWorkflowWrite` 后建句柄）；`EffectJournal.open` 委托 `new EffectJournal(path).load()`，重放解析、告警与去重语义留在实例；`LongTaskSandbox.materialize` 委托实例 `LongTaskSandbox.build`（`initGit` 为实例方法，Runner/SelfCheck 构造注入 `build`）。`ioMembers` 7 类/8 成员 → **0 类/0 成员**；新增 5 个源码文件（`BinaryPathEnvironment`、`StagingWorkspaceProvisioner`、`WorkflowIsolationCreator`、`WorkflowWriteSnapshotCapturer`、`CapturedWorkflowWrite`）后 `arch:update` 为 3261 个源码文件。
+
+验证：完整 `npm run verify` 退出 **0**（日志 `.tmp/verify-static-batch6.log`）：1110 个测试文件、8025 项通过、3 项跳过（747.96 秒），语句 99.40%（47627/47913）、分支 98.02%（33021/33687）、函数 99.07%（9028/9112）、行 99.64%（43674/43831），16 个变异全部 KILLED，9 个压力文件 24 项通过（15.35 秒）；`api:check` 快照 60 符号、610 条声明。`impure:static:check` 13 个 I/O 静态类候选 / **0 个静态成员** / 0 个可变静态字段；`boundary:check` 19 处副作用出口全部在白名单；`arch:check` 3261 文件、运行时环 0、含类型文件环 0、跨层违规 0、模块新增违规 0；`drift:check` 20 项指标全部在预算内（`reach.indexUnreachableLines` 31969 = 预算、`tests.v8Ignores` 333、`tests.v8IgnoreUnindexed` 0）。
+
 ## 风险指标
 
 | 范围 | 指标 | 核对内容 |

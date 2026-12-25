@@ -28,17 +28,19 @@ describe('PathSuggestion：ENOENT 近似候选（R32 快准收敛）', () => {
   test('文件名相似 ⇒ 给出 ≤3 条候选且排序确定', () => {
     const root = fixture();
     roots.push(root);
-    const hits = PathSuggestion.suggest(root, 'redme.txt', 'file');
+    const advisor = new PathSuggestion();
+    const hits = advisor.suggest(root, 'redme.txt', 'file');
     assert.ok(hits.includes('readme.txt'), `应含 readme.txt：${JSON.stringify(hits)}`);
     assert.ok(hits.length <= 3);
     // 确定性：同输入两次调用逐字节一致。
-    assert.deepEqual(PathSuggestion.suggest(root, 'redme.txt', 'file'), hits);
+    assert.deepEqual(advisor.suggest(root, 'redme.txt', 'file'), hits);
   });
 
   test('不同根目录隔离，过期或超过 8 个根时重新读取目录', () => {
     const root = fixture();
     roots.push(root);
-    const list = (dir: string) => PathSuggestion.suggest(dir, 'redme.txt', 'file');
+    const advisor = new PathSuggestion();
+    const list = (dir: string) => advisor.suggest(dir, 'redme.txt', 'file');
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       assert.ok(list(root).includes('readme.txt'));
@@ -78,10 +80,11 @@ describe('PathSuggestion：ENOENT 近似候选（R32 快准收敛）', () => {
   test('dir 类型只回目录、file 类型只回文件', () => {
     const root = fixture();
     roots.push(root);
-    for (const hit of PathSuggestion.suggest(root, 'src/lib', 'dir')) {
+    const advisor = new PathSuggestion();
+    for (const hit of advisor.suggest(root, 'src/lib', 'dir')) {
       assert.ok(hit.endsWith('/') === false && !hit.includes('.'), `dir 候选应为目录：${String(hit)}`);
     }
-    for (const hit of PathSuggestion.suggest(root, 'empty-dir', 'dir')) {
+    for (const hit of advisor.suggest(root, 'empty-dir', 'dir')) {
       assert.ok(hit.includes('empty-dir') || hit.includes('docs'), `dir 候选合理：${String(hit)}`);
     }
   });
@@ -91,14 +94,15 @@ describe('PathSuggestion：ENOENT 近似候选（R32 快准收敛）', () => {
     roots.push(root);
     mkdirSync(join(root, 'node_modules', 'somepkg'), { recursive: true });
     writeFileSync(join(root, 'node_modules', 'somepkg', 'redme.txt'), 'x', 'utf8');
-    const hits = PathSuggestion.suggest(root, 'node_modules/redme.txt', 'file');
+    const hits = new PathSuggestion().suggest(root, 'node_modules/redme.txt', 'file');
     assert.ok(hits.every((hit) => !hit.startsWith('node_modules/')), `候选不得来自噪声目录：${JSON.stringify(hits)}`);
   });
 
   test('空工作区/空路径 ⇒ 无候选不抛错', () => {
     const empty = mkdtempSync(join(tmpdir(), 'path-suggest-empty-'));
     roots.push(empty);
-    assert.deepEqual(PathSuggestion.suggest(empty, 'anything.txt', 'file'), []);
-    assert.deepEqual(PathSuggestion.suggest('.', '', 'file'), []);
+    const advisor = new PathSuggestion();
+    assert.deepEqual(advisor.suggest(empty, 'anything.txt', 'file'), []);
+    assert.deepEqual(advisor.suggest('.', '', 'file'), []);
   });
 });

@@ -8,6 +8,7 @@ import type { SelfVerifyPolicy } from '../../verify/selfVerifyPolicy.ts';
 import type { Candidate } from './candidate.ts';
 import type { CandidateRun } from "./candidateRun.ts";
 import { StagingWorkspace } from './stagingWorkspace.ts';
+import { StagingWorkspaceProvisioner } from './stagingWorkspaceProvisioner.ts';
 
 /**
  * 单候选的隔离试跑器（`PatchCandidatesTool` 的 staging 分支）。
@@ -19,6 +20,7 @@ export class StagedCandidateRunner {
   public constructor(
     private readonly readText: (file: string) => Promise<string>,
     private readonly now: () => number,
+    private readonly staging: Pick<StagingWorkspaceProvisioner, 'provision'> = new StagingWorkspaceProvisioner(),
   ) {}
 
   /**
@@ -55,7 +57,7 @@ export class StagedCandidateRunner {
     }
     let arena: StagingWorkspace | undefined;
     try {
-      arena = await StagingWorkspace.create(root);
+      arena = new StagingWorkspace(await this.staging.provision(root));
       await arena.apply(candidate.outputs);
       // 拷贝本身也吃总预算：拷贝完成后按**剩余**预算重算，绝不把负值/超预算透给执行器。
       const effectiveTimeout = Math.max(1, Math.min(timeoutMs, deadline - this.now()));
@@ -114,4 +116,8 @@ export class StagedCandidateRunner {
   }
 }
 
-export const stagedCandidateRunner = new StagedCandidateRunner((file) => readFile(file, 'utf8'), () => Date.now());
+export const stagedCandidateRunner = new StagedCandidateRunner(
+  (file) => readFile(file, 'utf8'),
+  () => Date.now(),
+  new StagingWorkspaceProvisioner(),
+);

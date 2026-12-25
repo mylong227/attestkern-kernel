@@ -38,10 +38,14 @@ const TRANSCRIPT_LIMIT = 100_000;
 export class LongTaskAgentRunner {
   private readonly files: Pick<typeof import('node:fs'), 'existsSync' | 'mkdirSync' | 'rmSync'>;
   private readonly now: () => number;
+  /** 沙箱物化服务（缺省真实实现）。 */
+  private readonly sandboxes: Pick<LongTaskSandbox, 'build'>;
 
-  public constructor(files: LongTaskAgentRunner['files'], now: LongTaskAgentRunner['now']) {
+  public constructor(files: LongTaskAgentRunner['files'], now: LongTaskAgentRunner['now'],
+    sandboxes: Pick<LongTaskSandbox, 'build'> = new LongTaskSandbox()) {
     this.files = files;
     this.now = now;
+    this.sandboxes = sandboxes;
   }
 
   /**
@@ -108,7 +112,7 @@ export class LongTaskAgentRunner {
     readonly maxTokensOverride?: number | undefined;
     readonly keepSandboxes: boolean;
   }): Promise<LongTaskRun> {
-    const sandbox = LongTaskSandbox.materialize({
+    const sandbox = this.sandboxes.build({
       spec: deps.spec,
       fixturesRoot: deps.fixturesRoot,
       rootDir: deps.rootDir,

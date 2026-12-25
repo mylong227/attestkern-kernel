@@ -26,6 +26,7 @@ import type { WorkflowResult } from './workflowTypes/workflowResult.ts';
 import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
 import type { WorkflowStepResult } from './workflowTypes/workflowStepResult.ts';
 import { WorkflowWriteSnapshot } from './workflowWriteSnapshot.ts';
+import { WorkflowWriteSnapshotCapturer } from './workflowWriteSnapshot/workflowWriteSnapshotCapturer.ts';
 import { WorkflowLedger } from './workflowRunner/workflowLedger.ts';
 import { WorkflowPrompts } from './workflowRunner/workflowPrompts.ts';
 import { WorkflowTopology } from './workflowRunner/workflowTopology.ts';
@@ -75,6 +76,8 @@ import { createHash } from 'node:crypto';
 export class WorkflowRunner {
   private readonly maxConcurrency: number;
   private readonly ledger: WorkflowLedger;
+  /** 声明写集的快照采集器（读取/分类在工作流实例内完成，不经静态入口）。 */
+  private readonly snapshots = new WorkflowWriteSnapshotCapturer();
 
   public constructor(
     private readonly ports: SubagentPortsShape,
@@ -452,7 +455,10 @@ export class WorkflowRunner {
         const previous = checkWrite ? await binding!.reconcile!(stepPrompt, controller.signal, key) : 'retry';
         if (checkWrite) controller.signal.throwIfAborted();
         if (!recovery && previous === 'retry' && step.rollbackOnFailure && step.writes?.length) {
-          snapshot ??= WorkflowWriteSnapshot.capture(binding?.workspaceRoot ?? this.ports.workspaceRoot, step.writes);
+          if (snapshot === undefined) {
+            const captured = this.snapshots.capture(binding?.workspaceRoot ?? this.ports.workspaceRoot, step.writes);
+            snapshot = new WorkflowWriteSnapshot(captured.entries, captured.skipped);
+          }
         }
         const outcome = recovery ? await binding!.recover!(recovery.sessionId, controller.signal)
           : previous !== 'retry' ? previous : binding ? await binding.execute(stepPrompt, controller.signal, key)

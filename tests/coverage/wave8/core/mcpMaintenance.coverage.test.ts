@@ -338,7 +338,7 @@ test('LongTaskSelfCheck：参考解未通过验证器 ⇒ ok=false 且详情带 
   const tasksDir = join(root, 'tasks');
   prepareTasks(tasksDir);
   const workspace = join(root, 'work-verify');
-  const sandboxSpy = vi.spyOn(LongTaskSandbox, 'materialize').mockReturnValue({ dir: workspace } as never);
+  const sandboxSpy = vi.spyOn(LongTaskSandbox.prototype, 'build').mockReturnValue({ dir: workspace } as never);
   mkdirSync(workspace, { recursive: true });
   const verifySpy = vi.spyOn(LongTaskVerify, 'run').mockResolvedValue({
     ok: false,
@@ -366,7 +366,7 @@ test('LongTaskSelfCheck：验证通过但缺 expectedFiles ⇒ ok=false 且列�
   prepareTasks(tasksDir);
   const workspace = join(root, 'work-missing');
   mkdirSync(workspace, { recursive: true });
-  const sandboxSpy = vi.spyOn(LongTaskSandbox, 'materialize').mockReturnValue({ dir: workspace } as never);
+  const sandboxSpy = vi.spyOn(LongTaskSandbox.prototype, 'build').mockReturnValue({ dir: workspace } as never);
   const verifySpy = vi.spyOn(LongTaskVerify, 'run').mockResolvedValue({
     ok: true,
     exitCode: 0,
@@ -397,7 +397,7 @@ test('LongTaskSelfCheck：单文件参考解（solutions/<id>.js）覆盖到 src
   mkdirSync(join(tasksDir, 'fixtures', 'fixture-aa'), { recursive: true });
   const workspace = join(root, 'work-file');
   mkdirSync(join(workspace, 'src'), { recursive: true });
-  const sandboxSpy = vi.spyOn(LongTaskSandbox, 'materialize').mockReturnValue({ dir: workspace } as never);
+  const sandboxSpy = vi.spyOn(LongTaskSandbox.prototype, 'build').mockReturnValue({ dir: workspace } as never);
   const verifySpy = vi.spyOn(LongTaskVerify, 'run').mockResolvedValue({
     ok: true,
     exitCode: 0,
@@ -416,5 +416,3 @@ test('LongTaskSelfCheck：单文件参考解（solutions/<id>.js）覆盖到 src
     sandboxSpy.mockRestore();
   }
 });
-
-

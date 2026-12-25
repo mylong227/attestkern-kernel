@@ -13,13 +13,14 @@ import { PatchApplier } from '../../../../src/kernel/adapters/tool/fs/patchAppli
 import { PathSuggestion } from '../../../../src/kernel/adapters/tool/fs/pathSuggestion.ts';
 
 test('PathSuggestion：缓存到上限后按插入序淘汰最旧根（有界内存）', () => {
+  const advisor = new PathSuggestion();
   const roots: string[] = [];
   try {
     for (let index = 0; index < 9; index += 1) {
       const root = mkdtempSync(join(tmpdir(), `attestkern-cov-x-ps-${String(index)}-`));
       roots.push(root);
       writeFileSync(join(root, `file-${String(index)}.ts`), 'export const x = 1;\n');
-      assert.deepEqual(PathSuggestion.suggest(root, `file-${String(index)}.ts`, 'file'), [
+      assert.deepEqual(advisor.suggest(root, `file-${String(index)}.ts`, 'file'), [
         `file-${String(index)}.ts`,
       ]);
     }
@@ -31,7 +32,7 @@ test('PathSuggestion：缓存到上限后按插入序淘汰最旧根（有界内
 
 test('PathSuggestion：工作区根不可读时返回空候选（不抛出）', () => {
   const absent = join(tmpdir(), 'attestkern-cov-x-ps-absent-root');
-  assert.deepEqual(PathSuggestion.suggest(absent, 'missing.ts', 'file'), []);
+  assert.deepEqual(new PathSuggestion().suggest(absent, 'missing.ts', 'file'), []);
 });
 
 test('PatchApplier：hunk 期望的行数超过文件实际行数时安全拒绝（不越界读）', () => {

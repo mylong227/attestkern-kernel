@@ -126,16 +126,17 @@ test('ReadFileTool：缺 path 与 EACCES 的失败文案各走一支', async () 
 });
 
 test('PathSuggestion：缓存超过 8 个根时淘汰最旧；遍历失败返回空', () => {
+  const advisor = new PathSuggestion();
   for (let index = 0; index < 10; index += 1) {
     const root = rootOf();
     mkdirSync(join(root, 'sub'), { recursive: true });
     writeFileSync(join(root, 'ReadMe.md'), 'x');
     writeFileSync(join(root, 'sub', 'target.ts'), 'x');
-    assert.equal(PathSuggestion.suggest(root, 'readme.md', 'file').includes('ReadMe.md'), true);
-    assert.deepEqual(PathSuggestion.suggest(root, 'sub/target.ts', 'file'), ['sub/target.ts']);
-    assert.deepEqual(PathSuggestion.suggest(root, 'sub', 'dir'), ['sub']);
+    assert.equal(advisor.suggest(root, 'readme.md', 'file').includes('ReadMe.md'), true);
+    assert.deepEqual(advisor.suggest(root, 'sub/target.ts', 'file'), ['sub/target.ts']);
+    assert.deepEqual(advisor.suggest(root, 'sub', 'dir'), ['sub']);
   }
-  assert.deepEqual(PathSuggestion.suggest(join(rootOf(), 'missing'), 'x.ts', 'file'), []);
+  assert.deepEqual(advisor.suggest(join(rootOf(), 'missing'), 'x.ts', 'file'), []);
 });
 
 test('PathSuggestion：同名（大小写各异）与编辑距离候选、并列按字典序', () => {
@@ -143,10 +144,11 @@ test('PathSuggestion：同名（大小写各异）与编辑距离候选、并列
   writeFileSync(join(root, 'AlphaTool.ts'), 'x');
   writeFileSync(join(root, 'alpha_tool.ts'), 'x');
   writeFileSync(join(root, 'unrelated.txt'), 'x');
-  const same = PathSuggestion.suggest(root, 'alphatool.ts', 'file');
+  const advisor = new PathSuggestion();
+  const same = advisor.suggest(root, 'alphatool.ts', 'file');
   assert.equal(same.length >= 1, true);
   assert.equal(same.includes('AlphaTool.ts'), true);
-  const empty = PathSuggestion.suggest(root, 'zzzzzzzz.ts', 'file');
+  const empty = advisor.suggest(root, 'zzzzzzzz.ts', 'file');
   assert.deepEqual(empty, []);
 });
 
@@ -315,23 +317,24 @@ test('PathSuggestion：深度与单目录条目上限、以及目录查询的空
   const nested = join(deep, 'a', 'b', 'c', 'd', 'e');
   mkdirSync(nested, { recursive: true });
   writeFileSync(join(nested, 'leaf.ts'), 'x');
-  const deepSuggestions = PathSuggestion.suggest(deep, 'a/b/c/d/e/leaf.ts', 'file');
+  const advisor = new PathSuggestion();
+  const deepSuggestions = advisor.suggest(deep, 'a/b/c/d/e/leaf.ts', 'file');
   assert.equal(Array.isArray(deepSuggestions), true, '深度超限只截断，不抛错');
 
   const wide = rootOf();
   for (let index = 0; index < 101; index += 1) {
     writeFileSync(join(wide, `f${String(index)}.ts`), 'x');
   }
-  assert.deepEqual(PathSuggestion.suggest(wide, 'f1.ts', 'file'), [], '超过单目录条目上限 ⇒ 放弃该层');
+  assert.deepEqual(advisor.suggest(wide, 'f1.ts', 'file'), [], '超过单目录条目上限 ⇒ 放弃该层');
 
   const slash = rootOf();
   mkdirSync(join(slash, 'sub'), { recursive: true });
-  assert.deepEqual(PathSuggestion.suggest(slash, 'sub/', 'dir'), ['sub'], '目录前缀命中优先于空名相似度');
+  assert.deepEqual(advisor.suggest(slash, 'sub/', 'dir'), ['sub'], '目录前缀命中优先于空名相似度');
 
   const tie = rootOf();
   writeFileSync(join(tie, 'abc.ts'), 'x');
   writeFileSync(join(tie, 'abd.ts'), 'x');
-  assert.deepEqual(PathSuggestion.suggest(tie, 'abe.ts', 'file'), ['abc.ts', 'abd.ts']);
+  assert.deepEqual(advisor.suggest(tie, 'abe.ts', 'file'), ['abc.ts', 'abd.ts']);
 });
 
 test('PathSuggestion：总条目上限在遍历中被触达（截断而非无限扫）', () => {
@@ -343,7 +346,7 @@ test('PathSuggestion：总条目上限在遍历中被触达（截断而非无限
       writeFileSync(join(target, `f${String(file)}.ts`), 'x');
     }
   }
-  const suggestions = PathSuggestion.suggest(root, 'd0/f0.ts', 'file');
+  const suggestions = new PathSuggestion().suggest(root, 'd0/f0.ts', 'file');
   assert.equal(suggestions.includes('d0/f0.ts'), true);
 });
 

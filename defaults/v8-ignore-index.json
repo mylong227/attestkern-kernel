@@ -831,7 +831,7 @@
   },
   {
     "file": "src/kernel/adapters/storage/effectJournal.ts",
-    "line": 351,
+    "line": 359,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (oldest === undefined) break;",
     "owner": "src/kernel/adapters/storage",
@@ -1101,7 +1101,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagedCandidateRunner.ts",
-    "line": 42,
+    "line": 44,
     "directive": "/* v8 ignore next 8 */",
     "target": "if (remaining <= 0) {\n      return {\n        index: candidate.index,\n        passed: false,\n        exitCode: null,\n        timedOut: true,\n        note: '总测试预算耗尽，未运行',\n      };",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
@@ -1111,7 +1111,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 102,
+    "line": 72,
     "directive": "/* v8 ignore start */",
     "target": "} catch (error) {\n      log.warn('tool.patch_candidates.staging.cleanup_failed', {\n        path: this.path,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
@@ -1121,7 +1121,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 109,
+    "line": 79,
     "directive": "/* v8 ignore stop */",
     "target": "} catch (error) {\n      log.warn('tool.patch_candidates.staging.cleanup_failed', {\n        path: this.path,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
@@ -1130,8 +1130,8 @@
     "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
   },
   {
-    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 141,
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspaceProvisioner.ts",
+    "line": 82,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (existsSync(destination)) return;",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
@@ -1140,8 +1140,8 @@
     "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
   },
   {
-    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 145,
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspaceProvisioner.ts",
+    "line": 86,
     "directive": "/* v8 ignore start */",
     "target": "} catch (error) {\n      // 链接失败不阻断：没有依赖目录时测试会自己报「找不到模块」，比拒绝整个候选更可诊断。\n      log.warn('tool.patch_candidates.staging.link_failed', {\n        source,\n        destination,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
@@ -1150,8 +1150,8 @@
     "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
   },
   {
-    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspace.ts",
-    "line": 154,
+    "file": "src/kernel/adapters/tool/fs/patchCandidatesTool/stagingWorkspaceProvisioner.ts",
+    "line": 95,
     "directive": "/* v8 ignore stop */",
     "target": "} catch (error) {\n      // 链接失败不阻断：没有依赖目录时测试会自己报「找不到模块」，比拒绝整个候选更可诊断。\n      log.warn('tool.patch_candidates.staging.link_failed', {\n        source,\n        destination,\n        error: String(ErrorMessage.of(error)),\n      });\n    }",
     "owner": "src/kernel/adapters/tool/fs/patchCandidatesTool",
@@ -1161,7 +1161,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
-    "line": 71,
+    "line": 64,
     "directive": "/* v8 ignore next 1 */",
     "target": "const wantedName = normalized.split('/').pop() ?? normalized;",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1171,7 +1171,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
-    "line": 81,
+    "line": 74,
     "directive": "/* v8 ignore next 1 */",
     "target": "const name = bare.split('/').pop() ?? bare;",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1181,7 +1181,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
-    "line": 112,
+    "line": 105,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (oldest === undefined) break;",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1191,7 +1191,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
-    "line": 169,
+    "line": 162,
     "directive": "/* v8 ignore next 4 */",
     "target": "curr[j] = Math.min(\n          (prev[j] ?? 0) + 1,\n          (curr[j - 1] ?? 0) + 1,\n          (prev[j - 1] ?? 0) + (s[i - 1] === t[j - 1] ? 0 : 1),",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1201,7 +1201,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/pathSuggestion.ts",
-    "line": 181,
+    "line": 174,
     "directive": "/* v8 ignore next 1 */",
     "target": "const distance = prev[t.length] ?? Math.max(s.length, t.length);",
     "owner": "src/kernel/adapters/tool/fs",

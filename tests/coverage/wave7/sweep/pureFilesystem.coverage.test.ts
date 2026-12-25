@@ -85,6 +85,7 @@ test('GuardianPrompt：目标里的信封定界符被中和，无法提前闭合
 
 test('PathSuggestion：同名/同目录/大小写/目录目标都给候选，空路径与坏根返回原错误', () => {
   const root = makeTempDir();
+  const advisor = new PathSuggestion();
   mkdirSync(join(root, 'src', 'nested'), { recursive: true });
   writeFileSync(join(root, 'README.md'), '# x', 'utf8');
   writeFileSync(join(root, 'src', 'a.ts'), 'x', 'utf8');
@@ -92,48 +93,49 @@ test('PathSuggestion：同名/同目录/大小写/目录目标都给候选，空
 
   // 源码缺陷（只报告）：`similarity` 分值（0..100）会盖过「文件名完全相同」的 50 分，
   // 于是补 'a.ts' 时 'src/nested/b.ts' 可能排在 'src/a.ts' 前面；这里只断言候选命中。
-  assert.ok(PathSuggestion.suggest(root, 'a.ts', 'file').includes('src/a.ts'), '同名文件在候选内');
-  assert.ok(PathSuggestion.suggest(root, 'src/a.ts', 'file').includes('src/a.ts'), '完整路径命中');
+  assert.ok(advisor.suggest(root, 'a.ts', 'file').includes('src/a.ts'), '同名文件在候选内');
+  assert.ok(advisor.suggest(root, 'src/a.ts', 'file').includes('src/a.ts'), '完整路径命中');
   assert.ok(
-    PathSuggestion.suggest(root, 'src/nested/b.ts', 'file').includes('src/nested/b.ts'),
+    advisor.suggest(root, 'src/nested/b.ts', 'file').includes('src/nested/b.ts'),
     '子目录路径命中',
   );
   assert.ok(
-    PathSuggestion.suggest(root, 'README.MD', 'file').includes('README.md'),
+    advisor.suggest(root, 'README.MD', 'file').includes('README.md'),
     '大小写不敏感',
   );
   // 目录只保留 `name/` 一种形态：不得以裸名混进文件候选。
-  assert.deepEqual(PathSuggestion.suggest(root, 'src', 'dir'), ['src'], '目录目标回目录');
+  assert.deepEqual(advisor.suggest(root, 'src', 'dir'), ['src'], '目录目标回目录');
   assert.equal(
-    PathSuggestion.suggest(root, 'src', 'file').includes('src'),
+    advisor.suggest(root, 'src', 'file').includes('src'),
     false,
     '目录名不得混进文件候选',
   );
-  assert.deepEqual(PathSuggestion.suggest(root, '', 'file'), [], '空路径无候选');
-  assert.deepEqual(PathSuggestion.suggest(join(root, 'missing-root'), 'a.ts', 'file'), [], '坏根静默回空');
+  assert.deepEqual(advisor.suggest(root, '', 'file'), [], '空路径无候选');
+  assert.deepEqual(advisor.suggest(join(root, 'missing-root'), 'a.ts', 'file'), [], '坏根静默回空');
 
-  const annotated = PathSuggestion.annotateStatic('ENOENT: 无此文件', root, 'a.ts', 'file');
+  const annotated = advisor.annotate('ENOENT: 无此文件', root, 'a.ts', 'file');
   assert.match(annotated, /ENOENT/u);
   assert.match(annotated, /src\/a\.ts/u);
   assert.equal(
-    PathSuggestion.annotateStatic('ENOENT', root, '', 'file'),
+    advisor.annotate('ENOENT', root, '', 'file'),
     'ENOENT',
     '无候选时原样返回',
   );
-  assert.equal(new PathSuggestion().annotate('boom', root, '', 'file'), 'boom');
+  assert.equal(advisor.annotate('boom', root, '', 'file'), 'boom');
 });
 
 test('PathSuggestion：缓存最多 8 个根，第 9 个根触发插序淘汰（不泄漏、不误命中）', () => {
+  const advisor = new PathSuggestion();
   for (let index = 0; index < 9; index += 1) {
     const root = makeTempDir();
     mkdirSync(join(root, 'dir'), { recursive: true });
     writeFileSync(join(root, 'dir', 'x.ts'), 'x', 'utf8');
-    const candidates = PathSuggestion.suggest(root, 'dir/x.ts', 'file');
+    const candidates = advisor.suggest(root, 'dir/x.ts', 'file');
     assert.ok(candidates.includes('dir/x.ts'), '第 8 个根仍能命中');
     assert.equal(candidates.includes('dir'), false, '目录名不得混进文件候选');
   }
   assert.deepEqual(
-    PathSuggestion.suggest(makeTempDir(), '任意.ts', 'file'),
+    advisor.suggest(makeTempDir(), '任意.ts', 'file'),
     [],
     '第 9 个根入缓存后仍能正常查询（淘汰只影响最老条目）',
   );

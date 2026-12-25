@@ -1,8 +1,6 @@
-import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { AttestHome } from '../util/api/home.ts';
+import { existsSync, rmSync } from 'node:fs';
+import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**
@@ -13,42 +11,37 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
  */
 export class WorkflowIsolation {
   /** git 调用的时间上界：卡在 index.lock/凭证提示时不得无限阻塞事件循环。 */
-  private static readonly GIT_TIMEOUT_MS = 30_000;
+  public static readonly GIT_TIMEOUT_MS = 30_000;
 
-  private constructor(
+  /**
+   * @param root 隔离工作区根（worktree 路径）。
+   * @param repoRoot 主工作区根。
+   */
+  public constructor(
     /** 隔离工作区根（worktree 路径）。 */
     public readonly root: string,
     private readonly repoRoot: string,
   ) {}
 
   /**
-   * 创建隔离 worktree。
-   * @param repoRoot 主工作区（必须是 git 仓库根或其子目录）。
-   * @returns 隔离句柄。
-   * @throws Error 非 git 仓库 / worktree 创建失败。
+   * 校验主仓并创建 detached worktree（失败时抛出带原因的错误）。
+   * @throws AttestError 非 git 仓库 / worktree 创建失败。
    */
-  public static create(repoRoot: string): WorkflowIsolation {
-    const tempRoot = AttestHome.tmpRoot();
-    mkdirSync(tempRoot, { recursive: true });
-    const temp = mkdtempSync(join(tempRoot, 'attestkern-wf-'));
-    // git worktree add 要求目标不存在或为空；mkdtemp 已建空目录，先删掉让 git 自己建。
-    rmSync(temp, { recursive: true, force: true });
+  public initializeGit(): void {
     try {
-      execFileSync('git', ['-C', repoRoot, 'rev-parse', '--is-inside-work-tree'], {
+      execFileSync('git', ['-C', this.repoRoot, 'rev-parse', '--is-inside-work-tree'], {
         stdio: 'ignore',
         timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
       });
-      execFileSync('git', ['-C', repoRoot, 'worktree', 'add', '--detach', temp, 'HEAD'], {
+      execFileSync('git', ['-C', this.repoRoot, 'worktree', 'add', '--detach', this.root, 'HEAD'], {
         stdio: 'ignore',
         timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
       });
     } catch (error) {
-      rmSync(temp, { recursive: true, force: true });
-      throw new AttestError(ErrorCode.INVALID_ARGUMENT, 
-        `workflow 隔离需要可用的 git 仓库（${String(repoRoot)}）：${String(ErrorMessage.of(error))}`,
+      throw new AttestError(ErrorCode.INVALID_ARGUMENT,
+        `workflow 隔离需要可用的 git 仓库（${String(this.repoRoot)}）：${String(ErrorMessage.of(error))}`,
       );
     }
-    return new WorkflowIsolation(temp, repoRoot);
   }
 
   /**

@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { WorkflowWriteSnapshotCapturer } from './workflowWriteSnapshot/workflowWriteSnapshotCapturer.ts';
 import type { FileSnapshot } from "./workflowWriteSnapshot/fileSnapshot.ts";
 import type { WorkflowRestoreReport } from "./workflowWriteSnapshot/workflowRestoreReport.ts";
 import type { WorkflowSkippedWrite } from "./workflowWriteSnapshot/workflowSkippedWrite.ts";
@@ -22,7 +23,8 @@ export class WorkflowWriteSnapshot {
   /** 捕获期被跳过的声明条目（如实留痕）。 */
   private readonly skippedWrites: readonly WorkflowSkippedWrite[];
 
-  private constructor(entries: readonly FileSnapshot[], skipped: readonly WorkflowSkippedWrite[]) {
+  /** @param entries 捕获的文件快照。 @param skipped 捕获期跳过的声明条目。 */
+  public constructor(entries: readonly FileSnapshot[], skipped: readonly WorkflowSkippedWrite[]) {
     this.entries = entries;
     this.skippedWrites = skipped;
   }
@@ -34,40 +36,8 @@ export class WorkflowWriteSnapshot {
    * @returns 快照；无有效路径时返回空快照（跳过项仍在 `skipped` 里）。
    */
   public static capture(workspaceRoot: string, paths: readonly string[]): WorkflowWriteSnapshot {
-    const root = resolve(workspaceRoot);
-    const entries: FileSnapshot[] = [];
-    const skipped: WorkflowSkippedWrite[] = [];
-    const seen = new Set<string>();
-    for (const relative of paths) {
-      // 通配符无法静态快照：如实登记而不是假装处理过。
-      if (/[*?]/u.test(relative)) {
-        skipped.push({ path: relative, reason: 'wildcard' });
-        continue;
-      }
-      const absolute = resolve(root, relative);
-      // 防越界：声明路径不得解析到工作区外；同一路径的相对/绝对写法只记一次。
-      if (absolute !== root && !absolute.startsWith(root + sep)) {
-        skipped.push({ path: relative, reason: 'outside-workspace' });
-        continue;
-      }
-      if (seen.has(absolute)) continue;
-      seen.add(absolute);
-      try {
-        if (!existsSync(absolute)) {
-          entries.push({ path: absolute, existed: false });
-          continue;
-        }
-        if (statSync(absolute).isDirectory()) {
-          skipped.push({ path: relative, reason: 'directory' });
-          continue;
-        }
-        entries.push({ path: absolute, existed: true, content: readFileSync(absolute) });
-      } catch {
-        // 读不到就不纳入快照（不制造"回滚到半截"的假象），但必须留痕。
-        skipped.push({ path: relative, reason: 'unreadable' });
-      }
-    }
-    return new WorkflowWriteSnapshot(entries, skipped);
+    const captured = new WorkflowWriteSnapshotCapturer().capture(workspaceRoot, paths);
+    return new WorkflowWriteSnapshot(captured.entries, captured.skipped);
   }
 
   /**

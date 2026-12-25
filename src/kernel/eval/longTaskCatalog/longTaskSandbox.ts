@@ -5,24 +5,25 @@ import type { LongTaskSandboxOptions } from "./longTaskSandboxOptions.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
- * 隔离沙箱：把 fixture 复制进临时目录并初始化 git（每任务每次运行一个独立仓库）。
+ * 隔离沙箱：保存 fixture 复制后的独立目录与 git 状态；物化由实例方法承担。
  */
 export class LongTaskSandbox {
   /** 独立目录和 Git 初始化状态。要求 Git 时，失败直接抛错。 */
   public readonly dir: string;
   public readonly git: boolean;
 
-  private constructor(dir: string, git: boolean) {
+  /** @param dir 独立目录。 @param git 是否已初始化 git。 */
+  public constructor(dir = '', git = false) {
     this.dir = dir;
     this.git = git;
   }
 
-  /**
-   * 物化一个隔离仓库。
-   * @param options 任务、fixture 根与临时父目录。
-   * @returns 沙箱句柄。
-   */
+  /** 物化一个隔离仓库（薄兼容入口，委托给实例 {@link LongTaskSandbox.build}）。 */
   public static materialize(options: LongTaskSandboxOptions): LongTaskSandbox {
+    return new LongTaskSandbox().build(options);
+  }
+
+  public build(options: LongTaskSandboxOptions): LongTaskSandbox {
     const fixture = join(options.fixturesRoot, options.spec.repo);
     if (!existsSync(fixture) || !statSync(fixture).isDirectory()) {
       throw new AttestError(ErrorCode.NOT_FOUND, `fixture 不存在：${String(fixture)}`);
@@ -31,22 +32,14 @@ export class LongTaskSandbox {
     const dir = mkdtempSync(join(options.rootDir, `${options.spec.id}-`));
     cpSync(fixture, dir, { recursive: true });
     const git = options.initGit !== false;
-    if (git) LongTaskSandbox.initGit(dir, options.spec.id);
+    if (git) this.initGit(dir, options.spec.id);
     return new LongTaskSandbox(dir, git);
   }
 
-  /**
-   * 在隔离仓库里初始化 git 并提交 fixture 快照（失败即抛错）。
-   * @param dir 仓库目录。
-   * @param id 任务 id（提交信息用）。
-   * @returns 无返回值。
-   */
-  private static initGit(dir: string, id: string): void {
+  private initGit(dir: string, id: string): void {
     const run = (args: readonly string[]): void => {
       const result = spawnSync('git', [...args], {
-        cwd: dir,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
+        cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
       });
       if (result.status !== 0) {
         const detail = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
