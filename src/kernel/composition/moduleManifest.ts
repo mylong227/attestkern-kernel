@@ -10,6 +10,8 @@ import { memoryConsolidationSlice } from '../config/slices/memoryConsolidationSl
 import { spillStorageSlice } from '../config/slices/spillStorageSlice.ts';
 import { costBudgetSlice } from '../config/slices/costBudgetSlice.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { turnLimitsSlice } from '../config/slices/turnLimitsSlice.ts';
+import { workspaceSkillsSlice } from '../config/slices/workspaceSkillsSlice.ts';
 import { runtimePolicySlice } from '../config/slices/runtimePolicySlice.ts';
 import { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
 import { toolExecutionSlice } from '../config/slices/toolExecutionSlice.ts';
@@ -59,7 +61,7 @@ export const MODULE_MANIFEST = Object.freeze([
   }),
   moduleOf({
     id: 'runtime-core', requires: ['audit-receipts', 'context-memory', 'cost-control', 'extensions-autonomy', 'protocols-host'],
-    optionalRequires: ['evaluation-ops'], configSlices: [runtimePolicySlice], requiredPorts: [], optionalPorts: [],
+    optionalRequires: ['evaluation-ops'], configSlices: [runtimePolicySlice, turnLimitsSlice], requiredPorts: [], optionalPorts: [],
     installer: (_ctx, startup) => ({ flags: RuntimeFlags.resolve(startup?.flags) }),
   }),
   moduleOf({
@@ -85,7 +87,7 @@ export const MODULE_MANIFEST = Object.freeze([
     }),
   }),
   moduleOf({
-    id: 'extensions-autonomy', requires: ['tools'], configSlices: [agentLimitsSlice],
+    id: 'extensions-autonomy', requires: ['tools'], configSlices: [agentLimitsSlice, workspaceSkillsSlice],
     ...ExtensionContribution.bind(optionalModuleKeys.hooks),
   }),
   moduleOf({

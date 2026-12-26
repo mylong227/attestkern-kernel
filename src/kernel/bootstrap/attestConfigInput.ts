@@ -7,6 +7,8 @@ import { REASONING_EFFORTS } from '../../contracts/ports/model/reasoningEffort.t
 import { Shape } from '../../foundation/shape/shape.ts';
 import { EnforcementModeResolver } from '../core/turn/enforcementModeResolver.ts';
 import { ConfigError } from '../../contracts/errors/configError.ts';
+import { ConfigSliceFieldGuard } from '../config/configError/configSliceFieldGuard.ts';
+import { turnLimitsSlice } from '../config/slices/turnLimitsSlice.ts';
 import { ConfigFieldGuard } from '../config/configError/configFieldGuard.ts';
 import { ConfigValidation } from '../config/configError/configValidation.ts';
 import type { FileConfig } from '../config/configFile.ts';
@@ -45,8 +47,8 @@ const extraTools = (value: unknown): boolean => Array.isArray(value) && value.ev
 // SDK 允许端口实例。文件同形段复用原校验器，迁移字段只由切片解析。
 const fields = {
   workspaceRoot: nonBlank,
-  maxSteps: 'steps',
-  turnTokenBudget: count,
+  maxSteps: 'slice',
+  turnTokenBudget: 'slice',
   toolCallTimeoutMs: 'slice',
   model: port('generate'),
   fallbackModel: port('generate'),
@@ -76,7 +78,7 @@ const fields = {
   subagentMaxSteps: 'slice',
   subagentTree: port('link'),
   fragments: strings,
-  native: Shape.isBoolean,
+  native: 'slice',
   planMode: 'slice',
   userResponder: port('ask'),
   todo: port('list'),
@@ -144,7 +146,7 @@ const fields = {
   decisionEnginePort: port('decide'),
   authZenPolicy: Shape.isObject,
   skills: Shape.arrayOf(skill),
-  allowWorkspaceSkills: Shape.isBoolean,
+  allowWorkspaceSkills: 'slice',
   media: 'section',
   plugin: 'section',
   capability: 'section',
@@ -154,14 +156,17 @@ const fields = {
   calibratedAutonomy: 'section',
   rbac: 'section',
   runtimeTelemetry: port('record'),
-} satisfies Record<keyof AttestConfig, ((value: unknown) => boolean) | 'section' | 'slice' | 'steps'>;
+} satisfies Record<keyof AttestConfig, ((value: unknown) => boolean) | 'section' | 'slice'>;
 
 /** JavaScript 宿主输入只接受 AttestConfig 自身声明的可写字段。 */
 export class AttestConfigInput {
   public resolve(input: AttestKernelInput, env: Readonly<NodeJS.ProcessEnv>) {
     const supplied = this.read(input.config);
     const hostSteps = input.maxSteps;
-    if (hostSteps !== undefined) ConfigFieldGuard.validateLegacyNumbers({ maxSteps: hostSteps });
+    // 被宿主覆盖的配置仍须合法。实际采用的值只在启动快照中校验。
+    if (hostSteps !== undefined && supplied.maxSteps !== undefined) {
+      ConfigSliceFieldGuard.parse(turnLimitsSlice.schema, { maxSteps: supplied.maxSteps });
+    }
     const configPart = ConfigSnapshotComposer.copy({
       ...supplied,
       ...(input.providerPresets === undefined ? {} : { providerPresets: input.providerPresets }),
@@ -170,7 +175,8 @@ export class AttestConfigInput {
       ...(input.sandbox === undefined ? {} : { sandbox: input.sandbox }),
       riskAcknowledgement: input.riskAcknowledgement ?? supplied.riskAcknowledgement,
     });
-    const maxSteps = ConfigSnapshotComposer.maxSteps(hostSteps ?? configPart.maxSteps, env);
+    const selectedSteps = hostSteps === undefined ? configPart.maxSteps : hostSteps;
+    const maxSteps = ConfigSnapshotComposer.maxSteps(selectedSteps, env);
     return {
       configPart, maxSteps,
       sources: {
@@ -204,7 +210,6 @@ export class AttestConfigInput {
         throw new ConfigError(`config.${key} 类型或取值非法`);
       }
       if (check === 'section') Object.assign(sections, { [key]: value });
-      if (check === 'steps') ConfigFieldGuard.validateLegacyNumbers({ maxSteps: values.maxSteps! });
     }
     ConfigValidation.validateSections(sections);
     this.validateEgress(values.ssrfPolicy?.networkEgress);

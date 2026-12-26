@@ -6,6 +6,7 @@ import { toolExecutionSlice } from './toolExecutionSlice.ts';
 export class ToolExecutionProjection {
   public static rawOf(config: AttestConfig) {
     return {
+      native: Object.hasOwn(config, 'native') ? config.native : undefined,
       toolCallTimeoutMs: config.toolCallTimeoutMs,
       turnDiff: config.turnDiff,
       spillMaxInlineBytes: config.spillMaxInlineBytes,

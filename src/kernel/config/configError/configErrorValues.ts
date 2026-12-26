@@ -1,4 +1,4 @@
-import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS } from "../configFieldSpecs.ts";
+import { BOOLEAN_FIELDS, ENUM_VALUES, STRING_FIELDS } from "../configFieldSpecs.ts";
 import { ENV } from "../../../contracts/ports/config/envName.ts";
 import { SLICE_OWNED_FILE_KEYS } from "./configSliceFieldGuard.ts";
 
@@ -7,7 +7,6 @@ export const isPlainObject = (value: unknown): value is Record<string, unknown> 
 export const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   ...Object.keys(ENUM_VALUES),
   ...STRING_FIELDS,
-  ...NUMBER_FIELDS,
   ...BOOLEAN_FIELDS,
   ...SLICE_OWNED_FILE_KEYS,
   'mcpServers',

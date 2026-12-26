@@ -1,4 +1,4 @@
-import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS, ZERO_ALLOWED_FIELDS } from "../configFieldSpecs.ts";
+import { BOOLEAN_FIELDS, ENUM_VALUES, STRING_FIELDS } from "../configFieldSpecs.ts";
 import { NETWORK_EGRESS_FIELDS, NETWORK_EGRESS_SHAPE } from '../schema/networkEgressShape.ts';
 import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
 import { Shape } from "../../../foundation/shape/shape.ts";
@@ -40,7 +40,6 @@ export class ConfigFieldGuard {
   public static validateFields(cfg: FileConfig): void {
     ConfigFieldGuard.validateEnumFields(cfg);
     ConfigFieldGuard.validateStringFields(cfg);
-    ConfigFieldGuard.validateLegacyNumbers(cfg);
     ConfigFieldGuard.validateLegacyBooleans(cfg);
   }
 
@@ -102,40 +101,6 @@ export class ConfigFieldGuard {
       }
       if (NON_EMPTY_TEXT_FIELDS.has(field) && value.trim() === '') {
         throw new ConfigError(`"${String(field)}" 必须是非空字符串`);
-      }
-    }
-  }
-
-  /**
-   * 数字字段校验（个别字段允许 0）。
-   * @param cfg 文件配置。
-   * @throws ConfigError 非有限数/越界时抛出。
-   */
-  public static validateNumberFields(cfg: FileConfig): void {
-    ConfigSliceFieldGuard.validate(cfg);
-    ConfigFieldGuard.validateLegacyNumbers(cfg);
-  }
-
-  public static validateLegacyNumbers(cfg: Pick<FileConfig, 'maxSteps'>): void {
-    for (const field of NUMBER_FIELDS) {
-      const value = (cfg as Record<string, unknown>)[field];
-      if (value === undefined) {
-        continue;
-      }
-      // 个别字段 0 是**合法语义**（maxSteps：0 = 不限步数），不能按「必须为正数」一刀切。
-      const allowZero = ZERO_ALLOWED_FIELDS.has(field);
-      if (
-        typeof value !== 'number' ||
-        !Number.isSafeInteger(value) ||
-        (allowZero ? value < 0 : value <= 0)
-      ) {
-        throw new ConfigError(
-          `"${String(field)}" 应为${String(
-              allowZero
-                ? `非负数（安全整数，0 = 不限）`
-                : `正数`,
-            )}，收到 ${String(value)}`,
-        );
       }
     }
   }

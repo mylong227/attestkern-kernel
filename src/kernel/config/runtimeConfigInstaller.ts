@@ -35,7 +35,9 @@ export class RuntimeConfigInstaller {
     const policies = this.policies.install(snapshot.legacy, startup.envSnapshot);
     const partial = Object.freeze({
       ...snapshot.legacy,
+      ...snapshot.turnLimits,
       ...snapshot.agentLimits,
+      native: snapshot.execution.native,
       ...snapshot.memoryConsolidation,
       ...snapshot.spillStorage,
       ...ports,

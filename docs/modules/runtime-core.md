@@ -32,7 +32,7 @@
 
 ## 配置
 
-通过 `maxSteps` 限制步数，通过 `config.turnCostEnvelopeUsd` 传入回合费用上限。已解析配置由运行实例持有。
+[主任务限额](../../src/kernel/config/slices/turnLimitsSlice.ts)在启动时校验。`maxSteps` 为 0 表示不限步数。`config.turnTokenBudget` 为正时优先使用该值，为 0 或未提供时使用环境预算。`config.turnCostEnvelopeUsd` 单独控制回合费用。已解析配置由运行实例持有。
 
 ## 测试
 

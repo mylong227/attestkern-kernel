@@ -5,11 +5,13 @@ import { ModelAccessProjection } from '../slices/modelAccessProjection.ts';
 import { CostBudgetProjection } from '../slices/costBudgetProjection.ts';
 import { costBudgetSlice } from '../slices/costBudgetSlice.ts';
 import { runtimeLimits } from '../../util/api/limits.ts';
+import { turnLimitsSlice } from '../slices/turnLimitsSlice.ts';
 import { modelAccessSlice } from '../slices/modelAccessSlice.ts';
 import { ConfigError } from '../../../contracts/errors/configError.ts';
 
 /** 文件白名单与旧字段表的互斥检查共用切片声明的键。 */
 export const SLICE_OWNED_FILE_KEYS: ReadonlySet<string> = new Set<string>([
+  ...turnLimitsSlice.fileKeys,
   ...modelAccessSlice.fileKeys,
   ...costBudgetSlice.fileKeys,
   // 复合段由 LimitsConfigValidator 走同一切片，保留配置错误的路径提示。
@@ -36,6 +38,7 @@ export class ConfigSliceFieldGuard {
   public static validate(cfg: FileConfig): void {
     ConfigSliceFieldGuard.parse(modelAccessSlice.schema, ModelAccessProjection.rawOf(cfg));
     ConfigSliceFieldGuard.parse(costBudgetSlice.schema, CostBudgetProjection.fileInput(cfg));
+    ConfigSliceFieldGuard.parse(turnLimitsSlice.schema, { maxSteps: cfg.maxSteps });
   }
 
   /**

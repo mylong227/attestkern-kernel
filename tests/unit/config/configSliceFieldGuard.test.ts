@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { BOOLEAN_FIELDS, ENUM_VALUES, NUMBER_FIELDS, STRING_FIELDS } from '../../../src/kernel/config/configFieldSpecs.ts';
+import { BOOLEAN_FIELDS, ENUM_VALUES, STRING_FIELDS } from '../../../src/kernel/config/configFieldSpecs.ts';
 import { ConfigFieldGuard } from '../../../src/kernel/config/configError/configFieldGuard.ts';
 import { ConfigError } from '../../../src/contracts/errors/configError.ts';
 import { SLICE_OWNED_FILE_KEYS } from '../../../src/kernel/config/configError/configSliceFieldGuard.ts';
 import { ConfigValidation } from '../../../src/kernel/config/configError/configValidation.ts';
 import type { FileConfig } from '../../../src/kernel/config/configFile.ts';
+import { turnLimitsSlice } from '../../../src/kernel/config/slices/turnLimitsSlice.ts';
 import { costBudgetSlice } from '../../../src/kernel/config/slices/costBudgetSlice.ts';
 import { CONFIG_FILE_GROUPS } from '../../../src/kernel/config/configFileCodec.ts';
 import { runtimeLimits } from '../../../src/kernel/util/runtimeLimits.ts';
@@ -15,31 +16,33 @@ import { modelAccessSlice } from '../../../src/kernel/config/slices/modelAccessS
 const asConfig = (raw: Record<string, unknown>): FileConfig => raw as unknown as FileConfig;
 
 test('已迁字段集合由 slice 的 fileKeys 派生，未硬编码第二份清单', () => {
-  for (const key of [...modelAccessSlice.fileKeys, ...costBudgetSlice.fileKeys, ...runtimeLimits.slice.fileKeys]) {
+  for (const key of [...modelAccessSlice.fileKeys, ...costBudgetSlice.fileKeys, ...turnLimitsSlice.fileKeys, ...runtimeLimits.slice.fileKeys]) {
     assert.ok(SLICE_OWNED_FILE_KEYS.has(key), `应包含 ${key}`);
     const grouped: readonly string[] = Object.values(CONFIG_FILE_GROUPS).flat();
     assert.equal(grouped.filter((field) => field === key).length, 1, `${key} 必须恰好属于一个文件分组`);
   }
   assert.ok(SLICE_OWNED_FILE_KEYS.has('costBudgetSoftRatio'));
   assert.ok(SLICE_OWNED_FILE_KEYS.has('modelCircuitBreakerThreshold'));
-  assert.ok(!SLICE_OWNED_FILE_KEYS.has('maxSteps'), '未迁字段不得被误纳入');
+  assert.ok(SLICE_OWNED_FILE_KEYS.has('maxSteps'));
+  assert.ok(!SLICE_OWNED_FILE_KEYS.has('approval'), '未迁字段不得被误纳入');
+  assert.ok(!SLICE_OWNED_FILE_KEYS.has('turnTokenBudget'), 'SDK 独有字段不得进入文件层');
 });
 
-test('文件层委托：已迁字段非法值经 ConfigFieldGuard 直接调用也 fail-closed', () => {
+test('文件层委托：已迁数值字段非法时拒绝配置', () => {
   assert.throws(
-    () => ConfigFieldGuard.validateNumberFields(asConfig({ costBudgetSoftRatio: 1.5 })),
+    () => ConfigValidation.validateConfig(asConfig({ costBudgetSoftRatio: 1.5 })),
     (error: unknown) => error instanceof ConfigError && error.message.includes('(0,1]'),
   );
   assert.throws(
-    () => ConfigFieldGuard.validateNumberFields(asConfig({ costBudgetUsd: 0 })),
+    () => ConfigValidation.validateConfig(asConfig({ costBudgetUsd: 0 })),
     (error: unknown) => error instanceof ConfigError && error.message.includes('costBudgetUsd'),
   );
   assert.throws(
-    () => ConfigFieldGuard.validateNumberFields(asConfig({ modelCircuitBreakerThreshold: 0 })),
+    () => ConfigValidation.validateConfig(asConfig({ modelCircuitBreakerThreshold: 0 })),
     (error: unknown) => error instanceof ConfigError && error.message.includes('failureThreshold'),
   );
   assert.throws(
-    () => ConfigFieldGuard.validateNumberFields(asConfig({ turnCostEnvelopeUsd: -1 })),
+    () => ConfigValidation.validateConfig(asConfig({ turnCostEnvelopeUsd: -1 })),
     (error: unknown) => error instanceof ConfigError && error.message.includes('turnCostEnvelopeUsd'),
   );
 });
@@ -72,15 +75,29 @@ test('已迁字段的合法覆盖仍通过文件层完整校验', () => {
   );
 });
 
-test('未迁字段仍由旧清单判定，规则未被委托路径取代', () => {
+test('主任务步数经切片拒绝负数及非有限值', () => {
   assert.throws(
-    () => ConfigFieldGuard.validateNumberFields(asConfig({ maxSteps: -1 })),
+    () => ConfigValidation.validateConfig(asConfig({ maxSteps: -1 })),
     (error: unknown) => error instanceof ConfigError && error.message.includes('maxSteps'),
   );
   assert.throws(
-    () => ConfigFieldGuard.validateNumberFields(asConfig({ maxSteps: Number.NaN })),
+    () => ConfigValidation.validateConfig(asConfig({ maxSteps: Number.NaN })),
     (error: unknown) => error instanceof ConfigError && error.message.includes('maxSteps'),
   );
+});
+
+test('文件和环境沿用相同步数范围，SDK 开关与回合预算不进入文件', () => {
+  for (const maxSteps of [0, 1, Number.MAX_SAFE_INTEGER]) {
+    assert.deepEqual(ConfigValidation.normalizeConfig({ maxSteps }), { maxSteps });
+    assert.deepEqual(ConfigValidation.readEnvConfig({ ATTESTKERN_MAX_STEPS: String(maxSteps) }), { maxSteps });
+  }
+  for (const maxSteps of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => ConfigValidation.normalizeConfig({ maxSteps }), /maxSteps/);
+    assert.throws(() => ConfigValidation.readEnvConfig({ ATTESTKERN_MAX_STEPS: String(maxSteps) }), /maxSteps/);
+  }
+  for (const key of ['turnTokenBudget', 'native', 'allowWorkspaceSkills']) {
+    assert.throws(() => ConfigValidation.normalizeConfig({ [key]: true }), /未知配置项/);
+  }
 });
 
 test('切片声明的 fileKeys 进入文件面白名单，声明与校验不再分叉', () => {
@@ -109,15 +126,16 @@ test('文件面放行切片键后，非法值仍由切片 schema fail-closed', (
 });
 
 test('已迁字段退出旧类型表，每次文件校验只向所属切片投影一次', () => {
-  const legacy = new Set([...Object.keys(ENUM_VALUES), ...NUMBER_FIELDS, ...STRING_FIELDS, ...BOOLEAN_FIELDS]);
+  const legacy = new Set([...Object.keys(ENUM_VALUES), ...STRING_FIELDS, ...BOOLEAN_FIELDS]);
   const overlap = [...SLICE_OWNED_FILE_KEYS].filter((key) => legacy.has(key));
   assert.deepEqual(overlap, []);
-  const reads = { retry: 0, budget: 0 };
+  const reads = { retry: 0, budget: 0, steps: 0 };
   ConfigValidation.validateConfig({
+    get maxSteps() { reads.steps += 1; return 0; },
     get modelRetry() { reads.retry += 1; return false; },
     get costBudgetUsd() { reads.budget += 1; return 2; },
   });
-  assert.deepEqual(reads, { retry: 1, budget: 1 });
+  assert.deepEqual(reads, { retry: 1, budget: 1, steps: 1 });
 });
 
 test('直接布尔校验与完整文件校验使用同一套重试和熔断规则', () => {

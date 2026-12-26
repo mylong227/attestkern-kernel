@@ -9,6 +9,7 @@ import { ErrorCode } from '../../../src/contracts/errors/attestError.ts';
 import { ENV } from '../../../src/contracts/ports/config/envName.ts';
 import { REASONING_POLICY_ENV } from '../../../src/contracts/ports/model/reasoningEffort.ts';
 import { MemoryStorage } from '../../../src/kernel/adapters/storage/memoryStorage.ts';
+import { AgentLimits } from '../../../src/kernel/core/agentLimits.ts';
 import { ConfigFactory } from '../../../src/kernel/config/configFactory.ts';
 import { MANIFEST_SLICES } from '../../../src/kernel/composition/moduleManifest.ts';
 import { toolExecutionSlice } from '../../../src/kernel/config/slices/toolExecutionSlice.ts';
@@ -202,12 +203,62 @@ test('上下文、审批、审计策略保留缺省值，显式关闭优先于�
   }
 });
 
-test('启动时拒绝错误的子任务、存储、记忆与追踪配置，包括未开启功能的非法上限', () => {
+test('主任务步数和回合预算相互独立，零预算仍采用环境硬限', () => {
+  const input: AttestConfig = {
+    workspaceRoot: '/tmp', maxSteps: 0, storage: new MemoryStorage(),
+    model: { name: 'probe', generate: async () => ({ text: 'ok' }) },
+  };
+  const env = { [ENV.turnTokenBudget]: '100', [ENV.maxSteps]: '11' };
+  for (const [budget, expected] of [[0, 100], [50, 50]] as const) {
+    const snapshot = ConfigSnapshotComposer.compose({ ...input, turnTokenBudget: budget }, env);
+    assert.deepEqual(snapshot.turnLimits, { maxSteps: 0, turnTokenBudget: budget });
+    assert.ok(Object.isFrozen(snapshot.turnLimits));
+    assert.equal(AgentLimits.tokenBudget(snapshot.turnLimits.turnTokenBudget, snapshot.startup.flags), expected);
+    assert.equal(AgentLimits.softTokenBudget(snapshot.turnLimits.turnTokenBudget, snapshot.startup.flags), expected * 0.8);
+  }
+  const defaults = ConfigSnapshotComposer.compose(input, {});
+  assert.deepEqual(defaults.turnLimits, { maxSteps: 0 });
+  assert.equal(AgentLimits.tokenBudget(defaults.turnLimits.turnTokenBudget, defaults.startup.flags), 0);
+});
+
+test('原生工具和工作区技能仅接受显式开关，未提供时保留缺省', () => {
+  const input: AttestConfig = {
+    workspaceRoot: '/tmp', maxSteps: 1, storage: new MemoryStorage(),
+    model: { name: 'probe', generate: async () => ({ text: 'ok' }) },
+  };
+  const defaults = ConfigSnapshotComposer.compose(input, {});
+  assert.equal(defaults.execution.native, undefined);
+  assert.deepEqual(defaults.startup.slices?.workspaceSkills, {});
+  const inherited = { ...input };
+  Object.setPrototypeOf(inherited, { native: true, allowWorkspaceSkills: true });
+  const isolated = ConfigSnapshotComposer.compose(inherited, {});
+  assert.equal(isolated.execution.native, undefined);
+  assert.equal(isolated.legacy.allowWorkspaceSkills, undefined);
+  for (const enabled of [true, false]) {
+    const config = { ...input, native: enabled, allowWorkspaceSkills: !enabled };
+    const snapshot = ConfigSnapshotComposer.compose(config, {});
+    assert.equal(snapshot.execution.native, enabled);
+    assert.ok(Object.isFrozen(snapshot.execution));
+    assert.deepEqual(snapshot.startup.slices?.workspaceSkills, { allowWorkspaceSkills: !enabled });
+    assert.ok(Object.isFrozen(snapshot.startup.slices?.workspaceSkills));
+    assert.equal(snapshot.legacy.allowWorkspaceSkills, !enabled);
+  }
+  for (const id of ['turnLimits', 'workspaceSkills', 'toolExecution']) {
+    const slice = MANIFEST_SLICES.find(candidate => candidate.id === id);
+    assert.ok(slice);
+    assert.equal(slice.tryParse({ typo: 1 }), undefined);
+  }
+});
+
+test('启动时拒绝错误的主任务、子任务、工具与记忆配置，包括未开启功能的非法上限', () => {
   const input: AttestConfig = {
     workspaceRoot: '/tmp', maxSteps: 1, storage: new MemoryStorage(),
     model: { name: 'probe', generate: async () => ({ text: 'ok' }) },
   };
   for (const [field, value] of [
+    ['maxSteps', -1], ['maxSteps', 1.5], ['maxSteps', Number.MAX_SAFE_INTEGER + 1],
+    ['turnTokenBudget', -1], ['turnTokenBudget', 0.5], ['turnTokenBudget', Number.MAX_SAFE_INTEGER + 1],
+    ['native', 'false'], ['allowWorkspaceSkills', 1],
     ['subagentMaxDepth', -1], ['subagentMaxSteps', 0.5], ['subagentConcurrency', 0],
     ['goalMaxIterations', 0], ['spillMaxFiles', Number.MAX_SAFE_INTEGER + 1], ['spillAdapter', 'disk'],
     ['memoryConsolidate', 'true'], ['memoryConsolidateMaxFacts', -1], ['turnDiff', 0],

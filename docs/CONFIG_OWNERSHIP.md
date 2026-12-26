@@ -26,24 +26,22 @@
 
 ### SDK 可调字段的复核范围
 
-按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 36 项，包括模型访问 6 项、成本预算 4 项、工具执行 4 项、代理限额 4 项、记忆固化 2 项、外溢存储 2 项、上下文 7 项、审批 4 项、审计 2 项和复合 `limits` 1 项。其余 29 项包括复合配置、注入端口和独立开关。环境切片中的 `turnTokenBudget` 不能代替同名 SDK 输入的校验。
+按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 40 项，包括模型访问 6 项、成本预算 4 项、工具执行 5 项、主任务 2 项、代理限额 4 项、工作区技能 1 项、记忆固化 2 项、外溢存储 2 项、上下文 7 项、审批 4 项、审计 2 项和复合 `limits` 1 项。其余 25 项包括复合配置、注入端口和独立开关。
 
 | 剩余范围 | 顶层项数 | 下一步核对 |
 | --- | ---: | --- |
 | 安全 | 10 | 权限、提示注入与沙箱策略的禁用和拒绝行为 |
 | 上下文 | 4 | 记忆作用域、上下文策略、检索与语义召回 |
-| 扩展 | 4 | 插件、工作区技能、演化奖励和能力策略 |
-| 工具 | 5 | 原生工具、延迟加载、缓存、决策和媒体设置 |
+| 扩展 | 3 | 插件、演化奖励和能力策略 |
+| 工具 | 4 | 延迟加载、缓存、决策和媒体设置 |
 | 模型 | 3 | 推理档位、路由和价格 |
-| 核心、观测 | 3 | 主任务步数与预算、遥测端口的职责分类 |
+| 观测 | 1 | 遥测端口的职责分类 |
 
-逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 29 项按进入校验器的方式可再分为下列五组。下方用户字段表记录了每项的使用点和现有测试。
+逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 25 项按进入校验器的方式可再分为下列三组。下方用户字段表记录了每项的使用点和现有测试。
 
 | 当前入口 | 项数 | 后续处理 |
 | --- | ---: | --- |
 | 配置段 `section` | 15 | 已交给配置段校验器。迁移时同时核对文件键、SDK 覆盖、信任过滤和旧校验退出条件 |
-| 布尔值 | 2 | `native` 和 `allowWorkspaceSkills` 分别决定原生工具与工作区技能是否启用 |
-| 步数与整数上限 | 2 | `maxSteps` 有宿主优先级，`turnTokenBudget` 需要区分显式零和环境中的正数 |
 | 字符串、枚举、映射与复合输入 | 9 | 涉及延迟工具、推理档位、路由价格、记忆作用域、CTA 模式、三种提示注入防护设置与自验证策略 |
 | 注入端口 | 1 | `runtimeTelemetry` 接收实现了 `record` 的服务对象。保留身份和关闭语义，单独核对宿主开关 |
 
@@ -271,16 +269,18 @@
 | [contextSettings](../src/kernel/config/slices/contextSettingsSlice.ts) | 两个压缩上限接受非负安全整数。确定性压缩、原生计数、记忆治理、加密与工具输出开关均保留未指定状态 | AgentCompactor 和 MemoryStackAssembler 使用启动快照。显式关闭原生计数优先于环境开关 |
 | [approvalPolicy](../src/kernel/config/slices/approvalPolicySlice.ts) | 计划模式、审批缓存、缓存容量、审批暂停。未开启缓存也拒绝非正容量 | ConfigBuilder 选择缓存策略，ToolGate 读取计划模式。显式关闭暂停优先于环境开关 |
 | [auditPolicy](../src/kernel/config/slices/auditPolicySlice.ts) | 宿主默认开启审计记录和效果日志，直接构建保留缺省。显式 false 在两条路径上都有效 | ToolCallAuditTrail 和 Agent 消费解析值。[启动检查](../tests/unit/config/configSnapshotComposer.test.ts)覆盖这三个切片的缺省、覆盖、冻结、非法值及未知键 |
+| [turnLimits](../src/kernel/config/slices/turnLimitsSlice.ts) | 主任务步数 `maxSteps` 默认 0，支持文件键和 `ATTESTKERN_MAX_STEPS`。本切片的 `turnTokenBudget` 只收 SDK 输入。两者均要求非负安全整数 | [步数优先级](../tests/unit/config/envSnapshotInjection.test.ts)与[预算边界](../tests/unit/config/configSnapshotComposer.test.ts)。AgentLimits 优先采用 SDK 正数预算，未提供或为 0 时使用 runtimePolicy 的环境预算 |
+| [workspaceSkills](../src/kernel/config/slices/workspaceSkillsSlice.ts) | `allowWorkspaceSkills` 仅接受 SDK 布尔值，未指定时不加载工作区技能 | SkillStackAssembler 只在显式开启后发现工作区技能。[技能预审批测试](../tests/unit/skillPreapproval.test.ts) |
 | [agentLimits](../src/kernel/config/slices/agentLimitsSlice.ts) | SDK 的子代理深度、并发、步数和目标迭代上限共用所属模块的默认值。并发和迭代为正整数，深度和步数允许零 | ConfigBuilder 生成子代理配置，AgentTools 传给执行器 |
 | [memoryConsolidation](../src/kernel/config/slices/memoryConsolidationSlice.ts) | 仅 SDK 可开启，默认关闭。每回合最多 8 条事实，显式 0 保留 | MemoryStackAssembler 只在启用且有模型时创建 MemoryExtractor |
 | [spillStorage](../src/kernel/config/slices/spillStorageSlice.ts) | SDK 可选 file 或 memory。文件数默认 512，0 关闭计数限制 | ConfigBuilder 优先复用注入端口。FileSpill 仍受字节上限约束 |
-| [toolExecution](../src/kernel/config/slices/toolExecutionSlice.ts) | 仅 SDK 可设。turnDiff 默认开启，关闭时跳过跟踪器与钩子。工具超时和执行器共用默认值。外溢内联和预览字节数为非负安全整数，预览上限与上下文裁剪阈值一致 | ToolExecutionGuard 控制超时。CorePortsAssembler 使用解析结果，只有两项外溢参数均未指定时才采用 read_file 专用策略。[边界测试](../tests/unit/config/configSnapshotComposer.test.ts) |
+| [toolExecution](../src/kernel/config/slices/toolExecutionSlice.ts) | 仅 SDK 可设。`native` 只有显式 true 时才启用原生工具后端。turnDiff 默认开启，关闭时跳过跟踪器与钩子。工具超时和执行器共用默认值。外溢内联和预览字节数为非负安全整数，预览上限与上下文裁剪阈值一致 | ToolExecutionGuard 控制超时。CorePortsAssembler 使用解析结果，只有两项外溢参数均未指定时才采用 read_file 专用策略。[边界测试](../tests/unit/config/configSnapshotComposer.test.ts) |
 
 扩展接口的 [RepoMapContextOptions](../src/contracts/ports/context/repoMapContextOptions.ts) 新增可选的 `embedBatch`。未传时按维度推算，原有调用方无需修改。顶层 SDK 保持原有符号。
 
 ## 一次启动的只读快照
 
-[SDK 装配入口](../src/kernel/bootstrap/attestKernelAssembler.ts)在异步启动前固定环境。直接调用 [ConfigFactory.build](../src/kernel/config/configFactory.ts) 时，从构建配置开始固定。两条路径都由 [ConfigSnapshotComposer](../src/kernel/composition/configSnapshotComposer.ts) 组合上表九个切片，之后由 [RuntimeConfigInstaller](../src/kernel/config/runtimeConfigInstaller.ts) 安装端口。宿主先校验切片，再初始化回执，延迟就绪的事件、用户响应和遥测端口不触发第二次解析。模型、审查模型和子代理的模型包装器使用同一份重试与熔断策略，分别保留运行状态。预算装配直接使用解析结果。
+[SDK 装配入口](../src/kernel/bootstrap/attestKernelAssembler.ts)在异步启动前固定环境。直接调用 [ConfigFactory.build](../src/kernel/config/configFactory.ts) 时，从构建配置开始固定。两条路径都由 [ConfigSnapshotComposer](../src/kernel/composition/configSnapshotComposer.ts) 按模块清单组合上表的切片，之后由 [RuntimeConfigInstaller](../src/kernel/config/runtimeConfigInstaller.ts) 安装端口。宿主先校验切片，再初始化回执，延迟就绪的事件、用户响应和遥测端口不触发第二次解析。模型、审查模型和子代理的模型包装器使用同一份重试与熔断策略，分别保留运行状态。预算装配直接使用解析结果。
 
 - SDK 的 `maxSteps` 依次取顶层参数、`config.maxSteps`、环境值和默认值。宿主可以把 `configFile.load` 返回的同名文件值传给 `config`。显式 0 不限步数。环境全空白按未设置处理，实际采用的非法数值拒绝启动。审批挂起、原生记账的显式 false 优先于环境开关。
 - 旧入口 `configFile.loadLayered` 保留已有的环境覆盖 profile 和文件的顺序。其返回值已经合并，SDK 不再能从中区分各层。文件中的模型名、存储名等由宿主转换为相应端口，SDK 不自动读取工作区文件。
@@ -293,7 +293,7 @@
 
 | 入口 | 负责的工作 | 验收 |
 | --- | --- | --- |
-| [ConfigValidation](../src/kernel/config/configError/configValidation.ts) 与 [ConfigFieldGuard](../src/kernel/config/configError/configFieldGuard.ts) | 文件归一化后检查出口和基础字段，再按既定顺序检查跨字段约束及各配置段。每次完整校验只投影一次模型访问和成本预算，旧枚举、数字、布尔表不重复登记已迁字段。合并多层配置后仍校验最终值 | [字段归属、读取次数与非法输入](../tests/unit/config/configSliceFieldGuard.test.ts) |
+| [ConfigValidation](../src/kernel/config/configError/configValidation.ts) 与 [ConfigFieldGuard](../src/kernel/config/configError/configFieldGuard.ts) | 文件归一化后检查出口和基础字段，再按既定顺序检查跨字段约束及各配置段。每次完整校验只投影一次模型访问、成本预算和主任务步数。旧数字字段表已移除，枚举和布尔表不重复登记已迁字段。合并多层配置后仍校验最终值 | [字段归属、读取次数与非法输入](../tests/unit/config/configSliceFieldGuard.test.ts) |
 | [ConfigSliceFieldGuard](../src/kernel/config/configError/configSliceFieldGuard.ts) | 文件与启动装配共用模型和预算字段映射及切片规则。文件中的非正预算会被拒绝，SDK 传入非正预算保留关闭预算的旧语义。文件校验不写回切片默认值。限额段仍由 [LimitsConfigValidator](../src/kernel/config/limitsConfigValidator.ts) 转交限额切片，保留路径提示 | [预算投影](../tests/unit/config/costBudgetSlice.test.ts)与[限额解析](../tests/unit/runtimeLimitsFullResolution.test.ts) |
 | [ConfigBuilder](../src/kernel/config/configBuilder.ts) 与 [RuntimeConfigInstaller](../src/kernel/config/runtimeConfigInstaller.ts) | 父子共享的工作区、步数、目标迭代上限、审计、委派与回合预算只装配一次。显式委派签发器优先，缺省复用本次创建的身份。子代沿用父级计划和角色约束，独立持有模型包装器，按子任务上限执行 | [装配与身份隔离](../tests/unit/config/envSnapshotInjection.test.ts)及[角色与步数](../tests/coverage/final2/config/attestkern-200d-config.test.ts) |
 | [ConfigSnapshotComposer.inherited](../src/kernel/composition/configSnapshotComposer.ts) | 父级配置与子代重建共用 13 个字段的白名单，覆盖记忆作用域、委派、审计、CTA、效果日志和回合预算。保留显式 false 和 0。代理的工作区、工具、存储和模型另行装配 | [子代配置与隔离](../tests/unit/subagentIsolationWiring.test.ts) |

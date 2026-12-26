@@ -176,6 +176,7 @@ test('SDK 启动优先级为显式参数、文件配置、环境、默认值，�
       { explicit: 3, file: file.maxSteps, env: '13', expected: 3 },
       { explicit: undefined, file: file.maxSteps, env: '13', expected: 8 },
       { explicit: undefined, file: undefined, env: '13', expected: 13 },
+      { explicit: undefined, file: undefined, env: ' 1e2 ', expected: 100 },
       { explicit: undefined, file: undefined, env: '  ', expected: 0 },
       { explicit: undefined, file: undefined, env: undefined, expected: 0 },
     ];
@@ -191,6 +192,9 @@ test('SDK 启动优先级为显式参数、文件配置、环境、默认值，�
           events: new SilentEventPort(),
           approvalSuspend: false,
           nativeTokenAccounting: false,
+          native: false,
+          allowWorkspaceSkills: false,
+          turnTokenBudget: 0,
         },
         receipts: false,
         telemetry: false,
@@ -202,12 +206,18 @@ test('SDK 启动优先级为显式参数、文件配置、环境、默认值，�
         assert.equal(kernel.config.ctaMode, 'shadow');
         assert.equal(kernel.config.approvalSuspend, false);
         assert.equal(kernel.config.nativeTokenAccounting, false);
+        assert.equal(kernel.config.native, false);
+        assert.equal(kernel.config.allowWorkspaceSkills, false);
+        assert.equal(kernel.config.turnTokenBudget, 0);
       } finally {
         await kernel.close();
       }
     }
-    await assert.rejects(KernelEnv.withSnapshot({ [ENV.maxSteps]: 'invalid' }, () =>
-      AttestKernel.create({ workspaceRoot: root, receipts: false, telemetry: false })), /MAX_STEPS/);
+    for (const value of ['invalid', '0x20', '-1', '0.5', '9007199254740992']) {
+      await assert.rejects(KernelEnv.withSnapshot({ [ENV.maxSteps]: value }, () =>
+        AttestKernel.create({ workspaceRoot: root, receipts: false, telemetry: false })),
+        value === 'invalid' || value === '0x20' ? /MAX_STEPS/ : /maxSteps/);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }

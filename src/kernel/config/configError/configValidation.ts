@@ -2,7 +2,7 @@ import type { SkillEntry } from '../../../contracts/ports/skill/skillEntry.ts';
 import { CalibratedAutonomyConfigValidator } from "../calibratedAutonomyConfigValidator.ts";
 import { CapabilityConfigValidator } from "../capabilityConfigValidator.ts";
 import { CapFlowConfigValidator } from "../capflowConfigValidator.ts";
-import { NUMBER_FIELDS } from "../configFieldSpecs.ts";
+import { ENV } from '../../../contracts/ports/config/envName.ts';
 import type { FileConfig } from '../../../contracts/ports/config/fileConfig.ts';
 import { ContextPolicyConfigValidator } from "../contextPolicyConfigValidator.ts";
 import { decisionEngineConfigValidator } from "../decisionEngineConfigValidator.ts";
@@ -335,20 +335,19 @@ export class ConfigValidation {
     return [...KNOWN_KEYS].sort();
   }
 
+  /** 宿主只取实际采用的步数。这里只解码十进制文本，范围和整数性留给启动切片。 */
+  public static readMaxSteps(environment: Readonly<NodeJS.ProcessEnv>): number | undefined {
+    const value = environment[ENV.maxSteps]?.trim();
+    return value ? ConfigValidation.parseEnvNumber(ENV.maxSteps, value) : undefined;
+  }
+
   /** 从环境变量读取配置层（ATTESTKERN_* 映射为标准 key，数字字段做 coerce）。 */
   public static readEnvConfig(environment: Readonly<NodeJS.ProcessEnv>): Partial<FileConfig> {
     const coerced: Record<string, unknown> = {};
     for (const [envKey, stdKey] of Object.entries(ENV_MAP)) {
-      const rawValue = environment[envKey];
-      if (rawValue === undefined) continue;
-      // 2026-11-11 审计 P2：空白值必须按「未设置」处理。旧实现只判 `!== ''`，
-      // `ATTESTKERN_MAX_STEPS=" "` 会走 `Number(' ') === 0`，而 `maxSteps=0` 的语义是
-      // 「不限步数」——一个引号写歪的变量就把步数上限静默关掉了（env 还是最高层）。
-      const value = rawValue.trim();
-      if (value === '') continue;
-      coerced[stdKey] = NUMBER_FIELDS.has(stdKey)
-        ? ConfigValidation.parseEnvNumber(envKey, value)
-        : value;
+      // 空白按未设置处理，避免误把空白数值变成 0 而解除步数上限。
+      const value = envKey === ENV.maxSteps ? ConfigValidation.readMaxSteps(environment) : environment[envKey]?.trim();
+      if (value !== undefined && value !== '') coerced[stdKey] = value;
     }
     if (Object.keys(coerced).length === 0) {
       return {};

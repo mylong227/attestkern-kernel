@@ -25,6 +25,7 @@ test('非法切片在装配回执前拒绝，宿主不触发回执初始化', as
   try {
     for (const config of [
       { spillPreviewBytes: 24_001 }, { subagentConcurrency: 0 }, { memoryConsolidateMaxFacts: -1 },
+      { maxSteps: 0.5 }, { turnTokenBudget: Number.MAX_SAFE_INTEGER + 1 },
       { compactionKeepRecent: 1.5 }, { approvalCache: false, approvalCacheMaxEntries: 0 },
     ]) {
       await assert.rejects(AttestKernel.create({
@@ -35,6 +36,14 @@ test('非法切片在装配回执前拒绝，宿主不触发回执初始化', as
     assert.equal(reads, 0);
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test('宿主覆盖步数时仍拒绝非法的低优先级配置，也拒绝非法的宿主步数', async () => {
+  for (const [host, configured] of [[0, -1], [1, 1.5], [Number.MAX_SAFE_INTEGER + 1, 0]] as const) {
+    await assert.rejects(AttestKernel.create({
+      maxSteps: host, config: { maxSteps: configured }, receipts: false, telemetry: false, workbench: false,
+    }), { code: ErrorCode.CONFIG_ERROR, message: /maxSteps/ });
   }
 });
 
@@ -104,7 +113,7 @@ test('SDK 在启动时指出不合法的防护阈值、计数和单价，拒绝�
       ['spillMaxFiles', -1],
       ['memoryConsolidate', 1],
       ['memoryConsolidateMaxFacts', -1],
-      ['turnTokenBudget', -1],
+      ['turnTokenBudget', -1], ['native', 'true'], ['allowWorkspaceSkills', 'false'],
       ['approvalSuspend', 'false'], ['approvalCacheMaxEntries', -1], ['planMode', 0],
       ['auditRecords', 'false'], ['effectJournal', 0], ['compactionMaxTokens', 1.5],
       ['longTermMemoryEncryption', 0], ['nativeTokenAccounting', 'true'],

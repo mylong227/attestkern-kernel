@@ -21,6 +21,7 @@ export class ConfigSlice<TSchema extends z.ZodType, TFileKey extends string = st
    * @param schema zod schema（strictObject，含默认值与 refine）。
    * @param envKeys 该切片可接受的 ATTESTKERN_* 环境键（仅声明，读取在组合根）。
    * @param fileKeys 该切片覆盖的文件配置键路径（用于审计与文档）。
+   * @param inputPrefix 启动报错的字段前缀。混合来源的切片可保留宿主已有的输入路径。
    */
   public constructor(
     public readonly id: string,
@@ -28,6 +29,7 @@ export class ConfigSlice<TSchema extends z.ZodType, TFileKey extends string = st
     public readonly schema: TSchema,
     public readonly envKeys: ReadonlyArray<string>,
     public readonly fileKeys: ReadonlyArray<TFileKey>,
+    private readonly inputPrefix = envKeys.length === 0 && fileKeys.length === 0 ? 'config.' : '',
   ) {}
 
   /**
@@ -44,9 +46,7 @@ export class ConfigSlice<TSchema extends z.ZodType, TFileKey extends string = st
   public parseConfig(raw: unknown): z.infer<TSchema> {
     const result = this.schema.safeParse(raw);
     if (result.success) return result.data;
-    // 只接收 SDK 输入的切片沿用宿主参数路径，错误信息不回显调用方的值。
-    const prefix = this.envKeys.length === 0 && this.fileKeys.length === 0 ? 'config.' : '';
-    const paths = result.error.issues.map((issue) => issue.path.length === 0 ? '<root>' : prefix + issue.path.join('.'));
+    const paths = result.error.issues.map((issue) => issue.path.length === 0 ? '<root>' : this.inputPrefix + issue.path.join('.'));
     throw new AttestError(ErrorCode.CONFIG_ERROR, `配置切片 ${this.id} 解析失败，字段 ${paths.join(', ')}`);
   }
 

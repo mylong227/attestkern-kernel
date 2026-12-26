@@ -391,7 +391,7 @@ export class ConfigDocTable {
     const lines = [
       `**已迁移配置切片（${String(rows.length)} 个字段；生成自 ${sources} 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**`,
       '',
-      '| 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 文件键 |',
+      '| 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 整个切片的文件键 |',
       '| --- | --- | --- | --- | --- | --- | --- |',
     ];
     for (const row of rows) {

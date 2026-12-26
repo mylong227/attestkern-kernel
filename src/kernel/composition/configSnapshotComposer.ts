@@ -24,6 +24,8 @@ import type { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
 import { ToolExecutionProjection } from '../config/slices/toolExecutionProjection.ts';
 import { contextSettingsSlice } from '../config/slices/contextSettingsSlice.ts';
 import { approvalPolicySlice } from '../config/slices/approvalPolicySlice.ts';
+import { turnLimitsSlice } from '../config/slices/turnLimitsSlice.ts';
+import { workspaceSkillsSlice } from '../config/slices/workspaceSkillsSlice.ts';
 import { auditPolicySlice } from '../config/slices/auditPolicySlice.ts';
 import type { agentLimitsSlice } from '../config/slices/agentLimitsSlice.ts';
 import type { memoryConsolidationSlice } from '../config/slices/memoryConsolidationSlice.ts';
@@ -88,8 +90,8 @@ export class ConfigSnapshotComposer {
   }
 
   public static maxSteps(value: number | undefined, env: Readonly<NodeJS.ProcessEnv>): number {
-    return value ?? ConfigValidation.readEnvConfig({ [ENV.maxSteps]: env[ENV.maxSteps] }).maxSteps
-      ?? ConfigPolicyDefaults.maxSteps;
+    if (value !== undefined) return value;
+    return ConfigValidation.readMaxSteps(env) ?? ConfigPolicyDefaults.maxSteps;
   }
 
   public static apply(partial: AttestConfig): AttestConfig {
@@ -106,6 +108,8 @@ export class ConfigSnapshotComposer {
       limits: runtimeLimits.inputs(partial.limits, env),
       contextSettings: explicitValues(partial, contextSettingsSlice.schema.shape),
       approvalPolicy: explicitValues(partial, approvalPolicySlice.schema.shape),
+      turnLimits: explicitValues(partial, turnLimitsSlice.schema.shape),
+      workspaceSkills: explicitValues(partial, workspaceSkillsSlice.schema.shape),
       auditPolicy: explicitValues(partial, auditPolicySlice.schema.shape),
       agentLimits: {
         subagentMaxDepth: partial.subagentMaxDepth,
@@ -130,6 +134,8 @@ export class ConfigSnapshotComposer {
     const limits = parsed.limits as ReturnType<typeof runtimeLimits.resolve>;
     const contextSettings = parsed.contextSettings as ReturnType<typeof contextSettingsSlice.parse>;
     const approvalPolicy = parsed.approvalPolicy as ReturnType<typeof approvalPolicySlice.parse>;
+    const turnLimits = parsed.turnLimits as ReturnType<typeof turnLimitsSlice.parse>;
+    const workspaceSkills = parsed.workspaceSkills as ReturnType<typeof workspaceSkillsSlice.parse>;
     const auditPolicy = parsed.auditPolicy as ReturnType<typeof auditPolicySlice.parse>;
     const agentLimits = parsed.agentLimits as ReturnType<typeof agentLimitsSlice.parse>;
     const memoryConsolidation = parsed.memoryConsolidation as ReturnType<typeof memoryConsolidationSlice.parse>;
@@ -138,7 +144,7 @@ export class ConfigSnapshotComposer {
     const policy = parsed.runtimePolicy as ReturnType<typeof runtimePolicySlice.parse>;
     const cache = parsed.repoMapCache as ReturnType<typeof repoMapCacheSlice.parse>;
     const legacy = ConfigSnapshotComposer.copy({
-      ...partial, ...contextSettings, ...approvalPolicy, ...auditPolicy,
+      ...partial, ...contextSettings, ...approvalPolicy, ...auditPolicy, ...workspaceSkills,
       ...(partial.longTermMemoryScope === undefined
         ? {}
         : { longTermMemoryScope: MemoryGovernance.scope(partial.longTermMemoryScope, 'config') }),
@@ -166,7 +172,7 @@ export class ConfigSnapshotComposer {
     Object.defineProperty(startup, 'envSnapshot', { enumerable: false });
     Object.defineProperty(startup, 'slices', { enumerable: false });
     return Object.freeze({
-      legacy, modelAccess, costBudget, limits, execution, agentLimits, memoryConsolidation, spillStorage,
+      legacy, modelAccess, costBudget, limits, execution, turnLimits, agentLimits, memoryConsolidation, spillStorage,
       startup: Object.freeze(startup),
     });
   }

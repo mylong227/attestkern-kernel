@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TurnCostEnvelope } from '../../src/kernel/core/loop/turnCostEnvelope.ts';
-import { ConfigFieldGuard } from '../../src/kernel/config/configError.ts';
+import { ConfigValidation } from '../../src/kernel/config/configError/configValidation.ts';
 
 /** 可编程读数源（模拟全局预算计量）。 */
 class FakeSignal {
@@ -55,11 +55,11 @@ test('TurnCostEnvelope：begin 未调用 ⇒ 不拦截（基线未建立）', ()
 
 test('config：turnCostEnvelopeUsd 非正数启动即拒（fail-closed）', () => {
   assert.throws(
-    () => ConfigFieldGuard.validateNumberFields({ turnCostEnvelopeUsd: -1 } as never),
+    () => ConfigValidation.validateConfig({ turnCostEnvelopeUsd: -1 }),
     (error: unknown) => error instanceof Error,
   );
   assert.throws(
-    () => ConfigFieldGuard.validateNumberFields({ turnCostEnvelopeUsd: Number.NaN } as never),
+    () => ConfigValidation.validateConfig({ turnCostEnvelopeUsd: Number.NaN }),
     (error: unknown) => error instanceof Error,
   );
 });

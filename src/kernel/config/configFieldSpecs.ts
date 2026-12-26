@@ -52,14 +52,6 @@ export const STRING_FIELDS: ReadonlySet<string> = new Set([
   'extends',
 ]);
 
-/** 允许的数字字段。 */
-export const NUMBER_FIELDS: ReadonlySet<string> = new Set([
-  'maxSteps',
-]);
-
-/** 允许 **0** 的数值字段（0 有明确语义，不是「没配」）。 */
-export const ZERO_ALLOWED_FIELDS: ReadonlySet<string> = new Set(['maxSteps']);
-
 /** 允许的布尔字段。 */
 export const BOOLEAN_FIELDS: ReadonlySet<string> = new Set([
   'longTermMemoryEncryption',

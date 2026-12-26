@@ -2,6 +2,23 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-26 第六批结构优化
+
+第五批的压缩缓存隔离修复 `19e5fa6a` 和上下文迁移 `90a77a6e` 已推送到 `origin/develop`。远端回读与本地提交一致。本批以 `90a77a6e` 为基线，继续处理 CR-2。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。未修改依赖、锁文件或校验阈值。
+
+### 第六批改动与复核
+
+- [主任务限额](../src/kernel/config/slices/turnLimitsSlice.ts)统一校验主任务步数和 SDK 回合预算。宿主步数优先于配置，配置优先于环境。宿主覆盖时仍拒绝非法的配置步数。未采用的环境值不参与步数解析。环境覆盖值继续按十进制解析，空白按未设置处理。旧数字表和专用规则已移除。
+- 步数 0 表示不限步数。SDK 回合预算 0 表示继续采用环境硬预算。环境预算仍由 [runtimePolicy](../src/kernel/config/slices/runtimePolicySlice.ts) 解析。[回合限额测试](../tests/unit/config/configSnapshotComposer.test.ts)覆盖硬预算、软预算和两种零值行为。直接构建运行时使用已解析的默认值，旧字段投影不补写调用方未传的步数。
+- [原生工具](../src/kernel/config/slices/toolExecutionSlice.ts)和[工作区技能](../src/kernel/config/slices/workspaceSkillsSlice.ts)只接受显式布尔开关。原型上继承的开关不会开启功能。新增的四个 SDK 映射中仅 `maxSteps` 也是配置文件键。[文件层测试](../tests/unit/config/configSliceFieldGuard.test.ts)核对键归属、读取次数及非法上限。
+- [SDK 可调字段](CONFIG_OWNERSHIP.md#sdk-可调字段的复核范围)从 36/65 项迁至 40/65 项。剩余 25 项包括 15 个配置段、9 个字符串、枚举、映射或其他复合输入及一个遥测端口。自动生成的配置表有 58 行切片字段。消费检查按字段名合并同名项并计入文件键，从 61 项增至 64 项，环境预算与 SDK 预算共用同一个字段名。
+
+### 第六批验证
+
+- 原工程 `npm test --` 传入 19 个配置、宿主和预算测试文件。改动前 220 项通过。补充反例后单跑 `npm test -- tests/unit/config/configSnapshotComposer.test.ts tests/contract/sdkConfigValidation.test.ts` 退出 1，直接构建未拒绝负步数。首次迁移后复测发现默认步数被写回旧字段投影，退出 1。改由运行时装配器使用已解析的主任务限额，保留原缺省断言，最终 224 项通过，退出 0。
+- 原工程 `npm run verify` 八个阶段整链退出码 0。3273 个源码文件无运行时环、含类型文件环、跨层违规或核心具体依赖。75 项一致性检查、16 个真实变异及删除守卫测试的反例通过。13 个公开入口、594 个符号、2450 条声明与快照一致。64 个已迁字段均找到消费点。
+- 1111 个测试文件全部通过，8050 项通过，3 项因 Windows 文件权限、仅 Linux 的只读目录场景和本机原生模块已就绪而跳过。覆盖率为语句 99.40%、分支 98.05%、函数 99.06%、行 99.64%。9 个文件的 24 项压力测试全部通过，200 步用例总耗时 5265 毫秒。
+
 ## 2026-12-26 第五批结构优化
 
 第四批的合并修复 `a2f0670e` 与结构迁移 `60034718` 已推送到 `origin/develop`，远端分支回读与本地提交一致。本批以 `60034718` 为基线。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。依赖和锁文件未变。
