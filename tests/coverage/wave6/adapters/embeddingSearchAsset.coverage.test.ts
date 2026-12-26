@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, test } from 'vitest';
+import { afterEach, test, expectTypeOf } from 'vitest';
 
 import { DiskCachedEmbeddingAdapter } from '../../../../src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts';
 import { Ed25519AgentIdentity } from '../../../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
@@ -342,7 +342,11 @@ test('AssetPackCodec：decode 对坏 JSON / 非对象 / 各字段缺失逐项 fa
   assert.equal(decoded.name, 'pack');
 });
 
-test('AssetPackCodec：私有构造不可用（纯静态门面）', () => {
-  const Ctor = AssetPackCodec as unknown as new () => AssetPackCodec;
-  assert.ok(new Ctor() instanceof AssetPackCodec);
+test('AssetPackCodec：签名包往返保留清单并通过校验', () => {
+  expectTypeOf(AssetPackCodec).not.toExtend<new () => object>();
+  const identity = new Ed25519AgentIdentity();
+  const signed = AssetPackCodec.sign(manifestOf(identity), identity);
+  const decoded = AssetPackCodec.decode(AssetPackCodec.encode(signed));
+  assert.deepEqual(decoded, signed);
+  assert.equal(AssetPackCodec.verify(decoded).ok, true);
 });

@@ -168,12 +168,13 @@ interface SelfVerifyPrivate {
 }
 
 test('SelfVerifyingToolPort：缺省时钟、反思摘要空/退出码缺省与过程奖励时间戳', async () => {
-  const policy = new (SelfVerifyPolicy as unknown as new (options: unknown) => SelfVerifyPolicy)({ command: 'npm test' });
-  const inner = {
+  const policy = SelfVerifyPolicy.from({ command: ' npm test ' });
+  assert.equal(policy.command, 'npm test');
+  const inner: ToolPort = {
     name: 'inner',
     list: () => [],
     execute: async (call: ToolCall) => ({ callId: call.id, ok: true }),
-  } as unknown as ToolPort;
+  };
   const remembered: unknown[] = [];
   const recorded: unknown[] = [];
   const wiring = {

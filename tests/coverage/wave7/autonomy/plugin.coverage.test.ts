@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, test } from 'vitest';
+import { afterAll, test, expectTypeOf } from 'vitest';
 
 import { PluginRegistry } from '../../../../src/kernel/plugin/pluginRegistry.ts';
 import { PluginBundler } from '../../../../src/kernel/plugin/pluginBundler.ts';
@@ -206,8 +206,10 @@ test('PackStaticScanner：字符串内的反斜杠转义（含行尾孤立反斜
   const text = ['const a = "x\\\\y";', 'const b = "end\\'].join('\n');
   const report = PackStaticScanner.scan(new Map([['escape.js', text]]));
   assert.equal(report.scannedFiles, 1);
-  const constructed = new (PackStaticScanner as unknown as new () => object)();
-  assert.ok(constructed instanceof PackStaticScanner, '私有构造仅用于钉住「禁止实例化」守卫');
+  expectTypeOf(PackStaticScanner).not.toExtend<new () => object>();
+  assert.deepEqual(report.findings, []);
+  assert.deepEqual(report.capabilities, []);
+  assert.equal(report.hasCritical, false);
 });
 
 test('PrivateSkillSource：读包时 stat 失败降级为 read-failed（不抛出）', () => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, expectTypeOf } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -51,18 +51,18 @@ test('JsonlTailScanner：文件并发缩短时停止读取，保留残行标记�
   assert.deepEqual(closed, [17, 17]);
 });
 
-test('HashChainSequenceVerifier：数量不一致与直接构造边界', () => {
-  const checked = HashChainSequenceVerifier.verify([{}], [], {
+test('HashChainSequenceVerifier：空序列匹配，缺少链字段时报告第一条位置', () => {
+  expectTypeOf(HashChainSequenceVerifier).not.toExtend<new () => object>();
+  const options = {
     firstSeq: 1,
     firstPrev: HashChain.GENESIS,
     canonicalOf: () => '{}',
     sep: '\u0000',
-  });
-  assert.deepEqual(checked, {
+  };
+  assert.deepEqual(HashChainSequenceVerifier.verify([], [], options), { ok: true });
+  assert.deepEqual(HashChainSequenceVerifier.verify([{}], [], options), {
     ok: false,
     brokenAt: 1,
     reason: '链字段数量与记录数量不一致',
   });
-  const direct = new (HashChainSequenceVerifier as unknown as new () => object)();
-  assert.equal(typeof direct, 'object');
 });

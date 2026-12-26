@@ -6,14 +6,17 @@
  * 缺键裁决、null/undefined 分流、数组排除、枚举与正则。
  */
 import assert from 'node:assert/strict';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, expectTypeOf } from 'vitest';
 
 import { Shape } from '../../src/foundation/shape/shape.ts';
 
 describe('Shape 叶子组合子', () => {
-  it('纯静态类私有构造仍可由运行期边界用例实例化', () => {
-    const DirectShape = Shape as unknown as new () => Shape;
-    expect(new DirectShape()).toBeInstanceOf(Shape);
+  it('nonEmptyArrayOf 同时要求有元素且每个元素都符合约束', () => {
+    expectTypeOf(Shape).not.toExtend<new () => object>();
+    const names = Shape.nonEmptyArrayOf(Shape.isString);
+    assert.equal(names(['a', 'b']), true);
+    assert.equal(names([]), false);
+    assert.equal(names(['a', null]), false);
   });
 
   it('isObject 收窄普通对象，排除 null 与数组', () => {

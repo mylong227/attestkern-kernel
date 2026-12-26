@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, test } from 'vitest';
+import { afterEach, test, expectTypeOf } from 'vitest';
 
 import { BuiltinWasmRunner } from '../../../../src/kernel/adapters/isolation/builtinWasmRunner.ts';
 import { IsolationLadder } from '../../../../src/kernel/adapters/isolation/isolationLadder.ts';
@@ -297,8 +297,9 @@ test('WasmMemoryLimits：memory 段缺 limits / LEB128 超长 / 未终止', () =
   assert.equal(unterminatedResult.ok, false);
   if (!unterminatedResult.ok) assert.match(unterminatedResult.reason, /LEB128/u);
 
-  const Ctor = WasmMemoryLimits as unknown as new () => WasmMemoryLimits;
-  assert.ok(new Ctor() instanceof WasmMemoryLimits);
+  expectTypeOf(WasmMemoryLimits).not.toExtend<new () => object>();
+  const valid = Uint8Array.from([...HEADER, 0x05, 0x04, 0x01, 0x01, 0x02, 0x04]);
+  assert.deepEqual(WasmMemoryLimits.scan(valid), { ok: true, memories: [{ minPages: 2, maxPages: 4 }] });
 });
 
 const WASM_HEADER = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -8,7 +8,6 @@ import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.t
 import { CronExpression } from '../../src/kernel/automation/cronExpression.ts';
 import { RoutineScheduler } from '../../src/kernel/automation/routineScheduler.ts';
 import { RoutineStore } from '../../src/kernel/automation/routineStore.ts';
-import type { RoutineRunResult } from '../../src/kernel/automation/routineScheduler/routineRunResult.ts';
 import type { Routine } from '../../src/contracts/ports/schedule/routine.ts';
 import { builtinDefaults } from '../../src/kernel/util/builtinDefaults.ts';
 import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
@@ -149,19 +148,25 @@ test('RoutineScheduler：损坏存储隔离且不覆盖原内容', () => {
       modelAdapter: 'mock',
       schedule: { kind: 'interval', minutes: 1 },
     });
-    assert.throws(() => {
-      const raw = readFileSync(store, 'utf8');
-      const broken = raw.slice(0, raw.length - 3);
-      assert.notEqual(broken, '');
-      writeFileSync(store, broken);
-      mkdirSync(`${store}.corrupt-123456`);
-      const now = vi.spyOn(Date, 'now').mockReturnValue(123456);
-      try {
-        scheduler.list();
-      } finally {
-        now.mockRestore();
-      }
+    const broken = readFileSync(store, 'utf8').slice(0, -3);
+    assert.notEqual(broken, '');
+    writeFileSync(store, broken);
+    const sibling = 'routines.json.corrupt-123456';
+    mkdirSync(join(root, sibling));
+    const before = new Set(readdirSync(root));
+    assert.throws(() => scheduler.list(), (error: unknown) => {
+      assert.ok(error instanceof AttestError);
+      assert.equal(error.code, ErrorCode.STORAGE_CORRUPT);
+      const isolated = readdirSync(root).filter(name => !before.has(name));
+      assert.equal(isolated.length, 1);
+      assert.match(isolated[0]!, /^routines\.json\.corrupt-/u);
+      const path = join(root, isolated[0]!);
+      assert.ok(error.message.includes(`isolated at ${path}: SyntaxError`));
+      assert.equal(readFileSync(path, 'utf8'), broken);
+      return true;
     });
+    assert.equal(existsSync(store), false);
+    assert.ok(existsSync(join(root, sibling)));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -382,25 +387,28 @@ test('旧版租约没有尝试次数时，过期先对账，失败仍按首次�
       leaseId: 'old-lease', leaseUntil: 100,
     };
     writeFileSync(path, JSON.stringify({ routines: [legacy] }));
-    const scheduler = new RoutineScheduler(path);
-    const lifecycle = scheduler as unknown as {
-      recoverOrphanedLeases(now: number, scope: string): Promise<void>;
-      renewLeases(claimed: readonly Routine[], scope: string): Promise<boolean>;
-      completeRuns(results: readonly RoutineRunResult[], scope: string): Promise<void>;
-    };
-    assert.equal(await lifecycle.renewLeases(scheduler.list(), 'daemon'), true);
-    assert.ok((scheduler.list()[0]?.leaseUntil ?? 0) > 100);
-    writeFileSync(path, JSON.stringify({ routines: [legacy] }));
-    await lifecycle.recoverOrphanedLeases(101, 'daemon');
+    const scheduler = new RoutineScheduler(path, { leaseMs: 1000 });
+    const run = vi.fn(async () => undefined);
+    await scheduler.tick(run);
+    assert.equal(run.mock.calls.length, 0);
     assert.match(scheduler.list()[0]?.reconcileRequired ?? '', /old-lease/u);
     assert.ok(scheduler.reconcile('legacy', { ok: false, failure: 'temporary', at: 102 }));
     const retry = scheduler.list()[0]?.nextAttemptAt;
     assert.ok(retry !== undefined && retry > 102);
-    writeFileSync(path, JSON.stringify({ routines: [legacy] }));
-    await lifecycle.completeRuns([{ name: 'legacy', leaseId: 'old-lease', ok: false, at: 102 }], 'daemon');
+    // 模拟旧版写入者不保留 attemptCount。续租与收尾都要兼容这一记录。
+    await scheduler.tick(async (claimed) => {
+      writeFileSync(path, JSON.stringify({ routines: [{ ...claimed, attemptCount: undefined }] }));
+      await vi.waitFor(() => {
+        assert.ok((scheduler.list()[0]?.leaseUntil ?? 0) > (claimed.leaseUntil ?? 0));
+      }, { timeout: 5000 });
+      // JS 回调可以拒绝一个没有 message 的 Error，调度器仍须落下可读的失败摘要。
+      return Promise.reject(Object.assign(new Error(), { message: undefined }));
+    });
     const failed = scheduler.list()[0];
     assert.equal(failed?.lastFailure, 'unknown routine failure');
-    assert.ok(failed.nextAttemptAt !== undefined && failed.nextAttemptAt > 102);
+    assert.ok(failed.lastAttempt !== undefined);
+    assert.ok(failed.nextAttemptAt !== undefined && failed.nextAttemptAt > failed.lastAttempt);
+    assert.equal(failed.leaseId, undefined);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -923,95 +931,81 @@ test('RoutineScheduler：续租只更新本次认领的任务，其他作用域�
   }
 });
 
-test('RoutineScheduler：执行期续租、续租失败隔离与空租约短路', async () => {
+test('RoutineScheduler：续租写入失败时中止执行，正常返回的任务仍可完成', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-heartbeat-'));
+  const save = vi.spyOn(RoutineStore.prototype, 'saveAsync');
   try {
-    const store = join(root, 'routines.json');
-    const scheduler = new RoutineScheduler(store, { leaseMs: 1000 });
+    const scheduler = new RoutineScheduler(join(root, 'routines.json'), { leaseMs: 1000 });
     scheduler.add({
-      name: 'heartbeat',
-      prompt: 'run',
-      modelAdapter: 'mock',
-      schedule: { kind: 'interval', minutes: 1 },
-      scope: 'server',
+      name: 'heartbeat', prompt: 'run', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 }, scope: 'server',
     });
-    const internal = scheduler as unknown as {
-      claimRuns: (due: readonly Routine[], now: number, scope: string) => Promise<Routine[]>;
-      renewLeases: (claimed: readonly Routine[], scope: string) => Promise<boolean>;
-    };
-    const originalRenew = internal.renewLeases;
-    let renewCalls = 0;
-    let successfulRenewals = 0;
-    internal.renewLeases = async (claimed, scope) => {
-      renewCalls += 1;
-      if (renewCalls > 1) throw 'renew-failed';
-      const renewed = await originalRenew.call(scheduler, claimed, scope);
-      successfulRenewals += 1;
-      return renewed;
-    };
-    try {
-      await scheduler.tick(async () => {
-        await delay(850);
-      }, 'server');
-    } finally {
-      internal.renewLeases = originalRenew;
-    }
-    assert.ok(renewCalls >= 2);
-    assert.ok(successfulRenewals >= 1);
-    assert.equal(typeof scheduler.list()[0]?.lastRun, 'number');
-    await originalRenew.call(scheduler, [], 'server');
-
-    scheduler.markRun('heartbeat', 0, 'server');
-    const now = Date.now();
-    const claimed = await internal.claimRuns(scheduler.runDue(now, 'server'), now, 'server');
-    const leaseBefore = claimed[0]?.leaseUntil ?? 0;
-    await originalRenew.call(scheduler, claimed, 'server');
-    const leaseAfter = scheduler.list()[0]?.leaseUntil ?? 0;
-    assert.ok(leaseAfter > leaseBefore);
-    const staleLeases = claimed.map((routine) => ({ ...routine, leaseId: `stale-${routine.leaseId}` }));
-    await originalRenew.call(scheduler, staleLeases, 'server');
-    assert.equal(scheduler.list()[0]?.leaseUntil, leaseAfter);
+    let reason: unknown;
+    await scheduler.tick(async (_routine, signal) => {
+      // 认领已写入。只让下一次续租写入失败，不修改调度器的心跳或续租实现。
+      save.mockRejectedValueOnce('renew-failed');
+      await vi.waitFor(() => assert.ok(signal.aborted), { timeout: 5000 });
+      reason = signal.reason;
+    }, 'server');
+    assert.equal(reason, 'renew-failed');
+    const completed = scheduler.list()[0];
+    assert.equal(typeof completed?.lastRun, 'number');
+    assert.equal(completed?.leaseId, undefined);
+    const writes = save.mock.calls.length;
+    const unexpected = vi.fn(async () => undefined);
+    await scheduler.tick(unexpected, 'server');
+    assert.equal(unexpected.mock.calls.length, 0);
+    assert.equal(save.mock.calls.length, writes);
   } finally {
+    save.mockRestore();
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('RoutineScheduler：续租失败会中止执行信号', async () => {
+test('RoutineScheduler：续租读到其他租约时拒绝写入，仍持有原租约的任务记录中止原因', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'routine-stale-renew-'));
+  const load = vi.spyOn(RoutineStore.prototype, 'loadAsync');
+  try {
+    const scheduler = new RoutineScheduler(join(root, 'routines.json'), { leaseMs: 1000 });
+    scheduler.add({ name: 'stale', prompt: 'run', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 } });
+    await scheduler.tick(async (claimed, signal) => {
+      // 只有这次续租读到不同的租约。收尾重新读取磁盘，不能覆盖成这个过时的快照。
+      load.mockResolvedValueOnce({ routines: [{ ...claimed, leaseId: 'other' }] });
+      await vi.waitFor(() => assert.ok(signal.aborted), { timeout: 5000 });
+      return Promise.reject(signal.reason);
+    });
+    const failed = scheduler.list()[0];
+    assert.equal(failed?.lastFailure, 'routine 租约已丢失');
+    assert.equal(failed.leaseId, undefined);
+    assert.ok(failed.nextAttemptAt !== undefined);
+  } finally {
+    load.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('RoutineScheduler：已失去的租约不能续期，迟到结果不覆盖其他调度器的提交', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-routine-lease-abort-'));
   try {
-    const store = join(root, 'routines.json');
-    const scheduler = new RoutineScheduler(store, {
-      leaseMs: 1000,
-      retry: { baseDelayMs: 1000, maxDelayMs: 1000, maxAttempts: 2 },
-    });
+    const path = join(root, 'routines.json');
+    const scheduler = new RoutineScheduler(path, { leaseMs: 1000 });
+    const other = new RoutineScheduler(path);
     scheduler.add({
-      name: 'abort',
-      prompt: 'run',
-      modelAdapter: 'mock',
-      schedule: { kind: 'interval', minutes: 1 },
-      scope: 'server',
+      name: 'abort', prompt: 'run', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 }, scope: 'server',
     });
-    const internal = scheduler as unknown as {
-      renewLeases: (claimed: readonly Routine[], scope: string) => Promise<boolean>;
-    };
-    const originalRenew = internal.renewLeases;
-    internal.renewLeases = async () => false;
-    let aborted = false;
-    try {
-      await scheduler.tick(async (_routine, signal) => {
-        await new Promise<never>((_resolve, reject) => {
-          signal.addEventListener('abort', () => {
-            aborted = true;
-            reject(signal.reason);
-          }, { once: true });
-          void delay(700).then(() => reject(new Error('未收到租约中止信号')));
-        });
-      }, 'server');
-    } finally {
-      internal.renewLeases = originalRenew;
-    }
-    assert.equal(aborted, true);
-    assert.equal(scheduler.list()[0]?.lastFailure, 'routine 租约已丢失');
+    let reason: unknown;
+    await scheduler.tick(async (claimed, signal) => {
+      other.markRun(claimed.name, 1, 'server');
+      await vi.waitFor(() => assert.ok(signal.aborted), { timeout: 5000 });
+      reason = signal.reason;
+      return Promise.reject(reason);
+    }, 'server');
+    assert.ok(reason instanceof AttestError);
+    assert.equal(reason.code, ErrorCode.CONFLICT);
+    assert.equal(reason.message, 'routine 租约已丢失');
+    const committed = other.list()[0];
+    assert.equal(committed?.lastRun, 1);
+    assert.equal(committed?.leaseUntil, undefined);
+    assert.equal(committed?.lastFailure, undefined);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -1082,7 +1076,7 @@ test('RoutineStore：异步缺失文件与不可读路径均 fail-closed', async
   }
 });
 
-test('RoutineStore：持久化条目语义边界与错误文案', async () => {
+test('RoutineStore：持久化条目语义边界', () => {
   assert.equal(RoutineStore.isRoutine({
     name: 'x', prompt: 'p', modelAdapter: 'mock', schedule: { kind: 'interval' },
   }), false);
@@ -1107,17 +1101,30 @@ test('RoutineStore：持久化条目语义边界与错误文案', async () => {
   assert.equal(RoutineStore.isRoutine({
     name: 'x', prompt: 'p', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 }, scope: 's\u0000x',
   }), false);
-  const internal = RoutineStore as unknown as {
-    corruptError: (reason: string, isolatedAt?: string, cause?: unknown) => AttestError;
-  };
-  assert.match(internal.corruptError('broken').message, /isolation failed/u);
-  assert.match(internal.corruptError('broken', '/q', new Error('why')).message, /isolated at \/q: Error: why/u);
-  const bad = new RoutineStore(`${tmpdir()}\u0000bad`, () => true) as unknown as {
-    quarantine: (reason: string) => never;
-    quarantineAsync: (reason: string) => Promise<never>;
-  };
-  assert.throws(() => bad.quarantine('bad'), AttestError);
-  await assert.rejects(bad.quarantineAsync('bad'), AttestError);
+});
+
+test('RoutineStore：校验时源文件已被移走，同步和异步读取都报告隔离失败', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'routine-isolation-race-'));
+  try {
+    const path = join(root, 'routines.json');
+    const moved = join(root, 'moved.json');
+    const content = JSON.stringify({ routines: [{
+      name: 'job', prompt: 'run', modelAdapter: 'mock', schedule: { kind: 'interval', minutes: 1 },
+    }] });
+    const store = new RoutineStore(path, () => {
+      renameSync(path, moved);
+      return false;
+    });
+    const failure = { code: ErrorCode.STORAGE_CORRUPT, message: /invalid schedule: job \(isolation failed\)/u };
+    writeFileSync(path, content);
+    assert.throws(() => store.load(), failure);
+    assert.equal(readFileSync(moved, 'utf8'), content);
+    renameSync(moved, path);
+    await assert.rejects(store.loadAsync(), failure);
+    assert.equal(readFileSync(moved, 'utf8'), content);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('RoutineScheduler：认领与收尾内部异常被隔离，不执行未认领任务', async () => {
