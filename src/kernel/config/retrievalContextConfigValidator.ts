@@ -1,15 +1,8 @@
-/**
- * `retrievalContext` 配置段严格校验（M60，fail-closed）。
- *
- * 校验逻辑收敛到 {@link ConfigSectionGuard}（P2-7：段校验器家族去重——规格即数据）；
- * 本类保留段规格、`configError` 注册项与 `resolve`（校验与解析同源：配置层说合法、
- * 运行时必须同样合法）。
- */
-
+import { z } from 'zod';
 import type { RetrievalContextConfig } from '../../contracts/ports/config/retrievalContextConfig.ts';
 import type { RetrievalContextPolicy } from '../../contracts/ports/context/retrievalContextPort.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
-import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
+import { ConfigSectionGuard } from './configSectionGuard.ts';
 import type { FactoryDefaults } from "./retrievalContextConfigValidator/factoryDefaults.ts";
 import { Shape } from '../../foundation/shape/shape.ts';
 
@@ -26,17 +19,16 @@ const FACTORY: FactoryDefaults = ConfigSectionGuard.loadDefaults(
   '需要 mode/maxSnippets/maxTokens/rewriter/rerank',
 );
 
-/** 段规格（声明式；错误文案由组合子通用模板产出，路径 `retrievalContext.*`）。 */
-const SPEC: SectionSpec = {
-  name: 'retrievalContext',
-  fields: {
-    mode: { kind: 'enum', values: ['off', 'bm25'] },
-    maxSnippets: { kind: 'positiveInt' },
-    maxTokens: { kind: 'positiveInt' },
-    rewriter: { kind: 'enum', values: ['off', 'model'] },
-    rerank: { kind: 'enum', values: ['off', 'model'] },
-  },
-};
+const positiveInt = z.int({ error: '必须是正整数' }).positive('必须是正整数').optional();
+const modelMode = z.enum(['off', 'model'], { error: "必须为 'off' 或 'model'" }).optional();
+
+export const retrievalContextSchema = z.strictObject({
+  mode: z.enum(['off', 'bm25'], { error: "必须为 'off' 或 'bm25'" }).optional(),
+  maxSnippets: positiveInt,
+  maxTokens: positiveInt,
+  rewriter: modelMode,
+  rerank: modelMode,
+}, { error: '应为对象' }).readonly();
 
 /** 检索供给配置校验器（无状态，可并发复用）。 */
 export class RetrievalContextConfigValidator {
@@ -50,7 +42,7 @@ export class RetrievalContextConfigValidator {
    * @returns 首个错误消息；全部合法时 undefined。
    */
   public static validate(cfg: FileConfig): string | undefined {
-    return ConfigSectionGuard.validate(SPEC, (cfg as Record<string, unknown>).retrievalContext);
+    return ConfigSectionGuard.validateSchema('retrievalContext', retrievalContextSchema, cfg.retrievalContext);
   }
 
   /**

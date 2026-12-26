@@ -1561,7 +1561,7 @@
   },
   {
     "file": "src/kernel/config/contextPolicyConfigValidator.ts",
-    "line": 46,
+    "line": 36,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",
@@ -1591,7 +1591,7 @@
   },
   {
     "file": "src/kernel/config/retrievalContextConfigValidator.ts",
-    "line": 44,
+    "line": 36,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",
@@ -1601,7 +1601,7 @@
   },
   {
     "file": "src/kernel/config/semanticRecallConfigValidator.ts",
-    "line": 34,
+    "line": 23,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/config",

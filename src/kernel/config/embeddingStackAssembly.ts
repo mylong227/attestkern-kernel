@@ -28,15 +28,15 @@ export class EmbeddingStackAssembly {
   ) {}
 
   /** 请求档位与实际端口一起返回。适配器构造失败时仍保留请求档位，供能力报告标出降级。 */
-  public assemble(config?: SemanticRecallConfig) {
-    const requested = SemanticRecallConfigValidator.requested(config);
+  public assemble(config: SemanticRecallConfig | undefined, env: Readonly<NodeJS.ProcessEnv>) {
+    const requested = SemanticRecallConfigValidator.requested(config, env);
     const semanticRecall = Object.freeze({ mode: requested ? 'on' as const : 'off' as const });
-    return { semanticRecall, embedding: requested ? this.createEmbeddingPort() : undefined };
+    return { semanticRecall, embedding: requested ? this.createEmbeddingPort(env) : undefined };
   }
 
   /** 单独装配嵌入端口与完整启动走相同的模式选择。 */
   public buildEmbeddingPort(config?: SemanticRecallConfig): EmbeddingPort | undefined {
-    return this.assemble(config).embedding;
+    return this.assemble(config, this.environment()).embedding;
   }
 
   /**
@@ -57,8 +57,7 @@ export class EmbeddingStackAssembly {
    *
    * @returns 嵌入端口；适配器构造失败时返回 undefined。
    */
-  private createEmbeddingPort(): EmbeddingPort | undefined {
-    const env = this.environment();
+  private createEmbeddingPort(env: Readonly<NodeJS.ProcessEnv>): EmbeddingPort | undefined {
     let adapter: TransformersEmbeddingAdapter;
     try {
       adapter = new TransformersEmbeddingAdapter({

@@ -28,12 +28,6 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   // 插话词表段（2026-11-07 配置化）：打断词 / 关联词 / 确认句正则 / 停用词 / 判定旋钮。
   // 出厂词表在 `defaults/interjection.json`；本键只承载用户覆盖（逐键替换，缺省回落出厂值）。
   'interjection',
-  // 检索供给段（M60）：推入式会话历史检索供给。缺省 off（新增注意力面，显式开启）。
-  'retrievalContext',
-  // 语义召回段（M61）：嵌入适配器构造开关。缺省 off（可选依赖 + 本地 ONNX 权重，显式开启）。
-  'semanticRecall',
-  // 上下文工程策略段（M63）：降档阶梯声明式面。缺省两级全关（当前行为显式快照）。
-  'contextPolicy',
   // 确定性读缓存段（M56 文件面补齐，alpha.21）：此前只有编程入口。
   'toolCache',
   'plugin',

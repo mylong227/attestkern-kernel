@@ -55,7 +55,7 @@ export class ConfigSectionGuard {
   }
 
   /**
-   * 校验一个段：结构（对象）→ 未知 key → 逐字段类型分派（含一层嵌套段递归）。
+   * 校验一个段：结构（对象）→ 未知 key → 逐字段类型分派。
    * @param spec 段规格。
    * @param raw 段原始值（可 undefined——调用方自行决定「未配置 = 合法」）。
    * @returns 首个错误消息；全部合法（含 raw 为 undefined）时 undefined。
@@ -84,7 +84,7 @@ export class ConfigSectionGuard {
   }
 
   /**
-   * 单字段校验（按类型分派；嵌套段递归一层）。
+   * 单字段校验（按类型分派）。
    * @param path 字段路径（错误文案前缀）。
    * @param type 字段类型规格。
    * @param value 字段值（可 undefined = 未配置，合法）。
@@ -104,24 +104,8 @@ export class ConfigSectionGuard {
         ? undefined
         : `${path} 必须是非空字符串`;
     }
-    if (type.kind === 'enum') {
-      const allowed = type.values.map((entry) => `'${entry}'`).join(` 或 `);
-      return typeof value === 'string' && type.values.includes(value)
-        ? undefined
-        : `${path} 必须为 ${allowed}`;
-    }
-    if (type.kind === 'positiveInt') {
-      return typeof value === 'number' && Number.isInteger(value) && value >= 1
-        ? undefined
-        : `${path} 必须是正整数`;
-    }
-    if (type.kind === 'openInterval01') {
-      return typeof value === 'number' && Number.isFinite(value) && value > 0 && value < 1
-        ? undefined
-        : `${path} 必须是 (0,1) 开区间内的数值`;
-    }
-    // nestedObject：子段结构与段结构同构（未知 key + 字段分派），复用同一套模板。
-    const subSpec: SectionSpec = { name: path, fields: type.fields };
-    return ConfigSectionGuard.validate(subSpec, value);
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1
+      ? undefined
+      : `${path} 必须是正整数`;
   }
 }

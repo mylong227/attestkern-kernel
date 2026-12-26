@@ -84,18 +84,11 @@ test('ModelShortcutResolver：预设适配器未登记 ⇒ fail-closed（不静�
 });
 
 test('SemanticRecallConfigValidator.requested：显式 mode 优先于 env；env=1 作兼容别名', () => {
-  const previous = process.env.ATTESTKERN_SEMANTIC_RECALL;
-  try {
-    delete process.env.ATTESTKERN_SEMANTIC_RECALL;
-    assert.equal(SemanticRecallConfigValidator.requested({ mode: 'on' }), true);
-    assert.equal(SemanticRecallConfigValidator.requested({ mode: 'off' }), false);
-    process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
-    assert.equal(SemanticRecallConfigValidator.requested(), true);
-    assert.equal(SemanticRecallConfigValidator.requested({ mode: 'off' }), false, '显式 off 必须压过 env');
-  } finally {
-    if (previous === undefined) delete process.env.ATTESTKERN_SEMANTIC_RECALL;
-    else process.env.ATTESTKERN_SEMANTIC_RECALL = previous;
-  }
+  const env = { ATTESTKERN_SEMANTIC_RECALL: '1' };
+  assert.equal(SemanticRecallConfigValidator.requested({ mode: 'on' }), true);
+  assert.equal(SemanticRecallConfigValidator.requested({ mode: 'off' }), false);
+  assert.equal(SemanticRecallConfigValidator.requested(undefined, env), true);
+  assert.equal(SemanticRecallConfigValidator.requested({ mode: 'off' }, env), false, '显式 off 必须压过 env');
 });
 
 test('TaskComplexityClassifier：环境阈值覆盖 minChars/minActions（只降不臆造）', () => {

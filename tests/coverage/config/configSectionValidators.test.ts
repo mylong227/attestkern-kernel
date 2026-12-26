@@ -731,13 +731,13 @@ test('SemanticRecallConfigValidator.requested：显式 mode 恒优先于 env 别
 test('SemanticRecallConfigValidator.requested：段缺省时 env 别名 ATTESTKERN_SEMANTIC_RECALL=1 生效', () => {
   assert.equal(
     KernelEnv.withSnapshot({ ATTESTKERN_SEMANTIC_RECALL: '1' }, () =>
-      SemanticRecallConfigValidator.requested(),
+      SemanticRecallConfigValidator.requested(undefined, KernelEnv.capture()),
     ),
     true,
   );
   assert.equal(
     KernelEnv.withSnapshot({ ATTESTKERN_SEMANTIC_RECALL: '0' }, () =>
-      SemanticRecallConfigValidator.requested(),
+      SemanticRecallConfigValidator.requested(undefined, KernelEnv.capture()),
     ),
     false,
   );

@@ -1,6 +1,5 @@
 import type { AttestConfig } from '../../contracts/ports/config/attestConfig.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
-import { MemoryGovernance } from '../context/install/memory.ts';
 import type { CostBudgetConfig } from '../config/slices/costBudgetConfig.ts';
 import type { ModelAccessConfig } from '../config/slices/modelAccessConfig.ts';
 import { CostBudgetProjection } from '../config/slices/costBudgetProjection.ts';
@@ -151,13 +150,10 @@ export class ConfigSnapshotComposer {
     const cache = parsed.repoMapCache as ReturnType<typeof repoMapCacheSlice.parse>;
     const legacy = ConfigSnapshotComposer.copy({
       ...partial, ...contextSettings, ...approvalPolicy, ...accessPolicy, ...toolSafety, ...auditPolicy, ...workspaceSkills,
-      ...(partial.longTermMemoryScope === undefined
-        ? {}
-        : { longTermMemoryScope: MemoryGovernance.scope(partial.longTermMemoryScope, 'config') }),
       // 其余显式输入仅校验，不把切片缺省值写回旧配置。
       ...(partial.costBudgetUsd === undefined ? {} : { costBudgetUsd: costBudget.costBudgetUsd }),
     });
-    const context = ContextPolicyConfigValidator.resolve(legacy.contextPolicy);
+    const context = ContextPolicyConfigValidator.resolve(contextSettings.contextPolicy);
     const startup: RuntimeStartupPolicy = {
       envSnapshot: env,
       slices: parsed,
@@ -168,7 +164,7 @@ export class ConfigSnapshotComposer {
         degradeLadder: Object.freeze(context.degradeLadder),
         cacheGuard: Object.freeze(context.cacheGuard),
       }),
-      retrievalContextPolicy: Object.freeze(RetrievalContextConfigValidator.resolve(legacy.retrievalContext)),
+      retrievalContextPolicy: Object.freeze(RetrievalContextConfigValidator.resolve(contextSettings.retrievalContext)),
       httpMaxConnections: limits.http.maxConnections,
       toolCallTimeoutMs: execution.toolCallTimeoutMs,
       nativeTokenAccounting: contextSettings.nativeTokenAccounting ?? NativeTokenAccounting.resolveFlag(env[ENV.nativeTokenAccounting]),

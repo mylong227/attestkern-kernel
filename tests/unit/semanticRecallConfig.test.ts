@@ -54,15 +54,10 @@ test('m61-semantic-recall-config: 非法值拒绝——未知键 / 坏枚举 / �
 });
 
 test('m61-semantic-recall-config: env 别名等价——段缺省时 env=1 生效，显式 mode 恒优先', () => {
-  // 出厂缺省 off：无配置无 env ⇒ 不请求。
-  delete process.env[ENV_KEY];
+  const env = { [ENV_KEY]: '1' };
   assert.equal(SemanticRecallConfigValidator.requested(undefined), false);
-  // env 别名：段缺省 + env=1 ⇒ 请求（兼容旧口径）。
-  process.env[ENV_KEY] = '1';
-  assert.equal(SemanticRecallConfigValidator.requested(undefined), true);
-  // 显式 mode 恒优先：显式 off 压过 env；显式 on 无需 env。
-  assert.equal(SemanticRecallConfigValidator.requested({ mode: 'off' }), false);
-  delete process.env[ENV_KEY];
+  assert.equal(SemanticRecallConfigValidator.requested(undefined, env), true);
+  assert.equal(SemanticRecallConfigValidator.requested({ mode: 'off' }, env), false);
   assert.equal(SemanticRecallConfigValidator.requested({ mode: 'on' }), true);
 });
 

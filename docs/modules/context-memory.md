@@ -22,7 +22,9 @@
 
 ## 配置
 
-[MemoryGovernance](../../src/kernel/adapters/memory/memoryGovernance.ts) 在启动配置中规范化 `config.longTermMemoryScope`，去除首尾空白并拒绝空值。父子代理、记忆存储、工具和提取器使用同一作用域。`config.retrievalContext` 控制检索上下文。
+[上下文配置切片](../../src/kernel/config/slices/contextSettingsSlice.ts) 在启动时去除 `config.longTermMemoryScope` 的首尾空白并拒绝空值。作用域只能由宿主传入，父子代理、记忆存储、工具和提取器使用同一值。
+
+文件中的 `context` 分组与 SDK 共用三段校验规则。`contextPolicy` 控制降档和缓存命中率阈值，`retrievalContext` 控制历史检索，`semanticRecall` 控制语义召回。显式 `mode` 优先，未指定时才检查启动环境快照中的 `ATTESTKERN_SEMANTIC_RECALL=1`，否则采用出厂设置。
 
 ## 测试
 

@@ -169,7 +169,7 @@ R1–R5 的执行路径与边界：
 | entry | 13 | 691 | 0 | 151 |
 | contracts | 819 | 17,973 | 31 | 0 |
 | foundation | 65 | 3,948 | 9 | 0 |
-| kernel | 2106 | 166,084 | 2279 | 811 |
+| kernel | 2106 | 166,025 | 2281 | 812 |
 | protocols | 253 | 16,906 | 158 | 98 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -185,7 +185,7 @@ R1–R5 的执行路径与边界：
 | 来源 | 依赖目标（运行时 / 类型） |
 | --- | --- |
 | audit-receipts | context-memory (1 / 1) · contracts (16 / 263) · foundation (68 / 0) · kernel-util (23 / 0) · policy-safety (7 / 1) |
-| composition | audit-receipts (26 / 13) · config-schema (16 / 4) · context-memory (27 / 2) · contracts (75 / 306) · environment (17 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (34 / 4) · foundation (28 / 3) · kernel-util (53 / 1) · model-access (9 / 4) · persistence (11 / 0) · policy-safety (26 / 1) · protocols-host (11 / 6) · runtime-core (46 / 15) · tools (96 / 12) |
+| composition | audit-receipts (26 / 13) · config-schema (16 / 4) · context-memory (26 / 2) · contracts (76 / 306) · environment (16 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (34 / 4) · foundation (28 / 3) · kernel-util (53 / 1) · model-access (9 / 4) · persistence (11 / 0) · policy-safety (26 / 1) · protocols-host (11 / 6) · runtime-core (46 / 15) · tools (96 / 12) |
 | config-schema | contracts (1 / 4) |
 | context-memory | contracts (21 / 141) · environment (4 / 0) · foundation (34 / 5) · kernel-util (38 / 0) · runtime-core (18 / 3) |
 | contracts | — |
@@ -219,8 +219,8 @@ R1–R5 的执行路径与边界：
 | `src/contracts/ports/tool/toolNames.ts` | 89 |
 | `src/foundation/shape/shape.ts` | 82 |
 | `src/kernel/util/api/toolMessages.ts` | 52 |
+| `src/contracts/ports/config/envName.ts` | 51 |
 | `src/kernel/config/api/adapterEnvironment.ts` | 51 |
-| `src/contracts/ports/config/envName.ts` | 50 |
 | `src/foundation/jcs.ts` | 30 |
 | `src/kernel/core/api/messages.ts` | 27 |
 <!-- arch:report:end -->

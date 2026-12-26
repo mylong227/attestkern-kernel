@@ -125,6 +125,29 @@ test('未请求语义召回 ⇒ 零构造（显式 off 与缺省两种）', () =
   assert.equal(state.lastOptions, undefined);
 });
 
+test('独立装配使用传入的启动环境，召回开关与缓存目录不受当前进程或其他实例影响', () => {
+  captureEnv();
+  const base = tempDir();
+  try {
+    const env = Object.freeze({
+      ATTESTKERN_SEMANTIC_RECALL: '1', ATTESTKERN_EMBEDDING_OFFLINE: '1',
+      ATTESTKERN_VEC_CACHE: join(base, 'vec'), ATTESTKERN_EMBEDDING_CACHE_DIR: join(base, 'model'),
+    });
+    const enabled = embeddingStackAssembly.assemble({}, env);
+    assert.equal(enabled.semanticRecall.mode, 'on');
+    assert.ok(enabled.embedding instanceof DiskCachedEmbeddingAdapter);
+    assert.deepEqual(state.lastOptions, { cacheDir: join(base, 'model'), localFilesOnly: true, remoteHost: undefined });
+    process.env.ATTESTKERN_SEMANTIC_RECALL = '1';
+    const disabled = embeddingStackAssembly.assemble(undefined, {});
+    assert.equal(disabled.semanticRecall.mode, 'off');
+    assert.equal(disabled.embedding, undefined);
+    assert.equal(embeddingStackAssembly.assemble({ mode: 'off' }, env).embedding, undefined);
+    assert.equal(enabled.semanticRecall.mode, 'on');
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('env 别名开启：注入缓存目录 / 离线 / 远端源，并用磁盘缓存包装', () => {
   captureEnv();
   const base = tempDir();

@@ -203,6 +203,48 @@ test('上下文、审批、审计策略保留缺省值，显式关闭优先于�
   }
 });
 
+test('上下文切片保留显式关闭，规范化记忆作用域并隔离宿主随后修改的嵌套值', () => {
+  const contextPolicy = { degradeLadder: { shapersAggressive: true, compactionForce: false }, cacheGuard: { hitRateFloor: 0.4 } };
+  const retrievalContext = { mode: 'bm25', maxSnippets: 2, maxTokens: 77, rewriter: 'model', rerank: 'off' } as const;
+  const input: AttestConfig = {
+    workspaceRoot: '/tmp', maxSteps: 1, storage: new MemoryStorage(),
+    model: { name: 'probe', generate: async () => ({ text: 'ok' }) },
+    contextPolicy, retrievalContext, longTermMemoryScope: '  team  ', semanticRecall: { mode: 'off' },
+  };
+  const { legacy, startup } = ConfigSnapshotComposer.compose(input, { [ENV.semanticRecall]: '1' });
+  assert.deepEqual(startup.slices?.contextSettings, {
+    contextPolicy, retrievalContext, longTermMemoryScope: 'team', semanticRecall: { mode: 'off' },
+  });
+  assert.equal(legacy.longTermMemoryScope, 'team');
+  assert.deepEqual(startup.retrievalContextPolicy, retrievalContext);
+  assert.ok(Object.isFrozen(startup.slices?.contextSettings));
+  contextPolicy.degradeLadder.compactionForce = true;
+  contextPolicy.cacheGuard.hitRateFloor = 0.9;
+  assert.equal(startup.contextPolicy.degradeLadder.compactionForce, false);
+  assert.equal(startup.contextPolicy.cacheGuard.hitRateFloor, 0.4);
+  assert.equal(legacy.contextPolicy?.cacheGuard?.hitRateFloor, 0.4);
+  assert.ok(Object.isFrozen(legacy.contextPolicy?.cacheGuard));
+});
+
+test('上下文切片在生成快照前拒绝非法输入，不能静默回落到默认值', () => {
+  const input: AttestConfig = {
+    workspaceRoot: '/tmp', maxSteps: 1, storage: new MemoryStorage(),
+    model: { name: 'probe', generate: async () => ({ text: 'ok' }) },
+  };
+  for (const [field, value] of [
+    ['longTermMemoryScope', '  '], ['longTermMemoryScope', 1],
+    ['contextPolicy', { cacheGuard: { hitRateFloor: 0 } }], ['contextPolicy', { cacheGuard: { hitRateFloor: 1 } }],
+    ['contextPolicy', { degradeLadder: { compactionForce: 'true' } }], ['contextPolicy', { cacheGuard: { typo: 1 } }],
+    ['retrievalContext', { mode: 'other' }], ['retrievalContext', { maxSnippets: 0 }],
+    ['retrievalContext', { maxTokens: Number.MAX_SAFE_INTEGER + 1 }], ['retrievalContext', { rerank: 'on' }],
+    ['semanticRecall', { mode: 'auto' }], ['semanticRecall', { enabled: true }],
+  ] as const) {
+    assert.throws(() => ConfigSnapshotComposer.compose({ ...input, [field]: value }, {}), {
+      code: ErrorCode.CONFIG_ERROR, message: new RegExp('config[.]' + field),
+    });
+  }
+});
+
 test('主任务步数和回合预算相互独立，零预算仍采用环境硬限', () => {
   const input: AttestConfig = {
     workspaceRoot: '/tmp', maxSteps: 0, storage: new MemoryStorage(),

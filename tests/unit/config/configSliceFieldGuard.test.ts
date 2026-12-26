@@ -4,6 +4,7 @@ import { test } from 'vitest';
 import { BOOLEAN_FIELDS, ENUM_VALUES, STRING_FIELDS } from '../../../src/kernel/config/configFieldSpecs.ts';
 import { ConfigFieldGuard } from '../../../src/kernel/config/configError/configFieldGuard.ts';
 import { ConfigError } from '../../../src/contracts/errors/configError.ts';
+import { contextSettingsSlice } from '../../../src/kernel/config/slices/contextSettingsSlice.ts';
 import { accessPolicySlice } from '../../../src/kernel/config/slices/accessPolicySlice.ts';
 import { SLICE_OWNED_FILE_KEYS } from '../../../src/kernel/config/configError/configSliceFieldGuard.ts';
 import { ConfigValidation } from '../../../src/kernel/config/configError/configValidation.ts';
@@ -19,7 +20,7 @@ const asConfig = (raw: Record<string, unknown>): FileConfig => raw as unknown as
 test('已迁字段集合由 slice 的 fileKeys 派生，未硬编码第二份清单', () => {
   for (const key of [
     ...modelAccessSlice.fileKeys, ...costBudgetSlice.fileKeys, ...turnLimitsSlice.fileKeys,
-    ...runtimeLimits.slice.fileKeys, ...accessPolicySlice.fileKeys,
+    ...runtimeLimits.slice.fileKeys, ...accessPolicySlice.fileKeys, ...contextSettingsSlice.fileKeys,
   ]) {
     assert.ok(SLICE_OWNED_FILE_KEYS.has(key), `应包含 ${key}`);
     const grouped: readonly string[] = Object.values(CONFIG_FILE_GROUPS).flat();
@@ -28,6 +29,7 @@ test('已迁字段集合由 slice 的 fileKeys 派生，未硬编码第二份清
   assert.ok(SLICE_OWNED_FILE_KEYS.has('costBudgetSoftRatio'));
   assert.ok(SLICE_OWNED_FILE_KEYS.has('modelCircuitBreakerThreshold'));
   assert.ok(SLICE_OWNED_FILE_KEYS.has('maxSteps'));
+  assert.ok(!SLICE_OWNED_FILE_KEYS.has('longTermMemoryScope'), '记忆作用域只能由宿主提供');
   assert.ok(!SLICE_OWNED_FILE_KEYS.has('approval'), '未迁字段不得被误纳入');
   assert.ok(!SLICE_OWNED_FILE_KEYS.has('turnTokenBudget'), 'SDK 独有字段不得进入文件层');
 });
@@ -113,7 +115,8 @@ test('切片声明的 fileKeys 进入文件面白名单，声明与校验不再�
   assert.equal(normalized.modelRetryMaxAttempts, 4);
   assert.equal(normalized.modelRetryBaseDelayMs, 250);
   assert.equal(normalized.costBudgetOnExceed, 'warn');
-  for (const key of modelAccessSlice.fileKeys) {
+  assert.throws(() => ConfigValidation.normalizeConfig({ longTermMemoryScope: 'team' }), /longTermMemoryScope/);
+  for (const key of [...modelAccessSlice.fileKeys, ...contextSettingsSlice.fileKeys]) {
     assert.ok(ConfigValidation.knownConfigKeys().includes(key), `白名单应含 ${key}`);
   }
 });
@@ -133,13 +136,16 @@ test('已迁字段退出旧类型表，每次文件校验只向所属切片投�
   const legacy = new Set([...Object.keys(ENUM_VALUES), ...STRING_FIELDS, ...BOOLEAN_FIELDS]);
   const overlap = [...SLICE_OWNED_FILE_KEYS].filter((key) => legacy.has(key));
   assert.deepEqual(overlap, []);
-  const reads = { retry: 0, budget: 0, steps: 0 };
+  const reads = { retry: 0, budget: 0, steps: 0, policy: 0, retrieval: 0, recall: 0 };
   ConfigValidation.validateConfig({
     get maxSteps() { reads.steps += 1; return 0; },
     get modelRetry() { reads.retry += 1; return false; },
     get costBudgetUsd() { reads.budget += 1; return 2; },
+    get contextPolicy() { reads.policy += 1; return {}; },
+    get retrievalContext() { reads.retrieval += 1; return {}; },
+    get semanticRecall() { reads.recall += 1; return {}; },
   });
-  assert.deepEqual(reads, { retry: 1, budget: 1, steps: 1 });
+  assert.deepEqual(reads, { retry: 1, budget: 1, steps: 1, policy: 1, retrieval: 1, recall: 1 });
 });
 
 test('直接布尔校验与完整文件校验使用同一套重试和熔断规则', () => {

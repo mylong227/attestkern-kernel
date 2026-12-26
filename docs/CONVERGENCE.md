@@ -2,6 +2,24 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-26 第十一批结构优化
+
+第十批安全配置迁移 `f503cc93` 已推送到 `origin/develop`，远端回读与本地一致。本批在该提交上继续 CR-2。验证环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。
+
+### 第十一批改动与复核
+
+- [上下文配置切片](../src/kernel/config/slices/contextSettingsSlice.ts)接管 4 个字段。记忆作用域仅允许 SDK 提供，去除首尾空白后必须非空。其余 3 段保留文件入口，与 SDK 使用同一套校验规则。检索条数和令牌上限必须为正安全整数，缓存命中率阈值严格介于 0 和 1 之间。拒绝未知的嵌套键和非法档位，保留出厂默认值。
+- [运行时装配器](../src/kernel/config/runtimeConfigInstaller.ts)显式传递启动环境快照。[嵌入端口装配](../src/kernel/config/embeddingStackAssembly.ts)使用同一份环境确定召回开关、缓存目录、离线和预热设置。显式关闭优先于环境值。诊断读取已解析的档位，保留请求开启但端口不可用时的降级提示。
+- [SDK 可调字段](CONFIG_OWNERSHIP.md#sdk-可调字段的复核范围)由 50/65 项迁至 54/65 项，生成表由 68 行增至 72 行，消费检查按不同字段名计由 74 个增至 78 个。剩余 11 项按扩展 3 项、工具 4 项、模型 3 项和观测 1 项的顺序复核。
+
+### 第十一批验证
+
+- 改动前在原工程运行 `npm test --`，传入 16 个相关文件，172 项通过，退出 0。新增的[快照](../tests/unit/config/configSnapshotComposer.test.ts)和[单独装配](../tests/coverage/wave4/media-context/embeddingStackAssembly.coverage.test.ts)用例在旧实现上共 3 项失败，退出 1。原切片未记录这 4 项、空作用域错误缺少完整字段路径，单独装配未使用传入环境。
+- 初次复测有 1 项仍依赖隐式环境。改为显式传入捕获的环境并保留开关断言，补测文件校验对每段只读一次。原工程 `npm test --` 传入 17 个相关文件，180 项通过，退出 0。`npm run verify:types`、`npm run arch:update`、`npm run docs:config`、`npm run docs:modules` 和 `npm run config:consumer:check` 均退出 0。覆盖率索引仅同步 3 个原有构造器的行号，豁免仍为 316 条。
+- 首次 `npm run verify` 在公开接口检查退出 1。启动层不再调用 `MemoryGovernance.scope` 后，曾误删该公开方法的可选来源参数。现保留[原接口](../src/governance.ts)和配置错误、调用参数错误两种错误码，新增[兼容性测试](../tests/unit/memoryGovernance.test.ts)。修复后 `npm test --` 传入记忆治理、作用域、启动快照和 SDK 配置的 4 个文件，34 项通过。`npm run api:check` 与原快照一致，两条命令均退出 0。
+- 同一环境重新运行原工程 `npm run verify`，整链退出码 0。75 项一致性检查和 16 个真实变异均通过。13 个公开入口、594 个符号和 2450 条声明与原快照一致。运行时环、含类型文件环、跨层违规和核心对具体实现的直接依赖均为 0。
+- 1112 个测试文件全部通过，8065 项通过，3 项按原有条件跳过。9 个文件的 24 项压力测试全部通过，200 步用例耗时 6817 毫秒。语句覆盖率 99.39%、分支 98.03%、行 99.63%、函数 99.00%（9023/9114）。未改动依赖、锁文件、公开接口基准和检查阈值。
+
 ## 2026-12-26 第十批结构优化
 
 第九批公共工具层迁移 `b5be7476` 已推送到 `origin/develop`，回读的远端提交与本地一致。本批以该提交为基线，处理 CR-2 的 10 个安全项。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。未改动依赖、锁文件和检查阈值。

@@ -1,16 +1,7 @@
-/**
- * `semanticRecall` 配置段严格校验（M61，fail-closed）。
- *
- * 校验逻辑收敛到 {@link ConfigSectionGuard}（P2-7：段校验器家族去重——规格即数据）；
- * 本类保留三件事：段规格、`configError` 注册项、`requested` 单一真源——装配层
- * （`ConfigFactory.buildEmbeddingPort`）与诊断层（`KernelSentinel` / `capabilities`）
- * 共用同一判定，杜绝「装配开、诊断报 off」的双口径。
- */
-
+import { z } from 'zod';
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
-import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
-import { KernelEnv } from './kernelEnv.ts';
+import { ConfigSectionGuard } from './configSectionGuard.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 import type { FactoryDefaults } from "./semanticRecallConfigValidator/factoryDefaults.ts";
 import { Shape } from '../../foundation/shape/shape.ts';
@@ -22,11 +13,9 @@ const FACTORY: FactoryDefaults = ConfigSectionGuard.loadDefaults(
   "需要 mode: 'off' | 'on'",
 );
 
-/** 段规格（声明式；错误文案由组合子通用模板产出，路径 `semanticRecall.*`）。 */
-const SPEC: SectionSpec = {
-  name: 'semanticRecall',
-  fields: { mode: { kind: 'enum', values: ['off', 'on'] } },
-};
+export const semanticRecallSchema = z.strictObject({
+  mode: z.enum(['off', 'on'], { error: "必须为 'off' 或 'on'" }).optional(),
+}, { error: '应为对象' }).readonly();
 
 /** 语义召回配置校验器（无状态，可并发复用）。 */
 export class SemanticRecallConfigValidator {
@@ -40,20 +29,21 @@ export class SemanticRecallConfigValidator {
    * @returns 首个错误消息；全部合法时 undefined。
    */
   public static validate(cfg: FileConfig): string | undefined {
-    return ConfigSectionGuard.validate(SPEC, (cfg as Record<string, unknown>).semanticRecall);
+    return ConfigSectionGuard.validateSchema('semanticRecall', semanticRecallSchema, cfg.semanticRecall);
   }
 
   /**
    * 「是否应构造嵌入适配器」的单一真源：显式 `mode` 恒优先；段缺省时 env
    * `ATTESTKERN_SEMANTIC_RECALL=1` 作为兼容别名；都未给时回落出厂缺省（off）。
    * @param config 用户段（可 undefined）。
+   * @param env 启动时捕获的环境。诊断读取已解析的 mode，无需查询进程环境。
    * @returns 需要构造嵌入适配器为 true。
    */
-  public static requested(config?: SemanticRecallConfig): boolean {
+  public static requested(config?: SemanticRecallConfig, env: Readonly<NodeJS.ProcessEnv> = {}): boolean {
     if (config?.mode !== undefined) {
       return config.mode === 'on';
     }
-    if (KernelEnv.raw(ENV.semanticRecall) === '1') {
+    if (env[ENV.semanticRecall] === '1') {
       return true;
     }
     return FACTORY.mode === 'on';

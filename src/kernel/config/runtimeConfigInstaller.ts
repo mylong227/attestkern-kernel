@@ -84,7 +84,7 @@ export class RuntimeConfigInstaller {
       ...(reviewerModel !== undefined ? { reviewerModel } : {}),
       ...(attachmentSpiller !== undefined ? { attachmentSpiller } : {}),
       live: partial.live ?? new CompositeLiveView([new ConsoleLiveView()]),
-      ...embeddingStackAssembly.assemble(partial.semanticRecall),
+      ...embeddingStackAssembly.assemble(partial.semanticRecall, startup.envSnapshot),
       // M45 校准自主性：装饰器在 corePortsAssembler 装配（enabled 才有）；执行层经本字段
       // 拿到观测口（审批拒绝/执行结果 → 校准单元）。缺省 undefined = off，零开销。
       calibratedApproval: core.calibratedApproval,

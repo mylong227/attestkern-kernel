@@ -22,26 +22,25 @@
 
 [当前生成表](API.md)包含 110 个用户字段、21 个派生字段。旧基线包括已移除的 `ResolvedConfig.crispr`。另有 15 个文件独有字段。映射到用户字段的 40 个文件键只在用户列计一次。启动项归组合层，宿主项归协议宿主，成本控制由模型访问与组合层按[装配清单](../src/kernel/composition/moduleManifest.ts)绑定。
 
-[消费检查](../scripts/configConsumerCheck.ts)覆盖 74 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
+[消费检查](../scripts/configConsumerCheck.ts)覆盖 78 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
 
 ### SDK 可调字段的复核范围
 
-按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 50 项，包括模型访问 6 项、成本预算 4 项、工具执行 5 项、主任务 2 项、代理限额 4 项、工作区技能 1 项、记忆固化 2 项、外溢存储 2 项、上下文 7 项、审批 4 项、访问策略 5 项、工具防护 5 项、审计 2 项和复合 `limits` 1 项。其余 15 项包括复合配置、注入端口和独立开关。
+按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 54 项，包括模型访问 6 项、成本预算 4 项、工具执行 5 项、主任务 2 项、代理限额 4 项、工作区技能 1 项、记忆固化 2 项、外溢存储 2 项、上下文 11 项、审批 4 项、访问策略 5 项、工具防护 5 项、审计 2 项和复合 `limits` 1 项。其余 11 项包括复合配置、注入端口和独立开关。
 
 | 剩余范围 | 顶层项数 | 下一步核对 |
 | --- | ---: | --- |
-| 上下文 | 4 | 记忆作用域、上下文策略、检索与语义召回 |
 | 扩展 | 3 | 插件、演化奖励和能力策略 |
 | 工具 | 4 | 延迟加载、缓存、决策和媒体设置 |
 | 模型 | 3 | 推理档位、路由和价格 |
 | 观测 | 1 | 遥测端口的职责分类 |
 
-逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 15 项按进入校验器的方式可再分为下列三组。下方用户字段表记录了每项的使用点和现有测试。
+逐项对照 [SDK 输入检查](../src/kernel/bootstrap/attestConfigInput.ts)，这 11 项按进入校验器的方式可再分为下列三组。下方用户字段表记录了每项的使用点和现有测试。
 
 | 当前入口 | 项数 | 后续处理 |
 | --- | ---: | --- |
-| 配置段 `section` | 10 | 已交给配置段校验器。迁移时同时核对文件键、SDK 覆盖、信任过滤和旧校验退出条件 |
-| 字符串、枚举、映射与复合输入 | 4 | 涉及延迟工具、推理档位、路由价格和记忆作用域 |
+| 配置段 `section` | 7 | 已交给配置段校验器。迁移时同时核对文件键、SDK 覆盖、信任过滤和旧校验退出条件 |
+| 枚举、映射与复合输入 | 3 | 涉及延迟工具、推理档位和路由价格 |
 | 注入端口 | 1 | `runtimeTelemetry` 接收实现了 `record` 的服务对象。保留身份和关闭语义，单独核对宿主开关 |
 
 ## 用户字段
@@ -146,7 +145,7 @@
 | `longTermMemory` | 上下文 A | — | 注入端口优先，否则创建 FileLongTermMemory，未给路径时不持久化 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 选择记忆后端 | [memoryGovernance](../tests/unit/memoryGovernance.test.ts) |
 | `longTermMemoryPath` | 上下文 A | — | 路径回退 .attestkern/longterm/memory.jsonl，只有显式指定才持久化 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 定位记忆文件及同目录的整理游标 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
 | `longTermMemoryGovernance` | 上下文 B | `memory` | 装配时除 false 外开启，覆盖存储层的环境回退 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 控制记忆治理 | [workspaceTrust](../tests/unit/workspaceTrust.test.ts) |
-| `longTermMemoryScope` | 上下文 B | — | 启动时去除首尾空白，拒绝空作用域 | [MemoryGovernance](../src/kernel/adapters/memory/memoryGovernance.ts) 规范化作用域，[memoryTools](../src/kernel/composition/tools/memoryTools.ts) 约束记忆工具与提取器的作用域 | [subagentIsolationWiring](../tests/unit/subagentIsolationWiring.test.ts) |
+| `longTermMemoryScope` | 上下文 B | — | 启动时去除首尾空白，拒绝空作用域 | [contextSettings](../src/kernel/config/slices/contextSettingsSlice.ts) 规范化作用域，[memoryTools](../src/kernel/composition/tools/memoryTools.ts) 约束记忆工具与提取器的作用域 | [subagentIsolationWiring](../tests/unit/subagentIsolationWiring.test.ts) |
 | `memoryConsolidate` | 上下文 B | — | 显式 true 且有模型时创建提取器 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) 控制自动整理记忆 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
 | `memoryConsolidateMaxFacts` | 上下文 B | — | MemoryExtractor 默认 8 | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) → [memoryExtractor](../src/kernel/adapters/memory/memoryExtractor.ts) 限制每次提取的事实条数 | [memoryGovernance](../tests/unit/memoryGovernance.test.ts)、[configConsumers](../tests/unit/config/configConsumers.test.ts) |
 | `memoryIncludeToolOutput` | 上下文 B | — | false | [memoryStackAssembler](../src/kernel/config/memoryStackAssembler.ts) → [memoryExtractor](../src/kernel/adapters/memory/memoryExtractor.ts) 决定提取时是否包含工具输出 | [stackResidual.coverage](../tests/coverage/wave5/receipts-config/stackResidual.coverage.test.ts) |
@@ -171,7 +170,7 @@
 | `promptInjectionGuard` | 安全 B | — | 缺省 off，由 EnforcementModeResolver 解释开关和模式 | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 按模式处理可疑工具结果 | [promptInjectionThreshold](../tests/unit/promptInjectionThreshold.test.ts) |
 | `capflow` | 安全 B | `capflow` | 缺省或 off 不建评估器，相对策略路径限制在工作区内 | [AgentPolicyInstaller](../src/kernel/security/install/agentPolicyInstaller.ts) 构造信息流策略评估器 | [capflowWiring](../tests/unit/capflowWiring.test.ts) |
 | `retrievalContext` | 上下文 B | `context` | kernel/retrieval-context.json，缺省 off | [configSnapshotComposer](../src/kernel/composition/configSnapshotComposer.ts) → [retrievalContextSupply](../src/kernel/context/retrievalContextSupply.ts) 控制检索结果注入 | [configSectionValidators](../tests/coverage/config/configSectionValidators.test.ts) |
-| `semanticRecall` | 上下文 B | `context` | mode > 环境值 1 > kernel/semantic-recall.json 的 off | [RuntimeConfigInstaller](../src/kernel/config/runtimeConfigInstaller.ts) 传入配置，[embeddingStackAssembly](../src/kernel/config/embeddingStackAssembly.ts) 决定是否装配向量召回 | [semanticRecallConfig](../tests/unit/semanticRecallConfig.test.ts) |
+| `semanticRecall` | 上下文 B | `context` | mode > 环境值 1 > kernel/semantic-recall.json 的 off | [RuntimeConfigInstaller](../src/kernel/config/runtimeConfigInstaller.ts) 传入已校验的配置和启动环境快照，[embeddingStackAssembly](../src/kernel/config/embeddingStackAssembly.ts) 决定是否装配向量召回 | [semanticRecallConfig](../tests/unit/semanticRecallConfig.test.ts) |
 | `contextPolicy` | 上下文 B | `context` | kernel/context-policy.json | [stepContextBuilder](../src/kernel/context/stepContextBuilder.ts) 应用上下文裁剪与选择规则 | [contextPolicyConfig](../tests/unit/contextPolicyConfig.test.ts) |
 | `promptInjectionGuardWeakPolicy` | 安全 B | — | 缺省 block，可指定 observe | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 应用弱信号处置策略 | [toolResultPipeline.coverage](../tests/coverage/wave6/core/toolResultPipeline.coverage.test.ts) |
 | `promptInjectionGuardThresholds` | 安全 B | — | 外部与未知来源 1，文件 2，本地 3 | [toolResultPipeline](../src/kernel/security/toolResultPipeline.ts) 按来源应用判定阈值 | [promptInjectionThreshold](../tests/unit/promptInjectionThreshold.test.ts) |
@@ -265,7 +264,7 @@
 | [repoMapCache](../src/kernel/config/slices/repoMapCacheSlice.ts) | 环境映射 `repoMapTtlMs` 与 `embedBatch`，默认分别取索引缓存的 DEFAULT_TTL_MS 和按模型维度推算的批量 | RepoMapInjectorFactory 传给当前实例的索引请求。[批量行为测试](../tests/coverage/wave5/core-util/contextExtras.coverage.test.ts)与[缓存测试](../tests/unit/config/repoMapCacheSlice.test.ts) |
 | [runtimePolicy](../src/kernel/config/slices/runtimePolicySlice.ts) | 启动时按下表解析循环开关、软硬时限、技能字符数、输出上限、回合软硬预算与上下文窗口，沿用各键的零值与非法值语义 | [RuntimePolicyResolver](../src/kernel/config/runtimePolicyResolver.ts) 创建只读策略供主循环读取。[隔离测试](../tests/unit/config/runtimeFlagsInjection.test.ts) |
 | [limits](../src/kernel/config/schema/runtimeLimitsSlice.ts) | 7 组 29 项。键和范围来自 [LIMIT_SCHEMA](../src/kernel/config/schema/runtimeLimitsSchema.ts)，基值来自 [limits.json](../defaults/limits.json) | ConfigFactory 将同一份解析结果交给 LSP、媒体和工具。独立 HTTP 服务仅读本组。[限额测试](../tests/unit/runtimeLimitsFullResolution.test.ts) |
-| [contextSettings](../src/kernel/config/slices/contextSettingsSlice.ts) | 两个压缩上限接受非负安全整数。确定性压缩、原生计数、记忆治理、加密与工具输出开关均保留未指定状态 | AgentCompactor 和 MemoryStackAssembler 使用启动快照。显式关闭原生计数优先于环境开关 |
+| [contextSettings](../src/kernel/config/slices/contextSettingsSlice.ts) | 两个压缩上限接受非负安全整数。确定性压缩、原生计数、记忆治理、加密与工具输出开关均保留未指定状态。作用域仅由 SDK 传入，去除首尾空白后必须非空。上下文策略、检索和语义召回共用文件与 SDK 校验规则 | AgentCompactor 和 MemoryStackAssembler 使用启动快照。原生计数和语义召回显式关闭时优先于环境开关。检索条数与令牌上限须为正安全整数，缓存命中率阈值严格介于 0 和 1 之间 |
 | [approvalPolicy](../src/kernel/config/slices/approvalPolicySlice.ts) | 计划模式、审批缓存、缓存容量、审批暂停。未开启缓存也拒绝非正容量 | ConfigBuilder 选择缓存策略，ToolGate 读取计划模式。显式关闭暂停优先于环境开关 |
 | [accessPolicy](../src/kernel/config/slices/accessPolicySlice.ts) | `permission`、`rbac`、`calibratedAutonomy`、`capflow` 和 `ssrfPolicy` 共用文件与 SDK 段规则。未传时不创建策略对象 | 审批、角色、校准、信息流及网络策略沿用各自的消费者。仅 SDK 可传出站回调和已解析策略。[文件与启动快照测试](../tests/unit/config/securityPolicySlices.test.ts) |
 | [toolSafety](../src/kernel/config/slices/toolSafetySlice.ts) | SDK 专有的 `ctaMode`、`promptInjectionGuard`、`promptInjectionGuardWeakPolicy`、`promptInjectionGuardThresholds` 与 `selfVerify`。不新增环境和文件键 | 宿主默认 CTA 为 shadow，直接装配仍保留缺省。工具结果管线按来源使用阈值，自验证只在显式启用时装配。[SDK 测试](../tests/contract/sdkConfigValidation.test.ts) |

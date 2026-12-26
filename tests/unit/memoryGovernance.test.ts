@@ -8,8 +8,18 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { MemoryGovernance } from '../../src/governance.ts';
+import { ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { FileLongTermMemory } from '../../src/kernel/adapters/memory/fileLongTermMemory.ts';
 import type { MemoryFact } from '../../src/contracts/ports/memory/longTermMemory/memoryFact.ts';
+
+test('公开记忆作用域接口保留配置与调用参数的错误码，合法值使用相同的规范化规则', () => {
+  assert.equal(MemoryGovernance.scope(undefined, 'config'), undefined);
+  assert.equal(MemoryGovernance.scope('  team  ', 'config'), 'team');
+  assert.equal(MemoryGovernance.scope('  team  '), 'team');
+  assert.throws(() => MemoryGovernance.scope(' ', 'config'), { code: ErrorCode.CONFIG_ERROR });
+  assert.throws(() => MemoryGovernance.scope(' ', 'input'), { code: ErrorCode.INVALID_ARGUMENT });
+  assert.throws(() => MemoryGovernance.scope(' '), { code: ErrorCode.INVALID_ARGUMENT });
+});
 
 const fact = (id: string, text: string, importance = 3): MemoryFact => ({
   id,

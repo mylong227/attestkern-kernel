@@ -1,15 +1,8 @@
-/**
- * `contextPolicy` 配置段严格校验（M63，fail-closed）。
- *
- * 校验逻辑收敛到 {@link ConfigSectionGuard}（P2-7：段校验器家族去重——规格即数据，
- * 嵌套段 `degradeLadder` 由组合子递归处理）；本类保留段规格、`configError` 注册项与
- * `resolve`（校验与解析同源：缺省两级全关 = 当前行为显式快照）。
- */
-
+import { z } from 'zod';
 import type { ContextPolicyConfig } from '../../contracts/ports/config/contextPolicyConfig.ts';
 import type { ResolvedContextPolicy } from '../../contracts/ports/config/resolvedContextPolicy.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
-import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
+import { ConfigSectionGuard } from './configSectionGuard.ts';
 import type { FactoryDefaults } from "./contextPolicyConfigValidator/factoryDefaults.ts";
 import { Shape } from '../../foundation/shape/shape.ts';
 
@@ -25,20 +18,17 @@ const FACTORY: FactoryDefaults = ConfigSectionGuard.loadDefaults(
   '需要 degradeLadder.shapersAggressive / compactionForce 布尔值',
 );
 
-/** 段规格（声明式；嵌套段 `degradeLadder` 由组合子递归，路径 `contextPolicy.degradeLadder.*`）。 */
-const SPEC: SectionSpec = {
-  name: 'contextPolicy',
-  fields: {
-    degradeLadder: {
-      kind: 'nestedObject',
-      fields: { shapersAggressive: { kind: 'boolean' }, compactionForce: { kind: 'boolean' } },
-    },
-    cacheGuard: {
-      kind: 'nestedObject',
-      fields: { hitRateFloor: { kind: 'openInterval01' } },
-    },
-  },
-};
+const intervalError = '必须是 (0,1) 开区间内的数值';
+
+export const contextPolicySchema = z.strictObject({
+  degradeLadder: z.strictObject({
+    shapersAggressive: z.boolean({ error: '必须是布尔值' }).optional(),
+    compactionForce: z.boolean({ error: '必须是布尔值' }).optional(),
+  }, { error: '应为对象' }).readonly().optional(),
+  cacheGuard: z.strictObject({
+    hitRateFloor: z.number({ error: intervalError }).gt(0, intervalError).lt(1, intervalError).optional(),
+  }, { error: '应为对象' }).readonly().optional(),
+}, { error: '应为对象' }).readonly();
 
 /** 上下文工程策略校验器（无状态，可并发复用）。 */
 export class ContextPolicyConfigValidator {
@@ -52,7 +42,7 @@ export class ContextPolicyConfigValidator {
    * @returns 首个错误消息；全部合法时 undefined。
    */
   public static validate(cfg: FileConfig): string | undefined {
-    return ConfigSectionGuard.validate(SPEC, (cfg as Record<string, unknown>).contextPolicy);
+    return ConfigSectionGuard.validateSchema('contextPolicy', contextPolicySchema, cfg.contextPolicy);
   }
 
   /**
