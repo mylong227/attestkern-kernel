@@ -1,4 +1,4 @@
-import type { Spectrum } from "../../../contracts/ports/util/spectrum.ts";
+import type { Spectrum } from "../spectrum.ts";
 import { Bm25Index } from "../../search/bm25Index.ts";
 import { type CodeGraph } from "../codeGraphIndex.ts";
 import { type SymbolNode } from "../repoMap/repoMap.ts";

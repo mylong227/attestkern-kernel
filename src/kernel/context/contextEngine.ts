@@ -6,10 +6,10 @@
  *
  * 这是「上下文效率碾压」这一可证伪命题的真实落地模块，不依赖任何外部服务。
  */
-import type { Spectrum } from '../../contracts/ports/util/spectrum.ts';
+import type { Spectrum } from './spectrum.ts';
 import { Bm25Index } from '../search/bm25Index.ts';
 import { EventLoopYield } from '../util/api/scheduling.ts';
-import { eigenSpectrum, RESONANCE_BINS } from '../util/api/spectrum.ts';
+import { eigenSpectrum, RESONANCE_BINS } from './eigenSpectrum.ts';
 import { log } from '../util/api/logging.ts';
 import { CodeGraphIndex, type CodeGraph } from './codeGraphIndex.ts';
 import { CorpusCollector, type CollectedCorpus } from './corpusCollector.ts';

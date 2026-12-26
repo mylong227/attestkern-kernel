@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { TextThreeWayMerge } from '../../../../src/kernel/util/textThreeWayMerge.ts';
+import { TextThreeWayMerge } from '../../../../src/kernel/adapters/tool/fs/merge/textThreeWayMerge.ts';
 
 test('行尾归一：base 为 CRLF、我方整体写成 LF 视为非编辑', () => {
   const result = TextThreeWayMerge.merge('a\r\nb\r\n', 'a\nb\n', 'a\r\nB\r\n');

@@ -1,5 +1,5 @@
 // 行级三方合并（diff3）Rust 移植（R35 快准收敛调研唯一越线者：JS 20K 行 10.5ms/次）。
-// **逐行镜像** TS `TextThreeWayMerge` + `TextCharacterMerge` + `LcsTable`：
+// 与 TS `TextThreeWayMerge`、`TextCharacterMerge`、`MergeEdits` 和 `LcsTable` 保持行为一致。
 // LCS 后缀表、回溯平局规则（`dp[(i+1)*cols+j] >= dp[i*cols+j+1]`）、区间聚类、
 // 字符级细化、冲突截断（UTF-16 码元口径）全部同源——差分测试逐字节等价为准。
 use serde_json::{json, Value};
@@ -250,8 +250,7 @@ fn character_merge(base: &str, ours: &str, theirs: &str) -> Option<String> {
         let theirs_text: String = apply_side(false).into_iter().collect();
         let has_ours = cluster.iter().any(|(_, s)| *s);
         let has_theirs = cluster.iter().any(|(_, s)| !*s);
-        // TS  是**数组引用比较**（apply 每次新建数组 ⇒ 恒不等）——
-        // 双侧共聚一簇 ⇒ 恒冲突。Rust 按值比较字符串会错判为可合并，必须镜像引用语义。
+        // 字符级细化时，双方都修改的同一区间保留冲突。
         if has_ours && has_theirs {
             return None;
         }
@@ -418,8 +417,7 @@ pub(crate) fn run(params: &Value) -> Result<Value, String> {
         let has_theirs = cluster.iter().any(|(_, s)| !*s);
         let ours_text = ours_seg.join("\n");
         let theirs_text = theirs_seg.join("\n");
-        // TS `oursText !== theirsText` 是**数组引用比较**（apply 每次新建数组 ⇒ 恒不等）——
-        // 双侧共聚一簇 ⇒ 恒冲突。Rust 按值比较字符串会错判为可合并，必须镜像引用语义。
+        // 行级结果相同只应用一次，内容不同时再尝试字符级细化。
         if has_ours && has_theirs && ours_text != theirs_text {
             let base_frag = base_lines[start..end].join("\n");
             match character_merge(&base_frag, &ours_text, &theirs_text) {

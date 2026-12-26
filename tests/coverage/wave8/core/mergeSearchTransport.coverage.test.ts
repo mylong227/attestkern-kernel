@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { BudgetedKnapsack } from '../../../../src/foundation/budgetedKnapsack.ts';
-import { TextThreeWayMerge } from '../../../../src/kernel/util/textThreeWayMerge.ts';
+import { TextThreeWayMerge } from '../../../../src/kernel/adapters/tool/fs/merge/textThreeWayMerge.ts';
 import { CompactionComposer } from '../../../../src/kernel/util/compactionComposer.ts';
 import { TokenEstimator } from '../../../../src/foundation/tokenEstimator.ts';
 import { Bm25Index } from '../../../../src/kernel/search/bm25Index.ts';

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { OutputDecoder } from '../../src/kernel/util/outputDecoder.ts';
-import { TextThreeWayMerge } from '../../src/kernel/util/textThreeWayMerge.ts';
+import { TextThreeWayMerge } from '../../src/kernel/adapters/tool/fs/merge/textThreeWayMerge.ts';
 
 test('OutputDecoder：非法 UTF-8 形态逐类判定（不抛、保留/回退有据）', () => {
   const decoder = new OutputDecoder();

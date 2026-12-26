@@ -2,8 +2,7 @@ import type { GateCandidate } from '../../contracts/ports/retrieval/gateCandidat
 import type { RetrievalGatePolicy } from '../../contracts/ports/retrieval/retrievalGatePolicy.ts';
 import type { RetrievalGateProblemCode } from '../../contracts/ports/retrieval/retrievalGateProblemCode.ts';
 import type { RetrievalGateVerdict } from '../../contracts/ports/retrieval/retrievalGateVerdict.ts';
-import type { InjectionScan } from './promptInjectionGuard/injectionScan.ts';
-import { PromptInjectionGuard } from './promptInjectionGuard.ts';
+import { PromptInjectionGuard } from '../util/api/inputSafety.ts';
 
 /**
  * 检索期投毒闸门（ASI06 / MINJA 防御的内核侧形态）。
@@ -58,7 +57,7 @@ export class RetrievalPoisoningGate {
     if (policy.rejectUntrusted !== false && candidate.trust === 'untrusted') {
       return rejected('untrusted-source', 0);
     }
-    const scan: InjectionScan = PromptInjectionGuard.scanForInjection(
+    const scan = PromptInjectionGuard.scanForInjection(
       candidate.text,
       policy.tier ?? 'memory',
       policy.thresholds,

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import { SessionSummarySidecar } from '../../../../src/kernel/adapters/storage/sessionSummarySidecar.ts';
-import { TextCharacterMerge } from '../../../../src/kernel/util/textCharacterMerge.ts';
+import { TextCharacterMerge } from '../../../../src/kernel/adapters/tool/fs/merge/textCharacterMerge.ts';
 
 /** 合法摘要。 */
 const SUMMARY = {

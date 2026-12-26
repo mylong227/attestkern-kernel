@@ -16,6 +16,8 @@
 
 [仓库地图引擎](../../src/kernel/context/repoMap/repoMapContextEngine.ts)按实例汇总语料索引、语义索引和查询结果缓存的命中率。`cacheStats()` 返回独立快照，清理缓存保留累计计数。评测侧可以使用上下文能力，上下文模块不导入评测实现。
 
+[检索候选过滤](../../src/kernel/retrieval/retrievalPoisoningGate.ts)由上下文模块维护，工具和评测通过[检索入口](../../src/kernel/context/api/retrieval.ts)使用同一套过期、信任和注入判定。上下文引擎与查询种子融合共用[频谱计算](../../src/kernel/context/eigenSpectrum.ts)。频谱类型只在模块内部使用。
+
 ## 配置
 
 [MemoryGovernance](../../src/kernel/adapters/memory/memoryGovernance.ts) 在启动配置中规范化 `config.longTermMemoryScope`，去除首尾空白并拒绝空值。父子代理、记忆存储、工具和提取器使用同一作用域。`config.retrievalContext` 控制检索上下文。

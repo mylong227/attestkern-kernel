@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
 import { expect, test } from 'vitest';
 
-import { EigenSpectrum, RESONANCE_BINS } from '../../../../src/kernel/util/eigenspectrum.ts';
+import { EigenSpectrum, RESONANCE_BINS } from '../../../../src/kernel/context/eigenSpectrum.ts';
 import { ParallelMap } from '../../../../src/kernel/util/concurrency/parallelMap.ts';
 import { PdfTextExtractor } from '../../../../src/kernel/util/pdfTextExtractor.ts';
 

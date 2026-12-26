@@ -14,6 +14,10 @@
 
 仓内装配入口 [ToolContribution.bind](../../src/kernel/adapters/tool/toolContribution.ts) 在策略安全模块之后绑定宿主工具。必须能列举和执行工具，声明的直接列表、卸载和失败查询方法必须可调用。执行时仍由统一工具链做授权和结果配对。
 
+写入、编辑和应用补丁共用[三方合并器](../../src/kernel/adapters/tool/fs/merge/textThreeWayMerge.ts)。行与字符两层共用[编辑区间计算](../../src/kernel/adapters/tool/fs/merge/mergeEdits.ts)，先检查矩阵上限，再按共同祖先的位置合并。行内容不同才尝试字符级细化。字符区间仍重叠时保留冲突，工具不得写入部分结果。[边界测试](../../tests/unit/textCharacterMerge.test.ts)覆盖大段插入和超限拒绝。
+
+记忆搜索和召回共用[检索条数上限](../../src/kernel/adapters/tool/memory/retrievalLimits.ts)。对候选内容的筛选走上下文模块的[检索入口](../../src/kernel/context/api/retrieval.ts)。
+
 ### 内置工具包
 
 [ToolStackAssembler](../../src/kernel/config/toolStackAssembler.ts) 先校验决策引擎。自备工具端口保留宿主清单，只按需追加能力元数据。内置路径由 [BuiltinTools](../../src/kernel/composition/tools/builtinTools.ts) 组装，替代原先的 `ConfigToolRegistry`。这两个入口仅供仓内装配。

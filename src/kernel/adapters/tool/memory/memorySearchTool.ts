@@ -8,12 +8,11 @@ import type { RetrievalHit } from '../../../../contracts/ports/retrieval/retriev
 import type { StoragePort } from '../../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { SessionRetrievalIndex } from '../../../core/api/session.ts';
-import { Bm25Index } from '../../../context/api/retrieval.ts';
+import { Bm25Index, RetrievalPoisoningGate } from '../../../context/api/retrieval.ts';
 import { log } from '../../../util/api/logging.ts';
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
-import { RetrievalLimits } from '../../../util/api/spectrum.ts';
+import { RetrievalLimits } from './retrievalLimits.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
-import { RetrievalPoisoningGate } from '../../../util/api/retrieval.ts';
 
 /** memory_search 默认返回片段数上限。 */
 const DEFAULT_LIMIT = 5;

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { RetrievalLimits } from '../../src/kernel/util/retrievalLimits.ts';
+import { RetrievalLimits } from '../../src/kernel/adapters/tool/memory/retrievalLimits.ts';
 import { FileContentLedger } from '../../src/kernel/adapters/tool/fs/fileContentLedger.ts';
 
 test('RetrievalLimits：limit 只有下限无上界的缺口已补', () => {

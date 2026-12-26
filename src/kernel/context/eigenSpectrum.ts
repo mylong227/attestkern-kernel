@@ -1,5 +1,5 @@
 import { ArrayAt } from '../../foundation/arrayAt.ts';
-import type { Spectrum } from '../../contracts/ports/util/spectrum.ts';
+import type { Spectrum } from './spectrum.ts';
 /**
  * 频率域本征谱工具（燧-3 共振寻址底座）。无第三方依赖。
  *

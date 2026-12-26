@@ -2,6 +2,27 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-26 第四批结构优化
+
+第三批分成 MCP 请求清理修复 `cad2a8ca` 和内核结构调整 `3bdd9a12`，已从 `origin/develop` 回读确认后者。本批以该提交为基线。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。依赖和锁文件未变。
+
+### 第四批改动与复核
+
+- 文件写入、编辑和补丁工具使用同一个[三方合并器](../src/kernel/adapters/tool/fs/merge/textThreeWayMerge.ts)。[行和字符的差分与拼接](../src/kernel/adapters/tool/fs/merge/mergeEdits.ts)继续复用基础层的 LCS 表。两侧共同修改的行内容相同时只应用一次，字符级重叠保持拒绝。保留行尾、同位置插入、最多 8 个冲突和各自的矩阵上限。
+- 旧实现将长数组展开成函数参数。字符级输入正好占 400,000 个矩阵单元时，插入 199,998 个字符会抛出 `RangeError`。现在顺序拼接，[字符用例](../tests/unit/textCharacterMerge.test.ts)验证预算边界和超限拒绝，[行级用例](../tests/unit/textThreeWayMerge.test.ts)验证 15 万行插入和跨多个编辑区间的冲突。Rust 只同步说明，行为由[原生对照](../tests/unit/mergeParity.test.ts)核对。
+- [检索条数上限](../src/kernel/adapters/tool/memory/retrievalLimits.ts)由记忆工具共用。[候选过滤](../src/kernel/retrieval/retrievalPoisoningGate.ts)归上下文模块，评测和工具从该模块的公开入口使用。频谱和 `Spectrum` 类型归上下文引擎。原工具层的合并、候选过滤、频谱三个转发文件均已移除。
+- `kernel-util` 的 TS 文件从 210 个降到 195 个。工具、上下文、评测对它的运行时引用分别由 146、37、14 降至 139、33、13。契约文件剩 830 个，321 个小于 500 字节，按[原分类口径](#契约微文件的复核范围)分别为同名公开声明 247 个、多个外部引用文件 60 个、仅一个 12 个、无引用 2 个。未核实仓外对内部路径的引用。
+- [覆盖率豁免](adr/ADR-008-coverage-evidence.md#豁免与后续调整)及上限从 323 降至 318，未新增豁免。
+
+### 第四批验证
+
+- 原工程 `npm test --` 传入文件工具、合并与检索相关的 20 个文件。改动前 204 项通过，补充用例并修复后 209 项通过，两次均退出 0。中间单跑 `npm test -- tests/unit/textCharacterMerge.test.ts` 复现栈溢出，退出 1。
+- `npm run eval:ablation` 退出 0。内置 60 个样本中，过滤后丢弃 60 个污染候选，召回率 recall@5 保持 1.00。该结果只覆盖内置样本。
+- `npm run verify:types`、`npm run verify:static` 和 `npm run verify:surface` 均退出 0。新增原生对照后，首次 `npm run verify` 因原有条件跳过说明与对应测试分离而退出 1。补充说明后 `npm run test:hygiene` 退出 0。
+- 第二次 `npm run verify` 在压力测试阶段退出 1。200 步会话计时 15,362 毫秒，超过 15,000 毫秒上限。未修改代码或阈值，单独执行 `npm run stress` 退出 0，该用例总耗时 8,965 毫秒。超时未再次复现，原因未确定。
+- 最终原工程 `npm run verify` 八个阶段整链退出码 0。1111 个测试文件全部通过，8043 项通过，3 项因 Windows 权限、Linux 只读目录及原生模块可用性条件跳过。语句覆盖率 99.40%，分支 98.05%，函数 99.06%，行 99.64%。9 个文件的 24 项压力测试全部通过，200 步用例总耗时 6,562 毫秒。
+- 架构检查核对 3269 个文件，运行时环、含类型环、跨层违规和核心具体依赖均为 0。75 项一致性检查确认 39 个预期失败，16 个变异全部检出。公开 API 快照维持 13 个入口、594 个符号和 2450 条声明。
+
 ## 2026-12-26 第三批结构优化
 
 基线为 `767fe83f`，已从 `origin/develop` 回读确认。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。依赖与锁文件不变。

@@ -7,7 +7,7 @@ import type { GateCandidate } from '../../contracts/ports/retrieval/gateCandidat
 import type { RetrievalGatePolicy } from '../../contracts/ports/retrieval/retrievalGatePolicy.ts';
 import { ContextualPrefixBuilder } from '../../foundation/contextualPrefixBuilder.ts';
 import { RetrievalFusion } from './retrievalFusion.ts';
-import { RetrievalPoisoningGate } from '../util/api/retrieval.ts';
+import { RetrievalPoisoningGate } from './retrievalPoisoningGate.ts';
 
 /**
  * 检索增强逐层消融评测：对同一批 case 依次计算 raw → contextual → fused → gated 四层的

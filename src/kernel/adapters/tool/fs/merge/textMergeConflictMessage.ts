@@ -4,7 +4,7 @@
  * 为什么单独抽：三个工具各写一份「第几行、我方/对方」文案时，措辞与截断长度必然漂移；
  * 而模型看到的下一句是「重读还是换方案」，口径不一会直接诱发无效重试。
  */
-import type { TextMergeConflict } from './textThreeWayMerge.ts';
+import type { TextMergeConflict } from './textMergeConflict.ts';
 
 /** 冲突文案格式化器。 */
 export class TextMergeConflictMessage {

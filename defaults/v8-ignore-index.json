@@ -881,7 +881,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 251,
+    "line": 252,
     "directive": "/* v8 ignore next 1 */",
     "target": "`${String(target)}：${String(TextDiffSummary.of(originals.get(target) ?? '', currents.get(target) ?? ''))}`,",
     "owner": "src/kernel/adapters/tool/fs",
@@ -891,7 +891,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 326,
+    "line": 327,
     "directive": "/* v8 ignore next 1 */",
     "target": "baseMap.set(target, base ?? '');",
     "owner": "src/kernel/adapters/tool/fs",
@@ -901,7 +901,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 339,
+    "line": 340,
     "directive": "/* v8 ignore next 1 */",
     "target": "FileContentLedger.shortHash(FileContentLedger.hashOf(currents.get(target) ?? '')),",
     "owner": "src/kernel/adapters/tool/fs",
@@ -911,7 +911,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 351,
+    "line": 352,
     "directive": "/* v8 ignore next 1 */",
     "target": "const current = currents.get(output.targetFile) ?? '';",
     "owner": "src/kernel/adapters/tool/fs",
@@ -921,7 +921,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 509,
+    "line": 510,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (lease === undefined) throw new AttestError(ErrorCode.CONFLICT, `补丁目标未持锁: ${String(output.targetFile)}`);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -931,7 +931,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 544,
+    "line": 545,
     "directive": "/* v8 ignore next 1 */",
     "target": "await lease.write(originals.get(target) ?? '');",
     "owner": "src/kernel/adapters/tool/fs",
@@ -941,7 +941,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/applyPatchTool.ts",
-    "line": 551,
+    "line": 552,
     "directive": "/* v8 ignore next 1 */",
     "target": "ledger.remember(absolute, originals.get(target) ?? '', owner);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1248,6 +1248,16 @@
     "category": "defensive-unreachable",
     "evidence": "paths 与 process 一一对应、长度相同；守卫只为类型收口。",
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
+  },
+  {
+    "file": "src/kernel/adapters/tool/memory/retrievalLimits.ts",
+    "line": 13,
+    "directive": "/* v8 ignore next */",
+    "target": "private constructor() {}",
+    "owner": "src/kernel/adapters/tool/memory",
+    "category": "private-constructor",
+    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
+    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
     "file": "src/kernel/adapters/tool/meta/sketchWriteTool.ts",
@@ -2788,66 +2798,6 @@
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/retrievalLimits.ts",
-    "line": 13,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/textCharacterMerge.ts",
-    "line": 69,
-    "directive": "/* v8 ignore next 3 */",
-    "target": "if (dp === undefined) {\n      return [{ baseStart: 0, baseEnd: base.length, otherStart: 0, otherEnd: other.length }];\n    }",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：调用点已用同一公式预算 MAX_CELLS，LcsTable.build 不会在此返回 undefined。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/textCharacterMerge.ts",
-    "line": 102,
-    "directive": "/* v8 ignore next */",
-    "target": "(j >= other.length || (dp[(i + 1) * cols + j] ?? 0) >= (dp[i * cols + j + 1] ?? 0))",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：LCS 表格下标由循环边界保证在 [0, len) 内。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/textCharacterMerge.ts",
-    "line": 142,
-    "directive": "/* v8 ignore next */",
-    "target": "if (all.length === 0) return { ok: true, content: base.join('') };",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：merge 已保证两侧与 base 各不相同 ⇒ 至少产生一个编辑段。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/textCharacterMerge.ts",
-    "line": 159,
-    "directive": "/* v8 ignore next */",
-    "target": "if (start < cursor) return { ok: false, content: '' };",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：簇按 baseStart 升序且相交簇已合并 ⇒ cursor 不会前移过度。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
-  },
-  {
-    "file": "src/kernel/util/textCharacterMerge.ts",
-    "line": 227,
-    "directive": "/* v8 ignore next */",
-    "target": "if (aInsert) return b.baseStart < a.baseStart && a.baseStart < b.baseEnd;",
-    "owner": "src/kernel/util",
-    "category": "defensive-unreachable",
-    "evidence": "结构不可达：all 按 baseStart 升序排列，插入段（baseStart==baseEnd）恒排在区间段之前，\u0007 不可能是插入。",
-    "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
     "file": "src/kernel/util/workspaceSafeFs.ts",

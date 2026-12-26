@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, test } from 'vitest';
 
-import { TextThreeWayMerge } from '../../src/kernel/util/textThreeWayMerge.ts';
+import { TextThreeWayMerge } from '../../src/kernel/adapters/tool/fs/merge/textThreeWayMerge.ts';
 import { NativeKernel } from '../../src/kernel/native/nativeKernel.ts';
 
 /** 确定性伪随机（mulberry32；与 property harness 同源思路）。 */
@@ -82,6 +82,22 @@ describe('三方合并差分等价（R35）', () => {
   });
 
 // 条件跳过：原生扩展未构建时只跑 JS 路径。
+  test.skipIf(!nativeOk)('字符重叠和插入边界的裁决与原生实现一致', () => {
+    for (const [base, ours, theirs] of [
+      ['abcde', 'Abcde', 'AbcdE'],
+      ['abc', 'aXbc', 'aBc'],
+      ['abc', 'abXc', 'aBc'],
+      ['a\nb\nc\nd\ne', 'a\nB\nc\nD\ne', 'a\nQ\ne'],
+    ] as const) {
+      const js = TextThreeWayMerge.merge(base, ours, theirs);
+      const native = kernel.mergeThreeWay(base, ours, theirs);
+      assert.equal(js.ok, native.ok);
+      if (js.ok) assert.equal(js.content, native.content);
+      else assert.equal(js.reason, native.reason);
+    }
+  });
+
+  // 条件跳过：缺少原生扩展时不能对照两端的行尾与冲突结果。
   test.skipIf(!nativeOk)('冲突与 CRLF 场景逐字节一致', () => {
     const base = 'const a = 1;\nconst b = 2;\nconst c = 3;';
     const ours = 'const a = 2;\nconst b = 2;\nconst c = 3;';

@@ -8,7 +8,7 @@ import type { RetrievalHit } from '../../contracts/ports/retrieval/retrievalHit.
 import type { GateCandidate } from '../../contracts/ports/retrieval/gateCandidate.ts';
 import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
 import { ContextualPrefixBuilder } from '../../foundation/contextualPrefixBuilder.ts';
-import { RetrievalPoisoningGate } from '../util/api/retrieval.ts';
+import { RetrievalPoisoningGate } from '../retrieval/retrievalPoisoningGate.ts';
 import { RetrievalFusion } from '../retrieval/retrievalFusion.ts';
 import { log } from '../util/api/logging.ts';
 import { TaskQueryDeriver } from '../../foundation/taskQueryDeriver.ts';

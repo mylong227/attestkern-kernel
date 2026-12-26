@@ -10,7 +10,7 @@ import { HarnessTexts } from '../core/api/messages.ts';
 import { log as logger } from '../util/api/logging.ts';
 import type { AppendOnlyEventLog } from '../core/api/session.ts';
 import { RuntimeFlags } from '../core/api/policy.ts';
-import { RetrievalPoisoningGate } from '../util/api/retrieval.ts';
+import { RetrievalPoisoningGate } from '../retrieval/retrievalPoisoningGate.ts';
 import type { SessionInjectorDeps } from "./sessionInjector/sessionInjectorDeps.ts";
 import type { SessionRecorder } from '../core/api/session.ts';
 

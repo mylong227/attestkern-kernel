@@ -1,4 +1,4 @@
-import type { Spectrum } from "../../../../contracts/ports/util/spectrum.ts";
+import type { Spectrum } from "../../spectrum.ts";
 
 /** 种子阶段所需的语料切片（结构化子集）。 */
 export interface SeedCorpusView {

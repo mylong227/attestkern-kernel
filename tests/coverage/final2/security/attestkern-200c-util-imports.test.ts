@@ -58,7 +58,7 @@ import * as mod56 from '../../../../src/kernel/util/durableJsonlAppender.ts';
 import * as mod57 from '../../../../src/kernel/util/durableJsonlAppender/durableAppendOptions.ts';
 import * as mod58 from '../../../../src/kernel/util/durableJsonlAppender/tornTailReport.ts';
 import * as mod59 from '../../../../src/foundation/ed25519PublicKey.ts';
-import * as mod60 from '../../../../src/kernel/util/eigenspectrum.ts';
+import * as mod60 from '../../../../src/kernel/context/eigenSpectrum.ts';
 import * as mod61 from '../../../../src/kernel/util/endpointDefaults.ts';
 import * as mod62 from '../../../../src/kernel/util/endpointDefaults/modelAdapterDefaults.ts';
 import * as mod63 from '../../../../src/kernel/util/endpointDefaults/serviceEndpointDefaults.ts';
@@ -120,7 +120,7 @@ import * as mod123 from '../../../../src/kernel/util/reportTexts/reportTextsData
 import * as mod124 from '../../../../src/kernel/util/reportTexts/reportTextsValues.ts';
 import * as mod125 from '../../../../src/kernel/util/reportTexts/sandboxCapabilityTextKey.ts';
 import * as mod126 from '../../../../src/kernel/util/reportTexts/workspaceTrustTextKey.ts';
-import * as mod127 from '../../../../src/kernel/util/retrievalLimits.ts';
+import * as mod127 from '../../../../src/kernel/adapters/tool/memory/retrievalLimits.ts';
 import * as mod128 from '../../../../src/kernel/util/runtimeLimits.ts';
 import * as mod129 from '../../../../src/kernel/config/schema/runtimeLimitsSchema.ts';
 import * as mod130 from '../../../../src/contracts/ports/config/runtimeLimits/limitBound.ts';
@@ -139,16 +139,16 @@ import * as mod143 from '../../../../src/kernel/adapters/storage/sessionSummaryS
 import * as mod144 from '../../../../src/kernel/adapters/storage/sessionSummarySidecar/summaryPayload.ts';
 import * as mod149 from '../../../../src/foundation/textBom.ts';
 import * as mod150 from '../../../../src/kernel/util/textCatalog.ts';
-import * as mod151 from '../../../../src/kernel/util/textCharacterMerge.ts';
-import * as mod152 from '../../../../src/kernel/util/textCharacterMerge/charHunk.ts';
-import * as mod153 from '../../../../src/kernel/util/textCharacterMerge/characterMergeResult.ts';
+import * as mod151 from '../../../../src/kernel/adapters/tool/fs/merge/textCharacterMerge.ts';
+import * as mod152 from '../../../../src/kernel/adapters/tool/fs/merge/mergeEdits.ts';
+import * as mod153 from '../../../../src/kernel/adapters/tool/fs/merge/characterMergeResult.ts';
 import * as mod154 from '../../../../src/foundation/textDiffSummary.ts';
-import * as mod155 from '../../../../src/kernel/util/textMergeConflictMessage.ts';
-import * as mod156 from '../../../../src/kernel/util/textThreeWayMerge.ts';
-import * as mod157 from '../../../../src/kernel/util/textThreeWayMerge/lineHunk.ts';
-import * as mod158 from '../../../../src/kernel/util/textThreeWayMerge/taggedHunk.ts';
-import * as mod159 from '../../../../src/kernel/util/textThreeWayMerge/textMergeConflict.ts';
-import * as mod160 from '../../../../src/kernel/util/textThreeWayMerge/textMergeResult.ts';
+import * as mod155 from '../../../../src/kernel/adapters/tool/fs/merge/textMergeConflictMessage.ts';
+import * as mod156 from '../../../../src/kernel/adapters/tool/fs/merge/textThreeWayMerge.ts';
+import * as mod157 from '../../../../src/kernel/adapters/tool/fs/merge/mergeOverlap.ts';
+import * as mod158 from '../../../../src/kernel/adapters/tool/fs/merge/mergeHunk.ts';
+import * as mod159 from '../../../../src/kernel/adapters/tool/fs/merge/textMergeConflict.ts';
+import * as mod160 from '../../../../src/kernel/adapters/tool/fs/merge/textMergeResult.ts';
 import * as mod161 from '../../../../src/kernel/core/turn/tokenCount.ts';
 import * as mod162 from '../../../../src/kernel/util/toolResultTexts.ts';
 import * as mod163 from '../../../../src/kernel/util/toolRoundSanitizer.ts';
@@ -229,7 +229,7 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/durableJsonlAppender/durableAppendOptions.ts', mod57],
   ['util/durableJsonlAppender/tornTailReport.ts', mod58],
   ['util/ed25519PublicKey.ts', mod59],
-  ['util/eigenspectrum.ts', mod60],
+  ['context/eigenSpectrum.ts', mod60],
   ['util/endpointDefaults.ts', mod61],
   ['util/endpointDefaults/modelAdapterDefaults.ts', mod62],
   ['util/endpointDefaults/serviceEndpointDefaults.ts', mod63],
@@ -291,7 +291,7 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/reportTexts/reportTextsValues.ts', mod124],
   ['util/reportTexts/sandboxCapabilityTextKey.ts', mod125],
   ['util/reportTexts/workspaceTrustTextKey.ts', mod126],
-  ['util/retrievalLimits.ts', mod127],
+  ['adapters/tool/memory/retrievalLimits.ts', mod127],
   ['util/runtimeLimits.ts', mod128],
   ['util/runtimeLimitsSchema.ts', mod129],
   ['util/runtimeLimitsSchema/limitBound.ts', mod130],
@@ -310,16 +310,16 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['adapters/storage/sessionSummarySidecar/summaryPayload.ts', mod144],
   ['util/textBom.ts', mod149],
   ['util/textCatalog.ts', mod150],
-  ['util/textCharacterMerge.ts', mod151],
-  ['util/textCharacterMerge/charHunk.ts', mod152],
-  ['util/textCharacterMerge/characterMergeResult.ts', mod153],
+  ['adapters/tool/fs/merge/textCharacterMerge.ts', mod151],
+  ['adapters/tool/fs/merge/mergeEdits.ts', mod152],
+  ['adapters/tool/fs/merge/characterMergeResult.ts', mod153],
   ['util/textDiffSummary.ts', mod154],
-  ['util/textMergeConflictMessage.ts', mod155],
-  ['util/textThreeWayMerge.ts', mod156],
-  ['util/textThreeWayMerge/lineHunk.ts', mod157],
-  ['util/textThreeWayMerge/taggedHunk.ts', mod158],
-  ['util/textThreeWayMerge/textMergeConflict.ts', mod159],
-  ['util/textThreeWayMerge/textMergeResult.ts', mod160],
+  ['adapters/tool/fs/merge/textMergeConflictMessage.ts', mod155],
+  ['adapters/tool/fs/merge/textThreeWayMerge.ts', mod156],
+  ['adapters/tool/fs/merge/mergeOverlap.ts', mod157],
+  ['adapters/tool/fs/merge/mergeHunk.ts', mod158],
+  ['adapters/tool/fs/merge/textMergeConflict.ts', mod159],
+  ['adapters/tool/fs/merge/textMergeResult.ts', mod160],
   ['util/tokenCount.ts', mod161],
   ['util/toolResultTexts.ts', mod162],
   ['util/toolRoundSanitizer.ts', mod163],

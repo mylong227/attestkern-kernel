@@ -1,12 +1,12 @@
 /**
- * wave5 sweep：`util/textThreeWayMerge`（三方合并语义 + 行尾保真 + 冲突上界）。
+ * wave5 sweep：`adapters/tool/fs/merge/textThreeWayMerge`（三方合并语义 + 行尾保真 + 冲突上界）。
  *
  * 纯字符串运算，无 IO。
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { TextThreeWayMerge } from '../../../../src/kernel/util/textThreeWayMerge.ts';
+import { TextThreeWayMerge } from '../../../../src/kernel/adapters/tool/fs/merge/textThreeWayMerge.ts';
 
 test('merge：快路径（两侧相同 / 一方未改）', () => {
   assert.deepEqual(TextThreeWayMerge.merge('a\n', 'b\n', 'b\n'), { ok: true, content: 'b\n' });
