@@ -9,7 +9,8 @@
  * - 垫片里 `.sh` 等未知扩展名 ⇒ 不解析；裸名只命中 `.cmd`（where 无 .exe）⇒ 走 `files[0]` 兜底。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { AsciiTempDirectory } from '../../../fixtures/asciiTempDirectory.ts';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, test } from 'vitest';
@@ -103,9 +104,7 @@ test.skipIf(process.platform !== 'win32')('WindowsShim：未知扩展名不解�
   assert.equal(windowsShim.resolve(script), undefined);
 
   // PATH 里只登记一个 `.cmd`（where 结果没有 .exe）⇒ 覆盖 `files.find(...) ?? files[0]` 的兜底分支。
-  // 注意：where.exe 输出按系统 ANSI 编码解码，路径必须纯 ASCII（工作区 .tmp 下建目录）。
-  mkdirSync(join(process.cwd(), '.tmp'), { recursive: true });
-  const pathDir = mkdtempSync(join(process.cwd(), '.tmp', 'attestkern-final-d-shim-'));
+  const pathDir = new AsciiTempDirectory().create('attestkern-final-d-shim-');
   tempDirs.push(pathDir);
   const entry = join(pathDir, 'cli.js');
   writeFileSync(entry, 'process.exit(0);\n', 'utf8');

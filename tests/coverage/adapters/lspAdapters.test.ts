@@ -19,9 +19,8 @@ import { LspProcessAdapter } from '../../../src/kernel/adapters/lsp/lspProcessAd
 import { LspResultNormalizer } from '../../../src/kernel/adapters/lsp/lspResultNormalizer.ts';
 import { LspSymbolNormalizer } from '../../../src/kernel/adapters/lsp/lspSymbolNormalizer.ts';
 import { LspUri } from '../../../src/kernel/adapters/lsp/lspUri.ts';
-import { MockModel } from '../../../src/kernel/adapters/model/mockModel.ts';
-import { MemoryStorage } from '../../../src/kernel/adapters/storage/memoryStorage.ts';
-import { ConfigBuilder } from '../../../src/kernel/config/configBuilder.ts';
+import { LspInstaller } from '../../../src/kernel/config/lspInstaller.ts';
+import { runtimeLimits } from '../../../src/kernel/util/api/limits.ts';
 
 const tempDirs: string[] = [];
 
@@ -689,10 +688,10 @@ appendFileSync(process.argv[2], '1');
 ${ADAPTER_FIXTURE}
 `);
   const serverArgs = [script, starts];
-  const port = new ConfigBuilder().buildLsp({
-    workspaceRoot, maxSteps: 1, model: new MockModel(), storage: new MemoryStorage(),
+  const port = new LspInstaller().assemble({
+    workspaceRoot,
     lspServer: { serverCommand: process.execPath, serverArgs },
-  });
+  }, runtimeLimits.resolve().lsp);
   assert.ok(port?.symbols && port.diagnostics && port.workspaceSymbols && port.codeActions);
   // 宿主改动原始参数数组不应影响稍后启动的服务。
   serverArgs.length = 0;

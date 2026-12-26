@@ -1,9 +1,9 @@
 import { readdir } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import type { StoragePort } from '../../contracts/ports/memory/storage/storagePort.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryPort.ts';
+import { TelemetryInstaller } from './telemetryInstaller.ts';
 import type { UserResponder } from '../../contracts/ports/runtime/userResponder/userResponder.ts';
 import { SilentEventPort } from '../adapters/event/silentEventPort.ts';
 import { McpHttpAssembly } from '../../protocols/mcpBridge/mcpHttpAssembly.ts';
@@ -47,6 +47,11 @@ import type { McpServeStartInput } from "./attestKernelAssembler/mcpServeStartIn
  * 的运行时环；`AttestKernel.create` 传入 `(parts) => new AttestKernel(parts)` 即可。
  */
 export class AttestKernelAssembler {
+  private readonly telemetry = new TelemetryInstaller(
+    options => new JsonlRuntimeTelemetry(options),
+    kind => log.warn('telemetry.invalid_ignored', { kind }),
+  );
+
   public constructor(
     private readonly listSessions: (location: string) => Promise<readonly string[]>,
     private readonly cwd: () => string,
@@ -115,11 +120,7 @@ export class AttestKernelAssembler {
         : new ReceiptObservingEventPort(fanout, receipts.recorder);
 
     const userResponder: UserResponder | undefined = configPart.userResponder ?? hub;
-    const telemetry =
-      input.telemetry === false
-        ? undefined
-        : (this.resolveTelemetry(input.telemetry, workspaceRoot) ??
-          configPart.runtimeTelemetry);
+    const telemetry = this.telemetry.resolve(input.telemetry, workspaceRoot, configPart.runtimeTelemetry);
 
     const config = ConfigFactory.build({
       ...configPart,
@@ -429,54 +430,6 @@ export class AttestKernelAssembler {
     resources.mcp?.bridge.close();
     await resources.workbench?.server.close().catch(() => undefined);
     await resources.pluginStack?.disposeAll().catch(() => undefined);
-  }
-
-  /**
-   * 解析遥测开关：`true` = 缺省目录；`{dir|path}` = 落盘选项；端口 = 原样；缺省/`false` = 不启用。
-   * @param input 入参。
-   * @param workspaceRoot 工作区根（缺省目录用）。
-   * @returns 遥测端口；不启用时为 undefined。
-   */
-  private resolveTelemetry(
-    input: AttestKernelInput['telemetry'],
-    workspaceRoot: string,
-  ): RuntimeTelemetryPort | undefined {
-    if (input === undefined || input === false) return undefined;
-    if (this.isTelemetryPort(input)) return input;
-    if (input === true) {
-      return new JsonlRuntimeTelemetry({
-        dir: join(workspaceRoot, '.attestkern', 'telemetry'),
-      });
-    }
-    const candidate = input as unknown;
-    if (typeof candidate !== 'object' || candidate === null) {
-      // 非法形态（数字/字符串）不得静默落到 JSONL 分支：那是「看着关了、实际在写盘」。
-      log.warn('telemetry.invalid_ignored', { kind: typeof candidate });
-      return undefined;
-    }
-    return new JsonlRuntimeTelemetry({
-      // 空对象也落到缺省目录：`telemetry: {}` 不应变成「开了但什么都不写」。
-      ...(input.dir === undefined && input.path === undefined
-        ? { dir: join(workspaceRoot, '.attestkern', 'telemetry') }
-        : {}),
-      ...(input.dir === undefined ? {} : { dir: input.dir }),
-      ...(input.path === undefined ? {} : { path: input.path }),
-    });
-  }
-
-  /**
-   * 判断是否为遥测端口（结构判据：record/read/verify 齐全）。
-   * @param value 任意值。
-   * @returns 是端口时为 true。
-   */
-  private isTelemetryPort(value: unknown): value is RuntimeTelemetryPort {
-    if (typeof value !== 'object' || value === null) return false;
-    const candidate = value as Partial<RuntimeTelemetryPort>;
-    return (
-      typeof candidate.record === 'function' &&
-      typeof candidate.read === 'function' &&
-      typeof candidate.verify === 'function'
-    );
   }
 
   /**

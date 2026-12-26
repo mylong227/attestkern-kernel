@@ -4,7 +4,7 @@
 
 ## 机检范围与迁移进度
 
-下表保留阶段 2.1 的初始分组。2.2 已从清单移除 `BundleCodec`、`PluginLoader`、`RegistrySourcesShared` 和 `PluginStackAssembler`，2.3 移除 28 个，2.4 移除 `BootstrapTexts` 和 10 个可变字段。2.5 再移除 3 个类；2026-12-25 又迁出 `WorkerEntryUrl`、`FileReadLimit`、`SafePort` 三个入口，剩余 **13 个 I/O 候选类、0 个可变字段**。2.7 新增混合类检查，另核对 **0 个混合静态 I/O 例外**（2026-12-25 累计迁出 37 个类的 47 个成员为实例方法；本批续迁 7 类 8 成员，保留 5 个同签名静态薄入口委托实例）。[仓库契约](../tests/contract/impureStaticCheck.test.ts)同时核对遗漏、过时记录和候选数量，允许完成迁移后同步删除对应记录。
+下表保留阶段 2.1 的初始分组。2.2 已从清单移除 `BundleCodec`、`PluginLoader`、`RegistrySourcesShared` 和 `PluginStackAssembler`，2.3 移除 28 个，2.4 移除 `BootstrapTexts` 和 10 个可变字段。2.5 再移除 3 个类；2026-12-25 又迁出 `WorkerEntryUrl`、`FileReadLimit`、`SafePort` 三个入口，当时剩余 **13 个 I/O 候选类、0 个可变字段**。2.7 新增混合类检查，另核对 **0 个混合静态 I/O 例外**（2026-12-25 累计迁出 37 个类的 47 个成员为实例方法；本批续迁 7 类 8 成员，保留 5 个同签名静态薄入口委托实例）。[仓库契约](../tests/contract/impureStaticCheck.test.ts)同时核对遗漏、过时记录和候选数量，允许完成迁移后同步删除对应记录。
 
 | 接续任务 | I/O 候选类 | 可变字段 | 处理决定 |
 | --- | ---: | ---: | --- |
@@ -22,8 +22,9 @@
 
 `82df68b6` 和 `b6c05dfa` 使用相同的例外清单。按 [ADR-001 的归属规则](../scripts/lib/moduleDependencyMatrix.ts)复核后，清单的 `owner` 统一指[责任模块](CONVERGENCE.md#模块责任与依赖基线)。源码路径、类、具名成员、保留原因及移除条件均保持不变。
 
-- 13 个整类例外中，`src/kernel/util` 的 8 个归 `kernel-util`。隔离适配器的 2 个归策略安全，工具适配器的 2 个归工具执行，另 1 个归评测运维。`src/foundation` 没有登记 I/O 例外。
-- 本批将最后 7 个混合类 / 8 个静态 I/O 成员迁出：`PathSuggestion` 整类实例化（缓存/时钟/目录读取注入）；`PathBinaryResolver.forEnvironment`、`StagingWorkspace.create`、`WorkflowIsolation.create`、`WorkflowWriteSnapshot.capture`、`EffectJournal.open` 与合作 `LongTaskSandbox.materialize`/`initGit` 迁为实例方法或实例服务；`WorkflowIsolation.create` 改为 `WorkflowIsolationCreator.create` 实例方法；其余 5 个公开静态入口保留同签名薄委托（`PathBinaryResolver.forEnvironment` → `BinaryPathEnvironment`，`StagingWorkspace.create` → `StagingWorkspaceProvisioner`，`WorkflowWriteSnapshot.capture` → `WorkflowWriteSnapshotCapturer`，`EffectJournal.open` → `EffectJournal.load`，`LongTaskSandbox.materialize` → `LongTaskSandbox.build`），逻辑全在显式实例。重放解析仍只在 `EffectJournal` 保有唯一校验口径。复核时按 `file` 确定责任模块，按 `members` 数组长度统计；`ioMembers` 现为空。容器沙箱已复用 [SandboxCommandProbe](../src/kernel/adapters/sandbox/sandboxCommandProbe.ts)，移除 `commandOnPath`，保留服务可用性检查 `probeServer`。
+- 2026-12-26 迁出四个整类例外。`JsonObjectFile` 与 `JsonlLines` 使用实例读取，保留缺文件和读取异常各自的处理方式。会话摘要由 [JsonlStorage](../src/kernel/adapters/storage/jsonlStorage.ts) 持有独立的 [SessionSummarySidecar](../src/kernel/adapters/storage/sessionSummarySidecar.ts)。[审计窗口读取器](../src/kernel/receipts/auditLog/auditWindowReader.ts) 使用 [JsonlTailScanner](../src/kernel/receipts/auditLog/jsonlTailScanner.ts) 分块扫描，保留残行与文件截断标记。扫描器遇到回调异常仍关闭文件。
+- [当前清单](../defaults/impure-static-allowlist.json)有 9 个整类例外，其中 `AsyncChildProcess`、`AtomicFileWriter`、`SessionArchiveLayout`、`VerifyCommandRunner` 归 `kernel-util`。隔离适配器的 2 个归策略安全，工具适配器的 2 个归工具执行，另 1 个归评测运维。`src/foundation` 没有登记 I/O 例外。
+- 2026-12-25 将最后 7 个混合类 / 8 个静态 I/O 成员迁出：`PathSuggestion` 整类实例化（缓存/时钟/目录读取注入）；`PathBinaryResolver.forEnvironment`、`StagingWorkspace.create`、`WorkflowIsolation.create`、`WorkflowWriteSnapshot.capture`、`EffectJournal.open` 与合作 `LongTaskSandbox.materialize`/`initGit` 迁为实例方法或实例服务；`WorkflowIsolation.create` 改为 `WorkflowIsolationCreator.create` 实例方法；其余 5 个公开静态入口保留同签名薄委托（`PathBinaryResolver.forEnvironment` → `BinaryPathEnvironment`，`StagingWorkspace.create` → `StagingWorkspaceProvisioner`，`WorkflowWriteSnapshot.capture` → `WorkflowWriteSnapshotCapturer`，`EffectJournal.open` → `EffectJournal.load`，`LongTaskSandbox.materialize` → `LongTaskSandbox.build`），逻辑全在显式实例。重放解析仍只在 `EffectJournal` 保有唯一校验口径。复核时按 `file` 确定责任模块，按 `members` 数组长度统计；`ioMembers` 现为空。容器沙箱已复用 [SandboxCommandProbe](../src/kernel/adapters/sandbox/sandboxCommandProbe.ts)，移除 `commandOnPath`，保留服务可用性检查 `probeServer`。
 
 ## 2.3 迁移结果
 
@@ -34,16 +35,15 @@
 - [出站策略](../src/kernel/security/egressPolicy.ts)逐个检查解析地址，[绑定地址的传输](../src/kernel/security/pinnedFetch.ts)管理每次请求的连接代理。授权回调、超时与令牌写入由授权实例管理。风险权重经内建默认值加载器读取，审批和回执复核共用冻结的权重快照。
 - [工作树操作](../src/kernel/subagent/worktreeOps.ts)复用键控读写锁。同一进程的编排器共享仓库互斥，最后一个操作退出即移除键。目录复制失败也会清理已分配的目录。[实例隔离测试](../tests/unit/runtimeServiceIsolation.test.ts)覆盖不同来源、并行出站判定、复制失败和锁释放。
 
-### 保留的 13 个平台适配器
+### 保留的 9 个平台适配器
 
 | 入口 | 保留原因 |
 | --- | --- |
 | `BuiltinWasmWorker`、`IsolationVmWorker`、`CodeSandboxWorker` | 每个 Worker 自己接入线程数据和消息端口，入口随线程结束。不得把端口共享到别的线程。 |
 | `ProcessTreeKiller`、`AsyncChildProcess`、`VerifyCommandRunner` | 直接操作平台进程、信号、超时和退出回收。保留进程树终止与取消的现有顺序。 |
-| `JsonObjectFile` | 读取 JSON 状态文件，保留缺文件、坏 JSON 及非对象回退空对象的语义。 |
-| `AtomicFileWriter`、`JsonlLines`、`JsonlTailScanner` | 同目录原子替换、逐行读取和尾部扫描直接依赖文件系统，文件句柄和重试范围由单次操作持有。 |
+| `AtomicFileWriter` | 同目录创建临时文件、原子替换与失败清理依赖文件系统，需保留重试范围。 |
 | `ServeInstance` | 校验进程身份后清理登记文件，依赖本机进程资源。 |
-| `SessionArchiveLayout`、`SessionSummarySidecar` | 存储入口保留跨盘移动与中断恢复、摘要旁文件原子读写及失败降级。清理策略已移出这些适配器。 |
+| `SessionArchiveLayout` | 会话归档涉及跨盘移动与中断恢复，清理策略已移出存储适配器。 |
 
 每项的具体移除条件仍在[例外清单](../defaults/impure-static-allowlist.json)。阶段号标识复核批次，保留项仍受逐文件、逐类检查。2.5 已移除当时剩余的 3 个审计与回执类。
 

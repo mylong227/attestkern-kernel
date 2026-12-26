@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
 /**
  * 读取「JSON 对象」形态的小型状态文件。
@@ -11,15 +11,16 @@ import { existsSync, readFileSync } from 'node:fs';
  * 在此抛错只会让面板打不开。失败不静默的职责由写入路径与各自的判据承担。
  */
 export class JsonObjectFile {
+  public constructor(private readonly read: (file: string, encoding: 'utf8') => string = readFileSync) {}
+
   /**
    * 读取一个 JSON 对象文件；任何异常形态都回退空对象。
    * @param file 绝对路径
    * @returns 顶层对象（非对象 / 数组 / 解析失败时为 `{}`）
    */
-  public static readRecord(file: string): Record<string, unknown> {
-    if (!existsSync(file)) return {};
+  public readRecord(file: string): Record<string, unknown> {
     try {
-      const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+      const parsed: unknown = JSON.parse(this.read(file, 'utf8'));
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
       return parsed as Record<string, unknown>;
     } catch {

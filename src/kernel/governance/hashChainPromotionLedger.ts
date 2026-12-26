@@ -55,6 +55,7 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /** 哈希链晋升台账：JSONL 追加 + 快照/晋升/回滚三型条目 + 篡改检出。 */
 export class HashChainPromotionLedger implements PromotionLedgerPort {
+  private readonly lines = new JsonlLines();
   /**
    * 本账本的单行字节上限（32 MiB，2026-12-12 CR R4/p10-1）。
    *
@@ -235,7 +236,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    */
   private snapshotAtFile(seq: number): PromotionLedgerEntry | undefined {
     let snapshot: PromotionLedgerEntry | undefined;
-    JsonlLines.forEach(this.path!, (raw) => {
+    this.lines.forEach(this.path!, (raw) => {
       if (raw.trim() === '') return;
       // 2026-11-13 二轮审查 P1：撕裂自愈标记必须与 load() 同口径跳过（第二个读者
       // 不跳会让 verify()/rollback 永久红——正是 M48 要消灭的形态）。
@@ -268,7 +269,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     let count = 0;
     let failure: PromotionLedgerVerifyReport | undefined;
     try {
-      JsonlLines.forEach(this.path, (raw) => {
+      this.lines.forEach(this.path, (raw) => {
         if (failure !== undefined || raw.trim() === '') return;
         // 撕裂自愈标记与 load() 同口径跳过（二轮审查 P1）。
         if (DurableJsonlAppender.isTombstone(raw)) return;
@@ -416,7 +417,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     }
     // 落盘模式：按请求流式读出全链（调用方明确要全量快照时才付这份内存）。
     const all: PromotionLedgerEntry[] = [];
-    JsonlLines.forEach(this.path, (raw) => {
+    this.lines.forEach(this.path, (raw) => {
       if (raw.trim() === '') return;
       // 撕裂自愈标记与 load() 同口径跳过（二轮审查 P1），不得当业务条目返回。
       if (DurableJsonlAppender.isTombstone(raw)) return;
@@ -605,7 +606,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     let count = 0;
     let failure: PromotionLedgerVerifyReport | undefined;
     try {
-      JsonlLines.forEach(path, (raw) => {
+      this.lines.forEach(path, (raw) => {
         if (failure !== undefined || raw.trim() === '') return;
         // 撕裂尾行自愈标记：如实跳过，不当台账条目解析。
         if (DurableJsonlAppender.isTombstone(raw)) return;

@@ -1,8 +1,6 @@
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
 import type { AuditBundle, AuditBundleProblem, AuditBundleProblemCode, AuditBundleSession, AuditBundleVerdict } from '../../../contracts/ports/receipts/auditBundle.ts';
 import type { SignedAuditBundle } from '../../../contracts/ports/receipts/auditBundle/signedAuditBundle.ts';
-import type { ExecutionGraph } from "../../../contracts/ports/receipts/executionGraph.ts";
-import type { SignedExecutionGraph } from '../../../contracts/ports/receipts/executionGraph/signedExecutionGraph.ts';
 import type { AuditPack } from "../../../contracts/ports/receipts/auditPack.ts";
 import type { ExecutionCertificate } from '../../../contracts/ports/receipts/executionCertificate.ts';
 import type { SignedExecutionCertificate } from '../../../contracts/ports/receipts/executionCertificate/signedExecutionCertificate.ts';
@@ -15,6 +13,7 @@ import type { TrustStore } from '../auditPack/trustStore.ts';
 import { AuditPacks } from '../auditPack/auditPacks.ts';
 import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { ExecutionCertificates } from '../executionCertificate/executionCertificates.ts';
+import { AuditBundleGraphVerifier } from './auditBundleGraphVerifier.ts';
 import { ExecutionGraphs } from '../executionGraph/executionGraphs.ts';
 import { ReceiptChain, type ReceiptSigner } from "../receiptChain.ts";
 import { EvidenceVerifier } from '../evidence/evidenceVerifier.ts';
@@ -48,7 +47,7 @@ export class AuditBundles {
    *
    * R4/p04-3：嵌套材料逐层守卫。旧形状只核 `{version,exportedAt,sessions}`，于是
    * `sessions[].receipts=[{}]`（`payload` 缺失）会在 `receiptBindingOf` 抛裸 TypeError、
-   * `graph` 畸形会在 `verifyGraph` 的 `.map` 抛错——公开复核器必须回机读码，不能把客户端
+   * `graph` 畸形会在 `AuditBundleGraphVerifier` 的 `.map` 抛错——公开复核器必须回机读码，不能把客户端
    * 输入错误变成异常（`scripts/verifyBundle.ts` 明确依赖「入参形状由 verify 自身 fail-closed」）。
    * 深一层的语义（链结构/签名/锚定）仍由各校验器判定，这里只做**结构**。
    */
@@ -310,7 +309,7 @@ export class AuditBundles {
       certificateChecked += outcome.checked;
     }
     this.verifyGlobalReceipts(bundle, options.trustStore, options.anchorTrust, problems);
-    const graph = AuditBundles.verifyGraph(bundle, seen, options.trustStore, problems);
+    const graph = new AuditBundleGraphVerifier(ExecutionGraphs, options.trustStore).verify(bundle, seen, problems);
     let envelopeClaims = 0;
     let envelopeChecked = 0;
     if (envelope !== undefined) {
@@ -607,62 +606,6 @@ export class AuditBundles {
     }
   }
 
-  /**
-   * 执行图复核：节点会话必须在包内 + 图结构/签名。
-   *
-   * R4/p04-3：畸形图先由 `ExecutionGraphs.verify` 回 `MALFORMED_GRAPH`（不再 `.map` 裸解引用）；
-   * R4/p02-4：返回图的签名声明/实查计数，供整包 `signatureChecked` 同口径汇总。
-   * @returns 图签名的声明数与实查数。
-   */
-  private static verifyGraph(
-    bundle: AuditBundle,
-    seen: ReadonlySet<string>,
-    trustStore: TrustStore | undefined,
-    problems: AuditBundleProblem[],
-  ): { readonly claims: number; readonly checked: number } {
-    if (bundle.graph === undefined) return { claims: 0, checked: 0 };
-    const graphVerdict = ExecutionGraphs.verify(
-      bundle.graph,
-      bundle.sessions.map((session) => ({ events: session.events })),
-      trustStore !== undefined ? { trustStore } : {},
-    );
-    if (!graphVerdict.ok) {
-      problems.push({
-        code: 'GRAPH_INVALID',
-        detail: `执行图复核失败：${String(graphVerdict.problems.map((problem) => problem.code).join(','))}`,
-      });
-    }
-    if (graphVerdict.problems.some((problem) => problem.code === 'MALFORMED_GRAPH')) {
-      // 形状非法时节点集合不可读：跳过会话归属比对（不把畸形输入再解引用一次）。
-      return { claims: 0, checked: 0 };
-    }
-    const missing = [...AuditBundles.graphNodeIdsOf(bundle.graph)].filter(
-      (sessionId) => !seen.has(sessionId),
-    );
-    if (missing.length > 0) {
-      problems.push({
-        code: 'GRAPH_INVALID',
-        detail: `执行图引用了审计包中不存在的会话：${String(missing.join(', '))}`,
-      });
-    }
-    return {
-      claims: AuditBundles.hasGraphEnvelope(bundle.graph) ? 1 : 0,
-      checked: graphVerdict.signatureChecked ? 1 : 0,
-    };
-  }
-
-  /** 图节点会话 id（信封形态先解包；调用前已确认形状合法）。 */
-  private static graphNodeIdsOf(value: unknown): readonly string[] {
-    const graph = AuditBundles.hasGraphEnvelope(value)
-      ? (value as SignedExecutionGraph).graph
-      : (value as ExecutionGraph);
-    return graph.nodes.map((node) => node.sessionId);
-  }
-
-  /** 图是否是已签名信封（`{graph, signature}`）；外部嵌入方可传信封形态。 */
-  private static hasGraphEnvelope(value: unknown): boolean {
-    return Shape.isObject(value) && Object.hasOwn(value, 'graph');
-  }
 }
 
 const defaultBundles = new AuditBundles();

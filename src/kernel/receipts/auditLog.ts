@@ -1,4 +1,4 @@
-import { closeSync, existsSync, fsyncSync, openSync, readFileSync, statSync, truncateSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, openSync, readFileSync, readSync, statSync, truncateSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
@@ -12,7 +12,7 @@ import { DurableJsonlAppender } from '../util/api/jsonl.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { HashChainSequenceVerifier } from '../util/api/sequence.ts';
 import { HashChain } from '../util/api/chain.ts';
-import { JsonlTailScanner } from '../util/api/tail.ts';
+import { AuditWindowReader } from './auditLog/auditWindowReader.ts';
 import { log } from '../util/api/logging.ts';
 import { Shape } from '../../foundation/shape/shape.ts';
 import type { AuditWindow } from './auditLog/auditWindow.ts';
@@ -23,16 +23,7 @@ export class AuditLog {
   private static readonly SEP = '\u0000';
   private static readonly DEFAULT_MAX_READ_BYTES = 8 * 1024 * 1024;
   private static readonly HASH = /^[a-f0-9]{64}$/u;
-  private static readonly EVENT_SHAPE = Shape.objectOf({
-    type: Shape.isString,
-    ts: Shape.optional(Shape.isString),
-    sessionId: Shape.optional(Shape.isString),
-    actor: Shape.optional(Shape.isString),
-    seq: Shape.optional(Shape.isNonNegativeInt),
-    prev: Shape.optional(Shape.isString),
-    hash: Shape.optional(Shape.isString),
-  });
-
+  private readonly windows: AuditWindowReader;
   private readonly target: string | undefined;
   private readonly hmacKey: string | undefined;
   private readonly durable: boolean;
@@ -52,6 +43,9 @@ export class AuditLog {
     this.durable = options.durable === true;
     this.maxReadBytes = options.maxReadBytes ?? AuditLog.DEFAULT_MAX_READ_BYTES;
     this.target = options.path ?? (options.dir === undefined ? undefined : join(options.dir, 'audit.log'));
+    this.windows = new AuditWindowReader(this.target, this.maxReadBytes, {
+      existsSync, statSync, openSync, readSync, closeSync,
+    });
     this.appender = this.target === undefined
       ? undefined
       : new DurableJsonlAppender(this.target, { flush: this.durable });
@@ -166,7 +160,7 @@ export class AuditLog {
 
   /** 读回当前窗口内事件。 */
   public read(): AuditEvent[] {
-    const window = this.readAllWindow();
+    const window = this.windows.readAllWindow(this.segments);
     if (window.malformed > 0 || window.unterminated) {
       throw new AttestError(
         ErrorCode.STORAGE_CORRUPT,
@@ -182,7 +176,7 @@ export class AuditLog {
    */
   public verify(): AuditChainReport {
     if (this.segments !== undefined) return this.verifyRotated();
-    const window = this.readWindow();
+    const window = this.windows.readWindow();
     if (window.malformed > 0 || window.unterminated) {
       return {
         ok: false,
@@ -276,7 +270,7 @@ export class AuditLog {
       if (size !== segment.size) {
         return { ok: false, count, brokenAt: segment.firstSeq, reason: `审计分段大小不符（疑似篡改/截断）：${segment.file}` };
       }
-      const window = this.readWindowOf(segment.file, size);
+      const window = this.windows.readWindowOf(segment.file, size);
       const checked = this.verifyWindow(window, segment.firstSeq, segment.firstPrev, count);
       if (checked !== undefined) return checked;
       const inspected = AuditChainFieldGuard.inspect(window.events);
@@ -291,7 +285,7 @@ export class AuditLog {
     const activeSize = existsSync(this.target!) ? statSync(this.target!).size : 0;
     const active = activeSize === 0
       ? { events: [], truncated: false, malformed: 0, tombstones: 0, unterminated: false }
-      : this.readWindowOf(this.target!, activeSize);
+      : this.windows.readWindowOf(this.target!, activeSize);
     const activeChecked = this.verifyWindow(active, firstSeq, firstPrev, count);
     if (activeChecked !== undefined) return activeChecked;
     const head = this.inspectHead(active.events);
@@ -331,75 +325,6 @@ export class AuditLog {
     return checked.ok
       ? undefined
       : { ok: false, count: priorCount, brokenAt: checked.brokenAt, reason: checked.reason };
-  }
-
-  /** 有界读取窗口；maxBytes 可显式覆盖为整文件用于轮转前全链校验。 */
-  private readWindow(maxBytes = this.maxReadBytes): AuditWindow {
-    if (this.target === undefined || !existsSync(this.target)) {
-      return { events: [], truncated: false, malformed: 0, tombstones: 0, unterminated: false };
-    }
-    return this.readWindowOf(this.target, maxBytes);
-  }
-
-  /** 单文件窗口解析（活动文件与已封存段共用）。 */
-  private readWindowOf(path: string, maxBytes: number): AuditWindow {
-    const events: AuditEvent[] = [];
-    let malformed = 0;
-    let tombstones = 0;
-    const scanned = JsonlTailScanner.scanEach(path, maxBytes, (raw) => {
-      const line = raw.trim();
-      if (line === '') return;
-      if (DurableJsonlAppender.isTombstone(line)) {
-        tombstones += 1;
-        return;
-      }
-      try {
-        const parsed: unknown = JSON.parse(line);
-        if (!AuditLog.EVENT_SHAPE(parsed)) {
-          malformed += 1;
-          return;
-        }
-        events.push(parsed as AuditEvent);
-      } catch {
-        malformed += 1;
-      }
-    });
-    if (scanned.unterminated) malformed += 1;
-    return { events, ...scanned, malformed, tombstones };
-  }
-
-  /** 分段模式下按链序拼接全部已封存段与当前活动窗口。 */
-  private readAllWindow(): AuditWindow {
-    // 分段模式的活动文件必须整文件读取：尾部截断会把当前段的开头事件漏掉，
-    // 造成跨段链在首个活动事件处假断裂。
-    const activeSize = this.target !== undefined && existsSync(this.target) ? statSync(this.target).size : 0;
-    const active = this.segments === undefined
-      ? this.readWindow()
-      : activeSize === 0
-        ? { events: [], truncated: false, malformed: 0, tombstones: 0, unterminated: false }
-        : this.readWindowOf(this.target!, activeSize);
-    if (this.segments === undefined) return active;
-    const events: AuditEvent[] = [];
-    let malformed = active.malformed;
-    let tombstones = active.tombstones;
-    for (const file of this.segments.sealedFiles()) {
-      if (!existsSync(file)) {
-        malformed += 1;
-        continue;
-      }
-      const window = this.readWindowOf(file, statSync(file).size);
-      events.push(...window.events);
-      malformed += window.malformed;
-      tombstones += window.tombstones;
-    }
-    events.push(...active.events);
-    return {
-      events,
-      truncated: active.truncated,
-      unterminated: active.unterminated,
-      malformed,
-      tombstones,
-    };
   }
 
   /** 记录/校验 sidecar 链头。 */
@@ -497,7 +422,7 @@ export class AuditLog {
   /** 锁内封存当前文件并续链；调用后 syncState 从空活动文件恢复链头。 */
   private rotateLocked(guard: () => void): void {
     const store = this.segments!;
-    const window = this.readWindow(statSync(this.target!).size);
+    const window = this.windows.readWindow(statSync(this.target!).size);
     if (window.malformed > 0 || window.unterminated || window.events.length === 0) {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT, '轮转前审计链不可验证');
     }
@@ -559,7 +484,7 @@ export class AuditLog {
       this.prev = state.prev;
       return;
     }
-    const window = this.readWindow(allowLarge ? size : this.maxReadBytes);
+    const window = this.windows.readWindow(allowLarge ? size : this.maxReadBytes);
     if (window.malformed > 0 || window.unterminated) {
       throw new AttestError(ErrorCode.STORAGE_CORRUPT, '审计日志包含不可解析记录或未终结尾行');
     }

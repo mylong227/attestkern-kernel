@@ -8,7 +8,8 @@ import { DurableJsonlAppender } from '../../util/api/jsonl.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
 import { log } from '../../util/api/logging.ts';
 import { SessionArchiveLayout, SessionEventValidator, SessionFileCodec } from '../../util/api/sessionArchive.ts';
-import { SessionSummaryBuilder, SessionSummarySidecar } from '../../util/api/sessionSummary.ts';
+import { SessionSummaryBuilder } from './sessionSummaryBuilder.ts';
+import { SessionSummarySidecar } from './sessionSummarySidecar.ts';
 import { SessionAttachmentSpiller } from './sessionAttachmentSpiller.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
@@ -36,6 +37,7 @@ export class JsonlStorage implements StoragePort {
 
   /** 大附件外置器：落盘副本只留 path，读回时由 ContextAssembler 水合。 */
   private readonly spiller: SessionAttachmentSpiller;
+  private readonly summaries = new SessionSummarySidecar();
   private readonly lease = new FileSessionLease((id) => this.fileOf(id));
 
   private readonly written = new Map<string, { count: number; version: string; tailId: string | undefined }>();
@@ -84,7 +86,7 @@ export class JsonlStorage implements StoragePort {
     try {
       const info = await stat(file);
       const summary = SessionSummaryBuilder.fromEvents(events);
-      const ok = await SessionSummarySidecar.writeSessionSummary(file, info.size, summary);
+      const ok = await this.summaries.writeSessionSummary(file, info.size, summary);
       if (!ok) log.warn('storage.summary.write.failed', { sessionId, file });
     } catch (error) {
       // 旁路是优化：文件不存在/被归档/权限问题都不影响主流程。

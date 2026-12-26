@@ -52,39 +52,11 @@
       "removeWhen": "2.3 文件适配器接管写入和重试，保留同步与异步原子语义"
     },
     {
-      "file": "src/kernel/util/jsonlLines.ts",
-      "class": "JsonlLines",
-      "owner": "kernel-util",
-      "reason": "同步打开、分段读取并关闭 JSONL 文件",
-      "removeWhen": "2.3 流读取实例管理文件句柄，保留逐行解析"
-    },
-    {
-      "file": "src/kernel/util/jsonlTailScanner.ts",
-      "class": "JsonlTailScanner",
-      "owner": "kernel-util",
-      "reason": "从文件尾部分块读取 JSONL",
-      "removeWhen": "2.3 扫描实例管理句柄和读取范围，保留尾行判定"
-    },
-    {
-      "file": "src/kernel/util/jsonObjectFile.ts",
-      "class": "JsonObjectFile",
-      "owner": "kernel-util",
-      "reason": "检查文件是否存在并读取 JSON",
-      "removeWhen": "2.3 注入文件读取器，保留对象解析及错误语义"
-    },
-    {
       "file": "src/kernel/util/sessionArchiveLayout.ts",
       "class": "SessionArchiveLayout",
       "owner": "kernel-util",
       "reason": "查找、移动和清理归档文件，检查空间与内容",
       "removeWhen": "2.3 归档实例负责存储和时钟，保留路径算法与中断恢复"
-    },
-    {
-      "file": "src/kernel/util/sessionSummarySidecar.ts",
-      "class": "SessionSummarySidecar",
-      "owner": "kernel-util",
-      "reason": "读写会话摘要旁文件",
-      "removeWhen": "2.3 存储实例接管摘要读写，保留路径和载荷解析"
     },
     {
       "file": "src/kernel/util/verifyCommandRunner.ts",

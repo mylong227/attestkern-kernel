@@ -6,19 +6,15 @@ import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import type { RpcMessage } from '../../contracts/server/jsonRpc.ts';
-import { Canonical } from '../../foundation/canonical.ts';
 import { jsonRpc } from '../../contracts/server/jsonRpc.ts';
 import { PendingRequests } from '../../foundation/concurrency/pendingRequests.ts';
-import { createHash } from 'node:crypto';
 import { AcpAuthentication } from './acpAuthentication.ts';
 import { AcpEventMapper } from './acpEventMapper.ts';
 import type {
 AcpAgentCapabilities,
 AcpContentBlock,
 AcpElicitationResponse,
-AcpPermissionOption,
 AcpPermissionOutcome,
-AcpPermissionRequest,
 AcpPermissionResponse,
 AcpPromptResponse,
 AcpSessionUpdate
@@ -50,6 +46,7 @@ import type { AcpServerOptions } from "./acpServer/acpServerOptions.ts";
 import { AcpSessionLifecycle } from './acpSessionLifecycle.ts';
 import type { AcpSessionState } from './acpSessionRegistry.ts';
 import { AcpSessionRegistry } from './acpSessionRegistry.ts';
+import { AcpPermissionPrompt } from './acpPermissionPrompt.ts';
 import { AcpValidation } from './acpValidation.ts';
 
 /** 默认权限请求等待上限（毫秒）：超时按拒绝兑现（fail-closed）。 */
@@ -99,12 +96,6 @@ export class AcpServer {
     if (!(error instanceof AttestError)) return undefined;
     return error.code === ErrorCode.TURN_NOT_SAVED || error.code === ErrorCode.TURN_SUSPENDED ? { reason: error.code } : undefined;
   }
-  /**
-   * 审批弹窗入参上限（字节）：与审批载荷的 8 KiB 口径一致（`ApprovalRequest.args` 文档）。
-   * 超过即降级为「已截断预览」，不让弹窗被超大载荷拖死。
-   */
-  private static readonly MAX_RAW_INPUT_BYTES = 8 * 1024;
-
   /** 归一化依赖。 */
   private readonly deps: NormalizedAcpServerOptions;
   /** 认证状态。 */
@@ -503,25 +494,14 @@ export class AcpServer {
     request: ApprovalRequest,
   ): Promise<ApprovalDecision> {
     const state = this.registry.get(sessionId);
-    const memoryKey = AcpServer.alwaysKeyOf(request.toolName, request.args);
+    const prompt = new AcpPermissionPrompt(request);
+    const { memoryKey } = prompt;
     const remembered = state?.alwaysDecisions.get(memoryKey);
     if (remembered !== undefined) return remembered;
     const id = this.state.nextRequestId++;
-    const options = AcpServer.permissionOptionsOf(AcpServer.hasDistinctTarget(request));
-    const permission: AcpPermissionRequest = {
-      sessionId,
-      toolCall: {
-        toolCallId: `perm-${String(id)}`,
-        title: `${request.toolName}: ${request.target}`,
-        name: request.toolName,
-        kind: 'other',
-        status: 'pending',
-        ...(request.args !== undefined ? { rawInput: AcpServer.rawInputOf(request.args) } : {}),
-      },
-      options,
-    };
+    const permission = prompt.message(sessionId, id);
     this.registry.addPermissionId(sessionId, id);
-    const offered = options.map((option) => option.optionId);
+    const offered = permission.options.map((option) => option.optionId);
     const outcome = await new Promise<AcpPermissionOutcome>((resolve) => {
       const timeout =
         this.deps.permissionTimeoutMs > 0
@@ -533,9 +513,7 @@ export class AcpServer {
           : undefined;
       this.pending.register(id, { resolve }, timeout);
       this.deps.transport.send(
-        jsonRpc.request(id, ACP_METHOD_REQUEST_PERMISSION, {
-          ...permission,
-        } as unknown as Record<string, unknown>),
+        jsonRpc.request(id, ACP_METHOD_REQUEST_PERMISSION, { ...permission }),
       );
     });
     this.registry.removePermissionId(sessionId, id);
@@ -545,104 +523,10 @@ export class AcpServer {
     const decision = AcpValidation.decisionOf(outcome, offered);
     // 「总是」只记本次**真的提供过**的选项：伪造 allow-always（本工具不提供该选项）既不生效，
     // 也不得污染会话记忆。
-    if (state !== undefined && AcpServer.rememberedAlways(outcome, offered)) {
+    if (state !== undefined && AcpPermissionPrompt.remember(outcome, offered)) {
       state.alwaysDecisions.set(memoryKey, decision);
     }
     return decision;
-  }
-
-  /**
-   * 「总是允许/总是拒绝」记忆键：工具名 + 入参规范化摘要（target 可截断，不能作记忆键）。
-   * @param toolName 工具名。
-   * @param args 工具入参（缺省视为空对象）。
-   * @returns 会话记忆键。
-   */
-  private static alwaysKeyOf(
-    toolName: string,
-    args: Readonly<Record<string, unknown>> | undefined,
-  ): string {
-    const canonical = Canonical.stableStringify(args ?? {});
-    const digest = createHash('sha256').update(canonical, 'utf8').digest('hex');
-    return `${toolName}\u0000${digest}`;
-  }
-
-  /**
-   * 展示目标是否比工具名更有信息量（退化为工具名 ⇒ 不提供 allow-always）。
-   * @param request 审批请求。
-   * @returns 目标独立于工具名时为 true。
-   */
-  private static hasDistinctTarget(request: ApprovalRequest): boolean {
-    const target = request.target.trim();
-    return target !== '' && target !== request.toolName;
-  }
-
-  /**
-   * 本次弹窗的选项表（`allow-always` 仅在目标可辨识时提供）。
-   * @param allowAlways 是否提供 allow-always。
-   * @returns 选项列表。
-   */
-  private static permissionOptionsOf(allowAlways: boolean): readonly AcpPermissionOption[] {
-    return [
-      { optionId: 'allow-once', name: `允许一次`, kind: 'allow_once' },
-      ...(allowAlways
-        ? [{ optionId: 'allow-always', name: `总是允许`, kind: 'allow_always' as const }]
-        : []),
-      { optionId: 'reject-once', name: `拒绝`, kind: 'reject_once' },
-      { optionId: 'reject-always', name: `总是拒绝`, kind: 'reject_always' },
-    ];
-  }
-
-  /**
-   * 权限结果是否命中本次**提供过**的 always 选项（决定是否写入会话级记忆）。
-   * @param outcome 权限结果。
-   * @param offered 本次提供的 optionId 集合。
-   * @returns 应写入记忆时为 true。
-   */
-  private static rememberedAlways(
-    outcome: AcpPermissionOutcome,
-    offered: readonly string[],
-  ): boolean {
-    if (!AcpValidation.isAlwaysOption(outcome)) return false;
-    return outcome.outcome === 'selected' && offered.includes(outcome.optionId);
-  }
-
-  /**
-   * 审批弹窗的入参（按体积截断）。
-   *
-   * 2026-12-12 CR5/p26-2：旧实现完全丢弃 `request.args`，弹窗只有「工具名: 目标」——模型把
-   * 破坏性载荷藏在入参里时用户是在盲审。上限沿用审批载荷的 8 KiB 口径
-   * （见 `ApprovalRequest.args` 文档）：超过即降级为「已截断预览」字符串（仍是合法 JSON 文本），
-   * 既不让弹窗被超大载荷拖死，也不隐藏「有更多内容」这一事实。
-   * @param args 工具入参。
-   * @returns 原入参；超限时为截断标记 + 预览。
-   */
-  private static rawInputOf(args: Readonly<Record<string, unknown>>): unknown {
-    let text: string;
-    try {
-      text = JSON.stringify(args) ?? '{}';
-    } catch {
-      // 循环引用等不可序列化载荷：只报事实，不做深拷贝（绝不因弹窗构造打断审批链）。
-      return { truncated: false, unserializable: true };
-    }
-    const bytes = Buffer.byteLength(text, 'utf8');
-    if (bytes <= AcpServer.MAX_RAW_INPUT_BYTES) return args;
-    return {
-      truncated: true,
-      bytes,
-      preview: AcpServer.utf8Within(text, AcpServer.MAX_RAW_INPUT_BYTES),
-    };
-  }
-
-  /**
-   * 按 UTF-8 字节截断文本（不切断多字节序列；尾部的替换符逐个剔除）。
-   * @param text 原文本。
-   * @param maxBytes 字节上限。
-   * @returns 截断后的文本。
-   */
-  private static utf8Within(text: string, maxBytes: number): string {
-    let sliced = Buffer.from(text, 'utf8').subarray(0, maxBytes).toString('utf8');
-    while (sliced.endsWith('\uFFFD')) sliced = sliced.slice(0, -1);
-    return sliced;
   }
 
   /**

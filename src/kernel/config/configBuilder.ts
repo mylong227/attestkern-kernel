@@ -22,8 +22,6 @@ import type { ProviderPresetConfig } from '../../contracts/ports/config/provider
 import { DefaultPromptFragments } from './defaultPromptFragments.ts';
 import type { ModelRouterConfig } from './configFile.ts';
 import { endpointDefaults } from '../util/api/endpoints.ts';
-import type { LspLimits } from '../../contracts/ports/config/runtimeLimits/lspLimits.ts';
-import { runtimeLimits } from '../util/api/limits.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import { join } from 'node:path';
 import type { SpillPort } from '../../contracts/ports/memory/spill/spillPort.ts';
@@ -34,10 +32,8 @@ import { ToolHookRunner } from '../core/install/turn.ts';
 import { ConfigPolicyDefaults } from '../core/api/policy.ts';
 import { FileSpill, MemorySpill } from '../adapters/storage/install/session.ts';
 import { DEFAULT_GOAL_MAX_ITERATIONS } from '../autonomy/install/goal.ts';
-import type { LspPort } from '../../contracts/ports/tool/lsp/lspPort.ts';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity/agentIdentityPort.ts';
 import { Ed25519AgentIdentity } from '../security/api/delegation.ts';
-import { LspUri } from '../adapters/lsp/install/uri.ts';
 import type { UserResponder } from '../../contracts/ports/runtime/userResponder/userResponder.ts';
 import { ConsoleUserResponder, DefaultUserResponder } from '../adapters/user/install/responders.ts';
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
@@ -340,57 +336,6 @@ export class ConfigBuilder {
       `或写 "baseUrl" + "apiKey"${apiKeyEnv === undefined ? '' : `，或设置环境变量 ${apiKeyEnv}`}；` +
       `常驻服务可开启「未配置占位模型」先启动、再到设置页补配置。`
     );
-  }
-
-  /**
-   * 配置了服务器命令时提供 LSP 端口，首次查询时才加载进程适配器。
-   * 查询就绪状态、关闭未使用的端口均不会加载进程模块。
-   * rootUri 缺省用 workspaceRoot 推导的 file:// URI。
-   */
-  public buildLsp(partial: AttestConfig, limits?: LspLimits): LspPort | undefined {
-    if (partial.lspServer === undefined || partial.lspServer.serverCommand.trim() === '') {
-      return undefined;
-    }
-    // 运维限制（2026-10-30 数据化）：请求/诊断超时走 `limits.lsp`（配置 > env > 数据默认值）。
-    const lspLimits = limits ?? runtimeLimits.resolve(partial.limits).lsp;
-    const server = {
-      serverCommand: partial.lspServer.serverCommand,
-      serverArgs: partial.lspServer.serverArgs?.slice(),
-      rootUri: partial.lspServer.rootUri ?? LspUri.fileToUri(partial.workspaceRoot),
-    };
-    const timeouts = {
-      requestTimeoutMs: lspLimits.requestTimeoutMs,
-      diagnosticsTimeoutMs: lspLimits.diagnosticsTimeoutMs,
-    };
-    let active: Required<LspPort> | undefined;
-    let loading: Promise<Required<LspPort>> | undefined;
-    const open = (): Promise<Required<LspPort>> => {
-      loading ??= import('../adapters/lsp/install/client.ts').then(({ LspProcessAdapter }) => {
-        active = new LspProcessAdapter(server, timeouts);
-        return active;
-      });
-      return loading;
-    };
-    return {
-      name: 'lsp-process',
-      get ready() { return active?.ready ?? false; },
-      definition: async (...args) => (await open()).definition(...args),
-      references: async (...args) => (await open()).references(...args),
-      hover: async (...args) => (await open()).hover(...args),
-      diagnostics: async (file) => (await open()).diagnostics(file),
-      symbols: async (file) => (await open()).symbols(file),
-      workspaceSymbols: async (query) => (await open()).workspaceSymbols(query),
-      codeActions: async (...args) => (await open()).codeActions(...args),
-      shutdown: async () => {
-        const current = loading;
-        if (current === undefined) return;
-        const port = await current;
-        if (current !== loading) return;
-        loading = undefined;
-        active = undefined;
-        await port.shutdown();
-      },
-    };
   }
 
   /**

@@ -456,7 +456,7 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 
 **合计 131 个字段（110 个用户可写 + 21 个仅解析后存在）。**
 
-**已迁移配置切片（30 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
+**已迁移配置切片（32 个字段；生成自 `src/kernel/config/slices/*Slice.ts` 和 `src/kernel/config/schema/*Slice.ts` 的 zod schema，此表由脚本生成勿手改）。字段默认值/约束以 schema 为准；与上面两段重叠的字段不重复计入合计：**
 
 | 切片 | owner | 字段 | 基类型 | 约束 | 默认值 | 文件键 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -489,6 +489,8 @@ Rekor v2 / SCITT bundle 的公开只读端点当前不可用，v2 格式在线�
 | `runtimePolicy` | `runtime-core` | `skillBudgetChars` | `count` | `` | `DEFAULT_RUNTIME_POLICY.skillBudgetChars` | `` |
 | `runtimePolicy` | `runtime-core` | `softTokenBudget` | `count` | `` | `` | `` |
 | `runtimePolicy` | `runtime-core` | `turnTokenBudget` | `count` | `` | `DEFAULT_RUNTIME_POLICY.turnTokenBudget` | `` |
+| `toolExecution` | `tools` | `spillMaxInlineBytes` | `number` | `int nonnegative` | `16 * 1024` | `` |
+| `toolExecution` | `tools` | `spillPreviewBytes` | `number` | `int min=0 max` | `2 * 1024` | `` |
 | `toolExecution` | `tools` | `toolCallTimeoutMs` | `number` | `int min=0 max=2147483647` | `ConfigPolicyDefaults.toolCallTimeoutMs` | `` |
 <!-- config-table:end -->
 

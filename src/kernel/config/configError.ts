@@ -1,3 +1,4 @@
+import { McpServerConfigValidator } from './mcpServerConfigValidator.ts';
 /** Compatibility facade preserving the public configuration error constructor and validators. */
 import { ConfigError as ConfigErrorBase } from "../../contracts/errors/configError.ts";
 import { ConfigValidation } from "./configError/configValidation.ts";
@@ -9,7 +10,7 @@ import { FilesystemBundlePatchReader } from "./filesystemBundlePatchReader.ts";
 const bundlePatchLoader = new BundlePatchLoader(new FilesystemBundlePatchReader());
 
 export const ConfigError = Object.assign(ConfigErrorBase, {
-  validateMcpServers: ConfigValidation.validateMcpServers,
+  validateMcpServers: McpServerConfigValidator.validate,
   validateWorkspaces: ConfigValidation.validateWorkspaces,
   validateModelRouter: ConfigValidation.validateModelRouter,
   validateProviderKeys: ConfigValidation.validateProviderKeys,

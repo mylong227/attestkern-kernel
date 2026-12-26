@@ -1,6 +1,5 @@
-import type { AttributeCoalesceField } from '../../contracts/ports/telemetry/attributeCoalesceField.ts';
-import type { AttributeCoalesceResult } from '../../contracts/ports/telemetry/attributeCoalesceResult.ts';
-import type { CoalescableAttribute } from '../../contracts/ports/telemetry/coalescableAttribute.ts';
+import type { AttributeCoalesceField } from './attributeCoalescer/attributeCoalesceField.ts';
+import type { CoalescableAttribute } from './attributeCoalescer/coalescableAttribute.ts';
 
 /**
  * 新旧字段归并（P1-D 可观测性字段漂移，`gen_ai.system` → `gen_ai.provider.name`）。
@@ -18,7 +17,11 @@ export class AttributeCoalescer {
   public static coalesce(
     attributes: readonly CoalescableAttribute[] | undefined,
     field: AttributeCoalesceField,
-  ): AttributeCoalesceResult {
+  ): {
+    readonly value: string | undefined;
+    readonly source: 'primary' | 'legacy' | 'none';
+    readonly conflict: boolean;
+  } {
     const list: readonly unknown[] = Array.isArray(attributes) ? attributes : [];
     let primary: string | undefined;
     let legacy: string | undefined;

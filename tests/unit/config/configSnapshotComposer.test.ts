@@ -112,6 +112,33 @@ test('快照装配：写回后重复应用幂等（同输入同字节）', () =>
   assert.deepEqual(twice, once);
 });
 
+test('工具输出限制只在启动时解析，缺省与显式零值可区分，拒绝非法字节数', () => {
+  const config: AttestConfig = {
+    workspaceRoot: '/tmp', maxSteps: 1, storage: new MemoryStorage(),
+    model: { name: 'probe', generate: async () => ({ text: 'ok' }) },
+  };
+  const defaults = ConfigSnapshotComposer.compose(config, {});
+  assert.equal(defaults.execution.spillMaxInlineBytes, 16_384);
+  assert.equal(defaults.execution.spillPreviewBytes, 2048);
+  assert.equal(defaults.legacy.spillMaxInlineBytes, undefined);
+  assert.equal(defaults.legacy.spillPreviewBytes, undefined);
+  const explicit = ConfigSnapshotComposer.compose({ ...config, spillMaxInlineBytes: 0, spillPreviewBytes: 0 }, {});
+  assert.equal(explicit.execution.spillMaxInlineBytes, 0);
+  assert.equal(explicit.execution.spillPreviewBytes, 0);
+  assert.ok(Object.isFrozen(explicit.execution));
+  assert.equal(toolExecutionSlice.parse({ spillPreviewBytes: 24_000 }).spillPreviewBytes, 24_000);
+  assert.equal(toolExecutionSlice.tryParse({ spillPreviewBytes: '1' }), undefined);
+  assert.equal(toolExecutionSlice.tryParse({ spillPreview: 1 }), undefined);
+  for (const bytes of [-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    for (const field of ['spillMaxInlineBytes', 'spillPreviewBytes']) {
+      assert.throws(() => ConfigFactory.build({ ...config, [field]: bytes }), {
+        code: ErrorCode.CONFIG_ERROR, message: new RegExp(field),
+      });
+    }
+  }
+  assert.throws(() => ConfigFactory.build({ ...config, spillPreviewBytes: 24_001 }), /spillPreviewBytes/);
+});
+
 test('各域切片已登记，工具超时保留 0 关闭，拒绝无效定时器与未知键', () => {
   const ids = MANIFEST_SLICES.map((slice) => slice.id);
   for (const id of ['limits', 'toolExecution', 'runtimePolicy', 'repoMapCache', 'costBudget', 'modelAccess']) {

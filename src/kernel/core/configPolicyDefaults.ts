@@ -21,6 +21,8 @@ export const ConfigPolicyDefaults = {
   maxSteps: 0,
   /** 工具单次调用的看门狗，直接构造执行器时与启动配置共用。 */
   toolCallTimeoutMs: 600_000,
+  /** 外溢预览的字节上限与上下文裁剪的字符阈值一致，避免同一份输出被二次裁剪。 */
+  maxToolChars: 24_000,
   /** 上下文工程策略缺省快照（出厂 JSON 全关：阶梯两级 false + 无命中率门限）。 */
   contextPolicy: {
     degradeLadder: { shapersAggressive: false, compactionForce: false },

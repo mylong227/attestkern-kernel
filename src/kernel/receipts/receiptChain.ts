@@ -27,6 +27,7 @@ export type { ReceiptSigner } from "./receiptChain/receiptSigner.ts";
 
 /** 回执链（实例 = 一条 issuer 线性链；静态 = 全链共享的哈希约定）。 */
 export class ReceiptChain implements ReceiptChainPort {
+  private readonly lines = new JsonlLines();
   /** 全零创世哈希（对齐 draft-marques-asqav-compliance-receipts 的创世定义；与 HashChain 同源）。 */
   public static readonly GENESIS: string = HashChain.GENESIS;
 
@@ -123,7 +124,7 @@ export class ReceiptChain implements ReceiptChainPort {
     const seen = new Set<string>();
     let previousHash: string = ReceiptChain.GENESIS;
     let index = 0;
-    JsonlLines.forEach(path, (raw) => {
+    this.lines.forEach(path, (raw) => {
       if (raw.trim() === '') return;
       // 撕裂尾行自愈标记（DurableJsonlAppender 落的 tombstone）：如实跳过，不当业务回执解析。
       if (DurableJsonlAppender.isTombstone(raw)) return;

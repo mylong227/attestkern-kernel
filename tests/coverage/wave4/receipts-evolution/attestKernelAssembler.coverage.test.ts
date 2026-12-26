@@ -16,6 +16,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { AsciiTempDirectory } from '../../../fixtures/asciiTempDirectory.ts';
 import { attestKernelAssembler } from '../../../../src/kernel/bootstrap/attestKernelAssembler.ts';
 import { Runtime } from '../../../../src/kernel/composition/runtime.ts';
 import { ConfigPathResolver } from '../../../../src/kernel/config/configPathResolver.ts';
@@ -433,10 +434,7 @@ test('workspaceRoot 回落：input 缺省时取 config.workspaceRoot', async () 
 });
 
 test('插件装载成功：逐件告警不断链，装载后仍返回装配产物', async () => {
-  // 插件入口走 Vite 的动态 import：入口路径必须可被 Vite 解析（ASCII 仓库内路径；
-  // 系统临时目录的用户名含非 ASCII 时 Vite 会解析失败，故这里落在 .tmp 下）。
-  mkdirSync(join(process.cwd(), '.tmp'), { recursive: true });
-  const pluginsRoot = mkdtempSync(join(process.cwd(), '.tmp', 'attestkern-cov-p-plugins-'));
+  const pluginsRoot = new AsciiTempDirectory().create('attestkern-cov-p-plugins-');
   dirs.push(pluginsRoot);
   const pluginDir = join(pluginsRoot, 'demo');
   mkdirSync(pluginDir, { recursive: true });

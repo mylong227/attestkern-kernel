@@ -33,6 +33,7 @@ export { EffectJournalError } from "./effectJournal/effectJournalError.ts";
  * 二次 result 会被写进文件；若重放仍按 fatal 处理，会话就永久无法 resume（R4/p13-1）。
  */
 export class EffectJournal implements EffectJournalPort {
+  private readonly lines = new JsonlLines();
   /** 分类后同步写入首次执行意图。 */
   public begin(call: ToolCall, sessionId: string): string | undefined {
     const effectClass = EffectJournal.effectClassOf(call);
@@ -131,7 +132,7 @@ export class EffectJournal implements EffectJournalPort {
       guard();
       this.appender.repairSync();
       if (!existsSync(this.path)) return;
-      JsonlLines.forEach(
+      this.lines.forEach(
         this.path,
         (line) => {
           if (line.trim() === '' || DurableJsonlAppender.isTombstone(line)) return;
@@ -411,7 +412,7 @@ export class EffectJournal implements EffectJournalPort {
   private scanDisk(match: (entry: EffectEntry) => boolean): EffectEntry | undefined {
     if (!existsSync(this.path)) return undefined;
     let found: EffectEntry | undefined;
-    JsonlLines.forEach(this.path, (line) => {
+    this.lines.forEach(this.path, (line) => {
       if (found !== undefined || line.trim() === '' || DurableJsonlAppender.isTombstone(line)) return;
       const entry = EffectJournal.parseEntry(line, this.path);
       if (match(entry)) found = entry;

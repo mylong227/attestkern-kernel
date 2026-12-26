@@ -26,6 +26,7 @@ import type { AuthorizationEntry } from "./authorizationLedger/authorizationEntr
  * 锁内重放同时保留「撕裂尾行恢复后重新签发」语义（磁盘上没有该 issue 行即可重签）。
  */
 export class AuthorizationLedger {
+  private readonly lines = new JsonlLines();
   private readonly tokens = new Map<string, AuthorizationToken>();
   /**
    * 历史签发过的全部 authorizationId（含已消费/已过期清扫的）。
@@ -89,7 +90,7 @@ export class AuthorizationLedger {
     this.signature = this.signatureOf(this.path);
     if (!existsSync(this.path)) return;
     const path = this.path;
-    JsonlLines.forEach(path, (line) => {
+    this.lines.forEach(path, (line) => {
       if (line.trim() === '') return;
       // 撕裂尾行自愈标记：如实跳过，不当授权条目解析。
       if (DurableJsonlAppender.isTombstone(line)) return;

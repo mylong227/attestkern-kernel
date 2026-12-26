@@ -5,7 +5,7 @@
 | 范围 | 当前数量 | 如何核对 |
 | --- | --- | --- |
 | [用户字段](#用户字段) | 110 | [AttestConfig](../src/contracts/ports/config/attestConfig.ts) 的直接成员 |
-| [派生字段](#派生字段) | 22 | [ResolvedConfig](../src/contracts/ports/config/resolvedConfig.ts) 新增成员，继承项不重复计数 |
+| [派生字段](#派生字段) | 21 | [ResolvedConfig](../src/contracts/ports/config/resolvedConfig.ts) 新增成员，继承项不重复计数 |
 | [文件配置](#文件配置) | 55 | 与用户字段同名 40 项，文件独有 15 项。[读写器](../src/kernel/config/configFileCodec.ts)覆盖全部 55 项 |
 | [环境键与运行时开关](#环境键与运行时开关) | 99 + 20 + 14 | [ENV](../src/contracts/ports/config/envName.ts) 登记 99 项，限额数据另列 20 项，源码另有 14 个固定名称。含内部传输和仅声明的键 |
 | [默认文件](#默认文件) | 36 | 递归统计 defaults 下的 JSON，包含文案、语料、测试和门禁数据 |
@@ -20,9 +20,22 @@
 
 ## 字段复核基线
 
-按 `b6c05dfa` 的接口和消费路径复核。[模块责任表](CONVERGENCE.md#模块责任与依赖基线)按本页的归属列分别统计 110 个用户字段、22 个新增派生字段和 15 个文件独有字段。映射到用户字段的 40 个文件键只在用户列计一次。启动项归组合层，宿主项归协议宿主，成本控制由模型访问与组合层按[装配清单](../src/kernel/composition/moduleManifest.ts)绑定。
+[当前生成表](API.md)包含 110 个用户字段、21 个派生字段。旧基线包括已移除的 `ResolvedConfig.crispr`。另有 15 个文件独有字段。映射到用户字段的 40 个文件键只在用户列计一次。启动项归组合层，宿主项归协议宿主，成本控制由模型访问与组合层按[装配清单](../src/kernel/composition/moduleManifest.ts)绑定。
 
-`82df68b6` 已将[消费检查](../scripts/configConsumerCheck.ts)覆盖到 37 个不同的切片字段名。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
+[消费检查](../scripts/configConsumerCheck.ts)覆盖 39 个不同的切片字段名，含关联的文件键。这个数字不能与顶层配置直接相减。字段、文件分组、环境和默认文件的一致性另由[归属检查](../scripts/configOwnershipCheck.ts)核对。用户字段 `unconfiguredModel`、`spillMaxInlineBytes`、`subagentMaxSteps`、`memoryConsolidateMaxFacts` 及文件独有的 `storageAdapter` 已有[直接测试](../tests/unit/config/configConsumers.test.ts)，分别检查占位模型、工具结果外溢、子任务步数、记忆条数和存储选项。只确认解析、未确认运行时读取的项目见[保留范围与移除条件](#保留范围与移除条件)。
+
+### SDK 可调字段的复核范围
+
+按下表顶层字段的 B 类标记统计，共 65 项。[切片映射](#切片对应关系)中可直接对上 SDK 输入的有 14 项，包括 6 个模型访问字段、4 个成本预算字段、3 个工具执行字段和 1 个复合 `limits` 字段。剩下 51 项需要按职责复核，其中包含复合配置、注入端口和独立开关。环境切片中的 `turnTokenBudget` 不能代替同名 SDK 输入的校验。
+
+| 剩余范围 | 顶层项数 | 下一步核对 |
+| --- | ---: | --- |
+| 安全 | 14 | 审批缓存、权限、提示注入与沙箱策略的禁用和拒绝行为 |
+| 上下文 | 13 | 压缩上限、记忆、检索与语义召回的开关及缺省值 |
+| 扩展 | 8 | 子任务上限、插件、工作区技能与能力策略 |
+| 工具 | 6 | 变更跟踪、工具缓存、决策和媒体设置 |
+| 模型 | 3 | 推理档位、路由和价格 |
+| 核心、存储、审计、观测 | 7 | 主任务预算、外溢存储、审计开关及遥测端口的职责分类 |
 
 ## 用户字段
 
@@ -144,7 +157,7 @@
 | 字段 | 归属 | 文件组 | 默认与优先级 | 消费点 | 相关测试 |
 | --- | --- | --- | --- | --- | --- |
 | `goalMaxIterations` | 扩展 B | — | goalRunner 的 DEFAULT_GOAL_MAX_ITERATIONS 为 10 | [agentTools](../src/kernel/composition/tools/agentTools.ts) 限制目标迭代次数 | [configToolRegistryLateBinding](../tests/unit/configToolRegistryLateBinding.test.ts) |
-| `lspServer` | 工具 A | — | 不配置则不建服务，命令非空，根 URI 默认取工作区 | [configBuilder](../src/kernel/config/configBuilder.ts) 创建语言服务并应用 limits.lsp | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
+| `lspServer` | 工具 A | — | 不配置则不建服务，命令非空，根 URI 默认取工作区 | [lspInstaller](../src/kernel/config/lspInstaller.ts) 按启动快照的 limits.lsp 延迟创建语言服务 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `live` | 宿主 A | — | 显式端口 > 包含 ConsoleLiveView 的 CompositeLiveView | [stepRunner](../src/kernel/core/stepRunner.ts) 接收流式输出 | [workbenchBridge](../tests/contract/workbenchBridge.test.ts) |
 | `evolution` | 扩展 A | — | 可直接注入，启用 RLVR 时由运行时构建 | [runtime](../src/kernel/composition/runtime.ts) 提供演化控制端口 | [runtimeEvolution.coverage](../tests/coverage/wave8/core/runtimeEvolution.coverage.test.ts) |
 | `evolutionRlvr` | 扩展 B | `evolution` | 显式 enabled 才装配，autoRun 需另开 | [runtime](../src/kernel/composition/runtime.ts) 配置自动演化 | [runtimeEvolution.coverage](../tests/coverage/wave8/core/runtimeEvolution.coverage.test.ts) |
@@ -195,13 +208,13 @@
 | `scratchpad` | 上下文 A | 工作区 FileScratchpad | [contextCompactor](../src/kernel/util/contextCompactor.ts) 压缩时保存草稿信息 | [configToolRegistryLateBinding](../tests/unit/configToolRegistryLateBinding.test.ts) |
 | `memoryExtractor` | 上下文 A | MemoryStackAssembler 按 memoryConsolidate 和模型装配 | [agentStepAssembler](../src/kernel/composition/agentStepAssembler.ts) 提取并整理记忆 | [memoryExtractorPrompts](../tests/unit/memoryExtractorPrompts.test.ts) |
 | `budgetDegrade` | 模型 C | 预算路径提供的降级信号 | [repoMapInjector](../src/kernel/context/repoMapInjector.ts) 预算紧张时收缩仓库地图与检索 | [contextPolicyDegrade](../tests/unit/contextPolicyDegrade.test.ts) |
-| `lsp` | 工具 A | ConfigBuilder 从 lspServer 创建 | [configBuilder](../src/kernel/config/configBuilder.ts) → [writeChecks](../src/kernel/composition/tools/writeChecks.ts) 注册语言服务工具 | [lspWorkspaceBoundary](../tests/unit/lspWorkspaceBoundary.test.ts) |
+| `lsp` | 工具 A | LspInstaller 从 lspServer 创建 | [configFactory](../src/kernel/config/configFactory.ts) → [writeChecks](../src/kernel/composition/tools/writeChecks.ts) 注册语言服务工具 | [lspWorkspaceBoundary](../tests/unit/lspWorkspaceBoundary.test.ts) |
 | `identity` | 安全 A | ConfigBuilder 从 agentIdentity 创建 | [agentStepAssembler](../src/kernel/composition/agentStepAssembler.ts) 作为 CTA 签名器并支持身份工具 | [delegationWiring](../tests/contract/delegationWiring.test.ts) |
 | `reviewerModel` | 模型 A | reviewModel 指定路由，缺省使用主模型 | [runtime](../src/kernel/composition/runtime.ts) 为审查工具选择模型 | [providerPresetsBudgetConfig.coverage](../tests/coverage/wave5/receipts-config/providerPresetsBudgetConfig.coverage.test.ts) |
 | `embedding` | 上下文 A | EmbeddingStackAssembly 按语义召回配置创建 | [repoMapInjector](../src/kernel/context/repoMapInjector.ts) 为语义召回提供向量 | [semanticRecallConfig](../tests/unit/semanticRecallConfig.test.ts) |
 | `skillRegistry` | 扩展 A | SkillStackAssembler 注册显式和可发现技能 | [capabilityStackAssembler](../src/kernel/config/capabilityStackAssembler.ts) 查找可用技能 | [capabilityRegistry](../tests/unit/capabilityRegistry.test.ts) |
 | `capabilityStack` | 扩展 A | 按 capability.enabled 装配 | [configFactory](../src/kernel/config/configFactory.ts) 写入解析结果，[attestKernel](../src/kernel/bootstrap/attestKernel.ts) 通过 capabilities() 报告启用状态 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
-| `mediaStack` | 工具 A | MediaStackAssembler 按 media 配置装配 | [attestKernel](../src/kernel/bootstrap/attestKernel.ts) 向宿主暴露媒体能力 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
+| `mediaStack` | 工具 A | MediaStackAssembler 按 media 配置装配 | [kernelCapabilityReader](../src/kernel/bootstrap/kernelCapabilityReader.ts) 向宿主暴露媒体能力 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
 | `pluginStack` | 扩展 A | 标准注册表分支按 plugin 配置安装 | [attestKernelAssembler](../src/kernel/bootstrap/attestKernelAssembler.ts) 启动失败或关闭时释放插件 | [pluginWiring](../tests/unit/pluginWiring.test.ts) |
 
 ## 文件配置
@@ -245,7 +258,7 @@
 | [repoMapCache](../src/kernel/config/slices/repoMapCacheSlice.ts) | 环境映射 `repoMapTtlMs` 与 `embedBatch`，默认分别取索引缓存的 DEFAULT_TTL_MS 和按模型维度推算的批量 | RepoMapInjectorFactory 传给当前实例的索引请求。[批量行为测试](../tests/coverage/wave5/core-util/contextExtras.coverage.test.ts)与[缓存测试](../tests/unit/config/repoMapCacheSlice.test.ts) |
 | [runtimePolicy](../src/kernel/config/slices/runtimePolicySlice.ts) | 启动时按下表解析循环开关、软硬时限、技能字符数、输出上限、回合软硬预算与上下文窗口，沿用各键的零值与非法值语义 | [RuntimePolicyResolver](../src/kernel/config/runtimePolicyResolver.ts) 创建只读策略供主循环读取。[隔离测试](../tests/unit/config/runtimeFlagsInjection.test.ts) |
 | [limits](../src/kernel/config/schema/runtimeLimitsSlice.ts) | 7 组 29 项。键和范围来自 [LIMIT_SCHEMA](../src/kernel/config/schema/runtimeLimitsSchema.ts)，基值来自 [limits.json](../defaults/limits.json) | ConfigFactory 将同一份解析结果交给 LSP、媒体和工具。独立 HTTP 服务仅读本组。[限额测试](../tests/unit/runtimeLimitsFullResolution.test.ts) |
-| [toolExecution](../src/kernel/config/slices/toolExecutionSlice.ts) | SDK 的 `toolCallTimeoutMs`，与直接构造执行器共用 ConfigPolicyDefaults 的默认值。未开放文件键 | ToolExecutionGuard 为单次工具调用设置超时。[边界测试](../tests/unit/config/configSnapshotComposer.test.ts) |
+| [toolExecution](../src/kernel/config/slices/toolExecutionSlice.ts) | 仅 SDK 可设。工具超时和执行器共用默认值。外溢内联和预览字节数为非负安全整数，预览上限与上下文裁剪阈值一致 | ToolExecutionGuard 控制超时。CorePortsAssembler 使用解析结果，只有两项外溢参数均未指定时才采用 read_file 专用策略。[边界测试](../tests/unit/config/configSnapshotComposer.test.ts) |
 
 扩展接口的 [RepoMapContextOptions](../src/contracts/ports/context/repoMapContextOptions.ts) 新增可选的 `embedBatch`。未传时按维度推算，原有调用方无需修改。顶层 SDK 保持原有符号。
 

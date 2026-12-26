@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, test, vi } from 'vitest';
+import { afterEach, test } from 'vitest';
 
 import { ArrayAt } from '../../../../src/foundation/arrayAt.ts';
 import { builtinDefaults } from '../../../../src/kernel/util/builtinDefaults.ts';
@@ -30,7 +30,7 @@ import { JsonlBoundedLog } from '../../../../src/kernel/util/jsonlBoundedLog.ts'
 import { JsonlLines } from '../../../../src/kernel/util/jsonlLines.ts';
 import { PortablePath } from '../../../../src/kernel/util/portablePath.ts';
 import { RuntimeLimits } from '../../../../src/kernel/util/runtimeLimits.ts';
-import { SessionSummarySidecar } from '../../../../src/kernel/util/sessionSummarySidecar.ts';
+import { SessionSummarySidecar } from '../../../../src/kernel/adapters/storage/sessionSummarySidecar.ts';
 import { BootstrapTexts } from '../../../../src/kernel/util/bootstrapTexts.ts';
 import { textCatalog } from '../../../../src/kernel/util/textCatalog.ts';
 import { TokenCount } from '../../../../src/kernel/core/turn/tokenCount.ts';
@@ -118,7 +118,7 @@ test('JsonlLines：单行超过上限时报错并点名上限', () => {
   writeFileSync(file, 'abcdefgh', 'utf8');
   const lines: string[] = [];
   assert.throws(
-    () => JsonlLines.forEach(file, (line) => lines.push(line), 4),
+    () => new JsonlLines().forEach(file, (line) => lines.push(line), 4),
     /单行超过上限/u,
   );
 });
@@ -132,31 +132,14 @@ test('JsonlBoundedLog：非 ENOENT 读错误上抛（不当空账覆盖）', asy
 test('SessionSummarySidecar：缺文件读取返回 undefined，写失败返回 false', async () => {
   const dir = makeTempDir();
   const missing = join(dir, 'missing.jsonl');
-  assert.equal(await SessionSummarySidecar.readSessionSummary(missing), undefined);
-
-  vi.resetModules();
-  vi.doMock('../../../../src/kernel/util/concurrency/atomicFileWriter.ts', () => ({
-    AtomicFileWriter: {
-      write: async (): Promise<void> => {
-        throw new Error('disk full');
-      },
-    },
-  }));
-  try {
-    const module = await import('../../../../src/kernel/util/sessionSummarySidecar.ts');
-    const ok = await module.SessionSummarySidecar.writeSessionSummary(missing, 1, {
-      mock: false,
-      label: 'x',
-      turns: 0,
-      updatedAt: '',
-      activeMs: 0,
-      idleGaps: 0,
-    });
-    assert.equal(ok, false);
-  } finally {
-    vi.doUnmock('../../../../src/kernel/util/concurrency/atomicFileWriter.ts');
-    vi.resetModules();
-  }
+  const sidecar = new SessionSummarySidecar(undefined, async () => {
+    throw new Error('disk full');
+  });
+  assert.equal(await sidecar.readSessionSummary(missing), undefined);
+  const ok = await sidecar.writeSessionSummary(missing, 1, {
+    mock: false, label: 'x', turns: 0, updatedAt: '', activeMs: 0, idleGaps: 0,
+  });
+  assert.equal(ok, false);
 });
 
 test('WorkspaceFileWalker：不可读根目录返回空清单（不抛错）', async () => {

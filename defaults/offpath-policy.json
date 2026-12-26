@@ -11,10 +11,6 @@
       "reason": "/receipts 独立提供委托信任注册。"
     },
     {
-      "file": "src/kernel/util/api/tail.ts",
-      "reason": "/receipts 的文件审计日志使用尾读入口。"
-    },
-    {
       "file": "src/kernel/adapters/model/api/probe.ts",
       "reason": "/eval 运行模型能力探测。"
     },
@@ -53,6 +49,10 @@
     {
       "file": "src/kernel/eval/longTaskCatalog/timeHorizonSample.ts",
       "reason": "R5 时间窗样本类型（规则 9 单类型拆分）"
+    },
+    {
+      "file": "src/protocols/acp/acpPermissionPrompt.ts",
+      "reason": "仅由 ACP 服务端构造审批弹窗与会话记忆键。"
     },
     {
       "file": "src/protocols/acp/acpServer.ts",
@@ -1783,7 +1783,11 @@
       "reason": "文件审计链选项类型：经 receipts 子路径按需消费"
     },
     {
-      "file": "src/kernel/util/jsonlTailScanner.ts",
+      "file": "src/kernel/receipts/auditLog/auditWindowReader.ts",
+      "reason": "/receipts 文件审计链按段读取活动日志与封存记录。"
+    },
+    {
+      "file": "src/kernel/receipts/auditLog/jsonlTailScanner.ts",
       "reason": "审计日志分块尾读器：仅由 receipts 子路径的文件审计链按需使用，不进入默认入口"
     },
     {

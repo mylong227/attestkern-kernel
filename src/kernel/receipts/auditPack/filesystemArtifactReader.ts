@@ -10,6 +10,7 @@ import { JsonlLines } from '../../util/api/lines.ts';
 
 /** 真实 fs 工件读取器。 */
 export class FilesystemArtifactReader implements ArtifactReader {
+  private readonly lines = new JsonlLines();
   /** @inheritdoc */
   public exists(path: string): boolean {
     return existsSync(path);
@@ -17,6 +18,6 @@ export class FilesystemArtifactReader implements ArtifactReader {
 
   /** @inheritdoc */
   public forEachLine(path: string, onLine: (line: string) => void): void {
-    JsonlLines.forEach(path, onLine);
+    this.lines.forEach(path, onLine);
   }
 }

@@ -11,6 +11,7 @@ import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 import { ToolResourceGate } from '../core/install/turn.ts';
 import { ConfigSnapshotComposer } from '../composition/configSnapshotComposer.ts';
+import { LspInstaller } from './lspInstaller.ts';
 import { ConfigBuilder } from './configBuilder.ts';
 import { ConfigPathResolver } from './configPathResolver.ts';
 import { CorePortsAssembler } from './corePortsAssembler.ts';
@@ -59,14 +60,14 @@ export class ConfigFactory {
     const configBuilder = new ConfigBuilder(undefined, snapshot.modelAccess);
     const policies = agentPolicies.install(snapshot.legacy, startup.envSnapshot);
     const partial = Object.freeze({ ...snapshot.legacy, ssrfPolicy: policies.ssrfPolicy });
-    const core = CorePortsAssembler.assembleCorePorts(partial);
+    const core = CorePortsAssembler.assembleCorePorts(partial, snapshot.execution);
     // 预算与模型族：成本预算 → 降档桥 → 模型 → 独立审查模型（装配见 {@link budgetModelParts}）。
     const { costBudget, budgetDegrade, model, reviewerModel } =
       BudgetModelAssembler.assemble(partial, configBuilder, snapshot.costBudget);
     const memory = MemoryStackAssembler.assembleMemoryStack(partial, model);
     const skills = new SkillStackAssembler(new SkillMdDiscovery(startup.envSnapshot[ENV.agentsSkills] === '1')).assemble(partial);
     // #S32 LSP 代码导航：配置了服务器命令才构造进程级适配器；否则 undefined（LSP 工具不注册，主循环零侵入）。
-    const lsp = configBuilder.buildLsp(partial, limits.lsp);
+    const lsp = new LspInstaller().assemble(partial, limits.lsp);
     const { shared, identity, seed: agentSeed } = configBuilder.assembleAgents(
       partial,
       { ...core.ports, longTermMemory: memory.longTermMemory, authZenPolicy: policies.resolved.authZenEvaluator },

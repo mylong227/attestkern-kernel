@@ -2,6 +2,72 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-26 结构优化复核
+
+与 `21b032fd` 对照，环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。依赖版本与两个锁文件的安装记录一致。改动前用 `npm test -- <目标测试文件>` 记录 16 个文件的 218 项行为。改动后分别核对配置、存储与启动审计相关用例，三组为 224、96、143 项，退出码均为 0。各组存在交集，不能累加成全仓测试数。
+
+| 类 | 改动前类体行数 | 当前类体行数 | 拆出的职责 |
+| --- | ---: | ---: | --- |
+| AttestKernel | 665 | 607 | [读取当前能力和安全设置](../src/kernel/bootstrap/kernelCapabilityReader.ts) |
+| AttestKernelAssembler | 491 | 444 | [选择遥测端口](../src/kernel/bootstrap/telemetryInstaller.ts)，显式关闭优先 |
+| AuditBundles | 642 | 586 | [执行图复核](../src/kernel/receipts/auditBundle/auditBundleGraphVerifier.ts)，先处理畸形图，再比对会话与签名计数 |
+| AuditLog | 624 | 549 | [读取审计窗口](../src/kernel/receipts/auditLog/auditWindowReader.ts)，保留分段顺序与坏行信息 |
+| AcpServer | 611 | 498 | [审批展示与记忆规则](../src/protocols/acp/acpPermissionPrompt.ts)，按完整参数识别请求，只有展示预览可以截断 |
+
+行数由 `GodClassCheck.scan` 统计。全仓最大类 627 行，方法数上限与最长方法上限仍为 24 和 148。本次验证对象为原工程工作树，依赖和锁文件未改动。临时目录及 npm 缓存位于工程外。
+
+原工程 `npm run verify` 八个阶段执行完毕，整链退出码为 0。
+
+- 类型、边界、构建及静态检查通过。3266 个源码文件中，运行时环、含类型的文件环、跨层违规和核心对具体实现的依赖均为 0。
+- 一致性检查 75 项，确认了 39 个预期失败。16 个变异均被测试检出，移除守卫测试的反例也通过。
+- 覆盖率测试 1111 个文件，8031 项通过，3 项按原条件跳过。语句 99.40%，分支 98.02%，函数 99.07%，行 99.64%。Windows 未运行 [POSIX 读权限](../tests/unit/readFileToolContract.test.ts)和 [Linux 只读目录](../tests/coverage/core/longHorizonProtocol.coverage.test.ts)两项。本机原生模块可用，跳过[不可用时的降级](../tests/coverage/core/nativeKernel.coverage.test.ts)。
+- 压力测试 9 个文件、24 项通过。公开入口快照的 13 个入口、594 个符号和 2450 条声明一致。11 个模块的文档检查、配置消费检查与静态 I/O 检查通过。
+- 这是结构调整的本机结果。尚无连续真实功能 PR 的改动范围和性能对照，阶段 6.3 仍待验证。
+
+### 测试分层与双重类型断言
+
+`npm run test:fast` 选择启动配置、运行端口失败、事件顺序、回放、回执、沙箱和审批相关用例，沿用同一份 Vitest 配置及文件隔离。插件动态装载与 Windows 命令查找测试优先使用测试进程的临时目录。Windows 临时目录包含非 ASCII 字符时，保留已有的兼容路径。完整验证继续运行全部测试，未修改原有覆盖率阈值。
+
+| 同机单次测量 | 文件 | 通过 | Vitest 耗时 | 退出码 |
+| --- | ---: | ---: | ---: | ---: |
+| `npm run test:fast` | 10 | 55 | 11.85 秒 | 0 |
+| `npm run test:fast -- --shard=1/2` | 5 | 21 | 7.61 秒 | 0 |
+| `npm run test:fast -- --shard=2/2` | 5 | 34 | 11.82 秒 | 0 |
+
+按文件名比对，两片没有交集，并集和整组相同。串行两片共 19.43 秒，本机保留单次运行。尚未测量多机并行收益。全量覆盖率运行耗时 641.36 秒，Vitest 为每个文件启动独立进程，平均启动约 615 毫秒。并发启动的耗时不能直接相加。跨文件复用进程会共享模块状态，本轮保留隔离，未把工具预估值当作实测提速。
+
+用 TypeScript 语法树统计，测试中仍有 1061 处先断言为 `unknown` 再转换类型的表达式。按目标类型分为具名类型引用 788 处、内联对象类型 160 处、构造器 7 处和其他 106 处。这个数包含 HTTP 请求替身和刻意构造的非法输入，不能直接当成私有成员访问次数。
+
+- [调度测试](../tests/unit/routineScheduler.test.ts)有读取内部存储和替换生命周期方法的用例。优先通过调度入口观察写入、取消和重启，必要时由实例接收可控的存储与时间依赖。
+- [MCP HTTP 测试](../tests/coverage/wave2/protocols-derive/mcpHttpSupport.coverage.test.ts)有把请求替身视为完整 HTTP 对象的用例。先确认实际读取的头字段，再判断是否可缩窄入参。
+- 7 处构造器断言涉及 SelfVerifyPolicy、PackStaticScanner、AgentStepAssembler、HashChainSequenceVerifier、WasmMemoryLimits、AssetPackCodec 和 Shape。对纯计算类应先验证公开行为，不能通过新增覆盖率豁免消除断言。
+
+### 契约微文件的复核范围
+
+使用 `SourceGraph` 和 `SourceDependencies` 核对当前源文件，运行时和类型引用一并统计。对每个小于 500 字节的 contracts 文件，先查公开声明快照中的同名声明，再沿契约内部的反向导入查找实际源码使用文件。文件数按路径去重，未统计仓外消费者。名称相同可能是不同声明，单个使用文件也可能提供公开端口。已确认 Candidate、LspPosition、ToolHookContext 和 FileSnapshot 在其他源码文件内有同名声明。以下数字只用于筛选复核对象。
+
+| 分类 | 文件数 | 处理 |
+| --- | ---: | --- |
+| 有同名公开声明 | 247 | 保留，变动前核对公开签名及类型来源 |
+| 至少两个 contracts 以外的源码文件引用 | 61 | 核对实际模块边界，优先保留共享端口 |
+| 一个 contracts 以外的源码文件引用 | 25 | 已按下表核对直接使用点和转导出，转导出的下游不计入文件数 |
+| 没有匹配到 contracts 以外的源码文件 | 3 | 保留向量检索的结果类型，另有两个 trace 查询类型待确认用途 |
+
+| 单文件引用的类型 | 数量 | 复核结果 |
+| --- | ---: | --- |
+| 预算、插件、回执、沙箱、会话的健康详情 | 5 | [KernelSentinel](../src/kernel/bootstrap/kernelSentinel.ts) 的私有方法构造详情。适合与上下文及遥测详情按同一职责迁移 |
+| A2aTask | 1 | [A2aTaskService](../src/protocols/a2a/a2aTaskService.ts) 保存任务并返回快照。迁至协议模块时需保留[测试](../tests/unit/a2aTaskService.test.ts)验证的响应结构 |
+| GoalRunnerOptions、GraphSummary、ProviderPreset、McpStdioServerOptions | 4 | 实现文件再次导出了类型。例如 McpConnectorOptions 通过传输实现取用并扩展选项。迁移前需核对转导出的消费者 |
+| DoctorCheck、DoctorReport、RpcValidationIssue | 3 | 诊断构建器及 RPC 校验器向调用方返回的结果。按返回结构一起评估 |
+| DurableResumeRequest、DurableResumeReport | 2 | [恢复守卫](../src/kernel/core/durable/durableResumeGuard.ts) 的入参和返回值。保留恢复决策的边界 |
+| EffectEntry、EffectIntent、EffectResult、EffectReconciliation | 4 | [效果日志](../src/kernel/adapters/storage/effectJournal.ts) 的记录与对账结果。变更前需验证旧记录可读和重放行为 |
+| CronSchedulePort、CronNextRun、CronValidation、RoutineRetryOptions | 4 | [调度配置](../src/contracts/ports/schedule/routineSchedulerOptions.ts) 允许注入调度端口和重试参数。保留替换边界 |
+| TraceEntry、ToolResourceDomainBinding | 2 | 分别是 trace 查询端口的返回元素和工具资源表的值类型，由契约间接引用 |
+
+无外部源码引用的三项中，[VectorSearchHit](../src/contracts/ports/context/vectorStorePort.ts) 是向量检索的返回元素，有[端口测试](../tests/unit/vectorStorePort.test.ts)。[TraceReadRequest](../src/contracts/ports/telemetry/traceIntrospection/traceReadRequest.ts) 继承 TraceFilter。在 `src` 和 `tests` 中未找到其他具名引用，已更正[接线记录](WIRING.md)。本轮保留这两个类型，仓外引用未验证。
+
+观测属性归并类型已按真实使用点移至 [AttributeCoalescer](../src/kernel/observability/attributeCoalescer.ts)，只使用一次的返回结构在方法签名内声明。
+
 ## 模块责任与依赖基线
 
 2026-12-23 在 `1272cadc` 基础上清除最后两类存量引用，下表按 `b59b5b36` 上本轮工作树的依赖图复核。[ADR-001](adr/ADR-001-module-map-and-core-isolation.md) 规定依赖方向，[扫描规则](../scripts/lib/moduleDependencyMatrix.ts)确定文件归属。下表前 11 行是能力和基础模块，后 6 行是组合、契约、环境、共享配置、旧工具和通用入口。跨模块引用由引用方负责消减。

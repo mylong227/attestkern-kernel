@@ -10,9 +10,9 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { attestCliLocator } from '../../../../src/kernel/security/attestCliLocator.ts';
-import { SessionSummaryBuilder } from '../../../../src/kernel/util/sessionSummaryBuilder.ts';
+import { SessionSummaryBuilder } from '../../../../src/kernel/adapters/storage/sessionSummaryBuilder.ts';
 import { WorkerOrchestrator } from '../../../../src/kernel/worker/workerOrchestrator.ts';
-import type { SummaryEvent } from '../../../../src/kernel/util/sessionSummaryBuilder.ts';
+import type { SummaryEvent } from '../../../../src/kernel/adapters/storage/sessionSummaryBuilder.ts';
 import type { WorkerRegistryPort } from '../../../../src/contracts/ports/worker/workerRegistryPort.ts';
 import type { Worker, WorkerResult } from '../../../../src/contracts/ports/worker/worker.ts';
 

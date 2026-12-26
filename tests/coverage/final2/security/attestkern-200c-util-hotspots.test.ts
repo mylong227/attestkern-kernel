@@ -9,7 +9,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { SessionSummarySidecar } from '../../../../src/kernel/util/sessionSummarySidecar.ts';
+import { SessionSummarySidecar } from '../../../../src/kernel/adapters/storage/sessionSummarySidecar.ts';
 import { TextCharacterMerge } from '../../../../src/kernel/util/textCharacterMerge.ts';
 
 /** 合法摘要。 */
@@ -35,7 +35,7 @@ const readWith = async (payload: unknown): Promise<unknown> => {
       typeof payload === 'string' ? payload : JSON.stringify(payload),
       'utf8',
     );
-    return await SessionSummarySidecar.readSessionSummary(jsonl);
+    return await new SessionSummarySidecar().readSessionSummary(jsonl);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -96,15 +96,15 @@ test('sidecar：缺文件 / 写不出都失败静默（旁路不是事实源）'
   const dir = await mkdtemp(join(tmpdir(), 'attestkern-200c-sidecar-'));
   try {
     const jsonl = join(dir, 'missing.jsonl');
-    assert.strictEqual(await SessionSummarySidecar.readSessionSummary(jsonl), undefined);
+    assert.strictEqual(await new SessionSummarySidecar().readSessionSummary(jsonl), undefined);
     // 目标父路径是普通文件（ENOTDIR）⇒ AtomicFileWriter 失败 ⇒ false（不抛错）。
     const blocker = join(dir, 'blocker');
     await writeFile(blocker, 'x', 'utf8');
     const impossible = join(blocker, 'x.jsonl');
-    assert.strictEqual(await SessionSummarySidecar.writeSessionSummary(impossible, 1, SUMMARY), false);
+    assert.strictEqual(await new SessionSummarySidecar().writeSessionSummary(impossible, 1, SUMMARY), false);
     // 正常写入后能读回。
-    assert.strictEqual(await SessionSummarySidecar.writeSessionSummary(jsonl, 2, SUMMARY), true);
-    assert.deepStrictEqual(await SessionSummarySidecar.readSessionSummary(jsonl), {
+    assert.strictEqual(await new SessionSummarySidecar().writeSessionSummary(jsonl, 2, SUMMARY), true);
+    assert.deepStrictEqual(await new SessionSummarySidecar().readSessionSummary(jsonl), {
       size: 2,
       summary: SUMMARY,
     });

@@ -11,6 +11,7 @@ import { DEFAULT_DIR } from "./receiptPersistenceValues.ts";
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 export class ReceiptStore {
+  private readonly lines = new JsonlLines();
   private readonly files: Pick<typeof import('node:fs'), 'chmodSync' | 'existsSync' | 'mkdirSync' | 'readFileSync' | 'writeFileSync'>;
   private readonly generate: () => KeyObject;
   private readonly appender: (path: string) => Pick<DurableJsonlAppender, 'repairSync'>;
@@ -84,7 +85,7 @@ export class ReceiptStore {
     if (!this.files.existsSync(path)) return;
     let lineNo = 0;
     try {
-      JsonlLines.forEach(path, (raw) => {
+      this.lines.forEach(path, (raw) => {
         lineNo += 1;
         const line = raw.trim();
         if (line === '') return;

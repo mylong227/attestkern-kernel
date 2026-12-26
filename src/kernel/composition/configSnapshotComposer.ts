@@ -21,6 +21,7 @@ import { ConfigValidation } from '../config/configError/configValidation.ts';
 import { runtimePolicyResolver } from '../config/runtimePolicyResolver.ts';
 import type { runtimePolicySlice } from '../config/slices/runtimePolicySlice.ts';
 import type { repoMapCacheSlice } from '../config/slices/repoMapCacheSlice.ts';
+import { ToolExecutionProjection } from '../config/slices/toolExecutionProjection.ts';
 import type { toolExecutionSlice } from '../config/slices/toolExecutionSlice.ts';
 import { ConfigPolicyDefaults } from '../core/configPolicyDefaults.ts';
 import { NativeTokenAccounting } from '../core/nativeTokenAccounting.ts';
@@ -91,7 +92,7 @@ export class ConfigSnapshotComposer {
       modelAccess: ModelAccessProjection.rawOf(partial),
       costBudget: CostBudgetProjection.rawOf(partial),
       limits: runtimeLimits.inputs(partial.limits, env),
-      toolExecution: { toolCallTimeoutMs: partial.toolCallTimeoutMs },
+      toolExecution: ToolExecutionProjection.rawOf(partial),
       runtimePolicy: runtimePolicyResolver.rawOf(env),
       repoMapCache: RepoMapInjectorFactory.rawOf(env),
     });
@@ -129,7 +130,7 @@ export class ConfigSnapshotComposer {
     // 子代端口可被宿主记录，完整进程环境不能随端口序列化。
     Object.defineProperty(startup, 'envSnapshot', { enumerable: false });
     Object.defineProperty(startup, 'slices', { enumerable: false });
-    return Object.freeze({ legacy, modelAccess, costBudget, limits, startup: Object.freeze(startup) });
+    return Object.freeze({ legacy, modelAccess, costBudget, limits, execution, startup: Object.freeze(startup) });
   }
 
   public static declarations(input: AttestConfig) {

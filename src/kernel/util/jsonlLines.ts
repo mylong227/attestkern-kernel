@@ -16,9 +16,10 @@ export class JsonlLines {
   /** 读块大小（64 KiB）。 */
   private static readonly CHUNK_BYTES = 64 * 1024;
 
-  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
-  /* v8 ignore next */
-  private constructor() {}
+  public constructor(
+    private readonly files: Pick<typeof import('node:fs'), 'openSync' | 'readSync' | 'closeSync'> =
+      { openSync, readSync, closeSync },
+  ) {}
 
   /**
    * 逐行同步读取（不含行终止符）。
@@ -28,18 +29,18 @@ export class JsonlLines {
    * @returns 无返回值。
    * @throws Error 单行超过 `maxLineBytes`。
    */
-  public static forEach(
+  public forEach(
     path: string,
     onLine: (line: string) => void,
     maxLineBytes: number = JsonlLines.DEFAULT_MAX_LINE_BYTES,
   ): void {
-    const fd = openSync(path, 'r');
+    const fd = this.files.openSync(path, 'r');
     const buffer = Buffer.alloc(JsonlLines.CHUNK_BYTES);
     const decoder = new StringDecoder('utf8');
     let carry = '';
     try {
       for (;;) {
-        const read = readSync(fd, buffer, 0, buffer.length, null);
+        const read = this.files.readSync(fd, buffer, 0, buffer.length, null);
         if (read <= 0) break;
         carry += decoder.write(buffer.subarray(0, read));
         let newline = carry.indexOf('\n');
@@ -57,7 +58,7 @@ export class JsonlLines {
       carry += decoder.end();
       if (carry !== '') onLine(carry.replace(/\r$/u, ''));
     } finally {
-      closeSync(fd);
+      this.files.closeSync(fd);
     }
   }
 }

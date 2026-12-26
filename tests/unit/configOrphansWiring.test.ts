@@ -33,7 +33,6 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import { AttestKernel } from '../../src/kernel/bootstrap/attestKernel.ts';
-import type { FileConfig } from '../../src/contracts/ports/config/fileConfig.ts';
 
 const WS_ROOT = mkdtempSync(join(tmpdir(), 'attestkern-orphans-'));
 const cleanups: Array<() => void> = [];
@@ -92,7 +91,7 @@ test('m117-config-orphans: embed 句柄透出 classifyInterjection（判定链�
       effectJournal: false,
       auditRecords: false,
       events: new SilentEventPort(),
-      storage: new MemoryStorage() as unknown as never,
+      storage: new MemoryStorage(),
       interjection: { interruptMarkers: ['秋天'] },
     },
   });
@@ -110,38 +109,38 @@ test('m117-config-orphans: mcpServers 文件面 env/cwd 放行；未知键 / 坏
     args: ['server.js'],
     env: { NODE_ENV: 'production' },
     cwd: '/tmp/server',
-  } as unknown as Record<string, unknown>;
-  ConfigError.validateMcpServers({ mcpServers: [base] } as unknown as FileConfig);
+  };
+  ConfigError.normalizeConfig({ mcpServers: [base] });
   // 未知键（此前 typo 静默忽略——M117 起拒绝）。
   assert.throws(
     () =>
-      ConfigError.validateMcpServers({
+      ConfigError.normalizeConfig({
         mcpServers: [{ ...base, envi: { A: 'b' } }],
-      } as unknown as FileConfig),
+      }),
     (error: Error) => error.message.includes('未知键') && error.message.includes('envi'),
   );
   // env 形状拒绝（值必须全字符串）。
   assert.throws(
     () =>
-      ConfigError.validateMcpServers({
+      ConfigError.normalizeConfig({
         mcpServers: [{ ...base, env: { A: 1 } }],
-      } as unknown as FileConfig),
+      }),
     (error: Error) => error.message.includes('env 必须是字符串键值对象'),
   );
   // cwd 形状拒绝（非空字符串）。
   assert.throws(
     () =>
-      ConfigError.validateMcpServers({
+      ConfigError.normalizeConfig({
         mcpServers: [{ ...base, cwd: '' }],
-      } as unknown as FileConfig),
+      }),
     (error: Error) => error.message.includes('cwd 必须是非空字符串'),
   );
   // review-r20 P2-5：url 形态带 env/cwd 拒绝（远端服务器没有子进程——此前静默忽略）。
   assert.throws(
     () =>
-      ConfigError.validateMcpServers({
+      ConfigError.normalizeConfig({
         mcpServers: [{ name: 'remote', url: 'https://mcp.example.test', env: { A: 'b' } }],
-      } as unknown as FileConfig),
+      }),
     (error: Error) => error.message.includes('env/cwd 仅适用于本地 command 形态'),
   );
 });

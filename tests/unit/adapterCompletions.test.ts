@@ -665,21 +665,22 @@ test('Retry：重试至成功 / 非可重试立即抛 / 耗尽抛最后错误 / 
 });
 
 test('JsonObjectFile：缺失/数组/null/损坏一律回空对象，合法对象读取', () => {
+  const reader = new JsonObjectFile();
   const dir = mkdtempSync(join(tmpdir(), 'json-object-'));
   try {
-    assert.deepEqual(JsonObjectFile.readRecord(join(dir, 'missing.json')), {});
+    assert.deepEqual(reader.readRecord(join(dir, 'missing.json')), {});
     const arrayFile = join(dir, 'array.json');
     writeFileSync(arrayFile, '[1,2]', 'utf8');
-    assert.deepEqual(JsonObjectFile.readRecord(arrayFile), {});
+    assert.deepEqual(reader.readRecord(arrayFile), {});
     const nullFile = join(dir, 'null.json');
     writeFileSync(nullFile, 'null', 'utf8');
-    assert.deepEqual(JsonObjectFile.readRecord(nullFile), {});
+    assert.deepEqual(reader.readRecord(nullFile), {});
     const corruptFile = join(dir, 'corrupt.json');
     writeFileSync(corruptFile, '{oops', 'utf8');
-    assert.deepEqual(JsonObjectFile.readRecord(corruptFile), {});
+    assert.deepEqual(reader.readRecord(corruptFile), {});
     const okFile = join(dir, 'ok.json');
     writeFileSync(okFile, '{"quota": 5}', 'utf8');
-    assert.deepEqual(JsonObjectFile.readRecord(okFile), { quota: 5 });
+    assert.deepEqual(reader.readRecord(okFile), { quota: 5 });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

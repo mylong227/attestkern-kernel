@@ -165,10 +165,10 @@ R1–R5 的执行路径与边界：
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 13 | 691 | 0 | 151 |
-| contracts | 854 | 18,380 | 32 | 0 |
-| foundation | 63 | 3,890 | 9 | 0 |
-| kernel | 2081 | 166,289 | 2244 | 803 |
-| protocols | 250 | 16,924 | 157 | 98 |
+| contracts | 851 | 18,356 | 32 | 0 |
+| foundation | 65 | 3,948 | 9 | 0 |
+| kernel | 2086 | 166,264 | 2252 | 808 |
+| protocols | 251 | 16,890 | 159 | 98 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 文件依赖环（含类型）：**0**
@@ -182,21 +182,21 @@ R1–R5 的执行路径与边界：
 
 | 来源 | 依赖目标（运行时 / 类型） |
 | --- | --- |
-| audit-receipts | context-memory (1 / 1) · contracts (15 / 260) · foundation (64 / 0) · kernel-util (33 / 0) · policy-safety (7 / 1) |
-| composition | audit-receipts (26 / 12) · config-schema (6 / 4) · context-memory (25 / 1) · contracts (69 / 308) · environment (16 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (32 / 4) · foundation (28 / 3) · kernel-util (58 / 1) · model-access (9 / 4) · persistence (10 / 0) · policy-safety (26 / 1) · protocols-host (11 / 6) · runtime-core (46 / 15) · tools (96 / 12) |
+| audit-receipts | context-memory (1 / 1) · contracts (16 / 262) · foundation (66 / 0) · kernel-util (33 / 0) · policy-safety (7 / 1) |
+| composition | audit-receipts (26 / 13) · config-schema (6 / 4) · context-memory (25 / 1) · contracts (70 / 311) · environment (16 / 0) · evaluation-ops (5 / 1) · extensions-autonomy (32 / 4) · foundation (28 / 3) · kernel-util (57 / 1) · model-access (9 / 4) · persistence (10 / 0) · policy-safety (26 / 1) · protocols-host (11 / 6) · runtime-core (46 / 15) · tools (96 / 12) |
 | config-schema | contracts (1 / 4) · foundation (1 / 0) |
 | context-memory | contracts (15 / 115) · environment (4 / 0) · foundation (27 / 0) · kernel-util (37 / 0) · runtime-core (10 / 2) |
 | contracts | — |
 | entry | audit-receipts (4 / 0) · composition (6 / 1) · contracts (3 / 7) · extensions-autonomy (0 / 1) · kernel-util (3 / 0) · model-access (3 / 2) · persistence (2 / 0) · policy-safety (6 / 2) · protocols-host (2 / 0) |
 | environment | contracts (1 / 1) |
-| evaluation-ops | audit-receipts (3 / 1) · context-memory (2 / 0) · contracts (6 / 110) · environment (5 / 0) · foundation (11 / 1) · kernel-util (17 / 1) · model-access (1 / 1) · persistence (1 / 1) · runtime-core (1 / 0) · tools (1 / 0) |
+| evaluation-ops | audit-receipts (3 / 1) · context-memory (2 / 0) · contracts (6 / 107) · environment (5 / 0) · foundation (11 / 1) · kernel-util (17 / 1) · model-access (1 / 1) · persistence (1 / 1) · runtime-core (1 / 0) · tools (1 / 0) |
 | extensions-autonomy | context-memory (1 / 0) · contracts (60 / 295) · environment (8 / 0) · foundation (49 / 1) · kernel-util (44 / 1) · policy-safety (2 / 0) · runtime-core (16 / 1) · tools (3 / 0) |
 | foundation | — |
-| kernel-util | config-schema (1 / 0) · contracts (32 / 52) · environment (7 / 0) · foundation (24 / 7) · runtime-core (7 / 1) |
+| kernel-util | config-schema (1 / 0) · contracts (31 / 52) · environment (7 / 0) · foundation (26 / 7) · runtime-core (8 / 1) |
 | model-access | contracts (29 / 45) · environment (2 / 0) · foundation (13 / 0) · kernel-util (15 / 2) · runtime-core (11 / 0) |
 | persistence | contracts (9 / 48) · foundation (11 / 0) · kernel-util (28 / 0) · runtime-core (1 / 2) |
 | policy-safety | config-schema (1 / 0) · contracts (37 / 217) · environment (10 / 0) · foundation (24 / 0) · kernel-util (36 / 1) · runtime-core (7 / 1) |
-| protocols-host | audit-receipts (1 / 0) · contracts (78 / 291) · environment (1 / 0) · foundation (36 / 0) · kernel-util (6 / 0) · policy-safety (1 / 0) |
+| protocols-host | audit-receipts (1 / 0) · contracts (78 / 292) · environment (1 / 0) · foundation (36 / 0) · kernel-util (6 / 0) · policy-safety (1 / 0) |
 | runtime-core | contracts (58 / 368) · foundation (59 / 7) |
 | tools | context-memory (6 / 0) · contracts (77 / 438) · environment (16 / 0) · foundation (67 / 1) · kernel-util (146 / 3) · policy-safety (3 / 2) · protocols-host (2 / 0) · runtime-core (5 / 0) |
 
@@ -215,7 +215,7 @@ R1–R5 的执行路径与边界：
 | `src/foundation/errorMessage.ts` | 144 |
 | `src/kernel/util/api/logging.ts` | 92 |
 | `src/contracts/ports/tool/toolNames.ts` | 89 |
-| `src/foundation/shape/shape.ts` | 81 |
+| `src/foundation/shape/shape.ts` | 83 |
 | `src/kernel/config/api/adapterEnvironment.ts` | 52 |
 | `src/kernel/util/api/toolMessages.ts` | 52 |
 | `src/contracts/ports/config/envName.ts` | 48 |

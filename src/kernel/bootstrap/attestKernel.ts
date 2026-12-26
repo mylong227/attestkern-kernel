@@ -21,6 +21,7 @@ import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtime
 import type { KernelHealthReport } from '../../contracts/ports/composition/kernelHealth/kernelHealthReport.ts';
 import type { AttestKernelAuditBundle } from './attestKernelTypes/attestKernelAuditBundle.ts';
 import type { AttestKernelAatBundle } from './attestKernelTypes/attestKernelAatBundle.ts';
+import { KernelCapabilityReader } from './kernelCapabilityReader.ts';
 import type { AttestKernelCapabilities } from './attestKernelTypes/attestKernelCapabilities.ts';
 import type { AttestKernelDisclosurePack } from './attestKernelTypes/attestKernelDisclosurePack.ts';
 import type { AttestKernelDisclosureSelection } from './attestKernelTypes/attestKernelDisclosureSelection.ts';
@@ -46,10 +47,6 @@ import type { AuditDeliveryOptions } from '../receipts/auditDelivery/auditDelive
 import { DisclosurePacks } from '../receipts/disclosurePack/disclosurePacks.ts';
 import { attestKernelAssembler } from './attestKernelAssembler.ts';
 import { AttestKernelSupport } from './attestKernelSupport.ts';
-import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
-import { EnforcementModeResolver } from '../core/turn/enforcementModeResolver.ts';
-import { RuntimeFlags } from '../core/runtimeFlags.ts';
-import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
 import { log } from '../util/logger.ts';
 import { A2aHost } from '../composition/a2aHost.ts';
 import { DefaultHostFacade } from '../composition/defaultHostFacade.ts';
@@ -58,6 +55,7 @@ import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 export class AttestKernel {
   private readonly a2aHost: A2aHost;
+  private readonly capabilityReader = new KernelCapabilityReader(this);
   private readonly auditWriter = new AttestAuditBundleWriter();
 
   /** 显式启动 A2A 1.0 HTTP 服务；绑定本内核 Agent 并纳入 close 生命周期。 */
@@ -505,66 +503,7 @@ export class AttestKernel {
 
   /** 当前能力清单（每次调用重新取数，不缓存过期状态）。 */
   public capabilities(): AttestKernelCapabilities {
-    const workbench = this.workbench;
-    const mcp = this.mcp;
-    const receipts = this.receipts;
-    return {
-      workspaceRoot: this.workspaceRoot,
-      model: this.model.name,
-      storage: this.storage.name,
-      tools: this.runtime.tools.list().length,
-      skills: this.config.skillRegistry.list().length,
-      longTermMemory: this.runtime.longTermMemory !== undefined,
-      planMode: this.config.planMode,
-      approvals: this.runtime.approvals.name,
-      sandbox: this.runtime.sandbox.name,
-      egress: SandboxCapabilityTable.egress(this.config.ssrfPolicy?.networkEgress),
-      networkIsolation: SandboxCapabilityTable.networkIsolation(this.config.ssrfPolicy?.networkEgress),
-      workbench:
-        workbench === undefined
-          ? undefined
-          : { host: workbench.host, port: workbench.port, url: workbench.url },
-      mcp: mcp === undefined ? undefined : { tools: mcp.tools },
-      mcpServe: this.mcpServe === undefined ? undefined : { url: this.mcpServe.url },
-      receipts:
-        receipts === undefined
-          ? undefined
-          : {
-              issuerId: receipts.issuerId,
-              signed: receipts.signed,
-              anchored: receipts.anchored,
-              persisted: receipts.persisted,
-              certificates: receipts.certificates,
-              count: receipts.chain.length(),
-            },
-      embedding: this.runtime.embedding !== undefined,
-      semanticRecall: {
-        requested: SemanticRecallConfigValidator.requested(this.config.semanticRecall),
-        active: this.runtime.embedding !== undefined,
-      },
-      mediaStack: this.config.mediaStack !== undefined,
-      pluginStack: this.config.pluginStack !== undefined,
-      capabilityStack: this.config.capabilityStack !== undefined,
-      evolution: this.runtime.evolution !== undefined,
-      native: this.runtime.native !== undefined,
-      telemetry: this.config.runtimeTelemetry !== undefined,
-      securityPosture: {
-        promptInjectionGuard: EnforcementModeResolver.modeOf(
-          this.config.promptInjectionGuard,
-        ),
-        provenanceGuard: RuntimeFlags.resolve(this.runtime.flags).provenanceGuard,
-        intentPolicy: this.runtime.intentPolicyMode ?? 'shadow',
-        ctaMode: this.config.ctaMode ?? 'off',
-        calibratedAutonomy: this.config.calibratedApproval !== undefined ? 'on' : 'off',
-        approval: this.runtime.approvals.name,
-        sandbox: this.runtime.sandbox.name,
-        rbac: this.config.rbac?.enabled === true,
-        selfVerify: this.config.selfVerify?.enabled === true,
-        receiptsSigned: this.receipts?.signed === true,
-        workbenchEnabled: this.workbench !== undefined,
-        workbenchToken: (this.workbench?.token ?? '') !== '',
-      },
-    };
+    return this.capabilityReader.read();
   }
 
   /**

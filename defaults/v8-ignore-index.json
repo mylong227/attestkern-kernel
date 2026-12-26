@@ -831,7 +831,7 @@
   },
   {
     "file": "src/kernel/adapters/storage/effectJournal.ts",
-    "line": 359,
+    "line": 360,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (oldest === undefined) break;",
     "owner": "src/kernel/adapters/storage",
@@ -841,7 +841,7 @@
   },
   {
     "file": "src/kernel/adapters/storage/jsonlStorage.ts",
-    "line": 366,
+    "line": 368,
     "directive": "/* v8 ignore next 1 */",
     "target": "const line = lines[i] ?? '';",
     "owner": "src/kernel/adapters/storage",
@@ -1461,7 +1461,7 @@
   },
   {
     "file": "src/kernel/bootstrap/receiptPersistence/receiptStore.ts",
-    "line": 182,
+    "line": 183,
     "directive": "/* v8 ignore next 2 */",
     "target": "if (existing === undefined) throw error;\n      return existing;",
     "owner": "src/kernel/bootstrap/receiptPersistence",
@@ -2141,7 +2141,7 @@
   },
   {
     "file": "src/kernel/observability/attributeCoalescer.ts",
-    "line": 14,
+    "line": 13,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/observability",
@@ -2441,7 +2441,7 @@
   },
   {
     "file": "src/kernel/receipts/receiptChain.ts",
-    "line": 356,
+    "line": 357,
     "directive": "/* v8 ignore next 5 */",
     "target": "if (all.length !== this.count) {\n      throw new AttestError(ErrorCode.INTERNAL_ERROR, \n        `回执存档条数（${String(all.length)}）与链内存记账（${String(this.count)}）不一致：拒绝导出残缺审计包`,\n      );\n    }",
     "owner": "src/kernel/receipts",
@@ -2451,7 +2451,7 @@
   },
   {
     "file": "src/kernel/receipts/receiptChain.ts",
-    "line": 515,
+    "line": 516,
     "directive": "/* v8 ignore next 3 */",
     "target": "} catch {\n      this.verifiedPrefix = undefined;\n    }",
     "owner": "src/kernel/receipts",
@@ -2800,34 +2800,14 @@
     "removeWhen": "上游约束或数据结构发生变化时，以对应的边界输入复测并移除此项。"
   },
   {
-    "file": "src/kernel/util/headTailTrimmer.ts",
+    "file": "src/foundation/headTailTrimmer.ts",
     "line": 7,
     "directive": "/* v8 ignore next 1 */",
     "target": "private constructor() {}",
-    "owner": "src/kernel/util",
+    "owner": "src/foundation",
     "category": "private-constructor",
     "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/jsonlLines.ts",
-    "line": 20,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/jsonlTailScanner.ts",
-    "line": 59,
-    "directive": "/* v8 ignore next -- 普通文件在 position<size 时 read=0 仅防御并发截断，无法在同步调用内注入 */",
-    "target": "if (read === 0) break;",
-    "owner": "src/kernel/util",
-    "category": "io-boundary",
-    "evidence": "普通文件在位置小于长度时读取零字节需要与外部截断交错。",
-    "removeWhen": "引入可控的故障注入或稳定复现该文件系统时序后移除，并验证资源清理。"
   },
   {
     "file": "src/kernel/util/pathBoundary.ts",
@@ -2862,16 +2842,6 @@
   {
     "file": "src/kernel/util/retrievalLimits.ts",
     "line": 13,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/sessionSummarySidecar.ts",
-    "line": 38,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/util",

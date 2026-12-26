@@ -15,6 +15,8 @@ import { afterAll, test } from 'vitest';
 
 import { ProviderPresets } from '../../../../src/kernel/config/providerPresets.ts';
 import { BudgetModelAssembler } from '../../../../src/kernel/config/budgetModelAssembler.ts';
+import { LspInstaller } from '../../../../src/kernel/config/lspInstaller.ts';
+import { runtimeLimits } from '../../../../src/kernel/util/api/limits.ts';
 import { ConfigBuilder } from '../../../../src/kernel/config/configBuilder.ts';
 import { ConfigError } from '../../../../src/kernel/config/configError.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
@@ -491,18 +493,20 @@ test('ConfigBuilder.buildRouterAdapter：缺凭据 fail-soft 交给占位工厂'
   assert.deepEqual(seen, { adapter: 'openai', model: 'm', apiKeyEnv: 'ATTESTKERN_COV_S_ABSENT_KEY' });
 });
 
-test('ConfigBuilder.buildLsp / buildIdentity / autoUserResponder', () => {
+test('LspInstaller / ConfigBuilder.buildIdentity / autoUserResponder', () => {
   const builder = new ConfigBuilder();
   const config = configOf();
-  assert.equal(builder.buildLsp(config), undefined);
+  const lspInstaller = new LspInstaller();
+  const limits = runtimeLimits.resolve(config.limits).lsp;
+  assert.equal(lspInstaller.assemble(config, limits), undefined);
   assert.equal(
-    builder.buildLsp({ ...config, lspServer: { serverCommand: '   ' } }),
+    lspInstaller.assemble({ ...config, lspServer: { serverCommand: '   ' } }, limits),
     undefined,
   );
-  const lsp = builder.buildLsp({
+  const lsp = lspInstaller.assemble({
     ...config,
     lspServer: { serverCommand: 'typescript-language-server', serverArgs: ['--stdio'] },
-  });
+  }, limits);
   assert.equal(lsp?.name, 'lsp-process');
 
   assert.equal(builder.buildIdentity(config), undefined);

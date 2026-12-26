@@ -57,6 +57,7 @@
     "build": "node scripts/build.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "test:fast": "vitest run tests/contract/sdkConfigValidation.test.ts tests/contract/runtimePortFailures.test.ts tests/contract/eventOrdering.test.ts tests/contract/sessionReplay.test.ts tests/contract/receiptChain.test.ts tests/contract/receiptTamper.test.ts tests/contract/auditBundle.test.ts tests/contract/sandboxContract.test.ts tests/unit/config/configSnapshotComposer.test.ts tests/unit/acpServer.test.ts",
     "coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "stress": "vitest run --config vitest.stress.config.ts",

@@ -15,6 +15,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { KernelEnv } from '../../../src/kernel/config/kernelEnv.ts';
 import { ConfigError } from '../../../src/kernel/config/configError.ts';
+import { McpServerConfigValidator } from '../../../src/kernel/config/mcpServerConfigValidator.ts';
 import { ConfigValidation } from '../../../src/kernel/config/configError/configValidation.ts';
 import type { FileConfig } from '../../../src/kernel/config/configFile.ts';
 
@@ -320,9 +321,9 @@ test('normalizeSkillEntries：resources 非字符串数组 fail-closed', () => {
 // ---------------------------------------------------------------------------
 
 test('validateMcpServers：未声明通过；合法 stdio / 远端 http 两种形态均通过', () => {
-  assert.doesNotThrow(() => ConfigValidation.validateMcpServers(asConfig({})));
+  assert.doesNotThrow(() => McpServerConfigValidator.validate(asConfig({})));
   assert.doesNotThrow(() =>
-    ConfigValidation.validateMcpServers(
+    McpServerConfigValidator.validate(
       asConfig({
         mcpServers: [
           { name: 'local', command: 'node', args: ['a'], env: { K: 'v' }, cwd: '/tmp' },
@@ -335,20 +336,20 @@ test('validateMcpServers：未声明通过；合法 stdio / 远端 http 两种�
 
 test('validateMcpServers：结构/形状错误逐个 fail-closed', () => {
   assertConfigError(
-    () => ConfigValidation.validateMcpServers(asConfig({ mcpServers: {} })),
+    () => McpServerConfigValidator.validate(asConfig({ mcpServers: {} })),
     'mcpServers 应为数组',
   );
   assertConfigError(
-    () => ConfigValidation.validateMcpServers(asConfig({ mcpServers: [null] })),
+    () => McpServerConfigValidator.validate(asConfig({ mcpServers: [null] })),
     '需为对象',
   );
   assertConfigError(
-    () => ConfigValidation.validateMcpServers(asConfig({ mcpServers: [{}] })),
+    () => McpServerConfigValidator.validate(asConfig({ mcpServers: [{}] })),
     '需含字符串 name',
   );
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({ mcpServers: [{ name: 'a', command: 'node', typo: 1 }] }),
       ),
     '含未知键 "typo"',
@@ -358,28 +359,28 @@ test('validateMcpServers：结构/形状错误逐个 fail-closed', () => {
 test('validateMcpServers：env / cwd 形状与形态归属 fail-closed', () => {
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({ mcpServers: [{ name: 'a', command: 'node', env: { K: 1 } }] }),
       ),
     '.env 必须是字符串键值对象',
   );
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({ mcpServers: [{ name: 'a', command: 'node', env: [] }] }),
       ),
     '.env 必须是字符串键值对象',
   );
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({ mcpServers: [{ name: 'a', command: 'node', cwd: '' }] }),
       ),
     '.cwd 必须是非空字符串',
   );
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({ mcpServers: [{ name: 'a', url: 'https://x/mcp', env: { K: 'v' } }] }),
       ),
     '仅适用于本地 command 形态',
@@ -389,25 +390,25 @@ test('validateMcpServers：env / cwd 形状与形态归属 fail-closed', () => {
 test('validateMcpServers：command/url 二选一，且 headers/auth 不适用于 stdio', () => {
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({ mcpServers: [{ name: 'a', command: 'node', url: 'https://x/mcp' }] }),
       ),
     '需二选一',
   );
   assertConfigError(
-    () => ConfigValidation.validateMcpServers(asConfig({ mcpServers: [{ name: 'a' }] })),
+    () => McpServerConfigValidator.validate(asConfig({ mcpServers: [{ name: 'a' }] })),
     '需二选一',
   );
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({ mcpServers: [{ name: 'a', command: 'node', headers: { A: 'b' } }] }),
       ),
     'headers/auth 仅适用于远端 url 形态',
   );
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({ mcpServers: [{ name: 'a', command: 'node', auth: { type: 'none' } }] }),
       ),
     'headers/auth 仅适用于远端 url 形态',
@@ -417,21 +418,21 @@ test('validateMcpServers：command/url 二选一，且 headers/auth 不适用于
 test('validateMcpServers：headers 形状错误与 auth 段错误 fail-closed', () => {
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({ mcpServers: [{ name: 'a', url: 'https://x/mcp', headers: { A: 1 } }] }),
       ),
     '.headers 必须是字符串键值对象',
   );
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({ mcpServers: [{ name: 'a', url: 'https://x/mcp', headers: null }] }),
       ),
     '.headers 必须是字符串键值对象',
   );
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({ mcpServers: [{ name: 'a', url: 'https://x/mcp', auth: { type: 'basic' } }] }),
       ),
     'type 必须是 none/bearer/oauth',
@@ -799,7 +800,7 @@ test('validateConfig：全部段都合法时归一化路径放行（以上拒绝
 test('validateMcpServers：重名条目 fail-closed（后一条会顶替前一条的连接与工具）', () => {
   assertConfigError(
     () =>
-      ConfigValidation.validateMcpServers(
+      McpServerConfigValidator.validate(
         asConfig({
           mcpServers: [
             { name: 'fs', command: 'node' },

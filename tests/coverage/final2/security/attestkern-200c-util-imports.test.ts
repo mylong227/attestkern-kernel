@@ -131,12 +131,12 @@ import * as mod135 from '../../../../src/kernel/util/sessionArchiveLayout.ts';
 import * as mod136 from '../../../../src/kernel/util/sessionArchiveLayout/archiveMoveResult.ts';
 import * as mod137 from '../../../../src/kernel/util/sessionEventValidator.ts';
 import * as mod138 from '../../../../src/kernel/util/sessionFileCodec.ts';
-import * as mod139 from '../../../../src/kernel/util/sessionSummaryBuilder.ts';
-import * as mod140 from '../../../../src/kernel/util/sessionSummaryBuilder/sessionSummary.ts';
-import * as mod141 from '../../../../src/kernel/util/sessionSummaryBuilder/summaryEvent.ts';
-import * as mod142 from '../../../../src/kernel/util/sessionSummarySidecar.ts';
-import * as mod143 from '../../../../src/kernel/util/sessionSummarySidecar/storedSessionSummary.ts';
-import * as mod144 from '../../../../src/kernel/util/sessionSummarySidecar/summaryPayload.ts';
+import * as mod139 from '../../../../src/kernel/adapters/storage/sessionSummaryBuilder.ts';
+import * as mod140 from '../../../../src/kernel/adapters/storage/sessionSummaryBuilder/sessionSummary.ts';
+import * as mod141 from '../../../../src/kernel/adapters/storage/sessionSummaryBuilder/summaryEvent.ts';
+import * as mod142 from '../../../../src/kernel/adapters/storage/sessionSummarySidecar.ts';
+import * as mod143 from '../../../../src/kernel/adapters/storage/sessionSummarySidecar/storedSessionSummary.ts';
+import * as mod144 from '../../../../src/kernel/adapters/storage/sessionSummarySidecar/summaryPayload.ts';
 import * as mod149 from '../../../../src/foundation/textBom.ts';
 import * as mod150 from '../../../../src/kernel/util/textCatalog.ts';
 import * as mod151 from '../../../../src/kernel/util/textCharacterMerge.ts';
@@ -302,12 +302,12 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/sessionArchiveLayout/archiveMoveResult.ts', mod136],
   ['util/sessionEventValidator.ts', mod137],
   ['util/sessionFileCodec.ts', mod138],
-  ['util/sessionSummaryBuilder.ts', mod139],
-  ['util/sessionSummaryBuilder/sessionSummary.ts', mod140],
-  ['util/sessionSummaryBuilder/summaryEvent.ts', mod141],
-  ['util/sessionSummarySidecar.ts', mod142],
-  ['util/sessionSummarySidecar/storedSessionSummary.ts', mod143],
-  ['util/sessionSummarySidecar/summaryPayload.ts', mod144],
+  ['adapters/storage/sessionSummaryBuilder.ts', mod139],
+  ['adapters/storage/sessionSummaryBuilder/sessionSummary.ts', mod140],
+  ['adapters/storage/sessionSummaryBuilder/summaryEvent.ts', mod141],
+  ['adapters/storage/sessionSummarySidecar.ts', mod142],
+  ['adapters/storage/sessionSummarySidecar/storedSessionSummary.ts', mod143],
+  ['adapters/storage/sessionSummarySidecar/summaryPayload.ts', mod144],
   ['util/textBom.ts', mod149],
   ['util/textCatalog.ts', mod150],
   ['util/textCharacterMerge.ts', mod151],

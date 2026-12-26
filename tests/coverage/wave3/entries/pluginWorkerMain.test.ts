@@ -9,7 +9,8 @@
  * 临时目录前缀 `attestkern-cov-i-`（本波次统一）。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { AsciiTempDirectory } from '../../../fixtures/asciiTempDirectory.ts';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
@@ -111,17 +112,8 @@ const tempDirs: string[] = [];
 const baselineUncaught = new Set(process.listeners('uncaughtException'));
 const baselineUnhandled = new Set(process.listeners('unhandledRejection'));
 
-/**
- * 临时插件目录：前缀固定 `attestkern-cov-i-`。
- *
- * 落盘在仓内 `.tmp/`（已 gitignore）而非系统 tmpdir：Windows 用户目录可能含非 ASCII
- * 字符，Vite 的 SSR 动态 import 会把 `file:///.../%E8%8A%AD...` 的百分号编码当字面路径，
- * 导致「模块存在却 load 失败」——那是测试装载器的缺陷，不是 `loadPlugin` 的行为。
- */
 const makeTempDir = (): string => {
-  const root = join(process.cwd(), '.tmp');
-  mkdirSync(root, { recursive: true });
-  const dir = mkdtempSync(join(root, 'attestkern-cov-i-'));
+  const dir = new AsciiTempDirectory().create('attestkern-cov-i-');
   tempDirs.push(dir);
   return dir;
 };

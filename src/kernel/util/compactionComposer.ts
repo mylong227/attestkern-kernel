@@ -3,7 +3,7 @@ import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 import { log } from '../util/logger.ts';
 import { HarnessTexts } from '../core/api/messages.ts';
 import type { TokenEstimator } from '../../foundation/tokenEstimator.ts';
-import { HeadTailTrimmer } from '../util/headTailTrimmer.ts';
+import { HeadTailTrimmer } from '../../foundation/headTailTrimmer.ts';
 
 /**
  * 压缩结果的预算组装器（2026-10-21 从 `ContextCompactor` 拆出）。

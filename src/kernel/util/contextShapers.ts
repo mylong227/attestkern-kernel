@@ -1,9 +1,10 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
+import { ConfigPolicyDefaults } from '../core/api/policy.ts';
 import { HarnessTexts } from '../core/api/messages.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 import { TokenEstimator } from '../../foundation/tokenEstimator.ts';
 import type { ContextShaperOptions } from "./contextShapers/contextShaperOptions.ts";
-import { HeadTailTrimmer } from './headTailTrimmer.ts';
+import { HeadTailTrimmer } from '../../foundation/headTailTrimmer.ts';
 export type { ContextShaperOptions } from "./contextShapers/contextShaperOptions.ts";
 export type { ContextShaperReport } from "./contextShapers/contextShaperReport.ts";
 
@@ -21,7 +22,7 @@ import type { ContextShaperReport } from "./contextShapers/contextShaperReport.t
  */
 export class ContextShapers {
   /** 默认单条工具结果裁剪阈值（字符）。 */
-  public static readonly DEFAULT_MAX_TOOL_CHARS = 24_000;
+  public static readonly DEFAULT_MAX_TOOL_CHARS = ConfigPolicyDefaults.maxToolChars;
 
   /** 默认单条 user/assistant 超大消息裁剪阈值（字符，约 12k token）。 */
   public static readonly DEFAULT_MAX_MESSAGE_CHARS = 48_000;

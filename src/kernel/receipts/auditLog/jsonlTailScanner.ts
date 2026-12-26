@@ -1,11 +1,16 @@
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
-import { AttestError, ErrorCode } from '../../contracts/errors/attestError.ts';
+import { AttestError, ErrorCode } from '../../../contracts/errors/attestError.ts';
 
 /** 有界 JSONL 尾部扫描器：按块读取并逐行回调，避免保留整段窗口。 */
 export class JsonlTailScanner {
   private static readonly CHUNK_BYTES = 64 * 1024;
 
-  private constructor() {}
+  public constructor(private readonly files: {
+    readonly open: (path: string, flags: 'r') => number;
+    readonly size: (path: string) => number;
+    readonly read: (fd: number, buffer: Buffer, offset: number, length: number, position: number) => number;
+    readonly close: (fd: number) => void;
+  } = { open: openSync, size: path => statSync(path).size, read: readSync, close: closeSync }) {}
 
   /**
    * 读取文件尾部的完整行。
@@ -13,7 +18,7 @@ export class JsonlTailScanner {
    * @param maxReadBytes 最大尾部窗口。
    * @returns 完整行、窗口截断与残行状态。
    */
-  public static scan(
+  public scan(
     path: string,
     maxReadBytes: number,
   ): {
@@ -22,7 +27,7 @@ export class JsonlTailScanner {
     readonly unterminated: boolean;
   } {
     const lines: string[] = [];
-    const result = JsonlTailScanner.scanEach(path, maxReadBytes, (line) => {
+    const result = this.scanEach(path, maxReadBytes, (line) => {
       lines.push(line);
     });
     return { ...result, lines };
@@ -35,7 +40,7 @@ export class JsonlTailScanner {
    * @param onLine 完整行回调。
    * @returns 窗口截断与残行状态。
    */
-  public static scanEach(
+  public scanEach(
     path: string,
     maxReadBytes: number,
     onLine: (line: string) => void,
@@ -43,10 +48,10 @@ export class JsonlTailScanner {
     if (!Number.isInteger(maxReadBytes) || maxReadBytes < 1) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, 'maxReadBytes 必须是正整数');
     }
-    const size = statSync(path).size;
+    const size = this.files.size(path);
     const start = Math.max(0, size - maxReadBytes);
     const truncated = start > 0;
-    const fd = openSync(path, 'r');
+    const fd = this.files.open(path, 'r');
     const pending: Buffer[] = [];
     let pendingLength = 0;
     let position = start;
@@ -55,8 +60,7 @@ export class JsonlTailScanner {
       while (position < size) {
         const length = Math.min(JsonlTailScanner.CHUNK_BYTES, size - position);
         const buffer = Buffer.allocUnsafe(length);
-        const read = readSync(fd, buffer, 0, length, position);
-        /* v8 ignore next -- 普通文件在 position<size 时 read=0 仅防御并发截断，无法在同步调用内注入 */
+        const read = this.files.read(fd, buffer, 0, length, position);
         if (read === 0) break;
         position += read;
         let segmentStart = 0;
@@ -80,7 +84,7 @@ export class JsonlTailScanner {
         }
       }
     } finally {
-      closeSync(fd);
+      this.files.close(fd);
     }
     return {
       truncated,

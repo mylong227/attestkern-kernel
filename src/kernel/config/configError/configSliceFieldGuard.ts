@@ -34,8 +34,8 @@ export class ConfigSliceFieldGuard {
    * @throws ConfigError 任一已迁移字段违反其 slice schema。
    */
   public static validate(cfg: FileConfig): void {
-    ConfigSliceFieldGuard.check(modelAccessSlice.schema, ModelAccessProjection.rawOf(cfg));
-    ConfigSliceFieldGuard.check(costBudgetSlice.schema, CostBudgetProjection.fileInput(cfg));
+    ConfigSliceFieldGuard.parse(modelAccessSlice.schema, ModelAccessProjection.rawOf(cfg));
+    ConfigSliceFieldGuard.parse(costBudgetSlice.schema, CostBudgetProjection.fileInput(cfg));
   }
 
   /**
@@ -44,9 +44,9 @@ export class ConfigSliceFieldGuard {
    * @param value 投影后的输入。
    * @throws ConfigError 校验失败。
    */
-  private static check(schema: ZodType, value: unknown): void {
+  public static parse<T>(schema: ZodType<T>, value: unknown): T {
     const parsed = schema.safeParse(value);
-    if (parsed.success) return;
+    if (parsed.success) return parsed.data;
     const issue = parsed.error.issues[0];
     if (issue === undefined) throw new ConfigError('配置切片校验失败');
     const field = issue.path.join('.') || '<root>';

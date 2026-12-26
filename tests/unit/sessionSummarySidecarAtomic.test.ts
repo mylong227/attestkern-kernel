@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { SessionSummarySidecar } from '../../src/kernel/util/sessionSummarySidecar.ts';
-import type { SessionSummary } from '../../src/kernel/util/sessionSummaryBuilder.ts';
+import { SessionSummarySidecar } from '../../src/kernel/adapters/storage/sessionSummarySidecar.ts';
+import type { SessionSummary } from '../../src/kernel/adapters/storage/sessionSummaryBuilder.ts';
 
 /** 摘要夹具（`turns` 用来区分并发写者）。 */
 const summaryOf = (turns: number): SessionSummary => ({
@@ -29,12 +29,13 @@ test('并发写旁路摘要：落盘为可解析 JSON，且无 .tmp 残留', asy
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-sidecar-atomic-'));
   try {
     const jsonl = join(dir, 'sess_atomic.jsonl');
+    const sidecar = new SessionSummarySidecar();
     writeFileSync(jsonl, '{"type":"user"}\n', 'utf8');
 
     const writers = Array.from({ length: 8 }, (_unused, turns) => turns);
     const results = await Promise.all(
       writers.map((turns) =>
-        SessionSummarySidecar.writeSessionSummary(jsonl, turns, summaryOf(turns)),
+        sidecar.writeSessionSummary(jsonl, turns, summaryOf(turns)),
       ),
     );
     assert.deepEqual(
@@ -55,7 +56,7 @@ test('并发写旁路摘要：落盘为可解析 JSON，且无 .tmp 残留', asy
     assert.equal(typeof payload.summary?.turns, 'number');
     assert.ok(raw.endsWith('\n'), '格式保持不变（JSON + 换行）');
 
-    const stored = await SessionSummarySidecar.readSessionSummary(jsonl);
+    const stored = await sidecar.readSessionSummary(jsonl);
     assert.ok(stored !== undefined, '并发写后旁路仍必须可读');
     assert.equal(stored.summary.turns, stored.size, 'size 与摘要必须来自同一次写');
 

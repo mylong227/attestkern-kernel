@@ -3,10 +3,10 @@
  * JSONL 坏事件与摘要旁路、附件外置的混合大小与扩展名回落。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test, vi } from 'vitest';
+import { test } from 'vitest';
 
 import type { StoragePort } from '../../../../src/contracts/ports/memory/storage/storagePort.ts';
 import type { FileAttachment } from '../../../../src/contracts/ports/model/fileAttachment.ts';
@@ -19,7 +19,7 @@ import {
   SessionAttachmentSpiller,
   SPILL_THRESHOLD_CHARS,
 } from '../../../../src/kernel/adapters/storage/sessionAttachmentSpiller.ts';
-import { SessionSummarySidecar } from '../../../../src/kernel/util/sessionSummarySidecar.ts';
+import { SessionSummarySidecar } from '../../../../src/kernel/adapters/storage/sessionSummarySidecar.ts';
 
 const eventOf = (id: string): SessionEvent => ({
   id,
@@ -77,17 +77,21 @@ test('JsonlStorage：合法 JSON 但非会话事件的行按损坏事件拒绝',
 
 test('JsonlStorage：摘要旁路写入失败只告警（不影响主流程）', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'attestkern-200b-jsonl-warn-'));
-  const writeSpy = vi
-    .spyOn(SessionSummarySidecar, 'writeSessionSummary')
-    .mockResolvedValueOnce(false);
+  const jsonl = join(directory, 's1.jsonl');
+  const summary = SessionSummarySidecar.sessionSummaryPath(jsonl);
   try {
+    // 用同名目录阻止原子替换。真实事件仍可读取，解除冲突后能重建摘要。
+    mkdirSync(summary);
     const storage = new JsonlStorage(directory);
-    await storage.save('s1', [eventOf('1')]);
-    await storage.writeSummary('s1', [eventOf('1')]);
-    // save() 自身会写一次旁路摘要，writeSummary() 再写一次 ⇒ 共 2 次；失败只告警。
-    assert.equal(writeSpy.mock.calls.length, 2);
+    const sidecar = new SessionSummarySidecar();
+    const events = [eventOf('1')];
+    await storage.save('s1', events);
+    assert.deepEqual(await storage.load('s1'), events);
+    assert.equal(await sidecar.readSessionSummary(jsonl), undefined);
+    rmSync(summary, { recursive: true });
+    await storage.writeSummary('s1', events);
+    assert.equal((await sidecar.readSessionSummary(jsonl))?.summary.turns, 1);
   } finally {
-    writeSpy.mockRestore();
     rmSync(directory, { recursive: true, force: true });
   }
 });

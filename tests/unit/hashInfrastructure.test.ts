@@ -6,33 +6,49 @@ import { join } from 'node:path';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { HashChainSequenceVerifier } from '../../src/kernel/util/hashChainSequenceVerifier.ts';
 import { HashChain } from '../../src/kernel/util/hashChain.ts';
-import { JsonlTailScanner } from '../../src/kernel/util/jsonlTailScanner.ts';
+import { JsonlTailScanner } from '../../src/kernel/receipts/auditLog/jsonlTailScanner.ts';
 
 test('JsonlTailScanner：分块、截断、残行与非法窗口边界', () => {
+  const scanner = new JsonlTailScanner();
   const root = mkdtempSync(join(tmpdir(), 'attestkern-jsonl-scanner-'));
   try {
     const path = join(root, 'audit.log');
     writeFileSync(path, `${'x'.repeat(100)}\n{"ok":true}\n`);
-    const truncated = JsonlTailScanner.scan(path, 20);
+    const truncated = scanner.scan(path, 20);
     assert.equal(truncated.truncated, true);
     assert.deepEqual(truncated.lines, ['{"ok":true}']);
 
     writeFileSync(path, `${'a'.repeat(70_000)}\nlast\n`);
-    const chunked = JsonlTailScanner.scan(path, 80_000);
+    const chunked = scanner.scan(path, 80_000);
     assert.equal(chunked.unterminated, false);
     assert.equal(chunked.lines.at(-1), 'last');
 
     writeFileSync(path, '{"unterminated":true}');
-    assert.equal(JsonlTailScanner.scan(path, 100).unterminated, true);
+    assert.equal(scanner.scan(path, 100).unterminated, true);
     assert.throws(
-      () => JsonlTailScanner.scan(path, 0),
+      () => scanner.scan(path, 0),
       (error: unknown) => error instanceof AttestError && error.code === ErrorCode.INVALID_ARGUMENT,
     );
-    const direct = new (JsonlTailScanner as unknown as new () => object)();
-    assert.equal(typeof direct, 'object');
+    assert.ok(scanner instanceof JsonlTailScanner);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('JsonlTailScanner：文件并发缩短时停止读取，保留残行标记并释放句柄', () => {
+  const closed: number[] = [];
+  const scanner = new JsonlTailScanner({
+    open: () => 17,
+    size: () => 100,
+    read: (_fd, buffer, _offset, _length, position) => position === 0 ? buffer.write('one\ntwo') : 0,
+    close: (fd) => { closed.push(fd); },
+  });
+  assert.deepEqual(scanner.scan('audit.log', 100), {
+    lines: ['one'], truncated: false, unterminated: true,
+  });
+  const failure = new Error('consumer failed');
+  assert.throws(() => scanner.scanEach('audit.log', 100, () => { throw failure; }), failure);
+  assert.deepEqual(closed, [17, 17]);
 });
 
 test('HashChainSequenceVerifier：数量不一致与直接构造边界', () => {
