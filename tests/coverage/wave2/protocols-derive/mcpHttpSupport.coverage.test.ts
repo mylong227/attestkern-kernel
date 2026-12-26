@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { describe, test } from 'vitest';
 
-import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { RpcMessage } from '../../../../src/contracts/server/jsonRpc.ts';
 import type { SubscriptionChannel } from '../../../../src/contracts/ports/server/subscriptionChannel.ts';
 import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
@@ -37,17 +36,9 @@ class FakeRequest extends PassThrough {
 /** 伪造 node:http 响应（只记录写入）。 */
 class FakeResponse {
   public readonly headers: Record<string, string | number> = {};
-  public statusCode = 0;
-  public body = '';
-  public ended = false;
 
   public setHeader(name: string, value: string | number): void {
     this.headers[name.toLowerCase()] = value;
-  }
-
-  public end(body?: string): void {
-    this.ended = true;
-    this.body = body ?? '';
   }
 }
 
@@ -91,10 +82,10 @@ describe('McpHttp 配置归一化与头解析', () => {
   });
 
   test('headerText / 路径 / Content-Type / Accept', () => {
-    assert.equal(McpHttp.headerText(new FakeRequest({ 'x-a': 'v' }) as unknown as IncomingMessage, 'x-a'), 'v');
-    assert.equal(McpHttp.headerText(new FakeRequest({ 'x-a': ['first', 'second'] }) as unknown as IncomingMessage, 'x-a'), 'first');
-    assert.equal(McpHttp.headerText(new FakeRequest({ 'x-a': '   ' }) as unknown as IncomingMessage, 'x-a'), undefined);
-    assert.equal(McpHttp.headerText(new FakeRequest({}) as unknown as IncomingMessage, 'missing'), undefined);
+    assert.equal(McpHttp.headerText(new FakeRequest({ 'x-a': 'v' }), 'x-a'), 'v');
+    assert.equal(McpHttp.headerText(new FakeRequest({ 'x-a': ['first', 'second'] }), 'x-a'), 'first');
+    assert.equal(McpHttp.headerText(new FakeRequest({ 'x-a': '   ' }), 'x-a'), undefined);
+    assert.equal(McpHttp.headerText(new FakeRequest({}), 'missing'), undefined);
     assert.equal(McpHttp.matchesHttpPath('/', '/'), true);
     assert.equal(McpHttp.matchesHttpPath('/mcp', '/mcp'), true);
     assert.equal(McpHttp.matchesHttpPath('/mcp/', '/mcp'), true);
@@ -174,7 +165,7 @@ describe('McpHttp 配置归一化与头解析', () => {
       messages: readonly RpcMessage[],
       batch = false,
     ): number | undefined => {
-      const request = new FakeRequest(headers) as unknown as IncomingMessage;
+      const request = new FakeRequest(headers);
       return McpHttp.headerMismatchOf(request, messages, batch)?.code;
     };
     assert.equal(mismatch({}, [modernMessage('tools/list')]), McpProtocol.ERROR_HEADER_MISMATCH);
@@ -316,23 +307,23 @@ describe('McpHttp 配置归一化与头解析', () => {
       200,
     );
     const response = new FakeResponse();
-    McpHttp.applyCorsHeaders(response as unknown as ServerResponse, '*', undefined);
+    McpHttp.applyCorsHeaders(response, '*', undefined);
     assert.equal(response.headers['access-control-allow-origin'], '*');
     const loopback = new FakeResponse();
-    McpHttp.applyCorsHeaders(loopback as unknown as ServerResponse, McpHttp.CORS_ORIGIN_LOOPBACK_ECHO, 'http://localhost:5173');
+    McpHttp.applyCorsHeaders(loopback, McpHttp.CORS_ORIGIN_LOOPBACK_ECHO, 'http://localhost:5173');
     assert.equal(loopback.headers['access-control-allow-origin'], 'http://localhost:5173');
     const external = new FakeResponse();
-    McpHttp.applyCorsHeaders(external as unknown as ServerResponse, McpHttp.CORS_ORIGIN_LOOPBACK_ECHO, 'http://evil.example');
+    McpHttp.applyCorsHeaders(external, McpHttp.CORS_ORIGIN_LOOPBACK_ECHO, 'http://evil.example');
     assert.equal(external.headers['access-control-allow-origin'], undefined);
     assert.equal(external.headers['vary'], 'Origin');
     const exact = new FakeResponse();
-    McpHttp.applyCorsHeaders(exact as unknown as ServerResponse, 'http://localhost:5173', 'http://localhost:5173');
+    McpHttp.applyCorsHeaders(exact, 'http://localhost:5173', 'http://localhost:5173');
     assert.equal(exact.headers['access-control-allow-origin'], 'http://localhost:5173');
     const exactMismatch = new FakeResponse();
-    McpHttp.applyCorsHeaders(exactMismatch as unknown as ServerResponse, 'http://localhost:5173', 'http://other');
+    McpHttp.applyCorsHeaders(exactMismatch, 'http://localhost:5173', 'http://other');
     assert.equal(exactMismatch.headers['access-control-allow-origin'], undefined);
     const invalidOrigin = new FakeResponse();
-    McpHttp.applyCorsHeaders(invalidOrigin as unknown as ServerResponse, McpHttp.CORS_ORIGIN_LOOPBACK_ECHO, 'not a url');
+    McpHttp.applyCorsHeaders(invalidOrigin, McpHttp.CORS_ORIGIN_LOOPBACK_ECHO, 'not a url');
     assert.equal(invalidOrigin.headers['access-control-allow-origin'], undefined);
     const config = McpHttp.normalizeHttpConfig({ host: '127.0.0.1', port: 8080 });
     assert.match(McpHttp.listenFailureOf(config, Object.assign(new Error('in use'), { code: 'EADDRINUSE' })).message, /已被占用/u);
@@ -340,10 +331,10 @@ describe('McpHttp 配置归一化与头解析', () => {
     assert.match(McpHttp.listenFailureOf(config, Object.assign(new Error('bad host'), { code: 'EADDRNOTAVAIL' })).message, /主机地址不可用/u);
     assert.match(McpHttp.listenFailureOf(config, Object.assign(new Error('dns'), { code: 'ENOTFOUND' })).message, /主机地址不可用/u);
     assert.match(McpHttp.listenFailureOf(config, 'raw-failure').message, /raw-failure/u);
-    assert.throws(() => McpHttp.listenAddressOf({ address: () => null } as unknown as Server, '127.0.0.1'), /未监听/u);
-    assert.throws(() => McpHttp.listenAddressOf({ address: () => 'pipe' } as unknown as Server, '127.0.0.1'), /未监听/u);
+    assert.throws(() => McpHttp.listenAddressOf({ address: () => null }, '127.0.0.1'), /未监听/u);
+    assert.throws(() => McpHttp.listenAddressOf({ address: () => 'pipe' }, '127.0.0.1'), /未监听/u);
     assert.deepEqual(
-      McpHttp.listenAddressOf({ address: () => ({ port: 1234 }) } as unknown as Server, '127.0.0.1'),
+      McpHttp.listenAddressOf({ address: () => ({ port: 1234, family: 'IPv4', address: '127.0.0.1' }) }, '127.0.0.1'),
       { host: '127.0.0.1', port: 1234 },
     );
     assert.equal(
@@ -364,59 +355,59 @@ describe('McpHttpBodyReader', () => {
   class ReaderFixture {
     public readonly errors: { readonly status: number; readonly code: number; readonly message: string }[] = [];
     public readonly config = McpHttp.normalizeHttpConfig({ host: '127.0.0.1', port: 0, bodyLimitBytes: 512, readTimeoutMs: 30 });
-    public readonly reader: McpHttpBodyReader;
+    public readonly reader: McpHttpBodyReader<FakeResponse>;
 
     public constructor() {
-      this.reader = new McpHttpBodyReader(this.config, (_response, status, code, message) => {
+      this.reader = new McpHttpBodyReader<FakeResponse>(this.config, (_response, status, code, message) => {
         this.errors.push({ status, code, message });
       });
     }
 
-    public response(): ServerResponse {
-      return new FakeResponse() as unknown as ServerResponse;
+    public response(): FakeResponse {
+      return new FakeResponse();
     }
   }
 
   test('preflightMedia：Content-Type / Accept / Content-Length', () => {
     const fixture = new ReaderFixture();
     const wrongType = new FakeRequest({ 'content-type': 'text/plain' });
-    assert.equal(fixture.reader.preflightMedia(wrongType as unknown as IncomingMessage, fixture.response()), false);
+    assert.equal(fixture.reader.preflightMedia(wrongType, fixture.response()), false);
     assert.equal(fixture.errors.at(-1)?.status, 415);
     const wrongAccept = new FakeRequest({ 'content-type': 'application/json', accept: 'text/plain' });
-    assert.equal(fixture.reader.preflightMedia(wrongAccept as unknown as IncomingMessage, fixture.response()), false);
+    assert.equal(fixture.reader.preflightMedia(wrongAccept, fixture.response()), false);
     assert.equal(fixture.errors.at(-1)?.status, 406);
     const tooLarge = new FakeRequest({ 'content-type': 'application/json', accept: 'application/json', 'content-length': '999' });
-    assert.equal(fixture.reader.preflightMedia(tooLarge as unknown as IncomingMessage, fixture.response()), false);
+    assert.equal(fixture.reader.preflightMedia(tooLarge, fixture.response()), false);
     assert.equal(fixture.errors.at(-1)?.status, 413);
     assert.equal(tooLarge.resumeCalls, 1);
     const ok = new FakeRequest({ 'content-type': 'application/json', accept: 'application/json', 'content-length': '1' });
-    assert.equal(fixture.reader.preflightMedia(ok as unknown as IncomingMessage, fixture.response()), true);
+    assert.equal(fixture.reader.preflightMedia(ok, fixture.response()), true);
   });
 
   test('readJsonBody：合法单条/批量、坏 JSON、非法信封、批量 listen', async () => {
     const fixture = new ReaderFixture();
     const single = new FakeRequest();
-    const pendingSingle = fixture.reader.readJsonBody(single as unknown as IncomingMessage, fixture.response());
+    const pendingSingle = fixture.reader.readJsonBody(single, fixture.response());
     single.end(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }));
     assert.deepEqual((await pendingSingle)?.messages, [{ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }]);
     const batch = new FakeRequest();
-    const pendingBatch = fixture.reader.readJsonBody(batch as unknown as IncomingMessage, fixture.response());
+    const pendingBatch = fixture.reader.readJsonBody(batch, fixture.response());
     batch.end(JSON.stringify([{ jsonrpc: '2.0', method: 'a' }, { jsonrpc: '2.0', id: 2, method: 'b' }]));
     const batchBody = await pendingBatch;
     assert.equal(batchBody?.batch, true);
     assert.equal(batchBody?.messages.length, 2);
     const badJson = new FakeRequest();
-    const pendingBad = fixture.reader.readJsonBody(badJson as unknown as IncomingMessage, fixture.response());
+    const pendingBad = fixture.reader.readJsonBody(badJson, fixture.response());
     badJson.end('{');
     assert.equal(await pendingBad, undefined);
     assert.equal(fixture.errors.at(-1)?.code, McpHttpBodyReader.ERROR_PARSE);
     const badEnvelope = new FakeRequest();
-    const pendingEnvelope = fixture.reader.readJsonBody(badEnvelope as unknown as IncomingMessage, fixture.response());
+    const pendingEnvelope = fixture.reader.readJsonBody(badEnvelope, fixture.response());
     badEnvelope.end(JSON.stringify({ nope: true }));
     assert.equal(await pendingEnvelope, undefined);
     assert.equal(fixture.errors.at(-1)?.status, 400);
     const listenBatch = new FakeRequest();
-    const pendingListen = fixture.reader.readJsonBody(listenBatch as unknown as IncomingMessage, fixture.response());
+    const pendingListen = fixture.reader.readJsonBody(listenBatch, fixture.response());
     listenBatch.end(
       JSON.stringify([
         {
@@ -436,31 +427,58 @@ describe('McpHttpBodyReader', () => {
     assert.match(fixture.errors.at(-1)?.message ?? '', /单独请求/u);
   });
 
+  test('注册请求监听器中途失败时移除已经安装的监听器', async () => {
+    const fixture = new ReaderFixture();
+    const request = new FakeRequest();
+    request.on('newListener', (event) => {
+      if (event === 'aborted') throw new Error('listener unavailable');
+    });
+    const before = request.eventNames();
+    const result = await fixture.reader.readJsonBody(request, fixture.response());
+    assert.equal(result, undefined);
+    assert.deepEqual(fixture.errors.map(entry => entry.status), [400]);
+    assert.match(fixture.errors[0]!.message, /listener unavailable/u);
+    assert.deepEqual(request.eventNames(), before);
+  });
+
+  test('同一轮结束事件先触发断开时只返回一次失败并释放监听', async () => {
+    const fixture = new ReaderFixture();
+    const request = new FakeRequest();
+    const before = request.eventNames();
+    request.prependOnceListener('end', () => request.emit('aborted'));
+    const result = fixture.reader.readJsonBody(request, fixture.response());
+    request.emit('end');
+    assert.equal(await result, undefined);
+    assert.equal(fixture.errors.length, 1);
+    assert.match(fixture.errors[0]!.message, /断开/u);
+    assert.deepEqual(request.eventNames(), before);
+  });
+
   test('readJsonBody：字节上限 / 客户端断开 / 流错误 / 读超时', async () => {
     const fixture = new ReaderFixture();
-    const limited = new McpHttpBodyReader(
+    const limited = new McpHttpBodyReader<FakeResponse>(
       McpHttp.normalizeHttpConfig({ host: '127.0.0.1', port: 0, bodyLimitBytes: 64, readTimeoutMs: 30 }),
       (_response, status, code, message) => {
         fixture.errors.push({ status, code, message });
       },
     );
     const tooLarge = new FakeRequest();
-    const pendingLarge = limited.readJsonBody(tooLarge as unknown as IncomingMessage, fixture.response());
+    const pendingLarge = limited.readJsonBody(tooLarge, fixture.response());
     tooLarge.write('x'.repeat(65));
     assert.equal(await pendingLarge, undefined);
     assert.equal(fixture.errors.at(-1)?.status, 413);
     const aborted = new FakeRequest();
-    const pendingAborted = fixture.reader.readJsonBody(aborted as unknown as IncomingMessage, fixture.response());
+    const pendingAborted = fixture.reader.readJsonBody(aborted, fixture.response());
     aborted.emit('aborted');
     assert.equal(await pendingAborted, undefined);
     assert.match(fixture.errors.at(-1)?.message ?? '', /断开/u);
     const failed = new FakeRequest();
-    const pendingFailed = fixture.reader.readJsonBody(failed as unknown as IncomingMessage, fixture.response());
+    const pendingFailed = fixture.reader.readJsonBody(failed, fixture.response());
     failed.emit('error', new Error('socket error'));
     assert.equal(await pendingFailed, undefined);
     assert.match(fixture.errors.at(-1)?.message ?? '', /读取请求体失败/u);
     const timedOut = new FakeRequest();
-    const pendingTimeout = fixture.reader.readJsonBody(timedOut as unknown as IncomingMessage, fixture.response());
+    const pendingTimeout = fixture.reader.readJsonBody(timedOut, fixture.response());
     assert.equal(await pendingTimeout, undefined);
     assert.equal(fixture.errors.at(-1)?.status, McpHttpBodyReader.HTTP_TIMEOUT);
     assert.equal(McpHttpBodyReader.ERROR_PARSE, -32700);

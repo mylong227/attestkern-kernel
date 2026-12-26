@@ -3050,26 +3050,6 @@
     "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
   },
   {
-    "file": "src/protocols/mcp/mcpHttpBodyReader.ts",
-    "line": 60,
-    "directive": "/* v8 ignore next 2 */",
-    "target": "const failure =\n        error instanceof McpHttpBodyError ? error : new McpHttpBodyError(ErrorMessage.of(error), 400);",
-    "owner": "src/protocols/mcp",
-    "category": "port-injection",
-    "evidence": "结构不可达：`readBody` 的四个 settle 点（超时/超限/error/aborted）都包装成`McpHttpBodyError`，非该类型的抛出值只用于 `unknown` 的类型收窄。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
-    "file": "src/protocols/mcp/mcpHttpBodyReader.ts",
-    "line": 119,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "if (settled) return;",
-    "owner": "src/protocols/mcp",
-    "category": "port-injection",
-    "evidence": "竞态兜底：`settle` 的四个调用点都在同一个事件循环 tick 内串行执行，首次调用即`cleanup()` 摘掉全部监听器（含超时 timer），二次进入没有可达路径。",
-    "removeWhen": "补齐该端口的异常返回或取消夹具后移除，并核对消费者可见的结果。"
-  },
-  {
     "file": "src/protocols/mcp/mcpHttpServer.ts",
     "line": 182,
     "directive": "/* v8 ignore next 1 */",

@@ -51,7 +51,7 @@ export class McpHttp {
    * @param name 小写头名。
    * @returns 去空白后的头值。
    */
-  public static headerText(request: IncomingMessage, name: string): string | undefined {
+  public static headerText(request: Pick<IncomingMessage, 'headers'>, name: string): string | undefined {
     const raw = request.headers[name];
     const value = Array.isArray(raw) ? raw[0] : raw;
     if (typeof value !== 'string') return undefined;
@@ -218,7 +218,7 @@ export class McpHttp {
    * @returns 失败描述；一致时为 undefined。
    */
   public static headerMismatchOf(
-    request: IncomingMessage,
+    request: Pick<IncomingMessage, 'headers'>,
     messages: readonly RpcMessage[],
     batch: boolean,
   ): HeaderFailure | undefined {
@@ -407,7 +407,7 @@ export class McpHttp {
    * @returns 监听地址。
    * @throws 地址为 pipe/未监听时抛出。
    */
-  public static listenAddressOf(server: Server, host: string): McpHttpListenAddress {
+  public static listenAddressOf(server: Pick<Server, 'address'>, host: string): McpHttpListenAddress {
     const address = server.address();
     if (address === null || typeof address === 'string') {
       throw new AttestError(ErrorCode.NOT_READY, `MCP HTTP 服务器未监听 TCP 端口（address 为空或为 pipe 路径）`);

@@ -1,16 +1,17 @@
-import { type IncomingMessage, type ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Readable } from 'node:stream';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { McpHttpBodyError } from "./mcpHttpServer/mcpHttpBodyError.ts";
 import type { ParsedHttpBody } from "./mcpHttpServer/parsedHttpBody.ts";
 import { McpHttp } from './mcpHttpSupport/mcpHttp.ts';
 import type { NormalizedHttpConfig } from './mcpHttpSupport/normalizedHttpConfig.ts';
 
-export class McpHttpBodyReader {
+export class McpHttpBodyReader<Response = ServerResponse> {
   public constructor(
     private readonly config: NormalizedHttpConfig,
-    private readonly respondError: (response: ServerResponse, status: number, code: number, message: string, data?: unknown) => void,
+    private readonly respondError: (response: Response, status: number, code: number, message: string, data?: unknown) => void,
   ) {}
-public preflightMedia(request: IncomingMessage, response: ServerResponse): boolean {
+  public preflightMedia(request: Pick<IncomingMessage, 'headers'> & { resume(): void }, response: Response): boolean {
     if (!McpHttp.isJsonContentType(McpHttp.headerText(request, 'content-type'))) {
       this.respondError(
         response,
@@ -47,17 +48,15 @@ public preflightMedia(request: IncomingMessage, response: ServerResponse): boole
     return true;
   }
 
-public async readJsonBody(
-    request: IncomingMessage,
-    response: ServerResponse,
+  public async readJsonBody(
+    request: Readable,
+    response: Response,
   ): Promise<ParsedHttpBody | undefined> {
     let raw: string;
     try {
       raw = await this.readBody(request);
     } catch (error) {
-      // 结构不可达：`readBody` 的四个 settle 点（超时/超限/error/aborted）都包装成
-      // `McpHttpBodyError`，非该类型的抛出值只用于 `unknown` 的类型收窄。
-      /* v8 ignore next 2 */
+      // 订阅监听器本身也可能抛出普通错误。只向调用方返回一次失败。
       const failure =
         error instanceof McpHttpBodyError ? error : new McpHttpBodyError(ErrorMessage.of(error), 400);
       this.respondError(response, failure.status, McpHttpBodyReader.ERROR_INVALID_REQUEST, failure.message);
@@ -93,7 +92,7 @@ public async readJsonBody(
     return { messages, batch };
   }
 
-private readBody(request: IncomingMessage): Promise<string> {
+  private readBody(request: Readable): Promise<string> {
     return new Promise<string>((resolve, reject) => {
       const chunks: Buffer[] = [];
       let size = 0;
@@ -114,9 +113,7 @@ private readBody(request: IncomingMessage): Promise<string> {
         request.off('aborted', onAborted);
       };
       const settle = (action: () => void): void => {
-        // 竞态兜底：`settle` 的四个调用点都在同一个事件循环 tick 内串行执行，首次调用即
-        // `cleanup()` 摘掉全部监听器（含超时 timer），二次进入没有可达路径。
-        /* v8 ignore next 1 */
+        // 事件分发会保留开始时的监听器，即使另一个回调已触发断开也可能再进入。
         if (settled) return;
         settled = true;
         cleanup();
@@ -142,10 +139,14 @@ private readBody(request: IncomingMessage): Promise<string> {
       const onAborted = (): void => {
         settle(() => reject(new McpHttpBodyError(`客户端在请求体读完前断开`, 400)));
       };
-      request.on('data', onData);
-      request.on('end', onEnd);
-      request.on('error', onError);
-      request.on('aborted', onAborted);
+      try {
+        request.on('data', onData);
+        request.on('end', onEnd);
+        request.on('error', onError);
+        request.on('aborted', onAborted);
+      } catch (error) {
+        settle(() => reject(error));
+      }
     });
   }
 
