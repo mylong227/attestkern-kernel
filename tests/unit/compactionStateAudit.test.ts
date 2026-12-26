@@ -54,7 +54,7 @@ test('压缩游标可分别保存审计或触发信号，往返不生成另一�
   const audit = CompactionStateAudit.audit(summary, head);
   const signals = { budgetRatio: 0.9, turns: 4, toolResultShare: 0.8, repetitionRate: 0.1, combinedWouldTrigger: true };
   for (const evidence of [{ audit }, { signals }]) {
-    const state = { summary, compactedUpTo: 1, headHash: CompactionStateCodec.headFingerprint(head), ...evidence };
+    const state = { summary, compactedUpTo: 1, headHash: new CompactionStateCodec().headFingerprint(head), ...evidence };
     assert.deepEqual(CompactionStateCodec.decode(CompactionStateCodec.encode(state)), state);
   }
 });

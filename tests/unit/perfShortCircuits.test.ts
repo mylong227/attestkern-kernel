@@ -73,19 +73,24 @@ test('m8-serialization-shortcircuit: 前缀指纹稳态命中零 toolCalls 重�
     },
     { role: 'tool', content: '结果', toolCallId: 'c1' },
   ];
-  const first = CompactionStateCodec.headFingerprint(messages); // 预热：填充两级身份缓存
+  const codec = new CompactionStateCodec();
+  const first = codec.headFingerprint(messages); // 预热：填充两级身份缓存
   const spy = vi.spyOn(JSON, 'stringify');
-  const second = CompactionStateCodec.headFingerprint(messages);
-  assert.equal(spy.mock.calls.length, 0); // 命中路径零序列化（旧实现每轮对每条 toolCalls 重 stringify）
-  spy.mockRestore();
-  assert.equal(second, first); // 指纹稳定
+  try {
+    assert.equal(codec.headFingerprint(messages), first);
+    assert.equal(spy.mock.calls.length, 0);
+    assert.equal(new CompactionStateCodec().headFingerprint(messages), first);
+    assert.equal(spy.mock.calls.length, 1, '新实例独立读取工具参数');
+  } finally {
+    spy.mockRestore();
+  }
   // 语义边界：替换数组引用（新对象）必须被检出——指纹必须变化。
   messages[1] = {
     role: 'assistant',
     content: '',
     toolCalls: [{ id: 'c1', name: 'read_file', arguments: { path: 'b.ts' } }],
   };
-  assert.notEqual(CompactionStateCodec.headFingerprint(messages), first);
+  assert.notEqual(codec.headFingerprint(messages), first);
 });
 
 test('m8-serialization-shortcircuit: 工具 schema 身份缓存命中零重序列化；undefined/null 语义逐位一致', () => {

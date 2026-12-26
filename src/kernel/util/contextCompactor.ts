@@ -59,6 +59,7 @@ export class ContextCompactor {
   private readonly estimator = new TokenEstimator();
   /** 确定性无损收缩器（无状态，可安全复用）。 */
   private readonly shrinker = new DeterministicCompressor();
+  private readonly stateCodec = new CompactionStateCodec();
   /** 收缩开关：默认开（选项缺省 undefined 视为开）。 */
   private readonly shrinkEnabled: boolean;
   /**
@@ -224,7 +225,7 @@ export class ContextCompactor {
       return undefined;
     }
     const head = messages.slice(0, state.compactedUpTo);
-    if (CompactionStateCodec.headFingerprint(head) !== state.headHash) {
+    if (this.stateCodec.headFingerprint(head) !== state.headHash) {
       log.debug('compaction.state.stale', {
         compactedUpTo: state.compactedUpTo,
         messages: messages.length,
@@ -425,7 +426,7 @@ export class ContextCompactor {
     const stateAudit = CompactionStateAudit.auditAndLog(summary, head);
     const newState: CompactionState = {
       compactedUpTo: headEnd,
-      headHash: CompactionStateCodec.headFingerprint(head),
+      headHash: this.stateCodec.headFingerprint(head),
       summary,
     };
     return { summary, degraded: false, stateAudit, newState };
@@ -602,7 +603,7 @@ export class ContextCompactor {
       state === undefined ||
       state.compactedUpTo <= 0 ||
       state.compactedUpTo >= headEnd ||
-      CompactionStateCodec.headFingerprint(messages.slice(0, state.compactedUpTo)) !== state.headHash
+      this.stateCodec.headFingerprint(messages.slice(0, state.compactedUpTo)) !== state.headHash
     ) {
       return { fresh: head };
     }

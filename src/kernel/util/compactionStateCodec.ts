@@ -4,40 +4,27 @@ import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import type { FingerprintSegment } from "./compactionStateCodec/fingerprintSegment.ts";
 
 /**
- * 压缩状态编解码器（从 `ContextCompactor` 拆出的纯计算部分）。
- *
- * ## 为什么单独成类
- *
- * 压缩器同时管「何时压 / 摘要什么 / 状态怎么序列化」三件事，其中**状态编解码**是纯函数：
- * djb2 前缀指纹、`ATTESTKERN_COMPACTION_V1` 游标文本、toolCalls 身份缓存。它与模型调用、预算、
- * 摘要重写无关，却占了压缩器约 100 行；`stepContextBuilder` 也要编码/解码游标。
- * 拆出后压缩器只留编排，编码器可被组装/恢复路径直接复用。
- *
- * ## 确定性
- *
- * `headFingerprint` 必须跨进程一致：JSON 键序由消息构造方保证，本类不再排序。
+ * 压缩游标的文本编解码是纯计算。每个压缩器各自保存前缀指纹缓存。
+ * 消息的工具调用按数组身份复用，调用方改变参数时应替换数组。
+ * 跨进程回放沿用消息构造方给定的 JSON 键序。
  */
 export class CompactionStateCodec {
-  // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
-  /* v8 ignore next 1 */
-  private constructor() {}
-
   /** 工具调用序列化键缓存（按数组身份；热路径每步复用）。 */
-  private static readonly toolCallKeyCache = new WeakMap<object, string>();
+  private readonly toolCallKeyCache = new WeakMap<object, string>();
 
   /** 单条消息指纹片段缓存（按消息对象身份）。 */
-  private static readonly fingerprintSegments = new WeakMap<ModelMessage, FingerprintSegment>();
+  private readonly fingerprintSegments = new WeakMap<ModelMessage, FingerprintSegment>();
 
   /**
    * djb2 前缀指纹（无第三方依赖、稳定、跨进程一致）。
    * @param messages 前缀消息。
    * @returns 十六进制指纹。
    */
-  public static headFingerprint(messages: readonly ModelMessage[]): string {
+  public headFingerprint(messages: readonly ModelMessage[]): string {
     let h = 5381;
     for (const message of messages) {
-      const toolCallsKey = CompactionStateCodec.toolCallsKeyOf(message.toolCalls);
-      const cached = CompactionStateCodec.fingerprintSegments.get(message);
+      const toolCallsKey = this.toolCallsKeyOf(message.toolCalls);
+      const cached = this.fingerprintSegments.get(message);
       let segment = cached;
       if (
         segment === undefined ||
@@ -62,7 +49,7 @@ export class CompactionStateCodec {
           length: s.length,
           value,
         };
-        CompactionStateCodec.fingerprintSegments.set(message, segment);
+        this.fingerprintSegments.set(message, segment);
       }
       h = (Math.imul(h, CompactionStateCodec.pow33(segment.length)) + segment.value) | 0;
     }
@@ -202,12 +189,12 @@ export class CompactionStateCodec {
   }
 
   /** 取 toolCalls 的序列化键（undefined ⇒ 空串；命中身份缓存则零序列化）。 */
-  private static toolCallsKeyOf(toolCalls: readonly unknown[] | undefined): string {
+  private toolCallsKeyOf(toolCalls: readonly unknown[] | undefined): string {
     if (toolCalls === undefined) return '';
-    const cached = CompactionStateCodec.toolCallKeyCache.get(toolCalls);
+    const cached = this.toolCallKeyCache.get(toolCalls);
     if (cached !== undefined) return cached;
     const key = JSON.stringify(toolCalls);
-    CompactionStateCodec.toolCallKeyCache.set(toolCalls, key);
+    this.toolCallKeyCache.set(toolCalls, key);
     return key;
   }
 

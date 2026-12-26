@@ -158,3 +158,28 @@ test('R11/L P0 回归：no-head + 前导 system 时，常驻指令与首请求�
   assert.ok(estimated <= 150, `no-head 回退不得超预算：实测 ${String(estimated)} > 150`);
 });
 
+
+
+test('新压缩器重新核对工具参数，不能沿用其他实例缓存的旧前缀', async () => {
+  const options = { maxTokens: 10_000, keepRecent: 2, deterministicShrink: true };
+  const args = { path: 'before.ts' };
+  const messages = transcript(8, false).map(message =>
+    message.toolCalls?.[0]?.id === 'call_1'
+      ? { ...message, toolCalls: [{ id: 'call_1', name: 'read_file', arguments: args }] }
+      : message);
+  const before = await new ContextCompactor(options).compact(messages, undefined, undefined, true);
+  assert.ok(before.state);
+  assert.ok(before.state.compactedUpTo > 2);
+
+  // 旧实例已用完这批输入。宿主复用对象构造另一个运行时，结果应与独立回放一致。
+  args.path = 'after.ts';
+  const next = new ContextCompactor(options);
+  const replay = await next.compact(messages, before.state, undefined, false);
+  assert.notEqual(replay.state?.headHash, before.state.headHash);
+  const rebuilt = await next.compact(messages, undefined, undefined, true);
+  const independent = await new ContextCompactor(options).compact(structuredClone(messages), undefined, undefined, true);
+  assert.ok(rebuilt.state);
+  assert.notEqual(rebuilt.state.headHash, before.state.headHash);
+  assert.deepEqual(rebuilt.state, independent.state);
+  assert.deepEqual(rebuilt.messages, independent.messages);
+});

@@ -2750,16 +2750,6 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
-    "file": "src/kernel/util/compactionStateCodec.ts",
-    "line": 22,
-    "directive": "/* v8 ignore next 1 */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
     "file": "src/kernel/util/deterministicCompressor.ts",
     "line": 75,
     "directive": "/* v8 ignore next 1 */",

@@ -44,7 +44,7 @@ const stateOf = (
   summary: string,
 ): { readonly compactedUpTo: number; readonly headHash: string; readonly summary: string } => ({
   compactedUpTo,
-  headHash: CompactionStateCodec.headFingerprint(messages.slice(0, compactedUpTo)),
+  headHash: new CompactionStateCodec().headFingerprint(messages.slice(0, compactedUpTo)),
   summary,
 });
 
