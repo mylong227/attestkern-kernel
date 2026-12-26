@@ -820,6 +820,16 @@
     "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
   },
   {
+    "file": "src/kernel/adapters/sandbox/pathBoundary.ts",
+    "line": 25,
+    "directive": "/* v8 ignore next */",
+    "target": "private constructor() {}",
+    "owner": "src/kernel/adapters/sandbox",
+    "category": "private-constructor",
+    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
+    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
+  },
+  {
     "file": "src/kernel/adapters/sandbox/sandboxCapabilityTable.ts",
     "line": 119,
     "directive": "/* v8 ignore next 2 */",
@@ -961,7 +971,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/grepTool.ts",
-    "line": 222,
+    "line": 223,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (regex.test(lines[i] ?? '')) {",
     "owner": "src/kernel/adapters/tool/fs",
@@ -971,7 +981,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/grepTool.ts",
-    "line": 263,
+    "line": 264,
     "directive": "/* v8 ignore next 1 */",
     "target": "out.push(`${file}${marker}${current}${marker}${lines[current - 1] ?? ''}`);",
     "owner": "src/kernel/adapters/tool/fs",
@@ -981,7 +991,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/grepTool.ts",
-    "line": 305,
+    "line": 306,
     "directive": "/* v8 ignore next 3 */",
     "target": "} catch {\n      return undefined;\n    }",
     "owner": "src/kernel/adapters/tool/fs",
@@ -991,7 +1001,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/fs/grepTool.ts",
-    "line": 359,
+    "line": 360,
     "directive": "/* v8 ignore next 1 */",
     "target": "for (const flag of leading[1] ?? '') {",
     "owner": "src/kernel/adapters/tool/fs",
@@ -1381,7 +1391,7 @@
   },
   {
     "file": "src/kernel/adapters/tool/web/webFetchTool.ts",
-    "line": 184,
+    "line": 185,
     "directive": "/* v8 ignore next 1 */",
     "target": "if (response === undefined) throw new AttestError(ErrorCode.EGRESS_BLOCKED, `egress 拦截: 无响应`);",
     "owner": "src/kernel/adapters/tool/web",
@@ -2742,16 +2752,6 @@
   {
     "file": "src/kernel/util/aesGcmSealer.ts",
     "line": 28,
-    "directive": "/* v8 ignore next */",
-    "target": "private constructor() {}",
-    "owner": "src/kernel/util",
-    "category": "private-constructor",
-    "evidence": "仅承载静态行为，私有空构造器没有可调用的构造路径。",
-    "removeWhen": "构造器可实例化、包含行为或改为实例服务时移除此项并验证构造路径。"
-  },
-  {
-    "file": "src/kernel/util/pathBoundary.ts",
-    "line": 25,
     "directive": "/* v8 ignore next */",
     "target": "private constructor() {}",
     "owner": "src/kernel/util",

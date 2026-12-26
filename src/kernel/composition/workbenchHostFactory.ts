@@ -11,8 +11,8 @@ import type { IncomingMessage } from 'node:http';
 import type { HostAuthRequest } from '../../contracts/ports/host/hostAuthRequest.ts';
 import { hostLogger } from '../util/logger.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
-import { SafePort } from '../util/safePort.ts';
-import { SafePortProbe } from '../util/safePortProbe.ts';
+import { SafePort } from '../workbench/safePort.ts';
+import { SafePortProbe } from '../workbench/safePortProbe.ts';
 
 /** 环境能力：委托 KernelEnv（env 单入口不变）。 */
 const env: HostEnv = {

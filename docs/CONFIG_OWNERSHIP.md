@@ -524,9 +524,9 @@ SDK 缺省开启审计和效果日志，CTA 采用 `shadow`。直接使用 `Conf
 | [rpc-protocol-limits.json](../defaults/rpc-protocol-limits.json) | 宿主 C | [rpcProtocolSchema](../src/kernel/protocol/rpcProtocolSchema.ts) | 协议结构与长度约束 |
 | [skills/harness-core.json](../defaults/skills/harness-core.json) | 扩展 D | — | 随包技能语料，宿主可作为 skills 提供，未确认自动安装 |
 | [ssrf.json](../defaults/ssrf.json) | 安全 B | [ssrfPolicy](../src/kernel/security/ssrfPolicy.ts) | 地址与出站访问限制的基础策略 |
-| [tool-exposure.json](../defaults/tool-exposure.json) | 工具 B | [toolExposureLexicon](../src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts) | 工具暴露匹配词表 |
+| [tool-exposure.json](../defaults/tool-exposure.json) | 工具 B | [toolExposureLexicon](../src/kernel/context/toolExposureLexicon/toolExposureLexicon.ts) | 工具暴露匹配词表 |
 | [tool-param-texts.json](../defaults/tool-param-texts.json) | 展示 D | [toolDefinitionTexts](../src/kernel/util/toolDefinitionTexts.ts) | 工具参数说明 |
-| [tool-result-texts.json](../defaults/tool-result-texts.json) | 展示 D | [toolResultTexts](../src/kernel/util/toolResultTexts.ts) | 工具结果展示文案 |
+| [tool-result-texts.json](../defaults/tool-result-texts.json) | 展示 D | [toolResultTexts](../src/kernel/adapters/tool/toolResultTexts.ts) | 工具结果展示文案 |
 | [tool-texts.json](../defaults/tool-texts.json) | 展示 D | [toolDefinitionTexts](../src/kernel/util/toolDefinitionTexts.ts) | 工具定义说明 |
 | [v8-ignore-index.json](../defaults/v8-ignore-index.json) | 门禁 C | [v8IgnoreIndex](../scripts/v8IgnoreIndex.ts) | 覆盖率排除项索引 |
 

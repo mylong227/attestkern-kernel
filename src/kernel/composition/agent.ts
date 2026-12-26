@@ -6,7 +6,7 @@ import type { AgentResult } from '../../contracts/ports/runtime/agent/agentResul
 import type { ResumeCommand } from '../../contracts/ports/runtime/agent/resumeCommand.ts';
 import { ConfigSections } from '../../contracts/ports/config/configSections.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
-import { WorkspaceIdentity } from '../util/workspaceIdentity.ts';
+import { WorkspaceIdentity } from './workspaceIdentity.ts';
 import { CheckpointManager } from '../adapters/storage/checkpointManager.ts';
 import { EffectJournal } from '../adapters/storage/effectJournal.ts';
 import { LongHorizonCoordinator } from '../autonomy/longHorizonCoordinator.ts';

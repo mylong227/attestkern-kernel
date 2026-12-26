@@ -14,7 +14,7 @@ import { BudgetExceededError } from '../../../contracts/ports/model/model.ts';
 import { ArrayAt } from '../../../foundation/arrayAt.ts';
 
 import type { ModelRouterOptions } from '../../../contracts/ports/model/modelRouterOptions.ts';
-import { Ucb1Bandit } from '../../util/api/resilience.ts';
+import { Ucb1Bandit } from './ucb1Bandit.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 

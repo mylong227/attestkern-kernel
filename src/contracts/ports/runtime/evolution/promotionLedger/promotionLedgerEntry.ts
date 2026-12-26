@@ -4,7 +4,7 @@ import type { PromotionLedgerAction } from './promotionLedgerAction.ts';
 /**
  * 晋升台账条目（哈希链一环）。
  *
- * 链算法与遥测/审计链同源（`util/hashChain`：`hash_n = SHA256(prev_n ‖ sep ‖ canonical_n)`），
+ * 链算法与遥测/审计链同源（`receipts/hashChain`：`hash_n = SHA256(prev_n ‖ sep ‖ canonical_n)`），
  * 但**语义独立**：台账记的是「技能表状态变化」的操作史（快照/晋升/回滚），
  * 不是「人/系统动作」的证据链——两者混用会让追责与还原互相污染（ADR-0008）。
  */

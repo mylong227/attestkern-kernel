@@ -1,7 +1,7 @@
 import { RegistryToolPort } from '../../adapters/tool/registryToolPort.ts';
 import { BackgroundJobRegistry } from '../../adapters/tool/shell/backgroundJobRegistry.ts';
 import { ToolIndex } from '../../search/toolIndex.ts';
-import { FairSessionSchedulerPool } from '../../util/concurrency/fairSessionSchedulerPool.ts';
+import { FairSessionSchedulerPool } from './fairSessionSchedulerPool.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import type { SubagentPortSeed } from '../../../contracts/ports/config/subagentPortSeed.ts';
 import type { ExtraTool } from '../../../contracts/ports/tool/extraTool.ts';

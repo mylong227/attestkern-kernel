@@ -20,7 +20,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import type { ArchiveMoveResult } from "./sessionArchiveLayout/archiveMoveResult.ts";
-import { SessionFileCodec } from '../../util/api/sessionArchive.ts';
+import { SessionFileCodec } from './sessionFileCodec.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** 归档子目录名（与 `.jsonl` 同级）。 */

@@ -1,5 +1,5 @@
 /**
- * 覆盖补测：`util/pathLock.ts` 的**竞态分支**（只 mock `node:fs.statSync`）。
+ * 覆盖补测：`governance/pathLock.ts` 的**竞态分支**（只 mock `node:fs.statSync`）。
  *
  * `isStale` 里 `statSync` 抛错代表「锁文件在 existsSync 与 statSync 之间被删除」：
  * 必须视为陈旧让调用方重试创建，而不是把异常抛给上层。该竞态无法用真实 fs 稳定复现，
@@ -49,7 +49,7 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...actual, statSync, writeSync, existsSync, renameSync };
 });
 
-import { PathLock, PathLockHeldError } from '../../../../src/kernel/util/pathLock.ts';
+import { PathLock, PathLockHeldError } from '../../../../src/kernel/governance/pathLock.ts';
 
 const roots: string[] = [];
 

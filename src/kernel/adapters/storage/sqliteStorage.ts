@@ -4,9 +4,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { StoragePort } from '../../../contracts/ports/memory/storage/storagePort.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
 import { AsyncFileLock, FileSessionLease } from '../../util/api/locks.ts';
-import { AsyncOperationQueue } from '../../util/api/operationQueue.ts';
+import { AsyncOperationQueue } from './asyncOperationQueue.ts';
 import { log } from '../../util/api/logging.ts';
-import { SessionEventValidator } from '../../util/api/sessionArchive.ts';
+import { SessionEventValidator } from './sessionEventValidator.ts';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**

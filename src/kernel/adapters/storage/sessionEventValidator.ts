@@ -1,6 +1,6 @@
-import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
-import { Shape } from '../../foundation/shape/shape.ts';
-import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event/sessionEvent.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /** Validates stored events without interpreting their domain payloads. */
 export class SessionEventValidator {

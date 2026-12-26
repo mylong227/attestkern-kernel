@@ -8,8 +8,8 @@ import { deflateSync } from 'node:zlib';
 import { expect, test } from 'vitest';
 
 import { EigenSpectrum, RESONANCE_BINS } from '../../../../src/kernel/context/eigenSpectrum.ts';
-import { ParallelMap } from '../../../../src/kernel/util/concurrency/parallelMap.ts';
-import { PdfTextExtractor } from '../../../../src/kernel/util/pdfTextExtractor.ts';
+import { ParallelMap } from '../../../../src/kernel/autonomy/parallelMap.ts';
+import { PdfTextExtractor } from '../../../../src/kernel/adapters/tool/web/pdfTextExtractor.ts';
 
 test('EigenSpectrum.fnv1a：确定性 32 位无符号整数', () => {
   const engine = new EigenSpectrum();

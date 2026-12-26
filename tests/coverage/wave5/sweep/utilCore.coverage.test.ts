@@ -12,7 +12,7 @@ import { test } from 'vitest';
 
 import { BuiltinDefaults, builtinDefaults } from '../../../../src/kernel/util/builtinDefaults.ts';
 import { BudgetedKnapsack } from '../../../../src/foundation/budgetedKnapsack.ts';
-import { GlobMatcher } from '../../../../src/kernel/util/globMatcher.ts';
+import { GlobMatcher } from '../../../../src/kernel/adapters/tool/fs/globMatcher.ts';
 import { IpAddress } from '../../../../src/foundation/ipAddress.ts';
 import { DEFAULT_CONTEXT_LINES, UnifiedDiff } from '../../../../src/foundation/unifiedDiff.ts';
 

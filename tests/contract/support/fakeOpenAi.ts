@@ -11,8 +11,8 @@
  */
 import { createServer, type Server } from 'node:http';
 
-import { SafePort } from '../../../src/kernel/util/safePort.ts';
-import { SafePortProbe } from '../../../src/kernel/util/safePortProbe.ts';
+import { SafePort } from '../../../src/kernel/workbench/safePort.ts';
+import { SafePortProbe } from '../../../src/kernel/workbench/safePortProbe.ts';
 
 /** 假端点：`start()` 后从 `baseUrl` 取 OpenAI 兼容根。 */
 export class FakeOpenAiServer {

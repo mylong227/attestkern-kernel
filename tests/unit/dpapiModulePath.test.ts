@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { Dpapi } from '../../src/kernel/util/dpapi.ts';
+import { Dpapi } from '../../src/kernel/config/dpapi.ts';
 
 const dpapi = new Dpapi();
 

@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { HashChain } from '../../src/kernel/util/hashChain.ts';
+import { HashChain } from '../../src/kernel/receipts/hashChain.ts';
 import { Logger, log } from '../../src/kernel/util/logger.ts';
 
 test("hash：'' 按禁用计算但只告警一次；undefined 无噪音；非空 key 走 HMAC", () => {

@@ -15,7 +15,7 @@ import type { ReceiptChainSummary } from '../../contracts/ports/receipts/receipt
 import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary/signedReceiptSummary.ts';
 import { DurableJsonlAppender } from '../util/api/jsonl.ts';
 import { AsyncFileLock } from '../util/api/locks.ts';
-import { HashChain } from '../util/api/chain.ts';
+import { HashChain } from './hashChain.ts';
 import { JsonlLines } from '../util/api/lines.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
 import { Shape } from '../../foundation/shape/shape.ts';

@@ -3,7 +3,7 @@ import type { BrowserActionPort } from '../../../contracts/ports/tool/browserAct
 import type { BrowserActionRequest } from '../../../contracts/ports/tool/browserAction/browserActionRequest.ts';
 import type { BrowserActionResult } from '../../../contracts/ports/tool/browserAction/browserActionResult.ts';
 import { ErrorMessage } from '../../../foundation/errorMessage.ts';
-import { ImageProbe } from '../../util/api/content.ts';
+import { ImageProbe } from '../../media/imageProbe.ts';
 import { runtimeLimits } from '../../util/api/limits.ts';
 import { BrowserNavigationGuard } from './browserNavigationGuard.ts';
 import { BrowserAbort } from './browserAbort.ts';

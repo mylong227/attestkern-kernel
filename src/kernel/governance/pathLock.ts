@@ -13,7 +13,7 @@ writeSync,
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { dirname } from 'node:path';
-import { log } from './logger.ts';
+import { log } from '../util/api/logging.ts';
 import type { PathLockInfo } from "./pathLock/pathLockInfo.ts";
 
 /** 视为「陈旧锁」的年龄上限（毫秒）：跨主机共享目录下 PID 探测无效，只能靠年龄兜底。 */

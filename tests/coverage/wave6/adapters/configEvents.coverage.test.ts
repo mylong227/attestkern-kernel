@@ -15,7 +15,7 @@ import { CredentialResolver } from '../../../../src/kernel/config/credentialReso
 import { DefaultPromptFragments } from '../../../../src/kernel/config/defaultPromptFragments.ts';
 import { DpapiConfig } from '../../../../src/kernel/config/dpapiConfig.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
-import { Dpapi } from '../../../../src/kernel/util/dpapi.ts';
+import { Dpapi } from '../../../../src/kernel/config/dpapi.ts';
 import type { ActionReceipt } from '../../../../src/contracts/ports/receipts/actionReceipt.ts';
 import type { ReceiptAppendRequest } from '../../../../src/contracts/ports/receipts/receiptChainPort.ts';
 import type { ReceiptChain } from '../../../../src/kernel/receipts/receiptChain.ts';

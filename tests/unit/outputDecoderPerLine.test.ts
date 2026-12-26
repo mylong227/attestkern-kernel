@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { OutputDecoder } from '../../src/kernel/util/outputDecoder.ts';
+import { OutputDecoder } from '../../src/kernel/adapters/tool/shell/outputDecoder.ts';
 
 test('单行含截断多字节：其余行中文保持原样，只有该行受影响', () => {
   const decoder = new OutputDecoder();

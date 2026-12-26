@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
-import { HashChainSequenceVerifier } from '../../src/kernel/util/hashChainSequenceVerifier.ts';
-import { HashChain } from '../../src/kernel/util/hashChain.ts';
+import { HashChainSequenceVerifier } from '../../src/kernel/receipts/hashChainSequenceVerifier.ts';
+import { HashChain } from '../../src/kernel/receipts/hashChain.ts';
 import { JsonlTailScanner } from '../../src/kernel/receipts/auditLog/jsonlTailScanner.ts';
 
 test('JsonlTailScanner：分块、截断、残行与非法窗口边界', () => {

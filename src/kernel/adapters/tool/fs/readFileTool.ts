@@ -14,7 +14,7 @@ import { FileLineWindow } from './fileLineWindow.ts';
 import type { LineWindowResult } from './fileLineWindow.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
-import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
+import { ToolWorkspaceRoot } from '../toolWorkspaceRoot.ts';
 
 /** 读入内存的字节硬上限（64 MiB；2026-10-03 修，审计 T1）：此前 readFile 无任何上界，
  *  模型对巨型日志/构建产物调 read_file 可能把数 GB 灌进内存（OOM）。与 grepTool 的

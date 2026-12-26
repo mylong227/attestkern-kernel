@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.ts';
 import { TextCatalog } from '../../src/kernel/util/textCatalog.ts';
-import { ToolExposureLexicon, toolExposureLexicon } from '../../src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts';
+import { ToolExposureLexicon, toolExposureLexicon } from '../../src/kernel/context/toolExposureLexicon/toolExposureLexicon.ts';
 
 test('tool-exposure：各规划器使用独立快照，后续修改源数据不会改写已加载的词表', () => {
   const keywords = ['alpha'];

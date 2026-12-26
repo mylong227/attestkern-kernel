@@ -1,7 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 
 import { DigestEquals } from '../../foundation/digestEquals.ts';
-import { log } from './logger.ts';
+import { log } from '../util/api/logging.ts';
 
 /**
  * 哈希链的**共享算法**（审计 §3.5「审计哈希链两份同构且已语义分叉」的收口）。

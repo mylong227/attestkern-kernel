@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { WorkspaceGuard } from './workspaceGuard.ts';
+import { WorkspaceGuard } from '../../util/api/workspace.ts';
 
 /**
  * 路径边界判定（唯一实现：委托 {@link WorkspaceGuard}）。

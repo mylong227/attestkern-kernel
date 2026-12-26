@@ -1,5 +1,5 @@
 
-import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 /**
  * 会话存档文件名编解码（2026-10-25，修桌面「创建检查点失败: ENOENT」）。
  *

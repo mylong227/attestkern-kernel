@@ -1,4 +1,4 @@
-import { HashChain } from "../../util/api/chain.ts";
+import { HashChain } from '../hashChain.ts';
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
 import type { ArtifactReader } from "../../../contracts/ports/receipts/artifactReader.ts";
 import type { AuditPack, AuditPackExpectation, AuditPackVerdict, ReceiptProblem, ReceiptProblemCode, ReceiptVerdict } from "../../../contracts/ports/receipts/auditPack.ts";

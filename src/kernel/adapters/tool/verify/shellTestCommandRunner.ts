@@ -14,7 +14,7 @@
 import { ShellProcessRunner } from '../shell/shellProcessRunner.ts';
 import { ShellChildEnv } from '../shell/shellChildEnv.ts';
 import { ShellOutputComposer } from '../shell/shellOutputComposer.ts';
-import { OutputDecoder } from '../../../util/api/output.ts';
+import { OutputDecoder } from '../shell/outputDecoder.ts';
 import type { SandboxPort } from '../../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 import type { TestRunOutcome } from '../../../../contracts/ports/runtime/testRunOutcome.ts';

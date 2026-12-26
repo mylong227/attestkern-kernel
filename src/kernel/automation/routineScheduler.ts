@@ -9,7 +9,7 @@ import type { RoutineSchedulerOptions } from '../../contracts/ports/schedule/rou
 import { AttestHome } from '../util/api/home.ts';
 import { builtinDefaults } from '../util/api/defaults.ts';
 import { AsyncFileLock, FileLock } from '../util/api/locks.ts';
-import { ParallelMap } from '../util/api/scheduling.ts';
+import { ParallelMap } from '../autonomy/parallelMap.ts';
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
 import { log } from '../util/api/logging.ts';
 import { Shape } from '../../foundation/shape/shape.ts';

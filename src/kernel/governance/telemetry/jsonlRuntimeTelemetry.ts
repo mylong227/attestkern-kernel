@@ -7,8 +7,8 @@ import type { RuntimeTelemetryPort } from '../../../contracts/ports/runtime/runt
 import type { TelemetryChainReport } from '../../../contracts/ports/runtime/runtimeTelemetry/telemetryChainReport.ts';
 import { AuditChainFieldGuard } from '../../receipts/auditChainFieldGuard.ts';
 import { DurableJsonlAppender } from '../../util/api/jsonl.ts';
-import { HashChain } from '../../util/api/chain.ts';
-import { HashChainSequenceVerifier } from '../../util/api/sequence.ts';
+import { HashChain } from '../../receipts/hashChain.ts';
+import { HashChainSequenceVerifier } from '../../receipts/hashChainSequenceVerifier.ts';
 import type { JsonlRuntimeTelemetryOptions } from "./jsonlRuntimeTelemetry/jsonlRuntimeTelemetryOptions.ts";
 
 /**

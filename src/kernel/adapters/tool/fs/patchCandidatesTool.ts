@@ -10,11 +10,11 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
-import { FileReadLimit } from '../../../util/api/readLimit.ts';
+import { FileReadLimit } from './fileReadLimit.ts';
 import { log } from '../../../util/api/logging.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import { TextBom } from '../../../../foundation/textBom.ts';
-import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
+import { ToolWorkspaceRoot } from '../toolWorkspaceRoot.ts';
 import { WorkspaceGuard } from '../../../util/api/workspace.ts';
 import { SelfVerifyPolicy } from '../verify/selfVerifyPolicy.ts';
 import { PatchApplier } from './patchApplier.ts';

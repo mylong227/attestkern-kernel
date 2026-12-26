@@ -18,7 +18,7 @@
 import { ENV } from '../../../../contracts/ports/config/envName.ts';
 import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
 import { log } from '../../../util/api/logging.ts';
-import { ShellInterpreter } from '../../../util/api/interpreter.ts';
+import { ShellInterpreter } from './shellInterpreter.ts';
 import type { ShellCommandPlan } from './shellCommandParser.ts';
 import { ShellCommandParser } from './shellCommandParser.ts';
 import type { ShellPolicyMode } from "./shellCommandPolicy/shellPolicyMode.ts";

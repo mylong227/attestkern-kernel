@@ -22,7 +22,8 @@ import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResul
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { egressPolicy, type EgressPolicyOptions, pinnedFetch } from '../../../security/api/egress.ts';
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
-import { HtmlToText, PdfTextExtractor } from '../../../util/api/content.ts';
+import { HtmlToText } from './htmlToText.ts';
+import { PdfTextExtractor } from './pdfTextExtractor.ts';
 import { runtimeLimits } from '../../../util/api/limits.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import type { FetchedDocument } from "./webFetchTool/fetchedDocument.ts";

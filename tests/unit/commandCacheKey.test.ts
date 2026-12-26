@@ -19,7 +19,7 @@ import { CachedApproval } from '../../src/kernel/adapters/approval/cachedApprova
 import {
   CommandCanonicalizer,
   commandCanonicalizer,
-} from '../../src/kernel/util/commandCanonicalizer.ts';
+} from '../../src/kernel/adapters/approval/commandCanonicalizer.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import type { ApprovalDecision } from '../../src/contracts/ports/runtime/approval/approvalDecision.ts';
 import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval/approvalPort.ts';

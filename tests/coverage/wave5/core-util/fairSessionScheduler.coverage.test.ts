@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { FairSessionScheduler } from '../../../../src/kernel/util/concurrency/fairSessionScheduler.ts';
-import { FairSessionSchedulerPool } from '../../../../src/kernel/util/concurrency/fairSessionSchedulerPool.ts';
+import { FairSessionSchedulerPool } from '../../../../src/kernel/composition/tools/fairSessionSchedulerPool.ts';
 import { LockError } from '../../../../src/foundation/concurrency/lockError.ts';
 
 /** 一个可手动结算的任务（用于把槽位/队列保持在确定状态）。 */

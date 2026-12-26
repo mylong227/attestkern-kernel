@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox/sandboxPort.ts';
-import { PosixShell } from '../../util/api/commands.ts';
-import { PathBoundary } from '../../util/api/boundary.ts';
+import { PosixShell } from './posixShell.ts';
+import { PathBoundary } from './pathBoundary.ts';
 
 /**
  * Linux 内核命名空间隔离后端（`unshare -rm`，A1 的无第三方依赖替代）。

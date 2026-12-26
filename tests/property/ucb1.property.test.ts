@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { Ucb1Bandit } from '../../src/kernel/util/concurrency/ucb1Bandit.ts';
+import { Ucb1Bandit } from '../../src/kernel/adapters/model/ucb1Bandit.ts';
 import { property } from './harness.ts';
 
 test('math.ucb1.cold-start：每个臂先各试一次（按下标顺序）', () => {

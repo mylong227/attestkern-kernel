@@ -8,9 +8,9 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { WorkspaceGuard } from '../../../util/api/workspace.ts';
-import { FileReadLimit } from '../../../util/api/readLimit.ts';
+import { FileReadLimit } from './fileReadLimit.ts';
 import { TextBom } from '../../../../foundation/textBom.ts';
-import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
+import { ToolWorkspaceRoot } from '../toolWorkspaceRoot.ts';
 import { TextDiffSummary } from '../../../../foundation/textDiffSummary.ts';
 import { TextThreeWayMerge } from './merge/textThreeWayMerge.ts';
 import { TextMergeConflictMessage } from './merge/textMergeConflictMessage.ts';

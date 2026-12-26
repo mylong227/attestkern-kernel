@@ -8,7 +8,7 @@
  */
 import type { Spectrum } from './spectrum.ts';
 import { Bm25Index } from '../search/bm25Index.ts';
-import { EventLoopYield } from '../util/api/scheduling.ts';
+import { EventLoopYield } from './eventLoopYield.ts';
 import { eigenSpectrum, RESONANCE_BINS } from './eigenSpectrum.ts';
 import { log } from '../util/api/logging.ts';
 import { CodeGraphIndex, type CodeGraph } from './codeGraphIndex.ts';

@@ -1,4 +1,4 @@
-import { ArrayAt } from '../../../foundation/arrayAt.ts';
+import { ArrayAt } from '../../foundation/arrayAt.ts';
 
 /**
  * @beta

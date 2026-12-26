@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import { toolResultTexts } from '../../src/kernel/util/toolResultTexts.ts';
+import { toolResultTexts } from '../../src/kernel/adapters/tool/toolResultTexts.ts';
 
 test('tool-result-texts：plan_present 文案逐字可取', () => {
   assert.equal(

@@ -1,7 +1,6 @@
-import { Shape } from '../../foundation/shape/shape.ts';
-import { TextCatalog, textCatalog } from './textCatalog.ts';
-import { bootstrapTexts } from './bootstrapTexts.ts';
-import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { bootstrapTexts, TextCatalog, textCatalog } from '../../util/api/catalog.ts';
+import { Shape } from '../../../foundation/shape/shape.ts';
+import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
 
 /**
  * 工具**结果/交互**文案目录（`defaults/tool-result-texts.json`）。

@@ -1,5 +1,5 @@
 /**
- * 覆盖补测：`util/pathLock.ts`（跨进程互斥锁）。
+ * 覆盖补测：`governance/pathLock.ts`（跨进程互斥锁）。
  *
  * 全部在真实临时目录里跑（前缀 `attestkern-cov-n-`），不 mock fs：
  * - acquire：`wx` 独占创建、懒建目录、存活持有者拒绝（fail-closed）、
@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, test, vi } from 'vitest';
 
-import { PathLock, PathLockHeldError } from '../../../../src/kernel/util/pathLock.ts';
+import { PathLock, PathLockHeldError } from '../../../../src/kernel/governance/pathLock.ts';
 
 const STALE_AGE_MS = 7 * 60 * 60 * 1000;
 

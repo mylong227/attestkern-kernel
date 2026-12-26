@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 
 import { DpapiConfig } from '../../../../src/kernel/config/dpapiConfig.ts';
-import { Dpapi } from '../../../../src/kernel/util/dpapi.ts';
+import { Dpapi } from '../../../../src/kernel/config/dpapi.ts';
 import type { FileConfig } from '../../../../src/contracts/ports/config/fileConfig.ts';
 
 const dpapi = new Dpapi();

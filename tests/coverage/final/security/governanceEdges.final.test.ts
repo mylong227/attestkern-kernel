@@ -16,7 +16,7 @@ import type {
 } from '../../../../src/contracts/ports/runtime/evolution.ts';
 import { PromotionHistoryService } from '../../../../src/kernel/governance/promotionHistoryService.ts';
 import { ProvenanceIssuer } from '../../../../src/kernel/governance/provenanceIssuer.ts';
-import { HashChain } from '../../../../src/kernel/util/hashChain.ts';
+import { HashChain } from '../../../../src/kernel/receipts/hashChain.ts';
 
 /** 台账桩：条目由用例给定，读面只回放，写面一律抛错（本用例只走只读视图）。 */
 class StubLedger implements PromotionLedgerPort {

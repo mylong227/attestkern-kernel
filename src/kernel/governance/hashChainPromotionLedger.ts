@@ -5,7 +5,7 @@
  * （DGM / OpenEvolve / ShinkaEvolve）均无「晋升可还原」语义，本台账把目标架构不变式
  * S3（无快照不晋升、无台账不生效）钉成机制。
  *
- * 链算法复用 `util/hashChain`（与审计链 / 遥测链同源算法，防口径漂移），但**语义独立**：
+ * 链算法复用 `receipts/hashChain`（与审计链 / 遥测链同源算法，防口径漂移），但**语义独立**：
  * 本链记「技能表状态变化」的操作史（snapshot / promote / rollback），与「人/系统动作」
  * 证据链（AuditSink）互不污染（ADR-0008 替代方案决策）。
  *
@@ -37,10 +37,10 @@ SkillRestorePlan,
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { DigestEquals } from '../../foundation/digestEquals.ts';
 import { DurableJsonlAppender } from '../util/api/jsonl.ts';
-import { HashChain } from '../util/api/chain.ts';
+import { HashChain } from '../receipts/hashChain.ts';
 import { JsonlLines } from '../util/api/lines.ts';
 import { log } from '../util/api/logging.ts';
-import { PathLock } from '../util/api/pathLock.ts';
+import { PathLock } from './pathLock.ts';
 import type { LedgerObserver } from "./hashChainPromotionLedger/ledgerObserver.ts";
 
 /** 链分隔符（见模块注释：与审计 NUL / 遥测空格刻意区分）。 */

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { adapterEnvironment } from '../config/api/adapterEnvironment.ts';
+import { adapterEnvironment } from './kernelEnv.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 
 /**

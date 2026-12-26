@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { HashChainPromotionLedger } from '../../../../src/kernel/governance/hashChainPromotionLedger.ts';
-import { HashChain } from '../../../../src/kernel/util/hashChain.ts';
+import { HashChain } from '../../../../src/kernel/receipts/hashChain.ts';
 import type {
   PromotionLedgerEntry,
 } from '../../../../src/contracts/ports/runtime/evolution.ts';

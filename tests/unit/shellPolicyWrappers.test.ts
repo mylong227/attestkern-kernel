@@ -10,7 +10,7 @@ import { test } from 'vitest';
 
 import { ShellCommandPolicy } from '../../src/kernel/adapters/tool/shell/shellCommandPolicy.ts';
 import { TurnDiffHooks } from '../../src/kernel/adapters/diff/turnDiffHooks.ts';
-import { ShellInterpreter } from '../../src/kernel/util/shellInterpreter.ts';
+import { ShellInterpreter } from '../../src/kernel/adapters/tool/shell/shellInterpreter.ts';
 import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
 import { ENV } from '../../src/contracts/ports/config/envName.ts';
 

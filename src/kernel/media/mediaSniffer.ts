@@ -1,4 +1,4 @@
-import { ImageProbe } from '../util/api/content.ts';
+import { ImageProbe } from './imageProbe.ts';
 import type { MediaKind } from '../../contracts/ports/media/mediaTypes/mediaKind.ts';
 import type { MediaProbeInfo } from '../../contracts/ports/media/mediaTypes/mediaProbeInfo.ts';
 

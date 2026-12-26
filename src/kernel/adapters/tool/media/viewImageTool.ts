@@ -26,9 +26,9 @@ import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResul
 import type { FileAttachment } from '../../../../contracts/ports/model/model.ts';
 import type { ImageResizeOutcome } from '../../../../contracts/ports/media/imageResizer/imageResizeOutcome.ts';
 import type { ImageResizerPort } from '../../../../contracts/ports/media/imageResizer/imageResizerPort.ts';
-import { ImageProbe } from '../../../util/api/content.ts';
+import { ImageProbe } from '../../../media/imageProbe.ts';
 import { WorkspaceGuard } from '../../../util/api/workspace.ts';
-import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
+import { ToolWorkspaceRoot } from '../toolWorkspaceRoot.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /** 单张图片的字节上限：5 MiB（base64 后约 6.7 MiB，是常见端点单图上限之内的保守值）。 */

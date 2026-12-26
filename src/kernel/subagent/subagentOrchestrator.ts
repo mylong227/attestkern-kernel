@@ -1,5 +1,5 @@
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
-import { ConcurrencyLimiter } from '../util/api/scheduling.ts';
+import { ConcurrencyLimiter } from '../autonomy/concurrencyLimiter.ts';
 import { SubagentToolScope } from './subagentToolScope.ts';
 import { log } from '../util/api/logging.ts';
 import { Id } from '../util/api/identifiers.ts';

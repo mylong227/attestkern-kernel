@@ -23,7 +23,7 @@ import { WsConnection } from '../../../../src/kernel/transport/wsConnection/wsCo
 import { JsonlRuntimeTelemetry } from '../../../../src/kernel/governance/telemetry/jsonlRuntimeTelemetry.ts';
 import { AuditChainFieldGuard } from '../../../../src/kernel/receipts/auditChainFieldGuard.ts';
 import { DurableJsonlAppender } from '../../../../src/kernel/util/durableJsonlAppender.ts';
-import { HashChain } from '../../../../src/kernel/util/hashChain.ts';
+import { HashChain } from '../../../../src/kernel/receipts/hashChain.ts';
 import type { RuntimeTelemetryInput } from '../../../../src/contracts/ports/runtime/runtimeTelemetry/runtimeTelemetryInput.ts';
 
 /** 临时目录（afterAll 统一清理）。 */

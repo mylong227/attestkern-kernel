@@ -31,7 +31,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 });
 
 import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
-import { SessionFileCodec } from '../../src/kernel/util/sessionFileCodec.ts';
+import { SessionFileCodec } from '../../src/kernel/adapters/storage/sessionFileCodec.ts';
 
 const roots: string[] = [];
 

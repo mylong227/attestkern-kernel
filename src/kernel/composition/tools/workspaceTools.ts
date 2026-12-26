@@ -12,7 +12,7 @@ import { BackgroundJobRegistry } from '../../adapters/tool/shell/backgroundJobRe
 import { ShellCommandPolicy } from '../../adapters/tool/shell/shellCommandPolicy.ts';
 import { ShellInteractiveTool } from '../../adapters/tool/shell/shellInteractiveTool.ts';
 import { ShellTool } from '../../adapters/tool/shell/shellTool.ts';
-import { FairSessionSchedulerPool } from '../../util/concurrency/fairSessionSchedulerPool.ts';
+import { FairSessionSchedulerPool } from './fairSessionSchedulerPool.ts';
 import type { SubagentPortSeed } from '../../../contracts/ports/config/subagentPortSeed.ts';
 import type { ToolPackage } from '../../adapters/tool/toolPackage.ts';
 import { ToolPackageInstaller } from '../../adapters/tool/toolPackageInstaller.ts';

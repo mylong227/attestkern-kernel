@@ -7,7 +7,7 @@ import type { FileSnapshotEntry } from '../../../contracts/ports/tool/workspaceS
 import type { WorkspaceSnapshotPort } from '../../../contracts/ports/tool/workspaceSnapshot/workspaceSnapshotPort.ts';
 import { AsyncFileLock } from '../../util/api/locks.ts';
 import { atomicFileWriter } from '../../util/api/fileAccess.ts';
-import { SessionEventValidator } from '../../util/api/sessionArchive.ts';
+import { SessionEventValidator } from './sessionEventValidator.ts';
 import { Shape } from '../../../foundation/shape/shape.ts';
 import type { CheckpointRollbackState } from './checkpointRollbackState.ts';
 import { snapshotFileIo } from './snapshotFileIo.ts';

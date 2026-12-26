@@ -14,7 +14,7 @@ import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflow
 import { SubagentEventBridge } from '../subagent/subagentEventBridge.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
 import { ToolSubset } from '../subagent/toolSubset.ts';
-import { ConcurrencyLimiter } from '../util/api/scheduling.ts';
+import { ConcurrencyLimiter } from './concurrencyLimiter.ts';
 import { log } from '../util/api/logging.ts';
 import { WorkflowLayerPolicy } from './workflowLayerPolicy.ts';
 import { WorkflowPriority } from './workflowPriority.ts';

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { AttestError, ErrorCode } from '../../src/contracts/errors/attestError.ts';
 import { AuditLog } from '../../src/kernel/receipts/auditLog.ts';
 import { AuditSegmentManifestStore } from '../../src/kernel/receipts/auditLog/auditSegmentManifestStore.ts';
-import { HashChain } from '../../src/kernel/util/hashChain.ts';
+import { HashChain } from '../../src/kernel/receipts/hashChain.ts';
 import { FileLock } from '../../src/kernel/util/concurrency/fileLock.ts';
 
 test('AuditLog：追加、重启续链、sidecar 与完整性校验', () => {

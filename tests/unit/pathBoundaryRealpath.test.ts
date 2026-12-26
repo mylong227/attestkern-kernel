@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { PathBoundary } from '../../src/kernel/util/pathBoundary.ts';
+import { PathBoundary } from '../../src/kernel/adapters/sandbox/pathBoundary.ts';
 import { ContainerSandbox } from '../../src/kernel/adapters/sandbox/containerSandbox.ts';
 import { LinuxBwrapSandbox } from '../../src/kernel/adapters/sandbox/linuxBwrapSandbox.ts';
 import { LinuxUnshareSandbox } from '../../src/kernel/adapters/sandbox/linuxUnshareSandbox.ts';

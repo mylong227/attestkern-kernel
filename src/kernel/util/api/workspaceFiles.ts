@@ -1,4 +1,2 @@
-/** 工具根目录、匹配规则与目录遍历。 */
-export { ToolWorkspaceRoot } from '../toolWorkspaceRoot.ts';
+/** 工具和上下文共用的工作区遍历。 */
 export { WorkspaceFileWalker } from '../workspaceFileWalker.ts';
-export { GlobMatcher } from '../globMatcher.ts';

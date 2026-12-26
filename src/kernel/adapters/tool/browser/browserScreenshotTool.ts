@@ -36,7 +36,7 @@ import { adapterEnvironment } from '../../../config/api/adapterEnvironment.ts';
 import { log } from '../../../util/api/logging.ts';
 import { runtimeLimits } from '../../../util/api/limits.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
-import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
+import { ToolWorkspaceRoot } from '../toolWorkspaceRoot.ts';
 import { WorkspaceGuard } from '../../../util/api/workspace.ts';
 import type {
 BrowserAvailabilityInput,

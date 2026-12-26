@@ -5,7 +5,8 @@ import type { ToolCall } from '../../../../contracts/ports/tool/tool/toolCall.ts
 import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
-import { GlobMatcher, WorkspaceFileWalker } from '../../../util/api/workspaceFiles.ts';
+import { GlobMatcher } from './globMatcher.ts';
+import { WorkspaceFileWalker } from '../../../util/api/workspaceFiles.ts';
 import { WorkspaceGuard } from '../../../util/api/workspace.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
 

@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { dirname, basename, join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
-import { PathLock } from '../../src/kernel/util/pathLock.ts';
+import { PathLock } from '../../src/kernel/governance/pathLock.ts';
 import { log } from '../../src/kernel/util/logger.ts';
 
 const roots: string[] = [];

@@ -8,7 +8,7 @@ import type { LspRange } from '../../../contracts/ports/tool/lsp/lspRange.ts';
 import type { LspServerConfig } from '../../../contracts/ports/tool/lsp/lspServerConfig.ts';
 import type { LspSymbol } from '../../../contracts/ports/tool/lsp/lspSymbol.ts';
 import type { LspWorkspaceSymbol } from '../../../contracts/ports/tool/lsp/lspWorkspaceSymbol.ts';
-import { FileReadLimit } from '../../util/api/readLimit.ts';
+import { FileReadLimit } from '../tool/fs/fileReadLimit.ts';
 import { runtimeLimits } from '../../util/api/limits.ts';
 import { LspCodeActionNormalizer } from './lspCodeActionNormalizer.ts';
 import { LspDiagnosticsCollector } from './lspDiagnosticsCollector.ts';

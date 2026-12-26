@@ -1,4 +1,4 @@
-import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
+import { ErrorCode, AttestError } from '../../../../contracts/errors/attestError.ts';
 
 /**
  * 文本文件读取上限（2026-11-07 审计 P1-27）。

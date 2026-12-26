@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-import { toolExposureLexicon } from '../../src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts';
+import { toolExposureLexicon } from '../../src/kernel/context/toolExposureLexicon/toolExposureLexicon.ts';
 import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.ts';
 
 const planner = new ToolExposurePlanner(toolExposureLexicon);

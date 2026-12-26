@@ -17,7 +17,7 @@ import { MerkleTree } from '../../foundation/merkleTree.ts';
 
 import type { SessionEvent } from '../../contracts/ports/runtime/event/sessionEvent.ts';
 import type { MerkleInclusionProof } from '../../contracts/ports/receipts/executionCertificate.ts';
-import { HashChain } from '../util/api/chain.ts';
+import { HashChain } from './hashChain.ts';
 import { Jcs } from '../../foundation/jcs.ts';
 
 /** 事件 Merkle 树（纯静态领域类：建树/证明/验证的全仓唯一实现）。 */

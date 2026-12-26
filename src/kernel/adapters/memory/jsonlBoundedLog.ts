@@ -19,7 +19,7 @@
  *   两个并发读-改-写都在对方 rename 前完成 read 时，后写者覆盖前写者（样本静默丢失）。
  */
 import { readFile } from 'node:fs/promises';
-import { atomicFileWriter } from './concurrency/atomicFileWriter.ts';
+import { atomicFileWriter } from '../../util/api/fileAccess.ts';
 
 export class JsonlBoundedLog<T> {
   /**

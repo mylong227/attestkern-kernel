@@ -6,7 +6,8 @@ import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolD
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
-import { GlobMatcher, WorkspaceFileWalker } from '../../../util/api/workspaceFiles.ts';
+import { GlobMatcher } from './globMatcher.ts';
+import { WorkspaceFileWalker } from '../../../util/api/workspaceFiles.ts';
 import { ReDoSScreen } from '../../../util/api/patternSafety.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import { TextBom } from '../../../../foundation/textBom.ts';

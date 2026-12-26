@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { Retry } from '../../src/kernel/util/concurrency/retry.ts';
-import { JsonlBoundedLog } from '../../src/kernel/util/jsonlBoundedLog.ts';
+import { JsonlBoundedLog } from '../../src/kernel/adapters/memory/jsonlBoundedLog.ts';
 import { CircuitBreaker } from '../../src/kernel/util/concurrency/circuitBreaker.ts';
 
 test('默认退避即使延迟为零也先让出当前任务', async () => {

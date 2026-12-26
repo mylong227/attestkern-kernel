@@ -14,7 +14,7 @@ import { afterAll, test } from 'vitest';
 
 import { builtinDefaults } from '../../src/kernel/util/builtinDefaults.ts';
 import { DigestEquals } from '../../src/foundation/digestEquals.ts';
-import { HashChain } from '../../src/kernel/util/hashChain.ts';
+import { HashChain } from '../../src/kernel/receipts/hashChain.ts';
 import { HarnessTexts } from '../../src/kernel/core/harnessTexts/harnessTexts.ts';
 import { harnessTextsShape } from '../../src/kernel/core/harnessTexts/harnessTextsValues.ts';
 import { SecretRedactor } from '../../src/foundation/secretRedactor.ts';

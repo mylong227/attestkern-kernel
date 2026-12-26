@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { ErrorCode, AttestError } from '../../../contracts/errors/attestError.ts';
-import { PathBoundary } from '../../util/api/boundary.ts';
+import { PathBoundary } from './pathBoundary.ts';
 
 /**
  * 沙箱可写根校验（2026-12-12 CR R4/p22-4）：`wrapCommand(command, cwd)` 的 `cwd`

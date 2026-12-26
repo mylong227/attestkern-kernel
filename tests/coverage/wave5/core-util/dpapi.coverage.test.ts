@@ -1,5 +1,5 @@
 /**
- * 覆盖补测：`src/kernel/util/dpapi.ts`（**零真实 DPAPI 调用**）。
+ * 覆盖补测：`src/kernel/config/dpapi.ts`（**零真实 DPAPI 调用**）。
  *
  * `node:child_process` 整体被替换为可编程桩：Windows 分支用 fake `spawnSync` 走成功/失败/
  * 退出码/启动错误四条路径；非 Windows 分支用 `available()` 打桩走「不可用即抛」。
@@ -15,7 +15,7 @@ const holder = vi.hoisted(() => ({ spawnSync: vi.fn() }));
 
 vi.mock('node:child_process', () => ({ spawnSync: holder.spawnSync }));
 
-import { Dpapi } from '../../../../src/kernel/util/dpapi.ts';
+import { Dpapi } from '../../../../src/kernel/config/dpapi.ts';
 import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
 
 const dpapi = new Dpapi();

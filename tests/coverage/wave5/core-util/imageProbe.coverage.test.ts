@@ -1,5 +1,5 @@
 /**
- * 覆盖补测：`src/kernel/util/imageProbe.ts`。
+ * 覆盖补测：`src/kernel/media/imageProbe.ts`。
  *
  * 既有用例只验了 PNG / 简单 JPEG；本文件逐格式补齐容器分支：GIF87a/GIF89a、
  * JPEG 的 APP 段跳过 / SOF 命中 / 无 SOF / 零长度段、WebP 的 VP8X / VP8L / VP8 / 未知块、
@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ImageProbe } from '../../../../src/kernel/util/imageProbe.ts';
+import { ImageProbe } from '../../../../src/kernel/media/imageProbe.ts';
 
 /** 构造 PNG 头（宽高写在 IHDR 的固定偏移）。 */
 const pngOf = (width: number, height: number): Buffer => {

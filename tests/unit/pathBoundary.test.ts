@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { PathBoundary } from '../../src/kernel/util/pathBoundary.ts';
+import { PathBoundary } from '../../src/kernel/adapters/sandbox/pathBoundary.ts';
 
 test('PathBoundary：兄弟目录前缀不得被判为区内', () => {
   const root = join('home', 'u', 'proj');

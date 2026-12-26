@@ -92,7 +92,7 @@
 | [Canonical.canonicalize、stableStringify](../src/foundation/canonical.ts) | 确定性地规范化模型请求，不保存会话指纹。 |
 | [Shape](../src/foundation/shape/shape.ts) | 组合结构守卫，返回值只取决于输入和显式传入的判定器。 |
 | [Crc32.of、table](../src/kernel/media/crc32.ts) | 算法使用冻结的固定多项式表，计算无共享写入。 |
-| [HashChain](../src/kernel/util/hashChain.ts) 的摘要运算和告警定义 | 摘要按输入计算，告警内容是冻结值，去重由日志实例持有。 |
+| [HashChain](../src/kernel/receipts/hashChain.ts) 的摘要运算和告警定义 | 摘要按输入计算，告警内容是冻结值，去重由日志实例持有。 |
 | [Rfc3161Verifier](../src/kernel/receipts/anchors/rfc3161Verifier.ts) 的日期、摘要和 nonce 解析 | 输入是已解析材料及显式时间。实例负责选择复核时间与组织校验。 |
 | [AuditBundles](../src/kernel/receipts/auditBundle/auditBundles.ts) 的形状守卫、链尾绑定、摘要 | 结构、链尾和规范摘要仅依赖材料。信任根及验证器由调用或实例提供。 |
 | [ReceiptAssembler.resolveOptions](../src/kernel/bootstrap/attestKernelReceipts/receiptAssembler.ts) | 布尔开关转选项只依赖参数。文件读取与签发交给实例。 |
@@ -124,7 +124,7 @@
 | [PrivateSkillSource](../src/kernel/plugin/privateSkillSource.ts) 与 [BundleCodec](../src/kernel/plugin/bundleCodec.ts) → [BundleReader](../src/kernel/plugin/bundleReader.ts) → [BundleDecoder](../src/kernel/plugin/bundleDecoder.ts) | 2.2 已分离读取与解码。私有源先检查文件大小，读包失败仍然拒绝安装。旧 `/runtime` 已删除；保留的同步方法行为由[插件运行时内部契约](../tests/integration/pluginRuntimeInternals.test.ts)核对 |
 | [InstalledPluginLoader](../src/kernel/plugin/installedPluginLoader.ts) → [PluginFiles](../src/kernel/plugin/pluginFiles.ts) 和 [PluginHost](../src/kernel/plugin/pluginHost.ts) | 2.2 已把目录探测移出启动装配。每次装载只读取一次清单原文，工作区信任仍核对原文摘要。内核装配时确定远程开关，旧 `PluginLoader` 独立调用时按调用环境决定 |
 | [RegistryTransportFactory](../src/kernel/plugin/registryTransportFactory.ts) → [RegistryTransport](../src/kernel/plugin/registryTransport.ts) | 1.8 已移除模块初始化时的环境读取。每个注册表在创建时解析一次响应上限，索引与安装复用。独立远程源以构造为界，旧静态方法以本次请求为界。 |
-| [ToolExposureLexicon](../src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts) 和 [ToolResultTexts](../src/kernel/util/toolResultTexts.ts) → [TextCatalog.load](../src/kernel/util/textCatalog.ts) → [builtinDefaults.json](../src/kernel/util/builtinDefaults.ts) | 2.4 已移除工具文案的重复缓存，词典在规划前完成加载 |
+| [ToolExposureLexicon](../src/kernel/context/toolExposureLexicon/toolExposureLexicon.ts) 和 [ToolResultTexts](../src/kernel/adapters/tool/toolResultTexts.ts) → [TextCatalog.load](../src/kernel/util/textCatalog.ts) → [builtinDefaults.json](../src/kernel/util/builtinDefaults.ts) | 2.4 已移除工具文案的重复缓存，词典在规划前完成加载 |
 | [ConfigValidation.readEnvConfig](../src/kernel/config/configError/configValidation.ts) 接收 [ConfigError](../src/kernel/config/configError.ts) 提供的环境， [ProjectInstructions](../src/kernel/context/projectInstructions.ts) → `WorkspaceGuard.resolveSafe` | 2.3 已将读取移至配置入口，2.6 已复核路径保护和加载器隔离 |
 | [AuditPacks.verifyFile](../src/kernel/receipts/auditPack/auditPacks.ts) → [AuditPackVerifier](../src/kernel/receipts/auditPack/auditPackVerifier.ts) → `ArtifactReader` | 已验证读取失败、逐次传递信任根与同步返回 |
 | [AuditBundles.build](../src/kernel/receipts/auditBundle/auditBundles.ts) 和 [Rfc3161Verifier.verify](../src/kernel/receipts/anchors/rfc3161Verifier.ts) 在缺省时取当前时间 | 2.5 已区分传入时间和实例时钟，保留纯日期解析 |
@@ -136,7 +136,7 @@
 
 | 状态 | 处理决定 |
 | --- | --- |
-| [Dpapi](../src/kernel/util/dpapi.ts) 的两张转换缓存、[McpAuthProvider](../src/protocols/mcp/mcpAuthProvider.ts) 的令牌缓存 | DPAPI 缓存只在单次配置读写内复用。MCP 缓存按连接器隔离，区分服务、用户目录和凭据摘要，保留提前 30 秒失效及容量上限 |
+| [Dpapi](../src/kernel/config/dpapi.ts) 的两张转换缓存、[McpAuthProvider](../src/protocols/mcp/mcpAuthProvider.ts) 的令牌缓存 | DPAPI 缓存只在单次配置读写内复用。MCP 缓存按连接器隔离，区分服务、用户目录和凭据摘要，保留提前 30 秒失效及容量上限 |
 | [Runtime](../src/kernel/composition/runtime.ts) 的 `fetchGuards` 与 `egressProxies`、[WorktreeOps](../src/kernel/subagent/worktreeOps.ts) 的仓库锁 | [进程 fetch 守卫](../tests/unit/networkEgressGuardInstall.test.ts)只允许一个配置安装，拒绝第二个并在释放时恢复。[代理](../tests/unit/compositionDisposeRepoMap.test.ts)按配置停止、移除并等待未完成写入，写入失败向调用方报告。工作树锁由实例持有，操作结束后释放。 |
 | 沙箱的 `live`、`pendingScripts`，以及 [ShellProcessRunner](../src/kernel/adapters/tool/shell/shellProcessRunner.ts) 的控制台策略 | 2.4 已移除两个静态集合及三个可写标志，验证退出只清理一次和控制台策略隔离 |
 | [FairSessionScheduler](../src/kernel/util/concurrency/fairSessionScheduler.ts)、[WorkspaceFileCoordinator](../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts)、[CodeReferenceGraph](../src/kernel/context/codeReferenceGraph.ts) 共享表 | 2.6 已核对独立池、最后引用和在途任务，图信号随引擎失效 |

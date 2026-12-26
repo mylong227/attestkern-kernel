@@ -1,5 +1,5 @@
 /**
- * wave5 sweep：`util/dpapi`（PowerShell 桩，不真起子进程）与 `util/imageProbe`（纯字节头解析）。
+ * wave5 sweep：`config/dpapi`（PowerShell 桩，不真起子进程）与 `media/imageProbe`（纯字节头解析）。
  */
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
@@ -34,10 +34,10 @@ vi.mock('node:child_process', () => ({
   },
 }));
 
-const { Dpapi } = await import('../../../../src/kernel/util/dpapi.ts');
+const { Dpapi } = await import('../../../../src/kernel/config/dpapi.ts');
 
 const dpapi = new Dpapi();
-const { ImageProbe } = await import('../../../../src/kernel/util/imageProbe.ts');
+const { ImageProbe } = await import('../../../../src/kernel/media/imageProbe.ts');
 
 test('dpapi：PSModulePath 归一化（去空白 / 去重 / 大小写不敏感 / 首位置顶）', () => {
   const first = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\Modules';

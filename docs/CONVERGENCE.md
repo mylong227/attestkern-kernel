@@ -2,6 +2,38 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-26 第九批结构优化
+
+第八批契约调整 `cb228f08` 已推送到 `origin/develop`，回读的远端提交与本地一致。本批按[待办顺序](OPTIMIZATION_BACKLOG.md#结构优化后续cr-2026-12-25)处理 CR-1。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。未修改依赖、锁文件或检查阈值。
+
+### 第九批改动与复核
+
+对 `src/kernel/util` 的 164 个 TS 文件，沿用[源码依赖扫描](../scripts/lib/sourceDependencies.ts)与[模块归属](../scripts/lib/moduleDependencyMatrix.ts)，从实现反向追踪到工具层以外的源码，计入类型引用、内部调用和转导出。按文件找到 32 个仅供一个模块使用的文件。再按每个入口实际导入的符号拆开核对，另找到 7 个。例如上下文和文件工具都用目录遍历，但只有文件工具使用 GlobMatcher。
+
+| 归属 | 迁回文件数 | 调用方与职责 |
+| --- | ---: | --- |
+| 工具 | 10 | [文件工具](../src/kernel/adapters/tool/fs/globTool.ts)的匹配和读取限制、工具工作区、图片探测、网页和 PDF 提取、命令解释、输出解码、结果文案 |
+| 策略与安全 | 6 | [审批](../src/kernel/adapters/approval/commandCanonicalizer.ts)的命令规范化、沙箱路径和 POSIX 命令处理 |
+| 上下文与记忆 | 6 | [工具暴露词表](../src/kernel/context/toolExposureLexicon/toolExposureLexicon.ts)、遍历时让出事件循环、记忆存储的有界日志 |
+| 审计与回执 | 5 | 审计、遥测和提升记录共用[摘要链](../src/kernel/receipts/hashChain.ts)与序列校验，提升记录的互斥锁归治理模块 |
+| 持久化 | 3 | [会话归档](../src/kernel/adapters/storage/sessionArchiveLayout.ts)的文件编解码、事件校验和存储操作队列 |
+| 启动与装配 | 3 | [配置凭据转换](../src/kernel/config/dpapi.ts)、工作区标识和工具调度器池 |
+| 宿主协议 | 2 | [工作台宿主](../src/kernel/composition/workbenchHostFactory.ts)的端口选择与探测 |
+| 扩展与自主任务 | 2 | 工作流、子任务、调度器和工作进程使用的[并发限制](../src/kernel/autonomy/concurrencyLimiter.ts)与并行映射 |
+| 模型访问 | 2 | [模型路由](../src/kernel/adapters/model/modelRouter.ts)的 UCB1 选择器及统计类型 |
+
+- 移出 39 个文件，撤销 16 个转发入口。工具与上下文通过[文案入口](../src/kernel/util/api/catalog.ts)共用加载和校验。评测与自主任务使用同一个[验证命令入口](../src/kernel/util/api/verifyCommand.ts)。[入口清单](../scripts/lib/moduleInterfaces.ts)同步移除旧工具层对核心策略、投影和消息入口的访问权限。
+- 剩余 110 个文件中，69 个实现或配套类型由两个及以上模块使用，27 个是具名入口。另有 14 个文件属于 7 组仅发现测试引用的实现及类型，分别为工作区安全读取、重试、JSON 对象文件、本地日期、媒体类型、可移植路径和分位数估计。按[接线记录](WIRING.md#2-零入边处置)保留。未核实仓外直接导入内部路径的情形。
+- [依赖矩阵](ARCHITECTURE.md)中，公共工具层与核心双向运行时及类型引用均为 0。工具、策略与安全、审计与回执对公共工具层的运行时引用分别从 139、36、33 降至 112、25、23。调度器池迁回组合根后，组合根多了一条对共享调度器选项的类型引用。
+- **后续顺序**为 CR-2 的[25 个可调字段](CONFIG_OWNERSHIP.md#sdk-可调字段的复核范围)，先复核其中 10 个安全项。之后处理 CR-3 的[文件工具和自主任务测试](#第七批改动与复核)，再复核 CR-8 的[4 个平台适配器](STATIC_REVIEW.md#保留的-4-个平台适配器)和[316 条覆盖率豁免](adr/ADR-008-coverage-evidence.md#豁免与后续调整)。阶段 6.3 仍需[连续 2 至 3 个真实功能或扩展 PR](#真实功能-pr-复核)，不把本轮结构调整计作样本。
+
+### 第九批验证
+
+- 原工程两组 `npm test --` 在各自迁移前后均退出 0。首组 46 个文件的 369 项全部通过。第二组 20 个文件中 245 项通过，1 项仅 Linux 运行。两组有重叠，未合计用例数。
+- 首次 `node scripts/v8IgnoreIndex.ts` 退出 1。拆分网页提取导入后原有分支从第 184 行移至第 185 行。复核后用 `node scripts/v8IgnoreIndex.ts --update` 同步位置，复查退出 0。后续匹配器导入拆分使 grep 的 4 条记录各后移一行。沙箱路径校验的原有记录与 Windows 凭据子进程的许可路径随文件迁移，豁免总量仍为 316 条。`npm run arch:update` 和 `npm run docs:modules` 均退出 0。
+- 原工程 `npm run verify` 八个阶段整链退出码 0。75 项一致性检查和 16 个真实变异均通过。运行时环、含类型的文件环、跨层违规和核心对具体实现的直接依赖均为 0。13 个公开入口、594 个符号、2450 条声明与快照一致。
+- 1111 个测试文件全部通过，8053 项通过，3 项按原有平台和原生模块条件跳过。9 个文件的 24 项压力测试全部通过，200 步用例耗时 9662 毫秒。语句覆盖率 99.40%、分支 98.05%、行 99.63%、函数 99.00%（9034/9125），与第八批一致。
+
 ## 2026-12-26 第八批结构优化
 
 第七批调度修复 `f4912fa6` 和测试改动 `92965ebc` 已推送到 `origin/develop`，回读的远端提交与本地一致。本批以 `92965ebc` 为基线，完成 CR-4 剩余的契约复核。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。未改动依赖、锁文件、覆盖率阈值或豁免。

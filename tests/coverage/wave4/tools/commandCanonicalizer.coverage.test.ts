@@ -1,5 +1,5 @@
 /**
- * 覆盖补测：`util/commandCanonicalizer.ts`（命令规范化 / 无损审批缓存键）。
+ * 覆盖补测：`adapters/approval/commandCanonicalizer.ts`（命令规范化 / 无损审批缓存键）。
  *
  * 纯字符串运算，不执行任何命令、不碰文件系统：
  * - `tokenizeShell`：引号（单/双/未闭合）、反斜杠转义（含行尾）、空白折叠；
@@ -18,7 +18,7 @@ import {
   POWERSHELL_SCRIPT_MARKER,
   SHELL_SCRIPT_MARKER,
   commandCanonicalizer,
-} from '../../../../src/kernel/util/commandCanonicalizer.ts';
+} from '../../../../src/kernel/adapters/approval/commandCanonicalizer.ts';
 
 const plain = (): CommandCanonicalizer => new CommandCanonicalizer();
 

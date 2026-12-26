@@ -10,8 +10,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { HtmlToText } from '../../src/kernel/util/htmlToText.ts';
-import { PdfTextExtractor } from '../../src/kernel/util/pdfTextExtractor.ts';
+import { HtmlToText } from '../../src/kernel/adapters/tool/web/htmlToText.ts';
+import { PdfTextExtractor } from '../../src/kernel/adapters/tool/web/pdfTextExtractor.ts';
 
 /** 畸形输入规模：超线性实现在这个量级必然超时（平方级 ≈ 4×10^10 步）。 */
 const SIZE = 200_000;

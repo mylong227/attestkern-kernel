@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { AsyncChildProcess } from '../../../../src/kernel/util/asyncChildProcess.ts';
-import { SessionFileCodec } from '../../../../src/kernel/util/sessionFileCodec.ts';
+import { SessionFileCodec } from '../../../../src/kernel/adapters/storage/sessionFileCodec.ts';
 
 const NODE = process.execPath;
 

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { JsonlBoundedLog } from '../../src/kernel/util/jsonlBoundedLog.ts';
+import { JsonlBoundedLog } from '../../src/kernel/adapters/memory/jsonlBoundedLog.ts';
 import { HashChainPromotionLedger } from '../../src/kernel/governance/hashChainPromotionLedger.ts';
 import { DurableJsonlAppender } from '../../src/kernel/util/durableJsonlAppender.ts';
 

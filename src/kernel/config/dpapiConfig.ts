@@ -1,5 +1,5 @@
 import { ErrorMessage } from '../../foundation/errorMessage.ts';
-import { Dpapi } from '../util/api/windowsProtection.ts';
+import { Dpapi } from './dpapi.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 

@@ -10,19 +10,19 @@
  * - `tool/memory/longTermMemoryTools.ts`（记住 / 回忆工具聚合桶）
  * - `tool/lsp/lspTools.ts`（LSP 工具族聚合桶）
  * - `tool/verify/**` 的 deps / options / 类型定义
- * - `util/pathLock/pathLockInfo.ts`、`util/commandCanonicalizer/*`、`util/verifyCommandRunner/*`
+ * - `governance/pathLock/pathLockInfo.ts`、`adapters/approval/commandCanonicalizer/*`、`util/verifyCommandRunner/*`
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 // 侧效用静态导入：让纯类型模块在模块图求值阶段真正被加载（动态 import 变量路径在
 // 部分 V8 覆盖率口径下不计入，静态副作用导入可稳定把 0% 翻成 100%）。
-import '../../../../src/kernel/util/pathLock/pathLockInfo.ts';
+import '../../../../src/kernel/governance/pathLock/pathLockInfo.ts';
 import '../../../../src/kernel/util/verifyCommandRunner/outputState.ts';
 import '../../../../src/kernel/util/verifyCommandRunner/verifyCommandOutcome.ts';
-import '../../../../src/kernel/util/commandCanonicalizer/shellAtom.ts';
-import '../../../../src/kernel/util/commandCanonicalizer/shellAtomMode.ts';
-import '../../../../src/kernel/util/commandCanonicalizer/shellWord.ts';
+import '../../../../src/kernel/adapters/approval/commandCanonicalizer/shellAtom.ts';
+import '../../../../src/kernel/adapters/approval/commandCanonicalizer/shellAtomMode.ts';
+import '../../../../src/kernel/adapters/approval/commandCanonicalizer/shellWord.ts';
 import '../../../../src/kernel/util/asyncChildProcess/runProcessOptions.ts';
 
 const TYPE_ONLY_MODULES = [
@@ -39,10 +39,10 @@ const TYPE_ONLY_MODULES = [
   '../../../../src/kernel/adapters/tool/verify/testCommandNarrower/narrowingRule.ts',
   '../../../../src/kernel/adapters/tool/verify/verdictTracer/verdictTracerWiring.ts',
   '../../../../src/kernel/adapters/tool/verify/turnEndCompletionGate/turnEndCompletionGateDeps.ts',
-  '../../../../src/kernel/util/pathLock/pathLockInfo.ts',
-  '../../../../src/kernel/util/commandCanonicalizer/shellAtom.ts',
-  '../../../../src/kernel/util/commandCanonicalizer/shellAtomMode.ts',
-  '../../../../src/kernel/util/commandCanonicalizer/shellWord.ts',
+  '../../../../src/kernel/governance/pathLock/pathLockInfo.ts',
+  '../../../../src/kernel/adapters/approval/commandCanonicalizer/shellAtom.ts',
+  '../../../../src/kernel/adapters/approval/commandCanonicalizer/shellAtomMode.ts',
+  '../../../../src/kernel/adapters/approval/commandCanonicalizer/shellWord.ts',
   '../../../../src/kernel/util/verifyCommandRunner/outputState.ts',
   '../../../../src/kernel/util/verifyCommandRunner/verifyCommandOutcome.ts',
   '../../../../src/kernel/util/asyncChildProcess/runProcessOptions.ts',

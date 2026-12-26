@@ -7,8 +7,8 @@ import { test } from 'vitest';
 
 import { McpCtaContext } from '../../src/kernel/composition/mcpCtaContext.ts';
 import { NoopMcpCtaContext } from '../../src/contracts/ports/mcp/noopMcpCtaContext.ts';
-import { SafePort } from '../../src/kernel/util/safePort.ts';
-import { SafePortProbe } from '../../src/kernel/util/safePortProbe.ts';
+import { SafePort } from '../../src/kernel/workbench/safePort.ts';
+import { SafePortProbe } from '../../src/kernel/workbench/safePortProbe.ts';
 import { MCP_CTX_ISOLATION_HEADER } from '../../src/contracts/ports/mcp/mcpProtocolTypes.ts';
 
 test('McpCtaContext：并发 async 上下文互不串台', async () => {

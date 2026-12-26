@@ -7,7 +7,7 @@ import type { ToolContext } from '../../../../contracts/ports/tool/tool/toolCont
 import type { ToolDefinition } from '../../../../contracts/ports/tool/tool/toolDefinition.ts';
 import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResult.ts';
 import { WorkspaceGuard } from '../../../util/api/workspace.ts';
-import { ToolWorkspaceRoot } from '../../../util/api/workspaceFiles.ts';
+import { ToolWorkspaceRoot } from '../toolWorkspaceRoot.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
 
 /** 草图目录（相对工作区，与 `.attestkern/sessions` 同约定）。 */

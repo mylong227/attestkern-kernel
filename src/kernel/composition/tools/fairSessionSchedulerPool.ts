@@ -1,4 +1,4 @@
-import { FairSessionScheduler, type FairSessionSchedulerOptions } from './fairSessionScheduler.ts';
+import { FairSessionScheduler, type FairSessionSchedulerOptions } from '../../util/api/scheduling.ts';
 
 /** 相同资源名在同一池内共用调度器。运行或排队中的任务始终使用原调度器。 */
 export class FairSessionSchedulerPool {

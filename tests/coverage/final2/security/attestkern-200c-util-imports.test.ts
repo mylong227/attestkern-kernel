@@ -6,26 +6,26 @@ import * as mod2 from '../../../../src/kernel/util/asyncChildProcess.ts';
 import * as mod3 from '../../../../src/kernel/util/asyncChildProcess/runProcessOptions.ts';
 import * as mod4 from '../../../../src/kernel/util/asyncChildProcess/spawnSyncLikeResult.ts';
 import * as mod5 from '../../../../src/kernel/util/asyncChildProcess/spawnSyncLikeUtf8Result.ts';
-import * as mod6 from '../../../../src/kernel/util/async/eventLoopYield.ts';
+import * as mod6 from '../../../../src/kernel/context/eventLoopYield.ts';
 import * as mod7 from '../../../../src/kernel/util/bootstrapTexts.ts';
 import * as mod8 from '../../../../src/foundation/budgetedKnapsack.ts';
 import * as mod9 from '../../../../src/foundation/budgetedKnapsack/knapsackItem.ts';
 import * as mod10 from '../../../../src/foundation/budgetedKnapsack/knapsackSelection.ts';
 import * as mod11 from '../../../../src/kernel/util/builtinDefaults.ts';
 import * as mod13 from '../../../../src/foundation/canonicalOrder.ts';
-import * as mod14 from '../../../../src/kernel/util/commandCanonicalizer.ts';
-import * as mod15 from '../../../../src/kernel/util/commandCanonicalizer/shellAtom.ts';
-import * as mod16 from '../../../../src/kernel/util/commandCanonicalizer/shellAtomMode.ts';
-import * as mod17 from '../../../../src/kernel/util/commandCanonicalizer/shellWord.ts';
+import * as mod14 from '../../../../src/kernel/adapters/approval/commandCanonicalizer.ts';
+import * as mod15 from '../../../../src/kernel/adapters/approval/commandCanonicalizer/shellAtom.ts';
+import * as mod16 from '../../../../src/kernel/adapters/approval/commandCanonicalizer/shellAtomMode.ts';
+import * as mod17 from '../../../../src/kernel/adapters/approval/commandCanonicalizer/shellWord.ts';
 import * as mod18 from '../../../../src/kernel/util/concurrency/asyncFileLock.ts';
-import * as mod19 from '../../../../src/kernel/util/concurrency/asyncOperationQueue.ts';
+import * as mod19 from '../../../../src/kernel/adapters/storage/asyncOperationQueue.ts';
 import * as mod20 from '../../../../src/kernel/util/concurrency/atomicFileWriter.ts';
 import * as mod21 from '../../../../src/kernel/util/concurrency/atomicFileWriter/atomicWriteOptions.ts';
 import * as mod22 from '../../../../src/kernel/util/concurrency/circuitBreaker.ts';
 import * as mod23 from '../../../../src/kernel/util/concurrency/circuitBreaker/circuitBreakerOptions.ts';
 import * as mod24 from '../../../../src/kernel/util/concurrency/circuitBreaker/circuitSnapshot.ts';
 import * as mod25 from '../../../../src/kernel/util/concurrency/circuitBreaker/circuitState.ts';
-import * as mod26 from '../../../../src/kernel/util/concurrency/concurrencyLimiter.ts';
+import * as mod26 from '../../../../src/kernel/autonomy/concurrencyLimiter.ts';
 import * as mod27 from '../../../../src/kernel/util/concurrency/fairSessionScheduler.ts';
 import * as mod28 from '../../../../src/kernel/util/concurrency/fairSessionScheduler/fairRunOptions.ts';
 import * as mod29 from '../../../../src/kernel/util/concurrency/fairSessionScheduler/fairSchedulerStats.ts';
@@ -44,16 +44,16 @@ import * as mod41 from '../../../../src/foundation/concurrency/keyedReadWriteLoc
 import * as mod42 from '../../../../src/foundation/concurrency/keyedReadWriteLock/waiter.ts';
 import * as mod43 from '../../../../src/kernel/util/concurrency/lockCompromisedError.ts';
 import * as mod44 from '../../../../src/foundation/concurrency/lockError.ts';
-import * as mod45 from '../../../../src/kernel/util/concurrency/parallelMap.ts';
+import * as mod45 from '../../../../src/kernel/autonomy/parallelMap.ts';
 import * as mod47 from '../../../../src/foundation/concurrency/pendingRequests/pendingEntry.ts';
 import * as mod48 from '../../../../src/kernel/util/concurrency/retry.ts';
 import * as mod49 from '../../../../src/kernel/util/concurrency/retry/backoffParams.ts';
 import * as mod50 from '../../../../src/kernel/util/concurrency/retry/retryOptions.ts';
-import * as mod51 from '../../../../src/kernel/util/concurrency/ucb1Bandit.ts';
-import * as mod52 from '../../../../src/kernel/util/concurrency/ucb1Bandit/ucb1ArmStats.ts';
+import * as mod51 from '../../../../src/kernel/adapters/model/ucb1Bandit.ts';
+import * as mod52 from '../../../../src/kernel/adapters/model/ucb1Bandit/ucb1ArmStats.ts';
 import * as mod53 from '../../../../src/kernel/util/concurrency/workerEntryUrl.ts';
 import * as mod54 from '../../../../src/foundation/digestEquals.ts';
-import * as mod55 from '../../../../src/kernel/util/dpapi.ts';
+import * as mod55 from '../../../../src/kernel/config/dpapi.ts';
 import * as mod56 from '../../../../src/kernel/util/durableJsonlAppender.ts';
 import * as mod57 from '../../../../src/kernel/util/durableJsonlAppender/durableAppendOptions.ts';
 import * as mod58 from '../../../../src/kernel/util/durableJsonlAppender/tornTailReport.ts';
@@ -63,8 +63,8 @@ import * as mod61 from '../../../../src/kernel/util/endpointDefaults.ts';
 import * as mod62 from '../../../../src/kernel/util/endpointDefaults/modelAdapterDefaults.ts';
 import * as mod63 from '../../../../src/kernel/util/endpointDefaults/serviceEndpointDefaults.ts';
 import * as mod65 from '../../../../src/foundation/fileErrorCode.ts';
-import * as mod66 from '../../../../src/kernel/util/fileReadLimit.ts';
-import * as mod67 from '../../../../src/kernel/util/globMatcher.ts';
+import * as mod66 from '../../../../src/kernel/adapters/tool/fs/fileReadLimit.ts';
+import * as mod67 from '../../../../src/kernel/adapters/tool/fs/globMatcher.ts';
 import * as mod69 from '../../../../src/kernel/core/harnessTexts/checklistTextKey.ts';
 import * as mod70 from '../../../../src/kernel/core/harnessTexts/compactionTextKey.ts';
 import * as mod71 from '../../../../src/kernel/core/harnessTexts/completionTextKey.ts';
@@ -84,14 +84,14 @@ import * as mod85 from '../../../../src/kernel/core/harnessTexts/reviewTextKey.t
 import * as mod86 from '../../../../src/kernel/core/harnessTexts/runtimeTextKey.ts';
 import * as mod87 from '../../../../src/kernel/core/harnessTexts/syntheticMessagesTextKey.ts';
 import * as mod88 from '../../../../src/kernel/core/harnessTexts/workflowTextKey.ts';
-import * as mod89 from '../../../../src/kernel/util/hashChain.ts';
-import * as mod90 from '../../../../src/kernel/util/htmlToText.ts';
+import * as mod89 from '../../../../src/kernel/receipts/hashChain.ts';
+import * as mod90 from '../../../../src/kernel/adapters/tool/web/htmlToText.ts';
 import * as mod91 from '../../../../src/kernel/util/id.ts';
-import * as mod92 from '../../../../src/kernel/util/imageProbe.ts';
-import * as mod93 from '../../../../src/kernel/util/imageProbe/imageInfo.ts';
+import * as mod92 from '../../../../src/kernel/media/imageProbe.ts';
+import * as mod93 from '../../../../src/kernel/media/imageProbe/imageInfo.ts';
 import * as mod94 from '../../../../src/foundation/ipAddress.ts';
 import * as mod95 from '../../../../src/kernel/util/jsonObjectFile.ts';
-import * as mod96 from '../../../../src/kernel/util/jsonlBoundedLog.ts';
+import * as mod96 from '../../../../src/kernel/adapters/memory/jsonlBoundedLog.ts';
 import * as mod97 from '../../../../src/kernel/util/jsonlLines.ts';
 import * as mod98 from '../../../../src/foundation/lcsTable.ts';
 import * as mod99 from '../../../../src/kernel/util/localDay.ts';
@@ -101,15 +101,15 @@ import * as mod102 from '../../../../src/kernel/util/logger/logSink.ts';
 import * as mod103 from '../../../../src/kernel/util/mimeType.ts';
 import * as mod104 from '../../../../src/foundation/modelFinishReasons.ts';
 import * as mod105 from '../../../../src/kernel/util/attestHome.ts';
-import * as mod106 from '../../../../src/kernel/util/outputDecoder.ts';
-import * as mod107 from '../../../../src/kernel/util/pathBoundary.ts';
-import * as mod108 from '../../../../src/kernel/util/pathLock.ts';
-import * as mod109 from '../../../../src/kernel/util/pathLock/pathLockHeldError.ts';
-import * as mod110 from '../../../../src/kernel/util/pathLock/pathLockInfo.ts';
+import * as mod106 from '../../../../src/kernel/adapters/tool/shell/outputDecoder.ts';
+import * as mod107 from '../../../../src/kernel/adapters/sandbox/pathBoundary.ts';
+import * as mod108 from '../../../../src/kernel/governance/pathLock.ts';
+import * as mod109 from '../../../../src/kernel/governance/pathLock/pathLockHeldError.ts';
+import * as mod110 from '../../../../src/kernel/governance/pathLock/pathLockInfo.ts';
 import * as mod111 from '../../../../src/kernel/util/pathTraversalError.ts';
-import * as mod112 from '../../../../src/kernel/util/pdfTextExtractor.ts';
+import * as mod112 from '../../../../src/kernel/adapters/tool/web/pdfTextExtractor.ts';
 import * as mod113 from '../../../../src/kernel/util/portablePath.ts';
-import * as mod114 from '../../../../src/kernel/util/posixShell.ts';
+import * as mod114 from '../../../../src/kernel/adapters/sandbox/posixShell.ts';
 import * as mod115 from '../../../../src/kernel/util/quantileSketch.ts';
 import * as mod116 from '../../../../src/kernel/util/quantileSketch/quantileTuple.ts';
 import * as mod117 from '../../../../src/kernel/util/reDoSScreen.ts';
@@ -126,11 +126,11 @@ import * as mod129 from '../../../../src/kernel/config/schema/runtimeLimitsSchem
 import * as mod130 from '../../../../src/contracts/ports/config/runtimeLimits/limitBound.ts';
 import * as mod131 from '../../../../src/contracts/ports/config/runtimeLimits/limitSection.ts';
 import * as mod132 from '../../../../src/contracts/ports/config/runtimeLimits/limitEntry.ts';
-import * as mod133 from '../../../../src/kernel/util/safePort.ts';
+import * as mod133 from '../../../../src/kernel/workbench/safePort.ts';
 import * as mod135 from '../../../../src/kernel/adapters/storage/sessionArchiveLayout.ts';
 import * as mod136 from '../../../../src/kernel/adapters/storage/sessionArchiveLayout/archiveMoveResult.ts';
-import * as mod137 from '../../../../src/kernel/util/sessionEventValidator.ts';
-import * as mod138 from '../../../../src/kernel/util/sessionFileCodec.ts';
+import * as mod137 from '../../../../src/kernel/adapters/storage/sessionEventValidator.ts';
+import * as mod138 from '../../../../src/kernel/adapters/storage/sessionFileCodec.ts';
 import * as mod139 from '../../../../src/kernel/adapters/storage/sessionSummaryBuilder.ts';
 import * as mod140 from '../../../../src/kernel/adapters/storage/sessionSummaryBuilder/sessionSummary.ts';
 import * as mod141 from '../../../../src/kernel/adapters/storage/sessionSummaryBuilder/summaryEvent.ts';
@@ -150,10 +150,10 @@ import * as mod158 from '../../../../src/kernel/adapters/tool/fs/merge/mergeHunk
 import * as mod159 from '../../../../src/kernel/adapters/tool/fs/merge/textMergeConflict.ts';
 import * as mod160 from '../../../../src/kernel/adapters/tool/fs/merge/textMergeResult.ts';
 import * as mod161 from '../../../../src/kernel/core/turn/tokenCount.ts';
-import * as mod162 from '../../../../src/kernel/util/toolResultTexts.ts';
+import * as mod162 from '../../../../src/kernel/adapters/tool/toolResultTexts.ts';
 import * as mod163 from '../../../../src/kernel/util/toolRoundSanitizer.ts';
 import * as mod164 from '../../../../src/kernel/util/toolTexts.ts';
-import * as mod165 from '../../../../src/kernel/util/toolWorkspaceRoot.ts';
+import * as mod165 from '../../../../src/kernel/adapters/tool/toolWorkspaceRoot.ts';
 import * as mod166 from '../../../../src/foundation/unifiedDiff.ts';
 import * as mod167 from '../../../../src/foundation/unifiedDiff/diffHunk.ts';
 import * as mod168 from '../../../../src/foundation/unifiedDiff/diffOp.ts';
@@ -164,7 +164,7 @@ import * as mod172 from '../../../../src/kernel/util/workspaceFileWalker.ts';
 import * as mod173 from '../../../../src/kernel/util/workspaceFileWalker/workspaceWalkOptions.ts';
 import * as mod174 from '../../../../src/kernel/util/workspaceFileWalker/workspaceWalkResult.ts';
 import * as mod175 from '../../../../src/kernel/util/workspaceGuard.ts';
-import * as mod176 from '../../../../src/kernel/util/workspaceIdentity.ts';
+import * as mod176 from '../../../../src/kernel/composition/workspaceIdentity.ts';
 
 /**
  * 覆盖率探针：静态加载 `src/kernel/util` 全量模块，生成精确未覆盖行/分支地图。
@@ -177,26 +177,26 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/asyncChildProcess/runProcessOptions.ts', mod3],
   ['util/asyncChildProcess/spawnSyncLikeResult.ts', mod4],
   ['util/asyncChildProcess/spawnSyncLikeUtf8Result.ts', mod5],
-  ['util/async/eventLoopYield.ts', mod6],
+  ['context/eventLoopYield.ts', mod6],
   ['util/bootstrapTexts.ts', mod7],
   ['util/budgetedKnapsack.ts', mod8],
   ['util/budgetedKnapsack/knapsackItem.ts', mod9],
   ['util/budgetedKnapsack/knapsackSelection.ts', mod10],
   ['util/builtinDefaults.ts', mod11],
   ['util/canonicalOrder.ts', mod13],
-  ['util/commandCanonicalizer.ts', mod14],
-  ['util/commandCanonicalizer/shellAtom.ts', mod15],
-  ['util/commandCanonicalizer/shellAtomMode.ts', mod16],
-  ['util/commandCanonicalizer/shellWord.ts', mod17],
+  ['adapters/approval/commandCanonicalizer.ts', mod14],
+  ['adapters/approval/commandCanonicalizer/shellAtom.ts', mod15],
+  ['adapters/approval/commandCanonicalizer/shellAtomMode.ts', mod16],
+  ['adapters/approval/commandCanonicalizer/shellWord.ts', mod17],
   ['util/concurrency/asyncFileLock.ts', mod18],
-  ['util/concurrency/asyncOperationQueue.ts', mod19],
+  ['adapters/storage/asyncOperationQueue.ts', mod19],
   ['util/concurrency/atomicFileWriter.ts', mod20],
   ['util/concurrency/atomicFileWriter/atomicWriteOptions.ts', mod21],
   ['util/concurrency/circuitBreaker.ts', mod22],
   ['util/concurrency/circuitBreaker/circuitBreakerOptions.ts', mod23],
   ['util/concurrency/circuitBreaker/circuitSnapshot.ts', mod24],
   ['util/concurrency/circuitBreaker/circuitState.ts', mod25],
-  ['util/concurrency/concurrencyLimiter.ts', mod26],
+  ['autonomy/concurrencyLimiter.ts', mod26],
   ['util/concurrency/fairSessionScheduler.ts', mod27],
   ['util/concurrency/fairSessionScheduler/fairRunOptions.ts', mod28],
   ['util/concurrency/fairSessionScheduler/fairSchedulerStats.ts', mod29],
@@ -215,16 +215,16 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/concurrency/keyedReadWriteLock/waiter.ts', mod42],
   ['util/concurrency/lockCompromisedError.ts', mod43],
   ['util/concurrency/lockError.ts', mod44],
-  ['util/concurrency/parallelMap.ts', mod45],
+  ['autonomy/parallelMap.ts', mod45],
   ['src/foundation/concurrency/pendingRequests/pendingEntry.ts', mod47],
   ['util/concurrency/retry.ts', mod48],
   ['util/concurrency/retry/backoffParams.ts', mod49],
   ['util/concurrency/retry/retryOptions.ts', mod50],
-  ['util/concurrency/ucb1Bandit.ts', mod51],
-  ['util/concurrency/ucb1Bandit/ucb1ArmStats.ts', mod52],
+  ['adapters/model/ucb1Bandit.ts', mod51],
+  ['adapters/model/ucb1Bandit/ucb1ArmStats.ts', mod52],
   ['util/concurrency/workerEntryUrl.ts', mod53],
   ['util/digestEquals.ts', mod54],
-  ['util/dpapi.ts', mod55],
+  ['config/dpapi.ts', mod55],
   ['util/durableJsonlAppender.ts', mod56],
   ['util/durableJsonlAppender/durableAppendOptions.ts', mod57],
   ['util/durableJsonlAppender/tornTailReport.ts', mod58],
@@ -234,8 +234,8 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/endpointDefaults/modelAdapterDefaults.ts', mod62],
   ['util/endpointDefaults/serviceEndpointDefaults.ts', mod63],
   ['util/fileErrorCode.ts', mod65],
-  ['util/fileReadLimit.ts', mod66],
-  ['util/globMatcher.ts', mod67],
+  ['adapters/tool/fs/fileReadLimit.ts', mod66],
+  ['adapters/tool/fs/globMatcher.ts', mod67],
   ['util/harnessTexts/checklistTextKey.ts', mod69],
   ['util/harnessTexts/compactionTextKey.ts', mod70],
   ['util/harnessTexts/completionTextKey.ts', mod71],
@@ -255,14 +255,14 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/harnessTexts/runtimeTextKey.ts', mod86],
   ['util/harnessTexts/syntheticMessagesTextKey.ts', mod87],
   ['util/harnessTexts/workflowTextKey.ts', mod88],
-  ['util/hashChain.ts', mod89],
-  ['util/htmlToText.ts', mod90],
+  ['receipts/hashChain.ts', mod89],
+  ['adapters/tool/web/htmlToText.ts', mod90],
   ['util/id.ts', mod91],
-  ['util/imageProbe.ts', mod92],
-  ['util/imageProbe/imageInfo.ts', mod93],
+  ['media/imageProbe.ts', mod92],
+  ['media/imageProbe/imageInfo.ts', mod93],
   ['util/ipAddress.ts', mod94],
   ['util/jsonObjectFile.ts', mod95],
-  ['util/jsonlBoundedLog.ts', mod96],
+  ['adapters/memory/jsonlBoundedLog.ts', mod96],
   ['util/jsonlLines.ts', mod97],
   ['util/lcsTable.ts', mod98],
   ['util/localDay.ts', mod99],
@@ -272,15 +272,15 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/mimeType.ts', mod103],
   ['util/modelFinishReasons.ts', mod104],
   ['util/attestHome.ts', mod105],
-  ['util/outputDecoder.ts', mod106],
-  ['util/pathBoundary.ts', mod107],
-  ['util/pathLock.ts', mod108],
-  ['util/pathLock/pathLockHeldError.ts', mod109],
-  ['util/pathLock/pathLockInfo.ts', mod110],
+  ['adapters/tool/shell/outputDecoder.ts', mod106],
+  ['adapters/sandbox/pathBoundary.ts', mod107],
+  ['governance/pathLock.ts', mod108],
+  ['governance/pathLock/pathLockHeldError.ts', mod109],
+  ['governance/pathLock/pathLockInfo.ts', mod110],
   ['util/pathTraversalError.ts', mod111],
-  ['util/pdfTextExtractor.ts', mod112],
+  ['adapters/tool/web/pdfTextExtractor.ts', mod112],
   ['util/portablePath.ts', mod113],
-  ['util/posixShell.ts', mod114],
+  ['adapters/sandbox/posixShell.ts', mod114],
   ['util/quantileSketch.ts', mod115],
   ['util/quantileSketch/quantileTuple.ts', mod116],
   ['util/reDoSScreen.ts', mod117],
@@ -297,11 +297,11 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/runtimeLimitsSchema/limitBound.ts', mod130],
   ['util/runtimeLimitsSchema/limitSection.ts', mod131],
   ['util/runtimeLimits/limitEntry.ts', mod132],
-  ['util/safePort.ts', mod133],
+  ['workbench/safePort.ts', mod133],
   ['adapters/storage/sessionArchiveLayout.ts', mod135],
   ['adapters/storage/sessionArchiveLayout/archiveMoveResult.ts', mod136],
-  ['util/sessionEventValidator.ts', mod137],
-  ['util/sessionFileCodec.ts', mod138],
+  ['adapters/storage/sessionEventValidator.ts', mod137],
+  ['adapters/storage/sessionFileCodec.ts', mod138],
   ['adapters/storage/sessionSummaryBuilder.ts', mod139],
   ['adapters/storage/sessionSummaryBuilder/sessionSummary.ts', mod140],
   ['adapters/storage/sessionSummaryBuilder/summaryEvent.ts', mod141],
@@ -321,10 +321,10 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['adapters/tool/fs/merge/textMergeConflict.ts', mod159],
   ['adapters/tool/fs/merge/textMergeResult.ts', mod160],
   ['util/tokenCount.ts', mod161],
-  ['util/toolResultTexts.ts', mod162],
+  ['adapters/tool/toolResultTexts.ts', mod162],
   ['util/toolRoundSanitizer.ts', mod163],
   ['util/toolTexts.ts', mod164],
-  ['util/toolWorkspaceRoot.ts', mod165],
+  ['adapters/tool/toolWorkspaceRoot.ts', mod165],
   ['util/unifiedDiff.ts', mod166],
   ['util/unifiedDiff/diffHunk.ts', mod167],
   ['util/unifiedDiff/diffOp.ts', mod168],
@@ -335,7 +335,7 @@ const MODULES: readonly (readonly [string, object])[] = [
   ['util/workspaceFileWalker/workspaceWalkOptions.ts', mod173],
   ['util/workspaceFileWalker/workspaceWalkResult.ts', mod174],
   ['util/workspaceGuard.ts', mod175],
-  ['util/workspaceIdentity.ts', mod176],
+  ['composition/workspaceIdentity.ts', mod176],
 ];
 
 describe('attestkern-200c util import harness', () => {

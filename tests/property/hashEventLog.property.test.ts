@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { HashChain } from '../../src/kernel/util/hashChain.ts';
+import { HashChain } from '../../src/kernel/receipts/hashChain.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event/sessionEvent.ts';
 import { property } from './harness.ts';

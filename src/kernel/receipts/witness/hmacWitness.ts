@@ -1,4 +1,4 @@
-import { HashChain } from '../../util/api/chain.ts';
+import { HashChain } from '../hashChain.ts';
 import type { WitnessAttestation } from '../../../contracts/ports/receipts/witnessAttestation.ts';
 import type { WitnessPort } from '../../../contracts/ports/receipts/witnessPort.ts';
 

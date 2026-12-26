@@ -45,7 +45,7 @@
       "reason": "统一子进程封装（超时/取消/有界输出），供 shell 与 verify 复用"
     },
     {
-      "path": "src/kernel/util/dpapi.ts",
+      "path": "src/kernel/config/dpapi.ts",
       "reason": "Windows DPAPI 凭据解密的系统调用"
     },
     {

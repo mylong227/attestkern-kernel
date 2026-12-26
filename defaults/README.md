@@ -18,8 +18,8 @@
 | `harness-texts.json` | 模型可见固定文案（19 段：系统提示 / 纠偏 / 闸门 / 规划 / 续跑 / 收尾 / Guardian 审查 / 目标评审 / 记忆抽取 / diff 审查 / 上下文裁剪 / 运行期提示 / 工作流注入 / 压缩重建 / 长时程 primer / 合成消息前缀 / 能力探针 / RLVR 生成） | `src/kernel/util/harnessTexts.ts`（`HarnessTexts`） | 当前随包发布；后续可接 `attestkern.json` 文本覆盖段 |
 | `tool-texts.json` | 工具定义描述（52 个 `TOOL_NAMES` 一一对应） | `src/kernel/util/toolTexts.ts`（`ToolTexts`） | 当前随包发布；缺条目时工具构造 fail-closed |
 | `tool-param-texts.json` | 工具参数 schema 字段说明（`tool.path` 扁平键） | `src/kernel/util/toolTexts.ts`（`ToolTexts.parameter`） | 当前随包发布；缺条目时工具构造 fail-closed |
-| `tool-exposure.json` | 工具暴露词表（9 个类别的提示语 / 关键词 / 工具名 + 判定理由） | `src/kernel/util/toolExposureLexicon/toolExposureLexicon.ts`（`ToolExposureLexicon`） | 装配时校验后向规划器提供只读快照，未登记的工具名会阻止加载 |
-| `tool-result-texts.json` | 工具执行期固定文案（`tool.key` 扁平键：交互提示 / 成功回执） | `src/kernel/util/toolResultTexts.ts`（`ToolResultTexts`） | 当前随包发布；缺条目时取值 fail-closed |
+| `tool-exposure.json` | 工具暴露词表（9 个类别的提示语 / 关键词 / 工具名 + 判定理由） | `src/kernel/context/toolExposureLexicon/toolExposureLexicon.ts`（`ToolExposureLexicon`） | 装配时校验后向规划器提供只读快照，未登记的工具名会阻止加载 |
+| `tool-result-texts.json` | 工具执行期固定文案（`tool.key` 扁平键：交互提示 / 成功回执） | `src/kernel/adapters/tool/toolResultTexts.ts`（`ToolResultTexts`） | 当前随包发布；缺条目时取值 fail-closed |
 | `report-texts.json` | 人读报告固定文案（沙箱能力表 / 工作区信任 / 模型能力卡） | `src/kernel/util/reportTexts.ts`（`ReportTexts`） | 当前随包发布；缺段/缺键时加载 fail-closed |
 | `bootstrap-texts.json` | 配置加载器自举报错（`builtinDefaults` / `TextCatalog` / 各文案目录形状错误） | `src/kernel/util/bootstrapTexts.ts`（`BootstrapTexts`） | 当前随包发布；直接按模块相对路径读，文件坏时只抛机器可读错误（不递归读配置） |
 

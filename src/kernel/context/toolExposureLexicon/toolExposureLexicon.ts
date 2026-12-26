@@ -1,5 +1,4 @@
-import { bootstrapTexts } from '../bootstrapTexts.ts';
-import { TextCatalog, textCatalog } from '../textCatalog.ts';
+import { bootstrapTexts, TextCatalog, textCatalog } from '../../util/api/catalog.ts';
 import type { ToolCategory } from '../../core/api/projection.ts';
 import type { ToolExposureReasonKey } from './toolExposureReasonKey.ts';
 import type { ToolExposureLexiconData } from './toolExposureLexiconData.ts';

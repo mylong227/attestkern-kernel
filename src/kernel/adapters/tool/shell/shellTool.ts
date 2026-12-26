@@ -6,7 +6,7 @@ import type { ToolResult } from '../../../../contracts/ports/tool/tool/toolResul
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ErrorMessage } from '../../../../foundation/errorMessage.ts';
 import { log } from '../../../util/api/logging.ts';
-import { OutputDecoder } from '../../../util/api/output.ts';
+import { OutputDecoder } from './outputDecoder.ts';
 import { ToolTexts } from '../../../util/api/toolMessages.ts';
 import { StackFrameParser } from '../verify/stackFrameParser.ts';
 import { WorkspaceFileCoordinator } from '../fs/workspaceFileCoordinator.ts';

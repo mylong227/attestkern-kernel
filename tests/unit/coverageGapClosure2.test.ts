@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { test, vi } from 'vitest';
 import { AtomicFileWriter } from '../../src/kernel/util/concurrency/atomicFileWriter.ts';
 
-import { HtmlToText } from '../../src/kernel/util/htmlToText.ts';
+import { HtmlToText } from '../../src/kernel/adapters/tool/web/htmlToText.ts';
 import { ModelResponseShape } from '../../src/kernel/adapters/model/modelResponseShape.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import { PatchedFileJournal } from '../../src/kernel/adapters/tool/fs/patchCandidatesTool/patchedFileJournal.ts';

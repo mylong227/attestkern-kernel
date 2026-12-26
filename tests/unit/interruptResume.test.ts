@@ -10,7 +10,7 @@ import { PendingRequestFactory } from '../../src/kernel/core/pendingRequestFacto
 import { ResumeCommandResolver } from '../../src/kernel/core/resumeCommandResolver.ts';
 import { SessionRecorder } from '../../src/kernel/composition/sessionRecorder.ts';
 import { ToolCallPairs } from '../../src/kernel/core/toolCallPairs.ts';
-import { SessionEventValidator } from '../../src/kernel/util/sessionEventValidator.ts';
+import { SessionEventValidator } from '../../src/kernel/adapters/storage/sessionEventValidator.ts';
 
 /** 内部事件配对、补录和命令校验。宿主经 SDK 恢复的行为由同名契约测试覆盖。 */
 describe('interrupt/resume contract', () => {

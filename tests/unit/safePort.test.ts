@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import { Server } from 'node:net';
 
-import { SafePort } from '../../src/kernel/util/safePort.ts';
-import { SafePortProbe } from '../../src/kernel/util/safePortProbe.ts';
+import { SafePort } from '../../src/kernel/workbench/safePort.ts';
+import { SafePortProbe } from '../../src/kernel/workbench/safePortProbe.ts';
 
 test('分配器不返回有效端口时有界重试并报告不可用', async () => {
   let attempts = 0;
