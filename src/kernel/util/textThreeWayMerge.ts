@@ -242,8 +242,8 @@ export class TextThreeWayMerge {
       if (hasOurs && hasTheirs && oursText !== theirsText) {
         const refined = TextThreeWayMerge.characterRefined(base, start, end, oursText, theirsText);
         if (refined !== undefined) {
-          out.push(...base.slice(cursor, start));
-          out.push(...refined);
+          for (const unit of base.slice(cursor, start)) out.push(unit);
+          for (const unit of refined) out.push(unit);
           cursor = end;
           continue;
         }
@@ -252,12 +252,12 @@ export class TextThreeWayMerge {
         }
         continue;
       }
-      out.push(...base.slice(cursor, start));
-      out.push(...(hasOurs ? ours : theirs));
+      for (const unit of base.slice(cursor, start)) out.push(unit);
+      for (const unit of (hasOurs ? ours : theirs)) out.push(unit);
       cursor = end;
     }
     if (conflicts.length > 0) return { ok: false, reason: 'conflict', conflicts };
-    out.push(...base.slice(cursor));
+    for (const unit of base.slice(cursor)) out.push(unit);
     return { ok: true, lines: out };
   }
 
@@ -304,11 +304,11 @@ export class TextThreeWayMerge {
     const out: string[] = [];
     let cursor = start;
     for (const hunk of hunks) {
-      if (hunk.baseStart >= cursor) out.push(...base.slice(cursor, hunk.baseStart));
-      out.push(...other.slice(hunk.otherStart, hunk.otherEnd));
+      if (hunk.baseStart >= cursor) for (const unit of base.slice(cursor, hunk.baseStart)) out.push(unit);
+      for (const unit of other.slice(hunk.otherStart, hunk.otherEnd)) out.push(unit);
       cursor = Math.max(cursor, hunk.baseEnd);
     }
-    out.push(...base.slice(cursor, end));
+    for (const unit of base.slice(cursor, end)) out.push(unit);
     return out;
   }
 

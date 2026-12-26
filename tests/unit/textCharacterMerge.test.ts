@@ -46,3 +46,17 @@ test('⑤ 字符级插入/删除边界：不同位置的插入可叠加', () => 
   assert.strictEqual(result.ok, true);
   assert.strictEqual(result.content, 'XabcY');
 });
+
+test('字符级合并按码点计数，预算内的大段插入不受函数参数个数限制', () => {
+  const inserted = '界'.repeat(199_998);
+  const result = TextCharacterMerge.merge('😀', inserted + '😀', '😀!');
+  assert.equal(result.ok, true);
+  assert.equal(result.content, inserted + '😀!');
+  assert.equal(TextCharacterMerge.merge('😀', '😀!', inserted + '界😀').ok, false);
+});
+
+test('字符级重叠保持保守冲突，首尾相接的插入可以保留', () => {
+  assert.equal(TextCharacterMerge.merge('abcde', 'Abcde', 'AbcdE').ok, false);
+  assert.deepEqual(TextCharacterMerge.merge('abc', 'aXbc', 'aBc'), { ok: true, content: 'aXBc' });
+  assert.deepEqual(TextCharacterMerge.merge('abc', 'abXc', 'aBc'), { ok: true, content: 'aBXc' });
+});

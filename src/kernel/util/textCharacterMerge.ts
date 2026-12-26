@@ -175,11 +175,11 @@ export class TextCharacterMerge {
       const hasOurs = cluster.some((h) => h.side === 'ours');
       const hasTheirs = cluster.some((h) => h.side === 'theirs');
       if (hasOurs && hasTheirs && oursText !== theirsText) return { ok: false, content: '' };
-      out.push(...base.slice(cursor, start));
-      out.push(...(hasOurs ? oursText : theirsText));
+      for (const unit of base.slice(cursor, start)) out.push(unit);
+      for (const unit of (hasOurs ? oursText : theirsText)) out.push(unit);
       cursor = end;
     }
-    out.push(...base.slice(cursor));
+    for (const unit of base.slice(cursor)) out.push(unit);
     return { ok: true, content: out.join('') };
   }
 
@@ -202,11 +202,11 @@ export class TextCharacterMerge {
     const out: string[] = [];
     let cursor = start;
     for (const hunk of hunks) {
-      if (hunk.baseStart >= cursor) out.push(...base.slice(cursor, hunk.baseStart));
-      out.push(...other.slice(hunk.otherStart, hunk.otherEnd));
+      if (hunk.baseStart >= cursor) for (const unit of base.slice(cursor, hunk.baseStart)) out.push(unit);
+      for (const unit of other.slice(hunk.otherStart, hunk.otherEnd)) out.push(unit);
       cursor = Math.max(cursor, hunk.baseEnd);
     }
-    out.push(...base.slice(cursor, end));
+    for (const unit of base.slice(cursor, end)) out.push(unit);
     return out;
   }
 

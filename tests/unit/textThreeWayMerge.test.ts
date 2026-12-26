@@ -137,3 +137,18 @@ test('⑯ 空 base（eolOf=none）⇒ 双方新插入不相交时干净合并、
   const merged = result.ok ? result.content : '';
   assert.doesNotMatch(merged, /\r/u);
 });
+
+test('预算内的大段行插入可以与另一侧的末尾插入合并', () => {
+  const prefix = 'x\n'.repeat(150_000);
+  const result = TextThreeWayMerge.merge('a', prefix + 'a', 'a\ny');
+  assert.equal(result.ok, true);
+  assert.equal(result.content, prefix + 'a\ny');
+});
+
+test('跨过两个修改区间的替换只报告一个完整冲突，保留双方的内容', () => {
+  const result = TextThreeWayMerge.merge('a\nb\nc\nd\ne', 'a\nB\nc\nD\ne', 'a\nQ\ne');
+  assert.deepEqual(result, {
+    ok: false, reason: 'conflict',
+    conflicts: [{ baseStart: 1, baseEnd: 4, ours: 'B\nc\nD', theirs: 'Q' }],
+  });
+});
