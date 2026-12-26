@@ -13,13 +13,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { ToolResourceDomainBinding } from '../../../src/contracts/ports/tool/toolResourceDomains.ts';
 import { ENV } from '../../../src/contracts/ports/config/envName.ts';
 import { ToolResourceGate } from '../../../src/kernel/core/toolResourceGate.ts';
 import { LockError } from '../../../src/foundation/concurrency/lockError.ts';
 
-/** 域绑定表桩类型（与 ports 单一来源同形）。 */
-type Domains = Readonly<Record<string, readonly ToolResourceDomainBinding[]>>;
+/** 直接沿用闸门的注入选项。 */
+type Domains = NonNullable<ConstructorParameters<typeof ToolResourceGate>[1]>['domains'];
 
 test('闸关闭（ATTESTKERN_TOOL_DOMAIN_LOCKS=0）：空释放、零计数', async () => {
   const gate = new ToolResourceGate({ [ENV.toolDomainLocks]: '0' });

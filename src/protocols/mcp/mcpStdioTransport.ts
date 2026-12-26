@@ -1,11 +1,10 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { HostFacade } from '../../contracts/ports/host/hostFacade.ts';
-import type { McpStdioServerOptions } from '../../contracts/ports/mcp/mcpStdioServerOptions.ts';
+import type { McpStdioServerOptions } from './mcpStdioTransport/mcpStdioServerOptions.ts';
 import type { McpStdioHandle } from "./mcpStdioTransport/mcpStdioHandle.ts";
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
 export type { McpStdioHandle } from "./mcpStdioTransport/mcpStdioHandle.ts";
-export type { McpStdioServerOptions };
 
 /**
  * @beta

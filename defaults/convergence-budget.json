@@ -59,8 +59,8 @@
       "note": "2026-12-25 将 docs:modules:check 并入 verify:surface，叶子检查 22→23；此前阶段2步骤5 新增 impure:static:check、verify 新增 mutation:gate、步骤7 新增 config:consumer:check。"
     },
     "reach.indexUnreachableLines": {
-      "max": 31969,
-      "note": "阶段5移除 10 个无生产调用方的内部转发文件，按实际不可达行数下调上限。"
+      "max": 31938,
+      "note": "阶段5移除 10 个无生产调用方的内部转发文件，按实际不可达行数下调上限。第八批删除未使用的追踪请求和返回声明，按实测值再次收紧。"
     }
   }
 }

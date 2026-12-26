@@ -10,7 +10,7 @@
  *
  * ## 语义
  *
- * 1. **声明**：工具 → 资源域绑定收在 `ports/tool/toolResourceDomains.ts`（单一来源）；
+ * 1. **声明**：工具 → 资源域绑定收在 `toolResourceDomainBinding.ts`（单一来源）；
  * 2. **去重**：同一 domain 出现多条绑定时只取**最严** mode（`write` > `read`）——同一把
  *    键先拿读锁再拿写锁会等自己持有的读锁，是**自死锁**，必须合并成一次获取；
  * 3. **互斥**：同域写锁跨会话串行（`KeyedReadWriteLock`：读读并行/写写互斥/FIFO/写优先）；
@@ -27,7 +27,7 @@ import { LockError } from '../../foundation/concurrency/lockError.ts';
 import {
   TOOL_RESOURCE_DOMAINS,
   type ToolResourceDomainBinding,
-} from '../../contracts/ports/tool/toolResourceDomains.ts';
+} from './toolResourceDomainBinding.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
 import { ENV } from '../../contracts/ports/config/envName.ts';
 
@@ -56,7 +56,7 @@ export class ToolResourceGate implements ToolResourceGatePort {
   private readonly lock = new KeyedReadWriteLock();
   /** 闸开关（构造期读 env 一次）。 */
   private readonly enabled: boolean;
-  /** 工具 → 域绑定表（缺省取 ports 单一来源；测试可注入以覆盖多域/重复域形态）。 */
+  /** 工具 → 域绑定表（缺省取 TOOL_RESOURCE_DOMAINS；测试可注入以覆盖多域/重复域形态）。 */
   private readonly domains: Readonly<Record<string, readonly ToolResourceDomainBinding[]>>;
   /** 单次 acquire 的等待上限（毫秒；0 = 只允许立即授予，排队即超时）。 */
   private readonly acquireTimeoutMs: number;
@@ -64,7 +64,7 @@ export class ToolResourceGate implements ToolResourceGatePort {
   /**
    * @param env 环境变量源（生产装配点必传 `KernelEnv.current()`；测试注入。缺省确定性
    *   空表＝域锁开启默认口径——仅供 core 内兜底装配的夹具路径，阶段4-d-5）。
-   * @param options 域绑定表与等待上限（缺省取 ports 单一来源与 {@link DEFAULT_ACQUIRE_TIMEOUT_MS}）。
+   * @param options 域绑定表与等待上限（缺省取 TOOL_RESOURCE_DOMAINS 与 {@link DEFAULT_ACQUIRE_TIMEOUT_MS}）。
    * @throws RangeError 等待上限不是 ≥ 0 的整数时（构造期 fail-closed，不把 NaN 透给定时器）。
    */
   public constructor(
@@ -98,7 +98,7 @@ export class ToolResourceGate implements ToolResourceGatePort {
   }
 
   /**
-   * 取工具的资源域绑定（未登记返回空数组；ports 只存纯数据，查询口在消费方）。
+   * 从当前绑定表读取工具的资源域，未登记的工具返回空数组。
    * @param toolName 工具名。
    * @returns 域绑定列表（可能为空）。
    */

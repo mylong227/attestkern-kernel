@@ -29,6 +29,7 @@
 - [Agent](../../src/kernel/core/agent.ts) 持有跨回合共享的校准器、检查点和策略端口。登记会话后才绑定取消信号、持久化器和会话状态。装配失败也释放登记。已完成请求的读数只交付一次，计量端口抛错时向上传递。 [验证失败记录](../../src/kernel/core/session/sessionScopedState.ts)随会话保存。只有同一会话连续出现相同失败才提前停止修复，独立实例使用相同会话名也互不影响。
 - [TurnRunner](../../src/kernel/core/turnRunner.ts) 为每次执行创建[回合进度](../../src/kernel/core/turnRunner/turnProgress.ts)。同一回合的各步共享两次重试额度，重试不增加已完成步数。每次尝试前先检查取消。每回合费用重新计量。步后依次检查自动快照、安排落盘、核对令牌和费用。两者同时超限时保留两种通知，停止原因优先记令牌超限。审批挂起保留待处理请求，跳过兜底总结。
 - [StepToolExecutor](../../src/kernel/core/stepToolExecutor.ts) 每次调度创建[工具批次](../../src/kernel/core/loop/toolBatch.ts)。调度、审批、能力策略确认和执行共用生效的取消信号。执行前钩子返回后再次检查取消。正常结束按模型顺序写入调用与结果，取消或挂起只提交已完成的配对。每批结束时清空暂存并解除审批观察。
+- [ToolResourceGate](../../src/kernel/core/toolResourceGate.ts) 使用[默认资源绑定表](../../src/kernel/core/toolResourceDomainBinding.ts)协调跨会话访问。浏览器操作和截图共用同一把写锁，防止一个会话截到另一个会话的页面。
 
 ## 配置
 

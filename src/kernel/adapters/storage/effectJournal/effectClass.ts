@@ -1,6 +1,6 @@
 
 /**
- * 效果日志（Effect Journal）契约：记录「有副作用的工具调用是否发生过」。
+ * 效果日志（Effect Journal）：记录「有副作用的工具调用是否发生过」。
  *
  * 解决的问题：`tool_call` 已落盘、`tool_result` 未落盘时进程崩溃，resume 只能看到
  * 「调用过、结果未知」。对 `write`/`shell`/`git` 这类不可幂等副作用，重跑可能双写。

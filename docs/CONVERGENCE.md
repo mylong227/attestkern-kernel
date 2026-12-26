@@ -2,6 +2,33 @@
 
 运行 `npm run drift:check` 查看当前实测值、上限和超限项。风险指标由 `defaults/convergence-budget.json` 管理，只降不升。源码、脚本与文档体量仅供观察，不参与失败判定或预算写回。旧版迁移台账与额度说明见 [ADR-005](adr/ADR-005-gates-tests-and-budget-migration.md)。
 
+## 2026-12-26 第八批结构优化
+
+第七批调度修复 `f4912fa6` 和测试改动 `92965ebc` 已推送到 `origin/develop`，回读的远端提交与本地一致。本批以 `92965ebc` 为基线，完成 CR-4 剩余的契约复核。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。未改动依赖、锁文件、覆盖率阈值或豁免。
+
+### 第八批改动与复核
+
+沿用[首批分类口径](#契约微文件的复核范围)，逐项复核小于 500 字节且只有一个外部源码文件引用的 12 个候选，以及没有外部源码引用的 2 个候选。先检查端口、转导出和调用点，再决定归属。
+
+| 候选 | 处理依据 |
+|---|---|
+| ProviderPreset | 仅为别名，[预设表](../src/kernel/config/providerPresets.ts)和配置构建器直接使用现有的 ProviderPresetConfig |
+| McpStdioServerOptions | 仅供 MCP 连接器和传输层使用。[启动选项](../src/protocols/mcp/mcpStdioTransport/mcpStdioServerOptions.ts)从 McpServerConfig 选取字段，仍要求提供 command |
+| EffectEntry、EffectIntent、EffectResult、EffectReconciliation | 与 EffectClass 一并迁至[效果日志](../src/kernel/adapters/storage/effectJournal.ts)所在的存储模块。保留跨模块的 EffectJournalPort 和 EffectState，旧记录格式与重放逻辑未改 |
+| ToolResourceDomainBinding | 与[默认绑定表](../src/kernel/core/toolResourceDomainBinding.ts)合并，归唯一使用方 ToolResourceGate 所在的内核。浏览器操作和截图仍跨会话互斥 |
+| TraceReadRequest | 请求和配套的 TraceReadResult 在仓内均无调用方，删除声明及对应的接线登记。实际查询走 [TraceIntrospectionPort](../src/contracts/ports/telemetry/traceIntrospection/traceIntrospectionPort.ts) |
+| CronSchedulePort、CronNextRun、CronValidation、RoutineRetryOptions | 保留[调度器](../src/contracts/ports/schedule/routineSchedulerOptions.ts)可注入的调度端口、校验结果、下次执行时间和重试选项 |
+| TraceEntry、VectorSearchHit | 保留追踪查询和[向量检索](../src/contracts/ports/context/vectorStorePort.ts)的返回元素。后者虽无外部生产源码引用，仍有[端口测试](../tests/unit/vectorStorePort.test.ts) |
+
+14 个候选中移出或删除 8 个，保留 6 个。另有 3 个较大的关联文件随之迁移、合并或删除。契约文件从 830 个降至 819 个。小于 500 字节的文件从 321 个降至 313 个，其中同名公开声明 247 个、多个外部源码文件引用 60 个、仅一个 5 个、无引用 1 个。同名仅用于筛选，仓外对内部路径的引用未验证。效果日志测试直接从方法参数推导类型，测试中 `as unknown as` 从 997 处降至 996 处。
+
+### 第八批验证
+
+- 原工程 `npm test --` 传入 23 个相关测试文件，迁移前后均为 360 项通过，退出码均为 0。`npm run verify:types`、`npm run arch:update`、`npm run docs:modules`、`npm run offpath:check` 均退出 0。从主入口不可达的源码行数从 31964 降至 31938，对应上限由 31969 收紧到 31938。
+- 原工程 `npm run verify` 八个阶段整链退出码 0。75 项一致性检查、16 个真实变异均通过。13 个公开入口、594 个符号、2450 条声明与快照一致。运行时环、含类型的文件环和内核对具体实现的直接依赖均为 0。
+- 1111 个测试文件全部通过，8053 项通过。3 项按原条件跳过，分别涉及 Windows 文件权限、仅 Linux 的只读目录场景和原生模块不可用时的降级。9 个文件的 24 项压力测试全部通过，200 步用例耗时 7355 毫秒。
+- 语句覆盖率 99.40%、分支 98.05%、行 99.63%。函数覆盖仍为 9034/9125，报告显示 99.00%，达到原门槛。
+
 ## 2026-12-26 第七批结构优化
 
 第六批配置校验修复 `a8b9da44` 已推送到 `origin/develop`，回读的远端提交与本地一致。本批以该提交为基线，处理 CR-3 的租约、隔离失败和构造器测试。环境为 Windows、PowerShell 7.7.0、Node 24.22.1、npm 11.19.1、TypeScript 7.0.2、Vitest 5.1.2。未改动依赖、锁文件、覆盖率阈值或豁免。
@@ -189,7 +216,7 @@
 | CronSchedulePort、CronNextRun、CronValidation、RoutineRetryOptions | 4 | [调度配置](../src/contracts/ports/schedule/routineSchedulerOptions.ts) 允许注入调度端口和重试参数。保留替换边界 |
 | TraceEntry、ToolResourceDomainBinding | 2 | 分别是 trace 查询端口的返回元素和工具资源表的值类型，由契约间接引用 |
 
-无外部源码引用的三项中，[VectorSearchHit](../src/contracts/ports/context/vectorStorePort.ts) 是向量检索的返回元素，有[端口测试](../tests/unit/vectorStorePort.test.ts)。[TraceReadRequest](../src/contracts/ports/telemetry/traceIntrospection/traceReadRequest.ts) 在首批继承 TraceFilter，第二批已将仅供该查询使用的过滤条件并入请求。在 `src` 和 `tests` 中未找到其他具名引用，已更正[接线记录](WIRING.md)。首批保留了这两个类型，仓外引用未验证。
+无外部源码引用的三项中，[VectorSearchHit](../src/contracts/ports/context/vectorStorePort.ts) 是向量检索的返回元素，有[端口测试](../tests/unit/vectorStorePort.test.ts)。`TraceReadRequest` 在首批继承 TraceFilter，第二批已将仅供该查询使用的过滤条件并入请求。在 `src` 和 `tests` 中未找到其他具名引用，已更正[接线记录](WIRING.md)。首批保留了这两个类型，仓外引用未验证。第八批已移除该请求和配套的 `TraceReadResult`。
 
 观测属性归并类型已按真实使用点移至 [AttributeCoalescer](../src/kernel/observability/attributeCoalescer.ts)，只使用一次的返回结构在方法签名内声明。
 

@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { EffectClass } from '../../../contracts/ports/runtime/effectJournal/effectClass.ts';
-import type { EffectEntry } from '../../../contracts/ports/runtime/effectJournal/effectEntry.ts';
-import type { EffectIntent } from '../../../contracts/ports/runtime/effectJournal/effectIntent.ts';
-import type { EffectReconciliation } from '../../../contracts/ports/runtime/effectJournal/effectReconciliation.ts';
-import type { EffectResult } from '../../../contracts/ports/runtime/effectJournal/effectResult.ts';
+import type { EffectClass } from './effectJournal/effectClass.ts';
+import type { EffectEntry } from './effectJournal/effectEntry.ts';
+import type { EffectIntent } from './effectJournal/effectIntent.ts';
+import type { EffectReconciliation } from './effectJournal/effectReconciliation.ts';
+import type { EffectResult } from './effectJournal/effectResult.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool/toolCall.ts';
 import type { ToolName } from '../../../contracts/ports/tool/toolNames/toolName.ts';
 import { FILE_WRITE_TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';

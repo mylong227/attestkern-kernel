@@ -6,7 +6,7 @@
  * `browser_act` / `browser_screenshot` 会互踩同一标签页（A navigate 与 B screenshot
  * 交错 ⇒ B 截到 A 的页面）。技能激活层的 `exclusive` 只管同会话同回合的规划，
  * 跨**会话**的工具级争抢由本闸管。实现见 `core/toolResourceGate.ts`；
- * 声明表（工具 → 域）见 `ports/tool/toolResourceDomains.ts`（单一来源）。
+ * 默认资源域由闸门实现维护。
  */
 
 /** 资源域闸观测快照。 */

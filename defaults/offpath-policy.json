@@ -915,10 +915,6 @@
       "reason": "维护/GC 命令，由 maintenance 入口显式调用"
     },
     {
-      "file": "src/contracts/ports/telemetry/traceIntrospection/traceReadResult.ts",
-      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
-    },
-    {
       "file": "src/protocols/mcpBridge/mcpServeRunner/mcpServeDeps.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
@@ -1340,10 +1336,6 @@
     },
     {
       "file": "src/kernel/autonomy/graphSummary.ts",
-      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
-    },
-    {
-      "file": "src/contracts/ports/telemetry/traceIntrospection/traceReadRequest.ts",
       "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
     },
     {

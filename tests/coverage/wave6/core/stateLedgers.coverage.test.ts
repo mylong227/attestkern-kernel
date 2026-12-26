@@ -14,8 +14,9 @@ import { test } from 'vitest';
 
 import { EffectJournal } from '../../../../src/kernel/adapters/storage/effectJournal.ts';
 import { TurnFailureLedger } from '../../../../src/kernel/core/turnFailureLedger.ts';
-import type { EffectIntent } from '../../../../src/contracts/ports/runtime/effectJournal/effectIntent.ts';
 import type { ToolCall } from '../../../../src/contracts/ports/tool/tool/toolCall.ts';
+
+type EffectIntent = Parameters<EffectJournal['recordIntent']>[0];
 
 const intentOf = (effectId: string, overrides: Partial<EffectIntent> = {}): EffectIntent => ({
   effectId,
@@ -26,7 +27,7 @@ const intentOf = (effectId: string, overrides: Partial<EffectIntent> = {}): Effe
   idempotencyKey: 'key-1',
   at: '2026-01-01T00:00:00.000Z',
   ...overrides,
-}) as unknown as EffectIntent;
+});
 
 test('EffectJournal：写入/重开回放；重复 intent/result 与无 intent 结果都 fail-closed', async () => {
   const root = await mkdtemp(join(tmpdir(), 'attestkern-cov-u-effects-'));

@@ -88,8 +88,6 @@
 | `src/kernel/adapters/escalation/askEscalation.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
 | `src/kernel/util/jsonObjectFile.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
 | `src/kernel/plugin/bundleCodec.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
-| `src/contracts/ports/telemetry/traceIntrospection/traceReadResult.ts` | **内部保留（测试专用 / 已不能由公开入口取用）** | 移出已退役的公开入口后静态零入边；仓内已有行为/契约测试直接导入；不由此推断应删除实现 |
-| `src/contracts/ports/telemetry/traceIntrospection/traceReadRequest.ts` | **内部保留（查询请求类型）** | 过滤条件已并入请求。未发现仓内源码或测试直接导入该请求类型，仓外引用尚未核实 |
 
 阶段 1 步骤 4 已把 `configComposer.ts` / `moduleManifest.ts` / `moduleContribution.ts` 经
 `configSnapshotComposer.ts` 接入 bootstrap 组合根，三者已转为有入边，故从本表移除

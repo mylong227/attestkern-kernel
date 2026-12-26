@@ -15,7 +15,7 @@ import { ModelAccessProjection } from './slices/modelAccessProjection.ts';
 import { BudgetedModel, RouterEntryPricing } from '../adapters/model/install/pricing.ts';
 import { CostBudget } from '../adapters/model/api/budget.ts';
 import { ConfigError } from './configError.ts';
-import { providerPresets, type ProviderPreset } from './providerPresets.ts';
+import { providerPresets } from './providerPresets.ts';
 import { KernelEnv } from './kernelEnv.ts';
 import type { UnconfiguredModelInfo } from '../../contracts/ports/config/unconfiguredModelInfo.ts';
 import type { ProviderPresetConfig } from '../../contracts/ports/config/providerPresetConfig.ts';
@@ -289,7 +289,7 @@ export class ConfigBuilder {
   private providerPresetOf(
     entry: ModelRouterConfig['entries'][number],
     overrides?: readonly ProviderPresetConfig[],
-  ): ProviderPreset | undefined {
+  ): ProviderPresetConfig | undefined {
     if (entry.provider === undefined) {
       return undefined;
     }

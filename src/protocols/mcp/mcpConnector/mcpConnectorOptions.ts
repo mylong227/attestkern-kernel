@@ -1,4 +1,4 @@
-import { type McpStdioServerOptions } from "../mcpStdioTransport.ts";
+import type { McpStdioServerOptions } from '../mcpStdioTransport/mcpStdioServerOptions.ts';
 
 /**
  * @beta

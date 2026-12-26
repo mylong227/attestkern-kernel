@@ -1,8 +1,6 @@
 import { builtinDefaults } from '../util/api/defaults.ts';
 import type { ProviderPresetConfig } from '../../contracts/ports/config/providerPresetConfig.ts';
-import type { ProviderPreset } from '../../contracts/ports/config/providerPreset.ts';
 import { ErrorCode, AttestError } from '../../contracts/errors/attestError.ts';
-export type { ProviderPreset };
 
 /** 单条预设允许出现的 key 全集（多余 key 一律拒绝——拼错字段会被静默忽略才最危险）。 */
 const PRESET_KEYS: ReadonlySet<string> = new Set([
@@ -40,7 +38,7 @@ const ADAPTERS: ReadonlySet<string> = new Set(['openai', 'anthropic', 'responses
  */
 export class ProviderPresets {
   /** 内建厂商目录（来自 `defaults/providers.json`，构造期已逐条校验）。 */
-  private readonly builtinPresets: readonly ProviderPreset[];
+  private readonly builtinPresets: readonly ProviderPresetConfig[];
 
   /**
    * @param rawBuiltin `defaults/providers.json` 的原始内容（`{ presets: [...] }`）。
@@ -55,7 +53,7 @@ export class ProviderPresets {
    * 内建目录（未叠加用户覆盖）。
    * @returns 内建厂商预设清单（只读）
    */
-  public get builtin(): readonly ProviderPreset[] {
+  public get builtin(): readonly ProviderPresetConfig[] {
     return this.builtinPresets;
   }
 
@@ -65,7 +63,7 @@ export class ProviderPresets {
    * @returns 生效的厂商预设清单；无覆盖时返回内建目录本身（零成本、零漂移）
    * @throws Error 任一条目非法时抛出（fail-closed）
    */
-  public resolve(overrides?: readonly ProviderPresetConfig[]): readonly ProviderPreset[] {
+  public resolve(overrides?: readonly ProviderPresetConfig[]): readonly ProviderPresetConfig[] {
     if (overrides === undefined || overrides.length === 0) {
       return this.builtinPresets;
     }
@@ -91,7 +89,7 @@ export class ProviderPresets {
    * @returns 命中的预设；无此厂商时 undefined
    * @throws Error 覆盖条目非法时抛出（与 {@link resolve} 同源）
    */
-  public byId(id: string, overrides?: readonly ProviderPresetConfig[]): ProviderPreset | undefined {
+  public byId(id: string, overrides?: readonly ProviderPresetConfig[]): ProviderPresetConfig | undefined {
     return this.resolve(overrides).find((preset) => preset.id === id);
   }
 
@@ -106,8 +104,8 @@ export class ProviderPresets {
    */
   public forAdapter(
     adapter: string,
-    presets: readonly ProviderPreset[] = this.builtinPresets,
-  ): readonly ProviderPreset[] {
+    presets: readonly ProviderPresetConfig[] = this.builtinPresets,
+  ): readonly ProviderPresetConfig[] {
     return presets.filter((preset) => (preset.cliAdapters ?? [preset.adapter]).includes(adapter));
   }
 
@@ -117,7 +115,7 @@ export class ProviderPresets {
    * @returns 已校验的内建目录
    * @throws Error 顶层结构非法或存在非法条目时抛出
    */
-  private parseBuiltin(raw: unknown): readonly ProviderPreset[] {
+  private parseBuiltin(raw: unknown): readonly ProviderPresetConfig[] {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, `defaults/providers.json 顶层应为对象：{ presets: [...] }`);
     }
@@ -144,7 +142,7 @@ export class ProviderPresets {
    * @returns 归一化后的预设
    * @throws Error 结构、字段类型或取值非法时抛出
    */
-  private normalize(entry: unknown, where: string): ProviderPreset {
+  private normalize(entry: unknown, where: string): ProviderPresetConfig {
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 应为对象（厂商预设）`);
     }
@@ -166,10 +164,10 @@ export class ProviderPresets {
     if (typeof raw['needsKey'] !== 'boolean') {
       throw new AttestError(ErrorCode.INVALID_ARGUMENT, `${String(where)}.needsKey 应为布尔值`);
     }
-    const preset: ProviderPreset = {
+    const preset: ProviderPresetConfig = {
       id,
       label: this.requireText(raw['label'], `${where}.label`),
-      adapter: adapter as ProviderPreset['adapter'],
+      adapter: adapter as ProviderPresetConfig['adapter'],
       baseUrl: this.requireUrl(raw['baseUrl'], `${where}.baseUrl`),
       defaultModel: this.requireText(raw['defaultModel'], `${where}.defaultModel`),
       needsKey: raw['needsKey'],
@@ -253,7 +251,7 @@ export class ProviderPresets {
    * @param presets 已归一化清单
    * @returns 首个重复 id；无重复返回 undefined
    */
-  private firstDuplicate(presets: readonly ProviderPreset[]): string | undefined {
+  private firstDuplicate(presets: readonly ProviderPresetConfig[]): string | undefined {
     const seen = new Set<string>();
     for (const preset of presets) {
       if (seen.has(preset.id)) {
@@ -271,4 +269,4 @@ export class ProviderPresets {
 export const providerPresets = new ProviderPresets(builtinDefaults.json('providers'));
 
 /** 内建厂商目录（未叠加 `attestkern.json` 覆盖）。 */
-export const PROVIDER_PRESETS: readonly ProviderPreset[] = providerPresets.builtin;
+export const PROVIDER_PRESETS: readonly ProviderPresetConfig[] = providerPresets.builtin;
